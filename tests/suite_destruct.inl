@@ -79,6 +79,21 @@ static void test_carve_roll() {
             ++removed;
     CHECK(removed > n * 2 / 5 && removed < n * 3 / 5);
 
+    // ПРЕДЕЛ ВЫНОСЛИВОСТИ (S16.5): ровно на четверти твёрдости — прежний закон
+    // (доля ~1/4), на единицу ниже — НИ ОДНОГО атома ни при каком хеше. Тот же
+    // удар по мягкой строке — прежний закон: порог — свойство материала.
+    int atQuarter = 0, belowQuarter = 0, softBelow = 0;
+    for (int i = 0; i < n; ++i) {
+        const std::uint32_t h =
+            carve_hash(43, static_cast<std::uint32_t>(i), 9u);
+        if (carve_roll(h, 64, 256)) ++atQuarter;
+        if (carve_roll(h, 63, 256)) ++belowQuarter;
+        if (carve_roll(h, 63, 32)) ++softBelow; // 63 ≥ 32: наверняка
+    }
+    CHECK(atQuarter > n / 5 && atQuarter < n * 3 / 10);
+    CHECK(belowQuarter == 0);
+    CHECK(softBelow == n);
+
     // Hardness rows: air never rolls (0), infrastructure is data-protected,
     // out-of-table ids read unbreakable rather than garbage.
     CHECK(kMatHardness[kCellAir] == 0);
@@ -378,6 +393,48 @@ static void test_carve_sphere() {
     dead = op;
     dead.radius = 0.0f;
     CHECK(carve_sphere(w2, dead, scratch, res2) == 0);
+}
+
+// ПОРОГ — У АТОМА, НЕ У УДАРА (владелец 2026-11-29). В ролл идёт сила,
+// дошедшая до атома по спаду: удар 128 радиусом 2.2 атома в толще бетона
+// (256, порог 64) даёт d²=0 → 128, d²=1 → 101, d²=2 → 75 — катаются;
+// d²=3 → 48, d²=4 → 22 — ниже четверти, не снимаются НИКОГДА. Сравни ролл
+// с силой удара (а не атома) — d²≥3 начнут сниматься, тест покраснеет.
+static void test_carve_endurance_at_atom() {
+    CarveScratch scratch;
+    World w;
+    // Плита 26×26 клеток толщиной в клетку — «дом» (больше узлового бюджета
+    // судьи), кратер внутри неё не отвязывает ничего.
+    for (int y = 0; y <= 25; ++y)
+        for (int z = 0; z <= 25; ++z)
+            w.grid().fill_cell(9, y, z, kMatConcrete);
+    CarveOp op;
+    op.x = (76.0f + 0.5f) * kVoxelSize; // ax 76 — середина клетки 9
+    op.y = (84.0f + 0.5f) * kVoxelSize;
+    op.z = (84.0f + 0.5f) * kVoxelSize;
+    op.radius = 0.55f; // kMeleeCarveRadius: 2.2 атома
+    op.power = 128;
+    int inner = 0, rim = 0;
+    std::size_t detached = 0;
+    CarveResult res;
+    for (std::uint32_t s = 1; s <= 256; ++s) {
+        op.seed = s;
+        carve_sphere(w, op, scratch, res);
+        for (const auto& d : res.destroyed) {
+            const int ax = static_cast<int>(d.cell & 127u) * kSubDim + (d.bit & 7);
+            const int ay = static_cast<int>((d.cell >> 7) & 127u) * kSubDim +
+                           ((d.bit >> 3) & 7);
+            const int az = static_cast<int>(d.cell >> 14) * kSubDim + (d.bit >> 6);
+            const int d2 = (ax - 76) * (ax - 76) + (ay - 84) * (ay - 84) +
+                           (az - 84) * (az - 84);
+            if (d2 <= 2) ++inner;
+            else ++rim;
+        }
+        detached += res.detached.size();
+    }
+    CHECK(detached == 0);
+    CHECK(inner == 19); // все 19 атомов d²≤2 сняты за 256 ударов
+    CHECK(rim == 0);
 }
 
 
@@ -868,6 +925,7 @@ static void test_destruct_all() {
     test_carve_at();
     test_carve_layers();
     test_carve_sphere();
+    test_carve_endurance_at_atom();
     test_detach_face_alignment();
     test_detach_judge();
     test_support_law();

@@ -739,6 +739,9 @@ std::uint32_t carve_hash(std::uint32_t seed, std::uint32_t cell,
 bool carve_roll(std::uint32_t h, std::uint16_t power, std::uint16_t hardness) {
     if (hardness == kHardnessUnbreakable) return false;
     if (hardness == 0) return true;
+    // Ниже предела выносливости — ничего (вывод доли у kCarveEnduranceInv).
+    if (static_cast<std::uint32_t>(power) * kCarveEnduranceInv < hardness)
+        return false;
     // P(remove) = min(1, power / hardness), decided against a 16-bit slice of
     // the hash. power == hardness makes the inequality unconditionally true.
     return static_cast<std::uint64_t>(h & 0xFFFFu) * hardness <

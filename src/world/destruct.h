@@ -14,7 +14,8 @@
 // same op with the same seed reproduces bit-identically on any machine — so
 // replays and late-joining clients replay carves instead of shipping masks.
 // A hit below full hardness may need several swings (each swing = new seed =
-// new roll), which reads as "chipping away" without a damage field.
+// new roll), which reads as "chipping away" without a damage field — and a hit
+// below a quarter of it never chips at all (endurance threshold, carve_roll).
 //
 // LAYERED MATERIALS. A cell is uniform (its CellType) until something paints
 // or reveals layers; then the "sub_material" SubField ([subfield.h]) carries a
@@ -132,8 +133,27 @@ inline constexpr std::int32_t kDetachNodeBudget = 512;
 std::uint32_t carve_hash(std::uint32_t seed, std::uint32_t cell,
                          std::uint32_t bit);
 
+// ПОРОГ КАРВА — ПРЕДЕЛ ВЫНОСЛИВОСТИ (CANON S16.5, владелец 2026-11-29: порог
+// из твёрдости, сравнение — с силой, ДОШЕДШЕЙ ДО АТОМА).
+// ВЫВОД. Ролл «каждый удар снимает с вероятностью сила/твёрдость, без поля
+// урона» есть усталость: материал копит циклы до разрушения. Ниже предела
+// выносливости материал держит сколько угодно циклов — это и есть «удар
+// слабее доли твёрдости не снимает ничего». Классическое отношение предела
+// выносливости к пределу прочности по НАПРЯЖЕНИЮ ≈ 1/2 (сталь ~0,5, бетон
+// ~0,55 — один закон на все строки, без колонки). Сила и твёрдость здесь —
+// шкала ЭНЕРГИИ (урон падения = ½mv² [game/impact.cpp], урон заряда ∝ граммам
+// ВВ [game/combat.h] charge_dmg), а энергия упругой деформации ∝ σ²: доля по
+// энергии = (1/2)² = 1/4. Целочисленно: сила·4 < твёрдость → не снимает.
+// Ни на одно оружие вывод не ссылается — кто из них что берёт, следует сам.
+inline constexpr std::uint32_t kCarveEnduranceStressInv = 2;  // σ_вын/σ_пр = 1/2
+inline constexpr std::uint32_t kCarveEnduranceInv =
+    kCarveEnduranceStressInv * kCarveEnduranceStressInv;      // по энергии: 1/4
+
 // Does a hit at `power` remove a sub-voxel of `hardness`, given roll hash `h`?
-// Pure integer math: removes iff (h & 0xFFFF) * hardness < power << 16, i.e.
+// `power` is what REACHED this atom (carve_sphere passes the fallen-off value),
+// so the threshold is a law of the material, blind to the shape of the hit.
+// Pure integer math: power * kCarveEnduranceInv < hardness never removes;
+// otherwise removes iff (h & 0xFFFF) * hardness < power << 16, i.e.
 // probability min(1, power/hardness). kHardnessUnbreakable never removes.
 bool carve_roll(std::uint32_t h, std::uint16_t power, std::uint16_t hardness);
 

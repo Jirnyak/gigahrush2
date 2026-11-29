@@ -311,7 +311,8 @@ inline CellType material_id_by_name(const char* name) {
 // Physical material properties — the SIMULATION side of the vocabulary.
 // Hardness is the integer resistance a hit's `power` is rolled against
 // ([destruct.h]): power == hardness removes the sub-voxel with certainty,
-// power == hardness/2 with probability 1/2, and so on. 0 = removed by any
+// power == hardness/2 with probability 1/2, down to hardness/4; below that
+// nothing (endurance threshold, kCarveEnduranceInv). 0 = removed by any
 // touch; kHardnessUnbreakable = infrastructure protected as DATA (doors carry
 // their own HP machine, the hub/extract pads are the nav lattice's ground
 // truth) — rows, not special cases in the carve loop.
