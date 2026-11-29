@@ -256,11 +256,9 @@ std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
                                      int floorNumber, const FloorSpec& spec,
                                      LayerId layer, std::uint32_t seed,
                                      std::uint32_t cap) {
-    const MacroGrid& g = world.grid();
     if (!crates_wanted(spec)) return 0;
     // НАСТОЯЩИЕ комнаты этажа (rooms-object F): ящик селится в объявленной
-    // модулем комнате — случайная комната, случайная клетка её бокса; зона
-    // несёт и ярус, так что «любой storey» получается из самих комнат.
+    // модулем комнате — случайная комната, место в ней даёт дверь постановки.
     const FloorRooms* fr = rooms_in_ctx(reg);
     if (fr == nullptr || fr->empty()) {
         std::printf("[crates] floor %d: no declared rooms — spawn skipped\n",
@@ -270,83 +268,59 @@ std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
     std::uint32_t want = container_budget(fr->size());
     if (cap && want > cap) want = cap;
 
-    std::uint32_t made = 0;
+    // МЕСТО — ДВЕРЬЮ ПОСТАНОВКИ, КАК ЛЮБАЯ ВЕЩЬ (CANON S23, 2026-11-29). Здесь
+    // жил свой поиск: случайная клетка бокса комнаты, `floor_standable` (судит
+    // ТИП клетки) и ручной якорь от опоры. На хрущах пол квартиры — плита ВНУТРИ
+    // клетки, и тип её не видит: 61 попытка из 64 уходила в никуда, на
+    // стартовом этаже лежало 3 ящика. Мебель модулей встаёт атомной дверью
+    // `room_stand_spots` + `place_prop_standing` (опора, принадлежность клетки
+    // комнате, несущая способность, стена за спиной) — ящик теперь той же.
+    std::uint32_t made = 0, noSpot = 0, wet = 0, refused = 0;
+    StandSpot spot;
     for (std::uint32_t i = 0; i < want; ++i) {
         const std::uint32_t h = giga::hash_u32(seed ^ (i * 0x85ebca6bu));
-        const RoomFeature& rm =
-            fr->features[h % static_cast<std::uint32_t>(fr->size())];
-        const RoomBox& bx =
-            fr->boxes[rm.boxFirst +
-                      giga::hash_u32(h ^ 0x51ED270Bu) % rm.boxCount];
-        int cx = 0, cy = 0, cz = 0;
-        bool spotFound = false;
-        for (std::uint32_t t = 0; t < 6 && !spotFound; ++t) {
-            const std::uint32_t hh = giga::hash_u32(h ^ ((t + 1u) * 0x9E3779B9u));
-            cx = wrap_macro(bx.x + static_cast<int>(
-                                       (hh >> 7) %
-                                       static_cast<std::uint32_t>(bx.sx)));
-            cy = wrap_macro(bx.y + static_cast<int>(
-                                       (hh >> 19) %
-                                       static_cast<std::uint32_t>(bx.sy)));
-            cz = wrap_macro(bx.z + static_cast<int>(
-                                       hh % static_cast<std::uint32_t>(bx.sz)));
-            spotFound = floor_standable(world, cx, cy, cz);
-        }
-        if (!spotFound) continue;
-        // Фильтр «не на экстракшн-паде» умер с самим падом (снос 2026-11-08).
-        const CellStep dn = regime_down(world.gravity().regime);
-        // Never in standing water. Today's basins are half-solid cells, so `standable`
-        // above already refuses them on TYPE — this states the rule rather than the
-        // accident, and it is the half that survives a floor kind seeding an open pool,
-        // where the cell would be air over a solid slab and pass every test above. A
-        // crate in a kerbed sump is loot the player can see across the room and never
-        // reach. One array index: the field is resolved by name once per call.
-        if ((medium_level_at(world,
-                             macro_index(wrap_macro(cx), wrap_macro(cy),
-                                         wrap_macro(cz))) &
-             0xFFFFu) >= kWetQuanta)
+        const std::uint32_t roomIdx = h % static_cast<std::uint32_t>(fr->size());
+        const RoomId id = static_cast<RoomId>(roomIdx + 1); // RoomId = индекс + 1
+        if (room_stand_spots(world, *fr, id, giga::hash_u32(h ^ 0x51ED270Bu),
+                             &spot, 1) == 0) {
+            ++noSpot;
             continue;
-
-        // ЯЩИК — ПРОП (S14.1, B1, решение владельца 2026-08-21): спавн
-        // проп-системой (строка props.csv supply_crate — скин/AABB/масса из
-        // данных) с ЧЕСТНЫМ якорем из примитива поверхностей по опоре из
-        // гравифрейма. Прежний ручной emplace-блок нёс якорь В ВОЗДУШНОЙ
-        // клетке мимо гейта спавна — мёртвый с рождения (аудит якорного
-        // эпика); теперь ящик живёт и умирает по колонке своей опоры, как
-        // любой проп. Контейнер остаётся ортогональным компонентом (S14.1).
-        const int sx2 = wrap_macro(cx + dn.x);
-        const int sy2 = wrap_macro(cy + dn.y);
-        const int sz2 = wrap_macro(cz + dn.z);
-        const int upAxis = dn.z != 0 ? 2 : (dn.y != 0 ? 1 : 0);
-        const std::uint8_t face =
-            anchor_face_pack(upAxis, -(dn.x + dn.y + dn.z));
-        const SurfaceFace sf = surface_face_at(g, sx2, sy2, sz2, face);
-        if (sf.columns == 0) continue; // опора без экспонированной грани
-        const int upSign = anchor_face_dir(face);
-        const int supCoord = upAxis == 0 ? sx2 : (upAxis == 1 ? sy2 : sz2);
-        const int edgeSub = upSign > 0 ? sf.layer + 1 : sf.layer;
-        const float standM = static_cast<float>(supCoord) * kCellSize +
-                             static_cast<float>(edgeSub) * kVoxelSize;
-        vec3 pos{(static_cast<float>(cx) + 0.5f) * kCellSize,
-                 (static_cast<float>(cy) + 0.5f) * kCellSize,
-                 (static_cast<float>(cz) + 0.5f) * kCellSize};
-        const float halfUp =
-            upAxis == 0 ? kContainerHalf.x
-                        : (upAxis == 1 ? kContainerHalf.y : kContainerHalf.z);
-        const float seatCoord = standM + static_cast<float>(upSign) * halfUp;
-        if (upAxis == 0) pos.x = seatCoord;
-        else if (upAxis == 1) pos.y = seatCoord;
-        else pos.z = seatCoord;
-        Entity e = spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf),
-                                      PropId::SupplyCrate, layer);
-        if (e == entt::null) continue;
+        }
+        // Never in standing water: клетка ВЕЩИ — над опорой по нормали её грани.
+        // A crate in a kerbed sump is loot the player can see across the room
+        // and never reach. One array index: the field is resolved by name once.
+        const int ax = anchor_face_axis(spot.floorFace);
+        const int dir = anchor_face_dir(spot.floorFace);
+        const int ix = spot.cx + (ax == 0 ? dir : 0);
+        const int iy = spot.cy + (ax == 1 ? dir : 0);
+        const int iz = spot.cz + (ax == 2 ? dir : 0);
+        if ((medium_level_at(world,
+                             macro_index(wrap_macro(ix), wrap_macro(iy),
+                                         wrap_macro(iz))) &
+             0xFFFFu) >= kWetQuanta) {
+            ++wet;
+            continue;
+        }
+        // ЯЩИК — ПРОП (S14.1, B1): строка props.csv supply_crate — скин, AABB,
+        // масса из данных; якорь — В ПОЛ глаголом постановки. Контейнер остаётся
+        // ортогональным компонентом (S14.1).
+        const Entity e =
+            place_prop_standing(reg, world, layer, spot.cx, spot.cy, spot.cz,
+                                spot.floorFace, spot.backFace, PropId::SupplyCrate);
+        if (e == entt::null) {
+            ++refused;
+            continue;
+        }
         // «Вид комнаты» мёртв (S12.2, rooms-object F): содержимое катится по
-        // этажной таблице; тематику места дадут модуль и глаголы, не вид.
+        // смеси строки модуля; тематику места дадут модуль и глаголы, не вид.
         reg.emplace<Container>(
             e, roll_in_room(pick_kind(spec, giga::hash_u32(h ^ 0x5bf03635u)), floorNumber,
                             giga::hash_u32(h ^ 0xc2b2ae35u)));
         ++made;
     }
+    // Что не встало — ВСЛУХ (S11): три разных отказа, путать нельзя.
+    std::printf("[crates] floor %d: %u of %u (no spot %u, wet %u, refused %u)\n",
+                floorNumber, made, want, noSpot, wet, refused);
     return made;
 }
 

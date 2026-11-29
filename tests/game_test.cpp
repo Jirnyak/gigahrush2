@@ -4735,13 +4735,11 @@ static void test_containers() {
     // Every geometry family must produce a usable number of crates, not just the ones
     // with many rooms. A pillar plate with 16 rooms and as much floor as a 256-room
     // warren once got THREE reachable crates on a whole floor from scaling on rooms
-    // alone, measured in the running game. Геометрия = модуль.
-    // ХРУЩИ ВНЕ ОБХОДА — НА ОДИН КОММИТ, И ЭТО ДЕФЕКТ, А НЕ ИСКЛЮЧЕНИЕ: замер
-    // 2026-11-29 — 3 ящика из 64 попыток (61 отсеял `floor_standable`, который
-    // судит ТИП клетки, а пол квартиры хрущей — плита внутри клетки; долг S23
-    // в SKELETON). Лечение — ящик встаёт дверью `room_stand_spots` +
-    // `place_prop_standing`, как мебель модулей; тогда хрущи вернутся сюда.
-    for (FloorKind fk : {FloorKind::Padic, FloorKind::Blame}) {
+    // alone, measured in the running game. Геометрия = модуль: обход по всем.
+    // Хрущи давали 3 ящика из 64 (2026-11-29), пока ящик искал место типовым
+    // `floor_standable`; с двери постановки — как мебель модулей.
+    for (int k = 0; k < static_cast<int>(FloorKind::Count); ++k) {
+        const FloorKind fk = static_cast<FloorKind>(k);
         CHECK(container_budget(/*roomCount=*/256) >= kContainerFloorMin);
         World fw;
         generate_floor(fw, -26, floor_spec(fk), 11u);
@@ -4752,13 +4750,16 @@ static void test_containers() {
         CHECK(n >= 8);
     }
     int reachable = 0;
+    // «Стоит на настоящем полу» — языком движка, а не клеткой центра: якорь
+    // ящика жив и смотрит ВВЕРХ против гравитации (S20). С 2026-11-29 ящик
+    // ставит глагол `place_prop_standing` спиной к стене, и центр корпуса
+    // законно заходит за границу клетки в клетку стены — прежний судья
+    // `floor_standable(клетка центра)` мерил прокси, а не опору.
+    const std::uint8_t upFace = anchor_face_pack(2, +1); // кадр падика — NegZ
     for (auto e : reg.view<const Container, const Transform>()) {
-        const Transform& t = reg.get<const Transform>(e);
-        const int cx = static_cast<int>(t.pos.x / kCellSize);
-        const int cy = static_cast<int>(t.pos.y / kCellSize);
-        const int cz = static_cast<int>(t.pos.z / kCellSize);
-        // ANY storey — what is pinned is that every crate sits on a real floor.
-        CHECK(floor_standable(w, cx, cy, cz));
+        const SubVoxelAnchor& a = reg.get<const SubVoxelAnchor>(e);
+        CHECK(a.face == upFace);
+        CHECK(anchor_alive(w, a));
         ++reachable;
     }
     CHECK(reachable == static_cast<int>(made));

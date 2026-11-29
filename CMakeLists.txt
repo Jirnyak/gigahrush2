@@ -1164,7 +1164,10 @@ if(GIGA_BUILD_TESTS)
     # бинаря по правилу выше: `audit_test: 1332 checks, 0 failures`.
     add_test(NAME audit_findings COMMAND audit_test)
     set_tests_properties(audit_findings PROPERTIES
-        PASS_REGULAR_EXPRESSION "audit_test: 1333 checks, 0 failures")
+        # 1333 -> 1461 (+128, 2026-11-29): ящик встаёт дверью постановки — на
+        #   этаже −3 ящиков 62 → 64, travel_keeps_crate_records проверяет каждый
+        #   из 64 слотов: +2 × 64.
+        PASS_REGULAR_EXPRESSION "audit_test: 1461 checks, 0 failures")
 
     # THE COUNT IS PINNED HERE TOO — the same mechanism as audit_findings above, now on
     # the target that carries 3,887 of the repo's 4,036 CHECK sites. Until this line
@@ -2906,7 +2909,14 @@ if(GIGA_BUILD_TESTS)
         #   +2 settle (pop == строка модуля вместо > 300, две строки), +1 wander
         #     (число мобов стенда). Soak и hunt держат прежнюю нагрузку локальной
         #     строкой правил стенда — их числа не сдвинулись.
-        PASS_REGULAR_EXPRESSION "game_test: 251544 checks, 0 failures")
+        # 251544 -> 251692 (+148, 2026-11-29, ящик встаёт дверью постановки
+        #   `room_stand_spots` + `place_prop_standing`, как мебель модулей):
+        #   test_containers +72 — хрущи вернулись в обход (+2: были 3 ящика из
+        #   64, стало 64), судья «стоит на полу» — живой якорь вверх, 2 проверки
+        #   на ящик вместо `floor_standable` клетки центра (на −50 ящиков 58 →
+        #   64: +70); test_saveload_all +76 — на −3 ящиков 62 → 64, проверки по
+        #   заполненным слотам. Мутация «якорь ящика в воздух» — 64 красных.
+        PASS_REGULAR_EXPRESSION "game_test: 251692 checks, 0 failures")
 
     # Opaque-box E2E scenario suite (форк ce066615, переавторено под наши
     # сигнатуры).
