@@ -544,17 +544,6 @@ static void test_floor_spec() {
     CHECK(res.population > der.population);
     CHECK(res.hostility < der.hostility);
 
-    // floor_spec_for is a pure, in-range mapping from a SIGNED floor number to a
-    // rule-set, symmetric about the hub (a floor and its mirror share a kind).
-    CHECK(floor_spec_for(0).kind == FloorKind::Residential); // hub always safe
-    CHECK(floor_spec_for(6).kind == FloorKind::Derelict);    // 6 % 7 == 6
-    CHECK(floor_spec_for(-6).kind == floor_spec_for(6).kind); // mirror symmetry
-    CHECK(floor_spec_for(24).kind == FloorKind::Derelict);   // deep extreme wrecked
-    CHECK(&floor_spec_for(5) == &floor_spec_for(5));          // deterministic
-    for (int f = -64; f <= 64; ++f)
-        CHECK(static_cast<int>(floor_spec_for(f).kind) <
-              static_cast<int>(FloorKind::Count));
-
     // --- The V-shape spawn math (#13d-i, master_prompt §4) ------------------
     // depth: 0 at the hub, saturates to 1 at |floor| >= 25, symmetric in sign.
     CHECK(floor_depth01(0) == 0.0f);
@@ -579,7 +568,7 @@ static void test_floor_spec() {
     // count: always within the live budget; sparse near the hub, dense deep; a
     // hostile floor is never sparser than a safe one at the same depth.
     for (int f = -40; f <= 40; ++f) {
-        const int c = floor_mob_count(f, floor_spec_for(f));
+        const int c = floor_mob_count(f, (f & 1) ? der : res);
         CHECK(c >= 0 && c <= kMobSoftCap);
     }
     CHECK(floor_mob_count(0, res) < floor_mob_count(24, der));   // hub << deep

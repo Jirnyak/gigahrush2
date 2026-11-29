@@ -7,8 +7,8 @@
 // a guard around that number.
 //
 // The floor under test is the composite the whole feature was deferred over, and it
-// is not a contrivance: the two halves genuinely co-occur. `floor_spec_for(15)`
-// resolves to Residential (population 420) and `mob_count_for_floor(15, danger 1,
+// is not a contrivance: the two halves genuinely co-occur. Residential rules
+// (population 420) and `mob_count_for_floor(15, danger 1,
 // Living)` resolves to ~600 heads at level 3. Floor 15 really is 420 residents
 // against 600 monsters — the "bloodbath on load" named in combat.h and monsters.md.
 //

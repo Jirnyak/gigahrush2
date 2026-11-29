@@ -139,17 +139,18 @@ A floor module is **not** one fat struct — it is the intersection of small,
 orthogonal pieces, so identity, content, and residency stay decoupled:
 
 - **`FloorCatalog`** ([src/game/floor_catalog.h](src/game/floor_catalog.h)) is
-  the index ABOVE the registry: "any number → a floor definition", total over
-  `[-127, 127]`. Two row kinds with fixed precedence: **explicit claims**
-  ("number 4 is padic") and **patterns** ("every `|n| % 5 == 4` is industrial" —
-  the defaults, first-registered-match wins). An explicit claim always beats
-  every pattern, and a SECOND claim on one number is **refused at registration
-  and recorded** — `tests/suite_floorcatalog.inl` pins the default catalog
-  collision-free, so two modules can never silently share a number. The padic
-  module's claim on **4** (where the pattern chain says Industrial) is the
-  standing proof of the precedence rule. `build_default_floor_catalog` =
-  `floor_spec_for`'s V-shape chain as pattern rows + every module folder's
-  claims; the app registers a `FloorStreamer` module for each claim.
+  the index ABOVE the registry: "number → the module that claimed it", and
+  nothing else. **A floor exists only by a module's explicit claim** (owner,
+  2026-11-29: every floor is its own module) — padic 4, blame 5, khrushi 6;
+  `claimed(n)` answers `nullptr` for every other number, and the caller has to
+  live with "no floor there". The pattern rows ("every `|n| % 5 == 4` is
+  industrial"), the Residential fallback, the `floor_spec_for` chain and the
+  app's 13-row demo stack were all deleted the same day: they handed unclaimed
+  numbers another module's look by formula, which is a theme by another name.
+  A SECOND claim on one number is **refused at registration and recorded** —
+  `tests/suite_floorcatalog.inl` pins the default catalog collision-free and
+  sweeps all 255 numbers for phantoms. The app registers a `FloorStreamer`
+  module for each claim and starts on `start_floor_number()`.
 - **`FloorRegistry`** ([src/game/floor_registry.h](src/game/floor_registry.h))
   owns only the mapping. `assign(number, module)` / `clear_number(number)` move
   the mutable label; `set_resident(module, layer)` / `evict(module)` track where

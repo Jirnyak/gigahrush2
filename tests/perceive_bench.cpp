@@ -248,16 +248,18 @@ int main(int argc, char** argv) {
     LevelStack stack;
     const LayerId ground = stack.push_layer();
     // МОДУЛЬ ЭТАЖА — ИЗ КАТАЛОГА, тем же вопросом, что задаёт приложение
-    // (`floor_catalog().resolve(number).kind`). `floor_spec_for(number)` на
-    // этот вопрос НЕ отвечает: он раздаёт характер по V-образной шкале и про
-    // заявки модулей не знает — первая редакция стенда звала его и молча
-    // мерила падик под номерами 5 и 6 (три таблицы совпали до третьего знака).
+    // (`claimed(number)`): этаж существует только по заявке модуля.
     FloorCatalog catalog;
     if (!build_default_floor_catalog(catalog)) {
         std::printf("ОТКАЗ: каталог этажей не собрался\n");
         return 1;
     }
-    const FloorKind kind = catalog.resolve(floor).kind;
+    const FloorDef* def = catalog.claimed(floor);
+    if (!def) {
+        std::printf("ОТКАЗ: этаж %d не заявлен ни одним модулем\n", floor);
+        return 1;
+    }
+    const FloorKind kind = def->kind;
     const FloorSpec& spec = floor_spec(kind);
     generate_floor(stack.layer(ground), floor, spec,
                    1337u ^ (static_cast<std::uint32_t>(floor) * 0x9e3779b9u));

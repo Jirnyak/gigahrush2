@@ -1132,58 +1132,17 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
 // Matches Controller::moveSpeed's own default ([components.h]).
 constexpr float kPlayerWalkSpeed = 6.0f;       // fog.w, scales the hemispheric term
 
-// The demo floor stack: one row per floor MODULE. Numbers are the in-game labels
-// the FloorRegistry assigns (floors.md); kinds are picked to show every geometry
-// family side by side. Floor 0 is the residential hub the player starts on.
-struct DemoFloor {
-    int number;
-    game::FloorKind kind;
-};
-//
-// The numbers are DEEP on purpose, and this is a correction rather than content.
-// The stack used to be 0..4, and every depth budget in the game keys off |z|:
-//
-//   * `anchor_for_floor` snaps anything within a few floors of 0 to FloorBit::Z0, so
-//     all five floors drew from the same habitat slice of the 69-kind roster.
-//   * `samosbor_duty01` at |z| <= 4 is ~2%, so the depth gradient the samosbor clock
-//     exists to produce was invisible — one duty figure, five floors.
-//   * `economy_band` put every floor in E0, capping loot at 90 roubles, so the
-//     extraction loop's entire risk/reward curve was flat.
-//
-// Three shipped systems were therefore unobservable, and no test would have said so
-// because each of them is correct in isolation. The anchors the mob ecology actually
-// authors are {-50, -36, -26, 0, +14, +30}, so the stack now reaches them: the hub,
-// two shallow floors, then the four descending anchors and the two above.
-constexpr DemoFloor kDemoFloors[] = {
-    {0, game::FloorKind::Residential},   // start / hub — E0, samosbor ~2% duty
-    {1, game::FloorKind::Commercial},
-    {2, game::FloorKind::Industrial},
-    {-1, game::FloorKind::Commercial},   // пошаговый спуск без прыжка 0 -> -8
-    {-2, game::FloorKind::Residential},
-    {-4, game::FloorKind::Industrial},
-    {-8, game::FloorKind::Derelict},     // E1
-    {-14, game::FloorKind::Industrial},  // E2
-    {-26, game::FloorKind::Derelict},    // anchor ZMinus26 — E3
-    {-36, game::FloorKind::Industrial},  // anchor ZMinus36
-    {-50, game::FloorKind::Derelict},    // anchor ZMinus50 — E4, samosbor ~94% duty
-    {14, game::FloorKind::Commercial},   // anchor ZPlus14 — up is depth too
-    {30, game::FloorKind::Residential},  // anchor ZPlus30
-};
 
 
-// The floor catalog — the data-driven "ANY number -> a floor" index
-// ([floor_catalog.h]). The pattern rows (the modulo V-shape defaults) and every
-// module folder's explicit claim (the padic module claims 4) come from
-// build_default_floor_catalog; the demo rows above are layered on as this app's
-// own claims. Built once. A refused claim — two floors on one number — logs
-// loudly here and is RED in tests/suite_floorcatalog.inl, so a duplicate can
-// never silently shadow a module.
+// The floor catalog ([floor_catalog.h]): number -> the module that claimed it.
+// Этаж существует ТОЛЬКО по заявке модуля (владелец 2026-11-29: каждый этаж —
+// свой модуль); здесь жил демо-стек из 13 строк «номер → вид», и все 13 были
+// падиком под разными правилами. Built once. A refused claim — two modules on
+// one number — logs loudly here and is RED in tests/suite_floorcatalog.inl.
 const game::FloorCatalog& floor_catalog() {
     static game::FloorCatalog cat;
     static const bool ok = [] {
-        bool good = game::build_default_floor_catalog(cat);
-        for (const DemoFloor& f : kDemoFloors)
-            good &= cat.claim(f.number, {"demo", f.kind});
+        const bool good = game::build_default_floor_catalog(cat);
         if (!good)
             std::fprintf(stderr,
                          "[floors] catalog claim REFUSED: %d conflicts, first at "
@@ -1228,15 +1187,25 @@ void aim_player(Registry& reg, Entity player) {
     reg.get<Controller>(player).fly = false;
 }
 
-// Kind / rule-set for ANY floor number, resolved through the catalog: an
-// explicit claim when one exists, else the pattern defaults. TOTAL — pick any
-// number and there is a floor there ([floor_catalog.h]), which is what lets
-// teleport and streaming stop caring whether a number was hand-listed.
-game::FloorKind kind_for_floor(int number) {
-    return floor_catalog().resolve(number).kind;
-}
+// Kind / rule-set of a CLAIMED floor. Незаявленный номер — этажа нет:
+// `spec_for_floor` отвечает nullptr (загрузка сейва и лифт это проверяют), а
+// `kind_for_floor` зовут только про зарегистрированный этаж — стек приложения
+// и есть заявки каталога, — так что промах здесь — нарушенный контракт, и он
+// гасит процесс вслух, а не подсовывает чужой модуль.
 const game::FloorSpec* spec_for_floor(int number) {
-    return &game::floor_spec(kind_for_floor(number));
+    const game::FloorDef* def = floor_catalog().claimed(number);
+    return def ? &game::floor_spec(def->kind) : nullptr;
+}
+game::FloorKind kind_for_floor(int number) {
+    const game::FloorDef* def = floor_catalog().claimed(number);
+    if (!def) {
+        std::fprintf(stderr,
+                     "[floors] FATAL: этаж %d не заявлен ни одним модулем — "
+                     "вид спрошен у несуществующего этажа\n",
+                     number);
+        std::abort();
+    }
+    return def->kind;
 }
 
 // Ceiling on how many monsters one floor may add. The V-shape budget saturates
@@ -2467,7 +2436,15 @@ int main(int argc, char** argv) {
         }
     }
     // Если передан --floor N, он перекрывает стартовый этаж шва (хрущи):
-    // приложение не видит манифестов модулей — номер отдаёт каталог.
+    // приложение не видит манифестов модулей — номер отдаёт каталог. Номер без
+    // заявки модуля — этажа нет: говорим вслух и стартуем со шва.
+    if (shotFloorWanted && !floor_catalog().claimed(shotFloor)) {
+        std::fprintf(stderr,
+                     "[floors] --floor %d: этаж не заявлен ни одним модулем; "
+                     "старт на этаже %d\n",
+                     shotFloor, game::start_floor_number());
+        shotFloorWanted = false;
+    }
     const int startFloor =
         shotFloorWanted ? shotFloor : game::start_floor_number();
     shotFloorWanted = false;
@@ -3110,8 +3087,8 @@ int main(int argc, char** argv) {
         // and leaving a floor folds its crowd back — re-entry re-embodies the same
         // records, so the population never grows per visit.
         streamer.init(stack, /*keepRadius=*/0);
-        // The registered building = the catalog's EXPLICIT CLAIMS: the demo rows
-        // plus every module folder's own number (padic's 4, khrushi's 6).
+        // The registered building = the catalog's claims: every module folder's
+        // own number (padic 4, blame 5, khrushi 6) and nothing else.
         for (int f = game::kMinFloor; f <= game::kMaxFloor; ++f) {
             const game::FloorDef* def = floor_catalog().claimed(f);
             if (!def) continue;
@@ -3119,13 +3096,6 @@ int main(int argc, char** argv) {
             std::uint32_t fseed =
                 1337u ^ (static_cast<std::uint32_t>(f) * 0x9e3779b9u);
             streamer.add_module(registry, f, def->kind, fseed);
-        }
-        // Если --floor N указал на незаявленный этаж, регистрируем его из каталога.
-        if (registry.module_at(startFloor) == game::kInvalidModule) {
-            const game::FloorDef& def = floor_catalog().resolve(startFloor);
-            const std::uint32_t fseed =
-                1337u ^ (static_cast<std::uint32_t>(startFloor) * 0x9e3779b9u);
-            streamer.add_module(registry, startFloor, def.kind, fseed);
         }
         macroSim.set_floors_from(registry);
         streamer.set_floor_restore([&streamer, &registry](World& w,

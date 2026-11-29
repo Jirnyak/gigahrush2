@@ -85,14 +85,6 @@ struct FloorSpec {
 // catalog (stable for the process lifetime).
 const FloorSpec& floor_spec(FloorKind kind);
 
-// Pick a rule-set for a SIGNED floor NUMBER (0 = hub; + up / − down). The KIND
-// half of the V-shape ([floors.md] §danger, master_prompt §4): symmetric about
-// the hub (a floor and its mirror share a character), the hub always safe, the
-// deep extremes trending derelict. Deterministic — reproduces exactly across
-// runs. Floor number is the mutable in-game label, not a storage slot; a stopgap
-// until the per-module registry assigns specs explicitly. (danger / count / tier
-// are the OTHER half — floor_danger / floor_mob_count / floor_mob_tier below.)
-const FloorSpec& floor_spec_for(int floor);
 
 // ---------------------------------------------------------------------------
 // The V-shape spawn math (master_prompt §4, memory `floor-module-architecture`).
