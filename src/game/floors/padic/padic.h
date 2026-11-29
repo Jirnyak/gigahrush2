@@ -42,8 +42,7 @@
 #endif
 
 #include <vector>
-#include "game/floor_gen.h"  // FloorPlaceCtx — контекст хука расстановки
-#include "game/floor_spec.h" // FloorKind, FloorSpec
+#include "game/floor_window.h" // язык игры для модуля: двери, словари, глаголы
 #include "ecs/registry.h"
 #include "world/gravity.h"   // GravityRegime — the module declares its frame
 #include "world/level_stack.h"
@@ -53,8 +52,6 @@ class World;
 }
 
 namespace giga::game {
-
-class FloorCatalog;
 
 // The number this module claims outright. A claim, not a pattern: exactly one
 // module may hold it, and a second claimant is a refused registration + a red
@@ -114,9 +111,8 @@ inline constexpr FloorSpec kPadicRules{
 // у таблицы kModuleGenVersions в floor_gen.cpp.
 inline constexpr std::uint32_t kPadicGenVersion = 3;
 
-// Register the module's catalog rows (currently: the claim on number 4).
-// Returns false if the claim was refused — another module took the number.
-bool register_padic_floor(FloorCatalog& cat);
+// ЗАЯВКУ номера kPadicFloorNumber делает шов floor_catalog.cpp (2026-11-29):
+// модуль каталога этажей не видит — его нет в окне (game/floor_window.h).
 
 // The geometry: the dormitory tower (см. схему владельца, 2026-07-31) — 3-cell
 // storeys with a two-slab ceiling/floor sandwich, 2-cell corridors along the

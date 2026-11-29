@@ -46,8 +46,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "game/floor_gen.h"  // FloorPlaceCtx — контекст хука расстановки
-#include "game/floor_spec.h" // FloorKind, FloorSpec
+#include "game/floor_window.h" // язык игры для модуля: двери, словари, глаголы
 #include "world/gravity.h"   // GravityRegime — the module declares its frame
 
 namespace giga {
@@ -55,8 +54,6 @@ class World;
 }
 
 namespace giga::game {
-
-class FloorCatalog;
 
 // The number this module claims outright. The pattern chain would make 5
 // Commercial (5 % 3 == 2); the claim beats it, one module per number
@@ -101,8 +98,8 @@ inline constexpr FloorSpec kBlameRules{
 // у таблицы kModuleGenVersions в floor_gen.cpp.
 inline constexpr std::uint32_t kBlameGenVersion = 2;
 
-// Register the module's catalog rows (currently: the claim on number 5).
-bool register_blame_floor(FloorCatalog& cat);
+// ЗАЯВКУ номера kBlameFloorNumber делает шов floor_catalog.cpp (2026-11-29):
+// модуль каталога этажей не видит — его нет в окне (game/floor_window.h).
 
 // The module's LAWS, before any geometry: gravity frame + sub-material
 // registry. Runs on every floor entry, generated or restored. Idempotent.

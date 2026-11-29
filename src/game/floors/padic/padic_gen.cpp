@@ -40,9 +40,7 @@
 #include "core/rng.h"
 #include "game/floors/padic/padic.h"
 
-#include "game/floor_gen.h"
-#include "game/room.h"          // room_declare — модуль объявляет свои комнаты (S12.1)
-#include "game/fast_travel.h"   // kFastShaftR / kFastLobbyR — the shaft footprint
+#include "game/floor_window.h" // язык игры для модуля: двери, словари, глаголы
 #include "world/medium.h" // kGasField (fluid.h умер)
 #include "world/destruct.h" // kSubMaterialName
 #include "world/lattice.h"

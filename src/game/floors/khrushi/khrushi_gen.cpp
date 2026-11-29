@@ -22,10 +22,7 @@
 #include "core/rng.h"
 #include "game/floors/khrushi/khrushi.h"
 
-#include "game/antourage/antourage.h" // AntourageBake, WireChain — street wires
-#include "game/fast_travel.h" // kFastLobbyR — the hub square footprint
-#include "game/floor_gen.h"
-#include "game/room.h"        // room_declare — модуль объявляет свои комнаты (S12.1)
+#include "game/floor_window.h" // язык игры для модуля: двери, словари, глаголы
 #include "world/anchor.h"   // anchor_face_pack — the wire's attachment face
 #include "world/destruct.h" // kSubMaterialName
 #include "world/lattice.h"

@@ -218,14 +218,15 @@ floors --ride's descent-only hops cannot).
 **Modularity beats DRY here, deliberately.** A floor folder spells its content
 out in full even where it repeats another folder's pattern, so modules stay
 independently editable, deletable, and copy-pasteable as templates — no shared
-"floor utils" layer to tangle them. A module touches exactly two PLACES outside
-its folder, all of it data rows: one registration call in
-`build_default_floor_catalog` ([floor_catalog.cpp](src/game/floor_catalog.cpp))
-and its rows in `floor_gen.cpp`'s per-kind dispatch tables — **nine of them as
-of 2026-11-08**: `kGenerators`, `kRuleDeclarers`, `kRuleAppliers`,
-`kGravityFrames`, `kRoomDeclarers`, `kDoorwayEnumerators`, `kContentPlacers`,
-`kAntourageExtras`, `kModuleGenVersions`. Delete the
-folder + those two rows and the floor is gone cleanly. CMake globs
+"floor utils" layer to tangle them. A module touches exactly three PLACES
+outside its folder, all of it data rows: its value in `FloorKind` (one per
+folder, held by `source_rules`), its claim in `build_default_floor_catalog`
+([floor_catalog.cpp](src/game/floor_catalog.cpp), by the manifest constant
+`k<Name>FloorNumber`) and its rows in `floor_gen.cpp`'s per-kind dispatch
+tables — **ten of them as of 2026-11-29**: `kGenerators`, `kRuleDeclarers`,
+`kRuleAppliers`, `kGravityFrames`, `kRoomDeclarers`, `kDoorwayEnumerators`,
+`kContentPlacers`, `kAntourageExtras`, `kModuleGenVersions`, `kFloorRules`.
+Delete the folder + those rows and the floor is gone cleanly. CMake globs
 `src/game/*.cpp` recursively, so a new folder needs no build edit.
 
 **The wall is the compiler's (owner, 2026-11-29: modules never cross, no theme
@@ -241,6 +242,19 @@ hand-written `#define` of a pass, the pass only on the pinned CMake lines, every
 folder under `floors/` a registered module, and no header that only modules
 include (that is a theme layer moved out of `floors/`). Code two floors need is
 a copy in each folder.
+
+**The module sees the game through ONE WINDOW** (`src/game/floor_window.h`,
+2026-11-29; owner: "a floor module is a code editor — it writes the floor in C
+with the game's doors, dictionaries and verbs"; pattern — timaert's squad-module
+window). From the game layer a module file includes only the window — the seam
+contract (`floor_gen.h`), its rules row (`floor_spec.h`), rooms (`room.h`), the
+placement verbs (`prop_system.h`), the mob birth door (`mob_spawn.h`), the lift
+lattice footprint (`fast_travel.h`) and antourage — plus the world substrate
+(`world/`, `core/`, `ecs/`, `sim/`) and its own folder. The window's include list
+is pinned verbatim in `source_rules`: widening it widens every module at once and
+is a visible decision. The floor catalog is NOT in the window — the seam claims
+each module's number from its manifest constant (`k<Name>FloorNumber`), so a
+module cannot look up another floor.
 
 ## Streaming — one live floor at a time
 

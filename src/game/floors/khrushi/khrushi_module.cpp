@@ -10,11 +10,7 @@
 
 #include "core/rng.h"   // hash_u32 — выбор строки моба и клетки на крыше
 #include "core/wrap.h"
-#include "game/floor_catalog.h"
-#include "game/floor_gen.h"  // floor_standable — не сеять в парапет
-#include "game/mob_spawn.h"  // spawn_mob_at — ЕДИНАЯ дверь рождения моба
-#include "game/prop_system.h"
-#include "game/room.h"     // FloorRooms/Room — объявленные глаголы комнат
+#include "game/floor_window.h" // язык игры для модуля: двери, словари, глаголы
 #include "world/anchor.h"
 #include "world/surface.h"
 #include "world/types.h"
@@ -23,10 +19,6 @@
 #include <cstddef>
 
 namespace giga::game {
-
-bool register_khrushi_floor(FloorCatalog& cat) {
-    return cat.claim(kKhrushiFloorNumber, {"khrushi", FloorKind::Khrushi});
-}
 
 namespace {
 

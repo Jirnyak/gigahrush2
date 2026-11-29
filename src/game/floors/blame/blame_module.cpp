@@ -5,13 +5,9 @@
 // the cantilever balconies) register from THIS file, so deleting the folder
 // deletes the floor cleanly and nothing else has to know.
 #include "game/floors/blame/blame.h"
-#include "game/floor_catalog.h"
+#include "game/floor_window.h" // язык игры для модуля: двери, словари, глаголы
 
 namespace giga::game {
-
-bool register_blame_floor(FloorCatalog& cat) {
-    return cat.claim(kBlameFloorNumber, {"blame", FloorKind::Blame});
-}
 
 std::uint32_t blame_place(const FloorPlaceCtx& ctx) {
     // НОЛЬ ОБЪЯВЛЯЕТ МОДУЛЬ, и причина живёт здесь, а не в таблице диспатча

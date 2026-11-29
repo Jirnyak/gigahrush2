@@ -52,8 +52,7 @@
 #include <vector>
 
 #include "ecs/registry.h"
-#include "game/floor_gen.h"  // FloorPlaceCtx — контекст хука расстановки
-#include "game/floor_spec.h" // FloorKind, FloorSpec
+#include "game/floor_window.h" // язык игры для модуля: двери, словари, глаголы
 #include "world/gravity.h"   // GravityRegime — the module declares its frame
 #include "world/level_stack.h"
 
@@ -62,8 +61,6 @@ class World;
 }
 
 namespace giga::game {
-
-class FloorCatalog;
 
 // The number this module claims outright. The pattern chain would make 6
 // Derelict (6 % 7 == 6); the claim beats it, one module per number
@@ -110,8 +107,8 @@ inline constexpr std::uint32_t kKhrushiGenVersion = 2;
 // the top is the street, the bottom is the "sky" of the wrapped torus).
 inline constexpr int kKhrushiSlabZ = 2;
 
-// Register the module's catalog rows (currently: the claim on number 6).
-bool register_khrushi_floor(FloorCatalog& cat);
+// ЗАЯВКУ номера kKhrushiFloorNumber делает шов floor_catalog.cpp (2026-11-29):
+// модуль каталога этажей не видит — его нет в окне (game/floor_window.h).
 
 // The module's LAWS, before any geometry: gravity frame + sub-material
 // registry. Runs on every floor entry, generated or restored. Idempotent.

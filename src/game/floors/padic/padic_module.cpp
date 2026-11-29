@@ -5,9 +5,7 @@
 // quests, events and interactive objects register from THIS file, so deleting
 // the folder deletes the floor cleanly and nothing else has to know.
 #include "game/floors/padic/padic.h"
-#include "game/floor_catalog.h"
-#include "game/prop_system.h"
-#include "game/room.h" // FloorRooms/Room — объявленные глаголы BSP-листьев
+#include "game/floor_window.h" // язык игры для модуля: двери, словари, глаголы
 #include "ecs/components.h"
 #include "core/wrap.h"
 #include "world/anchor.h"
@@ -20,10 +18,6 @@
 #include <cstdio>
 
 namespace giga::game {
-
-bool register_padic_floor(FloorCatalog& cat) {
-    return cat.claim(kPadicFloorNumber, {"padic", FloorKind::Padic});
-}
 
 namespace {
 
