@@ -140,7 +140,7 @@ static void test_wall_interactables_seed_and_collect() {
     // ...а строка каталога этажа несёт РОВНО легаси-полосы: перенос принят
     // неизменностью (тот же сид → та же расстановка), не переписыванием.
     {
-        const game::FloorSpec& spec = game::floor_spec(game::FloorKind::Residential);
+        const game::FloorSpec& spec = game::floor_spec(game::FloorKind::Padic);
         for (std::size_t b = 0; b < kLegacyWallBandCount; ++b) {
             CHECK(spec.wallDevices[b].prop == kLegacyWallBands[b].prop);
             CHECK(spec.wallDevices[b].per2000 == kLegacyWallBands[b].per2000);
@@ -252,7 +252,7 @@ static void test_ceiling_lights_seed_and_collect() {
     // тот же сид обязан дать те же плафоны, что монетка).
     {
         const game::FloorSpec& sp =
-            game::floor_spec(game::FloorKind::Residential);
+            game::floor_spec(game::FloorKind::Padic);
         for (std::size_t b = 0; b < kLegacyLampMixCount; ++b) {
             CHECK(sp.ceilingLights[b].prop == kLegacyLampMix[b].prop);
             CHECK(sp.ceilingLights[b].per2000 == kLegacyLampMix[b].per2000);
@@ -2029,7 +2029,7 @@ static void test_gpu_handoff_destroys_parent_without_cpu_debris() {
 static void test_clear_layer_props_spares_containers() {
     World w;
     const int floorZ = -3;
-    const game::FloorKind kind = game::FloorKind::Residential;
+    const game::FloorKind kind = game::FloorKind::Padic;
     // Same seed formula main.cpp refresh_floor_containers uses.
     const std::uint32_t seed =
         0xC0FFEEu ^ static_cast<std::uint32_t>(floorZ) * 0x9e3779b9u;
@@ -2040,7 +2040,7 @@ static void test_clear_layer_props_spares_containers() {
                         game::floor_spec(kind), 1337u);
     const LayerId layer = 0;
     const std::uint32_t made =
-        game::spawn_floor_containers(reg, w, floorZ, kind, layer, seed, /*cap=*/64u);
+        game::spawn_floor_containers(reg, w, floorZ, floor_spec(kind), layer, seed, /*cap=*/64u);
     CHECK(made > 4u);
 
     // One roster prop through the spawn_prop route (StaticPropTag attached).
@@ -2613,7 +2613,9 @@ static void test_e_ladder_targets_by_aim() {
 // НАПОЛЬНЫЕ СТАНЦИИ (владелец 2026-11-07: «станки в мир сейчас»): станок
 // СТОИТ на полу спиной к стене — опора обязательна, якорь в ПОЛ, станция
 // достижима прицелом в мире, не только строкой таблицы. Обе полярности:
-// без полосы — ноль; раскладка каталога — Industrial точит, Derelict пуст.
+// без полосы — ноль, с полосой — станки. Механизм агностичен: проп — любая
+// строка props.csv с интерактором, полосу пишет строка правил модуля
+// (владелец 2026-11-29: «токарный станок — проп + интерактор, произвольный»).
 static void test_floor_stations_stand_on_floor() {
     Registry reg;
     World world;
@@ -2649,16 +2651,6 @@ static void test_floor_stations_stand_on_floor() {
               game::CraftStation::Lathe);
     }
     CHECK(stations == static_cast<int>(n));
-
-    // Раскладка каталога — данные строки этажа, не ветки сеялки.
-    const game::FloorSpec& works = game::floor_spec(game::FloorKind::Industrial);
-    CHECK(works.floorDevices[0].prop == game::PropId::Lathe &&
-          works.floorDevices[0].per2000 > 0);
-    CHECK(works.floorDevices[1].prop == game::PropId::Workbench &&
-          works.floorDevices[1].per2000 > 0);
-    const game::FloorSpec& ruins = game::floor_spec(game::FloorKind::Derelict);
-    for (std::size_t b = 0; b < game::kMaxDeviceBands; ++b)
-        CHECK(ruins.floorDevices[b].per2000 == 0);
 }
 
 void test_props_game_all() {

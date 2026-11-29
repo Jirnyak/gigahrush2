@@ -164,9 +164,16 @@ orthogonal pieces, so identity, content, and residency stay decoupled:
   number, kind, seed)` registers a module's identity + how to (re)build it,
   without loading it; `ensure_loaded(number)` materializes it on demand;
   `travel(...)` rides the elevator load-first. See **Streaming** below.
-- **`FloorSpec`** ([src/game/floor_spec.h](src/game/floor_spec.h)) is the per-kind
-  rule-set catalog (population, faction mix, hostility, age window) — the "local
-  modifiers" of the boundary above. `generate_floor`
+- **`FloorSpec`** ([src/game/floor_spec.h](src/game/floor_spec.h)) is a module's
+  rule-set row (population, faction mix, hostility, age window, device bands,
+  crate mix) — the "local modifiers" of the boundary above. **Each row lives in
+  its module's manifest** (`kPadicRules`, `kBlameRules`, `kKhrushiRules`); the
+  seam hands it out as `floor_spec(kind)`. `FloorKind` names MODULES only — one
+  value per folder, held one-to-one by `source_rules` (owner, 2026-11-29: the
+  four folderless archetypes Residential/Commercial/Industrial/Derelict, all
+  drawn by padic under different rules, and the mob themes keyed by them, were
+  cut). The depth law — `floor_danger`/`floor_mob_tier`/`mob_count_for_floor`
+  by the floor's number — stays a world law; the module's row adds to it. `generate_floor`
   ([src/game/floor_gen.h](src/game/floor_gen.h)) turns `(seed, number, spec)` into
   the module's whole 128³ interior. 
   

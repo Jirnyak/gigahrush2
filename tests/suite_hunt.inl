@@ -20,6 +20,12 @@
 #include "game/hunt.h"
 #include "game/settle.h" // embody_settled — шов воплощения, общий со стримером
 
+// Голов в сценарии 420-vs-600 — ЯВНО, капом спавна. До 2026-11-29 это число
+// давал бюджет этажа 15 при danger 1 с темой Living 0.80 (593); тема вырезана
+// с видами, и голый бюджет того же этажа — 742. Кап держит измеренный
+// сценарий тем же, чем он был, а не тем, во что его сдвинула вырезка.
+constexpr std::uint32_t kHuntScenarioHeads = 593;
+
 static void test_hunt_all() {
     const float dt = kSimDt;
 
@@ -319,7 +325,17 @@ static void test_hunt_all() {
     {
         LevelStack stack;
         LayerId layer = stack.push_layer();
-        const FloorSpec& spec = floor_spec(FloorKind::Residential);
+        // СЦЕНАРИЙ — ЛОКАЛЬНАЯ СТРОКА ПРАВИЛ ТЕСТА (2026-11-29): вид Residential
+        // вырезан, его числа живут здесь как данные стенда — 420 душ, замес
+        // {7,1,1,0,1}, враждебность 0.05, возраст 1..90 — на геометрии падика,
+        // которой Residential и рисовался (сетка бит-в-бит та же).
+        FloorSpec spec = floor_spec(FloorKind::Padic);
+        spec.population = 420;
+        spec.factionMix[0] = 7; spec.factionMix[1] = 1; spec.factionMix[2] = 1;
+        spec.factionMix[3] = 0; spec.factionMix[4] = 1;
+        spec.hostility = 0.05f;
+        spec.minAge = 1;
+        spec.maxAge = 90;
         // Generated straight INTO the stack layer, not copied grid-only: physics reads
         // the 8^3 sub-voxel masks, and a grid-only copy drops the crowd through the
         // slab and quietly measures a floor nobody is standing on.
@@ -332,7 +348,7 @@ static void test_hunt_all() {
         bus.init();
 
         CHECK(seed_floor_from_spec(pool, 15, spec, 77u) != kInvalidNpc);
-        // Комнаты геометрии (15, Residential, 4242u) в reg.ctx — и толпа, и
+        // Комнаты геометрии (15, строка стенда, 4242u) в reg.ctx — и толпа, и
         // паки селятся по одним и тем же объявленным зонам.
         FloorRooms& huntRooms = reg.ctx().emplace<FloorRooms>();
         rooms_declare(huntRooms, 15, spec, 4242u);
@@ -351,8 +367,7 @@ static void test_hunt_all() {
         }
         const std::uint32_t mobs = spawn_floor_mobs(
             reg, stack.layer(layer), 15, danger_for_hostility(spec.hostility),
-            theme_for_kind(FloorKind::Residential), layer, 31u, /*tick=*/0, 0,
-            FloorKind::Residential);
+            layer, 31u, /*tick=*/0, kHuntScenarioHeads);
 
         // НАСТОЯЩИЙ БЕЙК ЗОН (§88/F.2) — синтетика здесь не годится и это не
         // вкус: тест мерит ХИЩНИЧЕСТВО на настоящем этаже, то есть то, как

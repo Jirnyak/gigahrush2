@@ -922,7 +922,7 @@ void floor_records_survive_a_restart() {
     // «restore не сеет» (S20.6 закон 2) на настоящем этаже.
     World w;
     const int floorZ = -3;
-    const FloorKind kind = FloorKind::Residential;
+    const FloorKind kind = FloorKind::Padic;
     const std::uint32_t seed = 0xC0FFEEu;
     generate_floor(w, floorZ, floor_spec(kind), 1337u);
 
@@ -931,7 +931,7 @@ void floor_records_survive_a_restart() {
                   1337u);
     const LayerId layer = 0;
     const std::uint32_t made =
-        spawn_floor_containers(reg, w, floorZ, kind, layer, seed, /*cap=*/64u);
+        spawn_floor_containers(reg, w, floorZ, floor_spec(kind), layer, seed, /*cap=*/64u);
     CHECK(made > 4u);
 
     // Mutate the floor the way a play session would: empty every third crate
@@ -1173,7 +1173,7 @@ constexpr std::uint8_t kMidAirZ = 4;
 
 // A Residential floor, the densest wall lattice in the table (stride 8).
 void gen_residential(World& w, int floorZ) {
-    generate_floor(w, floorZ, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(w, floorZ, floor_spec(FloorKind::Padic), 1337u);
 }
 
 // A wall cell at the standing storey with a standable (air over solid) neighbour
@@ -1641,10 +1641,10 @@ void travel_drives_the_existing_elevator() {
 
     FloorStreamer stream;
     stream.init(stack, /*keepRadius=*/0);   // two recyclable physical layers
-    stream.add_module(reg, /*number=*/0, FloorKind::Residential, /*seed=*/1u);
-    stream.add_module(reg, /*number=*/-8, FloorKind::Residential, /*seed=*/2u);
-    stream.add_module(reg, /*number=*/-26, FloorKind::Residential, /*seed=*/3u);
-    const std::uint32_t pop = floor_spec(FloorKind::Residential).population;
+    stream.add_module(reg, /*number=*/0, FloorKind::Padic, /*seed=*/1u);
+    stream.add_module(reg, /*number=*/-8, FloorKind::Padic, /*seed=*/2u);
+    stream.add_module(reg, /*number=*/-26, FloorKind::Padic, /*seed=*/3u);
+    const std::uint32_t pop = floor_spec(FloorKind::Padic).population;
 
     NpcId playerId = kInvalidNpc;
     LoadResult start = stream.ensure_loaded(stack, reg, ecs, pool, 0, playerId);
@@ -1793,7 +1793,7 @@ void travel_drives_the_existing_elevator() {
 // pin has to be re-OBSERVED from a real run — it cannot be derived while other lanes are
 // also in flight.
 void candidate_slot_recycled() {
-    const std::uint32_t pop = floor_spec(FloorKind::Residential).population;
+    const std::uint32_t pop = floor_spec(FloorKind::Padic).population;
 
     // `seed_floor_from_spec` designates `first + placed/2` — the middle-ish record, so it
     // lands in an interior room rather than a corner (population.cpp). Seeded into a fresh
@@ -1819,7 +1819,7 @@ void candidate_slot_recycled() {
         LevelStack stack;
         FloorStreamer stream;
         stream.init(stack, /*keepRadius=*/0);
-        stream.add_module(reg, /*number=*/0, FloorKind::Residential, /*seed=*/1234u);
+        stream.add_module(reg, /*number=*/0, FloorKind::Padic, /*seed=*/1234u);
         CHECK(stream.seed_all_modules(pool) == pop);
         CHECK(pool.generation(anchor) == 0);   // never died, so the handle is current
 
@@ -1867,7 +1867,7 @@ void candidate_slot_recycled() {
         LevelStack stack;
         FloorStreamer stream;
         stream.init(stack, /*keepRadius=*/0);
-        stream.add_module(reg, /*number=*/0, FloorKind::Residential, /*seed=*/1234u);
+        stream.add_module(reg, /*number=*/0, FloorKind::Padic, /*seed=*/1234u);
         CHECK(stream.seed_all_modules(pool) == pop);
         CHECK(pool.floor(anchor) == 0);
 
@@ -1960,7 +1960,7 @@ void candidate_slot_recycled() {
         LevelStack stack;
         FloorStreamer stream;
         stream.init(stack, /*keepRadius=*/0);
-        stream.add_module(reg, /*number=*/0, FloorKind::Residential, /*seed=*/1234u);
+        stream.add_module(reg, /*number=*/0, FloorKind::Padic, /*seed=*/1234u);
         CHECK(stream.seed_all_modules(pool) == pop);
 
         pool.kill(anchor);
@@ -1994,7 +1994,7 @@ void candidate_slot_recycled() {
         LevelStack stack;
         FloorStreamer stream;
         stream.init(stack, /*keepRadius=*/0);
-        stream.add_module(reg, /*number=*/0, FloorKind::Residential, /*seed=*/1234u);
+        stream.add_module(reg, /*number=*/0, FloorKind::Padic, /*seed=*/1234u);
         CHECK(stream.seed_all_modules(pool) == pop);
 
         pool.set_floor(anchor, 1);   // a cold, unregistered floor: pure relabelling
@@ -2033,7 +2033,7 @@ void candidate_slot_recycled() {
         LevelStack stack;
         FloorStreamer stream;
         stream.init(stack, /*keepRadius=*/0);
-        stream.add_module(reg, /*number=*/0, FloorKind::Residential, /*seed=*/1234u);
+        stream.add_module(reg, /*number=*/0, FloorKind::Padic, /*seed=*/1234u);
         CHECK(stream.seed_all_modules(pool) == pop);
 
         pool.kill(anchor);
@@ -2689,7 +2689,7 @@ static void floor_delta_persistence_gates() {
         unsigned seed;
     };
     const Case cases[] = {
-        {FloorKind::Residential, -2, 0x12345678u},
+        {FloorKind::Padic, -2, 0x12345678u},
         {FloorKind::Blame, 5, 0x87654321u},
         {FloorKind::Khrushi, 6, 0xCAFEBABEu},
     };
@@ -2757,7 +2757,7 @@ static void floor_delta_persistence_gates() {
     }
 
     // --- 3. Round-trip после карва, среды, покраски и пятен (stain) -------
-    const FloorKind rtKind = FloorKind::Residential;
+    const FloorKind rtKind = FloorKind::Padic;
     const int rtFloor = -4;
     const unsigned rtSeed = 0x1337BEEFu;
     const FloorModuleKey rtKey{static_cast<std::uint8_t>(rtKind), rtSeed,

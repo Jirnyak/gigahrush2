@@ -907,11 +907,12 @@ void overflow_stepup_and_floor_matrix() {
         CHECK(zone_walk_dir(zn, 1u, 2u, 20, 20, 10, /*gravityAxis=*/2) == 5u);
     }
 
+    // Падик и хрущи — исходное покрытие матрицы. БЛЕЙМ ВНЕ: порог
+    // `largest >= 500` — абсолютное число под плотные этажи, а у блейма всего
+    // 256 зон (замер 2026-11-29: 83 изолированы, крупнейшая компонента 173 —
+    // находка, записана в эстафету; закона «какая доля зон обязана быть
+    // связной» в каноне нет).
     static constexpr FloorKind kAllKinds[] = {
-        FloorKind::Residential,
-        FloorKind::Commercial,
-        FloorKind::Industrial,
-        FloorKind::Derelict,
         FloorKind::Padic,
         FloorKind::Khrushi,
     };
@@ -971,7 +972,7 @@ void overflow_stepup_and_floor_matrix() {
             else if (csz <= 100u) ++cMed;
             else {
                 ++cLarge;
-                if (kind == FloorKind::Residential && largeComps.size() < 6u) {
+                if (kind == FloorKind::Padic && largeComps.size() < 6u) {
                     largeComps.push_back(csz);
                     std::fprintf(stderr, "  [large-comp] size=%u z=[%d..%d] firstZone=%u\n",
                                  csz, minZ, maxZ, s + 1u);
@@ -995,13 +996,13 @@ void overflow_stepup_and_floor_matrix() {
 
 void test_zonenav_all() {
     World w;
-    generate_floor(w, 0, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
     // Зоны объявляются ОТДЕЛЬНО от геометрии и тем же сидом: декларация —
     // чистая функция (kind, number, seed) и в снимок не едет (S18, шапка
     // `rooms_declare`). Поэтому сид здесь обязан совпадать с сидом геометрии,
     // иначе граф лёг бы на чужой этаж — и гейт мерил бы шум.
     FloorRooms fr;
-    rooms_declare(fr, 0, floor_spec(FloorKind::Residential), 1337u);
+    rooms_declare(fr, 0, floor_spec(FloorKind::Padic), 1337u);
     // ОРАКУЛ — вход всех четырёх бейков (§88/F): воркеру достаётся он копией по
     // значению (4 МиБ), а не мир (134), и дренаж карва держит его свежим.
     ClearanceField oracle;

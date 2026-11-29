@@ -15,24 +15,35 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "game/container_kind.h" // ContainerKind — смесь ящиков этажа
 #include "game/faction.h"
 #include "game/prop_table.h" // PropId — полосы настенных устройств этажа
 
 namespace giga::game {
 
-// Coarse archetypes a floor can take. The enum is just an index into the
-// catalog; the *data* is what matters (a Residential floor is "dense + safe +
-// all ages", not a special code path).
+// МОДУЛЬ ЭТАЖА — одно значение на папку src/game/floors/<имя>/, и ничего
+// больше (владелец 2026-11-29: «вырезать все виды — там темы и говно; каждый
+// этаж — свой модуль»). Здесь жили четыре АРХЕТИПА — Residential, Commercial,
+// Industrial, Derelict — без своей папки: все четыре рисовались генератором
+// падика под разными правилами, и именно эта щель («один модуль — много
+// видов») дала ветвить облик по виду. Значение без папки не собирается в
+// таблицах шва и краснит source_rules (число значений == число папок).
 enum class FloorKind : std::uint8_t {
-    Residential, // dense, safe, families — many civilians, all ages
-    Commercial,  // mixed crowd, moderate density and danger
-    Industrial,  // sparse, working-age adults
-    Derelict,    // near-empty and dangerous (high monster weight)
-    Padic,       // 4D spectrum fractal geometry
-    Blame,       // megastructure void — vertical technodemo geometry
-    Khrushi,     // open microdistrict — street plan + ten-storey blocks
+    Padic,   // src/game/floors/padic/   — общага, 4D-фрактал ярусов
+    Blame,   // src/game/floors/blame/   — мегаструктура, пустота
+    Khrushi, // src/game/floors/khrushi/ — открытый микрорайон
     Count,
 };
+
+// СМЕСЬ ЯЩИКОВ ЭТАЖА — данные модуля, как полосы устройств ниже. Здесь была
+// ветка общего кода по виду (`pick_kind`: «промышленный и руины — рабочий
+// набор с оружейными ящиками, остальное — жилой»); теперь набор пишет строка
+// модуля. weight == 0 — пустой слот.
+struct CrateBand {
+    ContainerKind kind;
+    std::uint8_t weight;
+};
+inline constexpr std::size_t kMaxCrateBands = 4;
 
 // ПОЛОСА УСТРОЙСТВ — политика расстановки как ДАННЫЕ СТРОКИ ЭТАЖА (решение
 // владельца 2026-11-07: «политика расстановки в общем коде — дефект, ставит
@@ -79,10 +90,13 @@ struct FloorSpec {
     // (score & 1), то есть легаси-монетку бит-в-бит, если первой полосой
     // стоит плафон ЧЁТНОГО остатка.
     DeviceBand ceilingLights[kMaxDeviceBands];
+    // Какие ящики родит этаж и в какой доле (`spawn_floor_containers`).
+    CrateBand crates[kMaxCrateBands];
 };
 
-// Read a floor's rule-set by archetype. Returns a reference into a static
-// catalog (stable for the process lifetime).
+// Правила этажа модуля `kind`. Строка живёт В ПАПКЕ МОДУЛЯ (k<Имя>Rules в
+// манифесте), шов floor_gen.cpp отдаёт её таблицей по kind; ссылка стабильна
+// всё время процесса.
 const FloorSpec& floor_spec(FloorKind kind);
 
 

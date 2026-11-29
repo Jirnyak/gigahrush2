@@ -143,10 +143,6 @@ struct FloorPlaceRow { FloorKind kind; FloorPlaceFunc fn; };
 // to the one registered geometry module. A new floor look = a new module folder
 // under src/game/floors/<name>/ + its row here, never a branch.
 constexpr FloorGenRow kGenerators[] = {
-    {FloorKind::Residential, generate_padic_floor},   // themed by content tables, padic geometry
-    {FloorKind::Commercial,  generate_padic_floor},
-    {FloorKind::Industrial,  generate_padic_floor},
-    {FloorKind::Derelict,    generate_padic_floor},
     {FloorKind::Padic,       generate_padic_floor},
     {FloorKind::Blame,       generate_blame_floor},   // the megastructure module's own geometry
     {FloorKind::Khrushi,     generate_khrushi_floor}, // the open microdistrict's own geometry
@@ -154,10 +150,6 @@ constexpr FloorGenRow kGenerators[] = {
 GIGA_TABLE_BY_ENUM(kGenerators, &FloorGenRow::kind, FloorKind::Count);
 
 constexpr FloorGenRow kRuleDeclarers[] = {
-    {FloorKind::Residential, padic_declare_rules},
-    {FloorKind::Commercial,  padic_declare_rules},
-    {FloorKind::Industrial,  padic_declare_rules},
-    {FloorKind::Derelict,    padic_declare_rules},
     {FloorKind::Padic,       padic_declare_rules},
     {FloorKind::Blame,       blame_declare_rules},
     {FloorKind::Khrushi,     khrushi_declare_rules},
@@ -176,10 +168,6 @@ GIGA_TABLE_BY_ENUM(kRuleDeclarers, &FloorGenRow::kind, FloorKind::Count);
 // движковый вопрос «какой фрейм у ЭТОГО этажа» с ответом фреймом ОДНОГО
 // модуля.
 constexpr GravityFrameRow kGravityFrames[] = {
-    {FloorKind::Residential, kPadicGravity},   // padic геометрия — её фрейм
-    {FloorKind::Commercial,  kPadicGravity},
-    {FloorKind::Industrial,  kPadicGravity},
-    {FloorKind::Derelict,    kPadicGravity},
     {FloorKind::Padic,       kPadicGravity},
     {FloorKind::Blame,       kBlameGravity},
     {FloorKind::Khrushi,     kKhrushiGravity},
@@ -218,10 +206,6 @@ static_assert(all_frames_lift_compatible(),
               "объявленной оси, потом меняй фрейм.");
 
 constexpr FloorGenRow kRuleAppliers[] = {
-    {FloorKind::Residential, padic_apply_rules},
-    {FloorKind::Commercial,  padic_apply_rules},
-    {FloorKind::Industrial,  padic_apply_rules},
-    {FloorKind::Derelict,    padic_apply_rules},
     {FloorKind::Padic,       padic_apply_rules},
     {FloorKind::Blame,       blame_apply_rules},
     {FloorKind::Khrushi,     khrushi_apply_rules},
@@ -232,10 +216,6 @@ GIGA_TABLE_BY_ENUM(kRuleAppliers, &FloorGenRow::kind, FloorKind::Count);
 // та же строка данных на kind, что генератор и законы. Чистые функции
 // (number, seed), перештамповка на каждом входе (закон масок S18).
 constexpr FloorRoomsRow kRoomDeclarers[] = {
-    {FloorKind::Residential, padic_rooms},
-    {FloorKind::Commercial,  padic_rooms},
-    {FloorKind::Industrial,  padic_rooms},
-    {FloorKind::Derelict,    padic_rooms},
     {FloorKind::Padic,       padic_rooms},
     {FloorKind::Blame,       blame_rooms},
     {FloorKind::Khrushi,     khrushi_rooms},
@@ -256,10 +236,6 @@ GIGA_TABLE_BY_ENUM(kRoomDeclarers, &FloorRoomsRow::kind, FloorKind::Count);
 // kAntourageExtras, где null = «обвеса сверх общего бейка нет»): «проёмов
 // нет» — ответ модуля, а не отсутствие ответа.
 constexpr FloorDoorwaysRow kDoorwayEnumerators[] = {
-    {FloorKind::Residential, padic_doorways},
-    {FloorKind::Commercial,  padic_doorways},
-    {FloorKind::Industrial,  padic_doorways},
-    {FloorKind::Derelict,    padic_doorways},
     {FloorKind::Padic,       padic_doorways},
     {FloorKind::Blame,       blame_doorways},
     {FloorKind::Khrushi,     khrushi_doorways},
@@ -285,10 +261,6 @@ GIGA_TABLE_BY_ENUM(kDoorwayEnumerators, &FloorDoorwaysRow::kind,
 // даёт из своего файла и со своей причиной, а не отсутствие ответа у
 // движка. Блейм отвечает нулём в blame_module.cpp.
 constexpr FloorPlaceRow kContentPlacers[] = {
-    {FloorKind::Residential, padic_place},   // padic геометрия — её расстановка
-    {FloorKind::Commercial,  padic_place},
-    {FloorKind::Industrial,  padic_place},
-    {FloorKind::Derelict,    padic_place},
     {FloorKind::Padic,       padic_place},
     {FloorKind::Blame,       blame_place},
     {FloorKind::Khrushi,     khrushi_place},
@@ -297,10 +269,6 @@ GIGA_TABLE_BY_ENUM(kContentPlacers, &FloorPlaceRow::kind, FloorKind::Count);
 
 // Module antourage rows: null = the kind adds nothing over the generic bake.
 constexpr AntourageExtraRow kAntourageExtras[] = {
-    {FloorKind::Residential, nullptr},
-    {FloorKind::Commercial,  nullptr},
-    {FloorKind::Industrial,  nullptr},
-    {FloorKind::Derelict,    nullptr},
     {FloorKind::Padic,       nullptr},
     {FloorKind::Blame,       nullptr},
     {FloorKind::Khrushi,     khrushi_bake_antourage}, // wires between the street poles
@@ -326,15 +294,21 @@ constexpr ModuleVersionRow kModuleGenVersions[] = {
     // клетки. Геометрия генератора не менялась, но закрытая дверь едет в
     // снимок материей, и прежний блок 2 × 2 × 4 м новая форма при открытии
     // сняла бы не целиком. Этажи без дверей модуля (блейм, хрущи) не подняты.
-    {FloorKind::Residential, 3}, // padic геометрия
-    {FloorKind::Commercial,  3},
-    {FloorKind::Industrial,  3},
-    {FloorKind::Derelict,    3},
-    {FloorKind::Padic,       3},
-    {FloorKind::Blame,       2},
-    {FloorKind::Khrushi,     2},
+    // С 2026-11-29 число живёт в манифесте модуля (k<Имя>GenVersion), здесь —
+    // только строка шва.
+    {FloorKind::Padic,       kPadicGenVersion},
+    {FloorKind::Blame,       kBlameGenVersion},
+    {FloorKind::Khrushi,     kKhrushiGenVersion},
 };
 GIGA_TABLE_BY_ENUM(kModuleGenVersions, &ModuleVersionRow::kind, FloorKind::Count);
+
+// ПРАВИЛА ЭТАЖА — строка модуля (k<Имя>Rules в манифесте), шов отдаёт её по
+// kind. Здесь, а не в floor_spec.cpp, потому что манифесты модулей видит
+// только шов (стена модулей, [floors.md] §Module folders).
+constexpr FloorSpec kFloorRules[] = {kPadicRules, kBlameRules, kKhrushiRules};
+GIGA_TABLE_BY_ENUM(kFloorRules, &FloorSpec::kind, FloorKind::Count);
+
+const FloorSpec& floor_spec(FloorKind kind) { return kFloorRules[kind_row(kind)]; }
 
 void floor_declare_rules(World& world, int number, const FloorSpec& spec,
                          unsigned seed) {

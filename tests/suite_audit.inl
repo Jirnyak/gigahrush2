@@ -567,30 +567,29 @@ static void stack_max_respected() {
 // Green on purpose. It pins the arithmetic the finding rests on; raising the cap does
 // not make it red, and that is correct — the defect lives in main.cpp, not here.
 static void budget_vs_demo_cap() {
-    const std::uint8_t dRes = danger_for_hostility(floor_spec(FloorKind::Residential).hostility);
-    const std::uint8_t dInd = danger_for_hostility(floor_spec(FloorKind::Industrial).hostility);
-    const std::uint8_t dDer = danger_for_hostility(floor_spec(FloorKind::Derelict).hostility);
-    const std::uint8_t dCom = danger_for_hostility(floor_spec(FloorKind::Commercial).hostility);
+    // Виды этажа вырезаны (владелец 2026-11-29): у бюджета остались закон
+    // глубины по номеру и danger модуля; danger падика 5 держит все пороги.
+    const std::uint8_t d = danger_for_hostility(floor_spec(FloorKind::Padic).hostility);
 
     // Under the cap: the hub and its two neighbours, plus the first derelict.
-    CHECK(mob_count_for_floor(0, dRes, theme_for_kind(FloorKind::Residential)) < 600);
-    CHECK(mob_count_for_floor(1, dCom, theme_for_kind(FloorKind::Commercial)) < 600);
-    CHECK(mob_count_for_floor(2, dInd, theme_for_kind(FloorKind::Industrial)) < 600);
-    CHECK(mob_count_for_floor(-8, dDer, theme_for_kind(FloorKind::Derelict)) < 600);
+    CHECK(mob_count_for_floor(0, d) < 600);
+    CHECK(mob_count_for_floor(1, d) < 600);
+    CHECK(mob_count_for_floor(2, d) < 600);
+    CHECK(mob_count_for_floor(-8, d) < 600);
 
     // Over it: six floors, silently truncated.
-    CHECK(mob_count_for_floor(-14, dInd, theme_for_kind(FloorKind::Industrial)) > 600);
-    CHECK(mob_count_for_floor(-26, dDer, theme_for_kind(FloorKind::Derelict)) > 600);
-    CHECK(mob_count_for_floor(-36, dInd, theme_for_kind(FloorKind::Industrial)) > 600);
-    CHECK(mob_count_for_floor(-50, dDer, theme_for_kind(FloorKind::Derelict)) > 600);
-    CHECK(mob_count_for_floor(14, dCom, theme_for_kind(FloorKind::Commercial)) > 600);
-    CHECK(mob_count_for_floor(30, dRes, theme_for_kind(FloorKind::Residential)) > 600);
+    CHECK(mob_count_for_floor(-14, d) > 600);
+    CHECK(mob_count_for_floor(-26, d) > 600);
+    CHECK(mob_count_for_floor(-36, d) > 600);
+    CHECK(mob_count_for_floor(-50, d) > 600);
+    CHECK(mob_count_for_floor(14, d) > 600);
+    CHECK(mob_count_for_floor(30, d) > 600);
 
     // And the deepest four are all far enough over that the cap erases the gradient
     // between them entirely: they would differ by thousands and all deliver 600.
-    CHECK(mob_count_for_floor(-50, dDer, theme_for_kind(FloorKind::Derelict)) >
-          mob_count_for_floor(-36, dInd, theme_for_kind(FloorKind::Industrial)));
-    CHECK(mob_count_for_floor(-36, dInd, theme_for_kind(FloorKind::Industrial)) > 800);
+    CHECK(mob_count_for_floor(-50, d) >
+          mob_count_for_floor(-36, d));
+    CHECK(mob_count_for_floor(-36, d) > 800);
 }
 
 // ---------------------------------------------------------------------------
@@ -608,7 +607,7 @@ static void budget_vs_demo_cap() {
 static void travel_keeps_crate_records() {
     World w;
     const int floorZ = -3;
-    const FloorKind kind = FloorKind::Residential;
+    const FloorKind kind = FloorKind::Padic;
     // Same seed formula main.cpp refresh_floor_containers uses.
     const std::uint32_t seed =
         0xC0FFEEu ^ static_cast<std::uint32_t>(floorZ) * 0x9e3779b9u;
@@ -619,7 +618,7 @@ static void travel_keeps_crate_records() {
                   1337u);
     const LayerId layer = 0;
     const std::uint32_t made =
-        spawn_floor_containers(reg, w, floorZ, kind, layer, seed, /*cap=*/64u);
+        spawn_floor_containers(reg, w, floorZ, floor_spec(kind), layer, seed, /*cap=*/64u);
     CHECK(made > 4u);
 
     int openedByHand = 0;
@@ -706,7 +705,7 @@ static void travel_arrival_not_in_wall() {
     // Generate into the live layer — same shape suite_saveload uses. place_body_safely
     // reads the World the body stands in.
     generate_floor(stack.layer(layer), /*floorZ=*/-26,
-                   floor_spec(FloorKind::Residential), 1337u);
+                   floor_spec(FloorKind::Padic), 1337u);
 
     // A wall cell at the arrival storey with a standable neighbour — FOUND in
     // the built grid (the module's BSP walls are seed-derived, not a lattice a

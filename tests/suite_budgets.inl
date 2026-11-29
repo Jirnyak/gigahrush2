@@ -75,10 +75,8 @@ static void check_budget(const char* name, double measured, double limit,
 //     прежнего потолка 512 МиБ).
 static void nav_footprint_is_measured_on_a_real_floor() {
     static constexpr FloorKind kKinds[] = {
-        FloorKind::Residential,
-        FloorKind::Commercial,
-        FloorKind::Industrial,
-        FloorKind::Derelict,
+        FloorKind::Padic,
+        FloorKind::Blame,
         FloorKind::Khrushi,
     };
     World w;

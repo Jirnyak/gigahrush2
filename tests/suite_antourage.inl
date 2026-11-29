@@ -150,7 +150,7 @@ static void test_gravity_frames() {
 // +-Z produced a BARE floor and said nothing.
 static void test_antourage_isotropy() {
     World w;
-    generate_floor(w, 0, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
     constexpr int kRegimes = 8;
     AntourageBake bakes[kRegimes];
 
@@ -267,7 +267,7 @@ static void test_antourage_isotropy() {
 // the bake asked (matter in the attachment column), so the two agree.
 static void test_antourage_carve_drops_the_wire() {
     World w;
-    generate_floor(w, 0, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
     AntourageBake bake;
     bake_antourage(w, 0, 1337u, bake);
     CHECK(!bake.wires.empty());
@@ -355,7 +355,7 @@ static void test_antourage_fall_clock() {
 // would stand.
 static void test_antourage_detached_pipe_falls_and_lands() {
     World w;
-    generate_floor(w, 0, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
     AntourageBake bake;
     bake_antourage(w, 0, 1337u, bake);
     CHECK(!bake.instances.empty());
@@ -405,7 +405,7 @@ static void test_antourage_detached_pipe_falls_and_lands() {
     // blowing that column drops that segment and leaves its neighbours up).
     {
         World wp;
-        generate_floor(wp, 0, floor_spec(FloorKind::Residential), 1337u);
+        generate_floor(wp, 0, floor_spec(FloorKind::Padic), 1337u);
         AntourageBake bp;
         bake_antourage(wp, 0, 1337u, bp);
         const AntourageInstance* pipe = nullptr;
@@ -441,7 +441,7 @@ static void test_antourage_detached_pipe_falls_and_lands() {
     // And a carve hands severed legs over instead of dropping them on the floor
     // of the void: the same op that reports a death fills the falling list.
     World w2;
-    generate_floor(w2, 0, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(w2, 0, floor_spec(FloorKind::Padic), 1337u);
     AntourageBake b2;
     bake_antourage(w2, 0, 1337u, b2);
     const AntourageInstance victim = b2.instances.front();
@@ -473,7 +473,7 @@ static void test_antourage_detached_pipe_falls_and_lands() {
 //    unrelated.
 static void test_pipes_hug_and_branch() {
     World w;
-    generate_floor(w, 0, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
     AntourageBake b;
     // BUDGET, the last line of the owner's spec: measured, not asserted. A wall
     // clock on a shared machine makes a flaky gate, but an unmeasured budget is
@@ -681,7 +681,7 @@ static void test_pipes_hug_and_branch() {
 static void test_antourage_all() {
     // A real floor, dressed.
     World w;
-    generate_floor(w, 0, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
     AntourageBake bake;
     bake_antourage(w, 0, 1337u, bake);
 
@@ -748,7 +748,7 @@ static void test_antourage_all() {
     // Deterministic: same (grid, number, seed) -> the identical dressing, so a
     // recycled World re-bakes bit-for-bit like the geometry.
     World w2;
-    generate_floor(w2, 0, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(w2, 0, floor_spec(FloorKind::Padic), 1337u);
     AntourageBake again;
     bake_antourage(w2, 0, 1337u, again);
     CHECK(again.pipeCells == bake.pipeCells);
@@ -809,7 +809,7 @@ static void test_antourage_all() {
     // is pinned any more" — and the sheet's top row splits the same way.
     {
         World w3;
-        generate_floor(w3, 0, floor_spec(FloorKind::Residential), 1337u);
+        generate_floor(w3, 0, floor_spec(FloorKind::Padic), 1337u);
         AntourageBake b3;
         bake_antourage(w3, 0, 1337u, b3);
         CHECK(!b3.wires.empty());

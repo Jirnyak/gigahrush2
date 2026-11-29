@@ -197,7 +197,7 @@ int main() {
     LevelStack stack;
     LayerId ground = stack.push_layer();
     game::generate_floor(stack.layer(ground), 0,
-                         game::floor_spec(game::FloorKind::Residential), 1337u);
+                         game::floor_spec(game::FloorKind::Padic), 1337u);
     World& world = stack.layer(ground);
 
     const std::vector<std::array<int, 3>> cells = spawn_cells(world);

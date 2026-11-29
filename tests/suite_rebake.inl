@@ -57,7 +57,7 @@ struct TickClock {
 
 void sla_holds_on_a_real_floor() {
     World w;
-    generate_floor(w, 0, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
 
     // ЗОНЫ ОБЯЗАНЫ ПРИЕХАТЬ В БЕЙК. До сноса решётки (§88/F.2 шаг 3) этот тест
     // звал `start_fresh` БЕЗ комнат, и ему хватало: готовность нава мерилась
@@ -65,7 +65,7 @@ void sla_holds_on_a_real_floor() {
     // ОДИН и это зоны, а их вход — объявление комнат; без него `ready()` не
     // поднялся бы никогда, и тест мерил бы собственную недоснаряжённость.
     FloorRooms fr;
-    rooms_declare(fr, 0, floor_spec(FloorKind::Residential), 1337u);
+    rooms_declare(fr, 0, floor_spec(FloorKind::Padic), 1337u);
 
     RebakeScheduler s;
     s.set_rebake_threads(2);
@@ -77,7 +77,7 @@ void sla_holds_on_a_real_floor() {
     s.set_light_table(nullptr, 0, 63, 1);
 
     // --- Fresh: текущая семантика входа на этаж --------------------------
-    s.start_fresh(w.grid(), FloorKind::Residential, 0, &fr,
+    s.start_fresh(w.grid(), FloorKind::Padic, 0, &fr,
                   w.gravity().regime);
     CHECK(s.baking());
     CHECK(!s.ready());    // живой граф освобождён — толпа стояла бы, не блуждала
@@ -370,9 +370,9 @@ void sla_holds_on_a_real_floor() {
 //     воркера (теневая копия + лампы по значению) обязан быть неотличим.
 void fresh_light_bakes_in_worker() {
     World w;
-    generate_floor(w, 0, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
     FloorRooms fr;
-    rooms_declare(fr, 0, floor_spec(FloorKind::Residential), 1337u);
+    rooms_declare(fr, 0, floor_spec(FloorKind::Padic), 1337u);
 
     // Две лампы в воздухе — пустая таблица дала бы fnv пустоты и гейт,
     // зелёный на чём угодно.
@@ -387,7 +387,7 @@ void fresh_light_bakes_in_worker() {
         RebakeScheduler s;
         s.set_rebake_threads(2);
         s.set_light_table(lamps, 2, 63, 1);
-        s.start_fresh(w.grid(), FloorKind::Residential, 0, &fr,
+        s.start_fresh(w.grid(), FloorKind::Padic, 0, &fr,
                       w.gravity().regime, /*lightAsync=*/false);
         CHECK(s.take_light_swap()); // свет лёг прямо в кадре входа
         fnvSync = light_vis_fnv(s.light_vis());
@@ -400,7 +400,7 @@ void fresh_light_bakes_in_worker() {
         RebakeScheduler s;
         s.set_rebake_threads(2);
         s.set_light_table(lamps, 2, 63, 1);
-        s.start_fresh(w.grid(), FloorKind::Residential, 0, &fr,
+        s.start_fresh(w.grid(), FloorKind::Padic, 0, &fr,
                       w.gravity().regime, /*lightAsync=*/true);
         CHECK(!s.take_light_swap()); // кадр входа свету ничего не должен
         CHECK(!s.ready());
@@ -420,7 +420,7 @@ void fresh_light_bakes_in_worker() {
 
 void light_cache_miss_hit_and_invalidation() {
     World w;
-    generate_floor(w, 0, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
 
     giga::game::LightVisLamp lamps[2] = {
         {vec3{33.0f, 33.0f, 3.0f}, 12.0f, vec3{1.0f, 1.0f, 1.0f}},
@@ -479,7 +479,7 @@ void light_cache_miss_hit_and_invalidation() {
         s1.set_rebake_threads(2);
         s1.set_light_table(lamps, 2, kSlots, 1);
         s1.set_light_cache(loadFn, storeFn);
-        s1.start_fresh(w.grid(), FloorKind::Residential, 0, nullptr,
+        s1.start_fresh(w.grid(), FloorKind::Padic, 0, nullptr,
                        w.gravity().regime, /*lightAsync=*/false);
         CHECK(waitFresh(s1));
         CHECK(s1.take_light_swap());
@@ -508,7 +508,7 @@ void light_cache_miss_hit_and_invalidation() {
     s2.set_rebake_threads(2);
     s2.set_light_table(lamps, 2, kSlots, 1);
     s2.set_light_cache(loadFn, storeFn);
-    s2.start_fresh(w.grid(), FloorKind::Residential, 0, nullptr,
+    s2.start_fresh(w.grid(), FloorKind::Padic, 0, nullptr,
                    w.gravity().regime, /*lightAsync=*/false);
     CHECK(waitFresh(s2));
     CHECK(s2.take_light_swap());
@@ -533,7 +533,7 @@ void light_cache_miss_hit_and_invalidation() {
         sAsync.set_rebake_threads(2);
         sAsync.set_light_table(lamps, 2, kSlots, 1);
         sAsync.set_light_cache(loadFn, storeFn);
-        sAsync.start_fresh(w.grid(), FloorKind::Residential, 0, nullptr,
+        sAsync.start_fresh(w.grid(), FloorKind::Padic, 0, nullptr,
                            w.gravity().regime, /*lightAsync=*/true);
         CHECK(!sAsync.take_light_swap());
         CHECK(waitFresh(sAsync));
@@ -554,7 +554,7 @@ void light_cache_miss_hit_and_invalidation() {
     if (wasType == kCellAir) w.grid().fill_cell(17, 16, 1, CellType{3});
     else w.grid().clear_cell(17, 16, 1);
 
-    s2.start_fresh(w.grid(), FloorKind::Residential, 0, nullptr,
+    s2.start_fresh(w.grid(), FloorKind::Padic, 0, nullptr,
                    w.gravity().regime, /*lightAsync=*/false);
     CHECK(waitFresh(s2));
     CHECK(s2.take_light_swap());
@@ -572,7 +572,7 @@ void light_cache_miss_hit_and_invalidation() {
     // 5. Mutated emitter -> another distinct key, MISS + store.
     lamps[0].radiusM = 16.0f;
     s2.set_light_table(lamps, 2, kSlots, 2);
-    s2.start_fresh(w.grid(), FloorKind::Residential, 0, nullptr,
+    s2.start_fresh(w.grid(), FloorKind::Padic, 0, nullptr,
                    w.gravity().regime, /*lightAsync=*/false);
     CHECK(waitFresh(s2));
     CHECK(s2.take_light_swap());

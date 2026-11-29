@@ -290,16 +290,6 @@ Entity spawn_mob_at(Registry& reg, LayerId layer, MobKind kind,
                        headHash, /*packId=*/0, tick);
 }
 
-FloorTheme theme_for_kind(FloorKind kind) {
-    switch (kind) {
-        case FloorKind::Residential: return FloorTheme::Living;
-        case FloorKind::Commercial:  return FloorTheme::Ministry;
-        case FloorKind::Industrial:  return FloorTheme::Maintenance;
-        case FloorKind::Derelict:    return FloorTheme::Hell;
-        default:                     return FloorTheme::Ministry;
-    }
-}
-
 std::uint8_t danger_for_hostility(float hostility) {
     float h = hostility < 0.0f ? 0.0f : (hostility > 1.0f ? 1.0f : hostility);
     // 0..1 -> 1..5, so a spec's 0.05 hub reads danger 1 and its 0.90 derelict 5.
@@ -309,13 +299,12 @@ std::uint8_t danger_for_hostility(float hostility) {
 
 std::uint32_t spawn_floor_mobs(Registry& reg, const World& world,
                                int floorNumber, std::uint8_t danger,
-                               FloorTheme theme, LayerId layer,
-                               std::uint32_t seed, std::uint64_t tick,
-                               std::uint32_t cap, FloorKind kind) {
+                               LayerId layer, std::uint32_t seed,
+                               std::uint64_t tick, std::uint32_t cap) {
     const std::uint32_t* wet = medium_level_data(world); // resolved ONCE
 
     std::uint32_t want =
-        static_cast<std::uint32_t>(mob_count_for_floor(floorNumber, danger, theme));
+        static_cast<std::uint32_t>(mob_count_for_floor(floorNumber, danger));
     if (cap != 0 && want > cap) want = cap;
     if (want == 0) return 0;
 
@@ -335,7 +324,6 @@ std::uint32_t spawn_floor_mobs(Registry& reg, const World& world,
         roster_add(floorRoster, i, m.spawnWeightX10);
     }
     if (floorRoster.n == 0 || floorRoster.total == 0) return 0;
-    (void)kind;
 
     // НАСТОЯЩИЕ комнаты этажа (rooms-object): пак селится в объявленной
     // комнате модуля, и ярус пака — ярус КОМНАТЫ, а не случайный z: раньше

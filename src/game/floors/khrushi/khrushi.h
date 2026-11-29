@@ -83,6 +83,29 @@ inline constexpr GravityRegime kKhrushiGravity = GravityRegime::NegZ;
 // Равенство контракту утверждает floor_gen.cpp.
 inline constexpr int kKhrushiGroundCoord = 3;
 
+// ПРАВИЛА ЭТАЖА — строка модуля, а не вида (владелец 2026-11-29: каждый этаж —
+// свой модуль). Шов floor_gen.cpp отдаёт её как floor_spec(FloorKind::Khrushi).
+// Числа перенесены из снесённого общего каталога видов бит-в-бит: полосы
+// устройств и плафонов — те же, что стояли у всех строк («легаси»-веса), смесь
+// ящиков — бывший жилой набор (у трёх модулей выпадал он). Тюнить — здесь.
+// Микрорайон: людный жилой квартал горожан; редкий верстак в квартирах.
+//   kind / name / население / фракции (гор, ликв, культ, учён, дик) /
+//   враждебность / возраст / стена / пол / потолок / ящики
+inline constexpr FloorSpec kKhrushiRules{
+    FloorKind::Khrushi, "Khrushi", 380, {7, 1, 1, 0, 1}, 0.10f, 1, 90,
+    {{PropId::ElectricalShield, 7}, {PropId::Terminal, 4}},
+    {{PropId::Workbench, 2}},
+    {{PropId::FloodLamp, 1}, {PropId::BareBulb, 1}},
+    {{ContainerKind::PublicBox, 30}, {ContainerKind::RoomStash, 55},
+     {ContainerKind::Safe, 15}},
+};
+
+// ВЕРСИЯ ГЕНЕРАЦИИ МОДУЛЯ (CANON S20.6 закон 4) — поднимать РУКОЙ при любом
+// изменении выхода generate_floor этого модуля; изменение общего каркаса
+// (столбы лифтов, сид-формулы) поднимает версии ВСЕХ модулей. История чисел —
+// у таблицы kModuleGenVersions в floor_gen.cpp.
+inline constexpr std::uint32_t kKhrushiGenVersion = 2;
+
 // The street slab cell (one FULL cell of concrete, both faces real surfaces —
 // the top is the street, the bottom is the "sky" of the wrapped torus).
 inline constexpr int kKhrushiSlabZ = 2;

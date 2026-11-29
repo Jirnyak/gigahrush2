@@ -189,7 +189,7 @@ std::uint32_t oracle_lost_pairs(const World& w, const LightVisBake& b,
 
 // Реальный этаж + детерминированные лампы в воздушных клетках.
 void make_floor_and_lamps(World& w, std::vector<LightVisLamp>& lamps) {
-    generate_floor(w, 0, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
     Rng rng{0xBADA55ull};
     const MacroGrid& g = w.grid();
     while (lamps.size() < 24) {

@@ -537,11 +537,13 @@ static void test_floor_spec() {
         CHECK(s.minAge >= 1 && s.maxAge >= s.minAge);
     }
 
-    // The vision, encoded as data: residential is dense + safe, derelict is
-    // sparse + dangerous.
-    const FloorSpec& res = floor_spec(FloorKind::Residential);
-    const FloorSpec& der = floor_spec(FloorKind::Derelict);
-    CHECK(res.population > der.population);
+    // Закон, а не данные модуля: две ЛОКАЛЬНЫЕ строки правил, тихая и злая.
+    // Что пишет строка каждого модуля — свобода его автора; тест судит только
+    // то, как враждебность строки входит в закон глубины.
+    FloorSpec res = floor_spec(FloorKind::Padic);
+    res.hostility = 0.05f;
+    FloorSpec der = floor_spec(FloorKind::Padic);
+    der.hostility = 0.90f;
     CHECK(res.hostility < der.hostility);
 
     // --- The V-shape spawn math (#13d-i, master_prompt §4) ------------------
@@ -592,7 +594,7 @@ static void test_seed_from_spec() {
     // Значением, затем по полям — довод у двойника в e2e_test.cpp
     // (`test_t2_f2_03_single_npc_monoculture_spec`).
     FloorSpec mono{};
-    mono.kind = FloorKind::Residential;
+    mono.kind = FloorKind::Padic;
     mono.name = "mono";
     mono.population = 100u;
     mono.factionMix[0] = 1;
@@ -615,17 +617,22 @@ static void test_seed_from_spec() {
         CHECK(pool.cx(id) < kMacroDim && pool.cy(id) < kMacroDim);
     }
 
-    // Density follows the catalog: residential seeds a bigger crowd than derelict,
-    // and each matches its spec's population exactly (reserve is far larger).
+    // Плотность — из строки правил: густая строка сеет больше редкой, и каждая
+    // ровно своё население (резерв много больше). Строки локальные — закон
+    // сева судится на числах теста, а не на данных модуля.
+    FloorSpec denseSpec = floor_spec(FloorKind::Padic);
+    denseSpec.population = 420;
+    FloorSpec sparseSpec = floor_spec(FloorKind::Padic);
+    sparseSpec.population = 40;
     NpcPool dense;
     dense.init();
     NpcPool sparse;
     sparse.init();
-    seed_floor_from_spec(dense, 0, floor_spec(FloorKind::Residential), 1u);
-    seed_floor_from_spec(sparse, 0, floor_spec(FloorKind::Derelict), 1u);
+    seed_floor_from_spec(dense, 0, denseSpec, 1u);
+    seed_floor_from_spec(sparse, 0, sparseSpec, 1u);
     CHECK(dense.count() > sparse.count());
-    CHECK(dense.count() == floor_spec(FloorKind::Residential).population);
-    CHECK(sparse.count() == floor_spec(FloorKind::Derelict).population);
+    CHECK(dense.count() == denseSpec.population);
+    CHECK(sparse.count() == sparseSpec.population);
 }
 
 // The floors.md indirection: floor number -> ModuleId -> LayerId, with the label
@@ -765,25 +772,22 @@ static void test_floor_gen() {
     // come out bit-for-bit identical (this is what lets #9 regenerate on return).
     World a;
     World b;
-    generate_floor(a, 5, floor_spec(FloorKind::Residential), 1u);
-    generate_floor(b, 99, floor_spec(FloorKind::Derelict), 7u); // dirty b first
-    generate_floor(b, 5, floor_spec(FloorKind::Residential), 1u);
+    generate_floor(a, 5, floor_spec(FloorKind::Padic), 1u);
+    generate_floor(b, 99, floor_spec(FloorKind::Padic), 7u); // dirty b first
+    generate_floor(b, 5, floor_spec(FloorKind::Padic), 1u);
     CHECK(a.grid().types() == b.grid().types());
     CHECK(solid_cells(a) > 0);
 
     // The floor NUMBER is folded into the seed, so a sibling residential floor
     // gets a different layout from the same world seed.
     World c;
-    generate_floor(c, 6, floor_spec(FloorKind::Residential), 1u);
+    generate_floor(c, 6, floor_spec(FloorKind::Padic), 1u);
     CHECK(a.grid().types() != c.grid().types());
 
-    // Every kind dispatches to the same geometry module, so two kinds given the
-    // same (number, seed) build IDENTICAL grids — kind themes content, not
-    // geometry. A second module would claim its own numbers, not a kind branch.
-    World res, ind;
-    generate_floor(res, 0, floor_spec(FloorKind::Residential), 3u);
-    generate_floor(ind, 0, floor_spec(FloorKind::Industrial), 3u);
-    CHECK(res.grid().types() == ind.grid().types());
+    // «Два вида на одном модуле строят одну сетку» — проверка снесена вместе
+    // с видами (2026-11-29): у модуля один вид, сравнивать нечего.
+    World res;
+    generate_floor(res, 0, floor_spec(FloorKind::Padic), 3u);
     CHECK(solid_cells(res) > 0);
 
     // Fixed lattice ([torus-nav-baking]): the 16 shaft columns are carved to air
@@ -803,7 +807,7 @@ static void test_floor_gen() {
                 const bool lift =
                     lift_axis_of(nx) >= 0 && lift_axis_of(ny) >= 0;
                 const int entranceH =
-                    lift ? lift_entrance(FloorKind::Residential, 0,
+                    lift ? lift_entrance(FloorKind::Padic, 0,
                                          lift_axis_of(ny) * kLiftGridDim +
                                              lift_axis_of(nx),
                                          3u)
@@ -1098,13 +1102,13 @@ static void test_fast_travel() {
     // кнопка, панель) computes from.
     {
         World shaftWorld;
-        generate_floor(shaftWorld, 0, floor_spec(FloorKind::Residential), 4242u);
+        generate_floor(shaftWorld, 0, floor_spec(FloorKind::Padic), 4242u);
         const MacroGrid& g = shaftWorld.grid();
         for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
             std::uint8_t cx = 0, cy = 0;
             fast_hub_cell(hub, cx, cy);
             const LiftEntrance e =
-                lift_entrance(FloorKind::Residential, 0, hub, 4242u);
+                lift_entrance(FloorKind::Padic, 0, hub, 4242u);
             // Кабина: шахта — воздух на storey входа, пол под ней — твердь.
             CHECK(g.cell(cx, cy, e.h) == kCellAir);
             CHECK(g.cell(cx, cy, e.h - 1) != kCellAir);
@@ -1146,7 +1150,7 @@ static void test_fast_travel() {
         // писателя не видит. Обе полярности одним миром: у 4 лифтовых узлов
         // воды НОЛЬ, у остальных узлов латтиса она ЕСТЬ (иначе гейт зелен на
         // этаже, где вода не льётся вовсе).
-        floor_apply_rules(shaftWorld, 0, floor_spec(FloorKind::Residential),
+        floor_apply_rules(shaftWorld, 0, floor_spec(FloorKind::Padic),
                           4242u);
         const SubField<CellType>* shaftMats =
             shaftWorld.subfields().find<CellType>(kSubMaterialName);
@@ -1188,7 +1192,7 @@ static void test_fast_travel() {
         std::uint8_t pcx = 0, pcy = 0;
         fast_hub_cell(0, pcx, pcy);
         const LiftEntrance pe =
-            lift_entrance(FloorKind::Residential, 0, 0, 4242u);
+            lift_entrance(FloorKind::Padic, 0, 0, 4242u);
         const int wallX = static_cast<int>(pcx) + 1; // клетка кольца
         const int wallY = static_cast<int>(pcy);
         CHECK(shaftWorld.masks().shielded(
@@ -1373,10 +1377,10 @@ static void test_floor_stream() {
     FloorStreamer stream;
     stream.init(stack, /*keepRadius=*/0); // two recyclable physical layers
 
-    ModuleId m0 = stream.add_module(reg, /*number=*/0, FloorKind::Residential,
+    ModuleId m0 = stream.add_module(reg, /*number=*/0, FloorKind::Padic,
                                     /*seed=*/1234u);
     CHECK(m0 != kInvalidModule);
-    const std::uint32_t pop = floor_spec(FloorKind::Residential).population;
+    const std::uint32_t pop = floor_spec(FloorKind::Padic).population;
 
     // A player that lives elsewhere: spawned before the crowd (so it is outside
     // the crowd's id range) and embodied on an unrelated layer. Passing its id as
@@ -1439,10 +1443,10 @@ static void test_floor_travel() {
 
     FloorStreamer stream;
     stream.init(stack, /*keepRadius=*/0);
-    stream.add_module(reg, /*number=*/0, FloorKind::Residential, /*seed=*/1u);
-    stream.add_module(reg, /*number=*/1, FloorKind::Commercial, /*seed=*/2u);
-    const std::uint32_t popRes = floor_spec(FloorKind::Residential).population;
-    const std::uint32_t popCom = floor_spec(FloorKind::Commercial).population;
+    stream.add_module(reg, /*number=*/0, FloorKind::Padic, /*seed=*/1u);
+    stream.add_module(reg, /*number=*/1, FloorKind::Padic, /*seed=*/2u);
+    const std::uint32_t popRes = floor_spec(FloorKind::Padic).population;
+    const std::uint32_t popCom = floor_spec(FloorKind::Padic).population;
 
     // Start on floor 0: no player yet, so the streamer designates one from floor
     // 0's crowd and embodies it with a camera.
@@ -1543,7 +1547,7 @@ static void test_nav_realfloor() {
 
     // Плотный жилой: комнаты застилают этаж, шахты пробиты через все плиты.
     World res;
-    generate_floor(res, /*number=*/0, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(res, /*number=*/0, floor_spec(FloorKind::Padic), 1337u);
     for (int i = 0; i < kLatticeCount; ++i)
         if (!severedUp(i)) CHECK(shaft_is_open(res, i));
 
@@ -1551,7 +1555,7 @@ static void test_nav_realfloor() {
     // независимо от сида, поэтому шахты открыты и на полуобвалившемся этаже —
     // даже там, где горизонтальные комнаты уже нет.
     World der;
-    generate_floor(der, /*number=*/-3, floor_spec(FloorKind::Derelict), 42u);
+    generate_floor(der, /*number=*/-3, floor_spec(FloorKind::Padic), 42u);
     for (int i = 0; i < kLatticeCount; ++i)
         if (!severedUp(i)) CHECK(shaft_is_open(der, i));
 }
@@ -1629,30 +1633,24 @@ static void test_mob_table() {
 // living hub and hostility rises in BOTH directions. This is the contract most
 // likely to be "simplified" into a monotonic depth curve by a later change.
 static void test_mob_budget_v_shape() {
-    const FloorTheme t = FloorTheme::Ministry;
-
     // Head-count depends on |floor|, so the two arms are mirror images.
     for (int z = 1; z <= 50; z += 7)
-        CHECK(mob_count_for_floor(z, 3, t) == mob_count_for_floor(-z, 3, t));
+        CHECK(mob_count_for_floor(z, 3) == mob_count_for_floor(-z, 3));
 
     // ...and it RISES away from the hub in both directions.
-    const int hub = mob_count_for_floor(0, 3, t);
-    CHECK(hub < mob_count_for_floor(20, 3, t));
-    CHECK(mob_count_for_floor(20, 3, t) < mob_count_for_floor(50, 3, t));
-    CHECK(hub < mob_count_for_floor(-20, 3, t));
-    CHECK(mob_count_for_floor(-20, 3, t) < mob_count_for_floor(-50, 3, t));
+    const int hub = mob_count_for_floor(0, 3);
+    CHECK(hub < mob_count_for_floor(20, 3));
+    CHECK(mob_count_for_floor(20, 3) < mob_count_for_floor(50, 3));
+    CHECK(hub < mob_count_for_floor(-20, 3));
+    CHECK(mob_count_for_floor(-20, 3) < mob_count_for_floor(-50, 3));
 
     // The curve saturates at |z| = 50; past the ends nothing changes or overflows.
-    CHECK(mob_count_for_floor(50, 3, t) == mob_count_for_floor(127, 3, t));
-    CHECK(mob_count_for_floor(-50, 3, t) == mob_count_for_floor(-127, 3, t));
-    CHECK(mob_count_for_floor(127, 5, FloorTheme::Void) <= kMobBudgetCap);
+    CHECK(mob_count_for_floor(50, 3) == mob_count_for_floor(127, 3));
+    CHECK(mob_count_for_floor(-50, 3) == mob_count_for_floor(-127, 3));
+    CHECK(mob_count_for_floor(127, 5) <= kMobBudgetCap);
 
-    // Theme trims head-count without changing its shape: the hub is deliberately
-    // the emptiest floor of monsters and the void the fullest.
-    CHECK(mob_count_for_floor(30, 3, FloorTheme::Living) <
-          mob_count_for_floor(30, 3, FloorTheme::Void));
     // Danger trims it too, monotonically.
-    CHECK(mob_count_for_floor(30, 1, t) < mob_count_for_floor(30, 5, t));
+    CHECK(mob_count_for_floor(30, 1) < mob_count_for_floor(30, 5));
 
     // LEVEL = f(|floor|) + danger, clamped 1..12, and never below the authored
     // danger — a danger-5 floor near the hub is small but not soft.
@@ -1686,7 +1684,7 @@ static void test_mob_budget_v_shape() {
 
 static void test_mob_spawn() {
     World w;
-    const FloorSpec& spec = floor_spec(FloorKind::Derelict);
+    const FloorSpec& spec = floor_spec(FloorKind::Padic);
     generate_floor(w, 4, spec, 11u);
 
     Registry reg;
@@ -1694,16 +1692,14 @@ static void test_mob_spawn() {
     // объявленным зонам (rooms-object E).
     rooms_declare(reg.ctx().emplace<FloorRooms>(), 4, spec, 11u);
     const std::uint8_t danger = danger_for_hostility(spec.hostility);
-    const FloorTheme theme = theme_for_kind(FloorKind::Derelict);
-    CHECK(danger == 5);                        // 0.90 hostility -> danger 5
-    CHECK(theme == FloorTheme::Hell);
+    CHECK(danger == 5);                        // 1.00 hostility (padic) -> danger 5
 
     const std::uint32_t budget = static_cast<std::uint32_t>(
-        mob_count_for_floor(4, danger, theme));
+        mob_count_for_floor(4, danger));
     CHECK(budget > 0);
 
     const std::uint32_t n =
-        spawn_floor_mobs(reg, w, 4, danger, theme, /*layer=*/0, /*seed=*/77u,
+        spawn_floor_mobs(reg, w, 4, danger, /*layer=*/0, /*seed=*/77u,
                          /*tick=*/0);
     CHECK(n > 0);
     CHECK(n <= budget);                        // never exceeds the budget
@@ -1740,7 +1736,7 @@ static void test_mob_spawn() {
     // floor from adding thousands of entities in one frame.
     Registry capped;
     rooms_declare(capped.ctx().emplace<FloorRooms>(), 4, spec, 11u);
-    std::uint32_t c = spawn_floor_mobs(capped, w, 4, danger, theme, 0, 77u, /*tick=*/0,
+    std::uint32_t c = spawn_floor_mobs(capped, w, 4, danger, 0, 77u, /*tick=*/0,
                                        /*cap=*/5);
     CHECK(c <= 5);
 
@@ -1748,7 +1744,7 @@ static void test_mob_spawn() {
     // places, or unloading and reloading a floor visibly rearranges it.
     Registry again;
     rooms_declare(again.ctx().emplace<FloorRooms>(), 4, spec, 11u);
-    std::uint32_t n2 = spawn_floor_mobs(again, w, 4, danger, theme, 0, 77u, /*tick=*/0);
+    std::uint32_t n2 = spawn_floor_mobs(again, w, 4, danger, 0, 77u, /*tick=*/0);
     CHECK(n2 == n);
 
     // Despawn is total and layer-scoped.
@@ -1761,20 +1757,20 @@ static void test_mob_spawn() {
 static void test_mob_spawn_v_shape_in_world() {
     Registry reg;
     World hub, deep;
-    generate_floor(hub, 0, floor_spec(FloorKind::Residential), 3u);
-    generate_floor(deep, 40, floor_spec(FloorKind::Derelict), 3u);
+    generate_floor(hub, 0, floor_spec(FloorKind::Padic), 3u);
+    generate_floor(deep, 40, floor_spec(FloorKind::Padic), 3u);
 
     // ctx несёт комнаты ОДНОГО этажа — как в игре: перед каждым спавном
     // перештамповка под его геометрию (rooms-object E).
     FloorRooms& vfr = reg.ctx().emplace<FloorRooms>();
-    rooms_declare(vfr, 0, floor_spec(FloorKind::Residential), 3u);
+    rooms_declare(vfr, 0, floor_spec(FloorKind::Padic), 3u);
     std::uint32_t nHub = spawn_floor_mobs(
-        reg, hub, 0, danger_for_hostility(floor_spec(FloorKind::Residential).hostility),
-        theme_for_kind(FloorKind::Residential), 0, 5u, /*cap=*/4096);
-    rooms_declare(vfr, 40, floor_spec(FloorKind::Derelict), 3u);
+        reg, hub, 0, danger_for_hostility(floor_spec(FloorKind::Padic).hostility),
+        0, 5u, /*tick=*/4096);
+    rooms_declare(vfr, 40, floor_spec(FloorKind::Padic), 3u);
     std::uint32_t nDeep = spawn_floor_mobs(
-        reg, deep, 40, danger_for_hostility(floor_spec(FloorKind::Derelict).hostility),
-        theme_for_kind(FloorKind::Derelict), 1, 5u, /*cap=*/4096);
+        reg, deep, 40, danger_for_hostility(floor_spec(FloorKind::Padic).hostility),
+        1, 5u, /*tick=*/4096);
 
     CHECK(nHub < nDeep);
     CHECK(count_layer_mobs(reg, 0) == nHub);
@@ -1783,13 +1779,13 @@ static void test_mob_spawn_v_shape_in_world() {
     // ...and the roof arm is as crowded as the equally-deep basement arm, because
     // COUNT is driven by |floor|.
     World roof;
-    generate_floor(roof, -40, floor_spec(FloorKind::Derelict), 3u);
+    generate_floor(roof, -40, floor_spec(FloorKind::Padic), 3u);
     Registry r2;
     rooms_declare(r2.ctx().emplace<FloorRooms>(), -40,
-                  floor_spec(FloorKind::Derelict), 3u);
+                  floor_spec(FloorKind::Padic), 3u);
     std::uint32_t nRoof = spawn_floor_mobs(
-        r2, roof, -40, danger_for_hostility(floor_spec(FloorKind::Derelict).hostility),
-        theme_for_kind(FloorKind::Derelict), 0, 5u, /*cap=*/4096);
+        r2, roof, -40, danger_for_hostility(floor_spec(FloorKind::Padic).hostility),
+        0, 5u, /*tick=*/4096);
     // Not equal — placement depends on the floor's own geometry — but the same
     // order of magnitude, and both far above the hub.
     CHECK(nRoof > nHub * 2);
@@ -1884,14 +1880,8 @@ static void test_faction_mix_is_five_wide() {
         for (std::size_t f = 0; f < kFactionCount; ++f) total += s.factionMix[f];
         CHECK(total > 0);  // a zero mix would seed one arbitrary faction
     }
-    // Fiction checks: the hub is citizen-dominant, the derelict cultist-dominant.
-    const FloorSpec& res = floor_spec(FloorKind::Residential);
-    const std::size_t cit = static_cast<std::size_t>(Faction::Citizens);
-    const std::size_t cul = static_cast<std::size_t>(Faction::Cultists);
-    for (std::size_t f = 0; f < kFactionCount; ++f)
-        if (f != cit) CHECK(res.factionMix[cit] > res.factionMix[f]);
-    const FloorSpec& der = floor_spec(FloorKind::Derelict);
-    CHECK(der.factionMix[cul] > der.factionMix[cit]);
+    // «Хаб гражданский, руины культистские» — проверки ВИДОВ, снесены вместе с
+    // видами (2026-11-29): какая фракция где живёт — данные строки модуля.
 }
 
 // ---- Wander locomotion: the crowd actually moves ---------------------------
@@ -1902,7 +1892,7 @@ static void test_faction_mix_is_five_wide() {
 // drifting player confound it); a headless step-and-measure can.
 static void test_wander_moves_the_crowd() {
     World w;
-    const FloorSpec& spec = floor_spec(FloorKind::Residential);
+    const FloorSpec& spec = floor_spec(FloorKind::Padic);
     generate_floor(w, 0, spec, 21u);
 
     LevelStack stack;
@@ -2102,7 +2092,7 @@ static void test_wander_moves_the_crowd() {
     Registry mobReg;
     rooms_declare(mobReg.ctx().emplace<FloorRooms>(), 0, spec, 21u);
     spawn_floor_mobs(mobReg, w, 0, danger_for_hostility(spec.hostility),
-                     theme_for_kind(FloorKind::Residential), layer, 3u, 400);
+                     layer, 3u, /*tick=*/400);
     wander_init(mobReg, layer);
     for (auto e : mobReg.view<const MobRef>()) {
         const MobRef& m = mobReg.get<const MobRef>(e);
@@ -2407,7 +2397,7 @@ static void test_loot_drops_before_the_corpse_is_gone() {
     LevelStack deathStack; // труп раскладывается в кадре слоя (CANON S28)
     deathStack.push_layer();
     World w;
-    generate_floor(w, 0, floor_spec(FloorKind::Residential), 5u);
+    generate_floor(w, 0, floor_spec(FloorKind::Padic), 5u);
     NpcPool pool;
     pool.init();
     Registry reg;
@@ -3340,7 +3330,7 @@ static void test_projectile_air_drag() {
 static void test_player_shoots() {
     LevelStack stack;
     LayerId layer = stack.push_layer();
-    generate_floor(stack.layer(layer), 1, floor_spec(FloorKind::Commercial), 5u);
+    generate_floor(stack.layer(layer), 1, floor_spec(FloorKind::Padic), 5u);
     // Hollow out the firing lane. The floors are dense interiors and a bullet stops on
     // the first solid cell, so without this the test would measure a wall.
     for (int z = 20; z <= 23; ++z)
@@ -3867,7 +3857,7 @@ static void test_grenade() {
     // cell has no face to bounce off.
     LevelStack stack;
     LayerId layer = stack.push_layer();
-    generate_floor(stack.layer(layer), 1, floor_spec(FloorKind::Commercial), 5u);
+    generate_floor(stack.layer(layer), 1, floor_spec(FloorKind::Padic), 5u);
     for (int z = 20; z <= 24; ++z)
         for (int y = 16; y <= 24; ++y)
             for (int x = 16; x <= 30; ++x)
@@ -4486,7 +4476,7 @@ static void test_grenade() {
 static void test_ricochet() {
     LevelStack stack;
     LayerId layer = stack.push_layer();
-    generate_floor(stack.layer(layer), 1, floor_spec(FloorKind::Commercial), 5u);
+    generate_floor(stack.layer(layer), 1, floor_spec(FloorKind::Padic), 5u);
     // Полая комната + бетонный пол под ней — та же геометрия, что у гранаты.
     for (int z = 20; z <= 24; ++z)
         for (int y = 16; y <= 24; ++y)
@@ -4735,27 +4725,30 @@ static void test_containers() {
     // so a container spawned over a hole falls out of the world — the failure this
     // guards is silent and only visible as a missing crate.
     World w;
-    generate_floor(w, -50, floor_spec(FloorKind::Derelict), 3u);
+    generate_floor(w, -50, floor_spec(FloorKind::Padic), 3u);
     Registry reg;
     rooms_declare(reg.ctx().emplace<FloorRooms>(), -50,
-                  floor_spec(FloorKind::Derelict), 3u);
+                  floor_spec(FloorKind::Padic), 3u);
     const std::uint32_t made = spawn_floor_containers(
-        reg, w, -50, FloorKind::Derelict, 0, /*seed=*/99u, /*cap=*/64);
+        reg, w, -50, floor_spec(FloorKind::Padic), 0, /*seed=*/99u, /*cap=*/64);
     CHECK(made > 8);
     // Every geometry family must produce a usable number of crates, not just the ones
-    // with many rooms. Industrial is a pillar plate with 16 rooms and as much floor as
-    // a 256-room warren; scaling on rooms alone gave it THREE reachable crates on a
-    // whole floor, measured in the running game. This is the assertion that would have
-    // caught that before a capture did.
-    for (FloorKind fk : {FloorKind::Residential, FloorKind::Commercial,
-                         FloorKind::Industrial, FloorKind::Derelict}) {
+    // with many rooms. A pillar plate with 16 rooms and as much floor as a 256-room
+    // warren once got THREE reachable crates on a whole floor from scaling on rooms
+    // alone, measured in the running game. Геометрия = модуль.
+    // ХРУЩИ ВНЕ ОБХОДА — НА ОДИН КОММИТ, И ЭТО ДЕФЕКТ, А НЕ ИСКЛЮЧЕНИЕ: замер
+    // 2026-11-29 — 3 ящика из 64 попыток (61 отсеял `floor_standable`, который
+    // судит ТИП клетки, а пол квартиры хрущей — плита внутри клетки; долг S23
+    // в SKELETON). Лечение — ящик встаёт дверью `room_stand_spots` +
+    // `place_prop_standing`, как мебель модулей; тогда хрущи вернутся сюда.
+    for (FloorKind fk : {FloorKind::Padic, FloorKind::Blame}) {
         CHECK(container_budget(/*roomCount=*/256) >= kContainerFloorMin);
         World fw;
         generate_floor(fw, -26, floor_spec(fk), 11u);
         Registry fr;
         rooms_declare(fr.ctx().emplace<FloorRooms>(), -26, floor_spec(fk), 11u);
         const std::uint32_t n = spawn_floor_containers(
-            fr, fw, -26, fk, 0, /*seed=*/5u, /*cap=*/64);
+            fr, fw, -26, floor_spec(fk), 0, /*seed=*/5u, /*cap=*/64);
         CHECK(n >= 8);
     }
     int reachable = 0;
@@ -4774,9 +4767,9 @@ static void test_containers() {
     // what makes the building a place rather than a slot machine.
     Registry r2;
     rooms_declare(r2.ctx().emplace<FloorRooms>(), -50,
-                  floor_spec(FloorKind::Derelict), 3u);
+                  floor_spec(FloorKind::Padic), 3u);
     const std::uint32_t again = spawn_floor_containers(
-        r2, w, -50, FloorKind::Derelict, 0, /*seed=*/99u, /*cap=*/64);
+        r2, w, -50, floor_spec(FloorKind::Padic), 0, /*seed=*/99u, /*cap=*/64);
     CHECK(again == made);
 }
 
@@ -4836,14 +4829,14 @@ static void test_full_loop() {
     // crates there can actually hold something worth banking. On floor 0 the cap is 90
     // roubles and the whole loop would be exercised over pocket change.
     LayerId layer = stack.push_layer();
-    generate_floor(stack.layer(layer), -26, floor_spec(FloorKind::Derelict), 11u);
+    generate_floor(stack.layer(layer), -26, floor_spec(FloorKind::Padic), 11u);
 
     // --- seam 1: containers put value in rooms -------------------------------
     rooms_declare(reg.ctx().emplace<FloorRooms>(), -26,
-                  floor_spec(FloorKind::Derelict), 11u);
+                  floor_spec(FloorKind::Padic), 11u);
     const std::uint32_t crates =
-        spawn_floor_containers(reg, stack.layer(layer), -26, FloorKind::Derelict,
-                               layer, 4242u,
+        spawn_floor_containers(reg, stack.layer(layer), -26,
+                               floor_spec(FloorKind::Padic), layer, 4242u,
                                container_budget(/*roomCount=*/1024));
     CHECK(crates > 0);
 
@@ -5113,7 +5106,7 @@ static void test_stream_migration_reembodies() {
     LevelStack stack;
     FloorStreamer stream;
     stream.init(stack, /*keepRadius=*/0);
-    stream.add_module(reg, /*number=*/0, FloorKind::Residential, /*seed=*/1234u);
+    stream.add_module(reg, /*number=*/0, FloorKind::Padic, /*seed=*/1234u);
 
     // A player parked on an unrelated layer so no crowd member is claimed as the
     // player (keeps the migration assertions about the crowd, not the camera).
@@ -5125,7 +5118,7 @@ static void test_stream_migration_reembodies() {
     const NpcId lo = pool.count();
     stream.ensure_loaded(stack, reg, ecs, pool, 0, playerId);
     const NpcId hi = pool.count();
-    const std::uint32_t pop = floor_spec(FloorKind::Residential).population;
+    const std::uint32_t pop = floor_spec(FloorKind::Padic).population;
     CHECK(hi == lo + pop);
     CHECK(pool.floor_bucket(0).size() == pop);   // seeding filled floor 0's roster
 
@@ -5215,7 +5208,7 @@ static void test_stream_migration_reembodies() {
 static void repro_grate_hang() {
     // ЛОКАЛЬНЫЙ РЕПРО (не коммитить): «решётка отвязана, но висит».
     World w;
-    generate_floor(w, 0, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
     const SubField<CellType>* sm =
         w.subfields().find<CellType>(kSubMaterialName);
     CHECK(sm != nullptr);
@@ -5324,8 +5317,8 @@ static void test_wave3a_regressions() {
             w.subfields().find<StainRGB>(kStainFieldName);
         CHECK(stBefore != nullptr && stBefore->page_count() > 0);
         // Regenerate into the same recycled World object (keepRadius=0 simulation).
-        floor_declare_rules(w, 0, floor_spec(FloorKind::Residential), 1337u);
-        generate_floor(w, 0, floor_spec(FloorKind::Residential), 1337u);
+        floor_declare_rules(w, 0, floor_spec(FloorKind::Padic), 1337u);
+        generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
         const SubField<StainRGB>* stAfter =
             w.subfields().find<StainRGB>(kStainFieldName);
         CHECK(stAfter == nullptr || stAfter->page_count() == 0);

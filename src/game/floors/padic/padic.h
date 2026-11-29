@@ -91,6 +91,29 @@ inline constexpr GravityRegime kPadicGravity = GravityRegime::NegZ;
 // манифеста. Съедет вывод — не соберётся.
 inline constexpr int kPadicGroundCoord = 3;
 
+// ПРАВИЛА ЭТАЖА — строка модуля, а не вида (владелец 2026-11-29: каждый этаж —
+// свой модуль). Шов floor_gen.cpp отдаёт её как floor_spec(FloorKind::Padic).
+// Числа перенесены из снесённого общего каталога видов бит-в-бит: полосы
+// устройств и плафонов — те же, что стояли у всех строк («легаси»-веса), смесь
+// ящиков — бывший жилой набор (у трёх модулей выпадал он). Тюнить — здесь.
+// Пустой этаж общаги: десять душ, почти все дикие; станков нет.
+//   kind / name / население / фракции (гор, ликв, культ, учён, дик) /
+//   враждебность / возраст / стена / пол / потолок / ящики
+inline constexpr FloorSpec kPadicRules{
+    FloorKind::Padic, "Padic", 10, {0, 0, 1, 0, 9}, 1.00f, 20, 80,
+    {{PropId::ElectricalShield, 7}, {PropId::Terminal, 4}},
+    {},
+    {{PropId::FloodLamp, 1}, {PropId::BareBulb, 1}},
+    {{ContainerKind::PublicBox, 30}, {ContainerKind::RoomStash, 55},
+     {ContainerKind::Safe, 15}},
+};
+
+// ВЕРСИЯ ГЕНЕРАЦИИ МОДУЛЯ (CANON S20.6 закон 4) — поднимать РУКОЙ при любом
+// изменении выхода generate_floor этого модуля; изменение общего каркаса
+// (столбы лифтов, сид-формулы) поднимает версии ВСЕХ модулей. История чисел —
+// у таблицы kModuleGenVersions в floor_gen.cpp.
+inline constexpr std::uint32_t kPadicGenVersion = 3;
+
 // Register the module's catalog rows (currently: the claim on number 4).
 // Returns false if the claim was refused — another module took the number.
 bool register_padic_floor(FloorCatalog& cat);

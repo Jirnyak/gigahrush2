@@ -890,6 +890,51 @@ foreach(_fe IN LISTS _floor_entries)
     endforeach()
 endforeach()
 
+# (д) КАЖДЫЙ ЭТАЖ — СВОЙ МОДУЛЬ (владелец 2026-11-29): значения FloorKind —
+# ровно папки src/game/floors/*, один к одному. Здесь жили четыре архетипа без
+# папки (Residential/Commercial/Industrial/Derelict) — все рисовались падиком
+# под разными правилами, и это была щель для тем. Значение без папки или папка
+# без значения — красный.
+file(READ "${GIGA_ROOT}/src/game/floor_spec.h" _fk_text)
+string(REGEX MATCH "enum class FloorKind[^{]*\\{([^}]*)\\}" _fk_enum "${_fk_text}")
+set(_fk_body "${CMAKE_MATCH_1}")
+string(REGEX REPLACE "//[^\n]*" "" _fk_body "${_fk_body}")
+string(REGEX MATCHALL "[A-Za-z_][A-Za-z0-9_]*" _fk_names "${_fk_body}")
+list(REMOVE_ITEM _fk_names Count)
+set(_fk_folders "")
+foreach(_fe IN LISTS _floor_entries)
+    if(IS_DIRECTORY "${_fe}")
+        get_filename_component(_fname "${_fe}" NAME)
+        list(APPEND _fk_folders "${_fname}")
+    endif()
+endforeach()
+list(LENGTH _fk_names _fk_n)
+if(_fk_n EQUAL 0)
+    list(APPEND GIGA_FAILURES
+        "src/game/floor_spec.h:1: не нашёл значений enum class FloorKind — прибор слеп; правило «вид = папка модуля» не проверено.")
+endif()
+foreach(_fk IN LISTS _fk_names)
+    string(TOLOWER "${_fk}" _fk_low)
+    list(FIND _fk_folders "${_fk_low}" _fk_at)
+    if(_fk_at LESS 0)
+        list(APPEND GIGA_FAILURES
+            "src/game/floor_spec.h:1: FloorKind::${_fk} без папки src/game/floors/${_fk_low}/ — вид этажа без своего модуля есть тема (владелец 2026-11-29: каждый этаж — свой модуль). Новый облик — новая папка с манифестом и заявкой, а не значение энума.")
+    endif()
+endforeach()
+foreach(_fname IN LISTS _fk_folders)
+    set(_fk_has FALSE)
+    foreach(_fk IN LISTS _fk_names)
+        string(TOLOWER "${_fk}" _fk_low)
+        if(_fk_low STREQUAL _fname)
+            set(_fk_has TRUE)
+        endif()
+    endforeach()
+    if(NOT _fk_has)
+        list(APPEND GIGA_FAILURES
+            "src/game/floors/${_fname}:1: папка модуля без значения FloorKind — шов не может отдать её строки (таблицы floor_gen.cpp ключатся видом). Добавь значение с именем папки.")
+    endif()
+endforeach()
+
 _giga_scan(GIGA_ALL_FILES "#[ \t]*(define|undef)[ \t]+GIGA_FLOOR_(SELF_|SEAM)"
     "пропуск через стену модулей этажей выдаёт только CMakeLists.txt: GIGA_FLOOR_SELF_<имя> — папке модуля, GIGA_FLOOR_SEAM — шву и тестам. Нужен модулю чужой код — скопируй его в свою папку; нужен общему коду модуль — иди через таблицы шва floor_gen.cpp/floor_catalog.cpp.")
 

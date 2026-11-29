@@ -72,7 +72,7 @@ static void test_npcpool_all() {
     { // ---- the seeding path stores a descending floor as a negative number ----
         NpcPool pool;
         pool.init();
-        const FloorSpec& spec = floor_spec(FloorKind::Derelict);
+        const FloorSpec& spec = floor_spec(FloorKind::Padic);
         // -50 is the deepest demo floor and a Derelict, so this is literally the
         // record the shipping stack seeds last.
         const NpcId cand = seed_floor_from_spec(pool, -50, spec, /*seed=*/77u);
@@ -101,13 +101,13 @@ static void test_npcpool_all() {
         FloorStreamer stream;
         stream.init(stack, /*keepRadius=*/0);
         const ModuleId m =
-            stream.add_module(reg, /*number=*/-50, FloorKind::Derelict, /*seed=*/4242u);
+            stream.add_module(reg, /*number=*/-50, FloorKind::Padic, /*seed=*/4242u);
         CHECK(m != kInvalidModule);
 
         NpcId playerId = kInvalidNpc;
         const LoadResult r = stream.ensure_loaded(stack, reg, ecs, pool, -50, playerId);
         CHECK(r.layer != kInvalidLayer);
-        CHECK(pool.count() == floor_spec(FloorKind::Derelict).population);
+        CHECK(pool.count() == floor_spec(FloorKind::Padic).population);
         // НАЧАЛО ПОЕЗДКИ — ШАГ НОВОЙ ИГРЫ (решение владельца 2026-11-14): вход
         // без игрока назначает носителя камеры, и его строка нужд — свежий
         // бросок полос старта, а не точка чужих суток. Мутация «снять
@@ -1009,7 +1009,7 @@ static void test_npcpool_all() {
         p1.init();
         p2.init();
         const std::size_t eager = p1.resident_bytes();
-        const FloorSpec& spec = floor_spec(FloorKind::Residential);
+        const FloorSpec& spec = floor_spec(FloorKind::Padic);
         CHECK(seed_floor_from_spec(p1, 0, spec, 4242u) != kInvalidNpc);
         CHECK(seed_floor_from_spec(p2, 0, spec, 4242u) != kInvalidNpc);
         CHECK(p1.count() == spec.population);

@@ -281,7 +281,6 @@ NpcId seed_floor_population(NpcPool& pool, int floor, std::uint32_t n,
     // A plain count with no floor character: flat faction mix, full adult age
     // range. Everything else routes through the spec-driven path.
     FloorSpec uniform{};
-    uniform.kind = FloorKind::Residential;
     uniform.name = "uniform";
     uniform.population = n;
     for (std::size_t f = 0; f < kFactionCount; ++f) uniform.factionMix[f] = 1;

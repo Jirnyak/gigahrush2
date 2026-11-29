@@ -844,26 +844,17 @@ const std::array<const char*, kMobKindCount> kMobTokens = {{
 // These are the reference's shipped formulas (population_profiles.ts:285-306,
 // design_floor_population.ts:2067-2071), not a reinvention.
 
-namespace {
-constexpr float kThemeMult[static_cast<std::size_t>(FloorTheme::Count)] = {
-    0.80f,  // Living      — the hub, deliberately emptiest
-    0.86f,  // Kvartiry
-    1.00f,  // Ministry
-    1.12f,  // Maintenance
-    1.28f,  // Hell
-    1.36f,  // Void
-};
-} // namespace
-
 float mob_depth01(int floorZ) {
     int a = floorZ < 0 ? -floorZ : floorZ;
     if (a >= kFloorZSpan) return 1.0f;
     return static_cast<float>(a) / static_cast<float>(kFloorZSpan);
 }
 
-int mob_count_for_floor(int floorZ, std::uint8_t danger, FloorTheme theme) {
+int mob_count_for_floor(int floorZ, std::uint8_t danger) {
     const float d = mob_depth01(floorZ);
-    // Head-count is driven by |floor| alone; theme and danger only trim it.
+    // Head-count is driven by |floor| alone; danger only trims it. The theme
+    // multiplier (Living 0.80 .. Void 1.36, keyed by floor KIND) was cut
+    // 2026-11-29 with the kinds: the three modules all read Ministry = 1.00.
     const float base = 100.0f + (static_cast<float>(kMobBudgetCap) - 100.0f) *
                                     (1.0f - std::exp(-3.1f * std::pow(d, 2.35f)));
     float share = (base < 100.0f ? 100.0f : base) /
@@ -872,13 +863,8 @@ int mob_count_for_floor(int floorZ, std::uint8_t danger, FloorTheme theme) {
 
     const std::uint8_t dg = danger < 1 ? 1 : (danger > 5 ? 5 : danger);
     const float dangerMult = 0.92f + static_cast<float>(dg) * 0.045f;
-    const std::size_t ti = static_cast<std::size_t>(theme) <
-                                   static_cast<std::size_t>(FloorTheme::Count)
-                               ? static_cast<std::size_t>(theme)
-                               : static_cast<std::size_t>(FloorTheme::Ministry);
 
-    const float n = static_cast<float>(kMobBudgetCap) * share *
-                    kThemeMult[ti] * dangerMult;
+    const float n = static_cast<float>(kMobBudgetCap) * share * dangerMult;
     const int r = static_cast<int>(n + 0.5f);
     return r < 0 ? 0 : (r > kMobBudgetCap ? kMobBudgetCap : r);
 }

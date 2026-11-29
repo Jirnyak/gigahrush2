@@ -1568,7 +1568,7 @@ std::uint32_t refresh_floor_containers(Registry& reg, const World& world,
     for (Entity e : old_) reg.destroy(e);
 
     return game::spawn_floor_containers(
-        reg, world, floorNumber, kind_for_floor(floorNumber), layer,
+        reg, world, floorNumber, game::floor_spec(kind_for_floor(floorNumber)), layer,
         /*seed=*/0xC0FFEEu ^ static_cast<std::uint32_t>(floorNumber) * 0x9e3779b9u,
         /*cap=*/64);
 }
@@ -1578,14 +1578,13 @@ std::uint32_t refresh_floor_mobs(Registry& reg, const World& world, int floorNum
     game::despawn_layer_mobs(reg, layer);
     const game::FloorKind kind = kind_for_floor(floorNumber);
     const game::FloorSpec& spec = game::floor_spec(kind);
-    // `kind` twice, deliberately: the theme drives the head-count multiplier and
-    // the kind drives the ROOM PITCH that packs are placed by. theme_for_kind is not
-    // invertible, so the spawner cannot recover the second from the first.
+    // Число голов — закон глубины по номеру и враждебность модуля; тем по виду
+    // этажа нет (владелец 2026-11-29).
     std::uint32_t count = game::spawn_floor_mobs(
         reg, world, floorNumber, game::danger_for_hostility(spec.hostility),
-        game::theme_for_kind(kind), layer,
+        layer,
         /*seed=*/0xB0B5EEDu ^ static_cast<std::uint32_t>(floorNumber) * 0x9e3779b9u,
-        tick, kMobSpawnCap, kind);
+        tick, kMobSpawnCap);
 
     // Sync Armour components for all spawned mobs according to monster_traits
     for (auto e : reg.view<const game::MobRef, const Transform>()) {

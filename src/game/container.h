@@ -33,27 +33,13 @@
 #include "ecs/registry.h"
 #include "game/item_table.h"
 #include "game/inventory.h"
+#include "game/container_kind.h" // ContainerKind — enum вынесен для FloorSpec::crates
 #include "game/floor_gen.h"
 #include "game/noise.h"          // NoiseField, for the lid
 #include "world/level_stack.h"
 
 namespace giga::game {
 
-// What kind of container this is. Ordered by the value slice it may hold, which is
-// also the order the generator weights them in.
-enum class ContainerKind : std::uint8_t {
-    // Corridors and lobbies. Bandages, water, a few rounds. Never a jackpot, at any
-    // depth — the reference keeps public containers low at every tier on purpose.
-    PublicBox = 0,
-    // Inside a room. The ordinary find, and the bulk of what a floor yields.
-    RoomStash,
-    // Rarer, worth crossing a floor for. Where the depth band actually bites.
-    Safe,
-    // Ammo and a weapon. Gated to Industrial and Derelict geometry, because a
-    // residential warren full of military crates reads as a shooting range.
-    WeaponCrate,
-    Count
-};
 
 // Per-kind share of the floor's value cap, in percent. This is the mechanism that
 // keeps a public box a public box on floor -50.
@@ -110,9 +96,13 @@ inline constexpr vec3 kContainerHalf{0.55f, 0.55f, 0.45f};
 // containers in the same places, holding the same things, which is what makes the
 // building a place rather than a slot machine. Whether an opened one STAYS opened is a
 // save-system question and is not answered here.
+//
+// Какие ящики и в какой доле — смесь `spec.crates` строки правил МОДУЛЯ этажа
+// (владелец 2026-11-29: ветки по виду этажа в общем коде нет).
 std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
-                                     int floorNumber, FloorKind kind, LayerId layer,
-                                     std::uint32_t seed, std::uint32_t cap);
+                                     int floorNumber, const FloorSpec& spec,
+                                     LayerId layer, std::uint32_t seed,
+                                     std::uint32_t cap);
 
 // Empty every container within reach of the camera holder into its pool-row inventory.
 // Returns the total rouble value taken, which is what the HUD counts and what

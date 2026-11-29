@@ -69,7 +69,7 @@ PathResult run_path(bool viaPrebuild, int number, std::uint32_t seed,
     LevelStack stack;
     FloorStreamer stream;
     stream.init(stack, /*keepRadius=*/0);
-    CHECK(stream.add_module(reg, number, FloorKind::Residential, seed) !=
+    CHECK(stream.add_module(reg, number, FloorKind::Padic, seed) !=
           kInvalidModule);
 
     const std::thread::id mainId = std::this_thread::get_id();
@@ -178,7 +178,7 @@ void restore_branch_bit_identical_and_on_worker() {
     std::vector<std::uint8_t> file;
     {
         World src;
-        generate_floor(src, /*number=*/2, floor_spec(FloorKind::Residential),
+        generate_floor(src, /*number=*/2, floor_spec(FloorKind::Padic),
                        777u);
         std::vector<std::uint8_t> pristine;
         snapshot_floor(src, 2, pristine);
@@ -219,7 +219,7 @@ void cancel_protocol() {
     LevelStack stack;
     FloorStreamer stream;
     stream.init(stack, /*keepRadius=*/0);
-    CHECK(stream.add_module(reg, 0, FloorKind::Residential, 42u) !=
+    CHECK(stream.add_module(reg, 0, FloorKind::Padic, 42u) !=
           kInvalidModule);
 
     // Сторона стримера: cancel возвращает слот — begin после него живёт, и

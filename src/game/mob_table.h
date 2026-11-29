@@ -240,22 +240,11 @@ MobKind mob_kind_from_token(const char* token);
 inline constexpr int kFloorZSpan = 50;      // |z| at which the curve saturates
 inline constexpr int kMobBudgetCap = 4096;  // shared live-actor pool
 
-// Theme multiplier on head-count. The floor's fiction, not its depth.
-enum class FloorTheme : std::uint8_t {
-    Living = 0,   // 0.80 — the hub; deliberately the emptiest of monsters
-    Kvartiry,     // 0.86
-    Ministry,     // 1.00
-    Maintenance,  // 1.12
-    Hell,         // 1.28
-    Void,         // 1.36
-    Count
-};
-
 // clamp(|z| / 50, 0, 1) — the single depth input both budgets share.
 float mob_depth01(int floorZ);
 
 // Resolved monster head-count for a floor. Saturates at kMobBudgetCap.
-int mob_count_for_floor(int floorZ, std::uint8_t danger, FloorTheme theme);
+int mob_count_for_floor(int floorZ, std::uint8_t danger);
 
 // Monster LEVEL for a floor: max(danger, round(1 + depth01*8 + (danger-1)*0.55)),
 // clamped 1..12.

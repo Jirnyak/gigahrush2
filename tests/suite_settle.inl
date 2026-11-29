@@ -255,7 +255,7 @@ void real_floors_embody_standing() {
         int number;
         FloorKind kind;
     };
-    const Row rows[] = {{0, FloorKind::Residential},
+    const Row rows[] = {{0, FloorKind::Padic},
                         {kKhrushiFloorNumber, FloorKind::Khrushi}};
     for (const Row& row : rows) {
         Registry ecs;
@@ -268,7 +268,10 @@ void real_floors_embody_standing() {
         const std::uint32_t seed = 1234u;
         stream.add_module(reg, row.number, row.kind, seed);
         const std::uint32_t pop = stream.seed_all_modules(pool);
-        CHECK(pop > 300u);
+        // Посеяно ровно население строки МОДУЛЯ (2026-11-29: здесь стоял порог
+        // `> 300` — число вида Residential, а не закон шва).
+        CHECK(pop == floor_spec(row.kind).population);
+        CHECK(pop > 0u);
 
         NpcId playerId = kInvalidNpc;
         const LoadResult r =
@@ -341,10 +344,10 @@ void faction_owner_and_support_across_floor_kinds() {
         bool padicStrictFloor;
     };
     const Row rows[] = {
-        {0, FloorKind::Residential, true},
-        {2, FloorKind::Commercial, true},
-        {4, FloorKind::Industrial, true},
-        {6, FloorKind::Derelict, true},
+        {0, FloorKind::Padic, true},
+        {2, FloorKind::Padic, true},
+        {4, FloorKind::Padic, true},
+        {6, FloorKind::Padic, true},
         {kKhrushiFloorNumber, FloorKind::Khrushi, false},
     };
     for (const Row& row : rows) {

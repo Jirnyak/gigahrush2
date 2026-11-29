@@ -370,7 +370,7 @@ static void test_macrosim_all() {
         // second cold (-50 -> base -25), so the SIGN of a fresh edge is decided by
         // faction standing and by nothing authored here.
         FloorSpec pureCit{};
-        pureCit.kind = FloorKind::Residential;
+        pureCit.kind = FloorKind::Padic;
         pureCit.name = "citizens";
         pureCit.population = 400;
         pureCit.factionMix[0] = 1;

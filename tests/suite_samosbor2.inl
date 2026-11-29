@@ -300,7 +300,7 @@ static void test_samosbor2_all() {
         // Everything that must make the tick a no-op, so the one call site in
         // main.cpp can be unconditional.
         World w;
-        const FloorSpec& spec = floor_spec(FloorKind::Derelict);
+        const FloorSpec& spec = floor_spec(FloorKind::Padic);
         generate_floor(w, -50, spec, 11u);
         const std::uint8_t danger = danger_for_hostility(spec.hostility);
         CHECK(danger == 5);                        // Derelict is the high-risk floor
@@ -365,7 +365,7 @@ static void test_samosbor2_all() {
 
     { // ---- test_samosbor2_below_target_spawns_at_target_does_not ------------
         World w;
-        const FloorSpec& spec = floor_spec(FloorKind::Derelict);
+        const FloorSpec& spec = floor_spec(FloorKind::Padic);
         generate_floor(w, -50, spec, 11u);
         const std::uint8_t danger = danger_for_hostility(spec.hostility);
         const SamosborState act = active_state(SamosborVariant::Classic, 0);
@@ -506,7 +506,7 @@ static void test_samosbor2_all() {
         // add on the order of 1800 heads to a floor whose authored budget is 194, and
         // nothing else in the tree would ever remove them.
         World w;
-        const FloorSpec& spec = floor_spec(FloorKind::Derelict);
+        const FloorSpec& spec = floor_spec(FloorKind::Padic);
         generate_floor(w, -50, spec, 11u);
         const std::uint8_t danger = danger_for_hostility(spec.hostility);
         const LayerId layer = 0;
@@ -516,9 +516,8 @@ static void test_samosbor2_all() {
         // A real floor population underneath, capped, so the despawn has something
         // it must NOT touch.
         const std::uint32_t floorHeads =
-            spawn_floor_mobs(reg, w, -50, danger, theme_for_kind(FloorKind::Derelict),
-                             layer, /*seed=*/77u, /*tick=*/0, /*cap=*/24u,
-                             FloorKind::Derelict);
+            spawn_floor_mobs(reg, w, -50, danger, layer, /*seed=*/77u,
+                             /*tick=*/0, /*cap=*/24u);
         CHECK(floorHeads > 0u);
         CHECK(count_layer_fog_mobs(reg, layer) == 0u);
 

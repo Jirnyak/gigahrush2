@@ -29,7 +29,7 @@ namespace giga::game {
 // One floor definition: what a resolved number builds. POD row, static strings.
 struct FloorDef {
     const char* name = "";                   // module label (HUD / console / debug)
-    FloorKind kind = FloorKind::Residential; // rule-set + generator family
+    FloorKind kind = FloorKind::Count; // модуль заявки; Count — «не задан»
 };
 
 class FloorCatalog {

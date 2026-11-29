@@ -66,10 +66,6 @@ static_assert(offsetof(MobRef, hp) == 2,
 // id, so a collision cannot merge two packs' state.
 inline constexpr std::uint32_t kPackIdSpan = 255;
 
-// A floor's theme drives the head-count multiplier. Derived from its archetype
-// rather than authored twice.
-FloorTheme theme_for_kind(FloorKind kind);
-
 // FloorSpec stores hostility as 0..1; the budgets want danger 1..5.
 std::uint8_t danger_for_hostility(float hostility);
 
@@ -83,13 +79,9 @@ std::uint8_t danger_for_hostility(float hostility);
 // The budget saturates at 4096 on the deepest floors, which is a lot of entities
 // to add in one frame; callers that care about frame time should pass a cap.
 //
-// `kind` supplies the ROOM PITCH, via floor_room_stride. It cannot be recovered
-// from `theme`: theme_for_kind collapses two of its inputs onto FloorTheme::Ministry
-// (Commercial, plus the out-of-range default), so inverting it would be right today
-// and silently wrong the first time a fifth FloorKind is themed. It is last with a
-// default only so the existing call sites keep compiling; the default's stride is 8,
-// which is correct for Residential and Derelict and WRONG for Commercial (16) and
-// Industrial (32) — pass the real kind.
+// Тем по виду этажа больше нет (владелец 2026-11-29): число голов — закон
+// глубины (`mob_count_for_floor`) и враждебность модуля (`danger`), а параметр
+// вида, кормивший шаг решётки комнат, умер вместе с решёткой (rooms-object F).
 //
 // Returns the number of heads actually spawned, which is lower than the budget only
 // when rooms have too few standable cells.
@@ -99,10 +91,8 @@ std::uint8_t danger_for_hostility(float hostility);
 // значит, — мир на нулевом тике (так его и передают стенды).
 std::uint32_t spawn_floor_mobs(Registry& reg, const World& world,
                                int floorNumber, std::uint8_t danger,
-                               FloorTheme theme, LayerId layer,
-                               std::uint32_t seed, std::uint64_t tick,
-                               std::uint32_t cap = 0,
-                               FloorKind kind = FloorKind::Residential);
+                               LayerId layer, std::uint32_t seed,
+                               std::uint64_t tick, std::uint32_t cap = 0);
 
 // Spawn ONE mob of `kind` at macro cell (cx, cy, cz) on `layer` — the console's
 // `spawn` command and any scripted encounter. Same emplace path as the floor

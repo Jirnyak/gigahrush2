@@ -929,7 +929,7 @@ static void test_noise_moves_a_monster_that_cannot_see_you() {
     // Physics needs a real floor; wander needs a baked nav or it no-ops. Both are the
     // live systems, not stubs — the point is to measure the game, not a harness.
     World w;
-    generate_floor(w, /*number=*/0, floor_spec(FloorKind::Industrial), 4242u);
+    generate_floor(w, /*number=*/0, floor_spec(FloorKind::Padic), 4242u);
     // НАВ ПО ЗОНАМ ВЫРОЖДЕН СОЗНАТЕЛЬНО (§88/F.2), и это УСИЛИВАЕТ тест, а не
     // ослабляет: прежде здесь стоял настоящий бейк решётки, и прогулка таскала
     // моба своим шагом ОДНОВРЕМЕННО с шумом — то есть «приблизился к выстрелу»

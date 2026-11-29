@@ -20,11 +20,11 @@ namespace doors_test {
 
 void declaration_and_toggle() {
     World w;
-    generate_floor(w, 0, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
     Doors d;
     FloorRooms fr;
-    rooms_declare(fr, 0, floor_spec(FloorKind::Residential), 1337u);
-    door_declare(d, fr, 0, floor_spec(FloorKind::Residential), 1337u);
+    rooms_declare(fr, 0, floor_spec(FloorKind::Padic), 1337u);
+    door_declare(d, fr, 0, floor_spec(FloorKind::Padic), 1337u);
     CHECK(!d.list.empty());
     // Лифтовые створки: 4 механизм-портала, акторному промпту невидимы.
     for (int hub = 0; hub < 4; ++hub) {
@@ -134,11 +134,11 @@ void declaration_and_toggle() {
 
 void snapshot_carries_closed_door() {
     World w;
-    generate_floor(w, 3, floor_spec(FloorKind::Residential), 777u);
+    generate_floor(w, 3, floor_spec(FloorKind::Padic), 777u);
     Doors d;
     FloorRooms fr;
-    rooms_declare(fr, 3, floor_spec(FloorKind::Residential), 777u);
-    door_declare(d, fr, 3, floor_spec(FloorKind::Residential), 777u);
+    rooms_declare(fr, 3, floor_spec(FloorKind::Padic), 777u);
+    door_declare(d, fr, 3, floor_spec(FloorKind::Padic), 777u);
     Registry reg;
     std::vector<std::uint32_t> dirty;
     std::uint32_t id = kNoPortal;
@@ -155,7 +155,7 @@ void snapshot_carries_closed_door() {
     std::vector<std::uint8_t> blob;
     snapshot_floor(w, 3, blob);
     World w2;
-    generate_floor(w2, 3, floor_spec(FloorKind::Residential), 777u);
+    generate_floor(w2, 3, floor_spec(FloorKind::Padic), 777u);
     CHECK(!door_closed(w2, p)); // свежая генерация — проём открыт
     CHECK(apply_floor_snapshot(w2, blob.data(), blob.size()));
     CHECK(door_closed(w2, p)); // материя вернулась — дверь закрыта
@@ -173,11 +173,11 @@ void snapshot_carries_closed_door() {
 // взгляде). Тест возит тело смотрящего вместе с глазом.
 void focus_aims_at_a_real_door() {
     World w;
-    generate_floor(w, 0, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
     Doors d;
     FloorRooms fr;
-    rooms_declare(fr, 0, floor_spec(FloorKind::Residential), 1337u);
-    door_declare(d, fr, 0, floor_spec(FloorKind::Residential), 1337u);
+    rooms_declare(fr, 0, floor_spec(FloorKind::Padic), 1337u);
+    door_declare(d, fr, 0, floor_spec(FloorKind::Padic), 1337u);
     Registry reg;
     const Entity self = reg.create();
     reg.emplace<Transform>(self, Transform{{0, 0, 0}, 0});
@@ -273,14 +273,14 @@ void lift_dressing_and_reference() {
     // Номер 2 (не 0): хеш lift_entrance на сиде 1337 даёт этажу 2 стороны
     // обеих осей (1 2 1 2) — проверка четверти оборота ниже не пуста; у
     // этажа 0 все четыре входа одноосные.
-    generate_floor(w, 2, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(w, 2, floor_spec(FloorKind::Padic), 1337u);
     Doors d;
     FloorRooms fr;
-    rooms_declare(fr, 2, floor_spec(FloorKind::Residential), 1337u);
-    door_declare(d, fr, 2, floor_spec(FloorKind::Residential), 1337u);
+    rooms_declare(fr, 2, floor_spec(FloorKind::Padic), 1337u);
+    door_declare(d, fr, 2, floor_spec(FloorKind::Padic), 1337u);
     Registry reg;
     std::vector<std::uint32_t> dirty;
-    dress_lift_portals(reg, w, d, 2, floor_spec(FloorKind::Residential),
+    dress_lift_portals(reg, w, d, 2, floor_spec(FloorKind::Padic),
                        1337u, 0, dirty);
     // Дефолт: все 4 створки закрыты («где дверь» больше не вопрос).
     for (int hub = 0; hub < 4; ++hub)
@@ -326,11 +326,11 @@ void lift_dressing_and_reference() {
 // на закрытом полотне проп живёт, открытие — рвёт.
 void door_open_rips_anchored_prop() {
     World w;
-    generate_floor(w, 0, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
     Doors d;
     FloorRooms fr;
-    rooms_declare(fr, 0, floor_spec(FloorKind::Residential), 1337u);
-    door_declare(d, fr, 0, floor_spec(FloorKind::Residential), 1337u);
+    rooms_declare(fr, 0, floor_spec(FloorKind::Padic), 1337u);
+    door_declare(d, fr, 0, floor_spec(FloorKind::Padic), 1337u);
     Registry reg;
     EventBus bus;
     bus.init();
@@ -403,11 +403,11 @@ void door_open_rips_anchored_prop() {
 //   * тело с `Controller` (человек за рулём) дверь не трогает — ему кнопка E.
 void crowd_opens_doors() {
     World w;
-    generate_floor(w, 0, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
     Doors d;
     FloorRooms fr;
-    rooms_declare(fr, 0, floor_spec(FloorKind::Residential), 1337u);
-    door_declare(d, fr, 0, floor_spec(FloorKind::Residential), 1337u);
+    rooms_declare(fr, 0, floor_spec(FloorKind::Padic), 1337u);
+    door_declare(d, fr, 0, floor_spec(FloorKind::Padic), 1337u);
 
     Registry reg;
     std::vector<std::uint32_t> dirty;

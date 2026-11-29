@@ -390,7 +390,6 @@ private:
     // отмене возвращаются (иначе клетки навсегда остались бы грязными на GPU).
     std::vector<std::uint32_t> carvedSinceLight_;
     std::vector<std::uint32_t> carvedSnap_;
-    FloorKind kind_ = FloorKind::Residential;
     int floorNumber_ = 0;
 
     // --- сторона воркера: его собственность на время полёта -----------------

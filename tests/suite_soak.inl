@@ -54,7 +54,18 @@ static void run_soak_3000_ticks_with_save_cycle() {
     constexpr std::uint64_t kHalfTicks = 1500u;
     constexpr std::uint64_t kTotalTicks = 3000u;
 
-    const FloorSpec spec = floor_spec(FloorKind::Residential);
+    // НАГРУЗКА СТЕНДА — ЛОКАЛЬНАЯ СТРОКА ПРАВИЛ (2026-11-29): вид Residential
+    // вырезан, его числа держат soak тем же — 420 душ, замес {7,1,1,0,1},
+    // враждебность 0.05, возраст 1..90 — на геометрии падика, которой
+    // Residential и рисовался. С голой строкой падика (10 душ) стресс-стенд
+    // сжался бы в 40 раз.
+    FloorSpec spec = floor_spec(FloorKind::Padic);
+    spec.population = 420;
+    spec.factionMix[0] = 7; spec.factionMix[1] = 1; spec.factionMix[2] = 1;
+    spec.factionMix[3] = 0; spec.factionMix[4] = 1;
+    spec.hostility = 0.05f;
+    spec.minAge = 1;
+    spec.maxAge = 90;
 
     auto stack = std::make_unique<LevelStack>();
     const LayerId layer = stack->push_layer();
@@ -174,8 +185,8 @@ static void run_soak_3000_ticks_with_save_cycle() {
     }
 
     (void)settle_uniform_pages(w);
-    FloorModuleKey fKey{static_cast<std::uint8_t>(FloorKind::Residential), kSeed,
-                        module_gen_version(FloorKind::Residential)};
+    FloorModuleKey fKey{static_cast<std::uint8_t>(FloorKind::Padic), kSeed,
+                        module_gen_version(FloorKind::Padic)};
     std::vector<std::uint8_t> floorBytes;
     floor_file_write(w, kFloorNumber, floorBytes, nullptr, &fKey, nullptr);
     CHECK(!floorBytes.empty());

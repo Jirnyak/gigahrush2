@@ -76,7 +76,7 @@ struct NavFixture {
 
     void init() {
         if (!initialized) {
-            generate_floor(world, 0, floor_spec(FloorKind::Residential), 42u);
+            generate_floor(world, 0, floor_spec(FloorKind::Padic), 42u);
             // ЗЕМЛЯ ПОД ИСПЫТАТЕЛЬНЫМ ПЯТНОМ. Тела сценариев стоят в точке
             // (16, 16, 16) м — в воздухе настоящего этажа, в 4 м над его
             // перекрытием, и до сторожа края ([game/guide.h]) ходили по
@@ -876,7 +876,7 @@ static void test_t2_f2_03_single_npc_monoculture_spec() {
     // (устройства, плафоны) давала -Wmissing-field-initializers на каждое
     // новое поле спеки. Невыписанные поля — ноль, как и прежде.
     FloorSpec mono{};
-    mono.kind = FloorKind::Residential;
+    mono.kind = FloorKind::Padic;
     mono.name = "mono";
     mono.population = 50u;
     mono.factionMix[0] = 1;
@@ -1640,7 +1640,7 @@ static void test_t3_10_cultist_monster_immunity_during_samosbor_fog_spawns() {
 static void test_t3_11_floor_spec_seeding_populates_the_pool() {
     NpcPool pool;
     pool.init();
-    seed_floor_from_spec(pool, 0, floor_spec(FloorKind::Commercial), 333u);
+    seed_floor_from_spec(pool, 0, floor_spec(FloorKind::Padic), 333u);
     CHECK(pool.count() > 0);
 }
 
@@ -1838,9 +1838,12 @@ static void test_t3_16_rank_beats_the_order_of_submission() {
 // (`p.role = role_for(id, kinds[k])`). Марафон остался тем, чем был настоящим:
 // заселение пяти видов этажей и ОБЯЗАТЕЛЬНЫЙ выбор интента на каждом теле.
 static void test_t4_01_multi_floor_alife_demographics_simulation() {
-    FloorKind kinds[5] = {FloorKind::Residential, FloorKind::Commercial, FloorKind::Industrial, FloorKind::Derelict, FloorKind::Padic};
+    // Каждый модуль этажа (2026-11-29: виды вырезаны — заселение идёт по
+    // строке правил модуля).
+    constexpr int kMods = static_cast<int>(FloorKind::Count);
+    FloorKind kinds[kMods] = {FloorKind::Padic, FloorKind::Blame, FloorKind::Khrushi};
 
-    for (int k = 0; k < 5; ++k) {
+    for (int k = 0; k < kMods; ++k) {
         NpcPool pool;
         pool.init();
         seed_floor_from_spec(pool, k, floor_spec(kinds[k]), 1000u + k);

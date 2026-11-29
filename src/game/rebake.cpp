@@ -146,7 +146,7 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
     patchChangedCells_.clear();
     lightPatchPending_ = false;
 
-    kind_ = kind;
+    (void)kind; // вид этажа печь не читает — поле kind_ было write-only
     floorNumber_ = floorNumber;
 
     // Оба живых оракула — с текущей геометрии, на всех ядрах (build сам

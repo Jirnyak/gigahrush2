@@ -493,7 +493,7 @@ static void test_samosborhud_all() {
         // difference: whether the fog tick is called unconditionally or behind
         // `if (samosbor_active(st))`.
         World w;
-        const FloorSpec& spec = floor_spec(FloorKind::Derelict);
+        const FloorSpec& spec = floor_spec(FloorKind::Padic);
         generate_floor(w, -50, spec, 11u);
         const std::uint8_t danger = danger_for_hostility(spec.hostility);
         CHECK(danger == 5);                       // Derelict is the high-risk floor

@@ -49,7 +49,7 @@ namespace giga::game {
 struct FloorModule {
     bool used = false;                    // a real module was registered here
     int number = FloorRegistry::kNoFloor; // logical label (drives gen + seed)
-    FloorKind kind = FloorKind::Residential;
+    FloorKind kind = FloorKind::Count;    // модуль; Count — «не задан» (used == false)
     std::uint32_t seed = 0;               // base seed; geometry + population derive
 
     // The cold crowd is seeded ONCE (the first load), which labels every seeded

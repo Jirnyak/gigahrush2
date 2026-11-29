@@ -28,42 +28,28 @@ namespace {
 // Emptied: much darker, same hue. Same silhouette, obviously spent.
 constexpr vec3 kOpenColour{0.16f, 0.18f, 0.15f};
 
-// Which kinds a floor geometry may produce, and their weights. Weapon crates are
-// gated to the industrial half because a residential warren full of military crates
-// reads as a shooting range rather than as a home.
-struct KindWeight { ContainerKind kind; std::uint8_t w; };
-
-const KindWeight kResidential[] = {
-    {ContainerKind::PublicBox, 30}, {ContainerKind::RoomStash, 55},
-    {ContainerKind::Safe, 15},
-};
-const KindWeight kIndustrial[] = {
-    {ContainerKind::PublicBox, 20}, {ContainerKind::RoomStash, 40},
-    {ContainerKind::Safe, 15}, {ContainerKind::WeaponCrate, 25},
-};
-
-ContainerKind pick_kind(FloorKind fk, std::uint32_t h) {
-    const KindWeight* tab;
-    std::size_t n;
-    switch (fk) {
-        case FloorKind::Industrial:
-        case FloorKind::Derelict:
-            tab = kIndustrial;
-            n = sizeof(kIndustrial) / sizeof(kIndustrial[0]);
-            break;
-        default:
-            tab = kResidential;
-            n = sizeof(kResidential) / sizeof(kResidential[0]);
-            break;
-    }
+// Вид ящика по смеси строки правил модуля (`FloorSpec::crates`). Здесь стояли
+// два набора и ветка по ВИДУ этажа — «промышленный и руины получают оружейные
+// ящики, остальные — жилой набор»; набор теперь пишет модуль данными.
+ContainerKind pick_kind(const FloorSpec& spec, std::uint32_t h) {
+    const CrateBand* tab = spec.crates;
+    const std::size_t n = kMaxCrateBands;
     std::uint32_t total = 0;
-    for (std::size_t i = 0; i < n; ++i) total += tab[i].w;
+    for (std::size_t i = 0; i < n; ++i) total += tab[i].weight;
+    if (total == 0) return ContainerKind::RoomStash; // зовущий проверил смесь
     std::uint32_t r = h % total;
     for (std::size_t i = 0; i < n; ++i) {
-        if (r < tab[i].w) return tab[i].kind;
-        r -= tab[i].w;
+        if (r < tab[i].weight) return tab[i].kind;
+        r -= tab[i].weight;
     }
     return ContainerKind::RoomStash;
+}
+
+// Модуль без ящиков (все веса 0) — законная строка правил, а не ошибка.
+bool crates_wanted(const FloorSpec& spec) {
+    for (std::size_t i = 0; i < kMaxCrateBands; ++i)
+        if (spec.crates[i].weight != 0) return true;
+    return false;
 }
 
 // A cell a body can stand in, with something solid under it. The second half matters:
@@ -267,10 +253,11 @@ Container roll_container(ContainerKind kind, int floorZ, std::uint32_t seed) {
 }
 
 std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
-                                     int floorNumber, FloorKind kind, LayerId layer,
-                                     std::uint32_t seed, std::uint32_t cap) {
+                                     int floorNumber, const FloorSpec& spec,
+                                     LayerId layer, std::uint32_t seed,
+                                     std::uint32_t cap) {
     const MacroGrid& g = world.grid();
-    (void)kind;
+    if (!crates_wanted(spec)) return 0;
     // НАСТОЯЩИЕ комнаты этажа (rooms-object F): ящик селится в объявленной
     // модулем комнате — случайная комната, случайная клетка её бокса; зона
     // несёт и ярус, так что «любой storey» получается из самих комнат.
@@ -356,7 +343,7 @@ std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
         // «Вид комнаты» мёртв (S12.2, rooms-object F): содержимое катится по
         // этажной таблице; тематику места дадут модуль и глаголы, не вид.
         reg.emplace<Container>(
-            e, roll_in_room(pick_kind(kind, giga::hash_u32(h ^ 0x5bf03635u)), floorNumber,
+            e, roll_in_room(pick_kind(spec, giga::hash_u32(h ^ 0x5bf03635u)), floorNumber,
                             giga::hash_u32(h ^ 0xc2b2ae35u)));
         ++made;
     }

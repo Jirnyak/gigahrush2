@@ -432,7 +432,7 @@ static void test_rooms_supply_follows_every_transfer() {
 static void test_room_owners_from_spec() {
     using namespace giga::game;
 
-    const FloorSpec& resSpec = floor_spec(FloorKind::Residential);
+    const FloorSpec& resSpec = floor_spec(FloorKind::Padic);
     FloorRooms res;
     rooms_build(res, /*number=*/0, resSpec, /*seed=*/1337u);
     bool resValidRange = true;

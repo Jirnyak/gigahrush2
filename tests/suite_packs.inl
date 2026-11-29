@@ -88,10 +88,9 @@ static void test_packs_all() {
         // Floor 4, Derelict, seed 77 — the same floor test_mob_spawn already pins,
         // so these numbers sit beside ones that are already asserted elsewhere.
         World w;
-        const FloorSpec& spec = floor_spec(FloorKind::Derelict);
+        const FloorSpec& spec = floor_spec(FloorKind::Padic);
         generate_floor(w, 4, spec, 11u);
         const std::uint8_t danger = danger_for_hostility(spec.hostility);
-        const FloorTheme theme = theme_for_kind(FloorKind::Derelict);
         Registry reg;
         // НАСТОЯЩИЕ комнаты этажа в reg.ctx (rooms-object E): спавн селит
         // паки в объявленных модулем комнатах; (number, seed) — те же, что у
@@ -99,16 +98,17 @@ static void test_packs_all() {
         FloorRooms& fr = reg.ctx().emplace<FloorRooms>();
         rooms_declare(fr, 4, spec, 11u);
         const std::uint32_t n =
-            spawn_floor_mobs(reg, w, 4, danger, theme, /*layer=*/0, /*seed=*/77u,
-                             /*tick=*/0,
-                             /*cap=*/0, FloorKind::Derelict);
+            spawn_floor_mobs(reg, w, 4, danger, /*layer=*/0, /*seed=*/77u,
+                             /*tick=*/0, /*cap=*/0);
 
         // THE POPULATION IS UNCHANGED. Measured at 194 heads (the full budget)
         // before the change and required to still be 194 after it: this is what
         // separates "the change is spatial" from "the change quietly lost monsters
-        // to a tighter placement rule".
-        CHECK(n == 194);
-        CHECK(n == static_cast<std::uint32_t>(mob_count_for_floor(4, danger, theme)));
+        // to a tighter placement rule". 194 -> 152 on 2026-11-29: the theme
+        // multiplier (Hell 1.28, keyed by the cut floor KIND) died — 194/1.28 =
+        // 151.6; the pin is still «n == the full budget», the next CHECK.
+        CHECK(n == 152);
+        CHECK(n == static_cast<std::uint32_t>(mob_count_for_floor(4, danger)));
         CHECK(count_layer_mobs(reg, 0) == n);
 
         std::vector<vec3> at;
@@ -276,8 +276,8 @@ static void test_packs_all() {
         // Determinism survives the restructure: same floor + seed, same result.
         Registry again;
         rooms_declare(again.ctx().emplace<FloorRooms>(), 4, spec, 11u);
-        CHECK(spawn_floor_mobs(again, w, 4, danger, theme, 0, 77u, /*tick=*/0,
-                               0, FloorKind::Derelict) == n);
+        CHECK(spawn_floor_mobs(again, w, 4, danger, 0, 77u, /*tick=*/0,
+                               0) == n);
 
         // Решётка умерла (rooms-object F): «шаг комнат» больше не существует,
         // зоны объявляет модуль и их пины живут в suite_rooms_object.
@@ -333,7 +333,7 @@ static void test_packs_all() {
         // floor and leaves its pack for reasons that have nothing to do with
         // steering.
         World w;
-        const FloorSpec& spec = floor_spec(FloorKind::Residential);
+        const FloorSpec& spec = floor_spec(FloorKind::Padic);
         generate_floor(w, 12, spec, 21u);
 
         LevelStack stack;
@@ -349,10 +349,10 @@ static void test_packs_all() {
         // Комнаты ГЕОМЕТРИИ (4, Derelict, 11u): мир w сгенерирован ею, а
         // номер 12 в спавне — только бюджет; зоны обязаны совпадать с миром.
         rooms_declare(reg.ctx().emplace<FloorRooms>(), 4,
-                      floor_spec(FloorKind::Derelict), 11u);
+                      floor_spec(FloorKind::Padic), 11u);
         const std::uint32_t n = spawn_floor_mobs(
-            reg, w, 12, /*danger=*/5, FloorTheme::Hell, layer, /*seed=*/31u,
-            /*tick=*/0, /*cap=*/300, FloorKind::Residential);
+            reg, w, 12, /*danger=*/5, layer, /*seed=*/31u,
+            /*tick=*/0, /*cap=*/300);
         CHECK(n == 300);
 
         // Baked HERE, synchronously, and complete before a single step runs. The

@@ -515,15 +515,15 @@ static void test_diffusion_all() {
         DiffusionScratch sc;
         const int hx = lattice_coord(0), hy = lattice_coord(0), hz = lattice_coord(0);
 
-        generate_floor(w, 0, floor_spec(FloorKind::Residential), 1337u);
+        generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
         diffusion_on_floor_built(w, sc);
         CHECK(sc.walkable_ready());
         CHECK(diffusion_add(w, hx, hy, hz, 1.0f) == 1.0f); // shaft centre: always air
         diffusion_step(w, sc);
         CHECK(diffusion_at(w, hx, hy, hz) > 0.0f);
 
-        // The slot is recycled into a different floor of a different kind.
-        generate_floor(w, 7, floor_spec(FloorKind::Industrial), 99u);
+        // The slot is recycled into a different floor of a different MODULE.
+        generate_floor(w, 7, floor_spec(FloorKind::Khrushi), 99u);
         // Deliberately asserting the WRONG state first, so the test documents the hazard
         // rather than only the fix: the danger is still there after regeneration.
         CHECK(diffusion_at(w, hx, hy, hz) > 0.0f);
@@ -763,7 +763,7 @@ static void test_diffusion_all() {
         // Synthetic all-air is the wrong thing to time: real geometry is part solid, and
         // solid cells take the cheap branch. So this uses the shipping generator.
         World w;
-        generate_floor(w, -26, floor_spec(FloorKind::Residential), 4242u);
+        generate_floor(w, -26, floor_spec(FloorKind::Padic), 4242u);
         DiffusionScratch sc;
 
         using clock = std::chrono::steady_clock;

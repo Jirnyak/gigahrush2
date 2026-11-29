@@ -209,7 +209,7 @@ void test_walkbits_all() {
     // Kitchen/Bathroom/Living ([floor_gen.cpp]), so the rooms comparison below
     // compares real fields, not eleven empty vectors against eleven others.
     World w;
-    generate_floor(w, 0, floor_spec(FloorKind::Residential), 1337u);
+    generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
     walkbits_test::field_equals_independent_law(w);
     // Last: it carves the floor the identity tests just measured.
     walkbits_test::patch_equals_rebuild(w);

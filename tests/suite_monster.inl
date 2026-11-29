@@ -421,9 +421,9 @@ static void test_monster_all() {
         // they used to be fused into the generator, and were split out so a
         // RESTORED floor gets its water back too. Building a floor by hand means
         // following the same contract the streamer does.
-        floor_declare_rules(w, -26, floor_spec(FloorKind::Derelict), 4242u);
-        generate_floor(w, -26, floor_spec(FloorKind::Derelict), 4242u);
-        floor_apply_rules(w, -26, floor_spec(FloorKind::Derelict), 4242u);
+        floor_declare_rules(w, -26, floor_spec(FloorKind::Padic), 4242u);
+        generate_floor(w, -26, floor_spec(FloorKind::Padic), 4242u);
+        floor_apply_rules(w, -26, floor_spec(FloorKind::Padic), 4242u);
         // fluid_step УМЕР (чистка 2026-08-24): вода наливается генератором
         // МАТЕРИЕЙ по уровню (фикспоинт с рождения) и агрегат S16.4 полон
         // сразу — шагать нечего.
@@ -480,12 +480,12 @@ static void test_monster_all() {
         // запечатанного бассейна.
         Registry reg;
         rooms_declare(reg.ctx().emplace<FloorRooms>(), -26,
-                      floor_spec(FloorKind::Derelict), 4242u);
+                      floor_spec(FloorKind::Padic), 4242u);
         const std::uint8_t danger =
-            danger_for_hostility(floor_spec(FloorKind::Derelict).hostility);
+            danger_for_hostility(floor_spec(FloorKind::Padic).hostility);
         const std::uint32_t heads = spawn_floor_mobs(
-            reg, w, -26, danger, theme_for_kind(FloorKind::Derelict), /*layer=*/0,
-            /*seed=*/77u, /*tick=*/0, /*cap=*/256, FloorKind::Derelict);
+            reg, w, -26, danger, /*layer=*/0,
+            /*seed=*/77u, /*tick=*/0, /*cap=*/256);
         CHECK(heads > 0);
         int inWater = 0;
         for (auto e : reg.view<const MobRef, const Transform>()) {

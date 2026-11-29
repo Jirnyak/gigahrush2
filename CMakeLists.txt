@@ -2887,7 +2887,26 @@ if(GIGA_BUILD_TESTS)
         #   и `resolve` ушли: −2 у collision_free, 16 проверок двух снесённых
         #   тестов заменены 14 проверками «этаж только по заявке», обход
         #   всех 255 номеров в обратной полярности).
-        PASS_REGULAR_EXPRESSION "game_test: 253420 checks, 0 failures")
+        # 253420 -> 251544 (−1876, 2026-11-29, владелец: каждый этаж — свой
+        #   модуль, виды Residential/Commercial/Industrial/Derelict и темы мобов
+        #   вырезаны). Замер поштучно (счётчик после каждого теста, HEAD против
+        #   дерева; ни один тест не пропал):
+        #   test_floor_stream −820 и test_stream_migration_reembodies −410 —
+        #     проверки на запись: стример сеет строку модуля, падик 10 душ
+        #     вместо 420 у Residential;
+        #   test_packs_all −316 и test_mob_spawn −253 (6 × (194−152) − 1) —
+        #     проверки на голову: тема Hell 1.28 снята, бюджет 194 → 152;
+        #   test_zonenav_all −24 (матрица 6 видов → падик + хрущи), test_budgets
+        #     −10 (5 → 3 модуля), test_containers −4 (4 одинаковых → падик +
+        #     блейм; ХРУЩИ ВНЕ НА ОДИН КОММИТ — 3 ящика из 64, долг S23);
+        #   обходы по FloorKind::Count 7 → 3: test_floor_spec −12, content −8,
+        #     persist −4, faction_mix −4; проверки ВИДОВ снесены: faction_mix −5
+        #     («хаб гражданский»), floor_spec −1, props_game −6 (станок у
+        #     «промышленного»), floor_gen −1 (R == I), v_shape −1 (Living < Void);
+        #   +2 settle (pop == строка модуля вместо > 300, две строки), +1 wander
+        #     (число мобов стенда). Soak и hunt держат прежнюю нагрузку локальной
+        #     строкой правил стенда — их числа не сдвинулись.
+        PASS_REGULAR_EXPRESSION "game_test: 251544 checks, 0 failures")
 
     # Opaque-box E2E scenario suite (форк ce066615, переавторено под наши
     # сигнатуры).
@@ -2970,7 +2989,10 @@ if(GIGA_BUILD_TESTS)
     #     floor_spec_and_bank_terms` утверждал ровно одно живое: посев по
     #     анкете этажа заселяет пул. Имя приведено к утверждению.
     #   Прогон бинаря (1450) сошёлся точно; 0 падений.
-        PASS_REGULAR_EXPRESSION "e2e_test: 1551 checks, 0 failures")
+        # 1551 -> 1498 (−53, 2026-11-29, виды вырезаны): t4_01 заселял пять
+        #   видов — теперь три модуля; проверок на вид 1 + min(pop, 25):
+        #   было 26 × 4 + 11 = 115 (у Padic 10 душ), стало 11 + 25 + 26 = 62.
+        PASS_REGULAR_EXPRESSION "e2e_test: 1498 checks, 0 failures")
 
 
 
