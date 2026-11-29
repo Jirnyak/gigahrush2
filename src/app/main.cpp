@@ -101,8 +101,6 @@
 #include "game/loot.h"
 #include "game/weapon_table.h"
 #include "game/event_bus.h"
-#include "game/floors/khrushi/khrushi.h"
-#include "game/floors/padic/padic.h"
 #include "game/flicker.h"
 #include "game/light_bake.h"
 #include "game/prop_system.h"
@@ -1172,8 +1170,6 @@ constexpr DemoFloor kDemoFloors[] = {
     {30, game::FloorKind::Residential},  // anchor ZPlus30
 };
 
-// Стартовый демо-этаж: открытый микрорайон Khrushi 6 (если не переопределён --floor).
-constexpr int kStartFloor = game::kKhrushiFloorNumber;
 
 // The floor catalog — the data-driven "ANY number -> a floor" index
 // ([floor_catalog.h]). The pattern rows (the modulo V-shape defaults) and every
@@ -2470,8 +2466,10 @@ int main(int argc, char** argv) {
             saveDirCli = argv[++i];
         }
     }
-    // Если передан --floor N, он перекрывает дефолтный стартовый этаж (Khrushi 6).
-    const int startFloor = shotFloorWanted ? shotFloor : kStartFloor;
+    // Если передан --floor N, он перекрывает стартовый этаж шва (хрущи):
+    // приложение не видит манифестов модулей — номер отдаёт каталог.
+    const int startFloor =
+        shotFloorWanted ? shotFloor : game::start_floor_number();
     shotFloorWanted = false;
 
     // ДО СТИМА — ПАПКА ЗАПУСКА (решение владельца 2026-11-28): сейвы, бинды и

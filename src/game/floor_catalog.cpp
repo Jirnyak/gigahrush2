@@ -91,4 +91,6 @@ bool build_default_floor_catalog(FloorCatalog& cat) {
     return ok;
 }
 
+int start_floor_number() { return kKhrushiFloorNumber; }
+
 } // namespace giga::game

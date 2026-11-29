@@ -220,6 +220,20 @@ of 2026-11-08**: `kGenerators`, `kRuleDeclarers`, `kRuleAppliers`,
 folder + those two rows and the floor is gone cleanly. CMake globs
 `src/game/*.cpp` recursively, so a new folder needs no build edit.
 
+**The wall is the compiler's (owner, 2026-11-29: modules never cross, no theme
+layer above them).** CMake gives every `.cpp` of `src/game/floors/<name>/` the
+definition `GIGA_FLOOR_SELF_<name>`, and the seam (`floor_gen.cpp`,
+`floor_catalog.cpp`) plus the module tests (`game_test`, `e2e_test`)
+`GIGA_FLOOR_SEAM`; each module header opens with `#error` unless one of the two
+is defined. So another module, or engine code, including a module header does
+not COMPILE — the app asks the seam for its start floor
+(`start_floor_number()`), it does not include a manifest. `source_rules` guards
+what the compiler cannot see: the wall line in every module header, no
+hand-written `#define` of a pass, the pass only on the pinned CMake lines, every
+folder under `floors/` a registered module, and no header that only modules
+include (that is a theme layer moved out of `floors/`). Code two floors need is
+a copy in each folder.
+
 ## Streaming — one live floor at a time
 
 The stack can name floors from −127 to 127, but only a tiny window is ever

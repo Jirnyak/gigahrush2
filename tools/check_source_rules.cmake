@@ -828,6 +828,143 @@ else()
     endif()
 endif()
 
+# ---- Rule: СТЕНА МОДУЛЕЙ ЭТАЖЕЙ ([floors.md] §Module folders, CANON S10/S11) --
+# Решение владельца 2026-11-28/29: облик этажа — только своя папка-модуль;
+# модули не пересекаются; код, нужный двум этажам, — копия в каждом («повторить
+# код в новом модуле — благо»), а общий слой «тем» поверх этажей убивает проект.
+#
+# Стену держит КОМПИЛЯТОР: CMakeLists.txt даёт .cpp папки src/game/floors/<имя>/
+# определение GIGA_FLOOR_SELF_<имя>, шву регистрации и тестам — GIGA_FLOOR_SEAM,
+# а манифест модуля без своего пропуска падает на #error. Этот блок сторожит
+# то, чего компилятор не видит:
+#   (а) стена стоит в КАЖДОМ заголовке модуля — новый заголовок без неё открыл
+#       бы модуль всему дереву;
+#   (б) пропуск не выдают себе руками: #define/#undef GIGA_FLOOR_SELF_*/
+#       GIGA_FLOOR_SEAM в исходниках запрещён (прочие GIGA_FLOOR_* — чужие
+#       макросы, floor_spec.cpp), а в CMakeLists.txt пропуск стоит только в
+#       закреплённых строках;
+#   (в) в корне floors/ нет файлов, и каждая папка — модуль: манифест <имя>.h и
+#       заявка register_<имя>_floor в шве. «Общая папка утилит этажей» и есть
+#       слой тем;
+#   (г) заголовок, который включает модуль, включает и общий код вне папок
+#       модулей (не тесты и не своя .cpp): заголовок, нужный ТОЛЬКО модулям, —
+#       тот же слой тем, вынесенный из floors/.
+# Замер 2026-11-29: 24 общих заголовка в модулях, у каждого ≥ 1 потребитель в
+# движке (меньше всех у world/lattice.h — fast_travel.h); правило молчит.
+set(_floors_root "${GIGA_ROOT}/src/game/floors")
+file(GLOB _floor_entries LIST_DIRECTORIES true "${_floors_root}/*")
+file(READ "${GIGA_ROOT}/src/game/floor_catalog.cpp" _floor_seam_text)
+set(_floor_module_files "")
+foreach(_fe IN LISTS _floor_entries)
+    file(RELATIVE_PATH _fe_rel "${GIGA_ROOT}" "${_fe}")
+    if(NOT IS_DIRECTORY "${_fe}")
+        list(APPEND GIGA_FAILURES
+            "${_fe_rel}:1: файл в корне src/game/floors/ — вне папки модуля он ничей: общий для этажей код и есть слой тем. Код модуля живёт в src/game/floors/<имя>/, код для двух этажей — копией в каждом (floors.md §Module folders).")
+        continue()
+    endif()
+    get_filename_component(_fname "${_fe}" NAME)
+    if(NOT EXISTS "${_fe}/${_fname}.h")
+        list(APPEND GIGA_FAILURES
+            "${_fe_rel}:1: папка без манифеста ${_fname}.h — каждая папка в src/game/floors/ есть модуль этажа (манифест + заявка номера), а «общая папка этажей» есть слой тем (floors.md §Module folders).")
+    endif()
+    string(FIND "${_floor_seam_text}" "register_${_fname}_floor(" _floor_reg_at)
+    if(_floor_reg_at LESS 0)
+        list(APPEND GIGA_FAILURES
+            "${_fe_rel}:1: модуль `${_fname}` не заявлен в шве — в src/game/floor_catalog.cpp нет вызова register_${_fname}_floor(...). Папка, которую никто не регистрирует, — не этаж, а склад общего кода.")
+    endif()
+    _giga_cxx_candidates(_fm_files "src/game/floors/${_fname}")
+    foreach(_fm IN LISTS _fm_files)
+        list(APPEND _floor_module_files "${_fm}")
+        if(_fm MATCHES "\\.(cpp|cc|cxx)$")
+            continue()
+        endif()
+        file(READ "${_fm}" _fm_text)
+        string(FIND "${_fm_text}"
+            "#if !defined(GIGA_FLOOR_SELF_${_fname}) && !defined(GIGA_FLOOR_SEAM)"
+            _floor_wall_at)
+        if(_floor_wall_at LESS 0)
+            file(RELATIVE_PATH _fm_rel "${GIGA_ROOT}" "${_fm}")
+            list(APPEND GIGA_FAILURES
+                "${_fm_rel}:1: заголовок модуля `${_fname}` без стены — нужна строка `#if !defined(GIGA_FLOOR_SELF_${_fname}) && !defined(GIGA_FLOOR_SEAM)` с #error (образец — манифест ${_fname}.h). Без неё модуль виден чужим модулям и общему коду.")
+        endif()
+    endforeach()
+endforeach()
+
+_giga_scan(GIGA_ALL_FILES "#[ \t]*(define|undef)[ \t]+GIGA_FLOOR_(SELF_|SEAM)"
+    "пропуск через стену модулей этажей выдаёт только CMakeLists.txt: GIGA_FLOOR_SELF_<имя> — папке модуля, GIGA_FLOOR_SEAM — шву и тестам. Нужен модулю чужой код — скопируй его в свою папку; нужен общему коду модуль — иди через таблицы шва floor_gen.cpp/floor_catalog.cpp.")
+
+# (б) в CMakeLists.txt: строки с пропуском закреплены дословно.
+file(STRINGS "${GIGA_ROOT}/CMakeLists.txt" _floor_cm_lines ENCODING UTF-8
+     REGEX "GIGA_FLOOR_(SEAM|SELF_)")
+set(_floor_cm_allowed
+    "set(GIGA_FLOOR_SEAM_SOURCES src/game/floor_gen.cpp src/game/floor_catalog.cpp)"
+    "set_property(SOURCE \${GIGA_FLOOR_SEAM_SOURCES} APPEND PROPERTY COMPILE_DEFINITIONS GIGA_FLOOR_SEAM)"
+    "COMPILE_DEFINITIONS \"GIGA_FLOOR_SELF_\${_floor_name}\")"
+    "target_compile_definitions(game_test PRIVATE GIGA_FLOOR_SEAM)"
+    "target_compile_definitions(e2e_test PRIVATE GIGA_FLOOR_SEAM)")
+set(_floor_cm_seen 0)
+foreach(_cl IN LISTS _floor_cm_lines)
+    string(STRIP "${_cl}" _cl)
+    if(_cl MATCHES "^#")
+        continue()
+    endif()
+    list(FIND _floor_cm_allowed "${_cl}" _cl_at)
+    if(_cl_at LESS 0)
+        list(APPEND GIGA_FAILURES
+            "CMakeLists.txt:1: незакреплённый пропуск через стену модулей этажей — `${_cl}`. Шов — ровно floor_gen.cpp и floor_catalog.cpp, пропуск тестов — game_test и e2e_test. Расширить шов — решение владельца: правится здесь, в tools/check_source_rules.cmake, на виду.")
+    else()
+        math(EXPR _floor_cm_seen "${_floor_cm_seen} + 1")
+    endif()
+endforeach()
+list(LENGTH _floor_cm_allowed _floor_cm_need)
+if(NOT _floor_cm_seen EQUAL _floor_cm_need)
+    list(APPEND GIGA_FAILURES
+        "CMakeLists.txt:1: стена модулей этажей разобрана — из ${_floor_cm_need} закреплённых строк пропуска найдено ${_floor_cm_seen}. Без GIGA_FLOOR_SELF_<имя> модули не соберутся, без шва — тоже; верни строки, а не снимай #error.")
+endif()
+
+# (г) заголовок модуля из общего кода обязан иметь потребителя в общем коде.
+set(_floor_engine_incs "")
+foreach(_ef IN LISTS GIGA_ALL_FILES)
+    if(_ef MATCHES "/src/game/floors/" OR _ef MATCHES "/tests/")
+        continue()
+    endif()
+    get_filename_component(_ef_stem "${_ef}" NAME_WE)
+    file(STRINGS "${_ef}" _ef_incs ENCODING UTF-8
+         REGEX "^[ \t]*#[ \t]*include[ \t]*\"[^\"]+\"")
+    foreach(_ei IN LISTS _ef_incs)
+        # `;` в хвостовом комментарии рассыпает строку file(STRINGS) на куски:
+        # судим только элемент, который сам есть include.
+        if(NOT _ei MATCHES "^[ \t]*#[ \t]*include[ \t]*\"([^\"]+)\"")
+            continue()
+        endif()
+        set(_ei "${CMAKE_MATCH_1}")
+        get_filename_component(_ei_stem "${_ei}" NAME_WE)
+        if(NOT _ei_stem STREQUAL _ef_stem)
+            list(APPEND _floor_engine_incs "${_ei}")
+        endif()
+    endforeach()
+endforeach()
+list(REMOVE_DUPLICATES _floor_engine_incs)
+foreach(_fm IN LISTS _floor_module_files)
+    file(RELATIVE_PATH _fm_rel "${GIGA_ROOT}" "${_fm}")
+    file(STRINGS "${_fm}" _fm_incs ENCODING UTF-8
+         REGEX "^[ \t]*#[ \t]*include[ \t]*\"[^\"]+\"")
+    foreach(_mi IN LISTS _fm_incs)
+        if(NOT _mi MATCHES "^[ \t]*#[ \t]*include[ \t]*\"([^\"]+)\"")
+            continue()
+        endif()
+        set(_mi "${CMAKE_MATCH_1}")
+        if(_mi MATCHES "^game/floors/")
+            continue()
+        endif()
+        list(FIND _floor_engine_incs "${_mi}" _mi_at)
+        if(_mi_at LESS 0)
+            list(APPEND GIGA_FAILURES
+                "${_fm_rel}:1: модуль включает `${_mi}`, а вне папок модулей его не включает никто — это код только для этажей, слой тем поверх модулей. Перенеси его копией в папку модуля (каждому свою) или сделай примитивом движка, которым пользуется и сам движок (floors.md §Module folders).")
+        endif()
+    endforeach()
+endforeach()
+
 # ---- Rule 8: incomplete toroidal triple (AGENTS.md: x/y/z wrap) -------------
 # The world wraps on all three axes, and the failure mode this rule exists for
 # is PARTIAL wrapping: a distance computed with wrap_delta_f on two axes and a

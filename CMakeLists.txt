@@ -308,6 +308,31 @@ target_include_directories(giga_game PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(giga_game PUBLIC giga_core giga_audio)
 giga_target_flags(giga_game OFF)
 
+# ---- Стена модулей этажей ([floors.md] §Module folders, CANON S10/S11) -----
+# Папка src/game/floors/<имя>/ — модуль. Каждый её .cpp получает определение
+# GIGA_FLOOR_SELF_<имя>, а манифест модуля без СВОЕГО определения или без
+# GIGA_FLOOR_SEAM падает на #error. Так модуль не может включить чужой модуль,
+# а общий код — заглянуть в модуль мимо шва регистрации. Шов — две строки ниже:
+# floor_gen.cpp (таблицы диспетча) и floor_catalog.cpp (заявки номеров); тесты
+# модулей получают тот же пропуск на своих таргетах. Новая папка подхватывается
+# сама (GLOB с CONFIGURE_DEPENDS), а наличие стены в каждом заголовке модуля и
+# отсутствие ручных #define GIGA_FLOOR_* сторожит ctest source_rules.
+file(GLOB GIGA_FLOOR_MODULE_DIRS LIST_DIRECTORIES true CONFIGURE_DEPENDS
+    ${CMAKE_SOURCE_DIR}/src/game/floors/*)
+foreach(_floor_dir IN LISTS GIGA_FLOOR_MODULE_DIRS)
+    if(IS_DIRECTORY "${_floor_dir}")
+        get_filename_component(_floor_name "${_floor_dir}" NAME)
+        file(GLOB_RECURSE _floor_srcs CONFIGURE_DEPENDS "${_floor_dir}/*.cpp")
+        set_property(SOURCE ${_floor_srcs} APPEND PROPERTY
+            COMPILE_DEFINITIONS "GIGA_FLOOR_SELF_${_floor_name}")
+    endif()
+endforeach()
+# Шов — РОВНО эти два файла, и обе строки закреплены дословно в source_rules:
+# расширить шов (дать ещё одному файлу общего кода видеть модули) — решение,
+# которое видно в дифе гейта, а не тихая строка в CMake.
+set(GIGA_FLOOR_SEAM_SOURCES src/game/floor_gen.cpp src/game/floor_catalog.cpp)
+set_property(SOURCE ${GIGA_FLOOR_SEAM_SOURCES} APPEND PROPERTY COMPILE_DEFINITIONS GIGA_FLOOR_SEAM)
+
 # ---- Shader compilation (GLSL -> SPIR-V) ----------------------------------
 # Grid constants are PARSED OUT OF THE C++ HEADERS at configure time and handed
 # to every glslc call as -D macros, so GLSL and C++ cannot disagree about the
@@ -1177,6 +1202,8 @@ if(GIGA_BUILD_TESTS)
     # on ~4k assertions is the price of coverage that cannot shrink in silence.
     add_executable(game_test tests/game_test.cpp)
     target_link_libraries(game_test PRIVATE giga_game)
+    # Пропуск через стену модулей этажей: тесты модулей зовут их функции.
+    target_compile_definitions(game_test PRIVATE GIGA_FLOOR_SEAM)
     giga_target_flags(game_test OFF)
     add_test(NAME game_test COMMAND game_test)
     set_tests_properties(game_test PROPERTIES
@@ -2880,6 +2907,8 @@ if(GIGA_BUILD_TESTS)
     # тестами, все 5 проверок сохранения живого банка на месте.
     add_executable(e2e_test tests/e2e_test.cpp)
     target_link_libraries(e2e_test PRIVATE giga_game)
+    # Пропуск через стену модулей этажей: тесты модулей зовут их функции.
+    target_compile_definitions(e2e_test PRIVATE GIGA_FLOOR_SEAM)
     giga_target_flags(e2e_test OFF)
     add_test(NAME e2e_test COMMAND e2e_test)
     set_tests_properties(e2e_test PROPERTIES

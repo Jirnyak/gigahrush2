@@ -101,4 +101,10 @@ private:
 // which the test suite turns into a failure.
 bool build_default_floor_catalog(FloorCatalog& cat);
 
+// Номер стартового этажа — заявка модуля, на котором начинается игра (хрущи).
+// Живёт в шве, а не в приложении: шов — единственное место вне папок модулей,
+// которому манифесты этажей видны (стена модулей, [floors.md] §Module folders),
+// и приложение спрашивает номер здесь, а не включает манифест модуля.
+int start_floor_number();
+
 } // namespace giga::game

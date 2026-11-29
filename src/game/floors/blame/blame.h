@@ -32,6 +32,17 @@
 // Pure game-layer + core: no SDL/Vulkan/ImGui, headless-testable in game_test.
 #pragma once
 
+// СТЕНА МОДУЛЯ ([floors.md] §Module folders, CANON S10/S11). Этот заголовок
+// видят только своя папка (CMake ставит её .cpp определение
+// GIGA_FLOOR_SELF_blame) и шов регистрации с тестами (GIGA_FLOOR_SEAM:
+// floor_gen.cpp, floor_catalog.cpp, game_test, e2e_test). Чужой модуль или
+// общий код, включивший его, НЕ СОБИРАЕТСЯ: код, нужный двум этажам, —
+// копия в каждой папке, а не общий слой. Наличие стены в каждом заголовке
+// модуля сторожит ctest source_rules.
+#if !defined(GIGA_FLOOR_SELF_blame) && !defined(GIGA_FLOOR_SEAM)
+#error "blame.h: заголовок модуля этажа включён вне его папки и вне шва регистрации — модули этажей друг друга не видят (floors.md, Module folders)"
+#endif
+
 #include <cstdint>
 #include <vector>
 
