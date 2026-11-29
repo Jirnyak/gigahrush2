@@ -467,6 +467,32 @@ void VulkanDevice::destroy() {
     }
 }
 
+DeviceLocalBudget device_local_budget(const VulkanDevice& dev) {
+    VkPhysicalDeviceMemoryBudgetPropertiesEXT budget{};
+    budget.sType =
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
+    VkPhysicalDeviceMemoryProperties2 mp2{};
+    mp2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2;
+    if (dev.memoryBudget) mp2.pNext = &budget;
+    vkGetPhysicalDeviceMemoryProperties2(dev.physical, &mp2);
+    const VkPhysicalDeviceMemoryProperties& mp = mp2.memoryProperties;
+    DeviceLocalBudget out;
+    VkDeviceSize heapBytes = 0;
+    for (std::uint32_t h = 0; h < mp.memoryHeapCount; ++h) {
+        if ((mp.memoryHeaps[h].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) == 0 ||
+            mp.memoryHeaps[h].size <= heapBytes)
+            continue;
+        heapBytes = mp.memoryHeaps[h].size;
+        out.limit = dev.memoryBudget ? budget.heapBudget[h] : heapBytes;
+        out.used = dev.memoryBudget ? budget.heapUsage[h] : 0;
+    }
+    if (!dev.memoryBudget) {
+        MemTallyEntry none[1];
+        mem_tally_snapshot(none, 0, &out.used);
+    }
+    return out;
+}
+
 void write_device_report(const VulkanDevice& dev, const char* when) {
     if (dev.physical == VK_NULL_HANDLE) return;
     const VkPhysicalDeviceProperties& p = dev.props;
@@ -501,14 +527,9 @@ void write_device_report(const VulkanDevice& dev, const char* when) {
     const VkPhysicalDeviceMemoryProperties& mp = mp2.memoryProperties;
 
     constexpr double kMiB = 1024.0 * 1024.0;
-    VkDeviceSize localHeapBytes = 0, localBudgetBytes = 0;
     for (std::uint32_t h = 0; h < mp.memoryHeapCount; ++h) {
         const bool local =
             (mp.memoryHeaps[h].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0;
-        if (local && mp.memoryHeaps[h].size > localHeapBytes) {
-            localHeapBytes = mp.memoryHeaps[h].size;
-            localBudgetBytes = dev.memoryBudget ? budget.heapBudget[h] : 0;
-        }
         if (dev.memoryBudget)
             std::fprintf(stderr,
                          "[report] куча %u: %.0f МиБ%s | бюджет %.0f МиБ, "
@@ -538,13 +559,12 @@ void write_device_report(const VulkanDevice& dev, const char* when) {
         std::fprintf(stderr, "[report]   %8.1f МиБ  %s\n",
                      static_cast<double>(top[i].bytes) / kMiB, top[i].label);
 
-    // Вывод, ради которого весь блок. Порог 0.8 — не из спеки, а из того, как
-    // ведут себя драйверы: сверх примерно четырёх пятых бюджета аллокации
-    // начинают переезжать в системную память, и кадр падает в разы без единой
-    // ошибки Vulkan. Печатается ТОЛЬКО когда сработало: ровная строка каждый
-    // запуск перестала бы читаться на второй день.
-    const VkDeviceSize limit = localBudgetBytes ? localBudgetBytes : localHeapBytes;
-    if (limit && total > (limit / 5) * 4)
+    // Вывод, ради которого весь блок: порог переезда ([vk_device.h]
+    // spill_threshold — тот же закон держит потолок пула страниц). Печатается
+    // ТОЛЬКО когда сработало: ровная строка каждый запуск перестала бы
+    // читаться на второй день.
+    const VkDeviceSize limit = device_local_budget(dev).limit;
+    if (limit && total > spill_threshold(limit))
         std::fprintf(stderr,
                      "[report] ВНИМАНИЕ: просим %.0f МиБ при пределе %.0f МиБ "
                      "(%.0f%%) — дискретная карта начнёт возить это через "

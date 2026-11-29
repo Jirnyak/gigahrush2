@@ -9,9 +9,10 @@
 //                                   MoltenVK/Metal has no 64-bit integer type.
 //   types     kMacroCells x 2 B     CellType — the per-cell uniform material.
 //   pageIdx   kMacroCells x 4 B     "sub_material" page slot, kNoPage = uniform.
-//   pagePool  kPageCap    x 1 KiB   the SubField page pool, slot-for-slot the
+//   pagePool  ёмкость     x 1 KiB   the SubField page pool, slot-for-slot the
 //                                   CPU pool ([world/subfield.h]) so no
 //                                   remapping logic exists to go wrong.
+//                                   Ёмкость — по спросу, ≤ kPageCap (fit_pool_).
 //
 // ШОВ ДВУСТОРОННИЙ с 2026-08-24 (CANON S16.3; «ONE-WAY FLOW» умер, как канон
 // и обещал): CPU->GPU — писатели ниже; GPU->CPU — мир-автомат двигает материю
@@ -35,9 +36,9 @@
 // bandwidth (64 B/cell), not a 2.1 M-cell rebuild.
 //
 // Overflow is honest ("no silent caps"): dirty cells that do not fit this
-// frame's staging window stay queued for the next frame, and a page pool past
-// kPageCap logs loudly while the affected cells fall back to their uniform
-// CellType on the GPU side only.
+// frame's staging window stay queued for the next frame, and a page demand past
+// the pool's ceiling logs loudly while the affected cells fall back to their
+// uniform CellType on the GPU side only.
 #pragma once
 
 #include <vulkan/vulkan.h>
@@ -136,6 +137,15 @@ public:
     //    схлопывания призраков 934 381 — запас к 2 097 152 больше двукратного,
     //    при минспеке «дискретка 8+ ГБ» 2 ГиБ пула проходят с запасом
     //    (остальное зеркало 182 МиБ + medium-пасс 42 МиБ + светосетка 128 МиБ).
+    //
+    // 2026-11-29 — ПУЛ ПО СПРОСУ (решение владельца, problems.md §89.5 п.4).
+    // kPageCap остаётся ПОТОЛКОМ ИНВАРИАНТА, а не размером: резидентным пул
+    // держит ровно столько, сколько просит этаж. Замер на вершине того дня:
+    // падик 770 513 страниц (752 МиБ), хрущи 40 846 (40 МиБ), блейм 23 468
+    // (23 МиБ) — при пуле 2048 МиБ на любом этаже, то есть стартовый этаж
+    // переплачивал в 50 раз, а «0,66–0,89 ГиБ на этаж» из плана устарели.
+    // Закон ёмкости — fit_pool_ (voxel_mirror.cpp), вывод там же: степень
+    // двойки над спросом, рост удвоением, без сжатия за сессию.
     static constexpr std::uint32_t kPageCap =
         static_cast<std::uint32_t>(kMacroCells);
 
@@ -144,7 +154,6 @@ public:
     static constexpr std::size_t kMasksBytes = kMacroCells * kMaskBytesPerCell;
     static constexpr std::size_t kTypesBytes = kMacroCells * sizeof(std::uint16_t);
     static constexpr std::size_t kPageIdxBytes = kMacroCells * sizeof(std::uint32_t);
-    static constexpr std::size_t kPoolBytes = kPageCap * kPageBytes;
     // Per-cell classification byte:
     //   bits 0..1: 0 empty / 1 full / 2 partial / 3 partial + medium matter
     //   bit 2 (kClassLightPass): >= 1 solid (masked) sub-voxel passes light
@@ -292,6 +301,16 @@ public:
     std::uint32_t dirty_backlog() const { return static_cast<std::uint32_t>(dirty_.size()); }
     std::uint32_t idx_dirty_backlog() const { return static_cast<std::uint32_t>(idxDirty_.size()); }
     std::uint32_t pages_in_pool() const { return poolPages_; }
+    // Ёмкость пула по спросу (страниц) и её байты — диапазон привязки пула.
+    std::uint32_t pool_capacity() const { return poolCap_; }
+    std::size_t pool_bytes() const {
+        return static_cast<std::size_t>(poolCap_) * kPageBytes;
+    }
+    // Растёт на каждую замену буфера пула: потребитель, привязавший пул в свой
+    // дескриптор (раймарч, автомат), сверяет его ДО записи кадра и
+    // перепривязывает. Замена ждёт GPU, поэтому к тому моменту ни один сет не
+    // занят кадром в полёте.
+    std::uint32_t pool_generation() const { return poolGen_; }
     bool page_overflowed() const { return pageOverflow_; }
     const std::vector<std::uint32_t>& last_fill_cells() const { return lastFillCells_; }
     const std::vector<std::uint32_t>& last_occ_patches() const { return lastOccPatches_; }
@@ -321,6 +340,10 @@ private:
                           std::uint32_t* mismatches);
     bool one_shot_begin();
     bool one_shot_submit();
+    // Ёмкость под спрос `want` страниц; keep — сохранить содержимое (рост
+    // посреди игры: GPU-копия старого пула), иначе оптовая заливка следом.
+    bool fit_pool_(std::size_t want, bool keep);
+    std::uint32_t pool_ceiling_pages_() const;
 
     VulkanDevice* dev_ = nullptr;
     bool ready_ = false;
@@ -393,6 +416,9 @@ private:
     std::vector<std::uint32_t> uploadGen_;    // flushGen_ доставившего флеша
     std::uint32_t lastFlushBytes_ = 0;
     std::uint32_t poolPages_ = 0;
+    std::uint32_t poolCap_ = 0;      // ёмкость буфера пула, страниц
+    std::uint32_t poolGen_ = 0;      // поколение буфера пула (pool_generation)
+    std::uint32_t poolOverflowLogs_ = 0; // сколько раз крикнул о потолке
     std::uint32_t overflowEvents_ = 0;
     bool pageOverflow_ = false;
 

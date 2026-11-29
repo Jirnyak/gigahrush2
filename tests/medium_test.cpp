@@ -3746,6 +3746,55 @@ void test_move_d_brick_occupancy(gpu::VulkanDevice& dev) {
 
 } // namespace
 
+// ПУЛ ПО СПРОСУ (2026-11-29, [render/voxel_mirror.cpp] fit_pool_): ёмкость —
+// степень двойки СТРОГО над спросом; рост посреди игры (flush) удваивает её С
+// GPU-КОПИЕЙ старого пула; вход на этаж с меньшим спросом её не сжимает.
+// Побайтная сверка verify() ловит рост без копии: старые страницы в новом
+// буфере — мусор. Спрос ровно 128 отделяет «строго над» от «не меньше».
+void test_pool_by_demand(gpu::VulkanDevice& dev) {
+    static World w;
+    SubField<CellType>& f =
+        w.subfields().get_or_create<CellType>(kSubMaterialName);
+    auto mixed = [&](World& wd, SubField<CellType>& fd, int i) {
+        const int x = 10 + (i % 32), y = 10 + (i / 32), z = 20;
+        wd.grid().set_cell(x, y, z, kMatConcrete);
+        for (int b = 0; b < kSubVoxels / 2; ++b) wd.grid().mask(x, y, z).set(b);
+        const auto ci = static_cast<std::uint32_t>(macro_index(x, y, z));
+        CellType* pg = fd.ensure_page(ci, kMatConcrete);
+        for (int b = i % 7; b < kSubVoxels; b += 7) pg[b] = kMatWater;
+        return ci;
+    };
+    for (int i = 0; i < 128; ++i) mixed(w, f, i);
+    static gpu::VoxelMirror mirror;
+    CHECK(mirror.init(dev));
+    CHECK(mirror.upload_all(w));
+    CHECK(mirror.pool_capacity() == 256); // спрос 128 -> строго над ним
+    const std::uint32_t g0 = mirror.pool_generation();
+    static gpu::GpuMediumPass medium;
+    CHECK(medium.init(&dev, GIGA_SHADER_DIR, mirror));
+
+    std::vector<std::uint32_t> born;
+    for (int i = 128; i < 328; ++i) born.push_back(mixed(w, f, i));
+    mirror.mark_dirty(born.data(), born.size());
+    CHECK(run_batch(dev, mirror, medium, w, 0, 0)); // flush: рост + сеты автомата
+    std::printf("[medium_test] пул по спросу: 128 -> 328 страниц, ёмкость %u, "
+                "поколение +%u\n",
+                mirror.pool_capacity(), mirror.pool_generation() - g0);
+    CHECK(mirror.pool_capacity() == 512);
+    CHECK(mirror.pool_generation() == g0 + 1);
+    CHECK(mirror.verify(w)); // старые 128 страниц пережили замену буфера
+
+    static World small;
+    SubField<CellType>& fs =
+        small.subfields().get_or_create<CellType>(kSubMaterialName);
+    for (int i = 0; i < 10; ++i) mixed(small, fs, i);
+    CHECK(mirror.upload_all(small));
+    CHECK(mirror.pool_capacity() == 512); // без сжатия за сессию
+
+    medium.destroy();
+    mirror.destroy();
+}
+
 int main() {
     gpu::VulkanDevice dev;
     CHECK(dev.init_headless(false));
@@ -3774,6 +3823,7 @@ int main() {
         test_collapse_cursor(dev);
         test_move_i_kmode_fill(dev);
         test_move_d_brick_occupancy(dev);
+        test_pool_by_demand(dev);
     }
     test_carve_agnostic();
     dev.destroy();

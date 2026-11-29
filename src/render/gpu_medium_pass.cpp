@@ -201,7 +201,7 @@ bool GpuMediumPass::init(VulkanDevice* dev, const char* shaderDir,
     dev_ = dev;
     mirror_ = &mirror;
     if (!dev_) return false;
-    mirrorPool_ = mirror.page_pool_buffer();
+    poolGen_ = mirror.pool_generation(); // сеты ниже пишутся текущим пулом
     mirrorMasks_ = mirror.masks_buffer();
     // A/B-ручка бюджета диспатча ([gpu_medium_pass.h] set_budget); дефолт
     // kRbSlotCap уже стоит в поле.
@@ -976,6 +976,22 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
     (void)world;
     if (!ready()) return;
     const std::uint32_t slot = frameSlot % kMaxFramesInFlight;
+    // Пул зеркала сменил буфер (рост по спросу ждал устройство — сеты ничем
+    // не заняты): перепривязать биндинг 3 во всех слотах ДО привязки ниже.
+    if (mirror_ && mirror_->pool_generation() != poolGen_) {
+        VkDescriptorBufferInfo bi{mirror_->page_pool_buffer(), 0, VK_WHOLE_SIZE};
+        VkWriteDescriptorSet w[kMaxFramesInFlight]{};
+        for (int f = 0; f < kMaxFramesInFlight; ++f) {
+            w[f].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            w[f].dstSet = sets_[f];
+            w[f].dstBinding = 3;
+            w[f].descriptorCount = 1;
+            w[f].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            w[f].pBufferInfo = &bi;
+        }
+        vkUpdateDescriptorSets(dev_->device, kMaxFramesInFlight, w, 0, nullptr);
+        poolGen_ = mirror_->pool_generation();
+    }
 
     const bool fullClear = actNeedsClear_;
     if (actNeedsClear_) {

@@ -1,6 +1,7 @@
 #include "render/voxel_mirror.h"
 
 #include <algorithm>
+#include <bit>   // ёмкость пула — степень двойки (fit_pool_)
 #include <chrono> // цена classify по всему объёму — прибор входа на этаж
 #include <cstdio>
 #include <cstring>
@@ -156,9 +157,8 @@ bool VoxelMirror::init(VulkanDevice& dev) {
     if (!pageIdx_.create_device_local_empty(dev, kPageIdxBytes, usage,
                                             "voxel-mirror page-index"))
         return false;
-    if (!pagePool_.create_device_local_empty(dev, kPoolBytes, usage,
-                                             "voxel-mirror page-pool"))
-        return false;
+    // Пул страниц — НЕ здесь: ёмкость по спросу (fit_pool_ ниже, после
+    // одноразового командного буфера; до первой заливки — одна страница).
     if (!classes_.create_device_local_empty(dev, kClassBytes, usage,
                                             "voxel-mirror class"))
         return false;
@@ -190,17 +190,9 @@ bool VoxelMirror::init(VulkanDevice& dev) {
                      "raymarch pass must split the masks binding on this device\n",
                      dev.props.limits.maxStorageBufferRange, kMasksBytes);
 
-    // ТА ЖЕ ПРОВЕРКА ДЛЯ ПУЛА, которой не было — а именно пул и вылезал за
-    // лимит на КАЖДОМ десктопном драйвере (kPageCap, voxel_mirror.h: пул был
-    // ровно 2^32 при лимите 2^32-1). Сторож поставлен там, где дефект уже
-    // случился один раз: кап живёт в заголовке, лимит — у устройства, и
-    // разъехаться они могут снова.
-    if (dev.props.limits.maxStorageBufferRange < kPoolBytes)
-        std::fprintf(stderr,
-                     "[mirror] maxStorageBufferRange %u < page pool %zu — "
-                     "привязка пула ВНЕ СПЕКИ, чтение страниц из шейдера UB "
-                     "(пол будет прозрачным). Урежьте kPageCap.\n",
-                     dev.props.limits.maxStorageBufferRange, kPoolBytes);
+    // Сторож привязки пула (пул был ровно 2^32 при лимите 2^32-1 — kPageCap,
+    // voxel_mirror.h) стал частью ЗАКОНА: maxStorageBufferRange — один из
+    // трёх потолков ёмкости (pool_ceiling_pages_), выйти за него пул не может.
 
     VkCommandPoolCreateInfo pi{};
     pi.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
@@ -219,6 +211,7 @@ bool VoxelMirror::init(VulkanDevice& dev) {
     VkFenceCreateInfo fi{};
     fi.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
     VK_TRY(vkCreateFence(dev.device, &fi, nullptr, &oneShotFence_));
+    if (!fit_pool_(0, /*keep=*/false)) return false;
 
     // Теневой сет для растровых пассов ([ddalight.md]): masks(0) + class(1) +
     // occ(2), фрагментный стейдж — giga_shadow телам/пропсам маршует ту же
@@ -332,6 +325,120 @@ bool VoxelMirror::one_shot_submit() {
     VK_TRY(vkQueueSubmit(dev_->graphicsQueue, 1, &si, oneShotFence_));
     VK_TRY(vkWaitForFences(dev_->device, 1, &oneShotFence_, VK_TRUE,
                            UINT64_MAX));
+    return true;
+}
+
+// ПОТОЛОК ЁМКОСТИ — минимум трёх независимых пределов, каждый округлён вниз
+// до степени двойки (ёмкость всегда степень двойки, см. fit_pool_):
+//   * kPageCap — инвариант S16.9: страниц не больше, чем клеток (2^21);
+//   * maxStorageBufferRange устройства — пул биндится одним диапазоном;
+//   * порог переезда видеопамяти ([vk_device.h] spill_threshold): пулу
+//     достаётся то, что под порогом не занято НИЧЕМ, кроме него самого.
+std::uint32_t VoxelMirror::pool_ceiling_pages_() const {
+    std::size_t ceil = kPageCap;
+    const std::size_t bindPages =
+        static_cast<std::size_t>(dev_->props.limits.maxStorageBufferRange) /
+        kPageBytes;
+    if (bindPages < ceil) ceil = bindPages;
+    const DeviceLocalBudget b = device_local_budget(*dev_);
+    if (b.limit > 0) {
+        const VkDeviceSize spill = spill_threshold(b.limit);
+        const VkDeviceSize others =
+            b.used > pagePool_.size ? b.used - pagePool_.size : 0;
+        const std::size_t vramPages =
+            spill > others
+                ? static_cast<std::size_t>((spill - others) / kPageBytes)
+                : 0;
+        if (vramPages < ceil) ceil = vramPages;
+    }
+    return ceil > 0 ? static_cast<std::uint32_t>(std::bit_floor(ceil)) : 1u;
+}
+
+// ЁМКОСТЬ ПО СПРОСУ (владелец 2026-11-29). Спрос — число слотов CPU-пула
+// (`page_count()`: пул GPU повторяет его слот в слот). Ёмкость — наименьшая
+// степень двойки СТРОГО выше спроса, но не выше потолка. Вывод: запас от
+// одной страницы до удвоения спроса; посреди игры пул растёт удвоением,
+// значит ростов за этаж не больше log2(потолок/спрос), а всё перекопированное
+// ростами меньше итогового размера — амортизированно O(1) на страницу.
+// Ёмкость НЕ СЖИМАЕТСЯ: спрос — максимум сессии по посещённым этажам.
+// Замер 2026-11-29 (M2 Pro): аллокация гигабайта — 171,5 мс, и при сжатии на
+// входе её платил бы КАЖДЫЙ подъём на падик в кадре свопа лифта; без сжатия —
+// один раз за сессию, за закрытыми створками. Стартовые хрущи и блейм держат
+// 64 и 32 МиБ, пока игрок на падик не поднялся.
+// Вход на этаж (оптовая заливка, keep == false) растит без копии — заливка
+// следом перекрывает всё; посреди игры (flush, keep == true) — с GPU-копией:
+// материя в полёте живёт на GPU впереди CPU-канона на кадр (шапка
+// voxel_mirror.h).
+// Спрос выше потолка — громко: клетки за ёмкостью рисуются своим однородным
+// типом (как и прежде при переполнении).
+bool VoxelMirror::fit_pool_(std::size_t want, bool keep) {
+    const std::uint32_t ceil = pool_ceiling_pages_();
+    std::size_t target = std::bit_ceil(want + 1);
+    if (target > ceil) target = ceil;
+    const std::uint32_t cap = static_cast<std::uint32_t>(target);
+    if (want > cap && (poolOverflowLogs_++ % 1024u) == 0u)
+        std::fprintf(stderr,
+                     "[mirror] page pool OVERFLOW: спрос %zu страниц > потолка "
+                     "%u (инвариант %u, привязка %u Б, порог переезда "
+                     "видеопамяти) — клетки за ёмкостью рисуются однородным "
+                     "типом\n",
+                     want, ceil, kPageCap,
+                     dev_->props.limits.maxStorageBufferRange);
+    if (cap <= poolCap_) return true;
+
+    const auto t0 = std::chrono::steady_clock::now();
+    const VkBufferUsageFlags usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
+                                     VK_BUFFER_USAGE_TRANSFER_DST_BIT |
+                                     VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+    VulkanBuffer fresh;
+    if (!fresh.create_device_local_empty(
+            *dev_, static_cast<VkDeviceSize>(cap) * kPageBytes, usage,
+            "voxel-mirror page-pool")) {
+        std::fprintf(stderr,
+                     "[mirror] пул страниц: аллокация %u страниц ОТКАЗАНА — "
+                     "остаётся %u\n",
+                     cap, poolCap_);
+        fresh.destroy(*dev_);
+        return poolCap_ > 0;
+    }
+    // Старый буфер может читать любой кадр в полёте (раймарч, автомат), а
+    // замена перепривязывает их сеты: ждём устройство целиком. Событие
+    // редкое по построению (удвоение), цена — один кадр.
+    vkDeviceWaitIdle(dev_->device);
+    const std::uint32_t oldCap = poolCap_;
+    if (keep && pagePool_.buffer != VK_NULL_HANDLE && poolPages_ > 0) {
+        bool copied = one_shot_begin();
+        if (copied) {
+            VkBufferCopy region{
+                0, 0, static_cast<VkDeviceSize>(poolPages_) * kPageBytes};
+            vkCmdCopyBuffer(oneShotCmd_, pagePool_.buffer, fresh.buffer, 1,
+                            &region);
+            barrier_transfer_to_shader(oneShotCmd_);
+            copied = one_shot_submit();
+        }
+        if (!copied) { // старый пул остаётся в силе, новый — в утиль
+            fresh.destroy(*dev_);
+            return false;
+        }
+    }
+    if (pagePool_.buffer != VK_NULL_HANDLE) {
+        VkMemoryRequirements req{};
+        vkGetBufferMemoryRequirements(dev_->device, pagePool_.buffer, &req);
+        mem_untally("voxel-mirror page-pool", req.size);
+        pagePool_.destroy(*dev_);
+    }
+    pagePool_ = fresh;
+    poolCap_ = cap;
+    ++poolGen_;
+    std::fprintf(stderr,
+                 "[mirror] пул страниц по спросу: %u -> %u страниц (%.0f МиБ), "
+                 "спрос %zu, потолок %u%s, %.1f мс\n",
+                 oldCap, cap,
+                 static_cast<double>(pool_bytes()) / (1024.0 * 1024.0), want,
+                 ceil, keep ? ", рост с копией" : "",
+                 std::chrono::duration<double, std::milli>(
+                     std::chrono::steady_clock::now() - t0)
+                     .count());
     return true;
 }
 
@@ -454,13 +561,11 @@ bool VoxelMirror::upload_wholesale_(const World& world, bool darkIdx) {
     // clamped to kNoPage so the GPU never dereferences past its pool.
     const std::uint32_t pageCount =
         sub ? static_cast<std::uint32_t>(sub->page_count()) : 0u;
-    poolPages_ = pageCount < kPageCap ? pageCount : kPageCap;
-    pageOverflow_ = pageCount > kPageCap;
-    if (pageOverflow_)
-        std::fprintf(stderr,
-                     "[mirror] page pool OVERFLOW: %u CPU pages > %u GPU slots; "
-                     "cells past the cap render their uniform CellType\n",
-                     pageCount, kPageCap);
+    // Вход на этаж дорастит ёмкость под свой спрос (fit_pool_; переполнение
+    // кричит там).
+    fit_pool_(pageCount, /*keep=*/false);
+    poolPages_ = pageCount < poolCap_ ? pageCount : poolCap_;
+    pageOverflow_ = pageCount > poolCap_;
     idxScratch_.assign(kMacroCells, kNoPage);
     if (sub && !darkIdx) {
         // darkIdx (машинный вход): индекс остаётся сплошь kNoPage, пока пул
@@ -671,11 +776,17 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
         world.subfields().find<CellType>(kSubMaterialName);
     const std::uint32_t* pageTab = sub ? sub->page_table() : nullptr;
     const CellType* poolData = sub ? sub->pages_data() : nullptr;
+    // Рост посреди игры — здесь, В НАЧАЛЕ записи кадра: до flush в кадровый
+    // cmd пул не читает никто (раймарч и автомат пишутся после), так что
+    // замена буфера не задевает уже записанных команд.
+    if (sub && sub->page_count() > poolCap_)
+        fit_pool_(sub->page_count(), /*keep=*/true);
     const std::uint32_t poolCount =
-        sub ? (sub->page_count() < kPageCap
+        sub ? (sub->page_count() < poolCap_
                    ? static_cast<std::uint32_t>(sub->page_count())
-                   : kPageCap)
+                   : poolCap_)
             : 0u;
+    pageOverflow_ = sub && sub->page_count() > poolCap_;
     poolPages_ = poolCount;
     const SubField<StainRGB>* stainF =
         world.subfields().find<StainRGB>(kStainFieldName);
@@ -988,9 +1099,9 @@ bool VoxelMirror::verify(const World& world) {
     const SubField<CellType>* sub =
         world.subfields().find<CellType>(kSubMaterialName);
     const std::uint32_t poolCount =
-        sub ? (sub->page_count() < kPageCap
+        sub ? (sub->page_count() < poolCap_
                    ? static_cast<std::uint32_t>(sub->page_count())
-                   : kPageCap)
+                   : poolCap_)
             : 0u;
 
     idxScratch_.assign(kMacroCells, kNoPage);

@@ -81,12 +81,18 @@ public:
 
 private:
     bool create_descriptors(const VoxelMirror& mirror);
+    // Пул страниц зеркала живёт ПО СПРОСУ и меняет буфер ([voxel_mirror.h]
+    // pool_generation): сверка зовётся в начале обеих записей кадра, ДО любой
+    // привязки сетов, и перепишет биндинг 3 во всех сетах.
+    void sync_pool_binding();
     bool create_pipeline(VkRenderPass renderPass, const char* shaderDir);
     bool create_half_pass();
     bool create_half_targets(VkExtent2D halfExtent);
     void destroy_half_targets();
 
     VulkanDevice* dev_ = nullptr;
+    const VoxelMirror* mirror_ = nullptr;
+    std::uint32_t poolGen_ = 0; // поколение пула, привязанное в sets_
     VkPipelineLayout layout_ = VK_NULL_HANDLE;
     VkPipeline pipeline_ = VK_NULL_HANDLE;
 

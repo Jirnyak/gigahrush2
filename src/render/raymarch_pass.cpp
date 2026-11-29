@@ -157,6 +157,7 @@ bool RaymarchPass::init(VulkanDevice& dev, VkRenderPass renderPass,
                         const MaterialTextures& materials,
                         VkDescriptorSetLayout lightGridSetLayout) {
     dev_ = &dev;
+    mirror_ = &mirror;
     lightGridSetLayout_ = lightGridSetLayout;
     texSetLayout_ = materials.texture_set_layout();
     texSet_ = materials.texture_descriptor_set();
@@ -167,6 +168,7 @@ bool RaymarchPass::init(VulkanDevice& dev, VkRenderPass renderPass,
     roughnessMask_ = materials.roughness_materials();
 
     if (!create_descriptors(mirror)) return false;
+    poolGen_ = mirror.pool_generation(); // сеты записаны текущим пулом
     if (!create_half_pass()) return false;
     if (!create_pipeline(renderPass, shaderDir)) return false;
     std::fprintf(stderr, "[raymarch] world pass up (%s)\n",
@@ -289,7 +291,7 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
                                   mirror.class_buffer()};
         const VkDeviceSize sizesB[5] = {
             VoxelMirror::kMasksBytes, VoxelMirror::kTypesBytes,
-            VoxelMirror::kPageIdxBytes, VoxelMirror::kPoolBytes,
+            VoxelMirror::kPageIdxBytes, mirror.pool_bytes(),
             VoxelMirror::kClassBytes};
         VkDescriptorBufferInfo bi[9]{};
         VkWriteDescriptorSet w[9]{};
@@ -329,6 +331,26 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
       }
     }
     return true;
+}
+
+void RaymarchPass::sync_pool_binding() {
+    if (mirror_ == nullptr || mirror_->pool_generation() == poolGen_) return;
+    VkDescriptorBufferInfo bi{mirror_->page_pool_buffer(), 0,
+                              mirror_->pool_bytes()};
+    VkWriteDescriptorSet w[kMaxFramesInFlight * kStereoEyes]{};
+    std::uint32_t n = 0;
+    for (int f = 0; f < kMaxFramesInFlight; ++f)
+        for (int eye = 0; eye < kStereoEyes; ++eye) {
+            VkWriteDescriptorSet& x = w[n++];
+            x.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            x.dstSet = sets_[f][eye];
+            x.dstBinding = 3;
+            x.descriptorCount = 1;
+            x.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            x.pBufferInfo = &bi;
+        }
+    vkUpdateDescriptorSets(dev_->device, n, w, 0, nullptr);
+    poolGen_ = mirror_->pool_generation();
 }
 
 bool RaymarchPass::create_pipeline(VkRenderPass renderPass,
@@ -654,6 +676,7 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
                                 VkExtent2D fullExtent) {
     if (!ready() || halfPipeline_ == VK_NULL_HANDLE) return;
     if (eyeCount == 0 || eyeCount > static_cast<std::uint32_t>(kStereoEyes)) return;
+    sync_pool_binding();
     // Полразрешения ВЫВОДИТСЯ из кадра (настройки графики меняют разрешение —
     // цели следуют за ним; смена редка, waitIdle честнее пула в полёте).
     const VkExtent2D he{(fullExtent.width + 1) / 2, (fullExtent.height + 1) / 2};
@@ -713,6 +736,7 @@ void RaymarchPass::record(VkCommandBuffer cmd, std::uint32_t frameIndex,
                           const CubePush& push, VkDescriptorSet lightGridSet,
                           std::uint32_t eye) {
     if (!ready()) return;
+    sync_pool_binding();
     const std::uint32_t f = frameIndex % kMaxFramesInFlight;
     const std::uint32_t e =
         eye < static_cast<std::uint32_t>(kStereoEyes) ? eye : 0u;

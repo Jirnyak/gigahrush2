@@ -298,7 +298,9 @@ private:
     VulkanDevice* dev_ = nullptr;
     const VoxelMirror* mirror_ = nullptr;
 
-    VkBuffer mirrorPool_ = VK_NULL_HANDLE;  // pagePool зеркала
+    // Поколение пула страниц зеркала, привязанное в sets_ (биндинг 3): пул
+    // живёт по спросу и меняет буфер ([voxel_mirror.h] pool_generation).
+    std::uint32_t poolGen_ = 0;
     VkBuffer mirrorMasks_ = VK_NULL_HANDLE; // masks зеркала
 
     VkDescriptorSetLayout setLayout_ = VK_NULL_HANDLE;

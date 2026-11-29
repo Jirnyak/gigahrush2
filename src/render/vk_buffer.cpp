@@ -149,6 +149,18 @@ void mem_tally(const char* label, VkDeviceSize bytes) {
     }
 }
 
+void mem_untally(const char* label, VkDeviceSize bytes) {
+    if (label == nullptr) return;
+    std::lock_guard<std::mutex> lk(g_memTallyMx);
+    g_memTallyTotal -= bytes < g_memTallyTotal ? bytes : g_memTallyTotal;
+    for (std::size_t i = 0; i < g_memTallyN; ++i)
+        if (std::strcmp(g_memTally[i].label, label) == 0) {
+            VkDeviceSize& b = g_memTally[i].bytes;
+            b -= bytes < b ? bytes : b;
+            return;
+        }
+}
+
 std::size_t mem_tally_snapshot(MemTallyEntry* out, std::size_t cap,
                                VkDeviceSize* totalOut) {
     std::lock_guard<std::mutex> lk(g_memTallyMx);
