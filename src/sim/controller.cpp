@@ -93,6 +93,12 @@ void controller_step(Registry& reg, float dt, const GravityField* gravity) {
             // two-component write exactly: desired.z is a literal 0 and
             // dot(vel.v, up) is vel.v.z.
             vel.v = desired + up * dot(vel.v, up);
+            // ЗАМЫСЕЛ ХОДА (CANON S30): писатель скорости носителя камеры — этот
+            // проход, поэтому и своя скорость замысла — отсюда, та же, что
+            // записана. Она уже свёрнута из голода, ноши, статусов и ловкости
+            // ([app/main.cpp], цепочка `moveSpeed`), значит подъём платит ими же.
+            // Игрок не особенный: у жителя то же поле ставит `guide_step`.
+            if (auto* c = reg.try_get<Climb>(e)) c->drive = length(desired);
         }
     }
     (void)dt;

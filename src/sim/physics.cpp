@@ -241,26 +241,38 @@ bool touching_tangential(const World& w, const vec3& pos, const vec3& half,
     return false;
 }
 
-// ЕСТЬ ЛИ КУДА ЛЕЗТЬ (CANON S30): лазанье — способ ПЕРЕЙТИ преграду, а не висеть
-// на ней. Спрашивается один раз, в момент упора: поднимаясь прямо вверх атом за
-// атомом, тело не бьётся головой (потолок — некуда) и на какой-то высоте может
-// сдвинуться вперёд по ходу на атом — это край. Дальность — два своих роста
-// вдоль «вверх»: выше без края тело не лезет по упору (вертикаль по шагу нава —
-// другой вход, `Climb::up`). Ход вперёд — нормированный касательный замысел.
-bool ledge_within_reach(const World& w, const vec3& pos, const vec3& half,
-                        const vec3& up, int upComp, const vec3& wishTan) {
-    const float len2 = dot(wishTan, wishTan);
-    if (len2 <= 1e-12f) return false;
-    const vec3 ahead = wishTan * (kVoxelSize / std::sqrt(len2));
+// ШАГ НОГИ (CANON S30): подъём не выше ОДНОГО атома берут ноги.
+// Это тот же рубеж, что держал мгновенную ступеньку («атом проходим без прыжка,
+// два — стена»), только теперь подъём на него платит вес, как и любой другой.
+constexpr int kStepAtoms = 1;
+
+// ДО КРАЯ (CANON S30): сколько атомов подъёма отделяет тело от края преграды,
+// в которую оно ударилось. Спрашивается один раз, на фронте удара: поднимаясь
+// прямо вверх атом за атомом, тело не бьётся головой (потолок — края нет) и на
+// какой-то высоте k может сделать СВОЙ задуманный ход подшага — это край.
+//
+// Ход — тот, что тело задумало в этом подшаге: край там, где поднятое тело
+// может его сделать. Длина пробы на исход не влияет — тело стоит вплотную, и
+// даже целый атом ложится на проступь в атом ровно до следующей подступёнки
+// (мутация «целый атом» выживает гейт, и это ответ, а не дыра). Скользящее
+// вдоль высокой стены тело края не находит само: в его ходе есть доля В стену.
+//
+// Дальность — два своих роста вдоль «вверх», и не дальше счёта байта. Ноль —
+// края нет.
+std::uint8_t ledge_atoms(const World& w, const vec3& pos, const vec3& half,
+                         const vec3& up, int upComp, const vec3& move) {
+    if (dot(move, move) <= 1e-12f) return 0;
     const float upHalf = axis_of(half, upComp);
-    const int reach = static_cast<int>(std::ceil(4.0f * upHalf / kVoxelSize));
+    const int reach = std::min(
+        255, static_cast<int>(std::ceil(4.0f * upHalf / kVoxelSize)));
     for (int k = 1; k <= reach; ++k) {
         const vec3 lifted = pos + up * (static_cast<float>(k) * kVoxelSize +
                                         kContactSkin);
-        if (aabb_overlaps_solid(w, lifted, half)) return false; // потолок
-        if (!aabb_overlaps_solid(w, lifted + ahead, half)) return true;
+        if (aabb_overlaps_solid(w, lifted, half)) return 0; // потолок
+        if (!aabb_overlaps_solid(w, lifted + move, half))
+            return static_cast<std::uint8_t>(k);
     }
-    return false;
+    return 0;
 }
 
 } // namespace
@@ -302,10 +314,14 @@ void physics_step(Registry& reg, LevelStack& stack, float dt,
             // Gravity + jump (only if the entity opts in).
             vec3 up{0, 0, 1};
             bool hasGravity = false;
+            float gMag = 0.0f; // |g| тела — знаменатель веса в законе подъёма
             if (auto* g = reg.try_get<GravityAffected>(e)) {
                 vec3 accel = w.gravity().at(tr.pos) * g->scale;
                 hasGravity = dot(accel, accel) > 1e-8f;
-                if (hasGravity) up = normalize(accel * -1.0f);
+                if (hasGravity) {
+                    up = normalize(accel * -1.0f);
+                    gMag = std::sqrt(dot(accel, accel));
+                }
                 vel.v += accel * h;
 
                 // ПЛАВУЧЕСТЬ + ВЯЗКОСТЬ ВОДЫ (CANON S16.4, инкремент 4):
@@ -350,10 +366,11 @@ void physics_step(Registry& reg, LevelStack& stack, float dt,
             // v_t = sqrt(g/q), и тест может пинить равенство, а не полосу.
             // Mass — через тот же фолбэк-паттерн, что AABB строкой выше:
             // компонента нет — действует её собственный дефолт (70 кг).
-            air_drag_step(vel.v,
-                          drag_q(half, reg.all_of<Mass>(e) ? reg.get<Mass>(e).kg
-                                                           : Mass{}.kg),
-                          h);
+            // Масса живая: тело плюс ноша ([game/encumbrance.h]). Её читают и
+            // трение, и вес в законе подъёма ниже.
+            const float kg =
+                reg.all_of<Mass>(e) ? reg.get<Mass>(e).kg : Mass{}.kg;
+            air_drag_step(vel.v, drag_q(half, kg), h);
 
             // The dominant axis of "up", shared by the auto-step, the climb
             // and the ground check below.
@@ -362,25 +379,48 @@ void physics_step(Registry& reg, LevelStack& stack, float dt,
             int upComp = (az >= ax && az >= ay) ? 2 : (ay >= ax) ? 1 : 0;
             float upSign = axis_of(up, upComp) >= 0.0f ? 1.0f : -1.0f;
 
-            // ЛАЗАНЬЕ (CANON S30) — после гравитации и трения, потому что оно
-            // их ОТМЕНЯЕТ по оси «вверх»: держащееся тело не падает и не
-            // разгоняется, а поднимается ровно со своей скоростью лазанья.
-            // Касательная скорость (упор в стену) остаётся — именно она
-            // переносит тело через край, когда оно поднялось выше преграды.
-            // Два входа, оба по просьбе писателя ведения: упёрся по касательной
-            // в прошлом подшаге — или шаг нава строго вверх и есть касание.
+            // ХОД ПРОТИВ ВЕСА (CANON S30) — после гравитации и трения, потому
+            // что подъём их ОТМЕНЯЕТ по оси «вверх»: поднимающееся тело не
+            // падает и не разгоняется, а поднимается ровно со скоростью закона.
+            // Касательная скорость остаётся — она и переносит тело за край.
+            //
+            // Входа два, и оба — только по замыслу писателя этого тика (`drive`):
+            //  * удар по касательной в прошлом подшаге, у которого есть край.
+            //    Сила НОГ, если край не выше шага ноги, — при любом ударе: нога
+            //    берёт ступень и у тела, идущего к ней наискосок. Иначе сила
+            //    ХВАТА, и только при упоре: скольжение вдоль стены лазаньем не
+            //    считается;
+            //  * шаг нава вверх и касание стены — вис, сила ХВАТА.
+            // Скорость = drive · min(1, F/(m·|g|)). Ноль силы — подъёма нет.
             Climb* climb = reg.try_get<Climb>(e);
             bool climbNow = false;
             if (climb != nullptr) {
-                if (s == 0) climb->climbing = false;
-                if (hasGravity && climb->speed > 0.0f &&
-                    ((climb->wants && climb->pressing && climb->ledge) ||
-                     (climb->up &&
-                      touching_tangential(w, tr.pos, half, upComp)))) {
-                    climbNow = true;
-                    vel.v = vel.v - up * dot(vel.v, up) + up * climb->speed;
-                    climb->climbing = true;
+                if (s == 0) climb->rate = 0.0f;
+                float force = 0.0f;
+                if (hasGravity && climb->drive > 0.0f) {
+                    if (climb->hit && climb->ledge > 0) {
+                        if (climb->ledge <= kStepAtoms)
+                            force = climb->legs;
+                        if (force <= 0.0f && climb->pressed) force = climb->grip;
+                    }
+                    if (force <= 0.0f && climb->up &&
+                        touching_tangential(w, tr.pos, half, upComp))
+                        force = climb->grip;
                 }
+                const float weight = kg * gMag;
+                if (force > 0.0f && weight > 0.0f) {
+                    const float rate =
+                        climb->drive * std::min(1.0f, force / weight);
+                    climbNow = true;
+                    vel.v = vel.v - up * dot(vel.v, up) + up * rate;
+                    climb->rate = rate;
+                } else if (climb->rising) {
+                    // Подъём кончился — без баллистики: тело перестало
+                    // толкаться, и скорость подъёма не уносит его вверх.
+                    const float vu = dot(vel.v, up);
+                    if (vu > 0.0f) vel.v = vel.v - up * vu;
+                }
+                climb->rising = climbNow;
             }
 
             // Whether the entity was moving "downward" (against up) this step,
@@ -388,8 +428,10 @@ void physics_step(Registry& reg, LevelStack& stack, float dt,
             // лезущее тело движется вверх и опорой ничего не считает.
             bool movingDown = dot(vel.v, up) <= 0.0f;
 
+            // Мгновенная ступенька — только у тела БЕЗ закона хода: у тела с
+            // `Climb` подъём на атом платит вес, как любой другой (S30 п.3).
             auto* g = reg.try_get<GravityAffected>(e);
-            const bool canStep = g && g->grounded && !climbNow;
+            const bool canStep = g && g->grounded && climb == nullptr;
 
             // Касательный ход, который тело ХОТЕЛО сделать в этом подшаге, —
             // мера упора лазанья ниже (до свипов: удар обнулит скорость).
@@ -423,36 +465,36 @@ void physics_step(Registry& reg, LevelStack& stack, float dt,
             if (hitY) vel.v.y = 0.0f;
             if (hitZ) vel.v.z = 0.0f;
 
-            // УПОР ПО КАСАТЕЛЬНОЙ — вход лазанья СЛЕДУЮЩЕГО подшага. Ступенька,
-            // которую взял `sweep_axis_walk`, упором не считается: удар он
-            // возвращает только если подъём на атом хода не дал. Просьбы
-            // гаснут после последнего подшага тика — писатель ставит их заново.
+            // УДАР ПО КАСАТЕЛЬНОЙ — вход подъёма СЛЕДУЮЩЕГО подшага. Замысел
+            // гаснет после последнего подшага тика — писатель ставит его заново.
             //
-            // УПОР — это когда мир СЪЕЛ ход, а не когда тело задело стену:
-            // идущее вдоль стены тело бьёт её одной осью и скользит другой, и
-            // лезть ему незачем. Упор ⟺ удар по касательной И сделано меньше
-            // половины задуманного касательного хода. Половина — граница, на
-            // которой скользящее под 45° тело (cos 45° ≈ 0.71 хода) ещё идёт, а
-            // упёршееся почти в лоб — уже лезет.
+            // УПОР — когда мир СЪЕЛ ход, а не когда тело задело стену: идущее
+            // вдоль стены тело бьёт её одной осью и скользит другой. Упор ⟺
+            // удар И сделано меньше половины задуманного касательного хода.
+            // Половина — граница, на которой скользящее под 45° тело
+            // (cos 45° ≈ 0.71 хода) ещё идёт, а упёршееся почти в лоб — лезет.
             if (climb != nullptr) {
-                const bool tanHit = (upComp != 0 && hitX) ||
-                                    (upComp != 1 && hitY) ||
-                                    (upComp != 2 && hitZ);
+                const bool tx = upComp != 0 && hitX;
+                const bool ty = upComp != 1 && hitY;
+                const bool tz = upComp != 2 && hitZ;
+                const bool tanHit = tx || ty || tz;
                 const vec3 moved{wrap_delta_f(posBefore.x, tr.pos.x, kWorldExtent),
                                  wrap_delta_f(posBefore.y, tr.pos.y, kWorldExtent),
                                  wrap_delta_f(posBefore.z, tr.pos.z, kWorldExtent)};
                 const vec3 movedTan = moved - up * dot(moved, up);
-                const bool wasPressing = climb->pressing;
-                climb->pressing =
-                    tanHit && dot(movedTan, movedTan) < 0.25f * dot(wishTan, wishTan);
-                // Край ищется на ФРОНТЕ упора и держится, пока упор длится:
-                // лезущее тело по пути вверх край не перемеряет.
-                if (!climb->pressing) climb->ledge = false;
-                else if (!wasPressing)
-                    climb->ledge = ledge_within_reach(w, tr.pos, half, up,
-                                                      upComp, wishTan);
+                const bool wasHit = climb->hit;
+                climb->hit = tanHit;
+                climb->pressed = tanHit && dot(movedTan, movedTan) <
+                                               0.25f * dot(wishTan, wishTan);
+                // Край меряется на ФРОНТЕ удара и держится, пока удар длится:
+                // поднимающееся тело его не перемеряет.
+                if (!tanHit)
+                    climb->ledge = 0;
+                else if (!wasHit)
+                    climb->ledge =
+                        ledge_atoms(w, tr.pos, half, up, upComp, wishTan);
                 if (s == steps - 1) {
-                    climb->wants = false;
+                    climb->drive = 0.0f;
                     climb->up = false;
                 }
             }

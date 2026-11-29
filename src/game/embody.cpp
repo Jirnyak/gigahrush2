@@ -2,7 +2,8 @@
 
 #include "game/body_pose.h" // BodyPlan — план тела при рождении (S28.2)
 #include "game/equip.h"    // Equipped — the empty decision cells on embodiment
-#include "game/guide.h"    // kWalkSpeedMps, kHumanClimbOfWalk — лазанье при рождении (S30)
+#include "game/guide.h"    // kHumanLegsOfWeight/kHumanGripOfWeight — силы хода при рождении (S30)
+#include "world/gravity.h"  // GravityField — стандартная тяжесть, мерило сил тела
 #include "world/clearance.h"  // face_clearance_at — закон пробы стены
 #include "world/macro_grid.h"
 #include "game/faction.h"
@@ -88,11 +89,16 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     // that used to sit here re-used the threshold as the impulse and zeroed
     // the derived margin — a live player landed exactly on the bleed line.
     reg.emplace<Jump>(e, Jump{});
-    // ЛАЗАНЬЕ (CANON S30) — способность при рождении, той же дверью, что
-    // прыжок: человек лезет долей своей ходьбы. Исполнит её физика, попросит
-    // писатель ведения (или ввод носителя камеры — тот же флажок).
+    // ХОД ПРОТИВ ВЕСА (CANON S30) — силы тела при рождении, той же дверью, что
+    // прыжок. Ньютоны = доля СВОЕГО веса без ноши при стандартной тяжести мира
+    // (поле по умолчанию, а не литерал 9.81): пустое тело при 1g поднимается
+    // ровно этой долей своей скорости, а ноша и тяжесть входят живыми в законе.
+    // Исполнит физика, замысел поставит писатель ходьбы.
+    const float g0 = length(GravityField{}.global);
+    const float weight0 = body_mass_kg(pool.height_mm(id)) * g0;
     Climb climb;
-    climb.speed = kWalkSpeedMps * kHumanClimbOfWalk;
+    climb.legs = kHumanLegsOfWeight * weight0;
+    climb.grip = kHumanGripOfWeight * weight0;
     reg.emplace<Climb>(e, climb);
 
     // Render skin: a faction-tinted box the size of the collider. Cosmetic only

@@ -899,8 +899,8 @@ static void test_place_errand_walks() {
     //   * лазающее (житель рождается с лазаньем) — шаг ИСПОЛНИМ: заявка
     //     подаётся, писатель ставит «лезь вверх, пока касаешься», касательной
     //     скорости нет;
-    //   * нелазающее (скорость лазанья 0 — частный случай закона) — шаг
-    //     неисполним, и цель снимается со стаггером, как при «маршрута нет».
+    //   * без хвата (сила 0 — частный случай закона хода) — шаг неисполним,
+    //     и цель снимается со стаггером, как при «маршрута нет».
     constexpr std::uint64_t kStepUpTick = 3;
     arm_zones_errand(zones, boundary, bodyZone, home, /*flowByte=*/5); // +z
     // Чтобы дверь зон ОТДАЛА вертикальный шаг, он обязан быть ВЫХОДОМ из зоны:
@@ -924,6 +924,7 @@ static void test_place_errand_walks() {
     CHECK(stepupGuide.climbUp == 1);
     CHECK(guide_writes(stepupGuide) == 1);
     CHECK(reg.get<Climb>(e).up);                 // «лезь вверх, пока касаешься»
+    CHECK(reg.get<Climb>(e).drive == kErrandSpeed); // замысел — своя скорость
     CHECK(reg.get<Velocity>(e).v.x == 0.0f);     // держаться, а не идти
     CHECK(reg.get<Velocity>(e).v.y == 0.0f);
 
@@ -931,7 +932,8 @@ static void test_place_errand_walks() {
     // нет» судило этот вызов, а не её. Цель сохраняется и возвращается после
     // сцены вместе с учётом занятости (снятие цели вычло тело из комнаты).
     const ErrandPlan keep = reg.get<ErrandPlan>(e);
-    reg.get<Climb>(e).speed = 0.0f;
+    const float grip = reg.get<Climb>(e).grip;
+    reg.get<Climb>(e).grip = 0.0f;
     reg.get<Climb>(e).up = false;
     reg.remove<Steer>(e);
     reg.get<Velocity>(e).v = vec3{kSentX, kSentY, 0.0f};
@@ -945,7 +947,7 @@ static void test_place_errand_walks() {
     CHECK(reg.get<Velocity>(e).v.x == kSentX);    // заявитель не пишет
     reg.get<ErrandPlan>(e) = keep;
     room_occupant_add(fr, home, +1);
-    reg.get<Climb>(e).speed = kWalkSpeedMps * kHumanClimbOfWalk;
+    reg.get<Climb>(e).grip = grip;
 
     // ТЕЛО ВНЕ РАЗБИВКИ. Клетка центра тела бывает дыркой в разбивке (замер:
     // 26 тел на тик) — вести его некуда, отдаём вандеру, цель на месте. Это

@@ -940,10 +940,10 @@ static void test_step_up_one_atom() {
     CHECK(!aabb_overlaps_solid(w, stopped, vec3{0.2f, 0.2f, 0.4f}));
 }
 
-// ЛАЗАНЬЕ (CANON S30): тело, которое просит лезть и упёрлось в стену, лезет со
-// своей скоростью и переходит через край; скорость 0 или нет просьбы — стоит у
-// стены; потолок над стеной лезущего не пропускает и в твердь не пускает. Три
-// гравитации — закон изотропен: «вверх» берётся из вектора, не из буквы Z.
+// ХОД ПРОТИВ ВЕСА (CANON S30, вторая редакция): подъём = своя скорость ×
+// min(1, F/(m·|g|)), сила — у опоры, что держит вес. Ноги берут ступень (атом),
+// хват — вис на стене. Мгновенной ступеньки у тела с законом нет.
+// Три гравитации — закон изотропен: «вверх» берётся из вектора, не из буквы Z.
 static void test_climb_law() {
     struct Frame {
         GravityRegime regime;
@@ -955,6 +955,9 @@ static void test_climb_law() {
         {GravityRegime::NegY, {0, -9.81f, 0}, 1, +1, 2, 0},
         {GravityRegime::PosX, {9.81f, 0, 0}, 0, -1, 1, 2},
     };
+    constexpr int kSides = 60;   // ширина пола и стены поперёк хода, клеток
+    constexpr float kKg = 70.0f; // масса тела сцены
+    const float g0 = 9.81f;
     // Кадр сцены → клетка мира. Высота растёт ПРОТИВ гравитации: при знаке «−»
     // она идёт к меньшим координатам.
     auto cell = [](const Frame& f, int walk, int side, int h, int& x, int& y, int& z) {
@@ -963,6 +966,18 @@ static void test_climb_law() {
         c[f.side] = side;
         c[f.up] = f.upSign > 0 ? h : 60 - h;
         x = c[0]; y = c[1]; z = c[2];
+    };
+    // Атом кадра → атом мира: высота H в атомах, при знаке «−» атом 487 − H
+    // (верх клетки 60 − h совпадает с её «низом» по координате).
+    auto atom = [](World& w, const Frame& f, int walkA, int sideA, int hA) {
+        int c[3];
+        c[f.walk] = walkA;
+        c[f.side] = sideA;
+        c[f.up] = f.upSign > 0 ? hA : 60 * kSubDim + kSubDim - 1 - hA;
+        const int cx = c[0] / kSubDim, cy = c[1] / kSubDim, cz = c[2] / kSubDim;
+        w.grid().mask(cx, cy, cz).set(
+            sub_bit(c[0] % kSubDim, c[1] % kSubDim, c[2] % kSubDim));
+        w.grid().set_cell(cx, cy, cz, 1);
     };
     auto metres = [](const Frame& f, float walk, float side, float h) {
         float c[3];
@@ -974,32 +989,56 @@ static void test_climb_law() {
     auto axis = [](const vec3& v, int comp) {
         return comp == 0 ? v.x : comp == 1 ? v.y : v.z;
     };
-    // `climbSpeed` 0 — не лазает; `ask` — писатель ставит «лезь, если упёрся»;
-    // `askUp` — «лезь вверх, пока касаешься» (шаг нава вдоль g); `ceiling` —
-    // плита над подходом и над стеной (лезть некуда); `wallCells` — высота стены
-    // в клетках (4 = 8 м: выше досягаемости края в два роста).
-    auto run = [&](const Frame& f, float climbSpeed, bool ask, bool ceiling,
-                   bool& sawClimb, bool askUp = false, int wallCells = 1) {
+    struct Scene {
+        float legs = 0.5f, grip = 0.15f; // доли веса пустого тела при 1g
+        float drive = 1.35f;             // своя скорость замысла
+        float kg = kKg, gScale = 1.0f;   // живые масса и тяжесть
+        bool ceiling = false;            // плита над подходом и стеной
+        int wallCells = 1;               // стена в клетках (0 — нет стены)
+        bool stairs = false;             // лестница 8 ступеней по атому вместо стены
+        bool askUp = false;              // шаг нава «вверх»
+        float sideShare = 0.0f;          // доля хода поперёк (0 — в лоб)
+        int seconds = 25;
+    };
+    struct Out {
+        float walk = 0;     // где тело по ходу, клеток
+        float maxRate = 0;  // наибольший подъём по отчёту физики
+        float maxH = 0;     // наибольшая высота центра, м кадра
+        int inSolid = 0;    // тиков в тверди — обязан быть ноль
+        bool cleared = true;
+    };
+    auto run = [&](const Frame& f, const Scene& sc) {
         LevelStack stack;
         const LayerId l = stack.push_layer();
         World& w = stack.layer(l);
         w.gravity().global = f.g;
         w.gravity().regime = f.regime;
         int x = 0, y = 0, z = 0;
-        for (int sd = 0; sd < 20; ++sd)
+        for (int sd = 0; sd < kSides; ++sd)
             for (int wk = 0; wk < 30; ++wk) {
                 cell(f, wk, sd, 4, x, y, z);
-                w.grid().fill_cell(x, y, z, 1); // пол
+                w.grid().fill_cell(x, y, z, 1); // пол: верх на высоте 40 атомов
             }
-        for (int sd = 0; sd < 20; ++sd) {
-            for (int h = 5; h < 5 + wallCells; ++h) {
+        for (int sd = 0; sd < kSides; ++sd) {
+            for (int h = 5; h < 5 + (sc.stairs ? 0 : sc.wallCells); ++h) {
                 cell(f, 12, sd, h, x, y, z);
                 w.grid().fill_cell(x, y, z, 1); // стена поперёк хода
             }
-            if (ceiling)
+            if (sc.ceiling)
                 for (int wk = 9; wk <= 12; ++wk) {
                     cell(f, wk, sd, 6, x, y, z);
                     w.grid().fill_cell(x, y, z, 1); // потолок: над стеной ходу нет
+                }
+        }
+        if (sc.stairs) {
+            // Восемь ступеней по атому с проступью в АТОМ (45°, самая крутая
+            // лестница, какую держит сетка), с клетки 12; за ними площадка
+            // высотой в клетку до конца пола.
+            const int start = 12 * kSubDim;
+            for (int sa = 0; sa < kSides * kSubDim; ++sa)
+                for (int wa = start; wa < 30 * kSubDim; ++wa) {
+                    const int rise = std::min(8, wa - start + 1);
+                    for (int ha = 0; ha < rise; ++ha) atom(w, f, wa, sa, 40 + ha);
                 }
         }
         Registry reg;
@@ -1014,49 +1053,124 @@ static void test_climb_law() {
         vec3 half{0.4f, 0.4f, 0.4f};
         (f.up == 0 ? half.x : f.up == 1 ? half.y : half.z) = 0.9f;
         reg.emplace<AABB>(e, AABB{half});
-        reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
+        reg.emplace<Mass>(e, Mass{sc.kg});
+        reg.emplace<GravityAffected>(e, GravityAffected{sc.gScale, false});
         Climb c;
-        c.speed = climbSpeed;
+        c.legs = sc.legs * kKg * g0;
+        c.grip = sc.grip * kKg * g0;
         reg.emplace<Climb>(e, c);
         for (int i = 0; i < kSimHz; ++i) physics_step(reg, stack, kSimDt);
-        sawClimb = false;
-        int inSolid = 0; // тиков, когда тело оказалось в тверди — обязан быть ноль
-        for (int i = 0; i < 25 * kSimHz; ++i) {
+        Out o;
+        const float walkV = sc.drive * std::sqrt(1.0f - sc.sideShare * sc.sideShare);
+        const float sideV = sc.drive * sc.sideShare;
+        for (int i = 0; i < sc.seconds * kSimHz; ++i) {
             vec3 v = reg.get<Velocity>(e).v;
-            (f.walk == 0 ? v.x : f.walk == 1 ? v.y : v.z) = 1.35f;
+            // Ход к стене пишется и при шаге «вверх»: такой шаг нав отдаёт телу,
+            // которое уже у стены, — сцена подводит его туда тем же ходом.
+            (f.walk == 0 ? v.x : f.walk == 1 ? v.y : v.z) = walkV;
+            (f.side == 0 ? v.x : f.side == 1 ? v.y : v.z) = sideV;
             reg.get<Velocity>(e).v = v;
-            reg.get<Climb>(e).wants = ask;
-            reg.get<Climb>(e).up = askUp;
+            reg.get<Climb>(e).drive = sc.drive; // писатель ходьбы — рукой
+            reg.get<Climb>(e).up = sc.askUp;
             physics_step(reg, stack, kSimDt);
-            sawClimb = sawClimb || reg.get<Climb>(e).climbing;
-            if (aabb_overlaps_solid(w, reg.get<Transform>(e).pos, half)) ++inSolid;
+            const vec3 p = reg.get<Transform>(e).pos;
+            o.maxRate = std::max(o.maxRate, reg.get<Climb>(e).rate);
+            const float hu = axis(p, f.up);
+            o.maxH = std::max(o.maxH, f.upSign > 0 ? hu : 61.0f * kCellSize - hu);
+            if (aabb_overlaps_solid(w, p, half)) ++o.inSolid;
         }
-        CHECK(inSolid == 0);
-        CHECK(!reg.get<Climb>(e).wants && !reg.get<Climb>(e).up); // гаснут физикой
-        return axis(reg.get<Transform>(e).pos, f.walk) / kCellSize;
+        o.cleared = reg.get<Climb>(e).drive == 0.0f && !reg.get<Climb>(e).up;
+        o.walk = axis(reg.get<Transform>(e).pos, f.walk) / kCellSize;
+        return o;
+    };
+    // Подъём по отчёту физики — ровно закон: drive · min(1, F/(m·|g|)).
+    auto law = [&](float share, float drive, float kg, float gScale) {
+        return drive * std::min(1.0f, share * kKg * g0 / (kg * g0 * gScale));
+    };
+    int inSolid = 0, notCleared = 0;
+    auto note = [&](const Out& o) {
+        inSolid += o.inSolid;
+        notCleared += o.cleared ? 0 : 1;
+        return o;
     };
     for (const Frame& f : frames) {
-        bool saw = false;
-        // Лазающий переходит стену (её дальний край — клетка 13).
-        CHECK(run(f, 0.5f, true, false, saw) > 13.5f);
-        CHECK(saw);
-        // Ноль — частный случай закона: стоит у стены и не лезет.
-        CHECK(run(f, 0.0f, true, false, saw) < 12.0f);
-        CHECK(!saw);
-        // Без просьбы ведения не лезет и способный.
-        CHECK(run(f, 0.5f, false, false, saw) < 12.0f);
-        CHECK(!saw);
-        // Потолок: края нет — не лезет вовсе (висеть на стене незачем), не
-        // проходит и в твердь не входит.
-        CHECK(run(f, 0.5f, true, true, saw) < 12.0f);
-        CHECK(!saw);
-        // Стена выше двух ростов — по упору края нет, тело не лезет...
-        CHECK(run(f, 0.5f, true, false, saw, false, 4) < 12.0f);
-        CHECK(!saw);
-        // ...а по шагу нава «вверх» лезет, пока касается, и переходит её.
-        CHECK(run(f, 0.5f, true, false, saw, true, 4) > 13.5f);
-        CHECK(saw);
+        // СТЕНА 2 м — вис на хвате: переходит, подъём ровно по закону.
+        Out o = note(run(f, Scene{}));
+        CHECK(o.walk > 13.5f);
+        CHECK_NEAR(o.maxRate, law(0.15f, 1.35f, kKg, 1.0f), 1e-4f);
+        // Ноль хвата — частный случай закона: стоит у стены, не поднимается.
+        Scene sc;
+        sc.grip = 0.0f;
+        o = note(run(f, sc));
+        CHECK(o.walk < 12.0f && o.maxRate == 0.0f);
+        // Без замысла не поднимается и сильное тело.
+        sc = Scene{};
+        sc.drive = 0.0f;
+        o = note(run(f, sc));
+        CHECK(o.maxRate == 0.0f);
+        // ВЕС ЖИВОЙ: вдвое тяжелее — вдвое медленнее...
+        sc = Scene{};
+        sc.kg = 2.0f * kKg;
+        o = note(run(f, sc));
+        CHECK_NEAR(o.maxRate, law(0.15f, 1.35f, 2.0f * kKg, 1.0f), 1e-4f);
+        CHECK(o.walk > 13.5f);
+        // ...а при слабой тяжести сила больше веса — подъём своей скоростью.
+        sc = Scene{};
+        sc.gScale = 0.1f;
+        o = note(run(f, sc));
+        CHECK_NEAR(o.maxRate, 1.35f, 1e-4f);
+        // Потолок: края нет — не поднимается и в твердь не входит.
+        sc = Scene{};
+        sc.ceiling = true;
+        o = note(run(f, sc));
+        CHECK(o.walk < 12.0f && o.maxRate == 0.0f);
+        // Стена выше двух ростов: по упору края нет...
+        sc = Scene{};
+        sc.wallCells = 4;
+        o = note(run(f, sc));
+        CHECK(o.walk < 12.0f && o.maxRate == 0.0f);
+        // ...а по шагу нава «вверх» тело висит на хвате и поднимается.
+        sc.askUp = true;
+        o = note(run(f, sc));
+        CHECK_NEAR(o.maxRate, law(0.15f, 1.35f, kKg, 1.0f), 1e-4f);
+        CHECK(o.maxH > 13.5f); // выше верха плиты пола на полтора роста
+        // СКОЛЬЖЕНИЕ вдоль стены (ход почти вдоль неё) — не лазанье.
+        sc = Scene{};
+        sc.sideShare = 0.94f;
+        sc.seconds = 10;
+        o = note(run(f, sc));
+        CHECK(o.walk < 12.0f && o.maxRate == 0.0f);
+        // ЛЕСТНИЦА — подъёмы ногами: проходит, подъём ровно по закону ног.
+        sc = Scene{};
+        sc.stairs = true;
+        o = note(run(f, sc));
+        CHECK(o.walk > 15.0f);
+        CHECK_NEAR(o.maxRate, law(0.5f, 1.35f, kKg, 1.0f), 1e-4f);
+        // Наискосок (45°) нога берёт ступень так же — по удару, не по упору.
+        sc.sideShare = 0.7071f;
+        o = note(run(f, sc));
+        CHECK(o.walk > 15.0f);
+        CHECK_NEAR(o.maxRate, law(0.5f, 1.35f, kKg, 1.0f), 1e-4f);
+        // Без ног и без хвата ступенька непроходима: мгновенной ступеньки нет.
+        sc = Scene{};
+        sc.stairs = true;
+        sc.legs = 0.0f;
+        sc.grip = 0.0f;
+        o = note(run(f, sc));
+        CHECK(o.walk < 12.0f && o.maxRate == 0.0f);
+        // Быстрое тело (6 м/с, подъём ногами 3 м/с) за краем ступени не
+        // подлетает: подъём гаснет без баллистики. Площадка — 48 атомов (12 м),
+        // центр стоящего тела — 12.91 м; подлёт был бы 3²/2g ≈ 0.46 м.
+        sc = Scene{};
+        sc.stairs = true;
+        sc.drive = 6.0f;
+        sc.seconds = 8;
+        o = note(run(f, sc));
+        CHECK(o.walk > 15.0f);
+        CHECK(o.maxH < 12.0f + 0.9f + 0.05f);
     }
+    CHECK(inSolid == 0);
+    CHECK(notCleared == 0); // замысел гасит физика после последнего подшага
 }
 
 // The universal stain layer ([world/stain.h]): additive per-atom RGB on solid

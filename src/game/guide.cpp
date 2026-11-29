@@ -118,12 +118,13 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         const AABB* box = reg.try_get<AABB>(e);
         return box != nullptr ? box->half : vec3{0.4f, 0.4f, 0.4f};
     };
-    // «ЛЕЗЬ, ЕСЛИ УПЁРСЯ» (CANON S30) — каждому телу, которое этот писатель
-    // ВЕДЁТ ненулевым шагом: лазанье есть способ исполнить шаг, а не отдельное
-    // решение. Упёрлось ли тело — знает физика (упор прошлого подшага); тело без
-    // способности просьбу не исполнит, и ветки под это здесь нет.
-    const auto ask_climb = [&reg](Entity e) {
-        if (Climb* c = reg.try_get<Climb>(e)) c->wants = true;
+    // ЗАМЫСЕЛ ХОДА (CANON S30) — каждому телу, которое этот писатель ВЕДЁТ:
+    // своя скорость, которую он записал. Подъём — способ исполнить шаг, а не
+    // отдельное решение: упёрлось ли тело и есть ли край — знает физика, сколько
+    // тело поднимет — её закон силы и веса. Тело без сил замысел не исполнит, и
+    // ветки под это здесь нет.
+    const auto ask_drive = [&reg](Entity e, float speed) {
+        if (Climb* c = reg.try_get<Climb>(e)) c->drive = speed;
     };
     // Непостроенный бейк НЕ останавливает проход, и это отличие от прежних
     // ходоков: заявка вида `Dir` (бегство, погоня, шум) нава не спрашивает
@@ -157,14 +158,14 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             p.stalled = false;
             return;
         }
-        // Мерило — тот способ, которым тело ИСПОЛНЯЕТ шаг сейчас: лезет (отчёт
-        // физики прошлого тика) — скорость лазанья, идёт — шаг заявки. Брать
-        // лазанье у упёршегося, но не лезущего тела значило бы держать его у
-        // стены впятеро дольше, чем нужно, чтобы понять, что хода нет.
+        // Мерило — тот способ, которым тело ИСПОЛНЯЕТ шаг сейчас: поднимается
+        // (отчёт физики прошлого тика) — скорость подъёма по закону, идёт — шаг
+        // заявки. Брать подъём у упёршегося, но не поднимающегося тела значило
+        // бы держать его у стены в разы дольше, чем нужно, чтобы понять, что
+        // хода нет.
         const Climb* c = reg.try_get<Climb>(e);
         float slow = speed;
-        if (c != nullptr && c->climbing && c->speed > 0.0f && c->speed < slow)
-            slow = c->speed;
+        if (c != nullptr && c->rate > 0.0f && c->rate < slow) slow = c->rate;
         if (slow <= 0.0f) return; // заявка без скорости — мерить нечем
         const float windowTicks =
             2.0f * kProgressMetres / slow * static_cast<float>(kSimHz);
@@ -234,7 +235,7 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
                 continue;
             }
             steer_write(gf, vel, unit, s.target.speed);
-            ask_climb(e);
+            ask_drive(e, s.target.speed);
             ++out.led;
             ++out.byRank[rank];
             continue;
@@ -280,13 +281,14 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             // тело стоит, а не едет на прошлой скорости.
             steer_stop(gf, vel);
             if (Climb* c = reg.try_get<Climb>(e)) c->up = true;
+            ask_drive(e, s.target.speed);
             ++out.climbUp;
             ++out.led;
             ++out.byRank[rank];
             continue;
         }
         steer_write(gf, vel, st.dir, s.target.speed);
-        ask_climb(e);
+        ask_drive(e, s.target.speed);
         ++out.led;
         ++out.byRank[rank];
     }

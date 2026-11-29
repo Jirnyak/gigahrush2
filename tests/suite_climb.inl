@@ -1,15 +1,16 @@
-// ЛАЗАНЬЕ — ИГРОВАЯ ПОЛОВИНА ЗАКОНА (CANON S30, владелец 2026-11-28).
+// ХОД ПРОТИВ ВЕСА — ИГРОВАЯ ПОЛОВИНА ЗАКОНА (CANON S30, вторая редакция
+// 2026-11-29).
 //
-// Физическая половина (тело лезет, упёршись; потолок не пускает; три
-// гравитации) судится в `test_climb_law@tests/world_test.cpp`. Здесь — то, что
-// решает ведение:
-//   * дверь шага судит вертикаль по СПОСОБНОСТИ тела: лазающему шаг вверх
-//     исполним (`up`), нелазающему — `StepUp`; шаг вниз — не лазанье;
-//   * единственный писатель ставит просьбы: шаг вверх — «лезь, пока касаешься»,
-//     ведомый шаг — «лезь, если упёрся»;
+// Физическая половина (подъём = своя скорость × сила/вес; ноги — ступень, хват
+// — вис; потолок не пускает; три гравитации) судится в
+// `test_climb_law@tests/world_test.cpp`. Здесь — то, что решает ведение:
+//   * дверь шага судит вертикаль по ХВАТУ тела: шаг вверх — вис, у тела с
+//     хватом он исполним (`up`), без хвата — `StepUp`; шаг вниз — не подъём;
+//   * единственный писатель ставит замысел — свою скорость, которую записал,
+//     каждому ведомому; шагу вверх — ещё и «вверх»;
 //   * ДОЗОР ХОДА: ведомое к зоне тело, не сдвинувшееся на меру хода дольше
-//     окна, помечено; окно — по способу исполнения (идёт или лезет); ход и
-//     смена цели метку снимают;
+//     окна, помечено; окно — по способу исполнения (идёт или поднимается, по
+//     отчёту физики); ход и смена цели метку снимают;
 //   * заявители бросают цель, которую дозор назвал неисполнимой (наряд,
 //     прогулка; дело читает тот же предикат той же строкой — `place.cpp`).
 #include <cstdint>
@@ -59,7 +60,8 @@ vec3 centre(int x, int y, int z) {
                 (static_cast<float>(z) + 0.5f) * kCellSize};
 }
 
-Entity resident(Registry& reg, NpcPool& pool, const vec3& pos, float climb) {
+// `grip` — сила хвата, Н (0 — шаг вверх телу неисполним).
+Entity resident(Registry& reg, NpcPool& pool, const vec3& pos, float grip) {
     const NpcId id = pool.spawn();
     const Entity e = reg.create();
     reg.emplace<Transform>(e, Transform{pos, 0u});
@@ -67,7 +69,7 @@ Entity resident(Registry& reg, NpcPool& pool, const vec3& pos, float climb) {
     reg.emplace<AABB>(e, AABB{vec3{0.4f, 0.4f, 0.9f}});
     reg.emplace<NpcRef>(e, NpcRef{id, pool.generation(id)});
     Climb c;
-    c.speed = climb;
+    c.grip = grip;
     reg.emplace<Climb>(e, c);
     return e;
 }
@@ -103,9 +105,9 @@ void writer_asks_to_climb() {
     pool.init();
     ZoneNav zn;
     arm_vertical(zn);
-    const Entity climber = resident(reg, pool, centre(20, 20, 10), 0.2f);
+    const Entity climber = resident(reg, pool, centre(20, 20, 10), 100.0f);
     const Entity walker = resident(reg, pool, centre(20, 20, 10), 0.0f);
-    const Entity mover = resident(reg, pool, centre(20, 20, 11), 0.2f);
+    const Entity mover = resident(reg, pool, centre(20, 20, 11), 100.0f);
     const std::uint64_t t = 5;
     CHECK(steer_claim(reg, climber, t, SteerRank::Patrol,
                       target_zone(2u, kWalkSpeedMps)));
@@ -114,29 +116,33 @@ void writer_asks_to_climb() {
     CHECK(steer_claim(reg, mover, t, SteerRank::Walk,
                       target_zone(3u, kWalkSpeedMps)));
     const GuideTick g = guide_step(reg, zn, 0u, t, nullptr, nullptr);
-    // Лазающему вертикаль исполнима: держаться и лезть, касательной скорости нет.
+    // Телу с хватом вертикаль исполнима: держаться и подниматься своей
+    // скоростью, касательной скорости нет.
     CHECK(g.climbUp == 1u);
     CHECK(reg.get<Climb>(climber).up);
+    CHECK(reg.get<Climb>(climber).drive == kWalkSpeedMps);
     CHECK(reg.get<Velocity>(climber).v.x == 0.0f);
-    // Нелазающему — нет: писатель скорость не пишет, просьбы не ставит.
+    // Без хвата — нет: писатель скорость не пишет, замысла не ставит.
     CHECK(g.unresolved == 1u);
-    CHECK(!reg.get<Climb>(walker).up && !reg.get<Climb>(walker).wants);
-    // Ведомому шагом вбок — «лезь, если упёрся», без «вверх».
-    CHECK(reg.get<Climb>(mover).wants && !reg.get<Climb>(mover).up);
+    CHECK(!reg.get<Climb>(walker).up && reg.get<Climb>(walker).drive == 0.0f);
+    // Ведомому шагом вбок — замысел своей скоростью, без «вверх».
+    CHECK(reg.get<Climb>(mover).drive == kWalkSpeedMps &&
+          !reg.get<Climb>(mover).up);
     CHECK(reg.get<Velocity>(mover).v.x > 0.0f);
 }
 
-// Сколько тиков подряд тело стоит, пока дозор не скажет «упёрся».
-std::uint64_t ticks_to_stall(float climbSpeed, bool climbing) {
+// Сколько тиков подряд тело стоит, пока дозор не скажет «упёрся». `rate` —
+// отчёт физики о подъёме (0 — тело идёт).
+std::uint64_t ticks_to_stall(float rate) {
     Registry reg;
     NpcPool pool;
     pool.init();
     ZoneNav zn;
     arm_vertical(zn);
-    const Entity e = resident(reg, pool, centre(20, 20, 11), climbSpeed);
+    const Entity e = resident(reg, pool, centre(20, 20, 11), 100.0f);
     for (std::uint64_t t = 1; t < 4000; ++t) {
         steer_claim(reg, e, t, SteerRank::Walk, target_zone(3u, kWalkSpeedMps));
-        reg.get<Climb>(e).climbing = climbing; // отчёт физики — рукой
+        reg.get<Climb>(e).rate = rate; // отчёт физики — рукой
         (void)guide_step(reg, zn, 0u, t, nullptr, nullptr);
         if (steer_stalled(reg, e, 3u)) return t - 1; // отсчёт начат на тике 1
     }
@@ -144,14 +150,14 @@ std::uint64_t ticks_to_stall(float climbSpeed, bool climbing) {
 }
 
 void watch_drops_the_unexecutable() {
-    // Окно идущего — мера хода шагом заявки дважды; лезущего — лазаньем.
+    // Окно идущего — мера хода шагом заявки дважды; поднимающегося — подъёмом.
     const float walkWin = 2.0f * kProgressMetres / kWalkSpeedMps *
                           static_cast<float>(kSimHz);
     const float climbWin =
         2.0f * kProgressMetres / 0.2f * static_cast<float>(kSimHz);
-    const std::uint64_t w = ticks_to_stall(0.2f, false);
+    const std::uint64_t w = ticks_to_stall(0.0f);
     CHECK(w == static_cast<std::uint64_t>(walkWin) + 1u);
-    const std::uint64_t c = ticks_to_stall(0.2f, true);
+    const std::uint64_t c = ticks_to_stall(0.2f);
     CHECK(c == static_cast<std::uint64_t>(climbWin) + 1u);
 
     // Ход метку снимает; смена цели — тоже.
