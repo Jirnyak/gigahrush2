@@ -203,7 +203,6 @@ void score_intents(const Perception& p, const Needs& needs,
     };
 
     out[IntentSafety] = clamp_score(
-        (p.samosborActive ? 72.0f : 0.0f) + (p.samosborWarning ? 34.0f : 0.0f) +
         threat * 44.0f + unitish(p.fire) * 26.0f + unitish(p.fog) * 16.0f +
         local(IntentSafety) + stick(IntentSafety) - tpen(IntentSafety));
 
@@ -218,7 +217,7 @@ void score_intents(const Perception& p, const Needs& needs,
         vhp * 24.0f + threat * 42.0f + unitish(p.monster) * 24.0f +
         unitish(p.fire) * 25.0f + hpP * 32.0f + (stronger ? 18.0f : 0.0f) +
         (1.0f - tr.risk) * 15.0f + tr.panic * 18.0f +
-        (p.samosborActive ? 8.0f : 0.0f) - (p.armed ? 5.0f : 0.0f) +
+        -(p.armed ? 5.0f : 0.0f) +
         local(IntentFlee) + stick(IntentFlee) - tpen(IntentFlee));
 
     out[IntentToilet] =
@@ -236,12 +235,12 @@ void score_intents(const Perception& p, const Needs& needs,
     out[IntentSleep] = clamp_score(
         sleepP * 76.0f + rhythm /* + occupation sleep bonus (0: no occupations) */ +
         local(IntentSleep) + stick(IntentSleep) - threat * 30.0f -
-        (p.samosborActive ? 18.0f : 0.0f) - tpen(IntentSleep));
+        tpen(IntentSleep));
 
     out[IntentWork] = clamp_score(
         tr.duty * 34.0f + tr.workDrive * 18.0f + rhythm + local(IntentWork) +
         stick(IntentWork) - urgent * 30.0f - threat * 42.0f -
-        (p.samosborActive ? 45.0f : 0.0f) - tpen(IntentWork));
+        tpen(IntentWork));
 
     out[IntentHeal] = clamp_score(
         hpP * 105.0f /* + occupation heal-idle bonus (0: no occupations) */ +
@@ -250,18 +249,12 @@ void score_intents(const Perception& p, const Needs& needs,
     out[IntentSocial] = clamp_score(
         tr.sociability * 29.0f + rhythm + local(IntentSocial) +
         stick(IntentSocial) - urgent * 15.0f - threat * 34.0f -
-        (p.samosborActive ? 25.0f : 0.0f) - tpen(IntentSocial));
+        tpen(IntentSocial));
 
-    // Patrol's samosbor penalty is waived for the factions that patrol INTO a
-    // samosbor (Liquidators, Cultists).
-    const bool patrolSamosborPenalty =
-        p.samosborActive &&
-        p.faction != static_cast<std::uint16_t>(Faction::Liquidators) &&
-        p.faction != static_cast<std::uint16_t>(Faction::Cultists);
     out[IntentPatrol] = clamp_score(
         tr.patrolDrive * 36.0f + tr.duty * 18.0f + rhythm + threat * 10.0f +
         local(IntentPatrol) + stick(IntentPatrol) - urgent * 18.0f -
-        (patrolSamosborPenalty ? 24.0f : 0.0f) - tpen(IntentPatrol));
+        tpen(IntentPatrol));
 
     // faction_assault: a flat 50 when a faction "attack" goal names this body,
     // else 0. No local/stickiness/target terms — only the identity jitter below.

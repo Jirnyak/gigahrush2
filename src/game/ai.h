@@ -854,8 +854,9 @@ struct Perception {
     float gunfire = 0.0f;
     float fire = 0.0f;
     float fog = 0.0f;
-    bool samosborActive = false;
-    bool samosborWarning = false;
+    // `samosborActive`/`samosborWarning` СНЕСЕНЫ 2026-11-30 (владелец): писателя
+    // не было, а на них висели семь литеральных слагаемых. Реакция на самосбор —
+    // через мир (туман → поле опасности), не флажком скорера (S13).
 
     // -- memory (AiMemory), zero when the body remembers nothing --
     // Another threat channel, so it raises safety/flee and suppresses

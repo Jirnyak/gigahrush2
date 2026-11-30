@@ -373,19 +373,9 @@ static void test_t1_f5_04_liquidator_vs_citizen_panic_divergence() {
     CHECK(sLiq[IntentCombat] >= sCiv[IntentCombat]);
 }
 
-static void test_t1_f5_05_liquidator_fireline_samosbor_stance() {
-    Perception p{};
-    p.faction = static_cast<std::uint16_t>(Faction::Liquidators);
-    p.samosborActive = true;
-    p.danger = 0.5f;
-    p.hp = 100.0f;
-    p.maxHp = 100.0f;
-    Needs n = needs_roll(99u);
-
-    float scores[kIntentCount];
-    score_intents(p, n, scores);
-    CHECK(scores[IntentCombat] > 0.0f || scores[IntentPatrol] > 0.0f);
-}
+// t1_f5_05 (стойка ликвидатора в самосбор) снесён 2026-11-30 вместе с полем
+// `Perception::samosborActive`: писателя у флажка не было, тест ставил его руками
+// и проверял сам символ.
 
 // --- F6: Cultist Faction Routines ---
 // Три ролевых теста блока (t1_f6_01..03, 5 исполнений) снесены 2026-11-08: они
@@ -818,17 +808,8 @@ static void test_t1_f15_02_samosbor_duty_cycle_depth_scaling() {
     CHECK(d50 > 0.90f);
 }
 
-static void test_t1_f15_03_samosbor_specialist_perception_reaction() {
-    Perception p{};
-    p.samosborActive = true;
-    p.hp = 100.0f;
-    p.maxHp = 100.0f;
-    Needs n = needs_roll(10u);
-
-    float scores[kIntentCount];
-    score_intents(p, n, scores);
-    CHECK(scores[IntentSafety] > 0.0f || scores[IntentFlee] > 0.0f || scores[IntentCombat] > 0.0f);
-}
+// t1_f15_03 (реакция на самосбор флажком восприятия) снесён 2026-11-30 — тот же
+// довод, что у t1_f5_05.
 
 static void test_t1_f15_04_samosbor_alarm_and_beat_hud_level() {
     SamosborState st{};
@@ -1613,7 +1594,6 @@ static void test_t3_09_scavenging_via_memory_during_samosbor_aftermath() {
     ai_remember_cell(mem, looterId, MemFood, 20, 20, 20, 0.95f, 100.0);
 
     Perception p{};
-    p.samosborActive = false;
     MemoryRecall r = ai_recall(mem, looterId, 20, 20, 20, 150.0);
     apply_recall(r, static_cast<std::uint16_t>(Faction::Citizens), p);
 
@@ -1973,8 +1953,6 @@ int main() {
     test_t1_f5_03_liquidator_grudge_combat_conversion();
     std::fprintf(stderr, "[e2e] test_t1_f5_04_liquidator_vs_citizen_panic_divergence\n");
     test_t1_f5_04_liquidator_vs_citizen_panic_divergence();
-    std::fprintf(stderr, "[e2e] test_t1_f5_05_liquidator_fireline_samosbor_stance\n");
-    test_t1_f5_05_liquidator_fireline_samosbor_stance();
 
     // F6
     // t1_f6_01..03 — ролевые строки, снесены 2026-11-08.
@@ -2042,8 +2020,6 @@ int main() {
     test_t1_f15_01_samosbor_four_phase_cycle();
     std::fprintf(stderr, "[e2e] test_t1_f15_02_samosbor_duty_cycle_depth_scaling\n");
     test_t1_f15_02_samosbor_duty_cycle_depth_scaling();
-    std::fprintf(stderr, "[e2e] test_t1_f15_03_samosbor_specialist_perception_reaction\n");
-    test_t1_f15_03_samosbor_specialist_perception_reaction();
     std::fprintf(stderr, "[e2e] test_t1_f15_04_samosbor_alarm_and_beat_hud_level\n");
     test_t1_f15_04_samosbor_alarm_and_beat_hud_level();
     std::fprintf(stderr, "[e2e] test_t1_f15_05_samosbor_floor_transit_preserves_cycle_count\n");
