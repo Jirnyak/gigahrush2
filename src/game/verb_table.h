@@ -37,7 +37,7 @@ inline constexpr VerbId kVerbHunt = 13;  // голод хищника
 inline constexpr VerbId kVerbHaul = 14;  // донести важнее прогулки но уступает угрозе
 inline constexpr VerbId kVerbProfit = 15;  // ценность — глагол (S12.3); шкала как у торговли
 inline constexpr VerbId kVerbStrike = 16;  // деяние S19; rel = kill/5 (пять ударов = цена убийства); patience не читается — деяние не хотят
-inline constexpr VerbId kVerbKill = 17;  // деяние S19; rel = прежний kKillRelationDelta — матрица гнётся как раньше но ТОЛЬКО при свидетеле
+inline constexpr VerbId kVerbKill = 17;  // деяние S19; rel = прежний kKillRelationDelta — матрица гнётся как раньше но ТОЛЬКО при свидетеле; xp = прежний литерал xp_for_npc_kill — цена убийства человека (у монстра цена — его строка mobs.csv)
 inline constexpr VerbId kVerbRob = 18;  // деяние S19; rel = kill/2; продюсер — сделка без согласия (S14.2 при посадке)
 inline constexpr VerbId kVerbCraft = 19;  // интеракция-навес (2026-11-07): предоставляют станки/терминал; станция — craft_station пропа; плановое дело — терпение как у work
 
@@ -262,6 +262,32 @@ inline constexpr std::uint8_t kVerbHearM[kVerbCount] = {
     10,  // strike
     12,  // kill
     4,  // rob
+    0,  // craft
+};
+
+// ЦЕНА ОПЫТА деяния (markoaudit/plans/verbs-xp.md О1) — колонка xp. База до
+// кривой уровня объекта (`scale_kill_xp`); 0 = глагол опыта не приносит.
+// Цена убийства МОНСТРА — колонка xp его строки mobs.csv, не эта.
+inline constexpr std::uint16_t kVerbXp[kVerbCount] = {
+    0,  // sleep
+    0,  // eat
+    0,  // drink
+    0,  // toilet
+    0,  // work
+    0,  // heal
+    0,  // trade
+    0,  // store
+    0,  // social
+    0,  // shelter
+    0,  // patrol
+    0,  // wander
+    0,  // nest
+    0,  // hunt
+    0,  // haul
+    0,  // profit
+    0,  // strike
+    10,  // kill
+    0,  // rob
     0,  // craft
 };
 

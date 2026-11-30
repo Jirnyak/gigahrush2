@@ -2994,7 +2994,12 @@ if(GIGA_BUILD_TESTS)
         #   едет строкой пула): same_run −7 проверок поля `rpg` снимка × 5
         #   вызовов = −35; test_rpg_sheet_rides_the_row_save +8. Мутация
         #   «sheets_to_rows пустой» — красная (после F9 ПОТЕРЯН).
-        PASS_REGULAR_EXPRESSION "game_test: 251899 checks, 0 failures")
+        # 251899 -> 251965 (+66, 2026-11-30, verbs-xp О1 — цены опыта данными):
+        #   test_rpg_xp_sources: цикл «>= 10» по 68 видам стал двумя проверками
+        #   на вид (строка >= 1, читатель = строке) +68; xp_for_quest снесён −3;
+        #   «человек = цене глагола kill» +1. Мутация «читатель вернул литерал
+        #   10» — красная (45 провалов); отпечаток цен = switch до О1.
+        PASS_REGULAR_EXPRESSION "game_test: 251965 checks, 0 failures")
 
     # Opaque-box E2E scenario suite (форк ce066615, переавторено под наши
     # сигнатуры).

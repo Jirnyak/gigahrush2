@@ -176,6 +176,11 @@ struct MobDef {
     // закон от РАЗМЕРА (world/clearance.h); если мобам разных габаритов
     // понадобится свой клиренс-порог, он будет ВЫВОДОМ из габарита тела (S11),
     // а не четырьмя назначенными колонками.)
+    // ЦЕНА ОПЫТА за убийство вида — колонка `xp` mobs.csv (verbs-xp.md О1), база
+    // до кривой уровня жертвы (`scale_kill_xp`). >= 1 в каждой строке: генератор
+    // нуля не пропускает. Легла в два байта выравнивания перед massG — строка
+    // осталась 40 байт.
+    std::uint16_t killXp;          // 34
     // --- universal mass ([ecs/components.h] Mass) --------------------------
     // GRAMS, and the unit is the same one [prop_table.h] uses — that is the whole
     // reason this field changed shape. It used to be kg x10 here and grams in a

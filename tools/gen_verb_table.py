@@ -36,7 +36,7 @@ OUT_PATH = os.path.join(REPO, "src", "game", "verb_table.h")
 
 EXPECTED_COLS = ["id", "name", "patience_e3", "need", "demand_weight_e3",
                  "demand_floor_e3", "rel_delta", "rep_delta", "turf_mult_e3",
-                 "victim_mult_e3", "hear_m", "note"]
+                 "victim_mult_e3", "hear_m", "xp", "note"]
 
 # Битовая маска нужд (lockstep с NeedBit в src/game/needs.h — place.cpp
 # проверяет совпадение static_assert'ами).
@@ -113,7 +113,10 @@ def main():
                             ("rep_delta", -1000, 1000),
                             ("turf_mult_e3", 0, 4000),
                             ("victim_mult_e3", 0, 4000),
-                            ("hear_m", 0, 48)):
+                            ("hear_m", 0, 48),
+                            # ЦЕНА ОПЫТА деяния (verbs-xp.md О1): u16, 0 = за
+                            # глагол опыта не дают.
+                            ("xp", 0, 65535)):
             try:
                 val = int(row[col])
             except ValueError:
@@ -209,6 +212,14 @@ def main():
     w("inline constexpr std::uint8_t kVerbHearM[kVerbCount] = {")
     for row in rows:
         w("    %s,  // %s" % (row["hear_m"].strip(), row["id"].strip()))
+    w("};")
+    w("")
+    w("// ЦЕНА ОПЫТА деяния (markoaudit/plans/verbs-xp.md О1) — колонка xp. База до")
+    w("// кривой уровня объекта (`scale_kill_xp`); 0 = глагол опыта не приносит.")
+    w("// Цена убийства МОНСТРА — колонка xp его строки mobs.csv, не эта.")
+    w("inline constexpr std::uint16_t kVerbXp[kVerbCount] = {")
+    for row in rows:
+        w("    %s,  // %s" % (row["xp"].strip(), row["id"].strip()))
     w("};")
     w("")
     w("// CSV tokens — for sibling generators' column names and debug output.")

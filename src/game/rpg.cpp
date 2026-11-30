@@ -57,62 +57,7 @@ std::uint16_t round_u16(float v) {
     return static_cast<std::uint16_t>(r > 65535 ? 65535 : r);
 }
 
-// Per-kind kill XP. 36 of the 69 kinds are authored in the reference
-// (`rpg.ts:337-374`); every other kind falls through to 10, which is the
-// reference's own `?? 10` default and not a placeholder.
-//
-// A switch rather than a 69-entry table because the table would be 33 copies of
-// the default value, and a reader could not tell an authored 10 (SBORKA) from an
-// unauthored one. Here the default is visibly the default.
-//
-// Five reference kinds have no MobKind in this engine's 69 and are therefore
-// absent, not silently remapped: MonsterKind.BETONOED maps to MobKind::Betonoed
-// (present), but the reference's separate SOBRANNYY/KHOROVAYA_MATKA/TONKAYA_TEN/
-// LOZHNYY_DUKH/DIKIY_MERTVYAK all DO exist here, so the only true gaps are
-// reference kinds this engine's table never adopted.
-std::uint32_t monster_base_xp(MobKind kind) {
-    switch (kind) {
-        case MobKind::Sborka:            return 10;
-        case MobKind::Tvar:              return 50;
-        case MobKind::Polzun:            return 100;
-        case MobKind::Betonnik:          return 240;
-        case MobKind::Betonoed:          return 130;
-        case MobKind::Zombie:            return 14;
-        case MobKind::DikiyMertvyak:     return 16;
-        case MobKind::Eye:               return 35;
-        case MobKind::Nightmare:         return 90;
-        case MobKind::Shadow:            return 70;
-        case MobKind::TonkayaTen:        return 58;
-        case MobKind::Rebar:             return 110;
-        case MobKind::Matka:             return 300;
-        case MobKind::KhorovayaMatka:    return 380;
-        case MobKind::Sobrannyy:         return 220;
-        case MobKind::Mancobus:          return 400;
-        case MobKind::Herald:            return 360;
-        case MobKind::Creator:           return 10000;
-        case MobKind::Spirit:            return 80;
-        case MobKind::LozhnyyDukh:       return 95;
-        case MobKind::Idol:              return 20;
-        case MobKind::Robot:             return 70;
-        case MobKind::TrubnyyAvtomat:    return 150;
-        case MobKind::Shovnik:           return 64;
-        case MobKind::Lampovy:           return 56;
-        case MobKind::Lampoglaz:         return 84;
-        case MobKind::Pechateed:         return 76;
-
-        case MobKind::Paragraph:         return 90;
-        case MobKind::Nelyud:            return 140;
-        case MobKind::Krysnozhka:        return 48;
-        case MobKind::GreenDog:          return 72;
-        case MobKind::Kostorez:          return 190;
-        case MobKind::Safeguard:         return 250;
-        case MobKind::Rzhavnik:          return 70;
-        case MobKind::Olgoy:             return 170;
-        default:                         return 10;
-    }
-}
-
-// base * (1 + 0.22*(level-1)), rounded — the shared shape of all three XP sources.
+// base * (1 + 0.22*(level-1)), rounded — the shared curve of every kill price.
 std::uint32_t scale_kill_xp(std::uint32_t base, std::uint8_t level) {
     const std::uint8_t lv = level < 1 ? 1 : level;
     const float v = static_cast<float>(base) *
@@ -244,18 +189,16 @@ std::int16_t melee_damage(const RpgStats& r, ItemId weaponId,
     return static_cast<std::int16_t>(out > 32767 ? 32767 : (out < 0 ? 0 : out));
 }
 
+// ЦЕНЫ ОПЫТА — ДАННЫЕ (verbs-xp.md О1). Цена убийства вида — колонка `xp` его
+// строки mobs.csv (бывший switch на 35 авторских видов + `?? 10` эталона: десятка
+// теперь стоит явно в каждой строке). Цена убийства человека — колонка `xp`
+// глагола `kill` в verbs.csv (бывший литерал 10). Кривая уровня жертвы одна.
 std::uint32_t xp_for_monster_kill(MobKind kind, std::uint8_t monsterLevel) {
-    return scale_kill_xp(monster_base_xp(kind), monsterLevel);
+    return scale_kill_xp(kMobTable[static_cast<std::size_t>(kind)].killXp, monsterLevel);
 }
 
 std::uint32_t xp_for_npc_kill(std::uint8_t npcLevel) {
-    return scale_kill_xp(10, npcLevel);
-}
-
-std::uint32_t xp_for_quest(std::uint16_t difficultyE1) {
-    // The reference's `questXpReward` is round(20 * difficulty); difficulty arrives
-    // here x10, so this is round(20 * d / 10) = round(2 * d).
-    return static_cast<std::uint32_t>(difficultyE1) * 2u;
+    return scale_kill_xp(kVerbXp[kVerbKill], npcLevel);
 }
 
 XpAward award_xp(RpgStats& r, std::uint32_t amount,

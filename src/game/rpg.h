@@ -31,9 +31,10 @@
 //     floor NUMBER ([mob_table.h] `mob_level_for_floor`), which is already built and
 //     is not the same function. Porting the zone version would be a second,
 //     disagreeing definition of monster level.
-//   * `questDifficulty` / `questXpReward` / `questMoneyReward` — quest rewards are
-//     [quest.h]'s business; the XP half enters through `xp_for_quest` below so there
-//     is exactly one XP awarder.
+//   * `questDifficulty` / `questXpReward` / `questMoneyReward` — задания станут
+//     предикатом над фактами летописи с оплатой сделкой (verbs-xp.md О6); опыт за
+//     них — цена деяния из данных, той же дверью `award_xp`. Литерал
+//     `xp_for_quest` (round(20 * difficulty), ноль вызывающих) снесён на О1.
 #pragma once
 
 #include <cstdint>
@@ -203,14 +204,15 @@ std::int16_t melee_damage(const RpgStats& r, ItemId weaponId,
 // ---------------------------------------------------------------------------
 // XP sources
 // ---------------------------------------------------------------------------
-// Every kill/quest XP number in the game comes from one of these three, so the INT
-// bonus is applied in exactly one place (`award_xp`) and cannot be double-counted.
+// Every kill XP number in the game comes from one of these two, so the INT bonus
+// is applied in exactly one place (`award_xp`) and cannot be double-counted.
 //
-// Per-kind base XP times the monster's own level: base * (1 + 0.22*(L-1)). The
-// reference authors 36 of the 69 kinds explicitly and defaults the rest to 10.
+// ЦЕНА — ДАННЫЕ (verbs-xp.md О1): база вида — колонка `xp` mobs.csv
+// (`MobDef::killXp`, >= 1 в каждой строке), база человека — колонка `xp` глагола
+// `kill` verbs.csv (`kVerbXp`). Обе на одной кривой уровня жертвы:
+// base * (1 + 0.22*(L-1)).
 std::uint32_t xp_for_monster_kill(MobKind kind, std::uint8_t monsterLevel);
 std::uint32_t xp_for_npc_kill(std::uint8_t npcLevel);
-std::uint32_t xp_for_quest(std::uint16_t difficultyE1);  // difficulty x10
 
 // What one `award_xp` call did. Returned rather than pushed to a message log,
 // because `giga_game` has no HUD — the caller turns this into a feed line.

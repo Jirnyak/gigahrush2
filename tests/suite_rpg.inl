@@ -176,24 +176,47 @@ static void test_rpg_xp_sources() {
     // Level 0 is treated as level 1 rather than shrinking the award.
     CHECK(xp_for_monster_kill(MobKind::Tvar, 0) == 50);
 
-    // An unauthored kind falls through to the reference's default of 10. Panelnik
-    // is one of the 33 the reference never lists.
+    // Вид, которого эталон не перечислял, несёт умолчание эталона 10 — с О1
+    // явной цифрой в своей строке mobs.csv, а не веткой `default`.
     CHECK(xp_for_monster_kill(MobKind::Panelnik, 1) == 10);
     CHECK(xp_for_monster_kill(MobKind::Paupsina, 1) == 10);
 
-    // Every kind must yield SOMETHING — a zero would make a monster worthless to
-    // kill, and the default exists precisely to prevent that.
-    for (std::size_t k = 0; k < kMobKindCount; ++k)
-        CHECK(xp_for_monster_kill(static_cast<MobKind>(k), 1) >= 10);
+    // ЦЕНА — ДАННЫЕ (verbs-xp.md О1). Читатель отвечает строкой таблицы у
+    // КАЖДОГО вида, и строка не ноль: убийство без цены — ловушка timaert
+    // («опыт = цена» при нулевой колонке даёт ноль). Мутация «читатель вернул
+    // литерал 10» краснеет на 34 видах с авторской ценой.
+    std::uint32_t authored = 0;
+    std::uint64_t sum = 0, fnv = 1469598103934665603ull;
+    for (std::size_t k = 0; k < kMobKindCount; ++k) {
+        CHECK(kMobTable[k].killXp >= 1);
+        CHECK(xp_for_monster_kill(static_cast<MobKind>(k), 1) == kMobTable[k].killXp);
+        if (kMobTable[k].killXp != 10) ++authored;
+        for (int lv = 0; lv <= 12; ++lv) {
+            const std::uint32_t v = xp_for_monster_kill(static_cast<MobKind>(k),
+                                                        static_cast<std::uint8_t>(lv));
+            sum += v;
+            fnv = (fnv ^ v) * 1099511628211ull;
+        }
+    }
 
-    // NPC kills use the flat base of 10 on the same curve.
+    // Убийство человека — цена глагола `kill` (verbs.csv), та же кривая.
+    CHECK(xp_for_npc_kill(1) == kVerbXp[kVerbKill]);
     CHECK(xp_for_npc_kill(1) == 10);
     CHECK(xp_for_npc_kill(5) == 19);      // 10 * 1.88 = 18.8 -> 19
+    for (int lv = 0; lv <= 12; ++lv) {
+        const std::uint32_t v = xp_for_npc_kill(static_cast<std::uint8_t>(lv));
+        sum += v;
+        fnv = (fnv ^ v) * 1099511628211ull;
+    }
 
-    // Quest XP: round(20 * difficulty), difficulty arriving x10.
-    CHECK(xp_for_quest(10) == 20);        // difficulty 1.0
-    CHECK(xp_for_quest(25) == 50);        // difficulty 2.5
-    CHECK(xp_for_quest(0) == 0);
+    // Отпечаток всех цен на уровнях 0..12 — НЕ пин (цена — контент, автор
+    // правит её свободно), а число в логе: до О1 тот же проход по switch и
+    // литералу давал «сумма 403107, отпечаток 08bb6905910a281a».
+    std::fprintf(stderr, "[xp] цены данными: видов %zu (своя цена у %u), "
+                 "убийство человека %u; сумма %llu, отпечаток %016llx\n",
+                 kMobKindCount, authored, static_cast<unsigned>(kVerbXp[kVerbKill]),
+                 static_cast<unsigned long long>(sum),
+                 static_cast<unsigned long long>(fnv));
 }
 
 static void test_rpg_award_and_spend() {

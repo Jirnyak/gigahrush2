@@ -187,7 +187,7 @@ def main():
              u8(MobBehaviour::{beh}), u8(ProjType::{proj}),
              {samo}, static_cast<std::uint8_t>({floors}),
              u8(MobPackMode::{pack}), {pmin}, {pmax}, {pspread},
-             {massx10} }},"""
+             {xp}, {massx10} }},"""
             .format(
                 idx=i, rid=r["id"],
                 flags=" | ".join(flags) if flags else "0u",
@@ -220,7 +220,13 @@ def main():
                 # column in". Measured on this file: all 68 rows are authored, on a
                 # deliberate 12/40/85/220/400/900 kg ladder.
                 massx10=fixed(r.get("mass_g") or "", 1, "mass_g", i, 1,
-                              4294967295)))
+                              4294967295),
+                # ЦЕНА ОПЫТА за убийство вида (verbs-xp.md О1), база до кривой
+                # уровня. Нижняя граница 1, не 0 — ловушка timaert: колонка цены
+                # с нулями делает закон «опыт = цена» нулём, а пустая клетка
+                # неотличима от «никто не заполнил». Умолчание 10 эталона
+                # (`?? 10`) стоит в каждой строке явно.
+                xp=fixed(r.get("xp") or "", 1, "xp", i, 1, 65535)))
         names.append("    %s," % cpp_string(r["name_ru"]))
         # Latin console token: the CSV id lowercased. ASCII by construction (the
         # id column doubles as the enumerator map key), so a console can match it
