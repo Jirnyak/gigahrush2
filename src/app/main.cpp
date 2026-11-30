@@ -6905,9 +6905,11 @@ int main(int argc, char** argv) {
                             const game::SamosborPressure sp =
                                 game::samosbor_unsheltered_pressure(
                                     static_cast<game::SamosborVariant>(samosbor.variant));
+                            // Давит МИР (`kWorldActor`), не сам носитель:
+                            // самосбор — среда, у неё нет тела-автора.
                             const game::DamageResult dr_ = game::apply_damage(
                                 reg, pool, player, sp.hpDamage,
-                                game::DamageChannel::Kinetic, player);
+                                game::DamageChannel::Kinetic, game::kWorldActor);
                             samosborDamage =
                                 static_cast<std::int16_t>(samosborDamage + dr_.applied);
                             if (auto* rpg = reg.try_get<game::RpgStats>(player)) {

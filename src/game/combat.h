@@ -234,11 +234,22 @@ struct Armour {
 // without a second leak-prone guard anywhere else. The console toggles it.
 struct GodMode {};
 
+// МИР — АКТОР (владелец 2026-11-30: «убит миром, мир убил — проверенная
+// практика»; «удушение, газ, самосбор — это всё мир»). Актор без тела: у урона,
+// которому нет живого автора — падение, давление самосбора, истощение, яд еды,
+// — источник МИР, а не сама жертва и не «никто». Одно значение на всех
+// писателей, поэтому «убит миром» нельзя записать вторым способом: до этого
+// удар о мир писал источником саму жертву, и смерть от падения шла в шину
+// деянием «житель убил сам себя» — свидетели гнули на нём матрицу фракций.
+// Значение — сентинел `entt::null`: мир не занимает слота реестра, и прежние
+// писатели «без автора» (нужды, еда) уже писали ровно его.
+inline constexpr Entity kWorldActor{entt::null};
+
 // Set by apply_damage when a target's HP reaches zero. Nothing else may set it,
 // and it does not mean the entity is gone — only that it is scheduled to die at
-// the next finalize_deaths.
+// the next finalize_deaths. `killer` — тело-убийца или мир (`kWorldActor`).
 struct Dead {
-    Entity killer = entt::null;
+    Entity killer = kWorldActor;
     std::uint8_t channel = 0;
 };
 
@@ -787,9 +798,9 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
 // Дверь смерти одна (`finalize_deaths`), и у каждого мёртвого уже записано всё
 // нужное: `Dead::killer` и `Dead::channel`. Причина ВЫВОДИТСЯ из них, а не
 // докладывается убийцей:
-//   убийцы нет и канал — истощение  -> нужды ([game/needs.h] kAttritionChannel);
-//   убийца — сама жертва            -> удар о мир: падение, обломок, брошенный
-//                                      проп ([sim/impact] пишет source = жертва);
+//   убил мир, канал — истощение     -> нужды ([game/needs.h] kAttritionChannel);
+//   убил мир, любой другой канал    -> мир: падение и удар о мир ([game/impact]),
+//                                      давление самосбора, яд еды (`kWorldActor`);
 //   у убийцы строка монстра         -> монстр;
 //   убийца несёт камеру             -> человек;
 //   у убийцы тождество жителя       -> житель (вражда: кулак или её пуля);
@@ -799,7 +810,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
 // убитых в том же пакете `MobRef` и уничтожает носителя камеры, и убийца,
 // умерший в том же тике, внутри цикла потерял бы свой класс.
 enum class DeathCause : std::uint8_t {
-    Attrition = 0, Impact, Monster, Human, Resident, Unknown, Count
+    Attrition = 0, World, Monster, Human, Resident, Unknown, Count
 };
 inline constexpr std::size_t kDeathCauseCount =
     static_cast<std::size_t>(DeathCause::Count);
@@ -809,7 +820,7 @@ struct DeathCauseRow {
     const char* name;
 };
 inline constexpr DeathCauseRow kDeathCauseRows[] = {
-    {DeathCause::Attrition, "нужды"},   {DeathCause::Impact, "удар о мир"},
+    {DeathCause::Attrition, "нужды"},   {DeathCause::World, "мир"},
     {DeathCause::Monster, "монстр"},    {DeathCause::Human, "человек"},
     {DeathCause::Resident, "житель"},   {DeathCause::Unknown, "неизвестно"},
 };

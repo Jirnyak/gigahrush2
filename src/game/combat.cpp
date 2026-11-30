@@ -348,14 +348,13 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
 }
 
 DeathCause death_cause(const Registry& reg, Entity victim, const Dead& d) {
-    if (d.killer == entt::null)
-        // Истощение — канал «на единицу дальше последнего настоящего»
-        // (`kAttritionChannel@game/needs.h`); прочие смерти без убийцы
-        // причины не имеют.
+    if (d.killer == kWorldActor)
+        // Убил МИР. Истощение — его канал «на единицу дальше последнего
+        // настоящего» (`kAttritionChannel@game/needs.h`) и считается отдельно:
+        // смерть от нужд — главный прибор толпы.
         return d.channel == static_cast<std::uint8_t>(kDamageChannels)
                    ? DeathCause::Attrition
-                   : DeathCause::Unknown;
-    if (d.killer == victim) return DeathCause::Impact;
+                   : DeathCause::World;
     if (!reg.valid(d.killer)) return DeathCause::Unknown;
     if (reg.all_of<MobRef>(d.killer)) return DeathCause::Monster;
     if (reg.all_of<CameraTag>(d.killer)) return DeathCause::Human;

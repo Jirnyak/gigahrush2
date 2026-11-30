@@ -314,7 +314,7 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
 
         const DamageResult r = apply_damage(reg, pool, e,
                                             static_cast<std::int16_t>(whole),
-                                            kAttritionChannel, entt::null);
+                                            kAttritionChannel, kWorldActor);
         if (camera) {
             out.hpLost = r.applied;
             out.lethal = r.lethal;

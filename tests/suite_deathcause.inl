@@ -10,7 +10,8 @@
 //
 // ЧТО СУДИТСЯ: вывод причины из `Dead::killer` и `Dead::channel` по всем шести
 // строкам, раздельный счёт по классу жертвы и ПРЕД-ПРОХОД — убийца, умерший
-// в том же пакете, обязан сохранить свой класс.
+// в том же пакете, обязан сохранить свой класс. С 2026-11-30 — и МИР-АКТОР:
+// падение убивает от имени мира, а не жертвы (`test_deathcause_world_actor`).
 #include <cstddef>
 #include <cstdint>
 
@@ -19,6 +20,7 @@
 #include "game/combat.h"
 #include "game/embody.h"     // NpcRef
 #include "game/event_bus.h"
+#include "game/impact.h"     // impact_damage_step, kImpactFreeSpeed — удар о мир
 #include "game/mob_spawn.h"  // MobRef
 #include "game/mob_table.h"
 #include "game/needs.h"      // kAttritionChannel — канал истощения
@@ -72,15 +74,19 @@ static void test_deathcause_all() {
     const Entity vHuman = resident(vec3{26, 10, 10});
     const Entity vFeud = resident(vec3{28, 10, 10});
     const Entity vGone = resident(vec3{30, 10, 10});
-    const Entity vNoKiller = resident(vec3{32, 10, 10});
+    const Entity vSelf = resident(vec3{32, 10, 10});
 
     CHECK(death_cause(reg, vNeeds, Dead{entt::null, attrition}) ==
           DeathCause::Attrition);
-    // Убийцы нет, а канал НЕ истощение — причины нет: «без убийцы» не значит
-    // «нужды». Мутация: отвечать `Attrition` на любой пустой убийца.
-    CHECK(death_cause(reg, vNoKiller, Dead{entt::null, kinetic}) ==
-          DeathCause::Unknown);
-    CHECK(death_cause(reg, vFall, Dead{vFall, kinetic}) == DeathCause::Impact);
+    // МИР — АКТОР (2026-11-30): убил мир, канал не истощение — причина «мир»
+    // (падение, самосбор, яд еды), а не «нужды». Мутация: отвечать
+    // `Attrition` на любое убийство миром.
+    CHECK(death_cause(reg, vFall, Dead{kWorldActor, kinetic}) == DeathCause::World);
+    // Убил себя САМ (своя граната) — это не мир: причина по классу убийцы.
+    // До мира-актора «убийца = жертва» читалось как удар о мир, потому что
+    // удар писал источником саму жертву. Мутация: вернуть `killer == victim`
+    // -> мир.
+    CHECK(death_cause(reg, vSelf, Dead{vSelf, kinetic}) == DeathCause::Resident);
     CHECK(death_cause(reg, vMob, Dead{monster, kinetic}) == DeathCause::Monster);
     CHECK(death_cause(reg, vHuman, Dead{human, kinetic}) == DeathCause::Human);
     CHECK(death_cause(reg, vFeud, Dead{brawler, kinetic}) ==
@@ -104,7 +110,7 @@ static void test_deathcause_all() {
     // хвоста, значит монстр финализируется ПЕРВЫМ — ровно худший порядок.
     // Мутация: перенести счёт внутрь цикла.
     reg.emplace<Dead>(vNeeds, Dead{entt::null, attrition});
-    reg.emplace<Dead>(vFall, Dead{vFall, kinetic});
+    reg.emplace<Dead>(vFall, Dead{kWorldActor, kinetic});
     reg.emplace<Dead>(vMob, Dead{monster, kinetic});
     reg.emplace<Dead>(vFeud, Dead{brawler, kinetic});
     reg.emplace<Dead>(monster, Dead{human, kinetic});
@@ -115,7 +121,7 @@ static void test_deathcause_all() {
     CHECK(finalized == 5u);
     const auto at = [](DeathCause c) { return static_cast<std::size_t>(c); };
     CHECK(causes.resident[at(DeathCause::Attrition)] == 1u);
-    CHECK(causes.resident[at(DeathCause::Impact)] == 1u);
+    CHECK(causes.resident[at(DeathCause::World)] == 1u);
     CHECK(causes.resident[at(DeathCause::Monster)] == 1u);   // пред-проход
     CHECK(causes.resident[at(DeathCause::Resident)] == 1u);
     CHECK(causes.resident[at(DeathCause::Human)] == 0u);
@@ -130,4 +136,55 @@ static void test_deathcause_all() {
     CHECK(resTotal == 4u);   // сумма счёта равна числу финализированных
     // Без счётчика дверь работает как прежде — параметр необязателен.
     CHECK(finalize_deaths(reg, deathStack, pool, bus, 8u) == 0u);
+}
+
+// МИР — АКТОР НА ИГРОВОМ ПУТИ (владелец 2026-11-30: «убит миром, мир убил»).
+// Житель падает со скоростью, которая его убивает; `impact_damage_step` —
+// единственный писатель урона от удара — обязан назвать убийцей МИР. До этого
+// источником писалась сама жертва, и `finalize_deaths` публиковал деяние
+// «житель убил сам себя»: свидетели гнули на нём матрицу фракций, летопись
+// подшивала самоубийство. Мутация «источник удара = жертва» — красная здесь
+// дважды: убийца не мир, и деяние с актором-жертвой в шине есть.
+static void test_deathcause_world_actor() {
+    using namespace giga;
+    using namespace giga::game;
+    LevelStack stack;
+    stack.push_layer();
+    Registry reg;
+    NpcPool pool;
+    pool.init();
+    EventBus bus;
+    bus.init();
+
+    const NpcId id = pool.spawn();
+    pool.hp(id) = 10;
+    pool.max_hp(id) = 100;
+    const Entity body = reg.create();
+    reg.emplace<Transform>(body, Transform{vec3{10, 10, 10}, 0});
+    reg.emplace<NpcRef>(body, NpcRef{id});
+    reg.emplace<Mass>(body, Mass{70.0f});
+    // 70 кг на 6.5 + 4 м/с: 0.05 * 70 * 16 / 2 = 28 > 10 HP — смерть.
+    reg.emplace<Impact>(body, Impact{kImpactFreeSpeed + 4.0f});
+
+    CHECK(impact_damage_step(reg, pool, nullptr) == 1u);
+    CHECK(reg.all_of<Dead>(body));
+    const bool byWorld = reg.all_of<Dead>(body) &&
+                         reg.get<const Dead>(body).killer == kWorldActor;
+    CHECK(byWorld);
+
+    DeathCauses causes{};
+    CHECK(finalize_deaths(reg, stack, pool, bus, 1u, nullptr, &causes) == 1u);
+    CHECK(causes.resident[static_cast<std::size_t>(DeathCause::World)] == 1u);
+    std::uint32_t selfDeeds = 0;
+    for (std::size_t i = 0; i < bus.size(); ++i) {
+        const Event& ev = bus.events()[i];
+        if (ev.type == EventType::Deed &&
+            ev.a == static_cast<std::uint32_t>(entt::to_integral(body)))
+            ++selfDeeds;
+    }
+    CHECK(selfDeeds == 0u);
+    std::fprintf(stderr, "[мир] падение: убийца %s, причина «%s», деяний «убил сам "
+                 "себя» %u\n", byWorld ? "МИР" : "НЕ МИР",
+                 kDeathCauseRows[static_cast<std::size_t>(DeathCause::World)].name,
+                 selfDeeds);
 }

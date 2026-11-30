@@ -5724,6 +5724,7 @@ int main() {
     test_rebake_all();
     test_geomwriter_all();
     test_deathcause_all();
+    test_deathcause_world_actor();
     test_settle_all();
     test_kray_all();
     test_climb_all();

@@ -39,10 +39,11 @@ std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
                                      ? std::int16_t{32767}
                                      : static_cast<std::int16_t>(rawDmg);
         if (dmg <= 0) continue;
-        // Source = the entity itself: gravity has no body to blame, and the
-        // death event still names a killer id the log can print.
-        apply_damage(reg, pool, e, dmg, DamageChannel::Kinetic, e, nullptr,
-                     particles);
+        // Источник — МИР (`kWorldActor`): у гравитации нет тела, которому
+        // вменить удар. До 2026-11-30 источником писалась сама жертва, и смерть
+        // от падения уходила в шину деянием «убил сам себя».
+        apply_damage(reg, pool, e, dmg, DamageChannel::Kinetic, kWorldActor,
+                     nullptr, particles);
         ++hurt;
     }
     return hurt;

@@ -384,7 +384,7 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
         }
         if (price.hpCost > 0)
             apply_damage(ctx.reg, ctx.pool, e, price.hpCost, kAttritionChannel,
-                         entt::null);
+                         kWorldActor);
         if (ctx.bus != nullptr)
             ctx.bus->publish(EventType::ItemTransferred, id, kInvalidNpc, item,
                              ctx.tick);
