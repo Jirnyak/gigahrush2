@@ -10,11 +10,12 @@
 layout (local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
 // Per-instance attributes (matches PropInstance in src/render/prop_mesh.h,
-// 48 B = three std430 vec4s — keep the two layouts in LOCKSTEP or every copied
+// 64 B = four std430 vec4s — keep the two layouts in LOCKSTEP or every copied
 // instance shears).
 struct PropInstance {
     vec3  origin;      // World position / centre (12 B)
-    float yaw;         // Rotation angle in radians (4 B)
+    float pad0;        // keeps rot on its own vec4 (4 B)
+    vec4  rot;         // Orientation quaternion xyzw (16 B)
     vec3  color;       // RGB albedo multiplier (12 B)
     uint  packedFlags; // matId(8), emissive(8), flags(8), animPhase(8) (4 B)
     vec4  scaleAndPad; // xyz = per-axis local scale, w = pad (16 B)
@@ -52,6 +53,11 @@ layout(std430, binding = 1) writeonly buffer OutputInstances {
 layout(std430, binding = 2) buffer IndirectCommand {
     VkDrawIndexedIndirectCommand cmd;
 } outCmd;
+
+vec3 quat_rotate(vec4 q, vec3 v) {
+    vec3 t = 2.0 * cross(q.xyz, v);
+    return v + q.w * t + cross(q.xyz, t);
+}
 
 void main() {
     uint gID = gl_GlobalInvocationID.x;
@@ -108,14 +114,15 @@ void main() {
     // span +-0.5 around the origin and the instance scales them, so the true
     // half-extent IS scale/2: a pipe leg stretched to 40 m must not be culled
     // by a 1 m shape box the moment its centre leaves the frustum (measured:
-    // every long leg vanished). Small margin covers yaw rotation slop.
+    // every long leg vanished). The world AABB of the ROTATED box is exact:
+    // half-extent = sum over the box's own axes of |axis| * half (the old
+    // max(x, y) yaw hedge undershot a square footprint at 45 degrees).
     vec3 center = worldPos;
-    vec3 extents = abs(inst.scaleAndPad.xyz) * 0.5 + vec3(0.1);
-    // Yaw spins around the Z axis (Z-up), so the X/Y footprint can swap — take
-    // the max of the pair and the box stays conservative at any angle.
-    float yawSafe = max(extents.x, extents.y);
-    extents.x = yawSafe;
-    extents.y = yawSafe;
+    vec3 he = abs(inst.scaleAndPad.xyz) * 0.5;
+    vec3 extents = abs(quat_rotate(inst.rot, vec3(1.0, 0.0, 0.0))) * he.x
+                 + abs(quat_rotate(inst.rot, vec3(0.0, 1.0, 0.0))) * he.y
+                 + abs(quat_rotate(inst.rot, vec3(0.0, 0.0, 1.0))) * he.z
+                 + vec3(0.1);
 
     bool visible = true;
     for (int i = 0; i < 6; ++i) {

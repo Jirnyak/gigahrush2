@@ -290,8 +290,7 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
     // и меш кватернионом, поэтому half честно остаётся в авторском фрейме.
     {
         RigidBody& rb = reg.get<RigidBody>(prop);
-        rb.q = quat{0.0f, 0.0f, std::sin(meshYaw * 0.5f),
-                    std::cos(meshYaw * 0.5f)};
+        rb.q = quat_about_z(meshYaw);
         // КУВЫРОК ВЫВЕДЕН, НЕ НАЗНАЧЕН (S11; прежний w.z = 1.0 рад/с был
         // константой из ниоткуда и крутил даже лежащий restore-проп).
         // Скорость v приложена в точке крепления с рычагом arm от центра:

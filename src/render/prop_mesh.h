@@ -28,25 +28,33 @@ struct PropVertex {
 };
 
 // Per-instance data, uploaded via a per-instance vertex binding.
-// Layout must match prop.vert locations 2-5.
+// Layout must match prop.vert locations 2-9 and the PropInstance mirror in
+// cull.comp (FOUR std430 vec4s).
+//
+// ORIENTATION IS A QUATERNION (markoaudit/plans/bodies.md, «Одна система
+// мешей», 2026-11-30): a body part tumbles in three axes, and one mesh-instance
+// system for props and bodies needs the full rotation. Producers that only know
+// a yaw write `quat_about_z(yaw)`; the sim-side orientation of PropMesh is still
+// one yaw (prop_wall_yaw's honesty boundary) until step 1b.
 struct PropInstance {
     vec3    origin;    // world-space CENTRE of the unit mesh
-    float   yaw;       // rotation around local Y, radians
+    float   pad0_ = 0.0f; // keeps `rot` on its own std430 vec4
+    quat    rot;       // orientation, applied after `scale` (identity = authored axes)
     vec3    color;     // display-referred RGB (cube.frag gamma-expands it)
     uint8_t matId;     // material id (0-30), same encoding as CubeInstance
     uint8_t emissive;  // 0-255 -> 0.0-2.0 emissive multiplier (crystals/lamps)
     uint8_t flags;     // bit0=flipX, bit1=damaged(tint darker), bit2=glow pulse
     uint8_t animPhase; // 0-255 mapped 0-2pi: valve spin, lamp flicker phase
-    // Per-axis local scale applied before yaw. Unit meshes span +-0.5, so a
+    // Per-axis local scale applied before `rot`. Unit meshes span +-0.5, so a
     // pipe leg is CylinderX scaled (lengthM, diamM, diamM) — one instance per
     // straight run, however long ([game/antourage]).
     vec3    scale{1.0f, 1.0f, 1.0f};
-    // Pads the struct to 48 B = THREE std430 vec4s. cull.comp mirrors this
-    // layout as {vec4, vec4, vec4} — an unpadded 44 would shear every instance
-    // the compute pass copies (measured: full-screen flickering junk).
+    // Pads the struct to 64 B = FOUR std430 vec4s. cull.comp mirrors this
+    // layout vec4 for vec4 — an unpadded struct would shear every instance the
+    // compute pass copies (measured at 44 B: full-screen flickering junk).
     float   pad_ = 0.0f;
 };
-static_assert(sizeof(PropInstance) == 48, "PropInstance size mismatch");
+static_assert(sizeof(PropInstance) == 64, "PropInstance size mismatch");
 
 // ──────────────────────────── mesh container ──────────────────────────────────
 

@@ -2,19 +2,19 @@
 // prop.vert — per-instance vertex stage for arbitrary prop meshes.
 //
 // Binding 0 (per-vertex):   PropVertex   — local pos + normal
-// Binding 1 (per-instance): PropInstance — world origin, yaw, color,
-//                            matId, emissive, flags, animPhase
+// Binding 1 (per-instance): PropInstance — world origin, orientation quat,
+//                            color, matId, emissive, flags, animPhase, scale
 
 layout(location = 0) in vec3  inPos;       // per-vertex, prop-local space
 layout(location = 1) in vec3  inNormal;    // per-vertex, prop-local space
 layout(location = 2) in vec3  inOrigin;    // per-instance world base
-layout(location = 3) in float inYaw;       // per-instance Y rotation (radians)
+layout(location = 3) in vec4  inRot;       // per-instance orientation quat xyzw
 layout(location = 4) in vec3  inColor;     // per-instance base colour
 layout(location = 5) in uint  inMat;       // per-instance material id (0-30)
 layout(location = 6) in uint  inEmissive;  // per-instance emissive byte (0-255)
 layout(location = 7) in uint  inFlags;     // per-instance flags bitfield
 layout(location = 8) in float inAnimPhase; // per-instance anim phase (R8_UNORM -> 0.0..1.0)
-layout(location = 9) in vec3  inScale;     // per-instance local scale (before yaw)
+layout(location = 9) in vec3  inScale;     // per-instance local scale (before inRot)
 
 // Shared push-constant block — must match cube.vert / body.vert EXACTLY.
 layout(push_constant) uniform Push {
@@ -39,20 +39,20 @@ vec3 nearest_image(vec3 absPos, vec3 cam, float p) {
     return cam + d - p * floor(d / p + 0.5);
 }
 
-void main() {
-    // Z-axis yaw (the world is Z-up — the old Y-axis form was a Y-up legacy
-    // and spun wall panels through the VERTICAL plane).
-    float c = cos(inYaw);
-    float s = sin(inYaw);
-    mat3 rot = mat3(
-         c,   s,   0.0,
-        -s,   c,   0.0,
-         0.0, 0.0, 1.0
-    );
+// Rotate v by unit quaternion q — the GLSL mirror of core/math.h quat_rotate
+// (body.vert carries the same four lines).
+vec3 quat_rotate(vec4 q, vec3 v) {
+    vec3 t = 2.0 * cross(q.xyz, v);
+    return v + q.w * t + cross(q.xyz, t);
+}
 
-    vec3 localPos    = rot * (inPos * inScale);
+void main() {
+    // Full orientation (quaternion): a prop that only has a yaw arrives as a
+    // rotation about +Z (quat_about_z on the CPU), so its pixels are those of
+    // the old Z-yaw matrix.
+    vec3 localPos    = quat_rotate(inRot, inPos * inScale);
     // Non-uniform scale bends normals by the INVERSE scale (then renormalise).
-    vec3 localNormal = rot * normalize(inNormal / max(inScale, vec3(1e-4)));
+    vec3 localNormal = quat_rotate(inRot, normalize(inNormal / max(inScale, vec3(1e-4))));
 
     // Wrap the INSTANCE ORIGIN once and keep the mesh rigid around it. The
     // old per-vertex wrap tore any mesh longer than ~2 m near the half-period:

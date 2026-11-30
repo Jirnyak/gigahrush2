@@ -72,6 +72,13 @@ inline vec3 quat_rotate(quat q, vec3 v) {
     return v + t * q.w + cross(u, t);
 }
 
+// Rotation by `a` radians about world +Z — the yaw every prop seeder writes
+// today. ONE formula for the drawn instance and the detached rigid body, so the
+// mesh and the solver can never disagree on the sign or half-angle of a yaw.
+inline quat quat_about_z(float a) {
+    return {0.0f, 0.0f, std::sin(0.5f * a), std::cos(0.5f * a)};
+}
+
 // Orientation whose body axes x/y/z land on the given world axes — the
 // columns of a rotation matrix. The caller owns orthonormality (a frame built
 // from gravity "up" and a facing projected onto its tangent plane); the

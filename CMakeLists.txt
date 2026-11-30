@@ -1099,7 +1099,12 @@ if(GIGA_BUILD_TESTS)
         #   19 атомов d²≤2 сняты, ни одного за порогом спада). Мутации: без
         #   порога, доля 1/9, `<=` вместо `<`, ролл силой удара вместо силы
         #   атома — все четыре красные.
-        PASS_REGULAR_EXPRESSION "16207/16207 checks passed"
+        # 16207 + 3 = 16210 на 2026-11-30 (экземпляр пропа несёт кватернион —
+        #   шаг 1а «одной системы мешей», markoaudit/plans/bodies.md):
+        #   `test_prop_instance_layout` +3 — `quat_about_z` поворачивает (1,0,0)
+        #   в (cos, sin, 0), то есть равен прежней матрице yaw prop.vert.
+        #   Мутация: знак полуугла — красная.
+        PASS_REGULAR_EXPRESSION "16210/16210 checks passed"
     ) # The deliberately-red audit findings get their own target and their own exit code.
     # They used to be #included into game_test, which meant game_test returned 1 while
     # any finding stood — so ctest reported one bit, "game_test failed", identically

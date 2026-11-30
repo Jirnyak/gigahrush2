@@ -39,8 +39,8 @@ namespace giga::gpu {
 // root caps): kRootProps = 2^17. Derivation: the buffer must hold the whole
 // floor's static skin (падик measures ~13k meshes + antourage), headroom to
 // the owner's "на всё по 100к" round-up; buffer size follows from the cap,
-// not the other way around: 131072 × sizeof(PropInstance)=48 B = 6 MiB per
-// frame-in-flight copy (src + culled ⇒ 4 × 6 MiB total at 2 frames).
+// not the other way around: 131072 × sizeof(PropInstance)=64 B = 8 MiB per
+// frame copy (src + culled ⇒ 4 × 8 MiB at 2 frames; 48→64 B: yaw→quat 11-30).
 // Visibility is GpuCullPass's job; overflowing this cap is reported out loud
 // (the light-grid overflowDropped_ pattern), never silently.
 static constexpr uint32_t kRootPropInstances = 1u << 17; // 131072

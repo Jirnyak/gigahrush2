@@ -67,13 +67,13 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
     }
 
     // ONE shared instance buffer per frame (src + culled), sized by the root
-    // cap: kRootPropInstances × 48 B = 6 MiB each. Shapes live as ranges cut
+    // cap: kRootPropInstances × 64 B = 8 MiB each. Shapes live as ranges cut
     // by upload_instances(); range starts must be legal SSBO bind offsets, so
     // derive the alignment (in instances) from the device limit.
     {
         const VkDeviceSize minAlign =
             dev_->props.limits.minStorageBufferOffsetAlignment;
-        const VkDeviceSize stride = sizeof(PropInstance); // 48
+        const VkDeviceSize stride = sizeof(PropInstance); // 64
         VkDeviceSize alignBytes = stride;
         while (alignBytes % (minAlign > 0 ? minAlign : 1) != 0)
             alignBytes += stride; // lcm(stride, minAlign) by walking multiples
@@ -165,7 +165,7 @@ bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
     //  loc 0 = inPos      (binding 0, PropVertex::pos)
     //  loc 1 = inNormal   (binding 0, PropVertex::normal)
     //  loc 2 = inOrigin   (binding 1, PropInstance::origin)
-    //  loc 3 = inYaw      (binding 1, PropInstance::yaw)
+    //  loc 3 = inRot      (binding 1, PropInstance::rot, quaternion xyzw)
     //  loc 4 = inColor    (binding 1, PropInstance::color)
     //  loc 5 = inMat      (binding 1, PropInstance::matId     as R8_UINT)
     //  loc 6 = inEmissive (binding 1, PropInstance::emissive  as R8_UINT)
@@ -175,7 +175,7 @@ bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
     attrs[0] = {0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropVertex,   pos)};
     attrs[1] = {1, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropVertex,   normal)};
     attrs[2] = {2, 1, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropInstance, origin)};
-    attrs[3] = {3, 1, VK_FORMAT_R32_SFLOAT,        offsetof(PropInstance, yaw)};
+    attrs[3] = {3, 1, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(PropInstance, rot)};
     attrs[4] = {4, 1, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropInstance, color)};
     attrs[5] = {5, 1, VK_FORMAT_R8_UINT,           offsetof(PropInstance, matId)};
     attrs[6] = {6, 1, VK_FORMAT_R8_UINT,           offsetof(PropInstance, emissive)};

@@ -1915,7 +1915,7 @@ static void emit_prop_instances(
         for (const game::DetachedPiece& d : *falling) {
             gpu::PropInstance pi{};
             pi.origin = d.pos;
-            pi.yaw = d.yaw;
+            pi.rot = quat_about_z(d.yaw);
             pi.scale = d.scale;
             pi.matId = d.matId;
             pi.color = kMaterial[d.matId < kMatCount ? d.matId : 0];
@@ -1945,7 +1945,7 @@ static void merge_ecs_prop_meshes(const Registry& reg, LayerId layer,
         if (m.shape >= static_cast<std::uint8_t>(gpu::kPropShapeCount)) continue;
         gpu::PropInstance pi{};
         pi.origin    = m.origin;
-        pi.yaw       = m.yaw;
+        pi.rot       = quat_about_z(m.yaw);
         pi.color     = m.color;
         pi.scale     = m.scale;
         pi.matId     = m.matId;
@@ -1977,7 +1977,7 @@ static void merge_ecs_prop_meshes(const Registry& reg, LayerId layer,
         }
         gpu::PropInstance pi{};
         pi.origin = it.pos;
-        pi.yaw = it.yaw;
+        pi.rot = quat_about_z(it.yaw);
         pi.scale = it.scale;
         pi.matId = it.matId;
         pi.emissive = antourageDebug ? 220 : it.emissive;
