@@ -11,13 +11,25 @@ Conventions (Blender side; glTF export turns them into +Y up / +Z forward):
     node translation in the .glb is that joint position, mesh vertices are joint-local;
   * weapons: origin = grip (the hand socket), barrel along -Y, up +Z; empties
     `muzzle` (and `grip2` for two-handed) are child nodes;
-  * one texture atlas per model, nearest filtering, 5-bit colour + 4x4 Bayer dither.
+  * nearest filtering, 5-bit colour + 4x4 Bayer dither; weapons: one atlas per model.
 
 Geometry is rings (lofts) and side profiles (extrusions); the texture is painted by
 evaluating paint functions at the 3D surface point of every texel, then baked into a
 shelf-packed atlas -- so the layout can change without repainting anything.
+
+Crowd variety (CANON S28.8, owner 2026-11-30): a person = silhouette (body meshes) + one
+head mesh + an OUTFIT layer (body UV layout) + a HAIR layer (that head's layout) + face
+STAMPS + a per-person PALETTE + proportions. Nothing is generated per person in the game:
+the look is a pure function of the alife record, the shader recolours and stamps. Output
+per silhouette dir: <seg>.glb (body), <head>.glb (node 'head'), <sil>.glb + .blend (the
+default look), body_<outfit>_{atlas,mask}.png, <head>_<hair>_{atlas,mask}.png; shared:
+faces/face_stamps_{atlas,mask}.png + face_stamps.csv, looks.csv (every layer with its
+authored slot colours). Mask: R = palette slot * 16 (SLOTS); stamp mask G = coverage.
+Previews (regenerated, not committed) include a 64-person crowd and the clone count;
+`-- <out> nopreviews` skips them.
 """
 import bpy
+import colorsys
 import math
 import os
 import sys
@@ -285,9 +297,26 @@ def pack(charts, W, H, dmax):
     raise RuntimeError('atlas pack failed')
 
 
+def quantize(img):
+    """5-bit colour with the 4x4 Bayer dither -- the one PS1 look of every atlas."""
+    H, W = img.shape[:2]
+    d = BAYER[np.arange(H)[:, None] % 4, np.arange(W)[None, :] % 4][..., None]
+    return np.clip(np.round((img + d / 31.0) * 31.0) / 31.0, 0, 1)
+
+
+class Layer:
+    """One painted atlas: colour, palette slot per texel, and (for compositing the
+    face in the previews) the 3D body point each texel was painted at."""
+    def __init__(self, img, slot, pmap, valid, W, H):
+        self.img, self.slot, self.pmap, self.valid, self.W, self.H = img, slot, pmap, valid, W, H
+
+
 def paint(charts, W, H, painter, seed):
     img = np.zeros((H, W, 3))
     img[:] = C(16, 16, 16)
+    slot = np.zeros((H, W), np.uint8)
+    pmap = np.zeros((H, W, 3))
+    valid = np.zeros((H, W), bool)
     noise = np.random.default_rng(seed).random((H, W))
     for c in charts:
         x0, y0, w, h = c.rect
@@ -298,18 +327,53 @@ def paint(charts, W, H, painter, seed):
         P = c.sampler(lu, lv)
         part, rest = c.tag.split('/')
         piece, kind = rest.split('.')
-        col = painter(part, piece, kind, c.mat, P, lu, lv, noise[YY, XX], c)
-        img[YY, XX] = np.clip(col, 0, 1)
-    d = BAYER[np.arange(H)[:, None] % 4, np.arange(W)[None, :] % 4][..., None]
-    return np.clip(np.round((img + d / 31.0) * 31.0) / 31.0, 0, 1)
+        res = painter(part, piece, kind, c.mat, P, lu, lv, noise[YY, XX], c)
+        if isinstance(res, Canvas):
+            img[YY, XX] = np.clip(res.c, 0, 1)
+            slot[YY, XX] = res.s
+        else:
+            img[YY, XX] = np.clip(res, 0, 1)
+        pmap[YY, XX] = P
+        valid[YY, XX] = True
+    return Layer(quantize(img), slot, pmap, valid, W, H)
+
+
+# Palette slots (CANON S28.8, owner 2026-11-30: free hue per person inside the faction
+# gamut). Slot 0 keeps the painted colour; every other slot is recoloured per person:
+#     rgb = pal[slot] * luma(atlas) / luma(def[slot])
+# where def[slot] is the layer's authored base colour (DEFS, written to looks.csv). The
+# painted folds, grain and stains survive as luminance; the hue is the person's.
+SLOTS = ('fixed', 'skin', 'hair', 'top', 'bottom', 'shoes', 'accent', 'eyes', 'headwear')
+SL = {k: i for i, k in enumerate(SLOTS)}
+LUMA = np.array([0.299, 0.587, 0.114])
+
+
+def recolour(rgb, slot, defs, pal):
+    """The shader's recolour, written once here so previews show what the game will."""
+    out = rgb.copy()
+    k = slot > 0
+    ratio = (rgb[k] @ LUMA) / np.maximum(defs[slot[k]] @ LUMA, 1e-3)
+    out[k] = np.clip(pal[slot[k]] * ratio[:, None], 0, 1)
+    return out
+
+
+def def_table(d):
+    t = np.zeros((len(SLOTS), 3))
+    for k, v in d.items():
+        t[SL[k]] = v
+    return t
 
 
 class Canvas:
-    def __init__(self, n, base):
+    def __init__(self, n, base, slot='fixed', covered=True):
         self.c = np.tile(np.asarray(base, float), (n, 1))
+        self.s = np.full(n, SL[slot], np.uint8)
+        self.a = np.full(n, covered, bool)
 
-    def put(self, mask, col):
+    def put(self, mask, col, slot='fixed'):
         self.c[mask] = col
+        self.s[mask] = SL[slot]
+        self.a[mask] = True
 
     def mul(self, mask, f):
         self.c[mask] = self.c[mask] * f
@@ -379,7 +443,7 @@ def build_object(m, coll, mat, W, H, at_origin):
 def realize(meshes, model, W, H, dmax, painter, seed, outdir, at_origin=False):
     charts = [c for m in meshes for c in m.charts]
     d = pack(charts, W, H, dmax)
-    img = paint(charts, W, H, painter, seed)
+    img = paint(charts, W, H, painter, seed).img
     im = make_image(f'{model}_atlas', img, os.path.join(outdir, f'{model}_atlas.png'))
     mat = make_material(model, im)
     coll = bpy.data.collections.new(model)
@@ -406,8 +470,9 @@ def export_glb(objs, path):
         export_animations=False, export_skins=False, export_morph=False)
 
 
-def save_blend(path, im):
-    im.pack()
+def save_blend(path, ims):
+    for im in ims:
+        im.pack()
     bpy.context.preferences.filepaths.save_version = 0     # no .blend1 backups
     bpy.ops.wm.save_as_mainfile(filepath=path, check_existing=False)
 
@@ -416,26 +481,30 @@ def save_blend(path, im):
 J = dict(pelvis=(0, 0, 0.90), torso=(0, 0, 0.99), head=(0, 0, 1.49),
          arm_l=(0.26, 0, 1.45), arm_r=(-0.26, 0, 1.45),
          leg_l=(0.09, 0, 0.81), leg_r=(-0.09, 0, 0.81))
-PART_ORDER = ['pelvis', 'torso', 'head', 'arm_l', 'arm_r', 'leg_l', 'leg_r']
-HEAD_DENS = 1.8     # faces get ~1.8x the texel density of the body
+BODY_ORDER = ['pelvis', 'torso', 'arm_l', 'arm_r', 'leg_l', 'leg_r']
 
 
 def limb_rings(rows, cx, s):
     return [ring(z, hw, hd, cx + s * dcx, cy) for (z, hw, hd, dcx, cy) in rows]
 
 
-def build_resident(spec):
+def build_head(spec):
+    """The head is its own UV layout: it carries HAIR layers and the face stamps, the
+    body layout carries OUTFITS -- one person = outfit layer + hair layer + stamps."""
+    m = Mesh('head', J['head'])
+    loft(m, [ring(*r) for r in spec['head']], 8, 0.75, 'head', dome=(0.0, spec['head_dome']))
+    extrude(m, spec['nose'], -spec['nose_w'], spec['nose_w'], 'nose')
+    if spec.get('bun'):
+        loft(m, [ring(z, hw, hd, 0, cy) for (z, hw, hd, cy) in spec['bun']], 6, 0.8,
+             'bun', dome=(0.004, 0.008))
+    return m
+
+
+def build_body(spec):
     out = []
-    for name in PART_ORDER:
+    for name in BODY_ORDER:
         m = Mesh(name, J[name])
-        if name == 'head':
-            loft(m, [ring(*r) for r in spec['head']], 8, 0.75, 'head', HEAD_DENS,
-                 dome=(0.0, spec['head_dome']))
-            extrude(m, spec['nose'], -spec['nose_w'], spec['nose_w'], 'nose', HEAD_DENS)
-            if spec.get('bun'):
-                loft(m, [ring(z, hw, hd, 0, cy) for (z, hw, hd, cy) in spec['bun']], 6, 0.8,
-                     'bun', HEAD_DENS, dome=(0.004, 0.008))
-        elif name == 'torso':
+        if name == 'torso':
             loft(m, spec['torso'], 8, spec['torso_e'], 'torso', dome=(0.0, spec['torso_dome']))
         elif name == 'pelvis':
             loft(m, spec['pelvis'], 8, spec['pelvis_e'], 'pelvis')
@@ -504,49 +573,44 @@ SPEC_F = dict(
 )
 
 
-# ------------------------------------------------------------------ painters
-def face_frame(P):
-    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
-    return X, Y, Z, np.abs(X) - 0.034, Z - 1.637
+# ------------------------------------------------------------------ painters: looks
+# A LOOK is a painter over a fixed UV layout. The body layout (pelvis, torso, arms, legs)
+# carries OUTFITS; every head mesh has its own layout that carries HAIR (skin, hair,
+# ears, nose -- the face is BARE: eyes, brows, mouth, beard, glasses and marks are
+# stamps, see FACE below). A new outfit is a new painter in the same layout, not a new
+# mesh. Every texel is tagged with a palette slot; DEFS[look] is the authored base
+# colour of each slot -- the divisor of the recolour, written to looks.csv.
+SKIN_M, HAIR_M = C(198, 150, 120), C(60, 50, 42)
+SKIN_F, HAIR_F = C(214, 170, 146), C(128, 58, 36)
+DEFS = {}
 
 
-def paint_resident_m(part, piece, kind, mat, P, lu, lv, n, ch):
+def hands(cv, Y, Z, skin):
+    hand = Z < 0.936
+    cv.put(hand, skin * np.array([0.96, 0.88, 0.90]), 'skin')
+    cv.mul((Z > 0.928) & (Z < 0.936), 0.85)
+    cv.mul(hand & (Z < 0.866) & (np.min(np.abs(Y[:, None] - np.array([-.02, 0, .02])), 1) < 0.0025),
+           0.72)
+    return hand
+
+
+def side_u(kind, lu, ch, fallback):
+    """Metres around a loft (the 'side' chart), else a planar coordinate."""
+    return lu * ch.w_m if kind == 'side' else fallback
+
+
+# ---- men's outfits
+DEFS['m_tank'] = dict(skin=SKIN_M, hair=HAIR_M, top=C(214, 208, 188), bottom=C(44, 54, 96),
+                      shoes=C(112, 46, 38), accent=C(170, 176, 196))
+
+
+def m_tank(part, piece, kind, mat, P, lu, lv, n, ch):
+    """Vest + tracksuit bottoms with a side stripe + slippers (the first resident)."""
+    D = DEFS['m_tank']
     X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
     N = len(X)
-    SKIN, HAIR = C(198, 150, 120), C(60, 50, 42)
-    TANK, PANTS, STRIPE = C(214, 208, 188), C(44, 54, 96), C(170, 176, 196)
-    cv = Canvas(N, SKIN)
-    if part == 'head':
-        X, Y, Z, dx, dz = face_frame(P)
-        hairline = 1.700 + 0.012 * np.clip(np.abs(X) / 0.06, 0, 1)
-        back = 1.672 - 0.10 * np.clip((Y + 0.03) / 0.10, 0, 1)
-        hair = ((Y < -0.03) & (Z > hairline)) | ((Y >= -0.03) & (Z > back))
-        hair |= (np.abs(X) > 0.075) & (Y > -0.035) & (Y < -0.005) & (Z > 1.612)
-        if kind == 'top':
-            hair &= ~((X ** 2 + (Y - 0.012) ** 2) < 0.034 ** 2)          # bald spot
-        cv.put(hair, HAIR)
-        cv.mix(hair & (vnoise(P, 260, 4) > 0.62), C(110, 105, 100), 0.6)  # grey
-        f = (Y < -0.05) & (piece == 'head')
-        cv.mul(f & (np.abs(dx) < 0.011) & (dz < -0.006) & (dz > -0.011), 0.82)  # bags
-        cv.put(f & (np.abs(dx) < 0.011) & (np.abs(dz) < 0.0045), C(212, 206, 190))
-        cv.put(f & (np.abs(dx) < 0.0045) & (np.abs(dz) < 0.0045), C(38, 30, 28))
-        bz = 0.010 - dx * 0.3
-        cv.put(f & (np.abs(dx) < 0.017) & (dz > bz) & (dz < bz + 0.008), HAIR)
-        ears = (np.abs(X) > 0.080) & (Y > -0.015) & (Y < 0.022) & (Z > 1.598) & (Z < 1.646)
-        cv.mul(ears & ~hair, 0.86)
-        cv.mul(ears & ~hair & (np.abs(Y - 0.004) < 0.008) & (np.abs(Z - 1.622) < 0.012), 0.8)
-        must = f & (np.abs(X) < 0.031) & (Z < 1.589) & \
-            (Z > 1.575 - 0.009 * np.clip((np.abs(X) - 0.017) / 0.014, 0, 1))
-        mouth = f & (np.abs(X) < 0.017) & (Z > 1.562) & (Z < 1.568) & ~must
-        cv.put(must, C(66, 52, 42))
-        cv.put(mouth, C(118, 64, 58))
-        stub = (Y < 0.01) & (Z < 1.592) & (Z > 1.536) & ~must & ~mouth & (n > 0.5)
-        cv.mul(stub, 0.80)
-        cv.mul(Z < 1.536, 0.86)
-        if piece == 'nose':
-            cv.mul(Z < 1.597, 0.75)
-        cv.grain(n, 0.08)
-    elif part == 'torso':
+    cv = Canvas(N, D['skin'], 'skin')
+    if part == 'torso':
         front = Y < 0
         tank = Z < np.where(front, 1.335, 1.385)
         straps = (np.abs(np.abs(X) - 0.098) < 0.022) & (Z > 1.28)
@@ -554,45 +618,41 @@ def paint_resident_m(part, piece, kind, mat, P, lu, lv, n, ch):
         tank = (tank | straps) & ~armhole
         if kind == 'bot':
             tank[:] = True
-        cv.put(tank, TANK)
+        cv.put(tank, D['top'], 'top')
         if kind == 'side':
             cv.mul(tank & (np.floor(lu * ch.rect[2]).astype(int) % 2 == 0), 0.94)
         cv.mix(tank & (vnoise(P, 16, 3) > 0.63), C(186, 170, 124), 0.55)
         cv.mix(tank & (np.abs(X) > 0.125) & (Z > 1.15) & (Z < 1.235), C(180, 168, 120), 0.5)
-        cv.mix(front & ~tank & (Z > 1.34) & (np.abs(X) < 0.06) & (n > 0.84), C(80, 64, 52), 0.6)
+        cv.put(front & ~tank & (Z > 1.34) & (np.abs(X) < 0.06) & (n > 0.88), D['hair'] * 1.5, 'hair')
         cv.grain(n, 0.08)
     elif part == 'pelvis':
-        cv.put(np.ones(N, bool), PANTS)
+        cv.put(np.ones(N, bool), D['bottom'], 'bottom')
         band = Z > 0.952
         cv.mul(band, 1.15)
         cv.mul(band & (np.floor(Z * 420).astype(int) % 2 == 0), 0.93)
         cv.put((Y < -0.05) & (np.abs(X) < 0.014) & (Z > 0.925) & (Z < 0.968) &
                ((np.abs(X) < 0.004) | (Z > 0.957)), C(205, 205, 200))
-        cv.put((np.abs(Y) < 0.012) & (np.abs(X) > 0.12) & ~band, STRIPE)
+        cv.put((np.abs(Y) < 0.012) & (np.abs(X) > 0.12) & ~band, D['accent'], 'accent')
         cv.mul((Y < 0) & (np.abs(X) < 0.004) & (Z < 0.95), 0.75)
         cv.grain(n, 0.12)
     elif part.startswith('leg'):
         if piece == 'slipper':
-            cv.put(np.ones(N, bool), C(112, 46, 38))
+            cv.put(np.ones(N, bool), D['shoes'], 'shoes')
             cv.put(Z < 0.013, C(40, 32, 28))
             cv.mul((Z > 0.05) & (n > 0.6), 1.12)
             cv.grain(n, 0.10)
         else:
-            cv.put(np.ones(N, bool), PANTS)
+            cv.put(np.ones(N, bool), D['bottom'], 'bottom')
             outer_u = 0.75 if part.endswith('_l') else 0.25
             if kind == 'side':
-                cv.put(np.abs(lu - outer_u) < 0.03, STRIPE)
+                cv.put(np.abs(lu - outer_u) < 0.03, D['accent'], 'accent')
                 cv.mul((np.abs(lu - 0.5) < 0.14) & (Z > 0.40) & (Z < 0.53), 1.25)
             cv.mul(Z < 0.125, 0.78)
             cv.put(Z < 0.100, C(112, 106, 98))
             cv.grain(n, 0.12)
     elif part.startswith('arm'):
-        cv.put((Z > 0.95) & (Z < 1.16) & (n > 0.80), C(150, 110, 88))
-        hand = Z < 0.936
-        cv.put(hand, C(190, 132, 108))
-        cv.mul((Z > 0.928) & (Z < 0.936), 0.85)
-        cv.mul(hand & (Z < 0.866) & (np.min(np.abs(Y[:, None] - np.array([-.02, 0, .02])), 1) < 0.0025),
-               0.72)
+        cv.put((Z > 0.95) & (Z < 1.16) & (n > 0.80), D['skin'] * 0.76, 'skin')
+        hands(cv, Y, Z, D['skin'])
         if part == 'arm_r' and kind == 'side':
             a = (lu - 0.25) * ch.w_m
             b = Z - 1.02
@@ -601,11 +661,138 @@ def paint_resident_m(part, piece, kind, mat, P, lu, lv, n, ch):
                      ((np.abs(np.hypot(a, b + 0.004) - 0.016) < 0.0035) & (b < -0.008))
             cv.put(anchor, C(62, 74, 120))
         cv.grain(n, 0.07)
-    return cv.c
+    return cv
+
+
+DEFS['m_work'] = dict(skin=SKIN_M, top=C(62, 70, 64), bottom=C(56, 58, 62), shoes=C(40, 34, 30),
+                      accent=C(196, 120, 48))
+GRIME = C(86, 78, 58)
+
+
+def m_work(part, piece, kind, mat, P, lu, lv, n, ch):
+    """Quilted work jacket (vatnik) + work trousers with knee patches + boots."""
+    D = DEFS['m_work']
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    N = len(X)
+    cv = Canvas(N, D['skin'], 'skin')
+    if part == 'torso':
+        front = Y < 0
+        neck = front & (Z > 1.405 + 1.6 * np.abs(X)) & (np.abs(X) < 0.05)
+        coat = ~neck
+        cv.put(coat, D['top'], 'top')
+        cv.mul(coat & (np.mod(side_u(kind, lu, ch, X), 0.055) < 0.006), 0.74)   # quilting
+        cv.mul(coat & (Z > 1.43), 0.86)                                         # collar
+        cv.mul(coat & front & (np.abs(X) < 0.006) & (Z < 1.40), 0.62)           # placket
+        cv.put(coat & front & (np.abs(X - 0.014) < 0.006) &
+               (np.mod(Z - 1.02, 0.085) < 0.012) & (Z < 1.38), C(34, 30, 28))  # buttons
+        pk = front & (np.abs(X) > 0.05) & (np.abs(X) < 0.13) & (Z > 1.06) & (Z < 1.15)
+        cv.mul(pk & ((np.abs(np.abs(X) - 0.05) < 0.004) | (np.abs(np.abs(X) - 0.13) < 0.004) |
+                     (Z > 1.145)), 0.7)
+        cv.put(front & (X < -0.05) & (X > -0.12) & (Z > 1.27) & (Z < 1.31), D['accent'], 'accent')
+        cv.mix(coat & (vnoise(P, 9, 5) > 0.64), GRIME, 0.35)
+        cv.grain(n, 0.12)
+    elif part == 'pelvis':
+        cv.put(np.ones(N, bool), D['bottom'], 'bottom')
+        belt = Z > 0.952
+        cv.put(belt, C(44, 34, 28))
+        cv.put(belt & (Y < -0.05) & (np.abs(X) < 0.016), C(150, 140, 110))
+        cv.mul(~belt & (Y < 0) & (np.abs(X) < 0.004), 0.7)
+        cv.grain(n, 0.12)
+    elif part.startswith('leg'):
+        if piece == 'slipper':
+            cv.put(np.ones(N, bool), D['shoes'], 'shoes')
+            cv.put(Z < 0.016, C(22, 20, 18))
+            cv.mul((Z > 0.045) & (n > 0.7), 1.2)
+            cv.grain(n, 0.08)
+        else:
+            cv.put(np.ones(N, bool), D['bottom'], 'bottom')
+            cv.put(Z < 0.13, D['shoes'], 'shoes')                               # boot shaft
+            cv.mul((Z > 0.125) & (Z < 0.137), 0.7)
+            if kind == 'side':
+                knee = (np.abs(lu - 0.5) < 0.16) & (Z > 0.42) & (Z < 0.55)
+                cv.mul(knee, 0.8)
+                cv.mul(knee & ((np.abs(np.abs(lu - 0.5) - 0.16) < 0.012) |
+                               (np.abs(Z - 0.42) < 0.004) | (np.abs(Z - 0.55) < 0.004)), 0.75)
+            cv.mix((vnoise(P, 11, 8) > 0.66) & (Z > 0.13), GRIME, 0.3)
+            cv.grain(n, 0.12)
+    elif part.startswith('arm'):
+        sleeve = Z > 0.95
+        cv.put(sleeve, D['top'], 'top')
+        cv.mul(sleeve & (np.mod(side_u(kind, lu, ch, Y), 0.05) < 0.005), 0.74)
+        cv.mul((Z > 0.95) & (Z < 0.975), 0.8)                                   # cuff
+        hands(cv, Y, Z, D['skin'])
+        cv.mix(sleeve & (vnoise(P, 9, 6) > 0.66), GRIME, 0.35)
+        cv.grain(n, 0.10)
+    return cv
+
+
+DEFS['m_shirt'] = dict(skin=SKIN_M, top=C(150, 158, 170), bottom=C(74, 66, 58), shoes=C(42, 32, 28),
+                       accent=C(96, 60, 64))
+
+
+def plaid(cv, mask, u, Z, D):
+    vb = np.mod(u, 0.06) < 0.013
+    hb = np.mod(Z, 0.06) < 0.013
+    cv.mul(mask & (vb | hb), 0.80)
+    cv.put(mask & vb & hb, D['accent'], 'accent')
+    cv.put(mask & ((np.mod(u + 0.03, 0.06) < 0.003) | (np.mod(Z + 0.03, 0.06) < 0.003)),
+           D['accent'] * 1.25, 'accent')
+
+
+def m_shirt(part, piece, kind, mat, P, lu, lv, n, ch):
+    """Checked shirt with rolled sleeves + trousers with a belt + shoes."""
+    D = DEFS['m_shirt']
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    N = len(X)
+    cv = Canvas(N, D['skin'], 'skin')
+    if part == 'torso':
+        front = Y < 0
+        shirt = ~(front & (Z > 1.385 + 1.3 * np.abs(X)) & (np.abs(X) < 0.055))
+        cv.put(shirt, D['top'], 'top')
+        plaid(cv, shirt, side_u(kind, lu, ch, X), Z, D)
+        cv.put(shirt & front & (np.abs(X) < 0.004) & (np.mod(Z, 0.065) < 0.008) & (Z < 1.38),
+               C(226, 220, 206))                                                # buttons
+        cv.mul(shirt & (Z > 1.43), 1.08)                                         # collar
+        cv.mul(front & (X > 0.05) & (X < 0.11) & (np.abs(Z - 1.30) < 0.003), 0.7)  # pocket
+        cv.grain(n, 0.08)
+    elif part == 'pelvis':
+        cv.put(np.ones(N, bool), D['bottom'], 'bottom')
+        belt = Z > 0.955
+        cv.put(belt, C(30, 26, 24))
+        cv.put(belt & (Y < -0.05) & (np.abs(X) < 0.014), C(168, 158, 120))
+        cv.mul(~belt & (Y < 0) & (np.abs(X) < 0.004), 0.72)
+        cv.grain(n, 0.10)
+    elif part.startswith('leg'):
+        if piece == 'slipper':
+            cv.put(np.ones(N, bool), D['shoes'], 'shoes')
+            cv.put(Z < 0.012, C(20, 18, 18))
+            cv.mul((Z > 0.04) & (n > 0.9), 1.35)                                 # polish
+            cv.grain(n, 0.06)
+        else:
+            cv.put(np.ones(N, bool), D['bottom'], 'bottom')
+            if kind == 'side':
+                cv.mul(np.abs(lu - 0.5) < 0.012, 0.82)                           # crease
+            cv.put(Z < 0.10, C(38, 38, 42))                                      # sock
+            cv.mul((Z > 0.10) & (Z < 0.115), 0.8)
+            cv.grain(n, 0.10)
+    elif part.startswith('arm'):
+        sleeve = Z > 1.10
+        cv.put(sleeve, D['top'], 'top')
+        plaid(cv, sleeve, side_u(kind, lu, ch, Y), Z, D)
+        cv.mul((Z > 1.10) & (Z < 1.135), 0.82)                                   # rolled cuff
+        cv.put((Z > 0.95) & (Z < 1.10) & (n > 0.82), D['skin'] * 0.76, 'skin')
+        hands(cv, Y, Z, D['skin'])
+        cv.grain(n, 0.07)
+    return cv
+
+
+# ---- women's outfits (the pelvis is a skirt down to 0.42 m)
+DEFS['f_robe'] = dict(skin=SKIN_F, top=C(56, 92, 112), bottom=C(124, 90, 74), shoes=C(150, 58, 78),
+                      accent=C(214, 204, 176))
 
 
 def robe_pattern(cv, P, mask, base):
-    cv.put(mask, base)
+    cv.put(mask, base, 'top')
     d, h = cells(P, 0.065, 11)
     flower = mask & (d < 0.015) & (h < 0.8)
     pink = h < 0.45
@@ -616,91 +803,628 @@ def robe_pattern(cv, P, mask, base):
     cv.put(mask & (d2 < 0.0075) & ~flower, C(92, 130, 82))
 
 
-def paint_resident_f(part, piece, kind, mat, P, lu, lv, n, ch):
+def f_robe(part, piece, kind, mat, P, lu, lv, n, ch):
+    """Floral house robe with piping + tights + fluffy slippers (the first resident)."""
+    D = DEFS['f_robe']
+    ROBE, PIPE = D['top'], D['accent']
     X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
     N = len(X)
-    SKIN, HAIR = C(214, 170, 146), C(128, 58, 36)
-    ROBE, PIPE = C(56, 92, 112), C(214, 204, 176)
-    TIGHTS = C(124, 90, 74)
-    cv = Canvas(N, SKIN)
-    if part == 'head':
-        X, Y, Z, dx, dz = face_frame(P)
-        bangs = 1.680 + 0.006 * np.sin(X * 320)
-        hair = ((Y < -0.03) & (Z > bangs)) | ((Y >= -0.03) & (Z > 1.56)) | \
-               ((np.abs(X) > 0.066) & (Y > -0.06) & (Z > 1.585))
-        if piece == 'bun':
-            hair[:] = True
-        cv.put(hair, HAIR)
-        curl = vnoise(P, 170, 7)
-        cv.mul(hair & (curl > 0.62), 1.28)
-        cv.mul(hair & (curl < 0.36), 0.72)
-        if piece == 'bun':
-            cv.put(Z < 1.664, C(70, 44, 96))
-            cv.put(n > 0.965, C(176, 178, 188))
-        f = (Y < -0.05) & (piece == 'head')
-        cv.put(f & (np.abs(dx) < 0.011) & (np.abs(dz) < 0.0045), C(214, 208, 196))
-        cv.put(f & (np.abs(dx) < 0.0045) & (np.abs(dz) < 0.0045), C(52, 64, 72))
-        cv.put(f & (np.abs(dx) < 0.012) & (dz >= 0.0045) & (dz < 0.0075), C(40, 30, 30))
-        cv.put(f & (np.abs(dx) < 0.012) & (dz >= 0.0075) & (dz < 0.013), C(112, 132, 178))
-        bz = 0.016 - 30 * dx ** 2
-        cv.put(f & (np.abs(dx) < 0.016) & (dz > bz) & (dz < bz + 0.0035), C(84, 42, 30))
-        cv.put(f & (np.abs(X) < 0.016) & (Z > 1.561) & (Z < 1.572), C(168, 50, 58))
-        cv.mul(f & (np.abs(X) < 0.012) & (np.abs(Z - 1.5665) < 0.0008), 0.7)
-        cv.mix(f & ~hair & (np.abs(X) > 0.040) & (np.abs(X) < 0.068) & (Z > 1.588) & (Z < 1.612),
-               C(218, 136, 126), 0.45)
-        cv.mul(~hair & (Z < 1.538), 0.86)
-        if piece == 'nose':
-            cv.mul(Z < 1.597, 0.8)
-        cv.grain(n, 0.06)
-    elif part == 'torso':
+    cv = Canvas(N, D['skin'], 'skin')
+    if part == 'torso':
         vneck = (Y < -0.02) & (Z > 1.33 + 2.3 * np.abs(X))
         if kind == 'top':
             vneck = (Y < 0.02) & (np.abs(X) < 0.06)
         robe = ~vneck
         robe_pattern(cv, P, robe, ROBE)
-        cv.put(robe & (Y < -0.02) & (Z > 1.33 + 2.3 * np.abs(X) - 0.010), PIPE)
-        sash = (Z > 0.995) & (Z < 1.03)
-        cv.put(sash, ROBE * 0.72)
-        cv.put((Y < 0) & (np.abs(X - 0.05) < 0.016) & (Z > 0.985) & (Z < 1.04), ROBE * 0.8)
+        cv.put(robe & (Y < -0.02) & (Z > 1.33 + 2.3 * np.abs(X) - 0.010), PIPE, 'accent')
+        cv.put((Z > 0.995) & (Z < 1.03), ROBE * 0.72, 'top')
+        cv.put((Y < 0) & (np.abs(X - 0.05) < 0.016) & (Z > 0.985) & (Z < 1.04), ROBE * 0.8, 'top')
         cv.grain(n, 0.10)
     elif part == 'pelvis':
         if kind == 'bot':
             cv.put(np.ones(N, bool), C(24, 24, 30))
         else:
             robe_pattern(cv, P, np.ones(N, bool), ROBE)
-            cv.put((Z > 0.437) & (Z < 0.452), PIPE)
-            cv.put(Z <= 0.437, ROBE * 0.8)
+            cv.put((Z > 0.437) & (Z < 0.452), PIPE, 'accent')
+            cv.put(Z <= 0.437, ROBE * 0.8, 'top')
             front = Y < -0.05
-            cv.put(front & (np.abs(X - 0.03) < 0.004), ROBE * 0.65)
-            cv.put(front & (np.abs(X - 0.037) < 0.003), PIPE)
+            cv.put(front & (np.abs(X - 0.03) < 0.004), ROBE * 0.65, 'top')
+            cv.put(front & (np.abs(X - 0.037) < 0.003), PIPE, 'accent')
             cv.put(front & ((np.abs(X - 0.045) < 0.005) | (np.abs(X - 0.062) < 0.005)) &
-                   (Z > 0.78) & (Z < 0.995), ROBE * 0.72)
+                   (Z > 0.78) & (Z < 0.995), ROBE * 0.72, 'top')
             pk = front & (np.abs(X) > 0.072) & (np.abs(X) < 0.128) & (Z > 0.70) & (Z < 0.775)
             edge = pk & ((np.abs(np.abs(X) - 0.072) < 0.004) | (np.abs(np.abs(X) - 0.128) < 0.004) |
                          (Z < 0.705) | (Z > 0.77))
-            cv.put(edge, PIPE * 0.85)
+            cv.put(edge, PIPE * 0.85, 'accent')
         cv.grain(n, 0.10)
     elif part.startswith('leg'):
         if piece == 'slipper':
-            cv.put(np.ones(N, bool), C(150, 58, 78))
+            cv.put(np.ones(N, bool), D['shoes'], 'shoes')
             cv.put(Z < 0.012, C(46, 34, 34))
             fur = (Z > 0.045) & (Y < -0.04) & (np.abs(X - np.sign(X) * 0.09) < 0.03)
             cv.put(fur, C(226, 170, 186))
             cv.mul(fur & (n > 0.5), 0.85)
             cv.grain(n, 0.08)
         else:
-            cv.put(np.ones(N, bool), TIGHTS)
+            cv.put(np.ones(N, bool), D['bottom'], 'bottom')
             if kind == 'side':
                 cv.mul((np.abs(lu - 0.5) < 0.12) & (Z > 0.44) & (Z < 0.50), 1.12)
             cv.grain(n, 0.06)
     elif part.startswith('arm'):
         sleeve = Z > 1.134
         robe_pattern(cv, P, sleeve, ROBE)
-        cv.put((Z > 1.128) & (Z < 1.145), PIPE)
-        cv.put(Z < 0.832, C(170, 52, 62))
+        cv.put((Z > 1.128) & (Z < 1.145), PIPE, 'accent')
+        cv.put(Z < 0.832, C(170, 52, 62))                                        # nails
         cv.mul((Z < 0.936) & (Z > 0.832), 0.96)
         cv.grain(n, 0.07)
-    return cv.c
+    return cv
+
+
+DEFS['f_cardigan'] = dict(skin=SKIN_F, top=C(122, 58, 56), bottom=C(58, 56, 64), shoes=C(44, 34, 32),
+                          accent=C(214, 208, 192))
+TIGHTS_F = C(132, 98, 80)
+
+
+def knit(cv, mask, u, Z):
+    cv.mul(mask & (np.floor(Z * 260).astype(int) % 2 == 0), 0.93)
+    cv.mul(mask & (np.mod(u, 0.009) < 0.003), 0.9)
+
+
+def f_cardigan(part, piece, kind, mat, P, lu, lv, n, ch):
+    """Knitted cardigan over a blouse + pleated skirt + tights + shoes."""
+    D = DEFS['f_cardigan']
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    N = len(X)
+    cv = Canvas(N, D['skin'], 'skin')
+    if part == 'torso':
+        front = Y < 0
+        blouse = front & (Z > 1.39 + 1.1 * np.abs(X)) & (np.abs(X) < 0.075)
+        neck = front & (Z > 1.425 + 1.1 * np.abs(X)) & (np.abs(X) < 0.045)
+        card = ~blouse
+        cv.put(card, D['top'], 'top')
+        knit(cv, card, side_u(kind, lu, ch, X), Z)
+        cv.put(blouse & ~neck, D['accent'], 'accent')
+        cv.mul(card & front & (np.abs(X) < 0.005), 0.7)                          # opening
+        cv.put(card & front & (np.abs(X - 0.014) < 0.005) & (np.mod(Z - 1.0, 0.07) < 0.009) &
+               (Z < 1.38), C(226, 216, 196))                                    # buttons
+        cv.mul(card & (Z < 1.03), 0.86)                                          # rib hem
+        cv.grain(n, 0.08)
+    elif part == 'pelvis':
+        if kind == 'bot':
+            cv.put(np.ones(N, bool), C(24, 24, 30))
+        else:
+            cv.put(np.ones(N, bool), D['bottom'], 'bottom')
+            if kind == 'side':
+                cv.mul(np.mod(lu * ch.w_m, 0.034) < 0.006, 0.76)                 # pleats
+            cv.mul(Z < 0.45, 0.82)
+        cv.grain(n, 0.08)
+    elif part.startswith('leg'):
+        if piece == 'slipper':
+            cv.put(np.ones(N, bool), D['shoes'], 'shoes')
+            cv.put(Z < 0.014, C(20, 18, 18))
+            cv.mul((Z > 0.035) & (Y < -0.08) & (n > 0.85), 1.3)
+            cv.grain(n, 0.06)
+        else:
+            cv.put(np.ones(N, bool), TIGHTS_F)
+            cv.grain(n, 0.06)
+    elif part.startswith('arm'):
+        sleeve = Z > 0.955
+        cv.put(sleeve, D['top'], 'top')
+        knit(cv, sleeve, side_u(kind, lu, ch, Y), Z)
+        cv.mul((Z > 0.955) & (Z < 0.985), 0.85)
+        hands(cv, Y, Z, D['skin'])
+        cv.grain(n, 0.07)
+    return cv
+
+
+DEFS['f_work'] = dict(skin=SKIN_F, top=C(50, 72, 122), shoes=C(52, 60, 54), accent=C(184, 52, 46))
+STOCK_F = C(96, 84, 76)
+
+
+def f_work(part, piece, kind, mat, P, lu, lv, n, ch):
+    """Blue work coat (the cleaner) + thick stockings + rubber boots + red duty armband."""
+    D = DEFS['f_work']
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    N = len(X)
+    cv = Canvas(N, D['skin'], 'skin')
+    dirt = vnoise(P, 10, 12) > 0.68
+    if part == 'torso':
+        front = Y < 0
+        neck = front & (Z > 1.395 + 1.4 * np.abs(X)) & (np.abs(X) < 0.05)
+        coat = ~neck
+        cv.put(coat, D['top'], 'top')
+        cv.mul(front & coat & (Z > 1.33 + 1.4 * np.abs(X)) & (np.abs(X) < 0.10), 0.82)  # lapels
+        cv.put(front & (np.abs(X) < 0.005) & (np.mod(Z - 1.0, 0.1) < 0.012) & (Z < 1.33),
+               C(28, 28, 32))
+        cv.mix(coat & dirt, C(110, 110, 96), 0.3)
+        cv.grain(n, 0.10)
+    elif part == 'pelvis':
+        if kind == 'bot':
+            cv.put(np.ones(N, bool), C(24, 24, 30))
+        else:
+            cv.put(np.ones(N, bool), D['top'], 'top')
+            front = Y < -0.05
+            cv.mul(front & (np.abs(X) < 0.004), 0.6)
+            cv.put(front & (np.abs(X - 0.008) < 0.005) & (np.mod(Z - 0.5, 0.1) < 0.012) & (Z > 0.5),
+                   C(28, 28, 32))
+            pk = front & (np.abs(X) > 0.06) & (np.abs(X) < 0.14) & (Z > 0.70) & (Z < 0.80)
+            cv.mul(pk & ((np.abs(np.abs(X) - 0.06) < 0.004) | (np.abs(np.abs(X) - 0.14) < 0.004) |
+                         (Z > 0.795)), 0.7)
+            cv.mul(Z < 0.45, 0.84)
+            cv.mix(dirt, C(110, 110, 96), 0.3)
+        cv.grain(n, 0.10)
+    elif part.startswith('leg'):
+        if piece == 'slipper':
+            cv.put(np.ones(N, bool), D['shoes'], 'shoes')
+            cv.put(Z < 0.014, C(26, 28, 26))
+            cv.grain(n, 0.06)
+        else:
+            cv.put(np.ones(N, bool), STOCK_F)
+            boot = Z < 0.24
+            cv.put(boot, D['shoes'], 'shoes')
+            cv.mul((Z > 0.228) & (Z < 0.24), 0.75)
+            cv.mul(boot & (n > 0.9), 1.3)                                        # rubber shine
+            cv.grain(n, 0.06)
+    elif part.startswith('arm'):
+        sleeve = Z > 0.95
+        cv.put(sleeve, D['top'], 'top')
+        cv.mul((Z > 0.95) & (Z < 0.975), 0.8)
+        if part == 'arm_l':
+            cv.put((Z > 1.30) & (Z < 1.36), D['accent'], 'accent')               # armband
+        hands(cv, Y, Z, D['skin'])
+        cv.mix(sleeve & dirt, C(110, 110, 96), 0.3)
+        cv.grain(n, 0.07)
+    return cv
+
+
+# ---- hair (head layout). The face stays bare skin: features come from FACE stamps.
+def head_skin(cv, P, piece, hair):
+    """Ears, neck and nose shading where no hair covers the skin."""
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    ears = (np.abs(X) > 0.080) & (Y > -0.015) & (Y < 0.022) & (Z > 1.598) & (Z < 1.646) & ~hair
+    cv.mul(ears, 0.86)
+    cv.mul(ears & (np.abs(Y - 0.004) < 0.008) & (np.abs(Z - 1.622) < 0.012), 0.8)
+    cv.mul(~hair & (Z < 1.536), 0.86)
+    if piece == 'nose':
+        cv.mul(Z < 1.597, 0.78)
+
+
+def hair_layer(D, P, piece, n, hair, texture, grain):
+    X = P[:, 0]
+    cv = Canvas(len(X), D['skin'], 'skin')
+    hair = hair & (piece != 'nose')
+    cv.put(hair, D['hair'], 'hair')
+    texture(cv, hair)
+    head_skin(cv, P, piece, hair)
+    cv.grain(n, grain)
+    return cv
+
+
+DEFS['m_combover'] = dict(skin=SKIN_M, hair=HAIR_M)
+DEFS['m_short'] = dict(skin=SKIN_M, hair=HAIR_M)
+DEFS['m_bald'] = dict(skin=SKIN_M, hair=HAIR_M)
+DEFS['m_long'] = dict(skin=SKIN_M, hair=HAIR_M)
+
+
+def m_combover(part, piece, kind, mat, P, lu, lv, n, ch):
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    hairline = 1.700 + 0.012 * np.clip(np.abs(X) / 0.06, 0, 1)
+    back = 1.672 - 0.10 * np.clip((Y + 0.03) / 0.10, 0, 1)
+    hair = ((Y < -0.03) & (Z > hairline)) | ((Y >= -0.03) & (Z > back))
+    hair |= (np.abs(X) > 0.075) & (Y > -0.035) & (Y < -0.005) & (Z > 1.612)
+    if kind == 'top':
+        hair &= ~((X ** 2 + (Y - 0.012) ** 2) < 0.034 ** 2)                    # bald spot
+    return hair_layer(DEFS['m_combover'], P, piece, n, hair,
+                      lambda cv, h: cv.mul(h & (vnoise(P, 260, 4) > 0.62), 1.3), 0.08)
+
+
+def m_short(part, piece, kind, mat, P, lu, lv, n, ch):
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    hairline = 1.690 + 0.010 * np.clip(np.abs(X) / 0.06, 0, 1)
+    back = 1.640 - 0.075 * np.clip((Y + 0.03) / 0.10, 0, 1)
+    hair = ((Y < -0.03) & (Z > hairline)) | ((Y >= -0.03) & (Z > back))
+    hair |= (np.abs(X) > 0.074) & (Y > -0.04) & (Y < -0.005) & (Z > 1.60)
+    return hair_layer(DEFS['m_short'], P, piece, n, hair,
+                      lambda cv, h: cv.mul(h & (n > 0.8), 1.25), 0.08)
+
+
+def m_bald(part, piece, kind, mat, P, lu, lv, n, ch):
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    hair = (Y > -0.03) & (Z > 1.585) & (Z < 1.660)
+
+    def shine(cv, h):
+        cv.mul(~h & (Z > 1.68) & (n > 0.93), 1.18)
+    return hair_layer(DEFS['m_bald'], P, piece, n, hair, shine, 0.08)
+
+
+def m_long(part, piece, kind, mat, P, lu, lv, n, ch):
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    fringe = 1.672 + 0.008 * np.sin(X * 260)
+    hair = ((Y < -0.03) & (Z > fringe)) | ((Y >= -0.03) & (Z > 1.505)) | \
+           ((np.abs(X) > 0.068) & (Y > -0.055) & (Z > 1.53))
+
+    def strands(cv, h):
+        cv.mul(h & (np.mod(X * 380 + 2.0 * vnoise(P, 40, 9), 1.0) < 0.3), 0.78)
+    return hair_layer(DEFS['m_long'], P, piece, n, hair, strands, 0.08)
+
+
+DEFS['f_curls'] = dict(skin=SKIN_F, hair=HAIR_F, headwear=C(70, 44, 96))
+DEFS['f_bob'] = dict(skin=SKIN_F, hair=HAIR_F)
+DEFS['f_perm'] = dict(skin=SKIN_F, hair=HAIR_F)
+DEFS['f_platok'] = dict(skin=SKIN_F, hair=HAIR_F, headwear=C(168, 54, 50))
+
+
+def f_curls(part, piece, kind, mat, P, lu, lv, n, ch):
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    bangs = 1.680 + 0.006 * np.sin(X * 320)
+    hair = ((Y < -0.03) & (Z > bangs)) | ((Y >= -0.03) & (Z > 1.56)) | \
+           ((np.abs(X) > 0.066) & (Y > -0.06) & (Z > 1.585))
+    if piece == 'bun':
+        hair[:] = True
+
+    def curls(cv, h):
+        curl = vnoise(P, 170, 7)
+        cv.mul(h & (curl > 0.62), 1.28)
+        cv.mul(h & (curl < 0.36), 0.72)
+        if piece == 'bun':
+            cv.put(Z < 1.664, DEFS['f_curls']['headwear'], 'headwear')            # scrunchie
+            cv.put(n > 0.965, C(176, 178, 188))                                  # pins
+    return hair_layer(DEFS['f_curls'], P, piece, n, hair, curls, 0.06)
+
+
+def f_bob(part, piece, kind, mat, P, lu, lv, n, ch):
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    hair = ((Y < -0.03) & (Z > 1.674)) | ((Y >= -0.03) & (Z > 1.548)) | \
+           ((np.abs(X) > 0.07) & (Y > -0.068) & (Z > 1.55))
+    if piece == 'bun':
+        hair[:] = True
+
+    def sheen(cv, h):
+        cv.mul(h & (np.abs(Z - 1.674) < 0.003) & (Y < -0.03), 0.8)
+        cv.mul(h & (vnoise(P, 90, 13) > 0.6), 1.15)
+    return hair_layer(DEFS['f_bob'], P, piece, n, hair, sheen, 0.06)
+
+
+def f_perm(part, piece, kind, mat, P, lu, lv, n, ch):
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    hair = ((Y < -0.03) & (Z > 1.672)) | ((Y >= -0.03) & (Z > 1.555)) | \
+           ((np.abs(X) > 0.064) & (Y > -0.06) & (Z > 1.575))
+    if piece == 'bun':
+        hair[:] = True
+
+    def tight(cv, h):
+        d, _ = cells(P, 0.011, 31)
+        cv.mul(h & (d < 0.0042), 1.32)
+        cv.mul(h & (d > 0.0068), 0.74)
+    return hair_layer(DEFS['f_perm'], P, piece, n, hair, tight, 0.06)
+
+
+def f_platok(part, piece, kind, mat, P, lu, lv, n, ch):
+    """Kerchief over the hair, tied at the nape; a strip of fringe shows in front."""
+    D = DEFS['f_platok']
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    scarf = ((Y < -0.03) & (Z > 1.684)) | ((Y >= -0.03) & (Z > 1.548)) | \
+            ((np.abs(X) > 0.072) & (Y > -0.05) & (Z > 1.565))
+    if piece == 'bun':
+        scarf[:] = True
+    scarf &= piece != 'nose'
+    fringe = (Y < -0.03) & (Z > 1.672) & (Z <= 1.684) & (np.abs(X) < 0.05) & (piece != 'nose')
+
+    def kerchief(cv, h):
+        cv.put(scarf, D['headwear'], 'headwear')
+        cv.mul(scarf & (np.abs(Z - 1.684) < 0.003) & (Y < -0.03), 0.78)          # folded edge
+        d, _ = cells(P, 0.026, 41)
+        cv.put(scarf & (d < 0.0055), C(232, 226, 210))                           # polka dots
+        cv.put((Y > 0.05) & (Z > 1.52) & (Z < 1.575) & (np.abs(X) < 0.03), D['headwear'] * 0.85,
+               'headwear')                                                       # knot
+    return hair_layer(D, P, piece, n, fringe | scarf, kerchief, 0.06)
+
+
+LOOK_FN = dict(m_tank=m_tank, m_work=m_work, m_shirt=m_shirt,
+               f_robe=f_robe, f_cardigan=f_cardigan, f_work=f_work,
+               m_combover=m_combover, m_short=m_short, m_bald=m_bald, m_long=m_long,
+               f_curls=f_curls, f_bob=f_bob, f_perm=f_perm, f_platok=f_platok)
+
+
+# ------------------------------------------------------------------ face: identikit stamps
+# The face is assembled per person from STAMPS ("фоторобот") instead of being painted
+# into the head. Rectangles are in HEAD-LOCAL metres: origin = the neck joint (the head
+# node's origin), X = character's left, Z up, the face looks to -Y. The shader takes
+# the head vertex's own local position (interpolated -- crisper than the head texels),
+# and where the surface faces forward (y < FRONT_Y) AND the hair layer says 'skin' it
+# tests the feature rectangles in FACE_ORDER and draws the chosen variant's stamp. A
+# mirrored feature (eyes, brows) is one stamp read at u = |x| - cx (u > 0 = outward).
+# Stamps carry palette slots like any layer: brows and beards take the hair colour,
+# irises the eye colour, bags and wrinkles the skin. Variant 0 of a feature = none.
+HEAD_JOINT_Z = J['head'][2]
+FRONT_Y = -0.03
+STAMP_DENS = 640.0
+FACE = {
+    'marks':   (False, 0.000, 0.120, 0.070, 0.070),
+    'eyes':    (True,  0.034, 0.147, 0.017, 0.012),
+    'brows':   (True,  0.034, 0.162, 0.020, 0.011),
+    'mouth':   (False, 0.000, 0.075, 0.024, 0.012),
+    'beard':   (False, 0.000, 0.080, 0.070, 0.050),
+    'glasses': (False, 0.000, 0.147, 0.062, 0.017),
+}
+FACE_ORDER = ['marks', 'eyes', 'brows', 'mouth', 'beard', 'glasses']
+SKIN_REF, HAIR_REF, EYE_REF = C(200, 156, 128), C(60, 50, 42), C(74, 84, 96)
+DEFS['stamps'] = dict(skin=SKIN_REF, hair=HAIR_REF, eyes=EYE_REF)
+WHITE_EYE, LIP, DARK = C(212, 206, 190), C(118, 64, 58), C(20, 18, 18)
+
+
+def eye_core(cv, u, v, hw, hh, iw):
+    w = (np.abs(u) < hw) & (np.abs(v) < hh)
+    cv.put(w, WHITE_EYE)
+    cv.put(w & (np.abs(u) < iw), EYE_REF, 'eyes')
+    cv.put(w & (np.abs(u) < iw * 0.45) & (np.abs(v) < hh * 0.6), DARK)
+    return w
+
+
+def ey_plain(u, v, n, cv):
+    eye_core(cv, u, v, 0.011, 0.0045, 0.0045)
+
+
+def ey_tired(u, v, n, cv):
+    eye_core(cv, u, v, 0.011, 0.0045, 0.0045)
+    cv.put((np.abs(u) < 0.011) & (v < -0.006) & (v > -0.011), SKIN_REF * 0.8, 'skin')
+
+
+def ey_narrow(u, v, n, cv):
+    eye_core(cv, u, v, 0.010, 0.0025, 0.004)
+    cv.put((np.abs(u) < 0.011) & (v >= 0.0025) & (v < 0.0045), SKIN_REF * 0.75, 'skin')
+
+
+def ey_wide(u, v, n, cv):
+    eye_core(cv, u, v, 0.012, 0.006, 0.0052)
+
+
+def ey_droopy(u, v, n, cv):
+    eye_core(cv, u, v + 0.25 * u, 0.011, 0.004, 0.0045)
+
+
+def ey_lashes(u, v, n, cv):
+    eye_core(cv, u, v, 0.011, 0.0045, 0.0045)
+    cv.put((np.abs(u) < 0.012) & (v >= 0.0045) & (v < 0.0072), C(40, 30, 30))
+    cv.put((u > 0.010) & (u < 0.0145) & (v > 0.003) & (v < 0.0065), C(40, 30, 30))
+    cv.put((np.abs(u) < 0.012) & (v >= 0.0072) & (v < 0.0115), C(112, 132, 178))
+
+
+def ey_small(u, v, n, cv):
+    eye_core(cv, u, v, 0.008, 0.0035, 0.0035)
+
+
+def ey_sunken(u, v, n, cv):
+    w = eye_core(cv, u, v, 0.011, 0.0045, 0.0045)
+    cv.put((np.abs(u) < 0.014) & (np.abs(v) < 0.0085) & ~w, SKIN_REF * 0.72, 'skin')
+
+
+def br(mask):
+    def f(u, v, n, cv):
+        cv.put(mask(u, v, n), HAIR_REF, 'hair')
+    return f
+
+
+def mo(mask, col):
+    def f(u, v, n, cv):
+        cv.put(mask(u, v, n), col)
+    return f
+
+
+def mo_lipstick(u, v, n, cv):
+    cv.put((np.abs(u) < 0.016) & (v > -0.004) & (v < 0.007), C(168, 50, 58))
+    cv.put((np.abs(u) < 0.012) & (np.abs(v - 0.0015) < 0.0008), C(118, 35, 40))
+
+
+def mo_gap(u, v, n, cv):
+    cv.put((np.abs(u) < 0.016) & (np.abs(v) < 0.004), C(40, 22, 22))
+    cv.put((np.abs(u) < 0.012) & (v > 0.0005) & (v < 0.004) & (np.mod(u, 0.004) > 0.0008) &
+           ~((u > 0.002) & (u < 0.006)), C(214, 204, 170))
+
+
+def mo_full(u, v, n, cv):
+    cv.put((np.abs(u) < 0.018) & (np.abs(v) < 0.0045), C(132, 72, 66))
+    cv.put((np.abs(u) < 0.016) & (np.abs(v) < 0.0007), C(70, 36, 34))
+
+
+def tache(u, v):
+    return (np.abs(u) < 0.031) & (v < 0.019) & \
+        (v > 0.005 - 0.009 * np.clip((np.abs(u) - 0.017) / 0.014, 0, 1))
+
+
+MOUTH_HOLE = (0.016, -0.009, -0.001)
+
+
+def bd(mask, with_tache=True):
+    def f(u, v, n, cv):
+        m = mask(u, v, n)
+        if with_tache:
+            m = m | tache(u, v)
+        cv.put(m, HAIR_REF, 'hair')
+        cv.mul(m & (n > 0.62), 1.35)
+        cv.mul(m & (n < 0.22), 0.75)
+    return f
+
+
+def stubble(u, v, n):
+    hole = (np.abs(u) < 0.018) & (v > -0.009) & (v < -0.001)
+    return (np.abs(u) < 0.062) & (v < 0.022) & (v > -0.045) & ~hole & (n > 0.5)
+
+
+def full_beard(u, v, n):
+    hole = (np.abs(u) < MOUTH_HOLE[0]) & (v > MOUTH_HOLE[1]) & (v < MOUTH_HOLE[2])
+    return (np.abs(u) < 0.064) & (v < 0.016) & (v > -0.048) & ~hole
+
+
+def gl_ring(u, v, n, cv, col, r=0.0125, t=0.0012):
+    rr = np.hypot(np.abs(u) - 0.034, v)
+    cv.put(np.abs(rr - r) < t, col)
+    cv.put((np.abs(u) < 0.0215) & (np.abs(v - 0.003) < 0.001), col)
+    cv.put((np.abs(u) > 0.046) & (np.abs(u) < 0.062) & (np.abs(v - 0.002) < 0.0012), col)
+    return rr
+
+
+def gl_wire(u, v, n, cv):
+    gl_ring(u, v, n, cv, C(160, 158, 150))
+
+
+def gl_horn(u, v, n, cv, lens=None):
+    box = (np.abs(np.abs(u) - 0.034) < 0.016) & (np.abs(v) < 0.011)
+    inner = (np.abs(np.abs(u) - 0.034) < 0.0125) & (np.abs(v) < 0.0078)
+    if lens is not None:
+        cv.put(inner, lens)
+    cv.put(box & ~inner, C(46, 32, 26))
+    cv.put((np.abs(u) < 0.019) & (np.abs(v - 0.004) < 0.002), C(46, 32, 26))
+    cv.put((np.abs(u) > 0.049) & (np.abs(u) < 0.062) & (np.abs(v - 0.004) < 0.0016), C(46, 32, 26))
+
+
+def gl_dark(u, v, n, cv):
+    gl_horn(u, v, n, cv, lens=C(24, 26, 30))
+
+
+def gl_cracked(u, v, n, cv):
+    rr = gl_ring(u, v, n, cv, C(150, 148, 140))
+    cv.put((u > 0) & (rr < 0.0125) & (np.abs(v - 0.6 * (u - 0.034)) < 0.0007), C(200, 205, 210))
+
+
+def mk_wrinkles(heavy):
+    def f(u, v, n, cv):
+        au = np.abs(u)
+        lines = (au < 0.03) & (np.abs(v - 0.056 - 3 * u ** 2) < 0.0009)
+        feet = (np.abs(au - 0.056) < 0.004) & (np.abs(v - 0.027 - 0.5 * (au - 0.056)) < 0.0008)
+        if heavy:
+            lines |= (au < 0.026) & (np.abs(v - 0.049 - 3 * u ** 2) < 0.0009)
+            feet |= (np.abs(au - 0.057) < 0.004) & (np.abs(v - 0.022 + 0.4 * (au - 0.057)) < 0.0008)
+            lines |= (au > 0.016) & (au < 0.030) & (np.abs(v + 0.02 + 2.0 * (au - 0.016)) < 0.0012)
+            lines |= (np.abs(au - 0.034) < 0.009) & (np.abs(v - 0.017) < 0.0008)
+        cv.put(lines | feet, SKIN_REF * 0.8, 'skin')
+    return f
+
+
+def mk_blush(u, v, n, cv):
+    e = ((np.abs(u) - 0.054) / 0.014) ** 2 + ((v + 0.010) / 0.011) ** 2 < 1
+    chk = (np.floor(u * STAMP_DENS) + np.floor(v * STAMP_DENS)) % 2 == 0          # PS1 50% blend
+    cv.put(e & chk, C(222, 140, 130))
+
+
+def mk_mole(u, v, n, cv):
+    cv.put(np.hypot(u - 0.030, v + 0.012) < 0.0022, C(70, 46, 36))
+
+
+def mk_scar(u, v, n, cv):
+    line = (u > 0.02) & (u < 0.06) & (np.abs(v - (0.01 - 0.6 * (u - 0.02))) < 0.0012)
+    stitch = (np.mod(u, 0.008) < 0.0015) & (np.abs(v - (0.01 - 0.6 * (u - 0.02))) < 0.0035) & \
+        (u > 0.022) & (u < 0.058)
+    cv.put(line | stitch, C(200, 140, 132))
+
+
+def mk_freckles(u, v, n, cv):
+    cv.put((np.abs(u) < 0.06) & (v > -0.03) & (v < 0.02) & (n > 0.93), SKIN_REF * 0.78, 'skin')
+
+
+STAMPS = {
+    'marks': [('wrinkles', mk_wrinkles(False)), ('wrinkles_deep', mk_wrinkles(True)),
+              ('blush', mk_blush), ('mole', mk_mole), ('scar', mk_scar), ('freckles', mk_freckles)],
+    'eyes': [('plain', ey_plain), ('tired', ey_tired), ('narrow', ey_narrow), ('wide', ey_wide),
+             ('droopy', ey_droopy), ('lashes', ey_lashes), ('small', ey_small), ('sunken', ey_sunken)],
+    'brows': [('straight', br(lambda u, v, n: (np.abs(u) < 0.016) & (np.abs(v - 0.002) < 0.003))),
+              ('slant', br(lambda u, v, n: (np.abs(u) < 0.017) & (v > -0.005 - 0.3 * u) &
+                           (v < 0.003 - 0.3 * u))),
+              ('arched', br(lambda u, v, n: (np.abs(u) < 0.016) & (v > 0.001 - 30 * u ** 2) &
+                            (v < 0.0045 - 30 * u ** 2))),
+              ('thick', br(lambda u, v, n: (np.abs(u) < 0.018) & (v > -0.004 - 0.1 * u) &
+                           (v < 0.006 - 0.1 * u))),
+              ('thin', br(lambda u, v, n: (np.abs(u) < 0.015) & (np.abs(v - 0.003 + 0.1 * u) < 0.0013))),
+              ('angry', br(lambda u, v, n: (np.abs(u) < 0.016) & (np.abs(v + 0.001 - 0.35 * u) < 0.0025))),
+              ('bushy', br(lambda u, v, n: (np.abs(u) < 0.018) & (v > -0.004 - 0.1 * u) &
+                           (v < 0.007 - 0.1 * u) & (n > 0.3)))],
+    'mouth': [('line', mo(lambda u, v, n: (np.abs(u) < 0.017) & (np.abs(v) < 0.003), LIP)),
+              ('thin', mo(lambda u, v, n: (np.abs(u) < 0.014) & (np.abs(v) < 0.0014), C(96, 52, 48))),
+              ('lipstick', mo_lipstick),
+              ('frown', mo(lambda u, v, n: (np.abs(u) < 0.017) &
+                           (np.abs(v - (0.001 - 22 * u ** 2)) < 0.0022), C(110, 60, 56))),
+              ('smirk', mo(lambda u, v, n: (np.abs(u) < 0.017) & (np.abs(v - 0.12 * u) < 0.0022), LIP)),
+              ('gap', mo_gap), ('full', mo_full)],
+    'beard': [('moustache', bd(lambda u, v, n: np.zeros(len(u), bool))),
+              ('stubble', bd(stubble, with_tache=False)),
+              ('full', bd(full_beard)),
+              ('horseshoe', bd(lambda u, v, n: (np.abs(u) > 0.018) & (np.abs(u) < 0.027) &
+                               (v > -0.030) & (v < 0.012))),
+              ('goatee', bd(lambda u, v, n: (np.abs(u) < 0.02) & (v > -0.042) & (v < -0.011))),
+              ('brush', bd(lambda u, v, n: (np.abs(u) < 0.011) & (v > 0.007) & (v < 0.016),
+                           with_tache=False))],
+    'glasses': [('wire', gl_wire), ('horn', gl_horn), ('dark', gl_dark), ('cracked', gl_cracked)],
+}
+
+
+class Sheet:
+    pass
+
+
+def build_stamp_sheet(W=512):
+    """All stamps, one shelf-packed sheet; rects[(feature, variant)] = (x, y, w, h)."""
+    cells_ = []
+    for f in FACE_ORDER:
+        mir, cx, cz, hx, hz = FACE[f]
+        w, h = int(round(2 * hx * STAMP_DENS)), int(round(2 * hz * STAMP_DENS))
+        for k, (name, fn) in enumerate(STAMPS[f]):
+            cells_.append((f, k + 1, name, w, h, fn))
+    x = y = sh = 0
+    pos = []
+    for (f, vid, name, w, h, fn) in cells_:
+        if x + w > W:
+            x, y, sh = 0, y + sh + 1, 0
+        pos.append((x, y))
+        x += w + 1
+        sh = max(sh, h)
+    H = 1
+    while H < y + sh:
+        H *= 2
+    s = Sheet()
+    s.W, s.H = W, H
+    s.rgb = np.zeros((H, W, 3))
+    s.rgb[:] = C(16, 16, 16)
+    s.alpha = np.zeros((H, W), bool)
+    s.slot = np.zeros((H, W), np.uint8)
+    s.rects, s.names = {}, {}
+    rng = np.random.default_rng(505)
+    for (f, vid, name, w, h, fn), (x0, y0) in zip(cells_, pos):
+        mir, cx, cz, hx, hz = FACE[f]
+        jj, ii = np.mgrid[0:h, 0:w]
+        u = (-hx + (ii + 0.5) / w * 2 * hx).ravel()
+        v = (hz - (jj + 0.5) / h * 2 * hz).ravel()
+        cv = Canvas(w * h, C(16, 16, 16), covered=False)
+        fn(u, v, rng.random(w * h), cv)
+        s.rgb[y0:y0 + h, x0:x0 + w] = np.round(np.clip(cv.c, 0, 1).reshape(h, w, 3) * 31) / 31
+        s.alpha[y0:y0 + h, x0:x0 + w] = cv.a.reshape(h, w)
+        s.slot[y0:y0 + h, x0:x0 + w] = cv.s.reshape(h, w)
+        s.rects[(f, vid)] = (x0, y0, w, h)
+        s.names[(f, vid)] = name
+    return s
+
+
+def compose_head(layer, hair, face, pal, sheet):
+    """Hair layer recoloured, then the identikit stamps -- the shader's work, on texels."""
+    out = recolour(layer.img, layer.slot, def_table(DEFS[hair]), pal)
+    P = layer.pmap
+    ok = layer.valid & (P[..., 1] < FRONT_Y) & (layer.slot == SL['skin'])
+    fx, fz = P[..., 0], P[..., 2] - HEAD_JOINT_Z
+    dst = def_table(DEFS['stamps'])
+    for f in FACE_ORDER:
+        vid = face.get(f, 0)
+        if not vid:
+            continue
+        mir, cx, cz, hx, hz = FACE[f]
+        u = (np.abs(fx) if mir else fx) - cx
+        v = fz - cz
+        inside = ok & (np.abs(u) < hx) & (np.abs(v) < hz)
+        x0, y0, w, h = sheet.rects[(f, vid)]
+        ii = np.clip(np.floor((u + hx) / (2 * hx) * w).astype(int), 0, w - 1)
+        jj = np.clip(np.floor((hz - v) / (2 * hz) * h).astype(int), 0, h - 1)
+        sx, sy = x0 + ii, y0 + jj
+        a = inside & sheet.alpha[sy, sx]
+        out[a] = recolour(sheet.rgb[sy[a], sx[a]], sheet.slot[sy[a], sx[a]], dst, pal)
+    return out
 
 
 # ------------------------------------------------------------------ weapons
@@ -846,7 +1570,8 @@ def build_makarov():
 # Owner decision 2026-11-30 (markoaudit/plans/bodies.md, CANON S28.8): shoulder joint
 # +-0.26 -> +-0.20 m (prop_forms arm oy 0.325 -> 0.25), arm half 0.06 -> 0.05 m (0.0625 W),
 # torso half width 0.19 -> 0.17 m (0.2125 W). These are the exported specs; SPEC_M/SPEC_F
-# above are the old 0.26 layout, kept only for the before/after comparison render.
+# above are the old 0.26 layout they derive from (the before/after render is in git:
+# 2950aa26, `-- assets/models compare`).
 # The rigid arm mesh is splayed outward (positive dcx going down) so it clears the torso.
 SPEC_M_NARROW = dict(
     SPEC_M, shoulder_x=0.20, arm_inset=0.0,
@@ -866,32 +1591,193 @@ SPEC_F_NARROW = dict(
          (1.128, .036, .039, .011, 0), (0.935, .027, .029, .020, 0), (0.900, .019, .038, .023, 0),
          (0.820, .015, .026, .026, 0)],
 )
+# Head meshes: a person wears ONE head of its silhouette; every hair layer is painted on
+# every head, and the face stamps sit at the same head-local place on all of them.
+SPEC_M_ROUND = dict(SPEC_M_NARROW, head_dome=0.016,
+                    head=[(z, hw * 1.08, hd * 1.03, cx, cy) for (z, hw, hd, cx, cy) in SPEC_M['head'][:-1]]
+                    + [(1.716, .076, .084, 0, .006)])
+SPEC_F_NOBUN = {k: v for k, v in SPEC_F_NARROW.items() if k != 'bun'}
 
 
 # ------------------------------------------------------------------ build + export
-RESIDENTS = [('resident_m', SPEC_M_NARROW, paint_resident_m, 101),
-             ('resident_f', SPEC_F_NARROW, paint_resident_f, 202)]
+# A silhouette = body meshes + head meshes; its looks = outfit layers (body layout) and
+# hair layers (one layout per head). The first entry of each list is the default look
+# (the combined .glb, the .blend, the turnaround).
+SILS = {
+    'resident_m': dict(body=SPEC_M_NARROW, heads={'head': SPEC_M_NARROW, 'head_round': SPEC_M_ROUND},
+                       outfits=['m_tank', 'm_work', 'm_shirt'],
+                       hairs=['m_combover', 'm_short', 'm_bald', 'm_long'], seed=101),
+    'resident_f': dict(body=SPEC_F_NARROW, heads={'head_bun': SPEC_F_NARROW, 'head': SPEC_F_NOBUN},
+                       outfits=['f_robe', 'f_cardigan', 'f_work'],
+                       hairs=['f_curls', 'f_bob', 'f_perm', 'f_platok'], seed=202),
+}
+BODY_W, BODY_DMAX = 256, 320.0
+HEAD_W, HEAD_DMAX = 256, 900.0
+MASK_SCALE = 16      # *_mask.png: R = slot * 16 (room for 16 slots); stamp sheet G = 255 = covered
 WEAPONS = [('ak47', build_ak47, 256, 420.0, 303), ('makarov', build_makarov, 128, 700.0, 404)]
 REPORT = []
 
 
+class Kit:
+    """One silhouette built and painted once: body meshes + outfit layers, head meshes +
+    hair layers (per head). Exports and previews reuse it; Blender objects are made per
+    scene by objects()."""
+    def __init__(self, sil):
+        cfg = SILS[sil]
+        self.sil, self.cfg = sil, cfg
+        self.body = build_body(cfg['body'])
+        charts = [c for m in self.body for c in m.charts]
+        self.d_body = pack(charts, BODY_W, BODY_W, BODY_DMAX)
+        self.outfits = {o: paint(charts, BODY_W, BODY_W, LOOK_FN[o], cfg['seed'])
+                        for o in cfg['outfits']}
+        self.heads, self.d_head, self.hairs = {}, {}, {}
+        for hn, spec in cfg['heads'].items():
+            m = build_head(spec)
+            self.heads[hn] = m
+            self.d_head[hn] = pack(m.charts, HEAD_W, HEAD_W, HEAD_DMAX)
+            for h in cfg['hairs']:
+                self.hairs[(hn, h)] = paint(m.charts, HEAD_W, HEAD_W, LOOK_FN[h], cfg['seed'] + 7)
+        self.o0, self.h0, self.hn0 = cfg['outfits'][0], cfg['hairs'][0], next(iter(cfg['heads']))
+
+    def objects(self, mats):
+        """Body parts with mats['body']; every head with mats[head name]; 'seg' = segment."""
+        coll = bpy.data.collections.new(self.sil)
+        bpy.context.scene.collection.children.link(coll)
+        body = [build_object(m, coll, mats['body'], BODY_W, BODY_W, False) for m in self.body]
+        for ob, m in zip(body, self.body):
+            ob['seg'] = m.name          # the object name may be 'pelvis.001' in a shared scene
+        heads = {}
+        for hn, m in self.heads.items():
+            ob = build_object(m, coll, mats[hn], HEAD_W, HEAD_W, False)
+            ob.name = hn
+            ob['seg'] = 'head'
+            heads[hn] = ob
+        return body, heads
+
+
+def write_png(img, path):
+    bpy.data.images.remove(make_image(os.path.basename(path)[:-4], img, path))
+
+
+def save_layer(layer, outdir, name):
+    write_png(layer.img, os.path.join(outdir, f'{name}_atlas.png'))
+    write_png(np.repeat((layer.slot * (MASK_SCALE / 255.0))[..., None], 3, 2),
+              os.path.join(outdir, f'{name}_mask.png'))
+
+
+def hexc(c):
+    return '#%02x%02x%02x' % tuple(int(round(x * 255)) for x in c)
+
+
+LOOK_COLS = ['kind', 'silhouette', 'layout', 'name', 'atlas', 'mask', 'w', 'h', 'px_per_m'] + \
+    [f'def_{s}' for s in SLOTS[1:]]
+
+
+def look_row(kind, sil, layout, name, file, W, H, d, defs):
+    row = dict(kind=kind, silhouette=sil, layout=layout, name=name, atlas=f'{file}_atlas.png',
+               mask=f'{file}_mask.png', w=W, h=H, px_per_m=f'{d:.0f}')
+    for s in SLOTS[1:]:
+        row[f'def_{s}'] = hexc(defs[s]) if s in defs else ''
+    return row
+
+
+def write_csv(path, cols, rows):
+    import csv
+    with open(path, 'w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=cols, lineterminator='\n')
+        w.writeheader()
+        w.writerows(rows)
+
+
+def export_named(objs, path, rename):
+    """Export with node names forced (a head variant's node is the segment 'head')."""
+    parked = []
+    for ob, name in rename.items():
+        clash = bpy.data.objects.get(name)
+        if clash is not None and clash is not ob:
+            clash.name = '__parked_' + name
+            parked.append((clash, name))
+    old = {ob: ob.name for ob in rename}
+    for ob, name in rename.items():
+        ob.name = name
+    export_glb(objs, path)
+    for ob, name in old.items():
+        ob.name = name
+    for clash, name in parked:
+        clash.name = name
+
+
 def make_residents():
-    for model, spec, painter, seed in RESIDENTS:
+    kits, rows = {}, []
+    for sil in SILS:
         new_scene()
-        outdir = os.path.join(OUT, model)
+        k = kits[sil] = Kit(sil)
+        outdir = os.path.join(OUT, sil)
         os.makedirs(outdir, exist_ok=True)
-        objs, d, im = realize(build_resident(spec), model, 256, 256, 160.0, painter, seed, outdir)
-        for o in objs:
+        for o, L in k.outfits.items():
+            save_layer(L, outdir, f'body_{o}')
+            rows.append(look_row('outfit', sil, 'body', o, f'{sil}/body_{o}', BODY_W, BODY_W,
+                                 k.d_body, DEFS[o]))
+        for (hn, h), L in k.hairs.items():
+            save_layer(L, outdir, f'{hn}_{h}')
+            rows.append(look_row('hair', sil, hn, h, f'{sil}/{hn}_{h}', HEAD_W, HEAD_W,
+                                 k.d_head[hn], DEFS[h]))
+        ims = {'body': make_image(f'{sil}_body', k.outfits[k.o0].img,
+                                  os.path.join(outdir, f'body_{k.o0}_atlas.png'))}
+        for hn in k.heads:
+            ims[hn] = make_image(f'{sil}_{hn}', k.hairs[(hn, k.h0)].img,
+                                 os.path.join(outdir, f'{hn}_{k.h0}_atlas.png'))
+        mats = {key: make_material(f'{sil}_{key}', im) for key, im in ims.items()}
+        body, heads = k.objects(mats)
+        for o in body:
             export_glb([o], os.path.join(outdir, o.name + '.glb'))
-        export_glb(objs, os.path.join(outdir, model + '.glb'))
+        for hn, o in heads.items():
+            export_named([o], os.path.join(outdir, hn + '.glb'), {o: 'head'})
+        h0 = heads[k.hn0]
+        export_named(body + [h0], os.path.join(outdir, sil + '.glb'), {h0: 'head'})
         total = 0
-        for o in objs:
+        for o in body:
             t = tris(o)
             total += t
-            REPORT.append(f'{model}/{o.name}: {t} tris, joint {tuple(round(c, 3) for c in o.location)}')
-        REPORT.append(f'{model}: TOTAL {total} tris, atlas 256x256 @ {d:.0f} px/m body, '
-                      f'{d * HEAD_DENS:.0f} px/m face')
-        save_blend(os.path.join(outdir, model + '.blend'), im)
+            REPORT.append(f'{sil}/{o.name}: {t} tris, joint {tuple(round(c, 3) for c in o.location)}')
+        for hn, o in heads.items():
+            REPORT.append(f'{sil}/{hn}: {tris(o)} tris, joint {tuple(round(c, 3) for c in o.location)}')
+        REPORT.append(f'{sil}: TOTAL {total + tris(h0)} tris; body atlas {BODY_W}^2 @ {k.d_body:.0f} '
+                      f'px/m, head atlas {HEAD_W}^2 @ '
+                      + ', '.join(f'{hn} {d:.0f}' for hn, d in k.d_head.items()) + ' px/m; '
+                      f'{len(k.outfits)} outfits, {len(k.hairs)} hair layers')
+        save_blend(os.path.join(outdir, sil + '.blend'), list(ims.values()))
+    return kits, rows
+
+
+def make_faces(rows):
+    sheet = build_stamp_sheet()
+    outdir = os.path.join(OUT, 'faces')
+    os.makedirs(outdir, exist_ok=True)
+    write_png(sheet.rgb, os.path.join(outdir, 'face_stamps_atlas.png'))
+    m = np.zeros((sheet.H, sheet.W, 3))
+    m[..., 0] = sheet.slot * (MASK_SCALE / 255.0)
+    m[..., 1] = sheet.alpha
+    write_png(m, os.path.join(outdir, 'face_stamps_mask.png'))
+    rows.append(look_row('stamps', '', 'face', 'face_stamps', 'faces/face_stamps', sheet.W, sheet.H,
+                         STAMP_DENS, DEFS['stamps']))
+    srows = []
+    for order, f in enumerate(FACE_ORDER):
+        mir, cx, cz, hx, hz = FACE[f]
+        for vid in range(1, len(STAMPS[f]) + 1):
+            x, y, w, h = sheet.rects[(f, vid)]
+            srows.append(dict(feature=f, variant=vid, name=sheet.names[(f, vid)], order=order,
+                              mirrored=int(mir), cx=cx, cz=cz, hx=hx, hz=hz, x=x, y=y, w=w, h=h))
+    write_csv(os.path.join(outdir, 'face_stamps.csv'),
+              ['feature', 'variant', 'name', 'order', 'mirrored', 'cx', 'cz', 'hx', 'hz',
+               'x', 'y', 'w', 'h'], srows)
+    faces = 1
+    for f in FACE_ORDER:
+        faces *= len(STAMPS[f]) + (0 if f == 'eyes' else 1)
+    REPORT.append(f'face stamps: sheet {sheet.W}x{sheet.H} @ {STAMP_DENS:.0f} px/m, '
+                  + ', '.join(f'{f} {len(STAMPS[f])}' for f in FACE_ORDER)
+                  + f' -> {faces} faces (variant 0 = none, eyes always)')
+    return sheet
 
 
 def make_weapons():
@@ -912,7 +1798,159 @@ def make_weapons():
         REPORT.append(f'{model}: {tris(gun)} tris, atlas {W}x{W} @ {d:.0f} px/m, sockets '
                       + ', '.join(f'{k}={tuple(round(c, 3) for c in (np.array(v) - m.origin))}'
                                   for k, v in sockets.items()))
-        save_blend(os.path.join(outdir, model + '.blend'), im)
+        save_blend(os.path.join(outdir, model + '.blend'), [im])
+
+
+# ------------------------------------------------------------------ choice (reference of the game's function)
+# In the game the look is a PURE FUNCTION of the alife record (CANON S28.8): nothing is
+# stored or saved, a returning NPC looks the same. This is its reference form for the
+# previews and the clone count; the weights are content and move to a data table (who
+# wears what: sex / age / faction / floor) when the game side lands. Proportions are the
+# same kind of function, but on the SIM side (the body plan scales its segments, hits
+# are judged against it, S28.3); children are that formula at low age, not a silhouette.
+GAMUT = {   # slot: (hue range, None = free; saturation range; value range)
+    'Citizens': dict(top=(None, (0.10, 0.42), (0.26, 0.70)), bottom=(None, (0.06, 0.35), (0.16, 0.50)),
+                     shoes=(None, (0.10, 0.45), (0.12, 0.38)), accent=(None, (0.20, 0.60), (0.40, 0.80)),
+                     headwear=(None, (0.25, 0.65), (0.35, 0.80))),
+    'Liquidators': dict(top=((0.20, 0.27), (0.22, 0.40), (0.26, 0.42)),
+                        bottom=((0.20, 0.27), (0.18, 0.32), (0.20, 0.34)),
+                        shoes=(None, (0.00, 0.20), (0.08, 0.18)),
+                        accent=((0.05, 0.09), (0.75, 0.90), (0.70, 0.90)),
+                        headwear=(None, (0.05, 0.25), (0.30, 0.50))),
+}
+SKIN_RAMP = [C(238, 204, 176), C(222, 178, 148), C(198, 150, 120), C(170, 120, 92), C(130, 88, 64),
+             C(92, 62, 46)]
+HAIR_SET = [C(28, 24, 22), C(58, 44, 34), C(96, 68, 44), C(130, 62, 36), C(176, 146, 96),
+            C(150, 132, 108)]
+EYE_SET = [C(70, 50, 36), C(64, 96, 132), C(78, 104, 80), C(96, 100, 104)]
+GREY = C(168, 166, 160)
+
+
+def R(rec, salt):
+    return hash01(rec['id'], salt, 0, 4242)
+
+
+def pick(opts, w, r):
+    w = np.maximum(np.asarray(w, float), 0) + 1e-9
+    c = np.cumsum(w / w.sum())
+    return opts[min(int(np.searchsorted(c, r, side='right')), len(opts) - 1)]
+
+
+def lerp(a, b, t):
+    return a + (b - a) * t
+
+
+def ramp(cols, t):
+    t = float(np.clip(t, 0, 1)) * (len(cols) - 1)
+    i = min(int(t), len(cols) - 2)
+    return lerp(cols[i], cols[i + 1], t - i)
+
+
+def look_of(rec):
+    m, age, liq = rec['sex'] == 'm', rec['age'], rec['faction'] == 'Liquidators'
+    kid = age < 16
+
+    def r(s):
+        return R(rec, s)
+    if m:
+        outfit = pick(['m_tank', 'm_work', 'm_shirt'], [0.5, 8, 1] if liq else [4, 2 * (not kid), 4], r(1))
+        hair = pick(['m_combover', 'm_short', 'm_bald', 'm_long'],
+                    [3 * (age > 35), 4, 3 * (age > 40), 2 * (age < 45)], r(2))
+        head = pick(['head', 'head_round'], [1, 1], r(3))
+    else:
+        outfit = pick(['f_robe', 'f_cardigan', 'f_work'], [0.5, 1, 8] if liq else [4, 4, 2 * (not kid)],
+                      r(1))
+        hair = pick(['f_curls', 'f_bob', 'f_perm', 'f_platok'],
+                    [3, 3, 3 * (age > 35), 4 if age > 45 else 0.7 * (not kid)], r(2))
+        head = 'head_bun' if hair == 'f_curls' else pick(['head', 'head_bun'], [3, 1], r(3))
+    face = dict(
+        eyes=pick(range(1, 9), [3, 2 * (age > 30), 2, 2, 2 * (age > 40), 0.3, 2, age > 30] if m else
+                  [3, age > 30, 2, 2, 1, 4 * (not kid), 2, age > 40], r(10)),
+        brows=pick(range(1, 8), [3, 3, 0.5, 3, 0.5, 2, 1.5 * (age > 40)] if m else
+                   [2, 0.5, 4, 1, 3, 0.5, 0.3], r(11)),
+        mouth=pick(range(1, 8), [4, 2, 0, 2 * (age > 30), 2, 1, 2] if m else
+                   [2, 2, 4 * (not kid), 1, 1, 0.3, 2], r(12)),
+        beard=0 if (not m or kid) else pick(range(0, 7), [3, 4, 3 * (age < 60), 1.5, 1, 0.7, 0.5], r(13)),
+        glasses=pick(range(0, 5), [10, 0.5 + age / 40, 0.3 + age / 50, 0.3 * (not kid), 0.2 * (not kid)],
+                     r(14)),
+        marks=pick(range(0, 7), [6 if age < 35 else (2 if age < 55 else 0.5),
+                                 0 if age < 30 else (4 if age < 55 else 2),
+                                 0 if age < 45 else (1 if age < 60 else 5),
+                                 3 if (not m and not kid) else 0.2, 0.8, 0.6 if m else 0.2,
+                                 1.5 if kid else 0.6], r(15)),
+    )
+    return dict(sil='resident_m' if m else 'resident_f', outfit=outfit, hair=hair, head=head, face=face)
+
+
+def palette_of(rec):
+    def r(s):
+        return R(rec, s)
+    pal = np.zeros((len(SLOTS), 3))
+    pal[SL['skin']] = ramp(SKIN_RAMP, r(20) ** 2.6)
+    hc = HAIR_SET[int(r(21) * len(HAIR_SET)) % len(HAIR_SET)]
+    grey = 0.0 if rec['age'] < 16 else float(np.clip((rec['age'] - 30) / 40, 0, 1)) * (0.4 + 0.6 * r(22))
+    pal[SL['hair']] = lerp(hc, GREY, grey)
+    pal[SL['eyes']] = EYE_SET[int(r(23) * len(EYE_SET)) % len(EYE_SET)]
+    for k, s in enumerate(('top', 'bottom', 'shoes', 'accent', 'headwear')):
+        hr, sr, vr = GAMUT[rec['faction']][s]
+        h = r(30 + k) if hr is None else lerp(*hr, r(30 + k))
+        pal[SL[s]] = colorsys.hsv_to_rgb(h, lerp(*sr, r(40 + k)), lerp(*vr, r(50 + k)))
+    return pal
+
+
+def proportions(rec):
+    """Height from the record (heightMm in the pool), girth, and an absolute head size;
+    the head's local scale is head/height, so tall people have relatively smaller heads
+    and children big ones -- one formula, no child silhouette."""
+    def r(s):
+        return R(rec, s)
+    age = rec['age']
+    if age < 16:
+        height, ha, g = 0.80 + 0.055 * age, 0.80 + 0.2 * age / 16, 0.9 + 0.12 * r(60)
+    else:
+        height, ha, g = rec['height'], 0.96 + 0.08 * r(61), 0.86 + 0.5 * r(60) ** 1.7
+    s = height / 1.8
+    return dict(s=s, hs=ha / s, g=g, height=height)
+
+
+def records(n, base=0):
+    out = []
+    for i in range(base, base + n):
+        def q(s, i=i):
+            return hash01(i, s, 0, 977)
+        m = q(1) < 0.5
+        kid = q(2) < 0.07
+        age = int(6 + q(3) * 10) if kid else int(18 + q(4) * 64)
+        fac = 'Liquidators' if (not kid and q(5) < 0.2) else 'Citizens'
+        z = math.sqrt(-2 * math.log(max(q(6), 1e-6))) * math.cos(2 * math.pi * q(7))
+        out.append(dict(id=i, sex='m' if m else 'f', age=age, faction=fac,
+                        height=(1.74 + 0.07 * z) if m else (1.62 + 0.06 * z)))
+    return out
+
+
+def clone_report(n=1000):
+    """Identical-looking pairs among n people (CANON S28.8 asks for no clones in a
+    bubble). 'far' is what reads at a distance (silhouette, head, hair, outfit, colours
+    binned 12 hues x 4 values, height in 5 cm, girth in 0.1); 'near' adds the face;
+    'far_flat' drops the proportions -- the share of the work the body plan does."""
+    from collections import Counter
+
+    def qc(c, hb=12, vb=4):
+        h, s, v = colorsys.rgb_to_hsv(*c)
+        return (int(h * hb) if s > 0.15 else -1, int(v * vb))
+    keys = {'near': [], 'far': [], 'far_flat': []}
+    for rec in records(n, base=100000):
+        lk, pal, pr = look_of(rec), palette_of(rec), proportions(rec)
+        far = (lk['sil'], lk['head'], lk['hair'], lk['outfit'],
+               int(colorsys.rgb_to_hsv(*pal[SL['skin']])[2] * 5), qc(pal[SL['hair']], 6, 3),
+               qc(pal[SL['top']]), qc(pal[SL['bottom']]))
+        body = (round(pr['height'] / 0.05), round(pr['g'] / 0.1))
+        keys['far_flat'].append(far)
+        keys['far'].append(far + body)
+        keys['near'].append(far + body + tuple(lk['face'][f] for f in FACE_ORDER))
+    for k, ks in keys.items():
+        pairs = sum(c * (c - 1) // 2 for c in Counter(ks).values())
+        REPORT.append(f'clones among {n}: {k}: {pairs} identical pairs')
 
 
 # ------------------------------------------------------------------ previews
@@ -1025,53 +2063,197 @@ def sim_boxes(loc, rotz=0.0, arm_oy=.25, arm_s=.0625, torso_sy=.2125):
     return out
 
 
-def previews():
+DEFAULT_LOOK = {
+    'resident_m': dict(sil='resident_m', outfit='m_tank', head='head', hair='m_combover',
+                       face=dict(eyes=2, brows=2, mouth=1, beard=1)),
+    'resident_f': dict(sil='resident_f', outfit='f_robe', head='head_bun', hair='f_curls',
+                       face=dict(eyes=6, brows=3, mouth=3, marks=3)),
+}
+
+
+def default_pal(look):
+    """The authored colours (outfit first, then hair, then stamps) -- the look as painted."""
+    pal = np.zeros((len(SLOTS), 3))
+    for src in (DEFS[look['outfit']], DEFS[look['hair']], DEFS['stamps']):
+        for s, c in src.items():
+            if not pal[SL[s]].any():
+                pal[SL[s]] = c
+    return pal
+
+
+def mem_image(name, img):
+    H, W, _ = img.shape
+    im = bpy.data.images.new(name, W, H, alpha=False)
+    px = np.ones((H, W, 4), np.float32)
+    px[..., :3] = img[::-1]
+    im.pixels.foreach_set(px.ravel())
+    return im
+
+
+def person_mats(kits, look, pal, sheet, tag):
+    """Recolour + identikit -- exactly the shader's job, done on texels for the preview."""
+    k = kits[look['sil']]
+    L = k.outfits[look['outfit']]
+    body = quantize(recolour(L.img, L.slot, def_table(DEFS[look['outfit']]), pal))
+    head = quantize(compose_head(k.hairs[(look['head'], look['hair'])], look['hair'], look['face'],
+                                 pal, sheet))
+    return {'body': make_material(tag + 'b', mem_image(tag + 'b', body)),
+            'head': make_material(tag + 'h', mem_image(tag + 'h', head))}
+
+
+def scene_kits(kits):
+    """Hidden base objects of every kit in the current scene (copied per person)."""
+    base = {}
+    for sil, k in kits.items():
+        im = mem_image(sil + '_b0', k.outfits[k.o0].img)
+        mats = {'body': make_material(sil + '_b0', im)}
+        for hn in k.heads:
+            mats[hn] = make_material(f'{sil}_{hn}0', mem_image(f'{sil}_{hn}0', k.hairs[(hn, k.h0)].img))
+        body, heads = k.objects(mats)
+        hide(body + list(heads.values()))
+        base[sil] = (body, heads)
+    return base
+
+
+def place(base, look, loc, rotz, mats, prop=None, pose=None):
+    """One person under a rig; proportions applied the way the sim's body plan will scale
+    its segments: height scales all, girth widens torso/pelvis and moves the shoulder and
+    hip joints, the head keeps its absolute size."""
+    body, heads = base[look['sil']]
+    p = prop or dict(s=1.0, hs=1.0, g=1.0)
+    g = p['g']
+    gx, gl = 1 + 0.7 * (g - 1), 1 + 0.5 * (g - 1)
+    coll = bpy.context.scene.collection
+    rig = bpy.data.objects.new('rig', None)
+    coll.objects.link(rig)
+    rig.location = loc
+    rig.rotation_euler = (0, 0, rotz)
+    rig.scale = (p['s'],) * 3
+    for o in body + [heads[look['head']]]:
+        c = o.copy()
+        coll.objects.link(c)
+        c.parent = rig
+        c.hide_render = False
+        seg = o['seg']
+        x, y, z = o.location
+        if seg == 'torso':
+            c.scale = (gx, g, 1)
+        elif seg == 'pelvis':
+            c.scale = (g, g, 1)
+        elif seg.startswith('arm'):
+            c.location = (x * gx, y, z)
+            c.scale = (gl, gl, 1)
+        elif seg.startswith('leg'):
+            c.location = (x * g, y, z)
+            c.scale = (gl, gl, 1)
+        elif seg == 'head':
+            c.scale = (p['hs'],) * 3
+        c.material_slots[0].link = 'OBJECT'
+        c.material_slots[0].material = mats['head' if seg == 'head' else 'body']
+        if pose and seg in pose:
+            c.rotation_euler = pose[seg]
+    return rig
+
+
+WALK = {'leg_l': (-0.30, 0, 0), 'leg_r': (0.30, 0, 0), 'arm_l': (0.26, 0, 0),
+        'arm_r': (-0.26, 0, 0), 'head': (0, 0, 0.35)}
+
+
+def idle_pose(rng):
+    a = rng.uniform(-0.18, 0.18)
+    return {'arm_l': (a, rng.uniform(-0.08, 0.02), 0), 'arm_r': (-a * 0.7, rng.uniform(-0.02, 0.08), 0),
+            'head': (rng.uniform(-0.12, 0.10), 0, rng.uniform(-0.3, 0.3))}
+
+
+def previews(kits, sheet):
     pdir = os.path.join(OUT, 'previews')
     os.makedirs(pdir, exist_ok=True)
-    walk = {'leg_l': (-0.30, 0, 0), 'leg_r': (0.30, 0, 0), 'arm_l': (0.26, 0, 0),
-            'arm_r': (-0.26, 0, 0), 'head': (0, 0, 0.35)}
-    for model, spec, painter, seed in RESIDENTS:
+    defmats = lambda sil, tag: person_mats(kits, DEFAULT_LOOK[sil], default_pal(DEFAULT_LOOK[sil]),
+                                           sheet, tag)
+    # turnarounds, default look
+    for sil in SILS:
         new_scene()
-        tmp = os.path.join(pdir, '_tmp')
-        os.makedirs(tmp, exist_ok=True)
-        objs, _, _ = realize(build_resident(spec), model, 256, 256, 160.0, painter, seed, tmp)
-        hide(objs)
-        setup_render((1600, 900))
+        base = scene_kits(kits)
+        mats = defmats(sil, 'd')
         for k, rz in enumerate([0.0, math.radians(-40), math.radians(90), math.pi]):
-            instance(objs, (-1.5 + k * 1.0, 0, 0), rz)
+            place(base, DEFAULT_LOOK[sil], (-1.5 + k * 1.0, 0, 0), rz, mats)
+        setup_render((1600, 900))
         camera((0, -8, 0.9), ortho=4.2, rot=(math.radians(90), 0, 0))
-        render(os.path.join(pdir, f'{model}_turnaround.png'))
+        render(os.path.join(pdir, f'{sil}_turnaround.png'))
     # walk pose + PS1 low-res shot, both residents together
     new_scene()
-    tmp = os.path.join(pdir, '_tmp')
-    groups = []
-    for model, spec, painter, seed in RESIDENTS:
-        objs, _, _ = realize(build_resident(spec), model, 256, 256, 160.0, painter, seed, tmp)
-        hide(objs)
-        groups.append(objs)
-    instance(groups[0], (-0.45, 0, 0), math.radians(-25), pose=walk)
-    instance(groups[1], (0.45, 0.2, 0), math.radians(20),
-             pose={k: (-v[0], v[1], -v[2]) for k, v in walk.items()})
+    base = scene_kits(kits)
+    m, f = defmats('resident_m', 'm'), defmats('resident_f', 'f')
+    place(base, DEFAULT_LOOK['resident_m'], (-0.45, 0, 0), math.radians(-25), m, pose=WALK)
+    place(base, DEFAULT_LOOK['resident_f'], (0.45, 0.2, 0), math.radians(20), f,
+          pose={k: (-v[0], v[1], -v[2]) for k, v in WALK.items()})
     setup_render((1280, 960))
     camera((1.6, -3.4, 1.55), target=(0, 0.1, 0.95), lens=40)
     render(os.path.join(pdir, 'residents_walk.png'))
     setup_render((320, 240), aa='OFF')
     render(os.path.join(pdir, 'residents_walk_ps1.png'), upscale=4)
     # sim boxes against the models
-    setup_render((1280, 900))
-    bpy.ops.object.select_all(action='DESELECT')
-    rigs = [o for o in bpy.context.scene.objects if o.name.startswith('rig')]
-    for o in [c for r in rigs for c in r.children] + rigs:
-        bpy.data.objects.remove(o, do_unlink=True)
-    for k, objs in enumerate(groups):
-        instance(objs, (-1.2 + k * 1.6, 0, 0))
+    new_scene()
+    base = scene_kits(kits)
+    m, f = defmats('resident_m', 'm'), defmats('resident_f', 'f')
+    for k, (sil, mats) in enumerate([('resident_m', m), ('resident_f', f)]):
+        place(base, DEFAULT_LOOK[sil], (-1.2 + k * 1.6, 0, 0), 0.0, mats)
         sim_boxes((-1.2 + k * 1.6, 0, 0))
-        instance(objs, (-0.4 + k * 1.6, 0, 0), math.radians(90))
+        place(base, DEFAULT_LOOK[sil], (-0.4 + k * 1.6, 0, 0), math.radians(90), mats)
         sim_boxes((-0.4 + k * 1.6, 0, 0), math.radians(90))
+    setup_render((1280, 900))
     bpy.context.scene.display.shading.show_backface_culling = False
     camera((0, -8, 0.9), ortho=3.6, rot=(math.radians(90), 0, 0))
     render(os.path.join(pdir, 'residents_vs_sim_boxes.png'))
+    # every authored outfit and hair in its authored colours
+    new_scene()
+    base = scene_kits(kits)
+    for row, (sil, k) in enumerate(kits.items()):
+        looks = [dict(DEFAULT_LOOK[sil], outfit=o) for o in k.cfg['outfits']]
+        looks += [dict(DEFAULT_LOOK[sil], hair=h) for h in k.cfg['hairs'][1:]]
+        looks += [dict(DEFAULT_LOOK[sil], head=hn) for hn in list(k.heads)[1:]]
+        for i, lk in enumerate(looks):
+            place(base, lk, (-2.45 + i * 0.7, 0, -row * 2.1), 0.0,
+                  person_mats(kits, lk, default_pal(lk), sheet, f'c{row}{i}'))
+    setup_render((1600, 1200))
+    camera((0, -8, -0.15), ortho=6.0, rot=(math.radians(90), 0, 0))
+    render(os.path.join(pdir, 'looks_catalog.png'))
+    # a crowd of 64: every person a record, the look its pure function
+    new_scene()
+    base = scene_kits(kits)
+    rng = np.random.default_rng(7)
+    recs = records(64)
+    for k, rec in enumerate(recs):
+        row, col = divmod(k, 8)
+        lk = look_of(rec)
+        x = -2.6 + col * 0.75 + rng.uniform(-0.18, 0.18) + (0.35 if row % 2 else 0.0)
+        y = row * 0.95 + rng.uniform(-0.2, 0.2)
+        place(base, lk, (x, y, 0), rng.uniform(-0.6, 0.6),
+              person_mats(kits, lk, palette_of(rec), sheet, f'p{k}'), proportions(rec), idle_pose(rng))
+    setup_render((1600, 900))
+    camera((0.3, -3.4, 1.72), target=(0.0, 3.0, 1.0), lens=26)
+    render(os.path.join(pdir, 'crowd_64.png'))
+    setup_render((400, 225), aa='OFF')
+    render(os.path.join(pdir, 'crowd_64_ps1.png'), upscale=4)
+    # 16 faces of the identikit, adults, front view
+    new_scene()
+    base = scene_kits(kits)
+    recs = [r for r in records(200) if r['age'] >= 16][:16]
+    for k, rec in enumerate(recs):
+        lk = look_of(rec)
+        mats = person_mats(kits, lk, palette_of(rec), sheet, f'f{k}')
+        c = base[lk['sil']][1][lk['head']].copy()
+        bpy.context.scene.collection.objects.link(c)
+        c.hide_render = False
+        c.location = ((k % 4) * 0.30, 0, -(k // 4) * 0.34)
+        c.material_slots[0].link = 'OBJECT'
+        c.material_slots[0].material = mats['head']
+    setup_render((560, 560), aa='OFF')
+    camera((0.45, -3, -0.385), ortho=1.42, rot=(math.radians(90), 0, 0))
+    render(os.path.join(pdir, 'faces_16.png'), upscale=2)
     # weapons
+    tmp = os.path.join(pdir, '_tmp')
+    os.makedirs(tmp, exist_ok=True)
     for model, builder, W, dmax, seed in WEAPONS:
         new_scene()
         m, sockets = builder()
@@ -1084,61 +2266,16 @@ def previews():
         setup_render((1200, 1200))
         camera((0, -5, 0), ortho=1.75 * L, rot=(math.radians(90), 0, 0))
         render(os.path.join(pdir, f'{model}_sheet.png'))
-    for f in os.listdir(tmp):
-        os.remove(os.path.join(tmp, f))
+    for fn in os.listdir(tmp):
+        os.remove(os.path.join(tmp, fn))
     os.rmdir(tmp)
 
 
-def compare():
-    pdir = os.path.join(OUT, 'previews')
-    tmp = os.path.join(pdir, '_tmp')
-    os.makedirs(tmp, exist_ok=True)
-    new_scene()
-    walk = {'leg_l': (-0.30, 0, 0), 'leg_r': (0.30, 0, 0), 'arm_l': (0.26, 0, 0),
-            'arm_r': (-0.26, 0, 0), 'head': (0, 0, 0.35)}
-    sets = []
-    for tagname, spec, painter, seed in [('old_m', SPEC_M, paint_resident_m, 101),
-                                         ('old_f', SPEC_F, paint_resident_f, 202),
-                                         ('new_m', SPEC_M_NARROW, paint_resident_m, 101),
-                                         ('new_f', SPEC_F_NARROW, paint_resident_f, 202)]:
-        objs, _, _ = realize(build_resident(spec), tagname, 256, 256, 160.0, painter, seed, tmp)
-        hide(objs)
-        sets.append(objs)
-    xs = [-2.0, -1.2, 0.9, 1.7]
-    for x, objs in zip(xs, sets):
-        instance(objs, (x, 0, 0))
-    sim_boxes((xs[0], 0, 0), 0, .325, .075, .2375); sim_boxes((xs[1], 0, 0), 0, .325, .075, .2375)
-    sim_boxes((xs[2], 0, 0)); sim_boxes((xs[3], 0, 0))
-    for x, label in [(-1.6, 'OLD 0.26'), (1.3, 'NEW 0.20')]:
-        bpy.ops.object.text_add(location=(x - 0.45, 0, 2.0), rotation=(math.radians(90), 0, 0))
-        t = bpy.context.active_object
-        t.data.body = label
-        t.data.size = 0.2
-    setup_render((1600, 900))
-    bpy.context.scene.display.shading.show_backface_culling = False
-    camera((0, -8, 1.0), ortho=4.8, rot=(math.radians(90), 0, 0))
-    render(os.path.join(pdir, 'shoulders_compare_front.png'))
-    for o in [o for o in bpy.context.scene.objects if o.name.startswith(('rig', 'boxes', 'Text'))]:
-        for c in list(o.children):
-            bpy.data.objects.remove(c, do_unlink=True)
-        bpy.data.objects.remove(o, do_unlink=True)
-    for x, objs, rz in zip([-1.5, -0.6, 0.7, 1.6], sets, [-0.3, 0.3, -0.3, 0.3]):
-        pose = walk if rz < 0 else {k: (-v[0], v[1], -v[2]) for k, v in walk.items()}
-        instance(objs, (x, 0, 0), rz, pose=pose)
-    setup_render((1600, 900))
-    camera((1.2, -4.6, 1.7), target=(0.05, 0, 0.95), lens=38)
-    render(os.path.join(pdir, 'shoulders_compare_walk.png'))
-    setup_render((400, 225), aa='OFF')
-    render(os.path.join(pdir, 'shoulders_compare_ps1.png'), upscale=4)
-    for f in os.listdir(tmp):
-        os.remove(os.path.join(tmp, f))
-    os.rmdir(tmp)
-
-
-if 'compare' in argv:
-    compare()
-else:
-    make_residents()
-    make_weapons()
-    previews()
+kits, look_rows = make_residents()
+sheet = make_faces(look_rows)
+write_csv(os.path.join(OUT, 'looks.csv'), LOOK_COLS, look_rows)
+make_weapons()
+clone_report()
+if 'nopreviews' not in argv:
+    previews(kits, sheet)
 print('\n'.join(['=' * 60] + REPORT + ['=' * 60]))

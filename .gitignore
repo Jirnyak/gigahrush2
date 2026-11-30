@@ -40,6 +40,7 @@ imgui.ini
 # committed model assets; its renders (previews/), the viewing scene and Blender's
 # save backups are regenerated output.
 !assets/models/*/*_atlas.png
+!assets/models/*/*_mask.png
 *.blend1
 /assets/models/showcase.blend
 
