@@ -48,7 +48,6 @@
 #include "game/particles.h"      // ParticleBurstQueue — blood/spark proposals
 #include "game/ranged_table.h"   // ItemId, for the equipped-loadout helpers
 #include "game/npc_pool.h"
-#include "game/rpg.h"      // RpgStats (POSRPG transfer)
 #include "core/wrap.h"     // wrap_delta_f — toroidal deltas, every axis
 #include "world/level_stack.h"
 #include "world/macro_grid.h"
@@ -529,17 +528,17 @@ struct PlayerMelee {
     std::uint32_t kills = 0;       // cumulative, survives possession
 };
 
-// POSRPG — move person-progression across a live-to-live camera hop.
+// Move the camera-holder's COUNTERS across a live-to-live camera hop.
 //
-// Death possession (main.cpp) and the elevator ride already capture/restore
-// their own way (old body is destroyed). Voluntary possess only swaps
-// CameraTag/Controller, so without this stamp lazy PlayerMelee starts kills at
-// 0 and cumulative shots/hits on PlayerRanged are wiped on first fire.
+// Death possession (main.cpp) carries the kill tally its own way (old body is
+// destroyed). Voluntary possess only swaps CameraTag/Controller, so without
+// this stamp lazy PlayerMelee starts kills at 0 and cumulative shots/hits on
+// PlayerRanged are wiped on first fire.
 //
 // Rules:
-//   * RpgStats: copy from -> to (person sheet follows the mind) — OVER the
-//     destination's own sheet, which `embody` laid from its row. Шаг 4 анкеты
-//     снимает это копирование: вселение оставит телу его лист.
+//   * RpgStats: NOT moved. Тело остаётся со СВОЕЙ анкетой (владелец
+//     2026-11-30, отменён POSRPG «лист следует за разумом»): вселился в
+//     старика — стал стариком. За разумом — только счётчики ниже.
 //   * PlayerMelee::kills: MOVE (zero on from, stamp on to).
 //   * PlayerRanged shots/hits: MOVE into a lazy component on to; mag/weapon/
 //     cooldowns stay on from (physical chamber belongs to the abandoned body).

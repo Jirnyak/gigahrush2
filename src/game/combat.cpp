@@ -2627,14 +2627,11 @@ bool player_melee_step(Registry& reg, NpcPool& pool, EventBus& bus, LayerId laye
 
 
 
-// POSRPG: see combat.h. Live-to-live hop — old body stays in the world.
+// See combat.h. Live-to-live hop — old body stays in the world. Лист не
+// переносится: тело остаётся со СВОЕЙ анкетой (шаг 4 анкеты).
 void transfer_player_progression(Registry& reg, Entity from, Entity to) {
     if (from == to) return;
     if (!reg.valid(from) || !reg.valid(to)) return;
-
-    if (const RpgStats* rs = reg.try_get<RpgStats>(from)) {
-        reg.emplace_or_replace<RpgStats>(to, *rs);
-    }
 
     std::uint32_t kills = 0;
     if (PlayerMelee* pm = reg.try_get<PlayerMelee>(from)) {
@@ -2657,7 +2654,7 @@ void transfer_player_progression(Registry& reg, Entity from, Entity to) {
         // counters; do not invent PlayerRanged on a body that never fired and
         // has nothing to carry (lazy attach stays lazy).
         if (shots == 0 && hits == 0 && !reg.all_of<PlayerRanged>(to))
-            return; // kills/rpg already handled above
+            return; // kills already handled above
         PlayerRanged dst{};
         if (PlayerRanged* existing = reg.try_get<PlayerRanged>(to))
             dst = *existing;

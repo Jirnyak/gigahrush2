@@ -825,9 +825,11 @@ static void test_rpg_combat_wire() {
     }
 }
 
-// POSRPG: voluntary camera-hop must carry person-progression the way death
-// and the elevator already do. transfer_player_progression is the shared stamp
-// (main.cpp possess_nearest_survivor calls it after the CameraTag swap).
+// ВСЕЛЕНИЕ СО СВОЕЙ АНКЕТОЙ (шаг 4 анкеты; владелец 2026-11-30 отменил POSRPG
+// «лист следует за разумом»): добровольный прыжок камеры переносит только
+// СЧЁТЧИКИ носителя (убито, выстрелы/попадания), лист остаётся у своего тела —
+// вселился в старика, стал стариком. transfer_player_progression — общий штамп
+// (main.cpp possess_nearest_survivor зовёт его после переноса камеры).
 static void test_rpg_possess_transfer() {
     Registry reg;
     NpcPool pool;
@@ -842,6 +844,8 @@ static void test_rpg_possess_transfer() {
     pool.height_mm(idA) = 1750;
     pool.cx(idB) = 12; pool.cy(idB) = 10; pool.cz(idB) = 1;
     pool.height_mm(idB) = 1700;
+    // Свой лист у жителя-цели, отличимый от листа игрока ниже.
+    pool.rpg(idB) = random_rpg(8, idB);
 
     // Player body + ordinary resident. Both carry their row's sheet: every
     // embodiment lays it (шаг 3 анкеты), not only the player's.
@@ -876,16 +880,24 @@ static void test_rpg_possess_transfer() {
 
     transfer_player_progression(reg, from, to);
 
-    // Sheet landed on the destination over the resident's own (POSRPG — шаг 4
-    // анкеты снимает это копирование: вселение оставит телу его лист).
+    // Лист остался у своих тел: цель — со своим листом строки, покинутое тело
+    // — с нажитым игроком.
     CHECK(reg.all_of<RpgStats>(to));
-    CHECK(reg.get<RpgStats>(to).xp == 777u);
-    CHECK(reg.get<RpgStats>(to).psi == 42);
-    CHECK(reg.get<RpgStats>(to).level == 5);
-    CHECK(reg.get<RpgStats>(to).attrPoints == 3);
-    CHECK(reg.get<RpgStats>(to).attr[static_cast<std::size_t>(Attr::Str)] == 11);
-    CHECK(reg.get<RpgStats>(to).attr[static_cast<std::size_t>(Attr::Agi)] == 9);
-    CHECK(reg.get<RpgStats>(to).attr[static_cast<std::size_t>(Attr::Int)] == 7);
+    const bool ownSheet =
+        reg.all_of<RpgStats>(to) &&
+        std::memcmp(&reg.get<RpgStats>(to), &pool.rpg(idB), sizeof(RpgStats)) == 0;
+    CHECK(ownSheet);
+    CHECK(reg.get<RpgStats>(from).xp == 777u);
+    CHECK(reg.get<RpgStats>(from).level == 5);
+    std::fprintf(stderr,
+                 "[rpg] вселение: у цели %s лист (ур. %u, строка ур. %u), у "
+                 "покинутого ур. %u; убито %u, выстрелов %u — за разумом\n",
+                 ownSheet ? "СВОЙ" : "ЧУЖОЙ",
+                 static_cast<unsigned>(reg.get<RpgStats>(to).level),
+                 static_cast<unsigned>(pool.rpg(idB).level),
+                 static_cast<unsigned>(reg.get<RpgStats>(from).level),
+                 reg.all_of<PlayerMelee>(to) ? reg.get<PlayerMelee>(to).kills : 0u,
+                 reg.all_of<PlayerRanged>(to) ? reg.get<PlayerRanged>(to).shots : 0u);
 
     // Kills MOVED.
     CHECK(reg.all_of<PlayerMelee>(to));

@@ -2196,8 +2196,8 @@ Entity possess_nearest_survivor(Registry& reg, game::NpcPool& pool, LayerId laye
     }
 
     // Detach camera & controller from current player body. Keep the old entity
-    // handle so POSRPG can move person-progression onto the new body — the old
-    // body stays alive in the world (unlike death / elevator fold_back).
+    // handle so the camera-holder's counters (kills, shots) move onto the new
+    // body — the old body stays alive in the world (unlike death).
     Entity oldPlayer = entt::null;
     for (auto e : reg.view<CameraTag, const game::NpcRef>()) {
         if (reg.get<const Transform>(e).layer != layer) continue;
@@ -2218,8 +2218,8 @@ Entity possess_nearest_survivor(Registry& reg, game::NpcPool& pool, LayerId laye
     reg.emplace<Controller>(chosen, Controller{7.0f, {0, 0, 0}, false});
     pool.set_player(chosenId, true);
     clear_inherited_mind(reg, chosen); // тот же закон, что и на пути смерти
-    // POSRPG: RpgStats + kill tally + cumulative shots/hits follow the mind.
-    // Chambered mag stays on oldPlayer (physical). [combat.h]
+    // Kill tally + cumulative shots/hits follow the mind; the sheet stays with
+    // its body (шаг 4 анкеты). Chambered mag stays on oldPlayer. [combat.h]
     if (oldPlayer != entt::null)
         game::transfer_player_progression(reg, oldPlayer, chosen);
     std::fprintf(stderr, "[gameplay] Voluntarily possessed resident #%u\n", chosenId);
@@ -3396,12 +3396,8 @@ int main(int argc, char** argv) {
     // faction row, per body instead of per floor.)
     std::uint32_t deaths = 0;
     std::uint32_t kills = 0;       // carried across possession
-    // The character sheet, carried across possession for the same reason `kills`
-    // is: a death takes the body, not the person's progression. Seeded level 1 so
-    // the very first embodiment (which happens below, before any death) has
-    // something valid to fall back to; embody_as_player overwrites it with the
-    // record's own rolled build.
-    game::RpgStats carriedRpg = game::fresh_rpg(1);
+    // Листа здесь нет: он у тела, тело — со СВОЕЙ анкетой (шаг 4 анкеты,
+    // владелец отменил POSRPG «лист следует за разумом»). За разумом — счётчики.
     bool attackHeld = false;
     bool rmbHeld = false; // ПКМ-рука (two-hands.md)
     // Carve scratch + result, reused across ops so a carve allocates nothing
@@ -3803,10 +3799,11 @@ int main(int argc, char** argv) {
         // Version 7: character sheet + crafting bank. Prefer the live entity
         // component; fall back to the death-surviving carried snapshot so a
         // mid-death F5 still banks progression. [save.h] SAVRPG
+        // Без тела (ран окончен) листа нет — пустой бланк.
         if (const game::RpgStats* rs = reg.try_get<game::RpgStats>(player))
             runState.rpg = *rs;
         else
-            runState.rpg = carriedRpg;
+            runState.rpg = game::RpgStats{};
         runState.craft = crafting;
         // Version 8 / SAVMAG: chambered mag + kill tally. Lazy-attach stays
         // lazy — only mark hasRanged when the body actually carries the
@@ -4321,7 +4318,6 @@ int main(int argc, char** argv) {
         fastTravel.unlock(startFloor);
         game::craft_init(crafting);
         playerStatus = game::StatusSet{};
-        carriedRpg = game::fresh_rpg(1);
         kills = 0;
         deaths = 0;
         playerDeaths = 0;
@@ -4536,7 +4532,6 @@ int main(int argc, char** argv) {
             reg.emplace_or_replace<game::Equipped>(player, runState.player.eq);
             game::sync_armour(reg, pool, player);
         }
-        carriedRpg = runState.rpg;
         if (reg.valid(player))
             reg.emplace_or_replace<game::RpgStats>(player, runState.rpg);
         crafting = runState.craft;
@@ -9113,16 +9108,12 @@ int main(int argc, char** argv) {
                         Entity newPlayer = possess_nearest_survivor(reg, pool, activeLayer, ppos, 8.0f);
                         if (newPlayer != entt::null) {
                             player = newPlayer;
-                            // POSRPG: keep the run-local snapshots honest so a later
-                            // death path / F5 save does not restore the pre-hop sheet
-                            // or a stale kill tally. transfer_player_progression
-                            // already stamped the components on the new body.
+                            // Keep the run-local kill tally honest so a later
+                            // death path / F5 save does not restore a stale one.
+                            // transfer_player_progression already stamped it.
                             if (const auto* pm =
                                     reg.try_get<game::PlayerMelee>(player))
                                 kills = pm->kills;
-                            if (const auto* rs =
-                                    reg.try_get<game::RpgStats>(player))
-                                carriedRpg = *rs;
                             const vec3 newPos = reg.get<Transform>(player).pos;
                             const auto* nr = reg.try_get<game::NpcRef>(player);
                             const game::NpcId newId = nr ? nr->id : 0;
@@ -9551,14 +9542,9 @@ int main(int argc, char** argv) {
                 // an entity before its loot hook ran.
                 // deadRow-снимок умер с record_death (снос пада 2026-11-08):
                 // мёртвая строка пула и так хранит всё вечно, читателя нет.
-                // The character sheet, for the same reason and at the same point:
-                // after the death point there is no component left to read, and a
-                // fresh body would otherwise arrive at level 1. `finalize_deaths`
-                // may also LEVEL this up on the killing blow, so the snapshot is
-                // taken before it runs and re-taken below when the body survives.
+                // Лист сюда не снимается: он умирает с телом, новое тело
+                // придёт со своим (шаг 4 анкеты). Снимается счёт убитых.
                 if (reg.valid(player)) {
-                    if (const auto* rs0 = reg.try_get<game::RpgStats>(player))
-                        carriedRpg = *rs0;
                     if (const auto* pm0 =
                             reg.try_get<game::PlayerMelee>(player))
                         kills = pm0->kills;
@@ -9672,8 +9658,9 @@ int main(int argc, char** argv) {
                 // и ЖИВОЙ лист персонажа заезжал в них нарочно, а не
                 // `carriedRpg`: `award_xp` мог поднять уровень, и обновление
                 // несколькими сотнями строк ниже (`carriedRpg = *rsLive`) уносило
-                // это вперёд — порядок был несущим. Системы снесены 2026-11-08;
-                // правило «живой компонент, а не его копия» остаётся.
+                // это вперёд — порядок был несущим. Системы снесены 2026-11-08,
+                // копия `carriedRpg` — шагом 4 анкеты; правило «живой
+                // компонент, а не его копия» остаётся.
                 // ЕДА, ПИТЬЁ, СОН И ОБЛЕГЧЕНИЕ ЧЕЛОВЕКА ЗДЕСЬ БОЛЬШЕ НЕ ЖИВУТ
                 // (2026-11-14, CANON S27.1). Здесь стояли мгновенные
                 // `use_best_food/drink` носителя камеры со ВТОРЫМ списанием HP
@@ -9701,15 +9688,9 @@ int main(int argc, char** argv) {
                     // дотянется. Счётчик поверх этого факта (record_death)
                     // был витриной экстракшн-лупа и снесён с ним (2026-11-08).
                     // The PlayerMelee component dies with the body; the tally of
-                    // what that person killed does not.
-                    //
-                    // Neither does the character sheet. `embody_as_player` rolls a
-                    // fresh RpgStats from the new record — wrong across a DEATH
-                    // (losing every level to a bad corridor is not the reference's
-                    // rule) and wrong across voluntary possession too (POSRPG
-                    // stamps via transfer_player_progression). Death cannot call
-                    // that helper: the old body is already gone, so this reads the
-                    // value saved off at the top of the death path (carriedRpg).
+                    // what that person killed does not. The character sheet DOES
+                    // die with the body: the survivor keeps its own (шаг 4 анкеты,
+                    // владелец отменил POSRPG — вселился в старика, стал стариком).
                     player = possess_a_survivor(reg, pool, activeLayer);
                     if (player == entt::null) {
                         // Живых на слое не осталось: в --shot завершаем прогон с
@@ -9749,13 +9730,6 @@ int main(int argc, char** argv) {
                     aim_player(reg, player);
                     reg.emplace_or_replace<game::PlayerMelee>(
                         player, game::PlayerMelee{kills});
-                    reg.emplace_or_replace<game::RpgStats>(player, carriedRpg);
-                } else if (const auto* rsLive = reg.try_get<game::RpgStats>(player)) {
-                    // The body SURVIVED the tick. Refresh the snapshot, because
-                    // finalize_deaths above may have just awarded XP and levelled it
-                    // — without this, a level earned by the killing blow would be
-                    // rolled back by the next death.
-                    carriedRpg = *rsLive;
                 }
                 ++simTick;
                 // Граница фазы освещения (S15.4, раз в 17.5 мин): плафоны

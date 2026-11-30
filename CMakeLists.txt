@@ -2982,7 +2982,11 @@ if(GIGA_BUILD_TESTS)
         #   сливает): test_rpg_one_door_of_embodiment. Мутации «лист только у
         #   игрока», «свёртка не пишет строку», «уровень жертвы со строки» —
         #   красные.
-        PASS_REGULAR_EXPRESSION "game_test: 251928 checks, 0 failures")
+        # 251928 -> 251924 (-4, 2026-11-30, анкета шаг 4 — вселение со своей
+        #   анкетой, POSRPG отменён владельцем): test_rpg_possess_transfer —
+        #   восемь проверок «лист игрока на цели» -> четыре «лист у своих тел».
+        #   Мутация «перенос копирует лист» — красная (у цели ЧУЖОЙ лист).
+        PASS_REGULAR_EXPRESSION "game_test: 251924 checks, 0 failures")
 
     # Opaque-box E2E scenario suite (форк ce066615, переавторено под наши
     # сигнатуры).
