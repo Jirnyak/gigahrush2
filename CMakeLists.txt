@@ -2973,7 +2973,16 @@ if(GIGA_BUILD_TESTS)
         # 251909 -> 251901 (-8, 2026-11-30, консольный `ride` снесён — вторая
         #   поездка мимо машины лифта, решение владельца): test_console -10
         #   проверок команды и её автодополнения, +2 «консоль её не знает».
-        PASS_REGULAR_EXPRESSION "game_test: 251921 checks, 0 failures")
+        # 251901 -> 251916 (+15, 3bca9fc3, подобранное ложится в сумку):
+        #   гейт `picked_up_item_lands_in_the_bag_not_the_hand` (test_shooter_all).
+        # 251916 -> 251921 (+5, 27c24146, анкета шаг 2 — лист рождается со
+        #   строкой): test_rpg_born_with_the_row.
+        # 251921 -> 251928 (+7, 2026-11-30, анкета шаг 3 — одна дверь
+        #   воплощения: `embody` кладёт лист строки любому телу, `fold_back`
+        #   сливает): test_rpg_one_door_of_embodiment. Мутации «лист только у
+        #   игрока», «свёртка не пишет строку», «уровень жертвы со строки» —
+        #   красные.
+        PASS_REGULAR_EXPRESSION "game_test: 251928 checks, 0 failures")
 
     # Opaque-box E2E scenario suite (форк ce066615, переавторено под наши
     # сигнатуры).

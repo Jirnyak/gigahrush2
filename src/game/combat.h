@@ -533,12 +533,13 @@ struct PlayerMelee {
 //
 // Death possession (main.cpp) and the elevator ride already capture/restore
 // their own way (old body is destroyed). Voluntary possess only swaps
-// CameraTag/Controller, so without this stamp the new body has no RpgStats
-// (ordinary embody never attaches one), lazy PlayerMelee starts kills at 0,
-// and cumulative shots/hits on PlayerRanged are wiped on first fire.
+// CameraTag/Controller, so without this stamp lazy PlayerMelee starts kills at
+// 0 and cumulative shots/hits on PlayerRanged are wiped on first fire.
 //
 // Rules:
-//   * RpgStats: copy from -> to (person sheet follows the mind).
+//   * RpgStats: copy from -> to (person sheet follows the mind) — OVER the
+//     destination's own sheet, which `embody` laid from its row. Шаг 4 анкеты
+//     снимает это копирование: вселение оставит телу его лист.
 //   * PlayerMelee::kills: MOVE (zero on from, stamp on to).
 //   * PlayerRanged shots/hits: MOVE into a lazy component on to; mag/weapon/
 //     cooldowns stay on from (physical chamber belongs to the abandoned body).

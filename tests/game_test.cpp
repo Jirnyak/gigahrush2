@@ -899,10 +899,10 @@ static void test_elevator() {
         reg.emplace<PlayerMelee>(p, PlayerMelee{/*kills=*/99});
     }
 
-    // RPG1: character sheet lives on the BODY. embody_as_player re-rolls via
-    // random_rpg(level, id) — deterministic base attrs, but mid-run XP / spent
-    // attr points / current psi are wiped unless captured like PlayerRanged.
-    // Mutate away from the fresh roll so a silent re-roll cannot pass the pin.
+    // RPG1: character sheet lives on the BODY. `embody` lays the ROW's sheet
+    // (шаг 3 анкеты), so a body rebuilt from the row instead of carried would
+    // lose mid-run XP / spent attr points / current psi the row never got.
+    // Mutate away from the row's sheet so a silent rebuild cannot pass the pin.
     CHECK(reg.all_of<RpgStats>(p)); // embody_as_player always attaches
     {
         RpgStats& rs = reg.get<RpgStats>(p);
@@ -977,8 +977,8 @@ static void test_elevator() {
     CHECK(reg.get<PlayerRanged>(p).hits == 3);
     CHECK(reg.all_of<PlayerMelee>(p));
     CHECK(reg.get<PlayerMelee>(p).kills == 99);
-    // RPG1 pin: mid-run progression must survive the body swap. Without the
-    // elevator capture, embody_as_player's random_rpg would wipe xp/psi/attrs.
+    // RPG1 pin: mid-run progression must survive the ride. The ride carries the
+    // same body; a rebuild from the row would reset xp/psi/attrs to the row's.
     CHECK(reg.all_of<RpgStats>(p));
     CHECK(reg.get<RpgStats>(p).xp == 777u);
     CHECK(reg.get<RpgStats>(p).psi == 42);

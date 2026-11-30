@@ -8,7 +8,7 @@
 #include "world/macro_grid.h"
 #include "game/faction.h"
 #include "game/prop_system.h" // Interactable — a living body is a menu ([conversation.md])
-#include "game/rpg.h"      // RpgStats, random_rpg
+#include "game/rpg.h"      // RpgStats — лист строки на теле
 #include "game/combat.h" // Corpse, Dead — метки останков в предикате вселения
 // NOTE: #include "game/ai.h" (AiBrain) goes back here when the utility AI is
 // adapted to main mob_table -- see tools/branch_port_pending/README.md
@@ -101,6 +101,12 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     climb.grip = kHumanGripOfWeight * weight0;
     reg.emplace<Climb>(e, climb);
 
+    // АНКЕТА ТЕЛА — ЛИСТ ЕГО СТРОКИ (шаг 3 анкеты, S30 п.7): любое воплощение
+    // кладёт лист записи как есть, без ролла. Живой лист — правда, пока тело
+    // стоит (опыт за убитых, очки); `fold_back` сливает его обратно в строку,
+    // и следующее воплощение того же жителя продолжает с того же места.
+    reg.emplace<RpgStats>(e, pool.rpg(id));
+
     // Render skin: a faction-tinted box the size of the collider. Cosmetic only
     // (the body pass reads it; the sim never does), so the whole embodied crowd
     // is visible out of the box.
@@ -144,16 +150,9 @@ Entity embody_as_player(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     reg.emplace<CameraTag>(e, cam);
     reg.emplace<Controller>(e, Controller{7.0f, {0, 0, 0}, false});
 
-    // Character sheet. Rolled from the record's own level, so possessing a
-    // level-7 resident gives you a level-7 build rather than a fresh one, and the
-    // roll is deterministic in the record id — re-embodying the SAME person after
-    // an elevator ride reproduces their exact str/agi/int rather than rerolling a
-    // new personality onto them.
-    //
-    // emplace_or_replace, not emplace: a caller that preserves progression across
-    // a body swap (main.cpp does this for the kill tally) overwrites this
-    // immediately afterwards, and the body is freshly built here in either case.
-    reg.emplace_or_replace<RpgStats>(e, random_rpg(pool.level(id), id));
+    // Лист игрока своего ролла больше не имеет: его положил `embody` из строки,
+    // как любому телу (шаг 3 анкеты). Строка рождается с роллом `random_rpg`
+    // того же сида (id записи), поэтому лист прежний бит-в-бит.
 
     // The equip DECISION cells, all empty ([equip.h]): the player decides by
     // hand, so a fresh embodiment fights with fists until `equip` says
@@ -162,6 +161,23 @@ Entity embody_as_player(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
 
     pool.set_player(id, true);
     return e;
+}
+
+SheetCensus sheet_census(const Registry& reg, const NpcPool& pool, LayerId layer) {
+    SheetCensus out;
+    auto view = reg.view<const NpcRef, const RpgStats, const Transform>();
+    for (auto e : view) {
+        if (view.get<const Transform>(e).layer != layer) continue;
+        const NpcRef& ref = view.get<const NpcRef>(e);
+        if (!npc_ref_current(pool, ref) || !pool.alive(ref.id)) continue;
+        const RpgStats& live = view.get<const RpgStats>(e);
+        const RpgStats& row = pool.rpg(ref.id);
+        ++out.bodies;
+        if (live.level > out.top) out.top = live.level;
+        if (live.level > row.level) out.levels += live.level - row.level;
+        if (live.level > row.level || live.xp > row.xp) ++out.grown;
+    }
+    return out;
 }
 
 bool possessable(Registry& reg, const NpcPool& pool, Entity e) {
@@ -189,6 +205,10 @@ void fold_back(Registry& reg, NpcPool& pool, const NpcRef& ref, Entity e) {
             pool.cy(id) = cell_of_body(tr->pos.y);
             pool.cz(id) = cell_of_body(tr->pos.z);
         }
+        // Живой лист — обратно в строку: опыт и очки, нажитые телом, переживают
+        // свёртку (обратная дверь к `embody`, шаг 3 анкеты).
+        if (const RpgStats* rs = reg.try_get<const RpgStats>(e))
+            pool.rpg(id) = *rs;
         pool.set_embodied(id, false);
         pool.set_player(id, false);
     }

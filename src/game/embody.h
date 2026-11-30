@@ -17,8 +17,10 @@
 //     helper. A child record embodies short and sees low; a tall one sees high.
 //   * Embodiment is reversible. hp/inventory stay canonical in the pool row (the
 //     entity shares identity by NpcId, systems read the row), so only transient
-//     ECS-owned state — position — folds back. `fold_back` writes the record's
-//     macro cell and clears NpcEmbodied, freezing it where it stood.
+//     ECS-owned state folds back — position and the live character sheet
+//     (`RpgStats`, laid from the row by `embody`). `fold_back` writes the
+//     record's macro cell and sheet and clears NpcEmbodied, freezing it where
+//     it stood.
 #pragma once
 
 #include <vector>
@@ -137,8 +139,9 @@ float body_reach(std::uint16_t height_mm);
 
 // Materialize one alife record into a live ECS entity at its macro cell.
 // Maps stature -> AABB; hp/inventory stay canonical in the pool row (the entity
-// carries an NpcRef back to it). Sets NpcEmbodied. Returns the created entity;
-// returns entt::null if id is invalid.
+// carries an NpcRef back to it). Lays the row's sheet as the body's `RpgStats`
+// — every body, not only the player's. Sets NpcEmbodied. Returns the created
+// entity; returns entt::null if id is invalid.
 Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer);
 
 // Embody `id` and additionally attach a CameraTag (eye offset from stature) and
@@ -147,12 +150,24 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer);
 Entity embody_as_player(Registry& reg, NpcPool& pool, NpcId id, LayerId layer);
 
 // Fold a live entity's transient state back into its record and de-embody it:
-// writes the macro cell (and clears NpcEmbodied / NpcPlayer), then destroys the
-// entity. Leaves the record otherwise intact and frozen in the cold pool.
+// writes the macro cell and the live sheet (and clears NpcEmbodied / NpcPlayer),
+// then destroys the entity. Leaves the record otherwise intact and frozen in
+// the cold pool.
 // Гейт поколения (E-2): ссылка не текущая (слот переработан, пока сущность
 // жила) → строка НЕ пишется — только уничтожение тела. Прежняя сигнатура с
 // голым id писала бы координаты в строку наследника слота.
 void fold_back(Registry& reg, NpcPool& pool, const NpcRef& ref, Entity e);
+
+// ПЕРЕПИСЬ ЛИСТОВ (прибор шага 3 анкеты): сколько тел слоя несут лист и
+// сколько из них ушли вперёд своей строки — нажили опыт или уровни, пока стоят.
+// До шага 3 листа у жителя не было, и «нажили» было нулём по построению.
+struct SheetCensus {
+    std::uint32_t bodies = 0;  // живых тел слоя с листом
+    std::uint32_t grown = 0;   // лист впереди строки (опыт или уровень)
+    std::uint32_t levels = 0;  // уровней набрано сверх строки, сумма
+    std::uint8_t top = 0;      // высший уровень живого листа на слое
+};
+SheetCensus sheet_census(const Registry& reg, const NpcPool& pool, LayerId layer);
 
 // ГОДНА ЛИ СУЩНОСТЬ ПОД ВСЕЛЕНИЕ — предикат обоих путей (смерть и
 // добровольное), bugs.md Б6.1.

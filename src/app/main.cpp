@@ -7938,6 +7938,15 @@ int main(int argc, char** argv) {
                     std::fprintf(stderr, "[peleng] tick=%llu этаж=%d стоит/ведёт%s\n",
                                  static_cast<unsigned long long>(simTick),
                                  currentFloor, at > 0 ? row : " нет");
+                    // Лист у каждого тела (шаг 3 анкеты): кто вырос, пока стоит.
+                    const game::SheetCensus sc =
+                        game::sheet_census(reg, pool, activeLayer);
+                    std::fprintf(stderr,
+                                 "[rpg] tick=%llu этаж=%d листов %u | нажили "
+                                 "опыт %u, уровней +%u, высший ур. %u\n",
+                                 static_cast<unsigned long long>(simTick),
+                                 currentFloor, sc.bodies, sc.grown, sc.levels,
+                                 static_cast<unsigned>(sc.top));
                 }
                 if (steerProbeOn)
                     game::steer_probe_after(reg, game::SteerLink::Guide, steerProbe);

@@ -423,6 +423,10 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
         if (const MobRef* m = reg.try_get<MobRef>(e)) {
             kind = m->kind;
             victimLevel = m->level;
+        } else if (const RpgStats* vs = reg.try_get<const RpgStats>(e)) {
+            // Живой лист тела старше строки: опыт, нажитый воплощённым, в
+            // строку ляжет только свёрткой (шаг 3 анкеты).
+            victimLevel = vs->level;
         } else if (victim != kInvalidNpc && pool.valid(victim)) {
             victimLevel = pool.level(victim);
         }

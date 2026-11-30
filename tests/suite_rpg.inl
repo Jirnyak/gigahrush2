@@ -394,9 +394,9 @@ static void test_rpg_random_build() {
 //
 // Судится: каждая посеянная запись несёт ПОЛНЫЙ лист — уровень 1..10 и ровно
 // (уровень − 1) розданных очков, — а не чистый бланк с одним байтом уровня; и
-// тело, воплощённое игроком, держит ровно лист СВОЕЙ строки. Сегодня
-// `embody_as_player` роллит лист сам тем же сидом (id записи) — шаг 3 заменит
-// ролл чтением строки, и этот гейт останется верным без правки.
+// тело, воплощённое игроком, держит ровно лист СВОЕЙ строки (с шага 3 его
+// кладёт `embody` из строки; до того `embody_as_player` роллил тот же лист сам
+// тем же сидом — гейт пережил замену без правки).
 static void test_rpg_born_with_the_row() {
     NpcPool pool;
     pool.init();
@@ -426,6 +426,82 @@ static void test_rpg_born_with_the_row() {
     if (!reg.valid(p) || !reg.all_of<RpgStats>(p)) return;
     CHECK(std::memcmp(&reg.get<RpgStats>(p), &pool.rpg(cand),
                       sizeof(RpgStats)) == 0);
+}
+
+// ---- Шаг 3 анкеты: ОДНА ДВЕРЬ ВОПЛОЩЕНИЯ ------------------------------------
+//
+// Судится: (1) любое тело, воплощённое обычным `embody`, несёт лист СВОЕЙ строки
+// бит-в-бит — лист не привилегия носителя камеры; (2) житель-убийца получает
+// опыт (компонент — лицензия, и теперь она у каждого тела), а уровень жертвы
+// читается с её ЖИВОГО листа, не с устаревшей строки; (3) `fold_back` сливает
+// нажитое обратно в строку, и повторное воплощение продолжает с того же места.
+static void test_rpg_one_door_of_embodiment() {
+    LevelStack deathStack; // труп раскладывается в кадре слоя (CANON S28)
+    deathStack.push_layer();
+    NpcPool pool;
+    pool.init();
+    EventBus bus;
+    bus.init();
+    Registry reg;
+    const NpcId cand =
+        seed_floor_from_spec(pool, 0, floor_spec(FloorKind::Padic), 91u);
+    CHECK(cand != kInvalidNpc);
+    if (cand == kInvalidNpc) return;
+
+    std::vector<std::pair<NpcId, Entity>> bodies;
+    std::uint32_t same = 0;
+    for (NpcId id = 0; id < pool.count(); ++id) {
+        if (!pool.alive(id)) continue;
+        const Entity e = embody(reg, pool, id, 0);
+        if (e == entt::null) continue;
+        bodies.emplace_back(id, e);
+        if (const RpgStats* rs = reg.try_get<const RpgStats>(e))
+            if (std::memcmp(rs, &pool.rpg(id), sizeof(RpgStats)) == 0) ++same;
+    }
+    CHECK(bodies.size() >= 2u && same == bodies.size());
+    if (bodies.size() < 2u) return;
+
+    // Жертва набрала уровни, пока стояла: живой лист выше строки на 7.
+    const auto [killerId, killer] = bodies[0];
+    const auto [victimId, victim] = bodies[1];
+    const std::uint8_t rowLevel = pool.rpg(victimId).level;
+    const std::uint8_t liveLevel = static_cast<std::uint8_t>(rowLevel + 7);
+    if (RpgStats* vs = reg.try_get<RpgStats>(victim)) vs->level = liveLevel;
+
+    // Ожидание — тот же закон опыта на копии листа убийцы.
+    RpgStats expect = pool.rpg(killerId);
+    std::int16_t hp = pool.hp(killerId), maxHp = pool.max_hp(killerId);
+    award_xp(expect, xp_for_npc_kill(liveLevel), &hp, &maxHp);
+    reg.emplace<Dead>(victim, Dead{killer, 0});
+    CHECK(finalize_deaths(reg, deathStack, pool, bus, 1) == 1u);
+    const RpgStats* ks = reg.try_get<const RpgStats>(killer);
+    const bool credited =
+        ks != nullptr && std::memcmp(ks, &expect, sizeof(RpgStats)) == 0;
+    CHECK(credited);
+    CHECK(expect.xp != pool.rpg(killerId).xp ||
+          expect.level != pool.rpg(killerId).level);  // убийство что-то дало
+    // Снять до свёртки: она уничтожит тело, указатель в хранилище умрёт.
+    const unsigned killerXp = ks != nullptr ? static_cast<unsigned>(ks->xp) : 0u;
+    const unsigned killerLv = ks != nullptr ? static_cast<unsigned>(ks->level) : 0u;
+
+    // Свёртка → строка → новое тело того же жителя.
+    fold_back(reg, pool, reg.get<NpcRef>(killer), killer);
+    const bool folded =
+        std::memcmp(&pool.rpg(killerId), &expect, sizeof(RpgStats)) == 0;
+    CHECK(folded);
+    const Entity again = embody(reg, pool, killerId, 0);
+    const RpgStats* as = reg.try_get<const RpgStats>(again);
+    const bool resumed =
+        as != nullptr && std::memcmp(as, &expect, sizeof(RpgStats)) == 0;
+    CHECK(resumed);
+    std::fprintf(stderr,
+                 "[rpg] дверь воплощения: тел %zu, лист = строке %u; житель-"
+                 "убийца жертвы ур. %u (строка %u) — опыт %u, ур. %u; свёртка %s, "
+                 "повторное воплощение %s\n",
+                 bodies.size(), same, static_cast<unsigned>(liveLevel),
+                 static_cast<unsigned>(rowLevel), killerXp, killerLv,
+                 folded ? "в строке" : "ПОТЕРЯНА",
+                 resumed ? "продолжает" : "С НУЛЯ");
 }
 
 // ---- Integration: XP actually lands on a real kill -------------------------
@@ -767,14 +843,14 @@ static void test_rpg_possess_transfer() {
     pool.cx(idB) = 12; pool.cy(idB) = 10; pool.cz(idB) = 1;
     pool.height_mm(idB) = 1700;
 
-    // Player body (has RpgStats via embody_as_player) + ordinary resident
-    // (no RpgStats — ordinary embody never attaches one).
+    // Player body + ordinary resident. Both carry their row's sheet: every
+    // embodiment lays it (шаг 3 анкеты), not only the player's.
     Entity from = embody_as_player(reg, pool, idA, layer);
     Entity to = embody(reg, pool, idB, layer);
     CHECK(from != entt::null);
     CHECK(to != entt::null);
     CHECK(reg.all_of<RpgStats>(from));
-    CHECK(!reg.all_of<RpgStats>(to));
+    CHECK(reg.all_of<RpgStats>(to));
     CHECK(!reg.all_of<PlayerMelee>(from));
     CHECK(!reg.all_of<PlayerRanged>(from));
 
@@ -800,7 +876,8 @@ static void test_rpg_possess_transfer() {
 
     transfer_player_progression(reg, from, to);
 
-    // Sheet landed on the destination (NPC body never had one before).
+    // Sheet landed on the destination over the resident's own (POSRPG — шаг 4
+    // анкеты снимает это копирование: вселение оставит телу его лист).
     CHECK(reg.all_of<RpgStats>(to));
     CHECK(reg.get<RpgStats>(to).xp == 777u);
     CHECK(reg.get<RpgStats>(to).psi == 42);
@@ -937,6 +1014,7 @@ static void test_rpg_all() {
     test_rpg_award_and_spend();
     test_rpg_random_build();
     test_rpg_born_with_the_row();
+    test_rpg_one_door_of_embodiment();
     test_rpg_kill_awards_xp();
     test_rpg_combat_wire();
     test_rpg_possess_transfer();
