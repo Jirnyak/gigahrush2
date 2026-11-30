@@ -52,8 +52,8 @@ enum class ConsoleRequest : std::uint32_t {
     Mouselook, // toggle mouse look
     Fly,       // toggle fly — routed through the input bridge so it stays a
                // PlayerCommand button ([netcode-seam]), unlike noclip
-    FloorUp,   // ride one floor up (the `ride` command)
-    FloorDown, // ride one floor down
+    // (FloorUp/FloorDown СНЕСЕНЫ 2026-11-30 вместе с командой `ride`: вторая
+    // поездка мимо машины лифта, решение владельца «снеси его нафиг».)
     Save,      // save the run
     Load,      // load the run
     Heal,      // survival one-shot (аптечка — мгновенно; деяния у `heal` нет)
@@ -231,7 +231,7 @@ private:
 };
 
 // Register the universal command set: help, spawn <mob> [count], god, noclip,
-// teleport <floor>, ride <up|down>, plus one request row per ConsoleRequest
+// teleport <floor>, plus one request row per ConsoleRequest
 // action (fly, save, load, heal, eat, drink, door, possess, interact, sell,
 // vendor, resupply, craft, scrap, attr str/agi/int, hud, menu, console,
 // mouselook, quit).

@@ -50,7 +50,7 @@ static void test_console_registry_rules() {
     CHECK(defaults.find("fasttravel") != nullptr); // §24 lattice hub jump
     CHECK(defaults.find("ft") != nullptr);
     CHECK(defaults.find("help") != nullptr);
-    CHECK(defaults.find("ride") != nullptr);
+    CHECK(defaults.find("ride") == nullptr); // снесена 2026-11-30 (владелец)
 
     CHECK(defaults.find("fly") != nullptr);
     CHECK(defaults.find("save") != nullptr);
@@ -99,20 +99,9 @@ static void test_console_requests() {
     CHECK(!con.exec(ctx, "attr luck", out, sizeof out));
     CHECK(ctx.take_requests() == 0);
 
-    // ride <up|down> -> one direction bit; anything else refused, bits clean.
-    CHECK(con.exec(ctx, "ride up", out, sizeof out));
-    CHECK(ctx.take_requests() == request_bit(ConsoleRequest::FloorUp));
-    CHECK(con.exec(ctx, "ride down", out, sizeof out));
-    CHECK(ctx.take_requests() == request_bit(ConsoleRequest::FloorDown));
-    CHECK(!con.exec(ctx, "ride sideways", out, sizeof out));
-    CHECK(!con.exec(ctx, "ride", out, sizeof out));
+    // `ride` снесена 2026-11-30: консоль её не знает и битов не ставит.
+    CHECK(!con.exec(ctx, "ride down", out, sizeof out));
     CHECK(ctx.take_requests() == 0);
-
-    // Completion knows the two directions.
-    const char* cands[8];
-    CHECK(con.complete(ctx, "ride ", cands, 8) == 2);
-    CHECK(con.complete(ctx, "ride u", cands, 8) == 1);
-    CHECK(std::strcmp(cands[0], "up") == 0);
 
     // sphere <material> [r] — материал ИЗ ТАБЛИЦЫ по CSV-имени (единый спавн
     // материи, neon-topology.md): имя строки узнаётся, мусор и пустота

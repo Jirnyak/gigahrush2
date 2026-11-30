@@ -508,41 +508,6 @@ std::uint32_t complete_fasttravel(const ConsoleContext& ctx, int argIndex,
     return n;
 }
 
-// --- ride <up|down> --------------------------------------------------------
-
-bool cmd_ride(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
-              std::size_t cap) {
-
-    if (argc < 2) {
-        put(out, cap, "usage: ride <up|down>");
-        return false;
-    }
-    if (ieq(argv[1], "up")) {
-        ctx.requestBits |= request_bit(ConsoleRequest::FloorUp);
-        put(out, cap, "riding up...");
-        return true;
-    }
-    if (ieq(argv[1], "down")) {
-        ctx.requestBits |= request_bit(ConsoleRequest::FloorDown);
-        put(out, cap, "riding down...");
-        return true;
-    }
-    if (out && cap)
-        std::snprintf(out, cap, "ride: '%s' is not up or down", argv[1]);
-    return false;
-}
-
-std::uint32_t complete_ride(const ConsoleContext&, int argIndex,
-                            const char* prefix, const char** out,
-                            std::uint32_t cap) {
-    if (argIndex != 1) return 0;
-    static const char* kDirs[] = {"up", "down"};
-    std::uint32_t n = 0;
-    for (const char* d : kDirs)
-        if (n < cap && iprefix(prefix, d)) out[n++] = d;
-    return n;
-}
-
 // --- carve [radius] [power] -------------------------------------------------
 // The universal destruction op ([world/destruct.h]) as a console row. The
 // command only PROPOSES a sphere (radius, power); the app aims it ahead of the
@@ -1331,8 +1296,8 @@ bool console_register_defaults(Console& con) {
                    cmd_fasttravel, complete_fasttravel});
     ok &= con.add({"ft", "ft <floor>", "alias of fasttravel", cmd_fasttravel,
                    complete_fasttravel});
-    ok &= con.add({"ride", "ride <up|down>", "ride one floor up or down",
-                   cmd_ride, complete_ride});
+    // `ride <up|down>` СНЕСЕНА 2026-11-30 (владелец): вторая поездка мимо
+    // машины лифта и закона дверей. Этаж меняется кабиной; дев-прыжок — `tp`/`ft`.
 
     ok &= con.add({"carve", "carve [radius] [power]",
                    "blast a sphere out of the world ahead of the camera",

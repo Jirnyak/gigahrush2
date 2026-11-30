@@ -132,11 +132,12 @@ kLatticeDim³`, so five nodes per axis would take the fine nav bake from **128 M
 to 250 MiB** and break the nav-cache wire pin (`kNavCoarseWire == 13056`, sized at
 64 nodes). Three separate sets would have needed a second lattice constant.
 
-The window is rows of **console lines** — `ride down`, `ride up`, `ft <N>` — all of
-which existed before it and are unchanged by it, exactly like the pause menu. It
-adds a place to CHOOSE, not a mechanism, so console, keybind and window cannot
-drift apart, and the ride still goes through the deferred request drain rather
-than happening mid-frame. `[` and `]` keep working from anywhere.
+The window adds a place to CHOOSE, not a mechanism: ВНИЗ/ВВЕРХ and the fast-travel
+rows all start the lift machine from the cabin (Prebuild + the door law). The
+console `ride up/down` and the `[`/`]` keys that used to sit beside it were a
+second ride past the machine and its doors; `ride` was removed 2026-11-30 (owner),
+the keys long before. Dev jumps remain `tp`/`ft`, and a synchronous arrival into
+a cabin waits for the same `WaitFresh` signal as the machine.
 
 Two seams had to be made honest first:
 

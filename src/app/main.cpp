@@ -10,8 +10,8 @@
 // each themed by its FloorKind (floor_gen.h / floors.md) and wired through a
 // FloorRegistry. Only the ACTIVE floor is kept live — its World is generated and
 // its crowd embodied on entry, and folded back into the cold pool on exit
-// (streaming, floor_stream.h / master_prompt #9). `[` and `]` ride down/up a
-// floor.
+// (streaming, floor_stream.h / master_prompt #9). Floors change through the
+// elevator cabin.
 //
 // Controls are DATA, not code: every key lives in the KeybindTable
 // ([keybind.h]) as a row mapping a scancode to a console command
@@ -4194,21 +4194,15 @@ int main(int argc, char** argv) {
     // слота файлов нет → ensure_loaded генерирует, развилка сущностей идёт
     // generate-веткой и сеет всё свежим. Тот же F9-хребет: unload → build →
     // сущностная половина → двери/нав/зеркала → тело.
-    auto do_ride = [&](bool absolute, int target, int landHub = -1) -> bool {
-        const int resolvedTarget =
-            absolute ? target
-                     : game::next_labelled_floor(registry, currentFloor, target);
-        if (resolvedTarget == currentFloor ||
-            registry.module_at(resolvedTarget) == game::kInvalidModule) {
+    // Синхронный прыжок на этаж `target` (дев-`tp`/`ft`, фолбэк отказавшего
+    // Prebuild). Относительная ветка умерла с консольным `ride` 2026-11-30.
+    auto do_ride = [&](int target, int landHub = -1) -> bool {
+        if (target == currentFloor ||
+            registry.module_at(target) == game::kInvalidModule) {
             return false;
         }
         char loadMsg[96];
-        if (absolute)
-            std::snprintf(loadMsg, sizeof loadMsg, "ПЕРЕХОД НА ЭТАЖ %d...",
-                          target);
-        else
-            std::snprintf(loadMsg, sizeof loadMsg, "%s...",
-                          target < 0 ? "СПУСК ЛИФТА" : "ПОДЪЁМ ЛИФТА");
+        std::snprintf(loadMsg, sizeof loadMsg, "ПЕРЕХОД НА ЭТАЖ %d...", target);
         draw_loading_frame(loadMsg, 0.45f);
         // Pass the player's durable record id so the destination crowd skips it
         // instead of spawning a second player.
@@ -4216,12 +4210,8 @@ int main(int argc, char** argv) {
                                             : game::kInvalidNpc;
         leave_current_floor();
         game::RideResult ride =
-            absolute ? streamer.teleport(stack, registry, reg, pool, player,
-                                         currentFloor, target, game::kArrivalCoord,
-                                         pid, landHub)
-                     : streamer.travel(stack, registry, reg, pool, player,
-                                       currentFloor, target, game::kArrivalCoord,
-                                       pid);
+            streamer.teleport(stack, registry, reg, pool, player, currentFloor,
+                              target, game::kArrivalCoord, pid, landHub);
         return arrive_after_ride(ride, landHub);
     };
 
@@ -4247,7 +4237,7 @@ int main(int argc, char** argv) {
             }
             // Уже резидентен или нет слота — редкий дев-случай: честная
             // синхронная поездка тем же законом прибытия.
-            return do_ride(/*absolute=*/true, dst, hub);
+            return do_ride(dst, hub);
         }
         // Хвост фоновой записи — ДО старта воркера: restore-ветка Prebuild
         // читает файл целевого этажа, а туда-обратно (0->4->0) целевой этаж
@@ -5362,7 +5352,7 @@ int main(int argc, char** argv) {
             // Дев-телепорт во время лифтовой поездки молча гасится: два
             // одновременных перехода делят два физических слота и мир под
             // закрытыми дверьми — гонка по построению.
-            if (liftRide == LiftRide::Idle) do_ride(/*absolute=*/true, dst, hub);
+            if (liftRide == LiftRide::Idle) do_ride(dst, hub);
             // --shot --floor N --pos/--yaw/--pitch: КАМЕРА ПЕРЕСТАВЛЯЕТСЯ И
             // ПОСЛЕ ПРЫЖКА. До 2026-10-01 ключи действовали только на старте
             // (floor 0), а после телепорта камеру задавало место высадки плюс
@@ -5899,18 +5889,8 @@ int main(int argc, char** argv) {
                              vrMode ? "включено" : "выключено",
                              static_cast<double>(vrIpd));
             }
-            // Floor travel (#8/#9): streams the destination in on demand and
-            // folds the departed floor's crowd back into the cold pool, so only
-            // ONE floor is ever live. The whole depart/arrive sequence is shared
-            // with the console teleport — see do_ride above the loop.
-            // Гейт liftRide: дев-поездка поверх лифтовой машины = два
-            // перехода на двух слотах разом (та же причина, что у телепорта).
-            if (has(ConsoleRequest::FloorDown) && shell.playing() &&
-                liftRide == LiftRide::Idle)
-                do_ride(/*absolute=*/false, -1);
-            if (has(ConsoleRequest::FloorUp) && shell.playing() &&
-                liftRide == LiftRide::Idle)
-                do_ride(/*absolute=*/false, +1);
+            // Здесь консольный `ride` вёл относительную поездку мимо машины
+            // лифта; снесён 2026-11-30 (владелец). Этаж меняется кабиной.
             // Fly stays a PlayerCommand button: the bridge queues the edge and
             // the server flips the state ([netcode-seam]).
             if (has(ConsoleRequest::Fly) && shell.playing()) input.queue_fly_toggle();
@@ -10952,8 +10932,8 @@ int main(int argc, char** argv) {
         // в навигации снесена, и остался первый: третий набор столбов требовал
         // бы второй решёточной константы.
         //
-        // EVERY ROW IS A CONSOLE LINE, exactly like the pause menu: `ride down`,
-        // `ride up`, `ft <N>` all existed before this window and are unchanged by it.
+        // ВНИЗ/ВВЕРХ — машина лифта из кабины; строки быстрого перехода — та
+        // же машина (консольный `ride` снесён 2026-11-30, второй поездки нет).
         // The menu adds a PLACE TO CHOOSE, not a mechanism — so the console, a
         // keybind and this window cannot drift, and the deferred-request drain keeps
         // the ride out of the middle of a frame.
@@ -10996,8 +10976,8 @@ int main(int argc, char** argv) {
                     refresh_console_ctx();
                     // 1 & 2 — соседние по номерам ДОСТУПНЫ ВСЕГДА (план,
                     // решение 2), но только из кабины — честная лифтовая
-                    // поездка (Prebuild + двери по закону). Дев-телепорт
-                    // остаётся консолью (`ride`), окну его не звать.
+                    // поездка (Prebuild + двери по закону). Второй поездки
+                    // у окна нет: консольный `ride` снесён 2026-11-30.
                     ImGui::BeginDisabled(cabin < 0);
                     if (ImGui::Button("ВНИЗ", ImVec2(-FLT_MIN, 0))) {
                         const int dst =
