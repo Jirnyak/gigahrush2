@@ -2973,7 +2973,7 @@ if(GIGA_BUILD_TESTS)
         # 251909 -> 251901 (-8, 2026-11-30, консольный `ride` снесён — вторая
         #   поездка мимо машины лифта, решение владельца): test_console -10
         #   проверок команды и её автодополнения, +2 «консоль её не знает».
-        PASS_REGULAR_EXPRESSION "game_test: 251916 checks, 0 failures")
+        PASS_REGULAR_EXPRESSION "game_test: 251921 checks, 0 failures")
 
     # Opaque-box E2E scenario suite (форк ce066615, переавторено под наши
     # сигнатуры).

@@ -421,7 +421,9 @@ MacroStats MacroSim::step(NpcPool& pool, const MacroParams& params,
             pool.faction(baby) = pool.faction(parent);
             pool.max_hp(baby) = 100;
             pool.hp(baby) = 100;
-            pool.level(baby) = static_cast<std::uint8_t>(1);
+            // Лист — тем же роллом, что у посева ([population.cpp]):
+            // новорождённый 1-го уровня, очков ноль.
+            pool.rpg(baby) = random_rpg(1, baby);
             ++births;
             ++living;
         }

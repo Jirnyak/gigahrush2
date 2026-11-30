@@ -390,6 +390,44 @@ static void test_rpg_random_build() {
     CHECK(static_cast<int>(capped.attr[0]) + capped.attr[1] + capped.attr[2] == 254);
 }
 
+// ---- Анкета рождается с записью (шаг 2 анкеты, S30 п.7) --------------------
+//
+// Судится: каждая посеянная запись несёт ПОЛНЫЙ лист — уровень 1..10 и ровно
+// (уровень − 1) розданных очков, — а не чистый бланк с одним байтом уровня; и
+// тело, воплощённое игроком, держит ровно лист СВОЕЙ строки. Сегодня
+// `embody_as_player` роллит лист сам тем же сидом (id записи) — шаг 3 заменит
+// ролл чтением строки, и этот гейт останется верным без правки.
+static void test_rpg_born_with_the_row() {
+    NpcPool pool;
+    pool.init();
+    const NpcId cand =
+        seed_floor_from_spec(pool, 0, floor_spec(FloorKind::Padic), 91u);
+    CHECK(cand != kInvalidNpc);
+    if (cand == kInvalidNpc) return;
+    std::uint32_t rows = 0, full = 0, veterans = 0;
+    for (NpcId id = 0; id < pool.count(); ++id) {
+        if (!pool.alive(id)) continue;
+        ++rows;
+        const RpgStats& r = pool.rpg(id);
+        const int spent = r.attr[0] + r.attr[1] + r.attr[2];
+        if (r.level >= 1 && r.level <= 10 && spent == r.level - 1 &&
+            r.attrPoints == 0 && r.xp == 0 && r.psi == max_psi(r))
+            ++full;
+        if (r.level > 1) ++veterans;
+    }
+    std::fprintf(stderr, "[rpg] посев: строк %u, с полным листом %u, выше 1-го "
+                 "уровня %u\n", rows, full, veterans);
+    CHECK(rows > 0 && full == rows);
+    CHECK(veterans > 0);  // посев не выродился в одних новичков
+
+    Registry reg;
+    const Entity p = embody_as_player(reg, pool, cand, 0);
+    CHECK(reg.valid(p) && reg.all_of<RpgStats>(p));
+    if (!reg.valid(p) || !reg.all_of<RpgStats>(p)) return;
+    CHECK(std::memcmp(&reg.get<RpgStats>(p), &pool.rpg(cand),
+                      sizeof(RpgStats)) == 0);
+}
+
 // ---- Integration: XP actually lands on a real kill -------------------------
 //
 // Everything above tests the formulas in isolation. This tests the WIRING, which
@@ -898,6 +936,7 @@ static void test_rpg_all() {
     test_rpg_xp_sources();
     test_rpg_award_and_spend();
     test_rpg_random_build();
+    test_rpg_born_with_the_row();
     test_rpg_kill_awards_xp();
     test_rpg_combat_wire();
     test_rpg_possess_transfer();

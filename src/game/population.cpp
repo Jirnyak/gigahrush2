@@ -215,7 +215,11 @@ NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
         // (`pool.role(id) = role_for(id, spec.kind)`). Различие тел на этаже
         // несёт `spec.factionMix` — это ДАННЫЕ строки этажа, а не пять
         // архетипов с шестью десятками чисел в заголовке.
-        pool.level(id) = static_cast<std::uint8_t>(1 + (r % 10u));
+        // АНКЕТА РОЖДАЕТСЯ С ЗАПИСЬЮ (шаг 2 анкеты, S30 п.7): лист целиком —
+        // уровень и розданные по нему очки — одним роллом, сид — id записи.
+        // Тот же ролл `embody_as_player` делал на лету, поэтому лист игрока
+        // бит-в-бит прежний; у жителя он теперь есть и без воплощения.
+        pool.rpg(id) = random_rpg(static_cast<std::uint8_t>(1 + (r % 10u)), id);
         pool.faction(id) = sample_faction(spec.factionMix, hash_u32(r ^ 0x51ed270bu));
         pool.max_hp(id) = 100;
         pool.hp(id) = 100;
