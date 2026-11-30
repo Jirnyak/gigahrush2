@@ -39,6 +39,14 @@ NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
 NpcId seed_floor_population(NpcPool& pool, int floor, std::uint32_t n,
                             std::uint32_t seed);
 
+// ЛИСТ И ЗДОРОВЬЕ ПО НЕМУ — ОДНОЙ ДВЕРЬЮ (анкета, S30 п.7). Каждый писатель
+// анкеты при рождении записи (посев этажа, рождение в макросиме) зовёт это:
+// лист ложится в строку, а максимум и текущее здоровье — `max_hp(лист)`, не
+// литерал. Дальше максимум растёт тем же законом (`award_xp` и
+// `spend_attr_point` → `credit_max_hp_gain`), так что столбец здоровья строки
+// всегда равен формуле её листа: ветеран рождается крепче новичка.
+void give_sheet(NpcPool& pool, NpcId id, const RpgStats& sheet);
+
 // Deterministic stature (mm) for an age, matching the reference's rule: children
 // scale up with age, adults settle around ~1.8 m with per-record variation.
 std::uint16_t height_for_age(std::uint8_t age, std::uint32_t jitter);

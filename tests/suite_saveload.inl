@@ -1947,7 +1947,9 @@ void candidate_slot_recycled() {
         // A seeded, living resident of THIS floor, not a blank row.
         CHECK(havePlayer && pool.floor(playerId) == 0);
         CHECK(havePlayer && pool.alive(playerId));
-        CHECK(havePlayer && pool.hp(playerId) == 100);
+        CHECK(havePlayer && pool.hp(playerId) > 0 &&
+              pool.hp(playerId) ==
+                  static_cast<std::int16_t>(max_hp(pool.rpg(playerId))));
         CHECK(havePlayer && pool.age(playerId) >= 1);
         // The newborn is still embodied, as an ordinary body: re-designation moves the
         // camera, it does not evict anybody from the floor.

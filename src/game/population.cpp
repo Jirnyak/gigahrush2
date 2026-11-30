@@ -219,10 +219,10 @@ NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
         // уровень и розданные по нему очки — одним роллом, сид — id записи.
         // Тот же ролл `embody_as_player` делал на лету, поэтому лист игрока
         // бит-в-бит прежний; у жителя он теперь есть и без воплощения.
-        pool.rpg(id) = random_rpg(static_cast<std::uint8_t>(1 + (r % 10u)), id);
+        // Здоровье — по листу той же дверью (`give_sheet`), не литералом 100.
+        give_sheet(pool, id,
+                   random_rpg(static_cast<std::uint8_t>(1 + (r % 10u)), id));
         pool.faction(id) = sample_faction(spec.factionMix, hash_u32(r ^ 0x51ed270bu));
-        pool.max_hp(id) = 100;
-        pool.hp(id) = 100;
         seed_pocket(pool, id, floor, spec, r);
         ++placed;
     }
@@ -235,6 +235,13 @@ NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
     NpcId playerId = first + placed / 2;
     if (playerId > last) playerId = last;
     return playerId;
+}
+
+void give_sheet(NpcPool& pool, NpcId id, const RpgStats& sheet) {
+    pool.rpg(id) = sheet;
+    const std::int16_t hp = static_cast<std::int16_t>(max_hp(sheet));
+    pool.max_hp(id) = hp;
+    pool.hp(id) = hp;
 }
 
 NpcId seed_floor_population(NpcPool& pool, int floor, std::uint32_t n,

@@ -5,7 +5,7 @@
 
 #include "game/faction_relations.h"  // FactionRelations, rel_row
 #include "game/floor_registry.h"     // kMinFloor / kMaxFloor / kFloorSlots
-#include "game/population.h"         // height_for_age
+#include "game/population.h"         // height_for_age, give_sheet
 
 namespace giga::game {
 
@@ -419,11 +419,10 @@ MacroStats MacroSim::step(NpcPool& pool, const MacroParams& params,
             pool.cy(baby) = pool.cy(parent);
             pool.cz(baby) = pool.cz(parent);
             pool.faction(baby) = pool.faction(parent);
-            pool.max_hp(baby) = 100;
-            pool.hp(baby) = 100;
-            // Лист — тем же роллом, что у посева ([population.cpp]):
-            // новорождённый 1-го уровня, очков ноль.
-            pool.rpg(baby) = random_rpg(1, baby);
+            // Лист — тем же роллом, что у посева, и здоровье по нему той же
+            // дверью ([population.h] `give_sheet`): новорождённый 1-го
+            // уровня, очков ноль.
+            give_sheet(pool, baby, random_rpg(1, baby));
             ++births;
             ++living;
         }

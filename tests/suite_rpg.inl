@@ -404,7 +404,8 @@ static void test_rpg_born_with_the_row() {
         seed_floor_from_spec(pool, 0, floor_spec(FloorKind::Padic), 91u);
     CHECK(cand != kInvalidNpc);
     if (cand == kInvalidNpc) return;
-    std::uint32_t rows = 0, full = 0, veterans = 0;
+    std::uint32_t rows = 0, full = 0, veterans = 0, hpBySheet = 0;
+    int hpMin = 32767, hpMax = 0;
     for (NpcId id = 0; id < pool.count(); ++id) {
         if (!pool.alive(id)) continue;
         ++rows;
@@ -414,11 +415,20 @@ static void test_rpg_born_with_the_row() {
             r.attrPoints == 0 && r.xp == 0 && r.psi == max_psi(r))
             ++full;
         if (r.level > 1) ++veterans;
+        // Здоровье строки — формула её листа, полное (`give_sheet`).
+        if (pool.max_hp(id) == static_cast<std::int16_t>(max_hp(r)) &&
+            pool.hp(id) == pool.max_hp(id))
+            ++hpBySheet;
+        hpMin = std::min(hpMin, static_cast<int>(pool.max_hp(id)));
+        hpMax = std::max(hpMax, static_cast<int>(pool.max_hp(id)));
     }
     std::fprintf(stderr, "[rpg] посев: строк %u, с полным листом %u, выше 1-го "
-                 "уровня %u\n", rows, full, veterans);
+                 "уровня %u; здоровье по листу %u (макс. %d..%d)\n", rows, full,
+                 veterans, hpBySheet, hpMin, hpMax);
     CHECK(rows > 0 && full == rows);
     CHECK(veterans > 0);  // посев не выродился в одних новичков
+    CHECK(hpBySheet == rows);
+    CHECK(hpMax > 100);   // ветеран крепче новичка
 
     Registry reg;
     const Entity p = embody_as_player(reg, pool, cand, 0);
