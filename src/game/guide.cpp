@@ -293,6 +293,14 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         }
         Velocity& vel = view.get<Velocity>(e);
         const std::size_t rank = static_cast<std::size_t>(s.rank);
+        // ТЕМП ТЕЛА (CANON S30 п.7): заявитель пишет скорость замысла, тело
+        // исполняет её со своим темпом — нужды × ноша × ловкость, одна дверь
+        // `body_pace` ([game/encumbrance.h]), та же, что у носителя камеры.
+        // Множится ОДИН раз и до дозора: окно «упёрся» меряется той скоростью,
+        // которой тело реально идёт, иначе усталое тело бросало бы цель ложно.
+        const Climb* paceOf = reg.try_get<const Climb>(e);
+        const float speed =
+            s.target.speed * (paceOf != nullptr ? paceOf->pace : 1.0f);
         // ОТКАЗ СНИМАЕТ СМЕНА ЗОНЫ (довод у `SteerProgress`): тело, которое
         // ведут, вышло из зоны, где упёрлось, — брошенные там цели снова
         // заявимы. Снимается здесь, у единственного писателя дозора, а не у
@@ -335,14 +343,14 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
                 ++out.byRank[rank];
                 continue;
             }
-            watch(e, tr.pos, kNoRoom, s.rank, s.target.speed);
-            steer_write(gf, vel, unit, s.target.speed);
-            ask_drive(e, s.target.speed);
+            watch(e, tr.pos, kNoRoom, s.rank, speed);
+            steer_write(gf, vel, unit, speed);
+            ask_drive(e, speed);
             ++out.led;
             ++out.byRank[rank];
             continue;
         }
-        watch(e, tr.pos, s.target.zone, s.rank, s.target.speed);
+        watch(e, tr.pos, s.target.zone, s.rank, speed);
         // Zone: нав по зонам. Зона тела — через дверь с опорой на соседа
         // (клетка центра тела бывает ДЫРКОЙ в разбивке — замер §88: 26 тел на
         // тик из 238 ведомых), «метры → клетка» — одной дверью
@@ -383,14 +391,14 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             // тело стоит, а не едет на прошлой скорости.
             steer_stop(gf, vel);
             if (Climb* c = reg.try_get<Climb>(e)) c->up = true;
-            ask_drive(e, s.target.speed);
+            ask_drive(e, speed);
             ++out.climbUp;
             ++out.led;
             ++out.byRank[rank];
             continue;
         }
-        steer_write(gf, vel, st.dir, s.target.speed);
-        ask_drive(e, s.target.speed);
+        steer_write(gf, vel, st.dir, speed);
+        ask_drive(e, speed);
         ++out.led;
         ++out.byRank[rank];
     }

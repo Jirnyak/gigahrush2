@@ -61,6 +61,21 @@ float body_reach(std::uint16_t height_mm) {
     return resolved_height_mm(height_mm) * 0.001f * 1.37f;
 }
 
+float body_strength(const RpgStats& sheet) {
+    return static_cast<float>(carry_capacity_g(sheet)) /
+           static_cast<float>(kCarryBaseG);
+}
+
+void body_forces(Climb& c, float bodyKg, const RpgStats& sheet) {
+    // Мерило — стандартная тяжесть мира (поле по умолчанию, а не литерал 9.81):
+    // пустое тело средней силы при 1g поднимается ровно этой долей своей
+    // скорости, а ноша и живая тяжесть входят в законе физики.
+    const float weight0 = bodyKg * length(GravityField{}.global);
+    const float str = body_strength(sheet);
+    c.legs = kHumanLegsOfWeight * weight0 * str;
+    c.grip = kHumanGripOfWeight * weight0 * str;
+}
+
 Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     if (!pool.valid(id)) return entt::null;
 
@@ -89,16 +104,12 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     // that used to sit here re-used the threshold as the impulse and zeroed
     // the derived margin — a live player landed exactly on the bleed line.
     reg.emplace<Jump>(e, Jump{});
-    // ХОД ПРОТИВ ВЕСА (CANON S30) — силы тела при рождении, той же дверью, что
-    // прыжок. Ньютоны = доля СВОЕГО веса без ноши при стандартной тяжести мира
-    // (поле по умолчанию, а не литерал 9.81): пустое тело при 1g поднимается
-    // ровно этой долей своей скорости, а ноша и тяжесть входят живыми в законе.
-    // Исполнит физика, замысел поставит писатель ходьбы.
-    const float g0 = length(GravityField{}.global);
-    const float weight0 = body_mass_kg(pool.height_mm(id)) * g0;
+    // ХОД ПРОТИВ ВЕСА (CANON S30) — силы тела дверью `body_forces`: доля СВОЕГО
+    // веса без ноши × сила листа (п.7). Здесь — первые, дальше их держит живыми
+    // шаг ноши (`encumbrance_step`). Исполнит физика, замысел поставит писатель
+    // ходьбы.
     Climb climb;
-    climb.legs = kHumanLegsOfWeight * weight0;
-    climb.grip = kHumanGripOfWeight * weight0;
+    body_forces(climb, body_mass_kg(pool.height_mm(id)), pool.rpg(id));
     reg.emplace<Climb>(e, climb);
 
     // АНКЕТА ТЕЛА — ЛИСТ ЕГО СТРОКИ (шаг 3 анкеты, S30 п.7): любое воплощение

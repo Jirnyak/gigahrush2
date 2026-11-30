@@ -121,6 +121,32 @@ struct EncumbranceEffect {
 // crushed by a division.
 EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t capacityG);
 
+// ОДНА ДВЕРЬ МНОЖИТЕЛЕЙ СВОЕЙ СКОРОСТИ (CANON S30 п.7): нужды × ноша × ловкость
+// листа — у ЛЮБОГО тела, не только у носителя камеры. Пишет её
+// `encumbrance_step` в `Climb::pace` каждого тела слоя; ведение (`guide_step`)
+// и ввод носителя читают одно и то же число. Незасеянная строка нужд (часы не
+// пошли, все нули) — темп 1: иначе формула нужд читала бы её как голод, жажду
+// и изнеможение сразу (×0.24).
+//
+// Нюанс, названный, а не залеченный: при перегрузе ноша режет темп здесь и
+// второй раз — долю подъёма в физике через живую массу; так было и у игрока.
+// Статусы (паутина, споры) сюда не входят — они пока только у носителя
+// (РАСХОЖДЕНИЕ S29.4, лечит эпик effects Ш1 тем же швом).
+float body_pace(const Needs& needs, const EncumbranceEffect& load,
+                const RpgStats& sheet);
+
+// Перепись темпа живых тел слоя — прибор строки `[темп]` (раз в 10 с сима,
+// рядом с `[rpg]`): сколько тел идёт медленнее нормы (нужды, ноша) и быстрее
+// (ловкость), самый медленный и средний темп.
+struct PaceCensus {
+    std::uint32_t bodies = 0;
+    std::uint32_t slower = 0;   // темп < 1
+    std::uint32_t faster = 0;   // темп > 1
+    float slowest = 1.0f;
+    float mean = 1.0f;
+};
+PaceCensus pace_census(const Registry& reg, LayerId layer);
+
 // What one sweep did. `playerEffect` is the camera holder's, so the app can fold
 // it into the Controller without a second lookup.
 struct EncumbranceTick {

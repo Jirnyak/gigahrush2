@@ -121,6 +121,17 @@ float body_half_height(std::uint16_t height_mm);
 // `floor_room_stride` is exported rather than duplicated ([floor_gen.h]).
 float body_mass_kg(std::uint16_t height_mm);
 
+// СИЛА ТЕЛА ИЗ ЛИСТА (CANON S30 п.7): сила масштабирует обе силы хода той же
+// мерой, что и ношу — `carry_capacity_g(лист) / kCarryBaseG` = 1 + сила/16.
+// Одна мера силы на два закона (ношу и подъём), а не второе число.
+float body_strength(const RpgStats& sheet);
+
+// Силы ног и хвата (S30 п.2): доля СВОЕГО веса без ноши при стандартной
+// тяжести мира × сила листа. Две двери зовут её — воплощение и шаг ноши
+// (`encumbrance_step`), поэтому вложенная сила видна в подъёме сразу, а не со
+// следующего воплощения («число, замороженное при рождении» — запрет S30).
+void body_forces(Climb& c, float bodyKg, const RpgStats& sheet);
+
 // The eye height for a body of this stature (world units above Transform::pos).
 // Eyes sit a little below the crown; whoever holds the camera sees from here.
 float body_eye_height(std::uint16_t height_mm);

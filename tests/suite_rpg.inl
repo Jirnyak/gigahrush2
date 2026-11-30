@@ -1213,6 +1213,91 @@ static void test_xp_one_door_of_deeds() {
                  static_cast<int>(pool.max_hp(kid)));
 }
 
+// ОДНА ДВЕРЬ МНОЖИТЕЛЕЙ (CANON S30 п.7): нужды × ноша × ловкость — темп, сила
+// листа — обе силы хода, и у ЛЮБОГО тела, а не только у носителя камеры. Два
+// жителя без камеры: усталый, перегруженный и ловкий против незасеянного
+// (часы не пошли — темп 1, а не ×0.24 голода-жажды-изнеможения сразу).
+// Ведение исполняет заявку с темпом тела — скорость и замысел подъёма.
+// Мутации: «темп только у носителя камеры», «ведение без темпа», «сила не из
+// листа» — красные.
+static void test_pace_one_door_for_every_body() {
+    NpcPool pool;
+    pool.init();
+    Registry reg;
+    seed_floor_population(pool, /*floor=*/0, /*n=*/4, /*seed=*/3u);
+    const NpcId ta = 0, tb = 1;
+    const Entity a = embody(reg, pool, ta, 0);
+    const Entity b = embody(reg, pool, tb, 0);
+    CHECK(a != entt::null && b != entt::null);
+    if (a == entt::null || b == entt::null) return;
+    CHECK(!reg.all_of<CameraTag>(a) && !reg.all_of<CameraTag>(b));
+
+    // A: изнеможён (сон 0), сыт и напоен; перегружен; ловкость 10, сила 16.
+    Needs& na = pool.needs(ta);
+    na.seeded = 1;
+    na.food = kNeedMax;
+    na.water = kNeedMax;
+    na.sleep = 0.0f;
+    RpgStats& sa = reg.get<RpgStats>(a);
+    sa.attr[static_cast<std::size_t>(Attr::Agi)] = 10;
+    sa.attr[static_cast<std::size_t>(Attr::Str)] = 16;
+    std::uint32_t heaviest = 0;
+    ItemId hid = kInvalidItem;
+    for (ItemId i = 1; i <= static_cast<ItemId>(kItemCount); ++i)
+        if (item_def(i).massG > heaviest) { heaviest = item_def(i).massG; hid = i; }
+    pool.inventory(ta).clear();
+    const std::uint32_t cap = carry_capacity_g(sa);
+    const std::uint16_t n = static_cast<std::uint16_t>(cap * 3u / 2u / heaviest + 1u);
+    pool.inventory(ta).slots[0] = ItemSlot{hid, n};
+    // B: часы не пошли, лист пуст, сумка пуста.
+    pool.needs(tb).seeded = 0;
+    reg.get<RpgStats>(b) = RpgStats{};
+    pool.inventory(tb).clear();
+
+    for (std::uint64_t t = 0; t < kEncumbrancePeriod; ++t)  // каждый — один визит
+        (void)encumbrance_step(reg, pool, 0, kSimDt, t);
+
+    const float loadScale =
+        encumbrance_of(inventory_mass_g(pool.inventory(ta)), cap).speedScale;
+    const float wantA = needs_speed_scale(na) * loadScale *
+                        (static_cast<float>(agi_move_speed_mult_e3(sa)) / 1000.0f);
+    const Climb& ca = reg.get<Climb>(a);
+    const Climb& cb = reg.get<Climb>(b);
+    CHECK(loadScale < 1.0f);                       // перегруз и правда режет
+    CHECK(std::fabs(ca.pace - wantA) < 1e-5f);
+    CHECK(ca.pace < 0.5f);                         // сон ×0.5 × ноша × 1.10
+    CHECK(cb.pace == 1.0f);                        // незасеянная строка — норма
+    // Сила 16 = вдвое больше ноши — и вдвое сильнее ноги и хват (на кг тела).
+    const float g0 = length(GravityField{}.global);
+    const float perKgA = ca.legs / (body_mass_kg(pool.height_mm(ta)) * g0);
+    const float perKgB = cb.legs / (body_mass_kg(pool.height_mm(tb)) * g0);
+    CHECK(std::fabs(perKgA - 2.0f * kHumanLegsOfWeight) < 1e-4f);
+    CHECK(std::fabs(perKgB - kHumanLegsOfWeight) < 1e-4f);
+    CHECK(std::fabs(ca.grip / ca.legs - kHumanGripOfWeight / kHumanLegsOfWeight) < 1e-5f);
+
+    // Ведение: одна и та же заявка — скорость исполняется с темпом тела.
+    const std::uint64_t tick = 100;
+    CHECK(steer_claim(reg, a, tick, SteerRank::Walk,
+                      target_dir(vec3{1, 0, 0}, kWalkSpeedMps)));
+    CHECK(steer_claim(reg, b, tick, SteerRank::Walk,
+                      target_dir(vec3{1, 0, 0}, kWalkSpeedMps)));
+    (void)guide_step(reg, ZoneNav{}, 0, tick, nullptr, nullptr);
+    const float va = length(reg.get<Velocity>(a).v);
+    const float vb = length(reg.get<Velocity>(b).v);
+    CHECK(std::fabs(va - kWalkSpeedMps * ca.pace) < 1e-4f);
+    CHECK(std::fabs(vb - kWalkSpeedMps) < 1e-4f);
+    CHECK(std::fabs(reg.get<Climb>(a).drive - kWalkSpeedMps * ca.pace) < 1e-4f);
+
+    std::fprintf(stderr,
+                 "[темп] житель без камеры: сон 0 × ноша %.2f × ловкость 10 = "
+                 "темп %.3f, идёт %.2f м/с из %.2f; сила 16 — ноги %.2f веса; "
+                 "незасеянный — темп %.2f, %.2f м/с\n",
+                 static_cast<double>(loadScale), static_cast<double>(ca.pace),
+                 static_cast<double>(va), static_cast<double>(kWalkSpeedMps),
+                 static_cast<double>(perKgA), static_cast<double>(cb.pace),
+                 static_cast<double>(vb));
+}
+
 static void test_rpg_all() {
     test_rpg_curve();
     test_rpg_derived();
@@ -1225,6 +1310,7 @@ static void test_rpg_all() {
     test_rpg_sheet_rides_the_row_save();
     test_rpg_kill_awards_xp();
     test_xp_one_door_of_deeds();
+    test_pace_one_door_for_every_body();
     test_rpg_combat_wire();
     test_rpg_possess_transfer();
     test_death_spills_inventory_to_corpse_and_cell();

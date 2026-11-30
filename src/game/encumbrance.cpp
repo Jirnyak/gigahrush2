@@ -8,6 +8,7 @@
 #include "game/item_table.h" // inventory_mass_g
 #include "game/needs.h"      // Needs, kNeedMax — the fatigue this charges
 #include "game/noise.h"      // noise_publish, NoiseProfile — crowd footsteps
+#include "game/combat.h"     // Dead, Corpse — перепись темпа считает живых
 #include "game/rpg.h"        // RpgStats, carry_capacity_g
 
 namespace giga::game {
@@ -38,6 +39,32 @@ EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t capacityG
     // FATIGUE: linear in the OVERLOAD, not in the load, so the free band really is
     // free. At double capacity this is exactly kOverloadSleepDrainPerSec.
     out.extraSleepPerSec = kOverloadSleepDrainPerSec * (ratio - 1.0f);
+    return out;
+}
+
+float body_pace(const Needs& needs, const EncumbranceEffect& load,
+                const RpgStats& sheet) {
+    const float hunger = needs.seeded != 0 ? needs_speed_scale(needs) : 1.0f;
+    return hunger * load.speedScale *
+           (static_cast<float>(agi_move_speed_mult_e3(sheet)) / 1000.0f);
+}
+
+PaceCensus pace_census(const Registry& reg, LayerId layer) {
+    PaceCensus out;
+    double sum = 0.0;
+    auto view = reg.view<const NpcRef, const Transform, const Climb>();
+    for (auto e : view) {
+        if (view.get<const Transform>(e).layer != layer) continue;
+        if (reg.any_of<Dead, Corpse>(e)) continue;
+        const float p = view.get<const Climb>(e).pace;
+        ++out.bodies;
+        if (p < 0.999f) ++out.slower;
+        if (p > 1.001f) ++out.faster;
+        if (p < out.slowest) out.slowest = p;
+        sum += static_cast<double>(p);
+    }
+    if (out.bodies > 0)
+        out.mean = static_cast<float>(sum / static_cast<double>(out.bodies));
     return out;
 }
 
@@ -76,8 +103,17 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
 
         // MASS = BODY + LOAD. This is the whole "no new mechanic" half: from here
         // `E = m*v^2/2` and `p = m*v` see the pack without either law changing.
-        view.get<Mass>(e).kg =
-            body_mass_kg(pool.height_mm(id)) + static_cast<float>(carriedG) * 0.001f;
+        const float bodyKg = body_mass_kg(pool.height_mm(id));
+        view.get<Mass>(e).kg = bodyKg + static_cast<float>(carriedG) * 0.001f;
+
+        // ТЕМП И СИЛЫ ТЕЛА (CANON S30 п.7) — одна дверь для каждого тела, тем
+        // же визитом, что ноша: нужды × ноша × ловкость в темп, сила листа — в
+        // обе силы хода. Писатели ходьбы читают `Climb::pace`, физика — силы.
+        if (Climb* climb = reg.try_get<Climb>(e)) {
+            const RpgStats sheet = rs != nullptr ? *rs : RpgStats{};
+            climb->pace = body_pace(pool.needs(id), eff, sheet);
+            body_forces(*climb, bodyKg, sheet);
+        }
 
         ++out.visited;
         if (eff.overloaded) ++out.overloaded;

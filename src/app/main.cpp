@@ -6946,18 +6946,15 @@ int main(int argc, char** argv) {
                         float sm = game::status_move_mult_e3(playerStatus) / 1000.0f;
                         if (game::status_is_rooted(playerStatus))
                             sm = 0.0f;
-                        // ENCUMBRANCE joins the SAME chain as hunger, exhaustion
-                        // and status rather than becoming a second writer of
-                        // moveSpeed — one place folds every movement multiplier
-                        // together, which is the only reason they cannot fight.
-                        ctl_->moveSpeed = kPlayerWalkSpeed * needs.speedScale * sm *
-                                          encumbrance.playerEffect.speedScale;
-                        // AGIMV: AGI multiplies walk speed (linear +1%/pt).
-                        if (const game::RpgStats* rs =
-                                reg.try_get<game::RpgStats>(player)) {
-                            ctl_->moveSpeed *=
-                                game::agi_move_speed_mult_e3(*rs) / 1000.0f;
-                        }
+                        // ТЕМП ТЕЛА (CANON S30 п.7) — ОДНА дверь множителей для
+                        // любого тела (`body_pace@game/encumbrance.h`: нужды ×
+                        // ноша × ловкость, пишет `encumbrance_step` в
+                        // `Climb::pace`); ведение жителя читает то же число.
+                        // Статус пока только у носителя — РАСХОЖДЕНИЕ S29.4,
+                        // закроет эпик effects Ш1 тем же швом.
+                        const Climb* paceOf = reg.try_get<const Climb>(player);
+                        ctl_->moveSpeed = kPlayerWalkSpeed * sm *
+                                          (paceOf != nullptr ? paceOf->pace : 1.0f);
                     }
                     // Periodic proof trail while anything is up.
                     if (lastStatusLogTick != simTick && (simTick % 60u) == 0u) {
@@ -7950,6 +7947,15 @@ int main(int argc, char** argv) {
                                  static_cast<unsigned long long>(simTick),
                                  currentFloor, sc.bodies, sc.grown, sc.levels,
                                  static_cast<unsigned>(sc.top));
+                    // Темп у каждого тела (CANON S30 п.7): одна дверь множителей.
+                    const game::PaceCensus pc = game::pace_census(reg, activeLayer);
+                    std::fprintf(stderr,
+                                 "[темп] tick=%llu этаж=%d тел %u | медленнее "
+                                 "нормы %u (мин. %.2f), быстрее %u, средний %.3f\n",
+                                 static_cast<unsigned long long>(simTick),
+                                 currentFloor, pc.bodies, pc.slower,
+                                 static_cast<double>(pc.slowest), pc.faster,
+                                 static_cast<double>(pc.mean));
                 }
                 if (steerProbeOn)
                     game::steer_probe_after(reg, game::SteerLink::Guide, steerProbe);
