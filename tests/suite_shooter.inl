@@ -285,6 +285,75 @@ void loadout_module_overrides_faction() {
     CHECK(q.itemsMax == 4 && q.magsPerGun == 3);
 }
 
+// ВЫКЛЮЧАТЕЛЬ РУКИ (loadout.md §2, репорт владельца 2026-11-30: «фонарик не
+// выключается кнопкой при экипировке»). Судится: фронт кнопки руки со светом
+// гасит и зажигает; зажатие не мигает; кнопка другой руки выключатель не
+// трогает; новый предмет в руке горит, тот же слот повторно — нет. Тело без
+// камеры — той же дверью: игрок не особенный.
+void hand_switch_flips_on_the_press_edge() {
+    ItemId lamp = kInvalidItem;
+    for (ItemId i = 1; i <= kItemCount; ++i)
+        if (item_lights(i)) {
+            lamp = i;
+            break;
+        }
+    CHECK(lamp != kInvalidItem);
+    if (lamp == kInvalidItem) return;
+    // Верб — ответ таблиц, один на все виды: свет щёлкает, ствол стреляет,
+    // метательное бросается, пустая рука бьёт.
+    CHECK(hand_verb(lamp) == HandVerb::Switch);
+    CHECK(hand_verb(kInvalidItem) == HandVerb::Swing);
+    const RangedDef* rdef = nullptr;
+    const ItemId rifle = pick_rifle(rdef);
+    CHECK(rifle == kInvalidItem || hand_verb(rifle) == HandVerb::Shoot);
+    std::uint32_t verbs[4] = {};
+    for (ItemId i = 1; i <= kItemCount; ++i)
+        ++verbs[static_cast<int>(hand_verb(i))];
+    CHECK(verbs[static_cast<int>(HandVerb::Shoot)] > 0u);
+    CHECK(verbs[static_cast<int>(HandVerb::Throw)] > 0u);
+    CHECK(verbs[static_cast<int>(HandVerb::Switch)] > 0u);
+    Registry reg;
+    NpcPool pool;
+    pool.init();
+    const NpcId id = pool.spawn();
+    Inventory& inv = pool.inventory(id);
+    inv.slots[0] = ItemSlot{lamp, 1};
+    inv.slots[1] = ItemSlot{lamp, 1};
+    const Entity e = reg.create();
+    reg.emplace<NpcRef>(e, NpcRef{id, pool.generation(id)});
+    Equipped eq;
+    CHECK(equip_hand(inv, eq, 0u, /*right=*/true));
+    reg.emplace<Equipped>(e, eq);
+    const auto lit = [&] { return hand_lit(inv, reg.get<Equipped>(e), true); };
+    CHECK(lit() == lamp);  // взятое в руку — горит
+
+    hand_trigger(reg, e, 10u, 2u);
+    CHECK(hand_switch_step(reg, pool, 10u) == 1u);
+    CHECK(lit() == kInvalidItem);
+    for (std::uint64_t t = 11; t <= 20; ++t) {
+        hand_trigger(reg, e, t, 2u);
+        CHECK(hand_switch_step(reg, pool, t) == 0u);
+    }
+    CHECK(lit() == kInvalidItem);
+    // Тик 21 — кнопка отпущена (команды нет), тик 22 — нажата снова.
+    CHECK(hand_switch_step(reg, pool, 21u) == 0u);
+    hand_trigger(reg, e, 22u, 2u);
+    CHECK(hand_switch_step(reg, pool, 22u) == 1u);
+    CHECK(lit() == lamp);
+    // Кнопка пустой ЛЕВОЙ руки фонарь правой не трогает.
+    hand_trigger(reg, e, 30u, 1u);
+    CHECK(hand_switch_step(reg, pool, 30u) == 0u);
+    CHECK(lit() == lamp);
+
+    hand_trigger(reg, e, 40u, 2u);
+    CHECK(hand_switch_step(reg, pool, 40u) == 1u);
+    Equipped& q = reg.get<Equipped>(e);
+    CHECK(equip_hand(inv, q, 0u, true));  // тот же слот — решение подтверждено
+    CHECK(lit() == kInvalidItem);
+    CHECK(equip_hand(inv, q, 1u, true));  // другой фонарь в руке — горит
+    CHECK(lit() == lamp);
+}
+
 } // namespace shooter_test
 
 static void test_shooter_all() {
@@ -295,4 +364,5 @@ static void test_shooter_all() {
     shooter_test::loot_law_zero_means_never();
     shooter_test::loot_law_is_deterministic();
     shooter_test::loadout_module_overrides_faction();
+    shooter_test::hand_switch_flips_on_the_press_edge();
 }

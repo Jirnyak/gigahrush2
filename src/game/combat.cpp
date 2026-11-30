@@ -2084,6 +2084,30 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
 }
 
 
+std::uint32_t hand_switch_step(Registry& reg, const NpcPool& pool,
+                               std::uint64_t tick) {
+    std::uint32_t clicks = 0;
+    auto view = reg.view<const HandTrigger, Equipped, const NpcRef>();
+    for (auto e : view) {
+        const HandTrigger& ht = view.get<const HandTrigger>(e);
+        if (ht.tick != static_cast<std::uint32_t>(tick)) continue;
+        const std::uint8_t edge = static_cast<std::uint8_t>(ht.sockets & ~ht.held);
+        if (edge == 0) continue;
+        const NpcRef& nr = view.get<const NpcRef>(e);
+        if (!pool.valid(nr.id)) continue;
+        Equipped& eq = view.get<Equipped>(e);
+        for (int h = 0; h < 2; ++h) {
+            if ((edge & (1u << h)) == 0) continue;
+            if (hand_verb(equipped_hand(pool.inventory(nr.id), eq, h == 1)) !=
+                HandVerb::Switch)
+                continue;
+            eq.off ^= hand_bit(h == 1);
+            ++clicks;
+        }
+    }
+    return clicks;
+}
+
 std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                           float dt, std::uint64_t tick, NoiseField* noise,
                           const StatusSet* humanStatus,

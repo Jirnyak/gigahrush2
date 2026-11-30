@@ -277,12 +277,12 @@ void visit_player(Ar& ar, P& p) {
     ar.u8(p.cy);
     ar.u8(p.cz);
     // v13: the player's equip decisions ride the snapshot ([save.h] eq).
-    // pad_ is written so the wire is exactly 4 and a future non-zero pad
-    // cannot silently drop — the same rule visit_rpg states.
+    // Четвёртый байт писался с v13 ровно затем, чтобы будущее поле не
+    // потерялось молча, — и оно пришло: выключатель рук ([equip.h] off).
     ar.u8(p.eq.handL); // байт бывшего weapon — раскладка сейва не менялась
     ar.u8(p.eq.armor);
     ar.u8(p.eq.handR); // байт бывшего tool — старый tool честно в правой руке
-    ar.u8(p.eq.pad_);
+    ar.u8(p.eq.off);
 }
 
 // Version 7: RpgStats field-by-field. pad_ is written so the wire is exactly

@@ -41,9 +41,17 @@ struct Equipped {
     std::uint8_t handL = kEquipNone; // рука ЛКМ: индекс слота 0..63
     std::uint8_t armor = kEquipNone;
     std::uint8_t handR = kEquipNone; // рука ПКМ (байт бывшего tool)
-    std::uint8_t pad_  = 0;
+    // ВЫКЛЮЧАТЕЛЬ РУК (loadout.md §2: «режимы вкл/выкл — состояние предмета
+    // в слоте»): бит 0 — предмет руки ЛКМ погашен, бит 1 — ПКМ. Ноль — горит:
+    // взятое в руку включено, как было до выключателя. Переключает кнопка
+    // руки по фронту (`hand_switch_step`, [combat.h]); новый слот в руке
+    // включён заново (`equip_hand`). Байт бывшего `pad_` — провод сейва v13
+    // уже нёс его, раскладка та же.
+    std::uint8_t off = 0;
 };
 static_assert(sizeof(Equipped) == 4, "Equipped must stay 4 bytes POD");
+
+inline constexpr std::uint8_t hand_bit(bool right) { return right ? 2u : 1u; }
 
 // Категория предмета принимается РУКОЙ? (адресация руки — выбор игрока,
 // не def: пистолет кладётся в любую из двух).
@@ -75,6 +83,30 @@ int equipped_index(const Inventory& inv, const Equipped& eq, EquipSlot slot);
 
 // То же, но сразу ItemId (kInvalidItem, если решения нет).
 ItemId equipped_item(const Inventory& inv, const Equipped& eq, EquipSlot slot);
+
+// --- Свет из руки -----------------------------------------------------------
+// Строка светит? Радиус и интенсивность — парой, одинокий ноль в любой из
+// колонок означает «не источник» (тот же закон, что `prop_emits_light`).
+inline bool item_lights(ItemId id) {
+    if (!item_valid(id)) return false;
+    const ItemDef& d = item_def(id);
+    return d.lightRadiusMm != 0 && d.lightIntensityE3 != 0;
+}
+
+// Светящий предмет в руке, и его выключатель включён: ItemId или kInvalidItem.
+// Один ответ для излучателя и для любого будущего читателя «у тела свет».
+ItemId hand_lit(const Inventory& inv, const Equipped& eq, bool right);
+
+// --- Верб руки --------------------------------------------------------------
+// ЧТО ДЕЛАЕТ КНОПКА РУКИ — ОДИН ОТВЕТ ТАБЛИЦАМИ (two-hands.md: «верб
+// диспатчится ТАБЛИЦАМИ, не switch по именам»; loadout.md §2: один закон
+// «активировать предмет в руке»). Строка weapons_ranged.csv — стрелять, а
+// если предмет сам себе боеприпас — бросить; свет-колонки items.csv —
+// щёлкнуть выключателем; всё прочее и пустая рука — ударить (строка
+// weapons_melee.csv или кулак). Новый вид предмета — строки CSV и одно
+// слагаемое здесь; у вызывающих веток по видам предметов нет.
+enum class HandVerb : std::uint8_t { Swing, Shoot, Throw, Switch };
+HandVerb hand_verb(ItemId id);
 
 // --- Износ ------------------------------------------------------------------
 // Состояние — байт `condition` клетки ([inventory.h]); СКОРОСТЬ — данные, и

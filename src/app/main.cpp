@@ -1066,11 +1066,12 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
             // светит из ТОЙ руки, где лежит — фонарик на ЛКМ или ПКМ, или
             // по одному в каждой. Параллакс руки зеркален по стороне.
             for (int hIdx = 0; hIdx < 2; ++hIdx) {
-                const game::ItemId tool = game::equipped_hand(
+                // Выключатель руки ([equip.h] off): погашенный светит нулём.
+                const game::ItemId tool = game::hand_lit(
                     pool->inventory(nr->id), *eq, hIdx == 1);
                 if (tool == game::kInvalidItem) continue;
                 const game::ItemDef& d = game::item_def(tool);
-                if (d.lightRadiusMm != 0 && d.lightIntensityE3 != 0) {
+                {
                     // Фонарик — В РУКЕ, не в глазу. Свет с нулевым параллаксом
                     // от камеры не может показать НИ ОДНОЙ тени по построению
                     // (заслон прячет путь света и путь взгляда одновременно) и
@@ -9140,13 +9141,13 @@ int main(int argc, char** argv) {
                 if (reg.valid(player))
                     game::entity_health(reg, pool, player, preHp, preMax);
 
-                // ДВЕ РУКИ (two-hands.md): верб каждой руки решает ТИП
-                // предмета в ней таблицами — ствол стреляет, метательное
-                // бросается, пустая/холодная рука бьёт. Руки НЕЗАВИСИМЫ
-                // (решение владельца: очередь с одной, граната с другой —
-                // ствольный cooldownMs и throwCooldownMs раздельны).
-                bool gunL = false, gunR = false;
-                bool thrownL = false, thrownR = false;
+                // ДВЕ РУКИ (two-hands.md): верб каждой руки — ОДИН ответ
+                // таблиц `hand_verb` ([equip.h]): ствол стреляет, метательное
+                // бросается, свет щёлкает выключателем, пустая/холодная рука
+                // бьёт. Руки НЕЗАВИСИМЫ (решение владельца: очередь с одной,
+                // граната с другой).
+                game::HandVerb verbL = game::HandVerb::Swing;
+                game::HandVerb verbR = game::HandVerb::Swing;
                 if (reg.valid(player))
                     if (const auto* nrg = reg.try_get<game::NpcRef>(player))
                         if (pool.valid(nrg->id)) {
@@ -9158,14 +9159,7 @@ int main(int argc, char** argv) {
                                         game::equipped_hand(
                                             pool.inventory(nrg->id), *peq,
                                             hr == 1);
-                                    const bool gun =
-                                        game::ranged_for_item(hi) != nullptr &&
-                                        !game::ranged_is_thrown(hi);
-                                    const bool thr =
-                                        game::ranged_for_item(hi) != nullptr &&
-                                        game::ranged_is_thrown(hi);
-                                    (hr ? gunR : gunL) = gun;
-                                    (hr ? thrownR : thrownL) = thr;
+                                    (hr ? verbR : verbL) = game::hand_verb(hi);
                                 }
                         }
                 // ВТОРАЯ ПАРА РУК — ГЕЙМПАД. Триггеры складываются с мышью по
@@ -9190,9 +9184,10 @@ int main(int argc, char** argv) {
                 // метательным — бросок ЕЁ предмета (закон владельца,
                 // приоритетов нет по построению). throwWanted остаётся
                 // путём консоли/харнесса (скан сумки).
-                const bool throwHandL =
-                    thrownL && handL && shell.playing();
-                const bool throwHandR = thrownR && handR && shell.playing();
+                const bool throwHandL = verbL == game::HandVerb::Throw &&
+                                        handL && shell.playing();
+                const bool throwHandR = verbR == game::HandVerb::Throw &&
+                                        handR && shell.playing();
                 // ПРОП ЗАНИМАЕТ РУКУ (two-hands.md): верб занятой руки —
                 // «бросить несомое», по фронту нажатия её кнопки; та же
                 // скорость 6 м/с, что у консольной команды carry.
@@ -9219,10 +9214,10 @@ int main(int argc, char** argv) {
                             game::drop_carried(reg, player, pfwd, 6.0f, 1);
                     }
                 }
-                // Пустая (без верб-предмета и без пропа) рука бьёт.
+                // Бьёт рука с вербом «ударить» и без пропа.
                 const bool meleeWanted =
-                    (handL && !gunL && !thrownL && !carriedL) ||
-                    (handR && !gunR && !thrownR && !carriedR);
+                    (handL && verbL == game::HandVerb::Swing && !carriedL) ||
+                    (handR && verbR == game::HandVerb::Swing && !carriedR);
                 // Combat carves: clear, fill during melee/projectiles, dispose
                 // same step. Nothing is dropped for a bake any more — the
                 // worker holds a snapshot, not the grid ([game/rebake.h]).
@@ -9240,6 +9235,7 @@ int main(int argc, char** argv) {
                 game::ranged_step(reg, pool, activeLayer, kSimDt, simTick,
                                   &noiseField, &playerStatus,
                                   &stack.layer(activeLayer).gravity());
+                game::hand_switch_step(reg, pool, simTick);
                 // IMMEDIATELY AFTER the firearm step and never before it: the two
                 // share `PlayerRanged::cooldownMs` (one pair of hands) and the step
                 // above owns its single decrement ([combat.h] player_throw_step).

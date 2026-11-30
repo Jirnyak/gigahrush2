@@ -475,15 +475,22 @@ struct PlayerRanged {
 // Тик полем, как у заявки ведения `Steer`: команда другого тика не
 // исполняется, поэтому вселённое тело не наследует зажатый спуск, а сброса
 // нет (сбросной проход S22 запрещает). Бит гнезда: 0 — рука ЛКМ, 1 — ПКМ.
+// `held` — гнёзда, зажатые на ПРЕДЫДУЩЕМ тике (пишет сам `hand_trigger`):
+// фронт нажатия = `sockets & ~held`. Выключатель руки ([equip.h] off) судит
+// фронт, а не зажатие, иначе зажатая кнопка мигала бы фонарём каждый тик.
 struct HandTrigger {
     std::uint32_t tick = 0;
     std::uint8_t sockets = 0;
+    std::uint8_t held = 0;
 };
 
 inline void hand_trigger(Registry& reg, Entity e, std::uint64_t tick,
                          std::uint8_t sockets) {
-    reg.emplace_or_replace<HandTrigger>(
-        e, HandTrigger{static_cast<std::uint32_t>(tick), sockets});
+    const auto t = static_cast<std::uint32_t>(tick);
+    const HandTrigger* old = reg.try_get<HandTrigger>(e);
+    const std::uint8_t held =
+        (old != nullptr && old->tick + 1u == t) ? old->sockets : 0u;
+    reg.emplace_or_replace<HandTrigger>(e, HandTrigger{t, sockets, held});
 }
 
 inline bool hand_triggered(const Registry& reg, Entity e, std::uint64_t tick,
@@ -492,6 +499,14 @@ inline bool hand_triggered(const Registry& reg, Entity e, std::uint64_t tick,
     return t != nullptr && t->tick == static_cast<std::uint32_t>(tick) &&
            (t->sockets & (1u << socket)) != 0;
 }
+
+// ВЫКЛЮЧАТЕЛЬ РУКИ — ОДНА ДВЕРЬ ДЛЯ ЛЮБОГО ТЕЛА (loadout.md §2, замысел
+// владельца: «ЛКМ = действие предмета в левом слоте… луч фонаря… режимы
+// вкл/выкл — состояние предмета в слоте»). Фронт нажатия руки, чей верб
+// `HandVerb::Switch` ([equip.h] hand_verb), переключает её бит `Equipped::off`.
+// Тело без `Equipped` выключателя не имеет. Возвращает число щелчков.
+std::uint32_t hand_switch_step(Registry& reg, const NpcPool& pool,
+                               std::uint64_t tick);
 
 // The camera holder's swing state. Attached lazily by player_melee_step, so
 // possessing a new body after death does not need to remember to add it.

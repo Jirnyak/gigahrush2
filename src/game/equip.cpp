@@ -1,6 +1,7 @@
 #include "game/equip.h"
 
 #include "core/rng.h"          // hash_u32, rand_below — the wear roll
+#include "game/ranged_table.h" // ranged_for_item — верб «стрелять/бросить»
 #include "game/weapon_table.h" // melee_for_item — the melee durability source
 
 namespace giga::game {
@@ -76,13 +77,30 @@ bool equip_hand(const Inventory& inv, Equipped& eq, std::uint8_t slotIdx,
     // две гранаты из одной стопки в две руки только после разделения стопки.
     std::uint8_t& other = right ? eq.handL : eq.handR;
     if (other == slotIdx) other = kEquipNone;
-    (right ? eq.handR : eq.handL) = slotIdx;
+    std::uint8_t& cell = right ? eq.handR : eq.handL;
+    // Новый предмет в руке — включён. Тот же слот повторно (решатель ИИ
+    // подтверждает решение каждые 2 с) — выключатель не трогается.
+    if (cell != slotIdx) eq.off &= static_cast<std::uint8_t>(~hand_bit(right));
+    cell = slotIdx;
     return true;
 }
 
 ItemId equipped_hand(const Inventory& inv, const Equipped& eq, bool right) {
     return equipped_item(inv, eq,
                          right ? EquipSlot::Tool : EquipSlot::Weapon);
+}
+
+HandVerb hand_verb(ItemId id) {
+    if (ranged_for_item(id) != nullptr)
+        return ranged_is_thrown(id) ? HandVerb::Throw : HandVerb::Shoot;
+    if (item_lights(id)) return HandVerb::Switch;
+    return HandVerb::Swing;
+}
+
+ItemId hand_lit(const Inventory& inv, const Equipped& eq, bool right) {
+    if ((eq.off & hand_bit(right)) != 0) return kInvalidItem;
+    const ItemId it = equipped_hand(inv, eq, right);
+    return item_lights(it) ? it : kInvalidItem;
 }
 
 ItemId equipped_item(const Inventory& inv, const Equipped& eq, EquipSlot slot) {
