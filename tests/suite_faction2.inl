@@ -576,6 +576,24 @@ static void test_faction2_all() {
             bus.clear();
         }
 
+        // ДЕЯНИЕ НАД НЕ-ЧЕЛОВЕКОМ (verbs-xp О2): убийство моба — тоже деяние
+        // «убить» (оно везёт опыт), но не дипломатия (S19 «смерть монстра —
+        // не дипломатия»): свидетель в двух метрах, а цены и факта нет.
+        // Мутация «свидетель судит kDeedNotPerson» — красная.
+        {
+            const std::int8_t before = rel.at(kPly, kCit);
+            const std::uint32_t filedBefore = chron.live();
+            deed_publish(bus, kVerbKill, player, kDeedNotPerson, home, 3u, 50u);
+            const WitnessTick wt =
+                witness_step(reg, pool, rel, bus, rooms, chron, w, kLayer, 0, 3u);
+            CHECK(wt.deeds == 1);
+            CHECK(wt.witnessed == 0);
+            CHECK(wt.changes == 0);
+            CHECK(rel.at(kPly, kCit) == before);
+            CHECK(chron.live() == filedBefore);
+            bus.clear();
+        }
+
         // НЕЗАМЕЧЕННОЕ убийство — НОВЫЙ ЗАКОН: деяние в 60 м (за зрением 25 м
         // и слухом kill 12 м) оставляет труп, но не дипломатию. Идеальное
         // преступление возможно по построению.

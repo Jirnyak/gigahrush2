@@ -42,7 +42,7 @@ void cell_of(std::uint32_t c, int& x, int& y, int& z) {
 } // namespace
 
 void deed_publish(EventBus& bus, VerbId verb, Entity actor, NpcId victim,
-                  const vec3& pos, std::uint64_t tick) {
+                  const vec3& pos, std::uint64_t tick, std::uint32_t xp) {
     const int cx = wrap_macro(static_cast<int>(std::floor(pos.x / kCellSize)));
     const int cy = wrap_macro(static_cast<int>(std::floor(pos.y / kCellSize)));
     const int cz = wrap_macro(static_cast<int>(std::floor(pos.z / kCellSize)));
@@ -50,12 +50,17 @@ void deed_publish(EventBus& bus, VerbId verb, Entity actor, NpcId victim,
                             (static_cast<std::uint32_t>(cz) << 16) |
                             (static_cast<std::uint32_t>(cy) << 8) |
                             static_cast<std::uint32_t>(cx);
-    // Сентинел «актора нет» — целочисленный entt::null (все единицы), НЕ 0:
-    // первая созданная сущность целочисленно РАВНА нулю, и ноль-сентинел
-    // молча съедал бы её деяния (та же ловушка, что у noise ignoreActor).
-    bus.publish(EventType::Deed,
-                static_cast<std::uint32_t>(entt::to_integral(actor)),
-                victim, c, tick);
+    // Сентинел мира — целочисленный entt::null (все единицы), НЕ 0: первая
+    // созданная сущность целочисленно РАВНА нулю, и ноль-сентинел молча съедал
+    // бы её деяния (та же ловушка, что у noise ignoreActor).
+    Event ev;
+    ev.type = EventType::Deed;
+    ev.d = static_cast<std::uint16_t>(xp > 65535u ? 65535u : xp);
+    ev.a = static_cast<std::uint32_t>(entt::to_integral(actor));
+    ev.b = victim;
+    ev.c = c;
+    ev.tick = tick;
+    bus.publish(ev);
 }
 
 WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
@@ -89,6 +94,9 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         // Деяние без цены — не деяние для этой системы (publish легален,
         // цена нулевая: новая цена = правка CSV, не правка здесь).
         if (kVerbRelDelta[verb] == 0 && kVerbRepDelta[verb] == 0) continue;
+        // Объект — не человек (моб): не дипломатия (S19), и летописи нечего
+        // подшивать о людях. Опыт за такое деяние считает свой читатель.
+        if (ev.b == kDeedNotPerson) continue;
 
         int dx = 0, dy = 0, dz = 0;
         cell_of(ev.c, dx, dy, dz);

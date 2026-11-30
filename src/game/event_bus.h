@@ -120,15 +120,18 @@ enum class EventType : std::uint16_t {
     // a = pos.x, b = pos.y, c = pos.z
     PropDetached,
     // ДЕЯНИЕ (CANON S19.1.1): поступок с потенциальной социальной ценой.
-    // `a` = актор как entt::to_integral (0 = никто), `b` = жертва NpcId
-    // (kInvalidNpc = нет жертвы), `c` = verb<<24 | cz<<16 | cy<<8 | cx —
-    // глагол деяния (verbs.csv, пятый стол) и макро-клетка места (u8 каждая).
-    // Деяние не знает о последствиях; цену считает потребитель-свидетель
-    // (witness_step) по таблице цен. Producers: finalize_deaths (kill),
-    // облегчение осознанное (toilet, main) и невольное (needs_step),
-    // strike (player_melee_step + projectile_step, нелетальные), heal
-    // (медик в ai_step, раз в такт), rob (обыск владетельной комнаты, main;
-    // спит до назначения владельцев — решение владельца 2026-09-05).
+    // `a` = актор как entt::to_integral (`kWorldActor` = мир, актор без тела),
+    // `b` = жертва NpcId (kInvalidNpc = нет жертвы, `kDeedNotPerson` = объект
+    // не человек — моб), `c` = verb<<24 | cz<<16 | cy<<8 | cx — глагол деяния
+    // (verbs.csv, пятый стол) и макро-клетка места (u8 каждая), `d` = ЦЕНА
+    // ОПЫТА деяния (verbs-xp О2): её считает производитель в момент акта —
+    // только он знает, что акт сдвинул (уровень и вид жертвы).
+    // Деяние не знает о последствиях; социальную цену считает
+    // свидетель (witness_step), опыт начисляет `deed_xp_step`. Producers:
+    // finalize_deaths (kill — у КАЖДОЙ смерти), облегчение невольное
+    // (needs_step), strike (projectile_step, нелетальные), глагол нужды
+    // (serve_start), rob (обыск владетельной комнаты, main; спит до
+    // назначения владельцев — решение владельца 2026-09-05).
     Deed,
 };
 
@@ -140,13 +143,14 @@ static_assert(static_cast<std::size_t>(EventType::Deed) + 1 ==
                   kEventTypeCount,
               "kEventTypeCount must cover every EventType value");
 
-// One event. POD, trivially copyable, 24 bytes. The three `a/b/c` slots are
-// generic payload whose meaning depends on `type` (documented per kind at the
-// enum above): e.g. for NpcDied `a` = victim id; for ItemTransferred `a` = from,
-// `b` = to, `c` = item id.
+// One event. POD, trivially copyable, 24 bytes. The `a/b/c` slots and the u16
+// `d` are generic payload whose meaning depends on `type` (documented per kind
+// at the enum above): e.g. for NpcDied `a` = victim id; for ItemTransferred `a`
+// = from, `b` = to, `c` = item id; for Deed `d` = its XP price. `d` was the
+// unread `pad` before 2026-11-30 — the row did not grow.
 struct Event {
     EventType type = EventType::None;
-    std::uint16_t pad = 0;
+    std::uint16_t d = 0;
     std::uint32_t a = 0;
     std::uint32_t b = 0;
     std::uint32_t c = 0;

@@ -507,6 +507,9 @@ static void test_rpg_one_door_of_embodiment() {
     award_xp(expect, xp_for_npc_kill(liveLevel), &hp, &maxHp);
     reg.emplace<Dead>(victim, Dead{killer, 0});
     CHECK(finalize_deaths(reg, deathStack, pool, bus, 1) == 1u);
+    // Опыт кладёт дверь деяний (verbs-xp О2), а не сама смерть.
+    (void)deed_xp_step(reg, pool, bus);
+    bus.clear();
     const RpgStats* ks = reg.try_get<const RpgStats>(killer);
     const bool credited =
         ks != nullptr && std::memcmp(ks, &expect, sizeof(RpgStats)) == 0;
@@ -606,6 +609,14 @@ static void test_rpg_kill_awards_xp() {
     pool.init();
     EventBus bus;
     bus.init();
+    // Кадр игры: смерть публикует деяние с ценой, опыт кладёт дверь деяний
+    // (verbs-xp О2), шина чистится раз в кадр.
+    const auto frame = [&](std::uint64_t t) {
+        const std::uint32_t n = finalize_deaths(reg, deathStack, pool, bus, t);
+        (void)deed_xp_step(reg, pool, bus);
+        bus.clear();
+        return n;
+    };
 
     const LayerId layer = 0;
 
@@ -624,7 +635,7 @@ static void test_rpg_kill_awards_xp() {
     reg.emplace<Dead>(mob, Dead{killer, 0});
 
     CHECK(reg.get<RpgStats>(killer).xp == 0);
-    const std::uint32_t finalized = finalize_deaths(reg, deathStack, pool, bus, 1);
+    const std::uint32_t finalized = frame(1);
     CHECK(finalized == 1);
 
     // THE assertion: the kill reached award_xp.
@@ -641,7 +652,7 @@ static void test_rpg_kill_awards_xp() {
     reg.emplace<MobRef>(mob2, MobRef{static_cast<std::uint8_t>(MobKind::Tvar), 1,
                                      10, 10});
     reg.emplace<Dead>(mob2, Dead{killer, 0});
-    finalize_deaths(reg, deathStack, pool, bus, 2);
+    frame(2);
 
     const RpgStats& after2 = reg.get<RpgStats>(killer);
     CHECK(after2.level == 2);
@@ -657,7 +668,7 @@ static void test_rpg_kill_awards_xp() {
     reg.emplace<MobRef>(mob3, MobRef{static_cast<std::uint8_t>(MobKind::Tvar), 1,
                                      10, 10});
     reg.emplace<Dead>(mob3, Dead{plainKiller, 0});
-    CHECK(finalize_deaths(reg, deathStack, pool, bus, 3) == 1);
+    CHECK(frame(3) == 1);
     CHECK(!reg.any_of<RpgStats>(plainKiller));
 
     // An unknown/invalid killer (entt::null — the shooter died mid-flight, which
@@ -667,7 +678,7 @@ static void test_rpg_kill_awards_xp() {
     reg.emplace<MobRef>(mob4, MobRef{static_cast<std::uint8_t>(MobKind::Sborka), 1,
                                      10, 10});
     reg.emplace<Dead>(mob4, Dead{entt::null, 0});
-    CHECK(finalize_deaths(reg, deathStack, pool, bus, 4) == 1);
+    CHECK(frame(4) == 1);
 
     // Level SCALES the award through the wiring: a level-5 Tvar is worth 94, not 50.
     const Entity killer2 = reg.create();
@@ -678,7 +689,7 @@ static void test_rpg_kill_awards_xp() {
     reg.emplace<MobRef>(mob5, MobRef{static_cast<std::uint8_t>(MobKind::Tvar), 5,
                                      10, 10});
     reg.emplace<Dead>(mob5, Dead{killer2, 0});
-    finalize_deaths(reg, deathStack, pool, bus, 5);
+    frame(5);
     CHECK(reg.get<RpgStats>(killer2).xp == 94);
     CHECK(reg.get<RpgStats>(killer2).xp == xp_for_monster_kill(MobKind::Tvar, 5));
 }
@@ -1106,6 +1117,102 @@ static void test_capability_seam() {
 }
 
 
+// ДВЕРЬ ОПЫТА — ЧИТАТЕЛЬ ДЕЯНИЙ (verbs-xp О2). Кадр игры — до восьми подшагов
+// сима, каждый со своим `finalize_deaths`, и ОДИН проход `deed_xp_step` до
+// единственной очистки шины. Опыт кладёт читатель, не смерть: цену деяние
+// везёт само (вид и уровень жертвы — в момент акта), и игрок не особенный —
+// убийца здесь житель с записью, рост здоровья ложится в его строку.
+// Мутации: «смерть начисляет сама» (опыт до читателя ≠ 0, после — двойной),
+// «деяние без цены» (вместо 119 — цена глагола 10 на каждое) — красные.
+static void test_xp_one_door_of_deeds() {
+    LevelStack st;
+    st.push_layer();
+    Registry reg;
+    NpcPool pool;
+    pool.init();
+    EventBus bus;
+    bus.init();
+
+    const auto person = [&](const vec3& at, std::uint8_t level, NpcId& id) {
+        id = pool.spawn();
+        pool.hp(id) = 50;
+        pool.max_hp(id) = 100;
+        const Entity e = reg.create();
+        reg.emplace<Transform>(e, Transform{at, 0});
+        reg.emplace<NpcRef>(e, NpcRef{id});
+        reg.emplace<RpgStats>(e, fresh_rpg(level));
+        return e;
+    };
+    const auto tvar = [&](const vec3& at, Entity killer) {
+        const Entity m = reg.create();
+        reg.emplace<Transform>(m, Transform{at, 0});
+        reg.emplace<MobRef>(m, MobRef{static_cast<std::uint8_t>(MobKind::Tvar), 1,
+                                      10, 10});
+        reg.emplace<Dead>(m, Dead{killer, 0});
+    };
+
+    NpcId kid = kInvalidNpc, vid = kInvalidNpc, sid = kInvalidNpc, fid = kInvalidNpc;
+    const Entity killer = person(vec3{10, 10, 4}, 1, kid);
+
+    // Подшаг 1: две Твари 1-го уровня (по 50).
+    tvar(vec3{11, 10, 4}, killer);
+    tvar(vec3{12, 10, 4}, killer);
+    CHECK(finalize_deaths(reg, st, pool, bus, 1) == 2u);
+    const std::uint32_t beforeReader = reg.get<RpgStats>(killer).xp;
+    CHECK(beforeReader == 0u);   // смерть опыта не кладёт — дверь одна
+
+    // Подшаг 2: житель 5-го уровня по живому листу (19).
+    const Entity victim = person(vec3{13, 10, 4}, 5, vid);
+    reg.emplace<Dead>(victim, Dead{killer, 0});
+    CHECK(finalize_deaths(reg, st, pool, bus, 2) == 1u);
+
+    // Подшаг 3: убил себя своим оружием и убит миром — опыта не стоят.
+    const Entity self = person(vec3{20, 10, 4}, 1, sid);
+    reg.emplace<Dead>(self, Dead{self, 0});
+    const Entity fallen = person(vec3{22, 10, 4}, 1, fid);
+    reg.emplace<Dead>(fallen, Dead{kWorldActor, 0});
+    CHECK(finalize_deaths(reg, st, pool, bus, 3) == 2u);
+
+    // Деяний «убить» пять — у каждой смерти; мобьи — над не-человеком.
+    std::uint32_t kills = 0, beasts = 0;
+    for (std::size_t i = 0; i < bus.size(); ++i) {
+        const Event& ev = bus.events()[i];
+        if (ev.type != EventType::Deed) continue;
+        CHECK((ev.c >> 24) == kVerbKill);
+        ++kills;
+        if (ev.b == kDeedNotPerson) ++beasts;
+    }
+    CHECK(kills == 5u);
+    CHECK(beasts == 2u);
+
+    // ОДИН проход читателя за кадр: 50 + 50 + 19 = 119 -> ур. 2 (порог 100),
+    // остаток 19; рост максимума здоровья — в строке убийцы.
+    const XpTick t = deed_xp_step(reg, pool, bus);
+    CHECK(t.deeds == 5u);
+    CHECK(t.awarded == 3u);
+    CHECK(t.xp == 119u);
+    CHECK(t.levels == 1u);
+    const RpgStats& ks = reg.get<RpgStats>(killer);
+    CHECK(ks.level == 2u);
+    CHECK(ks.xp == 19u);
+    CHECK(pool.max_hp(kid) == static_cast<std::int16_t>(max_hp(ks)));
+    CHECK(pool.max_hp(kid) > 100);
+    CHECK(reg.get<RpgStats>(self).xp == 0u);   // корпус самоубийцы — без опыта
+    bus.clear();
+    const XpTick again = deed_xp_step(reg, pool, bus);
+    CHECK(again.deeds == 0u && again.awarded == 0u);
+
+    std::fprintf(stderr,
+                 "[xp] дверь деяний: подшагов 3, деяний «убить» %u (над "
+                 "не-человеком %u), начислено %u — опыт убийцы %u до читателя, "
+                 "%llu за проход (ур. %u, остаток %u, здоровье макс. %d); сам "
+                 "себя и мир — 0\n",
+                 kills, beasts, t.awarded, beforeReader,
+                 static_cast<unsigned long long>(t.xp),
+                 static_cast<unsigned>(ks.level), static_cast<unsigned>(ks.xp),
+                 static_cast<int>(pool.max_hp(kid)));
+}
+
 static void test_rpg_all() {
     test_rpg_curve();
     test_rpg_derived();
@@ -1117,6 +1224,7 @@ static void test_rpg_all() {
     test_rpg_one_door_of_embodiment();
     test_rpg_sheet_rides_the_row_save();
     test_rpg_kill_awards_xp();
+    test_xp_one_door_of_deeds();
     test_rpg_combat_wire();
     test_rpg_possess_transfer();
     test_death_spills_inventory_to_corpse_and_cell();

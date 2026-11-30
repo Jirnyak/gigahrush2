@@ -62,6 +62,7 @@
 #include "world/los.h"     // los_clear — a wall stops a fragment
 #include "world/stain.h"   // StainRGB, stain_paint
 #include "game/witness.h"  // deed_publish, witness_step
+#include "game/xp.h"       // deed_xp_step — дверь опыта (verbs-xp О2)
 #include "game/rumour.h"   // nearest_speaker
 #include "game/door.h"     // door_crowd_step
 #include "game/place.h"    // rooms_occupants_rebuild

@@ -430,49 +430,31 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
             victimLevel = pool.level(victim);
         }
 
-        // XP to the killer, and this is the ONE place it is awarded.
-        //
-        // Here rather than off the NpcDied event for two reasons. The event carries
-        // the mob KIND but not the victim's LEVEL, and XP scales with level — a
-        // consumer would have to re-derive it after the entity is gone. And a frame
-        // can run several sim substeps, each calling finalize_deaths, while the bus
-        // is drained once per frame; billing XP from the drain would either
-        // double-count or need its own dedup. Crediting at the single death point
-        // inherits the property this function already guarantees: one death, once.
-        //
-        // Only a killer carrying RpgStats is credited, so monster-on-monster and
-        // monster-on-civilian kills cost nothing — the component IS the licence.
-        if (reg.valid(d.killer) && d.killer != e) {
-            if (RpgStats* kr = reg.try_get<RpgStats>(d.killer)) {
-                const std::uint32_t gain =
-                    kind != 0xFFu
-                        ? xp_for_monster_kill(static_cast<MobKind>(kind), victimLevel)
-                        : xp_for_npc_kill(victimLevel);
-                // The killer's HP lives in its pool row when it has one ([npcs.md]
-                // and this file's header note on split storage), so a level-up's
-                // max-HP growth is credited there. A killer with no record keeps
-                // the level and the point and simply has no HP to raise.
-                const NpcRef* kn = reg.try_get<NpcRef>(d.killer);
-                if (kn != nullptr && pool.valid(kn->id))
-                    award_xp(*kr, gain, &pool.hp(kn->id), &pool.max_hp(kn->id));
-                else
-                    award_xp(*kr, gain);
-            }
-        }
-
         // Published BEFORE the entity goes away, so a listener can still read it.
         // Everything that must react to a death reacts to this, never to noticing
         // an entity has vanished.
         bus.publish(EventType::NpcDied, victim, kind,
                     static_cast<std::uint32_t>(entt::to_integral(d.killer)), tick);
-        // ДЕЯНИЕ «убить» (S19): убийство ЧЕЛОВЕКА человеком — с местом, для
-        // свидетелей. Смерть монстра — не дипломатия (тот же гейт, что был у
-        // всевидящего relations_drain_deaths, теперь у продюсера). Цена и
-        // локализация — у потребителя witness_step; NpcDied остаётся
-        // бухгалтерией для остальных читателей.
-        if (pool.valid(victim) && d.killer != entt::null && reg.valid(d.killer))
-            if (const Transform* vt = reg.try_get<Transform>(e))
-                deed_publish(bus, kVerbKill, d.killer, victim, vt->pos, tick);
+        // ДЕЯНИЕ «убить» — у КАЖДОЙ смерти, с местом (S19 + verbs-xp О2).
+        // Актор — убийца-тело или мир (`kWorldActor`); жертва — номер человека
+        // или `kDeedNotPerson` (моб: свидетель такое не судит — смерть монстра
+        // не дипломатия, S19). Деяние везёт ЦЕНУ ОПЫТА: вид и уровень жертвы
+        // есть только сейчас (ниже с трупа снимут MobRef), поэтому цену
+        // считает производитель, а начисляет один читатель `deed_xp_step`
+        // ([game/xp.h]) — до 2026-11-30 опыт начислялся здесь, отдельной
+        // веткой мимо деяний. Опыта не стоит убийство себя (своя граната):
+        // прежний гейт `killer != e` переехал в цену. NpcDied остаётся
+        // бухгалтерией для остальных читателей и публикуется ПЕРВЫМ.
+        if (const Transform* vt = reg.try_get<Transform>(e)) {
+            const std::uint32_t price =
+                d.killer == e ? 0u
+                : kind != 0xFFu
+                    ? xp_for_monster_kill(static_cast<MobKind>(kind), victimLevel)
+                    : xp_for_npc_kill(victimLevel);
+            deed_publish(bus, kVerbKill, d.killer,
+                         pool.valid(victim) ? victim : kDeedNotPerson, vt->pos,
+                         tick, price);
+        }
 
         // Носитель камеры становится обычным лутаемым трупом (инвентарь
         // высыпается тем же путём, что у NPC/моба), а смена тела в `main.cpp`

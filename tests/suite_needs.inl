@@ -407,9 +407,15 @@ void attrition() {
     CHECK(!rig.pool.alive(rig.id));
     CHECK(rig.reg.all_of<Corpse>(rig.body));
     CHECK(!rig.reg.all_of<CameraTag>(rig.body));
-    CHECK(rig.bus.size() == 1);
+    // Два события: бухгалтерия смерти и деяние «убить», чей актор — МИР
+    // (verbs-xp О2: каждая смерть — деяние её убийцы; голод — это мир).
+    CHECK(rig.bus.size() == 2);
     CHECK(rig.bus.events()[0].type == EventType::NpcDied);
     CHECK(rig.bus.events()[0].a == rig.id);
+    CHECK(rig.bus.events()[1].type == EventType::Deed);
+    CHECK(rig.bus.events()[1].a ==
+          static_cast<std::uint32_t>(entt::to_integral(kWorldActor)));
+    CHECK(rig.bus.events()[1].b == rig.id);
 }
 
 void sleep_costs_speed() {

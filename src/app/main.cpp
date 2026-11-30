@@ -71,6 +71,7 @@
 #include "sim/camera.h"   // camera_forward — единственная формула взгляда
 #include "game/embody.h"
 #include "game/impact.h"
+#include "game/xp.h"
 #include "game/elevator.h"
 #include "game/console.h"
 #include "game/fast_travel.h" // §24 lattice hub unlock + boarding
@@ -5291,6 +5292,14 @@ int main(int argc, char** argv) {
             g_frameT0 = std::chrono::steady_clock::now();
         }
 
+        // ДВЕРЬ ОПЫТА ([game/xp.h], verbs-xp О2): деяния прошлого кадра — до
+        // F5, загрузки и поездки ниже (свёртка уносит лист в строку, опыт
+        // обязан лечь раньше) и до единственной очистки шины (bus.clear ниже
+        // свидетеля) — ровно один проход на кадр, двойного счёта нет. Фаза
+        // смены этажа читателя не глушит, в отличие от свидетеля: опыт не
+        // зависит от того, кто смотрит.
+        (void)game::deed_xp_step(reg, pool, bus);
+
         // Сброс рана (U2.1 / Menu / RunOver) исполняется ТОЛЬКО здесь, до начала
         // ImGui-кадра, чтобы draw_loading_frame не вложил NewFrame() в открытый кадр.
         if (newRunWanted) {
@@ -5400,14 +5409,15 @@ int main(int argc, char** argv) {
                 // The player is the CAMERA HOLDER, not a stored id: "the player is
                 // not special, it is whoever holds the components" ([AGENTS.md]), so
                 // a possessed body earns its own kills without a second rule.
-                // XP already worked this way — `finalize_deaths` credits `d.killer`
-                // — which is exactly why the two disagreed and only this one paid out
-                // for a death across the room.
+                // XP works this way too — the kill deed names `d.killer` as its actor
+                // and `deed_xp_step` ([game/xp.h]) credits it — which is exactly why
+                // the two disagreed and only this one paid out for a death across
+                // the room.
                 // Подписчиков на это событие было двое — `contract_on_kill` и
                 // `quest_on_kill`, плюс `*_on_giver_died` на смерть заказчика по
-                // `ev.a`; обе системы снесены 2026-11-08. Само событие ЖИВО и
-                // кормит XP (`finalize_deaths` кредитует `d.killer`) — именно
-                // поэтому кольцо и его дренаж на верху кадра остаются на месте.
+                // `ev.a`; обе системы снесены 2026-11-08. Опыт с 2026-11-30 идёт
+                // не отсюда, а деянием «убить» через `deed_xp_step` ([game/xp.h]);
+                // кольцо и его дренаж на верху кадра остаются ради свидетеля.
             }
         }
         // Diplomacy reads the same ring, in the same frame-top drain, and for the same
