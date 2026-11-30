@@ -191,10 +191,10 @@ macOS/Clang и на MSVC, что важно отдельно, пока винд�
 | население | 2^20 = 1 048 576 | `src/game/npc_pool.h:54 «inline constexpr std::uint32_t kNpcPoolSize = 1u << kNpcPoolBits; // 1,048,576»`; плюс `kNpcIdMask + 1 == kNpcPoolSize` | **ПРАВДА** |
 | инвентарь | 8×8 = 64, ячейка 6 Б → 384 Б | `src/game/inventory.h:15 «inline constexpr int kInvSlots = kInvCols * kInvRows; // 64»`; `GIGA_ROW_BYTES(giga::game::Inventory, 384)` + равенство `sizeof(Inventory) == sizeof(ItemSlot) * kInvSlots` | **ПРАВДА** |
 | свет (корневой, CANON S11) | 131072 | `src/render/gpu_light_grid.h:35 «static constexpr uint32_t kRootLights = 131072;»` | **ПРАВДА** |
-| пропы (корневой) | 2^17 = 131072 | `src/render/prop_pass.h:46 «static constexpr uint32_t kRootPropInstances = 1u << 17; // 131072»` | **ПРАВДА** |
+| пропы (корневой) | 2^17 = 131072 | `src/render/prop_pass.h:49 «static constexpr uint32_t kRootPropInstances = 1u << 17; // 131072»` | **ПРАВДА** |
 | антураж (корневой) | 2^20 точек | `src/render/verlet_pass.h:71 «inline constexpr std::uint32_t kRootAntouragePoints = 1u << 20;»` | **ПРАВДА** |
 | частицы (корневой) | 32768 | `src/render/verlet_pass.h:78 «inline constexpr std::uint32_t kRootParticles = 32768;»` | **ПРАВДА** |
-| тела (корневой, от ЗАМЕРА) | 2^17 = 131072 | `src/render/body_pass.cpp:53 «constexpr std::uint32_t kMaxBodies = std::bit_ceil(»`; ~~вывод «4096 бодрых × 8 множитель сна»~~ **ПЕРЕПИСАН 2026-11-06 (F1, matwej.md §17.2):** кап выводится из того, что РИСУЕТСЯ. **ПЕРЕВЁРНУТ 2026-11-25 (И1б, тело из 7 частей), АКТОРЫ ЧАСТЯМИ 2026-11-26 (И2):** снизу вверх — степень двойки над (4096 акторов-контракт + 7168 застывших трупов, потолок F1 сохранён) × 7 частей = 78848, остаток 52224 — названная статья «запас на пропы» (`kPropReserve`); части на тело (`kPartsPerBody`) связаны с `kMaxFormSegs` гейтом `source_rules` | **ПРАВДА**, но см. расхождение ниже |
+| тела (корневой, от ЗАМЕРА) | 2^17 = 131072 | `src/render/prop_pass.h:98 «inline constexpr std::uint32_t kMaxBodies = std::bit_ceil(»`; ~~вывод «4096 бодрых × 8 множитель сна»~~ **ПЕРЕПИСАН 2026-11-06 (F1, matwej.md §17.2):** кап выводится из того, что РИСУЕТСЯ. **ПЕРЕВЁРНУТ 2026-11-25 (И1б, тело из 7 частей), АКТОРЫ ЧАСТЯМИ 2026-11-26 (И2):** снизу вверх — степень двойки над (4096 акторов-контракт + 7168 застывших трупов, потолок F1 сохранён) × 7 частей = 78848, остаток 52224 — названная статья «запас на пропы» (`kPropReserve`); части на тело (`kPartsPerBody`) связаны с `kMaxFormSegs` гейтом `source_rules` | **ПРАВДА**, но см. расхождение ниже |
 | решётка лифтов / coarse-граф нава | 4³ = 64, шаг 32 | `src/world/lattice.h:26 «inline constexpr int kLatticeDim = 4;»`; плюс `kLatticeSpacing * kLatticeDim == kMacroDim` | **ПРАВДА** |
 | сторона световой сетки, байты клетки, дин-бакет | 64 / 256 / 16 | `GIGA_PO2` в блоке `src/render/gpu_light_grid.h`; кубичность сетки проверяет САМ CMakeLists при конфигурации (FATAL_ERROR), и это правильное место — он же раздаёт число шейдерам через `-DGIGA_LIGHT_GRID_DIM` | **ПРАВДА** |
 
@@ -202,8 +202,10 @@ macOS/Clang и на MSVC, что важно отдельно, пока винд�
 
 CANON S11 объявляет тела пятой корневой системой и единственной, чей кап выведен
 из ЗАМЕРА, а не из другого капа. Живёт это число в
-`src/render/body_pass.cpp:53 «constexpr std::uint32_t kMaxBodies = std::bit_ceil(»` —
-в анонимном пространстве имён **рендер-пасса**, то есть кап СИМУЛЯЦИИ объявлен
+`src/render/prop_pass.h:98 «inline constexpr std::uint32_t kMaxBodies = std::bit_ceil(»` —
+в шапке **рендер-прохода** (с 2026-11-30 — статья динамического набора
+`PropPass`, шаг 2 «Одной системы мешей»; до того — анонимное пространство имён
+`BodyPass`), то есть кап СИМУЛЯЦИИ объявлен
 в слое, который по AGENTS.md «pure shell; sim never depends on it». Симуляция
 своего капа тел не знает. Наряда нет.
 
@@ -1444,7 +1446,7 @@ contract.h/.cpp, каталог quests.csv и сьют suite_quest.inl — **319
 | 10 | **три слагаемых скорера тождественно мертвы**: `rhythm` = 0 во восьми формулах; `p.armed` без писателя ⇒ Combat стартует с −16 для всей толпы, хотя оружие выдаётся; `factionAssaultTarget` без писателя ⇒ интент не может выиграть argmax никогда. Живых полей контекста 13 из 31 | VIII.2 | нет |
 | 11 | **предложение комнаты — 3 слагаемых из 6.** ~~и в ДВУХ векторах: ОСНАЩЕНИЕ и ЗАПАС склеены~~ **ВТОРАЯ ПОЛОВИНА СНЯТА КАК ПЕРЕОЦЕНЁННАЯ 2026-10-01** (решение владельца): склейка есть КАНОН, а не нарушение — S12.4 задаёт предложение одним вектором как сумму шести слагаемых, а S12.3 прямо пишет, что голодный «получает оба, не зная, из чего оно сложилось». Различие «расходуется?» живёт у ПИСАТЕЛЕЙ, и они раздельны (`supply_add_prop@src/game/room_supply.h` против `supply_add_item@src/game/room_supply.h`). Открытым остаётся только счёт: СРЕДА/ФОРМА/НАРОД не построены | VIII.3 | нет |
 | 12 | степень двойки объявлена, но не обналичена: `wrapi@src/core/wrap.h` сворачивает мир через `%` | I.0 | нет (решение владельца — не трогать) |
-| 13 | пятый корневой кап (`kMaxBodies`) живёт в анонимном namespace рендер-пасса | I.3 | нет |
+| 13 | пятый корневой кап (`kMaxBodies`) живёт в рендере (статья тел `PropPass`, до 2026-11-30 — анонимный namespace `BodyPass`) | I.3 | нет |
 | 14 | **сравнение хэндла с id-сентинелом** на единственной точке вызова оффера; работает СЛУЧАЙНО (обе константы `0xFFFFFFFF`) | IX.3 | нет |
 | 15 | 14 параллельных таблиц, индексируемых энумом, проверена только ДЛИНА. **ЗАКРЫТО НА 7 из 14** 2026-10-01: шесть таблиц конвейера модуля и каталог видов этажа получили колонку ключа и `GIGA_TABLE_BY_ENUM`. Остаток **7**: `kMobLootTable@src/game/loot_table.cpp` (ключ в КОММЕНТАРИИ), `kMaterial@src/render/material_table.h`, `kMatHardness@src/world/material_props.h`, `kMaterialMaps@src/render/material_table.h`, `kPassName` в `src/app/main.cpp`, два в `src/game/container.cpp` | XIII.0, XIV | частично |
 | 16 | `kSubDim` не one-line change, а шапка `src/world/types.h` обещает | I.1 | нет |

@@ -1104,7 +1104,13 @@ if(GIGA_BUILD_TESTS)
         #   `test_prop_instance_layout` +3 — `quat_about_z` поворачивает (1,0,0)
         #   в (cos, sin, 0), то есть равен прежней матрице yaw prop.vert.
         #   Мутация: знак полуугла — красная.
-        PASS_REGULAR_EXPRESSION "16210/16210 checks passed"
+        # 16210 + 13 = 16223 на 2026-11-30 (тела в проход пропов — шаг 2а
+        #   «одной системы мешей»): каталог мешей вырос сферой —
+        #   `test_prop_shape_enum_coverage` +5 (пятый меш: ординал, три поля
+        #   экземпляра, очистка); `test_prop_two_articles_not_merged` +8 — две
+        #   НАЗВАННЫЕ статьи одного буфера: полная статика не душит тела,
+        #   статья тел отказывает на kMaxBodies и не трогает статику.
+        PASS_REGULAR_EXPRESSION "16223/16223 checks passed"
     ) # The deliberately-red audit findings get their own target and their own exit code.
     # They used to be #included into game_test, which meant game_test returned 1 while
     # any finding stood — so ctest reported one bit, "game_test failed", identically

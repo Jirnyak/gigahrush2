@@ -1,16 +1,15 @@
 #include "render/body_pass.h"
 
+#include "render/prop_pass.h" // kMaxBodies — статья тел
 #include "render/render_io.h"
 #include "render/vk_device.h"
 
-#include <bit>
 #include <cmath>
 #include <cstdio>
 #include <cstring> // memcpy — раздельная укладка кубов и сфер в инстанс-буфер
 #include <string>
 #include <vector>
 
-#include "core/po2.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 
@@ -18,48 +17,9 @@ namespace giga::gpu {
 
 namespace {
 
-// КОРНЕВОЙ кап системы тел (решение владельца 2026-09-05, caps-to-canon
-// шаг 3). С 2026-11-25 (И1б эпика тел, CANON S28) он не назначен, а ВЫВЕДЕН
-// снизу вверх из статей ниже; с И2 (2026-11-26) живое тело тоже рисуется
-// частями, и кап — 2^17. Память: 2^17 × 52 Б (BodyInstance c vec4 rot) × 2
-// кадра в полёте = 13 МиБ host-visible (2^15 — 3.25 до тел из частей; GPU в
-// этом дереве — не дефицит, AGENTS «CPU is the only scarce resource»).
-// Переполнение кричит вслух ниже (S11).
-//
-// ---- ВЫВОД ПЕРЕПИСАН 2026-11-06 (F1, пузырь рагдоллов, matwej.md §17.2),
-//      ПЕРЕВЁРНУТ 2026-11-25 (тело из семи частей), АКТОРЫ ЧАСТЯМИ 2026-11-26 ----
-//
-// ПРЕЖНИЙ ВЫВОД БЫЛ `kAwakeMeasured(4096) × kSleepMultiplier(8)`, где 4096 —
-// ЗАМЕР одновременно бодрых тел (0.96 мс/тик, ragdoll.md, sim_bench
-// kBodies=4096), а ×8 — «сотни активны, тысячи живут». Он устарел, когда под
-// пузырём присутствия ([sim/presence.h], потребитель `ragdolls:chains`)
-// физика перестала быть ограничителем, и кап стал вопросом РЕНДЕРА и памяти:
-// ВЫВОД — ОТ ТОГО, ЧТО РИСУЕТСЯ, А НЕ ОТ ТОГО, ЧТО РЕШАЕТСЯ.
-//   * 4096 акторов — КОНТРАКТ владельца (§16 решение 5). С И2 актор
-//     рисуется не одним боксом, а частями своего плана (`BodyParts`,
-//     [ecs/components.h]);
-//   * 7168 застывших трупов — потолок F1 (§17.2 «до ~7000»), СОХРАНЁН
-//     решением плана тел: потолок есть обещание игре, а части — подробность
-//     формы;
-//   * части на тело — самая длинная форма data/prop_forms.csv
-//     (`kMaxFormSegs`; рендер `src/game` не видит, число держит гейт
-//     `source_rules`), одна и та же у живого и у мёртвого: план тела один;
-//   * кап — ближайшая степень двойки над суммой, а её остаток — ЗАПАС НА
-//     ПРОПЫ И ПРОЧИЕ ТЕЛА, названная статья. До 2026-11-25 остатка не было
-//     вовсе: при четырёх частях и акторах-боксах сумма ровно закрывала 2^15.
-constexpr std::uint32_t kActorContract = 4096;        // §16 решение 5 — контракт
-constexpr std::uint32_t kFrozenCorpseCeiling = 7168;  // F1, §17.2 — сохранён
-constexpr std::uint32_t kPartsPerBody = 7;            // гуманоид, prop_forms.csv
-constexpr std::uint32_t kMaxBodies = std::bit_ceil(
-    (kActorContract + kFrozenCorpseCeiling) * kPartsPerBody); // = 131072
-GIGA_PO2(kMaxBodies);
-constexpr std::uint32_t kPropReserve =
-    kMaxBodies - (kActorContract + kFrozenCorpseCeiling) * kPartsPerBody;
-static_assert(kMaxBodies == (1u << 17) && kPropReserve == 52224,
-              "кап инстансов = степень двойки над (контракт акторов + потолок "
-              "трупов) × части на тело, остаток — запас на пропы. Разошлось — "
-              "правили одно число из трёх, и проза вывода выше стала ложью "
-              "(CANON S11)");
+// Кап инстансов — статья тел `kMaxBodies` с её выводом: переехала в
+// [render/prop_pass.h] (динамический набор прохода пропов, шаг 2 «Одной
+// системы мешей»); этот проход доживает до переключения на неё.
 
 struct CubeVertex {
     vec3 pos;

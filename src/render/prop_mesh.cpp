@@ -88,6 +88,42 @@ void push_box(std::vector<PropVertex>& v, std::vector<uint32_t>& idx) {
     push_quad(v, idx, {-h,-h,-h}, {-h,h,-h}, {h,h,-h}, {h,-h,-h}, {0,0,-1});
 }
 
+// Unit UV-sphere, diameter 1 about the origin (the catalog's +-0.5 contract):
+// a RigidBody with no ContactForm IS a sphere — the solver's whole form
+// vocabulary ([markoaudit/plans/ragdoll.md] §6) — and must READ as one. 12x8
+// segments, flat facet normals: low-poly on purpose, the house style is faceted.
+void push_sphere(std::vector<PropVertex>& v, std::vector<uint32_t>& idx) {
+    constexpr int kLon = 12, kLat = 8;
+    auto point = [](int lon, int lat) {
+        const float th = kPi * static_cast<float>(lat) / kLat;   // 0..pi
+        const float ph = 2.0f * kPi * static_cast<float>(lon) / kLon;
+        return vec3{std::sin(th) * std::cos(ph) * 0.5f,
+                    std::sin(th) * std::sin(ph) * 0.5f,
+                    std::cos(th) * 0.5f};
+    };
+    auto tri = [&](vec3 a, vec3 b, vec3 c, vec3 n) {
+        const uint32_t base = static_cast<uint32_t>(v.size());
+        v.push_back({a, n});
+        v.push_back({b, n});
+        v.push_back({c, n});
+        idx.push_back(base); idx.push_back(base + 1); idx.push_back(base + 2);
+    };
+    for (int lat = 0; lat < kLat; ++lat)
+        for (int lon = 0; lon < kLon; ++lon) {
+            const vec3 a = point(lon, lat), b = point(lon + 1, lat);
+            const vec3 d = point(lon, lat + 1), e = point(lon + 1, lat + 1);
+            // One flat normal per facet — faceted shading, like the box.
+            const vec3 n = normalize(a + b + d + e);
+            // WINDING: the triangle's geometric normal points OUTWARD (CCW
+            // seen from outside), or VK_CULL_MODE_BACK_BIT removes the visible
+            // side and draws the far hemisphere's inside. Until 2026-11-26 all
+            // 168 triangles of the body pass's copy were wound backwards, and
+            // the first heads of bodies-in-parts came out as black balls.
+            if (lat > 0) tri(a, e, b, n);         // the pole rows are triangles
+            if (lat < kLat - 1) tri(a, d, e, n);
+        }
+}
+
 // ─────────────────────── upload to GPU ───────────────────────────────────────
 
 bool upload_mesh(const VulkanDevice& dev,
@@ -138,6 +174,7 @@ bool build_prop_mesh(PropShape shape, const VulkanDevice& dev, PropMesh& out) {
         case PropShape::CylinderX: push_cylinder(verts, indices, 0); break;
         case PropShape::CylinderY: push_cylinder(verts, indices, 1); break;
         case PropShape::CylinderZ: push_cylinder(verts, indices, 2); break;
+        case PropShape::Sphere:    push_sphere(verts, indices); break;
         default:
             std::fprintf(stderr, "[prop] unknown shape %d\n", static_cast<int>(shape));
             return false;

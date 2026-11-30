@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "render/prop_pass.h" // kMeshRangeCount — диспатчей кулла за кадр
 #include "render/render_io.h"
 #include "render/vk_common.h"
 #include "render/vk_device.h"
@@ -91,12 +92,13 @@ bool GpuCullPass::create_descriptor_set_layout() noexcept {
     VK_TRY(vkCreateDescriptorSetLayout(d, &dslci, nullptr, &descSetLayout_));
 
     // Кольцо сетов ВЫВЕДЕНО (К5-C7, аудит 2026-08-26; было «64» из
-    // воздуха): диспатчей кулла за кадр максимум kPropShapeCount, кадров в
-    // полёте kMaxFramesInFlight, x2 запас на повторный record кадра
-    // (ресайз/OUT_OF_DATE). Рост шейпов больше не сможет молча начать
-    // переиспользовать сет в полёте.
+    // воздуха): диспатчей кулла за кадр максимум kMeshRangeCount (меш × набор,
+    // [prop_pass.h]: статика и тела — свои диапазоны), кадров в полёте
+    // kMaxFramesInFlight, x2 запас на повторный record кадра
+    // (ресайз/OUT_OF_DATE). Рост шейпов или наборов больше не сможет молча
+    // начать переиспользовать сет в полёте.
     constexpr uint32_t kCullSetRing =
-        static_cast<uint32_t>(kPropShapeCount) * kMaxFramesInFlight * 2;
+        static_cast<uint32_t>(kMeshRangeCount) * kMaxFramesInFlight * 2;
     VkDescriptorPoolSize poolSize{};
     poolSize.type            = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     poolSize.descriptorCount = kCullSetRing * 3;
@@ -241,14 +243,19 @@ void GpuCullPass::record_cull(VkCommandBuffer cmd,
     uint32_t groupX = (instanceCount + 63u) / 64u;
     vkCmdDispatch(cmd, groupX, 1, 1);
 
-    // 5. Barrier: Compute shader write -> Indirect draw command & vertex buffer read
+    // 5. Barrier: Compute shader write -> Indirect draw command & vertex buffer
+    // read, AND -> host read: PropPass reads the surviving count back from the
+    // host-visible command once this frame slot's fence is waited (the fence
+    // alone covers device accesses only, not visibility to the host).
     VkMemoryBarrier mb2{};
     mb2.sType         = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
     mb2.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-    mb2.dstAccessMask = VK_ACCESS_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT;
+    mb2.dstAccessMask = VK_ACCESS_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT |
+                        VK_ACCESS_HOST_READ_BIT;
     vkCmdPipelineBarrier(cmd,
                          VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                         VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_VERTEX_INPUT_BIT,
+                         VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_VERTEX_INPUT_BIT |
+                             VK_PIPELINE_STAGE_HOST_BIT,
                          0, 1, &mb2, 0, nullptr, 0, nullptr);
 }
 

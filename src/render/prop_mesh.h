@@ -75,11 +75,17 @@ struct PropMesh {
 // unit meshes centred on the origin spanning +-0.5, FLAT-SHADED (hard facets —
 // the owner's Soviet-industrial read). Cylinders are 8-gon, one per axis so an
 // axis-aligned pipe leg needs no per-instance rotation.
+//
+// Sphere (12x8 UV, the faceted tessellation the body pass carried) joined with
+// step 2 of «Одна система мешей» (markoaudit/plans/bodies.md): a RigidBody
+// without ContactForm IS a sphere, and so is a body part whose plan says so.
+// Appended LAST so every ordinal a table or module already stores keeps its mesh.
 enum class PropShape : uint8_t {
     Box = 0,
     CylinderX,
     CylinderY,
     CylinderZ,
+    Sphere,
     kCount
 };
 

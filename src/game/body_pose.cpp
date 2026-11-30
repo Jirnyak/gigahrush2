@@ -307,7 +307,7 @@ std::uint16_t form_rest_pose(FormId form, BodyScale s, const BodyFrame& f,
 // таблицу не видит, поэтому договор держится здесь, где видны оба числа.
 static_assert(kMaxFormSegs <= kMaxBodyParts,
               "форма длиннее ёмкости BodyParts — подними kMaxBodyParts в "
-              "ecs/components.h (и вывод капа BodyPass)");
+              "ecs/components.h (и вывод капа тел, render/prop_pass.h)");
 
 PartJoint form_part_joint(FormId form, BodyScale s, std::uint16_t seg) {
     const FormDef& def = form_def(form);

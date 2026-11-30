@@ -58,8 +58,9 @@ public:
     // Record compute dispatch & barriers for GPU frustum culling.
     // Writes culled instances to `outCulledInstanceBuf` and indirect command to `outIndirectBuf`.
     // `srcOffsetBytes`/`dstOffsetBytes` bind a RANGE of the shared prop
-    // instance buffer (shapes are ranges of one root-cap buffer, [prop_pass.h]
-    // kRootPropInstances); both must respect minStorageBufferOffsetAlignment —
+    // instance buffer (mesh x set ranges of one buffer, [prop_pass.h]
+    // MeshSet: static props and dynamic bodies); both must respect
+    // minStorageBufferOffsetAlignment —
     // PropPass aligns its range starts for exactly this.
     void record_cull(VkCommandBuffer cmd,
                      const mat4& viewProj,

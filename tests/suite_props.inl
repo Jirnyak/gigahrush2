@@ -34,10 +34,11 @@ inline const PropPassInspector& inspect(const PropPass& pass) {
 
 } // namespace
 
-// 1. Explicit coverage for all 4 PropShape enum values
+// 1. Explicit coverage for all 5 PropShape enum values
 static void test_prop_shape_enum_coverage() {
-    static_assert(kPropShapeCount == 4, "the rebuilt catalog: Box + 3 axis cylinders");
-    static_assert(static_cast<uint8_t>(PropShape::kCount) == 4, "PropShape::kCount must be 4");
+    static_assert(kPropShapeCount == 5,
+                  "the rebuilt catalog: Box + 3 axis cylinders + Sphere (bodies)");
+    static_assert(static_cast<uint8_t>(PropShape::kCount) == 5, "PropShape::kCount must be 5");
 
     // Runtime loop check using non-constant local variables
     for (int s = 0; s < kPropShapeCount; ++s) {
@@ -45,7 +46,7 @@ static void test_prop_shape_enum_coverage() {
         CHECK(static_cast<int>(shape) == s);
     }
 
-    // Verify all 4 shapes can be stored and cleared in PropPass
+    // Verify all 5 shapes can be stored and cleared in PropPass
     PropPass pass;
     pass.clear_instances();
     const auto& insp = inspect(pass);
@@ -148,8 +149,44 @@ static void test_prop_root_cap_total_not_per_shape() {
     CHECK(insp.cpuInst_[1].empty());
 }
 
+// 4. Two NAMED articles of one buffer, not one merged cap ([prop_pass.h]
+// MeshSet, «Одна система мешей» step 2): the dynamic set (bodies) carries its
+// own kMaxBodies and its own refusal, and a full static set cannot starve it.
+static void test_prop_two_articles_not_merged() {
+    static_assert(mesh_set_cap(MeshSet::Static) == kRootPropInstances &&
+                      mesh_set_cap(MeshSet::Dynamic) == kMaxBodies,
+                  "each set is its own named article");
+    static_assert(kMeshRangeCount == 2 * kPropShapeCount &&
+                      mesh_range(MeshSet::Dynamic, 0) == kPropShapeCount &&
+                      range_shape(mesh_range(MeshSet::Dynamic, 4)) == 4,
+                  "range = set * kPropShapeCount + shape");
+
+    PropPass pass;
+    PropInstance dummy{};
+    for (uint32_t i = 0; i < kRootPropInstances; ++i)
+        pass.add_instance(PropShape::Box, dummy);
+    CHECK(pass.total_instance_count() == kRootPropInstances);
+
+    bool allTaken = true;
+    for (uint32_t i = 0; i < kMaxBodies; ++i)
+        allTaken = pass.add_dynamic((i & 1u) != 0u ? PropShape::Sphere
+                                                   : PropShape::Box,
+                                    dummy) && allTaken;
+    CHECK(allTaken);
+    CHECK(pass.dynamic_count() == kMaxBodies);
+    CHECK(!pass.add_dynamic(PropShape::Box, dummy)); // refused, shouts once
+    CHECK(pass.dynamic_count() == kMaxBodies);
+    CHECK(pass.total_instance_count() == kRootPropInstances); // statics untouched
+
+    pass.clear_dynamic();
+    CHECK(pass.dynamic_count() == 0u);
+    CHECK(pass.total_instance_count() == kRootPropInstances);
+    pass.clear_instances();
+}
+
 void test_props_all() {
     test_prop_shape_enum_coverage();
     test_prop_instance_layout();
     test_prop_root_cap_total_not_per_shape();
+    test_prop_two_articles_not_merged();
 }

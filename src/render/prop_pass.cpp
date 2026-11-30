@@ -66,10 +66,10 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
         }
     }
 
-    // ONE shared instance buffer per frame (src + culled), sized by the root
-    // cap: kRootPropInstances × 64 B = 8 MiB each. Shapes live as ranges cut
-    // by upload_instances(); range starts must be legal SSBO bind offsets, so
-    // derive the alignment (in instances) from the device limit.
+    // ONE shared instance buffer per frame (src + culled), sized by the two
+    // articles: (kRootPropInstances + kMaxBodies) × 64 B = 16 MiB each. Ranges
+    // are cut by upload_instances(); range starts must be legal SSBO bind
+    // offsets, so derive the alignment (in instances) from the device limit.
     {
         const VkDeviceSize minAlign =
             dev_->props.limits.minStorageBufferOffsetAlignment;
@@ -80,8 +80,11 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
         alignInstances_ = static_cast<uint32_t>(alignBytes / stride);
     }
 
+    // The dynamic region starts at kRootPropInstances: a power of two times
+    // 64 B, so its start is aligned for any device limit up to 8 MiB.
     constexpr VkDeviceSize kInstBufBytes =
-        static_cast<VkDeviceSize>(kRootPropInstances) * sizeof(PropInstance);
+        static_cast<VkDeviceSize>(kRootPropInstances + kMaxBodies) *
+        sizeof(PropInstance);
     for (int f = 0; f < kMaxFramesInFlight; ++f) {
         char label[64];
         std::snprintf(label, sizeof(label), "prop-inst-f%d", f);
@@ -96,11 +99,11 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
                 VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, label))
             return false;
     }
-    for (int s = 0; s < kPropShapeCount; ++s) {
+    for (int r = 0; r < kMeshRangeCount; ++r) {
         for (int f = 0; f < kMaxFramesInFlight; ++f) {
             char label[64];
-            std::snprintf(label, sizeof(label), "prop-cmd-s%d-f%d", s, f);
-            if (!indirectCmdBufs_[s][f].create_host_visible(
+            std::snprintf(label, sizeof(label), "prop-cmd-r%d-f%d", r, f);
+            if (!indirectCmdBufs_[r][f].create_host_visible(
                     *dev_, 32ull,
                     VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, label))
                 return false;
@@ -111,10 +114,10 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
         return false;
 
     std::fprintf(stderr,
-                 "[prop] pass ready: %d shapes as ranges of one %u-instance "
-                 "buffer (%llu MiB x %d frames, range align %u inst), "
-                 "visibility = GpuCullPass\n",
-                 kPropShapeCount, kRootPropInstances,
+                 "[prop] pass ready: %d shapes x %d sets as ranges of one "
+                 "buffer (static %u + dynamic %u instances, %llu MiB x %d "
+                 "frames, range align %u inst), visibility = GpuCullPass\n",
+                 kPropShapeCount, kMeshSetCount, kRootPropInstances, kMaxBodies,
                  static_cast<unsigned long long>(kInstBufBytes >> 20),
                  kMaxFramesInFlight, alignInstances_);
     return true;
@@ -134,10 +137,21 @@ bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
             return false;
     }
 
-    VkShaderModule vs = VK_NULL_HANDLE, fs = VK_NULL_HANDLE;
+    // The dynamic set's fragment stage: bodies keep the look they had in the
+    // body pass (cube.frag) — see record() in the header for why the two
+    // fragment stages are not merged in this step.
+    std::vector<char> bsrc;
+    if (!read_file(join(shaderDir, "cube.frag.spv"), bsrc)) return false;
+
+    VkShaderModule vs = VK_NULL_HANDLE, fs = VK_NULL_HANDLE, bfs = VK_NULL_HANDLE;
     if (!make_module(dev_->device, vsrc, &vs)) return false;
     if (!make_module(dev_->device, fsrc, &fs)) {
         vkDestroyShaderModule(dev_->device, vs, nullptr);
+        return false;
+    }
+    if (!make_module(dev_->device, bsrc, &bfs)) {
+        vkDestroyShaderModule(dev_->device, vs, nullptr);
+        vkDestroyShaderModule(dev_->device, fs, nullptr);
         return false;
     }
 
@@ -249,19 +263,27 @@ bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
 
     bool ok = vkCreateGraphicsPipelines(dev_->device, VK_NULL_HANDLE, 1, &gp,
                                         nullptr, &pipeline_) == VK_SUCCESS;
+    if (ok) {
+        // Same vertex stage, vertex input, raster and depth state — only the
+        // fragment stage differs (the dynamic set's look).
+        stages[1].module = bfs;
+        ok = vkCreateGraphicsPipelines(dev_->device, VK_NULL_HANDLE, 1, &gp,
+                                       nullptr, &dynPipeline_) == VK_SUCCESS;
+    }
     vkDestroyShaderModule(dev_->device, vs, nullptr);
     vkDestroyShaderModule(dev_->device, fs, nullptr);
+    vkDestroyShaderModule(dev_->device, bfs, nullptr);
     if (!ok) std::fprintf(stderr, "[prop] pipeline creation failed\n");
     return ok;
 }
 
 void PropPass::destroy() {
     if (!dev_) return;
-    for (int s = 0; s < kPropShapeCount; ++s) {
+    for (int s = 0; s < kPropShapeCount; ++s)
         meshes_[s].destroy(dev_->device);
+    for (int r = 0; r < kMeshRangeCount; ++r)
         for (int f = 0; f < kMaxFramesInFlight; ++f)
-            indirectCmdBufs_[s][f].destroy(*dev_);
-    }
+            indirectCmdBufs_[r][f].destroy(*dev_);
     for (int f = 0; f < kMaxFramesInFlight; ++f) {
         instBuf_[f].destroy(*dev_);
         culledInstBuf_[f].destroy(*dev_);
@@ -269,6 +291,10 @@ void PropPass::destroy() {
     if (pipeline_) {
         vkDestroyPipeline(dev_->device, pipeline_, nullptr);
         pipeline_ = VK_NULL_HANDLE;
+    }
+    if (dynPipeline_) {
+        vkDestroyPipeline(dev_->device, dynPipeline_, nullptr);
+        dynPipeline_ = VK_NULL_HANDLE;
     }
     layout_ = VK_NULL_HANDLE;
     dev_ = nullptr;
@@ -310,10 +336,59 @@ void PropPass::clear_instances() {
     for (auto& v : cpuInst_) v.clear();
 }
 
-// Cut per-shape ranges over the shared buffer. Range starts are aligned to
-// alignInstances_ so each start is a legal SSBO descriptor offset. Alignment
-// padding can eat into the tail only when the buffer is ~full to the last few
-// instances — if it does, the truncation is printed, never silent.
+bool PropPass::add_dynamic(PropShape shape, const PropInstance& inst) {
+    const int s = static_cast<int>(shape);
+    if (s < 0 || s >= kPropShapeCount) return true; // not a catalog mesh: skip
+    if (dynTotal_ >= kMaxBodies) {
+        // S11: silent cut by insertion order is forbidden — the overflow
+        // shouts (audit 2026-08-25: the verlet neighbour shouted, the body
+        // pass's tap was silent). Once per run, as the body pass did.
+        if (!dynOverflowWarned_) {
+            dynOverflowWarned_ = true;
+            std::fprintf(stderr,
+                         "[body] INSTANCE CAP: %u тел не влезли, хвост "
+                         "не рисуется (kMaxBodies)\n",
+                         kMaxBodies);
+        }
+        return false;
+    }
+    dynInst_[s].push_back(inst);
+    ++dynTotal_;
+    return true;
+}
+
+void PropPass::clear_dynamic() {
+    dynTotal_ = 0u;
+    for (auto& v : dynInst_) v.clear();
+}
+
+// Cut one set's per-shape ranges inside its own region. Range starts are
+// aligned to alignInstances_ so each start is a legal SSBO descriptor offset.
+// Alignment padding can eat into the tail only when the article is ~full to
+// the last few instances — if it does, the truncation is printed, never silent.
+void PropPass::cut_set(MeshSet set,
+                       const std::array<std::vector<PropInstance>, kPropShapeCount>& lists,
+                       uint32_t regionBase) {
+    const uint32_t cap = mesh_set_cap(set);
+    uint32_t base = 0;
+    for (int s = 0; s < kPropShapeCount; ++s) {
+        base = (base + alignInstances_ - 1u) / alignInstances_ * alignInstances_;
+        uint32_t n = static_cast<uint32_t>(lists[s].size());
+        if (base > cap) base = cap;
+        if (base + n > cap) {
+            std::fprintf(stderr,
+                         "[prop] set %d shape %d range truncated %u -> %u by "
+                         "alignment padding at the article cap (%u)\n",
+                         static_cast<int>(set), s, n, cap - base, cap);
+            n = cap - base;
+        }
+        const int r = mesh_range(set, s);
+        rangeBase_[r]  = regionBase + base;
+        rangeCount_[r] = n;
+        base += n;
+    }
+}
+
 void PropPass::compute_ranges() {
     // First frame after an overflowing rebuild: report the final numbers ONCE
     // (add_instance already shouted when the cap was first hit).
@@ -325,41 +400,46 @@ void PropPass::compute_ranges() {
                      kRootPropInstances);
         overflowReported_ = true;
     }
-    uint32_t base = 0;
-    for (int s = 0; s < kPropShapeCount; ++s) {
-        base = (base + alignInstances_ - 1u) / alignInstances_ * alignInstances_;
-        uint32_t n = static_cast<uint32_t>(cpuInst_[s].size());
-        if (base > kRootPropInstances) base = kRootPropInstances;
-        if (base + n > kRootPropInstances) {
-            std::fprintf(stderr,
-                         "[prop] shape %d range truncated %u -> %u by "
-                         "alignment padding at the root cap (%u)\n",
-                         s, n, kRootPropInstances - base, kRootPropInstances);
-            n = kRootPropInstances - base;
-        }
-        rangeBase_[s]  = base;
-        rangeCount_[s] = n;
-        base += n;
-    }
+    cut_set(MeshSet::Static, cpuInst_, 0u);
+    cut_set(MeshSet::Dynamic, dynInst_, kRootPropInstances);
 }
 
 void PropPass::upload_instances(uint32_t frameIndex) {
+    // Readback first: this slot's fence was waited before its command buffer
+    // was re-recorded, so the culler's counts from its last run are final
+    // (record_cull's closing barrier makes them visible to the host).
+    lastCulled_ = {};
+    for (int r = 0; r < kMeshRangeCount; ++r) {
+        if (cutCount_[frameIndex][r] == 0u) continue;
+        const auto* cmdMem = static_cast<const VkDrawIndexedIndirectCommand*>(
+            indirectCmdBufs_[r][frameIndex].mapped);
+        if (cmdMem != nullptr)
+            lastCulled_[static_cast<std::size_t>(r / kPropShapeCount)] +=
+                cmdMem->instanceCount;
+    }
+
     compute_ranges();
+    cutCount_[frameIndex] = rangeCount_;
     auto* dst = static_cast<PropInstance*>(instBuf_[frameIndex].mapped);
     if (dst == nullptr) return;
-    for (int s = 0; s < kPropShapeCount; ++s) {
-        if (rangeCount_[s] == 0) continue;
-        std::memcpy(dst + rangeBase_[s], cpuInst_[s].data(),
-                    static_cast<std::size_t>(rangeCount_[s]) * sizeof(PropInstance));
+    for (int r = 0; r < kMeshRangeCount; ++r) {
+        if (rangeCount_[r] == 0) continue;
+        const auto& src = r < kPropShapeCount ? cpuInst_[r]
+                                              : dynInst_[range_shape(r)];
+        std::memcpy(dst + rangeBase_[r], src.data(),
+                    static_cast<std::size_t>(rangeCount_[r]) * sizeof(PropInstance));
     }
 }
 
 void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
-                      const CubePush& push, VkDescriptorSet lightGridSet,
-                      VkDescriptorSet shadowSet) {
-    if (!pipeline_) return;
+                      const CubePush& push, MeshSet set,
+                      VkDescriptorSet lightGridSet, VkDescriptorSet shadowSet) {
+    const VkPipeline pipe = set == MeshSet::Static ? pipeline_ : dynPipeline_;
+    if (!pipe) return;
+    const int r0 = mesh_range(set, 0);
+    const auto& lists = set == MeshSet::Static ? cpuInst_ : dynInst_;
 
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
     if (layout_ != VK_NULL_HANDLE) {
         if (lightGridSet != VK_NULL_HANDLE) {
             vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 1, 1, &lightGridSet, 0, nullptr);
@@ -377,37 +457,42 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
     const float fogEnd   = push.fog.y;
     const float period   = push.torus.x;
 
-    lastDrawCount_ = 0;
+    // The HUD's "props" figure is the static set's submitted count, as ever;
+    // the dynamic set reports through dynamic_count() / culled_count().
+    uint32_t drawn = 0;
 
     if (useGpuCulling_) {
         // GPU MDI path: the caller ran upload_instances() and
-        // GpuCullPass::record_cull per shape range, so culledInstBuf_ holds
-        // the surviving instances at each shape's range offset and
-        // indirectCmdBufs_ the per-shape draw. Visibility was decided there —
-        // this loop only binds ranges and fires the indirect draws.
+        // GpuCullPass::record_cull per range, so culledInstBuf_ holds the
+        // surviving instances at each range's offset and indirectCmdBufs_ the
+        // per-range draw. Visibility was decided there — this loop only binds
+        // ranges and fires the indirect draws.
         for (int s = 0; s < kPropShapeCount; ++s) {
-            if (rangeCount_[s] == 0) continue;
+            const int r = r0 + s;
+            if (rangeCount_[r] == 0) continue;
             VkBuffer     bufs[2] = {meshes_[s].vertexBuffer,
                                     culledInstBuf_[frameIndex].buffer};
-            VkDeviceSize offs[2] = {0, range_offset_bytes(s)};
+            VkDeviceSize offs[2] = {0, range_offset_bytes(r)};
             vkCmdBindVertexBuffers(cmd, 0, 2, bufs, offs);
             vkCmdBindIndexBuffer(cmd, meshes_[s].indexBuffer, 0, VK_INDEX_TYPE_UINT32);
-            vkCmdDrawIndexedIndirect(cmd, indirectCmdBufs_[s][frameIndex].buffer, 0, 1, sizeof(VkDrawIndexedIndirectCommand));
-            lastDrawCount_ += rangeCount_[s];
+            vkCmdDrawIndexedIndirect(cmd, indirectCmdBufs_[r][frameIndex].buffer, 0, 1, sizeof(VkDrawIndexedIndirectCommand));
+            drawn += rangeCount_[r];
         }
+        if (set == MeshSet::Static) lastDrawCount_ = drawn;
         return;
     }
 
     // CPU frustum/fog cull fallback (GIGA_NO_GPU_CULL): filter into the shared
-    // instance buffer at each shape's range offset and draw direct.
+    // instance buffer at each range's offset and draw direct.
     compute_ranges();
     auto* dstBase = static_cast<PropInstance*>(instBuf_[frameIndex].mapped);
     if (dstBase == nullptr) return;
     for (int s = 0; s < kPropShapeCount; ++s) {
-        const auto& src = cpuInst_[s];
-        if (rangeCount_[s] == 0) continue;
+        const int r = r0 + s;
+        const auto& src = lists[s];
+        if (rangeCount_[r] == 0) continue;
 
-        auto* dst = dstBase + rangeBase_[s];
+        auto* dst = dstBase + rangeBase_[r];
         uint32_t count = 0;
 
         for (const auto& inst : src) {
@@ -430,19 +515,20 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
             if (dist > fogEnd) continue; // entirely fogged to black
 
             dst[count++] = inst;
-            if (count >= rangeCount_[s]) break;
+            if (count >= rangeCount_[r]) break;
         }
         if (count == 0) continue;
 
-        // Bind vertex + instance buffers (at the shape's range) and draw
+        // Bind vertex + instance buffers (at the range) and draw
         VkBuffer     bufs[2] = {meshes_[s].vertexBuffer, instBuf_[frameIndex].buffer};
-        VkDeviceSize offs[2] = {0, range_offset_bytes(s)};
+        VkDeviceSize offs[2] = {0, range_offset_bytes(r)};
         vkCmdBindVertexBuffers(cmd, 0, 2, bufs, offs);
         vkCmdBindIndexBuffer(cmd, meshes_[s].indexBuffer, 0,
                              VK_INDEX_TYPE_UINT32);
         vkCmdDrawIndexed(cmd, meshes_[s].indexCount, count, 0, 0, 0);
-        lastDrawCount_ += count;
+        drawn += count;
     }
+    if (set == MeshSet::Static) lastDrawCount_ = drawn;
 }
 
 } // namespace giga::gpu

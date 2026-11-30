@@ -454,12 +454,13 @@ _giga_csv_vs_header("data/interactables.csv" "src/game/interact_table.h"
 _giga_csv_vs_header("data/prop_forms.csv" "src/game/prop_form_table.h"
     "kFormSegCount[ \t]*=[ \t]*([0-9]+)" "prop form segment")
 # ЧАСТЕЙ НА ТЕЛО У РЕНДЕРА = САМАЯ ДЛИННАЯ ФОРМА ТАБЛИЦЫ (CANON S28, И1б
-# эпика тел, 2026-11-25). Кап инстансов `BodyPass` выводится из числа частей
+# эпика тел, 2026-11-25). Кап инстансов тел (статья `kMaxBodies` динамического
+# набора прохода пропов, [render/prop_pass.h]) выводится из числа частей
 # тела (живого и мёртвого — план один), а рендер `src/game` не видит
 # (слоение), поэтому число стоит у него своей константой `kPartsPerBody` — и связать её с
 # генерированным `kMaxFormSegs` может только этот текстовый гейт. Без него
 # форма из восьми частей молча обрезала бы потолок трупов на треть.
-set(_giga_bp "${GIGA_ROOT}/src/render/body_pass.cpp")
+set(_giga_bp "${GIGA_ROOT}/src/render/prop_pass.h")
 set(_giga_pf "${GIGA_ROOT}/src/game/prop_form_table.h")
 if(EXISTS "${_giga_bp}" AND EXISTS "${_giga_pf}")
     file(READ "${_giga_bp}" _giga_bp_text)
@@ -469,7 +470,7 @@ if(EXISTS "${_giga_bp}" AND EXISTS "${_giga_pf}")
         if(_giga_pf_text MATCHES "kMaxFormSegs[ \t]*=[ \t]*([0-9]+)")
             if(NOT _giga_bp_n EQUAL CMAKE_MATCH_1)
                 list(APPEND GIGA_FAILURES
-                    "src/render/body_pass.cpp:1: kPartsPerBody = ${_giga_bp_n}, а самая длинная форма таблицы kMaxFormSegs = ${CMAKE_MATCH_1} (data/prop_forms.csv). Кап инстансов и потолок застывших трупов выведены из этого числа — поправь его и вывод капа вместе.")
+                    "src/render/prop_pass.h:1: kPartsPerBody = ${_giga_bp_n}, а самая длинная форма таблицы kMaxFormSegs = ${CMAKE_MATCH_1} (data/prop_forms.csv). Кап инстансов и потолок застывших трупов выведены из этого числа — поправь его и вывод капа вместе.")
             endif()
         else()
             list(APPEND GIGA_FAILURES
@@ -477,8 +478,14 @@ if(EXISTS "${_giga_bp}" AND EXISTS "${_giga_pf}")
         endif()
     else()
         list(APPEND GIGA_FAILURES
-            "src/render/body_pass.cpp:1: kPartsPerBody не найден — вывод капа BodyPass сменил вид, и гейт частей трупа ослеп. Почини регулярку, а не удаляй правило.")
+            "src/render/prop_pass.h:1: kPartsPerBody не найден — вывод капа тел сменил вид, и гейт частей трупа ослеп. Почини регулярку, а не удаляй правило.")
     endif()
+else()
+    # Файл пропал — гейт не молчит: кап однажды уже переезжал (body_pass.cpp →
+    # prop_pass.h, шаг 2 «Одной системы мешей»), и при переезде без правки пути
+    # EXISTS выше тихо снимал бы правило целиком.
+    list(APPEND GIGA_FAILURES
+        "tools/check_source_rules.cmake:1: нет src/render/prop_pass.h или src/game/prop_form_table.h — гейт частей на тело ослеп. Кап тел переехал? Перенеси путь сюда, а не удаляй правило.")
 endif()
 # Particles table — the unified GPU pool's type vocabulary. Same ordinal-ABI
 # law as interactables (ParticleBurst stores the row index), same drift hazard.
