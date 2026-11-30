@@ -295,13 +295,13 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
             // components that already exist, so it can neither create a storage nor
             // reallocate the pool container this live view is holding.
             bool chasing = false;
-            float ax = 0.0f, ay = 0.0f;
+            float ax = 0.0f, ay = 0.0f, az = 0.0f;
             std::uint32_t chaseId = victimId;
             Entity chaseE = victimE;  // ТЕЛО цели погони — у него и спросим взгляд
             if (haveVictim) {
                 ax = wrap_delta_f(tr.pos.x, victimPos.x, kWorldExtent);
                 ay = wrap_delta_f(tr.pos.y, victimPos.y, kWorldExtent);
-                const float az = wrap_delta_f(tr.pos.z, victimPos.z, kWorldExtent);
+                az = wrap_delta_f(tr.pos.z, victimPos.z, kWorldExtent);
                 if (ax * ax + ay * ay + az * az < radius * radius) chasing = true;
             }
             if (!chasing && mob_hunts_npcs(id, tick)) {
@@ -325,6 +325,7 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
                 if (pr.e != entt::null) {
                     ax = wrap_delta_f(tr.pos.x, pr.pos.x, kWorldExtent);
                     ay = wrap_delta_f(tr.pos.y, pr.pos.y, kWorldExtent);
+                    az = wrap_delta_f(tr.pos.z, pr.pos.z, kWorldExtent);
                     chaseId = static_cast<std::uint32_t>(entt::to_integral(pr.e));
                     chaseE = pr.e;
                     chasing = true;
@@ -415,11 +416,24 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
                     // (`toLen > 0.001f`) тоже держит писатель
                     // (`kSteerMinBearing2`), поэтому третьего эпсилона здесь
                     // больше нет.
-                    steer_claim(reg, e, tick, SteerRank::Chase,
-                                target_dir(steer_tangent(gf, tx, ty, 0.0f), sp));
+                    //
+                    // КАК ДОЙТИ — ОДНОЙ ДВЕРЬЮ ПЕЛЕНГА (CANON S30 п.5): зону
+                    // решает ЖЕРТВА (другая зона — нав в её зону), пеленг ведёт
+                    // к СЛОТУ. Цель брошена (дозор, нет маршрута, обрыв) — моб
+                    // не стоит упёршись, а гуляет: прогулка ниже.
+                    Target chase;
+                    if (!steer_pursue(reg, e, &zones, gf, ground, tr.pos,
+                                      vec3{ax, ay, az}, vec3{tx, ty, 0.0f}, sp,
+                                      SteerRank::Chase, chase)) {
+                        chasing = false;
+                    } else {
+                        steer_claim(reg, e, tick, SteerRank::Chase, chase);
+                    }
                 }
-                ++out.chasing;
-                continue;  // no repath, no flow read — it has a target
+                if (chasing) {
+                    ++out.chasing;
+                    continue;  // no repath, no flow read — it has a target
+                }
             }
         }
 

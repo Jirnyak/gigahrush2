@@ -581,7 +581,7 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
                const MacroGrid& grid, LayerId layer, double now, float dt,
                const AiConfig& cfg, AiMemory* mem,
                const void* doorsDead, const World* world, EventBus* bus,
-               std::uint64_t tick) {
+               std::uint64_t tick, const ZoneNav* zones) {
     AiTick out;
     // Dormant by default. Returning before the sweep means a disabled AI costs
     // one branch, and выключить ИИ на живом этаже теперь безопасно само:
@@ -615,6 +615,10 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
     const auto tangent = [&gf](float x, float y, float z) {
         return steer_tangent(gf, x, y, z);
     };
+    // Земля сторожа края — та же, что возьмёт писатель: выход упёршегося
+    // бегства судится той же дверью шага ([game/guide.h] `steer_exit_toward`).
+    const SteerGround ground =
+        steer_ground_of(&grid, world != nullptr ? &world->gravity() : nullptr);
     // Hoisted out of the loop so a body that neither re-plans nor flees pays
     // NOTHING for memory — not even zeroing a MemoryRecall. `ai_recall` returns a
     // fully-initialised value, so the assignment below cannot carry stale fields
@@ -858,6 +862,20 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
                            ? brain.currentIntent
                            : static_cast<std::uint8_t>(IntentWander)];
 
+        // ПЕЛЕНГ БЕГСТВА УПЁРСЯ (CANON S30 п.5): «бегство против градиента при
+        // упоре выбирает другую зону». Дозор бросил пеленг в этой зоне —
+        // бегство идёт выходом из неё, тем, что лучше всего согласен с
+        // пеленгом; выхода нет — заявки нет, тело ведёт слабейший заявитель.
+        RoomId fleeExit = kNoRoom;
+        if (owned && zones != nullptr) {
+            const RoomId mine = zone_of_body(*zones, cx, cy, cz);
+            if (steer_quit(reg, e, SteerRank::Flee, mine)) {
+                fleeExit = steer_exit_toward(reg, e, *zones, gf, ground, tr.pos,
+                                             mine, dir);
+                if (fleeExit == kNoRoom) owned = false;
+            }
+        }
+
         if (!owned) {
             // ЗАЯВКИ НЕТ — тело достаётся следующему по слабости заявителю
             // (наряд, дело, прогулка), ровно как доставалось при токене
@@ -883,7 +901,9 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
         // точки, она работает, пока значение не уйдёт за порог. Для движения
         // это ПЕЛЕНГ (`Dir`), и ось гравитации останется нетронутой у
         // единственного писателя — это локомоция, а не полёт.
-        steer_claim(reg, e, tick, SteerRank::Flee, target_dir(dir, speed));
+        steer_claim(reg, e, tick, SteerRank::Flee,
+                    fleeExit != kNoRoom ? target_zone(fleeExit, speed)
+                                        : target_dir(dir, speed));
     }
     return out;
 }

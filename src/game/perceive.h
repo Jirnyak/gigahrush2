@@ -61,6 +61,7 @@ class NpcPool;
 struct NoiseField;
 struct FactionRelations;
 struct MobRef;
+struct ZoneNav;
 
 // ===========================================================================
 // ОДНА ДВЕРЬ ЗАСЛОНЕНИЯ
@@ -177,10 +178,15 @@ struct PerceiveTick {
 // ЕДИНСТВЕННЫЙ ПРОХОД ВОСПРИЯТИЯ. Стоит в кадре ПОСЛЕ старения шума и
 // диффузии, но ДО всех заявителей: бегство — первый и сильнейший заявитель, и
 // оно обязано видеть то, что воспринято В ЭТОМ тике, а не в прошлом.
+//
+// `zones` — нав этажа: погоня и слух ведут к цели ОДНОЙ дверью пеленга
+// (`steer_pursue@game/guide.h`, CANON S30 п.5 «решает зона, а не взгляд»).
+// `nullptr` законен (стенд без нава) — тогда цель всегда ведётся пеленгом.
 PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                            const NoiseField& noise, NpcPool& pool,
                            const FactionRelations& rel, LayerId layer,
-                           std::uint64_t tick, const GravityField* gravity);
+                           std::uint64_t tick, const GravityField* gravity,
+                           const ZoneNav* zones = nullptr);
 
 } // namespace game
 } // namespace giga

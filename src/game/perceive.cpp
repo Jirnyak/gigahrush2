@@ -132,9 +132,13 @@ void census_bodies(Registry& reg, LayerId layer, std::vector<Body>& out) {
 PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                            const NoiseField& noise, NpcPool& pool,
                            const FactionRelations& rel, LayerId layer,
-                           std::uint64_t tick, const GravityField* gravity) {
+                           std::uint64_t tick, const GravityField* gravity,
+                           const ZoneNav* zones) {
     PerceiveTick out{};
     const GravityFrame gf = steer_frame_of(gravity);
+    // Земля сторожа края — та же, что возьмёт писатель: дверь пеленга судит
+    // исполнимость шага к зоне цели ею же ([game/guide.h] `steer_pursue`).
+    const SteerGround ground = steer_ground_of(&grid, gravity);
     const std::uint64_t phase = tick % kPerceivePeriod;
     const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
 
@@ -255,11 +259,13 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                               mob_def(static_cast<MobKind>(mr->kind)).speedMmps) *
                               0.001f * kCellSize
                         : kWalkSpeedMps;
-                if (steer_claim(reg, e, tick, SteerRank::Chase,
-                                target_dir(steer_tangent(gf, bestBearing.x,
-                                                         bestBearing.y,
-                                                         bestBearing.z),
-                                           sp)))
+                // К СУЩНОСТИ — ОДНОЙ ДВЕРЬЮ ПЕЛЕНГА (CANON S30 п.5): враг в
+                // другой зоне — нав в его зону, хоть он и виден; в моей —
+                // пеленг; упёрся — цель брошена, тело ведёт слабейший.
+                Target chase;
+                if (steer_pursue(reg, e, zones, gf, ground, pos, bestBearing,
+                                 bestBearing, sp, SteerRank::Chase, chase) &&
+                    steer_claim(reg, e, tick, SteerRank::Chase, chase))
                     ++out.claimSight;
             }
             continue;  // ЗРЕНИЕ СТАРШЕ СЛУХА — услышанное уже не нужно
@@ -298,8 +304,12 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                                    mob_def(static_cast<MobKind>(mr->kind)).speedMmps) *
                                    0.001f * kCellSize
                              : kWalkSpeedMps;
-        if (steer_claim(reg, e, tick, SteerRank::Noise,
-                        target_dir(steer_tangent(gf, hx, hy, hz), sp)))
+        // К ТОЧКЕ — той же дверью, что к сущности (CANON S30 п.5).
+        const vec3 toNoise{hx, hy, hz};
+        Target heard;
+        if (steer_pursue(reg, e, zones, gf, ground, pos, toNoise, toNoise, sp,
+                         SteerRank::Noise, heard) &&
+            steer_claim(reg, e, tick, SteerRank::Noise, heard))
             ++out.claimNoise;
     }
     return out;

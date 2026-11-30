@@ -41,6 +41,8 @@
 #include "ecs/registry.h"
 #include "game/ai.h"      // decider_of — ЧЬЁ это тело (S13.7a)
 #include "game/embody.h"  // NpcRef — тождество жителя
+#include "game/guide.h"   // Steer, SteerProgress — перепись стоящих
+#include "game/wander.h"  // kWanderPeriod — горизонт «ведёт сейчас»
 #include "world/gravity.h"
 #include "world/level_stack.h"  // LayerId
 
@@ -215,6 +217,41 @@ inline void steer_probe_end(Registry& reg, SteerProbe& p) {
             ++p.neverByDec[r.dec < 4 ? r.dec : 3];
         }
     }
+}
+
+// ПЕРЕПИСЬ СТОЯЩИХ ПО ВИДУ ЗАЯВКИ (CANON S30 п.5) — снимок, а не накопитель:
+// сколько тел ведёт каждый ранг СЕЙЧАС, сколько из них пеленгом и сколько стоит
+// по дозору хода. «Ведёт сейчас» — заявка не старше периода стаггера: реже него
+// не заявляет никто (прогулка, восприятие, вражда — `kWanderPeriod`), а флажок
+// дозора у тела со старой заявкой говорит о прошлом, не о сейчас.
+struct SteerCensus {
+    std::uint32_t led[kSteerRankCount] = {};
+    std::uint32_t peleng[kSteerRankCount] = {};
+    std::uint32_t stalled[kSteerRankCount] = {};
+    std::uint32_t stalledPeleng[kSteerRankCount] = {};
+};
+
+inline SteerCensus steer_census(const Registry& reg, LayerId layer,
+                                std::uint64_t tick) {
+    SteerCensus out;
+    auto view = reg.view<const Steer, const Transform>();
+    for (auto e : view) {
+        if (view.get<const Transform>(e).layer != layer) continue;
+        const Steer& s = view.get<const Steer>(e);
+        if (s.rank == SteerRank::None || s.rank >= SteerRank::Count) continue;
+        if (static_cast<std::uint32_t>(tick) - s.tick >= kWanderPeriod) continue;
+        const Decider dec = decider_of(reg, e);
+        if (dec == Decider::Human || dec == Decider::None) continue;
+        const std::size_t r = static_cast<std::size_t>(s.rank);
+        const bool dir = s.target.kind == TargetKind::Dir;
+        ++out.led[r];
+        if (dir) ++out.peleng[r];
+        const SteerProgress* p = reg.try_get<SteerProgress>(e);
+        if (p == nullptr || !p->stalled) continue;
+        ++out.stalled[r];
+        if (dir) ++out.stalledPeleng[r];
+    }
+    return out;
 }
 
 } // namespace giga::game

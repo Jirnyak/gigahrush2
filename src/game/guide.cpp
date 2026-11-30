@@ -12,6 +12,21 @@
 
 namespace giga::game {
 
+namespace {
+
+// Габарит тела; у сущности без `AABB` — тот же куб, что берёт солвер.
+vec3 body_half(const Registry& reg, Entity e) {
+    const AABB* box = reg.try_get<AABB>(e);
+    return box != nullptr ? box->half : vec3{0.4f, 0.4f, 0.4f};
+}
+
+RoomId zone_at(const ZoneNav& zones, const vec3& p) {
+    return zone_of_body(zones, cell_of_metres(p.x), cell_of_metres(p.y),
+                        cell_of_metres(p.z));
+}
+
+} // namespace
+
 SteerGround steer_ground_of(const MacroGrid* grid,
                             const GravityField* gravity) {
     SteerGround out;
@@ -105,6 +120,64 @@ SteerStep steer_to_zone(const ZoneNav& zones, const GravityFrame& gf,
     return out;
 }
 
+bool steer_pursue(const Registry& reg, Entity e, const ZoneNav* zones,
+                  const GravityFrame& gf, const SteerGround& ground,
+                  const vec3& pos, const vec3& toTarget, const vec3& bearing,
+                  float speed, SteerRank rank, Target& out) {
+    const int cx = cell_of_metres(pos.x);
+    const int cy = cell_of_metres(pos.y);
+    const int cz = cell_of_metres(pos.z);
+    const RoomId mine =
+        zones != nullptr ? zone_of_body(*zones, cx, cy, cz) : kNoRoom;
+    if (steer_quit(reg, e, rank, mine)) return false;
+    if (mine != kNoRoom) {
+        const RoomId theirs = zone_at(*zones, pos + toTarget);
+        if (theirs != kNoRoom && theirs != mine) {
+            const SteerStep st =
+                steer_to_zone(*zones, gf, ground, pos, body_half(reg, e), cx, cy,
+                              cz, mine, theirs, steer_climbs(reg, e));
+            if (st.fail != SteerFail::None) return false;
+            out = target_zone(theirs, speed);
+            return true;
+        }
+    }
+    const vec3 d = steer_tangent(gf, bearing.x, bearing.y, bearing.z);
+    if (d.x * d.x + d.y * d.y + d.z * d.z <= kProgressMetres * kProgressMetres) {
+        out = target_hold();
+        return true;
+    }
+    out = target_dir(d, speed);
+    return true;
+}
+
+RoomId steer_exit_toward(const Registry& reg, Entity e, const ZoneNav& zones,
+                         const GravityFrame& gf, const SteerGround& ground,
+                         const vec3& pos, RoomId from, const vec3& want) {
+    if (!zones.graph.built() || from == kNoRoom) return kNoRoom;
+    const std::uint32_t idx = static_cast<std::uint32_t>(from) - 1u;
+    if (idx >= zones.graph.zones) return kNoRoom;
+    const int cx = cell_of_metres(pos.x);
+    const int cy = cell_of_metres(pos.y);
+    const int cz = cell_of_metres(pos.z);
+    const vec3 half = body_half(reg, e);
+    const bool climbs = steer_climbs(reg, e);
+    RoomId best = kNoRoom;
+    float bestDot = 0.0f;
+    for (const RoomId* n = zones.graph.begin(idx); n != zones.graph.end(idx); ++n) {
+        if (steer_stalled(reg, e, *n)) continue;
+        const SteerStep st = steer_to_zone(zones, gf, ground, pos, half, cx, cy,
+                                           cz, from, *n, climbs);
+        if (st.fail != SteerFail::None) continue;
+        // Шаг вверх (`up`) пеленга не имеет — он поперёк бегства, ноль.
+        const float d = dot(st.dir, want);
+        if (best == kNoRoom || d > bestDot) {
+            best = *n;
+            bestDot = d;
+        }
+    }
+    return best;
+}
+
 GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
                      std::uint64_t tick, const GravityField* gravity,
                      const MacroGrid* grid) {
@@ -113,11 +186,7 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
     const GravityFrame gf = steer_frame_of(gravity);
     // Земля под сторожа края — тоже одна на проход.
     const SteerGround ground = steer_ground_of(grid, gravity);
-    // Габарит тела; у сущности без `AABB` — тот же куб, что берёт солвер.
-    const auto half_of = [&reg](Entity e) {
-        const AABB* box = reg.try_get<AABB>(e);
-        return box != nullptr ? box->half : vec3{0.4f, 0.4f, 0.4f};
-    };
+    const auto half_of = [&reg](Entity e) { return body_half(reg, e); };
     // ЗАМЫСЕЛ ХОДА (CANON S30) — каждому телу, которое этот писатель ВЕДЁТ:
     // своя скорость, которую он записал. Подъём — способ исполнить шаг, а не
     // отдельное решение: упёрлось ли тело и есть ли край — знает физика, сколько
@@ -135,20 +204,31 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
     // обхода дангл'ит указатели живого вида (довод у `steer_pool_warm`).
     (void)reg.storage<SteerProgress>();
     const std::uint32_t now = static_cast<std::uint32_t>(tick);
-    // ДОЗОР ХОДА (CANON S30 п.5) — один на тело, мерится только у цели «зона».
-    // Любая иная заявка (стоять, пеленг) меру сбрасывает: возврат к той же зоне
-    // после паузы — новый отсчёт, а не накопленный простой.
+    // ДОЗОР ХОДА (CANON S30 п.5) — один на тело, мерится у цели «зона» (ключ —
+    // зона) и у пеленга, по которому тело пошло (ключ — ранг). Стоять, пустой
+    // пеленг и стоп у края меру сбрасывают: возврат к той же цели после паузы —
+    // новый отсчёт, а не накопленный простой.
     const auto watch_off = [&reg](Entity e) {
         if (SteerProgress* p = reg.try_get<SteerProgress>(e)) {
             p->zone = kNoRoom;
+            p->rank = SteerRank::None;
             p->stalled = false;
         }
     };
-    const auto watch_zone = [&](Entity e, const vec3& pos, RoomId zone,
-                                float speed) {
+    // `zone == kNoRoom` — пеленг ранга `rank`. Ранг в ключ зоны НЕ входит:
+    // заявители зоны спрашивают дозор зоной (`steer_stalled`), и смена
+    // заявителя на той же зоне — та же неисполнимая дорога.
+    const auto watch = [&](Entity e, const vec3& pos, RoomId zone,
+                           SteerRank rank, float speed) {
         SteerProgress& p = reg.get_or_emplace<SteerProgress>(e);
-        if (p.zone != zone) {
-            p = SteerProgress{pos, now, zone, false};
+        if (p.zone != zone || (zone == kNoRoom && p.rank != rank)) {
+            // Новый отсчёт; отказ (`quit*`) переживает смену ключа — довод у
+            // `SteerProgress`.
+            p.ref = pos;
+            p.since = now;
+            p.zone = zone;
+            p.stalled = false;
+            p.rank = rank;
             return;
         }
         if (wrap_dist2(p.ref, pos, kWorldExtent) >=
@@ -170,7 +250,17 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         const float windowTicks =
             2.0f * kProgressMetres / slow * static_cast<float>(kSimHz);
         p.stalled = static_cast<float>(now - p.since) > windowTicks;
-        if (p.stalled) ++out.stalled;
+        if (!p.stalled) return;
+        ++out.stalled;
+        ++out.stalledByRank[static_cast<std::size_t>(rank)];
+        // ЦЕЛЬ БРОШЕНА: ранг и зона, где тело упёрлось. Упёрлось в другой зоне —
+        // прежние отказы не про неё, маска начинается заново.
+        const RoomId here = zone_at(zones, pos);
+        if (p.quitRanks == 0 || p.quitZone != here) {
+            p.quitZone = here;
+            p.quitRanks = 0;
+        }
+        p.quitRanks |= steer_rank_bit(rank);
     };
     auto view = reg.view<const Steer, const Transform, Velocity>();
     for (auto e : view) {
@@ -203,14 +293,23 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         }
         Velocity& vel = view.get<Velocity>(e);
         const std::size_t rank = static_cast<std::size_t>(s.rank);
-        if (s.target.kind != TargetKind::Zone) watch_off(e);
+        // ОТКАЗ СНИМАЕТ СМЕНА ЗОНЫ (довод у `SteerProgress`): тело, которое
+        // ведут, вышло из зоны, где упёрлось, — брошенные там цели снова
+        // заявимы. Снимается здесь, у единственного писателя дозора, а не у
+        // читателя: иначе возврат в ту же зону воскресил бы старый отказ.
+        if (SteerProgress* p = reg.try_get<SteerProgress>(e);
+            p != nullptr && p->quitRanks != 0 &&
+            zone_at(zones, tr.pos) != p->quitZone)
+            p->quitRanks = 0;
         if (s.target.kind == TargetKind::Hold) {
+            watch_off(e);
             steer_stop(gf, vel);
             ++out.held;
             ++out.byRank[rank];
             continue;
         }
         if (s.target.kind == TargetKind::Dir) {
+            ++out.pelengByRank[rank];
             // Пеленг заявителя: нормируем ЗДЕСЬ, потому что это половина
             // «как дойти». Пустой вектор — остановка, а не толчок: вести
             // нечем, а оставить прошлую скорость значило бы везти тело
@@ -219,6 +318,7 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
                                          s.target.dir.z);
             const float d2 = d.x * d.x + d.y * d.y + d.z * d.z;
             if (d2 <= kSteerMinBearing2) {
+                watch_off(e);
                 steer_stop(gf, vel);
                 ++out.held;
                 ++out.byRank[rank];
@@ -229,18 +329,20 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             // спрашивает, и до сторожа шагало с обрыва вслепую. Загнанное к
             // краю тело СТОИТ — владеемым нулём, а не прошлой скоростью.
             if (steer_off_edge(ground, tr.pos, half_of(e), unit)) {
+                watch_off(e);
                 steer_stop(gf, vel);
                 ++out.edge;
                 ++out.byRank[rank];
                 continue;
             }
+            watch(e, tr.pos, kNoRoom, s.rank, s.target.speed);
             steer_write(gf, vel, unit, s.target.speed);
             ask_drive(e, s.target.speed);
             ++out.led;
             ++out.byRank[rank];
             continue;
         }
-        watch_zone(e, tr.pos, s.target.zone, s.target.speed);
+        watch(e, tr.pos, s.target.zone, s.rank, s.target.speed);
         // Zone: нав по зонам. Зона тела — через дверь с опорой на соседа
         // (клетка центра тела бывает ДЫРКОЙ в разбивке — замер §88: 26 тел на
         // тик из 238 ведомых), «метры → клетка» — одной дверью

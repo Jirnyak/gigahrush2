@@ -593,6 +593,12 @@ static std::uint64_t g_edgeHeld = 0;
 static std::uint64_t g_edgeLegs = 0;
 static std::uint64_t g_edgePrinted = 0;
 
+// Дозор хода по рангам заявки — печать `[peleng]` (CANON S30 п.5): заявок,
+// исполненных писателем, и из них — у стоящего тела, за окно печати.
+static std::uint64_t g_pelengClaims[game::kSteerRankCount] = {};
+static std::uint64_t g_pelengDir[game::kSteerRankCount] = {};
+static std::uint64_t g_pelengStalled[game::kSteerRankCount] = {};
+
 // СТОРОЖ ЗАРАСТАНИЯ (GIGA_REGROW_WATCH, баг «дыра заросла»): кольцо
 // выбитых атомов + скан «стал ли атом снова твёрдым» в CPU-каноне.
 // WATCH=1 — скан раз в 25 тиков в сим-секции; WATCH=2 — скан в ЧЕТЫРЁХ
@@ -6563,7 +6569,7 @@ int main(int argc, char** argv) {
                 const auto profPerceiveT0 = prof_now();
                 perceiveTick = game::perceive_step(
                     reg, activeGrid, noiseField, pool, factionRel, activeLayer,
-                    simTick, &activeWorld.gravity());
+                    simTick, &activeWorld.gravity(), &nav.zones());
                 prof_add(kProfAcoustics, profPerceiveT0);
                 heardMobs = perceiveTick.heard;
                 // ЗАМЕР ВОСПРИЯТИЯ — накопительный, той же формы, что у
@@ -6627,7 +6633,7 @@ int main(int argc, char** argv) {
                 const auto profAiT0 = prof_now();
                 aiTick = game::ai_step(
                     reg, pool, danger, activeGrid, activeLayer, simNow, kSimDt, aiCfg,
-                    &aiMem, nullptr, &activeWorld, &bus, simTick);
+                    &aiMem, nullptr, &activeWorld, &bus, simTick, &nav.zones());
                 if (steerProbeOn)
                     game::steer_probe_after(reg, game::SteerLink::Flee, steerProbe);
                 // (AGENT-GOALS ИНКРЕМЕНТ A СНЕСЁН 2026-09-30 вместе с
@@ -7849,6 +7855,37 @@ int main(int argc, char** argv) {
                                  currentFloor,
                                  static_cast<unsigned long long>(g_edgeHeld),
                                  static_cast<unsigned long long>(g_edgeLegs));
+                }
+                // ДОЗОР ХОДА ПО РАНГАМ (CANON S30 п.5) — снимок «стоит сейчас»
+                // переписью и счёт заявок за окно 1250 тиков (10 с сима):
+                // «ранг стоит/ведёт (пеленгом) | заявок за окно: стоящих/всех».
+                for (std::size_t r = 0; r < game::kSteerRankCount; ++r) {
+                    g_pelengClaims[r] += guideTick.byRank[r];
+                    g_pelengDir[r] += guideTick.pelengByRank[r];
+                    g_pelengStalled[r] += guideTick.stalledByRank[r];
+                }
+                if (simTick % 1250u == 0u) {
+                    const game::SteerCensus cen =
+                        game::steer_census(reg, activeLayer, simTick);
+                    char row[768];
+                    int at = 0;
+                    for (std::size_t r = 1; r < game::kSteerRankCount; ++r) {
+                        if (cen.led[r] == 0 && g_pelengClaims[r] == 0) continue;
+                        at += std::snprintf(
+                            row + at, sizeof(row) - static_cast<std::size_t>(at),
+                            " | %s %u/%u (пеленг %u/%u) заявок %llu/%llu (пеленг %llu)",
+                            game::kSteerRankRows[r].name, cen.stalled[r],
+                            cen.led[r], cen.stalledPeleng[r], cen.peleng[r],
+                            static_cast<unsigned long long>(g_pelengStalled[r]),
+                            static_cast<unsigned long long>(g_pelengClaims[r]),
+                            static_cast<unsigned long long>(g_pelengDir[r]));
+                        if (at >= static_cast<int>(sizeof(row)) - 1) break;
+                    }
+                    for (std::size_t r = 0; r < game::kSteerRankCount; ++r)
+                        g_pelengClaims[r] = g_pelengDir[r] = g_pelengStalled[r] = 0;
+                    std::fprintf(stderr, "[peleng] tick=%llu этаж=%d стоит/ведёт%s\n",
+                                 static_cast<unsigned long long>(simTick),
+                                 currentFloor, at > 0 ? row : " нет");
                 }
                 if (steerProbeOn)
                     game::steer_probe_after(reg, game::SteerLink::Guide, steerProbe);

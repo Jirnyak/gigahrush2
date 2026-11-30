@@ -1132,7 +1132,10 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
                const AiConfig& cfg = {}, AiMemory* mem = nullptr,
                const void* doorsDead = nullptr, // МОГИЛА ДВЕРЕЙ: слот пустует до новой системы
                const World* world = nullptr, EventBus* bus = nullptr,
-               std::uint64_t tick = 0);
+               std::uint64_t tick = 0, const ZoneNav* zones = nullptr);
+// `zones` — нав этажа: упёршееся бегство выбирает ДРУГУЮ зону (CANON S30
+// п.5, `steer_exit_toward@game/guide.h`). `nullptr` (стенды) — бегство только
+// пеленгом, как до закона.
 
 } // namespace giga::game
 

@@ -169,6 +169,7 @@ int g_checks = 0;
 #include "suite_settle.inl"      // доселение — тело рождается стоящим (CANON S26)
 #include "suite_kray.inl"        // сторож края — тело само не шагает с обрыва
 #include "suite_climb.inl"       // лазанье: дверь по способности, просьбы, дозор хода (S30)
+#include "suite_peleng.inl"      // пеленг: решает зона, дозор бросает цель (S30 п.5)
 #include "suite_prebuild.inl"
 #include "suite_lightvis.inl"
 #include "suite_shotsub.inl"
@@ -5706,6 +5707,7 @@ int main() {
     test_settle_all();
     test_kray_all();
     test_climb_all();
+    test_peleng_all();
     test_prebuild_all();
     test_lightvis_all();
     test_floor_bucket_index();
