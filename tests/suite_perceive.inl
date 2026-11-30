@@ -1420,6 +1420,18 @@ static void test_perceive_all() {
         CHECK(dead.sen.foe == entt::null);
         CHECK(dead.sum.bodies == 1u);             // труп не посещён и сам
 
+        // ОСЕВШИЙ ТРУП — состояние после `finalize_deaths`: `Dead` снят,
+        // `Corpse` стоит, `NpcRef` остался. Именно его перепись пропускала
+        // (ревизор шутера 2026-11-30): враг-труп и погоня к нему.
+        st.reg.remove<Dead>(foe);
+        st.reg.emplace<Corpse>(foe);
+        const Watched corpse = st.window(grid, obs, t0);
+        t0 += kPerceivePeriod;
+        CHECK(corpse.sum.pairsNear == 0u);
+        CHECK(corpse.sen.foe == entt::null);
+        CHECK(corpse.sum.claimSight == 0u);
+        CHECK(corpse.sum.bodies == 1u);
+
         st.reg.emplace<Dead>(obs, Dead{});
         const Watched both = st.window(grid, obs, t0);
         CHECK(both.visits == 0u);                 // мёртвый не воспринимает

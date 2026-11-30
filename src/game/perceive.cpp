@@ -113,7 +113,12 @@ void census_bodies(Registry& reg, LayerId layer, std::vector<Body>& out) {
     for (auto e : mobs) {
         const Transform& tr = mobs.get<const Transform>(e);
         if (tr.layer != layer) continue;
-        if (reg.all_of<Dead>(e)) continue;  // труп не воспринимает и не воспринимается
+        // ТРУП НЕ ВОСПРИНИМАЕТ И НЕ ВОСПРИНИМАЕТСЯ — и `Dead` (тик смерти), и
+        // `Corpse` (после `finalize_deaths`, который снимает `Dead`, а `NpcRef`
+        // оставляет). Одного `Dead` мало: ревизор шутера 2026-11-30 нашёл, что
+        // осевший труп жителя оставался в переписи «врагом» — `bodies_hostile`
+        // спрашивает `pool.valid`, а не `alive`, — и к нему шла погоня.
+        if (reg.any_of<Dead, Corpse>(e)) continue;
         out.push_back(Body{e, tr.pos, &mobs.get<const MobRef>(e),
                            reg.try_get<NpcRef>(e)});
     }
@@ -122,7 +127,7 @@ void census_bodies(Registry& reg, LayerId layer, std::vector<Body>& out) {
         if (reg.all_of<MobRef>(e)) continue;  // уже вписан первым видом
         const Transform& tr = npcs.get<const Transform>(e);
         if (tr.layer != layer) continue;
-        if (reg.all_of<Dead>(e)) continue;
+        if (reg.any_of<Dead, Corpse>(e)) continue;  // довод — выше
         out.push_back(Body{e, tr.pos, nullptr, &npcs.get<const NpcRef>(e)});
     }
 }
