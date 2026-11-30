@@ -63,7 +63,8 @@ struct Interactable {
     bool active = true;
 };
 
-// Filter tags live in ecs/components.h (core) so BodyPass can skip StaticPropTag
+// Filter tags live in ecs/components.h (core) so the body collector
+// (render/body_instances.h) can skip StaticPropTag
 // without including the game layer. Re-export into game:: for existing call sites
 // that write game::StaticPropTag / game::DynamicBodyTag / game::PropMeshTag.
 using StaticPropTag  = giga::StaticPropTag;
@@ -163,7 +164,7 @@ std::uint32_t stamp_shield_programs(Registry& reg, const FloorRooms* rooms,
 std::uint32_t assign_lamp_shields(Registry& reg, LayerId layer);
 
 // Headless POD mirror of gpu::PropInstance for tests / main upload.
-// Collect only StaticPropTag entities (detached props go to BodyPass).
+// Collect only StaticPropTag entities (detached props go to the body collector).
 struct PropMeshInstance {
     std::uint8_t shape     = 0;
     vec3         origin{0.0f, 0.0f, 0.0f};
@@ -473,7 +474,7 @@ std::uint32_t collect_interactable_positions(const Registry& reg, LayerId layer,
 
 // Collect StaticPropTag + PropMesh + Transform (+ optional Renderable) into a
 // flat instance list for PropPass upload. Detached DynamicBodyTag props are
-// excluded (BodyPass owns them). [jirnyak.md] §18 PropPass passive skin.
+// excluded (the body collector owns them). [jirnyak.md] §18 PropPass passive skin.
 // tick — для фазы щитка: плафон mains-лампы гаснет вместе со светом
 // (S15.4 шаг 4, «свет И emissive синхронно»). Пересборка редкая — граница
 // фазы раз в 17.5 мин поднимает propPassNeedsRebuild в app.

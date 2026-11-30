@@ -135,7 +135,7 @@ static inline bool is_solid_cell(CellType type) {
 }
 
 // Swap StaticPropTag -> DynamicBodyTag without destroying the entity
-// ([jirnyak.md] §18 — PropPass/BodyPass filter, no recreate).
+// ([jirnyak.md] §18 — static set / body collector filter, no recreate).
 static void mark_dynamic(Registry& reg, Entity prop) {
     if (reg.all_of<StaticPropTag>(prop)) {
         reg.remove<StaticPropTag>(prop);
@@ -286,7 +286,7 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
     // prop.vert применяет к якорному пропу. rigid_attach_* создаёт RigidBody
     // с identity-кватернионом, и до этой строки настенный проп (yaw = π/2)
     // скакал ровно на -90° в кадр отрыва, а restore повторял скачок каждую
-    // загрузку (баг владельца 2026-08-31). Солвер и BodyPass вращают форму
+    // загрузку (баг владельца 2026-08-31). Солвер и сборщик тел вращают форму
     // и меш кватернионом, поэтому half честно остаётся в авторском фрейме.
     {
         RigidBody& rb = reg.get<RigidBody>(prop);
@@ -304,7 +304,7 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
         rb.w = cross(detachArm, impulse) * (1.0f / rg2);
     }
 
-    // BodyPass needs AABB -- without it a detached prop is invisible.
+    // The body collector needs AABB -- without it a detached prop is invisible.
     reg.emplace_or_replace<AABB>(prop, AABB{half});
 }
 
@@ -1695,7 +1695,7 @@ std::uint32_t collect_static_prop_mesh_instances(const Registry& reg, LayerId la
                                                  std::vector<PropMeshInstance>& out)
 {
     std::uint32_t n = 0;
-    // StaticPropTag filters out detached DynamicBodyTag props (BodyPass owns those).
+    // StaticPropTag filters out detached DynamicBodyTag props (the body collector owns those).
     auto view = reg.view<const Transform, const PropMesh, const StaticPropTag>();
     for (auto e : view) {
         const auto& tr = view.get<const Transform>(e);

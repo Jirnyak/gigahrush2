@@ -16,7 +16,7 @@ layout(location = 7) in uint  inFlags;     // per-instance flags bitfield
 layout(location = 8) in float inAnimPhase; // per-instance anim phase (R8_UNORM -> 0.0..1.0)
 layout(location = 9) in vec3  inScale;     // per-instance local scale (before inRot)
 
-// Shared push-constant block — must match cube.vert / body.vert EXACTLY.
+// Shared push-constant block — must match prop.frag / cube.frag / raymarch.* EXACTLY.
 layout(push_constant) uniform Push {
     mat4 viewProj;
     vec4 camPos;   // xyz = camera world pos, w = МЁРТВАЯ ЛЕЙНА (нуль)
@@ -40,7 +40,7 @@ vec3 nearest_image(vec3 absPos, vec3 cam, float p) {
 }
 
 // Rotate v by unit quaternion q — the GLSL mirror of core/math.h quat_rotate
-// (body.vert carries the same four lines).
+// (cull.comp carries the same four lines).
 vec3 quat_rotate(vec4 q, vec3 v) {
     vec3 t = 2.0 * cross(q.xyz, v);
     return v + q.w * t + cross(q.xyz, t);

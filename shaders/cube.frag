@@ -1,8 +1,10 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-// ШЕЙДЕР ТЕЛ (body.vert) — и только их. До аудита 2026-08-25 это был общий
+// ШЕЙДЕР ТЕЛ — и только их: фрагментная стадия динамического набора прохода
+// мешей (prop.vert + cube.frag, [render/prop_pass.h] MeshSet; до 2026-11-30 —
+// body.vert снесённого BodyPass). До аудита 2026-08-25 это был общий
 // шейдер «мир+тела» на ~670 строк: мир давно рисует raymarch.frag, а тела
-// приходят с vMat = 0 (body.vert:73) — вся процедурная поверхность
+// приходят с vMat = 0 (сборщик тел пишет matId 0) — вся процедурная поверхность
 // (surface/seam/mottle/chroma/бамп, ~380 строк) была недостижима у
 // единственного потребителя по построению: у материала 0 sigma/chroma/bump
 // нули, surface() == 1.0 точно. Слим бит-эквивалентен для тел.
@@ -14,9 +16,9 @@
 layout(location = 0) in vec3 vNormal;
 layout(location = 1) in vec3 vColor;
 layout(location = 2) in vec3 vWorldPos;
-// Baked corner occlusion; body.vert пишет константу 1.0.
+// Baked corner occlusion; prop.vert пишет константу 1.0.
 layout(location = 3) in float vAo;
-// Материал: body.vert пишет константу 0 — интерфейс вершинной стадии общий,
+// Материал: у тел 0 (сборщик тел) — интерфейс вершинной стадии общий,
 // само значение здесь не читается (см. шапку).
 layout(location = 4) flat in uint vMat;
 

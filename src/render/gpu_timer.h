@@ -75,7 +75,7 @@ enum class GpuPass : std::uint32_t {
     Cull,
     SimPhysics, // wire/cloth/particle sim
     World,      // Raymarch
-    Bodies,     // body_pass
+    Bodies,     // prop_pass, dynamic set (bodies)
     Props,      // prop_pass
     DrawPhysics, // wire/cloth/particle draw
     Hud,

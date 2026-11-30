@@ -296,8 +296,8 @@ static void test_console_spawn_god_noclip() {
     CHECK(!con.exec(bare, "god", out, sizeof out));
 }
 
-// spawn_ball must land on the LIVE BodyPass + physics_step path:
-// Transform + AABB + Renderable (drawn by BodyPass) and Velocity +
+// spawn_ball must land on the LIVE body-collector + physics_step path:
+// Transform + AABB + Renderable (drawn via the body collector) and Velocity +
 // GravityAffected (moved by physics_step). AngularVelocity/Rotation are
 // integrated by physics_step when present, but spawn_ball does not attach
 // them — tumbling is for RagdollRoll props, not the debug ball.
@@ -320,7 +320,7 @@ static void test_console_spawn_ball() {
     ctx.player = player;
     char out[192];
 
-    // Count BodyPass-visible entities (Transform+AABB+Renderable) by hand —
+    // Count body-collector-visible entities (Transform+AABB+Renderable) by hand —
     // multi-type EnTT views have no size(), and commas inside CHECK() break
     // the macro.
     auto count_bodies = [&]() -> int {

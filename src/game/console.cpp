@@ -651,14 +651,14 @@ bool cmd_spawn_ball(ConsoleContext& ctx, int argc, const char* const* argv,
 
     Entity ball = ctx.ecs->create();
     ctx.ecs->emplace<Transform>(ball, Transform{spawnPos, tr->layer});
-    // AABB — рендер-габарит (BodyPass рисует сферу, вписанную в него).
+    // AABB — рендер-габарит (сборщик тел рисует сферу, вписанную в него).
     ctx.ecs->emplace<AABB>(ball, AABB{vec3{radius, radius, radius}});
     // Canonical form — same as combat.cpp projectiles. Bare vec3 is not the
     // house style and has been a footgun when aggregate paren-init drifts.
     // Бросок 6 м/с вперёд: качение и отскок видны с первого спавна.
     ctx.ecs->emplace<Velocity>(ball, Velocity{fwd * 6.0f});
     ctx.ecs->emplace<Renderable>(ball, Renderable{vec3{0.95f, 0.15f, 0.10f}});
-    // BodyPass / physics free-body filter ([jirnyak.md] section 18).
+    // Body collector / physics free-body filter ([jirnyak.md] section 18).
     ctx.ecs->emplace<DynamicBodyTag>(ball);
     rigid_attach_sphere(*ctx.ecs, ball, radius, mass,
                         restitution_from_hardness(hardness),
@@ -731,7 +731,7 @@ bool cmd_spawn_box(ConsoleContext& ctx, int argc, const char* const* argv,
 
     Entity box = ctx.ecs->create();
     ctx.ecs->emplace<Transform>(box, Transform{spawnPos, tr->layer});
-    // AABB = авторский бокс: BodyPass рисует ровно форму (с кватернионом).
+    // AABB = авторский бокс: сборщик тел рисует ровно форму (с кватернионом).
     ctx.ecs->emplace<AABB>(box, AABB{half});
     // Бросок с подкруткой: кувырок виден с первого спавна.
     ctx.ecs->emplace<Velocity>(box, Velocity{fwd * 5.0f});

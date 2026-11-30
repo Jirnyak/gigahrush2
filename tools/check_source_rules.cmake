@@ -579,7 +579,7 @@ endforeach()
 # НЕ ПУТАТЬ С ЖИВЫМИ ОДНОКОРЕННЫМИ. `RpgStats::attr[3]` и `spend_attr_point`
 # ([game/rpg.h], [game/rpg.cpp]) — ДРУГОЙ предмет: str/agi/int игрока, живые,
 # читаемые боёвкой и носимым весом, в сейве. `VkVertexInputAttributeDescription
-# attrs[]` ([render/prop_pass.cpp], [render/body_pass.cpp]) — вершинные атрибуты
+# attrs[]` ([render/prop_pass.cpp]) — вершинные атрибуты
 # Vulkan. Кейбинды `attr_str/agi/int` — дев-прокачка. Поэтому матч УЗКИЙ:
 #   * `kAttrSlots` как ЦЕЛОЕ слово (константу не «вызывают», `sym(`/`sym::` её не
 #     поймают, нужна граница слова);

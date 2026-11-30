@@ -3,7 +3,8 @@
 > **Сверка 2026-08-23:** таблица модулей устарела — `wire_pass`/`cloth_pass`/
 > `wire_sim.comp`/`cloth_sim.comp` СЛИТЫ в `verlet_pass.h`+`verlet_sim.comp`;
 > в таблице нет живых `gpu_light_grid`, `gpu_gas_pass`, `gpu_cull_pass`,
-> `body_pass`, `prop_mesh`, `screenshot`, UI-пассов. Замеры «717 638 инстансов» —
+> `prop_mesh`, `screenshot`, UI-пассов (`body_pass` снесён 2026-11-30: тела —
+> динамический набор `prop_pass`, сборщик `body_instances`, отбор `cull.comp`). Замеры «717 638 инстансов» —
 > числа удалённого мешера. Правило «сим не зависит от рендера» стоит; уточнение
 > S16: GPU compute — часть ядра мира (headless = «без окна», не «без GPU»).
 
@@ -210,9 +211,9 @@ The table is **generated**: `tools/gen_material_table.py` reads
 **The material id reaches the shader per sub-voxel.** The marcher reads it
 straight from the mirror — `sub_material` page when the cell is mixed, else the
 cell's `CellType` — and looks the albedo up in its material UBO
-(`material_albedo_table`). `body.vert` writes material id `0` (the air id,
-which the world never draws), whose family is `generic`, so the crowd renders
-exactly as it always did.
+(`material_albedo_table`). The body collector writes material id `0` (the air
+id, which the world never draws) into every body instance, whose family is
+`generic`, so the crowd renders exactly as it always did.
 
 ## Shading model — the light is the one you carry
 

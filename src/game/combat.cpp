@@ -1227,7 +1227,7 @@ Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
                         static_cast<float>(def.massG) * 0.001f,
                         restitution_from_hardness(hardness),
                         friction_from_hardness(hardness));
-    // BodyPass needs AABB — без него заряд невидим (закон детача).
+    // Сборщику тел нужен AABB — без него заряд невидим (закон детача).
     reg.emplace<AABB>(e, AABB{half});
     // Olive-drab, and darker than either tracer: the one thing you are
     // supposed to be able to spot lying on the floor and run away from.

@@ -7,8 +7,8 @@
 // beyond the mirror's 64 B/cell dirty upload. No meshing, no rebuild.
 //
 // SHADING PARITY IS THE CONTRACT. Everything below the "== shading ==" marker
-// is a verbatim port of shaders/cube.frag (which body_pass keeps using for the
-// crowd): same procedural families, same biome recolours, same light-grid /
+// is a verbatim port of shaders/cube.frag (which the mesh pass's dynamic set
+// keeps using for the crowd): same procedural families, same biome recolours, same light-grid /
 // fill / ambient / light-grid / volumetric model, same fog, dither, and sRGB
 // encode. The raster varyings become globals the marcher fills from the hit:
 //   vWorldPos = ray hit point (camera-relative march => nearest toroidal image

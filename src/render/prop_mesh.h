@@ -5,8 +5,8 @@
 // memory once at startup. The prop_pass then draws thousands of instances of
 // these shapes in a single vkCmdDrawIndexed per shape.
 //
-// Vertex layout matches body.vert so the same fragment shader (cube.frag)
-// handles both bodies and props — no extra permutations.
+// One vertex layout (prop.vert) for every instance the mesh pass draws —
+// static props and dynamic bodies alike ([prop_pass.h] MeshSet).
 #pragma once
 
 #include <vulkan/vulkan.h>

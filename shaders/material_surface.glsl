@@ -18,9 +18,10 @@ const uint kMaterialCsvRows = 23u;
 
 // Family per material id — see the kFam* constants in cube.frag.
 //   0 air                  generic  authored                 CV 0.0000
-//     never drawn by the world pass; body.vert writes this id so bodies
-//     keep the pre-existing look; референс среды: flow/diffusion 1.0 =
-//     воздух уступает место и выравнивается за один подтик — единица шкалы
+//     never drawn by the world pass; the body collector writes this id so
+//     bodies keep the pre-existing look; референс среды: flow/diffusion
+//     1.0 = воздух уступает место и выравнивается за один подтик — единица
+//     шкалы
 //   1 concrete             smooth   authored                 CV 0.0800
 //     aged Soviet panel concrete; poured smooth, no panel seams
 //   2 soil                 smooth   authored                 CV 0.2200

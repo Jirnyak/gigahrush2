@@ -117,7 +117,6 @@
 #include "game/npc_pool.h"
 #include "game/macro_sim.h"
 #include "input/input.h"
-#include "render/body_pass.h"
 #include "render/body_instances.h"
 #include "render/material_textures.h"
 #include "render/material_table.h" // kMaterial — generated albedo table
@@ -2663,11 +2662,18 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // Draws the population: one instanced, lit box per embodied entity, sharing
-    // the world pass's render pass + depth so bodies and voxels occlude cleanly.
-    gpu::BodyPass bodyPass;
-    if (!bodyPass.init(device, renderer.renderPass, shaderDir.c_str(), lightGrid.descriptor_set_layout(), voxelMirror.shadow_set_layout())) {
-        std::fprintf(stderr, "Body pass init failed\n");
+    // ONE mesh-instance pass for props AND bodies ([render/prop_pass.h]
+    // MeshSet; «Одна система мешей», markoaudit/plans/bodies.md): the static
+    // set is the floor's prop skin, the dynamic set the population, collected
+    // every frame ([render/body_instances.h]). Shares MaterialTextures'
+    // pipeline layout and the world pass's render pass + depth, so meshes and
+    // voxels occlude cleanly. FATAL on failure, as the body pass was: without
+    // it the crowd is invisible, and that is not a game.
+    gpu::PropPass propPass;
+    if (!propPass.init(&device, materialTex.pipeline_layout(),
+                       renderer.renderPass, shaderDir.c_str())) {
+        std::fprintf(stderr, "Mesh pass (props + bodies) init failed\n");
+        propPass.destroy();
         raymarchPass.destroy();
         voxelMirror.destroy();
         materialTex.destroy();
@@ -2677,16 +2683,6 @@ int main(int argc, char** argv) {
         SDL_DestroyWindow(window);
         SDL_Quit();
         return 1;
-    }
-
-    // GPU-instanced arbitrary prop meshes (cylinders, arches, barrels, pipes).
-    // Shares MaterialTextures' pipeline layout and cube.frag so props receive identical
-    // PBR lighting, fog, and material shading as the voxel world.
-    gpu::PropPass propPass;
-    if (!propPass.init(&device, materialTex.pipeline_layout(),
-                       renderer.renderPass, shaderDir.c_str())) {
-        std::fprintf(stderr, "[prop] pass init failed (continuing without props)\n");
-        // Non-fatal: the game runs fine without props.
     }
 
     gpu::GpuCullPass cullPass;
@@ -2739,7 +2735,6 @@ int main(int argc, char** argv) {
     if (!hud.init(device, window, renderer.postRenderPass,
                   static_cast<std::uint32_t>(renderer.swap().images.size()))) {
         std::fprintf(stderr, "ImGui init failed\n");
-        bodyPass.destroy();
         raymarchPass.destroy();
         voxelMirror.destroy();
         materialTex.destroy();
@@ -3210,7 +3205,6 @@ int main(int argc, char** argv) {
     if (player == entt::null) {
         std::fprintf(stderr, "population seeding failed to embody a player\n");
         hud.destroy();
-        bodyPass.destroy();
         raymarchPass.destroy();
         voxelMirror.destroy();
         materialTex.destroy();
@@ -4620,13 +4614,8 @@ int main(int argc, char** argv) {
         if (shell.screen != AppScreen::Playing) menu_start_playing();
     };
 
-    // ТЕЛА — ДИНАМИЧЕСКИЙ НАБОР ПРОХОДА ПРОПОВ (шаг 2а «Одной системы мешей»,
-    // [markoaudit/plans/bodies.md]): сборщик кладёт тела в свою статью того же
-    // буфера, их отбирает тот же GpuCullPass. GIGA_BODIES_VIA_PROPS=1 — A/B
-    // против BodyPass в одном бинаре до переключения (шаг 2б снимает и
-    // тумблер, и старый проход). `bodiesCollected` — тела последнего кадра,
+    // Тела, собранные последним кадром в динамический набор прохода мешей, —
     // для строки `[mesh]` в конце съёмки (экземпляры и отобранное — в PropPass).
-    const bool bodiesViaProps = std::getenv("GIGA_BODIES_VIA_PROPS") != nullptr;
     std::uint32_t bodiesCollected = 0;
     while (running) {
         giga::app::crash_log_set_context(
@@ -4979,7 +4968,7 @@ int main(int argc, char** argv) {
                                  static_cast<double>(w.peak),
                                  mediumPass.live_count(),
                                  mediumPass.live_quanta(),
-                                 bodyPass.last_instance_count());
+                                 propPass.dynamic_count());
                     const auto line = [](const char* name,
                                          const giga::prof::Ring& r) {
                         const giga::prof::Stats st = giga::prof::ring_stats(r);
@@ -5280,7 +5269,7 @@ int main(int argc, char** argv) {
                         static_cast<double>(fs.peak),
                         static_cast<double>(renderer.timer.frame_ms()),
                         static_cast<double>(renderer.timer.frame_ms_max()),
-                        bodyPass.last_instance_count(),
+                        propPass.dynamic_count(),
                         rs != nullptr ? rs->bodies : 0u,
                         rs != nullptr ? rs->awake : 0u,
                         rs != nullptr ? rs->links : 0u,
@@ -9793,7 +9782,8 @@ int main(int argc, char** argv) {
             }
             // ПОЗА ЖИВЫХ ТЕЛ — РАЗ НА КАДР, ПОСЛЕ ВСЕХ ТИКОВ, ДО РЕНДЕРА (CANON
             // S28.3, И2). Поза — производная сим-состояния (Transform и Look
-            // последнего тика), её только читает `BodyPass`; в решения тика она
+            // последнего тика), её только читает сборщик тел
+            // (`collect_body_instances`, [render/body_instances.h]); в решения тика она
             // не входит, поэтому считать её чаще кадра незачем, а в секции
             // рендера — нельзя (рендер ничего не пишет, AGENTS).
             game::body_parts_step(reg, stack, activeLayer, simTick);
@@ -10497,8 +10487,10 @@ int main(int argc, char** argv) {
             // `alive`, not `count`: count() is the high-water mark of slots ever
             // handed out and cannot decrease, so it was reporting a population that
             // never fell no matter how many died.
-            ImGui::Text("bodies drawn: %u  (pop %u alive / %u ever / %u slots)",
-                        bodyPass.last_instance_count(), pool.alive(), pool.count(),
+            ImGui::Text("body parts: %u, %u past the cull  (pop %u alive / %u ever / %u slots)",
+                        propPass.dynamic_count(),
+                        propPass.culled_count(gpu::MeshSet::Dynamic),
+                        pool.alive(), pool.count(),
                         pool.capacity());
             ImGui::Text("floor %d: %s (target pop %u)", currentFloor,
                         currentSpec ? currentSpec->name : "?",
@@ -11823,18 +11815,18 @@ int main(int argc, char** argv) {
                 }
                 fallingWasActive = fallingActive;
             }
-            // Тела — динамический набор (тумблер `bodiesViaProps` у входа в
-            // цикл): собираются до отбора, тем же радиусом тумана, что у него.
+            // ТЕЛА — ДИНАМИЧЕСКИЙ НАБОР ПРОХОДА МЕШЕЙ («Одна система мешей»,
+            // [markoaudit/plans/bodies.md]): сборщик кладёт тела в свою статью
+            // того же буфера до отбора, тем же радиусом тумана, что у него, и
+            // их отбирает тот же GpuCullPass.
             const float cullFogEnd =
                 kWorldExtent * kFogEndFrac * samosbor_fog_scale(samosbor);
             bodiesCollected = 0;
-            if (propPass.ready()) {
-                if (bodiesViaProps && !skip_pass("bodies"))
-                    bodiesCollected = gpu::collect_body_instances(
-                        reg, activeLayer, camMat.eye, cullFogEnd, propPass);
-                else
-                    propPass.clear_dynamic();
-            }
+            if (!skip_pass("bodies"))
+                bodiesCollected = gpu::collect_body_instances(
+                    reg, activeLayer, camMat.eye, cullFogEnd, propPass);
+            else
+                propPass.clear_dynamic();
             // GIGA_NO_GPU_CULL=1 falls back to the CPU cull — the A/B switch
             // that separates "cull.comp corrupts instances" from every other
             // mesh-path suspect in one relaunch.
@@ -11893,7 +11885,8 @@ int main(int argc, char** argv) {
             // сна сред — решение владельца перед возвратом газа.
 
             // Push bodies for the verlet passes: EVERY body on the active
-            // layer (the same set BodyPass draws, PLUS the camera holder —
+            // layer (the same set the body collector draws —
+            // [render/body_instances.h] — PLUS the camera holder —
             // the player is an NPC with a camera, never a special case:
             // wires and curtains answer to the whole crowd identically).
             {
@@ -12229,26 +12222,16 @@ int main(int argc, char** argv) {
                 }
             renderer.timer.pass_end(cmd, gpu::GpuPass::World);
             std::uint64_t t1 = SDL_GetPerformanceCounter();
-            // Draw the embodied population on the active layer (shared depth).
+            // Draw the embodied population on the active layer (shared depth):
+            // the mesh pass's dynamic set, in its own GPU-timer bracket.
             renderer.timer.pass_begin(cmd, gpu::GpuPass::Bodies);
-            if (!skip_pass("bodies") && bodiesViaProps && propPass.ready()) {
+            if (!skip_pass("bodies")) {
                 for (std::uint32_t e = 0; e < eyeCount; ++e) {
                     set_eye_viewport(e);
                     propPass.record(cmd, renderer.currentFrame, eyePush[e],
                                     gpu::MeshSet::Dynamic,
                                     lightGrid.descriptor_set(),
                                     voxelMirror.shadow_set());
-                }
-            } else if (!skip_pass("bodies")) {
-                bodyPass.upload(renderer.currentFrame, reg, activeLayer,
-                                vec3{eyePush[0].camPos.x, eyePush[0].camPos.y,
-                                     eyePush[0].camPos.z},
-                                eyePush[0].fog.y);
-                for (std::uint32_t e = 0; e < eyeCount; ++e) {
-                    set_eye_viewport(e);
-                    bodyPass.draw(cmd, renderer.currentFrame, eyePush[e],
-                                  lightGrid.descriptor_set(),
-                                  voxelMirror.shadow_set());
                 }
             }
             renderer.timer.pass_end(cmd, gpu::GpuPass::Bodies);
@@ -12671,23 +12654,13 @@ int main(int argc, char** argv) {
                     // GpuCullPass — толпа за спиной обязана отсекаться. Отбор
                     // читается из indirect-команд с опозданием на кадры в
                     // полёте; 0 после отбора на CPU-пути (GIGA_NO_GPU_CULL).
-                    if (bodiesViaProps)
-                        std::fprintf(stderr,
-                                     "[mesh] тела: %u тел -> %u экземпляров, "
-                                     "после отсечения %u | пропы: %u, после "
-                                     "отсечения %u\n",
-                                     bodiesCollected, propPass.dynamic_count(),
-                                     propPass.culled_count(gpu::MeshSet::Dynamic),
-                                     propPass.total_instance_count(),
-                                     propPass.culled_count(gpu::MeshSet::Static));
-                    else
-                        std::fprintf(stderr,
-                                     "[mesh] тела рисует BodyPass: %u экземпляров "
-                                     "без отсечения | пропы: %u, после "
-                                     "отсечения %u\n",
-                                     bodyPass.last_instance_count(),
-                                     propPass.total_instance_count(),
-                                     propPass.culled_count(gpu::MeshSet::Static));
+                    std::fprintf(stderr,
+                                 "[mesh] тела: %u тел -> %u экземпляров, после "
+                                 "отсечения %u | пропы: %u, после отсечения %u\n",
+                                 bodiesCollected, propPass.dynamic_count(),
+                                 propPass.culled_count(gpu::MeshSet::Dynamic),
+                                 propPass.total_instance_count(),
+                                 propPass.culled_count(gpu::MeshSet::Static));
                     if (renderer.timer.supported())
                         std::fprintf(stderr,
                                      "gpu-ms: world %.3f bodies %.3f props %.3f "
@@ -12698,7 +12671,7 @@ int main(int argc, char** argv) {
                                      renderer.timer.pass_ms(gpu::GpuPass::SimPhysics),
                                      renderer.timer.pass_ms(gpu::GpuPass::Hud),
                                      renderer.timer.frame_ms(),
-                                     bodyPass.last_instance_count());
+                                     propPass.dynamic_count());
                     // The peak beside the median, for the same reason the HUD carries
                     // both: an unattended capture that records only a median cannot
                     // distinguish "this got slower" from "this got spikier", and a
@@ -12765,7 +12738,6 @@ int main(int argc, char** argv) {
     mediumPass.destroy();
     cullPass.destroy();
     propPass.destroy();
-    bodyPass.destroy();
     raymarchPass.destroy();
     voxelMirror.destroy();
     materialTex.destroy();

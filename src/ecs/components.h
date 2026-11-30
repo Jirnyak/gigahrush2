@@ -166,7 +166,7 @@ struct Renderable {
 // главный механизм: спящее тело интегратор пропускает целиком).
 //
 // Линейное состояние живёт в существующих Transform.pos / Velocity.v, чтобы
-// рендер-пути (BodyPass) и швы (Impact) работали без изменений; здесь —
+// рендер-пути (сборщик тел) и швы (Impact) работали без изменений; здесь —
 // ориентация, вращение и контактные параметры. Коллизия — СФЕРА против
 // субвокселей (S2: локальный вопрос спрашивает атомы); любая форма — набор
 // сфер, один шар — вырожденный случай (инкремент 1).
@@ -342,8 +342,9 @@ struct BodyParts {
 // Prop render-path filter tags ([jirnyak.md] section 18).
 //
 // Live in the CORE — not the game layer — for the same reason as CameraTag /
-// Renderable: BodyPass (src/render) must filter StaticPropTag so static
-// furniture is PropPass-only, and src/render may not include src/game. The
+// Renderable: the body collector (src/render/body_instances.h) must filter
+// StaticPropTag so static furniture is the mesh pass's static set only, and
+// src/render may not include src/game. The
 // game attaches these at spawn; on detach it swaps StaticPropTag ->
 // DynamicBodyTag without destroying the entity. PropMeshTag marks entities
 // that carry a GPU mesh skin payload (the payload itself stays in game).

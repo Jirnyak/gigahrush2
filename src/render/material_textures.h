@@ -12,9 +12,9 @@
 //   * the photographic material arrays (albedo/normal/roughness KTX2 packs)
 //     and their descriptor set — sampled by the raymarcher (set 2) and, via
 //     the borrowed pipeline layout, by the prop pass;
-//   * the shared graphics pipeline layout built around CubePush — body, prop
-//     and raymarch pipelines keep pushing the identical 128-byte block, which
-//     is what keeps their shading contract (cube.frag for bodies) one thing.
+//   * the shared graphics pipeline layout built around CubePush — the mesh
+//     pass (props + bodies) and raymarch pipelines keep pushing the identical
+//     128-byte block, which is what keeps their shading contract one thing.
 #pragma once
 
 #include <vulkan/vulkan.h>
@@ -28,9 +28,10 @@ namespace giga::gpu {
 
 struct VulkanDevice;
 
-// Push-constant block shared by raymarch.frag / cube.frag / body.vert /
-// prop.vert. All declare it identically; body_pass reuses cube.frag, so the
-// block and the varying set are a contract across stages.
+// Push-constant block shared by raymarch.frag / cube.frag / prop.vert /
+// prop.frag. All declare it identically; the mesh pass's dynamic set (bodies)
+// pairs prop.vert with cube.frag, so the block and the varying set are a
+// contract across stages.
 //
 // 128 bytes — EXACTLY the maxPushConstantsSize the Vulkan spec guarantees, which
 // is what real Windows drivers report. There is no headroom left: the next thing
