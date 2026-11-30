@@ -20,6 +20,7 @@
 #include "game/equip.h"
 #include "game/faction_relations.h"
 #include "game/look.h"
+#include "game/loot.h"
 #include "game/loot_roll.h"
 #include "game/npc_pool.h"
 #include "game/ranged_table.h"
@@ -354,6 +355,63 @@ void hand_switch_flips_on_the_press_edge() {
     CHECK(lit() == lamp);
 }
 
+// ПОДОБРАННОЕ ЛОЖИТСЯ В СУМКУ, НЕ В РУКУ (стенд владельца 2026-11-30: «при
+// подборе сразу одевается»). Путь — ровно игровой: фонарь из правой руки
+// бросается на пол (`spawn_pickup` + опустевшая клетка, как кнопка «бросить»
+// окна сумки), тик проходит, тот же фонарь подбирается `pickup_take` и
+// ложится в ПЕРВУЮ свободную клетку — ту самую. Судится: рука пуста, фонарь
+// в сумке. То же у брони. Живое решение проход не трогает.
+void picked_up_item_lands_in_the_bag_not_the_hand() {
+    ItemId lamp = kInvalidItem, vest = kInvalidItem;
+    for (ItemId i = 1; i <= kItemCount; ++i) {
+        if (lamp == kInvalidItem && item_lights(i)) lamp = i;
+        if (vest == kInvalidItem &&
+            item_def(i).equipSlot == static_cast<std::uint8_t>(EquipSlot::Armor))
+            vest = i;
+    }
+    CHECK(lamp != kInvalidItem && vest != kInvalidItem);
+    if (lamp == kInvalidItem || vest == kInvalidItem) return;
+
+    Registry reg;
+    NpcPool pool;
+    pool.init();
+    EventBus bus;
+    bus.init();
+    const LayerId layer = 0;
+    const NpcId id = pool.spawn();
+    Inventory& inv = pool.inventory(id);
+    inv.slots[0] = ItemSlot{lamp, 1};
+    inv.slots[1] = ItemSlot{vest, 1};
+    const Entity e = reg.create();
+    reg.emplace<NpcRef>(e, NpcRef{id, pool.generation(id)});
+    Equipped& eq = reg.emplace<Equipped>(e);
+    CHECK(equip_hand(inv, eq, 0u, /*right=*/true));
+    CHECK(equip_item(inv, eq, 1u));
+
+    // Живое решение проход не трогает — ни руку, ни броню.
+    CHECK(equip_forget_step(reg, pool) == 0u);
+    CHECK(equipped_hand(inv, eq, true) == lamp);
+    CHECK(equipped_item(inv, eq, EquipSlot::Armor) == vest);
+
+    // Бросить фонарь и отдать броню: клетки 0 и 1 пустеют.
+    const Entity drop = spawn_pickup(reg, layer, vec3{40.0f, 40.0f, 40.0f},
+                                     lamp, 1);
+    inv.slots[0] = ItemSlot{};
+    inv.slots[1] = ItemSlot{};
+    CHECK(equip_forget_step(reg, pool) == 1u);  // тик: одно тело забыло
+    CHECK(eq.handR == kEquipNone && eq.armor == kEquipNone);
+
+    // Подбор кладёт находку в первую свободную клетку — ту, что была в руке.
+    const PickupTakeResult got = pickup_take(reg, pool, bus, drop, id, 2u);
+    CHECK(got.placed == 1u);
+    CHECK(inv.slots[0].item == lamp);
+    CHECK(equipped_hand(inv, eq, true) == kInvalidItem);
+    CHECK(equipped_hand(inv, eq, false) == kInvalidItem);
+    CHECK(inventory_give(inv, vest, 1) == 0u);
+    CHECK(inv.slots[1].item == vest);
+    CHECK(equipped_item(inv, eq, EquipSlot::Armor) == kInvalidItem);
+}
+
 } // namespace shooter_test
 
 static void test_shooter_all() {
@@ -365,4 +423,5 @@ static void test_shooter_all() {
     shooter_test::loot_law_is_deterministic();
     shooter_test::loadout_module_overrides_faction();
     shooter_test::hand_switch_flips_on_the_press_edge();
+    shooter_test::picked_up_item_lands_in_the_bag_not_the_hand();
 }

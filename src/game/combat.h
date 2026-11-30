@@ -508,6 +508,17 @@ inline bool hand_triggered(const Registry& reg, Entity e, std::uint64_t tick,
 std::uint32_t hand_switch_step(Registry& reg, const NpcPool& pool,
                                std::uint64_t tick);
 
+// ПРОТУХШЕЕ РЕШЕНИЕ ЗАБЫВАЕТСЯ — У ЛЮБОГО ТЕЛА, КАЖДЫЙ ТИК ([equip.h]
+// equip_forget_stale). Закон держит проход, а не вызывающие: путей,
+// опустошающих клетку сумки, десятки (бросок, отдача, ящик, бартер, крафт,
+// съеденное, последняя граната), и ни один не обязан помнить про руки. Зовётся
+// В НАЧАЛЕ сим-тика — раньше подбора (E) того же тика, поэтому опустевшая
+// клетка забыта до того, как в неё может лечь находка. Нюанс, принятый вслух:
+// опустошить и заполнить одну клетку внутри одного тика (между проходами) —
+// решение переживёт; вводом это недостижимо (обе двери — разные тики/кадры).
+// Возвращает число тел, у которых что-то забыто.
+std::uint32_t equip_forget_step(Registry& reg, const NpcPool& pool);
+
 // The camera holder's swing state. Attached lazily by player_melee_step, so
 // possessing a new body after death does not need to remember to add it.
 //

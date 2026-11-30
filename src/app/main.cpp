@@ -6188,6 +6188,10 @@ int main(int argc, char** argv) {
                 game::noise_step(noiseField,
                                  static_cast<std::uint32_t>(kSimDt * 1000.0f + 0.5f));
                 prof_add(kProfNoise, profNoiseT0);
+                // Протухшее решение рук/брони забыто ДО подбора этого тика
+                // ([combat.h] equip_forget_step): находка в опустевшей клетке
+                // ложится в сумку, а не в руку (стенд 2026-11-30).
+                game::equip_forget_step(reg, pool);
                 // БОЛЬШОЙ СУД (big-judge.md): порция флуда опоры или
                 // конверсии НА СИМ-ТИК (не на кадр — закон каденса S16.3;
                 // переезд 2026-08-31). Конвертированные клетки качаются в

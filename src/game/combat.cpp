@@ -2108,6 +2108,18 @@ std::uint32_t hand_switch_step(Registry& reg, const NpcPool& pool,
     return clicks;
 }
 
+std::uint32_t equip_forget_step(Registry& reg, const NpcPool& pool) {
+    std::uint32_t bodies = 0;
+    auto view = reg.view<Equipped, const NpcRef>();
+    for (auto e : view) {
+        const NpcId id = view.get<const NpcRef>(e).id;
+        if (!pool.valid(id)) continue;
+        if (equip_forget_stale(pool.inventory(id), view.get<Equipped>(e)))
+            ++bodies;
+    }
+    return bodies;
+}
+
 std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                           float dt, std::uint64_t tick, NoiseField* noise,
                           const StatusSet* humanStatus,

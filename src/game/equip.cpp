@@ -108,6 +108,24 @@ ItemId equipped_item(const Inventory& inv, const Equipped& eq, EquipSlot slot) {
     return idx >= 0 ? inv.slots[idx].item : kInvalidItem;
 }
 
+bool equip_forget_stale(const Inventory& inv, Equipped& eq) {
+    // Судья протухания — то же строгое чтение `equipped_index`, что у всех
+    // читателей: забывается ровно то, чего они уже не видят. Выключатель не
+    // трогается: у пустой руки он ничего не гасит, а новый предмет в руке
+    // `equip_hand` включает сам.
+    constexpr EquipSlot kCells[] = {EquipSlot::Weapon, EquipSlot::Tool,
+                                    EquipSlot::Armor};
+    bool forgot = false;
+    for (const EquipSlot s : kCells) {
+        std::uint8_t* cell = eq_cell(eq, s);
+        if (*cell != kEquipNone && equipped_index(inv, eq, s) < 0) {
+            *cell = kEquipNone;
+            forgot = true;
+        }
+    }
+    return forgot;
+}
+
 std::uint16_t item_durability(ItemId id) {
     // Melee rows carry their own authored lifetime ([weapon_table.h]
     // durability, weapons_melee.csv); everything else reads the items.csv
