@@ -4131,6 +4131,24 @@ int main(int argc, char** argv) {
                      "place %.0f | save-snap %.0f ms\n",
                      ms(tU0, tU1), ms(tU1, tU2), ms(tU2, tU3), ms(tU3, tU4));
     };
+    // --- Лифтовая машина (elevators-2x2.md; ЗАКОН ДВЕРЕЙ — один пекарь) -----
+    // Idle -> Prebuilding: воркер строит мир целевого этажа в свободный слот,
+    // игрок заперт в кабине столба; -> WaitFresh: мир свапнут, игрок уже в
+    // кабине НАЗНАЧЕНИЯ, Fresh-бейк печётся «за закрытыми дверьми»; -> Idle:
+    // nav.step() вернул true (Fresh-свап) — двери открылись. Лифт сам ничего
+    // не печёт и не ждёт констант: финал даёт существующий сигнал пекаря.
+    enum class LiftRide : std::uint8_t {
+        Idle,
+        Prebuilding,
+        SwapRefresh,   // 5d: шаги посадки — по кадру за шаг, за створкой
+        SwapDoorsNav,  // двери+нав (свет синхронный — толстый кадр один)
+        SwapUpload,    // зеркала GPU + автосейв
+        WaitFresh
+    };
+    LiftRide liftRide = LiftRide::Idle;
+    int liftDst = 0;
+    int liftHub = -1;
+    std::uint64_t liftT0 = 0; // сим-тик старта: строка [lift] ride + иллюзия
     auto arrive_after_ride = [&](game::RideResult ride, int landHub) -> bool {
         const auto t0 = std::chrono::steady_clock::now();
         const LayerId nl = arrive_head(ride, landHub);
@@ -4141,6 +4159,22 @@ int main(int argc, char** argv) {
         arrive_doors_nav(nl);
         const auto t3 = std::chrono::steady_clock::now();
         arrive_upload(nl);
+        // ЗАКОН ДВЕРЕЙ ОДИН ДЛЯ ЛЮБОГО ПРИБЫТИЯ: тело, высаженное этим путём
+        // в кабину (консольный `ft`, фолбэк отказавшего Prebuild), ждёт тот
+        // же сигнал пекаря, что и машина, — и створку открывает тот же шаг
+        // WaitFresh. Прежде здесь `door_open` не было вовсе: на свежем этаже
+        // обвес закрывал створки, и тело оставалось заперто в кабине.
+        if (reg.valid(player) && liftRide == LiftRide::Idle) {
+            const Transform& at = reg.get<Transform>(player);
+            const int hub = game::fast_hub_at(
+                wrap_macro(static_cast<int>(at.pos.x / kCellSize)),
+                wrap_macro(static_cast<int>(at.pos.y / kCellSize)));
+            if (hub >= 0) {
+                liftRide = LiftRide::WaitFresh;
+                liftHub = hub;
+                liftT0 = simTick;
+            }
+        }
         const auto t4 = std::chrono::steady_clock::now();
         const auto ms = [](std::chrono::steady_clock::time_point a,
                            std::chrono::steady_clock::time_point b) {
@@ -4191,24 +4225,6 @@ int main(int argc, char** argv) {
         return arrive_after_ride(ride, landHub);
     };
 
-    // --- Лифтовая машина (elevators-2x2.md; ЗАКОН ДВЕРЕЙ — один пекарь) -----
-    // Idle -> Prebuilding: воркер строит мир целевого этажа в свободный слот,
-    // игрок заперт в кабине столба; -> WaitFresh: мир свапнут, игрок уже в
-    // кабине НАЗНАЧЕНИЯ, Fresh-бейк печётся «за закрытыми дверьми»; -> Idle:
-    // nav.step() вернул true (Fresh-свап) — двери открылись. Лифт сам ничего
-    // не печёт и не ждёт констант: финал даёт существующий сигнал пекаря.
-    enum class LiftRide : std::uint8_t {
-        Idle,
-        Prebuilding,
-        SwapRefresh,   // 5d: шаги посадки — по кадру за шаг, за створкой
-        SwapDoorsNav,  // двери+нав (свет синхронный — толстый кадр один)
-        SwapUpload,    // зеркала GPU + автосейв
-        WaitFresh
-    };
-    LiftRide liftRide = LiftRide::Idle;
-    int liftDst = 0;
-    int liftHub = -1;
-    std::uint64_t liftT0 = 0; // сим-тик старта: строка [lift] ride + иллюзия
     // Готовность Fresh-свапа спрашивается УРОВНЕМ (nav.ready() в условии
     // створок), не пойманным краем nav.step()==true. Флаг-край liftFreshDone
     // здесь жил и ДЕДЛОЧИЛ створки: на тонком этаже бейк зон (59 мс)
@@ -10959,9 +10975,17 @@ int main(int argc, char** argv) {
                 } else {
                     ImGui::Text("ЛИФТ %d  |  ЭТАЖ %d", shaft, currentFloor);
                     const int cabin = game::fast_hub_at(ecx, ecy);
+                    // В шахте, но не в кабине — значит в ПРОЁМЕ: створка не
+                    // закроется, пока в ней тело, и лифт не едет. Прежде
+                    // кнопки отсюда молча звали консольный дев-телепорт
+                    // `ride` — поездку мимо закона дверей: на свежем этаже
+                    // обвес закрывал створки, открыть их было некому, и тело
+                    // оставалось заперто (стенд владельца 2026-11-30, блейм).
                     if (cabin < 0)
-                        ImGui::TextDisabled(
-                            "встаньте в кабину (центр шахты) для поездки");
+                        ImGui::TextColored(
+                            ImVec4(0.95f, 0.78f, 0.25f, 1.0f),
+                            "[ПРОЁМ ЗАНЯТ] войдите в кабину — двери не "
+                            "закроются");
                     // ПОСАДКА = ОТКРЫТИЕ (§24): встал в кабину с открытой
                     // панелью — этаж в сети. Раньше открывала только
                     // консольная ft, и свежая игра видела пустой список —
@@ -10971,9 +10995,10 @@ int main(int argc, char** argv) {
                     ImGui::Separator();
                     refresh_console_ctx();
                     // 1 & 2 — соседние по номерам ДОСТУПНЫ ВСЕГДА (план,
-                    // решение 2). Из кабины — честная лифтовая поездка
-                    // (Prebuild + двери по закону); вне кабины — прежний
-                    // дев-телепорт консолью.
+                    // решение 2), но только из кабины — честная лифтовая
+                    // поездка (Prebuild + двери по закону). Дев-телепорт
+                    // остаётся консолью (`ride`), окну его не звать.
+                    ImGui::BeginDisabled(cabin < 0);
                     if (ImGui::Button("ВНИЗ", ImVec2(-FLT_MIN, 0))) {
                         const int dst =
                             game::next_labelled_floor(registry, currentFloor, -1);
@@ -10983,8 +11008,6 @@ int main(int argc, char** argv) {
                                 if (shell.playing() && !showConsole)
                                     sync_mouse_capture(true);
                             }
-                        } else if (cabin < 0) {
-                            exec_command("ride down");
                         }
                     }
                     if (ImGui::Button("ВВЕРХ", ImVec2(-FLT_MIN, 0))) {
@@ -10996,10 +11019,9 @@ int main(int argc, char** argv) {
                                 if (shell.playing() && !showConsole)
                                     sync_mouse_capture(true);
                             }
-                        } else if (cabin < 0) {
-                            exec_command("ride up");
                         }
                     }
+                    ImGui::EndDisabled();
                     ImGui::Separator();
                     // 3 — fast travel, and the list IS the unlock set. A floor the
                     // player has never boarded from is simply not here, so the gate
