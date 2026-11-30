@@ -36,6 +36,12 @@ imgui.ini
 *.png
 !assets/*.png
 !docs/*.png
+# Blender model generator (assets/models/src/build_models.py): the atlases are
+# committed model assets; its renders (previews/), the viewing scene and Blender's
+# save backups are regenerated output.
+!assets/models/*/*_atlas.png
+*.blend1
+/assets/models/showcase.blend
 
 
 # Claude Code personal/local settings (not shared)
