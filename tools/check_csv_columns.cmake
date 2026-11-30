@@ -129,6 +129,10 @@ set(GIGA_CSV_COVERED
     # приедут вместе со своими читателями.
     "actions.csv"
     "prop_forms.csv"
+    # `loadouts.csv` (закон снаряжения, владелец 2026-11-30) разобран тем же
+    # коммитом, что родился: каждый столбец заведён под читателя ядра выдачи
+    # `loot_roll`/`loadout_pick` ([game/loot_roll.cpp]).
+    "loadouts.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -165,6 +169,23 @@ set(GIGA_CSV_UNCOVERED
 # как отдельный столбец. В `check_wired.cmake` эта ловушка найдена мутацией, а
 # не чтением, поэтому валидатор формы стоит здесь с первого дня.
 set(GIGA_CSV_COLUMNS
+    # --- data/loadouts.csv: 16 столбцов (закон снаряжения 2026-11-30) ------
+    "loadouts.csv:faction:LIVE:.faction"
+    "loadouts.csv:module:LIVE:.module"
+    "loadouts.csv:budget_pct:LIVE:.budgetPct"
+    "loadouts.csv:items_max:LIVE:.itemsMax"
+    "loadouts.csv:w_misc:LIVE:.catPct"
+    "loadouts.csv:w_weapon:LIVE:.catPct"
+    "loadouts.csv:w_food:LIVE:.catPct"
+    "loadouts.csv:w_medicine:LIVE:.catPct"
+    "loadouts.csv:w_ammo:LIVE:.catPct"
+    "loadouts.csv:w_tool:LIVE:.catPct"
+    "loadouts.csv:w_drink:LIVE:.catPct"
+    "loadouts.csv:w_key:LIVE:.catPct"
+    "loadouts.csv:w_note:LIVE:.catPct"
+    "loadouts.csv:w_wear:LIVE:.wearPct"
+    "loadouts.csv:mags_per_gun:LIVE:.magsPerGun"
+    "loadouts.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
     # --- data/actions.csv: 6 столбцов (CANON S22 + S24) --------------------
     "actions.csv:id:GEN:ключ действия — по нему кодоген делает kAct* и kActionIds"
     "actions.csv:name:LIVE:kActionNames"

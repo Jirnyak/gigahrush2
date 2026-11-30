@@ -3116,6 +3116,43 @@ int main(int argc, char** argv) {
         const std::uint32_t seeded = streamer.seed_all_modules(pool);
         std::fprintf(stderr, "[pop] seeded %u cold records across %u registered floors\n",
                      seeded, macroSim.floor_count());
+        // ЗАКОН СНАРЯЖЕНИЯ — число в каждом прогоне (план шутера 5в): сколько
+        // живых записей несут ствол (и сколько из них с патронами к нему), по
+        // фракциям. Один проход по пулу при старте мира.
+        {
+            std::uint32_t armed[game::kFactionCount] = {};
+            std::uint32_t loaded[game::kFactionCount] = {};
+            std::uint32_t all[game::kFactionCount] = {};
+            for (game::NpcId id = 0; id < pool.count(); ++id) {
+                if (!pool.alive(id)) continue;
+                const std::uint16_t f = pool.faction(id);
+                if (f >= game::kFactionCount) continue;
+                ++all[f];
+                game::ItemId gun = game::kInvalidItem;
+                const game::Inventory& inv = pool.inventory(id);
+                for (const game::ItemSlot& sl : inv.slots)
+                    if (game::ranged_for_item(sl.item) &&
+                        !game::ranged_is_thrown(sl.item)) {
+                        gun = sl.item;
+                        break;
+                    }
+                if (gun == game::kInvalidItem) continue;
+                ++armed[f];
+                const game::ItemId ammo = game::ranged_for_item(gun)->ammo;
+                for (const game::ItemSlot& sl : inv.slots)
+                    if (sl.item == ammo && sl.count > 0) {
+                        ++loaded[f];
+                        break;
+                    }
+            }
+            std::fprintf(stderr,
+                         "[pop] снаряжение (ствол/с патронами/всего): горожане "
+                         "%u/%u/%u ликвидаторы %u/%u/%u культисты %u/%u/%u "
+                         "учёные %u/%u/%u дикие %u/%u/%u\n",
+                         armed[0], loaded[0], all[0], armed[1], loaded[1], all[1],
+                         armed[2], loaded[2], all[2], armed[3], loaded[3], all[3],
+                         armed[4], loaded[4], all[4]);
+        }
     };
 
     auto load_floor_initial = [&](int floorNo, bool applyCliPose) {

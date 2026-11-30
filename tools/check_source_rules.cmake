@@ -420,6 +420,8 @@ _giga_csv_vs_header("data/items.csv" "src/game/item_table.h"
     "kItemCount[ \t]*=[ \t]*([0-9]+)" "item")
 _giga_csv_vs_header("data/mobs.csv" "src/game/mob_table.h"
     "kMobKindCount[ \t]*==[ \t]*([0-9]+)" "mob kind")
+_giga_csv_vs_header("data/loadouts.csv" "src/game/loadout_table.h"
+    "kLoadoutCount[ \t]*=[ \t]*([0-9]+)u" "loadout profile")
 # Melee weapons were shipping OUTSIDE this gate — a third generated table with the
 # same drift hazard as the other two and none of the protection. Add every new
 # CSV-generated table here at the same time as the generator, not afterwards.

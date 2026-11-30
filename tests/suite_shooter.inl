@@ -20,6 +20,7 @@
 #include "game/equip.h"
 #include "game/faction_relations.h"
 #include "game/look.h"
+#include "game/loot_roll.h"
 #include "game/npc_pool.h"
 #include "game/ranged_table.h"
 
@@ -61,6 +62,13 @@ Entity armed_resident(Registry& reg, NpcPool& pool, ItemId gun,
     reg.emplace<Equipped>(e, eq);
     reg.emplace<Look>(e, Look{vec3{1.0f, 0.0f, 0.0f}});
     return e;
+}
+
+std::uint16_t bag_ammo_of(const Inventory& inv, ItemId ammo) {
+    std::uint16_t n = 0;
+    for (const ItemSlot& sl : inv.slots)
+        if (sl.item == ammo) n = static_cast<std::uint16_t>(n + sl.count);
+    return n;
 }
 
 std::uint16_t bag_ammo(const NpcPool& pool, NpcId id, ItemId ammo) {
@@ -156,10 +164,135 @@ void feud_spawns_no_bullets() {
     CHECK(reg.view<const Projectile>().empty());
 }
 
+// ---------------------------------------------------------------------------
+// ЗАКОН СНАРЯЖЕНИЯ — одна выдача по стоимости (план шутера 5в, Л1)
+// ---------------------------------------------------------------------------
+
+std::int32_t bag_value(const Inventory& inv) {
+    std::int32_t v = 0;
+    for (const ItemSlot& sl : inv.slots)
+        if (item_valid(sl.item) && sl.count > 0 && sl.item != kItemRuble)
+            v += item_def(sl.item).value * sl.count;
+    return v;
+}
+
+LootQuery armed_query(std::int32_t budget) {
+    LootQuery q;
+    q.budget = budget;
+    q.floor = 5;
+    q.itemsMax = 3;
+    q.magsPerGun = 2;
+    for (auto& c : q.catPct) c = 100;
+    q.catPct[static_cast<std::size_t>(ItemCategory::Weapon)] = 400;
+    q.wearPct = 0;
+    return q;
+}
+
+void loot_law_spends_honestly() {
+    const LootQuery q = armed_query(1350);
+    std::uint32_t guns = 0, overBudget = 0, mismatch = 0, gunWithoutAmmo = 0,
+                  wrongAmmo = 0, wearable = 0;
+    for (std::uint32_t seed = 1; seed <= 2000u; ++seed) {
+        Inventory inv{};
+        const LootOut out = loot_roll(q, seed, inv);
+        if (out.spent > q.budget) ++overBudget;
+        if (bag_value(inv) != out.spent) ++mismatch;
+        for (const ItemSlot& sl : inv.slots) {
+            if (!item_valid(sl.item) || sl.count == 0) continue;
+            const ItemDef& d = item_def(sl.item);
+            if (static_cast<EquipSlot>(d.equipSlot) != EquipSlot::None &&
+                static_cast<ItemCategory>(d.category) != ItemCategory::Weapon)
+                ++wearable;
+        }
+        if (out.gun == kInvalidItem) continue;
+        ++guns;
+        const RangedDef* rd = ranged_for_item(out.gun);
+        if (out.ammo == 0) { ++gunWithoutAmmo; continue; }
+        if (bag_ammo_of(inv, rd->ammo) < out.ammo) ++wrongAmmo;
+    }
+    CHECK(overBudget == 0u);      // бюджет — потолок суммы
+    CHECK(mismatch == 0u);        // потрачено = стоимость сумки, копейка в копейку
+    CHECK(wearable == 0u);        // вес носимого 0 — носимого нет
+    CHECK(guns > 0u);             // стволы в бюджет влезают и выпадают
+    CHECK(gunWithoutAmmo == 0u);  // ствол тянет свои патроны
+    CHECK(wrongAmmo == 0u);       // и именно свои, а не самые дешёвые
+}
+
+void loot_law_zero_means_never() {
+    LootQuery q = armed_query(1350);
+    q.catPct[static_cast<std::size_t>(ItemCategory::Weapon)] = 0;
+    std::uint32_t weapons = 0, tooDear = 0;
+    for (std::uint32_t seed = 1; seed <= 2000u; ++seed) {
+        Inventory inv{};
+        (void)loot_roll(q, seed, inv);
+        for (const ItemSlot& sl : inv.slots)
+            if (item_valid(sl.item) && sl.count > 0 &&
+                static_cast<ItemCategory>(item_def(sl.item).category) ==
+                    ItemCategory::Weapon)
+                ++weapons;
+    }
+    CHECK(weapons == 0u);
+    // Порог, а не предпочтение: при бюджете 100 ₽ дороже ста не выпадает
+    // НИЧЕГО (урок v1 — взвешенный выбор сам порогом не является).
+    q.budget = 100;
+    for (std::uint32_t seed = 1; seed <= 2000u; ++seed) {
+        Inventory inv{};
+        (void)loot_roll(q, seed, inv);
+        for (const ItemSlot& sl : inv.slots)
+            if (item_valid(sl.item) && sl.count > 0 && item_def(sl.item).value > 100)
+                ++tooDear;
+    }
+    CHECK(tooDear == 0u);
+    q.itemsMax = 0;
+    Inventory empty{};
+    CHECK(loot_roll(q, 7u, empty).items == 0u && bag_value(empty) == 0);
+}
+
+void loot_law_is_deterministic() {
+    const LootQuery q = armed_query(1350);
+    for (std::uint32_t seed = 1; seed <= 64u; ++seed) {
+        Inventory a{}, b{};
+        (void)loot_roll(q, seed, a);
+        (void)loot_roll(q, seed, b);
+        bool same = true;
+        for (std::size_t i = 0; i < sizeof(a.slots) / sizeof(a.slots[0]); ++i)
+            same = same && a.slots[i].item == b.slots[i].item &&
+                   a.slots[i].count == b.slots[i].count;
+        CHECK(same);
+    }
+}
+
+void loadout_module_overrides_faction() {
+    const LoadoutDef table[] = {
+        {Faction::Wild, "", 300, 3, 2, {}, 0},
+        {Faction::Wild, "Blame", 900, 4, 3, {}, 0},
+        {Faction::Citizens, "", 90, 3, 0, {}, 0},
+    };
+    const std::uint16_t wild = static_cast<std::uint16_t>(Faction::Wild);
+    const std::uint16_t cit = static_cast<std::uint16_t>(Faction::Citizens);
+    const std::uint16_t liq = static_cast<std::uint16_t>(Faction::Liquidators);
+    CHECK(loadout_pick(table, 3, wild, "Blame") == &table[1]);
+    CHECK(loadout_pick(table, 3, wild, "Khrushi") == &table[0]);
+    CHECK(loadout_pick(table, 3, wild, nullptr) == &table[0]);
+    CHECK(loadout_pick(table, 3, cit, "Blame") == &table[2]);
+    CHECK(loadout_pick(table, 3, liq, "Blame") == nullptr);
+    // Живые данные: умолчание есть у КАЖДОЙ фракции (генератор это требует).
+    for (std::uint16_t f = 0; f < kFactionCount; ++f)
+        CHECK(loadout_pick(kLoadoutTable, kLoadoutCount, f, nullptr) != nullptr);
+    // Бюджет профиля — доля капа полосы ЭТОГО этажа.
+    const LootQuery q = loot_query_of(table[1], 5);
+    CHECK(q.budget == kLootValueCap[economy_band(5)] * 900 / 100);
+    CHECK(q.itemsMax == 4 && q.magsPerGun == 3);
+}
+
 } // namespace shooter_test
 
 static void test_shooter_all() {
     shooter_test::resident_fires_through_the_one_door();
     shooter_test::empty_bag_never_fires();
     shooter_test::feud_spawns_no_bullets();
+    shooter_test::loot_law_spends_honestly();
+    shooter_test::loot_law_zero_means_never();
+    shooter_test::loot_law_is_deterministic();
+    shooter_test::loadout_module_overrides_faction();
 }

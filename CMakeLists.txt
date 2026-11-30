@@ -2952,7 +2952,14 @@ if(GIGA_BUILD_TESTS)
         #   рождает. Стенды игрока — те же числа через `fire_hands`. Мутации
         #   «спуск любого тика», «бесконечные патроны», «глаз без роста» —
         #   красные, «дверь только у камеры» роняет стенд.
-        PASS_REGULAR_EXPRESSION "game_test: 251760 checks, 0 failures")
+        # 251760 -> 251845 (+85, 2026-11-30, закон снаряжения Л1 — одна выдача
+        #   по стоимости `loot_roll`, профиль фракция × модуль из
+        #   data/loadouts.csv): test_shooter_all +85 — бюджет не превышен,
+        #   потрачено = стоимость сумки, ноль веса = никогда, порог цены, ствол
+        #   тянет СВОИ патроны, детерминизм, строка модуля перебивает умолчание.
+        #   test_barter: «оружие у толпы запрещено» -> «оружие только по профилю»
+        #   (то же число проверок).
+        PASS_REGULAR_EXPRESSION "game_test: 251845 checks, 0 failures")
 
     # Opaque-box E2E scenario suite (форк ce066615, переавторено под наши
     # сигнатуры).
@@ -3235,7 +3242,11 @@ if(GIGA_BUILD_TESTS)
         # -> «МЁРТВЫЙ ОЖИЛ», символ `.jx` без читателя -> «ЖИВОЙ БЕЗ ЧИТАТЕЛЯ».
         # ЖИВЫЕ 56 -> 57, WRITEONLY 8 -> 7 на 2026-11-26 (И3а): `role` ожила —
         # её читают `gait_swing_max` и `form_gait_pose` (кто машет — решает роль).
-        "GIGA_CSV_COLUMNS=PASS covered=4/16 columns=86 live=58 gen=10 writeonly=7 dead=11")
+        # ПОКРЫТИЕ 4/16 -> 5/17 на 2026-11-30 (закон снаряжения, владелец):
+        # `loadouts.csv` родилась под гейтом — 16 столбцов, 15 ЖИВЫХ (их читают
+        # `loadout_pick`/`loot_query_of`/`loot_roll`, [game/loot_roll.cpp]) и 1
+        # GEN (`note` — комментарий у строки таблицы).
+        "GIGA_CSV_COLUMNS=PASS covered=5/17 columns=102 live=73 gen=11 writeonly=7 dead=11")
 
     # ПОЛНОТА КОНТУРА СТРОКИ МИРА. Разделение труда: ЗАКОН формы типа судит
     # компилятор (`GIGA_ROW@src/core/row_law.h` — vector/string/map/unique_ptr/

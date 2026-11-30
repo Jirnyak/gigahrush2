@@ -18,6 +18,7 @@
 #include "game/container.h"
 #include "game/combat.h"
 #include "game/look.h"  // look_step — взгляд стрелка в стенде двери выстрела
+#include "game/loot_roll.h"  // закон снаряжения — одна выдача по стоимости
 #include "game/embody.h"
 #include "game/settle.h"
 #include "game/elevator.h"

@@ -225,15 +225,25 @@ static void barter_crowd_has_pockets() {
             }
             goods = true;
             const ItemDef& d = item_def(sl.item);
-            // The pocket must not arm the crowd: ai_equip_step re-decides from
-            // the bag, so one seeded knife is 950k armed civilians.
-            if (static_cast<EquipSlot>(d.equipSlot) != EquipSlot::None ||
-                static_cast<ItemCategory>(d.category) == ItemCategory::Weapon)
+            // ОРУЖИЕ — ДАННЫЕ ПРОФИЛЯ, А НЕ ЗАПРЕТ (закон снаряжения, владелец
+            // 2026-11-30): ствол в кармане законен ровно там, где профиль
+            // фракции даёт оружию вес; носимое не-оружие — где вес носимого.
+            // Прежде здесь стоял запрет для всех («нож вооружит 950 тысяч»).
+            const LoadoutDef* lo = loadout_pick(kLoadoutTable, kLoadoutCount,
+                                                pool.faction(id), nullptr);
+            const bool weapon =
+                static_cast<ItemCategory>(d.category) == ItemCategory::Weapon;
+            const bool wearable =
+                !weapon && static_cast<EquipSlot>(d.equipSlot) != EquipSlot::None;
+            const std::size_t wc = static_cast<std::size_t>(ItemCategory::Weapon);
+            if ((weapon && (lo == nullptr || lo->catPct[wc] == 0)) ||
+                (wearable && (lo == nullptr || lo->wearPct == 0)))
                 ++armedOrWearable;
         }
         if (goods) ++withGoods;
     }
-    // A market, not a jackpot: most people carry SOMETHING, nobody carries arms.
+    // A market, not a jackpot: most people carry SOMETHING; arms only where the
+    // faction's profile puts them.
     CHECK(withGoods > 100);          // ~3/4 draw at least one possession
     CHECK(withCash > 150);           // cash is near-universal at depth
     CHECK(armedOrWearable == 0);

@@ -3,6 +3,8 @@
 #include "core/rng.h"
 #include "game/population.h"
 
+#include "game/loot_roll.h"  // закон снаряжения — одна выдача по стоимости
+
 #include "game/floor_gen.h" // floor_ground_z — the module's ground storey
 #include "game/item_table.h" // pockets: depth-gated draws + kItemRuble cash
 
@@ -50,45 +52,16 @@ std::uint16_t sample_faction(const std::uint8_t mix[kFactionCount],
 // production loop stocks real shops (increment D), the crowd's own pockets ARE
 // the floor's market.
 //
-// What a pocket holds is the same depth-gated catalog everything else rolls
-// from (item_weight_on_floor — so the E-band prices the streets exactly as it
-// prices the crates), minus everything wearable: `ai_equip_step` re-decides
-// from the bag, so seeding a knife would quietly arm 950k civilians. Cash is
-// band-scaled but WEIGHT-capped: a ruble weighs a gram, and a courier with a
-// 60 kg wad would arrive over-encumbered by their own props — 5,000 is the
-// ceiling (5 kg, heavy but honest). Children carry a quarter.
+// ЧТО ЛЕЖИТ В КАРМАНЕ — ЗАКОН СНАРЯЖЕНИЯ (владелец 2026-11-30): одна выдача по
+// стоимости `loot_roll` ([game/loot_roll.h]) с профилем «фракция × модуль этажа»
+// из `data/loadouts.csv`. Здесь прежде стоял свой каталог: треть полосы на
+// вещь, ноль-три вещи и ЗАПРЕТ оружия и всего носимого («нож в кармане вооружил
+// бы 950 тысяч горожан»). Запрет стал данными: у горожанина вес оружия ноль, у
+// дикого и ликвидатора — нет, и ствол приходит со своими патронами из того же
+// бюджета. Наличные — кошелёк, ниже, своим правилом.
 //
 // Deterministic per record id + floor seed, like every other column here: two
 // identically-seeded pools stay digest-identical ([suite_macrosim.inl]).
-
-// The per-floor candidate list, built ONCE per seeding call: 443 rows filtered
-// per record would be O(kItemCount x population) at world start for no reason.
-struct PocketCatalog {
-    std::vector<ItemId> ids;
-    std::vector<std::uint32_t> cum;
-    std::uint32_t total = 0;
-};
-
-PocketCatalog build_pocket_catalog(int floor) {
-    PocketCatalog cat;
-    // The RoomStash share of the band cap: a pocket is a personal stash, not a
-    // safe. Same 30% slice container.h authors for the kind.
-    const std::int32_t cap = kLootValueCap[economy_band(floor)] * 30 / 100;
-    for (ItemId id = 1; id <= kItemCount; ++id) {
-        if (id == kItemRuble) continue;
-        const ItemDef& d = item_def(id);
-        if (d.value > cap) continue;
-        if (static_cast<EquipSlot>(d.equipSlot) != EquipSlot::None) continue;
-        if (static_cast<ItemCategory>(d.category) == ItemCategory::Weapon)
-            continue;
-        const std::uint32_t w = item_weight_on_floor(id, floor);
-        if (w == 0) continue;
-        cat.total += w;
-        cat.ids.push_back(id);
-        cat.cum.push_back(cat.total);
-    }
-    return cat;
-}
 
 // Советско-гигахрущёвский словарь имён и фамилий (U2.5). Каждая строка строго
 // <= 22 байт UTF-8 (<= 11 кириллических букв), чтобы гарантированно помещаться
@@ -140,29 +113,16 @@ static_assert(sizeof(kFirstNamesFemale) / sizeof(kFirstNamesFemale[0]) == kFirst
 static_assert(sizeof(kSurnamesMale) / sizeof(kSurnamesMale[0]) == kSurnameCount);
 static_assert(sizeof(kSurnamesFemale) / sizeof(kSurnamesFemale[0]) == kSurnameCount);
 
-void seed_pocket(NpcPool& pool, NpcId id, const PocketCatalog& cat, int floor,
+void seed_pocket(NpcPool& pool, NpcId id, int floor, const FloorSpec& spec,
                  std::uint32_t r) {
     Inventory& inv = pool.inventory(id);
     const std::uint32_t pr = hash_u32(r ^ 0xB0CCA700u);
 
-    // 0..3 possessions: some people simply carry nothing, and that is a state
-    // the barter screen must meet honestly rather than a bug to paper over.
-    const int nItems = static_cast<int>(pr % 4u);
-    for (int k = 0; k < nItems && cat.total != 0; ++k) {
-        const std::uint32_t h =
-            hash_u32(pr ^ (static_cast<std::uint32_t>(k + 1) * 0x9E3779B9u));
-        const std::uint32_t pick = h % cat.total;
-        std::size_t lo = 0, hi = cat.cum.size() - 1;
-        while (lo < hi) {
-            const std::size_t mid = (lo + hi) / 2;
-            if (cat.cum[mid] <= pick) lo = mid + 1; else hi = mid;
-        }
-        const ItemId it = cat.ids[lo];
-        std::uint16_t n = 1;
-        if (item_def(it).stackMax > 1)
-            n = static_cast<std::uint16_t>(1u + ((h >> 8) % 3u));
-        (void)inventory_give(inv, it, n);
-    }
+    // Вещи — ОДНОЙ выдачей по профилю фракции × модуля. Пустой карман — законный
+    // исход броска: экран бартера обязан встречать его честно.
+    if (const LoadoutDef* lo = loadout_pick(kLoadoutTable, kLoadoutCount,
+                                            pool.faction(id), spec.name))
+        (void)loot_roll(loot_query_of(*lo, floor), r, inv);
 
     // Pocket cash: an eighth of the band cap plus walking-around money, capped
     // by what a person can physically lug ([inventory.h] — the coin is 1 g).
@@ -205,9 +165,6 @@ NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
     NpcId first = kInvalidNpc;
     NpcId last = kInvalidNpc;
     std::uint32_t placed = 0;
-
-    // Possessions catalog for THIS floor's band, built once per call.
-    const PocketCatalog pocketCat = build_pocket_catalog(floor);
 
     // Age window from the spec (guard against an inverted/empty window).
     int ageLo = spec.minAge < 1 ? 1 : spec.minAge;
@@ -262,7 +219,7 @@ NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
         pool.faction(id) = sample_faction(spec.factionMix, hash_u32(r ^ 0x51ed270bu));
         pool.max_hp(id) = 100;
         pool.hp(id) = 100;
-        seed_pocket(pool, id, pocketCat, floor, r);
+        seed_pocket(pool, id, floor, spec, r);
         ++placed;
     }
 
