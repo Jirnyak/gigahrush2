@@ -1107,7 +1107,7 @@ static void test_noise_moves_a_monster_that_cannot_see_you() {
             // so the projectile, the ammo spend and the cooldown are identical and the
             // ONLY difference between the two runs is the noise record.
             if (t == 0) {
-                const std::uint32_t s = player_ranged_step(
+                const std::uint32_t s = fire_hands(
                     r->reg, r->pool, 0, /*wantFireL=*/true,
                     /*wantFireR=*/false, dt, t,
                     audible ? &r->noise : nullptr);

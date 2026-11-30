@@ -397,7 +397,7 @@ static void gun_kills_counted() {
     reg.emplace<Velocity>(shot, Velocity{vec3{30.0f, 0.0f, 0.0f}});
     reg.emplace<AABB>(shot, AABB{vec3{0.10f, 0.10f, 0.10f}});
     reg.emplace<Projectile>(shot, Projectile{shooter, 50, kProjTtlMs,
-                                             kPlayerGravityPct, 1});
+                                             kGunGravityPct, 1});
 
     std::uint32_t hits = 0;
     for (int i = 0; i < 20 && reg.valid(shot); ++i)

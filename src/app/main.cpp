@@ -9190,12 +9190,19 @@ int main(int argc, char** argv) {
                 // same step. Nothing is dropped for a bake any more — the
                 // worker holds a snapshot, not the grid ([game/rebake.h]).
                 combatCarves.clear();
-                // Счёт выстрелов живёт в PlayerRanged::shots — локальный
-                // накопитель убит (К1-15), вызов остаётся: он стреляет.
-                game::player_ranged_step(
-                    reg, pool, activeLayer, handL && shell.playing(),
-                    handR && shell.playing(), kSimDt, simTick, &noiseField,
-                    &playerStatus);
+                // ВВОД ПОРОЖДАЕТ КОМАНДУ, А НЕ ВЫСТРЕЛ (AGENTS.md, звук и
+                // действие — из сим-событий): спуск рук носителя камеры
+                // ложится в `HandTrigger` этого тика — ту же форму, что пишет
+                // решатель ИИ, — а стреляет ОДНА дверь `ranged_step` для всех
+                // тел (план шутера Ш2). Счёт выстрелов — `PlayerRanged::shots`.
+                if (reg.valid(player) && shell.playing() && (handL || handR))
+                    game::hand_trigger(
+                        reg, player, simTick,
+                        static_cast<std::uint8_t>((handL ? 1u : 0u) |
+                                                  (handR ? 2u : 0u)));
+                game::ranged_step(reg, pool, activeLayer, kSimDt, simTick,
+                                  &noiseField, &playerStatus,
+                                  &stack.layer(activeLayer).gravity());
                 // IMMEDIATELY AFTER the firearm step and never before it: the two
                 // share `PlayerRanged::cooldownMs` (one pair of hands) and the step
                 // above owns its single decrement ([combat.h] player_throw_step).

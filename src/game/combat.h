@@ -330,7 +330,7 @@ struct Projectile {
     Entity source = entt::null;   // for the kill feed; may already be dead
     std::int16_t dmg = 0;
     std::uint16_t ttlMs = 0;      // hard bound, so a stray shot cannot live forever
-    // Percent of kProjGravity this shot obeys. 100 for a monster, kPlayerGravityPct
+    // Percent of kProjGravity this shot obeys. 100 for a monster, kGunGravityPct
     // for the player.
     //
     // These two bytes are what keep ONE projectile system instead of two. A monster
@@ -398,10 +398,13 @@ struct Projectile {
     // ttlMs у снаряда снова означает ровно одно — предохранитель полёта.
 };
 
-// Fraction of gravity a player bullet obeys, in percent. The reference's NORMAL
-// projectile gravity is 1.2 spriteZ/s^2 over a 2 m cell, i.e. ~2.4 m/s^2, against our
-// kProjGravity of 6.0 — so 40% reproduces its trajectory rather than guessing one.
-inline constexpr std::uint8_t kPlayerGravityPct = 40;
+// Fraction of gravity a GUN bullet obeys, in percent — пуля ствола, кто бы ни
+// стрелял (2026-11-30, шутер Ш2: было `kPlayerGravityPct`, а дверь выстрела
+// теперь одна на любое тело). The reference's NORMAL projectile gravity is 1.2
+// spriteZ/s^2 over a 2 m cell, i.e. ~2.4 m/s^2, against our kProjGravity of 6.0 —
+// so 40% reproduces its trajectory rather than guessing one. Колонкой оружия
+// станет, когда мобы пойдут через ту же дверь (план шутера, Ш6).
+inline constexpr std::uint8_t kGunGravityPct = 40;
 
 // How far in front of the eye a player bullet is born, metres.
 //
@@ -457,11 +460,38 @@ struct GunHand {
     ItemId weapon = 0;
 };
 
+// Ствольное состояние ТЕЛА — любого, кто держит ствол (с 2026-11-30, Ш2): имя
+// `PlayerRanged` осталось от времён, когда стрелял только носитель камеры, и
+// переименование отложено ради узкого дифа (оно задевает сейв и худ).
 struct PlayerRanged {
     GunHand hand[2];            // [0] = ЛКМ, [1] = ПКМ
     std::uint32_t shots = 0;    // cumulative; survives possession like kills does
     std::uint32_t hits = 0;
 };
+
+// КОМАНДА РУК ТЕЛА — спуск гнезда руки на ОДИН тик (план шутера, Ш2; CANON
+// S25.11 «одна дверь нападения для любого тела»). Ввод носителя камеры и
+// решатель ИИ пишут ОДНУ форму; дверь выстрела `ranged_step` читает только её.
+// Тик полем, как у заявки ведения `Steer`: команда другого тика не
+// исполняется, поэтому вселённое тело не наследует зажатый спуск, а сброса
+// нет (сбросной проход S22 запрещает). Бит гнезда: 0 — рука ЛКМ, 1 — ПКМ.
+struct HandTrigger {
+    std::uint32_t tick = 0;
+    std::uint8_t sockets = 0;
+};
+
+inline void hand_trigger(Registry& reg, Entity e, std::uint64_t tick,
+                         std::uint8_t sockets) {
+    reg.emplace_or_replace<HandTrigger>(
+        e, HandTrigger{static_cast<std::uint32_t>(tick), sockets});
+}
+
+inline bool hand_triggered(const Registry& reg, Entity e, std::uint64_t tick,
+                           int socket) {
+    const HandTrigger* t = reg.try_get<HandTrigger>(e);
+    return t != nullptr && t->tick == static_cast<std::uint32_t>(tick) &&
+           (t->sockets & (1u << socket)) != 0;
+}
 
 // The camera holder's swing state. Attached lazily by player_melee_step, so
 // possessing a new body after death does not need to remember to add it.
@@ -1058,11 +1088,24 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
 // wantFireL/R — спуски ДВУХ рук (two-hands.md): каждая рука стреляет своим
 // стволом со своим магазином/затвором; ствол ищется валидированным чтением
 // её ячейки Equipped, руки друг о друге не знают.
-std::uint32_t player_ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
-                                 bool wantFireL, bool wantFireR, float dt,
-                                 std::uint64_t tick,
-                                 NoiseField* noise = nullptr,
-                                 const StatusSet* status = nullptr);
+//
+// ОДНА ДВЕРЬ ВЫСТРЕЛА ЛЮБОГО ТЕЛА (2026-11-30, план шутера Ш2). Прежде это был
+// `player_ranged_step`: он искал носителя камеры и брал спуск аргументами.
+// Теперь обходит тела с тождеством на слое: у кого в руке ствол (или уже есть
+// ствольное состояние) — того и судит. Спуск — `HandTrigger` этого тика;
+// прицел — глаз тела и его взгляд `Look` (единственный писатель — `look_step`,
+// у носителя камеры это камера). Пустой магазин тело с ружьём в руке
+// перезаряжает само — у игрока так было всегда, теперь у всех.
+// Тело без решателя экипировки (`Equipped` нет: стенды, монстры) ищет ствол
+// сканом сумки — и только когда спуск нажат, чтобы проход не трогал карманы толпы.
+// `humanStatus` — статусы носителя камеры: сегодня они живут глобальным
+// `playerStatus`, а не на теле (долг S22.8), и применяются только к телу,
+// за которое решает человек. `gravity` — фрейм для глаза тела без камеры.
+std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
+                          float dt, std::uint64_t tick,
+                          NoiseField* noise = nullptr,
+                          const StatusSet* humanStatus = nullptr,
+                          const GravityField* gravity = nullptr);
 
 // Optional `grid` + `carves`: when a swing finds no monster in the facing cone,
 // probe the cell the camera is looking at and propose a wall chip. Without both

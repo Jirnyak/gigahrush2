@@ -17,6 +17,7 @@
 #include "game/vendor.h"
 #include "game/container.h"
 #include "game/combat.h"
+#include "game/look.h"  // look_step — взгляд стрелка в стенде двери выстрела
 #include "game/embody.h"
 #include "game/settle.h"
 #include "game/elevator.h"
@@ -99,6 +100,23 @@ int g_checks = 0;
 // (§88/F.2). Включается до них: `.inl` склеиваются в один TU по порядку.
 #include "zone_fixture.inl"
 
+// СТЕНД ДВЕРИ ВЫСТРЕЛА (план шутера Ш2, 2026-11-30) — то же, что кадр: спуск
+// носителя камеры ложится командой тела `HandTrigger` этого тика, взгляд пишет
+// `look_step` (у носителя камеры — камера), стреляет ОДНА дверь `ranged_step`.
+// Прежде стенды звали `player_ranged_step` с булевыми спусками.
+inline std::uint32_t fire_hands(Registry& reg, NpcPool& pool, LayerId layer,
+                                bool wantL, bool wantR, float dt,
+                                std::uint64_t tick, NoiseField* noise = nullptr) {
+    if (wantL || wantR)
+        for (auto e : reg.view<const CameraTag, const Transform>())
+            if (reg.get<const Transform>(e).layer == layer)
+                hand_trigger(reg, e, tick,
+                             static_cast<std::uint8_t>((wantL ? 1u : 0u) |
+                                                       (wantR ? 2u : 0u)));
+    (void)look_step(reg, layer, steer_frame_of(nullptr));
+    return ranged_step(reg, pool, layer, dt, tick, noise);
+}
+
 #include "suite_props_game.inl"
 #include "suite_needs.inl"
 #include "suite_noise.inl"
@@ -170,6 +188,7 @@ int g_checks = 0;
 #include "suite_kray.inl"        // сторож края — тело само не шагает с обрыва
 #include "suite_climb.inl"       // лазанье: дверь по способности, просьбы, дозор хода (S30)
 #include "suite_peleng.inl"      // пеленг: решает зона, дозор бросает цель (S30 п.5)
+#include "suite_shooter.inl"     // шутер: одна дверь выстрела любого тела (S25.11)
 #include "suite_prebuild.inl"
 #include "suite_lightvis.inl"
 #include "suite_shotsub.inl"
@@ -3161,10 +3180,10 @@ static void test_ranged_table() {
 
     // Gravity: a player bullet must fly FLATTER than a monster's lob, because a
     // camera-aimed shot cannot be gravity-compensated without being an aimbot.
-    static_assert(kPlayerGravityPct < 100,
+    static_assert(kGunGravityPct < 100,
                   "a camera-aimed shot cannot be gravity-compensated, so it must fly "
                   "flatter than a monster's lob");
-    static_assert(kPlayerGravityPct == 40,
+    static_assert(kGunGravityPct == 40,
                   "the reference's own 2.4 / 6.0 ratio, not a guess");
 
     // 4. THE AMMO SUPPLY. Every AMMO row has spawn weight 0, so the loot roller can
@@ -3388,7 +3407,7 @@ static void test_player_shoots() {
 
     // First call with the trigger down must RELOAD, not fire: the magazine starts
     // empty and a gun that fired on an empty chamber would be free ammo.
-    CHECK(player_ranged_step(reg, pool, layer, true, false, dt, 0) == 0);
+    CHECK(fire_hands(reg, pool, layer, true, false, dt, 0) == 0);
     const PlayerRanged* pr = reg.try_get<PlayerRanged>(shooter);
     CHECK(pr != nullptr);
     CHECK(pr->hand[0].magCount == def.magazine);       // a full magazine came out of the pack
@@ -3413,7 +3432,7 @@ static void test_player_shoots() {
     const int clearAt = (def.reloadMs + stepMs - 1) / stepMs;
     const std::uint16_t magBefore = reg.get<PlayerRanged>(shooter).hand[0].magCount;
     for (int i = 1; i < clearAt; ++i)
-        CHECK(player_ranged_step(reg, pool, layer, true, false, dt,
+        CHECK(fire_hands(reg, pool, layer, true, false, dt,
                                  static_cast<std::uint64_t>(i)) == 0);
     // S22: «ещё не готов» — окно `reload` на слоте руки всё ещё идёт.
     CHECK(acting_what(reg.get<Acting>(shooter), ActSlot::HandL,
@@ -3423,7 +3442,7 @@ static void test_player_shoots() {
     // прежний декремент: свод обязан быть бит-в-бит.
     CHECK(act_slot(reg.get<Acting>(shooter), ActSlot::HandL).durTicks ==
           static_cast<std::uint16_t>(clearAt));
-    CHECK(player_ranged_step(reg, pool, layer, true, false, dt,
+    CHECK(fire_hands(reg, pool, layer, true, false, dt,
                              static_cast<std::uint64_t>(clearAt)) == 1);
     CHECK(reg.get<PlayerRanged>(shooter).hand[0].magCount == magBefore - 1);
     // Окно сменилось на `shoot` — рука занята уже темпом, а не перезарядкой.
@@ -3436,7 +3455,7 @@ static void test_player_shoots() {
     int inFlight = 0;
     for (auto e : reg.view<const Projectile>()) {
         const Projectile& p = reg.get<const Projectile>(e);
-        CHECK(p.gravityPct == kPlayerGravityPct);
+        CHECK(p.gravityPct == kGunGravityPct);
         CHECK(p.source == shooter);
         ++inFlight;
     }
@@ -3445,7 +3464,7 @@ static void test_player_shoots() {
     // The cooldown gates the next shot rather than the trigger being polled —
     // и ворота ТЕПЕРЬ ВО ВРЕМЕНИ, а не в числе вызовов: спросить на том же
     // тике, на котором стреляли, обязано дать отказ.
-    CHECK(player_ranged_step(reg, pool, layer, true, false, dt,
+    CHECK(fire_hands(reg, pool, layer, true, false, dt,
                              static_cast<std::uint64_t>(clearAt)) == 0);
 
     // Fly it. THE assertion: the monster loses HP and the SHOOTER does not.
@@ -3622,7 +3641,7 @@ static void test_player_shoots() {
             const CameraTag& wc = r.get<CameraTag>(who);
             const vec3 eye = wt.pos + wc.eyeOffset;
             spawn_projectile_dir(r, layer, eye, vec3{0.0f, 0.0f, -1.0f}, 20,
-                                 22000u, who, kPlayerGravityPct, 0);
+                                 22000u, who, kGunGravityPct, 0);
             int born = 0;
             for (auto pe : r.view<const Projectile, const Transform>()) {
                 const vec3& q = r.get<const Transform>(pe).pos;
@@ -5708,6 +5727,7 @@ int main() {
     test_kray_all();
     test_climb_all();
     test_peleng_all();
+    test_shooter_all();
     test_prebuild_all();
     test_lightvis_all();
     test_floor_bucket_index();

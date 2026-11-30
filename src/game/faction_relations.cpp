@@ -11,7 +11,6 @@
 #include "game/embody.h"        // NpcRef
 #include "game/hunt.h"          // fill_npc_bins_8m — O(N) поиск ближайшего врага
 #include "game/weapon_table.h"  // MeleeDef, melee_for_item, unarmed_melee
-#include "game/ranged_table.h"  // RangedDef, ranged_for_item, equipped_ranged
 #include "game/noise.h"         // NoiseProfile, NoiseSource, noise_publish
 #include "world/types.h"        // kCellSize, kWorldExtent
 
@@ -294,10 +293,6 @@ std::uint32_t faction_feud_step(Registry& reg, NpcPool& pool,
         if (foe.e == entt::null) continue;   // nobody to fight; wander keeps steering
 
         const Equipped* eq = reg.try_get<Equipped>(e);
-        // Ranged weapon evaluation first
-        const ItemId gunId = equipped_ranged(pool.inventory(selfId), eq);
-        const RangedDef* rdef = ranged_for_item(gunId);
-
         const MeleeDef* w =
             melee_for_item(equipped_melee(pool.inventory(selfId), eq));
         if (!w) w = &unarmed_melee();
@@ -307,29 +302,13 @@ std::uint32_t faction_feud_step(Registry& reg, NpcPool& pool,
         const float dz = wrap_delta_f(tr.pos.z, foe.pos.z, kWorldExtent);
         const float d2 = dx * dx + dy * dy + dz * dz;
 
-        // If holding a firearm and within range, fire a projectile
-        if (rdef) {
-            const float effRange = static_cast<float>(rdef->projSpeedMmps) * 0.001f * kCellSize * 0.75f;
-            if (d2 <= effRange * effRange) {
-                // Стрелок стоит: владеемый ноль заявкой, а не записью.
-                steer_claim(reg, e, tick, SteerRank::Feud, target_hold());
-
-                std::uint32_t visitsPerShot = static_cast<std::uint32_t>(rdef->cooldownMs) /
-                    (kFeudPeriod * static_cast<std::uint32_t>(kSimStepMs));
-                if (visitsPerShot == 0) visitsPerShot = 1;
-
-                const std::uint64_t off = static_cast<std::uint64_t>(giga::hash_u32(id ^ 0x5f1e3a9bu) % visitsPerShot);
-                if ((visit + off) % visitsPerShot == 0) {
-                    vec3 dir{dx, dy, dz};
-                    spawn_projectile_dir(reg, layer, tr.pos, dir, 
-                                         static_cast<std::int16_t>(rdef->dmg), 
-                                         static_cast<std::uint16_t>(rdef->projSpeedMmps), e, 
-                                         100, rdef->channel);
-                }
-                continue;
-            }
-        }
-
+        // ЗДЕСЬ СТОЯЛА ВТОРАЯ РЕАЛИЗАЦИЯ ВЫСТРЕЛА (снесена 2026-11-30, план
+        // шутера Ш2; CANON S25.11 «сносится вторая реализация, а не
+        // способность»): без патронов, разброса, шума, окна и с пулей,
+        // рождённой внутри живого вида, по «дальности» `projSpeed×0.75`, которой
+        // нет ни в одной таблице. Стреляет теперь ОДНА дверь `ranged_step`
+        // (combat.h) по команде `HandTrigger`; решение «вступить в бой» и
+        // спуск для жителя — шаг Ш3. До него вражда — ближний бой.
         // Melee reach check
         const float reach = static_cast<float>(w->reachMm) * 0.001f * kCellSize + kMeleeReachSlack;
         const bool inReach = d2 <= reach * reach;

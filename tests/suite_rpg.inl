@@ -645,7 +645,7 @@ static void test_rpg_combat_wire() {
         reg.emplace<PlayerRanged>(
             shooter, PlayerRanged{{GunHand{def->magazine, gun}, GunHand{}}, 0, 0});
 
-        CHECK(player_ranged_step(reg, pool, layer, /*wantFireL=*/true, false, dt,
+        CHECK(fire_hands(reg, pool, layer, /*wantFireL=*/true, false, dt,
                                  /*tick=*/1u) == 1u);
         CHECK(act_slot(reg.get<Acting>(shooter), ActSlot::HandL).durTicks ==
               ms_to_ticks(def->cooldownMs));
@@ -704,7 +704,7 @@ static void test_rpg_combat_wire() {
         CHECK(expectCd < def->cooldownMs);
         CHECK(expectCd >= 1u);
 
-        CHECK(player_ranged_step(reg, pool, layer, /*wantFireL=*/true, false, dt,
+        CHECK(fire_hands(reg, pool, layer, /*wantFireL=*/true, false, dt,
                                  /*tick=*/1u) == 1u);
         CHECK(act_slot(reg.get<Acting>(shooter), ActSlot::HandL).durTicks ==
               ms_to_ticks(static_cast<std::uint32_t>(expectCd)));

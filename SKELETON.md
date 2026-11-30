@@ -395,7 +395,7 @@ GPU-мира в этом файле нет.
 | один шаг на игрока и на монстров | `projectile_step@src/game/combat.h` | **ПРАВДА** — «игрок не особенный» (CANON S7) |
 | пуля останавливается СУБВОКСЕЛЕМ, не клеткой | `sub_march@src/world/los.h` | **ПРАВДА** — улика S2 «стрельба сквозь свою дыру §1.1» закрыта |
 | граната — единственный снаряд, который не кончается на контакте; отскок выведен из того, что обязан дать: 0.38 нормальной / 0.72 тангенциальной | `kGrenadeRestitution@src/game/combat.h`, `kGrenadeFriction@src/game/combat.h`, `kGrenadeRestSpeed@src/game/combat.h`; рождение — `spawn_grenade@src/game/combat.h` | **ПРАВДА** — образец выведенной константы (CANON S11) |
-| граната скачет по КЛЕТОЧНЫМ граням, в отличие от пули | **РАСХОЖДЕНИЕ ПРОЗЫ, пойманное прибором `doc_refs` 2026-10-01.** Комментарии `src/game/combat.h:838 «// (grenade_advance, макроклеточный — улика S2 «отскок от прокарванной дыры»)»` и `src/world/los.h:20 «// по-прежнему скачет по клеточным граням ([combat.cpp] grenade_advance).»` оба ссылаются на `grenade_advance`, которого в дереве НЕТ: мера `grep -rn 'grenade_advance' src/` даёт три попадания, и все три — КОММЕНТАРИИ. Чем макроклеточный отскок делается сегодня, не замерено | **РАСХОЖДЕНИЕ** — наряда нет |
+| граната скачет по КЛЕТОЧНЫМ граням, в отличие от пули | **РАСХОЖДЕНИЕ ПРОЗЫ, пойманное прибором `doc_refs` 2026-10-01.** Комментарии `src/game/combat.h:868 «// (grenade_advance, макроклеточный — улика S2 «отскок от прокарванной дыры»)»` и `src/world/los.h:20 «// по-прежнему скачет по клеточным граням ([combat.cpp] grenade_advance).»` оба ссылаются на `grenade_advance`, которого в дереве НЕТ: мера `grep -rn 'grenade_advance' src/` даёт три попадания, и все три — КОММЕНТАРИИ. Чем макроклеточный отскок делается сегодня, не замерено | **РАСХОЖДЕНИЕ** — наряда нет |
 | рикошет | ◻ **ПЕРЕПИСЬ НЕ СНЯТА** — владелец называет его существующим; адрес не проверен |
 
 ## IV.2 — СВЕТ
@@ -750,7 +750,7 @@ Patrol < Flee`, сильнее — больше, ноль есть «заявк�
 | `Chase` | погоня: восприятие (зрение) и погоня моба за жертвой — ОДНОЙ дверью пеленга `steer_pursue@src/game/guide.h` (CANON S30 п.5: жертва в другой зоне — нав в её зону) | `Zone` / `Dir` / `Hold` ближе меры хода | `src/game/perceive.cpp:273 «                    steer_claim(reg, e, tick, SteerRank::Chase, chase))»` и `src/game/wander.cpp:430 «                        steer_claim(reg, e, tick, SteerRank::Chase, chase);»` |
 | `Noise` | слух (восприятие) — та же дверь пеленга, к точке | `Zone` / `Dir` / `Hold` | `src/game/perceive.cpp:317 «            steer_claim(reg, e, tick, SteerRank::Noise, heard))»` |
 | `Walk` | прогулка + заморозка взглядом | `Zone` / `Hold` | `src/game/wander.cpp:582 «                    target_zone(wt.zone, speed));»` и `src/game/wander.cpp:452 «            steer_claim(reg, e, tick, SteerRank::Walk, target_hold());»` |
-| `Feud` | вражда (с 2026-11-30 — заявитель, скорости не пишет; стоит в кадре ДО писателя): стоять у выстрела и в замахе, к врагу — дверью пеленга `steer_pursue@src/game/guide.h` | `Hold` / `Zone` / `Dir` | `src/game/faction_relations.cpp:338 «            // Стоит и бьёт: владеемый ноль заявкой.»` и `src/game/faction_relations.cpp:349 «                steer_claim(reg, e, tick, SteerRank::Feud, walk);»` |
+| `Feud` | вражда (с 2026-11-30 — заявитель, скорости не пишет; стоит в кадре ДО писателя): стоять у выстрела и в замахе, к врагу — дверью пеленга `steer_pursue@src/game/guide.h` | `Hold` / `Zone` / `Dir` | `src/game/faction_relations.cpp:317 «            // Стоит и бьёт: владеемый ноль заявкой.»` и `src/game/faction_relations.cpp:328 «                steer_claim(reg, e, tick, SteerRank::Feud, walk);»` |
 
 «Кто-то сильнее уже заявил» — один вопрос, `steer_claimed_by_stronger@src/game/guide.h`,
 и он стоит ДО всей работы заявителя, а не перед записью скорости: у вражды и
@@ -806,7 +806,7 @@ CANON S25.6) и вражда. Слух переехал в восприятие 
 угрозу (`IntentFlee` — единственный интент, который заявляет `Flee`).
 
 **Названное следствие:** идущее по делу тело не драчливо — вражда уступает
-рангу `Errand` (`src/game/faction_relations.cpp:258 «        if (steer_claimed_by_stronger(reg, e, SteerRank::Feud, tick)) continue;»`),
+рангу `Errand` (`src/game/faction_relations.cpp:257 «        if (steer_claimed_by_stronger(reg, e, SteerRank::Feud, tick)) continue;»`),
 и теперь это свойство выражено сравнением, а не порядком вызовов.
 
 **Чего это НЕ закрыло:** интент и место решаются двумя разными функциями над

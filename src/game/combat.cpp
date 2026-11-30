@@ -2084,179 +2084,228 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
 }
 
 
-std::uint32_t player_ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
-                                 bool wantFireL, bool wantFireR, float dt,
-                                 std::uint64_t tick, NoiseField* noise,
-                                 const StatusSet* status) {
-    Entity shooter = entt::null;
-    for (auto e : reg.view<const CameraTag, const Transform>()) {
-        if (reg.get<const Transform>(e).layer != layer) continue;
-        shooter = e;
-        break;
-    }
-    if (shooter == entt::null) return 0;
+std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
+                          float dt, std::uint64_t tick, NoiseField* noise,
+                          const StatusSet* humanStatus,
+                          const GravityField* gravity) {
+    // Фрейм — для глаза тела без камеры: «вверх» берётся у гравитации, не у Z.
+    const GravityFrame gf = steer_frame_of(gravity);
+    // ДВЕ ФАЗЫ, И ЭТО СНЯТИЕ УБ, А НЕ СТИЛЬ (ревизор шутера 2026-11-30): прежде
+    // пуля рождалась ВНУТРИ обхода, а рождение первого `Projectile` растит
+    // контейнер пулов реестра и дангл'ит живой вид. Фаза 1 решает и копит
+    // пули, фаза 2 рождает их. Пулы состояния, которые фаза 1 эмплейсит на
+    // обходимых телах, прогреты до открытия вида тем же доводом.
+    struct Shot {
+        Entity shooter;
+        vec3 eye;
+        vec3 dir;
+        std::int16_t dmg;
+        std::uint16_t speedMmps;
+        std::uint8_t channel;  // DamageChannel, как в строке `RangedDef`
+    };
+    static thread_local std::vector<Shot> shots;
+    shots.clear();
+    (void)reg.storage<PlayerRanged>();
+    (void)reg.storage<Acting>();
 
-    // Lazily attached, like PlayerMelee: possessing a new body after death must not
-    // have to remember to add it.
-    PlayerRanged& pr = reg.get_or_emplace<PlayerRanged>(shooter);
-
-    // ЗДЕСЬ СТОЯЛ ДЕКРЕМЕНТ ОБЕИХ РУК («exactly once, at the top, before any
-    // early-out» — против шрама донора, у которого кулдауны вычитались в ~60
-    // местах). Прохода нет: занятость руки — вопрос к её окну (S22), и
-    // уменьшить то, чего нет, невозможно по построению.
-    Acting& act = reg.get_or_emplace<Acting>(shooter);
-
-    const NpcRef* nr = reg.try_get<NpcRef>(shooter);
-    if (!nr || !pool.valid(nr->id)) return 0;
-    Inventory& inv = pool.inventory(nr->id);
-
-    // ДВЕ РУКИ (two-hands.md, закон владельца: руки агностичны — «один слот
-    // не должен знать о втором»): каждая рука со СВОИМ стволом, магазином,
-    // затвором и кулдауном; прицел общий (одна голова). Два одинаковых
-    // ствола честно тянут патроны из одного рюкзака порознь.
-    const Equipped* eqp = reg.try_get<Equipped>(shooter);
     std::uint32_t fired = 0;
-    for (int hIdx = 0; hIdx < 2; ++hIdx) {
-        GunHand& gh = pr.hand[hIdx];
-        const ActSlot hs = hIdx == 1 ? ActSlot::HandR : ActSlot::HandL;
-        ItemId gun = kInvalidItem;
-        if (eqp) {
-            const ItemId hi = equipped_hand(inv, *eqp, hIdx == 1);
-            if (ranged_for_item(hi) && !ranged_is_thrown(hi)) gun = hi;
-        } else if (hIdx == 0) {
-            // Решателя НЕТ (монстры, холодные пути, старые фикстуры) —
-            // старый скан сумки, семантика [equip.h] дословно; вторая рука
-            // без решателя пуста (скан — не решение о двух руках).
-            gun = equipped_ranged(inv, nullptr);
-        }
-        // Swapping guns unloads remaining chamber/magazine rounds back into the
-        // bag instead of deleting them, and clears state for the new weapon.
-        if (gh.weapon != gun) {
-            if (gh.weapon != kInvalidItem && gh.magCount > 0) {
-                if (const RangedDef* prev = ranged_for_item(gh.weapon);
-                    prev && item_valid(prev->ammo)) {
-                    (void)inventory_give(inv, prev->ammo, gh.magCount, 255);
-                }
-            }
-            gh.weapon = gun;
-            gh.magCount = 0;
-            // Перезарядка СНЯТОГО ствола незаконна — и это единственная причина
-            // обрыва, которую строка `reload` признаёт (`kBreakHand`). Прежде
-            // здесь стояло голое `gh.reloadMs = 0`, то есть второй писатель
-            // нуля; теперь обрыв один и он спрашивает строку.
-            break_action(act, hs, kBreakHand, tick);
-        }
-        const RangedDef* def = ranged_for_item(gun);
-        if (!def || gun == kInvalidItem) continue;
-        // Рука занята (перезаряжает, стреляла, бросала) — дальше нечего.
-        if (acting_busy(act, hs, tick)) continue;
+    auto view = reg.view<const Transform, const NpcRef>();
+    for (auto shooter : view) {
+        const Transform& tr = view.get<const Transform>(shooter);
+        if (tr.layer != layer) continue;
+        // Труп не стреляет — у него нет решателя (S13.7a).
+        const Decider dec = decider_of(reg, shooter);
+        if (dec == Decider::None) continue;
+        const NpcRef& nr = view.get<const NpcRef>(shooter);
+        if (!pool.valid(nr.id)) continue;
+        Inventory& inv = pool.inventory(nr.id);
 
-        if (gh.magCount == 0) {
-            // Reload: move up to a magazine's worth out of the inventory.
-            // Counting first and only starting the timer if something is
-            // actually there, so an empty pack does not lock a permanent
-            // reload.
-            std::uint16_t want = def->magazine;
-            std::uint16_t got = 0;
-            for (ItemSlot& sl : inv.slots) {
-                if (got >= want) break;
-                if (sl.item != def->ammo || sl.count == 0) continue;
-                const std::uint16_t take = static_cast<std::uint16_t>(
-                    sl.count < (want - got) ? sl.count : (want - got));
-                sl.count = static_cast<std::uint16_t>(sl.count - take);
-                if (sl.count == 0) sl.item = kInvalidItem;
-                got = static_cast<std::uint16_t>(got + take);
+        // ДВЕ РУКИ (two-hands.md, закон владельца: руки агностичны — «один
+        // слот не должен знать о втором»): каждая рука со СВОИМ стволом,
+        // магазином, затвором и кулдауном; прицел общий (одна голова). Два
+        // одинаковых ствола честно тянут патроны из одного рюкзака порознь.
+        //
+        // Ствол руки — валидированное чтение её ячейки `Equipped`. Решателя
+        // НЕТ (стенды, холодные пути) — старый скан сумки, семантика [equip.h]
+        // дословно, вторая рука без решателя пуста; и такое тело судится
+        // ТОЛЬКО в тик нажатого спуска: иначе проход трогал бы сумку каждого
+        // тела толпы каждый тик.
+        const Equipped* eqp = reg.try_get<Equipped>(shooter);
+        if (eqp == nullptr && !hand_triggered(reg, shooter, tick, 0)) continue;
+        ItemId guns[2] = {kInvalidItem, kInvalidItem};
+        for (int hIdx = 0; hIdx < 2; ++hIdx) {
+            if (eqp) {
+                const ItemId hi = equipped_hand(inv, *eqp, hIdx == 1);
+                if (ranged_for_item(hi) && !ranged_is_thrown(hi)) guns[hIdx] = hi;
+            } else if (hIdx == 0) {
+                guns[0] = equipped_ranged(inv, nullptr);
             }
-            if (got == 0) continue; // out of ammo entirely
-            gh.magCount = got;
-            // Магазин набит В НАЧАЛЕ окна, эффекта в конце нет — поэтому
-            // контактный кадр ноль. Семантика та же, что была: патроны ушли из
-            // сумки сразу, окно держит руку занятой.
-            acting_begin_ms(act, hs, kActReload, def->reloadMs, 0, tick);
+        }
+        // Судить стоит только тело, у которого есть ЧТО судить: ствол в руке
+        // или ствольное состояние, которое надо разрядить при смене ствола.
+        PlayerRanged* prp = reg.try_get<PlayerRanged>(shooter);
+        if (guns[0] == kInvalidItem && guns[1] == kInvalidItem &&
+            (prp == nullptr || (prp->hand[0].weapon == kInvalidItem &&
+                                prp->hand[1].weapon == kInvalidItem)))
             continue;
+        // Lazily attached: possessing a new body after death must not have to
+        // remember to add it.
+        PlayerRanged& pr = prp != nullptr ? *prp : reg.emplace<PlayerRanged>(shooter);
+
+        // ЗДЕСЬ СТОЯЛ ДЕКРЕМЕНТ ОБЕИХ РУК («exactly once, at the top, before
+        // any early-out» — против шрама донора, у которого кулдауны вычитались
+        // в ~60 местах). Прохода нет: занятость руки — вопрос к её окну (S22),
+        // и уменьшить то, чего нет, невозможно по построению.
+        Acting& act = reg.get_or_emplace<Acting>(shooter);
+
+        for (int hIdx = 0; hIdx < 2; ++hIdx) {
+            GunHand& gh = pr.hand[hIdx];
+            const ActSlot hs = hIdx == 1 ? ActSlot::HandR : ActSlot::HandL;
+            const ItemId gun = guns[hIdx];
+            // Swapping guns unloads remaining chamber/magazine rounds back into
+            // the bag instead of deleting them, and clears state for the new
+            // weapon.
+            if (gh.weapon != gun) {
+                if (gh.weapon != kInvalidItem && gh.magCount > 0) {
+                    if (const RangedDef* prev = ranged_for_item(gh.weapon);
+                        prev && item_valid(prev->ammo)) {
+                        (void)inventory_give(inv, prev->ammo, gh.magCount, 255);
+                    }
+                }
+                gh.weapon = gun;
+                gh.magCount = 0;
+                // Перезарядка СНЯТОГО ствола незаконна — и это единственная
+                // причина обрыва, которую строка `reload` признаёт
+                // (`kBreakHand`). Обрыв один, и он спрашивает строку.
+                break_action(act, hs, kBreakHand, tick);
+            }
+            const RangedDef* def = ranged_for_item(gun);
+            if (!def || gun == kInvalidItem) continue;
+            // Рука занята (перезаряжает, стреляла, бросала) — дальше нечего.
+            if (acting_busy(act, hs, tick)) continue;
+
+            if (gh.magCount == 0) {
+                // ЧЕСТНЫЕ ПАТРОНЫ — у любого тела (владелец 2026-11-30): магазин
+                // набивается только тем, что лежит в сумке. Counting first and
+                // only starting the timer if something is actually there, so an
+                // empty pack does not lock a permanent reload.
+                std::uint16_t want = def->magazine;
+                std::uint16_t got = 0;
+                for (ItemSlot& sl : inv.slots) {
+                    if (got >= want) break;
+                    if (sl.item != def->ammo || sl.count == 0) continue;
+                    const std::uint16_t take = static_cast<std::uint16_t>(
+                        sl.count < (want - got) ? sl.count : (want - got));
+                    sl.count = static_cast<std::uint16_t>(sl.count - take);
+                    if (sl.count == 0) sl.item = kInvalidItem;
+                    got = static_cast<std::uint16_t>(got + take);
+                }
+                if (got == 0) continue; // out of ammo entirely
+                gh.magCount = got;
+                // Магазин набит В НАЧАЛЕ окна, эффекта в конце нет — поэтому
+                // контактный кадр ноль. Патроны ушли из сумки сразу, окно
+                // держит руку занятой.
+                acting_begin_ms(act, hs, kActReload, def->reloadMs, 0, tick);
+                continue;
+            }
+
+            if (!hand_triggered(reg, shooter, tick, hIdx)) continue;
+
+            // ПРИЦЕЛ — ГЛАЗ ТЕЛА И ЕГО ВЗГЛЯД. Взгляд пишет только `look_step`
+            // (у носителя камеры это камера, `camera_forward`), и он стоит в
+            // том же тике раньше этой двери. Глаз носителя камеры — крепление
+            // камеры (`eyeOffset`, при вселении тот же `body_eye_height`); у
+            // тела без камеры — рост по оси «вверх» своего фрейма. Тело без
+            // взгляда не целится.
+            const Look* look = reg.try_get<Look>(shooter);
+            if (look == nullptr) continue;
+            vec3 eye = tr.pos;
+            if (const CameraTag* cam = reg.try_get<CameraTag>(shooter)) {
+                eye = eye + cam->eyeOffset;
+            } else {
+                const float lift = body_eye_height(pool.height_mm(nr.id));
+                if (gf.axis == 0) eye.x += gf.upSign * lift;
+                else if (gf.axis == 1) eye.y += gf.upSign * lift;
+                else eye.z += gf.upSign * lift;
+            }
+            const vec3 fwd = look->dir;
+
+            // Spread is a CONE (see the 3D-vs-2.5D note in the git history of
+            // this block); AGI and statuses scale it.
+            float spread = static_cast<float>(def->spreadE4) * 1e-4f;
+            if (const RpgStats* rs = reg.try_get<RpgStats>(shooter))
+                spread *= static_cast<float>(agi_ranged_spread_mult_e3(*rs)) / 1000.0f;
+            if (humanStatus != nullptr && dec == Decider::Human) {
+                const std::uint16_t am = status_aim_mult_e3(*humanStatus);
+                if (am != 1000u) spread *= static_cast<float>(am) / 1000.0f;
+            }
+            vec3 up = (fwd.z > 0.9f || fwd.z < -0.9f) ? vec3{1, 0, 0}
+                                                      : vec3{0, 0, 1};
+            vec3 rt{fwd.y * up.z - fwd.z * up.y, fwd.z * up.x - fwd.x * up.z,
+                    fwd.x * up.y - fwd.y * up.x};
+            float rl = std::sqrt(rt.x * rt.x + rt.y * rt.y + rt.z * rt.z);
+            if (rl < 1e-4f) continue;
+            rt = vec3{rt.x / rl, rt.y / rl, rt.z / rl};
+            vec3 ud{rt.y * fwd.z - rt.z * fwd.y, rt.z * fwd.x - rt.x * fwd.z,
+                    rt.x * fwd.y - rt.y * fwd.x};
+
+            std::uint32_t seed = static_cast<std::uint32_t>(tick) * 0x9e3779b9u ^
+                                 static_cast<std::uint32_t>(
+                                     entt::to_integral(shooter)) ^
+                                 (hIdx != 0 ? 0xB16B00B5u : 0u); // руки — разные роллы
+            for (std::uint8_t i = 0; i < def->pellets; ++i) {
+                seed += 0x9e3779b9u;
+                std::uint32_t h = seed;
+                h ^= h >> 16; h *= 0x7feb352du;
+                h ^= h >> 15; h *= 0x846ca68bu;
+                h ^= h >> 16;
+                const float a =
+                    static_cast<float>(h & 0xFFFFu) / 65535.0f * 6.2831853f;
+                const float r = static_cast<float>((h >> 16) & 0xFFFFu) / 65535.0f;
+                const float m = std::sqrt(r) * spread * 0.5f;
+                const float ox = std::cos(a) * m, oy = std::sin(a) * m;
+                const vec3 dir{fwd.x + rt.x * ox + ud.x * oy,
+                               fwd.y + rt.y * ox + ud.y * oy,
+                               fwd.z + rt.z * ox + ud.z * oy};
+                shots.push_back(Shot{shooter, eye, dir,
+                                     static_cast<std::int16_t>(def->dmg),
+                                     def->projSpeedMmps, def->channel});
+            }
+
+            // ONE noise per trigger pull, not per pellet. [noise.h]
+            if (noise)
+                noise_publish(*noise, layer, tr.pos, weapon_fire_noise(*def),
+                              static_cast<std::uint32_t>(
+                                  entt::to_integral(shooter)));
+
+            // ONE round per shot regardless of pellet count.
+            --gh.magCount;
+            // WEAR: адрес руки — Weapon (ЛКМ) или Tool (ПКМ) [equip.h].
+            if (eqp)
+                wear_equipped(inv, *eqp,
+                              hIdx == 1 ? EquipSlot::Tool : EquipSlot::Weapon,
+                              hash3(static_cast<std::uint32_t>(tick), nr.id,
+                                    0x57EA9u + static_cast<std::uint32_t>(hIdx)));
+            std::uint16_t rcd = def->cooldownMs;
+            if (const RpgStats* rs = reg.try_get<RpgStats>(shooter)) {
+                const std::uint32_t cd =
+                    (static_cast<std::uint32_t>(def->cooldownMs) *
+                     agi_attack_speed_mult_e3(*rs)) / 1000u;
+                rcd = static_cast<std::uint16_t>(
+                    cd > 65535u ? 65535u : (cd < 1u ? 1u : cd));
+            }
+            // Темп СВОЕЙ руки — окно `shoot`. Пуля ушла в начале окна, то есть
+            // контактного кадра у выстрела нет (ноль): «эффект» выстрела — сам
+            // снаряд, и он уже в воздухе.
+            acting_begin_ms(act, hs, kActShoot, rcd, 0, tick);
+            ++pr.shots;
+            ++fired;
         }
-
-        const bool want = hIdx == 1 ? wantFireR : wantFireL;
-        if (!want) continue;
-
-        const CameraTag& cam = reg.get<const CameraTag>(shooter);
-        const Transform& tr = reg.get<const Transform>(shooter);
-        const vec3 eye{tr.pos.x + cam.eyeOffset.x, tr.pos.y + cam.eyeOffset.y,
-                       tr.pos.z + cam.eyeOffset.z};
-        const vec3 fwd = camera_forward(cam.yaw, cam.pitch);
-
-        // Spread is a CONE (see the 3D-vs-2.5D note in the git history of
-        // this block); AGI and statuses scale it.
-        float spread = static_cast<float>(def->spreadE4) * 1e-4f;
-        if (const RpgStats* rs = reg.try_get<RpgStats>(shooter))
-            spread *= static_cast<float>(agi_ranged_spread_mult_e3(*rs)) / 1000.0f;
-        if (status) {
-            const std::uint16_t am = status_aim_mult_e3(*status);
-            if (am != 1000u) spread *= static_cast<float>(am) / 1000.0f;
-        }
-        vec3 up = (fwd.z > 0.9f || fwd.z < -0.9f) ? vec3{1, 0, 0}
-                                                  : vec3{0, 0, 1};
-        vec3 rt{fwd.y * up.z - fwd.z * up.y, fwd.z * up.x - fwd.x * up.z,
-                fwd.x * up.y - fwd.y * up.x};
-        float rl = std::sqrt(rt.x * rt.x + rt.y * rt.y + rt.z * rt.z);
-        if (rl < 1e-4f) continue;
-        rt = vec3{rt.x / rl, rt.y / rl, rt.z / rl};
-        vec3 ud{rt.y * fwd.z - rt.z * fwd.y, rt.z * fwd.x - rt.x * fwd.z,
-                rt.x * fwd.y - rt.y * fwd.x};
-
-        std::uint32_t seed = static_cast<std::uint32_t>(tick) * 0x9e3779b9u ^
-                             static_cast<std::uint32_t>(
-                                 entt::to_integral(shooter)) ^
-                             (hIdx != 0 ? 0xB16B00B5u : 0u); // руки — разные роллы
-        for (std::uint8_t i = 0; i < def->pellets; ++i) {
-            seed += 0x9e3779b9u;
-            std::uint32_t h = seed;
-            h ^= h >> 16; h *= 0x7feb352du;
-            h ^= h >> 15; h *= 0x846ca68bu;
-            h ^= h >> 16;
-            const float a =
-                static_cast<float>(h & 0xFFFFu) / 65535.0f * 6.2831853f;
-            const float r = static_cast<float>((h >> 16) & 0xFFFFu) / 65535.0f;
-            const float m = std::sqrt(r) * spread * 0.5f;
-            const float ox = std::cos(a) * m, oy = std::sin(a) * m;
-            const vec3 dir{fwd.x + rt.x * ox + ud.x * oy,
-                           fwd.y + rt.y * ox + ud.y * oy,
-                           fwd.z + rt.z * ox + ud.z * oy};
-            spawn_projectile_dir(reg, layer, eye, dir,
-                                 static_cast<std::int16_t>(def->dmg),
-                                 def->projSpeedMmps, shooter, kPlayerGravityPct,
-                                 def->channel);
-        }
-
-        // ONE noise per trigger pull, not per pellet. [noise.h]
-        if (noise)
-            noise_publish(*noise, layer, tr.pos, weapon_fire_noise(*def),
-                          static_cast<std::uint32_t>(
-                              entt::to_integral(shooter)));
-
-        // ONE round per shot regardless of pellet count.
-        --gh.magCount;
-        // WEAR: адрес руки — Weapon (ЛКМ) или Tool (ПКМ) [equip.h].
-        if (eqp)
-            wear_equipped(inv, *eqp,
-                          hIdx == 1 ? EquipSlot::Tool : EquipSlot::Weapon,
-                          hash3(static_cast<std::uint32_t>(tick), nr->id,
-                                0x57EA9u + static_cast<std::uint32_t>(hIdx)));
-        std::uint16_t rcd = def->cooldownMs;
-        if (const RpgStats* rs = reg.try_get<RpgStats>(shooter)) {
-            const std::uint32_t cd =
-                (static_cast<std::uint32_t>(def->cooldownMs) *
-                 agi_attack_speed_mult_e3(*rs)) / 1000u;
-            rcd = static_cast<std::uint16_t>(
-                cd > 65535u ? 65535u : (cd < 1u ? 1u : cd));
-        }
-        // Темп СВОЕЙ руки — окно `shoot`. Пуля ушла в начале окна, то есть
-        // контактного кадра у выстрела нет (ноль): «эффект» выстрела — сам
-        // снаряд, и он уже в воздухе.
-        acting_begin_ms(act, hs, kActShoot, rcd, 0, tick);
-        ++pr.shots;
-        ++fired;
     }
+    // Фаза 2 — вид закрыт, рождать можно.
+    for (const Shot& sh : shots)
+        spawn_projectile_dir(reg, layer, sh.eye, sh.dir, sh.dmg, sh.speedMmps,
+                             sh.shooter, kGunGravityPct, sh.channel);
     return fired;
 }
 
