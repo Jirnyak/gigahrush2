@@ -750,26 +750,23 @@ Patrol < Flee`, сильнее — больше, ноль есть «заявк�
 | `Chase` | погоня: восприятие (зрение) и погоня моба за жертвой — ОДНОЙ дверью пеленга `steer_pursue@src/game/guide.h` (CANON S30 п.5: жертва в другой зоне — нав в её зону) | `Zone` / `Dir` / `Hold` ближе меры хода | `src/game/perceive.cpp:268 «                    steer_claim(reg, e, tick, SteerRank::Chase, chase))»` и `src/game/wander.cpp:430 «                        steer_claim(reg, e, tick, SteerRank::Chase, chase);»` |
 | `Noise` | слух (восприятие) — та же дверь пеленга, к точке | `Zone` / `Dir` / `Hold` | `src/game/perceive.cpp:312 «            steer_claim(reg, e, tick, SteerRank::Noise, heard))»` |
 | `Walk` | прогулка + заморозка взглядом | `Zone` / `Hold` | `src/game/wander.cpp:582 «                    target_zone(wt.zone, speed));»` и `src/game/wander.cpp:452 «            steer_claim(reg, e, tick, SteerRank::Walk, target_hold());»` |
-| `Feud` | вражда — ранг ОБЪЯВЛЕН и ЧИТАЕТСЯ, но заявки не подаёт: проход пишет скорость сам | — | `src/game/faction_relations.cpp:260 «        if (steer_claimed_by_stronger(reg, e, SteerRank::Feud, tick)) continue;»` |
+| `Feud` | вражда (с 2026-11-30 — заявитель, скорости не пишет; стоит в кадре ДО писателя): стоять у выстрела и в замахе, к врагу — дверью пеленга `steer_pursue@src/game/guide.h` | `Hold` / `Zone` / `Dir` | `src/game/faction_relations.cpp:338 «            // Стоит и бьёт: владеемый ноль заявкой.»` и `src/game/faction_relations.cpp:349 «                steer_claim(reg, e, tick, SteerRank::Feud, walk);»` |
 
 «Кто-то сильнее уже заявил» — один вопрос, `steer_claimed_by_stronger@src/game/guide.h`,
 и он стоит ДО всей работы заявителя, а не перед записью скорости: у вражды и
 дела есть побочные эффекты (выстрел, замах, изъятие предмета из ящика,
 открытие окна деяния).
 
-### ⚠ ДВА РУЛЕВЫХ ЕЩЁ НЕ ПЕРЕВЕДЕНЫ, И ОНИ ДАЮТ ЗАМЕРЕННЫЕ ДВОЙНЫЕ ЗАПИСИ
+### ВТОРЫХ ПИСАТЕЛЕЙ СКОРОСТИ НЕТ (закрыто 2026-11-30)
 
-| проход | что делает | чем держится приоритет |
-|---|---|---|
-| `investigate_step@src/game/investigate.h` (слух мобов) | пишет `Velocity` сам, заявку НЕ ЧИТАЕТ вовсе | только порядком вызовов: стоит в кадре ПОСЛЕ прохода ведения |
-| `faction_feud_step@src/game/faction_relations.h` (вражда) | пишет `Velocity` сам, но заявку сильнее СВОЕГО ранга читает | `steer_claimed_by_stronger@src/game/guide.h` + порядок вызовов |
-
-**Мера** (прибор `--action vedenie`, `SteerLink@src/game/steer_probe.h`, 250
-тиков, этаж 6): **48 двойных записей за окно, все от слуха** (CANON S25.6). До
-правки их было 45, и перебивал тоже слух — то есть снос токена эту дыру не
-открыл и не закрыл, он её ОТДЕЛИЛ от арбитража ходьбы. Их переезд в заявки —
-второй шаг, и он же задаёт владельцу вопрос, который сегодня решён порядком
-вызовов, а не решением: **слух БЕЗУСЛОВНО перебивает погоню**.
+Здесь стояли два рулевых мимо заявки — слух мобов (`investigate_step`, писал
+`Velocity` сам и заявку не читал: 48 двойных записей за 250 тиков, этаж 6,
+CANON S25.6) и вражда. Слух переехал в восприятие рангом `Noise` 2026-11-09
+(`perceive_step@src/game/perceive.h`), вражда стала заявителем рангом `Feud`
+2026-11-30 (`faction_feud_step@src/game/faction_relations.h`, вида без
+`Velocity` — второй писатель невыразим). Звенья прибора `Noise` и `Feud`
+(`SteerLink@src/game/steer_probe.h`) остались на местах и обязаны показывать
+ноль записей.
 
 ### ⚠ НАДГРОБИЕ ТОКЕНА (2026-11-09) — ЗДЕСЬ СТОЯЛО ЧЕТЫРЕ ПУТИ И ОДИН БАЙТ
 
@@ -809,7 +806,7 @@ Patrol < Flee`, сильнее — больше, ноль есть «заявк�
 угрозу (`IntentFlee` — единственный интент, который заявляет `Flee`).
 
 **Названное следствие:** идущее по делу тело не драчливо — вражда уступает
-рангу `Errand` (`src/game/faction_relations.cpp:260 «        if (steer_claimed_by_stronger(reg, e, SteerRank::Feud, tick)) continue;»`),
+рангу `Errand` (`src/game/faction_relations.cpp:258 «        if (steer_claimed_by_stronger(reg, e, SteerRank::Feud, tick)) continue;»`),
 и теперь это свойство выражено сравнением, а не порядком вызовов.
 
 **Чего это НЕ закрыло:** интент и место решаются двумя разными функциями над

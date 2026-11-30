@@ -269,8 +269,14 @@ static void test_faction2_all() {
         const std::uint64_t open = first_licensed_window(key);
         CHECK(open != 0);
         reg.get<Transform>(wld).pos = vec3{home.x - 5.0f, home.y, home.z};
-        for (std::uint64_t t = open; t < open + kFeudPeriod * 2u; ++t)
+        // СКОРОСТЬ ПИШЕТ ЕДИНСТВЕННЫЙ ПИСАТЕЛЬ (CANON S30 п.5, 2026-11-30):
+        // вражда заявляет, `guide_step` того же тика исполняет. Нав пуст —
+        // дверь пеленга ведёт пеленгом.
+        const ZoneNav noNav;
+        for (std::uint64_t t = open; t < open + kFeudPeriod * 2u; ++t) {
             faction_feud_step(reg, pool, base, kLayer, t);
+            (void)guide_step(reg, noNav, kLayer, t, nullptr, nullptr);
+        }
         CHECK(reg.get<Velocity>(wld).v.x > 0.0f);      // toward the player, not away
         CHECK(reg.get<Velocity>(wld).v.y == 0.0f);     // the player is straight ahead
         CHECK(pool.hp(plyId) == 100);                  // walking is not hitting
@@ -280,8 +286,10 @@ static void test_faction2_all() {
         // 400 ticks = 50 visits = ~10 swings at the unarmed 5-visit cadence.
         reg.get<Transform>(wld).pos = vec3{home.x + 1.0f, home.y, home.z};
         std::uint32_t hits = 0;
-        for (std::uint64_t t = open; t < open + 400u; ++t)
+        for (std::uint64_t t = open; t < open + 400u; ++t) {
             hits += faction_feud_step(reg, pool, base, kLayer, t);
+            (void)guide_step(reg, noNav, kLayer, t, nullptr, nullptr);
+        }
         CHECK(hits > 0);
         CHECK(pool.hp(plyId) < 100);
         // Standing and fighting, not shoving: in reach the velocity is zeroed, or a
@@ -335,8 +343,11 @@ static void test_faction2_all() {
         // The sentinel: a walking feud must not touch the gravity axis — falling
         // belongs to physics under PosX exactly as v.z did under NegZ.
         reg.get<Velocity>(wld).v = vec3{0.125f, 0.0f, 0.0f};
-        for (std::uint64_t t = open; t < open + kFeudPeriod * 2u; ++t)
+        const ZoneNav noNav;
+        for (std::uint64_t t = open; t < open + kFeudPeriod * 2u; ++t) {
             faction_feud_step(reg, pool, base, kLayer, t, &sideways);
+            (void)guide_step(reg, noNav, kLayer, t, &sideways, nullptr);
+        }
         CHECK(reg.get<Velocity>(wld).v.x == 0.125f); // gravity axis untouched
         CHECK(reg.get<Velocity>(wld).v.y > 0.0f);    // toward the player, in plane
         CHECK(reg.get<Velocity>(wld).v.z == 0.0f);   // player is straight ahead
@@ -402,11 +413,14 @@ static void test_faction2_all() {
         // ветки выглядели бы одинаково.
         reg.get<Velocity>(wld).v = vec3{0.25f, 0.0f, 0.0f};
         std::uint32_t blockedHits = 0;
+        std::uint32_t blockedClaims = 0;
         for (std::uint64_t t = open; t < open + 400u; ++t) {
             CHECK(steer_claim(reg, wld, t, SteerRank::Errand, target_hold()));
             blockedHits += faction_feud_step(reg, pool, base, kLayer, t);
+            if (reg.get<Steer>(wld).rank != SteerRank::Errand) ++blockedClaims;
         }
         CHECK(blockedHits == 0u);
+        CHECK(blockedClaims == 0u);  // и заявки поверх сильной не легло
         CHECK(pool.hp(plyId) == 100);
         CHECK(reg.get<Velocity>(wld).v.x == 0.25f);
 
@@ -415,11 +429,17 @@ static void test_faction2_all() {
         // 400 тиков дерётся. Без этой половины блок (a) прошёл бы и для вражды,
         // выключенной целиком.
         std::uint32_t freeHits = 0;
+        std::uint32_t feudClaims = 0;
         for (std::uint64_t t = open; t < open + 400u; ++t) {
             CHECK(steer_claim(reg, wld, t, SteerRank::Chase, target_hold()));
             freeHits += faction_feud_step(reg, pool, base, kLayer, t);
+            if (reg.get<Steer>(wld).rank == SteerRank::Feud) ++feudClaims;
+            (void)guide_step(reg, ZoneNav{}, kLayer, t, nullptr, nullptr);
         }
         CHECK(freeHits > 0u);
+        // Вражда ЗАЯВИЛА поверх слабой погони — ноль скорости ниже есть её
+        // «стоит и бьёт», а не остаток заявки погони.
+        CHECK(feudClaims > 0u);
         CHECK(pool.hp(plyId) < 100);
         // Стоит и бьёт, а не толкает: в пределе замаха скорость обнуляется —
         // то есть вражда до записи ДОШЛА, и отказ в (a) был отказом, а не

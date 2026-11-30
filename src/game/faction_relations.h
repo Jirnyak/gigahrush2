@@ -45,7 +45,13 @@
 #include "world/gravity.h"       // GravityField — names the feud's walking plane
 #include "world/level_stack.h"   // LayerId
 
+namespace giga {
+class MacroGrid;
+} // namespace giga
+
 namespace giga::game {
+
+struct ZoneNav;
 
 // The matrix is one wider than there are factions: five societies plus the player.
 inline constexpr std::size_t kRelFactionCount = kFactionCount + 1;
@@ -296,10 +302,18 @@ FactionFoe nearest_faction_foe(const Registry& reg, const NpcPool& pool,
 // Optional `gravity` names the walking plane, same convention as knockback in
 // [combat.h]: null keeps the NegZ frame bit-for-bit (tests), the app passes the
 // live field so a feud on a side-regime floor walks its floor, not the world's XY.
+//
+// СКОРОСТИ ВРАЖДА НЕ ПИШЕТ (CANON S30 п.5, 2026-11-30): она ЗАЯВЛЯЕТ — стоять
+// у выстрела и в замахе, к врагу — дверью пеленга `steer_pursue@game/guide.h`
+// (враг в другой зоне — нав в его зону, упёрлась — цель брошена). Поэтому в
+// кадре она стоит ДО единственного писателя `guide_step`. `zones` и `grid` —
+// нав и геометрия для этой двери; `nullptr` (стенды) — пеленг без сторожа края.
 std::uint32_t faction_feud_step(Registry& reg, NpcPool& pool,
                                 const FactionRelations& rel, LayerId layer,
                                 std::uint64_t tick,
-                                const GravityField* gravity = nullptr);
+                                const GravityField* gravity = nullptr,
+                                const ZoneNav* zones = nullptr,
+                                const MacroGrid* grid = nullptr);
 
 // What one drain of the death events did to the matrix. Returned rather than only
 // published, so a HUD can print it without the caller having to re-scan the ring.

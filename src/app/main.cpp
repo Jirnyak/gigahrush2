@@ -7824,16 +7824,30 @@ int main(int argc, char** argv) {
                 if (steerProbeOn)
                     game::steer_probe_after(reg, game::SteerLink::Walk, steerProbe);
 
+                // NPC-vs-NPC: bodies holding a staggered fight licence steer at their
+                // nearest enemy and swing when it is in reach. ЗАЯВИТЕЛЬ РАНГА
+                // `Feud` (CANON S30 п.5): стоять у выстрела и в замахе, к врагу —
+                // дверью пеленга; поэтому ДО единственного писателя, после прогулки
+                // и погони (вражда сильнее их рангом, а не порядком). И по-прежнему
+                // BEFORE physics_step so reach is tested against pre-integration
+                // positions: a 1 cm error at a 1.35 m/s walk over one 8 ms step, three
+                // orders of magnitude inside the 1.9 m unarmed reach.
+                //
+                // A feud can never kill a crowd body — damage to anyone but the camera
+                // holder is floored at hp-1, because nothing in this game heals a
+                // resident and a lethal feud would be a one-way population drain with
+                // no counterplay. The camera holder IS killable: the player has
+                // healing, resupply and possession-on-death. [faction_relations.h]
+                feudHits += game::faction_feud_step(reg, pool, factionRel, activeLayer,
+                                                    simTick, &activeWorld.gravity(),
+                                                    &nav.zones(), &activeWorld.grid());
+
                 // ОДИН ПРОХОД ВЕДЕНИЯ — ЕДИНСТВЕННЫЙ ПИСАТЕЛЬ ГОРИЗОНТАЛЬНОЙ
                 // `Velocity` ЖИТЕЛЕЙ И МОБОВ. Стоит после всех заявителей
                 // ходьбы и ПЕРЕД `slow_step` (тот клампит, а не ведёт).
                 //
-                // ДВА ПИСАТЕЛЯ ЕЩЁ ЖИВЫ, и это названо, а не спрятано:
-                // `investigate_step` (слух мобов) и `faction_feud_step`
-                // (вражда) пишут скорость сами и стоят НИЖЕ, поэтому их
-                // приоритет над ходьбой сохраняется ровно таким, каким был по
-                // порядку вызовов. Их переезд в заявки — второй шаг пункта 2,
-                // и до него прибор продолжает показывать двойные записи.
+                // ВТОРЫХ ПИСАТЕЛЕЙ НЕТ: слух переехал в восприятие (2026-11-09),
+                // вражда — в заявки ранга `Feud` (2026-11-30, выше).
                 const auto profGuideT0 = prof_now();
                 guideTick = game::guide_step(reg, nav.zones(), activeLayer,
                                              simTick, &activeWorld.gravity(),
@@ -8041,21 +8055,10 @@ int main(int argc, char** argv) {
 
 
                 }
-                // NPC-vs-NPC: bodies holding a staggered fight licence steer at their
-                // nearest enemy and swing when it is in reach. Placed AFTER wander_step
-                // and investigate_step so it overrides both for the licensed handful —
-                // the same override wander.cpp already performs internally on aggro —
-                // and BEFORE physics_step so reach is tested against pre-integration
-                // positions: a 1 cm error at a 1.35 m/s walk over one 8 ms step, three
-                // orders of magnitude inside the 1.9 m unarmed reach.
-                //
-                // A feud can never kill a crowd body — damage to anyone but the camera
-                // holder is floored at hp-1, because nothing in this game heals a
-                // resident and a lethal feud would be a one-way population drain with
-                // no counterplay. The camera holder IS killable: the player has
-                // healing, resupply and possession-on-death. [faction_relations.h]
-                feudHits += game::faction_feud_step(reg, pool, factionRel, activeLayer,
-                                                    simTick, &activeWorld.gravity());
+                // ВРАЖДА ПЕРЕЕХАЛА ВЫШЕ, К ЗАЯВИТЕЛЯМ (2026-11-30): скорости она
+                // больше не пишет, а заявка, поданная после `guide_step`, не
+                // исполнилась бы никогда. Звено прибора `Feud` осталось на месте
+                // и обязано показывать НОЛЬ записей — как звено `Noise`.
                 if (steerProbeOn) {
                     game::steer_probe_after(reg, game::SteerLink::Feud, steerProbe);
                     game::steer_probe_end(reg, steerProbe);

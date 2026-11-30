@@ -1,6 +1,5 @@
 #include "game/faction_relations.h"
 
-#include <cmath>
 #include <vector>
 
 #include "core/wrap.h"
@@ -45,10 +44,6 @@ std::int8_t clamp8(int v) {
 // стоял четвёртый экземпляр числа 1.35 с комментарием «то же, что в
 // wander.cpp, где оно file-local».
 constexpr float kFeudWalkSpeed = kWalkSpeedMps;
-
-// Below this squared horizontal separation the direction is meaningless and
-// normalising it would divide by ~zero. 5 cm.
-constexpr float kMinSteerDist2 = 0.0025f;
 
 } // namespace
 
@@ -198,16 +193,14 @@ FactionFoe nearest_faction_foe(const Registry& reg, const NpcPool& pool,
 std::uint32_t faction_feud_step(Registry& reg, NpcPool& pool,
                                 const FactionRelations& rel, LayerId layer,
                                 std::uint64_t tick,
-                                const GravityField* gravity) {
-    // The walking plane: steer and stop in the two tangent axes, leave the
-    // gravity axis to physics. Null (tests) keeps the NegZ frame bit-for-bit.
-    GravityRegime feudRegime = GravityRegime::NegZ;
-    if (gravity != nullptr) {
-        feudRegime = gravity->regime;
-        if (feudRegime == GravityRegime::Custom)
-            feudRegime = regime_from_vector(gravity->global);
-    }
-    const GravityFrame gf = regime_frame(feudRegime);
+                                const GravityField* gravity,
+                                const ZoneNav* zones, const MacroGrid* grid) {
+    // The walking plane — ОДНОЙ ДВЕРЬЮ ([world/gravity.h] `steer_frame_of`):
+    // null (tests) keeps the NegZ frame bit-for-bit. Здесь стояла пятая
+    // дословная копия разрешения режима.
+    const GravityFrame gf = steer_frame_of(gravity);
+    // Земля сторожа края — та же, что возьмёт писатель ([game/guide.h]).
+    const SteerGround ground = steer_ground_of(grid, gravity);
     const std::uint32_t phaseNow = static_cast<std::uint32_t>(tick % kFeudPeriod);
     // The visit counter, not the tick: a body is looked at once per kFeudPeriod, so
     // this is the number of chances it has had, which is what a swing cadence has to
@@ -234,18 +227,23 @@ std::uint32_t faction_feud_step(Registry& reg, NpcPool& pool,
     static thread_local CellBins foeBins8m;
     bool foeBinsBuilt = false;
 
-    auto view = reg.view<Transform, Velocity, const NpcRef>();
+    // ПУЛ ЗАЯВОК ПРОГРЕТ ДО ОТКРЫТИЯ ВИДА — снятие УБ ([game/guide.h]
+    // `steer_pool_warm`). СКОРОСТИ В ВИДЕ НЕТ: вражда заявляет, пишет
+    // `guide_step` — второй писатель здесь НЕВЫРАЗИМ, а не запрещён.
+    steer_pool_warm(reg);
+    auto view = reg.view<const Transform, const NpcRef>();
     for (auto e : view) {
-        const Transform& tr = view.get<Transform>(e);
+        const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
         // The camera holder is steered by input and never becomes an AGGRESSOR — but
         // it is a perfectly good target below, which is the whole point of the
         // player having a matrix row.
         if (reg.all_of<CameraTag>(e)) continue;
         if (reg.all_of<Dead>(e)) continue;
-        // THE SINGLE-WRITER GUARD ([ai.h]). This pass writes Velocity for licensed
-        // bodies, which makes it a peer of wander_step under the same rule, and [ai.h]
-        // named it as the ONE live writer still outside the token. It is inside now.
+        // THE SINGLE-WRITER GUARD ([ai.h]). This pass steers licensed bodies — с
+        // 2026-11-30 ЗАЯВКОЙ ранга `Feud`, а не записью `Velocity` (последний
+        // писатель мимо `guide_step`, CANON S30 п.5), — which makes it a peer of
+        // wander_step under the same rule.
         //
         // Skipping the STEER is the whole cost: an ai-owned body is not made a feud
         // aggressor this tick. It remains a perfectly good TARGET, exactly as the camera
@@ -313,10 +311,8 @@ std::uint32_t faction_feud_step(Registry& reg, NpcPool& pool,
         if (rdef) {
             const float effRange = static_cast<float>(rdef->projSpeedMmps) * 0.001f * kCellSize * 0.75f;
             if (d2 <= effRange * effRange) {
-                Velocity& vel = view.get<Velocity>(e);
-                if (gf.axis != 0) vel.v.x = 0.0f;
-                if (gf.axis != 1) vel.v.y = 0.0f;
-                if (gf.axis != 2) vel.v.z = 0.0f;
+                // Стрелок стоит: владеемый ноль заявкой, а не записью.
+                steer_claim(reg, e, tick, SteerRank::Feud, target_hold());
 
                 std::uint32_t visitsPerShot = static_cast<std::uint32_t>(rdef->cooldownMs) /
                     (kFeudPeriod * static_cast<std::uint32_t>(kSimStepMs));
@@ -338,25 +334,19 @@ std::uint32_t faction_feud_step(Registry& reg, NpcPool& pool,
         const float reach = static_cast<float>(w->reachMm) * 0.001f * kCellSize + kMeleeReachSlack;
         const bool inReach = d2 <= reach * reach;
 
-        Velocity& vel = view.get<Velocity>(e);
         if (inReach) {
-            if (gf.axis != 0) vel.v.x = 0.0f;
-            if (gf.axis != 1) vel.v.y = 0.0f;
-            if (gf.axis != 2) vel.v.z = 0.0f;
+            // Стоит и бьёт: владеемый ноль заявкой.
+            steer_claim(reg, e, tick, SteerRank::Feud, target_hold());
         } else {
-            // Walk at the foe IN THE PLANE: the along-gravity delta is real (dz
-            // is measured, unlike the errand seats), but a walking body cannot
-            // spend it — physics owns that axis.
-            const float ox = gf.axis == 0 ? 0.0f : dx;
-            const float oy = gf.axis == 1 ? 0.0f : dy;
-            const float oz = gf.axis == 2 ? 0.0f : dz;
-            const float len2 = ox * ox + oy * oy + oz * oz;
-            if (len2 > kMinSteerDist2) {
-                const float inv = 1.0f / std::sqrt(len2);
-                if (gf.axis != 0) vel.v.x = ox * inv * kFeudWalkSpeed;
-                if (gf.axis != 1) vel.v.y = oy * inv * kFeudWalkSpeed;
-                if (gf.axis != 2) vel.v.z = oz * inv * kFeudWalkSpeed;
-            }
+            // К ВРАГУ — ОДНОЙ ДВЕРЬЮ ПЕЛЕНГА (CANON S30 п.5): враг в другой
+            // зоне — нав в его зону, в моей — пеленг в плоскости ходьбы (ось
+            // гравитации остаётся физике у писателя); упёрлась — цель брошена,
+            // тело ведёт слабейший заявитель.
+            const vec3 toFoe{dx, dy, dz};
+            Target walk;
+            if (steer_pursue(reg, e, zones, gf, ground, tr.pos, toFoe, toFoe,
+                             kFeudWalkSpeed, SteerRank::Feud, walk))
+                steer_claim(reg, e, tick, SteerRank::Feud, walk);
             continue;   // out of reach
         }
 

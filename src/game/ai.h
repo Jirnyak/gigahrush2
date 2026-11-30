@@ -41,7 +41,11 @@
 //                        below is unaffected in shape — but do not reason from
 //                        "unwired" about live velocity magnitudes.
 //   faction_feud_step src/game/faction_relations.cpp view<Transform,Velocity,const NpcRef>
-//                     -> IS a second NPC writer, and it is LIVE: main.cpp calls it
+//                     -> СТУХЛО 2026-11-30: вражда — ЗАЯВИТЕЛЬ ранга `Feud`
+//                        (view<const Transform,const NpcRef>, скорости в виде
+//                        нет), стоит в кадре ДО `guide_step`; ниже — запись
+//                        2026-07-29 как была.
+//                        IS a second NPC writer, and it is LIVE: main.cpp calls it
 //                        every tick (main.cpp ~line 1022, after wander_step and
 //                        investigate_step, before physics_step), and it writes
 //                        `Velocity& vel = view.get<Velocity>(e)` at
