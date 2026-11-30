@@ -534,6 +534,13 @@ void macro_world_round_trips() {
         pool.age(id) = static_cast<std::uint8_t>(20 + i);
         pool.sex(id) = static_cast<std::uint8_t>(1 + i % 2);
         pool.level(id) = static_cast<std::uint8_t>(i);
+        // Анкета едет строкой пула целиком (v30): каждое поле листа — своё
+        // значение на запись, чтобы перепутанный порядок полей провода краснел.
+        pool.rpg(id).xp = 1000u * static_cast<std::uint32_t>(i) + 7u;
+        pool.rpg(id).psi = static_cast<std::uint16_t>(50 + i);
+        pool.rpg(id).attrPoints = static_cast<std::uint8_t>(2 + i);
+        for (std::size_t a = 0; a < kAttrCount; ++a)
+            pool.rpg(id).attr[a] = static_cast<std::uint8_t>(10 * a + i);
         pool.needs(id).food = 10.0f * static_cast<float>(i) + 0.25f;
         pool.needs(id).seeded = 1;
         pool.inventory(id).slots[0] =
@@ -562,6 +569,11 @@ void macro_world_round_trips() {
         CHECK(back.age(id) == pool.age(id));
         CHECK(back.sex(id) == pool.sex(id));
         CHECK(back.level(id) == pool.level(id));
+        CHECK(back.rpg(id).xp == pool.rpg(id).xp);
+        CHECK(back.rpg(id).psi == pool.rpg(id).psi);
+        CHECK(back.rpg(id).attrPoints == pool.rpg(id).attrPoints);
+        for (std::size_t a = 0; a < kAttrCount; ++a)
+            CHECK(back.rpg(id).attr[a] == pool.rpg(id).attr[a]);
         // Слот 3 блока перков ездил здесь до v24; колонка снесена 2026-10-12
         // ([npc_pool.h]), строка провода сузилась 385 -> 377 Б. Пять исполнений
         // этой проверки (цикл по пяти записям) ушли вместе с предметом.

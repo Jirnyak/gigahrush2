@@ -188,7 +188,7 @@ macOS/Clang и на MSVC, что важно отдельно, пока винд�
 |---|---|---|---|
 | сторона мира | 128 = 2^7 | `GIGA_PO2(giga::kMacroDim)` в блоке контура `src/world/types.h` + `po2_log2(kMacroDim) == 7` | **ПРАВДА** (2026-10-01) |
 | сторона субблока | 8 = 2^3 | там же, плюс `kSubMaskWords * 64 == kSubVoxels` | **ПРАВДА** |
-| население | 2^20 = 1 048 576 | `src/game/npc_pool.h:53 «inline constexpr std::uint32_t kNpcPoolSize = 1u << kNpcPoolBits; // 1,048,576»`; плюс `kNpcIdMask + 1 == kNpcPoolSize` | **ПРАВДА** |
+| население | 2^20 = 1 048 576 | `src/game/npc_pool.h:54 «inline constexpr std::uint32_t kNpcPoolSize = 1u << kNpcPoolBits; // 1,048,576»`; плюс `kNpcIdMask + 1 == kNpcPoolSize` | **ПРАВДА** |
 | инвентарь | 8×8 = 64, ячейка 6 Б → 384 Б | `src/game/inventory.h:15 «inline constexpr int kInvSlots = kInvCols * kInvRows; // 64»`; `GIGA_ROW_BYTES(giga::game::Inventory, 384)` + равенство `sizeof(Inventory) == sizeof(ItemSlot) * kInvSlots` | **ПРАВДА** |
 | свет (корневой, CANON S11) | 131072 | `src/render/gpu_light_grid.h:35 «static constexpr uint32_t kRootLights = 131072;»` | **ПРАВДА** |
 | пропы (корневой) | 2^17 = 131072 | `src/render/prop_pass.h:46 «static constexpr uint32_t kRootPropInstances = 1u << 17; // 131072»` | **ПРАВДА** |
@@ -444,7 +444,7 @@ GPU-мира в этом файле нет.
 | пул 2^20, SoA по колонкам | `kNpcPoolSize@src/game/npc_pool.h`; `NpcPool@src/game/npc_pool.h` | **ПРАВДА** |
 | хэндл = id + поколение, «нет элемента» — НЕ −1 | `kNpcGenBits@src/game/npc_pool.h`, `kNpcGenMask@src/game/npc_pool.h`, `kInvalidNpc@src/game/npc_pool.h` | **ПРАВДА** |
 | имя — ИНЛАЙН, без heap-строк | `kNameLen@src/game/npc_pool.h` | **ПРАВДА** |
-| резервный пласт непуст, и это держит компилятор | `src/game/npc_pool.h:65 «static_assert(kNpcActiveTarget < kNpcPoolSize,»` | **ПРАВДА** — образец: цель объявлена, и прибор не даёт ей стать заявкой, которую код не проверяет |
+| резервный пласт непуст, и это держит компилятор | `src/game/npc_pool.h:66 «static_assert(kNpcActiveTarget < kNpcPoolSize,»` | **ПРАВДА** — образец: цель объявлена, и прибор не даёт ей стать заявкой, которую код не проверяет |
 | холодный ход — O(n) колоночный sweep + O(budget) миграция кольцевым курсором | `macro_sim@src/game/macro_sim.h`, `src/game/macro_sim.cpp` | **ПРАВДА**; детерминизм через stateless hash(id, tick, salt) |
 | потребности — КОЛОНКОЙ пула, а не ECS-компонентой | `src/game/needs.h`, `src/game/needs.cpp` | **ПРАВДА** |
 | игрок = запись пула + камера отдельно | ◻ **ПЕРЕПИСЬ НЕ СНЯТА** — шов «запись ↔ воплощение ↔ камера» в этом файле не разобран; CANON S7 требует, адрес не проверен |
@@ -896,12 +896,19 @@ S12.3». **Решение владельца 2026-10-01: склейка есть
 ДЕЯНИЯ ПО ПРИБЫТИИ:** агент доходит до комнаты с едой и ничего не берёт, потому
 что действия на месте в дереве нет. Это и есть следующее звено.
 
+## VIII.3а — АНКЕТА ЗАПИСИ (лист `RpgStats`)
+
+| что | адрес | статус |
+|---|---|---|
+| лист анкеты — LIVE-колонка пула у КАЖДОЙ записи, уровень — его поле (колонки уровня нет) | `rpg@src/game/npc_pool.h`, `RpgStats@src/game/rpg.h`; провод строки — `kRpgRowWire@src/game/npc_pool.cpp` (11 Б, сейв v30) | **ПРАВДА** (2026-11-30, шаг 1 эстафеты). Гейт — круг `save_rows`/`load_rows` в `tests/suite_saveload.inl` по каждому полю листа |
+| лист рождается, воплощается и возвращается ОДНОЙ дверью; вселение оставляет телу его лист | рождение — `seed_floor_from_spec@src/game/population.h` пишет только уровень; компонент кладёт лишь `embody_as_player@src/game/embody.h` (свежим роллом `random_rpg@src/game/rpg.h`); `transfer_player_progression@src/game/combat.h` копирует лист | **РАСХОЖДЕНИЕ** — шаги 2–5 эстафеты (NEXT_SESSION): рождение листом, `embody` кладёт лист строки, `fold_back` сливает, вселение не копирует, F5/F9 через колонку |
+
 ## VIII.4 — ПОТРЕБНОСТИ
 
 | что | адрес | статус |
 |---|---|---|
 | три резерва + два давления + две очереди + два банка | `Needs@src/game/npc_pool.h` | **ПРАВДА** |
-| хранятся КОЛОНКОЙ пула, не компонентой ECS | `src/game/npc_pool.h:575 «    Needs&         needs(NpcId id)     { return needs_[id]; }»` | **ПРАВДА** |
+| хранятся КОЛОНКОЙ пула, не компонентой ECS | `src/game/npc_pool.h:584 «    Needs&         needs(NpcId id)     { return needs_[id]; }»` | **ПРАВДА** |
 | размер прибит | `static_assert(sizeof(Needs) == 40` в `src/game/npc_pool.h` | **ПРАВДА** |
 | тикает один проход, без аллокаций, без ветки «игрок» | `needs_step@src/game/needs.h`; род определяется компонентой `CameraTag`, а не флагом | **ПРАВДА** (CANON S7) |
 | провод сейва выведен, паддинг не едет | `kNeedsWire@src/game/save.h` | **ПРАВДА** |

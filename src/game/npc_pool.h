@@ -45,6 +45,7 @@
 #include <vector>
 
 #include "game/inventory.h"
+#include "game/rpg.h"              // RpgStats — анкета записи, LIVE-колонка rpg_
 #include "game/floor_registry.h"   // kMinFloor / kFloorSlots for bucket_slot()
 
 namespace giga::game {
@@ -257,12 +258,14 @@ enum NpcSex : std::uint8_t { SexUnset = 0, SexMale = 1, SexFemale = 2 };
 //            they keep the old "sized once at init(), never resized" contract and a
 //            reference into them is stable for the pool's whole life. 434 B/row =
 //            434.0 MiB (306 before the v14 slot widening — the +128 is all inv_).
-//   LIVE   — age_, sex_, level_, gen_. The first three are written for every
+//   LIVE   — age_, sex_, rpg_, gen_. The first three are written for every
 //            seeded record by seed_floor_from_spec; gen_ is written by kill(). All
-//            track count_ and are grown inside spawn(). 5 B/row: the demo stack's
-//            1,930 records need 9.65 KB of rows and allocate 20.0 KiB (5 B x the
-//            kNpcLazyChunk floor of 4096) instead of 5.0 MiB. They reach 4.53 MiB at
-//            the 950k target.
+//            track count_ and are grown inside spawn(). 16 B/row: the demo stack's
+//            1,930 records need 30.9 KB of rows and allocate 64.0 KiB (16 B x the
+//            kNpcLazyChunk floor of 4096) instead of 16.0 MiB. They reach 14.5 MiB
+//            at the 950k target.
+//            5 -> 16 Б/строка на 2026-11-30: байт колонки level_ стал листом
+//            анкеты `rpg_` (12 Б, уровень — его поле) — анкета у КАЖДОЙ записи.
 //            ТРИ правки в одном числе, все сверены с grow_live_columns(): было
 //            написано 13 Б и перечислено ЧЕТЫРЕ колонки плюс gen_, а колонка
 //            role_ (1 Б) в списке не значилась вообще — то есть истинная ширина
@@ -278,7 +281,7 @@ enum NpcSex : std::uint8_t { SexUnset = 0, SexMale = 1, SexFemale = 2 };
 //            resizes afterwards.
 //
 // New resident footprint after init(): 434.0 MiB (was 485.0 before the demand split,
-// 306.0 before v14 widened the inventory slot), and the demo stack adds 20.0 KiB of
+// 306.0 before v14 widened the inventory slot), and the demo stack adds 64.0 KiB of
 // LIVE columns rather than 5.0 MiB. resident_bytes() reports the live figure so
 // this is checkable at runtime, not only on paper. 384 of the resident 434 B/row is
 // inv_, which stays EAGER because loot / containers / vendor / needs all read it —
@@ -558,7 +561,13 @@ public:
     std::uint8_t&  age(NpcId id)     { return age_[id]; }      // years, 1..100
     std::uint8_t&  sex(NpcId id)     { return sex_[id]; }      // NpcSex code
     std::uint16_t& height_mm(NpcId id) { return heightMm_[id]; } // stature, mm
-    std::uint8_t&  level(NpcId id)   { return level_[id]; }
+    // АНКЕТА ЗАПИСИ (2026-11-30, NEXT_SESSION «анкета у каждой записи»,
+    // онлайн/оффлайн A-Life): лист `RpgStats` — правда СТРОКИ, у каждой
+    // записи, не только у игрока; уровень — поле листа, отдельной колонки
+    // уровня больше нет. Тело несёт копию (шаг 3 эстафеты), сейв — эта колонка.
+    RpgStats&       rpg(NpcId id)       { return rpg_[id]; }
+    const RpgStats& rpg(NpcId id) const { return rpg_[id]; }
+    std::uint8_t&  level(NpcId id)   { return rpg_[id].level; }
     // Здесь стоял аксессор `role()` поведенческого архетипа. Снесён 2026-11-08
     // вместе с системой ролей (решение владельца: пять архетипов с 60 числами в
     // C++ при законе «вся политика в данных»; мандата в CANON.md не было).
@@ -624,7 +633,7 @@ private:
     std::vector<std::uint8_t>  age_;    // LIVE — years, 1..100
     std::vector<std::uint8_t>  sex_;    // LIVE — NpcSex code (0 = unset)
     std::vector<std::uint16_t> heightMm_; // stature in mm; drives embodied AABB
-    std::vector<std::uint8_t>  level_;  // LIVE
+    std::vector<RpgStats>      rpg_;    // LIVE — анкета записи, 12 Б (бывший level_ 1 Б)
     // Здесь стояла колонка `role_` (LIVE, 1 Б/строка = 1 МиБ при 2^20) — ролевой
     // архетип. Снесена 2026-11-08 вместе с [role.h]: LIVE 6 -> 5 Б/строка, строка
     // сейва 377 -> 376 Б.

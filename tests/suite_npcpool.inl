@@ -174,7 +174,9 @@ static void test_npcpool_all() {
         CHECK(std::strcmp(pool.name(ids[0]).data(), "Ivan") == 0);
         CHECK(std::strcmp(pool.surname(ids[0]).data(), "Petrov") == 0);
         CHECK(pool.name(ids[1])[0] == '\0');
-        CHECK(pool.level(ids[0]) == 7 && pool.level(ids[1]) == 0);
+        // Нетронутая строка — чистый лист анкеты: уровень 1 (2026-11-30,
+        // байт level_ стал листом `rpg_`; уровня 0 у листа не бывает).
+        CHECK(pool.level(ids[0]) == 7 && pool.level(ids[1]) == 1);
         // Пятая колонка этого списка — блок перков — снесена 2026-10-12
         // ([npc_pool.h]); её запись и сверка ушли вместе с ней.
     }
@@ -265,7 +267,8 @@ static void test_npcpool_all() {
         const NpcId id = pool.spawn();
         const std::size_t afterSpawn = pool.resident_bytes();
         CHECK(afterSpawn - afterInit >= 16u * 1024u);
-        CHECK(afterSpawn - afterInit < 32u * 1024u); // 20,480 B = 5 B x 4096
+        // 5 -> 16 Б/строка 2026-11-30: байт level_ стал листом анкеты rpg_ 12 Б.
+        CHECK(afterSpawn - afterInit < 80u * 1024u); // 65,536 B = 16 B x 4096
 
         // rel_ is the widest column in the table — 128 B/row, 128.0 MiB at capacity —
         // and it holds nothing at all until someone calls relations(). This is the
@@ -548,6 +551,10 @@ static void test_npcpool_all() {
         pool.age(a) = 61;
         pool.sex(a) = SexFemale;
         pool.level(a) = 12;
+        pool.rpg(a).xp = 5000;
+        pool.rpg(a).psi = 3;
+        pool.rpg(a).attrPoints = 4;
+        pool.rpg(a).attr[2] = 9;
         pool.set_name(a, "Ivan", "Petrov");
         pool.set_design(a, true);
         pool.set_player(a, true);
@@ -594,7 +601,11 @@ static void test_npcpool_all() {
         // LIVE columns.
         CHECK(pool.age(reborn) == 0);
         CHECK(pool.sex(reborn) == SexUnset);
-        CHECK(pool.level(reborn) == 0);
+        // Лист анкеты — чистый целиком (NSDMI): уровень 1, пси 100, ни опыта,
+        // ни очков, ни атрибутов покойного.
+        CHECK(pool.level(reborn) == 1);
+        CHECK(pool.rpg(reborn).xp == 0u && pool.rpg(reborn).psi == 100u);
+        CHECK(pool.rpg(reborn).attrPoints == 0u && pool.rpg(reborn).attr[2] == 0u);
         // Две проверки блока перков (слот 0 и слот 7) умерли вместе с колонкой
         // 2026-10-12 ([npc_pool.h]); на их место встала ОДНА по role_, и она
         // умерла вместе со СВОЕЙ колонкой 2026-11-08 (система ролей снесена

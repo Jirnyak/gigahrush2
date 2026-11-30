@@ -263,7 +263,11 @@ inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 // `kCombatSaveWire` 45 -> 51, `kSaveFixedWire` 626 -> 632), и приложение реально
 // снимает/восстанавливает окна `Acting` на F5/F9. Старые v28-сейвы отвергаются
 // честным `BadVersion`.
-inline constexpr std::uint32_t kSaveVersion = 29u;
+// v30 (2026-11-30, анкета у каждой записи): строка пула несёт лист `RpgStats`
+// вместо байта уровня — `kPoolRowWire` 376 -> 386 ([npc_pool.cpp]). Длина блоба
+// пула вне фикса, поэтому старый файл отвалился бы по размеру пула — версия
+// говорит «сейв от старой сборки» прямо. Сейвы не щадим.
+inline constexpr std::uint32_t kSaveVersion = 30u;
 
 // ---------------------------------------------------------------------------
 // The silent failure mode this format is built around
@@ -468,10 +472,10 @@ static_assert(kSaveFixedWire == 632,
 // that accumulates 65k persistent bodies has a different problem than its save.
 inline constexpr std::uint32_t kMaxFloorRecords = 65536u;
 // Ceilings for the v6 blobs, again before the CRC has vouched: the pool's honest
-// worst case is 2^20 rows x 377 B wire (425 with names, [npc_pool.cpp]
+// worst case is 2^20 rows x 386 B wire (434 with names, [npc_pool.cpp]
 // kPoolRowWire — v14's 5 B slots put it there, v24 took the 8 B perk block back
-// out) ≈ 446 MB; macro state is a fraction of that. 512 MB still clears it, with
-// ~15% headroom (было ~13% при 433-байтовой строке; до v14 — ~34%).
+// out, v30 widened the level byte into the 11 B sheet) ≈ 455 MB; macro state is
+// a fraction of that. 512 MiB still clears it, with ~15% headroom.
 inline constexpr std::uint32_t kMaxPoolBytes = 512u * 1024u * 1024u;
 inline constexpr std::uint32_t kMaxMacroBytes = 64u * 1024u * 1024u;
 // The faction matrix rides fixed-size: 36 signed bytes ([faction_relations.h]).

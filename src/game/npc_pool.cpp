@@ -76,7 +76,7 @@ void NpcPool::init() {
     // СНЕСЁН 2026-10-12 — надгробие в шапке [npc_pool.h].)
     drop_column(age_);
     drop_column(sex_);
-    drop_column(level_);
+    drop_column(rpg_);
     drop_column(name_);
     drop_column(surname_);
     drop_column(rel_);
@@ -110,7 +110,7 @@ void NpcPool::init() {
 void NpcPool::grow_live_columns(std::uint32_t rows) {
     grow_column(age_, rows);
     grow_column(sex_, rows);
-    grow_column(level_, rows);
+    grow_column(rpg_, rows);
     grow_column(gen_, rows);
     // A DEMAND column joins the per-spawn growth set once something has materialized
     // it. That is what keeps relations() / set_name() from resizing after their first
@@ -229,7 +229,9 @@ void NpcPool::reset_row(NpcId id) {
     // a crash and this is the cheapest place to be sure.
     if (id < age_.size()) age_[id] = 0;
     if (id < sex_.size()) sex_[id] = SexUnset;
-    if (id < level_.size()) level_[id] = 0;
+    // Чистый лист — уровень 1, пси 100 (NSDMI): тот же, что даёт рост колонки,
+    // так что хвостовая и переработанная строки читаются одинаково.
+    if (id < rpg_.size()) rpg_[id] = RpgStats{};
     // Строка обнуления блока перков ушла вместе с колонкой (2026-10-12), строка
     // обнуления role_ — вместе с системой ролей (2026-11-08): нечего воскрешать
     // в новорождённом, когда столбца нет.
@@ -392,7 +394,7 @@ std::size_t NpcPool::resident_bytes() const {
            column_bytes(maxHp_) + column_bytes(floor_) + column_bytes(cx_) +
            column_bytes(cy_) + column_bytes(cz_) + column_bytes(heightMm_) +
            column_bytes(inv_) + column_bytes(needs_) + column_bytes(age_) +
-           column_bytes(sex_) + column_bytes(level_) +
+           column_bytes(sex_) + column_bytes(rpg_) +
            column_bytes(name_) + column_bytes(surname_) + column_bytes(rel_) +
            column_bytes(gen_) + column_bytes(nextFree_);
 }
@@ -450,8 +452,8 @@ struct ByteReader {
     }
 };
 
-// Fixed per-row wire width: 19 B of demographic columns (flags 1 + faction 2 +
-// hp/maxHp/floor 6 + cell 3 + height 2 + age/sex/level 3 + gen 2)
+// Fixed per-row wire width: 29 B of demographic columns (flags 1 + faction 2 +
+// hp/maxHp/floor 6 + cell 3 + height 2 + age/sex 2 + rpg 11 + gen 2)
 // + 37 B needs (v11: +hpBank, [save.h]) + 320 B inventory (v14: u16 count makes
 // the slot 5 B on the wire); names add 2 x kNameLen when present.
 //
@@ -464,7 +466,13 @@ struct ByteReader {
 // 20 -> 19 и 377 -> 376 (424 с именами) на 2026-11-08: ушёл байт колонки role_
 // вместе со СНЕСЁННОЙ системой ролей ([npc_pool.h] надгробие). То же правило о
 // слагаемых: подвинуто и число, и его разложение.
-inline constexpr std::size_t kPoolRowWire = 19 + 37 + 320;
+//
+// 19 -> 29 и 376 -> 386 (434 с именами) на 2026-11-30: байт уровня стал листом
+// анкеты — xp 4 + psi 2 + level 1 + attrPoints 1 + attr 3 = 11 Б; `pad_` на
+// провод не ездит (правило визиторов [save.cpp]). Сейв v30.
+inline constexpr std::size_t kRpgRowWire = 4 + 2 + 1 + 1 + kAttrCount;
+static_assert(kRpgRowWire == 11);
+inline constexpr std::size_t kPoolRowWire = (18 + kRpgRowWire) + 37 + 320;
 inline constexpr std::size_t kPoolHeadWire = 4 + 4 + 1 + 1;
 
 } // namespace
@@ -492,7 +500,12 @@ void NpcPool::save_rows(std::vector<std::uint8_t>& out) const {
         put_u16(out, heightMm_[id]);
         put_u8(out, id < age_.size() ? age_[id] : 0);
         put_u8(out, id < sex_.size() ? sex_[id] : SexUnset);
-        put_u8(out, id < level_.size() ? level_[id] : 0);
+        const RpgStats rs = id < rpg_.size() ? rpg_[id] : RpgStats{};
+        put_u32(out, rs.xp);
+        put_u16(out, rs.psi);
+        put_u8(out, rs.level);
+        put_u8(out, rs.attrPoints);
+        for (std::size_t a = 0; a < kAttrCount; ++a) put_u8(out, rs.attr[a]);
         // Байт колонки role_ ездил здесь до 2026-11-08 («роль есть writable
         // OVERRIDE, перевывод из хеша отменил бы сюжетные события»). Система
         // ролей снесена целиком, формат сузился ровно на этот байт.
@@ -563,7 +576,12 @@ bool NpcPool::load_rows(const std::uint8_t* bytes, std::size_t n) {
         heightMm_[id] = r.u16();
         age_[id] = r.u8();
         sex_[id] = r.u8();
-        level_[id] = r.u8();
+        RpgStats& rs = rpg_[id];
+        rs.xp = r.u32();
+        rs.psi = r.u16();
+        rs.level = r.u8();
+        rs.attrPoints = r.u8();
+        for (std::size_t a = 0; a < kAttrCount; ++a) rs.attr[a] = r.u8();
         gen_[id] = r.u16();
         Needs& nd = needs_[id];
         nd.food = r.f32();
