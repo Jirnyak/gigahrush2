@@ -57,7 +57,6 @@
 #include "game/equip.h"       // Equipped — the player's recorded decisions
 #include "game/inventory.h"   // Inventory
 #include "game/npc_pool.h"    // Needs
-#include "game/rpg.h"         // RpgStats
 #include "game/craft.h"       // CraftingState, kCraftingWire, craft_write/read
 #include "game/economy.h"     // RunLedger — кошелёк и пройденная глубина
 #include "game/combat.h"      // PlayerRanged (SAVMAG v8); Corpse (v15 records)
@@ -267,7 +266,11 @@ inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 // вместо байта уровня — `kPoolRowWire` 376 -> 386 ([npc_pool.cpp]). Длина блоба
 // пула вне фикса, поэтому старый файл отвалился бы по размеру пула — версия
 // говорит «сейв от старой сборки» прямо. Сейвы не щадим.
-inline constexpr std::uint32_t kSaveVersion = 30u;
+// v31 (2026-11-30, анкета шаг 5): лист носителя камеры больше не едет
+// отдельным полем снимка — `kRpgWire` (12 Б) снят, `kSaveFixedWire` 632 -> 620.
+// Листы ВСЕХ тел едут строками пула: F5 зовёт `sheets_to_rows` ([embody.h])
+// перед `save_rows`, F9 воплощает тела из строк обычным `embody`.
+inline constexpr std::uint32_t kSaveVersion = 31u;
 
 // ---------------------------------------------------------------------------
 // The silent failure mode this format is built around
@@ -403,10 +406,8 @@ inline constexpr std::size_t kNeedsWire = 37;        // 9 floats + seeded (v11: 
 inline constexpr std::size_t kInventoryWire = static_cast<std::size_t>(kInvSlots) * 5;
 inline constexpr std::size_t kPlayerWire =
     kNeedsWire + kInventoryWire + 4 + 4 + 4 + 3 + 4;  // +4: Equipped cells (v13)
-// Version 7: RpgStats wire — field-by-field LE, NOT sizeof (pad_ is written so the
-// footprint stays 12 and matches the POD layout without host padding surprises).
-inline constexpr std::size_t kRpgWire = 4 + 2 + 1 + 1 + 3 + 1;  // 12
-static_assert(kRpgWire == 12);
+// `kRpgWire` (лист носителя камеры, 12 Б, v7) снят в v31: лист едет строкой
+// пула (`kRpgRowWire`, [npc_pool.cpp]) у каждой записи, второй дороги нет.
 // kCraftingWire (89) is defined in craft.h next to craft_write/craft_read.
 // v26: `kQuestLogWire` жил в quest.h и стоил 19 строк x 14 Б + 8 + 5 x 4 = 294 Б;
 // снесён вместе с файлом.
@@ -452,7 +453,7 @@ inline constexpr std::size_t kCorpseRecWire = 2 + 36 + 2 + 64 * 5;    // 360
 // контактная пара) + 1 (флаг сферы) = 51.
 inline constexpr std::size_t kDebrisRecWire = 2 + 36 + 12 + 1;        // 51
 inline constexpr std::size_t kSaveFixedWire =
-    kLedgerWire + kPlayerWire + kRpgWire + kCraftingWire +
+    kLedgerWire + kPlayerWire + kCraftingWire +
     kCombatSaveWire + kStatusWire + kSamosborWire + kFastTravelWire;
 // Слагаемые НАЗВАНЫ ЧИСЛАМИ, потому что эту сумму пересчитывали руками и
 // ошиблись бы молча: 13 (кошелёк) + 376 (игрок: 37 нужд + 320 сумки + 19) + 12
@@ -461,7 +462,8 @@ inline constexpr std::size_t kSaveFixedWire =
 // v28 (S22): бой 29 -> 45. Минус 8 из руки (два таймера × две руки), плюс 24 —
 // снимок занятости (три окна по 8 Б). Итого 610 + 16 = 626.
 // v29 (S22): `kActingWire` 24 -> 30 (+2 B item × 3 слота), 626 -> 632.
-static_assert(kSaveFixedWire == 632,
+// v31 (анкета шаг 5): лист (12) уехал в строку пула, 632 -> 620.
+static_assert(kSaveFixedWire == 620,
               "kSaveFixedWire поехал — сверь слагаемые выше и бампни "
               "kSaveVersion в той же правке");
 
@@ -776,10 +778,8 @@ struct SaveState {
     RunLedger ledger{};
     // v26: `ContractBook book` снесена вместе с системой контрактов.
     PlayerSnapshot player{};
-    // Version 7: character sheet. Lives on the player entity at runtime
-    // ([rpg.h]); captured into the run on F5 and stamped back on F9. Default is
-    // a zeroed POD — main seeds a real sheet via fresh_rpg / embody.
-    RpgStats rpg{};
+    // v31: поле `RpgStats rpg` (лист носителя камеры, v7) снесено — лист
+    // едет строкой пула у каждой записи ([embody.h] `sheets_to_rows`).
     // Version 7: crafting bank + known-recipe bits + tier ([craft.h]). Run state
     // beside the ledger in main; craft_write/craft_read own the 93-byte codec.
     CraftingState craft{};

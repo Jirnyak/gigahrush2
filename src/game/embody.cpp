@@ -163,6 +163,15 @@ Entity embody_as_player(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     return e;
 }
 
+void sheets_to_rows(const Registry& reg, NpcPool& pool) {
+    auto view = reg.view<const NpcRef, const RpgStats>();
+    for (auto e : view) {
+        const NpcRef& ref = view.get<const NpcRef>(e);
+        if (!npc_ref_current(pool, ref)) continue;
+        pool.rpg(ref.id) = view.get<const RpgStats>(e);
+    }
+}
+
 SheetCensus sheet_census(const Registry& reg, const NpcPool& pool, LayerId layer) {
     SheetCensus out;
     auto view = reg.view<const NpcRef, const RpgStats, const Transform>();

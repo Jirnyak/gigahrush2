@@ -514,6 +514,61 @@ static void test_rpg_one_door_of_embodiment() {
                  resumed ? "продолжает" : "С НУЛЯ");
 }
 
+// ---- Шаг 5 анкеты: ЛИСТ ЕДЕТ В СЕЙВ СТРОКОЙ ПУЛА ---------------------------
+//
+// Судится путём F5/F9 без приложения: тело стоит, лист вырос (опыт, уровень,
+// очко); `sheets_to_rows` кладёт живые листы в строки, `save_rows` →
+// `load_rows` в новый пул, воплощение из него — лист тот же. Тело при этом
+// не свёрнуто (F5 мир не останавливает). Второго пути листа в сейве нет: поле
+// `rpg` снимка снесено (v31), поэтому без `sheets_to_rows` нажитое пропало бы.
+static void test_rpg_sheet_rides_the_row_save() {
+    NpcPool pool;
+    pool.init();
+    Registry reg;
+    const NpcId cand =
+        seed_floor_from_spec(pool, 0, floor_spec(FloorKind::Padic), 91u);
+    CHECK(cand != kInvalidNpc);
+    if (cand == kInvalidNpc) return;
+    const Entity p = embody_as_player(reg, pool, cand, 0);
+    const Entity npc = embody(reg, pool, cand == 0 ? 1u : 0u, 0);
+    CHECK(reg.valid(p) && reg.valid(npc));
+    if (!reg.valid(p) || !reg.valid(npc)) return;
+    const NpcId npcId = reg.get<NpcRef>(npc).id;
+
+    // Оба тела нажили своё, пока стоят: у игрока — уровни, у жителя — опыт.
+    award_xp(reg.get<RpgStats>(p), 5000u);
+    award_xp(reg.get<RpgStats>(npc), 40u);
+    const RpgStats liveP = reg.get<RpgStats>(p);
+    const RpgStats liveN = reg.get<RpgStats>(npc);
+    const unsigned rowLvBefore = pool.rpg(cand).level;
+    CHECK(liveP.level > rowLvBefore);
+    CHECK(liveN.xp != pool.rpg(npcId).xp);
+
+    sheets_to_rows(reg, pool);  // F5, прямо перед save_rows
+    std::vector<std::uint8_t> blob;
+    pool.save_rows(blob);
+    CHECK(reg.valid(p) && reg.valid(npc));  // F5 тел не сворачивает
+
+    NpcPool back;
+    back.init();
+    CHECK(back.load_rows(blob.data(), blob.size()));
+    Registry reg2;
+    const Entity p2 = embody_as_player(reg2, back, cand, 0);
+    const Entity n2 = embody(reg2, back, npcId, 0);
+    const bool okP = reg2.valid(p2) &&
+        std::memcmp(&reg2.get<RpgStats>(p2), &liveP, sizeof(RpgStats)) == 0;
+    const bool okN = reg2.valid(n2) &&
+        std::memcmp(&reg2.get<RpgStats>(n2), &liveN, sizeof(RpgStats)) == 0;
+    CHECK(okP);
+    CHECK(okN);
+    std::fprintf(stderr,
+                 "[rpg] сейв строкой: игрок ур. %u (строка была %u) — после F9 %s; "
+                 "житель опыт %u — после F9 %s\n",
+                 static_cast<unsigned>(liveP.level), rowLvBefore,
+                 okP ? "тот же" : "ПОТЕРЯН", static_cast<unsigned>(liveN.xp),
+                 okN ? "тот же" : "ПОТЕРЯН");
+}
+
 // ---- Integration: XP actually lands on a real kill -------------------------
 //
 // Everything above tests the formulas in isolation. This tests the WIRING, which
@@ -1037,6 +1092,7 @@ static void test_rpg_all() {
     test_rpg_random_build();
     test_rpg_born_with_the_row();
     test_rpg_one_door_of_embodiment();
+    test_rpg_sheet_rides_the_row_save();
     test_rpg_kill_awards_xp();
     test_rpg_combat_wire();
     test_rpg_possess_transfer();

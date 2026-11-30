@@ -3796,14 +3796,9 @@ int main(int argc, char** argv) {
             wrap_macro(static_cast<int>(sp.y / kCellSize)));
         runState.player.cz = static_cast<std::uint8_t>(
             wrap_macro(static_cast<int>(sp.z / kCellSize)));
-        // Version 7: character sheet + crafting bank. Prefer the live entity
-        // component; fall back to the death-surviving carried snapshot so a
-        // mid-death F5 still banks progression. [save.h] SAVRPG
-        // Без тела (ран окончен) листа нет — пустой бланк.
-        if (const game::RpgStats* rs = reg.try_get<game::RpgStats>(player))
-            runState.rpg = *rs;
-        else
-            runState.rpg = game::RpgStats{};
+        // Version 7: crafting bank. Лист носителя камеры отдельно не едет
+        // (v31): он, как у каждого тела, ложится в строку пула ниже
+        // (`sheets_to_rows` перед `save_rows`).
         runState.craft = crafting;
         // Version 8 / SAVMAG: chambered mag + kill tally. Lazy-attach stays
         // lazy — only mark hasRanged when the body actually carries the
@@ -3837,6 +3832,9 @@ int main(int argc, char** argv) {
         // сущности одним снимком под ключом модуля), не в run.sav.
         // v6: the macro world travels whole — pool table, macro clock, faction
         // matrix. The society you come back to is the one you left. [save.h]
+        // Живые листы ВСЕХ тел — в строки, прямо перед снимком пула (шаг 5
+        // анкеты): на диске строка несёт нажитое, F9 воплотит его `embody`.
+        game::sheets_to_rows(reg, pool);
         pool.save_rows(runState.poolBlob);
         macroSim.save_state(runState.macroBlob);
         runState.factions = factionRel;
@@ -4532,8 +4530,8 @@ int main(int argc, char** argv) {
             reg.emplace_or_replace<game::Equipped>(player, runState.player.eq);
             game::sync_armour(reg, pool, player);
         }
-        if (reg.valid(player))
-            reg.emplace_or_replace<game::RpgStats>(player, runState.rpg);
+        // Лист игрока штамповать нечем и незачем (v31): `embody_as_player`
+        // уже положил его из загруженной строки, как любому телу.
         crafting = runState.craft;
         kills = runState.kills;
         if (reg.valid(player)) {

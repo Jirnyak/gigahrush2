@@ -44,8 +44,8 @@
 #include "game/macro_sim.h"
 #include "game/npc_pool.h"
 #include "game/save.h"
-#include "game/craft.h"   // craft_init, craft_learn (SAVRPG pin)
-#include "game/rpg.h"     // fresh_rpg, RpgStats (SAVRPG pin)
+#include "game/craft.h"   // craft_init, craft_learn (craft pin)
+#include "game/rpg.h"     // max_hp — здоровье строки по листу
 #include "game/combat.h"  // PlayerRanged (SAVMAG pin)
 #include "sim/physics.h"
 #include "world/destruct.h"     // materialize_sub_page, set_sub_material, kSubMaterialName
@@ -139,15 +139,9 @@ SaveState busy_run() {
     st.player.cy = 91;
     st.player.cz = 1;
 
-    // Version 7 / SAVRPG: a non-default sheet and a mutated craft bank so a
-    // dropped field cannot hide behind fresh_rpg(1) / craft_init defaults.
-    st.rpg = fresh_rpg(10);
-    st.rpg.xp = 12345u;
-    st.rpg.psi = 77u;
-    st.rpg.attrPoints = 3u;
-    st.rpg.attr[0] = 20u;  // STR
-    st.rpg.attr[1] = 15u;  // AGI
-    st.rpg.attr[2] = 8u;   // INT
+    // Version 7: a mutated craft bank so a dropped field cannot hide behind
+    // craft_init defaults. (Лист снимка снят в v31 — он едет строкой пула,
+    // гейт — test_rpg_sheet_rides_the_row_save в suite_rpg.inl.)
     craft_init(st.craft);
     st.craft.mat[0] = 111u;
     st.craft.mat[3] = 222u;
@@ -257,14 +251,7 @@ void same_run(const SaveState& a, const SaveState& b) {
     CHECK(a.player.cy == b.player.cy);
     CHECK(a.player.cz == b.player.cz);
 
-    // Version 7 / SAVRPG: sheet + craft bank.
-    CHECK(a.rpg.xp == b.rpg.xp);
-    CHECK(a.rpg.psi == b.rpg.psi);
-    CHECK(a.rpg.level == b.rpg.level);
-    CHECK(a.rpg.attrPoints == b.rpg.attrPoints);
-    CHECK(a.rpg.attr[0] == b.rpg.attr[0]);
-    CHECK(a.rpg.attr[1] == b.rpg.attr[1]);
-    CHECK(a.rpg.attr[2] == b.rpg.attr[2]);
+    // Version 7: craft bank (лист — строкой пула с v31).
     CHECK(a.craft.tier == b.craft.tier);
     for (std::size_t w = 0; w < kCraftKnownWords; ++w)
         CHECK(a.craft.known[w] == b.craft.known[w]);
@@ -364,7 +351,6 @@ void wire_layout() {
     // than carried forward, because a comment that disagrees with the assert beside it
     // teaches the next reader to trust the wrong one.
     static_assert(kSaveHeaderWire == 64);
-    static_assert(kRpgWire == 12);
     static_assert(kCraftingWire == 89);
     static_assert(kRangedWire == 16);  // v28: таймеры рук ушли в снимок окон
     static_assert(kActingWire == 30);  // три слота по 10 Б (S22 + item v29)
@@ -374,19 +360,19 @@ void wire_layout() {
     static_assert(kFastTravelWire == 32);
     // 927 repeats v10's total by coincidence, not compatibility: v10 had nine
     // craft axes and no hpBank, v12 has eight and hpBank. See [save.cpp].
-    static_assert(kSaveFixedWire == 632);  // v29: +6 item u16 в ActingSnap
+    static_assert(kSaveFixedWire == 620);  // v31: −12, лист уехал в строку пула
     static_assert(kFactionWire == 36);
     // v20: инлайновые счётчики трупов/обломков ушли в floor-файл; v25 ужал
     // леджер на 20 Б (кошелёк+глубина вместо скоровой витрины пада); v26 снял
     // три секции целиком.
-    static_assert(save_bytes_for() == 732); // v29
-    static_assert(save_bytes_for(100, 50) == 732 + 150);
+    static_assert(save_bytes_for() == 720); // v31: лист в строке пула
+    static_assert(save_bytes_for(100, 50) == 720 + 150);
     // v27: летопись — третье слагаемое. 25 Б на факт, и это НЕ sizeof(Fact)
     // (32): связь и паддинг на провод не едут, то есть ширина строки и ширина
     // записи здесь РАЗНЫЕ числа, и путать их нельзя.
     static_assert(kFactWire == 25);
     static_assert(kFactWire != sizeof(Fact));
-    static_assert(save_bytes_for(0, 0, 3) == 732 + 75);
+    static_assert(save_bytes_for(0, 0, 3) == 720 + 75);
 
     std::vector<std::uint8_t> bytes;
     SaveState empty;
@@ -401,9 +387,10 @@ void wire_layout() {
     // (+64); v16 +289 bank; v19 bank ring cut (-244) = 1148; v20 entity
     // sections left for the floor files (-8) = 1140; v26 -418 (книга, квест-лог,
     // банк) = 710; v27 +75 (три факта летописи × 25) = 785; v28 +16
-    // (занятость 24 − таймеры рук 8) = 801; v29 +6 (item в ActWindowSnap) = 807.
+    // (занятость 24 − таймеры рук 8) = 801; v29 +6 (item в ActWindowSnap) = 807;
+    // v31 −12 (лист уехал в строку пула) = 795.
     CHECK(bytes.size() == save_bytes_for(0, 0, st.facts.size()));
-    CHECK(bytes.size() == 807u);
+    CHECK(bytes.size() == 795u);
 
     // The magic is readable in a hex dump: 'G' 'H' '2' 'S'.
     CHECK(bytes[0] == 'G');

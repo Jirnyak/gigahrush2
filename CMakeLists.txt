@@ -2990,7 +2990,11 @@ if(GIGA_BUILD_TESTS)
         #   по листу, у нас РПГ-система»): test_rpg_born_with_the_row +2 —
         #   здоровье каждой строки посева = max_hp(лист), ветеран крепче 100.
         #   Мутация «литерал 100» — красная (по листу 1 из 10).
-        PASS_REGULAR_EXPRESSION "game_test: 251926 checks, 0 failures")
+        # 251926 -> 251899 (-27, 2026-11-30, анкета шаг 5 — сейв v31, лист
+        #   едет строкой пула): same_run −7 проверок поля `rpg` снимка × 5
+        #   вызовов = −35; test_rpg_sheet_rides_the_row_save +8. Мутация
+        #   «sheets_to_rows пустой» — красная (после F9 ПОТЕРЯН).
+        PASS_REGULAR_EXPRESSION "game_test: 251899 checks, 0 failures")
 
     # Opaque-box E2E scenario suite (форк ce066615, переавторено под наши
     # сигнатуры).

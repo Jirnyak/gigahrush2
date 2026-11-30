@@ -16,7 +16,6 @@
 #include "game/mob_table.h"   // kMobNames, kMobKindCount
 #include "game/room.h"        // FloorRooms — репутация комнат в снимке (S13.6)
 #include "game/craft.h"       // craft_write, craft_read, kCraftingWire
-#include "game/rpg.h"         // RpgStats (visit_rpg)
 #include "game/combat.h"      // PlayerRanged (visit_ranged / SAVMAG); Corpse (v15)
 #include "game/door.h"        // DoorRef — ссылка кнопки в записи пропа (v20/F)
 #include "game/loot.h"        // Pickup, spawn_pickup — лут на полу в снимке (v20/F)
@@ -285,19 +284,8 @@ void visit_player(Ar& ar, P& p) {
     ar.u8(p.eq.off);
 }
 
-// Version 7: RpgStats field-by-field. pad_ is written so the wire is exactly
-// kRpgWire (12) and a future non-zero pad cannot silently drop.
-template <class Ar, class R>
-void visit_rpg(Ar& ar, R& r) {
-    ar.u32(r.xp);
-    ar.u16(r.psi);
-    ar.u8(r.level);
-    ar.u8(r.attrPoints);
-    ar.u8(r.attr[0]);
-    ar.u8(r.attr[1]);
-    ar.u8(r.attr[2]);
-    ar.u8(r.pad_);
-}
+// `visit_rpg` (лист носителя камеры, v7) снесён в v31 — лист едет строкой
+// пула ([npc_pool.cpp] `kRpgRowWire`).
 
 // Version 8 / SAVMAG: PlayerRanged field-by-field. weapon is ItemId = u16.
 template <class Ar, class R>
@@ -554,7 +542,7 @@ static_assert(kNeedsWire == 9 * 4 + 1);
 static_assert(kInventoryWire == 64 * 5);  // v14: item u16 + count u16 + condition u8
 // kSaveFixedWire: ledger+player + v7 rpg(12)+craft(89) + v8 combat(29)
 // + v9 status(42) + v10 samosbor(17)+fastTravel(32). v26 снял книгу (79),
-// квест-лог (294) и банк (45).
+// квест-лог (294) и банк (45). v31 снял лист rpg(12) — он в строке пула.
 //
 // The running prose here USED TO SAY "was 850 in v8; +42 = 892 in v9" and "header 64
 // + fixed 892 + faction 36 = 992", while the asserts one line below said 878 and 978.
@@ -562,7 +550,6 @@ static_assert(kInventoryWire == 64 * 5);  // v14: item u16 + count u16 + conditi
 // into tests/suite_saveload.inl. Numbers that are checked and numbers that are merely
 // written down diverge; only the former are load-bearing, so the arithmetic now lives
 // ONLY in asserts and the prose only names the parts.
-static_assert(kRpgWire == 12);
 static_assert(kCraftingWire == 89);
 static_assert(kRangedWire == 16); // v28: таймеры рук ушли в снимок занятости
 static_assert(kCombatSaveWire == 51); // + kActingWire 30 (три окна по 10 Б)
@@ -582,10 +569,10 @@ static_assert(FastTravelState::wire_bytes() == kFastTravelWire);
 // упадёт здесь), второе пинит ИТОГ числом (поедет сам состав секций — упадёт
 // там). Гейт в обе стороны, тот же приём, что у гейта столбцов CSV.
 static_assert(kSaveFixedWire ==
-              kLedgerWire + kPlayerWire + kRpgWire + kCraftingWire +
+              kLedgerWire + kPlayerWire + kCraftingWire +
                   kCombatSaveWire + kStatusWire + kSamosborWire +
                   kFastTravelWire);
-static_assert(kSaveFixedWire == 632);  // v29: +6 (item u16 × 3 слота в ActingSnap)
+static_assert(kSaveFixedWire == 620);  // v31: −12, лист уехал в строку пула
 static_assert(kFactionWire == 36);
 // v16: the empty save carried fixed 1284 + faction 36 + header 64 + the inline
 // corpse-count u32 = 1388; v18 added the inline debris-count u32 (1392); v19
@@ -593,8 +580,8 @@ static_assert(kFactionWire == 36);
 // sections (-8): сущности этажа живут в floor_<N>.sav v3 = 1140.
 // v26: шапка 64 + фикс 610 + фракции 36 = 710 (было 1128, снято 418).
 static_assert(save_bytes_for() == kSaveHeaderWire + kSaveFixedWire + kFactionWire);
-static_assert(save_bytes_for() == 732);  // v29: 726 + 6
-static_assert(save_bytes_for(100, 50) == 732 + 150);
+static_assert(save_bytes_for() == 720);  // v29: 726 + 6; v31: −12 листа
+static_assert(save_bytes_for(100, 50) == 720 + 150);
 
 // ЗДЕСЬ СТОЯЛ ЕДИНСТВЕННЫЙ В ДЕРЕВЕ ПИН `sizeof(ContractBook) == 88` — книга
 // контрактов была сериализуемой структурой, которую никто не пинил рядом с её
@@ -617,8 +604,8 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     Writer bw(body);
     visit_ledger(bw, st.ledger);
     visit_player(bw, st.player);
-    // Version 7: character sheet + crafting bank (fixed-size, in kSaveFixedWire).
-    visit_rpg(bw, st.rpg);
+    // Version 7: crafting bank (fixed-size, in kSaveFixedWire). Лист — в строке
+    // пула с v31.
     {
         const std::size_t at = body.size();
         body.resize(at + kCraftingWire);
@@ -758,8 +745,7 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     Reader r(bytes + kSaveHeaderWire, h.payloadBytes);
     visit_ledger(r, tmp.ledger);
     visit_player(r, tmp.player);
-    // Version 7: character sheet + crafting bank.
-    visit_rpg(r, tmp.rpg);
+    // Version 7: crafting bank (лист — в строке пула с v31).
     {
         const std::size_t pos = r.at();
         if (static_cast<std::size_t>(h.payloadBytes) < pos + kCraftingWire)
