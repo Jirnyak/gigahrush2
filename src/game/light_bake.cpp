@@ -64,14 +64,26 @@ struct SubLookup {
 
     // Светящиеся атомы ячейки: материал первого (0 — нет ни одного) и их
     // маска в *out.
+    //
+    // ЗАСЛОНКА ФАЗЫ СНЯТА 2026-12-01 (владелец: «свечение материала уже есть —
+    // снимай заслонки»): светит АТОМ светящегося материала любой фазы. Бит
+    // маски — правда ТВЁРДОСТИ, не свечения: прежде он отсекал жидкость и газ
+    // (бит у них снят по построению), и пролитый светящийся материал в сетку
+    // света не попадал. Твёрдая однородная клетка светит своей маской, как
+    // светила; текучая — всеми атомами (маски у неё нет, атомы её — все).
     CellType emitting_scan(std::uint32_t idx, SubMask* out) const {
         const SubMask& occ = masks[idx];
         const std::uint32_t pg =
             pageTab ? pageTab[idx] : SubField<CellType>::kNoPage;
         if (pg == SubField<CellType>::kNoPage) {
             const CellType t = types[idx];
-            if (!material_emits_light(t) || occ.empty()) return 0;
-            if (out) *out = occ;
+            if (!material_emits_light(t)) return 0;
+            if (kMatPhase[t] == 0u) {          // твёрдое — светит маской
+                if (occ.empty()) return 0;
+                if (out) *out = occ;
+            } else if (out) {                 // текучее — вся клетка
+                out->set_all();
+            }
             return t;
         }
         const CellType* atoms =
@@ -79,7 +91,6 @@ struct SubLookup {
         CellType first = 0;
         SubMask m;
         for (int b = 0; b < kSubVoxels; ++b) {
-            if (!occ.test(b)) continue;
             if (!material_emits_light(atoms[b])) continue;
             m.set(b);
             if (first == 0) first = atoms[b];

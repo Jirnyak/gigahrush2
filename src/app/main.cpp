@@ -6076,13 +6076,24 @@ int main(int argc, char** argv) {
                 }
             }
             static std::vector<std::uint32_t> mediumMaskChanged;
+            static std::vector<std::uint32_t> mediumPageChanged;
             mediumMaskChanged.clear();
+            mediumPageChanged.clear();
             const auto ctMedA = std::chrono::steady_clock::now();
             if (voxelMirror.holds(stack.layer(activeLayer)) &&
                 !voxelMirror.entry_upload_pending()) {
-                mediumPass.apply_readback(stack.layer(activeLayer), voxelMirror,
-                                          &mediumMaskChanged);
+                // Список сдвинутого материала собирается, только когда его
+                // есть кому оплатить: светящаяся подвижная материя в словаре.
+                mediumPass.apply_readback(
+                    stack.layer(activeLayer), voxelMirror, &mediumMaskChanged,
+                    game::kMatMobileEmitterAny ? &mediumPageChanged : nullptr);
             }
+            // ХОД ТЕКУЧЕГО — долг поля излучателей (заслонка фазы снята
+            // 2026-12-01): светящаяся жидкость/газ течёт — свет идёт за ней.
+            if (!mediumPageChanged.empty())
+                (void)geometry_changed(game::GeomWriter::MediumMatter,
+                                       activeLayer, mediumPageChanged,
+                                       0x3ED1B000u);
             if (g_regrowWatch >= 2 && activeLayer != kInvalidLayer)
                 regrow_check(stack.layer(activeLayer), voxelMirror, "шов",
                              simTick);

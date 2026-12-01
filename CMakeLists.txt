@@ -3047,7 +3047,10 @@ if(GIGA_BUILD_TESTS)
         #   thing_census_counts_floor_and_hands +7 и три CHECK помощника
         #   armed_resident. Мутации «рука по сырому индексу» (2) и «мёртвые
         #   держат» (3) — красные.
-        PASS_REGULAR_EXPRESSION "game_test: 252060 checks, 0 failures")
+        # 252060 -> 252070 (+10, 2026-12-01, заслонки фазы света сняты): новая
+        #   строка писателя MediumMatter — ожидание долга (+1) и законы вывода
+        #   по строке (+9).
+        PASS_REGULAR_EXPRESSION "game_test: 252070 checks, 0 failures")
 
     # Opaque-box E2E scenario suite (форк ce066615, переавторено под наши
     # сигнатуры).

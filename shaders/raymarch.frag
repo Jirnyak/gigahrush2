@@ -173,6 +173,12 @@ const float kAbsorbGlass = 0.6;
 const float kLiquidSurface = 0.5;
 float gMediaDepth = 0.0;
 vec3 gMediaTint = vec3(0.0);
+// САМОСВЕЧЕНИЕ СРЕДЫ (заслонка фазы снята 2026-12-01, владелец: «свечение
+// материала уже есть — снимай заслонки»): жидкость и газ светятся той же
+// колонкой `emissive_e3`, что твёрдое на поверхности (`albedo * kMatEmissive`
+// ниже); вклад копится вдоль сегмента тем же весом Бэра, что и тон. Материал
+// без эмиссива даёт ноль — картинка прежних сред бит-в-бит.
+vec3 gMediaGlow = vec3(0.0);
 bool gLiquidEntered = false;
 
 const float kGamma = 2.2;
@@ -310,6 +316,8 @@ bool march_cell(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp, vec3 cellLo,
                 }
                 gMediaDepth += wgt;
                 gMediaTint += ub.albedo[min(mm, 63u)].rgb * wgt;
+                gMediaGlow += ub.albedo[min(mm, 63u)].rgb *
+                              kMatEmissive[min(mm, kMatSurfaceCount - 1u)] * wgt;
             }
         }
         if (solid) {
@@ -930,8 +938,9 @@ void main() {
         vec3 miss = vec3(0.0);
         if (gMediaDepth > 0.0) {
             float mT = exp(-gMediaDepth);
-            vec3 mediaCol = gMediaTint / max(gMediaDepth, 1e-4);
-            miss = mediaCol * 0.30 * (1.0 - mT);
+            // Окружение (0.30 своего тона) плюс самосвечение среды.
+            vec3 mediaCol = (gMediaTint * 0.30 + gMediaGlow) / max(gMediaDepth, 1e-4);
+            miss = mediaCol * (1.0 - mT);
             vec3 mx = max(miss, vec3(0.0));
             miss = clamp((mx * (2.51 * mx + 0.03)) /
                              (mx * (2.43 * mx + 0.59) + 0.14),
@@ -1111,11 +1120,12 @@ void main() {
 
     // СРЕДЫ (инкремент 6): поглощение Бэра по накопленной оптической глубине
     // луча — вода синеет с толщей, газ даёт цветную дымку своим альбедо.
-    // Среда светится окружением (0.30 от собственного цвета), не сама.
+    // Среда светится окружением (0.30 от собственного цвета) и САМА — колонкой
+    // `emissive_e3` своего материала (gMediaGlow; ноль у несветящихся).
     if (gMediaDepth > 0.0) {
         float mT = exp(-gMediaDepth);
-        vec3 mediaCol = gMediaTint / max(gMediaDepth, 1e-4);
-        lit = mix(mediaCol * 0.30, lit, mT);
+        vec3 mediaCol = (gMediaTint * 0.30 + gMediaGlow) / max(gMediaDepth, 1e-4);
+        lit = mix(mediaCol, lit, mT);
     }
 
     float fog = distance_fog(d, pc.fog.x, pc.fog.y);

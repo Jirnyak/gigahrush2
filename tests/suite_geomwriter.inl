@@ -120,6 +120,9 @@ static void test_geomwriter_all() {
     };
     // Полный долг перед всеми восемью получателями.
     constexpr std::uint16_t kFull = kDebtAll;
+    // Долг излучателей за ход текучего — вывод словаря материалов.
+    constexpr std::uint16_t kMobileEmit =
+        kMatMobileEmitterAny ? static_cast<std::uint16_t>(kDebtEmitters) : 0u;
     // Конверсия суда: маска стоит, статика стала подвижной.
     constexpr std::uint16_t kJudge = kDebtMirror | kDebtMedium | kDebtEmitters |
                                      kDebtAnchors | kDebtAntourage | kDebtBodies;
@@ -127,15 +130,21 @@ static void test_geomwriter_all() {
         {GeomWriter::Carve, kFull},
         {GeomWriter::Door, kFull},
         {GeomWriter::Brush, kFull},
-        // Автомат: изменение пришло с GPU и двигает только подвижное.
-        {GeomWriter::Medium, kDebtRebake | kDebtDiffusion | kDebtBodies},
+        // Автомат: изменение пришло с GPU и двигает только подвижное. Поле
+        // излучателей — только если в словаре есть светящаяся подвижная
+        // материя (заслонка фазы снята 2026-12-01).
+        {GeomWriter::Medium, static_cast<std::uint16_t>(
+             kDebtRebake | kDebtDiffusion | kDebtBodies | kMobileEmit)},
         {GeomWriter::JudgeEntry, kJudge},
         {GeomWriter::JudgeBig, kJudge},
         // Грязь: ни маска, ни статика не менялись.
         {GeomWriter::Stain, kDebtMirror | kDebtMedium},
         // Выделение (моча — субвоксель текучего в воздух): факты грязи, долг
         // тот же — зеркало и будильник автомата, дальше материю ведёт автомат.
-        {GeomWriter::Excretion, kDebtMirror | kDebtMedium},
+        {GeomWriter::Excretion,
+         static_cast<std::uint16_t>(kDebtMirror | kDebtMedium | kMobileEmit)},
+        // Ход текучего: маска стоит, материал сдвинулся — только излучатели.
+        {GeomWriter::MediumMatter, kMobileEmit},
     };
     static_assert(sizeof(want) / sizeof(want[0]) == kGeomWriterCount,
                   "у каждого писателя — своя строка ожидания; новый писатель "
@@ -154,11 +163,14 @@ static void test_geomwriter_all() {
         // Изменение, пришедшее с GPU, зеркалу и автомату сообщать незачем — и
         // ТОЛЬКО оно. Мутация: записать автомату `fromGpu = false`.
         CHECK(((d & (kDebtMirror | kDebtMedium)) != 0) == !r.fromGpu);
-        // Теорема S20.5: подвижное — не опора и не излучатель. Якоря, антураж
-        // и излучатели должны ТОЛЬКО за статику.
+        // Теорема S20.5: подвижное — не опора. Якоря и антураж должны ТОЛЬКО
+        // за статику. Излучатель — атом светящегося материала ЛЮБОЙ фазы
+        // (заслонка снята 2026-12-01, владелец): за статику и за смену
+        // материала, если светящаяся подвижная материя есть в словаре.
         CHECK(((d & kDebtAnchors) != 0) == r.statics);
         CHECK(((d & kDebtAntourage) != 0) == r.statics);
-        CHECK(((d & kDebtEmitters) != 0) == r.statics);
+        CHECK(((d & kDebtEmitters) != 0) ==
+              (r.statics || (r.matter && kMatMobileEmitterAny)));
         // Спящее тело будит любая запись, после которой опора могла уйти.
         CHECK(((d & kDebtBodies) != 0) == (r.mask || r.statics));
         // За пределы восьми получателей долг не выходит.

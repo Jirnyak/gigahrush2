@@ -585,7 +585,8 @@ void GpuMediumPass::drain_wakes(World& world, VoxelMirror& mirror) {
 }
 
 void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
-                                   std::vector<std::uint32_t>* changedMasks) {
+                                   std::vector<std::uint32_t>* changedMasks,
+                                   std::vector<std::uint32_t>* changedPages) {
     if (!ready() || !pageBack_.mapped || !maskBack_.mapped ||
         !listBack_.mapped)
         return;
@@ -772,6 +773,7 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
             ++applyCopied_;
             std::memcpy(pg, np, kPageBytesBack);
             medium_recount(world, ci, pg);
+            if (changedPages) changedPages->push_back(ci);
         }
         if (!maskSame) {
             // Знак записи (S16.10): бит встал — рыхлое улеглось, бит погас —

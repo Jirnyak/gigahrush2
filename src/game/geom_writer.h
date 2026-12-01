@@ -52,8 +52,23 @@
 #include <cstdint>
 
 #include "core/table_guard.h"
+#include "world/material_props.h" // kMatMobileEmitterAny — долг излучателей текучего
 
 namespace giga::game {
+
+// ЕСТЬ ЛИ В СЛОВАРЕ СВЕТЯЩАЯСЯ ПОДВИЖНАЯ МАТЕРИЯ — жидкость или газ со строкой
+// света. Выведено из таблицы материалов: пока такой строки нет, ход автомата
+// полю излучателей не должен ничего, а появилась строка — платит, правкой CSV,
+// без кода (заслонка фазы снята 2026-12-01, владелец: «свечение материала уже
+// есть — снимай заслонки»).
+constexpr bool material_mobile_emitter_any() {
+    for (std::size_t t = 1; t < kMatCount; ++t)
+        if (kMatPhase[t] != 0u && kMatLightRadiusMm[t] != 0 &&
+            kMatLightIntensityE3[t] != 0)
+            return true;
+    return false;
+}
+inline constexpr bool kMatMobileEmitterAny = material_mobile_emitter_any();
 
 enum class GeomWriter : std::uint8_t {
     Carve = 0,   // карв: пуля, удар, взрыв, консоль
@@ -64,6 +79,7 @@ enum class GeomWriter : std::uint8_t {
     JudgeBig,    // большой суд: то же, порциями на тик
     Stain,       // грязь: пятно на странице, материя и маска на месте
     Excretion,   // выделение тела: субвоксель мочи — текучее в воздух
+    MediumMatter, // автомат среды: материал атомов сдвинулся, маска нет
     Count
 };
 inline constexpr std::size_t kGeomWriterCount =
@@ -88,23 +104,32 @@ struct GeomWriterRow {
     bool mask;
     bool statics;
     bool fromGpu;
+    // МЕНЯЕТ МАТЕРИАЛ АТОМОВ (2026-12-01, заслонка фазы света снята): светит
+    // атом светящегося материала любой фазы, значит поле излучателей должно и
+    // тому, кто двигает текучее, — если такая материя вообще есть в словаре
+    // (`kMatMobileEmitterAny`, вывод из таблицы материалов).
+    bool matter;
 };
 
 inline constexpr GeomWriterRow kGeomWriterRows[] = {
-    {GeomWriter::Carve, "карв", true, true, false},
-    {GeomWriter::Door, "дверь", true, true, false},
-    {GeomWriter::Brush, "кисть", true, true, false},
-    {GeomWriter::Medium, "автомат", true, false, true},
-    {GeomWriter::JudgeEntry, "суд входа", false, true, false},
-    {GeomWriter::JudgeBig, "большой суд", false, true, false},
-    {GeomWriter::Stain, "грязь", false, false, false},
+    {GeomWriter::Carve, "карв", true, true, false, true},
+    {GeomWriter::Door, "дверь", true, true, false, true},
+    {GeomWriter::Brush, "кисть", true, true, false, true},
+    {GeomWriter::Medium, "автомат", true, false, true, true},
+    {GeomWriter::JudgeEntry, "суд входа", false, true, false, true},
+    {GeomWriter::JudgeBig, "большой суд", false, true, false, true},
+    {GeomWriter::Stain, "грязь", false, false, false, false},
     // ВЫДЕЛЕНИЕ (2026-11-14, решение владельца: «просто создаётся субвоксель
     // материала мочи, и дальше она агностично работает через клеточный
     // автомат — никаких новых систем»). Факты те же, что у грязи: текучее в
     // воздух маску не меняет (бит твёрдости снят у обоих), статикой не
     // является — долг ВЫВОДИТСЯ: зеркало + будильник автомата, остальное
     // автомат сам расскажет, когда материя сдвинется.
-    {GeomWriter::Excretion, "выделение", false, false, false},
+    {GeomWriter::Excretion, "выделение", false, false, false, true},
+    // ХОД ТЕКУЧЕГО (2026-12-01): автомат сдвинул материал, маска стоит —
+    // жидкость и газ текут без бита твёрдости. Платит только поле излучателей
+    // и только когда в словаре есть светящаяся подвижная материя.
+    {GeomWriter::MediumMatter, "автомат: ход текучего", false, false, true, true},
 };
 GIGA_TABLE_BY_ENUM(kGeomWriterRows, &GeomWriterRow::who, kGeomWriterCount);
 
@@ -113,6 +138,7 @@ constexpr std::uint16_t geom_debt(const GeomWriterRow& r) {
     if (!r.fromGpu) d |= kDebtMirror | kDebtMedium;
     if (r.mask) d |= kDebtRebake | kDebtDiffusion;
     if (r.statics) d |= kDebtEmitters | kDebtAnchors | kDebtAntourage;
+    if (r.matter && kMatMobileEmitterAny) d |= kDebtEmitters;
     if (r.mask || r.statics) d |= kDebtBodies;
     return d;
 }

@@ -160,8 +160,12 @@ public:
     // изменившейся маской (нав-долг вызывающего; судья связности сюда НЕ
     // подключён — ход автомата не может осиротить статику по закону
     // опоры S20.5, см. [world/destruct.h] detach_judge_cells).
+    // `changedPages` (2026-12-01) — клетки, где сменился МАТЕРИАЛ атомов при
+    // неизменной маске или вместе с ней (текучее сдвинулось): долг поля
+    // излучателей, когда светящаяся подвижная материя есть в словаре.
     void apply_readback(World& world, VoxelMirror& mirror,
-                        std::vector<std::uint32_t>* changedMasks = nullptr);
+                        std::vector<std::uint32_t>* changedMasks = nullptr,
+                        std::vector<std::uint32_t>* changedPages = nullptr);
 
     // Смена слоя/этажа: GPU-список указывает в старый мир — гасим всё
     // (счётчики и биты обнулит клир на ближайшем record).
