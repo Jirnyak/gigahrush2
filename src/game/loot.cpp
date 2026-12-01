@@ -9,6 +9,7 @@
 #include "ecs/components.h"
 #include "game/combat.h"   // Dead, MobRef window
 #include "game/embody.h"
+#include "game/equip.h"   // equipped_hand — рука переписи вещей
 #include "game/loot_table.h"  // roll_kind_drop — the per-kind identity half of a roll
 #include "game/mob_spawn.h"  // MobRef
 #include "game/room_supply.h" // живые хуки: упало += / подобрано −= (S12.5)
@@ -157,6 +158,31 @@ std::int32_t inventory_value(const Inventory& inv) {
         total += item_def(s.item).value * static_cast<std::int32_t>(s.count);
     }
     return total;
+}
+
+ThingCensus thing_census(const Registry& reg, NpcPool& pool, LayerId layer) {
+    ThingCensus c;
+    for (auto [e, tr, pk] : reg.view<const Transform, const Pickup>().each()) {
+        if (tr.layer != layer) continue;
+        ++c.lying;
+        c.lyingItems += pk.count;
+    }
+    for (auto [e, tr, ref] : reg.view<const Transform, const NpcRef>().each()) {
+        if (tr.layer != layer || reg.any_of<Dead, Corpse>(e)) continue;
+        if (!pool.valid(ref.id)) continue;
+        ++c.bodies;
+        const Equipped* eq = reg.try_get<const Equipped>(e);
+        if (eq == nullptr) continue;
+        const Inventory& inv = pool.inventory(ref.id);
+        const std::uint32_t held =
+            (equipped_hand(inv, *eq, false) != kInvalidItem ? 1u : 0u) +
+            (equipped_hand(inv, *eq, true) != kInvalidItem ? 1u : 0u);
+        c.hands += held;
+        if (held > 0) ++c.armed;
+    }
+    for (auto [e, tr, cb] : reg.view<const Transform, const CarriedBy>().each())
+        if (tr.layer == layer) ++c.carried;
+    return c;
 }
 
 Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,

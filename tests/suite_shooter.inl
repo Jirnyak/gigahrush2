@@ -412,6 +412,54 @@ void picked_up_item_lands_in_the_bag_not_the_hand() {
     CHECK(equipped_item(inv, eq, EquipSlot::Armor) == kInvalidItem);
 }
 
+// ПЕРЕПИСЬ ВЕЩЕЙ (items-as-props П0) — прибор, по которому судятся П1 и П2:
+// лежащие телом считаются на СВОЁМ слое с числом предметов, рука — только
+// валидная запись (протухший индекс и мёртвый не держат), пропы в руках — по
+// `CarriedBy`. Мутации прибора: «рука по сырому индексу» (протухшая рука
+// считается) и «мёртвые держат» — обе красят числа ниже.
+void thing_census_counts_floor_and_hands() {
+    const RangedDef* def = nullptr;
+    const ItemId gun = pick_rifle(def);
+    CHECK(gun != kInvalidItem && def != nullptr);
+    if (def == nullptr) return;
+    Registry reg;
+    NpcPool pool;
+    pool.init();
+    const LayerId layer = 0;
+
+    // Два лежащих на слое 0 (3 и 1 предмет) и один на чужом слое.
+    (void)spawn_pickup(reg, layer, vec3{10.0f, 10.0f, 10.0f}, def->ammo, 3);
+    (void)spawn_pickup(reg, layer, vec3{12.0f, 10.0f, 10.0f}, gun, 1);
+    (void)spawn_pickup(reg, 1u, vec3{12.0f, 10.0f, 10.0f}, gun, 1);
+
+    // Вооружённый, безоружный, протухшая рука, мёртвый с оружием.
+    (void)armed_resident(reg, pool, gun, *def, 0);
+    {
+        const NpcId id = pool.spawn();
+        const Entity e = reg.create();
+        reg.emplace<Transform>(e, Transform{vec3{20.0f, 20.0f, 20.0f}, layer});
+        reg.emplace<NpcRef>(e, NpcRef{id, pool.generation(id)});
+        reg.emplace<Equipped>(e);
+    }
+    const Entity stale = armed_resident(reg, pool, gun, *def, 0);
+    pool.inventory(reg.get<NpcRef>(stale).id).slots[0] = ItemSlot{};
+    const Entity dead = armed_resident(reg, pool, gun, *def, 0);
+    reg.emplace<Dead>(dead);
+
+    // Проп в руках.
+    const Entity crate = reg.create();
+    reg.emplace<Transform>(crate, Transform{vec3{30.0f, 30.0f, 30.0f}, layer});
+    reg.emplace<CarriedBy>(crate, CarriedBy{stale, vec3{}, 0});
+
+    const ThingCensus c = thing_census(reg, pool, layer);
+    CHECK(c.lying == 2u);
+    CHECK(c.lyingItems == 4u);
+    CHECK(c.bodies == 3u);   // мёртвый не тело переписи
+    CHECK(c.armed == 1u);    // протухшая рука — не рука
+    CHECK(c.hands == 1u);
+    CHECK(c.carried == 1u);
+}
+
 } // namespace shooter_test
 
 static void test_shooter_all() {
@@ -424,4 +472,5 @@ static void test_shooter_all() {
     shooter_test::loadout_module_overrides_faction();
     shooter_test::hand_switch_flips_on_the_press_edge();
     shooter_test::picked_up_item_lands_in_the_bag_not_the_hand();
+    shooter_test::thing_census_counts_floor_and_hands();
 }

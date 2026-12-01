@@ -7972,6 +7972,17 @@ int main(int argc, char** argv) {
                                  static_cast<double>(pc.runMean), pc.halfRun,
                                  static_cast<unsigned long long>(runPaidVisits));
                     runPaidVisits = 0;
+                    // ВЕЩИ (items-as-props П0): лежащие телом и записи в руке —
+                    // цена «лежащее = твердотело» (П1) и «вещь в гнезде» (П2).
+                    const game::ThingCensus tc =
+                        game::thing_census(reg, pool, activeLayer);
+                    std::fprintf(stderr,
+                                 "[вещь] tick=%llu этаж=%d лежит тел %u (предметов "
+                                 "%u) | тел %u, с вещью в руке %u (рук %u) | "
+                                 "пропов в руках %u\n",
+                                 static_cast<unsigned long long>(simTick),
+                                 currentFloor, tc.lying, tc.lyingItems, tc.bodies,
+                                 tc.armed, tc.hands, tc.carried);
                     // РАНГ — перепись всего пула (verbs-xp О5): опыт + стоимость.
                     const game::NpcRef* pref =
                         reg.valid(player) ? reg.try_get<const game::NpcRef>(player)

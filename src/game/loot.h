@@ -185,6 +185,21 @@ Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
 std::uint32_t drop_weapon_ammo(Registry& reg, LayerId layer, const vec3& pos,
                                ItemId weapon, std::uint32_t seed);
 
+// ПЕРЕПИСЬ ВЕЩЕЙ (items-as-props П0): сколько вещей лежит ТЕЛОМ на слое и
+// сколько тел держат ЗАПИСЬ в руке. Без этих чисел цену «лежащее = твердотело»
+// (П1) и «вещь в гнезде руки» (П2) не назвать. Печатает оболочка раз в окно
+// (`[вещь]`), судит тест. Рука — валидированным чтением (`equipped_hand`):
+// протухший индекс рукой не считается. Мёртвые не держат.
+struct ThingCensus {
+    std::uint32_t lying = 0;       // тел-вещей (Pickup) на слое
+    std::uint32_t lyingItems = 0;  // предметов в них (Σ count)
+    std::uint32_t bodies = 0;      // живых тел с записью (NpcRef) на слое
+    std::uint32_t armed = 0;       // из них с непустой рукой (хотя бы одной)
+    std::uint32_t hands = 0;       // непустых рук всего (0..2 на тело)
+    std::uint32_t carried = 0;     // пропов в руках (CarriedBy) на слое
+};
+ThingCensus thing_census(const Registry& reg, NpcPool& pool, LayerId layer);
+
 // Total rouble value of an inventory. For the HUD and the extraction score.
 std::int32_t inventory_value(const Inventory& inv);
 

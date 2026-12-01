@@ -3043,7 +3043,11 @@ if(GIGA_BUILD_TESTS)
         #   (снесён) на живой путь экрана обыска (container_take_slot +
         #   container_mark_opened), +1 «ящик опустел». Мутация «дверь забора
         #   не опустошает слот» — 3 красных в шве (+1 suite_rooms_object).
-        PASS_REGULAR_EXPRESSION "game_test: 252050 checks, 0 failures")
+        # 252050 -> 252060 (+10, 2026-12-01, items-as-props П0 — перепись вещей):
+        #   thing_census_counts_floor_and_hands +7 и три CHECK помощника
+        #   armed_resident. Мутации «рука по сырому индексу» (2) и «мёртвые
+        #   держат» (3) — красные.
+        PASS_REGULAR_EXPRESSION "game_test: 252060 checks, 0 failures")
 
     # Opaque-box E2E scenario suite (форк ce066615, переавторено под наши
     # сигнатуры).
