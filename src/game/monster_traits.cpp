@@ -23,16 +23,22 @@ namespace {
 // The default row. All multipliers are kTraitUnit, so every `trait_*_mult` returns
 // exactly 1.0f for a kind the CSV does not author — a caller cannot tell the default
 // row from an authored row of ones, which is the point: there is no special case.
+// ПОРЯДОК ПОЛЕЙ — порядок MonsterTraits ([monster_traits.h]): с каналом «химия»
+// (1580c00d) vulnFloorPct переехал за baitMask, а эта рукописная строка осталась
+// по старому — множитель хода в жидкости получал 0 (немаркированный моб
+// застывал в жидкости), реген в воде — единицу (регенерировал в воде). Суд — suite_monster.inl
+// «строка по умолчанию тождественна единицам».
 const MonsterTraits kDefaultRow = {
-    {0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0},
     static_cast<std::uint8_t>(TerrainPref::Any),
     kNoVulnChannel,
-    0u,
-    kTraitUnit, kTraitUnit, kTraitUnit, kTraitUnit, kTraitUnit,
-    0u,
-    0u,
-    0u,
-    0u,
+    kTraitUnit, kTraitUnit, kTraitUnit, kTraitUnit, kTraitUnit, // ход и удар, вход
+    0u, // реген в воде
+    0u, // приманки
+    0u, // пол урона
+    0u, // вид
+    0u, // строка не авторская
+    0u, // хвостовой паддинг
 };
 
 } // namespace
