@@ -63,6 +63,7 @@
 #include "world/destruct.h"  // carve_sphere — the blast's hole, drained for real
 #include "world/los.h"     // los_clear — a wall stops a fragment
 #include "world/stain.h"   // StainRGB, stain_paint
+#include "world/surface.h" // floor_standable — ходовая клетка
 #include "game/witness.h"  // deed_publish, witness_step
 #include "game/xp.h"       // deed_xp_step — дверь опыта (verbs-xp О2)
 #include "game/rumour.h"   // nearest_speaker

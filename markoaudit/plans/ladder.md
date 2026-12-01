@@ -145,8 +145,10 @@ NPC/мобы, фракции (макропоп — отдельный разго
    `craft_scrap_slot(inv, keep)` берёт маску слотов тела `held_slots_mask` ([combat.h]),
    резолвер износа `item_durability` — в `weapon_table.h` (T). Мутация «станция
    игнорирует маску» — 3 красных. PASS `up=16 cycle=30` (`equip`, `ranged_table` вне цикла).
-9. `floor_standable`/`floor_cell` (гравифрейм размещения) — двери ниже сборщика: −2 up
-   (`container`, `settle` → `floor_gen`).
+9. ~~`floor_standable` — ниже сборщика~~ — СРЕЗАНО 2026-12-01: вопрос мира об опоре
+   (сетка, живой режим, опорная грань) — в `world/surface.h`/`surface.cpp` (ядро).
+   `floor_cell` умер ещё 2026-11-08 — у `container` оставалось мёртвое включение;
+   у `mob_spawn` причина была та же. PASS `up=13 cycle=30` (−3).
 10. Хуки запаса — фактами в шину (`PropDetached` есть, факта «проп поставлен» нет): −2
     up (`prop_system`, `container` → `room_supply`).
 11. `Pickup` — навес вещи (items-as-props П1): −1 up (`room_supply → loot`).

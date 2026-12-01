@@ -10,7 +10,6 @@
 #include "core/wrap.h"        // wrap_dist2, wrap_pos — тороидальная арифметика
 #include "ecs/components.h"
 #include "game/body_pose.h"   // BodyPlan — план тела при рождении (S28.2)
-#include "game/floor_gen.h"
 #include "game/room.h"        // FloorRooms — пак селится в объявленной комнате
 #include "game/room_supply.h" // rooms_in_ctx
 #include "game/wander.h"     // WanderTarget — ноги при рождении, моб без них статуя

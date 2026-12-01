@@ -126,6 +126,7 @@
 #include "render/gpu_medium_pass.h"
 #include "world/material_props.h" // material_phase — sphere не маскирует жидкость
 #include "world/medium.h" // агрегаты S16.4 — HUD/дыхание читают клетку тела
+#include "world/surface.h" // floor_standable — ходовая клетка (вопрос мира)
 #include "render/verlet_pass.h"
 #include "render/prop_pass.h"
 
@@ -5185,7 +5186,7 @@ int main(int argc, char** argv) {
                                 static_cast<double>(moved),
                                 reg.all_of<NoClip>(player) ? 1 : 0,
                                 ctl != nullptr && ctl->fly ? 1 : 0,
-                                game::floor_standable(w, cx, cy, cz) ? 1 : 0,
+                                floor_standable(w, cx, cy, cz) ? 1 : 0,
                                 static_cast<double>(g.x), static_cast<double>(g.y),
                                 static_cast<double>(g.z),
                                 static_cast<double>(simAccum * 1000.0f),

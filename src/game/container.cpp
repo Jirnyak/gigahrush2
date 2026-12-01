@@ -6,7 +6,6 @@
 #include "core/wrap.h"
 #include "core/rng.h"
 #include "ecs/components.h"
-#include "game/floor_gen.h" // floor_cell/floor_standable — гравифрейм размещения
 #include "game/room_supply.h" // живой хук: взятое покидает запас комнаты
 #include "game/prop_system.h"
 #include "world/anchor.h"

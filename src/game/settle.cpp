@@ -8,7 +8,6 @@
 #include "core/rng.h"
 #include "ecs/components.h" // Transform
 #include "game/embody.h"    // embody, body_half_height, kBodyHalfWidth
-#include "game/floor_gen.h" // floor_standable
 #include "game/prop_system.h" // anchor_from_surface
 #include "sim/physics.h" // stand_probe / stand_centre — один предикат стояния
 #include "world/anchor.h"

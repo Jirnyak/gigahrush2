@@ -164,7 +164,7 @@ void stamp_lift_protection(World& world);
 //     своём `*_declare_rules` (шаг 1 входа на этаж), и это РАНТАЙМ-состояние:
 //     игра вправе его перевернуть посреди прогона, потребители обязаны
 //     перечитывать, а не кэшировать. Все, кто держит World, спрашивают ЕГО —
-//     так и работает `floor_standable` ниже.
+//     так и работает `floor_standable` ([world/surface.h]).
 //
 //   * ЗАЯВЛЕННЫЙ фрейм МОДУЛЯ — `floor_gravity_regime(kind)`. Отвечает, когда
 //     World'а ещё нет: фрейм обязан быть известен ДО геометрии (шаг 1 из трёх
@@ -181,11 +181,9 @@ void stamp_lift_protection(World& world);
 // то есть ровно той миной, про которую канон и написан.
 GravityRegime floor_gravity_regime(FloorKind kind);
 
-// A standing cell: air, with solid one cell toward -g. Under Zero every air
-// cell qualifies. Wraps on all axes. Reads the WORLD's live regime
-// (world.gravity().regime — runtime state the game may flip mid-run), never the
-// module's generation-time constant.
-bool floor_standable(const World& w, int x, int y, int z);
+// Ходовая клетка (`floor_standable`) — вопрос МИРА об опоре, [world/surface.h]:
+// воздух и твердь на шаг к -g по живому режиму. Жила здесь до 2026-12-01 (срез 9
+// лестницы S33): ступени ниже сборщика включали его ради вопроса мира.
 
 // Координата прибытия, названная как Z — то есть `kFloorArrivalCoord` выше.
 // Z, а не «ось фрейма», и это ЧЕСТНО: лифтовый столб кладётся общим каркасом
