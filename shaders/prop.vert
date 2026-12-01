@@ -16,7 +16,7 @@ layout(location = 7) in uint  inFlags;     // per-instance flags bitfield
 layout(location = 8) in float inAnimPhase; // per-instance anim phase (R8_UNORM -> 0.0..1.0)
 layout(location = 9) in vec3  inScale;     // per-instance local scale (before inRot)
 
-// Shared push-constant block — must match prop.frag / cube.frag / raymarch.* EXACTLY.
+// Shared push-constant block — must match prop.frag / raymarch.* EXACTLY.
 layout(push_constant) uniform Push {
     mat4 viewProj;
     vec4 camPos;   // xyz = camera world pos, w = МЁРТВАЯ ЛЕЙНА (нуль)

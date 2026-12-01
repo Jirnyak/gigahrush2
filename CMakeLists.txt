@@ -449,7 +449,7 @@ set(_giga_spv_files "")
 # explicit list rather than a GLOB — a stray .glsl should not silently start forcing
 # every shader to recompile.
 set(_giga_glsl_includes ${CMAKE_SOURCE_DIR}/shaders/material_surface.glsl ${CMAKE_SOURCE_DIR}/shaders/surface_lib.glsl ${CMAKE_SOURCE_DIR}/shaders/volumetric_fog.glsl ${CMAKE_SOURCE_DIR}/shaders/flicker.glsl ${CMAKE_SOURCE_DIR}/shaders/shadow_march.glsl)
-foreach(_sh cube.frag prop.vert prop.frag raymarch.vert raymarch.frag wire.vert wire.frag particle.vert particle.frag cloth.vert cloth.frag shard.vert shard.frag post_pass.vert post_pass.frag)
+foreach(_sh prop.vert prop.frag raymarch.vert raymarch.frag wire.vert wire.frag particle.vert particle.frag cloth.vert cloth.frag shard.vert shard.frag post_pass.vert post_pass.frag)
     # raymarch.frag — потребитель полурезного света (сэмплит полупасс вместо
     # собственного surface_light); производитель — raymarch_light ниже.
     set(_giga_sh_extra "")
@@ -549,7 +549,8 @@ list(APPEND _giga_spv_files ${_giga_spv_dir}/cull.comp.spv)
 # загружал (grep cube_tex по src/ пуст), а комментарий обещал «cube_pass
 # fails LOUDLY if missing» — контракта в коде не существовало. Тот же класс
 # сироты, что prop_tex.frag выше. Текстурный вариант мира живёт в
-# raymarch.frag (сэмплеры под GIGA_ALBEDO_ARRAY), тела — cube.frag без -D.
+# raymarch.frag (сэмплеры под GIGA_ALBEDO_ARRAY). cube.frag тел снесён шагом
+# 2в «Одной системы мешей» (2026-12-01): тела шейдит prop.frag.
 
 # raymarch.frag compiled a SECOND time, same scheme and same reason as
 # cube_tex.frag.spv above: the textured module statically uses the sampler

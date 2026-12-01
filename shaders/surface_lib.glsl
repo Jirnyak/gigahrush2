@@ -56,4 +56,16 @@ void spec_terms(float roughness, out float specPow, out float specIntensity) {
     specIntensity = (1.0 - roughness) * 0.25;
 }
 
+// Тонмап кадра — ACES (аппроксимация Нарковича) — ОДИН на мир и все меши
+// ([markoaudit/plans/bodies.md] «Одна система мешей», шаг 2в; владелец
+// 2026-12-01: «один вид всех мешей — как мир»). Жил тремя копиями
+// (raymarch.frag дважды, снесённый cube.frag тел), а пропы кодировали sRGB
+// мимо него — сорванный проп менял тон, переезжая из статики в динамику.
+// Вход — линейный свет, выход — [0,1] до кодирования гаммой.
+vec3 aces_filmic(vec3 lit) {
+    vec3 x = max(lit, vec3(0.0));
+    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14),
+                 0.0, 1.0);
+}
+
 #endif // GIGA_SURFACE_LIB

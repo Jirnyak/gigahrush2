@@ -146,7 +146,8 @@ layer, bus, dirtyCells, bursts, seed)`: через персистентные `A
   (`DynamicBodyTag`), пересобирается каждый кадр сборщиком
   `collect_body_instances` (`src/render/body_instances.h`), корневой кап
   `kMaxBodies = 2^17 = 131072` (`BodyPass` и `shaders/body.vert` снесены
-  2026-11-30), рисуется через `prop.vert` + `cube.frag`.
+  2026-11-30), рисуется через `prop.vert` + `prop.frag` — одна фрагментная стадия
+  со статикой с шага 2в (2026-12-01, `cube.frag` снесён).
 
 Ограничение на HEAD: `PropMesh` (и `PropMeshInstance`) по-прежнему хранит один
 скаляр `yaw` (`prop_wall_yaw`), а `collect_body_instances` ещё не получает номер

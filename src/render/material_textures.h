@@ -28,10 +28,9 @@ namespace giga::gpu {
 
 struct VulkanDevice;
 
-// Push-constant block shared by raymarch.frag / cube.frag / prop.vert /
-// prop.frag. All declare it identically; the mesh pass's dynamic set (bodies)
-// pairs prop.vert with cube.frag, so the block and the varying set are a
-// contract across stages.
+// Push-constant block shared by raymarch.frag / prop.vert / prop.frag. All
+// declare it identically; the mesh pass (both sets) pairs prop.vert with
+// prop.frag, so the block and the varying set are a contract across stages.
 //
 // 128 bytes — EXACTLY the maxPushConstantsSize the Vulkan spec guarantees, which
 // is what real Windows drivers report. There is no headroom left: the next thing

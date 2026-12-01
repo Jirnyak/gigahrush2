@@ -90,6 +90,15 @@ float distance_fog(float dist, float fogStart, float fogEnd) {
     return smoothstep(fogStart, fogEnd, dist);
 }
 
+// Дрожь тумана при самосборе — мир и меши одной формулой поверх distance_fog
+// (жила копиями в raymarch.frag и снесённом cube.frag тел; у пропов её не было
+// вовсе — шаг 2в «Одной системы мешей», [markoaudit/plans/bodies.md]).
+// pulse = samosborPulse, готовый с CPU (torus.z / ub.timeParams.y).
+float samosbor_fog_flicker(float fog, float pulse, float timeSec, vec3 worldPos) {
+    float f = 1.0 + pulse * 0.35 * sin(timeSec * 22.0 + worldPos.x * 0.4 + worldPos.y * 0.3);
+    return clamp(fog * f, 0.0, 1.0);
+}
+
 // Ближайший торический образ вектора «от точки к свету», все ТРИ оси, период
 // пушится (никогда не литерал — половинный период сворачивал свет со 130 м в
 // 2 м, фантомное свечение не там).

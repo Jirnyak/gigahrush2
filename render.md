@@ -55,8 +55,8 @@ risk: the shader is downstream of truth, never the source of it.
 - **Shaders:** [shaders/raymarch.vert](shaders/raymarch.vert),
   [shaders/raymarch.frag](shaders/raymarch.frag) (world + half-res light pass),
   [shaders/prop.vert](shaders/prop.vert), [shaders/prop.frag](shaders/prop.frag)
-  (static props & antourage), [shaders/cube.frag](shaders/cube.frag) (dynamic
-  bodies), [shaders/cull.comp](shaders/cull.comp),
+  (every mesh: static props & antourage and dynamic bodies — one pipeline since
+  `bodies.md` step 2в, 2026-12-01), [shaders/cull.comp](shaders/cull.comp),
   [shaders/light_grid.comp](shaders/light_grid.comp),
   [shaders/medium_sim.comp](shaders/medium_sim.comp),
   [shaders/verlet_sim.comp](shaders/verlet_sim.comp),
@@ -85,7 +85,7 @@ risk: the shader is downstream of truth, never the source of it.
 | `gpu_medium_pass` | CANON S16 cellular-automaton compute pass (`medium_sim.comp`) over `VoxelMirror::pagePool` with CPU live-cell wake/sleep and fenced readback (`kRbRegions = kMaxFramesInFlight + 1`) |
 | `raymarch_pass` | Half-res lighting half-pass (`record_light`, `-DGIGA_LIGHT_HALF`) + fullscreen two-level DDA world pass (`raymarch.frag`, `-DGIGA_LIGHT_SAMPLED`, 8³ brick skip, media/glass Beer absorption) writing honest `gl_FragDepth` |
 | `prop_mesh` | Procedural flat-shaded mesh catalog (`PropShape`: `Box`, `CylinderX`, `CylinderY`, `CylinderZ`, `Sphere`) and 64 B `PropInstance` (with `quat rot`, `vec3 scale`, `matId`, `emissive`, `flags`, `animPhase`) |
-| `prop_pass` | Unified mesh pass (`bodies.md` S28.8; `BodyPass` and `body.vert` removed 2026-11-30): one shared instance buffer with two `MeshSet`s — `Static` (props + antourage, `kRootPropInstances = 2^17`, `prop.vert` + `prop.frag`) and `Dynamic` (bodies, `kMaxBodies = std::bit_ceil((4096 + 7168) * 7) = 2^17`, `prop.vert` + `cube.frag`), `kMeshRangeCount = 10` indirect ranges |
+| `prop_pass` | Unified mesh pass (`bodies.md` S28.8; `BodyPass` and `body.vert` removed 2026-11-30): one shared instance buffer with two `MeshSet`s — `Static` (props + antourage, `kRootPropInstances = 2^17`, `prop.vert` + `prop.frag`) and `Dynamic` (bodies, `kMaxBodies = std::bit_ceil((4096 + 7168) * 7) = 2^17`), one pipeline (`prop.vert` + `prop.frag`) for both since step 2в, `kMeshRangeCount = 10` indirect ranges |
 | `body_instances` | `collect_body_instances`: per-frame collector filling `PropPass`'s `Dynamic` set from `Transform + AABB + Renderable` (skips `CameraTag` and `StaticPropTag`, expands `BodyParts` with one toroidal shift per body, rotates `RigidBody`, uses `Sphere` when no `ContactForm`) |
 | `gpu_cull_pass` | `cull.comp`: GPU frustum (6 planes over rotated per-instance bounds) + fog-radius + toroidal wrap culling across all `kMeshRangeCount` ranges into `VkDrawIndexedIndirectCommand` buffers |
 | `verlet_pass` | Unified GPU Verlet pass (`verlet_sim.comp`) replacing old `wire_pass`/`cloth_pass`/`particle_pass`: single SoA point pool (`kRootAntouragePoints = 2^20`, `kRootParticles = 32768`, `kRootShards = 1024`), collides against `VoxelMirror` `masks`/`types`, lit by `GpuLightGrid` set 1; draws `wire`, `cloth`, `shard`, and alpha-blended `particle` pipelines |
@@ -178,7 +178,7 @@ per-material surface generator** (`shaders/material_surface.glsl` +
   `source_rules`).
 - **Bodies & planned PS1 model pipeline:** Today `collect_body_instances` leaves
   `matId = 0` (`air`) on dynamic body instances, shaded via `prop.vert` +
-  `cube.frag` (`roughness = 0.50`, ACES tonemapping). Offline Blender PS1 `.glb`
+  `prop.frag` like every mesh (material 0: surface ≡ 1, no bump, no emissive). Offline Blender PS1 `.glb`
   parts, outfits/hair atlases, palette masks, and face stamps are already
   committed under `assets/models/` (`looks.csv`, `faces/face_stamps.csv`,
   `src/build_models.py`); wiring them into `PropPass` (unified ACES look step
@@ -204,9 +204,10 @@ Values live as `constexpr` in [main.cpp](src/app/main.cpp). Keeping `CubePush`
 at **112 bytes** stays under Vulkan's guaranteed 128-byte push-constant floor.
 
 Lighting is computed in **linear** space and encoded to sRGB at the end of the
-scene shader (`raymarch.frag` and `cube.frag` apply ACES filmic tonemapping +
-sRGB encode; `prop.frag` currently encodes sRGB + IGN dither without ACES until
-`bodies.md` step 2в unifies both sets). The scene pass renders into an offscreen
+scene shader (`raymarch.frag` and `prop.frag` apply the one ACES filmic tone map
+`aces_filmic@shaders/surface_lib.glsl` + sRGB encode — step 2в of `bodies.md`,
+2026-12-01; before it bodies used `cube.frag` and props encoded sRGB with IGN
+dither and no tone map). The scene pass renders into an offscreen
 `VK_FORMAT_R16G16B16A16_SFLOAT` HDR target; `VulkanRenderer::begin_post_pass()`
 then runs `post_pass.frag` (CRT curvature, scanlines, chromatic aberration,
 vignette, phosphor wash — disabled in `--no-crt` or `stereo3d`) into the

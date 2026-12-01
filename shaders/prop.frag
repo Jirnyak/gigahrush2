@@ -1,6 +1,15 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-// prop.frag — fragment shader for GPU-instanced prop meshes with Milestone 2 shading.
+// prop.frag — ЕДИНСТВЕННАЯ фрагментная стадия прохода мешей: оба набора
+// PropPass (статика — пропы и антураж, динамика — тела и сорванные пропы,
+// [render/prop_pass.h] MeshSet) шейдятся здесь. Шаг 2в «Одной системы мешей»
+// ([markoaudit/plans/bodies.md], решение владельца 2026-12-01: «один вид всех
+// мешей — как мир»): поверхность материала (шершавость, бамп, эмиссив) — своя,
+// спекуляр, ambient, туман с дрожью самосбора и тонмап ACES — общие с миром
+// (raymarch.frag) функциями surface_lib.glsl / volumetric_fog.glsl. До шага у
+// тел был свой cube.frag (ACES), у пропов — sRGB без тонмапа: сорванный проп
+// менял тон, переезжая из статики в динамику. У материала 0 (тела) поверхность
+// тождественна единице, бампа нет, эмиссива нет.
 
 layout(location = 0) in vec3  vNormal;
 layout(location = 1) in vec3  vColor;
@@ -187,8 +196,11 @@ void main() {
 
     // Calibrated material roughness & Blinn-Phong specular
     float roughness = compute_prop_roughness(vMat, g);
-    float specPow     = max(2.0 / (roughness * roughness * roughness * roughness + 1e-4) - 2.0, 1.0);
-    float specIntensity = (1.0 - roughness) * 0.5;
+    // Вывод спекуляра — та же формула, что у мира и тел (spec_terms). Здесь
+    // жила своя копия с вдвое большей интенсивностью (0.5 против 0.25 мира) —
+    // дрейф копии, не решение; снят шагом 2в.
+    float specPow, specIntensity;
+    spec_terms(roughness, specPow, specIntensity);
 
     // Прямой свет — ЕДИНЫЙ цикл по light grid: лампы этажа, фонарик в руке (свет
     // сетки), мобы, трассеры, конусы. [volumetric_fog.glsl]
@@ -243,13 +255,12 @@ void main() {
     }
 
     float fog = distance_fog(d, pc.fog.x, pc.fog.y);
+    fog = samosbor_fog_flicker(fog, samosborPulse, timeSec, vWorldPos);
 
     lit = mix(lit, vec3(0.0), fog);
 
-    vec3 srgb = pow(max(lit, vec3(0.0)), vec3(1.0 / kGamma));
-
-    float ign = ign_jitter(gl_FragCoord.xy); // одна копия, volumetric_fog.glsl
-    srgb += (ign - 0.5) / 255.0 * (1.0 - fog);
-
+    // Тонмап и кодирование — как у мира (дизеринг после кодирования снят:
+    // у мира его нет, вид один).
+    vec3 srgb = pow(aces_filmic(lit), vec3(1.0 / kGamma));
     outColor = vec4(srgb, 1.0);
 }

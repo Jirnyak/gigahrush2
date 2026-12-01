@@ -5,7 +5,7 @@
 > `16³ × 15`), гибридный свет (`kFullResLights = 4` + безусловный полурезный
 > полупасс `RaymarchPass::record_light`), запечённая видимость `light_vis_bake`
 > (включая дисковый кэш `.lvc` и дельта-патчи карва), тени `giga_shadow` на
-> стенах и в растровых пассах (`shadow_march.glsl` в `cube.frag`/`prop.frag`),
+> стенах и в растровых пассах (`shadow_march.glsl` в `prop.frag`),
 > единая сетка в `VerletPass` (`dressing_light`). Устаревшие заметки и мёртвые
 > бюджеты в таблицах ниже обновлены по живому коду.
 
@@ -154,7 +154,7 @@ DDA. Возврат — git revert 391b23ea + ручка в Settings (ui-epic); 
      Смещения единые, у вызывающего: старт `P + N*0.06` (четверть атома —
      не родиться в собственном теле), финиш `d - 0.26` (не врезаться в
      арматуру источника: лампочка висит вплотную к потолку).
-   - `shaders/cube.frag` и `shaders/prop.frag` (`PropPass` dynamic и static) —
+   - `shaders/prop.frag` (`PropPass`, оба набора — static и dynamic) —
      полноценный DDA-луч по воксельному зеркалу через `shaders/shadow_march.glsl`
      и `VoxelMirror::shadow_set()` (`set = 2`). Прежнего стаба `1.0` в растре
      больше нет.
@@ -288,7 +288,7 @@ DDA. Возврат — git revert 391b23ea + ручка в Settings (ui-epic); 
 
 Теневой сет воксельного зеркала (`masks` + `classes` + `occ`, `VoxelMirror::shadow_set()`)
 идёт третьим сетом (`set = 2`) в `PropPass` (единый пасс для `MeshSet::Static`
-и `MeshSet::Dynamic` — оба пайплайна с `prop.frag` и `cube.frag` получают его
+и `MeshSet::Dynamic` — один пайплайн `prop.frag` с шага 2в получает его
 автоматически); `shaders/shadow_march.glsl` — тот же двухуровневый DDA, что и у
 мира, но только занятость, без материалов. Тела и пропсы ПРИНИМАЮТ тени
 мира: лампа больше не светит на труп сквозь стену; carve дыры открывает свет

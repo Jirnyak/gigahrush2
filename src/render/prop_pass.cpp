@@ -128,30 +128,13 @@ bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
     std::vector<char> vsrc, fsrc;
     if (!read_file(join(shaderDir, "prop.vert.spv"), vsrc)) return false;
 
-    // prop.frag.spv has full emissive support; fall back to cube.frag.spv if not built yet
-    std::string fpath = join(shaderDir, "prop.frag.spv");
-    if (!read_file(fpath, fsrc)) {
-        std::fprintf(stderr, "[prop] prop.frag.spv not found, "
-                     "falling back to cube.frag.spv\n");
-        if (!read_file(join(shaderDir, "cube.frag.spv"), fsrc))
-            return false;
-    }
+    // ОДНА фрагментная стадия на оба набора (шаг 2в, см. record() в шапке).
+    if (!read_file(join(shaderDir, "prop.frag.spv"), fsrc)) return false;
 
-    // The dynamic set's fragment stage: bodies keep the look they had in the
-    // body pass (cube.frag) — see record() in the header for why the two
-    // fragment stages are not merged in this step.
-    std::vector<char> bsrc;
-    if (!read_file(join(shaderDir, "cube.frag.spv"), bsrc)) return false;
-
-    VkShaderModule vs = VK_NULL_HANDLE, fs = VK_NULL_HANDLE, bfs = VK_NULL_HANDLE;
+    VkShaderModule vs = VK_NULL_HANDLE, fs = VK_NULL_HANDLE;
     if (!make_module(dev_->device, vsrc, &vs)) return false;
     if (!make_module(dev_->device, fsrc, &fs)) {
         vkDestroyShaderModule(dev_->device, vs, nullptr);
-        return false;
-    }
-    if (!make_module(dev_->device, bsrc, &bfs)) {
-        vkDestroyShaderModule(dev_->device, vs, nullptr);
-        vkDestroyShaderModule(dev_->device, fs, nullptr);
         return false;
     }
 
@@ -261,18 +244,10 @@ bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
     gp.renderPass          = rp;
     gp.subpass             = 0;
 
-    bool ok = vkCreateGraphicsPipelines(dev_->device, VK_NULL_HANDLE, 1, &gp,
-                                        nullptr, &pipeline_) == VK_SUCCESS;
-    if (ok) {
-        // Same vertex stage, vertex input, raster and depth state — only the
-        // fragment stage differs (the dynamic set's look).
-        stages[1].module = bfs;
-        ok = vkCreateGraphicsPipelines(dev_->device, VK_NULL_HANDLE, 1, &gp,
-                                       nullptr, &dynPipeline_) == VK_SUCCESS;
-    }
+    const bool ok = vkCreateGraphicsPipelines(dev_->device, VK_NULL_HANDLE, 1, &gp,
+                                              nullptr, &pipeline_) == VK_SUCCESS;
     vkDestroyShaderModule(dev_->device, vs, nullptr);
     vkDestroyShaderModule(dev_->device, fs, nullptr);
-    vkDestroyShaderModule(dev_->device, bfs, nullptr);
     if (!ok) std::fprintf(stderr, "[prop] pipeline creation failed\n");
     return ok;
 }
@@ -291,10 +266,6 @@ void PropPass::destroy() {
     if (pipeline_) {
         vkDestroyPipeline(dev_->device, pipeline_, nullptr);
         pipeline_ = VK_NULL_HANDLE;
-    }
-    if (dynPipeline_) {
-        vkDestroyPipeline(dev_->device, dynPipeline_, nullptr);
-        dynPipeline_ = VK_NULL_HANDLE;
     }
     layout_ = VK_NULL_HANDLE;
     dev_ = nullptr;
@@ -434,12 +405,11 @@ void PropPass::upload_instances(uint32_t frameIndex) {
 void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
                       const CubePush& push, MeshSet set,
                       VkDescriptorSet lightGridSet, VkDescriptorSet shadowSet) {
-    const VkPipeline pipe = set == MeshSet::Static ? pipeline_ : dynPipeline_;
-    if (!pipe) return;
+    if (!pipeline_) return;
     const int r0 = mesh_range(set, 0);
     const auto& lists = set == MeshSet::Static ? cpuInst_ : dynInst_;
 
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_);
     if (layout_ != VK_NULL_HANDLE) {
         if (lightGridSet != VK_NULL_HANDLE) {
             vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 1, 1, &lightGridSet, 0, nullptr);

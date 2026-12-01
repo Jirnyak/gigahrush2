@@ -222,7 +222,7 @@ jobs:
                   if not dep_file.is_file():
                       raise SystemExit(f"missing staged dylib for {m.name}: {dep}")
 
-          for req in ("shaders/cube.frag.spv", "data/textures/factory_wall.ktx2",
+          for req in ("shaders/prop.frag.spv", "data/textures/factory_wall.ktx2",
                       "libMoltenVK.dylib", "vulkan/icd.d/MoltenVK_icd.json"):
               if not (dist / req).is_file():
                   raise SystemExit(f"missing required package asset: {dist / req}")

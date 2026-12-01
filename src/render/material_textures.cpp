@@ -273,8 +273,8 @@ bool MaterialTextures::create_layout() {
         setCount = 2;
     }
     // Set 2 — теневой сет вокселного зеркала ([ddalight.md]): giga_shadow в
-    // cube.frag/prop.frag маршует занятость мира. Пайплайны prop-пасса делят
-    // ЭТОТ layout, так что сет достаётся им бесплатно.
+    // prop.frag маршует занятость мира. Пайплайн прохода мешей делит ЭТОТ
+    // layout, так что сет достаётся ему бесплатно.
     if (shadowSetLayout_ != VK_NULL_HANDLE) {
         setLayouts[2] = shadowSetLayout_;
         setCount = 3;

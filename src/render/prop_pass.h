@@ -2,8 +2,8 @@
 //
 // Renders the mesh catalog for TWO sets of instances — static props and
 // dynamic bodies (MeshSet below) — each (set, mesh) pair as one indirect draw
-// over its RANGE of a single shared instance buffer. One vertex stage
-// (prop.vert); the fragment stage is per set (prop.frag / cube.frag).
+// over its RANGE of a single shared instance buffer. One pipeline for both:
+// prop.vert + prop.frag (step 2в — one look for every mesh, like the world).
 //
 // Who decides what is drawn: GpuCullPass (frustum + fog + torus wrap) and
 // ONLY GpuCullPass. This pass stores everything the floor submitted (up to
@@ -118,8 +118,7 @@ public:
     PropPass& operator=(const PropPass&) = delete;
 
     // `pipelineLayout` is borrowed from MaterialTextures (same push-constant block).
-    // `shaderDir` must contain prop.vert.spv and prop.frag.spv (falls back to
-    // cube.frag.spv when prop.frag.spv is absent).
+    // `shaderDir` must contain prop.vert.spv and prop.frag.spv.
     bool init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
               VkRenderPass renderPass, const char* shaderDir);
 
@@ -144,11 +143,12 @@ public:
     void upload_instances(uint32_t frameIndex);
 
     // Record one SET's draws into `cmd` (the static set and the dynamic set sit
-    // in their own GPU-timer brackets, bodies first as ever). Each set has its
-    // own pipeline over the same vertex stage: statics shade with prop.frag,
-    // bodies keep cube.frag until И5 (step 3) — the two fragment stages are two
-    // looks (cube.frag tone-maps ACES like the world, prop.frag does not), and
-    // choosing one look for both is a decision of its own, not of this pass.
+    // in their own GPU-timer brackets, bodies first as ever). Both sets bind
+    // the SAME pipeline (prop.vert + prop.frag): one look for every mesh, the
+    // world's ACES tone map included — owner's decision 2026-12-01, step 2в of
+    // [markoaudit/plans/bodies.md]. Until then bodies shaded with cube.frag
+    // (ACES) and statics with prop.frag (no tone map), so a detached prop
+    // changed tone on the hop from the static set to the dynamic one.
     void record(VkCommandBuffer cmd, uint32_t frameIndex,
                 const CubePush& push, MeshSet set,
                 VkDescriptorSet lightGridSet = VK_NULL_HANDLE,
@@ -225,9 +225,8 @@ private:
     uint32_t overflowDropped_ = 0;
     bool overflowReported_ = false;
 
-    // DYNAMIC set: second pipeline (prop.vert + cube.frag, see record()),
-    // per-shape lists refilled every frame, its own count and its own shout.
-    VkPipeline dynPipeline_ = VK_NULL_HANDLE;
+    // DYNAMIC set: per-shape lists refilled every frame, its own count and
+    // its own shout; drawn with the same pipeline as the static set.
     std::array<std::vector<PropInstance>, kPropShapeCount> dynInst_;
     uint32_t dynTotal_ = 0;
     bool dynOverflowWarned_ = false;

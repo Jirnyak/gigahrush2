@@ -40,7 +40,7 @@ struct PropInstance {
     vec3    origin;    // world-space CENTRE of the unit mesh
     float   pad0_ = 0.0f; // keeps `rot` on its own std430 vec4
     quat    rot;       // orientation, applied after `scale` (identity = authored axes)
-    vec3    color;     // display-referred RGB (cube.frag gamma-expands it)
+    vec3    color;     // display-referred RGB (prop.frag gamma-expands it)
     uint8_t matId;     // material id (0-30), same encoding as CubeInstance
     uint8_t emissive;  // 0-255 -> 0.0-2.0 emissive multiplier (crystals/lamps)
     uint8_t flags;     // bit0=flipX, bit1=damaged(tint darker), bit2=glow pulse

@@ -185,7 +185,7 @@ constexpr int kWinH = 720;
 // The sim tick rate now lives in core/tick.h so the tests can see the same number.
 // See that header for why it is 125 and not 120.
 
-// Lighting tunables, packed into the dead lanes of CubePush (see cube.frag).
+// Lighting tunables, packed into the dead lanes of CubePush (see prop.frag).
 // The floors are windowless interiors and ambient is deliberately near-black;
 // raise kAmbient and the world flattens back into an evenly-lit mosaic.
 //
@@ -203,14 +203,14 @@ constexpr float kAmbient = 0.06f;       // fog.w, scales the atmospheric hemisph
 // Ambient is always fully occluded; this is the share of the lamp, and it is a dial
 // because occluding a direct light is not physical — it is a legibility choice. At
 // 0 AO is nearly invisible in this scene, because ambient is only ~8% of the image
-// here (see cube.frag). 0.65 reads as contact shadow without making corridors feel
+// here (see raymarch.frag). 0.65 reads as contact shadow without making corridors feel
 // like caves. «Доля лампы» здесь читается как доля СЕТОЧНОГО света: после смерти
 // налобника прямой свет — это лампы этажа и фонарик в руке.
 constexpr float kAoDirect = 0.65f;
 // How far the world closes in at the peak of a samosbor, as a fraction of the normal
 // fog end. The fog is the ONLY visual the hazard has right now, and it is deliberately
 // a range squeeze rather than a colour: fog mixes to BLACK and the encode satisfies
-// f(0) == 0, which is what hides the toroidal wrap seam ([cube.frag]). Tinting the fog
+// f(0) == 0, which is what hides the toroidal wrap seam ([surface_lib.glsl] aces_filmic). Tinting the fog
 // would break that unless the clear colour moved with it, and a visible seam is the
 // worst failure this renderer has. Pulling the range IN is strictly safe — more fog
 // hides the seam harder, never less.
@@ -1177,7 +1177,7 @@ const game::FloorCatalog& floor_catalog() {
 // `samosbor_phase01` — produces both halves with no extra state to keep in sync.
 //
 // A squeeze and NOT a tint, deliberately: fog mixes to black and the encode satisfies
-// f(0) == 0, which is what hides the toroidal wrap seam ([cube.frag]). Tinting would
+// f(0) == 0, which is what hides the toroidal wrap seam ([surface_lib.glsl] aces_filmic). Tinting would
 // break that unless the clear colour moved with it, and a visible seam is the worst
 // failure this renderer has. Pulling the range in is strictly safe — more fog hides
 // the seam harder, never less.
@@ -2281,7 +2281,7 @@ Entity possess_nearest_survivor(Registry& reg, game::NpcPool& pool, LayerId laye
 // shaders/ рядом с exe (ровно то, что оставит неполная распаковка) прошёл бы
 // проверку на каталог и увёл бы поиск от рабочего пути сборки.
 static bool shader_dir_has_spv(const std::string& dir) {
-    const std::string probe = dir + "/cube.frag.spv";
+    const std::string probe = dir + "/prop.frag.spv";
     std::FILE* f = giga::app::fopen_utf8(probe, "rb");
     if (!f) return false;
     std::fclose(f);

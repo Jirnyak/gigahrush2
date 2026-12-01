@@ -941,11 +941,7 @@ void main() {
             // Окружение (0.30 своего тона) плюс самосвечение среды.
             vec3 mediaCol = (gMediaTint * 0.30 + gMediaGlow) / max(gMediaDepth, 1e-4);
             miss = mediaCol * (1.0 - mT);
-            vec3 mx = max(miss, vec3(0.0));
-            miss = clamp((mx * (2.51 * mx + 0.03)) /
-                             (mx * (2.43 * mx + 0.59) + 0.14),
-                         0.0, 1.0);
-            miss = pow(miss, vec3(1.0 / kGamma));
+            miss = pow(aces_filmic(miss), vec3(1.0 / kGamma));
         }
         outColor = vec4(miss, 1.0);
         gl_FragDepth = 1.0;
@@ -1130,14 +1126,11 @@ void main() {
 
     float fog = distance_fog(d, pc.fog.x, pc.fog.y);
 
-    float fogFlicker = 1.0 + samosborPulse * 0.35 * sin(timeSec * 22.0 + vWorldPos.x * 0.4 + vWorldPos.y * 0.3);
-    fog = clamp(fog * fogFlicker, 0.0, 1.0);
+    fog = samosbor_fog_flicker(fog, samosborPulse, timeSec, vWorldPos);
 
     lit = mix(lit, vec3(0.0), fog);
 
-    vec3 x = max(lit, vec3(0.0));
-    vec3 mapped = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
-    vec3 srgb = pow(mapped, vec3(1.0 / kGamma));
+    vec3 srgb = pow(aces_filmic(lit), vec3(1.0 / kGamma));
     outColor = vec4(srgb, 1.0);
 #endif // GIGA_LIGHT_HALF else-ветка (полный кадр)
 }
