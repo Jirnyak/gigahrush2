@@ -1,21 +1,23 @@
-id,name,shape,fall_mode,emissive,mat_id,color_r_e3,color_g_e3,color_b_e3,mass_g,size_x_m,size_y_m,size_z_m,explosive_g,charge_trigger
-terminal,Терминал,Box,SimpleFall,0,3,320,350,380,45000,0.9,0.45,1.4,0,none
-electrical_shield,Электрощиток,Box,SimpleFall,0,4,180,200,220,25000,0.6,0.22,0.9,0,none
-bare_bulb,Лампочка Ильича,CylinderZ,GpuHandoff,210,20,1000,780,450,300,0.12,0.12,0.22,0,none
-flood_lamp,Прожектор,Box,GpuHandoff,150,20,1000,780,450,6000,0.5,0.14,0.28,0,none
-padic_stair_bulb,Лампочка падика,CylinderZ,GpuHandoff,210,20,1000,950,700,300,0.12,0.12,0.22,0,none
-kitchen_stove,Плита,Box,SimpleFall,0,4,420,430,400,80000,0.7,0.6,0.9,0,none
-kitchen_table,Стол,Box,SimpleFall,0,3,520,420,300,25000,1.1,0.7,0.78,0,none
-toilet_pan,Унитаз,CylinderZ,SimpleFall,0,3,880,890,870,35000,0.4,0.4,0.75,0,none
-bed_cot,Койка,Box,SimpleFall,0,3,300,340,420,40000,1.9,0.85,0.5,0,none
-supply_crate,Ящик,Box,SimpleFall,0,4,420,460,380,30000,1.1,1.1,0.9,0,none
-grenade,Граната Ф-1,CylinderZ,RagdollRoll,0,19,420,500,280,600,0.06,0.06,0.12,60,none
-fuel_barrel,Бочка с горючим,CylinderZ,RagdollRoll,0,19,700,280,200,170000,0.6,0.6,0.9,150,damage
-street_lamp,Уличный фонарь,CylinderZ,GpuHandoff,200,20,1000,760,380,2000,0.24,0.24,0.35,0,none
-lift_button,Кнопка лифта,Box,SimpleFall,1,4,850,300,200,800,0.18,0.06,0.26,0,none
-lift_panel,Панель лифта,Box,SimpleFall,1,4,880,860,700,2500,0.34,0.05,0.5,0,none
-workbench,Верстак,Box,SimpleFall,0,4,460,440,400,120000,1.6,0.7,0.95,0,none
-lathe,Станок,Box,SimpleFall,0,4,360,380,400,300000,1.4,0.8,1.3,0,none
-lab_bench,Лабстол,Box,SimpleFall,0,3,780,800,820,90000,1.6,0.7,0.95,0,none
-sofa,Диван,Box,SimpleFall,0,3,420,380,330,60000,1.8,0.8,0.8,0,none
-sink,Раковина,Box,SimpleFall,0,3,820,830,840,20000,0.55,0.45,0.85,0,none
+id,name,shape,fall_mode,emissive,mat_id,color_r_e3,color_g_e3,color_b_e3,mass_g,size_x_m,size_y_m,size_z_m,fill_mat_id,fill_atoms
+terminal,Терминал,Box,SimpleFall,0,3,320,350,380,45000,0.9,0.45,1.4,0,0
+electrical_shield,Электрощиток,Box,SimpleFall,0,4,180,200,220,25000,0.6,0.22,0.9,0,0
+bare_bulb,Лампочка Ильича,CylinderZ,GpuHandoff,210,20,1000,780,450,300,0.12,0.12,0.22,0,0
+flood_lamp,Прожектор,Box,GpuHandoff,150,20,1000,780,450,6000,0.5,0.14,0.28,0,0
+padic_stair_bulb,Лампочка падика,CylinderZ,GpuHandoff,210,20,1000,950,700,300,0.12,0.12,0.22,0,0
+kitchen_stove,Плита,Box,SimpleFall,0,4,420,430,400,80000,0.7,0.6,0.9,0,0
+kitchen_table,Стол,Box,SimpleFall,0,3,520,420,300,25000,1.1,0.7,0.78,0,0
+toilet_pan,Унитаз,CylinderZ,SimpleFall,0,3,880,890,870,35000,0.4,0.4,0.75,0,0
+bed_cot,Койка,Box,SimpleFall,0,3,300,340,420,40000,1.9,0.85,0.5,0,0
+supply_crate,Ящик,Box,SimpleFall,0,4,420,460,380,30000,1.1,1.1,0.9,0,0
+grenade,Граната Ф-1,CylinderZ,RagdollRoll,0,19,420,500,280,600,0.06,0.06,0.12,28,1
+fuel_barrel,Бочка с горючим,CylinderZ,RagdollRoll,0,19,700,280,200,170000,0.6,0.6,0.9,27,25
+street_lamp,Уличный фонарь,CylinderZ,GpuHandoff,200,20,1000,760,380,2000,0.24,0.24,0.35,0,0
+lift_button,Кнопка лифта,Box,SimpleFall,1,4,850,300,200,800,0.18,0.06,0.26,0,0
+lift_panel,Панель лифта,Box,SimpleFall,1,4,880,860,700,2500,0.34,0.05,0.5,0,0
+workbench,Верстак,Box,SimpleFall,0,4,460,440,400,120000,1.6,0.7,0.95,0,0
+lathe,Станок,Box,SimpleFall,0,4,360,380,400,300000,1.4,0.8,1.3,0,0
+lab_bench,Лабстол,Box,SimpleFall,0,3,780,800,820,90000,1.6,0.7,0.95,0,0
+sofa,Диван,Box,SimpleFall,0,3,420,380,330,60000,1.8,0.8,0.8,0,0
+sink,Раковина,Box,SimpleFall,0,3,820,830,840,20000,0.55,0.45,0.85,0,0
+acid_barrel,Бочка с кислотой,CylinderZ,RagdollRoll,0,19,200,720,180,180000,0.6,0.6,0.9,23,24
+blood_blob,Кровавый сгусток,CylinderZ,GpuHandoff,0,2,420,40,40,40000,0.5,0.5,0.45,25,16

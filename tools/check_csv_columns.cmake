@@ -317,8 +317,8 @@ set(GIGA_CSV_COLUMNS
     "props.csv:size_x_m:LIVE:.sizeXMm"
     "props.csv:size_y_m:LIVE:.sizeYMm"
     "props.csv:size_z_m:LIVE:.sizeZMm"
-    "props.csv:explosive_g:LIVE:.explosiveG"
-    "props.csv:charge_trigger:LIVE:.chargeTrigger"
+    "props.csv:fill_mat_id:LIVE:.fillMatId"
+    "props.csv:fill_atoms:LIVE:.fillAtoms"
     # --- data/monster_traits.csv: 18 столбцов ------------------------------
     "monster_traits.csv:idx:GEN:сверка порядка строк с data/mobs.csv — генератор роняет генерацию при съезде"
     "monster_traits.csv:id:GEN:ключ вида — резолвится в MobKind при генерации"

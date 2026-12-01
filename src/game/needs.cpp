@@ -171,39 +171,7 @@ float needs_speed_scale(const Needs& n) {
 
 int relief_urine(World& w, const vec3& pos, int count,
                  std::vector<std::uint32_t>& cells) {
-    // Метры → глобальный субвоксель. Те же свёртки, что у универсальной кисти
-    // (`app/main.cpp`, писатель Brush): клетка тора + атом в ней.
-    const float sv = kCellSize / static_cast<float>(kSubDim);
-    const int gx = static_cast<int>(std::floor(pos.x / sv));
-    const int gy = static_cast<int>(std::floor(pos.y / sv));
-    const int gz = static_cast<int>(std::floor(pos.z / sv));
-    const auto cell = [](int g) {
-        return wrap_macro(static_cast<int>(
-            std::floor(static_cast<float>(g) / static_cast<float>(kSubDim))));
-    };
-    const auto atom = [](int g) { return ((g % kSubDim) + kSubDim) % kSubDim; };
-    // Точка тела, затем 26 соседей ПО РАССТОЯНИЮ (грани, рёбра, углы): кучка
-    // ложится лужицей вокруг, а не стопкой в одной точке; дальше её разведёт
-    // автомат. Порядок фиксирован — запись детерминирована.
-    int written = 0;
-    for (int ring = 0; ring <= 3 && written < count; ++ring)
-        for (int dz = -1; dz <= 1 && written < count; ++dz)
-            for (int dy = -1; dy <= 1 && written < count; ++dy)
-                for (int dx = -1; dx <= 1 && written < count; ++dx) {
-                    if (dx * dx + dy * dy + dz * dz != ring) continue;
-                    const int ax = gx + dx, ay = gy + dy, az = gz + dz;
-                    const int cx = cell(ax), cy = cell(ay), cz = cell(az);
-                    const int sx = atom(ax), sy = atom(ay), sz = atom(az);
-                    if (w.grid().mask(cx, cy, cz).test(sub_bit(sx, sy, sz)))
-                        continue;
-                    if (sub_material_at(w, cx, cy, cz, sx, sy, sz) != kCellAir)
-                        continue;
-                    set_sub_material(w, cx, cy, cz, sx, sy, sz, kMatUrine);
-                    cells.push_back(
-                        static_cast<std::uint32_t>(macro_index(cx, cy, cz)));
-                    ++written;
-                }
-    return written;
+    return pour_matter(w, pos, kMatUrine, count, cells);
 }
 
 NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,

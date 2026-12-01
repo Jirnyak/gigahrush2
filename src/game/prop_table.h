@@ -10,10 +10,11 @@
 #include <type_traits>
 
 #include "core/math.h"
+#include "world/material_props.h"
 
 namespace giga::game {
 
-inline constexpr std::size_t kPropCount = 20;
+inline constexpr std::size_t kPropCount = 22;
 
 // Row order is data/props.csv row order and is load-bearing: a PropId is an
 // index into the generated table. Append only — never reorder or insert.
@@ -38,6 +39,8 @@ enum class PropId : std::uint16_t {
     LabBench = 17,
     Sofa = 18,
     Sink = 19,
+    AcidBarrel = 20,
+    BloodBlob = 21,
 };
 
 // POD model row. shape is the PropShape ordinal (render/prop_mesh.h); game
@@ -46,7 +49,9 @@ enum class PropId : std::uint16_t {
 //
 // Свет уехал в навес L5 + data/lights.csv (CANON S32 П4а), смысл
 // (interact/verbs/craft_station) — в data/interactables.csv (П4б-г).
-// Модель держит геометрию, материал, массу и (пока «всё — материя») ВВ.
+// Модель держит геометрию, материал оболочки (`matId`) и наполнение
+// (`fillMatId`, `fillAtoms`, эпик «всё — материя»). Взрыв = свойство
+// наполнения (`material_blast_eq_g(fillMatId) * fillAtoms`).
 // Layout is explicit: 1 x uint32, 6 x uint8, 7 x uint16 = 24 bytes, zero pad.
 struct PropDef {
     std::uint32_t massG;            // 0  universal mass, GRAMS ([ecs] Mass)
@@ -54,11 +59,9 @@ struct PropDef {
     std::uint8_t  fallMode;         // 5  PropFallMode ordinal
     std::uint8_t  pad6_;            // 6  explicit padding (was interactKind)
     std::uint8_t  emissive;         // 7  0..255 PropPass emissive
-    std::uint8_t  matId;            // 8
-    // ЗАРЯД ([charge.h] Charge, решение владельца 2026-08-21: «пропы в целом
-    // могут взрываться»). explosiveG — масса ВВ в граммах, 0 = не заряд.
-    std::uint8_t  chargeTrigger;    // 9  ChargeTrigger ниже
-    std::uint16_t explosiveG;       // 10 масса ВВ, граммы
+    std::uint8_t  matId;            // 8  shell material id (materials.csv)
+    std::uint8_t  fillMatId;        // 9  filling material id (0 = hollow/none)
+    std::uint16_t fillAtoms;        // 10 filling sub-voxel count on break
     std::uint16_t colorRE3;         // 12 RGB x1000
     std::uint16_t colorGE3;         // 14
     std::uint16_t colorBE3;         // 16
@@ -70,14 +73,17 @@ static_assert(sizeof(PropDef) == 24, "PropDef must stay a tight 24-byte row");
 static_assert(alignof(PropDef) == 4);
 static_assert(std::is_trivially_copyable_v<PropDef>);
 
-// Как заряд срабатывает. none — сам не детонирует (взводится извне: фитиль
-// гранаты взводит бросающий, [combat.h] spawn_grenade); damage — детонация
-// вместо детача, когда проп сбивают выстрелом (бочка, баллон).
-// Lockstep с CHARGE_TRIGGERS генератора.
-enum class ChargeTrigger : std::uint8_t { None = 0, Damage = 1 };
+inline bool prop_has_filling(const PropDef& d) {
+    return d.fillAtoms > 0 && d.fillMatId != 0;
+}
 
-// Строка — заряд? Выводится из массы ВВ, не объявляется отдельным флагом.
-inline bool prop_is_charge(const PropDef& d) { return d.explosiveG > 0; }
+inline std::uint16_t prop_blast_eq_g(const PropDef& d) {
+    if (d.fillAtoms == 0 || d.fillMatId == 0) return 0u;
+    const std::uint32_t eq = static_cast<std::uint32_t>(d.fillAtoms) *
+                             static_cast<std::uint32_t>(
+                                 material_blast_eq_g(d.fillMatId));
+    return static_cast<std::uint16_t>(eq > 65535u ? 65535u : eq);
+}
 
 
 // Generated from data/props.csv by tools/gen_prop_table.py.

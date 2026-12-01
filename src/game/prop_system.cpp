@@ -1,13 +1,13 @@
 #include "game/prop_system.h"
 #include "ecs/components.h"
 #include "game/body_pose.h"       // поза покоя формы — раскладка трупа (S28)
-#include "game/charge.h"          // Charge/ChargeArmed — навес заряда (L5)
 #include "game/room.h"            // room_at/declared — room_stand_spots
 #include "game/room_supply.h"     // живые хуки: проп встал += / умер −= (S12.4)
 #include "game/verb_table.h"      // prop_fits_room
 #include "sim/cell_bins.h"
 #include "sim/rigid.h"            // rigid_attach_* — детач на рагдолл-ядро
 #include "world/anchor.h"
+#include "world/destruct.h"       // pour_matter — вылив наполнения (всё — материя)
 #include "world/gravity.h"        // GravityFrame/gravity_frames — «пол» и «потолок» СЛОВА ФРЕЙМА
 #include "world/material_props.h" // kMatDensity/kMatHardness — масса и e/μ
 #include "world/surface.h"
@@ -52,6 +52,59 @@ static void mark_dynamic(Registry& reg, Entity prop) {
     reg.emplace_or_replace<DynamicBodyTag>(prop);
 }
 
+static void destroy_prop_at(Registry& reg, World* world, Entity prop,
+                            const vec3& impulse, const vec3& pos,
+                            EventBus& bus, ParticleBurstQueue* bursts,
+                            std::vector<std::uint32_t>* dirtyCells,
+                            std::uint32_t seed) {
+    bus.publish(EventType::PropDetached,
+                static_cast<std::uint32_t>(pos.x),
+                static_cast<std::uint32_t>(pos.y),
+                static_cast<std::uint32_t>(pos.z));
+    if (bursts != nullptr) {
+        std::uint16_t matId = 0;
+        if (reg.all_of<PropMesh>(prop))
+            matId = reg.get<PropMesh>(prop).matId;
+        const float iLen = length(impulse);
+        const vec3 dir = iLen > 1e-6f ? impulse * (0.35f / iLen)
+                                      : vec3{0.0f, 0.0f, 0.35f};
+        // ЧЕРЕПКИ ОБОЛОЧКИ — пары верле-точек с материалом пропа + пыль.
+        bursts->push(pos, dir, ParticleKind::Shard, 5,
+                     matId, seed ^ 0xD3B15u);
+        bursts->push(pos, dir, ParticleKind::Dust, 3,
+                     matId, seed ^ 0xD157u);
+    }
+    if (world != nullptr && dirtyCells != nullptr) {
+        if (const PropOf* po = reg.try_get<PropOf>(prop);
+            po && prop_valid(po->id)) {
+            const PropDef& d = prop_def(po->id);
+            if (prop_has_filling(d) && material_blast_eq_g(d.fillMatId) == 0u) {
+                (void)pour_matter(*world, pos, d.fillMatId, d.fillAtoms,
+                                  *dirtyCells);
+            }
+        }
+    }
+    if (reg.all_of<StaticPropTag>(prop)) {
+        if (const auto* ia = reg.try_get<Interactable>(prop))
+            if (interact_valid(ia->row))
+                supply_interact_at(reg, pos, ia->row, -1);
+    }
+    reg.destroy(prop);
+}
+
+void destroy_prop(Registry& reg, World* world, Entity prop,
+                  const vec3& impulse, EventBus& bus,
+                  ParticleBurstQueue* bursts,
+                  std::vector<std::uint32_t>* dirtyCells,
+                  std::uint32_t seed) {
+    if (!reg.valid(prop)) return;
+    const vec3 pos = reg.all_of<Transform>(prop)
+                         ? reg.get<Transform>(prop).pos
+                         : vec3{};
+    destroy_prop_at(reg, world, prop, impulse, pos, bus, bursts, dirtyCells,
+                    seed);
+}
+
 static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
                                const vec3& impulse, const vec3& pos, const vec3& color,
                                std::uint32_t meshKind, EventBus& bus,
@@ -69,47 +122,18 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
     if (mk == 0u && reg.all_of<PropMesh>(prop))
         mk = static_cast<std::uint32_t>(reg.get<PropMesh>(prop).shape);
 
+    if (mode == PropFallMode::GpuHandoff) {
+        destroy_prop_at(reg, nullptr, prop, impulse, pos, bus, bursts, nullptr,
+                        seed);
+        return;
+    }
+
     // Always announce detach so render/GPU handoff and tests can observe it
     // ([jirnyak.md] section 18 PropDetached -- a/b/c = packed world pos).
     bus.publish(EventType::PropDetached,
                 static_cast<std::uint32_t>(pos.x),
                 static_cast<std::uint32_t>(pos.y),
                 static_cast<std::uint32_t>(pos.z));
-
-    if (mode == PropFallMode::GpuHandoff) {
-        // The mode's whole promise: no CPU debris entity, the SHOW is GPU
-        // particles. It used to keep only the first half and vanish silently —
-        // the burst below is what makes the name true. Tinted by the prop's own
-        // material row, exactly as a severed antourage piece is
-        // ([game/antourage] antourage_carve_step).
-        if (bursts != nullptr) {
-            std::uint16_t matId = 0;
-            if (reg.all_of<PropMesh>(prop))
-                matId = reg.get<PropMesh>(prop).matId;
-            // Burst direction rides the caller's impulse, which callers derive
-            // from the layer's gravity vector — this function has no World and
-            // must NOT invent an axis of its own ([AGENTS.md]: never assume -Z).
-            // Falls back to +Z when the impulse is degenerate — the same last-resort
-            // axis the SimpleFall branch below uses, so the two never disagree.
-            const float iLen = length(impulse);
-            const vec3 dir = iLen > 1e-6f ? impulse * (0.35f / iLen)
-                                          : vec3{0.0f, 0.0f, 0.35f};
-            // ПОЛНЫЙ ВИД GpuHandoff (S3, инкр. 5 verlet-merge): развал на
-            // ЧЕРЕПКИ — пары верле-точек с материалом пропа, кувыркаются и
-            // ложатся; пыль сверху — косметика раскола.
-            bursts->push(pos, dir, ParticleKind::Shard, 5,
-                         matId, seed ^ 0xD3B15u);
-            bursts->push(pos, dir, ParticleKind::Dust, 3,
-                         matId, seed ^ 0xD157u);
-        }
-        // Погибший GpuHandoff-проп покидает ОСНАЩЕНИЕ (живой хук supply,
-        // S12.4, S32 П4б) — тем же законом, что детач ниже (mark_dynamic).
-        if (const auto* ia = reg.try_get<Interactable>(prop))
-            if (interact_valid(ia->row))
-                supply_interact_at(reg, pos, ia->row, -1);
-        reg.destroy(prop);
-        return;
-    }
 
     // Рычаг отрыва — вектор от центра тела к ТОЧКЕ КРЕПЛЕНИЯ (запись якоря
     // S20.2), снятый ДО смерти якоря. Тороидальная дельта поосно. Нет якоря
@@ -275,8 +299,11 @@ bool check_projectile_prop_hits(Registry& reg, LayerId layer, const vec3& projPo
                                 const vec3& projVel,
                                 float projHitRadius, EventBus& bus,
                                 ParticleBurstQueue* bursts, std::uint32_t seed,
-                                Entity source)
+                                Entity source, World* world,
+                                std::vector<std::uint32_t>* dirtyCells,
+                                Entity* outBurstProp)
 {
+    (void)source;
     // Соседство ±1 клетки покрывает радиус попадания только пока он не
     // перерос клетку — контракт for_each_near ([sim/cell_bins.h]); заявлен
     // static_assert-ом у владельца константы (kProjHitRadius, combat.cpp).
@@ -321,17 +348,21 @@ bool check_projectile_prop_hits(Registry& reg, LayerId layer, const vec3& projPo
     });
 
     if (hitEntity != entt::null) {
-        // Заряд с триггером «от урона»: выстрел ВЗВОДИТ, а не срывает —
-        // atTick=0 значит «уже пора», charge_step взорвёт этим же тиком.
-        // Атрибуция килла — стрелявшему (source), не бочке.
-        if (const Charge* c = reg.try_get<Charge>(hitEntity);
-            c && static_cast<ChargeTrigger>(c->trigger) ==
-                     ChargeTrigger::Damage &&
-            !reg.all_of<ChargeArmed>(hitEntity)) {
-            reg.emplace<ChargeArmed>(hitEntity, ChargeArmed{0u, source});
-            return true;
-        }
         vec3 impulse = normalize(projVel) * 3.0f + vec3{0.0f, 0.0f, 1.0f};
+        if (const PropOf* po = reg.try_get<PropOf>(hitEntity);
+            po && prop_valid(po->id)) {
+            const PropDef& d = prop_def(po->id);
+            if (prop_blast_eq_g(d) > 0u) {
+                if (outBurstProp != nullptr) {
+                    *outBurstProp = hitEntity;
+                    return true;
+                }
+            } else if (prop_has_filling(d)) {
+                destroy_prop_at(reg, world, hitEntity, impulse, hitPos, bus,
+                                bursts, dirtyCells, seed);
+                return true;
+            }
+        }
         detach_single_prop(reg, hitEntity, hitMode, impulse, hitPos, hitColor, 0,
                            bus, bursts, seed);
         return true;
@@ -631,9 +662,6 @@ Entity spawn_prop_from_id(Registry& reg, const World& world, const vec3& worldPo
     // Universal mass from the table ([ecs/components.h] Mass): a falling or
     // thrown prop hits with E = m*v^2/2 like everything else in the game.
     reg.emplace_or_replace<Mass>(e, Mass{static_cast<float>(d.massG) * 0.001f});
-    // Строка-заряд ([charge.h] Charge): останется до эпика «всё — материя».
-    if (prop_is_charge(d))
-        reg.emplace<Charge>(e, Charge{d.explosiveG, d.chargeTrigger, 0});
     // Authored size: the unit shape is scaled to the table's exact metres.
     if (auto* pm = reg.try_get<PropMesh>(e))
         pm->scale = vec3{static_cast<float>(d.sizeXMm) * 0.001f,

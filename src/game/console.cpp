@@ -1249,7 +1249,9 @@ bool cmd_prop(ConsoleContext& ctx, int argc, const char* const* argv,
     if (out && cap)
         std::snprintf(out, cap, "prop: %s at cell (%d,%d,%d)%s",
                       prop_id_str(id), cx, cy, ground + 1,
-                      prop_is_charge(d) ? " [CHARGE]" : "");
+                      prop_blast_eq_g(d) > 0
+                          ? " [CHARGE]"
+                          : (prop_has_filling(d) ? " [VESSEL]" : ""));
     return true;
 }
 

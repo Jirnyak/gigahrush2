@@ -206,6 +206,7 @@ def main():
                 % (i, r["name"]))
         mats[-1]["dmg_channel"] = dmgCh
         mats[-1]["dmg_hps"] = dmgHps
+        mats[-1]["blast_eq_g"] = int(fnum(r, "blast_eq_g", i, 0, 65535))
         if (mats[-1]["light_radius_mm"] == 0) != (mats[-1]["light_intensity_e3"] == 0):
             die("row %d (%s): light_radius_mm and light_intensity_e3 must be "
                 "both zero or both set" % (i, r["name"]))
@@ -504,6 +505,16 @@ inline float material_damage_hps(CellType t) {
     return t < kMatCount ? kMatDamageHps[t] : 0.0f;
 }
 
+// ЭНЕРГИЯ ВЗРЫВА МАТЕРИАЛА (CANON S16, «всё — материя»): тротиловый эквивалент
+// одного субвокселя в граммах (`blast_eq_g` data/materials.csv). Граната = 1 атом
+// тротила (60 г), топливная бочка = 25 атомов топлива (25 × 6 = 150 г).
+inline constexpr std::uint16_t kMatBlastEqG[kMatCount] = {
+%(blast_eq_g)s};
+
+inline std::uint16_t material_blast_eq_g(CellType t) {
+    return t < kMatCount ? kMatBlastEqG[t] : 0u;
+}
+
 } // namespace giga
 """ % {
             "phase": elements(mats, ["%d" % PHASE[m["phase"]] for m in mats], names),
@@ -514,6 +525,7 @@ inline float material_damage_hps(CellType t) {
             "light_pass": elements(mats, ["%d" % m["light_pass"] for m in mats], names),
             "dmg_channel": elements(mats, ["%d" % m["dmg_channel"] for m in mats], names),
             "dmg_hps": elements(mats, ["%.3ff" % m["dmg_hps"] for m in mats], names),
+            "blast_eq_g": elements(mats, ["%d" % m["blast_eq_g"] for m in mats], names),
             "albedo_r": elements(mats, ["%.3ff" % m["albedo"][0] for m in mats], names),
             "albedo_g": elements(mats, ["%.3ff" % m["albedo"][1] for m in mats], names),
             "albedo_b": elements(mats, ["%.3ff" % m["albedo"][2] for m in mats], names),

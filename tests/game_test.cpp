@@ -3115,7 +3115,8 @@ static void test_ranged_table() {
         // с ненулевым dmg — вторая цифра разошлась бы с первой.
         if (ranged_is_explosive(*d)) {
             CHECK(d->dmg == 0);
-            CHECK(prop_def(static_cast<PropId>(d->thrownPropId)).explosiveG > 0);
+            CHECK(prop_blast_eq_g(
+                      prop_def(static_cast<PropId>(d->thrownPropId))) > 0);
         } else {
             CHECK(d->dmg > 0);
         }
@@ -3845,13 +3846,15 @@ static void test_grenade() {
     // gen_ranged_table отказывает гранатной строке с dmg != 0.
     CHECK(gdef.dmg == 0);
     CHECK(gdef.thrownPropId != 255);
-    const PropDef& gprop = prop_def(static_cast<PropId>(gdef.thrownPropId));
-    CHECK(gprop.explosiveG == 60);                 // Ф-1: 60 г ТНТ
+    const PropId grenPropId = static_cast<PropId>(gdef.thrownPropId);
+    const PropDef& gprop = prop_def(grenPropId);
+    const std::uint16_t kGrenEqG = prop_blast_eq_g(gprop);
+    CHECK(kGrenEqG == 60);                         // Ф-1: 1 атом ТНТ = 60 г
     CHECK(static_cast<PropFallMode>(gprop.fallMode) ==
           PropFallMode::RagdollRoll);              // граната КАТАЕТСЯ (S3)
     // Калибровка вывода держит старый баланс бит-в-бит: 90 в центре, 5.0 м.
-    CHECK(charge_dmg(gprop.explosiveG) == 90);
-    const float kBlastR = charge_radius_m(gprop.explosiveG);
+    CHECK(charge_dmg(kGrenEqG) == 90);
+    const float kBlastR = charge_radius_m(kGrenEqG);
     CHECK(std::fabs(kBlastR - 5.0f) < 1e-3f);
 
     // The blast must not be narrower than the sphere in which a plain bullet already
@@ -3927,8 +3930,11 @@ static void test_grenade() {
                             static_cast<float>(gprop.massG) * 0.001f,
                             restitution_from_hardness(hard),
                             friction_from_hardness(hard));
-        r.emplace<Charge>(g, Charge{gprop.explosiveG, gprop.chargeTrigger, 0});
-        r.emplace<ChargeArmed>(g, ChargeArmed{atTick, src});
+        r.emplace<PropOf>(g, PropOf{grenPropId});
+        r.emplace<ChargeArmed>(
+            g, ChargeArmed{atTick, src, prop_blast_eq_g(gprop), gprop.fillMatId,
+                           static_cast<std::uint8_t>(DamageChannel::Kinetic),
+                           gprop.fillAtoms});
         return g;
     };
 
@@ -3969,7 +3975,7 @@ static void test_grenade() {
         CHECK(hp0 - pool.hp(tid) == expect);
         CHECK(expect == 54);
         // The grenade is spent. A fuse that fires twice would double every blast.
-        CHECK(reg.view<const Charge>().empty());
+        CHECK(reg.view<const ChargeArmed>().empty());
         (void)bus;
         std::fprintf(stderr,
                      "[grenade] own blast: thrower took %d at %.1f m of %.1f m\n",
@@ -4110,7 +4116,7 @@ static void test_grenade() {
         CHECK(carves.droppedFull == 0 && carves.droppedDegenerate == 0);
         const CarveProposal& pr = carves.items[0];
         CHECK(std::fabs(pr.radius - kBlastR * kBlastCarveScale) < 1e-4f);
-        CHECK(pr.power == carve_power_from_dmg(charge_dmg(gprop.explosiveG)));
+        CHECK(pr.power == carve_power_from_dmg(charge_dmg(kGrenEqG)));
         CHECK(pr.power > 256);    // above concrete's hardness: it opens a real hole
         // Sparks AND debris, two rows of data/particles.csv with two lifetimes.
         CHECK(bursts.count == 2);
@@ -4195,7 +4201,7 @@ static void test_grenade() {
             unequip_slot(teq, EquipSlot::Tool);
             // Улетевший ПКМ-заряд рвётся вдали от стенда — дальнейшие пины
             // (flying == 1 и т.д.) считают только следующий бросок.
-            for (auto e : reg.view<const Charge>()) reg.destroy(e);
+            for (auto e : reg.view<const ChargeArmed>()) reg.destroy(e);
         }
         // Путь без решателя (wantBag) — скан сумки, рука ЛКМ (консоль).
         CHECK(player_throw_step(reg, pool, layer, false, false, false,
@@ -4215,7 +4221,7 @@ static void test_grenade() {
         // В воздухе — ЗАРЯД-ПРОП: тело рагдолл-ядра, авторский фитиль
         // (3000 мс × 125 Гц = 375 тиков от тика броска), атрибуция броска.
         int flying = 0;
-        for (auto e : reg.view<const Charge, const ChargeArmed>()) {
+        for (auto e : reg.view<const PropOf, const ChargeArmed>()) {
             const ChargeArmed& arm = reg.get<const ChargeArmed>(e);
             CHECK(arm.atTick == 49u + 375u);
             CHECK(arm.source == me);
@@ -4435,13 +4441,12 @@ static void test_grenade() {
                      4.0f, openA, wallB, openA2, wallB2);
     }
 
-    // ---- 8. ЗАРЯД ОТ УРОНА: выстрел по бочке взводит, charge_step рвёт --------
+    // ---- 8. ВСЁ — МАТЕРИЯ: бочки и сгустки рвутся и льют своё наполнение --
     //
-    // ChargeTrigger::Damage — вторая строка данных той же системы: бочка
-    // приезжает из props.csv со своим потенциалом (spawn_prop_from_id
-    // цепляет Charge), пуля ВЗВОДИТ её вместо детача (atTick=0 — «уже
-    // пора»), рвёт тот же charge_step тем же detonate(). Ноль нового кода
-    // на вид взрывчатки — только строка CSV.
+    // Модели с наполнением (fuel_barrel, acid_barrel, blood_blob) больше не
+    // несут спец-компонента Charge: взрыв выводится из энергии материала
+    // (`blast_eq_g` × `fillAtoms`), а выстрел либо зовёт `destroy_prop`
+    // (кислота/кровь проливаются в мир), либо взводит и детонирует бочку.
     {
         Registry reg;
         NpcPool pool;
@@ -4460,12 +4465,10 @@ static void test_grenade() {
         const vec3 bpos{45.0f, 41.0f, 40.5f};
         const PropId barrelId = prop_id_by_string("fuel_barrel");
         CHECK(prop_valid(barrelId));
+        CHECK(prop_blast_eq_g(prop_def(barrelId)) == 150);
         Entity barrel = spawn_prop_from_id(reg, stack.layer(layer), bpos,
                                            anchor, barrelId, layer);
         CHECK(reg.valid(barrel));
-        CHECK(reg.all_of<Charge>(barrel));   // потенциал приехал со строки
-        CHECK(static_cast<ChargeTrigger>(reg.get<Charge>(barrel).trigger) ==
-              ChargeTrigger::Damage);
 
         Entity shooter = reg.create();       // атрибуция — стрелявшему
         Entity mob = reg.create();
@@ -4475,26 +4478,121 @@ static void test_grenade() {
         reg.emplace<Transform>(mob, bt);
         reg.emplace<MobRef>(mob, MobRef{0, 1, 4000, 4000});
 
-        // Пуля в бочку: заряд взводится, проп НЕ детачится и НЕ гибнет.
-        CHECK(check_projectile_prop_hits(reg, layer, bpos,
-                                         vec3{0.0f, 0.0f, -40.0f},
-                                         kProjHitRadius, bus, nullptr, 7u,
-                                         shooter));
+        // Снаряд по бочке: `projectile_step` взводит, `charge_step` рвёт и льёт
+        // огонь/дым/топливо, уничтожает сущность и публикует PropDetached.
+        Entity shot = reg.create();
+        reg.emplace<Transform>(shot, Transform{bpos, layer});
+        reg.emplace<Velocity>(shot, Velocity{vec3{0.0f, 0.0f, -40.0f}});
+        reg.emplace<SelfIntegrating>(shot);
+        reg.emplace<Projectile>(
+            shot, Projectile{shooter, 500, 10, 0, 0,
+                             static_cast<std::uint8_t>(DamageChannel::Kinetic)});
+
+        std::vector<std::uint32_t> matterDirty;
+        CHECK(projectile_step(reg, pool, bus, stack, layer, dt, 960u,
+                              nullptr, entt::null, nullptr, nullptr, nullptr,
+                              nullptr, &matterDirty) == 1u);
         CHECK(reg.valid(barrel));
-        CHECK(reg.all_of<StaticPropTag>(barrel));
         CHECK(reg.all_of<ChargeArmed>(barrel));
         CHECK(reg.get<ChargeArmed>(barrel).source == shooter);
 
-        // Тем же тиком фитиль «уже пора» — charge_step взрывает и убирает.
-        CHECK(charge_step(reg, pool, stack, layer, 960u) == 1);
+        CHECK(charge_step(reg, pool, stack, layer, 960u, nullptr, nullptr,
+                          nullptr, &bus, &matterDirty) == 1u);
         CHECK(!reg.valid(barrel));
         CHECK(reg.get<MobRef>(mob).hp < 4000);   // осколки достали
-        // Вывод из 150 г: 150 × 1.5 = 225 в центре.
+        CHECK(bus.cycle_count(EventType::PropDetached) > 0u);
+        CHECK(!matterDirty.empty());             // огонь/дым/топливо пролились
         CHECK(charge_dmg(150) == 225);
+
+        // Кислотная бочка и кровавый сгусток: выстрел разрушает проп и
+        // проливает кислоту / кровь прямо в мир субвокселей.
+        const PropId acidBarrelId = prop_id_by_string("acid_barrel");
+        const PropId bloodBlobId = prop_id_by_string("blood_blob");
+        CHECK(prop_valid(acidBarrelId));
+        CHECK(prop_valid(bloodBlobId));
+        CHECK(prop_blast_eq_g(prop_def(acidBarrelId)) == 0u);
+        CHECK(prop_blast_eq_g(prop_def(bloodBlobId)) == 0u);
+
+        const vec3 acidPos{47.0f, 41.0f, 40.5f};
+        Entity acidBarrel = spawn_prop_from_id(reg, stack.layer(layer), acidPos,
+                                               anchor, acidBarrelId, layer);
+        CHECK(reg.valid(acidBarrel));
+        std::vector<std::uint32_t> acidDirty;
+        CHECK(check_projectile_prop_hits(reg, layer, acidPos,
+                                         vec3{0.0f, 0.0f, -40.0f},
+                                         kProjHitRadius, bus, nullptr, 11u,
+                                         shooter, &stack.layer(layer),
+                                         &acidDirty));
+        CHECK(!reg.valid(acidBarrel));
+        CHECK(!acidDirty.empty());
+        int acidCount = 0;
+        const int acx = cell_coord(acidPos.x), acy = cell_coord(acidPos.y),
+                  acz = cell_coord(acidPos.z);
+        for (int dz = -1; dz <= 1; ++dz)
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx)
+                    for (int b = 0; b < kSubVoxels; ++b)
+                        if (sub_material_at(stack.layer(layer), acx + dx,
+                                            acy + dy, acz + dz, b % kSubDim,
+                                            (b / kSubDim) % kSubDim,
+                                            b / (kSubDim * kSubDim)) ==
+                            kMatAcid)
+                            ++acidCount;
+        CHECK(acidCount == 24);
+
+        const vec3 bloodPos{49.0f, 41.0f, 40.5f};
+        Entity bloodBlob = spawn_prop_from_id(reg, stack.layer(layer), bloodPos,
+                                              anchor, bloodBlobId, layer);
+        CHECK(reg.valid(bloodBlob));
+        std::vector<std::uint32_t> bloodDirty;
+        CHECK(check_projectile_prop_hits(reg, layer, bloodPos,
+                                         vec3{0.0f, 0.0f, -40.0f},
+                                         kProjHitRadius, bus, nullptr, 13u,
+                                         shooter, &stack.layer(layer),
+                                         &bloodDirty));
+        CHECK(!reg.valid(bloodBlob));
+        CHECK(!bloodDirty.empty());
         std::fprintf(stderr,
-                     "[grenade] barrel: shot arms, charge_step detonates "
-                     "(dmg %d, R %.1f m)\n",
-                     charge_dmg(150), charge_radius_m(150));
+                     "[grenade] barrel dmg %d R %.1f m; acid spilled %d atoms, "
+                     "blood_blob dirty %zu cells\n",
+                     charge_dmg(150), charge_radius_m(150), acidCount,
+                     bloodDirty.size());
+
+        // Цепная реакция и удар сосуда: вторая бочка рядом со взрывом взводится
+        // на `tick+1` и детонирует следующим шагом; жёсткий `Impact` по кислотной
+        // бочке рвёт её через ту же единую дверь `charge_step` -> `destroy_prop`.
+        const vec3 chainCenter{44.0f, 41.0f, 40.5f};
+        Entity barrelA = spawn_prop_from_id(reg, stack.layer(layer),
+                                            chainCenter, anchor, barrelId,
+                                            layer);
+        Entity barrelB = spawn_prop_from_id(reg, stack.layer(layer),
+                                            vec3{46.0f, 41.0f, 40.5f}, anchor,
+                                            barrelId, layer);
+        reg.emplace<ChargeArmed>(
+            barrelA, ChargeArmed{970u, shooter, prop_blast_eq_g(prop_def(barrelId)),
+                                 prop_def(barrelId).fillMatId,
+                                 static_cast<std::uint8_t>(DamageChannel::Kinetic),
+                                 prop_def(barrelId).fillAtoms});
+        CHECK(charge_step(reg, pool, stack, layer, 970u, nullptr, nullptr,
+                          nullptr, &bus, &matterDirty) == 1u);
+        CHECK(!reg.valid(barrelA));
+        CHECK(reg.valid(barrelB));
+        CHECK(reg.all_of<ChargeArmed>(barrelB));
+        CHECK(charge_step(reg, pool, stack, layer, 971u, nullptr, nullptr,
+                          nullptr, &bus, &matterDirty) == 1u);
+        CHECK(!reg.valid(barrelB));
+
+        Entity crashBlob = spawn_prop_from_id(reg, stack.layer(layer),
+                                              vec3{51.0f, 41.0f, 40.5f},
+                                              anchor, bloodBlobId, layer);
+        reg.emplace<Impact>(crashBlob, Impact{6.0f});
+        CHECK(impact_damage_step(reg, pool) == 1u);
+        CHECK(reg.all_of<ChargeArmed>(crashBlob));
+        std::vector<std::uint32_t> crashDirty;
+        CHECK(charge_step(reg, pool, stack, layer, 972u, nullptr, nullptr,
+                          nullptr, &bus, &crashDirty) == 1u);
+        CHECK(!reg.valid(crashBlob));
+        CHECK(!crashDirty.empty());
     }
 }
 

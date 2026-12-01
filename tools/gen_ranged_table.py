@@ -92,12 +92,22 @@ def main():
 
     # props.csv — для резолюции «метательное → проп-заряд» (thrownPropId).
     # Индекс нулевой (PropId — прямой индекс таблицы пропов).
+    with open(os.path.join(REPO, "data", "materials.csv"),
+              encoding="utf-8", newline="") as fh:
+        mats = list(csv.DictReader(fh))
+    mat_blast = {int(r["id"]): int((r.get("blast_eq_g") or "0").strip() or "0")
+                 for r in mats}
     with open(os.path.join(REPO, "data", "props.csv"),
               encoding="utf-8", newline="") as fh:
         props = list(csv.DictReader(fh))
     prop_index = {r["id"].strip(): i for i, r in enumerate(props)}
-    prop_explosive = {r["id"].strip(): (r.get("explosive_g") or "0").strip()
-                      for r in props}
+    prop_explosive = {
+        r["id"].strip(): (
+            int((r.get("fill_atoms") or "0").strip() or "0") *
+            mat_blast.get(int((r.get("fill_mat_id") or "0").strip() or "0"), 0)
+        )
+        for r in props
+    }
     if len(props) > 255:
         die("props.csv has %d rows — thrownPropId is a uint8 with 255 = none"
             % len(props))
@@ -156,8 +166,8 @@ def main():
                     "id — метательному нечем стать после броска" % name)
             thrownProp = prop_index[name]
             if int(prop_explosive[name]) <= 0:
-                die("%r: props.csv row %r carries explosive_g=0 — бросаемый "
-                    "проп без ВВ никогда не взорвётся" % (name, name))
+                die("%r: props.csv row %r carries 0 TNT-equivalent filling — бросаемый "
+                    "проп без взрывного наполнения никогда не взорвётся" % (name, name))
             if fixed(r, "dmg", 1, 0, 4000) != 0:
                 die("%r: proj_type=grenade must carry dmg=0 — урон выводится "
                     "из массы ВВ пропа, вторая цифра в оружейной строке "

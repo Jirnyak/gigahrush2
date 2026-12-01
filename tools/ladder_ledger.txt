@@ -25,7 +25,6 @@ up src/game/sight_probe.h faction_relations # kFeudRadius — радиус вр�
 # --- навесы и пропы → тела, зоны (L4/L5 -> L6/L7) ---
 up src/game/container.cpp room_supply       # хук запаса supply_item_at → факт в шину
 up src/game/prop_system.cpp body_pose       # тело из частей и переноска в файле пропа → к телам
-up src/game/prop_system.cpp charge          # проп сам вешает навес заряда из СВОЕЙ строки → П4 (навесы ставит модуль); 2026-12-01 цель сужена с combat (L7) до charge (L5), срез 5
 up src/game/prop_system.cpp room_supply     # хук запаса supply_prop_at (факт PropDetached уже есть) → шина
 up src/game/room_supply.cpp loot            # Pickup объявлен у тел → навес вещи (items-as-props П1)
 

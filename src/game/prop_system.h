@@ -431,14 +431,30 @@ void link_detach(Registry& reg, Entity link);
 // несомого решается там же тем же тиком). Возвращает число прибранного.
 std::uint32_t attachment_reaper_step(Registry& reg);
 
-// `source` — стрелявший, только для атрибуции килла заряда-от-урона
-// (бочка: выстрел взводит ChargeArmed вместо детача; [charge.h] Charge).
+// `source` — стрелявший; `world` + `dirtyCells` (опц.) — куда льётся наполнение
+// разбитых сосудов (`pour_matter`); `outBurstProp` (опц.) — если сбит
+// взрывчатый проп (`prop_blast_eq_g > 0`), вызывающий на ступени тел (L7) сам
+// решает детонацию и добивание без нарушения лестницы S33 снизу вверх.
 bool check_projectile_prop_hits(Registry& reg, LayerId layer, const vec3& projPos,
                                 const vec3& projVel,
                                 float projHitRadius, EventBus& bus,
                                 ParticleBurstQueue* bursts = nullptr,
                                 std::uint32_t seed = 0,
-                                Entity source = entt::null);
+                                Entity source = entt::null,
+                                World* world = nullptr,
+                                std::vector<std::uint32_t>* dirtyCells = nullptr,
+                                Entity* outBurstProp = nullptr);
+
+// ОДНА ДВЕРЬ УНИЧТОЖЕНИЯ ПРОПА ДЛЯ ВСЕХ (CANON S16/S32, «всё — материя»):
+// лампа, антураж, бочка кислоты, кровавый сгусток, взорванная граната/бочка.
+// Публикует `PropDetached`, снимает запас интерактора с комнаты, сыпет черепки
+// оболочки (`Shard`/`Dust`), выливает жидкое/газообразное наполнение (`fillAtoms`
+// не-взрывного `fillMatId`) в автомат (`pour_matter`) и уничтожает сущность.
+void destroy_prop(Registry& reg, World* world, Entity prop,
+                  const vec3& impulse, EventBus& bus,
+                  ParticleBurstQueue* bursts,
+                  std::vector<std::uint32_t>* dirtyCells,
+                  std::uint32_t seed);
 
 // Validate SubVoxelAnchor props against MacroGrid after geometry mutation.
 // `dirtyCells` is CarveResult::dirtyCells / DoorSet::dirtyCells /

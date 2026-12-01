@@ -37,21 +37,19 @@ inline float charge_radius_m(std::uint16_t explosiveG) {
     return kChargeRadiusMPerSqrtG * std::sqrt(static_cast<float>(explosiveG));
 }
 
-// Потенциал заряда на сущности-пропе. POD-копия строки таблицы, как PropLight:
-// строка может смениться при перегенерации, сущность живёт со своей правдой.
-struct Charge {
-    std::uint16_t explosiveG = 0; // масса ВВ, граммы — единственный источник
-    std::uint8_t trigger = 0;     // ChargeTrigger ([prop_table.h])
-    std::uint8_t channel =
-        static_cast<std::uint8_t>(DamageChannel::Kinetic); // чем бьют осколки
-};
-
-// Взведён: фитиль догорает до сим-тика atTick, дальше detonate() и смерть
-// пропа. source — атрибуция килла, никогда не исключение (правило владельца
-// 2026-08-12: у вылетевшего заряда нет команды).
+// Потенциал ВЗРЫВА растворился в материалах (эпик «всё — материя», CANON S16):
+// эквивалент ВВ в граммах выводится из наполнения модели
+// (`prop_blast_eq_g = fillAtoms * material_blast_eq_g(fillMatId)`).
+// `ChargeArmed` — только причина позвать дверь уничтожения по таймеру фитиля
+// или от попадания (граната, топливная бочка).
 struct ChargeArmed {
     std::uint64_t atTick = 0;
     Entity source = entt::null;
+    std::uint16_t explosiveG = 0;
+    std::uint8_t fillMatId = 0;
+    std::uint8_t channel =
+        static_cast<std::uint8_t>(DamageChannel::Kinetic);
+    std::uint16_t fillAtoms = 0;
 };
 
 } // namespace giga::game

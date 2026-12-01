@@ -43,21 +43,23 @@ inline constexpr vec3 kMaterial[kMatCount] = {
     {0.42f, 0.03f, 0.03f},  // 25 blood
     {1.00f, 0.55f, 0.15f},  // 26 fire
     {0.35f, 0.28f, 0.12f},  // 27 fuel
-    {0.26f, 0.26f, 0.24f},  // 28 rubble_concrete
-    {0.20f, 0.31f, 0.15f},  // 29 rubble_soil
-    {0.31f, 0.26f, 0.19f},  // 30 rubble_slab_tan
-    {0.41f, 0.37f, 0.32f},  // 31 rubble_plaster
-    {0.27f, 0.17f, 0.09f},  // 32 rubble_parquet
-    {0.32f, 0.34f, 0.36f},  // 33 rubble_shop_shutter
-    {0.22f, 0.14f, 0.10f},  // 34 rubble_lino
-    {0.19f, 0.26f, 0.19f},  // 35 rubble_factory_wall
-    {0.32f, 0.20f, 0.13f},  // 36 rubble_tread
-    {0.34f, 0.17f, 0.07f},  // 37 rubble_rust
-    {0.11f, 0.14f, 0.12f},  // 38 rubble_pipe_metal
-    {0.21f, 0.81f, 0.72f},  // 39 rubble_neon_tube
-    {0.53f, 0.59f, 0.61f},  // 40 rubble_glass
-    {0.08f, 0.08f, 0.09f},  // 41 rubble_asphalt
-    {0.29f, 0.31f, 0.32f}   // 42 rubble_door_steel
+    {0.28f, 0.30f, 0.16f},  // 28 tnt
+    {0.26f, 0.26f, 0.24f},  // 29 rubble_concrete
+    {0.20f, 0.31f, 0.15f},  // 30 rubble_soil
+    {0.31f, 0.26f, 0.19f},  // 31 rubble_slab_tan
+    {0.41f, 0.37f, 0.32f},  // 32 rubble_plaster
+    {0.27f, 0.17f, 0.09f},  // 33 rubble_parquet
+    {0.32f, 0.34f, 0.36f},  // 34 rubble_shop_shutter
+    {0.22f, 0.14f, 0.10f},  // 35 rubble_lino
+    {0.19f, 0.26f, 0.19f},  // 36 rubble_factory_wall
+    {0.32f, 0.20f, 0.13f},  // 37 rubble_tread
+    {0.34f, 0.17f, 0.07f},  // 38 rubble_rust
+    {0.11f, 0.14f, 0.12f},  // 39 rubble_pipe_metal
+    {0.21f, 0.81f, 0.72f},  // 40 rubble_neon_tube
+    {0.53f, 0.59f, 0.61f},  // 41 rubble_glass
+    {0.08f, 0.08f, 0.09f},  // 42 rubble_asphalt
+    {0.29f, 0.31f, 0.32f},  // 43 rubble_door_steel
+    {0.24f, 0.26f, 0.14f}   // 44 rubble_tnt
 };
 static_assert(sizeof(kMaterial) / sizeof(kMaterial[0]) == kMatCount,
               "one albedo row per material id");

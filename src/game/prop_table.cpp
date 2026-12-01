@@ -26,9 +26,9 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     // [9] supply_crate
     PropDef{ 30000, 0, 0, 0, 0, 4, 0, 0, 420, 460, 380, 1100, 1100, 900 },
     // [10] grenade
-    PropDef{ 600, 3, 1, 0, 0, 19, 0, 60, 420, 500, 280, 60, 60, 120 },
+    PropDef{ 600, 3, 1, 0, 0, 19, 28, 1, 420, 500, 280, 60, 60, 120 },
     // [11] fuel_barrel
-    PropDef{ 170000, 3, 1, 0, 0, 19, 1, 150, 700, 280, 200, 600, 600, 900 },
+    PropDef{ 170000, 3, 1, 0, 0, 19, 27, 25, 700, 280, 200, 600, 600, 900 },
     // [12] street_lamp
     PropDef{ 2000, 3, 2, 0, 200, 20, 0, 0, 1000, 760, 380, 240, 240, 350 },
     // [13] lift_button
@@ -45,6 +45,10 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     PropDef{ 60000, 0, 0, 0, 0, 3, 0, 0, 420, 380, 330, 1800, 800, 800 },
     // [19] sink
     PropDef{ 20000, 0, 0, 0, 0, 3, 0, 0, 820, 830, 840, 550, 450, 850 },
+    // [20] acid_barrel
+    PropDef{ 180000, 3, 1, 0, 0, 19, 23, 24, 200, 720, 180, 600, 600, 900 },
+    // [21] blood_blob
+    PropDef{ 40000, 3, 2, 0, 0, 2, 25, 16, 420, 40, 40, 500, 500, 450 },
 }};
 
 // Display names. Cyrillic; suites assert non-empty / lead bytes.
@@ -69,6 +73,8 @@ const std::array<const char*, kPropCount> kPropNames = {{
     "Лабстол",  // lab_bench
     "Диван",  // sofa
     "Раковина",  // sink
+    "Бочка с кислотой",  // acid_barrel
+    "Кровавый сгусток",  // blood_blob
 }};
 
 const std::array<const char*, kPropCount> kPropIds = {{
@@ -92,6 +98,8 @@ const std::array<const char*, kPropCount> kPropIds = {{
     "lab_bench",
     "sofa",
     "sink",
+    "acid_barrel",
+    "blood_blob",
 }};
 
 } // namespace giga::game

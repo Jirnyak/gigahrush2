@@ -1251,12 +1251,14 @@ Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
     // supposed to be able to spot lying on the floor and run away from.
     reg.emplace<Renderable>(e, Renderable{prop_color(def)});
 
-    // Потенциал — копия строки; фитиль — абсолютный сим-тик, взводит
-    // бросающий (мс → тики, вверх: фитиль не короче авторского).
-    reg.emplace<Charge>(e, Charge{def.explosiveG, def.chargeTrigger, channel});
+    // Потенциал ВВ выведен из наполнения модели (проп); фитиль — абсолютный
+    // сим-тик, взводит бросающий (мс → тики, вверх: фитиль не короче авторского).
     const std::uint64_t fuseTicks =
         (static_cast<std::uint64_t>(fuseMs) * kSimHz + 999u) / 1000u;
-    reg.emplace<ChargeArmed>(e, ChargeArmed{tick + fuseTicks, source});
+    reg.emplace<PropOf>(e, PropOf{prop});
+    reg.emplace<ChargeArmed>(e, ChargeArmed{tick + fuseTicks, source,
+                                            prop_blast_eq_g(def), def.fillMatId,
+                                            channel, def.fillAtoms});
     return e;
 }
 
@@ -1265,33 +1267,58 @@ Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
 std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
                           LayerId layer, std::uint64_t tick,
                           CarveProposalQueue* carves,
-                          ParticleBurstQueue* particles, NoiseField* noise) {
+                          ParticleBurstQueue* particles, NoiseField* noise,
+                          EventBus* bus,
+                          std::vector<std::uint32_t>* dirtyCells) {
     struct Boom {
         Entity e;
         vec3 at;
         std::uint16_t explosiveG;
         Entity src;
         std::uint8_t ch;
+        std::uint8_t fillMatId;
+        std::uint16_t fillAtoms;
     };
     static thread_local std::vector<Boom> due;
     due.clear();
-    for (auto e : reg.view<const Charge, const ChargeArmed, const Transform>()) {
+    for (auto e : reg.view<const ChargeArmed, const Transform>()) {
         const Transform& tr = reg.get<const Transform>(e);
         if (tr.layer != layer) continue;
         const ChargeArmed& arm = reg.get<const ChargeArmed>(e);
         if (tick < arm.atTick) continue;
-        const Charge& c = reg.get<const Charge>(e);
-        due.push_back(Boom{e, tr.pos, c.explosiveG, arm.source, c.channel});
+        due.push_back(Boom{e, tr.pos, arm.explosiveG, arm.source, arm.channel,
+                           arm.fillMatId, arm.fillAtoms});
     }
+    EventBus localBus;
+    EventBus& outBus = bus ? *bus : localBus;
     for (const Boom& b : due) {
-        // Урон и радиус — вывод из массы ВВ ([charge.h] charge_dmg/
-        // charge_radius_m); соль сидов — энтити заряда, как у снаряда была.
-        detonate(reg, pool, stack, layer, b.at, charge_dmg(b.explosiveG),
-                 charge_radius_m(b.explosiveG), b.src,
-                 static_cast<DamageChannel>(b.ch), tick,
-                 static_cast<std::uint32_t>(entt::to_integral(b.e)), carves,
-                 particles, noise);
-        if (reg.valid(b.e)) reg.destroy(b.e);
+        const std::uint32_t seed =
+            static_cast<std::uint32_t>(entt::to_integral(b.e));
+        World* w = stack.valid(layer) ? &stack.layer(layer) : nullptr;
+        if (b.explosiveG > 0u) {
+            detonate(reg, pool, stack, layer, b.at, charge_dmg(b.explosiveG),
+                     charge_radius_m(b.explosiveG), b.src,
+                     static_cast<DamageChannel>(b.ch), tick, seed, carves,
+                     particles, noise);
+            if (dirtyCells != nullptr && b.fillAtoms > 0 && b.fillMatId != 0 &&
+                w != nullptr && material_phase(b.fillMatId) != MatPhase::Solid) {
+                // Горючее наполнение разлетается огнём, дымом и остатком жидкости.
+                (void)pour_matter(*w, b.at, kMatFire, 6, *dirtyCells);
+                (void)pour_matter(*w, b.at, kMatSmoke, 6, *dirtyCells);
+                const int spill = b.fillAtoms / 3;
+                if (spill > 0)
+                    (void)pour_matter(*w, b.at, b.fillMatId, spill, *dirtyCells);
+            }
+        }
+        if (reg.valid(b.e)) {
+            if (reg.all_of<PropOf>(b.e)) {
+                destroy_prop(reg, b.explosiveG == 0u ? w : nullptr, b.e,
+                             vec3{}, outBus, particles,
+                             b.explosiveG == 0u ? dirtyCells : nullptr, seed);
+            } else {
+                reg.destroy(b.e);
+            }
+        }
     }
     return static_cast<std::uint32_t>(due.size());
 }
@@ -1485,6 +1512,50 @@ bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
         sweep(b, bt.pos);
     }
 
+    // Цепная реакция сосудов и хрупких пропов в радиусе взрыва (за стеной
+    // заслоняются тем же `sub_march`, что тела; тик+1 разводит цепь по кадрам).
+    struct CaughtProp {
+        Entity e;
+        std::uint16_t eqG;
+        std::uint8_t fillMat;
+        std::uint16_t fillAtoms;
+    };
+    std::vector<CaughtProp> caughtProps;
+    for (auto p : reg.view<const PropOf, const Transform>()) {
+        if (reg.any_of<MobRef, NpcRef, ChargeArmed>(p)) continue;
+        const Transform& pt = reg.get<const Transform>(p);
+        if (pt.layer != layer) continue;
+        const PropOf& po = reg.get<const PropOf>(p);
+        if (!prop_valid(po.id)) continue;
+        const PropDef& pd = prop_def(po.id);
+        if (!prop_has_filling(pd) &&
+            pd.fallMode != static_cast<std::uint8_t>(PropFallMode::GpuHandoff))
+            continue;
+        const float dx = wrap_delta_f(at.x, pt.pos.x, kWorldExtent);
+        const float dy = wrap_delta_f(at.y, pt.pos.y, kWorldExtent);
+        const float dz = wrap_delta_f(at.z, pt.pos.z, kWorldExtent);
+        if (dx * dx + dy * dy + dz * dz > R * R) continue;
+        const vec3 seg{dx, dy, dz};
+        const float len = std::sqrt(dot(seg, seg));
+        if (len > kVoxelSize * 1.05f) {
+            const float skip = kVoxelSize * 1.05f / len;
+            const vec3 from{at.x + seg.x * skip, at.y + seg.y * skip,
+                            at.z + seg.z * skip};
+            const vec3 wrappedTarget{at.x + dx, at.y + dy, at.z + dz};
+            SubRayHit frag;
+            if (sub_march(grid, from, wrappedTarget, frag)) continue;
+        }
+        caughtProps.push_back(CaughtProp{p, prop_blast_eq_g(pd), pd.fillMatId,
+                                         pd.fillAtoms});
+    }
+    for (const CaughtProp& cp : caughtProps) {
+        if (!reg.valid(cp.e) || reg.all_of<ChargeArmed>(cp.e)) continue;
+        reg.emplace<ChargeArmed>(
+            cp.e, ChargeArmed{tick + 1u, source, cp.eqG, cp.fillMat,
+                              static_cast<std::uint8_t>(DamageChannel::Kinetic),
+                              cp.fillAtoms});
+    }
+
     for (const Caught& c : caught) {
         if (!reg.valid(c.e)) continue;
         // LINEAR falloff, full damage at the centre and 1 at the rim. Linear
@@ -1560,7 +1631,8 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                               CarveProposalQueue* carves,
                               std::vector<std::uint32_t>* stainDirty,
                               ParticleBurstQueue* particles,
-                              NoiseField* noise) {
+                              NoiseField* noise,
+                              std::vector<std::uint32_t>* dirtyCells) {
     if (!stack.valid(layer)) return 0;
     const MacroGrid& grid = stack.layer(layer).grid();
 
@@ -1637,9 +1709,14 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                                       cell_coord(bt.pos.z)),
                          b);
         }
-        // Динамические ПРОПЫ-ЗАРЯДЫ (живая бочка, S3) — тоже мишени: пуля
-        // взводит их той же NEAREST-логикой, что бьёт тела.
-        for (auto b : reg.view<const Charge, const RigidBody, const Transform>()) {
+        // Динамические сосуды/ломкие пропы (живая бочка, S3) — тоже мишени.
+        for (auto b : reg.view<const PropOf, const RigidBody, const Transform>()) {
+            const PropOf& po = reg.get<const PropOf>(b);
+            if (!prop_valid(po.id)) continue;
+            const PropDef& pd = prop_def(po.id);
+            if (!prop_has_filling(pd) &&
+                pd.fallMode != static_cast<std::uint8_t>(PropFallMode::GpuHandoff))
+                continue;
             const Transform& bt = reg.get<const Transform>(b);
             if (bt.layer != layer) continue;
             bodyBins.add(cell_bin_key(layer, cell_coord(bt.pos.x),
@@ -1793,15 +1870,24 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                                    cell_coord(midPos.y), cell_coord(midPos.z),
                                    consider);
             if (best != entt::null) {
-                // Заряд от урона: пуля ВЗВОДИТ (atTick=0 — «уже пора»),
-                // charge_step рвёт этим же тиком; атрибуция — стрелявшему.
-                if (const Charge* dc = reg.try_get<Charge>(best);
-                    dc && dc->trigger != 0u &&
-                    !reg.all_of<ChargeArmed>(best)) {
-                    reg.emplace<ChargeArmed>(best, ChargeArmed{0u, p.source});
-                    resolved.push_back(
-                        Hit{e, static_cast<std::int16_t>(0), p.source, false});
-                    continue;
+                // Динамический взрывчатый проп (бочка горючего): пуля ВЗВОДИТ
+                // (atTick=0 — «уже пора»), charge_step рвёт этим же тиком;
+                // атрибуция — стрелявшему. Не-взрывной сосуд лопнет в фазе 2.
+                if (const PropOf* po = reg.try_get<PropOf>(best);
+                    po && prop_valid(po->id)) {
+                    const PropDef& pd = prop_def(po->id);
+                    const std::uint16_t eqG = prop_blast_eq_g(pd);
+                    if (eqG > 0u && !reg.all_of<ChargeArmed>(best)) {
+                        reg.emplace<ChargeArmed>(
+                            best,
+                            ChargeArmed{0u, p.source, eqG, pd.fillMatId,
+                                        static_cast<std::uint8_t>(
+                                            DamageChannel::Kinetic),
+                                        pd.fillAtoms});
+                        resolved.push_back(
+                            Hit{e, static_cast<std::int16_t>(0), p.source, false});
+                        continue;
+                    }
                 }
                 Hit h{e, p.dmg, p.source, false, best, p.proj, p.channel};
                 h.impactPos = bestImpactPos;
@@ -1972,9 +2058,18 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                                      h.impactPos, tick);
             }
         } else if (h.other != entt::null && reg.valid(h.other)) {
-            DamageResult r = apply_damage(reg, pool, h.other, h.dmg, ch, h.source,
-                                          &grid, particles,
-                                          &stack.layer(layer).gravity());
+            if (const PropOf* po = reg.try_get<PropOf>(h.other);
+                po && prop_valid(po->id) && !reg.any_of<MobRef, NpcRef>(h.other)) {
+                destroy_prop(reg, &stack.layer(layer), h.other, vec3{}, bus,
+                             particles, dirtyCells,
+                             static_cast<std::uint32_t>(tick) ^
+                                 static_cast<std::uint32_t>(
+                                     entt::to_integral(h.proj)));
+                landed = true;
+            } else {
+                DamageResult r = apply_damage(reg, pool, h.other, h.dmg, ch, h.source,
+                                              &grid, particles,
+                                              &stack.layer(layer).gravity());
             if (r.hit) {
                 landed = true;
                 // Credit the shooter, the same way the melee path credits a swing.
@@ -1996,6 +2091,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                             deed_publish(bus, kVerbStrike, h.source, vref->id,
                                          h.impactPos, tick);
                 }
+            }
             }
         }
         // Wall chip: combat proposes, app disposes via carve_sphere ([destruct.h]).
@@ -2076,12 +2172,25 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             // клетки покрывает радиус, лишь пока он не перерос клетку.
             static_assert(kProjHitRadius <= kCellSize,
                           "27-соседство брод-фейза покрывает радиус ≤ клетки");
+            Entity burstProp = entt::null;
             if (!check_projectile_prop_hits(
                     reg, layer, s.pos, s.vel, kProjHitRadius, bus, particles,
                     static_cast<std::uint32_t>(tick) ^
                         static_cast<std::uint32_t>(entt::to_integral(s.e)),
-                    s.src))
+                    s.src, &stack.layer(layer), dirtyCells, &burstProp))
                 continue;
+            if (burstProp != entt::null && !reg.all_of<ChargeArmed>(burstProp)) {
+                if (const PropOf* po = reg.try_get<PropOf>(burstProp);
+                    po && prop_valid(po->id)) {
+                    const PropDef& pd = prop_def(po->id);
+                    reg.emplace<ChargeArmed>(
+                        burstProp,
+                        ChargeArmed{0u, s.src, prop_blast_eq_g(pd), pd.fillMatId,
+                                    static_cast<std::uint8_t>(
+                                        DamageChannel::Kinetic),
+                                    pd.fillAtoms});
+                }
+            }
             // Снаряд гибнет как при h.onWall: проп его остановил. Попадание
             // считается — счётчик hits и так меряет «во что-то попал».
             ++hits;

@@ -52,6 +52,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "core/math.h"
 #include "world/material_props.h"
 #include "world/subfield.h"
 #include "world/world.h"
@@ -207,6 +208,12 @@ bool settle_sub_page(World& w, std::size_t ci);
 // type if the write leaves the cell uniform again.
 void set_sub_material(World& w, int cx, int cy, int cz, int sx, int sy, int sz,
                       CellType mat);
+
+// ОДНА ДВЕРЬ ПРОЛИВА МАТЕРИИ (CANON S16, инкр. «всё — материя»): раскладывает
+// до `count` субвокселей `mat` в пустые (не-масочные и воздушные) атомы вокруг
+// `pos` расширяющимися кольцами. Задетые клетки (`macro_index`) кладёт в `dirtyCells`.
+int pour_matter(World& w, const vec3& pos, CellType mat, int count,
+                std::vector<std::uint32_t>& dirtyCells);
 
 // Carve a sphere: roll every solid sub-voxel whose centre lies inside, with
 // power scaled by quadratic falloff (power * (r^2 - d^2) / r^2), then run the

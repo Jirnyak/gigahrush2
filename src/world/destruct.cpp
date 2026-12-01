@@ -832,6 +832,44 @@ void set_sub_material(World& w, int cx, int cy, int cz, int sx, int sy, int sz,
     settle_sub_page(w, ci);
 }
 
+int pour_matter(World& w, const vec3& pos, CellType mat, int count,
+                std::vector<std::uint32_t>& dirtyCells) {
+    if (count <= 0 || mat == kCellAir || mat >= kMatCount) return 0;
+    const float sv = kVoxelSize;
+    const int gx = static_cast<int>(std::floor(pos.x / sv));
+    const int gy = static_cast<int>(std::floor(pos.y / sv));
+    const int gz = static_cast<int>(std::floor(pos.z / sv));
+    const auto cell = [](int g) {
+        return wrap_macro(static_cast<int>(
+            std::floor(static_cast<float>(g) / static_cast<float>(kSubDim))));
+    };
+    const auto atom = [](int g) { return ((g % kSubDim) + kSubDim) % kSubDim; };
+    const int maxSpan = count > 27 ? 2 : 1;
+    const int maxRing = maxSpan * maxSpan * 3;
+    int written = 0;
+    for (int ring = 0; ring <= maxRing && written < count; ++ring) {
+        for (int dz = -maxSpan; dz <= maxSpan && written < count; ++dz) {
+            for (int dy = -maxSpan; dy <= maxSpan && written < count; ++dy) {
+                for (int dx = -maxSpan; dx <= maxSpan && written < count; ++dx) {
+                    if (dx * dx + dy * dy + dz * dz != ring) continue;
+                    const int ax = gx + dx, ay = gy + dy, az = gz + dz;
+                    const int cx = cell(ax), cy = cell(ay), cz = cell(az);
+                    const int sx = atom(ax), sy = atom(ay), sz = atom(az);
+                    if (w.grid().mask(cx, cy, cz).test(sub_bit(sx, sy, sz)))
+                        continue;
+                    if (sub_material_at(w, cx, cy, cz, sx, sy, sz) != kCellAir)
+                        continue;
+                    set_sub_material(w, cx, cy, cz, sx, sy, sz, mat);
+                    dirtyCells.push_back(
+                        static_cast<std::uint32_t>(macro_index(cx, cy, cz)));
+                    ++written;
+                }
+            }
+        }
+    }
+    return written;
+}
+
 std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
                           CarveResult& out) {
     out.clear();

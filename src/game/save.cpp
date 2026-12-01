@@ -939,6 +939,8 @@ std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
     // якоря нет — kPropRecDetached, тело ложится заново). Идентичность записи
     // — сама запись; ни хэндла, ни позиционного ключа (S20.6 закон 1).
     for (auto e : reg.view<const PropOf, const Transform>()) {
+        // Взведённые заряды / гранаты в полёте — транзиент боя, не снимок.
+        if (reg.all_of<ChargeArmed>(e)) continue;
         const Transform& t = reg.get<const Transform>(e);
         if (t.layer != layer) continue;
         if (reg.all_of<Corpse>(e)) continue; // труп — своя секция
@@ -1015,10 +1017,8 @@ std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
         if (reg.all_of<Corpse>(e) || reg.all_of<Container>(e)) continue;
         if (reg.all_of<BodySegment>(e)) continue;
         if (reg.all_of<PropOf>(e)) continue;
-        // Заряды в полёте (граната, догорающий фитиль) — транзиент боя, не
-        // накопленное этажом: запись возрождала бы их инертными шарами без
-        // Charge, копящимися с каждым циклом (аудит F, риск №5).
-        if (reg.all_of<Charge>(e) || reg.all_of<ChargeArmed>(e)) continue;
+        // Заряды в полёте (догорающий фитиль) — транзиент боя, не снимок этажа.
+        if (reg.all_of<ChargeArmed>(e)) continue;
         const Transform& t = reg.get<const Transform>(e);
         if (t.layer != layer) continue;
         const RigidBody& rb = reg.get<const RigidBody>(e);

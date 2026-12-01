@@ -1046,14 +1046,16 @@ bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
               ParticleBurstQueue* particles = nullptr,
               NoiseField* noise = nullptr);
 
-// Фитили: взведённый заряд (Charge + ChargeArmed), чей atTick наступил,
-// детонирует примитивом detonate() и умирает. Сбор — потом взрыв
-// (apply_damage перетряхивает пулы под view). Возвращает число детонаций.
+// Фитили: взведённый заряд (`ChargeArmed`), чей atTick наступил, детонирует
+// примитивом detonate(), льёт недогоревшую/дымовую материю в мир (если
+// переданы `dirtyCells`) и уничтожает проп через одну дверь `destroy_prop`.
 std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
                           LayerId layer, std::uint64_t tick,
                           CarveProposalQueue* carves = nullptr,
                           ParticleBurstQueue* particles = nullptr,
-                          NoiseField* noise = nullptr);
+                          NoiseField* noise = nullptr,
+                          EventBus* bus = nullptr,
+                          std::vector<std::uint32_t>* dirtyCells = nullptr);
 
 std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                               LevelStack& stack, LayerId layer, float dt,
@@ -1063,7 +1065,8 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                               CarveProposalQueue* carves = nullptr,
                               std::vector<std::uint32_t>* stainDirty = nullptr,
                               ParticleBurstQueue* particles = nullptr,
-                              NoiseField* noise = nullptr);
+                              NoiseField* noise = nullptr,
+                              std::vector<std::uint32_t>* dirtyCells = nullptr);
 
 // The camera holder swings at whatever monster is in front of it.
 //

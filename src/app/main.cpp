@@ -7213,6 +7213,8 @@ int main(int argc, char** argv) {
                                     const game::PropDef& gp = game::prop_def(
                                         static_cast<game::PropId>(
                                             gd.thrownPropId));
+                                    const std::uint16_t gpEqG =
+                                        game::prop_blast_eq_g(gp);
                                     std::fprintf(
                                         stderr,
                                         "[gren] FORCE item=%u name=%s dmg=%d "
@@ -7220,10 +7222,10 @@ int main(int argc, char** argv) {
                                         static_cast<unsigned>(gid),
                                         game::item_name(gid),
                                         static_cast<int>(
-                                            game::charge_dmg(gp.explosiveG)),
-                                        game::charge_radius_m(gp.explosiveG),
+                                            game::charge_dmg(gpEqG)),
+                                        game::charge_radius_m(gpEqG),
                                         gd.fuseDs * 0.1f,
-                                        static_cast<unsigned>(gp.explosiveG));
+                                        static_cast<unsigned>(gpEqG));
                                 }
                             }
                         }
@@ -9401,13 +9403,13 @@ int main(int argc, char** argv) {
                 meleeHits += game::projectile_step(
                     reg, pool, bus, stack, activeLayer, kSimDt, simTick,
                     &playerStatus, player, &combatCarves, &stainDirty,
-                    &particleBursts, &noiseField);
-                // Фитили проп-зарядов: граната — RagdollRoll-проп, её
-                // детонацию решает charge_step тем же примитивом detonate()
-                // и в те же очереди (carve/частицы/шум), что и снаряды.
+                    &particleBursts, &noiseField, &excretedCells);
+                // Фитили проп-зарядов: граната и взорвавшиеся сосуды рвут
+                // через единый detonate() и проливают/рушат проп.
                 meleeHits += game::charge_step(reg, pool, stack, activeLayer,
                                                simTick, &combatCarves,
-                                               &particleBursts, &noiseField);
+                                               &particleBursts, &noiseField,
+                                               &bus, &excretedCells);
                 prof_add(kProfCombat, profCombatT0);
                 if (bus.cycle_count(game::EventType::PropDetached) >
                     propDetachedBeforeShots)
