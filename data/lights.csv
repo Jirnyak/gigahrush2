@@ -1,0 +1,7 @@
+id,cpp_name,color_r_e3,color_g_e3,color_b_e3,radius_mm,intensity_e3,cone_deg,flicker,note
+terminal,Terminal,320,350,380,3000,400,0,crt,экран сетевого терминала
+bare_bulb,BareBulb,1000,780,450,12000,1800,0,mains,лампочка Ильича
+flood_lamp,FloodLamp,1000,780,450,24000,3000,0,mains,потолочный прожектор
+padic_stair_bulb,PadicStairBulb,1000,950,700,12000,1800,0,mains,лампочка лестничной клетки падика
+street_lamp,StreetLamp,1000,760,380,16000,2600,0,mains,уличный фонарь на столбе
+flashlight,Flashlight,1000,1000,1000,20000,2500,30,none,карманный фонарик

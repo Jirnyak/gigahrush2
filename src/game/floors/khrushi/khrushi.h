@@ -90,9 +90,10 @@ inline constexpr int kKhrushiGroundCoord = 3;
 //   враждебность / возраст / стена / пол / потолок / ящики
 inline constexpr FloorSpec kKhrushiRules{
     FloorKind::Khrushi, "Khrushi", 380, {7, 1, 1, 0, 1}, 0.10f, 1, 90,
-    {{PropId::ElectricalShield, 7}, {PropId::Terminal, 4}},
+    {{PropId::ElectricalShield, 7}, {PropId::Terminal, 4, LightId::Terminal}},
     {{PropId::Workbench, 2}},
-    {{PropId::FloodLamp, 1}, {PropId::BareBulb, 1}},
+    {{PropId::FloodLamp, 1, LightId::FloodLamp},
+     {PropId::BareBulb, 1, LightId::BareBulb}},
     {{ContainerKind::PublicBox, 30}, {ContainerKind::RoomStash, 55},
      {ContainerKind::Safe, 15}},
 };

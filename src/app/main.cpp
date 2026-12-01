@@ -66,6 +66,7 @@
 #include "game/place.h"    // выбор места суммой S13.2 и ход к нему
 #include "game/serve.h"    // деяние нужды на месте (S24) — замыкание цикла
 #include "game/prop_verb.h" // serve_prop_verb — глагол вещи под прицелом
+#include "game/prop_light.h" // PropLight, attach_prop_light, ShieldProgram — навес света (L5)
 #include "game/guide.h"     // ОДИН проход ведения: единственный писатель Velocity
 #include "game/sight_probe.h"  // ПРИБОР ВОСПРИЯТИЯ: кто кого видит и сквозь что (--action zrenie)
 #include "game/steer_probe.h"  // ПРИБОР ВЕДЕНИЯ: кто написал скорость тела (--action vedenie)
@@ -1095,22 +1096,24 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
                         camPos.x + right.x * side - camUp.x * 0.30f + camForward.x * 0.10f,
                         camPos.y + right.y * side - camUp.y * 0.30f + camForward.y * 0.10f,
                         camPos.z + right.z * side - camUp.z * 0.30f + camForward.z * 0.10f};
+                    const game::LightDef& ld =
+                        game::light_def(static_cast<game::LightId>(d.light));
                     const float radius =
-                        static_cast<float>(d.lightRadiusMm) * 0.001f;
+                        static_cast<float>(ld.radiusMm) * 0.001f;
                     const float intensity =
-                        static_cast<float>(d.lightIntensityE3) * 0.001f *
+                        static_cast<float>(ld.intensityE3) * 0.001f *
                         game::flicker_factor(
-                            static_cast<game::FlickerProfile>(d.flickerProfile),
+                            static_cast<game::FlickerProfile>(ld.flicker),
                             handPos, timeSec);
-                    const vec3 white{1.0f, 1.0f, 1.0f};
-                    if (d.lightConeDeg != 0) {
+                    const vec3 col = game::light_color(ld);
+                    if (ld.coneDeg != 0) {
                         const float cosOuter = std::cos(
-                            static_cast<float>(d.lightConeDeg) *
+                            static_cast<float>(ld.coneDeg) *
                             (3.14159265f / 180.0f));
-                        grid.add_light(handPos, radius, white, intensity,
+                        grid.add_light(handPos, radius, col, intensity,
                                        camForward, cosOuter);
                     } else {
-                        grid.add_light(handPos, radius, white, intensity);
+                        grid.add_light(handPos, radius, col, intensity);
                     }
                 }
             }

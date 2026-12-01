@@ -129,16 +129,12 @@ struct ItemDef {
     // values (flashlight 300) outgrow a byte — the row pays 4 B of growth
     // (24 -> 28 with tail padding) rather than lie about its own data.
     std::uint16_t durability;   // 24..25
-    // СВЕТ ИЗ РУК ([ddalight.md]): lightRadiusMm != 0 — экипированный предмет
-    // излучает (фонарик — конус); та же четвёрка колонок, что у props.csv,
-    // одна единица на величину во всех таблицах. Цвет пока белый — цветовые
-    // колонки добавим с первым цветным носимым источником.
-    std::uint16_t lightRadiusMm;    // 26..27  0 = не светит
-    std::uint16_t lightIntensityE3; // 28..29
-    std::uint8_t  lightConeDeg;     // 30      полуугол, 0 = омни
-    std::uint8_t  flickerProfile;   // 31      FlickerProfile ([game/flicker.h])
+    // СВЕТ ИЗ РУК (CANON S32 П4а, [game/light_table.h]): индекс строки
+    // data/lights.csv (kNoLightId = 0xFFFF = не светит). Четвёрка inline-полей
+    // ушла в таблицу света.
+    std::uint16_t light;        // 26..27 LightId (0xFFFF = нет)
 };
-static_assert(sizeof(ItemDef) == 32, "ItemDef is a tight 32-byte row");
+static_assert(sizeof(ItemDef) == 28, "ItemDef is a tight 28-byte row");
 static_assert(alignof(ItemDef) == 4);
 static_assert(std::is_trivially_copyable_v<ItemDef>);
 

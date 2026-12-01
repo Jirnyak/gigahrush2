@@ -49,8 +49,13 @@ CATEGORY = {
     "MISC": "Misc", "WEAPON": "Weapon", "FOOD": "Food", "MEDICINE": "Medicine",
     "AMMO": "Ammo", "TOOL": "Tool", "DRINK": "Drink", "KEY": "Key", "NOTE": "Note",
 }
-# FlickerProfile ordinals — lockstep с src/game/flicker.h / gen_prop_table.py.
-FLICKER = {"none": 0, "mains": 1, "arc": 2, "pulse": 3, "crt": 4}
+LIGHTS_CSV = os.path.join(REPO, "data", "lights.csv")
+
+
+def load_lights():
+    """Словарь источников света ([data/lights.csv]): id -> LightId (uint16)."""
+    with open(LIGHTS_CSV, encoding="utf-8", newline="") as fh:
+        return {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
 
 EQUIP = {"None": "None", "": "None", "Weapon": "Weapon", "Armor": "Armor",
          "Tool": "Tool"}
@@ -172,6 +177,7 @@ def main():
     resolved = []
     declared_stacks = 0
     verbs = load_verbs()
+    lights = load_lights()
     verb_vecs = []
     use_mss = []
     is_doc = []
@@ -219,21 +225,20 @@ def main():
         massG = item_mass_g(r, i)
         resolved.append((r["id"], massG))
 
-        flicker = (r.get("flicker") or "none").strip()
-        if flicker not in FLICKER:
-            die("row %d (%s): unknown flicker %r" % (i, r["id"], flicker))
-        light_radius = num(r, "light_radius_mm", i, 0, 65535)
-        light_intensity = num(r, "light_intensity_e3", i, 0, 65535)
-        light_cone = num(r, "light_cone_deg", i, 0, 89)
-        if (light_radius == 0) != (light_intensity == 0):
-            die("row %d (%s): light_radius_mm and light_intensity_e3 must be "
-                "both zero or both set" % (i, r["id"]))
+        light_tok = (r.get("light") or "").strip()
+        if not light_tok:
+            light_id = 0xFFFF
+        elif light_tok in lights:
+            light_id = lights[light_tok]
+        else:
+            die("row %d (%s): unknown light %r (want %s)"
+                % (i, r["id"], light_tok, ", ".join(sorted(lights))))
 
         out.append(
             "    // [%d] id %d  %s  (%d g)\n"
             "    ItemDef{ %d, %d, %d, %d, %d,\n"
             "             u8(ItemCategory::%s), u8(EquipSlot::%s),\n"
-            "             u8(UseEffect::%s), {%s}, %d, %d, %d, %d, %d },"
+            "             u8(UseEffect::%s), {%s}, %d, %d },"
             % (i, i + 1, r["id"], massG,
                num(r, "value_rub", i, 0, 2000000000),
                massG,
@@ -248,7 +253,7 @@ def main():
                ", ".join(str(x) for x in resists),
                # durability: USES until ruined; empty column = 0 = never wears.
                num(r, "durability", i, 0, 65535),
-               light_radius, light_intensity, light_cone, FLICKER[flicker]))
+               light_id))
         vec = [0] * len(verbs)
         vec[verbs["profit"]] = min(num(r, "value_rub", i, 0, 2000000000), 32767)
         if ue in USE_VERB:

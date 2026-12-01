@@ -133,10 +133,13 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
     khrushi_poles(ctx.seed, ctx.number, poles);
     const int hookZ = kKhrushiGroundCoord + ((kKhrushiPoleTopH - 1) >> 3);
     for (const KhrushiPole& p : poles)
-        if (place_prop_hanging(reg, world, layer, p.x + p.dx, p.y + p.dy, hookZ,
-                               downFace, PropId::StreetLamp,
-                               /*dropM=*/0.2f) != entt::null)
+        if (const Entity sl = place_prop_hanging(
+                reg, world, layer, p.x + p.dx, p.y + p.dy, hookZ, downFace,
+                PropId::StreetLamp, /*dropM=*/0.2f);
+            sl != entt::null) {
+            attach_prop_light(reg, sl, LightId::StreetLamp);
             ++count;
+        }
 
     // Подъезды: a bulb on every stairwell landing (the entrance facade cell
     // IS the landing column), hung from each storey's slab, and one over the
@@ -147,10 +150,13 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         for (int s = 0; s < kFlats; ++s) {
             const int ceilH = s * kRise + kRise - 2; // this storey's slab
             const int cz = kKhrushiGroundCoord + (ceilH >> 3);
-            if (place_prop_hanging(reg, world, layer, e.x, e.y, cz, downFace,
-                                   PropId::BareBulb,
-                                   /*dropM=*/0.45f) != entt::null)
+            if (const Entity sb = place_prop_hanging(
+                    reg, world, layer, e.x, e.y, cz, downFace, PropId::BareBulb,
+                    /*dropM=*/0.45f);
+                sb != entt::null) {
+                attach_prop_light(reg, sb, LightId::BareBulb);
                 ++count;
+            }
         }
         // Over-entrance bulb: anchored into the facade wall band one cell up.
         // АВТОРСКИЕ МЕТРЫ, поэтому не глагол постановки: 0.3 м от грани фасада
@@ -171,9 +177,13 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             (static_cast<float>(e.y) + 0.5f) * kCellSize +
                 static_cast<float>(e.dy) * (kCellSize * 0.5f + 0.3f),
             static_cast<float>(kKhrushiGroundCoord) * kCellSize + 2.4f};
-        if (spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf),
-                               PropId::BareBulb, layer, 0.0f) != entt::null)
+        if (const Entity eb = spawn_prop_from_id(
+                reg, world, pos, anchor_from_surface(sf), PropId::BareBulb,
+                layer, 0.0f);
+            eb != entt::null) {
+            attach_prop_light(reg, eb, LightId::BareBulb);
             ++count;
+        }
     }
 
     // ---- МЕБЕЛЬ КВАРТИР --------------------------------------------------

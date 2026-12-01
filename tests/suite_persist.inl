@@ -83,12 +83,13 @@ void full_round_trip() {
     bus.init();
     const LayerId layer = 3;
 
-    // Статичный проп с якорем (лампа — светящаяся строка).
+    // Статичный проп с якорем + навес света (L5, v10: строка lights.csv в сейве).
     Entity lamp = spawn_prop_from_id(
         reg, w, vec3{9.5f * kCellSize, 9.5f * kCellSize, 11.2f * kCellSize},
         top_anchor(9, 9, 10), PropId::BareBulb, layer, 1.5707964f,
         /*anim*/ 42, /*flags*/ 0);
     CHECK(lamp != entt::null);
+    CHECK(attach_prop_light(reg, lamp, LightId::BareBulb) == lamp);
     // Выключенный интерактор (kPropRecInactive) — ТЕРМИНАЛ: лампа с чистки
     // 2026-11-07 сценография и компонента не носит, а экран терминала —
     // живой будущий писатель active=false («выключили — погас»).
@@ -232,6 +233,16 @@ void full_round_trip() {
     bus2.init();
     spawn_prop_records(reg2, w2, layer, ents2.props.data(), ents2.props.size(),
                        bus2);
+    // Строка света (v10) возродилась ровно у одного пропа (lamp -> BareBulb).
+    {
+        int nLit = 0;
+        for (auto le : reg2.view<const PropLight>()) {
+            ++nLit;
+            CHECK(reg2.get<const PropLight>(le).lightId ==
+                  static_cast<std::uint16_t>(LightId::BareBulb));
+        }
+        CHECK(nLit == 1);
+    }
     spawn_corpse_records(reg2, layer, floorNo, ents2.corpses.data(),
                          ents2.corpses.size(), steer_frame_of(&w2.gravity()));
     spawn_pickup_records(reg2, layer, ents2.pickups.data(),

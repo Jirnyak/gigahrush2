@@ -17,6 +17,7 @@
 
 #include "game/container_kind.h" // ContainerKind — смесь ящиков этажа
 #include "game/faction.h"
+#include "game/light_table.h"    // LightId, kNoLight — полосы устройств вешают свет (П4а)
 #include "game/prop_table.h" // PropId — полосы настенных устройств этажа
 
 namespace giga::game {
@@ -55,8 +56,9 @@ inline constexpr std::size_t kMaxCrateBands = 4;
 // seed_floor_standing_devices — СТОИТ на полу спиной к стене) и читает ЭТУ
 // таблицу, не ветвится по этажам.
 struct DeviceBand {
-    PropId prop;            // что ставить — строка props.csv
-    std::uint16_t per2000;  // сколько из 2000 кандидатов достаётся этой полосе
+    PropId prop;               // что ставить — строка props.csv (модель)
+    std::uint16_t per2000;     // сколько из 2000 кандидатов достаётся этой полосе
+    LightId light = kNoLight;  // строка lights.csv (kNoLight = без света)
 };
 inline constexpr std::size_t kMaxDeviceBands = 4;
 

@@ -56,6 +56,7 @@
 #include "game/chronicle.h"   // Fact, kFactWire — память мира (v27, S21)
 #include "game/equip.h"       // Equipped — the player's recorded decisions
 #include "game/inventory.h"   // Inventory
+#include "game/light_table.h" // kNoLightId — строка света в записи пропа (v10)
 #include "game/npc_pool.h"    // Needs
 #include "game/craft.h"       // CraftingState, kCraftingWire, craft_write/read
 #include "game/economy.h"     // RunLedger — кошелёк и пройденная глубина
@@ -604,6 +605,7 @@ struct PropRecord {
     std::uint8_t meshFlags = 0; // PropMesh.flags как есть (мерцание и пр.)
     SubVoxelAnchor anchor{};    // осмыслен только без kPropRecDetached
     std::uint32_t doorGroup = 0xFFFFFFFFu; // DoorRef (kNoPortal = нет)
+    std::uint16_t lightId = kNoLightId;    // строка lights.csv (v10, kNoLightId = нет)
     Container box{};            // осмыслен только под kPropRecHasContainer
 };
 
@@ -647,7 +649,7 @@ struct FloorEntityState {
 // Проводные ширины записей. Якорь: клетка 3×u8 (макро-координаты — байты по
 // построению) + субвоксель 3×u8 + грань u8 = 7.
 inline constexpr std::size_t kPropRecWire =
-    2 + 1 + 12 + 4 + 16 + 1 + 1 + 7 + 4;                  // 48: +16 = q (v4)
+    2 + 1 + 12 + 4 + 16 + 1 + 1 + 7 + 4 + 2;              // 50: +16 q (v4), +2 lightId (v10)
 inline constexpr std::size_t kPropRecContainerWire = 1 + 1 + 64 * 5; // 322
 inline constexpr std::size_t kPickupRecWire = 2 + 2 + 1 + 12;        // 17
 
@@ -715,7 +717,10 @@ inline constexpr std::uint32_t kFloorMagic = 0x46324847u; // 'G','H','2','F'
 // 38 -> 43; огонь и топливо — тем же заходом, до выхода v9). Правило владельца: каждая
 // версия игры — новые сейвы, миграций нет; бамп — вся цена новой строки
 // materials.csv. Принимается ТОЛЬКО своя версия (чтение v7 снято).
-inline constexpr std::uint32_t kFloorFileVersion = 9u;
+// v9 -> v10 (2026-12-01, CANON S32 П4а): PropRecord несёт строку света lightId
+// (`data/lights.csv`, +2 Б на запись: 48 -> 50) — свет больше не зашит в строке
+// модели props.csv. Старые v9-файлы отклоняются честно (BadVersion).
+inline constexpr std::uint32_t kFloorFileVersion = 10u;
 inline constexpr std::size_t kFloorHeaderWire = 16;
 
 // Encode the World + сущности этажа into a complete floor file

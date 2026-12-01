@@ -57,6 +57,7 @@ door                L5   # маска полотна, тоггл; драйвер
 focus               L5
 craft               L5   # станция крафта
 craft_table         L5   # кодоген, реализует объявление craft.h
+prop_light          L5   # навес света: PropLight, ShieldProgram (CANON S32 П4а)
 
 # --- L6 ЗОНЫ ---------------------------------------------------------------------
 room_supply         L6   # запас комнаты
@@ -120,6 +121,7 @@ faction             T    # словарь: номер, имя, цвет — не
 floor_spec          T    # паспорт этажа: неизменяемая строка модуля
 interact_table      T
 item_table          T
+light_table         T    # таблица источников света (lights.csv, П4а)
 loadout_table       T
 loot_table          T
 mob_table           T

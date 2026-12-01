@@ -19,6 +19,7 @@
 #include "game/combat.h"      // PlayerRanged (visit_ranged / SAVMAG); Corpse (v15)
 #include "game/door.h"        // DoorRef — ссылка кнопки в записи пропа (v20/F)
 #include "game/loot.h"        // Pickup, spawn_pickup — лут на полу в снимке (v20/F)
+#include "game/prop_light.h"  // PropLight, attach_prop_light — навес света в снимке (v10)
 #include "game/prop_system.h" // Interactable — a respawned corpse must be findable
 #include "sim/physics.h"      // aabb_overlaps_solid — the solver's own predicate
 #include "sim/rigid.h"        // rigid_attach_* — сборка тел ядра (v18 обломки)
@@ -439,6 +440,7 @@ void visit_prop_rec(Ar& ar, R& rec) {
     ar.u8(rec.anchor.subZ);
     ar.u8(rec.anchor.face);
     ar.u32(rec.doorGroup);
+    ar.u16(rec.lightId);
     if (rec.flags & kPropRecHasContainer) {
         ar.u8(rec.box.kind);
         ar.b8(rec.box.opened);
@@ -964,6 +966,8 @@ std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
         }
         if (const DoorRef* dr = reg.try_get<DoorRef>(e))
             rec.doorGroup = dr->group;
+        if (const PropLight* pl = reg.try_get<PropLight>(e))
+            rec.lightId = pl->lightId;
         out.props.push_back(rec);
     }
     // ТРУПЫ — прежняя запись v15/v17 (пересборка формой, решение владельца).
@@ -1071,9 +1075,11 @@ std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
                                       rec.yaw, rec.animPhase, /*flags*/ 0,
                                       /*gateAnchor=*/false);
         if (e == entt::null) continue; // невалидная строка таблицы
+        if (light_valid(static_cast<LightId>(rec.lightId)))
+            attach_prop_light(reg, e, static_cast<LightId>(rec.lightId));
         if (PropMesh* pm = reg.try_get<PropMesh>(e)) {
-            // Верните флаги как были: спавн уже вклеил мерцание из таблицы,
-            // запись хранит точное поле (яблоко от яблока — бит в бит).
+            // Верните флаги как были: attach_prop_light уже вклеил мерцание
+            // из таблицы, запись хранит точное поле (яблоко от яблока — бит в бит).
             pm->flags = rec.meshFlags;
         }
         if (rec.flags & kPropRecInactive)

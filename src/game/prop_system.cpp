@@ -2,11 +2,10 @@
 #include "ecs/components.h"
 #include "game/body_pose.h"       // поза покоя формы — раскладка трупа (S28)
 #include "game/charge.h"          // Charge/ChargeArmed — навес заряда (L5)
-#include "game/flicker.h"         // FlickerProfile — фазы щитка только у mains
-#include "game/room.h"            // room_at/declared — программа щитка из данных модуля
+#include "game/room.h"            // room_at/declared — room_stand_spots
 #include "game/room_supply.h"     // живые хуки: проп встал += / умер −= (S12.4)
-#include "game/verb_table.h"      // kVerbSleep — жилая зона = объявлено «спать»
-#include "sim/cell_bins.h"        // общий примитив клеточных бинов (§59.2)
+#include "game/verb_table.h"      // prop_fits_room
+#include "sim/cell_bins.h"
 #include "sim/rigid.h"            // rigid_attach_* — детач на рагдолл-ядро
 #include "world/anchor.h"
 #include "world/gravity.h"        // GravityFrame/gravity_frames — «пол» и «потолок» СЛОВА ФРЕЙМА
@@ -663,22 +662,8 @@ Entity spawn_prop_from_id(Registry& reg, const World& world, const vec3& worldPo
     // not a verb — interact_kind_from_u8 отдал Kind::Count, и spawn_prop
     // компонент не ставил. Снимать больше нечего. (Табличный reach_mm снесён
     // 2026-11-07 — досягаемость выводится из роста смотрящего, body_reach.)
-    // Светящаяся строка таблицы = светящийся проп, кем бы он ни был. [ddalight.md]
-    if (prop_emits_light(d)) {
-        PropLight pl;
-        pl.color     = prop_color(d);
-        pl.radiusM   = static_cast<float>(d.lightRadiusMm) * 0.001f;
-        pl.intensity = static_cast<float>(d.lightIntensityE3) * 0.001f;
-        pl.dropM     = static_cast<float>(d.sizeZMm) * 0.0005f;
-        pl.coneDeg   = d.lightConeDeg;
-        pl.flicker   = d.flickerProfile;
-        reg.emplace_or_replace<PropLight>(e, pl);
-    }
-    // Профиль мерцания едет в биты 0..2 PropMesh.flags → vFlags → prop.frag:
-    // emissive поверхности мигает ТОЙ ЖЕ функцией, что свет ([game/flicker.h]).
-    if (auto* pm = reg.try_get<PropMesh>(e))
-        pm->flags = static_cast<std::uint8_t>((pm->flags & ~0x07u) |
-                                              (d.flickerProfile & 0x07u));
+    // Свет переехал в навес L5 ([game/prop_light.h] attach_prop_light, П4а):
+    // строка props.csv — только модель.
     return e;
 }
 
@@ -1065,187 +1050,8 @@ std::uint32_t collect_interactable_positions(const Registry& reg, LayerId layer,
     return n;
 }
 
-std::uint32_t stamp_shield_programs(Registry& reg, const FloorRooms* rooms,
-                                    LayerId layer)
-{
-    // Жилой ритм — четыре фазы по две вахты: полный → рабочий → дежурный →
-    // тьма (уровни — решение владельца 2026-08-20, план time-watch шаг 2).
-    static constexpr std::uint8_t kDwellLevels[4] = {100, 60, 25, 0};
-    std::uint32_t n = 0;
-    auto view = reg.view<const Transform, const Interactable>();
-    for (auto e : view) {
-        if (view.get<const Interactable>(e).kind !=
-            Interactable::Kind::ElectricalShield)
-            continue;
-        const Transform& tr = view.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        ShieldProgram prog{}; // дефолт — круглосуточный полный (S10)
-        if (rooms != nullptr) {
-            const int cx = static_cast<int>(tr.pos.x / kCellSize);
-            const int cy = static_cast<int>(tr.pos.y / kCellSize);
-            const int cz = static_cast<int>(tr.pos.z / kCellSize);
-            const RoomId rid = room_at(*rooms, cx, cy, cz);
-            // Программа — из ДАННЫХ модуля, не из ветки по виду (правило
-            // владельца 2026-08-23): объявил «спать» — район дышит жилым
-            // ритмом; коридор/цех/улица — круглосуточно.
-            if (rid != kNoRoom && rooms->room_declared(rid)[kVerbSleep] > 0)
-                std::copy(std::begin(kDwellLevels), std::end(kDwellLevels),
-                          std::begin(prog.levels));
-        }
-        reg.emplace_or_replace<ShieldProgram>(e, prog);
-        ++n;
-    }
-    return n;
-}
-
-std::uint32_t assign_lamp_shields(Registry& reg, LayerId layer)
-{
-    // БЛИЖАЙШИЙ ЩИТОК — ЧЕРЕЗ КОРЗИНЫ, А НЕ ПЕРЕБОРОМ. Здесь стоял разовый
-    // O(лампы × щитки) с доводом «щитков на этаж — десятки». Замер приёмки
-    // 2026-11-12: на плотной геометрии щитков ~2.3 тысячи (7 из 11 в полосе
-    // настенных устройств), ламп ~11.3 тысячи — 25 миллионов расстояний и
-    // 98–105 мс на главном потоке В КАЖДОМ входе на этаж, в кадре «двери+нав»
-    // лифтовой поездки.
-    //
-    // ОТВЕТ ТОТ ЖЕ БИТ-В-БИТ, и это гейт, а не намерение
-    // ([tests/suite_shield.inl] сверяет с перебором): то же `wrap_dist2` на
-    // той же паре, а ничью решает МЕНЬШИЙ НОМЕР щитка в порядке вида — ровно
-    // тот, на котором остановился бы перебор со строгим «меньше».
-    struct ShieldRef { vec3 pos; ShieldProgram prog; };
-    static std::vector<ShieldRef> shields;
-    shields.clear();
-    auto sview = reg.view<const Transform, const ShieldProgram>();
-    for (auto e : sview) {
-        const Transform& tr = sview.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        shields.push_back({tr.pos, sview.get<const ShieldProgram>(e)});
-    }
-
-    // Корзины — куб тора с ребром в 8 клеток (16 м), 16³ штук: та же ступень,
-    // что у бинов зон ([room.h] kRoomBinEdge). Раскладка счётом: внутри
-    // корзины щитки стоят по возрастанию номера.
-    constexpr int kEdge = kRoomBinEdge;
-    constexpr int kDim = kMacroDim / kEdge;
-    constexpr float kEdgeM = static_cast<float>(kEdge) * kCellSize;
-    static_assert(kMacroDim % kEdge == 0, "корзины делят ось тора нацело");
-    const auto bin_axis = [](float m) {
-        return static_cast<int>(wrapf(m, kWorldExtent) / kEdgeM) & (kDim - 1);
-    };
-    const auto bin_of = [&](const vec3& p) {
-        return (bin_axis(p.z) * kDim + bin_axis(p.y)) * kDim + bin_axis(p.x);
-    };
-    static std::vector<std::uint32_t> binStart, binItems;
-    binStart.assign(static_cast<std::size_t>(kDim) * kDim * kDim + 1, 0);
-    for (const ShieldRef& s : shields) ++binStart[bin_of(s.pos) + 1];
-    for (std::size_t b = 1; b < binStart.size(); ++b)
-        binStart[b] += binStart[b - 1];
-    binItems.assign(shields.size(), 0);
-    {
-        static std::vector<std::uint32_t> cursor;
-        cursor.assign(binStart.begin(), binStart.end() - 1);
-        for (std::uint32_t i = 0; i < shields.size(); ++i)
-            binItems[cursor[bin_of(shields[i].pos)]++] = i;
-    }
-
-    std::uint32_t n = 0;
-    auto lamps = reg.view<const Transform, PropLight>();
-    for (auto e : lamps) {
-        const Transform& tr = lamps.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        PropLight& pl = lamps.get<PropLight>(e);
-        // Фазы — только у общей сети, ровно как power cut (S15.4).
-        if (static_cast<FlickerProfile>(pl.flicker) != FlickerProfile::Mains)
-            continue;
-        if (shields.empty()) continue; // этаж без щитков — круглосуточно
-
-        const int bx = bin_axis(tr.pos.x), by = bin_axis(tr.pos.y),
-                  bz = bin_axis(tr.pos.z);
-        std::uint32_t best = 0;
-        float bestD2 = 0.0f;
-        bool have = false;
-        // Кольца корзин по Чебышёву. Перед кольцом r осмотрено всё ближе r, а
-        // любая точка неосмотренной корзины лежит не ближе (r − 1) рёбер:
-        // лампа может стоять у дальней грани своей. Лучший строго ближе этого
-        // — дальше искать нечего. Равенство НЕ останавливает: там может
-        // стоять щиток с меньшим номером на том же расстоянии.
-        for (int r = 0; r <= kDim / 2; ++r) {
-            if (have && r >= 2) {
-                const float bound = static_cast<float>(r - 1) * kEdgeM;
-                if (bestD2 < bound * bound) break;
-            }
-            for (int dz = -r; dz <= r; ++dz)
-                for (int dy = -r; dy <= r; ++dy)
-                    for (int dx = -r; dx <= r; ++dx) {
-                        const int adx = dx < 0 ? -dx : dx;
-                        const int ady = dy < 0 ? -dy : dy;
-                        const int adz = dz < 0 ? -dz : dz;
-                        if (adx != r && ady != r && adz != r) continue;
-                        const int b = (((bz + dz) & (kDim - 1)) * kDim +
-                                       ((by + dy) & (kDim - 1))) *
-                                          kDim +
-                                      ((bx + dx) & (kDim - 1));
-                        for (std::uint32_t k = binStart[b]; k < binStart[b + 1];
-                             ++k) {
-                            const std::uint32_t idx = binItems[k];
-                            const float d2 = wrap_dist2(shields[idx].pos,
-                                                        tr.pos, kWorldExtent);
-                            if (!have || d2 < bestD2 ||
-                                (d2 == bestD2 && idx < best)) {
-                                best = idx;
-                                bestD2 = d2;
-                                have = true;
-                            }
-                        }
-                    }
-        }
-        const ShieldRef& s = shields[best];
-        std::copy(std::begin(s.prog.levels), std::end(s.prog.levels),
-                  std::begin(pl.phaseLevels));
-        pl.phaseOffset = s.prog.phaseOffset;
-        ++n;
-    }
-    return n;
-}
-
-std::uint32_t collect_static_prop_mesh_instances(const Registry& reg, LayerId layer,
-                                                 std::uint64_t tick,
-                                                 std::vector<PropMeshInstance>& out)
-{
-    std::uint32_t n = 0;
-    // StaticPropTag filters out detached DynamicBodyTag props (the body collector owns those).
-    auto view = reg.view<const Transform, const PropMesh, const StaticPropTag>();
-    for (auto e : view) {
-        const auto& tr = view.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        const auto& mesh = view.get<const PropMesh>(e);
-        PropMeshInstance inst{};
-        inst.shape     = mesh.shape;
-        inst.origin    = tr.pos;
-        inst.yaw       = mesh.yaw;
-        inst.scale     = mesh.scale;
-        inst.matId     = mesh.matId;
-        inst.emissive  = mesh.emissive;
-        inst.flags     = mesh.flags;
-        inst.animPhase = mesh.animPhase;
-        // Фаза щитка гасит ПЛАФОН вместе со светом (S15.4 шаг 4): иначе
-        // обесточенная фазой лампа светила бы арматурой. Мерцание остаётся
-        // в шейдере (чистая функция времени); фазовый уровень — данные
-        // программы, поэтому едет инстансом при редкой пересборке.
-        if (const auto* pl = reg.try_get<const PropLight>(e);
-            pl != nullptr &&
-            static_cast<FlickerProfile>(pl->flicker) == FlickerProfile::Mains) {
-            inst.emissive = static_cast<std::uint8_t>(
-                static_cast<float>(inst.emissive) *
-                shield_phase_level(pl->phaseLevels, pl->phaseOffset, tick));
-        }
-        if (reg.all_of<Renderable>(e))
-            inst.color = reg.get<Renderable>(e).color;
-        out.push_back(inst);
-        ++n;
-    }
-    return n;
-}
-
+// stamp_shield_programs, assign_lamp_shields и collect_static_prop_mesh_instances
+// переехали в L5 навес света ([game/prop_light.cpp], П4а).
 
 // find_nearest_interactable / interaction_step / prop_interact_step СНЕСЕНЫ
 // 2026-11-07 — см. надгробие в prop_system.h: прод-вызовов ноль (отложки

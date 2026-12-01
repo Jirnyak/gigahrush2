@@ -5,8 +5,10 @@
 
 #include "core/rng.h"            // spatial_hash — жребий клетки
 #include "core/wrap.h"
+#include "game/light_table.h"    // light_def — радиус эталонной лампы
+#include "game/prop_light.h"     // attach_prop_light — навес света (L5)
 #include "game/prop_system.h"    // place_prop_*, фрейм постановки
-#include "game/prop_table.h"     // prop_def — эталонная лампа шага решётки
+#include "game/prop_table.h"     // prop_def — эталонная модель шага решётки
 #include "world/anchor.h"
 #include "world/gravity.h"
 #include "world/macro_grid.h"
@@ -59,7 +61,7 @@ constexpr std::uint32_t kSaltFloorDevice = 0x55555555u;
 //              wrap is honest geometry; a light fixture 200 m over a street is
 //              not a light fixture.
 inline int lamp_light_radius_cells() {
-    const int r = static_cast<int>(prop_def(PropId::BareBulb).lightRadiusMm /
+    const int r = static_cast<int>(light_def(LightId::BareBulb).radiusMm /
                                    1000u / static_cast<unsigned>(kCellSize));
     return r > 0 ? r : 1;
 }
@@ -152,6 +154,7 @@ std::uint32_t seed_wall_interactables(Registry& reg, const World& world,
                 // по-прежнему на совести весов: ~дюжина устройств на этаж
                 // (легаси-ковёр 10%+10% устилал комнаты тысячами).
                 PropId pid{};
+                LightId lid = kNoLight;
                 bool picked = false;
                 std::uint32_t acc = 0;
                 for (std::size_t b = 0; b < bandCount && !picked; ++b) {
@@ -159,6 +162,7 @@ std::uint32_t seed_wall_interactables(Registry& reg, const World& world,
                     acc += bands[b].per2000;
                     if (wsel < acc) {
                         pid = bands[b].prop;
+                        lid = bands[b].light;
                         picked = true;
                     }
                 }
@@ -179,7 +183,10 @@ std::uint32_t seed_wall_interactables(Registry& reg, const World& world,
                 const std::uint8_t anim = static_cast<std::uint8_t>(rngWall & 0xFFu);
                 Entity e = place_prop_on_wall(reg, world, layer, wc.x, wc.y,
                                               wc.z, wallFace, pid, anim);
-                if (e != entt::null) ++count;
+                if (e != entt::null) {
+                    if (lid != kNoLight) attach_prop_light(reg, e, lid);
+                    ++count;
+                }
             }
         }
     }
@@ -249,6 +256,7 @@ std::uint32_t seed_floor_standing_devices(Registry& reg, const World& world,
                 // Полосы — из строки этажа (FloorSpec::floorDevices), та же
                 // арифметика накопления, что у стен.
                 PropId pid{};
+                LightId lid = kNoLight;
                 bool picked = false;
                 std::uint32_t acc = 0;
                 for (std::size_t b = 0; b < bandCount && !picked; ++b) {
@@ -256,6 +264,7 @@ std::uint32_t seed_floor_standing_devices(Registry& reg, const World& world,
                     acc += bands[b].per2000;
                     if (wsel < acc) {
                         pid = bands[b].prop;
+                        lid = bands[b].light;
                         picked = true;
                     }
                 }
@@ -272,7 +281,10 @@ std::uint32_t seed_floor_standing_devices(Registry& reg, const World& world,
                 Entity e = place_prop_standing(
                     reg, world, layer, fc.x, fc.y, fc.z, floorFace,
                     anchor_face_pack(wall.axis, -wall.sign), pid, anim);
-                if (e != entt::null) ++count;
+                if (e != entt::null) {
+                    if (lid != kNoLight) attach_prop_light(reg, e, lid);
+                    ++count;
+                }
             }
         }
     }
@@ -423,6 +435,7 @@ std::uint32_t seed_ceiling_lights(Registry& reg, const World& world,
         // воспроизводится бит-в-бит.
         const std::uint32_t sel = slot.score % mixTotal;
         PropId pid{};
+        LightId lid = kNoLight;
         bool picked = false;
         std::uint32_t acc = 0;
         for (std::size_t b = 0; b < mixCount && !picked; ++b) {
@@ -430,6 +443,7 @@ std::uint32_t seed_ceiling_lights(Registry& reg, const World& world,
             acc += mix[b].per2000;
             if (sel < acc) {
                 pid = mix[b].prop;
+                lid = mix[b].light;
                 picked = true;
             }
         }
@@ -437,20 +451,13 @@ std::uint32_t seed_ceiling_lights(Registry& reg, const World& world,
         const float yaw = static_cast<float>(slot.score % 4u) * kHalfPi;
         const std::uint8_t anim = static_cast<std::uint8_t>(slot.score & 0xFFu);
 
-        // ПОДВЕС — ОБЩИЙ ГЛАГОЛ `place_prop_hanging`: 14 см шнура вниз по
-        // фрейму от РЕАЛЬНОЙ грани потолка, центр клетки опоры по касательным
-        // (форма «по представительной колонке» вешала плафон на стену, с
-        // которой колонка делила угол), якорь — в потолок.
-        //
-        // Запись примитива здесь НЕ восстанавливается из слота, как было:
-        // глагол спрашивает грань заново. Сетка между проходами не менялась
-        // (оба идут внутри этого вызова), значит ответ тот же; su/sv/layer
-        // уехали из слота, и у «площади грани» (columns) больше нет фальшивого
-        // `= 1`, которым приходилось затыкать воссозданную запись.
         Entity e = place_prop_hanging(reg, world, layer, cc.x, cc.y, cc.z,
                                       slot.face, pid, /*dropM=*/0.14f, yaw,
                                       anim);
-        if (e != entt::null) ++count;
+        if (e != entt::null) {
+            if (lid != kNoLight) attach_prop_light(reg, e, lid);
+            ++count;
+        }
     }
     return count;
 }

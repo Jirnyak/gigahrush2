@@ -98,9 +98,10 @@ inline constexpr int kPadicGroundCoord = 3;
 //   враждебность / возраст / стена / пол / потолок / ящики
 inline constexpr FloorSpec kPadicRules{
     FloorKind::Padic, "Padic", 10, {0, 0, 1, 0, 9}, 1.00f, 20, 80,
-    {{PropId::ElectricalShield, 7}, {PropId::Terminal, 4}},
+    {{PropId::ElectricalShield, 7}, {PropId::Terminal, 4, LightId::Terminal}},
     {},
-    {{PropId::FloodLamp, 1}, {PropId::BareBulb, 1}},
+    {{PropId::FloodLamp, 1, LightId::FloodLamp},
+     {PropId::BareBulb, 1, LightId::BareBulb}},
     {{ContainerKind::PublicBox, 30}, {ContainerKind::RoomStash, 55},
      {ContainerKind::Safe, 15}},
 };

@@ -60,15 +60,9 @@ enum class PropId : std::uint16_t {
 // 1 g .. 4294 tonnes, which brackets a 9 mm cartridge and a lift cabin with one
 // encoding and no per-table conversion to misremember.
 //
-// СВЕТ — ИЗ ЭТОЙ ЖЕ СТРОКИ ([ddalight.md]): lightRadiusMm != 0 означает «проп
-// излучает», и коллектор света видит ЛЮБОЙ такой проп — спец-случаев
-// «лампочка» в коде нет. Радиус в мм — одна единица на таблицу.
-// lightConeDeg — ПОЛУугол конуса, 0 = омни (занял бывший pad0_).
-//
-// Layout is explicit: 1 x uint32, 6 x uint8, 8 x uint16, flicker + trigger +
-// explosiveG + 2 tail pad = 32 bytes (хвостовой паддинг родился сносом
-// reachMm; строка держит 32 ради alignof 4 — сжимать её дальше значило бы
-// перепаковывать поля, это отдельное решение).
+// Свет уехал в навес L5 + data/lights.csv (CANON S32 П4а) — проп здесь
+// только модель (форма, материал, габарит, масса) и пока потенциал ВВ.
+// Layout is explicit: 1 x uint32, 6 x uint8, 7 x uint16 = 24 bytes, zero pad.
 struct PropDef {
     std::uint32_t massG;            // 0  universal mass, GRAMS ([ecs] Mass)
     std::uint8_t  shape;            // 4  PropShape ordinal
@@ -76,24 +70,18 @@ struct PropDef {
     std::uint8_t  interactKind;     // 6  Interactable::Kind or 255
     std::uint8_t  emissive;         // 7  0..255 PropPass emissive
     std::uint8_t  matId;            // 8
-    std::uint8_t  lightConeDeg;     // 9  полуугол конуса света, 0 = омни
-    std::uint16_t colorRE3;         // 10 RGB x1000
-    std::uint16_t colorGE3;         // 12
-    std::uint16_t colorBE3;         // 14
-    std::uint16_t sizeXMm;          // 16 authored mesh size, millimetres — the
-    std::uint16_t sizeYMm;          // 18 unit shape is scaled to exactly this,
-    std::uint16_t sizeZMm;          // 20 so a bulb is a bulb and not a 1 m drum
-    std::uint16_t lightRadiusMm;    // 22 0 = не светит
-    std::uint16_t lightIntensityE3; // 24 интенсивность x1000
-    std::uint8_t  flickerProfile;   // 26 FlickerProfile ([game/flicker.h]):
-                                    //    свет И emissive носителя, синхронно
     // ЗАРЯД ([charge.h] Charge, решение владельца 2026-08-21: «пропы в целом
-    // могут взрываться»). explosiveG — масса ВВ в граммах, 0 = не заряд;
-    // урон и радиус детонации ВЫВОДЯТСЯ из неё (S11), не назначаются.
-    std::uint8_t  chargeTrigger;    // 27 ChargeTrigger ниже
-    std::uint16_t explosiveG;       // 28 масса ВВ, граммы; дальше 2 Б паддинга
+    // могут взрываться»). explosiveG — масса ВВ в граммах, 0 = не заряд.
+    std::uint8_t  chargeTrigger;    // 9  ChargeTrigger ниже
+    std::uint16_t explosiveG;       // 10 масса ВВ, граммы
+    std::uint16_t colorRE3;         // 12 RGB x1000
+    std::uint16_t colorGE3;         // 14
+    std::uint16_t colorBE3;         // 16
+    std::uint16_t sizeXMm;          // 18 authored mesh size, millimetres
+    std::uint16_t sizeYMm;          // 20
+    std::uint16_t sizeZMm;          // 22
 };
-static_assert(sizeof(PropDef) == 32, "PropDef must stay a tight 32-byte row");
+static_assert(sizeof(PropDef) == 24, "PropDef must stay a tight 24-byte row");
 static_assert(alignof(PropDef) == 4);
 static_assert(std::is_trivially_copyable_v<PropDef>);
 
@@ -152,12 +140,6 @@ inline PropId prop_id_by_string(const char* id) {
             return static_cast<PropId>(i);
     }
     return static_cast<PropId>(kPropCount);
-}
-
-// Строка светит? Радиус и интенсивность обязаны идти парой — одинокий ноль
-// в любой из колонок означает «не источник».
-inline bool prop_emits_light(const PropDef& d) {
-    return d.lightRadiusMm != 0 && d.lightIntensityE3 != 0;
 }
 
 // Color as vec3 in 0..2 range (e3 / 1000).

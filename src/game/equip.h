@@ -25,6 +25,7 @@
 
 #include "game/inventory.h"
 #include "game/item_table.h"
+#include "game/light_table.h"
 
 namespace giga::game {
 
@@ -100,12 +101,10 @@ ItemId equipped_item(const Inventory& inv, const Equipped& eq, EquipSlot slot);
 bool equip_forget_stale(const Inventory& inv, Equipped& eq);
 
 // --- Свет из руки -----------------------------------------------------------
-// Строка светит? Радиус и интенсивность — парой, одинокий ноль в любой из
-// колонок означает «не источник» (тот же закон, что `prop_emits_light`).
+// Строка несёт валидный индекс в data/lights.csv? (kNoLightId = не источник).
 inline bool item_lights(ItemId id) {
     if (!item_valid(id)) return false;
-    const ItemDef& d = item_def(id);
-    return d.lightRadiusMm != 0 && d.lightIntensityE3 != 0;
+    return light_valid(static_cast<LightId>(item_def(id).light));
 }
 
 // Светящий предмет в руке, и его выключатель включён: ItemId или kInvalidItem.

@@ -107,9 +107,12 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         // Corded bulb: 0.45 m of flex below the face it hangs from — грань
         // считается от НАЙДЕННОГО слоя найденной клетки, лампы полного
         // потолка (layer 0 в ceilZ) не сдвинулись ни на мм.
-        return place_prop_hanging(reg, world, layer, cx, cy, supZ, downFace,
-                                  PropId::PadicStairBulb,
-                                  /*dropM=*/0.45f) != entt::null;
+        const Entity b = place_prop_hanging(reg, world, layer, cx, cy, supZ,
+                                            downFace, PropId::PadicStairBulb,
+                                            /*dropM=*/0.45f);
+        if (b == entt::null) return false;
+        attach_prop_light(reg, b, LightId::PadicStairBulb);
+        return true;
     };
 
     for (int b = 0; b <= kLastBase; b += kStorey) {

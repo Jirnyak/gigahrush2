@@ -19,6 +19,7 @@
 
 #include "core/watch.h"
 #include "game/flicker.h"
+#include "game/prop_light.h"
 #include "game/prop_system.h"
 #include "game/room.h"
 #include "game/verb_table.h"

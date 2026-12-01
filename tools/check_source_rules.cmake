@@ -443,6 +443,9 @@ _giga_csv_vs_header("data/materials.csv" "shaders/material_surface.glsl"
 # Props table (jirnyak.md §21) — same drift hazard as items/mobs/weapons.
 _giga_csv_vs_header("data/props.csv" "src/game/prop_table.h"
     "kPropCount[ \t]*=[ \t]*([0-9]+)" "prop")
+# Lights table (CANON S32 П4а) — light rows decoupled from prop models.
+_giga_csv_vs_header("data/lights.csv" "src/game/light_table.h"
+    "kLightCount[ \t]*=[ \t]*([0-9]+)" "light")
 # Interactables table — the generated InteractKind enum IS the CSV's row order
 # (PropDef.interactKind stores the ordinal), so a row added without a re-run
 # would leave the enum short and every later ordinal misread.
@@ -934,7 +937,8 @@ foreach(_fm IN LISTS _floor_module_files)
 endforeach()
 set(_win_want
     "game/antourage/antourage.h" "game/fast_travel.h" "game/floor_seam.h"
-    "game/floor_spec.h" "game/mob_spawn.h" "game/prop_system.h" "game/room.h")
+    "game/floor_spec.h" "game/light_table.h" "game/mob_spawn.h"
+    "game/prop_light.h" "game/prop_system.h" "game/room.h")
 file(STRINGS "${GIGA_ROOT}/src/game/floor_window.h" _win_incs ENCODING UTF-8
      REGEX "^[ \t]*#[ \t]*include")
 set(_win_have "")

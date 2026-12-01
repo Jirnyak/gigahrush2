@@ -77,6 +77,7 @@
 #include "world/material_props.h" // kMatHardness — упругость заряда из материала
 #include "world/medium.h" // medium_level_at — гейт этапа «оживление сред»
 #include "game/prop_table.h"      // PropDef/prop_def — заряд читается со строки
+#include "game/prop_light.h"      // PropLight/attach_prop_light — навес света (L5)
 #include "world/lattice.h"
 #include "world/materials.h"
 #include "world/gravity.h"

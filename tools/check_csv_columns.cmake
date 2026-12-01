@@ -133,6 +133,9 @@ set(GIGA_CSV_COVERED
     # коммитом, что родился: каждый столбец заведён под читателя ядра выдачи
     # `loot_roll`/`loadout_pick` ([game/loot_roll.cpp]).
     "loadouts.csv"
+    # `lights.csv` (CANON S32 П4а, 2026-12-01) разобран тем же коммитом, что родился:
+    # строки точечных/конусных источников света (цвет/радиус/интенсивность/конус/мерцание).
+    "lights.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -275,10 +278,18 @@ set(GIGA_CSV_COLUMNS
     "items.csv:tags_all:LIVE:kItemIsDocument"
     "items.csv:desc_ru:LIVE:item_desc"
     "items.csv:mass_g:LIVE:.massG"
-    "items.csv:light_radius_mm:LIVE:.lightRadiusMm"
-    "items.csv:light_intensity_e3:LIVE:.lightIntensityE3"
-    "items.csv:light_cone_deg:LIVE:.lightConeDeg"
-    "items.csv:flicker:LIVE:.flickerProfile"
+    "items.csv:light:LIVE:.light"
+    # --- data/lights.csv: 10 столбцов (CANON S32 П4а 2026-12-01) -----------
+    "lights.csv:id:GEN:slug строки lights.csv — ключ LightId"
+    "lights.csv:cpp_name:GEN:имя константы перечисления LightId"
+    "lights.csv:color_r_e3:LIVE:light_color"
+    "lights.csv:color_g_e3:LIVE:light_color"
+    "lights.csv:color_b_e3:LIVE:light_color"
+    "lights.csv:radius_mm:LIVE:.radiusMm"
+    "lights.csv:intensity_e3:LIVE:.intensityE3"
+    "lights.csv:cone_deg:LIVE:.coneDeg"
+    "lights.csv:flicker:LIVE:.flicker"
+    "lights.csv:note:GEN:комментарий у строки таблицы lights.csv"
     # --- data/monster_traits.csv: 18 столбцов ------------------------------
     "monster_traits.csv:idx:GEN:сверка порядка строк с data/mobs.csv — генератор роняет генерацию при съезде"
     "monster_traits.csv:id:GEN:ключ вида — резолвится в MobKind при генерации"

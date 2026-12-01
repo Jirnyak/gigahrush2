@@ -3351,7 +3351,7 @@ if(GIGA_BUILD_TESTS)
         # ЗНАМЕНАТЕЛЬ 17 -> 18 на 2026-12-01: родилась `data/transitions.csv`
         # (переходы материи, CANON S16) — непокрытая, как `materials.csv`:
         # столбцы читает генератор, не src/. Числа столбцов не поехали.
-        "GIGA_CSV_COLUMNS=PASS covered=5/18 columns=102 live=73 gen=11 writeonly=7 dead=11")
+        "GIGA_CSV_COLUMNS=PASS covered=6/19 columns=109 live=77 gen=14 writeonly=7 dead=11")
 
     # ПОЛНОТА КОНТУРА СТРОКИ МИРА. Разделение труда: ЗАКОН формы типа судит
     # компилятор (`GIGA_ROW@src/core/row_law.h` — vector/string/map/unique_ptr/

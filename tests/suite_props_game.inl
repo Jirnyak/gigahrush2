@@ -8,6 +8,7 @@
 #include "game/floors/padic/padic.h"
 #include "game/floor_spec.h"
 #include "game/focus.h"      // focus_pick — прицел живого пути E
+#include "game/prop_light.h" // PropLight, attach_prop_light — навес света (L5)
 #include "game/prop_system.h"
 #include "game/floor_dress.h"   // общие сеялки постановки (сборщик)
 #include "game/prop_verb.h"   // serve_prop_verb — глагол вещи (таблица)
@@ -61,7 +62,7 @@ static void paint_slab(World& world, int x0, int x1, int z, int y0, int y1) {
 // (FloorSpec::wallDevices). Тождество с каталогом проверяется ниже.
 constexpr game::DeviceBand kLegacyWallBands[] = {
     {game::PropId::ElectricalShield, 7},
-    {game::PropId::Terminal, 4},
+    {game::PropId::Terminal, 4, game::LightId::Terminal},
 };
 constexpr std::size_t kLegacyWallBandCount = 2;
 
@@ -71,8 +72,8 @@ constexpr std::size_t kLegacyWallBandCount = 2;
 // монетку бит-в-бит. Тождество с каталогом проверяется гейтом в
 // test_ceiling_lights_seed_and_collect.
 constexpr game::DeviceBand kLegacyLampMix[] = {
-    {game::PropId::FloodLamp, 1},
-    {game::PropId::BareBulb, 1},
+    {game::PropId::FloodLamp, 1, game::LightId::FloodLamp},
+    {game::PropId::BareBulb, 1, game::LightId::BareBulb},
 };
 constexpr std::size_t kLegacyLampMixCount = 2;
 
@@ -2181,6 +2182,10 @@ static void test_projectile_shatters_lamp_and_light_dies() {
                                                game::PropId::BareBulb, layer);
     CHECK(reg.valid(lamp));
     CHECK(reg.all_of<game::StaticPropTag>(lamp));
+    // Модель props.csv сама по себе без света; навес света (L5) вешает
+    // PropLight из data/lights.csv ([game/prop_light.h] attach_prop_light).
+    CHECK(!reg.all_of<game::PropLight>(lamp));
+    CHECK(game::attach_prop_light(reg, lamp, game::LightId::BareBulb) == lamp);
     // Строка светит (12000 мм / 1800 e3) — свет обязан гореть ДО выстрела,
     // иначе «погас» ниже не проверяет ничего.
     CHECK(reg.all_of<game::PropLight>(lamp));
