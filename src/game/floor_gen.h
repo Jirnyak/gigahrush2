@@ -20,7 +20,9 @@
 #include <vector>
 
 #include "ecs/registry.h"      // Registry — контекст постановки содержимого
+#include "game/fast_travel.h"   // LiftEntrance(s) — вход лифтового столба
 #include "game/floor_spec.h"
+#include "game/room.h"          // Doorway, FloorRooms — объявление модуля
 #include "world/gravity.h"     // GravityRegime — the module's declared frame
 #include "world/level_stack.h" // LayerId — слот слоя в контексте постановки
 #include "world/macro_grid.h"  // SubMask — сечение полотна в клетке проёма
@@ -129,10 +131,7 @@ std::uint16_t floor_room_owner(const FloorSpec* spec, unsigned seed, int number,
 // перестроивший свою геометрию и забывший про лифт, перестаёт СОБИРАТЬСЯ.
 inline constexpr int kFloorArrivalCoord = 3;
 
-struct LiftEntrance {
-    int h;    // walkable storey клетки входа (и пола кабины под ней)
-    int side; // 0..3 = +x, -x, +y, -y — сторона проёма в кольце
-};
+// `LiftEntrance` — [fast_travel.h] (решётка лифтов, L0).
 // node — лифтовый хаб [0, kFastHubsPerFloor) из fast_travel.h.
 LiftEntrance lift_entrance(FloorKind kind, int number, int node, unsigned seed);
 
@@ -208,35 +207,9 @@ int floor_ground_z();
 // bit_index и RoomBit не существуют; грепный гейт в check_source_rules.
 // ---------------------------------------------------------------------------
 
-// One opening this generator punches through an interior wall — the cell a DOOR
-// occupies ([door.h]). Positions are macro cells, so a byte each.
-//
-// `axis` says which wall line the opening is IN, which is the only thing a
-// consumer cannot re-derive from the cell alone once the wall has decayed:
-//   0 -> the wall line x == cx, so the jambs are at (cx, cy+-1)
-//   1 -> the wall line y == cy, so the jambs are at (cx+-1, cy)
-struct Doorway {
-    std::uint8_t cx = 0;   // opening cell, X
-    std::uint8_t cy = 0;   // opening cell, Y
-    std::uint8_t cz = 0;   // BOTTOM cell of the opening
-    std::uint8_t h = 0;    // opening height in cells, >= 1
-    std::uint8_t axis = 0; // which wall line holds it (see above)
-    // ФОРМА ПОЛОТНА — какие атомы КЛЕТКИ ПРОЁМА оно занимает, одна на все
-    // клетки проёма по высоте. Закон (владелец, 2026-11-12): «дверь просто
-    // заполняет субвокселями материала дверной проём… не важно какая сторона,
-    // толщиной дверного проёма». То есть полотно — это СЕЧЕНИЕ СТЕНЫ, в
-    // которой проём прорезан: те самые атомы, которых стене в этой клетке не
-    // хватает. Закрытая дверь поэтому стоит заподлицо со стеной, сторон у неё
-    // нет, а толщина — толщина стены, какой бы та ни была.
-    //
-    // Называет её МОДУЛЬ, а не `door_declare`, и по той же причине, по которой
-    // здесь лежит `axis`: из мира сечение не вывести, когда косяки выбиты
-    // карвом, — а объявление обязано быть чистой функцией (номер, сид).
-    // До этого дня полотном была ПОЛНАЯ клетка на всю высоту проёма — блок
-    // 2 × 2 × 4 м вместо двери в стене толщиной полметра; он и замуровывал
-    // тело, стоявшее рядом с проёмом.
-    SubMask leaf;
-};
+// Проём (`Doorway`) — часть ОБЪЯВЛЕНИЯ модуля, [room.h] (ступень L2): дверь
+// (навес) получает проёмы готовыми от сборщика и шва модуля не зовёт (срез
+// лестницы S33, 2026-12-01).
 
 // Enumerate every doorway `generate_floor(world, number, spec, seed)` punches,
 // appending to `out`; returns how many were added.
@@ -265,6 +238,19 @@ struct Doorway {
 // the same one. A hash has no order to get wrong.
 std::uint32_t floor_doorways(int number, const FloorSpec& spec, unsigned seed,
                              std::vector<Doorway>& out);
+
+// ДВЕРИ ЭТАЖА — СБОРЩИК НАЗЫВАЕТ ДВЕРЬ (CANON S33: «верх называет низ»).
+// Проёмы — шов модуля (`floor_doorways`), входы лифтовых столбов — арифметика
+// столбов (`lift_entrance`); сборщик считает их и отдаёт двери готовыми
+// (`door_declare`/`dress_lift_portals`, [door.h]). До 2026-12-01 дверь (навес)
+// сама звала эти швы и включала сборщик.
+struct Doors;
+LiftEntrances floor_lift_entrances(FloorKind kind, int number, unsigned seed);
+void floor_declare_doors(Doors& doors, const FloorRooms& rooms, int number,
+                         const FloorSpec& spec, unsigned seed);
+void floor_dress_lift_portals(Registry& reg, World& w, const Doors& doors,
+                              int number, const FloorSpec& spec, unsigned seed,
+                              LayerId layer, std::vector<std::uint32_t>& dirty);
 
 // ---------------------------------------------------------------------------
 // ПОСТАНОВКА СОДЕРЖИМОГО — ДЕВЯТАЯ ТАБЛИЦА МОДУЛЯ

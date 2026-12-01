@@ -2983,7 +2983,7 @@ int main(int argc, char** argv) {
         }
         return game::CraftStation::Any;
     };
-        // 5c: обвес лифтовых порталов — game::dress_lift_portals
+        // 5c: обвес лифтовых порталов — game::floor_dress_lift_portals
     // ([game/door.h]): кнопка снаружи (DoorRef на створку хаба — активация
     // ссылкой S18), панель в кабине, дефолт «закрыто». Перенесён в
     // game-слой, чтобы быть headless-тестируемым (suite_doors).
@@ -2994,7 +2994,7 @@ int main(int argc, char** argv) {
         // `nl` в этот кадр ещё не активен, и общий `doorDirty` отдал бы эти
         // клетки этажу отправления.
         doorDirtyBuiltLayer = nl;
-        game::dress_lift_portals(reg, stack.layer(nl), doors, currentFloor,
+        game::floor_dress_lift_portals(reg, stack.layer(nl), doors, currentFloor,
                                  *sp,
                                  streamer.floor_seed_of(registry, currentFloor),
                                  nl, doorDirtyBuilt);
@@ -3184,7 +3184,7 @@ int main(int argc, char** argv) {
             game::rooms_supply_rebuild(floorRooms, reg, l0);
             game::stamp_shield_programs(reg, &floorRooms, l0);
             game::assign_lamp_shields(reg, l0);
-            game::door_declare(doors, floorRooms, currentFloor,
+            game::floor_declare_doors(doors, floorRooms, currentFloor,
                                *spec_for_floor(currentFloor),
                                streamer.floor_seed_of(registry, currentFloor));
             if (!arrivedRestored) dress_lift_portals(l0);
@@ -4066,7 +4066,7 @@ int main(int argc, char** argv) {
         game::stamp_shield_programs(reg, &floorRooms, nl);
         game::assign_lamp_shields(reg, nl);
         const auto tD2 = std::chrono::steady_clock::now();
-        game::door_declare(doors, floorRooms, currentFloor,
+        game::floor_declare_doors(doors, floorRooms, currentFloor,
                            *spec_for_floor(currentFloor),
                            streamer.floor_seed_of(registry, currentFloor));
         const auto tD3 = std::chrono::steady_clock::now();
@@ -4574,7 +4574,7 @@ int main(int argc, char** argv) {
         game::rooms_supply_rebuild(floorRooms, reg, nl);
         game::stamp_shield_programs(reg, &floorRooms, nl);
         game::assign_lamp_shields(reg, nl);
-        game::door_declare(doors, floorRooms, currentFloor,
+        game::floor_declare_doors(doors, floorRooms, currentFloor,
                            *spec_for_floor(currentFloor),
                            streamer.floor_seed_of(registry, currentFloor));
         if (!arrivedRestored) dress_lift_portals(nl);
@@ -12543,7 +12543,7 @@ int main(int argc, char** argv) {
                         game::rooms_supply_rebuild(floorRooms, reg, nl);
                         game::stamp_shield_programs(reg, &floorRooms, nl);
                         game::assign_lamp_shields(reg, nl);
-                        game::door_declare(doors, floorRooms, currentFloor,
+                        game::floor_declare_doors(doors, floorRooms, currentFloor,
                            *spec_for_floor(currentFloor),
                            streamer.floor_seed_of(registry, currentFloor));
                         if (!arrivedRestored) dress_lift_portals(nl);

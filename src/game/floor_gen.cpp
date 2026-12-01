@@ -12,6 +12,7 @@
 #include "game/floors/blame/blame.h"     // the megastructure module (kind Blame)
 #include "game/floors/khrushi/khrushi.h" // the open microdistrict (kind Khrushi)
 #include "game/floors/padic/padic.h"     // the module every OTHER kind dispatches to
+#include "game/door.h"               // door_declare — сборщик называет дверь
 #include "game/fast_travel.h"        // лифтовая сетка 2×2 — узлы столбов
 #include "game/room.h"               // FloorRooms — комнаты объявляет модуль (S12.1)
 #include "world/destruct.h"          // kSubMaterialName — страницы под штампом
@@ -279,6 +280,27 @@ void floor_declare_rules(World& world, int number, const FloorSpec& spec,
 
 GravityRegime floor_gravity_regime(FloorKind kind) {
     return kGravityFrames[kind_row(kind)].regime;
+}
+
+LiftEntrances floor_lift_entrances(FloorKind kind, int number, unsigned seed) {
+    LiftEntrances out{};
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub)
+        out[static_cast<std::size_t>(hub)] = lift_entrance(kind, number, hub, seed);
+    return out;
+}
+
+void floor_declare_doors(Doors& doors, const FloorRooms& rooms, int number,
+                         const FloorSpec& spec, unsigned seed) {
+    std::vector<Doorway> ways;
+    floor_doorways(number, spec, seed, ways);
+    door_declare(doors, rooms, ways, floor_lift_entrances(spec.kind, number, seed));
+}
+
+void floor_dress_lift_portals(Registry& reg, World& w, const Doors& doors,
+                              int number, const FloorSpec& spec, unsigned seed,
+                              LayerId layer, std::vector<std::uint32_t>& dirty) {
+    dress_lift_portals(reg, w, doors, floor_lift_entrances(spec.kind, number, seed),
+                       layer, dirty);
 }
 
 std::uint32_t floor_doorways(int number, const FloorSpec& spec, unsigned seed,

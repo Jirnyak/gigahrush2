@@ -45,7 +45,7 @@
 
 #include "core/math.h"           // vec3
 #include "ecs/registry.h"        // Registry
-#include "game/floor_spec.h"     // FloorSpec
+#include "game/fast_travel.h"    // LiftEntrances — входы лифтовых столбов
 #include "game/room.h"           // FloorRooms — гермополотно от тега комнаты
 #include "world/level_stack.h"   // LayerId
 #include "world/macro_grid.h"    // CellType, kMacroDim
@@ -79,8 +79,12 @@ struct DoorRef {
 // зовите ПОСЛЕ rooms_declare) + 4 механизм-створки лифтовых столбов
 // (lift_entrance). Только список — мир не трогается: полотна там, где их
 // оставила материя.
-void door_declare(Doors& doors, const FloorRooms& rooms, int number,
-                  const FloorSpec& spec, unsigned seed);
+//
+// Проёмы (`ways`, план модуля) и входы лифтовых столбов (`lifts`) приходят
+// ГОТОВЫМИ: их считает сборщик (`floor_declare_doors@floor_gen.h`), дверь шва
+// модуля не зовёт (срез лестницы S33, 2026-12-01).
+void door_declare(Doors& doors, const FloorRooms& rooms,
+                  const std::vector<Doorway>& ways, const LiftEntrances& lifts);
 
 // «Закрыта» — вопрос к миру (закон 2): в allow-битах группы есть
 // субвоксели её материала.
@@ -114,8 +118,9 @@ void door_open(World& w, const MaskGroup& g,
 // дефолт створок «ЗАКРЫТО, пока не вызвал». Зовётся после каждого
 // door_declare + refresh_floor_props входа. Жил лямбдой в приложении —
 // перенесён в game-слой, чтобы обвес был headless-тестируем (suite_doors).
+// Входы — готовыми от сборщика (`floor_dress_lift_portals@floor_gen.h`).
 void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
-                        int number, const FloorSpec& spec, unsigned seed,
-                        LayerId layer, std::vector<std::uint32_t>& dirty);
+                        const LiftEntrances& lifts, LayerId layer,
+                        std::vector<std::uint32_t>& dirty);
 
 } // namespace giga::game

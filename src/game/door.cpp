@@ -4,7 +4,6 @@
 
 #include "ecs/components.h"    // Transform — «тело в проёме»
 #include "game/fast_travel.h"  // лифтовые узлы — механизм-створки
-#include "game/floor_gen.h"    // floor_doorways, lift_entrance
 #include "game/prop_system.h"  // spawn_prop_from_id — обвес кнопки/панели
 #include "world/anchor.h"      // anchor_face_pack — честная грань обвеса
 #include "world/destruct.h"    // materialize_sub_page, kSubMaterialName
@@ -109,13 +108,10 @@ float group_dist2(const MaskGroup& g, const vec3& pos) {
 
 } // namespace
 
-void door_declare(Doors& doors, const FloorRooms& rooms, int number,
-                  const FloorSpec& spec, unsigned seed) {
+void door_declare(Doors& doors, const FloorRooms& rooms,
+                  const std::vector<Doorway>& ways, const LiftEntrances& lifts) {
     doors.list.clear();
     for (auto& l : doors.lift) l = kNoPortal;
-
-    std::vector<Doorway> ways;
-    floor_doorways(number, spec, seed, ways);
     // Гермозона — ТЕГ КОМНАТЫ (CANON S12.1/S13.10: kHermeticRoomMask умер
     // вместе с видом комнаты): проём получает гермополотно, когда любая из
     // двух смежных клеток принадлежит комнате с kRoomTagHermetic. Какие
@@ -173,7 +169,7 @@ void door_declare(Doors& doors, const FloorRooms& rooms, int number,
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hcx = 0, hcy = 0;
         fast_hub_cell(hub, hcx, hcy);
-        const LiftEntrance e = lift_entrance(spec.kind, number, hub, seed);
+        const LiftEntrance& e = lifts[static_cast<std::size_t>(hub)];
         const int dx = e.side == 0 ? 1 : e.side == 1 ? -1 : 0;
         const int dy = e.side == 2 ? 1 : e.side == 3 ? -1 : 0;
         doors.lift[hub] = static_cast<std::uint32_t>(doors.list.size());
@@ -336,15 +332,15 @@ void door_open(World& w, const MaskGroup& g,
 // «лифт приехал»). Кнопка несёт DoorRef на створку СВОЕГО хаба:
 // активация ссылкой (S18), деривация хаба из позиции кнопки умерла.
 void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
-                        int number, const FloorSpec& spec, unsigned seed,
-                        LayerId layer, std::vector<std::uint32_t>& dirty) {
+                        const LiftEntrances& lifts, LayerId layer,
+                        std::vector<std::uint32_t>& dirty) {
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         if (doors.lift[hub] == kNoPortal) continue;
         const MaskGroup& p = doors.list[doors.lift[hub]];
         // Створка лифта — группа из одной клетки; координаты — из ci.
         int pcx = 0, pcy = 0, pcz = 0;
         cell_coords(p.cells.front().ci, pcx, pcy, pcz);
-        const LiftEntrance le = lift_entrance(spec.kind, number, hub, seed);
+        const LiftEntrance& le = lifts[static_cast<std::size_t>(hub)];
         const int ox = le.side == 0 ? 1 : le.side == 1 ? -1 : 0;
         const int oy = le.side == 2 ? 1 : le.side == 3 ? -1 : 0;
         const int jx = oy != 0 ? 1 : 0; // вдоль стены кольца

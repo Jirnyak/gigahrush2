@@ -17,6 +17,7 @@
 // Pure game-layer: no SDL/Vulkan/ImGui. Headless-tested in game_test.
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 #include "game/floor_registry.h" // kMinFloor, kMaxFloor, kFloorSlots
@@ -36,6 +37,15 @@ namespace giga::game {
 inline constexpr int kLiftGridDim = kLatticeDim / 2; // 2
 // Выводится из лифтовой сетки, не из всей грани решётки (план, §Дизайн).
 inline constexpr int kFastHubsPerFloor = kLiftGridDim * kLiftGridDim; // 4
+
+// Вход лифтового столба на этаже: ярус и сторона проёма в кольце. Считает его
+// сборщик (`lift_entrance@floor_gen.h` — та же арифметика, что штампует
+// столбы); дверь получает входы готовыми и сборщика не зовёт (2026-12-01).
+struct LiftEntrance {
+    int h;    // walkable storey клетки входа (и пола кабины под ней)
+    int side; // 0..3 = +x, -x, +y, -y — сторона проёма в кольце
+};
+using LiftEntrances = std::array<LiftEntrance, kFastHubsPerFloor>;
 
 // Латтис-индекс оси -> лифтовый индекс [0, kLiftGridDim), или -1: нечётный
 // узел — лифта нет.

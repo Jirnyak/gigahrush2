@@ -25,7 +25,7 @@ void declaration_and_toggle() {
     Doors d;
     FloorRooms fr;
     rooms_declare(fr, 0, floor_spec(FloorKind::Padic), 1337u);
-    door_declare(d, fr, 0, floor_spec(FloorKind::Padic), 1337u);
+    floor_declare_doors(d, fr, 0, floor_spec(FloorKind::Padic), 1337u);
     CHECK(!d.list.empty());
     // Лифтовые створки: 4 механизм-портала, акторному промпту невидимы.
     for (int hub = 0; hub < 4; ++hub) {
@@ -139,7 +139,7 @@ void snapshot_carries_closed_door() {
     Doors d;
     FloorRooms fr;
     rooms_declare(fr, 3, floor_spec(FloorKind::Padic), 777u);
-    door_declare(d, fr, 3, floor_spec(FloorKind::Padic), 777u);
+    floor_declare_doors(d, fr, 3, floor_spec(FloorKind::Padic), 777u);
     Registry reg;
     std::vector<std::uint32_t> dirty;
     std::uint32_t id = kNoPortal;
@@ -178,7 +178,7 @@ void focus_aims_at_a_real_door() {
     Doors d;
     FloorRooms fr;
     rooms_declare(fr, 0, floor_spec(FloorKind::Padic), 1337u);
-    door_declare(d, fr, 0, floor_spec(FloorKind::Padic), 1337u);
+    floor_declare_doors(d, fr, 0, floor_spec(FloorKind::Padic), 1337u);
     Registry reg;
     const Entity self = reg.create();
     reg.emplace<Transform>(self, Transform{{0, 0, 0}, 0});
@@ -278,10 +278,10 @@ void lift_dressing_and_reference() {
     Doors d;
     FloorRooms fr;
     rooms_declare(fr, 2, floor_spec(FloorKind::Padic), 1337u);
-    door_declare(d, fr, 2, floor_spec(FloorKind::Padic), 1337u);
+    floor_declare_doors(d, fr, 2, floor_spec(FloorKind::Padic), 1337u);
     Registry reg;
     std::vector<std::uint32_t> dirty;
-    dress_lift_portals(reg, w, d, 2, floor_spec(FloorKind::Padic),
+    floor_dress_lift_portals(reg, w, d, 2, floor_spec(FloorKind::Padic),
                        1337u, 0, dirty);
     // Дефолт: все 4 створки закрыты («где дверь» больше не вопрос).
     for (int hub = 0; hub < 4; ++hub)
@@ -331,7 +331,7 @@ void door_open_rips_anchored_prop() {
     Doors d;
     FloorRooms fr;
     rooms_declare(fr, 0, floor_spec(FloorKind::Padic), 1337u);
-    door_declare(d, fr, 0, floor_spec(FloorKind::Padic), 1337u);
+    floor_declare_doors(d, fr, 0, floor_spec(FloorKind::Padic), 1337u);
     Registry reg;
     EventBus bus;
     bus.init();
@@ -408,7 +408,7 @@ void crowd_opens_doors() {
     Doors d;
     FloorRooms fr;
     rooms_declare(fr, 0, floor_spec(FloorKind::Padic), 1337u);
-    door_declare(d, fr, 0, floor_spec(FloorKind::Padic), 1337u);
+    floor_declare_doors(d, fr, 0, floor_spec(FloorKind::Padic), 1337u);
 
     Registry reg;
     std::vector<std::uint32_t> dirty;

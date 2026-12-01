@@ -35,9 +35,43 @@
 
 #include "game/verb_table.h" // kVerbCount — K из verbs.csv, не литерал
 #include "world/anchor.h"    // SubVoxelAnchor — субвоксельный якорь цели бокса
+#include "world/macro_grid.h" // SubMask — сечение полотна в клетке проёма
 #include "world/types.h"     // kMacroDim — бины комнат той же сетки, что roomAt
 
 namespace giga::game {
+
+// ПРОЁМ — часть объявления модуля (ступень L2), как комнаты: проём есть щель
+// между комнатами, которую модуль прорезал. До 2026-12-01 тип жил в сборщике
+// ([floor_gen.h]), и дверь включала сборщик ради него (срез лестницы S33).
+// One opening this generator punches through an interior wall — the cell a DOOR
+// occupies ([door.h]). Positions are macro cells, so a byte each.
+//
+// `axis` says which wall line the opening is IN, which is the only thing a
+// consumer cannot re-derive from the cell alone once the wall has decayed:
+//   0 -> the wall line x == cx, so the jambs are at (cx, cy+-1)
+//   1 -> the wall line y == cy, so the jambs are at (cx+-1, cy)
+struct Doorway {
+    std::uint8_t cx = 0;   // opening cell, X
+    std::uint8_t cy = 0;   // opening cell, Y
+    std::uint8_t cz = 0;   // BOTTOM cell of the opening
+    std::uint8_t h = 0;    // opening height in cells, >= 1
+    std::uint8_t axis = 0; // which wall line holds it (see above)
+    // ФОРМА ПОЛОТНА — какие атомы КЛЕТКИ ПРОЁМА оно занимает, одна на все
+    // клетки проёма по высоте. Закон (владелец, 2026-11-12): «дверь просто
+    // заполняет субвокселями материала дверной проём… не важно какая сторона,
+    // толщиной дверного проёма». То есть полотно — это СЕЧЕНИЕ СТЕНЫ, в
+    // которой проём прорезан: те самые атомы, которых стене в этой клетке не
+    // хватает. Закрытая дверь поэтому стоит заподлицо со стеной, сторон у неё
+    // нет, а толщина — толщина стены, какой бы та ни была.
+    //
+    // Называет её МОДУЛЬ, а не `door_declare`, и по той же причине, по которой
+    // здесь лежит `axis`: из мира сечение не вывести, когда косяки выбиты
+    // карвом, — а объявление обязано быть чистой функцией (номер, сид).
+    // До этого дня полотном была ПОЛНАЯ клетка на всю высоту проёма — блок
+    // 2 × 2 × 4 м вместо двери в стене толщиной полметра; он и замуровывал
+    // тело, стоявшее рядом с проёмом.
+    SubMask leaf;
+};
 
 // 0 = не объявлено: коридор, шахта, толща. Коридор — НЕ комната (S12.1):
 // то, через что идут, не то, куда идут.

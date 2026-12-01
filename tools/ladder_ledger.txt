@@ -30,7 +30,6 @@ up src/game/prop_system.cpp room_supply     # хук запаса supply_prop_at
 up src/game/room_supply.cpp loot            # Pickup объявлен у тел → навес вещи (items-as-props П1)
 
 # --- ступени → сборщик (L* -> M) ---
-up src/game/door.cpp floor_gen              # floor_doorways/lift_entrance — дверь зовёт шов модуля
 
 # --- таблицы → тела (T -> L7) ---
 
