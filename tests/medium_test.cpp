@@ -1059,7 +1059,6 @@ void test_long_fall(gpu::VulkanDevice& dev) {
     SubField<CellType>& f =
         w.subfields().get_or_create<CellType>(kSubMaterialName);
     std::vector<std::uint32_t> seeds;
-    int kPoured = 0;
     for (int ox = 0; ox < kSlab; ++ox)
         for (int oy = 0; oy < kSlab; ++oy) {
             const auto ci = static_cast<std::uint32_t>(
@@ -1067,10 +1066,8 @@ void test_long_fall(gpu::VulkanDevice& dev) {
             CellType* pg = f.ensure_page(ci, w.grid().types()[ci]);
             for (int sx = 0; sx < 8; ++sx)
                 for (int sy = 0; sy < 8; ++sy)
-                    for (int sz = 0; sz < 2; ++sz) {
+                    for (int sz = 0; sz < 2; ++sz)
                         pg[sub_bit(sx, sy, sz)] = kMatRubbleConcrete;
-                        ++kPoured;
-                    }
             seeds.push_back(ci);
         }
 
