@@ -16,7 +16,7 @@
 #include "game/loot.h"         // Pickup — предметы на полу (вклад вычитается)
 #include "game/needs.h"        // needs_satisfy / apply_consumable / kAttritionChannel
 #include "game/room_supply.h"  // room_at_pos / supply_add_item
-#include "game/witness.h"      // deed_publish — эффект утоления есть факт (S19)
+#include "game/deed.h"         // deed_publish — эффект утоления есть факт (S19), в шину
 #include "sim/controller.h"    // kWishMinLen — порог хода, один дом числа
 
 namespace giga::game {

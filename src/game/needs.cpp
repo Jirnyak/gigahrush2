@@ -6,7 +6,7 @@
 #include "ecs/components.h"
 #include "game/embody.h"     // NpcRef
 #include "game/inventory.h"
-#include "game/witness.h"    // deed_publish — невольный слив = деяние (S19)
+#include "game/deed.h"       // deed_publish — невольный слив = деяние (S19), факт в шину
 #include "world/destruct.h"  // set_sub_material / sub_material_at — моча как материя
 #include "world/materials.h" // kMatUrine; воздух — kCellAir (macro_grid.h)
 #include "world/types.h"     // kCellSize — pos -> macro cell, the one conversion

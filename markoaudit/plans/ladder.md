@@ -116,8 +116,11 @@ NPC/мобы, фракции (макропоп — отдельный разго
    обыск публиковал шум крышки КОПИЕЙ профиля литералом с тяжестью 1 вместо 2 (ниже
    порога «стоит взглянуть») — теперь одна дверь `container_open_noise`.
    PASS `up=28 cycle=42`.
-3. `deed_publish` — в шину (рядом с `event_bus.h`, класс B): −3 up (`combat`, `needs`,
-   `serve` → `witness`), рвёт кольца через свидетеля.
+3. ~~`deed_publish` — в шину~~ — СРЕЗАНО 2026-12-01: модуль `deed` (класс B) — дверь,
+   сентинел `kDeedNotPerson` и кодек слова `c` (декодер жил в `witness.cpp`) вместе;
+   равенство `kDeedNotPerson == kInvalidNpc - 1` сторожит `static_assert` у свидетеля.
+   PASS `modules=105 up=25 cycle=42` — цикл не тронут: `witness` держат в нём
+   `perceive`/`sight_probe` (п.4).
 4. Глаз тела (`kWitnessSightM`, `kEyeLiftM`) — к телу (`look.h`/`perceive`): −2 up
    (`perceive`, `sight_probe` → `witness`).
 5. `Charge`/`ChargeArmed` — свой заголовок навеса заряда (L5): −1 up

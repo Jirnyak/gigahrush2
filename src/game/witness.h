@@ -49,6 +49,7 @@
 #include "core/math.h"
 #include "ecs/registry.h"
 #include "game/chronicle.h"
+#include "game/deed.h"           // дверь факта: свидетель — её читатель
 #include "game/event_bus.h"
 #include "game/faction_relations.h"
 #include "game/npc_pool.h"
@@ -74,29 +75,9 @@ inline constexpr float kWitnessSightM = 25.0f;
 // (прибор зрения), а второй литерал был бы копией числа.
 inline constexpr float kEyeLiftM = 0.6f;
 
-// Объект деяния — НЕ ЧЕЛОВЕК (моб, тело без записи). Деяние над ним — не
-// дипломатия (S19: «смерть монстра — не дипломатия»): свидетель его не судит,
-// летопись не подшивает, но опыт за него идёт той же дверью. Своё значение, а
-// не kInvalidNpc: «жертвы нет» (облегчение) свидетель судит, «жертва — зверь»
-// — нет. `pool.valid` на нём ложно, как на любом не-номере.
-inline constexpr NpcId kDeedNotPerson = kInvalidNpc - 1u;
-
-// Публикация деяния — глагол продюсера: пакует запись в шину (S19.1.1).
-// `actor` — тело или мир (`kWorldActor` из [combat.h] — деяние без
-// дипломатии), `victim` — NpcId, kInvalidNpc (жертвы нет) или kDeedNotPerson.
-//
-// ЦЕНА ОПЫТА (`xp`, verbs-xp О2) едет в деянии: её считает производитель в
-// момент акта, потому что только он видит, что акт сдвинул (вид и уровень
-// жертвы снимаются с трупа в тот же тик). Читатель один — `deed_xp_step`
-// ([game/xp.h]). Без явной цены деяние стоит строку своего глагола
-// (`kVerbXp`, колонка `xp` verbs.csv) — новая цена есть правка CSV, не кода.
-// Больше 65535 цена не бывает: насыщается (у Творца 12-го уровня 34200).
-void deed_publish(EventBus& bus, VerbId verb, Entity actor, NpcId victim,
-                  const vec3& pos, std::uint64_t tick, std::uint32_t xp);
-inline void deed_publish(EventBus& bus, VerbId verb, Entity actor, NpcId victim,
-                         const vec3& pos, std::uint64_t tick) {
-    deed_publish(bus, verb, actor, victim, pos, tick, kVerbXp[verb]);
-}
+// Дверь факта деяния (`deed_publish`, `kDeedNotPerson`, кодек слова `c`) —
+// в [deed.h], класс шины: производители ступени тел зовут её, не зная ступени
+// фракций (срез 3 лестницы S33, 2026-12-01).
 
 // Что сделал один проход свидетеля — наблюдения для HUD/тестов.
 struct WitnessTick {

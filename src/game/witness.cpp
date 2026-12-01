@@ -22,6 +22,12 @@ static_assert(kVerbRelDelta[kVerbKill] == kKillRelationDelta,
               "цена глагола «убить» (verbs.csv) обязана равняться прежней "
               "kKillRelationDelta — поведение матрицы сохранено по выводу");
 
+// Сентинел «объект не человек» живёт в шине числом ([deed.h]: шина не знает
+// макропоп) — его равенство «нет жертвы минус один» сторожится здесь, где пул
+// известен законно.
+static_assert(kDeedNotPerson == kInvalidNpc - 1u,
+              "kDeedNotPerson обязан быть kInvalidNpc - 1 (deed.h)");
+
 namespace {
 
 // Выцветание репутации комнаты: раз в секунду rep -= rep >> 8 (минимум 1 к
@@ -30,38 +36,7 @@ namespace {
 // добивает остаток до нуля, а не зависает на ±255.
 constexpr int kRepDecayShift = 8;
 
-std::uint8_t verb_of(std::uint32_t c) {
-    return static_cast<std::uint8_t>(c >> 24);
-}
-void cell_of(std::uint32_t c, int& x, int& y, int& z) {
-    x = static_cast<int>(c & 0xFFu);
-    y = static_cast<int>((c >> 8) & 0xFFu);
-    z = static_cast<int>((c >> 16) & 0xFFu);
-}
-
 } // namespace
-
-void deed_publish(EventBus& bus, VerbId verb, Entity actor, NpcId victim,
-                  const vec3& pos, std::uint64_t tick, std::uint32_t xp) {
-    const int cx = wrap_macro(static_cast<int>(std::floor(pos.x / kCellSize)));
-    const int cy = wrap_macro(static_cast<int>(std::floor(pos.y / kCellSize)));
-    const int cz = wrap_macro(static_cast<int>(std::floor(pos.z / kCellSize)));
-    const std::uint32_t c = (static_cast<std::uint32_t>(verb) << 24) |
-                            (static_cast<std::uint32_t>(cz) << 16) |
-                            (static_cast<std::uint32_t>(cy) << 8) |
-                            static_cast<std::uint32_t>(cx);
-    // Сентинел мира — целочисленный entt::null (все единицы), НЕ 0: первая
-    // созданная сущность целочисленно РАВНА нулю, и ноль-сентинел молча съедал
-    // бы её деяния (та же ловушка, что у noise ignoreActor).
-    Event ev;
-    ev.type = EventType::Deed;
-    ev.d = static_cast<std::uint16_t>(xp > 65535u ? 65535u : xp);
-    ev.a = static_cast<std::uint32_t>(entt::to_integral(actor));
-    ev.b = victim;
-    ev.c = c;
-    ev.tick = tick;
-    bus.publish(ev);
-}
 
 WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
                          EventBus& bus, FloorRooms& rooms, Chronicle& chron,
@@ -89,7 +64,7 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         if (ev.type != EventType::Deed) continue;
         ++out.deeds;
 
-        const std::uint8_t verb = verb_of(ev.c);
+        const std::uint8_t verb = deed_verb(ev.c);
         if (verb >= kVerbCount) continue;
         // Деяние без цены — не деяние для этой системы (publish легален,
         // цена нулевая: новая цена = правка CSV, не правка здесь).
@@ -99,7 +74,7 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         if (ev.b == kDeedNotPerson) continue;
 
         int dx = 0, dy = 0, dz = 0;
-        cell_of(ev.c, dx, dy, dz);
+        deed_cell(ev.c, dx, dy, dz);
         const vec3 deedPos{(static_cast<float>(dx) + 0.5f) * kCellSize,
                            (static_cast<float>(dy) + 0.5f) * kCellSize,
                            (static_cast<float>(dz) + 0.5f) * kCellSize};

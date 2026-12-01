@@ -19,7 +19,7 @@
 #include "game/mob_spawn.h"
 #include "game/prop_system.h" // Interactable::Kind::Corpse — §18 interaction tag
 #include "game/prop_table.h"  // PropId/PropDef — метательный заряд = проп
-#include "game/witness.h"     // deed_publish — убийство = деяние (S19)
+#include "game/deed.h"        // deed_publish — убийство = деяние (S19), факт в шину
 #include "sim/cell_bins.h"    // общий примитив клеточных бинов (§59.3)
 #include "sim/rigid.h"        // rigid_attach_sphere — граната = тело ядра
 #include "world/material_props.h" // kMatHardness — упругость/трение заряда
