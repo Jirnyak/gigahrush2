@@ -933,7 +933,7 @@ foreach(_fm IN LISTS _floor_module_files)
     endforeach()
 endforeach()
 set(_win_want
-    "game/antourage/antourage.h" "game/fast_travel.h" "game/floor_gen.h"
+    "game/antourage/antourage.h" "game/fast_travel.h" "game/floor_seam.h"
     "game/floor_spec.h" "game/mob_spawn.h" "game/prop_system.h" "game/room.h")
 file(STRINGS "${GIGA_ROOT}/src/game/floor_window.h" _win_incs ENCODING UTF-8
      REGEX "^[ \t]*#[ \t]*include")

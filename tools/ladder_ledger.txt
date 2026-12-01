@@ -45,11 +45,6 @@ cycle container
 cycle embody
 cycle encumbrance
 cycle faction_relations
-cycle floor_gen
-cycle floor_window
-cycle floors/blame/blame
-cycle floors/khrushi/khrushi
-cycle floors/padic/padic
 cycle guide
 cycle hunt
 cycle impact

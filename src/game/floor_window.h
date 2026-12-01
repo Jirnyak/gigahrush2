@@ -12,9 +12,10 @@
 // делает шов floor_catalog.cpp по константе манифеста.
 //
 // Что даёт окно:
-//   floor_gen.h    — контракт шва: FloorPlaceCtx (контекст расстановки),
-//                    Doorway, координата прибытия лифта, floor_room_owner,
-//                    floor_standable;
+//   floor_seam.h   — контракт шва: FloorPlaceCtx (контекст расстановки),
+//                    floor_room_owner (сборщика окно НЕ даёт — кольцо, S33);
+//                    проём Doorway — в room.h, ходовая клетка floor_standable —
+//                    субстрат мира (world/surface.h);
 //   floor_spec.h   — строка правил этажа FloorSpec (население, фракции,
 //                    полосы устройств, смесь ящиков) и закон глубины;
 //   room.h         — двери комнат: room_declare, словарь глаголов комнаты;
@@ -27,7 +28,7 @@
 
 #include "game/antourage/antourage.h"
 #include "game/fast_travel.h"
-#include "game/floor_gen.h"
+#include "game/floor_seam.h"
 #include "game/floor_spec.h"
 #include "game/mob_spawn.h"
 #include "game/prop_system.h"

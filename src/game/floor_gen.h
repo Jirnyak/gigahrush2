@@ -21,6 +21,7 @@
 
 #include "ecs/registry.h"      // Registry — контекст постановки содержимого
 #include "game/fast_travel.h"   // LiftEntrance(s) — вход лифтового столба
+#include "game/floor_seam.h"   // FloorPlaceCtx, floor_room_owner — контракт шва
 #include "game/floor_spec.h"
 #include "game/room.h"          // Doorway, FloorRooms — объявление модуля
 #include "world/gravity.h"     // GravityRegime — the module's declared frame
@@ -94,12 +95,7 @@ void rooms_declare(FloorRooms& rooms, int number, const FloorSpec& spec,
 void rooms_build(FloorRooms& rooms, int number, const FloorSpec& spec,
                  unsigned seed);
 
-// Детерминированный выбор собственника комнаты (1..kFactionCount = faction + 1,
-// 0 = нейтральная земля) по политике `FloorSpec::factionMix`. Гермозоны
-// (`kRoomTagHermetic`) и вызов с `spec == nullptr` или нулевой суммой весов
-// всегда возвращают 0.
-std::uint16_t floor_room_owner(const FloorSpec* spec, unsigned seed, int number,
-                               std::uint32_t roomIdx, std::uint16_t tags);
+// Собственник комнаты (`floor_room_owner`) — контракт шва, [floor_seam.h].
 
 // --- Лифтовые столбы (elevators-2x2.md, решения владельца 2026-08-27) -------
 // Узел лифта = ЗАМКНУТЫЙ столб: кольцо стен 3×3 через весь тор (z
@@ -288,22 +284,7 @@ void floor_dress_lift_portals(Registry& reg, World& w, const Doors& doors,
 //
 // `EventBus&` в контекст НЕ попал: оба прежних сеялки модулей брали его
 // параметром и оба делали `(void)bus` — читателя не было никогда.
-struct FloorRooms;
-struct FloorPlaceCtx {
-    Registry& reg;
-    const World& world;      // ТОЛЬКО ЧИТАТЬ: геометрия финальна (шаг 3 входа)
-    const FloorRooms& rooms; // комнаты УЖЕ объявлены этим прибытием
-    const FloorSpec& spec;   // строка этажа — ею же диспатчится расстановщик
-    LayerId layer;           // слой-слот: Transform помечается им
-    int number;              // внутриигровой номер этажа
-    unsigned seed;           // сид ЭТОГО этажа (тот же, что у его геометрии)
-    // ЖИВОЙ СИМ-ТИК, и он обязателен без умолчания — ровно как у
-    // `spawn_floor_mobs`/`spawn_mob_at` (CANON S22): авторский моб рождается с
-    // ОКНОМ действия, открытым «сейчас», а окно без «сейчас» выразить нечем.
-    // Поле завелось 2026-11-08 ВМЕСТЕ С ПЕРВЫМ ЧИТАТЕЛЕМ (`khrushi_place`
-    // сажает по мобу на крышу); до того дня его здесь намеренно не было.
-    std::uint64_t tick;
-};
+// `FloorPlaceCtx` — контракт шва модуля, [floor_seam.h].
 
 // Позвать расстановщика модуля (строка `kContentPlacers` в floor_gen.cpp).
 // Возвращает число рождённых вещей — счёт всегда вслух (S11). Зовётся ТОЛЬКО
