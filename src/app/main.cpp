@@ -77,6 +77,7 @@
 #include "game/fast_travel.h" // §24 lattice hub unlock + boarding
 #include "game/keybind.h"
 #include "game/floor_catalog.h"
+#include "game/floor_gen.h"    // сборщик этажа: оболочка знает его прямо
 #include "game/floor_registry.h"
 #include "game/floor_spec.h"
 #include "game/floor_stream.h"

@@ -34,7 +34,7 @@
 #include "game/item_table.h"
 #include "game/inventory.h"
 #include "game/container_kind.h" // ContainerKind — enum вынесен для FloorSpec::crates
-#include "game/floor_gen.h"
+#include "game/floor_spec.h"     // FloorSpec — паспорт этажа (таблица), не сборщик
 #include "game/noise.h"          // NoiseField, for the lid
 #include "world/level_stack.h"
 
