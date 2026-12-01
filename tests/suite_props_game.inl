@@ -21,6 +21,7 @@
 #include "game/look.h"       // Look — перёд живого тела
 #include "sim/rigid.h"    // rigid_body_step — гуманоид складывается ядром
 #include "game/combat.h"  // kProjHitRadius — выстрел-в-проп тем же радиусом
+#include "game/save.h"    // gather_floor_entities, spawn_corpse_records — сейв трупа (И5б-3)
 #include "game/embody.h"  // embody_as_player — тело игрока для лут-пути
 #include "world/world.h"
 #include "world/types.h"
@@ -924,6 +925,101 @@ static void test_body_parts_mesh_from_appearance() {
                                     ? kMeshSphere
                                     : kMeshBox);
         CHECK(prim);
+    }
+}
+
+// МОСТ МЕША В ЯДРО (И5б-3, владелец 2026-12-01 «полями»): дверь рождения
+// тела пишет номер меша в `Renderable::mesh`, сборщик рисует им:
+//   * сорванный проп и брошенная граната — формой СТРОКИ пропа (бочка —
+//     цилиндр, не куб; граната — цилиндр, не эллипсоид по AABB);
+//   * труп — частями той же модели, что ходила (силуэт `Appearance` корня),
+//     а без вида — формой физики (kMeshNone), как прежде;
+//   * сейв трупа (v13) везёт силуэт: сбор пишет, восстановление возвращает
+//     вид корню до сборки частей.
+static void test_renderable_mesh_bridge() {
+    const std::uint8_t sf = game::silhouette_for_sex(game::SexFemale);
+    const game::SilhouetteDef& sd = game::kSilhouettes[sf];
+    {
+        Registry reg;
+        World world;
+        world.grid().fill_cell(14, 6, 14, kMatConcrete);
+        game::SubVoxelAnchor anchor{};
+        anchor.cx = 14; anchor.cy = 6; anchor.cz = 14;
+        anchor.subX = 4; anchor.subY = 4; anchor.subZ = 4;
+        const vec3 pos{14.5f * kCellSize, 6.5f * kCellSize, 14.5f * kCellSize};
+        const Entity barrel = game::spawn_prop_from_id(
+            reg, world, pos, anchor, game::PropId::FuelBarrel, 3);
+        CHECK(reg.valid(barrel) && reg.all_of<Renderable>(barrel) &&
+              reg.get<Renderable>(barrel).mesh ==
+                  game::prop_def(game::PropId::FuelBarrel).shape);
+        const Entity gr = game::spawn_grenade(
+            reg, 3, pos, vec3{1.0f, 0.0f, 0.0f}, game::PropId::Grenade, 10000,
+            entt::null, 3000, 0);
+        CHECK(reg.valid(gr) && reg.all_of<Renderable>(gr) &&
+              reg.get<Renderable>(gr).mesh ==
+                  game::prop_def(game::PropId::Grenade).shape);
+    }
+    LevelStack stack;
+    const LayerId g = stack.push_layer();
+    const GravityFrame gf = steer_frame_of(&stack.layer(g).gravity());
+    const vec3 half{0.4f, 0.4f, 0.9f};
+    const vec3 c{21.0f, 21.0f, 21.0f};
+    auto segments_of = [](Registry& reg) {
+        std::vector<Entity> segs;
+        for (auto e : reg.view<game::BodySegment, Renderable>()) segs.push_back(e);
+        std::sort(segs.begin(), segs.end(), [](Entity x, Entity y) {
+            return entt::to_integral(x) < entt::to_integral(y);
+        });
+        return segs;
+    };
+    for (const bool withLook : {true, false}) {
+        Registry reg;
+        const Entity root = reg.create();
+        reg.emplace<Transform>(root, Transform{c, g});
+        reg.emplace<Velocity>(root);
+        reg.emplace<AABB>(root, AABB{half});
+        reg.emplace<Renderable>(root, Renderable{vec3{0.3f, 0.25f, 0.25f}});
+        if (withLook) reg.emplace<Appearance>(root, Appearance{sf});
+        game::spawn_form_segments(reg, root, game::FormId::Humanoid, half,
+                                  70.0f, game::kFleshRestitution,
+                                  game::kFleshFriction, gf,
+                                  vec3{1.0f, 0.0f, 0.0f});
+        const std::vector<Entity> segs = segments_of(reg);
+        CHECK(segs.size() + 1u == sd.segCount);
+        bool ok = reg.get<Renderable>(root).mesh ==
+                  (withLook ? sd.firstMesh : kMeshNone);
+        for (std::size_t k = 0; k < segs.size(); ++k)
+            ok = ok && reg.get<Renderable>(segs[k]).mesh ==
+                           (withLook ? sd.firstMesh + k + 1u : kMeshNone);
+        CHECK(ok);
+    }
+    {
+        // Сбор пишет силуэт трупа в запись, восстановление возвращает вид.
+        Registry reg;
+        const Entity body = reg.create();
+        reg.emplace<Transform>(body, Transform{c, g});
+        game::Corpse corpse;
+        corpse.bodyHalf = half;
+        reg.emplace<game::Corpse>(body, corpse);
+        reg.emplace<Appearance>(body, Appearance{sf});
+        game::FloorEntityState ents;
+        game::gather_floor_entities(reg, g, 3, ents);
+        CHECK(ents.corpses.size() == 1u &&
+              ents.corpses[0].silhouette == sf);
+        if (ents.corpses.size() != 1u) return;
+        Registry reg2;
+        CHECK(game::spawn_corpse_records(reg2, g, 3, ents.corpses.data(), 1u,
+                                         gf) == 1u);
+        Entity root = entt::null;
+        for (auto e : reg2.view<game::Corpse>()) root = e;
+        CHECK(reg2.valid(root) && reg2.all_of<Appearance>(root) &&
+              reg2.get<Appearance>(root).silhouette == sf &&
+              reg2.get<Renderable>(root).mesh == sd.firstMesh);
+        const std::vector<Entity> segs = segments_of(reg2);
+        bool ok = segs.size() + 1u == sd.segCount;
+        for (std::size_t k = 0; k < segs.size(); ++k)
+            ok = ok && reg2.get<Renderable>(segs[k]).mesh == sd.firstMesh + k + 1u;
+        CHECK(ok);
     }
 }
 
@@ -2868,6 +2964,7 @@ void test_props_game_all() {
     test_corpse_lays_out_in_its_frame();
     test_living_body_poses_in_parts();
     test_body_parts_mesh_from_appearance();
+    test_renderable_mesh_bridge();
     test_gait_swings_limbs();
     test_acting_verb_poses();
     test_debris_crowd_free_fall();

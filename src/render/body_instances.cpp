@@ -67,7 +67,12 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
             inst.rot = rb->q;
             isSphere = !reg.all_of<ContactForm>(e);
         }
-        if (!out.add_dynamic(isSphere ? kMeshSphere : kMeshBox, inst))
+        // The mesh the birth door named (И5б-3: the prop's row, the plan's
+        // segment); none — the form of the physics, as before.
+        const std::uint16_t named = view.get<const Renderable>(e).mesh;
+        const std::uint16_t mesh =
+            named != kMeshNone ? named : (isSphere ? kMeshSphere : kMeshBox);
+        if (!out.add_dynamic(mesh, inst))
             return bodies;
     }
     return bodies;

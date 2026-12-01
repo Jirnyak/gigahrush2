@@ -165,8 +165,15 @@ struct NoClip {};
 // changes pixels, never outcomes. The game sets the colour at embody time (e.g.
 // by faction). Kept in the core so the render pass depends only on core
 // components, never on the game layer.
+//
+// МОСТ МЕША В ЯДРО (И5б-3, решение владельца 2026-12-01 «полями, не
+// компонентами»): `mesh` — номер каталога ([ecs/mesh_catalog.h]), который
+// пишет дверь рождения тела из строки пропа или сегмента плана; сборщик тел
+// рисует им, а без него (`kMeshNone`) — формой физики (бокс при ContactForm,
+// сфера без). Тело с позой частями (`BodyParts`) рисуется частями, не этим.
 struct Renderable {
     vec3 color{0.80f, 0.80f, 0.82f};
+    std::uint16_t mesh = kMeshNone;
 };
 
 // AngularVelocity и Rotation (Euler-косметика вращения пропов) УМЕРЛИ

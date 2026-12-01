@@ -1264,7 +1264,13 @@ Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
     reg.emplace<AABB>(e, AABB{half});
     // Olive-drab, and darker than either tracer: the one thing you are
     // supposed to be able to spot lying on the floor and run away from.
-    reg.emplace<Renderable>(e, Renderable{prop_color(def)});
+    // Форма строки пропа (И5б-3): граната рисуется цилиндром своей строки, а
+    // не эллипсоидом по AABB. Нюанс назван: тело — сфера r = min(half), меш —
+    // цилиндр по AABB, лёжа он утоплен в пол на разность полуосей.
+    reg.emplace<Renderable>(
+        e, Renderable{prop_color(def), def.shape < kMeshCount
+                                           ? static_cast<std::uint16_t>(def.shape)
+                                           : kMeshNone});
 
     // Потенциал ВВ выведен из наполнения модели (проп); фитиль — абсолютный
     // сим-тик, взводит бросающий (мс → тики, вверх: фитиль не короче авторского).

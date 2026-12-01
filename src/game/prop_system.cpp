@@ -1,5 +1,6 @@
 #include "game/prop_system.h"
 #include "ecs/components.h"
+#include "game/body_mesh_table.h" // силуэт × сегмент -> меш — части трупа (И5б-3)
 #include "game/body_pose.h"       // поза покоя формы — раскладка трупа (S28)
 #include "game/room.h"            // room_at/declared — room_stand_spots
 #include "game/room_supply.h"     // живые хуки: проп встал += / умер −= (S12.4)
@@ -627,7 +628,12 @@ Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
     if (kind != Interactable::Kind::Count)
         reg.emplace<Interactable>(prop, kind, true);
     reg.emplace<PropFallMode>(prop, fallMode);
-    reg.emplace<Renderable>(prop, color);
+    // Номер меша строки (И5б-3): сорванный проп рисуется своей формой, а не
+    // формой физики (бочка — цилиндром, не кубом). Статику рисует PropMesh.
+    reg.emplace<Renderable>(
+        prop, Renderable{color, meshKind < kMeshCount
+                                    ? static_cast<std::uint16_t>(meshKind)
+                                    : kMeshNone});
     // Static anchored + mesh-filter tags ([jirnyak.md] §18). Detach swaps
     // StaticPropTag -> DynamicBodyTag without destroying the entity.
     reg.emplace<StaticPropTag>(prop);
@@ -1128,6 +1134,20 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
     const vec3 tint = reg.all_of<Renderable>(root)
                           ? reg.get<Renderable>(root).color
                           : vec3{0.5f, 0.5f, 0.5f};
+    // МЕШИ ЧАСТЕЙ (И5б-3): вид тела (`Appearance` корня — тот же, что у
+    // живого) называет силуэт ЭТОГО плана — труп лежит частями той же модели,
+    // что ходила; нет — формой физики, как прежде.
+    std::uint16_t silFirst = kMeshNone;
+    if (const Appearance* ap = reg.try_get<const Appearance>(root);
+        ap != nullptr && ap->silhouette < kSilhouetteCount &&
+        kSilhouettes[ap->silhouette].planForm == form &&
+        kSilhouettes[ap->silhouette].segCount == def.count)
+        silFirst = kSilhouettes[ap->silhouette].firstMesh;
+    auto seg_mesh = [&](std::uint16_t i) {
+        return silFirst != kMeshNone ? static_cast<std::uint16_t>(silFirst + i)
+                                     : kMeshNone;
+    };
+    if (Renderable* rr = reg.try_get<Renderable>(root)) rr->mesh = seg_mesh(0);
 
     // РАСКЛАДКА — ОДНА ФУНКЦИЯ ПОЗЫ ([game/body_pose.h], CANON S28.3): доли
     // строк — от габарита ЭТОГО тела (S11) в КАДРЕ тела — верх против
@@ -1159,7 +1179,7 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
         Entity seg = reg.create();
         reg.emplace<Transform>(seg, Transform{pose[i].pos, layer});
         reg.emplace<Velocity>(seg, Velocity{vel0});
-        reg.emplace<Renderable>(seg, Renderable{tint});
+        reg.emplace<Renderable>(seg, Renderable{tint, seg_mesh(i)});
         reg.emplace<DynamicBodyTag>(seg);
         reg.emplace<BodySegment>(seg, BodySegment{root});
         attach(seg, sd, pose[i], totalKg * sd.massFrac);

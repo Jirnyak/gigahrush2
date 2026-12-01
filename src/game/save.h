@@ -446,11 +446,11 @@ inline constexpr std::size_t kFastTravelWire = 32;
 // пад-банка. Кошелёк жив и едет в `kLedgerWire`.
 // Записи трупов/обломков живут в floor_<N>.sav v3 (v20); ширины прежние.
 // A corpse row is 2 (floor) + 3 x 12 (pos / colour / half-extents, f32) +
-// 2 (mobKind / searched) + 64 slots x 5 B = 360. `deathTick` deliberately does
+// 3 (mobKind / searched / silhouette — v13) + 64 slots x 5 B = 361. `deathTick` deliberately does
 // NOT travel: nothing in src/ reads it back (grep 2026-08-17 — one write, zero
 // reads), and serializing a column with no consumer is [problems.md] §35's class.
 // B3 (v17): держатель канонический — 64 ItemSlot вместо 4 POD-троек.
-inline constexpr std::size_t kCorpseRecWire = 2 + 36 + 2 + 64 * 5;    // 360
+inline constexpr std::size_t kCorpseRecWire = 2 + 36 + 3 + 64 * 5;    // 361 (v13: +силуэт)
 // v18: сорванный проп — 2 (floor) + 3 × 12 (pos/half/colour) + 3 × 4 (масса и
 // контактная пара) + 1 (флаг сферы) = 51.
 inline constexpr std::size_t kDebrisRecWire = 2 + 36 + 12 + 1;        // 51
@@ -565,6 +565,9 @@ struct CorpseRecord {
     vec3 half{};                 // the flattened silhouette
     std::uint8_t mobKind = 0xFF; // MobKind, or 0xFF for an NPC's body
     std::uint8_t searched = 0;
+    // v13 (И5б-3): силуэт вида тела (`Appearance`, строка data/silhouettes.csv)
+    // — труп после загрузки лежит частями той же модели; 0xFF = kNoSilhouette.
+    std::uint8_t silhouette = 0xFFu;
     // C (v17): лут трупа — канонический Inventory (Container-компонент);
     // спилл сумки может занять больше восьми роллов, запись несёт все 64.
     // half сохраняется как есть (труп больше не плющится: RagdollRoll).
@@ -729,7 +732,11 @@ inline constexpr std::uint32_t kFloorMagic = 0x46324847u; // 'G','H','2','F'
 // МАТЕРИАЛОВ, как v5 -> v6 и v8 -> v9 — строка tnt (id 28) сдвинула рыхлых
 // двойников на один и дала своего (kMatCount 43 -> 45): v11-файл прочитался бы
 // без ошибки с рыхлым бетоном, ставшим тротилом. Байтовый формат не менялся.
-inline constexpr std::uint32_t kFloorFileVersion = 12u;
+// v12 -> v13 (2026-12-01, линия Б, И5б-3): CorpseRecord несёт силуэт вида тела
+// (+1 Б на запись) — восстановленный труп лежит частями своей модели, а не
+// примитивами плана; вид живого — функция записи, но строки записи у трупа в
+// сейве нет, поэтому силуэт едет байтом. Старые v12 отклоняются (BadVersion).
+inline constexpr std::uint32_t kFloorFileVersion = 13u;
 inline constexpr std::size_t kFloorHeaderWire = 16;
 
 // Encode the World + сущности этажа into a complete floor file
