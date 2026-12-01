@@ -72,14 +72,6 @@ inline constexpr float kInvestigateHearing = 1.12f;
 // which reads as a bug rather than as searching.
 inline constexpr float kInvestigateArriveRadius = 1.5f;
 
-// Two hearing multipliers the reference authors for behaviours this file does NOT
-// implement, kept here so the numbers are compiled, greppable and testable rather
-// than living in a comment that will be re-derived from the reference next time.
-// [noise.h] lists what each behaviour still needs beyond the primitive.
-inline constexpr float kBeamHearing = 1.45f;   // Slepoglaz, LastSoundBeam
-inline constexpr float kDogHearing = 1.25f;    // Green Dog, the noiseFear half
-inline constexpr float kDogFearRadius = 18.0f; // ...and its fear radius, metres
-
 // МОГИЛА ПРОХОДА СЛУХА (2026-11-09, CANON S25.8). Здесь жили
 // `investigate_step`, `investigate_hear` и `InvestigateHeard`. Предмет переехал
 // ЦЕЛИКОМ в один проход восприятия ([game/perceive.h]): слух стал каналом той
@@ -95,7 +87,8 @@ inline constexpr float kDogFearRadius = 18.0f; // ...and its fear radius, metres
 //     а владелец потребовал строку таблицы — теперь это ноль множителя слуха
 //     (`sense_hearing_mult`).
 // Константы выше ОСТАЛИСЬ: у них есть живой читатель — проход восприятия.
-// `kBeamHearing`/`kDogHearing`/`kDogFearRadius` читателя не имеют и названы
-// вслух долгом, а не выданы за живые.
+// `kBeamHearing`/`kDogHearing`/`kDogFearRadius` (слух Слепоглаза и Пса, без
+// читателя) СНЕСЕНЫ 2026-12-01: число конкретного моба в коде — колонка таблицы
+// или ничего (владелец: «контент не называется в коде»).
 
 } // namespace giga::game

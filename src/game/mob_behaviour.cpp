@@ -57,7 +57,7 @@ PursuitOffset pursuit_offset(MobBehaviour b, std::uint32_t mobId,
             return {kRing[slot][0] * kSurroundRadius,
                     kRing[slot][1] * kSurroundRadius};
         }
-        case MobBehaviour::GreenDogPack: {
+        case MobBehaviour::PackFlank: {
             if (dirX == 0.0f && dirY == 0.0f) return {};
             // One dog in four cuts in behind instead of flanking, so a pack does not
             // read as a perfectly symmetric pincer.
@@ -78,7 +78,7 @@ PursuitOffset pursuit_offset(MobBehaviour b, std::uint32_t mobId,
             // arithmetic in [mob_behaviour.h] — the radial term is negative, so this is
             // the one offset in this file that can make a monster retreat.
             //
-            // `id % 2`, verbatim. Note it is the opposite sense to GreenDogPack's
+            // `id % 2`, verbatim. Note it is the opposite sense to PackFlank's
             // `mobId & 1` (even takes +1 here, -1 there): both are the reference's own
             // rule for their own kind, and neither is a normalisation of the other.
             const float s = (mobId % 2u == 0u) ? 1.0f : -1.0f;

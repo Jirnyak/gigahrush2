@@ -1522,6 +1522,94 @@ foreach(_manifest package.json package-lock.json tsconfig.json wrangler.toml)
     endif()
 endforeach()
 
+# ---- Rule: КОНТЕНТ НЕ НАЗЫВАЕТСЯ В КОДЕ (владелец 2026-12-01) ----------------
+# «Главное чтобы паучиха не была захардкожена в ядро — кроме систем ядра; если
+# есть что-то такое — сноси». Конкретный моб и статус — СТРОКИ таблиц
+# (data/mobs.csv, data/status.csv); код знает только системы — поведение, канал,
+# флаг, колонку, — которые контент выбирает строкой. Запрещено `MobKind::<Имя>` и
+# `StatusId::<Имя>` (кроме `Count`) в src/ вне модулей этажей (контент по закону:
+# ростер этажа называет своих мобов) и генерируемых таблиц (*_table.cpp). Тесты
+# судят конкретные строки законно и не сканируются.
+#
+# Ведомость tools/content_ledger.txt — пары «файл имя», ТОЛЬКО ТАЕТ: новая пара
+# краснеет, пара без живой строки краснеет («вычеркни тем же коммитом»). Комментарий
+# (после `//`, строка с `*`) — текст о контенте, не код, и не судится.
+set(_giga_cl_path "${GIGA_ROOT}/tools/content_ledger.txt")
+set(_giga_cl_keys "")
+if(EXISTS "${_giga_cl_path}")
+    # Через _giga_read_lines, а не file(STRINGS): `;` в комментарии ведомости
+    # рассыпал бы строку на элементы списка (ловушка MATCHALL/списков CMake).
+    _giga_read_lines("${_giga_cl_path}" _giga_cl_rows)
+    foreach(_row IN LISTS _giga_cl_rows)
+        _giga_restore_line(_row)
+        if(_row MATCHES "^[ \t]*#" OR _row MATCHES "^[ \t]*$")
+            continue()
+        endif()
+        if(_row MATCHES "^([^ \t]+)[ \t]+((MobKind|StatusId)::[A-Za-z0-9_]+)[ \t]*$")
+            list(APPEND _giga_cl_keys "${CMAKE_MATCH_1}|${CMAKE_MATCH_2}")
+        else()
+            list(APPEND GIGA_FAILURES
+                "tools/content_ledger.txt:1: строка ведомости не по форме «файл MobKind::Имя»: '${_row}'")
+        endif()
+    endforeach()
+else()
+    list(APPEND GIGA_FAILURES
+        "tools/content_ledger.txt:1: ведомости стены контента нет — стена без ведомости видит всё и молчит о долге.")
+endif()
+set(_giga_cl_seen "")
+set(_giga_cl_hits 0)
+file(GLOB_RECURSE _giga_cl_files
+    "${GIGA_ROOT}/src/*.cpp" "${GIGA_ROOT}/src/*.h" "${GIGA_ROOT}/src/*.inl")
+foreach(_f IN LISTS _giga_cl_files)
+    file(RELATIVE_PATH _rel "${GIGA_ROOT}" "${_f}")
+    if(_rel MATCHES "^src/game/floors/" OR _rel MATCHES "_table\\.cpp$")
+        continue()
+    endif()
+    file(READ "${_f}" _giga_cl_raw)
+    if(NOT _giga_cl_raw MATCHES "(MobKind|StatusId)::[A-Z]")
+        continue()
+    endif()
+    _giga_read_lines("${_f}" _giga_cl_lines)
+    set(_ln 0)
+    foreach(_l IN LISTS _giga_cl_lines)
+        math(EXPR _ln "${_ln} + 1")
+        _giga_restore_line(_l)
+        string(STRIP "${_l}" _ls)
+        if(_ls MATCHES "^(\\*|//)")
+            continue()
+        endif()
+        string(FIND "${_l}" "//" _cpos)
+        if(_cpos GREATER -1)
+            string(SUBSTRING "${_l}" 0 ${_cpos} _l)
+        endif()
+        string(REGEX MATCHALL "(MobKind|StatusId)::[A-Z][A-Za-z0-9_]*" _hits "${_l}")
+        foreach(_h IN LISTS _hits)
+            if(_h MATCHES "::Count$")
+                continue()
+            endif()
+            math(EXPR _giga_cl_hits "${_giga_cl_hits} + 1")
+            set(_key "${_rel}|${_h}")
+            list(FIND _giga_cl_keys "${_key}" _ki)
+            if(_ki EQUAL -1)
+                list(APPEND GIGA_FAILURES
+                    "${_rel}:${_ln}: '${_h}' — конкретный контент назван в коде. Код знает системы (поведение, канал, флаг, колонку), строку выбирает таблица. Приведи к системе или снеси (владелец 2026-12-01), ведомость tools/content_ledger.txt только тает.")
+            else()
+                list(APPEND _giga_cl_seen "${_key}")
+            endif()
+        endforeach()
+    endforeach()
+endforeach()
+foreach(_key IN LISTS _giga_cl_keys)
+    list(FIND _giga_cl_seen "${_key}" _si)
+    if(_si EQUAL -1)
+        string(REPLACE "|" " " _row "${_key}")
+        list(APPEND GIGA_FAILURES
+            "tools/content_ledger.txt:1: пара '${_row}' больше не живёт в коде — вычеркни её тем же коммитом (ведомость только тает).")
+    endif()
+endforeach()
+list(LENGTH _giga_cl_keys _giga_cl_n)
+message("GIGA_CONTENT_WALL ledger=${_giga_cl_n} names_in_code=${_giga_cl_hits}")
+
 list(LENGTH GIGA_FAILURES GIGA_FAILURE_COUNT)
 if(GIGA_FAILURE_COUNT GREATER 0)
     message("GIGA_SOURCE_RULES=FAIL")

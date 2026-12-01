@@ -152,7 +152,7 @@ namespace giga::game {
 //
 //   GarbageSurround (Помойный Рой) — a deterministic slot on a ring of 8 around the
 //     victim at 1.65 m. Encirclement, not a queue.
-//   GreenDogPack (Зелёный Пёс) — flank: offset perpendicular to the approach by
+//   PackFlank (Зелёный Пёс) — flank: offset perpendicular to the approach by
 //     1.7 m, side chosen by the low bit of the id, with one dog in four cutting
 //     1.2 m behind instead.
 //
@@ -759,8 +759,8 @@ float burst_damage_mult(BurstPhase p);
 // And two blocked on nothing but the cross-system contract described at the top:
 //   DebrisLurker's 22 m / 12 m cover-split radius — needs `investigate_step` to
 //     consult the same geometry, or the two passes fight over the mob.
-//   GreenDogPack's noiseFear half — [noise.h] and [investigate.h] already carry
-//     `kDogHearing` 1.25 and `kDogFearRadius` 18 m for it; it needs the flee steer
+//   PackFlank's noiseFear half — слух 1.25 и радиус страха 18 м (будущие
+//     колонки строки); it needs the flee steer
 //     BaitLine needs, plus six bytes of one-shot-per-noise-id state.
 //
 // NOT A BEHAVIOUR, and the largest single number wrong in the sight model:

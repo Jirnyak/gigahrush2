@@ -1654,7 +1654,7 @@ static void test_mob_table() {
           static_cast<std::uint8_t>(MobBehaviour::Melee));
     // GREEN_DOG is the only kind whose two singleton flags were merged.
     CHECK(mob_def(MobKind::GreenDog).behaviour ==
-          static_cast<std::uint8_t>(MobBehaviour::GreenDogPack));
+          static_cast<std::uint8_t>(MobBehaviour::PackFlank));
 }
 
 // Danger is V-shaped about the hub, NOT monotonic with depth: floor 0 is the safe
@@ -3001,7 +3001,7 @@ static void test_mob_behaviour() {
     int left = 0, right = 0, behind = 0;
     for (std::uint32_t m = 0; m < 256; ++m) {
         const PursuitOffset o =
-            pursuit_offset(MobBehaviour::GreenDogPack, m, 1u, 1.0f, 0.0f);
+            pursuit_offset(MobBehaviour::PackFlank, m, 1u, 1.0f, 0.0f);
         if ((m & 3u) == 0u) {
             CHECK(o.x < 0.0f);                       // cuts in behind
             ++behind;
@@ -3013,7 +3013,7 @@ static void test_mob_behaviour() {
     CHECK(behind == 64);                             // exactly one in four
     CHECK(left > 40 && right > 40);                  // both flanks used
     // Degenerate direction must not divide by zero.
-    const PursuitOffset z = pursuit_offset(MobBehaviour::GreenDogPack, 5u, 1u, 0, 0);
+    const PursuitOffset z = pursuit_offset(MobBehaviour::PackFlank, 5u, 1u, 0, 0);
     CHECK(z.x == 0.0f && z.y == 0.0f);
     // Plain monsters are unaffected — this wave must not change 60-odd kinds by
     // accident.
@@ -3069,7 +3069,7 @@ static void test_mob_behaviour() {
     int carriers = 0;
     for (std::size_t k = 0; k < kMobKindCount; ++k) {
         const MobBehaviour b = static_cast<MobBehaviour>(kMobTable[k].behaviour);
-        if (b == MobBehaviour::GarbageSurround || b == MobBehaviour::GreenDogPack ||
+        if (b == MobBehaviour::GarbageSurround || b == MobBehaviour::PackFlank ||
             b == MobBehaviour::WeepingAngel || b == MobBehaviour::DeadEcho ||
             b == MobBehaviour::CloseReveal)
             ++carriers;

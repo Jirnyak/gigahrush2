@@ -81,7 +81,7 @@ enum class EquipSlot : std::uint8_t { None = 0, Weapon, Armor, Tool, Count };
 enum class UseEffect : std::uint8_t {
     None = 0,
     Heal, HealPsi, Feed, FeedPsi, FeedRisky, Drink, DrinkStim,
-    Painkiller, Antiemetic, SleepingPills, PsiSurge, TechnicalSpirit,
+    Painkiller, Antiemetic, SleepingPills, PsiSurge,
     Unpack, UnsealSample, RedeemCoupon,
     Count
 };

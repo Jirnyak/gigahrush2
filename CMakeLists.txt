@@ -3126,7 +3126,11 @@ if(GIGA_BUILD_TESTS)
         #   оружия в СИ (м, м/с; скорость снаряда в см/с) — проверки те же,
         #   числа ×2; паучиха 4.5 → 4.0 м/с (контент: механика паутины при
         #   беге 4.33).
-                        PASS_REGULAR_EXPRESSION "game_test: 252259 checks, 0 failures")
+                                # 252259 -> 252258 (−1, 2026-12-01, снос контента в коде, шаг 1): снесён
+        #   `kBeamHearing` (слух Слепоглаза без читателя) вместе с проверкой,
+        #   судившей сам символ; стена контента — правило source_rules с
+        #   ведомостью tools/content_ledger.txt.
+                        PASS_REGULAR_EXPRESSION "game_test: 252258 checks, 0 failures")
 
     # Opaque-box E2E scenario suite (форк ce066615, переавторено под наши
     # сигнатуры).

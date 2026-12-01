@@ -1637,9 +1637,9 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              u8(ItemCategory::Drink), u8(EquipSlot::None),
              u8(UseEffect::Drink), {0, 0, 0, 0, 0, 0}, 0 },
     // [403] id 404  technical_spirit  (300 g)
-    ItemDef{ 44, 300, 420, 6, 4, 0, 65535,
+    ItemDef{ 44, 300, 420, 0, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             u8(UseEffect::TechnicalSpirit), {0, 0, 0, 0, 0, 0}, 0 },
+             u8(UseEffect::None), {0, 0, 0, 0, 0, 0}, 0 },
     // [404] id 405  temp_pass  (20 g)
     ItemDef{ 20, 20, 1000, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),

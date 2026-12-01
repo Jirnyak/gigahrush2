@@ -228,7 +228,6 @@ static void test_noise_hearing_geometry() {
     const vec3 ear{13.0f, 10.0f, 4.0f};   // 11 m away
     CHECK(!noise_audible(n, ear, 1.0f));
     CHECK(noise_audible(n, ear, kInvestigateHearing));
-    CHECK(noise_audible(n, ear, kBeamHearing));
 
     // Layer scoping: the same position on another layer hears nothing at all.
     CHECK(loudest_heard(f, 0, vec3{2, 10, 4}, 1.0f, 0, 0, nullptr) != nullptr);

@@ -65,7 +65,7 @@ USE = {
     "FeedRisky": "FeedRisky", "Drink": "Drink", "DrinkStim": "DrinkStim",
     "Painkiller": "Painkiller", "Antiemetic": "Antiemetic",
     "SleepingPills": "SleepingPills", "PsiSurge": "PsiSurge",
-    "TechnicalSpirit": "TechnicalSpirit", "Unpack": "Unpack",
+    "Unpack": "Unpack",
     "UnsealSample": "UnsealSample", "RedeemCoupon": "RedeemCoupon",
 }
 RESIST_COLS = ["resist_kinetic", "resist_buckshot", "resist_energy",

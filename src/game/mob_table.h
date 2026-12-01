@@ -89,9 +89,8 @@ constexpr bool has_flag(std::uint32_t set, AiFlag bit) noexcept {
 // One bespoke behaviour per kind; Plain = chase-and-melee, which 23 of the 69
 // kinds reduce to. Names map 1:1 onto the reference's singleton aiFlags.
 //
-// GreenDogPack is the one merge: GREEN_DOG is the only kind carrying two
-// singleton flags (packHowl + noiseFear), which are two halves of one dog design
-// — share targets on sight, break off from loud metal.
+// Поведение — СИСТЕМА, названная тем, что делает, а не мобом-носителем: строку
+// выбирает колонка `behaviour` (владелец 2026-12-01). PackFlank — фланг стаи.
 enum class MobBehaviour : std::uint8_t {
     Plain = 0,
     WeakWallBreach, DebrisLurker, LampPowered, LightLock, DocumentHunter,
@@ -101,7 +100,7 @@ enum class MobBehaviour : std::uint8_t {
     RootedPlant, RoomBoundAberration, LastSoundBeam, MeatWorm, ScrapWake,
     BaitLine, SecondBeat, OfficeField, HostParasite, ProtocolPressure,
     CrowdShove, NetPossessor, DeadEcho, FalsePatrol, DefensiveNeutral,
-    WebSpitter, FalsePhase, WetLineShot, GreenDogPack, FogSwimmer,
+    WebSpitter, FalsePhase, WetLineShot, PackFlank, FogSwimmer,
     ParasiteLeader, RootHive, FractureSprint, LurkingFurniture, LightFollower,
     Melee,
     Count

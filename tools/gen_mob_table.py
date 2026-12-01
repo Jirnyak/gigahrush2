@@ -51,18 +51,16 @@ BEHAVIOURS = [
     "RoomBoundAberration", "LastSoundBeam", "MeatWorm", "ScrapWake", "BaitLine",
     "SecondBeat", "OfficeField", "HostParasite", "ProtocolPressure",
     "CrowdShove", "NetPossessor", "DeadEcho", "FalsePatrol", "DefensiveNeutral",
-    "WebSpitter", "FalsePhase", "WetLineShot", "GreenDogPack", "FogSwimmer",
+    "WebSpitter", "FalsePhase", "WetLineShot", "PackFlank", "FogSwimmer",
     "ParasiteLeader", "RootHive", "FractureSprint", "LurkingFurniture",
     "LightFollower", "Melee",
 ]
 
-# CSV behaviour token -> enumerator. Identity for all but the one merge: GREEN_DOG
-# is the only kind carrying two singleton aiFlags (packHowl + noiseFear), and they
-# are two halves of one dog design — share targets on sight, break off from loud
-# metal — so they collapse to a single behaviour rather than needing two slots.
+# CSV behaviour token -> enumerator, identity. Поведение — СИСТЕМА, а не моб:
+# имя говорит, что оно делает (PackFlank — фланг стаи), и любой строке его можно
+# выбрать (владелец 2026-12-01: контент не называется в коде).
 BEHAVIOUR = {name: name for name in BEHAVIOURS}
 BEHAVIOUR[""] = "Plain"
-BEHAVIOUR["PackHowl+NoiseFear"] = "GreenDogPack"
 
 
 def die(msg):

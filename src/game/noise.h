@@ -292,7 +292,7 @@ bool noise_audible(const Noise& n, const vec3& pos, float hearingMult);
 // O(kNoiseCap) with an early-out on `quiet()`. No allocation, no state, no memory
 // of previous calls — deliberately: "have I already reacted to this one?" is the
 // CONSUMER's state, and `Noise::id` is monotonic precisely so a one-shot behaviour
-// (GreenDogPack's fear, ScrapWake's wake) can store six bytes and answer it.
+// (PackFlank's fear, ScrapWake's wake) can store six bytes and answer it.
 const Noise* loudest_heard(const NoiseField& field, LayerId layer, const vec3& pos,
                            float hearingMult, std::uint8_t minSeverity,
                            std::uint32_t ignoreActor, float* outDist);
@@ -318,9 +318,9 @@ const char* noise_source_name(NoiseSource s);
 //       "shoot at these coordinates". `spawn_projectile` already takes a `to`
 //       vec3, so this is a branch in the attack step, not a new system.
 //
-//   GreenDogPack fear (Зелёный Пёс, the noiseFear half)
+//   PackFlank fear (Зелёный Пёс, the noiseFear half)
 //       Breaks off from loud metal within 18 m. `loudest_heard` answers "is there
-//       loud metal", and 18 m is `kDogFearRadius` in [hunt.h]. Still needs: (a) a
+//       loud metal" (радиус страха 18 м — будущая колонка строки). Still needs: (a) a
 //       flee steer — every steering path in the tree moves TOWARD something; and
 //       (b) six bytes of per-mob state, because the fear is one-shot per noise id
 //       and lasts 4.6 s past it. That state is the reason it is not here: adding

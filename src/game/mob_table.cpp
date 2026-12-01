@@ -602,7 +602,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              0, 24,
              0, 0, 0,
              u8(MobKind::GreenDog), u8(MobTier::Medium),
-             u8(MobBehaviour::GreenDogPack), u8(ProjType::Bullet),
+             u8(MobBehaviour::PackFlank), u8(ProjType::Bullet),
              1, static_cast<std::uint8_t>(u8(FloorBit::ZPlus14) | u8(FloorBit::Z0) | u8(FloorBit::ZMinus26)),
              u8(MobPackMode::Crowd), 3, 6, 6,
              72, 85000 },

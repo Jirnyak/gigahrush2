@@ -1,0 +1,24 @@
+# ВЕДОМОСТЬ СТЕНЫ КОНТЕНТА (tools/check_source_rules.cmake, правило «контент не
+# называется в коде», владелец 2026-12-01: «главное чтобы паучиха не была
+# захардкожена в ядро — кроме систем ядра; если есть что-то такое — сноси»).
+#
+# Пара «файл имя»: место, где код ещё называет конкретную строку таблицы
+# (`MobKind::<Имя>`, `StatusId::<Имя>`) вместо системы. Ведомость ТОЛЬКО ТАЕТ:
+# новая пара — красное; пара без живой строки в файле — красное (вычеркни её
+# тем же коммитом, что снёс место). Рост — лишь словом владельца.
+#
+# Очередь сноса: шаг 2 — статусы (системный статус вместо имени, enum —
+# генератором, лог и HUD циклом); шаг 3 — ветки оболочки по видам (свет,
+# «аура», маскировка — колонками mobs.csv).
+src/app/main.cpp MobKind::Lampovy
+src/app/main.cpp MobKind::Lampoglaz
+src/app/main.cpp MobKind::SporeCarpet
+src/app/main.cpp MobKind::TonkayaTen
+src/app/main.cpp MobKind::GlubinnayaTen
+src/app/main.cpp StatusId::ZhelemishSkin
+src/app/main.cpp StatusId::PaupsinaWeb
+src/app/main.cpp StatusId::SporeHaze
+src/app/main.cpp StatusId::GovnyakRelief
+src/app/main.cpp StatusId::GovnyakCough
+src/app/main.cpp StatusId::GovnyakDebt
+src/game/combat.cpp StatusId::PaupsinaWeb
