@@ -2173,8 +2173,7 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
     r.u32(blobBytes);
     r.u32(crc);
     if (magic != kFloorMagic) return fail(SaveError::BadMagic);
-    if (version != 7u && version != kFloorFileVersion)
-        return fail(SaveError::BadVersion);
+    if (version != kFloorFileVersion) return fail(SaveError::BadVersion);
     if (blobBytes > kMaxSnapBytes) return fail(SaveError::SizeMismatch);
     if (n - kFloorHeaderWire != static_cast<std::size_t>(blobBytes))
         return fail(SaveError::SizeMismatch);
@@ -2244,32 +2243,15 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
     if (!take(4)) return fail(SaveError::SizeMismatch);
     br.u32(cnt);
     if (cnt > kMaxFloorRecords) return fail(SaveError::SizeMismatch);
-    if (version == 7u) {
-        if (!take(static_cast<std::size_t>(cnt) * 2))
-            return fail(SaveError::SizeMismatch);
-        for (std::uint32_t i = 0; i < cnt; ++i) {
-            std::uint16_t u = 0;
-            br.u16(u);
-            const std::int16_t repVal = static_cast<std::int16_t>(u);
-            if (repVal != 0) {
-                RoomDelta d{};
-                d.roomId = static_cast<std::uint16_t>(i + 1);
-                d.rep = repVal;
-                d.owner = 0;
-                ents.roomDeltas.push_back(d);
-            }
-        }
-    } else {
-        if (!take(static_cast<std::size_t>(cnt) * 6))
-            return fail(SaveError::SizeMismatch);
-        ents.roomDeltas.resize(cnt);
-        for (RoomDelta& d : ents.roomDeltas) {
-            std::uint16_t repU = 0;
-            br.u16(d.roomId);
-            br.u16(repU);
-            br.u16(d.owner);
-            d.rep = static_cast<std::int16_t>(repU);
-        }
+    if (!take(static_cast<std::size_t>(cnt) * 6))
+        return fail(SaveError::SizeMismatch);
+    ents.roomDeltas.resize(cnt);
+    for (RoomDelta& d : ents.roomDeltas) {
+        std::uint16_t repU = 0;
+        br.u16(d.roomId);
+        br.u16(repU);
+        br.u16(d.owner);
+        d.rep = static_cast<std::int16_t>(repU);
     }
 
     // Геометрия — остаток blob. Валидируем ВЕСЬ поток ДО касания `w`

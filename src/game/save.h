@@ -708,7 +708,13 @@ inline constexpr std::uint32_t kFloorMagic = 0x46324847u; // 'G','H','2','F'
 // этаж весит десятки байт / единицы КиБ вместо 158 МиБ. Без ключа/базы (или
 // в тестах с кастомным миром без базы) используется полный RLE-снимок mode=0.
 // Старые v6-файлы отклоняются целиком (BadVersion) — этаж перегенерируется.
-inline constexpr std::uint32_t kFloorFileVersion = 8u;
+// v7 -> v8 (2026-11-28, инкремент C): репутация комнат — RoomDelta (6 Б:
+// roomId, rep, owner) вместо u16 на комнату.
+// v8 -> v9 (2026-12-01): СЛОВАРЬ МАТЕРИАЛОВ, как v5 -> v6 — строки acid,
+// smoke, blood сдвинули рыхлых двойников на три. Правило владельца: каждая
+// версия игры — новые сейвы, миграций нет; бамп — вся цена новой строки
+// materials.csv. Принимается ТОЛЬКО своя версия (чтение v7 снято).
+inline constexpr std::uint32_t kFloorFileVersion = 9u;
 inline constexpr std::size_t kFloorHeaderWire = 16;
 
 // Encode the World + сущности этажа into a complete floor file
