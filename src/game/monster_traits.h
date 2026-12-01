@@ -195,23 +195,24 @@ inline constexpr std::uint16_t kTraitUnit = 100u;
 // to stop.
 struct MonsterTraits {
     // --- armour: the same units, order and width as combat.h Armour::resist ---
-    std::int8_t resist[5];             //  0  % mitigation per DamageChannel; <0 = vulnerable
+    std::int8_t resist[6];             //  0..5  % mitigation per DamageChannel; <0 = vulnerable
     // --- bytes -------------------------------------------------------------
-    std::uint8_t terrain;              //  5  TerrainPref
-    std::uint8_t vulnChannel;          //  6  DamageChannel, or kNoVulnChannel
-    std::uint8_t vulnFloorPct;         //  7  minimum damage as % of maxHp; 0 = none
+    std::uint8_t terrain;              //  6     TerrainPref
+    std::uint8_t vulnChannel;          //  7     DamageChannel, or kNoVulnChannel
     // --- wet terrain: x100, so kTraitUnit means "no change" ----------------
-    std::uint16_t wetMoveX100;         //  8  pace multiplier standing in liquid
-    std::uint16_t dryMoveX100;         // 10  pace multiplier on dry cells
-    std::uint16_t wetDmgX100;          // 12  OUTGOING melee multiplier, wet
-    std::uint16_t dryDmgX100;          // 14  OUTGOING melee multiplier, dry
-    std::uint16_t wetIncomingX100;     // 16  INCOMING multiplier while wet (drain armour)
-    std::uint16_t wetRegenMilliHps;    // 18  HP/s * 1000 regenerated while wet
-    std::uint16_t baitMask;            // 20  BaitBit bitmask
-    std::uint8_t kind;                 // 22  MobKind; must equal the row index
-    std::uint8_t authored;             // 23  1 = a CSV row exists, 0 = the default row
+    std::uint16_t wetMoveX100;         //  8..9  pace multiplier standing in liquid
+    std::uint16_t dryMoveX100;         // 10..11 pace multiplier on dry cells
+    std::uint16_t wetDmgX100;          // 12..13 OUTGOING melee multiplier, wet
+    std::uint16_t dryDmgX100;          // 14..15 OUTGOING melee multiplier, dry
+    std::uint16_t wetIncomingX100;     // 16..17 INCOMING multiplier while wet (drain armour)
+    std::uint16_t wetRegenMilliHps;    // 18..19 HP/s * 1000 regenerated while wet
+    std::uint16_t baitMask;            // 20..21 BaitBit bitmask
+    std::uint8_t vulnFloorPct;         // 22     minimum damage as % of maxHp; 0 = none
+    std::uint8_t kind;                 // 23     MobKind; must equal the row index
+    std::uint8_t authored;             // 24     1 = a CSV row exists, 0 = the default row
+    std::uint8_t pad_;                 // 25     align-2 tail padding (explicit)
 };
-static_assert(sizeof(MonsterTraits) == 24, "MonsterTraits must stay a tight 24-byte row");
+static_assert(sizeof(MonsterTraits) == 26, "MonsterTraits must stay a tight 26-byte row");
 static_assert(alignof(MonsterTraits) == 2);
 static_assert(std::is_trivially_copyable_v<MonsterTraits>);
 static_assert(offsetof(MonsterTraits, wetMoveX100) == 8, "the byte prefix moved");

@@ -89,10 +89,10 @@ enum class UseEffect : std::uint8_t {
 // Armour channels an item can resist. Must equal DamageChannel::Count in
 // combat.h; asserted in item_table.cpp, which includes both. Declared here rather
 // than including combat.h so this header stays free of the pool/event-bus weight.
-inline constexpr std::size_t kItemResistChannels = 5;
+inline constexpr std::size_t kItemResistChannels = 6;
 
-// POD, trivially copyable, 20 bytes, no interior padding. The whole table is
-// 8,920 B — permanently cache-resident, like the mob table.
+// POD, trivially copyable, 28 bytes, no interior padding. The whole table is
+// cache-resident, like the mob table.
 struct ItemDef {
     std::int32_t value;         //  0  roubles, 0 .. 500,000
     // GRAMS — the SAME unit as [prop_table.h] massG and [mob_table.h] massG, so
@@ -117,22 +117,22 @@ struct ItemDef {
     // RUBLE row (money stacks to the honest u16 ceiling, [inventory.h]) and
     // moved up beside the other u16s, which is what keeps the row at 28 B
     // with no interior padding — the width change costs zero bytes.
-    std::uint16_t stackMax;     // 14
-    std::uint8_t category;      // 16  ItemCategory
-    std::uint8_t equipSlot;     // 17  EquipSlot
-    std::uint8_t useEffect;     // 18  UseEffect
-    std::int8_t resist[kItemResistChannels];  // 19..23, armour; 442 are zero
+    std::uint16_t stackMax;     // 12..13
     // USES until ruined, straight from the `durability` column of
     // data/items.csv. 0 = does not wear (the 400+ unfilled rows), and that is
     // a CONTENT statement, not a default to paper over in code: an item starts
-    // wearing the day its row gets a number. u16 because the column's real
-    // values (flashlight 300) outgrow a byte — the row pays 4 B of growth
-    // (24 -> 28 with tail padding) rather than lie about its own data.
-    std::uint16_t durability;   // 24..25
+    // wearing the day its row gets a number.
+    std::uint16_t durability;   // 14..15
     // СВЕТ ИЗ РУК (CANON S32 П4а, [game/light_table.h]): индекс строки
     // data/lights.csv (kNoLightId = 0xFFFF = не светит). Четвёрка inline-полей
-    // ушла в таблицу света.
-    std::uint16_t light;        // 26..27 LightId (0xFFFF = нет)
+    // ушла в таблицу света. Placed with the u16 block so `resist[6]` needs
+    // zero interior padding.
+    std::uint16_t light;        // 16..17 LightId (0xFFFF = нет)
+    std::uint8_t category;      // 18  ItemCategory
+    std::uint8_t equipSlot;     // 19  EquipSlot
+    std::uint8_t useEffect;     // 20  UseEffect
+    std::int8_t resist[kItemResistChannels];  // 21..26, armour
+    std::uint8_t pad_;          // 27  align-4 tail padding (explicit)
 };
 static_assert(sizeof(ItemDef) == 28, "ItemDef is a tight 28-byte row");
 static_assert(alignof(ItemDef) == 4);

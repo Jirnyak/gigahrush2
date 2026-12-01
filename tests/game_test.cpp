@@ -2168,6 +2168,12 @@ static void test_damage_reports_applied_not_raw() {
     r = apply_damage(reg, pool, e, 10, DamageChannel::Energy, entt::null);
     CHECK(r.applied == 20);
 
+    // Sixth channel: Chemistry mitigates independently via resist[5].
+    reg.get<Armour>(e).resist[static_cast<std::size_t>(DamageChannel::Chemistry)] =
+        75;
+    r = apply_damage(reg, pool, e, 40, DamageChannel::Chemistry, entt::null);
+    CHECK(r.applied == 10 && r.blocked == 30);
+
     // Overkill reports what HP actually lost, not the authored swing.
     const std::int16_t before = pool.hp(id);
     r = apply_damage(reg, pool, e, 9999, DamageChannel::Kinetic, entt::null);

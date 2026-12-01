@@ -12,10 +12,10 @@
 
 namespace giga::game {
 
-// Five channels, matching the reference's armour model and the `resist[5]` vector
-// carried by armour items.
+// Six channels: the five reference channels plus Chemistry (acid/toxin, CANON S16),
+// matching the `resist[6]` vector carried by armour items and monsters.
 enum class DamageChannel : std::uint8_t {
-    Kinetic = 0, Buckshot, Energy, Fire, Psi, Count
+    Kinetic = 0, Buckshot, Energy, Fire, Psi, Chemistry, Count
 };
 inline constexpr std::size_t kDamageChannels =
     static_cast<std::size_t>(DamageChannel::Count);

@@ -121,7 +121,7 @@ static void test_monster_all() {
         // Compile-time facts go through static_assert, not CHECK. Putting a constant in
         // `if (!(cond))` earns MSVC C4127 and the tree is built /W4 with warnings treated
         // as errors in review (AGENTS.md), so a CHECK on a sizeof is a build failure.
-        static_assert(sizeof(MonsterTraits) == 24u, "row size moved");
+        static_assert(sizeof(MonsterTraits) == 26u, "row size moved");
         // The resist vector is copied element-wise onto Armour::resist, so the widths must
         // agree. Pinned from the TEST as well as from monster_traits.cpp because a width
         // change would compile there and silently truncate here.
@@ -134,9 +134,11 @@ static void test_monster_all() {
             const MonsterTraits& t = kMonsterTraits[k];
             if (t.authored == 0u) continue;
             ++authored;
+            bool anyRes = false;
+            for (std::size_t c = 0; c < kDamageChannels; ++c)
+                if (t.resist[c] != 0) anyRes = true;
             const bool changesSomething =
-                t.resist[0] != 0 || t.resist[1] != 0 || t.resist[2] != 0 ||
-                t.resist[3] != 0 || t.resist[4] != 0 ||
+                anyRes ||
                 t.terrain != static_cast<std::uint8_t>(TerrainPref::Any) ||
                 has_vuln(k) || t.baitMask != 0u ||
                 t.wetMoveX100 != kTraitUnit || t.dryMoveX100 != kTraitUnit ||
@@ -365,7 +367,9 @@ static void test_monster_all() {
         static_assert(static_cast<std::uint8_t>(DamageChannel::Kinetic) == 0u &&
                           static_cast<std::uint8_t>(DamageChannel::Buckshot) == 1u &&
                           static_cast<std::uint8_t>(DamageChannel::Energy) == 2u &&
-                          static_cast<std::uint8_t>(DamageChannel::Psi) == 4u,
+                          static_cast<std::uint8_t>(DamageChannel::Psi) == 4u &&
+                          static_cast<std::uint8_t>(DamageChannel::Chemistry) == 5u &&
+                          kDamageChannels == 6u,
                       "gen_monster_traits.py CHANNEL mirrors DamageChannel order");
     }
 

@@ -44,7 +44,7 @@ TERRAIN = {"ANY": "Any", "WET": "Wet"}
 # combat.h), so the order here is load-bearing and is asserted from C++ in
 # tests/suite_monster.inl against DamageChannel itself.
 CHANNEL = {
-    "KINETIC": 0, "BUCKSHOT": 1, "ENERGY": 2, "FIRE": 3, "PSI": 4,
+    "KINETIC": 0, "BUCKSHOT": 1, "ENERGY": 2, "FIRE": 3, "PSI": 4, "CHEMISTRY": 5,
 }
 NO_CHANNEL = 0xFF
 
@@ -58,7 +58,7 @@ BAIT = {
 }
 
 RESIST_COLS = ["resist_kinetic", "resist_buckshot", "resist_energy",
-               "resist_fire", "resist_psi"]
+               "resist_fire", "resist_psi", "resist_chemistry"]
 
 # Every x100 multiplier column, with the band each is allowed to land in. The bands are
 # not decoration: a pace multiplier outside 0.10..3.00 is a typo in the CSV or a unit
@@ -241,25 +241,25 @@ def main():
         if a is None:
             out.append(
                 "    // [%d] %s  (default row)\n"
-                "    MonsterTraits{ {0, 0, 0, 0, 0}, t(TerrainPref::Any),\n"
-                "                   kNoVulnChannel, 0, 100, 100, 100, 100, 100, 0, 0,\n"
-                "                   u8(MobKind::%s), 0 },"
+                "    MonsterTraits{ {0, 0, 0, 0, 0, 0}, t(TerrainPref::Any),\n"
+                "                   kNoVulnChannel, 100, 100, 100, 100, 100, 0, 0,\n"
+                "                   0, u8(MobKind::%s), 0, 0 },"
                 % (k, kind_names[k], CPP_KIND[k]))
             continue
         out.append(
             "    // [%d] %s  %s\n"
             "    MonsterTraits{ {%s}, t(TerrainPref::%s),\n"
-            "                   %s, %d, %d, %d, %d, %d, %d, %d,\n"
+            "                   %s, %d, %d, %d, %d, %d, %d,\n"
             "                   static_cast<std::uint16_t>(%s),\n"
-            "                   u8(MobKind::%s), 1 },"
+            "                   %d, u8(MobKind::%s), 1, 0 },"
             % (k, a["id"], a["ref"],
                ", ".join(str(x) for x in a["resists"]),
                a["terrain"],
                "kNoVulnChannel" if a["vch"] == NO_CHANNEL else str(a["vch"]),
-               a["vpct"],
                a["wetMoveX100"], a["dryMoveX100"], a["wetDmgX100"], a["dryDmgX100"],
                a["wetIncomingX100"], a["regen"],
                a["bait"],
+               a["vpct"],
                CPP_KIND[k]))
 
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:

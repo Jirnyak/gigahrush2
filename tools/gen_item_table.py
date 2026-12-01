@@ -69,7 +69,7 @@ USE = {
     "UnsealSample": "UnsealSample", "RedeemCoupon": "RedeemCoupon",
 }
 RESIST_COLS = ["resist_kinetic", "resist_buckshot", "resist_energy",
-               "resist_fire", "resist_psi"]
+               "resist_fire", "resist_psi", "resist_chemistry"]
 
 
 def die(msg):
@@ -236,9 +236,9 @@ def main():
 
         out.append(
             "    // [%d] id %d  %s  (%d g)\n"
-            "    ItemDef{ %d, %d, %d, %d, %d,\n"
+            "    ItemDef{ %d, %d, %d, %d, %d, %d, %d,\n"
             "             u8(ItemCategory::%s), u8(EquipSlot::%s),\n"
-            "             u8(UseEffect::%s), {%s}, %d, %d },"
+            "             u8(UseEffect::%s), {%s}, 0 },"
             % (i, i + 1, r["id"], massG,
                num(r, "value_rub", i, 0, 2000000000),
                massG,
@@ -248,12 +248,12 @@ def main():
                # honest u16 ceiling); field order follows ItemDef, where the
                # width move re-slotted it beside the other u16s.
                num(r, "stack_max", i, 1, 65535),
-               cat, eq,
-               ue,
-               ", ".join(str(x) for x in resists),
                # durability: USES until ruined; empty column = 0 = never wears.
                num(r, "durability", i, 0, 65535),
-               light_id))
+               light_id,
+               cat, eq,
+               ue,
+               ", ".join(str(x) for x in resists)))
         vec = [0] * len(verbs)
         vec[verbs["profit"]] = min(num(r, "value_rub", i, 0, 2000000000), 32767)
         if ue in USE_VERB:
