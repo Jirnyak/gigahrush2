@@ -123,8 +123,14 @@ void card_combat_line(ItemId id, char* out, std::size_t cap) {
     for (std::size_t c = 0; c < game::kItemResistChannels; ++c)
         rsum += d.resist[c];
     if (rsum > 0) {
-        std::snprintf(out, cap, "резисты %d/%d/%d/%d/%d", d.resist[0],
-                      d.resist[1], d.resist[2], d.resist[3], d.resist[4]);
+        // Все каналы таблицы (kItemResistChannels): литерал пяти ячеек прятал
+        // шестой канал «химия» (CANON S16) — у ликвидатора 75%, игрок не видел.
+        int n = std::snprintf(out, cap, "резисты");
+        for (std::size_t c = 0; c < game::kItemResistChannels && n > 0 &&
+                                static_cast<std::size_t>(n) < cap;
+             ++c)
+            n += std::snprintf(out + n, cap - static_cast<std::size_t>(n),
+                               c == 0 ? " %d" : "/%d", d.resist[c]);
         return;
     }
     out[0] = 0;
