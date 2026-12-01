@@ -25,6 +25,7 @@ FloorAwakenStats floor_awaken(World& w) {
     // это из воркеров значило бы гонку на самом реестре.
     std::uint32_t* lvl = medium_level_field(w).data().data();
     std::uint8_t* mob = medium_mobile_field(w).data().data();
+    std::uint32_t* harm = medium_harm_field(w).data().data();
     const std::vector<CellType>& types = w.grid().types();
     const std::vector<SubMask>& masks = w.grid().masks();
 
@@ -53,11 +54,13 @@ FloorAwakenStats floor_awaken(World& w) {
                 const MediumDigest d = medium_digest_uniform(types[ci], masks[ci]);
                 lvl[ci] = d.liq | (d.gas << 16);
                 mob[ci] = d.mobile ? 1u : 0u;
+                harm[ci] = d.harm;
                 continue;
             }
             const MediumDigest d = medium_digest_page(pg);
             lvl[ci] = d.liq | (d.gas << 16);
             mob[ci] = d.mobile ? 1u : 0u;
+            harm[ci] = d.harm;
             // Однородность — тем же единственным проходом по странице, что и
             // агрегаты: по 128 словам u64 без повторного цикла по 512 атомам.
             if (SubField<CellType>::is_page_uniform(pg))

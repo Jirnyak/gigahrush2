@@ -216,6 +216,9 @@ static_assert(std::is_trivially_copyable_v<PowerGridState>, "PowerGridState must
 // и спросят `is_power_cut(pos)` (позиция есть у каждого вызывающего), и тогда
 // «вырубить щиток, чтобы пройти коридор» получится ДАРОМ, из данных, как
 // требует закон владельца об эмерджентности. Заново — на чистом месте.
+// → 2026-12-01: ВЕРНУЛИСЬ колонками `dmg_channel`/`dmg_hps` (5aa7790a) для
+// ТЕКУЧЕЙ материи; тело читает агрегат клетки `medium_harm` (S16.4) —
+// `material_damage_step` ниже. Твёрдое опасное (провод, `is_power_cut`) — ещё нет.
 
 // Flat percentage mitigation per channel, 0..100, clamped on use. Absent means no
 // armour at all, which is the common case — the reference authors only four.
@@ -730,11 +733,24 @@ struct DamageResult {
 // never the XZ plane ([AGENTS.md]: gravity is a vector, -Z is not an axiom). When
 // null the impulse follows the raw line between attacker and target — isotropic,
 // no axis assumed, just uncorrected for slope. Pass it wherever the layer is known.
+//
+// Optional `flags` (0 — обычный удар, весь прежний путь бит-в-бит):
+// kDmgPremitigated — броню вызывающий уже учёл в дробном долге (урон материи:
+// целочисленный mitigate на импульсе в 2 HP срезал бы при 75% половину);
+// kDmgNoFloor — минимум уязвимости моба этим контактом уже взят.
+inline constexpr std::uint8_t kDmgPremitigated = 1u;
+inline constexpr std::uint8_t kDmgNoFloor = 2u;
 DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                           std::int16_t raw, DamageChannel ch, Entity source,
                           const MacroGrid* grid = nullptr,
                           ParticleBurstQueue* particles = nullptr,
-                          const GravityField* gravity = nullptr);
+                          const GravityField* gravity = nullptr,
+                          std::uint8_t flags = 0u);
+
+// Доля урона канала `ch`, которую пропускает броня цели (1 — брони нет):
+// та же правда и та же отсечка, что у mitigate внутри apply_damage, но без
+// округления — для дробного долга (урон материи).
+float armour_keep(const Registry& reg, Entity target, DamageChannel ch);
 
 // THE death finalizer, and the only place an entity dies. Publishes one NpcDied
 // per death (payload: `a` = victim NpcId or kInvalidNpc for a mob, `b` = MobKind
@@ -1159,14 +1175,17 @@ bool player_melee_step(Registry& reg, NpcPool& pool, EventBus& bus, LayerId laye
 bool entity_health(const Registry& reg, const NpcPool& pool, Entity e,
                    std::int16_t& hp, std::int16_t& maxHp);
 
-// КОНТАКТ С ОПАСНОЙ МАТЕРИЕЙ (CANON S16, data/materials.csv `dmg_channel`/`dmg_hps`).
+// КОНТАКТ С ОПАСНОЙ МАТЕРИЕЙ (CANON S16.4, data/materials.csv `dmg_channel`/`dmg_hps`).
 // Один закон для любого живого тела (<NpcRef> или <MobRef> — камера не особенная):
-// AABB тела касается субвокселя с material_damage_hps(m) > 0 → урон копится по dt
-// и бьёт через `apply_damage(..., ch, kWorldActor)` импульсами раз в 0.25 с
-// (первый удар — сразу при контакте), чтобы броня и контр-игра работали даром.
+// тело читает АГРЕГАТ урона клеток своего габарита ([world/medium.h]
+// medium_harm — доза полного погружения × доля материала в клетке), не
+// субвоксели среды. Урон за вычетом брони копится дробным долгом по dt и бьёт
+// через `apply_damage(..., ch, kWorldActor, …, kDmgPremitigated)` импульсами
+// раз в 0.25 с (первый — сразу); минимум уязвимости моба — раз на контакт.
 struct MatterExposure {
-    float debt = 0.0f;
+    float debt = 0.0f;      // HP после брони, ещё не нанесённые
     float elapsed = 0.25f;
+    bool floored = false;   // минимум уязвимости этим контактом уже взят
 };
 
 std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,

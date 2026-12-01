@@ -76,6 +76,7 @@
 #include "sim/rigid.h"   // rigid_attach_sphere/rigid_body_step — граната = тело ядра
 #include "world/material_props.h" // kMatHardness — упругость заряда из материала
 #include "world/medium.h" // medium_level_at — гейт этапа «оживление сред»
+#include "world/floor_awaken.h" // агрегаты клетки — суд урона материи S16.4
 #include "game/prop_table.h"      // PropDef/prop_def — заряд читается со строки
 #include "game/prop_light.h"      // PropLight/attach_prop_light — навес света (L5)
 #include "world/lattice.h"
@@ -5848,13 +5849,38 @@ static void test_wave3a_regressions() {
                           static_cast<std::uint8_t>(DamageChannel::Chemistry),
                       "materials.csv toxic_gas dmg_channel must match DamageChannel::Chemistry");
 
+        // ЗАКОН S16.4 (владелец 2026-12-01: урон материи по агрегату клетки).
+        // Тело читает medium_harm клеток своего габарита — доза полного
+        // погружения × доля материала в клетке; агрегат рождает тот же разбор,
+        // что у подъёма этажа и обратного шва (floor_awaken / medium_recount).
+        // Шаг — настоящий тик 125 Гц, не dt=1: импульсы раз в 0.25 с и дробный
+        // долг брони суд видит только так.
         LevelStack st;
         const LayerId lid = st.push_layer();
         World& w = st.layer(lid);
-        set_sub_material(w, 6, 6, 4, 2, 2, 1, kMatAcid);
-        set_sub_material(w, 12, 6, 4, 2, 2, 1, kMatWater);
-        set_sub_material(w, 18, 6, 4, 2, 2, 1, kMatFire);
-        set_sub_material(w, 24, 6, 4, 2, 2, 1, kMatToxicGas);
+        auto fill_cell = [&](int cx, int cy, int cz, CellType m, int atoms) {
+            for (int b = 0; b < atoms; ++b)
+                set_sub_material(w, cx, cy, cz, b % kSubDim,
+                                 (b / kSubDim) % kSubDim,
+                                 b / (kSubDim * kSubDim), m);
+        };
+        fill_cell(6, 6, 4, kMatAcid, kSubVoxels);       // кислота целиком
+        fill_cell(12, 6, 4, kMatWater, kSubVoxels);     // вода целиком
+        fill_cell(18, 6, 4, kMatFire, kSubVoxels);      // огонь целиком
+        fill_cell(24, 6, 4, kMatToxicGas, kSubVoxels);  // газ целиком
+        fill_cell(30, 6, 4, kMatAcid, 1);               // ОДИН атом кислоты
+        fill_cell(36, 6, 4, kMatAcid, kSubDim * kSubDim); // слой у пола: 1/8
+        (void)floor_awaken(w);
+        const std::uint32_t* harmF = medium_harm_data(w);
+        CHECK(harmF != nullptr);
+        if (harmF == nullptr) return;
+        CHECK(std::fabs(medium_harm_dose(harmF[macro_index(6, 6, 4)]) -
+                        material_damage_hps(kMatAcid)) < 1e-3f);
+        CHECK(medium_harm_channel(harmF[macro_index(6, 6, 4)]) ==
+              static_cast<std::uint8_t>(DamageChannel::Chemistry));
+        CHECK(harmF[macro_index(12, 6, 4)] == 0u);   // вода безвредна
+        CHECK(std::fabs(medium_harm_dose(harmF[macro_index(36, 6, 4)]) -
+                        material_damage_hps(kMatAcid) / 8.0f) < 1e-3f);
 
         Registry ecs;
         NpcPool pool;
@@ -5864,31 +5890,35 @@ static void test_wave3a_regressions() {
         CHECK(item_def(liqArmor).resist[static_cast<std::size_t>(
                   DamageChannel::Chemistry)] == 75);
 
-        const NpcId bareId = pool.spawn();
-        const NpcId armId = pool.spawn();
-        const NpcId wetId = pool.spawn();
-        const NpcId gasId = pool.spawn();
-        for (NpcId id : {bareId, armId, wetId, gasId}) {
+        auto body = [&](float x, float y, float z) {
+            const NpcId id = pool.spawn();
             pool.set_floor(id, 0);
-            pool.hp(id) = 100;
-            pool.max_hp(id) = 100;
-        }
-        const Entity bare = embody(ecs, pool, bareId, lid);
-        const Entity arm = embody(ecs, pool, armId, lid);
-        const Entity wet = embody(ecs, pool, wetId, lid);
-        const Entity gas = embody(ecs, pool, gasId, lid);
-        ecs.get<Transform>(bare).pos = vec3{12.6f, 12.6f, 8.3f};
-        ecs.get<Transform>(arm).pos = vec3{12.6f, 12.6f, 8.3f};
-        ecs.get<Transform>(wet).pos = vec3{24.6f, 12.6f, 8.3f};
-        ecs.get<Transform>(gas).pos = vec3{48.6f, 12.6f, 8.3f};
-
+            pool.hp(id) = 1000;
+            pool.max_hp(id) = 1000;
+            const Entity e = embody(ecs, pool, id, lid);
+            ecs.get<Transform>(e).pos = vec3{x, y, z};
+            return std::pair<NpcId, Entity>{id, e};
+        };
+        // Центр клетки (cx, cy, cz): (2c+1) м; габарит 0.4/0.9 — внутри клетки.
+        const auto [bareId, bare] = body(13.0f, 13.0f, 9.0f);
+        const auto [armId, arm] = body(13.0f, 13.0f, 9.0f);
+        const auto [wetId, wet] = body(25.0f, 13.0f, 9.0f);
+        const auto [gasId, gas] = body(49.0f, 13.0f, 9.0f);
+        const auto [gasArmId, gasArm] = body(49.0f, 13.0f, 9.0f);
+        const auto [atomId, atom] = body(61.0f, 13.0f, 9.0f);
+        const auto [ankleId, ankle] = body(73.0f, 13.0f, 9.0f);
+        // Ноги в кислотной клетке (z 8..10), голова — в чистой над ней.
+        const auto [feetId, feet] = body(13.0f, 13.0f, 10.4f);
+        (void)bare; (void)wet; (void)gas; (void)atom; (void)ankle; (void)feet;
         pool.inventory(armId).slots[0] = ItemSlot{liqArmor, 1};
         sync_armour(ecs, pool, arm);
+        pool.inventory(gasArmId).slots[0] = ItemSlot{liqArmor, 1};
+        sync_armour(ecs, pool, gasArm);
 
         const std::uint8_t borsh = static_cast<std::uint8_t>(MobKind::Borshchevik);
         const std::int16_t borshHp = static_cast<std::int16_t>(mob_def(MobKind::Borshchevik).hp);
         const Entity mob = ecs.create();
-        ecs.emplace<Transform>(mob, Transform{vec3{36.6f, 12.6f, 8.3f}, lid});
+        ecs.emplace<Transform>(mob, Transform{vec3{37.0f, 13.0f, 9.0f}, lid});
         ecs.emplace<AABB>(mob, AABB{vec3{0.4f, 0.4f, 0.9f}});
         ecs.emplace<MobRef>(mob, MobRef{borsh, 1, borshHp, borshHp});
 
@@ -5896,29 +5926,55 @@ static void test_wave3a_regressions() {
         // отдан живому наследнику (переиспользование). Урон материи трупа не
         // видит, иначе бил бы наследника на любом этаже (сведение 5aa7790a).
         // Обратная полярность: убрать Corpse из фильтра material_damage_step —
-        // hurtN станет 5, наследник потеряет 20.
+        // наследник потеряет HP.
         const NpcId heirId = pool.spawn();
         pool.set_floor(heirId, 0);
         pool.hp(heirId) = 100;
         pool.max_hp(heirId) = 100;
         const Entity corpse = ecs.create();
-        ecs.emplace<Transform>(corpse, Transform{vec3{12.6f, 12.6f, 8.3f}, lid});
+        ecs.emplace<Transform>(corpse, Transform{vec3{13.0f, 13.0f, 9.0f}, lid});
         ecs.emplace<AABB>(corpse, AABB{vec3{0.4f, 0.4f, 0.9f}});
         ecs.emplace<NpcRef>(corpse, NpcRef{heirId});
         ecs.emplace<Corpse>(corpse, Corpse{});
 
-        const std::uint32_t hurtN = material_damage_step(ecs, pool, st, lid, 1.0f);
-        CHECK(hurtN == 4u);
-        CHECK(pool.hp(heirId) == 100);
-        // Acid = 20 Chemistry HP/s -> bare loses 20, armor_liquidator (75%) loses 5.
-        CHECK(pool.hp(bareId) == 80);
-        CHECK(pool.hp(armId) == 95);
-        // Water = 0 DPS -> dry or submerged in water is harmless.
-        CHECK(pool.hp(wetId) == 100);
-        // ToxicGas = 8 Chemistry HP/s -> unarmoured loses 8.
-        CHECK(pool.hp(gasId) == 92);
-        // Fire triggers Borshchevik's Fire counterplay floor (ceil(62 * 0.44) = 28 > 24).
-        CHECK(ecs.get<MobRef>(mob).hp == static_cast<std::int16_t>(borshHp - 28));
+        // Секунда — борщевик (62 HP) жив только если минимум уязвимости взят
+        // РАЗ на контакт: на каждом импульсе (прежний закон) 4 × 28 = 112.
+        const int kTicks1s = static_cast<int>(kSimHz);
+        for (int t = 0; t < kTicks1s; ++t)
+            (void)material_damage_step(ecs, pool, st, lid, kSimDt);
+        const int borshLoss = borshHp - ecs.get<MobRef>(mob).hp;
+        CHECK(borshLoss >= 28);                        // минимум взят
+        CHECK(borshLoss <= 28 + 24 + 1);               // но один раз
+        CHECK(ecs.get<MobRef>(mob).hp > 0);
+        // Ещё три секунды — всего четыре.
+        for (int t = 0; t < 3 * kTicks1s; ++t)
+            (void)material_damage_step(ecs, pool, st, lid, kSimDt);
+        const auto loss = [&](NpcId id) { return 1000 - pool.hp(id); };
+        const float T = 4.0f;
+        const float acid = material_damage_hps(kMatAcid);
+        const float tox = material_damage_hps(kMatToxicGas);
+        // Голое тело в кислоте: доза × время, недобор — не больше импульса.
+        CHECK(loss(bareId) <= static_cast<int>(acid * T));
+        CHECK(loss(bareId) >= static_cast<int>(acid * (T - 0.26f)) - 1);
+        // Броня 75% — ровно четверть, а не «целочисленная» половина.
+        CHECK(loss(armId) <= static_cast<int>(acid * T * 0.25f));
+        CHECK(loss(armId) >= static_cast<int>(acid * (T - 0.26f) * 0.25f) - 1);
+        // Газ: 2 HP за импульс — тут целочисленный mitigate резал 75% до 50%.
+        CHECK(loss(gasId) >= static_cast<int>(tox * (T - 0.26f)) - 1);
+        CHECK(loss(gasArmId) <= static_cast<int>(tox * T * 0.25f));
+        CHECK(loss(gasArmId) >= static_cast<int>(tox * (T - 0.26f) * 0.25f) - 1);
+        CHECK(loss(wetId) == 0);                       // вода безвредна
+        CHECK(loss(atomId) == 0);   // ОДИН атом — 1/512 дозы: «субвоксель тела не читают»
+        // По щиколотку (слой 1/8): восьмая доля дозы.
+        CHECK(loss(ankleId) <= static_cast<int>(acid * T / 8.0f));
+        CHECK(loss(ankleId) >= static_cast<int>(acid * (T - 0.26f) / 8.0f) - 1);
+        CHECK(loss(feetId) == loss(bareId));           // ноги в клетке — та же доза
+        CHECK(pool.hp(heirId) == 100);                 // труп не бьёт наследника
+        std::fprintf(stderr,
+                     "[matter] 4 s: acid bare %d armour75 %d, gas bare %d "
+                     "armour75 %d, one atom %d, ankle %d, borshchevik 1 s %d\n",
+                     loss(bareId), loss(armId), loss(gasId), loss(gasArmId),
+                     loss(atomId), loss(ankleId), borshLoss);
     }
 }
 

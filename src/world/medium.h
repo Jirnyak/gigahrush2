@@ -40,6 +40,44 @@ inline constexpr const char* kMediumLevelField = "medium_level";
 // геймплея, параметры — для движения».
 inline constexpr const char* kMediumMobileField = "medium_mobile";
 
+// УРОН КЛЕТКИ — третий агрегат из того же разбора (владелец 2026-12-01: урон
+// от материи по канону S16.4 — «субвоксель среды тела не читают»). Доза полного
+// погружения материала (`dmg_hps` строки, HP/с) × его ДОЛЯ в клетке: лужа
+// кислоты в слой глубиной (64 атома из 512) жжёт стоящего по щиколотку 1/8
+// строки — столько же, сколько тела в ней (ноги — слой из семи). Канал —
+// доминирующий по вкладу; второй канал той же клетки молчит (нюанс: огонь над
+// кислотной лужей жжёт сильнейшим). Твёрдое опасное (провод) агрегатом не
+// видится — уровень тоже считается лишь у пустой маски.
+// Упаковка u32: (доза мHP/с << 8) | (канал + 1); 0 — безвредно (нулевое поле
+// новорождённого мира безвредно без засева).
+inline constexpr const char* kMediumHarmField = "medium_harm";
+inline constexpr int kMediumHarmChannels = 8; // сырые каналы строк материалов
+
+inline std::uint32_t medium_harm_pack(float doseHps, std::uint8_t ch) {
+    if (!(doseHps > 0.0f) || ch >= kMediumHarmChannels) return 0u;
+    float mhps = doseHps * 1000.0f + 0.5f;
+    if (mhps > 16777215.0f) mhps = 16777215.0f;
+    const std::uint32_t q = static_cast<std::uint32_t>(mhps);
+    return q == 0u ? 0u : (q << 8) | static_cast<std::uint32_t>(ch + 1u);
+}
+inline float medium_harm_dose(std::uint32_t h) {
+    return static_cast<float>(h >> 8) * 0.001f;
+}
+// kNoMatDamageChannel (0xFF), если клетка безвредна.
+inline std::uint8_t medium_harm_channel(std::uint32_t h) {
+    return (h & 0xFFu) == 0u ? kNoMatDamageChannel
+                             : static_cast<std::uint8_t>((h & 0xFFu) - 1u);
+}
+
+inline Field<std::uint32_t>& medium_harm_field(World& w) {
+    return w.fields().get_or_create<std::uint32_t>(kMediumHarmField);
+}
+inline const std::uint32_t* medium_harm_data(const World& w) {
+    const Field<std::uint32_t>* f =
+        w.fields().find<std::uint32_t>(kMediumHarmField);
+    return f ? f->data().data() : nullptr;
+}
+
 // Имя поля-засева газа у генераторов (перенос из УМЕРШЕГО sim/fluid.h —
 // чистка 2026-08-24: fluid-сим и поле воды вычищены, вода = материя).
 
@@ -80,11 +118,13 @@ struct MediumDigest {
     std::uint32_t liq = 0; // квантов жидкости (фаза — геймплейный предикат)
     std::uint32_t gas = 0; // квантов газа
     bool mobile = false;   // есть ли атом, который АВТОМАТ может двинуть
+    std::uint32_t harm = 0; // урон клетки, упаковка medium_harm_pack
 };
 
 // Страничная клетка: правда — атомы страницы.
 inline MediumDigest medium_digest_page(const CellType* page) {
     MediumDigest d;
+    float harm[kMediumHarmChannels] = {};
     for (int b = 0; b < kSubVoxels; ++b) {
         const CellType m = page[b];
         if (m == kCellAir) continue; // воздух подвижен, но не ИСТОЧНИК хода
@@ -92,7 +132,15 @@ inline MediumDigest medium_digest_page(const CellType* page) {
         if (ph == MatPhase::Liquid) ++d.liq;
         else if (ph == MatPhase::Gas) ++d.gas;
         if (material_is_medium(m)) d.mobile = true;
+        const std::uint8_t ch = material_damage_channel(m);
+        if (ch < kMediumHarmChannels) harm[ch] += material_damage_hps(m);
     }
+    int best = -1;
+    for (int c = 0; c < kMediumHarmChannels; ++c)
+        if (harm[c] > 0.0f && (best < 0 || harm[c] > harm[best])) best = c;
+    if (best >= 0)
+        d.harm = medium_harm_pack(harm[best] / static_cast<float>(kSubVoxels),
+                                  static_cast<std::uint8_t>(best));
     return d;
 }
 
@@ -108,6 +156,8 @@ inline MediumDigest medium_digest_uniform(CellType t, const SubMask& m) {
         const MatPhase ph = material_phase(t);
         if (ph == MatPhase::Liquid) d.liq = static_cast<std::uint32_t>(kSubVoxels);
         else if (ph == MatPhase::Gas) d.gas = static_cast<std::uint32_t>(kSubVoxels);
+        d.harm = medium_harm_pack(material_damage_hps(t),
+                                  material_damage_channel(t));
     }
     d.mobile = material_is_medium(t);
     return d;
@@ -135,6 +185,7 @@ inline void medium_recount(World& w, std::size_t ci, const CellType* page) {
     const MediumDigest d = medium_digest_page(page);
     medium_level_field(w).data()[ci] = d.liq | (d.gas << 16);
     medium_mobile_field(w).data()[ci] = d.mobile ? 1u : 0u;
+    medium_harm_field(w).data()[ci] = d.harm;
 }
 
 // ОЖИВЛЕНИЕ СРЕД как отдельный проход по всем клеткам здесь УМЕРЛО

@@ -21,6 +21,7 @@
 #include "game/prop_table.h"  // PropId/PropDef — метательный заряд = проп
 #include "game/deed.h"        // deed_publish — убийство = деяние (S19), факт в шину
 #include "sim/cell_bins.h"    // общий примитив клеточных бинов (§59.3)
+#include "world/medium.h"       // medium_harm — урон клетки, агрегат S16.4
 #include "sim/rigid.h"        // rigid_attach_sphere — граната = тело ядра
 #include "world/material_props.h" // kMatHardness — упругость/трение заряда
 #include "core/tick.h"        // kSimHz — фитиль мс → сим-тики
@@ -121,10 +122,15 @@ vec3 muzzle_point(const vec3& from, const vec3& unitDir, const vec3& sourcePos) 
 
 // Percentage mitigation, clamped. A negative resist is a vulnerability, which is
 // why this does not clamp the low end at zero.
-std::int16_t mitigate(std::int16_t raw, std::int8_t resistPct) {
+int clamp_resist(std::int8_t resistPct) {
     int r = resistPct;
     if (r > 95) r = 95;    // never fully immune; a 100% wall is unkillable content
     if (r < -100) r = -100;
+    return r;
+}
+
+std::int16_t mitigate(std::int16_t raw, std::int8_t resistPct) {
+    const int r = clamp_resist(resistPct);
     int out = raw - (raw * r) / 100;
     if (out < 0) out = 0;
     return static_cast<std::int16_t>(out);
@@ -157,10 +163,17 @@ bool entity_health(const Registry& reg, const NpcPool& pool, Entity e,
     return false;
 }
 
+float armour_keep(const Registry& reg, Entity target, DamageChannel ch) {
+    const Armour* a = reg.try_get<Armour>(target);
+    const std::size_t i = static_cast<std::size_t>(ch);
+    if (a == nullptr || i >= kDamageChannels) return 1.0f;
+    return static_cast<float>(100 - clamp_resist(a->resist[i])) * 0.01f;
+}
+
 DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                           std::int16_t raw, DamageChannel ch, Entity source,
                           const MacroGrid* grid, ParticleBurstQueue* particles,
-                          const GravityField* gravity) {
+                          const GravityField* gravity, std::uint8_t flags) {
     DamageResult out;
     if (!reg.valid(target) || raw <= 0) return out;
     if (reg.all_of<Dead>(target)) return out;  // already scheduled to die
@@ -170,14 +183,16 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
     std::int16_t dmg = raw;
 
     // Counterplay Vulnerability Floor (e.g. Fire vs Plant/Shark/Swarm monsters)
-    if (const MobRef* m = reg.try_get<MobRef>(target)) {
-        dmg = trait_counterplay_damage(m->kind, static_cast<std::uint8_t>(ch), dmg, m->maxHp);
-    }
+    if ((flags & kDmgNoFloor) == 0u)
+        if (const MobRef* m = reg.try_get<MobRef>(target)) {
+            dmg = trait_counterplay_damage(m->kind, static_cast<std::uint8_t>(ch), dmg, m->maxHp);
+        }
 
-    if (const Armour* a = reg.try_get<Armour>(target)) {
-        std::size_t i = static_cast<std::size_t>(ch);
-        if (i < kDamageChannels) dmg = mitigate(dmg, a->resist[i]);
-    }
+    if ((flags & kDmgPremitigated) == 0u)
+        if (const Armour* a = reg.try_get<Armour>(target)) {
+            std::size_t i = static_cast<std::size_t>(ch);
+            if (i < kDamageChannels) dmg = mitigate(dmg, a->resist[i]);
+        }
 
     // Defender behaviour incoming damage multiplier (e.g. WallBrace armour against walls)
     if (grid && reg.all_of<MobRef>(target)) {
@@ -2828,101 +2843,29 @@ void transfer_player_progression(Registry& reg, Entity from, Entity to) {
 
 namespace {
 
-inline int floor_div_sub(int s) {
-    return s >= 0 ? (s / kSubDim) : ((s - kSubDim + 1) / kSubDim);
-}
-
-// Максимальный урон материала (dmg_hps + dmg_channel) среди всех субвокселей,
-// пересекающих AABB [pos - half, pos + half] на слое w. Нестраничные мирные
-// клетки пропускаются за O(1) без внутреннего цикла по 512 атомам.
-void sample_body_matter_damage(const World& w,
-                               const SubField<CellType>* matField,
-                               const vec3& pos, const vec3& half,
-                               float& outDps, std::uint8_t& outCh) {
-    outDps = 0.0f;
+// Урон клеток, которых касается габарит тела (CANON S16.4: тело читает
+// АГРЕГАТ клетки, не субвоксели среды; владелец 2026-12-01). Габарит не шире
+// клетки (полугабарит ≤ 1 м при клетке 2 м), поэтому клеток по оси одна-две,
+// всего 1..8 чтений поля — O(1) на тело, без прохода по атомам. Берётся
+// сильнейшая доза: ноги в кислотной клетке, голова в чистой — жжёт.
+void body_cells_harm(const std::uint32_t* harm, const vec3& pos,
+                     const vec3& half, float& outDose, std::uint8_t& outCh) {
+    outDose = 0.0f;
     outCh = kNoMatDamageChannel;
-
-    constexpr float kEps = 1e-4f;
-    const float invSub = 1.0f / kVoxelSize;
-    const int sx0 = static_cast<int>(std::floor((pos.x - half.x + kEps) * invSub));
-    const int sy0 = static_cast<int>(std::floor((pos.y - half.y + kEps) * invSub));
-    const int sz0 = static_cast<int>(std::floor((pos.z - half.z + kEps) * invSub));
-    int sx1 = static_cast<int>(std::floor((pos.x + half.x - kEps) * invSub));
-    int sy1 = static_cast<int>(std::floor((pos.y + half.y - kEps) * invSub));
-    int sz1 = static_cast<int>(std::floor((pos.z + half.z - kEps) * invSub));
-    if (sx1 < sx0) sx1 = sx0;
-    if (sy1 < sy0) sy1 = sy0;
-    if (sz1 < sz0) sz1 = sz0;
-    if (sx1 - sx0 > 16) sx1 = sx0 + 16;
-    if (sy1 - sy0 > 16) sy1 = sy0 + 16;
-    if (sz1 - sz0 > 16) sz1 = sz0 + 16;
-
-    const int cx0 = floor_div_sub(sx0), cx1 = floor_div_sub(sx1);
-    const int cy0 = floor_div_sub(sy0), cy1 = floor_div_sub(sy1);
-    const int cz0 = floor_div_sub(sz0), cz1 = floor_div_sub(sz1);
-
-    const CellType* gridTypes = w.grid().types().data();
-    const SubMask* gridMasks = w.grid().masks().data();
-
-    for (int cz = cz0; cz <= cz1; ++cz) {
-        const int wz = wrap_macro(cz);
-        const int lz0 = (cz == cz0) ? (sz0 - cz * kSubDim) : 0;
-        const int lz1 = (cz == cz1) ? (sz1 - cz * kSubDim) : (kSubDim - 1);
-        for (int cy = cy0; cy <= cy1; ++cy) {
-            const int wy = wrap_macro(cy);
-            const int ly0 = (cy == cy0) ? (sy0 - cy * kSubDim) : 0;
-            const int ly1 = (cy == cy1) ? (sy1 - cy * kSubDim) : (kSubDim - 1);
-            for (int cx = cx0; cx <= cx1; ++cx) {
-                const int wx = wrap_macro(cx);
-                const std::size_t ci = macro_index(wx, wy, wz);
-                const int lx0 = (cx == cx0) ? (sx0 - cx * kSubDim) : 0;
-                const int lx1 = (cx == cx1) ? (sx1 - cx * kSubDim) : (kSubDim - 1);
-
-                if (!matField || !matField->paged(ci)) {
-                    const CellType base = gridTypes[ci];
-                    const float dps = material_damage_hps(base);
-                    if (!(dps > outDps)) continue;
-                    const SubMask& m = gridMasks[ci];
-                    bool touched = m.empty() && material_is_medium(base);
-                    if (!touched && !m.empty()) {
-                        for (int sz = lz0; sz <= lz1 && !touched; ++sz)
-                            for (int sy = ly0; sy <= ly1 && !touched; ++sy)
-                                for (int sx = lx0; sx <= lx1; ++sx)
-                                    if (m.test(sub_bit(sx, sy, sz))) {
-                                        touched = true;
-                                        break;
-                                    }
-                    }
-                    if (touched) {
-                        const std::uint8_t ch = material_damage_channel(base);
-                        if (ch < kDamageChannels) {
-                            outDps = dps;
-                            outCh = ch;
-                        }
-                    }
-                    continue;
-                }
-
-                const CellType* page = matField->page(ci);
-                for (int sz = lz0; sz <= lz1; ++sz) {
-                    for (int sy = ly0; sy <= ly1; ++sy) {
-                        for (int sx = lx0; sx <= lx1; ++sx) {
-                            const CellType mat = page[sub_bit(sx, sy, sz)];
-                            const float dps = material_damage_hps(mat);
-                            if (dps > outDps) {
-                                const std::uint8_t ch =
-                                    material_damage_channel(mat);
-                                if (ch < kDamageChannels) {
-                                    outDps = dps;
-                                    outCh = ch;
-                                }
-                            }
-                        }
-                    }
+    const int cx0 = cell_coord(pos.x - half.x), cx1 = cell_coord(pos.x + half.x);
+    const int cy0 = cell_coord(pos.y - half.y), cy1 = cell_coord(pos.y + half.y);
+    const int cz0 = cell_coord(pos.z - half.z), cz1 = cell_coord(pos.z + half.z);
+    for (int cz = cz0; cz <= cz1 && cz <= cz0 + 1; ++cz)
+        for (int cy = cy0; cy <= cy1 && cy <= cy0 + 1; ++cy)
+            for (int cx = cx0; cx <= cx1 && cx <= cx0 + 1; ++cx) {
+                const std::uint32_t h = harm[macro_index(
+                    wrap_macro(cx), wrap_macro(cy), wrap_macro(cz))];
+                const float dose = medium_harm_dose(h);
+                if (dose > outDose) {
+                    outDose = dose;
+                    outCh = medium_harm_channel(h);
                 }
             }
-        }
-    }
 }
 
 } // namespace
@@ -2933,12 +2876,13 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
     if (dt <= 0.0f || layer >= stack.size()) return 0;
 
     const World& w = stack.layer(layer);
-    const SubField<CellType>* matField =
-        w.subfields().find<CellType>(kSubMaterialName);
+    // Поле рождает подъём этажа и обратный шов ([world/medium.h]); нет поля —
+    // нет и материи, ни одна клетка не жжёт.
+    const std::uint32_t* harm = medium_harm_data(w);
 
     struct BodyHit {
         Entity e;
-        float dps;
+        float dose;
         std::uint8_t ch;
     };
     static thread_local std::vector<BodyHit> hits;
@@ -2946,34 +2890,42 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
     hits.clear();
     clearList.clear();
 
-    for (auto e : reg.view<const Transform>()) {
-        if (!reg.any_of<NpcRef, MobRef>(e)) continue;
+    // Только живые тела: view по двум видам, а не по всем Transform (пропов
+    // на этаже ~10 тыс.).
+    auto consider = [&](Entity e) {
         // Труп снимает Dead, но держит NpcRef: урон шёл бы в слот пула, который
         // переиспользование уже отдало живому наследнику (сведение 5aa7790a).
-        if (reg.any_of<Dead, GodMode, Corpse>(e)) continue;
+        if (reg.any_of<Dead, GodMode, Corpse>(e)) return;
         const Transform& tr = reg.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-
+        if (tr.layer != layer) return;
         const AABB* box = reg.try_get<AABB>(e);
         const vec3 half = box ? box->half : vec3{0.4f, 0.4f, 0.9f};
-        float dps = 0.0f;
+        float dose = 0.0f;
         std::uint8_t ch = kNoMatDamageChannel;
-        sample_body_matter_damage(w, matField, tr.pos, half, dps, ch);
-        if (dps > 0.0f && ch < kDamageChannels) {
-            hits.push_back(BodyHit{e, dps, ch});
-        } else if (reg.all_of<MatterExposure>(e)) {
+        if (harm != nullptr) body_cells_harm(harm, tr.pos, half, dose, ch);
+        if (dose > 0.0f && ch < kDamageChannels)
+            hits.push_back(BodyHit{e, dose, ch});
+        else if (reg.all_of<MatterExposure>(e))
             clearList.push_back(e);
-        }
-    }
+    };
+    for (auto e : reg.view<const NpcRef, const Transform>()) consider(e);
+    for (auto e : reg.view<const MobRef, const Transform>(entt::exclude<NpcRef>))
+        consider(e);
 
     for (Entity e : clearList) reg.remove<MatterExposure>(e);
 
+    // Импульс — не чаще раза в четверть секунды: удар целыми HP. Броня
+    // учитывается ДО округления, в дробном долге (владелец 2026-12-01): при
+    // целочисленном mitigate на импульсе в 2 HP резист 75% срезал половину, а
+    // резист ниже 50% — ничего. Минимум уязвимости моба (контр-игра) — раз на
+    // контакт, не на каждый импульс: иначе огонь бил борщевик вчетверо.
     constexpr float kPulseDt = 0.25f;
     std::uint32_t hurt = 0;
     for (const BodyHit& h : hits) {
         if (!reg.valid(h.e) || reg.all_of<Dead>(h.e)) continue;
         MatterExposure& exp = reg.get_or_emplace<MatterExposure>(h.e);
-        exp.debt += h.dps * dt;
+        const DamageChannel ch = static_cast<DamageChannel>(h.ch);
+        exp.debt += h.dose * dt * armour_keep(reg, h.e, ch);
         exp.elapsed += dt;
         if (exp.debt < 1.0f || (exp.elapsed < kPulseDt && dt < kPulseDt))
             continue;
@@ -2985,9 +2937,12 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
         const std::int16_t dmg = static_cast<std::int16_t>(whole);
         if (dmg <= 0) continue;
 
+        std::uint8_t flags = kDmgPremitigated;
+        if (exp.floored) flags |= kDmgNoFloor;
+        exp.floored = true;
         const DamageResult r = apply_damage(
-            reg, pool, h.e, dmg, static_cast<DamageChannel>(h.ch),
-            kWorldActor, &w.grid(), particles);
+            reg, pool, h.e, dmg, ch, kWorldActor, &w.grid(), particles,
+            &w.gravity(), flags);
         if (r.applied > 0) ++hurt;
     }
     return hurt;
