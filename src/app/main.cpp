@@ -8370,6 +8370,9 @@ int main(int argc, char** argv) {
                         // Скан CPU-канона по СУБВОКСЕЛЯМ относительно точки
                         // налива: кванты и дальность фронта по знаку смещения
                         // (тороидальная центрированная разность, 1024 суб/ось).
+                        // Считается материал СТЕНДА (GIGA_POUR_MAT), а не
+                        // вода: иначе налив кислоты или газа печатал нули.
+                        const CellType pourMat = consoleCtx.paintMat;
                         constexpr float kSubSize = kCellSize / 8.0f;
                         constexpr int kSubSpan = kMacroDim * 8;
                         const vec3 pp = reg.get<Transform>(player).pos;
@@ -8405,7 +8408,7 @@ int main(int argc, char** argv) {
                                         pf ? pf->page(ci) : nullptr;
                                     if (!pg) continue;
                                     for (int b = 0; b < kSubVoxels; ++b) {
-                                        if (pg[b] != kMatWater) continue;
+                                        if (pg[b] != pourMat) continue;
                                         const int sx = sdiff(
                                             cx * 8 + (b & 7), psx);
                                         const int sy = sdiff(
@@ -8440,7 +8443,7 @@ int main(int argc, char** argv) {
                                         pf ? pf->page(ci) : nullptr;
                                     if (!pg) continue;
                                     for (int b = 0; b < kSubVoxels; ++b)
-                                        if (pg[b] == kMatWater)
+                                        if (pg[b] == pourMat)
                                             ++zHist[dz + 5];
                                 }
                         int poolDz = 0;
@@ -8459,7 +8462,7 @@ int main(int argc, char** argv) {
                                     pf ? pf->page(ci) : nullptr;
                                 if (!pg) continue;
                                 for (int b = 0; b < kSubVoxels; ++b)
-                                    if (pg[b] == kMatWater)
+                                    if (pg[b] == pourMat)
                                         ++wq[dy + 8][dx + 8];
                             }
                         for (int dy = 8; dy >= -8; --dy) {
