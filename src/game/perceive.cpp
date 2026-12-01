@@ -17,11 +17,15 @@
 #include "game/noise.h"             // loudest_heard — поле шума
 #include "game/npc_pool.h"
 #include "game/wander.h"            // kAggroRadius — дефолт зрения монстра
-#include "game/witness.h"           // kWitnessSightM, kEyeLiftM — глаз и дальность
 #include "world/macro_grid.h"
 #include "world/types.h"
 
 namespace giga::game {
+
+// Глаз жителя и взгляд поведений — одна дальность (CANON S25.7: «вижу» у
+// одного тела — одно число). Литерал в perceive.h, источник — kGazeRange.
+static_assert(kWitnessSightM == kGazeRange,
+              "дальность глаза жителя (perceive.h) обязана равняться kGazeRange");
 
 // ЕДИНСТВЕННЫЙ ЧИТАТЕЛЬ ЗАСЛОНЕНИЯ В ВОСПРИЯТИИ. Довод за дверь — в заголовке.
 bool sight_blocked(const MacroGrid& grid, const vec3& eye, const vec3& at) {

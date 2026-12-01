@@ -22,9 +22,7 @@
 up src/game/combat.cpp faction_relations    # вражда снизу: mob_hostile_to — срез с Ш3 (маска врагов у записи)
 up src/game/hunt.cpp faction_relations      # mob_hostile_to — таблица kMobVsFaction → к таблицам
 up src/game/perceive.cpp faction_relations  # «враг ли» прямым чтением матрицы — срез с Ш3
-up src/game/perceive.cpp witness            # kWitnessSightM/kEyeLiftM — глаз тела в файле фракций → к телу
 up src/game/sight_probe.h faction_relations # kFeudRadius — радиус вражды, прибор
-up src/game/sight_probe.h witness           # глаз и дальность → к телу
 up src/game/wander.cpp faction_relations    # mob_hostile_to → к таблицам
 
 # --- навесы и пропы → тела, зоны (L4/L5 -> L6/L7) ---
@@ -53,10 +51,9 @@ up src/game/ranged_table.h equip            # Equipped в таблице стр�
 up src/game/macro_sim.cpp faction_relations # faction_affinity читает матрицу (спит) → эпик макросима
 up src/game/population.cpp floor_gen        # floor_ground_z — посев по плану этажа → эпик макросима
 
-# === cycle: МОДУЛИ В ЦИКЛЕ ВКЛЮЧЕНИЙ (42 из 98) ====================================
+# === cycle: МОДУЛИ В ЦИКЛЕ ВКЛЮЧЕНИЙ (перепись: 42 из 104) ====================================
 cycle ai
 cycle body_pose
-cycle chronicle
 cycle combat
 cycle container
 cycle embody
@@ -95,7 +92,6 @@ cycle settle
 cycle status
 cycle wander
 cycle weapon_table
-cycle witness
 
 # === faction: СОСТОЯНИЕ СТУПЕНИ ФРАКЦИЙ СНИЗУ (матрица отношений) ====================
 faction src/game/macro_sim.cpp 6   # faction_affinity по матрице — спит (socialFormRatePerYear = 0)

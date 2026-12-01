@@ -53,6 +53,7 @@
 #include "game/event_bus.h"
 #include "game/faction_relations.h"
 #include "game/npc_pool.h"
+#include "game/perceive.h"       // kWitnessSightM, kEyeLiftM — глаз тела
 #include "game/room.h"
 #include "game/verb_table.h"
 #include "world/level_stack.h"
@@ -63,17 +64,9 @@ class World;
 
 namespace giga::game {
 
-// Дальность зрения свидетеля, метры — та же, что у взгляда поведений
-// (kGazeRange 25 реф); СВОЯ копия запрещена, но kGazeRange живёт в .cpp
-// поведений — вынесен сюда числом с пином в witness.cpp.
-inline constexpr float kWitnessSightM = 25.0f;
-
-// Высота глаз над позицией тела для луча зрения, метры. Та же половина роста,
-// что у камеры (embody: камера в верхней части бокса) — точный глаз не нужен:
-// луч субвоксельный, полметра решают «из-за прилавка не видно». Поднят из
-// `witness.cpp` в заголовок 2026-11-09: глаз нужен ВТОРОМУ потребителю
-// (прибор зрения), а второй литерал был бы копией числа.
-inline constexpr float kEyeLiftM = 0.6f;
+// Глаз тела (`kWitnessSightM`, `kEyeLiftM`) — в [perceive.h]: дальность и
+// высота глаза есть свойство ТЕЛА, свидетель их только читает (срез 4 лестницы
+// S33, 2026-12-01; до того восприятие тел включало ступень фракций ради глаза).
 
 // Дверь факта деяния (`deed_publish`, `kDeedNotPerson`, кодек слова `c`) —
 // в [deed.h], класс шины: производители ступени тел зовут её, не зная ступени

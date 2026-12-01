@@ -68,7 +68,7 @@
 #include "game/look.h"         // Look/look_step — взгляд любого тела (S25.7)
 #include "game/noise.h"
 #include "game/perceive.h"     // ОДИН проход восприятия (S25.8)
-#include "game/witness.h"      // kWitnessSightM — дальность зрения жителя
+#include "game/perceive.h"      // kWitnessSightM — дальность зрения жителя
 
 static void test_noise_field_bounds() {
     NoiseField f;

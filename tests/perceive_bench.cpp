@@ -52,7 +52,7 @@
 #include "game/noise.h"
 #include "game/npc_pool.h"
 #include "game/perceive.h"
-#include "game/witness.h"           // kEyeLiftM
+#include "game/perceive.h"           // kEyeLiftM
 #include "world/gravity.h"
 #include "world/level_stack.h"
 #include "world/los.h"

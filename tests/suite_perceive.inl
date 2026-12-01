@@ -104,7 +104,7 @@
 #include "game/perceive.h"          // ПРЕДМЕТ
 #include "game/sight_probe.h"       // ПРИБОР — судится блоком 16
 #include "game/wander.h"            // kAggroRadius, kWanderPeriod
-#include "game/witness.h"           // kWitnessSightM, kEyeLiftM
+#include "game/perceive.h"           // kWitnessSightM, kEyeLiftM
 #include "game/zone_nav.h"
 #include "sim/camera.h"             // camera_forward — взгляд носителя камеры
 #include "world/gravity.h"

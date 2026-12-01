@@ -121,8 +121,10 @@ NPC/мобы, фракции (макропоп — отдельный разго
    равенство `kDeedNotPerson == kInvalidNpc - 1` сторожит `static_assert` у свидетеля.
    PASS `modules=105 up=25 cycle=42` — цикл не тронут: `witness` держат в нём
    `perceive`/`sight_probe` (п.4).
-4. Глаз тела (`kWitnessSightM`, `kEyeLiftM`) — к телу (`look.h`/`perceive`): −2 up
-   (`perceive`, `sight_probe` → `witness`).
+4. ~~Глаз тела — к телу~~ — СРЕЗАНО 2026-12-01: `kWitnessSightM`, `kEyeLiftM` в
+   `perceive.h` (заголовок без игровых включений — кольца нет). Комментарий обещал пин
+   «25 м = `kGazeRange`», которого не было, — поставлен `static_assert` в `perceive.cpp`.
+   PASS `up=23 cycle=40`: `witness` и `chronicle` вышли из цикла.
 5. `Charge`/`ChargeArmed` — свой заголовок навеса заряда (L5): −1 up
    (`prop_system → combat`, если иных причин нет), рвёт `prop_system ↔ combat`.
 6. `kMobVsFaction`/`mob_hostile_to` — в таблицы (класс T): −2..3 up (`hunt`, `wander`,

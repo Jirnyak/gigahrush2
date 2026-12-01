@@ -53,7 +53,7 @@
 #include "game/mob_table.h"         // kMobTable — поведение по киндy
 #include "game/noise.h"             // NoiseField, loudest_heard
 #include "game/wander.h"            // kAggroRadius — база сегодняшнего зрения
-#include "game/witness.h"           // kWitnessSightM, kEyeLiftM — глаз и дальность
+#include "game/perceive.h"          // kWitnessSightM, kEyeLiftM — глаз тела
 #include "sim/camera.h"             // camera_forward — взгляд носителя камеры
 #include "world/gravity.h"          // GravityFrame — плоскость ходьбы
 #include "world/level_stack.h"      // LayerId
