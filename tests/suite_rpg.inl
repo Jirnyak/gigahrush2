@@ -1220,6 +1220,95 @@ static void test_xp_one_door_of_deeds() {
 // Ведение исполняет заявку с темпом тела — скорость и замысел подъёма.
 // Мутации: «темп только у носителя камеры», «ведение без темпа», «сила не из
 // листа» — красные.
+// ПОХОДКА — ОДИН ЗАКОН ДЛЯ ЛЮБОГО ТЕЛА (владелец 2026-12-01: «игрок = NPC»; «бег
+// через Shift + расход ресурса, как в ГигаХруще 1»). Шаг и бег — две походки
+// одного дома ([game/guide.h]); прибавку бега сверх шага режет жажда
+// (`gait_speed`, доля `Climb::run` = запас воды); бег на опоре пьёт воду
+// (`kRunWaterPerSec`) у жителя и у носителя камеры одной ценой; шаг — бесплатен.
+static void test_gait_one_law_for_every_body() {
+    // Дверь походки: заявка не выше шага — как есть; бег — шаг + доля прибавки.
+    CHECK(gait_speed(kWalkSpeedMps, 0.0f) == kWalkSpeedMps);
+    CHECK(gait_speed(0.5f, 0.0f) == 0.5f);
+    CHECK(gait_speed(kRunSpeedMps, 1.0f) == kRunSpeedMps);
+    CHECK(std::fabs(gait_speed(kRunSpeedMps, 0.25f) -
+                    (kWalkSpeedMps + 0.25f * (kRunSpeedMps - kWalkSpeedMps))) < 1e-6f);
+    CHECK(gait_speed(kRunSpeedMps, 0.0f) == kWalkSpeedMps);  // без воды — шагом
+    CHECK(kFleeSpeed == kRunSpeedMps);                       // бегство — бег
+
+    NpcPool pool;
+    pool.init();
+    Registry reg;
+    seed_floor_population(pool, /*floor=*/0, /*n=*/4, /*seed=*/3u);
+    const NpcId ra = 0, rb = 1, rc = 2, rd = 3;
+    const Entity a = embody(reg, pool, ra, 0);           // житель, бежит, напоен
+    const Entity b = embody(reg, pool, rb, 0);           // житель, бежит, жаждет
+    const Entity c = embody(reg, pool, rc, 0);           // житель, идёт шагом
+    const Entity d = embody_as_player(reg, pool, rd, 0); // носитель камеры, бежит
+    CHECK(a != entt::null && b != entt::null && c != entt::null && d != entt::null);
+    if (a == entt::null || b == entt::null || c == entt::null || d == entt::null) return;
+    CHECK(reg.all_of<CameraTag>(d) && !reg.all_of<CameraTag>(a));
+    const NpcId ids[4] = {ra, rb, rc, rd};
+    const Entity es[4] = {a, b, c, d};
+    const float water0[4] = {kNeedMax, 0.25f * kNeedMax, kNeedMax, kNeedMax};
+    for (int i = 0; i < 4; ++i) {
+        Needs& n = pool.needs(ids[i]);
+        n.seeded = 1;
+        n.food = kNeedMax;
+        n.water = water0[i];
+        n.sleep = kNeedMax;
+        reg.get<RpgStats>(es[i]) = RpgStats{};   // ловкость 0 — темп 1
+        pool.inventory(ids[i]).clear();
+        reg.get<GravityAffected>(es[i]).grounded = true;
+    }
+
+    // Один период визитов: толпа — по разу, носитель камеры — каждый тик.
+    for (std::uint64_t t = 0; t < kEncumbrancePeriod; ++t)
+        (void)encumbrance_step(reg, pool, 0, kSimDt, t);
+    CHECK(reg.get<Climb>(a).run == 1.0f);
+    CHECK(std::fabs(reg.get<Climb>(b).run - 0.25f) < 1e-6f);
+    CHECK(reg.get<Climb>(a).pace == 1.0f && reg.get<Climb>(b).pace == 1.0f);
+
+    // Ведение: та же заявка бегства — напоенный бежит, жаждущий — шаг + четверть.
+    const std::uint64_t tick = 100;
+    CHECK(steer_claim(reg, a, tick, SteerRank::Flee, target_dir(vec3{1, 0, 0}, kFleeSpeed)));
+    CHECK(steer_claim(reg, b, tick, SteerRank::Flee, target_dir(vec3{1, 0, 0}, kFleeSpeed)));
+    (void)guide_step(reg, ZoneNav{}, 0, tick, nullptr, nullptr);
+    const float va = length(reg.get<Velocity>(a).v);
+    const float vb = length(reg.get<Velocity>(b).v);
+    CHECK(std::fabs(va - kRunSpeedMps) < 1e-4f);
+    // явной формулой, а не той же дверью: сверка двери с собой мутацию не видит
+    CHECK(std::fabs(vb - (kWalkSpeedMps + 0.25f * (kRunSpeedMps - kWalkSpeedMps))) < 1e-4f);
+
+    // Цена бега: на опоре, полным бегом — житель A и носитель камеры D; шагом — C.
+    for (int i = 0; i < 4; ++i) pool.needs(ids[i]).water = water0[i];
+    reg.get<Velocity>(a).v = vec3{kRunSpeedMps, 0, 0};
+    reg.get<Velocity>(c).v = vec3{kWalkSpeedMps, 0, 0};
+    reg.get<Velocity>(d).v = vec3{kRunSpeedMps, 0, 0};
+    reg.get<Velocity>(b).v = vec3{0, 0, 0};
+    std::uint32_t running = 0;
+    for (std::uint64_t t = 0; t < kEncumbrancePeriod; ++t)
+        running += encumbrance_step(reg, pool, 0, kSimDt, t).running;
+    const float want = kRunWaterPerSec * kSimDt * static_cast<float>(kEncumbrancePeriod);
+    const float lostA = kNeedMax - pool.needs(ra).water;
+    const float lostD = kNeedMax - pool.needs(rd).water;
+    const float lostC = kNeedMax - pool.needs(rc).water;
+    CHECK(std::fabs(lostA - want) < 1e-4f);
+    CHECK(std::fabs(lostD - want) < 1e-4f);         // одна цена: игрок = житель
+    CHECK(lostC == 0.0f);                           // шаг бесплатен
+    CHECK(pool.needs(rb).water == water0[1]);       // стоящий не платит
+    CHECK(running == 1u + static_cast<std::uint32_t>(kEncumbrancePeriod));
+
+    std::fprintf(stderr,
+                 "[походка] шаг %.2f / бег %.2f м/с; жажда 25%% — бег %.2f; "
+                 "за %llu тиков бега вода −%.4f у жителя и −%.4f у носителя "
+                 "камеры, шагом −%.4f\n",
+                 static_cast<double>(kWalkSpeedMps), static_cast<double>(kRunSpeedMps),
+                 static_cast<double>(vb),
+                 static_cast<unsigned long long>(kEncumbrancePeriod),
+                 static_cast<double>(lostA), static_cast<double>(lostD),
+                 static_cast<double>(lostC));
+}
+
 static void test_pace_one_door_for_every_body() {
     NpcPool pool;
     pool.init();
@@ -1463,6 +1552,7 @@ static void test_rpg_all() {
     test_rpg_sheet_rides_the_row_save();
     test_rpg_kill_awards_xp();
     test_xp_one_door_of_deeds();
+    test_gait_one_law_for_every_body();
     test_pace_one_door_for_every_body();
     test_rank_census_xp_plus_value();
     test_record_wealth_own_axis();

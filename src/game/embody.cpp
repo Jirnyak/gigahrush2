@@ -159,7 +159,10 @@ Entity embody_as_player(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     CameraTag cam;
     cam.eyeOffset = vec3{0.0f, 0.0f, body_eye_height(pool.height_mm(id))};
     reg.emplace<CameraTag>(e, cam);
-    reg.emplace<Controller>(e, Controller{7.0f, {0, 0, 0}, false});
+    // Скорость — шаг закона походки ([game/guide.h]); дальше её каждый тик
+    // переписывает оболочка той же дверью `gait_speed`, что ведёт жителя.
+    // (Прежние 7.0 — третий дом особой скорости игрока, снесён 2026-12-01.)
+    reg.emplace<Controller>(e, Controller{kWalkSpeedMps, {0, 0, 0}, false});
 
     // Лист игрока своего ролла больше не имеет: его положил `embody` из строки,
     // как любому телу (шаг 3 анкеты). Строка рождается с роллом `random_rpg`

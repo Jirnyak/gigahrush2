@@ -57,6 +57,9 @@ enum class Button : std::uint32_t {
     Door         = 1u << 12,
     Save         = 1u << 13,
     Load         = 1u << 14,
+    // Замысел бега, держимый (закон походки, владелец 2026-12-01). Бит —
+    // добавка в конец: раскладка провода не меняется, версия та же.
+    Run          = 1u << 15,
 };
 
 // Bit helpers, mirroring the AiFlag pattern in mob_table.h (RTTI-free, constexpr).

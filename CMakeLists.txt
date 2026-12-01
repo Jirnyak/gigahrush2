@@ -3034,7 +3034,11 @@ if(GIGA_BUILD_TESTS)
         # 252020 -> 252029 (+9, 2026-12-01, verbs-xp О4 — богатство записи):
         #   test_record_wealth_own_axis +9. Мутации «бюджет = среднее профиля»
         #   (1), «богатство = уровню» (3) — красные.
-        PASS_REGULAR_EXPRESSION "game_test: 252029 checks, 0 failures")
+        # 252029 -> 252049 (+20, 2026-12-01, закон походки — игрок = NPC):
+        #   test_gait_one_law_for_every_body +20 (шаг/бег, доля бега = вода,
+        #   цена бега одна у жителя и носителя камеры). Мутации «дверь не режет
+        #   жаждой» (3) и «носитель камеры бегает даром» (2) — красные.
+        PASS_REGULAR_EXPRESSION "game_test: 252049 checks, 0 failures")
 
     # Opaque-box E2E scenario suite (форк ce066615, переавторено под наши
     # сигнатуры).

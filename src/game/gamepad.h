@@ -15,6 +15,7 @@
 
 #include "core/math.h"
 #include "ecs/components.h"
+#include "game/guide.h"       // kRunSpeedMps — опора взгляда (закон походки)
 #include "world/types.h"
 
 namespace giga::game {
@@ -36,14 +37,13 @@ inline constexpr float kStickDeadzone = 0.15f;
 // туда: рука замахивается там же, где палец чувствует упор, а не раньше.
 inline constexpr float kTriggerThreshold = 0.25f;
 
-// Опорная скорость ходьбы, м/с — дефолт `Controller` ([ecs/components.h]).
-// Берётся ДЕФОЛТ, а не живое поле тела: перегруз и жажда скорость режут
-// ([encumbrance.h], [needs.h]), но взгляд от этого замедляться не обязан —
-// голова не несёт рюкзак.
-inline constexpr float kRefWalkSpeed = 6.0f;
-static_assert(kRefWalkSpeed == Controller{}.moveSpeed,
-              "опора съехала: kRefWalkSpeed обязан совпадать с дефолтом "
-              "Controller::moveSpeed — вывод kGamepadLookSpeed стоит на нём");
+// Опорная скорость тела, м/с — БЕГ закона походки ([game/guide.h]
+// `kRunSpeedMps`): верхняя скорость человека, а не живое поле тела — перегруз и
+// жажда скорость режут ([encumbrance.h], [needs.h]), но взгляд от этого
+// замедляться не обязан — голова не несёт рюкзак. До 2026-12-01 опорой было
+// умолчание `Controller::moveSpeed` ядра (6.0) — второй дом особой скорости
+// игрока; число осталось тем же, сменился дом.
+inline constexpr float kRefWalkSpeed = kRunSpeedMps;
 
 // Угловая скорость взгляда на упоре стика, рад/с.
 //

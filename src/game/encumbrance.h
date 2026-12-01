@@ -56,6 +56,8 @@
 #include "game/npc_pool.h"
 #include "world/level_stack.h"
 
+namespace giga { struct GravityField; }
+
 namespace giga::game {
 
 // Stagger period, in ticks. A power of two so the phase is a mask, and small
@@ -71,6 +73,13 @@ inline constexpr float kEncumbranceMinScale = 0.35f;
 // baseline `kSleepDrainPerSec`. Scales linearly with the overload fraction, so
 // 1.5x capacity costs half of it. DATA, retune freely.
 inline constexpr float kOverloadSleepDrainPerSec = 0.10f;
+
+// ЦЕНА БЕГА — ВОДА (владелец 2026-12-01: «как в ГигаХруще 1»). Полный бег пьёт
+// 0.24 запаса воды в секунду — число ГигаХруща 1 (`PLAYER_SPRINT_WATER_RATE` в
+// src/main.ts, шкала нужд там та же, 0..100), сверх базового `kWaterDrainPerSec`.
+// Списывает `encumbrance_step` тем же визитом, что усталость перегруза, у ЛЮБОГО
+// тела со строкой нужд. ДАТА, крутится свободно.
+inline constexpr float kRunWaterPerSec = 0.24f;
 
 // How much louder a full load is. The footstep radius is multiplied by
 // 1 + kNoiseLoadGain * (carried / capacity), so an empty body is unchanged and a
@@ -135,6 +144,19 @@ EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t capacityG
 float body_pace(const Needs& needs, const EncumbranceEffect& load,
                 const RpgStats& sheet);
 
+// ДОЛЯ БЕГА тела — `Climb::run`, которую читает дверь походки `gait_speed`
+// ([game/guide.h]): запас воды строки, 0..1. Незасеянная строка (часы нужд не
+// пошли) — 1: жажды у неё нет, как нет и голода в `body_pace`.
+float body_run_share(const Needs& needs);
+
+// НАГРУЗКА БЕГА — доля полного бега, которую тело реально бежит: скорость тела
+// на опоре, приведённая темпом к норме, от шага (0) до бега (1). Меряется по
+// ФИЗИКЕ, а не по замыслу — как шаги: замысел `Climb::drive` физика гасит в
+// последнем подшаге, а бегущий на месте (упёрся) воду не тратит, как и в
+// ГигаХруще 1, где цена шла только за сдвиг. Нюанс назван: тело, которое на
+// опоре несёт отброс быстрее шага, тоже платит.
+float run_load(float speed, float pace);
+
 // Перепись темпа живых тел слоя — прибор строки `[темп]` (раз в 10 с сима,
 // рядом с `[rpg]`): сколько тел идёт медленнее нормы (нужды, ноша) и быстрее
 // (ловкость), самый медленный и средний темп.
@@ -144,6 +166,8 @@ struct PaceCensus {
     std::uint32_t faster = 0;   // темп > 1
     float slowest = 1.0f;
     float mean = 1.0f;
+    std::uint32_t halfRun = 0;  // доля бега < 0.5 — жажда режет бег больше чем вдвое
+    float runMean = 1.0f;       // средняя доля бега (запас воды) живых тел
 };
 PaceCensus pace_census(const Registry& reg, LayerId layer);
 
@@ -152,6 +176,7 @@ PaceCensus pace_census(const Registry& reg, LayerId layer);
 struct EncumbranceTick {
     std::uint32_t visited = 0;    // bodies whose turn it was this tick
     std::uint32_t overloaded = 0; // of those, over their own capacity
+    std::uint32_t running = 0;    // of those, paid water for running this visit
     std::uint32_t carriedG = 0;   // the camera holder's load
     std::uint32_t capacityG = 0;  // ... and its budget, from its own Strength
     EncumbranceEffect playerEffect;
@@ -174,9 +199,15 @@ struct NoiseField;
 // half. The camera holder never publishes here; the player's own noise is the
 // input bridge's business.
 //
+// With a non-null `gravity`, the run cost reads the TANGENTIAL speed — the part
+// of the velocity across the pull at the body ([world/gravity.h] `at`, isotropy
+// law): a body stepping up a stair or landing is not running. Null — the full
+// speed (headless stands without a world frame).
+//
 // Runs anywhere in the tick before movement is resolved. No allocation.
 EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
                                  float dt, std::uint64_t tick,
-                                 NoiseField* noiseField = nullptr);
+                                 NoiseField* noiseField = nullptr,
+                                 const GravityField* gravity = nullptr);
 
 } // namespace giga::game

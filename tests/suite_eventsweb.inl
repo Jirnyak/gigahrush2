@@ -193,7 +193,9 @@ static void test_eventsweb_all() {
         pool.max_hp(pid) = 30000;
         Entity player = embody_as_player(reg, pool, pid, layer);
         const vec3 ppos = reg.get<Transform>(player).pos;
-        const float base = reg.get<Controller>(player).moveSpeed;
+        // Верхняя скорость человека — бег закона походки (владелец
+        // 2026-12-01), а не живой `moveSpeed`, который зависит от Shift.
+        const float base = kRunSpeedMps;
         const float cap = base * kWebSlowScale;
 
         // 10 m: inside the 23 m shot range and outside the 6.8 m dead zone.
@@ -295,7 +297,9 @@ static void test_eventsweb_all() {
         pool.max_hp(pid) = 30000;
         Entity player = embody_as_player(reg, pool, pid, layer);
         const vec3 ppos = reg.get<Transform>(player).pos;
-        const float base = reg.get<Controller>(player).moveSpeed;
+        // Верхняя скорость человека — бег закона походки (владелец
+        // 2026-12-01), а не живой `moveSpeed`, который зависит от Shift.
+        const float base = kRunSpeedMps;
 
         // An Eye: ranged, Bullet, 12 m is inside its band — the same geometry
         // test_ranged_windup_and_deadzone already proves connects.
@@ -333,7 +337,9 @@ static void test_eventsweb_all() {
         pool.hp(pid) = 100;
         pool.max_hp(pid) = 100;
         Entity me = embody_as_player(reg, pool, pid, layer);
-        const float base = reg.get<Controller>(me).moveSpeed;
+        // Верхняя скорость человека — бег закона походки (владелец
+        // 2026-12-01), а не живой `moveSpeed`, который зависит от Shift.
+        const float base = kRunSpeedMps;
 
         // Not a slow.
         CHECK(!apply_slow(reg, me, 1.0f, kWebSlowMs));

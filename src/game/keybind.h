@@ -30,7 +30,7 @@ inline constexpr std::uint16_t kA = 4, kB = 5, kC = 6, kD = 7, kE = 8, kF = 9,
     kRightBracket = 48, kGrave = 53, kF1 = 58, kF5 = 62, kF9 = 66,
     // Digit row (SDL_SCANCODE_1/2/3). ATTR1 spends unspent points on STR/AGI/INT.
     k1 = 30, k2 = 31, k3 = 32,
-    kLCtrl = 224;
+    kLCtrl = 224, kLShift = 225;
 } // namespace scan
 
 // One past the highest valid scancode (SDL_SCANCODE_COUNT). Rebinds beyond it
@@ -103,6 +103,7 @@ struct MoveBinds {
     std::uint16_t down = scan::kQ;      // fly descend
     std::uint16_t downAlt = scan::kLCtrl;
     std::uint16_t jump = scan::kSpace;
+    std::uint16_t run = scan::kLShift;  // бег — держать (закон походки)
 };
 
 // Register the universal default set: every action the app dispatches plus the

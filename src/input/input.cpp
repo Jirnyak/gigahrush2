@@ -198,6 +198,8 @@ game::PlayerCommand InputState::build_command(Registry& reg, Entity avatar,
         // fly guard, so sending the bit unconditionally is safe and keeps the client
         // dumb — it proposes, the server disposes.
         if (jumpEdge_) cmd.buttons |= game::bit(game::Button::Jump);
+        // Бег — держимый замысел, не фронт: бит стоит, пока клавиша нажата.
+        if (ks[binds_.run]) cmd.buttons |= game::bit(game::Button::Run);
     }
 
     return cmd;

@@ -279,7 +279,7 @@
 #include "game/embody.h"       // NpcRef — тождество жителя: третья ветка decider_of
 #include "game/mob_spawn.h"    // MobRef — вторая половина ответа decider_of
 #include "game/faction.h"
-#include "game/guide.h"      // kWalkSpeedMps/kPanicPace — ОДИН дом скорости ходьбы      // Faction / kFactionCount — the trait table's index
+#include "game/guide.h"      // kWalkSpeedMps/kRunSpeedMps — ОДИН дом скорости походки      // Faction / kFactionCount — the trait table's index
 #include "game/npc_pool.h"     // NpcPool, NpcId, Needs (the pool row this reads)
 #include "game/zone_nav.h"     // ZoneNav — наряд ходит по зонам (§88/F.2)
 #include "world/level_stack.h" // LayerId
@@ -909,17 +909,17 @@ inline constexpr float kStickPerSec = 0.18f;     // growth per second held
 // jitter, so cadence phase is uncorrelated with the score nudges.
 inline constexpr const char* kRethinkChannel = "utility_rethink";
 
-// Шаг паники — ВЫВЕДЕН, а не назначен (2026-11-09): дом скорости ходьбы один
-// (`kWalkSpeedMps@game/guide.h`), паника есть МНОЖИТЕЛЬ от него
-// (`kPanicPace`). Прежде здесь стоял литерал `1.35f * 1.6f`, и комментарий
-// сам признавался, что число «matched to wander.cpp's kNpcWalkSpeed» — то
-// есть ОДНО число жило в четырёх файлах, и три копии объясняли, почему они
-// равны четвёртой.
-inline constexpr float kFleeSpeed = kWalkSpeedMps * kPanicPace;
+// БЕГСТВО — БЕГ (владелец 2026-12-01, закон походки [game/guide.h]): дом
+// скорости один, бег — вторая походка любого тела, а не множитель паники.
+// Прибавку сверх шага режет жажда (`gait_speed`), воду тратит бег
+// (`encumbrance_step`) — одна цена для жителя и носителя камеры. Прежде здесь
+// стоял `kWalkSpeedMps * kPanicPace` (2.16 м/с), а до 2026-11-09 — литерал
+// `1.35f * 1.6f`, живший в четырёх файлах.
+inline constexpr float kFleeSpeed = kRunSpeedMps;
 
 // Шаг дела и наряда — ТОТ ЖЕ шаг ходьбы, и теперь это ТОЖДЕСТВО, а не
 // совпадение литералов: тело, перешедшее с прогулки на дело, меняет
-// НАПРАВЛЕНИЕ, а не походку, и множитель паники читается как паника ровно
+// НАПРАВЛЕНИЕ, а не походку, и бег бегства читается как бегство ровно
 // потому, что обычный шаг обычен.
 inline constexpr float kErrandSpeed = kWalkSpeedMps;
 

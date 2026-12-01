@@ -43,6 +43,9 @@ void apply_player_command(Registry& reg, Entity avatar, const PlayerCommand& cmd
 
     // Movement intent, camera-local, verbatim from the command.
     ctl->wishDir = cmd.wishDir;
+    // Замысел походки — бег, пока бит держится; скорость из него считает закон
+    // походки игрового слоя, тот же, что у жителя ([game/guide.h]).
+    ctl->run = has_button(cmd.buttons, Button::Run);
 
     // Замысел подъёма (CANON S30) ставит не ввод, а писатель скорости —
     // `controller_step`: отдельной клавиши нет сознательно (владелец

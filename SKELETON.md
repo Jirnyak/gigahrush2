@@ -412,7 +412,7 @@ GPU-мира в этом файле нет.
 | один шаг на игрока и на монстров | `projectile_step@src/game/combat.h` | **ПРАВДА** — «игрок не особенный» (CANON S7) |
 | пуля останавливается СУБВОКСЕЛЕМ, не клеткой | `sub_march@src/world/los.h` | **ПРАВДА** — улика S2 «стрельба сквозь свою дыру §1.1» закрыта |
 | граната — единственный снаряд, который не кончается на контакте; отскок выведен из того, что обязан дать: 0.38 нормальной / 0.72 тангенциальной | `kGrenadeRestitution@src/game/combat.h`, `kGrenadeFriction@src/game/combat.h`, `kGrenadeRestSpeed@src/game/combat.h`; рождение — `spawn_grenade@src/game/combat.h` | **ПРАВДА** — образец выведенной константы (CANON S11) |
-| граната скачет по КЛЕТОЧНЫМ граням, в отличие от пули | **РАСХОЖДЕНИЕ ПРОЗЫ, пойманное прибором `doc_refs` 2026-10-01.** Комментарии `src/game/combat.h:905 «// (grenade_advance, макроклеточный — улика S2 «отскок от прокарванной дыры»)»` и `src/world/los.h:20 «// по-прежнему скачет по клеточным граням ([combat.cpp] grenade_advance).»` оба ссылаются на `grenade_advance`, которого в дереве НЕТ: мера `grep -rn 'grenade_advance' src/` даёт три попадания, и все три — КОММЕНТАРИИ. Чем макроклеточный отскок делается сегодня, не замерено | **РАСХОЖДЕНИЕ** — наряда нет |
+| граната скачет по КЛЕТОЧНЫМ граням, в отличие от пули | **РАСХОЖДЕНИЕ ПРОЗЫ, пойманное прибором `doc_refs` 2026-10-01.** Комментарии `src/game/combat.h:907 «// (grenade_advance, макроклеточный — улика S2 «отскок от прокарванной дыры»)»` и `src/world/los.h:20 «// по-прежнему скачет по клеточным граням ([combat.cpp] grenade_advance).»` оба ссылаются на `grenade_advance`, которого в дереве НЕТ: мера `grep -rn 'grenade_advance' src/` даёт три попадания, и все три — КОММЕНТАРИИ. Чем макроклеточный отскок делается сегодня, не замерено | **РАСХОЖДЕНИЕ** — наряда нет |
 | рикошет | ◻ **ПЕРЕПИСЬ НЕ СНЯТА** — владелец называет его существующим; адрес не проверен |
 
 ## IV.2 — СВЕТ
@@ -754,7 +754,7 @@ grep -rn 'supply_prop_at' src/ | grep -v room_supply  → 3   (prop_system.cpp �
 | единственный писатель | `guide_step@src/game/guide.h`, в кадре после `wander_step@src/game/wander.h` и перед `slow_step` — слот `kProfGuide@src/app/main.cpp` | **ПРАВДА** |
 | вид цели — три, и только три | `TargetKind@src/game/guide.h`: `Hold`/`Zone`/`Dir` (+ `None` = заявки нет) | **ПРАВДА** (довод о четырёх видах S13.3 — в CANON S25.3) |
 | заявка — компонента на ОДИН тик | `Steer@src/game/guide.h`, 28 Б, пин `GIGA_ROW_BYTES`; тик полем, сбросного прохода нет | **ПРАВДА** |
-| дом скорости ходьбы | `kWalkSpeedMps@src/game/guide.h` = 1.35 м/с, паника — МНОЖИТЕЛЬ `kPanicPace@src/game/guide.h`; заявители читают их (`src/game/wander.cpp:568 «        float speed = kWalkSpeedMps;»`) | **ЧАСТИЧНО, и это надо назвать точно.** Дом объявлен, но литерал 1.35 в дереве остался ещё ЧЕТЫРЕ раза: `kFleeSpeed@src/game/ai.h`, `kErrandSpeed@src/game/ai.h`, `kFeudWalkSpeed@src/game/faction_relations.cpp`, `kWanderLegMetres@src/game/wander.h` (и производное `kPatrolLegMetres@src/game/patrol.h`). Первые два прибиты к дому гейтом (`tests/suite_utilai.inl:549 «        CHECK(kFleeSpeed == kWalkSpeedMps * kPanicPace);»`), остальные НЕ прибиты ничем. Шапка `guide_step@src/game/guide.h` называет дом «единственным объявлением в дереве» — это преждевременно |
+| дом скорости походки | шаг `kWalkSpeedMps@src/game/guide.h` = 1.35 м/с и бег `kRunSpeedMps@src/game/guide.h` = 6.0 м/с; одна дверь `gait_speed@src/game/guide.h` (прибавка бега × доля воды `Climb::run`) у обоих писателей ходьбы — ведения `guide_step@src/game/guide.h` и оболочки носителя камеры; заявители: шаг (`src/game/wander.cpp:568 «        float speed = kWalkSpeedMps;»`), бег — `kFleeSpeed@src/game/ai.h`, `kFeudSpeed@src/game/faction_relations.cpp`; цена бега — вода `kRunWaterPerSec@src/game/encumbrance.h` по касательной скорости тела на опоре | **ПРАВДА с 2026-12-01** (закон походки, владелец: «игрок = NPC»): три дома особой скорости игрока снесены (`kPlayerWalkSpeed` 6.0 в оболочке, умолчание `Controller::moveSpeed` 6.0 в ядре, `Controller{7.0f}` при вселении); бегство прибито к бегу гейтом (`tests/suite_utilai.inl:548 «        CHECK(kFleeSpeed == kRunSpeedMps);»`), закон — судом `test_gait_one_law_for_every_body@tests/suite_rpg.inl`. **РАСХОЖДЕНИЕ** остаётся одно: `kWanderLegMetres@src/game/wander.h` — литерал `1.35f`, а не дом |
 
 ### ЗАЯВИТЕЛИ И ИХ РАНГИ — ПО АДРЕСУ ЗАЯВКИ, А НЕ ПО ПОРЯДКУ ВЫЗОВОВ
 
@@ -769,7 +769,7 @@ Patrol < Flee`, сильнее — больше, ноль есть «заявк�
 | `Chase` | погоня: восприятие (зрение) и погоня моба за жертвой — ОДНОЙ дверью пеленга `steer_pursue@src/game/guide.h` (CANON S30 п.5: жертва в другой зоне — нав в её зону) | `Zone` / `Dir` / `Hold` ближе меры хода | `src/game/perceive.cpp:273 «                    steer_claim(reg, e, tick, SteerRank::Chase, chase))»` и `src/game/wander.cpp:430 «                        steer_claim(reg, e, tick, SteerRank::Chase, chase);»` |
 | `Noise` | слух (восприятие) — та же дверь пеленга, к точке | `Zone` / `Dir` / `Hold` | `src/game/perceive.cpp:317 «            steer_claim(reg, e, tick, SteerRank::Noise, heard))»` |
 | `Walk` | прогулка + заморозка взглядом | `Zone` / `Hold` | `src/game/wander.cpp:582 «                    target_zone(wt.zone, speed));»` и `src/game/wander.cpp:452 «            steer_claim(reg, e, tick, SteerRank::Walk, target_hold());»` |
-| `Feud` | вражда (с 2026-11-30 — заявитель, скорости не пишет; стоит в кадре ДО писателя): стоять у выстрела и в замахе, к врагу — дверью пеленга `steer_pursue@src/game/guide.h` | `Hold` / `Zone` / `Dir` | `src/game/faction_relations.cpp:317 «            // Стоит и бьёт: владеемый ноль заявкой.»` и `src/game/faction_relations.cpp:328 «                steer_claim(reg, e, tick, SteerRank::Feud, walk);»` |
+| `Feud` | вражда (с 2026-11-30 — заявитель, скорости не пишет; стоит в кадре ДО писателя): стоять у выстрела и в замахе, к врагу — дверью пеленга `steer_pursue@src/game/guide.h` | `Hold` / `Zone` / `Dir` | `src/game/faction_relations.cpp:316 «            // Стоит и бьёт: владеемый ноль заявкой.»` и `src/game/faction_relations.cpp:327 «                steer_claim(reg, e, tick, SteerRank::Feud, walk);»` |
 
 «Кто-то сильнее уже заявил» — один вопрос, `steer_claimed_by_stronger@src/game/guide.h`,
 и он стоит ДО всей работы заявителя, а не перед записью скорости: у вражды и
@@ -825,7 +825,7 @@ CANON S25.6) и вражда. Слух переехал в восприятие 
 угрозу (`IntentFlee` — единственный интент, который заявляет `Flee`).
 
 **Названное следствие:** идущее по делу тело не драчливо — вражда уступает
-рангу `Errand` (`src/game/faction_relations.cpp:257 «        if (steer_claimed_by_stronger(reg, e, SteerRank::Feud, tick)) continue;»`),
+рангу `Errand` (`src/game/faction_relations.cpp:256 «        if (steer_claimed_by_stronger(reg, e, SteerRank::Feud, tick)) continue;»`),
 и теперь это свойство выражено сравнением, а не порядком вызовов.
 
 **Чего это НЕ закрыло:** интент и место решаются двумя разными функциями над

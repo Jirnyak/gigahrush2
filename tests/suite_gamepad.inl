@@ -129,13 +129,13 @@ static void test_gamepad_look_is_a_rate_and_matches_the_mouse_sign() {
 }
 
 static void test_gamepad_look_speed_is_derived_not_assigned() {
-    // ПИН ВЫВОДА, а не числа: ω = v / r, где v — дефолтная скорость ходьбы
-    // ([ecs/components.h] Controller::moveSpeed), r — клетка ([world/types.h]
+    // ПИН ВЫВОДА, а не числа: ω = v / r, где v — бег закона походки
+    // ([game/guide.h] kRunSpeedMps), r — клетка ([world/types.h]
     // kCellSize). Если кто-то впишет сюда «красивое» число руками, эта строка
     // покраснеет; если поедет скорость ходьбы или размер клетки — поедет и
     // взгляд, сам, и строка останется зелёной. Ровно этого требует закон S11.
     CHECK(std::fabs(kGamepadLookSpeed * kCellSize - kRefWalkSpeed) < 1e-6f);
-    CHECK(std::fabs(kRefWalkSpeed - giga::Controller{}.moveSpeed) < 1e-6f);
+    CHECK(std::fabs(kRefWalkSpeed - kRunSpeedMps) < 1e-6f);
     // Здравый диапазон: медленнее полуоборота в секунду взгляд не годится для
     // боя, быстрее двух оборотов — для прицеливания.
     CHECK(kGamepadLookSpeed > 1.5f && kGamepadLookSpeed < 12.6f);

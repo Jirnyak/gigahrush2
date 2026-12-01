@@ -172,6 +172,10 @@ bool keybind_register_defaults(KeybindTable& t) {
 
     ok &= t.add({"fly_descend_alt", "", scan::kLCtrl, 0});
     ok &= t.add({"jump", "", scan::kSpace, 0});
+    // БЕГ — держать Shift (владелец 2026-12-01: «бег через Shift + расход ресурса,
+    // как в ГигаХруще 1»). Ввод даёт только замысел; скорость и цену водой
+    // считает тот же закон походки, что у жителя ([game/guide.h] `gait_speed`).
+    ok &= t.add({"run", "", scan::kLShift, 0});
     return ok;
 }
 
@@ -186,6 +190,7 @@ MoveBinds keybind_move_binds(const KeybindTable& t) {
         {"move_left", &MoveBinds::left},     {"move_right", &MoveBinds::right},
         {"fly_ascend", &MoveBinds::up},      {"fly_descend", &MoveBinds::down},
         {"fly_descend_alt", &MoveBinds::downAlt}, {"jump", &MoveBinds::jump},
+        {"run", &MoveBinds::run},
     };
     for (const Row& r : kRows)
         if (const KeyBind* b = t.find(r.action)) m.*(r.slot) = b->scancode;

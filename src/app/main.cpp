@@ -1133,12 +1133,9 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
     }
 }
 
-// The player's unencumbered walk speed. Named here because the survival clock now
-// scales it every tick, so the base value has to live somewhere that is not the
-// Controller it overwrites — otherwise the first exhausted tick would halve the
-// speed and the second would halve the already-halved value, decaying to zero.
-// Matches Controller::moveSpeed's own default ([components.h]).
-constexpr float kPlayerWalkSpeed = 6.0f;       // fog.w, scales the hemispheric term
+// (`kPlayerWalkSpeed` — особая скорость носителя камеры 6.0 — СНЕСЕНА 2026-12-01,
+// владелец: «игрок = NPC». База каждого тела — закон походки [game/guide.h]:
+// шаг или бег по замыслу, `gait_speed` × темп × статус, тот же, что у жителя.)
 
 
 
@@ -2138,7 +2135,7 @@ Entity possess_a_survivor(Registry& reg, game::NpcPool& pool, LayerId layer) {
     cam.eyeOffset =
         vec3{0.0f, 0.0f, game::body_eye_height(pool.height_mm(chosenId))};
     reg.emplace<CameraTag>(chosen, cam);
-    reg.emplace<Controller>(chosen, Controller{7.0f, {0, 0, 0}, false});
+    reg.emplace<Controller>(chosen, Controller{game::kWalkSpeedMps, {0, 0, 0}, false});
     pool.set_player(chosenId, true);
     clear_inherited_mind(reg, chosen);
     std::fprintf(stderr, "[death] possessed record %u\n", chosenId);
@@ -2216,7 +2213,7 @@ Entity possess_nearest_survivor(Registry& reg, game::NpcPool& pool, LayerId laye
     cam.eyeOffset =
         vec3{0.0f, 0.0f, game::body_eye_height(pool.height_mm(chosenId))};
     reg.emplace<CameraTag>(chosen, cam);
-    reg.emplace<Controller>(chosen, Controller{7.0f, {0, 0, 0}, false});
+    reg.emplace<Controller>(chosen, Controller{game::kWalkSpeedMps, {0, 0, 0}, false});
     pool.set_player(chosenId, true);
     clear_inherited_mind(reg, chosen); // тот же закон, что и на пути смерти
     // Kill tally + cumulative shots/hits follow the mind; the sheet stays with
@@ -3335,6 +3332,8 @@ int main(int argc, char** argv) {
     // why the sweep reports instead of writing: one producer, three readers, no
     // second writer of anyone's movement.
     game::EncumbranceTick encumbrance{};
+    // Прибор закона походки: визитов, оплаченных бегом, за окно строки `[темп]`.
+    std::uint64_t runPaidVisits = 0;
     int needsHpLost = 0;       // running total, so the HUD is not one tick
     game::RunLedger& ledger = runState.ledger;
     game::record_floor(ledger, currentFloor);
@@ -6244,7 +6243,7 @@ int main(int argc, char** argv) {
                     float bestD2 = 1.0e12f;
                     float bestDx = 0.0f, bestDy = 0.0f;
                     // Wider ring than melee reach so open-room spawns still
-                    // find a wall; walk closes the gap (kPlayerWalkSpeed).
+                    // find a wall; walk closes the gap (game::kWalkSpeedMps).
                     for (int pass = 0; pass < 2 && bestD2 >= 1.0e12f; ++pass) {
                         const float sampleZ =
                             pass == 0 ? eyeZ : (eyeZ - kCellSize);
@@ -6952,8 +6951,14 @@ int main(int argc, char** argv) {
                         // `Climb::pace`); ведение жителя читает то же число.
                         // Статус пока только у носителя — РАСХОЖДЕНИЕ S29.4,
                         // закроет эпик effects Ш1 тем же швом.
+                        // ПОХОДКА (владелец 2026-12-01) — та же дверь, что у
+                        // жителя в `guide_step`: шаг или бег по замыслу ввода,
+                        // прибавку бега режет жажда (`Climb::run`), затем темп.
                         const Climb* paceOf = reg.try_get<const Climb>(player);
-                        ctl_->moveSpeed = kPlayerWalkSpeed * sm *
+                        const float gait = game::gait_speed(
+                            ctl_->run ? game::kRunSpeedMps : game::kWalkSpeedMps,
+                            paceOf != nullptr ? paceOf->run : 1.0f);
+                        ctl_->moveSpeed = gait * sm *
                                           (paceOf != nullptr ? paceOf->pace : 1.0f);
                     }
                     // Periodic proof trail while anything is up.
@@ -7951,11 +7956,16 @@ int main(int argc, char** argv) {
                     const game::PaceCensus pc = game::pace_census(reg, activeLayer);
                     std::fprintf(stderr,
                                  "[темп] tick=%llu этаж=%d тел %u | медленнее "
-                                 "нормы %u (мин. %.2f), быстрее %u, средний %.3f\n",
+                                 "нормы %u (мин. %.2f), быстрее %u, средний %.3f | "
+                                 "доля бега (вода) средняя %.2f, ниже половины у %u, "
+                                 "визитов бега за окно %llu\n",
                                  static_cast<unsigned long long>(simTick),
                                  currentFloor, pc.bodies, pc.slower,
                                  static_cast<double>(pc.slowest), pc.faster,
-                                 static_cast<double>(pc.mean));
+                                 static_cast<double>(pc.mean),
+                                 static_cast<double>(pc.runMean), pc.halfRun,
+                                 static_cast<unsigned long long>(runPaidVisits));
+                    runPaidVisits = 0;
                     // РАНГ — перепись всего пула (verbs-xp О5): опыт + стоимость.
                     const game::NpcRef* pref =
                         reg.valid(player) ? reg.try_get<const game::NpcRef>(player)
@@ -9521,7 +9531,9 @@ int main(int argc, char** argv) {
                 // load taxes you on the tick you carry it, not one tick later.
                 const auto profNeedsT0 = prof_now();
                 encumbrance = game::encumbrance_step(reg, pool, activeLayer, kSimDt,
-                                                     simTick, &noiseField);
+                                                     simTick, &noiseField,
+                                                     &activeWorld.gravity());
+                runPaidVisits += encumbrance.running;
                 // НЕВОЛЬНОЕ ОБЛЕГЧЕНИЕ ([needs.h]: давление лопнуло — клок
                 // слил его, где застало): мочу пишет САМ клок любому телу —
                 // субвоксель материала (`relief_urine`), дальше её ведёт

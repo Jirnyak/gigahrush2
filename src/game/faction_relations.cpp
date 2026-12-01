@@ -37,12 +37,11 @@ std::int8_t clamp8(int v) {
 }
 
 #include "core/rng.h"
-// Сближение с врагом — ЭТО ХОДЬБА, и число ВЫВЕДЕНО из дома скорости
-// (`kWalkSpeedMps@game/guide.h`), а не повторено литералом: драчун с
-// авторской надбавкой обгонял бы толпу без названной причины. Прежде здесь
-// стоял четвёртый экземпляр числа 1.35 с комментарием «то же, что в
-// wander.cpp, где оно file-local».
-constexpr float kFeudWalkSpeed = kWalkSpeedMps;
+// Сближение с врагом — БЕГ (владелец 2026-12-01, закон походки
+// [game/guide.h]): вторая походка любого тела, выведена из дома скорости, а не
+// литералом; прибавку режет жажда, воду тратит бег — как у бегства. Прежде здесь
+// стоял шаг `kWalkSpeedMps`, а до того — четвёртый литерал 1.35.
+constexpr float kFeudSpeed = kRunSpeedMps;
 
 } // namespace
 
@@ -324,7 +323,7 @@ std::uint32_t faction_feud_step(Registry& reg, NpcPool& pool,
             const vec3 toFoe{dx, dy, dz};
             Target walk;
             if (steer_pursue(reg, e, zones, gf, ground, tr.pos, toFoe, toFoe,
-                             kFeudWalkSpeed, SteerRank::Feud, walk))
+                             kFeudSpeed, SteerRank::Feud, walk))
                 steer_claim(reg, e, tick, SteerRank::Feud, walk);
             continue;   // out of reach
         }

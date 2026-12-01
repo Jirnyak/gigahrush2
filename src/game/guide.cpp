@@ -55,7 +55,7 @@ bool steer_off_edge(const SteerGround& ground, const vec3& pos,
     const float wa = ground.down.x != 0 ? half.y : half.x;
     const float wb = ground.down.z != 0 ? half.y : half.z;
     const float width = 2.0f * (wa > wb ? wa : wb);
-    const vec3 ahead = pos + dir * width;
+    const vec3 ahead = pos + dir * (width + kEdgeReachM);
     return support_gap_sub(*ground.grid, ground.down, ahead, half,
                            ground.dropLayers) == kNoSupportSub;
 }
@@ -298,9 +298,12 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         // `body_pace` ([game/encumbrance.h]), та же, что у носителя камеры.
         // Множится ОДИН раз и до дозора: окно «упёрся» меряется той скоростью,
         // которой тело реально идёт, иначе усталое тело бросало бы цель ложно.
+        // ПОХОДКА (владелец 2026-12-01) — та же дверь, что у носителя камеры:
+        // прибавка бега сверх шага тает с жаждой (`gait_speed`), затем темп.
         const Climb* paceOf = reg.try_get<const Climb>(e);
         const float speed =
-            s.target.speed * (paceOf != nullptr ? paceOf->pace : 1.0f);
+            gait_speed(s.target.speed, paceOf != nullptr ? paceOf->run : 1.0f) *
+            (paceOf != nullptr ? paceOf->pace : 1.0f);
         // ОТКАЗ СНИМАЕТ СМЕНА ЗОНЫ (довод у `SteerProgress`): тело, которое
         // ведут, вышло из зоны, где упёрлось, — брошенные там цели снова
         // заявимы. Снимается здесь, у единственного писателя дозора, а не у

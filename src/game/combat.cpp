@@ -1278,6 +1278,24 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
     return static_cast<std::uint32_t>(due.size());
 }
 
+namespace {
+// ВЕРХНЯЯ СКОРОСТЬ ТЕЛА — одна дверь для капа замедления и для доли, которую
+// печатает HUD (прежде два дома одного вопроса: `apply_slow` и `slow_scale`).
+// Моб — колонка своей строки; тело с `Controller` — БЕГ закона походки
+// ([game/guide.h], владелец 2026-12-01), а не живой `moveSpeed`: тот зависит от
+// того, шло тело или бежало в миг попадания, и кап у идущего запер бы бег на всё
+// время эффекта. Житель без обоих — 0: статус ему пока не кладётся (S29.4).
+float top_speed_of(const Registry& reg, Entity e) {
+    if (const MobRef* m = reg.try_get<MobRef>(e)) {
+        if (static_cast<std::size_t>(m->kind) < kMobKindCount)
+            return static_cast<float>(kMobTable[m->kind].speedMmps) * 0.001f * kCellSize;
+        return 0.0f;
+    }
+    if (reg.all_of<Controller>(e)) return kRunSpeedMps;
+    return 0.0f;
+}
+} // namespace
+
 // **Never call this from inside a live view.** The first web in a session runs
 // `reg.emplace<Slowed>`, which creates a component storage and can reallocate the
 // registry's pool container — dangling any view still being iterated. That is the
@@ -1291,14 +1309,9 @@ bool apply_slow(Registry& reg, Entity target, float scale, std::uint16_t ms) {
 
     // The cap comes from the victim's own top speed, resolved once here. See the
     // header for why a resident (neither component) is refused instead of guessed.
-    float base = 0.0f;
-    if (const MobRef* m = reg.try_get<MobRef>(target)) {
-        if (static_cast<std::size_t>(m->kind) < kMobKindCount) {
-            base = static_cast<float>(kMobTable[m->kind].speedMmps) * 0.001f * kCellSize;
-        }
-    } else if (const Controller* c = reg.try_get<Controller>(target)) {
-        base = c->moveSpeed;
-    }
+    // Жажда, ноша и статус режут живую скорость ниже капа сами — кламп есть
+    // верхняя граница.
+    const float base = top_speed_of(reg, target);
     if (base <= 0.0f) return false;    // immobile, or nothing to slow
 
     const float cap = base * scale;
@@ -1325,14 +1338,7 @@ float slow_scale(const Registry& reg, Entity e) {
     if (!s || s->ttlMs == 0 || s->maxSpeed <= 0.0f) return 1.0f;
     // Reported against the same authority the cap was derived from, so the number the
     // HUD prints is the fraction of the body's OWN speed and not of some global.
-    float base = 0.0f;
-    if (const MobRef* m = reg.try_get<MobRef>(e)) {
-        if (static_cast<std::size_t>(m->kind) < kMobKindCount) {
-            base = static_cast<float>(kMobTable[m->kind].speedMmps) * 0.001f * kCellSize;
-        }
-    }
-    else if (const Controller* c = reg.try_get<Controller>(e))
-        base = c->moveSpeed;
+    const float base = top_speed_of(reg, e);
     if (base <= 0.0f) return 1.0f;
     const float f = s->maxSpeed / base;
     return f < 1.0f ? f : 1.0f;

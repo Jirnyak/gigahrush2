@@ -79,6 +79,7 @@
 #include <cstdint>
 
 #include "core/row_law.h"   // контур строки мира: `Steer` — компонента ECS
+#include "core/tick.h"      // kSimDt — ход тика в запасе сторожа края
 #include "core/table_guard.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
@@ -122,9 +123,27 @@ inline constexpr float kWalkSpeedMps = 1.35f;
 inline constexpr float kHumanLegsOfWeight = 0.5f;
 inline constexpr float kHumanGripOfWeight = 0.15f;
 
-// Паника — МНОЖИТЕЛЬ, а не своя скорость: бегущее тело обязано заметно
-// обгонять идущее, иначе интент невидим. ДАТА, крутится свободно.
-inline constexpr float kPanicPace = 1.6f;
+// ПОХОДКА — ОДИН ЗАКОН ДЛЯ ЛЮБОГО ТЕЛА (владелец 2026-12-01: «игрок = NPC, ММО-
+// анкета — снести, привести»; «бег через Shift + расход ресурса, как в ГигаХруще
+// 1»). Походок две: шаг `kWalkSpeedMps` и бег `kRunSpeedMps`. Выбирает водитель —
+// ввод (шаг по умолчанию, бег — Shift) или заявитель жителя (дела — шагом;
+// бегство и вражда — бегом). Бег 6.0 — бывшая скорость носителя камеры
+// (`kPlayerWalkSpeed@app/main.cpp` и умолчание `Controller::moveSpeed` ядра —
+// два дома одного особого числа, снесены этим же шагом); прежний множитель
+// паники 1.6 (2.16 м/с) умер вместе с ними — паника и есть бег.
+inline constexpr float kRunSpeedMps = 6.0f;
+
+// Прибавка бега сверх шага ТАЕТ С ЖАЖДОЙ (ГигаХрущ 1, `playerSprintMoveMultiplier`
+// в src/main.ts: `1 + (mult − 1) · доля воды`): `run` — доля бега тела
+// (`Climb::run`, пишет `encumbrance_step` из запаса воды строки). Заявка не выше
+// шага проходит как есть; моб без строки нужд несёт `run` = 1 — его скорость
+// таблицы не трогается. Темп тела (нужды × ноша × ловкость) множит результат
+// снаружи, у писателя.
+inline float gait_speed(float wanted, float run) {
+    if (wanted <= kWalkSpeedMps) return wanted;
+    const float share = run < 0.0f ? 0.0f : (run > 1.0f ? 1.0f : run);
+    return kWalkSpeedMps + (wanted - kWalkSpeedMps) * share;
+}
 
 // Ниже этой квадратичной длины пеленга направления НЕТ: проекция на плоскость
 // ходьбы опустошила вектор, либо тело стоит точно в целевой точке. 1e-5 м —
@@ -183,8 +202,20 @@ struct SteerGround {
 // без низа — тоже, падать там некуда.
 SteerGround steer_ground_of(const MacroGrid* grid, const GravityField* gravity);
 
+// Ход тика самой быстрой походки человека — запас пробы сторожа края. Проба
+// стоит там, где тело может оказаться ПОСЛЕ шага: без запаса сторож будил тело,
+// когда передняя грань уже на кромке, плюс тик хода — на 2.16 м/с это 1.7 см и
+// проходило по фазе, на беге 6.0 м/с — 4.8 см за кромкой (суд
+// `writer_stops_at_the_brink`, закон походки 2026-12-01). ПОСТОЯННАЯ, а не
+// скорость тела: заявитель и писатель обязаны звать одну дверь с одной землёй
+// (шапка `steer_to_zone`) — запас по скорости писателя при нуле у заявителя
+// держал тела у кромки с «исполнимой» целью (замер: 16 768 тело-тиков против 0).
+// Идущий от этого осторожнее на 4.8 см; моб быстрее бега перелетает на излишек
+// своей скорости — нюанс назван.
+inline constexpr float kEdgeReachM = kRunSpeedMps * kSimDt;
+
 // Обрыв ли по ходу `dir` (единичный, в плоскости ходьбы) для тела габарита
-// `half` в точке `pos`.
+// `half` в точке `pos` — с запасом хода тика `kEdgeReachM`.
 bool steer_off_edge(const SteerGround& ground, const vec3& pos,
                     const vec3& half, const vec3& dir);
 

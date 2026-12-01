@@ -105,6 +105,10 @@ struct Climb {
     // одна дверь для всех тел. Пишет игровой слой, читают писатели ходьбы
     // (ведение и ввод носителя камеры); 1 — тело в норме.
     float pace = 1.0f;
+    // ДОЛЯ БЕГА (владелец 2026-12-01, как ГигаХрущ 1): какая часть прибавки бега
+    // сверх шага телу доступна — запас воды. Пишет игровой слой тем же визитом,
+    // что темп; читают писатели ходьбы через одну дверь походки; 1 — без жажды.
+    float run = 1.0f;
 };
 
 // Attach to the entity that should drive the view. Only one is expected to be
@@ -119,11 +123,16 @@ struct CameraTag {
 // Attach to make an entity respond to input. The input layer writes movement
 // intent here; the controller system turns it into velocity.
 struct Controller {
-    float moveSpeed = 6.0f;
+    // Своего числа у ядра НЕТ (владелец 2026-12-01: «игрок = NPC»): скорость
+    // пишет игровой слой каждый тик из закона походки — шаг или бег, тот же,
+    // что у жителя ([game/guide.h] `gait_speed`). Прежние 6.0 здесь были
+    // вторым домом особой скорости игрока.
+    float moveSpeed = 0.0f;
     // Movement intent in the entity's local frame (forward/right/up), each in
     // [-1, 1]. Populated by the input layer every frame.
     vec3 wishDir{0, 0, 0};
     bool fly = false; // true = 6DoF free-cam; false = walk + gravity
+    bool run = false; // замысел бега от ввода (Shift); шаг — по умолчанию
 };
 
 // "Something else owns my motion — physics_step, keep out."

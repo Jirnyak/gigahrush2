@@ -189,7 +189,7 @@ struct Walk {
             const std::uint64_t tick = static_cast<std::uint64_t>(t);
             steer_claim(reg, e, tick, SteerRank::Flee,
                         target_dir(vec3{1.0f, 0.0f, 0.0f},
-                                   kWalkSpeedMps * kPanicPace));
+                                   kRunSpeedMps)); // бегство — бег (закон походки)
             last = guide_step(reg, zones, layer, tick,
                               &stack.layer(layer).gravity(), grid);
             physics_step(reg, stack, kSimDt);

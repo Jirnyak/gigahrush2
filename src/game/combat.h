@@ -312,7 +312,9 @@ static_assert(std::is_trivially_copyable_v<Corpse>, "Corpse component must stay 
 // idempotent, so the same enforcement pass is safe against both writers.
 //
 // The cap is therefore resolved ONCE, at the moment the effect lands, from the
-// victim's own authority: a monster's table speed, or a Controller's `moveSpeed`.
+// victim's own authority: a monster's table speed, or — for a Controller body —
+// the human run gait `kRunSpeedMps` ([game/guide.h]; was the live `moveSpeed`
+// until the gait law of 2026-12-01 made that depend on walk-or-run).
 // It composes with exhaustion for free and in the right direction — needs already
 // scales `moveSpeed` down every tick ([needs.h]) and a clamp is an upper bound, so
 // whichever of the two is slower wins with no coordination between them.
