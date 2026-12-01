@@ -158,7 +158,7 @@ inline void steer_tick(Registry& reg, const MacroGrid& grid, NpcPool& pool,
     // ВЗГЛЯД — ТРЕТИЙ ПРОХОД ТОГО ЖЕ ТИКА (S25.7), и он здесь не для красоты:
     // с обобщением конуса `wander.cpp` спрашивает `Look` ТОГО ТЕЛА, к которому
     // моб идёт, поэтому стенд без писателя взгляда мерил бы не заморозку, а
-    // ПОЛНУЮ СЛЕПОТУ мира (компоненты нет → `frozen_by_gaze` не зовётся вовсе).
+    // ПОЛНУЮ СЛЕПОТУ мира (компоненты нет → `gaze_holds` не судит вовсе).
     //
     // ПОРЯДОК. В кадре прода `look_step` стоит ПОСЛЕ `guide_step` — взгляд
     // выводится из скорости, уже написанной этим тиком, и отстаёт на тик
@@ -176,6 +176,9 @@ inline void steer_tick(Registry& reg, const MacroGrid& grid, NpcPool& pool,
     // и сложить его значило бы получить ложное равенство.
     CHECK(lt.moved + lt.held + lt.human == lt.bodies);
     CHECK(lt.born <= lt.bodies);
+    // ЗАМКИ ПОД ВЗГЛЯДОМ — как в кадре прода: до заявителей хода и двери
+    // действий (2026-12-01, `gaze_lock_step`), по взгляду, написанному выше.
+    (void)gaze_lock_step(reg, pool, layer, t);
     wander_step(reg, grid, pool, zn, layer, t);
     const GuideTick gt = guide_step(reg, zn, layer, t, nullptr, nullptr);
     // Самопроверка писателя, на каждом тике: непонятный байт ранга/вида и
@@ -416,11 +419,9 @@ static void test_behaviours_all() {
             const PursuitOffset off = pursuit_offset(b, 42u, 7u, 1.0f, 0.0f);
             const bool steers = (off.x != 0.0f || off.y != 0.0f);
             const bool sees = (behaviour_aggro_radius(b, kAggroRadius) != kAggroRadius);
-            // Взгляд — `vec3`, и пеленг трёхмерный (S25.7). Третья дельта ноль:
-            // проба спрашивает «отвечает ли вообще», а не вертикаль, и предмет
-            // пробы от обобщения не изменился.
-            const bool freezes =
-                frozen_by_gaze(b, vec3{1.0f, 0.0f, 0.0f}, 1.0f, 0.0f, 0.0f);
+            // Заморозка под взглядом больше НЕ поведение (2026-12-01): это два
+            // флага строки (`GazeLocksMove`/`GazeLocksAct`) и замки тела, судит
+            // их блок 8b, а не перепись поведений.
             const bool paces = behaviour_move_mult(b, true).claimed ||
                                behaviour_move_mult(b, false).claimed;
             const bool hits = behaviour_damage_mult(b, true) != 1.0f ||
@@ -444,7 +445,7 @@ static void test_behaviours_all() {
                                behaviour_incoming_mult(b, false) != 1.0f;
             const bool hurts = behaviour_hurt_move_mult(b, 50, 100) != 1.0f ||
                                behaviour_hurt_move_mult(b, 100, 100) != 1.0f;
-            const bool any = steers || sees || freezes || paces || hits || faces ||
+            const bool any = steers || sees || paces || hits || faces ||
                              bursts || reaches || soaks || hurts;
 
             // Четыре подтверждённо мёртвых поведения не смеет отвечать никто —
@@ -486,7 +487,7 @@ static void test_behaviours_all() {
             // `reachable` НЕ входят, поэтому поведение, отвечающее только
             // уроном, упадёт здесь — и упадёт по делу, потому что ни один
             // блок-скорость такое поведение не увидит.
-            const bool reachable = steers || sees || freezes || paces || bursts ||
+            const bool reachable = steers || sees || paces || bursts ||
                                    hurts;
             const bool unreachableOnly = any && !reachable;
             CHECK(!unreachableOnly);
@@ -509,8 +510,10 @@ static void test_behaviours_all() {
         // contradiction and is the reason this file counts ENUMERATORS rather than
         // functions: two of the three answer for WallBrace, which wave 2 already
         // counted for its pace. Depth does not move this number; breadth does.
-        static_assert(static_cast<std::size_t>(MobBehaviour::Count) == 47u);
-        CHECK(answered == 20u);
+        // 2026-12-01: WeepingAngel растворён в двух флагах строки (замки под
+        // взглядом) — перечислителей 46, отвечающих 19.
+        static_assert(static_cast<std::size_t>(MobBehaviour::Count) == 46u);
+        CHECK(answered == 19u);
         CHECK(dead == 4u);
         CHECK(neither == 23u);   // 22 blocked, plus Plain itself
 
@@ -1008,12 +1011,14 @@ static void test_behaviours_all() {
         const Entity watched = spawn_at(reg, layer, MobKind::Sculpture, aheadAt);
         CHECK(grid.cell(30, 30, 1) == kCellAir);
         CHECK(grid.cell(35, 30, 1) == kCellAir);
-        // Блок называет КИНД, а судит ПОВЕДЕНИЕ — та же дисциплина, что в
-        // блоке 1: уехала бы строка CSV, и всё ниже мерило бы не то.
-        CHECK(mob_def(MobKind::Sculpture).behaviour ==
-              static_cast<std::uint8_t>(MobBehaviour::WeepingAngel));
-        CHECK(behaviour_aggro_radius(MobBehaviour::WeepingAngel, kAggroRadius) ==
-              kAggroRadius);
+        // Блок называет КИНД, а судит ФЛАГИ СТРОКИ — та же дисциплина, что в
+        // блоке 1: уехала бы строка CSV, и всё ниже мерило бы не то. Замки под
+        // взглядом — два флага (2026-12-01), поведение Скульптуры — Plain.
+        CHECK(has_flag(mob_def(MobKind::Sculpture).aiFlags, AiFlag::GazeLocksMove));
+        CHECK(has_flag(mob_def(MobKind::Sculpture).aiFlags, AiFlag::GazeLocksAct));
+        CHECK(behaviour_aggro_radius(
+                  static_cast<MobBehaviour>(mob_def(MobKind::Sculpture).behaviour),
+                  kAggroRadius) == kAggroRadius);
         CHECK(wander_init(reg, layer) == 1u);   // смотрящий пропущен
         // Камера по умолчанию глядит в +x (yaw = 0), то есть ПРЯМО на тело; а
         // пеленг заморозки идёт ОТ смотрящего К монстру, и это противоположное
@@ -1022,7 +1027,7 @@ static void test_behaviours_all() {
         // тела стоят на одной высоте, и этот блок мерит ГОРИЗОНТАЛЬНЫЙ конус —
         // вертикаль у него своя, блок 8г.
         CHECK(reg.get<const CameraTag>(viewer).yaw == 0.0f);
-        CHECK(frozen_by_gaze(MobBehaviour::WeepingAngel, vec3{1.0f, 0.0f, 0.0f},
+        CHECK(gaze_holds(vec3{1.0f, 0.0f, 0.0f},
                              10.0f, 0.0f, 0.0f));
 
         // СЕНТИНЕЛЬ, иначе «погасили» не отличить от «не тронули»: именно так
@@ -1140,7 +1145,6 @@ static void test_behaviours_all() {
     // функции не было третьей дельты вовсе, и единственный источник взгляда
     // (`cos/sin(cam.yaw)`) не нёс `pitch`. Пинить было нечего — не «забыли».
     {
-        const MobBehaviour wa = MobBehaviour::WeepingAngel;
         const vec3 up{0.0f, 0.0f, 1.0f};
         const vec3 down{0.0f, 0.0f, -1.0f};
         const vec3 ahead{1.0f, 0.0f, 0.0f};
@@ -1150,25 +1154,25 @@ static void test_behaviours_all() {
         // отказ приходит именно от конуса, а не от дальности. Двумерная формула
         // получила бы пеленг (0,0), сработала бы веткой «стою внутри» и
         // ЗАМОРОЗИЛА БЫ.
-        CHECK(!frozen_by_gaze(wa, up, 0.0f, 0.0f, -10.0f));
+        CHECK(!gaze_holds(up, 0.0f, 0.0f, -10.0f));
         // ...и это НЕ «вертикаль всегда отказ»: тот же пеленг со взглядом вниз
         // морозит. Без этой половины блок прошёл бы для функции, которая `dz`
         // читает и отвечает «не смотрю» на любую вертикаль.
-        CHECK(frozen_by_gaze(wa, down, 0.0f, 0.0f, -10.0f));
+        CHECK(gaze_holds(down, 0.0f, 0.0f, -10.0f));
 
         // ТОТ ЖЕ ЗАКОН ТАМ, ГДЕ ГОРИЗОНТАЛЬ НЕ ПУСТА, и это строже первой пары:
         // здесь нет вырожденного пеленга, на который можно списать исход.
         // 10 м вперёд и 15 м вниз — 18.0 м до тела (внутри 25), cos = 0.55 при
         // пороге cos45° = 0.707. Двумерная формула видела бы (10,0) и cos = 1.
-        CHECK(!frozen_by_gaze(wa, ahead, 10.0f, 0.0f, -15.0f));
+        CHECK(!gaze_holds(ahead, 10.0f, 0.0f, -15.0f));
         // ...а умеренный уклон конуса не закрывает: 10 вперёд, 5 вниз — cos 0.89.
-        CHECK(frozen_by_gaze(wa, ahead, 10.0f, 0.0f, -5.0f));
+        CHECK(gaze_holds(ahead, 10.0f, 0.0f, -5.0f));
 
         // ДАЛЬНОСТЬ ТОЖЕ ТРЁХМЕРНА, и это вторая половина того же `dz`: тело
         // ровно под взглядом, но в 26 м по вертикали — дальше kGazeRange.
         // Двумерный квадрат дал бы ноль, то есть «в упор».
-        CHECK(!frozen_by_gaze(wa, down, 0.0f, 0.0f, -26.0f));
-        CHECK(frozen_by_gaze(wa, down, 0.0f, 0.0f, -24.0f));
+        CHECK(!gaze_holds(down, 0.0f, 0.0f, -26.0f));
+        CHECK(gaze_holds(down, 0.0f, 0.0f, -24.0f));
         std::printf("[behaviours] конус трёхмерен: зенит не морозит пол, "
                     "26 м по вертикали вне дальности\n");
     }
@@ -1193,13 +1197,13 @@ static void test_behaviours_all() {
         const vec3 blind{0.0f, 0.0f, 0.0f};
         const vec3 seeing{1.0f, 0.0f, 0.0f};
 
-        CHECK(!frozen_by_gaze(MobBehaviour::WeepingAngel, blind, 10.0f, 0.0f,
+        CHECK(!gaze_holds(blind, 10.0f, 0.0f,
                               0.0f));
-        CHECK(!frozen_by_gaze(MobBehaviour::WeepingAngel, blind, 0.0f, 0.0f,
+        CHECK(!gaze_holds(blind, 0.0f, 0.0f,
                               1.0f));
         // ...и отказ принадлежит ВЗГЛЯДУ, а не пеленгу: тот же пеленг с
         // ненулевым взглядом морозит.
-        CHECK(frozen_by_gaze(MobBehaviour::WeepingAngel, seeing, 10.0f, 0.0f,
+        CHECK(gaze_holds(seeing, 10.0f, 0.0f,
                              0.0f));
 
         // Урон: слепая жертва получает ОСТОРОЖНЫЙ множитель, тот же, что при
@@ -1794,7 +1798,7 @@ static void test_behaviours_all() {
             const float dx = std::cos(a) * 10.0f;   // 10 m out, inside kGazeRange
             const float dy = std::sin(a) * 10.0f;
             const bool frozen =
-                frozen_by_gaze(MobBehaviour::WeepingAngel, fwdX, dx, dy, 0.0f);
+                gaze_holds(fwdX, dx, dy, 0.0f);
             const bool back = facing_damage_mult(MobBehaviour::DeadEcho, fwdX, dx, dy,
                                                  0.0f) == kDeadEchoBackDamage;
             CHECK(!(frozen && back));
@@ -1825,7 +1829,7 @@ static void test_behaviours_all() {
             const float dx = std::cos(a) * 10.0f;
             const float dz = std::sin(a) * 10.0f;
             const bool frozen =
-                frozen_by_gaze(MobBehaviour::WeepingAngel, fwdX, dx, 0.0f, dz);
+                gaze_holds(fwdX, dx, 0.0f, dz);
             const bool back = facing_damage_mult(MobBehaviour::DeadEcho, fwdX, dx, 0.0f,
                                                  dz) == kDeadEchoBackDamage;
             CHECK(!(frozen && back));
@@ -2165,6 +2169,60 @@ static void test_behaviours_all() {
         }
 
         CHECK(expectedBehind > expectedFacing);
+    }
+
+    // ---- 15б. ЗАМКИ ПОД ВЗГЛЯДОМ НА ПОЛНОМ ТИКЕ: ни хода, ни удара -----------
+    //
+    // Владелец 2026-12-01: «не двигаться и не действовать, когда смотрят — два
+    // ограничения, не сливать». Прежде заморозка жила только в такте прогулки
+    // и только для хода: вплотную Скульптура била под взглядом (1000 урона), и
+    // ни один тест этого не видел — блоки 8b гоняли «взгляд → прогулка →
+    // ведение», без двери удара. Здесь тот же порядок, что в кадре прода:
+    // взгляд → замки → удар, на живой записи пула с камерой.
+    {
+        Registry r;
+        NpcPool p;
+        p.init();
+        EventBus b;
+        seed_floor_population(p, /*floor=*/0, /*n=*/1, /*seed=*/7u);
+        const NpcId rid = 0;
+        const Entity person = embody_as_player(r, p, rid, layer);
+        CHECK(person != entt::null);
+        if (person != entt::null) {
+            const vec3 at{100.0f, 100.0f, 3.0f};
+            r.get<Transform>(person).pos = at;
+            r.get<CameraTag>(person).yaw = 0.0f;  // взгляд +x — на Скульптуру
+            const Entity sc = spawn_at(r, layer, MobKind::Sculpture,
+                                       vec3{at.x + 1.5f, at.y, at.z});
+            const std::int16_t hp0 = p.hp(rid);
+            std::uint32_t swings = 0;
+            std::uint64_t t = 0;
+            for (; t < 64; ++t) {
+                (void)look_step(r, layer, steer_frame_of(nullptr));
+                (void)gaze_lock_step(r, p, layer, t);
+                swings += mob_attack_step(r, grid, p, b, layer, kSimDt, t);
+            }
+            const bool movedLocked = locked_now<MoveLock>(r, sc, t - 1);
+            const bool actLocked = locked_now<ActLock>(r, sc, t - 1);
+            CHECK(movedLocked && actLocked);   // оба замка — по одному флагу каждый
+            CHECK(swings == 0u);               // под взглядом не бьёт
+            CHECK(p.hp(rid) == hp0);
+
+            // Отвернулся — замков нет, удар проходит той же дверью.
+            r.get<CameraTag>(person).yaw = 3.14159265f;
+            std::uint32_t freeSwings = 0;
+            for (std::uint64_t k = 0; k < 64 && freeSwings == 0; ++k, ++t) {
+                (void)look_step(r, layer, steer_frame_of(nullptr));
+                (void)gaze_lock_step(r, p, layer, t);
+                freeSwings += mob_attack_step(r, grid, p, b, layer, kSimDt, t);
+            }
+            CHECK(!locked_now<ActLock>(r, sc, t));
+            CHECK(freeSwings >= 1u);
+            CHECK(p.hp(rid) < hp0);
+            std::printf("[behaviours] замки под взглядом: 64 тика под взглядом — "
+                        "%u ударов, отвернулся — %u, здоровье %d -> %d\n",
+                        swings, freeSwings, hp0, p.hp(rid));
+        }
     }
 
     // ---- 16. Combat Integration: FractureSprint burst damage multiplier -----

@@ -6659,6 +6659,12 @@ int main(int argc, char** argv) {
                 // Прибор ведения взводится ПОСЛЕ него, потому что восприятие
                 // скорости не пишет вовсе — у него нет `Velocity` в виде, и
                 // его заявку исполнит `guide_step` ниже.
+                // ЗАМКИ ПОД ВЗГЛЯДОМ — до всех заявителей хода и до двери
+                // действий: тело строки с `GazeLocksMove`/`GazeLocksAct`, на
+                // которое смотрит человек, этот тик не ходит и/или не действует
+                // (владелец 2026-12-01: «два ограничения, не сливать»). Взгляд —
+                // прошлого тика (`look_step` идёт после ведения).
+                (void)game::gaze_lock_step(reg, pool, activeLayer, simTick);
                 const auto profPerceiveT0 = prof_now();
                 perceiveTick = game::perceive_step(
                     reg, activeGrid, noiseField, pool, factionRel, activeLayer,

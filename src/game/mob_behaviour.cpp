@@ -1,6 +1,11 @@
 #include "core/rng.h"
 #include "game/look.h"  // looking_at — ОДИН примитив «тело A смотрит на B»
 #include "game/mob_behaviour.h"
+#include "core/wrap.h"         // wrap_delta_f — разность «смотрящий → тело»
+#include "ecs/components.h"    // Transform, MoveLock, ActLock — замки тела
+#include "game/embody.h"       // NpcRef — смотрит человек
+#include "game/mob_spawn.h"    // MobRef — строка тела
+#include "game/npc_pool.h"     // жив ли смотрящий
 
 #include <cmath>
 
@@ -133,11 +138,54 @@ float behaviour_aggro_radius(MobBehaviour b, float defaultRadius) {
 // заморозка Скульптуры читается как «на меня кто-то смотрит», а удар в спину
 // работает между двумя жителями. Пеленг трёхмерный: вертикаль больше не
 // отбрасывается молча (взгляд в зенит морозил Скульптуру под ногами).
-bool frozen_by_gaze(MobBehaviour b, const vec3& gazerFwd, float dx, float dy,
-                    float dz) {
-    if (b != MobBehaviour::WeepingAngel) return false;
+bool gaze_holds(const vec3& gazerFwd, float dx, float dy, float dz) {
     if (dx * dx + dy * dy + dz * dz > kGazeRange * kGazeRange) return false;
     return looking_at(gazerFwd, dx, dy, dz, kGazeCosHalfAngle);
+}
+
+std::uint32_t gaze_lock_step(Registry& reg, const NpcPool& pool, LayerId layer,
+                             std::uint64_t tick) {
+    // Хранилища замков — до обхода: создать хранилище посреди вида значит
+    // переаллоцировать то, по чему идёт обход.
+    (void)reg.storage<MoveLock>();
+    (void)reg.storage<ActLock>();
+    std::uint32_t held = 0;
+    auto bodies = reg.view<const MobRef, const Transform>();
+    // Смотрит любое тело со взглядом, кроме монстра (монстр монстра не держит);
+    // запись пула — только живая.
+    auto eyes = reg.view<const Transform, const Look>();
+    for (auto m : bodies) {
+        const Transform& mt = bodies.get<const Transform>(m);
+        if (mt.layer != layer) continue;
+        const std::uint8_t kind = bodies.get<const MobRef>(m).kind;
+        if (kind >= kMobKindCount) continue;
+        const std::uint32_t f = kMobTable[kind].aiFlags;
+        const bool lockMove = has_flag(f, AiFlag::GazeLocksMove);
+        const bool lockAct = has_flag(f, AiFlag::GazeLocksAct);
+        if (!lockMove && !lockAct) continue;
+        bool seen = false;
+        for (auto p : eyes) {
+            const Transform& pt = eyes.get<const Transform>(p);
+            if (pt.layer != layer) continue;
+            if (reg.all_of<MobRef>(p)) continue;
+            if (const NpcRef* nr = reg.try_get<const NpcRef>(p);
+                nr != nullptr && (!pool.valid(nr->id) || !pool.alive(nr->id)))
+                continue;  // мёртвые не смотрят
+            if (gaze_holds(eyes.get<const Look>(p).dir,
+                           wrap_delta_f(pt.pos.x, mt.pos.x, kWorldExtent),
+                           wrap_delta_f(pt.pos.y, mt.pos.y, kWorldExtent),
+                           wrap_delta_f(pt.pos.z, mt.pos.z, kWorldExtent))) {
+                seen = true;
+                break;
+            }
+        }
+        if (!seen) continue;
+        // До следующего тика: проход идёт каждый тик, замок взгляда не копится.
+        if (lockMove) lock_until<MoveLock>(reg, m, tick + 1);
+        if (lockAct) lock_until<ActLock>(reg, m, tick + 1);
+        ++held;
+    }
+    return held;
 }
 
 float facing_damage_mult(MobBehaviour b, const vec3& victimFwd, float dx,

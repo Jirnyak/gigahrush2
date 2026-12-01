@@ -170,10 +170,6 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
     bool haveVictim = false;
     vec3 victimPos{0, 0, 0};
     std::uint32_t victimId = 0;
-    // ВЗГЛЯД ЖЕРТВЫ — больше НЕ `cos/sin(cam.yaw)`. Направление взгляда есть
-    // у КАЖДОГО тела ([game/look.h]), поэтому тригонометрии здесь нет вовсе, а
-    // «смотрит ли на меня тот, к кому я иду» спрашивается одним примитивом.
-    Entity victimE = entt::null;
     for (auto e : reg.view<const CameraTag, const Transform>()) {
         const Transform& t = reg.get<const Transform>(e);
         if (t.layer != layer) continue;
@@ -185,7 +181,6 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
             if (!mob_hostile_to(pool, nr->id)) continue;
         victimPos = t.pos;
         victimId = static_cast<std::uint32_t>(entt::to_integral(e));
-        victimE = e;
         haveVictim = true;
         break;
     }
@@ -297,7 +292,6 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
             bool chasing = false;
             float ax = 0.0f, ay = 0.0f, az = 0.0f;
             std::uint32_t chaseId = victimId;
-            Entity chaseE = victimE;  // ТЕЛО цели погони — у него и спросим взгляд
             if (haveVictim) {
                 ax = wrap_delta_f(tr.pos.x, victimPos.x, kWorldExtent);
                 ay = wrap_delta_f(tr.pos.y, victimPos.y, kWorldExtent);
@@ -327,49 +321,17 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
                     ay = wrap_delta_f(tr.pos.y, pr.pos.y, kWorldExtent);
                     az = wrap_delta_f(tr.pos.z, pr.pos.z, kWorldExtent);
                     chaseId = static_cast<std::uint32_t>(entt::to_integral(pr.e));
-                    chaseE = pr.e;
                     chasing = true;
                 }
             }
             if (chasing) {
-                // Frozen while looked at. This returns BEFORE any velocity is
-                // written, so a gazed Sculpture holds perfectly still instead of
-                // coasting on last pass's velocity.
-                //
-                // The delta is VIEWER -> monster and is recomputed from the camera
-                // holder rather than reused from the chase vector, because those are
-                // now two different things: a Sculpture stalking a resident must still
-                // freeze while you are watching it, or the one behaviour that gives it
-                // counterplay would switch itself off the moment it found other prey.
-                // ЗАМИРАЕТ ОТ ВЗГЛЯДА ТОГО, К КОМУ ИДЁТ, кем бы тот ни был:
-                // прежде вопрос стоял только к носителю камеры, и для пары
-                // «Скульптура и житель» был невыразим (CANON S25.7 — «игрок
-                // ничем не особен»). Перебора всех смотрящих здесь нет
-                // намеренно: он был бы O(n²) на тик, а конус погони и есть то
-                // отношение, в котором механика имеет смысл.
-                const Entity gazer = chaseE;
-                if (gazer != entt::null) {
-                    const Look* gl = reg.try_get<Look>(gazer);
-                    const Transform* gt = reg.try_get<Transform>(gazer);
-                    const float gx = gt != nullptr
-                        ? wrap_delta_f(gt->pos.x, tr.pos.x, kWorldExtent) : 0.0f;
-                    const float gy = gt != nullptr
-                        ? wrap_delta_f(gt->pos.y, tr.pos.y, kWorldExtent) : 0.0f;
-                    const float gz = gt != nullptr
-                        ? wrap_delta_f(gt->pos.z, tr.pos.z, kWorldExtent) : 0.0f;
-                    if (gl != nullptr && gt != nullptr &&
-                        frozen_by_gaze(beh, gl->dir, gx, gy, gz)) {
-                        // ЗАСТЫТЬ — ЭТО ЦЕЛЬ `Hold`, а не отсутствие цели:
-                        // гейзнутая Скульптура обязана стоять ИДЕАЛЬНО, а не
-                        // катиться на прошлой скорости. Прежде здесь гасились
-                        // ЖЁСТКИЕ x/y, то есть при любой гравитации, кроме -Z,
-                        // взгляд гасил ПАДЕНИЕ и не гасил ход; плоскость
-                        // ходьбы знает теперь единственный писатель.
-                        steer_claim(reg, e, tick, SteerRank::Chase,
-                                    target_hold());
-                        continue;
-                    }
-                }
+                // ЗАМОРОЗКИ ПОД ВЗГЛЯДОМ ЗДЕСЬ БОЛЬШЕ НЕТ (2026-12-01): она жила
+                // только в такте прогулки и только для хода — погоня восприятия
+                // между тактами двигала тело, а дверь удара не знала взгляда
+                // вовсе. Теперь это замок тела (`MoveLock`/`ActLock`), который
+                // кладёт проход взгляда (`gaze_lock_step`) по флагам строки, а
+                // читают писатель хода и дверь действий (владелец: «два
+                // ограничения, не сливать»).
                 const float len = std::sqrt(ax * ax + ay * ay);
                 if (len > 0.05f) {
                     // Steer at a SLOT around the victim, not at the victim itself.

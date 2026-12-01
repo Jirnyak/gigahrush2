@@ -1644,7 +1644,7 @@ static void test_mob_table() {
     CHECK(immobile == 4);   // IDOL, BORSHCHEVIK, KANTSELYARSKIY_IDOL, BLOOD_PLANT
     CHECK(boss == 3);       // MANCOBUS, HERALD, CREATOR
     CHECK(rare == 33);
-    CHECK(plain == 22);     // 15 with no flags + 8 whose flags are all shared bits
+    CHECK(plain == 23);     // + Скульптура (2026-12-01: WeepingAngel растворён в флагах строки)
 
     // Spot-check both ends of the catalog against the CSV.
     const MobDef& sborka = mob_def(MobKind::Sborka);
@@ -3033,20 +3033,27 @@ static void test_mob_behaviour() {
     // Looking straight at it, in range: frozen. This is the assertion that matters,
     // because Sculpture's row is 8.5 cells/s and 1000 damage — with the behaviour
     // unimplemented it sprinted in and one-shot the player with no counterplay.
-    CHECK(frozen_by_gaze(MobBehaviour::WeepingAngel, vec3{1.0f,0.0f,0.0f}, 10.0f, 0.0f, 0.0f));
+    CHECK(gaze_holds(vec3{1.0f,0.0f,0.0f}, 10.0f, 0.0f, 0.0f));
     // Just inside the 45-degree cone edge, and just outside it.
-    CHECK(frozen_by_gaze(MobBehaviour::WeepingAngel, vec3{1.0f,0.0f,0.0f}, 10.0f, 9.0f, 0.0f));
-    CHECK(!frozen_by_gaze(MobBehaviour::WeepingAngel, vec3{1.0f,0.0f,0.0f}, 10.0f, 11.0f, 0.0f));
+    CHECK(gaze_holds(vec3{1.0f,0.0f,0.0f}, 10.0f, 9.0f, 0.0f));
+    CHECK(!gaze_holds(vec3{1.0f,0.0f,0.0f}, 10.0f, 11.0f, 0.0f));
     // Behind you: free to move. That is the entire mechanic.
-    CHECK(!frozen_by_gaze(MobBehaviour::WeepingAngel, vec3{1.0f,0.0f,0.0f}, -10.0f, 0.0f, 0.0f));
+    CHECK(!gaze_holds(vec3{1.0f,0.0f,0.0f}, -10.0f, 0.0f, 0.0f));
     // Beyond 25 m it does not care whether you are looking.
-    CHECK(!frozen_by_gaze(MobBehaviour::WeepingAngel, vec3{1.0f,0.0f,0.0f}, 30.0f, 0.0f, 0.0f));
+    CHECK(!gaze_holds(vec3{1.0f,0.0f,0.0f}, 30.0f, 0.0f, 0.0f));
     // Range is a circle, not a square: 20,20 is 28.3 m away and must NOT freeze.
-    CHECK(!frozen_by_gaze(MobBehaviour::WeepingAngel,
-                          vec3{0.7071068f, 0.7071068f, 0.0f}, 20.0f, 20.0f,
+    CHECK(!gaze_holds(vec3{0.7071068f, 0.7071068f, 0.0f}, 20.0f, 20.0f,
                           0.0f));
-    // No other kind is affected.
-    CHECK(!frozen_by_gaze(MobBehaviour::Plain, vec3{1.0f,0.0f,0.0f}, 1.0f, 0.0f, 0.0f));
+    // Замок под взглядом выбирает СТРОКА (два флага), а не поведение: из 68
+    // строк флаги несёт одна — Скульптура, оба (2026-12-01).
+    int gazeLocked = 0;
+    for (std::size_t k = 0; k < kMobKindCount; ++k)
+        if (has_flag(kMobTable[k].aiFlags, AiFlag::GazeLocksMove) ||
+            has_flag(kMobTable[k].aiFlags, AiFlag::GazeLocksAct))
+            ++gazeLocked;
+    CHECK(gazeLocked == 1);
+    CHECK(has_flag(mob_def(MobKind::Sculpture).aiFlags, AiFlag::GazeLocksMove));
+    CHECK(has_flag(mob_def(MobKind::Sculpture).aiFlags, AiFlag::GazeLocksAct));
 
     // --- wall bias --------------------------------------------------------
     const std::uint32_t wb = static_cast<std::uint32_t>(AiFlag::WallBias);
@@ -3070,11 +3077,10 @@ static void test_mob_behaviour() {
     for (std::size_t k = 0; k < kMobKindCount; ++k) {
         const MobBehaviour b = static_cast<MobBehaviour>(kMobTable[k].behaviour);
         if (b == MobBehaviour::GarbageSurround || b == MobBehaviour::PackFlank ||
-            b == MobBehaviour::WeepingAngel || b == MobBehaviour::DeadEcho ||
-            b == MobBehaviour::CloseReveal)
+            b == MobBehaviour::DeadEcho || b == MobBehaviour::CloseReveal)
             ++carriers;
     }
-    CHECK(carriers == 5);   // one kind each
+    CHECK(carriers == 4);   // one kind each (WeepingAngel растворён в флагах строки)
 }
 
 

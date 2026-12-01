@@ -36,7 +36,8 @@ PROJ = {"": "Bullet", "WEB": "Web"}
 FLOOR = {"-50": "ZMinus50", "-36": "ZMinus36", "-26": "ZMinus26",
          "0": "Z0", "14": "ZPlus14", "30": "ZPlus30"}
 SHARED = {"foodBait": "FoodBait", "wallBias": "WallBias",
-          "flying": "Flying", "waterStrider": "WaterStrider"}
+          "flying": "Flying", "waterStrider": "WaterStrider",
+          "gazeLocksMove": "GazeLocksMove", "gazeLocksAct": "GazeLocksAct"}
 
 # MobBehaviour enumerators, in declaration order — must match mob_table.h exactly.
 # Checked both ways at the end of main(): an unmapped CSV value is an error, and
@@ -47,7 +48,7 @@ BEHAVIOURS = [
     "DocumentHunter", "DocumentScent", "DrainArmor", "WaterPressureLine",
     "RangedClause", "CloseReveal", "WallBrace", "FogOffset", "ScentOvercommit",
     "GarbageSurround", "SourceSwarm", "SlimeScavenger", "SlimeStrider",
-    "WeepingAngel", "MeatGrowth", "BlackWaterWake", "RootedPlant",
+    "MeatGrowth", "BlackWaterWake", "RootedPlant",
     "RoomBoundAberration", "LastSoundBeam", "MeatWorm", "ScrapWake", "BaitLine",
     "SecondBeat", "OfficeField", "HostParasite", "ProtocolPressure",
     "CrowdShove", "NetPossessor", "DeadEcho", "FalsePatrol", "DefensiveNeutral",

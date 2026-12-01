@@ -391,6 +391,32 @@ struct Appearance {
     std::uint16_t headMesh = kMeshNone; // вариант головы; нет — меш сегмента
 };
 
+// ЗАМКИ ТЕЛА — ситуационные эффекты (владелец 2026-12-01: «частные случаи —
+// эффекты, когда не можешь ходить: в капкан попал и т.д.»; «одно на ход, одно на
+// действия — два ограничения, не сливать»). Два НЕЗАВИСИМЫХ замка: тело держит,
+// пока `tick < until`. Причину кладёт её закон — взгляд на «замирающего»
+// (`gaze_lock_step@game/mob_behaviour.h`), завтра капкан или корень паутины;
+// несколько причин берут МАКСИМУМ (`lock_until`), а не перетирают друг друга.
+// Читают двое: единственный писатель хода (`guide_step` — `MoveLock`) и дверь
+// действий (`mob_attack_step` — `ActLock`). Отметка тиком, а не снятием
+// компоненты: снятие посреди вида переаллоцирует хранилище.
+struct MoveLock {
+    std::uint64_t until = 0; // не ходит, пока tick < until
+};
+struct ActLock {
+    std::uint64_t until = 0; // не действует, пока tick < until
+};
+template <class Lock>
+inline void lock_until(Registry& reg, Entity e, std::uint64_t until) {
+    Lock& l = reg.get_or_emplace<Lock>(e);
+    if (until > l.until) l.until = until;
+}
+template <class Lock>
+inline bool locked_now(const Registry& reg, Entity e, std::uint64_t tick) {
+    const Lock* l = reg.try_get<const Lock>(e);
+    return l != nullptr && tick < l->until;
+}
+
 // Prop render-path filter tags ([jirnyak.md] section 18).
 //
 // Live in the CORE — not the game layer — for the same reason as CameraTag /
@@ -439,6 +465,8 @@ GIGA_ROW(giga::JointLink);
 GIGA_ROW(giga::BodyPart);
 GIGA_ROW(giga::BodyParts);
 GIGA_ROW(giga::Appearance);
+GIGA_ROW(giga::MoveLock);
+GIGA_ROW(giga::ActLock);
 GIGA_ROW(giga::StaticPropTag);
 GIGA_ROW(giga::DynamicBodyTag);
 GIGA_ROW(giga::PropMeshTag);

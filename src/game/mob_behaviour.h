@@ -135,9 +135,13 @@
 
 #include "core/math.h"
 #include "core/tick.h"
+#include "ecs/registry.h"
 #include "game/mob_table.h"
+#include "world/level_stack.h"  // LayerId
 
 namespace giga::game {
+
+class NpcPool;
 
 // ---------------------------------------------------------------------------
 // Pursuit offset — the encirclement steer
@@ -268,10 +272,18 @@ PursuitOffset pursuit_offset(MobBehaviour b, std::uint32_t mobId,
 float behaviour_aggro_radius(MobBehaviour b, float defaultRadius);
 
 // ---------------------------------------------------------------------------
-// WeepingAngel — and a live instakill this fixes
+// ЗАМКИ ПОД ВЗГЛЯДОМ — два флага строки, а не поведение (владелец 2026-12-01)
 // ---------------------------------------------------------------------------
-// Sculpture freezes while it is being looked at: within 25 m and inside a +/-45 deg
-// cone of the viewer's facing. The reference also requires a clear line of sight;
+// «Не двигаться и не действовать, когда смотрят — два ограничения, не сливать;
+// частные случаи — ситуационные эффекты, как капкан». Прежде это было поведение
+// `WeepingAngel` (одна строка — Скульптура) с заморозкой ТОЛЬКО хода и ТОЛЬКО в
+// такте прогулки: под взглядом вплотную она била (1000 урона), а между тактами
+// погоня восприятия двигала её. Теперь проход взгляда (`gaze_lock_step`) кладёт
+// телу с флагом `GazeLocksMove` замок хода, с `GazeLocksAct` — замок действий
+// ([ecs/components.h] `MoveLock`/`ActLock`); читают писатель хода и дверь действий.
+//
+// Смотрит — любое тело со взглядом (`Look`), кроме монстра; запись пула — только
+// живая; в пределах 25 м и в конусе +/-45 deg своего взгляда. The reference also requires a clear line of sight;
 // there is no LOS system here, so that test is dropped, and the behaviour degrades
 // gracefully — it freezes slightly more often than authored, which is the safe
 // direction for a monster this lethal.
@@ -287,10 +299,16 @@ float behaviour_aggro_radius(MobBehaviour b, float defaultRadius);
 inline constexpr float kGazeRange = 25.0f;
 inline constexpr float kGazeCosHalfAngle = 0.7071068f;   // cos(45 deg)
 
-// True when the monster must hold perfectly still. `fwdX/fwdY` is the viewer's
-// normalized forward; `dx/dy` the toroidal delta from viewer to monster.
-bool frozen_by_gaze(MobBehaviour b, const vec3& gazerFwd, float dx, float dy,
-                    float dz);
+// Смотрит ли взгляд `gazerFwd` на точку `d` (тороидальная разность от смотрящего
+// к телу): в пределах `kGazeRange` и конуса `kGazeCosHalfAngle`.
+bool gaze_holds(const vec3& gazerFwd, float dx, float dy, float dz);
+
+// ПРОХОД ВЗГЛЯДА, раз в тик ДО заявителей хода и двери действий: каждому телу
+// строки с `GazeLocksMove`/`GazeLocksAct`, на которое смотрит живой человек слоя,
+// — замок хода/действий до следующего тика. Цена — (тел с флагом) × (людей слоя);
+// флаг несут единицы строк. Возврат — сколько тел удержано.
+std::uint32_t gaze_lock_step(Registry& reg, const NpcPool& pool, LayerId layer,
+                             std::uint64_t tick);
 
 // ---------------------------------------------------------------------------
 // DeadEcho — the same two vectors, read for the opposite reason

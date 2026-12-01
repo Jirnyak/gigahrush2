@@ -49,20 +49,22 @@ inline constexpr std::uint8_t kBreakTarget = 1u << 1;
 inline constexpr std::uint8_t kBreakLeave = 1u << 2;
 // hurt: тело получило урон извне — удар, пуля, падение, газ (не истощение); деяние нужды срывается. Ставит ОДНА дверь урона без часов: открытость ПОТОКА от тика не зависит, поэтому причина законна только у строк с глаголом нужды (поток) — генератор это сторожит
 inline constexpr std::uint8_t kBreakHurt = 1u << 3;
+// lock: тело под замком действий (`ActLock`, ситуационный эффект: взгляд на «замирающего», капкан) — начатое срывается, новое не начинается (владелец 2026-12-01: «под взглядом — ни хода, ни действия»)
+inline constexpr std::uint8_t kBreakLock = 1u << 4;
 
 // Маска законных причин обрыва по строке. Причина ВНЕ маски действие НЕ
 // рвёт — это и есть «одна дверь обрыва, и она по данным».
 inline constexpr std::uint8_t kActionBreakMask[kActionCount] = {
-    0x01,  // shoot
-    0x01,  // reload
-    0x01,  // hurl
-    0x00,  // swing
-    0x00,  // maul
-    0x02,  // shot
-    0x0C,  // rest
-    0x0C,  // meal
-    0x0C,  // sip
-    0x0C,  // relief
+    0x11,  // shoot
+    0x11,  // reload
+    0x11,  // hurl
+    0x10,  // swing
+    0x10,  // maul
+    0x12,  // shot
+    0x1C,  // rest
+    0x1C,  // meal
+    0x1C,  // sip
+    0x1C,  // relief
 };
 
 // ЗАЧЕМ ЭТО ДЕЛАЮТ — глагол строки (S12.3). kVerbCount = «ни за чем»:

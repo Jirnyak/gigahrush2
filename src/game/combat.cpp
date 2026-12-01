@@ -746,6 +746,13 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         // вход в ближний бой не должен рвать кулдаун через `break_action`.
         const bool aiming =
             doing == kActShot && !acting_applied(act, ActSlot::Body);
+        // ЗАМОК ДЕЙСТВИЙ (`ActLock` — взгляд на «замирающего», капкан): новое
+        // действие не начинается, начатое срывается одной дверью обрыва по
+        // данным (причина `lock` — в маске каждой строки actions.csv).
+        if (locked_now<ActLock>(reg, e, tick)) {
+            (void)break_action(act, ActSlot::Body, kBreakLock, tick);
+            continue;
+        }
         if (!aiming && acting_busy(act, ActSlot::Body, tick)) continue;
 
         // A CONTROL shooter is a monster whose whole attack is its projectile's

@@ -204,7 +204,11 @@ static void test_action_break_is_one_door() {
     CHECK((kActionBreakMask[kActReload] & kBreakHand) != 0);
     CHECK((kActionBreakMask[kActReload] & kBreakTarget) == 0);
     CHECK((kActionBreakMask[kActShot] & kBreakTarget) != 0);
-    CHECK(kActionBreakMask[kActSwing] == 0); // замах не рвётся ничем
+    // Замах не рвётся ничем, кроме замка действий (`lock`, 2026-12-01: «под
+    // взглядом — ни хода, ни действия» — причина в маске каждой строки).
+    CHECK(kActionBreakMask[kActSwing] == kBreakLock);
+    for (std::size_t i = 0; i < kActionCount; ++i)
+        CHECK((kActionBreakMask[i] & kBreakLock) != 0);
 
     Acting a{};
     CHECK(acting_begin(a, ActSlot::HandL, kActReload, 100, 0, 10u));

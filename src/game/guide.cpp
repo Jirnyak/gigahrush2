@@ -266,6 +266,17 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
     for (auto e : view) {
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
+        // ЗАМОК ХОДА (ситуационный эффект: взгляд на «замирающего», капкан —
+        // `MoveLock`, [ecs/components.h]) — у единственного писателя и ДО
+        // свежести заявки: тело без свежей заявки иначе катилось бы на прошлой
+        // скорости. Тело человека (`Decider::Human`) водит его ввод, не здесь.
+        if (locked_now<MoveLock>(reg, e, tick) &&
+            decider_of(reg, e) != Decider::Human) {
+            watch_off(e);
+            steer_stop(gf, view.get<Velocity>(e));
+            ++out.held;
+            continue;
+        }
         const Steer& s = view.get<const Steer>(e);
         if (s.rank == SteerRank::None || s.rank >= SteerRank::Count ||
             s.target.kind == TargetKind::None ||

@@ -75,7 +75,13 @@ enum class AiFlag : std::uint32_t {
     Boss         = 1u << 5,  // carries a readability/telegraph block
     Rare         = 1u << 6,  // ecology.rare — gated spawn
     Immobile     = 1u << 7,  // speed == 0 (turret/plant/carpet)
-    // 8..31 reserved for future shared bits.
+    // ЗАМКИ ПОД ВЗГЛЯДОМ (владелец 2026-12-01: «не двигаться и не действовать,
+    // когда смотрят — два ограничения, не сливать»): пока на тело смотрит
+    // человек (`gaze_holds`), проход взгляда кладёт ему `MoveLock` и/или
+    // `ActLock` ([ecs/components.h]). Строка выбирает каждое отдельно.
+    GazeLocksMove = 1u << 8,
+    GazeLocksAct  = 1u << 9,
+    // 10..31 reserved for future shared bits.
 };
 
 constexpr AiFlag operator|(AiFlag a, AiFlag b) noexcept {
@@ -96,7 +102,7 @@ enum class MobBehaviour : std::uint8_t {
     WeakWallBreach, DebrisLurker, LampPowered, LightLock, DocumentHunter,
     DocumentScent, DrainArmor, WaterPressureLine, RangedClause, CloseReveal,
     WallBrace, FogOffset, ScentOvercommit, GarbageSurround, SourceSwarm,
-    SlimeScavenger, SlimeStrider, WeepingAngel, MeatGrowth, BlackWaterWake,
+    SlimeScavenger, SlimeStrider, MeatGrowth, BlackWaterWake,
     RootedPlant, RoomBoundAberration, LastSoundBeam, MeatWorm, ScrapWake,
     BaitLine, SecondBeat, OfficeField, HostParasite, ProtocolPressure,
     CrowdShove, NetPossessor, DeadEcho, FalsePatrol, DefensiveNeutral,
