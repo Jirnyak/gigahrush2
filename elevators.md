@@ -1,23 +1,26 @@
 # Elevators — Floor traversal & fast travel
 
-> **Status: adjacent travel built, fast travel built on the PLANAR lattice**
-> (game layer, `src/game` / `giga_game`), on top of [floors.md](floors.md) /
-> [world.md](world.md). The `±1` ride with load-on-demand is implemented and
-> wired to `[` / `]`. Fast travel ships as **4 planar lift cabins** — the `2×2`
-> SUBSET of the lattice, every second node on both axes (owner 2026-08-27,
-> [markoaudit/plans/elevators-2x2.md](markoaudit/plans/elevators-2x2.md): 4×4
-> was too dense; the other 12 columns stay geometry without a cabin) — with a
-> discovery-unlock set and a console command. The lift EPIC (diegetic cabin,
-> Prebuild ride, doors wait for the Fresh swap) is in flight per that plan.
+> **Status: adjacent travel built, fast travel + diegetic 2×2 lift machine
+> BUILT (HEAD `799597b5`)** (game layer, `src/game` / `giga_game`), on top of
+> [floors.md](floors.md) / [world.md](world.md). Fast travel ships as **4
+> planar lift cabins** (`kLiftGridDim = 2`, `kFastHubsPerFloor = 4`, centers
+> `{16, 80}²`, [markoaudit/plans/elevators-2x2.md](markoaudit/plans/elevators-2x2.md):
+> 4×4 was too dense; the other 12 columns stay plain shafts without cabins)
+> — stamped with `stamp_lift_pillars` + `stamp_lift_protection`, with
+> `LiftButton` / `LiftPanel` portals (`dress_lift_portals`), discovery-unlock,
+> async Prebuild + `LiftRide::WaitFresh` (cabin doors open when `nav.ready()`,
+> `!mediumPass.wakes_pending()`, and `!voxelMirror.entry_upload_pending()`).
+> Console `ride` and `[` / `]` bindings were removed (2026-11-30); dev console
+> keeps `teleport`/`tp` and `fasttravel`/`ft`.
 >
 > - **Code:** [src/game/elevator.h](src/game/elevator.h) /
 >   [.cpp](src/game/elevator.cpp) (`ride_elevator`, `landHub`), driven load-first
 >   by [src/game/floor_stream.h](src/game/floor_stream.h)
->   (`FloorStreamer::travel` / `::teleport`);
+>   (`FloorStreamer::travel` / `::teleport`, `prebuild_begin` / `prebuild_finish`);
 >   [src/game/fast_travel.h](src/game/fast_travel.h) /
 >   [.cpp](src/game/fast_travel.cpp) (`FastTravelState`, `fast_travel_gate`,
->   `on_fast_hub`, `fast_hub_cell`); console `fasttravel` / `ft`
->   ([src/game/console.cpp](src/game/console.cpp)).
+>   `on_fast_hub`, `fast_hub_cell`, `fast_hub_near`); console `fasttravel` /
+>   `ft` ([src/game/console.cpp](src/game/console.cpp)).
 > - **Tests:** [tests/game_test.cpp](tests/game_test.cpp) (`test_elevator`,
 >   `test_floor_travel`, `test_fast_travel`),
 >   [tests/suite_console.inl](tests/suite_console.inl) (the gate's refusal set).
@@ -34,15 +37,16 @@ stack.
 
 - **Transition (a DIRECTION, not `±1`) — built.** `FloorStreamer::travel` resolves
   the direction to the **nearest labelled floor** on that side
-  (`next_labelled_floor`); on the shipped building, down from 0 reaches −8.
-  Ordinary lifts may
-  be ridden **from anywhere** on the floor. From floor 0 you reach −1 or +1.
+  (`next_labelled_floor`, over the active registered floors: `4` padic, `5` blame,
+  `6` khrushi; game starts at `start_floor_number() = 6`).
   `ride_elevator` resolves the target **number** to its resident module/layer
-  through the `FloorRegistry`, folds the rider's record back on the departed
-  floor, and re-embodies it on the destination — carrying the player's camera
-  yaw/pitch/fov + fly mode across the fresh body. The rider keeps x/y and lands
-  at the **mirrored position** on the adjacent floor. `FloorStreamer::travel`
-  wraps it to **load the destination on demand first** (see below).
+  through the `FloorRegistry` and moves the **SAME entity** across layers
+  (updating `Transform::layer` and `Transform::pos`, resetting `Velocity` and
+  removing `Impact` — no `fold_back` / re-embody rebuild, preserving camera,
+  `NpcRef`, and `RpgStats`). The rider keeps x/y (or lands in the chosen cabin
+  when `landHub >= 0`) and arrives at `arrivalCoord` (`kFloorArrivalCoord = 3`
+  in `floor_gen.h`, `kArrivalCoord = 3` in `save.h`). `FloorStreamer::travel` /
+  `teleport` load the destination on demand first.
 - **Fast travel — the planar cabins (built 2026-08-04; grid cut to `2×2` = 4
   lifts 2026-08-27, elevators-2x2.md).** A **teleport** to
   any *already-unlocked* floor number, skipping intermediate floors — usable
@@ -66,45 +70,32 @@ An elevator stores a destination **floor number**. At use time the game resolves
 elevator naturally leads to whatever module now holds that number — the elevator
 definition never changes.
 
-## The 4×4×4 lattice
+## The 4×4 structural lattice & 2×2 lift cabins
 
-A **fixed, seed-independent** lattice of **64 nodes** per floor module, at cell
-spacing 32 (centres `{16, 48, 80, 112}` on each axis). The geometry MODULE is what
-guarantees a shaft + lobby at every node: `stamp_lattice` walks the lattice itself
-and lays the corridors along its lines. Since the generic per-kind generator was
-purged there is ONE room stride (4) and ONE storey height (3 cells) for every
-`FloorKind` — the per-kind arithmetic below described that deleted generator.
-Historically: because 32 divides every
-`FloorKind`'s storey height (4/8/16/4) and room stride (8/16/32/8), a node always
-lands on a slab + room line, so the generator can carve a guaranteed shaft + lobby
-at every node on every floor kind. The lattice is stamped **identically on every
-floor** (like the reference's fast-elevator cabins), so a player always knows
-where the hubs are, and fast-travel between the same node on different floors is
-positionally stable.
-
-The same 64 nodes are **also the coarse graph for navigation** — and that half is
-**built** ([nav.md](nav.md)). The lattice is a cyclic `(Z/4)³` torus graph (each
-node has 6 wrapped neighbours), which is exactly what lets the baked pathfinding
-avoid the reference's spanning-tree "seam" bug on the 3-torus — a tree cut over a
-torus produces 240-step antipode detours. The bake (coarse graph + 64 flow fields
-+ `route_step`) already runs on every floor load. The *fast-travel teleport* now
-rides the planar `4×4` face of the same lattice (see the status note); only the
-per-`iz` node version is still unbuilt. Full design + history:
-[nav.md](nav.md), `master_prompt.md` §7 (#11), agent memory `torus-nav-baking`.
+A **fixed, seed-independent** structural lattice of **4×4** shaft/corridor
+columns per floor module (`kLatticeDim = 4`, spacing 32, centres
+`{16, 48, 80, 112}`), while **active lift cabins** sit on its **2×2 subset**
+(`kLiftGridDim = 2`, `kFastHubsPerFloor = 4`, centres `{16, 80}²`,
+[src/game/fast_travel.h](src/game/fast_travel.h)). `stamp_lift_pillars` and
+`stamp_lift_protection` (`floor_gen.cpp`) stamp and shield all 4 lift shafts
+across Z with an opening and cabin floor/ceiling at `kFloorArrivalCoord = 3`.
+(Note: the old 4×4×4 = 64-node `FloorNav` / `route_step` lattice bake was deleted
+on 2026-10-12 and replaced by `ZoneNav` in [zone_nav.h](src/game/zone_nav.h)
+via `RebakeScheduler`.)
 
 ## Transition mechanics
 
 **Resolved (adjacent travel):**
 
 - **Landing.** The rider keeps the two coordinates tangent to the module's
-  gravity axis and drops to the destination's arrival storey — a cell known to be
-  air on every floor kind, written along whichever axis `floor_gravity_regime()`
-  calls down ([gravity.md](gravity.md); x/y/z are equal citizens). The player's
-  view direction and fly mode are preserved across the body swap.
+  gravity axis (or lands on the chosen cabin when `landHub >= 0`) and moves to
+  the destination's `arrivalCoord` (`kFloorArrivalCoord = 3`), on the **same
+  entity** (`Transform::layer`/`pos`, `Velocity` cleared, `Impact` removed).
 - **Unloaded destination.** `ride_elevator` alone no-ops if the target floor
-  isn't resident; `FloorStreamer::travel` closes this by calling `ensure_loaded`
-  on the destination **first**, then riding, then `keep_only` to unload the floor
-  just left ([floors.md](floors.md) streaming).
+  isn't resident; `FloorStreamer::travel`/`teleport` load the destination
+  **first** (or the lift machine builds it asynchronously via
+  `prebuild_begin` / `prebuild_finish`), then move the entity, then `keep_only`
+  to unload the departed floor ([floors.md](floors.md) streaming).
 
 **Resolved (fast travel, 2026-08-04):**
 
@@ -123,18 +114,20 @@ per-`iz` node version is still unbuilt. Full design + history:
 
 The manifesto ([ARCHITECTURE.md](ARCHITECTURE.md) §Манифест п.4) asked for **48
 columns**: 4×4 fixed fast-travel, 4×4 procedural down, 4×4 procedural up. Owner's
-decision: **keep the 16 that exist and let each column offer all three.** Three
-KINDS of transition do not require three SETS of columns.
+decision: **keep the planar hubs and let each cabin offer all three** (2×2 = 4
+lift cabins on `{16, 80}²`, while the remaining 12 columns of the 4×4 lattice
+stay plain shafts). Three KINDS of transition do not require three SETS of
+columns.
 
-That is also the only version that leaves the lattice alone, and the number is
-worth stating because it is not small: `nav::kNodes == kLatticeCount ==
-kLatticeDim³`, so five nodes per axis would take the fine nav bake from **128 MiB
-to 250 MiB** and break the nav-cache wire pin (`kNavCoarseWire == 13056`, sized at
-64 nodes). Three separate sets would have needed a second lattice constant.
+(Historical note: the 4×4×4 fine `nav::kNodes` / `kNavCoarseWire == 13056` bake
+cited in earlier versions of this doc was deleted in 2026-10-12 in favour of
+`ZoneNav`.)
 
 The window adds a place to CHOOSE, not a mechanism: ВНИЗ/ВВЕРХ and the fast-travel
-rows all start the lift machine from the cabin (Prebuild + the door law). The
-console `ride up/down` and the `[`/`]` keys that used to sit beside it were a
+rows all start the lift machine from the cabin (`Prebuilding` → `SwapRefresh` →
+`SwapDoorsNav` → `SwapUpload` → `WaitFresh` → `Idle`, opening the cabin doors on
+`nav.ready() && !mediumPass.wakes_pending() && !voxelMirror.entry_upload_pending()`).
+The console `ride up/down` and the `[`/`]` keys that used to sit beside it were a
 second ride past the machine and its doors; `ride` was removed 2026-11-30 (owner),
 the keys long before. Dev jumps remain `tp`/`ft`, and a synchronous arrival into
 a cabin waits for the same `WaitFresh` signal as the machine.
@@ -162,6 +155,7 @@ Two seams had to be made honest first:
 
 ## Connections
 
-Shares its 64-node lattice with the baked [nav.md](nav.md) coarse graph; moves
-along [world.md](world.md) `W`; resolves through the [floors.md](floors.md)
-registry. Moves entities' `Transform::layer` ([ecs.md](ecs.md)).
+Moves along [world.md](world.md) `W`; resolves through the [floors.md](floors.md)
+registry and [doors.md](doors.md) lift portals (`dress_lift_portals`). Moves
+entities' `Transform::layer` ([ecs.md](ecs.md)) and waits on `RebakeScheduler`
+(`ZoneNav` / `WaitFresh`).

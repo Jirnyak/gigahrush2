@@ -6,6 +6,10 @@
 > [floor_registry.h](../../src/game/floor_registry.h).
 > Это направление `world-architect` из мандата владельца — шаблоны комнат,
 > зональные эффекты, аномалии этажей, интерьеры.
+>
+> **Актуализация на HEAD (2026-12-01, `799597b5`):**
+> - **Модули этажей и каталог (§2.1, §3.1 закрыты сносом цепочек):** `FloorKind` сведён к **3** модулям с собственными папками (`Padic`, `Blame`, `Khrushi`, [src/game/floor_spec.h](../../src/game/floor_spec.h)); предикатная цепочка `floor_spec_for(int)` и `FloorCatalog::resolve` с паттернами удалены (2026-11-29). Теперь этаж существует только по явной заявке модуля (`FloorCatalog::claimed(int)` возвращает `nullptr` на незаявленных номерах; по умолчанию 4 = `padic`, 5 = `blame`, 6 = `khrushi`, [src/game/floor_catalog.h](../../src/game/floor_catalog.h)), а правила задаёт `floor_spec(FloorKind)` и `floor_gravity_regime(FloorKind)` ([src/game/floor_gen.cpp](../../src/game/floor_gen.cpp)). Стена модулей `src/game/floors/<имя>/` видит игровой слой только через [src/game/floor_window.h](../../src/game/floor_window.h).
+> - **Комнаты и расстановка (§2.2–§2.4, §2.6):** `room_zone.h`, `floor_room_mask`, `RoomBit` и `RoomRecovery` удалены. Их заменили 3D-зоны `FloorRooms` (`RoomBox`, `RoomFeature`, `RoomRecord` с `owner`/`rep`/`occupants`, [src/game/room.h](../../src/game/room.h)), вектор из 20 глаголов (`data/verbs.csv`), мебель строками модуля (`FloorSpec::wallDevices` / `floorDevices` / `ceilingLights` / `crates`), `RoomTargetAnchor` и единая постановка через `prop_system.h`. Таблицы аномалий (`FloorAnomalyDef`) в коде нет.
 
 ---
 

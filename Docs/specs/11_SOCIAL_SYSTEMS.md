@@ -4,6 +4,10 @@
 > Контракты: [speech.h](../../src/game/speech.h), [rumour.h](../../src/game/rumour.h),
 > [vendor.h](../../src/game/vendor.h), [quest.h](../../src/game/quest.h),
 > [faction_relations.h](../../src/game/faction_relations.h).
+>
+> **Актуализация на HEAD (2026-12-01, `799597b5`):**
+> - **Квесты/контракты снесены, свидетельство и летопись построены:** `quest.h` и `contract.h` удалены (сейв v26). Всевидящий `relations_drain_deaths` заменён 4-ступенчатой системой свидетельства (`deed_publish` [src/game/deed.h](../../src/game/deed.h) → `witness_step` [src/game/witness.h](../../src/game/witness.h)), которая судит поступки (`kill`, `strike`, `heal`, `toilet`, `rob`) по зрению (`sub_march`) и слуху (`kVerbHearM`), учитывает владельца/уместность зоны `Room` (зануляет цену в уместной комнате, игнорирует `kDeedNotPerson` и `kWorldActor`), гнёт матрицу фракций и репутацию комнаты и подшивает факты в **летопись** `Chronicle` ([src/game/chronicle.h](../../src/game/chronicle.h), CANON S21, сейв v27+).
+> - **Торговля, слухи, диалог:** `vendor_kind_for(dominant_faction(...))` и 6-аргументный `rumour_for` живы (5-аргументный шим удалён); добавлены бартер с рублём `kItemRuble` ([src/game/barter.h](../../src/game/barter.h)) и настольный разговор в [src/game/conversation.h](../../src/game/conversation.h).
 
 ---
 

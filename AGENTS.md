@@ -5,7 +5,7 @@
 > 1. [AGENTS.md](AGENTS.md) (Operational mandates, DOD/ECS rules, no-exceptions invariant)
 > 2. [README.md](README.md) (Graf Irnyak / Klaus Schwab Architectural Manifesto & World Invariants)
 > 3. [jirnyak.md](jirnyak.md) (Purge Mandate & Data-Driven Content Boundaries)
-> 4. [master_prompt.md](master_prompt.md) (Owner standing directives & unlimited token policy)
+> 4. `master_prompt.md` — **удалён 2026-08-23** и заменён [CANON.md](CANON.md) + [NEXT_SESSION.md](NEXT_SESSION.md) + [problems.md](problems.md) (политика безлимитных токенов и директивы владельца перенесены ниже в этот файл)
 > 5. [SKELETON.md](SKELETON.md) (КАРТА КОДА КАК ОНА ЕСТЬ — что ИСПОЛНЯЕТСЯ, с
 >    адресом у каждой строки и пометкой ПРАВДА/РАСХОЖДЕНИЕ. Правило файла:
 >    утверждение без адреса — не строка этого файла; судит ctest `doc_refs`.
@@ -13,13 +13,13 @@
 >    трогай. Правил карту — позови `cmake --build build --target docs_sync`
 >    перед коммитом: номер строки руками не правится, он производное.
 >    `ARCHITECTURE.md` архивирован в `history/` 2026-10-01 — его роль здесь)
-> 6. [CANON.md](CANON.md) (Канон систем S1–S15 — эталон, относительно которого судятся
+> 6. [CANON.md](CANON.md) (Канон систем S1–S33 — эталон, относительно которого судятся
 >    расхождения; записан со слов владельца 2026-08-17/19; S12 комнаты, S13 решение
->    агента, S14 контейнер, S15 время — 2026-08-20; S33 ЛЕСТНИЦА — закон зависимости
->    всего ядра, 2026-12-01. Любой код сверяется с ним;
+>    агента, S14 контейнер, S15 время — 2026-08-20; S32 вещь и навес — 2026-11-30;
+>    S33 ЛЕСТНИЦА — закон зависимости всего ядра, 2026-12-01. Любой код сверяется с ним;
 >    решения по эпикам — в markoaudit/plans/)
 > 7. [CONTINUE.md](CONTINUE.md) (Промт-эстафета большой чистки: метод, состояние,
->    очередь, посадочные приёмы — вход для продолжающих сессий)
+>    очередь, посадочные приёмы — вход для продолжающих сессий) и [NEXT_SESSION.md](NEXT_SESSION.md) (текущий вход следующей сессии)
 
 > **ЭТАП ВЫПУСКА (владелец, 2026-11-29) — читать до первого коммита.** Jirnyak и
 > marko1olo — партнёры 50/50. Игра у нас уже есть, ядро почти готово, страница в
@@ -84,7 +84,7 @@
 > systems. Keep the engine core game-agnostic.
 >
 > **Tokens are unlimited - maximize; do NOT economize.** The owner standing mandate
-> ([master_prompt.md](master_prompt.md) SS1.4): pour everything into the result.
+> (исторический `master_prompt.md` §1.4, перенесено сюда при его удалении 2026-08-23): pour everything into the result.
 > Explore deeply, read widely, fan out **many subagents** for read-only research and
 > parallel isolated work, and verify thoroughly - never cut a corner or skip a check
 > to save tokens. Spend freely on getting it *right*.
@@ -107,7 +107,7 @@ each one**. Correctness first; speed is a side effect of not backtracking.
   Subagents are for **bounded, low-risk** work: read-only research, or one
   clearly-scoped isolated file — not multi-file architecture. This bounds what a
   subagent may **write**, not how many you run: read-only fan-out is encouraged
-  and uncapped (§1.4 of [master_prompt.md](master_prompt.md)) — parallel research,
+  and uncapped (бывш. `master_prompt.md` §1.4, перенесено выше) — parallel research,
   source and doc reconnaissance, adversarial review of a plan, independent second
   opinions. The lead performs the interconnected edit itself, in verified
   increments. Every assignment states role, why delegated, the files to read,

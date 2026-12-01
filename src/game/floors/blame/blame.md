@@ -10,23 +10,25 @@
 
 ## Файлы
 
-- `blame.h` — манифест: клейм номера **5** (паттерн дал бы Commercial),
-  `kBlameGravity = NegZ`, `kBlameGroundCoord = 3` — НАМЕРЕННО равен
-  падиковскому, чтобы не трогать `save.h kArrivalCoord` и глобальные
-  frame-хелперы `floor_gen.h` (шов «второй модуль → per-kind хелперы» отложен
-  сознательно).
-- `blame_gen.cpp` — вся геометрия (разбор ниже).
-- `blame_module.cpp` — регистрация клейма + `blame_place` (строка
-  `kContentPlacers`), которая отвечает **НОЛЬ** со своей причиной — та же форма,
-  что `blame_doorways` с нулём дверей. Своих пропсов/лута/НПЦ у модуля
-  по-прежнему нет; хук под них с 2026-11-08 ЕСТЬ.
+- `blame.h` — манифест: клейм номера **5** (`kBlameFloorNumber`),
+  `kBlameGravity = NegZ`, `kBlameGroundCoord = 3` — равен общей координате
+  прибытия лифтового столба `kFloorArrivalCoord` (`floor_gen.h`, равенство
+  проверяется `static_assert` в `floor_gen.cpp`), а также строка правил модуля
+  `kBlameRules` (`FloorKind::Blame`, pop 24, hostility 0.80f).
+- `blame_gen.cpp` — вся геометрия (разбор ниже) и `blame_rooms` (гермолобби
+  узлов решётки с `kRoomTagHermetic`).
+- `blame_module.cpp` — `blame_place` (строка `kContentPlacers`), которая
+  отвечает **НОЛЬ** со своей причиной — та же форма, что `blame_doorways` с
+  нулём дверей. Своих пропсов/лута/НПЦ у модуля по-прежнему нет; хук под них
+  ЕСТЬ.
 
-Швы наружу: строка в `floor_spec.h/.cpp` (FloorKind::Blame, спека: pop 24,
-hostility 0.8), room-mix + диспетч-строки в `floor_gen.cpp` (gen/declare/apply,
-комнаты, доруэи — **0 дверей**, и с 2026-11-08 `kContentPlacers` →
-`blame_place` = **0 вещей**), ~~строка ролей в `role.h`~~ — роли снесены целиком
-коммитом d93a5e6b, клейм в `floor_catalog.cpp`. Тестовые пины: suite_floorcatalog (клейм бьёт
-паттерн), suite_navcache 540 = 15×**6**×6.
+Швы наружу: `FloorKind::Blame` в `floor_spec.h`, манифестная строка
+`kBlameRules` читается через `floor_gen.cpp` (`kFloorRules[]`, т.е. `floor_spec(FloorKind::Blame)`) —
+в `floor_spec.cpp` живут только формулы V-глубины; диспетч-строки в
+`floor_gen.cpp` (10 таблиц: gen/declare/apply/gravity/rooms/doorways/place/
+antourage/genVersion/rules — **0 дверей** и **0 вещей**), ~~строка ролей в
+`role.h`~~ — роли снесены целиком, клейм в `floor_catalog.cpp`. Тестовые пины:
+`suite_floorcatalog` (клейм 5). (`nav_cache` снесён 2026-09-30.)
 
 ## Пайплайн генератора (порядок = скульптура, менять осторожно)
 
@@ -76,11 +78,13 @@ face/deck) — стадию можно тюнить, не перекатывая
    - `stamp_roofs` — крыши домов в СЛОВАХ 6–7 КЛЕТКИ НИЖЕ (конвенция
      падиковского сэндвича). Ретюн-фикс: нижне-словная крыша = клетка-капкан,
      см. problems.md §57.
-   - `stamp_lattice_markers` — hub-pad перекраска, угловые столбы, финальная
-     зачистка стволов.
+   - `stamp_lattice_markers` — финальная зачистка 3×3 колодцев стволов (прежняя
+     перекраска `hub-pad` и угловые столбы снесены с бескабинным телепортом;
+     2×2 лифтовые столбы и щит поверх модуля ставят `stamp_lift_pillars` /
+     `stamp_lift_protection` в `floor_gen.cpp`).
 
-`blame_declare_rules` = регистр суб-материалов + гравитация NegZ;
-`blame_apply_rules` = обнуление флюид-полей (рециклlevel слот).
+`blame_declare_rules` = регистр суб-материалов + гравитация `kBlameGravity` (`NegZ`);
+`blame_apply_rules` = пустой no-op (поля воды и газа снесены, вода — материя автомата).
 
 ## Как проверять (быстрее и честнее скриншота)
 

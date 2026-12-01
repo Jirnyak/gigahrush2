@@ -1,15 +1,16 @@
 # Floors — Modules on the level stack
 
-> **Сверка 2026-08-27:** резидентов ТРИ — padic, blame (этаж 5) и khrushi
-> (этаж 6, открытый микрорайон — `src/game/floors/khrushi/khrushi.md`);
-> появился четвёртый per-kind шов `floor_antourage_extra` (модульный антураж
-> поверх generic-бейка, строка в таблице floor_gen.cpp). `nav::AsyncBake`
-> МЁРТВ (двойной бейк §26 закрыт — `RebakeScheduler`, `rebake.h:3`); сериализация
-> number→module и холодного пула СДЕЛАНА (`save.h` v18). Раздел room_zone
-> описывает код верно, но CANON S12.2/S13.9 его отменяют (вида комнаты не
-> существует) — судьба у rooms-object. С 2026-11-08 таблиц диспатча ДЕВЯТЬ —
-> добавилась `kContentPlacers` (`floor_place_content`, хук расстановки
-> содержимого модулем, CANON S23).
+> **Сверка 2026-12-01 (HEAD `799597b5`):** резидентов ТРИ (`FloorKind`: `Padic`
+> этаж 4, `Blame` этаж 5, `Khrushi` этаж 6 = `start_floor_number()`); в
+> `floor_gen.cpp` ДЕСЯТЬ таблиц диспетча (добавлена `kFloorRules` для
+> манифестных `FloorSpec`, `floor_spec.cpp` хранит только V-кривую глубины).
+> `nav::AsyncBake`, `FloorNav` и `nav_cache` СНЕСЕНЫ — нав по зонам
+> (`ZoneNav`) и видимость света (`LightVisBake`) печёт `RebakeScheduler`
+> ([rebake.h](src/game/rebake.h)). Сериализация `FloorRegistry`, холодного пула
+> (`NpcPool::save_rows`), `PropRecord`/`CorpseRecord` и `Chronicle` СДЕЛАНА
+> (`save.h` `kSaveVersion = 31u`). Раздел `room_zone` ниже описывает снесённую
+> систему (теперь [room.h](src/game/room.h) `FloorRooms` + `RoomFeature`/
+> `RoomRecord` и [settle.h](src/game/settle.h) `Settlement` / `RoomTargetAnchor`).
 
 > **Status: built** (game layer, `src/game` / `giga_game`). The engine provides
 > the substrate ([world.md](world.md)); the module system, floor-number
@@ -63,12 +64,13 @@ elevator target (floor number)  ──►  FloorRegistry  ──►  ModuleId  �
 
 - Floors occupy an array indexed roughly **−127 … 127**, **sparsely populated** —
   not every slot is filled; modules load/unload on demand.
-- Game starts at floor **0**. An elevator ride takes a DIRECTION, not an offset:
-  `next_labelled_floor` reaches the **nearest labelled floor** on that side,
-  because the stack is deliberately sparse — on the shipped building `[` from 0
-  lands on **−8**, not on −1. (Historical wording said it reaches −1 /
-  +1. See [elevators.md](elevators.md) for the `4×4×4` = 64-node fast-travel
-  lattice (which doubles as the [nav.md](nav.md) coarse graph).
+- Game starts at **`start_floor_number()`** (`6`, khrushi — claimed in
+  `floor_catalog.cpp`). An elevator ride takes a DIRECTION (`FloorStreamer::travel`),
+  not an offset: `next_labelled_floor` reaches the **nearest labelled floor** on
+  that side, because the stack is deliberately sparse (today: `4` padic, `5`
+  blame, `6` khrushi). See [elevators.md](elevators.md) for the `2×2` lift
+  cabins (`kLiftGridDim = 2`, `kFastHubsPerFloor = 4`, centres `{16, 80}²`) on
+  the 4×4 structural lattice.
 - W does not wrap ([world.md](world.md)); floors have a genuine top and bottom.
 
 ## Global vs. local — the rule-set boundary
@@ -167,13 +169,14 @@ orthogonal pieces, so identity, content, and residency stay decoupled:
 - **`FloorSpec`** ([src/game/floor_spec.h](src/game/floor_spec.h)) is a module's
   rule-set row (population, faction mix, hostility, age window, device bands,
   crate mix) — the "local modifiers" of the boundary above. **Each row lives in
-  its module's manifest** (`kPadicRules`, `kBlameRules`, `kKhrushiRules`); the
-  seam hands it out as `floor_spec(kind)`. `FloorKind` names MODULES only — one
-  value per folder, held one-to-one by `source_rules` (owner, 2026-11-29: the
-  four folderless archetypes Residential/Commercial/Industrial/Derelict, all
-  drawn by padic under different rules, and the mob themes keyed by them, were
-  cut). The depth law — `floor_danger`/`floor_mob_tier`/`mob_count_for_floor`
-  by the floor's number — stays a world law; the module's row adds to it. `generate_floor`
+  its module's manifest** (`kPadicRules`, `kBlameRules`, `kKhrushiRules`);
+  `floor_gen.cpp` (`kFloorRules`) hands it out as `floor_spec(kind)`, while
+  `floor_spec.cpp` holds the V-shape depth math (`floor_depth01` /
+  `floor_danger` / `floor_mob_count` / `floor_mob_tier`). `FloorKind` names
+  MODULES only — one value per folder (`Padic`, `Blame`, `Khrushi`), held
+  one-to-one by `source_rules` (owner, 2026-11-29: the four folderless
+  archetypes Residential/Commercial/Industrial/Derelict, all drawn by padic under
+  different rules, and the mob themes keyed by them, were cut). `generate_floor`
   ([src/game/floor_gen.h](src/game/floor_gen.h)) turns `(seed, number, spec)` into
   the module's whole 128³ interior. 
   
@@ -264,32 +267,34 @@ keepRadius = 0)` reserves `2*keepRadius + 2` recyclable `LevelStack` slots (enou
 for the momentary overlap during a ride) and keeps the rest of the population cold
 in the `NpcPool` ([npcs.md](npcs.md)).
 
-- **Enter** (`ensure_loaded(number)`): the first time a module is entered its
-  crowd is seeded **once** into the cold pool, which labels every seeded record
-  with the floor's number (so they land in `pool.floor_bucket(number)`); a free
-  slot is allocated; the floor is brought up in **three steps** (below); and the crowd
-  — **whoever is currently in that floor's bucket** — is embodied. Records already
-  embodied elsewhere (e.g. the player standing on another floor) are **skipped**,
-  so nobody is duplicated. The
-  first ever load — before any player exists — designates the module's candidate
-  as the player. Right after the geometry is built, the floor's **dressing is
-  baked** into a per-module `AntourageBake` (pipes, wires, curtains — mesh on
-  voxel anchors, the grid is never written, see [antourage.md](antourage.md)),
-  and then its **navigation** into a per-module `FloorNav` (coarse graph + flow
-  fields, freed on unload, retrieved via `nav_at`), with an opt-in disk cache —
-  see [nav.md](nav.md). **Today only the tests read that one:** the app runs its
-  own async bake (`begin_floor_nav` / `nav::AsyncBake` in `main.cpp`) after doors
-  are stamped, so the full bake currently runs TWICE per load and the cache dir
-  is never set ([problems.md](problems.md) §26). Both bakes
-  are pure functions of `(grid, number, seed)`, so both are freed on eviction and
-  neither is ever persisted.
+- **Enter** (`ensure_loaded(number)` / `prebuild_begin` + `prebuild_finish`): the
+  first time a module is entered its crowd is seeded **once** into the cold
+  pool via `seed_module_once` (`seed_floor_from_spec`), labelling every seeded
+  record with the floor's number (into `pool.floor_bucket(number)`); a free
+  slot is allocated; `build_world_half` brings up the world (laws →
+  restore-or-generate → rules → `floor_awaken` + `floor_open_frontier` →
+  `stamp_lift_protection` → `bake_antourage` + `floor_antourage_extra`);
+  `declare_zones` (`rooms_build`) declares `FloorRooms`; and `embody_crowd`
+  materializes whoever is currently in `pool.floor_bucket(number)` through
+  **settlement** (`settle_begin` + `embody_settled` in [settle.h](src/game/settle.h),
+  using `FloorRooms` & live geometry rather than cold coordinates). Records
+  already embodied elsewhere are **skipped**. The first ever load — before any
+  player exists — designates `FloorModule::candidate` (generation-checked
+  `NpcHandle`) as the player and runs `needs_new_trip`. (`FloorNav`,
+  `nav_at`, `set_nav_bake`, `set_nav_cache_dir`, and `nav::AsyncBake` were all
+  deleted in 2026-09/10; `RebakeScheduler` bakes `ZoneNav` and `LightVisBake`
+  on a `ClearanceField`/`MacroGrid` snapshot after `floor_declare_doors` and
+  `floor_place_content`.)
 - **Leave** (`unload` / `keep_only`): every embodied body on the floor is
-  `fold_back`'d into its cold record (position/state deltas persist), the layer is
-  freed, and the slot returns to the free-list. An invalid handle (a body the
-  elevator already destroyed) folds back as a clean no-op.
-- **Travel** (`travel(...)`): load the destination on demand → `ride_elevator`
-  ([elevators.md](elevators.md)) → adopt the fresh player body into the
-  destination module → `keep_only` prunes back to the kept window.
+  `fold_back`'d into its cold record (position and `RpgStats` persist), orphan
+  layer entities are destroyed, the layer is freed, and the slot returns to the
+  free-list.
+- **Travel** (`travel(...)` / `teleport(...)`): load the destination on demand →
+  `ride_elevator` ([elevators.md](elevators.md), moves the **same entity** across
+  layers without destroying/re-embodying it) → adopt it into the destination
+  module's `bodies` → `keep_only` prunes back to the kept window. (In-cabin lift
+  machine rides use `prebuild_begin` on a background worker + `prebuild_finish`
+  + `LiftRide::WaitFresh`.)
 
 **The population never grows per visit.** Re-entering a floor re-embodies its
 **current roster** — the live `floor_bucket` — not a fresh crowd: seeding is
@@ -326,7 +331,11 @@ a **visited floor be its snapshot** instead of being rebuilt
 | 1. `floor_declare_rules` | the module's **LAWS** — gravity frame, registries | **always**, before any geometry exists |
 | 2. `generate_floor` **or** a snapshot restore | the **GEOMETRY** | one or the other, never both |
 | 3. `floor_apply_rules` | the module's rules laid **on top** — fluids, seeded content | **always**, after geometry is final |
-| 4. `floor_awaken` | ОБХОД РОЖДЕНИЯ: агрегаты клетки (`medium_level` + `medium_mobile`) и инвариант страницы (CANON S16.9) — [world/floor_awaken.h](src/world/floor_awaken.h) | **always**, ОБЕИМИ ветками, после того как содержимое стало окончательным |
+| 4. `floor_awaken` + `floor_open_frontier` | ОБХОД И ФРОНТИР РОЖДЕНИЯ: агрегаты клетки (`medium_level` + `medium_mobile`), инвариант страницы (CANON S16.9) и раскрытие подвижного фронтира — [world/floor_awaken.h](src/world/floor_awaken.h) | **always**, ОБЕИМИ ветками, после того как содержимое стало окончательным |
+
+Дальше приложение объявляет зоны (`rooms_declare`), двери (`floor_declare_doors`,
+`floor_dress_lift_portals`), расставляет контент модуля (`floor_place_content` на
+generate-ветке) и запускает `RebakeScheduler` (`ZoneNav` + `LightVisBake`).
 
 The frame is a property of the **module**, not of the saved bytes, which is
 exactly why the snapshot does not carry it and why a restored floor still needs
@@ -376,17 +385,19 @@ revived:
   fix a bug, and every existing save silently decodes into a subtly different
   floor. A whole snapshot does not care what the generator becomes tomorrow.
 
-## Open questions (resolve when implementing)
+## Status of formerly open questions
 
-- Serialization of the number→module mapping (and the cold pool) across saves.
-- Larger `keepRadius` and the 4×4×4 fast-travel lattice
-  ([elevators.md](elevators.md)): multiple live floors at once, and pre-warming
-  likely destinations.
+- Serialization of the `FloorRegistry`, cold `NpcPool` (`save_rows`), `FastTravelState`,
+  `Chronicle`, and per-floor `PropRecord`/`CorpseRecord` is **DONE** (`save.h`,
+  `kSaveVersion = 31u`).
+- Larger `keepRadius` beyond `0`: `FloorStreamer` reserves `2*keepRadius + 2`
+  slots, and the `2×2` lift cabins (`kLiftGridDim = 2`) + async `prebuild_begin` /
+  `prebuild_finish` handle multi-slot transitions.
 
 ## Connections
 
 Built on [world.md](world.md); consumes global [monsters.md](monsters.md) /
 [items.md](items.md) / [macrosim.md](macrosim.md); reached via
 [elevators.md](elevators.md); bakes [antourage.md](antourage.md) and
-[nav.md](nav.md) on load; places [props.md](props.md); may install
-[gravity.md](gravity.md) / [fields.md](fields.md) overrides.
+`ZoneNav` + `LightVisBake` (`RebakeScheduler`) on load; places [props.md](props.md);
+may install [gravity.md](gravity.md) / [fields.md](fields.md) overrides.

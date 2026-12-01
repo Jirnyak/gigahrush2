@@ -10,19 +10,32 @@ a `CameraTag` each frame. Move the tag to another entity and the view follows.
 
 ## Model
 
-`compute_camera(reg, aspect)` finds the first `view<Transform, CameraTag>`
-entity and returns `CameraMatrices { view, proj, eye, forward, valid }`:
+`compute_camera(reg, aspect, up = {0, 0, 1})` finds the first
+`view<Transform, CameraTag>` entity and returns `CameraMatrices { view, proj,
+eye, forward, valid }`:
 
 - `eye = Transform::pos + CameraTag::eyeOffset`. For an embodied character the
   `eyeOffset.z` is derived from the record's `height_mm` at embodiment
-  ([npcs.md](npcs.md)), so the view sits at that body's stature — switching into
-  a shorter or taller character (or respawning into a new body) immediately looks
-  from the new eye height.
+  (`body_eye_height` in [src/game/embody.cpp](src/game/embody.cpp), [npcs.md](npcs.md)),
+  so the view sits at that body's stature — switching into a shorter or taller
+  character (or respawning into a new body) immediately looks from the new eye
+  height.
 - `forward = camera_forward(yaw, pitch)` — the shared yaw/pitch → direction
   function, so mouselook, movement, and rendering agree.
-- `view = lookAt(eye, eye + forward, +Z)`; `proj = perspective(fovY, aspect, …)`
-  with **Y flipped** (`proj.m[5] = -proj.m[5]`) for Vulkan's +Y-down clip space.
+- `view = lookAt(eye, eye + forward, up)`; `proj = perspective(fovY, aspect,
+  0.05f, kWorldExtent)` with **Y flipped** (`proj.m[5] = -proj.m[5]`) for
+  Vulkan's +Y-down clip space.
 - `valid = false` when no camera entity exists (renderer falls back gracefully).
+
+Additional entry points in [src/sim/camera.h](src/sim/camera.h):
+- `camera_eyes(reg, out, cap)` — collects up to `cap` `Transform::pos +
+  CameraTag::eyeOffset` eye positions without requiring swapchain `aspect`;
+  consumed by [src/sim/presence.h](src/sim/presence.h) to centre the presence
+  bubble on the sim side (multi-centre ready up to `kMaxPresenceCenters = 8`).
+- `compute_stereo_camera(reg, eyeAspect, ipd = kDefaultIpd, up)` — parallel-axis
+  left/right eye matrices (`kDefaultIpd = 0.064f`, clamped design range
+  `[kMinIpd = 0.050f, kMaxIpd = 0.078f]`); currently a prepared stub not wired
+  to render passes.
 
 ## Clip-space note
 

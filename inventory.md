@@ -1,11 +1,18 @@
 # Инвентарное меню — одна сетка на все случаи
 
-> **Сверка 2026-08-23:** торговля тем же экраном ПОСТРОЕНА (`BarterPreview`/
-> `BarterTerms`, `main.cpp:6150`, `barter.h`; conversation.md уже документирует);
-> сейв давно v18, не v15. S14 исполнен (v17): держатель ОДИН — канонический
-> `Inventory` 64 слота; ящик — проп `supply_crate`, труп — RagdollRoll-проп с
-> тем же Container-компонентом. Из S14 осталось: сделка как две стороны-НАБОРА
-> и владелец комнаты — с rooms-object.
+> **Сверка 2026-12-01 (HEAD `799597b5`):** торговля тем же экраном ПОСТРОЕНА
+> (`BarterPreview` / `BarterTerms`, [barter.h](src/game/barter.h);
+> conversation.md уже документирует); сейв сейчас `kSaveVersion = 31u`
+> ([save.h](src/game/save.h)), а содержимое ящиков и трупов с v20 едет в
+> поэтажный `floor_<N>.sav` как `PropRecord` и `CorpseRecord`. S14 исполнен:
+> держатель ОДИН — канонический `Inventory` (`384 B` = 64 слота × 6 Б `ItemSlot`
+> с `uint16_t count` и `uint8_t condition`); ящик — проп с `Container`, труп —
+> `RagdollRoll`-проп с `Container` и `Interactable::Kind::Corpse`.
+> Двухрукая экипировка (`Equipped`: `handL`, `armor`, `handR`, `off` в
+> [equip.h](src/game/equip.h)) и кнопка «Использовать» через единую дверь
+> `serve_start` / `serve_item_verb` ([serve.h](src/game/serve.h)) + `use_best_heal`
+> ([loot.h](src/game/loot.h)) в бою; авто-сбор `loot_containers_step` удалён
+> (2026-12-01).
 
 Инвентарь в дереве уже универсален: 8×8 POD-прямоугольник у каждого, кто может
 держать предметы — строка пула, воплощённое тело, игрок
@@ -13,24 +20,27 @@
 ОДИН клеточный виджет, а «свой инвентарь», «торговля с NPC», «контейнер» —
 это не три окна, а три РЕЖИМА одного окна с разной политикой.
 
-- **Код:** `Inventory` / `ItemSlot` ([inventory.h]), перенос —
-  `inventory_give` (единственный примитив передачи), торговые правила —
-  [src/game/vendor.h](src/game/vendor.h), решения экипировки — [equip.h];
+- **Код:** `Inventory` / `ItemSlot` ([inventory.h](src/game/inventory.h)), перенос —
+  `inventory_give` ([item_table.h](src/game/item_table.h) / `inventory_give.cpp`),
+  ящики — `container_take_slot` / `container_put_one`
+  ([container.h](src/game/container.h), списывает/возвращает `supply_item_at`),
+  торговые правила — [src/game/vendor.h](src/game/vendor.h), решения
+  экипировки — `Equipped` / `equip_hand` / `equip_item` ([equip.h](src/game/equip.h)),
+  защита надетых слотов при скрапе — `held_slots_mask` ([combat.h](src/game/combat.h))
+  + `craft_scrap_slot(inv, keep)` ([craft.h](src/game/craft.h));
   виджет — [src/render/inventory_ui.h](src/render/inventory_ui.h)
   (InvUiSide — вторая сторона), проводка обыска — [src/app/main.cpp].
-- **Статус:** сетка и режимы «свой»/«контейнер»/«труп» ПОСТРОЕНЫ
-  (2026-08-17, «универсалочка» владельца): E у ящика/трупа открывает
-  двухсторонний экран — чужая витрина слева, своя справа, Enter несёт с
-  активной стороны, Tab — сторона, T — забрать всё; вес-бар с бюджетом
-  тела. Авто-высасывание ящиков по близости СНЯТО; ящик — хранилище
-  (`Container::condition` — износ едет в обе стороны, дюп-ремонт закрыт).
-  Торговля тем же экраном — СЛЕДУЮЩАЯ (политика бартера, инкремент B).
-  Ограничение «частичный забор/вклад не переживает перезаход» ЗАКРЫТО
-  сейвом v15 (2026-08-17): каждый ящик едет ЦЕЛИКОМ (`ContainerRecord` —
-  контент, износ, kind, opened) и каждый труп тоже (`CorpseRecord` — поза,
-  силуэт, слоты, searched); рефреш на уходе с этажа/сейве, штамповка после
-  детерминированного респавна ([save.h] refresh_floor_records /
-  apply_container_records / spawn_corpse_records).
+- **Статус:** сетка и режимы «свой»/«контейнер»/«труп»/«бартер» ПОСТРОЕНЫ:
+  E у ящика/трупа открывает двухсторонний экран — чужая витрина слева, своя
+  справа, Enter несёт с активной стороны, Tab — сторона, T — забрать всё;
+  вес-бар с бюджетом тела. Авто-сбор `loot_containers_step` удалён; ящик —
+  хранилище (`Container::condition` — износ едет в обе стороны, дюп-ремонт
+  закрыт).
+  Частичный забор/вклад переживает перезаход через поэтажный снимок
+  `floor_<N>.sav` (`PropRecord` с инвентарём пропа и `CorpseRecord` с позой,
+  силуэтом, слотами, `searched`; `kSaveVersion = 31u`, [save.h](src/game/save.h)):
+  рефреш на уходе с этажа/сейве, штамповка при восстановлении
+  (`spawn_corpse_records` / `spawn_prop_records`).
 
 ## Виджет
 
@@ -44,17 +54,17 @@
 Действия из клетки — кнопки контекста, и каждая кнопка это СУЩЕСТВУЮЩИЙ
 примитив, не новая логика:
 
-| действие      | примитив                              | когда доступно |
-|---------------|----------------------------------------|----------------|
-| экипировать   | `equip_item` ([equip.h])               | `equip_slot != None` |
-| снять         | `unequip_slot`                         | предмет в решении |
-| использовать  | `apply_consumable` / use-пути          | категория съедобна/аптечка |
-| выбросить     | спавн Pickup под ноги                  | всегда |
-| перенести →   | `inventory_give` в правую сетку        | режим со второй сеткой |
+| действие      | примитив                                             | когда доступно |
+|---------------|------------------------------------------------------|----------------|
+| экипировать   | `equip_item` / `equip_hand` ([equip.h](src/game/equip.h)) | `equip_slot != None` |
+| снять         | `unequip_slot`                                       | предмет в решении |
+| использовать  | `serve_start` (`serve_item_verb`) / `use_best_heal`  | съедобное/питьё/аптечка |
+| выбросить     | `spawn_pickup` под ноги                              | всегда |
+| перенести →   | `inventory_give` / `container_take_slot` / `container_put_one` | режим со второй сеткой |
 
 Меню НЕ владеет данными: обе стороны — указатели на живые `Inventory`, все
 мутации идут через примитивы, у которых уже есть свои законы (стеки через
-`inventory_give`, решения через `equip_item` + `sync_armour`).
+`inventory_give`, решения через `equip_item`/`equip_hand` + `sync_armour`).
 
 ## Три режима, одна политика
 

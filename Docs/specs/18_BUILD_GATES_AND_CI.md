@@ -5,6 +5,11 @@
 > [tools/check_source_rules.cmake](../../tools/check_source_rules.cmake),
 > [.github/workflows/cmake-multi-platform.yml](../../.github/workflows/cmake-multi-platform.yml),
 > [AGENTS.md](../../AGENTS.md) §Build.
+>
+> **Актуализация на HEAD (2026-12-01, `799597b5`):**
+> - **CI расширен до 4 workflow** в `.github/workflows/`: `source-rules.yml`, `mac-build.yml` (`macos-14`, Clang + MoltenVK + CPU-тесты `ctest --output-on-failure -E "medium_test|verlet_test"`), `win-build.yml` (`windows-latest`, MSVC + Ninja + фиксированный Vulkan SDK + CPU-тесты) и `stale.yml`. GPU-сьюты `medium_test` и `verlet_test` исключены на раннерах без GPU; `ctest` запускается с `--output-on-failure`.
+> - **13 гейтов `ctest` в [CMakeLists.txt](../../CMakeLists.txt):** `world_test`, `medium_test`, `verlet_test`, `audit_findings`, `game_test`, `e2e_test`, `source_rules`, `wired`, `tables_fresh`, `csv_columns`, `row_law`, `doc_refs`, `ladder`.
+> - **Шейдеры и заголовки:** список `_giga_glsl_includes` передаётся в `DEPENDS` всех растровых шейдеров и `medium_sim.comp`, а `CMAKE_CONFIGURE_DEPENDS` отслеживает 4 заголовка (`types.h`, `gpu_light_grid.h`, `gpu_medium_pass.h`, `light_vis_bake.h`) для `-DGIGA_*`. Асимметрия платформ (§2: `/EHsc` vs `-fno-exceptions`, отсутствие LTO/UBSan на MSVC) и отсутствие `-Werror` / `GIGA_TSAN` (§4.2–§4.3) сохраняются.
 
 ---
 

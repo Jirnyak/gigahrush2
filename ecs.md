@@ -1,45 +1,57 @@
 # ECS — Entities, components, systems
 
-> **Сверка 2026-08-23:** таблица компонентов врёт в обе стороны —
-> `AngularVelocity`/`Rotation` МЕРТВЫ (`components.h:128`), живых
-> `RigidBody`(:151)/`ContactForm`(:179)/`CarriedBy`(:193)/`JointLink`(:207) в ней
-> нет. «Order per tick» — треть реального цикла (нет ai/wander/rigid/charge/
-> diffusion/rebake). Сверяться с `src/ecs/components.h` и `main.cpp`, не с этим доком.
+> **Сверка с кодом на `799597b5`:** таблица универсальных компонентов и порядок
+> тика синхронизированы с [src/ecs/components.h](src/ecs/components.h) (22
+> `GIGA_ROW` POD-компонента), [src/app/main.cpp](src/app/main.cpp) и
+> архитектурой лестницы S33 ([CANON.md](CANON.md)).
 
 The engine uses **EnTT** directly, aliased to `giga::Registry` / `giga::Entity`
 so call sites don't leak the third-party type. Built with `ENTT_NOEXCEPTION` to
-match the core's `-fno-exceptions`.
+match the core's `-fno-exceptions` (on MSVC `/EHsc` is used for STL compatibility,
+while `source_rules` enforces no exceptions across both hosts). All core
+components are POD structs registered via `GIGA_ROW` (no virtuals, no heap
+pointers).
 
 - **Code:** [src/ecs/registry.h](src/ecs/registry.h),
   [src/ecs/components.h](src/ecs/components.h)
-- **Systems:** [src/sim/](src/sim)
-- **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md) §L0
+- **Systems:** [src/sim/](src/sim), [src/game/](src/game)
+- **Architecture:** [SKELETON.md](SKELETON.md), [CANON.md](CANON.md) S33
 
-## Universal components
+## Universal components (`src/ecs/components.h`)
 
-These are the *engine-core* components — the minimum to move things and view
-the world. All POD. A game adds its own (health, faction, inventory) alongside.
+These are the *engine-core* POD components (`GIGA_ROW`, 22 types total) — the
+minimum to move bodies, attach joints/parts, anchor sub-voxel props, and render.
+Game modules (`src/game/`) layer gameplay components (`BodyPlan`, `Gait`,
+`PropOf`, `PropMesh`, `PropLight`, `Interactable`, `PropFallMode`, `ShieldProgram`,
+`Charge`, `ChargeArmed`, `SubVoxelAnchor`, `Health`, `Faction`, `Inventory`, etc.)
+alongside them per the S33 ladder.
 
 | Component | Purpose |
 |-----------|---------|
-| `Transform` | `pos` (world units) + `layer` (which W-layer) |
+| `Transform` | `pos` (world units) + `layer` (`LayerId`, storage slot W) |
 | `Velocity` | linear velocity |
-| `AABB` | half-extents for collision |
+| `AABB` | half-extents for swept-AABB collision & culling |
+| `Mass` | kg — physical context (`E = mv²/2`, `p = mv`) |
+| `Impact` | speed killed by collision this step; game layer consumes and removes |
 | `GravityAffected` | opt-in to layer gravity; `grounded` set by physics |
 | `Jump` | jump impulse + `wants_jump` request |
-| `CameraTag` | yaw/pitch/`fovY`/eyeOffset — marks the view entity |
+| `Climb` | ladder/surface climb state (`active`, `wasOnWall`, wall normal `nx`/`ny`/`nz`) |
+| `CameraTag` | `yaw`/`pitch`/`fovY`/`eyeOffset`/`recoilPitch` — marks the view entity |
 | `Controller` | move speed, `wishDir` intent, `fly` toggle |
-| `Mass` | kg — THE universal physical context (`E = mv²/2`, `p = mv`) |
-| `Impact` | the speed a collision killed this step; the game layer consumes and removes it |
-| `SelfIntegrating` | tag: "I move myself" — `physics_step` EXCLUDES these (projectiles) |
+| `SelfIntegrating` | tag: excluded from `physics_step` (projectiles, `rigid_body_step` bodies) |
 | `NoClip` | tag: integrate + wrap, no gravity, no jump, no sweep (debug) |
-| `Renderable` | cosmetic body colour for the body pass; the sim never reads it |
-| `AngularVelocity` / `Rotation` | tumbling spin, integrated by `physics_step` |
-| `StaticPropTag` / `DynamicBodyTag` / `PropMeshTag` | prop render-path filters |
+| `Renderable` | base RGB colour for `PropPass` / `collect_body_instances`; sim never reads it |
+| `RigidBody` | 60 B (`static_assert`): `quat q`, angular velocity `w`, `invInertia`, `restitution`, `friction`, `sleepTicks`, `sleeping` — integrated by `rigid_body_step` |
+| `ContactForm` | sphere cluster (`kMaxContactSpheres = 14` of `Sphere` offset + radius) for rigid-body world collision |
+| `CarriedBy` | parent `carrier` entity + local `offset` + `hand` (`uint8_t`, `-1` unbound, `0`/`1` left/right) |
+| `JointLink` | parent entity + local `anchor` + `halfExtents` + `qLocal` (`attach_joint`, `attachment_reaper_step`) |
+| `BodyPart` | single part entry (`halfExtents`, `localOffset`, `qLocal`, `color`, `shape`) |
+| `BodyParts` | up to `kMaxBodyParts = 8` `BodyPart` entries (e.g. 7-part humanoid body) expanded by `collect_body_instances` |
+| `StaticPropTag` / `DynamicBodyTag` / `PropMeshTag` | `PropPass` / `collect_body_instances` render-path tags |
 
-Ten of those seventeen were missing from this table until 2026-08-06, and three
-of them (`SelfIntegrating`, `NoClip`, `Impact`) change what `physics_step` does —
-so the table is the contract, not a sample.
+*(Historical note: `AngularVelocity` and `Rotation` were removed in 2026-08-21 and
+replaced by `RigidBody` + `ContactForm` + `JointLink` + `CarriedBy`, and later
+`BodyPart` / `BodyParts` for multi-part body instancing.)*
 
 ## The player is not special
 
@@ -52,16 +64,36 @@ entity; `camera` reads the view off it; `controller` and `physics` move it.
 
 - Free functions, `*_step(Registry&, …, float dt)`, over EnTT views
   (`reg.view<A, B>()`). No hidden state.
-- Order per tick: `input.apply → controller_step → physics_step`,
-  (`fluid_step` is NOT in the tick — see [fluid.md](fluid.md)),
-  then `compute_camera` for rendering. See [ARCHITECTURE.md](ARCHITECTURE.md)
-  §Simulation loop.
+- **Per-tick sim order (`src/app/main.cpp`, `kSimHz = 125`):**
+  1. `input.apply` (when active controller exists)
+  2. AI, status & controller: `ai_panic_publish_step` → `perceive_step` →
+     `ai_step` → `ai_equip_step` → `controller_step` → `samosbor_step` →
+     `status_step` → `ai_patrol_step` → `serve_step` → `place_errand_step` →
+     `wander_step` → `faction_feud_step` → `guide_step` → `look_step` →
+     `door_crowd_step`
+  3. Physics, bodies & impacts: `slow_step` → `physics_step` → `gait_step` →
+     `rigid_body_step` → `attachment_reaper_step` → `impact_damage_step`
+  4. Combat, actions, charges & world mutations: `ranged_step` →
+     `hand_switch_step` → `player_throw_step` → `player_melee_step` →
+     `mob_attack_step` → `projectile_step` → `charge_step` (on carve settle:
+     `anchor_validate_step` → `antourage_carve_step` → `patch_emitter_field`)
+  5. Economy/deaths/macrosim: `encumbrance_step` → `needs_step` →
+     `loot_dead_mobs` → `finalize_deaths` → `macroSim.step` (every
+     `kMacroPeriodTicks = 250`)
+- **Once per render frame (`src/app/main.cpp`):** `body_parts_step` (builds
+  7-part `BodyParts` poses via `form_gait_pose` / `form_rest_pose` /
+  `form_part_joint`) → `compute_camera` → GPU passes (`VoxelMirror::flush`,
+  `GpuMediumPass::record_substeps`, `VerletPass::record_sim`, `GpuLightGrid`,
+  `GpuCullPass`, `RaymarchPass::record_light`/`record`, `PropPass::record`
+  `Dynamic` + `Static`, `VerletPass` draws). Cellular fluid (`fluid_step` on CPU)
+  is retired in favour of `GpuMediumPass`.
 - Spawn via factory functions; never construct entities ad-hoc across the
   codebase.
 - Data-less tags use `view<Tag>`.
 
 ## Connections
 
-Components consumed by every system in [physics.md](physics.md),
-[controller.md](controller.md), [camera.md](camera.md). Game systems
-([monsters.md](monsters.md), [npcs.md](npcs.md)) add components here.
+Components consumed by core systems in [physics.md](physics.md),
+[controller.md](controller.md), [camera.md](camera.md), and rendered via
+[render.md](render.md). Game systems ([monsters.md](monsters.md),
+[npcs.md](npcs.md), [props.md](props.md)) layer their components alongside.

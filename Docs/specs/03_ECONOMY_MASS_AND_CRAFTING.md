@@ -4,6 +4,11 @@
 > Закон: [AGENTS.md](../../AGENTS.md). Контракты: [items.md](../../items.md),
 > [encumbrance.h](../../src/game/encumbrance.h), [craft.h](../../src/game/craft.h).
 > Дефекты: [problems.md](../../problems.md) §35, §39, §10.
+>
+> **Актуализация на HEAD (2026-12-01, `799597b5`):**
+> - **Слоты экипировки и износ:** `Equipped` ([src/game/equip.h](../../src/game/equip.h), 4 Б POD) жив и переведён на схему двух рук `handL`/`handR`/`armor`/`off` (слот `Tool` заменён правой рукой; `Psi` не введён). `ItemSlot` ([src/game/inventory.h](../../src/game/inventory.h), `64 × 6 Б = 384 Б`) несёт `count` (`uint16_t`) и `condition` (`uint8_t`), а `ItemDef::durability` ([src/game/item_table.h](../../src/game/item_table.h), 443 предмета включая `kItemRuble`) подключён в UI/ремонт; `WearKind::Fouling` и `Jamming` не реализованы.
+> - **Экономика, снаряжение и XP:** `economy.csv` и `quest.h`/`xp_for_quest` удалены; вместо них работают `data/loadouts.csv` ([src/game/loadout_table.h](../../src/game/loadout_table.h)) с единой выдачей `loot_roll` и осью богатства `record_wealth` ([src/game/loot_roll.h](../../src/game/loot_roll.h)), бартер ([src/game/barter.h](../../src/game/barter.h)) и единая дверь опыта `deed_publish` → `deed_xp_step` ([src/game/deed.h](../../src/game/deed.h), [src/game/xp.h](../../src/game/xp.h)).
+> - **Нужды и шаги:** `Needs` ([src/game/npc_pool.h](../../src/game/npc_pool.h)) расширился до **40 Б** (`hpBank`); облегчение и питание сведены в единую дверь `serve_start` / `serve_step` ([src/game/serve.h](../../src/game/serve.h), с лужами материала `urine`), а `encumbrance_step` ([src/game/encumbrance.cpp](../../src/game/encumbrance.cpp)) публикует шаги (`NoiseSource::Footstep`) для **всех** заземлённых движущихся тел и пишет `Climb::pace`/`Climb::run` ([src/ecs/components.h](../../src/ecs/components.h)) с тратой воды на бег `kRunWaterPerSec`.
 
 ---
 

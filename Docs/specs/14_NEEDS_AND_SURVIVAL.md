@@ -4,6 +4,11 @@
 > Контракты: [needs.h](../../src/game/needs.h),
 > [encumbrance.h](../../src/game/encumbrance.h),
 > [npc_pool.h](../../src/game/npc_pool.h), [room_zone.h](../../src/game/room_zone.h).
+>
+> **Актуализация на HEAD (2026-12-01, `799597b5`):**
+> - **Структура `Needs` расширена до 40 байт** (добавлен `hpBank`, [src/game/npc_pool.h](../../src/game/npc_pool.h)).
+> - **§4 («туалета нет») и §8 (`room_zone.h`) закрыты:** `room_zone.h`, `kRoomRecovery`, `use_best_food`/`use_best_drink` и мгновенное `relieve_needs(100,100)` из `main.cpp` удалены (`source_rules` запрещает прямые вызовы клока из `src/app/`). Еда, питьё, сон и облегчение для любого тела идут через единую дверь `serve_start` / `serve_step` ([src/game/serve.h](../../src/game/serve.h), CANON S27.1) поверх потоковых окон `Acting` ([src/game/action.h](../../src/game/action.h)); облегчение вне уместной зоны роняет субвоксели материала `urine` (`relief_urine`, [data/materials.csv](../../data/materials.csv)) в GPU-автомат.
+> - **§6 («NPC беззвучны») закрыт:** `encumbrance_step` ([src/game/encumbrance.cpp](../../src/game/encumbrance.cpp)) публикует `NoiseSource::Footstep` для **всех** заземлённых движущихся тел с каденцией `footstep_period_ticks`, пишет `Climb::pace`/`Climb::run` ([src/ecs/components.h](../../src/ecs/components.h)), обновляет `body_forces` и списывает `kRunWaterPerSec` на беге. Грубых часов нужд для холодных NPC в `MacroSim` (§5) по-прежнему нет.
 
 ---
 

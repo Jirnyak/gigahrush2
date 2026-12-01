@@ -45,8 +45,9 @@
 |  - Toroidal 3D wrapping on X/Y/Z axes                                   |
 |  - Destructible materials via probabilistic damage penetration          |
 |  - Samosbor waves & real-time floor geometry baking                     |
-|  - 16 elevator shafts (4x4 lattice), each serving fast-travel AND rides |
-|  - Hermetic rooms: Living, Toilets, Kitchens, Workshops, Smoking, Lairs |
+|  - 4 elevator shafts (2x2 lattice), each serving fast-travel AND rides   |
+|  - Floor modules under src/game/floors/ (padic #4, blame #5, khrushi #6)|
+|    declare rooms/zones via verbs & tags                                |
 +-------------------------------------------------------------------------+
                                     | EnTT ECS Views / Zero-Alloc Ticks
                                     v
@@ -64,7 +65,7 @@
 - **Toroidal Wrapping:** X, Y, and Z axes wrap seamlessly (`wrap_macro` / `wrap_delta`). Falling off any face re-enters from the opposite side. Level stack (W axis) does not wrap.
 
 ### 2. Macropopulation — Cold Society Simulation (Single Source of Truth)
-- **1,000,000 Cold Society NPCs:** Tracks the entire population of the Gigahrush tower (names, level, 8 attributes, inventory, relationships, perks, home floor).
+- **1,000,000 Cold Society NPCs:** Tracks the entire population of the Gigahrush tower (names, `RpgStats` sheet with `Str`/`Agi`/`Int` + `level`/`xp`/`psi`, inventory, relationships, home floor; perks deferred).
 - **Embodiment Sync:** When a floor loads, up to 16,000 NPCs are contextually embodied into active floor ECS entities. Upon floor transition/save, embodied state syncs back to the cold macropopulation.
 
 ### 3. Samosbor Dynamics & Real-Time Reconfiguration
@@ -79,7 +80,7 @@
 ### 5. RPG & 8-Attribute System ($2^3$ Power-of-Two Storage)
 - **Baseline (Level 0):** 8 attribute points, 1 perk point. Base HP = 100, Base Psi = 100 (`kBaseHp`/`kBasePsi`, [src/game/rpg.h](src/game/rpg.h) — the pool is symmetric with HP).
 - **Leveling:** Each level grants +1 Attribute Point. Every 2nd level grants +1 Perk Point.
-- **8 Attributes** — *TARGET, not yet built.* Today `enum class Attr { Str, Agi, Int }` and `RpgStats.attr[3]` ([src/game/rpg.h](src/game/rpg.h)); the pool's generic block already reserves 8 slots, so slots 3..7 are free. See the conflict table at the end of [history/ARCHITECTURE.md](history/ARCHITECTURE.md) (archived 2026-10-01).
+- **8 Attributes** — *TARGET; 3 of 8 built today.* `enum class Attr { Str, Agi, Int }` and `RpgStats.attr[3]` ([src/game/rpg.h](src/game/rpg.h)), stored in `NpcPool::rpg_` since save v30 (the old unnamed `attr_` block was removed in save v24, perks are deferred). Slots 4..8 (`Charisma`..`Speed`) are target design not yet in `Attr`. See the historical conflict table at the end of [history/ARCHITECTURE.md](history/ARCHITECTURE.md) (archived 2026-10-01).
   1. **Strength (Сила):** Melee damage multiplier (+1%).
   2. **Agility (Ловкость):** Weapon reload / attack speed (+1%).
   3. **Intelligence (Интеллект):** Psi damage (+1%).
@@ -97,7 +98,7 @@
 
 ### 7. Inventory Grid & Equipment
 - **Grid Layout:** Fixed $8 \times 8$ inventory grid + carry weight — **64 kg + 4 kg per point of Strength** ([rpg.h](src/game/rpg.h) `carry_capacity_g`; both constants are powers of two in kg, so a capacity is always even). Every item carries `mass_g` in whole grams, the same unit and column name props and mobs use. Overload costs pace, sleep and stealth — and, because the load joins the body's `Mass`, it also makes falls hurt and knockback shift you less, through laws that did not change ([items.md](items.md), [encumbrance.h](src/game/encumbrance.h)).
-- **Slots:** Weapon, Armor, Tool (`equip.h:33` — Psi slot not built yet; Flashlight with durability/battery).
+- **Slots:** `handL` (LMB), `handR` (RMB), `armor` ([src/game/equip.h](src/game/equip.h) — two universal hand slots replaced the old Weapon/Tool split; `off` bitmask toggles active items in hands such as flashlights).
 - **Death Drops:** Dead NPCs drop inventory into floor cell containers ($128^3$).
 
 ---
@@ -108,14 +109,18 @@
 per-system docs; until 2026-08-09 no such index existed here. This is it.
 
 **Authority, in order.** [AGENTS.md](AGENTS.md) (hard rules, working method) →
-[CANON.md](CANON.md) (**эталон замысла, S1–S16** — всё судится относительно него)
+[CANON.md](CANON.md) (**эталон замысла, S1–S33** — всё судится относительно него, включая **S33 Лестница**: ациклический граф ступеней ядра и `src/game/` от каркаса `L0` к фракциям `L8` под гейтом `ctest ladder`)
 → [SKELETON.md](SKELETON.md) (code as it IS, every line addressed) → the
 per-system files below. "What's next" lives in
-[markoaudit/plans/INDEX.md](markoaudit/plans/INDEX.md) and
-[CONTINUE.md](CONTINUE.md); [problems.md](problems.md) is the defect registry
-(§1–§59) and outranks any doc that disagrees with a measured finding —
-but trust its body, not its stale summary. (`master_prompt.md` and
-`Docs/MASTER_ROADMAP.md` deleted 2026-08-23 — superseded by CANON + plans.)
+[markoaudit/plans/INDEX.md](markoaudit/plans/INDEX.md),
+[NEXT_SESSION.md](NEXT_SESSION.md) and [CONTINUE.md](CONTINUE.md);
+[problems.md](problems.md) is the defect registry (§1–§90; §90 fixes the
+release-stage workflow and partner roles) and outranks any doc that disagrees
+with a measured finding — but trust its body, not its stale summary.
+(`master_prompt.md` and `Docs/MASTER_ROADMAP.md` deleted 2026-08-23 —
+superseded by CANON + plans.)
+
+**Floor modules (`src/game/floors/`):** 3 isolated modules today — `padic` (floor #4), `blame` (floor #5), `khrushi` (floor #6, start floor), compiled behind the `GIGA_FLOOR_SELF_<name>` / `GIGA_FLOOR_SEAM` wall ([floors.md](floors.md)).
 
 **Design specs & roadmap** — the forward-looking layer, added 2026-08-09:
 
@@ -154,11 +159,11 @@ from the reasoning half on purpose.
 
 | Layer | Documents |
 |---|---|
-| World / voxels | [world.md](world.md) · [voxels.md](voxels.md) · [fields.md](fields.md) · [gravity.md](gravity.md) · [destruct.md](destruct.md) |
+| World / voxels | [world.md](world.md) · [voxels.md](voxels.md) · [fields.md](fields.md) · [gravity.md](gravity.md) · [destruct.md](destruct.md) · [doors.md](doors.md) · [ddalight.md](ddalight.md) |
 | Simulation | [physics.md](physics.md) · [controller.md](controller.md) · [camera.md](camera.md) · [fluid.md](fluid.md) · [diffusion.md](diffusion.md) · [nav.md](nav.md) |
-| Game layer | [floors.md](floors.md) · [elevators.md](elevators.md) · [npcs.md](npcs.md) · [ai.md](ai.md) · [macrosim.md](macrosim.md) · [monsters.md](monsters.md) · [items.md](items.md) · [props.md](props.md) · [antourage.md](antourage.md) |
-| Platform | [render.md](render.md) · [ecs.md](ecs.md) · [events.md](events.md) · [netcode.md](netcode.md) |
-| Cross-cutting | [performance.md](performance.md) · [jirnyak.md](jirnyak.md) · [worldgen.md](worldgen.md) (tombstone) |
+| Game layer | [floors.md](floors.md) · [elevators.md](elevators.md) · [npcs.md](npcs.md) · [ai.md](ai.md) · [macrosim.md](macrosim.md) · [monsters.md](monsters.md) · [items.md](items.md) · [props.md](props.md) · [antourage.md](antourage.md) · [inventory.md](inventory.md) · [loadout.md](loadout.md) · [conversation.md](conversation.md) · [powergrid.md](powergrid.md) · [production.md](production.md) |
+| Platform / UI / Audio | [render.md](render.md) · [audio.md](audio.md) · [hud.md](hud.md) · [menu.md](menu.md) · [ecs.md](ecs.md) · [events.md](events.md) · [netcode.md](netcode.md) |
+| Cross-cutting / QA | [performance.md](performance.md) · [bugs.md](bugs.md) · [jirnyak.md](jirnyak.md) · [worldgen.md](worldgen.md) (tombstone) |
 
 ---
 

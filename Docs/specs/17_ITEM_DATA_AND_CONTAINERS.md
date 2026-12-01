@@ -39,6 +39,11 @@
 > **`stack_declared` ПОДКЛЮЧЁН 2026-09-30** (критерий приёмки §5, четвёртый
 > пункт): `gen_item_table.py` роняет генерацию, если объявленный автором стак не
 > совпадает со `stack_max`. 161 строка из 443 несёт объявление, все 161 сходятся.
+>
+> **Актуализация на HEAD (2026-12-01, `799597b5`):**
+> - **`kItemCount == 443`** ([src/game/item_table.h:49](../../src/game/item_table.h), добавлен `kItemRuble` в сейве v14). Пин гейта `csv_columns` в [CMakeLists.txt](../../CMakeLists.txt) актуален как `covered=5/17 columns=102 live=73 gen=11 writeonly=7 dead=11`.
+> - **Контейнеры и хранение (§3.2 закрыт):** `Container` ([src/game/container.h](../../src/game/container.h)) переведён на канонический `Inventory` (**64 слота**, `384 Б`; `kContainerRollSlots = 4` ограничивает только число бросков при генерации), а сами ящики и подобранные/брошенные вещи (`PropRecord`, `PickupRecord`) сохраняются в `floor_<N>.sav` (сейв v20+).
+> - **Выдача снаряжения:** добавлены [data/loadouts.csv](../../data/loadouts.csv) ([src/game/loadout_table.h](../../src/game/loadout_table.h)) и единая дверь `loot_roll` / `record_wealth` ([src/game/loot_roll.h](../../src/game/loot_roll.h)).
 
 ---
 

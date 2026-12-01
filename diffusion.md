@@ -9,12 +9,13 @@ a **gradient to flee up or seek down** with *no pathfinding*.
 
 - **Code:** [src/sim/diffusion.h](src/sim/diffusion.h) /
   [.cpp](src/sim/diffusion.cpp)
-- **Test:** [tests/world_test.cpp](tests/world_test.cpp) (`test_diffusion`)
-- **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md) §L2
+- **Tests:** [tests/world_test.cpp](tests/world_test.cpp) (`test_diffusion`),
+  [tests/suite_diffusion.inl](tests/suite_diffusion.inl) (`test_diffusion_all`)
+- **Architecture:** [SKELETON.md](SKELETON.md)
 
-It is the sibling of [fluid.md](fluid.md): the same field substrate, the same
-deterministic double-buffered pattern — but relaxation + decay instead of gravity
-+ mass conservation.
+While liquids, gases, and loose rubble moved to the GPU cellular medium
+automaton ([fluid.md](fluid.md), CANON S16), `"danger"` scent diffusion keeps
+the deterministic double-buffered CPU solver over a macro `Field<float>`.
 
 ## Model
 
@@ -64,16 +65,21 @@ vec3 g = diffusion_gradient(field, grid, x, y, z);
 // danger rises along +g  →  an agent FLEES along −g
 ```
 
-A wrapped central difference over **open** neighbours per axis, falling back to a
-one-sided difference when one side is walled (that side carries no flux) and to 0
-when both sides are walls. Cheap and allocation-free — safe to call per agent on
-the tick. This is the flee vector the utility-AI steers by. **Сверка 2026-08-23:
-абзац «nothing wires diffusion_tick» был ложью** — `diffusion_tick` живёт в
-цикле (`src/app/main.cpp:3485`), поле `danger` кормят паникующие тела
-(`ai_panic_publish_step`), градиент читает `src/game/ai.cpp:861`
-(`diffusion_gradient`), тела бегут. Система подключена целиком; S16 (CANON)
-со временем пересадит первичную правду сред на мир-автомат, поля останутся
-языком для AI.
+A wrapped central difference over **open** neighbours per axis (using
+`DiffusionScratch` face bitsets for crowd ticks, or `MacroGrid` directly for
+one-off calls), falling back to a one-sided difference when one side is walled
+(that side carries no flux) and to 0 when both sides are walls. Cheap and
+allocation-free — safe to call per agent on the tick.
+`DiffusionDriver` ([src/sim/diffusion.h](src/sim/diffusion.h)) owns the
+scratch (`back` 8 MiB, `open` 256 KiB capacity bitset, `faceX`/`faceY`/`faceZ`
+3 × 256 KiB flux bitsets, and `hotGroups` 4 KiB per-64-cell skip bitset) and
+the quiet-floor gate (`driver.hot`). In [src/app/main.cpp](src/app/main.cpp),
+`ai_panic_publish_step` writes panic through `DiffusionDriver`,
+`diffusion_tick` advances `"danger"`, and `ai_step`
+([src/game/ai.cpp](src/game/ai.cpp)) reads `diffusion_gradient` so fleeing
+bodies steer via `guide_step` ([nav.md](nav.md)). Geometry mutations notify it
+via `GeomWriter` / `diffusion_mark_cell` (and `diffusion_mark_geometry_dirty`
+for full bitset rebuild).
 
 ## What it is *not*
 
@@ -81,27 +87,27 @@ Three distinct notions of "danger" must not be conflated:
 
 - **This diffusion field** — a *dynamic, spatial, runtime* scalar that spreads and
   fades. The flee/seek gradient.
-- **Baked navigation** ([nav.md](nav.md)) — *static* shortest-path flow fields.
-  Diffusion is emphatically **not** pathfinding; it has no goal and no route.
-- **The authored per-floor danger *rating*** (`FloorSpec.hostility`,
+- **Baked zone navigation** ([nav.md](nav.md)) — *static/rebaked* zone-graph
+  and per-zone flow planes. Diffusion is emphatically **not** pathfinding; it
+  has no goal and no route.
+- **The authored per-floor hostility *rating*** (`FloorSpec::hostility`,
   [floors.md](floors.md)) — a *designer constant* that scales mob spawn count/tier.
   Nothing to do with the field.
 
 ## Where it runs
 
-`diffusion_step` runs on a coarse cadence derived FROM the sim tick, not per
-tick: `kDiffusionSweepTicks = 25` at `kSimHz = 125` is exactly **5 sweeps/s**
-([src/sim/diffusion.h](src/sim/diffusion.h)). The reference's `danger_field.ts`
-runs ~2×/s, but 125 has only the divisors 1, 5, 25 and 125, so 5/s is the
-nearest cadence that stays integral and keeps every decay figure exact. Not per
-frame. As a *cellular field* it belongs, like fluid/gas/heat, on the **GPU as an
-async-compute stencil** ([performance.md](performance.md) §The compute split); the
-current CPU implementation is the deterministic reference the GPU port must match.
-The sacred CPU agent tick never pays for the diffusion sweep.
+`diffusion_tick` runs `diffusion_step` on a coarse cadence derived FROM the sim
+tick, not per tick: `kDiffusionSweepTicks = 25` at `kSimHz = 125` is exactly
+**5 sweeps/s** ([src/sim/diffusion.h](src/sim/diffusion.h)). The reference's
+`danger_field.ts` runs ~2×/s, but 125 has only the divisors 1, 5, 25 and 125, so
+5/s is the nearest cadence that stays integral and keeps every decay figure
+exact. Not per frame; on quiet floors (`driver.hot == false`) `diffusion_tick`
+skips the sweep altogether, and PASS 1 (`hotGroups`) skips zero 64-cell runs.
+The CPU agent tick never pays for the diffusion sweep.
 
 ## Connections
 
 Stored as a [fields.md](fields.md) `float` field; blocked by [voxels.md](voxels.md)
-masks (no-flux walls); periodic on the [world.md](world.md) torus; the gradient
-feeds the future utility-AI (#12) alongside the [nav.md](nav.md) flow fields.
-Deterministic double-buffering mirrors [fluid.md](fluid.md).
+masks via [world/clearance.h](src/world/clearance.h) (`face_clearance_at >= 1`,
+no-flux walls); periodic on the [world.md](world.md) torus; the gradient feeds
+live utility-AI (`ai_step` / `guide_step`) alongside [nav.md](nav.md).

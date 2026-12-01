@@ -19,6 +19,11 @@
 >
 > Тем же днём снесены `adjusted_psi_cost` и `int_psi_duration_bonus_sec` (§2.1):
 > у пункта «решено на бумаге» больше нет и бумаги — ноль вызывающих.
+>
+> **Актуализация на HEAD (2026-12-01, `799597b5`):**
+> - Прежняя заготовка `src/sim/cellular.cpp` и `Docs/MASTER_ROADMAP.md` удалены из дерева; материю двигает GPU-автомат [shaders/medium_sim.comp](../../shaders/medium_sim.comp) / [src/render/gpu_medium_pass.h](../../src/render/gpu_medium_pass.h).
+> - Тег герметичной зоны `kRoomTagHermetic` ([src/game/room.h](../../src/game/room.h)) существует в данных комнат; глобальные флажки `Perception::samosborActive`/`samosborWarning` удалены 2026-11-30 (реакция агентов должна идти через поля мира по S27.10).
+> - Три дыры из [src/game/samosbor.h](../../src/game/samosbor.h:754-885) остаются открытыми на HEAD: пула `PSI` (расхода/регена) в симуляции нет, поля тумана в симе (`kFogField`) нет, `withLos` в `samosbor_census` остаётся `0`, а волновая перестройка геометрии в `samosbor_step` по-прежнему отсутствует.
 
 ---
 

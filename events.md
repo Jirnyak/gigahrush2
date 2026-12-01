@@ -30,11 +30,14 @@ POD array, not a graph of subscriber objects.
 
 ## Fixed POD events
 
-Every event is the same small POD (`Event`, 24 B): a `type` tag
-(`EventType`) plus three generic `a/b/c` payload slots and a producer-stamped
-`tick`. The meaning of the slots depends on the type and is documented at the
-call sites (e.g. `ItemTransferred` = `a` from, `b` to, `c` item id). No
-inheritance, no per-event heap — the ring serializes verbatim.
+Every event is the same small POD (`Event`, 24 B, `kEventTypeCount = 9`): a `type` tag
+(`EventType`), a `std::uint16_t d = 0` slot (carries the XP price for
+`EventType::Deed` via `deed_publish` in [src/game/deed.h](src/game/deed.h)),
+three `uint32_t` `a/b/c` payload slots, and a producer-stamped `tick`. The
+meaning of the slots depends on the type and is documented at the call sites
+(e.g. `ItemTransferred` = `a` from, `b` to, `c` item id; `Deed` = `a` actor,
+`b` target or `kDeedNotPerson`, `c` packed cell + verb, `d` XP clamped to
+`65535`). No inheritance, no per-event heap — the ring serializes verbatim.
 
 ## Bounded means bounded
 
@@ -59,14 +62,16 @@ Transient — это закон, а не ограничение, и у него 
 | вопрос | «это случилось СЕЙЧАС» | «это случилось» |
 | жизнь | один цикл дренажа | окно рода (такт × разрядность цены, S15) |
 | кто пишет | любой производитель | ТОЛЬКО `witness_step` — увиденное |
-| запись | `Event` 24 Б | `Fact` 32 Б, без строки текста |
-| в сейве | нет | да, `run.sav` v27 (связи не едут, пересобираются) |
+| запись | `Event` 24 Б (`d` для цены опыта) | `Fact` 32 Б (`kFactWire = 25`), без строки текста |
+| в сейве | нет | да, `run.sav` с v27 (сейчас `kSaveVersion = 31u`; связи не едут, пересобираются) |
 
 Три запроса и только три: `chronicle_near` (рядом), `chronicle_recent`
 (недавно), `chronicle_near_kind` (рядом этого рода). Слова выводит
 `fact_line` в момент показа — журнал есть ВИД на память, а не её второй
 носитель (прежний `EventFeed`, хранивший отрендеренные строки, снесён
-2026-09-30 за отсутствием потребителя). Тесты —
+2026-09-30 за отсутствием потребителя). Над тем же швом свидетелей/слухов
+живут сплетни ([src/game/rumour.h](src/game/rumour.h): 9 `RumourKind`,
+`kOverhearRange = 6.0f`, `kOverhearCooldownTicks = 250`). Тесты —
 [tests/suite_chronicle.inl](tests/suite_chronicle.inl).
 
 ## Optional replay log
@@ -78,13 +83,20 @@ grows and it survives `clear()`. `clear_log()` empties it.
 
 ## Connections
 
-Drained by whatever orchestrates a tick (the macro sim and, later, the app
-loop, immediately before `bus.clear()`; the macro sim neither publishes nor
-drains). Producers are combat (`NpcDied`), inventory transfers
-([items.md](items.md)) from `loot.cpp`/`needs.cpp`, prop detachment and
-`relations_drain_deaths`. **Three types have no live producer:** `NpcSpawned`,
-`NpcMigrated` and `FloorEntered` all go through `publish_floor_arrival`, which
-is called only from the test suite. Historically listed: the NPC pool
-([npcs.md](npcs.md)),
-inventory transfers ([items.md](items.md)), the mob table
-([monsters.md](monsters.md)), and macro migration ([macrosim.md](macrosim.md)).
+Drained every sim tick before `bus.clear()`.
+- **Producers:** `combat.cpp` (`NpcDied` in `finalize_deaths`, plus
+  `deed_publish(kVerbKill, ...)` and `deed_publish(kVerbStrike, ...)` in
+  `projectile_step`), `needs.cpp` (`EventType::Deed` on involuntary voiding),
+  `loot.cpp` / `container.cpp` / `barter` (`ItemTransferred`), `prop_system.cpp`
+  (`PropDetached`), and `witness.cpp` (`RelationChanged`).
+- **Consumers:** `deed_xp_step` ([src/game/xp.h](src/game/xp.h)) awards
+  `Event::d` XP for `EventType::Deed` to any entity with `RpgStats`;
+  `witness_step` ([src/game/witness.h](src/game/witness.h)) drains
+  `EventType::Deed` (skipping `kDeedNotPerson`), updates `FactionRelations` and
+  `RoomRecord::rep`, emits `RelationChanged`, and files `Chronicle` facts.
+- **No live producer:** `NpcSpawned`, `NpcMigrated`, and `FloorEntered` have no
+  live producer (`publish_floor_arrival` was deleted 2026-09-30;
+  `relations_drain_deaths` was deleted 2026-08-29). Historically connected: the
+  NPC pool ([npcs.md](npcs.md)), inventory transfers ([items.md](items.md)), the
+  mob table ([monsters.md](monsters.md)), and macro migration
+  ([macrosim.md](macrosim.md)).
