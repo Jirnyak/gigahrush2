@@ -33,7 +33,7 @@ up src/game/door.cpp combat                 # door_crowd_step — драйвер
 up src/game/door.cpp embody                 # то же
 up src/game/focus.cpp serve                 # serve_prop_verb — таблица «проп × глагол» в файле тел
 up src/game/prop_system.cpp body_pose       # тело из частей и переноска в файле пропа → к телам
-up src/game/prop_system.cpp combat          # Charge/ChargeArmed объявлены в combat.h → свой заголовок навеса
+up src/game/prop_system.cpp charge          # проп сам вешает навес заряда из СВОЕЙ строки → П4 (навесы ставит модуль); 2026-12-01 цель сужена с combat (L7) до charge (L5), срез 5
 up src/game/prop_system.cpp room_supply     # хук запаса supply_prop_at (факт PropDetached уже есть) → шина
 up src/game/room_supply.cpp loot            # Pickup объявлен у тел → навес вещи (items-as-props П1)
 
@@ -44,7 +44,6 @@ up src/game/mob_spawn.cpp floor_gen         # моб знает генераци
 up src/game/settle.cpp floor_gen            # floor_standable → двери гравифрейма ниже
 
 # --- таблицы → тела (T -> L7) ---
-up src/game/item_table.cpp combat           # DamageChannel объявлен у боя → в таблицу
 up src/game/ranged_table.h equip            # Equipped в таблице стрельбы → в таблицу либо к телу
 
 # --- соседний столбец (P -> L8 / M) ---
@@ -68,30 +67,22 @@ cycle floors/padic/padic
 cycle guide
 cycle hunt
 cycle impact
-cycle investigate
-cycle item_table
 cycle look
 cycle loot
-cycle loot_table
 cycle mob_behaviour
 cycle mob_spawn
 cycle monster_traits
 cycle needs
-cycle noise
-cycle npc_pool
 cycle patrol
 cycle perceive
 cycle place
 cycle prop_system
 cycle ranged_table
 cycle room_supply
-cycle rpg
 cycle samosbor
 cycle serve
 cycle settle
-cycle status
 cycle wander
-cycle weapon_table
 
 # === faction: СОСТОЯНИЕ СТУПЕНИ ФРАКЦИЙ СНИЗУ (матрица отношений) ====================
 faction src/game/macro_sim.cpp 6   # faction_affinity по матрице — спит (socialFormRatePerYear = 0)

@@ -753,7 +753,7 @@ struct SamosborPressure {
 //
 // TWO DOCUMENTED HOLES, not inventions:
 //
-//   * **PSI has no pool.** `DamageChannel::Psi` exists in [combat.h] as an
+//   * **PSI has no pool.** `DamageChannel::Psi` exists in [damage_channel.h] as an
 //     armour/mitigation channel, but there is no PSI *resource* anywhere in the
 //     tree to drain. `psiDamage` is carried so the number lives in one place for
 //     the day a pool lands; nothing reads it today. It is not routed through

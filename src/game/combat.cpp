@@ -1266,7 +1266,7 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
         due.push_back(Boom{e, tr.pos, c.explosiveG, arm.source, c.channel});
     }
     for (const Boom& b : due) {
-        // Урон и радиус — вывод из массы ВВ ([combat.h] charge_dmg/
+        // Урон и радиус — вывод из массы ВВ ([charge.h] charge_dmg/
         // charge_radius_m); соль сидов — энтити заряда, как у снаряда была.
         detonate(reg, pool, stack, layer, b.at, charge_dmg(b.explosiveG),
                  charge_radius_m(b.explosiveG), b.src,

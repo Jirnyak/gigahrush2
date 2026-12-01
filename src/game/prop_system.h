@@ -513,7 +513,7 @@ void link_detach(Registry& reg, Entity link);
 std::uint32_t attachment_reaper_step(Registry& reg);
 
 // `source` — стрелявший, только для атрибуции килла заряда-от-урона
-// (бочка: выстрел взводит ChargeArmed вместо детача; [combat.h] Charge).
+// (бочка: выстрел взводит ChargeArmed вместо детача; [charge.h] Charge).
 bool check_projectile_prop_hits(Registry& reg, LayerId layer, const vec3& projPos,
                                 const vec3& projVel,
                                 float projHitRadius, EventBus& bus,

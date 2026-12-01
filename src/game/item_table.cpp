@@ -7,7 +7,7 @@
 
 #include <cmath>
 
-#include "game/combat.h"   // DamageChannel, to pin the resist width
+#include "game/damage_channel.h" // DamageChannel, to pin the resist width
 
 namespace giga::game {
 

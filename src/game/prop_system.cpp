@@ -1,7 +1,7 @@
 #include "game/prop_system.h"
 #include "ecs/components.h"
 #include "game/body_pose.h"       // поза покоя формы — раскладка трупа (S28)
-#include "game/combat.h"          // Charge/ChargeArmed — проп-заряд от урона
+#include "game/charge.h"          // Charge/ChargeArmed — навес заряда (L5)
 #include "game/flicker.h"         // FlickerProfile — фазы щитка только у mains
 #include "game/room.h"            // room_at/declared — программа щитка из данных модуля
 #include "game/room_supply.h"     // живые хуки: проп встал += / умер −= (S12.4)
@@ -731,7 +731,7 @@ Entity spawn_prop_from_id(Registry& reg, const World& world, const vec3& worldPo
     // Universal mass from the table ([ecs/components.h] Mass): a falling or
     // thrown prop hits with E = m*v^2/2 like everything else in the game.
     reg.emplace_or_replace<Mass>(e, Mass{static_cast<float>(d.massG) * 0.001f});
-    // Строка-заряд ([combat.h] Charge): потенциал копируется на сущность.
+    // Строка-заряд ([charge.h] Charge): потенциал копируется на сущность.
     // С триггером damage выстрел ВЗВОДИТ такой проп вместо детача
     // (check_projectile_prop_hits ниже), детонацию решает charge_step.
     if (prop_is_charge(d))

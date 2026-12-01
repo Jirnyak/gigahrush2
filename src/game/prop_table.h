@@ -87,7 +87,7 @@ struct PropDef {
     std::uint16_t lightIntensityE3; // 24 интенсивность x1000
     std::uint8_t  flickerProfile;   // 26 FlickerProfile ([game/flicker.h]):
                                     //    свет И emissive носителя, синхронно
-    // ЗАРЯД ([combat.h] Charge, решение владельца 2026-08-21: «пропы в целом
+    // ЗАРЯД ([charge.h] Charge, решение владельца 2026-08-21: «пропы в целом
     // могут взрываться»). explosiveG — масса ВВ в граммах, 0 = не заряд;
     // урон и радиус детонации ВЫВОДЯТСЯ из неё (S11), не назначаются.
     std::uint8_t  chargeTrigger;    // 27 ChargeTrigger ниже

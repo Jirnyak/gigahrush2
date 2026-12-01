@@ -125,12 +125,17 @@ NPC/мобы, фракции (макропоп — отдельный разго
    `perceive.h` (заголовок без игровых включений — кольца нет). Комментарий обещал пин
    «25 м = `kGazeRange`», которого не было, — поставлен `static_assert` в `perceive.cpp`.
    PASS `up=23 cycle=40`: `witness` и `chronicle` вышли из цикла.
-5. `Charge`/`ChargeArmed` — свой заголовок навеса заряда (L5): −1 up
-   (`prop_system → combat`, если иных причин нет), рвёт `prop_system ↔ combat`.
+5. ~~`Charge`/`ChargeArmed` — свой заголовок~~ — СДЕЛАНО 2026-12-01 вместе с п.7: навес
+   `charge` (L5) — типы и вывод урона/радиуса из массы ВВ. **Нюанс:** `prop_system`
+   (L4) вешает заряд сам из своей строки — это шаг вверх и к навесу (L4→L5), строка
+   ведомости СУЖЕНА с `combat` до `charge`, а не вычеркнута; срежет её П4 (навесы
+   ставит модуль). Ранг заряда не занижен — это был бы обход прибора.
 6. `kMobVsFaction`/`mob_hostile_to` — в таблицы (класс T): −2..3 up (`hunt`, `wander`,
    `combat` → `faction_relations` там, где это единственная причина).
-7. `DamageChannel` — из `combat.h` в таблицу: −1 up (`item_table → combat`), рвёт кольцо
-   `noise → … → combat → noise`.
+7. ~~`DamageChannel` — в таблицу~~ — СРЕЗАНО 2026-12-01: словарь `damage_channel` (T),
+   генератор `item_table` включает его. Кольцо порвано: из цикла вышли 8 модулей —
+   `noise`, `item_table`, `loot_table`, `weapon_table`, `npc_pool`, `rpg`, `status`,
+   `investigate`. PASS `modules=107 up=22 cycle=32`.
 8. `Equipped` в `ranged_table.h` — развести (−1 up).
 9. `floor_standable`/`floor_cell` (гравифрейм размещения) — двери ниже сборщика: −2 up
    (`container`, `settle` → `floor_gen`).

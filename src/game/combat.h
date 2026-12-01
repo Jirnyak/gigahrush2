@@ -37,6 +37,8 @@
 #include "core/table_guard.h"  // порядок строк таблицы причин смерти
 #include "ecs/registry.h"
 #include "game/action.h"   // Acting — занятость носителя окном (CANON S22)
+#include "game/charge.h"   // Charge/ChargeArmed — навес заряда, детонация здесь
+#include "game/damage_channel.h" // DamageChannel — словарь каналов урона
 #include "game/event_bus.h"
 #include "game/status.h"
 #include "game/equip.h"    // Equipped — the decision the strict helpers read
@@ -181,13 +183,8 @@ struct PowerGridState {
 };
 static_assert(std::is_trivially_copyable_v<PowerGridState>, "PowerGridState must stay a pure POD struct");
 
-// Five channels, matching the reference's armour model and the `resist[5]` vector
-// carried by armour items.
-enum class DamageChannel : std::uint8_t {
-    Kinetic = 0, Buckshot, Energy, Fire, Psi, Count
-};
-inline constexpr std::size_t kDamageChannels =
-    static_cast<std::size_t>(DamageChannel::Count);
+// Словарь каналов урона (`DamageChannel`, `kDamageChannels`) — [damage_channel.h],
+// класс таблиц: его читают и закон урона здесь, и таблицы ниже ступени тел.
 
 // ХАЗАРД КЛЕТКИ СНЕСЁН ЦЕЛИКОМ 2026-09-23 (решение владельца). Здесь жили
 // `CellHazard`, `get_cell_hazard` и `hazard_step`, и это была не система, а
@@ -579,45 +576,9 @@ inline constexpr std::uint16_t kProjTtlMs = 4000;
 inline constexpr float kProjHitRadius = 0.75f;     // metres
 
 // ---- ЗАРЯД: проп, который взрывается --------------------------------------
-//
-// Решение владельца 2026-08-21: «пропы в целом могут взрываться, расширяемо».
-// Потенциал заряда — строка props.csv (explosive_g, charge_trigger,
-// [prop_table.h] ChargeTrigger); Charge — копия потенциала на сущности,
-// ChargeArmed — догорающий фитиль. Новая взрывчатка = строка CSV, ноль кода.
-//
-// Урон и радиус ВЫВОДЯТСЯ из массы ВВ (S11), не назначаются. Калибровка —
-// Ф-1 (60 г ТНТ): 90 урона в центре и 5.0 м осколочного радиуса — числа
-// прежней оружейной таблицы, баланс сохранён. Урон ∝ m: энергия E = m·q
-// (q ≈ 4.6 МДж/кг) линейна по массе. Радиус ∝ √m: осколков ∝ m, их
-// плотность на сфере ∝ m/R², порог поражения на кромке — константа →
-// R = c·√m.
-inline constexpr float kChargeDmgPerGram = 90.0f / 60.0f;
-inline constexpr float kChargeRadiusMPerSqrtG = 5.0f / 7.7459667f; // 5 м/√60 г
-
-inline std::int16_t charge_dmg(std::uint16_t explosiveG) {
-    return static_cast<std::int16_t>(
-        static_cast<float>(explosiveG) * kChargeDmgPerGram + 0.5f);
-}
-inline float charge_radius_m(std::uint16_t explosiveG) {
-    return kChargeRadiusMPerSqrtG * std::sqrt(static_cast<float>(explosiveG));
-}
-
-// Потенциал заряда на сущности-пропе. POD-копия строки таблицы, как PropLight:
-// строка может смениться при перегенерации, сущность живёт со своей правдой.
-struct Charge {
-    std::uint16_t explosiveG = 0; // масса ВВ, граммы — единственный источник
-    std::uint8_t trigger = 0;     // ChargeTrigger ([prop_table.h])
-    std::uint8_t channel =
-        static_cast<std::uint8_t>(DamageChannel::Kinetic); // чем бьют осколки
-};
-
-// Взведён: фитиль догорает до сим-тика atTick, дальше detonate() и смерть
-// пропа. source — атрибуция килла, никогда не исключение (правило владельца
-// 2026-08-12: у вылетевшего заряда нет команды).
-struct ChargeArmed {
-    std::uint64_t atTick = 0;
-    Entity source = entt::null;
-};
+// Навес заряда (`Charge`, `ChargeArmed`, вывод урона и радиуса из массы ВВ) —
+// [charge.h], ступень навесов (S33): проп вешает его из своей строки, не зная
+// ступени тел (срез 5 лестницы, 2026-12-01). Детонация — закон урона, здесь.
 
 // РЕШЕНИЕ ВЛАДЕЛЬЦА 2026-08-16, не «чинить»: пуля летит честно весь TTL, и
 // быстрейшие стволы (сегодня 32..44 cells/s x 4000 мс = 256..352 м) перелетают

@@ -56,7 +56,7 @@ ItemId equipped_throwable(const Inventory& inv) {
         // weapon becomes either unpickable or pickable twice.
         if (!ranged_is_thrown(sl.item)) continue;
         // Сила метательного — масса ВВ его пропа: урон и радиус оба
-        // монотонны по ней ([combat.h] charge_dmg/charge_radius_m), так что
+        // монотонны по ней ([charge.h] charge_dmg/charge_radius_m), так что
         // порядок «лучший заряд» тот же, что давал прежний dmg×blast.
         const float score = static_cast<float>(
             prop_def(static_cast<PropId>(d->thrownPropId)).explosiveG);
