@@ -7,6 +7,25 @@
 
 namespace giga::gpu {
 
+namespace {
+
+// Вид тела в экземпляр (И5в+г, [render/prop_mesh.h] seed/look): зерно палитры
+// и слой атласа | фракция | возраст. Без вида или без слоя — нули: часть
+// красится `color`, как до атласа.
+void stamp_look(PropInstance& inst, const Appearance* ap, std::uint16_t layer) {
+    if (ap == nullptr || layer == 0) {
+        inst.seed = 0;
+        inst.look = 0;
+        return;
+    }
+    inst.seed = ap->seed;
+    inst.look = static_cast<std::uint32_t>(layer) |
+                (static_cast<std::uint32_t>(ap->faction) << 16) |
+                (static_cast<std::uint32_t>(ap->age) << 24);
+}
+
+} // namespace
+
 std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
                                      const vec3& camPos, float fogEnd,
                                      PropPass& out) {
@@ -46,8 +65,10 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
         if (const auto* bp = reg.try_get<BodyParts>(e);
             bp != nullptr && bp->count != 0) {
             const vec3 shift = c - tr.pos;
+            const Appearance* ap = reg.try_get<Appearance>(e);
             for (std::uint8_t i = 0; i < bp->count; ++i) {
                 const BodyPart& p = bp->part[i];
+                stamp_look(inst, ap, p.layer);
                 inst.origin = p.pos + shift;
                 inst.rot = p.q;
                 inst.scale = p.half * 2.0f; // the unit mesh spans +-0.5
@@ -69,7 +90,9 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
         }
         // The mesh the birth door named (И5б-3: the prop's row, the plan's
         // segment); none — the form of the physics, as before.
-        const std::uint16_t named = view.get<const Renderable>(e).mesh;
+        const Renderable& rr = view.get<const Renderable>(e);
+        const std::uint16_t named = rr.mesh;
+        stamp_look(inst, reg.try_get<Appearance>(e), rr.layer);
         const std::uint16_t mesh =
             named != kMeshNone ? named : (isSphere ? kMeshSphere : kMeshBox);
         if (!out.add_dynamic(mesh, inst))

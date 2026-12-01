@@ -171,7 +171,9 @@ bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
     //  loc 8 = inAnimPhase(binding 1, PropInstance::animPhase as R8_UNORM)
     //  loc 9 = inScale    (binding 1, PropInstance::scale)
     //  loc 10 = inUv      (binding 0, PropVertex::uv — И5, атлас модели)
-    VkVertexInputAttributeDescription attrs[11]{};
+    //  loc 11 = inSeed    (binding 1, PropInstance::seed — зерно палитры вида)
+    //  loc 12 = inLook    (binding 1, PropInstance::look — слой | фракция | возраст)
+    VkVertexInputAttributeDescription attrs[13]{};
     attrs[0] = {0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropVertex,   pos)};
     attrs[1] = {1, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropVertex,   normal)};
     attrs[2] = {2, 1, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropInstance, origin)};
@@ -183,12 +185,14 @@ bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
     attrs[8] = {8, 1, VK_FORMAT_R8_UNORM,          offsetof(PropInstance, animPhase)};
     attrs[9] = {9, 1, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropInstance, scale)};
     attrs[10] = {10, 0, VK_FORMAT_R32G32_SFLOAT,  offsetof(PropVertex,   uv)};
+    attrs[11] = {11, 1, VK_FORMAT_R32_UINT,       offsetof(PropInstance, seed)};
+    attrs[12] = {12, 1, VK_FORMAT_R32_UINT,       offsetof(PropInstance, look)};
 
     VkPipelineVertexInputStateCreateInfo vi{};
     vi.sType                           = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     vi.vertexBindingDescriptionCount   = 2;
     vi.pVertexBindingDescriptions      = bindings;
-    vi.vertexAttributeDescriptionCount = 11;
+    vi.vertexAttributeDescriptionCount = 13;
     vi.pVertexAttributeDescriptions    = attrs;
 
     VkPipelineInputAssemblyStateCreateInfo ia{};
@@ -409,7 +413,8 @@ void PropPass::upload_instances(uint32_t frameIndex) {
 
 void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
                       const CubePush& push, MeshSet set,
-                      VkDescriptorSet lightGridSet, VkDescriptorSet shadowSet) {
+                      VkDescriptorSet lightGridSet, VkDescriptorSet shadowSet,
+                      VkDescriptorSet lookSet) {
     if (!pipeline_) return;
     const int r0 = mesh_range(set, 0);
     const auto& lists = set == MeshSet::Static ? cpuInst_ : dynInst_;
@@ -421,6 +426,10 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
         }
         if (shadowSet != VK_NULL_HANDLE) {
             vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 2, 1, &shadowSet, 0, nullptr);
+        }
+        // Сет 3 — атлас вида тел (И5в, [render/body_atlas.h]).
+        if (lookSet != VK_NULL_HANDLE) {
+            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 3, 1, &lookSet, 0, nullptr);
         }
         vkCmdPushConstants(cmd, layout_,
                            VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,

@@ -22,6 +22,7 @@
 #include <cstdint>
 
 #include "core/math.h"
+#include "render/body_atlas.h"
 #include "render/vk_texture.h"
 
 namespace giga::gpu {
@@ -90,6 +91,10 @@ public:
     // Borrowed by passes that share the same push-constant block (PropPass).
     VkPipelineLayout pipeline_layout() const { return layout_; }
 
+    // Сет 3 конвейера мешей — атлас вида тел (И5в, [render/body_atlas.h]):
+    // наряды и причёски слоями, маска палитры в A. Без файла — заглушка.
+    VkDescriptorSet body_atlas_set() const { return bodyAtlas_.descriptor_set(); }
+
 private:
     bool create_layout();
     void load_material_textures();
@@ -106,6 +111,7 @@ private:
     VulkanTextureArray albedo_;
     VulkanTextureArray normal_;
     VulkanTextureArray roughness_;
+    BodyAtlas bodyAtlas_;
 
     std::uint64_t texMask_ = 0;
     std::uint64_t normalMask_ = 0;

@@ -19,6 +19,9 @@ layout(location = 4) flat in uint vMat;
 layout(location = 5) flat in float vEmissive;
 layout(location = 6) flat in uint  vFlags;
 layout(location = 7) flat in float vAnimPhase;
+layout(location = 8) in vec2  vUv;   // атлас части модели (И5в)
+layout(location = 9) flat in uint vSeed; // вид: зерно палитры (id записи)
+layout(location = 10) flat in uint vLook; // вид: слой атласа | фракция | возраст
 
 #include "material_surface.glsl"
 #include "surface_lib.glsl" // общие шум/ambient/spec (дедуп К5)
@@ -26,6 +29,12 @@ layout(location = 7) flat in float vAnimPhase;
 #define GIGA_VOLUMETRIC_GRID_BINDINGS
 #include "volumetric_fog.glsl"
 #include "flicker.glsl" // единое мерцание: та же функция, что у света (CPU)
+#include "body_look.glsl"    // авторские цвета слотов слоёв атласа (кодоген)
+#include "look_palette.glsl" // наборы и гаммы палитры вида (кодоген)
+
+// ВИД ТЕЛА (И5в+г, CANON S28.8): атлас нарядов и причёсок, маска слотов в A
+// ([render/body_atlas.h]). Сет 3.
+layout(set = 3, binding = 0) uniform sampler2DArray uBodyAtlas;
 
 // Настоящие тени: теневой сет вокселного зеркала через ОБЩИЙ с cube-пассом
 // pipeline layout (set 2) — пропсы принимают тени мира. [ddalight.md]
@@ -169,6 +178,67 @@ float compute_animated_emissive(float baseEmissive, uint flickerProfile, vec3 wo
     return baseEmissive * flicker_factor(flickerProfile, worldPos, timeSec);
 }
 
+// ---- ВИД ТЕЛА: палитра — чистая функция записи, считается здесь ----------
+// Эталон — palette_of генератора моделей (assets/models/src/build_models.py);
+// данные — data/palette_sets.csv и data/faction_gamut.csv. Хеш — hash01(a, b,
+// 0, 4242) генератора, бит-в-бит в uint32 (тот же у игры, look_hash01).
+float look_hash01(uint seed, uint salt) {
+    uint h = (seed * 73856093u) ^ (salt * 19349663u) ^ (4242u * 2654435761u);
+    h = (h ^ (h >> 13)) * 1274126177u;
+    h = h ^ (h >> 16);
+    return float(h & 0xFFFFu) / 65535.0;
+}
+
+vec3 look_hsv(float h, float s, float v) { // colorsys.hsv_to_rgb
+    vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0,
+                   0.0, 1.0);
+    return v * mix(vec3(1.0), k, s);
+}
+
+// Слоты: 1 кожа, 2 волосы, 3 верх, 4 низ, 5 обувь, 6 акцент, 7 глаза,
+// 8 головной убор (SLOTS генератора).
+vec3 look_palette(uint slot, uint seed, uint faction, float age) {
+    if (slot == 1u) {
+        float t = clamp(pow(look_hash01(seed, 20u), 2.6), 0.0, 1.0) *
+                  float(kSkinRampCount - 1u);
+        uint i = min(uint(t), kSkinRampCount - 2u);
+        return mix(kSkinRamp[i], kSkinRamp[i + 1u], t - float(i));
+    }
+    if (slot == 2u) {
+        vec3 hc = kHairSet[uint(look_hash01(seed, 21u) * float(kHairSetCount)) %
+                           kHairSetCount];
+        float g = age < 16.0 ? 0.0
+                             : clamp((age - 30.0) / 40.0, 0.0, 1.0) *
+                                   (0.4 + 0.6 * look_hash01(seed, 22u));
+        return mix(hc, kGreyHair, g);
+    }
+    if (slot == 7u)
+        return kEyeSet[uint(look_hash01(seed, 23u) * float(kEyeSetCount)) %
+                       kEyeSetCount];
+    uint k = slot == 8u ? 4u : slot - 3u; // верх, низ, обувь, акцент, убор
+    uint idx = min(faction, kGamutFactions - 1u) * 5u + k;
+    vec4 hs = kGamutHueSat[idx];
+    vec2 vv = kGamutValue[idx];
+    float rh = look_hash01(seed, 30u + k);
+    float h = hs.x < 0.0 ? rh : mix(hs.x, hs.y, rh);
+    return look_hsv(h, mix(hs.z, hs.w, look_hash01(seed, 40u + k)),
+                    mix(vv.x, vv.y, look_hash01(seed, 50u + k)));
+}
+
+// Перекраска слоя (recolour генератора, дисплейное пространство):
+//     rgb = pal[slot] * luma(атлас) / luma(def[слой][слот]); слот 0 — как есть.
+vec3 look_albedo(uint layer) {
+    vec4 t = texture(uBodyAtlas, vec3(vUv, float(layer - 1u)));
+    uint slot = uint(t.a * 255.0 + 0.5) / 16u;
+    if (slot == 0u || slot > 8u) return t.rgb;
+    const vec3 kLuma = vec3(0.299, 0.587, 0.114);
+    vec3 pal = look_palette(slot, vSeed, (vLook >> 16) & 0xFFu,
+                            float(vLook >> 24));
+    float ratio = dot(t.rgb, kLuma) /
+                  max(dot(kAtlasDef[layer * 9u + slot], kLuma), 1e-3);
+    return clamp(pal * ratio, 0.0, 1.0);
+}
+
 void main() {
     vec3 n_geom = normalize(vNormal);
 
@@ -186,8 +256,14 @@ void main() {
     vec3 n_shading = construct_perturbed_normal(n_geom, vMat, uv, aw, px, g);
 
     // Procedural albedo
-    vec3 albedo = pow(vColor, vec3(kGamma));
-    albedo *= surface(vMat, uv, aw, px, g);
+    vec3 albedo;
+    uint lookLayer = vLook & 0xFFFFu;
+    if (lookLayer != 0u && lookLayer <= kBodyAtlasLayers) {
+        albedo = pow(look_albedo(lookLayer), vec3(kGamma)); // вид тела (И5в+г)
+    } else {
+        albedo = pow(vColor, vec3(kGamma));
+        albedo *= surface(vMat, uv, aw, px, g);
+    }
 
     // Lighting vectors
     vec3 toCam = pc.camPos.xyz - vWorldPos;

@@ -448,7 +448,7 @@ set(_giga_spv_files "")
 # leaves the stale .spv in place, and the change looks like it did nothing. Kept an
 # explicit list rather than a GLOB — a stray .glsl should not silently start forcing
 # every shader to recompile.
-set(_giga_glsl_includes ${CMAKE_SOURCE_DIR}/shaders/material_surface.glsl ${CMAKE_SOURCE_DIR}/shaders/surface_lib.glsl ${CMAKE_SOURCE_DIR}/shaders/volumetric_fog.glsl ${CMAKE_SOURCE_DIR}/shaders/flicker.glsl ${CMAKE_SOURCE_DIR}/shaders/shadow_march.glsl)
+set(_giga_glsl_includes ${CMAKE_SOURCE_DIR}/shaders/material_surface.glsl ${CMAKE_SOURCE_DIR}/shaders/surface_lib.glsl ${CMAKE_SOURCE_DIR}/shaders/volumetric_fog.glsl ${CMAKE_SOURCE_DIR}/shaders/flicker.glsl ${CMAKE_SOURCE_DIR}/shaders/shadow_march.glsl ${CMAKE_SOURCE_DIR}/shaders/body_look.glsl ${CMAKE_SOURCE_DIR}/shaders/look_palette.glsl)
 foreach(_sh prop.vert prop.frag raymarch.vert raymarch.frag wire.vert wire.frag particle.vert particle.frag cloth.vert cloth.frag shard.vert shard.frag post_pass.vert post_pass.frag)
     # raymarch.frag — потребитель полурезного света (сэмплит полупасс вместо
     # собственного surface_light); производитель — raymarch_light ниже.
@@ -3108,7 +3108,12 @@ if(GIGA_BUILD_TESTS)
         #   решение владельца): граната — один атом (+1), кислота — 13 атомов из
         #   256 кг (+1), статичный взведённый заряд пуля торопит (+4, мутация
         #   «ветка снята» — 2 красных).
-        PASS_REGULAR_EXPRESSION "game_test: 252237 checks, 0 failures")
+        # 252237 -> 252245 (+8, 2026-12-01, линия Б, И5в+г): суд
+        # `test_appearance_matches_generator` — хеш генератора бит-в-бит (4),
+        # эталонные записи look_of (1), законы строк: кудри на пучке, дети не в
+        # рабочем, ликвидаторы в рабочем 850/1000 (3); суд моста трупа — вид
+        # пересчитан из входов записи v14 (числа проверок те же).
+        PASS_REGULAR_EXPRESSION "game_test: 252245 checks, 0 failures")
 
     # Opaque-box E2E scenario suite (форк ce066615, переавторено под наши
     # сигнатуры).
@@ -3408,7 +3413,12 @@ if(GIGA_BUILD_TESTS)
         # СТОЛБЦЫ 138 -> 137, GEN 21 -> 20 на 2026-12-01 (линия А, владелец:
         # «межтабличные ссылки — по имени»): снят `monster_traits.csv:idx` — копия
         # номера строки mobs.csv рядом с именем `id`; вид резолвится по имени.
-        "GIGA_CSV_COLUMNS=PASS covered=9/20 columns=137 live=97 gen=20 writeonly=9 dead=11")
+        # ПОКРЫТИЕ 9/20 -> 10/23, СТОЛБЦЫ 137 -> 146 на 2026-12-01 (И5в+г, линия Б):
+        # родились `look_rules.csv` (покрыта: 8 ЖИВЫХ — поля .rule* читает
+        # выбор вида `appearance_of`, 1 GEN — провенанс) и две непокрытые, как
+        # `materials.csv` (столбцы едут генератором в GLSL палитры):
+        # `palette_sets.csv`, `faction_gamut.csv`.
+        "GIGA_CSV_COLUMNS=PASS covered=10/23 columns=146 live=105 gen=21 writeonly=9 dead=11")
 
     # ПОЛНОТА КОНТУРА СТРОКИ МИРА. Разделение труда: ЗАКОН формы типа судит
     # компилятор (`GIGA_ROW@src/core/row_law.h` — vector/string/map/unique_ptr/

@@ -145,6 +145,9 @@ set(GIGA_CSV_COVERED
     # силуэт модели — план тела и «кто носит» (пол записи). Читатели — проход
     # позы `body_parts_step` (план) и `silhouette_for_sex` (пол).
     "silhouettes.csv"
+    # `look_rules.csv` (И5в+г, 2026-12-01) — «кто что носит», разобран тем же
+    # коммитом: каждый столбец читает выбор вида `appearance_of` (pick).
+    "look_rules.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -170,6 +173,11 @@ set(GIGA_CSV_UNCOVERED
     # символа-читателя в src/ — непокрыта честно.
     "transitions.csv"
     "verbs.csv"
+    # `palette_sets.csv` и `faction_gamut.csv` (И5в+г, 2026-12-01) — как
+    # `materials.csv`: их столбцы генератор gen_look_table.py везёт в GLSL
+    # (shaders/look_palette.glsl), читателя-символа в src/ нет — непокрыты честно.
+    "palette_sets.csv"
+    "faction_gamut.csv"
     "weapons_melee.csv"
     "weapons_ranged.csv"
 )
@@ -214,6 +222,16 @@ set(GIGA_CSV_COLUMNS
     "actions.csv:dur_ms:LIVE:kActionDurMs"
     "actions.csv:break_mask:LIVE:kActionBreakMask"
     "actions.csv:note:GEN:провенанс строки — комментарий у константы в заголовке"
+    # --- data/look_rules.csv: 9 столбцов (И5в+г, 2026-12-01) ---------------
+    "look_rules.csv:kind:LIVE:.ruleKind"
+    "look_rules.csv:silhouette:LIVE:.ruleSilhouette"
+    "look_rules.csv:name:LIVE:.ruleName"
+    "look_rules.csv:faction:LIVE:.ruleFaction"
+    "look_rules.csv:age_min:LIVE:.ruleAgeMin"
+    "look_rules.csv:age_max:LIVE:.ruleAgeMax"
+    "look_rules.csv:with:LIVE:.ruleWithHair"
+    "look_rules.csv:weight:LIVE:.ruleWeight"
+    "look_rules.csv:note:GEN:провенанс строки — комментарий у правила в заголовке"
     # --- data/silhouettes.csv: 4 столбца (И5б-2, 2026-12-01) ---------------
     "silhouettes.csv:silhouette:GEN:ключ силуэта — каталог assets/models/<силуэт>, сверка с looks.csv, в таблицу едет диагностическим слагом"
     "silhouettes.csv:form:LIVE:.planForm"

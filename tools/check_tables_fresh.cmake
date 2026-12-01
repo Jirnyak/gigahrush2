@@ -78,9 +78,10 @@ file(COPY "${GIGA_ROOT}/shaders" DESTINATION "${GIGA_TMP}")
 file(GLOB _csvs "${GIGA_ROOT}/data/*.csv")
 file(COPY ${_csvs} DESTINATION "${GIGA_TMP}/data")
 # Модели авторов — вход конвертера мешей tools/gen_mesh_pack.py (И5, CANON
-# S28.5): части .glb и looks.csv. Атласы и .blend генераторам не нужны.
+# S28.5): части .glb, looks.csv и PNG атласов/масок (И5в). .blend не нужны.
 file(GLOB_RECURSE _models RELATIVE "${GIGA_ROOT}"
-     "${GIGA_ROOT}/assets/models/*.glb" "${GIGA_ROOT}/assets/models/*.csv")
+     "${GIGA_ROOT}/assets/models/*.glb" "${GIGA_ROOT}/assets/models/*.csv"
+     "${GIGA_ROOT}/assets/models/*.png")
 foreach(_m IN LISTS _models)
     get_filename_component(_md "${_m}" DIRECTORY)
     file(COPY "${GIGA_ROOT}/${_m}" DESTINATION "${GIGA_TMP}/${_md}")
@@ -151,6 +152,25 @@ foreach(_sub src shaders)
             list(APPEND _stale "${_sub}/${_rel}")
         endif()
     endforeach()
+endforeach()
+
+# Выходы-ассеты вне src/ и shaders/ — поштучным списком (их мало, и каждый
+# назван своим генератором): атлас вида тел пишет tools/gen_mesh_pack.py (И5в).
+foreach(_rel "data/textures/body_atlas.ktx2")
+    if(NOT EXISTS "${GIGA_TMP}/${_rel}")
+        list(APPEND _stale "${_rel} (генератор его не написал)")
+        continue()
+    endif()
+    if(NOT EXISTS "${GIGA_ROOT}/${_rel}")
+        list(APPEND _born "${_rel}")
+        continue()
+    endif()
+    math(EXPR _compared "${_compared} + 1")
+    file(SHA256 "${GIGA_TMP}/${_rel}" _h_gen)
+    file(SHA256 "${GIGA_ROOT}/${_rel}" _h_repo)
+    if(NOT _h_gen STREQUAL _h_repo)
+        list(APPEND _stale "${_rel}")
+    endif()
 endforeach()
 
 # Страж слепоты: если копия дерева не состоялась или glob промахнулся, сверка

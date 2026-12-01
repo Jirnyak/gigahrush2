@@ -111,6 +111,10 @@ bool MaterialTextures::init(VulkanDevice& dev, VkDescriptorSetLayout lightGridSe
     lightGridSetLayout_ = lightGridSetLayout;
     shadowSetLayout_ = shadowSetLayout;
     load_material_textures();
+    // Атлас вида тел (И5в) — тот же каталог текстур; без файла — заглушка из
+    // одного слоя, отказом инициализации это не становится.
+    if (!bodyAtlas_.init(dev, join(resolve_texture_dir(), "body_atlas.ktx2")))
+        return false;
     return create_layout();
 }
 
@@ -259,7 +263,7 @@ bool MaterialTextures::create_layout() {
         vkCreateDescriptorSetLayout(dev_->device, &li, nullptr, &dummySet0);
     }
 
-    VkDescriptorSetLayout setLayouts[3]{};
+    VkDescriptorSetLayout setLayouts[4]{};
     std::uint32_t setCount = 0;
     if (textured_) {
         setLayouts[0] = descriptorSetLayout_;
@@ -278,6 +282,12 @@ bool MaterialTextures::create_layout() {
     if (shadowSetLayout_ != VK_NULL_HANDLE) {
         setLayouts[2] = shadowSetLayout_;
         setCount = 3;
+    }
+    // Set 3 — атлас вида тел (И5в, [render/body_atlas.h]): только за полным
+    // рядом 0..2 — дыр в наборе сетов лейаут не терпит.
+    if (setCount == 3 && bodyAtlas_.set_layout() != VK_NULL_HANDLE) {
+        setLayouts[3] = bodyAtlas_.set_layout();
+        setCount = 4;
     }
     lci.setLayoutCount = setCount;
     lci.pSetLayouts = (setCount > 0) ? setLayouts : nullptr;
@@ -298,6 +308,7 @@ void MaterialTextures::destroy() {
     descriptorSet_ = VK_NULL_HANDLE;
     albedo_.destroy();
     normal_.destroy();
+    bodyAtlas_.destroy();
     roughness_.destroy();
     texMask_ = normalMask_ = roughnessMask_ = 0;
     textured_ = false;

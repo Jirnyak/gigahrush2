@@ -174,6 +174,7 @@ struct NoClip {};
 struct Renderable {
     vec3 color{0.80f, 0.80f, 0.82f};
     std::uint16_t mesh = kMeshNone;
+    std::uint16_t layer = 0; // слой атласа вида (И5в: часть трупа), 0 — `color`
 };
 
 // AngularVelocity и Rotation (Euler-косметика вращения пропов) УМЕРЛИ
@@ -360,6 +361,7 @@ struct BodyPart {
     quat q{};
     vec3 half{0.0f, 0.0f, 0.0f}; // в осях части; у сферы (r, r, r)
     std::uint16_t mesh = kMeshBox;
+    std::uint16_t layer = 0;      // слой атласа вида (И5в), 0 — цвет Renderable
 };
 struct BodyParts {
     std::uint8_t count = 0;
@@ -367,15 +369,26 @@ struct BodyParts {
 };
 
 // ВИД ТЕЛА — чистая функция alife-записи (CANON S28.8, [markoaudit/plans/
-// bodies.md] «Разнообразие вида»): не хранится в сейве и не сейвится, пишет
-// дверь воплощения (`appearance_of@game/appearance.h`), читает проход позы.
-// Сегодня — только силуэт (строка `data/silhouettes.csv`, индекс в
-// `kSilhouettes@game/body_mesh_table.h`); наряд, причёска, голова, палитра и
-// штампы лица — шаг вида толпы (И5г). В ядре, потому что те индексы будет
-// читать рендер — `src/render` не видит `src/game`.
+// bodies.md] «Разнообразие вида»): считает его дверь воплощения
+// (`appearance_of@game/appearance.h`) из ВХОДОВ записи — пол, возраст,
+// фракция, зерно (id записи); производные (силуэт, слои атласа наряда и
+// причёски, меш головы) — по строкам data/look_rules.csv. Сейв трупа везёт
+// только входы и пересчитывает вид (новая таблица — новый вид, без миграций).
+// Читают: проход позы (меши, слои частей) и сборщик тел (зерно, фракция и
+// возраст — палитра считается в шейдере, цена ∝ пикселям). В ядре, потому что
+// `src/render` не видит `src/game`.
 inline constexpr std::uint8_t kNoSilhouette = 0xFFu;
 struct Appearance {
     std::uint8_t silhouette = kNoSilhouette; // нет — части рисуются примитивами плана
+    // ВХОДЫ записи (их же везёт сейв трупа).
+    std::uint8_t sex = 0;       // NpcSex
+    std::uint8_t age = 0;       // лет
+    std::uint8_t faction = 0;   // номер Faction
+    std::uint32_t seed = 0;     // id записи — зерно выбора и палитры
+    // ПРОИЗВОДНЫЕ (строки look_rules.csv): слои атласа вида, 1.., 0 — нет.
+    std::uint16_t outfitLayer = 0;
+    std::uint16_t hairLayer = 0;
+    std::uint16_t headMesh = kMeshNone; // вариант головы; нет — меш сегмента
 };
 
 // Prop render-path filter tags ([jirnyak.md] section 18).

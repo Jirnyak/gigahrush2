@@ -1,5 +1,6 @@
 #include "game/prop_system.h"
 #include "ecs/components.h"
+#include "game/body_look.h"       // body_part_mesh/layer — части трупа видом (И5в)
 #include "game/body_mesh_table.h" // силуэт × сегмент -> меш — части трупа (И5б-3)
 #include "game/body_pose.h"       // поза покоя формы — раскладка трупа (S28)
 #include "game/room.h"            // room_at/declared — room_stand_spots
@@ -1144,11 +1145,20 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
         kSilhouettes[ap->silhouette].planForm == form &&
         kSilhouettes[ap->silhouette].segCount == def.count)
         silFirst = kSilhouettes[ap->silhouette].firstMesh;
+    const Appearance bodyLook = silFirst != kMeshNone
+                                    ? reg.get<const Appearance>(root)
+                                    : Appearance{};
     auto seg_mesh = [&](std::uint16_t i) {
-        return silFirst != kMeshNone ? static_cast<std::uint16_t>(silFirst + i)
-                                     : kMeshNone;
+        return silFirst != kMeshNone ? body_part_mesh(bodyLook, i) : kMeshNone;
     };
-    if (Renderable* rr = reg.try_get<Renderable>(root)) rr->mesh = seg_mesh(0);
+    auto seg_layer = [&](std::uint16_t i) {
+        return silFirst != kMeshNone ? body_part_layer(bodyLook, i)
+                                     : static_cast<std::uint16_t>(0);
+    };
+    if (Renderable* rr = reg.try_get<Renderable>(root)) {
+        rr->mesh = seg_mesh(0);
+        rr->layer = seg_layer(0);
+    }
 
     // РАСКЛАДКА — ОДНА ФУНКЦИЯ ПОЗЫ ([game/body_pose.h], CANON S28.3): доли
     // строк — от габарита ЭТОГО тела (S11) в КАДРЕ тела — верх против
@@ -1180,7 +1190,10 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
         Entity seg = reg.create();
         reg.emplace<Transform>(seg, Transform{pose[i].pos, layer});
         reg.emplace<Velocity>(seg, Velocity{vel0});
-        reg.emplace<Renderable>(seg, Renderable{tint, seg_mesh(i)});
+        reg.emplace<Renderable>(seg, Renderable{tint, seg_mesh(i), seg_layer(i)});
+        // Вид корня — каждой части: сборщик тел берёт из него зерно, фракцию
+        // и возраст палитры (рендер связи сегмента с корнем не видит).
+        if (silFirst != kMeshNone) reg.emplace<Appearance>(seg, bodyLook);
         reg.emplace<DynamicBodyTag>(seg);
         reg.emplace<BodySegment>(seg, BodySegment{root});
         attach(seg, sd, pose[i], totalKg * sd.massFrac);

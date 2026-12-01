@@ -17,6 +17,8 @@
 #include "game/action.h"     // Acting / acting_phase_e3 — поза глаголов И3в
 #include "game/body_pose.h"  // form_part_joint, body_parts_step — поза тела
 #include "game/appearance.h" // appearance_of — вид тела из записи (И5б-2)
+#include "game/body_look.h"   // body_part_mesh/layer — меш и слой части по виду
+#include "game/look_table.h"  // правила «кто что носит» (И5в+г)
 #include "game/body_mesh_table.h" // kSilhouettes — силуэт × сегмент -> меш
 #include "game/look.h"       // Look — перёд живого тела
 #include "sim/rigid.h"    // rigid_body_step — гуманоид складывается ядром
@@ -882,7 +884,7 @@ static void test_body_parts_mesh_from_appearance() {
     CHECK(sm < game::kSilhouetteCount && sf < game::kSilhouetteCount);
     CHECK(sm != sf);
     CHECK(game::silhouette_for_sex(game::SexUnset) == kNoSilhouette);
-    CHECK(game::appearance_of(game::SexFemale).silhouette == sf);
+    CHECK(game::appearance_of(game::SexFemale, 30, 0, 7u).silhouette == sf);
 
     LevelStack stack;
     const LayerId g = stack.push_layer();
@@ -926,6 +928,88 @@ static void test_body_parts_mesh_from_appearance() {
                                     : kMeshBox);
         CHECK(prim);
     }
+}
+
+// ВИД — ФУНКЦИЯ ЗАПИСИ, ВЫБОР — СТРОКАМИ (И5в+г, CANON S28.8). Таблица
+// data/look_rules.csv обязана повторять look_of генератора моделей: сверка
+// вне дерева (20 800 записей: пол × 13 возрастов × 2 фракции × 400 id) — 0
+// расхождений; здесь — эталонные записи, снятые с генератора, и хеш
+// hash01(a, b, 0, 4242) бит-в-бит. Житель с id k в игре = превью с id k.
+static void test_appearance_matches_generator() {
+    CHECK(static_cast<int>(game::look_hash01(1u, 1u) * 65535.0 + 0.5) == 48908);
+    CHECK(static_cast<int>(game::look_hash01(12345u, 20u) * 65535.0 + 0.5) == 8688);
+    CHECK(static_cast<int>(game::look_hash01(999u, 3u) * 65535.0 + 0.5) == 60753);
+    CHECK(static_cast<int>(game::look_hash01(4000000000u, 52u) * 65535.0 + 0.5) ==
+          10416);
+    auto layer_named = [](const char* kind, std::uint8_t sil, const char* layout,
+                          const char* name) -> std::uint16_t {
+        for (std::uint16_t i = 0; i < game::kBodyAtlasLayers; ++i) {
+            const game::LookRowDef& r = game::kLookRows[i];
+            if (r.silhouette == sil && std::strcmp(r.kind, kind) == 0 &&
+                std::strcmp(r.name, name) == 0 &&
+                (layout == nullptr || std::strcmp(r.layout, layout) == 0))
+                return r.layer;
+        }
+        return 0;
+    };
+    auto head_mesh = [](std::uint8_t sil, const char* layout) -> std::uint16_t {
+        for (std::uint16_t v = 0; v < game::kSegVariantCount; ++v)
+            if (game::kSegVariants[v].silhouette == sil &&
+                std::strcmp(game::kSegVariants[v].layout, layout) == 0)
+                return game::kSegVariants[v].mesh;
+        return kMeshNone; // раскладка названа именем сегмента — меш сегмента
+    };
+    struct Golden {
+        std::uint8_t sex, age, faction;
+        std::uint32_t id;
+        const char *outfit, *hair, *head;
+    };
+    // Сняты с look_of генератора (build_models.py) — Citizens 0, Liquidators 1.
+    const Golden golden[] = {
+        {game::SexMale, 30, 0, 1u, "m_shirt", "m_long", "head"},
+        {game::SexMale, 50, 1, 2u, "m_work", "m_short", "head_round"},
+        {game::SexFemale, 20, 0, 3u, "f_cardigan", "f_bob", "head"},
+        {game::SexFemale, 60, 1, 4u, "f_cardigan", "f_curls", "head_bun"},
+        {game::SexMale, 10, 0, 5u, "m_shirt", "m_long", "head_round"},
+        {game::SexFemale, 40, 0, 77u, "f_cardigan", "f_perm", "head"},
+        {game::SexMale, 45, 1, 123u, "m_work", "m_short", "head"},
+        {game::SexFemale, 30, 1, 999u, "f_work", "f_curls", "head_bun"},
+    };
+    int same = 0;
+    for (const Golden& gd : golden) {
+        const Appearance a = game::appearance_of(gd.sex, gd.age, gd.faction, gd.id);
+        const std::uint8_t sil = game::silhouette_for_sex(gd.sex);
+        if (a.silhouette == sil &&
+            a.outfitLayer == layer_named("outfit", sil, "body", gd.outfit) &&
+            a.hairLayer == layer_named("hair", sil, gd.head, gd.hair) &&
+            a.headMesh == head_mesh(sil, gd.head) && a.outfitLayer != 0 &&
+            a.hairLayer != 0)
+            ++same;
+    }
+    CHECK(same == static_cast<int>(sizeof(golden) / sizeof(golden[0])));
+    // Закон строк, а не одна запись: кудри у женщины — всегда голова с
+    // пучком (`with`), ребёнок-гражданский рабочую форму не носит (возраст),
+    // ликвидатор носит её чаще всех (8 из 9.5 по весу).
+    const std::uint8_t sf = game::silhouette_for_sex(game::SexFemale);
+    const std::uint8_t sm = game::silhouette_for_sex(game::SexMale);
+    const std::uint16_t curlsOnBun = layer_named("hair", sf, "head_bun", "f_curls");
+    const std::uint16_t curlsOnHead = layer_named("hair", sf, "head", "f_curls");
+    const std::uint16_t workM = layer_named("outfit", sm, "body", "m_work");
+    int curls = 0, curlsBun = 0, kidWork = 0, liqWork = 0;
+    for (std::uint32_t id = 0; id < 1000u; ++id) {
+        const Appearance f = game::appearance_of(game::SexFemale, 50, 0, id);
+        if (f.hairLayer == curlsOnBun || f.hairLayer == curlsOnHead) ++curls;
+        if (f.hairLayer == curlsOnBun) ++curlsBun;
+        if (game::appearance_of(game::SexMale, 12, 0, id).outfitLayer == workM)
+            ++kidWork;
+        if (game::appearance_of(game::SexMale, 30, 1, id).outfitLayer == workM)
+            ++liqWork;
+    }
+    CHECK(curls > 0 && curls == curlsBun);
+    CHECK(kidWork == 0);
+    CHECK(liqWork > 750); // 8 / 9.5 ≈ 84 %
+    printf("[look] кудри %d (все на пучке), детей в рабочем %d, ликвидаторов в "
+           "рабочем %d из 1000\n", curls, kidWork, liqWork);
 }
 
 // МОСТ МЕША В ЯДРО (И5б-3, владелец 2026-12-01 «полями»): дверь рождения
@@ -1001,24 +1085,36 @@ static void test_renderable_mesh_bridge() {
         game::Corpse corpse;
         corpse.bodyHalf = half;
         reg.emplace<game::Corpse>(body, corpse);
-        reg.emplace<Appearance>(body, Appearance{sf});
+        const Appearance worn = game::appearance_of(game::SexFemale, 40, 1, 12345u);
+        reg.emplace<Appearance>(body, worn);
         game::FloorEntityState ents;
         game::gather_floor_entities(reg, g, 3, ents);
-        CHECK(ents.corpses.size() == 1u &&
-              ents.corpses[0].silhouette == sf);
+        CHECK(ents.corpses.size() == 1u && ents.corpses[0].lookSex == worn.sex &&
+              ents.corpses[0].lookAge == worn.age &&
+              ents.corpses[0].lookFaction == worn.faction &&
+              ents.corpses[0].lookSeed == worn.seed);
         if (ents.corpses.size() != 1u) return;
         Registry reg2;
         CHECK(game::spawn_corpse_records(reg2, g, 3, ents.corpses.data(), 1u,
                                          gf) == 1u);
         Entity root = entt::null;
         for (auto e : reg2.view<game::Corpse>()) root = e;
+        // Вид пересчитан из входов — тот же наряд, причёска и голова.
         CHECK(reg2.valid(root) && reg2.all_of<Appearance>(root) &&
               reg2.get<Appearance>(root).silhouette == sf &&
-              reg2.get<Renderable>(root).mesh == sd.firstMesh);
+              reg2.get<Appearance>(root).outfitLayer == worn.outfitLayer &&
+              reg2.get<Appearance>(root).hairLayer == worn.hairLayer &&
+              reg2.get<Appearance>(root).headMesh == worn.headMesh &&
+              reg2.get<Renderable>(root).mesh == sd.firstMesh &&
+              reg2.get<Renderable>(root).layer == worn.outfitLayer);
         const std::vector<Entity> segs = segments_of(reg2);
         bool ok = segs.size() + 1u == sd.segCount;
         for (std::size_t k = 0; k < segs.size(); ++k)
-            ok = ok && reg2.get<Renderable>(segs[k]).mesh == sd.firstMesh + k + 1u;
+            ok = ok && reg2.get<Renderable>(segs[k]).mesh ==
+                           game::body_part_mesh(worn, static_cast<std::uint16_t>(k + 1)) &&
+                 reg2.get<Renderable>(segs[k]).layer ==
+                     game::body_part_layer(worn, static_cast<std::uint16_t>(k + 1)) &&
+                 reg2.all_of<Appearance>(segs[k]);
         CHECK(ok);
     }
 }
@@ -2965,6 +3061,7 @@ void test_props_game_all() {
     test_living_body_poses_in_parts();
     test_body_parts_mesh_from_appearance();
     test_renderable_mesh_bridge();
+    test_appearance_matches_generator();
     test_gait_swings_limbs();
     test_acting_verb_poses();
     test_debris_crowd_free_fall();

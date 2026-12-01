@@ -42,7 +42,10 @@ struct PropVertex {
 // one yaw (prop_wall_yaw's honesty boundary) until step 1b.
 struct PropInstance {
     vec3    origin;    // world-space CENTRE of the unit mesh
-    float   pad0_ = 0.0f; // keeps `rot` on its own std430 vec4
+    // ВИД ТЕЛА (И5в, CANON S28.8): зерно палитры — id записи; шейдер считает
+    // цвет слота из него и таблиц палитры (цена ∝ пикселям, не телам). 0 у
+    // всего, что не тело с видом. Держит `rot` на своём std430 vec4.
+    std::uint32_t seed = 0;
     quat    rot;       // orientation, applied after `scale` (identity = authored axes)
     vec3    color;     // display-referred RGB (prop.frag gamma-expands it)
     uint8_t matId;     // material id (0-30), same encoding as CubeInstance
@@ -56,7 +59,10 @@ struct PropInstance {
     // Pads the struct to 64 B = FOUR std430 vec4s. cull.comp mirrors this
     // layout vec4 for vec4 — an unpadded struct would shear every instance the
     // compute pass copies (measured at 44 B: full-screen flickering junk).
-    float   pad_ = 0.0f;
+    // ВИД ТЕЛА (И5в): биты 0..15 — слой атласа вида (1.., 0 = нет атласа —
+    // красить `color`), 16..23 — фракция, 24..31 — возраст (палитра в
+    // шейдере). Добивает структуру до 64 Б = четырёх std430 vec4.
+    std::uint32_t look = 0;
 };
 static_assert(sizeof(PropInstance) == 64, "PropInstance size mismatch");
 

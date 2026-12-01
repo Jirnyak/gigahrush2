@@ -16,11 +16,20 @@ CANON S28.5 «Модель — данные, источников три, две
   * assets/models/<силуэт>/<раскладка>.glb — вариант части (head_round, head_bun):
     узел в нём назван сегментом, который он заменяет.
 
-Что пишет (три выхода одного прогона — номера сходятся по построению):
+Что пишет (выходы одного прогона — номера сходятся по построению):
   * src/ecs/mesh_catalog.h       — НОМЕРА мешей (ядро, нейтрально: их хранят
     поля `Renderable`/`BodyPart`, рендер и игра читают одно и то же число);
   * src/render/mesh_pack_data.cpp — вершины, индексы, границы (рендер);
-  * src/game/body_mesh_table.h   — силуэт × сегмент -> номер меша (игра).
+  * src/game/body_mesh_table.h   — силуэт × сегмент -> номер меша, строки вида
+    (наряд/причёска -> слой атласа) (игра);
+  * data/textures/body_atlas.ktx2 — атласы нарядов и причёсок слоями одного
+    массива: RGB — атлас, A — маска слотов палитры (R маски = слот × 16).
+    KTX2 без сжатия (детерминированно для tables_fresh; git сам жмёт объекты),
+    формат R8G8B8A8_UNORM: значения — дисплейные, как у PNG, гамму шейдер
+    снимает сам после перекраски (формула recolour генератора — в дисплейном
+    пространстве);
+  * shaders/body_look.glsl       — авторские цвета слотов каждого слоя (def_*
+    looks.csv) — знаменатель перекраски.
 
 ЕДИНИЧНОЕ ПРОСТРАНСТВО ЧАСТИ. Меш части вписывается в бокс своей строки плана
 у эталонного тела: u = (p - центр бокса) / (2 * полугабарит). Экземпляр рисует
@@ -44,6 +53,7 @@ import math
 import os
 import struct
 import sys
+import zlib
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FORMS_CSV = os.path.join(REPO, "data", "prop_forms.csv")
@@ -54,6 +64,14 @@ LOOKS_CSV = os.path.join(MODELS, "looks.csv")
 OUT_CATALOG = os.path.join(REPO, "src", "ecs", "mesh_catalog.h")
 OUT_PACK = os.path.join(REPO, "src", "render", "mesh_pack_data.cpp")
 OUT_GAME = os.path.join(REPO, "src", "game", "body_mesh_table.h")
+OUT_ATLAS = os.path.join(REPO, "data", "textures", "body_atlas.ktx2")
+OUT_GLSL = os.path.join(REPO, "shaders", "body_look.glsl")
+
+# Слоты палитры — порядок SLOTS генератора моделей (assets/models/src/
+# build_models.py) и колонок def_* looks.csv; слот 0 «как нарисовано».
+SLOT_COLS = ["def_skin", "def_hair", "def_top", "def_bottom", "def_shoes",
+             "def_accent", "def_eyes", "def_headwear"]
+LOOK_KINDS = ("outfit", "hair")  # строки, которые становятся слоями атласа
 
 REF_HEIGHT_M = 1.8  # рост эталонного тела авторов (bodies.md)
 REF_WIDTH_M = 0.8   # ширина коллайдера = 2 * kBodyHalfWidth (embody.h)
@@ -203,6 +221,103 @@ def to_unit(mesh, r):
     return verts, idx
 
 
+def read_look_rows():
+    with open(LOOKS_CSV, encoding="utf-8", newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+def read_png(path):
+    """PNG 8 бит (серый, RGB, серый+альфа, RGBA), без интерлейса -> (w, h,
+    байты RGB построчно). Чистый Python: zlib + обратные фильтры строк."""
+    with open(path, "rb") as fh:
+        data = fh.read()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        die("%s: не PNG" % rel(path))
+    off, idat, hdr = 8, b"", None
+    while off < len(data):
+        n, t = struct.unpack(">I4s", data[off:off + 8])
+        body = data[off + 8:off + 8 + n]
+        if t == b"IHDR":
+            hdr = struct.unpack(">IIBBBBB", body)
+        elif t == b"IDAT":
+            idat += body
+        elif t == b"IEND":
+            break
+        off += 12 + n
+    w, h, depth, ctype, _, _, inter = hdr
+    chans = {0: 1, 2: 3, 4: 2, 6: 4}.get(ctype)
+    if depth != 8 or chans is None or inter != 0:
+        die("%s: нужен 8-битный PNG без палитры и интерлейса" % rel(path))
+    raw = zlib.decompress(idat)
+    stride = w * chans
+    out = bytearray(w * h * 3)
+    prev = bytearray(stride)
+    pos = 0
+    for y in range(h):
+        f = raw[pos]
+        line = bytearray(raw[pos + 1:pos + 1 + stride])
+        pos += 1 + stride
+        for i in range(stride):
+            a = line[i - chans] if i >= chans else 0
+            b = prev[i]
+            c = prev[i - chans] if i >= chans else 0
+            if f == 1:
+                line[i] = (line[i] + a) & 255
+            elif f == 2:
+                line[i] = (line[i] + b) & 255
+            elif f == 3:
+                line[i] = (line[i] + ((a + b) >> 1)) & 255
+            elif f == 4:
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                line[i] = (line[i] + pr) & 255
+            elif f != 0:
+                die("%s: фильтр строки %d" % (rel(path), f))
+        for x in range(w):
+            px = line[x * chans:(x + 1) * chans]
+            rgb = (px[0], px[0], px[0]) if chans <= 2 else px[:3]
+            out[(y * w + x) * 3:(y * w + x) * 3 + 3] = bytes(rgb)
+        prev = line
+    return w, h, bytes(out)
+
+
+def write_ktx2_rgba8_array(path, w, h, layers):
+    """KTX2 2D-массив R8G8B8A8_UNORM, один уровень, без суперсжатия."""
+    vk_format = 37  # VK_FORMAT_R8G8B8A8_UNORM
+    n = len(layers)
+    # Дескриптор формата данных (Khronos DFD, базовый блок + 4 сэмпла).
+    samples = b""
+    for bit, chan in ((0, 0), (8, 1), (16, 2), (24, 15)):
+        samples += struct.pack("<IIII", bit | (7 << 16) | (chan << 24), 0, 0, 255)
+    block = struct.pack("<IIIIII", 0, 2 | ((24 + len(samples)) << 16),
+                        1 | (1 << 8) | (1 << 16), 0, 4, 0) + samples
+    dfd = struct.pack("<I", 4 + len(block)) + block
+    level = b"".join(layers)
+    header_len = 12 + 9 * 4 + 4 * 4 + 2 * 8 + 3 * 8
+    dfd_off = header_len
+    data_off = dfd_off + len(dfd)
+    data_off = (data_off + 15) // 16 * 16
+    hdr = b"\xabKTX 20\xbb\r\n\x1a\n"
+    hdr += struct.pack("<IIIIIIIII", vk_format, 1, w, h, 0, n, 1, 1, 0)
+    hdr += struct.pack("<IIIIQQ", dfd_off, len(dfd), 0, 0, 0, 0)
+    hdr += struct.pack("<QQQ", data_off, len(level), len(level))
+    assert len(hdr) == header_len
+    blob = hdr + dfd
+    blob += b"\x00" * (data_off - len(blob)) + level
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as fh:
+        fh.write(blob)
+
+
+def hexcol(v):
+    v = v.strip()
+    if not v:
+        return (0.0, 0.0, 0.0)
+    if not (len(v) == 7 and v[0] == "#"):
+        die("looks.csv: цвет «%s» не #rrggbb" % v)
+    return tuple(int(v[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
+
+
 def read_looks():
     with open(LOOKS_CSV, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
@@ -270,8 +385,14 @@ def main():
             seg = r["seg"].strip()
             v, i = to_unit(node_mesh(os.path.join(d, seg + ".glb"), seg), r)
             meshes.append(("%s.%s" % (sil, seg), v, i))
-        sil_rows.append((sil, form, sex, first, len(rows)))
         segs = [r["seg"].strip() for r in rows]
+        # Сегмент, носящий слой причёски: его раскладка (looks.csv) названа
+        # именем сегмента (голова — `head`); остальные носят наряд («body»).
+        hair_segs = [i for i, sg in enumerate(segs) if sg in layouts.get(sil, [])]
+        if len(hair_segs) > 1:
+            die("силуэт %s: раскладкой названо несколько сегментов" % sil)
+        sil_rows.append((sil, form, sex, first, len(rows),
+                         hair_segs[0] if hair_segs else 0xFF))
         for lay in layouts.get(sil, []):
             path = os.path.join(d, lay + ".glb")
             if lay in segs or not os.path.isfile(path):
@@ -286,6 +407,32 @@ def main():
             v, i = to_unit(node_mesh(path, names[0]), rows[si])
             variants.append((sil, si, lay, len(PROCEDURAL) + len(meshes)))
             meshes.append(("%s.%s" % (sil, lay), v, i))
+
+    # АТЛАСЫ ВИДА: строки наряда и причёски looks.csv — слои одного массива
+    # (порядок строк CSV; слой k+1, 0 — «нет атласа»). RGB — атлас, A — маска.
+    look_layers = [r for r in read_look_rows()
+                   if r["kind"].strip() in LOOK_KINDS and r["silhouette"].strip()]
+    atlas_w = atlas_h = None
+    layer_bytes = []
+    for r in look_layers:
+        aw, ah, argb = read_png(os.path.join(MODELS, r["atlas"].strip()))
+        mw, mh, mrgb = read_png(os.path.join(MODELS, r["mask"].strip()))
+        if (aw, ah) != (mw, mh):
+            die("looks.csv %s: атлас %dx%d и маска %dx%d не совпали"
+                % (r["name"], aw, ah, mw, mh))
+        if atlas_w is None:
+            atlas_w, atlas_h = aw, ah
+        elif (aw, ah) != (atlas_w, atlas_h):
+            die("looks.csv %s: слой %dx%d, массив %dx%d — один размер на массив"
+                % (r["name"], aw, ah, atlas_w, atlas_h))
+        px = bytearray(aw * ah * 4)
+        for i in range(aw * ah):
+            px[i * 4:i * 4 + 3] = argb[i * 3:i * 3 + 3]
+            px[i * 4 + 3] = mrgb[i * 3]  # R маски = слот × 16
+        layer_bytes.append(bytes(px))
+    if not look_layers:
+        die("looks.csv: ни одной строки наряда/причёски")
+    write_ktx2_rgba8_array(OUT_ATLAS, atlas_w, atlas_h, layer_bytes)
 
     total = len(PROCEDURAL) + len(meshes)
     if total >= 0xFFFF:
@@ -383,6 +530,17 @@ struct SilhouetteDef {
     char wearerSex;          // кто носит: 'm', 'f', 0 — любой
     std::uint16_t firstMesh; // номер меша сегмента 0; сегмент i — firstMesh + i
     std::uint16_t segCount;
+    std::uint8_t hairSeg;    // сегмент, носящий слой причёски (0xFF — нет)
+};
+
+// Строка вида (assets/models/looks.csv): наряд или причёска силуэта в своей
+// раскладке -> слой атласа data/textures/body_atlas.ktx2 (1.., 0 — нет).
+struct LookRowDef {
+    const char* kind;        // "outfit" | "hair"
+    std::uint8_t silhouette; // индекс в kSilhouettes
+    const char* layout;      // "body" или раскладка головы (head, head_round…)
+    const char* name;        // имя стиля (m_tank, f_curls…)
+    std::uint16_t layer;     // слой атласа, 1..kBodyAtlasLayers
 };
 
 struct SegVariantDef {
@@ -399,10 +557,10 @@ struct SegVariantDef {
                  "inline constexpr std::uint8_t kSilhouetteNone = 0xFFu;\n\n")
         fh.write("inline constexpr SilhouetteDef kSilhouettes[kSilhouetteCount]"
                  " = {\n")
-        for sil, form, sex, first, cnt in sil_rows:
-            fh.write('    {"%s", FormId::%s, %s, %d, %d},  // %s\n'
+        for sil, form, sex, first, cnt, hseg in sil_rows:
+            fh.write('    {"%s", FormId::%s, %s, %d, %d, %d},  // %s\n'
                      % (sil, form[0].upper() + form[1:], SEXES[sex], first,
-                        cnt, notes[sil]))
+                        cnt, hseg, notes[sil]))
         fh.write("};\n\n")
         fh.write("inline constexpr std::uint16_t kSegVariantCount = %d;\n"
                  % len(variants))
@@ -410,8 +568,45 @@ struct SegVariantDef {
                  " = {\n")
         for sil, si, lay, m in variants:
             fh.write('    {%d, %d, "%s", %d},\n' % (sils.index(sil), si, lay, m))
+        fh.write("};\n\n")
+        fh.write("inline constexpr std::uint16_t kBodyAtlasLayers = %d;\n"
+                 % len(look_layers))
+        fh.write("inline constexpr LookRowDef kLookRows[kBodyAtlasLayers] = {\n")
+        for k, r in enumerate(look_layers):
+            fh.write('    {"%s", %d, "%s", "%s", %d},\n'
+                     % (r["kind"].strip(), sils.index(r["silhouette"].strip()),
+                        r["layout"].strip(), r["name"].strip(), k + 1))
         fh.write("};\n\n} // namespace giga::game\n")
 
+    with open(OUT_GLSL, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(hdr)
+        fh.write("""//
+// АВТОРСКИЕ ЦВЕТА СЛОТОВ каждого слоя атласа вида (looks.csv, def_*) —
+// знаменатель перекраски recolour генератора моделей:
+//     rgb = pal[slot] * luma(атлас) / luma(def[слой][слот])
+// Индекс — слой * 9 + слот; слой 0 («нет атласа») и слот 0 («как нарисовано»)
+// — нули. Значения дисплейные (как PNG), гамму шейдер снимает после.
+#ifndef GIGA_BODY_LOOK
+#define GIGA_BODY_LOOK
+
+""")
+        n = len(look_layers) + 1
+        fh.write("const uint kBodyAtlasLayers = %du;\n" % len(look_layers))
+        fh.write("const vec3 kAtlasDef[%d] = vec3[%d](\n" % (n * 9, n * 9))
+        vals = []
+        for k in range(n):
+            row = look_layers[k - 1] if k > 0 else None
+            for slot in range(9):
+                if row is None or slot == 0:
+                    c = (0.0, 0.0, 0.0)
+                else:
+                    c = hexcol(row[SLOT_COLS[slot - 1]])
+                vals.append("    vec3(%s, %s, %s)" % tuple(
+                    ("%.6f" % x) for x in c))
+        fh.write(",\n".join(vals) + "\n);\n\n#endif // GIGA_BODY_LOOK\n")
+
+    print("gen_mesh_pack: атлас вида %d слоёв %dx%d" % (len(look_layers),
+                                                       atlas_w, atlas_h))
     print("gen_mesh_pack: %d мешей (%d процедурных + %d частей), %d вершин, "
           "%d индексов, %d силуэтов, %d вариантов"
           % (total, len(PROCEDURAL), len(meshes), nverts, nidx, len(sil_rows),

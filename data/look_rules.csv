@@ -1,0 +1,27 @@
+kind,silhouette,name,faction,age_min,age_max,with,weight,note
+outfit,resident_m,m_tank,Liquidators,0,255,,0.5,майка — у ликвидатора редкость
+outfit,resident_m,m_tank,,0,255,,4,майка
+outfit,resident_m,m_work,Liquidators,0,255,,8,рабочая форма — мундир ликвидатора
+outfit,resident_m,m_work,,16,255,,2,рабочая — взрослым
+outfit,resident_m,m_shirt,Liquidators,0,255,,1,
+outfit,resident_m,m_shirt,,0,255,,4,рубашка в клетку
+hair,resident_m,m_combover,,36,255,,3,зачёс — после 35
+hair,resident_m,m_short,,0,255,,4,коротко
+hair,resident_m,m_bald,,41,255,,3,лысина — после 40
+hair,resident_m,m_long,,0,44,,2,длинные — до 45
+head,resident_m,head,,0,255,,1,
+head,resident_m,head_round,,0,255,,1,
+outfit,resident_f,f_robe,Liquidators,0,255,,0.5,
+outfit,resident_f,f_robe,,0,255,,4,халат
+outfit,resident_f,f_cardigan,Liquidators,0,255,,1,
+outfit,resident_f,f_cardigan,,0,255,,4,кофта с юбкой
+outfit,resident_f,f_work,Liquidators,0,255,,8,рабочий халат с повязкой — форма ликвидатора
+outfit,resident_f,f_work,,16,255,,2,рабочий — взрослым
+hair,resident_f,f_curls,,0,255,,3,кудри
+hair,resident_f,f_bob,,0,255,,3,каре
+hair,resident_f,f_perm,,36,255,,3,химия — после 35
+hair,resident_f,f_platok,,46,255,,4,косынка — после 45 чаще
+hair,resident_f,f_platok,,16,45,,0.7,косынка — взрослым реже
+head,resident_f,head,,0,255,f_curls,0,кудри не ложатся на голову без пучка
+head,resident_f,head,,0,255,,3,
+head,resident_f,head_bun,,0,255,,1,голова с пучком

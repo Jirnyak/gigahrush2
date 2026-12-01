@@ -8,6 +8,7 @@
 #include "core/wrap.h"
 #include "ecs/components.h"   // Transform, Velocity, AABB, Renderable
 #include "game/container.h"   // Container, kContainerSlots
+#include "game/appearance.h"  // appearance_of — вид трупа из входов записи (v14)
 #include "game/embody.h"      // NpcRef, kEmbodyCellSize
 #include "game/floor_gen.h"   // generate_floor, floor_declare_rules, floor_spec
 #include "game/floor_stream.h"  // FloorStreamer, FloorRegistry, RideResult
@@ -388,7 +389,10 @@ void visit_corpse_rec(Ar& ar, R& rec) {
     visit_vec3(ar, rec.half);
     ar.u8(rec.mobKind);
     ar.u8(rec.searched);
-    ar.u8(rec.silhouette); // v13
+    ar.u8(rec.lookSex); // v14: входы вида
+    ar.u8(rec.lookAge);
+    ar.u8(rec.lookFaction);
+    ar.u32(rec.lookSeed);
     for (int i = 0; i < kInvSlots; ++i) {
         ar.u16(rec.inv.slots[i].item);
         ar.u16(rec.inv.slots[i].count);
@@ -899,9 +903,12 @@ std::size_t spawn_corpse_records(Registry& reg, LayerId layer, int floorNumber,
         reg.emplace<Velocity>(e);
         reg.emplace<PropFallMode>(e, PropFallMode::RagdollRoll);
         reg.emplace<DynamicBodyTag>(e);
-        // Вид тела (v13): силуэт записи — до сборки, её читает сборка частей.
-        if (rec.silhouette != kNoSilhouette)
-            reg.emplace<Appearance>(e, Appearance{rec.silhouette});
+        // Вид тела (v14): пересчёт из входов — до сборки, её читает сборка
+        // частей (меши и слои атласа каждого сегмента).
+        if (rec.lookSex != 0)
+            reg.emplace<Appearance>(e, appearance_of(rec.lookSex, rec.lookAge,
+                                                     rec.lookFaction,
+                                                     rec.lookSeed));
         spawn_form_segments(reg, e, FormId::Humanoid, rec.half, Mass{}.kg,
                             kFleshRestitution, kFleshFriction, gf,
                             vec3{0.0f, 0.0f, 0.0f});
@@ -998,8 +1005,12 @@ std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
         rec.half = c.bodyHalf;
         rec.mobKind = c.mobKind;
         rec.searched = c.searched ? 1 : 0;
-        if (const Appearance* ap = reg.try_get<const Appearance>(e))
-            rec.silhouette = ap->silhouette;
+        if (const Appearance* ap = reg.try_get<const Appearance>(e)) {
+            rec.lookSex = ap->sex;
+            rec.lookAge = ap->age;
+            rec.lookFaction = ap->faction;
+            rec.lookSeed = ap->seed;
+        }
         if (const Container* box = reg.try_get<const Container>(e))
             rec.inv = box->inv;
         out.corpses.push_back(rec);

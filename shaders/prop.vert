@@ -16,6 +16,8 @@ layout(location = 7) in uint  inFlags;     // per-instance flags bitfield
 layout(location = 8) in float inAnimPhase; // per-instance anim phase (R8_UNORM -> 0.0..1.0)
 layout(location = 9) in vec3  inScale;     // per-instance local scale (before inRot)
 layout(location = 10) in vec2 inUv;        // per-vertex atlas uv (models; 0 on procedural shapes)
+layout(location = 11) in uint inSeed;      // per-instance: зерно палитры вида (id записи)
+layout(location = 12) in uint inLook;      // per-instance: слой атласа | фракция | возраст
 
 // Shared push-constant block — must match prop.frag / raymarch.* EXACTLY.
 layout(push_constant) uniform Push {
@@ -33,7 +35,9 @@ layout(location = 4) flat out uint  vMat;
 layout(location = 5) flat out float vEmissive;
 layout(location = 6) flat out uint  vFlags;
 layout(location = 7) flat out float vAnimPhase;
-layout(location = 8) out vec2  vUv;        // атлас части модели (И5; читает И5в)
+layout(location = 8) out vec2  vUv;        // атлас части модели (И5в)
+layout(location = 9) flat out uint vSeed;
+layout(location = 10) flat out uint vLook;
 
 // Nearest toroidal image — matches core/wrap.h wrap_delta_f() and cube.vert.
 vec3 nearest_image(vec3 absPos, vec3 cam, float p) {
@@ -73,4 +77,6 @@ void main() {
     vFlags     = inFlags;
     vAnimPhase = inAnimPhase * 6.283185307179586; // Map 0..1 to 0..2pi
     vUv        = inUv;
+    vSeed      = inSeed;
+    vLook      = inLook;
 }

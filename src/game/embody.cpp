@@ -128,7 +128,8 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     reg.emplace<BodyPlan>(e, BodyPlan{FormId::Humanoid});
     // ВИД — чистая функция записи (S28.8): не сейвится, считается заново при
     // каждом воплощении; силуэт выбирает строка data/silhouettes.csv.
-    reg.emplace<Appearance>(e, appearance_of(pool.sex(id)));
+    reg.emplace<Appearance>(e, appearance_of(pool.sex(id), pool.age(id),
+                                             pool.faction(id), id));
 
     // Every living body is an interaction target ([conversation.md]): E opens
     // the option menu — talk, quest, barter, the games to come. The player's

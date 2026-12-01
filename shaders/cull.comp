@@ -14,11 +14,12 @@ layout (local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 // instance shears).
 struct PropInstance {
     vec3  origin;      // World position / centre (12 B)
-    float pad0;        // keeps rot on its own vec4 (4 B)
+    uint  seed;        // вид тела: зерно палитры (4 B) — копируется как есть
     vec4  rot;         // Orientation quaternion xyzw (16 B)
     vec3  color;       // RGB albedo multiplier (12 B)
     uint  packedFlags; // matId(8), emissive(8), flags(8), animPhase(8) (4 B)
-    vec4  scaleAndPad; // xyz = per-axis local scale, w = pad (16 B)
+    vec3  scale;       // per-axis local scale (12 B)
+    uint  look;        // вид тела: слой атласа | фракция | возраст (4 B)
 };
 
 // VkDrawIndexedIndirectCommand layout (20 B)
@@ -96,9 +97,9 @@ void main() {
     // reads exactly as the old ±0.5 rule.
     vec3 bc = 0.5 * (push.boundLo.xyz + push.boundHi.xyz);
     vec3 bh = 0.5 * (push.boundHi.xyz - push.boundLo.xyz);
-    vec3 cOff = quat_rotate(inst.rot, inst.scaleAndPad.xyz * bc);
+    vec3 cOff = quat_rotate(inst.rot, inst.scale * bc);
     float fogEnd = push.camPos.w;
-    float boundR = length(inst.scaleAndPad.xyz * bh) + 0.1;
+    float boundR = length(inst.scale * bh) + 0.1;
     if (fogEnd > 0.0 && length(relPos + cOff) - boundR > fogEnd) {
         return; // Culled by distance fog
     }
@@ -127,7 +128,7 @@ void main() {
     // half-extent = sum over the box's own axes of |axis| * half (the old
     // max(x, y) yaw hedge undershot a square footprint at 45 degrees).
     vec3 center = worldPos + cOff;
-    vec3 he = abs(inst.scaleAndPad.xyz * bh);
+    vec3 he = abs(inst.scale * bh);
     vec3 extents = abs(quat_rotate(inst.rot, vec3(1.0, 0.0, 0.0))) * he.x
                  + abs(quat_rotate(inst.rot, vec3(0.0, 1.0, 0.0))) * he.y
                  + abs(quat_rotate(inst.rot, vec3(0.0, 0.0, 1.0))) * he.z

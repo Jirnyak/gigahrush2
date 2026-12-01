@@ -12362,7 +12362,8 @@ int main(int argc, char** argv) {
                     propPass.record(cmd, renderer.currentFrame, eyePush[e],
                                     gpu::MeshSet::Dynamic,
                                     lightGrid.descriptor_set(),
-                                    voxelMirror.shadow_set());
+                                    voxelMirror.shadow_set(),
+                                    materialTex.body_atlas_set());
                 }
             }
             renderer.timer.pass_end(cmd, gpu::GpuPass::Bodies);
@@ -12374,7 +12375,8 @@ int main(int argc, char** argv) {
                     propPass.record(cmd, renderer.currentFrame, eyePush[e],
                                     gpu::MeshSet::Static,
                                     lightGrid.descriptor_set(),
-                                    voxelMirror.shadow_set());
+                                    voxelMirror.shadow_set(),
+                                    materialTex.body_atlas_set());
                 }
             renderer.timer.pass_end(cmd, gpu::GpuPass::Props);
 

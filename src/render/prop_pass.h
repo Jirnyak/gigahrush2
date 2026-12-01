@@ -157,7 +157,8 @@ public:
     void record(VkCommandBuffer cmd, uint32_t frameIndex,
                 const CubePush& push, MeshSet set,
                 VkDescriptorSet lightGridSet = VK_NULL_HANDLE,
-                VkDescriptorSet shadowSet = VK_NULL_HANDLE);
+                VkDescriptorSet shadowSet = VK_NULL_HANDLE,
+                VkDescriptorSet lookSet = VK_NULL_HANDLE);
 
     void destroy();
     bool ready() const { return pipeline_ != VK_NULL_HANDLE; }

@@ -23,6 +23,17 @@ struct SilhouetteDef {
     char wearerSex;          // кто носит: 'm', 'f', 0 — любой
     std::uint16_t firstMesh; // номер меша сегмента 0; сегмент i — firstMesh + i
     std::uint16_t segCount;
+    std::uint8_t hairSeg;    // сегмент, носящий слой причёски (0xFF — нет)
+};
+
+// Строка вида (assets/models/looks.csv): наряд или причёска силуэта в своей
+// раскладке -> слой атласа data/textures/body_atlas.ktx2 (1.., 0 — нет).
+struct LookRowDef {
+    const char* kind;        // "outfit" | "hair"
+    std::uint8_t silhouette; // индекс в kSilhouettes
+    const char* layout;      // "body" или раскладка головы (head, head_round…)
+    const char* name;        // имя стиля (m_tank, f_curls…)
+    std::uint16_t layer;     // слой атласа, 1..kBodyAtlasLayers
 };
 
 struct SegVariantDef {
@@ -37,14 +48,40 @@ inline constexpr std::uint8_t kSilhouetteCount = 2;
 inline constexpr std::uint8_t kSilhouetteNone = 0xFFu;
 
 inline constexpr SilhouetteDef kSilhouettes[kSilhouetteCount] = {
-    {"resident_m", FormId::Humanoid, 'm', 5, 7},  // житель-мужчина: assets/models/resident_m — 7 частей и голова head_round
-    {"resident_f", FormId::Humanoid, 'f', 13, 7},  // житель-женщина: assets/models/resident_f — таз-юбка свойство модели; голова head_bun
+    {"resident_m", FormId::Humanoid, 'm', 5, 7, 2},  // житель-мужчина: assets/models/resident_m — 7 частей и голова head_round
+    {"resident_f", FormId::Humanoid, 'f', 13, 7, 2},  // житель-женщина: assets/models/resident_f — таз-юбка свойство модели; голова head_bun
 };
 
 inline constexpr std::uint16_t kSegVariantCount = 2;
 inline constexpr SegVariantDef kSegVariants[kSegVariantCount] = {
     {0, 2, "head_round", 12},
     {1, 2, "head_bun", 20},
+};
+
+inline constexpr std::uint16_t kBodyAtlasLayers = 22;
+inline constexpr LookRowDef kLookRows[kBodyAtlasLayers] = {
+    {"outfit", 0, "body", "m_tank", 1},
+    {"outfit", 0, "body", "m_work", 2},
+    {"outfit", 0, "body", "m_shirt", 3},
+    {"hair", 0, "head", "m_combover", 4},
+    {"hair", 0, "head", "m_short", 5},
+    {"hair", 0, "head", "m_bald", 6},
+    {"hair", 0, "head", "m_long", 7},
+    {"hair", 0, "head_round", "m_combover", 8},
+    {"hair", 0, "head_round", "m_short", 9},
+    {"hair", 0, "head_round", "m_bald", 10},
+    {"hair", 0, "head_round", "m_long", 11},
+    {"outfit", 1, "body", "f_robe", 12},
+    {"outfit", 1, "body", "f_cardigan", 13},
+    {"outfit", 1, "body", "f_work", 14},
+    {"hair", 1, "head_bun", "f_curls", 15},
+    {"hair", 1, "head_bun", "f_bob", 16},
+    {"hair", 1, "head_bun", "f_perm", 17},
+    {"hair", 1, "head_bun", "f_platok", 18},
+    {"hair", 1, "head", "f_curls", 19},
+    {"hair", 1, "head", "f_bob", 20},
+    {"hair", 1, "head", "f_perm", 21},
+    {"hair", 1, "head", "f_platok", 22},
 };
 
 } // namespace giga::game
