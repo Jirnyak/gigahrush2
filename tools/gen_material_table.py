@@ -283,6 +283,51 @@ def main():
     if len(set(cpps)) != len(cpps):
         die("duplicate cpp_name")
 
+    # --- ПРОДУКТ ВЗРЫВА: строки when=blast data/transitions.csv (владелец
+    # 2026-12-01, «всё — материя»: взрыв горючего — строка перехода, пролив
+    # ПОСЛЕ карва). Не правило автомата, а событие CPU: дверь уничтожения
+    # пропа в миг взрыва превращает всё наполнение по этой строке и льёт
+    # продукт уже после карва того же взрыва. Закон: материал с энергией
+    # (blast_eq_g > 0) обязан иметь ровно одну строку blast — энергия без
+    # продукта не определена; строка у материала без энергии мертва.
+    # Продукт — воздух или текучее: пролив пишет атомы без маски, а твёрдое
+    # без маски ломает инвариант геометрии. Рыхлый двойник наследует строку
+    # исходника. Времени у взрыва нет (мгновенно) — time_s и by пусты.
+    id_by_name = {m["name"]: m["id"] for m in mats}
+    def is_mobile(m):
+        return m["id"] != 0 and (m["flow"] > 0.0 or m["diffusion"] > 0.0)
+    blastTo = {m["id"]: m["id"] for m in mats}  # нет строки — сам себя
+    for k, r in enumerate(trRows):
+        if r["when"].strip() != "blast":
+            continue
+        line = k + 2
+        fr, to = r["from"].strip(), r["to"].strip()
+        for col, v in (("from", fr), ("to", to)):
+            if v not in id_by_name:
+                die("transitions.csv:%d: %s %r — нет такой строки "
+                    "materials.csv" % (line, col, v))
+        if r["by"].strip() or r["time_s"].strip():
+            die("transitions.csv:%d: blast мгновенен и без условия — by и "
+                "time_s пусты" % line)
+        src, dst = mats[id_by_name[fr]], mats[id_by_name[to]]
+        if src["blast_eq_g"] <= 0:
+            die("transitions.csv:%d: %s без энергии (blast_eq_g = 0) — "
+                "строка blast мертва" % (line, fr))
+        if dst["id"] != 0 and not is_mobile(dst):
+            die("transitions.csv:%d: продукт взрыва %s твёрд — пролив пишет "
+                "атомы без маски, твёрдое это геометрия" % (line, to))
+        if src["id"] == dst["id"]:
+            die("transitions.csv:%d: from == to" % line)
+        if blastTo[src["id"]] != src["id"]:
+            die("transitions.csv:%d: у %s вторая строка blast" % (line, fr))
+        blastTo[src["id"]] = dst["id"]
+        blastTo[rubbleOf[src["id"]]] = dst["id"]  # двойник — как исходник
+    for m in mats:
+        if m["blast_eq_g"] > 0 and blastTo[m["id"]] == m["id"]:
+            die("material %s: blast_eq_g = %d без строки blast в "
+                "transitions.csv — продукт взрыва не определён"
+                % (m["name"], m["blast_eq_g"]))
+
     # --- src/world/materials.h ---------------------------------------------
     with open(OUT_MATERIALS_H, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(gen_header("materials"))
@@ -515,6 +560,17 @@ inline std::uint16_t material_blast_eq_g(CellType t) {
     return t < kMatCount ? kMatBlastEqG[t] : 0u;
 }
 
+// ПРОДУКТ ВЗРЫВА (строка when=blast data/transitions.csv): во что превращается
+// наполнение с энергией в миг взрыва — его льёт дверь уничтожения ПОСЛЕ карва
+// того же взрыва. Воздух (0) или текучее; без строки — сам материал (энергии у
+// него нет, генератор держит закон «энергия ⟺ строка blast»).
+inline constexpr CellType kMatBlastProduct[kMatCount] = {
+%(blast_product)s};
+
+inline CellType material_blast_product(CellType t) {
+    return t < kMatCount ? kMatBlastProduct[t] : t;
+}
+
 } // namespace giga
 """ % {
             "phase": elements(mats, ["%d" % PHASE[m["phase"]] for m in mats], names),
@@ -526,6 +582,7 @@ inline std::uint16_t material_blast_eq_g(CellType t) {
             "dmg_channel": elements(mats, ["%d" % m["dmg_channel"] for m in mats], names),
             "dmg_hps": elements(mats, ["%.3ff" % m["dmg_hps"] for m in mats], names),
             "blast_eq_g": elements(mats, ["%d" % m["blast_eq_g"] for m in mats], names),
+            "blast_product": elements(mats, ["%d" % blastTo[m["id"]] for m in mats], names),
             "albedo_r": elements(mats, ["%.3ff" % m["albedo"][0] for m in mats], names),
             "albedo_g": elements(mats, ["%.3ff" % m["albedo"][1] for m in mats], names),
             "albedo_b": elements(mats, ["%.3ff" % m["albedo"][2] for m in mats], names),
@@ -706,6 +763,8 @@ const uint kMaterialCsvRows = %du;
         explicit = {m["id"]: [] for m in mats}
         for k, r in enumerate(trRows):
             line = k + 2
+            if r["when"].strip() == "blast":
+                continue  # событие CPU (kMatBlastProduct), не правило автомата
             fr, to, by = (r["from"].strip(), r["to"].strip(),
                           r["by"].strip())
             for col, v in (("from", fr), ("to", to), ("by", by)):
@@ -716,7 +775,7 @@ const uint kMaterialCsvRows = %du;
                 die("transitions.csv:%d: from и to обязательны" % line)
             when = r["when"].strip()
             if when not in when_of:
-                die("transitions.csv:%d: when %r (always | touch)"
+                die("transitions.csv:%d: when %r (always | touch | blast)"
                     % (line, when))
             if (when == "touch") != bool(by):
                 die("transitions.csv:%d: touch требует by, always — без by"

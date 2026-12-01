@@ -4657,6 +4657,91 @@ static void test_grenade() {
                           nullptr, &bus, &crashDirty) == 1u);
         CHECK(!reg.valid(crashBlob));
         CHECK(!crashDirty.empty());
+
+        // ПРОДУКТ ВЗРЫВА ПОСЛЕ КАРВА (владелец 2026-12-01: строка blast
+        // data/transitions.csv, пролив после карва). В d46af32e огонь/дым
+        // лились ДО карва того же взрыва, и карв, рассеивающий текучее
+        // касанием, стирал их тем же тиком — тест был зелёным только потому,
+        // что звал charge_step без очереди карва. Здесь — очередь и слив той же
+        // функцией, что в игре (apply_carve_proposal).
+        // Обратная полярность: лить в charge_step сразу (до карва) — счёт огня
+        // после слива краснеет; закон «энергия ⟺ строка blast» держит генератор.
+        for (CellType t = 0; t < kMatCount; ++t) {
+            if (material_blast_eq_g(t) == 0u) continue;
+            const CellType prod = material_blast_product(t);
+            CHECK(prod != t);
+            CHECK(prod == kCellAir || material_phase(prod) != MatPhase::Solid);
+        }
+        CHECK(material_blast_product(kMatFuel) == kMatFire);
+        CHECK(material_blast_product(kMatTnt) == kMatSmoke);
+
+        auto count_near = [&](const vec3& p, CellType mat) {
+            int n = 0;
+            const int pcx = cell_coord(p.x), pcy = cell_coord(p.y),
+                      pcz = cell_coord(p.z);
+            for (int dz = -1; dz <= 1; ++dz)
+                for (int dy = -1; dy <= 1; ++dy)
+                    for (int dx = -1; dx <= 1; ++dx)
+                        for (int b = 0; b < kSubVoxels; ++b)
+                            if (sub_material_at(stack.layer(layer), pcx + dx,
+                                                pcy + dy, pcz + dz, b % kSubDim,
+                                                (b / kSubDim) % kSubDim,
+                                                b / (kSubDim * kSubDim)) == mat)
+                                ++n;
+            return n;
+        };
+        const vec3 boomPos{56.0f, 41.0f, 40.5f};   // клетка 28, вдали от прежних луж
+        SubVoxelAnchor boomAnchor = anchor;
+        boomAnchor.cx = cell_coord(boomPos.x);
+        Entity boomBarrel = spawn_prop_from_id(reg, stack.layer(layer), boomPos,
+                                               boomAnchor, barrelId, layer);
+        CHECK(reg.valid(boomBarrel));
+        const PropDef& bd = prop_def(barrelId);
+        reg.emplace<ChargeArmed>(
+            boomBarrel, ChargeArmed{980u, shooter, prop_blast_eq_g(bd),
+                                    bd.fillMatId,
+                                    static_cast<std::uint8_t>(
+                                        DamageChannel::Kinetic),
+                                    bd.fillAtoms});
+        const int fireBefore = count_near(boomPos, kMatFire);
+        CarveProposalQueue boomCarves;
+        std::vector<std::uint32_t> boomDirty;
+        CHECK(charge_step(reg, pool, stack, layer, 980u, &boomCarves, nullptr,
+                          nullptr, &bus, &boomDirty) == 1u);
+        CHECK(!reg.valid(boomBarrel));
+        CHECK(boomCarves.count == 1);
+        CHECK(boomCarves.items[0].pourMat == kMatFire);
+        CHECK(boomCarves.items[0].pourAtoms == bd.fillAtoms);
+        // До слива материи нет: продукт едет в предложении, а не в мире.
+        CHECK(count_near(boomPos, kMatFire) == fireBefore);
+        CarveScratch boomScratch;
+        CarveResult boomRes;
+        const CarveApplied ap = apply_carve_proposal(
+            stack.layer(layer), boomCarves.items[0], boomScratch, boomRes,
+            boomDirty);
+        CHECK(ap.removed > 0);                       // воронка есть
+        CHECK(ap.poured == static_cast<int>(bd.fillAtoms));
+        const int fireAfter = count_near(boomPos, kMatFire);
+        CHECK(fireAfter - fireBefore == static_cast<int>(bd.fillAtoms));
+
+        // Старый порядок (пролив, затем карв того же шара) — карв стирает:
+        // то, что тест d46af32e не видел.
+        const vec3 oldPos{60.0f, 41.0f, 40.5f};
+        const int oldBefore = count_near(oldPos, kMatFire);
+        std::vector<std::uint32_t> oldDirty;
+        CHECK(pour_matter(stack.layer(layer), oldPos, kMatFire, 25, oldDirty) > 0);
+        CarveOp oldOp;
+        oldOp.x = oldPos.x; oldOp.y = oldPos.y; oldOp.z = oldPos.z;
+        oldOp.radius = boomCarves.items[0].radius;
+        oldOp.power = boomCarves.items[0].power;
+        oldOp.seed = 7u;
+        (void)carve_sphere(stack.layer(layer), oldOp, boomScratch, boomRes);
+        const int oldAfter = count_near(oldPos, kMatFire);
+        std::fprintf(stderr,
+                     "[grenade] blast product: poured %d fire after carve "
+                     "(survive %d); old order pour-then-carve survives %d\n",
+                     ap.poured, fireAfter - fireBefore, oldAfter - oldBefore);
+        CHECK(oldAfter - oldBefore == 0);
     }
 }
 

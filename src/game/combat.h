@@ -55,6 +55,11 @@
 #include "world/macro_grid.h"
 #include "world/materials.h"
 
+namespace giga {
+struct CarveScratch;  // world/destruct.h — слив предложения карва
+struct CarveResult;
+} // namespace giga
+
 namespace giga::game {
 
 // Строка таблицы пропов ([prop_table.h]) — forward: заголовок минимален,
@@ -973,6 +978,12 @@ struct CarveProposal {
     float radius = 0.0f;       // metres
     std::uint16_t power = 0;   // hardness scale ([material_props.h])
     std::uint32_t seed = 0;
+    // ПРОДУКТ ВЗРЫВА («всё — материя», владелец 2026-12-01): наполнение,
+    // превращённое строкой blast data/transitions.csv. Льётся ПОСЛЕ карва
+    // этого же предложения (apply_carve_proposal) — иначе карв, который
+    // рассеивает текучее касанием, стёр бы его тем же тиком. 0 атомов — нет.
+    std::uint16_t pourMat = 0;   // CellType
+    std::uint16_t pourAtoms = 0;
 };
 static_assert(std::is_trivially_copyable_v<CarveProposal>,
               "CarveProposal must stay a pure POD struct");
@@ -1016,6 +1027,17 @@ struct CarveProposalQueue {
 };
 static_assert(std::is_trivially_copyable_v<CarveProposalQueue>,
               "CarveProposalQueue must stay a pure POD struct");
+
+// ОДИН СЛИВ ПРЕДЛОЖЕНИЯ: карв (carve_sphere), затем продукт взрыва
+// (pour_matter) — порядок держит эта функция, а не каждый сливщик. Задетые
+// проливом клетки — в matterDirty (зеркалу материи, как excretedCells).
+struct CarveApplied {
+    std::int32_t removed = 0;  // снято субвокселей карвом
+    std::int32_t poured = 0;   // налито атомов продукта
+};
+CarveApplied apply_carve_proposal(World& w, const CarveProposal& pr,
+                                  CarveScratch& scratch, CarveResult& res,
+                                  std::vector<std::uint32_t>& matterDirty);
 
 // Map weapon damage onto the hardness scale. Concrete = 256; a fist (dmg 3)
 // chips plaster/soil; a heavy pipe approaches a full concrete sub-voxel.

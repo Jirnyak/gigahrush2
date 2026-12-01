@@ -9435,17 +9435,22 @@ int main(int argc, char** argv) {
                 if (combatCarves.count > 0) {
                     for (std::uint8_t ci = 0; ci < combatCarves.count; ++ci) {
                         const game::CarveProposal& pr = combatCarves.items[ci];
-                        CarveOp op;
-                        op.x = pr.x; op.y = pr.y; op.z = pr.z;
-                        op.radius = pr.radius;
-                        op.power = pr.power;
-                        op.seed = pr.seed;
                         const auto ctSite = std::chrono::steady_clock::now();
                         const auto ct0 = std::chrono::steady_clock::now();
-                        const std::int32_t removed =
-                            carve_sphere(stack.layer(activeLayer), op,
-                                         carveScratch, carveResult);
+                        // Карв, затем продукт взрыва — порядок держит одна
+                        // функция ([combat.h] apply_carve_proposal).
+                        const game::CarveApplied ap = game::apply_carve_proposal(
+                            stack.layer(activeLayer), pr, carveScratch,
+                            carveResult, excretedCells);
+                        const std::int32_t removed = ap.removed;
                         g_carveT.sphereMs += carve_ms_since(ct0);
+                        if (pr.pourAtoms > 0)
+                            std::fprintf(stderr,
+                                         "[взрыв] продукт mat=%u: налито %d из "
+                                         "%u атомов после карва\n",
+                                         static_cast<unsigned>(pr.pourMat),
+                                         ap.poured,
+                                         static_cast<unsigned>(pr.pourAtoms));
                         if (removed > 0) {
                             carve_settle(pr.seed);
                             std::fprintf(stderr,

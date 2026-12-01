@@ -846,4 +846,60 @@ inline std::uint16_t material_blast_eq_g(CellType t) {
     return t < kMatCount ? kMatBlastEqG[t] : 0u;
 }
 
+// ПРОДУКТ ВЗРЫВА (строка when=blast data/transitions.csv): во что превращается
+// наполнение с энергией в миг взрыва — его льёт дверь уничтожения ПОСЛЕ карва
+// того же взрыва. Воздух (0) или текучее; без строки — сам материал (энергии у
+// него нет, генератор держит закон «энергия ⟺ строка blast»).
+inline constexpr CellType kMatBlastProduct[kMatCount] = {
+    0 ,  //  0 air
+    1 ,  //  1 concrete
+    2 ,  //  2 soil
+    3 ,  //  3 water
+    4 ,  //  4 slab_tan
+    5 ,  //  5 door
+    6 ,  //  6 hub_pad
+    7 ,  //  7 plaster
+    8 ,  //  8 parquet
+    9 ,  //  9 shop_shutter
+    10,  // 10 lino
+    11,  // 11 factory_wall
+    12,  // 12 tread
+    13,  // 13 rust
+    14,  // 14 rubble
+    15,  // 15 pipe_metal
+    16,  // 16 neon_tube
+    17,  // 17 glass
+    18,  // 18 toxic_gas
+    19,  // 19 asphalt
+    20,  // 20 door_steel
+    21,  // 21 door_hermetic
+    22,  // 22 urine
+    23,  // 23 acid
+    24,  // 24 smoke
+    25,  // 25 blood
+    26,  // 26 fire
+    26,  // 27 fuel
+    24,  // 28 tnt
+    29,  // 29 rubble_concrete
+    30,  // 30 rubble_soil
+    31,  // 31 rubble_slab_tan
+    32,  // 32 rubble_plaster
+    33,  // 33 rubble_parquet
+    34,  // 34 rubble_shop_shutter
+    35,  // 35 rubble_lino
+    36,  // 36 rubble_factory_wall
+    37,  // 37 rubble_tread
+    38,  // 38 rubble_rust
+    39,  // 39 rubble_pipe_metal
+    40,  // 40 rubble_neon_tube
+    41,  // 41 rubble_glass
+    42,  // 42 rubble_asphalt
+    43,  // 43 rubble_door_steel
+    24   // 44 rubble_tnt
+};
+
+inline CellType material_blast_product(CellType t) {
+    return t < kMatCount ? kMatBlastProduct[t] : t;
+}
+
 } // namespace giga

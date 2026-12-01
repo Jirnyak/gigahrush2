@@ -1262,6 +1262,25 @@ Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
     return e;
 }
 
+CarveApplied apply_carve_proposal(World& w, const CarveProposal& pr,
+                                  CarveScratch& scratch, CarveResult& res,
+                                  std::vector<std::uint32_t>& matterDirty) {
+    CarveOp op;
+    op.x = pr.x;
+    op.y = pr.y;
+    op.z = pr.z;
+    op.radius = pr.radius;
+    op.power = pr.power;
+    op.seed = pr.seed;
+    CarveApplied out;
+    out.removed = carve_sphere(w, op, scratch, res);
+    if (pr.pourAtoms > 0u)
+        out.poured = pour_matter(w, vec3{pr.x, pr.y, pr.z},
+                                 static_cast<CellType>(pr.pourMat),
+                                 static_cast<int>(pr.pourAtoms), matterDirty);
+    return out;
+}
+
 // Фитили. Сбор — потом взрыв: detonate() зовёт apply_damage, а тот
 // emplace'ит Dead и может переаллоцировать пулы под view.
 std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
@@ -1296,18 +1315,29 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
             static_cast<std::uint32_t>(entt::to_integral(b.e));
         World* w = stack.valid(layer) ? &stack.layer(layer) : nullptr;
         if (b.explosiveG > 0u) {
+            const std::uint8_t carvesBefore = carves ? carves->count : 0u;
             detonate(reg, pool, stack, layer, b.at, charge_dmg(b.explosiveG),
                      charge_radius_m(b.explosiveG), b.src,
                      static_cast<DamageChannel>(b.ch), tick, seed, carves,
                      particles, noise);
-            if (dirtyCells != nullptr && b.fillAtoms > 0 && b.fillMatId != 0 &&
-                w != nullptr && material_phase(b.fillMatId) != MatPhase::Solid) {
-                // Горючее наполнение разлетается огнём, дымом и остатком жидкости.
-                (void)pour_matter(*w, b.at, kMatFire, 6, *dirtyCells);
-                (void)pour_matter(*w, b.at, kMatSmoke, 6, *dirtyCells);
-                const int spill = b.fillAtoms / 3;
-                if (spill > 0)
-                    (void)pour_matter(*w, b.at, b.fillMatId, spill, *dirtyCells);
+            // ПРОДУКТ ВЗРЫВА — всё наполнение, превращённое строкой blast
+            // data/transitions.csv (топливо → огонь, тротил → дым; владелец
+            // 2026-12-01). Едет в предложении карва и льётся ПОСЛЕ него
+            // (apply_carve_proposal): карв рассеивает текучее касанием и стёр бы
+            // пролив тем же тиком. Предложение не принято (нет очереди, полна) —
+            // карва не будет, лить сразу.
+            const CellType prod =
+                b.fillAtoms > 0 && b.fillMatId != 0
+                    ? material_blast_product(b.fillMatId)
+                    : kCellAir;
+            if (prod != kCellAir) {
+                if (carves != nullptr && carves->count > carvesBefore) {
+                    CarveProposal& pr = carves->items[carves->count - 1u];
+                    pr.pourMat = prod;
+                    pr.pourAtoms = b.fillAtoms;
+                } else if (dirtyCells != nullptr && w != nullptr) {
+                    (void)pour_matter(*w, b.at, prod, b.fillAtoms, *dirtyCells);
+                }
             }
         }
         if (reg.valid(b.e)) {
