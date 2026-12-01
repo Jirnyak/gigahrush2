@@ -152,7 +152,9 @@ NPC/мобы, фракции (макропоп — отдельный разго
 10. Хуки запаса — фактами в шину (`PropDetached` есть, факта «проп поставлен» нет): −2
     up (`prop_system`, `container` → `room_supply`).
 11. `Pickup` — навес вещи (items-as-props П1): −1 up (`room_supply → loot`).
-12. `door_crowd_step` — в ведение тел; дверь отдаёт только `door_toggle_near`: −2 up.
+12. ~~`door_crowd_step` — в ведение тел~~ — СРЕЗАНО 2026-12-01: модуль `door_crowd` (L7);
+    дверь отдаёт `door_query_near`/`door_closed`/`door_toggle_near`, трупов и записей
+    не знает. PASS `modules=110 up=10 cycle=30`.
 13. **Ш3:** маска врагов у записи (пишет L8, читает тело) — снимает `faction` у
     `perceive` (−6) и `perceive → faction_relations`.
 14. **Эпик макросима:** канал перечнем; `macro_sim → faction_relations` (−8 faction,

@@ -8,6 +8,7 @@
 //   3. Полотно — материя: снимок этажа несёт закрытую дверь сам (сброса
 //      на входе не существует по построению).
 #include "game/door.h"
+#include "game/door_crowd.h"  // door_crowd_step — тело у двери
 #include "game/focus.h"
 #include "game/prop_system.h" // Interactable — тело смотрящего в гейте фокуса
 #include "game/floor_gen.h"

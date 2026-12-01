@@ -59,6 +59,7 @@
 #include "game/patrol.h"   // PatrolPlan — маршрут прежнего владельца записи гасится при вселении
 #include "game/encumbrance.h" // carried weight -> mass, speed, fatigue, noise
 #include "game/door.h"   // НОВАЯ дверь: зарастание материей (2026-08-28)
+#include "game/door_crowd.h" // door_crowd_step — житель открывает дверь сам
 #include "game/room.h"   // комнаты этажа: объявляет модуль, roomAt (2026-08-28)
 #include "game/settle.h" // rooms_bake_anchors — O(1) опорные цели комнат (Инкремент D)
 #include "game/room_supply.h" // ОСНАЩЕНИЕ+ЗАПАС комнат из сущностей (S12.4)
