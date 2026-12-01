@@ -4771,10 +4771,13 @@ int main(int argc, char** argv) {
             if ((debt & game::kDebtRebake) != 0)
                 nav.patch_carved_cells(w.grid(), cells.data(), cells.size());
             lap(&CarveTiming::patchMs);
-            // Пропы на срезанных якорях падают ([jirnyak.md] §18).
+            // Пропы на срезанных якорях падают ([jirnyak.md] §18); сорванный
+            // сосуд-GpuHandoff льёт наполнение — долг пролива едет строкой
+            // `Excretion` тем же кадром ниже (якорям она не должна, петли нет).
             if (live && (debt & game::kDebtAnchors) != 0 &&
                 game::anchor_validate_step(reg, w, layer, bus, cells,
-                                           &particleBursts, seed) > 0)
+                                           &particleBursts, seed,
+                                           &excretedCells) > 0)
                 propPassNeedsRebuild = true;
             // Спящие тела над ушедшей опорой просыпаются: труп на плите
             // падает вместе с ней, а не висит до первого толчка.

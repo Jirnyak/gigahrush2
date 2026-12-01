@@ -4692,6 +4692,49 @@ static void test_grenade() {
                                 ++n;
             return n;
         };
+
+        // СРЫВ СГУСТКА ПРИ ПОТЕРЕ ОПОРЫ (линия А 2026-12-01, остаток «всё —
+        // материя» п.1а): GpuHandoff-сосуд телом не становится —
+        // anchor_validate_step уводит его ОДНОЙ дверью уничтожения, и кровь
+        // остаётся в мире. До этого срыв звал дверь без мира
+        // (`destroy_prop_at(…, nullptr, …)`) — сгусток исчезал без капли, хотя
+        // пуля и удар по тому же сгустку кровь лили.
+        // Обратная полярность: вернуть nullptr в ветку GpuHandoff
+        // detach_single_prop — прирост крови ноль.
+        {
+            const vec3 tornPos{36.0f, 35.0f, 40.5f};  // клетка (18,17,20): вдали от воронок
+            SubVoxelAnchor tornAnchor = anchor;
+            tornAnchor.cx = cell_coord(tornPos.x);
+            tornAnchor.cy = cell_coord(tornPos.y);
+            Entity torn = spawn_prop_from_id(reg, stack.layer(layer), tornPos,
+                                             tornAnchor, bloodBlobId, layer);
+            CHECK(reg.valid(torn));
+            const int bloodBefore = count_near(tornPos, kMatBlood);
+            stack.layer(layer).grid().clear_cell(tornAnchor.cx, tornAnchor.cy,
+                                                 tornAnchor.cz);
+            const std::vector<std::uint32_t> support{static_cast<std::uint32_t>(
+                macro_index(tornAnchor.cx, tornAnchor.cy, tornAnchor.cz))};
+            std::vector<std::uint32_t> tornDirty;
+            CHECK(anchor_validate_step(reg, stack.layer(layer), layer, bus,
+                                       support, nullptr, 5u,
+                                       &tornDirty) == 1u);
+            CHECK(!reg.valid(torn));
+            CHECK(!tornDirty.empty());
+            const int bloodGain = count_near(tornPos, kMatBlood) - bloodBefore;
+            CHECK(bloodGain ==
+                  static_cast<int>(prop_fill_atoms(prop_def(bloodBlobId))));
+            std::fprintf(stderr,
+                         "[grenade] blood_blob torn off its anchor: poured %d "
+                         "of %u blood atoms\n",
+                         bloodGain,
+                         static_cast<unsigned>(
+                             prop_fill_atoms(prop_def(bloodBlobId))));
+            // Пол на место: дальше в блоке опора этой клетки никому не нужна,
+            // но мир теста — общий.
+            stack.layer(layer).grid().fill_cell(tornAnchor.cx, tornAnchor.cy,
+                                                tornAnchor.cz, kMatConcrete);
+        }
+
         const vec3 boomPos{56.0f, 41.0f, 40.5f};   // клетка 28, вдали от прежних луж
         SubVoxelAnchor boomAnchor = anchor;
         boomAnchor.cx = cell_coord(boomPos.x);

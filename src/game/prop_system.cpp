@@ -116,7 +116,9 @@ void destroy_prop(Registry& reg, World* world, Entity prop,
 static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
                                const vec3& impulse, const vec3& pos, const vec3& color,
                                std::uint32_t meshKind, EventBus& bus,
-                               ParticleBurstQueue* bursts, std::uint32_t seed)
+                               ParticleBurstQueue* bursts, std::uint32_t seed,
+                               World* world,
+                               std::vector<std::uint32_t>* matterDirty)
 {
     constexpr float kSimpleFallPush = 0.5f;
     // Resolve skin payload from the live entity when the caller left zeros
@@ -130,9 +132,12 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
     if (mk == 0u && reg.all_of<PropMesh>(prop))
         mk = static_cast<std::uint32_t>(reg.get<PropMesh>(prop).shape);
 
+    // GpuHandoff-проп телом не становится — уходит ОДНОЙ дверью уничтожения,
+    // и сосуд (сгусток крови) возвращается своей материей. Мира-писателя нет
+    // (restore, консоль) — наполнение не льётся: так же, как у destroy_prop.
     if (mode == PropFallMode::GpuHandoff) {
-        destroy_prop_at(reg, nullptr, prop, impulse, pos, bus, bursts, nullptr,
-                        seed);
+        destroy_prop_at(reg, world, prop, impulse, pos, bus, bursts,
+                        matterDirty, seed);
         return;
     }
 
@@ -256,7 +261,7 @@ void prop_detach(Registry& reg, Entity prop, EventBus& bus,
     // Нулевой импульс: детач без удара (restore, закон 3) — тело просто
     // ложится физикой; ветки внутри честно берут свой запасной вектор.
     detach_single_prop(reg, prop, mode, vec3{}, pos, vec3{}, 0u, bus, bursts,
-                       seed);
+                       seed, nullptr, nullptr);
 }
 
 // §59.2: снаряд платил полный проход по ВСЕМ якорным пропам каждый тик ради
@@ -372,7 +377,7 @@ bool check_projectile_prop_hits(Registry& reg, LayerId layer, const vec3& projPo
             }
         }
         detach_single_prop(reg, hitEntity, hitMode, impulse, hitPos, hitColor, 0,
-                           bus, bursts, seed);
+                           bus, bursts, seed, world, dirtyCells);
         return true;
     }
     return false;
@@ -471,13 +476,15 @@ void prop_make_dynamic(Registry& reg, Entity prop, EventBus& bus) {
                            ? reg.get<Renderable>(prop).color
                            : vec3{0.8f, 0.8f, 0.8f};
     detach_single_prop(reg, prop, reg.get<PropFallMode>(prop),
-                       vec3{0.0f, 0.0f, -0.1f}, pos, color, 0, bus, nullptr, 1u);
+                       vec3{0.0f, 0.0f, -0.1f}, pos, color, 0, bus, nullptr, 1u,
+                       nullptr, nullptr);
 }
 
-std::uint32_t anchor_validate_step(Registry& reg, const World& world,
+std::uint32_t anchor_validate_step(Registry& reg, World& world,
                                    LayerId layer, EventBus& bus,
                                    const std::vector<std::uint32_t>& dirtyCells,
-                                   ParticleBurstQueue* bursts, std::uint32_t seed)
+                                   ParticleBurstQueue* bursts, std::uint32_t seed,
+                                   std::vector<std::uint32_t>* matterDirty)
 {
     if (dirtyCells.empty()) return 0;
 
@@ -548,7 +555,8 @@ std::uint32_t anchor_validate_step(Registry& reg, const World& world,
         const auto& item = detached[i];
         detach_single_prop(reg, item.entity, item.mode, item.impulse, item.pos,
                            item.color, item.meshKind, bus, bursts,
-                           seed ^ static_cast<std::uint32_t>(i) * 0x9E3779B9u);
+                           seed ^ static_cast<std::uint32_t>(i) * 0x9E3779B9u,
+                           &world, matterDirty);
     }
 
     // ЛИНКИ С МИРОВЫМ ЯКОРЕМ ([markoaudit/plans/ragdoll.md] §8, решение

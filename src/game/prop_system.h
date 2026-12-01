@@ -469,11 +469,17 @@ void destroy_prop(Registry& reg, World* world, Entity prop,
 // Optional `bursts`: the shared particle queue ([game/particles.h]). A
 // GpuHandoff prop shatters into it instead of vanishing silently — pass it
 // and the mode finally does what its name says.
-std::uint32_t anchor_validate_step(Registry& reg, const World& world,
+// `world` — МИР-ПИСАТЕЛЬ, `matterDirty` (опц.) — долг пролива: сорванный
+// GpuHandoff-сосуд (сгусток крови) уходит ОДНОЙ дверью уничтожения и льёт
+// наполнение в автомат, задетые клетки — сюда (вызывающий платит их строкой
+// `GeomWriter::Excretion`: текучее в воздух, якорям ничего не должно, — значит
+// пролив не может снова позвать эту функцию). Без вектора наполнение не льётся.
+std::uint32_t anchor_validate_step(Registry& reg, World& world,
                                    LayerId layer, EventBus& bus,
                                    const std::vector<std::uint32_t>& dirtyCells,
                                    ParticleBurstQueue* bursts = nullptr,
-                                   std::uint32_t seed = 0);
+                                   std::uint32_t seed = 0,
+                                   std::vector<std::uint32_t>* matterDirty = nullptr);
 
 
 // prop_ragdoll_step УМЕР (инкремент 6 рагдолл-эпика, 2026-08-21): сорванный
