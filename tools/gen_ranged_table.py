@@ -95,19 +95,23 @@ def main():
     with open(os.path.join(REPO, "data", "materials.csv"),
               encoding="utf-8", newline="") as fh:
         mats = list(csv.DictReader(fh))
-    mat_blast = {int(r["id"]): int((r.get("blast_eq_g") or "0").strip() or "0")
+    # Наполнение пропа — ИМЯ строки materials.csv (владелец 2026-12-01: ссылки
+    # между таблицами только по имени); неизвестное имя — отказ.
+    mat_blast = {r["name"].strip(): int((r.get("blast_eq_g") or "0").strip() or "0")
                  for r in mats}
     with open(os.path.join(REPO, "data", "props.csv"),
               encoding="utf-8", newline="") as fh:
         props = list(csv.DictReader(fh))
     prop_index = {r["id"].strip(): i for i, r in enumerate(props)}
-    prop_explosive = {
-        r["id"].strip(): (
+    prop_explosive = {}
+    for r in props:
+        fill = (r.get("fill_mat") or "").strip()
+        if fill and fill not in mat_blast:
+            die("props.csv %r: fill_mat %r — no such material (by name)"
+                % (r["id"].strip(), fill))
+        prop_explosive[r["id"].strip()] = (
             int((r.get("fill_atoms") or "0").strip() or "0") *
-            mat_blast.get(int((r.get("fill_mat_id") or "0").strip() or "0"), 0)
-        )
-        for r in props
-    }
+            (mat_blast[fill] if fill else 0))
     if len(props) > 255:
         die("props.csv has %d rows — thrownPropId is a uint8 with 255 = none"
             % len(props))

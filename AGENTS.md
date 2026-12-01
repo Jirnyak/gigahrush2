@@ -242,6 +242,12 @@ each one**. Correctness first; speed is a side effect of not backtracking.
   generated header declares (`kItemCount`, the `kMobKindCount` static_assert) and
   fails on drift. These files are also why `/utf-8` is load-bearing on MSVC — they
   carry Cyrillic name literals; the measured byte counts live once, in §Build.
+- **Ссылка между таблицами — ТОЛЬКО ПО ИМЕНИ СТРОКИ (владелец, 2026-12-01).**
+  «Смена порядка в контентной табличке не должна влиять на систему»: колонка,
+  указывающая на строку другой таблицы, пишет её имя (`id`/`name`), номер —
+  производное генератора, неизвестное имя — отказ генерации. Прецедент: числовой
+  `props.csv:mat_id` после сноса строк `materials.csv` 2026-09-23 молча сделал
+  гранату асфальтовой, а лампы — стальной дверью.
 - **The player is not special.** It is simply the entity that currently holds a
   `CameraTag` + `Controller`. Never hardcode a player singleton; systems operate
   on whatever entity owns the components.

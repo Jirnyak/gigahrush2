@@ -187,12 +187,10 @@ def main():
             die("row %d: id %r is not a monster in data/mobs.csv. A trait row for a "
                 "monster that does not exist is a mockup — it compiles, it reads as "
                 "content, and no kind can ever resolve to it." % (i, mob_id))
+        # Вид — по ИМЕНИ (id), номер — производное data/mobs.csv. Колонка idx
+        # (копия номера рядом с именем) снята 2026-12-01: владелец — «межтабличные
+        # ссылки только по имени, смена порядка не должна влиять на систему».
         idx = kind_index[mob_id]
-        declared = (r.get("idx") or "").strip()
-        if declared == "" or int(declared) != idx:
-            die("row %d (%s): idx column says %r but data/mobs.csv puts %s at %d — "
-                "fix the CSV, do not fix the generator" % (i, mob_id, declared,
-                                                           mob_id, idx))
         if idx in authored:
             die("row %d: duplicate id %r" % (i, mob_id))
         if idx <= last_idx:

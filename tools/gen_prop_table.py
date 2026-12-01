@@ -32,7 +32,6 @@ OUT_CPP = os.path.join(REPO, "src", "game", "prop_table.cpp")
 VALID_SHAPES = {
     "Box": 0, "CylinderX": 1, "CylinderY": 2, "CylinderZ": 3,
 }
-SHAPE_MAX = 3
 
 FALL_MODES = {"SimpleFall": 0, "RagdollRoll": 1, "GpuHandoff": 2}
 
@@ -65,11 +64,8 @@ def parse_shape(row):
     text = (row.get("shape") or "").strip()
     if not text:
         die("%r: empty shape" % row.get("id"))
-    if text.isdigit() or (text.startswith("-") and text[1:].isdigit()):
-        v = int(text)
-        if not (0 <= v <= SHAPE_MAX):
-            die("%r: shape ordinal %d out of [0, %d]" % (row.get("id"), v, SHAPE_MAX))
-        return v
+    # Только имя: ординал числом съезжал бы вместе с перестановкой перечисления
+    # (владелец 2026-12-01: «смена порядка не должна влиять на систему»).
     if text not in VALID_SHAPES:
         die("%r: unknown shape token %r" % (row.get("id"), text))
     return VALID_SHAPES[text]
@@ -82,7 +78,39 @@ def camel(sid):
     return "".join(p[:1].upper() + p[1:] for p in parts)
 
 
+def load_material_ids():
+    # МЕЖТАБЛИЧНАЯ ССЫЛКА — ПО ИМЕНИ СТРОКИ (владелец 2026-12-01: «смена порядка в
+    # контентной табличке не должна влиять на систему»). Номер материала —
+    # производное генератора: до 2026-12-01 props.csv держал его числом, и снос
+    # строк materials.csv 2026-09-23 молча перекрасил гранату в асфальт, а лампы
+    # в стальную дверь. Неизвестное имя — отказ генерации.
+    with open(MAT_CSV, encoding="utf-8", newline="") as mf:
+        rows = list(csv.DictReader(mf))
+    ids = {}
+    for r in rows:
+        nm = (r.get("name") or "").strip()
+        if not nm or nm in ids:
+            die("materials.csv: empty or duplicate name %r" % nm)
+        ids[nm] = int(r["id"])
+    return ids
+
+
+def material_ref(row, col, ids, allow_empty):
+    text = (row.get(col) or "").strip()
+    if not text:
+        if allow_empty:
+            return 0
+        die("%r: %s is empty — name a row of data/materials.csv" % (row.get("id"), col))
+    if text not in ids:
+        die("%r: %s = %r — no such material in data/materials.csv (by name)"
+            % (row.get("id"), col, text))
+    if ids[text] > 255:
+        die("%r: %s = %r has id %d — PropDef keeps a uint8" % (row.get("id"), col, text, ids[text]))
+    return ids[text]
+
+
 def main():
+    mat_ids = load_material_ids()
     with open(PROPS_CSV, encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
         header = set(reader.fieldnames or ())
@@ -116,19 +144,16 @@ def main():
 
         shape = parse_shape(r)
         emissive = num(r, "emissive", 0, 255)
-        mat_id = num(r, "mat_id", 0, 255)
+        mat_id = material_ref(r, "mat", mat_ids, allow_empty=False)
+        if mat_id == 0:
+            die("%r: mat = air — у модели нет оболочки" % sid)
         cr = num(r, "color_r_e3", 0, 2000)
         cg = num(r, "color_g_e3", 0, 2000)
         cb = num(r, "color_b_e3", 0, 2000)
-        with open(MAT_CSV, encoding="utf-8", newline="") as mf:
-            mat_count = sum(1 for _ in csv.DictReader(mf))
-        fill_mat_id = num(r, "fill_mat_id", 0, 255)
+        fill_mat_id = material_ref(r, "fill_mat", mat_ids, allow_empty=True)
         fill_atoms = num(r, "fill_atoms", 0, 65535)
-        if fill_mat_id >= mat_count:
-            die("%r: fill_mat_id %d >= materials CSV rows %d"
-                % (sid, fill_mat_id, mat_count))
         if (fill_atoms > 0) != (fill_mat_id != 0):
-            die("%r: fill_mat_id and fill_atoms must be both zero or both positive"
+            die("%r: fill_mat and fill_atoms must be both empty/zero or both set"
                 % sid)
 
         enum_name = camel(sid)

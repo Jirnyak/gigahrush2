@@ -279,6 +279,12 @@ KINDS = [
 def cpp_kind(csv_id, idx):
     if idx >= len(KINDS):
         die("row %d (%s): no MobKind name — extend KINDS and MobKind" % (idx, csv_id))
+    # Имя перечисления и id строки — одно имя (регистр и «_» не в счёт): держать
+    # их сопряжёнными по ПОЗИЦИИ значило бы молча переименовать вид при
+    # перестановке строки (владелец 2026-12-01: ссылки — по имени).
+    if KINDS[idx].upper() != csv_id.replace("_", "").upper():
+        die("row %d: id %r but KINDS[%d] = %r — MobKind is tied by NAME, not by "
+            "position" % (idx, csv_id, idx, KINDS[idx]))
     return KINDS[idx]
 
 

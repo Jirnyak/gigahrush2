@@ -3401,7 +3401,10 @@ if(GIGA_BUILD_TESTS)
         # `data/silhouettes.csv` родилась под гейтом — 2 ЖИВЫХ (`.planForm` читает
         # проход позы `body_parts_step`, `.wearerSex` — `silhouette_for_sex`) и
         # 2 GEN (ключ силуэта, провенанс). Мутация «читатель пола снят» — красный.
-        "GIGA_CSV_COLUMNS=PASS covered=9/20 columns=138 live=97 gen=21 writeonly=9 dead=11")
+        # СТОЛБЦЫ 138 -> 137, GEN 21 -> 20 на 2026-12-01 (линия А, владелец:
+        # «межтабличные ссылки — по имени»): снят `monster_traits.csv:idx` — копия
+        # номера строки mobs.csv рядом с именем `id`; вид резолвится по имени.
+        "GIGA_CSV_COLUMNS=PASS covered=9/20 columns=137 live=97 gen=20 writeonly=9 dead=11")
 
     # ПОЛНОТА КОНТУРА СТРОКИ МИРА. Разделение труда: ЗАКОН формы типа судит
     # компилятор (`GIGA_ROW@src/core/row_law.h` — vector/string/map/unique_ptr/
