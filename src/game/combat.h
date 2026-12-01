@@ -568,9 +568,9 @@ void transfer_player_progression(Registry& reg, Entity from, Entity to);
 // corridor, tight enough that you cannot hit what is behind you.
 inline constexpr float kMeleeFacingDot = 0.35f;
 
-// Reach is authored in cells and a cell is 2 m, but a bare 0.5-cell fist would be
-// a 1 m reach against bodies whose own half-extents are up to 0.9 m — you could
-// not touch a boss. This slack is added to every weapon's reach so contact is
+// Reach is authored in metres (таблица в СИ с 2026-12-01), but a bare 1.0 m fist
+// against bodies whose own half-extents are up to 0.9 m — you could not touch a
+// boss. This slack is added to every weapon's reach so contact is
 // possible at all; it is a body-size allowance, not a weapon buff.
 inline constexpr float kMeleeReachSlack = 0.9f;   // metres
 
@@ -589,7 +589,7 @@ inline constexpr float kProjHitRadius = 0.75f;     // metres
 // ступени тел (срез 5 лестницы, 2026-12-01). Детонация — закон урона, здесь.
 
 // РЕШЕНИЕ ВЛАДЕЛЬЦА 2026-08-16, не «чинить»: пуля летит честно весь TTL, и
-// быстрейшие стволы (сегодня 32..44 cells/s x 4000 мс = 256..352 м) перелетают
+// быстрейшие стволы (сегодня 64..88 м/с x 4000 мс = 256..352 м) перелетают
 // период мира — выстрел вдоль чистой линии может вернуться стрелку в затылок.
 // Это ФИЧА тора, а не дефект: у нас топология, и всё работает. Кэп TTL по
 // периметру здесь жил один коммит и был отменён владельцем; не возвращать.
@@ -625,11 +625,11 @@ inline constexpr float kBlastCarveScale = 0.35f;
 // control monster that "does not chew health, but makes a bad corridor into a
 // sticky trap". It is the ONLY row in the file with zero damage.
 //
-// 0.45: the player walks 6.0 m/s and PAUPSINA moves 2250 mmps x 2 m = 4.5 m/s, so
-// 6.0 x 0.45 = 2.70 m/s. Unwebbed you outrun it (6.0 > 4.5); webbed you cannot
-// (2.70 < 4.5) and have to deal with it. That threshold is the entire mechanic, and
-// any scale above 0.75 puts it back on the wrong side of 4.5 and makes the web
-// cosmetic.
+// 0.45: the reference body runs 4.33 m/s (шаг Фруда × 2, [guide.h]) and PAUPSINA
+// moves 4.0 m/s (строка mobs.csv, 2026-12-01), so 4.33 x 0.45 = 1.95 m/s. Unwebbed
+// you outrun it (4.33 > 4.0); webbed you cannot (1.95 < 4.0) and have to deal with
+// it. That threshold is the entire mechanic, and any scale above 0.92 puts it back on
+// the wrong side of 4.0 and makes the web cosmetic.
 //
 // 2500 ms: just under the kind's own 2650 ms attack cooldown, so a landed web holds
 // until it can fire again and a second hit refreshes rather than stacks — the hold
@@ -643,12 +643,12 @@ inline constexpr std::uint16_t kWebSlowMs = 2500;
 // The cap is derived from whichever authority the target actually has: `MobRef` ->
 // the kind's table speed, else `Controller` -> `moveSpeed`. A body with neither is
 // REFUSED rather than guessed at, and the refusal is deliberate. The remaining
-// case is an embodied resident, whose walk speed is a constant private to
-// wander.cpp; copying 1.35 m/s in here would be a second definition of a number
-// with one owner, and a copy that silently disagrees is worse than a false return.
+// case is an embodied resident, whose walk speed is its own (шаг Фруда × темп тела,
+// [guide.h]); copying it in here would be a second definition of a number with one
+// owner, and a copy that silently disagrees is worse than a false return.
 //
 // It is also unreachable today, by arithmetic rather than by hope: the only web
-// source is PAUPSINA, whose minimum shot range is 3400 mm x 2 m = 6.8 m, while
+// source is PAUPSINA, whose minimum shot range is 6.8 m (mobs.csv, СИ), while
 // crowd prey is only ever selected inside `kHuntRadius` = 6.0 m ([hunt.h]). Every
 // resident it could target is inside its own dead zone, so a web can only ever land
 // on the camera holder — which always carries a Controller.
@@ -872,13 +872,13 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
 // pointer it gives `apply_damage`.
 void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
                       const vec3& to, std::int16_t dmg,
-                      std::uint16_t projSpeedMmps, Entity source,
+                      std::uint16_t projSpeedCmps, Entity source,
                       std::uint8_t projType,
                       const GravityField* gravity = nullptr);
 
 void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
                           const vec3& dir, std::int16_t dmg,
-                          std::uint16_t projSpeedMmps, Entity source,
+                          std::uint16_t projSpeedCmps, Entity source,
                           std::uint8_t gravityPct = 100,
                           std::uint8_t channel = 0);
 
@@ -900,7 +900,7 @@ void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
 // Возвращает сущность заряда (или entt::null при вырожденном dir).
 Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
                      const vec3& dir, PropId prop,
-                     std::uint16_t projSpeedMmps, Entity source,
+                     std::uint16_t projSpeedCmps, Entity source,
                      std::uint16_t fuseMs, std::uint64_t tick,
                      std::uint8_t channel = 0);
 

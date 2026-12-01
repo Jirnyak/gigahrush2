@@ -255,12 +255,11 @@ bool wall_query_needed(std::uint32_t aiFlags, MobBehaviour b) {
 
 float behaviour_melee_reach(MobBehaviour b, std::uint16_t baseReachMm,
                             bool adjacentWall) {
-    // Cells -> metres, the same conversion combat.cpp does inline. Done here for BOTH
-    // branches so the override cannot end up in the other unit; the braced value is
-    // authored in cells like the column it replaces, not in metres like the sight radii.
+    // Мм → м для ОБЕИХ ветвей, чтобы подмена не оказалась в другой единице: охват
+    // у стены — метры, как столбец `melee_reach_m`, который он подменяет.
     if (b == MobBehaviour::WallBrace && adjacentWall)
-        return kWallBraceReachCells * kCellSize;
-    return static_cast<float>(baseReachMm) * 0.001f * kCellSize;
+        return kWallBraceReachM;
+    return static_cast<float>(baseReachMm) * 0.001f;
 }
 
 float behaviour_incoming_mult(MobBehaviour b, bool adjacentWall) {

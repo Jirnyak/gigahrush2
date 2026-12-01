@@ -131,7 +131,8 @@ struct EncumbranceEffect {
 EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t capacityG);
 
 // ОДНА ДВЕРЬ МНОЖИТЕЛЕЙ СВОЕЙ СКОРОСТИ (CANON S30 п.7): нужды × ноша × ловкость
-// листа — у ЛЮБОГО тела, не только у носителя камеры. Пишет её
+// листа × шаг тела (`walkScale` — рост и живая тяжесть, закон Фруда,
+// `body_walk_scale@game/embody.h`) — у ЛЮБОГО тела, не только у носителя камеры. Пишет её
 // `encumbrance_step` в `Climb::pace` каждого тела слоя; ведение (`guide_step`)
 // и ввод носителя читают одно и то же число. Незасеянная строка нужд (часы не
 // пошли, все нули) — темп 1: иначе формула нужд читала бы её как голод, жажду
@@ -142,7 +143,7 @@ EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t capacityG
 // Статусы (паутина, споры) сюда не входят — они пока только у носителя
 // (РАСХОЖДЕНИЕ S29.4, лечит эпик effects Ш1 тем же швом).
 float body_pace(const Needs& needs, const EncumbranceEffect& load,
-                const RpgStats& sheet);
+                const RpgStats& sheet, float walkScale);
 
 // ДОЛЯ БЕГА тела — `Climb::run`, которую читает дверь походки `gait_speed`
 // ([game/guide.h]): запас воды строки, 0..1. Незасеянная строка (часы нужд не

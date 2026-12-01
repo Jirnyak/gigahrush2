@@ -190,7 +190,7 @@ def main():
                 if explosive else "",
                 fixed(r, "dmg", 1, 0 if explosive else 1, 4000),
                 fixed(r, "cooldown_s", 1000, 20, 20000),
-                fixed(r, "proj_speed_cells", 1000, 1000, 65000),
+                fixed(r, "proj_speed_mps", 100, 100, 65000),  # см/с, u16 до 650 м/с
                 # 1e-4 rad, NOT milliradians: ptrs_liquidator is 0.0015 rad, which
                 # milliradians would round to 2 (a 33% error). Microradians would
                 # overflow uint16 at 0.0655 rad and granit4u needs 0.46.

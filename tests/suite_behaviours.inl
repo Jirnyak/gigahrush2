@@ -50,7 +50,7 @@ namespace behaviours_detail {
 // A mob's own table speed in m/s — the denominator every ratio below divides by.
 inline float table_speed(MobKind k) {
     return static_cast<float>(kMobTable[static_cast<std::size_t>(k)].speedMmps) *
-           0.001f * kCellSize;
+           0.001f;  // мм/с → м/с: таблица в СИ (2026-12-01)
 }
 
 inline float flat_speed(const Velocity& v) {
@@ -304,23 +304,23 @@ static void test_behaviours_all() {
         // ...and Панельник carries NEITHER shared wall flag, so before wave 2 it got
         // exactly x1.0 in both states.
         CHECK(!has_flag(panelnik.aiFlags, AiFlag::WallBias));
-        // Its authored reach is the reference's PANELNIK_OPEN_REACH (1.16 cells), not
-        // the generic 1.2 that 66 of 69 kinds carry — i.e. the generated row is
+        // Its authored reach is the reference's PANELNIK_OPEN_REACH (2.32 м), not
+        // the generic 2.4 that 66 of 69 kinds carry — i.e. the generated row is
         // specifically the UNBRACED state. The braced 1.75 used to have "nowhere to
         // live until combat can see the grid"; combat SEES the grid now
         // (`mob_attack_step` passes it to `behaviour_melee_reach` and to
         // `apply_damage`), so the 1.75 lives in [mob_behaviour.h] and §11/§14/§18
         // measure it. Pinned so that finding cannot be lost.
-        CHECK(panelnik.meleeReachMm == 1160);
-        CHECK(mob_def(MobKind::Sborka).meleeReachMm == 1200);
+        CHECK(panelnik.meleeReachMm == 2320);
+        CHECK(mob_def(MobKind::Sborka).meleeReachMm == 2400);
 
         const MobDef& carpet = mob_def(MobKind::SporeCarpet);
         CHECK(carpet.behaviour ==
               static_cast<std::uint8_t>(MobBehaviour::LurkingFurniture));
-        // Not Immobile: speed 0.82, so it really does appear in wander_step's view and
+        // Not Immobile: speed 1.64, so it really does appear in wander_step's view and
         // "it did not move" is a decision rather than a missing component.
         CHECK(!has_flag(carpet.aiFlags, AiFlag::Immobile));
-        CHECK(carpet.speedMmps == 820);
+        CHECK(carpet.speedMmps == 1640);
 
         // Тварь is a PLAIN kind that carries WallBias — the control that separates
         // "the behaviour took precedence" from "the flag stopped working".
@@ -347,11 +347,11 @@ static void test_behaviours_all() {
         CHECK(tresk.behaviour == static_cast<std::uint8_t>(MobBehaviour::FractureSprint));
         CHECK(!has_flag(tresk.aiFlags, AiFlag::Immobile));
         // Its authored speed is what makes the reference's `max(speed*3.25, 7.5)` floor
-        // dead arithmetic — 2.75 * 3.25 = 8.9375 cells/s clears 7.5, so the floor is not
-        // ported. Pinned so a CSV retune below 2.31 cells/s surfaces here rather than
-        // silently making a Трескотник sprint slower than the reference allows.
-        CHECK(tresk.speedMmps == 2750);
-        CHECK(static_cast<float>(tresk.speedMmps) * 0.001f * kFractureSprintMult > 7.5f);
+        // dead arithmetic — 5.5 * 3.25 = 17.875 м/с clears 15 (пол 7.5 «клеток»/с
+        // эталона в метрах таблиц, 2026-12-01), so the floor is not ported. Pinned so
+        // a CSV retune below 4.62 м/с surfaces here.
+        CHECK(tresk.speedMmps == 5500);
+        CHECK(static_cast<float>(tresk.speedMmps) * 0.001f * kFractureSprintMult > 15.0f);
         // It also carries no wall flag and is not a wall behaviour, so the burst
         // multiplier and the wall-adjacency pace can never both apply to it.
         CHECK(!has_flag(tresk.aiFlags, AiFlag::WallBias));
@@ -365,25 +365,18 @@ static void test_behaviours_all() {
         // shot has a dead zone it was walking straight into. Both halves pinned — a
         // future CSV that gave it damage would change what the behaviour is for.
         CHECK(paup.dmg == 0);
-        CHECK(paup.minRangeMm == 3400);          // PAUPSINA_WEB_MIN_RANGE
-        CHECK(paup.shotRangeMm == 11500);        // PAUPSINA_WEB_SHOT_RANGE
+        CHECK(paup.minRangeMm == 6800);          // мёртвая зона, м × 1000
+        CHECK(paup.shotRangeMm == 23000);        // дальность выстрела, м × 1000
         // The standoff must sit between the dead zone and the shot range or the kind
         // holds a distance from which it cannot shoot — the one thing that would make
         // 7.25 the wrong number rather than merely a tuned one.
         //
-        // A UNIT CAVEAT worth stating exactly once, because it is not this lane's to
-        // fix and it changes what these two lines mean. Table ranges are authored in
-        // CELLS and combat.cpp converts them through kCellSize (`minRangeMm * 0.001 *
-        // kCellSize` = 6.8 m); the ported detect/standoff radii in [mob_behaviour.h] do
-        // NOT convert — `kAggroRadius = 20.0f` metres comes straight off the
-        // reference's `MONSTER_DETECT = 20` TILES, so every radius in that file is half
-        // the authored world distance. The band below is asserted in engine metres,
-        // which is the stricter of the two readings: 6.8 < 7.25 < 23.0 holds there, and
-        // 3.4 < 7.25 < 11.5 holds in the reference's own units, so the standoff is
-        // inside the usable band either way and the caveat cannot silently invalidate
-        // it. See the report on kAggroRadius.
-        CHECK(kWebStandoff > static_cast<float>(paup.minRangeMm) * 0.001f * kCellSize);
-        CHECK(kWebStandoff < static_cast<float>(paup.shotRangeMm) * 0.001f * kCellSize);
+        // ЕДИНИЦЫ (2026-12-01): таблицы в СИ — дальности строки метры × 1000, как и
+        // радиусы [mob_behaviour.h]; прежняя оговорка о двух соглашениях («клетки
+        // таблиц × 2 м» против «метров радиусов») снята переводом таблиц.
+        // 6.8 < 7.25 < 23.0.
+        CHECK(kWebStandoff > static_cast<float>(paup.minRangeMm) * 0.001f);
+        CHECK(kWebStandoff < static_cast<float>(paup.shotRangeMm) * 0.001f);
 
         CHECK(mob_def(MobKind::Olgoy).behaviour ==
               static_cast<std::uint8_t>(MobBehaviour::MeatWorm));
@@ -1867,7 +1860,7 @@ static void test_behaviours_all() {
         // the assertion that makes the handoff safe: replacing that line with this call
         // changes nothing for 68 kinds and nothing for an unbraced Панельник.
         const float asCombatDoesIt =
-            static_cast<float>(pan.meleeReachMm) * 0.001f * kCellSize;
+            static_cast<float>(pan.meleeReachMm) * 0.001f;
         CHECK(behaviour_melee_reach(wb, pan.meleeReachMm, false) == asCombatDoesIt);
         // ...and so must every other behaviour, in BOTH wall states — a reach override
         // that leaked onto another enumerator would be a silent buff to a live kind.
@@ -1884,12 +1877,12 @@ static void test_behaviours_all() {
                      "[behaviours] WallBrace reach: braced %.3f m, open %.3f m (x%.4f)\n",
                      braced, open, braced / open);
 
-        // The authored pair, in metres, via kCellSize so a cell-size change moves both.
-        CHECK(near_eq(braced, kWallBraceReachCells * kCellSize));
+        // The authored pair, in metres (таблицы в СИ).
+        CHECK(near_eq(braced, kWallBraceReachM));
         CHECK(braced > open);
-        // 1.75 / 1.16 = 1.5086. Asserted as a ratio, not a difference, because the
+        // 3.5 / 2.32 = 1.5086. Asserted as a ratio, not a difference, because the
         // ratio is the mechanic and it survives a CSV retune of the open half.
-        CHECK(near_eq(braced / open, kWallBraceReachCells /
+        CHECK(near_eq(braced / open, kWallBraceReachM /
                                          (static_cast<float>(pan.meleeReachMm) * 0.001f),
                       1e-3f));
 
@@ -1903,16 +1896,16 @@ static void test_behaviours_all() {
             if (kMobTable[k].meleeReachMm > widest) widest = kMobTable[k].meleeReachMm;
             if (kMobTable[k].meleeReachMm < pan.meleeReachMm) ++shorterThanPanelnik;
         }
-        const float widestM = static_cast<float>(widest) * 0.001f * kCellSize;
+        const float widestM = static_cast<float>(widest) * 0.001f;
         std::fprintf(stderr,
                      "[behaviours] ...widest authored reach %.3f m; %zu of %zu rows are "
                      "SHORTER than an unbraced Панельник\n",
                      widestM, shorterThanPanelnik, kMobKindCount);
         CHECK(braced > widestM);
-        // And 1750 really is outside the column's documented 1050..1550, i.e. this could
+        // And 3500 really is outside the column's documented 2100..3100, i.e. this could
         // never have been a CSV edit — the row correctly carries the unbraced value.
-        CHECK(kWallBraceReachCells * 1000.0f > static_cast<float>(widest));
-        // Only Рой (1.05) is shorter, so "shorter than a Сборка" is not rhetoric.
+        CHECK(kWallBraceReachM * 1000.0f > static_cast<float>(widest));
+        // Only Рой (2.1) is shorter, so "shorter than a Сборка" is not rhetoric.
         CHECK(shorterThanPanelnik == 1u);
 
         // The wall query the two new hooks ride on is ALREADY gated correctly for the
@@ -1970,16 +1963,16 @@ static void test_behaviours_all() {
         // tougher; open it is slower, shorter and unarmoured. Asserted together because
         // any one of the three passing alone would still leave a kind that reads wrong.
         CHECK(behaviour_move_mult(wb, true).mult > behaviour_move_mult(wb, false).mult);
-        CHECK(behaviour_melee_reach(wb, 1160u, true) >
-              behaviour_melee_reach(wb, 1160u, false));
+        CHECK(behaviour_melee_reach(wb, 2320u, true) >
+              behaviour_melee_reach(wb, 2320u, false));
         CHECK(behaviour_incoming_mult(wb, true) < behaviour_incoming_mult(wb, false));
         // ...and that the open state is not a penalty on top of the table row: an
         // unbraced Панельник gets exactly its authored reach and no armour, so the CSV
         // row remains the honest description of the weak half. Written with the SAME
-        // arithmetic the function uses rather than as the literal 1.160f — `1160 *
-        // 0.001f` and `1.160f` are not the same float, and an exact comparison between
+        // arithmetic the function uses rather than as the literal 2.320f — `2320 *
+        // 0.001f` and `2.320f` are not the same float, and an exact comparison between
         // them would be testing the rounding of a decimal literal, not the behaviour.
-        CHECK(behaviour_melee_reach(wb, 1160u, false) == 1160.0f * 0.001f * kCellSize);
+        CHECK(behaviour_melee_reach(wb, 2320u, false) == 2320.0f * 0.001f);
         CHECK(behaviour_incoming_mult(wb, false) == 1.0f);
     }
 
@@ -2302,7 +2295,7 @@ static void test_behaviours_all() {
         CHECK(fist.dmg >= 1);
 
         // Braced: player at cell 54,50 looking +X; Panelnik at 55,50 (wall at 56,50).
-        // Reach bare = 0.5 cell * kCellSize + slack ≈ 1.9 m; 0.8 m gap (2 m misses).
+        // Reach bare = 1.0 м (таблица в СИ) + slack ≈ 1.9 m; 0.8 m gap (2 m misses).
         {
             Registry regB;
             NpcPool poolB;

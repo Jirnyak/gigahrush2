@@ -78,10 +78,10 @@ static void test_rpg_derived() {
     CHECK(str_melee_dmg_mult_e3(r) == 1500);
     CHECK(max_hp(r) == 150);
 
-    // LINEAR: AGI move speed, +1%/point.
+    // LINEAR: AGI move speed, +3%/point (владелец 2026-12-01; эталон — +1%).
     r = fresh_rpg(1);
     r.attr[static_cast<std::size_t>(Attr::Agi)] = 25;
-    CHECK(agi_move_speed_mult_e3(r) == 1250);
+    CHECK(agi_move_speed_mult_e3(r) == 1750);
 
     // LINEAR: INT feeds max PSI at +1%/point.
     r = fresh_rpg(1);
@@ -1235,11 +1235,37 @@ static void test_gait_one_law_for_every_body() {
     CHECK(gait_speed(kRunSpeedMps, 0.0f) == kWalkSpeedMps);  // без воды — шагом
     CHECK(kFleeSpeed == kRunSpeedMps);                       // бегство — бег
 
+    // ШАГ — СВОЙСТВО ТЕЛА, ЗАКОН ФРУДА (владелец 2026-12-01): шаг тела =
+    // √(Fr·|g|·L), L = 0.53 роста. Опорное тело (рост по умолчанию, стандартная
+    // тяжесть) — ровно `kWalkSpeedMps`; своё — множитель `body_walk_scale`.
+    // Мутации: «множитель без роста», «без тяжести» — красные.
+    {
+        const float g0 = length(GravityField{}.global);
+        CHECK(std::fabs(body_walk_scale(kDefaultHeightMm, g0) - 1.0f) < 1e-6f);
+        CHECK(std::fabs(body_walk_scale(0, g0) - 1.0f) < 1e-6f);  // незасеянный рост
+        const float tall = kWalkSpeedMps * body_walk_scale(2000, g0);
+        const float legTall = kLegOfHeight * 2.0f;
+        CHECK(std::fabs(tall - std::sqrt(kWalkFroude * g0 * legTall)) < 1e-4f);
+        CHECK(body_walk_scale(1500, g0) < 1.0f);                 // ниже — медленнее
+        CHECK(std::fabs(body_walk_scale(kDefaultHeightMm, 0.5f * g0) -
+                        std::sqrt(0.5f)) < 1e-5f);                // слабее тяжесть
+        CHECK(body_walk_scale(kDefaultHeightMm, 0.0f) == 0.0f);  // невесомость
+        std::printf("[gait] шаг опорного тела %.3f м/с, бег %.3f; рост 1.5 м — шаг "
+                    "%.3f, 2.0 м — %.3f\n",
+                    static_cast<double>(kWalkSpeedMps),
+                    static_cast<double>(kRunSpeedMps),
+                    static_cast<double>(kWalkSpeedMps * body_walk_scale(1500, g0)),
+                    static_cast<double>(tall));
+    }
+
     NpcPool pool;
     pool.init();
     Registry reg;
     seed_floor_population(pool, /*floor=*/0, /*n=*/4, /*seed=*/3u);
     const NpcId ra = 0, rb = 1, rc = 2, rd = 3;
+    // Опорный рост у всех четырёх: здесь судится вода и бег, а не рост —
+    // шаг своего роста держит проверка закона Фруда выше и `test_pace_…`.
+    for (NpcId r = 0; r < 4; ++r) pool.height_mm(r) = kDefaultHeightMm;
     const Entity a = embody(reg, pool, ra, 0);           // житель, бежит, напоен
     const Entity b = embody(reg, pool, rb, 0);           // житель, бежит, жаждет
     const Entity c = embody(reg, pool, rc, 0);           // житель, идёт шагом
@@ -1315,6 +1341,10 @@ static void test_pace_one_door_for_every_body() {
     Registry reg;
     seed_floor_population(pool, /*floor=*/0, /*n=*/4, /*seed=*/3u);
     const NpcId ta = 0, tb = 1;
+    // A — своего (засеянного) роста: темп обязан нести его шаг; B — опорного,
+    // чтобы «незасеянная строка — норма» читалась ровно единицей.
+    pool.height_mm(tb) = kDefaultHeightMm;
+    CHECK(pool.height_mm(ta) != kDefaultHeightMm);  // иначе рост не судится
     const Entity a = embody(reg, pool, ta, 0);
     const Entity b = embody(reg, pool, tb, 0);
     CHECK(a != entt::null && b != entt::null);
@@ -1349,7 +1379,9 @@ static void test_pace_one_door_for_every_body() {
     const float loadScale =
         encumbrance_of(inventory_mass_g(pool.inventory(ta)), cap).speedScale;
     const float wantA = needs_speed_scale(na) * loadScale *
-                        (static_cast<float>(agi_move_speed_mult_e3(sa)) / 1000.0f);
+                        (static_cast<float>(agi_move_speed_mult_e3(sa)) / 1000.0f) *
+                        body_walk_scale(pool.height_mm(ta),
+                                        length(GravityField{}.global));
     const Climb& ca = reg.get<Climb>(a);
     const Climb& cb = reg.get<Climb>(b);
     CHECK(loadScale < 1.0f);                       // перегруз и правда режет

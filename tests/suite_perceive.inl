@@ -120,13 +120,13 @@ inline bool near_eq(float a, float b, float eps = 1e-3f) {
     return std::fabs(a - b) <= eps;
 }
 
-// Скорость тела из ЕГО СТРОКИ, м/с. Копия перевода `speedMmps * 0.001 *
-// kCellSize` здесь сознательна и ровно того же вида, что `table_speed` в
+// Скорость тела из ЕГО СТРОКИ, м/с. Копия перевода `speedMmps * 0.001` (таблица
+// в СИ с 2026-12-01) здесь сознательна и ровно того же вида, что `table_speed` в
 // `suite_behaviours.inl`: блоки ниже судят, что писатель исполнил ЗАЯВЛЕННУЮ
 // скорость, а не подставил свою (`kWalkSpeedMps` подошёл бы по порядку
 // величины и прошёл бы проверку «|v| > 0» незамеченным).
 inline float mob_speed_mps(MobKind k) {
-    return static_cast<float>(mob_def(k).speedMmps) * 0.001f * kCellSize;
+    return static_cast<float>(mob_def(k).speedMmps) * 0.001f;
 }
 
 inline float len3(const vec3& v) {

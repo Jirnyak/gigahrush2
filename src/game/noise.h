@@ -74,15 +74,10 @@ struct RangedDef;
 // Radii and distances here are METRES, and the reference's authored radii are
 // used 1:1 as metres rather than multiplied by kCellSize.
 //
-// That is not an oversight, it is the convention the hand-ported behaviour layer
-// already established and it is worth pinning because the engine has TWO: the
-// generated tables convert authored cells to metres (`shotRangeMm * 0.001f *
-// kCellSize`), while every hand-ported AI range reads reference cells as metres —
-// `kAggroRadius = 20.0f` from the reference's `MONSTER_DETECT = 20`,
-// `behaviour_aggro_radius` 7.5 from `BEZEKHIY_DETECT_SQ = 7.5*7.5`,
-// `kGazeRange = 25.0f`. Noise has to be comparable with the sight radius or
-// "heard but not seen" is not expressible, so it joins that convention. If the
-// two are ever reconciled, this whole file moves by one constant.
+// Соглашение одно (2026-12-01): таблицы в СИ — генераторы пишут метры × 1000 и
+// м/с, и читатели больше не умножают на клетку; радиусы ИИ (`kAggroRadius`,
+// `behaviour_aggro_radius`, `kGazeRange`) — те же метры. Шум обязан быть
+// соизмерим с радиусом взгляда, иначе «услышал, но не увидел» не выразить.
 enum class NoiseSource : std::uint8_t {
     None = 0,
     WeaponFire,   // a gun going off — the loudest thing in the game

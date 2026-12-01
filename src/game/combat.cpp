@@ -701,7 +701,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         bool ranged;         // launch a projectile instead of touching the victim
         vec3 from;           // launch origin, captured while the view was alive
         vec3 to;             // aim point, captured with it
-        std::uint16_t projSpeedMmps;
+        std::uint16_t projSpeedCmps;
         std::uint8_t proj;   // ProjType, copied off the row so the launch can read it
     };
     static thread_local std::vector<Swing> queued;
@@ -882,8 +882,8 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
 
         // Ranged. 13 of the 69 kinds; the rest have shotRangeMm == 0 and stop here.
         if (def.shotRangeMm == 0) continue;
-        const float maxR = static_cast<float>(def.shotRangeMm) * 0.001f * kCellSize;
-        const float minR = static_cast<float>(def.minRangeMm) * 0.001f * kCellSize;
+        const float maxR = static_cast<float>(def.shotRangeMm) * 0.001f;  // мм → м
+        const float minR = static_cast<float>(def.minRangeMm) * 0.001f;
         if (d2 > maxR * maxR || d2 < minR * minR) {
             // Вышла из полосы — замах рвётся той же одной дверью. Моб сможет
             // начать новый, как только цель вернётся: обрыв ДО контакта
@@ -906,7 +906,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
             // `cd` в заявке НОЛЬ: темп уже внутри окна, и второй раз его
             // назначать нечем — ровно это и было двумя величинами раньше.
             queued.push_back(Swing{e, victim, raw, 0, true, tr.pos,
-                                   victimPos, def.projSpeedMmps, def.projType});
+                                   victimPos, def.projSpeedCmps, def.projType});
             continue;
         }
         // Слот свободен — НАЧАТЬ выстрел. У строки без авторского виндапа
@@ -923,7 +923,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                          ms_to_ticks(def.windupMs), tick) &&
             acting_take_apply(act, ActSlot::Body, tick))
             queued.push_back(Swing{e, victim, raw, 0, true, tr.pos,
-                                   victimPos, def.projSpeedMmps, def.projType});
+                                   victimPos, def.projSpeedCmps, def.projType});
     }
 
     std::uint32_t swings = 0;
@@ -932,7 +932,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
             // `gravity` forwarded, the same pointer this pass already hands
             // apply_damage: the lob is solved in the layer's frame, not in Z.
             spawn_projectile(reg, layer, s.from, s.to, s.raw,
-                             s.projSpeedMmps, s.mob, s.proj, gravity);
+                             s.projSpeedCmps, s.mob, s.proj, gravity);
             ++swings;
             // Темпа здесь больше НЕ НАЗНАЧАЮТ: окно выстрела открылось на
             // замахе и держит виндап + кулдаун целиком (`s.cd` у выстрела 0).
@@ -1069,10 +1069,10 @@ void sync_armour(Registry& reg, const NpcPool& pool, Entity e) {
 // at the target's height after dist/speed seconds.
 void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
                       const vec3& to, std::int16_t dmg,
-                      std::uint16_t projSpeedMmps, Entity source,
+                      std::uint16_t projSpeedCmps, Entity source,
                       std::uint8_t projType, const GravityField* gravity) {
     // Table speed is cells/s in fixed point; a cell is kCellSize metres.
-    float speed = static_cast<float>(projSpeedMmps) * 0.001f * kCellSize;
+    float speed = static_cast<float>(projSpeedCmps) * 0.01f;  // см/с → м/с
     if (speed < 1.0f) speed = 12.0f;   // a ranged kind with no authored speed
 
     // THE LOB IS SOLVED IN THE LAYER'S OWN FRAME, not in Z.
@@ -1174,9 +1174,9 @@ void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
 
 void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
                           const vec3& dir, std::int16_t dmg,
-                          std::uint16_t projSpeedMmps, Entity source,
+                          std::uint16_t projSpeedCmps, Entity source,
                           std::uint8_t gravityPct, std::uint8_t channel) {
-    float speed = static_cast<float>(projSpeedMmps) * 0.001f * kCellSize;
+    float speed = static_cast<float>(projSpeedCmps) * 0.01f;  // см/с → м/с
     if (speed < 1.0f) speed = 12.0f;
     const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
     if (len < 1e-4f) return;
@@ -1217,12 +1217,12 @@ void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
 
 Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
                      const vec3& dir, PropId prop,
-                     std::uint16_t projSpeedMmps, Entity source,
+                     std::uint16_t projSpeedCmps, Entity source,
                      std::uint16_t fuseMs, std::uint64_t tick,
                      std::uint8_t channel) {
     if (!prop_valid(prop)) return entt::null;
     const PropDef& def = prop_def(prop);
-    float speed = static_cast<float>(projSpeedMmps) * 0.001f * kCellSize;
+    float speed = static_cast<float>(projSpeedCmps) * 0.01f;  // см/с → м/с
     if (speed < 1.0f) speed = 12.0f;
     const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
     if (len < 1e-4f) return entt::null;
@@ -1395,7 +1395,7 @@ namespace {
 float top_speed_of(const Registry& reg, Entity e) {
     if (const MobRef* m = reg.try_get<MobRef>(e)) {
         if (static_cast<std::size_t>(m->kind) < kMobKindCount)
-            return static_cast<float>(kMobTable[m->kind].speedMmps) * 0.001f * kCellSize;
+            return static_cast<float>(kMobTable[m->kind].speedMmps) * 0.001f;
         return 0.0f;
     }
     if (reg.all_of<Controller>(e)) return kRunSpeedMps;
@@ -2328,7 +2328,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
         vec3 eye;
         vec3 dir;
         std::int16_t dmg;
-        std::uint16_t speedMmps;
+        std::uint16_t speedCmps;
         std::uint8_t channel;  // DamageChannel, как в строке `RangedDef`
     };
     static thread_local std::vector<Shot> shots;
@@ -2497,7 +2497,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                                fwd.z + rt.z * ox + ud.z * oy};
                 shots.push_back(Shot{shooter, eye, dir,
                                      static_cast<std::int16_t>(def->dmg),
-                                     def->projSpeedMmps, def->channel});
+                                     def->projSpeedCmps, def->channel});
             }
 
             // ONE noise per trigger pull, not per pellet. [noise.h]
@@ -2532,7 +2532,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
     }
     // Фаза 2 — вид закрыт, рождать можно.
     for (const Shot& sh : shots)
-        spawn_projectile_dir(reg, layer, sh.eye, sh.dir, sh.dmg, sh.speedMmps,
+        spawn_projectile_dir(reg, layer, sh.eye, sh.dir, sh.dmg, sh.speedCmps,
                              sh.shooter, kGunGravityPct, sh.channel);
     return fired;
 }
@@ -2608,7 +2608,7 @@ std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
         // Тихо: этаж слышит детонацию (charge_step), не бросок.
         spawn_grenade(reg, layer, eye, dir,
                       static_cast<PropId>(def->thrownPropId),
-                      def->projSpeedMmps, thrower,
+                      def->projSpeedCmps, thrower,
                       static_cast<std::uint16_t>(def->fuseDs) * 100u, tick,
                       def->channel);
         // Темп СВОЕЙ руки — окно `throw`; заряд ушёл в начале окна.
@@ -2712,7 +2712,7 @@ bool player_melee_step(Registry& reg, NpcPool& pool, EventBus& bus, LayerId laye
         }
     }
     const float reach =
-        static_cast<float>(wp->reachMm) * 0.001f * kCellSize + kMeleeReachSlack;
+        static_cast<float>(wp->reachMm) * 0.001f + kMeleeReachSlack;
 
     const Transform& me = reg.get<const Transform>(self);
     const CameraTag& cam = reg.get<const CameraTag>(self);

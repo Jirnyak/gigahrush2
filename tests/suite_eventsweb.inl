@@ -174,7 +174,7 @@ static void test_eventsweb_all() {
         // still be complete: the web's dead zone starts OUTSIDE the radius crowd
         // prey is ever chosen inside, so a resident is unreachable by arithmetic.
         const float minR =
-            static_cast<float>(kMobTable[kWebRow].minRangeMm) * 0.001f * kCellSize;
+            static_cast<float>(kMobTable[kWebRow].minRangeMm) * 0.001f;  // СИ
         CHECK(minR > kHuntRadius);
     }
 
@@ -234,10 +234,11 @@ static void test_eventsweb_all() {
         CHECK(std::fabs(flat_speed(reg, player) - base) < 0.001f);
         CHECK(slow_step(reg, layer, kSimDt) == 1u);
         CHECK(std::fabs(flat_speed(reg, player) - cap) < 0.01f);
-        // Below the spitter's own 4.5 m/s, which is the entire mechanic: unwebbed
-        // you outrun it, webbed you cannot.
+        // Below the spitter's own 4.0 m/s, which is the entire mechanic: unwebbed
+        // you outrun it (бег опорного тела 4.33), webbed you cannot (1.95). Скорость
+        // паучихи — контент строки (2026-12-01: 4.5 → 4.0 при беге ×2 шага Фруда).
         const float spitter =
-            static_cast<float>(kMobTable[kWebRow].speedMmps) * 0.001f * kCellSize;
+            static_cast<float>(kMobTable[kWebRow].speedMmps) * 0.001f;
         CHECK(base > spitter);
         CHECK(flat_speed(reg, player) < spitter);
 
@@ -370,7 +371,7 @@ static void test_eventsweb_all() {
         reg.emplace<Velocity>(mob);
         CHECK(apply_slow(reg, mob, kWebSlowScale, kWebSlowMs));
         const float mobBase =
-            static_cast<float>(kMobTable[kWebRow].speedMmps) * 0.001f * kCellSize;
+            static_cast<float>(kMobTable[kWebRow].speedMmps) * 0.001f;
         CHECK(std::fabs(reg.get<const Slowed>(mob).maxSpeed -
                         mobBase * kWebSlowScale) < 0.001f);
         CHECK(std::fabs(slow_scale(reg, mob) - kWebSlowScale) < 0.001f);

@@ -45,10 +45,11 @@ EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t capacityG
 }
 
 float body_pace(const Needs& needs, const EncumbranceEffect& load,
-                const RpgStats& sheet) {
+                const RpgStats& sheet, float walkScale) {
     const float hunger = needs.seeded != 0 ? needs_speed_scale(needs) : 1.0f;
     return hunger * load.speedScale *
-           (static_cast<float>(agi_move_speed_mult_e3(sheet)) / 1000.0f);
+           (static_cast<float>(agi_move_speed_mult_e3(sheet)) / 1000.0f) *
+           walkScale;
 }
 
 float body_run_share(const Needs& needs) {
@@ -133,7 +134,15 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         Climb* climb = reg.try_get<Climb>(e);
         if (climb != nullptr) {
             const RpgStats sheet = rs != nullptr ? *rs : RpgStats{};
-            climb->pace = body_pace(pool.needs(id), eff, sheet);
+            // Живая тяжесть у тела; без поля (стенды) — стандартная, мерило
+            // мира, как у сил хода (`body_forces`).
+            const vec3 gHere =
+                gravity != nullptr
+                    ? gravity->at(view.get<const Transform>(e).pos)
+                    : GravityField{}.global;
+            climb->pace = body_pace(
+                pool.needs(id), eff, sheet,
+                body_walk_scale(pool.height_mm(id), length(gHere)));
             climb->run = body_run_share(pool.needs(id));
             body_forces(*climb, bodyKg, sheet);
         }

@@ -319,7 +319,7 @@ inline bool near_eq(float a, float b, float eps = 1e-3f) {
 // в CSV, и абсолютное число было бы её копией.
 inline float table_speed(MobKind k) {
     return static_cast<float>(kMobTable[static_cast<std::size_t>(k)].speedMmps) *
-           0.001f * kCellSize;
+           0.001f;
 }
 
 inline float flat_speed(const Velocity& v) {

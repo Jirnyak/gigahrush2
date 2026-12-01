@@ -24,11 +24,11 @@ namespace giga::game {
 inline constexpr std::size_t kMeleeCount = 22;   // 21 item-backed + unarmed
 
 // POD, 12 bytes. Fixed-point for the same reason as everywhere else: the reference
-// authors fractional reach (0.5 .. 2.35 cells) and cooldowns (0.20 .. 2.40 s), and
+// authors fractional reach (1.0 .. 4.7 м) and cooldowns (0.20 .. 2.40 s), and
 // millis keep the table integral and bit-identical across builds.
 struct MeleeDef {
     std::uint16_t dmg;         // 0  3 .. 96
-    std::uint16_t reachMm;     // 2  cells * 1000
+    std::uint16_t reachMm;     // 2  м * 1000 (мм)
     std::uint16_t cooldownMs;  // 4  seconds * 1000
     std::uint16_t durability;  // 6  0 = never wears (fists, and a few others)
     std::uint16_t knockbackMm; // 8  unused by physics yet; recorded, not invented
@@ -44,7 +44,7 @@ extern const std::array<MeleeDef, kMeleeCount> kMeleeTable;
 // never by looking up an item.
 extern const std::array<std::uint8_t, kItemCount + 1> kMeleeByItem;
 
-// The unarmed row. 3 damage, 0.5 cells, 340 ms — deliberately feeble, so finding
+// The unarmed row. 3 damage, 1.0 м, 340 ms — deliberately feeble, so finding
 // anything at all is an upgrade.
 inline const MeleeDef& unarmed_melee() { return kMeleeTable[0]; }
 

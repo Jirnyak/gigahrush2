@@ -149,14 +149,14 @@ struct MobDef {
     std::uint32_t aiFlags;         //  0  AiFlag bitmask
     std::uint16_t hp;              //  4  8..1000
     std::uint16_t dmg;             //  6  0..1000
-    std::uint16_t speedMmps;       //  8  cells/s * 1000, 0..8500
+    std::uint16_t speedMmps;       //  8  м/с * 1000 (мм/с), 0..17000
     std::uint16_t attackCdMs;      // 10  seconds * 1000, 240..3800
-    std::uint16_t meleeReachMm;    // 12  cells   * 1000, 1050..1550
+    std::uint16_t meleeReachMm;    // 12  м * 1000 (мм), 2100..3100
     // --- warm: read on spawn / on shot ------------------------------------
-    std::uint16_t projSpeedMmps;   // 14  cells/s * 1000, 0 = melee only
+    std::uint16_t projSpeedCmps;   // 14  м/с * 100 (см/с), 0 = melee only
     std::uint16_t spawnWeightX10;  // 16  ecology.spawnWeight * 10, 0..85
     // --- ranged: 13 of 69 kinds; zero on the rest ------------------------
-    std::uint16_t shotRangeMm;     // 20  cells * 1000, 0 = melee only
+    std::uint16_t shotRangeMm;     // 20  м * 1000 (мм), 0 = melee only
     std::uint16_t minRangeMm;      // 22  dead zone; inside it a ranged kind closes
     std::uint16_t windupMs;        // 24  telegraph before the shot leaves
     // --- bytes ------------------------------------------------------------
@@ -169,7 +169,7 @@ struct MobDef {
     std::uint8_t packMode;         // 32  MobPackMode
     std::uint8_t packMin;          // 33  1..8
     std::uint8_t packMax;          // 34  1..16
-    std::uint8_t packSpread;       // 35  cells, 0..10
+    std::uint8_t packSpread;       // 35  клетки сетки (2 м), 0..10
     // (nav-профиль navStepSub/navClimbSub/navDropSub/navFly — 4×69 write-only
     // с рождения — СНЕСЁН вердиктом владельца 2026-08-27, §35-класс: нав-бейк
     // эти колонки не читал никогда. После эпика occupancy проходимость — один
@@ -200,7 +200,7 @@ struct MobDef {
 static_assert(sizeof(MobDef) == 40, "MobDef must stay a tight 40-byte row");
 static_assert(alignof(MobDef) == 4);
 static_assert(std::is_trivially_copyable_v<MobDef>);
-static_assert(offsetof(MobDef, projSpeedMmps) == 14, "hot prefix boundary moved");
+static_assert(offsetof(MobDef, projSpeedCmps) == 14, "hot prefix boundary moved");
 
 // Generated from data/mobs.csv by tools/gen_mob_table.py. Do not hand-edit the
 // rows; edit the CSV and regenerate.

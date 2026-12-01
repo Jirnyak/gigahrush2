@@ -1,5 +1,7 @@
 #include "game/embody.h"
 
+#include <cmath> // sqrt — закон шага (body_walk_scale)
+
 #include "game/appearance.h" // вид тела — функция записи (S28.8, И5б-2)
 #include "game/body_pose.h" // BodyPlan — план тела при рождении (S28.2)
 #include "game/equip.h"    // Equipped — the empty decision cells on embodiment
@@ -60,6 +62,13 @@ float body_reach(std::uint16_t height_mm) {
     // Вывод коэффициента — в заголовке: середина табличной полосы 2.2-2.6 м
     // у медианного роста, 2.4 / 1.75 = 1.37 (до центра цели вдоль луча).
     return resolved_height_mm(height_mm) * 0.001f * 1.37f;
+}
+
+float body_walk_scale(std::uint16_t height_mm, float gravityMps2) {
+    const float g0 = length(GravityField{}.global);
+    if (gravityMps2 <= 0.0f || g0 <= 0.0f) return 0.0f;
+    return std::sqrt(static_cast<float>(resolved_height_mm(height_mm)) /
+                     static_cast<float>(kDefaultHeightMm) * (gravityMps2 / g0));
 }
 
 float body_strength(const RpgStats& sheet) {

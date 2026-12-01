@@ -289,7 +289,7 @@ std::uint32_t faction_feud_step(Registry& reg, NpcPool& pool,
         // (combat.h) по команде `HandTrigger`; решение «вступить в бой» и
         // спуск для жителя — шаг Ш3. До него вражда — ближний бой.
         // Melee reach check
-        const float reach = static_cast<float>(w->reachMm) * 0.001f * kCellSize + kMeleeReachSlack;
+        const float reach = static_cast<float>(w->reachMm) * 0.001f + kMeleeReachSlack;
         const bool inReach = d2 <= reach * reach;
 
         if (inReach) {

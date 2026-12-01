@@ -247,8 +247,8 @@ re-plan **cadence** and the identity **stagger** are the driver's job — see §
   `SteerRank` = `None < Walk < Noise < Chase < Feud < Errand < Patrol < Flee`.
   Сильный ранг перебивает слабый одним сравнением, и **порядок вызовов в кадре
   на исход не влияет** — это и есть главное отличие от токена. Закон походки
-  (S30, [guide.h](src/game/guide.h)): `kWalkSpeedMps = 1.35f` и
-  `kRunSpeedMps = 6.0f`, `gait_speed(wanted, run)` + `Climb::pace` применяются в
+  (S30, [guide.h](src/game/guide.h)): `kWalkSpeedMps` (закон Фруда, опорное тело ≈ 2.16 м/с) и
+  `kRunSpeedMps = kWalkSpeedMps * kRunOfWalk` (≈ 4.33), `gait_speed(wanted, run)` + `Climb::pace` применяются в
   `guide_step` одинаково для любого тела (`SteerProgress` отслеживает
   застревание, `SteerGround` бережёт кромку).
 - **Нуль есть «заявки нет».** Любое непонятное значение байта читается как
@@ -284,7 +284,7 @@ re-plan **cadence** and the identity **stagger** are the driver's job — see §
   по полям `SteerProgress::quitZone`/`quitRanks`), `ai_step` прокладывает выход через
   `steer_exit_toward` ([guide.h](src/game/guide.h)). `IntentFlee` — единственный
   интент этого прохода, который заявляет движение; у всех прочих `ai_step`
-  заявки не подаёт. Темп бегства — `kFleeSpeed = kRunSpeedMps` (6.0 м/с).
+  заявки не подаёт. Темп бегства — `kFleeSpeed = kRunSpeedMps` (≈ 4.33 м/с).
   Также в [ai.h](src/game/ai.h) живут `ai_panic_publish_step` и `ai_equip_step`
   (экипирует лучший ствол/ближнее в левую руку, броню и гранату в правую через
   `equip_hand(..., true)` + `ranged_pick.h`).
@@ -327,8 +327,8 @@ re-plan **cadence** and the identity **stagger** are the driver's job — see §
   (включая `relief_urine` при справлении нужды вне комнаты с туалетом).
   - **MACRO goal** — всё ещё `currentIntent`: выбран скорером, липкий и
     прерываемый. Микроцели в коде сегодня нет (см. надгробие SEAT выше).
-  - Темп дела — `kErrandSpeed = kWalkSpeedMps` (1.35 м/с, [ai.h](src/game/ai.h)),
-    бегства — `kFleeSpeed = kRunSpeedMps` (6.0 м/с); константы в `ai.h`,
+  - Темп дела — `kErrandSpeed = kWalkSpeedMps` (≈ 2.16 м/с, [ai.h](src/game/ai.h)),
+    бегства — `kFleeSpeed = kRunSpeedMps` (≈ 4.33 м/с); константы в `ai.h`,
     `wander.h` и `faction_relations.cpp` теперь ссылаются на единые константы
     походки [guide.h](src/game/guide.h) (`kWalkSpeedMps` / `kRunSpeedMps`).
   - Шаг нацелен в ЦЕНТР СЛЕДУЮЩЕЙ КЛЕТКИ, никогда по голому орту. Это замер, а

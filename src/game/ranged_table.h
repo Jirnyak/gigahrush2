@@ -77,7 +77,7 @@ inline constexpr std::size_t kRangedCount = 30;
 struct RangedDef {
     std::uint16_t dmg;            //  0  7..180, PER PELLET
     std::uint16_t cooldownMs;     //  2  45..4250
-    std::uint16_t projSpeedMmps;  //  4  cells/s * 1000; 14000..44000
+    std::uint16_t projSpeedCmps;  //  4  м/с * 100 (см/с); 2800..8800 — мм/с не влезли бы в u16
     // Radians * 1e-4, and the unit is load-bearing. `ptrs_liquidator` is 0.0015 rad,
     // which milliradians would round to 2 — a 33% error on the game's most precise
     // weapon. Microradians would overflow uint16 at 0.0655 rad and

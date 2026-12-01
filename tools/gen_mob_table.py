@@ -159,7 +159,7 @@ def main():
         if r["rare"] == "1":
             flags.append("f(AiFlag::Rare)")
         # Immobile is derived, not authored: speed 0 means turret/plant/carpet.
-        if float(r["speed_cps"] or 0) == 0.0:
+        if float(r["speed_mps"] or 0) == 0.0:
             flags.append("f(AiFlag::Immobile)")
 
         beh = (r["behaviour"] or "").strip()
@@ -193,13 +193,14 @@ def main():
                 flags=" | ".join(flags) if flags else "0u",
                 hp=fixed(r["hp"], 1, "hp", i, 1),
                 dmg=fixed(r["dmg"], 1, "dmg", i),
-                spd=fixed(r["speed_cps"], 1000, "speed_cps", i),
+                spd=fixed(r["speed_mps"], 1000, "speed_mps", i),
                 cd=fixed(r["attack_cd_s"], 1000, "attack_cd_s", i),
-                reach=fixed(r["melee_reach_cells"], 1000, "melee_reach_cells", i),
-                pspd=fixed(r["proj_speed_cps"], 1000, "proj_speed_cps", i),
+                reach=fixed(r["melee_reach_m"], 1000, "melee_reach_m", i),
+                # см/с: одна единица со стволами ([ranged_table.h]) — u16 до 655 м/с.
+                pspd=fixed(r["proj_speed_mps"], 100, "proj_speed_mps", i),
                 sw=fixed_nonzero(r["spawn_weight"], 10, "spawn_weight", i),
-                shot=fixed(r["shot_range_cells"], 1000, "shot_range_cells", i),
-                minr=fixed(r["min_range_cells"], 1000, "min_range_cells", i),
+                shot=fixed(r["shot_range_m"], 1000, "shot_range_m", i),
+                minr=fixed(r["min_range_m"], 1000, "min_range_m", i),
                 wind=fixed(r["windup_s"], 1000, "windup_s", i),
                 kind=cpp_kind(r["id"], i),
                 tier=TIER[tier], beh=BEHAVIOUR[beh], proj=PROJ[proj],

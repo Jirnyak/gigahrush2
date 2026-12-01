@@ -1614,9 +1614,9 @@ static void test_mob_table() {
         // Measured ranges from the reference.
         CHECK(m.hp >= 8 && m.hp <= 1000);
         CHECK(m.dmg <= 1000);            // PAUPSINA is the one 0-damage kind
-        CHECK(m.speedMmps <= 8500);
+        CHECK(m.speedMmps <= 17000);  // м/с × 1000, таблица в СИ
         CHECK(m.attackCdMs >= 240 && m.attackCdMs <= 3800);
-        CHECK(m.meleeReachMm >= 1050 && m.meleeReachMm <= 1550);
+        CHECK(m.meleeReachMm >= 2100 && m.meleeReachMm <= 3100);  // м × 1000
         CHECK(m.spawnWeightX10 <= 850);
         CHECK(m.minSamosbor <= 99);
         CHECK(m.packMin >= 1 && m.packMax >= m.packMin && m.packMax <= 16);
@@ -1630,7 +1630,7 @@ static void test_mob_table() {
         CHECK(has_flag(m.aiFlags, AiFlag::Immobile) == (m.speedMmps == 0));
         if (has_flag(m.aiFlags, AiFlag::Ranged)) {
             ++ranged;
-            CHECK(m.projSpeedMmps > 0);  // a ranged kind with no projectile speed
+            CHECK(m.projSpeedCmps > 0);  // a ranged kind with no projectile speed
         }                                // could never actually shoot
         if (has_flag(m.aiFlags, AiFlag::Immobile)) ++immobile;
         if (has_flag(m.aiFlags, AiFlag::Boss)) ++boss;
@@ -1648,7 +1648,7 @@ static void test_mob_table() {
 
     // Spot-check both ends of the catalog against the CSV.
     const MobDef& sborka = mob_def(MobKind::Sborka);
-    CHECK(sborka.hp == 8 && sborka.dmg == 3 && sborka.speedMmps == 3150);
+    CHECK(sborka.hp == 8 && sborka.dmg == 3 && sborka.speedMmps == 6300);
     CHECK(has_flag(sborka.aiFlags, AiFlag::FoodBait));
     CHECK(mob_def(MobKind::Gnome).behaviour ==
           static_cast<std::uint8_t>(MobBehaviour::Melee));
@@ -2594,7 +2594,7 @@ static void test_loadout_changes_the_numbers() {
     CHECK(melee_for_item(kInvalidItem) == nullptr);
     for (const MeleeDef& m : kMeleeTable) {
         CHECK(m.dmg >= 1 && m.dmg <= 4000);
-        CHECK(m.reachMm >= 100 && m.reachMm <= 4000);
+        CHECK(m.reachMm >= 100 && m.reachMm <= 8000);  // м × 1000, до 4.7 м
         CHECK(m.cooldownMs >= 50);
     }
 
@@ -2686,7 +2686,7 @@ static void test_ranged_windup_and_deadzone() {
             ++ranged;
             CHECK(m.shotRangeMm > 0);
             CHECK(m.windupMs > 0);
-            CHECK(m.projSpeedMmps > 0);
+            CHECK(m.projSpeedCmps > 0);
             // The dead zone must sit inside the shot range or the band is empty.
             CHECK(m.minRangeMm < m.shotRangeMm);
             // And outside melee reach, or the kind could never choose to shoot.
@@ -3122,7 +3122,7 @@ static void test_ranged_table() {
             CHECK(d->dmg > 0);
         }
         CHECK(d->pellets >= 1 && d->magazine >= 1);
-        CHECK(d->cooldownMs > 0 && d->projSpeedMmps > 0);
+        CHECK(d->cooldownMs > 0 && d->projSpeedCmps > 0);
     }
     // Exactly one today. Pinned so that a second thrown row has to arrive with its
     // own reason rather than by drifting in behind this exemption.
@@ -3184,7 +3184,7 @@ static void test_ranged_table() {
                 if (d->dmg == 22 && d->magazine == 8) mak = d;
         CHECK(mak != nullptr);
         const float speed =
-            static_cast<float>(mak->projSpeedMmps) * 0.001f * kCellSize;  // 44 m/s
+            static_cast<float>(mak->projSpeedCmps) * 0.01f;  // 44 м/с
         const float step = speed * kSimDt;                                // 0.352 m
         const float naive = step * step + 0.6f * 0.6f;
         CHECK(naive < kProjHitRadius * kProjHitRadius);   // the bug, quantified
@@ -3329,11 +3329,11 @@ static void test_projectile_air_drag() {
     EventBus bus;
     bus.init();
 
-    // 50000 мм/с * 0.001 * kCellSize = 100 м/с; gravityPct 0 — дуга выключена,
+    // 10000 см/с * 0.01 = 100 м/с (таблицы в СИ); gravityPct 0 — дуга выключена,
     // чтобы измерять одно трение, а не тригонометрию баллистики.
     const float v0 = 100.0f;
     spawn_projectile_dir(reg, layer, vec3{40.0f, 40.0f, 40.0f},
-                         vec3{1.0f, 0.0f, 0.0f}, 10, 50000, entt::null, 0);
+                         vec3{1.0f, 0.0f, 0.0f}, 10, 10000, entt::null, 0);
     Entity p = entt::null;
     for (auto e : reg.view<const Projectile>()) p = e;
     CHECK(reg.valid(p));
@@ -3523,7 +3523,7 @@ static void test_player_shoots() {
         // (a) A shot fired through the real spawner does NOT hit its shooter —
         //     because it is not born touching it, not because it remembers it.
         spawn_projectile(reg, layer, gt.pos, vec3{gt.pos.x + 20.0f, gt.pos.y, gt.pos.z},
-                         50, 30000u, gunner,
+                         50, 6000u, gunner,
                          static_cast<std::uint8_t>(ProjType::Bullet));
         for (int i = 0; i < 30; ++i)
             projectile_step(reg, pool, bus, stack, layer, dt,
@@ -3656,7 +3656,7 @@ static void test_player_shoots() {
             const CameraTag& wc = r.get<CameraTag>(who);
             const vec3 eye = wt.pos + wc.eyeOffset;
             spawn_projectile_dir(r, layer, eye, vec3{0.0f, 0.0f, -1.0f}, 20,
-                                 22000u, who, kGunGravityPct, 0);
+                                 4400u, who, kGunGravityPct, 0);
             int born = 0;
             for (auto pe : r.view<const Projectile, const Transform>()) {
                 const vec3& q = r.get<const Transform>(pe).pos;
@@ -3774,12 +3774,12 @@ static void test_lob_isotropy() {
         // Fired through the real spawner, with the layer's own field — the pointer
         // `mob_attack_step` forwards.
         // 14 m/s and not the 60 m/s a fast rifle gives, and this number is the
-        // whole test. My first version fired at 30000 mmps: T = 0.17 s over 12 m,
+        // whole test. My first version fired at 6000 см/с (60 м/с; was 30000 «мм/с × 2 м»): T = 0.17 s over 12 m,
         // so the ballistic drop is 0.5*g*T^2 = 0.09 m against a 0.75 m hit sphere.
         // The shot connected whatever frame the lob was solved in — the arc was
-        // smaller than the target. At 7000 mmps T = 0.75 s and the drop is 1.69 m,
+        // smaller than the target. At 1400 см/с (14 м/с) T = 0.75 s and the drop is 1.69 m,
         // more than twice the hit radius, so aiming in the wrong frame MISSES.
-        spawn_projectile(reg, layer, st.pos, tt.pos, 50, 7000u, shooter,
+        spawn_projectile(reg, layer, st.pos, tt.pos, 50, 1400u, shooter,
                          static_cast<std::uint8_t>(ProjType::Bullet),
                          &stack.layer(layer).gravity());
 
@@ -3801,8 +3801,8 @@ static void test_lob_isotropy() {
         Registry a, b;
         const vec3 from{44.0f, 44.0f, 44.0f};
         const vec3 to{56.0f, 44.0f, 46.0f};
-        spawn_projectile(a, layer, from, to, 50, 30000u, entt::null, 0, nullptr);
-        spawn_projectile(b, layer, from, to, 50, 30000u, entt::null, 0,
+        spawn_projectile(a, layer, from, to, 50, 6000u, entt::null, 0, nullptr);
+        spawn_projectile(b, layer, from, to, 50, 6000u, entt::null, 0,
                          &stack.layer(layer).gravity());
         vec3 va{0, 0, 0}, vb{0, 0, 0}, pa{0, 0, 0}, pb{0, 0, 0};
         for (auto e : a.view<const Velocity, const Transform>()) {

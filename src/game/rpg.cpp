@@ -13,7 +13,10 @@ namespace {
 constexpr float kStrHpPerPoint = 0.01f;
 constexpr float kStrMeleeDamagePerPoint = 0.01f;
 constexpr float kStrHeavyWeaponSpeedPerPoint = 0.05f;
-constexpr float kAgiMoveSpeedPerPoint = 0.01f;
+// Ловкость в походке (владелец 2026-12-01): при 0.01 и одном очке за уровень её
+// не видно (житель 10-го ур. ≈ +3%). 0.03 — игрок 10-го ур., вложивший всё, идёт
+// и бежит на +27%. Множит обе походки через темп тела (`body_pace@game/encumbrance.h`).
+constexpr float kAgiMoveSpeedPerPoint = 0.03f;
 constexpr float kAgiAttackCooldownPerPoint = 0.02f;
 constexpr float kAgiSpreadPerPoint = 0.12f;
 constexpr float kIntPsiPerPoint = 0.01f;

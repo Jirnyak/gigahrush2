@@ -267,7 +267,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                     mr != nullptr
                         ? static_cast<float>(
                               mob_def(static_cast<MobKind>(mr->kind)).speedMmps) *
-                              0.001f * kCellSize
+                              0.001f
                         : kWalkSpeedMps;
                 // К СУЩНОСТИ — ОДНОЙ ДВЕРЬЮ ПЕЛЕНГА (CANON S30 п.5): враг в
                 // другой зоне — нав в его зону, хоть он и виден; в моей —
@@ -312,7 +312,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         const float sp = mr != nullptr
                              ? static_cast<float>(
                                    mob_def(static_cast<MobKind>(mr->kind)).speedMmps) *
-                                   0.001f * kCellSize
+                                   0.001f
                              : kWalkSpeedMps;
         // К ТОЧКЕ — той же дверью, что к сущности (CANON S30 п.5).
         const vec3 toNoise{hx, hy, hz};

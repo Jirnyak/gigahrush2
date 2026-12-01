@@ -121,6 +121,14 @@ float body_half_height(std::uint16_t height_mm);
 // `floor_room_stride` is exported rather than duplicated ([floor_gen.h]).
 float body_mass_kg(std::uint16_t height_mm);
 
+// ШАГ ТЕЛА ПРОТИВ ОПОРНОГО — закон Фруда ([game/guide.h] `kWalkSpeedMps`):
+// √((рост / рост по умолчанию) · (|g| / стандартная тяжесть)). Длина ноги —
+// постоянная доля роста, поэтому доля и число Фруда в отношении сокращаются:
+// множитель знает только рост записи и живую тяжесть у тела. Невесомость — ноль:
+// ногам не во что упереться (нюанс назван: режим Zero сегодня ни одним этажом не
+// включён). Читатель один — дверь темпа `body_pace` ([game/encumbrance.h]).
+float body_walk_scale(std::uint16_t height_mm, float gravityMps2);
+
 // СИЛА ТЕЛА ИЗ ЛИСТА (CANON S30 п.7): сила масштабирует обе силы хода той же
 // мерой, что и ношу — `carry_capacity_g(лист) / kCarryBaseG` = 1 + сила/16.
 // Одна мера силы на два закона (ношу и подъём), а не второе число.

@@ -384,8 +384,7 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
                     // Standing exactly on the slot must not divide by zero, and
                     // must not stop the chase either: fall back to the direct line.
                     if (tl < 0.05f) { tx = ax; ty = ay; tl = len; }
-                    float sp = static_cast<float>(md.speedMmps) *
-                               0.001f * kCellSize;
+                    float sp = static_cast<float>(md.speedMmps) * 0.001f;  // мм/с → м/с
                     // Wall-adjacency pace. The four AiFlag::WallBias carriers move
                     // faster hugging a wall and slower in the open, which makes
                     // corridors and doorways genuinely worse places to be caught
@@ -567,9 +566,8 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
 
         float speed = kWalkSpeedMps;
         if (mr != nullptr) {
-            // Table speed is cells/s in fixed point; a cell is kCellSize metres.
-            speed = static_cast<float>(kMobTable[mr->kind].speedMmps) * 0.001f *
-                    kCellSize;
+            // Скорость строки — м/с в фиксированной точке (мм/с), таблица в СИ.
+            speed = static_cast<float>(kMobTable[mr->kind].speedMmps) * 0.001f;
         }
 
         ++out.walking;

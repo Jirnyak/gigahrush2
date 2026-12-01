@@ -106,11 +106,10 @@ void draw_item_glyph(ImDrawList* dl, ImVec2 a, ImVec2 b, ItemId id,
 // Строка «что это бьёт/держит» карточки — из таблиц, ничего в UI не хранится.
 void card_combat_line(ItemId id, char* out, std::size_t cap) {
     if (const game::MeleeDef* m = game::melee_for_item(id)) {
-        // reachMm — cells x 1000 ([weapon_table.h]), а клетка 2 м ([voxels.md]).
+        // reachMm — метры × 1000 ([weapon_table.h], таблица в СИ).
         std::snprintf(out, cap, "урон %u | замах %u мс | достаёт %.1f м",
                       m->dmg, m->cooldownMs,
-                      static_cast<double>(m->reachMm) / 1000.0 *
-                          static_cast<double>(kCellSize));
+                      static_cast<double>(m->reachMm) / 1000.0);
         return;
     }
     if (const game::RangedDef* r = game::ranged_for_item(id)) {

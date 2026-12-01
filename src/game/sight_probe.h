@@ -85,7 +85,7 @@ inline constexpr SightWhoRow kSightWhoRows[] = {{SightWho::Monster, "монст�
 GIGA_TABLE_BY_ENUM(kSightWhoRows, &SightWhoRow::who, kSightWhoCount);
 
 // Порог «тело идёт, значит у него есть направление хода» — один процент пешей
-// скорости (`kWalkSpeedMps`, единственный дом числа 1.35). Выведено, а не
+// скорости (`kWalkSpeedMps`, единственный дом шага). Выведено, а не
 // выбрано: ниже этого тело стоит, и взгляд из скорости для него НЕВЫРАЗИМ —
 // ровно то число, которое решает, годится ли скорость в источник взгляда.
 inline constexpr float kSightMovingMps = kWalkSpeedMps * 0.01f;

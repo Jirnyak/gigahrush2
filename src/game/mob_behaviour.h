@@ -276,8 +276,8 @@ float behaviour_aggro_radius(MobBehaviour b, float defaultRadius);
 // gracefully — it freezes slightly more often than authored, which is the safe
 // direction for a monster this lethal.
 //
-// This is a bug fix wearing a behaviour's clothes. Sculpture's table row is 8.5
-// cells/s and **1000 damage** — authored on the assumption it can only close the
+// This is a bug fix wearing a behaviour's clothes. Sculpture's table row is 17
+// m/s and **1000 damage** — authored on the assumption it can only close the
 // distance while unobserved. With the behaviour unimplemented it simply sprinted at
 // the player and one-shot them from full health, with no counterplay whatsoever.
 //
@@ -363,8 +363,8 @@ float wall_bias_damage(std::uint32_t aiFlags, bool adjacentWall);
 //   WallBrace (Панельник)    braced x1.02, open floor x0.90.
 //
 // **Панельник is the clearest case in the catalog of the table already carrying
-// half a mechanic.** Its authored melee reach is 1.16 cells where 66 of 69 kinds
-// are 1.2 — that 1.16 is the reference's `PANELNIK_OPEN_REACH`, the *weak* half of a
+// half a mechanic.** Its authored melee reach is 2.32 м where 66 of 69 kinds
+// are 2.4 — that 2.32 is the reference's `PANELNIK_OPEN_REACH`, the *weak* half of a
 // pair whose braced half is `PANELNIK_BRACE_REACH` 1.75. So the generated row is
 // not generic, it is specifically the unbraced state, and with the behaviour
 // undispatched Панельник was permanently stuck in it: shorter reach than a Сборка,
@@ -437,7 +437,7 @@ bool wall_query_needed(std::uint32_t aiFlags, MobBehaviour b);
 // WallBrace — the other two thirds, on a query that is already being run
 // ---------------------------------------------------------------------------
 // Панельник is the kind this file has documented as half-implemented since wave 2:
-// its generated melee reach of 1.16 cells IS the reference's `PANELNIK_OPEN_REACH`,
+// its generated melee reach of 2.32 м IS the reference's `PANELNIK_OPEN_REACH`,
 // the weak half of a pair, and with only the pace ported it was permanently unbraced.
 // Wave 2 filed the rest under "belong to combat, and `apply_damage` takes no
 // MacroGrid — adding one is a signature change across every caller". That reading was
@@ -445,14 +445,14 @@ bool wall_query_needed(std::uint32_t aiFlags, MobBehaviour b);
 // already calls `body_wall_adjacent(grid, tr.pos)` one line above where these belong. No
 // signature changes, no new query, and 5 of 69 kinds pay for it.
 //
-//   braced reach    1.75 cells  PANELNIK_BRACE_REACH   (vs the row's 1.16)
+//   braced reach    3.5 м       PANELNIK_BRACE_REACH   (vs the row's 2.32)
 //   braced armour   x0.58       PANELNIK_WALL_BRACE_DAMAGE_MULT, on INCOMING damage
 //
 // Together with the pace that is already live these make Панельник the first kind in
 // the table whose behaviour touches all four of what a melee monster is: how fast it
 // closes, how far it can reach, how hard it hits, and how hard it is to kill. Against
-// a wall it out-reaches every other kind in the catalog (1.75 cells where the widest
-// authored row is Тварь's 1.55) and takes 42% less; caught in the open it is shorter
+// a wall it out-reaches every other kind in the catalog (3.5 м where the widest
+// authored row is Тварь's 3.1) and takes 42% less; caught in the open it is shorter
 // than a Сборка and unarmoured. That spread is the whole kind, and none of it has ever
 // been in the game.
 //
@@ -460,13 +460,12 @@ bool wall_query_needed(std::uint32_t aiFlags, MobBehaviour b);
 // has touched before.** Every hook above answers with a sight radius, a steer, a pace
 // or an outgoing damage number. Stating that is the point: it is why they are not
 // another `behaviour_move_mult` case in disguise.
-inline constexpr float kWallBraceReachCells = 1.75f;   // PANELNIK_BRACE_REACH
+inline constexpr float kWallBraceReachM = 3.5f;        // охват у стены, м (таблицы в СИ 2026-12-01)
 inline constexpr float kWallBraceIncoming = 0.58f;     // PANELNIK_WALL_BRACE_DAMAGE_MULT
 
 // Melee reach in METRES, converted here rather than by the caller so the override and
-// the default cannot disagree about units — the trap [suite_behaviours.inl] documents
-// at length is that table ranges are cells and the radii in this file are not.
-// `baseReachMm` is `MobDef::meleeReachMm`, cells * 1000.
+// the default cannot disagree about units. Таблицы в СИ с 2026-12-01: `baseReachMm`
+// is `MobDef::meleeReachMm`, метры × 1000, как и радиусы этого файла.
 //
 // Note 1750 would be OUT OF RANGE for the table column (`meleeReachMm` is documented
 // 1050..1550), so this genuinely cannot be a CSV edit: the row correctly carries the
@@ -554,7 +553,7 @@ float behaviour_hurt_move_mult(MobBehaviour b, std::int16_t hp, std::int16_t max
 // Two reference details deliberately NOT ported, both stated so they are not
 // mistaken for oversights:
 //   * `Math.max(speed * 3.25, 7.5 cells/s)` — the floor never binds. Трескотник is
-//     the sole carrier at 2.75 cells/s and 2.75 x 3.25 = 8.94 >= 7.5, so the floor is
+//     the sole carrier at 5.5 м/с and 5.5 x 3.25 = 17.9 >= 15 м/с, so the floor is
 //     dead arithmetic for every row in the table. Porting it would also mean handing
 //     this function the caller's speed for no observable effect.
 //   * The 22% self-damage and 0.75 s stagger on sprinting into geometry, and the

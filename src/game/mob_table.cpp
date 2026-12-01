@@ -18,7 +18,7 @@ constexpr std::uint32_t f(AiFlag v) { return static_cast<std::uint32_t>(v); }
 const std::array<MobDef, kMobKindCount> kMobTable = {{
     // [0] SBORKA
     MobDef{ f(AiFlag::FoodBait),
-             8, 3, 3150, 650, 1200,
+             8, 3, 6300, 650, 2400,
              0, 85,
              0, 0, 0,
              u8(MobKind::Sborka), u8(MobTier::Trash),
@@ -28,7 +28,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 12000 },
     // [1] TVAR
     MobDef{ f(AiFlag::FoodBait) | f(AiFlag::WallBias),
-             54, 13, 1650, 1150, 1550,
+             54, 13, 3300, 1150, 3100,
              0, 62,
              0, 0, 0,
              u8(MobKind::Tvar), u8(MobTier::Medium),
@@ -38,7 +38,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              50, 85000 },
     // [2] POLZUN
     MobDef{ f(AiFlag::FoodBait),
-             168, 22, 850, 2250, 1350,
+             168, 22, 1700, 2250, 2700,
              0, 43,
              0, 0, 0,
              u8(MobKind::Polzun), u8(MobTier::Elite),
@@ -48,7 +48,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              100, 400000 },
     // [3] BETONNIK
     MobDef{ f(AiFlag::Rare),
-             1000, 35, 800, 3000, 1200,
+             1000, 35, 1600, 3000, 2400,
              0, 6,
              0, 0, 0,
              u8(MobKind::Betonnik), u8(MobTier::Boss),
@@ -58,7 +58,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              240, 900000 },
     // [4] ZOMBIE
     MobDef{ 0u,
-             35, 8, 1400, 1500, 1200,
+             35, 8, 2800, 1500, 2400,
              0, 34,
              0, 0, 0,
              u8(MobKind::Zombie), u8(MobTier::Medium),
@@ -68,9 +68,9 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              14, 85000 },
     // [5] EYE
     MobDef{ f(AiFlag::Flying) | f(AiFlag::Ranged),
-             20, 14, 2200, 2500, 1200,
-             8000, 31,
-             15000, 1500, 850,
+             20, 14, 4400, 2500, 2400,
+             1600, 31,
+             30000, 3000, 850,
              u8(MobKind::Eye), u8(MobTier::Light),
              u8(MobBehaviour::Plain), u8(ProjType::Bullet),
              3, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::Z0) | u8(FloorBit::ZMinus26) | u8(FloorBit::ZMinus36) | u8(FloorBit::ZMinus50)),
@@ -78,7 +78,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              35, 40000 },
     // [6] NIGHTMARE
     MobDef{ f(AiFlag::Rare),
-             260, 32, 1350, 1150, 1200,
+             260, 32, 2700, 1150, 2400,
              0, 14,
              0, 0, 0,
              u8(MobKind::Nightmare), u8(MobTier::Elite),
@@ -88,7 +88,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              90, 400000 },
     // [7] SHADOW
     MobDef{ 0u,
-             50, 12, 2400, 1000, 1200,
+             50, 12, 4800, 1000, 2400,
              0, 36,
              0, 0, 0,
              u8(MobKind::Shadow), u8(MobTier::Medium),
@@ -98,7 +98,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              70, 85000 },
     // [8] REBAR
     MobDef{ f(AiFlag::WallBias) | f(AiFlag::Rare),
-             210, 24, 820, 2400, 1200,
+             210, 24, 1640, 2400, 2400,
              0, 11,
              0, 0, 0,
              u8(MobKind::Rebar), u8(MobTier::Elite),
@@ -108,7 +108,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              110, 400000 },
     // [9] MATKA
     MobDef{ f(AiFlag::Rare),
-             350, 12, 400, 3500, 1200,
+             350, 12, 800, 3500, 2400,
              0, 4,
              0, 0, 0,
              u8(MobKind::Matka), u8(MobTier::Boss),
@@ -118,9 +118,9 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              300, 900000 },
     // [10] IDOL
     MobDef{ f(AiFlag::Ranged) | f(AiFlag::Rare) | f(AiFlag::Immobile),
-             100, 30, 0, 2000, 1200,
-             12000, 9,
-             15000, 1250, 1050,
+             100, 30, 0, 2000, 2400,
+             2400, 9,
+             30000, 2500, 1050,
              u8(MobKind::Idol), u8(MobTier::Heavy),
              u8(MobBehaviour::Plain), u8(ProjType::Bullet),
              3, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::Z0) | u8(FloorBit::ZMinus36) | u8(FloorBit::ZMinus50)),
@@ -128,9 +128,9 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              20, 220000 },
     // [11] MANCOBUS
     MobDef{ f(AiFlag::Ranged) | f(AiFlag::Boss) | f(AiFlag::Rare),
-             400, 40, 700, 3000, 1200,
-             6000, 3,
-             14000, 2200, 1050,
+             400, 40, 1400, 3000, 2400,
+             1200, 3,
+             28000, 4400, 1050,
              u8(MobKind::Mancobus), u8(MobTier::Boss),
              u8(MobBehaviour::Plain), u8(ProjType::Bullet),
              6, static_cast<std::uint8_t>(u8(FloorBit::ZMinus26) | u8(FloorBit::ZMinus36)),
@@ -138,9 +138,9 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              400, 900000 },
     // [12] HERALD
     MobDef{ f(AiFlag::Ranged) | f(AiFlag::Boss) | f(AiFlag::Rare),
-             250, 30, 1400, 2000, 1200,
-             7000, 3,
-             16000, 1800, 900,
+             250, 30, 2800, 2000, 2400,
+             1400, 3,
+             32000, 3600, 900,
              u8(MobKind::Herald), u8(MobTier::Boss),
              u8(MobBehaviour::Plain), u8(ProjType::Bullet),
              5, static_cast<std::uint8_t>(u8(FloorBit::ZMinus36)),
@@ -148,9 +148,9 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              360, 900000 },
     // [13] CREATOR
     MobDef{ f(AiFlag::Ranged) | f(AiFlag::Boss) | f(AiFlag::Rare),
-             520, 44, 1050, 2350, 1200,
-             7500, 0,
-             18000, 2400, 1250,
+             520, 44, 2100, 2350, 2400,
+             1500, 0,
+             36000, 4800, 1250,
              u8(MobKind::Creator), u8(MobTier::Boss),
              u8(MobBehaviour::Plain), u8(ProjType::Bullet),
              99, static_cast<std::uint8_t>(u8(FloorBit::ZMinus50)),
@@ -158,7 +158,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10000, 900000 },
     // [14] SPIRIT
     MobDef{ f(AiFlag::Flying) | f(AiFlag::Rare),
-             40, 15, 2000, 1500, 1200,
+             40, 15, 4000, 1500, 2400,
              0, 11,
              0, 0, 0,
              u8(MobKind::Spirit), u8(MobTier::Medium),
@@ -168,9 +168,9 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              80, 85000 },
     // [15] ROBOT
     MobDef{ f(AiFlag::Ranged) | f(AiFlag::Rare),
-             65, 18, 1800, 1800, 1200,
-             9000, 14,
-             15000, 1500, 620,
+             65, 18, 3600, 1800, 2400,
+             1800, 14,
+             30000, 3000, 620,
              u8(MobKind::Robot), u8(MobTier::Heavy),
              u8(MobBehaviour::Plain), u8(ProjType::Bullet),
              3, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::ZMinus26)),
@@ -178,7 +178,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              70, 220000 },
     // [16] SHOVNIK
     MobDef{ f(AiFlag::WallBias),
-             45, 11, 2100, 1100, 1200,
+             45, 11, 4200, 1100, 2400,
              0, 32,
              0, 0, 0,
              u8(MobKind::Shovnik), u8(MobTier::Medium),
@@ -188,7 +188,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              64, 85000 },
     // [17] LAMPOVY
     MobDef{ 0u,
-             38, 11, 1750, 1000, 1200,
+             38, 11, 3500, 1000, 2400,
              0, 28,
              0, 0, 0,
              u8(MobKind::Lampovy), u8(MobTier::Medium),
@@ -198,7 +198,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              56, 85000 },
     // [18] PECHATEED
     MobDef{ 0u,
-             58, 10, 1620, 1450, 1200,
+             58, 10, 3240, 1450, 2400,
              0, 26,
              0, 0, 0,
              u8(MobKind::Pechateed), u8(MobTier::Medium),
@@ -208,9 +208,9 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              76, 85000 },
     // [19] PARAGRAPH
     MobDef{ f(AiFlag::Ranged) | f(AiFlag::Rare),
-             46, 15, 1050, 2350, 1200,
-             6500, 15,
-             15000, 1500, 800,
+             46, 15, 2100, 2350, 2400,
+             1300, 15,
+             30000, 3000, 800,
              u8(MobKind::Paragraph), u8(MobTier::Medium),
              u8(MobBehaviour::RangedClause), u8(ProjType::Bullet),
              3, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::ZMinus50)),
@@ -218,7 +218,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              90, 85000 },
     // [20] NELYUD
     MobDef{ f(AiFlag::Rare),
-             80, 18, 1800, 1400, 1200,
+             80, 18, 3600, 1400, 2400,
              0, 12,
              0, 0, 0,
              u8(MobKind::Nelyud), u8(MobTier::Heavy),
@@ -228,7 +228,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              140, 220000 },
     // [21] KRYSNOZHKA
     MobDef{ f(AiFlag::FoodBait),
-             14, 3, 2450, 650, 1200,
+             14, 3, 4900, 650, 2400,
              0, 32,
              0, 0, 0,
              u8(MobKind::Krysnozhka), u8(MobTier::Light),
@@ -238,7 +238,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              48, 40000 },
     // [22] KOSTOREZ
     MobDef{ f(AiFlag::Rare),
-             150, 17, 1550, 2800, 1200,
+             150, 17, 3100, 2800, 2400,
              0, 4,
              0, 0, 0,
              u8(MobKind::Kostorez), u8(MobTier::Elite),
@@ -248,7 +248,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              190, 400000 },
     // [23] SAFEGUARD
     MobDef{ f(AiFlag::Rare),
-             185, 24, 2150, 2400, 1200,
+             185, 24, 4300, 2400, 2400,
              0, 2,
              0, 0, 0,
              u8(MobKind::Safeguard), u8(MobTier::Elite),
@@ -258,7 +258,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              250, 400000 },
     // [24] BLACK_LIQUIDATOR
     MobDef{ f(AiFlag::Rare),
-             92, 15, 1220, 1800, 1350,
+             92, 15, 2440, 1800, 2700,
              0, 1,
              0, 0, 0,
              u8(MobKind::BlackLiquidator), u8(MobTier::Heavy),
@@ -268,7 +268,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 220000 },
     // [25] KHOROVAYA_MATKA
     MobDef{ f(AiFlag::Rare),
-             420, 10, 280, 3800, 1200,
+             420, 10, 560, 3800, 2400,
              0, 3,
              0, 0, 0,
              u8(MobKind::KhorovayaMatka), u8(MobTier::Boss),
@@ -278,7 +278,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              380, 900000 },
     // [26] SLIMEVIK
     MobDef{ 0u,
-             18, 2, 1050, 1800, 1200,
+             18, 2, 2100, 1800, 2400,
              0, 12,
              0, 0, 0,
              u8(MobKind::Slimevik), u8(MobTier::Light),
@@ -288,7 +288,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 40000 },
     // [27] SOBRANNYY
     MobDef{ f(AiFlag::Rare),
-             260, 24, 1180, 3100, 1200,
+             260, 24, 2360, 3100, 2400,
              0, 3,
              0, 0, 0,
              u8(MobKind::Sobrannyy), u8(MobTier::Elite),
@@ -298,7 +298,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              220, 400000 },
     // [28] ZHORNAYA_TVAR
     MobDef{ f(AiFlag::FoodBait),
-             62, 19, 1720, 2650, 1200,
+             62, 19, 3440, 2650, 2400,
              0, 22,
              0, 0, 0,
              u8(MobKind::ZhornayaTvar), u8(MobTier::Heavy),
@@ -308,7 +308,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 220000 },
     // [29] BEZEKHIY
     MobDef{ 0u,
-             58, 9, 1280, 1450, 1200,
+             58, 9, 2560, 1450, 2400,
              0, 16,
              0, 0, 0,
              u8(MobKind::Bezekhiy), u8(MobTier::Medium),
@@ -318,7 +318,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 85000 },
     // [30] PSEUDOLIFT
     MobDef{ f(AiFlag::Rare),
-             125, 24, 550, 780, 1200,
+             125, 24, 1100, 780, 2400,
              0, 0,
              0, 0, 0,
              u8(MobKind::Pseudolift), u8(MobTier::Elite),
@@ -328,7 +328,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 400000 },
     // [31] SLEPOGLAZ
     MobDef{ 0u,
-             52, 24, 620, 3400, 1200,
+             52, 24, 1240, 3400, 2400,
              0, 10,
              0, 0, 0,
              u8(MobKind::Slepoglaz), u8(MobTier::Medium),
@@ -338,7 +338,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 85000 },
     // [32] OLGOY
     MobDef{ f(AiFlag::FoodBait) | f(AiFlag::Rare),
-             118, 22, 950, 2250, 1480,
+             118, 22, 1900, 2250, 2960,
              0, 8,
              0, 0, 0,
              u8(MobKind::Olgoy), u8(MobTier::Heavy),
@@ -348,7 +348,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              170, 220000 },
     // [33] VODYANOY_KOSHMAR
     MobDef{ 0u,
-             86, 10, 1340, 1200, 1200,
+             86, 10, 2680, 1200, 2400,
              0, 12,
              0, 0, 0,
              u8(MobKind::VodyanoyKoshmar), u8(MobTier::Heavy),
@@ -358,9 +358,9 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 220000 },
     // [34] LAMPOGLAZ
     MobDef{ f(AiFlag::Ranged),
-             44, 10, 280, 1900, 1200,
-             13000, 22,
-             17000, 900, 950,
+             44, 10, 560, 1900, 2400,
+             2600, 22,
+             34000, 1800, 950,
              u8(MobKind::Lampoglaz), u8(MobTier::Medium),
              u8(MobBehaviour::LightLock), u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::Z0) | u8(FloorBit::ZPlus30)),
@@ -368,7 +368,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              84, 85000 },
     // [35] TUMANNIK
     MobDef{ 0u,
-             64, 9, 1900, 720, 1200,
+             64, 9, 3800, 720, 2400,
              0, 14,
              0, 0, 0,
              u8(MobKind::Tumannik), u8(MobTier::Heavy),
@@ -378,9 +378,9 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 220000 },
     // [36] CHERNOSLIZ
     MobDef{ f(AiFlag::Ranged),
-             18, 18, 500, 3100, 1200,
-             9000, 14,
-             15000, 750, 550,
+             18, 18, 1000, 3100, 2400,
+             1800, 14,
+             30000, 1500, 550,
              u8(MobKind::Chernosliz), u8(MobTier::Light),
              u8(MobBehaviour::BlackWaterWake), u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::ZMinus26)),
@@ -388,7 +388,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 40000 },
     // [37] RZHAVNIK
     MobDef{ 0u,
-             72, 13, 1350, 1550, 1200,
+             72, 13, 2700, 1550, 2400,
              0, 8,
              0, 0, 0,
              u8(MobKind::Rzhavnik), u8(MobTier::Heavy),
@@ -398,7 +398,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              70, 220000 },
     // [38] BETONOED
     MobDef{ f(AiFlag::WallBias) | f(AiFlag::Rare),
-             360, 28, 980, 2350, 1200,
+             360, 28, 1960, 2350, 2400,
              0, 1,
              0, 0, 0,
              u8(MobKind::Betonoed), u8(MobTier::Boss),
@@ -408,7 +408,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              130, 900000 },
     // [39] PANELNIK
     MobDef{ 0u,
-             96, 16, 1080, 1450, 1160,
+             96, 16, 2160, 1450, 2320,
              0, 17,
              0, 0, 0,
              u8(MobKind::Panelnik), u8(MobTier::Heavy),
@@ -418,9 +418,9 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 220000 },
     // [40] PAUPSINA
     MobDef{ f(AiFlag::Ranged),
-             32, 0, 2250, 2650, 1200,
-             9500, 12,
-             11500, 3400, 480,
+             32, 0, 4000, 2650, 2400,
+             1900, 12,
+             23000, 6800, 480,
              u8(MobKind::Paupsina), u8(MobTier::Medium),
              u8(MobBehaviour::WebSpitter), u8(ProjType::Web),
              2, static_cast<std::uint8_t>(u8(FloorBit::ZPlus14) | u8(FloorBit::Z0) | u8(FloorBit::ZMinus26)),
@@ -428,7 +428,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 85000 },
     // [41] BORSHCHEVIK
     MobDef{ f(AiFlag::Immobile),
-             62, 12, 0, 1450, 1200,
+             62, 12, 0, 1450, 2400,
              0, 12,
              0, 0, 0,
              u8(MobKind::Borshchevik), u8(MobTier::Heavy),
@@ -438,7 +438,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 220000 },
     // [42] OBZHIVALSHCHIK
     MobDef{ 0u,
-             92, 16, 1050, 1550, 1200,
+             92, 16, 2100, 1550, 2400,
              0, 7,
              0, 0, 0,
              u8(MobKind::Obzhivalshchik), u8(MobTier::Heavy),
@@ -448,7 +448,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 220000 },
     // [43] HEAD_SLUG
     MobDef{ f(AiFlag::Rare),
-             58, 6, 1480, 1150, 1200,
+             58, 6, 2960, 1150, 2400,
              0, 4,
              0, 0, 0,
              u8(MobKind::HeadSlug), u8(MobTier::Medium),
@@ -458,7 +458,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 85000 },
     // [44] PROTOKOLNIK
     MobDef{ f(AiFlag::Rare),
-             112, 6, 1080, 2400, 1200,
+             112, 6, 2160, 2400, 2400,
              0, 7,
              0, 0, 0,
              u8(MobKind::Protokolnik), u8(MobTier::Heavy),
@@ -468,7 +468,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 220000 },
     // [45] DIKIY_MERTVYAK
     MobDef{ 0u,
-             22, 7, 2550, 1050, 1200,
+             22, 7, 5100, 1050, 2400,
              0, 22,
              0, 0, 0,
              u8(MobKind::DikiyMertvyak), u8(MobTier::Light),
@@ -478,7 +478,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              16, 40000 },
     // [46] KONTORSHCHIK
     MobDef{ f(AiFlag::Rare),
-             72, 12, 950, 1650, 1200,
+             72, 12, 1900, 1650, 2400,
              0, 10,
              0, 0, 0,
              u8(MobKind::Kontorshchik), u8(MobTier::Heavy),
@@ -488,7 +488,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 220000 },
     // [47] TONKAYA_TEN
     MobDef{ 0u,
-             28, 5, 2950, 1450, 1200,
+             28, 5, 5900, 1450, 2400,
              0, 12,
              0, 0, 0,
              u8(MobKind::TonkayaTen), u8(MobTier::Medium),
@@ -498,9 +498,9 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              58, 85000 },
     // [48] KANTSELYARSKIY_IDOL
     MobDef{ f(AiFlag::Ranged) | f(AiFlag::Rare) | f(AiFlag::Immobile),
-             72, 18, 0, 2900, 1200,
-             7200, 7,
-             14500, 2350, 1120,
+             72, 18, 0, 2900, 2400,
+             1440, 7,
+             29000, 4700, 1120,
              u8(MobKind::KantselyarskiyIdol), u8(MobTier::Heavy),
              u8(MobBehaviour::OfficeField), u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30)),
@@ -508,7 +508,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 220000 },
     // [49] LOZHNYY_DUKH
     MobDef{ f(AiFlag::Rare),
-             34, 9, 2250, 1650, 1200,
+             34, 9, 4500, 1650, 2400,
              0, 7,
              0, 0, 0,
              u8(MobKind::LozhnyyDukh), u8(MobTier::Medium),
@@ -518,9 +518,9 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              95, 85000 },
     // [50] CHERVIE_AVATAR
     MobDef{ f(AiFlag::Ranged) | f(AiFlag::Rare),
-             118, 17, 1450, 2150, 1200,
-             5800, 4,
-             15000, 1500, 700,
+             118, 17, 2900, 2150, 2400,
+             1160, 4,
+             30000, 3000, 700,
              u8(MobKind::ChervieAvatar), u8(MobTier::Heavy),
              u8(MobBehaviour::NetPossessor), u8(ProjType::Bullet),
              4, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::ZMinus26) | u8(FloorBit::ZMinus50)),
@@ -528,7 +528,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 220000 },
     // [51] POMOYNY_ROY
     MobDef{ f(AiFlag::FoodBait),
-             38, 2, 2180, 380, 1200,
+             38, 2, 4360, 380, 2400,
              0, 29,
              0, 0, 0,
              u8(MobKind::PomoynyRoy), u8(MobTier::Medium),
@@ -538,7 +538,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 85000 },
     // [52] SCULPTURE
     MobDef{ f(AiFlag::Rare),
-             250, 1000, 8500, 250, 1200,
+             250, 1000, 17000, 250, 2400,
              0, 1,
              0, 0, 0,
              u8(MobKind::Sculpture), u8(MobTier::Elite),
@@ -548,9 +548,9 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 400000 },
     // [53] TRUBNYY_AVTOMAT
     MobDef{ f(AiFlag::Ranged) | f(AiFlag::Rare),
-             150, 25, 820, 2750, 1200,
-             13000, 12,
-             18000, 2250, 1050,
+             150, 25, 1640, 2750, 2400,
+             2600, 12,
+             36000, 4500, 1050,
              u8(MobKind::TrubnyyAvtomat), u8(MobTier::Elite),
              u8(MobBehaviour::WetLineShot), u8(ProjType::Bullet),
              2, static_cast<std::uint8_t>(u8(FloorBit::ZMinus26)),
@@ -558,7 +558,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              150, 400000 },
     // [54] LOTOCHNIK
     MobDef{ f(AiFlag::WaterStrider),
-             74, 13, 1250, 1250, 1200,
+             74, 13, 2500, 1250, 2400,
              0, 21,
              0, 0, 0,
              u8(MobKind::Lotochnik), u8(MobTier::Heavy),
@@ -568,7 +568,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 220000 },
     // [55] TRESKOTNIK
     MobDef{ 0u,
-             18, 15, 2750, 1650, 1200,
+             18, 15, 5500, 1650, 2400,
              0, 24,
              0, 0, 0,
              u8(MobKind::Treskotnik), u8(MobTier::Light),
@@ -578,7 +578,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 40000 },
     // [56] ZAKALENNAYA_ARMATURA
     MobDef{ f(AiFlag::Rare),
-             265, 31, 620, 2900, 1200,
+             265, 31, 1240, 2900, 2400,
              0, 3,
              0, 0, 0,
              u8(MobKind::ZakalennayaArmatura), u8(MobTier::Elite),
@@ -588,7 +588,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 400000 },
     // [57] GLUBINNAYA_TEN
     MobDef{ 0u,
-             64, 18, 1820, 1700, 1200,
+             64, 18, 3640, 1700, 2400,
              0, 6,
              0, 0, 0,
              u8(MobKind::GlubinnayaTen), u8(MobTier::Heavy),
@@ -598,7 +598,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 220000 },
     // [58] GREEN_DOG
     MobDef{ f(AiFlag::FoodBait),
-             34, 9, 2550, 820, 1200,
+             34, 9, 5100, 820, 2400,
              0, 24,
              0, 0, 0,
              u8(MobKind::GreenDog), u8(MobTier::Medium),
@@ -608,7 +608,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              72, 85000 },
     // [59] SLIME_WOMAN
     MobDef{ f(AiFlag::Rare),
-             118, 17, 1180, 1550, 1380,
+             118, 17, 2360, 1550, 2760,
              0, 4,
              0, 0, 0,
              u8(MobKind::SlimeWoman), u8(MobTier::Heavy),
@@ -618,7 +618,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 220000 },
     // [60] GNILUSHKA
     MobDef{ f(AiFlag::Rare),
-             74, 16, 1420, 1050, 1200,
+             74, 16, 2840, 1050, 2400,
              0, 2,
              0, 0, 0,
              u8(MobKind::Gnilushka), u8(MobTier::Heavy),
@@ -628,7 +628,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 220000 },
     // [61] MUKHOZHUK_HOST
     MobDef{ f(AiFlag::FoodBait) | f(AiFlag::Rare),
-             118, 13, 1280, 1280, 1200,
+             118, 13, 2560, 1280, 2400,
              0, 2,
              0, 0, 0,
              u8(MobKind::MukhozhukHost), u8(MobTier::Heavy),
@@ -638,7 +638,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 220000 },
     // [62] FOG_SHARK
     MobDef{ 0u,
-             18, 12, 2850, 780, 1200,
+             18, 12, 5700, 780, 2400,
              0, 10,
              0, 0, 0,
              u8(MobKind::FogShark), u8(MobTier::Light),
@@ -648,7 +648,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 40000 },
     // [63] BLOOD_PLANT
     MobDef{ f(AiFlag::Rare) | f(AiFlag::Immobile),
-             96, 19, 0, 2850, 1200,
+             96, 19, 0, 2850, 2400,
              0, 2,
              0, 0, 0,
              u8(MobKind::BloodPlant), u8(MobTier::Heavy),
@@ -658,7 +658,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 220000 },
     // [64] SWARM
     MobDef{ f(AiFlag::FoodBait),
-             12, 2, 2750, 240, 1050,
+             12, 2, 5500, 240, 2100,
              0, 12,
              0, 0, 0,
              u8(MobKind::Swarm), u8(MobTier::Trash),
@@ -668,7 +668,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 12000 },
     // [65] SPORE_CARPET
     MobDef{ 0u,
-             24, 4, 820, 1400, 1200,
+             24, 4, 1640, 1400, 2400,
              0, 7,
              0, 0, 0,
              u8(MobKind::SporeCarpet), u8(MobTier::Light),
@@ -678,7 +678,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 40000 },
     // [66] LISHENNYY
     MobDef{ 0u,
-             76, 11, 1720, 1050, 1200,
+             76, 11, 3440, 1050, 2400,
              0, 6,
              0, 0, 0,
              u8(MobKind::Lishennyy), u8(MobTier::Heavy),
@@ -688,7 +688,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 220000 },
     // [67] GNOME
     MobDef{ 0u,
-             25, 8, 2800, 800, 1200,
+             25, 8, 5600, 800, 2400,
              0, 15,
              0, 0, 0,
              u8(MobKind::Gnome), u8(MobTier::Light),
