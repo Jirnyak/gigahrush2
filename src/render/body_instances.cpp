@@ -51,7 +51,7 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
                 inst.origin = p.pos + shift;
                 inst.rot = p.q;
                 inst.scale = p.half * 2.0f; // the unit mesh spans +-0.5
-                if (!out.add_dynamic(p.sphere ? kMeshSphere : kMeshBox, inst))
+                if (!out.add_dynamic(p.mesh, inst))
                     return bodies;
             }
             continue;

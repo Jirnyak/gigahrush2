@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "ecs/components.h"
+#include "game/body_mesh_table.h" // силуэт × сегмент -> номер меша (И5б-2)
 #include "game/combat.h"       // Corpse — мёртвым позу не пишут
 #include "game/encumbrance.h"  // kStepStrideOfHeight — длина шага от роста
 #include "game/guide.h"        // kWalkSpeedMps, steer_tangent — плоскость ходьбы
@@ -469,13 +470,25 @@ BodyPoseTick body_parts_step(Registry& reg, const LevelStack& stack,
             tr.pos, gs, aps, pose);
         BodyParts& bp = reg.get_or_emplace<BodyParts>(e);
         const FormDef& def = form_def(form);
+        // МЕШ ЧАСТИ (И5б-2): модель силуэта, если вид тела называет силуэт
+        // ЭТОГО плана; иначе — примитив строки плана (вечный фолбэк S28.5).
+        std::uint16_t silFirst = kMeshNone;
+        if (const Appearance* ap = reg.try_get<const Appearance>(e);
+            ap != nullptr && ap->silhouette < kSilhouetteCount &&
+            kSilhouettes[ap->silhouette].planForm == form &&
+            kSilhouettes[ap->silhouette].segCount == n)
+            silFirst = kSilhouettes[ap->silhouette].firstMesh;
         bp.count = static_cast<std::uint8_t>(n);
         for (std::uint16_t i = 0; i < n; ++i) {
             BodyPart& p = bp.part[i];
             p.pos = pose[i].pos;
             p.q = pose[i].q;
             p.half = pose[i].half;
-            p.sphere = kFormSegs[def.first + i].prim == FormPrim::Sphere;
+            p.mesh = silFirst != kMeshNone
+                         ? static_cast<std::uint16_t>(silFirst + i)
+                         : (kFormSegs[def.first + i].prim == FormPrim::Sphere
+                                ? kMeshSphere
+                                : kMeshBox);
         }
         ++out.posed;
         out.parts += n;

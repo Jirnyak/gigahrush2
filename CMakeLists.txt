@@ -3082,7 +3082,12 @@ if(GIGA_BUILD_TESTS)
         #   мутация «air» — 1 красная), пуля по взведённому заряду торопит, а
         #   не гасит (+6, мутация «ветка снята» — 2 красных), труп в материи не
         #   бьёт наследника слота (+1, мутация «Corpse снят» — 2 красных).
-        PASS_REGULAR_EXPRESSION "game_test: 252175 checks, 0 failures")
+        # 252175 -> 252187 (+12, 2026-12-01, линия Б, И5б-2): суд
+        # `test_body_parts_mesh_from_appearance` — силуэт по полу из
+        # data/silhouettes.csv, меш части = меш силуэта того же плана, без вида —
+        # примитив плана. Мутации «проход позы не читает вид» и «силуэт не по
+        # полу» — по 2 провала.
+        PASS_REGULAR_EXPRESSION "game_test: 252187 checks, 0 failures")
 
     # Opaque-box E2E scenario suite (форк ce066615, переавторено под наши
     # сигнатуры).
@@ -3375,7 +3380,11 @@ if(GIGA_BUILD_TESTS)
         # ЗНАМЕНАТЕЛЬ 17 -> 18 на 2026-12-01: родилась `data/transitions.csv`
         # (переходы материи, CANON S16) — непокрытая, как `materials.csv`:
         # столбцы читает генератор, не src/. Числа столбцов не поехали.
-        "GIGA_CSV_COLUMNS=PASS covered=8/19 columns=134 live=95 gen=19 writeonly=9 dead=11")
+        # ПОКРЫТИЕ 8/19 -> 9/20, СТОЛБЦЫ 134 -> 138 на 2026-12-01 (И5б-2, линия Б):
+        # `data/silhouettes.csv` родилась под гейтом — 2 ЖИВЫХ (`.planForm` читает
+        # проход позы `body_parts_step`, `.wearerSex` — `silhouette_for_sex`) и
+        # 2 GEN (ключ силуэта, провенанс). Мутация «читатель пола снят» — красный.
+        "GIGA_CSV_COLUMNS=PASS covered=9/20 columns=138 live=97 gen=21 writeonly=9 dead=11")
 
     # ПОЛНОТА КОНТУРА СТРОКИ МИРА. Разделение труда: ЗАКОН формы типа судит
     # компилятор (`GIGA_ROW@src/core/row_law.h` — vector/string/map/unique_ptr/
@@ -3405,8 +3414,10 @@ if(GIGA_BUILD_TESTS)
     # растёт с таблицей форм); стена держит форму: ни вектора, ни указателя.
     # 34 -> 35 на 2026-11-28 (CANON S30, лазанье): `Climb` в
     # `src/ecs/components.h` — способность, просьба ведения и отчёт физики.
+    # 35 -> 36 на 2026-12-01 (И5б-2, линия Б): `Appearance` — вид тела,
+    # функция записи (силуэт; дальше наряд/палитра), пишет дверь воплощения.
     set_tests_properties(row_law PROPERTIES
-        PASS_REGULAR_EXPRESSION "GIGA_ROW_LAW=PASS structs=35 contours=35")
+        PASS_REGULAR_EXPRESSION "GIGA_ROW_LAW=PASS structs=36 contours=36")
 
     # АДРЕСА В КАРТЕ КОДА. Правило SKELETON.md — «утверждение без адреса не
     # строка этого файла», и без прибора оно держится памятью агента, то есть не

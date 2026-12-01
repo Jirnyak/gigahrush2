@@ -141,6 +141,10 @@ set(GIGA_CSV_COVERED
     # в props.csv остались только колонки модели (и ВВ до «всё — материя»).
     "interactables.csv"
     "props.csv"
+    # `silhouettes.csv` (И5б-2, 2026-12-01) разобран тем же коммитом, что родился:
+    # силуэт модели — план тела и «кто носит» (пол записи). Читатели — проход
+    # позы `body_parts_step` (план) и `silhouette_for_sex` (пол).
+    "silhouettes.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -210,6 +214,11 @@ set(GIGA_CSV_COLUMNS
     "actions.csv:dur_ms:LIVE:kActionDurMs"
     "actions.csv:break_mask:LIVE:kActionBreakMask"
     "actions.csv:note:GEN:провенанс строки — комментарий у константы в заголовке"
+    # --- data/silhouettes.csv: 4 столбца (И5б-2, 2026-12-01) ---------------
+    "silhouettes.csv:silhouette:GEN:ключ силуэта — каталог assets/models/<силуэт>, сверка с looks.csv, в таблицу едет диагностическим слагом"
+    "silhouettes.csv:form:LIVE:.planForm"
+    "silhouettes.csv:sex:LIVE:.wearerSex"
+    "silhouettes.csv:note:GEN:провенанс строки — комментарий у силуэта в заголовке"
     # --- data/prop_forms.csv: 17 столбцов (CANON S28, И1б 2026-11-25) -----
     # Разобран тем же коммитом, что получил роли и суставы (план тел: «под
     # гейт csv_columns»). Читатели — `form_rest_pose`/`form_part_joint`

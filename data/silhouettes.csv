@@ -1,0 +1,3 @@
+silhouette,form,sex,note
+resident_m,humanoid,m,житель-мужчина: assets/models/resident_m — 7 частей и голова head_round
+resident_f,humanoid,f,житель-женщина: assets/models/resident_f — таз-юбка свойство модели; голова head_bun

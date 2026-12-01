@@ -16,6 +16,8 @@
 #include "game/prop_verb.h"   // serve_interact_verb — глагол интерактора (таблица)
 #include "game/action.h"     // Acting / acting_phase_e3 — поза глаголов И3в
 #include "game/body_pose.h"  // form_part_joint, body_parts_step — поза тела
+#include "game/appearance.h" // appearance_of — вид тела из записи (И5б-2)
+#include "game/body_mesh_table.h" // kSilhouettes — силуэт × сегмент -> меш
 #include "game/look.h"       // Look — перёд живого тела
 #include "sim/rigid.h"    // rigid_body_step — гуманоид складывается ядром
 #include "game/combat.h"  // kProjHitRadius — выстрел-в-проп тем же радиусом
@@ -863,6 +865,65 @@ static void test_living_body_poses_in_parts() {
         reg.emplace<game::Corpse>(body);
         game::body_parts_step(reg, stack, g);
         CHECK(!reg.all_of<BodyParts>(body));
+    }
+}
+
+// МЕШ ЧАСТИ — ИЗ ВИДА ТЕЛА (И5б-2, bodies.md «Одна система мешей»). Вид —
+// функция записи (`appearance_of`): силуэт выбирает строка
+// data/silhouettes.csv по полу. Проход позы рисует часть мешем силуэта ТОГО
+// ЖЕ плана, а без вида — примитивом строки плана (вечный фолбэк S28.5):
+//   * мужчина и женщина получают РАЗНЫЕ силуэты, каждый — свой подряд мешей;
+//   * незаданный пол — силуэта нет (строки «любой» в таблице нет);
+//   * без `Appearance` части — бокс и сфера головы, как до И5.
+static void test_body_parts_mesh_from_appearance() {
+    const std::uint8_t sm = game::silhouette_for_sex(game::SexMale);
+    const std::uint8_t sf = game::silhouette_for_sex(game::SexFemale);
+    CHECK(sm < game::kSilhouetteCount && sf < game::kSilhouetteCount);
+    CHECK(sm != sf);
+    CHECK(game::silhouette_for_sex(game::SexUnset) == kNoSilhouette);
+    CHECK(game::appearance_of(game::SexFemale).silhouette == sf);
+
+    LevelStack stack;
+    const LayerId g = stack.push_layer();
+    const game::FormDef& fd = game::form_def(game::FormId::Humanoid);
+    auto pose_of = [&](const Appearance* ap) {
+        Registry reg;
+        Entity body = reg.create();
+        reg.emplace<Transform>(body, Transform{vec3{21.0f, 21.0f, 21.0f}, g});
+        reg.emplace<Velocity>(body);
+        reg.emplace<AABB>(body, AABB{vec3{0.4f, 0.4f, 0.9f}});
+        reg.emplace<game::BodyPlan>(body);
+        if (ap != nullptr) reg.emplace<Appearance>(body, *ap);
+        game::body_parts_step(reg, stack, g);
+        const BodyParts* bp = reg.try_get<BodyParts>(body);
+        return bp != nullptr ? *bp : BodyParts{};
+    };
+
+    for (const std::uint8_t s : {sm, sf}) {
+        const Appearance ap{s};
+        const BodyParts bp = pose_of(&ap);
+        CHECK(bp.count == fd.count);
+        const game::SilhouetteDef& sd = game::kSilhouettes[s];
+        CHECK(sd.planForm == game::FormId::Humanoid);
+        bool own = bp.count == fd.count;
+        for (std::uint8_t i = 0; i < bp.count; ++i)
+            own = own && bp.part[i].mesh == sd.firstMesh + i &&
+                  bp.part[i].mesh >= kMeshProceduralCount &&
+                  bp.part[i].mesh < kMeshCount;
+        CHECK(own);
+    }
+    // Без вида и с видом «нет силуэта» — примитивы строки плана.
+    const Appearance none{};
+    for (const Appearance* ap : {static_cast<const Appearance*>(nullptr), &none}) {
+        const BodyParts bp = pose_of(ap);
+        bool prim = bp.count == fd.count;
+        for (std::uint8_t i = 0; i < bp.count; ++i)
+            prim = prim && bp.part[i].mesh ==
+                               (game::kFormSegs[fd.first + i].prim ==
+                                        game::FormPrim::Sphere
+                                    ? kMeshSphere
+                                    : kMeshBox);
+        CHECK(prim);
     }
 }
 
@@ -2806,6 +2867,7 @@ void test_props_game_all() {
     test_humanoid_segments_fall_and_cleanup();
     test_corpse_lays_out_in_its_frame();
     test_living_body_poses_in_parts();
+    test_body_parts_mesh_from_appearance();
     test_gait_swings_limbs();
     test_acting_verb_poses();
     test_debris_crowd_free_fall();

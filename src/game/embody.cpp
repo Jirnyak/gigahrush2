@@ -1,5 +1,6 @@
 #include "game/embody.h"
 
+#include "game/appearance.h" // вид тела — функция записи (S28.8, И5б-2)
 #include "game/body_pose.h" // BodyPlan — план тела при рождении (S28.2)
 #include "game/equip.h"    // Equipped — the empty decision cells on embodiment
 #include "game/guide.h"    // kHumanLegsOfWeight/kHumanGripOfWeight — силы хода при рождении (S30)
@@ -125,6 +126,9 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     // План тела (CANON S28.2): по нему живой рисуется частями и по нему же
     // умирает. Гуманоид — у всех жителей; вид тела движок не знает.
     reg.emplace<BodyPlan>(e, BodyPlan{FormId::Humanoid});
+    // ВИД — чистая функция записи (S28.8): не сейвится, считается заново при
+    // каждом воплощении; силуэт выбирает строка data/silhouettes.csv.
+    reg.emplace<Appearance>(e, appearance_of(pool.sex(id)));
 
     // Every living body is an interaction target ([conversation.md]): E opens
     // the option menu — talk, quest, barter, the games to come. The player's

@@ -12,6 +12,7 @@
 #include <cstdint>
 
 #include "core/math.h"
+#include "ecs/mesh_catalog.h" // номер меша — поле части тела (И5)
 #include "ecs/registry.h" // Entity — JointLink ссылается на тела
 #include "world/level_stack.h"
 
@@ -340,16 +341,34 @@ struct JointLink {
 // `static_assert` в `game/body_pose.cpp` (ядро таблицу форм не видит).
 // Позиции — в МИРЕ, рядом с `Transform` тела; торический образ возле камеры
 // рендер берёт ОДИН на тело, чтобы части одного тела не разъехались по шву.
+//
+// НОМЕР МЕША ВМЕСТО ФЛАГА СФЕРЫ (И5б-2, решение владельца 2026-12-01 «мост
+// меша в ядро — полями»): часть рисуется мешем каталога
+// ([ecs/mesh_catalog.h]) — частью модели своего силуэта или примитивом плана
+// (бокс/сфера). Меш вписан в единичный бокс части, поэтому закон экземпляра
+// один: центр `pos`, поворот `q`, масштаб `2 * half`.
 inline constexpr std::uint8_t kMaxBodyParts = 8;
 struct BodyPart {
     vec3 pos{0.0f, 0.0f, 0.0f};
     quat q{};
     vec3 half{0.0f, 0.0f, 0.0f}; // в осях части; у сферы (r, r, r)
-    bool sphere = false;
+    std::uint16_t mesh = kMeshBox;
 };
 struct BodyParts {
     std::uint8_t count = 0;
     BodyPart part[kMaxBodyParts]{};
+};
+
+// ВИД ТЕЛА — чистая функция alife-записи (CANON S28.8, [markoaudit/plans/
+// bodies.md] «Разнообразие вида»): не хранится в сейве и не сейвится, пишет
+// дверь воплощения (`appearance_of@game/appearance.h`), читает проход позы.
+// Сегодня — только силуэт (строка `data/silhouettes.csv`, индекс в
+// `kSilhouettes@game/body_mesh_table.h`); наряд, причёска, голова, палитра и
+// штампы лица — шаг вида толпы (И5г). В ядре, потому что те индексы будет
+// читать рендер — `src/render` не видит `src/game`.
+inline constexpr std::uint8_t kNoSilhouette = 0xFFu;
+struct Appearance {
+    std::uint8_t silhouette = kNoSilhouette; // нет — части рисуются примитивами плана
 };
 
 // Prop render-path filter tags ([jirnyak.md] section 18).
@@ -399,6 +418,7 @@ GIGA_ROW(giga::CarriedBy);
 GIGA_ROW(giga::JointLink);
 GIGA_ROW(giga::BodyPart);
 GIGA_ROW(giga::BodyParts);
+GIGA_ROW(giga::Appearance);
 GIGA_ROW(giga::StaticPropTag);
 GIGA_ROW(giga::DynamicBodyTag);
 GIGA_ROW(giga::PropMeshTag);
