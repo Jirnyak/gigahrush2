@@ -129,6 +129,12 @@ const LoadoutDef* loadout_pick(const LoadoutDef* table, std::size_t n,
     return fallback;
 }
 
+std::int32_t record_wealth(std::int32_t mean, std::uint32_t r) {
+    if (mean <= 0) return 0;
+    const std::uint64_t span = 2u * static_cast<std::uint64_t>(mean) + 1u;
+    return static_cast<std::int32_t>(hash_u32(r ^ 0x5EA1D00Du) % span);
+}
+
 LootQuery loot_query_of(const LoadoutDef& def, int floor) {
     LootQuery q;
     q.budget = kLootValueCap[economy_band(floor)] * def.budgetPct / 100;

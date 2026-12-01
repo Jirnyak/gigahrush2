@@ -113,6 +113,8 @@ static_assert(sizeof(kFirstNamesFemale) / sizeof(kFirstNamesFemale[0]) == kFirst
 static_assert(sizeof(kSurnamesMale) / sizeof(kSurnamesMale[0]) == kSurnameCount);
 static_assert(sizeof(kSurnamesFemale) / sizeof(kSurnamesFemale[0]) == kSurnameCount);
 
+} // namespace
+
 void seed_pocket(NpcPool& pool, NpcId id, int floor, const FloorSpec& spec,
                  std::uint32_t r) {
     Inventory& inv = pool.inventory(id);
@@ -120,9 +122,14 @@ void seed_pocket(NpcPool& pool, NpcId id, int floor, const FloorSpec& spec,
 
     // Вещи — ОДНОЙ выдачей по профилю фракции × модуля. Пустой карман — законный
     // исход броска: экран бартера обязан встречать его честно.
+    // Бюджет — БОГАТСТВО ЗАПИСИ (О4): своё случайное число со средним профиля;
+    // профиль решает, НА ЧТО тратить (веса категорий, магазины), а не сколько.
     if (const LoadoutDef* lo = loadout_pick(kLoadoutTable, kLoadoutCount,
-                                            pool.faction(id), spec.name))
-        (void)loot_roll(loot_query_of(*lo, floor), r, inv);
+                                            pool.faction(id), spec.name)) {
+        LootQuery q = loot_query_of(*lo, floor);
+        q.budget = record_wealth(q.budget, r);
+        (void)loot_roll(q, r, inv);
+    }
 
     // Pocket cash: an eighth of the band cap plus walking-around money, capped
     // by what a person can physically lug ([inventory.h] — the coin is 1 g).
@@ -134,8 +141,6 @@ void seed_pocket(NpcPool& pool, NpcId id, int floor, const FloorSpec& spec,
     if (cash != 0)
         (void)inventory_give(inv, kItemRuble, static_cast<std::uint16_t>(cash));
 }
-
-} // namespace
 
 std::uint16_t height_for_age(std::uint8_t age, std::uint32_t jitter) {
     // Children grow roughly linearly from ~0.5 m (age 1) to adult by ~18; adults

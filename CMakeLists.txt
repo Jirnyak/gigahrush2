@@ -3031,7 +3031,10 @@ if(GIGA_BUILD_TESTS)
         #   test_rank_census_xp_plus_value +6. Мутации «кумулятив без порога»
         #   (1), «воплощённого судит строка» (3), «воплощённый дважды» (3) —
         #   красные.
-        PASS_REGULAR_EXPRESSION "game_test: 252020 checks, 0 failures")
+        # 252020 -> 252029 (+9, 2026-12-01, verbs-xp О4 — богатство записи):
+        #   test_record_wealth_own_axis +9. Мутации «бюджет = среднее профиля»
+        #   (1), «богатство = уровню» (3) — красные.
+        PASS_REGULAR_EXPRESSION "game_test: 252029 checks, 0 failures")
 
     # Opaque-box E2E scenario suite (форк ce066615, переавторено под наши
     # сигнатуры).

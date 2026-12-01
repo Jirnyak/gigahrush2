@@ -1371,6 +1371,86 @@ static void test_rank_census_xp_plus_value() {
                  static_cast<unsigned>(rc.top[0].id), rc.place);
 }
 
+// БОГАТСТВО ЗАПИСИ — ВТОРАЯ ОСЬ ПРОГРЕССА (verbs-xp О4; владелец 2026-12-01:
+// «опыт и богатство — две оси», «богатство — своё случайное число записи,
+// независимое от уровня»). Функция: равномерно на [0, 2·среднее], среднее —
+// профиля, оси независимы. Путь посева: часть ликвидаторов тратит на снаряжение
+// БОЛЬШЕ среднего профиля — при общем бюджете профиля это невозможно. Мутации
+// «бюджет = среднее профиля» (посев) и «богатство = уровню» — красные.
+static void test_record_wealth_own_axis() {
+    const std::int32_t mean = 1200;
+    std::int64_t sum = 0;
+    std::int32_t lo = mean, hi = 0;
+    std::uint32_t inRange = 0;
+    // Корреляция с броском уровня `1 + r%10` (тот же сид записи).
+    double sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+    const std::uint32_t n = 8192;
+    for (std::uint32_t r = 1; r <= n; ++r) {
+        const std::uint32_t seed = r * 2654435761u;
+        const std::int32_t w = record_wealth(mean, seed);
+        if (w >= 0 && w <= 2 * mean) ++inRange;
+        if (w < lo) lo = w;
+        if (w > hi) hi = w;
+        sum += w;
+        const double x = static_cast<double>(1u + seed % 10u), y = static_cast<double>(w);
+        sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y;
+    }
+    const double avg = static_cast<double>(sum) / n;
+    const double cov = sxy / n - (sx / n) * (sy / n);
+    const double rho = cov / std::sqrt((sxx / n - (sx / n) * (sx / n)) *
+                                       (syy / n - (sy / n) * (sy / n)) + 1e-12);
+    CHECK(inRange == n);
+    CHECK(std::fabs(avg - mean) < 0.03 * mean);
+    CHECK(lo < mean / 10 && hi > 2 * mean - mean / 10);   // весь отрезок
+    CHECK(std::fabs(rho) < 0.05);                         // оси независимы
+    CHECK(record_wealth(0, 7u) == 0);
+
+    // Дверь кармана своим сидом: ликвидатор хрущей этажа 6. Снаряжение никогда
+    // не дороже богатства ЗАПИСИ — при общем бюджете профиля запись с малым
+    // богатством покупала бы на всё среднее (мутация — красная).
+    const FloorSpec& spec = floor_spec(FloorKind::Khrushi);
+    const std::uint16_t liq = static_cast<std::uint16_t>(Faction::Liquidators);
+    const LoadoutDef* lo6 = loadout_pick(kLoadoutTable, kLoadoutCount, liq, spec.name);
+    CHECK(lo6 != nullptr);
+    if (lo6 == nullptr) return;
+    const std::int32_t profileMean = loot_query_of(*lo6, 6).budget;
+    NpcPool pool;
+    pool.init();
+    std::uint32_t tried = 0, withinWealth = 0, armed = 0, belowMean = 0;
+    for (std::uint32_t k = 1; tried < 512u; ++k) {
+        const std::uint32_t r = hash_u32(k * 0x9e3779b9u);
+        const std::int32_t wealth = record_wealth(profileMean, r);
+        const NpcId id = pool.spawn();
+        if (id == kInvalidNpc) break;
+        pool.faction(id) = liq;
+        pool.age(id) = 30;
+        pool.inventory(id).clear();
+        seed_pocket(pool, id, 6, spec, r);
+        std::int32_t gear = 0;
+        bool gun = false;
+        for (const ItemSlot& s : pool.inventory(id).slots) {
+            if (s.item == kInvalidItem || s.item == kItemRuble || !item_valid(s.item))
+                continue;
+            gear += item_def(s.item).value * static_cast<std::int32_t>(s.count);
+            if (ranged_for_item(s.item) && !ranged_is_thrown(s.item)) gun = true;
+        }
+        ++tried;
+        if (gear <= wealth) ++withinWealth;
+        if (gun) ++armed;
+        if (wealth < profileMean) ++belowMean;
+    }
+    CHECK(tried == 512u);
+    CHECK(withinWealth == tried);
+    CHECK(belowMean > tried / 4u && belowMean < tried * 3u / 4u);  // своё число, не среднее
+    std::fprintf(stderr,
+                 "[pop] богатство записи: среднее %.0f из %d (отрезок %d..%d), "
+                 "корреляция с уровнем %.3f | ликвидатор хрущей (среднее профиля "
+                 "%d ₽): посевов %u, беднее среднего %u, снаряжение не дороже "
+                 "богатства %u, со стволом %u\n",
+                 avg, mean, lo, hi, rho, profileMean, tried, belowMean,
+                 withinWealth, armed);
+}
+
 static void test_rpg_all() {
     test_rpg_curve();
     test_rpg_derived();
@@ -1385,6 +1465,7 @@ static void test_rpg_all() {
     test_xp_one_door_of_deeds();
     test_pace_one_door_for_every_body();
     test_rank_census_xp_plus_value();
+    test_record_wealth_own_axis();
     test_rpg_combat_wire();
     test_rpg_possess_transfer();
     test_death_spills_inventory_to_corpse_and_cell();

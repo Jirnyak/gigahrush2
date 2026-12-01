@@ -33,6 +33,13 @@ namespace giga::game {
 NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
                            std::uint32_t seed);
 
+// КАРМАН ЗАПИСИ ПРИ ПОСЕВЕ: вещи одной выдачей `loot_roll` на БОГАТСТВО записи
+// (`record_wealth@game/loot_roll.h`, среднее — профиль фракция × модуль) плюс
+// мелочь. `r` — сид записи. Открыта, чтобы стенд судил дверь кармана своим
+// сидом: снаряжение никогда не дороже богатства записи.
+void seed_pocket(NpcPool& pool, NpcId id, int floor, const FloorSpec& spec,
+                 std::uint32_t r);
+
 // Seed `n` alife records onto `floor` with a uniform faction mix and full adult
 // age range — a thin wrapper over seed_floor_from_spec for callers (the maze
 // test bed) that want a plain count rather than a floor character.
