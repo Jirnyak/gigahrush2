@@ -4,6 +4,8 @@
 > Файлы: [rumour.h](../../src/game/rumour.h) (250 строк),
 > [rumour.cpp](../../src/game/rumour.cpp) (395 строк),
 > точка вызова — [main.cpp](../../src/app/main.cpp):3991-3995.
+>
+> **Актуализация на HEAD (2026-12-01, `799597b5`):** 6-аргументный вызов `rumour_for` жив в [src/app/main.cpp:9517](../../src/app/main.cpp), `suite_samosborhud.inl` отражён в актуализации [спеки 05](05_TESTING_AND_PERF_BUDGETS.md); из §8 открытыми остаются покрытие `nearest_speaker` (радиус/тор/самоисключение) и сведение блока прибытия в `main.cpp`.
 
 ---
 

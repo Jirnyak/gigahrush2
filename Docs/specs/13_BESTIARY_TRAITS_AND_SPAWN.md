@@ -4,6 +4,10 @@
 > Контракты: [monster_traits.h](../../src/game/monster_traits.h),
 > [mob_spawn.h](../../src/game/mob_spawn.h), [hunt.h](../../src/game/hunt.h),
 > [mob_table.h](../../src/game/mob_table.h), [data/mobs.csv](../../data/mobs.csv).
+>
+> **Актуализация на HEAD (2026-12-01, `799597b5`):**
+> - **Спавн, комнаты и туман:** темы этажей (`FloorSpec::theme`) и `RoomBit` (`MobDef::roomMask`) снесены — в игре 3 модуля этажей (`FloorKind`, [src/game/floor_spec.h](../../src/game/floor_spec.h)), спавн опирается на 3D-зоны `FloorRooms` (`kRoomTagNest`, [src/game/room.h](../../src/game/room.h)) и модульные хуки, а туманный спавн `samosbor_fog_tick` подключён в живом цикле ([src/app/main.cpp](../../src/app/main.cpp)).
+> - **Таблица `MobDef` (`40 Б`, [src/game/mob_table.h](../../src/game/mob_table.h)) и охота:** 4 неиспользованные nav-колонки (`navStepSub`/`navClimbSub`/`navDropSub`/`navFly`) удалены (2026-08-27), добавлена колонка `killXp` (`xp` в `data/mobs.csv`, `verbs-xp` O1). В [src/game/hunt.h](../../src/game/hunt.h) поиск жертвы `nearest_prey` переведён на 8-метровые `CellBins` ([src/sim/cell_bins.h](../../src/sim/cell_bins.h)) вместо полного O(N²) перебора, а у толпы появилось лечение через `Needs::hpBank`. Вода шагается GPU-автоматом (`medium_sim.comp`), хотя акцессоры `MonsterTraits` (см. §3) по-прежнему не возвращались.
 
 ---
 

@@ -1,28 +1,33 @@
 # Performance — Resource model & the O(n) contract
 
-> **Сверка 2026-08-23:** «каждое cellular-поле идёт GPU async compute» — построен
-> ровно один (газ, `gpu_gas_pass`); fluid/diffusion остались CPU — S16 мир-автомат
-> забирает их целиком. `parallel_for` пользуют уже трое: nav-бейк, `RebakeScheduler`
-> (`rebake_threads()`), бейк видимости света. §Two regimes: вместо «дешёвого
-> локального патча» построен полный фоновый ребейк со свапом (S9). Числа §физика
-> (77%) устарели — рычаги 1-3 взяты (см. physics.md).
+> **Сверка:** `gpu_gas_pass` и CPU `fluid.{h,cpp}` УДАЛЕНЫ (CANON S16.7) —
+> жидкости, газы и рыхлое (`rubble_*`) идут в едином GPU-автомате
+> `GpuMediumPass` (`src/render/gpu_medium_pass.h`, `shaders/medium_sim.comp`);
+> CPU-диффузия запаха (`"danger"`, `DiffusionDriver`) остаётся с quiet-gate.
+> `parallel_for` используют `zone_nav.cpp` (`bake_zone_dist`), `clearance.cpp`,
+> `destruct.cpp` (`collect_mobile_support_cells`), `floor_awaken.cpp` и
+> `light_vis_bake.cpp` (`world/nav.cpp` удалён 2026-10-12). §Two regimes:
+> вместо `nav::AsyncBake` работает `RebakeScheduler` (`src/game/rebake.h`) —
+> O(1) `ClearanceField::patch` + `LightVisPatch` + фоновый ребейк `ZoneNav` со
+> свапом без заморозки. Числа §физика (77%) устарели — рычаги 1–3 взяты (см.
+> [physics.md](physics.md)).
 
 The single most important framing for every design decision in gigahrush2. It is
 a **native C++/Vulkan desktop game** — not a web/wasm build, not a mobile port.
 That changes what "optimize" means, and the whole engine leans into it.
 
-- **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md)
+- **Architecture:** [SKELETON.md](SKELETON.md)
 - **Rules:** [AGENTS.md](AGENTS.md) §Performance first
 
 ## The resource budget
 
 | Resource | Budget | Consequence |
 |----------|--------|-------------|
-| **Disk / storage** | Effectively unlimited | Save whole worlds verbatim (all 128³ cells + their objects), the way Dwarf Fortress / Minecraft persist explored regions. Persist progressively as the player explores. No clever save compaction needed. |
-| **GPU** | Effectively unlimited — **draw *and* compute** | Push geometry, overdraw, full dynamic lighting/shadows freely — *and* run every cellular field (fluid/gas/heat/pressure/light) here as async compute (see §The compute split). The GPU is not just the renderer; it is the field-simulation engine. Do not contort the data model to save GPU. |
-| **RAM** | ~8 GB to spend | Generous but finite. This is the one budget that bounds the *dense* data model below. |
-| **CPU** | **The real bottleneck — spent on _agents_** | Every per-tick cost matters. CPU runs the live **agents** (player + ~16k embodied NPCs/mobs: movement, swept-AABB collision, AI) — the cellular *fields* move to the GPU (§The compute split). The agent tick must stay **O(n)** in live agents. This is the constraint the whole engine is shaped around. |
-| **Load time** | **Unbounded** | Loading a world/save may take as long as it needs. Do all the expensive precomputation here, not in the tick. |
+| **Disk / storage** | Effectively unlimited | Persist visited floors cleanly (`floor_<N>.sav` v7 uses delta geometry over deterministic generation + RLE fallback; `run.sav` v31 stores run state + macro pool). |
+| **GPU** | Effectively unlimited — **draw *and* compute** | Raymarch the `VoxelMirror`, run lighting/shadows, and run the S16 cellular medium automaton (`GpuMediumPass` + `medium_sim.comp`) in-place over `VoxelMirror::pagePool`. Pool capacity scales on demand via `fit_pool_` (`voxel_mirror.cpp`) within VRAM spill threshold and `maxStorageBufferRange`. |
+| **RAM** | ~8 GB soft guideline (16–32 GB hard, [problems.md](problems.md) §89.4) | Generous for dense 128³ macro structures and `ZoneNav` / `SubField`s without cramping systems. |
+| **CPU** | **The real bottleneck — spent on _agents_** | Every per-tick cost matters. CPU runs live **agents** (player + embodied NPCs/mobs: `guide_step`, swept-AABB `physics_step`, `rigid_body_step` with F1 presence bubble). The agent tick must stay **O(n)** in live agents. |
+| **Load time** | **Unbounded / async-hidden** | Expensive precomputation runs at floor entry or asynchronously in `RebakeScheduler` / `start_prebuild` during elevator travel, not in the sim tick. |
 
 ## The compute split — CPU runs agents, GPU runs fields
 
@@ -47,17 +52,18 @@ the split is deliberate:
   verdict compares RUNTIMES, not trajectories ([problems.md] §36), so the multicore
   figure is not yet a number to quote either.
 
-  **The agent tick is still SINGLE-THREADED.** `core/jobs.h`'s `parallel_for` is used
-  only by the nav bake (`world/nav.cpp:172,212`); `physics_step`, `ai_step` and
-  `wander_step` run on the main thread. The 10.5 ms single-thread figure above is
-  therefore what the shipped game would pay at 16k agents — 131 % of budget.
-- **GPU → fields.** Every *cellular* field — fluid, gas, heat, pressure, light,
-  destruction propagation — is a dense stencil pass over the 128³ grid and runs
-  as **async compute on the GPU**, not on the frame's CPU budget. The GPU is
-  "effectively unlimited" for *both* draw and compute; a 128³ field is ~2 M cells
-  and a handful of passes is trivial for it. The CPU only **uploads the cells it
-  dirtied** (agent actions, destruction) and **reads back the sparse subset** the
-  agents need to sense. Fields never enter the O(n) agent tick.
+  **The agent tick is still SINGLE-THREADED.** `core/jobs.h`'s `parallel_for` is
+  used in load/rebake paths (`zone_nav.cpp`, `clearance.cpp`, `destruct.cpp`
+  `collect_mobile_support_cells`, `floor_awaken.cpp`, `light_vis_bake.cpp`),
+  while `physics_step`, `rigid_body_step`, `guide_step`, and AI steps run on the
+  main thread (with F1 presence bubble `"ragdolls:chains"` keeping distant quiet
+  ragdoll chains suspended at zero solver cost, [src/sim/rigid.cpp](src/sim/rigid.cpp)).
+- **GPU → cellular medium.** Fluids, gases, and loose `rubble_*` debris run
+  on the GPU in `GpuMediumPass` (`shaders/medium_sim.comp`) over `VoxelMirror`'s
+  `pagePool`, updating CPU `"sub_material"` and macro aggregates `"medium_level"`
+  / `"medium_mobile"` via a fenced two-way readback seam ([fluid.md](fluid.md)).
+  CPU `"danger"` scent diffusion runs on a 5 Hz coarse cadence with a quiet-floor
+  gate and zero-group skip ([diffusion.md](diffusion.md)).
 
 **Everything is cells.** Fluids, gases, heat, destructibility — all of it is the
 same dense macro grid ([voxels.md](voxels.md)) advanced by GPU stencils, not
@@ -84,14 +90,16 @@ dense layout genuinely blows the RAM budget.
   field = **2 MB**. You can afford *hundreds* of dense fields in 8 GB. So a new
   world quantity (temperature, fog, light, blood saturation) is just another
   dense `128³` field ([fields.md](fields.md)) — never a sparse side-table.
-- **Blood/urine/stains:** the 2D reference stored a lazily-allocated 16×16 RGBA
-  buffer per painted cell (sparse) because it ran in a browser. Here, store stains
-  as a **dense field on the *macro* grid** (128³, ~2–8 MB) — uniform, universal,
-  O(1) to read/write, serializes with everything else. Do **not** promote it to a
-  dense *sub-voxel* field (1024³ ≈ 1 GB — the wall above); if you need
-  under-a-cell stain detail, that is a *sparse* GPU-resident render layer, not a
-  second dense grid. Same reasoning for any "only some cells have it" quantity:
-  dense at macro res, never dense at sub-voxel res.
+- **Blood/urine/stains & sub-voxel materials:** dense-at-sub-res (`1024³` ≈ 1 GB
+  per byte-field) remains forbidden. Instead, per-sub-voxel materials
+  (`"sub_material"`, `uint16_t`) and stains (`"stain"`, `StainRGB`,
+  [src/world/stain.h](src/world/stain.h)) use `SubField<T>` ([fields.md](fields.md))
+  — dense 8 MB page table at macro resolution, sparse 8³ pages only where
+  mixed/painted, mirrored to GPU (`VoxelMirror` sizes `pagePool` on demand via
+  `fit_pool_` as a power of two above demand, instead of allocating 2 GiB up
+  front on sparse floors like Khrushi/Blame; `stainPool_` is capped at
+  `kStainPageCap = 16384` pages = 32 MiB). Uniform/all-zero pages collapse via
+  `floor_awaken`, `settle_uniform_pages`, and the background collapse cursor.
 - The macro grid itself is already dense SoA ([voxels.md](voxels.md)); keep new
   world state in the same shape.
 
@@ -104,59 +112,44 @@ path, trivially parallelizable.
 ## Consequences for algorithms — bake at load, tick in O(n)
 
 Load time is free; tick time is sacred. So **move all expensive precomputation
-into world load** and bake the results into flat memory / hash tables that the
-tick reads in O(1):
+into world load or background worker bakes** and bake the results into flat
+memory / tables that the tick reads in O(1):
 
-- **Navigation / BFS.** Never run BFS, A*, or O(W²) pathfinding *during*
-  simulation. Bake nav caches, flow fields, and distance fields **once at load**
-  (a full 3D BFS over the sub-voxel space is fine — load is unbounded), store
-  them densely, and let the tick do O(1) lookups. When geometry mutates there are
-  **two regimes** (below): a full freeze-and-rebake at load/self-assembly, and a
-  cheap approximate **dirty local re-bake** for in-play destruction — never a full
-  per-tick recompute of the whole floor in the hot path.
-- **Lighting.** Bake light maps at load; dynamic lighting/shadows are a GPU
-  concern ([render.md](render.md)), not a CPU tick cost.
+- **Navigation / BFS.** Never run BFS, A*, or O(W²) pathfinding *during* the
+  agent tick. Bake `ZoneNav` (`ZonePartition`, `ZoneGraph`, two-level sectorized
+  `ZoneDist`, and per-zone `ZoneFlow` planes, [nav.md](nav.md)) at floor entry
+  or asynchronously in `RebakeScheduler` ([src/game/rebake.h](src/game/rebake.h)),
+  so `guide_step` reads two tables per tick.
+- **Lighting.** Bake light emitter fields (`EmitterField`) and lamp visibility
+  (`LightVisBake`, with disk cache and partial `LightVisPatch` on carve);
+  dynamic lighting/shadows are a GPU concern ([render.md](render.md)), not a CPU
+  tick cost.
 - **The tick is O(n).** Each simulation step must be linear in the number of live
   entities and active cells — a single pass over contiguous arrays via EnTT
   views. No per-entity search, no nested scans, no per-frame allocation in hot
   paths. If a feature seems to need worse than O(n) at tick time, push its cost
-  into the load-time bake instead.
+  into load/rebake or GPU compute instead.
 
-### Two regimes of re-bake — ideal at load, dirty in play
+### Two regimes of re-bake — Fresh at entry, background snapshot in play
 
-Baking derived caches (nav/flow/distance/light) has **two regimes**, and they are
-temporally disjoint — the expensive one only ever runs while the tick is stopped:
+Baking derived caches (`ZoneNav` / `LightVisBake`) has **two regimes** inside
+`RebakeScheduler` ([src/game/rebake.h](src/game/rebake.h)), without ever
+freezing the simulation (`doors.frozen` is dead):
 
-1. **Ideal full bake — at load and after self-assembly.** Unbounded, freeze
-   allowed, peg all cores. The correct, complete recompute from the new geometry.
-   It runs only at *special moments*: floor load, and after a **self-assembly**
-   event (below). The tick is not running, so there is no budget to blow.
+1. **Fresh bake — at floor entry (and elevator prebuild).** Runs on all cores
+   (with `start_prebuild` preparing the next floor's world half during elevator
+   travel, and `lightAsync` optionally baking `LightVisBake` on the worker).
+   Swaps `ZoneNav` and `LightVisBake` atomically on the main thread when ready.
 
-2. **Dirty local re-bake — during play, for destructibility.** When the player
-   blows a hole in a wall mid-tick, the live floor cannot freeze. Instead, patch
-   **only the affected region** of the derived caches, cheaply and approximately.
-   This re-bake is explicitly **not required to be perfect** — it only has to keep
-   the caches *adequately* consistent with the new geometry, with **no stall and
-   no frame hitch**. Nav may be briefly stale at the edges of the hole; that is
-   acceptable. The next ideal bake (next load / next samosbor) makes it exact
-   again. **Eventually-consistent, never a freeze.**
-
-Self-assembly is the designed trigger for regime 1. Occasionally and at random a
-whole block of the world restructures itself (walls reflow, rooms rearrange):
-
-```
-self-assembly fires ──► freeze sim ──► mutate the block's cells/sub-voxels
-                    ──► re-bake all derived caches (nav/flow/distance/light)
-                    ──► resume sim
-```
-
-Because regime-1 caches are baked, not incremental, a total restructure is
-*cheaper to reason about* than incremental patching would be: throw the stale bake
-away and recompute from the new geometry in one unbounded off-tick pass. The tick
-never sees a half-updated cache — it runs against the old bake until the event
-completes, then against the new one. In-play destruction (regime 2) never gets
-that luxury, so it settles for "good enough until the next full bake" — which is
-exactly why it must stay local and cheap.
+2. **Background Rebake & LightPatch — during play, for destructibility.** When
+   geometry mutates (`patch_carved_cells`), `ClearanceField::patch` updates in
+   O(1) on the main thread and bumps `worldGen_`. A quiet debounce
+   (`kLightPatchQuietTicks = 32` for `LightVisPatch`, `kRebakeQuietTicks = 256`
+   or deadline `kRebakeDeadlineTicks = 3072` for full `Rebake`) launches a
+   worker over value snapshots (`ClearanceField` 4 MiB, `FloorRooms` 4 MiB, and
+   resident `shadowGrid_` synced O(1) on dirty cells). The live crowd keeps
+   walking on the stale `ZoneNav` with zero stall until `step()` swaps the new
+   bake on the main thread. **Eventually-consistent, never a freeze.**
 
 ## Active-floor sizing — why N = 128
 

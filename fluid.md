@@ -1,55 +1,64 @@
-# Fluid — Cellular liquid
+# Fluid & Cellular Medium — GPU sub-voxel automaton (CANON S16)
 
-> **Сверка 2026-08-23:** «где работает — НИГДЕ» всё ещё правда (`fluid_step`
-> зовут только два теста), но приговор изменился: CANON **S16 (мир-автомат)**
-> забирает и `fluid.cpp`, и `gas_sim.comp` (тот уже построен на GPU) в единый
-> автомат над субвокселями 1024³. Контракт правила (масса-сохранение,
-> двухбуферность, детерминизм) — переносится; сам файл умирает или сжимается
-> в CPU-твин для тестов. План — `markoaudit/plans/medium-system.md`.
+> **Статус:** старые CPU-солвер `src/sim/fluid.{h,cpp}` (поле `"fluid"`) и
+> газовый пасс `src/render/gpu_gas_pass.h` / `shaders/gas_sim.comp` **УДАЛЕНЫ**
+> (CANON S16.7, 2026-08-24/25). Их заменил единый GPU-автомат материи над
+> субвокселями 1024³.
 
-Liquid stored as a runtime **field** and stepped with a deterministic,
-**mass-conserving** cellular rule that pools on sub-voxel terrain.
+Liquids, gases, and loose carved/detached `rubble_*` debris share one
+deterministic, mass-conserving cellular automaton over sub-voxel materials.
 
-- **Code:** [src/sim/fluid.h](src/sim/fluid.h) / [fluid.cpp](src/sim/fluid.cpp)
-- **Test:** `tests/world_test.cpp` (`test_fluid_conserves_mass`)
-- **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md) §L2
+- **GPU pass:** [src/render/gpu_medium_pass.h](src/render/gpu_medium_pass.h) /
+  [gpu_medium_pass.cpp](src/render/gpu_medium_pass.cpp),
+  [shaders/medium_sim.comp](shaders/medium_sim.comp)
+- **Aggregates & world birth/collapse:**
+  [src/world/medium.h](src/world/medium.h),
+  [src/world/floor_awaken.h](src/world/floor_awaken.h) /
+  [floor_awaken.cpp](src/world/floor_awaken.cpp)
+- **Material parameters:** [data/materials.csv](data/materials.csv) →
+  `material_is_medium`, `material_phase`, `material_bears_load`
+  ([src/world/material_props.h](src/world/material_props.h))
+- **Architecture:** [CANON.md](CANON.md) §S16, [SKELETON.md](SKELETON.md)
 
 ## Model
 
-`fluid_step(world, params)` advances the named `float` field (default `"fluid"`)
-one step:
+1. **One truth (`sub_material`):** water, urine, toxic gas, and `rubble_*` are
+   rows in `data/materials.csv` with `density`, `flow`, `diffusion`, and
+   dissipation parameters — movement in `shaders/medium_sim.comp` reads those
+   parameters, never branching on `phase` (CANON S16.2).
+2. **In-place on `VoxelMirror`:** `GpuMediumPass` runs 8-phase Margolus blocks
+   directly inside `VoxelMirror`'s `pagePool` (no second GPU matter grid),
+   stepping along `regime_down(world.gravity().regime)` passed via
+   `MediumPush::downStep`.
+3. **Cadence & budget:** steps every 4th sim tick (`kSimHz / 4 = 31.25 Hz`)
+   using activity bitsets and stochastic budget dispatch; resting matter costs
+   zero dispatches.
+4. **Two-way seam & frontier:**
+   - **Frontier:** CPU opens `sub_material` pages ahead of live cells
+     (`open_frontier_cube`, `kFrontierRadius = 6`, `floor_open_frontier` at
+     floor birth, plus GPU page-request channel `kPageReqCap` and hold grid
+     `kHoldGridDim = 16` / `collapse_uniform_cursor_step`), keeping physics
+     independent of frame cadence.
+   - **Readback (`record_readback` / `apply_readback`):** fenced ring
+     (`kRbRegions = kMaxFramesInFlight + 1`, `kRbSlotCap = 8192`) copies changed
+     pages slot-for-slot back to CPU `"sub_material"`, updating `SubMask` for
+     settled vs. falling rubble (S16.10).
 
-1. Each cell sends what it can **straight down** (toward −gravity's opposite);
-   solid sub-voxels below block the flow, so liquid rests on terrain instead of
-   falling through it.
-2. Any remainder **spreads** to lower/equal neighbours, scaled by `viscosity`.
+## Macro aggregates (`src/world/medium.h`)
 
-The rule is **double-buffered** — reads one buffer, writes another — so the
-result is independent of iteration order and reproducible across runs (within a
-build). `minFlow` ignores sub-threshold dribbles.
+Both `floor_awaken(world)` (at floor entry) and `medium_recount(world, ci, page)`
+(on readback) call `medium_digest_page` / `medium_digest_uniform` to maintain
+two dense `128³` fields in `world.fields()`:
 
-## Tunables (`FluidParams`)
-
-`field` (which float field), `maxPerCell` (a full cell of liquid), `minFlow`,
-`viscosity` (fraction of excess that spreads per step).
-
-## Why a field, not a fixed grid
-
-Fluid is just a registered [field](fields.md) — proving the field system carries
-real simulation state, not only static overlays. A game can run several
-independent fluids (water, lava, gas) by naming different fields.
-
-**Where it runs — NOWHERE today.** The padic module seeds real water (lattice
-pits, stair sumps) and the mirror uploads it, but `fluid_step` has no caller
-outside the tests: the water is painted and frozen. The maze demo it used to
-run in was deleted with `src/app/worldgen.cpp` ([worldgen.md](worldgen.md)).
-As a *cellular field* it belongs on the **GPU as an async-compute stencil** like
-every other field — fluids, gases, and heat share the same substrate and the same
-destination ([performance.md](performance.md) §The compute split). The CPU agent
-tick never pays for it.
+- `"medium_level"` (`kMediumLevelField`, `uint32_t`): low 16 bits = liquid
+  quanta (`0..512`), high 16 bits = gas quanta. Consumed via `liquid_frac_at` /
+  `gas_frac_at` (e.g., buoyancy and water drag in [physics.md](physics.md)).
+- `"medium_mobile"` (`kMediumMobileField`, `uint8_t`): non-zero if the cell
+  contains any atom with `material_is_medium(m)`, used by floor waking.
 
 ## Connections
 
-Uses [fields.md](fields.md) for storage, [voxels.md](voxels.md) masks for
-blocking, and [gravity.md](gravity.md) for flow direction. The RAYMARCH pass tints
-cells by this field ([render.md](render.md)).
+Stored in [fields.md](fields.md) (`SubField<CellType> "sub_material"` +
+aggregate `Field`s), reads [gravity.md](gravity.md) (`regime_down`), rendered
+directly from `VoxelMirror` by [RaymarchPass](src/render/raymarch_pass.h), and
+fed by [destruct.md](destruct.md) (`rubble_*`) and emitters (`needs.cpp`).

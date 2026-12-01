@@ -4,6 +4,10 @@
 > Дефект: [problems.md](../../problems.md) §29. Закон:
 > [AGENTS.md](../../AGENTS.md) §Architecture (монолиты запрещены, данные в POD,
 > логика в чистых функциях).
+>
+> **Актуализация на HEAD (2026-12-01, `799597b5`):**
+> - Долг вырос более чем вдвое: [src/app/main.cpp](../../src/app/main.cpp) насчитывает **12 813 строк** (против 5 927 на момент написания спеки).
+> - Часть UI и утилит уже вынесена в отдельные модули ([src/app/console_ui.h](../../src/app/console_ui.h), `craft_ui.h`, `hud_ui.h`, `settings_ui.h`, `app_paths.h`, `crash_log.h`, а также `src/render/conversation_ui.h`, `intro_ui.h`, `inventory_ui.h`), однако основной цикл симуляции и рендера, проводка `geometry_changed`, `serve`, `deed_xp_step`, `body_parts_step` и т.д. по-прежнему живут в `main.cpp`. Предложенные в спеке `FrameIntents`, `AppState` и line-ratchet в `check_source_rules.cmake` не введены.
 
 ---
 

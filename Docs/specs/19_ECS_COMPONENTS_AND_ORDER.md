@@ -8,6 +8,11 @@
 > `Steer`) и §4 (единственный писатель `Velocity`) переписаны по дереву.
 > Остальные разделы НЕ ПЕРЕСВЕРЯЛИСЬ, и номера строк в них — от 2026-08-09, то
 > есть съехали; читать их как указание на функцию, а не на строку.
+>
+> **Актуализация на HEAD (2026-12-01, `799597b5`):**
+> - **Состав компонент (§1–§2):** `AngularVelocity` и `Rotation` удалены (2026-08-21, вращение несёт `RigidBody::q`). В [src/ecs/components.h](../../src/ecs/components.h) добавлены `Climb`, `RigidBody` (`60 Б`), `ContactForm`, `CarriedBy`, `JointLink`, `BodyPart`, `BodyParts` (`kMaxBodyParts = 8`), а в `src/game/` — `Acting` ([src/game/action.h](../../src/game/action.h)), `Gait` ([src/game/body_pose.h](../../src/game/body_pose.h)), `SteerProgress`, `Senses` ([src/game/perceive.h](../../src/game/perceive.h)), `Look` ([src/game/look.h](../../src/game/look.h)), `Equipped` (`4 Б`, `handL`/`armor`/`handR`/`off`, [src/game/equip.h](../../src/game/equip.h)); `PropMeshTag` по-прежнему объявлен в `components.h:366`.
+> - **Горизонтальное ведение (§4.0, критерий №3 закрыт):** `investigate_step` снесён в единое восприятие `perceive_step`, а `faction_feud_step` ([src/game/faction_relations.cpp](../../src/game/faction_relations.cpp)) переведён на заявки `SteerRank::Feud` (2026-11-30). Горизонтальную `Velocity` агентов пишет строго один проход — `guide_step` ([src/game/guide.h](../../src/game/guide.h)).
+> - **§6 (`Corpse` в сейве) закрыт:** с v20 трупы с лутом, позицией, `GravityFrame` и `bodyHalf` сохраняются в `floor_<N>.sav` через `CorpseRecord` ([src/game/save.h](../../src/game/save.h)).
 
 ---
 

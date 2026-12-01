@@ -1,39 +1,46 @@
-# data/textures — UASTC+zstd / KTX2 albedo maps
+# data/textures — UASTC+zstd & BC7 KTX2 material maps
 
 **Provider: [Poly Haven](https://polyhaven.com). Licence: CC0 1.0 (public domain
 dedication). No attribution is legally required; this file exists anyway, because a
 binary blob in a repository with no provenance note is how a licence question becomes
 unanswerable two years later.**
 
-16 files, one per row of [`../materials.csv`](../materials.csv). Each is the
-material's **albedo / diffuse** map only, with a full 12-level mip chain, in a KTX2
-container holding **UASTC LDR 4x4 blocks supercompressed with Zstandard**.
-
-> **This pack changed format on 2026-07-29 and the change is not payload-compatible.**
-> It used to be raw BC7 that a loader could upload verbatim. It is now a
-> *supercompressed* container: `vkFormat = VK_FORMAT_UNDEFINED`,
-> `supercompressionScheme = 2`. Nothing in `src/` reads these files yet — checked,
-> the only reference to `.ktx2` anywhere in the tree is the tool that writes them —
-> so no code broke, but anything written against the old contract must be rewritten.
-> See [What a Vulkan loader must do](#what-a-vulkan-loader-must-do-differently).
+> **Status synced to `799597b5`:** The Vulkan KTX2 loader and material texture arrays
+> are **live in the engine**. `CMakeLists.txt` links `libktx` (KTX-Software `v4.4.0`,
+> static transcoder-only); [`src/render/vk_texture.h`](../../src/render/vk_texture.h)
+> (`VulkanTextureArray`) transcodes/loads the packs, and
+> [`src/render/material_textures.h`](../../src/render/material_textures.h)
+> (`MaterialTextures`) binds `albedo_`, `normal_`, and `roughness_` arrays into
+> `shaders/raymarch.frag` (`set 2`).
+>
+> **On disk right now:** **18 `.ktx2` files** — 3 maps (`<id>.ktx2` albedo,
+> `<id>_normal.ktx2`, `<id>_roughness.ktx2`) for the **6 bound materials** listed in
+> [`../textures.csv`](../textures.csv) (subset of the 23 rows in
+> [`../materials.csv`](../materials.csv)). Albedo maps use **UASTC LDR 4x4 + Zstandard**
+> (`vkFormat = VK_FORMAT_UNDEFINED`, `supercompressionScheme = 2`); normal and
+> roughness maps are pre-encoded **BC7 UNORM** (`5,592,928` B per file). The 10
+> unbound material IDs from the original 2026-07-29 albedo pack are no longer stored
+> in this directory.
 
 Regenerate — or fetch on a fresh clone — with:
 
 ```sh
-python tools/fetch_textures.py                 # from the repo root; UASTC is the default
+python tools/fetch_textures.py                 # UASTC albedo for bound textures.csv materials
+python tools/fetch_textures.py --map all       # fetch albedo + normal + roughness (current 18-file set)
 python tools/fetch_textures.py --force         # re-encode files that already exist
-python tools/fetch_textures.py --format bc7    # the old un-supercompressed pack
-python tools/fetch_textures.py --list-tools    # if it complains about the encoder
+python tools/fetch_textures.py --format bc7    # un-supercompressed BC7 pack
+python tools/fetch_textures.py --list-tools    # inspect available encoders
 ```
 
 The script is idempotent: a `.ktx2` that already exists and passes a structural
-check is skipped without so much as an API call. Because all 16 files ship in the
-repo, **every row takes that skip path on a fresh clone, so verifying the shipped
-pack needs no encoder at all** — measured 2026-07-29: 16/16 SKIP, exit 0, 0.1 s, no
-network, with neither KTX-Software nor Compressonator installed. The encoder is
-required only to *build* a file that is missing, rejected, **or in the other
-format**: `--format` is part of the structural check, so switching format rebuilds
-all 16 rather than silently keeping the old encoding.
+check is skipped without so much as an API call. Because the shipped files sit in the
+repo (`18` files for the `6` bound rows of `data/textures.csv` today; `16/16 SKIP`
+in the 2026-07-29 baseline), **every shipped row takes that skip path on a fresh
+clone, so verifying the shipped pack needs no encoder at all** (measured 2026-07-29:
+exit 0, 0.1 s, no network, with neither KTX-Software nor Compressonator installed).
+The encoder is required only to *build* a file that is missing, rejected, **or in
+the other format**: `--format` is part of the structural check, so switching format
+rebuilds the active set rather than silently keeping the old encoding.
 
 Output is byte-reproducible. Two `--force` runs of `rubber_tiles` produced the same
 md5; a run with `--threads 4` produced an identical *payload* (sha256 of the level
@@ -44,9 +51,10 @@ to `ktx create` unless asked, so a rebuild on another machine does not rewrite
 
 ## Format contract
 
-Anything loading these files codes against exactly this. All 16 files share one
-byte-identical header, DFD and key/value block — verified by hashing those three
-regions across the pack: **1 distinct signature, 16 files**.
+Anything loading the albedo `.ktx2` files codes against this UASTC+Zstd contract
+(while `*_normal.ktx2` and `*_roughness.ktx2` are pre-encoded linear BC7 UNORM).
+In the 2026-07-29 albedo pack, all 16 albedo files shared one byte-identical header,
+DFD and key/value block (**1 distinct signature, 16 files**):
 
 | property | value |
 |---|---|
@@ -84,9 +92,7 @@ loudly:
    are packed tight: take each offset from the level index verbatim, never round it,
    and do not expect a level to be mappable straight into a block-aligned upload.
 
-The sane implementation is libktx, which the engine **does not link today** (there is
-no `ktx`/`libktx` reference in `CMakeLists.txt` or `src/`; adding one is part of the
-loader lane's work). It handles the inflate and the transcode in one call:
+The implementation in the engine uses `libktx` (linked in `CMakeLists.txt`, KTX-Software `v4.4.0`, static transcoder-only) via `VulkanTextureArray` (`src/render/vk_texture.{h,cpp}`), transcoding to `BC7_SRGB`/`BC7_UNORM` on desktop or `ASTC_4x4_SRGB`/`ASTC_4x4_UNORM` on Apple Silicon/MoltenVK and repacking mip levels to 16-byte aligned staging offsets (`pack_levels`). In `libktx`, the inflate and transcode happen in one call:
 
 ```c
 ktxTexture2* tex;
@@ -107,10 +113,10 @@ What that yields, measured with the CLI that calls the same library
   bytes per 4x4 block, so a loader can size its staging buffer from the header
   arithmetic alone (4,194,304 for level 0, 5,592,432 for the chain) without
   inflating anything first.
-- Cost, as an **upper bound only**: 247-476 ms per map, 4.80 s for all 16
-  (best-of-3, includes process spawn, a 3-5 MB read and a 5.6 MB write per map). The
-  in-engine cost is **not measured** — there is no loader to measure. Treat the CLI
-  figure as a ceiling, not as the number.
+- CLI upper-bound cost (2026-07-29 baseline): 247-476 ms per map, 4.80 s for all 16
+  (best-of-3, includes process spawn, a 3-5 MB read and a 5.6 MB write per map). In
+  the engine, `VulkanTextureArray` loads/transcodes once at startup (`MaterialTextures`
+  construction, outside the frame loop).
 
 Transcode targets, in order of preference:
 
@@ -129,13 +135,13 @@ image rather than as an error.
 ### The sRGB rule is unchanged, and it still changes the shader
 
 These are display-referred photographs: the stored bytes are sRGB-encoded, and the
-DFD says so (`transferFunction 2`). Transcode to an `_SRGB` target and the sampler
+DFD says so (`transferFunction 2`). Transcoding to an `_SRGB` target means the sampler
 hardware linearises each texel *before* filtering, for free and correctly. So a
 shader sampling these must **not** gamma-correct again — in particular, do not apply
-`shaders/cube.frag`'s existing `pow(vColor, vec3(kGamma))` to a sampled albedo. That
-`pow` exists because the per-material constant colour in `render/cube_pass.cpp` is
-authored in sRGB; a texture fetch has already been linearised by then. Applying it
-twice darkens mid-grey by roughly 2x.
+`pow(col, vec3(kGamma))` to a sampled albedo (that conversion is for sRGB-authored
+material constants, whereas `_SRGB` texture fetches are already linearised). Applying
+it twice darkens mid-grey by roughly 2x. Normal and roughness maps (`*_normal.ktx2`,
+`*_roughness.ktx2`) are encoded in linear BC7 UNORM (`VK_FORMAT_BC7_UNORM_BLOCK`).
 
 Transcoding to a `_UNORM` target instead changes no bits — only the sampler's
 conversion — but then the `pow` becomes mandatory and filtering happens in the wrong
@@ -343,48 +349,40 @@ bump at level 1 that is present in the source chain itself.
 
 ## What is IN these files, and what is not
 
-Albedo only. Poly Haven also publishes `Rough`, `AO`, `Displacement`, `nor_gl` and
-`nor_dx` for every one of these assets, and `tools/fetch_textures.py` could fetch
-them by changing one constant — but there is no PBR pass to consume them yet, and
-three more maps per material would put ~200 MB of unread binary in the repository
-(at the new ratio). When a roughness/normal consumer exists, extend the script; do
-not commit maps ahead of the code that reads them. Note that a normal map wants
-`--normal-mode` and `--assign-tf linear`, not the settings above.
+For the 6 bound materials (`../textures.csv`), this directory ships **all three PBR
+maps**:
+- `<id>.ktx2` — albedo (UASTC+Zstd, sRGB)
+- `<id>_normal.ktx2` — tangent-space OpenGL normal (`nor_gl`, BC7 UNORM, linear)
+- `<id>_roughness.ktx2` — roughness (BC7 UNORM, linear)
+
+Fetched via `python tools/fetch_textures.py --map all`. The engine consumes them via
+`MaterialTextures` (`src/render/material_textures.{h,cpp}`) and `raymarch.frag` (`set 2`,
+guarded by `#ifdef GIGA_ALBEDO_ARRAY`, with 64-bit `texMaskAN` / `texMaskR` bitmasks).
 
 ## Which cell materials these actually cover
 
-`data/materials.csv` has 16 rows and `src/world/materials.h` has 16 `CellType`
-ids — **the two 16s are unrelated and do not line up.** The authoritative binding
-lives in the `MATERIALS` table in `tools/gen_material_table.py`, re-verified
-2026-07-29 by reading that table: exactly six of its entries carry a non-`None` CSV
-id, and they are
+`data/materials.csv` now has **23 rows** (`0..22`), mapped via `tools/gen_material_table.py`
+and `data/textures.csv`. Only the **6 entries** present in `data/textures.csv` carry
+KTX2 maps on disk today (`kMaterialMaps` in generated `material_table.h`):
 
-| `CellType` | material | this pack's file |
+| `CellType` id | `data/materials.csv` name | bound pack stem |
 |---|---|---|
-| 10 `kMatShopShutter` | shop shutter | `painted_metal_shutter.ktx2` |
-| 11 `kMatLino` | lino | `rubber_tiles.ktx2` |
-| 12 `kMatFactoryWall` | factory wall | `factory_wall.ktx2` |
-| 13 `kMatTread` | tread plate | `metal_grate_rusty.ktx2` |
-| 14 `kMatRust` | rust | `rusty_metal_03.ktx2` |
-| 15 `kMatRubble` | rubble | `rusty_corrugated_iron.ktx2` |
+| `9` (`kMatShopShutter`) | `shop_shutter` | `painted_metal_shutter` |
+| `10` (`kMatLino`) | `lino` | `rubber_tiles` |
+| `11` (`kMatFactoryWall`) | `factory_wall` | `factory_wall` |
+| `12` (`kMatTread`) | `tread` | `metal_grate_rusty` |
+| `13` (`kMatRust`) | `rust` | `rusty_metal_03` |
+| `14` (`kMatRubble`) | `rubble` | `rusty_corrugated_iron` |
 
-Ids 1–9 are the maze-demo vocabulary plus the authored residential pair (plaster,
-parquet) and the signage pads; the pack contains no plaster, wood, lino or concrete
-photograph, so those stay authored — that split is deliberate and documented in
-`materials.h`. The remaining ten files here (`blue_metal_plate`,
-`box_profile_metal_sheet`, `container_side`, `corrugated_iron`,
-`corrugated_iron_02`, `corrugated_iron_03`, `green_metal_rust`, `metal_plate`,
-`metal_plate_02`, `worn_shutter`) are not bound to any cell material: read their
-`role` column in the CSV — they were harvested for equipment casings, tool
-housings and prop panels, not for walls.
+The other rows in `data/materials.csv` (`0..8` and `15..22`) stay procedural /
+authored in shader constants (`gen_material_surface.py` / `material_table.h`); the
+10 extra Poly Haven equipment/casing ids from the original 2026-07-29 16-file pack
+are no longer kept in `data/textures/`. `raymarch.frag` checks the 64-bit `texMaskAN`
+and `texMaskR` bitmasks so only bound material IDs sample the texture arrays.
 
-A texture array indexed by `CellType` therefore needs 16 slots of which 6 are
-filled from this directory. Do not silently point the other 10 at an arbitrary
-file from this pack because the count happens to match.
-
-Note also what `gen_material_surface.py` actually consumes: the CSV's `lin_r/lin_g/
-lin_b/lum_std` **statistics**, never the `.ktx2` files. Dropping files from this
-directory would not change a single generated surface parameter today.
+Note also what `gen_material_surface.py` consumes: `materials.csv` and `textures.csv`
+surface statistics (`lin_r`/`lin_g`/`lin_b`/`lum_std`), while the `.ktx2` files supply
+detail albedo/normal/roughness at runtime.
 
 ## Provenance, per file
 
@@ -449,9 +447,14 @@ statistics were measured from, and not merely files with the same names.
 - The `--format bc7` path was re-run after the refactor and produces **byte-identical
   output to the previous BC7 pack** — md5 match on `rubber_tiles` and `factory_wall`,
   the two maps tested — so the fallback is verified, not merely present.
-- **Not verified: anything on a GPU.** No loader exists, nothing has been uploaded to
-  Vulkan, no frame has been rendered from these files, and the in-engine transcode
-  cost is unmeasured. The CLI timings above are a ceiling measured on the CLI.
+- **Verified in engine (`799597b5`):** `libktx` v4.4.0 is linked in `CMakeLists.txt`,
+  `VulkanTextureArray` (`src/render/vk_texture.{h,cpp}`) transcodes and uploads the
+  18 KTX2 files (`6` albedo UASTC+Zstd + `6` normal BC7 + `6` roughness BC7), and
+  `MaterialTextures` (`src/render/material_textures.{h,cpp}`) binds them to
+  `shaders/raymarch.frag` (`set 2`).
+- *(Note on 2026-07-29 baseline above: the provenance table and CLI validation notes
+  cover the original 16-material Poly Haven albedo acquisition run; only the 6 bound
+  materials from `data/textures.csv` × 3 maps remain on disk on `799597b5`.)*
 
 ## Tools
 

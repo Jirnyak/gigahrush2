@@ -4,6 +4,11 @@
 > Контракты: [macro_sim.h](../../src/game/macro_sim.h),
 > [npc_pool.h](../../src/game/npc_pool.h), [embody.cpp](../../src/game/embody.cpp),
 > [floor_stream.cpp](../../src/game/floor_stream.cpp).
+>
+> **Актуализация на HEAD (2026-12-01, `799597b5`):**
+> - **Ширина пула и живые колонки ([src/game/npc_pool.h](../../src/game/npc_pool.h)):** `inv_` расширен до `384 Б` (v14), `needs_` — до `40 Б` (`hpBank`, v11), колонка `role_` снесена (2026-11-08), а 1-байтный `level_` заменён 12-байтным `RpgStats` в LIVE-колонке `rpg_` (2026-11-30, LIVE = **16 Б/строка**: `age_` 1 + `sex_` 1 + `rpg_` 12 + `gen_` 2; провод строки `kPoolRowWire == 386 Б` в `npc_pool.cpp`, или `434 Б` с именами).
+> - **Имена, богатство и переработка слотов:** `name_`/`surname_` теперь засеиваются кириллицей при посеве этажа (`population.cpp`) и читаются летописью (`Chronicle::fact_line`). Запись получает ось богатства `record_wealth` и снаряжение по `loot_roll` ([src/game/loot_roll.h](../../src/game/loot_roll.h), `data/loadouts.csv`). `set_recycling(true)` включён в `main.cpp` с поколенческой проверкой всех ссылок (`NpcHandle`, `NpcRef`, `Relationship::pad`).
+> - **Что не изменилось (§3):** демографический проход `MacroSim` остаётся полным O(n) обходом с шагом `kMacroPeriodTicks = 250` (`daysPerTick = 7`), а `socialFormRatePerYear = 0.0f` по умолчанию.
 
 ---
 

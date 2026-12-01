@@ -3,6 +3,11 @@
 > Сверено с деревом **2026-08-09** на `sync/gravity-on-owner-main`.
 > Контракт: [save.h](../../src/game/save.h), [save.cpp](../../src/game/save.cpp),
 > тесты в [tests/suite_saveload.inl](../../tests/suite_saveload.inl).
+>
+> **Актуализация на HEAD (2026-12-01, `799597b5`):**
+> - **Версия сейва — `kSaveVersion = 31`**, файла этажа — **`kFloorFileVersion = 8`** ([src/game/save.h](../../src/game/save.h)). Строгий отказ `SaveError::BadVersion` без миграции закреплён как контракт (вариант B из §4.3).
+> - **Что теперь сохраняется:** `run.sav` (`kSaveFixedWire == 620 Б`) несёт `SamosborState` и `FastTravelState` (v10+), `Needs::hpBank` (v11+), `GunHand[2]` (v22+), факты летописи `Chronicle` (`25 Б` на факт, v27+), окна занятости `Acting` (`kActingWire == 30 Б` с `item`, v28–v29) и `NpcPool` с `RpgStats` в каждой строке (`kPoolRowWire == 386 Б`, v30–v31; отдельный `kRpgWire` снят, а `QuestLog`/`ContractBook`/`Bank` удалены в v26).
+> - **Поэтажные снимки `floor_<N>.sav`:** с v20 носят сущности этажа (контейнеры с полным `Inventory`, пропы с `SubVoxelAnchor`, трупы `CorpseRecord` с `GravityFrame` и `bodyHalf`, лут, репутации и владельцев комнат `RoomRecord`), а с v7 — **дельта-геометрию** относительно детерминированного `generate_floor` + `StainRGB`. `AiMemory` по-прежнему сеансовая (0 упоминаний в сериализации).
 
 ---
 

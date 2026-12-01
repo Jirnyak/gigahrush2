@@ -10,8 +10,12 @@
 >   landed 446; four purged, plus the **ruble** — money-as-item, value 1, stack
 >   65535, the row the barter economy stands on). Adding an item
 >   is one row plus `python tools/gen_item_table.py`, which regenerates
->   [src/game/item_table.cpp](src/game/item_table.cpp). The `source_rules` ctest
->   compares the csv row count against `kItemCount`, so a regenerated table and an
+>   [src/game/item_table.cpp](src/game/item_table.cpp) (with `inventory_give`
+>   separate in `src/game/inventory_give.cpp`). The `source_rules` ctest
+>   compares the csv row count against `kItemCount` (443; `sizeof(ItemDef) == 32`,
+>   with `lightRadiusMm`, `lightIntensityE3`, `lightConeDeg`, `flickerProfile`,
+>   `durability`, and `kItemUseMs` / `kItemVerbs` / `kItemDescs` /
+>   `kItemIsDocument` / `kItemRuble`), so a regenerated table and an
 >   edited csv cannot drift apart silently. Item ids are **1-based**: table row N is
 >   item id N+1.
 > - **Loot:** [src/game/loot_table.h](src/game/loot_table.h) /
@@ -47,17 +51,20 @@ Each `ItemDef` row carries:
 - **`value`** (rubles — the economy axis and loot value-gate), **`spawnW`** (base
   spawn weight), **`stack`**, **`durability`**.
 - **`resist[5]`** — armor mitigation percent per `DamageChannel`
-  ([combat.h](src/game/combat.h): Kinetic/Buckshot/Energy/Fire/Psi), pinned equal
-  to `DamageChannel::Count`; 0 on non-armor.
+  ([damage_channel.h](src/game/damage_channel.h): Kinetic/Buckshot/Energy/Fire/Psi,
+  `kDamageChannels = 5`), pinned equal to `DamageChannel::Count`; 0 on non-armor.
 - **`massG`** — mass in **grams**, `uint32`. The SAME field, unit and width that
   `PropDef` and `MobDef` carry, so there is exactly one thing "mass" means in this
   tree: the three catalogs all feed one `ecs::Mass{float kg}` on the entity and one
   law, `E = m*v^2/2` ([impact.cpp](src/game/impact.cpp)). Readers today:
-  `inventory_mass_g` (carried weight against `kCarryBaseG`, on the HUD) and the
-  loot spawner, which gives a dropped stack the mass of its whole count.
+  `inventory_mass_g` (`encumbrance_step` feeds carried weight against
+  `carry_capacity_g`, `body_pace`, `body_run_share`, `kRunWaterPerSec = 0.24f`,
+  and `footstep_period_ticks`) and the loot spawner, which gives a dropped stack
+  the mass of its whole count.
   **Zero is legal here and means "not a physical object"** — the 20 `psi_*`
   techniques are knowledge, not luggage. It is legal only because no row can be
-  blank: `mass_g` is authored on all 442. The prop and mob tables refuse 0 outright,
+  blank: `mass_g` is authored across the catalog (`443` rows today; 442 when the
+  weight migration below was proved). The prop and mob tables refuse 0 outright,
   because there a zero is indistinguishable from an unfilled column.
 
 ### How the 442 weights were authored (and why the rule table is gone)
@@ -130,12 +137,16 @@ is read rather than declared. `grenade` carries `ammo_id = grenade`, because the
 thing you throw IS the round — there is no pouch of grenade-ammunition, and
 inventing one would have forced a phantom item into the drop tables, the vendor
 stock and the craft outputs so that a category check could pass. So
-`ranged_is_thrown(id)` is `def.ammo == id` ([ranged_table.h]), and it is what
-keeps `equipped_ranged` (which ranks by DPS) from handing the player a grenade
-every time he pulls a trigger — a grenade is 75 DPS and beats 26 of the 29
-firearms. Throwables are picked by `equipped_throwable` and thrown by
-`player_throw_step`, on their own key (`Z`). Five items spell themselves this
-way today: the three grenades and the two demolition charges.
+`ranged_is_thrown(id)` is `def.ammo == id` ([ranged_table.h](src/game/ranged_table.h)),
+and it is what keeps `equipped_ranged` ([ranged_pick.h](src/game/ranged_pick.h),
+which ranks by DPS) from handing the player a grenade every time he pulls a
+trigger — a grenade is 75 DPS and beats 26 of the 29 firearms. Firearms are
+driven for any embodied `Decider` (`ranged_step` in `combat.cpp` via
+`HandTrigger` and `Equipped`), while throwables are picked by
+`equipped_throwable` ([ranged_pick.h](src/game/ranged_pick.h)) and thrown by
+`player_throw_step` (from `handL`/`handR` or bag fallback) and `ai_equip_step`.
+Five items spell themselves this way today: the three grenades and the two
+demolition charges.
 
 ### Use-effects close the digestion loop
 
@@ -186,27 +197,36 @@ to the **nearest existing id by role** (documented per row in
 *presence* and *rate* stay faithful while the exact SKU sharpens as the catalog
 grows toward the reference's ~444 items.
 
-## Model — value-gated procedural pool (planned)
+## Built — procedural pockets & containers (plus value-gated pool)
 
-- **Value-gated procedural pool** for NPC/container/merchant loot — a soft
-  exponential gate on `value` over the whole catalog (`weight *= exp(-(value/cap −
-  1)·3)` above the cap), weighted by `spawnW`, item-type multipliers and `tags`.
-  Lands with NPC/container spawning (it is a separate reference system from the
-  monster death drops above).
-- **Per-floor drop weights** — a floor rule-set supplies **multipliers** over
-  global loot weights, never new item definitions.
-- **Loot on the ground** is an ordinary entity with a `Transform` + inventory
-  ([ecs.md](ecs.md)) — spawned by #13d from a `LootResult`.
+- **Faction pocket loadouts & wealth scaling (`loot_roll.h` / `data/loadouts.csv`)** —
+  NPC starting pockets (`seed_pocket` in `population.cpp`) are rolled through
+  `loadout_pick`, `loot_query_of`, `loot_roll`, and `record_wealth` (with
+  `kItemRuble` pocket money).
+- **Containers & corpses** — `spawn_floor_containers` (`container.cpp`) seeds
+  crates from `FloorSpec::crates` across `FloorRooms` (`room_stand_spots`,
+  `place_prop_standing`); `loot_dead_mobs` (`loot.cpp`) populates monster corpses
+  (`Container` + `Interactable::Kind::Corpse`, `supply_item_at`).
+- **Per-floor drop weights** — `FloorSpec::crates` (`floor_spec.h`) sets each
+  floor module's crate mix without forking the item catalog.
+- **Loot on the ground** is an ordinary pickup entity (`spawn_pickup` -> `pickup_take`
+  in `loot.cpp`).
 
 ## Global vs. local
 
 | Global | Per-floor (rule-set) |
 |--------|----------------------|
-| Item definitions (built) | Loot-weight multipliers |
-| Death-drop tables (built) | Floor-specific rare-drop nudges |
+| Item definitions (built, 443 rows) | Crate mix (`FloorSpec::crates`) |
+| Death-drop tables (built) | Floor-specific loot rolls |
 
 ## Connections
 
-Consumed by the embodied [ai.md](ai.md) (eat/drink/heal intents) and, since 2026-11-08, by the crowd's **need deed** (CANON S24: `serve_busy` -> `apply_consumable`; the item vanishes, the room's `supply` falls, and the verb — not an intent — picks it by two keys: HP cost first, then ARGMAX over `kItemVerbs`, because «first found» would make storage order a law of the world). Долг оттуда же: предмет с глаголом, но без своего `UseEffect` (`kulich`, `siren_energy` — ровно два на 446) деянием НЕ берётся, падаем на возможность места; dropped by
-[monsters.md](monsters.md); weighted by [floors.md](floors.md); carried via
-[inventory.h](src/game/inventory.h) on [ecs.md](ecs.md) entities.
+Consumed by [ai.md](ai.md) and by the crowd's **need deed** (`serve_start` /
+`serve_step` in [serve.h](src/game/serve.h) -> `apply_consumable` in
+[needs.cpp](src/game/needs.cpp), selecting consumables by HP cost first and
+then argmax over `kItemVerbs`, checking `apply_consumable` produces positive
+food/water/sleep gain; both `kulich` (`FeedPsi`) and `siren_energy` (`DrinkStim`)
+are now handled in `apply_consumable`, while the remaining unhandled `UseEffect`
+cases remain inert); dropped by [monsters.md](monsters.md); weighted by
+[floors.md](floors.md); carried via [inventory.h](src/game/inventory.h) on
+[ecs.md](ecs.md) entities.

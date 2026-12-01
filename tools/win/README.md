@@ -11,8 +11,7 @@ tools\win\build.bat Release notest  :: skip ctest
 tools\win\build.bat Release fresh   :: wipe build-win\ first
 ```
 
-Output: `build-win\gigahrush2.exe`. Run modes and controls are unchanged —
-`gigahrush2.exe floors` (default) or `gigahrush2.exe maze`.
+Output: `build-win\gigahrush2.exe`. Run from the repo root (or a staged `cmake --install` directory with `shaders/` and `data/textures/` beside the exe). CLI flags match macOS: `--floor N` (default `kKhrushiFloorNumber` = 6), `--shot FILE`, `--frames N`, `--prof FILE`, `--lift K`, `--sound` / `--no-sound`.
 
 ## Prerequisites
 
@@ -21,10 +20,13 @@ Output: `build-win\gigahrush2.exe`. Run modes and controls are unchanged —
 | MSVC x64 toolset | `winget install Microsoft.VisualStudio.2022.BuildTools` **then add the workload** (see trap below) | `cl.exe`, `link.exe`, the STL |
 | Windows SDK | `winget install Microsoft.WindowsSDK.10.0.26100` | `windows.h`, `kernel32.lib`, the UCRT |
 | LunarG Vulkan SDK | `winget install KhronosGroup.VulkanSDK` | `vulkan-1.lib` + `glslc.exe` |
-| CMake ≥ 3.20 | `winget install Kitware.CMake` | build system |
+| CMake ≥ 3.21 | `winget install Kitware.CMake` | build system (3.21 floor for MSVC C++23 mapping and `$<TARGET_RUNTIME_DLLS>`) |
 | Ninja | `winget install Ninja-build.Ninja` | generator |
 
-SDL3, EnTT and Dear ImGui are **not** prerequisites — CMake fetches and pins them.
+SDL3, EnTT, Dear ImGui and KTX-Software (`libktx`) are **not** prerequisites — CMake fetches and pins them.
+(Python 3 is optional for compiling/playing — tables are pre-generated and committed — but required for the `tables_fresh` ctest.)
+
+> **CI note (since ~2026-09-28):** GitHub Actions on both `origin` (`Jirnyak`) and `mirror` (`TENEVIKS`) is stopped on billing (`AGENTS.md` §Build). Use `tools\win\build.bat` locally to verify Windows/MSVC builds and all 13 ctests (`world_test`, `medium_test`, `verlet_test`, `audit_findings`, `game_test`, `e2e_test`, `source_rules`, `wired`, `tables_fresh`, `csv_columns`, `row_law`, `doc_refs`, `ladder`).
 
 `build.bat` locates MSVC through `vswhere`, picks the newest `C:\VulkanSDK\*` if
 `VULKAN_SDK` is unset, and falls back to the WinGet package path if `ninja` is not
@@ -73,9 +75,9 @@ the Windows build does not.** Treat a green Windows build as necessary, not
 sufficient.
 
 **Gap closed mechanically, 2026-07-28.** [../check_source_rules.cmake](../check_source_rules.cmake)
-is a text gate registered as the ctest `source_rules`. Seven rules, none needing a
+is a text gate registered as the ctest `source_rules` (originally 7 rules over 79 files; now expanded with dead-system/floor-module-wall/LF-generator/toroidal-triple/presence guards across 300+ files). None of its rules need a
 compiler, so **both hosts now reject a `throw` identically** and the sentence above
-is a statement about the compiler, no longer about the project's actual safety net:
+is a statement about the compiler, no longer about the project's actual safety net. Initial 7 rules:
 
 1. `throw` / `catch` / `try` — the no-exceptions rule MSVC cannot enforce.
    `try_emplace` and `try_lock` deliberately do not match.

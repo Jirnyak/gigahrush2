@@ -3,15 +3,17 @@
 > **Сверка 2026-08-23:** «дешёвый dirty local re-bake» построен ДРУГОЙ формой —
 > полный фоновый ребейк со свапом (`RebakeScheduler`, CANON S9: инкрементальный
 > патчинг полей — тупик); bench-таргет существует (`tests/macro_bench.cpp`).
-> Заметка `macro_sim.h:99` «recycling still unarmed» — ложь, взведён
-> (`main.cpp:2061`). Ссылки на master_prompt §7 — мертвы (файл удалён).
+> Заметка о «recycling still unarmed» устарела — переиспользование слотов взведено
+> `pool.set_recycling(true)` (`src/app/main.cpp`). Ссылки на master_prompt §7 — мертвы (файл удалён).
 
 > **Status: NPC pool built ([npcs.md](npcs.md)); macro tick built — demographic
-> core (aging + old-age mortality + reserve-drawn births), the budgeted-cursor
-> migration pass (#10c), the faction relation matrix (#10d-i) and the budgeted
-> social pass that grows the relationship graph (#10d-ii).** Event-driven drift and
-> economy passes still pending. Game layer, its own module in `src/game/` (the
-> `giga_game` library): `src/game/macro_sim.{h,cpp}`, `src/game/faction.{h,cpp}`.
+> core (aging + old-age mortality + reserve-drawn births with `give_sheet`), the
+> budgeted-cursor migration pass (#10c), the faction relation matrix (#10d-i +
+> live witness drift in `witness_step`), and the budgeted social pass that grows
+> the relationship graph (#10d-ii).** Economy passes still pending. Game layer,
+> its own module in `src/game/` (the `giga_game` library):
+> `src/game/macro_sim.{h,cpp}`, `src/game/faction.{h,cpp}`,
+> `src/game/faction_relations.{h,cpp}`.
 
 The background simulation that advances the **global** NPC population, factions,
 and economy across the whole floor stack — the layer that decides what the world
@@ -93,15 +95,17 @@ never in code branches):
   roll the `age` column and saturate at `maxAge`.
 - **Old-age mortality.** Certain death at `maxAge`; below it, a data-driven annual
   curve — zero before `mortalityOnset`, rising quadratically to `mortalityPeak` —
-  scaled to the tick. `kill()` clears the alive bit but keeps the slot (the pool
-  never reclaims, [npcs.md](npcs.md)).
+  scaled to the tick. `kill()` clears the alive bit (and when
+  `pool.set_recycling(true)` is armed in `src/app/main.cpp`, pushes the slot
+  onto the free list with a bumped generation).
 - **Births.** Fertile adults (`fertileLo..fertileHi`) are **reservoir-sampled
   during the same sweep** (Algorithm R, 64 slots) — parent selection costs no
   extra scan. A per-capita `birthRate` plus a gentle catch-up toward
   `targetPopulation` sets the expected count; deterministic rounding (floor + a
-  probabilistic carry) turns it into whole newborns, capped by `reserve_remaining`.
-  Newborns bump-allocate from the reserve and inherit a living parent's
-  floor/cell/faction so they appear where people actually live.
+  probabilistic carry) turns it into whole newborns, allocated from the free
+  list/reserve (`pool.set_floor`, `give_sheet(pool, baby, random_rpg(1, baby))`)
+  and inheriting a living parent's floor/faction so they appear where people
+  actually live.
 
 **The macro tick owns COLD records only.** Embodied records — the player included,
 since the player is just a record with the `NpcPlayer` bit ([npcs.md](npcs.md)) —
@@ -157,8 +161,10 @@ picks a destination floor uniformly in the configured band `[floorLo, floorHi]`
 reference's ETA shape.
 
 Journeys are **multi-tick and macro-owned** — a `std::vector<Journey>` in
-`MacroSim`, external to the pool like `ageDays_`, so the pool stays a clean
-demographic table. Each tick, before starting new journeys, `step()` **lands**
+`MacroSim` carrying `gen` (generation-checked against `NpcPool`), external to the
+pool like `ageDays_`, so the pool stays a clean demographic table.
+`MacroSim::set_floors_from(const FloorRegistry&)` updates floor bounds from live
+registered modules. Each tick, before starting new journeys, `step()` **lands**
 every journey whose ETA the world clock has passed: an off-screen arrival is a
 **pure `set_floor` relabel**, which the #10b bucket index absorbs in **O(1)** —
 migration is that index's first real client. A record that **died or was embodied**
@@ -183,35 +189,37 @@ in-band floor is currently an equal candidate) and the immediate
 cold record; it embodies on that floor's next load, not the instant it lands — a
 streaming-layer concern, not a pool one).
 
-### Built — the faction relation matrix (#10d-i, 2026-07-28)
+### Built — the faction relation matrix (#10d-i, 2026-07-28; updated S33)
 
-The society's **baseline attitude table**: a `kFactionCount × kFactionCount = 6×6`
-row-major matrix of signed-byte attitudes, one directed cell per ordered faction
-pair (`src/game/faction.{h,cpp}`). The six factions (`FactionId`: Citizen,
-Liquidator, Cultist, Scientist, Wild, Player) and the base values are **ported
-verbatim from the reference** (`../gigahrush`, `src/data/relations.ts` base seed) —
-symmetric, diagonal 100 (own faction), span -50..100. This formalises what the
-seeder already assigns (`FloorSpec::factionMix` samples factions 0..3, the four
-civilian-ish kinds, [npcs.md](npcs.md)) and rounds it out with Wild (hostile
-fauna/raiders) and Player, so **combat targeting and the player's own standing
+The society's **baseline attitude table**: `FactionRelations` (36 B,
+`kRelFactionCount × kRelFactionCount = 6×6` row-major matrix of signed-byte
+attitudes in `src/game/faction_relations.{h,cpp}`, while `Faction` / `kFactionCount = 5`,
+`kFactionPlayerRow = 5`, `kHostileRelation = -50`, and `kMobVsFaction` live in
+`src/game/faction.h` since S33 slice 6). The six rows (`Citizens`, `Liquidators`,
+`Cultists`, `Scientists`, `Wild`, plus the `Player` row indexed by `rel_row`) and
+the base values (`kBaseFactionMatrix`) are **ported verbatim from the reference**
+(`../gigahrush`, `src/data/relations.ts` base seed) — symmetric, diagonal 100
+(own faction), span -50..100. This formalises what the seeder already assigns
+(`FloorSpec::factionMix`) and rounds it out with `Wild` and the player row, so
+**combat targeting (`bodies_hostile`, `faction_feud_step`) and witness shifts
 resolve through the one table** — never a code branch.
 
-A tiny data primitive, the same stance as `FloorSpec` / `MacroParams`:
-`at(a,b)` reads a cell of the 6x6 `std::int8_t` matrix — five factions plus the
-player row — and the matrix is **symmetric by construction**: `add_mutual(a,b,d)`
-is the only shift and it writes both cells, clamped, because a one-sided grudge
-has no mechanic here. `hostile()` is the single data-driven threshold
-(`kHostileRelation = -50`, ported from the reference's `areFactionsHostile` /
-`FRIENDLY_RELATION_THRESHOLD`). `reset()` restores the authored seed;
-`reset_player_row_col()` is the rebirth hook — it wipes ONLY the player's 11 cells
-and leaves the world's own 25 exactly as play has bent them.
+A tiny data primitive (`FactionRelations` in `src/game/faction_relations.{h,cpp}`):
+`at(a,b)` reads a cell of the 6x6 `std::int8_t` matrix, and the matrix is
+**symmetric by construction**: `add_mutual(a,b,d)` is the only shift and it writes
+both cells, clamped, because a one-sided grudge has no mechanic here. Hostility
+uses `kHostileRelation = -50` (`faction.h`). `reset()` restores `kBaseFactionMatrix`;
+`reset_player_row_col()` wipes only the player's cells on body loss.
 
-Standalone and headless-verified by `test_faction2_all` (base values, full
-symmetry + diagonal, threshold edges, out-of-range tolerance, clamp, mutual
-nudge, reset). It carries **no per-tick cost** yet — it is the state the two
-consumers below read: the **#10d-ii social pass** (which seeds per-NPC edges from
-`factionAffinity`, the symmetric quarter-scaled cell average) and the **#12
-utility-AI** (`faction_assault` / `social` intents, [ai.md](ai.md)).
+Standalone and headless-verified by `test_faction2_all`. Its live consumers:
+- **`witness_step`** ([src/game/witness.h](src/game/witness.h)) — drains
+  `EventType::Deed`, updates `FactionRelations` and `RoomRecord::rep`, and emits
+  `RelationChanged` + `Chronicle` facts.
+- **`faction_feud_step`** (`src/game/faction_relations.cpp`) — checks
+  `bodies_hostile` and `AiBrain::currentIntent == IntentCombat`, submitting
+  `SteerRank::Feud` claims (`steer_pursue` / `target_hold()`).
+- **The #10d-ii social pass** (`macro_sim.cpp` `faction_affinity` reads
+  `rel_row` — sleeping when `socialFormRatePerYear == 0`, tracked in S33 ledger).
 
 > **NOTE — three distinct relationship stores, do not conflate.** (A) this
 > faction↔faction matrix (thresholds ±50, span ±100); (B) a per-record
@@ -232,25 +240,19 @@ against `socialFormRatePerYear × daysPerTick/365`) and, on success, draws a
 **co-floor peer** from the #10b bucket index (up to `kSocialCandidateTries = 8`
 deterministic tries, skipping self and the dead) and **forms one edge** toward it.
 
-The edge is seeded exactly as the reference's `describeCandidateEdge` acquaintance
-path: initial affinity = **`factionAffinity(a,b)`** — the symmetric quarter-scaled
-average of the two faction-matrix cells, `(attitude(a,b)+attitude(b,a)+2) >> 2`,
-the #10d-i table's **first real consumer** — plus deterministic jitter in `±40`,
-clamped to the social range `[-127,127]` ([npcs.md](npcs.md) `kRelAffinity*`). Slot
-policy is the reference's **existing → first-empty → evict-weakest** (min
-`|affinity|`), so an NPC's 16 edges churn toward the peers it keeps meeting. So two
-Citizens meet warm (base +50) and a Citizen and a Wild meet cold (base −25) — the
-graph is faction-consistent from birth, with no per-edge authoring.
+The edge is seeded via `social_edge_set` (stamping the target's `NpcPool`
+generation into `Relationship::pad`; readers validate via `social_edge_live` /
+`social_edge_target` so recycled slots never alias stale acquaintances):
+initial affinity = **`faction_affinity`** — the symmetric quarter-scaled
+average of the two faction-matrix cells (`rel_row`) — plus deterministic jitter
+in `±40`, clamped to the social range `[-127,127]` ([npcs.md](npcs.md)
+`kRelAffinity*`). Slot policy is **existing → first-empty → evict-weakest** (min
+`|affinity|`), so an NPC's 16 edges churn toward the peers it keeps meeting.
 
-`MacroSim` now **owns the `FactionMatrix`** (society state, reset to base in
-`init()`, mutable via `factions()`), and the social pass reads it. The pass is a
-**faithful subset**: it only **grows** the graph. The reference's ongoing
-relationship *drift* is entirely event-driven (combat, posts, quests, director
-reactions) with **no baseline pull-back**; off-screen cold records raise none of
-those events, so a macro drift pass would have nothing to drive it — drift lands
-with the systems that raise the events (combat → #13, quests → content). We also
-**drop the reference's reserved player slot** (slot 0): the player is just a record
-([npcs.md](npcs.md)), so its edges use the same slots as anyone's.
+`MacroSim` no longer owns a private `FactionMatrix`: live diplomacy (`FactionRelations`)
+is passed in (and mutated by `witness_step`), while `MacroSim::step` reads it
+only if `socialFormRatePerYear > 0`. Note `NpcPool::save_rows` / `load_rows`
+serialize the cold pool (`kPoolRowWire = 386` / `434` with names).
 
 **Off unless `socialFormRatePerYear > 0`**, so the demographic/migration bench and
 tests are byte-for-byte unaffected. Cost at the full 2²⁰ with a deliberately heavy

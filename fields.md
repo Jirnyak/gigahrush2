@@ -18,7 +18,9 @@ temp.at(x, y, z) = 21.5f;          // toroidal accessors, mirror the grid
   matching the macro grid so field and cell coordinates always line up.
 - `FieldRegistry` — type-erased ownership so fields of different `T` coexist,
   keyed by name. `find<T>` returns `nullptr` if absent **or** if `T` mismatches
-  the stored element type — it never reinterprets memory.
+  the stored element type — it never reinterprets memory. `get_or_create<T>`
+  also checks `type_tag<T>()` (in Release as well as Debug) and aborts loudly on
+  a type mismatch rather than corrupting memory.
 
 ## No RTTI
 
@@ -60,41 +62,44 @@ occupancy mask, never a second dense simulation field.
 
 **The sanctioned exception: `SubField<T>`** (`world/subfield.h`,
 [destruct.md](destruct.md)). When a field genuinely needs the 0.25 m atom —
-per-sub-voxel *materials* are the canonical case — it goes through the paged
-sparse registry `world.subfields()`, never a hand-rolled dense array. Uniform
-cells cost nothing beyond an 8 MB page table; a mixed cell costs one 8³ page;
-and the worst case degrades *exactly* to the dense bound above (2 GiB for a
-`uint16` field), linearly, with flat-vector storage and two-load reads the
-whole way. Dense-at-sub-res stays forbidden; sparse-with-a-dense-ceiling is
-the engine's shape for it.
+per-sub-voxel *materials* (`"sub_material"`) and *surface stains* (`"stain"`)
+are the canonical cases — it goes through the paged sparse registry
+`world.subfields()`, never a hand-rolled dense array. Uniform cells cost nothing
+beyond an 8 MB page table; a mixed cell costs one 8³ page; and the worst case
+degrades *exactly* to the dense bound above (2 GiB for a `uint16` field),
+linearly, with flat-vector storage and two-load reads the whole way. `SubField`
+also provides `compact()` (used at floor awaken) and valid-empty move semantics
+(`revive_empty()`) for zero-copy floor saves. Dense-at-sub-res stays forbidden;
+sparse-with-a-dense-ceiling is the engine's shape for it.
 
-**Blood/urine/stains** are the canonical example. The 2D reference lazily
-allocated a 16×16 RGBA buffer per painted cell (sparse — it ran in a browser).
-Here the elegant form is a **dense field on the _macro_ grid** (128³): uniform,
-O(1) read/write, universal, and it saves with everything else. No allocation, no
-presence checks, one code path. **Do not** make it a dense *sub-voxel* field — at
-1024³ that is ~1 GB per byte-field and hundreds of ms/pass (the wall above);
-under-a-cell stain detail, if ever wanted, is a *sparse* GPU-resident render
-layer, not a second dense grid.
+**Blood/urine/stains** (`"stain"`, [src/world/stain.h](src/world/stain.h)) use
+`SubField<StainRGB>` (3 B/sub-voxel on CPU, repacked to RGBA8 on GPU in
+`VoxelMirror`'s `stainPool_` up to `kStainPageCap = 16384` pages = 32 MiB):
+nothing is allocated until painted onto solid atoms, carved atoms clear their
+stain in `remove_key`, and all-zero pages collapse back to unpaged.
 
-## Where fields run — GPU async compute
+## Where fields run — GPU compute & CPU diffusion
 
-A field is host-side dense memory, but a *cellular* field's per-step evolution
-(diffusion, flow, heat, pressure, light, destruction propagation) is a stencil
-over the whole grid, and **belongs** on the GPU as async compute rather than on
-the CPU agent tick ([performance.md](performance.md) §The compute split).
-**Сверка 2026-08-23: такой пасс ЕСТЬ** — `shaders/gas_sim.comp` +
-`src/render/gpu_gas_pass.h` (`record_sim`) и есть field stencil (газ, 4 канала,
-изотропный downStep, probe-ридбек); `cloth_sim`/`wire_sim` при этом слиты в
-`verlet_sim.comp`. Остальные CPU-солверы (fluid, diffusion) — референсы;
-CANON S16 (мир-автомат) забирает газ и жидкость в единый GPU-автомат над
-субвокселями, поля становятся агрегатами-потребителями. The CPU uploads
-only the cells it dirtied and reads back the sparse subset the agents must sense.
-Static overlays the CPU merely reads (e.g. a baked light map) need no such pass.
+- **Sub-voxel matter (CANON S16, built):** fluids, gases, and loose `rubble_*`
+  debris run on the GPU via `GpuMediumPass`
+  ([src/render/gpu_medium_pass.h](src/render/gpu_medium_pass.h)) +
+  `shaders/medium_sim.comp` (8-phase Margolus blocks in-place over
+  `VoxelMirror`'s `pagePool`). Its two-way readback updates `"sub_material"` on
+  CPU and recomputes two dense macro aggregate fields in `world.fields()`
+  ([src/world/medium.h](src/world/medium.h)): `"medium_level"` (`uint32_t`:
+  liquid/gas quanta per cell) and `"medium_mobile"` (`uint8_t`). The old
+  `shaders/gas_sim.comp` and CPU `sim/fluid.{h,cpp}` are deleted.
+- **Danger scent diffusion:** `"danger"` (`kDangerField`) runs on CPU at a
+  coarse 5 Hz cadence via `DiffusionDriver` ([diffusion.md](diffusion.md)),
+  with a quiet-floor gate so idle floors pay zero work.
+- **Static / baked overlays:** light emitter and visibility structures live as
+  dedicated POD bakes in `src/game/` (`RebakeScheduler`).
 
 ## Connections
 
-[fluid.md](fluid.md) stores liquid as a `float` field named `"fluid"`. The cube
-pass reads that field to tint cells ([render.md](render.md)). A game adds
-whatever fields its [monsters.md](monsters.md) / [macrosim.md](macrosim.md)
-systems need.
+[world/medium.h](src/world/medium.h) maintains the `"medium_level"` and
+`"medium_mobile"` aggregate fields read by [physics.md](physics.md) (buoyancy)
+and floor waking; [diffusion.md](diffusion.md) maintains `"danger"`.
+[RaymarchPass](src/render/raymarch_pass.h) reads `VoxelMirror` directly
+([render.md](render.md)). A game adds whatever fields its
+[monsters.md](monsters.md) / [macrosim.md](macrosim.md) systems need.

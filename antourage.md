@@ -1,15 +1,24 @@
 # Антураж — запечённое убранство этажа
 
-> **Сверка 2026-08-23:** `wire_pass`/`cloth_pass`/`wire_sim.comp`/`cloth_sim.comp`
-> больше нет — один `verlet_pass.h`/`verlet_sim.comp` (цепь = решётка при H==1).
-> «Единой рагдолл-физики нет, три пути падения» — устарело: рагдолл-ядро
-> ПОСТРОЕНО (`src/sim/rigid.h/.cpp`, `RigidBody`/`ContactForm`), косметика
-> вращения удалена. Корневого капа антуража всё ещё нет (24 576 точек против
-> канона 2^20) — ждёт verlet-merge этап 2.
+> **Сверка с кодом на `799597b5`:**
+> - `wire_pass`/`cloth_pass`/`wire_sim.comp`/`cloth_sim.comp` удалены — их заменил
+>   единый `src/render/verlet_pass.h` + `shaders/verlet_sim.comp` (цепь = решётка
+>   при `H == 1`).
+> - Этап 2 `verlet-merge` **построен**: корневой пул верлет-точек
+>   `kRootAntouragePoints = 1u << 20` (1 048 576 точек, `kMaxAntourageElems =
+>   kRootAntouragePoints / 8`), `kRootParticles = 32768`, `kRootShards = 1024`.
+>   Старые потолки 1024 цепей / 512 полотен ушли.
+> - Рагдолл-ядро **построено** (`src/sim/rigid.h/.cpp`, `RigidBody`/`ContactForm`,
+>   `rigid_body_step`), старые `AngularVelocity`/`Rotation` удалены.
+> - `PropInstance` 64 B (`src/render/prop_mesh.h`) несёт кватернион `rot` (шаг 1а
+>   «одной системы мешей»); `AntourageInstance` и `DetachedPiece` пока хранят
+>   скалярный `yaw` (выписывают `quat_about_z(yaw)` — до шага 1б).
 
 > Code: `src/game/antourage/antourage.h/.cpp` ·
-> Render: `src/render/prop_pass.h` (инстансы), `src/render/wire_pass.h`,
-> `src/render/cloth_pass.h`, `shaders/wire_sim.comp`, `shaders/cloth_sim.comp` ·
+> Render: `src/render/prop_pass.h` (инстансы, `MeshSet::Static`),
+> `src/render/verlet_pass.h`, `shaders/verlet_sim.comp`,
+> `shaders/wire.{vert,frag}`, `shaders/cloth.{vert,frag}`,
+> `shaders/shard.{vert,frag}`, `shaders/particle.{vert,frag}` ·
 > Tests: `tests/suite_antourage.inl` ·
 > Related: [props.md](props.md), [destruct.md](destruct.md),
 > [render.md](render.md), [floors.md](floors.md)
@@ -60,9 +69,9 @@ generate_floor(geometry) → bake_antourage → nav bake → door_build
 
 | Примитив | Что это | Где живёт | На этаже 0 |
 |---|---|---|---|
-| `AntourageInstance` | форма + трансформ + материал + якоря; всё жёсткое: трубы, колена, барельеф, сталагмиты | пакуется в `PropPass` инстансингом, рядом с ECS-пропами | **5397** (3550 ног + 1847 фитингов, замер `test_antourage_isotropy`) |
-| `WireChain` | 8-точечная верлет-цепь (провод, шланг, цепь) | `wire_pass` + `wire_sim.comp`, полностью на GPU | 802 |
-| `ClothSheet` | 8×4 верлет-полотно (штора, тент, мембрана) | `cloth_pass` + `cloth_sim.comp`, полностью на GPU | 152 |
+| `AntourageInstance` | форма + трансформ + материал + якоря; всё жёсткое: трубы, колена, барельеф, сталагмиты | пакуется в `PropPass` (`MeshSet::Static`), рядом со статическими ECS-пропами | **5397** (3550 ног + 1847 фитингов, замер `test_antourage_isotropy`) |
+| `WireChain` | 8-точечная верлет-цепь (провод, шланг, цепь) | `VerletPass` (`verlet_sim.comp` + `wire.{vert,frag}`), полностью на GPU | 802 |
+| `ClothSheet` | 8×4 верлет-полотно (штора, тент, мембрана) | `VerletPass` (`verlet_sim.comp` + `cloth.{vert,frag}`), полностью на GPU | 152 |
 
 * `shape` инстанса — порядковый номер каталога рендера (`render/prop_mesh.h`
   `PropShape`), продублированный в `antourage.h`, чтобы игровой слой не
@@ -292,8 +301,8 @@ carve режет 0.25-метровыми субвокселями, поэтом�
 чей отсчёт перешёл через ноль, на следующем кадре читается как висящий и
 начинает падать снова — вечно. Это поймал тест, а не игра.
 
-Падать есть куда, потому что `wire_sim.comp` и `cloth_sim.comp` теперь
-сталкиваются с миром: тот же `solid_at()` по воксельному зеркалу, что и у
+Падать есть куда, потому что `verlet_sim.comp` (`VerletPass`) сталкивает
+точки цепей и тканей с миром: тот же `solid_at()` по воксельному зеркалу, что и у
 частиц (`world_land` — пооосевой шаг, где заблокированная ось просто не
 двигается; верлет сам обнуляет по ней скорость, потому что `prev` остаётся на
 месте). До этого у верлета была только расталкивающая сила тел, и сорванный
@@ -359,9 +368,7 @@ carve-а ([destruct.md]). Carve умеет только превращать т�
 Вырезано; в `VALID_SHAPES` (`tools/gen_prop_table.py`) остались только
 настоящие пропы.
 
-## Что в антураже НЕ сделано (состояние на 2026-08-05)
-
-Список сознательно рядом с приёмкой, а не в конце: он и есть продолжение работы.
+## Что в антураже сделано и что в очереди (сверка на `799597b5`)
 
 * **Стояков мало** — вертикальных прогонов ~5% от сети. Кратчайший путь от
   выпуска к щитовой почти не идёт по стене. Очевидное «щитовые внизу здания»
@@ -371,14 +378,18 @@ carve-а ([destruct.md]). Carve умеет только превращать т�
 * **Фитинг — коробка.** Контекст стыка честный (объединение полу-связок), но
   геометрия примитивная. Настоящий гнутый отвод требует новой формы в каталоге
   `render/prop_mesh.h`.
-* **Единой рагдолл-физики нет.** Сейчас три пути падения: ECS-проп через
-  `physics_step`, цепи/ткань через GPU-верлет, сорванная труба через
-  `antourage_detach_step`. Владелец требует один. Первый шаг — ОРИЕНТАЦИЯ в
-  инстансе — сделан для отрисовки 2026-11-30: `PropInstance` несёт кватернион
-  (вместе с зеркалом в `cull.comp` и вершинном шейдере; шаг 1а «одной системы
-  мешей», [markoaudit/plans/bodies.md]). `AntourageInstance` и `PropMesh` пока
-  носят один `yaw` — производитель пишет `quat_about_z(yaw)`; полная ориентация
-  в данных — шаг 1б. Ту же правку требует предыдущий пункт — делать вместе.
+* **Рагдолл-физика и ориентация инстансов (шаг 1а vs 1б).**
+  - Для ECS-пропов и тел рагдолл-ядро построено (`src/sim/rigid.h/.cpp`,
+    `RigidBody`/`ContactForm`, `rigid_body_step`); верлет-антураж
+    (`WireChain`/`ClothSheet`) симулируется в `VerletPass` (`verlet_sim.comp`);
+    оторванные куски труб по-прежнему падают через `antourage_detach_step`
+    (`DetachedPiece` в `src/game/antourage/antourage.h/.cpp`).
+  - Ориентация в `PropInstance` (`src/render/prop_mesh.h`, 64 B, кватернион
+    `rot` + зеркало в `cull.comp` и `prop.vert`) уже переведена (шаг 1а «одной
+    системы мешей», [markoaudit/plans/bodies.md]). `AntourageInstance` и
+    `DetachedPiece` пока носят скалярный `yaw` — производитель пишет
+    `quat_about_z(yaw)`; полная 3D-ориентация в данных антуража (и перевод
+    сорванных труб на общий путь) — шаг 1б.
 * **Свет и спавн под правило §11 не приводились** ([problems.md]): «всё на
   первом этаже» проверено и опровергнуто только для труб.
 
@@ -390,10 +401,17 @@ carve-а ([destruct.md]). Carve умеет только превращать т�
   вектору — расхождение видно только на сильно наклонённом поле.
 * **Три модуля.** Радиаторов, сталактитов, декоративных панелей нет — но
   каждый из них это одна функция и ноль правок ядра.
-* **Потолки GPU:** 1024 цепи, 512 полотен, 4096 инстансов НА ФОРМУ. На этаже 0
-  сейчас 802 провода — до потолка ближе, чем кажется. Молча больше не обрезает:
-  `upload()` и `PropPass::add_instance` кричат в stderr, сколько кусков не
-  доехало (`[wire] TRUNCATED`, `[prop] shape N FULL`).
+* **Потолки GPU (актуальные на `799597b5`):**
+  - Верлет (`src/render/verlet_pass.h`): `kRootAntouragePoints = 1u << 20`
+    (1 048 576 точек в пуле; `kMaxAntourageElems = kRootAntouragePoints / 8` =
+    131 072 элемента), `kRootParticles = 32768`, `kRootShards = 1024`,
+    `kMaxPushBodies = 512`. На этаже 0 замер 802 провода + 152 полотна
+    укладывается с кратным запасом.
+  - Жёсткие инстансы (`src/render/prop_pass.h`): общий буфер
+    `kRootPropInstances = 1u << 17` (131 072 инстанса на `MeshSet::Static` и
+    столько же на `MeshSet::Dynamic`), вместо прежнего лимита 4096 на форму.
+    При переполнении `PropPass::add_instance` / `VerletPass::upload` пишут в
+    stderr.
 * **Скан на carve — O(число кусков)** (5397 на этаж): проба «якорь стал
   воздухом» дешёвая и идёт первой, но при десятках тысяч кусков сюда нужен
   индекс «ячейка → куски».

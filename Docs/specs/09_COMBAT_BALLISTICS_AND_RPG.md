@@ -5,6 +5,11 @@
 > [status.h](../../src/game/status.h).
 > Манифест: [ARCHITECTURE.md](../../ARCHITECTURE.md) §Манифест п.5.
 > Дефекты: [problems.md](../../problems.md) §33, §34, §40.
+>
+> **Актуализация на HEAD (2026-12-01, `799597b5`):**
+> - **Анкета `RpgStats` у каждого NPC и единый вход опыта:** `RpgStats` (`12 Б`, [src/game/rpg.h](../../src/game/rpg.h)) теперь колонка `NpcPool::rpg_` ([src/game/npc_pool.h](../../src/game/npc_pool.h)), рождается с записью (`random_rpg` / `give_sheet`), воплощается и сворачивается одной дверью (`embody` / `fold_back`, [src/game/embody.h](../../src/game/embody.h)) и едет в сейв строкой пула (сейв v30–v31). `xp_for_quest` удалён; опыт за убийства и деяния идёт одной дверью `deed_publish` → `deed_xp_step` ([src/game/deed.h](../../src/game/deed.h), [src/game/xp.h](../../src/game/xp.h)) из `killXp` (`data/mobs.csv`) и `kVerbXp` (`data/verbs.csv`), добавлена перепись `rank_census`. `body_strength` питает `Climb::legs`/`grip` (S30).
+> - **Оружие и две руки:** экипировка переведена на две руки (`Equipped::handL`/`handR`/`armor`/`off`, [src/game/equip.h](../../src/game/equip.h)), огнестрел `GunHand[2]`, единая дверь выстрела `ranged_step` для любого тела и табличный диспетчер `hand_verb`/`hand_switch_step` (план Ш2).
+> - **Что остаётся нетронутым (§2.3–§2.5):** расходного пула `PSI` по-прежнему нет (`samosbor.h:756`), `Int` вне `award_xp` и `max_psi` не расходуется, а из шести `StatusId` в боевом пути вызывается лишь `PaupsinaWeb` ([src/game/combat.cpp](../../src/game/combat.cpp)), тогда как остальные ветки живут в `src/app/main.cpp`.
 
 ---
 

@@ -1,22 +1,27 @@
 # Rendering — Vulkan backend & raymarched world
 
-> **Сверка 2026-08-23:** таблица модулей устарела — `wire_pass`/`cloth_pass`/
-> `wire_sim.comp`/`cloth_sim.comp` СЛИТЫ в `verlet_pass.h`+`verlet_sim.comp`;
-> в таблице нет живых `gpu_light_grid`, `gpu_gas_pass`, `gpu_cull_pass`,
-> `prop_mesh`, `screenshot`, UI-пассов (`body_pass` снесён 2026-11-30: тела —
-> динамический набор `prop_pass`, сборщик `body_instances`, отбор `cull.comp`). Замеры «717 638 инстансов» —
-> числа удалённого мешера. Правило «сим не зависит от рендера» стоит; уточнение
-> S16: GPU compute — часть ядра мира (headless = «без окна», не «без GPU»).
+> **Актуализировано по коду (HEAD `799597b5`):** единая система мешей S28.8
+> (`PropPass` со статическим и динамическим наборами, `collect_body_instances`,
+> `PropInstance` 64 Б с кватернионом `rot`, `BodyPass` и `shaders/body.vert`
+> снесены), пул страниц `VoxelMirror` по спросу (`fit_pool_`), `MaterialTextures`
+> (вместо `CubePass`) с KTX2 albedo/normal/roughness массивами через `libktx`,
+> слитый GPU-верлет `VerletPass` (`verlet_sim.comp`), `GpuMediumPass`
+> (`medium_sim.comp`), `GpuLightGrid` и полурезный свет `RaymarchPass::record_light`.
+> Исторические замеры «717 638 инстансов» в калибровке таймера ниже относятся к
+> удалённому мешеру кубов и сохранены как летопись калибровки. Правило «сим не
+> зависит от рендера» в силе; уточнение CANON S16: GPU compute (`GpuMediumPass`)
+> — часть мира-автомата («headless» = без окна, не без GPU).
 
 A minimal-but-real **Vulkan** backend (MoltenVK on macOS, LunarG on Windows) that
 opens an SDL3 window and **raymarches the voxel world per pixel** — a two-level
 DDA over the GPU **voxel mirror** of the same sub-voxel masks physics collides
 against — lit by the unified DDA light system ([ddalight.md](ddalight.md): world
-lights only, no camera-carried light of any kind), with raster passes (bodies, props,
-particles) over the honest depth it writes, and a Dear ImGui HUD. This is L3 —
-platform side, outside `giga_core`. The instanced-cube mesher this file used to
-describe was deleted 2026-08-01: there is no instance list, no remesh, and a
-carve costs the renderer 64 B per dirty cell.
+lights only, no camera-carried light of any kind), with raster passes (bodies,
+props, wires/cloth/shards/particles) over the honest `gl_FragDepth` it writes, an
+offscreen HDR CRT post-pass, and a sharp Dear ImGui HUD on top. Rendering itself
+is L3 — platform side, outside `giga_core`. The old instanced-cube mesher was
+deleted 2026-08-01: there is no world mesh instance list, no remesh, and a carve
+costs the renderer O(dirtied cells).
 
 ## Render is a pure shell — the load-bearing principle
 
@@ -27,9 +32,11 @@ The world, physics ([physics.md](physics.md)), macro-sim
 or not anything is drawn** — the game is fully "playable" headless; render is
 just the window we happen to look through. Consequences to preserve:
 
-- Data flows **sim → render only**. The cube pass *reads* the grid, fields, and
-  camera; it never writes back. Fog, culling, toroidal placement, and colours
-  are all render-local — deleting them changes pixels, never outcomes.
+- Data flows **sim → render only** for drawing. (`GpuMediumPass` is the S16
+  world-automaton compute co-processor whose `apply_readback` feeds matter back
+  into the CPU grid; the raster/raymarch draw passes never write game state.)
+  Fog, culling, toroidal placement, and colours are all render-local — deleting
+  them changes pixels, never outcomes.
 - The camera is derived from an ordinary ECS entity ([ecs.md](ecs.md)), not a
   render object; the renderer just consumes its matrices.
 - Anything gameplay must agree on (line-of-fire, reachability, what an NPC can
@@ -40,47 +47,84 @@ This is why we can lean hard on procedural/shader generation for *look* without
 risk: the shader is downstream of truth, never the source of it.
 
 - **Code:** [src/render/](src/render) — `vk_device`, `vk_swapchain`,
-  `vk_renderer`, `vk_buffer`, `vk_common`, `voxel_mirror`, `raymarch_pass`,
-  `cube_pass` (material textures + shared layout), `imgui_layer`, `gpu_timer`
+  `vk_renderer`, `vk_buffer`, `vk_common`, `vk_texture`, `material_textures`,
+  `material_table`, `voxel_mirror`, `raymarch_pass`, `prop_pass`, `prop_mesh`,
+  `body_instances`, `gpu_cull_pass`, `gpu_light_grid`, `gpu_medium_pass`,
+  `verlet_pass`, `gpu_timer`, `screenshot`, `stereo_layout`, `imgui_layer`,
+  `intro_ui`, `inventory_ui`, `conversation_ui`, `render_io`
 - **Shaders:** [shaders/raymarch.vert](shaders/raymarch.vert),
-  [shaders/raymarch.frag](shaders/raymarch.frag) (world),
-  [shaders/cube.frag](shaders/cube.frag) (bodies — same shading source the
-  marcher ports) → SPIR-V via `glslc` at build time
-- **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md) §L3
+  [shaders/raymarch.frag](shaders/raymarch.frag) (world + half-res light pass),
+  [shaders/prop.vert](shaders/prop.vert), [shaders/prop.frag](shaders/prop.frag)
+  (static props & antourage), [shaders/cube.frag](shaders/cube.frag) (dynamic
+  bodies), [shaders/cull.comp](shaders/cull.comp),
+  [shaders/light_grid.comp](shaders/light_grid.comp),
+  [shaders/medium_sim.comp](shaders/medium_sim.comp),
+  [shaders/verlet_sim.comp](shaders/verlet_sim.comp),
+  [shaders/wire.vert](shaders/wire.vert)/[wire.frag](shaders/wire.frag),
+  [shaders/cloth.vert](shaders/cloth.vert)/[cloth.frag](shaders/cloth.frag),
+  [shaders/shard.vert](shaders/shard.vert)/[shard.frag](shaders/shard.frag),
+  [shaders/particle.vert](shaders/particle.vert)/[particle.frag](shaders/particle.frag),
+  [shaders/post_pass.vert](shaders/post_pass.vert)/[post_pass.frag](shaders/post_pass.frag),
+  [shaders/bitmask_stand.comp](shaders/bitmask_stand.comp), and shared `.glsl`
+  headers (`volumetric_fog.glsl`, `shadow_march.glsl`, `surface_lib.glsl`,
+  `material_surface.glsl`, `flicker.glsl`) → SPIR-V via `glslc` at build time
+- **Architecture:** [SKELETON.md](SKELETON.md), [CANON.md](CANON.md) S28 / S33
 
 ## Modules
 
 | Module | Responsibility |
 |--------|----------------|
-| `vk_device` | Instance, physical/logical device, queues, allocation helpers |
+| `vk_device` | Instance, physical/logical device, queues, device-local VRAM budget / spill threshold, allocation helpers |
 | `vk_swapchain` | Swapchain + image views, recreatable on resize, FIFO vsync |
-| `vk_renderer` | Depth buffer, render pass, framebuffers, per-frame sync, acquire/submit/present. **Draw-agnostic**: `begin_frame` opens the pass, callers record, `end_frame` presents |
-| `vk_buffer` | Device-local buffers (staged or empty-for-mirrors); persistently-mapped host-visible buffers |
-| `voxel_mirror` | One-way sim→GPU copy of masks/types/sub-materials/class/fluid, kept fresh by the carve/door dirty seams + arrival re-uploads; `--mirror-verify` readback harness |
-| `raymarch_pass` | The fullscreen two-level DDA that draws the world and writes honest `gl_FragDepth` |
-| `cube_pass` | What survives of the mesher: the photographic material arrays + the shared `CubePush` pipeline layout the prop pass borrows |
-| `prop_pass` | One `vkCmdDrawIndexed` per shape (≤ 4096 instances each) for ECS props AND the floor's baked antourage instances ([antourage.md]) — the core draws a row without knowing what it depicts |
-| `wire_pass` | GPU-verlet hanging chains: `wire_sim.comp` integrates, `wire.vert` pulls points straight from the SSBO. CPU pays only the per-frame anchor-aliveness bytes |
-| `cloth_pass` | The same architecture for 8×4 verlet sheets (curtains, tarps) — `cloth_sim.comp` + two-sided quads |
-| `particle_pass` | The unified GPU particle pool: one compute sim, one CSV-driven type table, every effect (blood, dust, debris, drips) is a burst written by the sim side |
-| `imgui_layer` | Dear ImGui SDL3 + Vulkan overlay, own descriptor pool |
-| `gpu_timer` | `VK_QUERY_TYPE_TIMESTAMP` brackets around each pass; the only honest cost number in the renderer |
+| `vk_renderer` | Two render passes: offscreen HDR scene target (`R16G16B16A16_SFLOAT` + `D32_SFLOAT`, `begin_pass`) and swapchain CRT post-pass (`post_pass.frag` + sharp ImGui overlay on top, `begin_post_pass`), per-frame sync, acquire/submit/present, and `request_capture` |
+| `vk_buffer` | Device-local and persistently-mapped host-visible buffers with `mem_tally` tracking |
+| `vk_texture` | `VulkanTextureArray`: loads KTX2 UASTC+Zstd and BC7 UNORM 2D mip chains via `libktx`, transcodes to `BC7` or `ASTC_4x4` |
+| `material_textures` | Replaces `CubePass`: owns the albedo/normal/roughness `VulkanTextureArray`s (`kMaterialMaps`), `material_albedo_table`, and the shared 3-set `VkPipelineLayout` with 112-byte `CubePush` |
+| `voxel_mirror` | GPU mirror of the active floor (`masks`, `types`, `pageIdx`, on-demand `pagePool` via `fit_pool_`, `classes`, `occ` 8³ brick bitmask + 16³ summary, `stainIdx`, `stainPool`), incremental `flush()`, elevator-entry chunked upload (`upload_entry_begin`/`step`), `shadow_set()` for raster shadows, `--mirror-verify` |
+| `gpu_light_grid` | World-toroidal 64³ light grid (4 m cells, 256 B / 63 slots), `kRootLights = 131072` light buffer, `bakedGrid` visibility mirror, 16³ `dynBuckets` (`light_grid.comp`) |
+| `gpu_medium_pass` | CANON S16 cellular-automaton compute pass (`medium_sim.comp`) over `VoxelMirror::pagePool` with CPU live-cell wake/sleep and fenced readback (`kRbRegions = kMaxFramesInFlight + 1`) |
+| `raymarch_pass` | Half-res lighting half-pass (`record_light`, `-DGIGA_LIGHT_HALF`) + fullscreen two-level DDA world pass (`raymarch.frag`, `-DGIGA_LIGHT_SAMPLED`, 8³ brick skip, media/glass Beer absorption) writing honest `gl_FragDepth` |
+| `prop_mesh` | Procedural flat-shaded mesh catalog (`PropShape`: `Box`, `CylinderX`, `CylinderY`, `CylinderZ`, `Sphere`) and 64 B `PropInstance` (with `quat rot`, `vec3 scale`, `matId`, `emissive`, `flags`, `animPhase`) |
+| `prop_pass` | Unified mesh pass (`bodies.md` S28.8; `BodyPass` and `body.vert` removed 2026-11-30): one shared instance buffer with two `MeshSet`s — `Static` (props + antourage, `kRootPropInstances = 2^17`, `prop.vert` + `prop.frag`) and `Dynamic` (bodies, `kMaxBodies = std::bit_ceil((4096 + 7168) * 7) = 2^17`, `prop.vert` + `cube.frag`), `kMeshRangeCount = 10` indirect ranges |
+| `body_instances` | `collect_body_instances`: per-frame collector filling `PropPass`'s `Dynamic` set from `Transform + AABB + Renderable` (skips `CameraTag` and `StaticPropTag`, expands `BodyParts` with one toroidal shift per body, rotates `RigidBody`, uses `Sphere` when no `ContactForm`) |
+| `gpu_cull_pass` | `cull.comp`: GPU frustum (6 planes over rotated per-instance bounds) + fog-radius + toroidal wrap culling across all `kMeshRangeCount` ranges into `VkDrawIndexedIndirectCommand` buffers |
+| `verlet_pass` | Unified GPU Verlet pass (`verlet_sim.comp`) replacing old `wire_pass`/`cloth_pass`/`particle_pass`: single SoA point pool (`kRootAntouragePoints = 2^20`, `kRootParticles = 32768`, `kRootShards = 1024`), collides against `VoxelMirror` `masks`/`types`, lit by `GpuLightGrid` set 1; draws `wire`, `cloth`, `shard`, and alpha-blended `particle` pipelines |
+| `imgui_layer` + UI | Dear ImGui SDL3 + Vulkan overlay (`intro_ui`, `inventory_ui`, `conversation_ui`), rendered in `postRenderPass` outside CRT distortion |
+| `screenshot` | `--shot` swapchain readback to uncompressed PNG (`request_capture` before present) |
+| `gpu_timer` | `VK_QUERY_TYPE_TIMESTAMP` brackets (`GpuPass`: `LightGrid`, `VoxelFlush`, `Cull`, `SimPhysics`, `World`, `Bodies`, `Props`, `DrawPhysics`, `Hud`, `Light`, `Raster`) |
 
 Frame lifecycle is double-buffered (`kMaxFramesInFlight = 2`) with
 out-of-date/resize handling driving swapchain recreation.
 
 ## The raymarched world
 
-Each frame the mirror flushes this frame's dirty cells (64 B masks + type +
-class + page bytes per cell, run-merged copies through a 12 MiB staging window),
-then one fullscreen triangle DDA-marches the grid per pixel: macro steps skip
-empty cells by a 1-byte class fetch, fully-solid cells hit at the entry face
-with no mask read, and only boundary cells walk their 8³ bits. The hit's
-material is the per-sub-voxel `sub_material` page when the cell is mixed, else
-its `CellType` — the same `sub_material_at` contract the sim uses. Fog caps the
-ray at `kWorldExtent/2` (64 cells), which bounds the worst case. **There is no
-per-frame relationship between world mutation and render cost**: the old
-invalidate()-and-rescan cycle (28–205 ms per geometry change) is gone.
+Each frame `VoxelMirror::flush()` uploads this frame's dirty cells (64 B masks +
+2 B type + 4 B page index + 1 B class + 1 KiB material page when mixed, plus
+stain index/page when present, run-merged copies through a 12 MiB `kStagingBytes`
+window, updating `occ_` 8³ brick bits; `mark_page_idx_dirty` carries lightweight
+4 B/cell Move-I frontier updates). On floor/elevator entry `upload_all()` or
+chunked `upload_entry_begin()` / `upload_entry_step()` (`kBulkStagingBytes = 64 MiB`)
+sizes `pagePool` on demand via `fit_pool_` (nearest power of two above demand,
+capped by `kPageCap = kMacroCells`, `maxStorageBufferRange / kPageBytes`, and the
+device-local `spill_threshold`).
+
+Then `RaymarchPass` runs two stages from one source ([shaders/raymarch.frag](shaders/raymarch.frag)):
+1. **`record_light`** (`-DGIGA_LIGHT_HALF`): half-resolution primary DDA + full
+   `surface_light` shadow marches for the tail of the cell's light list (`k >= kFullResLights`,
+   `kFullResLights = 4`), writing diffuse + ray hit distance `t` and specular.
+2. **`record`** (`-DGIGA_LIGHT_SAMPLED`): fullscreen triangle primary two-level
+   DDA — 8³ brick occupancy (`uOcc`) skips empty regions, 1-byte `uClass` skips
+   empty cells and hits uniform full cells at entry without reading masks,
+   boundary cells walk their 8³ bits, and class-3 cells evaluate medium matter
+   (liquid/gas Beer absorption) and glass (`kAbsorbGlass`). The top-4 dominant
+   lights run full-res per pixel; the tail is sampled bilaterally (`sample_half_light`)
+   with a depth gate on `t`. Hit material comes from `sub_material` page when
+   mixed, else uniform `CellType`, modulated by per-atom `sub_stain` and
+   sub-voxel `voxel_ao`. Fog caps the ray at `kWorldExtent/2` (64 cells), and
+   `gl_FragDepth` is written from `pc.viewProj` so raster passes occlude cleanly.
+
+**There is no per-frame relationship between world mutation and render cost**:
+the old `invalidate()`-and-rescan cycle (28–205 ms per geometry change) is gone.
 
 ## Toroidal (minimal-image) placement
 
@@ -89,182 +133,88 @@ must wrap too or the far side of the torus shows through as background
 clear-colour right where the player is about to walk. The **marcher gets this by
 construction**: rays walk camera-relative distance and wrap only the cell INDEX
 (power-of-two AND), so every hit is automatically the nearest toroidal image.
-The raster passes (bodies, props) keep the explicit `nearest_image` shift in
-their vertex shaders (period `kWorldExtent`): snap the camera to its tile, then
-shift each instance by whole periods into the `[-half, +half)` window around it.
-The player always sees a full shell of world around them and the seam is
-invisible — an endless lattice, the way a corridor that loops on itself reads
-as infinite.
+The raster passes (`PropPass` static + dynamic sets, `VerletPass`) keep the
+explicit `nearest_image` shift in their vertex shaders (`prop.vert`, `cull.comp`,
+period `kWorldExtent`). For multi-part bodies (`BodyParts`), `collect_body_instances`
+shifts the body's `Transform::pos` once to its nearest toroidal image and shifts
+all parts by the same offset so a body straddling a wrap seam never tears across
+the torus.
 
 **Golden rule: always draw the world *around the camera*.** Never draw it at
 fixed absolute coordinates. Every present/future pass must place geometry via
 the same minimal-image rule so the camera sits at the centre of a full,
 seamless shell.
 
-## Surfaces are generated, not sampled
+## Material surfaces — KTX2 texture arrays + procedural fallback
 
-There is no texture in this engine and no image decoder to load one — the
-dependency set is EnTT, Dear ImGui, SDL3 and Vulkan, nothing else. Surface detail
-in [cube.frag](shaders/cube.frag) is **procedural**, and that is a design choice
-rather than a workaround:
+World surfaces combine **photographic KTX2 PBR packs** (`MaterialTextures` +
+`VulkanTextureArray` via `libktx` in `CMakeLists.txt`) with a **procedural
+per-material surface generator** (`shaders/material_surface.glsl` +
+`shaders/surface_lib.glsl`, generated from `data/materials.csv` by
+`tools/gen_material_table.py`).
 
-- A khrushchevka is up to **255 floors** deep. A fixed atlas gives every floor the
-  same six surfaces; a position-hashed generator gives every *apartment* its own.
-  That is the difference between a stack of floors and one floor copy-pasted.
-- Wallpaper, parquet, tile and linoleum are parametric surfaces — grids plus noise
-  — which is exactly what procedural generation is good at.
-- It costs only ALU, on a GPU [performance.md](performance.md) declares unlimited,
-  and touches no buffer, no descriptor and no CPU work. **Measured on the GPU
-  clock: below the noise floor.** Deleting `grain` + `seam` moved the world pass
-  from 6.71 ms to 6.76 ms at 717,638 instances — i.e. *up* by 0.05 ms, which is
-  the run-to-run spread, so the true cost is under 0.05 ms. The ALU slope
-  measured with a calibrated probe (18 µs per extra `vnoise` per frame at this
-  camera) predicts ~0.04 ms for the two octaves plus the seam, which agrees.
-  This pass is geometry-bound — 717,638 × 36 = **25.8 M vertices** a frame — so
-  fragment ALU is not where its time goes.
-  > The number this bullet used to carry was **16.6 ms before and after**, which
-  > is the vsync period: FIFO present pins the frame time at the cap, so both
-  > figures were the cap and the comparison could not have detected a *doubling*
-  > of fragment cost. The conclusion happened to survive re-measurement; the
-  > evidence never existed. Never cost a shader change with the frame-time
-  > counter — use the per-pass GPU numbers below.
-- Zero licensing surface. Harvesting from another project on the same machine was
-  evaluated and rejected: an inventory of 1,784 images found **zero** wallpaper,
-  parquet, linoleum, tile, plaster, brick or panel-seam concrete — it was a
-  deep-sea game. Only its CC0 corroded-metal set is worth taking later, because
-  real rust has long-range spatial correlation that FBM reproduces badly.
+- **KTX2 texture arrays (`data/textures.csv`):** 6 bound materials (`factory_wall`,
+  `metal_grate_rusty`, `painted_metal_shutter`, `rubber_tiles`,
+  `rusty_corrugated_iron`, `rusty_metal_03`) load albedo (UASTC+Zstd -> BC7_SRGB
+  or ASTC_4x4_SRGB), normal (`*_normal.ktx2`, BC7_UNORM), and roughness
+  (`*_roughness.ktx2`, BC7_UNORM) 2048×2048×12 mip chains into `uAlbedo`,
+  `uNormal`, `uRoughness` (`set 2` in `raymarch.frag` under `GIGA_ALBEDO_ARRAY`,
+  gated by 64-bit `texMaskAN` / `texMaskR` in `MarchUbo`). Missing textures fall
+  back cleanly per material to the procedural path without failing boot.
+- **Procedural surfaces:** For authored materials without KTX2 maps (`plaster`,
+  `parquet`, `concrete`, `pipe_metal`, `asphalt`, `door_steel`, etc.) — and
+  everywhere if textures are absent — `raymarch.frag` (and `prop.frag` for props)
+  evaluates procedural `surface()` + `compute_grad_uv()` bump mapping using
+  triplanar world UVs (continuous across 2 m cell seams, no UV vertex attribute
+  needed on world voxels). Nine families — `generic`, `plaster`, `plank`, `tile`,
+  `ribbed`, `tread`, `rust`, `rubble`, `smooth` — are driven by measured `cv` and
+  authored `pitch` / `chroma_sigma` / `bump_scale` in `data/materials.csv`
+  (currently 23 rows, ids `0..22`, checked against `kMaterialCsvRows` by
+  `source_rules`).
+- **Bodies & planned PS1 model pipeline:** Today `collect_body_instances` leaves
+  `matId = 0` (`air`) on dynamic body instances, shaded via `prop.vert` +
+  `cube.frag` (`roughness = 0.50`, ACES tonemapping). Offline Blender PS1 `.glb`
+  parts, outfits/hair atlases, palette masks, and face stamps are already
+  committed under `assets/models/` (`looks.csv`, `faces/face_stamps.csv`,
+  `src/build_models.py`); wiring them into `PropPass` (unified ACES look step
+  2в, runtime glTF/atlas/stamp loader step 3 = И5, and item-as-prop meshes П1–П2)
+  is planned in [markoaudit/plans/bodies.md](markoaudit/plans/bodies.md) and
+  [markoaudit/plans/items-as-props.md](markoaudit/plans/items-as-props.md).
 
-**UVs come from the dominant face axis, with no UV attribute.** Cube faces are
-axis-aligned, so the two world coordinates that are *not* the face normal are
-already a correct, non-stretching parameterisation — and because it is world-space
-it stays continuous across neighbouring cells instead of restarting per cube.
-Normalised so one unit is one cell, which is what lets the seam pattern land
-exactly on cell boundaries.
+## Shading model — world lights only, no sun, no headlamp
 
-Everything is brightness-only so a surface keeps its cell-type hue and the
-faction/tier palette contract (see [monsters.md](monsters.md)) is untouched, and
-multiplicative and strictly positive so nothing can lift a fogged pixel off black:
+The floors are **windowless interiors**. There is no sun (`S15`: directional
+`fill` and `sunDir` were removed 2026-08-25) and no camera headlamp (`S5`:
+removed 2026-08-20). Lighting comes solely from `GpuLightGrid` (`set 1`) plus a
+low hemispheric `hemi_ambient(n, pc.fog.w)`:
 
-| Layer | What it does | Frequency |
-|---|---|---|
-| **grain** | two octaves of value noise — plaster, grit, wear | ~7 cm and ~2 cm |
-| **seam** | darkened recess at cell boundaries — precast panel joins | every 2 m |
-| **family** | per-material structure: ribs, planks, tiles, studs, patches | per material |
+| Term | What it is | Knob in `CubePush` |
+|------|------------|--------------------|
+| ~~headlamp~~ | **УБИТ 2026-08-20** ([CANON.md] S5) | `camPos.w` dead (0), `fog.z` is `march_measure_mode()` (0 in play) |
+| ~~fill~~ | **УБИТ 2026-08-25** ([CANON.md] S15) | `sunDir` removed; `CubePush` is 112 B (`viewProj`, `camPos`, `fog`, `torus`) |
+| **ambient** | low hemispheric term (`hemi_ambient`) | `fog.w` scale |
+| **AO / samosbor / time** | direct-light AO share, samosbor pulse, sim/render time | `torus.y`, `torus.z`, `torus.w` (in `raymarch.frag` `MarchUbo::timeParams` carries `timeSec`/`samosborPulse`) |
 
-The seams are the load-bearing half of the base layer: they make the 2 m grid, and
-therefore the *scale of the building*, legible. Without them a corridor is an
-untextured tube.
-
-Frequency is not cosmetic here. The first version used one cycle per 25 cm and
-read as soft blotches rather than a material at the range the floor's lamps light.
-Hashing is integer-lattice, deliberately **not** the `sin`-based hash, which has
-precision artefacts on some drivers that show up as a diagonal moiré.
-
-## Per-material surfaces — the amount is measured, the structure is authored
-
-For a while the grain+seam pair was **all** there was, identically for all 16
-materials, so a rusted plate, dirty plaster and varnished parquet differed only in
-average colour and the world read as a mosaic of tinted boxes. Meanwhile
-`data/materials.csv` had carried a measured `lum_std` per material since the harvest
-and nothing in the renderer read it. Two things are now per-material, and the split
-between them is the point:
-
-- **Amount is measured.** `lum_std / mean luminance` (both linear) is each
-  material's luminance **coefficient of variation**, and albedo is modulated by
-  `exp(sigma·n − sigma²/2)` for a zero-mean, unit-variance procedural `n`. That form
-  is lognormal with mean exactly **1** — so the measured mean albedo in `kMaterial`
-  survives untouched — and CV `sqrt(exp(sigma²) − 1)`, which the generator inverts to
-  get sigma. Rusty corrugated iron gets 0.42 and rubber tiles 0.07 because the
-  photographs say so. Note the raw `lum_std` is **absolute** and cannot be an
-  amplitude directly: rubber tiles read 0.0011 and corrugated iron 0.0287, and the
-  26×-larger number describes the *flatter* surface.
-- **Structure is authored,** because it has to be: the CSV measured the colour
-  statistics of a flat-lit photograph and holds nothing about whether a surface is
-  ribbed, planked or tiled, nor how deep a groove is. Nine families — generic,
-  plaster, plank, tile, ribbed, tread, rust, rubble, smooth — are declared in
-  [tools/gen_material_table.py](tools/gen_material_table.py) and implemented in
-  [cube.frag](shaders/cube.frag). Periodic families fade themselves out via
-  `fwidth`, because regular structure aliases where noise merely goes grey.
-
-Two consequences worth keeping:
-
-- Rust's patches come from **thresholding** a low-frequency field, not from another
-  FBM octave. That answers the objection recorded above — real corrosion has
-  long-range spatial correlation FBM reproduces badly — and it is why no harvest is
-  needed for it: an FBM sum has no edges, and edges are what make a patch a patch.
-- Rust and rubble have all but identical measured amplitude (CV 0.4437 vs 0.4411), so
-  amplitude alone cannot separate the two Derelict surfaces. The **family** does.
-  That is the argument for structure over a single roughness dial.
-
-The table is **generated**: `tools/gen_material_table.py` reads
-`data/materials.csv` and emits `shaders/material_surface.glsl`, which `cube.frag`
-`#include`s. It is the fourth generated table in the tree and it joined the
-`source_rules` CSV-drift gate in the same change as the generator. Two traps:
-
-- the declared count is `kMaterialCsvRows` — **photographs read**, not the material
-  count. Unrelated numbers that both happen to be 16 today, with only 6 of the 16
-  rows consumed; comparing against the array length would make the gate blind.
-- `material_surface.glsl` is listed in the glslc `DEPENDS` in `CMakeLists.txt`.
-  CMake cannot see through a `#include`, so without that entry a change to the table
-  leaves a stale `.spv` and looks like a no-op.
-
-**The material id reaches the shader per sub-voxel.** The marcher reads it
-straight from the mirror — `sub_material` page when the cell is mixed, else the
-cell's `CellType` — and looks the albedo up in its material UBO
-(`material_albedo_table`). The body collector writes material id `0` (the air
-id, which the world never draws) into every body instance, whose family is
-`generic`, so the crowd renders exactly as it always did.
-
-## Shading model — the light is the one you carry
-
-The floors are **windowless interiors**. There is no sun down here, so the model
-in [cube.frag](shaders/cube.frag) — shared by the world pass and the population
-pass — is built around the light the player brings:
-
-| Term | What it is | Knob |
-|------|------------|------|
-| ~~headlamp~~ | **УБИТ 2026-08-20** ([CANON.md] S5) — был camera-attached point light | `camPos.w` и `fog.z` теперь МЁРТВЫЕ лейны, пушатся нулями |
-| **fill** | weak directional backstop so geometry outside the lamp is a dim shape, not a black silhouette | `sunDir.w` strength |
-| **ambient** | low hemispheric term; up-facing faces slightly brighter and cooler | `fog.w` scale |
-
-The knobs ride in the otherwise-dead `w` lanes of `CubePush`, keeping the block at
-**112 bytes** — under the 128-byte push-constant floor the Vulkan spec guarantees
-and real Windows drivers report exactly. Values live as `constexpr` in
-[main.cpp](src/app/main.cpp).
-
-Why point lights and not a directional sun: with one directional light there are
-only **six** possible `N·L` values in the entire world (six cube-face normals), so
-every +Z face everywhere renders the *identical* colour. That is the literal cause
-of a flat-mosaic image, and no amount of colour authoring fixes it. Point lights
-make brightness vary continuously across every face and between
-every cell, which also gives the frame a depth cue at every distance rather than
-only where the fog starts.
+Values live as `constexpr` in [main.cpp](src/app/main.cpp). Keeping `CubePush`
+at **112 bytes** stays under Vulkan's guaranteed 128-byte push-constant floor.
 
 Lighting is computed in **linear** space and encoded to sRGB at the end of the
-fragment shader. That is not optional here: the swapchain is deliberately
-`VK_FORMAT_B8G8R8A8_UNORM` in `VK_COLOR_SPACE_SRGB_NONLINEAR_KHR`
-([vk_swapchain.cpp](src/render/vk_swapchain.cpp) `choose_format`), and a UNORM
-format performs **no hardware encode** — the presentation engine displays exactly
-what we write, as if it were already sRGB. Encoding in the shader is therefore
-correct, and it leaves the ImGui pass (whose vertex colours are authored in sRGB)
-untouched. Do not "fix" this by switching the swapchain to `_SRGB` without also
-linearising the ImGui style, or the HUD washes out.
-
-One LSB of interleaved-gradient-noise dither is added before output, scaled by
-`(1 - fog)`. A long mid-grey-to-black ramp into an 8-bit target bands visibly, and
-here the fade to black *is* the aesthetic; the `(1 - fog)` factor keeps a
-fully-fogged pixel bit-exact `0` so it matches the cleared background precisely.
+scene shader (`raymarch.frag` and `cube.frag` apply ACES filmic tonemapping +
+sRGB encode; `prop.frag` currently encodes sRGB + IGN dither without ACES until
+`bodies.md` step 2в unifies both sets). The scene pass renders into an offscreen
+`VK_FORMAT_R16G16B16A16_SFLOAT` HDR target; `VulkanRenderer::begin_post_pass()`
+then runs `post_pass.frag` (CRT curvature, scanlines, chromatic aberration,
+vignette, phosphor wash — disabled in `--no-crt` or `stereo3d`) into the
+`VK_FORMAT_B8G8R8A8_UNORM` (`VK_COLOR_SPACE_SRGB_NONLINEAR_KHR`) swapchain, and
+ImGui draws sharp on top.
 
 ## Distance fog — fades to black
 
 Depth fog is a **render-only** effect (no sim state). Fragment colour is
-`mix(lit, black, fog)` where `fog` ramps `0→1` between `fog.x` and `fog.y`
-(world-space distance from the camera). Distance is derived **per-fragment** from
-the interpolated `vWorldPos`, not interpolated from a per-vertex distance:
-interpolating a nonlinear function across a 2 m face that fills the screen up
-close visibly skews the gradient, and [cube.frag](shaders/cube.frag) needs the
-vector to the camera for specular and fog regardless. Current tuning (in
-[main.cpp](src/app/main.cpp)):
+`mix(lit, black, fog)` where `fog` ramps `0→1` (`smoothstep`) between `fog.x`
+and `fog.y` (world-space distance from the camera), plus Beer-Lambert volumetric
+extinction (`march_volumetric_fog` in `volumetric_fog.glsl`). Distance is derived
+**per-fragment** from `vWorldPos`. Current tuning (in [main.cpp](src/app/main.cpp)):
 
 | Knob | Value | Why |
 |------|-------|-----|
@@ -273,13 +223,8 @@ vector to the camera for specular and fog regardless. Current tuning (in
 | clear colour | black `(0,0,0)` | fogged geometry blends into the void with no visible horizon |
 | far plane | `kWorldExtent` ([camera.cpp](src/sim/camera.cpp)) | just covers the ±half window diagonal; tighter = better depth precision |
 
-The fog **end equals the toroidal minimal-image radius** (`kWorldExtent/2`) on
-purpose: past that distance a cell would start drawing its *next* wrapped copy,
-so we bury that transition inside full-black fog. The seam is unobservable and
-the world reads as an endless fog-bounded volume. Fog to **black**, never blue —
-a coloured horizon would betray a fixed skybox and break the "infinite interior"
-feel. Tune the two `fog` distances (and matching clear colour) together; keep
-`fog end ≤ kWorldExtent/2`.
+Keep `fog end ≤ kWorldExtent/2` and the clear colour black so the toroidal wrap
+seam stays buried in full-black fog.
 
 ## Depth clip range — resolved
 
@@ -294,73 +239,32 @@ nobody "fixes" it twice.
 **The frame-time counter cannot cost a render change, and must never be used to
 try.** The swapchain presents FIFO ([vk_swapchain.cpp](src/render/vk_swapchain.cpp)),
 so `x.x FPS (16.6 ms)` is the vsync period whenever the machine keeps up: it is a
-*cap*, blind to everything happening below it. It is also wall-clock around the
-whole application — sim tick, 400–1100-body crowd, nav bake, ImGui, present wait
-— so even uncapped it cannot attribute a cost to a pass.
+*cap*, blind to everything happening below it.
 
 [gpu_timer.h](src/render/gpu_timer.h) brackets each pass with
-`VK_QUERY_TYPE_TIMESTAMP` queries and the HUD reports the result:
-
-```
-59.6 FPS (16.78 ms)                                        <- vsync cap, uninformative
-gpu: world 6.796 | bodies 0.001 | hud 0.006 | frame 6.821 ms   <- the real cost
-```
-
-Ten milliseconds of GPU headroom that the top line could not see. Measured on an
-RTX 3060 Laptop at 1280×720, floor 0, 717,638 instances, 428 bodies.
+`VK_QUERY_TYPE_TIMESTAMP` queries (`GpuPass`: `LightGrid`, `VoxelFlush`, `Cull`,
+`SimPhysics`, `World`, `Bodies`, `Props`, `DrawPhysics`, `Hud`, `Light`, `Raster`).
+On tiled GPUs (Apple/MoltenVK) per-draw brackets inside the render pass (`World`,
+`Bodies`, `Props`, `DrawPhysics`) execute together on `vkCmdEndRenderPass` and
+are measured honestly by the whole-pass brackets `Light` and `Raster` (with
+`GIGA_SKIP` toggles enforced at compile time by `static_assert` in `gpu_timer.h`).
 
 | Decision | What it is | Why |
 |---|---|---|
-| readback latency | `kMaxFramesInFlight` frames (2) | `acquire_frame` already waits on this slot's fence to recycle its command buffer, and that fence belongs to the submission from 2 frames ago — so the results are complete *and* the read is free. Reading sooner blocks on in-flight work and inflates the number being measured. |
-| stage | `BOTTOM_OF_PIPE` on both marks | each mark is stamped when all preceding work has completed, so the interval is a real completion-to-completion span rather than a command-fetch time. |
-| tick → ms | `limits.timestampPeriod` | ns per tick. Measured 1.000 here; commonly ~40 on AMD and ~52 on Intel (reported, not measured on this machine). Assuming 1 silently scales every number on most of the market. |
-| counter width | queue family `timestampValidBits`, masked | fewer than 64 bits is normal; the high bits are undefined and a long session wraps. Differences are taken modulo 2^bits. |
-| unsupported | `validBits == 0` → `supported() == false`, HUD reads `n/a` | verified by forcing the path: the game boots and renders normally. Instrumentation never fails a boot. |
-| smoothing | **median of 31 frames** (~0.5 s) | GPU noise is one-sided — preemption only ever makes a frame slower. A mean or EMA folds one 40 ms hitch into the figure and sheds it over tens of frames; a median needs 16 of 31 frames to move, so a spike cannot lie and a real regression still lands immediately. |
+| readback latency | `kMaxFramesInFlight` frames (2) | `acquire_frame` already waits on this slot's fence to recycle its command buffer, so results are complete *and* the read is free |
+| stage | `BOTTOM_OF_PIPE` on both marks | completion-to-completion span rather than command-fetch time |
+| tick → ms | `limits.timestampPeriod` | ns per tick (varies across NVIDIA/AMD/Intel) |
+| counter width | queue family `timestampValidBits`, masked | differences taken modulo 2^bits |
+| unsupported | `validBits == 0` → `supported() == false`, HUD reads `n/a` | instrumentation never fails a boot |
+| smoothing | **median of 31 frames** (~0.5 s) + window peak | rejects one-sided preemption spikes while `pass_ms_max` catches intermittent hitches |
 
-`vkCmdResetQueryPool` is illegal inside a render pass, and the readback has to sit
-exactly on the fence wait, so `VulkanRenderer` owns the timer and does both;
-callers only wrap their own draws in `timer.pass_begin/pass_end`. Verified under
-`VK_LAYER_KHRONOS_validation` with zero query-related messages.
-
-**What the split does not mean.** A timestamp is not a barrier — it does not stop
-the driver overlapping two draws, so when passes overlap the earlier one's figure
-absorbs a little of the later one's. The frame total is exact regardless, and a
-change in one pass's cost lands in that pass's number. Do not read the per-pass
-figures as a hard partition of the frame.
-
-### The acceptance test — it can see a 1 ms change
-
-A timing system that reports plausible numbers but cannot detect a real change is
-worse than none, because it manufactures confidence. So the readout was calibrated
-against a deliberate, known fragment cost (a temporary loop of `vnoise` calls in
-[cube.frag](shaders/cube.frag), mixed into the output at 0.001 so the image and
-therefore the overdraw stay identical), three Release runs each:
-
-| `cube.frag` | world pass | frame time |
-|---|---|---|
-| baseline | 6.77 / 6.83 / 6.93 ms | 16.78 ms |
-| +55 noise iterations | 7.76 / 7.78 / 7.76 ms | 16.79 ms |
-| +200 noise iterations | 10.40 / 10.52 ms | 16.80 ms |
-| probe reverted | 6.73 / 6.73 / 6.68 ms | 16.78 ms |
-
-A **+0.93 ms** change reads as a clean 0.83 ms gap between the slowest baseline run
-and the fastest loaded one — no overlap, ~5× the worst run-to-run spread. So yes:
-this resolves a 1 ms change at 717,638 instances, which is the size of change the
-frame-time counter could not see at all. The frame-time column is the control: it
-never moved, across a 55% increase in GPU frame cost.
-
-Two cross-checks that the numbers are real and not decorative: the `bodies`
-channel rose 0.001 → 0.10 → 0.24 ms across the same three builds, because
-`body_pass` shares `cube.frag` and covers far fewer pixels — the cost landed in
-both passes in proportion to their coverage; and `frame` tracked
-`world + bodies + hud` to within 0.03 ms throughout.
-
-Practical limits, measured: ~0.05 ms spread within a session, ~0.13 ms drift
-between sessions on byte-identical shaders (GPU clock state). Compare
-Release-to-Release, and treat anything under ~0.2 ms as unproven. Debug builds
-read ~3× higher because the app runs slow enough for the GPU to downclock — that
-is a clock artefact, not a cost.
+> **Historical calibration note (pre-raymarch mesher, 2026-08-01):** When
+> `gpu_timer` was originally calibrated on an RTX 3060 Laptop (1280×720, floor 0,
+> 717,638 meshed world instances, 428 bodies via the old `body_pass`), adding
+> +55 / +200 `vnoise` iterations moved `world` 6.77–6.93 → 7.76–7.78 → 10.40–10.52 ms
+> and `bodies` 0.001 → 0.10 → 0.24 ms while wall-clock `frame time` stayed pinned
+> at 16.78–16.80 ms vsync. Keep comparing Release-to-Release via `gpu_timer` and
+> `GIGA_SKIP` deltas, treating deltas under ~0.2 ms as unproven.
 
 ## Security / platform note
 
@@ -370,7 +274,9 @@ window + input + timing only — **never** the graphics API.
 ## Connections
 
 Consumes `CameraMatrices` from [camera.md](camera.md) and reads the grid
-([voxels.md](voxels.md)) + `fluid` field ([fields.md](fields.md)). Driven by the
-app loop ([ARCHITECTURE.md](ARCHITECTURE.md) §Simulation loop). Draws the ECS
-props of [props.md](props.md) and the baked dressing of
-[antourage.md](antourage.md) — both hand over pure data and get nothing back.
+([voxels.md](voxels.md)) + sub-material/stain fields ([fields.md](fields.md)).
+Driven by the app loop ([SKELETON.md](SKELETON.md)). Draws the ECS props of
+[props.md](props.md), the living/ragdoll bodies of [ecs.md](ecs.md), and the
+baked dressing of [antourage.md](antourage.md) — draw passes hand over pure
+data and mutate no sim state. (`GpuMediumPass` executes S16 medium simulation on
+the GPU and feeds settled/moving pages back to `World` via fenced readback.)

@@ -63,8 +63,8 @@
 опровержимо. Своего свидетеля мера НЕ получает сознательно: тест, сверяющий
 счёт, охранял бы случай, а не закон.
 
-Все числа этого файла сняты 2026-10-01 на `82c11450`, macOS/Release, если не
-сказано иное.
+Все числа этого файла исходно сняты 2026-10-01 на `82c11450` (macOS/Release) и
+актуализированы до `799597b5` (2026-12-01), если не указана историческая дата замера.
 
 ## Как читать карту
 
@@ -203,9 +203,10 @@ macOS/Clang и на MSVC, что важно отдельно, пока винд�
 CANON S11 объявляет тела пятой корневой системой и единственной, чей кап выведен
 из ЗАМЕРА, а не из другого капа. Живёт это число в
 `src/render/prop_pass.h:98 «inline constexpr std::uint32_t kMaxBodies = std::bit_ceil(»` —
-в шапке **рендер-прохода** (с 2026-11-30 — статья динамического набора
-`PropPass`, шаг 2 «Одной системы мешей»; до того — анонимное пространство имён
-`BodyPass`), то есть кап СИМУЛЯЦИИ объявлен
+в шапке **рендер-прохода** (`PropPass@src/render/prop_pass.h` с 2026-11-30 держит
+динамический набор для `collect_body_instances@src/render/body_instances.h` и
+64-байтного `PropInstance@src/render/prop_mesh.h`; прежний проход тел и его
+вершинный шейдер снесены в `52afa10b`), то есть кап СИМУЛЯЦИИ объявлен
 в слое, который по AGENTS.md «pure shell; sim never depends on it». Симуляция
 своего капа тел не знает. Наряда нет.
 
@@ -231,7 +232,7 @@ arrays/fields to lazily-allocated sparse structures; a 128³ field is only
 
 | буфер | тип × кап | ОЗУ по капу | владелец | дверь R / W | адресация | сырые доступы мимо двери | адрес |
 |---|---|---|---|---|---|---|---|
-| типы клеток | `CellType` (u16) × 2^21 | **4 МиБ** | `MacroGrid@src/world/macro_grid.h`, приватное `types_` | `cell` / `set_cell`, `fill_cell`, `clear_cell` — все тороидальные | `macro_index@src/world/types.h` внутри двери | **6** (`types_mut`/`masks_mut` вне объявления: `src/game/save.cpp` 2, `src/app/main.cpp` 2, `src/world/destruct.cpp` 1, `src/render/gpu_medium_pass.cpp` 1) | `types_@src/world/macro_grid.h` |
+| типы клеток | `CellType` (u16) × 2^21 | **4 МиБ** | `MacroGrid@src/world/macro_grid.h`, приватное `types_` | `cell` / `set_cell`, `fill_cell`, `clear_cell` — все тороидальные | `macro_index@src/world/types.h` внутри двери | **10** вызовов в 4 файлах (`types_mut`/`masks_mut` вне объявления: `src/game/save.cpp` 6 — три пары, `src/app/main.cpp` 2 — одна пара, `src/world/destruct.cpp` 1, `src/render/gpu_medium_pass.cpp` 1) | `types_@src/world/macro_grid.h` |
 | маски субвокселей | `SubMask` (64 Б) × 2^21 | **128 МиБ** | там же, приватное `masks_` | `mask` (две формы) / `fill_cell`, `clear_cell` | там же | см. строку выше — счёт общий, дверь одна на пару | `masks_@src/world/macro_grid.h` |
 | аллокация обоих | один раз, в конструкторе, ресайза НЕТ | — | `src/world/macro_grid.cpp:6 «    : types_(kMacroCells, kCellAir), masks_(kMacroCells) {}»` | — | — | — | **ПРАВДА** |
 
@@ -284,11 +285,11 @@ accessors above», то есть 6 сырых доступов — ЗАЯВЛЕ�
 
 | что | как в коде | статус |
 |---|---|---|
-| каталоги `core < world < ecs < sim < game < {audio, input, render} < app` | стена `ladder_dir_ok@tools/check_ladder.cmake`, пин `wall=0` в ctest `ladder` | **ПРАВДА** — 0 включений вверх и вбок на 303 файлах; до 2026-12-01 держалось обычаем |
-| у каждого модуля `src/game` одна ступень | манифест `tools/ladder_rungs.txt`, решение `ladder_allowed@tools/check_ladder.cmake` | **ПРАВДА** — закрытый список, 104 модуля |
-| ни одного включения вверх по манифесту | ведомость `tools/ladder_ledger.txt` (род `up`) | **РАСХОЖДЕНИЕ** — 31 пара «файл цель», заморожены, тают |
-| граф модулей ацикличен | `ladder_cycle_members@tools/check_ladder.cmake`, род `cycle` | **РАСХОЖДЕНИЕ** — 42 модуля из 104 в одной сильносвязной компоненте |
-| состояние фракций (матрица) снизу не читается | род `faction`: токены `bodies_hostile@src/game/faction_relations.h` и иные | **РАСХОЖДЕНИЕ** — 14 строк: восприятие (срез с Ш3) и спящий макросим |
+| каталоги `core < world < ecs < sim < game < {audio, input, render} < app` | стена `ladder_dir_ok@tools/check_ladder.cmake`, пин `wall=0` в ctest `ladder` | **ПРАВДА** — 0 включений вверх и вбок на **314** файлах; до 2026-12-01 держалось обычаем |
+| у каждого модуля `src/game` одна ступень | манифест `tools/ladder_rungs.txt`, решение `ladder_allowed@tools/check_ladder.cmake` | **ПРАВДА** — закрытый список, **110** модулей (после 12 срезов S33: `deed_publish@src/game/deed.h`, `kWitnessSightM@src/game/perceive.h`, `Charge@src/game/charge.h`, `DamageChannel@src/game/damage_channel.h`, `body_row@src/game/prey.h`, `equipped_ranged@src/game/ranged_pick.h`, `floor_standable@src/world/surface.h`, `serve_prop_verb@src/game/prop_verb.h`, `door_crowd_step@src/game/door_crowd.h`) |
+| ни одного включения вверх по манифесту | ведомость `tools/ladder_ledger.txt` (род `up`) | **РАСХОЖДЕНИЕ** — **9** пар «файл цель» (после 12 срезов S33, были 31), заморожены, тают |
+| граф модулей ацикличен | `ladder_cycle_members@tools/check_ladder.cmake`, род `cycle` | **РАСХОЖДЕНИЕ** — **30** модулей из 110 (5 в сборщике + 25 в узле тел/пропов/зон; были 42) |
+| состояние фракций (матрица) снизу не читается | род `faction`: токены `bodies_hostile@src/game/faction_relations.h` и иные | **РАСХОЖДЕНИЕ** — **14** строк: восприятие (срез с Ш3) и спящий макросим |
 
 ---
 
@@ -320,8 +321,8 @@ Never run BFS/A* or worse-than-O(n) work in the hot path.»
 
 | бейк | структура | адрес | что известно |
 |---|---|---|---|
-| nav ходьбы, ярус 1 — граф зон | `ZoneGraph@src/game/zone_nav.h` | `bake_zone_nav@src/game/zone_nav.h` | смежность зон = ПРОХОДИМОСТЬ грани, не касание; таблица «сколько зон до цели» — zones² × 2 Б (ЗАМЕР 2026-10-12: 14742 зоны = 414.5 МиБ, бюджет в `tests/suite_budgets.inl`) |
-| nav ходьбы, ярус 2 — поля внутри зоны | `ZoneFlow@src/game/zone_nav.h` | там же | поле по клеткам ОДНОЙ зоны на каждую её соседку, обрезано границей зоны; плоскостей = макс. степень зоны |
+| nav ходьбы, ярус 1 — граф зон | `ZoneGraph@src/game/zone_nav.h`, таблица `ZoneDist@src/game/zone_nav.h` | `bake_zone_nav@src/game/zone_nav.h` | смежность зон = ПРОХОДИМОСТЬ грани, не касание; прежняя плотная таблица zones² × 2 Б (до 414.5 МиБ) заменена двухуровневой секторной `ZoneDist` (`intraDist` + `sectorDist`, потолок `<= 2.0 MiB` в `tests/suite_budgets.inl`, суммарно весь `ZoneNav` `<= 48.0 MiB`) |
+| nav ходьбы, ярус 2 — поля внутри зоны | `ZoneFlow@src/game/zone_nav.h` | там же | поле по клеткам ОДНОЙ зоны на каждую её соседку, обрезано границей зоны; **РАСХОЖДЕНИЕ с `problems.md` §89.4:** в коде зашит кап `src/game/zone_nav.h:317 «inline constexpr std::uint32_t kZoneFlowMaxPlanes = 16u;»` + `std::lower_bound` overflow при степени > 16 (и проверка `zn.flow.planes <= kZoneFlowMaxPlanes` в `tests/suite_budgets.inl`), тогда как §89.4 этот кап отклонил («число плоскостей = максимальная степень зоны») |
 | клиренс (оракул проходимости) | `ClearanceField@src/world/clearance.h` | `src/world/clearance.cpp` | гранный, воркер владеет КОПИЕЙ |
 | видимость «лампа→клетка» | `LightVisBake@src/game/light_vis_bake.h` | `src/game/light_vis_bake.cpp` | 9 СУБВОКСЕЛЬНЫХ лучей + дилатация; `kLampDilatedBit@src/game/light_vis_bake.h` парсится CMakeLists и едет в шейдер |
 | светоматериалы (эмиттеры) | `EmitterField@src/game/light_bake.h` | `src/game/light_bake.cpp` | 6-связность АТОМОВ по тору |
@@ -373,7 +374,7 @@ Never run BFS/A* or worse-than-O(n) work in the hot path.»
 | агрегаты на клетку (уточнение S4) | `src/world/medium.h` | **ПРАВДА** |
 | будильник этажа | `src/world/floor_awaken.cpp` | **ПРАВДА**; В2 починен 2026-09-23 (спрашивал фазу вместо строки, rubble не просыпался) |
 | один интегратор верле на весь GPU-мир | `src/render/verlet_pass.cpp`; wire_sim.comp, cloth_sim.comp и particle_sim.comp МЕРТВЫ — слиты в `shaders/verlet_sim.comp`. Снесённое адреса не имеет: разрешаться нечему, и четвёртой формы «ссылка на снесённое» не заводится | **ПРАВДА** — исполнено целиком (этап 2, 2026-09-01) |
-| свидетель автомата гоняет РЕАЛЬНЫЙ SPIR-V, не эмуляцию | `tests/medium_test.cpp`, пин `2565/2565 checks passed` | **ПРАВДА**; GPU обязателен — «headless = без окна, а не без GPU» (CANON S16.3) |
+| свидетель автомата гоняет РЕАЛЬНЫЙ SPIR-V, не эмуляцию | `tests/medium_test.cpp`, пин `3033/3033 checks passed` | **ПРАВДА**; GPU обязателен — «headless = без окна, а не без GPU» (CANON S16.3) |
 | литералы размера сетки в шейдерах ЗАПРЕЩЕНЫ: единственный источник формы мира в GLSL — `-DGIGA_*` из CMake | Rule 9 в `check_source_rules@tools/check_source_rules.cmake` | **ПРАВДА** — повод: `shaders/prop.frag` делил на вручную посчитанные 76.8 там, где C++ передаёт 64 |
 
 ◻ **ПЕРЕПИСЬ НЕ СНЯТА:** графа фаз, матрицы доступа и паспорта памяти
@@ -497,7 +498,7 @@ GPU-мира в этом файле нет.
 | `count` — u16 ПО ЗАКОНУ, а не из экономии | шапка `ItemSlot@src/game/inventory.h` объясняет: `stackMax` — u16-столбец таблицы | **ПРАВДА** — образец выведенной ширины |
 | руки (левая/правая), оружие/инструмент/пси — агностично: ЧТО делает кнопка руки — один ответ таблиц | `HandVerb@src/game/equip.h`, `hand_verb@src/game/equip.cpp` (строка стрельбы — стрелять/бросить, свет-колонки — выключатель, прочее — удар); команда руки любого тела — `HandTrigger@src/game/combat.h` с фронтом `held` | **ПРАВДА** (2026-11-30) для ВЫБОРА верба: веток по видам предметов у вызывающих нет. Пси-верба нет — нет и пси-предмета |
 | решение руки/брони хранит ИНДЕКС клетки и умирает вместе с ней: протухшая ячейка забывается в начале каждого сим-тика у любого тела, поэтому подобранное ложится в сумку, а не в руку | `equip_forget_stale@src/game/equip.cpp`, проход `equip_forget_step@src/game/combat.h` (зовётся первым делом сим-тика, до подбора); гейт `picked_up_item_lands_in_the_bag_not_the_hand@tests/suite_shooter.inl` | **ПРАВДА** (2026-11-30). До того ячейка помнила номер опустевшей клетки, `inventory_give` клал находку в первую свободную — ту самую, — и решение воскресало: стенд владельца «при подборе сразу одевается». Обратная полярность: без забывания гейт красный (3 проверки) |
-| дверь каждого верба — одна для любого тела | стрелять — `ranged_step@src/game/combat.h`; выключатель — `hand_switch_step@src/game/combat.h` (бит руки `Equipped::off`, излучатель спрашивает `hand_lit@src/game/equip.h`) | **РАСХОЖДЕНИЕ**: бросок `player_throw_step@src/game/combat.h` и удар `player_melee_step@src/game/combat.h` берут булевы аргументы из приложения и судят только носителя камеры — их перевод на `HandTrigger` есть шаг Ш3/Ш6 плана шутера |
+| дверь каждого верба — одна для любого тела | стрелять — `ranged_step@src/game/combat.h` (выбор оружия — `equipped_ranged@src/game/ranged_pick.h`, метаемого — `equipped_throwable@src/game/ranged_pick.h`); выключатель — `hand_switch_step@src/game/combat.h` (бит руки `Equipped::off`, излучатель спрашивает `hand_lit@src/game/equip.h`) | **РАСХОЖДЕНИЕ**: бросок `player_throw_step@src/game/combat.h` и удар `player_melee_step@src/game/combat.h` берут булевы аргументы из приложения и судят только носителя камеры — их перевод на `HandTrigger` есть шаг Ш3/Ш6 плана шутера |
 
 ## VI.1 — КРАФТ ИЗ 8 БАЗОВЫХ БИТ
 
@@ -516,9 +517,9 @@ source.» Правка сгенерированного `.cpp`-файла выг
 
 | что | адрес | статус |
 |---|---|---|
-| генераторов 15 | `tools/gen_item_table.py`, `tools/gen_mob_table.py`, `tools/gen_craft_table.py` и далее | **ПРАВДА** |
+| генераторов **16** | `tools/gen_item_table.py`, `tools/gen_mob_table.py`, `tools/gen_craft_table.py`, `tools/gen_loadout_table.py` (`data/loadouts.csv` → `kLoadoutTable@src/game/loadout_table.h`, читатели — `loadout_pick@src/game/loot_roll.h`, `loot_query_of@src/game/loot_roll.h`, `loot_roll@src/game/loot_roll.h`) и далее | **ПРАВДА** |
 | обратный отказ (CSV правили, генератор не звали) компилятору НЕ ВИДЕН — его ловит прибор | `check_tables_fresh@tools/check_tables_fresh.cmake` (ctest `tables_fresh`) сверяет число строк CSV с объявленным в сгенерированном заголовке | **ПРАВДА** |
-| столбец CSV без читателя ловит храповик В ОБЕ СТОРОНЫ | `check_csv_columns@tools/check_csv_columns.cmake` (ctest `csv_columns`), пин ТОЧНЫЙ: `covered=2/18 columns=62 live=38 gen=5 writeonly=7 dead=12` | **ПРАВДА** (2026-09-30) |
+| столбец CSV без читателя ловит храповик В ОБЕ СТОРОНЫ | `check_csv_columns@tools/check_csv_columns.cmake` (ctest `csv_columns`), пин ТОЧНЫЙ: `covered=5/17 columns=102 live=73 gen=11 writeonly=7 dead=11` | **ПРАВДА** (актуализировано до `799597b5`; исходный срез 2026-09-30: `covered=2/18 columns=62 live=38 gen=5 writeonly=7 dead=12`) |
 | ВЕРНАЯ СУММА при семи неверных слагаемых | спека обещала «14 мёртвых столбцов» — сумма сошлась, семь слагаемых были неверны. **Новый класс лжи прозы, опаснее завышения**, и форма лечения: «объявлено строкой + измерено В ОБЕ СТОРОНЫ» | **ПРАВДА**, урок записан |
 
 ---
@@ -729,7 +730,7 @@ grep -rn 'supply_prop_at' src/ | grep -v room_supply  → 3   (prop_system.cpp �
 | отказ при переполнении ГРОМКИЙ, не молчаливый | `room_declare@src/game/room.cpp` отказывает на 65534 и считает отказы в `refused@src/game/room.h` | **ПРАВДА** |
 | двойное объявление клетки считается вслух, гейт 0 | `overlapCells@src/game/room.h` | **ПРАВДА** |
 | плоский индекс «клетка → комната», 4 МиБ, ОДНА дверь в каждую сторону | `roomAt@src/game/room.h`: писатель один (`room_declare@src/game/room.cpp`), читатель один (`room_at@src/game/room.h`) | **ПРАВДА** — «единственный шов» выдержан буквально |
-| комнаты объявляет МОДУЛЬ, общий код только диспатчит | `kRoomDeclarers@src/game/floor_gen.cpp` — таблица на 7 видов этажа, записи указывают в `khrushi_rooms@src/game/floors/khrushi/khrushi.h`, `padic_rooms@src/game/floors/padic/padic.h`, `blame_rooms@src/game/floors/blame/blame.h`; длина прибита `static_assert` | **ПРАВДА** (CANON S10/S11: ни одной ветки по виду этажа в общем коде) |
+| комнаты объявляет МОДУЛЬ, общий код только диспатчит | `kRoomDeclarers@src/game/floor_gen.cpp` — таблица на **3** вида этажа (`Padic`, `Blame`, `Khrushi`), записи указывают в `khrushi_rooms@src/game/floors/khrushi/khrushi.h`, `padic_rooms@src/game/floors/padic/padic.h`, `blame_rooms@src/game/floors/blame/blame.h`; порядок и длина прибиты `GIGA_TABLE_BY_ENUM@src/core/table_guard.h` | **ПРАВДА** (CANON S10/S11: ни одной ветки по виду этажа в общем коде) |
 | решётка бинов заворачивается МАСКОЙ, и степень двойки теперь держит компилятор | `GIGA_PO2(giga::game::kRoomBinDim)` в блоке контура `src/game/room.h` (поставлен 2026-10-01) | **ПРАВДА** |
 | ёмкость: 4096 бинов, потолки 304 КиБ — числа сходятся с прозой | замер исполнением: `kRoomBinDim` = 16, `kRoomBinCount` = 4096 | **ПРАВДА** |
 
@@ -737,10 +738,10 @@ grep -rn 'supply_prop_at' src/ | grep -v room_supply  → 3   (prop_system.cpp �
 
 | что | мера | наряд |
 |---|---|---|
-| `sizeof(Room)` = **132**, `sizeof(RoomBox)` = 6 — гвоздя НЕТ ни у одного | `grep -rn 'sizeof(Room)\|sizeof(RoomBox)' src/ tests/` → **0**. Замер исполнением | закрыт: оба прибиты `GIGA_ROW_BYTES@src/game/room.h`; Room **136** с 2026-11-07 (глагол `craft`, K 19→20 — гвоздь рост поймал) |
+| `sizeof(Room)` = **132**, `sizeof(RoomBox)` = 6 — гвоздя НЕТ ни у одного | `grep -rn 'sizeof(Room)\|sizeof(RoomBox)' src/ tests/` → **0**. Замер исполнением | закрыт: прибиты `GIGA_ROW_BYTES@src/core/row_law.h` в `src/game/room.h`; после SoA-раскладки `FloorRooms@src/game/room.h` хранит `RoomFeature@src/game/room.h` (**16 Б**) и `RoomRecord@src/game/room.h` (**8 Б**), а `Room@src/game/room.h` (**136 Б**, K 19→20) остался композитным фасадом |
 | комментарий у `kRoomBinDim` говорил `// 32` при фактическом 16 | замер исполнением 2026-10-01; **ИСПРАВЛЕНО** в тот же час | закрыт |
 | `GoalsScratch` — тип, которого нет | `grep -rn GoalsScratch src/ tests/ tools/` → **1**, и это сам комментарий `src/game/room.h` | нет |
-| владельца комнаты не назначает НИКТО | все три модуля передают `/*owner=*/0`; непустое значение только в `tests/suite_rooms_object.inl` | признано вслух в `src/app/main.cpp` («шов спит до agent-goals») |
+| владельца комнаты не назначает НИКТО | изначально все модули передавали `0` | **ЧАСТИЧНО ЗАКРЫТО**: `floor_room_owner@src/game/floor_gen.h` назначает владельцев в `src/game/floors/padic/padic_gen.cpp` и `src/game/floors/khrushi/khrushi_gen.cpp`; `src/game/floors/blame/blame_gen.cpp` по-прежнему передаёт `0` |
 
 ## VIII.2 — РЕШЕНИЕ АГЕНТА: 13 ИНТЕНТОВ, ОДИН ПУТЬ ДВИЖЕНИЯ
 
@@ -857,20 +858,21 @@ CANON S25.6) и вражда. Слух переехал в восприятие 
 писателя**: `minuteOfDay`, `cornered`, `orderedCombat`, `inShelter`, `isTraveler`,
 `factionAssaultTarget`, `fire`, `fog`, `targetPenalty`.
 
-### ⚠ ДВА O(n²) В ТИКЕ
+### ⚠ O(n²) В ТИКЕ
 
-CANON S9: «глобальных все-со-всеми не существует». Найдено два:
+CANON S9: «глобальных все-со-всеми не существует». Найдено:
 
 | где | мера | защита |
 |---|---|---|
-| скан медика | внутренний вид по ВСЕМУ реестру на каждого медика, **каждый тик**, без стаггера; отбор радиусом ПОСЛЕ прохода | нет. Шапка обещает «the scan is over that window, not the pool» — **ВРЁТ**, окна в коде нет |
+| ~~скан медика~~ | ~~внутренний вид по ВСЕМУ реестру на каждого медика, каждый тик~~ | **СНЕСЁН 2026-11-08** вместе со снесённым модулем ролей (role.h) |
 | охота | `nearest_prey@src/game/hunt.h` — полный проход по телам на каждого охотящегося моба | два гейта: стаггер периода бродяжничества × лицензия охоты ⇒ константа ~1/256 |
+| восприятие зрения | `perceive_step@src/game/perceive.h` — попарный проход тел для луча зрения | стаггер `kPerceivePeriod@src/game/perceive.h` = **8** (и принудительно для новичка на `kWitnessSightM@src/game/perceive.h`) |
 
 ## VIII.3 — ПРЕДЛОЖЕНИЕ КОМНАТЫ: ТРИ СЛАГАЕМЫХ ИЗ ШЕСТИ, В ОДНОМ ВЕКТОРЕ
 
 | слагаемое канона S12.4 | в коде | статус |
 |---|---|---|
-| ОБЪЯВЛЕНО | `declared` в `Room@src/game/room.h` (i16 × 19), пишут все три модуля | **ПРАВДА** |
+| ОБЪЯВЛЕНО | SoA-колонка `declaredArchetypes` в `FloorRooms@src/game/room.h` (`i16 × 20` через `kVerbCount@src/game/verb_table.h`, фасад `Room::declared`), пишут все три модуля | **ПРАВДА** |
 | ОСНАЩЕНИЕ | `supply_add_prop@src/game/room_supply.h` → `supply`, 3 прод-вызывающих в `src/game/prop_system.cpp` | **ПРАВДА** |
 | ЗАПАС | `supply_add_item@src/game/room_supply.h` → тот же `supply`, 3 прод-вызывающих (`src/game/loot.cpp` ×2, `src/game/container.cpp`) | **ПРАВДА** |
 | СРЕДА / ФОРМА / НАРОД | — | **в коде НЕТ** |
@@ -986,13 +988,8 @@ S12.3». **Решение владельца 2026-10-01: склейка есть
 | Residential floor 0 (плотный жилой) | 14742 | **430.6 МиБ** (таблица 414.5 + поля 12.0 + разбивка 4.0) | 130.01 МиБ | — |
 | Khrushi floor 6 (ДЕМО-этаж) | 5700 | **98.0 МиБ** | 130.01 МиБ | **52 мс** |
 
-То есть на демо-этаже снос есть чистый выигрыш (−130 МиБ решётки при 98 МиБ
-зон), а на плотном жилом нав ходьбы ДОРОЖЕ снесённого в 3.3 раза. Общий выигрыш
-реален в обоих случаях, потому что обе структуры были резидентны ОДНОВРЕМЕННО:
-floor 0 стоил 560 МиБ и стал стоить 430, floor 6 — 228 и стал 98, транзиентный
-пик свапа упал на 260 МиБ, а бейк с ~3.7 с (coarse 1.9 + fine 1.8, замер) до
-**52 мс** — в 71 раз. Квадратичная таблица зон теперь ДОМИНАНТА памяти нава, у
-неё бюджет-потолок 512 МиБ (`tests/suite_budgets.inl`), и это названный долг.
+То есть на демо-этаже снос стал чистым выигрышем (−130 МиБ решётки при 98 МиБ
+зон), а на плотном жилом исходная квадратичная таблица зон 2026-10-12 была дороже снесённой в 3.3 раза (floor 0: 560 → 430 МиБ; floor 6: 228 → 98 МиБ; бейк с ~3.7 с до **52 мс**). **ЗАКРЫТО НА `799597b5`:** `ZoneDist@src/game/zone_nav.h` переведена на двухуровневую секторную таблицу (`intraDist` + `sectorDist`) с потолком `<= 2.0 MiB` и суммарным бюджетом всего `ZoneNav` `<= 48.0 MiB` (вместо 512 МиБ) в `tests/suite_budgets.inl`. **НОВОЕ РАСХОЖДЕНИЕ (с `problems.md` §89.4):** в `ZoneFlow@src/game/zone_nav.h` по-прежнему зашит отвергнутый §89.4 кап `src/game/zone_nav.h:317 «inline constexpr std::uint32_t kZoneFlowMaxPlanes = 16u;»` + `std::lower_bound` overflow при степени > 16 (и проверка `zn.flow.planes <= kZoneFlowMaxPlanes` в `tests/suite_budgets.inl`).
 
 **ЧТО СКАЗАЛ КОНТРОЛЬНЫЙ ПРОГОН** (30000 кадров, этаж 6, 752 замера, сразу
 после сноса): прогулка 13.16 прибытий на 100 замеров, дело 0.80, наряд 0.53 —
@@ -1078,17 +1075,15 @@ BFS проходим, и кратчайший путь к якорю решёт�
 
 | что | адрес | статус |
 |---|---|---|
-| общий словарь глаголов, 19 строк из CSV | `kVerbCount@src/game/verb_table.h`, источник `data/verbs.csv` | **ПРАВДА** |
-| его УЖЕ делят три стола: комната, проп, предмет | `declared`/`supply` в `Room@src/game/room.h`; `kPropVerbs@src/game/prop_table.h`; `kItemVerbs@src/game/item_table.h` | **ПРАВДА** |
+| общий словарь глаголов, **20** строк из CSV | `kVerbCount@src/game/verb_table.h`, источник `data/verbs.csv` | **ПРАВДА** |
+| его УЖЕ делят три стола: комната, проп, предмет | `declaredArchetypes`/`supplies` в `FloorRooms@src/game/room.h` (фасад `Room@src/game/room.h`); `kPropVerbs@src/game/prop_table.h`; `kItemVerbs@src/game/item_table.h` | **ПРАВДА** |
 | плюс четвёртый потребитель — деяние | `deed_publish@src/game/deed.h` несёт `VerbId` | **ПРАВДА** |
 | цена ОПЫТА деяния — тоже строка таблицы, и деяние везёт её в себе | `kVerbXp@src/game/verb_table.h` — цена по умолчанию в `deed_publish@src/game/deed.h`; читатель `deed_xp_step@src/game/xp.h` | **ПРАВДА** (2026-11-30, verbs-xp О1–О2) |
 | цена деяния — СТРОКА ТАБЛИЦЫ, не число в коде | `kVerbRelDelta@src/game/verb_table.h`, `kVerbRepDelta@src/game/verb_table.h`, `kVerbTurfMultE3@src/game/verb_table.h`, `kVerbVictimMultE3@src/game/verb_table.h`, `kVerbHearM@src/game/verb_table.h` | **ПРАВДА** (CANON S19.2) |
 | цена убийства ВЫВЕДЕНА из прежней константы, а не переписана | `static_assert` в `src/game/witness.cpp` пинит `kVerbRelDelta[kVerbKill]` к `kKillRelationDelta` | **ПРАВДА** — образец S19.3 |
 | уместность комнаты ЗАНУЛЯЕТ цену, и таксономия не вторая | `witness_step@src/game/witness.h` читает те же `declared`/`supply`, которыми живёт предложение | **ПРАВДА** — одна система |
 
-**РАСХОЖДЕНИЕ:** из девяти столбцов `data/verbs.csv` живы **пять**, и все пять
-читает ОДНА функция — `witness_step@src/game/witness.h`. Мертвы `patience_e3`
-(ось срочности S13.5), `id`, `name` (19 строк для игрока, ни одной отрисовки).
+**РАСХОЖДЕНИЕ ЗАКРЫТО НА `799597b5`:** в `data/verbs.csv` **20** глаголов (`kVerbCount = 20`) и **12** рабочих столбцов (плюс `note`), и **все 12 из 12 живы в `src/`**: пять колонок цены свидетеля читает `witness_step@src/game/witness.h`, `kVerbPatienceE3@src/game/verb_table.h` — `src/game/needs.h`, `kVerbNeedMask@src/game/verb_table.h` / `kVerbDemandWeightE3@src/game/verb_table.h` / `kVerbDemandFloorE3@src/game/verb_table.h` — `src/game/place.h` и `src/game/place.cpp`, `kVerbXp@src/game/verb_table.h` — `deed_publish@src/game/deed.h` / `src/game/rpg.cpp`, `kVerbIds@src/game/verb_table.h` — `src/app/main.cpp`, `kVerbNames@src/game/verb_table.h` — `src/game/chronicle.cpp` и `src/app/main.cpp`.
 
 ## IX.1 — ЧЕТЫРЕ СТУПЕНИ СВИДЕТЕЛЬСТВА ПОСТРОЕНЫ
 
@@ -1130,7 +1125,7 @@ BFS проходим, и кратчайший путь к якорю решёт�
 | **летопись** | **окно рода** (такт × разрядность цены, S15) | **ДА, цепь на комнату** | **ДА**, `run.sav` v27 | `Chronicle@src/game/chronicle.h` |
 | шина событий | **один кадр** (`clear` раз в тик) | **нет** — место пакуется только у деяния и разбирается тем же тиком | **нет** | `EventBus@src/game/event_bus.h` |
 | поле шума | **переживает тик**, 0.4–4 с | нет — место есть (мировые метры), индекса нет, любой запрос линеен по 64 слотам | **нет** (`grep -ci noise src/game/save.h` → 0) | `NoiseField@src/game/noise.h` |
-| репутация комнаты | **живёт этаж**, выцветает | **ДА, по комнате** | **ДА**, секция floor-файла v5 | `rep` в `Room@src/game/room.h`, провод `roomReps@src/game/save.h` |
+| репутация комнаты | **живёт этаж**, выцветает | **ДА, по комнате** | **ДА**, секция floor-файла v8 (`RoomDelta@src/game/save.h`, 6 Б) | `rep` в `RoomRecord@src/game/room.h`, провод `roomDeltas@src/game/save.h` |
 | память агента | TTL секунд | **ДА, по клетке** — и форма правильная: место + вид + сила + время | **нет** | `MemoryKind@src/game/ai.h`, `MemoryTrace@src/game/ai.h` |
 
 ### ⚠ ТРИ ПРАВДЫ ОБ ОДНОМ ПРОШЛОМ ПИШУТСЯ В ОДНОМ ШАГЕ
@@ -1153,11 +1148,7 @@ BFS проходим, и кратчайший путь к якорю решёт�
 (Заголовок читался «ЕДИНСТВЕННАЯ» и с 2026-11-08 это неправда: персистентной
 памяти места стало две — летопись и эта колонка. Сирота из них одна.)
 
-`rep` в `Room@src/game/room.h` — **7 вхождений во всём `src/`**: шесть в
-`src/game/witness.cpp` (запись деянием + выцветание), одно в
-`src/game/save.cpp` (восстановление). **Потребителей ноль.** Петля «пишу →
-выцветаю → сохраняю → восстанавливаю → пишу» замкнута сама на себя: `rep` не
-влияет ни на выбор комнаты, ни на цену деяния, ни на HUD.
+`rep` в `RoomRecord@src/game/room.h` (колонка `records` в `FloorRooms@src/game/room.h`) — по-прежнему без потребителя решения: петля «пишу (`src/game/witness.cpp`) → выцветаю → сохраняю/восстанавливаю (`RoomDelta@src/game/save.h` / `src/game/save.cpp`) → пишу» замкнута сама на себя: `rep` не влияет ни на выбор комнаты, ни на цену деяния, ни на HUD.
 
 И она СКАЛЯР НАСТРОЕНИЯ, а не факт: глагол применён и выброшен, актор не
 доживает до записи, жертвы нет, времени нет. «Здесь убивали» и «здесь десять
@@ -1186,13 +1177,13 @@ BFS и проза про «посещённый этаж» как существ
 время), но ни один из восьми видов не значит «я тут был», живых видов два, и в
 сейв она не едет.
 
-### ⚠ ШИНА: 6 ТИПОВ ИЗ 9 НЕ ЧИТАЕТ НИКТО
+### ⚠ ШИНА: 5 ТИПОВ ИЗ 9 НЕ ЧИТАЕТ НИКТО
 
 | тип | писателей | читателей |
 |---|---|---|
 | `NpcDied` | 1 | 1 |
-| `Deed` | 7 | 1 |
-| `PropDetached` | 1 | только счётчик |
+| `Deed` | 7 | **2** (`witness_step@src/game/witness.h` + `deed_xp_step@src/game/xp.h`) |
+| `PropDetached` | 1 | счётчик (`cycle_count` в `src/app/main.cpp`) |
 | `ItemTransferred` | **4** | **0** |
 | `RelationChanged` | **1** | **0** |
 | `None`, `NpcSpawned`, `NpcMigrated`, `FloorEntered` | **0** | **0** |
@@ -1201,9 +1192,8 @@ BFS и проза про «посещённый этаж» как существ
 шапке лекарством от «события без читателя», сам в `src/` не читается.
 Отсутствие производителей у четырёх типов шапка признаёт честно.
 
-**`sizeof(Event)` не прибит** (`grep -rn 'sizeof(Event)' src/ tests/` → 0), при
-том что у соседнего `Noise@src/game/noise.h` раскладка прибита тремя
-утверждениями. Кандидат на `GIGA_ROW_BYTES`.
+**`sizeof(Event)` ПРИБИТ (контур `row_law`):**
+`src/game/event_bus.h:282 «GIGA_ROW_BYTES(giga::game::Event, 24);»`.
 
 ## IX.3 — ЗАДАНИЯ: СИСТЕМА СНЕСЕНА ЦЕЛИКОМ 2026-11-08 (решение владельца)
 
@@ -1244,7 +1234,7 @@ contract.h/.cpp, каталог quests.csv и сьют suite_quest.inl — **319
 
 | нужно | есть | зазор |
 |---|---|---|
-| **ПРЕДИКАТ** — общий словарь | **ЕСТЬ и единственный**: 19 глаголов, три стола + деяние | 5 столбцов из 9 живы; `patience_e3` мёртв |
+| **ПРЕДИКАТ** — общий словарь | **ЕСТЬ и единственный**: **20** глаголов (`kVerbCount@src/game/verb_table.h`), три стола + деяние | **12 из 12** рабочих столбцов живы (плюс `note`) |
 | **МЕСТО** — один тип | **ТРИ несовместимых кодировки**: макро-клетка u8×3 в деянии, мировые float-метры в шуме, индекс комнаты в репутации | нет одного типа «место» и **ни одного индекса по месту** |
 | **ЦЕЛЬ / АКТОР** — один тип | **ДВА пространства имён в одном событии** (`entt`-хэндл и `NpcId`); `actor` в шуме их уже СМЕШИВАЕТ по ошибке — топот публикует `NpcId`, а сравнивается оно с хэндлами | нет одного типа «кто». Следствие: моб, чей хэндл совпал с чьей-то строкой пула, глух к топоту этого тела |
 | **ФАКТ** — запись о прошлом | такой сущности нет. Четыре носителя (IX.2), ни один не отвечает «что здесь произошло» | **это и есть расхождение №2** |
@@ -1336,8 +1326,8 @@ contract.h/.cpp, каталог quests.csv и сьют suite_quest.inl — **319
 | деструктор, которому есть что делать (пул с переработкой потёк бы) | `GIGA_ROW@src/core/row_law.h` (`is_trivially_destructible`) | НЕ СОБИРАЕТСЯ | там же |
 | пришитое служебное поле к строке, чей размер НАЗВАН | `GIGA_ROW_BYTES@src/core/row_law.h` — ловушка на костыль через `sizeof` | НЕ СОБИРАЕТСЯ | там же |
 | кап не степень двойки | `GIGA_PO2@src/core/po2.h` | НЕ СОБИРАЕТСЯ | см. I.3 |
-| полнота контура (новый тип можно завести, НЕ ПОЗВАВ макрос) | `check_row_law@tools/check_row_law.cmake` (ctest `row_law`) | `structs=26 contours=26` | `cmake -P tools/check_row_law.cmake` |
-| ПОРЯДОК строк таблицы, индексируемой энумом | `GIGA_TABLE_BY_ENUM@src/core/table_guard.h` — утверждает И население, И порядок; строка обязана нести свой энум КОЛОНКОЙ | 7 таблиц под законом, НЕ СОБИРАЕТСЯ при перестановке | `grep -rn GIGA_TABLE_BY_ENUM src/` |
+| полнота контура (новый тип можно завести, НЕ ПОЗВАВ макрос) | `check_row_law@tools/check_row_law.cmake` (ctest `row_law`) | `structs=35 contours=35` | `cmake -P tools/check_row_law.cmake` |
+| ПОРЯДОК строк таблицы, индексируемой энумом | `GIGA_TABLE_BY_ENUM@src/core/table_guard.h` — утверждает И население, И порядок; строка обязана нести свой энум КОЛОНКОЙ | **16** таблиц под законом (`src/game/floor_gen.cpp` ×10, `src/game/combat.h`, `src/game/geom_writer.h`, `src/game/guide.h`, `src/game/sight_probe.h`, `src/game/steer_probe.h`, `src/app/main.cpp`), НЕ СОБИРАЕТСЯ при перестановке | `grep -rn GIGA_TABLE_BY_ENUM src/` |
 | исключения и RTTI | флаги `-fno-exceptions -fno-rtti` + Rule 1/2 в `check_source_rules@tools/check_source_rules.cmake` — ТЕКСТОВЫЙ гейт, потому что MSVC компилит `/EHsc` и `throw` не поймал бы | **0** | ctest `source_rules` |
 | GLM / Eigen | Rule 3 там же | **0** | там же |
 | платформа в `giga_core` и в `giga_game` | Rules 4/5 там же | **0** | там же |
@@ -1364,7 +1354,7 @@ contract.h/.cpp, каталог quests.csv и сьют suite_quest.inl — **319
 | новая `struct` в заголовке-строке без контура | FAIL, «СТРОКА МИРА БЕЗ КОНТУРА — struct …» |
 | контур на снесённую структуру (сирота) | FAIL, «КОНТУР БЕЗ СТРОКИ — …» |
 | заголовок-строка исчез из дерева | FAIL **двумя** отказами: «НЕ НАЙДЕН» и сторож «прибор нашёл всего 6 структур» |
-| дерево без правок | PASS `structs=25 contours=25` — **положительный контроль** |
+| дерево без правок | на 2026-10-01: PASS `structs=25 contours=25` — **положительный контроль**; на `799597b5`: `structs=35 contours=35` |
 
 ## XIII.1 — ЧТО ЗАПРЕТОМ НЕ ЗАКРЫТО, И ЭТО НАЗВАНО
 
@@ -1394,10 +1384,11 @@ contract.h/.cpp, каталог quests.csv и сьют suite_quest.inl — **319
 | прибор | что судит | где живёт | чем краснеет |
 |---|---|---|---|
 | `source_rules` | 9 правил + 2 сторожа: `throw`/`catch`/`try`, RTTI, GLM/Eigen, платформа в ядре и в игре, BOM, свежесть генерированных таблиц, воскрешение решёточных комнат, НЕПОЛНАЯ тороидальная тройка, литералы сетки в шейдерах | `tools/check_source_rules.cmake` | `GIGA_SOURCE_RULES=PASS files_scanned=334`; побег — `giga-check: allow` в строке, грепабельно нарочно |
-| `wired` | «система есть, и её никто не зовёт» | `tools/check_wired.cmake` | `GIGA_WIRED=PASS entry_points=NN`; перестал считать вызов под `getenv` связностью |
+| `wired` | «система есть, и её никто не зовёт» | `tools/check_wired.cmake` | `GIGA_WIRED=PASS entry_points=48 deferred=3 stale_rows=0`; перестал считать вызов под `getenv` связностью |
 | `tables_fresh` | коммит-таблица против генератора | `tools/check_tables_fresh.cmake` | `GIGA_TABLES_FRESH=PASS …` |
-| `csv_columns` | столбец CSV без читателя, храповик В ОБЕ СТОРОНЫ | `tools/check_csv_columns.cmake` | пин ТОЧНЫЙ, потому что население не растёт от кода |
-| `row_law` | ПОЛНОТУ контура строки мира (единственную дыру компиляторной стены) | `tools/check_row_law.cmake` | `GIGA_ROW_LAW=PASS structs=25 contours=25` |
+| `csv_columns` | столбец CSV без читателя, храповик В ОБЕ СТОРОНЫ | `tools/check_csv_columns.cmake` | пин ТОЧНЫЙ: `covered=5/17 columns=102 live=73 gen=11 writeonly=7 dead=11` |
+| `row_law` | ПОЛНОТУ контура строки мира (единственную дыру компиляторной стены) | `tools/check_row_law.cmake` | `GIGA_ROW_LAW=PASS structs=35 contours=35` |
+| `ladder` | СТЕНА каталогов, ступени `src/game`, включения вверх, циклы и чтение матрицы фракций снизу (S33) | `tools/check_ladder.cmake` | `GIGA_LADDER=PASS files=314 modules=110 wall=0 up=9 cycle=30 faction=14` |
 | `doc_refs` | форму адреса в этом файле, на семи объективных отказах | `tools/check_doc_refs.cmake` | `GIGA_DOC_REFS=PASS form1=N form2=N plain=N` |
 | `docs_sync` | **правит** съехавшие номера по отпечаткам; что не правит — называет вслух | `tools/check_doc_refs.cmake` с `-DGIGA_DOC_SYNC=ON` | `cmake --build build --target docs_sync` |
 | `GIGA_ROW` / `GIGA_PO2` / `GIGA_TABLE_BY_ENUM` | ЗАКОН формы типа, закон капа и закон порядка строк | `src/core/row_law.h`, `src/core/po2.h`, `src/core/table_guard.h` | **СУДИТ КОМПИЛЯТОР — прогона нет вовсе**, и одинаково на обеих платформах |
@@ -1452,30 +1443,31 @@ contract.h/.cpp, каталог quests.csv и сьют suite_quest.inl — **319
 |---|---|---|---|
 | **0** | ~~**ПОЛЯ ПОТОКА ВЕДУТ ПО ВОЗДУХУ — НИ ОДИН ХОДОК НЕ ДОХОДИТ**~~ **ЗАКРЫТО 2026-10-12 СНОСОМ ПРЕДМЕТА** (§88/F.2 шаг 3): полей потока решётки в дереве нет, реализация бейка удалена целиком, все три прохода ходьбы идут по зонам, прогулка доходит (0.00 → 15.52 прибытий на 100 замеров). Остаток долга — НЕ здесь: прибытия НАРЯДА не выросли (1.04 при полосе 0.49-1.21 до правки), и круг причин сужен замером до трёх (колебание у границы зоны, ~~арбитраж токена~~ **второе подозрение потеряло свой предмет 2026-11-09: токена нет, писатель один — `guide_step@src/game/guide.h`, VIII.2. Замер сноса говорит только «население ведомых не сдвинулось» (CANON S25.6); прибытия наряда после снятия токена НЕ ПЕРЕМЕРЕНЫ, то есть подозрение не подтверждено и не опровергнуто**, каденс 125 пере-решений в секунду на теле, проходящем 1.35 м). Историческая формулировка ниже сохранена, потому что ею объяснялись ТРИ захода. Было: **ПОЛЯ ПОТОКА ВЕДУТ ПО ВОЗДУХУ.** Причину [ai.md](ai.md) называл прозой («would steer bodies into walls»), числа не было; замер 2026-10-01 дал его: из ~800 тыс. ответов `route_step@src/world/nav.h` **80% — «шаг вверх»**, потому что `bake_fine` flood'ит по оракулу «тело ВЛЕЗАЕТ» (`ClearanceField@src/world/clearance.h`), у которого нет понятия ОПОРЫ. Прибытий у хода по делам — **0 за 108 с сима** при 230 идущих телах на тик; у патруля то же свойство с 2026-08, и его прибытие никто не мерил. Блокирует пользу звена №1 целиком | VIII.0, VIII.5 | **§88 в problems.md; первый пункт эстафеты** |
 | **1** | ~~**АГЕНТ И КОМНАТА НЕ ВСТРЕЧАЮТСЯ НИ В ОДНОМ ВЫРАЖЕНИИ**~~ **ЗВЕНО ЗАМКНУТО 2026-10-01** (ВЕДЁТ — да, ДОВОДИТ — нет, см. строку 0). Три части с адресом: вектор ХОЧУ `demand_from_needs@src/game/place.h`, одна дверь `place_pick@src/game/place.h`, произведение `place_interest@src/game/place.h`; и ХОД `place_errand_step@src/game/place.h` — без него это был бы второй мёртвый решатель, как снесённый `goals.*`. Размерность проверена примером канона S13.3 на живых данных (47−8=39 против 17−1=16), отсечка бинами — оракулом «тождественно перебору», все шесть мутаций прогнаны. **Из каскада ЗАКРЫТО четыре следствия** (запрос «место, где можно Х»; `maxOffer`, `bins`, `binCeil` получили читателей), **одно переформулировано** (движение по делам больше не зависит от интента), **две частично** (12 из 19 глаголов названы). ~~**ОСТАЛОСЬ ОТКРЫТЫМ, и это следующее звено:** деяния по прибытии нет — агент дошёл до кухни и не ест, поэтому петля S12.5 не замкнута~~ **ЗАКРЫТО 2026-11-08 (CANON S24):** деяние вешается не на прибытие, а на СОСТОЯНИЕ «стою там, где предлагают» — замер показал, что прибытие обслуживало бы 4 тела из 379, а стоящих в комнатах кормит 136–143 одновременно; расходуемое при этом расходуется (`serve_busy@src/game/serve.h` изымает предмет из ящика, запас комнаты падает), то есть петля S12.5 замкнута. `patience_e3` получил читателя 2026-11-08 (`verb_pressure@src/game/needs.h`). Остаётся: мобы (инкремент D). Плюс: **одна строка каскада оказалась ЛОЖЬЮ КАРТЫ** — «запас не расходуется, 0 вызовов» неверно, хуки живы с `08ea2aad` 2026-08-28 | VIII.0 | звено закрыто ЦЕЛИКОМ: деяние на месте построено (S24) |
-| 2 | **ФАКТА НЕТ, а носителей прошлого ЧЕТЫРЕ**, и ни один не отвечает «что здесь произошло»: кольцо (кадр, без места), шум (секунды, место без индекса), репутация комнаты (этаж, место, в сейв — но СКАЛЯР и **колонка-сирота**, 7 вхождений, потребителей 0), память агента (правильная форма, пер-агент, не в сейв). Три правды об одном прошлом пишутся в ОДНОМ шаге и не знают друг о друге. `Event::tick` пишется всеми, читается НИКЕМ | IX.2, IX.4 | **нет, эпик не заведён** |
+| 2 | ~~**ФАКТА НЕТ, а носителей прошлого ЧЕТЫРЕ** ... `Event::tick` пишется всеми, читается НИКЕМ~~ **ЗАКРЫТО 2026-11-08 (CANON S21, см. IX.2):** факт перенесён в `Chronicle@src/game/chronicle.h`, читатель `Event::tick` — `witness_step@src/game/witness.cpp`. Открытым остаётся только `rep` в `RoomRecord@src/game/room.h` — персистентная колонка-сирота без потребителя решения | IX.2, IX.4 | закрыто для факта; `rep` ждёт решения |
 | 3 | ~~манекены: позиция обязана приходить из слота, а не из слепого хеш-посева~~ **ЗАКРЫТО 2026-11-12** единой системой доселения (CANON S26); остаток — мобы на том же предикате и авторская точка модуля | VII | S26.5 |
-| 4 | задания существуют ТОЛЬКО для игрока — `contract_step`/`quest_step` под гейтом `reg.valid(player)`, ни в одном слоте профайлера | IX.3 | нет — CANON S7 требует обратного |
-| 5 | проверка цели — не предикат, а switch, **продублированный построчно в двух файлах** (5 условий × 2); единого `objective_met` нет | IX.3 | нет |
+| 4 | ~~задания существуют ТОЛЬКО для игрока — `contract_step`/`quest_step` под гейтом `reg.valid(player)`, ни в одном слоте профайлера~~ **СНЕСЕНО 2026-11-08** вместе с системой заданий (см. IX.3) | IX.3 | закрыто сносом |
+| 5 | ~~проверка цели — не предикат, а switch, **продублированный построчно в двух файлах** (5 условий × 2); единого `objective_met` нет~~ **СНЕСЕНО 2026-11-08** (см. IX.3) | IX.3 | закрыто сносом |
 | 6 | ~~`raster` — агрегат, не пасс~~ **ЗАКРЫТО §85**: разложен, марш 84%. Открытым остаётся ДРУГОЕ: марш стоит на обрыве занятости, мелкие чистки дают по полмиллисекунды, кандидатов надо брать пачкой | IV.2 | есть, эпик «удешевить шаг» |
 | 7 | ~~**ДВЕРЕЙ К ВОПРОСУ «КУДА ШАГНУТЬ» СТАЛО ТРИ**~~ **ЗАКРЫТО 2026-10-12**: дверь одна (`zone_walk_dir@src/game/zone_nav.h`) и ни одного конкурента — см. VIII.5. **Уточнение 2026-11-09:** прод-вызывающих у неё стало ОДИН (`steer_to_zone@src/game/guide.h` внутри прохода ведения) — три копии у дела, наряда и прогулки были ПОБАЙТОВО одинаковы и слиты (CANON S25). Было: **ДВЕРЕЙ СТАЛО ТРИ, И ЭТО ХУЖЕ, ЧЕМ БЫЛО** — названо вслух 2026-10-06. К объявленной `route_step@src/world/nav.h` и к ручной композиции в `src/game/ai.cpp` (4 строки) и `src/game/wander.cpp` (2) добавилась третья: `zone_walk_dir@src/game/zone_nav.h`, по которой с 2026-10-06 ходит ДЕЛО. Третья и есть правильная (два чтения, без решётки, без слепого остатка якоря), и две первых обязаны умереть инкрементом F — но пока живы все три, и выбор между ними для читателя кода стал ещё менее очевиден. Долг НЕ закрыт, он ВЫРОС, и держать это неназванным было бы ровно той ложью карты, за которую тут уже платили | VIII.5 | инкремент F плана [zone-nav](markoaudit/plans/zone-nav.md) |
-| 8 | **два O(n²) в тике**: скан медика по всему реестру каждый тик без стаггера (шапка обещает «window, not the pool» — врёт) и охота с константой ~1/256 | VIII.2 | нет |
+| 8 | **O(n²) в тике**: ~~скан медика~~ **СНЕСЁН 2026-11-08** (role.h); остаются охота (`nearest_prey@src/game/hunt.h`, константа ~1/256) и лучи зрения `perceive_step@src/game/perceive.h` (`kPerceivePeriod@src/game/perceive.h` = 8) | VIII.2 | нет |
 | 9 | статического трения нет как закона: порог съезда не зависит от µ | IV.0 | §64в |
-| 10 | **три слагаемых скорера тождественно мертвы**: `rhythm` = 0 во восьми формулах; `p.armed` без писателя ⇒ Combat стартует с −16 для всей толпы, хотя оружие выдаётся; `factionAssaultTarget` без писателя ⇒ интент не может выиграть argmax никогда. Живых полей контекста 13 из 31 | VIII.2 | нет |
+| 10 | **два слагаемых скорера тождественно мертвы**: `rhythm` = 0 в восьми формулах (суточный ритм отдан модулю, CANON S15.4); `factionAssaultTarget` без писателя ⇒ интент не может выиграть argmax никогда (`p.armed` получил писателя: `src/game/ai.cpp:716 «            p.armed = selfRanged || selfMelee;»`). Живых полей контекста **18 из 27** (после сноса `samosborActive`/`samosborWarning`) | VIII.2 | нет |
 | 11 | **предложение комнаты — 3 слагаемых из 6.** ~~и в ДВУХ векторах: ОСНАЩЕНИЕ и ЗАПАС склеены~~ **ВТОРАЯ ПОЛОВИНА СНЯТА КАК ПЕРЕОЦЕНЁННАЯ 2026-10-01** (решение владельца): склейка есть КАНОН, а не нарушение — S12.4 задаёт предложение одним вектором как сумму шести слагаемых, а S12.3 прямо пишет, что голодный «получает оба, не зная, из чего оно сложилось». Различие «расходуется?» живёт у ПИСАТЕЛЕЙ, и они раздельны (`supply_add_prop@src/game/room_supply.h` против `supply_add_item@src/game/room_supply.h`). Открытым остаётся только счёт: СРЕДА/ФОРМА/НАРОД не построены | VIII.3 | нет |
 | 12 | степень двойки объявлена, но не обналичена: `wrapi@src/core/wrap.h` сворачивает мир через `%` | I.0 | нет (решение владельца — не трогать) |
-| 13 | пятый корневой кап (`kMaxBodies`) живёт в рендере (статья тел `PropPass`, до 2026-11-30 — анонимный namespace `BodyPass`) | I.3 | нет |
-| 14 | **сравнение хэндла с id-сентинелом** на единственной точке вызова оффера; работает СЛУЧАЙНО (обе константы `0xFFFFFFFF`) | IX.3 | нет |
-| 15 | 14 параллельных таблиц, индексируемых энумом, проверена только ДЛИНА. **ЗАКРЫТО НА 7 из 14** 2026-10-01: шесть таблиц конвейера модуля и каталог видов этажа получили колонку ключа и `GIGA_TABLE_BY_ENUM`. Остаток **7**: `kMobLootTable@src/game/loot_table.cpp` (ключ в КОММЕНТАРИИ), `kMaterial@src/render/material_table.h`, `kMatHardness@src/world/material_props.h`, `kMaterialMaps@src/render/material_table.h`, `kPassName` в `src/app/main.cpp`, два в `src/game/container.cpp` | XIII.0, XIV | частично |
+| 13 | пятый корневой кап (`kMaxBodies@src/render/prop_pass.h`) живёт в рендере (динамический набор `PropPass@src/render/prop_pass.h`, прежний проход тел снесён в `52afa10b`) | I.3 | нет |
+| 14 | ~~**сравнение хэндла с id-сентинелом** на единственной точке вызова оффера; работает СЛУЧАЙНО (обе константы `0xFFFFFFFF`)~~ **СНЕСЕНО 2026-11-08** (см. IX.3) | IX.3 | закрыто сносом |
+| 15 | 14 параллельных таблиц, индексируемых энумом, проверена только ДЛИНА. **ЗАКРЫТО НА `GIGA_TABLE_BY_ENUM@src/core/table_guard.h` — уже 16 таблиц под законом** (`src/game/floor_gen.cpp` ×10, `src/game/combat.h`, `src/game/geom_writer.h`, `src/game/guide.h`, `src/game/sight_probe.h`, `src/game/steer_probe.h`, `src/app/main.cpp`). Остаток **7** из исходного счёта: `kMobLootTable@src/game/loot_table.cpp` (ключ в КОММЕНТАРИИ), `kMaterial@src/render/material_table.h`, `kMatHardness@src/world/material_props.h`, `kMaterialMaps@src/render/material_table.h`, `kPassName` в `src/app/main.cpp`, два в `src/game/container.cpp` | XIII.0, XIV | частично |
 | 16 | `kSubDim` не one-line change, а шапка `src/world/types.h` обещает | I.1 | нет |
 | 17 | **мёртвые ссылки прозы, обосновывающие ЖИВОЕ поведение**: `room_recover`, `intent_room_mask`, room_zone.h — ими снят запрет «тикает только носитель камеры»; поведение живо, основание испарилось. Плюс `sizeof(Needs)` = 40 против «36» в трёх комментариях | VIII.4 | нет |
-| 18 | шина: **6 типов из 9 не читает никто**, 4 из 9 никто не пишет; `total_count` — лекарство, которое само не читается | IX.2 | частично названо кодом |
+| 18 | шина: **5 типов из 9 не читает никто** (`Deed` читают двое — `witness_step@src/game/witness.h` и `deed_xp_step@src/game/xp.h`; `sizeof(Event)` прибит `GIGA_ROW_BYTES` в `src/game/event_bus.h`), 4 из 9 никто не пишет; `total_count` — лекарство, которое само не читается | IX.2 | частично названо кодом |
 | 19 | `hunt_step` не существует — на него ссылаются два комментария `src/game/noise.h` | VIII | нет |
-| 20 | ручной перенос полей камеры в `src/game/elevator.cpp` — тот самый рукописный список, трижды терявший поле у соседа | XII | нет |
+| 20 | ~~ручной перенос полей камеры в `src/game/elevator.cpp` — тот самый рукописный список, трижды терявший поле у соседа~~ **ЗАКРЫТО 2026-11-12**: `ride_elevator@src/game/elevator.h` двигает ту же сущность, без переноса полей | XII | закрыто |
 | 21 | 323 роста контейнера / 78 `= -1` / 55 голых `unsigned` / 1 `std::rand` без храповика | XIII.1 | нет |
-| 23 | HUD печатает все 19 квестов вместо активных: 38 лишних `snprintf` за кадр. Фикс — один `&&` | IX.3 | нет |
+| 23 | ~~HUD печатает все 19 квестов вместо активных: 38 лишних `snprintf` за кадр. Фикс — один `&&`~~ **СНЕСЕНО 2026-11-08** (см. IX.3) | IX.3 | закрыто сносом |
 | 24 | нет прибора, отличающего bulk-писателя грида от поклеточного | I.4 | нет |
 | 25 | аллокатор страниц на GPU — единственное лечение входа на этаж | II.1 | есть, ждёт сознательно |
 | 26 | долги изотропии (три живых + камерный фрейм) в этот файл не перенесены | I.2 | навык `dolgi-izotropiya` |
+| **27** | **кап плоскостей `ZoneFlow@src/game/zone_nav.h`**: в коде зашит `src/game/zone_nav.h:317 «inline constexpr std::uint32_t kZoneFlowMaxPlanes = 16u;»` + `std::lower_bound` overflow при степени > 16, отклонённый `problems.md` §89.4 | II.0, VIII.5 | `problems.md` §89.4 |
 
 ### ЧТО ПЕРЕПИСЬ НАШЛА КАК ЗАСЛУГУ — И ЭТО СТОИТ ЗАПИСАТЬ
 
@@ -1483,10 +1475,10 @@ contract.h/.cpp, каталог quests.csv и сьют suite_quest.inl — **319
 другое:
 
 * **Зоны устроены по канону:** бокс честно 3D, комната — композиция, объявляет
-  её МОДУЛЬ через таблицу диспатча на 7 видов, в общем коде ни одной ветки по
+  её МОДУЛЬ через таблицу диспатча на **3** вида (`Padic`, `Blame`, `Khrushi`), в общем коде ни одной ветки по
   виду этажа. Плоский индекс «клетка → комната» имеет ровно одну дверь в каждую
   сторону.
-* **Словарь глаголов — настоящая единая система:** 19 строк CSV, и его уже
+* **Словарь глаголов — настоящая единая система:** **20** строк CSV (все **12** рабочих столбцов живы), и его уже
   делят комната, проп, предмет и деяние. Цена деяния — строка таблицы, а цена
   убийства ВЫВЕДЕНА из прежней константы под `static_assert`, а не переписана.
 * **Четыре ступени свидетельства построены целиком**, включая зрение
@@ -1557,40 +1549,21 @@ grep -rn 'use_item\|consume\|eat_item' src/game/ | grep -v '//'
 стаггером тика или игровым временем; (3) публиковать ли деяние в шину (S19
 даёт свидетелей еде в чужой комнате — это уже цена, а не механика).
 
-**Три долга звена, названные и НЕ закрытые** (каждый с мерой в VIII.0):
-`kVerbPatienceE3@src/game/verb_table.h` по-прежнему без читателя — порог
-`58 + p·42` вместо `intent_is_emergency@src/game/ai.h` (инкремент E плана);
-семь глаголов из 19 не названы в `src/`; мобы ходят своим блоком погони
-(инкремент D). И главное, что звено НЕ закрыло: интент и место решаются двумя
+**Долги звена (статус на `799597b5`):**
+`kVerbPatienceE3@src/game/verb_table.h` **ЗАКРЫТ 2026-11-08** (`verb_pressure@src/game/needs.h`), а все 12 рабочих столбцов из 20 глаголов живы (IX.0);
+остаются: мобы ходят своим блоком погони (инкремент D), а интент и место решаются двумя
 функциями над одними входами, поэтому второго порядка расхождение возможно —
 лечится заменой 13 полиномов той же суммой (инкремент F).
 
-**2. ФАКТ — расхождение №2.** Контур в IX.2/IX.4. Решение владельца нужно по
-одному вопросу: растить `Room::rep` до записи факта (он уже персистентен и
-индексирован по месту) или заводить отдельное кольцо с индексом по клетке.
+**2. ФАКТ — расхождение №2.** **ЗАКРЫТО 2026-11-08** (IX.2): `Chronicle@src/game/chronicle.h`
+и читатель `Event::tick` (`witness_step@src/game/witness.cpp`) построены; с 6-байтным
+проводом `RoomDelta@src/game/save.h` осталась лишь колонка-сирота `rep` (`RoomRecord@src/game/room.h`),
+которая ждёт решения (сделать слагаемым решения или снести).
 
-**ПОПРАВКА 2026-10-12, и она отменяет «дешёвый первый шаг».** Здесь стояло:
-«прочесть `Event::tick` хоть кем-то — шаг, не требующий решений». Замер говорит
-иначе, и это ровно тот класс ошибки, который §87 назвал четвёртым: утверждение
-честное, но отвечает не на тот вопрос.
-
-| мера | число | следствие |
-|---|---|---|
-| писателей `Event::tick` | 1 — перегрузка `publish@src/game/event_bus.h`, принимающая время; её зовут продюсеры боя, лута, нужд, свидетеля и пропов | поле не сирота по записи |
-| читателей в `src/` | **0**. Все чтения — ассерты тестов, сверяющие значение, которое сами же передали | подтверждено |
-| срок жизни кольца | **один кадр**: `bus.clear()` стоит в топе кадра (`src/app/main.cpp`) | предикат «недавно» ПО КОЛЬЦУ отвечает про 0..8 суб-тиков ОДНОГО кадра, то есть почти ни о чём |
-| что переживает `clear()` | только опциональный лог (`set_logging@src/game/event_bus.h`), и у него **НОЛЬ вызывающих в `src/`** | — |
-| ёмкость лога | **КАПА НЕТ**: `log_` — растущий `std::vector<Event>`, 24 Б на событие, пока флаг включён | включить его в игре = неограниченный рост |
-
-То есть «прочесть `tick`» дёшево только в кольце, где оно бессмысленно, а
-осмысленно — только в логе, которому нужны кап и политика вытеснения. А кап и
-политика вытеснения И ЕСТЬ развилка ФАКТА (кольцо с индексом по клетке против
-`Room::rep`). Шаг не отделяется от решения; отделить его пыталась эта строка, и
-она была неверна.
-
-**3. Остаток закона порядка — 7 таблиц из 14** (строка 15 реестра). Механично,
-образец стоит рядом: `GIGA_TABLE_BY_ENUM@src/core/table_guard.h` плюс шесть
-применений в `src/game/floor_gen.cpp` и одно в `src/game/floor_spec.cpp`.
+**3. Остаток закона порядка — прежние 7 таблиц** (строка 15 реестра; при этом `GIGA_TABLE_BY_ENUM@src/core/table_guard.h`
+уже держит **16** таблиц в `src/`). Механично,
+образец стоит рядом: `GIGA_TABLE_BY_ENUM@src/core/table_guard.h` (десять
+применений в `src/game/floor_gen.cpp`, а также в `src/game/combat.h`, `src/game/geom_writer.h`, `src/game/guide.h`, `src/game/sight_probe.h`, `src/game/steer_probe.h` и `src/app/main.cpp`).
 Начинать с `kMobLootTable@src/game/loot_table.cpp` — там ключ лежит в
 КОММЕНТАРИИ `/*  0 Sborka */`, то есть таблице сперва нужна колонка.
 

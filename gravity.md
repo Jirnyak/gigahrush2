@@ -11,14 +11,16 @@ it, or make it radial per region.
 
 ```cpp
 struct GravityField {
-    vec3 global{0, 0, -9.81f};                 // default downward pull
-    RegionFn region = nullptr;                 // optional per-position override
-    vec3 at(vec3 pos) const;                   // region ? region(*this,pos) : global
+    vec3 global{0, 0, -9.81f};                      // default downward pull
+    GravityRegime regime = GravityRegime::NegZ;     // active quantized regime
+    vec3 up_vector() const;                         // regime_up(regime)
+    vec3 at(vec3) const { return global; }
 };
 ```
 
-- `region` is a plain function pointer (not `std::function`) to stay
-  allocation- and exception-free. Default returns `global` everywhere.
+- `RegionFn` was removed (2026-08-25) to keep the hot path free of dead
+  indirection; `GravityRegime::Custom` is reserved and falls back to
+  `regime_from_vector(global)`.
 - Physics reads `world.gravity().at(pos)` and integrates
   `vel += accel * scale * dt`. "Up" for jump and ground detection is derived as
   `normalize(-accel)`, so jumping and standing work under *any* gravity
@@ -29,13 +31,18 @@ struct GravityField {
 Physics integrates the full vector, but most systems only need to know *which
 way is down*, cheaply and identically everywhere. That is `GravityRegime`: eight
 values (`±X`, `±Y`, `±Z`, `Zero`, `Custom`). A floor module **declares** its
-regime; a consumer resolves "down" once and keeps its arithmetic axis-generic.
-Two resolvers live beside the enum:
+regime (`floor_declare_rules` sets `world.gravity().regime` as live runtime state;
+`floor_gravity_regime(kind)` answers before a `World` exists); a consumer
+resolves "down" once and keeps its arithmetic axis-generic.
+Resolvers living beside the enum in `src/world/gravity.h`:
 
 | Helper | Gives | Used by |
 |---|---|---|
-| `regime_down(r)` | one cell STEP toward down | ground probes, fluid, nav |
-| `regime_frame(r)` | the frame by AXIS NUMBER: `{axis, upSign, tanA, tanB, pull}` | anything that hugs a face — antourage's walkers |
+| `regime_down(r)` | one cell STEP toward down | ground probes, `floor_standable`, medium GPU push constant, `ClearanceField::supported` |
+| `regime_frame(r)` | the frame by AXIS NUMBER: `{axis, upSign, tanA, tanB, pull}` | anything that hugs a face — antourage's walkers, `controller_step` |
+| `regime_up(r)` | unit UP vector along the frame's axis | `GravityField::up_vector()` |
+| `regime_from_vector(g)` | dominant axial regime (or `Zero`) from a vector | `Custom` fallback in `gravity_frames` / `steer_frame_of` / `controller_step` |
+| `steer_frame_of(field)` | walking `GravityFrame` (falls back to `NegZ` on `nullptr`, resolves `Custom`) | `guide_step` and AI steering passes |
 | `gravity_frames(field, out)` | every frame the field declares, 1 or 6 | bakers that can dress more than one face |
 
 `pull` is the honest half: **geometry is a frame question, sag is a force.**
@@ -59,9 +66,11 @@ way, and `floor_cell` ([floors.md](floors.md)) for the placement half.
 ## Uses
 
 Per-layer gravity (each `World` owns its own `GravityField`) means a floor
-module can flip or tilt gravity as its own rule. Radial gravity (planetoids),
-sideways gravity (wall-walking), or zero-g (leave `GravityAffected` off the
-entity) all fall out of the same vector.
+module declares its own gravity regime (`floor_declare_rules`), and runtime
+events (e.g. console or future samosbor variants) can flip `regime` and
+`global` mid-run (with `Custom` reserved for future regional overrides).
+Sideways gravity (wall-walking) or zero-g (leave `GravityAffected` off the
+entity or use `GravityRegime::Zero`) all fall out of the same vector and frame.
 
 ## Ballistics reads it too — and the shape of getting that wrong
 
@@ -99,7 +108,9 @@ with. Ask both halves.
 
 ## Connections
 
-Read by [physics.md](physics.md) and by combat's launch and blast paths
-([Docs/specs/09](Docs/specs/09_COMBAT_BALLISTICS_AND_RPG.md) §2.2). Owned
-per-layer by [world.md](world.md); a [floor module](floors.md) may install a
-`region` override as part of its rule-set.
+Read by [physics.md](physics.md), [controller.md](controller.md),
+[nav.md](nav.md) (`ClearanceField`, `floor_standable`, `zone_nav`, `guide`),
+the GPU medium automaton ([fluid.md](fluid.md)), and combat's launch and blast
+paths ([Docs/specs/09](Docs/specs/09_COMBAT_BALLISTICS_AND_RPG.md) §2.2). Owned
+per-layer by [world.md](world.md); a [floor module](floors.md) declares its
+`GravityRegime` via `floor_declare_rules` / `floor_gravity_regime`.

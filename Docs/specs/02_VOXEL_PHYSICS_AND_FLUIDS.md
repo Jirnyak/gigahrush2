@@ -6,6 +6,11 @@
 > [voxels.md](../../voxels.md), [gravity.md](../../gravity.md).
 > Бюджет: [performance.md](../../performance.md). Дефекты: [problems.md](../../problems.md)
 > §13, §15, §16, §17, §9.
+>
+> **Актуализация на HEAD (2026-12-01, `799597b5`):**
+> - **Жидкости, сыпучее и газы переехали в GPU-автомат (CANON S16):** `src/sim/fluid.cpp` и `src/sim/cellular.cpp` удалены. Вода, щебень (`rubble_*`), `toxic_gas` и `urine` — строки [data/materials.csv](../../data/materials.csv) (23 материала), шагаемые Марголусом в [shaders/medium_sim.comp](../../shaders/medium_sim.comp) через [src/render/gpu_medium_pass.h](../../src/render/gpu_medium_pass.h) с двусторонним швом к [src/render/voxel_mirror.h](../../src/render/voxel_mirror.h) и проверкой в `medium_test` (`3033/3033 checks passed`).
+> - **Очередь карвинга и открепление:** `CarveProposalQueue` ([src/game/combat.h](../../src/game/combat.h)) уже ведёт счётчики `droppedFull`, `droppedDegenerate`, `clampedRadius`. Судья связности в [src/world/destruct.cpp](../../src/world/destruct.cpp) стал двухуровневым (быстрый срез 512 узлов + инкрементальный большой суд с тор-перколяцией), признаёт только неподвижную опору (`material_bears_load`, S20.5) и неразрушимые биты, а открепившиеся куски конвертируются на месте в подвижный материал автомата (`rubble_*`).
+> - **Физика и просветы:** добавлены `ClearanceField` ([src/world/clearance.h](../../src/world/clearance.h)), `stand_probe` и ход против веса `Climb` (S30, [src/sim/physics.cpp](../../src/sim/physics.cpp), [src/ecs/components.h](../../src/ecs/components.h)), а также `RigidBody` / `JointLink` / `ContactForm` ([src/sim/rigid.cpp](../../src/sim/rigid.cpp)). Огонь и дым как отдельные поля и `PipeNetwork` в антураже по-прежнему не реализованы.
 
 ---
 

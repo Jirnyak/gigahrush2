@@ -6,8 +6,9 @@ typed cells, each subdivided into an **8³ sub-voxel** blocker mask.
 - **Code:** [src/world/macro_grid.h](src/world/macro_grid.h) /
   [macro_grid.cpp](src/world/macro_grid.cpp),
   [src/world/types.h](src/world/types.h)
-- **Renderer:** [src/render/cube_pass.cpp](src/render/cube_pass.cpp)
-- **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md) §L1
+- **Renderer:** [src/render/raymarch_pass.h](src/render/raymarch_pass.h) /
+  [voxel_mirror.h](src/render/voxel_mirror.h)
+- **Architecture:** [SKELETON.md](SKELETON.md)
 
 ## Model
 
@@ -58,43 +59,50 @@ sparse mask. See [performance.md](performance.md).
 The world is drawn by the **raymarch pass** ([render.md](render.md),
 [src/render/raymarch_pass.h](src/render/raymarch_pass.h)): a fullscreen
 two-level DDA over the GPU **voxel mirror**
-([src/render/voxel_mirror.h](src/render/voxel_mirror.h)) — the same masks
-physics collides against, mirrored one-way sim→GPU. Per pixel: macro DDA skips
-empty cells by a 1-byte class, fully-solid cells hit at the entry face with no
-mask read, and only boundary cells pay the 8³ bit DDA. Every sub-voxel renders
-honestly at 0.25 m — there is no meshing, no instance list, and **no rebuild**:
-a carve costs the renderer 64 B per dirty cell of PCIe traffic. The old greedy
-meshers (sub_mesh.h, cube_merge.h) and their pathological cases (the padic
-checkerboard's 32 boxes/cell) are gone — a checkerboard costs the DDA the same
-as a solid wall.
+([src/render/voxel_mirror.h](src/render/voxel_mirror.h), with 8³ brick
+occupancy `occ_` and on-demand `pagePool` sizing via `fit_pool_` in
+[src/render/voxel_mirror.cpp](src/render/voxel_mirror.cpp)) — the same masks
+physics collides against, synced two-way with the GPU medium automaton (S16.3).
+Per pixel: macro DDA skips empty cells by a 1-byte class, fully-solid cells hit
+at the entry face with no mask read, and only boundary/medium cells pay the 8³
+bit DDA or `pagePool` read. Every sub-voxel renders honestly at 0.25 m — there
+is no meshing, no instance list, and **no rebuild**: a carve costs the renderer
+64 B (+ 2 B type / 4 B pageIdx / 1 KiB page if mixed) per dirty cell of PCIe
+traffic. The old greedy meshers (sub_mesh.h, cube_merge.h) and their
+pathological cases (the padic checkerboard's 32 boxes/cell) are gone — a
+checkerboard costs the DDA the same as a solid wall.
 
 ## Data-driven extension
 
 Add a cell type → add one row to [data/materials.csv](data/materials.csv) and
 re-run `tools/gen_material_table.py`, which emits `world/materials.h`,
-`render/material_table.h` and the GLSL sibling. Hand-editing a colour into the
-cube pass is what the `source_rules` ctest exists to fail. No engine branch. Carving detail = clearing/setting sub-voxel bits; physics picks it up
-for free because collision reads the same masks.
+`render/material_table.h` and the GLSL sibling. Hand-editing material tables is
+guarded by the `source_rules` / `tables_fresh` ctests. No engine branch. Carving
+detail = clearing/setting sub-voxel bits; physics picks it up for free because
+collision reads the same masks.
 
 ## Destruction
 
 Carving is no longer hypothetical: [destruct.md](destruct.md) is the ONE
 universal way sub-voxels leave the grid at runtime — probabilistic
-hardness-vs-power rolls per material ([world/material_props.h]), layered
-per-sub-voxel materials via the sparse `SubField` registry
-([world/subfield.h]), and a bounded connectivity sweep that deletes loose
-components and hands them to the renderer as debris. Physics picks every hole
-up for free (collision reads the same masks); baked overlays are repaid via
-`CarveResult::dirtyCells`. The renderer draws the holes honestly too: full
-cells stay one merged box (the macro optimisation), partial cells render
-their actual bits as greedy 3D boxes of 0.25 m sub-voxels (§Rendering above;
-[destruct.md] §Рендер). Cells carrying a per-sub-voxel material page never
-stretch across cell boundaries — carved geometry is rare and local, so the
-safe default costs nothing measurable.
+hardness-vs-power rolls per material ([world/material_props.h]) with endurance
+threshold `kCarveEnduranceInv` ([world/destruct.h]), layered per-sub-voxel
+materials via the sparse `SubField` registry ([world/subfield.h]), and a
+bounded hierarchical connectivity sweep (`kDetachNodeBudget = 512`, escalating
+larger components to incremental `big_judge_step`) that converts unsupported
+components **in place** to loose `rubble_*` materials (`material_rubble_of`) so
+they fall via the GPU medium automaton while `CarveResult::detached` feeds
+cosmetic particle bursts. Physics picks every hole up for free (collision reads
+the same masks); derived caches are paid via `GeomWriter::Carve`
+([game/geom_writer.h]) and `CarveResult::dirtyCells`. The raymarcher draws the
+holes and `sub_material` pages directly per pixel (§Rendering above;
+[destruct.md] §Рендер).
 
 ## Connections
 
-Consumed by [physics.md](physics.md) (swept-AABB vs. masks),
-[fluid.md](fluid.md) (downward-flow blocking), and the renderer. Overlaid by
-runtime [fields.md](fields.md). Mutated at runtime only through
-[destruct.md](destruct.md) and doors ([game/door.h]).
+Consumed by [physics.md](physics.md) (swept-AABB vs. masks), the GPU cellular
+medium automaton ([fluid.md](fluid.md), [world/medium.h](src/world/medium.h)),
+[nav.md](nav.md) (`ClearanceField` / `surface_face_at`), and the renderer.
+Overlaid by runtime [fields.md](fields.md). Mutated at runtime through
+[destruct.md](destruct.md), doors ([game/door.h]), and the medium automaton's
+readback seam (all tracked via [game/geom_writer.h]).

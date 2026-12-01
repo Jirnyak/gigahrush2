@@ -26,7 +26,7 @@
 > [faction matrix](macrosim.md)) and are now the frozen table in
 > [src/game/ai.cpp](src/game/ai.cpp); the per-intent formulas quoted below are the
 > shape. It lives in the game layer (`src/game/`, `giga_game`) over the ECS
-> ([ecs.md](ecs.md)) and consumes the baked nav ([nav.md](nav.md)) and flee field
+> ([ecs.md](ecs.md)) and consumes `ZoneNav` ([zone_nav.h](src/game/zone_nav.h)) and flee field
 > ([diffusion.md](diffusion.md)) — pure game-layer over EnTT + NpcPool, so the
 > whole brain is exercised **headless** by `game_test`, exactly like the macro tick.
 >
@@ -79,9 +79,9 @@ same 25 minutes obeying the scorer costs 0 of 64 a single point.
 
 A resident is also seeded at its own point of the day (`needs_roll_resident` —
 the ordinary roll, then the REAL clock advanced by a hashed phase), so a floor is
-not 419 people who all ate breakfast on the same frame. The camera holder is the
-exception, keyed on the component and never on an identity: whoever holds
-`CameraTag` when their row is first seen is starting a trip.
+not 419 people who all ate breakfast on the same frame. New-game entry resets the
+initial camera holder's row via `needs_new_trip` (`FloorStreamer::embody_crowd`,
+and `needs_step` lazily calls `needs_roll_resident` for unseeded rows).
 
 Nominally they decay/rise at
 data-driven rates. The reference also scaled them by a character-sheet attribute
@@ -110,12 +110,13 @@ on embodiment and fold away on de-embodiment, like every other transient
 ([npcs.md](npcs.md): hp/inventory stay canonical, only transient state folds).
 
 **Built (#12a — [src/game/needs.h](src/game/needs.h) /
-[npc_pool.h](src/game/npc_pool.h)).** `Needs` is **a 36-byte row in `NpcPool`, not
-an ECS component** (`npc_pool.h`, pinned by a `static_assert`): three **reserves**
-that drain (`food` / `water` / `sleep`), two **pressures** that fill (`pee` /
-`poo`), the two `pending` digestion pools feeding them (`pendingPee` /
-`pendingPoo`), plus `hpDebt` and the `seeded` flag. Reserve or pressure is a
-property of the FIELD, not of a tag or an index range. The pool row is the storage
+[npc_pool.h](src/game/npc_pool.h)).** `Needs` is **a 40-byte row in `NpcPool`, not
+an ECS component** (`sizeof(Needs) == 40` in `needs.h` / `npc_pool.h`, `kNeedsWire = 37`
+in `save.h`): three **reserves** that drain (`food` / `water` / `sleep`), two
+**pressures** that fill (`pee` / `poo`), the two `pending` digestion pools feeding
+them (`pendingPee` / `pendingPoo`), plus `hpDebt`, `hpBank`, and the `seeded` flag.
+`needs_step` ticks every embodied body on the layer (including involuntary voiding:
+`EventType::Deed` + `relief_urine` for any body). The pool row is the storage
 because the macro society sim ticks these on its own coarse clock, with no world
 loaded ([macrosim.md](macrosim.md)); `needs_advance(n, dt)` is that pure clock —
 no registry, no HP, no allocation — and `needs_step` is the embodied wrapper that
@@ -176,12 +177,16 @@ pressure curve (`lowNeedPressure` / `highNeedPressure` / `healthPressure` /
 `computeThreatPressure`) and the `clampScore`/`unitish` band logic is **ported
 verbatim** from `npc_utility.ts`. The scorer never touches the pool or world: it
 reads a **`Perception`** snapshot the driver (#12c) fills from whatever the engine
-currently exposes. Signals the target does not yet produce — mobs/combat (#13), a
-room-affordance model, a minute-of-day clock, the samosbor event — sit at
-zero/`none`/−1 in `Perception`, so **every additive term with a missing input
-contributes 0 and the ranking among the live intents (needs-driven + diffusion
-threat) is exactly the reference's**; a later system fills the field and its term
-switches on with *no scorer edit*. Verified headless by `test_utilai_all` (need- and
+currently exposes: `Senses` ([src/game/perceive.h](src/game/perceive.h), filled by
+`perceive_step`) now supplies `visibleHostiles`, `threatDistance`, `gunfire`
+(`heardSev`), `monster`, and combat-power balance (`npc_combat_power` /
+`foe_combat_power`, consulting `Equipped` and `equipped_ranged` from
+[ranged_pick.h](src/game/ranged_pick.h)). Signals without a live producer
+(`room_affordance`, `factionAssaultTarget`) remain at zero/`none`/−1 in `Perception`,
+and `rhythm = 0.0f` in `score_intents` (daily-routine `AiEnv` / rhythm tables were
+removed from `ai.cpp`; `samosborActive`/`samosborWarning` were also deleted from
+`Perception`), so **every additive term with a missing input contributes 0**.
+Verified headless by `test_utilai_all` (need- and
 threat-driven argmax, the 0..100 range, per-identity spread).
 
 ### 3. Selection — argmax with hysteresis (anti-flapping)
@@ -220,8 +225,7 @@ switch margin. ~~«lets an emergency intent ≥ 58 preempt regardless»~~ — в
 in [ai.h](src/game/ai.h) (`kSwitchMargin`, and the `stickiness_amount` curve /
 re-plan bounds the #12c driver consumes). The **AiBrain** component (current intent + `stateTimer` +
 `nextDecisionAt` + a `decisions` re-plan counter) is defined here and folds with
-embodiment like `Needs`. Verified headless by `test_utilai_all` (margin
-stick/switch, emergency preempt, emergency-below-score fallback, tie-break); the
+embodiment like `Needs`. Verified headless by `test_utilai_all` (margin stick/switch, tie-break); the
 re-plan **cadence** and the identity **stagger** are the driver's job — see §5.
 
 ### 4. Движение — ОДНА система, и решение интента выдаёт только ЦЕЛЬ
@@ -240,9 +244,13 @@ re-plan **cadence** and the identity **stagger** are the driver's job — see §
   после `wander_step` и перед `slow_step` (слот профайлера `kProfGuide`).
 - **Остальные проходы ЗАЯВЛЯЮТ ЦЕЛЬ** компонентой `Steer` (28 байт, живёт РОВНО
   ОДИН тик, помечена тиком): `TargetKind` = `Hold` / `Zone` / `Dir`, ранг
-  `SteerRank` = `None < Walk < Chase < Feud < Errand < Patrol < Flee`.
+  `SteerRank` = `None < Walk < Noise < Chase < Feud < Errand < Patrol < Flee`.
   Сильный ранг перебивает слабый одним сравнением, и **порядок вызовов в кадре
-  на исход не влияет** — это и есть главное отличие от токена.
+  на исход не влияет** — это и есть главное отличие от токена. Закон походки
+  (S30, [guide.h](src/game/guide.h)): `kWalkSpeedMps = 1.35f` и
+  `kRunSpeedMps = 6.0f`, `gait_speed(wanted, run)` + `Climb::pace` применяются в
+  `guide_step` одинаково для любого тела (`SteerProgress` отслеживает
+  застревание, `SteerGround` бережёт кромку).
 - **Нуль есть «заявки нет».** Любое непонятное значение байта читается как
   «заявки нет», и тело едет на прошлой скорости — то же, что сегодня при
   стаггере. Обратный знак дал бы заявку БЕГСТВА на всю толпу от зануленной
@@ -269,11 +277,16 @@ re-plan **cadence** and the identity **stagger** are the driver's job — see §
 разрешает макро-клетку тела из `Transform` и — если решение того требует —
 подаёт ОДНУ заявку:
 
-- **Бегство заявляет `Dir` рангом `Flee`.** Источников пеленга **ДВА**, в
-  порядке приоритета: живой `−diffusion_gradient(danger)`, затем запомненный
-  away-вектор (`MemDanger`/`MemHurt`). `IntentFlee` — единственный интент этого
-  прохода, который заявляет что-либо; у всех прочих `ai_step` скорости не
-  касается и заявки не подаёт.
+- **Бегство заявляет `Dir` или `Zone` рангом `Flee`.** Источников пеленга **ДВА**,
+  в порядке приоритета: живой `−diffusion_gradient(danger)`, затем запомненный
+  away-вектор (`MemDanger`/`MemHurt`). Если передан `ZoneNav` (`zones != nullptr`)
+  и `SteerProgress::quit` поднято, `ai_step` прокладывает выход через
+  `steer_exit_toward` ([guide.h](src/game/guide.h)). `IntentFlee` — единственный
+  интент этого прохода, который заявляет движение; у всех прочих `ai_step`
+  заявки не подаёт. Темп бегства — `kFleeSpeed = kRunSpeedMps` (6.0 м/с).
+  Также в [ai.h](src/game/ai.h) живут `ai_panic_publish_step` и `ai_equip_step`
+  (экипирует лучший ствол/ближнее в левую руку, броню и гранату в правую через
+  `equip_hand(..., true)` + `ranged_pick.h`).
   > **НАДГРОБИЕ ГЕРМОУКРЫТИЙ (2026-08-28).** Третьим — и ПЕРВЫМ по приоритету —
   > источником здесь стоял `door_nearest_shelter` (запечатанная квартира во
   > время самосбора, §23). Гермоукрытий в дереве нет, функции нет, типа
@@ -303,25 +316,20 @@ re-plan **cadence** and the identity **stagger** are the driver's job — see §
   > ещё третий раз живым в §«Roles, seat claims…» как «seat claims (§27)».
   > Вопрос «какой именно стул» вернёт S13.4 скором на пропах комнаты, а не хеш
   > клетки.
-  **ПОПРАВКА 2026-11-08 (CANON S24):** «не доходит» перестало означать «ничего
-  не делает». Деяние нужды вешается на СОСТОЯНИЕ «стою там, где предлагают», а
-  не на прибытие (`src/game/serve.h` / [.cpp](src/game/serve.cpp)), поэтому цикл
-  спрос → утоление замкнут и БЕЗ §88: 136–143 тела заняты деянием одновременно,
-  Σ 2179 очков бара за 1800 тиков, умерших ноль. Деяние на месте выражается
-  заявкой `Hold` того же ранга `Errand` — то есть «стоять» есть ЦЕЛЬ движения, а
-  не отсутствие цели, и держит тело владеемым нулём единственный писатель.
+  **ПОПРАВКА 2026-11-08 / S27–S33:** цикл «захотеть → прийти → СДЕЛАТЬ»
+  замкнут единой дверью утоления для ЛЮБОГО тела (`serve_start` / `serve_step` в
+  [src/game/serve.h](src/game/serve.h) / [.cpp](src/game/serve.cpp); выбор
+  глагола вещи `serve_prop_verb` вынесен в [prop_verb.h](src/game/prop_verb.h)).
+  `place_errand_step` использует `errand_target_cell` (`RoomTargetAnchor`),
+  `serve_holding` и `serve_begin`; деяние на месте выражается заявкой `Hold`
+  того же ранга `Errand`, а утоление идёт потоковым `Acting` через `flow_effect`
+  (включая `relief_urine` при справлении нужды вне комнаты с туалетом).
   - **MACRO goal** — всё ещё `currentIntent`: выбран скорером, липкий и
     прерываемый. Микроцели в коде сегодня нет (см. надгробие SEAT выше).
-  - Темп дела — `kErrandSpeed` ([ai.h](src/game/ai.h)), и он равен обычному шагу
-    `kWalkSpeedMps` ([guide.h](src/game/guide.h)). Паника читается паникой
-    только пока обычный темп обычен: `kFleeSpeed` есть `kWalkSpeedMps ×
-    kPanicPace`, и это равенство прибито гейтом в `tests/suite_utilai.inl`, а не
-    памятью. **Оговорка честности:** литерал 1.35 всё ещё выписан в
-    `kErrandSpeed`/`kFleeSpeed` ([ai.h](src/game/ai.h)),
-    `kFeudWalkSpeed` ([faction_relations.cpp](src/game/faction_relations.cpp)),
-    `kWanderLegMetres` ([wander.h](src/game/wander.h)) и
-    `kPatrolLegMetres` ([patrol.h](src/game/patrol.h)) — «один дом» объявлен в
-    `guide.h`, но переезд числа не закончен.
+  - Темп дела — `kErrandSpeed = kWalkSpeedMps` (1.35 м/с, [ai.h](src/game/ai.h)),
+    бегства — `kFleeSpeed = kRunSpeedMps` (6.0 м/с); константы в `ai.h`,
+    `wander.h` и `faction_relations.cpp` теперь ссылаются на единые константы
+    походки [guide.h](src/game/guide.h) (`kWalkSpeedMps` / `kRunSpeedMps`).
   - Шаг нацелен в ЦЕНТР СЛЕДУЮЩЕЙ КЛЕТКИ, никогда по голому орту. Это замер, а
     не стиль: орт ведёт тело из любой точки клетки одинаково, поэтому тело,
     вошедшее по касательной, цеплялось за углы — 23 прибытия из 64 против 64 из
@@ -358,16 +366,15 @@ re-plan **cadence** and the identity **stagger** are the driver's job — see §
   испорченном байте), «деяние рвётся угрозой и не рвётся самим собой» (ранги
   вместо списка владельцев) и «отдаём вандеру на отказе» (заявитель, у которого
   цель не прошла `steer_to_zone`, заявку не подаёт).
-- **ОСТАЛОСЬ ДВА РУЛЕВЫХ, И ЭТО НАЗВАНО ВСЛУХ (CANON S25.6).**
-  `investigate_step` ([investigate.h](src/game/investigate.h), слух мобов) и
-  `faction_feud_step` ([faction_relations.h](src/game/faction_relations.h),
-  вражда) пишут скорость САМИ и стоят в кадре НИЖЕ прохода ведения. Разница
-  между ними есть, и она важна: вражда ЧИТАЕТ заявку сильнее своего ранга
-  (`steer_claimed_by_stronger(..., SteerRank::Feud, ...)`), а слух не читает
-  ничего. Прибор показывает **48 двойных записей за 250 тиков на этаже 6, все от
-  слуха**. Их переезд в заявки — второй шаг, и он же задаёт владельцу вопрос,
-  который сегодня решён порядком вызовов: **слух БЕЗУСЛОВНО перебивает погоню**
-  (моб, вцепившийся в жителя, бросает его на любой выстрел).
+- **ОБА БЫВШИХ РУЛЕВЫХ ПЕРЕВЕДЕНЫ В `Steer` (CANON S25 / S33):**
+  1. `perceive_step` ([src/game/perceive.h](src/game/perceive.h), заменивший
+     снесённый `investigate_step`) заполняет `Senses` и подаёт заявки
+     `SteerRank::Chase` / `SteerRank::Noise` через `steer_pursue`;
+  2. `faction_feud_step` ([src/game/faction_relations.h](src/game/faction_relations.h))
+     больше не пишет `Velocity` напрямую — при боевом интенте
+     (`AiBrain::currentIntent == IntentCombat`) она подаёт `SteerRank::Feud`
+     через `target_hold()` или `steer_pursue` (`kFeudSpeed = kRunSpeedMps`).
+  Единственным писателем горизонтальной скорости агентов остаётся `guide_step`.
 - **Ось гравитации не трогается НИКОГДА** — её владелец `physics_step`
   ([gravity.md](gravity.md)), какой бы осью она ни была. Это выражено
   единственной формой записи, `steer_write`/`steer_stop`
@@ -427,9 +434,10 @@ Real targets — a food item, a toilet cell, a monster — arrive with the
 ### 5. Driver + scheduling — identity-hash stagger, no queue
 
 `ai_step(reg, pool, danger, grid, layer, now, dt, cfg, mem, doorsDead, world, bus,
-tick)` is the per-frame driver (сверено с подписью в
-[ai.h](src/game/ai.h) 2026-11-09; `doorsDead` — `const void*`, могила дверей, см.
-надгробие в §4; `tick` появился потому, что заявка ведения помечается тиком);
+tick, zones)` is the per-frame driver (сверено с подписью в
+[ai.h](src/game/ai.h); `doorsDead` — `const void*`, могила дверей, см.
+надгробие в §4; `tick` помечает заявку ведения, а хвостовой
+`const ZoneNav* zones = nullptr` нужен `steer_exit_toward` при `SteerProgress::quit`);
 the sweep is layer-scoped, so it iterates
 **all** live AI entities every frame (no persistent stripe buffers, no scheduling
 wheel or queue), skips camera-holders, decays nothing (that's `needs_step`), and
@@ -507,8 +515,8 @@ selects flee and drives `−x`; the deadline gates re-planning).
   мутацией. **Что здесь ПОЧИНИЛОСЬ сносом копий:** проекция на плоскость жила
   дословной лямбдой в четырёх проходах, и ДВЕ из них писали `vel.v.x`/`vel.v.y`
   напрямую, то есть врали при любой гравитации, кроме −Z (погоня в `wander.cpp`
-  и `investigate.cpp`). Первая починена переводом в заявку; `investigate_step`
-  ещё нет — он в остатке CANON S25.6. **Оговорка, которая ЖИВА:** away-векторы
+  и бывшем `investigate.cpp`). Обе заменены единой заявкой `steer_pursue` →
+  `guide_step` (слух и восприятие перенесены в `perceive_step`). **Оговорка, которая ЖИВА:** away-векторы
   памяти — всё ещё (x, y)-данные, поэтому под боковым режимом проекция честно
   теряет их Z-половину.
 

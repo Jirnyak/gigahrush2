@@ -1,10 +1,12 @@
 # NPCs — Macro population & embodiment
 
-> **Сверка 2026-08-23:** переиспользование слотов пула ВЗВЕДЕНО —
-> `pool.set_recycling(true)` (`main.cpp:2061`); противоречивый абзац «Two things
-> must land before it can be armed» устарел, как и заметка в `macro_sim.h:99`
-> («still unarmed» — тоже ложь). Игрок и NPC делят один путь (S7); труп —
-> RagdollRoll-проп с контейнером.
+> **Сверка 2026-12-01 (HEAD `799597b5`):** переиспользование слотов пула ВЗВЕДЕНО —
+> `pool.set_recycling(true)` (`src/app/main.cpp`). В `NpcPool` больше нет `level_`,
+> `role_` и `attrs_` — у каждой записи теперь живая анкета `rpg_` (`RpgStats`,
+> 12 Б, единая для игрока и толпы; `give_sheet`, `deed_xp_step`, `rank_census`,
+> сейв `v31`). Игрок и NPC делят походку (`1.35` / `6.0` м/с, `guide_step`),
+> выстрел (`ranged_step`), утоление нужд (`serve_start`/`serve_step`) и путь
+> смерти (S7; труп — `RagdollRoll`-проп с `Container`).
 
 > **Status: macro pool + embodiment + one-live-floor streaming built; macro tick
 > BUILT** (migration #10c + social #10d; `macroSim.step` runs every `kSimHz*2`
@@ -91,12 +93,11 @@ apart only by the `NpcDesign` flag bit — never separate arrays.
 
 `NpcPool` now also has an **opt-in** `set_recycling(true)`, which threads a dead slot
 onto an intrusive FIFO free list so a birth stops being a one-way draw on a finite
-reserve. It is ARMED in the shipping binary — `main.cpp:1714` calls `pool.set_recycling(true)`, which became safe once all six bare-`NpcId`-across-time stores were made generation-checked `NpcHandle`s —
-so the paragraph above still describes what actually runs, and `macrosim.md`'s
-"never reclaims" stays accurate. Two things must land before it can be armed, because
-a recycled id is a REUSED id and both of these store a bare `NpcId` across time:
-`MacroSim::Journey` now carries the departing generation (done), and
-`Contract::giver` IS an `NpcHandle` now (`contract.h`), and `contract_step` polls `handle_valid()`. Reuse is
+reserve. It is ARMED in the shipping binary — `src/app/main.cpp` calls
+`pool.set_recycling(true)`, which became safe once all bare-`NpcId`-across-time
+stores were converted to generation-checked `NpcHandle`s (including
+`FloorModule::candidate`, `MacroSim::Journey::gen`, `Relationship::pad`, and
+`Contract::giver`). Reuse is
 generation-tagged via `NpcHandle` / `handle_valid()`, which is the tool any code
 holding an id across ticks should be using.
 
@@ -105,27 +106,39 @@ Each NPC row carries (`src/game/npc_pool.h`):
 - **Identity** — `name` / `surname` as fixed-width `char[24]` arrays (inline in
   the SoA row, no heap strings); the stable id is the slot index itself.
 - **Relationships** — a fixed **16-slot** inline array (`kRelSlots`) per NPC
-  (target id + signed `affinity`). A hard cap keeps the row fixed-size and the
-  table a flat rectangle — no per-NPC allocation, O(1) to scan an NPC's relations.
-- **State** — flags, hp/max_hp, faction, floor label + macro cell (cx/cy/cz).
+  (target id + signed `affinity` + generation check in `pad`). A hard cap keeps
+  the row fixed-size and the table a flat rectangle — no per-NPC allocation, O(1)
+  to scan an NPC's relations.
+- **State** — flags, hp/max_hp, faction, floor label + macro cell (cx/cy/cz),
+  plus `Needs` (`40 B`, `kNeedsWire = 37`).
 - **Inventory** — a full **inline 8×8 `Inventory`** ([items.md](items.md)),
-  carried by *every* NPC in the macro row, not just embodied ones (256 B × 1 M ≈
-  256 MB, inside budget). No macro/embodied special case: embodiment is a byte
-  copy of the same rectangle. See [src/game/inventory.h](src/game/inventory.h).
+  carried by *every* NPC in the macro row, not just embodied ones (`384 B` =
+  `6 B × 64` slots with `u16 count` and `u8 condition`). No macro/embodied
+  special case: embodiment shares the same pool row. See [src/game/inventory.h](src/game/inventory.h).
 
 Because the tables are flat and dense they **serialize verbatim** with the save
-(whole-world persistence, [performance.md](performance.md)).
+(`NpcPool::save_rows` / `load_rows`, `kPoolRowWire = 386` / `434` with names;
+save `v31` serializes all `RpgStats` sheets inside `NpcPool` rows via
+`sheets_to_rows`, with no separate `kRpgWire` tail).
 
-## Character-sheet fields (skeleton, extensible)
+## Character-sheet fields (live SoA)
 
-Every record — player and NPC alike — carries the character-sheet fields, so the
-future creation screen writes into the **same struct** floor design later embodies:
+Every record — player and NPC alike — carries the character-sheet fields in
+`NpcPool`, so character creation and crowd seeding write into the **same store**:
 
 - **`age`** (`u8`, 1..100) and **`sex`** (`NpcSex`: unset/male/female).
 - **`height_mm`** (`u16`) — stature in millimetres, derived from age at seeding
   (children scale up, adults settle ~1.75 m with variation). Stature is not
   flavour: it **drives the embodied body** (see below).
-- **`level`** (`u8`) and **`role`** (`u8`, RoleId — behavioural archetype).
+- **`rpg_` (`RpgStats`, 12 B, `kRpgRowWire = 11`)** — unified character sheet
+  ([src/game/rpg.h](src/game/rpg.h)) for every record in `NpcPool` (`pool.rpg(id)`,
+  `pool.level(id)`). The old `level_` (1 B) and `role_` (`RoleId`) columns are
+  deleted (`src/game/role.h` is gone). Cold and embodied sheets are seeded via
+  `give_sheet` (`population.h`), earn XP from `EventType::Deed` via `deed_xp_step`
+  (`src/game/xp.h`), and feed `rank_census` (`xp_total + inventory_value`).
+  Starting pockets are rolled through `loadout_pick` + `loot_query_of` +
+  `loot_roll` + `record_wealth` ([src/game/loot_roll.h](src/game/loot_roll.h),
+  [data/loadouts.csv](data/loadouts.csv)).
 
 ### Блока перков в пуле НЕТ (решение владельца 2026-10-12)
 
@@ -140,9 +153,11 @@ future creation screen writes into the **same struct** floor design later embodi
 был **один** — посев `seed_floor_from_spec`, катавший туда 3..15 из хеша;
 читателей в `src/` — **ноль**. Несущая балка, на которой ничего не стояло.
 
-Не путать: `RpgStats::attr[3]` (str/agi/int **игрока**,
-[src/game/rpg.h](src/game/rpg.h)) — другой, живой стор, он читается боёвкой и
-носимым весом и travels в сейве. Снос касался только безымянного блока в пуле.
+Не путать: `RpgStats::attr[3]` (STR/AGI/INT каждого жителя и носителя камеры,
+[src/game/rpg.h](src/game/rpg.h)) — другой, живой стор: с v31 он живёт в колонке
+`NpcPool::rpg_` у каждой записи (и воплощается компонентой `RpgStats` на любом
+теле), читается боёвкой, носимым весом, `body_pace` и `deed_xp_step`, и едет в
+сейве. Снос касался только безымянного восьмислотового блока в пуле.
 
 Вернётся **пострелизом вместе с перками** — и тогда сразу с читателем, иначе это
 снова 8 МиБ молчания. От молчаливого воскрешения стоит гейт-надгробие (правило
@@ -151,34 +166,44 @@ future creation screen writes into the **same struct** floor design later embodi
 ## Embodiment — the alife↔ECS seam ([src/game/embody.h](src/game/embody.h))
 
 `embody(reg, pool, id, layer)` materializes one record into an ECS entity:
-Transform at the record's macro cell, Velocity, an **AABB whose half-height comes
-from `height_mm`**, gravity + jump, and an `NpcRef{id}` linking the entity back to
-its cold row. hp/inventory stay canonical in the pool row (the entity shares
-identity by id), so only transient ECS state (position) needs folding.
+Transform, Velocity, an **AABB whose half-height comes from `height_mm`**,
+`Mass`, `Climb` (via `body_forces`), `BodyPlan{FormId::Humanoid}`, `RpgStats`
+(copied from `pool.rpg(id)`), `Look`, and an `NpcRef{id, gen}` linking the
+entity back to its cold row (validated via `npc_ref_current`). `hp`/`inventory`/
+`needs` stay canonical in the pool row, while transient ECS state (position,
+`RpgStats`) folds back on `fold_back`. Actual placement on floor entry is
+computed from the live geometry and zones by **settlement** (`embody_settled` in
+[src/game/settle.h](src/game/settle.h), using `RoomTargetAnchor` / `FloorRooms`
+rather than blind cold `cx/cy/cz`).
 
 `embody_as_player(...)` does the above **and** attaches a `CameraTag` — whose
-`eyeOffset.z` is derived from the same `height_mm` — plus a `Controller`, and sets
+`eyeOffset.z` is derived from the same `height_mm` — plus a `Controller`
+(initialized with `kWalkSpeedMps = 1.35f`, unified gait with AI), and sets
 the `NpcPlayer` bit. This is the *only* thing that makes a record the player.
 Because eye height tracks stature, embodying a shorter or taller record views the
 world from that character's height, and **body-swaps / respawns pick up the new
 stature automatically** — the reference-style "camera at the new character's
-eyes" behaviour, for free.
+eyes" behaviour, for free. Notice that `transfer_player_progression` moves only
+cumulative kill/shot counters (`PlayerMelee::kills`, `PlayerRanged::shots`/`hits`):
+`RpgStats` stays with each body (`NpcPool::rpg_`).
 
-`fold_back(...)` writes the live entity's cell back into the record, clears
-`NpcEmbodied`/`NpcPlayer`, and destroys the entity — freezing the record where it
-stood. `kill()` clears embodiment too, so a dead record is never left live.
+`fold_back(...)` writes the live entity's cell and `RpgStats` back into the
+record, clears `NpcEmbodied`/`NpcPlayer`, and destroys the entity — freezing the
+record where it stood. `kill()` clears embodiment too, so a dead record is never
+left live.
 
 Seeding lives in [src/game/population.h](src/game/population.h):
-`seed_floor_population(pool, floor, n, seed)` bump-allocates `n` records onto a
-floor's apartment lattice with deterministic demographics and **returns the record
-chosen as the player candidate** — which becomes the player only once
-`embody_as_player` flips its bit. The floor streamer ([floors.md](floors.md))
-calls a seeder **once** per module, which labels every seeded record with the
-floor's number; every later visit re-embodies whoever is **currently** in that
-floor's `pool.floor_bucket(number)` (the per-floor inverted index, #10b), so the
-roster is live — a macro migration onto/off the floor is honoured — while the
-head-count stays steady because seeding is once-only. This is the streaming
-invariant that keeps the 2²⁰ population from growing per visit.
+`seed_floor_from_spec(pool, floor, spec, seed)` bump-allocates `spec.population`
+records with deterministic demographics, `give_sheet`, and `seed_pocket`
+(`data/loadouts.csv`) and **returns the record chosen as the player candidate** —
+which becomes the player only once `embody_as_player` flips its bit. The floor
+streamer ([floors.md](floors.md)) calls `seed_module_once` **once** per module,
+which labels every seeded record with the floor's number; every later visit
+re-embodies whoever is **currently** in that floor's `pool.floor_bucket(number)`
+(the per-floor inverted index, #10b), so the roster is live — a macro migration
+onto/off the floor is honoured — while the head-count stays steady because seeding
+is once-only. This is the streaming invariant that keeps the 2²⁰ population from
+growing per visit.
 
 ## Behaviour — migration, trade, honest projectiles
 
@@ -193,32 +218,30 @@ invariant that keeps the 2²⁰ population from growing per visit.
   so acquaintances start faction-consistent (Citizens warm, Wild cold). The graph
   is thus already populated when the crowd embodies — the #12 `social` intent
   ([ai.md](ai.md)) has real edges to act on rather than a world of strangers.
-- **Embodied NPCs are ordinary entities.** An embodied NPC that shoots simply
-  **spawns a projectile entity** that flies under [physics.md](physics.md) and
-  can hit *anyone* — including the NPC that fired it. No attacker/victim special
-  cases; combat is isotropic, exactly like the player's. The player is not
-  privileged ([ecs.md](ecs.md)).
+- **Embodied NPCs are ordinary entities.** An embodied NPC fires through the
+  same `ranged_step` (`src/game/combat.cpp`), `Equipped` (`handL`/`handR`/
+  `armor`), and `HandTrigger` path as a camera-holder — **spawning a projectile
+  entity** that flies under [physics.md](physics.md) and can hit *anyone* —
+  including the shooter itself. Combat, gait (`gait_speed`: `1.35` walk / `6.0`
+  run, `guide_step`), and XP (`deed_xp_step`) are identical for every body; the
+  player is not privileged ([ecs.md](ecs.md)).
 - **Embodied brain (#12 — [ai.md](ai.md); #12a/#12b/#12c BUILT — the crowd
   moves).** On the live floor each embodied NPC runs a **utility-AI**: 0..100 needs
-  decay, a pure scorer ranks 13 intents (eat/drink/toilet/sleep/flee/combat/social/
-  patrol/wander/…), argmax + hysteresis picks one, and a per-frame driver steers the
-  body — flee heads down the flee field ([diffusion.md](diffusion.md)), every other
-  intent roams a deterministic per-identity heading — by writing horizontal
-  `Velocity` straight into physics, the same integrator the player reaches through
-  `Controller`. Re-plan cadence is an identity-hash stagger, so the crowd spreads
-  across frames with no scheduling queue. **#12a ([src/game/ai.h](src/game/ai.h)):**
-  the `Needs` SoA component + its one-pass `needs_step` decay — food/water/sleep
-  reserves fall (attribute-slowed by STR/AGI/INT в ПЛАНЕ — коэффициента в
-  `src/game` нет и не было, см. [ai.md](ai.md); колонка, из которой его собирались
-  читать, снесена 2026-10-12), pee/poo pressures rise only by
-  digesting a pending pool — materialised on embodiment and folded away with it,
-  like every other transient. **#12b:** the pure `score_intents` ranking all 13
-  intents 0..100 and the `select_intent` argmax + hysteresis, both ported verbatim.
-  **#12c:** `ai_step` — the stagger + steering driver — with `Needs`/`AiBrain`
-  attached on embodiment (the player carries them too; the driver just skips
-  camera-holders). All exercised headless. Goal-directed `route_step` steering
-  toward a specific target cell ([nav.md](nav.md)) waits on the #13 content tables
-  to give intents reachable goals. **ОБНОВЛЕНО 2026-11-08 (CANON S24):** цикл «захотеть → прийти → СДЕЛАТЬ» замкнут, и замкнут он НЕ через целеуказание: деяние нужды висит на СОСТОЯНИИ «стою там, где предлагают» (`src/game/serve.{h,cpp}`), потому что замер назвал цену альтернативы — прибытие обслуживало бы 4 тела из 379. Нужды у NPC больше не только убывают: `needs_satisfy(Needs&, VerbId, amount)` — одна дверь на возможность места и на лежащий предмет, и очередь пищеварения заполняется ОБА пути.
+  decay (`40 B` `Needs`), `perceive_step` fills `Senses`, a pure scorer ranks 13
+  intents, argmax + hysteresis picks one, and per-frame steering passes (`ai_step`,
+  `ai_patrol_step`, `place_errand_step`, `faction_feud_step`, `perceive_step`,
+  `wander_step`) submit ranked `Steer` claims to the single horizontal `Velocity`
+  writer `guide_step` ([src/game/guide.h](src/game/guide.h)). Re-plan cadence
+  is an identity-hash stagger, so the crowd spreads across frames with no
+  scheduling queue. **#12a ([src/game/needs.h](src/game/needs.h)):**
+  the `Needs` SoA column + `needs_step` (runs for every embodied body, no
+  attribute scaling). **#12b:** `score_intents` and `select_intent` (single
+  `kSwitchMargin = 7.0f`). **#12c:** `ai_step` + `Needs`/`AiBrain`
+  (the player carries them too; `ai_step` and `guide_step` skip camera-holders
+  via `decider_of`). **ОБНОВЛЕНО (S24–S33):** цикл «захотеть → прийти → СДЕЛАТЬ»
+  замкнут: `place_errand_step` ведёт к зоне по `RoomTargetAnchor` (`errand_target_cell`),
+  а `serve_start` / `serve_step` ([src/game/serve.h](src/game/serve.h)) ведёт
+  потоковое утоление нужд для любого тела через `Acting` и `needs_satisfy`.
 
 ## Baked, not searched
 

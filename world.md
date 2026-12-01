@@ -14,10 +14,11 @@ Owns the simulation state local to one layer:
 
 - `grid()` — the macro grid ([voxels.md](voxels.md))
 - `fields()` — runtime typed fields ([fields.md](fields.md))
-- `gravity()` — this layer's gravity vector ([gravity.md](gravity.md))
 - `subfields()` — sparse SUB-VOXEL typed fields, the sanctioned exception to
   macro-only density; the canonical residents are `"sub_material"`
-  ([destruct.md](destruct.md)) and the stain layer
+  ([destruct.md](destruct.md)) and `"stain"` ([src/world/stain.h](src/world/stain.h))
+- `gravity()` — this layer's gravity vector and quantized `GravityRegime` ([gravity.md](gravity.md))
+- `masks()` — floor volume masks (`FloorMasks`: shield/door, [src/world/mask.h](src/world/mask.h), CANON S18)
 
 Entities do **not** live in the world; they live in the shared ECS registry and
 reference their layer by `Transform::layer` ([ecs.md](ecs.md)).
@@ -39,13 +40,15 @@ at runtime. The engine's `LevelStack` deliberately knows nothing about floor
 numbers, modules, or rules; that indirection lives in the game layer. See
 [floors.md](floors.md).
 
-## Planned seams (not yet built)
+## Streaming & planned seams
 
 - **Streaming.** The engine's `LevelStack` never grows or shrinks: the game layer
   pre-allocates a small pool of slots and RECYCLES them, keeping ONE live floor at
-  a time ([floors.md](floors.md), `FloorStreamer`). Genuinely async load/unload of
-  distant layers is still a later seam.
-- **Nested scale.** W+1 can hold a sub-world that one macro cell of layer W
+  a time ([floors.md](floors.md), `FloorStreamer`). Elevator travel asynchronously
+  prebuilds the destination layer's world half into a non-resident slot via
+  `RebakeScheduler::start_prebuild` ([src/game/rebake.h](src/game/rebake.h)) and
+  swaps on arrival.
+- **Nested scale (planned).** W+1 can hold a sub-world that one macro cell of layer W
   "opens into" — the level stack is the substrate for that.
 
 ## Connections
