@@ -347,7 +347,7 @@ inline std::uint16_t material_hardness(CellType t) {
 // masses that ultimately come from here or from a table's mass column.
 inline constexpr float kMatDensity[kMatCount] = {
 """)
-        vals = ["%.1ff" % m["density"] for m in mats]
+        vals = ["%.3ff" % m["density"] for m in mats]
         fh.write(elements(mats, vals, names))
         fh.write("""};
 
@@ -634,7 +634,7 @@ const uint kMaterialCsvRows = %du;
                  "// Зеркало kMatDensity [world/material_props.h].\n")
         fh.write("const float kMatDensity[%d] = float[%d](\n" % (n, n))
         fh.write(elements(mats,
-                          ["%.1f" % m["density"] for m in mats], names))
+                          ["%.3f" % m["density"] for m in mats], names))
         fh.write(");\n")
 
     sys.stderr.write(

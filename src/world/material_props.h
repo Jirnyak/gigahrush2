@@ -74,44 +74,44 @@ inline std::uint16_t material_hardness(CellType t) {
 // authoring. Every impact law in the game is E = m v^2 / 2 and p = m v over
 // masses that ultimately come from here or from a table's mass column.
 inline constexpr float kMatDensity[kMatCount] = {
-    0.0f   ,  //  0 air
-    2400.0f,  //  1 concrete
-    1600.0f,  //  2 soil
-    1000.0f,  //  3 water
-    2200.0f,  //  4 slab_tan
-    7800.0f,  //  5 door
-    2400.0f,  //  6 hub_pad
-    800.0f ,  //  7 plaster
-    700.0f ,  //  8 parquet
-    7800.0f,  //  9 shop_shutter
-    1200.0f,  // 10 lino
-    7800.0f,  // 11 factory_wall
-    7800.0f,  // 12 tread
-    5200.0f,  // 13 rust
-    1800.0f,  // 14 rubble
-    7800.0f,  // 15 pipe_metal
-    1400.0f,  // 16 neon_tube
-    2500.0f,  // 17 glass
-    3.0f   ,  // 18 toxic_gas
-    2300.0f,  // 19 asphalt
-    2900.0f,  // 20 door_steel
-    7800.0f,  // 21 door_hermetic
-    1020.0f,  // 22 urine
-    1800.0f,  // 23 rubble_concrete
-    1200.0f,  // 24 rubble_soil
-    1650.0f,  // 25 rubble_slab_tan
-    600.0f ,  // 26 rubble_plaster
-    525.0f ,  // 27 rubble_parquet
-    5850.0f,  // 28 rubble_shop_shutter
-    900.0f ,  // 29 rubble_lino
-    5850.0f,  // 30 rubble_factory_wall
-    5850.0f,  // 31 rubble_tread
-    3900.0f,  // 32 rubble_rust
-    5850.0f,  // 33 rubble_pipe_metal
-    1050.0f,  // 34 rubble_neon_tube
-    1875.0f,  // 35 rubble_glass
-    1725.0f,  // 36 rubble_asphalt
-    2175.0f   // 37 rubble_door_steel
+    1.204f   ,  //  0 air
+    2400.000f,  //  1 concrete
+    1600.000f,  //  2 soil
+    1000.000f,  //  3 water
+    2200.000f,  //  4 slab_tan
+    7800.000f,  //  5 door
+    2400.000f,  //  6 hub_pad
+    800.000f ,  //  7 plaster
+    700.000f ,  //  8 parquet
+    7800.000f,  //  9 shop_shutter
+    1200.000f,  // 10 lino
+    7800.000f,  // 11 factory_wall
+    7800.000f,  // 12 tread
+    5200.000f,  // 13 rust
+    1800.000f,  // 14 rubble
+    7800.000f,  // 15 pipe_metal
+    1400.000f,  // 16 neon_tube
+    2500.000f,  // 17 glass
+    3.000f   ,  // 18 toxic_gas
+    2300.000f,  // 19 asphalt
+    2900.000f,  // 20 door_steel
+    7800.000f,  // 21 door_hermetic
+    1020.000f,  // 22 urine
+    1800.000f,  // 23 rubble_concrete
+    1200.000f,  // 24 rubble_soil
+    1650.000f,  // 25 rubble_slab_tan
+    600.000f ,  // 26 rubble_plaster
+    525.000f ,  // 27 rubble_parquet
+    5850.000f,  // 28 rubble_shop_shutter
+    900.000f ,  // 29 rubble_lino
+    5850.000f,  // 30 rubble_factory_wall
+    5850.000f,  // 31 rubble_tread
+    3900.000f,  // 32 rubble_rust
+    5850.000f,  // 33 rubble_pipe_metal
+    1050.000f,  // 34 rubble_neon_tube
+    1875.000f,  // 35 rubble_glass
+    1725.000f,  // 36 rubble_asphalt
+    2175.000f   // 37 rubble_door_steel
 };
 
 // (material_subvoxel_mass_kg СНЕСЁН аудитом 2026-08-25 решением владельца:

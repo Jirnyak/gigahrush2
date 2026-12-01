@@ -21,7 +21,10 @@ const uint kMaterialCsvRows = 23u;
 //     never drawn by the world pass; the body collector writes this id so
 //     bodies keep the pre-existing look; референс среды: flow/diffusion
 //     1.0 = воздух уступает место и выравнивается за один подтик — единица
-//     шкалы
+//     шкалы; ПЛОТНОСТЬ 1.204 кг/м³ (15°C) — одна правда воздуха (владелец
+//     2026-12-01: вариант «воздух 1.204, потом температура»): газ легче
+//     поднимается тем же законом плотности, частицы верле читают её
+//     отсюда, а не своей константой
 //   1 concrete             smooth   authored                 CV 0.0800
 //     aged Soviet panel concrete; poured smooth, no panel seams
 //   2 soil                 smooth   authored                 CV 0.2200
@@ -70,9 +73,9 @@ const uint kMaterialCsvRows = 23u;
 //     (neon-topology.md)
 //  18 toxic_gas            generic  authored                 CV 0.0000
 //     удушливый газ шахт — МАТЕРИЯ автомата (S16): плотность хлора ~3
-//     кг/м³ при табличном воздухе 0 — тонет и стелется по полу; diffusion
-//     0.5 = тяжёлый газ ползёт вдвое медленней воздуха-референса;
-//     твёрдость 0 — рассеивается любым касанием карва; свету не преграда
+//     кг/м³ при воздухе 1.204 — тонет и стелется по полу; diffusion 0.5 =
+//     тяжёлый газ ползёт вдвое медленней воздуха-референса; твёрдость 0 —
+//     рассеивается любым касанием карва; свету не преграда
 //  19 asphalt              smooth   authored                 CV 0.1000
 //     AUTHORED: дорожное полотно хрущей — тёмный асфальт с широкими
 //     латками; твёрдость 224 между slab_tan 192 и concrete 256: битум
@@ -456,42 +459,42 @@ const uint kMatPhase[38] = uint[38](
 // (CANON S16.2: тяжелее — тонет, легче — всплывает).
 // Зеркало kMatDensity [world/material_props.h].
 const float kMatDensity[38] = float[38](
-    0.0   ,  //  0 air
-    2400.0,  //  1 concrete
-    1600.0,  //  2 soil
-    1000.0,  //  3 water
-    2200.0,  //  4 slab_tan
-    7800.0,  //  5 door
-    2400.0,  //  6 hub_pad
-    800.0 ,  //  7 plaster
-    700.0 ,  //  8 parquet
-    7800.0,  //  9 shop_shutter
-    1200.0,  // 10 lino
-    7800.0,  // 11 factory_wall
-    7800.0,  // 12 tread
-    5200.0,  // 13 rust
-    1800.0,  // 14 rubble
-    7800.0,  // 15 pipe_metal
-    1400.0,  // 16 neon_tube
-    2500.0,  // 17 glass
-    3.0   ,  // 18 toxic_gas
-    2300.0,  // 19 asphalt
-    2900.0,  // 20 door_steel
-    7800.0,  // 21 door_hermetic
-    1020.0,  // 22 urine
-    1800.0,  // 23 rubble_concrete
-    1200.0,  // 24 rubble_soil
-    1650.0,  // 25 rubble_slab_tan
-    600.0 ,  // 26 rubble_plaster
-    525.0 ,  // 27 rubble_parquet
-    5850.0,  // 28 rubble_shop_shutter
-    900.0 ,  // 29 rubble_lino
-    5850.0,  // 30 rubble_factory_wall
-    5850.0,  // 31 rubble_tread
-    3900.0,  // 32 rubble_rust
-    5850.0,  // 33 rubble_pipe_metal
-    1050.0,  // 34 rubble_neon_tube
-    1875.0,  // 35 rubble_glass
-    1725.0,  // 36 rubble_asphalt
-    2175.0   // 37 rubble_door_steel
+    1.204   ,  //  0 air
+    2400.000,  //  1 concrete
+    1600.000,  //  2 soil
+    1000.000,  //  3 water
+    2200.000,  //  4 slab_tan
+    7800.000,  //  5 door
+    2400.000,  //  6 hub_pad
+    800.000 ,  //  7 plaster
+    700.000 ,  //  8 parquet
+    7800.000,  //  9 shop_shutter
+    1200.000,  // 10 lino
+    7800.000,  // 11 factory_wall
+    7800.000,  // 12 tread
+    5200.000,  // 13 rust
+    1800.000,  // 14 rubble
+    7800.000,  // 15 pipe_metal
+    1400.000,  // 16 neon_tube
+    2500.000,  // 17 glass
+    3.000   ,  // 18 toxic_gas
+    2300.000,  // 19 asphalt
+    2900.000,  // 20 door_steel
+    7800.000,  // 21 door_hermetic
+    1020.000,  // 22 urine
+    1800.000,  // 23 rubble_concrete
+    1200.000,  // 24 rubble_soil
+    1650.000,  // 25 rubble_slab_tan
+    600.000 ,  // 26 rubble_plaster
+    525.000 ,  // 27 rubble_parquet
+    5850.000,  // 28 rubble_shop_shutter
+    900.000 ,  // 29 rubble_lino
+    5850.000,  // 30 rubble_factory_wall
+    5850.000,  // 31 rubble_tread
+    3900.000,  // 32 rubble_rust
+    5850.000,  // 33 rubble_pipe_metal
+    1050.000,  // 34 rubble_neon_tube
+    1875.000,  // 35 rubble_glass
+    1725.000,  // 36 rubble_asphalt
+    2175.000   // 37 rubble_door_steel
 );
