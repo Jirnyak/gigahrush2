@@ -56,11 +56,18 @@ inline constexpr std::size_t kMaxCrateBands = 4;
 // примитивами ([game/floor_dress.h] seed_wall_interactables — ВИСИТ на стене;
 // seed_floor_standing_devices — СТОИТ на полу спиной к стене) и читает ЭТУ
 // таблицу, не ветвится по этажам.
+// ПАРА «ПРОП + НАВЕСЫ» (items-as-props П4а–в, 2026-12-01): модель не несёт ни
+// света, ни смысла, поэтому полоса называет строку lights.csv и строку
+// interactables.csv сама — плафон светит, щиток тёмный, у терминала интерактор.
+// УМОЛЧАНИЙ НЕТ (решение владельца 6 «пару ставит модуль, умолчаний нет»,
+// подтверждено 2026-12-01): агрегат строки модуля, забывший навес, —
+// предупреждение компилятора (-Wmissing-field-initializers), а не тихо тёмная
+// лампа или немой станок.
 struct DeviceBand {
-    PropId prop;                     // что ставить — строка props.csv (модель)
-    std::uint16_t per2000;           // сколько из 2000 кандидатов достаётся этой полосе
-    LightId light = kNoLight;        // строка lights.csv (kNoLight = без света)
-    InteractId interact = kNoInteract; // строка interactables.csv (kNoInteract = декор)
+    PropId prop;            // что ставить — строка props.csv (модель)
+    std::uint16_t per2000;  // сколько из 2000 кандидатов достаётся этой полосе
+    LightId light;          // строка lights.csv, kNoLight — без света
+    InteractId interact;    // строка interactables.csv, kNoInteract — декор
 };
 inline constexpr std::size_t kMaxDeviceBands = 4;
 

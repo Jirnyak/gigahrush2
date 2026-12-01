@@ -297,6 +297,75 @@ restore обязан восстановить ПАРУ, а не вывести �
 (`SeedCell`, `seed_step`, `seed_faces`, `is_solid_cell`) открыт в `prop_system.h`.
 Поведение не менялось.
 
+**П4(а) — ИСПОЛНЕН 2026-12-01 ДВАЖДЫ И СВЕДЁН (десятый заход + marko1olo `19d43b24`).**
+Обе сессии взяли один пункт очереди параллельно. Владелец: «берём лучшее, плохое
+отбрасываем, спорное — ко мне». База — версия marko1olo (уже в `main`): `data/lights.csv`
+(с колонками `cpp_name`, `note`) → `tools/gen_light_table.py` → `light_table.h` (T);
+модуль навеса `prop_light` (L5) — дверь `attach_prop_light@src/game/prop_light.h`, туда
+же вынесены `PropLight`, `ShieldProgram`, программы щитков и сбор инстансов (разрез
+лестницы чище, чем был у меня); `PropLight.lightId` и `PropRecord.lightId` (u16, wire 50,
+файл этажа **v10**); `items.csv` — колонка-ссылка `light`. Из десятого захода поверх:
+прибор `[свет] этаж N: навесов света X (сеть Y), отпечаток Z`
+(`light_census@src/game/prop_light.h`) — **отпечаток версии marko1olo бит-в-бит равен
+эталону до переноса** на этажах 4 (13588 `7c18d74c1c086295`), 5 (3957
+`54d54a93f32f45e3`), 6 (1377 `b7e7331a2b64ca6a`); полоса `DeviceBand::light` **без
+умолчания** (решение владельца 2026-12-01 по решению 6 — забытый свет ловит компилятор);
+суды `test_light_is_a_hang_not_a_model`, пары в сеялках стен и потолка, тождество света
+полос каталога, round-trip навесов трёх носителей (лампа, выключенный и сорванный
+экран) — мутации «сеялка без света» (потолок и стены), «restore без навеса», «сбор без
+строки», «подвес ноль», «мерцание мимо поверхности» были красными на моей версии той же
+формы. Пин game_test, который `19d43b24` не поднял (ctest был красным только им: 252075,
+0 провалов), поднят при сведении. Колонки ВВ `props.csv` не тронуты. Нюансы: консольный
+`spawn_prop` рождает модель без света; точка руки фонаря — литералы от камеры (П2).
+
+**П4(б) — РАЗОБРАН, ПРИБОР СТОИТ, КОДА ПЕРЕНОСА НЕТ (десятый заход, 2026-12-01).**
+Приёмка — два отпечатка бит-в-бит, прибор `report_floor_places@src/app/main.cpp`
+(строка `[место] … [запас] …` после пересчёта запаса на каждом прибытии;
+`interactor_census@src/game/interactor.h`, `rooms_supply_print@src/game/room_supply.h`).
+**Эталон** (`--shot --frames 20`, свежий мир, повтор совпал):
+- этаж 4: интеракторов на пропах 25351 (деяние 21840) `6c657634ca120b2f`; запас — комнат 718 `1470d11295730548`;
+- этаж 5: 1076 (0) `f9cc570d529e675f`; запас — 30 `40caecd4a8fa822b`;
+- этаж 6: 7059 (6840) `da7df582c447123b`; запас — 4376 `a8fe6ae3c325097f`.
+
+**Форма (сверена разведкой по коду, все адреса — в отчёте десятого захода):**
+1. `data/interactors.csv` — `id,kind,verbs,craft_station`; 14 строк = сегодняшние строки
+   `props.csv` с `interact != None`, те же id и числа (terminal, electrical_shield,
+   kitchen_stove, kitchen_table, toilet_pan, bed_cot, supply_crate, lift_button,
+   lift_panel, workbench, lathe, lab_bench, sofa, sink). `kind` — `cpp_name` словаря
+   видов `interactables.csv` (он остаётся словарём видов с подсказкой, ординалы
+   append-only). Генератор `gen_interactor_table.py` → `interactor_table.h` (T):
+   `InteractorId`, `kNoInteractor = 255`, `InteractorDef{InteractKind kind; u8
+   craftStation}`, `kInteractorVerbs`; женитьба «craft ⟺ станция» и печать мёртвых
+   глаголов переезжают сюда из `gen_prop_table.py`.
+2. `Interactable` получает `InteractorId row` (как `PropLight.row`); дверь
+   `attach_interactor(reg, carrier, InteractorId)` в модуле `interactor` (L5) кладёт
+   вид и строку. `spawn_prop_from_id` интерактора не кладёт; `spawn_prop(kind…)` теряет
+   вид шагом (в).
+3. Читатели переводятся на строку интерактора: `supply_add_prop`/`rooms_supply_rebuild`
+   (вид `Interactable` + `StaticPropTag`), `mark_dynamic` и смерть GpuHandoff (−1 по
+   строке), `prop_fits_room` → по строке (модули держат пары «проп + интерактор» в своих
+   списках мебели), `serve_prop_verb` → по строке, `prop_craft_station` → по строке
+   (`craft_station_under_aim` и E-ветка в `main.cpp`, табличка в `focus.cpp`).
+4. Запас: +1 при рождении из двери пропа УХОДИТ (на прибытии пересчёт идёт после всех
+   постановок — `main.cpp`, `rooms_supply_rebuild` после `floor_entity_half`); дверь
+   навеса L5 запас L6 не зовёт (лестница). **Дефект, найденный разведкой и чинимый тем же
+   шагом:** пересчёт считает и СОРВАННЫЕ пропы, а инкремент их вычитает (S12.4
+   «сорванный перестаёт быть оснащением») — пересчёт должен брать только носители со
+   `StaticPropTag`. Интерактор у сорванного остаётся (F на упавшей койке работает, как
+   сегодня) — нюанс назвать владельцу.
+5. Пару ставят: полоса `DeviceBand` (+ поле `interactor`, без умолчания), мебель модулей
+   хрущей и падика, обвес лифта `door.cpp` (кнопка, панель), ящик `container.cpp`,
+   запись сейва (`PropRecord.interactor`, wire 50, файл этажа v11; флаг inactive — после
+   навеса). Консоль рождает модель без интерактора (оболочка).
+6. Гейты: `interactors.csv` под `csv_columns` сразу, `_giga_csv_vs_header` по образцу
+   lights, `tools/ladder_rungs.txt` строка `interactor_table T`, окно модуля получает
+   `interactor.h` (закрепить в `source_rules`). Тесты: инвариант «вид Serve ⟺ глагол
+   деяния, ровно 6» (`suite_serve.inl`) — по строкам интерактора; оракул запаса
+   (`suite_rooms_object.inl`) — носитель с `StaticPropTag`.
+Риски: крафт в лестнице E стоит раньше Serve и смотрит станцию, не вид — строка со
+станцией и видом Serve открыла бы крафт (сегодня таких нет); `stamp_shield_programs`
+ключуется ВИДОМ щитка — вид остаётся на `Interactable`.
+
 **П4 — шаги внутри:** (а) строки света и зарядов, ссылки на них из `items.csv`
 (фонарь, граната) и из постановок; свет-колонки `items.csv` сносятся; (б) строки
 интерактора-смысла, глаголы и станция переезжают в них, запас комнаты считает

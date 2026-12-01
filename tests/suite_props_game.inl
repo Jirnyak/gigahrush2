@@ -8,7 +8,9 @@
 #include "game/floors/padic/padic.h"
 #include "game/floor_spec.h"
 #include "game/focus.h"      // focus_pick — прицел живого пути E
-#include "game/prop_light.h" // PropLight, attach_prop_light — навес света (L5)
+#include "game/prop_light.h" // PropLight, attach_prop_light, light_census — навес света (L5)
+#include "game/equip.h"      // item_lights — свет предмета ссылкой (П4а)
+#include "game/flicker.h"    // FlickerProfile — мерцание строки света
 #include "game/prop_system.h"
 #include "game/floor_dress.h"   // общие сеялки постановки (сборщик)
 #include "game/prop_verb.h"   // serve_interact_verb — глагол интерактора (таблица)
@@ -61,8 +63,10 @@ static void paint_slab(World& world, int x0, int x1, int z, int y0, int y1) {
 // литералами в prop_system.cpp до переноса политики в строку этажа
 // (FloorSpec::wallDevices). Тождество с каталогом проверяется ниже.
 constexpr game::DeviceBand kLegacyWallBands[] = {
-    {game::PropId::ElectricalShield, 7},
-    {game::PropId::Terminal, 4, game::LightId::Terminal},
+    {game::PropId::ElectricalShield, 7, game::kNoLight,
+     game::InteractId::ElectricalShield},
+    {game::PropId::Terminal, 4, game::LightId::Terminal,
+     game::InteractId::Terminal},
 };
 constexpr std::size_t kLegacyWallBandCount = 2;
 
@@ -72,8 +76,8 @@ constexpr std::size_t kLegacyWallBandCount = 2;
 // монетку бит-в-бит. Тождество с каталогом проверяется гейтом в
 // test_ceiling_lights_seed_and_collect.
 constexpr game::DeviceBand kLegacyLampMix[] = {
-    {game::PropId::FloodLamp, 1, game::LightId::FloodLamp},
-    {game::PropId::BareBulb, 1, game::LightId::BareBulb},
+    {game::PropId::FloodLamp, 1, game::LightId::FloodLamp, game::kNoInteract},
+    {game::PropId::BareBulb, 1, game::LightId::BareBulb, game::kNoInteract},
 };
 constexpr std::size_t kLegacyLampMixCount = 2;
 
@@ -137,7 +141,9 @@ static void test_wall_interactables_seed_and_collect() {
     CHECK(game::seed_wall_interactables(reg, world, layer, seed, nullptr, 0) == 0);
     {
         // ...полоса из одних нулевых весов — тоже ноль (слоты пропускаются)...
-        constexpr game::DeviceBand zero[] = {{game::PropId::Terminal, 0}};
+        constexpr game::DeviceBand zero[] = {
+            {game::PropId::Terminal, 0, game::LightId::Terminal,
+             game::InteractId::Terminal}};
         CHECK(game::seed_wall_interactables(reg, world, layer, seed, zero, 1) == 0);
     }
     // ...а строка каталога этажа несёт РОВНО легаси-полосы: перенос принят
@@ -147,6 +153,9 @@ static void test_wall_interactables_seed_and_collect() {
         for (std::size_t b = 0; b < kLegacyWallBandCount; ++b) {
             CHECK(spec.wallDevices[b].prop == kLegacyWallBands[b].prop);
             CHECK(spec.wallDevices[b].per2000 == kLegacyWallBands[b].per2000);
+            // Пара полосы (П4а): свет — строка lights.csv, называет полоса.
+            CHECK(spec.wallDevices[b].light == kLegacyWallBands[b].light);
+            CHECK(spec.wallDevices[b].interact == kLegacyWallBands[b].interact);
         }
         for (std::size_t b = kLegacyWallBandCount; b < game::kMaxDeviceBands; ++b)
             CHECK(spec.wallDevices[b].per2000 == 0);
@@ -161,6 +170,24 @@ static void test_wall_interactables_seed_and_collect() {
     CHECK(terms + shields == static_cast<int>(n));
     CHECK(terms > 0);
     CHECK(shields > 0);
+    // ПАРА ПОЛОСЫ (П4а): экран терминала светит строкой terminal, щиток —
+    // тёмный (полоса называет kNoLight). Без этих проверок сеялка, забывшая
+    // свет полосы, проходила суд (мутация «сеялка без света» была зелёной).
+    {
+        int litTerms = 0, litShields = 0;
+        for (auto e2 : reg.view<const game::Interactable, const Transform>()) {
+            if (reg.get<const Transform>(e2).layer != layer) continue;
+            const game::PropLight* pl = reg.try_get<const game::PropLight>(e2);
+            if (pl == nullptr) continue;
+            const auto k = reg.get<const game::Interactable>(e2).kind;
+            if (k == game::Interactable::Kind::Terminal &&
+                pl->lightId == static_cast<std::uint16_t>(game::LightId::Terminal))
+                ++litTerms;
+            if (k == game::Interactable::Kind::ElectricalShield) ++litShields;
+        }
+        CHECK(litTerms == terms);
+        CHECK(litShields == 0);
+    }
 
     // collect_interactable_positions is the sim/HUD path — must see the same set.
     std::vector<vec3> termPos, shieldPos;
@@ -247,7 +274,9 @@ static void test_ceiling_lights_seed_and_collect() {
     // ГЕЙТ ПЕРЕНОСА (обе полярности): без смеси лампы не ставятся...
     CHECK(game::seed_ceiling_lights(reg, world, layer, seed, nullptr, 0) == 0);
     {
-        constexpr game::DeviceBand zero[] = {{game::PropId::BareBulb, 0}};
+        constexpr game::DeviceBand zero[] = {
+            {game::PropId::BareBulb, 0, game::LightId::BareBulb,
+             game::kNoInteract}};
         CHECK(game::seed_ceiling_lights(reg, world, layer, seed, zero, 1) ==
               0);
     }
@@ -259,6 +288,7 @@ static void test_ceiling_lights_seed_and_collect() {
         for (std::size_t b = 0; b < kLegacyLampMixCount; ++b) {
             CHECK(sp.ceilingLights[b].prop == kLegacyLampMix[b].prop);
             CHECK(sp.ceilingLights[b].per2000 == kLegacyLampMix[b].per2000);
+            CHECK(sp.ceilingLights[b].light == kLegacyLampMix[b].light);
         }
         for (std::size_t b = kLegacyLampMixCount; b < game::kMaxDeviceBands;
              ++b)
@@ -274,17 +304,28 @@ static void test_ceiling_lights_seed_and_collect() {
 
     // Смесь ЖИВАЯ обеими полосами — перетасовку плафонов не ловил ни один
     // тест (считалась только сумма), а это ровно то, что переносится.
+    // ПАРА ПОЛОСЫ (П4а): каждый плафон несёт навес СВОЕЙ строки света —
+    // модель света не несёт, и сеялка, забывшая свет полосы, дала бы тёмный
+    // этаж при той же расстановке.
     {
-        int nBulb = 0, nFlood = 0;
+        int nBulb = 0, nFlood = 0, paired = 0;
         for (auto e2 : reg.view<const game::PropOf, const Transform>()) {
             if (reg.get<const Transform>(e2).layer != layer) continue;
             const game::PropId id = reg.get<const game::PropOf>(e2).id;
             if (id == game::PropId::BareBulb) ++nBulb;
             else if (id == game::PropId::FloodLamp) ++nFlood;
+            const game::PropLight* pl = reg.try_get<const game::PropLight>(e2);
+            const game::LightId want = id == game::PropId::BareBulb
+                                           ? game::LightId::BareBulb
+                                           : game::LightId::FloodLamp;
+            if (pl != nullptr &&
+                pl->lightId == static_cast<std::uint16_t>(want))
+                ++paired;
         }
         CHECK(nBulb > 0);
         CHECK(nFlood > 0);
         CHECK(nBulb + nFlood == static_cast<int>(n));
+        CHECK(paired == static_cast<int>(n));
     }
 
     auto view = reg.view<const game::PropLight, const Transform>();
@@ -2159,6 +2200,82 @@ static void test_lamp_rows_are_gpu_handoff_neon() {
 }
 
 
+// НАВЕС СВЕТА — НЕ МОДЕЛЬ (items-as-props П4а, CANON S32.4–5, 2026-12-01).
+// Проп рождается тёмным: свет в props.csv больше не живёт. Светит только то,
+// на что постановка положила навес строки lights.csv дверью attach_prop_light;
+// числа — строки, подвес — полвысоты МОДЕЛИ носителя, без модели (голый якорь)
+// — ноль; мерцание строки ложится в биты поверхности. Предмет светит строкой
+// той же таблицы (колонка `light` items.csv).
+static void test_light_is_a_hang_not_a_model() {
+    Registry reg;
+    World world;
+    const LayerId layer = 7;
+    world.grid().fill_cell(14, 6, 14, kMatConcrete);
+    game::SubVoxelAnchor anchor{};
+    anchor.cx = 14;
+    anchor.cy = 6;
+    anchor.cz = 14;
+    anchor.subX = 4;
+    anchor.subY = 4;
+    anchor.subZ = 4;
+    anchor.face = 0;
+    const vec3 pos{14.5f * 2.0f, 6.5f * 2.0f, 14.5f * 2.0f};
+
+    // Модель без навеса — тёмная: ни компонента, ни мерцания поверхности.
+    const auto bulb = game::spawn_prop_from_id(reg, world, pos, anchor,
+                                               game::PropId::BareBulb, layer);
+    CHECK(reg.valid(bulb));
+    CHECK(!reg.all_of<game::PropLight>(bulb));
+    CHECK((reg.get<game::PropMesh>(bulb).flags & 0x07u) == 0u);
+    CHECK(game::light_census(reg, layer).lights == 0u);
+
+    // «Света нет» — дверь отказывает и ничего не кладёт.
+    CHECK(game::attach_prop_light(reg, bulb, game::kNoLight) == entt::null);
+    CHECK(!reg.all_of<game::PropLight>(bulb));
+
+    // Пара: числа — строки bare_bulb, подвес — полвысоты модели (0.22 м / 2).
+    CHECK(game::attach_prop_light(reg, bulb, game::LightId::BareBulb) == bulb);
+    const game::PropLight& pl = reg.get<game::PropLight>(bulb);
+    const game::LightDef& d = game::light_def(game::LightId::BareBulb);
+    CHECK(pl.lightId == static_cast<std::uint16_t>(game::LightId::BareBulb));
+    CHECK(pl.radiusM == static_cast<float>(d.radiusMm) * 0.001f);
+    CHECK(pl.intensity == static_cast<float>(d.intensityE3) * 0.001f);
+    CHECK(pl.color.y == game::light_color(d).y);
+    CHECK(pl.dropM == reg.get<game::PropMesh>(bulb).scale.z * 0.5f);
+    CHECK(pl.dropM > 0.10f && pl.dropM < 0.12f);
+    CHECK(pl.flicker == static_cast<std::uint8_t>(game::FlickerProfile::Mains));
+    CHECK((reg.get<game::PropMesh>(bulb).flags & 0x07u) ==
+          static_cast<std::uint8_t>(game::FlickerProfile::Mains));
+
+    // Голый якорь (S32.4 «свет без лампочки»): носитель без модели светит
+    // той же строкой, подвеса нет.
+    const Entity bare = reg.create();
+    reg.emplace<Transform>(bare, vec3{pos.x + 4.0f, pos.y, pos.z}, layer);
+    CHECK(game::attach_prop_light(reg, bare, game::LightId::StreetLamp) == bare);
+    CHECK(reg.get<game::PropLight>(bare).dropM == 0.0f);
+
+    const game::LightCensus lc = game::light_census(reg, layer);
+    CHECK(lc.lights == 2u);
+    CHECK(lc.mains == 2u);
+    CHECK(lc.print != 0u);
+    // Отпечаток видит числа навеса: подмена строки меняет его.
+    CHECK(game::attach_prop_light(reg, bare, game::LightId::FloodLamp) == bare);
+    CHECK(game::light_census(reg, layer).print != lc.print);
+
+    // Предмет светит строкой той же таблицы: фонарь — конус 30°, белый.
+    const game::ItemId torch = game::item_by_string("flashlight");
+    CHECK(game::item_lights(torch));
+    CHECK(game::item_def(torch).light ==
+          static_cast<std::uint16_t>(game::LightId::Flashlight));
+    CHECK(game::light_def(game::LightId::Flashlight).coneDeg == 30u);
+    CHECK(!game::item_lights(game::item_by_string("acid_bottle")));
+    std::printf("[props] навес света: модель тёмная, пара светит строкой "
+                "(r=%.1f м, подвес %.2f м), голый якорь подвес 0, фонарь "
+                "строкой lights.csv; перепись %u навесов\n",
+                pl.radiusM, pl.dropM, lc.lights);
+}
+
+
 // Выстрел в лампу ([markoaudit/plans/lamp-gpuhandoff.md] C): снаряд в радиусе
 // kProjHitRadius от якорного пропа рвёт его по fall_mode строки. Для
 // GpuHandoff-лампы это burst осколков в общую очередь, тонированный её
@@ -2700,6 +2817,7 @@ void test_props_game_all() {
     test_furniture_is_not_a_terminal();
     test_lamp_rows_are_gpu_handoff_neon();
     test_projectile_shatters_lamp_and_light_dies();
+    test_light_is_a_hang_not_a_model();
     test_sim_owned_terminals_seed_and_interact();
     test_collect_static_prop_mesh_instances_shapes();
     test_corpse_and_loot_are_interactable();

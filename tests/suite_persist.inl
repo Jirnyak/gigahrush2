@@ -98,6 +98,7 @@ void full_round_trip() {
         top_anchor(8, 9, 10), PropId::Terminal, layer);
     CHECK(offTerm != entt::null);
     CHECK(attach_prop_interact(reg, offTerm, InteractId::Terminal) == offTerm);
+    CHECK(attach_prop_light(reg, offTerm, LightId::Terminal) == offTerm);
     reg.get<Interactable>(offTerm).active = false;
 
     // Ящик-проп с НЕтривиальным инвентарём (бит-в-бит — главный гейт).
@@ -133,6 +134,8 @@ void full_round_trip() {
         top_anchor(12, 9, 10), PropId::Terminal, layer);
     CHECK(torn != entt::null);
     CHECK(attach_prop_interact(reg, torn, InteractId::Terminal) == torn);
+    // Сорванный светящийся — навес едет с ним (динамический хвост света).
+    CHECK(attach_prop_light(reg, torn, LightId::Terminal) == torn);
     prop_detach(reg, torn, bus);
     CHECK(!reg.all_of<StaticPropTag>(torn));
     // Лежащая ПОЗА (v4): тело перевёрнуто — 120° вокруг (1,1,1). Сейв обязан
@@ -237,15 +240,33 @@ void full_round_trip() {
     bus2.init();
     spawn_prop_records(reg2, w2, layer, ents2.props.data(), ents2.props.size(),
                        bus2);
-    // Строка света (v10) возродилась ровно у одного пропа (lamp -> BareBulb).
+    // Навесы света вернулись ПАРОЙ записи (v10): лампа — строкой bare_bulb
+    // с числами строки и подвесом модели, оба терминала (выключенный и
+    // сорванный) — экраном, ящик без навеса остаётся тёмным.
     {
-        int nLit = 0;
-        for (auto le : reg2.view<const PropLight>()) {
-            ++nLit;
-            CHECK(reg2.get<const PropLight>(le).lightId ==
-                  static_cast<std::uint16_t>(LightId::BareBulb));
+        int bulbLights = 0, crtLights = 0, darkCrates = 0;
+        for (auto le : reg2.view<const PropOf, const Transform>()) {
+            if (reg2.get<const Transform>(le).layer != layer) continue;
+            if (const PropLight* pl = reg2.try_get<PropLight>(le)) {
+                if (pl->lightId == static_cast<std::uint16_t>(LightId::BareBulb)) {
+                    ++bulbLights;
+                    CHECK(pl->radiusM ==
+                          static_cast<float>(
+                              light_def(LightId::BareBulb).radiusMm) * 0.001f);
+                    CHECK(pl->dropM == reg2.get<PropMesh>(le).scale.z * 0.5f);
+                }
+                if (pl->lightId == static_cast<std::uint16_t>(LightId::Terminal))
+                    ++crtLights;
+            } else if (reg2.all_of<Container>(le)) {
+                ++darkCrates;
+            }
         }
-        CHECK(nLit == 1);
+        CHECK(bulbLights == 1);
+        CHECK(crtLights == 2);
+        CHECK(darkCrates == 1);
+        std::printf("[persist] навесы света вернулись парой записи: лампа %d, "
+                    "экраны %d, тёмный ящик %d\n", bulbLights, crtLights,
+                    darkCrates);
     }
     spawn_corpse_records(reg2, layer, floorNo, ents2.corpses.data(),
                          ents2.corpses.size(), steer_frame_of(&w2.gravity()));

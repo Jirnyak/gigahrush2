@@ -5,7 +5,8 @@
 // EMISSIVE поверхности (prop.frag), и синхронность плафона со светом держится
 // именно идентичностью чистой функции от (профиль, позиция, время).
 //
-// Профиль — колонка `flicker` в data/props.csv (FlickerProfile ordinal).
+// Профиль — колонка `flicker` строки света data/lights.csv (FlickerProfile
+// ordinal); навес света кладёт его и на поверхность носителя.
 #pragma once
 
 #include <cmath>

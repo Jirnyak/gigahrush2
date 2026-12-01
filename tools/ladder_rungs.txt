@@ -58,6 +58,7 @@ focus               L5
 craft               L5   # станция крафта
 craft_table         L5   # кодоген, реализует объявление craft.h
 prop_light          L5   # навес света: PropLight, ShieldProgram (CANON S32 П4а)
+interactor          L5   # навес интерактора: вид + строка interactors.csv, перепись
 
 # --- L6 ЗОНЫ ---------------------------------------------------------------------
 room_supply         L6   # запас комнаты

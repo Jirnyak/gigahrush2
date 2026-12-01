@@ -29,7 +29,7 @@ constexpr std::uint32_t kSaltLight = 0x44444444u;
 constexpr std::uint32_t kSaltFloorDevice = 0x55555555u;
 
 // LAMP PITCH AND HEADROOM DERIVE FROM THE FIXTURE'S OWN REACH, not from taste.
-// props.csv gives BareBulb light_radius_mm; two numbers fall straight out of it:
+// lights.csv gives bare_bulb radius_mm; two numbers fall straight out of it:
 //
 //   pitch    — neighbouring pools must OVERLAP, so the spacing ceiling is two
 //              radii: 24 m = 12 cells. The pitch also has to TILE THE TORUS —

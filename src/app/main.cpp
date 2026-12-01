@@ -110,6 +110,7 @@
 #include "game/event_bus.h"
 #include "game/flicker.h"
 #include "game/light_bake.h"
+#include "game/interactor.h"    // interactor_census — перепись мест
 #include "game/prop_system.h"
 #include "game/floor_dress.h"  // общие сеялки постановки (сборщик)
 #include "game/investigate.h"
@@ -1065,8 +1066,8 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
     // не свет камеры: его находят в луте, экипируют решением (`equip`), его
     // можно проиграть в кости или отдать — закон «НПЦ = игрок» цел. NPC
     // получат тот же путь, когда ai_equip_step научится инструментам.
-    // Цвет пока белый — цветовые колонки items.csv добавим с первым цветным
-    // носимым источником ([item_table.h]).
+    // Числа света — строка системы освещения, которую называет предмет
+    // (колонка `light`, data/lights.csv; П4а): цвет, радиус, конус, мерцание.
     if (pool && reg.valid(player)) {
         const game::NpcRef* nr = reg.try_get<game::NpcRef>(player);
         const game::Equipped* eq = reg.try_get<game::Equipped>(player);
@@ -1716,9 +1717,36 @@ void floor_light_rebuild(Registry& reg, const World& world, int floorNumber,
     // begin_floor_nav (следом за нами у всех вызывающих) отдаст её бейку
     // видимости ДО start_fresh.
     rebuild_static_light_table(reg, layer, /*reset=*/true);
+
+    // Перепись навесов света: число и отпечаток каждым прибытием — правка
+    // источника чисел света обязана оставить отпечаток бит-в-бит.
+    const game::LightCensus lc = game::light_census(reg, layer);
+    std::fprintf(stderr,
+                 "[свет] этаж %d: навесов света %u (сеть %u), отпечаток %016llx\n",
+                 floorNumber, lc.lights, lc.mains,
+                 static_cast<unsigned long long>(lc.print));
 }
 
 
+
+// ПЕРЕПИСЬ МЕСТ ЭТАЖА — строки `[место]`/`[запас]` после пересчёта запаса на
+// каждом прибытии: интеракторы пропов (число, Serve, отпечаток) и отпечаток
+// векторов предложения комнат. Перенос источника смысла (строка пропа →
+// строка интерактора, П4б) обязан оставить оба отпечатка бит-в-бит.
+static void report_floor_places(const Registry& reg,
+                                const game::FloorRooms& rooms, LayerId layer,
+                                int floorNumber) {
+    const game::InteractorCensus ic = game::interactor_census(reg, layer);
+    std::uint32_t supplied = 0;
+    const std::uint64_t sp = game::rooms_supply_print(rooms, supplied);
+    std::fprintf(stderr,
+                 "[место] этаж %d: интеракторов на пропах %u (деяние %u), "
+                 "отпечаток %016llx; [запас] комнат с предложением %u, "
+                 "отпечаток %016llx\n",
+                 floorNumber, ic.hangs, ic.serve,
+                 static_cast<unsigned long long>(ic.print), supplied,
+                 static_cast<unsigned long long>(sp));
+}
 
 // Upload StaticPropTag + PropMesh entities into PropPass after PropPlacer fills
 // non-interactable cosmetics. Interactable shapes (Terminal, ElectricalShield,
@@ -3186,6 +3214,7 @@ int main(int argc, char** argv) {
             // Развилка сущностей (S20.6): сидеры ИЛИ записи снимка.
             arrivedRestored = floor_entity_half(l0, currentFloor, /*tick*/ 0);
             game::rooms_supply_rebuild(floorRooms, reg, l0);
+            report_floor_places(reg, floorRooms, l0, currentFloor);
             game::stamp_shield_programs(reg, &floorRooms, l0);
             game::assign_lamp_shields(reg, l0);
             game::floor_declare_doors(doors, floorRooms, currentFloor,
@@ -4064,6 +4093,7 @@ int main(int argc, char** argv) {
     auto arrive_doors_nav = [&](LayerId nl, bool machine = false) {
         const auto tD0 = std::chrono::steady_clock::now();
         game::rooms_supply_rebuild(floorRooms, reg, nl);
+        report_floor_places(reg, floorRooms, nl, currentFloor);
         const auto tD1 = std::chrono::steady_clock::now();
         // Программы щитков + привязка ламп (S15.4): декларация модульных
         // данных, перештамповка на каждом прибытии (S18).
@@ -4576,6 +4606,7 @@ int main(int argc, char** argv) {
         arrivedRestored = floor_entity_half(nl, currentFloor, simTick);
         diffusion_driver_on_floor_built(diffusionDriver, stack.layer(nl), nl);
         game::rooms_supply_rebuild(floorRooms, reg, nl);
+        report_floor_places(reg, floorRooms, nl, currentFloor);
         game::stamp_shield_programs(reg, &floorRooms, nl);
         game::assign_lamp_shields(reg, nl);
         game::floor_declare_doors(doors, floorRooms, currentFloor,
@@ -12574,6 +12605,7 @@ int main(int argc, char** argv) {
                         // под --shot. [save.h]
                         arrivedRestored = floor_entity_half(nl, currentFloor, simTick);
                         game::rooms_supply_rebuild(floorRooms, reg, nl);
+                        report_floor_places(reg, floorRooms, nl, currentFloor);
                         game::stamp_shield_programs(reg, &floorRooms, nl);
                         game::assign_lamp_shields(reg, nl);
                         game::floor_declare_doors(doors, floorRooms, currentFloor,

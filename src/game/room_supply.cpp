@@ -79,6 +79,27 @@ void rooms_supply_rebuild(FloorRooms& fr, Registry& reg, LayerId layer) {
                             static_cast<int>(p.count));
 }
 
+std::uint64_t rooms_supply_print(const FloorRooms& fr, std::uint32_t& rooms) {
+    rooms = 0;
+    std::uint64_t h = 0xcbf29ce484222325ull;
+    for (std::size_t i = 0; i < fr.records.size(); ++i) {
+        const RoomId id = static_cast<RoomId>(i + 1);
+        const auto sup = fr.room_supply(id);
+        bool any = false;
+        for (std::size_t v = 0; v < kVerbCount; ++v) {
+            const std::int32_t x = sup[v];
+            any = any || x != 0;
+            for (int b = 0; b < 4; ++b) {
+                h ^= static_cast<std::uint8_t>(
+                    static_cast<std::uint32_t>(x) >> (8 * b));
+                h *= 0x100000001b3ull;
+            }
+        }
+        rooms += any ? 1u : 0u;
+    }
+    return h;
+}
+
 FloorRooms* rooms_in_ctx(Registry& reg) {
     return reg.ctx().find<FloorRooms>();
 }

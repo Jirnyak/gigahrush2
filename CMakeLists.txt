@@ -3058,7 +3058,13 @@ if(GIGA_BUILD_TESTS)
         # 252060 -> 252070 (+10, 2026-12-01, заслонки фазы света сняты): новая
         #   строка писателя MediumMatter — ожидание долга (+1) и законы вывода
         #   по строке (+9).
-        PASS_REGULAR_EXPRESSION "game_test: 252070 checks, 0 failures")
+        # 252070 -> 252113 (+43, 2026-12-01, items-as-props П4а — свет строкой
+        #   lights.csv, сведены версии marko1olo 19d43b24 и десятого захода):
+        #   у 19d43b24 +5 (пин не поднят — ctest был красным только им);
+        #   поверх test_light_is_a_hang_not_a_model +26, round-trip навесов
+        #   трёх носителей +6 (вместо проверки одной лампы), пара в полосах
+        #   каталога +4, пары сеялок стен и потолка +3.
+        PASS_REGULAR_EXPRESSION "game_test: 252113 checks, 0 failures")
 
     # Opaque-box E2E scenario suite (форк ce066615, переавторено под наши
     # сигнатуры).

@@ -101,8 +101,8 @@ inline constexpr FloorSpec kPadicRules{
     {{PropId::ElectricalShield, 7, kNoLight, InteractId::ElectricalShield},
      {PropId::Terminal, 4, LightId::Terminal, InteractId::Terminal}},
     {},
-    {{PropId::FloodLamp, 1, LightId::FloodLamp},
-     {PropId::BareBulb, 1, LightId::BareBulb}},
+    {{PropId::FloodLamp, 1, LightId::FloodLamp, kNoInteract},
+     {PropId::BareBulb, 1, LightId::BareBulb, kNoInteract}},
     {{ContainerKind::PublicBox, 30}, {ContainerKind::RoomStash, 55},
      {ContainerKind::Safe, 15}},
 };
