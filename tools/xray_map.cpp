@@ -42,6 +42,7 @@
 #include "game/needs.h"
 #include "game/npc_pool.h"
 #include "game/prop_system.h"
+#include "game/floor_dress.h"   // общие сеялки постановки (сборщик)
 #include "game/room.h"      // НАСТОЯЩИЕ комнаты: roomAt = раскраска клеток
 #include "game/samosbor.h"
 #include "world/destruct.h"

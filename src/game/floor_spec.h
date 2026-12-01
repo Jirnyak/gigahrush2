@@ -51,7 +51,7 @@ inline constexpr std::size_t kMaxCrateBands = 4;
 // дефектом). Вес per2000 — доля кандидатных клеток из 2000 (та же арифметика
 // spatial_hash % 2000, что жила литералом): щиток 7/2000 ≈ 0.35%.
 // per2000 == 0 — пустой слот полосы. Механика остаётся агностичными
-// примитивами ([game/prop_system.h] seed_wall_interactables — ВИСИТ на стене;
+// примитивами ([game/floor_dress.h] seed_wall_interactables — ВИСИТ на стене;
 // seed_floor_standing_devices — СТОИТ на полу спиной к стене) и читает ЭТУ
 // таблицу, не ветвится по этажам.
 struct DeviceBand {

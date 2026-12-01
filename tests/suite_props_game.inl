@@ -9,6 +9,7 @@
 #include "game/floor_spec.h"
 #include "game/focus.h"      // focus_pick — прицел живого пути E
 #include "game/prop_system.h"
+#include "game/floor_dress.h"   // общие сеялки постановки (сборщик)
 #include "game/prop_verb.h"   // serve_prop_verb — глагол вещи (таблица)
 #include "game/action.h"     // Acting / acting_phase_e3 — поза глаголов И3в
 #include "game/body_pose.h"  // form_part_joint, body_parts_step — поза тела

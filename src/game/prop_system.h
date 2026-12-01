@@ -407,62 +407,60 @@ int room_stand_spots(const World& world, const FloorRooms& rooms,
 bool prop_fits_room(PropId id, std::span<const std::int16_t, kVerbCount> declared);
 bool prop_fits_room(PropId id, const Room& r);
 
-// Seed wall-mounted devices by scanning MacroGrid with the deterministic
-// spatial_hash wall rules (kSaltWall branch in the .cpp). АГНОСТИЧНЫЙ
-// ПРИМИТИВ: ЧТО ставить и С КАКОЙ плотностью — полосы `bands` из строки
-// этажа ([game/floor_spec.h] FloorSpec::wallDevices, решение владельца
-// 2026-11-07 «политика расстановки в общем коде — дефект»); здесь только
-// механика (кандидат у стены, заподлицо по surface, якорь в клетку стены).
-// Полоса с per2000 == 0 пропускается. Returns count successfully spawned.
-// «СТЕНА» — СЛОВО ФРЕЙМА: сосед по оси КАСАТЕЛЬНОЙ ПЛОСКОСТИ гравитации
-// `world.gravity()`, а не фиксированно x/y (до 2026-11-08 шапка обещала
-// изотропию, которой в теле не было). Режим Zero объявляет все шесть граней —
-// по образцу bake_antourage; жребий при этом остаётся ОДИН на клетку, так что
-// заказанная строкой этажа плотность не умножается на число фреймов.
-// [jirnyak.md] §18 — sim must not read propPass.get_terminal_positions().
-std::uint32_t seed_wall_interactables(Registry& reg, const World& world,
-                                      LayerId layer, std::uint32_t seed,
-                                      const DeviceBand* bands,
-                                      std::size_t bandCount);
+// ---- ФРЕЙМ ПОСТАНОВКИ — чистая геометрия, общая у глаголов постановки и сеялок
+// сборщика ([floor_dress.h]). «Пол», «потолок», «стена» — слова фрейма
+// гравитации, а не буквы оси (CANON, изотропия).
+struct SeedFace {
+    int axis = 2;
+    int sign = -1;
+};
 
-// НАПОЛЬНЫЕ СТАНЦИИ (владелец 2026-11-07: «станки в мир»): тот же агностичный
-// примитив, что сеялка стен, но устройство СТОИТ НА ПОЛУ спиной к стене —
-// опора снизу обязательна, позиция прижата к реальной поверхности стены
-// (slide, как у панелей), якорь — в ПОЛ (вырезали пол — станок падает).
-// Полосы — FloorSpec::floorDevices строки этажа; соль своя (kSaltFloorDevice),
-// чтобы станок не коррелировал с панелью той же клетки. Returns count spawned.
-// «ПОЛ» — СЛОВО ФРЕЙМА: грань, ПРОТИВОПОЛОЖНАЯ направлению гравитации в этой
-// точке (`world.gravity()`), а не `z - 1`; «стена за спиной» — касательная
-// плоскость ЭТОЙ опоры. Режим Zero объявляет все шесть граней (образец —
-// bake_antourage): станок встаёт на ту, что первой окажется твёрдой, одним
-// проходом и одним жребием на клетку.
-std::uint32_t seed_floor_standing_devices(Registry& reg, const World& world,
-                                          LayerId layer, std::uint32_t seed,
-                                          const DeviceBand* bands,
-                                          std::size_t bandCount);
+// Что объявленные фреймы РАЗРЕШАЮТ сеялкам этого слоя. Один осевой режим даёт
+// по одной грани «пол»/«потолок» и две касательные оси; Zero — шесть и три.
+struct SeedFaces {
+    SeedFace down[kMaxGravityFrames]; // «пол» — грань ПРОТИВ направления «вверх»
+    SeedFace up[kMaxGravityFrames];   // «потолок» — грань ПО направлению «вверх»
+    int nDown = 0;
+    int nUp = 0;
+    bool tangent[3] = {false, false, false}; // оси касательных плоскостей
+};
 
-// Seed ceiling lamps from MacroGrid ceiling rules (kSaltLight, твёрдая грань
-// «вверх», одна лампа на блок pitch×pitch). АГНОСТИЧНЫЙ ПРИМИТИВ, как сеялки
-// стен и пола: КАКОЙ плафон — полосы `mix` из строки этажа
-// ([game/floor_spec.h] FloorSpec::ceilingLights). ВНИМАНИЕ: веса читаются как
-// СМЕСЬ (знаменатель Σ весов), а не как плотность из 2000 — плотность здесь
-// задаёт решётка блоков, выведенная из досягаемости плафона. Пустая смесь
-// (nullptr / все нули) = ни одной лампы. Шаг решётки и headroom по-прежнему
-// выведены из PropId::BareBulb как ЭТАЛОННОЙ фикстуры (не из полос: у
-// FloodLamp радиус вдвое больше, pitch стал бы 16 вместо 8 и ламп стало бы
-// вчетверо меньше).
-// «ПОТОЛОК» — СЛОВО ФРЕЙМА: грань ПО направлению «вверх» гравитации
-// `world.gravity()`, а не `z + 1`. Решётка блоков тоже фреймовая — pitch по
-// касательным осям, один слой по вертикальной; при Zero касательны все три,
-// и решётка становится изотропной pitch³ («этажей» в невесомости нет). Это и
-// есть деление бюджета на число фреймов, которого требует [world/gravity.h].
-// Лампа — СЦЕНОГРАФИЯ, не интерактив (чистка 2026-11-07: висячий промпт
-// «LIGHT BULB» снят — ветки исполнения E не было никогда): свет и HUD читают
-// PropLight/PropOf сущностей, выстрел — PropFallMode строки; propPass
-// по-прежнему render-only. [jirnyak.md] §18 Sim→Render invariant.
-std::uint32_t seed_ceiling_lights(Registry& reg, const World& world,
-                                  LayerId layer, std::uint32_t seed,
-                                  const DeviceBand* mix, std::size_t mixCount);
+inline SeedFaces seed_faces(const GravityField& g) {
+    GravityFrame frames[kMaxGravityFrames];
+    const int n = gravity_frames(g, frames);
+    SeedFaces s;
+    for (int i = 0; i < n; ++i) {
+        const GravityFrame& f = frames[i];
+        s.down[s.nDown++] = SeedFace{f.axis, -f.upSign};
+        s.up[s.nUp++] = SeedFace{f.axis, f.upSign};
+        // Касательная плоскость — «горизонталь» фрейма; словарь тангенсов
+        // живёт в движке (axis_frame), второй реализации раскладки здесь нет.
+        s.tangent[f.tanA] = true;
+        s.tangent[f.tanB] = true;
+    }
+    return s;
+}
+
+// Шаг от клетки по ОСИ. Без врапа: `grid.cell()`/`grid.mask()` врапают сами
+// (тор), а врап нужен ровно там, где координата едет в МЕТРЫ или в байты
+// якоря, — иначе шов рождает призрак на четверть мира.
+struct SeedCell {
+    int x, y, z;
+};
+inline SeedCell seed_step(int x, int y, int z, int axis, int d) {
+    SeedCell c{x, y, z};
+    if (axis == 0) c.x += d;
+    else if (axis == 1) c.y += d;
+    else c.z += d;
+    return c;
+}
+
+inline bool is_solid_cell(CellType type) { return type != kCellAir; }
+
+// ОБЩИЕ СЕЯЛКИ (настенные, напольные устройства, потолочные лампы) — политика
+// постановки по полосам строки модуля, работа СБОРЩИКА: [floor_dress.h]
+// (2026-12-01, П4 items-as-props: сеялка ставит пару «проп + навесы», а навес
+// выше пропа по лестнице S33).
 
 // Collect world positions of active Interactables of `kind` on `layer`.
 // Replaces propPass.get_terminal_positions() / get_prop_positions for sim+HUD.

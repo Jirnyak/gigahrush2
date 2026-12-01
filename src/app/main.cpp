@@ -110,6 +110,7 @@
 #include "game/flicker.h"
 #include "game/light_bake.h"
 #include "game/prop_system.h"
+#include "game/floor_dress.h"  // общие сеялки постановки (сборщик)
 #include "game/investigate.h"
 #include "game/geom_writer.h"
 #include "game/mask_churn.h"   // перепись «где автомат меняет маски»  // ДОЛГ ПИСАТЕЛЯ ГЕОМЕТРИИ — таблица и вывод (S20.4)
