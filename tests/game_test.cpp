@@ -4735,6 +4735,18 @@ static void test_grenade() {
                                                 tornAnchor.cz, kMatConcrete);
         }
 
+        // ПРОЛИВ В ТОЛЩУ (п.1в): дверь не перезаписывает твёрдое — в сердце
+        // бетонного пола 30 атомов кислоты (окно 5³ целиком в клетке пола)
+        // не налить ни одного; недолив печатается `[пролив] нет места`, а не
+        // теряется молча.
+        {
+            const vec3 deep{35.0f, 47.0f, 39.0f};  // клетка пола (17,23,19), атом (4,4,4)
+            std::vector<std::uint32_t> deepDirty;
+            CHECK(pour_matter(stack.layer(layer), deep, kMatAcid, 30,
+                              deepDirty) == 0);
+            CHECK(deepDirty.empty());
+        }
+
         const vec3 boomPos{56.0f, 41.0f, 40.5f};   // клетка 28, вдали от прежних луж
         SubVoxelAnchor boomAnchor = anchor;
         boomAnchor.cx = cell_coord(boomPos.x);

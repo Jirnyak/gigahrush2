@@ -832,6 +832,14 @@ void set_sub_material(World& w, int cx, int cy, int cz, int sx, int sy, int sz,
     settle_sub_page(w, ci);
 }
 
+// ПРОЛИВ БЕЗ МЕСТА — ВСЛУХ (S11: молчаливых капов нет). Окно колец конечно
+// (maxSpan ниже: 3³ или 5³ атомов), и атом, которому не нашлось пустого
+// воздуха, не появляется нигде — материя исчезает. Дроссель тот же, что у
+// отсечек суда: первый недолив и каждый 1024-й, с итогом потерянных атомов —
+// сосуд в углу и лужа на луже штатны, кричать каждым нельзя.
+static std::uint32_t g_pourShortEvents = 0;
+static std::uint64_t g_pourLostAtoms = 0;
+
 int pour_matter(World& w, const vec3& pos, CellType mat, int count,
                 std::vector<std::uint32_t>& dirtyCells) {
     if (count <= 0 || mat == kCellAir || mat >= kMatCount) return 0;
@@ -866,6 +874,18 @@ int pour_matter(World& w, const vec3& pos, CellType mat, int count,
                 }
             }
         }
+    }
+    if (written < count) {
+        ++g_pourShortEvents;
+        g_pourLostAtoms += static_cast<std::uint64_t>(count - written);
+        if (g_pourShortEvents == 1 || (g_pourShortEvents & 1023u) == 0)
+            std::fprintf(stderr,
+                         "[пролив] нет места: %s налито %d из %d у "
+                         "(%.1f, %.1f, %.1f) — недоливов всего %u, "
+                         "потеряно атомов %llu\n",
+                         kMatNames[mat], written, count, pos.x, pos.y, pos.z,
+                         g_pourShortEvents,
+                         static_cast<unsigned long long>(g_pourLostAtoms));
     }
     return written;
 }
