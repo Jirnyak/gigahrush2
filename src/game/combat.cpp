@@ -1312,8 +1312,10 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
         }
         if (reg.valid(b.e)) {
             if (reg.all_of<PropOf>(b.e)) {
+                // Черепки — против гравитации слоя ([AGENTS.md]: never assume −Z).
+                const vec3 up = w ? w->gravity().at(b.at) * -1.0f : vec3{};
                 destroy_prop(reg, b.explosiveG == 0u ? w : nullptr, b.e,
-                             vec3{}, outBus, particles,
+                             up, outBus, particles,
                              b.explosiveG == 0u ? dirtyCells : nullptr, seed);
             } else {
                 reg.destroy(b.e);
@@ -1873,17 +1875,27 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                 // Динамический взрывчатый проп (бочка горючего): пуля ВЗВОДИТ
                 // (atTick=0 — «уже пора»), charge_step рвёт этим же тиком;
                 // атрибуция — стрелявшему. Не-взрывной сосуд лопнет в фазе 2.
+                // Уже взведённый (граната в полёте, звено цепи на tick+1,
+                // вторая дробина того же залпа) — пуля лишь торопит фитиль:
+                // урон — причина, исход один — взрыв через charge_step. Без
+                // этой ветки попадание уходило в фазу 2 и destroy_prop гасил
+                // заряд без взрыва (сведение d46af32e).
                 if (const PropOf* po = reg.try_get<PropOf>(best);
                     po && prop_valid(po->id)) {
                     const PropDef& pd = prop_def(po->id);
                     const std::uint16_t eqG = prop_blast_eq_g(pd);
-                    if (eqG > 0u && !reg.all_of<ChargeArmed>(best)) {
-                        reg.emplace<ChargeArmed>(
-                            best,
-                            ChargeArmed{0u, p.source, eqG, pd.fillMatId,
-                                        static_cast<std::uint8_t>(
-                                            DamageChannel::Kinetic),
-                                        pd.fillAtoms});
+                    if (eqG > 0u) {
+                        if (ChargeArmed* arm = reg.try_get<ChargeArmed>(best)) {
+                            arm->atTick = 0u;
+                            if (arm->source == entt::null) arm->source = p.source;
+                        } else {
+                            reg.emplace<ChargeArmed>(
+                                best,
+                                ChargeArmed{0u, p.source, eqG, pd.fillMatId,
+                                            static_cast<std::uint8_t>(
+                                                DamageChannel::Kinetic),
+                                            pd.fillAtoms});
+                        }
                         resolved.push_back(
                             Hit{e, static_cast<std::int16_t>(0), p.source, false});
                         continue;
@@ -2011,6 +2023,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         // delivered, or a future WEB row with nonzero damage would report two hits for
         // one projectile and quietly inflate the tally the HUD prints.
         bool landed = false;
+        bool propBroken = false;  // попала в сосуд/хрупкий проп — не тело, крови нет
         const bool web = static_cast<ProjType>(h.projType) == ProjType::Web;
         const Entity body = h.onVictim ? victim : h.other;
         if (web && body != entt::null && reg.valid(body)) {
@@ -2060,12 +2073,16 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         } else if (h.other != entt::null && reg.valid(h.other)) {
             if (const PropOf* po = reg.try_get<PropOf>(h.other);
                 po && prop_valid(po->id) && !reg.any_of<MobRef, NpcRef>(h.other)) {
-                destroy_prop(reg, &stack.layer(layer), h.other, vec3{}, bus,
-                             particles, dirtyCells,
+                // Черепки — против гравитации слоя, не по своей оси ([AGENTS.md]:
+                // never assume −Z); сосуд не тело — крови нет (propBroken).
+                destroy_prop(reg, &stack.layer(layer), h.other,
+                             stack.layer(layer).gravity().at(h.impactPos) * -1.0f,
+                             bus, particles, dirtyCells,
                              static_cast<std::uint32_t>(tick) ^
                                  static_cast<std::uint32_t>(
                                      entt::to_integral(h.proj)));
                 landed = true;
+                propBroken = true;
             } else {
                 DamageResult r = apply_damage(reg, pool, h.other, h.dmg, ch, h.source,
                                               &grid, particles,
@@ -2131,7 +2148,8 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         // universal stain layer ([world/stain.h]) — same op for every channel,
         // colour from the substance table, dirty cells owed to the mirror by
         // the caller. Wall hits bleed nothing; the carve chip is their mark.
-        if (landed && stainDirty && !h.onWall && !web && h.dmg > 0) {
+        if (landed && stainDirty && !h.onWall && !web && !propBroken &&
+            h.dmg > 0) {
             const CellStep down =
                 regime_down(resolve_regime(stack.layer(layer).gravity()));
             const vec3 stainBias{static_cast<float>(down.x) * 0.35f,
@@ -2900,7 +2918,9 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
 
     for (auto e : reg.view<const Transform>()) {
         if (!reg.any_of<NpcRef, MobRef>(e)) continue;
-        if (reg.any_of<Dead, GodMode>(e)) continue;
+        // Труп снимает Dead, но держит NpcRef: урон шёл бы в слот пула, который
+        // переиспользование уже отдало живому наследнику (сведение 5aa7790a).
+        if (reg.any_of<Dead, GodMode, Corpse>(e)) continue;
         const Transform& tr = reg.get<const Transform>(e);
         if (tr.layer != layer) continue;
 

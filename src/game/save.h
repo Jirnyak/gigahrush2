@@ -725,7 +725,11 @@ inline constexpr std::uint32_t kFloorMagic = 0x46324847u; // 'G','H','2','F'
 // v10 -> v11 (2026-12-01, CANON S32 П4б/П4в): PropRecord несёт строку смысла
 // interactId (`data/interactables.csv`, +2 Б на запись: 50 -> 52) — restore
 // возвращает пару «модель + навес», а не выводит смысл из props.csv.
-inline constexpr std::uint32_t kFloorFileVersion = 11u;
+// v11 -> v12 (2026-12-01, «всё — материя», d46af32e marko1olo): СЛОВАРЬ
+// МАТЕРИАЛОВ, как v5 -> v6 и v8 -> v9 — строка tnt (id 28) сдвинула рыхлых
+// двойников на один и дала своего (kMatCount 43 -> 45): v11-файл прочитался бы
+// без ошибки с рыхлым бетоном, ставшим тротилом. Байтовый формат не менялся.
+inline constexpr std::uint32_t kFloorFileVersion = 12u;
 inline constexpr std::size_t kFloorHeaderWire = 16;
 
 // Encode the World + сущности этажа into a complete floor file

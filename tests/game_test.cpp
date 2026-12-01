@@ -4118,8 +4118,21 @@ static void test_grenade() {
         CHECK(std::fabs(pr.radius - kBlastR * kBlastCarveScale) < 1e-4f);
         CHECK(pr.power == carve_power_from_dmg(charge_dmg(kGrenEqG)));
         CHECK(pr.power > 256);    // above concrete's hardness: it opens a real hole
-        // Взрыв: искра + обломки стены (`detonate`) и черепки + пыль оболочки (`destroy_prop`).
+        // Sparks AND debris, two rows of data/particles.csv with two lifetimes —
+        // then the spent grenade goes through the ONE prop-destruction door
+        // (destroy_prop, «всё — материя»): its shell returns as Shard + Dust.
         CHECK(bursts.count == 4);
+        int kSpark = 0, kDebris = 0, kShard = 0, kDust = 0;
+        for (std::uint16_t bi = 0; bi < bursts.count; ++bi) {
+            const auto k = static_cast<ParticleKind>(bursts.items[bi].kind);
+            kSpark += k == ParticleKind::Spark;
+            kDebris += k == ParticleKind::Debris;
+            kShard += k == ParticleKind::Shard;
+            kDust += k == ParticleKind::Dust;
+            // Черепки красит оболочка из строки модели, не air (0).
+            if (k == ParticleKind::Shard) CHECK(bursts.items[bi].matId == gprop.matId);
+        }
+        CHECK(kSpark == 1 && kDebris == 1 && kShard == 1 && kDust == 1);
 
         CarveScratch scratch;
         CarveResult res;
@@ -4135,6 +4148,50 @@ static void test_grenade() {
                      "across %zu cells\n",
                      pr.radius, static_cast<unsigned>(pr.power), removed,
                      res.dirtyCells.size());
+    }
+
+    // ---- 4б. ПУЛЯ ПО ВЗВЕДЁННОМУ ЗАРЯДУ ТОРОПИТ, А НЕ ГАСИТ -------------------
+    //
+    // Граната в полёте — динамический проп с наполнением и ChargeArmed. Пуля по
+    // ней — причина, исход один: взрыв через charge_step («всё — материя»). В
+    // d46af32e попадание уходило в фазу 2, и destroy_prop гасил заряд без взрыва.
+    // Обратная полярность: снять ветку `ChargeArmed* arm` в projectile_step —
+    // граната гибнет первым же шагом без детонации, `reg.valid(g)` краснеет.
+    {
+        Registry reg;
+        NpcPool pool;
+        pool.init();
+        EventBus bus;
+        bus.init();
+        const vec3 at{42.0f, 41.0f, 42.0f};   // клетка (21, 20, 21), в комнате
+        Entity shooter = reg.create();
+        Entity g = plant(reg, at, entt::null, 100000u);   // фитиль далеко
+        Entity shot = reg.create();
+        reg.emplace<Transform>(shot, Transform{at, layer});
+        reg.emplace<Velocity>(shot, Velocity{vec3{0.0f, 0.0f, -40.0f}});
+        reg.emplace<SelfIntegrating>(shot);
+        reg.emplace<Projectile>(
+            shot, Projectile{shooter, 500, 10, 0, 0,
+                             static_cast<std::uint8_t>(DamageChannel::Kinetic)});
+        std::vector<std::uint32_t> dirty;
+        // Счёт попаданий взводящий выстрел не пополняет (Hit без цели — так и
+        // до «всё — материя»); суд здесь — пуля погибла, заряд жив и торопится.
+        (void)projectile_step(reg, pool, bus, stack, layer, kSimDt, 50u, nullptr,
+                              entt::null, nullptr, nullptr, nullptr, nullptr,
+                              &dirty);
+        CHECK(!reg.valid(shot));
+        CHECK(reg.valid(g));
+        if (reg.valid(g)) {
+            CHECK(reg.all_of<ChargeArmed>(g) &&
+                  reg.get<ChargeArmed>(g).atTick == 0u);
+            // Пустую атрибуцию (взвёл удар или цепь) дописывает стрелок.
+            CHECK(reg.all_of<ChargeArmed>(g) &&
+                  reg.get<ChargeArmed>(g).source == shooter);
+        }
+        CHECK(charge_step(reg, pool, stack, layer, 50u, nullptr, nullptr, nullptr,
+                          &bus, &dirty) == 1u);
+        CHECK(!reg.valid(g));
+        std::fprintf(stderr, "[grenade] shot armed grenade: fuse hurried, blast\n");
     }
 
     // ---- 5. THE THROW, AND WHOSE KILL IT IS ([problems.md] §40) ---------------
@@ -4542,6 +4599,9 @@ static void test_grenade() {
                             ++acidCount;
         CHECK(acidCount == 24);
 
+        // Якорь — под самим сгустком: корзины попаданий ключуются клеткой
+        // ЯКОРЯ (rebuild_anchor_bins), и проп в x=49 (клетка 24) с якорем
+        // клетки 22 пуля не находит — так стояло в d46af32e, тест был красным.
         const vec3 bloodPos{49.0f, 41.0f, 40.5f};
         SubVoxelAnchor bloodAnchor = anchor;
         bloodAnchor.cx = cell_coord(bloodPos.x);
@@ -4563,8 +4623,8 @@ static void test_grenade() {
                      bloodDirty.size());
 
         // Цепная реакция и удар сосуда: вторая бочка рядом со взрывом взводится
-        // на `tick+1` и детонирует следующим шагом; жёсткий `Impact` по кислотной
-        // бочке рвёт её через ту же единую дверь `charge_step` -> `destroy_prop`.
+        // на `tick+1` и детонирует следующим шагом; жёсткий `Impact` по кровавому
+        // сгустку рвёт его через ту же единую дверь `charge_step` -> `destroy_prop`.
         const vec3 chainCenter{44.0f, 41.0f, 40.5f};
         Entity barrelA = spawn_prop_from_id(reg, stack.layer(layer),
                                             chainCenter, anchor, barrelId,
@@ -5747,8 +5807,24 @@ static void test_wave3a_regressions() {
         ecs.emplace<AABB>(mob, AABB{vec3{0.4f, 0.4f, 0.9f}});
         ecs.emplace<MobRef>(mob, MobRef{borsh, 1, borshHp, borshHp});
 
+        // ТРУП в той же кислоте: Dead снят, NpcRef держится — слот пула уже
+        // отдан живому наследнику (переиспользование). Урон материи трупа не
+        // видит, иначе бил бы наследника на любом этаже (сведение 5aa7790a).
+        // Обратная полярность: убрать Corpse из фильтра material_damage_step —
+        // hurtN станет 5, наследник потеряет 20.
+        const NpcId heirId = pool.spawn();
+        pool.set_floor(heirId, 0);
+        pool.hp(heirId) = 100;
+        pool.max_hp(heirId) = 100;
+        const Entity corpse = ecs.create();
+        ecs.emplace<Transform>(corpse, Transform{vec3{12.6f, 12.6f, 8.3f}, lid});
+        ecs.emplace<AABB>(corpse, AABB{vec3{0.4f, 0.4f, 0.9f}});
+        ecs.emplace<NpcRef>(corpse, NpcRef{heirId});
+        ecs.emplace<Corpse>(corpse, Corpse{});
+
         const std::uint32_t hurtN = material_damage_step(ecs, pool, st, lid, 1.0f);
         CHECK(hurtN == 4u);
+        CHECK(pool.hp(heirId) == 100);
         // Acid = 20 Chemistry HP/s -> bare loses 20, armor_liquidator (75%) loses 5.
         CHECK(pool.hp(bareId) == 80);
         CHECK(pool.hp(armId) == 95);

@@ -62,9 +62,14 @@ static void destroy_prop_at(Registry& reg, World* world, Entity prop,
                 static_cast<std::uint32_t>(pos.y),
                 static_cast<std::uint32_t>(pos.z));
     if (bursts != nullptr) {
+        // Оболочка — из меша, а у тела без PropMesh (граната — RagdollRoll
+        // с Renderable) из строки модели: иначе черепки красились строкой air.
         std::uint16_t matId = 0;
         if (reg.all_of<PropMesh>(prop))
             matId = reg.get<PropMesh>(prop).matId;
+        else if (const PropOf* po = reg.try_get<PropOf>(prop);
+                 po && prop_valid(po->id))
+            matId = prop_def(po->id).matId;
         const float iLen = length(impulse);
         const vec3 dir = iLen > 1e-6f ? impulse * (0.35f / iLen)
                                       : vec3{0.0f, 0.0f, 0.35f};
