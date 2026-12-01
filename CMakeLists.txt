@@ -3070,7 +3070,9 @@ if(GIGA_BUILD_TESTS)
         #   перестановки полей (1580c00d красил 7 проверок suite_monster).
         # 252134 -> 252142 (+8, 2026-12-01): урон от материи marko1olo
         #   (5aa7790a) — его пин не поднят.
-        PASS_REGULAR_EXPRESSION "game_test: 252142 checks, 0 failures")
+        # 252142 -> 252166 (+24, 2026-12-01): «всё — материя» (взрыв как
+        #   энергия материала, пролив кислоты/крови, цепь бочек и краш от удара).
+        PASS_REGULAR_EXPRESSION "game_test: 252166 checks, 0 failures")
 
     # Opaque-box E2E scenario suite (форк ce066615, переавторено под наши
     # сигнатуры).

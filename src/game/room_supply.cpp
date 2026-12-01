@@ -57,10 +57,12 @@ void rooms_supply_rebuild(FloorRooms& fr, Registry& reg, LayerId layer) {
     fr.supplies.assign(1, {}); // слот 0: дефолтное нулевое предложение
     for (auto& rec : fr.records) rec.supplyIdx = 0;
 
-    // ОСНАЩЕНИЕ: каждый активный интерактор со строкой смысла (S32 П4б —
-    // оснащение даёт интерактор, а не модель пропа).
+    // ОСНАЩЕНИЕ: каждый активный статичный интерактор со строкой смысла
+    // (S32 П4б, S12.4: сорванный проп с `DynamicBodyTag` оснащение не даёт —
+    // совпадает с инкрементальным вычитанием в `mark_dynamic`).
     for (auto [e, ia, t] : reg.view<const Interactable, const Transform>().each())
-        if (t.layer == layer && interact_valid(ia.row))
+        if (t.layer == layer && interact_valid(ia.row) &&
+            !reg.all_of<DynamicBodyTag>(e))
             supply_add_interact(fr, room_at_pos(fr, t.pos), ia.row, +1);
 
     // ЗАПАС: содержимое контейнеров (ящики и трупы — один Container).

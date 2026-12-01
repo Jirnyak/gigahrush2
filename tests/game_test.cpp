@@ -4118,8 +4118,8 @@ static void test_grenade() {
         CHECK(std::fabs(pr.radius - kBlastR * kBlastCarveScale) < 1e-4f);
         CHECK(pr.power == carve_power_from_dmg(charge_dmg(kGrenEqG)));
         CHECK(pr.power > 256);    // above concrete's hardness: it opens a real hole
-        // Sparks AND debris, two rows of data/particles.csv with two lifetimes.
-        CHECK(bursts.count == 2);
+        // Взрыв: искра + обломки стены (`detonate`) и черепки + пыль оболочки (`destroy_prop`).
+        CHECK(bursts.count == 4);
 
         CarveScratch scratch;
         CarveResult res;
@@ -4514,8 +4514,10 @@ static void test_grenade() {
         CHECK(prop_blast_eq_g(prop_def(bloodBlobId)) == 0u);
 
         const vec3 acidPos{47.0f, 41.0f, 40.5f};
+        SubVoxelAnchor acidAnchor = anchor;
+        acidAnchor.cx = cell_coord(acidPos.x);
         Entity acidBarrel = spawn_prop_from_id(reg, stack.layer(layer), acidPos,
-                                               anchor, acidBarrelId, layer);
+                                               acidAnchor, acidBarrelId, layer);
         CHECK(reg.valid(acidBarrel));
         std::vector<std::uint32_t> acidDirty;
         CHECK(check_projectile_prop_hits(reg, layer, acidPos,
@@ -4541,8 +4543,10 @@ static void test_grenade() {
         CHECK(acidCount == 24);
 
         const vec3 bloodPos{49.0f, 41.0f, 40.5f};
+        SubVoxelAnchor bloodAnchor = anchor;
+        bloodAnchor.cx = cell_coord(bloodPos.x);
         Entity bloodBlob = spawn_prop_from_id(reg, stack.layer(layer), bloodPos,
-                                              anchor, bloodBlobId, layer);
+                                              bloodAnchor, bloodBlobId, layer);
         CHECK(reg.valid(bloodBlob));
         std::vector<std::uint32_t> bloodDirty;
         CHECK(check_projectile_prop_hits(reg, layer, bloodPos,
