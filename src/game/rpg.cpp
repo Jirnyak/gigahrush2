@@ -93,6 +93,16 @@ std::uint32_t xp_for_level(std::uint8_t level) {
     return 75u + 25u * rank + 10u * rank * (rank - 1u);
 }
 
+std::uint64_t xp_total(const RpgStats& r) {
+    // Σ_{k=1..m} xp_for_level(k+1) = Σ (75 + 25k + 10k(k−1))
+    //   = 75m + 25·m(m+1)/2 + 10·(m−1)m(m+1)/3,  m = уровень − 1.
+    // Обе дроби целые (два соседних — чётно, три соседних — кратно трём).
+    const std::uint64_t m = r.level > 1 ? static_cast<std::uint64_t>(r.level) - 1u : 0u;
+    const std::uint64_t sum = 75u * m + 25u * m * (m + 1u) / 2u +
+                              (m > 0 ? 10u * (m - 1u) * m * (m + 1u) / 3u : 0u);
+    return sum + r.xp;
+}
+
 std::uint16_t level_hp(std::uint8_t level) {
     const std::uint8_t lv = clamp_rpg_level(level);
     return static_cast<std::uint16_t>(kBaseHp + kHpPerLevel * (lv - 1));

@@ -7956,6 +7956,36 @@ int main(int argc, char** argv) {
                                  currentFloor, pc.bodies, pc.slower,
                                  static_cast<double>(pc.slowest), pc.faster,
                                  static_cast<double>(pc.mean));
+                    // РАНГ — перепись всего пула (verbs-xp О5): опыт + стоимость.
+                    const game::NpcRef* pref =
+                        reg.valid(player) ? reg.try_get<const game::NpcRef>(player)
+                                          : nullptr;
+                    const game::RankCensus rc = game::rank_census(
+                        reg, pool, pref != nullptr ? pref->id : game::kInvalidNpc);
+                    char rankRow[640];
+                    int rat = 0;
+                    for (std::size_t i = 0; i < game::kRankTop; ++i) {
+                        const game::RankEntry& r = rc.top[i];
+                        if (r.id == game::kInvalidNpc) break;
+                        rat += std::snprintf(
+                            rankRow + rat, sizeof(rankRow) - static_cast<std::size_t>(rat),
+                            " %zu.#%u %s ур.%u опыт %llu ₽%lld", i + 1,
+                            static_cast<unsigned>(r.id),
+                            game::faction_name(static_cast<game::Faction>(
+                                pool.faction(r.id))),
+                            static_cast<unsigned>(r.level),
+                            static_cast<unsigned long long>(r.xp),
+                            static_cast<long long>(r.value));
+                        if (rat >= static_cast<int>(sizeof(rankRow)) - 1) break;
+                    }
+                    std::fprintf(stderr,
+                                 "[rank] tick=%llu записей %u |%s | игрок %u-й "
+                                 "(ур.%u опыт %llu ₽%lld)\n",
+                                 static_cast<unsigned long long>(simTick),
+                                 rc.records, rat > 0 ? rankRow : " нет", rc.place,
+                                 static_cast<unsigned>(rc.who.level),
+                                 static_cast<unsigned long long>(rc.who.xp),
+                                 static_cast<long long>(rc.who.value));
                 }
                 if (steerProbeOn)
                     game::steer_probe_after(reg, game::SteerLink::Guide, steerProbe);

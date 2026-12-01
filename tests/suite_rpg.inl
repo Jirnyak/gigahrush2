@@ -1298,6 +1298,79 @@ static void test_pace_one_door_for_every_body() {
                  static_cast<double>(vb));
 }
 
+// РАНГ — ПЕРЕПИСЬ (verbs-xp О5): счёт = нажитый опыт + стоимость сумки, по
+// всему пулу; воплощённого судит ЖИВОЙ лист тела (новее строки до свёртки).
+// Закрытая формула нажитого опыта сверяется с суммой порогов кривой на всех
+// уровнях. Мутации «кумулятив без последнего порога», «воплощённого судит
+// строка», «воплощённый посчитан дважды» — красные.
+static void test_rank_census_xp_plus_value() {
+    // Нажитый опыт = Σ порогов до уровня + опыт сверх (закрытая формула).
+    std::uint64_t sum = 0;
+    std::uint32_t closedOk = 0;
+    for (int lv = 1; lv <= 255; ++lv) {
+        if (lv >= 2) sum += xp_for_level(static_cast<std::uint8_t>(lv));
+        RpgStats r = fresh_rpg(1);
+        r.level = static_cast<std::uint8_t>(lv);
+        r.xp = 7;
+        if (xp_total(r) == sum + 7u) ++closedOk;
+    }
+    CHECK(closedOk == 255u);
+
+    NpcPool pool;
+    pool.init();
+    Registry reg;
+    const NpcId vet = pool.spawn();    // ветеран 6-го уровня, пустая сумка
+    const NpcId rich = pool.spawn();   // новичок с дорогой вещью
+    const NpcId body = pool.spawn();   // воплощён: живой лист выше строки
+    const NpcId poor = pool.spawn();   // новичок без ничего
+    for (NpcId id : {vet, rich, body, poor}) {
+        pool.rpg(id) = fresh_rpg(1);
+        pool.inventory(id).clear();
+    }
+    pool.rpg(vet).level = 6;
+    ItemId dear = kInvalidItem;
+    std::int32_t dearRub = 0;
+    for (ItemId i = 1; i <= static_cast<ItemId>(kItemCount); ++i)
+        if (item_def(i).value > dearRub) { dearRub = item_def(i).value; dear = i; }
+    pool.inventory(rich).slots[0] = ItemSlot{dear, 1};
+    const Entity e = reg.create();
+    reg.emplace<NpcRef>(e, NpcRef{body, pool.generation(body)});
+    RpgStats live = fresh_rpg(1);
+    live.level = 9;                    // строка ещё 1-го — свёртки не было
+    reg.emplace<RpgStats>(e, live);
+    pool.set_embodied(body, true);
+
+    const RankCensus rc = rank_census(reg, pool, poor);
+    CHECK(rc.records == 4u);                      // воплощённый — один раз
+    // Ожидание — те же четыре счёта, упорядоченные независимо.
+    struct Want { NpcId id; std::uint64_t score; };
+    Want want[4] = {{body, xp_total(live)},
+                    {vet, xp_total(pool.rpg(vet))},
+                    {rich, static_cast<std::uint64_t>(dearRub)},
+                    {poor, 0u}};
+    std::sort(want, want + 4,
+              [](const Want& x, const Want& y) { return x.score > y.score; });
+    std::uint32_t inOrder = 0;
+    for (std::size_t k = 0; k < 4; ++k)
+        if (rc.top[k].id == want[k].id && rc.top[k].score == want[k].score) ++inOrder;
+    CHECK(inOrder == 4u);
+    // Воплощённого судит ЖИВОЙ лист (ур. 9), а не строка (ур. 1).
+    std::uint8_t bodyLevel = 0;
+    for (const RankEntry& r : rc.top)
+        if (r.id == body) bodyLevel = r.level;
+    CHECK(bodyLevel == 9u);
+    CHECK(rc.place == 4u);
+    CHECK(rc.who.score == 0u);
+    std::fprintf(stderr,
+                 "[rank] перепись: записей %u | живой лист ур.%u опыт %llu, "
+                 "ветеран ур.6 опыт %llu, богач ₽%d — первый #%u | спрошенный "
+                 "новичок %u-й\n",
+                 rc.records, static_cast<unsigned>(bodyLevel),
+                 static_cast<unsigned long long>(xp_total(live)),
+                 static_cast<unsigned long long>(xp_total(pool.rpg(vet))), dearRub,
+                 static_cast<unsigned>(rc.top[0].id), rc.place);
+}
+
 static void test_rpg_all() {
     test_rpg_curve();
     test_rpg_derived();
@@ -1311,6 +1384,7 @@ static void test_rpg_all() {
     test_rpg_kill_awards_xp();
     test_xp_one_door_of_deeds();
     test_pace_one_door_for_every_body();
+    test_rank_census_xp_plus_value();
     test_rpg_combat_wire();
     test_rpg_possess_transfer();
     test_death_spills_inventory_to_corpse_and_cell();

@@ -20,6 +20,7 @@
 // Pure game-layer: ни SDL, ни Vulkan. Headless-tested (suite_rpg).
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 #include "ecs/registry.h"
@@ -28,6 +29,7 @@ namespace giga::game {
 
 class EventBus;
 class NpcPool;
+using NpcId = std::uint32_t;
 
 // Что сделал один проход — для лога и тестов.
 struct XpTick {
@@ -40,5 +42,27 @@ struct XpTick {
 // Начислить опыт за все деяния шины. Здоровье актора с записью живёт в его
 // строке пула, поэтому рост максимума при уровне кладётся туда же.
 XpTick deed_xp_step(Registry& reg, NpcPool& pool, const EventBus& bus);
+
+// РАНГ — ПЕРЕПИСЬ, НЕ МЕХАНИКА (verbs-xp О5; владелец 2026-11-30: «не более
+// чем у кого больше из NPC: опыт + стоимость»; личной кармы нет). Счёт записи =
+// нажитый опыт (`xp_total` листа) + стоимость сумки в рублях. По ВСЕМУ пулу —
+// это ММО-таблица жителей, не этаж: невоплощённая запись судится листом строки,
+// воплощённая — живым листом тела (он новее строки до свёртки). Эффектов у
+// ранга нет; игрок не особенный — его место считается тем же счётом.
+inline constexpr std::size_t kRankTop = 5;
+struct RankEntry {
+    NpcId id = 0xFFFFFFFFu;     // kInvalidNpc — пустая строка таблицы
+    std::uint64_t xp = 0;       // нажитый опыт целиком
+    std::int64_t value = 0;     // стоимость сумки, рубли
+    std::uint64_t score = 0;    // xp + value
+    std::uint8_t level = 0;
+};
+struct RankCensus {
+    std::uint32_t records = 0;          // живых записей пула
+    RankEntry top[kRankTop];            // по убыванию счёта
+    std::uint32_t place = 0;            // место `who` (1 = первый), 0 — нет
+    RankEntry who;                      // запись, о чьём месте спросили
+};
+RankCensus rank_census(const Registry& reg, const NpcPool& pool, NpcId who);
 
 } // namespace giga::game

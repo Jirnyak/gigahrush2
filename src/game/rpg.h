@@ -149,6 +149,11 @@ std::uint16_t max_psi(const RpgStats& r);
 // A level-1 character with no points spent, at full PSI.
 RpgStats fresh_rpg(std::uint8_t level = 1);
 
+// НАЖИТЫЙ ОПЫТ ЦЕЛИКОМ: все пороги до уровня листа + опыт сверх последнего
+// (`RpgStats::xp` — «до следующего»). Уровень выводится из кривой, поэтому
+// кумулятив — производное листа, а не второе хранимое число (verbs-xp О5).
+std::uint64_t xp_total(const RpgStats& r);
+
 // An NPC/monster rolled to `level`: it has (level-1) points, distributed 34/33/33
 // across str/agi/int. Deterministic from `seed` via [core/rng.h]'s stateless
 // hashing — the reference calls a stateful `rng()` per point, which cannot be

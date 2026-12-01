@@ -1,9 +1,11 @@
 #include "game/xp.h"
 
-#include "game/embody.h"     // NpcRef
+#include "game/combat.h"     // Dead, Corpse — перепись судит живых
+#include "game/embody.h"     // NpcRef, npc_ref_current
 #include "game/event_bus.h"
+#include "game/loot.h"       // inventory_value — стоимость сумки
 #include "game/npc_pool.h"
-#include "game/rpg.h"        // RpgStats, award_xp
+#include "game/rpg.h"        // RpgStats, award_xp, xp_total
 
 namespace giga::game {
 
@@ -30,6 +32,65 @@ XpTick deed_xp_step(Registry& reg, NpcPool& pool, const EventBus& bus) {
         out.xp += ev.d;
         out.levels += a.levelsGained;
     }
+    return out;
+}
+
+namespace {
+
+RankEntry rank_entry(const NpcPool& pool, NpcId id, const RpgStats& sheet) {
+    RankEntry r;
+    r.id = id;
+    r.xp = xp_total(sheet);
+    r.value = inventory_value(pool.inventory(id));
+    r.score = r.xp + static_cast<std::uint64_t>(r.value > 0 ? r.value : 0);
+    r.level = sheet.level;
+    return r;
+}
+
+void rank_insert(RankCensus& c, const RankEntry& r) {
+    for (std::size_t i = 0; i < kRankTop; ++i) {
+        if (c.top[i].id != 0xFFFFFFFFu && c.top[i].score >= r.score) continue;
+        for (std::size_t j = kRankTop - 1; j > i; --j) c.top[j] = c.top[j - 1];
+        c.top[i] = r;
+        return;
+    }
+}
+
+} // namespace
+
+RankCensus rank_census(const Registry& reg, const NpcPool& pool, NpcId who) {
+    RankCensus out;
+    // Счёт `who` — первым: его место = 1 + число записей со счётом строго выше.
+    bool haveWho = false;
+    auto bodies = reg.view<const NpcRef, const RpgStats>();
+    for (auto e : bodies) {
+        const NpcRef& ref = bodies.get<const NpcRef>(e);
+        if (ref.id != who || !npc_ref_current(pool, ref) || !pool.alive(who)) continue;
+        if (reg.any_of<Dead, Corpse>(e)) continue;
+        out.who = rank_entry(pool, who, bodies.get<const RpgStats>(e));
+        haveWho = true;
+    }
+    if (!haveWho && who < pool.count() && pool.alive(who) && !pool.embodied(who)) {
+        out.who = rank_entry(pool, who, pool.rpg(who));
+        haveWho = true;
+    }
+    std::uint32_t above = 0;
+    const auto count = [&](const RankEntry& r) {
+        ++out.records;
+        rank_insert(out, r);
+        if (haveWho && r.score > out.who.score) ++above;
+    };
+    // Невоплощённые — листом строки.
+    for (NpcId id = 0; id < pool.count(); ++id)
+        if (pool.alive(id) && !pool.embodied(id)) count(rank_entry(pool, id, pool.rpg(id)));
+    // Воплощённые — живым листом тела.
+    for (auto e : bodies) {
+        const NpcRef& ref = bodies.get<const NpcRef>(e);
+        if (!npc_ref_current(pool, ref) || !pool.alive(ref.id)) continue;
+        if (reg.any_of<Dead, Corpse>(e)) continue;
+        count(rank_entry(pool, ref.id, bodies.get<const RpgStats>(e)));
+    }
+    if (haveWho) out.place = above + 1u;
     return out;
 }
 
