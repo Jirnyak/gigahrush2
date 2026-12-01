@@ -1,0 +1,110 @@
+# ЛЕСТНИЦА — ТАЮЩАЯ ВЕДОМОСТЬ ИСКЛЮЧЕНИЙ (CANON S33, гейт tools/check_ladder.cmake).
+#
+# Перепись 2026-12-01 (седьмой заход). Владелец: «заморозить, резать по одному».
+# Ведомость только ТАЕТ:
+#   * строка в коде, которой нет здесь, — красный «НОВОЕ НАРУШЕНИЕ». Рост — только
+#     словом владельца, тем же коммитом и с причиной;
+#   * строка здесь, которой нет в коде, — красный «УСТАРЕЛА». Срезал исключение —
+#     вычеркни строку тем же коммитом: ведомость не врёт ни в одну сторону;
+#   * обход прибора (перенос в другой файл, конверт, копия тела, лямбда с захватом
+#     верха) — то же нарушение: ключ — ПАРА «файл → цель», а не сумма.
+#
+# Три рода строк:
+#   up <файл> <модуль>      включение вверх по манифесту tools/ladder_rungs.txt
+#   cycle <модуль>          модуль src/game в цикле включений (S33 п.2: граф ацикличен)
+#   faction <файл> <счёт>   строк, трогающих СОСТОЯНИЕ ступени фракций снизу
+#
+# После `#` — причина и чем срезается.
+
+# === up: ВКЛЮЧЕНИЯ ВВЕРХ =========================================================
+
+# --- ступень тел → ступень фракций (L7 -> L8) ---
+up src/game/combat.cpp faction_relations    # вражда снизу: mob_hostile_to — срез с Ш3 (маска врагов у записи)
+up src/game/combat.cpp witness              # deed_publish — дверь факта живёт в файле фракций → к шине
+up src/game/hunt.cpp faction_relations      # mob_hostile_to — таблица kMobVsFaction → к таблицам
+up src/game/needs.cpp witness               # deed_publish → к шине
+up src/game/perceive.cpp faction_relations  # «враг ли» прямым чтением матрицы — срез с Ш3
+up src/game/perceive.cpp witness            # kWitnessSightM/kEyeLiftM — глаз тела в файле фракций → к телу
+up src/game/serve.cpp witness               # deed_publish → к шине
+up src/game/sight_probe.h faction_relations # kFeudRadius — радиус вражды, прибор
+up src/game/sight_probe.h witness           # глаз и дальность → к телу
+up src/game/wander.cpp faction_relations    # mob_hostile_to → к таблицам
+
+# --- навесы и пропы → тела, зоны (L4/L5 -> L6/L7) ---
+up src/game/container.cpp embody            # NpcRef — мёртвый loot_containers_step (только тесты) → снести
+up src/game/container.cpp npc_pool          # pool.inventory там же → снести
+up src/game/container.cpp room_supply       # хук запаса supply_item_at → факт в шину
+up src/game/craft.cpp combat                # станция читает руку тела (Equipped) → тело зовёт станцию
+up src/game/craft.cpp equip                 # то же
+up src/game/door.cpp combat                 # door_crowd_step — драйвер толпы у двери → в ведение тел
+up src/game/door.cpp embody                 # то же
+up src/game/focus.cpp serve                 # serve_prop_verb — таблица «проп × глагол» в файле тел
+up src/game/prop_system.cpp body_pose       # тело из частей и переноска в файле пропа → к телам
+up src/game/prop_system.cpp combat          # Charge/ChargeArmed объявлены в combat.h → свой заголовок навеса
+up src/game/prop_system.cpp room_supply     # хук запаса supply_prop_at (факт PropDetached уже есть) → шина
+up src/game/room_supply.cpp loot            # Pickup объявлен у тел → навес вещи (items-as-props П1)
+
+# --- ступени → сборщик (L* -> M) ---
+up src/game/container.cpp floor_gen         # floor_cell/floor_standable → двери гравифрейма ниже
+up src/game/container.h floor_gen           # включение без живого использования → снести
+up src/game/door.cpp floor_gen              # floor_doorways/lift_entrance — дверь зовёт шов модуля
+up src/game/mob_spawn.cpp floor_gen         # моб знает генерацию этажа
+up src/game/settle.cpp floor_gen            # floor_standable → двери гравифрейма ниже
+
+# --- таблицы → тела (T -> L7) ---
+up src/game/item_table.cpp combat           # DamageChannel объявлен у боя → в таблицу
+up src/game/ranged_table.h equip            # Equipped в таблице стрельбы → в таблицу либо к телу
+
+# --- соседний столбец (P -> L8 / M) ---
+up src/game/macro_sim.cpp faction_relations # faction_affinity читает матрицу (спит) → эпик макросима
+up src/game/population.cpp floor_gen        # floor_ground_z — посев по плану этажа → эпик макросима
+
+# === cycle: МОДУЛИ В ЦИКЛЕ ВКЛЮЧЕНИЙ (42 из 98) ====================================
+cycle ai
+cycle body_pose
+cycle chronicle
+cycle combat
+cycle container
+cycle embody
+cycle encumbrance
+cycle equip
+cycle faction_relations
+cycle floor_gen
+cycle floor_window
+cycle floors/blame/blame
+cycle floors/khrushi/khrushi
+cycle floors/padic/padic
+cycle guide
+cycle hunt
+cycle impact
+cycle investigate
+cycle item_table
+cycle look
+cycle loot
+cycle loot_table
+cycle mob_behaviour
+cycle mob_spawn
+cycle monster_traits
+cycle needs
+cycle noise
+cycle npc_pool
+cycle patrol
+cycle perceive
+cycle place
+cycle prop_system
+cycle ranged_table
+cycle room_supply
+cycle rpg
+cycle samosbor
+cycle serve
+cycle settle
+cycle status
+cycle wander
+cycle weapon_table
+cycle witness
+
+# === faction: СОСТОЯНИЕ СТУПЕНИ ФРАКЦИЙ СНИЗУ (матрица отношений) ====================
+faction src/game/macro_sim.cpp 6   # faction_affinity по матрице — спит (socialFormRatePerYear = 0)
+faction src/game/macro_sim.h 2     # то же, сигнатуры
+faction src/game/perceive.cpp 4    # bodies_hostile — «враг ли» по матрице, срез с Ш3
+faction src/game/perceive.h 2      # FactionRelations в сигнатуре восприятия

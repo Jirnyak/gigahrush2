@@ -1,0 +1,422 @@
+# ЛЕСТНИЦА — гейт закона зависимости (CANON S33). Текстовый, без компилятора, той
+# же формы, что source_rules: одинаков на macOS и на MSVC.
+#
+# ЗАКОН (владелец 2026-12-01, по образцу timaert ЗАКОН ГЕНЕРАЦИИ п.6): архитектура —
+# АЦИКЛИЧЕСКИЙ граф ступеней снизу вверх. Верхняя ступень вправе знать нижние,
+# нижняя о верхней НЕ ЗНАЕТ. Исключения режутся; пока не срезаны — заморожены
+# ведомостью, которая только тает.
+#
+# ЧТО СУДИТ (четыре правила, у каждого свой род строки):
+#   W  СТЕНА КАТАЛОГОВ, пин 0. core < world < ecs < sim < game <
+#      {audio | input | render} < app; соседи audio/input/render друг друга не знают.
+#      Включение в каталог выше или в соседний — красный. Ведомости нет.
+#   up СТУПЕНИ ВНУТРИ src/game. Манифест tools/ladder_rungs.txt даёт ступень КАЖДОМУ
+#      модулю (закрытый список). Включение, которое манифест запрещает, — строка
+#      ведомости tools/ladder_ledger.txt, ключ — ПАРА «файл модуль-цель».
+#   cycle ЦИКЛЫ. Модуль src/game, достижимый из самого себя по включениям, — член
+#      цикла; члены — закрытый список ведомости.
+#   faction СОСТОЯНИЕ ФРАКЦИЙ СНИЗУ. Строки с токенами матрицы отношений в файлах
+#      ступеней ниже фракций (и в таблицах, шине, анкете, макропопе) — счёт по файлу.
+#
+# «ЗНАНИЕ» В C++ НАЧИНАЕТСЯ С ВКЛЮЧЕНИЯ: назвать тип, позвать функцию, прочесть
+# поле верхней ступени нельзя, не включив её заголовок прямо или через цепочку.
+# Прямое включение каждого файла судится ровно один раз, у источника, поэтому
+# цепочка не прячет нарушение — оно стоит у того звена, которое шагнуло вверх.
+# Чего включение НЕ видит: чтения СОСТОЯНИЯ верха через тип, объявленный ниже, —
+# отсюда правило faction (токены матрицы), и для иных ступеней такие правила
+# заводятся тем же способом, когда перепись найдёт обход.
+#
+# ГРАНИЦА В ВЕРДИКТЕ: зелёный значит «долг не вырос», а НЕ «лестница чиста». Числа
+# живого долга стоят в строке PASS рядом с вердиктом ровно затем, чтобы вторую
+# фразу нельзя было прочесть из первой.
+#
+# ЗАПУСК:  cmake -P tools/check_ladder.cmake
+#          cmake -DGIGA_ROOT=/путь -P tools/check_ladder.cmake   (копия дерева для мутаций)
+# ctest: `ladder`. Обе полярности каждого правила проверены мутациями на копии
+# дерева (тело коммита, где гейт заведён), а детекторы ещё и самопроверкой ниже —
+# на фикстурах в памяти, каждым прогоном.
+
+cmake_minimum_required(VERSION 3.20)
+
+if(NOT DEFINED GIGA_ROOT)
+    get_filename_component(GIGA_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+endif()
+
+set(LADDER_FAILURES "")
+
+# W — порядок каталогов. Равный номер у разных каталогов = соседи, друг друга не знают.
+set(_dir_core 0)
+set(_dir_world 1)
+set(_dir_ecs 2)
+set(_dir_sim 3)
+set(_dir_game 4)
+set(_dir_audio 5)
+set(_dir_input 5)
+set(_dir_render 5)
+set(_dir_app 6)
+
+# ---- разрешено ли файлу каталога TOP включать каталог TDIR (правило W) ------------
+function(ladder_dir_ok top tdir out)
+    set(_ok TRUE)
+    if(_dir_${tdir} GREATER _dir_${top}
+       OR (_dir_${tdir} EQUAL _dir_${top} AND NOT tdir STREQUAL top))
+        set(_ok FALSE)
+    endif()
+    set(${out} ${_ok} PARENT_SCOPE)
+endfunction()
+
+# ---- разрешено ли модулю класса FROM включать модуль класса TO -------------------
+# Классы: L0..L8 ступени; T таблица, B шина, K анкета — нейтральны снизу, сами
+# не знают ни одной ступени выше каркаса; P макропоп — соседний столбец, канал к
+# нему со ступени тел и выше; M сборщик и S оболочка — над всем, о них не знает
+# никто, кроме них самих.
+function(ladder_allowed from to out)
+    set(_ok FALSE)
+    if(from STREQUAL "M" OR from STREQUAL "S")
+        set(_ok TRUE)
+    elseif(to MATCHES "^(T|B|K|L0)$")
+        set(_ok TRUE)
+    elseif(from MATCHES "^L([0-8])$")
+        set(_f "${CMAKE_MATCH_1}")
+        if(to MATCHES "^L([0-8])$")
+            if(NOT CMAKE_MATCH_1 GREATER _f)
+                set(_ok TRUE)
+            endif()
+        elseif(to STREQUAL "P" AND _f GREATER_EQUAL 7)
+            set(_ok TRUE)
+        endif()
+    elseif(from STREQUAL "P" AND to STREQUAL "P")
+        set(_ok TRUE)
+    endif()
+    set(${out} ${_ok} PARENT_SCOPE)
+endfunction()
+
+# ---- члены циклов: модуль, достижимый из себя. Смежность — переменные
+# `${prefix}<C-идентификатор модуля>`; метка обхода — номер обхода, а не список
+# посещённых, чтобы проверка «был ли» стоила O(1).
+function(ladder_cycle_members prefix mods out)
+    set(_members "")
+    set(_pass 0)
+    foreach(_m IN LISTS mods)
+        math(EXPR _pass "${_pass} + 1")
+        string(MAKE_C_IDENTIFIER "${_m}" _mk)
+        set(_queue ${${prefix}${_mk}})
+        while(_queue)
+            list(POP_FRONT _queue _n)
+            if(_n STREQUAL _m)
+                list(APPEND _members "${_m}")
+                break()
+            endif()
+            string(MAKE_C_IDENTIFIER "${_n}" _nk)
+            if(DEFINED _seen_${_nk})
+                if(_seen_${_nk} EQUAL _pass)
+                    continue()
+                endif()
+            endif()
+            set(_seen_${_nk} ${_pass})
+            list(APPEND _queue ${${prefix}${_nk}})
+        endwhile()
+    endforeach()
+    set(${out} "${_members}" PARENT_SCOPE)
+endfunction()
+
+# ---- САМОПРОВЕРКА ДЕТЕКТОРОВ на фикстурах в памяти — обе полярности -------------
+# Детектор, который перестал видеть, иначе зеленел бы вечно: ноль нарушений при
+# сломанном разборе неотличим от чистого дерева.
+set(_fixture_allowed
+    "L7>L2>TRUE" "L4>L7>FALSE" "L2>L2>TRUE" "T>L7>FALSE" "T>T>TRUE"
+    "L7>P>TRUE" "L8>P>TRUE" "L5>P>FALSE" "P>L8>FALSE" "P>K>TRUE"
+    "L5>M>FALSE" "M>L8>TRUE" "S>M>TRUE" "B>L3>FALSE" "L3>B>TRUE"
+    "K>L7>FALSE" "L0>L1>FALSE" "L8>L0>TRUE")
+foreach(_case IN LISTS _fixture_allowed)
+    string(REPLACE ">" ";" _c "${_case}")
+    list(GET _c 0 _a)
+    list(GET _c 1 _b)
+    list(GET _c 2 _want)
+    ladder_allowed("${_a}" "${_b}" _got)
+    if(NOT _got STREQUAL _want)
+        list(APPEND LADDER_FAILURES
+            "tools/check_ladder.cmake:1: САМОПРОВЕРКА: ladder_allowed(${_a} -> ${_b}) = ${_got}, ждали ${_want} — детектор ступеней сломан")
+    endif()
+endforeach()
+set(_fixture_dirs
+    "world>game>FALSE" "game>world>TRUE" "audio>render>FALSE" "app>render>TRUE"
+    "render>render>TRUE" "core>world>FALSE" "sim>ecs>TRUE" "ecs>sim>FALSE")
+foreach(_case IN LISTS _fixture_dirs)
+    string(REPLACE ">" ";" _c "${_case}")
+    list(GET _c 0 _a)
+    list(GET _c 1 _b)
+    list(GET _c 2 _want)
+    ladder_dir_ok("${_a}" "${_b}" _got)
+    if(NOT _got STREQUAL _want)
+        list(APPEND LADDER_FAILURES
+            "tools/check_ladder.cmake:1: САМОПРОВЕРКА: ladder_dir_ok(${_a} -> ${_b}) = ${_got}, ждали ${_want} — стена каталогов слепа")
+    endif()
+endforeach()
+# цикл a<->b виден, хвост c->a членом не считается, цепь x->y->z без цикла молчит
+set(_fx_a "b")
+set(_fx_b "a")
+set(_fx_c "a")
+set(_fx_x "y")
+set(_fx_y "z")
+ladder_cycle_members("_fx_" "a;b;c;x;y;z" _fx_members)
+if(NOT _fx_members STREQUAL "a;b")
+    string(REPLACE ";" "," _fx_members "${_fx_members}")
+    list(APPEND LADDER_FAILURES
+        "tools/check_ladder.cmake:1: САМОПРОВЕРКА: члены цикла фикстуры = '${_fx_members}', ждали 'a,b' — детектор циклов сломан")
+endif()
+
+# ---- манифест ступеней ------------------------------------------------------------
+set(_rungs_path "${GIGA_ROOT}/tools/ladder_rungs.txt")
+if(NOT EXISTS "${_rungs_path}")
+    message(FATAL_ERROR "GIGA_LADDER=FAIL нет манифеста ${_rungs_path}")
+endif()
+file(STRINGS "${_rungs_path}" _rung_lines ENCODING UTF-8)
+set(_manifest_mods "")
+foreach(_l IN LISTS _rung_lines)
+    if(_l MATCHES "^[ \t]*#" OR _l MATCHES "^[ \t]*$")
+        continue()
+    endif()
+    if(NOT _l MATCHES "^([A-Za-z0-9_/]+)[ \t]+(L[0-8]|T|B|K|P|M|S)([ \t]|$)")
+        list(APPEND LADDER_FAILURES "tools/ladder_rungs.txt:1: строка не разобрана: '${_l}'")
+        continue()
+    endif()
+    string(MAKE_C_IDENTIFIER "${CMAKE_MATCH_1}" _k)
+    if(DEFINED _rung_${_k})
+        list(APPEND LADDER_FAILURES "tools/ladder_rungs.txt:1: модуль '${CMAKE_MATCH_1}' назван дважды")
+    endif()
+    set(_rung_${_k} "${CMAKE_MATCH_2}")
+    list(APPEND _manifest_mods "${CMAKE_MATCH_1}")
+endforeach()
+
+# ---- ведомость ---------------------------------------------------------------------
+file(STRINGS "${GIGA_ROOT}/tools/ladder_ledger.txt" _ledger_lines ENCODING UTF-8)
+set(_ledger_up "")
+set(_ledger_cycle "")
+set(_ledger_faction "")
+foreach(_l IN LISTS _ledger_lines)
+    if(_l MATCHES "^[ \t]*#" OR _l MATCHES "^[ \t]*$")
+        continue()
+    endif()
+    if(_l MATCHES "^up[ \t]+([^ \t]+)[ \t]+([^ \t#]+)")
+        list(APPEND _ledger_up "${CMAKE_MATCH_1}>${CMAKE_MATCH_2}")
+    elseif(_l MATCHES "^cycle[ \t]+([^ \t#]+)")
+        list(APPEND _ledger_cycle "${CMAKE_MATCH_1}")
+    elseif(_l MATCHES "^faction[ \t]+([^ \t]+)[ \t]+([0-9]+)")
+        list(APPEND _ledger_faction "${CMAKE_MATCH_1}>${CMAKE_MATCH_2}")
+    else()
+        list(APPEND LADDER_FAILURES "tools/ladder_ledger.txt:1: строка не разобрана: '${_l}'")
+    endif()
+endforeach()
+
+# ---- обход дерева ------------------------------------------------------------------
+file(GLOB_RECURSE _src RELATIVE "${GIGA_ROOT}"
+     "${GIGA_ROOT}/src/*.h" "${GIGA_ROOT}/src/*.cpp"
+     "${GIGA_ROOT}/src/*.inl" "${GIGA_ROOT}/src/*.inc")
+list(LENGTH _src _files)
+
+
+set(_found_up "")
+set(_mods "")
+set(_wall 0)
+foreach(_f IN LISTS _src)
+    if(NOT _f MATCHES "^src/([^/]+)/")
+        continue()
+    endif()
+    set(_top "${CMAKE_MATCH_1}")
+    if(NOT DEFINED _dir_${_top})
+        list(APPEND LADDER_FAILURES "${_f}:1: каталог src/${_top} не стоит на лестнице каталогов — впиши его в check_ladder.cmake с местом")
+        continue()
+    endif()
+    set(_game_mod "")
+    if(_f MATCHES "^src/game/(.+)\\.(h|cpp|inl|inc)$")
+        set(_game_mod "${CMAKE_MATCH_1}")
+        string(MAKE_C_IDENTIFIER "${_game_mod}" _gk)
+        if(NOT DEFINED _adj_${_gk})
+            set(_adj_${_gk} "")
+            list(APPEND _mods "${_game_mod}")
+        endif()
+        if(_game_mod MATCHES "^floors/")
+            set(_from "M")
+        elseif(DEFINED _rung_${_gk})
+            set(_from "${_rung_${_gk}}")
+        else()
+            set(_from "")
+            list(APPEND LADDER_FAILURES "${_f}:1: МОДУЛЬ БЕЗ СТУПЕНИ '${_game_mod}' — впиши его в tools/ladder_rungs.txt (S33: у каждого модуля одна ступень)")
+        endif()
+    endif()
+    file(STRINGS "${GIGA_ROOT}/${_f}" _incs ENCODING UTF-8
+         REGEX "^[ \t]*#[ \t]*include[ \t]*\"[^\"]+\"")
+    foreach(_i IN LISTS _incs)
+        # `;` в хвостовом комментарии рассыпает строку: судим только сам include.
+        if(NOT _i MATCHES "^[ \t]*#[ \t]*include[ \t]*\"([^\"]+)\"")
+            continue()
+        endif()
+        set(_target "${CMAKE_MATCH_1}")
+        # ДВА if, не один: в `if(X MATCHES r AND DEFINED v_${CMAKE_MATCH_1})`
+        # переменная раскрывается ДО сопоставления и несёт прошлое совпадение —
+        # так стена молчала на первом прогоне мутаций (world→game зеленело).
+        set(_tdir "")
+        if(_target MATCHES "^([^/]+)/")
+            set(_tdir "${CMAKE_MATCH_1}")
+        endif()
+        if(NOT _tdir STREQUAL "" AND DEFINED _dir_${_tdir})
+            ladder_dir_ok("${_top}" "${_tdir}" _dok)
+            if(NOT _dok)
+                math(EXPR _wall "${_wall} + 1")
+                list(APPEND LADDER_FAILURES "${_f}:1: СТЕНА КАТАЛОГОВ: src/${_top} включает `${_target}` — каталог выше или соседний (S33 п.7)")
+            endif()
+        endif()
+        if(_game_mod STREQUAL "" OR NOT _target MATCHES "^game/(.+)\\.(h|cpp|inl|inc)$")
+            continue()
+        endif()
+        set(_tmod "${CMAKE_MATCH_1}")
+        if(_tmod STREQUAL _game_mod)
+            continue()
+        endif()
+        list(APPEND _adj_${_gk} "${_tmod}")
+        string(MAKE_C_IDENTIFIER "${_tmod}" _tk)
+        if(_tmod MATCHES "^floors/")
+            set(_to "M")
+        elseif(DEFINED _rung_${_tk})
+            set(_to "${_rung_${_tk}}")
+        else()
+            continue() # цель без ступени назовёт её собственный обход
+        endif()
+        if(_from STREQUAL "")
+            continue()
+        endif()
+        ladder_allowed("${_from}" "${_to}" _ok)
+        if(NOT _ok)
+            list(APPEND _found_up "${_f}>${_tmod}")
+            set(_why_${_gk}_${_tk} "${_from} -> ${_to}")
+        endif()
+    endforeach()
+endforeach()
+list(LENGTH _mods _mod_count)
+
+# сторожа слепоты: ноль нарушений при сломанном обходе — ложь, а не чистота
+if(_files LESS 250)
+    list(APPEND LADDER_FAILURES "tools/check_ladder.cmake:1: прочитано всего ${_files} файлов src/ — обход ослеп")
+endif()
+if(_mod_count LESS 90)
+    list(APPEND LADDER_FAILURES "tools/check_ladder.cmake:1: модулей src/game всего ${_mod_count} — обход ослеп")
+endif()
+
+# манифест без модуля — устарел
+foreach(_m IN LISTS _manifest_mods)
+    list(FIND _mods "${_m}" _at)
+    if(_at LESS 0)
+        list(APPEND LADDER_FAILURES "tools/ladder_rungs.txt:1: УСТАРЕЛА СТРОКА '${_m}' — модуля нет в src/game, вычеркни")
+    endif()
+endforeach()
+
+# ---- up: сверка пар --------------------------------------------------------------
+list(REMOVE_DUPLICATES _found_up)
+foreach(_p IN LISTS _found_up)
+    list(FIND _ledger_up "${_p}" _at)
+    if(_at LESS 0)
+        string(REPLACE ">" " " _ps "${_p}")
+        list(APPEND LADDER_FAILURES "${_ps}: НОВОЕ НАРУШЕНИЕ ЛЕСТНИЦЫ — включение вверх (S33). Срежь по шву, рост ведомости — только словом владельца")
+    endif()
+endforeach()
+foreach(_p IN LISTS _ledger_up)
+    list(FIND _found_up "${_p}" _at)
+    if(_at LESS 0)
+        string(REPLACE ">" " " _ps "${_p}")
+        list(APPEND LADDER_FAILURES "tools/ladder_ledger.txt:1: УСТАРЕЛА СТРОКА 'up ${_ps}' — исключения в коде нет, вычеркни (ведомость тает)")
+    endif()
+endforeach()
+list(LENGTH _found_up _up_count)
+
+# ---- cycle: члены циклов ---------------------------------------------------------
+foreach(_m IN LISTS _mods)
+    string(MAKE_C_IDENTIFIER "${_m}" _mk)
+    list(REMOVE_DUPLICATES _adj_${_mk})
+endforeach()
+ladder_cycle_members("_adj_" "${_mods}" _cyc)
+foreach(_m IN LISTS _cyc)
+    list(FIND _ledger_cycle "${_m}" _at)
+    if(_at LESS 0)
+        list(APPEND LADDER_FAILURES "src/game/${_m}: НОВЫЙ ЧЛЕН ЦИКЛА ВКЛЮЧЕНИЙ — граф обязан быть ацикличным (S33 п.2)")
+    endif()
+endforeach()
+foreach(_m IN LISTS _ledger_cycle)
+    list(FIND _cyc "${_m}" _at)
+    if(_at LESS 0)
+        list(APPEND LADDER_FAILURES "tools/ladder_ledger.txt:1: УСТАРЕЛА СТРОКА 'cycle ${_m}' — модуль вышел из цикла, вычеркни (ведомость тает)")
+    endif()
+endforeach()
+list(LENGTH _cyc _cycle_count)
+
+# ---- faction: состояние ступени фракций снизу ------------------------------------
+# Токены СОСТОЯНИЯ ступени фракций — матрица отношений и её двери. Номер фракции
+# в записи и словарь faction.h — числа и таблица, не состояние (S33 п.5).
+set(_faction_re "(^|[^A-Za-z0-9_])(FactionRelations|bodies_hostile|hostile_pair|rel_row|nearest_faction_foe|faction_affinity|add_mutual|reset_player_row_col)([^A-Za-z0-9_]|$)")
+set(_found_faction "")
+set(_faction_lines 0)
+foreach(_f IN LISTS _src)
+    if(NOT _f MATCHES "^src/game/(.+)\\.(h|cpp|inl|inc)$")
+        continue()
+    endif()
+    set(_m "${CMAKE_MATCH_1}")
+    string(MAKE_C_IDENTIFIER "${_m}" _mk)
+    if(_m MATCHES "^floors/" OR NOT DEFINED _rung_${_mk})
+        continue()
+    endif()
+    if(_rung_${_mk} MATCHES "^(L8|M|S)$")
+        continue()
+    endif()
+    file(READ "${GIGA_ROOT}/${_f}" _body)
+    # строки — без `;` и скобок, которые ломают список CMake
+    string(REPLACE ";" "," _body "${_body}")
+    string(REPLACE "[" "(" _body "${_body}")
+    string(REPLACE "]" ")" _body "${_body}")
+    string(REPLACE "\n" ";" _lines "${_body}")
+    set(_n 0)
+    foreach(_ln IN LISTS _lines)
+        string(FIND "${_ln}" "//" _cut)
+        if(_cut GREATER -1)
+            string(SUBSTRING "${_ln}" 0 ${_cut} _ln)
+        endif()
+        if(_ln MATCHES "^[ \t]*\\*")
+            continue()
+        endif()
+        if(_ln MATCHES "${_faction_re}")
+            math(EXPR _n "${_n} + 1")
+        endif()
+    endforeach()
+    if(_n GREATER 0)
+        list(APPEND _found_faction "${_f}>${_n}")
+        math(EXPR _faction_lines "${_faction_lines} + ${_n}")
+    endif()
+endforeach()
+foreach(_p IN LISTS _found_faction)
+    list(FIND _ledger_faction "${_p}" _at)
+    if(_at LESS 0)
+        string(REPLACE ">" " " _ps "${_p}")
+        list(APPEND LADDER_FAILURES "${_ps}: СОСТОЯНИЕ ФРАКЦИЙ СНИЗУ — счёт строк не совпал с ведомостью (рост — нарушение, убыль — вычеркни число рукой)")
+    endif()
+endforeach()
+foreach(_p IN LISTS _ledger_faction)
+    list(FIND _found_faction "${_p}" _at)
+    if(_at LESS 0)
+        string(REPLACE ">" " " _ps "${_p}")
+        list(APPEND LADDER_FAILURES "tools/ladder_ledger.txt:1: строка 'faction ${_ps}' не совпала с кодом — поправь число рукой (ведомость тает)")
+    endif()
+endforeach()
+
+# ---- вердикт -----------------------------------------------------------------------
+list(LENGTH LADDER_FAILURES _fail_count)
+if(_fail_count GREATER 0)
+    message("GIGA_LADDER=FAIL")
+    foreach(_x IN LISTS LADDER_FAILURES)
+        message("- ${_x}")
+    endforeach()
+    message(FATAL_ERROR
+        "${_fail_count} нарушений лестницы (CANON S33). Срежь по шву либо получи "
+        "слово владельца; детектор не ослабляй.")
+endif()
+
+# Одна строка: вердикт и числа живого долга рядом (см. ГРАНИЦА В ВЕРДИКТЕ).
+message("GIGA_LADDER=PASS files=${_files} modules=${_mod_count} wall=${_wall} up=${_up_count} cycle=${_cycle_count} faction=${_faction_lines}")

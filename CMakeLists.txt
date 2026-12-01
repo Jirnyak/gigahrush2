@@ -3383,6 +3383,21 @@ if(GIGA_BUILD_TESTS)
         PASS_REGULAR_EXPRESSION
         "GIGA_DOC_REFS=PASS form1=[0-9][0-9]+ form2=[0-9][0-9]+ plain=[0-9][0-9]+")
 
+    # ЛЕСТНИЦА — закон зависимости (CANON S33, владелец 2026-12-01): ациклический
+    # граф ступеней, нижняя о верхней не знает. Текстовый гейт той же формы, что
+    # source_rules: стена каталогов (пин 0), ступени внутри src/game по манифесту
+    # tools/ladder_rungs.txt, члены циклов и состояние фракций снизу — тающей
+    # ведомостью tools/ladder_ledger.txt (ключ — пара «файл цель», не сумма).
+    # Пин: `wall=0` точно — стена; долг (`up`, `cycle`, `faction`) пинит сама
+    # ведомость построчно, поэтому здесь он диапазоном — регексп сторожит лишь
+    # то, что прибор не ослеп (файлов трёхзначно, модулей двузначно и больше).
+    add_test(NAME ladder
+        COMMAND ${CMAKE_COMMAND} -DGIGA_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_ladder.cmake)
+    set_tests_properties(ladder PROPERTIES
+        PASS_REGULAR_EXPRESSION
+        "GIGA_LADDER=PASS files=[0-9][0-9][0-9]+ modules=[0-9][0-9]+ wall=0 up=[0-9]+ cycle=[0-9]+ faction=[0-9]+")
+
     # ПРАВЯЩАЯ ДВЕРЬ того же ядра разбора. Отдельный таргет-исполнитель, а не
     # часть сборки: сборка, молча правящая файлы дерева, отбирает смысл у
     # `git status --short`, который стоит первым шагом каждой сессии.
