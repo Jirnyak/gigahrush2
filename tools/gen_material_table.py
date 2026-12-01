@@ -63,6 +63,13 @@ LUM = (0.2126, 0.7152, 0.0722)
 # matter MOVEMENT never reads it — only flow/diffusion/density (CANON S16.2).
 PHASE = {"solid": 0, "liquid": 1, "gas": 2}
 
+# DamageChannel ordinals from src/game/damage_channel.h (kept as raw u8 so
+# world/material_props.h stays independent of game/; pinned in tests/).
+CHANNEL = {
+    "KINETIC": 0, "BUCKSHOT": 1, "ENERGY": 2, "FIRE": 3, "PSI": 4, "CHEMISTRY": 5,
+}
+NO_CHANNEL = 0xFF
+
 
 def die(msg):
     sys.stderr.write("gen_material_table: %s\n" % msg)
@@ -184,6 +191,21 @@ def main():
             "light_transparent": int(fnum(r, "light_transparent", i, 0, 1)),
             "note": r["note"],
         })
+        dmgChTok = (r.get("dmg_channel") or "").strip().upper()
+        if not dmgChTok:
+            dmgCh = NO_CHANNEL
+        elif dmgChTok in CHANNEL:
+            dmgCh = CHANNEL[dmgChTok]
+        else:
+            die("row %d (%s): unknown dmg_channel %r (want %s)"
+                % (i, r["name"], dmgChTok, "/".join(sorted(CHANNEL))))
+        dmgHpsRaw = (r.get("dmg_hps") or "").strip()
+        dmgHps = 0.0 if not dmgHpsRaw else fnum(r, "dmg_hps", i, 0, 10000)
+        if (dmgCh != NO_CHANNEL) != (dmgHps > 0.0):
+            die("row %d (%s): dmg_channel and dmg_hps must be both empty/zero or both set"
+                % (i, r["name"]))
+        mats[-1]["dmg_channel"] = dmgCh
+        mats[-1]["dmg_hps"] = dmgHps
         if (mats[-1]["light_radius_mm"] == 0) != (mats[-1]["light_intensity_e3"] == 0):
             die("row %d (%s): light_radius_mm and light_intensity_e3 must be "
                 "both zero or both set" % (i, r["name"]))
@@ -462,6 +484,26 @@ inline bool material_passes_light(CellType t) {
     return t < kMatCount && kMatLightPass[t] != 0;
 }
 
+// УРОН ОТ МАТЕРИИ (CANON S16, [game/combat.h] material_damage_step):
+// колонки `dmg_channel` и `dmg_hps` data/materials.csv. Кислота, огонь, ядовитый
+// газ — данные строки, без свитчей в коде. Сырой ординал DamageChannel
+// ([game/damage_channel.h]), чтобы core не зависел от game.
+inline constexpr std::uint8_t kNoMatDamageChannel = 0xFF;
+
+inline constexpr std::uint8_t kMatDamageChannel[kMatCount] = {
+%(dmg_channel)s};
+
+inline constexpr float kMatDamageHps[kMatCount] = {
+%(dmg_hps)s};
+
+inline std::uint8_t material_damage_channel(CellType t) {
+    return t < kMatCount ? kMatDamageChannel[t] : kNoMatDamageChannel;
+}
+
+inline float material_damage_hps(CellType t) {
+    return t < kMatCount ? kMatDamageHps[t] : 0.0f;
+}
+
 } // namespace giga
 """ % {
             "phase": elements(mats, ["%d" % PHASE[m["phase"]] for m in mats], names),
@@ -470,6 +512,8 @@ inline bool material_passes_light(CellType t) {
             "light_radius": elements(mats, ["%d" % m["light_radius_mm"] for m in mats], names),
             "light_intensity": elements(mats, ["%d" % m["light_intensity_e3"] for m in mats], names),
             "light_pass": elements(mats, ["%d" % m["light_pass"] for m in mats], names),
+            "dmg_channel": elements(mats, ["%d" % m["dmg_channel"] for m in mats], names),
+            "dmg_hps": elements(mats, ["%.3ff" % m["dmg_hps"] for m in mats], names),
             "albedo_r": elements(mats, ["%.3ff" % m["albedo"][0] for m in mats], names),
             "albedo_g": elements(mats, ["%.3ff" % m["albedo"][1] for m in mats], names),
             "albedo_b": elements(mats, ["%.3ff" % m["albedo"][2] for m in mats], names),

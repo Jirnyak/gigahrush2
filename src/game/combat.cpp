@@ -2669,4 +2669,169 @@ void transfer_player_progression(Registry& reg, Entity from, Entity to) {
     }
 }
 
+namespace {
+
+inline int floor_div_sub(int s) {
+    return s >= 0 ? (s / kSubDim) : ((s - kSubDim + 1) / kSubDim);
+}
+
+// Максимальный урон материала (dmg_hps + dmg_channel) среди всех субвокселей,
+// пересекающих AABB [pos - half, pos + half] на слое w. Нестраничные мирные
+// клетки пропускаются за O(1) без внутреннего цикла по 512 атомам.
+void sample_body_matter_damage(const World& w,
+                               const SubField<CellType>* matField,
+                               const vec3& pos, const vec3& half,
+                               float& outDps, std::uint8_t& outCh) {
+    outDps = 0.0f;
+    outCh = kNoMatDamageChannel;
+
+    constexpr float kEps = 1e-4f;
+    const float invSub = 1.0f / kVoxelSize;
+    const int sx0 = static_cast<int>(std::floor((pos.x - half.x + kEps) * invSub));
+    const int sy0 = static_cast<int>(std::floor((pos.y - half.y + kEps) * invSub));
+    const int sz0 = static_cast<int>(std::floor((pos.z - half.z + kEps) * invSub));
+    int sx1 = static_cast<int>(std::floor((pos.x + half.x - kEps) * invSub));
+    int sy1 = static_cast<int>(std::floor((pos.y + half.y - kEps) * invSub));
+    int sz1 = static_cast<int>(std::floor((pos.z + half.z - kEps) * invSub));
+    if (sx1 < sx0) sx1 = sx0;
+    if (sy1 < sy0) sy1 = sy0;
+    if (sz1 < sz0) sz1 = sz0;
+    if (sx1 - sx0 > 16) sx1 = sx0 + 16;
+    if (sy1 - sy0 > 16) sy1 = sy0 + 16;
+    if (sz1 - sz0 > 16) sz1 = sz0 + 16;
+
+    const int cx0 = floor_div_sub(sx0), cx1 = floor_div_sub(sx1);
+    const int cy0 = floor_div_sub(sy0), cy1 = floor_div_sub(sy1);
+    const int cz0 = floor_div_sub(sz0), cz1 = floor_div_sub(sz1);
+
+    const CellType* gridTypes = w.grid().types().data();
+    const SubMask* gridMasks = w.grid().masks().data();
+
+    for (int cz = cz0; cz <= cz1; ++cz) {
+        const int wz = wrap_macro(cz);
+        const int lz0 = (cz == cz0) ? (sz0 - cz * kSubDim) : 0;
+        const int lz1 = (cz == cz1) ? (sz1 - cz * kSubDim) : (kSubDim - 1);
+        for (int cy = cy0; cy <= cy1; ++cy) {
+            const int wy = wrap_macro(cy);
+            const int ly0 = (cy == cy0) ? (sy0 - cy * kSubDim) : 0;
+            const int ly1 = (cy == cy1) ? (sy1 - cy * kSubDim) : (kSubDim - 1);
+            for (int cx = cx0; cx <= cx1; ++cx) {
+                const int wx = wrap_macro(cx);
+                const std::size_t ci = macro_index(wx, wy, wz);
+                const int lx0 = (cx == cx0) ? (sx0 - cx * kSubDim) : 0;
+                const int lx1 = (cx == cx1) ? (sx1 - cx * kSubDim) : (kSubDim - 1);
+
+                if (!matField || !matField->paged(ci)) {
+                    const CellType base = gridTypes[ci];
+                    const float dps = material_damage_hps(base);
+                    if (!(dps > outDps)) continue;
+                    const SubMask& m = gridMasks[ci];
+                    bool touched = m.empty() && material_is_medium(base);
+                    if (!touched && !m.empty()) {
+                        for (int sz = lz0; sz <= lz1 && !touched; ++sz)
+                            for (int sy = ly0; sy <= ly1 && !touched; ++sy)
+                                for (int sx = lx0; sx <= lx1; ++sx)
+                                    if (m.test(sub_bit(sx, sy, sz))) {
+                                        touched = true;
+                                        break;
+                                    }
+                    }
+                    if (touched) {
+                        const std::uint8_t ch = material_damage_channel(base);
+                        if (ch < kDamageChannels) {
+                            outDps = dps;
+                            outCh = ch;
+                        }
+                    }
+                    continue;
+                }
+
+                const CellType* page = matField->page(ci);
+                for (int sz = lz0; sz <= lz1; ++sz) {
+                    for (int sy = ly0; sy <= ly1; ++sy) {
+                        for (int sx = lx0; sx <= lx1; ++sx) {
+                            const CellType mat = page[sub_bit(sx, sy, sz)];
+                            const float dps = material_damage_hps(mat);
+                            if (dps > outDps) {
+                                const std::uint8_t ch =
+                                    material_damage_channel(mat);
+                                if (ch < kDamageChannels) {
+                                    outDps = dps;
+                                    outCh = ch;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+} // namespace
+
+std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
+                                   const LevelStack& stack, LayerId layer,
+                                   float dt, ParticleBurstQueue* particles) {
+    if (dt <= 0.0f || layer >= stack.size()) return 0;
+
+    const World& w = stack.layer(layer);
+    const SubField<CellType>* matField =
+        w.subfields().find<CellType>(kSubMaterialName);
+
+    struct BodyHit {
+        Entity e;
+        float dps;
+        std::uint8_t ch;
+    };
+    static thread_local std::vector<BodyHit> hits;
+    static thread_local std::vector<Entity> clearList;
+    hits.clear();
+    clearList.clear();
+
+    for (auto e : reg.view<const Transform>()) {
+        if (!reg.any_of<NpcRef, MobRef>(e)) continue;
+        if (reg.any_of<Dead, GodMode>(e)) continue;
+        const Transform& tr = reg.get<const Transform>(e);
+        if (tr.layer != layer) continue;
+
+        const AABB* box = reg.try_get<AABB>(e);
+        const vec3 half = box ? box->half : vec3{0.4f, 0.4f, 0.9f};
+        float dps = 0.0f;
+        std::uint8_t ch = kNoMatDamageChannel;
+        sample_body_matter_damage(w, matField, tr.pos, half, dps, ch);
+        if (dps > 0.0f && ch < kDamageChannels) {
+            hits.push_back(BodyHit{e, dps, ch});
+        } else if (reg.all_of<MatterExposure>(e)) {
+            clearList.push_back(e);
+        }
+    }
+
+    for (Entity e : clearList) reg.remove<MatterExposure>(e);
+
+    constexpr float kPulseDt = 0.25f;
+    std::uint32_t hurt = 0;
+    for (const BodyHit& h : hits) {
+        if (!reg.valid(h.e) || reg.all_of<Dead>(h.e)) continue;
+        MatterExposure& exp = reg.get_or_emplace<MatterExposure>(h.e);
+        exp.debt += h.dps * dt;
+        exp.elapsed += dt;
+        if (exp.debt < 1.0f || (exp.elapsed < kPulseDt && dt < kPulseDt))
+            continue;
+
+        float whole = std::floor(exp.debt);
+        exp.debt -= whole;
+        exp.elapsed = 0.0f;
+        if (whole > 32767.0f) whole = 32767.0f;
+        const std::int16_t dmg = static_cast<std::int16_t>(whole);
+        if (dmg <= 0) continue;
+
+        const DamageResult r = apply_damage(
+            reg, pool, h.e, dmg, static_cast<DamageChannel>(h.ch),
+            kWorldActor, &w.grid(), particles);
+        if (r.applied > 0) ++hurt;
+    }
+    return hurt;
+}
+
 } // namespace giga::game

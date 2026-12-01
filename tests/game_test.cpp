@@ -5588,6 +5588,75 @@ static void test_wave3a_regressions() {
         }
         CHECK(colorOk);
     }
+
+    // 7. Data-driven material damage from materials.csv + Chemistry armour resist.
+    {
+        static_assert(kMatDamageChannel[kMatAcid] ==
+                          static_cast<std::uint8_t>(DamageChannel::Chemistry),
+                      "materials.csv acid dmg_channel must match DamageChannel::Chemistry");
+        static_assert(kMatDamageChannel[kMatFire] ==
+                          static_cast<std::uint8_t>(DamageChannel::Fire),
+                      "materials.csv fire dmg_channel must match DamageChannel::Fire");
+        static_assert(kMatDamageChannel[kMatToxicGas] ==
+                          static_cast<std::uint8_t>(DamageChannel::Chemistry),
+                      "materials.csv toxic_gas dmg_channel must match DamageChannel::Chemistry");
+
+        LevelStack st;
+        const LayerId lid = st.push_layer();
+        World& w = st.layer(lid);
+        set_sub_material(w, 6, 6, 4, 2, 2, 1, kMatAcid);
+        set_sub_material(w, 12, 6, 4, 2, 2, 1, kMatWater);
+        set_sub_material(w, 18, 6, 4, 2, 2, 1, kMatFire);
+        set_sub_material(w, 24, 6, 4, 2, 2, 1, kMatToxicGas);
+
+        Registry ecs;
+        NpcPool pool;
+        pool.init();
+        const ItemId liqArmor = item_by_string("armor_liquidator");
+        CHECK(liqArmor != kInvalidItem);
+        CHECK(item_def(liqArmor).resist[static_cast<std::size_t>(
+                  DamageChannel::Chemistry)] == 75);
+
+        const NpcId bareId = pool.spawn();
+        const NpcId armId = pool.spawn();
+        const NpcId wetId = pool.spawn();
+        const NpcId gasId = pool.spawn();
+        for (NpcId id : {bareId, armId, wetId, gasId}) {
+            pool.set_floor(id, 0);
+            pool.hp(id) = 100;
+            pool.max_hp(id) = 100;
+        }
+        const Entity bare = embody(ecs, pool, bareId, lid);
+        const Entity arm = embody(ecs, pool, armId, lid);
+        const Entity wet = embody(ecs, pool, wetId, lid);
+        const Entity gas = embody(ecs, pool, gasId, lid);
+        ecs.get<Transform>(bare).pos = vec3{12.6f, 12.6f, 8.3f};
+        ecs.get<Transform>(arm).pos = vec3{12.6f, 12.6f, 8.3f};
+        ecs.get<Transform>(wet).pos = vec3{24.6f, 12.6f, 8.3f};
+        ecs.get<Transform>(gas).pos = vec3{48.6f, 12.6f, 8.3f};
+
+        pool.inventory(armId).slots[0] = ItemSlot{liqArmor, 1};
+        sync_armour(ecs, pool, arm);
+
+        const std::uint8_t borsh = static_cast<std::uint8_t>(MobKind::Borshchevik);
+        const std::int16_t borshHp = static_cast<std::int16_t>(mob_def(MobKind::Borshchevik).hp);
+        const Entity mob = ecs.create();
+        ecs.emplace<Transform>(mob, Transform{vec3{36.6f, 12.6f, 8.3f}, lid});
+        ecs.emplace<AABB>(mob, AABB{vec3{0.4f, 0.4f, 0.9f}});
+        ecs.emplace<MobRef>(mob, MobRef{borsh, 1, borshHp, borshHp});
+
+        const std::uint32_t hurtN = material_damage_step(ecs, pool, st, lid, 1.0f);
+        CHECK(hurtN == 4u);
+        // Acid = 20 Chemistry HP/s -> bare loses 20, armor_liquidator (75%) loses 5.
+        CHECK(pool.hp(bareId) == 80);
+        CHECK(pool.hp(armId) == 95);
+        // Water = 0 DPS -> dry or submerged in water is harmless.
+        CHECK(pool.hp(wetId) == 100);
+        // ToxicGas = 8 Chemistry HP/s -> unarmoured loses 8.
+        CHECK(pool.hp(gasId) == 92);
+        // Fire triggers Borshchevik's Fire counterplay floor (ceil(62 * 0.44) = 28 > 24).
+        CHECK(ecs.get<MobRef>(mob).hp == static_cast<std::int16_t>(borshHp - 28));
+    }
 }
 
 int main() {

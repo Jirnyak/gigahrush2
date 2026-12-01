@@ -8292,6 +8292,10 @@ int main(int argc, char** argv) {
                 // the reports: damage = k*m*v^2/2 over Mass — fall damage and
                 // prop crashes with no per-cause constants ([game/impact.h]).
                 game::impact_damage_step(reg, pool, &particleBursts);
+                // Контакт с опасной материей (кислота, огонь, газ из
+                // materials.csv) — один закон на все тела без спец-кода.
+                game::material_damage_step(reg, pool, stack, activeLayer,
+                                           kSimDt, &particleBursts);
                 prof_add(kProfImpact, profImpactT0);
                 // prop_ragdoll_step умер (рагдолл-эпик, инкремент 6):
                 // сорванные пропы — тела rigid_body_step выше.

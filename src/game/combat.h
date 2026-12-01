@@ -1134,4 +1134,19 @@ bool player_melee_step(Registry& reg, NpcPool& pool, EventBus& bus, LayerId laye
 bool entity_health(const Registry& reg, const NpcPool& pool, Entity e,
                    std::int16_t& hp, std::int16_t& maxHp);
 
+// КОНТАКТ С ОПАСНОЙ МАТЕРИЕЙ (CANON S16, data/materials.csv `dmg_channel`/`dmg_hps`).
+// Один закон для любого живого тела (<NpcRef> или <MobRef> — камера не особенная):
+// AABB тела касается субвокселя с material_damage_hps(m) > 0 → урон копится по dt
+// и бьёт через `apply_damage(..., ch, kWorldActor)` импульсами раз в 0.25 с
+// (первый удар — сразу при контакте), чтобы броня и контр-игра работали даром.
+struct MatterExposure {
+    float debt = 0.0f;
+    float elapsed = 0.25f;
+};
+
+std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
+                                   const LevelStack& stack, LayerId layer,
+                                   float dt,
+                                   ParticleBurstQueue* particles = nullptr);
+
 } // namespace giga::game

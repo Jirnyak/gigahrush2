@@ -657,4 +657,110 @@ inline bool material_passes_light(CellType t) {
     return t < kMatCount && kMatLightPass[t] != 0;
 }
 
+// УРОН ОТ МАТЕРИИ (CANON S16, [game/combat.h] material_damage_step):
+// колонки `dmg_channel` и `dmg_hps` data/materials.csv. Кислота, огонь, ядовитый
+// газ — данные строки, без свитчей в коде. Сырой ординал DamageChannel
+// ([game/damage_channel.h]), чтобы core не зависел от game.
+inline constexpr std::uint8_t kNoMatDamageChannel = 0xFF;
+
+inline constexpr std::uint8_t kMatDamageChannel[kMatCount] = {
+    255,  //  0 air
+    255,  //  1 concrete
+    255,  //  2 soil
+    255,  //  3 water
+    255,  //  4 slab_tan
+    255,  //  5 door
+    255,  //  6 hub_pad
+    255,  //  7 plaster
+    255,  //  8 parquet
+    255,  //  9 shop_shutter
+    255,  // 10 lino
+    255,  // 11 factory_wall
+    255,  // 12 tread
+    255,  // 13 rust
+    255,  // 14 rubble
+    255,  // 15 pipe_metal
+    255,  // 16 neon_tube
+    255,  // 17 glass
+    5  ,  // 18 toxic_gas
+    255,  // 19 asphalt
+    255,  // 20 door_steel
+    255,  // 21 door_hermetic
+    255,  // 22 urine
+    5  ,  // 23 acid
+    255,  // 24 smoke
+    255,  // 25 blood
+    3  ,  // 26 fire
+    255,  // 27 fuel
+    255,  // 28 rubble_concrete
+    255,  // 29 rubble_soil
+    255,  // 30 rubble_slab_tan
+    255,  // 31 rubble_plaster
+    255,  // 32 rubble_parquet
+    255,  // 33 rubble_shop_shutter
+    255,  // 34 rubble_lino
+    255,  // 35 rubble_factory_wall
+    255,  // 36 rubble_tread
+    255,  // 37 rubble_rust
+    255,  // 38 rubble_pipe_metal
+    255,  // 39 rubble_neon_tube
+    255,  // 40 rubble_glass
+    255,  // 41 rubble_asphalt
+    255   // 42 rubble_door_steel
+};
+
+inline constexpr float kMatDamageHps[kMatCount] = {
+    0.000f ,  //  0 air
+    0.000f ,  //  1 concrete
+    0.000f ,  //  2 soil
+    0.000f ,  //  3 water
+    0.000f ,  //  4 slab_tan
+    0.000f ,  //  5 door
+    0.000f ,  //  6 hub_pad
+    0.000f ,  //  7 plaster
+    0.000f ,  //  8 parquet
+    0.000f ,  //  9 shop_shutter
+    0.000f ,  // 10 lino
+    0.000f ,  // 11 factory_wall
+    0.000f ,  // 12 tread
+    0.000f ,  // 13 rust
+    0.000f ,  // 14 rubble
+    0.000f ,  // 15 pipe_metal
+    0.000f ,  // 16 neon_tube
+    0.000f ,  // 17 glass
+    8.000f ,  // 18 toxic_gas
+    0.000f ,  // 19 asphalt
+    0.000f ,  // 20 door_steel
+    0.000f ,  // 21 door_hermetic
+    0.000f ,  // 22 urine
+    20.000f,  // 23 acid
+    0.000f ,  // 24 smoke
+    0.000f ,  // 25 blood
+    24.000f,  // 26 fire
+    0.000f ,  // 27 fuel
+    0.000f ,  // 28 rubble_concrete
+    0.000f ,  // 29 rubble_soil
+    0.000f ,  // 30 rubble_slab_tan
+    0.000f ,  // 31 rubble_plaster
+    0.000f ,  // 32 rubble_parquet
+    0.000f ,  // 33 rubble_shop_shutter
+    0.000f ,  // 34 rubble_lino
+    0.000f ,  // 35 rubble_factory_wall
+    0.000f ,  // 36 rubble_tread
+    0.000f ,  // 37 rubble_rust
+    0.000f ,  // 38 rubble_pipe_metal
+    0.000f ,  // 39 rubble_neon_tube
+    0.000f ,  // 40 rubble_glass
+    0.000f ,  // 41 rubble_asphalt
+    0.000f    // 42 rubble_door_steel
+};
+
+inline std::uint8_t material_damage_channel(CellType t) {
+    return t < kMatCount ? kMatDamageChannel[t] : kNoMatDamageChannel;
+}
+
+inline float material_damage_hps(CellType t) {
+    return t < kMatCount ? kMatDamageHps[t] : 0.0f;
+}
+
 } // namespace giga
