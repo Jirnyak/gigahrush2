@@ -14,7 +14,7 @@
 // Rows read from data/materials.csv. The `source_rules` ctest compares it
 // against the CSV's data-row count; derived rubble twins live PAST this count
 // (kMatCount covers all, see materials.h).
-const uint kMaterialCsvRows = 26u;
+const uint kMaterialCsvRows = 28u;
 
 // Family per material id — see the kFam* constants in cube.frag.
 //   0 air                  generic  authored                 CV 0.0000
@@ -118,57 +118,69 @@ const uint kMaterialCsvRows = 26u;
 //     разговор, замысел «одна система протечек»); цельная кровь: плотность
 //     ~1060 кг/м³, вязкость ~3.7 мПа·с → flow = 1/3.7 ≈ 0.27, diffusion =
 //     flow*0.5; цвет — цвет частицы blood (particle_table.h)
-//  26 rubble_concrete      smooth   authored                 CV 0.0800
+//  26 fire                 generic  authored                 CV 0.0000
+//     огонь — материал автомата, не спецсистема (CANON S16, владелец:
+//     «огонь — просто материал»): раскалённый газ горения ~900°C,
+//     плотность 1.204*288/1173 ≈ 0.3 кг/м³ — поднимается тем же законом
+//     плотности, что дым; светит колонками неона, ярче кислоты; живёт
+//     строками data/transitions.csv — выгорает в дым, гаснет водой,
+//     перекидывается на топливо; диффузия как у воздуха; твёрдость 0
+//  27 fuel                 generic  authored                 CV 0.0000
+//     топливо — горючая жидкость автомата (керосин/солярка): плотность
+//     ~800 кг/м³ — всплывает на воде тем же законом плотности; вязкость ~2
+//     мПа·с → flow = 1/2 = 0.5 по закону воды, diffusion = flow*0.5; горит
+//     строкой data/transitions.csv (касание огня → огонь)
+//  28 rubble_concrete      smooth   authored                 CV 0.0800
 //     ВЫВЕДЕННЫЙ рыхлый двойник строки concrete — детач меняет строку,
 //     автомат роняет; вид исходника
-//  27 rubble_soil          smooth   authored                 CV 0.2200
+//  29 rubble_soil          smooth   authored                 CV 0.2200
 //     ВЫВЕДЕННЫЙ рыхлый двойник строки soil — детач меняет строку, автомат
 //     роняет; вид исходника
-//  28 rubble_slab_tan      smooth   authored                 CV 0.0600
+//  30 rubble_slab_tan      smooth   authored                 CV 0.0600
 //     ВЫВЕДЕННЫЙ рыхлый двойник строки slab_tan — детач меняет строку,
 //     автомат роняет; вид исходника
-//  29 rubble_plaster       plaster  authored                 CV 0.1300
+//  31 rubble_plaster       plaster  authored                 CV 0.1300
 //     ВЫВЕДЕННЫЙ рыхлый двойник строки plaster — детач меняет строку,
 //     автомат роняет; вид исходника
-//  30 rubble_parquet       plank    authored                 CV 0.1100
+//  32 rubble_parquet       plank    authored                 CV 0.1100
 //     ВЫВЕДЕННЫЙ рыхлый двойник строки parquet — детач меняет строку,
 //     автомат роняет; вид исходника
-//  31 rubble_shop_shutter  ribbed   painted_metal_shutter    CV 0.1519
+//  33 rubble_shop_shutter  ribbed   painted_metal_shutter    CV 0.1519
 //     ВЫВЕДЕННЫЙ рыхлый двойник строки shop_shutter — детач меняет строку,
 //     автомат роняет; вид исходника
-//  32 rubble_lino          tile     rubber_tiles             CV 0.0724
+//  34 rubble_lino          tile     rubber_tiles             CV 0.0724
 //     ВЫВЕДЕННЫЙ рыхлый двойник строки lino — детач меняет строку, автомат
 //     роняет; вид исходника
-//  33 rubble_factory_wall  ribbed   factory_wall             CV 0.2231
+//  35 rubble_factory_wall  ribbed   factory_wall             CV 0.2231
 //     ВЫВЕДЕННЫЙ рыхлый двойник строки factory_wall — детач меняет строку,
 //     автомат роняет; вид исходника
-//  34 rubble_tread         tread    metal_grate_rusty        CV 0.1940
+//  36 rubble_tread         tread    metal_grate_rusty        CV 0.1940
 //     ВЫВЕДЕННЫЙ рыхлый двойник строки tread — детач меняет строку,
 //     автомат роняет; вид исходника
-//  35 rubble_rust          rust     rusty_metal_03           CV 0.4411
+//  37 rubble_rust          rust     rusty_metal_03           CV 0.4411
 //     ВЫВЕДЕННЫЙ рыхлый двойник строки rust — детач меняет строку, автомат
 //     роняет; вид исходника
-//  36 rubble_pipe_metal    ribbed   authored                 CV 0.1000
+//  38 rubble_pipe_metal    ribbed   authored                 CV 0.1000
 //     ВЫВЕДЕННЫЙ рыхлый двойник строки pipe_metal — детач меняет строку,
 //     автомат роняет; вид исходника
-//  37 rubble_neon_tube     smooth   authored                 CV 0.0400
+//  39 rubble_neon_tube     smooth   authored                 CV 0.0400
 //     ВЫВЕДЕННЫЙ рыхлый двойник строки neon_tube — детач меняет строку,
 //     автомат роняет; вид исходника
-//  38 rubble_glass         smooth   authored                 CV 0.0300
+//  40 rubble_glass         smooth   authored                 CV 0.0300
 //     ВЫВЕДЕННЫЙ рыхлый двойник строки glass — детач меняет строку,
 //     автомат роняет; вид исходника
-//  39 rubble_asphalt       smooth   authored                 CV 0.1000
+//  41 rubble_asphalt       smooth   authored                 CV 0.1000
 //     ВЫВЕДЕННЫЙ рыхлый двойник строки asphalt — детач меняет строку,
 //     автомат роняет; вид исходника
-//  40 rubble_door_steel    smooth   authored                 CV 0.0600
+//  42 rubble_door_steel    smooth   authored                 CV 0.0600
 //     ВЫВЕДЕННЫЙ рыхлый двойник строки door_steel — детач меняет строку,
 //     автомат роняет; вид исходника
 // Table length. cube.frag clamps the incoming material id against
 // this, so an id the CPU should never emit cannot index past the
 // arrays — an out-of-range const-array read is undefined in GLSL.
-const uint kMatSurfaceCount = 41u;
+const uint kMatSurfaceCount = 43u;
 
-const uint kMatFamily[41] = uint[41](
+const uint kMatFamily[43] = uint[43](
     0u,  //  0 air
     8u,  //  1 concrete
     8u,  //  2 soil
@@ -195,28 +207,30 @@ const uint kMatFamily[41] = uint[41](
     0u,  // 23 acid
     0u,  // 24 smoke
     0u,  // 25 blood
-    8u,  // 26 rubble_concrete
-    8u,  // 27 rubble_soil
-    8u,  // 28 rubble_slab_tan
-    1u,  // 29 rubble_plaster
-    2u,  // 30 rubble_parquet
-    4u,  // 31 rubble_shop_shutter
-    3u,  // 32 rubble_lino
-    4u,  // 33 rubble_factory_wall
-    5u,  // 34 rubble_tread
-    6u,  // 35 rubble_rust
-    4u,  // 36 rubble_pipe_metal
-    8u,  // 37 rubble_neon_tube
-    8u,  // 38 rubble_glass
-    8u,  // 39 rubble_asphalt
-    8u   // 40 rubble_door_steel
+    0u,  // 26 fire
+    0u,  // 27 fuel
+    8u,  // 28 rubble_concrete
+    8u,  // 29 rubble_soil
+    8u,  // 30 rubble_slab_tan
+    1u,  // 31 rubble_plaster
+    2u,  // 32 rubble_parquet
+    4u,  // 33 rubble_shop_shutter
+    3u,  // 34 rubble_lino
+    4u,  // 35 rubble_factory_wall
+    5u,  // 36 rubble_tread
+    6u,  // 37 rubble_rust
+    4u,  // 38 rubble_pipe_metal
+    8u,  // 39 rubble_neon_tube
+    8u,  // 40 rubble_glass
+    8u,  // 41 rubble_asphalt
+    8u   // 42 rubble_door_steel
 );
 
 // x = lognormal sigma reproducing measured luminance CV,
 // y = structural pitch in cycles per 2 m cell,
 // z = chroma_sigma (lognormal chroma width),
 // w = bump_scale (normal perturbation scale).
-const vec4 kMatSurface[41] = vec4[41](
+const vec4 kMatSurface[43] = vec4[43](
     vec4(0.00000,   0.00, 0.00000, 0.00000),  //  0 air
     vec4(0.07987,   1.00, 0.03000, 0.04000),  //  1 concrete
     vec4(0.21741,   0.80, 0.12000, 0.10000),  //  2 soil
@@ -243,25 +257,27 @@ const vec4 kMatSurface[41] = vec4[41](
     vec4(0.00000,   0.00, 0.00000, 0.00000),  // 23 acid
     vec4(0.00000,   0.00, 0.00000, 0.00000),  // 24 smoke
     vec4(0.00000,   0.00, 0.00000, 0.00000),  // 25 blood
-    vec4(0.07987,   1.00, 0.03000, 0.04000),  // 26 rubble_concrete
-    vec4(0.21741,   0.80, 0.12000, 0.10000),  // 27 rubble_soil
-    vec4(0.05995,   1.00, 0.04000, 0.03000),  // 28 rubble_slab_tan
-    vec4(0.12946,   0.70, 0.08000, 0.12000),  // 29 rubble_plaster
-    vec4(0.10967,  20.00, 0.07000, 0.18000),  // 30 rubble_parquet
-    vec4(0.15105,  28.00, 0.05000, 0.40000),  // 31 rubble_shop_shutter
-    vec4(0.07232,   4.00, 0.04000, 0.20000),  // 32 rubble_lino
-    vec4(0.22041,  13.00, 0.08000, 0.35000),  // 33 rubble_factory_wall
-    vec4(0.19217,   8.00, 0.09000, 0.30000),  // 34 rubble_tread
-    vec4(0.42165,   1.30, 0.18000, 0.25000),  // 35 rubble_rust
-    vec4(0.09975,  10.00, 0.06000, 0.30000),  // 36 rubble_pipe_metal
-    vec4(0.03998,   0.00, 0.00000, 0.00000),  // 37 rubble_neon_tube
-    vec4(0.02999,   1.00, 0.02000, 0.02000),  // 38 rubble_glass
-    vec4(0.09975,   1.10, 0.03000, 0.06000),  // 39 rubble_asphalt
-    vec4(0.05995,   1.00, 0.02000, 0.05000)   // 40 rubble_door_steel
+    vec4(0.00000,   0.00, 0.00000, 0.00000),  // 26 fire
+    vec4(0.00000,   0.00, 0.00000, 0.00000),  // 27 fuel
+    vec4(0.07987,   1.00, 0.03000, 0.04000),  // 28 rubble_concrete
+    vec4(0.21741,   0.80, 0.12000, 0.10000),  // 29 rubble_soil
+    vec4(0.05995,   1.00, 0.04000, 0.03000),  // 30 rubble_slab_tan
+    vec4(0.12946,   0.70, 0.08000, 0.12000),  // 31 rubble_plaster
+    vec4(0.10967,  20.00, 0.07000, 0.18000),  // 32 rubble_parquet
+    vec4(0.15105,  28.00, 0.05000, 0.40000),  // 33 rubble_shop_shutter
+    vec4(0.07232,   4.00, 0.04000, 0.20000),  // 34 rubble_lino
+    vec4(0.22041,  13.00, 0.08000, 0.35000),  // 35 rubble_factory_wall
+    vec4(0.19217,   8.00, 0.09000, 0.30000),  // 36 rubble_tread
+    vec4(0.42165,   1.30, 0.18000, 0.25000),  // 37 rubble_rust
+    vec4(0.09975,  10.00, 0.06000, 0.30000),  // 38 rubble_pipe_metal
+    vec4(0.03998,   0.00, 0.00000, 0.00000),  // 39 rubble_neon_tube
+    vec4(0.02999,   1.00, 0.02000, 0.02000),  // 40 rubble_glass
+    vec4(0.09975,   1.10, 0.03000, 0.06000),  // 41 rubble_asphalt
+    vec4(0.05995,   1.00, 0.02000, 0.05000)   // 42 rubble_door_steel
 );
 
 // RGB chroma tint axis per material id.
-const vec3 kMatChromaAxis[41] = vec3[41](
+const vec3 kMatChromaAxis[43] = vec3[43](
     vec3(1.00000, 1.00000, 1.00000),  //  0 air
     vec3(1.00000, 1.00000, 1.00000),  //  1 concrete
     vec3(1.15000, 0.90000, 0.65000),  //  2 soil
@@ -288,27 +304,29 @@ const vec3 kMatChromaAxis[41] = vec3[41](
     vec3(1.00000, 1.00000, 1.00000),  // 23 acid
     vec3(1.00000, 1.00000, 1.00000),  // 24 smoke
     vec3(1.00000, 1.00000, 1.00000),  // 25 blood
-    vec3(1.00000, 1.00000, 1.00000),  // 26 rubble_concrete
-    vec3(1.15000, 0.90000, 0.65000),  // 27 rubble_soil
-    vec3(1.05000, 0.95000, 0.85000),  // 28 rubble_slab_tan
-    vec3(1.10000, 1.00000, 0.70000),  // 29 rubble_plaster
-    vec3(1.15000, 0.95000, 0.75000),  // 30 rubble_parquet
-    vec3(0.90000, 0.95000, 1.10000),  // 31 rubble_shop_shutter
-    vec3(0.95000, 1.05000, 0.90000),  // 32 rubble_lino
-    vec3(0.85000, 1.15000, 0.80000),  // 33 rubble_factory_wall
-    vec3(1.15000, 0.85000, 0.65000),  // 34 rubble_tread
-    vec3(1.25000, 0.60000, 0.20000),  // 35 rubble_rust
-    vec3(0.95000, 1.00000, 1.05000),  // 36 rubble_pipe_metal
-    vec3(1.00000, 1.00000, 1.00000),  // 37 rubble_neon_tube
-    vec3(1.00000, 1.00000, 1.00000),  // 38 rubble_glass
-    vec3(1.00000, 1.00000, 1.00000),  // 39 rubble_asphalt
-    vec3(1.00000, 1.00000, 1.00000)   // 40 rubble_door_steel
+    vec3(1.00000, 1.00000, 1.00000),  // 26 fire
+    vec3(1.00000, 1.00000, 1.00000),  // 27 fuel
+    vec3(1.00000, 1.00000, 1.00000),  // 28 rubble_concrete
+    vec3(1.15000, 0.90000, 0.65000),  // 29 rubble_soil
+    vec3(1.05000, 0.95000, 0.85000),  // 30 rubble_slab_tan
+    vec3(1.10000, 1.00000, 0.70000),  // 31 rubble_plaster
+    vec3(1.15000, 0.95000, 0.75000),  // 32 rubble_parquet
+    vec3(0.90000, 0.95000, 1.10000),  // 33 rubble_shop_shutter
+    vec3(0.95000, 1.05000, 0.90000),  // 34 rubble_lino
+    vec3(0.85000, 1.15000, 0.80000),  // 35 rubble_factory_wall
+    vec3(1.15000, 0.85000, 0.65000),  // 36 rubble_tread
+    vec3(1.25000, 0.60000, 0.20000),  // 37 rubble_rust
+    vec3(0.95000, 1.00000, 1.05000),  // 38 rubble_pipe_metal
+    vec3(1.00000, 1.00000, 1.00000),  // 39 rubble_neon_tube
+    vec3(1.00000, 1.00000, 1.00000),  // 40 rubble_glass
+    vec3(1.00000, 1.00000, 1.00000),  // 41 rubble_asphalt
+    vec3(1.00000, 1.00000, 1.00000)   // 42 rubble_door_steel
 );
 
 // Самосвечение поверхности (albedo * kMatEmissive): нарисованный
 // светоматериал читается источником даже в полной тьме; сам СВЕТ
 // от него в сетку кладёт бейк этажа ([ddalight.md]).
-const float kMatEmissive[41] = float[41](
+const float kMatEmissive[43] = float[43](
     0.000,  //  0 air
     0.000,  //  1 concrete
     0.000,  //  2 soil
@@ -335,28 +353,30 @@ const float kMatEmissive[41] = float[41](
     0.600,  // 23 acid
     0.000,  // 24 smoke
     0.000,  // 25 blood
-    0.000,  // 26 rubble_concrete
-    0.000,  // 27 rubble_soil
-    0.000,  // 28 rubble_slab_tan
-    0.000,  // 29 rubble_plaster
-    0.000,  // 30 rubble_parquet
-    0.000,  // 31 rubble_shop_shutter
-    0.000,  // 32 rubble_lino
-    0.000,  // 33 rubble_factory_wall
-    0.000,  // 34 rubble_tread
-    0.000,  // 35 rubble_rust
-    0.000,  // 36 rubble_pipe_metal
-    0.000,  // 37 rubble_neon_tube
-    0.000,  // 38 rubble_glass
-    0.000,  // 39 rubble_asphalt
-    0.000   // 40 rubble_door_steel
+    1.500,  // 26 fire
+    0.000,  // 27 fuel
+    0.000,  // 28 rubble_concrete
+    0.000,  // 29 rubble_soil
+    0.000,  // 30 rubble_slab_tan
+    0.000,  // 31 rubble_plaster
+    0.000,  // 32 rubble_parquet
+    0.000,  // 33 rubble_shop_shutter
+    0.000,  // 34 rubble_lino
+    0.000,  // 35 rubble_factory_wall
+    0.000,  // 36 rubble_tread
+    0.000,  // 37 rubble_rust
+    0.000,  // 38 rubble_pipe_metal
+    0.000,  // 39 rubble_neon_tube
+    0.000,  // 40 rubble_glass
+    0.000,  // 41 rubble_asphalt
+    0.000   // 42 rubble_door_steel
 );
 
 // ПРОЗРАЧНОСТЬ ДЛЯ СВЕТА (light_transparent + выведенные
 // воздух/эмиттеры): теневой луч прощает субвоксель
 // прозрачного материала. Тот же закон на CPU —
 // material_passes_light ([world/material_props.h]).
-const uint kMatLightPass[41] = uint[41](
+const uint kMatLightPass[43] = uint[43](
     1u,  //  0 air
     0u,  //  1 concrete
     0u,  //  2 soil
@@ -383,75 +403,346 @@ const uint kMatLightPass[41] = uint[41](
     1u,  // 23 acid
     1u,  // 24 smoke
     0u,  // 25 blood
-    0u,  // 26 rubble_concrete
-    0u,  // 27 rubble_soil
-    0u,  // 28 rubble_slab_tan
-    0u,  // 29 rubble_plaster
-    0u,  // 30 rubble_parquet
-    0u,  // 31 rubble_shop_shutter
-    0u,  // 32 rubble_lino
-    0u,  // 33 rubble_factory_wall
-    0u,  // 34 rubble_tread
-    0u,  // 35 rubble_rust
-    0u,  // 36 rubble_pipe_metal
-    0u,  // 37 rubble_neon_tube
-    0u,  // 38 rubble_glass
-    0u,  // 39 rubble_asphalt
-    0u   // 40 rubble_door_steel
+    1u,  // 26 fire
+    0u,  // 27 fuel
+    0u,  // 28 rubble_concrete
+    0u,  // 29 rubble_soil
+    0u,  // 30 rubble_slab_tan
+    0u,  // 31 rubble_plaster
+    0u,  // 32 rubble_parquet
+    0u,  // 33 rubble_shop_shutter
+    0u,  // 34 rubble_lino
+    0u,  // 35 rubble_factory_wall
+    0u,  // 36 rubble_tread
+    0u,  // 37 rubble_rust
+    0u,  // 38 rubble_pipe_metal
+    0u,  // 39 rubble_neon_tube
+    0u,  // 40 rubble_glass
+    0u,  // 41 rubble_asphalt
+    0u   // 42 rubble_door_steel
 );
 
 // СРЕДЫ (CANON S16): x = flow (0 = твёрдое, 1 = вода),
-// y = diffusion (газы; 1 = воздух), z = шанс истаивания
-// ОДИНОЧКИ на подтик (закон 2026-08-25: атом без своего
-// материала в блоке — брызг, тает; шанс обратен массе
-// кванта, калибровка — одиночный квант газа живёт ~1 с).
+// y = diffusion (газы; 1 = воздух). Истаивание одиночек
+// и все превращения — таблица переходов kTr* ниже.
 // Читатель — автомат материи; движение НЕ читает kMatPhase
 // (метка для геймплейных предикатов — S16.2).
-const vec3 kMatMedium[41] = vec3[41](
-    vec3(1.000, 1.000, 0.000000),  //  0 air
-    vec3(0.000, 0.000, 0.000000),  //  1 concrete
-    vec3(0.000, 0.000, 0.000000),  //  2 soil
-    vec3(1.000, 0.500, 0.000960),  //  3 water
-    vec3(0.000, 0.000, 0.000000),  //  4 slab_tan
-    vec3(0.000, 0.000, 0.000000),  //  5 door
-    vec3(0.000, 0.000, 0.000000),  //  6 hub_pad
-    vec3(0.000, 0.000, 0.000000),  //  7 plaster
-    vec3(0.000, 0.000, 0.000000),  //  8 parquet
-    vec3(0.000, 0.000, 0.000000),  //  9 shop_shutter
-    vec3(0.000, 0.000, 0.000000),  // 10 lino
-    vec3(0.000, 0.000, 0.000000),  // 11 factory_wall
-    vec3(0.000, 0.000, 0.000000),  // 12 tread
-    vec3(0.000, 0.000, 0.000000),  // 13 rust
-    vec3(1.000, 0.000, 0.000533),  // 14 rubble
-    vec3(0.000, 0.000, 0.000000),  // 15 pipe_metal
-    vec3(0.000, 0.000, 0.000000),  // 16 neon_tube
-    vec3(0.000, 0.000, 0.000000),  // 17 glass
-    vec3(0.000, 0.500, 0.031250),  // 18 toxic_gas
-    vec3(0.000, 0.000, 0.000000),  // 19 asphalt
-    vec3(0.000, 0.000, 0.000000),  // 20 door_steel
-    vec3(0.000, 0.000, 0.000000),  // 21 door_hermetic
-    vec3(0.950, 0.480, 0.000941),  // 22 urine
-    vec3(0.400, 0.200, 0.000750),  // 23 acid
-    vec3(0.000, 1.000, 0.031250),  // 24 smoke
-    vec3(0.270, 0.135, 0.000906),  // 25 blood
-    vec3(1.000, 0.000, 0.000533),  // 26 rubble_concrete
-    vec3(1.000, 0.000, 0.000800),  // 27 rubble_soil
-    vec3(1.000, 0.000, 0.000582),  // 28 rubble_slab_tan
-    vec3(1.000, 0.000, 0.001600),  // 29 rubble_plaster
-    vec3(1.000, 0.000, 0.001829),  // 30 rubble_parquet
-    vec3(1.000, 0.000, 0.000164),  // 31 rubble_shop_shutter
-    vec3(1.000, 0.000, 0.001067),  // 32 rubble_lino
-    vec3(1.000, 0.000, 0.000164),  // 33 rubble_factory_wall
-    vec3(1.000, 0.000, 0.000164),  // 34 rubble_tread
-    vec3(1.000, 0.000, 0.000246),  // 35 rubble_rust
-    vec3(1.000, 0.000, 0.000164),  // 36 rubble_pipe_metal
-    vec3(1.000, 0.000, 0.000914),  // 37 rubble_neon_tube
-    vec3(1.000, 0.000, 0.000512),  // 38 rubble_glass
-    vec3(1.000, 0.000, 0.000557),  // 39 rubble_asphalt
-    vec3(1.000, 0.000, 0.000441)   // 40 rubble_door_steel
+const vec2 kMatMedium[43] = vec2[43](
+    vec2(1.000, 1.000),  //  0 air
+    vec2(0.000, 0.000),  //  1 concrete
+    vec2(0.000, 0.000),  //  2 soil
+    vec2(1.000, 0.500),  //  3 water
+    vec2(0.000, 0.000),  //  4 slab_tan
+    vec2(0.000, 0.000),  //  5 door
+    vec2(0.000, 0.000),  //  6 hub_pad
+    vec2(0.000, 0.000),  //  7 plaster
+    vec2(0.000, 0.000),  //  8 parquet
+    vec2(0.000, 0.000),  //  9 shop_shutter
+    vec2(0.000, 0.000),  // 10 lino
+    vec2(0.000, 0.000),  // 11 factory_wall
+    vec2(0.000, 0.000),  // 12 tread
+    vec2(0.000, 0.000),  // 13 rust
+    vec2(1.000, 0.000),  // 14 rubble
+    vec2(0.000, 0.000),  // 15 pipe_metal
+    vec2(0.000, 0.000),  // 16 neon_tube
+    vec2(0.000, 0.000),  // 17 glass
+    vec2(0.000, 0.500),  // 18 toxic_gas
+    vec2(0.000, 0.000),  // 19 asphalt
+    vec2(0.000, 0.000),  // 20 door_steel
+    vec2(0.000, 0.000),  // 21 door_hermetic
+    vec2(0.950, 0.480),  // 22 urine
+    vec2(0.400, 0.200),  // 23 acid
+    vec2(0.000, 1.000),  // 24 smoke
+    vec2(0.270, 0.135),  // 25 blood
+    vec2(0.000, 1.000),  // 26 fire
+    vec2(0.500, 0.250),  // 27 fuel
+    vec2(1.000, 0.000),  // 28 rubble_concrete
+    vec2(1.000, 0.000),  // 29 rubble_soil
+    vec2(1.000, 0.000),  // 30 rubble_slab_tan
+    vec2(1.000, 0.000),  // 31 rubble_plaster
+    vec2(1.000, 0.000),  // 32 rubble_parquet
+    vec2(1.000, 0.000),  // 33 rubble_shop_shutter
+    vec2(1.000, 0.000),  // 34 rubble_lino
+    vec2(1.000, 0.000),  // 35 rubble_factory_wall
+    vec2(1.000, 0.000),  // 36 rubble_tread
+    vec2(1.000, 0.000),  // 37 rubble_rust
+    vec2(1.000, 0.000),  // 38 rubble_pipe_metal
+    vec2(1.000, 0.000),  // 39 rubble_neon_tube
+    vec2(1.000, 0.000),  // 40 rubble_glass
+    vec2(1.000, 0.000),  // 41 rubble_asphalt
+    vec2(1.000, 0.000)   // 42 rubble_door_steel
 );
 
-const uint kMatPhase[41] = uint[41](
+// ПЕРЕХОДЫ (data/transitions.csv + выведенное истаивание
+// одиночек). Правила материала t — kTrFirst[t] ..
+// kTrFirst[t] + kTrCount[t]; kind: 0 lone (нет СВОЕГО
+// материала в блоке), 1 always, 2 touch (в блоке есть by).
+// kTrChance — шанс на подтик (выведен из time_s).
+const uint kTrLone = 0u;
+const uint kTrAlways = 1u;
+const uint kTrTouch = 2u;
+const uint kTrNoBy = 65535u;
+
+const uint kTrFirst[43] = uint[43](
+    0u ,  //  0 air
+    0u ,  //  1 concrete
+    0u ,  //  2 soil
+    0u ,  //  3 water
+    1u ,  //  4 slab_tan
+    1u ,  //  5 door
+    1u ,  //  6 hub_pad
+    1u ,  //  7 plaster
+    1u ,  //  8 parquet
+    1u ,  //  9 shop_shutter
+    1u ,  // 10 lino
+    1u ,  // 11 factory_wall
+    1u ,  // 12 tread
+    1u ,  // 13 rust
+    1u ,  // 14 rubble
+    2u ,  // 15 pipe_metal
+    2u ,  // 16 neon_tube
+    2u ,  // 17 glass
+    2u ,  // 18 toxic_gas
+    3u ,  // 19 asphalt
+    3u ,  // 20 door_steel
+    3u ,  // 21 door_hermetic
+    3u ,  // 22 urine
+    4u ,  // 23 acid
+    5u ,  // 24 smoke
+    6u ,  // 25 blood
+    7u ,  // 26 fire
+    10u,  // 27 fuel
+    12u,  // 28 rubble_concrete
+    13u,  // 29 rubble_soil
+    14u,  // 30 rubble_slab_tan
+    15u,  // 31 rubble_plaster
+    16u,  // 32 rubble_parquet
+    17u,  // 33 rubble_shop_shutter
+    18u,  // 34 rubble_lino
+    19u,  // 35 rubble_factory_wall
+    20u,  // 36 rubble_tread
+    21u,  // 37 rubble_rust
+    22u,  // 38 rubble_pipe_metal
+    23u,  // 39 rubble_neon_tube
+    24u,  // 40 rubble_glass
+    25u,  // 41 rubble_asphalt
+    26u   // 42 rubble_door_steel
+);
+
+const uint kTrCount[43] = uint[43](
+    0u,  //  0 air
+    0u,  //  1 concrete
+    0u,  //  2 soil
+    1u,  //  3 water
+    0u,  //  4 slab_tan
+    0u,  //  5 door
+    0u,  //  6 hub_pad
+    0u,  //  7 plaster
+    0u,  //  8 parquet
+    0u,  //  9 shop_shutter
+    0u,  // 10 lino
+    0u,  // 11 factory_wall
+    0u,  // 12 tread
+    0u,  // 13 rust
+    1u,  // 14 rubble
+    0u,  // 15 pipe_metal
+    0u,  // 16 neon_tube
+    0u,  // 17 glass
+    1u,  // 18 toxic_gas
+    0u,  // 19 asphalt
+    0u,  // 20 door_steel
+    0u,  // 21 door_hermetic
+    1u,  // 22 urine
+    1u,  // 23 acid
+    1u,  // 24 smoke
+    1u,  // 25 blood
+    3u,  // 26 fire
+    2u,  // 27 fuel
+    1u,  // 28 rubble_concrete
+    1u,  // 29 rubble_soil
+    1u,  // 30 rubble_slab_tan
+    1u,  // 31 rubble_plaster
+    1u,  // 32 rubble_parquet
+    1u,  // 33 rubble_shop_shutter
+    1u,  // 34 rubble_lino
+    1u,  // 35 rubble_factory_wall
+    1u,  // 36 rubble_tread
+    1u,  // 37 rubble_rust
+    1u,  // 38 rubble_pipe_metal
+    1u,  // 39 rubble_neon_tube
+    1u,  // 40 rubble_glass
+    1u,  // 41 rubble_asphalt
+    1u   // 42 rubble_door_steel
+);
+
+// Непокойная материя (правило always): клетка не засыпает.
+const uint kMatRestless[43] = uint[43](
+    0u,  //  0 air
+    0u,  //  1 concrete
+    0u,  //  2 soil
+    0u,  //  3 water
+    0u,  //  4 slab_tan
+    0u,  //  5 door
+    0u,  //  6 hub_pad
+    0u,  //  7 plaster
+    0u,  //  8 parquet
+    0u,  //  9 shop_shutter
+    0u,  // 10 lino
+    0u,  // 11 factory_wall
+    0u,  // 12 tread
+    0u,  // 13 rust
+    0u,  // 14 rubble
+    0u,  // 15 pipe_metal
+    0u,  // 16 neon_tube
+    0u,  // 17 glass
+    0u,  // 18 toxic_gas
+    0u,  // 19 asphalt
+    0u,  // 20 door_steel
+    0u,  // 21 door_hermetic
+    0u,  // 22 urine
+    0u,  // 23 acid
+    0u,  // 24 smoke
+    0u,  // 25 blood
+    1u,  // 26 fire
+    0u,  // 27 fuel
+    0u,  // 28 rubble_concrete
+    0u,  // 29 rubble_soil
+    0u,  // 30 rubble_slab_tan
+    0u,  // 31 rubble_plaster
+    0u,  // 32 rubble_parquet
+    0u,  // 33 rubble_shop_shutter
+    0u,  // 34 rubble_lino
+    0u,  // 35 rubble_factory_wall
+    0u,  // 36 rubble_tread
+    0u,  // 37 rubble_rust
+    0u,  // 38 rubble_pipe_metal
+    0u,  // 39 rubble_neon_tube
+    0u,  // 40 rubble_glass
+    0u,  // 41 rubble_asphalt
+    0u   // 42 rubble_door_steel
+);
+
+const uint kTrKind[27] = uint[27](
+    0u,  //  0 water>air lone
+    0u,  //  1 rubble>air lone
+    0u,  //  2 toxic_gas>air lone
+    0u,  //  3 urine>air lone
+    0u,  //  4 acid>air lone
+    0u,  //  5 smoke>air lone
+    0u,  //  6 blood>air lone
+    1u,  //  7 fire>smoke always
+    2u,  //  8 fire>smoke touch water
+    0u,  //  9 fire>air lone
+    2u,  // 10 fuel>fire touch fire
+    0u,  // 11 fuel>air lone
+    0u,  // 12 rubble_concrete>air lone
+    0u,  // 13 rubble_soil>air lone
+    0u,  // 14 rubble_slab_tan>air lone
+    0u,  // 15 rubble_plaster>air lone
+    0u,  // 16 rubble_parquet>air lone
+    0u,  // 17 rubble_shop_shutter>air lone
+    0u,  // 18 rubble_lino>air lone
+    0u,  // 19 rubble_factory_wall>air lone
+    0u,  // 20 rubble_tread>air lone
+    0u,  // 21 rubble_rust>air lone
+    0u,  // 22 rubble_pipe_metal>air lone
+    0u,  // 23 rubble_neon_tube>air lone
+    0u,  // 24 rubble_glass>air lone
+    0u,  // 25 rubble_asphalt>air lone
+    0u   // 26 rubble_door_steel>air lone
+);
+
+const uint kTrTo[27] = uint[27](
+    0u ,  //  0 water>air lone
+    0u ,  //  1 rubble>air lone
+    0u ,  //  2 toxic_gas>air lone
+    0u ,  //  3 urine>air lone
+    0u ,  //  4 acid>air lone
+    0u ,  //  5 smoke>air lone
+    0u ,  //  6 blood>air lone
+    24u,  //  7 fire>smoke always
+    24u,  //  8 fire>smoke touch water
+    0u ,  //  9 fire>air lone
+    26u,  // 10 fuel>fire touch fire
+    0u ,  // 11 fuel>air lone
+    0u ,  // 12 rubble_concrete>air lone
+    0u ,  // 13 rubble_soil>air lone
+    0u ,  // 14 rubble_slab_tan>air lone
+    0u ,  // 15 rubble_plaster>air lone
+    0u ,  // 16 rubble_parquet>air lone
+    0u ,  // 17 rubble_shop_shutter>air lone
+    0u ,  // 18 rubble_lino>air lone
+    0u ,  // 19 rubble_factory_wall>air lone
+    0u ,  // 20 rubble_tread>air lone
+    0u ,  // 21 rubble_rust>air lone
+    0u ,  // 22 rubble_pipe_metal>air lone
+    0u ,  // 23 rubble_neon_tube>air lone
+    0u ,  // 24 rubble_glass>air lone
+    0u ,  // 25 rubble_asphalt>air lone
+    0u    // 26 rubble_door_steel>air lone
+);
+
+const uint kTrBy[27] = uint[27](
+    65535u,  //  0 water>air lone
+    65535u,  //  1 rubble>air lone
+    65535u,  //  2 toxic_gas>air lone
+    65535u,  //  3 urine>air lone
+    65535u,  //  4 acid>air lone
+    65535u,  //  5 smoke>air lone
+    65535u,  //  6 blood>air lone
+    65535u,  //  7 fire>smoke always
+    3u    ,  //  8 fire>smoke touch water
+    65535u,  //  9 fire>air lone
+    26u   ,  // 10 fuel>fire touch fire
+    65535u,  // 11 fuel>air lone
+    65535u,  // 12 rubble_concrete>air lone
+    65535u,  // 13 rubble_soil>air lone
+    65535u,  // 14 rubble_slab_tan>air lone
+    65535u,  // 15 rubble_plaster>air lone
+    65535u,  // 16 rubble_parquet>air lone
+    65535u,  // 17 rubble_shop_shutter>air lone
+    65535u,  // 18 rubble_lino>air lone
+    65535u,  // 19 rubble_factory_wall>air lone
+    65535u,  // 20 rubble_tread>air lone
+    65535u,  // 21 rubble_rust>air lone
+    65535u,  // 22 rubble_pipe_metal>air lone
+    65535u,  // 23 rubble_neon_tube>air lone
+    65535u,  // 24 rubble_glass>air lone
+    65535u,  // 25 rubble_asphalt>air lone
+    65535u   // 26 rubble_door_steel>air lone
+);
+
+const float kTrChance[27] = float[27](
+    0.000960    ,  //  0 water>air lone
+    0.000533    ,  //  1 rubble>air lone
+    0.031250    ,  //  2 toxic_gas>air lone
+    0.000941    ,  //  3 urine>air lone
+    0.000750    ,  //  4 acid>air lone
+    0.031250    ,  //  5 smoke>air lone
+    0.000906    ,  //  6 blood>air lone
+    0.0392105608,  //  7 fire>smoke always
+    0.472707576 ,  //  8 fire>smoke touch water
+    0.031250    ,  //  9 fire>air lone
+    0.101174769 ,  // 10 fuel>fire touch fire
+    0.001200    ,  // 11 fuel>air lone
+    0.000533    ,  // 12 rubble_concrete>air lone
+    0.000800    ,  // 13 rubble_soil>air lone
+    0.000582    ,  // 14 rubble_slab_tan>air lone
+    0.001600    ,  // 15 rubble_plaster>air lone
+    0.001829    ,  // 16 rubble_parquet>air lone
+    0.000164    ,  // 17 rubble_shop_shutter>air lone
+    0.001067    ,  // 18 rubble_lino>air lone
+    0.000164    ,  // 19 rubble_factory_wall>air lone
+    0.000164    ,  // 20 rubble_tread>air lone
+    0.000246    ,  // 21 rubble_rust>air lone
+    0.000164    ,  // 22 rubble_pipe_metal>air lone
+    0.000914    ,  // 23 rubble_neon_tube>air lone
+    0.000512    ,  // 24 rubble_glass>air lone
+    0.000557    ,  // 25 rubble_asphalt>air lone
+    0.000441       // 26 rubble_door_steel>air lone
+);
+
+const uint kMatPhase[43] = uint[43](
     2u,  //  0 air
     0u,  //  1 concrete
     0u,  //  2 soil
@@ -478,27 +769,29 @@ const uint kMatPhase[41] = uint[41](
     1u,  // 23 acid
     2u,  // 24 smoke
     1u,  // 25 blood
-    0u,  // 26 rubble_concrete
-    0u,  // 27 rubble_soil
-    0u,  // 28 rubble_slab_tan
-    0u,  // 29 rubble_plaster
-    0u,  // 30 rubble_parquet
-    0u,  // 31 rubble_shop_shutter
-    0u,  // 32 rubble_lino
-    0u,  // 33 rubble_factory_wall
-    0u,  // 34 rubble_tread
-    0u,  // 35 rubble_rust
-    0u,  // 36 rubble_pipe_metal
-    0u,  // 37 rubble_neon_tube
-    0u,  // 38 rubble_glass
-    0u,  // 39 rubble_asphalt
-    0u   // 40 rubble_door_steel
+    2u,  // 26 fire
+    1u,  // 27 fuel
+    0u,  // 28 rubble_concrete
+    0u,  // 29 rubble_soil
+    0u,  // 30 rubble_slab_tan
+    0u,  // 31 rubble_plaster
+    0u,  // 32 rubble_parquet
+    0u,  // 33 rubble_shop_shutter
+    0u,  // 34 rubble_lino
+    0u,  // 35 rubble_factory_wall
+    0u,  // 36 rubble_tread
+    0u,  // 37 rubble_rust
+    0u,  // 38 rubble_pipe_metal
+    0u,  // 39 rubble_neon_tube
+    0u,  // 40 rubble_glass
+    0u,  // 41 rubble_asphalt
+    0u   // 42 rubble_door_steel
 );
 
 // Плотность кг/м³ — третий параметр движения материи
 // (CANON S16.2: тяжелее — тонет, легче — всплывает).
 // Зеркало kMatDensity [world/material_props.h].
-const float kMatDensity[41] = float[41](
+const float kMatDensity[43] = float[43](
     1.204   ,  //  0 air
     2400.000,  //  1 concrete
     1600.000,  //  2 soil
@@ -525,19 +818,21 @@ const float kMatDensity[41] = float[41](
     1280.000,  // 23 acid
     0.600   ,  // 24 smoke
     1060.000,  // 25 blood
-    1800.000,  // 26 rubble_concrete
-    1200.000,  // 27 rubble_soil
-    1650.000,  // 28 rubble_slab_tan
-    600.000 ,  // 29 rubble_plaster
-    525.000 ,  // 30 rubble_parquet
-    5850.000,  // 31 rubble_shop_shutter
-    900.000 ,  // 32 rubble_lino
-    5850.000,  // 33 rubble_factory_wall
-    5850.000,  // 34 rubble_tread
-    3900.000,  // 35 rubble_rust
-    5850.000,  // 36 rubble_pipe_metal
-    1050.000,  // 37 rubble_neon_tube
-    1875.000,  // 38 rubble_glass
-    1725.000,  // 39 rubble_asphalt
-    2175.000   // 40 rubble_door_steel
+    0.300   ,  // 26 fire
+    800.000 ,  // 27 fuel
+    1800.000,  // 28 rubble_concrete
+    1200.000,  // 29 rubble_soil
+    1650.000,  // 30 rubble_slab_tan
+    600.000 ,  // 31 rubble_plaster
+    525.000 ,  // 32 rubble_parquet
+    5850.000,  // 33 rubble_shop_shutter
+    900.000 ,  // 34 rubble_lino
+    5850.000,  // 35 rubble_factory_wall
+    5850.000,  // 36 rubble_tread
+    3900.000,  // 37 rubble_rust
+    5850.000,  // 38 rubble_pipe_metal
+    1050.000,  // 39 rubble_neon_tube
+    1875.000,  // 40 rubble_glass
+    1725.000,  // 41 rubble_asphalt
+    2175.000   // 42 rubble_door_steel
 );

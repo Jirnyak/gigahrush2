@@ -371,11 +371,12 @@ Never run BFS/A* or worse-than-O(n) work in the hot path.»
 | что | адрес | статус |
 |---|---|---|
 | автомат среды — Margolus, 8 фаз, in-place | `shaders/medium_sim.comp` | **ПРАВДА** |
+| переходы «материал → материал при условии» — одна таблица: строки `data/transitions.csv` (always / touch) + выведенное генератором `lone → воздух` (закон массы); непокойная материя (always) держит клетку бодрой | `tools/gen_material_table.py` → `kTrFirst`, `kMatRestless` в `shaders/material_surface.glsl`; шаг 4 и `run_settle@shaders/medium_sim.comp` | **ПРАВДА** (2026-12-01, гейт `test_transitions@tests/medium_test.cpp`); первым шагом только текучее — твёрдое генератор отвергает |
 | CPU-сторона и обратный шов страниц | `src/render/gpu_medium_pass.h`, `src/render/gpu_medium_pass.cpp` | **ПРАВДА**; `kRbSlotCap` и `kSleepSubsteps` парсит CMakeLists и раздаёт шейдеру |
 | агрегаты на клетку (уточнение S4) | `src/world/medium.h` | **ПРАВДА** |
 | будильник этажа | `src/world/floor_awaken.cpp` | **ПРАВДА**; В2 починен 2026-09-23 (спрашивал фазу вместо строки, rubble не просыпался) |
 | один интегратор верле на весь GPU-мир | `src/render/verlet_pass.cpp`; wire_sim.comp, cloth_sim.comp и particle_sim.comp МЕРТВЫ — слиты в `shaders/verlet_sim.comp`. Снесённое адреса не имеет: разрешаться нечему, и четвёртой формы «ссылка на снесённое» не заводится | **ПРАВДА** — исполнено целиком (этап 2, 2026-09-01) |
-| свидетель автомата гоняет РЕАЛЬНЫЙ SPIR-V, не эмуляцию | `tests/medium_test.cpp`, пин `3033/3033 checks passed` | **ПРАВДА**; GPU обязателен — «headless = без окна, а не без GPU» (CANON S16.3) |
+| свидетель автомата гоняет РЕАЛЬНЫЙ SPIR-V, не эмуляцию | `tests/medium_test.cpp`, пин `3126/3126 checks passed` | **ПРАВДА**; GPU обязателен — «headless = без окна, а не без GPU» (CANON S16.3) |
 | литералы размера сетки в шейдерах ЗАПРЕЩЕНЫ: единственный источник формы мира в GLSL — `-DGIGA_*` из CMake | Rule 9 в `check_source_rules@tools/check_source_rules.cmake` | **ПРАВДА** — повод: `shaders/prop.frag` делил на вручную посчитанные 76.8 там, где C++ передаёт 64 |
 
 ◻ **ПЕРЕПИСЬ НЕ СНЯТА:** графа фаз, матрицы доступа и паспорта памяти

@@ -154,6 +154,11 @@ set(GIGA_CSV_UNCOVERED
     "speech_lines.csv"
     "status.csv"
     "textures.csv"
+    # `transitions.csv` (таблица переходов «материал → материал при условии»,
+    # CANON S16, владелец 2026-12-01) — как `materials.csv`: её столбцы читает
+    # генератор gen_material_table.py и везёт в GLSL автомата, у столбца нет
+    # символа-читателя в src/ — непокрыта честно.
+    "transitions.csv"
     "verbs.csv"
     "weapons_melee.csv"
     "weapons_ranged.csv"

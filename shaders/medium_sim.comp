@@ -559,24 +559,42 @@ void run_move(uint slot, uint threadId) {
         }
     }
 
-    // --- Шаг 4: истаивание одиночек (закон владельца 2026-08-25). ----------
-    // Подвижный атом без единого атома СВОЕГО материала в блоке — брызг:
-    // тает роллом с шансом kMatMedium.z (обратен массе кванта, вывод в
-    // кодогене). Плотные скопления вечны — у нутра и рёбер всегда есть
-    // блокомейт в любой фазе; острые углы луж обкатываются. Масса сходится
-    // счётчиком uCnt[12] (в заголовке пака — тесты и лог считают точно).
+    // --- Шаг 4: ПЕРЕХОДЫ «материал → материал при условии» (CANON S16). ---
+    // Одна таблица (data/transitions.csv + выведенное генератором
+    // истаивание одиночек, закон владельца 2026-08-25) — правила материала
+    // kTrFirst..+kTrCount, kind: lone (в блоке нет СВОЕГО материала —
+    // брызг тает в воздух, шанс обратен массе кванта), always (огонь
+    // выгорает), touch (в блоке есть by — топливо вспыхивает от огня).
+    // Условия судятся по блоку ДО шага (снимок m0): переходы одновременны,
+    // порядок атомов в блоке не решает исход. Атом за подтик переживает не
+    // больше одного перехода — первого выпавшего по порядку строк.
+    // Соль lone — прежняя 131+i: закон массы бит-в-бит. Ушедшее в воздух
+    // считает uCnt[12] (в заголовке пака — тесты и лог сводят массу точно);
+    // превращение в другой материал массу атомов не меняет.
+    uint m0[8];
+    for (int i = 0; i < 8; ++i) m0[i] = mats[i];
     for (int i = 0; i < 8; ++i) {
-        uint mv = mats[i];
+        uint mv = m0[i];
         if (mv == 0u || !sv[i].writable) continue;
-        float pFade = kMatMedium[mv].z;
-        if (pFade <= 0.0) continue;
-        bool lone = true;
-        for (int j = 0; j < 8; ++j)
-            if (j != i && mats[j] == mv) { lone = false; break; }
-        if (!lone) continue;
-        if (roll01(pc.params.x, minG, 131u + uint(i)) < pFade) {
-            mats[i] = 0u;
-            atomicAdd(uCnt[12], 1u);
+        uint r0 = kTrFirst[mv];
+        uint rn = kTrCount[mv];
+        for (uint k = 0u; k < rn; ++k) {
+            uint r = r0 + k;
+            uint kind = kTrKind[r];
+            if (kind != kTrAlways) {
+                uint want = kind == kTrLone ? mv : kTrBy[r];
+                bool seen = false;
+                for (int j = 0; j < 8; ++j)
+                    if (j != i && m0[j] == want) { seen = true; break; }
+                if (seen == (kind == kTrLone)) continue;
+            }
+            uint salt = kind == kTrLone ? 131u + uint(i)
+                                        : 300u + uint(i) * 64u + k;
+            if (roll01(pc.params.x, minG, salt) < kTrChance[r]) {
+                mats[i] = kTrTo[r];
+                if (kTrTo[r] == 0u) atomicAdd(uCnt[12], 1u);
+                break;
+            }
         }
     }
 
@@ -622,6 +640,7 @@ shared uint sFree;     // БЕЗмасочная подвижная матери
 shared uint sMaskBits;
 shared uint sLaid;     // биты, выставленные улёгшемуся в этом подтике (S16.10)
 shared uint sLightPass; // бит 2 класс-байта: твёрдый light-pass атом (стекло/неон)
+shared uint sRestless;  // непокойная материя (правило always): клетке не спать
 
 void run_settle(uint slot, uint threadId) {
     uint ci = uListA[slot];
@@ -660,6 +679,7 @@ void run_settle(uint slot, uint threadId) {
     }
     if (threadId == 0u) {
         sQuanta = 0u; sFree = 0u; sMaskBits = 0u; sLaid = 0u; sLightPass = 0u;
+        sRestless = 0u;
     }
     barrier();
 
@@ -710,7 +730,7 @@ void run_settle(uint slot, uint threadId) {
     barrier();
     bool maskEmpty = sMaskBits == 0u;
 
-    uint quanta = 0u, freeQ = 0u, lightPass = 0u;
+    uint quanta = 0u, freeQ = 0u, lightPass = 0u, restless = 0u;
     for (uint k = 0u; k < 8u; ++k) {
         uint bit = threadId * 8u + k;
         bool m = ((mbyte >> k) & 1u) != 0u;
@@ -719,6 +739,7 @@ void run_settle(uint slot, uint threadId) {
         else mat = page_atom(pg, bit);
         if (m && mat != 0u && kMatLightPass[mat] != 0u)
             lightPass = 1u;
+        if (mat != 0u && kMatRestless[mat] != 0u) restless = 1u;
         if (mat != 0u &&
             (kMatMedium[mat].x > 0.0 || kMatMedium[mat].y > 0.0)) {
             quanta += 1u;
@@ -728,6 +749,7 @@ void run_settle(uint slot, uint threadId) {
     atomicAdd(sQuanta, quanta);
     atomicAdd(sFree, freeQ);
     if (lightPass != 0u) atomicOr(sLightPass, 1u);
+    if (restless != 0u) atomicOr(sRestless, 1u);
     barrier();
 
     if (threadId != 0u) return;
@@ -751,7 +773,11 @@ void run_settle(uint slot, uint threadId) {
 
     // Судьба клетки: changed сбрасывает тишину, тишина растит счётчик.
     uint act = uCellAct[ci];
-    uint quiet = (act & kActChanged) != 0u
+    // НЕПОКОЙНАЯ материя (правило always таблицы переходов — огонь) держит
+    // клетку бодрой: тишина не копится, сон не наступает, атом получает свои
+    // броски. Иначе пламя в тихой клетке застывало бы навсегда. Замороженный
+    // бюджетом путь выше часы не двигает (тишина 0 < kMatureSubsteps).
+    uint quiet = ((act & kActChanged) != 0u || sRestless != 0u)
                      ? 0u
                      : min(((act & kActQuietMask) >> kActQuietShift) + 1u,
                            kActQuietMax);

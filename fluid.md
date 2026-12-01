@@ -7,8 +7,9 @@
 
 Liquids, gases, and loose carved/detached `rubble_*` debris share one
 deterministic cellular automaton over sub-voxel materials. Movement conserves
-mass; the lone-atom fade step (step 4 in `medium_sim.comp`) erases stray
-splashes, and that loss is counted (`uCnt[12]`), not conserved.
+mass; step 4 of `medium_sim.comp` applies the TRANSITION table (below) — its
+derived `lone` rule erases stray splashes into air, and that loss is counted
+(`uCnt[12]`), not conserved.
 
 - **GPU pass:** [src/render/gpu_medium_pass.h](src/render/gpu_medium_pass.h) /
   [gpu_medium_pass.cpp](src/render/gpu_medium_pass.cpp),
@@ -28,7 +29,20 @@ splashes, and that loss is counted (`uCnt[12]`), not conserved.
    `data/materials.csv` with `density`, `flow`, `diffusion`; the loose
    `rubble_*` twins are not CSV rows — `tools/gen_material_table.py` derives one
    per breakable solid row (`"rubble_" + name`). There is no dissipation column: the lone
-   fade chance is derived by the codegen (`lone_fade` → `kMatMedium.z`).
+   fade chance is derived by the codegen (`lone_fade` → a derived `lone` rule of the
+   transition table).
+1a. **Transitions «материал → материал при условии» (CANON S16, 2026-12-01):**
+   [data/transitions.csv](data/transitions.csv) — `from, to, when (always | touch),
+   by, time_s`; the codegen derives the per-substep chance
+   `p = 1 − exp(−1/(τ·31.25))` and appends every mobile row's `lone → air` rule
+   (mass law, same salt and chance as before) → `kTrFirst/kTrCount/kTrKind/kTrTo/
+   kTrBy/kTrChance` in `shaders/material_surface.glsl`. Conditions are judged on
+   the block BEFORE the step (simultaneous), at most one transition per atom per
+   substep. A material with an `always` rule is RESTLESS (`kMatRestless`): its cell
+   never falls asleep, or a dying flame in a quiet cell would freeze. First step
+   is mobile-only (owner): the generator rejects a rule from or into a solid —
+   solid is geometry (mask, nav, anchors, static light). Today: fire burns out to
+   smoke, water douses fire, fuel ignites from fire (gate `test_transitions`).
    Movement in `shaders/medium_sim.comp` reads those parameters, never
    branching on `phase` (CANON S16.2).
 2. **In-place on `VoxelMirror`:** `GpuMediumPass` runs 8-phase Margolus blocks

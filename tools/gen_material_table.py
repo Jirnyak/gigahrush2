@@ -37,12 +37,18 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAT_CSV = os.path.join(REPO, "data", "materials.csv")
 TEX_CSV = os.path.join(REPO, "data", "textures.csv")
+TRANS_CSV = os.path.join(REPO, "data", "transitions.csv")
 OUT_MATERIALS_H = os.path.join(REPO, "src", "world", "materials.h")
 OUT_PROPS_H = os.path.join(REPO, "src", "world", "material_props.h")
 OUT_RENDER_H = os.path.join(REPO, "src", "render", "material_table.h")
 OUT_GLSL = os.path.join(REPO, "shaders", "material_surface.glsl")
 
 UNBREAKABLE = 65535
+
+# ПОДТИК АВТОМАТА МАТЕРИИ: каждый 4-й сим-тик (kSimHz 125, [core/tick.h];
+# каденс — [render/gpu_medium_pass.h]) = 31.25 Гц. Одна правда для всех
+# выведенных шансов на подтик (истаивание одиночек, таблица переходов).
+SUBSTEP_HZ = 125.0 / 4.0
 
 # Structure families. Must match the kFam* constants in shaders/cube.frag.
 FAM = {
@@ -121,6 +127,8 @@ def main():
         rows = list(csv.DictReader(fh))
     if not rows:
         die("no rows in %s" % MAT_CSV)
+    with open(TRANS_CSV, encoding="utf-8", newline="") as fh:
+        trRows = list(csv.DictReader(fh))
 
     mats = []
     for i, r in enumerate(rows):
@@ -602,28 +610,128 @@ const uint kMaterialCsvRows = %du;
         # Воздух (материал 0) — вытесняемая пустота, не истаивает.
         kSubVolume = 0.25 ** 3
         kGasRefDensity = 3.0
-        kLoneGasLifeSubsteps = 125.0 / 4.0 / 10.0
+        kLoneGasLifeSubsteps = SUBSTEP_HZ / 10.0
         loneC = kGasRefDensity * kSubVolume / kLoneGasLifeSubsteps
+        def mobile(m):
+            return m["id"] != 0 and (m["flow"] > 0.0 or m["diffusion"] > 0.0)
         def lone_fade(i, m):
-            mobile = m["flow"] > 0.0 or m["diffusion"] > 0.0
-            if i == 0 or not mobile or m["density"] <= 0.0:
+            if not mobile(m) or m["density"] <= 0.0:
                 return 0.0
             # Кап снизу на время жизни: быстрее ~секунды (31.25 подтика)
             # не тает ничто — глаз обязан успеть увидеть брызг; иначе газ
             # (p=0.31/подтик) исчезал бы до первого кадра существования.
             return min(loneC / (m["density"] * kSubVolume), 1.0 / 32.0)
         fh.write("// СРЕДЫ (CANON S16): x = flow (0 = твёрдое, 1 = вода),\n"
-                 "// y = diffusion (газы; 1 = воздух), z = шанс истаивания\n"
-                 "// ОДИНОЧКИ на подтик (закон 2026-08-25: атом без своего\n"
-                 "// материала в блоке — брызг, тает; шанс обратен массе\n"
-                 "// кванта, калибровка — одиночный квант газа живёт ~1 с).\n"
+                 "// y = diffusion (газы; 1 = воздух). Истаивание одиночек\n"
+                 "// и все превращения — таблица переходов kTr* ниже.\n"
                  "// Читатель — автомат материи; движение НЕ читает kMatPhase\n"
                  "// (метка для геймплейных предикатов — S16.2).\n")
-        fh.write("const vec3 kMatMedium[%d] = vec3[%d](\n" % (n, n))
+        fh.write("const vec2 kMatMedium[%d] = vec2[%d](\n" % (n, n))
         fh.write(elements(mats,
-                          ["vec3(%.3f, %.3f, %.6f)" %
-                           (m["flow"], m["diffusion"], lone_fade(i, m))
-                           for i, m in enumerate(mats)], names))
+                          ["vec2(%.3f, %.3f)" % (m["flow"], m["diffusion"])
+                           for m in mats], names))
+        fh.write(");\n\n")
+
+        # ПЕРЕХОДЫ «МАТЕРИАЛ → МАТЕРИАЛ ПРИ УСЛОВИИ» (CANON S16; владелец
+        # 2026-12-01: своя таблица data/transitions.csv, первым шагом —
+        # только текучее). Строка: from, to, when (always | touch), by,
+        # time_s — среднее время жизни τ, шанс на подтик ВЫВОДИТСЯ:
+        # p = 1 − exp(−1/(τ·SUBSTEP_HZ)). Истаивание одиночек — тот же цикл
+        # правил: каждой подвижной строке генератор выводит правило
+        # lone → воздух с шансом закона массы (в CSV оно не пишется, как
+        # рыхлые двойники). Порядок правил материала: строки CSV по порядку,
+        # выведенное lone — последним; за подтик атом переживает не больше
+        # одного перехода. Твёрдое — геометрия (маска, нав, якоря, статик-
+        # свет): из него и в него таблица НЕ переводит, генератор отвергает.
+        TR_LONE, TR_ALWAYS, TR_TOUCH = 0, 1, 2
+        TR_NO_BY = 65535
+        when_of = {"always": TR_ALWAYS, "touch": TR_TOUCH}
+        id_of = {m["name"]: m["id"] for m in mats}
+        explicit = {m["id"]: [] for m in mats}
+        for k, r in enumerate(trRows):
+            line = k + 2
+            fr, to, by = (r["from"].strip(), r["to"].strip(),
+                          r["by"].strip())
+            for col, v in (("from", fr), ("to", to), ("by", by)):
+                if v and v not in id_of:
+                    die("transitions.csv:%d: %s %r — нет такой строки "
+                        "materials.csv" % (line, col, v))
+            if not fr or not to:
+                die("transitions.csv:%d: from и to обязательны" % line)
+            when = r["when"].strip()
+            if when not in when_of:
+                die("transitions.csv:%d: when %r (always | touch)"
+                    % (line, when))
+            if (when == "touch") != bool(by):
+                die("transitions.csv:%d: touch требует by, always — без by"
+                    % line)
+            src, dst = mats[id_of[fr]], mats[id_of[to]]
+            if not mobile(src):
+                die("transitions.csv:%d: %s неподвижна — первым шагом "
+                    "переходы только у текучего (владелец 2026-12-01)"
+                    % (line, fr))
+            if dst["id"] != 0 and not mobile(dst):
+                die("transitions.csv:%d: %s неподвижна — переход не рождает "
+                    "твёрдое: твёрдое это геометрия" % (line, to))
+            if src["id"] == dst["id"]:
+                die("transitions.csv:%d: from == to" % line)
+            tau = fnum(r, "time_s", line, 1e-6)
+            p = 1.0 - math.exp(-1.0 / (tau * SUBSTEP_HZ))
+            explicit[src["id"]].append(
+                (when_of[when], dst["id"], id_of[by] if by else TR_NO_BY,
+                 "%.9g" % p, "%s>%s %s%s" % (fr, to, when,
+                                             (" " + by) if by else "")))
+        rules, tr_first, tr_count, restless = [], [], [], []
+        for i, m in enumerate(mats):
+            tr_first.append(len(rules))
+            rs = list(explicit[m["id"]])
+            lf = lone_fade(i, m)
+            if lf > 0.0:
+                # Формат %.6f — тот же, что у прежней колонки kMatMedium.z:
+                # закон массы бит-в-бит прежний.
+                rs.append((TR_LONE, 0, TR_NO_BY, "%.6f" % lf,
+                           "%s>air lone" % m["name"]))
+            if len(rs) > 64:
+                die("material %s: %d rules — соль броска держит 64"
+                    % (m["name"], len(rs)))
+            rules.extend(rs)
+            tr_count.append(len(rs))
+            # НЕПОКОЙНАЯ материя (есть правило always): её клетка не засыпает
+            # — иначе догорающий огонь в тихой клетке застыл бы навсегда.
+            restless.append(1 if any(x[0] == TR_ALWAYS for x in rs) else 0)
+        if not rules:
+            die("no transition rules — GLSL-массив не бывает пустым")
+        nr = len(rules)
+        rnames = [x[4] for x in rules]
+        fh.write("// ПЕРЕХОДЫ (data/transitions.csv + выведенное истаивание\n"
+                 "// одиночек). Правила материала t — kTrFirst[t] ..\n"
+                 "// kTrFirst[t] + kTrCount[t]; kind: 0 lone (нет СВОЕГО\n"
+                 "// материала в блоке), 1 always, 2 touch (в блоке есть by).\n"
+                 "// kTrChance — шанс на подтик (выведен из time_s).\n")
+        fh.write("const uint kTrLone = %du;\nconst uint kTrAlways = %du;\n"
+                 "const uint kTrTouch = %du;\nconst uint kTrNoBy = %du;\n\n"
+                 % (TR_LONE, TR_ALWAYS, TR_TOUCH, TR_NO_BY))
+        fh.write("const uint kTrFirst[%d] = uint[%d](\n" % (n, n))
+        fh.write(elements(mats, ["%du" % v for v in tr_first], names))
+        fh.write(");\n\n")
+        fh.write("const uint kTrCount[%d] = uint[%d](\n" % (n, n))
+        fh.write(elements(mats, ["%du" % v for v in tr_count], names))
+        fh.write(");\n\n")
+        fh.write("// Непокойная материя (правило always): клетка не засыпает.\n")
+        fh.write("const uint kMatRestless[%d] = uint[%d](\n" % (n, n))
+        fh.write(elements(mats, ["%du" % v for v in restless], names))
+        fh.write(");\n\n")
+        fh.write("const uint kTrKind[%d] = uint[%d](\n" % (nr, nr))
+        fh.write(elements(rules, ["%du" % x[0] for x in rules], rnames))
+        fh.write(");\n\n")
+        fh.write("const uint kTrTo[%d] = uint[%d](\n" % (nr, nr))
+        fh.write(elements(rules, ["%du" % x[1] for x in rules], rnames))
+        fh.write(");\n\n")
+        fh.write("const uint kTrBy[%d] = uint[%d](\n" % (nr, nr))
+        fh.write(elements(rules, ["%du" % x[2] for x in rules], rnames))
+        fh.write(");\n\n")
+        fh.write("const float kTrChance[%d] = float[%d](\n" % (nr, nr))
+        fh.write(elements(rules, [x[3] for x in rules], rnames))
         fh.write(");\n\n")
         fh.write("const uint kMatPhase[%d] = uint[%d](\n" % (n, n))
         fh.write(elements(mats, ["%du" % PHASE[m["phase"]] for m in mats], names))
@@ -639,9 +747,11 @@ const uint kMaterialCsvRows = %du;
 
     sys.stderr.write(
         "gen_material_table: %d materials (%d measured, %d authored), "
-        "%d textured, %d texture assets -> materials.h, material_props.h, "
-        "material_table.h, material_surface.glsl\n"
-        % (n, measured, n - measured, len(textured), len(texRows)))
+        "%d textured, %d texture assets, %d transitions (%d from CSV) -> "
+        "materials.h, material_props.h, material_table.h, "
+        "material_surface.glsl\n"
+        % (n, measured, n - measured, len(textured), len(texRows), nr,
+           len(trRows)))
 
 
 if __name__ == "__main__":

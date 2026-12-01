@@ -1452,6 +1452,112 @@ void test_lone_fade(gpu::VulkanDevice& dev) {
     mirror.destroy();
 }
 
+// ПЕРЕХОДЫ МАТЕРИИ (CANON S16, владелец 2026-12-01: своя таблица
+// data/transitions.csv, первым шагом — только текучее). Склепы — замкнутые
+// клетки, атомам некуда уйти, поэтому масса атомов сходится РОВНО: всё, что
+// было, — это сейчас какой-то материал или ушло в воздух счётчиком fade.
+//  A  огонь слоем наверху + топливо 448: пожар идёт вниз по топливу и гаснет
+//     сам (дым тяжелее огня и ложится на топливо — склеп задыхается), огня
+//     в конце 0, топлива сгорело — и счёт сходится;
+//  B  топливо 512 без огня: самовозгорания нет — вечно 512;
+//  C  вода 511 + огонь: вода гасит, огня 0, вода не тронута (511);
+//  D  24 склепа «дым 511 + огонь под потолком»: НИЧЕГО не движется (огонь
+//     легче дыма, воздуха нет — ни всплыть, ни расползтись), клетку меняет
+//     только переход. Без НЕПОКОЙНОЙ материи клетка засыпает через
+//     kSleepSubsteps тихих подтиков с живым пламенем (шанс пережить окно
+//     ~0.3 у каждого склепа, у всех 24 — ~1e-4) — догореть обязаны все.
+void test_transitions(gpu::VulkanDevice& dev) {
+    static World w;
+    SubField<CellType>& f =
+        w.subfields().get_or_create<CellType>(kSubMaterialName);
+    // Склепы по решётке шага 2: стены, пол и потолок — бетон.
+    constexpr int kX0 = 60, kY0 = 60, kZ = 31, kNX = 7, kNY = 4; // 28 склепов
+    for (int x = kX0 - 1; x <= kX0 + 2 * kNX - 1; ++x)
+        for (int y = kY0 - 1; y <= kY0 + 2 * kNY - 1; ++y)
+            for (int z = kZ - 1; z <= kZ + 1; ++z)
+                w.grid().fill_cell(x, y, z, kMatConcrete);
+    std::vector<std::uint32_t> crypts;
+    for (int j = 0; j < kNY; ++j)
+        for (int i = 0; i < kNX; ++i) {
+            const int x = kX0 + 2 * i, y = kY0 + 2 * j;
+            w.grid().clear_cell(x, y, kZ);
+            crypts.push_back(static_cast<std::uint32_t>(macro_index(x, y, kZ)));
+        }
+    auto fill = [&](std::uint32_t ci, CellType body) -> CellType* {
+        CellType* pg = f.ensure_page(ci, w.grid().types()[ci]);
+        for (int b = 0; b < kSubVoxels; ++b) pg[b] = body;
+        return pg;
+    };
+    // A: верхний слой — огонь, ниже — топливо.
+    {
+        CellType* pg = fill(crypts[0], kMatFuel);
+        for (int y = 0; y < 8; ++y)
+            for (int x = 0; x < 8; ++x) pg[sub_bit(x, y, 7)] = kMatFire;
+    }
+    fill(crypts[1], kMatFuel);                              // B
+    fill(crypts[2], kMatWater)[sub_bit(3, 3, 0)] = kMatFire; // C (огонь снизу)
+    for (std::size_t k = 3; k < 3 + 24; ++k)                 // D
+        fill(crypts[k], kMatSmoke)[sub_bit(3, 3, 7)] = kMatFire;
+    crypts.resize(3 + 24);
+
+    static gpu::VoxelMirror mirror;
+    CHECK(mirror.init(dev));
+    CHECK(mirror.upload_all(w));
+    static gpu::GpuMediumPass medium;
+    CHECK(medium.init(&dev, GIGA_SHADER_DIR, mirror));
+    medium.wake_cells(crypts.data(), static_cast<std::uint32_t>(crypts.size()),
+                      w, mirror);
+
+    std::uint64_t substep = 0;
+    for (int b = 0; b < 80; ++b) {
+        CHECK(run_batch(dev, mirror, medium, w, 8, substep));
+        substep += 8;
+        medium.apply_readback(w, mirror);
+    }
+    drain_seam(dev, mirror, medium, w, substep);
+
+    // Счёт по материалам в клетке; закон чтения бесстраничной (S16.1):
+    // однородная материя среды — базовый тип при пустой маске.
+    auto count = [&](std::uint32_t ci, CellType m) {
+        const CellType* pg = f.page(ci);
+        if (!pg)
+            return (w.grid().masks()[ci].empty() &&
+                    w.grid().types()[ci] == m) ? kSubVoxels : 0;
+        int c = 0;
+        for (int b = 0; b < kSubVoxels; ++b) c += pg[b] == m ? 1 : 0;
+        return c;
+    };
+    const int aFuel = count(crypts[0], kMatFuel);
+    const int aFire = count(crypts[0], kMatFire);
+    const int aSmoke = count(crypts[0], kMatSmoke);
+    const int bFuel = count(crypts[1], kMatFuel);
+    const int cFire = count(crypts[2], kMatFire);
+    const int cWater = count(crypts[2], kMatWater);
+    int dFire = 0, dBurning = 0, all = 0;
+    for (std::size_t k = 3; k < crypts.size(); ++k) {
+        const int fk = count(crypts[k], kMatFire);
+        dFire += fk;
+        dBurning += fk > 0 ? 1 : 0;
+    }
+    for (const std::uint32_t ci : crypts)
+        for (const CellType m : {kMatFuel, kMatFire, kMatSmoke, kMatWater})
+            all += count(ci, m);
+    const int poured = 512 * static_cast<int>(crypts.size());
+    std::printf("[medium_test] transitions: A fuel %d fire %d smoke %d | "
+                "B fuel %d | C fire %d water %d | D fire %d in %d crypts | "
+                "atoms %d + faded %u vs %d\n",
+                aFuel, aFire, aSmoke, bFuel, cFire, cWater, dFire, dBurning,
+                all, medium.fade_total(), poured);
+    CHECK(aFire == 0);                 // пожар догорел
+    CHECK(aFuel < 448 && aSmoke > 0);  // и сжёг топливо в дым
+    CHECK(bFuel == 512);               // без огня топливо не горит
+    CHECK(cFire == 0 && cWater == 511); // вода гасит, сама не тратится
+    CHECK(dFire == 0);                 // непокойная клетка не уснула с пламенем
+    CHECK(all + static_cast<int>(medium.fade_total()) == poured); // масса ровно
+    medium.destroy(); // статики: Vulkan-объекты умирают ДО устройства
+    mirror.destroy();
+}
+
 // БАГ ВЛАДЕЛЬЦА 2026-08-26 «дыра переехала»: карв против шва В ПОЛЁТЕ.
 // Живая клетка пакуется каждый кадр; CPU-карв бьёт её между паком и
 // применением; стейл-регион (запакован ДО карва) применяется ПОСЛЕ и
@@ -3805,6 +3911,7 @@ int main() {
         test_rubble_through_aperture(dev);
         test_seam_tail(dev);
         test_lone_fade(dev);
+        test_transitions(dev);
         test_carve_vs_seam(dev);
         test_cadence_equivalence(dev);
         test_budget_dispatch(dev);
