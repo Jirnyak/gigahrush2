@@ -1,3 +1,5 @@
+#include "game/ranged_pick.h"
+
 #include "game/ranged_table.h"
 #include "game/prop_table.h" // prop_def — сила метательного = масса ВВ пропа
 

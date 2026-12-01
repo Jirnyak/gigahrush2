@@ -425,13 +425,16 @@ LearnResult craft_learn_from_carried(CraftingState& st, Inventory& inv);
 ItemId craft_best_available(const CraftingState& st, const Inventory& inv,
                             CraftStation at);
 
-// The cheapest slot worth breaking down: lowest item value, never the equipped
-// weapon, gun or armour (and exact Equipped* slots when supplied), never rubles,
-// never the last unit of a survival consumable. Returns -1 when the bag holds
-// nothing safe to strip. Refusing to strip what keeps you alive is the same rule
-// `vendor_sell_all` follows and for the same reason.
-struct Equipped;
-int craft_scrap_slot(const Inventory& inv, const Equipped* eq = nullptr);
+// The cheapest slot worth breaking down: lowest item value, never a slot in
+// `keep`, never rubles, never the last unit of a survival consumable. Returns -1
+// when the bag holds nothing safe to strip. Refusing to strip what keeps you
+// alive is the same rule `vendor_sell_all` follows and for the same reason.
+//
+// `keep` — маска слотов, которые держит ТЕЛО (руки, броня, лучший удар и ствол):
+// её считает тело (`held_slots_mask`, [combat.h]) и зовёт станцию; станция руку
+// не читает (срез 8 лестницы S33, 2026-12-01 — прежде `const Equipped*` и три
+// чтения руки здесь были шагом навеса на ступень тел).
+int craft_scrap_slot(const Inventory& inv, std::uint64_t keep);
 
 // ---------------------------------------------------------------------------
 // Save

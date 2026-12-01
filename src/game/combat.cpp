@@ -34,6 +34,7 @@
 #include "game/wander.h"   // WanderTarget — смерть отбирает ноги
 #include "game/mob_table.h"
 #include "game/monster_traits.h"
+#include "game/ranged_pick.h"   // equipped_ranged/throwable — ствол тела
 #include "game/ranged_table.h"
 #include "game/rpg.h"      // RpgStats, xp_for_monster_kill, award_xp
 #include "game/status.h"   // StatusSet, status_melee/aim mults
@@ -949,6 +950,23 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
 // закрывал настоящую асимметрию (problems.md §41), но закрывал её для
 // фальшивки: три назначенных числа мимо таблицы материалов, две трети
 // которых в мир никогда не попадали, и электричество, не знавшее про щиток.
+
+std::uint64_t held_slots_mask(const Inventory& inv, const Equipped* eq) {
+    std::uint64_t keep = 0;
+    if (eq) {
+        for (const std::uint8_t i : {eq->handL, eq->armor, eq->handR})
+            if (i < kInvSlots) keep |= 1ull << i;
+    }
+    const ItemId held[3] = {equipped_melee(inv), equipped_armour(inv),
+                            equipped_ranged(inv)};
+    for (int i = 0; i < kInvSlots; ++i) {
+        const ItemId it = inv.slots[i].item;
+        if (!item_valid(it)) continue;
+        for (const ItemId h : held)
+            if (it == h) keep |= 1ull << i;
+    }
+    return keep;
+}
 
 ItemId equipped_melee(const Inventory& inv, const Equipped* eq) {
     // A decider owns this body: only its recorded choice counts, and only if

@@ -64,8 +64,6 @@
 #include <cstdint>
 #include <type_traits>
 
-#include "game/equip.h"       // Equipped — strict-read decision ([equip.h])
-#include "game/inventory.h"   // Inventory, for equipped_ranged
 #include "game/item_table.h"
 
 namespace giga::game {
@@ -159,33 +157,9 @@ inline float ranged_dps(const RangedDef& d) {
     return static_cast<float>(d.dmg) * static_cast<float>(d.pellets) / cd;
 }
 
-// The best firearm in an inventory, by burst DPS, or kInvalidItem when there is none.
-// Mirrors `equipped_melee`'s "highest damage wins" — ugly, consistent, and honest
-// until there is a weapon-selection UI.
-//
-// THROWN weapons are excluded, and without that exclusion the pick is broken the
-// moment one exists: a grenade is 90 damage on a 1.2 s cooldown = 75 DPS, which beats
-// 26 of the 29 firearms, so "the best gun in the bag" would resolve to a grenade the
-// player then fires like a rifle — one per trigger pull until the bag is empty. The
-// test is `ranged_is_thrown`, i.e. the item is its own ammunition; see the header
-// note. Grenades are picked by `equipped_throwable` and thrown by
-// `player_throw_step`, on their own button.
-//
-// `eq` non-null switches to the strict decision read, same rule as
-// equipped_melee ([combat.h]): only the recorded weapon choice counts, and it
-// counts only if that slot still holds a FIREARM (a decided melee weapon does
-// not make this hand a gun).
-ItemId equipped_ranged(const Inventory& inv, const Equipped* eq = nullptr);
-
-// The best explosive in an inventory, by damage x blast radius, or kInvalidItem.
-//
-// Damage ALONE would be the wrong order the day a bigger charge trades reach for
-// punch, and radius alone the day a firecracker outranks a frag. The product is the
-// crude stand-in for "how much of the room does this remove" — same spirit as
-// `ranged_dps`, and just as replaceable by a selection UI.
-//
-// Путь БЕЗ решателя (консольная `grenade`); выбор руки — в
-// player_throw_step («рука бросает своё», приоритетов нет по построению).
-ItemId equipped_throwable(const Inventory& inv);
+// Выбор ствола и метательного ИЗ СУМКИ ТЕЛА (`equipped_ranged`,
+// `equipped_throwable`) — [ranged_pick.h], ступень тел: строгое чтение решения
+// руки (`Equipped`) есть знание тела, а не таблицы (срез 8 лестницы S33,
+// 2026-12-01; до того таблица включала `equip.h` ради сигнатуры).
 
 } // namespace giga::game

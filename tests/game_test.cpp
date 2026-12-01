@@ -37,6 +37,7 @@
 #include "game/item_table.h"
 #include "game/loot.h"
 #include "game/prop_system.h"
+#include "game/ranged_pick.h"
 #include "game/ranged_table.h"
 
 #include "game/weapon_table.h"

@@ -126,14 +126,6 @@ bool equip_forget_stale(const Inventory& inv, Equipped& eq) {
     return forgot;
 }
 
-std::uint16_t item_durability(ItemId id) {
-    // Melee rows carry their own authored lifetime ([weapon_table.h]
-    // durability, weapons_melee.csv); everything else reads the items.csv
-    // column. ONE resolver by law — see the header.
-    if (const MeleeDef* m = melee_for_item(id)) return m->durability;
-    return item_def(id).durability;
-}
-
 bool wear_equipped(Inventory& inv, const Equipped& eq, EquipSlot slot,
                    std::uint32_t seed) {
     const int idx = equipped_index(inv, eq, slot);

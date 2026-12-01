@@ -24,8 +24,6 @@ up src/game/sight_probe.h faction_relations # kFeudRadius — радиус вр�
 
 # --- навесы и пропы → тела, зоны (L4/L5 -> L6/L7) ---
 up src/game/container.cpp room_supply       # хук запаса supply_item_at → факт в шину
-up src/game/craft.cpp combat                # станция читает руку тела (Equipped) → тело зовёт станцию
-up src/game/craft.cpp equip                 # то же
 up src/game/door.cpp combat                 # door_crowd_step — драйвер толпы у двери → в ведение тел
 up src/game/door.cpp embody                 # то же
 up src/game/focus.cpp serve                 # serve_prop_verb — таблица «проп × глагол» в файле тел
@@ -41,7 +39,6 @@ up src/game/mob_spawn.cpp floor_gen         # моб знает генераци
 up src/game/settle.cpp floor_gen            # floor_standable → двери гравифрейма ниже
 
 # --- таблицы → тела (T -> L7) ---
-up src/game/ranged_table.h equip            # Equipped в таблице стрельбы → в таблицу либо к телу
 
 # --- соседний столбец (P -> L8 / M) ---
 up src/game/macro_sim.cpp faction_relations # faction_affinity читает матрицу (спит) → эпик макросима
@@ -54,7 +51,6 @@ cycle combat
 cycle container
 cycle embody
 cycle encumbrance
-cycle equip
 cycle faction_relations
 cycle floor_gen
 cycle floor_window
@@ -74,7 +70,6 @@ cycle patrol
 cycle perceive
 cycle place
 cycle prop_system
-cycle ranged_table
 cycle room_supply
 cycle samosbor
 cycle serve

@@ -102,6 +102,7 @@
 #include "game/prey.h"   // mob_hostile_to — монстр судит тело
 #include "game/witness.h"      // S19: деяние/свидетель/цена — witness_step, deed_publish
 #include "game/loot.h"
+#include "game/ranged_pick.h"   // equipped_ranged — ствол тела
 #include "game/weapon_table.h"
 #include "game/event_bus.h"
 #include "game/flicker.h"
@@ -9689,7 +9690,8 @@ int main(int argc, char** argv) {
                             }
                             if (scrapWanted) {
                                 const int slot = game::craft_scrap_slot(
-                                    ci, reg.try_get<game::Equipped>(player));
+                                    ci, game::held_slots_mask(
+                                            ci, reg.try_get<game::Equipped>(player)));
                                 // rollKey is uint32_t and simTick is uint64_t, so the
                                 // narrowing is explicit. Truncation is harmless and in
                                 // fact wanted: this only salts the 50% schematic roll, so

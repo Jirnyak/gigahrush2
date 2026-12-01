@@ -3,9 +3,7 @@
 #include <bit>
 
 #include "core/rng.h"            // hash2 / rand01 / rand_below — stateless, no seed to advance
-#include "game/combat.h"         // equipped_melee / equipped_armour
-#include "game/equip.h"          // item_durability — repair only what wears
-#include "game/ranged_table.h"   // equipped_ranged
+#include "game/weapon_table.h"   // item_durability — repair only what wears
 
 namespace giga::game {
 
@@ -304,11 +302,7 @@ ItemId craft_best_available(const CraftingState& st, const Inventory& inv,
     return best;
 }
 
-int craft_scrap_slot(const Inventory& inv, const Equipped* eq) {
-    const ItemId keepMelee = equipped_melee(inv);
-    const ItemId keepArmour = equipped_armour(inv);
-    const ItemId keepGun = equipped_ranged(inv);
-
+int craft_scrap_slot(const Inventory& inv, std::uint64_t keep) {
     // Survival stock is tallied over the WHOLE bag before anything is chosen, for
     // the reason vendor.cpp gives: deciding per-slot would let two slots of one
     // bandage each both qualify and leave zero.
@@ -326,8 +320,7 @@ int craft_scrap_slot(const Inventory& inv, const Equipped* eq) {
         const ItemSlot& s = inv.slots[i];
         if (!item_valid(s.item) || s.count == 0) continue;
         if (s.item == kItemRuble) continue;
-        if (eq && (i == eq->handL || i == eq->armor || i == eq->handR)) continue;
-        if (s.item == keepMelee || s.item == keepArmour || s.item == keepGun) continue;
+        if ((keep >> i) & 1ull) continue;   // держит тело — не лом
         const auto cat = static_cast<ItemCategory>(item_def(s.item).category);
         if (survival_category(cat) &&
             have[static_cast<std::size_t>(cat)] <= kKeepAlive) continue;

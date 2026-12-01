@@ -8,10 +8,10 @@
 
 #include "core/rng.h"           // hash_u32 — детерминированные акценты глифа
 #include "game/item_table.h"    // item_def/name/desc — карточка и глиф
-#include "game/equip.h"         // item_durability — полоска износа и кнопка починки
+#include "game/equip.h"         // Equipped — скобки решения руки в сетке
 #include "game/ranged_table.h"  // ranged_for_item — строка урона в карточке
 #include "game/serve.h"         // serve_item_verb — кнопка «Использовать» = вход в дверь утоления
-#include "game/weapon_table.h"  // melee_for_item — строка урона в карточке
+#include "game/weapon_table.h"  // melee_for_item, item_durability — урон и износ
 #include "world/types.h"        // kCellSize — reach в метрах для карточки
 
 namespace giga {

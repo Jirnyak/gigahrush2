@@ -18,7 +18,7 @@
 #include "game/noise.h"             // kNoiseSeverityMax
 #include "game/patrol.h"            // PatrolPlan, kPatrolSalt/LegMetres/RepickCooldown
 #include "game/perceive.h"          // Senses — воспринятые враги без сквозного видения
-#include "game/ranged_table.h"      // equipped_ranged — armed check in Perception
+#include "game/ranged_pick.h"       // equipped_ranged — armed check in Perception
 #include "game/rpg.h"               // RpgStats, capability — шов прогрессии
 #include "game/verb_table.h"        // kVerbStrike
 #include "game/zone_nav.h"    // ZoneNav — наряд ходит по зонам (§88/F.2)

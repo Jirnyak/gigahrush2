@@ -55,4 +55,15 @@ inline const MeleeDef* melee_for_item(ItemId id) {
     return i == 0 ? nullptr : &kMeleeTable[i];
 }
 
+// ИЗНОС — СКОРОСТЬ ЕСТЬ ДАННЫЕ, и резолвер у неё ОДИН: для melee-оружия —
+// колонка durability его строки в data/weapons_melee.csv (21 строка уже
+// авторская), для всего остального — колонка durability в data/items.csv.
+// 0 = вечный. Код и тесты обязаны звать резолвер, а не лезть в таблицы
+// напрямую — иначе два источника разойдутся. Состояние (байт `condition`
+// клетки) и списание ноской — у тела ([equip.h] `wear_equipped`).
+inline std::uint16_t item_durability(ItemId id) {
+    if (const MeleeDef* m = melee_for_item(id)) return m->durability;
+    return item_def(id).durability;
+}
+
 } // namespace giga::game

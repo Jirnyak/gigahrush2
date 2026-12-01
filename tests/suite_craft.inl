@@ -741,18 +741,18 @@ static void test_craft_all() {
 
         // Scrap picking: an empty bag offers nothing.
         Inventory bag{};
-        CHECK(craft_scrap_slot(bag) == -1);
+        CHECK(craft_scrap_slot(bag, held_slots_mask(bag)) == -1);
         // A bag holding only two bandages offers nothing either — the keep-alive
         // rule, same as the vendor's.
         bag.slots[0] = ItemSlot{bandage, 2};
-        CHECK(craft_scrap_slot(bag) == -1);
+        CHECK(craft_scrap_slot(bag, held_slots_mask(bag)) == -1);
         bag.slots[0] = ItemSlot{bandage, 3};
-        CHECK(craft_scrap_slot(bag) == 0);        // the spare is fair game
+        CHECK(craft_scrap_slot(bag, held_slots_mask(bag)) == 0);        // the spare is fair game
         // With junk in the bag it picks the cheapest, never the equipped weapon.
         bag.clear();
         bag.slots[0] = ItemSlot{knife, 1};        // equipped_melee resolves this
         bag.slots[1] = ItemSlot{chalk, 1};
-        const int scrap = craft_scrap_slot(bag);
+        const int scrap = craft_scrap_slot(bag, held_slots_mask(bag));
         CHECK(scrap >= 0);
         CHECK(scrap != 0);                        // not the weapon
         CHECK(bag.slots[scrap].item == chalk);
@@ -760,8 +760,9 @@ static void test_craft_all() {
         // ...but the pair above does NOT prove the keep-equipped rule, and saying
         // so is the point of this block. Measured off data/items.csv: the knife is
         // 15 rub and the chalk 6, so the cheapest-value rule ALONE already picks
-        // the chalk. Verified by mutation — deleting the `keepMelee/keepArmour/
-        // keepGun` line from craft_scrap_slot leaves every assertion above green.
+        // the chalk. Verified by mutation — deleting the keep guard (today the
+        // `keep` bit test in craft_scrap_slot, fed by held_slots_mask [combat.h])
+        // leaves every assertion above green.
         //
         // So isolate it: a bag holding ONLY the equipped weapon must offer nothing
         // to strip. Here the weapon is simultaneously the cheapest and the dearest
@@ -776,7 +777,7 @@ static void test_craft_all() {
         // kMeleeTable, equipped_melee would return kInvalidItem, the guard would
         // never fire, and a green -1 below would be meaningless.
         CHECK(equipped_melee(solo) == knife);
-        CHECK(craft_scrap_slot(solo) == -1);      // the weapon you are holding is not scrap
+        CHECK(craft_scrap_slot(solo, held_slots_mask(solo)) == -1);      // the weapon you are holding is not scrap
 
         // The other direction, where the value rule actively WANTS the weapon:
         // beside the knife put the cheapest tool that is DEARER than it, so the
@@ -800,7 +801,7 @@ static void test_craft_all() {
             duo.slots[1] = ItemSlot{dearTool, 1};
             CHECK(equipped_melee(duo) == knife);              // still the premise
             CHECK(item_def(knife).value < item_def(dearTool).value);
-            const int spare = craft_scrap_slot(duo);
+            const int spare = craft_scrap_slot(duo, held_slots_mask(duo));
             CHECK(spare == 1);                                // NOT the cheapest slot
             CHECK(duo.slots[spare].item == dearTool);
             std::fprintf(stderr,

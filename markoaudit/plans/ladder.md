@@ -138,7 +138,13 @@ NPC/мобы, фракции (макропоп — отдельный разго
    генератор `item_table` включает его. Кольцо порвано: из цикла вышли 8 модулей —
    `noise`, `item_table`, `loot_table`, `weapon_table`, `npc_pool`, `rpg`, `status`,
    `investigate`. PASS `modules=107 up=22 cycle=32`.
-8. `Equipped` в `ranged_table.h` — развести (−1 up).
+8. ~~`Equipped` в `ranged_table.h`~~ — СРЕЗАНО 2026-12-01 ВМЕСТЕ СО СТАНЦИЕЙ: объявления
+   `equipped_ranged`/`equipped_throwable` — в `ranged_pick.h` (L7, где и определены).
+   Перенос вскрыл бы третью строку станции (`craft → ranged_pick`): таблица прятала
+   чтение руки станцией. Поэтому тем же коммитом «тело зовёт станцию»:
+   `craft_scrap_slot(inv, keep)` берёт маску слотов тела `held_slots_mask` ([combat.h]),
+   резолвер износа `item_durability` — в `weapon_table.h` (T). Мутация «станция
+   игнорирует маску» — 3 красных. PASS `up=16 cycle=30` (`equip`, `ranged_table` вне цикла).
 9. `floor_standable`/`floor_cell` (гравифрейм размещения) — двери ниже сборщика: −2 up
    (`container`, `settle` → `floor_gen`).
 10. Хуки запаса — фактами в шину (`PropDetached` есть, факта «проп поставлен» нет): −2

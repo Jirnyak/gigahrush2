@@ -685,6 +685,13 @@ ItemId equipped_melee(const Inventory& inv, const Equipped* eq = nullptr);
 // kInvalidItem for none. Same `eq` strictness rule as equipped_melee.
 ItemId equipped_armour(const Inventory& inv, const Equipped* eq = nullptr);
 
+// ЧТО ТЕЛО ДЕРЖИТ — маска слотов сумки, которых станция не тронет: решённые
+// руки и броня (`eq`, если дан) и КАЖДЫЙ слот, где лежит тот же предмет, что
+// лучший удар, броня и ствол (`equipped_melee`/`armour`/`ranged`). Тело зовёт
+// станцию с этой маской (`craft_scrap_slot`, [craft.h]); станция руку не читает
+// (срез 8 лестницы S33, 2026-12-01: до того разбор знал ступень тел).
+std::uint64_t held_slots_mask(const Inventory& inv, const Equipped* eq = nullptr);
+
 // Copy the equipped armour's resistances onto `e`'s Armour component, adding or
 // removing it as needed. Call after anything that changes the inventory, so that
 // picking a vest up actually protects you.

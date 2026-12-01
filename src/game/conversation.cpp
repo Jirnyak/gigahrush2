@@ -6,11 +6,10 @@
 #include "core/rng.h"          // hash2 — детерминированный выбор живой реплики
 #include "game/dice.h"         // dice_stake_for — the game row prices itself
 #include "game/embody.h"       // NpcRef — the player's bag is a pool row too
-#include "game/equip.h"        // item_durability — проверка изношенной экипировки
 #include "game/faction.h"      // Faction — реплики и ориентировка по фракции
 #include "game/needs.h"        // Needs / item_feeds / item_hydrates / пороги
 #include "game/ranged_table.h" // ranged_for_item — проверка пустого ствола
-#include "game/weapon_table.h" // melee_for_item — проверка наличия оружия
+#include "game/weapon_table.h" // melee_for_item, item_durability — оружие и износ
 
 namespace giga::game {
 
