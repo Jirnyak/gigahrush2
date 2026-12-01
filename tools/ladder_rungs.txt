@@ -125,6 +125,7 @@ mob_table           T
 particle_table      T
 prop_form_table     T
 prop_table          T
+prop_verb           T    # глагол вещи: аргмакс строки пропа по глаголам деяния
 ranged_table        T
 vendor              T    # курс по номеру фракции
 verb_table          T

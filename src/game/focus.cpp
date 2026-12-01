@@ -2,7 +2,7 @@
 
 #include "ecs/components.h"    // Transform
 #include "game/prop_system.h"  // Interactable, PropMesh, PropOf
-#include "game/serve.h"        // serve_prop_verb — табличка навеса деяния
+#include "game/prop_verb.h"    // serve_prop_verb — табличка навеса деяния
 #include "world/los.h"         // sub_march — единственный субвоксельный луч
 #include "world/world.h"
 

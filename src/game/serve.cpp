@@ -399,20 +399,6 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
     return ServeRefusal::None;
 }
 
-VerbId serve_prop_verb(PropId prop) {
-    VerbId best = static_cast<VerbId>(kVerbCount);
-    if (!prop_valid(prop)) return best;
-    const auto& pv = kPropVerbs[static_cast<std::size_t>(prop)];
-    std::int16_t top = 0;
-    for (std::size_t v = 0; v < kVerbCount; ++v) {
-        if (kVerbAction[v] >= kActionCount) continue; // утолить деянием нельзя
-        if (pv[v] <= top) continue; // ничья — младшему глаголу
-        top = pv[v];
-        best = static_cast<VerbId>(v);
-    }
-    return best;
-}
-
 bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
                 LayerId layer, ServeTick& out) {
     Acting* act = ctx.reg.try_get<Acting>(e);

@@ -64,6 +64,7 @@
 #include "game/room_supply.h" // ОСНАЩЕНИЕ+ЗАПАС комнат из сущностей (S12.4)
 #include "game/place.h"    // выбор места суммой S13.2 и ход к нему
 #include "game/serve.h"    // деяние нужды на месте (S24) — замыкание цикла
+#include "game/prop_verb.h" // serve_prop_verb — глагол вещи под прицелом
 #include "game/guide.h"     // ОДИН проход ведения: единственный писатель Velocity
 #include "game/sight_probe.h"  // ПРИБОР ВОСПРИЯТИЯ: кто кого видит и сквозь что (--action zrenie)
 #include "game/steer_probe.h"  // ПРИБОР ВЕДЕНИЯ: кто написал скорость тела (--action vedenie)
