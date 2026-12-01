@@ -118,6 +118,14 @@ def main():
         for sid, name in names:
             fh.write("    \"%s\",  // %s\n" % (name, sid))
         fh.write("}};\n\n")
+        # Ids строк — ASCII, их печатает лог и ищет `status_by_token`. Имени
+        # статуса в коде нет (у `StatusId` нет значений): строку выбирает
+        # таблица — колонка моба `hit_status` или токен теста (владелец
+        # 2026-12-01: «контент не называется в коде»).
+        fh.write("const std::array<const char*, kStatusCount> kStatusIds = {{\n")
+        for sid, _name in names:
+            fh.write("    \"%s\",\n" % sid)
+        fh.write("}};\n\n")
         fh.write(FOOTER)
 
     sys.stderr.write("gen_status_table: wrote %d status rows to %s\n"

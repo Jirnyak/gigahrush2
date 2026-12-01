@@ -38,14 +38,13 @@ inline constexpr std::size_t kStatusCount = 6;
 // Row order is data/status.csv row order, and it is load-bearing: a StatusId is an
 // index into the generated table, so INSERTING or REORDERING a row redefines every
 // stored id. Same hazard [save.h] documents for ItemId, same rule — append only.
-enum class StatusId : std::uint8_t {
-    ZhelemishSkin = 0,
-    PaupsinaWeb,
-    SporeHaze,
-    GovnyakRelief,
-    GovnyakCough,
-    GovnyakDebt,
-};
+//
+// ЗНАЧЕНИЙ У ПЕРЕЧНЯ НЕТ — и это закон (владелец 2026-12-01: «контент не
+// называется в коде»). StatusId — только тип индекса строки data/status.csv:
+// статус выбирает ТАБЛИЦА (колонка моба `hit_status`, генератор резолвит по
+// имени строки), тест ищет строку по её id (`status_by_token`). Назвать статус в
+// коде теперь не даёт компилятор, а не только стена source_rules.
+enum class StatusId : std::uint8_t {};
 
 // POD, 24 bytes. Fixed-point throughout; see the header note for the x1000 scale.
 struct StatusDef {
@@ -79,6 +78,8 @@ static_assert(std::is_trivially_copyable_v<StatusDef>);
 // Generated from data/status.csv by tools/gen_status_table.py.
 extern const std::array<StatusDef, kStatusCount> kStatusTable;
 extern const std::array<const char*, kStatusCount> kStatusNames;
+// ASCII id строки (столбец `id` CSV) — для лога и поиска строки по имени.
+extern const std::array<const char*, kStatusCount> kStatusIds;
 
 inline bool status_valid(StatusId id) {
     return static_cast<std::size_t>(id) < kStatusCount;
@@ -91,6 +92,15 @@ inline const StatusDef& status_def(StatusId id) {
 inline const char* status_name(StatusId id) {
     return status_valid(id) ? kStatusNames[static_cast<std::size_t>(id)] : "";
 }
+
+inline const char* status_token(StatusId id) {
+    return status_valid(id) ? kStatusIds[static_cast<std::size_t>(id)] : "";
+}
+
+// Строка по её id в CSV; неизвестный id — `StatusId(kStatusCount)` (невалидный,
+// `status_valid` = false). Для тестов и инструментов: игровой код статус не
+// называет, его выбирает колонка таблицы.
+StatusId status_by_token(const char* token);
 
 // ---------------------------------------------------------------------------
 // Live state
@@ -126,6 +136,8 @@ void status_apply(StatusSet& set, StatusId id, bool useAlt);
 std::uint32_t status_step(StatusSet& set, std::uint32_t dtMs);
 
 bool status_active(const StatusSet& set, StatusId id);
+// Хоть один статус держится — для лога и HUD, перебором строк, а не по именам.
+bool status_any_active(const StatusSet& set);
 
 // ---------------------------------------------------------------------------
 // Queries — the whole reason the effects are data

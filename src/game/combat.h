@@ -408,6 +408,13 @@ struct Projectile {
     // shotgun there deals Kinetic too. The channel that is genuinely authored is Psi,
     // on the 18 rows of the reference's data/psi.ts.
     std::uint8_t channel = static_cast<std::uint8_t>(DamageChannel::Kinetic);
+    // СТАТУС, который снаряд кладёт на тело при попадании, — номер строки
+    // data/status.csv из колонки стрелка `hit_status` ([mob_table.h]
+    // `kMobHitStatus`), 0xFF (= `kNoHitStatus`, равенство сторожит static_assert в
+    // combat.cpp) — без статуса. Везётся на снаряде по той же причине, что `proj`
+    // и `channel`: стрелок к попаданию может быть мёртв. Так паутину кладёт строка
+    // моба, а не имя в коде (владелец 2026-12-01).
+    std::uint8_t hitStatus = 0xFF;
     // Поля blastDm здесь больше НЕТ (2026-08-22): граната перестала быть
     // снарядом. Метательный заряд — RagdollRoll-проп рагдолл-ядра со
     // взведённым фитилём (Charge + ChargeArmed ниже), его отскок решает

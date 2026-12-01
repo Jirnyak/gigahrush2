@@ -209,6 +209,15 @@ extern const std::array<MobDef, kMobKindCount> kMobTable;
 // stays pointer-free and trivially serializable.
 extern const std::array<const char*, kMobKindCount> kMobNames;
 
+// СТАТУС УДАРА МОБА — колонка `hit_status` data/mobs.csv, номер строки
+// data/status.csv (генератор резолвит по ИМЕНИ строки). Холодный столбец рядом с
+// таблицей, а не поле `MobDef`: строке 40 байт без запаса, а читатель один — снаряд
+// при рождении и касание моба. `kNoHitStatus` — удар без статуса. Так моб
+// выбирает статус ДАННЫМИ, и код не называет ни паутину, ни мглу (владелец
+// 2026-12-01: «контент не называется в коде»).
+inline constexpr std::uint8_t kNoHitStatus = 0xFF;
+extern const std::array<std::uint8_t, kMobKindCount> kMobHitStatus;
+
 inline const MobDef& mob_def(MobKind k) {
     return kMobTable[static_cast<std::size_t>(k)];
 }

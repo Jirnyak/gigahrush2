@@ -1067,6 +1067,18 @@ void sync_armour(Registry& reg, const NpcPool& pool, Entity e) {
 // well under a second, so a flat shot is short whatever its muzzle speed. Distance
 // has to be bought with arc. The vertical rate below is the one that lands the shot
 // at the target's height after dist/speed seconds.
+static_assert(kNoHitStatus == 0xFF,
+              "Projectile::hitStatus по умолчанию 0xFF — это kNoHitStatus");
+
+// Статус, который кладёт снаряд стрелка: строка моба (`kMobHitStatus`), у тела
+// без строки моба — ничего.
+static std::uint8_t shooter_hit_status(const Registry& reg, Entity source) {
+    if (source == entt::null || !reg.valid(source)) return kNoHitStatus;
+    if (const MobRef* m = reg.try_get<MobRef>(source))
+        return m->kind < kMobKindCount ? kMobHitStatus[m->kind] : kNoHitStatus;
+    return kNoHitStatus;
+}
+
 void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
                       const vec3& to, std::int16_t dmg,
                       std::uint16_t projSpeedCmps, Entity source,
@@ -1170,6 +1182,7 @@ void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
     // records whose shot it is beyond `source`, which is attribution only.
     reg.emplace<Projectile>(
         e, Projectile{source, dmg, kProjTtlMs, 100, projType});
+    reg.get<Projectile>(e).hitStatus = shooter_hit_status(reg, source);
 }
 
 void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
@@ -1213,6 +1226,7 @@ void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
     reg.emplace<Projectile>(
         e, Projectile{source, dmg, kProjTtlMs, gravityPct,
                       static_cast<std::uint8_t>(ProjType::Bullet), channel});
+    reg.get<Projectile>(e).hitStatus = shooter_hit_status(reg, source);
 }
 
 Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
@@ -1727,6 +1741,8 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         // where apply_damage runs, and the Projectile entity is destroyed at the end
         // of the resolution loop, so the channel has to be read off it in phase 1.
         std::uint8_t channel = static_cast<std::uint8_t>(DamageChannel::Kinetic);
+        // Статус строки стрелка (`Projectile::hitStatus`), тем же переносом в фазу 2.
+        std::uint8_t hitStatus = kNoHitStatus;
         // Wall impact: solid geometry stopped the shot. impactPos is the contact
         // point (projectile position at the stop). onWall is mutually exclusive
         // with onVictim/other — a body hit never also carves the wall behind it.
@@ -1892,6 +1908,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             float dummyD2 = 0.0f;
             if (body_hit_test(victimPos, hitPos, dummyD2)) {
                 Hit h{e, p.dmg, p.source, true, entt::null, p.proj, p.channel};
+                h.hitStatus = p.hitStatus;
                 h.impactPos = hitPos;
                 resolved.push_back(h);
                 continue;
@@ -1956,6 +1973,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                     }
                 }
                 Hit h{e, p.dmg, p.source, false, best, p.proj, p.channel};
+                h.hitStatus = p.hitStatus;
                 h.impactPos = bestImpactPos;
                 resolved.push_back(h);
                 continue;
@@ -2080,14 +2098,17 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         bool propBroken = false;  // попала в сосуд/хрупкий проп — не тело, крови нет
         const bool web = static_cast<ProjType>(h.projType) == ProjType::Web;
         const Entity body = h.onVictim ? victim : h.other;
-        if (web && body != entt::null && reg.valid(body)) {
+        if (web && body != entt::null && reg.valid(body))
             landed = apply_slow(reg, body, kWebSlowScale, kWebSlowMs);
-            // Content layer: Slowed is the velocity CAP; PaupsinaWeb is the
-            // authored row (root window + move 540/220). Both coexist.
-            if (landed && playerStatus && body == playerEntity) {
-                status_apply(*playerStatus, StatusId::PaupsinaWeb,
-                             /*useAlt=*/false);
-            }
+        // СТАТУС УДАРА — строка стрелка (колонка `hit_status`), не имя в коде:
+        // паутина паучихи — её строка `web` (корень + ход 540/220) поверх
+        // скоростного потолка `Slowed`. Статусы живут пока только у носителя
+        // камеры (РАСХОЖДЕНИЕ S29.4).
+        if (h.hitStatus != kNoHitStatus && playerStatus && body == playerEntity &&
+            body != entt::null) {
+            status_apply(*playerStatus, static_cast<StatusId>(h.hitStatus),
+                         /*useAlt=*/false);
+            landed = true;
         }
 
         // `h.channel` and not `DamageChannel::Kinetic`: this is the line that makes

@@ -1,5 +1,7 @@
 #include "game/status.h"
 
+#include <cstring>  // strcmp — status_by_token
+
 namespace giga::game {
 namespace {
 
@@ -72,6 +74,19 @@ std::uint32_t status_step(StatusSet& set, std::uint32_t dtMs) {
         }
     }
     return expired;
+}
+
+StatusId status_by_token(const char* token) {
+    if (token != nullptr)
+        for (std::size_t i = 0; i < kStatusCount; ++i)
+            if (std::strcmp(kStatusIds[i], token) == 0) return static_cast<StatusId>(i);
+    return static_cast<StatusId>(kStatusCount);
+}
+
+bool status_any_active(const StatusSet& set) {
+    for (std::size_t i = 0; i < kStatusCount; ++i)
+        if (set.remainMs[i] != 0) return true;
+    return false;
 }
 
 bool status_active(const StatusSet& set, StatusId id) {

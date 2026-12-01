@@ -6189,6 +6189,7 @@ int main() {
     test_playercmd_all();
     test_gamepad_all();
 
+    test_status_tokens();
     test_status_all();
     test_rpg_all();
     test_floorcatalog_all();

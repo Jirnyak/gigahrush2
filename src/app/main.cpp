@@ -7018,35 +7018,29 @@ int main(int argc, char** argv) {
                     }
                     // Periodic proof trail while anything is up.
                     if (lastStatusLogTick != simTick && (simTick % 60u) == 0u) {
-                        const bool any =
-                            game::status_active(playerStatus,
-                                                game::StatusId::ZhelemishSkin) ||
-                            game::status_active(playerStatus,
-                                                game::StatusId::PaupsinaWeb) ||
-                            game::status_active(playerStatus,
-                                                game::StatusId::SporeHaze) ||
-                            game::status_active(playerStatus,
-                                                game::StatusId::GovnyakRelief) ||
-                            game::status_active(playerStatus,
-                                                game::StatusId::GovnyakCough) ||
-                            game::status_active(playerStatus,
-                                                game::StatusId::GovnyakDebt);
-                        if (any) {
+                        // Перебором строк, а не по именам: статус — строка
+                        // data/status.csv, код его не называет.
+                        if (game::status_any_active(playerStatus)) {
                             lastStatusLogTick = simTick;
+                            char held[256];
+                            int at = 0;
+                            held[0] = '\0';
+                            for (std::size_t si = 0; si < game::kStatusCount; ++si) {
+                                if (playerStatus.remainMs[si] == 0) continue;
+                                at += std::snprintf(
+                                    held + at, sizeof(held) - static_cast<std::size_t>(at),
+                                    " %s=%u", game::kStatusIds[si],
+                                    playerStatus.remainMs[si]);
+                                if (at >= static_cast<int>(sizeof(held)) - 1) break;
+                            }
                             std::fprintf(
                                 stderr,
                                 "[status] tick move_e3=%u aim_e3=%u melee_e3=%u "
-                                "rooted=%d zh=%u web=%u spore=%u\n",
+                                "rooted=%d |%s\n",
                                 game::status_move_mult_e3(playerStatus),
                                 game::status_aim_mult_e3(playerStatus),
                                 game::status_melee_mult_e3(playerStatus),
-                                game::status_is_rooted(playerStatus) ? 1 : 0,
-                                playerStatus.remainMs[static_cast<std::size_t>(
-                                    game::StatusId::ZhelemishSkin)],
-                                playerStatus.remainMs[static_cast<std::size_t>(
-                                    game::StatusId::PaupsinaWeb)],
-                                playerStatus.remainMs[static_cast<std::size_t>(
-                                    game::StatusId::SporeHaze)]);
+                                game::status_is_rooted(playerStatus) ? 1 : 0, held);
                         }
                     }
                 }
@@ -7405,25 +7399,20 @@ int main(int argc, char** argv) {
                     } else if (!shotActionConsumed && shotAction == "status" &&
 
                                shotFramesSeen >= 30) {
-                        // STATUS proof: land two authored rows so move_e3 drops
-                        // below 1000 and rooted becomes true for Paupsina's
-                        // leading window. Real status_apply path, not a mock.
-                        game::status_apply(playerStatus,
-                                           game::StatusId::ZhelemishSkin,
-                                           /*useAlt=*/false);
-                        game::status_apply(playerStatus,
-                                           game::StatusId::PaupsinaWeb,
-                                           /*useAlt=*/false);
+                        // STATUS proof: каждая строка data/status.csv кладётся
+                        // настоящим status_apply — move_e3 падает ниже 1000, а
+                        // строка с корневым окном даёт rooted. Перебором строк:
+                        // код статусы не называет (владелец 2026-12-01).
+                        for (std::size_t si = 0; si < game::kStatusCount; ++si)
+                            game::status_apply(playerStatus,
+                                               static_cast<game::StatusId>(si),
+                                               /*useAlt=*/false);
                         std::fprintf(
                             stderr,
-                            "[status] APPLY zh+web move_e3=%u rooted=%d "
-                            "zh_ms=%u web_ms=%u\n",
+                            "[status] APPLY all %zu move_e3=%u rooted=%d\n",
+                            game::kStatusCount,
                             game::status_move_mult_e3(playerStatus),
-                            game::status_is_rooted(playerStatus) ? 1 : 0,
-                            playerStatus.remainMs[static_cast<std::size_t>(
-                                game::StatusId::ZhelemishSkin)],
-                            playerStatus.remainMs[static_cast<std::size_t>(
-                                game::StatusId::PaupsinaWeb)]);
+                            game::status_is_rooted(playerStatus) ? 1 : 0);
                         shotActionConsumed = true;
                     } else if (!shotActionConsumed && shotAction == "nuzhdy" &&
                                shotFramesSeen >= 450) {
@@ -8163,31 +8152,24 @@ int main(int argc, char** argv) {
                                 if (wrap_dist2(tr.pos, ppos, kWorldExtent) <
                                     2.15f * 2.15f) {
                                     game::apply_damage(reg, pool, player, 4, game::DamageChannel::Fire, me_, &activeGrid);
-                                    // Content layer: SporeHaze. Gate = ip4_gasmask
-                                    // present in inventory (alt column shortens).
-                                    bool hasGasmask = false;
-                                    if (const auto* nr =
-                                            reg.try_get<game::NpcRef>(player)) {
-                                        if (pool.valid(nr->id)) {
-                                            const game::Inventory& inv =
-                                                pool.inventory(nr->id);
+                                    // Статус касания — строка моба (`hit_status`),
+                                    // не имя в коде. Предмет-ворота строки статуса
+                                    // (противогаз у мглы) выбирает ALT-колонку.
+                                    const std::uint8_t hs = game::kMobHitStatus[mr.kind];
+                                    if (hs != game::kNoHitStatus) {
+                                        const auto st = static_cast<game::StatusId>(hs);
+                                        bool gated = false;
+                                        if (const auto* nr =
+                                                reg.try_get<game::NpcRef>(player)) {
                                             const game::ItemId gate =
-                                                game::status_def(
-                                                    game::StatusId::SporeHaze)
-                                                    .gateItem;
-                                            if (gate != 0) {
-                                                for (const auto& sl : inv.slots) {
-                                                    if (sl.item == gate) {
-                                                        hasGasmask = true;
-                                                        break;
-                                                    }
-                                                }
-                                            }
+                                                game::status_def(st).gateItem;
+                                            if (gate != 0 && pool.valid(nr->id))
+                                                for (const auto& sl :
+                                                     pool.inventory(nr->id).slots)
+                                                    if (sl.item == gate) { gated = true; break; }
                                         }
+                                        game::status_apply(playerStatus, st, gated);
                                     }
-                                    game::status_apply(playerStatus,
-                                                       game::StatusId::SporeHaze,
-                                                       hasGasmask);
                                 }
                             }
                         }
@@ -10176,10 +10158,7 @@ int main(int argc, char** argv) {
             {
                 const std::uint16_t mv = game::status_move_mult_e3(playerStatus);
                 const bool rooted = game::status_is_rooted(playerStatus);
-                if (mv != 1000 || rooted ||
-                    game::status_active(playerStatus, game::StatusId::SporeHaze) ||
-                    game::status_active(playerStatus, game::StatusId::ZhelemishSkin) ||
-                    game::status_active(playerStatus, game::StatusId::PaupsinaWeb)) {
+                if (mv != 1000 || rooted || game::status_any_active(playerStatus)) {
                     ImGui::Text("status move_e3=%u aim_e3=%u rooted=%d",
                                 mv, game::status_aim_mult_e3(playerStatus),
                                 rooted ? 1 : 0);

@@ -27,6 +27,27 @@
 
 namespace giga::game {
 
+// Строка статуса по её id в CSV: у `StatusId` нет значений (владелец 2026-12-01 —
+// «контент не называется в коде»), и тест, которому конкретная строка законна,
+// ищет её по имени. Неизвестный id — невалидный индекс, судит test_status_tokens.
+static StatusId st(const char* token) { return status_by_token(token); }
+
+// Ids строк и поиск по ним: каждая строка находится своим id, чужой id — нет,
+// а паутина — строка `web`, которую кладёт колонка `hit_status` паучихи.
+static void test_status_tokens() {
+    for (std::size_t i = 0; i < kStatusCount; ++i)
+        CHECK(status_by_token(kStatusIds[i]) == static_cast<StatusId>(i));
+    CHECK(!status_valid(status_by_token("paupsina_web")));  // имя моба ушло из id
+    CHECK(!status_valid(status_by_token(nullptr)));
+    CHECK(status_def(st("web")).rootMs > 0);
+    // Статус удара — колонка строки моба, резолв по имени строки статуса.
+    CHECK(kMobHitStatus[static_cast<std::size_t>(MobKind::Paupsina)] ==
+          static_cast<std::uint8_t>(st("web")));
+    CHECK(kMobHitStatus[static_cast<std::size_t>(MobKind::SporeCarpet)] ==
+          static_cast<std::uint8_t>(st("spore_haze")));
+    CHECK(kMobHitStatus[static_cast<std::size_t>(MobKind::Sborka)] == kNoHitStatus);
+}
+
 static void test_status_all() {
     { // ---- 1. every authored row resolves and is internally consistent ----
         static_assert(kStatusCount == 6);
@@ -57,13 +78,13 @@ static void test_status_all() {
     { // ---- 2. the reference's authored numbers, verbatim ----
         // status.ts:39-42 and govnyak.ts:30-32. These are the numbers the port exists
         // to carry; if one moves, the port stopped matching the reference.
-        const StatusDef& web = status_def(StatusId::PaupsinaWeb);
+        const StatusDef& web = status_def(st("web"));
         CHECK(web.durationMs == 4200);      // PAUPSINA_WEB_DURATION_SEC  4.2
         CHECK(web.rootMs == 650);           // PAUPSINA_WEB_ROOT_SEC      0.65
         CHECK(web.moveMultE3 == 540);       // PAUPSINA_WEB_MOVE_MULT     0.54
         CHECK(web.altMoveMultE3 == 220);    // PAUPSINA_WEB_ROOT_MULT     0.22
 
-        const StatusDef& haze = status_def(StatusId::SporeHaze);
+        const StatusDef& haze = status_def(st("spore_haze"));
         CHECK(haze.durationMs == 4800);     // SPORE_HAZE_DURATION_SEC            4.8
         CHECK(haze.altDurationMs == 2200);  // SPORE_HAZE_PROTECTED_DURATION_SEC  2.2
         CHECK(haze.aimMultE3 == 1650);      // SPORE_HAZE_AIM_SPREAD_MULT         1.65
@@ -74,7 +95,7 @@ static void test_status_all() {
         CHECK(haze.gateItem != 0);
         CHECK(item_valid(haze.gateItem));
 
-        const StatusDef& zh = status_def(StatusId::ZhelemishSkin);
+        const StatusDef& zh = status_def(st("zhelemish_skin"));
         CHECK(zh.durationMs == 180000);     // RAW_DURATION      180 s
         CHECK(zh.altDurationMs == 150000);  // TREATED_DURATION  150 s
         CHECK(zh.moveMultE3 == 820);        // MOVE_MULT         0.82
@@ -84,62 +105,62 @@ static void test_status_all() {
 
         // govnyak.ts:30-32 — the three the reference keeps in a different file, which
         // is why they read as missing from status.ts.
-        CHECK(status_def(StatusId::GovnyakRelief).durationMs == 70000);
-        CHECK(status_def(StatusId::GovnyakCough).durationMs == 210000);
-        CHECK(status_def(StatusId::GovnyakDebt).durationMs == 480000);
+        CHECK(status_def(st("govnyak_relief")).durationMs == 70000);
+        CHECK(status_def(st("govnyak_cough")).durationMs == 210000);
+        CHECK(status_def(st("govnyak_debt")).durationMs == 480000);
     }
 
     { // ---- 3. landing, expiry, and the refresh rule ----
         StatusSet s{};
-        CHECK(!status_active(s, StatusId::SporeHaze));
+        CHECK(!status_active(s, st("spore_haze")));
         CHECK(status_move_mult_e3(s) == 1000);   // a clean set changes nothing
         CHECK(status_aim_mult_e3(s) == 1000);
         CHECK(status_melee_mult_e3(s) == 1000);  // STATMELEE identity
         CHECK(status_heal_mult_e3(s) == 1000);
         CHECK(!status_is_rooted(s));
 
-        status_apply(s, StatusId::SporeHaze, false);
-        CHECK(status_active(s, StatusId::SporeHaze));
+        status_apply(s, st("spore_haze"), false);
+        CHECK(status_active(s, st("spore_haze")));
         CHECK(status_aim_mult_e3(s) == 1650);
 
         // The ALT column is latched at LANDING. Re-applying with the gasmask on must
         // not SHORTEN a haze already running — the longer remaining time wins.
-        status_apply(s, StatusId::SporeHaze, true);
+        status_apply(s, st("spore_haze"), true);
         CHECK(status_aim_mult_e3(s) == 1650);    // still the bare-faced value
 
         // ... and stepping past the end clears it.
         const std::uint32_t gone = status_step(s, 4800);
         CHECK(gone == 1);
-        CHECK(!status_active(s, StatusId::SporeHaze));
+        CHECK(!status_active(s, st("spore_haze")));
         CHECK(status_aim_mult_e3(s) == 1000);
 
         // A fresh haze WITH the mask on takes the short duration and the mild spread.
         StatusSet m{};
-        status_apply(m, StatusId::SporeHaze, true);
+        status_apply(m, st("spore_haze"), true);
         CHECK(status_aim_mult_e3(m) == 1180);
         CHECK(status_step(m, 2200) == 1);        // 2.2 s, not 4.8
-        CHECK(!status_active(m, StatusId::SporeHaze));
+        CHECK(!status_active(m, st("spore_haze")));
     }
 
     { // ---- 4. THE ROOT IS A LEADING WINDOW (trap 2) ----
         StatusSet s{};
-        status_apply(s, StatusId::PaupsinaWeb, false);
+        status_apply(s, st("web"), false);
         CHECK(status_is_rooted(s));                 // rooted the instant it lands
         CHECK(status_move_mult_e3(s) == 220);       // and it is the ROOT multiplier
 
         status_step(s, 700);                        // past the 650 ms root
-        CHECK(status_active(s, StatusId::PaupsinaWeb));  // still webbed...
+        CHECK(status_active(s, st("web")));  // still webbed...
         CHECK(!status_is_rooted(s));                     // ...but free to move
         CHECK(status_move_mult_e3(s) == 540);        // now the walking multiplier
     }
 
     { // ---- 5. COMPOSITION IS MULTIPLICATIVE (trap 1) ----
         StatusSet s{};
-        status_apply(s, StatusId::ZhelemishSkin, false);
-        status_apply(s, StatusId::PaupsinaWeb, false);
+        status_apply(s, st("zhelemish_skin"), false);
+        status_apply(s, st("web"), false);
         // Both are held at once.
-        CHECK(status_active(s, StatusId::ZhelemishSkin));
-        CHECK(status_active(s, StatusId::PaupsinaWeb));
+        CHECK(status_active(s, st("zhelemish_skin")));
+        CHECK(status_active(s, st("web")));
 
         // 0.82 zhelemish x 0.22 paupsina-root = 0.1804 -> 180 with round-to-nearest.
         // An implementation that OVERWROTE instead of composing would print 220 here,
@@ -155,36 +176,36 @@ static void test_status_all() {
         CHECK(status_heal_mult_e3(s) == 550);
 
         status_step(s, 4200);  // web expires entirely; zhelemish is a 180 s effect
-        CHECK(!status_active(s, StatusId::PaupsinaWeb));
-        CHECK(status_active(s, StatusId::ZhelemishSkin));
+        CHECK(!status_active(s, st("web")));
+        CHECK(status_active(s, st("zhelemish_skin")));
         CHECK(status_move_mult_e3(s) == 820);
     }
 
     { // ---- 6. a drain is a RATE, so drains ADD ----
         StatusSet s{};
         CHECK(status_water_drain_e3(s) == 0);
-        status_apply(s, StatusId::ZhelemishSkin, false);
+        status_apply(s, st("zhelemish_skin"), false);
         CHECK(status_water_drain_e3(s) == 45);
         // Only zhelemish carries a drain today, so the sum is still 45 with others up.
-        status_apply(s, StatusId::PaupsinaWeb, false);
+        status_apply(s, st("web"), false);
         CHECK(status_water_drain_e3(s) == 45);
     }
 
     { // ---- 7. stacking, and the cap ----
         StatusSet s{};
         // The govnyak three accumulate intensity; the other three do not.
-        CHECK(status_def(StatusId::GovnyakCough).stacks == 1);
-        CHECK(status_def(StatusId::PaupsinaWeb).stacks == 0);
+        CHECK(status_def(st("govnyak_cough")).stacks == 1);
+        CHECK(status_def(st("web")).stacks == 0);
 
-        for (int i = 0; i < 10; ++i) status_apply(s, StatusId::GovnyakCough, false);
+        for (int i = 0; i < 10; ++i) status_apply(s, st("govnyak_cough"), false);
         // Capped, not unbounded — ten doses do not give ten times the cough.
-        CHECK(s.intensityE3[static_cast<std::size_t>(StatusId::GovnyakCough)] ==
+        CHECK(s.intensityE3[static_cast<std::size_t>(st("govnyak_cough"))] ==
               kStatusIntensityCapE3);
 
         // A non-stacking status stays at unity however often it lands.
-        status_apply(s, StatusId::PaupsinaWeb, false);
-        status_apply(s, StatusId::PaupsinaWeb, false);
-        CHECK(s.intensityE3[static_cast<std::size_t>(StatusId::PaupsinaWeb)] == 1000);
+        status_apply(s, st("web"), false);
+        status_apply(s, st("web"), false);
+        CHECK(s.intensityE3[static_cast<std::size_t>(st("web"))] == 1000);
     }
 
     { // ---- 8. an out-of-range id is refused rather than trusted ----

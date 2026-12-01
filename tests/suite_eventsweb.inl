@@ -213,17 +213,25 @@ static void test_eventsweb_all() {
             // teaches the player the wrong thing about what just hit them.
             const Renderable& rr = reg.get<const Renderable>(shot);
             CHECK(!(rr.color.x == 1.00f && rr.color.y == 0.95f));
+            // Снаряд несёт статус строки стрелка (`hit_status` паучихи), а не имя
+            // в коде (владелец 2026-12-01).
+            CHECK(p.hitStatus == kMobHitStatus[static_cast<std::size_t>(MobKind::Paupsina)]);
+            CHECK(p.hitStatus != kNoHitStatus);
         }
 
         // Fly it into the player. HP must NOT move (dmg 0) and the slow must land.
         const std::int16_t hp0 = pool.hp(pid);
+        StatusSet ps{};
         bool webbed = false;
         for (int i = 0; i < 400 && !webbed; ++i) {
             projectile_step(reg, pool, bus, stack, layer, kSimDt,
-                            600u + static_cast<std::uint64_t>(i));
+                            600u + static_cast<std::uint64_t>(i), &ps, player);
             webbed = slow_scale(reg, player) < 1.0f;
         }
         CHECK(webbed);
+        // ...и статус строки (`web`: корневое окно) лёг на носителя камеры.
+        CHECK(status_any_active(ps));
+        CHECK(status_is_rooted(ps));
         CHECK(pool.hp(pid) == hp0);           // a web does not chew health
         CHECK(std::fabs(slow_scale(reg, player) - kWebSlowScale) < 0.001f);
         CHECK(reg.get<const Slowed>(player).ttlMs == kWebSlowMs);

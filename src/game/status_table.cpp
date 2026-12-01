@@ -7,7 +7,7 @@ namespace giga::game {
 const std::array<StatusDef, kStatusCount> kStatusTable = {{
     // [0] zhelemish_skin
     StatusDef{ 180000, 150000, 820, 820, 1000, 1000, 0, 700, 550, 45, 0, 0 },
-    // [1] paupsina_web
+    // [1] web
     StatusDef{ 4200, 4200, 540, 220, 1000, 1000, 650, 1000, 1000, 0, 0, 0 },
     // [2] spore_haze
     StatusDef{ 4800, 2200, 1000, 1000, 1650, 1180, 0, 1000, 1000, 0, 196, 0 },
@@ -24,11 +24,20 @@ const std::array<StatusDef, kStatusCount> kStatusTable = {{
 // and count 0xD0/0xD1 lead bytes instead.
 const std::array<const char*, kStatusCount> kStatusNames = {{
     "Кожа желемиша",  // zhelemish_skin
-    "Паутина паупсины",  // paupsina_web
+    "Паутина",  // web
     "Споровая мгла",  // spore_haze
     "Облегчение",  // govnyak_relief
     "Кашель",  // govnyak_cough
     "Долг говняка",  // govnyak_debt
+}};
+
+const std::array<const char*, kStatusCount> kStatusIds = {{
+    "zhelemish_skin",
+    "web",
+    "spore_haze",
+    "govnyak_relief",
+    "govnyak_cough",
+    "govnyak_debt",
 }};
 
 } // namespace giga::game
