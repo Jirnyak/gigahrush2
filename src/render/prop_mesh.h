@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "core/math.h"
+#include "ecs/mesh_catalog.h"
 
 namespace giga::gpu {
 
@@ -21,10 +22,13 @@ struct VulkanDevice;
 
 // ──────────────────────────── vertex / instance ──────────────────────────────
 
-// Per-vertex data matching the prop.vert attribute layout.
+// Per-vertex data matching the prop.vert attribute layout. UV (И5): parts of
+// models carry their atlas coordinates (glTF TEXCOORD_0, row 0 = top of the
+// PNG, no flip); the procedural shapes have none and write zero.
 struct PropVertex {
     vec3 pos;
     vec3 normal;
+    vec2 uv{0.0f, 0.0f};
 };
 
 // Per-instance data, uploaded via a per-instance vertex binding.
@@ -64,6 +68,11 @@ struct PropMesh {
     VkDeviceMemory vertexMem    = VK_NULL_HANDLE;
     VkDeviceMemory indexMem     = VK_NULL_HANDLE;
     uint32_t       indexCount   = 0;
+    // Bounds of the mesh in its UNIT space (И5): procedural shapes span
+    // exactly +-0.5; a model part may stick out of its segment box (the toe of
+    // a leg, a skirt below the pelvis), and the culler must see that.
+    vec3           lo{-0.5f, -0.5f, -0.5f};
+    vec3           hi{0.5f, 0.5f, 0.5f};
 
     bool valid() const { return vertexBuffer != VK_NULL_HANDLE; }
     void destroy(VkDevice dev);
@@ -92,8 +101,23 @@ enum class PropShape : uint8_t {
 
 constexpr int kPropShapeCount = static_cast<int>(PropShape::kCount);
 
-// Build a procedural mesh for `shape`, allocate device-local buffers, and fill
-// `out`. Returns false if any Vulkan allocation fails.
-bool build_prop_mesh(PropShape shape, const VulkanDevice& dev, PropMesh& out);
+// The procedural shapes ARE the first numbers of the mesh catalog
+// ([ecs/mesh_catalog.h], generated): tables and modules store the ordinal,
+// the core fields store the catalog number, and they must be one number.
+static_assert(kPropShapeCount == kMeshProceduralCount &&
+                  static_cast<int>(PropShape::Box) == kMeshBox &&
+                  static_cast<int>(PropShape::CylinderX) == kMeshCylinderX &&
+                  static_cast<int>(PropShape::CylinderY) == kMeshCylinderY &&
+                  static_cast<int>(PropShape::CylinderZ) == kMeshCylinderZ &&
+                  static_cast<int>(PropShape::Sphere) == kMeshSphere,
+              "PropShape разошёлся с началом каталога мешей — правь PROCEDURAL "
+              "в tools/gen_mesh_pack.py вместе с перечислением");
+
+// Build catalog mesh `mesh` (a number of ecs/mesh_catalog.h): a procedural
+// shape for the first kMeshProceduralCount numbers, a model part of the pack
+// ([render/mesh_pack.h]) past them. Allocates device-local buffers and fills
+// `out`; false if the number is out of the catalog or a Vulkan allocation
+// fails.
+bool build_catalog_mesh(std::uint16_t mesh, const VulkanDevice& dev, PropMesh& out);
 
 } // namespace giga::gpu

@@ -22,8 +22,8 @@ struct PropPassInspector {
     VulkanDevice* dev_;
     VkPipelineLayout layout_;
     VkPipeline pipeline_;
-    std::array<PropMesh, kPropShapeCount> meshes_;
-    std::array<std::vector<PropInstance>, kPropShapeCount> cpuInst_;
+    std::array<PropMesh, kMeshCount> meshes_;
+    std::array<std::vector<PropInstance>, kMeshCount> cpuInst_;
     uint32_t totalInst_;
     uint32_t overflowDropped_;
 };
@@ -78,7 +78,7 @@ static void test_prop_shape_enum_coverage() {
 static void test_prop_instance_layout() {
     // Four std430 vec4s, mirrored member for member by cull.comp.
     static_assert(sizeof(PropInstance) == 64, "PropInstance size mismatch");
-    static_assert(sizeof(PropVertex) == 24, "PropVertex size mismatch");
+    static_assert(sizeof(PropVertex) == 32, "PropVertex size mismatch (pos, normal, uv)");
 
     static_assert(offsetof(PropInstance, origin) == 0, "origin offset error");
     static_assert(offsetof(PropInstance, rot) == 16, "rot offset error");
@@ -93,7 +93,7 @@ static void test_prop_instance_layout() {
     size_t szInst = sizeof(PropInstance);
     size_t szVert = sizeof(PropVertex);
     CHECK(szInst == 64);
-    CHECK(szVert == 24);
+    CHECK(szVert == 32);
 
     size_t offOrigin = offsetof(PropInstance, origin);
     size_t offRot = offsetof(PropInstance, rot);
@@ -156,10 +156,11 @@ static void test_prop_two_articles_not_merged() {
     static_assert(mesh_set_cap(MeshSet::Static) == kRootPropInstances &&
                       mesh_set_cap(MeshSet::Dynamic) == kMaxBodies,
                   "each set is its own named article");
-    static_assert(kMeshRangeCount == 2 * kPropShapeCount &&
-                      mesh_range(MeshSet::Dynamic, 0) == kPropShapeCount &&
-                      range_shape(mesh_range(MeshSet::Dynamic, 4)) == 4,
-                  "range = set * kPropShapeCount + shape");
+    static_assert(kMeshRangeCount == 2 * kMeshCount &&
+                      mesh_range(MeshSet::Dynamic, 0) == kMeshCount &&
+                      range_mesh(mesh_range(MeshSet::Dynamic, 4)) == 4 &&
+                      range_set(mesh_range(MeshSet::Dynamic, 4)) == 1,
+                  "range = set * kMeshCount + mesh");
 
     PropPass pass;
     PropInstance dummy{};
@@ -169,12 +170,11 @@ static void test_prop_two_articles_not_merged() {
 
     bool allTaken = true;
     for (uint32_t i = 0; i < kMaxBodies; ++i)
-        allTaken = pass.add_dynamic((i & 1u) != 0u ? PropShape::Sphere
-                                                   : PropShape::Box,
+        allTaken = pass.add_dynamic((i & 1u) != 0u ? kMeshSphere : kMeshBox,
                                     dummy) && allTaken;
     CHECK(allTaken);
     CHECK(pass.dynamic_count() == kMaxBodies);
-    CHECK(!pass.add_dynamic(PropShape::Box, dummy)); // refused, shouts once
+    CHECK(!pass.add_dynamic(kMeshBox, dummy)); // refused, shouts once
     CHECK(pass.dynamic_count() == kMaxBodies);
     CHECK(pass.total_instance_count() == kRootPropInstances); // statics untouched
 

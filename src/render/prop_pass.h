@@ -53,14 +53,17 @@ static constexpr uint32_t kRootPropInstances = 1u << 17; // 131072
 // тела, собираются каждый кадр сборщиком [render/body_instances.h]. Каталог
 // мешей, экземпляр, отсечение GpuCullPass — общие; у набора свой корневой кап
 // (две НАЗВАННЫЕ статьи, не одна слитая) и свой крик переполнения. Диапазон —
-// пара (набор, меш): номер `set * kPropShapeCount + shape`.
+// пара (набор, меш): номер `set * kMeshCount + mesh`. Меш — номер каталога
+// ([ecs/mesh_catalog.h], генератор tools/gen_mesh_pack.py, И5): первые номера —
+// процедурные формы (PropShape), за ними — части моделей.
 enum class MeshSet : uint8_t { Static = 0, Dynamic = 1 };
 inline constexpr int kMeshSetCount = 2;
-inline constexpr int kMeshRangeCount = kPropShapeCount * kMeshSetCount;
-constexpr int mesh_range(MeshSet set, int shape) {
-    return static_cast<int>(set) * kPropShapeCount + shape;
+inline constexpr int kMeshRangeCount = kMeshCount * kMeshSetCount;
+constexpr int mesh_range(MeshSet set, int mesh) {
+    return static_cast<int>(set) * kMeshCount + mesh;
 }
-constexpr int range_shape(int range) { return range % kPropShapeCount; }
+constexpr int range_mesh(int range) { return range % kMeshCount; }
+constexpr int range_set(int range) { return range / kMeshCount; }
 
 // КОРНЕВОЙ кап системы тел — статья ДИНАМИЧЕСКОГО набора (решение владельца
 // 2026-09-05, caps-to-canon шаг 3; до шага 2 «Одной системы мешей» жил в
@@ -129,9 +132,11 @@ public:
     void clear_instances();
 
     // DYNAMIC set (bodies), refilled every frame by the body collector
-    // ([render/body_instances.h]). Its own article, kMaxBodies: false = the
-    // article is full, the refusal shouts once, and the caller stops.
-    bool add_dynamic(PropShape shape, const PropInstance& inst);
+    // ([render/body_instances.h]). `mesh` is a catalog number
+    // ([ecs/mesh_catalog.h]); one past the catalog is skipped. Its own
+    // article, kMaxBodies: false = the article is full, the refusal shouts
+    // once, and the caller stops.
+    bool add_dynamic(std::uint16_t mesh, const PropInstance& inst);
     void clear_dynamic();
 
     // Cut the ranges of BOTH sets over the shared buffer and memcpy every
@@ -169,7 +174,7 @@ public:
     const PropMesh& mesh(int s) const { return meshes_[s]; }
 
     // Ranges over the shared buffers, valid after upload_instances(). `r` is a
-    // range number (mesh_range); for the static set it equals the shape.
+    // range number (mesh_range); for the static set it equals the mesh.
     uint32_t     range_count(int r) const { return rangeCount_[r]; }
     VkDeviceSize range_offset_bytes(int r) const {
         return static_cast<VkDeviceSize>(rangeBase_[r]) * sizeof(PropInstance);
@@ -202,7 +207,7 @@ private:
     void compute_ranges();
     // Cut one set's ranges inside its own region [regionBase, +cap).
     void cut_set(MeshSet set,
-                 const std::array<std::vector<PropInstance>, kPropShapeCount>& lists,
+                 const std::array<std::vector<PropInstance>, kMeshCount>& lists,
                  uint32_t regionBase);
 
     // NOTE: tests/suite_props.inl mirrors this member prefix (through
@@ -211,12 +216,13 @@ private:
     VkPipelineLayout layout_ = VK_NULL_HANDLE;
     VkPipeline       pipeline_ = VK_NULL_HANDLE;
 
-    std::array<PropMesh, kPropShapeCount> meshes_;
+    // The whole mesh catalog, by number ([ecs/mesh_catalog.h]).
+    std::array<PropMesh, kMeshCount> meshes_;
 
     // CPU-side instance lists, rebuilt each frame before upload. Grouped by
-    // shape (the draw needs contiguous per-shape ranges) but capped only in
-    // TOTAL by kRootPropInstances.
-    std::array<std::vector<PropInstance>, kPropShapeCount> cpuInst_;
+    // mesh (the draw needs contiguous per-mesh ranges) but capped only in
+    // TOTAL by kRootPropInstances. Statics use the procedural numbers only.
+    std::array<std::vector<PropInstance>, kMeshCount> cpuInst_;
     uint32_t totalInst_ = 0;
     // Instances refused because the ROOT cap was full, since the last clear.
     // Reported out loud — a silent drop reads as "the floor has this much
@@ -227,7 +233,7 @@ private:
 
     // DYNAMIC set: per-shape lists refilled every frame, its own count and
     // its own shout; drawn with the same pipeline as the static set.
-    std::array<std::vector<PropInstance>, kPropShapeCount> dynInst_;
+    std::array<std::vector<PropInstance>, kMeshCount> dynInst_;
     uint32_t dynTotal_ = 0;
     bool dynOverflowWarned_ = false;
 

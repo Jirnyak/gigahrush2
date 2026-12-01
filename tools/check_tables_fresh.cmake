@@ -77,6 +77,14 @@ file(COPY "${GIGA_ROOT}/src" DESTINATION "${GIGA_TMP}")
 file(COPY "${GIGA_ROOT}/shaders" DESTINATION "${GIGA_TMP}")
 file(GLOB _csvs "${GIGA_ROOT}/data/*.csv")
 file(COPY ${_csvs} DESTINATION "${GIGA_TMP}/data")
+# Модели авторов — вход конвертера мешей tools/gen_mesh_pack.py (И5, CANON
+# S28.5): части .glb и looks.csv. Атласы и .blend генераторам не нужны.
+file(GLOB_RECURSE _models RELATIVE "${GIGA_ROOT}"
+     "${GIGA_ROOT}/assets/models/*.glb" "${GIGA_ROOT}/assets/models/*.csv")
+foreach(_m IN LISTS _models)
+    get_filename_component(_md "${_m}" DIRECTORY)
+    file(COPY "${GIGA_ROOT}/${_m}" DESTINATION "${GIGA_TMP}/${_md}")
+endforeach()
 
 # ---- 2. Прогон всех генераторов -------------------------------------------
 file(GLOB _gens RELATIVE "${GIGA_ROOT}/tools" "${GIGA_ROOT}/tools/gen_*.py")

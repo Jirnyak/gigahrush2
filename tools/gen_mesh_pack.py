@@ -1,0 +1,398 @@
+#!/usr/bin/env python3
+"""Офлайн-конвертер моделей: assets/models/*.glb -> каталог мешей движка.
+
+CANON S28.5 «Модель — данные, источников три, дверь одна»: один офлайн-конвертер
+сводит модели авторов в один промежуточный вид, движок исходных форматов не
+знает. Шаг И5 «Одной системы мешей» ([markoaudit/plans/bodies.md]).
+
+Что читает:
+  * data/prop_forms.csv   — план тела: сегменты, суставы, габариты в долях;
+  * assets/models/looks.csv — силуэты и раскладки (layout) голов;
+  * assets/models/<силуэт>/<сегмент>.glb — часть тела, узел назван сегментом,
+    начало узла — сустав (у корня — центр), оси glTF: +Y вверх, +Z перёд,
+    +X лево тела ([bodies.md] «Формат для авторов»);
+  * assets/models/<силуэт>/<раскладка>.glb — вариант части (head_round, head_bun):
+    узел в нём назван сегментом, который он заменяет.
+
+Что пишет (три выхода одного прогона — номера сходятся по построению):
+  * src/ecs/mesh_catalog.h       — НОМЕРА мешей (ядро, нейтрально: их хранят
+    поля `Renderable`/`BodyPart`, рендер и игра читают одно и то же число);
+  * src/render/mesh_pack_data.cpp — вершины, индексы, границы (рендер);
+  * src/game/body_mesh_table.h   — силуэт × сегмент -> номер меша (игра).
+
+ЕДИНИЧНОЕ ПРОСТРАНСТВО ЧАСТИ. Меш части вписывается в бокс своей строки плана
+у эталонного тела: u = (p - центр бокса) / (2 * полугабарит). Экземпляр рисует
+его тем же законом, что и процедурный бокс (origin = центр части, scale =
+2 * полугабарит части), поэтому поза, физика трупа и сборщик договора не
+меняют, а пропорции записи (рост, полнота) едут в меш через габариты частей.
+У эталонного тела преобразование тождественно. Нормаль переносится обратным
+транспонированным масштабом (n * 2h, затем нормировка) — prop.vert делит её
+на масштаб экземпляра, и у эталона она возвращается авторской.
+
+Эталонное тело авторов: рост 1.8 м ([bodies.md] «Формат для авторов»), ширина
+0.8 м — ширина коллайдера (2 * kBodyHalfWidth, src/game/embody.h), в долях
+которой таблица кладёт поперечные размеры. Сменится одно из чисел у авторов или
+у коллайдера — меняется ТОЛЬКО эта пара, и меш снова ляжет в свои боксы.
+
+    python tools/gen_mesh_pack.py
+"""
+import csv
+import json
+import math
+import os
+import struct
+import sys
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FORMS_CSV = os.path.join(REPO, "data", "prop_forms.csv")
+MODELS = os.path.join(REPO, "assets", "models")
+LOOKS_CSV = os.path.join(MODELS, "looks.csv")
+OUT_CATALOG = os.path.join(REPO, "src", "ecs", "mesh_catalog.h")
+OUT_PACK = os.path.join(REPO, "src", "render", "mesh_pack_data.cpp")
+OUT_GAME = os.path.join(REPO, "src", "game", "body_mesh_table.h")
+
+REF_HEIGHT_M = 1.8  # рост эталонного тела авторов (bodies.md)
+REF_WIDTH_M = 0.8   # ширина коллайдера = 2 * kBodyHalfWidth (embody.h)
+
+# Процедурные формы рендера — первые номера каталога, в порядке PropShape
+# (src/render/prop_mesh.h); строки props.csv и модули хранят эти числа.
+PROCEDURAL = ["Box", "CylinderX", "CylinderY", "CylinderZ", "Sphere"]
+
+GL_FLOAT = 5126
+GL_USHORT = 5123
+GL_UINT = 5125
+COMP_FMT = {GL_FLOAT: "f", GL_USHORT: "H", GL_UINT: "I"}
+TYPE_N = {"SCALAR": 1, "VEC2": 2, "VEC3": 3}
+
+
+def die(msg):
+    sys.stderr.write("gen_mesh_pack: %s\n" % msg)
+    sys.exit(1)
+
+
+def rel(path):
+    return os.path.relpath(path, REPO).replace(os.sep, "/")
+
+
+def read_glb(path):
+    """Вернуть (json, bin) файла .glb; без сторонних пакетов."""
+    with open(path, "rb") as fh:
+        data = fh.read()
+    magic, version, length = struct.unpack_from("<4sII", data, 0)
+    if magic != b"glTF" or version != 2 or length != len(data):
+        die("%s: не glTF 2.0 .glb" % rel(path))
+    off = 12
+    js, binc = None, None
+    while off < len(data):
+        clen, ctype = struct.unpack_from("<I4s", data, off)
+        chunk = data[off + 8: off + 8 + clen]
+        if ctype == b"JSON":
+            js = json.loads(chunk.decode("utf-8"))
+        elif ctype == b"BIN\x00":
+            binc = chunk
+        off += 8 + clen
+    if js is None or binc is None:
+        die("%s: нет чанка JSON или BIN" % rel(path))
+    return js, binc
+
+
+def accessor(js, binc, idx, path):
+    a = js["accessors"][idx]
+    bv = js["bufferViews"][a["bufferView"]]
+    comp = a["componentType"]
+    if comp not in COMP_FMT or a["type"] not in TYPE_N:
+        die("%s: аксессор %d — тип %s/%s не поддержан"
+            % (rel(path), idx, comp, a["type"]))
+    n = TYPE_N[a["type"]]
+    fmt = COMP_FMT[comp]
+    size = struct.calcsize("<" + fmt)
+    stride = bv.get("byteStride", size * n)
+    base = bv.get("byteOffset", 0) + a.get("byteOffset", 0)
+    out = []
+    for i in range(a["count"]):
+        vals = struct.unpack_from("<" + fmt * n, binc, base + i * stride)
+        out.append(vals if n > 1 else vals[0])
+    return out
+
+
+def node_mesh(path, seg):
+    """Найти в файле узел с именем сегмента; вернуть (позиции, нормали, uv,
+    индексы) в координатах узла (сустава)."""
+    js, binc = read_glb(path)
+    nodes = [n for n in js.get("nodes", []) if n.get("name") == seg]
+    if len(nodes) != 1:
+        die("%s: узлов с именем «%s» %d, нужен ровно один"
+            % (rel(path), seg, len(nodes)))
+    nd = nodes[0]
+    if "mesh" not in nd:
+        die("%s: узел «%s» без меша" % (rel(path), seg))
+    if nd.get("rotation") or nd.get("scale") or nd.get("children"):
+        die("%s: узел «%s» с поворотом/масштабом/детьми — формат авторов "
+            "требует только перенос" % (rel(path), seg))
+    pos, nrm, uv, idx = [], [], [], []
+    for prim in js["meshes"][nd["mesh"]]["primitives"]:
+        if prim.get("mode", 4) != 4:
+            die("%s: примитив не треугольники" % rel(path))
+        at = prim["attributes"]
+        for need in ("POSITION", "NORMAL", "TEXCOORD_0"):
+            if need not in at:
+                die("%s: у «%s» нет %s" % (rel(path), seg, need))
+        base = len(pos)
+        pos += accessor(js, binc, at["POSITION"], path)
+        nrm += accessor(js, binc, at["NORMAL"], path)
+        uv += accessor(js, binc, at["TEXCOORD_0"], path)
+        idx += [base + i for i in accessor(js, binc, prim["indices"], path)]
+    return pos, nrm, uv, idx
+
+
+def read_forms():
+    with open(FORMS_CSV, encoding="utf-8", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    forms = {}
+    order = []
+    for r in rows:
+        f = r["form"].strip()
+        if f not in forms:
+            forms[f] = []
+            order.append(f)
+        forms[f].append(r)
+    return order, forms
+
+
+def seg_box(r):
+    """Центр и полугабарит бокса сегмента у эталонного тела, метры, кадр тела
+    (перёд, лево, верх) от центра корня — та же арифметика, что у
+    form_rest_pose (src/game/body_pose.cpp)."""
+    W, H = REF_WIDTH_M, REF_HEIGHT_M
+    c = (float(r["ox"]) * W, float(r["oy"]) * W, float(r["oz"]) * H)
+    if r["prim"].strip() == "sphere":
+        rad = float(r["sx"]) * H
+        h = (rad, rad, rad)
+    else:
+        h = (float(r["sx"]) * W, float(r["sy"]) * W, float(r["sz"]) * H)
+    return c, h
+
+
+def seg_joint(r):
+    W, H = REF_WIDTH_M, REF_HEIGHT_M
+    if not r["jx"].strip():
+        # Корень: начало узла — его центр.
+        return (float(r["ox"]) * W, float(r["oy"]) * W, float(r["oz"]) * H)
+    return (float(r["jx"]) * W, float(r["jy"]) * W, float(r["jz"]) * H)
+
+
+def to_unit(mesh, r):
+    """Меш узла (сустав, оси glTF) -> единичное пространство бокса части."""
+    pos, nrm, uv, idx = mesh
+    c, h = seg_box(r)
+    j = seg_joint(r)
+    s = tuple(2.0 * x for x in h)
+    verts = []
+    for p, n, t in zip(pos, nrm, uv):
+        # glTF (x, y, z) -> кадр тела (перёд, лево, верх) = (z, x, y):
+        # циклическая перестановка — чистый поворот, обход не зеркалится.
+        b = (p[2] + j[0], p[0] + j[1], p[1] + j[2])
+        u = tuple((b[k] - c[k]) / s[k] for k in range(3))
+        nb = (n[2] * s[0], n[0] * s[1], n[1] * s[2])
+        ln = math.sqrt(sum(x * x for x in nb)) or 1.0
+        verts.append((u, tuple(x / ln for x in nb), (t[0], t[1])))
+    return verts, idx
+
+
+def read_looks():
+    with open(LOOKS_CSV, encoding="utf-8", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    sils, layouts = [], {}
+    for r in rows:
+        s = r["silhouette"].strip()
+        if not s:
+            continue
+        if s not in layouts:
+            sils.append(s)
+            layouts[s] = []
+        lay = r["layout"].strip()
+        if lay not in layouts[s]:
+            layouts[s].append(lay)
+    return sils, layouts
+
+
+def fnum(x):
+    """Детерминированный литерал float (tables_fresh сверяет побайтно)."""
+    v = round(x, 6)
+    if v == 0.0:
+        v = 0.0  # без «-0»
+    s = "%.6g" % v
+    if "." not in s and "e" not in s:
+        s += ".0"
+    return s + "f"
+
+
+def main():
+    form_order, forms = read_forms()
+    sils, layouts = read_looks()
+    if not sils:
+        die("looks.csv: ни одного силуэта")
+
+    meshes = []      # (имя, вершины, индексы)
+    sil_rows = []    # (силуэт, форма, первый меш, сегментов)
+    variants = []    # (силуэт, сегмент-индекс, раскладка, меш)
+    for sil in sils:
+        d = os.path.join(MODELS, sil)
+        cand = [f for f in form_order
+                if all(os.path.isfile(os.path.join(d, r["seg"].strip() + ".glb"))
+                       for r in forms[f])]
+        if len(cand) != 1:
+            die("силуэт %s: форм плана с полным набором частей %d (%s), "
+                "нужна ровно одна" % (sil, len(cand), ", ".join(cand)))
+        form = cand[0]
+        rows = forms[form]
+        first = len(PROCEDURAL) + len(meshes)
+        for r in rows:
+            seg = r["seg"].strip()
+            v, i = to_unit(node_mesh(os.path.join(d, seg + ".glb"), seg), r)
+            meshes.append(("%s.%s" % (sil, seg), v, i))
+        sil_rows.append((sil, form, first, len(rows)))
+        segs = [r["seg"].strip() for r in rows]
+        for lay in layouts[sil]:
+            path = os.path.join(d, lay + ".glb")
+            if lay in segs or not os.path.isfile(path):
+                continue  # «body» — раскладка нескольких частей; сегмент — свой файл
+            js, _ = read_glb(path)
+            names = [n.get("name") for n in js.get("nodes", [])
+                     if n.get("name") in segs]
+            if len(names) != 1:
+                die("%s: вариант должен нести ровно один узел-сегмент, их %d"
+                    % (rel(path), len(names)))
+            si = segs.index(names[0])
+            v, i = to_unit(node_mesh(path, names[0]), rows[si])
+            variants.append((sil, si, lay, len(PROCEDURAL) + len(meshes)))
+            meshes.append(("%s.%s" % (sil, lay), v, i))
+
+    total = len(PROCEDURAL) + len(meshes)
+    if total >= 0xFFFF:
+        die("каталог %d мешей не влезает в u16 с kMeshNone" % total)
+
+    hdr = ("// GENERATED by tools/gen_mesh_pack.py from data/prop_forms.csv and\n"
+           "// assets/models (looks.csv + *.glb) — do not hand-edit. Re-run the\n"
+           "// generator; the `tables_fresh` ctest fails on drift.\n")
+
+    with open(OUT_CATALOG, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(hdr)
+        fh.write('''//
+// КАТАЛОГ МЕШЕЙ — НОМЕРА (CANON S28.5; bodies.md «Одна система мешей», И5;
+// решение владельца 2026-12-01 «мост меша в ядро — полями»). Номер меша —
+// число в полях ядра (`Renderable::mesh`, `BodyPart::mesh`): игра его пишет,
+// рендер им рисует, и ни одна сторона не включает другую — обе читают этот
+// файл. Первые номера — процедурные формы рендера (порядок PropShape), за
+// ними — части моделей из assets/models, вписанные в боксы своих сегментов.
+#pragma once
+
+#include <cstdint>
+
+namespace giga {
+
+''')
+        for k, nm in enumerate(PROCEDURAL):
+            fh.write("inline constexpr std::uint16_t kMesh%s = %d;\n" % (nm, k))
+        fh.write("inline constexpr std::uint16_t kMeshProceduralCount = %d;\n"
+                 % len(PROCEDURAL))
+        fh.write("// Всего мешей в каталоге (процедурные + части моделей).\n"
+                 "inline constexpr std::uint16_t kMeshCount = %d;\n" % total)
+        fh.write("// «Меш не назван» — рисовать формой физики.\n"
+                 "inline constexpr std::uint16_t kMeshNone = 0xFFFFu;\n\n"
+                 "} // namespace giga\n")
+
+    nverts = sum(len(v) for _, v, _ in meshes)
+    nidx = sum(len(i) for _, _, i in meshes)
+    with open(OUT_PACK, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(hdr)
+        fh.write('''//
+// Вершины и индексы частей моделей в ЕДИНИЧНОМ пространстве бокса своего
+// сегмента (см. шапку генератора); границы — для отсечения (cull.comp).
+#include "render/mesh_pack.h"
+
+namespace giga::gpu {
+
+''')
+        fh.write("const MeshPackVertex kMeshPackVerts[%d] = {\n" % nverts)
+        for name, v, _ in meshes:
+            fh.write("    // %s\n" % name)
+            for (p, n, t) in v:
+                fh.write("    {{%s, %s, %s}, {%s, %s, %s}, {%s, %s}},\n"
+                         % tuple(fnum(x) for x in (p + n + t)))
+        fh.write("};\n\n")
+        fh.write("const std::uint32_t kMeshPackIndices[%d] = {\n" % nidx)
+        for name, _, idx in meshes:
+            fh.write("    // %s\n" % name)
+            for k in range(0, len(idx), 12):
+                fh.write("    " + ", ".join(str(x) for x in idx[k:k + 12])
+                         + ",\n")
+        fh.write("};\n\n")
+        fh.write("const MeshPackEntry kMeshPackEntries[kMeshPackCount] = {\n")
+        fv, fi = 0, 0
+        for name, v, idx in meshes:
+            lo = [min(p[0][k] for p in v) for k in range(3)]
+            hi = [max(p[0][k] for p in v) for k in range(3)]
+            fh.write('    {"%s", %d, %d, %d, %d, {%s, %s, %s}, {%s, %s, %s}},\n'
+                     % ((name, fv, len(v), fi, len(idx))
+                        + tuple(fnum(x) for x in lo + hi)))
+            fv += len(v)
+            fi += len(idx)
+        fh.write("};\n\n} // namespace giga::gpu\n")
+
+    with open(OUT_GAME, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(hdr)
+        fh.write('''//
+// СИЛУЭТ × СЕГМЕНТ -> НОМЕР МЕША (bodies.md «Одна система мешей», И5). Силуэт —
+// строка assets/models/looks.csv; меши его сегментов идут в каталоге подряд в
+// порядке плана тела (data/prop_forms.csv), поэтому меш сегмента i — это
+// first + i. Варианты частей (другая голова) — отдельные строки ниже; их выбор
+// — функция записи (вид толпы, шаг 2).
+#pragma once
+
+#include <cstdint>
+
+#include "ecs/mesh_catalog.h"
+
+namespace giga::game {
+
+struct SilhouetteDef {
+    const char* id;          // имя силуэта (looks.csv)
+    const char* form;        // строка плана тела (prop_forms.csv)
+    std::uint16_t firstMesh; // номер меша сегмента 0; сегмент i — firstMesh + i
+    std::uint16_t segCount;
+};
+
+struct SegVariantDef {
+    std::uint8_t silhouette; // индекс в kSilhouettes
+    std::uint8_t seg;        // сегмент плана, который вариант заменяет
+    const char* layout;      // раскладка (looks.csv)
+    std::uint16_t mesh;
+};
+
+''')
+        fh.write("inline constexpr std::uint8_t kSilhouetteCount = %d;\n"
+                 % len(sil_rows))
+        fh.write("// Силуэта нет — тело рисуется примитивами плана.\n"
+                 "inline constexpr std::uint8_t kSilhouetteNone = 0xFFu;\n\n")
+        fh.write("inline constexpr SilhouetteDef kSilhouettes[kSilhouetteCount]"
+                 " = {\n")
+        for sil, form, first, cnt in sil_rows:
+            fh.write('    {"%s", "%s", %d, %d},\n' % (sil, form, first, cnt))
+        fh.write("};\n\n")
+        fh.write("inline constexpr std::uint16_t kSegVariantCount = %d;\n"
+                 % len(variants))
+        fh.write("inline constexpr SegVariantDef kSegVariants[kSegVariantCount]"
+                 " = {\n")
+        for sil, si, lay, m in variants:
+            fh.write('    {%d, %d, "%s", %d},\n' % (sils.index(sil), si, lay, m))
+        fh.write("};\n\n} // namespace giga::game\n")
+
+    print("gen_mesh_pack: %d мешей (%d процедурных + %d частей), %d вершин, "
+          "%d индексов, %d силуэтов, %d вариантов"
+          % (total, len(PROCEDURAL), len(meshes), nverts, nidx, len(sil_rows),
+             len(variants)))
+
+
+if __name__ == "__main__":
+    main()

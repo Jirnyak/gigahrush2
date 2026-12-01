@@ -27,7 +27,8 @@ struct GpuDrawIndexedIndirectCommand {
 };
 static_assert(sizeof(GpuDrawIndexedIndirectCommand) == 20, "GpuDrawIndexedIndirectCommand layout must be 20 bytes");
 
-// Matches CullPush in shaders/cull.comp (112 bytes).
+// Matches CullPush in shaders/cull.comp (128 bytes — the Vulkan-guaranteed
+// push-constant floor; И5 spent the last 16 B on the mesh bounds).
 // Лейны boxMinExt.xyz/boxMaxParams.xyz СНЕСЕНЫ аудитом 2026-08-26 (К5-A5):
 // шейдер читал только .w обеих (границы у кулла ПО-ИНСТАНСНЫЕ, cull.comp
 // считает их из scale) — get_shape_aabb со switch из одной default-ветки
@@ -35,13 +36,16 @@ static_assert(sizeof(GpuDrawIndexedIndirectCommand) == 20, "GpuDrawIndexedIndire
 struct alignas(16) CullPush {
     mat4     viewProj;      // 64B: View-Projection matrix
     vec4     camPos;        // 16B: xyz = camera position, w = fogEnd radius
-    vec4     params;        // 16B: x = torusPeriod, y = float(vertexOffset)
+    // Bounds of the range's MESH in its unit space (И5: a model part may
+    // stick out of its segment box; a procedural shape is exactly +-0.5).
+    vec4     boundLo;       // 16B: xyz = mesh lo, w = torusPeriod
+    vec4     boundHi;       // 16B: xyz = mesh hi, w = float(vertexOffset)
     uint32_t objectCount;   //  4B: total input instance count
     uint32_t indexCount;    //  4B: index count for draw command
     uint32_t firstIndex;    //  4B: first index offset
     uint32_t firstInstance; //  4B: base instance offset
 };
-static_assert(sizeof(CullPush) == 112, "CullPush layout must match cull.comp");
+static_assert(sizeof(CullPush) == 128, "CullPush layout must match cull.comp");
 
 class GpuCullPass {
 public:
@@ -70,6 +74,8 @@ public:
                      VkBuffer srcInstanceBuf,
                      VkDeviceSize srcOffsetBytes,
                      uint32_t instanceCount,
+                     const vec3& meshLo,
+                     const vec3& meshHi,
                      uint32_t indexCount,
                      uint32_t firstIndex,
                      int32_t vertexOffset,

@@ -1,5 +1,6 @@
 #include "render/prop_mesh.h"
 
+#include "render/mesh_pack.h"
 #include "render/vk_buffer.h"
 #include "render/vk_device.h"
 
@@ -21,10 +22,10 @@ constexpr float kPi = std::numbers::pi_v<float>;
 void push_quad(std::vector<PropVertex>& v, std::vector<uint32_t>& idx,
                vec3 a, vec3 b, vec3 c, vec3 d, vec3 n) {
     uint32_t base = static_cast<uint32_t>(v.size());
-    v.push_back({a, n});
-    v.push_back({b, n});
-    v.push_back({c, n});
-    v.push_back({d, n});
+    v.push_back({a, n, {}});
+    v.push_back({b, n, {}});
+    v.push_back({c, n, {}});
+    v.push_back({d, n, {}});
     idx.push_back(base + 0); idx.push_back(base + 1); idx.push_back(base + 2);
     idx.push_back(base + 0); idx.push_back(base + 2); idx.push_back(base + 3);
 }
@@ -65,9 +66,9 @@ void push_cylinder(std::vector<PropVertex>& v, std::vector<uint32_t>& idx,
             const float aa = e == 0 ? -0.5f : 0.5f;
             const vec3 cn = ax(axis, e == 0 ? -1.0f : 1.0f, 0.0f, 0.0f);
             const uint32_t base = static_cast<uint32_t>(v.size());
-            v.push_back({ax(axis, aa, 0.0f, 0.0f), cn});
-            v.push_back({ax(axis, aa, r * std::cos(a0), r * std::sin(a0)), cn});
-            v.push_back({ax(axis, aa, r * std::cos(a1), r * std::sin(a1)), cn});
+            v.push_back({ax(axis, aa, 0.0f, 0.0f), cn, {}});
+            v.push_back({ax(axis, aa, r * std::cos(a0), r * std::sin(a0)), cn, {}});
+            v.push_back({ax(axis, aa, r * std::cos(a1), r * std::sin(a1)), cn, {}});
             if ((e == 0) != flip) {
                 idx.push_back(base); idx.push_back(base + 2); idx.push_back(base + 1);
             } else {
@@ -103,9 +104,9 @@ void push_sphere(std::vector<PropVertex>& v, std::vector<uint32_t>& idx) {
     };
     auto tri = [&](vec3 a, vec3 b, vec3 c, vec3 n) {
         const uint32_t base = static_cast<uint32_t>(v.size());
-        v.push_back({a, n});
-        v.push_back({b, n});
-        v.push_back({c, n});
+        v.push_back({a, n, {}});
+        v.push_back({b, n, {}});
+        v.push_back({c, n, {}});
         idx.push_back(base); idx.push_back(base + 1); idx.push_back(base + 2);
     };
     for (int lat = 0; lat < kLat; ++lat)
@@ -163,12 +164,38 @@ void PropMesh::destroy(VkDevice dev) {
     indexCount = 0;
 }
 
-bool build_prop_mesh(PropShape shape, const VulkanDevice& dev, PropMesh& out) {
+bool build_catalog_mesh(std::uint16_t mesh, const VulkanDevice& dev, PropMesh& out) {
     std::vector<PropVertex> verts;
     std::vector<uint32_t>   indices;
     verts.reserve(256);
     indices.reserve(512);
 
+    if (mesh >= kMeshCount) {
+        std::fprintf(stderr, "[prop] mesh %u is past the catalog (%u)\n",
+                     static_cast<unsigned>(mesh), static_cast<unsigned>(kMeshCount));
+        return false;
+    }
+    if (mesh >= kMeshProceduralCount) {
+        // A model part of the pack (tools/gen_mesh_pack.py): vertices already
+        // in the unit space of its segment box, indices local to the mesh.
+        const MeshPackEntry& e = kMeshPackEntries[mesh - kMeshProceduralCount];
+        for (std::uint32_t i = 0; i < e.vertexCount; ++i) {
+            const MeshPackVertex& mv = kMeshPackVerts[e.firstVertex + i];
+            verts.push_back({{mv.pos[0], mv.pos[1], mv.pos[2]},
+                             {mv.normal[0], mv.normal[1], mv.normal[2]},
+                             {mv.uv[0], mv.uv[1]}});
+        }
+        indices.assign(kMeshPackIndices + e.firstIndex,
+                       kMeshPackIndices + e.firstIndex + e.indexCount);
+        out.lo = vec3{e.lo[0], e.lo[1], e.lo[2]};
+        out.hi = vec3{e.hi[0], e.hi[1], e.hi[2]};
+        std::fprintf(stderr, "[prop] mesh %u %s: %zu verts, %zu indices\n",
+                     static_cast<unsigned>(mesh), e.name, verts.size(),
+                     indices.size());
+        return upload_mesh(dev, verts, indices, out);
+    }
+
+    const PropShape shape = static_cast<PropShape>(mesh);
     switch (shape) {
         case PropShape::Box:       push_box(verts, indices); break;
         case PropShape::CylinderX: push_cylinder(verts, indices, 0); break;

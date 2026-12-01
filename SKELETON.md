@@ -195,7 +195,7 @@ macOS/Clang и на MSVC, что важно отдельно, пока винд�
 | пропы (корневой) | 2^17 = 131072 | `src/render/prop_pass.h:49 «static constexpr uint32_t kRootPropInstances = 1u << 17; // 131072»` | **ПРАВДА** |
 | антураж (корневой) | 2^20 точек | `src/render/verlet_pass.h:71 «inline constexpr std::uint32_t kRootAntouragePoints = 1u << 20;»` | **ПРАВДА** |
 | частицы (корневой) | 32768 | `src/render/verlet_pass.h:78 «inline constexpr std::uint32_t kRootParticles = 32768;»` | **ПРАВДА** |
-| тела (корневой, от ЗАМЕРА) | 2^17 = 131072 | `src/render/prop_pass.h:98 «inline constexpr std::uint32_t kMaxBodies = std::bit_ceil(»`; ~~вывод «4096 бодрых × 8 множитель сна»~~ **ПЕРЕПИСАН 2026-11-06 (F1, matwej.md §17.2):** кап выводится из того, что РИСУЕТСЯ. **ПЕРЕВЁРНУТ 2026-11-25 (И1б, тело из 7 частей), АКТОРЫ ЧАСТЯМИ 2026-11-26 (И2):** снизу вверх — степень двойки над (4096 акторов-контракт + 7168 застывших трупов, потолок F1 сохранён) × 7 частей = 78848, остаток 52224 — названная статья «запас на пропы» (`kPropReserve`); части на тело (`kPartsPerBody`) связаны с `kMaxFormSegs` гейтом `source_rules` | **ПРАВДА**, но см. расхождение ниже |
+| тела (корневой, от ЗАМЕРА) | 2^17 = 131072 | `src/render/prop_pass.h:101 «inline constexpr std::uint32_t kMaxBodies = std::bit_ceil(»`; ~~вывод «4096 бодрых × 8 множитель сна»~~ **ПЕРЕПИСАН 2026-11-06 (F1, matwej.md §17.2):** кап выводится из того, что РИСУЕТСЯ. **ПЕРЕВЁРНУТ 2026-11-25 (И1б, тело из 7 частей), АКТОРЫ ЧАСТЯМИ 2026-11-26 (И2):** снизу вверх — степень двойки над (4096 акторов-контракт + 7168 застывших трупов, потолок F1 сохранён) × 7 частей = 78848, остаток 52224 — названная статья «запас на пропы» (`kPropReserve`); части на тело (`kPartsPerBody`) связаны с `kMaxFormSegs` гейтом `source_rules` | **ПРАВДА**, но см. расхождение ниже |
 | решётка лифтов / coarse-граф нава | 4³ = 64, шаг 32 | `src/world/lattice.h:26 «inline constexpr int kLatticeDim = 4;»`; плюс `kLatticeSpacing * kLatticeDim == kMacroDim` | **ПРАВДА** |
 | сторона световой сетки, байты клетки, дин-бакет | 64 / 256 / 16 | `GIGA_PO2` в блоке `src/render/gpu_light_grid.h`; кубичность сетки проверяет САМ CMakeLists при конфигурации (FATAL_ERROR), и это правильное место — он же раздаёт число шейдерам через `-DGIGA_LIGHT_GRID_DIM` | **ПРАВДА** |
 
@@ -203,7 +203,7 @@ macOS/Clang и на MSVC, что важно отдельно, пока винд�
 
 CANON S11 объявляет тела пятой корневой системой и единственной, чей кап выведен
 из ЗАМЕРА, а не из другого капа. Живёт это число в
-`src/render/prop_pass.h:98 «inline constexpr std::uint32_t kMaxBodies = std::bit_ceil(»` —
+`src/render/prop_pass.h:101 «inline constexpr std::uint32_t kMaxBodies = std::bit_ceil(»` —
 в шапке **рендер-прохода** (`PropPass@src/render/prop_pass.h` с 2026-11-30 держит
 динамический набор для `collect_body_instances@src/render/body_instances.h` и
 64-байтного `PropInstance@src/render/prop_mesh.h`; прежний проход тел и его

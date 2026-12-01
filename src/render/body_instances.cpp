@@ -51,8 +51,7 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
                 inst.origin = p.pos + shift;
                 inst.rot = p.q;
                 inst.scale = p.half * 2.0f; // the unit mesh spans +-0.5
-                if (!out.add_dynamic(p.sphere ? PropShape::Sphere : PropShape::Box,
-                                     inst))
+                if (!out.add_dynamic(p.sphere ? kMeshSphere : kMeshBox, inst))
                     return bodies;
             }
             continue;
@@ -68,7 +67,7 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
             inst.rot = rb->q;
             isSphere = !reg.all_of<ContactForm>(e);
         }
-        if (!out.add_dynamic(isSphere ? PropShape::Sphere : PropShape::Box, inst))
+        if (!out.add_dynamic(isSphere ? kMeshSphere : kMeshBox, inst))
             return bodies;
     }
     return bodies;

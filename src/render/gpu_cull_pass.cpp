@@ -173,6 +173,8 @@ void GpuCullPass::record_cull(VkCommandBuffer cmd,
                               VkBuffer srcInstanceBuf,
                               VkDeviceSize srcOffsetBytes,
                               uint32_t instanceCount,
+                              const vec3& meshLo,
+                              const vec3& meshHi,
                               uint32_t indexCount,
                               uint32_t firstIndex,
                               int32_t vertexOffset,
@@ -230,8 +232,9 @@ void GpuCullPass::record_cull(VkCommandBuffer cmd,
     CullPush push{};
     push.viewProj      = viewProj;
     push.camPos        = vec4{camPos.x, camPos.y, camPos.z, fogEnd};
-    push.params        = vec4{torusPeriod, static_cast<float>(vertexOffset),
-                              0.0f, 0.0f};
+    push.boundLo       = vec4{meshLo.x, meshLo.y, meshLo.z, torusPeriod};
+    push.boundHi       = vec4{meshHi.x, meshHi.y, meshHi.z,
+                              static_cast<float>(vertexOffset)};
     push.objectCount   = instanceCount;
     push.indexCount    = indexCount;
     push.firstIndex    = firstIndex;

@@ -1,7 +1,7 @@
 #version 450
 // prop.vert — per-instance vertex stage for arbitrary prop meshes.
 //
-// Binding 0 (per-vertex):   PropVertex   — local pos + normal
+// Binding 0 (per-vertex):   PropVertex   — local pos + normal + uv
 // Binding 1 (per-instance): PropInstance — world origin, orientation quat,
 //                            color, matId, emissive, flags, animPhase, scale
 
@@ -15,6 +15,7 @@ layout(location = 6) in uint  inEmissive;  // per-instance emissive byte (0-255)
 layout(location = 7) in uint  inFlags;     // per-instance flags bitfield
 layout(location = 8) in float inAnimPhase; // per-instance anim phase (R8_UNORM -> 0.0..1.0)
 layout(location = 9) in vec3  inScale;     // per-instance local scale (before inRot)
+layout(location = 10) in vec2 inUv;        // per-vertex atlas uv (models; 0 on procedural shapes)
 
 // Shared push-constant block — must match prop.frag / raymarch.* EXACTLY.
 layout(push_constant) uniform Push {
@@ -32,6 +33,7 @@ layout(location = 4) flat out uint  vMat;
 layout(location = 5) flat out float vEmissive;
 layout(location = 6) flat out uint  vFlags;
 layout(location = 7) flat out float vAnimPhase;
+layout(location = 8) out vec2  vUv;        // атлас части модели (И5; читает И5в)
 
 // Nearest toroidal image — matches core/wrap.h wrap_delta_f() and cube.vert.
 vec3 nearest_image(vec3 absPos, vec3 cam, float p) {
@@ -70,4 +72,5 @@ void main() {
     vEmissive  = float(inEmissive) / 255.0 * 2.0;
     vFlags     = inFlags;
     vAnimPhase = inAnimPhase * 6.283185307179586; // Map 0..1 to 0..2pi
+    vUv        = inUv;
 }

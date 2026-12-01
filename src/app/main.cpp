@@ -11992,7 +11992,9 @@ int main(int argc, char** argv) {
                         cmd, vp, camMat.eye, cullFogEnd, torusPeriod,
                         propPass.instance_buffer(fIdx),
                         propPass.range_offset_bytes(r), count,
-                        propPass.mesh(gpu::range_shape(r)).indexCount, 0, 0, 0,
+                        propPass.mesh(gpu::range_mesh(r)).lo,
+                        propPass.mesh(gpu::range_mesh(r)).hi,
+                        propPass.mesh(gpu::range_mesh(r)).indexCount, 0, 0, 0,
                         propPass.culled_instance_buffer(fIdx),
                         propPass.range_offset_bytes(r),
                         propPass.indirect_cmd_buffer(r, fIdx));

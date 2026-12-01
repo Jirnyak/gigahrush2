@@ -58,10 +58,11 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
     dev_ = dev;
     layout_ = pipelineLayout;
 
-    // Build and upload each prop mesh
-    for (int s = 0; s < kPropShapeCount; ++s) {
-        if (!build_prop_mesh(static_cast<PropShape>(s), *dev_, meshes_[s])) {
-            std::fprintf(stderr, "[prop] mesh build failed for shape %d\n", s);
+    // Build and upload the whole mesh catalog: procedural shapes, then the
+    // model parts of the pack (И5, tools/gen_mesh_pack.py).
+    for (int m = 0; m < kMeshCount; ++m) {
+        if (!build_catalog_mesh(static_cast<std::uint16_t>(m), *dev_, meshes_[m])) {
+            std::fprintf(stderr, "[prop] mesh build failed for mesh %d\n", m);
             return false;
         }
     }
@@ -114,10 +115,10 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
         return false;
 
     std::fprintf(stderr,
-                 "[prop] pass ready: %d shapes x %d sets as ranges of one "
+                 "[prop] pass ready: %d meshes x %d sets as ranges of one "
                  "buffer (static %u + dynamic %u instances, %llu MiB x %d "
                  "frames, range align %u inst), visibility = GpuCullPass\n",
-                 kPropShapeCount, kMeshSetCount, kRootPropInstances, kMaxBodies,
+                 kMeshCount, kMeshSetCount, kRootPropInstances, kMaxBodies,
                  static_cast<unsigned long long>(kInstBufBytes >> 20),
                  kMaxFramesInFlight, alignInstances_);
     return true;
@@ -168,7 +169,9 @@ bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
     //  loc 6 = inEmissive (binding 1, PropInstance::emissive  as R8_UINT)
     //  loc 7 = inFlags    (binding 1, PropInstance::flags     as R8_UINT)
     //  loc 8 = inAnimPhase(binding 1, PropInstance::animPhase as R8_UNORM)
-    VkVertexInputAttributeDescription attrs[10]{};
+    //  loc 9 = inScale    (binding 1, PropInstance::scale)
+    //  loc 10 = inUv      (binding 0, PropVertex::uv — И5, атлас модели)
+    VkVertexInputAttributeDescription attrs[11]{};
     attrs[0] = {0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropVertex,   pos)};
     attrs[1] = {1, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropVertex,   normal)};
     attrs[2] = {2, 1, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropInstance, origin)};
@@ -179,12 +182,13 @@ bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
     attrs[7] = {7, 1, VK_FORMAT_R8_UINT,           offsetof(PropInstance, flags)};
     attrs[8] = {8, 1, VK_FORMAT_R8_UNORM,          offsetof(PropInstance, animPhase)};
     attrs[9] = {9, 1, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropInstance, scale)};
+    attrs[10] = {10, 0, VK_FORMAT_R32G32_SFLOAT,  offsetof(PropVertex,   uv)};
 
     VkPipelineVertexInputStateCreateInfo vi{};
     vi.sType                           = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     vi.vertexBindingDescriptionCount   = 2;
     vi.pVertexBindingDescriptions      = bindings;
-    vi.vertexAttributeDescriptionCount = 10;
+    vi.vertexAttributeDescriptionCount = 11;
     vi.pVertexAttributeDescriptions    = attrs;
 
     VkPipelineInputAssemblyStateCreateInfo ia{};
@@ -307,9 +311,9 @@ void PropPass::clear_instances() {
     for (auto& v : cpuInst_) v.clear();
 }
 
-bool PropPass::add_dynamic(PropShape shape, const PropInstance& inst) {
-    const int s = static_cast<int>(shape);
-    if (s < 0 || s >= kPropShapeCount) return true; // not a catalog mesh: skip
+bool PropPass::add_dynamic(std::uint16_t mesh, const PropInstance& inst) {
+    const int s = static_cast<int>(mesh);
+    if (s >= kMeshCount) return true; // not a catalog mesh: skip
     if (dynTotal_ >= kMaxBodies) {
         // S11: silent cut by insertion order is forbidden — the overflow
         // shouts (audit 2026-08-25: the verlet neighbour shouted, the body
@@ -338,17 +342,17 @@ void PropPass::clear_dynamic() {
 // Alignment padding can eat into the tail only when the article is ~full to
 // the last few instances — if it does, the truncation is printed, never silent.
 void PropPass::cut_set(MeshSet set,
-                       const std::array<std::vector<PropInstance>, kPropShapeCount>& lists,
+                       const std::array<std::vector<PropInstance>, kMeshCount>& lists,
                        uint32_t regionBase) {
     const uint32_t cap = mesh_set_cap(set);
     uint32_t base = 0;
-    for (int s = 0; s < kPropShapeCount; ++s) {
+    for (int s = 0; s < kMeshCount; ++s) {
         base = (base + alignInstances_ - 1u) / alignInstances_ * alignInstances_;
         uint32_t n = static_cast<uint32_t>(lists[s].size());
         if (base > cap) base = cap;
         if (base + n > cap) {
             std::fprintf(stderr,
-                         "[prop] set %d shape %d range truncated %u -> %u by "
+                         "[prop] set %d mesh %d range truncated %u -> %u by "
                          "alignment padding at the article cap (%u)\n",
                          static_cast<int>(set), s, n, cap - base, cap);
             n = cap - base;
@@ -385,7 +389,7 @@ void PropPass::upload_instances(uint32_t frameIndex) {
         const auto* cmdMem = static_cast<const VkDrawIndexedIndirectCommand*>(
             indirectCmdBufs_[r][frameIndex].mapped);
         if (cmdMem != nullptr)
-            lastCulled_[static_cast<std::size_t>(r / kPropShapeCount)] +=
+            lastCulled_[static_cast<std::size_t>(range_set(r))] +=
                 cmdMem->instanceCount;
     }
 
@@ -395,8 +399,9 @@ void PropPass::upload_instances(uint32_t frameIndex) {
     if (dst == nullptr) return;
     for (int r = 0; r < kMeshRangeCount; ++r) {
         if (rangeCount_[r] == 0) continue;
-        const auto& src = r < kPropShapeCount ? cpuInst_[r]
-                                              : dynInst_[range_shape(r)];
+        const auto& src = range_set(r) == static_cast<int>(MeshSet::Static)
+                              ? cpuInst_[range_mesh(r)]
+                              : dynInst_[range_mesh(r)];
         std::memcpy(dst + rangeBase_[r], src.data(),
                     static_cast<std::size_t>(rangeCount_[r]) * sizeof(PropInstance));
     }
@@ -437,7 +442,7 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
         // surviving instances at each range's offset and indirectCmdBufs_ the
         // per-range draw. Visibility was decided there — this loop only binds
         // ranges and fires the indirect draws.
-        for (int s = 0; s < kPropShapeCount; ++s) {
+        for (int s = 0; s < kMeshCount; ++s) {
             const int r = r0 + s;
             if (rangeCount_[r] == 0) continue;
             VkBuffer     bufs[2] = {meshes_[s].vertexBuffer,
@@ -457,18 +462,26 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
     compute_ranges();
     auto* dstBase = static_cast<PropInstance*>(instBuf_[frameIndex].mapped);
     if (dstBase == nullptr) return;
-    for (int s = 0; s < kPropShapeCount; ++s) {
+    for (int s = 0; s < kMeshCount; ++s) {
         const int r = r0 + s;
         const auto& src = lists[s];
         if (rangeCount_[r] == 0) continue;
+        // Mesh bounds in unit space (И5) — the same arithmetic as cull.comp:
+        // the instance's bounds centre is origin + rot·(scale·c), radius
+        // |scale·h|; a procedural shape (c = 0, h = 0.5) reads as before.
+        const vec3 bc = (meshes_[s].lo + meshes_[s].hi) * 0.5f;
+        const vec3 bh = (meshes_[s].hi - meshes_[s].lo) * 0.5f;
 
         auto* dst = dstBase + rangeBase_[r];
         uint32_t count = 0;
 
         for (const auto& inst : src) {
-            float dx = inst.origin.x - camPos.x;
-            float dy = inst.origin.y - camPos.y;
-            float dz = inst.origin.z - camPos.z;
+            const vec3 cOff = quat_rotate(
+                inst.rot, vec3{inst.scale.x * bc.x, inst.scale.y * bc.y,
+                               inst.scale.z * bc.z});
+            float dx = inst.origin.x + cOff.x - camPos.x;
+            float dy = inst.origin.y + cOff.y - camPos.y;
+            float dz = inst.origin.z + cOff.z - camPos.z;
 
             // Wrap each component to nearest image
             dx -= period * std::floor(dx / period + 0.5f);
@@ -476,11 +489,9 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
             dz -= period * std::floor(dz / period + 0.5f);
             // Nearest point of the instance bounds, mirroring cull.comp — a
             // centre-only test culled long legs whose near end was in view.
-            const float boundR =
-                0.5f * std::sqrt(inst.scale.x * inst.scale.x +
-                                 inst.scale.y * inst.scale.y +
-                                 inst.scale.z * inst.scale.z) +
-                0.1f;
+            const vec3 sh{inst.scale.x * bh.x, inst.scale.y * bh.y,
+                          inst.scale.z * bh.z};
+            const float boundR = length(sh) + 0.1f;
             const float dist = std::sqrt(dx * dx + dy * dy + dz * dz) - boundR;
             if (dist > fogEnd) continue; // entirely fogged to black
 

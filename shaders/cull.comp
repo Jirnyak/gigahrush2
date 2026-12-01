@@ -30,12 +30,15 @@ struct VkDrawIndexedIndirectCommand {
     uint firstInstance;
 };
 
-// Push constants layout (128 bytes guaranteed Vulkan maximum)
+// Push constants layout (128 bytes guaranteed Vulkan maximum — full)
 layout(push_constant) uniform CullPush {
     mat4  viewProj;      // 64B: View-Projection matrix
     vec4  camPos;        // 16B: xyz = camera pos, w = fogEnd radius
-    vec4  params;        // 16B: x = torusPeriod, y = float(vertexOffset)
-                         // (AABB-лейны снесены К5-A5: границы по-инстансные)
+    // Bounds of the range's MESH in its unit space (И5): a procedural shape
+    // spans exactly +-0.5, a model part may stick out of its segment box
+    // (toe, skirt). The instance bounds are this box scaled and rotated.
+    vec4  boundLo;       // 16B: xyz = mesh lo, w = torusPeriod
+    vec4  boundHi;       // 16B: xyz = mesh hi, w = float(vertexOffset)
     uint  objectCount;   //  4B: total input instances
     uint  indexCount;    //  4B: index count for mesh
     uint  firstIndex;    //  4B: first index offset
@@ -66,7 +69,7 @@ void main() {
     if (gID == 0) {
         outCmd.cmd.indexCount    = push.indexCount;
         outCmd.cmd.firstIndex    = push.firstIndex;
-        outCmd.cmd.vertexOffset  = int(push.params.y);
+        outCmd.cmd.vertexOffset  = int(push.boundHi.w);
         outCmd.cmd.firstInstance = push.firstInstance;
     }
 
@@ -77,7 +80,7 @@ void main() {
     // 1. Toroidal position snap relative to camera
     vec3 camPos = push.camPos.xyz;
     vec3 relPos = inst.origin - camPos;
-    float period = push.params.x;
+    float period = push.boundLo.w;
     if (period > 0.0) {
         relPos.x -= period * floor(relPos.x / period + 0.5);
         relPos.y -= period * floor(relPos.y / period + 0.5);
@@ -88,9 +91,15 @@ void main() {
     // point of the instance's bounds, not its centre: a long pipe leg whose
     // midpoint sits past fogEnd can still have an end 5 m from the camera
     // (centre-only culling made whole runs pop in and out with one step).
+    // Mesh bounds -> instance bounds: centre offset rot·(scale·c), half-extent
+    // scale·h in the instance's own axes. A procedural shape (c = 0, h = 0.5)
+    // reads exactly as the old ±0.5 rule.
+    vec3 bc = 0.5 * (push.boundLo.xyz + push.boundHi.xyz);
+    vec3 bh = 0.5 * (push.boundHi.xyz - push.boundLo.xyz);
+    vec3 cOff = quat_rotate(inst.rot, inst.scaleAndPad.xyz * bc);
     float fogEnd = push.camPos.w;
-    float boundR = 0.5 * length(inst.scaleAndPad.xyz) + 0.1;
-    if (fogEnd > 0.0 && length(relPos) - boundR > fogEnd) {
+    float boundR = length(inst.scaleAndPad.xyz * bh) + 0.1;
+    if (fogEnd > 0.0 && length(relPos + cOff) - boundR > fogEnd) {
         return; // Culled by distance fog
     }
 
@@ -117,8 +126,8 @@ void main() {
     // every long leg vanished). The world AABB of the ROTATED box is exact:
     // half-extent = sum over the box's own axes of |axis| * half (the old
     // max(x, y) yaw hedge undershot a square footprint at 45 degrees).
-    vec3 center = worldPos;
-    vec3 he = abs(inst.scaleAndPad.xyz) * 0.5;
+    vec3 center = worldPos + cOff;
+    vec3 he = abs(inst.scaleAndPad.xyz * bh);
     vec3 extents = abs(quat_rotate(inst.rot, vec3(1.0, 0.0, 0.0))) * he.x
                  + abs(quat_rotate(inst.rot, vec3(0.0, 1.0, 0.0))) * he.y
                  + abs(quat_rotate(inst.rot, vec3(0.0, 0.0, 1.0))) * he.z
