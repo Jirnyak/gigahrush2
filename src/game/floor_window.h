@@ -30,6 +30,7 @@
 #include "game/fast_travel.h"
 #include "game/floor_seam.h"
 #include "game/floor_spec.h"
+#include "game/interact_table.h"
 #include "game/light_table.h"
 #include "game/mob_spawn.h"
 #include "game/prop_light.h"

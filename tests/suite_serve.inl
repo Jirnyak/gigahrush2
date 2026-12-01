@@ -672,8 +672,8 @@ static void test_serve_one_door_resident_and_human() {
     ServeTick t{};
     const ServeCtx ctx{reg, pool, fr, nullptr, kT0};
     CHECK(serve_begin(ctx, res, rid, inside, t));
-    // Человек выбирает ПРИЦЕЛОМ: F на раковине — глагол её строки.
-    const VerbId hv = serve_prop_verb(PropId::Sink);
+    // Человек выбирает ПРИЦЕЛОМ: F на раковине — глагол её интерактора.
+    const VerbId hv = serve_interact_verb(InteractId::Sink);
     CHECK(hv == kVerbDrink);
     CHECK(serve_start(ctx, hum, hid, inside, hv, kInvalidItem, t) ==
           ServeRefusal::None);
@@ -1277,23 +1277,23 @@ static void test_serve_relief_anywhere_puddle_by_place() {
     // интеракциями»). Вещь называет глагол своей строкой; табличка и F — один
     // вызов. И ДАННЫЕ СВЯЗАНЫ: у вещи есть глагол деяния ⟺ на ней навес
     // `Serve` — новая койка без навеса (или навес на верстаке) красит обход.
-    CHECK(serve_prop_verb(PropId::BedCot) == kVerbSleep);
-    CHECK(serve_prop_verb(PropId::Sofa) == kVerbSleep);
-    CHECK(serve_prop_verb(PropId::KitchenStove) == kVerbEat);
-    CHECK(serve_prop_verb(PropId::KitchenTable) == kVerbEat);
-    CHECK(serve_prop_verb(PropId::Sink) == kVerbDrink);
-    CHECK(serve_prop_verb(PropId::ToiletPan) == kVerbToilet);
-    CHECK(serve_prop_verb(PropId::Terminal) >= kVerbCount);
-    std::uint32_t serveProps = 0, mismatched = 0;
-    for (std::size_t i = 0; i < kPropCount; ++i) {
-        const PropId pid = static_cast<PropId>(i);
-        const bool deed = serve_prop_verb(pid) < kVerbCount;
-        const bool hook = kPropTable[i].interactKind ==
-                          static_cast<std::uint8_t>(InteractKind::Serve);
-        serveProps += hook ? 1u : 0u;
+    CHECK(serve_interact_verb(InteractId::BedCot) == kVerbSleep);
+    CHECK(serve_interact_verb(InteractId::Sofa) == kVerbSleep);
+    CHECK(serve_interact_verb(InteractId::KitchenStove) == kVerbEat);
+    CHECK(serve_interact_verb(InteractId::KitchenTable) == kVerbEat);
+    CHECK(serve_interact_verb(InteractId::Sink) == kVerbDrink);
+    CHECK(serve_interact_verb(InteractId::ToiletPan) == kVerbToilet);
+    CHECK(serve_interact_verb(InteractId::Terminal) >= kVerbCount);
+    std::uint32_t serveRows = 0, mismatched = 0;
+    for (std::size_t i = 0; i < kInteractCount; ++i) {
+        const InteractId iid = static_cast<InteractId>(i);
+        if (iid == InteractId::Serve) continue; // базовый вид без мебели
+        const bool deed = serve_interact_verb(iid) < kVerbCount;
+        const bool hook = kInteractTable[i].kind == InteractKind::Serve;
+        serveRows += hook ? 1u : 0u;
         mismatched += deed != hook ? 1u : 0u;
     }
-    CHECK(serveProps == 6u);
+    CHECK(serveRows == 6u);
     CHECK(mismatched == 0u);
 
     // ЛЕЖАЩЕЕ НА ПОЛУ НЕ ОБЕЩАЕТСЯ (ревью готового кода, 2026-11-14). Хлеб,

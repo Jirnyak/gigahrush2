@@ -189,16 +189,17 @@ const char* focus_prompt(const Focus& f, const World& w, const Doors& doors,
                          const Registry* reg) {
     switch (f.what) {
     case Focus::What::Entity:
-        // НАВЕС ДЕЯНИЯ НУЖДЫ (CANON S27.1): у вещи табличка — имя ЕЁ деяния
-        // («сон», «трапеза», «питьё», «облегчение»), из строки actions.csv по
-        // глаголу строки пропа. Тот же приём, что у двери ниже (текст по
-        // состоянию цели), и тот же вызов, которым исполнит F (`serve_prop_verb`)
-        // — «F исполняет ровно то, что показано».
-        if (f.kind == Interactable::Kind::Serve && reg != nullptr &&
-            reg->valid(f.entity)) {
-            if (const PropOf* po = reg->try_get<PropOf>(f.entity)) {
-                const VerbId v = serve_prop_verb(po->id);
-                if (v < kVerbCount) return kActionNames[kVerbAction[v]];
+        // НАВЕС ДЕЯНИЯ НУЖДЫ (CANON S27.1, S32 П4б): у интерактора табличка —
+        // имя ЕЁ деяния («сон», «трапеза», «питьё», «облегчение»), из строки
+        // actions.csv по глаголу строки `interactables.csv`.
+        if (reg != nullptr && reg->valid(f.entity)) {
+            if (const Interactable* ia = reg->try_get<Interactable>(f.entity)) {
+                if (f.kind == Interactable::Kind::Serve) {
+                    const VerbId v = serve_interact_verb(ia->row);
+                    if (v < kVerbCount) return kActionNames[kVerbAction[v]];
+                }
+                if (interact_valid(ia->row))
+                    return interact_def(ia->row).prompt;
             }
         }
         return interact_def(f.kind).prompt; // текст — из таблицы, не литерал

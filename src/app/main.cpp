@@ -2980,8 +2980,8 @@ int main(int argc, char** argv) {
     // открывает прицел, станцию ищет дистанция»: источник один — g_focus.
     auto craft_station_under_aim = [&]() -> game::CraftStation {
         if (g_focus.what == game::Focus::What::Entity) {
-            if (const auto* po = reg.try_get<game::PropOf>(g_focus.entity)) {
-                const game::CraftStation st = game::prop_craft_station(po->id);
+            if (const auto* ia = reg.try_get<game::Interactable>(g_focus.entity)) {
+                const game::CraftStation st = game::interact_craft_station(ia->row);
                 if (st != game::CraftStation::Count) return st;
             }
         }
@@ -9034,9 +9034,9 @@ int main(int argc, char** argv) {
                         // несёт станция навеса; женитьбу «глагол ⟺ станция»
                         // держит генератор, поэтому проба одна.
                         if (!handled && aimedEnt) {
-                            const auto* po = reg.try_get<game::PropOf>(aimed);
-                            if (po != nullptr &&
-                                game::prop_craft_station(po->id) !=
+                            const auto* ia = reg.try_get<game::Interactable>(aimed);
+                            if (ia != nullptr &&
+                                game::interact_craft_station(ia->row) !=
                                     game::CraftStation::Count) {
                                 shell.window = UiWindow::Craft;
                                 sync_mouse_capture(false);
@@ -9127,14 +9127,14 @@ int main(int argc, char** argv) {
                             activeLayer != kInvalidLayer) {
                             handled = true;
                             const auto* nrF = reg.try_get<game::NpcRef>(player);
-                            const auto* po = reg.try_get<game::PropOf>(aimed);
+                            const auto* ia = reg.try_get<game::Interactable>(aimed);
                             if (nrF != nullptr && pool.valid(nrF->id) &&
-                                po != nullptr) {
+                                ia != nullptr) {
                                 const game::ServeCtx sc{
                                     reg, pool, floorRooms, &bus, simTick,
                                     &stack.layer(activeLayer), &excretedCells};
                                 const game::VerbId v =
-                                    game::serve_prop_verb(po->id);
+                                    game::serve_interact_verb(ia->row);
                                 deed_say(game::serve_start(
                                              sc, player, nrF->id, ppos, v,
                                              game::kInvalidItem, serveTick),

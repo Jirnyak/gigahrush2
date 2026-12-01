@@ -63,16 +63,20 @@ constexpr int kFlats = 10;
 // `declared` не спрашивает, так что ящик одинаково часто попадает в спальню и
 // в кладовку. Это долг ТОЙ сеялки (ровно тот класс, что закрыт здесь для
 // мебели), и чинить его надо там, а не дублированием ящика в этот список.
-constexpr PropId kKhrushiFurniture[] = {
-    PropId::BedCot,       // койка — спальня
-    PropId::ToiletPan,    // унитаз — санузел
-    PropId::KitchenStove, // плита — кухня
+struct FurniturePair {
+    PropId prop;
+    InteractId interact;
+};
+constexpr FurniturePair kKhrushiFurniture[] = {
+    {PropId::BedCot, InteractId::BedCot},         // койка — спальня
+    {PropId::ToiletPan, InteractId::ToiletPan},   // унитаз — санузел
+    {PropId::KitchenStove, InteractId::KitchenStove}, // плита — кухня
     // раковина — кухня и санузел (drink 14 / 10): питьё у места — прицелом на
     // вещь (CANON S27.1, 2026-11-14). После плиты: одноклеточная кухня
     // хрущей оставит плиту, пить можно у раковины санузла.
-    PropId::Sink,
-    PropId::Sofa,         // диван — зал (sleep 10 ровно по объявлению зала)
-    PropId::KitchenTable, // стол — кухня и зал
+    {PropId::Sink, InteractId::Sink},
+    {PropId::Sofa, InteractId::Sofa},             // диван — зал (sleep 10 ровно по объявлению зала)
+    {PropId::KitchenTable, InteractId::KitchenTable}, // стол — кухня и зал
 };
 static_assert(std::size(kKhrushiFurniture) <= kMaxStandSpots,
               "строк мебели больше, чем мест отдаёт room_stand_spots за один "
@@ -206,19 +210,22 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         const RoomId id = static_cast<RoomId>(i + 1); // RoomId = индекс + 1
         const auto declared = ctx.rooms.room_declared(id);
         int want = 0;
-        for (PropId p : kKhrushiFurniture)
-            if (prop_fits_room(p, declared)) ++want;
+        for (const FurniturePair& f : kKhrushiFurniture)
+            if (interact_fits_room(f.interact, declared)) ++want;
         if (want == 0) continue;
         wanted += static_cast<std::uint32_t>(want);
         const int n = room_stand_spots(world, ctx.rooms, id, salt, spots, want);
         if (n == 0) ++noSpot;
         int si = 0;
-        for (PropId p : kKhrushiFurniture) {
+        for (const FurniturePair& f : kKhrushiFurniture) {
             if (si >= n) break; // мест меньше, чем вещей — честно, не падение
-            if (!prop_fits_room(p, declared)) continue;
+            if (!interact_fits_room(f.interact, declared)) continue;
             const StandSpot& s = spots[si];
-            if (place_prop_standing(reg, world, layer, s.cx, s.cy, s.cz,
-                                    s.floorFace, s.backFace, p) != entt::null) {
+            if (const Entity ef = place_prop_standing(
+                    reg, world, layer, s.cx, s.cy, s.cz, s.floorFace,
+                    s.backFace, f.prop);
+                ef != entt::null) {
+                attach_prop_interact(reg, ef, f.interact);
                 ++count;
                 ++furnished;
             }

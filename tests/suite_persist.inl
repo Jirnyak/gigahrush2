@@ -97,6 +97,7 @@ void full_round_trip() {
         reg, w, vec3{8.5f * kCellSize, 9.5f * kCellSize, 11.0f * kCellSize},
         top_anchor(8, 9, 10), PropId::Terminal, layer);
     CHECK(offTerm != entt::null);
+    CHECK(attach_prop_interact(reg, offTerm, InteractId::Terminal) == offTerm);
     reg.get<Interactable>(offTerm).active = false;
 
     // Ящик-проп с НЕтривиальным инвентарём (бит-в-бит — главный гейт).
@@ -104,6 +105,7 @@ void full_round_trip() {
         reg, w, vec3{10.5f * kCellSize, 9.5f * kCellSize, 11.0f * kCellSize},
         top_anchor(10, 9, 10), PropId::SupplyCrate, layer);
     CHECK(crate != entt::null);
+    CHECK(attach_prop_interact(reg, crate, InteractId::Crate) == crate);
     {
         Container box{};
         box.kind = 2;
@@ -119,6 +121,7 @@ void full_round_trip() {
         reg, w, vec3{11.5f * kCellSize, 9.5f * kCellSize, 11.0f * kCellSize},
         top_anchor(11, 9, 10), PropId::LiftButton, layer);
     CHECK(btn != entt::null);
+    CHECK(attach_prop_interact(reg, btn, InteractId::LiftCall) == btn);
     reg.emplace_or_replace<DoorRef>(btn, DoorRef{5});
 
     // Сорванный проп: детач тем же глаголом — теряет якорь, статику, обретает
@@ -129,6 +132,7 @@ void full_round_trip() {
         reg, w, vec3{12.5f * kCellSize, 9.5f * kCellSize, 11.0f * kCellSize},
         top_anchor(12, 9, 10), PropId::Terminal, layer);
     CHECK(torn != entt::null);
+    CHECK(attach_prop_interact(reg, torn, InteractId::Terminal) == torn);
     prop_detach(reg, torn, bus);
     CHECK(!reg.all_of<StaticPropTag>(torn));
     // Лежащая ПОЗА (v4): тело перевёрнуто — 120° вокруг (1,1,1). Сейв обязан
@@ -314,8 +318,11 @@ void full_round_trip() {
             CHECK(box->inv.slots[0].condition == 13);
             CHECK(box->inv.slots[63].condition == 90);
         }
-        if (const Interactable* ia = reg2.try_get<Interactable>(e))
+        if (const Interactable* ia = reg2.try_get<Interactable>(e)) {
             if (!ia->active) ++inactive;
+            if (reg2.get<const PropOf>(e).id == PropId::SupplyCrate)
+                CHECK(ia->row == InteractId::Crate);
+        }
         if (const DoorRef* dr = reg2.try_get<DoorRef>(e)) {
             ++doorRefs;
             CHECK(dr->group == 5u);

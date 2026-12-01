@@ -41,16 +41,20 @@ namespace {
 // `prop_fits_room` он не доходит, его просто нет в списке. Тару сеет
 // `spawn_floor_containers`, и она глаголослепа (комната — равномерный хеш по
 // всему списку, `declared` не спрашивается) — это её долг, не этого прохода.
-constexpr PropId kPadicFurniture[] = {
-    PropId::BedCot,
-    PropId::ToiletPan,
-    PropId::KitchenStove,
+struct FurniturePair {
+    PropId prop;
+    InteractId interact;
+};
+constexpr FurniturePair kPadicFurniture[] = {
+    {PropId::BedCot, InteractId::BedCot},
+    {PropId::ToiletPan, InteractId::ToiletPan},
+    {PropId::KitchenStove, InteractId::KitchenStove},
     // РАКОВИНА (2026-11-14): питьё у места теперь — прицелом на вещь (CANON
     // S27.1), а вода была объявлена у комнаты без предмета. Встаёт по глаголу
-    // туда, где комната ЖИВЁТ питьём (ниша 14, санузел 10 — `prop_fits_room`),
+    // туда, где комната ЖИВЁТ питьём (ниша 14, санузел 10 — `interact_fits_room`),
     // ПОСЛЕ плиты: в тесной комнате порядок списка — приоритет.
-    PropId::Sink,
-    PropId::KitchenTable,
+    {PropId::Sink, InteractId::Sink},
+    {PropId::KitchenTable, InteractId::KitchenTable},
 };
 static_assert(std::size(kPadicFurniture) <= kMaxStandSpots,
               "строк мебели больше, чем мест отдаёт room_stand_spots за один "
@@ -154,19 +158,22 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         const RoomId id = static_cast<RoomId>(i + 1); // RoomId = индекс + 1
         const auto declared = ctx.rooms.room_declared(id);
         int want = 0;
-        for (PropId p : kPadicFurniture)
-            if (prop_fits_room(p, declared)) ++want;
+        for (const FurniturePair& f : kPadicFurniture)
+            if (interact_fits_room(f.interact, declared)) ++want;
         if (want == 0) continue;
         wanted += static_cast<std::uint32_t>(want);
         const int n = room_stand_spots(world, ctx.rooms, id, salt, spots, want);
         if (n == 0) ++noSpot;
         int si = 0;
-        for (PropId p : kPadicFurniture) {
+        for (const FurniturePair& f : kPadicFurniture) {
             if (si >= n) break; // мест меньше, чем вещей — честно, не падение
-            if (!prop_fits_room(p, declared)) continue;
+            if (!interact_fits_room(f.interact, declared)) continue;
             const StandSpot& s = spots[si];
-            if (place_prop_standing(reg, world, layer, s.cx, s.cy, s.cz,
-                                    s.floorFace, s.backFace, p) != entt::null) {
+            if (const Entity ef = place_prop_standing(
+                    reg, world, layer, s.cx, s.cy, s.cz, s.floorFace,
+                    s.backFace, f.prop);
+                ef != entt::null) {
+                attach_prop_interact(reg, ef, f.interact);
                 ++count;
                 ++furnished;
             }

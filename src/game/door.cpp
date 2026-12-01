@@ -381,9 +381,11 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                 const Entity btn = spawn_prop_from_id(
                     reg, w, bp, a, PropId::LiftButton, layer,
                     prop_wall_yaw(a.face));
-                if (btn != entt::null)
+                if (btn != entt::null) {
+                    attach_prop_interact(reg, btn, InteractId::LiftCall);
                     reg.emplace_or_replace<DoorRef>(btn,
                                                     DoorRef{doors.lift[hub]});
+                }
             } else {
                 std::fprintf(stderr,
                              "[lift] hub %d: у косяка нет открытой грани — "
@@ -404,8 +406,11 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                     (static_cast<float>(hcy) + 0.5f -
                      static_cast<float>(oy) * 0.42f) * kCellSize,
                     (static_cast<float>(pcz) + 0.65f) * kCellSize};
-                spawn_prop_from_id(reg, w, pp, a, PropId::LiftPanel, layer,
-                                   prop_wall_yaw(a.face));
+                const Entity pnl = spawn_prop_from_id(
+                    reg, w, pp, a, PropId::LiftPanel, layer,
+                    prop_wall_yaw(a.face));
+                if (pnl != entt::null)
+                    attach_prop_interact(reg, pnl, InteractId::LiftPanel);
             } else {
                 std::fprintf(stderr,
                              "[lift] hub %d: у стены кабины нет открытой "

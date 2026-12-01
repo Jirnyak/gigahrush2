@@ -58,8 +58,9 @@ inline float prop_wall_yaw(std::uint8_t face) {
 // лифт-лимб 1).
 struct Interactable {
     using Kind = InteractKind;
-    Kind kind;
+    Kind kind = Kind::Terminal;
     bool active = true;
+    InteractId row = kNoInteract; // строка смысла data/interactables.csv (П4б)
 };
 
 // Filter tags live in ecs/components.h (core) so the body collector
@@ -149,14 +150,26 @@ struct PropOf {
     PropId id;
 };
 
-// Spawn from data/props.csv row (PropId). shape/fall/interact/color/emissive/
-// matId/reach come from the generated table — call sites must not hardcode
-// those. yaw/animPhase/flags stay procedural (placement). [jirnyak.md] §21.
+// Spawn from data/props.csv row (PropId) — pure model only (П4в): shape,
+// fallMode, color, emissive, matId, mass, size (and charge until
+// everything-is-matter). Does NOT attach Interactable or room supply; callers
+// hang Interactable/PropLight via attach_prop_interact / attach_prop_light.
 Entity spawn_prop_from_id(Registry& reg, const World& world, const vec3& worldPos,
                           const SubVoxelAnchor& anchor, PropId id,
                           LayerId layer = 0, float yaw = 0.0f,
                           std::uint8_t animPhase = 0, std::uint8_t flags = 0,
                           bool gateAnchor = true);
+
+// Spawn a bare anchored carrier without a 3D prop model (CANON S32 П4в): e.g.
+// wall switch, bare light fixture, or hidden wall stash.
+Entity spawn_anchor_carrier(Registry& reg, const World& world,
+                            const vec3& worldPos, const SubVoxelAnchor& anchor,
+                            LayerId layer = 0, bool gateAnchor = true);
+
+// Навес интерактора на сущность (CANON S32 П4б/П4в): ставит Interactable
+// строки `id` и обновляет оснащение комнаты (`supply_interact_at`). kNoInteract
+// снимает навес. Возвращает `prop` (или entt::null, если сущность мертва).
+Entity attach_prop_interact(Registry& reg, Entity prop, InteractId id);
 
 // ГЛАГОЛ ДЕТАЧА для пути восстановления (S20.6 закон 3): тот же единственный
 // детач, которым платят валидатор якорей и попадание снаряда, — снимает якорь,
@@ -319,20 +332,11 @@ int room_stand_spots(const World& world, const FloorRooms& rooms,
                      std::uint16_t id, std::uint32_t salt, StandSpot* out,
                      int max);
 
-// ГОДИТСЯ ЛИ ВЕЩЬ КОМНАТЕ — ПО ГЛАГОЛУ, А НЕ ПО «ВИДУ» (S12.2: вида комнаты
-// нет, есть вектор глаголов). Годится, когда вещь несёт глагол, которым
-// комната УЖЕ ЖИВЁТ: объявленное предложение (`Room::declared` — неразрушимая
-// часть, работает с генерации) не слабее того, что добавит сама вещь
-// (`kPropVerbs` — колонка verbs строки props.csv).
-//
-// ПОРОГ ВЫВЕДЕН, А НЕ НАЗНАЧЕН, и он содержательный: койка даёт `sleep 17`,
-// спальня объявила 30 — койка её; зал объявил `sleep 10` (диван вполсилы) —
-// койки в зале нет, потому что зал этим глаголом не ЖИВЁТ, он его лишь
-// допускает. Стол даёт `eat 4`/`social 3` и встаёт и в кухню (eat 12), и в
-// зал (social 12). Ни одного числа руками: обе стороны сравнения — строки
-// данных.
-bool prop_fits_room(PropId id, std::span<const std::int16_t, kVerbCount> declared);
-bool prop_fits_room(PropId id, const Room& r);
+// ГОДИТСЯ ЛИ ВЕЩЬ КОМНАТЕ — ПО ГЛАГОЛУ, А НЕ ПО «ВИДУ» (S12.2, CANON S32 П4б):
+// глаголы живут в строке интерактора (`kInteractVerbs`), а не модели.
+bool interact_fits_room(InteractId id,
+                        std::span<const std::int16_t, kVerbCount> declared);
+bool interact_fits_room(InteractId id, const Room& r);
 
 // ---- ФРЕЙМ ПОСТАНОВКИ — чистая геометрия, общая у глаголов постановки и сеялок
 // сборщика ([floor_dress.h]). «Пол», «потолок», «стена» — слова фрейма

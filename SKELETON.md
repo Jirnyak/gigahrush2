@@ -287,7 +287,7 @@ accessors above», то есть 6 сырых доступов — ЗАЯВЛЕ�
 | что | как в коде | статус |
 |---|---|---|
 | каталоги `core < world < ecs < sim < game < {audio, input, render} < app` | стена `ladder_dir_ok@tools/check_ladder.cmake`, пин `wall=0` в ctest `ladder` | **ПРАВДА** — 0 включений вверх и вбок на **318** файлах; до 2026-12-01 держалось обычаем |
-| у каждого модуля `src/game` одна ступень | манифест `tools/ladder_rungs.txt`, решение `ladder_allowed@tools/check_ladder.cmake` | **ПРАВДА** — закрытый список, **112** модулей (после срезов S33 1–9, 12, 17–19 и П4 шага 0: `seed_ceiling_lights@src/game/floor_dress.h`, `FloorPlaceCtx@src/game/floor_seam.h`, `deed_publish@src/game/deed.h`, `kWitnessSightM@src/game/perceive.h`, `Charge@src/game/charge.h`, `DamageChannel@src/game/damage_channel.h`, `body_row@src/game/prey.h`, `equipped_ranged@src/game/ranged_pick.h`, `floor_standable@src/world/surface.h`, `serve_prop_verb@src/game/prop_verb.h`, `door_crowd_step@src/game/door_crowd.h`) |
+| у каждого модуля `src/game` одна ступень | манифест `tools/ladder_rungs.txt`, решение `ladder_allowed@tools/check_ladder.cmake` | **ПРАВДА** — закрытый список, **112** модулей (после срезов S33 1–9, 12, 17–19 и П4 шага 0: `seed_ceiling_lights@src/game/floor_dress.h`, `FloorPlaceCtx@src/game/floor_seam.h`, `deed_publish@src/game/deed.h`, `kWitnessSightM@src/game/perceive.h`, `Charge@src/game/charge.h`, `DamageChannel@src/game/damage_channel.h`, `body_row@src/game/prey.h`, `equipped_ranged@src/game/ranged_pick.h`, `floor_standable@src/world/surface.h`, `serve_interact_verb@src/game/prop_verb.h`, `door_crowd_step@src/game/door_crowd.h`) |
 | ни одного включения вверх по манифесту | ведомость `tools/ladder_ledger.txt` (род `up`) | **РАСХОЖДЕНИЕ** — **9** пар «файл цель» (после срезов S33 1–9, 12, 17–19, были 31), заморожены, тают |
 | граф модулей ацикличен | `ladder_cycle_members@tools/check_ladder.cmake`, род `cycle` | **РАСХОЖДЕНИЕ** — **25** модулей из 112 (только узел тел/пропов/зон; кольцо сборщика из 5 срезано `floor_seam`, f79c9069; были 42) |
 | состояние фракций (матрица) снизу не читается | род `faction`: токены `bodies_hostile@src/game/faction_relations.h` и иные | **РАСХОЖДЕНИЕ** — **14** строк: восприятие (срез с Ш3) и спящий макросим |
@@ -670,7 +670,7 @@ grep -c 'room_at\|FloorRooms\|declared\[\|supply\[' src/game/place.h   → 6
 арифметикой, и это гейт, а не проза: своя жилая комната (объявлено 30 + койка
 17) в восьми клетках даёт 47 − 8 = **39**, одинокая койка в одной клетке —
 17 − 1 = **16**. Оба числа 30 и 17 взяты из ЖИВЫХ данных, а не из теста:
-`src/game/floors/khrushi/khrushi_gen.cpp` объявляет спальне 30, а `kPropVerbs@src/game/prop_table.h` даёт
+`src/game/floors/khrushi/khrushi_gen.cpp` объявляет спальне 30, а `kInteractVerbs@src/game/interact_table.h` даёт
 `bed_cot` ровно 17.
 
 Несходящаяся размерность — тот дефект, который у соседнего проекта дал перекос
@@ -875,7 +875,7 @@ CANON S9: «глобальных все-со-всеми не существуе�
 | слагаемое канона S12.4 | в коде | статус |
 |---|---|---|
 | ОБЪЯВЛЕНО | SoA-колонка `declaredArchetypes` в `FloorRooms@src/game/room.h` (`i16 × 20` через `kVerbCount@src/game/verb_table.h`, фасад `Room::declared`), пишут все три модуля | **ПРАВДА** |
-| ОСНАЩЕНИЕ | `supply_add_prop@src/game/room_supply.h` → `supply`, 3 прод-вызывающих в `src/game/prop_system.cpp` | **ПРАВДА** |
+| ОСНАЩЕНИЕ | `supply_add_interact@src/game/room_supply.h` → `supply`, 3 прод-вызывающих в `src/game/prop_system.cpp` | **ПРАВДА** |
 | ЗАПАС | `supply_add_item@src/game/room_supply.h` → тот же `supply`, 3 прод-вызывающих (`src/game/loot.cpp` ×2, `src/game/container.cpp`) | **ПРАВДА** |
 | СРЕДА / ФОРМА / НАРОД | — | **в коде НЕТ** |
 
@@ -893,8 +893,8 @@ S12.3». **Решение владельца 2026-10-01: склейка есть
 * **S12.3** прямо пишет про того, кто это читает: «Голодный ищет высокое *есть* и
   **получает оба, не зная, из чего оно сложилось**».
 * Различие «расходуется?» из таблицы S12.3 — свойство СТОЛА, а не комнаты, и оно
-  уже выражено раздельными писателями: проп идёт через
-  `supply_add_prop@src/game/room_supply.h`, предмет — через
+  уже выражено раздельными писателями: интерактор идёт через
+  `supply_add_interact@src/game/room_supply.h`, предмет — через
   `supply_add_item@src/game/room_supply.h`.
 
 Поэтому правится КАРТА, а не код и не канон. Строка 11 сводного реестра
@@ -942,7 +942,7 @@ S12.3». **Решение владельца 2026-10-01: склейка есть
 | тикает один проход, без аллокаций, без ветки «игрок» | `needs_step@src/game/needs.h`; род определяется компонентой `CameraTag`, а не флагом | **ПРАВДА** (CANON S7) |
 | провод сейва выведен, паддинг не едет | `kNeedsWire@src/game/save.h` | **ПРАВДА** |
 | **нужда → решение читается ПО СЫРЫМ ПОЛЯМ** | `src/game/ai.cpp` берёт `pool.needs(id)` и читает `.sleep`/`.food` как float, минуя словарь глаголов и минуя комнату | **РАСХОЖДЕНИЕ, СУЖЕННОЕ 2026-10-01**: так по-прежнему решается ИНТЕНТ, но решение о МЕСТЕ идёт через словарь — `demand_from_needs@src/game/place.h` переводит те же бары в `kVerbCount`-широкий вектор глаголов |
-| утоление — ОДНА дверь для любого тела (CANON S27.1) | дверь — `serve_start@src/game/serve.h` (окно `Acting` помнит предмет своей сумки, `ActWindow@src/game/action.h`), поллер всех окон деяния — `serve_step@src/game/serve.h`, выбиратели — `serve_begin@src/game/serve.h` (житель, сумма S13), `serve_prop_verb@src/game/prop_verb.h` и `serve_item_verb@src/game/serve.h` (человек: F на вещи под прицелом — навес `Serve` из `data/props.csv`, «Использовать», P — намерениями `useItemWanted`/`reliefWanted` в `src/app/main.cpp`); окно — поток (`acting_take_flow@src/game/action.h`), моча — материя (`relief_urine@src/game/needs.h`); мгновенного пути носителя камеры нет — `use_best_food`/`use_best_drink` снесены, оболочке вызывать клок нужд мимо двери запрещает правило `source_rules` (`tools/check_source_rules.cmake`) | **ПРАВДА** с 2026-11-14 (живой прибор `--action utolenie`: вода растёт только в конце окна питья, P опорожняет за 25 с). Остаток — аптечка: `use_best_heal@src/game/loot.h` мгновенна, у глагола `heal` нет строки деяния |
+| утоление — ОДНА дверь для любого тела (CANON S27.1) | дверь — `serve_start@src/game/serve.h` (окно `Acting` помнит предмет своей сумки, `ActWindow@src/game/action.h`), поллер всех окон деяния — `serve_step@src/game/serve.h`, выбиратели — `serve_begin@src/game/serve.h` (житель, сумма S13), `serve_interact_verb@src/game/prop_verb.h` и `serve_item_verb@src/game/serve.h` (человек: F на вещи под прицелом — навес `Serve` из `data/interactables.csv`, «Использовать», P — намерениями `useItemWanted`/`reliefWanted` в `src/app/main.cpp`); окно — поток (`acting_take_flow@src/game/action.h`), моча — материя (`relief_urine@src/game/needs.h`); мгновенного пути носителя камеры нет — `use_best_food`/`use_best_drink` снесены, оболочке вызывать клок нужд мимо двери запрещает правило `source_rules` (`tools/check_source_rules.cmake`) | **ПРАВДА** с 2026-11-14 (живой прибор `--action utolenie`: вода растёт только в конце окна питья, P опорожняет за 25 с). Остаток — аптечка: `use_best_heal@src/game/loot.h` мгновенна, у глагола `heal` нет строки деяния |
 | кривая давления нужды — ОДНА на всех решателей | `needs_low_pressure@src/game/needs.h`, `needs_high_pressure@src/game/needs.h`, `needs_health_pressure@src/game/needs.h`: переехали из анонимного пространства `src/game/ai.cpp` 2026-10-01, когда у них появился второй читатель. Подстановка непросеянной строки — там же, `needs_row_for@src/game/needs.h` | **ПРАВДА** — две кривые над одной величиной есть форма §64 (два закона об одном, различающиеся единицами), и этого не случилось |
 
 ### ⚠ ЧЕТЫРЕ МЁРТВЫЕ ССЫЛКИ ПРОЗЫ, И ОДНА ИЗ НИХ НЕСУЩАЯ
@@ -1078,7 +1078,7 @@ BFS проходим, и кратчайший путь к якорю решёт�
 | что | адрес | статус |
 |---|---|---|
 | общий словарь глаголов, **20** строк из CSV | `kVerbCount@src/game/verb_table.h`, источник `data/verbs.csv` | **ПРАВДА** |
-| его УЖЕ делят три стола: комната, проп, предмет | `declaredArchetypes`/`supplies` в `FloorRooms@src/game/room.h` (фасад `Room@src/game/room.h`); `kPropVerbs@src/game/prop_table.h`; `kItemVerbs@src/game/item_table.h` | **ПРАВДА** |
+| его УЖЕ делят три стола: комната, интерактор, предмет | `declaredArchetypes`/`supplies` в `FloorRooms@src/game/room.h` (фасад `Room@src/game/room.h`); `kInteractVerbs@src/game/interact_table.h`; `kItemVerbs@src/game/item_table.h` | **ПРАВДА** |
 | плюс четвёртый потребитель — деяние | `deed_publish@src/game/deed.h` несёт `VerbId` | **ПРАВДА** |
 | цена ОПЫТА деяния — тоже строка таблицы, и деяние везёт её в себе | `kVerbXp@src/game/verb_table.h` — цена по умолчанию в `deed_publish@src/game/deed.h`; читатель `deed_xp_step@src/game/xp.h` | **ПРАВДА** (2026-11-30, verbs-xp О1–О2) |
 | цена деяния — СТРОКА ТАБЛИЦЫ, не число в коде | `kVerbRelDelta@src/game/verb_table.h`, `kVerbRepDelta@src/game/verb_table.h`, `kVerbTurfMultE3@src/game/verb_table.h`, `kVerbVictimMultE3@src/game/verb_table.h`, `kVerbHearM@src/game/verb_table.h` | **ПРАВДА** (CANON S19.2) |
@@ -1454,7 +1454,7 @@ contract.h/.cpp, каталог quests.csv и сьют suite_quest.inl — **319
 | 8 | **O(n²) в тике**: ~~скан медика~~ **СНЕСЁН 2026-11-08** (role.h); охота (`nearest_prey@src/game/hunt.h`) больше не O(n²) — ищет по 8-метровым корзинам; остаются лучи зрения `perceive_step@src/game/perceive.h` (`kPerceivePeriod@src/game/perceive.h` = 8) | VIII.2 | нет |
 | 9 | статического трения нет как закона: порог съезда не зависит от µ | IV.0 | §64в |
 | 10 | **два слагаемых скорера тождественно мертвы**: `rhythm` = 0 в восьми формулах (суточный ритм отдан модулю, CANON S15.4); `factionAssaultTarget` без писателя ⇒ интент не может выиграть argmax никогда (`p.armed` получил писателя: `src/game/ai.cpp:716 «            p.armed = selfRanged || selfMelee;»`). Живых полей контекста **18 из 27** (после сноса `samosborActive`/`samosborWarning`) | VIII.2 | нет |
-| 11 | **предложение комнаты — 3 слагаемых из 6.** ~~и в ДВУХ векторах: ОСНАЩЕНИЕ и ЗАПАС склеены~~ **ВТОРАЯ ПОЛОВИНА СНЯТА КАК ПЕРЕОЦЕНЁННАЯ 2026-10-01** (решение владельца): склейка есть КАНОН, а не нарушение — S12.4 задаёт предложение одним вектором как сумму шести слагаемых, а S12.3 прямо пишет, что голодный «получает оба, не зная, из чего оно сложилось». Различие «расходуется?» живёт у ПИСАТЕЛЕЙ, и они раздельны (`supply_add_prop@src/game/room_supply.h` против `supply_add_item@src/game/room_supply.h`). Открытым остаётся только счёт: СРЕДА/ФОРМА/НАРОД не построены | VIII.3 | нет |
+| 11 | **предложение комнаты — 3 слагаемых из 6.** ~~и в ДВУХ векторах: ОСНАЩЕНИЕ и ЗАПАС склеены~~ **ВТОРАЯ ПОЛОВИНА СНЯТА КАК ПЕРЕОЦЕНЁННАЯ 2026-10-01** (решение владельца): склейка есть КАНОН, а не нарушение — S12.4 задаёт предложение одним вектором как сумму шести слагаемых, а S12.3 прямо пишет, что голодный «получает оба, не зная, из чего оно сложилось». Различие «расходуется?» живёт у ПИСАТЕЛЕЙ, и они раздельны (`supply_add_interact@src/game/room_supply.h` против `supply_add_item@src/game/room_supply.h`). Открытым остаётся только счёт: СРЕДА/ФОРМА/НАРОД не построены | VIII.3 | нет |
 | 12 | степень двойки объявлена, но не обналичена: `wrapi@src/core/wrap.h` сворачивает мир через `%` | I.0 | нет (решение владельца — не трогать) |
 | 13 | пятый корневой кап (`kMaxBodies@src/render/prop_pass.h`) живёт в рендере (динамический набор `PropPass@src/render/prop_pass.h`, прежний проход тел снесён в `52afa10b`) | I.3 | нет |
 | 14 | ~~**сравнение хэндла с id-сентинелом** на единственной точке вызова оффера; работает СЛУЧАЙНО (обе константы `0xFFFFFFFF`)~~ **СНЕСЕНО 2026-11-08** (см. IX.3) | IX.3 | закрыто сносом |

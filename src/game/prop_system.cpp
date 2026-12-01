@@ -36,32 +36,18 @@ static PropFallMode fall_mode_from_u8(std::uint8_t v) {
     }
 }
 
-static Interactable::Kind interact_kind_from_u8(std::uint8_t v) {
-    // The ordinal IS the generated table row ([interact_table.h], CSV order).
-    // Out-of-range (255 = the generator's "None") maps to Kind::Count — the
-    // sanctioned "no interactive" sentinel: spawn_prop refuses to emplace the
-    // component for it. The old shape returned Kind::Loot here and relied on
-    // spawn_prop_from_id REMOVING the component afterwards — a latent mine:
-    // the first direct spawn_prop caller wanting "no interaction" would have
-    // shipped a lootable (the E-on-a-toilet class, §1.3 of the audit).
-    return v < kInteractCount ? static_cast<Interactable::Kind>(v)
-                              : Interactable::Kind::Count;
-}
-
-
-
-
 // Swap StaticPropTag -> DynamicBodyTag without destroying the entity
 // ([jirnyak.md] §18 — static set / body collector filter, no recreate).
 static void mark_dynamic(Registry& reg, Entity prop) {
     if (reg.all_of<StaticPropTag>(prop)) {
         reg.remove<StaticPropTag>(prop);
-        // Сорванный проп перестаёт быть ОСНАЩЕНИЕМ комнаты (живой хук
-        // supply, S12.4): сожгли диван — предложение вернулось к
-        // объявленному, а не осталось врать.
-        if (const auto* po = reg.try_get<PropOf>(prop))
-            if (const auto* t = reg.try_get<Transform>(prop))
-                supply_prop_at(reg, t->pos, po->id, -1);
+        // Сорванный носитель перестаёт давать ОСНАЩЕНИЕ комнаты (живой хук
+        // supply, S12.4, S32 П4б): сожгли диван — предложение вернулось к
+        // объявленному.
+        if (const auto* ia = reg.try_get<Interactable>(prop))
+            if (interact_valid(ia->row))
+                if (const auto* t = reg.try_get<Transform>(prop))
+                    supply_interact_at(reg, t->pos, ia->row, -1);
     }
     reg.emplace_or_replace<DynamicBodyTag>(prop);
 }
@@ -117,9 +103,10 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
                          matId, seed ^ 0xD157u);
         }
         // Погибший GpuHandoff-проп покидает ОСНАЩЕНИЕ (живой хук supply,
-        // S12.4) — тем же законом, что детач ниже (mark_dynamic).
-        if (const auto* po = reg.try_get<PropOf>(prop))
-            supply_prop_at(reg, pos, po->id, -1);
+        // S12.4, S32 П4б) — тем же законом, что детач ниже (mark_dynamic).
+        if (const auto* ia = reg.try_get<Interactable>(prop))
+            if (interact_valid(ia->row))
+                supply_interact_at(reg, pos, ia->row, -1);
         reg.destroy(prop);
         return;
     }
@@ -630,27 +617,21 @@ Entity spawn_prop_from_id(Registry& reg, const World& world, const vec3& worldPo
 {
     if (!prop_valid(id)) return entt::null;
     const PropDef& d = prop_def(id);
+    // Модель не знает смысла (CANON S32 П4б/П4в): интерактор и свет вешает
+    // модуль или restore поверх через attach_prop_interact / attach_prop_light.
     Entity e = spawn_prop(reg, world, worldPos, anchor,
-                          interact_kind_from_u8(d.interactKind),
+                          Interactable::Kind::Count,
                           fall_mode_from_u8(d.fallMode),
                           prop_color(d),
                           d.shape,
                           layer, yaw, d.emissive, d.matId, animPhase, flags,
                           gateAnchor);
     if (e == entt::null) return entt::null;
-    // Строка таблицы на сущности: язык глаголов (S12.3) и любой будущий
-    // потребитель словаря спрашивают, ЧЕМ проп является, — supply комнаты
-    // (room_supply) читает kPropVerbs[id] через этот компонент.
     reg.emplace<PropOf>(e, PropOf{id});
-    // Поставленный проп — ОСНАЩЕНИЕ комнаты (живой хук supply, S12.4).
-    // На входе на этаж rebuild пересчитает с нуля — двойного счёта нет.
-    supply_prop_at(reg, worldPos, id, +1);
     // Universal mass from the table ([ecs/components.h] Mass): a falling or
     // thrown prop hits with E = m*v^2/2 like everything else in the game.
     reg.emplace_or_replace<Mass>(e, Mass{static_cast<float>(d.massG) * 0.001f});
-    // Строка-заряд ([charge.h] Charge): потенциал копируется на сущность.
-    // С триггером damage выстрел ВЗВОДИТ такой проп вместо детача
-    // (check_projectile_prop_hits ниже), детонацию решает charge_step.
+    // Строка-заряд ([charge.h] Charge): останется до эпика «всё — материя».
     if (prop_is_charge(d))
         reg.emplace<Charge>(e, Charge{d.explosiveG, d.chargeTrigger, 0});
     // Authored size: the unit shape is scaled to the table's exact metres.
@@ -658,13 +639,49 @@ Entity spawn_prop_from_id(Registry& reg, const World& world, const vec3& worldPo
         pm->scale = vec3{static_cast<float>(d.sizeXMm) * 0.001f,
                          static_cast<float>(d.sizeYMm) * 0.001f,
                          static_cast<float>(d.sizeZMm) * 0.001f};
-    // interact=None in props.csv (generator ordinal 255): the prop is scenery,
-    // not a verb — interact_kind_from_u8 отдал Kind::Count, и spawn_prop
-    // компонент не ставил. Снимать больше нечего. (Табличный reach_mm снесён
-    // 2026-11-07 — досягаемость выводится из роста смотрящего, body_reach.)
-    // Свет переехал в навес L5 ([game/prop_light.h] attach_prop_light, П4а):
-    // строка props.csv — только модель.
     return e;
+}
+
+Entity spawn_anchor_carrier(Registry& reg, const World& world,
+                            const vec3& worldPos, const SubVoxelAnchor& anchor,
+                            LayerId layer, bool gateAnchor)
+{
+    const int cx = wrap_macro(anchor.cx);
+    const int cy = wrap_macro(anchor.cy);
+    const int cz = wrap_macro(anchor.cz);
+    const AnchorUV uv =
+        anchor_face_uv(anchor.face, anchor.subX, anchor.subY, anchor.subZ);
+    if (gateAnchor &&
+        !anchor_alive(world, cx, cy, cz, anchor.face, uv.u, uv.v)) {
+        return entt::null;
+    }
+    Entity carrier = reg.create();
+    reg.emplace<Transform>(carrier, worldPos, layer);
+    reg.emplace<SubVoxelAnchor>(
+        carrier, SubVoxelAnchor{cx, cy, cz, anchor.subX, anchor.subY,
+                                anchor.subZ, anchor.face});
+    return carrier;
+}
+
+Entity attach_prop_interact(Registry& reg, Entity prop, InteractId id)
+{
+    if (prop == entt::null || !reg.valid(prop)) return entt::null;
+    const Transform* tr = reg.try_get<Transform>(prop);
+    const bool isStatic = reg.all_of<StaticPropTag>(prop) ||
+                          !reg.all_of<DynamicBodyTag>(prop);
+    if (const auto* prev = reg.try_get<Interactable>(prop)) {
+        if (interact_valid(prev->row) && isStatic && tr != nullptr)
+            supply_interact_at(reg, tr->pos, prev->row, -1);
+    }
+    if (!interact_valid(id)) {
+        reg.remove<Interactable>(prop);
+        return prop;
+    }
+    const InteractDef& d = interact_def(id);
+    reg.emplace_or_replace<Interactable>(prop, Interactable{d.kind, true, id});
+    if (isStatic && tr != nullptr)
+        supply_interact_at(reg, tr->pos, id, +1);
+    return prop;
 }
 
 
@@ -896,18 +913,18 @@ Entity place_prop_hanging(Registry& reg, const World& world, LayerId layer,
                               yaw, animPhase, /*flags*/ 0);
 }
 
-bool prop_fits_room(PropId id,
-                    std::span<const std::int16_t, kVerbCount> declared) {
-    if (!prop_valid(id)) return false;
+bool interact_fits_room(InteractId id,
+                        std::span<const std::int16_t, kVerbCount> declared) {
+    if (!interact_valid(id)) return false;
     const std::array<std::int16_t, kVerbCount>& pv =
-        kPropVerbs[static_cast<std::size_t>(id)];
+        kInteractVerbs[static_cast<std::size_t>(id)];
     for (std::size_t v = 0; v < kVerbCount; ++v)
         if (pv[v] > 0 && declared[v] >= pv[v]) return true;
     return false;
 }
 
-bool prop_fits_room(PropId id, const Room& r) {
-    return prop_fits_room(id, r.declared);
+bool interact_fits_room(InteractId id, const Room& r) {
+    return interact_fits_room(id, r.declared);
 }
 
 int room_stand_spots(const World& world, const FloorRooms& rooms,

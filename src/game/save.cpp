@@ -441,6 +441,7 @@ void visit_prop_rec(Ar& ar, R& rec) {
     ar.u8(rec.anchor.face);
     ar.u32(rec.doorGroup);
     ar.u16(rec.lightId);
+    ar.u16(rec.interactId);
     if (rec.flags & kPropRecHasContainer) {
         ar.u8(rec.box.kind);
         ar.b8(rec.box.opened);
@@ -958,8 +959,14 @@ std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
             if (const RigidBody* rb = reg.try_get<RigidBody>(e))
                 rec.q = rb->q;
         }
-        if (const Interactable* ia = reg.try_get<Interactable>(e))
+        if (const Interactable* ia = reg.try_get<Interactable>(e)) {
             if (!ia->active) rec.flags |= kPropRecInactive;
+            const InteractId iid = interact_valid(ia->row)
+                                       ? ia->row
+                                       : interact_id_by_kind(ia->kind);
+            if (interact_valid(iid))
+                rec.interactId = static_cast<std::uint16_t>(iid);
+        }
         if (const Container* box = reg.try_get<Container>(e)) {
             rec.flags |= kPropRecHasContainer;
             rec.box = *box;
@@ -1075,6 +1082,8 @@ std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
                                       rec.yaw, rec.animPhase, /*flags*/ 0,
                                       /*gateAnchor=*/false);
         if (e == entt::null) continue; // невалидная строка таблицы
+        if (interact_valid(static_cast<InteractId>(rec.interactId)))
+            attach_prop_interact(reg, e, static_cast<InteractId>(rec.interactId));
         if (light_valid(static_cast<LightId>(rec.lightId)))
             attach_prop_light(reg, e, static_cast<LightId>(rec.lightId));
         if (PropMesh* pm = reg.try_get<PropMesh>(e)) {

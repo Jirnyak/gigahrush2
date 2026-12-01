@@ -50,9 +50,10 @@
 #include "game/place.h"
 #include "game/serve.h"       // ServeTick/kVerbAction — деяние нужды (S24)
 #include "game/settle.h"      // rooms_bake_anchors, cell_has_exit_clearance
-#include "game/prop_table.h"  // kPropVerbs — «койка 17» из живых данных
+#include "game/interact_table.h" // kInteractVerbs — «койка 17» из живых данных
+#include "game/prop_table.h"
 #include "game/room.h"
-#include "game/room_supply.h" // supply_add_prop — ОСНАЩЕНИЕ настоящей дверью
+#include "game/room_supply.h"    // supply_add_interact — ОСНАЩЕНИЕ настоящей дверью
 #include "game/wander.h"      // wander_init/wander_step — слабейший заявитель + MacroGrid
 #include "world/anchor.h"     // anchor_alive
 #include "world/surface.h"    // surface_face_at
@@ -489,8 +490,9 @@ static void test_place_pick_names_its_verb() {
 
 static void test_place_canon_s13_3_example() {
     using namespace place_suite;
-    // «Койка 17» — не литерал теста, а строка таблицы пропов.
-    const std::int16_t cotSleep = kPropVerbs[static_cast<std::size_t>(PropId::BedCot)][kVerbSleep];
+    // «Койка 17» — не литерал теста, а строка таблицы интеракторов.
+    const std::int16_t cotSleep =
+        kInteractVerbs[static_cast<std::size_t>(InteractId::BedCot)][kVerbSleep];
     CHECK(cotSleep == 17);
     // «Объявлено 30» — то, что объявляет модуль хрущей своей спальне.
     constexpr std::int16_t kDeclaredBed = 30;
@@ -502,13 +504,13 @@ static void test_place_canon_s13_3_example() {
     const RoomId home = declare_cube(fr, bx + 8, by, bz, 1, kVerbSleep, kDeclaredBed);
     CHECK(home != kNoRoom);
     // Койка внутри — настоящей дверью оснащения (S12.4), не записью в поле.
-    supply_add_prop(fr, home, PropId::BedCot, +1);
+    supply_add_interact(fr, home, InteractId::BedCot, +1);
     CHECK(fr.room_supply(home)[kVerbSleep] == cotSleep);
 
     // Одинокая койка в одной клетке от тела: предложения объявлено ноль.
     const RoomId lone = declare_cube(fr, bx + 1, by, bz, 1, kVerbSleep, 0);
     CHECK(lone != kNoRoom);
-    supply_add_prop(fr, lone, PropId::BedCot, +1);
+    supply_add_interact(fr, lone, InteractId::BedCot, +1);
 
     DemandE3 d[kVerbCount] = {};
     d[kVerbSleep] = kDemandFull; // «хочу спать» на всю тысячу
@@ -526,8 +528,8 @@ static void test_place_canon_s13_3_example() {
 
     // «КОЙКУ ВЫНЕСЛИ → спит у себя без кровати» — та же шкала, без ветки:
     // 30 − 8 = 22 всё ещё больше, чем 0 − 1.
-    supply_add_prop(fr, home, PropId::BedCot, -1);
-    supply_add_prop(fr, lone, PropId::BedCot, -1);
+    supply_add_interact(fr, home, InteractId::BedCot, -1);
+    supply_add_interact(fr, lone, InteractId::BedCot, -1);
     const PlacePick after = place_pick(fr, d, bx, by, bz);
     CHECK(after.room == home);
     CHECK(after.score == kDeclaredBed - 8);

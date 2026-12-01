@@ -155,6 +155,7 @@ std::uint32_t seed_wall_interactables(Registry& reg, const World& world,
                 // (легаси-ковёр 10%+10% устилал комнаты тысячами).
                 PropId pid{};
                 LightId lid = kNoLight;
+                InteractId iid = kNoInteract;
                 bool picked = false;
                 std::uint32_t acc = 0;
                 for (std::size_t b = 0; b < bandCount && !picked; ++b) {
@@ -163,6 +164,7 @@ std::uint32_t seed_wall_interactables(Registry& reg, const World& world,
                     if (wsel < acc) {
                         pid = bands[b].prop;
                         lid = bands[b].light;
+                        iid = bands[b].interact;
                         picked = true;
                     }
                 }
@@ -184,6 +186,7 @@ std::uint32_t seed_wall_interactables(Registry& reg, const World& world,
                 Entity e = place_prop_on_wall(reg, world, layer, wc.x, wc.y,
                                               wc.z, wallFace, pid, anim);
                 if (e != entt::null) {
+                    if (iid != kNoInteract) attach_prop_interact(reg, e, iid);
                     if (lid != kNoLight) attach_prop_light(reg, e, lid);
                     ++count;
                 }
@@ -257,6 +260,7 @@ std::uint32_t seed_floor_standing_devices(Registry& reg, const World& world,
                 // арифметика накопления, что у стен.
                 PropId pid{};
                 LightId lid = kNoLight;
+                InteractId iid = kNoInteract;
                 bool picked = false;
                 std::uint32_t acc = 0;
                 for (std::size_t b = 0; b < bandCount && !picked; ++b) {
@@ -265,6 +269,7 @@ std::uint32_t seed_floor_standing_devices(Registry& reg, const World& world,
                     if (wsel < acc) {
                         pid = bands[b].prop;
                         lid = bands[b].light;
+                        iid = bands[b].interact;
                         picked = true;
                     }
                 }
@@ -282,6 +287,7 @@ std::uint32_t seed_floor_standing_devices(Registry& reg, const World& world,
                     reg, world, layer, fc.x, fc.y, fc.z, floorFace,
                     anchor_face_pack(wall.axis, -wall.sign), pid, anim);
                 if (e != entt::null) {
+                    if (iid != kNoInteract) attach_prop_interact(reg, e, iid);
                     if (lid != kNoLight) attach_prop_light(reg, e, lid);
                     ++count;
                 }

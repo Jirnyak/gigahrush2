@@ -3,7 +3,7 @@
 // tagged by Transform.layer. PropPass is render-only; sim+HUD must not read it.
 
 #include "game/container.h"  // spawn_floor_containers — the clear_layer_props seam test
-#include "game/craft.h"      // prop_craft_station — станция как параметр навеса
+#include "game/craft.h"      // interact_craft_station — станция как параметр навеса
 #include "game/floor_gen.h"  // generate_floor — real floor geometry for that seam
 #include "game/floors/padic/padic.h"
 #include "game/floor_spec.h"
@@ -11,7 +11,7 @@
 #include "game/prop_light.h" // PropLight, attach_prop_light — навес света (L5)
 #include "game/prop_system.h"
 #include "game/floor_dress.h"   // общие сеялки постановки (сборщик)
-#include "game/prop_verb.h"   // serve_prop_verb — глагол вещи (таблица)
+#include "game/prop_verb.h"   // serve_interact_verb — глагол интерактора (таблица)
 #include "game/action.h"     // Acting / acting_phase_e3 — поза глаголов И3в
 #include "game/body_pose.h"  // form_part_joint, body_parts_step — поза тела
 #include "game/look.h"       // Look — перёд живого тела
@@ -2089,19 +2089,19 @@ static void test_clear_layer_props_spares_containers() {
 // тот же: на унитазе ровно ЕГО интеракция (облегчение), не замки этажа и не
 // ничего. Мутация «вернуть Terminal на плиту» красит строку плиты.
 static void test_furniture_is_not_a_terminal() {
-    const auto serve = static_cast<std::uint8_t>(game::InteractKind::Serve);
-    CHECK(game::prop_def(game::PropId::KitchenStove).interactKind == serve);
-    CHECK(game::prop_def(game::PropId::KitchenTable).interactKind == serve);
-    CHECK(game::prop_def(game::PropId::ToiletPan).interactKind == serve);
-    CHECK(game::prop_def(game::PropId::BedCot).interactKind == serve);
-    // ЛАМПЫ — ТОЖЕ СЦЕНОГРАФИЯ (чистка 2026-11-07): висячий промпт
-    // «LIGHT BULB» снят — ветки исполнения E не было никогда.
-    CHECK(game::prop_def(game::PropId::BareBulb).interactKind == 255);
-    CHECK(game::prop_def(game::PropId::FloodLamp).interactKind == 255);
-    CHECK(game::prop_def(game::PropId::PadicStairBulb).interactKind == 255);
-    CHECK(game::prop_def(game::PropId::StreetLamp).interactKind == 255);
-    // Контроль обратной полярности: у ящика интерактив ЕСТЬ (экран обыска).
-    CHECK(game::prop_def(game::PropId::SupplyCrate).interactKind != 255);
+    // П4б/П4в: смысл (интерактор) отвязан от модели пропа (`props.csv`).
+    // Строка интерактора в interactables.csv несёт вид поведения; голая
+    // модель рождается БЕЗ Interactable, пока сборщик/модуль не повесит навес.
+    CHECK(game::interact_def(game::InteractId::KitchenStove).kind ==
+          game::InteractKind::Serve);
+    CHECK(game::interact_def(game::InteractId::KitchenTable).kind ==
+          game::InteractKind::Serve);
+    CHECK(game::interact_def(game::InteractId::ToiletPan).kind ==
+          game::InteractKind::Serve);
+    CHECK(game::interact_def(game::InteractId::BedCot).kind ==
+          game::InteractKind::Serve);
+    CHECK(game::interact_def(game::InteractId::Crate).kind ==
+          game::InteractKind::Crate);
 
     Registry reg;
     World world;
@@ -2113,24 +2113,29 @@ static void test_furniture_is_not_a_terminal() {
     const auto e = game::spawn_prop_from_id(reg, world, pos, anchor,
                                             game::PropId::ToiletPan, 3);
     CHECK(reg.valid(e));
-    // Навес деяния — свой, не чужой.
+    // Модель чиста — интерактора нет до явного attach_prop_interact.
+    CHECK(!reg.all_of<game::Interactable>(e));
+    CHECK(game::attach_prop_interact(reg, e, game::InteractId::ToiletPan) == e);
     CHECK(reg.all_of<game::Interactable>(e) &&
-          reg.get<game::Interactable>(e).kind == game::InteractKind::Serve);
-    printf("[props] furniture spawns with its own deed hook (Serve)\n");
+          reg.get<game::Interactable>(e).kind == game::InteractKind::Serve &&
+          reg.get<game::Interactable>(e).row == game::InteractId::ToiletPan);
+    printf("[props] furniture model spawns bare, deed hook attaches (Serve)\n");
 
-    // ОПАСНЫЙ ДЕФОЛТ УБИТ (чистка 2026-11-07): прямой spawn_prop с
-    // Kind::Count — санкционированное «интерактива нет» — обязан дать проп
-    // БЕЗ компонента. Старая форма клала Loot и надеялась, что from_id
-    // снимет; первый же прямой вызыватель получил бы «E на унитазе».
     const auto bare = game::spawn_prop(reg, world, pos, anchor,
                                        game::Interactable::Kind::Count,
                                        game::PropFallMode::SimpleFall,
                                        vec3{0.5f, 0.5f, 0.5f},
                                        /*meshKind*/0, /*layer*/3);
     CHECK(reg.valid(bare));
-    CHECK(!reg.all_of<game::Interactable>(bare)); // сентинел = нет компонента
-    // Обратная полярность (настоящий kind → компонент ставится) уже пинится
-    // прямым spawn_prop(LightBulb) в test_spawn_prop_anchor_and_detach_on_air.
+    CHECK(!reg.all_of<game::Interactable>(bare));
+    // Обратная полярность: голый якорный носитель без модели принимает навес.
+    const auto nakedCarrier = game::spawn_anchor_carrier(reg, world, pos, anchor, 3);
+    CHECK(reg.valid(nakedCarrier));
+    CHECK(!reg.all_of<game::PropMeshTag>(nakedCarrier));
+    CHECK(!reg.all_of<game::PropOf>(nakedCarrier));
+    CHECK(game::attach_prop_interact(reg, nakedCarrier, game::InteractId::Terminal) ==
+          nakedCarrier);
+    CHECK(reg.all_of<game::Interactable>(nakedCarrier));
 }
 
 
@@ -2407,6 +2412,7 @@ static void test_craft_hang_live_path() {
                                                   game::PropId::Lathe, layer);
     CHECK(reg.valid(lathe));
     CHECK(reg.all_of<game::PropOf>(lathe));
+    CHECK(game::attach_prop_interact(reg, lathe, game::InteractId::Lathe) == lathe);
 
     // 1. ПРИЦЕЛ: глаз в полутора метрах, взгляд на станок — фокус отдаёт
     // СТРОКУ ТАБЛИЦЫ (InteractKind::Lathe из interactables.csv), табличка
@@ -2421,11 +2427,10 @@ static void test_craft_hang_live_path() {
     CHECK(f.kind == game::InteractKind::Lathe);
     CHECK(game::focus_prompt(f, world, noDoors) != nullptr);
 
-    // 1б. НАВЕС ДЕЯНИЯ НУЖДЫ (CANON S27.1, плейтест владельца 2026-11-14):
+    // 1б. НАВЕС ДЕЯНИЯ НУЖДЫ (CANON S27.1, S32 П4б):
     // койка под прицелом — фокус отдаёт строку `Serve`, а табличка называет
-    // ДЕЯНИЕ ВЕЩИ («сон» — имя строки actions.csv), тем же вызовом
-    // `serve_prop_verb`, которым исполнит F. Без реестра — запасной литерал
-    // строки вида. Мутация «табличка навеса — литерал строки» красит строку.
+    // ДЕЯНИЕ ИНТЕРАКТОРА («сон» — имя строки actions.csv), тем же вызовом
+    // `serve_interact_verb`, которым исполнит F.
     {
         world.grid().fill_cell(10, 8, 10, kMatConcrete);
         game::SubVoxelAnchor bedAnchor{};
@@ -2436,6 +2441,7 @@ static void test_craft_hang_live_path() {
             reg, world, vec3{10.5f, 17.25f, 10.5f}, bedAnchor,
             game::PropId::BedCot, layer);
         CHECK(reg.valid(bed));
+        CHECK(game::attach_prop_interact(reg, bed, game::InteractId::BedCot) == bed);
         game::Focus fb;
         fb.what = game::Focus::What::Entity;
         fb.entity = bed;
@@ -2448,16 +2454,16 @@ static void test_craft_hang_live_path() {
         CHECK(bare != nullptr && std::strcmp(bare, sleepName) != 0);
     }
 
-    // 2. ВХОД E: та самая одна проба main.cpp — строка пропа под прицелом
+    // 2. ВХОД E: та самая одна проба main.cpp — интерактор под прицелом
     // несёт станцию навеса.
-    const auto* po = reg.try_get<game::PropOf>(f.entity);
-    CHECK(po != nullptr);
-    CHECK(po->id == game::PropId::Lathe);
-    CHECK(game::prop_craft_station(po->id) == game::CraftStation::Lathe);
+    const auto* ia = reg.try_get<game::Interactable>(f.entity);
+    CHECK(ia != nullptr);
+    CHECK(ia->row == game::InteractId::Lathe);
+    CHECK(game::interact_craft_station(ia->row) == game::CraftStation::Lathe);
 
     // 3. РЕЦЕПТ: первый Lathe-рецепт нулевого тира (26 штук на 2026-11-07)
-    // собирается на станции, взятой С ПРОПА. Знание кладётся битом, как его
-    // кладёт сейв, — учёба здесь не предмет проверки.
+    // собирается на станции, взятой С ИНТЕРАКТОРА. Знание кладётся битом, как
+    // его кладёт сейв, — учёба здесь не предмет проверки.
     game::ItemId rid = game::kInvalidItem;
     for (std::size_t i = 0; i < game::kCraftRecipeCount; ++i) {
         const game::CraftRecipe& r = game::kCraftTable[i];
@@ -2476,25 +2482,24 @@ static void test_craft_hang_live_path() {
         st.mat[m] = game::craft_recipe(rid).comp[m];
     game::Inventory inv{};
     const game::CraftResult built =
-        game::craft_item(st, inv, rid, game::prop_craft_station(po->id));
+        game::craft_item(st, inv, rid, game::interact_craft_station(ia->row));
     CHECK(built.fail == game::CraftFail::None);
     CHECK(built.item == rid);
 
-    // ОБРАТНАЯ ПОЛЯРНОСТЬ ВХОДА: у стола навеса нет — E окно не откроет...
-    CHECK(game::prop_craft_station(game::PropId::KitchenTable) ==
+    // ОБРАТНАЯ ПОЛЯРНОСТЬ ВХОДА: у стола навеса крафта нет — E окно не откроет...
+    CHECK(game::interact_craft_station(game::InteractId::KitchenTable) ==
           game::CraftStation::Count);
     // ...и мимо станции рецепт отказывает СЛОВОМ про станцию.
     st.mat[0] = 65535u; // банк не пуст — отказ обязан быть станцией, не нищетой
     CHECK(game::craft_item(st, inv, rid, game::CraftStation::NetTerminal).fail ==
           game::CraftFail::StationMismatch);
 
-    // ЗАКОН ЖЕНИТЬБЫ по всей таблице, обе полярности на каждой строке:
-    // глагол craft ⟺ станция задана (его же держит генератор — здесь
-    // свидетель против ручной правки сгенерированного файла).
-    for (std::size_t i = 0; i < game::kPropCount; ++i) {
-        const bool hasVerb = game::kPropVerbs[i][game::kVerbCraft] > 0;
+    // ЗАКОН ЖЕНИТЬБЫ по всей таблице интеракторов, обе полярности на каждой
+    // строке: глагол craft ⟺ станция задана.
+    for (std::size_t i = 0; i < game::kInteractCount; ++i) {
+        const bool hasVerb = game::kInteractVerbs[i][game::kVerbCraft] > 0;
         const bool hasStation =
-            game::kPropCraftStations[i] != game::kPropNoCraftStation;
+            game::kInteractCraftStations[i] != game::kNoCraftStation;
         CHECK(hasVerb == hasStation);
     }
 
@@ -2502,10 +2507,10 @@ static void test_craft_hang_live_path() {
     // предлагает work:15, как до чистки; craft-вес терминала = 2 (вывод:
     // ceil(рецептов станции / 12) — NetTerminal 18 → 2, как Lathe 90 → 8,
     // Lab 77 → 7, Workbench 235 → 20).
-    CHECK(game::kPropVerbs[static_cast<std::size_t>(game::PropId::Terminal)]
-                          [game::kVerbWork] == 15);
-    CHECK(game::kPropVerbs[static_cast<std::size_t>(game::PropId::Terminal)]
-                          [game::kVerbCraft] == 2);
+    CHECK(game::kInteractVerbs[static_cast<std::size_t>(game::InteractId::Terminal)]
+                              [game::kVerbWork] == 15);
+    CHECK(game::kInteractVerbs[static_cast<std::size_t>(game::InteractId::Terminal)]
+                              [game::kVerbCraft] == 2);
 }
 
 // ЛЕСТНИЦА E — ЗАКОН ФОКУСА ЦЕЛИКОМ (чистка 2026-11-07): последние 4 ветки
@@ -2634,7 +2639,8 @@ static void test_floor_stations_stand_on_floor() {
     CHECK(game::seed_floor_standing_devices(reg, world, layer, seed,
                                             nullptr, 0) == 0);
 
-    constexpr game::DeviceBand fat[] = {{game::PropId::Lathe, 200}};
+    constexpr game::DeviceBand fat[] = {
+        {game::PropId::Lathe, 200, game::kNoLight, game::InteractId::Lathe}};
     const std::uint32_t n = game::seed_floor_standing_devices(
         reg, world, layer, seed, fat, 1);
     CHECK(n > 0);
@@ -2653,9 +2659,10 @@ static void test_floor_stations_stand_on_floor() {
         // Якорь — В ПОЛ: вырезали пол — станок падает.
         const auto& a = view.get<const game::SubVoxelAnchor>(e);
         CHECK(a.cz == 5);
-        // Станция достижима живым путём: навес craft на строке.
-        CHECK(game::prop_craft_station(game::PropId::Lathe) ==
-              game::CraftStation::Lathe);
+        // Станция достижима живым путём: навес интерактора на сущности.
+        const auto* ia = reg.try_get<game::Interactable>(e);
+        CHECK(ia != nullptr &&
+              game::interact_craft_station(ia->row) == game::CraftStation::Lathe);
     }
     CHECK(stations == static_cast<int>(n));
 }

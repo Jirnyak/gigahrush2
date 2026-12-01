@@ -234,10 +234,10 @@ static void test_rooms_supply_oracle() {
     CHECK(kItemVerbs[bread - 1][kVerbEat] > 0);
     CHECK(kItemVerbs[bread - 1][kVerbProfit] ==
           static_cast<std::int16_t>(kItemTable[bread - 1].value));
-    bool propProvides = false;
-    for (std::size_t p = 0; p < kPropCount; ++p)
-        propProvides = propProvides || kPropVerbs[p][kVerbSleep] > 0;
-    CHECK(propProvides);
+    bool interactProvides = false;
+    for (std::size_t i = 0; i < kInteractCount; ++i)
+        interactProvides = interactProvides || kInteractVerbs[i][kVerbSleep] > 0;
+    CHECK(interactProvides);
 
     // Оракул: комната + контейнер с хлебом + проп-койка + пикап; rebuild
     // против ручной суммы инкрементальным путём.
@@ -259,14 +259,15 @@ static void test_rooms_supply_oracle() {
         c.inv.slots[0] = ItemSlot{bread, 2, 255, 0};
         reg.emplace<Container>(e, c);
     }
-    // Проп-койка (bed_cot — строка props.csv со спать 17).
-    PropId bed = static_cast<PropId>(0);
-    for (std::size_t p = 0; p < kPropCount; ++p)
-        if (kPropVerbs[p][kVerbSleep] > 0) bed = static_cast<PropId>(p);
+    // Навес-койка (bed_cot — строка interactables.csv со спать 17).
+    InteractId bed = InteractId::BedCot;
+    for (std::size_t i = 0; i < kInteractCount; ++i)
+        if (kInteractVerbs[i][kVerbSleep] > 0) bed = static_cast<InteractId>(i);
     {
         Entity e = reg.create();
         reg.emplace<Transform>(e, inRoom, layer);
-        reg.emplace<PropOf>(e, PropOf{bed});
+        reg.emplace<Interactable>(
+            e, Interactable{interact_def(bed).kind, true, bed});
     }
     // Пикап хлеба на полу + контейнер НА ДРУГОМ СЛОЕ (не должен считаться).
     {
@@ -289,14 +290,14 @@ static void test_rooms_supply_oracle() {
     fr.supplies.assign(1, {});
     if (room != kNoRoom && room <= fr.records.size())
         fr.records[room - 1].supplyIdx = 0;
-    supply_add_item(fr, room, bread, 2); // контейнер
-    supply_add_prop(fr, room, bed, +1);  // койка
-    supply_add_item(fr, room, bread, 3); // пикап
+    supply_add_item(fr, room, bread, 2);   // контейнер
+    supply_add_interact(fr, room, bed, +1); // койка
+    supply_add_item(fr, room, bread, 3);   // пикап
     for (std::size_t v = 0; v < kVerbCount; ++v)
         CHECK(fr.room_supply(room)[v] == rebuilt[v]);
     // И симметрия: убрать всё — ноль (взятое возвращает предложение).
     supply_add_item(fr, room, bread, -5);
-    supply_add_prop(fr, room, bed, -1);
+    supply_add_interact(fr, room, bed, -1);
     for (std::size_t v = 0; v < kVerbCount; ++v)
         CHECK(fr.room_supply(room)[v] == 0);
     // Событие в коридоре (kNoRoom) — законный no-op, не падение.

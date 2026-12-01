@@ -1,14 +1,20 @@
-id,cpp_name,prompt,note
-terminal,Terminal,СЕТЕВОЙ ТЕРМИНАЛ,сетевой терминал: E открывает крафт-окно (станция net_terminal из props.csv); роль замков в могиле дверей 2026-08-28 — промпт перестал врать 2026-11-07 (решение владельца: «NET TERMINAL»)
-electrical_shield,ElectricalShield,САБОТАЖ ЭЛЕКТРОЩИТА,power-grid node: sabotage kills the zone feed
-light_bulb,LightBulb,ЛАМПОЧКА,"МОГИЛА ОРДИНАЛА (2026-11-07): висячий промпт снят — ветки исполнения E не было никогда; лампы в props.csv стали None (сценография: свет = PropLight, выстрел = PropFallMode). Строка держит ординал 2 (append-only ABI); вернётся с проводкой выключателей"
-corpse,Corpse,ОБЫСКАТЬ ТРУП,searchable body: loot transfer UI
-loot,Loot,ПОДОБРАТЬ,лут = навес «дать предмет» (владелец 2026-11-07): E забирает сфокусированный пикап (pickup_take); авто-пылесос по близости умер; reach отсюда — единственный источник
-npc,Npc,ПОГОВОРИТЬ,living body: conversation menu (talk / barter / teller / dice)
-crate,Crate,ОБЫСКАТЬ ЯЩИК,supply crate: two-sided search screen (S14.1 B2)
-lift_call,LiftCall,ВЫЗВАТЬ ЛИФТ,кнопка вызова снаружи столба (5c): E открывает створку — «лифт приехал»
-lift_panel,LiftPanel,ПУЛЬТ ЛИФТА,панель в кабине (5c): E открывает меню этажей (замена клавиши L)
-workbench,Workbench,ВЕРСТАК,верстак: E открывает крафт-окно; станция из craft_station строки пропа (навес 2026-11-07)
-lathe,Lathe,СТАНОК,станок: E открывает крафт-окно; станция из craft_station строки пропа (навес 2026-11-07)
-lab_bench,LabBench,ЛАБСТОЛ,лабстол: E открывает крафт-окно; станция из craft_station строки пропа (навес 2026-11-07)
-serve,Serve,ИСПОЛЬЗОВАТЬ,"навес деяния нужды у вещи (CANON S27.1, плейтест владельца 2026-11-14: деяние у места — только прицелом на вещь, как все интеракции): F открывает окно той же двери утоления, глагол — из колонки verbs строки пропа; табличка — имя деяния из actions.csv, этот литерал — запасной"
+id,cpp_name,kind,prompt,verbs,craft_station,pose_node,note
+terminal,Terminal,Terminal,СЕТЕВОЙ ТЕРМИНАЛ,work:15|craft:2,net_terminal,,сетевой терминал: E открывает крафт-окно (станция net_terminal из навеса интерактора); роль замков в могиле дверей 2026-08-28 — промпт перестал врать 2026-11-07
+electrical_shield,ElectricalShield,ElectricalShield,САБОТАЖ ЭЛЕКТРОЩИТА,work:6,,,power-grid node: sabotage kills the zone feed
+light_bulb,LightBulb,LightBulb,ЛАМПОЧКА,,,,"МОГИЛА ОРДИНАЛА (2026-11-07): висячий промпт снят — ветки исполнения E не было никогда; лампы стали чистым сценографическим светом. Строка держит ординал 2 (append-only ABI)"
+corpse,Corpse,Corpse,ОБЫСКАТЬ ТРУП,,,,searchable body: loot transfer UI
+loot,Loot,Loot,ПОДОБРАТЬ,,,,"лут = навес «дать предмет» (владелец 2026-11-07): E забирает сфокусированный пикап (pickup_take); авто-пылесос по близости умер"
+npc,Npc,Npc,ПОГОВОРИТЬ,,,,living body: conversation menu (talk / barter / teller / dice)
+crate,Crate,Crate,ОБЫСКАТЬ ЯЩИК,store:20,,,supply crate: two-sided search screen (S14.1 B2)
+lift_call,LiftCall,LiftCall,ВЫЗВАТЬ ЛИФТ,,,,кнопка вызова снаружи столба (5c): E открывает створку — «лифт приехал»
+lift_panel,LiftPanel,LiftPanel,ПУЛЬТ ЛИФТА,,,,панель в кабине (5c): E открывает меню этажей
+workbench,Workbench,Workbench,ВЕРСТАК,craft:20,workbench,,верстак: E открывает крафт-окно (станция из навеса интерактора)
+lathe,Lathe,Lathe,СТАНОК,craft:8,lathe,,станок: E открывает крафт-окно (станция из навеса интерактора)
+lab_bench,LabBench,LabBench,ЛАБСТОЛ,craft:7,lab,,лабстол: E открывает крафт-окно (станция из навеса интерактора)
+serve,Serve,Serve,ИСПОЛЬЗОВАТЬ,,,,"общий вид деяния нужды у вещи (CANON S27.1): F открывает окно той же двери утоления, табличка — имя деяния из actions.csv"
+kitchen_stove,KitchenStove,Serve,ИСПОЛЬЗОВАТЬ,eat:12,,,плита: трапеза у места
+kitchen_table,KitchenTable,Serve,ИСПОЛЬЗОВАТЬ,eat:4|social:3,,,стол: трапеза и общение
+toilet_pan,ToiletPan,Serve,ИСПОЛЬЗОВАТЬ,toilet:19,,,унитаз: облегчение у места
+bed_cot,BedCot,Serve,ИСПОЛЬЗОВАТЬ,sleep:17,,bed,койка: сон у места
+sofa,Sofa,Serve,ИСПОЛЬЗОВАТЬ,sleep:10|social:8,,seat,диван: сон вполсилы и общение
+sink,Sink,Serve,ИСПОЛЬЗОВАТЬ,drink:10,,,раковина: питьё у места

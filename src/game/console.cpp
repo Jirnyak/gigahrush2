@@ -1231,6 +1231,12 @@ bool cmd_prop(ConsoleContext& ctx, int argc, const char* const* argv,
         put(out, cap, "prop: spawn refused");
         return false;
     }
+    // Консоль ставит модель и (если в interactables.csv есть одноимённая
+    // строка смысла или crate) вешает интерактор поверх — П4в.
+    InteractId iid = interact_id_by_string(prop_id_str(id));
+    if (!interact_valid(iid) && id == PropId::SupplyCrate)
+        iid = InteractId::Crate;
+    if (interact_valid(iid)) attach_prop_interact(*ctx.ecs, e, iid);
     // RagdollRoll-строка — ЖИВОЕ тело по канону S3 («катается, толкается»),
     // не якорная мебель: немедленный детач переводит её в рагдолл-ядро тем
     // же законом, что отрыв (масса/габарит/материал строки). Закон владельца

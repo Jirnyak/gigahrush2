@@ -443,12 +443,23 @@ _giga_csv_vs_header("data/materials.csv" "shaders/material_surface.glsl"
 # Props table (jirnyak.md §21) — same drift hazard as items/mobs/weapons.
 _giga_csv_vs_header("data/props.csv" "src/game/prop_table.h"
     "kPropCount[ \t]*=[ \t]*([0-9]+)" "prop")
+# Гейт заголовка props.csv (CANON S32 П4г): таблица держит ТОЛЬКО модель (и ВВ
+# до эпика «всё — материя»); любая колонка смысла (interact/verbs/craft_station/
+# light*/flicker) валит сборку.
+set(_giga_props_csv "${GIGA_ROOT}/data/props.csv")
+if(EXISTS "${_giga_props_csv}")
+    file(STRINGS "${_giga_props_csv}" _giga_props_head LIMIT_COUNT 1 ENCODING UTF-8)
+    set(_giga_props_want
+        "id,name,shape,fall_mode,emissive,mat_id,color_r_e3,color_g_e3,color_b_e3,mass_g,size_x_m,size_y_m,size_z_m,explosive_g,charge_trigger")
+    if(NOT "${_giga_props_head}" STREQUAL "${_giga_props_want}")
+        list(APPEND GIGA_FAILURES
+            "data/props.csv:1: шапка props.csv обязана содержать только колонки модели (`${_giga_props_want}`), получено `${_giga_props_head}` (смысл живёт в interactables.csv/lights.csv, П4г)")
+    endif()
+endif()
 # Lights table (CANON S32 П4а) — light rows decoupled from prop models.
 _giga_csv_vs_header("data/lights.csv" "src/game/light_table.h"
     "kLightCount[ \t]*=[ \t]*([0-9]+)" "light")
-# Interactables table — the generated InteractKind enum IS the CSV's row order
-# (PropDef.interactKind stores the ordinal), so a row added without a re-run
-# would leave the enum short and every later ordinal misread.
+# Interactables table — kInteractCount equals CSV rows (meaning + behavior kind).
 _giga_csv_vs_header("data/interactables.csv" "src/game/interact_table.h"
     "kInteractCount[ \t]*=[ \t]*([0-9]+)" "interactable")
 # Формы составных тел (ragdoll.md §9) — строки СЕГМЕНТОВ, а не форм: индекс
@@ -937,8 +948,8 @@ foreach(_fm IN LISTS _floor_module_files)
 endforeach()
 set(_win_want
     "game/antourage/antourage.h" "game/fast_travel.h" "game/floor_seam.h"
-    "game/floor_spec.h" "game/light_table.h" "game/mob_spawn.h"
-    "game/prop_light.h" "game/prop_system.h" "game/room.h")
+    "game/floor_spec.h" "game/interact_table.h" "game/light_table.h"
+    "game/mob_spawn.h" "game/prop_light.h" "game/prop_system.h" "game/room.h")
 file(STRINGS "${GIGA_ROOT}/src/game/floor_window.h" _win_incs ENCODING UTF-8
      REGEX "^[ \t]*#[ \t]*include")
 set(_win_have "")

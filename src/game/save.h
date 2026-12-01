@@ -55,6 +55,7 @@
 #include "game/faction_relations.h" // FactionRelations, kRelFactionCount
 #include "game/chronicle.h"   // Fact, kFactWire — память мира (v27, S21)
 #include "game/equip.h"       // Equipped — the player's recorded decisions
+#include "game/interact_table.h" // kNoInteractId — строка интерактора в записи пропа (v11)
 #include "game/inventory.h"   // Inventory
 #include "game/light_table.h" // kNoLightId — строка света в записи пропа (v10)
 #include "game/npc_pool.h"    // Needs
@@ -606,6 +607,7 @@ struct PropRecord {
     SubVoxelAnchor anchor{};    // осмыслен только без kPropRecDetached
     std::uint32_t doorGroup = 0xFFFFFFFFu; // DoorRef (kNoPortal = нет)
     std::uint16_t lightId = kNoLightId;    // строка lights.csv (v10, kNoLightId = нет)
+    std::uint16_t interactId = kNoInteractId; // строка interactables.csv (v11, kNoInteractId = нет)
     Container box{};            // осмыслен только под kPropRecHasContainer
 };
 
@@ -649,7 +651,7 @@ struct FloorEntityState {
 // Проводные ширины записей. Якорь: клетка 3×u8 (макро-координаты — байты по
 // построению) + субвоксель 3×u8 + грань u8 = 7.
 inline constexpr std::size_t kPropRecWire =
-    2 + 1 + 12 + 4 + 16 + 1 + 1 + 7 + 4 + 2;              // 50: +16 q (v4), +2 lightId (v10)
+    2 + 1 + 12 + 4 + 16 + 1 + 1 + 7 + 4 + 2 + 2;          // 52: +2 lightId (v10), +2 interactId (v11)
 inline constexpr std::size_t kPropRecContainerWire = 1 + 1 + 64 * 5; // 322
 inline constexpr std::size_t kPickupRecWire = 2 + 2 + 1 + 12;        // 17
 
@@ -720,7 +722,10 @@ inline constexpr std::uint32_t kFloorMagic = 0x46324847u; // 'G','H','2','F'
 // v9 -> v10 (2026-12-01, CANON S32 П4а): PropRecord несёт строку света lightId
 // (`data/lights.csv`, +2 Б на запись: 48 -> 50) — свет больше не зашит в строке
 // модели props.csv. Старые v9-файлы отклоняются честно (BadVersion).
-inline constexpr std::uint32_t kFloorFileVersion = 10u;
+// v10 -> v11 (2026-12-01, CANON S32 П4б/П4в): PropRecord несёт строку смысла
+// interactId (`data/interactables.csv`, +2 Б на запись: 50 -> 52) — restore
+// возвращает пару «модель + навес», а не выводит смысл из props.csv.
+inline constexpr std::uint32_t kFloorFileVersion = 11u;
 inline constexpr std::size_t kFloorHeaderWire = 16;
 
 // Encode the World + сущности этажа into a complete floor file

@@ -155,13 +155,12 @@ static void test_content_wall_and_hang_anchor_their_support() {
     // стены + нормаль грани.
     CHECK(std::fabs(pp.x - (static_cast<float>(20) + 0.5f) * kCellSize) < 1e-4f);
     CHECK(std::fabs(pp.z - (static_cast<float>(22) + 0.5f) * kCellSize) < 1e-4f);
-    // Интерактор приехал СТРОКОЙ пропа — отдельной двери «поставить
-    // интерактор» не существует и не нужно. Склеено в ОДИН CHECK: CHECK не
-    // прерывает тест, и разыменование после упавшей пробы — не красный гейт,
-    // а segfault.
+    // Модель рождается голой; навес интерактора кладётся отдельно (S32 П4в).
+    CHECK(!reg.all_of<Interactable>(panel));
+    CHECK(attach_prop_interact(reg, panel, InteractId::Terminal) == panel);
     CHECK(reg.all_of<Interactable>(panel) &&
-          static_cast<std::uint8_t>(reg.get<Interactable>(panel).kind) ==
-              prop_def(PropId::Terminal).interactKind);
+          reg.get<Interactable>(panel).kind == InteractKind::Terminal &&
+          reg.get<Interactable>(panel).row == InteractId::Terminal);
 
     // ПОЛЯРНОСТЬ ОТКАЗА У ПАНЕЛИ — её не было вовсе, хотя шапка сьюта
     // объявляет отказ обязательным для всех трёх глаголов.
@@ -204,10 +203,10 @@ static void test_content_wall_and_hang_anchor_their_support() {
 
 // ---- 3: порог глагола, обе полярности ------------------------------------
 static void test_prop_fits_room_threshold_both_ways() {
-    // Числа берутся из ЖИВОЙ таблицы, не выписаны тестом: порог ВЫВЕДЕН —
-    // комната годится, когда объявила глагол не слабее самой вещи.
+    // Числа берутся из ЖИВОЙ таблицы интеракторов, не выписаны тестом: порог
+    // ВЫВЕДЕН — комната годится, когда объявила глагол не слабее навеса.
     const std::int16_t bedSleep =
-        kPropVerbs[static_cast<std::size_t>(PropId::BedCot)][kVerbSleep];
+        kInteractVerbs[static_cast<std::size_t>(InteractId::BedCot)][kVerbSleep];
     // > 1, а не > 0: при весе 1 комната `allows` (вес−1 = 0) схлопнулась бы в
     // `mute`, и «ВТОРАЯ ПОЛЯРНОСТЬ» ниже выродилась бы в проверку нулевого
     // стража, оставшись зелёной.
@@ -221,27 +220,27 @@ static void test_prop_fits_room_threshold_both_ways() {
     exact.declared[kVerbSleep] = bedSleep;
     Room mute{}; // не объявила ничего
 
-    CHECK(prop_fits_room(PropId::BedCot, lives));
-    CHECK(prop_fits_room(PropId::BedCot, exact));
-    CHECK(!prop_fits_room(PropId::BedCot, allows)); // ВТОРАЯ ПОЛЯРНОСТЬ
-    CHECK(!prop_fits_room(PropId::BedCot, mute));
+    CHECK(interact_fits_room(InteractId::BedCot, lives));
+    CHECK(interact_fits_room(InteractId::BedCot, exact));
+    CHECK(!interact_fits_room(InteractId::BedCot, allows)); // ВТОРАЯ ПОЛЯРНОСТЬ
+    CHECK(!interact_fits_room(InteractId::BedCot, mute));
 
     // Вещь с ДВУМЯ глаголами годится по ЛЮБОМУ из них: стол (eat + social)
     // встаёт и в кухню, и в зал. И это не «годится всегда» — унитаз в зал не
     // встаёт.
     const std::array<std::int16_t, kVerbCount>& tableV =
-        kPropVerbs[static_cast<std::size_t>(PropId::KitchenTable)];
+        kInteractVerbs[static_cast<std::size_t>(InteractId::KitchenTable)];
     CHECK(tableV[kVerbEat] > 0 && tableV[kVerbSocial] > 0); // посылка стенда
     Room hall{};
     hall.declared[kVerbSocial] = tableV[kVerbSocial];
-    CHECK(prop_fits_room(PropId::KitchenTable, hall));
-    CHECK(!prop_fits_room(PropId::ToiletPan, hall));
+    CHECK(interact_fits_room(InteractId::KitchenTable, hall));
+    CHECK(!interact_fits_room(InteractId::ToiletPan, hall));
     // ВТОРАЯ ПОЛОВИНА того же утверждения — «встаёт и в кухню»: комната,
     // объявившая ТОЛЬКО `eat`. Без неё проверялся лишь один из двух глаголов,
     // и ранний выход из цикла по первому ненулевому остался бы зелёным.
     Room kitchen{};
     kitchen.declared[kVerbEat] = tableV[kVerbEat];
-    CHECK(prop_fits_room(PropId::KitchenTable, kitchen));
+    CHECK(interact_fits_room(InteractId::KitchenTable, kitchen));
 }
 
 // ---- 4: место принадлежит названной комнате ------------------------------
@@ -413,9 +412,10 @@ static void test_module_furnishes_by_declared_verb() {
     // значением 1 стал бы ГОДНЫМ, то есть вторая полярность ниже проверяла бы
     // ровно обратное тому, что обещает.
     const std::int16_t bedS =
-        kPropVerbs[static_cast<std::size_t>(PropId::BedCot)][kVerbSleep];
+        kInteractVerbs[static_cast<std::size_t>(InteractId::BedCot)][kVerbSleep];
     const std::int16_t panT =
-        kPropVerbs[static_cast<std::size_t>(PropId::ToiletPan)][kVerbToilet];
+        kInteractVerbs[static_cast<std::size_t>(InteractId::ToiletPan)]
+                      [kVerbToilet];
     CHECK(bedS > 1 && panT > 0); // посылки стенда, не гейты
     struct Zone { std::uint8_t x; std::size_t verb; std::int16_t value; };
     const Zone zones[] = {
@@ -480,8 +480,9 @@ static void test_module_furnishes_by_declared_verb() {
     // новой строки props.csv — и правильно сделала.)
     CHECK(!has(closet, PropId::BedCot));
     CHECK(has(closet, PropId::Sofa));
-    CHECK(kPropVerbs[static_cast<std::size_t>(PropId::Sofa)][kVerbSleep] <
-          kPropVerbs[static_cast<std::size_t>(PropId::BedCot)][kVerbSleep]);
+    CHECK(kInteractVerbs[static_cast<std::size_t>(InteractId::Sofa)][kVerbSleep] <
+          kInteractVerbs[static_cast<std::size_t>(InteractId::BedCot)]
+                        [kVerbSleep]);
 }
 
 // ---- 5: диспатч — строка, ноль приходит из модуля ------------------------

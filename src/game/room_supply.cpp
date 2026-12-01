@@ -5,7 +5,7 @@
 #include "game/container.h"   // Container — ящики И трупы (one-container)
 #include "game/item_table.h"  // kItemVerbs, item_valid
 #include "game/loot.h"        // Pickup — предметы на полу
-#include "game/prop_system.h" // PropOf — строка таблицы на сущности
+#include "game/prop_system.h" // Interactable — строка интерактора на сущности
 
 namespace giga::game {
 
@@ -38,13 +38,13 @@ void supply_add_item(FloorRooms& fr, RoomId room, std::uint16_t item,
     if (countDelta > 0) rooms_bin_ceil_raise(fr, room); // потолки бинов, room.h
 }
 
-void supply_add_prop(FloorRooms& fr, RoomId room, PropId id, int sign) {
-    if (room == kNoRoom || room > fr.features.size() || !prop_valid(id) ||
+void supply_add_interact(FloorRooms& fr, RoomId room, InteractId id, int sign) {
+    if (room == kNoRoom || room > fr.features.size() || !interact_valid(id) ||
         sign == 0)
         return;
     auto& sup = room_ensure_supply(fr, room);
     const auto decl = fr.room_declared(room);
-    const auto& vec = kPropVerbs[static_cast<std::size_t>(id)];
+    const auto& vec = kInteractVerbs[static_cast<std::size_t>(id)];
     for (std::size_t v = 0; v < kVerbCount; ++v) {
         sup[v] += static_cast<std::int32_t>(vec[v]) * sign;
         const std::int32_t bound = static_cast<std::int32_t>(decl[v]) + sup[v]; // храповик,
@@ -57,11 +57,11 @@ void rooms_supply_rebuild(FloorRooms& fr, Registry& reg, LayerId layer) {
     fr.supplies.assign(1, {}); // слот 0: дефолтное нулевое предложение
     for (auto& rec : fr.records) rec.supplyIdx = 0;
 
-    // ОСНАЩЕНИЕ: каждый табличный проп слоя. Тот же примитив, что у
-    // инкрементального пути, — оракул сравним по построению.
-    for (auto [e, po, t] : reg.view<const PropOf, const Transform>().each())
-        if (t.layer == layer)
-            supply_add_prop(fr, room_at_pos(fr, t.pos), po.id, +1);
+    // ОСНАЩЕНИЕ: каждый активный интерактор со строкой смысла (S32 П4б —
+    // оснащение даёт интерактор, а не модель пропа).
+    for (auto [e, ia, t] : reg.view<const Interactable, const Transform>().each())
+        if (t.layer == layer && interact_valid(ia.row))
+            supply_add_interact(fr, room_at_pos(fr, t.pos), ia.row, +1);
 
     // ЗАПАС: содержимое контейнеров (ящики и трупы — один Container).
     for (auto [e, c, t] : reg.view<const Container, const Transform>().each()) {
@@ -89,9 +89,9 @@ void supply_item_at(Registry& reg, const vec3& pos, std::uint16_t item,
         supply_add_item(*fr, room_at_pos(*fr, pos), item, countDelta);
 }
 
-void supply_prop_at(Registry& reg, const vec3& pos, PropId id, int sign) {
+void supply_interact_at(Registry& reg, const vec3& pos, InteractId id, int sign) {
     if (FloorRooms* fr = rooms_in_ctx(reg))
-        supply_add_prop(*fr, room_at_pos(*fr, pos), id, sign);
+        supply_add_interact(*fr, room_at_pos(*fr, pos), id, sign);
 }
 
 } // namespace giga::game

@@ -5541,19 +5541,13 @@ static void test_wave3a_regressions() {
         World w;
         w.grid().set_cell(4, 4, 4, kMatConcrete);
         Registry srcReg;
-        PropId boxId = static_cast<PropId>(0);
-        for (std::uint16_t i = 0; i < kPropCount; ++i) {
-            if (kPropTable[i].interactKind ==
-                static_cast<std::uint8_t>(InteractKind::Crate)) {
-                boxId = static_cast<PropId>(i);
-                break;
-            }
-        }
+        PropId boxId = PropId::SupplyCrate;
         SubVoxelAnchor anc{};
         anc.cx = 4; anc.cy = 4; anc.cz = 4; anc.face = 1;
         Entity boxEnt = spawn_prop_from_id(srcReg, w, vec3{9.0f, 9.0f, 9.0f}, anc,
                                            boxId, 0, 0.0f, 0, 0, false);
         CHECK(boxEnt != entt::null);
+        CHECK(attach_prop_interact(srcReg, boxEnt, InteractId::Crate) == boxEnt);
         const vec3 unopenedCol = srcReg.get<Renderable>(boxEnt).color;
         Container& box = srcReg.emplace_or_replace<Container>(boxEnt);
         CHECK(container_mark_opened(srcReg, boxEnt, box));

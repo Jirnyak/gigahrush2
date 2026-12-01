@@ -36,68 +36,16 @@ SHAPE_MAX = 3
 
 FALL_MODES = {"SimpleFall": 0, "RagdollRoll": 1, "GpuHandoff": 2}
 
-# The interact ordinals come from data/interactables.csv (the generated
-# InteractKind enum) — a prop names an interactive by its cpp_name and this
-# generator refuses a name the table does not carry. "None" = 255.
-def _load_interacts():
-    import csv as _csv
-    path = os.path.join(REPO, "data", "interactables.csv")
-    with open(path, encoding="utf-8", newline="") as fh:
-        rows = list(_csv.DictReader(fh))
-    m = {r["cpp_name"].strip(): i for i, r in enumerate(rows)}
-    m["None"] = 255
-    return m
-
-INTERACTS = _load_interacts()
-
 # ChargeTrigger ordinals — lockstep с enum class ChargeTrigger в prop_table.h
 # (эмитится этим же генератором ниже). none = проп не детонирует сам (заряд
 # может быть взведён извне — фитиль гранаты взводит бросающий); damage =
 # детонация вместо детача, когда проп сбивают выстрелом/ударом (бочка).
 CHARGE_TRIGGERS = {"none": 0, "damage": 1}
 
-# СТАНЦИЯ КРАФТА — ПАРАМЕТР НАВЕСА (решение владельца 2026-11-07: «верстак —
-# не вид пропа, а интеракция, навешенная данными»). Ординалы lockstep с
-# enum class CraftStation в src/game/craft.h; пусто/none = 255 — строка не
-# станция. Генератор ЖЕНИТ колонку с глаголом craft в обе полярности ниже.
-CRAFT_STATIONS = {"": 255, "none": 255, "any": 0, "workbench": 1,
-                  "lathe": 2, "lab": 3, "net_terminal": 4}
-
-VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
-
-
-def load_verbs():
-    """Словарь глаголов (CANON S12.3): токен -> ординал, K = число строк.
-    Единственный источник — data/verbs.csv; опечатка в колонке verbs пропа
-    обязана быть жёсткой ошибкой, а не молчаливым нулём (решение владельца:
-    свободные хеш-теги отвергнуты именно за это)."""
-    with open(VERBS_CSV, encoding="utf-8", newline="") as fh:
-        return {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
-
-
-def parse_verbs(sid, text, verbs):
-    """'sleep:17|eat:4' -> vector[K]. Что проп ПРЕДОСТАВЛЯЕТ (возможность,
-    не тратится) — слагаемое ОСНАЩЕНИЕ предложения комнаты (S12.4)."""
-    vec = [0] * len(verbs)
-    text = (text or "").strip()
-    if not text:
-        return vec
-    for pair in text.split("|"):
-        tok, _, val = pair.partition(":")
-        tok = tok.strip()
-        if tok not in verbs:
-            die("%r: unknown verb %r in verbs column (want one of %s)"
-                % (sid, tok, ", ".join(sorted(verbs))))
-        try:
-            v = int(val)
-        except ValueError:
-            die("%r: verb %s amount %r is not an integer" % (sid, tok, val))
-        if not (-32768 <= v <= 32767):
-            die("%r: verb %s amount %d out of i16" % (sid, tok, v))
-        if vec[verbs[tok]] != 0:
-            die("%r: verb %s listed twice" % (sid, tok))
-        vec[verbs[tok]] = v
-    return vec
+FORBIDDEN_SEMANTIC_COLS = frozenset({
+    "interact", "verbs", "craft_station",
+    "light", "light_radius_mm", "light_intensity_e3", "light_cone_deg", "flicker",
+})
 
 
 def die(msg):
@@ -139,13 +87,16 @@ def camel(sid):
 
 def main():
     with open(PROPS_CSV, encoding="utf-8", newline="") as fh:
-        rows = list(csv.DictReader(fh))
+        reader = csv.DictReader(fh)
+        header = set(reader.fieldnames or ())
+        bad_cols = sorted(FORBIDDEN_SEMANTIC_COLS & header)
+        if bad_cols:
+            die("props.csv must contain only model columns; forbidden semantic "
+                "column(s) found: %s" % ", ".join(bad_cols))
+        rows = list(reader)
     if not rows:
         die("props.csv has no data rows")
 
-    verbs = load_verbs()
-    verb_vecs = []
-    craft_stations = []
     seen = set()
     defs = []
     names = []
@@ -165,10 +116,6 @@ def main():
         if fall not in FALL_MODES:
             die("%r: unknown fall_mode %r (want %s)"
                 % (sid, fall, ", ".join(sorted(FALL_MODES))))
-        interact = (r.get("interact") or "").strip()
-        if interact not in INTERACTS:
-            die("%r: unknown interact %r (want %s)"
-                % (sid, interact, ", ".join(sorted(INTERACTS))))
 
         shape = parse_shape(r)
         emissive = num(r, "emissive", 0, 255)
@@ -189,28 +136,6 @@ def main():
         enum_name = camel(sid)
         enum_lines.append("    %s = %d," % (enum_name, i))
         names.append((sid, name))
-        vec = parse_verbs(sid, r.get("verbs"), verbs)
-        verb_vecs.append(vec)
-
-        # ЗАКОН ЖЕНИТЬБЫ НАВЕСА (обе полярности, [csv-columns-gate]): глагол
-        # craft у строки ⟺ станция задана. Полустанция (вес без станции) —
-        # окно без цены; полуглагол (станция без веса) — цена без входа и
-        # невидимость комнате. Оба — молчаливые обманы, оба валят генерацию.
-        station_tok = (r.get("craft_station") or "").strip()
-        if station_tok not in CRAFT_STATIONS:
-            die("%r: unknown craft_station %r (want one of %s)"
-                % (sid, station_tok,
-                   ", ".join(sorted(t for t in CRAFT_STATIONS if t))))
-        station = CRAFT_STATIONS[station_tok]
-        craft_k = verbs.get("craft")
-        if craft_k is None:
-            die("verbs.csv lost the craft verb — the craft hang has no language")
-        craft_w = vec[craft_k]
-        if (craft_w > 0) != (station != 255):
-            die("%r: craft verb weight %d vs craft_station %r — the hang must "
-                "carry BOTH (verb for the room, station for the player) or "
-                "NEITHER" % (sid, craft_w, station_tok or "<empty>"))
-        craft_stations.append(station)
         # GRAMS, read as an integer and never scaled here. The column used to be
         # `mass_kg` and was multiplied on the way in, which put a unit conversion
         # between what the author wrote and what the engine stored — the same seam
@@ -233,17 +158,16 @@ def main():
         if not (0 < massG <= 4294967295):
             die("row %d: mass_g %r out of range (1..2^32-1, and a prop may not be "
                 "massless)" % (i, mass_raw))
-        # Layout: massG (uint32), 6 uint8 (shape..chargeTrigger), 7 uint16
-        # (explosiveG, color*3, size*3) = 24 bytes, zero padding.
-        # Свет уехал в data/lights.csv (П4а), модель держит только геометрию и материал.
+        # Layout: massG (uint32), 6 uint8 (shape, fallMode, pad5_, emissive,
+        # matId, chargeTrigger), 7 uint16 (explosiveG, color*3, size*3) = 24 bytes.
+        # Смысл (interact/verbs/craft_station) уехал в data/interactables.csv (П4б-г).
         defs.append(
             "    // [%d] %s\n"
-            "    PropDef{ %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d }," % (
+            "    PropDef{ %d, %d, %d, 0, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d }," % (
                 i, sid,
                 massG,
                 shape,
                 FALL_MODES[fall],
-                INTERACTS[interact],
                 emissive,
                 mat_id,
                 CHARGE_TRIGGERS[trigger],
@@ -278,29 +202,7 @@ def main():
         for sid, _name in names:
             fh.write('    "%s",\n' % sid)
         fh.write("}};\n\n")
-        fh.write("// Глаголы пропа (S12.3, колонка verbs) — что предоставляет.\n")
-        fh.write("const std::array<std::array<std::int16_t, kVerbCount>, "
-                 "kPropCount> kPropVerbs = {{\n")
-        for (sid, _name), vec in zip(names, verb_vecs):
-            fh.write("    {{%s}},  // %s\n" % (", ".join(str(v) for v in vec), sid))
-        fh.write("}};\n\n")
-        fh.write("// Станция крафта строки (колонка craft_station) — параметр\n"
-                 "// навеса craft; kPropNoCraftStation = строка не станция.\n")
-        fh.write("const std::array<std::uint8_t, kPropCount> "
-                 "kPropCraftStations = {{\n")
-        for (sid, _name), st in zip(names, craft_stations):
-            fh.write("    %d,  // %s\n" % (st, sid))
-        fh.write("}};\n\n")
         fh.write(FOOTER_CPP)
-
-    # Мёртвый глагол в пропах — не ошибка (его может нести предмет или
-    # объявление), но молчать нельзя (гейт B verbs-table): печатаем вслух.
-    provided = {tok for tok, k in verbs.items()
-                if any(vec[k] != 0 for vec in verb_vecs)}
-    dead = sorted(set(verbs) - provided)
-    if dead:
-        sys.stderr.write("gen_prop_table: verbs with no providing prop yet: %s\n"
-                         % ", ".join(dead))
 
     sys.stderr.write("gen_prop_table: wrote %d prop rows to %s + %s\n"
                      % (count, OUT_H, OUT_CPP))
@@ -318,7 +220,6 @@ HEADER_H = """// GENERATED by tools/gen_prop_table.py from data/props.csv — do
 #include <type_traits>
 
 #include "core/math.h"
-#include "game/verb_table.h"  // kVerbCount — вектор глаголов пропа (S12.3)
 
 namespace giga::game {
 
@@ -328,33 +229,19 @@ inline constexpr std::size_t kPropCount = %d;
 // index into the generated table. Append only — never reorder or insert.
 """
 
-BODY_H = """// POD row. shape is the PropShape ordinal (render/prop_mesh.h); game never
-// includes render headers. fallMode / interactKind are ordinals matching
-// PropFallMode and Interactable::Kind in prop_system.h (255 = no interact).
-// color*E3 are RGB x1000 (1000 = 1.0). reachMm СНЕСЁН 2026-11-07: досягаемость
-// выводится из РОСТА смотрящего (body_reach, [game/embody.h]) — таблицы цели
-// reach не задают (решение владельца, лифт-лимб 1).
+BODY_H = """// POD model row. shape is the PropShape ordinal (render/prop_mesh.h); game
+// never includes render headers. fallMode is the PropFallMode ordinal.
+// color*E3 are RGB x1000 (1000 = 1.0).
 //
-// MASS IS GRAMS IN A uint32, AND IT IS THE SAME UNIT EVERYWHERE — MobDef carries
-// the identical field, and any future ItemDef weight will too. It used to be grams
-// in a uint16 here and kg x10 in a uint16 there: the same 16 bits with two
-// different meanings, which is [problems.md] §20's class exactly, and it was not
-// theoretical — data/mobs.csv already carried 900 kg, fourteen times this table's
-// old 65.5 kg ceiling, so a stove had to be authored at 65 kg instead of 80.
-//
-// The widening COST NOTHING: this row already carried `pad0_` and `pad1_`, so the
-// four bytes came out of padding and the row is still exactly 24. Range is now
-// 1 g .. 4294 tonnes, which brackets a 9 mm cartridge and a lift cabin with one
-// encoding and no per-table conversion to misremember.
-//
-// Свет уехал в навес L5 + data/lights.csv (CANON S32 П4а) — проп здесь
-// только модель (форма, материал, габарит, масса) и пока потенциал ВВ.
+// Свет уехал в навес L5 + data/lights.csv (CANON S32 П4а), смысл
+// (interact/verbs/craft_station) — в data/interactables.csv (П4б-г).
+// Модель держит геометрию, материал, массу и (пока «всё — материя») ВВ.
 // Layout is explicit: 1 x uint32, 6 x uint8, 7 x uint16 = 24 bytes, zero pad.
 struct PropDef {
     std::uint32_t massG;            // 0  universal mass, GRAMS ([ecs] Mass)
     std::uint8_t  shape;            // 4  PropShape ordinal
     std::uint8_t  fallMode;         // 5  PropFallMode ordinal
-    std::uint8_t  interactKind;     // 6  Interactable::Kind or 255
+    std::uint8_t  pad6_;            // 6  explicit padding (was interactKind)
     std::uint8_t  emissive;         // 7  0..255 PropPass emissive
     std::uint8_t  matId;            // 8
     // ЗАРЯД ([charge.h] Charge, решение владельца 2026-08-21: «пропы в целом
@@ -386,21 +273,6 @@ inline bool prop_is_charge(const PropDef& d) { return d.explosiveG > 0; }
 extern const std::array<PropDef, kPropCount> kPropTable;
 extern const std::array<const char*, kPropCount> kPropNames;
 extern const std::array<const char*, kPropCount> kPropIds;
-
-// Глаголы, которые проп ПРЕДОСТАВЛЯЕТ (CANON S12.3: возможность, не
-// тратится) — колонка verbs в props.csv, вектор длины K из data/verbs.csv.
-// Слагаемое ОСНАЩЕНИЕ предложения комнаты (S12.4). Живёт параллельной
-// таблицей, не полем POD: PropDef — ровно 32 байта по контракту.
-extern const std::array<std::array<std::int16_t, kVerbCount>, kPropCount>
-    kPropVerbs;
-
-// СТАНЦИЯ КРАФТА — ПАРАМЕТР НАВЕСА (решение владельца 2026-11-07): колонка
-// craft_station в props.csv, ординал CraftStation ([game/craft.h]);
-// kPropNoCraftStation — строка не станция. Генератор ЖЕНИТ колонку с глаголом
-// craft в обе полярности (вес > 0 ⟺ станция задана), поэтому в рантайме
-// достаточно одной пробы. Типизированный доступ — prop_craft_station (craft.h).
-inline constexpr std::uint8_t kPropNoCraftStation = 255;
-extern const std::array<std::uint8_t, kPropCount> kPropCraftStations;
 
 inline bool prop_valid(PropId id) {
     return static_cast<std::size_t>(id) < kPropCount;

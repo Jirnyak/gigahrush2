@@ -136,6 +136,11 @@ set(GIGA_CSV_COVERED
     # `lights.csv` (CANON S32 П4а, 2026-12-01) разобран тем же коммитом, что родился:
     # строки точечных/конусных источников света (цвет/радиус/интенсивность/конус/мерцание).
     "lights.csv"
+    # `interactables.csv` и `props.csv` (CANON S32 П4б-г, 2026-12-01): смысл
+    # (подсказка, глаголы, крафт-станция, поза) вынесен в interactables.csv,
+    # в props.csv остались только колонки модели (и ВВ до «всё — материя»).
+    "interactables.csv"
+    "props.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -144,11 +149,9 @@ set(GIGA_CSV_UNCOVERED
     # ядро должно быть чистым» (решение владельца). Обе строки умирают ТЕМ ЖЕ
     # коммитом, что и файлы: иначе сработает «ФАНТОМ CSV» ниже — файл объявлен в
     # покрытии, а его нет. Тот же порядок правки, что у `sounds.csv` ниже.
-    "interactables.csv"
     "materials.csv"
     "mobs.csv"
     "particles.csv"
-    "props.csv"
     # `sounds.csv` СНЕСЁН 2026-10-12 вместе с сэмплным путём звука: композитора
     # нет, пака не будет, демо выходит без звука (решение владельца). Файл был
     # 14 байт — одна шапка `sound_id,file` и ноль строк данных, а каталог
@@ -290,6 +293,31 @@ set(GIGA_CSV_COLUMNS
     "lights.csv:cone_deg:LIVE:.coneDeg"
     "lights.csv:flicker:LIVE:.flicker"
     "lights.csv:note:GEN:комментарий у строки таблицы lights.csv"
+    # --- data/interactables.csv: 8 столбцов (CANON S32 П4б 2026-12-01) ----
+    "interactables.csv:id:GEN:ключ строки смысла interactables.csv"
+    "interactables.csv:cpp_name:GEN:имя константы перечисления InteractId"
+    "interactables.csv:kind:GEN:вид поведения из закрытого словаря InteractKind"
+    "interactables.csv:prompt:LIVE:.prompt"
+    "interactables.csv:verbs:LIVE:kInteractVerbs"
+    "interactables.csv:craft_station:LIVE:interact_craft_station"
+    "interactables.csv:pose_node:WRITEONLY:.poseNode"
+    "interactables.csv:note:GEN:комментарий у строки таблицы interactables.csv"
+    # --- data/props.csv: 15 столбцов модели (CANON S32 П4г 2026-12-01) ----
+    "props.csv:id:GEN:slug строки props.csv — ключ PropId + kPropIds"
+    "props.csv:name:WRITEONLY:kPropNames"
+    "props.csv:shape:LIVE:d.shape"
+    "props.csv:fall_mode:LIVE:.fallMode"
+    "props.csv:emissive:LIVE:.emissive"
+    "props.csv:mat_id:LIVE:.matId"
+    "props.csv:color_r_e3:LIVE:prop_color"
+    "props.csv:color_g_e3:LIVE:prop_color"
+    "props.csv:color_b_e3:LIVE:prop_color"
+    "props.csv:mass_g:LIVE:.massG"
+    "props.csv:size_x_m:LIVE:.sizeXMm"
+    "props.csv:size_y_m:LIVE:.sizeYMm"
+    "props.csv:size_z_m:LIVE:.sizeZMm"
+    "props.csv:explosive_g:LIVE:.explosiveG"
+    "props.csv:charge_trigger:LIVE:.chargeTrigger"
     # --- data/monster_traits.csv: 18 столбцов ------------------------------
     "monster_traits.csv:idx:GEN:сверка порядка строк с data/mobs.csv — генератор роняет генерацию при съезде"
     "monster_traits.csv:id:GEN:ключ вида — резолвится в MobKind при генерации"

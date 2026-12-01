@@ -2,7 +2,7 @@
 //
 // Предложение комнаты — шесть слагаемых одного вектора; здесь живут два,
 // которые считаются из сущностей:
-//   ОСНАЩЕНИЕ — Σ глаголов пропов внутри (kPropVerbs, возможность);
+//   ОСНАЩЕНИЕ — Σ глаголов навесов внутри (kInteractVerbs, возможность);
 //   ЗАПАС     — Σ глаголов предметов, что ЛЕЖАТ (kItemVerbs, ресурс):
 //               контейнеры, трупы (труп = проп с контейнером), пикапы на
 //               полу. Носимое агентами НЕ считается — оно принадлежит
@@ -19,7 +19,7 @@
 #pragma once
 
 #include "ecs/registry.h"
-#include "game/prop_table.h" // PropId, kPropVerbs
+#include "game/interact_table.h" // InteractId, kInteractVerbs
 #include "game/room.h"
 #include "world/level_stack.h"
 
@@ -30,15 +30,15 @@ namespace giga::game {
 void supply_add_item(FloorRooms& fr, RoomId room, std::uint16_t item,
                      int countDelta);
 
-// Вклад пропа в ОСНАЩЕНИЕ: sign +1 поставлен, −1 умер/детачнулся.
-void supply_add_prop(FloorRooms& fr, RoomId room, PropId id, int sign);
+// Вклад навеса интерактора в ОСНАЩЕНИЕ: sign +1 повешен, −1 умер/детачнулся.
+void supply_add_interact(FloorRooms& fr, RoomId room, InteractId id, int sign);
 
 // Комната клетки, в которой стоит сущность с позицией pos (клетка 2 м).
 RoomId room_at_pos(const FloorRooms& fr, const vec3& pos);
 
-// Полный пересчёт ОСНАЩЕНИЯ и ЗАПАСА обходом сущностей слоя: пропы (PropOf),
-// контейнеры и трупы (Container), пикапы (Pickup). Зовётся после
-// rooms_declare + сидинга на входе; он же — оракул инкрементального пути.
+// Полный пересчёт ОСНАЩЕНИЯ и ЗАПАСА обходом сущностей слоя: интеракторы
+// (Interactable), контейнеры и трупы (Container), пикапы (Pickup). Зовётся
+// после rooms_declare + сидинга на входе; он же — оракул инкрементального пути.
 void rooms_supply_rebuild(FloorRooms& fr, Registry& reg, LayerId layer);
 
 // --- живые хуки швов -------------------------------------------------------
@@ -53,7 +53,7 @@ FloorRooms* rooms_in_ctx(Registry& reg);
 void supply_item_at(Registry& reg, const vec3& pos, std::uint16_t item,
                     int countDelta);
 
-// Проп поставлен (+1) / умер или detach (−1): оснащение комнаты.
-void supply_prop_at(Registry& reg, const vec3& pos, PropId id, int sign);
+// Интерактор повешен (+1) / умер или detach (−1): оснащение комнаты.
+void supply_interact_at(Registry& reg, const vec3& pos, InteractId id, int sign);
 
 } // namespace giga::game

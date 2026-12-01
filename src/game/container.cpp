@@ -308,6 +308,7 @@ std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
             ++refused;
             continue;
         }
+        attach_prop_interact(reg, e, InteractId::Crate);
         // «Вид комнаты» мёртв (S12.2, rooms-object F): содержимое катится по
         // смеси строки модуля; тематику места дадут модуль и глаголы, не вид.
         reg.emplace<Container>(
