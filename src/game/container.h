@@ -35,7 +35,6 @@
 #include "game/inventory.h"
 #include "game/container_kind.h" // ContainerKind — enum вынесен для FloorSpec::crates
 #include "game/floor_spec.h"     // FloorSpec — паспорт этажа (таблица), не сборщик
-#include "game/noise.h"          // NoiseField, for the lid
 #include "world/level_stack.h"
 
 namespace giga::game {
@@ -104,28 +103,15 @@ std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
                                      LayerId layer, std::uint32_t seed,
                                      std::uint32_t cap);
 
-// Empty every container within reach of the camera holder into its pool-row inventory.
-// Returns the total rouble value taken, which is what the HUD counts and what
-// (экстракшн-банк снесён 2026-11-08 — ценность реализуют бартер и контракты).
-//
-// An emptied container is NOT destroyed. It stays as a visibly-open box, because a
-// container that vanishes when looted tells the player nothing about where they have
-// already been — and on a 128^3 floor, remembering that yourself is not reasonable.
-//
-// `noise` is an optional sink for the lid ([noise.h]): opening a crate is audible, so
-// looting a room is no longer free of consequence. Optional and trailing so the two
-// existing call sites — main.cpp and test_containers — compile unchanged.
-std::int32_t loot_containers_step(Registry& reg, class NpcPool& pool, LayerId layer,
-                                  NoiseField* noise = nullptr);
-
 // КРЫШКА — единственный писатель «этот ящик уже открыли». Ставит `opened` и
 // затемняет `Renderable`; возвращает true, когда цвет СМЕНИЛСЯ, и тогда
 // вызывающий обязан перестроить статические инстансы пропов.
 //
 // Заведена потому, что закон крышки был написан ДВАЖДЫ и ни разу целиком.
-// Прозой выше («не уничтожается, остаётся видимо-открытым, потому что
-// исчезнувший ящик не говорит игроку, где он уже был») он обосновывался, а
-// исполнялся только в `loot_containers_step` — у которой прод-вызывающих нет.
+// Прозой («не уничтожается, остаётся видимо-открытым, потому что исчезнувший
+// ящик не говорит игроку, где он уже был») он обосновывался, а исполнялся
+// только в обходе авто-лута `loot_containers_step`, у которого прод-вызывающих
+// не было (снесён 2026-12-01, срез 2 лестницы S33).
 // Живой путь игрока (экран обыска) ставил `opened` и цвет не трогал, поэтому
 // в САМОЙ ИГРЕ обысканный ящик не темнел никогда. Второй половиной того же
 // дефекта был сам цвет: статические инстансы читают `Renderable::color` только

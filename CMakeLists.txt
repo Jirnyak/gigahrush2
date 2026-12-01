@@ -3038,7 +3038,12 @@ if(GIGA_BUILD_TESTS)
         #   test_gait_one_law_for_every_body +20 (шаг/бег, доля бега = вода,
         #   цена бега одна у жителя и носителя камеры). Мутации «дверь не режет
         #   жаждой» (3) и «носитель камеры бегает даром» (2) — красные.
-        PASS_REGULAR_EXPRESSION "game_test: 252049 checks, 0 failures")
+        # 252049 -> 252050 (+1, 2026-12-01, срез 2 лестницы S33): шов 1
+        #   test_full_loop переведён с тест-бэкенда loot_containers_step
+        #   (снесён) на живой путь экрана обыска (container_take_slot +
+        #   container_mark_opened), +1 «ящик опустел». Мутация «дверь забора
+        #   не опустошает слот» — 3 красных в шве (+1 suite_rooms_object).
+        PASS_REGULAR_EXPRESSION "game_test: 252050 checks, 0 failures")
 
     # Opaque-box E2E scenario suite (форк ce066615, переавторено под наши
     # сигнатуры).
@@ -3218,9 +3223,12 @@ if(GIGA_BUILD_TESTS)
     # deferred 6 -> 4 (2026-11-07, инкремент B лифт-лимба): отложки
     # interaction_step/prop_interact_step сняты ВМЕСТЕ с самими символами —
     # пара снесена по критерию «тест проверяет сам символ».
+    # deferred 4 -> 3 (2026-12-01, срез 2 лестницы S33): отложка
+    # loot_containers_step снята вместе с символом — тест-бэкенд авто-лута без
+    # прод-вызывающих; шов экономики ящика судит живой путь экрана обыска.
     set_tests_properties(wired PROPERTIES
         PASS_REGULAR_EXPRESSION
-        "GIGA_WIRED=PASS entry_points=[0-9][0-9] deferred=4 stale_rows=0")
+        "GIGA_WIRED=PASS entry_points=[0-9][0-9] deferred=3 stale_rows=0")
 
     # Закоммиченная таблица обязана совпадать со своим генератором. Третий
     # текстовый гейт той же формы — компилятора не требует, живёт на голом

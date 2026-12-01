@@ -76,11 +76,9 @@ endif()
 # роняет гейт на любой строке не той формы — чтобы правило держалось проверкой,
 # а не этим абзацем.
 set(GIGA_DEFERRED_ENTRY_POINTS
-    # 2026-08-17: экран обыска ([inventory_ui.h] InvUiSide) заменил авто-лут по
-    # близости — ящик теперь хранилище, забор заявками Take. Функция осталась
-    # тест-бэкендом контейнерной экономики (roll/cap/stack-пути в suite);
-    # кандидат на выпил при следующей ревизии контейнеров ([container.h]).
-    "loot_containers_step:экран обыска заменил авто-лут — тест-бэкенд, inventory.md"
+    # loot_containers_step: отложка снята 2026-12-01 ВМЕСТЕ с символом (срез 2
+    # лестницы S33) — тест-бэкенд авто-лута, прод-вызывающих не было; шов
+    # экономики ящика в game_test переведён на живой путь экрана обыска.
     # --- found by this gate on the day it was adopted, 2026-08-13 ---------------
     #
     # Nine systems, not two. Seven of these were INVISIBLE to the version this gate

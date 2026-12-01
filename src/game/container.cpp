@@ -6,9 +6,7 @@
 #include "core/wrap.h"
 #include "core/rng.h"
 #include "ecs/components.h"
-#include "game/embody.h"   // NpcRef
 #include "game/floor_gen.h" // floor_cell/floor_standable — гравифрейм размещения
-#include "game/npc_pool.h"
 #include "game/room_supply.h" // живой хук: взятое покидает запас комнаты
 #include "game/prop_system.h"
 #include "world/anchor.h"
@@ -324,84 +322,6 @@ std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
     return made;
 }
 
-std::int32_t loot_containers_step(Registry& reg, NpcPool& pool, LayerId layer,
-                                  NoiseField* noise) {
-    // The looter.
-    Entity who = entt::null;
-    vec3 pos{0, 0, 0};
-    for (auto e : reg.view<const CameraTag, const Transform>()) {
-        const Transform& t = reg.get<const Transform>(e);
-        if (t.layer != layer) continue;
-        who = e;
-        pos = t.pos;
-        break;
-    }
-    if (who == entt::null) return 0;
-    const NpcRef* nr = reg.try_get<NpcRef>(who);
-    if (!nr || !pool.valid(nr->id)) return 0;
-    Inventory& inv = pool.inventory(nr->id);
-
-    std::int32_t took = 0;
-    // Two-phase is not needed here — nothing is destroyed and no component storage is
-    // created — but the container IS mutated through the view, so the view must be over
-    // a non-const Container and nothing may be emplaced inside the loop.
-    for (auto e : reg.view<Container, const Transform>()) {
-        Container& c = reg.get<Container>(e);
-        if (c.opened) continue;
-        const Transform& t = reg.get<const Transform>(e);
-        if (t.layer != layer) continue;
-        const float dx = wrap_delta_f(pos.x, t.pos.x, kWorldExtent);
-        const float dy = wrap_delta_f(pos.y, t.pos.y, kWorldExtent);
-        const float dz = wrap_delta_f(pos.z, t.pos.z, kWorldExtent);
-        if (dx * dx + dy * dy + dz * dz > kContainerReach * kContainerReach) continue;
-
-        bool anyMoved = false;
-        for (int i = 0; i < kInvSlots; ++i) {
-            ItemSlot& sl = c.inv.slots[i];
-            if (!item_valid(sl.item) || sl.count == 0) continue;
-            // THE transfer primitive ([item_table.h] inventory_give): stacks
-            // top up before fresh slots are spent, the remainder stays in the
-            // box, not deleted. Износ едет с предметом (ItemSlot::condition —
-            // держатель теперь канонический, B3).
-            const std::uint16_t unplaced =
-                inventory_give(inv, sl.item, sl.count, sl.condition);
-            const std::uint16_t moved =
-                static_cast<std::uint16_t>(sl.count - unplaced);
-            // Локально по слоту, как у живого экрана обыска ([main.cpp]
-            // `take_box_slot`): стек доливается только в начатый стек того же
-            // предмета и износа, поэтому отказ одному слоту ничего не говорит
-            // о следующем. `break` здесь терял всё, что лежало ПОСЛЕ первого
-            // не влезшего предмета.
-            if (moved == 0) continue;  // full for THIS item: the rest may fit
-            // Взятое покидает МЕСТО (S12.4/S12.5, живой хук supply): запас
-            // комнаты падает, следующий голодный видит меньшее «есть».
-            supply_item_at(reg, t.pos, sl.item, -static_cast<int>(moved));
-            took += item_def(sl.item).value * moved;
-            sl.count = unplaced;
-            if (sl.count == 0) sl = ItemSlot{};
-            anyMoved = true;
-        }
-        // The lid. Gated on `anyMoved`, so the pass that empties a crate makes one
-        // noise and the ticks that merely find it already empty make none — without
-        // that, standing next to an opened box would publish 120 records a second and
-        // the whole 64-slot field would be one crate. [noise.h]
-        if (noise && anyMoved)
-            noise_publish(*noise, layer, t.pos, container_open_noise(),
-                          static_cast<std::uint32_t>(entt::to_integral(who)));
-        // Opened only when it is actually empty. A container left half-full by a full
-        // inventory must stay lootable, or the player is punished for carrying things.
-        bool empty = true;
-        for (int i = 0; i < kInvSlots; ++i)
-            if (item_valid(c.inv.slots[i].item) && c.inv.slots[i].count)
-                empty = false;
-        // Цвет здесь и так не доезжал до экрана: у этого обхода нет
-        // прод-вызывающего, а значит и некому было поднять
-        // `propPassNeedsRebuild`. Закон крышки переехал в примитив.
-        if (empty) (void)container_mark_opened(reg, e, c);
-    }
-    return took;
-}
-
 bool container_mark_opened(Registry& reg, Entity e, Container& c) {
     c.opened = true;
     Renderable* r = reg.try_get<Renderable>(e);
@@ -432,7 +352,8 @@ std::uint16_t container_take_slot(Registry& reg, Entity box, Inventory& to,
         inventory_give(to, sl.item, sl.count, sl.condition);
     const std::uint16_t moved = static_cast<std::uint16_t>(sl.count - unplaced);
     if (moved == 0) return 0; // сумка полна — остаток в ящике
-    // Взятое покидает МЕСТО — тем же хуком, что `loot_containers_step` выше.
+    // Взятое покидает МЕСТО (S12.4/S12.5, живой хук supply): запас комнаты
+    // падает, следующий голодный видит меньшее «есть».
     supply_item_at(reg, t->pos, sl.item, -static_cast<int>(moved));
     sl.count = unplaced;
     if (sl.count == 0) sl = ItemSlot{};

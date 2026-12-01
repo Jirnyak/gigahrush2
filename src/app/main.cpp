@@ -8902,7 +8902,7 @@ int main(int argc, char** argv) {
                         }
 
                         // 1б. Ящик: E открывает тот же экран. Авто-высасывание
-                        // по близости (loot_containers_step в тике) снято —
+                        // по близости снято (обход снесён 2026-12-01) —
                         // ящик больше не пылесос, он ХРАНИЛИЩЕ: можно и брать,
                         // и класть ([container.h] condition — износ едет).
                         if (!handled) {
@@ -8923,12 +8923,15 @@ int main(int argc, char** argv) {
                                 shell.window = UiWindow::Inventory;
                                 input.set_mouselook(false);
                                 SDL_SetWindowRelativeMouseMode(window, false);
-                                // Крышка слышна ([noise.h] kContainerRadius/
-                                // TtlMs) — обыск по-прежнему не бесплатен.
-                                game::NoiseProfile np{7.0f, 2200, 1,
-                                                      game::NoiseSource::Container};
+                                // Крышка слышна — обыск не бесплатен. Профиль
+                                // ОДИН (`container_open_noise@game/noise.h`):
+                                // до 2026-12-01 здесь стояла его копия
+                                // литералом с тяжестью 1 вместо 2 — крышка
+                                // была тише порога «стоит взглянуть».
                                 game::noise_publish(noiseField, activeLayer,
-                                                    g_focus.pos, np, 0);
+                                                    g_focus.pos,
+                                                    game::container_open_noise(),
+                                                    0);
                             }
                         }
 
@@ -9640,8 +9643,8 @@ int main(int argc, char** argv) {
                 }
                 // Ящики больше НЕ пылесосятся близостью: E открывает экран
                 // обыска, забор — заявками Take ([inventory_ui.h]), и там же
-                // ведутся loot/containerTake. loot_containers_step остался
-                // тест-бэкендом ([container.h]) — из тика он выписан.
+                // ведутся loot/containerTake. Обход авто-лута снесён
+                // 2026-12-01 (срез 2 лестницы S33): прод-вызывающих не было.
                 // ПЫЛЕСОС ПИКАПОВ УМЕР ТЕМ ЖЕ РЕШЕНИЕМ (владелец 2026-11-07):
                 // подбор — глагол прицела, ветка Loot лестницы E
                 // (pickup_take); авто-забор по близости из тика выписан.

@@ -110,8 +110,12 @@ NPC/мобы, фракции (макропоп — отдельный разго
 1. ~~`container.h → floor_gen`~~ — СРЕЗАНО 2026-12-01: заголовку нужен был только
    `FloorSpec` (`floor_spec.h`, таблица); оболочка `main.cpp` жила этим включением
    транзитивно — включает сборщик прямо. PASS `up=30 cycle=42`.
-2. Мёртвый `loot_containers_step` (только тесты): снести вместе с тестом (−2 up:
-   `container.cpp → embody, npc_pool`).
+2. ~~Мёртвый `loot_containers_step`~~ — СРЕЗАНО 2026-12-01: снесён с отложкой `wired`
+   (deferred 4→3); шов экономики ящика в `test_full_loop` переведён на живой путь
+   экрана обыска (`container_take_slot` + `container_mark_opened`). Попутно: живой
+   обыск публиковал шум крышки КОПИЕЙ профиля литералом с тяжестью 1 вместо 2 (ниже
+   порога «стоит взглянуть») — теперь одна дверь `container_open_noise`.
+   PASS `up=28 cycle=42`.
 3. `deed_publish` — в шину (рядом с `event_bus.h`, класс B): −3 up (`combat`, `needs`,
    `serve` → `witness`), рвёт кольца через свидетеля.
 4. Глаз тела (`kWitnessSightM`, `kEyeLiftM`) — к телу (`look.h`/`perceive`): −2 up

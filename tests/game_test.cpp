@@ -4869,7 +4869,6 @@ static void test_full_loop() {
     // кладут ЦЕННОСТЬ в комнаты»: хотя бы один ящик глубокого этажа несёт
     // предмет с ненулевой ценой.
     Entity crate = entt::null;
-    vec3 cratePos{0, 0, 0};
     int valuedCrates = 0;
     for (auto e : reg.view<const Container, const Transform>()) {
         const Container& c = reg.get<const Container>(e);
@@ -4881,35 +4880,40 @@ static void test_full_loop() {
         }
         if (!anyValued) continue;
         ++valuedCrates;
-        if (crate == entt::null) {
-            crate = e;
-            cratePos = reg.get<const Transform>(e).pos;
-        }
+        if (crate == entt::null) crate = e;
     }
     std::printf("  crates with priced loot: %d\n", valuedCrates);
     CHECK(valuedCrates > 0);
     CHECK(crate != entt::null);
 
+    // Забор — ЖИВЫМ путём экрана обыска: слот за слотом одной дверью
+    // `container_take_slot` (с хуком запаса места), крышка пустого ящика —
+    // `container_mark_opened`. Прежний тест-бэкенд `loot_containers_step`
+    // (авто-лут носителя камеры по близости) снесён 2026-12-01: прод-
+    // вызывающих у него не было, и шов судил путь, которого в игре нет.
     NpcId me = pool.spawn();
-    pool.hp(me) = 100;
-    pool.max_hp(me) = 100;
-    Entity player = reg.create();
-    Transform pt;
-    pt.pos = cratePos;
-    pt.layer = layer;
-    reg.emplace<Transform>(player, pt);
-    reg.emplace<NpcRef>(player, NpcRef{me});
-    reg.emplace<CameraTag>(player, CameraTag{});
-
-    const std::int32_t looted = loot_containers_step(reg, pool, layer);
-    CHECK(looted > 0);                                   // the crate paid out
-    CHECK(reg.get<Container>(crate).opened);             // and it stays opened
     Inventory& inv = pool.inventory(me);
+    Container& box = reg.get<Container>(crate);
+    auto take_all = [&]() {
+        std::int32_t value = 0;
+        for (int i = 0; i < kInvSlots; ++i) {
+            const ItemId id = box.inv.slots[i].item;
+            if (!item_valid(id)) continue;
+            value += item_def(id).value *
+                     container_take_slot(reg, crate, inv, i);
+        }
+        return value;
+    };
+    const std::int32_t looted = take_all();
+    CHECK(looted > 0);                                   // the crate paid out
+    CHECK(box.inv.empty());                              // emptied into the bag
+    if (box.inv.empty()) (void)container_mark_opened(reg, crate, box);
+    CHECK(box.opened);                                   // and it stays opened
     CHECK(inventory_value(inv) > 0);                     // into MY inventory
 
     // Looting the same crate twice must yield nothing. An opened crate that refills is
     // an infinite money press, and it would be invisible — the number would just rise.
-    CHECK(loot_containers_step(reg, pool, layer) == 0);
+    CHECK(take_all() == 0);
 
     // --- seam 2: глубина рана пишется леджером -------------------------------
     // Швы «AT RISK / пад-банк» умерли со сносом экстракшн-лупа (владелец

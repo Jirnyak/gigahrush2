@@ -31,8 +31,6 @@ up src/game/sight_probe.h witness           # глаз и дальность →
 up src/game/wander.cpp faction_relations    # mob_hostile_to → к таблицам
 
 # --- навесы и пропы → тела, зоны (L4/L5 -> L6/L7) ---
-up src/game/container.cpp embody            # NpcRef — мёртвый loot_containers_step (только тесты) → снести
-up src/game/container.cpp npc_pool          # pool.inventory там же → снести
 up src/game/container.cpp room_supply       # хук запаса supply_item_at → факт в шину
 up src/game/craft.cpp combat                # станция читает руку тела (Equipped) → тело зовёт станцию
 up src/game/craft.cpp equip                 # то же
