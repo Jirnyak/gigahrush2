@@ -791,59 +791,61 @@ inline float material_damage_hps(CellType t) {
     return t < kMatCount ? kMatDamageHps[t] : 0.0f;
 }
 
-// ЭНЕРГИЯ ВЗРЫВА МАТЕРИАЛА (CANON S16, «всё — материя»): тротиловый эквивалент
-// одного субвокселя в граммах (`blast_eq_g` data/materials.csv). Граната = 1 атом
-// тротила (60 г), топливная бочка = 25 атомов топлива (25 × 6 = 150 г).
-inline constexpr std::uint16_t kMatBlastEqG[kMatCount] = {
-    0 ,  //  0 air
-    0 ,  //  1 concrete
-    0 ,  //  2 soil
-    0 ,  //  3 water
-    0 ,  //  4 slab_tan
-    0 ,  //  5 door
-    0 ,  //  6 hub_pad
-    0 ,  //  7 plaster
-    0 ,  //  8 parquet
-    0 ,  //  9 shop_shutter
-    0 ,  // 10 lino
-    0 ,  // 11 factory_wall
-    0 ,  // 12 tread
-    0 ,  // 13 rust
-    0 ,  // 14 rubble
-    0 ,  // 15 pipe_metal
-    0 ,  // 16 neon_tube
-    0 ,  // 17 glass
-    0 ,  // 18 toxic_gas
-    0 ,  // 19 asphalt
-    0 ,  // 20 door_steel
-    0 ,  // 21 door_hermetic
-    0 ,  // 22 urine
-    0 ,  // 23 acid
-    0 ,  // 24 smoke
-    0 ,  // 25 blood
-    0 ,  // 26 fire
-    6 ,  // 27 fuel
-    60,  // 28 tnt
-    0 ,  // 29 rubble_concrete
-    0 ,  // 30 rubble_soil
-    0 ,  // 31 rubble_slab_tan
-    0 ,  // 32 rubble_plaster
-    0 ,  // 33 rubble_parquet
-    0 ,  // 34 rubble_shop_shutter
-    0 ,  // 35 rubble_lino
-    0 ,  // 36 rubble_factory_wall
-    0 ,  // 37 rubble_tread
-    0 ,  // 38 rubble_rust
-    0 ,  // 39 rubble_pipe_metal
-    0 ,  // 40 rubble_neon_tube
-    0 ,  // 41 rubble_glass
-    0 ,  // 42 rubble_asphalt
-    0 ,  // 43 rubble_door_steel
-    60   // 44 rubble_tnt
+// ЭНЕРГИЯ ВЗРЫВА МАТЕРИАЛА (CANON S16, «всё — материя»): граммы тротилового
+// эквивалента на КИЛОГРАММ (`blast_g_per_kg` data/materials.csv; тротил — 1000
+// по определению, прочие — баланс). Количество — свойство модели в кг
+// (props.csv `fill_kg`): граната 0.06 кг тротила = 60 г, бочка 160 кг топлива
+// × 0.94 = 150 г.
+inline constexpr float kMatBlastGPerKg[kMatCount] = {
+    0.0000f   ,  //  0 air
+    0.0000f   ,  //  1 concrete
+    0.0000f   ,  //  2 soil
+    0.0000f   ,  //  3 water
+    0.0000f   ,  //  4 slab_tan
+    0.0000f   ,  //  5 door
+    0.0000f   ,  //  6 hub_pad
+    0.0000f   ,  //  7 plaster
+    0.0000f   ,  //  8 parquet
+    0.0000f   ,  //  9 shop_shutter
+    0.0000f   ,  // 10 lino
+    0.0000f   ,  // 11 factory_wall
+    0.0000f   ,  // 12 tread
+    0.0000f   ,  // 13 rust
+    0.0000f   ,  // 14 rubble
+    0.0000f   ,  // 15 pipe_metal
+    0.0000f   ,  // 16 neon_tube
+    0.0000f   ,  // 17 glass
+    0.0000f   ,  // 18 toxic_gas
+    0.0000f   ,  // 19 asphalt
+    0.0000f   ,  // 20 door_steel
+    0.0000f   ,  // 21 door_hermetic
+    0.0000f   ,  // 22 urine
+    0.0000f   ,  // 23 acid
+    0.0000f   ,  // 24 smoke
+    0.0000f   ,  // 25 blood
+    0.0000f   ,  // 26 fire
+    0.9400f   ,  // 27 fuel
+    1000.0000f,  // 28 tnt
+    0.0000f   ,  // 29 rubble_concrete
+    0.0000f   ,  // 30 rubble_soil
+    0.0000f   ,  // 31 rubble_slab_tan
+    0.0000f   ,  // 32 rubble_plaster
+    0.0000f   ,  // 33 rubble_parquet
+    0.0000f   ,  // 34 rubble_shop_shutter
+    0.0000f   ,  // 35 rubble_lino
+    0.0000f   ,  // 36 rubble_factory_wall
+    0.0000f   ,  // 37 rubble_tread
+    0.0000f   ,  // 38 rubble_rust
+    0.0000f   ,  // 39 rubble_pipe_metal
+    0.0000f   ,  // 40 rubble_neon_tube
+    0.0000f   ,  // 41 rubble_glass
+    0.0000f   ,  // 42 rubble_asphalt
+    0.0000f   ,  // 43 rubble_door_steel
+    1000.0000f   // 44 rubble_tnt
 };
 
-inline std::uint16_t material_blast_eq_g(CellType t) {
-    return t < kMatCount ? kMatBlastEqG[t] : 0u;
+inline float material_blast_g_per_kg(CellType t) {
+    return t < kMatCount ? kMatBlastGPerKg[t] : 0.0f;
 }
 
 // ПРОДУКТ ВЗРЫВА (строка when=blast data/transitions.csv): во что превращается

@@ -1277,9 +1277,7 @@ Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
     const std::uint64_t fuseTicks =
         (static_cast<std::uint64_t>(fuseMs) * kSimHz + 999u) / 1000u;
     reg.emplace<PropOf>(e, PropOf{prop});
-    reg.emplace<ChargeArmed>(e, ChargeArmed{tick + fuseTicks, source,
-                                            prop_blast_eq_g(def), def.fillMatId,
-                                            channel, def.fillAtoms});
+    reg.emplace<ChargeArmed>(e, ChargeArmed{tick + fuseTicks, source, channel});
     return e;
 }
 
@@ -1310,6 +1308,8 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
                           ParticleBurstQueue* particles, NoiseField* noise,
                           EventBus* bus,
                           std::vector<std::uint32_t>* dirtyCells) {
+    // Взрыв и наполнение — из строки модели носителя (PropOf): ChargeArmed
+    // несёт только фитиль, атрибуцию и канал. Без строки — нечему взорваться.
     struct Boom {
         Entity e;
         vec3 at;
@@ -1326,8 +1326,17 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
         if (tr.layer != layer) continue;
         const ChargeArmed& arm = reg.get<const ChargeArmed>(e);
         if (tick < arm.atTick) continue;
-        due.push_back(Boom{e, tr.pos, arm.explosiveG, arm.source, arm.channel,
-                           arm.fillMatId, arm.fillAtoms});
+        std::uint16_t eqG = 0, atoms = 0;
+        std::uint8_t fillMat = 0;
+        if (const PropOf* po = reg.try_get<const PropOf>(e);
+            po != nullptr && prop_valid(po->id)) {
+            const PropDef& pd = prop_def(po->id);
+            eqG = prop_blast_eq_g(pd);
+            fillMat = pd.fillMatId;
+            atoms = prop_fill_atoms(pd);
+        }
+        due.push_back(Boom{e, tr.pos, eqG, arm.source, arm.channel, fillMat,
+                           atoms});
     }
     EventBus localBus;
     EventBus& outBus = bus ? *bus : localBus;
@@ -1567,13 +1576,10 @@ bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
 
     // Цепная реакция сосудов и хрупких пропов в радиусе взрыва (за стеной
     // заслоняются тем же `sub_march`, что тела; тик+1 разводит цепь по кадрам).
-    struct CaughtProp {
-        Entity e;
-        std::uint16_t eqG;
-        std::uint8_t fillMat;
-        std::uint16_t fillAtoms;
-    };
-    std::vector<CaughtProp> caughtProps;
+    // Собрать, потом взвести: строку модели взрыв прочтёт сам (PropOf), здесь
+    // нужен только носитель. Буфер переиспользуется — без аллокации на взрыв.
+    static thread_local std::vector<Entity> caughtProps;
+    caughtProps.clear();
     for (auto p : reg.view<const PropOf, const Transform>()) {
         if (reg.any_of<MobRef, NpcRef, ChargeArmed>(p)) continue;
         const Transform& pt = reg.get<const Transform>(p);
@@ -1598,15 +1604,13 @@ bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
             SubRayHit frag;
             if (sub_march(grid, from, wrappedTarget, frag)) continue;
         }
-        caughtProps.push_back(CaughtProp{p, prop_blast_eq_g(pd), pd.fillMatId,
-                                         pd.fillAtoms});
+        caughtProps.push_back(p);
     }
-    for (const CaughtProp& cp : caughtProps) {
-        if (!reg.valid(cp.e) || reg.all_of<ChargeArmed>(cp.e)) continue;
+    for (const Entity cp : caughtProps) {
+        if (!reg.valid(cp) || reg.all_of<ChargeArmed>(cp)) continue;
         reg.emplace<ChargeArmed>(
-            cp.e, ChargeArmed{tick + 1u, source, cp.eqG, cp.fillMat,
-                              static_cast<std::uint8_t>(DamageChannel::Kinetic),
-                              cp.fillAtoms});
+            cp, ChargeArmed{tick + 1u, source,
+                            static_cast<std::uint8_t>(DamageChannel::Kinetic)});
     }
 
     for (const Caught& c : caught) {
@@ -1942,10 +1946,9 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                         } else {
                             reg.emplace<ChargeArmed>(
                                 best,
-                                ChargeArmed{0u, p.source, eqG, pd.fillMatId,
+                                ChargeArmed{0u, p.source,
                                             static_cast<std::uint8_t>(
-                                                DamageChannel::Kinetic),
-                                            pd.fillAtoms});
+                                                DamageChannel::Kinetic)});
                         }
                         resolved.push_back(
                             Hit{e, static_cast<std::int16_t>(0), p.source, false});
@@ -2248,16 +2251,18 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                         static_cast<std::uint32_t>(entt::to_integral(s.e)),
                     s.src, &stack.layer(layer), dirtyCells, &burstProp))
                 continue;
-            if (burstProp != entt::null && !reg.all_of<ChargeArmed>(burstProp)) {
-                if (const PropOf* po = reg.try_get<PropOf>(burstProp);
-                    po && prop_valid(po->id)) {
-                    const PropDef& pd = prop_def(po->id);
+            // Тот же закон, что у динамического пропа выше: пуля взводит, а
+            // уже взведённый торопит (atTick = 0), исход один — charge_step.
+            if (burstProp != entt::null) {
+                if (ChargeArmed* arm = reg.try_get<ChargeArmed>(burstProp)) {
+                    arm->atTick = 0u;
+                    if (arm->source == entt::null) arm->source = s.src;
+                } else {
                     reg.emplace<ChargeArmed>(
                         burstProp,
-                        ChargeArmed{0u, s.src, prop_blast_eq_g(pd), pd.fillMatId,
+                        ChargeArmed{0u, s.src,
                                     static_cast<std::uint8_t>(
-                                        DamageChannel::Kinetic),
-                                    pd.fillAtoms});
+                                        DamageChannel::Kinetic)});
                 }
             }
             // Снаряд гибнет как при h.onWall: проп его остановил. Попадание

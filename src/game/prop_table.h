@@ -5,12 +5,14 @@
 #pragma once
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <type_traits>
 
 #include "core/math.h"
 #include "world/material_props.h"
+#include "world/types.h"   // kVoxelSize — квант пролива наполнения
 
 namespace giga::game {
 
@@ -50,39 +52,53 @@ enum class PropId : std::uint16_t {
 // Свет уехал в навес L5 + data/lights.csv (CANON S32 П4а), смысл
 // (interact/verbs/craft_station) — в data/interactables.csv (П4б-г).
 // Модель держит геометрию, материал оболочки (`matId`) и наполнение
-// (`fillMatId`, `fillAtoms`, эпик «всё — материя»). Взрыв = свойство
-// наполнения (`material_blast_eq_g(fillMatId) * fillAtoms`).
-// Layout is explicit: 1 x uint32, 6 x uint8, 7 x uint16 = 24 bytes, zero pad.
+// (`fillMatId`, `fillG` — ГРАММЫ, эпик «всё — материя»; владелец 2026-12-01:
+// «количество — в кг, атомы выводятся»). Взрыв = свойство наполнения
+// (кг × `material_blast_g_per_kg`), атомы — лишь квант пролива.
+// Layout is explicit: 2 x uint32, 6 x uint8, 7 x uint16 = 28 bytes, zero pad.
 struct PropDef {
     std::uint32_t massG;            // 0  universal mass, GRAMS ([ecs] Mass)
-    std::uint8_t  shape;            // 4  PropShape ordinal
-    std::uint8_t  fallMode;         // 5  PropFallMode ordinal
-    std::uint8_t  pad6_;            // 6  explicit padding (was interactKind)
-    std::uint8_t  emissive;         // 7  0..255 PropPass emissive
-    std::uint8_t  matId;            // 8  shell material id (materials.csv)
-    std::uint8_t  fillMatId;        // 9  filling material id (0 = hollow/none)
-    std::uint16_t fillAtoms;        // 10 filling sub-voxel count on break
-    std::uint16_t colorRE3;         // 12 RGB x1000
-    std::uint16_t colorGE3;         // 14
-    std::uint16_t colorBE3;         // 16
-    std::uint16_t sizeXMm;          // 18 authored mesh size, millimetres
-    std::uint16_t sizeYMm;          // 20
-    std::uint16_t sizeZMm;          // 22
+    std::uint32_t fillG;            // 4  filling mass, GRAMS (0 = hollow/none)
+    std::uint8_t  shape;            // 8  PropShape ordinal
+    std::uint8_t  fallMode;         // 9  PropFallMode ordinal
+    std::uint8_t  pad10_;           // 10 explicit padding (was interactKind)
+    std::uint8_t  emissive;         // 11 0..255 PropPass emissive
+    std::uint8_t  matId;            // 12 shell material id (materials.csv)
+    std::uint8_t  fillMatId;        // 13 filling material id (0 = hollow/none)
+    std::uint16_t colorRE3;         // 14 RGB x1000
+    std::uint16_t colorGE3;         // 16
+    std::uint16_t colorBE3;         // 18
+    std::uint16_t sizeXMm;          // 20 authored mesh size, millimetres
+    std::uint16_t sizeYMm;          // 22
+    std::uint16_t sizeZMm;          // 24
+    std::uint16_t pad26_;           // 26 explicit padding
 };
-static_assert(sizeof(PropDef) == 24, "PropDef must stay a tight 24-byte row");
+static_assert(sizeof(PropDef) == 28, "PropDef must stay a tight 28-byte row");
 static_assert(alignof(PropDef) == 4);
 static_assert(std::is_trivially_copyable_v<PropDef>);
 
 inline bool prop_has_filling(const PropDef& d) {
-    return d.fillAtoms > 0 && d.fillMatId != 0;
+    return d.fillG > 0 && d.fillMatId != 0;
 }
 
+// Квант пролива: атомов столько, сколько займёт масса наполнения при плотности
+// своей строки (атом 0.25³ м), вверх, минимум один — «капля атомом» (граната:
+// 60 г тротила — один атом дыма). Не мера количества: её держит fillG.
+inline std::uint16_t prop_fill_atoms(const PropDef& d) {
+    if (!prop_has_filling(d)) return 0u;
+    const float atomG =
+        kMatDensity[d.fillMatId] * kVoxelSize * kVoxelSize * kVoxelSize * 1000.0f;
+    if (!(atomG > 0.0f)) return 1u;
+    const float n = std::ceil(static_cast<float>(d.fillG) / atomG);
+    return static_cast<std::uint16_t>(n < 1.0f ? 1.0f : (n > 65535.0f ? 65535.0f : n));
+}
+
+// Тротиловый эквивалент наполнения, граммы: кг × энергия строки материала.
 inline std::uint16_t prop_blast_eq_g(const PropDef& d) {
-    if (d.fillAtoms == 0 || d.fillMatId == 0) return 0u;
-    const std::uint32_t eq = static_cast<std::uint32_t>(d.fillAtoms) *
-                             static_cast<std::uint32_t>(
-                                 material_blast_eq_g(d.fillMatId));
-    return static_cast<std::uint16_t>(eq > 65535u ? 65535u : eq);
+    if (!prop_has_filling(d)) return 0u;
+    const float eq = static_cast<float>(d.fillG) * 0.001f *
+                     material_blast_g_per_kg(d.fillMatId) + 0.5f;
+    return static_cast<std::uint16_t>(eq > 65535.0f ? 65535.0f : eq);
 }
 
 

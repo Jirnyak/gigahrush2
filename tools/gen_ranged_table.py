@@ -97,7 +97,7 @@ def main():
         mats = list(csv.DictReader(fh))
     # Наполнение пропа — ИМЯ строки materials.csv (владелец 2026-12-01: ссылки
     # между таблицами только по имени); неизвестное имя — отказ.
-    mat_blast = {r["name"].strip(): int((r.get("blast_eq_g") or "0").strip() or "0")
+    mat_blast = {r["name"].strip(): float((r.get("blast_g_per_kg") or "0").strip() or "0")
                  for r in mats}
     with open(os.path.join(REPO, "data", "props.csv"),
               encoding="utf-8", newline="") as fh:
@@ -109,9 +109,10 @@ def main():
         if fill and fill not in mat_blast:
             die("props.csv %r: fill_mat %r — no such material (by name)"
                 % (r["id"].strip(), fill))
-        prop_explosive[r["id"].strip()] = (
-            int((r.get("fill_atoms") or "0").strip() or "0") *
-            (mat_blast[fill] if fill else 0))
+        # Тот же вывод, что prop_blast_eq_g: кг наполнения × г ТНТ на кг.
+        prop_explosive[r["id"].strip()] = int(round(
+            float((r.get("fill_kg") or "0").strip() or "0") *
+            (mat_blast[fill] if fill else 0.0)))
     if len(props) > 255:
         die("props.csv has %d rows — thrownPropId is a uint8 with 255 = none"
             % len(props))

@@ -3850,7 +3850,8 @@ static void test_grenade() {
     const PropId grenPropId = static_cast<PropId>(gdef.thrownPropId);
     const PropDef& gprop = prop_def(grenPropId);
     const std::uint16_t kGrenEqG = prop_blast_eq_g(gprop);
-    CHECK(kGrenEqG == 60);                         // Ф-1: 1 атом ТНТ = 60 г
+    CHECK(kGrenEqG == 60);                         // Ф-1: 0.06 кг ТНТ = 60 г
+    CHECK(prop_fill_atoms(gprop) == 1);            // квант пролива — один атом
     CHECK(static_cast<PropFallMode>(gprop.fallMode) ==
           PropFallMode::RagdollRoll);              // граната КАТАЕТСЯ (S3)
     // Калибровка вывода держит старый баланс бит-в-бит: 90 в центре, 5.0 м.
@@ -3933,9 +3934,8 @@ static void test_grenade() {
                             friction_from_hardness(hard));
         r.emplace<PropOf>(g, PropOf{grenPropId});
         r.emplace<ChargeArmed>(
-            g, ChargeArmed{atTick, src, prop_blast_eq_g(gprop), gprop.fillMatId,
-                           static_cast<std::uint8_t>(DamageChannel::Kinetic),
-                           gprop.fillAtoms});
+            g, ChargeArmed{atTick, src,
+                           static_cast<std::uint8_t>(DamageChannel::Kinetic)});
         return g;
     };
 
@@ -4503,7 +4503,7 @@ static void test_grenade() {
     //
     // Модели с наполнением (fuel_barrel, acid_barrel, blood_blob) больше не
     // несут спец-компонента Charge: взрыв выводится из энергии материала
-    // (`blast_eq_g` × `fillAtoms`), а выстрел либо зовёт `destroy_prop`
+    // (кг × `blast_g_per_kg`), а выстрел либо зовёт `destroy_prop`
     // (кислота/кровь проливаются в мир), либо взводит и детонирует бочку.
     {
         Registry reg;
@@ -4598,7 +4598,10 @@ static void test_grenade() {
                                             b / (kSubDim * kSubDim)) ==
                             kMatAcid)
                             ++acidCount;
-        CHECK(acidCount == 24);
+        // Кислоты — масса наполнения в атомах, вверх: 256 кг / (1280 кг/м³ ×
+        // 0.25³ м) = 12.8 → 13 (владелец 2026-12-01: количество — в кг).
+        CHECK(acidCount == static_cast<int>(prop_fill_atoms(prop_def(acidBarrelId))));
+        CHECK(prop_fill_atoms(prop_def(acidBarrelId)) == 13);
 
         // Якорь — под самим сгустком: корзины попаданий ключуются клеткой
         // ЯКОРЯ (rebuild_anchor_bins), и проп в x=49 (клетка 24) с якорем
@@ -4634,10 +4637,8 @@ static void test_grenade() {
                                             vec3{46.0f, 41.0f, 40.5f}, anchor,
                                             barrelId, layer);
         reg.emplace<ChargeArmed>(
-            barrelA, ChargeArmed{970u, shooter, prop_blast_eq_g(prop_def(barrelId)),
-                                 prop_def(barrelId).fillMatId,
-                                 static_cast<std::uint8_t>(DamageChannel::Kinetic),
-                                 prop_def(barrelId).fillAtoms});
+            barrelA, ChargeArmed{970u, shooter,
+                                 static_cast<std::uint8_t>(DamageChannel::Kinetic)});
         CHECK(charge_step(reg, pool, stack, layer, 970u, nullptr, nullptr,
                           nullptr, &bus, &matterDirty) == 1u);
         CHECK(!reg.valid(barrelA));
@@ -4668,7 +4669,7 @@ static void test_grenade() {
         // Обратная полярность: лить в charge_step сразу (до карва) — счёт огня
         // после слива краснеет; закон «энергия ⟺ строка blast» держит генератор.
         for (CellType t = 0; t < kMatCount; ++t) {
-            if (material_blast_eq_g(t) == 0u) continue;
+            if (!(material_blast_g_per_kg(t) > 0.0f)) continue;
             const CellType prod = material_blast_product(t);
             CHECK(prod != t);
             CHECK(prod == kCellAir || material_phase(prod) != MatPhase::Solid);
@@ -4699,11 +4700,9 @@ static void test_grenade() {
         CHECK(reg.valid(boomBarrel));
         const PropDef& bd = prop_def(barrelId);
         reg.emplace<ChargeArmed>(
-            boomBarrel, ChargeArmed{980u, shooter, prop_blast_eq_g(bd),
-                                    bd.fillMatId,
+            boomBarrel, ChargeArmed{980u, shooter,
                                     static_cast<std::uint8_t>(
-                                        DamageChannel::Kinetic),
-                                    bd.fillAtoms});
+                                        DamageChannel::Kinetic)});
         const int fireBefore = count_near(boomPos, kMatFire);
         CarveProposalQueue boomCarves;
         std::vector<std::uint32_t> boomDirty;
@@ -4712,7 +4711,7 @@ static void test_grenade() {
         CHECK(!reg.valid(boomBarrel));
         CHECK(boomCarves.count == 1);
         CHECK(boomCarves.items[0].pourMat == kMatFire);
-        CHECK(boomCarves.items[0].pourAtoms == bd.fillAtoms);
+        CHECK(boomCarves.items[0].pourAtoms == prop_fill_atoms(bd));
         // До слива материи нет: продукт едет в предложении, а не в мире.
         CHECK(count_near(boomPos, kMatFire) == fireBefore);
         CarveScratch boomScratch;
@@ -4721,9 +4720,9 @@ static void test_grenade() {
             stack.layer(layer), boomCarves.items[0], boomScratch, boomRes,
             boomDirty);
         CHECK(ap.removed > 0);                       // воронка есть
-        CHECK(ap.poured == static_cast<int>(bd.fillAtoms));
+        CHECK(ap.poured == static_cast<int>(prop_fill_atoms(bd)));
         const int fireAfter = count_near(boomPos, kMatFire);
-        CHECK(fireAfter - fireBefore == static_cast<int>(bd.fillAtoms));
+        CHECK(fireAfter - fireBefore == static_cast<int>(prop_fill_atoms(bd)));
 
         // Старый порядок (пролив, затем карв того же шара) — карв стирает:
         // то, что тест d46af32e не видел.
@@ -4743,6 +4742,37 @@ static void test_grenade() {
                      "(survive %d); old order pour-then-carve survives %d\n",
                      ap.poured, fireAfter - fireBefore, oldAfter - oldBefore);
         CHECK(oldAfter - oldBefore == 0);
+
+        // Статичная бочка, уже взведённая (цепь, удар) с далёким фитилём: пуля
+        // её ТОРОПИТ — тот же закон, что у динамического пропа (до 2026-12-01
+        // этот путь взведённый заряд не трогал, динамический — гасил).
+        // Обратная полярность: вернуть `!reg.all_of<ChargeArmed>` в ветку
+        // burstProp — atTick останется 100000.
+        const vec3 lazyPos{52.0f, 41.0f, 40.5f};   // клетка 26: перекрытие цело (воронки 56 и 60 — дальше 4 м)
+        SubVoxelAnchor lazyAnchor = anchor;
+        lazyAnchor.cx = cell_coord(lazyPos.x);
+        Entity lazy = spawn_prop_from_id(reg, stack.layer(layer), lazyPos,
+                                         lazyAnchor, barrelId, layer);
+        CHECK(reg.valid(lazy));
+        reg.emplace<ChargeArmed>(
+            lazy, ChargeArmed{100000u, entt::null,
+                              static_cast<std::uint8_t>(DamageChannel::Kinetic)});
+        Entity lazyShot = reg.create();
+        reg.emplace<Transform>(lazyShot, Transform{lazyPos, layer});
+        reg.emplace<Velocity>(lazyShot, Velocity{vec3{0.0f, 0.0f, -40.0f}});
+        reg.emplace<SelfIntegrating>(lazyShot);
+        reg.emplace<Projectile>(
+            lazyShot, Projectile{shooter, 500, 10, 0, 0,
+                                 static_cast<std::uint8_t>(DamageChannel::Kinetic)});
+        std::vector<std::uint32_t> lazyDirty;
+        (void)projectile_step(reg, pool, bus, stack, layer, dt, 990u, nullptr,
+                              entt::null, nullptr, nullptr, nullptr, nullptr,
+                              &lazyDirty);
+        CHECK(reg.valid(lazy));
+        CHECK(reg.all_of<ChargeArmed>(lazy) &&
+              reg.get<ChargeArmed>(lazy).atTick == 0u);
+        CHECK(reg.all_of<ChargeArmed>(lazy) &&
+              reg.get<ChargeArmed>(lazy).source == shooter);
     }
 }
 

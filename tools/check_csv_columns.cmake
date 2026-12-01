@@ -327,7 +327,7 @@ set(GIGA_CSV_COLUMNS
     "props.csv:size_y_m:LIVE:.sizeYMm"
     "props.csv:size_z_m:LIVE:.sizeZMm"
     "props.csv:fill_mat:LIVE:.fillMatId"
-    "props.csv:fill_atoms:LIVE:.fillAtoms"
+    "props.csv:fill_kg:LIVE:prop_fill_atoms"
     # --- data/monster_traits.csv: 18 столбцов ------------------------------
     "monster_traits.csv:id:GEN:ключ вида — резолвится в MobKind при генерации"
     "monster_traits.csv:resist_kinetic:LIVE:sync_monster_armour"

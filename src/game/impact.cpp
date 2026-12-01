@@ -44,11 +44,9 @@ std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
                     const float breakSpd = hShell <= 96u ? 4.5f : 9.0f;
                     if (speed >= breakSpd) {
                         reg.emplace<ChargeArmed>(
-                            e, ChargeArmed{0u, entt::null, prop_blast_eq_g(pd),
-                                           pd.fillMatId,
+                            e, ChargeArmed{0u, entt::null,
                                            static_cast<std::uint8_t>(
-                                               DamageChannel::Kinetic),
-                                           pd.fillAtoms});
+                                               DamageChannel::Kinetic)});
                         ++hurt;
                     }
                 }

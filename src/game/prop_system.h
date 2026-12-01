@@ -448,7 +448,7 @@ bool check_projectile_prop_hits(Registry& reg, LayerId layer, const vec3& projPo
 // ОДНА ДВЕРЬ УНИЧТОЖЕНИЯ ПРОПА ДЛЯ ВСЕХ (CANON S16/S32, «всё — материя»):
 // лампа, антураж, бочка кислоты, кровавый сгусток, взорванная граната/бочка.
 // Публикует `PropDetached`, снимает запас интерактора с комнаты, сыпет черепки
-// оболочки (`Shard`/`Dust`), выливает жидкое/газообразное наполнение (`fillAtoms`
+// оболочки (`Shard`/`Dust`), выливает жидкое/газообразное наполнение (`prop_fill_atoms`
 // не-взрывного `fillMatId`) в автомат (`pour_matter`) и уничтожает сущность.
 void destroy_prop(Registry& reg, World* world, Entity prop,
                   const vec3& impulse, EventBus& bus,

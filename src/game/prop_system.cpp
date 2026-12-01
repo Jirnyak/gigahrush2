@@ -84,8 +84,9 @@ static void destroy_prop_at(Registry& reg, World* world, Entity prop,
         if (const PropOf* po = reg.try_get<PropOf>(prop);
             po && prop_valid(po->id)) {
             const PropDef& d = prop_def(po->id);
-            if (prop_has_filling(d) && material_blast_eq_g(d.fillMatId) == 0u) {
-                (void)pour_matter(*world, pos, d.fillMatId, d.fillAtoms,
+            if (prop_has_filling(d) &&
+                !(material_blast_g_per_kg(d.fillMatId) > 0.0f)) {
+                (void)pour_matter(*world, pos, d.fillMatId, prop_fill_atoms(d),
                                   *dirtyCells);
             }
         }

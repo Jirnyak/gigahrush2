@@ -2,7 +2,7 @@
 //
 // Навеса «заряд» больше нет («всё — материя», d46af32e): взрыв — свойство
 // наполнения модели (`prop_blast_eq_g@src/game/prop_table.h`, колонка
-// `blast_eq_g` data/materials.csv). Здесь остались фитиль `ChargeArmed` (его
+// `blast_g_per_kg` data/materials.csv). Здесь остались фитиль `ChargeArmed` (его
 // ставят причины: бросок, пуля, удар, цепь) и вывод урона и радиуса из
 // тротилового эквивалента — его читают детонация, выбор ствола и оболочка.
 #pragma once
@@ -16,8 +16,8 @@
 namespace giga::game {
 //
 // Решение владельца 2026-08-21: «пропы в целом могут взрываться, расширяемо».
-// С 2026-12-01 потенциал — наполнение модели (props.csv `fill_mat` ×
-// `fill_atoms`) × энергия материала (materials.csv `blast_eq_g`); ChargeArmed —
+// С 2026-12-01 потенциал — наполнение модели (props.csv `fill_mat`, `fill_kg`)
+// × энергия материала (materials.csv `blast_g_per_kg`); ChargeArmed —
 // догорающий фитиль. Новая взрывчатка = строка CSV, ноль кода.
 //
 // Урон и радиус ВЫВОДЯТСЯ из массы ВВ (S11), не назначаются. Калибровка —
@@ -39,17 +39,15 @@ inline float charge_radius_m(std::uint16_t explosiveG) {
 
 // Потенциал ВЗРЫВА растворился в материалах (эпик «всё — материя», CANON S16):
 // эквивалент ВВ в граммах выводится из наполнения модели
-// (`prop_blast_eq_g = fillAtoms * material_blast_eq_g(fillMatId)`).
+// (`prop_blast_eq_g@src/game/prop_table.h`: кг × `blast_g_per_kg` строки).
 // `ChargeArmed` — только причина позвать дверь уничтожения по таймеру фитиля
-// или от попадания (граната, топливная бочка).
+// или от попадания (граната, топливная бочка): носитель всегда несёт `PropOf`,
+// и строку модели взрыв читает оттуда — копии строки здесь нет (2026-12-01).
 struct ChargeArmed {
     std::uint64_t atTick = 0;
     Entity source = entt::null;
-    std::uint16_t explosiveG = 0;
-    std::uint8_t fillMatId = 0;
     std::uint8_t channel =
         static_cast<std::uint8_t>(DamageChannel::Kinetic);
-    std::uint16_t fillAtoms = 0;
 };
 
 } // namespace giga::game

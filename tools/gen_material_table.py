@@ -206,7 +206,10 @@ def main():
                 % (i, r["name"]))
         mats[-1]["dmg_channel"] = dmgCh
         mats[-1]["dmg_hps"] = dmgHps
-        mats[-1]["blast_eq_g"] = int(fnum(r, "blast_eq_g", i, 0, 65535))
+        # ЭНЕРГИЯ ВЗРЫВА — граммы тротилового эквивалента на КИЛОГРАММ материала
+        # (владелец 2026-12-01: количество наполнения — в кг, атомы — лишь квант
+        # пролива). Тротил — 1000 по определению; у прочих — баланс.
+        mats[-1]["blast_g_per_kg"] = fnum(r, "blast_g_per_kg", i, 0.0, 100000.0)
         if (mats[-1]["light_radius_mm"] == 0) != (mats[-1]["light_intensity_e3"] == 0):
             die("row %d (%s): light_radius_mm and light_intensity_e3 must be "
                 "both zero or both set" % (i, r["name"]))
@@ -288,7 +291,7 @@ def main():
     # ПОСЛЕ карва). Не правило автомата, а событие CPU: дверь уничтожения
     # пропа в миг взрыва превращает всё наполнение по этой строке и льёт
     # продукт уже после карва того же взрыва. Закон: материал с энергией
-    # (blast_eq_g > 0) обязан иметь ровно одну строку blast — энергия без
+    # (blast_g_per_kg > 0) обязан иметь ровно одну строку blast — энергия без
     # продукта не определена; строка у материала без энергии мертва.
     # Продукт — воздух или текучее: пролив пишет атомы без маски, а твёрдое
     # без маски ломает инвариант геометрии. Рыхлый двойник наследует строку
@@ -310,8 +313,8 @@ def main():
             die("transitions.csv:%d: blast мгновенен и без условия — by и "
                 "time_s пусты" % line)
         src, dst = mats[id_by_name[fr]], mats[id_by_name[to]]
-        if src["blast_eq_g"] <= 0:
-            die("transitions.csv:%d: %s без энергии (blast_eq_g = 0) — "
+        if src["blast_g_per_kg"] <= 0:
+            die("transitions.csv:%d: %s без энергии (blast_g_per_kg = 0) — "
                 "строка blast мертва" % (line, fr))
         if dst["id"] != 0 and not is_mobile(dst):
             die("transitions.csv:%d: продукт взрыва %s твёрд — пролив пишет "
@@ -323,10 +326,10 @@ def main():
         blastTo[src["id"]] = dst["id"]
         blastTo[rubbleOf[src["id"]]] = dst["id"]  # двойник — как исходник
     for m in mats:
-        if m["blast_eq_g"] > 0 and blastTo[m["id"]] == m["id"]:
-            die("material %s: blast_eq_g = %d без строки blast в "
+        if m["blast_g_per_kg"] > 0 and blastTo[m["id"]] == m["id"]:
+            die("material %s: blast_g_per_kg = %g без строки blast в "
                 "transitions.csv — продукт взрыва не определён"
-                % (m["name"], m["blast_eq_g"]))
+                % (m["name"], m["blast_g_per_kg"]))
 
     # --- src/world/materials.h ---------------------------------------------
     with open(OUT_MATERIALS_H, "w", encoding="utf-8", newline="\n") as fh:
@@ -550,14 +553,16 @@ inline float material_damage_hps(CellType t) {
     return t < kMatCount ? kMatDamageHps[t] : 0.0f;
 }
 
-// ЭНЕРГИЯ ВЗРЫВА МАТЕРИАЛА (CANON S16, «всё — материя»): тротиловый эквивалент
-// одного субвокселя в граммах (`blast_eq_g` data/materials.csv). Граната = 1 атом
-// тротила (60 г), топливная бочка = 25 атомов топлива (25 × 6 = 150 г).
-inline constexpr std::uint16_t kMatBlastEqG[kMatCount] = {
-%(blast_eq_g)s};
+// ЭНЕРГИЯ ВЗРЫВА МАТЕРИАЛА (CANON S16, «всё — материя»): граммы тротилового
+// эквивалента на КИЛОГРАММ (`blast_g_per_kg` data/materials.csv; тротил — 1000
+// по определению, прочие — баланс). Количество — свойство модели в кг
+// (props.csv `fill_kg`): граната 0.06 кг тротила = 60 г, бочка 160 кг топлива
+// × 0.94 = 150 г.
+inline constexpr float kMatBlastGPerKg[kMatCount] = {
+%(blast_g_per_kg)s};
 
-inline std::uint16_t material_blast_eq_g(CellType t) {
-    return t < kMatCount ? kMatBlastEqG[t] : 0u;
+inline float material_blast_g_per_kg(CellType t) {
+    return t < kMatCount ? kMatBlastGPerKg[t] : 0.0f;
 }
 
 // ПРОДУКТ ВЗРЫВА (строка when=blast data/transitions.csv): во что превращается
@@ -581,7 +586,7 @@ inline CellType material_blast_product(CellType t) {
             "light_pass": elements(mats, ["%d" % m["light_pass"] for m in mats], names),
             "dmg_channel": elements(mats, ["%d" % m["dmg_channel"] for m in mats], names),
             "dmg_hps": elements(mats, ["%.3ff" % m["dmg_hps"] for m in mats], names),
-            "blast_eq_g": elements(mats, ["%d" % m["blast_eq_g"] for m in mats], names),
+            "blast_g_per_kg": elements(mats, ["%.4ff" % m["blast_g_per_kg"] for m in mats], names),
             "blast_product": elements(mats, ["%d" % blastTo[m["id"]] for m in mats], names),
             "albedo_r": elements(mats, ["%.3ff" % m["albedo"][0] for m in mats], names),
             "albedo_g": elements(mats, ["%.3ff" % m["albedo"][1] for m in mats], names),
