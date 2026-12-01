@@ -30,6 +30,7 @@
 #include "game/floor_registry.h"
 #include "game/faction.h"
 #include "game/faction_relations.h"
+#include "game/prey.h"   // body_row, mob_hostile_to — монстр судит тело
 #include "game/floor_spec.h"
 #include "game/mob_behaviour.h"
 #include "game/mob_table.h"

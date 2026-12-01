@@ -5,7 +5,7 @@
 #include "ecs/components.h"
 #include "game/combat.h"          // Dead
 #include "game/embody.h"          // NpcRef
-#include "game/faction_relations.h"
+#include "game/prey.h"   // mob_hostile_to — монстр судит тело
 #include "world/types.h"
 
 namespace giga::game {

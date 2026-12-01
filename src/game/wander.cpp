@@ -10,7 +10,7 @@
 #include "game/ai.h"       // decider_of — чьё это тело (S13.7a)
 #include "game/combat.h"
 #include "game/embody.h"   // NpcRef
-#include "game/faction_relations.h"
+#include "game/prey.h"   // mob_hostile_to — монстр судит тело
 #include "game/guide.h"    // ВЕДЕНИЕ ОДНОЙ ДВЕРЬЮ: фрейм, шаг к зоне, запись, стоп
 #include "game/hunt.h"
 #include "game/look.h"  // Look — взгляд цели погони (S25.7)

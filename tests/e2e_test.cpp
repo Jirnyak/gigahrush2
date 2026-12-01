@@ -22,6 +22,7 @@
 #include "game/prop_system.h"
 #include "game/faction.h"
 #include "game/faction_relations.h"
+#include "game/prey.h"   // mob_hostile_to — монстр судит тело
 #include "game/floor_gen.h"
 #include "game/floor_registry.h"
 #include "game/floor_spec.h"

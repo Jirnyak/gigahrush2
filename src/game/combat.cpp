@@ -27,7 +27,7 @@
 
 
 #include "game/ai.h"       // AiBrain — смерть отбирает мозг (передача владения)
-#include "game/faction_relations.h"
+#include "game/prey.h"   // mob_hostile_to — монстр судит тело
 #include "game/mob_behaviour.h"
 #include "game/place.h"    // ErrandPlan — смерть отбирает наряд
 #include "game/patrol.h"   // PatrolPlan — смерть отбирает маршрут

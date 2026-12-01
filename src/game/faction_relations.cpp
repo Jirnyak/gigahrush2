@@ -68,15 +68,6 @@ const FactionRelations kBaseFactionMatrix = {{
 
 // Monsters vs each faction. Cultists at +50 are the one society monsters leave
 // alone — fiction, not balance. Everyone else is squarely hostile.
-const std::int8_t kMobVsFaction[kRelFactionCount] = {
-    /* Citizens    */ -80,
-    /* Liquidators */ -80,
-    /* Cultists    */ +50,
-    /* Scientists  */ -80,
-    /* Wild        */ -60,
-    /* Player      */ -100,
-};
-
 std::int8_t FactionRelations::add_mutual(std::uint8_t a, std::uint8_t b, int delta) {
     if (a >= kRelFactionCount || b >= kRelFactionCount) return 0;
     const std::int8_t nv = clamp8(at(a, b) + delta);
@@ -102,17 +93,6 @@ std::uint8_t rel_row(const NpcPool& pool, NpcId id) {
     if (p.is_player(id)) return P;
     const std::uint16_t f = p.faction(id);
     return static_cast<std::uint8_t>(f % kFactionCount);
-}
-
-std::uint8_t body_row(const NpcPool& pool, NpcId id) {
-    NpcPool& p = const_cast<NpcPool&>(pool);
-    if (!p.valid(id)) return C;
-    // No is_player() check, deliberately: this is the body's own faction.
-    return static_cast<std::uint8_t>(p.faction(id) % kFactionCount);
-}
-
-bool mob_hostile_to(const NpcPool& pool, NpcId id) {
-    return kMobVsFaction[body_row(pool, id)] <= kHostileRelation;
 }
 
 // ===========================================================================

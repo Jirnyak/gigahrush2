@@ -92,7 +92,8 @@
 #include "game/combat.h"            // Dead — труп вне восприятия
 #include "game/embody.h"            // NpcRef, embody_as_player
 #include "game/faction.h"
-#include "game/faction_relations.h" // kBaseFactionMatrix, mob_hostile_to
+#include "game/faction_relations.h" // kBaseFactionMatrix
+#include "game/prey.h"              // mob_hostile_to
 #include "game/guide.h"             // Steer/SteerRank/guide_step — писатель
 #include "game/investigate.h"       // kInvestigateMinSeverity/Hearing/Arrive
 #include "game/look.h"              // Look, look_step, looking_at, look_birth_dir

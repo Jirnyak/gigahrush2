@@ -130,8 +130,10 @@ NPC/мобы, фракции (макропоп — отдельный разго
    (L4) вешает заряд сам из своей строки — это шаг вверх и к навесу (L4→L5), строка
    ведомости СУЖЕНА с `combat` до `charge`, а не вычеркнута; срежет её П4 (навесы
    ставит модуль). Ранг заряда не занижен — это был бы обход прибора.
-6. `kMobVsFaction`/`mob_hostile_to` — в таблицы (класс T): −2..3 up (`hunt`, `wander`,
-   `combat` → `faction_relations` там, где это единственная причина).
+6. ~~`kMobVsFaction`/`mob_hostile_to`~~ — СРЕЗАНО 2026-12-01: неизменные числа
+   (`kMobVsFaction`, `kHostileRelation`, `kRelFactionCount`, `kFactionPlayerRow`) — в
+   словарь `faction.h` (T); чтение записи (`body_row`, `mob_hostile_to`) читает пул и
+   таблицей быть не может — модуль `prey` (L7). PASS `modules=108 up=19 cycle=32`.
 7. ~~`DamageChannel` — в таблицу~~ — СРЕЗАНО 2026-12-01: словарь `damage_channel` (T),
    генератор `item_table` включает его. Кольцо порвано: из цикла вышли 8 модулей —
    `noise`, `item_table`, `loot_table`, `weapon_table`, `npc_pool`, `rpg`, `status`,

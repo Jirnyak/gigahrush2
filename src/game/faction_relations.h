@@ -53,20 +53,10 @@ namespace giga::game {
 
 struct ZoneNav;
 
-// The matrix is one wider than there are factions: five societies plus the player.
-inline constexpr std::size_t kRelFactionCount = kFactionCount + 1;
-inline constexpr std::uint8_t kFactionPlayerRow =
-    static_cast<std::uint8_t>(kFactionCount);   // index 5
-static_assert(kRelFactionCount == 6, "five factions plus the player row");
-
-// Hostile at **-50 or below**, and the boundary is inclusive.
-//
-// This is the single most breakable line in the file. Every Wild cell in the base
-// matrix is exactly -50, so a strict `<` would leave the matrix with **zero**
-// hostile pairs and the entire system would silently do nothing at all — no error,
-// no warning, just a building where nobody ever fights. `test_faction_relations`
-// counts the hostile pairs and asserts exactly 6 for precisely this reason.
-inline constexpr std::int8_t kHostileRelation = -50;
+// Ширина строк (`kRelFactionCount`, строка фракции игрока `kFactionPlayerRow`),
+// порог вражды `kHostileRelation` и неизменный вектор монстров `kMobVsFaction` —
+// словарь [faction.h] (класс T): числа о фракциях, а не состояние матрицы
+// (срез 6 лестницы S33, 2026-12-01).
 
 // Signed relation, clamped to the int8 range on every mutation. Row-major
 // `a * kRelFactionCount + b`, and the matrix is kept symmetric by construction —
@@ -109,34 +99,14 @@ static_assert(sizeof(FactionRelations) == 36);
 //     sits exactly on the hostility boundary; see kHostileRelation.
 extern const FactionRelations kBaseFactionMatrix;
 
-// Monsters' fixed disposition toward each faction. Not a matrix row, because it
-// never changes. **Cultists are +50** — the one faction monsters never attack,
-// which is the reference's fiction rather than a balance knob.
-extern const std::int8_t kMobVsFaction[kRelFactionCount];
 
 // Which matrix row a record occupies. This is the one mechanism that gives the
 // player a row without a player singleton: it is the NpcPlayer bit, not an id or a
 // pointer, that selects row 5.
 std::uint8_t rel_row(const NpcPool& pool, NpcId id);
 
-// Which faction row a record's BODY belongs to, ignoring the player bit.
-//
-// Distinct from `rel_row` and the difference is load-bearing. `rel_row` deliberately
-// promotes the player to row 5, because the player has their own diplomatic standing
-// with each society. **A monster does not care who is driving.** It cares what body is
-// in front of it — so anything asking "is this prey" must ask the body, not the
-// occupant, or the player row shadows the faction and the answer is always the same.
-//
-// That shadowing was a live bug: `mob_hostile_to` went through `rel_row`, so a player
-// wearing a Cultist body resolved to row 5 (-100, hunted) instead of the Cultist row
-// (+50, ignored). The "wear the right body" mechanic could never once have fired, and
-// the HUD printed the body's faction while the gate read the player's — the two
-// disagreed on screen and nothing else would have noticed.
-std::uint8_t body_row(const NpcPool& pool, NpcId id);
-
-// Would a monster attack this record? Convenience over kMobVsFaction, resolved
-// through `body_row` and NOT `rel_row` — see above.
-bool mob_hostile_to(const NpcPool& pool, NpcId id);
+// Строка ТЕЛА (`body_row`) и «добыча ли тело для монстра» (`mob_hostile_to`) —
+// [prey.h], ступень тел: монстр судит тело, не зная ступени фракций.
 
 // ===========================================================================
 // NPC-vs-NPC hostility — the mechanic the matrix was written for

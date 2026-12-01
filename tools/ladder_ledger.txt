@@ -19,11 +19,8 @@
 # === up: ВКЛЮЧЕНИЯ ВВЕРХ =========================================================
 
 # --- ступень тел → ступень фракций (L7 -> L8) ---
-up src/game/combat.cpp faction_relations    # вражда снизу: mob_hostile_to — срез с Ш3 (маска врагов у записи)
-up src/game/hunt.cpp faction_relations      # mob_hostile_to — таблица kMobVsFaction → к таблицам
 up src/game/perceive.cpp faction_relations  # «враг ли» прямым чтением матрицы — срез с Ш3
 up src/game/sight_probe.h faction_relations # kFeudRadius — радиус вражды, прибор
-up src/game/wander.cpp faction_relations    # mob_hostile_to → к таблицам
 
 # --- навесы и пропы → тела, зоны (L4/L5 -> L6/L7) ---
 up src/game/container.cpp room_supply       # хук запаса supply_item_at → факт в шину

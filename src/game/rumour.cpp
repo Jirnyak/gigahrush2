@@ -8,6 +8,7 @@
 #include "game/combat.h"     // Dead, Corpse — труп не шепчет и не считается живым
 #include "game/embody.h"     // NpcRef
 #include "game/faction_relations.h"
+#include "game/prey.h"   // body_row — строка тела
 #include "game/mob_spawn.h"  // MobRef
 #include "game/samosbor.h"
 #include "world/types.h"

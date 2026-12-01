@@ -99,6 +99,7 @@
 #include "game/rpg.h"
 #include "game/save.h"
 #include "game/faction_relations.h"
+#include "game/prey.h"   // mob_hostile_to — монстр судит тело
 #include "game/witness.h"      // S19: деяние/свидетель/цена — witness_step, deed_publish
 #include "game/loot.h"
 #include "game/weapon_table.h"

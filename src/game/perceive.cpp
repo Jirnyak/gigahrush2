@@ -8,6 +8,7 @@
 #include "game/combat.h"            // Dead — труп не воспринимает и не воспринимается
 #include "game/embody.h"            // NpcRef
 #include "game/faction_relations.h" // вражда: ОДИН вопрос «враждебны ли двое»
+#include "game/prey.h"              // mob_hostile_to — монстр судит тело
 #include "game/guide.h"             // steer_claim, SteerRank, цели
 #include "game/investigate.h"       // kInvestigateMinSeverity — порог слуха
 #include "game/look.h"              // Look, looking_at — конус любого тела

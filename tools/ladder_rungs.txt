@@ -68,6 +68,7 @@ ai                  L7
 barter              L7
 body_pose           L7
 combat              L7
+prey                L7   # добыча: монстр судит тело по фракции записи
 conversation        L7
 dice                L7   # строка игры разговора
 economy             L7   # кошелёк рана

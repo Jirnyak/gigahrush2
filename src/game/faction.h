@@ -15,6 +15,7 @@
 // (`mob_spawn.cpp`); nothing here may use it.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 #include "core/math.h"
@@ -67,7 +68,7 @@ inline vec3 faction_color(std::uint16_t faction, std::uint32_t jitterKey) {
 //
 // Kept here rather than in a table because five strings do not need a CSV, and
 // because faction identity is now player-visible: whether monsters hunt you depends
-// on which body you are wearing ([faction_relations.h] kMobVsFaction), so the player
+// on which body you are wearing (kMobVsFaction below), so the player
 // has to be able to READ their own faction or the mechanic is invisible.
 inline const char* faction_name(Faction f) {
     switch (f) {
@@ -79,5 +80,42 @@ inline const char* faction_name(Faction f) {
         default:                   return "?";
     }
 }
+
+// ---------------------------------------------------------------------------
+// ЧИСЛА ОТНОШЕНИЙ — словарь, не состояние (срез 6 лестницы S33, 2026-12-01).
+// Жили в [faction_relations.h] (ступень фракций), и монстр (ступень тел)
+// включал её ради одного неизменного вектора. Матрица — состояние — осталась там.
+// ---------------------------------------------------------------------------
+
+// Строк отношений на одну больше, чем обществ: пять обществ и фракция игрока
+// (владелец 2026-12-01, CANON S19: «это по сути фракция игрока; в начале он один,
+// но смысл в этом»). РАСХОЖДЕНИЕ: в перечне `Faction` её нет, членство выдаёт флаг
+// `is_player` (`rel_row`) — решать с шутером Ш3.
+inline constexpr std::size_t kRelFactionCount = kFactionCount + 1;
+inline constexpr std::uint8_t kFactionPlayerRow =
+    static_cast<std::uint8_t>(kFactionCount);   // index 5
+static_assert(kRelFactionCount == 6, "five factions plus the player row");
+
+// Hostile at **-50 or below**, and the boundary is inclusive.
+//
+// This is the single most breakable line in the file. Every Wild cell in the base
+// matrix is exactly -50, so a strict `<` would leave the matrix with **zero**
+// hostile pairs and the entire system would silently do nothing at all — no error,
+// no warning, just a building where nobody ever fights. `test_faction_relations`
+// counts the hostile pairs and asserts exactly 6 for precisely this reason.
+inline constexpr std::int8_t kHostileRelation = -50;
+
+// Monsters' fixed disposition toward each faction. Not a matrix row, because it
+// never changes. **Cultists are +50** — the one faction monsters never attack,
+// which is the reference's fiction rather than a balance knob. Строка игрока
+// (-100) сегодня недостижима: монстр судит ТЕЛО (`body_row`, [prey.h]).
+inline constexpr std::int8_t kMobVsFaction[kRelFactionCount] = {
+    /* Citizens    */ -80,
+    /* Liquidators */ -80,
+    /* Cultists    */ +50,
+    /* Scientists  */ -80,
+    /* Wild        */ -60,
+    /* Player      */ -100,
+};
 
 } // namespace giga::game
