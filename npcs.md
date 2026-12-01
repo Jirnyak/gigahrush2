@@ -96,8 +96,8 @@ onto an intrusive FIFO free list so a birth stops being a one-way draw on a fini
 reserve. It is ARMED in the shipping binary — `src/app/main.cpp` calls
 `pool.set_recycling(true)`, which became safe once all bare-`NpcId`-across-time
 stores were converted to generation-checked `NpcHandle`s (including
-`FloorModule::candidate`, `MacroSim::Journey::gen`, `Relationship::pad`, and
-`Contract::giver`). Reuse is
+`FloorModule::candidate`, `MacroSim::Journey::gen`, and `Relationship::pad`; the
+contract system and its `Contract::giver` are gone since 2026-11-08). Reuse is
 generation-tagged via `NpcHandle` / `handle_valid()`, which is the tool any code
 holding an id across ticks should be using.
 
@@ -168,13 +168,14 @@ Every record — player and NPC alike — carries the character-sheet fields in
 `embody(reg, pool, id, layer)` materializes one record into an ECS entity:
 Transform, Velocity, an **AABB whose half-height comes from `height_mm`**,
 `Mass`, `Climb` (via `body_forces`), `BodyPlan{FormId::Humanoid}`, `RpgStats`
-(copied from `pool.rpg(id)`), `Look`, and an `NpcRef{id, gen}` linking the
+(copied from `pool.rpg(id)`), and an `NpcRef{id, gen}` linking the
 entity back to its cold row (validated via `npc_ref_current`). `hp`/`inventory`/
 `needs` stay canonical in the pool row, while transient ECS state (position,
 `RpgStats`) folds back on `fold_back`. Actual placement on floor entry is
 computed from the live geometry and zones by **settlement** (`embody_settled` in
 [src/game/settle.h](src/game/settle.h), using `RoomTargetAnchor` / `FloorRooms`
-rather than blind cold `cx/cy/cz`).
+rather than blind cold `cx/cy/cz`). `Look` is not attached here: `look_step`
+([src/game/look.h](src/game/look.h)) emplaces it lazily on first visit.
 
 `embody_as_player(...)` does the above **and** attaches a `CameraTag` — whose
 `eyeOffset.z` is derived from the same `height_mm` — plus a `Controller`

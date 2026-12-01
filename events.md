@@ -87,7 +87,7 @@ Drained every sim tick before `bus.clear()`.
 - **Producers:** `combat.cpp` (`NpcDied` in `finalize_deaths`, plus
   `deed_publish(kVerbKill, ...)` and `deed_publish(kVerbStrike, ...)` in
   `projectile_step`), `needs.cpp` (`EventType::Deed` on involuntary voiding),
-  `loot.cpp` / `container.cpp` / `barter` (`ItemTransferred`), `prop_system.cpp`
+  `loot.cpp` / `serve.cpp` (`ItemTransferred`), `prop_system.cpp`
   (`PropDetached`), and `witness.cpp` (`RelationChanged`).
 - **Consumers:** `deed_xp_step` ([src/game/xp.h](src/game/xp.h)) awards
   `Event::d` XP for `EventType::Deed` to any entity with `RpgStats`;

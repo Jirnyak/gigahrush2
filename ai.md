@@ -280,7 +280,8 @@ re-plan **cadence** and the identity **stagger** are the driver's job — see §
 - **Бегство заявляет `Dir` или `Zone` рангом `Flee`.** Источников пеленга **ДВА**,
   в порядке приоритета: живой `−diffusion_gradient(danger)`, затем запомненный
   away-вектор (`MemDanger`/`MemHurt`). Если передан `ZoneNav` (`zones != nullptr`)
-  и `SteerProgress::quit` поднято, `ai_step` прокладывает выход через
+  и дозор бросил пеленг бегства в этой зоне (`steer_quit(..., SteerRank::Flee, зона)`
+  по полям `SteerProgress::quitZone`/`quitRanks`), `ai_step` прокладывает выход через
   `steer_exit_toward` ([guide.h](src/game/guide.h)). `IntentFlee` — единственный
   интент этого прохода, который заявляет движение; у всех прочих `ai_step`
   заявки не подаёт. Темп бегства — `kFleeSpeed = kRunSpeedMps` (6.0 м/с).
@@ -437,7 +438,7 @@ Real targets — a food item, a toilet cell, a monster — arrive with the
 tick, zones)` is the per-frame driver (сверено с подписью в
 [ai.h](src/game/ai.h); `doorsDead` — `const void*`, могила дверей, см.
 надгробие в §4; `tick` помечает заявку ведения, а хвостовой
-`const ZoneNav* zones = nullptr` нужен `steer_exit_toward` при `SteerProgress::quit`);
+`const ZoneNav* zones = nullptr` нужен `steer_exit_toward` при отказе дозора `steer_quit()` — поля `SteerProgress::quitZone`/`quitRanks`);
 the sweep is layer-scoped, so it iterates
 **all** live AI entities every frame (no persistent stripe buffers, no scheduling
 wheel or queue), skips camera-holders, decays nothing (that's `needs_step`), and

@@ -201,14 +201,14 @@ DDA. Возврат — git revert 391b23ea + ручка в Settings (ui-epic); 
 | Что | Где | Значение |
 |---|---|---|
 | Запись света | `gpu_light_grid.h` / `*.glsl` / `*.comp` | `GpuPointLight` 48 B, три `vec4`, `static_assert` |
-| Сетка | `gpu_light_grid.h` | 64³ × 256 B = 64 MiB device-local (`gridSSBO_`, `bakedGrid_`, `bakedStaging_`) |
+| Сетка | `gpu_light_grid.h` | 64³ × 256 B = 64 MiB device-local (`gridSSBO_`, `bakedGrid_`) + HOST_VISIBLE стейджинг `bakedStaging_` |
 | Кап на клетку | `GpuGridCell` (`gpu_light_grid.h`) | клетка = 64 слова (256 Б): счётчик + `kGridCellSlots = 63` индекса, отсортированы по вкладу; потребители читают клетку прямой индексацией |
 | Корневой лимит светов | `gpu_light_grid.h` | `kRootLights = 131072` (~6.3 MB в `lightBuf_`, `kTombstoneIntensity = 0.001f`) |
 | Резервная хеш-сетка динамики | `gpu_light_grid.h` | `dynBuckets_` 16³ × 64 B = 256 KiB (`kDynBucketDim = 16`, `kDynBucketSlots = 15`, `kDynBucketFallback = 0xFFFFFFFFu`) |
-| Теневой бюджет в `raymarch.frag` | `RaymarchPass::record_light` / `raymarch.frag` | `kFullResLights = 4` сильнейших омни-светов в полном разрешении; остальной хвост (`lightTail`) считается в `lightHalfPass_` (half-res) |
+| Теневой бюджет в `raymarch.frag` | `RaymarchPass::record_light` / `raymarch.frag` | `kFullResLights = 4` (дефайн `GIGA_LIGHT_FULLRES_K`): топ-K списка клетки, отсортированного по вкладу (в списке и конусы `dirCone`, не только омни), — в полном разрешении; хвост `k >= GIGA_LIGHT_FULLRES_K` в `surface_light` считается полурезным пассом (`halfPass_`, `raymarch_pass.h`) |
 | Бейк видимости и кэш | `src/game/light_vis_bake.{h,cpp}` | CPU DDA-видимость в клетки сетки с дисковым кэшем `.lvc` (`light_vis_cache_key`/`encode`/`decode`) и инкрементальным патчем при carve (`bake_light_visibility_patch`, `light_vis_apply_patch`) |
 | CPU-калл сбора | `collect_scene_lights` | `light_reaches_view`: сфера СВОЕГО радиуса источника касается сферы тумана вокруг камеры — общих констант нет, лампы разные, решает радиус каждой |
-| Порог вклада | `surface_light` | `power*ndotl < 0.004` — не заслуживает теневого луча |
+| Порог вклада | `surface_light` | порога нет (ступени умерли вместе с ним, `volumetric_fog.glsl`); луч не пускается только при `power <= 0.0` (погасший/надгробие) |
 
 ## Источники (CPU, collect_scene_lights)
 
@@ -323,5 +323,7 @@ DDA. Возврат — git revert 391b23ea + ручка в Settings (ui-epic); 
 - `march_volumetric_fog` сейчас считает затухание и самосбор-дымку без
   дорогого пер-шагового луча к каждому источнику (бывшие god rays / омни-гало
   убраны ради стабильного кадрового бюджета).
-- Перелив клетки (>63 слотов в `GpuGridCell`, >15 в `dynBuckets_`) диагностируется
-  и уходит через динамический фолбэк-лист (`kDynBucketFallback`).
+- Перелив клетки (>63 слотов в `GpuGridCell`) вытесняется по вкладу (top-K) и
+  считается (`cell_overflow`, `gpu_light_grid.h`); `kDynBucketFallback` — только
+  для переполненного бакета динамики (>15 в `dynBuckets_`): клетка сканирует весь
+  динамический хвост.

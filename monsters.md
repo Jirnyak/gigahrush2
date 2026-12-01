@@ -51,7 +51,7 @@ reference (including `SCULPTURE` and `GNOME`).
   mask would not fit `uint32_t`, would put 47 permanently-dead bits in every row,
   and would make AI dispatch 51 branch tests per tick. So `AiFlag` carries the four
   shared bits plus four structural ones (Ranged/Boss/Rare/Immobile), and the
-  singletons become one `MobBehaviour` id — a jump table. 23 of 68 kinds are
+  singletons become one `MobBehaviour` id — a jump table. 22 of 68 kinds are
   `Plain`.
 
 ## Per-floor budgets — the V-shape (built)
@@ -122,7 +122,8 @@ architecture, not bodies in it.
   (`ai.h`) picks `IntentCombat` or `IntentFlee`, `faction_feud_step` steers
   combat (`SteerRank::Feud`), `ranged_step` (`combat.cpp`) fires for any body
   with a gun and `HandTrigger`, and `needs_step` ticks every embodied body's
-  `Needs` (`40 B`, including ambient/room recovery via `serve_start`/`serve_step`).
+  `Needs` (`40 B`). Ambient recovery by room kind is dead (`needs.cpp`); needs are
+  satisfied by the separate `serve_step` pass (`serve_start`/`serve_step`, `serve.h`).
 - **Ranged attacks.** The 13 `Ranged` kinds honour `shotRangeMm` / `minRangeMm` /
   `windupMs` via `Acting` (`kActShot`): outside the dead zone a mob telegraphs,
   then `spawn_projectile` (`combat.cpp`) puts a real projectile in flight
@@ -131,10 +132,10 @@ architecture, not bodies in it.
   `behaviour_aggro_radius`, `pursuit_offset`, `behaviour_move_mult`,
   `behaviour_damage_mult`, `behaviour_claims_damage`, `facing_damage_mult`,
   `burst_phase` / `burst_damage_mult`, `behaviour_melee_reach`, and
-  `wall_query_needed` are wired across `wander.cpp` and `combat.cpp`; remaining
-  light/item/fog/wet/state behaviours in `mob_behaviour.h` wait on their world
-  queries (`behaviour_hurt_move_mult` and `behaviour_incoming_mult` are defined
-  in `mob_behaviour.h` without live callers yet).
+  `wall_query_needed` are wired across `wander.cpp` and `combat.cpp`, as are
+  `behaviour_hurt_move_mult` (`wander.cpp`) and `behaviour_incoming_mult`
+  (`combat.cpp`); remaining light/item/fog/wet/state behaviours in
+  `mob_behaviour.h` wait on their world queries.
 - **Armour.** `sync_monster_armour` (from `monster_traits.csv`) and `sync_armour`
   (via `Equipped`) feed `apply_damage` (`DamageChannel`).
 - **Pack resolution.** `mob_spawn.cpp` branches on `MobPackMode`; only the

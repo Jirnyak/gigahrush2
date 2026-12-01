@@ -6,7 +6,9 @@
 > субвокселями 1024³.
 
 Liquids, gases, and loose carved/detached `rubble_*` debris share one
-deterministic, mass-conserving cellular automaton over sub-voxel materials.
+deterministic cellular automaton over sub-voxel materials. Movement conserves
+mass; the lone-atom fade step (step 4 in `medium_sim.comp`) erases stray
+splashes, and that loss is counted (`uCnt[12]`), not conserved.
 
 - **GPU pass:** [src/render/gpu_medium_pass.h](src/render/gpu_medium_pass.h) /
   [gpu_medium_pass.cpp](src/render/gpu_medium_pass.cpp),
@@ -22,10 +24,13 @@ deterministic, mass-conserving cellular automaton over sub-voxel materials.
 
 ## Model
 
-1. **One truth (`sub_material`):** water, urine, toxic gas, and `rubble_*` are
-   rows in `data/materials.csv` with `density`, `flow`, `diffusion`, and
-   dissipation parameters — movement in `shaders/medium_sim.comp` reads those
-   parameters, never branching on `phase` (CANON S16.2).
+1. **One truth (`sub_material`):** water, urine, toxic gas (etc.) are rows in
+   `data/materials.csv` with `density`, `flow`, `diffusion`; the loose
+   `rubble_*` twins are not CSV rows — `tools/gen_material_table.py` derives one
+   per breakable solid row (`"rubble_" + name`). There is no dissipation column: the lone
+   fade chance is derived by the codegen (`lone_fade` → `kMatMedium.z`).
+   Movement in `shaders/medium_sim.comp` reads those parameters, never
+   branching on `phase` (CANON S16.2).
 2. **In-place on `VoxelMirror`:** `GpuMediumPass` runs 8-phase Margolus blocks
    directly inside `VoxelMirror`'s `pagePool` (no second GPU matter grid),
    stepping along `regime_down(world.gravity().regime)` passed via

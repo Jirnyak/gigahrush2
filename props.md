@@ -8,10 +8,11 @@
 > `Charge`/`ChargeArmed` вынесены в отдельный навес L5 (`src/game/charge.h`),
 > `serve_prop_verb` — в `src/game/prop_verb.h` (лестница S33); статику и
 > динамику рисует единый `PropPass` (`MeshSet::Static` и `MeshSet::Dynamic`
-> через `collect_body_instances`, `BodyPass` снесён). Что ещё в плане
-> (`items-as-props.md` П0–П4, `bodies.md` И5/1б/2в) — выделено ниже.
+> через `collect_body_instances`, `BodyPass` снесён). П0 построен (2b8abfc7:
+> `thing_census`, строка `[вещь]`), П4 — шаг 0; что ещё в плане
+> (`items-as-props.md` П1–П4, `bodies.md` И5/1б/2в) — выделено ниже.
 
-> **Status: BUILT (S32 П0–П4 и И5/И6 в плане).** Каталог — `data/props.csv` →
+> **Status: BUILT (S32: П0 построен, П4 шаг 0 исполнен; П1–П4 и И5/И6 в плане).** Каталог — `data/props.csv` →
 > `tools/gen_prop_table.py` → `src/game/prop_table.h/.cpp`; сущности и якоря —
 > `src/game/prop_system.h/.cpp`; глагол вещи — `src/game/prop_verb.h`;
 > заряд — `src/game/charge.h`; отрисовка — `src/render/prop_pass.h` +
@@ -38,9 +39,11 @@ ECS с координатами (`Transform`, `SubVoxelAnchor`), которая 
 `enum class PropId` и плоскую таблицу; `spawn_prop_from_id()` — единственный
 способ поставить проп, и он берёт из таблицы всё, кроме процедурного
 (позиция, `yaw`, фаза анимации, флаги). (По чертежу `items-as-props.md` П4
-смысловые колонки `interact`/`verbs`/`craft_station`/`light_*`/`explosive_g`/
-`charge_trigger` планируется вынести в таблицы навесов, оставив в `props.csv`
-только описание модели и физики тела.)
+смысловые колонки `interact`/`verbs`/`craft_station`/`light_*` планируется
+вынести в таблицы навесов, оставив в `props.csv` только описание модели и
+физики тела. `explosive_g`/`charge_trigger` П4 НЕ переносит: решение «ВСЁ —
+МАТЕРИЯ» (0e62cae9, чертёж §7) — навеса «заряд» нет, `Charge` растворяется в
+материалах модели.)
 
 **Масса — колонка `mass_g`, ЦЕЛЫЕ ГРАММЫ** (`uint32`), и это та же колонка с
 тем же именем и той же единицей, что в `data/mobs.csv` и `data/items.csv`
@@ -104,8 +107,8 @@ ECS с координатами (`Transform`, `SubVoxelAnchor`), которая 
 | Режим | Кто | Что происходит при отрыве (`detach_single_prop`) |
 |---|---|---|
 | `SimpleFall` | тяжёлое: терминалы, щитки, мебель | Снимает `SubVoxelAnchor`, переводит `StaticPropTag` → `DynamicBodyTag`, крепит `RigidBody` + `ContactForm` (`rigid_attach_box`) и `SelfIntegrating`; падает и поворачивается в `rigid_body_step` |
-| `RagdollRoll` | лампы, гранаты, бочки | То же, но при примерно равногабаритном силуэте (`hMax <= hMin * 1.25`) крепит сферу (`rigid_attach_sphere`, без `ContactForm`), а при вытянутом — бокс (`rigid_attach_box`); кувырок выводится из рычага крепления `arm × impulse / rg²` |
-| `GpuHandoff` | мелочь, лампочки | Сущность уничтожается сразу (снимая `supply_prop_at`), а в `ParticleBurstQueue` уходят 5 ориентированных черепков `ParticleKind::Shard` и 3 пыли `ParticleKind::Dust` с `matId` пропа в пул `VerletPass` |
+| `RagdollRoll` | гранаты, бочки (`grenade`, `fuel_barrel`) | То же, но при примерно равногабаритном силуэте (`hMax <= hMin * 1.25`) крепит сферу (`rigid_attach_sphere`, без `ContactForm`), а при вытянутом — бокс (`rigid_attach_box`); кувырок выводится из рычага крепления `arm × impulse / rg²` |
+| `GpuHandoff` | лампы и лампочки (`bare_bulb`, `flood_lamp`, `padic_stair_bulb`, `street_lamp`) | Сущность уничтожается сразу (снимая `supply_prop_at`), а в `ParticleBurstQueue` уходят 5 ориентированных черепков `ParticleKind::Shard` и 3 пыли `ParticleKind::Dust` с `matId` пропа в пул `VerletPass` |
 
 Оба CPU-режима интегрируются единым твердотелом `rigid_body_step` (`src/sim/rigid.h/.cpp`);
 `AngularVelocity`, `Rotation` и `prop_ragdoll_step` удалены. Сорванный или
@@ -119,7 +122,9 @@ ECS с координатами (`Transform`, `SubVoxelAnchor`), которая 
 или уехавшая дверь — вызывающий прогоняет `anchor_validate_step(reg, world,
 layer, bus, dirtyCells, bursts, seed)`: через персистентные `AnchorBins`
 проверяются пропы задетых клеток слоя, чья опора не держит нагрузку
-(`anchor_alive`), отрываются согласно своему режиму (или взводят заряд),
+(`anchor_alive`), отрываются согласно своему режиму (только отрыв: заряд
+`ChargeArmed` потеря опоры не взводит — его взводит попадание снаряда,
+`check_projectile_prop_hits` / `projectile_step`, и бросок `spawn_grenade`),
 публикуется `PropDetached`, а ненулевой возврат поднимает перепаковку
 статического набора `PropPass`.
 
@@ -161,9 +166,10 @@ layer, bus, dirtyCells, bursts, seed)`: через персистентные `A
   - `bodies.md` **шаг 3 (И5)** и **И6**: загрузка `.glb`/UV/атласов/штампов,
     плечи `0.20`, оружие в руке + вид от первого лица;
   - `bodies.md` **шаг 1б**: полный кватернион в `PropMesh`/`AntourageInstance`;
-  - `items-as-props.md` **П0–П4**: **П0** (прибор числа пикапов и вещей в руках),
-    **П4** (очистка `props.csv` до модели и перенос смысла/света/заряда в таблицы
-    навесов), **П1** (выроненный предмет = проп своей строки вместо 0.32 м
+  - `items-as-props.md` **П1–П4** (**П0** — прибор числа пикапов и вещей в руках —
+    ПОСТРОЕН 2b8abfc7, `thing_census`, строка `[вещь]`): **П4** (очистка `props.csv`
+    до модели, перенос смысла и света в таблицы навесов; шаг 0 — сеялки в
+    `floor_dress` — исполнен; заряд П4 не переносит — «ВСЁ — МАТЕРИЯ», 0e62cae9), **П1** (выроненный предмет = проп своей строки вместо 0.32 м
     золотого куба, мост меша в `Renderable`), **П2/П2б/П2в** (вещь в гнезде
     `grasp` в `BodyParts`, видимые руки камеры, выпадение при смерти), **П3**
     (надетая одежда по решению владельца).

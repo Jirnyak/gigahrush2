@@ -63,8 +63,9 @@
 опровержимо. Своего свидетеля мера НЕ получает сознательно: тест, сверяющий
 счёт, охранял бы случай, а не закон.
 
-Все числа этого файла исходно сняты 2026-10-01 на `82c11450` (macOS/Release) и
-актуализированы до `799597b5` (2026-12-01), если не указана историческая дата замера.
+Все числа этого файла исходно сняты 2026-10-01 на `82c11450` (macOS/Release). Правка
+документов `a68a2492` делалась от базы `87a08197`; числа гейтов, лестницы, шины, охоты
+и восприятия сверены заново на `94b579e4` (2026-12-01), прочие — на дату своего замера.
 
 ## Как читать карту
 
@@ -285,10 +286,10 @@ accessors above», то есть 6 сырых доступов — ЗАЯВЛЕ�
 
 | что | как в коде | статус |
 |---|---|---|
-| каталоги `core < world < ecs < sim < game < {audio, input, render} < app` | стена `ladder_dir_ok@tools/check_ladder.cmake`, пин `wall=0` в ctest `ladder` | **ПРАВДА** — 0 включений вверх и вбок на **314** файлах; до 2026-12-01 держалось обычаем |
-| у каждого модуля `src/game` одна ступень | манифест `tools/ladder_rungs.txt`, решение `ladder_allowed@tools/check_ladder.cmake` | **ПРАВДА** — закрытый список, **110** модулей (после 12 срезов S33: `deed_publish@src/game/deed.h`, `kWitnessSightM@src/game/perceive.h`, `Charge@src/game/charge.h`, `DamageChannel@src/game/damage_channel.h`, `body_row@src/game/prey.h`, `equipped_ranged@src/game/ranged_pick.h`, `floor_standable@src/world/surface.h`, `serve_prop_verb@src/game/prop_verb.h`, `door_crowd_step@src/game/door_crowd.h`) |
-| ни одного включения вверх по манифесту | ведомость `tools/ladder_ledger.txt` (род `up`) | **РАСХОЖДЕНИЕ** — **9** пар «файл цель» (после 12 срезов S33, были 31), заморожены, тают |
-| граф модулей ацикличен | `ladder_cycle_members@tools/check_ladder.cmake`, род `cycle` | **РАСХОЖДЕНИЕ** — **30** модулей из 110 (5 в сборщике + 25 в узле тел/пропов/зон; были 42) |
+| каталоги `core < world < ecs < sim < game < {audio, input, render} < app` | стена `ladder_dir_ok@tools/check_ladder.cmake`, пин `wall=0` в ctest `ladder` | **ПРАВДА** — 0 включений вверх и вбок на **318** файлах; до 2026-12-01 держалось обычаем |
+| у каждого модуля `src/game` одна ступень | манифест `tools/ladder_rungs.txt`, решение `ladder_allowed@tools/check_ladder.cmake` | **ПРАВДА** — закрытый список, **112** модулей (после срезов S33 1–9, 12, 17–19 и П4 шага 0: `seed_ceiling_lights@src/game/floor_dress.h`, `FloorPlaceCtx@src/game/floor_seam.h`, `deed_publish@src/game/deed.h`, `kWitnessSightM@src/game/perceive.h`, `Charge@src/game/charge.h`, `DamageChannel@src/game/damage_channel.h`, `body_row@src/game/prey.h`, `equipped_ranged@src/game/ranged_pick.h`, `floor_standable@src/world/surface.h`, `serve_prop_verb@src/game/prop_verb.h`, `door_crowd_step@src/game/door_crowd.h`) |
+| ни одного включения вверх по манифесту | ведомость `tools/ladder_ledger.txt` (род `up`) | **РАСХОЖДЕНИЕ** — **9** пар «файл цель» (после срезов S33 1–9, 12, 17–19, были 31), заморожены, тают |
+| граф модулей ацикличен | `ladder_cycle_members@tools/check_ladder.cmake`, род `cycle` | **РАСХОЖДЕНИЕ** — **25** модулей из 112 (только узел тел/пропов/зон; кольцо сборщика из 5 срезано `floor_seam`, f79c9069; были 42) |
 | состояние фракций (матрица) снизу не читается | род `faction`: токены `bodies_hostile@src/game/faction_relations.h` и иные | **РАСХОЖДЕНИЕ** — **14** строк: восприятие (срез с Ш3) и спящий макросим |
 
 ---
@@ -741,7 +742,7 @@ grep -rn 'supply_prop_at' src/ | grep -v room_supply  → 3   (prop_system.cpp �
 | `sizeof(Room)` = **132**, `sizeof(RoomBox)` = 6 — гвоздя НЕТ ни у одного | `grep -rn 'sizeof(Room)\|sizeof(RoomBox)' src/ tests/` → **0**. Замер исполнением | закрыт: прибиты `GIGA_ROW_BYTES@src/core/row_law.h` в `src/game/room.h`; после SoA-раскладки `FloorRooms@src/game/room.h` хранит `RoomFeature@src/game/room.h` (**16 Б**) и `RoomRecord@src/game/room.h` (**8 Б**), а `Room@src/game/room.h` (**136 Б**, K 19→20) остался композитным фасадом |
 | комментарий у `kRoomBinDim` говорил `// 32` при фактическом 16 | замер исполнением 2026-10-01; **ИСПРАВЛЕНО** в тот же час | закрыт |
 | `GoalsScratch` — тип, которого нет | `grep -rn GoalsScratch src/ tests/ tools/` → **1**, и это сам комментарий `src/game/room.h` | нет |
-| владельца комнаты не назначает НИКТО | изначально все модули передавали `0` | **ЧАСТИЧНО ЗАКРЫТО**: `floor_room_owner@src/game/floor_gen.h` назначает владельцев в `src/game/floors/padic/padic_gen.cpp` и `src/game/floors/khrushi/khrushi_gen.cpp`; `src/game/floors/blame/blame_gen.cpp` по-прежнему передаёт `0` |
+| владельца комнаты не назначает НИКТО | изначально все модули передавали `0` | **ЧАСТИЧНО ЗАКРЫТО**: `floor_room_owner@src/game/floor_seam.h` назначает владельцев в `src/game/floors/padic/padic_gen.cpp` и `src/game/floors/khrushi/khrushi_gen.cpp`; `src/game/floors/blame/blame_gen.cpp` по-прежнему передаёт `0` |
 
 ## VIII.2 — РЕШЕНИЕ АГЕНТА: 13 ИНТЕНТОВ, ОДИН ПУТЬ ДВИЖЕНИЯ
 
@@ -865,8 +866,8 @@ CANON S9: «глобальных все-со-всеми не существуе�
 | где | мера | защита |
 |---|---|---|
 | ~~скан медика~~ | ~~внутренний вид по ВСЕМУ реестру на каждого медика, каждый тик~~ | **СНЕСЁН 2026-11-08** вместе со снесённым модулем ролей (role.h) |
-| охота | `nearest_prey@src/game/hunt.h` — полный проход по телам на каждого охотящегося моба | два гейта: стаггер периода бродяжничества × лицензия охоты ⇒ константа ~1/256 |
-| восприятие зрения | `perceive_step@src/game/perceive.h` — попарный проход тел для луча зрения | стаггер `kPerceivePeriod@src/game/perceive.h` = **8** (и принудительно для новичка на `kWitnessSightM@src/game/perceive.h`) |
+| охота | `nearest_prey@src/game/hunt.h` — поиск по 8-метровым корзинам (оба вызова передают `preyBins8m`), не полный проход; полный проход по телам остался только без корзин | два гейта: стаггер периода бродяжничества × лицензия охоты ⇒ константа ~1/256 |
+| восприятие зрения | `perceive_step@src/game/perceive.h` — попарный проход тел для луча зрения | стаггер `kPerceivePeriod@src/game/perceive.h` = **8** — чистый хеш-стаггер `% kPerceivePeriod` (принуждения для новичка нет; `kWitnessSightM@src/game/perceive.h` — дальность зрения) |
 
 ## VIII.3 — ПРЕДЛОЖЕНИЕ КОМНАТЫ: ТРИ СЛАГАЕМЫХ ИЗ ШЕСТИ, В ОДНОМ ВЕКТОРЕ
 
@@ -1177,7 +1178,7 @@ BFS и проза про «посещённый этаж» как существ
 время), но ни один из восьми видов не значит «я тут был», живых видов два, и в
 сейв она не едет.
 
-### ⚠ ШИНА: 5 ТИПОВ ИЗ 9 НЕ ЧИТАЕТ НИКТО
+### ⚠ ШИНА: 6 ТИПОВ ИЗ 9 НЕ ЧИТАЕТ НИКТО
 
 | тип | писателей | читателей |
 |---|---|---|
@@ -1383,12 +1384,12 @@ contract.h/.cpp, каталог quests.csv и сьют suite_quest.inl — **319
 
 | прибор | что судит | где живёт | чем краснеет |
 |---|---|---|---|
-| `source_rules` | 9 правил + 2 сторожа: `throw`/`catch`/`try`, RTTI, GLM/Eigen, платформа в ядре и в игре, BOM, свежесть генерированных таблиц, воскрешение решёточных комнат, НЕПОЛНАЯ тороидальная тройка, литералы сетки в шейдерах | `tools/check_source_rules.cmake` | `GIGA_SOURCE_RULES=PASS files_scanned=334`; побег — `giga-check: allow` в строке, грепабельно нарочно |
-| `wired` | «система есть, и её никто не зовёт» | `tools/check_wired.cmake` | `GIGA_WIRED=PASS entry_points=48 deferred=3 stale_rows=0`; перестал считать вызов под `getenv` связностью |
+| `source_rules` | 9 правил + 2 сторожа: `throw`/`catch`/`try`, RTTI, GLM/Eigen, платформа в ядре и в игре, BOM, свежесть генерированных таблиц, воскрешение решёточных комнат, НЕПОЛНАЯ тороидальная тройка, литералы сетки в шейдерах | `tools/check_source_rules.cmake` | `GIGA_SOURCE_RULES=PASS files_scanned=401`; побег — `giga-check: allow` в строке, грепабельно нарочно |
+| `wired` | «система есть, и её никто не зовёт» | `tools/check_wired.cmake` | `GIGA_WIRED=PASS entry_points=49 deferred=3 stale_rows=0`; перестал считать вызов под `getenv` связностью |
 | `tables_fresh` | коммит-таблица против генератора | `tools/check_tables_fresh.cmake` | `GIGA_TABLES_FRESH=PASS …` |
 | `csv_columns` | столбец CSV без читателя, храповик В ОБЕ СТОРОНЫ | `tools/check_csv_columns.cmake` | пин ТОЧНЫЙ: `covered=5/17 columns=102 live=73 gen=11 writeonly=7 dead=11` |
 | `row_law` | ПОЛНОТУ контура строки мира (единственную дыру компиляторной стены) | `tools/check_row_law.cmake` | `GIGA_ROW_LAW=PASS structs=35 contours=35` |
-| `ladder` | СТЕНА каталогов, ступени `src/game`, включения вверх, циклы и чтение матрицы фракций снизу (S33) | `tools/check_ladder.cmake` | `GIGA_LADDER=PASS files=314 modules=110 wall=0 up=9 cycle=30 faction=14` |
+| `ladder` | СТЕНА каталогов, ступени `src/game`, включения вверх, циклы и чтение матрицы фракций снизу (S33) | `tools/check_ladder.cmake` | `GIGA_LADDER=PASS files=318 modules=112 wall=0 up=9 cycle=25 faction=14` |
 | `doc_refs` | форму адреса в этом файле, на семи объективных отказах | `tools/check_doc_refs.cmake` | `GIGA_DOC_REFS=PASS form1=N form2=N plain=N` |
 | `docs_sync` | **правит** съехавшие номера по отпечаткам; что не правит — называет вслух | `tools/check_doc_refs.cmake` с `-DGIGA_DOC_SYNC=ON` | `cmake --build build --target docs_sync` |
 | `GIGA_ROW` / `GIGA_PO2` / `GIGA_TABLE_BY_ENUM` | ЗАКОН формы типа, закон капа и закон порядка строк | `src/core/row_law.h`, `src/core/po2.h`, `src/core/table_guard.h` | **СУДИТ КОМПИЛЯТОР — прогона нет вовсе**, и одинаково на обеих платформах |
@@ -1449,7 +1450,7 @@ contract.h/.cpp, каталог quests.csv и сьют suite_quest.inl — **319
 | 5 | ~~проверка цели — не предикат, а switch, **продублированный построчно в двух файлах** (5 условий × 2); единого `objective_met` нет~~ **СНЕСЕНО 2026-11-08** (см. IX.3) | IX.3 | закрыто сносом |
 | 6 | ~~`raster` — агрегат, не пасс~~ **ЗАКРЫТО §85**: разложен, марш 84%. Открытым остаётся ДРУГОЕ: марш стоит на обрыве занятости, мелкие чистки дают по полмиллисекунды, кандидатов надо брать пачкой | IV.2 | есть, эпик «удешевить шаг» |
 | 7 | ~~**ДВЕРЕЙ К ВОПРОСУ «КУДА ШАГНУТЬ» СТАЛО ТРИ**~~ **ЗАКРЫТО 2026-10-12**: дверь одна (`zone_walk_dir@src/game/zone_nav.h`) и ни одного конкурента — см. VIII.5. **Уточнение 2026-11-09:** прод-вызывающих у неё стало ОДИН (`steer_to_zone@src/game/guide.h` внутри прохода ведения) — три копии у дела, наряда и прогулки были ПОБАЙТОВО одинаковы и слиты (CANON S25). Было: **ДВЕРЕЙ СТАЛО ТРИ, И ЭТО ХУЖЕ, ЧЕМ БЫЛО** — названо вслух 2026-10-06. К объявленной `route_step@src/world/nav.h` и к ручной композиции в `src/game/ai.cpp` (4 строки) и `src/game/wander.cpp` (2) добавилась третья: `zone_walk_dir@src/game/zone_nav.h`, по которой с 2026-10-06 ходит ДЕЛО. Третья и есть правильная (два чтения, без решётки, без слепого остатка якоря), и две первых обязаны умереть инкрементом F — но пока живы все три, и выбор между ними для читателя кода стал ещё менее очевиден. Долг НЕ закрыт, он ВЫРОС, и держать это неназванным было бы ровно той ложью карты, за которую тут уже платили | VIII.5 | инкремент F плана [zone-nav](markoaudit/plans/zone-nav.md) |
-| 8 | **O(n²) в тике**: ~~скан медика~~ **СНЕСЁН 2026-11-08** (role.h); остаются охота (`nearest_prey@src/game/hunt.h`, константа ~1/256) и лучи зрения `perceive_step@src/game/perceive.h` (`kPerceivePeriod@src/game/perceive.h` = 8) | VIII.2 | нет |
+| 8 | **O(n²) в тике**: ~~скан медика~~ **СНЕСЁН 2026-11-08** (role.h); охота (`nearest_prey@src/game/hunt.h`) больше не O(n²) — ищет по 8-метровым корзинам; остаются лучи зрения `perceive_step@src/game/perceive.h` (`kPerceivePeriod@src/game/perceive.h` = 8) | VIII.2 | нет |
 | 9 | статического трения нет как закона: порог съезда не зависит от µ | IV.0 | §64в |
 | 10 | **два слагаемых скорера тождественно мертвы**: `rhythm` = 0 в восьми формулах (суточный ритм отдан модулю, CANON S15.4); `factionAssaultTarget` без писателя ⇒ интент не может выиграть argmax никогда (`p.armed` получил писателя: `src/game/ai.cpp:716 «            p.armed = selfRanged || selfMelee;»`). Живых полей контекста **18 из 27** (после сноса `samosborActive`/`samosborWarning`) | VIII.2 | нет |
 | 11 | **предложение комнаты — 3 слагаемых из 6.** ~~и в ДВУХ векторах: ОСНАЩЕНИЕ и ЗАПАС склеены~~ **ВТОРАЯ ПОЛОВИНА СНЯТА КАК ПЕРЕОЦЕНЁННАЯ 2026-10-01** (решение владельца): склейка есть КАНОН, а не нарушение — S12.4 задаёт предложение одним вектором как сумму шести слагаемых, а S12.3 прямо пишет, что голодный «получает оба, не зная, из чего оно сложилось». Различие «расходуется?» живёт у ПИСАТЕЛЕЙ, и они раздельны (`supply_add_prop@src/game/room_supply.h` против `supply_add_item@src/game/room_supply.h`). Открытым остаётся только счёт: СРЕДА/ФОРМА/НАРОД не построены | VIII.3 | нет |
@@ -1459,7 +1460,7 @@ contract.h/.cpp, каталог quests.csv и сьют suite_quest.inl — **319
 | 15 | 14 параллельных таблиц, индексируемых энумом, проверена только ДЛИНА. **ЗАКРЫТО НА `GIGA_TABLE_BY_ENUM@src/core/table_guard.h` — уже 16 таблиц под законом** (`src/game/floor_gen.cpp` ×10, `src/game/combat.h`, `src/game/geom_writer.h`, `src/game/guide.h`, `src/game/sight_probe.h`, `src/game/steer_probe.h`, `src/app/main.cpp`). Остаток **7** из исходного счёта: `kMobLootTable@src/game/loot_table.cpp` (ключ в КОММЕНТАРИИ), `kMaterial@src/render/material_table.h`, `kMatHardness@src/world/material_props.h`, `kMaterialMaps@src/render/material_table.h`, `kPassName` в `src/app/main.cpp`, два в `src/game/container.cpp` | XIII.0, XIV | частично |
 | 16 | `kSubDim` не one-line change, а шапка `src/world/types.h` обещает | I.1 | нет |
 | 17 | **мёртвые ссылки прозы, обосновывающие ЖИВОЕ поведение**: `room_recover`, `intent_room_mask`, room_zone.h — ими снят запрет «тикает только носитель камеры»; поведение живо, основание испарилось. Плюс `sizeof(Needs)` = 40 против «36» в трёх комментариях | VIII.4 | нет |
-| 18 | шина: **5 типов из 9 не читает никто** (`Deed` читают двое — `witness_step@src/game/witness.h` и `deed_xp_step@src/game/xp.h`; `sizeof(Event)` прибит `GIGA_ROW_BYTES` в `src/game/event_bus.h`), 4 из 9 никто не пишет; `total_count` — лекарство, которое само не читается | IX.2 | частично названо кодом |
+| 18 | шина: **6 типов из 9 не читает никто** (`Deed` читают двое — `witness_step@src/game/witness.h` и `deed_xp_step@src/game/xp.h`; `sizeof(Event)` прибит `GIGA_ROW_BYTES` в `src/game/event_bus.h`), 4 из 9 никто не пишет; `total_count` — лекарство, которое само не читается | IX.2 | частично названо кодом |
 | 19 | `hunt_step` не существует — на него ссылаются два комментария `src/game/noise.h` | VIII | нет |
 | 20 | ~~ручной перенос полей камеры в `src/game/elevator.cpp` — тот самый рукописный список, трижды терявший поле у соседа~~ **ЗАКРЫТО 2026-11-12**: `ride_elevator@src/game/elevator.h` двигает ту же сущность, без переноса полей | XII | закрыто |
 | 21 | 323 роста контейнера / 78 `= -1` / 55 голых `unsigned` / 1 `std::rand` без храповика | XIII.1 | нет |

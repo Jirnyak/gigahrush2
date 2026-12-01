@@ -116,7 +116,9 @@ Then `RaymarchPass` runs two stages from one source ([shaders/raymarch.frag](sha
    DDA — 8³ brick occupancy (`uOcc`) skips empty regions, 1-byte `uClass` skips
    empty cells and hits uniform full cells at entry without reading masks,
    boundary cells walk their 8³ bits, and class-3 cells evaluate medium matter
-   (liquid/gas Beer absorption) and glass (`kAbsorbGlass`). The top-4 dominant
+   (liquid/gas Beer absorption; since 2026-12-01 media also glow by their own
+   `kMatEmissive` column — `gMediaGlow` in `raymarch.frag`) and glass
+   (`kAbsorbGlass`). The top-4 dominant
    lights run full-res per pixel; the tail is sampled bilaterally (`sample_half_light`)
    with a depth gate on `t`. Hit material comes from `sub_material` page when
    mixed, else uniform `CellType`, modulated by per-atom `sub_stain` and
@@ -153,9 +155,12 @@ per-material surface generator** (`shaders/material_surface.glsl` +
 `shaders/surface_lib.glsl`, generated from `data/materials.csv` by
 `tools/gen_material_table.py`).
 
-- **KTX2 texture arrays (`data/textures.csv`):** 6 bound materials (`factory_wall`,
+- **KTX2 texture arrays (`data/textures.csv`):** 6 texture sets (`factory_wall`,
   `metal_grate_rusty`, `painted_metal_shutter`, `rubber_tiles`,
-  `rusty_corrugated_iron`, `rusty_metal_03`) load albedo (UASTC+Zstd -> BC7_SRGB
+  `rusty_corrugated_iron`, `rusty_metal_03`), bound by `kMaterialMaps`
+  ([src/render/material_table.h](src/render/material_table.h)) to 11 material
+  ids (`shop_shutter`, `lino`, `factory_wall`, `tread`, `rust`, `rubble` plus
+  five loose `rubble_*` twins), load albedo (UASTC+Zstd -> BC7_SRGB
   or ASTC_4x4_SRGB), normal (`*_normal.ktx2`, BC7_UNORM), and roughness
   (`*_roughness.ktx2`, BC7_UNORM) 2048×2048×12 mip chains into `uAlbedo`,
   `uNormal`, `uRoughness` (`set 2` in `raymarch.frag` under `GIGA_ALBEDO_ARRAY`,

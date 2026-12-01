@@ -410,7 +410,7 @@ carve-а ([destruct.md]). Carve умеет только превращать т�
   - Жёсткие инстансы (`src/render/prop_pass.h`): общий буфер
     `kRootPropInstances = 1u << 17` (131 072 инстанса на `MeshSet::Static` и
     столько же на `MeshSet::Dynamic`), вместо прежнего лимита 4096 на форму.
-    При переполнении `PropPass::add_instance` / `VerletPass::upload` пишут в
+    При переполнении `PropPass::add_instance` / `VerletPass::repack()` пишут в
     stderr.
 * **Скан на carve — O(число кусков)** (5397 на этаж): проба «якорь стал
   воздухом» дешёвая и идёт первой, но при десятках тысяч кусков сюда нужен

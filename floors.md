@@ -6,9 +6,10 @@
 > манифестных `FloorSpec`, `floor_spec.cpp` хранит только V-кривую глубины).
 > `nav::AsyncBake`, `FloorNav` и `nav_cache` СНЕСЕНЫ — нав по зонам
 > (`ZoneNav`) и видимость света (`LightVisBake`) печёт `RebakeScheduler`
-> ([rebake.h](src/game/rebake.h)). Сериализация `FloorRegistry`, холодного пула
+> ([rebake.h](src/game/rebake.h)). Сериализация холодного пула
 > (`NpcPool::save_rows`), `PropRecord`/`CorpseRecord` и `Chronicle` СДЕЛАНА
-> (`save.h` `kSaveVersion = 31u`). Раздел `room_zone` ниже описывает снесённую
+> (`save.h` `kSaveVersion = 31u`); `FloorRegistry` не сериализуется —
+> пересобирается из каталога этажей каждый запуск. Раздел `room_zone` ниже описывает снесённую
 > систему (теперь [room.h](src/game/room.h) `FloorRooms` + `RoomFeature`/
 > `RoomRecord` и [settle.h](src/game/settle.h) `Settlement` / `RoomTargetAnchor`).
 
@@ -250,7 +251,8 @@ a copy in each folder.
 2026-11-29; owner: "a floor module is a code editor — it writes the floor in C
 with the game's doors, dictionaries and verbs"; pattern — timaert's squad-module
 window). From the game layer a module file includes only the window — the seam
-contract (`floor_gen.h`), its rules row (`floor_spec.h`), rooms (`room.h`), the
+contract (`floor_seam.h`: `FloorPlaceCtx`, `floor_room_owner`, f79c9069; the
+window does not include the assembler `floor_gen.h`), its rules row (`floor_spec.h`), rooms (`room.h`), the
 placement verbs (`prop_system.h`), the mob birth door (`mob_spawn.h`), the lift
 lattice footprint (`fast_travel.h`) and antourage — plus the world substrate
 (`world/`, `core/`, `ecs/`, `sim/`) and its own folder. The window's include list
@@ -387,12 +389,15 @@ revived:
 
 ## Status of formerly open questions
 
-- Serialization of the `FloorRegistry`, cold `NpcPool` (`save_rows`), `FastTravelState`,
+- Serialization of the cold `NpcPool` (`save_rows`), `FastTravelState`,
   `Chronicle`, and per-floor `PropRecord`/`CorpseRecord` is **DONE** (`save.h`,
-  `kSaveVersion = 31u`).
-- Larger `keepRadius` beyond `0`: `FloorStreamer` reserves `2*keepRadius + 2`
-  slots, and the `2×2` lift cabins (`kLiftGridDim = 2`) + async `prebuild_begin` /
-  `prebuild_finish` handle multi-slot transitions.
+  `kSaveVersion = 31u`). The `FloorRegistry` is not serialized: it is rebuilt
+  from the floor catalog on every launch.
+- **OPEN:** larger `keepRadius` beyond `0`. `FloorStreamer` reserves
+  `2*keepRadius + 2` slots, but `main.cpp` still calls
+  `streamer.init(stack, /*keepRadius=*/0)`; `Prebuild` (`prebuild_begin` /
+  `prebuild_finish`) builds the ONE chosen floor at the moment of the ride, not a
+  resident neighbourhood.
 
 ## Connections
 

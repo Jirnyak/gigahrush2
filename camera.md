@@ -34,8 +34,10 @@ Additional entry points in [src/sim/camera.h](src/sim/camera.h):
   bubble on the sim side (multi-centre ready up to `kMaxPresenceCenters = 8`).
 - `compute_stereo_camera(reg, eyeAspect, ipd = kDefaultIpd, up)` — parallel-axis
   left/right eye matrices (`kDefaultIpd = 0.064f`, clamped design range
-  `[kMinIpd = 0.050f, kMaxIpd = 0.078f]`); currently a prepared stub not wired
-  to render passes.
+  `[kMinIpd = 0.050f, kMaxIpd = 0.078f]`); wired: `--vr`/`--sbs` or the
+  settings-menu toggle switch it on, and the frame renders side-by-side
+  (`renderer.stereo3d`, src/app/main.cpp). The owner declared VR/stereo
+  LEGACY on 2026-12-01: do not fix or extend it; if it gets in the way, delete it.
 
 ## Clip-space note
 

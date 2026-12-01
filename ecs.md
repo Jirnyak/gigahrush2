@@ -22,9 +22,10 @@ pointers).
 These are the *engine-core* POD components (`GIGA_ROW`, 22 types total) — the
 minimum to move bodies, attach joints/parts, anchor sub-voxel props, and render.
 Game modules (`src/game/`) layer gameplay components (`BodyPlan`, `Gait`,
-`PropOf`, `PropMesh`, `PropLight`, `Interactable`, `PropFallMode`, `ShieldProgram`,
-`Charge`, `ChargeArmed`, `SubVoxelAnchor`, `Health`, `Faction`, `Inventory`, etc.)
-alongside them per the S33 ladder.
+`PropOf`, `PropMesh`, `PropLight`, `Interactable`, `ShieldProgram`,
+`Charge`, `ChargeArmed`, `Inventory`, etc.) alongside them per the S33 ladder.
+`SubVoxelAnchor` is a world-rung component ([src/world/anchor.h](src/world/anchor.h));
+`Faction` and `PropFallMode` are enums, not components; there is no `Health` struct.
 
 | Component | Purpose |
 |-----------|---------|
@@ -35,17 +36,17 @@ alongside them per the S33 ladder.
 | `Impact` | speed killed by collision this step; game layer consumes and removes |
 | `GravityAffected` | opt-in to layer gravity; `grounded` set by physics |
 | `Jump` | jump impulse + `wants_jump` request |
-| `Climb` | ladder/surface climb state (`active`, `wasOnWall`, wall normal `nx`/`ny`/`nz`) |
-| `CameraTag` | `yaw`/`pitch`/`fovY`/`eyeOffset`/`recoilPitch` — marks the view entity |
+| `Climb` | rise-against-weight state (CANON S30): `legs`/`grip` force, `drive`/`up` intent, physics outputs `rate`/`hit`/`pressed`/`rising`/`ledge`, body `pace`/`run` multipliers |
+| `CameraTag` | `yaw`/`pitch`/`fovY`/`eyeOffset` — marks the view entity |
 | `Controller` | move speed, `wishDir` intent, `fly` toggle |
 | `SelfIntegrating` | tag: excluded from `physics_step` (projectiles, `rigid_body_step` bodies) |
 | `NoClip` | tag: integrate + wrap, no gravity, no jump, no sweep (debug) |
 | `Renderable` | base RGB colour for `PropPass` / `collect_body_instances`; sim never reads it |
-| `RigidBody` | 60 B (`static_assert`): `quat q`, angular velocity `w`, `invInertia`, `restitution`, `friction`, `sleepTicks`, `sleeping` — integrated by `rigid_body_step` |
-| `ContactForm` | sphere cluster (`kMaxContactSpheres = 14` of `Sphere` offset + radius) for rigid-body world collision |
-| `CarriedBy` | parent `carrier` entity + local `offset` + `hand` (`uint8_t`, `-1` unbound, `0`/`1` left/right) |
-| `JointLink` | parent entity + local `anchor` + `halfExtents` + `qLocal` (`attach_joint`, `attachment_reaper_step`) |
-| `BodyPart` | single part entry (`halfExtents`, `localOffset`, `qLocal`, `color`, `shape`) |
+| `RigidBody` | 60 B (`static_assert`): `quat q`, angular velocity `w`, `radius`, `invMass`, `invInertia`, `restitution`, `friction`, `sleepTicks`, `asleep`, `touchedTick`, `suspended`, `quietTicks`, `suspendVote`, `chain` — integrated by `rigid_body_step` |
+| `ContactForm` | sphere cluster: `count` + arrays `off[14]` (body-frame offsets) and `r[14]` (radii), `kMaxContactSpheres = 14`, for rigid-body world collision |
+| `CarriedBy` | `carrier` entity + `offset` (world-space shift) + `hand` (`uint8_t`: 0 = LMB, 1 = RMB) |
+| `JointLink` | separate link entity: bodies `a`/`b` (`b` null = world anchor), `anchorA`/`anchorB`, `restLen` (0 = hinge), `rope`; reaped by `attachment_reaper_step` |
+| `BodyPart` | single part entry: `pos` (world), `q`, `half`, `sphere` |
 | `BodyParts` | up to `kMaxBodyParts = 8` `BodyPart` entries (e.g. 7-part humanoid body) expanded by `collect_body_instances` |
 | `StaticPropTag` / `DynamicBodyTag` / `PropMeshTag` | `PropPass` / `collect_body_instances` render-path tags |
 
@@ -75,8 +76,12 @@ entity; `camera` reads the view off it; `controller` and `physics` move it.
      `rigid_body_step` → `attachment_reaper_step` → `impact_damage_step`
   4. Combat, actions, charges & world mutations: `ranged_step` →
      `hand_switch_step` → `player_throw_step` → `player_melee_step` →
-     `mob_attack_step` → `projectile_step` → `charge_step` (on carve settle:
-     `anchor_validate_step` → `antourage_carve_step` → `patch_emitter_field`)
+     `mob_attack_step` → `projectile_step` → `charge_step`. Every geometry
+     writer (carve, door, medium, brush, judges — not only charges) pays its
+     debt through the one door `geometry_changed`: `patch_emitter_field` first,
+     then mirror/medium wake/diffusion/re-bake → `anchor_validate_step` →
+     `rigid_wake_dirty_cells` → `antourage_carve_step`
+     ([src/game/geom_writer.h](src/game/geom_writer.h))
   5. Economy/deaths/macrosim: `encumbrance_step` → `needs_step` →
      `loot_dead_mobs` → `finalize_deaths` → `macroSim.step` (every
      `kMacroPeriodTicks = 250`)

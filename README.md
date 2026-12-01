@@ -45,7 +45,7 @@
 |  - Toroidal 3D wrapping on X/Y/Z axes                                   |
 |  - Destructible materials via probabilistic damage penetration          |
 |  - Samosbor waves & real-time floor geometry baking                     |
-|  - 4 elevator shafts (2x2 lattice), each serving fast-travel AND rides   |
+|  - 4 elevator shafts (2x2 lattice), one ride mode: the lift             |
 |  - Floor modules under src/game/floors/ (padic #4, blame #5, khrushi #6)|
 |    declare rooms/zones via verbs & tags                                |
 +-------------------------------------------------------------------------+

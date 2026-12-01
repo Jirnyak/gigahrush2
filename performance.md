@@ -23,7 +23,7 @@ That changes what "optimize" means, and the whole engine leans into it.
 
 | Resource | Budget | Consequence |
 |----------|--------|-------------|
-| **Disk / storage** | Effectively unlimited | Persist visited floors cleanly (`floor_<N>.sav` v7 uses delta geometry over deterministic generation + RLE fallback; `run.sav` v31 stores run state + macro pool). |
+| **Disk / storage** | Effectively unlimited | Persist visited floors cleanly (`floor_<N>.sav` v9 uses delta geometry over deterministic generation + RLE fallback; `run.sav` v31 stores run state + macro pool). |
 | **GPU** | Effectively unlimited — **draw *and* compute** | Raymarch the `VoxelMirror`, run lighting/shadows, and run the S16 cellular medium automaton (`GpuMediumPass` + `medium_sim.comp`) in-place over `VoxelMirror::pagePool`. Pool capacity scales on demand via `fit_pool_` (`voxel_mirror.cpp`) within VRAM spill threshold and `maxStorageBufferRange`. |
 | **RAM** | ~8 GB soft guideline (16–32 GB hard, [problems.md](problems.md) §89.4) | Generous for dense 128³ macro structures and `ZoneNav` / `SubField`s without cramping systems. |
 | **CPU** | **The real bottleneck — spent on _agents_** | Every per-tick cost matters. CPU runs live **agents** (player + embodied NPCs/mobs: `guide_step`, swept-AABB `physics_step`, `rigid_body_step` with F1 presence bubble). The agent tick must stay **O(n)** in live agents. |
