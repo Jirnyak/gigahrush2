@@ -55,7 +55,7 @@ std::uint16_t sample_faction(const std::uint8_t mix[kSocietyCount],
 //
 // ЧТО ЛЕЖИТ В КАРМАНЕ — ЗАКОН СНАРЯЖЕНИЯ (владелец 2026-11-30): одна выдача по
 // стоимости `loot_roll` ([game/loot_roll.h]) с профилем «фракция × модуль этажа»
-// из `data/loadouts.csv`. Здесь прежде стоял свой каталог: треть полосы на
+// из `data/loot_profiles.csv`. Здесь прежде стоял свой каталог: треть полосы на
 // вещь, ноль-три вещи и ЗАПРЕТ оружия и всего носимого («нож в кармане вооружил
 // бы 950 тысяч горожан»). Запрет стал данными: у горожанина вес оружия ноль, у
 // дикого и ликвидатора — нет, и ствол приходит со своими патронами из того же
@@ -125,7 +125,7 @@ void seed_pocket(NpcPool& pool, NpcId id, int floor, const FloorSpec& spec,
     // исход броска: экран бартера обязан встречать его честно.
     // Бюджет — БОГАТСТВО ЗАПИСИ (О4): своё случайное число со средним профиля;
     // профиль решает, НА ЧТО тратить (веса категорий, магазины), а не сколько.
-    if (const LoadoutDef* lo = loadout_pick(kLoadoutTable, kLoadoutCount,
+    if (const LootProfile* lo = loot_profile_pick(kLootProfiles, kLootProfileCount,
                                             pool.faction(id), spec.name)) {
         LootQuery q = loot_query_of(*lo, floor);
         q.budget = record_wealth(q.budget, r);

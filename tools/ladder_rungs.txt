@@ -127,7 +127,7 @@ floor_spec          T    # паспорт этажа: неизменяемая �
 interact_table      T
 item_table          T
 light_table         T    # таблица источников света (lights.csv, П4а)
-loadout_table       T
+loot_profile_table  T
 loot_table          T
 mob_table           T
 mob_kind            T    # кодоген: перечисление видов = строки mobs.csv (S34, З1)

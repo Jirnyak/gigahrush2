@@ -199,9 +199,9 @@ grows toward the reference's ~444 items.
 
 ## Built — procedural pockets & containers (plus value-gated pool)
 
-- **Faction pocket loadouts & wealth scaling (`loot_roll.h` / `data/loadouts.csv`)** —
+- **Faction pocket loadouts & wealth scaling (`loot_roll.h` / `data/loot_profiles.csv`)** —
   NPC starting pockets (`seed_pocket` in `population.cpp`) are rolled through
-  `loadout_pick`, `loot_query_of`, `loot_roll`, and `record_wealth` (with
+  `loot_profile_pick`, `loot_query_of`, `loot_roll`, and `record_wealth` (with
   `kItemRuble` pocket money).
 - **Containers & corpses** — `spawn_floor_containers` (`container.cpp`) seeds
   crates from `FloorSpec::crates` across `FloorRooms` (`room_stand_spots`,

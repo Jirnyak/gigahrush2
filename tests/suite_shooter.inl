@@ -264,7 +264,7 @@ void loot_law_is_deterministic() {
 }
 
 void loadout_module_overrides_faction() {
-    const LoadoutDef table[] = {
+    const LootProfile table[] = {
         {Faction::Wild, "", 300, 3, 2, {}, 0},
         {Faction::Wild, "Blame", 900, 4, 3, {}, 0},
         {Faction::Citizens, "", 90, 3, 0, {}, 0},
@@ -272,17 +272,17 @@ void loadout_module_overrides_faction() {
     const std::uint16_t wild = static_cast<std::uint16_t>(Faction::Wild);
     const std::uint16_t cit = static_cast<std::uint16_t>(Faction::Citizens);
     const std::uint16_t liq = static_cast<std::uint16_t>(Faction::Liquidators);
-    CHECK(loadout_pick(table, 3, wild, "Blame") == &table[1]);
-    CHECK(loadout_pick(table, 3, wild, "Khrushi") == &table[0]);
-    CHECK(loadout_pick(table, 3, wild, nullptr) == &table[0]);
-    CHECK(loadout_pick(table, 3, cit, "Blame") == &table[2]);
-    CHECK(loadout_pick(table, 3, liq, "Blame") == nullptr);
+    CHECK(loot_profile_pick(table, 3, wild, "Blame") == &table[1]);
+    CHECK(loot_profile_pick(table, 3, wild, "Khrushi") == &table[0]);
+    CHECK(loot_profile_pick(table, 3, wild, nullptr) == &table[0]);
+    CHECK(loot_profile_pick(table, 3, cit, "Blame") == &table[2]);
+    CHECK(loot_profile_pick(table, 3, liq, "Blame") == nullptr);
     // Живые данные: умолчание есть у КАЖДОГО общества (генератор это
     // требует). «Свои» (Ш3) население не рождает — профиля у них нет, и выдача
     // зовущего (`population.cpp`, гейт `if (lo)`) это держит.
     for (std::uint16_t f = 0; f < kSocietyCount; ++f)
-        CHECK(loadout_pick(kLoadoutTable, kLoadoutCount, f, nullptr) != nullptr);
-    CHECK(loadout_pick(kLoadoutTable, kLoadoutCount, kFactionOwn, nullptr) == nullptr);
+        CHECK(loot_profile_pick(kLootProfiles, kLootProfileCount, f, nullptr) != nullptr);
+    CHECK(loot_profile_pick(kLootProfiles, kLootProfileCount, kFactionOwn, nullptr) == nullptr);
     // Бюджет профиля — доля капа полосы ЭТОГО этажа.
     const LootQuery q = loot_query_of(table[1], 5);
     CHECK(q.budget == kLootValueCap[economy_band(5)] * 900 / 100);

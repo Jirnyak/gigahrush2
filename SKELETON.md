@@ -522,7 +522,7 @@ source.» Правка сгенерированного `.cpp`-файла выг
 
 | что | адрес | статус |
 |---|---|---|
-| генераторов **16** | `tools/gen_item_table.py`, `tools/gen_mob_table.py`, `tools/gen_craft_table.py`, `tools/gen_loadout_table.py` (`data/loadouts.csv` → `kLoadoutTable@src/game/loadout_table.h`, читатели — `loadout_pick@src/game/loot_roll.h`, `loot_query_of@src/game/loot_roll.h`, `loot_roll@src/game/loot_roll.h`) и далее | **ПРАВДА** |
+| генераторов **16** | `tools/gen_item_table.py`, `tools/gen_mob_table.py`, `tools/gen_craft_table.py`, `tools/gen_loot_profile_table.py` (`data/loot_profiles.csv` → `kLootProfiles@src/game/loot_profile_table.h`, читатели — `loot_profile_pick@src/game/loot_roll.h`, `loot_query_of@src/game/loot_roll.h`, `loot_roll@src/game/loot_roll.h`) и далее | **ПРАВДА** |
 | обратный отказ (CSV правили, генератор не звали) компилятору НЕ ВИДЕН — его ловит прибор | `check_tables_fresh@tools/check_tables_fresh.cmake` (ctest `tables_fresh`) сверяет число строк CSV с объявленным в сгенерированном заголовке | **ПРАВДА** |
 | столбец CSV без читателя ловит храповик В ОБЕ СТОРОНЫ | `check_csv_columns@tools/check_csv_columns.cmake` (ctest `csv_columns`), пин ТОЧНЫЙ: `covered=5/17 columns=102 live=73 gen=11 writeonly=7 dead=11` | **ПРАВДА** (актуализировано до `799597b5`; исходный срез 2026-09-30: `covered=2/18 columns=62 live=38 gen=5 writeonly=7 dead=12`) |
 | ВЕРНАЯ СУММА при семи неверных слагаемых | спека обещала «14 мёртвых столбцов» — сумма сошлась, семь слагаемых были неверны. **Новый класс лжи прозы, опаснее завышения**, и форма лечения: «объявлено строкой + измерено В ОБЕ СТОРОНЫ» | **ПРАВДА**, урок записан |

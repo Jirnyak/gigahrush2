@@ -25,7 +25,7 @@
 
 #include "game/inventory.h"
 #include "game/item_table.h"
-#include "game/loadout_table.h"
+#include "game/loot_profile_table.h"
 
 namespace giga::game {
 
@@ -55,13 +55,13 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into);
 // умолчание фракции (пустой модуль). `nullptr` — строки нет вовсе (генератор
 // требует умолчание у каждой фракции, так что для живых данных — никогда).
 // Таблица параметром — чтобы стенд судил выбор без правки данных.
-const LoadoutDef* loadout_pick(const LoadoutDef* table, std::size_t n,
+const LootProfile* loot_profile_pick(const LootProfile* table, std::size_t n,
                                std::uint16_t faction, const char* module);
 
 // Запрос из профиля: бюджет — `budgetPct` капа денежной полосы этажа. Это
 // СРЕДНЕЕ богатство записей профиля (фракция × этаж — контекст), а не богатство
 // конкретной записи — его даёт `record_wealth`.
-LootQuery loot_query_of(const LoadoutDef& def, int floor);
+LootQuery loot_query_of(const LootProfile& def, int floor);
 
 // БОГАТСТВО ЗАПИСИ ПРИ ПОСЕВЕ (verbs-xp О4; владелец 2026-12-01: «две оси
 // прогресса — опыт и богатство», «богатство — своё случайное число записи,

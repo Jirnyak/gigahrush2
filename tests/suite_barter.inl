@@ -229,7 +229,7 @@ static void barter_crowd_has_pockets() {
             // 2026-11-30): ствол в кармане законен ровно там, где профиль
             // фракции даёт оружию вес; носимое не-оружие — где вес носимого.
             // Прежде здесь стоял запрет для всех («нож вооружит 950 тысяч»).
-            const LoadoutDef* lo = loadout_pick(kLoadoutTable, kLoadoutCount,
+            const LootProfile* lo = loot_profile_pick(kLootProfiles, kLootProfileCount,
                                                 pool.faction(id), nullptr);
             const bool weapon =
                 static_cast<ItemCategory>(d.category) == ItemCategory::Weapon;

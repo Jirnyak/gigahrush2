@@ -1531,7 +1531,7 @@ static void test_record_wealth_own_axis() {
     // богатством покупала бы на всё среднее (мутация — красная).
     const FloorSpec& spec = floor_spec(FloorKind::Khrushi);
     const std::uint16_t liq = static_cast<std::uint16_t>(Faction::Liquidators);
-    const LoadoutDef* lo6 = loadout_pick(kLoadoutTable, kLoadoutCount, liq, spec.name);
+    const LootProfile* lo6 = loot_profile_pick(kLootProfiles, kLootProfileCount, liq, spec.name);
     CHECK(lo6 != nullptr);
     if (lo6 == nullptr) return;
     const std::int32_t profileMean = loot_query_of(*lo6, 6).budget;

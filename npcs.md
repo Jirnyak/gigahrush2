@@ -136,9 +136,9 @@ Every record — player and NPC alike — carries the character-sheet fields in
   deleted (`src/game/role.h` is gone). Cold and embodied sheets are seeded via
   `give_sheet` (`population.h`), earn XP from `EventType::Deed` via `deed_xp_step`
   (`src/game/xp.h`), and feed `rank_census` (`xp_total + inventory_value`).
-  Starting pockets are rolled through `loadout_pick` + `loot_query_of` +
+  Starting pockets are rolled through `loot_profile_pick` + `loot_query_of` +
   `loot_roll` + `record_wealth` ([src/game/loot_roll.h](src/game/loot_roll.h),
-  [data/loadouts.csv](data/loadouts.csv)).
+  [data/loot_profiles.csv](data/loot_profiles.csv)).
 
 ### Блока перков в пуле НЕТ (решение владельца 2026-10-12)
 
@@ -196,7 +196,7 @@ left live.
 Seeding lives in [src/game/population.h](src/game/population.h):
 `seed_floor_from_spec(pool, floor, spec, seed)` bump-allocates `spec.population`
 records with deterministic demographics, `give_sheet`, and `seed_pocket`
-(`data/loadouts.csv`) and **returns the record chosen as the player candidate** —
+(`data/loot_profiles.csv`) and **returns the record chosen as the player candidate** —
 which becomes the player only once `embody_as_player` flips its bit. The floor
 streamer ([floors.md](floors.md)) calls `seed_module_once` **once** per module,
 which labels every seeded record with the floor's number; every later visit

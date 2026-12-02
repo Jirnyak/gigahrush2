@@ -114,11 +114,11 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
     return out;
 }
 
-const LoadoutDef* loadout_pick(const LoadoutDef* table, std::size_t n,
+const LootProfile* loot_profile_pick(const LootProfile* table, std::size_t n,
                                std::uint16_t faction, const char* module) {
-    const LoadoutDef* fallback = nullptr;
+    const LootProfile* fallback = nullptr;
     for (std::size_t i = 0; i < n; ++i) {
-        const LoadoutDef& d = table[i];
+        const LootProfile& d = table[i];
         if (static_cast<std::uint16_t>(d.faction) != faction) continue;
         if (d.module[0] == '\0') {
             if (fallback == nullptr) fallback = &d;
@@ -135,7 +135,7 @@ std::int32_t record_wealth(std::int32_t mean, std::uint32_t r) {
     return static_cast<std::int32_t>(hash_u32(r ^ 0x5EA1D00Du) % span);
 }
 
-LootQuery loot_query_of(const LoadoutDef& def, int floor) {
+LootQuery loot_query_of(const LootProfile& def, int floor) {
     LootQuery q;
     q.budget = kLootValueCap[economy_band(floor)] * def.budgetPct / 100;
     q.floor = floor;

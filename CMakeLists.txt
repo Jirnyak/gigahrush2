@@ -3500,7 +3500,10 @@ if(GIGA_BUILD_TESTS)
         # выбор вида `appearance_of`, 1 GEN — провенанс) и две непокрытые, как
         # `materials.csv` (столбцы едут генератором в GLSL палитры):
         # `palette_sets.csv`, `faction_gamut.csv`.
-        "GIGA_CSV_COLUMNS=PASS covered=10/23 columns=146 live=105 gen=21 writeonly=9 dead=11")
+        # СТОЛБЦЫ 146 -> 147, GEN 21 -> 22 на 2026-12-02 (CANON S34 п.7, З1в-1):
+        # `loadouts.csv` стала общей таблицей профилей выдачи `loot_profiles.csv`
+        # и получила ключ `id` — по нему профиль называют моб и ящик.
+        "GIGA_CSV_COLUMNS=PASS covered=10/23 columns=147 live=105 gen=22 writeonly=9 dead=11")
 
     # ПОЛНОТА КОНТУРА СТРОКИ МИРА. Разделение труда: ЗАКОН формы типа судит
     # компилятор (`GIGA_ROW@src/core/row_law.h` — vector/string/map/unique_ptr/
