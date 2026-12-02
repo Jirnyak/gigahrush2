@@ -6,11 +6,11 @@
 #include "core/wrap.h"
 #include "core/rng.h"
 #include "ecs/components.h"
-#include "game/room_supply.h" // живой хук: взятое покидает запас комнаты
+#include "game/room_supply.h"
 #include "game/prop_system.h"
 #include "world/anchor.h"
 #include "world/surface.h"
-#include "world/medium.h"  // liquid_frac_at — ящик не ставится в воду
+#include "world/medium.h"
 #include "world/materials.h"
 #include "world/types.h"
 #include "world/world.h"
@@ -19,15 +19,8 @@ namespace giga::game {
 
 namespace {
 
-// Цвет неоткрытого ящика переехал в data/props.csv строкой supply_crate
-// (B1 эпика one-container: ящик — проп); здесь остался только цвет
-// ОПУСТОШЁННОГО — это состояние рантайма, а не строка ассета.
-// Emptied: much darker, same hue. Same silhouette, obviously spent.
 constexpr vec3 kOpenColour{0.16f, 0.18f, 0.15f};
 
-// Вид ящика по смеси строки правил модуля (`FloorSpec::crates`). Здесь стояли
-// два набора и ветка по ВИДУ этажа — «промышленный и руины получают оружейные
-// ящики, остальные — жилой набор»; набор теперь пишет модуль данными.
 ContainerKind pick_kind(const FloorSpec& spec, std::uint32_t h) {
     const CrateBand* tab = spec.crates;
     const std::size_t n = kMaxCrateBands;
@@ -49,12 +42,6 @@ bool crates_wanted(const FloorSpec& spec) {
     return false;
 }
 
-// A cell a body can stand in, with something solid under it. The second half matters:
-// Derelict drops 12% of its slab cells, and a container spawned over a hole falls out
-// of the world.
-// Candidates for one container: every item that can appear on this floor under
-// this container kind's share of the band cap. Returns the cumulative weight
-// total; `pool`/`cum` are parallel and must come in empty.
 std::uint32_t build_pool(ContainerKind kind, int floorZ, std::int32_t cap,
                          std::vector<ItemId>& pool,
                          std::vector<std::uint32_t>& cum) {
@@ -85,23 +72,6 @@ std::uint32_t build_pool(ContainerKind kind, int floorZ, std::int32_t cap,
     return total;
 }
 
-// CASH — the LAST slot, and only for the civilian kinds. Money is an ordinary
-// item ([item_table.h] kItemRuble), so a box carries it in an ordinary slot:
-// that is what lets the search screen and the coming barter policy move it
-// with the same inventory_give as everything else, no wallet special case.
-//
-// The amounts are the reference's own economics rows ([container.h] header):
-//   * PublicBox — 0..120 rub at EVERY depth. "Survival support only": the
-//     reference keeps public containers low at every tier on purpose, so this
-//     one range is flat rather than band-scaled.
-//   * RoomStash / Safe — 0..their share of the band cap, the same `cap` the
-//     item slots obey, so "deep is richer" prices the cash exactly as it
-//     prices the goods. Clamped to one honest u16 stack.
-//   * WeaponCrate — none: "ammo and access, not free early military kit".
-// The fill loop never reaches slot 3 (fill caps at 3), so the slot is free by
-// construction and cash never evicts a rolled item. Called on BOTH exits of
-// roll_in_room, because a box whose room offers no legal ITEM (the measured
-// corridor PublicBox case) still carries its cash.
 void roll_cash(Container& c, ContainerKind kind, std::int32_t cap,
                std::uint32_t seed) {
     if (kind == ContainerKind::WeaponCrate) return;
@@ -117,8 +87,6 @@ void roll_cash(Container& c, ContainerKind kind, std::int32_t cap,
     }
 }
 
-// Roll one container's contents off the floor's table (комнатная маска умерла,
-// rooms-object F — тематику места дадут модуль и глаголы).
 Container roll_in_room(ContainerKind kind, int floorZ, std::uint32_t seed) {
     Container c;
     c.kind = static_cast<std::uint8_t>(kind);
@@ -150,29 +118,8 @@ Container roll_in_room(ContainerKind kind, int floorZ, std::uint32_t seed) {
     }
     if (fill > kContainerRollSlots) fill = kContainerRollSlots;
 
-    // **A weapon crate reserves its first slot for AMMO, chosen directly rather than
-    // rolled.** The weighted roll cannot produce ammo at all: every one of the 17 AMMO
-    // rows in items.csv has `spawn_w_milli == 0`, so `item_weight_on_floor` returns 0 and
-    // the candidate loop above skips all of them. The crate promised "weapons and ammo"
-    // and could only ever deliver weapons — a gun in a box with nothing to load it.
-    //
-    // Picking the ammo for whatever weapon the crate also holds would be better, and is
-    // not possible here: the weapon is rolled below, and a crate whose contents depend on
-    // each other stops being a pure function of its seed. So the ammo is the commonest
-    // kind, which fits the commonest guns, and the mob-drop path already bundles
-    // matched ammo with a dropped weapon ([loot.h drop_weapon_ammo]).
-    //
-    // Deliberately NOT room-filtered. All 17 ammo rows carry an empty `spawn_rooms`
-    // column (they never spawn randomly, so no room was ever authored for them), so a
-    // room mask here would refuse every one of them and put the "gun with nothing to
-    // load it" bug straight back.
     int firstSlot = 0;
     if (kind == ContainerKind::WeaponCrate) {
-        // The CHEAPEST ammo that still fits this crate's value share, not merely the
-        // first one found. The share is the same ceiling every other slot obeys
-        // ([container.h]), and a forced slot that ignored it would make a weapon crate on
-        // floor 0 richer than its band allows — which a test caught immediately, 123
-        // times over. A crate whose band cannot afford any ammunition simply gets none.
         ItemId ammo = kInvalidItem;
         std::int32_t cheapest = 0;
         for (ItemId id = 1; id <= kItemCount; ++id) {
@@ -218,34 +165,12 @@ Container roll_in_room(ContainerKind kind, int floorZ, std::uint32_t seed) {
 } // namespace
 
 std::uint32_t container_budget(std::size_t roomCount) {
-    // Scaled on the room count, thinned — and then FLOORED, which is the correction
-    // that matters.
-    //
-    // Rooms alone gave a Residential warren (stride 8, 256 rooms) about 40 crates and
-    // an Industrial pillar plate (stride 32, 16 rooms) about 6 — and after
-    // standability filtering that landed at **3 crates on an entire 128x128 floor**,
-    // measured in the running game. Three is not an economy; it is a rounding error
-    // the player will never walk into. An open-plan floor has few ROOMS and just as
-    // much FLOOR, so the room count is the wrong denominator there.
-    //
-    // Scaling on rooms rather than on depth stays deliberate: a deeper floor should be
-    // RICHER, not fuller, and conflating the two turns the bottom of the building into
-    // a supermarket. The floor is a floor, not a depth bonus.
-    //
-    // Знаменатель — НАСТОЯЩИЕ комнаты модуля (rooms-object F): ~ящик на 16
-    // комнат; вызывающий и так капит бюджет (main: 64). Пол kContainerFloorMin
-    // держит редкокомнатные этажи (blame: 256 лобби) экономикой, не ошибкой
-    // округления.
     std::uint32_t n = static_cast<std::uint32_t>(roomCount / 16u);
     if (n < kContainerFloorMin) n = kContainerFloorMin;
     return n;
 }
 
 Container roll_container(ContainerKind kind, int floorZ, std::uint32_t seed) {
-    // Room-agnostic entry point, kept exactly as it was for the callers that have no
-    // room to name: the tests that pin the value cap, and any future consumer that
-    // rolls a crate outside the floor lattice. Mask 0 means "the whole floor table",
-    // which is the behaviour every call site had before the taxonomy existed.
     return roll_in_room(kind, floorZ, seed);
 }
 
@@ -265,13 +190,6 @@ std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
     std::uint32_t want = container_budget(fr->size());
     if (cap && want > cap) want = cap;
 
-    // МЕСТО — ДВЕРЬЮ ПОСТАНОВКИ, КАК ЛЮБАЯ ВЕЩЬ (CANON S23, 2026-11-29). Здесь
-    // жил свой поиск: случайная клетка бокса комнаты, `floor_standable` (судит
-    // ТИП клетки) и ручной якорь от опоры. На хрущах пол квартиры — плита ВНУТРИ
-    // клетки, и тип её не видит: 61 попытка из 64 уходила в никуда, на
-    // стартовом этаже лежало 3 ящика. Мебель модулей встаёт атомной дверью
-    // `room_stand_spots` + `place_prop_standing` (опора, принадлежность клетки
-    // комнате, несущая способность, стена за спиной) — ящик теперь той же.
     std::uint32_t made = 0, noSpot = 0, wet = 0, refused = 0;
     StandSpot spot;
     for (std::uint32_t i = 0; i < want; ++i) {
@@ -283,9 +201,6 @@ std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
             ++noSpot;
             continue;
         }
-        // Never in standing water: клетка ВЕЩИ — над опорой по нормали её грани.
-        // A crate in a kerbed sump is loot the player can see across the room
-        // and never reach. One array index: the field is resolved by name once.
         const int ax = anchor_face_axis(spot.floorFace);
         const int dir = anchor_face_dir(spot.floorFace);
         const int ix = spot.cx + (ax == 0 ? dir : 0);
@@ -298,9 +213,6 @@ std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
             ++wet;
             continue;
         }
-        // ЯЩИК — ПРОП (S14.1, B1): строка props.csv supply_crate — скин, AABB,
-        // масса из данных; якорь — В ПОЛ глаголом постановки. Контейнер остаётся
-        // ортогональным компонентом (S14.1).
         const Entity e =
             place_prop_standing(reg, world, layer, spot.cx, spot.cy, spot.cz,
                                 spot.floorFace, spot.backFace, PropId::SupplyCrate);
@@ -309,14 +221,11 @@ std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
             continue;
         }
         attach_prop_interact(reg, e, InteractId::Crate);
-        // «Вид комнаты» мёртв (S12.2, rooms-object F): содержимое катится по
-        // смеси строки модуля; тематику места дадут модуль и глаголы, не вид.
         reg.emplace<Container>(
             e, roll_in_room(pick_kind(spec, giga::hash_u32(h ^ 0x5bf03635u)), floorNumber,
                             giga::hash_u32(h ^ 0xc2b2ae35u)));
         ++made;
     }
-    // Что не встало — ВСЛУХ (S11): три разных отказа, путать нельзя.
     std::printf("[crates] floor %d: %u of %u (no spot %u, wet %u, refused %u)\n",
                 floorNumber, made, want, noSpot, wet, refused);
     return made;
@@ -326,13 +235,6 @@ bool container_mark_opened(Registry& reg, Entity e, Container& c) {
     c.opened = true;
     Renderable* r = reg.try_get<Renderable>(e);
     if (r == nullptr) return false;
-    // Затемняется НА МЕСТЕ, а не уничтожается: исчезнувший ящик не говорит
-    // игроку ничего о том, где он уже был, а помнить это самому на 256
-    // комнатах неразумно.
-    //
-    // Сверка перед записью — чтобы `true` значило «кадру есть что
-    // перестраивать»: обыск пустого ящика второй раз не должен заказывать
-    // перестройку всего прохода пропов.
     if (r->color.x == kOpenColour.x && r->color.y == kOpenColour.y &&
         r->color.z == kOpenColour.z)
         return false;
@@ -352,8 +254,6 @@ std::uint16_t container_take_slot(Registry& reg, Entity box, Inventory& to,
         inventory_give(to, sl.item, sl.count, sl.condition);
     const std::uint16_t moved = static_cast<std::uint16_t>(sl.count - unplaced);
     if (moved == 0) return 0; // сумка полна — остаток в ящике
-    // Взятое покидает МЕСТО (S12.4/S12.5, живой хук supply): запас комнаты
-    // падает, следующий голодный видит меньшее «есть».
     supply_item_at(reg, t->pos, sl.item, -static_cast<int>(moved));
     sl.count = unplaced;
     if (sl.count == 0) sl = ItemSlot{};
@@ -367,7 +267,6 @@ bool container_put_one(Registry& reg, Entity box, ItemSlot& from) {
     const Transform* t = reg.try_get<const Transform>(box);
     if (c == nullptr || t == nullptr) return false;
     if (inventory_give(c->inv, from.item, 1, from.condition) != 0) return false;
-    // Положенное СТАНОВИТСЯ местом (S12.5).
     supply_item_at(reg, t->pos, from.item, +1);
     if (--from.count == 0) from = ItemSlot{};
     return true;

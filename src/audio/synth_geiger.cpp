@@ -1,4 +1,3 @@
-// Geiger counter stochastic Poisson click generator implementation.
 #include "audio/synth_geiger.h"
 #include <algorithm>
 #include <cmath>

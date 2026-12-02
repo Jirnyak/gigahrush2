@@ -1,4 +1,3 @@
-// Samosbor C-40 civil defense siren procedural DSP generator implementation.
 #include "audio/synth_siren.h"
 #include <algorithm>
 #include <cmath>

@@ -1,5 +1,3 @@
-// Pure inline DSP math functions and stateless primitives.
-// Zero dynamic heap allocation, header-only, no exceptions, no RTTI.
 #pragma once
 
 #include <algorithm>
@@ -13,9 +11,6 @@ inline constexpr float kPi = 3.14159265358979323846f;
 inline constexpr float kTwoPi = 6.28318530717958647692f;
 inline constexpr float kHalfPi = 1.57079632679489661923f;
 
-// ---------------------------------------------------------------------------
-// Stateless PRNG: splitmix32
-// ---------------------------------------------------------------------------
 inline uint32_t splitmix32(uint32_t& state) {
     uint32_t z = (state += 0x9e3779b9u);
     z = (z ^ (z >> 16)) * 0x85ebca6bu;
@@ -31,9 +26,6 @@ inline float splitmix32_fsym(uint32_t& state) {
     return splitmix32_f01(state) * 2.0f - 1.0f;
 }
 
-// ---------------------------------------------------------------------------
-// Soft Saturation & Master Limiting
-// ---------------------------------------------------------------------------
 inline float fast_tanh(float x) {
     if (x < -3.0f) return -1.0f;
     if (x > 3.0f) return 1.0f;
@@ -49,9 +41,6 @@ inline float master_limiter(float x) {
     return std::tanh(x);
 }
 
-// ---------------------------------------------------------------------------
-// Sine & Oscillator Utilities
-// ---------------------------------------------------------------------------
 inline float wrap_phase(float phase) {
     while (phase >= kTwoPi) phase -= kTwoPi;
     while (phase < 0.0f) phase += kTwoPi;
@@ -62,11 +51,6 @@ inline float fast_sin(float phase) {
     return std::sin(phase);
 }
 
-// ---------------------------------------------------------------------------
-// 1-Pole IIR Lowpass Filter
-// alpha = 1 - exp(-2*pi*fc/fs)
-// y[n] = y[n-1] + alpha * (x[n] - y[n-1])
-// ---------------------------------------------------------------------------
 struct OnePoleLp {
     float z1 = 0.0f;
     float alpha = 1.0f;
@@ -86,9 +70,6 @@ struct OnePoleLp {
     }
 };
 
-// ---------------------------------------------------------------------------
-// 2nd-Order State Variable Filter (SVF - Andy Simper / Chamberlin topology)
-// ---------------------------------------------------------------------------
 struct StateVariableFilter {
     float ic1eq = 0.0f;
     float ic2eq = 0.0f;

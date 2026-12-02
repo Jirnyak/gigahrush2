@@ -1,33 +1,3 @@
-// Global item table — one POD row per item kind, shared by every floor.
-//
-// Like the mob table ([monsters.md]) this is engine-wide data: a floor never forks
-// the catalog, it only shifts which rows are likely to appear ([items.md]). Adding
-// an item is one row in `data/items.csv` plus `python tools/gen_item_table.py`.
-//
-// The item count is the CSV's (kItemCount is generated into item_count.h and is
-// the truth — never a hand pin, CANON S34 З1). The port originally landed 446 — what `Object.keys(ITEMS)` of the
-// TypeScript reference actually yields once spreads and computed keys resolve
-// (not the ~434 its own docs claim) — four rows have since been purged, and one
-// added: the RUBLE, the money-as-item the barter economy stands on ([barter]).
-//
-// This table is deliberately LEAN. The reference's `ItemDef` carries ~40 fields;
-// only the ones with a live consumer are ported, because a column nothing reads is
-// a column that silently rots. Explicitly deferred, with their reason:
-//
-//   station + tier              consumed by the live craft system via its own
-//                               generator (craft_table.cpp) — see craft.h
-//   ammo_id / use_grant_id      needs interned string ids; nothing fires yet
-//   durability (17 items)       no wear system
-//   science/contraband/deceptive (2/5/2 items)  no faction or trade system
-//   tags (465 distinct strings) no consumer; the two-tier flattening plan is in
-//                               the research spec when one appears
-//   en names, descriptions      no localization or inspect UI
-//
-// Also worth knowing, from the port: **there is no weight field in the reference at
-// all.** No mass, no encumbrance, no carry capacity. Inventory is purely slots (64)
-// and stacks. Its `gameplay.md` names weight in one sentence and its `balance.md`
-// explicitly rejects it — "scarcity держится доступностью, а не весом". Do not add
-// one on the assumption it was lost in translation.
 #pragma once
 
 #include "game/item_count.h"
@@ -38,8 +8,8 @@
 #include <cstring>
 #include <type_traits>
 
-#include "game/inventory.h"  // Inventory/ItemSlot — carried-weight reader below
-#include "game/verb_table.h" // kVerbCount — вектор глаголов предмета (S12.3)
+#include "game/inventory.h"
+#include "game/verb_table.h"
 
 namespace giga::game {
 
@@ -48,20 +18,8 @@ namespace giga::game {
 using ItemId = std::uint16_t;
 inline constexpr ItemId kInvalidItem = 0;
 
-// kItemCount — GENERATED (item_count.h): число строк data/items.csv, рукописного
-// пина нет (CANON S34, З1).
-
-// The money row ([barter]): value=1, stackMax 65535, an ordinary MISC item in an
-// ordinary slot. Named because loot/vendor code rolls cash by id, and a runtime
-// string lookup over a table with no string ids is not a thing. Generated with
-// the table — the generator refuses a CSV without the row, so this can never
-// silently go stale against an insertion above it.
 extern const ItemId kItemRuble;
 
-// The dice — the conversation table's first game row gates on this item being
-// at the table ([conversation.md] conv_party_holds). Same generator law as the
-// ruble: named because a runtime string lookup does not exist, refused by the
-// generator if the row disappears.
 extern const ItemId kItemDiceBone;
 
 enum class ItemCategory : std::uint8_t {
@@ -89,47 +47,17 @@ enum class UseEffect : std::uint8_t {
     Count
 };
 
-// Armour channels an item can resist. Must equal DamageChannel::Count in
-// combat.h; asserted in item_table.cpp, which includes both. Declared here rather
-// than including combat.h so this header stays free of the pool/event-bus weight.
 inline constexpr std::size_t kItemResistChannels = 6;
 
 // POD, trivially copyable, 28 bytes, no interior padding. The whole table is
 // cache-resident, like the mob table.
 struct ItemDef {
     std::int32_t value;         //  0  roubles, 0 .. 500,000
-    // GRAMS — the SAME unit as [prop_table.h] massG and [mob_table.h] massG, so
-    // there is exactly one thing "mass" means in this tree. Resolved from
-    // data/item_mass.csv by rule (id > tag > prefix > category) rather than from a
-    // 442-value column, because a rule is reviewable and 442 magic numbers are not;
-    // the generator prints every resolved weight and REFUSES an item no rule
-    // matches, which is what makes "everything has a weight" a build gate instead
-    // of an intention.
-    //
-    // ZERO IS LEGAL HERE and means "not a physical object" — a psi technique is a
-    // thing you know, not a thing in your pack. That is the opposite of the prop
-    // and mob tables, where 0 is refused because it is indistinguishable from an
-    // unfilled column; here no row can be unfilled, because an unmatched item does
-    // not build.
     std::uint32_t massG;        //  4
     std::uint16_t spawnWeight;  //  8  milli-weight, 0..50,000; 0 = never random
-    // roomMask УМЕР (rooms-object F, S12.2: вида комнаты нет) — «где предмет
-    // водится» решают модуль и глаголы, не общая таксономия.
     std::int16_t useA;          // 10  primary use magnitude, signed (-6 .. 60)
-    // 1..65535. Was u8 at offset 16 with a pad byte at 23; widened for the
-    // RUBLE row (money stacks to the honest u16 ceiling, [inventory.h]) and
-    // moved up beside the other u16s, which is what keeps the row at 28 B
-    // with no interior padding — the width change costs zero bytes.
     std::uint16_t stackMax;     // 12..13
-    // USES until ruined, straight from the `durability` column of
-    // data/items.csv. 0 = does not wear (the 400+ unfilled rows), and that is
-    // a CONTENT statement, not a default to paper over in code: an item starts
-    // wearing the day its row gets a number.
     std::uint16_t durability;   // 14..15
-    // СВЕТ ИЗ РУК (CANON S32 П4а, [game/light_table.h]): индекс строки
-    // data/lights.csv (kNoLightId = 0xFFFF = не светит). Четвёрка inline-полей
-    // ушла в таблицу света. Placed with the u16 block so `resist[6]` needs
-    // zero interior padding.
     std::uint16_t light;        // 16..17 LightId (0xFFFF = нет)
     std::uint8_t category;      // 18  ItemCategory
     std::uint8_t equipSlot;     // 19  EquipSlot
@@ -149,16 +77,9 @@ extern const std::array<ItemDef, kItemCount> kItemTable;
 extern const std::array<const char*, kItemCount> kItemNames;
 extern const std::array<const char*, kItemCount> kItemIdStrs;
 
-// Глаголы, которые предмет УТОЛЯЕТ (CANON S12.3: ресурс, тратится) —
-// слагаемое ЗАПАС предложения комнаты (S12.5). ВЫВЕДЕНЫ генератором из
-// существующих колонок (S11): нажива = value_rub (кап i16), есть/пить/
-// лечиться/спать = use_a по use_effect. Параллельная таблица, не поле POD.
 extern const std::array<std::array<std::int16_t, kVerbCount>, kItemCount>
     kItemVerbs;
 
-// ДЛИНА ДЕЯНИЯ ПРЕДМЕТОМ, мс — колонка `use_ms` items.csv (решение владельца
-// 2026-11-14: «у каждого предмета своя длина»). 0 = длина строки действия
-// (actions.csv). Читатель — дверь утоления (`serve_start`).
 extern const std::array<std::uint32_t, kItemCount> kItemUseMs;
 
 // Item ids are 1-based; these are the only sanctioned way to index the table.
@@ -196,28 +117,9 @@ inline bool item_is_document(ItemId id) {
     return kItemIsDocument[static_cast<std::size_t>(id) - 1] != 0;
 }
 
-// THE transfer primitive (problems.md §39): every path that puts items INTO an
-// 8x8 grid — pickup, container take, quest reward — so the stack law lives
-// once. Tops up same-item SAME-CONDITION stacks first (different wear is a
-// different stack), then fills fresh slots writing `condition` explicitly (a
-// freed slot keeps a stale wear byte). Returns the UNPLACED remainder and
-// never deletes anything — the caller owns what a remainder means.
-// Defined in inventory_give.cpp, the hand-written sibling of the generated
-// table, same split as ranged_pick.cpp.
 std::uint16_t inventory_give(Inventory& inv, ItemId id, std::uint16_t count,
                              std::uint8_t condition = 255);
 
-// --- CARRIED WEIGHT ----------------------------------------------------------
-// The reader `massG` exists for, and it lands in the SAME change as the column on
-// purpose: a data column with no consumer is [problems.md] §35's whole class, and
-// this table was on course to become the biggest example of it in the tree.
-//
-// The BUDGET this is weighed against lives in [rpg.h] (`carry_capacity_g`), not
-// here, because it is a property of the character and not of the catalog: 64 kg
-// plus 4 kg per point of Strength. This file only answers "how much is in the bag".
-//
-// Total grams held in one 8x8 grid. O(kInvSlots), no allocation, and it is the
-// stack COUNT that multiplies — sixty 9 mm rounds weigh sixty times one round.
 inline std::uint32_t inventory_mass_g(const Inventory& inv) {
     std::uint32_t g = 0;
     for (int i = 0; i < kInvSlots; ++i) {
@@ -227,15 +129,6 @@ inline std::uint32_t inventory_mass_g(const Inventory& inv) {
     }
     return g;
 }
-
-// ---------------------------------------------------------------------------
-// Depth gating — the greed loop, as data
-// ---------------------------------------------------------------------------
-// Value is gated by depth, and NOT with a hard cut: the reference maps |floor| to
-// an economy band, each band to a value cap, and then decays an item's spawn
-// weight exponentially once its value exceeds that cap. So a deep floor *can*
-// cough up something absurd, just rarely — which is the entire greed loop. A hard
-// cut would replace "worth the risk" with "not on this floor".
 
 inline constexpr std::size_t kEconomyBands = 5;   // E0..E4
 inline constexpr std::int32_t kLootValueCap[kEconomyBands] = {

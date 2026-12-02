@@ -6,13 +6,13 @@
 
 #include "imgui.h"
 
-#include "core/rng.h"           // hash_u32 — детерминированные акценты глифа
-#include "game/item_table.h"    // item_def/name/desc — карточка и глиф
-#include "game/equip.h"         // Equipped — скобки решения руки в сетке
-#include "game/ranged_table.h"  // ranged_for_item — строка урона в карточке
-#include "game/serve.h"         // serve_item_verb — кнопка «Использовать» = вход в дверь утоления
-#include "game/weapon_table.h"  // melee_for_item, item_durability — урон и износ
-#include "world/types.h"        // kCellSize — reach в метрах для карточки
+#include "core/rng.h"
+#include "game/item_table.h"
+#include "game/equip.h"
+#include "game/ranged_table.h"
+#include "game/serve.h"
+#include "game/weapon_table.h"
+#include "world/types.h"
 
 namespace giga {
 
@@ -41,11 +41,6 @@ constexpr ImU32 kScanline = IM_COL32(0, 0, 0, 38);
 constexpr ImU32 kDangerU32 = IM_COL32(230, 79, 92, 255);
 constexpr ImU32 kAmberU32 = IM_COL32(242, 199, 64, 255);
 
-// --- Процедурный глиф предмета ----------------------------------------------
-// Референс — item_sprites GigaHrush 1: иконка ВЫВОДИТСЯ из данных, не лежит в
-// ассетах. Здесь тот же принцип на ImDrawList: силуэт по категории, два
-// hash-акцента по id, и этого достаточно, чтобы 442 предмета различались
-// глазом. Детерминировано: один id — один глиф навсегда.
 void draw_item_glyph(ImDrawList* dl, ImVec2 a, ImVec2 b, ItemId id,
                      std::uint8_t category, ImU32 col) {
     const float w = b.x - a.x, h = b.y - a.y;
@@ -122,8 +117,6 @@ void card_combat_line(ItemId id, char* out, std::size_t cap) {
     for (std::size_t c = 0; c < game::kItemResistChannels; ++c)
         rsum += d.resist[c];
     if (rsum > 0) {
-        // Все каналы таблицы (kItemResistChannels): литерал пяти ячеек прятал
-        // шестой канал «химия» (CANON S16) — у ликвидатора 75%, игрок не видел.
         int n = std::snprintf(out, cap, "резисты");
         for (std::size_t c = 0; c < game::kItemResistChannels && n > 0 &&
                                 static_cast<std::size_t>(n) < cap;
@@ -139,10 +132,6 @@ void card_combat_line(ItemId id, char* out, std::size_t cap) {
 
 namespace {
 
-// Одна сетка клеток: рисует span слотов, двигает свой курсор мышью, вешает
-// глиф/стек/износ; скобки решения — только там, где дали Equipped (своя
-// сторона). Обе стороны экрана — ЭТОТ код: чужая витрина не «другой виджет»,
-// а те же клетки с другим span'ом ([inventory.md] закон зеркала).
 void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
                 int count, int* sel, bool focused, bool* clickedFocus,
                 const game::Equipped* eq, const char* idPrefix,
@@ -176,8 +165,6 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
             *sel = i;
             *clickedFocus = true;
         }
-        // ЗЕРКАЛО РУК (two-hands.md, «да» владельца на зеркальность):
-        // ПКМ-клик по клетке = решение ПКМ-руки (кладёт/снимает), E — ЛКМ.
         if (rmbCell && ImGui::IsItemClicked(ImGuiMouseButton_Right)) {
             *sel = i;
             *clickedFocus = true;
@@ -196,9 +183,6 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
             const float ty = b.y - sz.y - 3.0f;
             dl->AddText(ImVec2(tx, ty), kPhosphorU32, cnt);
         }
-        // Полоска износа — только когда предмету есть что терять: у вечных
-        // строк (durability 0) её нет вовсе, минт не рисуем тоже — полоска
-        // это ТРЕВОГА, а не украшение.
         if (game::item_durability(s.item) > 0 && s.condition < 255) {
             const float fx = static_cast<float>(s.condition) / 255.0f;
             const ImU32 wc = s.condition < 64 ? kDangerU32 : kPhosphorDimU32;
@@ -297,7 +281,6 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     }
     ImGui::Separator();
 
-    // --- Сетки: чужая витрина слева, своя справа; клетка k — слот k ----------
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 top = ImGui::GetCursorScreenPos();
     bool clickOther = false, clickOwn = false;
@@ -333,10 +316,6 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         }
     }
 
-    // Перенос — клавишами, симметрично: Enter несёт выбранное С АКТИВНОЙ
-    // стороны на другую, T — забрать всё (хоткей форка). Заявки, не мутации.
-    // Deal-режим ([conversation.md]): Enter — МЕТКА в оффер вместо переноса,
-    // T — просьба подписать; сами метки держит и толкует app.
     if (twoSided) {
         if (ImGui::IsKeyPressed(ImGuiKey_Enter, false)) {
             if (policy.deal)
@@ -359,9 +338,6 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                    0, EquipSlot::None};
     }
 
-    // --- Карточка выбранного АКТИВНОЙ стороны: всё из таблиц ----------------
-    // Прижата к ВЕРХУ, рядом с сеткой — курсор ImGui после сетки стоит внизу,
-    // и без явной постановки карточка липла к полу окна.
     const float cardInnerW = cardW - pad;
     ImGui::SetCursorScreenPos(ImVec2(g0.x + gridW + pad, top.y));
     ImGui::BeginGroup();
@@ -424,9 +400,6 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         ImGui::PopStyleVar(2);
         ImGui::Spacing();
 
-        // Действия — ЗАЯВКИ ([inventory.md]): кнопка и её горячая клавиша
-        // пишут одинаковый req, применяет app на сим-клоке. У чужой стороны
-        // действие одно — взять; свои действия живут только на своей сетке.
         const float rowLeftX = ImGui::GetCursorScreenPos().x;
         const float rowRightX = rowLeftX + cardInnerW;
         bool rowHasBtn = false;
@@ -463,9 +436,6 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
             const bool wearable = es != EquipSlot::None;
             if (policy.allowEquip && wearable) {
                 if (game::hand_accepts(es)) {
-                    // ДВЕ РУКИ (two-hands.md): E — решение ЛКМ-руки; Q ИЛИ
-                    // ПКМ-клик по клетке — решение ПКМ-руки (симметрия E/Q —
-                    // владелец 2026-08-31).
                     const bool inL = eq && eq->handL == st.sel;
                     const bool inR = eq && eq->handR == st.sel;
                     if (inL) {

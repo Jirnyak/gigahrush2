@@ -1,12 +1,6 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-#include "volumetric_fog.glsl" // только distance_fog(); SSBO-биндинги за ifdef
-// cloth.vert — pulls sheet points straight from the SoA pool (no vertex
-// buffer). INSTANCED since the pool relayout (2026-08-31): one instance per
-// sheet (gl_InstanceIndex), 7x3 quads x 6 = 126 vertices over an 8x4 grid.
-// Push = CubePush + VerletDrawPush, see wire.vert.
-//
-// TORUS LAW: the ANCHOR wraps (point 0 of the sheet), never the vertices.
+#include "volumetric_fog.glsl"
 
 struct Pt {
     vec4 cur;

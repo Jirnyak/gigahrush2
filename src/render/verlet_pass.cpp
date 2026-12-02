@@ -9,7 +9,7 @@
 
 #include "render/render_io.h"
 #include "render/vk_device.h"
-#include "world/types.h" // kWorldExtent — the sim's wrap period
+#include "world/types.h"
 
 namespace giga::gpu {
 
@@ -47,10 +47,6 @@ std::string join(const char* dir, const char* file) {
     return s;
 }
 
-// One push block, one meaning per field. Mirrors verlet_sim.comp. Bank
-// membership of a point/element is arithmetic off the bank bases — the SoA
-// pool has no indirection table by design (plan §2.1). The particle bank
-// base is a compile-time lockstep constant on both sides, not a push lane.
 struct VerletPush {
     vec4 dims; // x point count (this dispatch), y point base (offset),
                //   z cloth point base, w phase
@@ -60,18 +56,6 @@ struct VerletPush {
 static_assert(sizeof(VerletPush) == 48,
               "sim push must stay under the 128-byte guaranteed range");
 
-// ДЕМПФЕР ИЗ ФИЗИКИ СРЕДЫ (инкр. 4, решение владельца: «честная константа,
-// картинка пересматривается» + его идея — среда из materials.csv). Литерал
-// 0.985/шаг МЁРТВ; вязкое трение точки о среду линеаризуется при
-// характерной скорости качания v₀: γ_среды = ½·C_d·A·v₀·ρ/m [1/с], где
-// C_d — коэффициент сопротивления формы, A — обдуваемая площадь точки,
-// m — её масса, ρ — плотность СРЕДЫ в клетке точки (таблица материалов;
-// конец провода в воде глохнет, середина в воздухе качается). CPU выводит
-// на элемент множитель dragK = ½·C_d·A·v₀/m (els.w — парковка massKg
-// наконец потреблена), GPU умножает на ρ клетки. Плюс внутреннее трение
-// подвеса kStructuralDamp (в шейдере): вязкоупругость оболочки/ткани,
-// логарифмический декремент δ ≈ 0.3 на период T ≈ 2 с → δ/T ≈ 0.15 1/с —
-// без него честный воздух (γ ≈ 0.05 у кабеля) качал бы провода минутами.
 constexpr float kCdCylinder = 1.2f;  // цилиндр поперёк потока (справочный)
 constexpr float kCdPlate = 1.2f;     // пластина ткани — тот же порядок
 constexpr float kSwingV0 = 0.5f;     // м/с — масштаб скорости качания точек
@@ -80,15 +64,6 @@ constexpr float kWireDiameterM = 0.044f; // = 2·kHalfWidth (wire.vert);
                                          // диаметр из бейка — будущий шов
 constexpr float kClothKgPerM2 = 0.4f;    // брезент ~400 г/м² (справочный)
 
-// --- GIGA_VERLET_PIN=N: reproducible state snapshot after N recorded sims ---
-// Counted in SIMS SINCE THE LAST upload, never frames or ticks: the --shot
-// harness presents a run-dependent number of frames before travel fires, so
-// only "sims since this floor's upload" is comparable across runs. Under the
-// flag the push bodies are dropped too — the crowd walks nondeterministically
-// and would poison the hash. Zero cost when the env var is absent.
-// PERMANENT tool, do not remove. The hash walks cur.xyz per element in point
-// order — IDENTICAL byte order before and after the SoA relayout, so pins
-// stay comparable across the merge.
 int verlet_pin_sims() {
     static const int n = [] {
         const char* e = std::getenv("GIGA_VERLET_PIN");
@@ -170,7 +145,7 @@ bool VerletPass::init(VulkanDevice* dev, VkRenderPass renderPass,
     b[4].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     b[4].descriptorCount = 1;
     b[4].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT | VK_SHADER_STAGE_VERTEX_BIT;
-    b[5].binding = 5; // VoxelMirror cell types — СРЕДА точки (S16.4)
+    b[5].binding = 5;
     b[5].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     b[5].descriptorCount = 1;
     b[5].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
@@ -226,7 +201,6 @@ bool VerletPass::create_pipelines(VkRenderPass renderPass,
                                   const char* shaderDir) {
     VkDevice d = dev_->device;
 
-    // --- compute: ONE pipeline for both phases (points / constraints) ------
     {
         VkPushConstantRange pr{VK_SHADER_STAGE_COMPUTE_BIT, 0,
                                sizeof(VerletPush)};
@@ -260,27 +234,15 @@ bool VerletPass::create_pipelines(VkRenderPass renderPass,
         if (!ok) return false;
     }
 
-    // Headless compute-only mode (verlet_test): no render pass — the sim is
-    // fully functional, the draws are simply never created. Same seam as
-    // GpuMediumPass, which never needed a render pass at all.
     if (renderPass == VK_NULL_HANDLE) return true;
 
-    // --- graphics: two pipelines over one layout, one state recipe ---------
-    // The section primitives differ (camera-facing ribbon vs two-sided quad)
-    // but every fixed-function state is IDENTICAL — the old passes proved it
-    // by diff, so the recipe is written once and fed two shader pairs.
     {
-        // Two ranges: CubePush (family-shared, vertex+fragment) plus the
-        // 16-byte VerletDrawPush the instanced verts need to address the pool
-        // (vertex-only, right after CubePush; together exactly 128 B).
         VkPushConstantRange pr[2] = {
             {VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0,
              sizeof(CubePush)},
             {VK_SHADER_STAGE_VERTEX_BIT, sizeof(CubePush),
              sizeof(VerletDrawPush)},
         };
-        // Set 1 — световая сетка (S5-долг закрыт 2026-08-21): dressing_light
-        // в wire/cloth.frag читает те же лампы и кластеры, что стены.
         VkDescriptorSetLayout sls[2] = {setLayout_, lightGridSetLayout_};
         VkPipelineLayoutCreateInfo pl{};
         pl.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
@@ -415,9 +377,6 @@ bool VerletPass::create_pipelines(VkRenderPass renderPass,
 
 void VerletPass::repack() {
     if (!points_.mapped || !elems_.mapped) return;
-    // Root-cap honesty (S11): the tail that does not fit is dropped OUT LOUD,
-    // wires first (they were staged first). With the root at 2^20 points a
-    // padic floor (~750 chains + ~150 sheets ≈ 11k points) uses ~1 %.
     std::uint32_t nw = static_cast<std::uint32_t>(wireStage_.size());
     std::uint32_t nc = static_cast<std::uint32_t>(clothStage_.size());
     const std::uint32_t wirePts = nw * kWireChainPoints;
@@ -463,9 +422,6 @@ void VerletPass::repack() {
     const std::uint32_t cb = cloth_point_base();
     for (std::uint32_t i = 0; i < nc; ++i) {
         const GpuClothSheet& s = clothStage_[i];
-        // dragK ткани: точка листа — пластина A = restX·restY массой σ·A;
-        // площадь сокращается: k = ½·C_d·v₀/σ. В воздухе (ρ 1.204) это
-        // γ ≈ 0.9 1/с — прежний литерал ткань почти не заметит.
         const float dragK = 0.5f * kCdPlate * kSwingV0 / kClothKgPerM2;
         els[nw + i].v = vec4{s.meta.x, s.meta.z, s.meta.y, dragK};
         for (int k = 0; k < kClothGridPoints; ++k) {
@@ -552,8 +508,6 @@ void VerletPass::upload_bodies(const vec4* bodies, std::uint32_t count) {
         return;
     }
     if (count > kMaxPushBodies) {
-        // S11: обрезание вслух (аудит 2026-08-25) — 513-е тело молча
-        // переставало толкать провода.
         static bool warned = false;
         if (!warned) {
             warned = true;
@@ -610,9 +564,6 @@ void VerletPass::maybe_pin_dump(BankPin& s, const char* tag,
     if (s.simsSinceUpload < static_cast<std::uint32_t>(verlet_pin_sims()))
         return;
     s.pinDumped = true;
-    // Every counted sim was recorded AND submitted by a previous frame (one
-    // sim per presented frame), so after an idle the mapped buffer holds
-    // exactly the post-sim-N state.
     vkDeviceWaitIdle(dev_->device);
     const auto* pts = static_cast<const VerletPoint*>(points_.mapped);
     std::uint64_t h = 1469598103934665603ull; // FNV-1a offset basis
@@ -633,8 +584,6 @@ void VerletPass::maybe_pin_dump(BankPin& s, const char* tag,
                  count * pointsPer, static_cast<unsigned long long>(h), f0.x,
                  f0.y, f0.z, f1.x, f1.y, f1.z, l1.x, l1.y, l1.z, l0.x, l0.y,
                  l0.z);
-    // Full positions for the tolerance-level comparison (plan §6.2): raw xyz
-    // floats, exactly the hashed bytes.
     if (const char* pfx = std::getenv("GIGA_VERLET_PIN_DUMP")) {
         char path[512];
         std::snprintf(path, sizeof path, "%s_%s_e%u.bin", pfx, tag,
@@ -660,11 +609,6 @@ void VerletPass::record_sim(VkCommandBuffer cmd, float dt, vec3 gravity) {
     const bool doParticles = !noParticleSim;
     if (!doAntourage && !doParticles) return;
 
-    // Under GIGA_VERLET_PIN the step is the 60 Hz reference, not the caller's
-    // frame dt: the pin hashes state after N sims, and the live dt is
-    // min(frameDt, 2/60) — wall-clock, run-dependent — it would poison the
-    // hash exactly like the push bodies (dropped above for the same reason).
-    // GIGA_PARTICLE_PIN forces the same reference dt (same law, own counter).
     if (verlet_pin_sims() > 0 || particle_pin_sims() > 0) dt = 1.0f / 60.0f;
 
     maybe_pin_dump(wirePin_, "wire", 0, 0, wireCount_, kWireChainPoints);
@@ -701,10 +645,6 @@ void VerletPass::record_sim(VkCommandBuffer cmd, float dt, vec3 gravity) {
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, simLayout_, 0,
                             1, &set_, 0, nullptr);
 
-    // Phase 0 — POINTS, two disjoint spans of the one pool, no barrier
-    // between them: antourage [0..antouragePoints), particles at the fixed
-    // bank base (full region always — measured free at zero alive,
-    // перф-замер 2026-08-30 «частицы при нуле живых = 0.00 мс GPU»).
     if (doAntourage && antouragePoints > 0) {
         vkCmdPushConstants(cmd, simLayout_, VK_SHADER_STAGE_COMPUTE_BIT, 0,
                            sizeof(VerletPush), &p);
@@ -735,10 +675,6 @@ void VerletPass::record_sim(VkCommandBuffer cmd, float dt, vec3 gravity) {
                          VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mid, 0,
                          nullptr, 0, nullptr);
 
-    // Phase 1 — ELEMENTS: serial relaxation per element, thread per element.
-    // Particles have no elements — «ноль связей» is absence from this
-    // dispatch, not an early-out (plan §2.3). В фазе 1 dims.y = БАЗА
-    // ЭЛЕМЕНТОВ спана (в фазе 0 та же лейна — база точек).
     if (doAntourage && elemCount > 0) {
         p.dims.w = 1.0f;
         p.dims.y = 0.0f;
@@ -788,8 +724,6 @@ void VerletPass::spawn_particles(const GpuParticle* items,
                            s.posLife.z - s.velTotal.z * dtRef, s.posLife.w};
         VerletParticleAux& a = aux[slot];
         a.colorSize = s.colorSize;
-        // γ = −ln(drag)·60: the CSV stays «drag per 60 Hz step», the sim
-        // becomes dt-honest exp(−γ·dt) — plan §3's bonus, applied here once.
         const float drag = s.phys.y > 0.0f ? s.phys.y : 1.0f;
         a.phys = vec4{s.phys.x, -std::log(drag) * 60.0f, s.phys.z, s.phys.w};
         a.meta = vec4{s.velTotal.w, 0.0f, 0.0f, 0.0f};
@@ -834,9 +768,6 @@ void VerletPass::spawn_shards(const GpuParticle* items, std::uint32_t count,
             pts[base + e2].prev = vec4{cp.x - v.x * dtRef, cp.y - v.y * dtRef,
                                        cp.z - v.z * dtRef, s.posLife.w};
         }
-        // Элемент черепка: {длина, цвет паком, lifeTotal, γ_air}. Семантика
-        // .w у ШАРДОВ — готовая γ строки CSV (как у частиц), не dragK
-        // антуража: черепок — данные частицы, не бейка.
         const std::uint32_t rgb =
             (static_cast<std::uint32_t>(s.colorSize.x * 255.0f) & 0xFFu) |
             ((static_cast<std::uint32_t>(s.colorSize.y * 255.0f) & 0xFFu)

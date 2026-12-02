@@ -1,4 +1,3 @@
-// Procedural UI sound synthesizer (Soviet DVK solenoid key clicks, tritone rejection chirp, canvas rustle).
 #pragma once
 
 #include <cstdint>

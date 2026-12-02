@@ -9,9 +9,6 @@
 
 namespace giga {
 
-// Открыть ПЕРВЫЙ подключённый геймпад. Первый, а не «все»: аватар один, и
-// второй контроллер, молча правящий тем же телом, — это не кооп, а баг.
-// Кооп придёт сессиями ([netcode.md]), у каждой своё устройство.
 static SDL_Gamepad* open_first_gamepad() {
     int count = 0;
     SDL_JoystickID* ids = SDL_GetGamepads(&count);
@@ -61,9 +58,6 @@ InputState& InputState::operator=(InputState&& o) noexcept {
 
 void InputState::handle_event(const SDL_Event& e) {
     switch (e.type) {
-    // Горячее подключение. SDL присылает ADDED и на уже воткнутые устройства
-    // сразу после SDL_Init, так что конструктор и эта ветка дублируют друг
-    // друга сознательно: порядок инициализации приложения на них не влияет.
     case SDL_EVENT_GAMEPAD_ADDED:
         if (!gamepad_) gamepad_ = SDL_OpenGamepad(e.gdevice.which);
         break;
@@ -74,10 +68,6 @@ void InputState::handle_event(const SDL_Event& e) {
             gamepadAxes_ = game::GamepadAxes{}; // выдернутый шнур не держит ось
         }
         break;
-    // Прыжок — ЭДЖ, ровно как у клавиатуры: кнопка A складывается по ИЛИ с
-    // клавишей. Полёт кнопкой НЕ переключается: у клавиатуры его тоже нет
-    // (чистка 2026-08-28 сняла дев-строки с клавиш), и заводить на геймпаде
-    // то, чего нет на клавиатуре, значит молча отменить то решение.
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         if (mouselook_ && e.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH)
             jumpEdge_ = true;
@@ -89,9 +79,6 @@ void InputState::handle_event(const SDL_Event& e) {
         }
         break;
     case SDL_EVENT_KEY_DOWN:
-        // Jump is the only key EDGE the bridge still reads itself; every other
-        // pressed action goes key -> KeybindTable row -> console command, and
-        // fly arrives via queue_fly_toggle() on that path.
         if (mouselook_ && !e.key.repeat) {
             if (static_cast<std::uint16_t>(e.key.scancode) == binds_.jump)
                 jumpEdge_ = true;
@@ -106,9 +93,6 @@ game::GamepadAxes InputState::poll_gamepad() const {
     game::GamepadAxes ax{};
     if (!gamepad_) return ax;
 
-    // Нормировка Sint16 -> [-1, 1]. Отрицательный предел у оси на единицу
-    // шире положительного, поэтому делители РАЗНЫЕ: иначе отклонение до упора
-    // влево даёт |v| > 1 и стик врёт ровно на краю, где это заметнее всего.
     auto norm = [](Sint16 raw) {
         return static_cast<float>(raw) / (raw < 0 ? 32768.0f : 32767.0f);
     };
@@ -134,17 +118,6 @@ game::PlayerCommand InputState::build_command(Registry& reg, Entity avatar,
                                               float dt) const {
     game::PlayerCommand cmd{};
 
-    // Fly toggle is an edge; the button bit carries it and the server flips the
-    // state. But the movement up-axis below depends on the fly state AS OF THIS
-    // FRAME (the old code toggled fly first, then read it) — so predict the
-    // post-toggle state here for wishDir, exactly reproducing that ordering.
-    //
-    // БЕЗ гейта на mouselook_ — сознательно. Эдж ставит ровно один путь:
-    // консольный запрос `fly` (клавиши по умолчанию у полёта нет). Пока стоял
-    // `&& mouselook_`, команда была недостижима по построению: консоль
-    // открыта -> mouselook снят -> единственное место, где команду можно
-    // НАБРАТЬ, гарантировало, что её эдж будет молча стёрт в apply(). Явный
-    // запрос пользователя — не «утечка ввода», которую гейт ловит для осей.
     bool willFly = false;
     if (const auto* ctl = reg.try_get<Controller>(avatar)) willFly = ctl->fly;
     if (toggleFlyEdge_) {
@@ -152,27 +125,13 @@ game::PlayerCommand InputState::build_command(Registry& reg, Entity avatar,
         willFly = !willFly;
     }
 
-    // Absolute look angles: seed from the avatar's current camera, fold in this
-    // frame's mouse delta (only when mouselook is on — otherwise the view is
-    // frozen and we send it back unchanged). Screen-down = look down, so both
-    // subtract, matching the old bridge. Pitch clamping is the SERVER's job.
     if (const auto* cam = reg.try_get<CameraTag>(avatar)) {
         cmd.yaw = cam->yaw;
         cmd.pitch = cam->pitch;
     }
-    // Геймпад складывается с мышью и клавиатурой, а не подменяет их: держать
-    // оба устройства живыми одновременно — единственный способ не заводить
-    // «режим геймпада» и не спрашивать игрока, чем он сейчас играет.
-    // Считает намерение headless-слой ([game/gamepad.h]) — там же и гейт.
     const game::GamepadIntent pad =
         game::gamepad_fold(gamepadAxes_, willFly, lookSpeed_, dt);
 
-    // Movement intent, camera-local. Scancodes are layout-independent and come
-    // from the keybinding table's axis rows ([keybind.h]), not from constants.
-    // When mouselook is disabled (e.g. modals, dialogue, trading, looting, crafting,
-    // or menus are open), movement intent is strictly zeroed to prevent input bleeding.
-    // Гейт один на все устройства: стик и триггер утекают сквозь открытое окно
-    // ровно так же, как утекала бы клавиша.
     if (mouselook_ && !pinned_) {
         cmd.yaw -= mouseDx_ * sensitivity_ + pad.yawDelta;
         cmd.pitch -= mouseDy_ * sensitivity_ + pad.pitchDelta;
@@ -187,16 +146,10 @@ game::PlayerCommand InputState::build_command(Registry& reg, Entity avatar,
             if (ks[binds_.up] || ks[binds_.jump]) up += 1.0f;
             if (ks[binds_.down] || ks[binds_.downAlt]) up -= 1.0f;
         }
-        // Кламп нужен ровно из-за сложения устройств: W вместе со стиком
-        // вперёд иначе дают 2.0 и удваивают скорость. Контракт wishDir —
-        // каждая ось в [-1, 1] ([player_command.h]).
         cmd.wishDir = vec3{std::clamp(fwd, -1.0f, 1.0f),
                            std::clamp(right, -1.0f, 1.0f),
                            std::clamp(up, -1.0f, 1.0f)};
 
-        // Jump edge (walk mode only; fly uses wishDir.z). The server re-checks the
-        // fly guard, so sending the bit unconditionally is safe and keeps the client
-        // dumb — it proposes, the server disposes.
         if (jumpEdge_) cmd.buttons |= game::bit(game::Button::Jump);
         // Бег — держимый замысел, не фронт: бит стоит, пока клавиша нажата.
         if (ks[binds_.run]) cmd.buttons |= game::bit(game::Button::Run);
@@ -210,9 +163,6 @@ void InputState::apply(Registry& reg, float dt) {
     // и команда, и руки читают снятое состояние, а не железо.
     gamepadAxes_ = poll_gamepad();
 
-    // Select the avatar: the first entity that owns both a camera and a
-    // controller. This is the "player is whoever holds CameraTag + Controller"
-    // rule; the future GameClient will instead pass its session's owned entity.
     Entity avatar = entt::null;
     auto view = reg.view<CameraTag, Controller>();
     for (auto ent : view) { avatar = ent; break; }

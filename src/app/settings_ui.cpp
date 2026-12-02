@@ -6,9 +6,9 @@
 #include <SDL3/SDL_keyboard.h>
 #include <imgui.h>
 
-#include "app/hud_ui.h"          // hud_elements — тумблеры из той же таблицы
-#include "audio/audio_types.h"   // AudioConfig — живые ручки микшера
-#include "sim/camera.h"          // kMinIpd/kMaxIpd — границы выведены там
+#include "app/hud_ui.h"
+#include "audio/audio_types.h"
+#include "sim/camera.h"
 
 namespace giga {
 
@@ -52,10 +52,6 @@ const char* bind_action_label(const char* action) {
     return action;
 }
 
-// --- Управление -------------------------------------------------------------
-// Бинд-эдитор, переехавший из страницы паузы один-в-один: таблица строк,
-// Rebind ставит захват (клавишу ловит event-loop app'а), конфликт — красная
-// пометка, не тихая перезапись ([menu.md] Settings → Controls).
 void tab_controls(SettingsCtx& c, SettingsRequest& req) {
     if (!c.binds || !c.rebindCapture) {
         ImGui::TextUnformatted("(бинды не подключены)");
@@ -99,10 +95,6 @@ void tab_controls(SettingsCtx& c, SettingsRequest& req) {
         req.bindsReset = true;
 }
 
-// --- Интерфейс --------------------------------------------------------------
-// По тумблеру НА СТРОКУ таблицы худа ([hud_ui.h] hud_elements) — вкладка не
-// знает, какие элементы существуют, и не узнает: новый элемент худа приносит
-// свой тумблер сюда сам.
 void tab_interface(SettingsCtx&, SettingsRequest& req) {
     std::size_t n = 0;
     HudElement* els = hud_elements(n);
@@ -117,9 +109,6 @@ void tab_interface(SettingsCtx&, SettingsRequest& req) {
     }
 }
 
-// --- Графика ----------------------------------------------------------------
-// Только то, что рендер честно умеет СЕГОДНЯ: трубка и фуллскрин. Vsync
-// пришит к FIFO ([performance.md]) — фальшивой ручки не будет.
 void tab_video(SettingsCtx& c, SettingsRequest& req) {
     if (c.crtEnabled &&
         ImGui::Checkbox("CRT-трубка (скан-линии, виньетка)", c.crtEnabled))
@@ -152,9 +141,6 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
     }
 }
 
-// --- Звук -------------------------------------------------------------------
-// Живые ручки микшера ([audio_types.h] AudioConfig): слайдер пишет прямо в
-// конфиг, микс слышит со следующего блока — двигаешь и слушаешь.
 void tab_audio(SettingsCtx& c, SettingsRequest& req) {
     if (!c.audio) {
         ImGui::TextUnformatted("(звук не подключён)");
@@ -178,8 +164,6 @@ void tab_audio(SettingsCtx& c, SettingsRequest& req) {
         req.uiChanged = true;
     }
 }
-
-// --- таблица вкладок --------------------------------------------------------
 
 struct SettingsTab {
     const char* id;

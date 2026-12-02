@@ -1,5 +1,4 @@
 #version 450
-// light_grid.comp — GPU compute shader for 3D volumetric light grid binning.
 
 layout(local_size_x = 8, local_size_y = 4, local_size_z = 8) in;
 
@@ -11,13 +10,8 @@ struct PointLight {
                          // конус применяют потребители (surface_light / fog march).
 };
 
-// Ёмкость клетки ВЫВОДИТСЯ из байтов клетки: -DGIGA_LIGHT_CELL_BYTES из
-// CMakeLists <- gpu_light_grid.h kGridCellBytes (правило 9 гейта — литералам
-// сетки в шейдерах нельзя). Слоты = байты/слово − счётчик.
 const uint kCellSlots = uint(GIGA_LIGHT_CELL_BYTES) / 4u - 1u;
 
-// Надгробие: intensity ниже порога = слот мёртв до ребейка. Обязан совпадать
-// с kTombstoneIntensity в gpu_light_grid.h (CPU режет тем же порогом).
 const float kTombstone = 0.001;
 
 struct LightGridCell {
@@ -25,13 +19,10 @@ struct LightGridCell {
     uint lightIndices[kCellSlots]; // indices into uPointLights array
 };
 
-// НЕ readonly: слово uCellOverflow — атомарный счётчик клеток, переливших
-// kCellSlots за кадр; CPU (update_and_dispatch) читает его кадром позже и
-// печатает — перелив больше не молчит (закон S11).
 layout(set = 0, binding = 0, std430) buffer PointLightBuffer {
     uint uPointLightCount;
     uint uCellOverflow;
-    uint uReserved1;     // бывший бюджет ламп дымки — член удалён 2026-08-20
+    uint uReserved1;
     uint uShadowRayOverride; // компьют не читает; потребитель — surface_light
     PointLight uPointLights[];
 };
@@ -40,31 +31,16 @@ layout(set = 0, binding = 1, std430) writeonly buffer LightGridBuffer {
     LightGridCell uGridCells[];
 };
 
-// Запечённая видимость «лампа -> клетка» ([game/light_vis_bake]): статики,
-// которые В ПРИНЦИПЕ достижимы для клетки (строгий флуд, консервативно).
-// Список уже отсортирован по вкладу; интенсивности живут в uPointLights.
 layout(set = 0, binding = 2, std430) readonly buffer BakedGridBuffer {
     LightGridCell uBakedCells[];
 };
 
-// Бакеты динамического хвоста (проблема 59.14): CPU сплатит каждый динамик
-// (снаряд, моб-эмиттер, фонарь) сферой в решётку dynBucketDim³; клетка
-// читает ТОЛЬКО свой бакет вместо прохода по всему хвосту. Слово 0 бакета —
-// счётчик; kDynFallback = перелив: клетка честно сканирует весь хвост
-// (ошибка — «заплатить больше», никогда «потерять лампу»).
-// (binding 3: до чистки 2026-08-23 здесь жил DirtyGenBuffer грязной ветки —
-// вырезан ВМЕСТЕ с хостовым layout'ом, писателями и буфером.)
 layout(set = 0, binding = 3, std430) readonly buffer DynBucketBuffer {
     uint uDynBuckets[];
 };
 const uint kDynFallback = 0xFFFFFFFFu;
 
 
-// Камеры в пуше НЕТ по построению: биннинг камеронезависим (S7). Блок ужат
-// чисткой 2026-08-23 (смерть грязной ветки): deadCamPad_ и genBaked вырезаны
-// С ОБЕИХ СТОРОН синхронно (урок «0 света» 2026-08-22: пуш-блок шейдера и
-// host-структура — ОДИН layout, поле умирает только с обеих сторон разом).
-// Раскладка обязана совпадать с gpu_light_grid.h::GridPush.
 layout(push_constant) uniform GridPush {
     vec4 gridMin;   // xyz = min-угол сетки в мире, w = размер клетки x/z (4.0 м)
     vec4 gridExt;   // xyz = размеры сетки (64,64,64), w = размер клетки y (4.0 м)
@@ -75,9 +51,6 @@ layout(push_constant) uniform GridPush {
     uint dynBucketSlots; // слотов на бакет (= kDynBucketSlots хоста)
 } pc;
 
-// Toroidal wrap. The period is PUSHED, never written here: this helper used to be
-// called with a literal 128.0 against a 256 m world, which is the half-period
-// mistake [problems.md] §7 spent a month on.
 float wrap_delta(float a, float b, float L) {
     float d = b - a;
     return d - L * floor((d + L * 0.5) / L);
@@ -87,12 +60,6 @@ float dist_sq_point_aabb_toroidal(vec3 p, vec3 bMin, vec3 bMax, float L) {
     vec3 cCenter = (bMin + bMax) * 0.5;
     vec3 cHalf   = (bMax - bMin) * 0.5;
 
-    // ALL THREE AXES. y used to be a bare subtraction, and that was the live bug:
-    // the world wraps on x, y and z alike ([AGENTS.md] §Toroidal invariants), so a
-    // lamp two metres away across the y seam measured ~254 m, landed outside the
-    // grid box and was never binned into any cell — the fog stayed dark exactly
-    // where a light was. The consumer (volumetric_fog.glsl) already wrapped y
-    // correctly, so producer and consumer disagreed about the shape of the world.
     float dx = wrap_delta(cCenter.x, p.x, L);
     float dy = wrap_delta(cCenter.y, p.y, L);
     float dz = wrap_delta(cCenter.z, p.z, L);
@@ -101,32 +68,15 @@ float dist_sq_point_aabb_toroidal(vec3 p, vec3 bMin, vec3 bMax, float L) {
     return dot(delta, delta);
 }
 
-// ГРЯЗНОЙ ВЕТКИ БОЛЬШЕ НЕТ (закон владельца 2026-08-22: свет ДОГОНЯЕТ
-// мир, никаких немедленных фоллбэков — мир рушится постоянно, и любой
-// same-frame путь превращался в очередь). Грязная клетка живёт по своему
-// stale-списку bakedGrid до патча (~0.3-1 с). Вместе с веткой умерли:
-// тайловый полный скан таблицы (shared sTile), кластерный фоллбэк
-// (биндинги топологии), камерный гейт и ВСЕ барьеры — ядро DDA-света
-// снова один чистый путь: запечённый список + динамический хвост.
-
 // Состояние top-K клетки — глобалы инвокации: три источника кандидатов
 // (тайловый фолбэк, запечённый список, динамики) кормят один отбор.
 uint  gFound = 0u;
 uint  gCandidates = 0u; // все достижимые, включая вытесненных, — перелив вслух
 uint  gIndices[kCellSlots];
 float gScores[kCellSlots];
-// Худший слот кэшируется и пересчитывается ТОЛЬКО после замены — скан
-// всех слотов на каждого кандидата давал 26 мс кадра в плотном поле ламп
-// (блейм, ~200 кандидатов на клетку; замер 2026-08-17 ещё на 31 слоте).
 uint  gWorst = 0u;
 float gWorstScore = -1.0;
 
-// Перелив клетки решается ВКЛАДОМ В КЛЕТКУ (top-K по d²/r²), а не порядком
-// CPU-сортировки по камере. Порядок-по-камере был живым багом: у плотного
-// кластера ламп подлёт камеры отдавал весь лимит клетки лампам У КАМЕРЫ,
-// дальние клетки теряли свои родные лампы, и комната ТЕМНЕЛА при
-// приближении к свету (репорт владельца со скринами, 2026-08-17). Вклад в
-// клетку от камеры не зависит — картинка стабильна с любого расстояния.
 void consider(uint id, float score) {
     gCandidates++;
     if (gFound < kCellSlots) {
@@ -163,16 +113,6 @@ void main() {
     uint staticCount = min(pc.genStaticCount, activeCount);
 
     {
-        // Кандидаты — запечённый список клетки (только В ПРИНЦИПЕ
-        // достижимые лампы; вклад пересчитывается той же формулой — в бейке
-        // лежат id). Тайловый цикл пропущен ЦЕЛИКОМ — это и есть выигрыш.
-        // Старший бит id — ДИЛАТАЦИЯ ([game/light_vis_bake.h]
-        // kLampDilatedBit, тот же бит дефайном): лампа попала в список не
-        // прямым лучом, а расширением на соседа. Штраф +1.0 к скору —
-        // геометрический скор внутрирадиусной лампы ≤ 1, поэтому все видимые
-        // ранжируются выше всех перекрытых, и теневой бюджет пикселя
-        // (surface_light идёт по списку сверху) уходит видимым; перекрытая
-        // остаётся в хвосте — ошибка излишком, не потерей.
         uint n = min(uBakedCells[flatCellIndex].count, kCellSlots);
         for (uint k = 0u; k < n; ++k) {
             uint raw = uBakedCells[flatCellIndex].lightIndices[k];
@@ -188,11 +128,6 @@ void main() {
         }
     }
 
-    // Динамический хвост (мобы-эмиттеры, снаряды, фонарик) — ЧЕРЕЗ БАКЕТЫ
-    // (59.14): раньше каждая клетка сканировала весь хвост, и перестрелка
-    // (каждый снаряд — лампа) дорожала линейно от интенсивности боя. Теперь
-    // клетка читает свой бакет; перелив бакета честно падает на старый
-    // полный скан — свет не теряется по построению.
     if (activeCount > staticCount) {
         vec3 cc = (cellMin + cellMax) * 0.5;
         float bucketM = pc.params.y / float(pc.dynBucketDim);
@@ -225,9 +160,6 @@ void main() {
         }
     }
 
-    // Список клетки пишется ОТСОРТИРОВАННЫМ по вкладу (лучший — первым):
-    // потребители тратят бюджет (теневые лучи, шаги дымки) на сильнейшие
-    // источники и режут тусклый хвост стабильно, без мерцания состава.
     for (uint a = 1u; a < gFound; ++a) {
         float s = gScores[a];
         uint  v = gIndices[a];

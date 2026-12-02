@@ -4,7 +4,7 @@
 
 #include "game/body_mesh_table.h"
 #include "game/look_table.h"
-#include "game/npc_pool.h" // NpcSex
+#include "game/npc_pool.h"
 #include "game/prop_form_table.h"
 
 namespace giga::game {
@@ -18,9 +18,6 @@ constexpr std::size_t kMaxCandidates = 16;
 
 bool same(const char* a, const char* b) { return std::strcmp(a, b) == 0; }
 
-// Выбор предмета вида: кандидаты — имена правил (вид, силуэт) в порядке
-// первого появления; вес имени — первая строка, чьи условия совпали; затем
-// накопленные веса и порог хеша (pick генератора: w = max(w, 0) + 1e-9).
 const char* pick(LookKind kind, std::uint8_t sil, std::uint16_t faction,
                  std::uint8_t age, const char* hair, std::uint32_t seed) {
     const char* names[kMaxCandidates];

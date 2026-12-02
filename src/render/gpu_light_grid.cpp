@@ -1,4 +1,3 @@
-// gpu_light_grid.cpp — GPU 3D Volumetric Light Grid & Fog Subsystem.
 #include "render/gpu_light_grid.h"
 
 #include <algorithm>
@@ -12,7 +11,7 @@
 #include "render/render_io.h"
 #include "render/vk_common.h"
 #include "render/vk_device.h"
-#include "world/types.h"   // kWorldExtent — the ONE wrap period, never a literal
+#include "world/types.h"
 
 namespace giga::gpu {
 
@@ -77,9 +76,6 @@ bool GpuLightGrid::init(VulkanDevice* dev, const char* shaderDir) {
 }
 
 bool GpuLightGrid::create_buffers() noexcept {
-    // 16 bytes header (uPointLightCount + 3 reserved uints) + корневой кап
-    // таблицы: 131072 × 48 Б = 6.3 МБ host-visible (решение владельца,
-    // light-perf.md §капы; «дальние комнаты гаснут» уходит по построению).
     constexpr VkDeviceSize kLightBufSize = 16 + kRootLights * sizeof(GpuPointLight);
     if (!lightBuf_.create_host_visible(*dev_, kLightBufSize,
             VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, "light-point-buf")) {
@@ -88,8 +84,6 @@ bool GpuLightGrid::create_buffers() noexcept {
     lightMapped_ = lightBuf_.mapped;
     std::memset(lightMapped_, 0, static_cast<std::size_t>(kLightBufSize));
 
-    // 64³ клеток (весь тор, 4 м клетка) × kGridCellBytes: 262144 × 256 Б =
-    // 64 МиБ device-local («гроши» — решение владельца, light-visibility-bake.md)
     constexpr VkDeviceSize kGridBufSize = kTotalGridCells * sizeof(GpuGridCell);
     std::vector<uint8_t> zeroGrid(static_cast<std::size_t>(kGridBufSize), 0);
     if (!gridSSBO_.create_device_local(*dev_, zeroGrid.data(), kGridBufSize,
@@ -98,11 +92,6 @@ bool GpuLightGrid::create_buffers() noexcept {
         return false;
     }
 
-    // Запечённая видимость: зеркало bakedGrid (device-local, чтобы кадр читал
-    // из VRAM, а не через PCIe — Windows-железо дискретно) + host-visible
-    // стейджинг той же раскладки. «Бери больше во благо» (решение владельца
-    // §7: VRAM +65 МиБ принят). Буферы dirtyGen/кластерной топологии грязной
-    // ветки вырезаны чисткой 2026-08-23 (свет ДОГОНЯЕТ мир, 37e772d1).
     if (!bakedGrid_.create_device_local(*dev_, zeroGrid.data(), kGridBufSize,
             VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
             "light-baked-grid")) {
@@ -132,12 +121,6 @@ bool GpuLightGrid::create_buffers() noexcept {
 bool GpuLightGrid::create_descriptor_sets() noexcept {
     VkDevice d = dev_->device;
 
-    // Binding 0: PointLightBuffer (Set 0)
-    // Binding 1: LightGridBuffer (Set 0)
-    // Binding 2: BakedGridBuffer — запечённая видимость (compute-only)
-    // Binding 3: DynBucketBuffer — бакеты динамиков 59.14 (compute-only)
-    // (DirtyGen и кластерная топология — биндинги 3/5/6 до чистки 2026-08-23 —
-    //  вырезаны вместе с шейдерной стороной, layout снова плотный.)
     VkDescriptorSetLayoutBinding bindings[4]{};
     for (uint32_t i = 0; i < 4; ++i) {
         bindings[i].binding = i;
@@ -245,7 +228,6 @@ bool GpuLightGrid::create_compute_pipeline(const char* shaderDir) noexcept {
 
 void GpuLightGrid::set_static_table(const GpuPointLight* base, uint32_t n) noexcept {
     if (n > kRootLights) {
-        // Корневой кап — вслух (S11): молчаливое обрезание запрещено.
         std::fprintf(stderr,
                      "[light-grid] STATIC TABLE OVERFLOW: %u lamps > root cap %u"
                      " — tail dropped\n",
@@ -269,8 +251,6 @@ float GpuLightGrid::staged_intensity(uint32_t slot) const noexcept {
 }
 
 void GpuLightGrid::clear_lights() noexcept {
-    // Статики: интенсивность в ноль (надгробие по умолчанию — живые лампы
-    // перепишут её в этом же кадре), позиция/радиус/цвет стоят как испечены.
     for (uint32_t i = 0; i < staticCount_; ++i) {
         stagingLights_[i].colorIntensity.w = 0.0f;
     }
@@ -342,8 +322,6 @@ void GpuLightGrid::upload_baked_cells(const uint32_t* cells, std::size_t words,
                      words, kExpect);
         return;
     }
-    // Ген — CPU-бухгалтерия поколений бейка (rebake); шейдер его больше не
-    // получает (лейна genBaked умерла с грязной веткой, чистка 2026-08-23).
     bakedGen_ = bakedGen;
     if (bakedUploadPending_) return; // полная заливка того же кадра главнее
     constexpr VkDeviceSize kCellBytes = sizeof(GpuGridCell);
@@ -372,9 +350,6 @@ void GpuLightGrid::upload_baked_cells(const uint32_t* cells, std::size_t words,
 void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
     if (!ready() || !lightMapped_) return;
 
-    // Свап бейка видимости: копия стейджинг -> device-local, вне рендер-пасса
-    // (мы и так вне его — контракт этого метода). Барьер TRANSFER->COMPUTE
-    // ставится тут же; каденция — секунды, полоса копейки.
     if (bakedUploadPending_) {
         bakedUploadPending_ = false;
         VkBufferCopy region{};
@@ -413,18 +388,8 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
                              1, &copyBarrier, 0, nullptr);
     }
 
-    // На GPU едет ВСЯ таблица: статики [0..staticCount) со стабильными id
-    // (кандидатов клетке даёт бейк видимости + дистанционный фолбэк грязных
-    // клеток) + динамический хвост. Камерный сорт и кап 512 мертвы (S7).
     const uint32_t uploadCount = staticCount_ + dynamicCount_;
 
-    // Переливы клеток светосетки: light_grid.comp атомарно копит в слове 1
-    // заголовка число клеток, где достижимых ламп оказалось больше
-    // kGridCellSlots (хвост вытеснен по вкладу top-K). Буфер host-visible и
-    // persistent-mapped — читаем значение ПРОШЛОГО завершённого кадра до
-    // перезаписи заголовка (свежее ещё пишется GPU; для счётчика диагностики
-    // лаг в кадр честен) и печатаем раз в кадр при ненулевом: перелив теперь
-    // виден, как overflowDropped_, — молча не режем (закон S11).
     std::memcpy(&cellOverflow_, static_cast<const char*>(lightMapped_) + sizeof(uint32_t),
                 sizeof(cellOverflow_));
     if (cellOverflow_ != 0) {
@@ -434,9 +399,6 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
                      cellOverflow_, kGridCellSlots, kGridCellSlots);
     }
 
-    // Слово 3 — переопределение бюджета теневых лучей surface_light
-    // (0 = авто-ступени 4/2/1 по дистанции). GIGA_SHADOW_RAYS=N —
-    // измерительная ручка: цена теней добывается вычитанием.
     static const uint32_t kSurfaceRayOverride = [] {
         const char* e = std::getenv("GIGA_SHADOW_RAYS");
         if (!e) return 0u;
@@ -450,11 +412,6 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
                     uploadCount * sizeof(GpuPointLight));
     }
 
-    // Сплат динамиков по бакетам (59.14): каждый динамик ложится id-шником
-    // во все бакеты, которых касается его сфера (тор: отрицательный индекс
-    // оборачивается битовым И — степень двойки). Переполненный бакет
-    // помечается фоллбэком «сканируй весь хвост»: свет не теряется по
-    // построению, теряется только выигрыш — и это видно строкой (S11).
     if (dynBucketsMapped_ != nullptr) {
         constexpr uint32_t stride = 1u + kDynBucketSlots;
         for (uint32_t b = 0; b < kDynBucketCount; ++b)
@@ -515,15 +472,6 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
     push.gridMin = vec4{0.0f, 0.0f, 0.0f, kGridCellMeters};
     push.gridExt = vec4{static_cast<float>(kGridDimX), static_cast<float>(kGridDimY),
                         static_cast<float>(kGridDimZ), kGridCellMeters};
-    // params.w carries the TORUS WRAP PERIOD. It used to be a spare 0 while the
-    // shader wrapped against a hardcoded `128.0` — half the real 256 m extent, and
-    // only on x and z. The literal itself turned out to be harmless (128 divides
-    // 256, and `collect_scene_lights` culls every light past 48 m before it ever
-    // reaches this buffer), but the MISSING Y WRAP was not: a lamp two metres away
-    // across the y seam reads as ~254 m, falls outside the grid box and is never
-    // binned at all, so the fog goes dark exactly where it should glow. Sending the
-    // period makes the shader's period unfalsifiable by construction — the same
-    // rule [problems.md] §7 wrote after the phantom-lamp hunt.
     push.params = vec4{static_cast<float>(uploadCount), kWorldExtent,
                        0.0f, 0.0f};
     push.genStaticCount = staticCount_;

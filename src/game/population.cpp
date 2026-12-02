@@ -3,32 +3,16 @@
 #include "core/rng.h"
 #include "game/population.h"
 
-#include "game/loot_roll.h"  // закон снаряжения — одна выдача по стоимости
+#include "game/loot_roll.h"
 
-#include "game/floor_gen.h" // floor_ground_z — the module's ground storey
-#include "game/item_table.h" // pockets: depth-gated draws + kItemRuble cash
+#include "game/floor_gen.h"
+#include "game/item_table.h"
 
 namespace giga::game {
 
 namespace {
 
 
-// МЕСТА У ХОЛОДНОЙ ЗАПИСИ НЕТ, и это закон, а не пробел (CANON S26). Запись —
-// житель «на числе»: её этаж может ещё не существовать, а когда существует —
-// может быть разрушен до неузнаваемости. Место тело получает на каждом входе
-// игрока на этаж у ДОСЕЛЕНИЯ ([game/settle.h]): по зонам модуля и по
-// фактической геометрии, ключом — собственным номером записи.
-//
-// Здесь до 2026-11-12 сеялись слепые хеш-координаты cx/cy/cz по всему тору
-// («ни один ярус не привилегирован»), а шов воплощения принимал любую клетку,
-// в которую тело помещается. На открытой геометрии 97 % тора — небо: замер
-// `[voploshenie]` дал 366 тел из 378, рождённых в воздухе, и 339 разбившихся.
-// Колонки `cx/cy/cz` строки пула остались: их пишут `fold_back` и поездка
-// лифта, читает прибытие носителя камеры.
-
-// Sample a SOCIETY from relative weights (население «Своих» не рождает —
-// [faction.h] kSocietyCount). Zero total falls back to a flat spread so a blank
-// spec still produces a mixed crowd rather than all faction 0.
 std::uint16_t sample_faction(const std::uint8_t mix[kSocietyCount],
                             std::uint32_t r) {
     std::uint32_t total = 0;
@@ -44,29 +28,6 @@ std::uint16_t sample_faction(const std::uint8_t mix[kSocietyCount],
     return static_cast<std::uint16_t>(kSocietyCount - 1);
 }
 
-// ---------------------------------------------------------------------------
-// Pockets — what a citizen is carrying when you talk to them
-// ---------------------------------------------------------------------------
-// [conversation.md] made every living body a trade partner, and a partner with
-// an empty bag and zero cash is scenery with a menu: the deal's liquidity law
-// ("платят тем, что лежит в кармане") needs the pocket to EXIST. Until the
-// production loop stocks real shops (increment D), the crowd's own pockets ARE
-// the floor's market.
-//
-// ЧТО ЛЕЖИТ В КАРМАНЕ — ЗАКОН СНАРЯЖЕНИЯ (владелец 2026-11-30): одна выдача по
-// стоимости `loot_roll` ([game/loot_roll.h]) с профилем «фракция × модуль этажа»
-// из `data/loot_profiles.csv`. Здесь прежде стоял свой каталог: треть полосы на
-// вещь, ноль-три вещи и ЗАПРЕТ оружия и всего носимого («нож в кармане вооружил
-// бы 950 тысяч горожан»). Запрет стал данными: у горожанина вес оружия ноль, у
-// дикого и ликвидатора — нет, и ствол приходит со своими патронами из того же
-// бюджета. Наличные — кошелёк, ниже, своим правилом.
-//
-// Deterministic per record id + floor seed, like every other column here: two
-// identically-seeded pools stay digest-identical ([suite_macrosim.inl]).
-
-// Советско-гигахрущёвский словарь имён и фамилий (U2.5). Каждая строка строго
-// <= 22 байт UTF-8 (<= 11 кириллических букв), чтобы гарантированно помещаться
-// в фиксированный слот kNameLen == 24 без обрыва многобайтного символа.
 constexpr const char* kFirstNamesMale[] = {
     "Иван",     "Пётр",     "Сергей",   "Алексей",
     "Дмитрий",  "Николай",  "Андрей",   "Виктор",
@@ -121,10 +82,6 @@ void seed_pocket(NpcPool& pool, NpcId id, int floor, const FloorSpec& spec,
     Inventory& inv = pool.inventory(id);
     const std::uint32_t pr = hash_u32(r ^ 0xB0CCA700u);
 
-    // Вещи — ОДНОЙ выдачей по профилю фракции × модуля. Пустой карман — законный
-    // исход броска: экран бартера обязан встречать его честно.
-    // Бюджет — БОГАТСТВО ЗАПИСИ (О4): своё случайное число со средним профиля;
-    // профиль решает, НА ЧТО тратить (веса категорий, магазины), а не сколько.
     if (const LootProfile* lo = loot_profile_pick(kLootProfiles, kLootProfileCount,
                                             pool.faction(id), spec.name)) {
         LootQuery q = loot_query_of(*lo, floor);
@@ -185,10 +142,6 @@ NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
 
         std::uint32_t r = hash_u32(seed ^ (i * 0x9e3779b9u));
 
-        // The label is signed end to end: `floor` is an int (FloorRegistry's range is
-        // kMinFloor -127 .. kMaxFloor +127) and the column is std::int16_t, so a
-        // descending floor round-trips. It used to arrive here as std::uint16_t, i.e.
-        // floor -50 already wrecked into 65486 before the store.
         pool.set_floor(id, static_cast<std::int16_t>(floor));
         // Demographics: age from the spec window, sex, height from age.
         std::uint8_t age =
@@ -209,23 +162,6 @@ NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
         }
         pool.height_mm(id) = height_for_age(age, hash_u32(r));
 
-        // Здесь сеялся безымянный блок перков — восемь байт 3..15 из хеша на
-        // каждую голову. ЭТО БЫЛ ЕДИНСТВЕННЫЙ ПИСАТЕЛЬ в src/, и читателей у него
-        // не было ни одного: 8 МиБ таблицы при 2^20 и 8 Б в каждой строке сейва
-        // уходили в никуда. Снесено 2026-10-12 решением владельца («перков пока
-        // нет и не будет до пострелиза») — надгробие с числами в шапке
-        // [npc_pool.h]. Демография выше (возраст/пол/рост) и уровень/фракция
-        // ниже остаются: у них читатели есть.
-        //
-        // ПОСЕВ РОЛИ УШЁЛ ОТСЮДА 2026-11-08 вместе со снесённой системой ролей
-        // (`pool.role(id) = role_for(id, spec.kind)`). Различие тел на этаже
-        // несёт `spec.factionMix` — это ДАННЫЕ строки этажа, а не пять
-        // архетипов с шестью десятками чисел в заголовке.
-        // АНКЕТА РОЖДАЕТСЯ С ЗАПИСЬЮ (шаг 2 анкеты, S30 п.7): лист целиком —
-        // уровень и розданные по нему очки — одним роллом, сид — id записи.
-        // Тот же ролл `embody_as_player` делал на лету, поэтому лист игрока
-        // бит-в-бит прежний; у жителя он теперь есть и без воплощения.
-        // Здоровье — по листу той же дверью (`give_sheet`), не литералом 100.
         give_sheet(pool, id,
                    random_rpg(static_cast<std::uint8_t>(1 + (r % 10u)), id));
         pool.faction(id) = sample_faction(spec.factionMix, hash_u32(r ^ 0x51ed270bu));
@@ -235,9 +171,6 @@ NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
 
     if (placed == 0) return kInvalidNpc;
 
-    // The middle record of the seeded range is the player candidate. It becomes
-    // "the player" only when embody_as_player() sets the NpcPlayer bit; here we
-    // just pick the id. ГДЕ он встанет, решает доселение, как у любого жителя.
     NpcId playerId = first + placed / 2;
     if (playerId > last) playerId = last;
     return playerId;

@@ -1,19 +1,19 @@
 #include "game/prop_system.h"
 #include "ecs/components.h"
-#include "game/body_look.h"       // body_part_mesh/layer — части трупа видом (И5в)
-#include "game/body_mesh_table.h" // силуэт × сегмент -> меш — части трупа (И5б-3)
-#include "game/body_pose.h"       // поза покоя формы — раскладка трупа (S28)
-#include "game/room.h"            // room_at/declared — room_stand_spots
-#include "game/room_supply.h"     // живые хуки: проп встал += / умер −= (S12.4)
-#include "game/verb_table.h"      // prop_fits_room
+#include "game/body_look.h"
+#include "game/body_mesh_table.h"
+#include "game/body_pose.h"
+#include "game/room.h"
+#include "game/room_supply.h"
+#include "game/verb_table.h"
 #include "sim/cell_bins.h"
-#include "sim/rigid.h"            // rigid_attach_* — детач на рагдолл-ядро
+#include "sim/rigid.h"
 #include "world/anchor.h"
-#include "world/destruct.h"       // pour_matter — вылив наполнения (всё — материя)
-#include "world/gravity.h"        // GravityFrame/gravity_frames — «пол» и «потолок» СЛОВА ФРЕЙМА
-#include "world/material_props.h" // kMatDensity/kMatHardness — масса и e/μ
+#include "world/destruct.h"
+#include "world/gravity.h"
+#include "world/material_props.h"
 #include "world/surface.h"
-#include "sim/physics.h"          // aabb_overlaps_solid — габарит вещи по атомам
+#include "sim/physics.h"
 #include "world/macro_grid.h"
 #include "world/materials.h"
 #include "world/types.h"
@@ -39,14 +39,9 @@ static PropFallMode fall_mode_from_u8(std::uint8_t v) {
     }
 }
 
-// Swap StaticPropTag -> DynamicBodyTag without destroying the entity
-// ([jirnyak.md] §18 — static set / body collector filter, no recreate).
 static void mark_dynamic(Registry& reg, Entity prop) {
     if (reg.all_of<StaticPropTag>(prop)) {
         reg.remove<StaticPropTag>(prop);
-        // Сорванный носитель перестаёт давать ОСНАЩЕНИЕ комнаты (живой хук
-        // supply, S12.4, S32 П4б): сожгли диван — предложение вернулось к
-        // объявленному.
         if (const auto* ia = reg.try_get<Interactable>(prop))
             if (interact_valid(ia->row))
                 if (const auto* t = reg.try_get<Transform>(prop))
@@ -133,9 +128,6 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
     if (mk == 0u && reg.all_of<PropMesh>(prop))
         mk = static_cast<std::uint32_t>(reg.get<PropMesh>(prop).shape);
 
-    // GpuHandoff-проп телом не становится — уходит ОДНОЙ дверью уничтожения,
-    // и сосуд (сгусток крови) возвращается своей материей. Мира-писателя нет
-    // (restore, консоль) — наполнение не льётся: так же, как у destroy_prop.
     if (mode == PropFallMode::GpuHandoff) {
         destroy_prop_at(reg, world, prop, impulse, pos, bus, bursts,
                         matterDirty, seed);
@@ -149,9 +141,6 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
                 static_cast<std::uint32_t>(pos.y),
                 static_cast<std::uint32_t>(pos.z));
 
-    // Рычаг отрыва — вектор от центра тела к ТОЧКЕ КРЕПЛЕНИЯ (запись якоря
-    // S20.2), снятый ДО смерти якоря. Тороидальная дельта поосно. Нет якоря
-    // (снаряд в свободный проп, restore) — рычага нет, кувырок будет нулевым.
     vec3 detachArm{};
     if (const auto* an = reg.try_get<SubVoxelAnchor>(prop)) {
         const vec3 ap{
@@ -169,11 +158,6 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
         reg.remove<SubVoxelAnchor>(prop);
     mark_dynamic(reg, prop);
 
-    // Сорванный проп — тело РАГДОЛЛ-ЯДРА ([markoaudit/plans/ragdoll.md]
-    // инкремент 6): интегратор — rigid_body_step (гравитация его; старые
-    // GravityAffected + AngularVelocity-косметика умерли). Габарит — из
-    // авторского размера строки props.csv (PropMesh.scale), масса — из
-    // плотности материала × объём (S11).
     vec3 half{0.2f, 0.2f, 0.2f};
     std::uint8_t matId = 0;
     quat meshQ{};
@@ -184,9 +168,6 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
     } else if (const auto* box = reg.try_get<AABB>(prop)) {
         half = box->half;
     }
-    // Пол плотности 200 кг/м³: бытовой предмет — не сплошной слиток
-    // материала своей поверхности (лампа — жесть и стекло вокруг воздуха);
-    // matId=0 (generic) дал бы ноль и бесконечную обратную массу.
     const float density =
         std::max(200.0f, matId < kMatCount ? kMatDensity[matId] : 200.0f);
     const float hardness = static_cast<float>(
@@ -195,9 +176,6 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
     const float mu = friction_from_hardness(hardness);
 
     if (mode == PropFallMode::RagdollRoll) {
-        // Roll: примерно равногабаритное тело (аспект ≤ 1.25 — мяч, ведро,
-        // лампа-плафон) честнее и дешевле сферой; вытянутое (стул) —
-        // боксом, иначе оно КАТИТСЯ, а должно кувыркаться.
         const float hMin = std::min({half.x, half.y, half.z});
         const float hMax = std::max({half.x, half.y, half.z});
         reg.emplace_or_replace<Velocity>(prop, Velocity{impulse});
@@ -212,9 +190,6 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
             rigid_attach_box(reg, prop, half, mass, e_, mu);
         }
     } else {
-        // SimpleFall: push outward along caller's impulse (wall normal from
-        // anchor_validate_step or shot impulse from prop_hit) instead of
-        // negating it back into the remaining wall.
         const float iLen = length(impulse);
         const vec3 down =
             iLen > 1e-6f ? impulse * (kSimpleFallPush / iLen)
@@ -224,22 +199,9 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
         rigid_attach_box(reg, prop, half, mass, e_, mu);
     }
 
-    // ОРИЕНТАЦИЯ ТЕЛА = ОРИЕНТАЦИЯ МЕША: тот же поворот вокруг Z на yaw, что
-    // prop.vert применяет к якорному пропу. rigid_attach_* создаёт RigidBody
-    // с identity-кватернионом, и до этой строки настенный проп (yaw = π/2)
-    // скакал ровно на -90° в кадр отрыва, а restore повторял скачок каждую
-    // загрузку (баг владельца 2026-08-31). Солвер и сборщик тел вращают форму
-    // и меш кватернионом, поэтому half честно остаётся в авторском фрейме.
     {
         RigidBody& rb = reg.get<RigidBody>(prop);
         rb.q = meshQ;
-        // КУВЫРОК ВЫВЕДЕН, НЕ НАЗНАЧЕН (S11; прежний w.z = 1.0 рад/с был
-        // константой из ниоткуда и крутил даже лежащий restore-проп).
-        // Скорость v приложена в точке крепления с рычагом arm от центра:
-        // ω = (arm × v) / rg², rg² = (hx²+hy²+hz²)/3 — радиус инерции
-        // бокса по трём осям. Симметричный подвес (arm ∥ v) даёт ноль —
-        // вещь падает плашмя, и это физика; смещённая точка крепления даёт
-        // честный кувырок. Нулевой импульс (restore) → ноль.
         const float rg2 = std::max(
             (half.x * half.x + half.y * half.y + half.z * half.z) / 3.0f,
             1e-4f);
@@ -265,16 +227,6 @@ void prop_detach(Registry& reg, Entity prop, EventBus& bus,
                        seed, nullptr, nullptr);
 }
 
-// §59.2: снаряд платил полный проход по ВСЕМ якорным пропам каждый тик ради
-// брод-фейза «якорь в ±1 клетке» — 20 пуль × 12646 пропов × 125 Гц ≈ 32 млн
-// итераций/с, худшая per-tick находка каталога. Контейнер и закон ключа —
-// общий примитив [sim/cell_bins.h]; политика этого потребителя —
-// ПЕРСИСТЕНТНОСТЬ: якорь неподвижен по построению, множество меняется только
-// спавном/детачем/смертью. Живёт в reg.ctx(): состояние едет с реестром,
-// глобала нет, тесты получают индекс даром. Грязнится сигналами EnTT на
-// SubVoxelAnchor — emplace, remove и destroy сущности будят один флаг, и
-// любой БУДУЩИЙ мутатор якоря платит тот же долг автоматически, без списка
-// мест.
 namespace {
 
 struct AnchorBins {
@@ -318,9 +270,6 @@ bool check_projectile_prop_hits(Registry& reg, LayerId layer, const vec3& projPo
                                 Entity* outBurstProp)
 {
     (void)source;
-    // Соседство ±1 клетки покрывает радиус попадания только пока он не
-    // перерос клетку — контракт for_each_near ([sim/cell_bins.h]); заявлен
-    // static_assert-ом у владельца константы (kProjHitRadius, combat.cpp).
     const float radiusSq = projHitRadius * projHitRadius;
     const int pcx = cell_coord(projPos.x);
     const int pcy = cell_coord(projPos.y);
@@ -334,11 +283,6 @@ bool check_projectile_prop_hits(Registry& reg, LayerId layer, const vec3& projPo
     vec3 hitPos{0.0f, 0.0f, 0.0f};
     vec3 hitColor{0.8f, 0.8f, 0.8f};
 
-    // 27 соседних бакетов вместо полного view — то же множество кандидатов,
-    // что давал старый фильтр |wrap_delta(anchor, pc)| ≤ 1 по каждой оси;
-    // узкая фаза (точная wrap-дистанция по позиции) не менялась. Ключ
-    // слойный: проп чужого слоя больше не кандидат (латентный межслойный
-    // хит по совпавшим xyz умер вместе со старым бесслойным фильтром).
     auto view = reg.view<Transform, SubVoxelAnchor, PropFallMode>();
     ab.bins.for_each_near(layer, pcx, pcy, pcz, [&](Entity entity) {
         if (hitEntity != entt::null) return; // первый найденный уже взят
@@ -392,10 +336,6 @@ Entity link_attach_world(Registry& reg, Entity body, const vec3& anchorA,
     jl.a = body;
     jl.b = entt::null; // мировой якорь
     jl.anchorA = anchorA;
-    // Точка солвера — ПРОИЗВОДНАЯ записи якоря: центр субвокселя точки
-    // крепления, выдвинутый на полсубвокселя по нормали грани (подвес
-    // висит НА поверхности опоры, не в её толще). Единственный писатель
-    // пары — этот; запись остаётся источником правды для пробы живости.
     {
         const float sub = kCellSize / static_cast<float>(kSubDim); // 0.25 м
         vec3 p{(static_cast<float>(wrap_macro(a.cx)) * kSubDim +
@@ -497,11 +437,6 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
     static thread_local std::vector<PendingDetachedProp> detached;
     detached.clear();
 
-    // Пропы — через персистентные AnchorBins точными бакетами dirty-клеток
-    // (§59.2-семья: полный view на каждый карв — тот же класс, что чинили
-    // для снарядов). Ключ бина СЛОЙНЫЙ: якорь чужого резидентного этажа с
-    // совпавшим macro_index не кандидат — прежний бесслойный проход ронял
-    // проп этажа B карвом этажа A (S20.4: слой — часть ключа).
     AnchorBins& ab = anchor_bins(reg);
     if (ab.dirty) rebuild_anchor_bins(reg, ab);
     auto view = reg.view<Transform, SubVoxelAnchor, PropFallMode>();
@@ -516,13 +451,6 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                 // страховка членством во view.
                 if (!view.contains(entity)) return;
                 const auto& anchor = view.get<SubVoxelAnchor>(entity);
-                // Опора потеряна, когда умерла КОЛОНКА субвокселей у грани
-                // крепления ([world/anchor.h] anchor_alive, окно 2×2 в точке
-                // крепления) — тот же вопрос, что у антуража, второй пробы
-                // больше нет (S11). Прежний тест одного бита из 512 врал в
-                // обе стороны: потолок выкарвлен вокруг лампы, а её бит цел
-                // — висит на игле; и жизнь вещи была привязана к точке,
-                // которой игрок не видит (S2).
                 const AnchorUV uv = anchor_face_uv(anchor.face, anchor.subX,
                                                    anchor.subY, anchor.subZ);
                 if (anchor_alive(world, cx, cy, cz, anchor.face, uv.u, uv.v))
@@ -535,12 +463,6 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                 if (reg.all_of<PropMesh>(entity))
                     mk = static_cast<std::uint32_t>(
                         reg.get<PropMesh>(entity).shape);
-                // Направление отрыва = НОРМАЛЬ ГРАНИ крепления (от опоры к
-                // вещи) — face наконец читается, как S10 и требовал; провис
-                // дальше делает гравитация (S1: геометрия — фрейм, сила —
-                // провис). Так уже жил антураж. Прежний толчок «против
-                // гравитации» пинал потолочную лампу ВВЕРХ — в только что
-                // выкарванный потолок.
                 const int fAxis = anchor_face_axis(anchor.face);
                 const float fDir =
                     static_cast<float>(anchor_face_dir(anchor.face));
@@ -560,13 +482,6 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                            &world, matterDirty);
     }
 
-    // ЛИНКИ С МИРОВЫМ ЯКОРЕМ ([markoaudit/plans/ragdoll.md] §8, решение
-    // владельца 2026-08-21: «линк к миру — через единую систему якорей»):
-    // линк-сущность несёт SubVoxelAnchor рядом с JointLink, живость — ТА ЖЕ
-    // проба anchor_alive, что у пропов выше и у антуража (S2: выкарвил
-    // субвоксель — вещь отвалилась; теперь и ПОДВЕС отваливается). Опора
-    // умерла → линк уничтожен, обе стороны разбужены — цепь/люстра падает.
-    // Счётчик detached не трогаем: это контракт перестройки проп-скина.
     static thread_local std::vector<Entity> severedLinks;
     severedLinks.clear();
     auto linkView = reg.view<JointLink, SubVoxelAnchor>();
@@ -578,8 +493,6 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
         const std::uint32_t key =
             static_cast<std::uint32_t>(macro_index(cx, cy, cz));
         if (!dirtySet.contains(key)) continue;
-        // Слой линка — от его тел: своего Transform у линк-сущности нет
-        // (долг S20.3 «линк со слоем»); до посадки E фильтруем по стороне.
         {
             const auto& jl0 = linkView.get<JointLink>(le);
             LayerId linkLayer = layer;
@@ -617,11 +530,6 @@ Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
     int cy = wrap_macro(anchor.cy);
     int cz = wrap_macro(anchor.cz);
 
-    // Гейт спавна и проба живости обязаны задавать ОДИН вопрос (иначе вещь
-    // спавнится и отваливается первым же карвом соседнего бита): колонка у
-    // грани крепления, как в anchor_validate_step выше. Строго шире прежнего
-    // побитового теста — всё, что спавнилось, спавнится. Обход гейта — только
-    // путь записи снимка, который платит якорной пробой сам (шапка в .h).
     const AnchorUV uv =
         anchor_face_uv(anchor.face, anchor.subX, anchor.subY, anchor.subZ);
     if (gateAnchor &&
@@ -645,8 +553,6 @@ Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
         prop, Renderable{color, meshKind < kMeshCount
                                     ? static_cast<std::uint16_t>(meshKind)
                                     : kMeshNone});
-    // Static anchored + mesh-filter tags ([jirnyak.md] §18). Detach swaps
-    // StaticPropTag -> DynamicBodyTag without destroying the entity.
     reg.emplace<StaticPropTag>(prop);
     reg.emplace<PropMeshTag>(prop);
     // PropMesh carries PropShape ordinal + instance payload for PropPass skin.
@@ -670,8 +576,6 @@ Entity spawn_prop_from_id(Registry& reg, const World& world, const vec3& worldPo
 {
     if (!prop_valid(id)) return entt::null;
     const PropDef& d = prop_def(id);
-    // Модель не знает смысла (CANON S32 П4б/П4в): интерактор и свет вешает
-    // модуль или restore поверх через attach_prop_interact / attach_prop_light.
     Entity e = spawn_prop(reg, world, worldPos, anchor,
                           Interactable::Kind::Count,
                           fall_mode_from_u8(d.fallMode),
@@ -738,14 +642,6 @@ Entity attach_prop_interact(Registry& reg, Entity prop, InteractId id)
 std::uint32_t clear_layer_props(Registry& reg, LayerId layer) {
 
     std::vector<Entity> old_;
-    // StaticPropTag marks the floor roster (terminals, shields, padic bulbs) —
-    // spawn_prop attaches it. The roster is NOT "whatever carries an anchor":
-    // containers hold a SubVoxelAnchor too ([container.cpp] spawn) and never
-    // the tag, and when this view keyed on the anchor it wiped every crate on
-    // every floor at arrival, refresh_floor_props being called right after
-    // refresh_floor_containers (markoaudit-systems.md §1.2 — 38 of 38 crates,
-    // including ones just restored from the save). Detached ragdolls lose the
-    // tag on detach and are left alone — they belong to the live sim.
     auto view = reg.view<const StaticPropTag, const SubVoxelAnchor, const Transform>();
     for (auto e : view) {
         if (view.get<const Transform>(e).layer == layer)
@@ -755,48 +651,9 @@ std::uint32_t clear_layer_props(Registry& reg, LayerId layer) {
     return static_cast<std::uint32_t>(old_.size());
 }
 
-// ── «ПОЛ», «ПОТОЛОК» И «СТЕНА» — СЛОВА ФРЕЙМА, А НЕ БУКВЫ ОСИ ──────────────
-// Закон проекта (CANON §«Гравитация — это ФРЕЙМ, а не буква оси… „вверх“ —
-// производная от фрейма в данной точке, а не +Z») плюс закон изотропии
-// ([isotropy-law]: x/y/z равноправны, ни одна ось не привилегирована). До
-// 2026-11-08 три сеялки ниже писали «пол» как `cell(x, y, z - 1)`, «потолок»
-// как `cell(x, y, z + 1)`, а «стену» как соседей по x/y, — и шапка первой из
-// них при этом ОБЕЩАЛА «isotropically». При боковом режиме щиток искал стену в
-// плоскости, перпендикулярной настоящей тяге, а лампы вешались в стену.
-//
-// ИДИОМА ВЗЯТА ЦЕЛИКОМ У АНТУРАЖА: bake_antourage@antourage.cpp:712 спрашивает
-// у поля мира `gravity_frames()` ([world/gravity.h]) и при режиме Zero одевает
-// ВСЕ ШЕСТЬ граней, потому что без тяги «потолок» и «пол» — одно слово. Здесь
-// тот же словарь: вертикаль — `f.axis`, «вверх» — `f.upSign`, две «горизонтали»
-// — `f.tanA`/`f.tanB`, и ни одна строка ниже не пишет `z + 1`.
-//
-// РАЗНИЦА С АНТУРАЖЕМ — В СЧЁТЧИКЕ, И ЭТО РЕШЕНИЕ, А НЕ ДЕТАЛЬ (мой выбор для
-// Zero, названный вслух). Антураж тратит БЮДЖЕТ ходоков на фрейм и потому
-// делит его на число фреймов — так велит doc-comment `gravity_frames`.
-// Сеялки пропов бюджета на фрейм не тратят: они бросают ОДИН жребий НА КЛЕТКУ
-// (per2000 из строки этажа) или держат ОДНУ лампу на блок решётки. Поэтому
-// шесть граней Zero входят сюда не шестью проходами, а РАСШИРЕНИЕМ НАБОРА
-// КАНДИДАТНЫХ ГРАНЕЙ при ОДНОМ проходе:
-//   • жребий остаётся один на клетку — плотность, заказанная строкой этажа,
-//     означает одно и то же число устройств при любом режиме. Шесть проходов
-//     дали бы до шести щитков в одной клетке и шестикратный ковёр — ровно та
-//     ошибка «бюджет умножился на фреймы», от которой предупреждает
-//     [world/gravity.h];
-//   • какую из граней вещь займёт, решает ДЕТЕРМИНИРОВАННЫЙ приоритет (порядок
-//     `gravity_frames`, т.е. ось по возрастанию): первая подходящая забирает.
-//     Перебора «на этой не вышло — пробуем следующую» нет: он сделал бы
-//     плотность функцией порядка фреймов;
-//   • занятая грань задаёт вещи её ЛОКАЛЬНЫЙ фрейм: станок, выбравший опору по
-//     −X, ищет стену за спиной в плоскости, перпендикулярной −X. При ОСЕВОМ
-//     режиме выбора нет (грань одна), локальный фрейм тождественно равен
-//     объявленному — расстановка NegZ остаётся бит-в-бит той же, что была.
-
 // Грань-кандидат: ось + знак шага ОТ клетки вещи К опоре (та же полярность,
 // что `dir` у якоря, только с противоположного конца — см. anchor_face_pack).
 
-// Касательные оси ОДНОЙ грани — тот же единственный словарь: ось 0 → (1,2),
-// 1 → (0,2), 2 → (0,1). Нужен сеялкам, чей локальный фрейм выведен из занятой
-// грани, а не из объявленного (режим Zero).
 static inline GravityFrame seed_axis_frame(int axis) {
     return axis_frame(axis, 1, /*pull*/false);
 }
@@ -821,9 +678,6 @@ static inline vec3 seed_cell_centre(int x, int y, int z) {
                 (static_cast<float>(z) + 0.5f) * kCellSize};
 }
 
-// Насколько реальная поверхность грани УТОПЛЕНА внутрь клетки, в метрах.
-// Лепленые стены не кончаются на границе клетки: «заподлицо с границей» вешало
-// панель в воздухе (скрин владельца 2026-08-20, парящий щиток).
 static inline float surface_recess_m(const SurfaceFace& sf) {
     return static_cast<float>(anchor_face_dir(sf.face) > 0
                                   ? kSubDim - 1 - sf.layer
@@ -831,21 +685,12 @@ static inline float surface_recess_m(const SurfaceFace& sf) {
            kVoxelSize;
 }
 
-// Плоскость реальной поверхности грани в МЕТРАХ по оси грани. `cellAxisCoord`
-// — НЕврапнутая координата опорной клетки (метры обязаны остаться смежными с
-// клеткой вещи). Правило кромки — то же, что у антуража (`ceiling_face`):
-// воздушная сторона слоя, а она зависит от знака грани, не от буквы оси.
 static inline float surface_plane_m(const SurfaceFace& sf, int cellAxisCoord) {
     const int edge = anchor_face_dir(sf.face) > 0 ? sf.layer + 1 : sf.layer;
     return static_cast<float>(cellAxisCoord) * kCellSize +
            static_cast<float>(edge) * kVoxelSize;
 }
 
-// Запись якоря ИЗ записи примитива поверхностей — обратное отображение
-// `anchor_face_uv` ([world/anchor.h]: X-грань → (y,z), Y → (x,z), Z → (x,y)):
-// слой поверхности едет по ОСИ грани, представительная колонка (su,sv) — по её
-// тангенсам. Три сеялки писали это руками, каждая со своей буквой оси, — и
-// Z-вариант у них был просто ДРУГИМ кодом, а не тем же законом.
 SubVoxelAnchor anchor_from_surface(const SurfaceFace& sf) {
     const GravityFrame t = seed_axis_frame(anchor_face_axis(sf.face));
     std::uint8_t sub[3] = {0, 0, 0};
@@ -862,14 +707,6 @@ SubVoxelAnchor anchor_from_surface(const SurfaceFace& sf) {
     a.face = sf.face;
     return a;
 }
-
-// ---- ТРИ ГЛАГОЛА ПОСТАНОВКИ (контракт — в шапке [prop_system.h]) ----------
-// Арифметика ниже — ТА САМАЯ, что жила внутри трёх сеялок; теперь она здесь
-// одна, а сеялки стали вызывающими. Половина кельи, от которой зависит
-// бит-в-бит воспроизводимость прежней расстановки: сдвиг «заподлицо» считается
-// от ПОЛУКЛЕТКИ (`0.5 * kCellSize` — там стоял литерал 1.0, число без
-// происхождения при kCellSize == 2), а шаг к опоре берётся из грани
-// (`anchor_face_dir`), а не из локальной переменной знака.
 
 // Шаг ОТ опоры К вещи: нормаль грани. Клетка вещи = клетка опоры + этот шаг.
 static inline SeedCell face_step_from(int cx, int cy, int cz,
@@ -1070,43 +907,14 @@ int room_stand_spots(const World& world, const FloorRooms& rooms,
                     // остаться смежными); врап — только для вопросов к сетке.
                     const int x = b.x + dx, y = b.y + dy, z = b.z + dz;
                     if (room_at(rooms, x, y, z) != id) continue; // чужая клетка
-                    // МЕСТО ДЛЯ ВЕЩИ — ВОПРОС К АТОМАМ, А НЕ К ТИПУ КЛЕТКИ.
-                    // Здесь стояло `grid.cell(...) != kCellAir -> continue`, и
-                    // ЗАМЕР назвал цену: на этаже хрущей 17 100 клеток из
-                    // 18 810 отлетали ровно этим тестом и НИ ОДНА — отсутствием
-                    // пола или стены. Причина архитектурная: перегородки
-                    // квартиры — субвоксельные ПОЛОСЫ ВНУТРИ своей же клетки
-                    // (`put_hlayer`, khrushi_gen.cpp), поэтому почти каждая
-                    // клетка квартиры типизирована «не воздух», оставаясь на
-                    // 90% воздухом. Тип клетки — кэш «тут есть материя» (S2), и
-                    // как предикат «сюда нельзя встать» он врёт в ОБЕ стороны.
-                    // Честный вопрос — «клетка не забита целиком».
                     if (grid.mask(x, y, z).full()) continue;
 
-                    // ВЕС КЛЕТКИ — ОТ ВРАПНУТОЙ КООРДИНАТЫ, и это не
-                    // косметика: `spatial_hash` сам не врапает, а бокс
-                    // комнаты на шве тора законно даёт x = 128..130. Без
-                    // врапа одна и та же физическая клетка получала бы
-                    // РАЗНЫЙ вес в зависимости от того, какой бокс её накрыл,
-                    // — второй ответ на вопрос «вес этой клетки». Все три
-                    // сеялки хешируют врапнутые 0..127.
                     const std::uint32_t sc = giga::spatial_hash(
                         wrap_macro(x), wrap_macro(y), wrap_macro(z), salt);
-                    // ОТСЕЧКА ПО ХЕШУ ИДЁТ ПЕРЕД ГЕОМЕТРИЕЙ, и выход от этого
-                    // бит-в-бит тот же: годность — ЧИСТЫЙ предикат клетки, а
-                    // для кандидата, который и так не попадёт в выдачу,
-                    // вставка есть no-op. Цена вопроса измерена: запрос
-                    // поверхностей — 64 колонки, и на падике их 1.18 млн
-                    // клеток × до пяти запросов.
                     int at = n;
                     while (at > 0 && score[at - 1] > sc) --at;
                     if (at >= cap) continue; // хуже всех, кого уже держим
 
-                    // Опора снизу — «пол» СЛОВО ФРЕЙМА (не z-1), и вопрос
-                    // задаётся АТОМАМ (S2: «вопрос локальный, отвечают
-                    // атомы»), а не типу клетки. Дешёвая НЕОБХОДИМАЯ отсечка
-                    // впереди — в клетке опоры обязана быть материя
-                    // (`cell != kCellAir` и есть S2-кэш «маска непуста»).
                     int di = -1;
                     for (int i = 0; i < faces.nDown && di < 0; ++i) {
                         const SeedCell s = seed_step(x, y, z, faces.down[i].axis,
@@ -1116,12 +924,6 @@ int room_stand_spots(const World& world, const FloorRooms& rooms,
                             grid, s.x, s.y, s.z,
                             anchor_face_pack(faces.down[i].axis,
                                              -faces.down[i].sign));
-                        // ТРЕТИЙ ВОПРОС — ТОТ ЖЕ, ЧТО У ГЕЙТА СПАВНА (S20.5):
-                        // грань может быть экспонирована, а материя под ней
-                        // не держать нагрузки (рубл, среда), и тогда
-                        // `spawn_prop_from_id` откажет уже ПОСЛЕ того, как
-                        // искатель назвал место. Спрашиваем здесь — и
-                        // «искатель = глагол» становится тождеством.
                         if (f.columns > 0 &&
                             anchor_alive(world, anchor_from_surface(f)))
                             di = i;
@@ -1187,13 +989,6 @@ std::uint32_t collect_interactable_positions(const Registry& reg, LayerId layer,
     return n;
 }
 
-// stamp_shield_programs, assign_lamp_shields и collect_static_prop_mesh_instances
-// переехали в L5 навес света ([game/prop_light.cpp], П4а).
-
-// find_nearest_interactable / interaction_step / prop_interact_step СНЕСЕНЫ
-// 2026-11-07 — см. надгробие в prop_system.h: прод-вызовов ноль (отложки
-// wired §52), жили только тестами на сами символы; выбор цели — закон фокуса.
-
 std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
                                   vec3 bodyHalf, float totalKg,
                                   float restitution, float friction,
@@ -1201,9 +996,6 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
     if (!reg.valid(root) || !reg.all_of<Transform>(root)) return 0;
     const FormDef& def = form_def(form);
     if (def.count == 0) return 0;
-    // СМЕНА ВОДИТЕЛЯ (CANON S28.3): с этой строки частями тела владеет
-    // солвер, и кинематическая поза живого (`BodyParts`) мертва — иначе
-    // корень трупа рисовал бы поверх своих сегментов застывшую позу живого.
     reg.remove<BodyParts>(root);
 
     const Transform& rootTr = reg.get<Transform>(root);
@@ -1215,9 +1007,6 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
     const vec3 tint = reg.all_of<Renderable>(root)
                           ? reg.get<Renderable>(root).color
                           : vec3{0.5f, 0.5f, 0.5f};
-    // МЕШИ ЧАСТЕЙ (И5б-3): вид тела (`Appearance` корня — тот же, что у
-    // живого) называет силуэт ЭТОГО плана — труп лежит частями той же модели,
-    // что ходила; нет — формой физики, как прежде.
     std::uint16_t silFirst = kMeshNone;
     if (const Appearance* ap = reg.try_get<const Appearance>(root);
         ap != nullptr && ap->silhouette < kSilhouetteCount &&
@@ -1239,10 +1028,6 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
         rr->layer = seg_layer(0);
     }
 
-    // РАСКЛАДКА — ОДНА ФУНКЦИЯ ПОЗЫ ([game/body_pose.h], CANON S28.3): доли
-    // строк — от габарита ЭТОГО тела (S11) в КАДРЕ тела — верх против
-    // гравитации этажа, перёд по взгляду, — а не по мировым осям. Та же поза
-    // покоя, которую нарисует живое тело, — второй раскладки нет.
     PartPose pose[kMaxFormSegs];
     const BodyScale scale = body_scale(gf, bodyHalf);
     form_rest_pose(form, scale, body_frame(gf, look), basePos, pose);
@@ -1279,14 +1064,6 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
         made[i] = seg;
         ++n;
 
-        // СВЯЗЬ — ШАРНИР В ТОЧКЕ СУСТАВА (CANON S28, И1б): якоря — точка
-        // сустава в осях части и в осях родителя ([game/body_pose.h]
-        // `form_part_joint`), длина ноль — точки совпадают, и рука висит на
-        // плече, а не на штанге от центра торса. До 2026-11-25 связь шла
-        // центр-к-центру длиной в расстояние между ними: рычаг нулевой,
-        // момента связь не давала, и часть вертелась вокруг своего центра.
-        // Верёвка (`rope`) остаётся строкой данных: длина ноль у неё значит
-        // «не дальше сустава».
         const Entity parent =
             (sd.parent == kFormNoParent) ? root : made[sd.parent];
         const PartJoint pj = form_part_joint(form, scale, i);

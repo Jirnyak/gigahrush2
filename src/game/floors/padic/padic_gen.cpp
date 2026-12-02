@@ -1,53 +1,14 @@
-// PADIC geometry — the dormitory tower, per the owner's sketch (2026-07-31).
-//
-// VERTICAL MODULE: a storey is EXACTLY 3 cells (6 m), storeys at b = 0,3,...,123.
-// The top cell of each storey carries the two-slab sandwich in its top quarter:
-// sub-layer sz=6 is this storey's CEILING (plaster/whitewash) and sz=7 is the
-// NEXT storey's floor (lino in corridors, parquet in apartments). Two materials
-// in one cell means a "sub_material" page per sandwich cell ([world/subfield.h])
-// — the owner accepted that cost explicitly over splitting the sandwich across
-// the cell boundary. Free interior height is 8+8+6 = 22 sub-voxels = 5.5 m.
-// Cells 126..127 are the attic: a 2-cell crawl whose top carries the sandwich
-// that serves as storey 0's floor (the torus wraps in z).
-//
-// PLAN: ONE plan shared by every storey (a real padik repeats its floorplan).
-// Corridors 2 cells wide run along the elevator lattice lines (x and y ∈
-// {16,17, 48,49, 80,81, 112,113}), so every lattice lobby lands on a corridor
-// crossing. The 30x30 blocks between are BSP-split into apartments (solid
-// walls, one entry door onto a corridor-facing perimeter edge) and each
-// apartment into rooms (a door per split — kitchen/rooms parquet, the two
-// smallest rooms lino: toilet and kitchen niche). Walls are thin — 2 sub-voxels
-// (0.5 m), centred in their cell — and run floor to ceiling.
-//
-// STAIRS: the classic padik shaft, one per chosen block (staggered, 8 per
-// floor): a 4x2-cell box south of an X-corridor. Two 1-cell-wide flights of 11
-// steps each (rise 1/8, going 2/8) plus the landing as the 12th riser = 24
-// risers = exactly one storey. Flights are 2/8-thick sloped slabs — closed
-// risers, per "пролёты сплошные", but the space under them stays open, which is
-// also what gives the flight above your head its 3 m of clearance. The shaft is
-// vertically continuous: no sandwich over the flights, so the stairwell spirals
-// the full torus. Some flights are procedurally buried under rubble.
-//
-// GRATES: the corridor floor strips are bars — 1/8 solid, 1/8 gap, alternating
-// along x ("1/8 0 1/8 0"), with NO ceiling slab beneath, so you look down
-// through them into the storey below. Bars, deliberately not a checkerboard:
-// the checkerboard is the most expensive render pattern in the game
-// ([voxels.md] §Rendering) and bars merge to 4 boxes a cell.
-//
-// HOLES: some floors are breached — ragged sub-voxel blobs (unions of discs at
-// 0.25 m resolution, never neat rectangles) punched through both sandwich
-// layers, varying per storey.
 #include "core/rng.h"
 #include "game/floors/padic/padic.h"
 
-#include "game/floor_window.h" // язык игры для модуля: двери, словари, глаголы
-#include "world/medium.h" // kGasField (fluid.h умер)
-#include "world/destruct.h" // kSubMaterialName
+#include "game/floor_window.h"
+#include "world/medium.h"
+#include "world/destruct.h"
 #include "world/lattice.h"
 #include "world/materials.h"
-#include "world/stain.h"    // kStainFieldName, StainRGB
+#include "world/stain.h"
 #include "world/subfield.h"
-#include "world/matter_stamp.h" // put_bits/put_cell/put_sub — писатель материи генератора
+#include "world/matter_stamp.h"
 #include "world/types.h"
 #include "world/world.h"
 
@@ -58,15 +19,11 @@ namespace giga::game {
 
 namespace {
 
-// ---- storey layout ---------------------------------------------------------
 inline constexpr int kStorey = 3;      // cells per storey
 inline constexpr int kLastBase = 123;  // storeys at b = 0,3,...,123; 126..127 attic
 inline constexpr int kCeilW = 6;       // sandwich: ceiling sub-layer == mask word 6
 inline constexpr int kFloorW = 7;      // sandwich: floor sub-layer  == mask word 7
 
-// One sz layer of a SubMask is exactly one 64-bit word (sub_bit = sx + 8*sy +
-// 64*sz), so a layer-wide stamp is a single OR. These are the three patterns
-// the generator lives on:
 inline constexpr std::uint64_t kAllBits = ~std::uint64_t{0};
 // Thin wall bits inside one layer: sy in {3,4} / sx in {3,4}.
 inline constexpr std::uint64_t kWallY34 = 0x000000FFFF000000ull;
@@ -87,7 +44,6 @@ inline int rnd(std::uint32_t& s, int lo, int hi) { // inclusive
     return lo + static_cast<int>(lcg(s) % static_cast<std::uint32_t>(hi - lo + 1));
 }
 
-// ---- the shared plan ---------------------------------------------------------
 struct PlanWall {
     std::uint8_t axis; // 0: wall line x==c spanning y; 1: wall line y==c spanning x
     std::uint8_t c;
@@ -97,16 +53,9 @@ struct PlanWall {
 struct PlanStair {
     std::uint8_t x, y; // box cells [x, x+3] times rows {y (flight A), y+1 (flight B)}
 };
-// A rectangle of WALL LINES, in unwrapped coordinates (a block on the torus seam
-// runs past 127 and every emitted cell wraps). Interior cells are strictly
-// inside the lines.
 struct Rect {
     int x0, x1, y0, y1;
 };
-// Роль BSP-листа в плане — знание, которое раньше умирало вместе с листом
-// (rooms-object C: модуль знает свои комнаты и обязан их объявить). НЕ вид
-// комнаты (S12.2) — внутренняя пометка планировщика, из которой модуль
-// выводит ОБЪЯВЛЕННОЕ предложение и материал пола.
 enum : std::uint8_t {
     kLeafDwelling = 0, // жилая комната квартиры (паркет)
     kLeafToilet = 1,   // самый малый лист квартиры — санузел (лино)
@@ -139,9 +88,6 @@ void add_wall(Plan& p, int axis, int c, int a0, int a1) {
     p.walls.push_back({static_cast<std::uint8_t>(axis), w8(c), w8(a0),
                        static_cast<std::uint8_t>(a1 - a0 + 1)});
 }
-// Сечение полотна — ТА ЖЕ полоса, которой `stamp_walls` штампует стену
-// (`kWallX34` у линии x == c, `kWallY34` у линии y == c), на все восемь слоёв
-// клетки: проём есть ровно то место, где стена эту полосу пропустила.
 SubMask wall_section(int axis) {
     SubMask m;
     const std::uint64_t pat = axis == 0 ? kWallX34 : kWallY34;
@@ -155,9 +101,6 @@ void add_door(Plan& p, int x, int y, int axis) {
     p.opening[p2(x, y)] = 1;
 }
 
-// Guillotine BSP. `doors`: punch a connecting door in every split wall (room
-// mode); apartment mode leaves siblings solid. minSpan is in wall lines, so the
-// smallest leaf interior is minSpan-1 cells.
 void bsp(Plan& p, std::uint32_t& rng, Rect r, int minSpan, bool doors,
          std::vector<Rect>& leaves) {
     const int w = r.x1 - r.x0, h = r.y1 - r.y0;
@@ -190,17 +133,10 @@ void fill_mat(Plan& p, const Rect& r, std::uint8_t mat, bool interiorOnly) {
             p.floorMat[p2(x, y)] = mat;
 }
 
-// One apartment: subdivide into rooms, tag the two smallest as wet rooms
-// (lino: toilet + kitchen niche), and punch the entry door on a corridor-facing
-// perimeter edge of the block.
 void furnish_apartment(Plan& p, std::uint32_t& rng, const Rect& apt,
                        const Rect& block) {
     std::vector<Rect> rooms;
     bsp(p, rng, apt, 5, /*doors=*/true, rooms);
-    // Two smallest rooms go lino. Plain selection sort over a handful.
-    // Тот же выбор даёт листьям РОЛИ (rooms-object C): pass 0 — санузел,
-    // pass 1 — кухонная ниша, остаток — жилые. Роль рождается там же, где
-    // рождается материал пола, — план знает свои комнаты и объявляет их.
     for (int pass = 0; pass < 2 && pass < static_cast<int>(rooms.size()); ++pass) {
         std::size_t best = 0;
         long bestArea = 0x7FFFFFFF;
@@ -215,9 +151,6 @@ void furnish_apartment(Plan& p, std::uint32_t& rng, const Rect& apt,
         rooms.erase(rooms.begin() + static_cast<long>(best));
     }
     for (const Rect& r : rooms) p.rooms.push_back({r, kLeafDwelling});
-    // Entry: an edge lying on the block perimeter (every perimeter line faces a
-    // corridor). Fallback — a landlocked apartment (rare) opens into its
-    // neighbour instead: communal.
     struct Edge { int axis, c, lo, hi; };
     Edge cand[4];
     int n = 0;
@@ -232,12 +165,6 @@ void furnish_apartment(Plan& p, std::uint32_t& rng, const Rect& apt,
     else add_door(p, at, e.c, 1);
 }
 
-// The plan is a pure function of (seed, number) — the SAME pair every consumer
-// holds. That is only safe because there is exactly ONE floor seed in the app:
-// door_build now reaches floor_doorways with streamer.floor_seed_of(), the seed
-// the geometry was generated from. (A second "door seed" once existed and put
-// walls and doors in two different buildings — 1302 of ~26k doorways survived
-// the coincidence. One floor, one seed.)
 void build_plan(Plan& p, unsigned seed, int number) {
     p.floorMat.assign(static_cast<std::size_t>(kMacroDim) * kMacroDim, kMatLino);
     p.grate.assign(p.floorMat.size(), 0);
@@ -314,10 +241,6 @@ void build_plan(Plan& p, unsigned seed, int number) {
     }
 }
 
-// ---- grid stamping -----------------------------------------------------------
-
-// put_bits / put_sub — одна дверь ядра [world/matter_stamp.h] (2026-12-01).
-
 // The sandwich of one storey, at cell layer zc (== b+2, or 127 for the attic).
 void stamp_sandwich(MacroGrid& g, SubField<CellType>& sm, const Plan& p,
                     int zc) {
@@ -327,14 +250,6 @@ void stamp_sandwich(MacroGrid& g, SubField<CellType>& sm, const Plan& p,
             const std::uint8_t mat = p.floorMat[i2];
             if (mat == 0) continue; // stair shaft: open, landings stamped there
             if (p.grate[i2]) {
-                // Bars with nothing underneath: look straight down a storey.
-                // Строка — `tread`, «walkway grate, 25 cm studs»: решётка тут
-                // ГЕОМЕТРИЯ (сквозные прутья, вид на этаж ниже), и строка
-                // материала описывает ровно её. Прежде стояла
-                // `electric_grate` — материал, существовавший только ради
-                // снесённого `get_cell_hazard`, который бил током независимо
-                // от щитка (разбор в [combat.h], снос 2026-09-23). Планировка
-                // не изменилась ни на клетку: `p.grate` — политика модуля.
                 put_bits(g, sm, x, y, zc, kFloorW, kGrateBars, kMatTread);
                 continue;
             }
@@ -366,10 +281,6 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b) {
     }
 }
 
-// One stairwell for one storey: two 11-step flights of 2/8-thick sloped slab,
-// the mid landing as the 12th riser (level 12, 3 m), arrival at level 24 onto
-// the entry strip stamped into the sandwich layer. Hash-chosen flights are
-// buried under rubble.
 void stamp_stair(MacroGrid& g, SubField<CellType>& sm, const PlanStair& st,
                  int b, std::uint32_t storeyHash) {
     const int X = st.x, Y = st.y;
@@ -396,9 +307,6 @@ void stamp_stair(MacroGrid& g, SubField<CellType>& sm, const PlanStair& st,
                     put_sub(g, sm, X, Y, b, SX, SY, L, kMatConcrete);
         }
     }
-    // Entry strip: the shared landing at the shaft mouth — this storey's slab
-    // at b+2 is the level-24 arrival of THIS storey's climb and the departure
-    // landing of the storey above. Concrete both layers: uniform, no page.
     for (int row = 0; row < 2; ++row) {
         put_bits(g, sm, X, Y + row, b + 2, kCeilW, kEntryX04, kMatConcrete);
         put_bits(g, sm, X, Y + row, b + 2, kFloorW, kEntryX04, kMatConcrete);
@@ -482,20 +390,7 @@ void punch_holes(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int zc,
     }
 }
 
-// The mandatory lattice ([torus-nav-baking]): open shaft columns only.
-//
-// МОГИЛА ТЕЛЕПОРТ-ОБВЕСА (решение владельца 2026-08-27, elevators-2x2.md):
-// лобби 7×7 на каждом ярусе, hub-pad перекраска узловых слоёв и четыре синих
-// угловых столба kMatHubPad во всю высоту умерли вместе с бескабинным
-// телепортом — единая система теперь = 4 закрытых лифтовых столба
-// (stamp_lift_pillars поверх модуля) + 12 открытых шахт-колодцев. Коридоры
-// и так бегут по линиям решётки (см. шапку файла), так что связность узлам
-// дают они, а не расчищенное лобби. Маркер эвакуации — отдельная система,
-// остаётся.
 void stamp_lattice(MacroGrid& g, SubField<CellType>& sm, int number) {
-    // The radius comes from [game/fast_travel.h], not from locals here. It used
-    // to be a local, and that made the geometry and the "are you at a shaft"
-    // test two independent numbers that happened to agree.
     constexpr int kShaftR = kFastShaftR;
     for (int ny = 0; ny < kLatticeDim; ++ny) {
         for (int nx = 0; nx < kLatticeDim; ++nx) {
@@ -508,57 +403,27 @@ void stamp_lattice(MacroGrid& g, SubField<CellType>& sm, int number) {
                         g.clear_cell(x, y, z);
                         sm.drop_page(macro_index(x, y, z));
                     }
-            // Краска экстракшн-лобби (kMatExtract кольцом на этаже 0) снесена
-            // вместе со всем падом-банком (владелец 2026-11-08): легаси-луп,
-            // ядру не принадлежал.
         }
     }
 }
 
 } // namespace
 
-// THE MODULE'S LAWS, declared BEFORE any geometry exists.
-//
-// A floor is a sub-game with its own rules ([floors.md]); this is where it says
-// what they are. Split out of the generator on 2026-08-06 because the two were
-// fused, and that fusion is what forced a visited floor to be GENERATED before
-// its snapshot could be laid over it: the frame lives here, the voxels do not,
-// so a restored floor can now get its laws without rebuilding geometry it is
-// about to throw away.
-//
-// Runs on EVERY floor entry, generated or restored. Idempotent by construction:
-// get_or_create returns the resident registry, and the frame is two assignments.
 void padic_declare_rules(World& world, int /*number*/, const FloorSpec& /*spec*/,
                          unsigned /*seed*/) {
     // The sub-material registry has to exist before either geometry writer —
     // the generator's put_bits or the snapshot reader's ensure_page — touches it.
     world.subfields().get_or_create<CellType>(kSubMaterialName);
 
-    // The regime is runtime state ([world/gravity.h]) — this is its entry-time
-    // default; the game may flip it later and consumers re-read it, they never
-    // cache the module constant. It is NOT in the floor snapshot, and must not
-    // be: gravity is a property of the MODULE, not of the saved bytes.
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
     world.gravity().regime = kPadicGravity;
 }
 
-// THE MODULE'S RULES LAID ON TOP OF FINISHED GEOMETRY.
-//
-// Runs after the floor exists, whether it was generated fresh or restored from a
-// snapshot — so a revisited floor gets its water and gas back even though the
-// snapshot carries geometry only. Positions come from the module's own lattice
-// and plan, not from reading the grid, so this is deterministic in
-// (seed, number) exactly like the geometry and the doorways are.
 void padic_apply_rules(World& world, int number, const FloorSpec& /*spec*/,
                        unsigned seed) {
     Plan p;
     build_plan(p, seed, number);
 
-    // ВОДА = МАТЕРИЯ автомата (fluid-поле УМЕРЛО, чистка 2026-08-24 «не
-    // щадя»): ямы наливаются water-атомами ПО УРОВНЮ снизу вверх — циклом
-    // модуля поверх глагола ядра `put_atom` ([world/matter_stamp.h]): плоская
-    // вода в фикспоинте с рождения. frac клетки = доля объёма водой. Агрегаты
-    // сред пересчитывает обход рождения этажа (`floor_awaken`), не модуль.
     SubField<CellType>& subMat =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
     auto pour_level = [&](int cx, int cy, int cz, float frac) {
@@ -566,9 +431,6 @@ void padic_apply_rules(World& world, int number, const FloorSpec& /*spec*/,
         const SubMask& m = world.grid().masks()[ci];
         int quanta = static_cast<int>(frac * kSubVoxels);
         for (int b = 0; b < kSubVoxels && quanta > 0; ++b) {
-            // sub_bit растёт по z старшими битами — порядок b и есть «снизу
-            // вверх» послойно. Свободен атом по S16.1: без бита маски, и в
-            // странице (если она есть) — воздух.
             if (m.test(b)) continue;
             if (const CellType* pg = subMat.page(ci); pg && pg[b] != kCellAir)
                 continue;
@@ -578,12 +440,6 @@ void padic_apply_rules(World& world, int number, const FloorSpec& /*spec*/,
     };
 
 
-    // Water: lattice pit (z=0..2) and stair landing sumps. ЛИФТОВЫЕ узлы
-    // ПРОПУСКАЮТСЯ (владелец 2026-11-08, «шахта инвариантна»): их столб
-    // проштампован stamp_lift_pillars, и вода в колодце под полом кабины —
-    // чужой писатель в защищённом объёме. Щит ([floor_gen.h]
-    // stamp_lift_protection) ловит карв, но штампуется ПОСЛЕ apply_rules —
-    // этому писателю закон ставится предикатом самого столба.
     for (int ny = 0; ny < kLatticeDim; ++ny) {
         for (int nx = 0; nx < kLatticeDim; ++nx) {
             int cx = lattice_coord(nx);
@@ -633,9 +489,6 @@ void generate_padic_floor(World& world, int number, const FloorSpec& spec,
             stamp_stair(g, sm, p.stairs[s], b,
                         hash_u32(sh ^ (0x57A12u + static_cast<std::uint32_t>(s))));
     }
-    // Attic: the 2-cell crawl whose sandwich is storey 0's floor. No holes —
-    // the arrival floor stays solid. Stair entry strips so the ground-storey
-    // landings have something to stand on.
     stamp_sandwich(g, sm, p, kMacroDim - 1);
     for (const PlanStair& st : p.stairs)
         for (int row = 0; row < 2; ++row) {
@@ -668,45 +521,19 @@ std::uint32_t padic_doorways(int number, unsigned seed,
 
 std::uint32_t padic_rooms(int number, unsigned seed, FloorRooms& out,
                           const FloorSpec* spec) {
-    // Тот же приём, что padic_doorways: план — чистая функция (seed, number),
-    // объявление перештамповывается на каждом входе (generate И restore, закон
-    // масок S18), порядок обхода детерминирован — он и есть источник
-    // устойчивости RoomId между сессиями.
     Plan p;
     build_plan(p, seed, number);
 
-    // ОБЪЯВЛЕННОЕ предложение по роли листа (S12.4: неразрушимая часть —
-    // работает с генерации, до всякой расстановки). Шкала — референсная
-    // 8..40 ([rooms-object.md] §разведка): жилая спать 30 — канонический
-    // пример S13.3 («своя жилая комната: объявлено 30»); санузел сортир 20 и
-    // ниша есть 12 — вполсилы от полноценного оснащения (полное даёт проп,
-    // S12.3); кладовка хранить 15 — полка без ящика хранит хуже склада.
     std::int16_t declared[4][kVerbCount] = {};
     declared[kLeafDwelling][kVerbSleep] = 30;
     declared[kLeafToilet][kVerbToilet] = 20;
     declared[kLeafKitchen][kVerbEat] = 12;
     declared[kLeafStrip][kVerbStore] = 15;
-    // ВОДА — ОБЪЯВЛЕННОЕ (водопровод есть архитектура, S12.4), и те же числа,
-    // что у хрущей: кухонный кран 14, сортирный 10. Замер `--action nuzhdy`
-    // на этаже 0 дал жажде 17 комнат из 14742 — и те ОСНАЩЕНИЕМ, то есть
-    // бутылками в ящиках, а не водопроводом; 162 тела из 419 при этом хотели
-    // пить. Жажда падает первой по построению ([game/needs.h]).
     declared[kLeafKitchen][kVerbDrink] = 14;
     declared[kLeafToilet][kVerbDrink] = 10;
-    // Гермокласс — решение МОДУЛЯ (S12.1). ВЕРДИКТ ВЛАДЕЛЬЦА 2026-08-29
-    // (плейтест: «дверь не ломается — точно баг»): жилой фонд падика — НЕ
-    // гермозоны. Прежняя разметка (наследие таксономии Living) вешала
-    // door_hermetic (65535 = неразрушимо МАТЕРИАЛОМ, S17) на каждую из
-    // ~15k квартирных дверей — весь этаж стоял за неломаемыми полотнами.
-    // Квартирные двери теперь сталь 384: ломаются упорным карвом, дольше
-    // стены. Гермотег остаётся настоящим гермозонам (гермолобби blame).
     const std::uint16_t tags[4] = {0, 0, 0, 0};
 
     std::uint32_t n = 0;
-    // Один 2D-план на все ярусы (настоящий падик повторяет планировку), но
-    // РАЗНЫЕ ярусы — РАЗНЫЕ комнаты (S12.1): свой RoomId на каждый storey.
-    // Зона яруса — все его 3 клетки (b..b+2): сэндвич принадлежит комнате
-    // под ним, дыр между ярусами нет.
     for (int b = 0; b <= kLastBase; b += kStorey)
         for (const PlanRoom& pr : p.rooms) {
             const int sx = pr.r.x1 - pr.r.x0 - 1; // интерьер строго внутри линий

@@ -88,8 +88,6 @@ Entity attach_prop_light(Registry& reg, Entity prop, LightId id) {
 
 std::uint32_t stamp_shield_programs(Registry& reg, const FloorRooms* rooms,
                                     LayerId layer) {
-    // Жилой ритм — четыре фазы по две вахты: полный → рабочий → дежурный →
-    // тьма (уровни — решение владельца 2026-08-20, план time-watch шаг 2).
     static constexpr std::uint8_t kDwellLevels[4] = {100, 60, 25, 0};
     std::uint32_t n = 0;
     auto view = reg.view<const Transform, const Interactable>();
@@ -99,15 +97,12 @@ std::uint32_t stamp_shield_programs(Registry& reg, const FloorRooms* rooms,
             continue;
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
-        ShieldProgram prog{}; // дефолт — круглосуточный полный (S10)
+        ShieldProgram prog{};
         if (rooms != nullptr) {
             const int cx = static_cast<int>(tr.pos.x / kCellSize);
             const int cy = static_cast<int>(tr.pos.y / kCellSize);
             const int cz = static_cast<int>(tr.pos.z / kCellSize);
             const RoomId rid = room_at(*rooms, cx, cy, cz);
-            // Программа — из ДАННЫХ модуля, не из ветки по виду (правило
-            // владельца 2026-08-23): объявил «спать» — район дышит жилым
-            // ритмом; коридор/цех/улица — круглосуточно.
             if (rid != kNoRoom && rooms->room_declared(rid)[kVerbSleep] > 0)
                 std::copy(std::begin(kDwellLevels), std::end(kDwellLevels),
                           std::begin(prog.levels));
@@ -158,7 +153,6 @@ std::uint32_t assign_lamp_shields(Registry& reg, LayerId layer) {
         const Transform& tr = lamps.get<const Transform>(e);
         if (tr.layer != layer) continue;
         PropLight& pl = lamps.get<PropLight>(e);
-        // Фазы — только у общей сети, ровно как power cut (S15.4).
         if (static_cast<FlickerProfile>(pl.flicker) != FlickerProfile::Mains)
             continue;
         if (shields.empty()) continue; // этаж без щитков — круглосуточно
@@ -225,8 +219,6 @@ std::uint32_t collect_static_prop_mesh_instances(const Registry& reg, LayerId la
         inst.emissive  = mesh.emissive;
         inst.flags     = mesh.flags;
         inst.animPhase = mesh.animPhase;
-        // Фаза щитка гасит ПЛАФОН вместе со светом (S15.4 шаг 4): иначе
-        // обесточенная фазой лампа светила бы арматурой.
         if (const auto* pl = reg.try_get<const PropLight>(e);
             pl != nullptr &&
             static_cast<FlickerProfile>(pl->flicker) == FlickerProfile::Mains) {

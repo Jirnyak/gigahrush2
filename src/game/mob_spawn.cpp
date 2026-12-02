@@ -7,18 +7,18 @@
 #include <vector>
 
 #include "core/math.h"
-#include "core/wrap.h"        // wrap_dist2, wrap_pos — тороидальная арифметика
+#include "core/wrap.h"
 #include "ecs/components.h"
-#include "game/body_pose.h"   // BodyPlan — план тела при рождении (S28.2)
-#include "game/room.h"        // FloorRooms — пак селится в объявленной комнате
-#include "game/room_supply.h" // rooms_in_ctx
-#include "game/wander.h"     // WanderTarget — ноги при рождении, моб без них статуя
-#include "sim/physics.h"     // stand_centre — зазор контакта по оси гравитации
-#include "world/anchor.h"    // anchor_face_pack
-#include "world/gravity.h"   // regime_down, regime_frame
-#include "world/medium.h"    // medium_level_data — не ставить в утопленное
+#include "game/body_pose.h"
+#include "game/room.h"
+#include "game/room_supply.h"
+#include "game/wander.h"
+#include "sim/physics.h"
+#include "world/anchor.h"
+#include "world/gravity.h"
+#include "world/medium.h"
 #include "world/macro_grid.h"
-#include "world/surface.h"   // surface_face_at — реальная грань опоры
+#include "world/surface.h"
 #include "world/world.h"
 
 namespace giga::game {
@@ -26,31 +26,10 @@ namespace giga::game {
 namespace {
 
 
-// Attempts per mob to find a standable cell before giving up on that one. A
-// Derelict floor is 38% gap and 12% holes, so a handful of rejections is normal;
-// this bound is what keeps a pathological floor from spinning.
 constexpr int kPlaceTries = 24;
 
-// Rooms drawn before a pack accepts one that already holds a pack.
-//
-// A deep floor's budget (up to 4096 heads) outruns its room count (256 on a
-// stride-8 floor), so rooms MUST be shareable — "try a few unused ones, then take
-// what you get" is the only termination rule that keeps a floor's head-count intact
-// on exactly the floors that need the monsters most. Refusing to share would turn a
-// spatial change into a population regression.
 constexpr int kRoomTries = 24;
 
-// A cell a monster may be placed in: air, and not standing water.
-//
-// A sump's basin is sealed on all four sides by its kerb ([floor_gen.h] Standing
-// water), so a head placed there is a monster in a box: it can never reach the player,
-// the player can never reach it, and it counts against the floor's budget forever.
-// Today's basin cells are HALF-SOLID, so the air test already refuses them on type —
-// the water test states the rule rather than the accident, and it is the half that
-// survives a floor kind seeding an open pool, where the cell is plain air.
-//
-// `wet` is the layer's resolved fluid array (nullptr on a dry layer), fetched once per
-// spawn call rather than per candidate — a deep floor tests up to 98,304 candidates.
 bool placeable(const std::uint32_t* wet, const World& w, int x, int y, int z) {
     if (!floor_standable(w, x, y, z)) return false;
     if (!wet) return true;
@@ -59,12 +38,6 @@ bool placeable(const std::uint32_t* wet, const World& w, int x, int y, int z) {
     return (wet[ci] & 0xFFFFu) < kWetQuanta;
 }
 
-// A floor's spawn roster: the rows a weighted draw may pick, with prefix sums.
-//
-// One of these per ROOM KIND plus one unfiltered, built in a single 69-row pass. That
-// is 11 bit tests per surviving row — 759 in the worst case, over a permanently
-// cache-resident 2,484 B table, once per floor load — instead of rebuilding a roster
-// per pack, which at a deep floor's 4096-head budget would be 4096 x 69 row tests.
 struct Roster {
     std::uint8_t kind[kMobKindCount];
     std::uint32_t cum[kMobKindCount];
@@ -81,17 +54,6 @@ void roster_add(Roster& r, std::size_t row, std::uint32_t weight) {
 
 
 
-// Tier tint. This is a **gameplay read**, not decoration: in a dark corridor the
-// player must be able to tell a monster from a civilian instantly, so the palette
-// is split by axis rather than by hue-picking — monsters own the red/dark axis and
-// people own green-teal/blue/violet/cyan/amber (faction.h).
-//
-// The first attempt did pick hues, and collided: boss yellow (1.00, 0.92, 0.30)
-// was nearly indistinguishable from faction amber (0.95, 0.80, 0.22), and trash
-// grey-khaki read as wall. Brightness now rises with tier along one axis, so a
-// bigger threat is simply a hotter red.
-//
-// Render-only: deleting this changes pixels, never outcomes.
 vec3 tier_color(MobTier tier, std::uint32_t jitterKey) {
     static const vec3 kTierHue[static_cast<std::size_t>(MobTier::Count)] = {
         {0.30f, 0.26f, 0.22f}, // Trash  — near-black; chaff should barely register
@@ -109,9 +71,6 @@ vec3 tier_color(MobTier tier, std::uint32_t jitterKey) {
     return vec3{clamp01(c.x + j), clamp01(c.y + j), clamp01(c.z + j)};
 }
 
-// Which of the six signed floor anchors a floor number sits nearest. The
-// reference keys habitat off anchors rather than exact floors, so a mob's
-// floorMask is matched against the nearest one.
 FloorBit anchor_for_floor(int floorZ) {
     struct Anchor { int z; FloorBit bit; };
     static const Anchor kAnchors[] = {
@@ -129,9 +88,6 @@ FloorBit anchor_for_floor(int floorZ) {
     return best;
 }
 
-// Body half-extents for a mob. Derived from tier so a Boss is physically bigger
-// than a Trash mob without needing an authored size column the reference does
-// not have.
 vec3 mob_half_extents(MobTier tier) {
     switch (tier) {
         case MobTier::Trash:  return vec3{0.30f, 0.30f, 0.35f};
@@ -144,9 +100,6 @@ vec3 mob_half_extents(MobTier tier) {
     }
 }
 
-// World position of a mob of this tier standing on cell (cx, cy, cz).
-// Свободная форма без World (для spawn_mob_at без ссылки на мир): центрируется
-// по X/Y и ставится на нижнюю грань клетки cz, тороидально оборачивается.
 vec3 mob_stand_pos(int cx, int cy, int cz, const vec3& half) {
     return wrap_pos(
         vec3{(static_cast<float>(wrap_macro(cx)) + 0.5f) * kCellSize,
@@ -155,11 +108,6 @@ vec3 mob_stand_pos(int cx, int cy, int cz, const vec3& half) {
         kWorldExtent);
 }
 
-// Изотропная форма с World: ищет экспонированную грань опоры в направлении
-// `regime_down(world.gravity().regime)` через `surface_face_at` и ставит тело
-// на реальную поверхность опоры с зазором контакта (`stand_centre`), включая
-// утопленные плиты (нечётные ярусы khrushi) и все 6 осевых режимов гравитации;
-// в невесомости (Zero/Custom) ставит в центр клетки.
 vec3 mob_stand_pos(const World& world, int cx, int cy, int cz, const vec3& half) {
     const int wx = wrap_macro(cx);
     const int wy = wrap_macro(cy);
@@ -199,20 +147,6 @@ vec3 mob_stand_pos(const World& world, int cx, int cy, int cz, const vec3& half)
     return wrap_pos(stand_centre(world, pos, half), kWorldExtent);
 }
 
-// Create ONE live monster. **The single place a mob entity's component set is
-// written**, so the floor-load spawner and the samosbor fog spawner cannot drift
-// apart about what a monster *is*.
-//
-// That is not a stylistic preference here. main.cpp carried the same bug twice
-// because it has two floor-ride paths (the keyboard one and the --shot one) and the
-// first fix touched only one; the comment at its second site says so. A mob missing
-// `Acting` is invisible to `mob_attack_step`, and one missing GravityAffected hangs
-// in the air — both are silent, and both are what a second hand-rolled emplace block
-// eventually produces.
-//
-// `headHash` is the per-HEAD scramble: it drives the colour jitter and the initial
-// attack cooldown, so two heads created from one pack hash must not share it or a
-// room full of monsters swings in lockstep.
 Entity emplace_mob(Registry& reg, const World* world, LayerId layer,
                    MobKind kind, const MobDef& def, std::uint8_t level,
                    int cx, int cy, int cz, std::uint32_t headHash,
@@ -230,26 +164,11 @@ Entity emplace_mob(Registry& reg, const World* world, LayerId layer,
     reg.emplace<Transform>(e, tr);
     reg.emplace<Velocity>(e);
     reg.emplace<AABB>(e, AABB{half});
-    // Immobile kinds (turrets, plants, spore carpets) are not moved by gravity —
-    // they are part of the architecture, not bodies in it.
-    // НОГИ — ПРИ РОЖДЕНИИ, а не проходом после него (2026-11-25, сцена С7).
-    // `wander_step` обходит вид с `WanderTarget`, и моб без неё — СТАТУЯ, которая
-    // при этом бьёт, то есть читается турелью, а не багом. Раньше компоненту
-    // навешивал только `wander_init` — на входе этажа и после туманного спавна, —
-    // а консольный `spawn` его не звал: каждый путь рождения ПОМНИЛ долг сам, и
-    // один забыл. Здесь долг платится в единственной двери рождения моба, и
-    // «моб без ног» стал невыразим. Цели нет (`kNoRoom`) — ногу выберет первый
-    // посещающий проход ([game/wander.h]); бейк зон для этого не нужен.
-    // Неподвижные виды — архитектура, ног им не дают (тот же закон, что гравитация
-    // строкой выше и отказ в `wander_init`).
     if (!has_flag(def.aiFlags, AiFlag::Immobile)) {
         reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
         reg.emplace<WanderTarget>(e, WanderTarget{kNoRoom, 0, packId});
     }
     reg.emplace<Renderable>(e, Renderable{tier_color(tier, headHash)});
-    // План тела (CANON S28.2): тот же гуманоид, которым моб и умирал до плана
-    // (`finalize_deaths`). Столбец плана в `mobs.csv` — И9: турели и растения
-    // до него стоят манекенами (нюанс назван, ветки под вид нет).
     reg.emplace<BodyPlan>(e, BodyPlan{FormId::Humanoid});
 
     // Universal mass ([ecs/components.h]): the table's authored kilograms.
@@ -257,15 +176,6 @@ Entity emplace_mob(Registry& reg, const World* world, LayerId layer,
     reg.emplace<MobRef>(e, MobRef{static_cast<std::uint8_t>(kind), level,
                                   static_cast<std::int16_t>(hp),
                                   static_cast<std::int16_t>(hp), packId});
-    // Staggered initial cooldown so a room full of mobs does not swing in lockstep
-    // on the frame the player walks in.
-    //
-    // S22: шахматный сдвиг стал ОКНОМ `maul`, начатым в прошлом — моб
-    // «только что ударил» на свою долю темпа. Семантика прежняя до тика (та же
-    // формула `headHash % (attackCdMs + 1)`), но выражена тем же способом, что
-    // и всякая другая занятость: ни одного второго поля со временем.
-    // `Acting` при этом и есть ответ на «это настоящий монстр, а не голый
-    // Transform» — роль, которую прежде играл `MobCombat` ([combat.h]).
     Acting act{};
     const std::uint32_t staggerMs = headHash % (def.attackCdMs + 1u);
     acting_begin_ms(act, ActSlot::Body, kActMaul, staggerMs, 0, tick);
@@ -311,10 +221,6 @@ std::uint32_t spawn_floor_mobs(Registry& reg, const World& world,
     const std::uint8_t floorBit =
         static_cast<std::uint8_t>(anchor_for_floor(floorNumber));
 
-    // ОДИН ростер этажа: «вид пака от вида комнаты» умер вместе с видом
-    // (S12.2, rooms-object E) — MobDef::roomMask потерял читателя и умирает
-    // инкрементом F. Где какие твари живут, решает модуль этажа и глагол
-    // «логово» (S13.7), не общая таксономия.
     Roster floorRoster{};
     for (std::size_t i = 0; i < kMobKindCount; ++i) {
         const MobDef& m = kMobTable[i];
@@ -324,9 +230,6 @@ std::uint32_t spawn_floor_mobs(Registry& reg, const World& world,
     }
     if (floorRoster.n == 0 || floorRoster.total == 0) return 0;
 
-    // НАСТОЯЩИЕ комнаты этажа (rooms-object): пак селится в объявленной
-    // комнате модуля, и ярус пака — ярус КОМНАТЫ, а не случайный z: раньше
-    // storey рисовался по всей оси и пак мог зависнуть в толще сэндвича.
     const FloorRooms* fr = rooms_in_ctx(reg);
     if (fr == nullptr || fr->empty()) {
         std::printf("[mobs] floor %d: no declared rooms — spawn skipped\n",
@@ -341,17 +244,11 @@ std::uint32_t spawn_floor_mobs(Registry& reg, const World& world,
     std::uint32_t spawned = 0;
     std::uint32_t packSeq = 0;
 
-    // ONE ITERATION IS ONE PACK, not one monster. A pack that places anything
-    // places at least its anchor head, so `want` iterations is a hard upper bound
-    // even in the degenerate all-Loner case — the loop cannot spin.
     for (std::uint32_t p = 0; p < want && spawned < want; ++p) {
         const std::uint32_t r =
             hash_u32(seed ^ (p * 0x9e3779b9u) ^
                 static_cast<std::uint32_t>(floorNumber) * 0x85ebca6bu);
 
-        // 1. Draw a ROOM, preferring an empty one. This is the entire difference
-        //    between a floor that has quiet rooms in it and a floor that is evenly
-        //    salted. Комнаты теперь настоящие — объявленные модулем (S12.1).
         RoomId room = 1;
         for (int t = 0; t < kRoomTries; ++t) {
             const std::uint32_t h =
@@ -364,9 +261,6 @@ std::uint32_t spawn_floor_mobs(Registry& reg, const World& world,
         if (roomUse < 0xFFu) ++roomUse;
         const RoomFeature& rm = fr->features[room - 1u];
 
-        // 2. ONE kind for the whole pack, from the floor roster. Rolled from
-        //    its own hash rather than from `r` directly, so the room draw and
-        //    the kind draw are not correlated.
         const Roster& rs = floorRoster;
         const std::uint32_t pick = hash_u32(r ^ 0x2545f491u) % rs.total;
         std::uint32_t ri = 0;
@@ -374,10 +268,6 @@ std::uint32_t spawn_floor_mobs(Registry& reg, const World& world,
         const MobKind mobKind = static_cast<MobKind>(rs.kind[ri]);
         const MobDef& def = mob_def(mobKind);
 
-        // 3. How many heads, from the row's own authored band. Loner is forced to
-        //    one rather than trusted to have packMax == 1: the columns are generated
-        //    from a CSV, and a Loner row with a stray packMax is a data typo, not a
-        //    design decision to place five of something that hunts alone.
         std::uint32_t heads = 1;
         if (static_cast<MobPackMode>(def.packMode) != MobPackMode::Loner) {
             const std::uint32_t lo = def.packMin ? def.packMin : 1u;
@@ -388,10 +278,6 @@ std::uint32_t spawn_floor_mobs(Registry& reg, const World& world,
         // than allowed to overshoot it.
         if (heads > want - spawned) heads = want - spawned;
 
-        // 4. The pack's anchor: a standable cell inside the ROOM'S OWN box —
-        //    зона комнаты несёт и ярус (S12.1: разные ярусы — разные
-        //    комнаты), и горизонтальная плоскость берётся из фрейма гравитации
-        //    (gf.tanA/tanB), не хардкодом Z.
         const RoomBox& bx =
             fr->boxes[rm.boxFirst +
                       hash_u32(r ^ 0x51ed270bu) % rm.boxCount];
@@ -420,10 +306,6 @@ std::uint32_t spawn_floor_mobs(Registry& reg, const World& world,
         }
         if (!haveAnchor) continue;  // a room filled solid with rubble
 
-        // The cohesion key. Sequential rather than hashed so the first 255 packs on
-        // a floor are guaranteed distinct — a hash over 255 buckets would collide
-        // after about 19 packs (birthday), which would fuse unrelated groups'
-        // destinations on every floor instead of only on the crowded ones.
         const std::uint8_t packId =
             static_cast<std::uint8_t>(packSeq % kPackIdSpan + 1u);
         ++packSeq;
@@ -442,11 +324,6 @@ std::uint32_t spawn_floor_mobs(Registry& reg, const World& world,
                                  0x7feb352du));
                     const int da = static_cast<int>((h >> 6) % sp) - spread;
                     const int db = static_cast<int>((h >> 17) % sp) - spread;
-                    // The ROOM wins over packSpread. A Roamer's authored 10-cell
-                    // spread inside a 7-cell apartment reads as "anywhere in this
-                    // room", which is the honest resolution: letting the spread win
-                    // would push half the pack through the walls into two other
-                    // rooms and undo the grouping this whole function exists for.
                     cell[gf.tanA] = wrap_macro(
                         boxOrig[gf.tanA] +
                         std::clamp(aoA + da, 0, boxSpan[gf.tanA] - 1));
@@ -461,11 +338,6 @@ std::uint32_t spawn_floor_mobs(Registry& reg, const World& world,
                 if (!placed) continue;
             }
 
-            // Per-HEAD hash. `r` is per-pack now, so reusing it here would give a
-            // whole pack one colour jitter and — much worse — one initial attack
-            // cooldown, putting eight monsters in a room into perfect lockstep. That
-            // is the very thing the stagger below exists to prevent, and packs make
-            // it far more likely than independent placement ever did.
             const std::uint32_t rh = hash_u32(r ^ (k * 0x9e3779b9u) ^ 0x51ed270bu);
             emplace_mob(reg, &world, layer, mobKind, def, level,
                         cell[0], cell[1], cell[2], rh, packId, tick);
@@ -494,34 +366,12 @@ std::uint32_t count_layer_mobs(const Registry& reg, LayerId layer) {
     return n;
 }
 
-// ---------------------------------------------------------------------------
-// Fog spawn — the samosbor's spawn pressure, wired
-// ---------------------------------------------------------------------------
-
 namespace {
 
-// Fog spawn entropy salt, distinct from every constant the floor-load spawner uses
-// so a fog arrival and a load-time pack that happen to share a (tick, floor) pair
-// cannot draw the same kind into the same cell.
 constexpr std::uint32_t kFogSalt = 0xF0605EEDu;
 
-// Attempts per head to find a legal fog arrival cell.
-//
-// The GEOMETRY almost never costs anything: candidates are drawn from the
-// (2*20+1)^2 = 1681-cell square around the anchor and the legal annulus between the
-// two census radii is pi*(20^2 - 12^2)/1681 = 47.8% of it, so 32 tries clear the
-// geometric test with probability 1 - 0.522^32, about 1e-9. What actually spends the
-// budget is the AIR test: a Derelict floor is 38% gap and 12% holes, and a player
-// standing in a sealed stairwell can legitimately have no legal arrival cell at all.
-// Giving up on that head is the correct answer — the alternative is spawning inside
-// a wall.
 constexpr int kFogPlaceTries = 32;
 
-// The half of a fog tick that needs no anchor: a FogSpawn exists only inside an
-// Active phase, and both edges of that window are enforced here rather than at two
-// call sites. `activeEnded` is the ordinary edge; `warningBegan` is the safety net
-// for a cycle whose end was never observed (samosbor_step's four-crossing clamp, a
-// loaded save, a ride taken mid-samosbor).
 std::uint32_t fog_phase_cleanup(Registry& reg, const SamosborTransition& tr,
                                 LayerId layer) {
     if (!tr.activeEnded && !tr.warningBegan) return 0;
@@ -534,11 +384,6 @@ FogRoster samosbor_fog_roster(int floorNumber, std::uint16_t samosborCount) {
     const std::uint8_t floorBit =
         static_cast<std::uint8_t>(anchor_for_floor(floorNumber));
 
-    // Pass 1: the habitat roster, UNGATED, to learn this floor's first unlock — the
-    // lowest minSamosbor any kind that could ever stand here carries. Reading it off
-    // the floor's own content is what makes the relaxation data-driven; a constant
-    // would be a guess, and the reference's guess (default the count to 1) is wrong
-    // for ZMinus50, whose lowest is 2.
     std::uint16_t lowest = 0xFFFFu;
     std::uint32_t habitatN = 0;
     for (std::size_t i = 0; i < kMobKindCount; ++i) {
@@ -553,16 +398,9 @@ FogRoster samosbor_fog_roster(int floorNumber, std::uint16_t samosborCount) {
     FogRoster out;
     if (habitatN == 0) return out;  // no kind is authored for this anchor at all
 
-    // `samosborCount >= lowest` is EXACTLY the condition "the gated roster is
-    // non-empty", so lifting the count to `lowest` relaxes if and only if the gate
-    // would have emptied the roster, and by the least amount that works. Monotone by
-    // construction: a higher count can only ever admit a superset.
     out.effCount = samosborCount >= lowest ? samosborCount : lowest;
     out.relaxed = out.effCount != samosborCount;
 
-    // Pass 2: the same three filters plus the unlock. Prefix sums so one draw over
-    // `total` picks a kind — a flat scan of at most 69 rows out of a 2,484 B
-    // cache-resident table, at one build per fog tick.
     for (std::size_t i = 0; i < kMobKindCount; ++i) {
         const MobDef& m = kMobTable[i];
         if ((m.floorMask & floorBit) == 0) continue;
@@ -602,16 +440,8 @@ FogTickReport samosbor_fog_tick_at(Registry& reg, const World& world,
     FogTickReport out;
     out.despawned = fog_phase_cleanup(reg, tr, layer);
 
-    // No pressure outside the Active phase. This is the gate the whole subsystem
-    // hangs off, and it is why a 2% duty floor barely notices this function exists
-    // while a 94% duty floor is running it almost continuously — the depth gradient
-    // reaching the spawner with no `if (deep)` anywhere.
     if (!samosbor_active(st)) return out;
 
-    // Cadence, forced onto the arrival tick. `activeBegan` matters more than it
-    // looks: without it the first fog head lands up to kFogSpawnPeriodTicks after
-    // the fog does, and on a floor whose whole Active phase is 30 s that is a 7%
-    // dead window at the one moment the player is looking for the threat.
     if (!tr.activeBegan && (simTick % kFogSpawnPeriodTicks) != 0u) return out;
 
     const SamosborVariant variant = static_cast<SamosborVariant>(st.variant);
@@ -622,27 +452,15 @@ FogTickReport samosbor_fog_tick_at(Registry& reg, const World& world,
     out.target = samosbor_threat_target(floorNumber, variant, highRisk);
     out.headroom = samosbor_threat_headroom(out.census, highRisk);
 
-    // Built BEFORE the early-outs below, at the cost of two 69-row scans every 2 s,
-    // so the report always says what the unlock left available. A HUD or a test that
-    // sees `spawned == 0` needs to know whether the budget was full or the roster was
-    // empty, and those are opposite problems.
     const FogRoster roster = samosbor_fog_roster(floorNumber, st.count);
     out.rosterN = static_cast<std::uint8_t>(roster.n);
     out.effCount = roster.effCount;
     out.relaxed = roster.relaxed;
 
-    // DEMAND is measured against `withinOuter`, not `withinNear`, and the constants
-    // say so: kThreatPressureMax (7) is kThreatBackoffOuter (7) and kThreatSpikeMax
-    // (10) is kThreatHardMaxOuter (10). The target band was calibrated against the
-    // outer count; comparing it to the near count would ask for 7 hostiles inside
-    // 24 m while the back-off refuses the 5th, and the tick would spin asking.
     const std::uint8_t demand =
         out.census.withinOuter < out.target
             ? static_cast<std::uint8_t>(out.target - out.census.withinOuter)
             : static_cast<std::uint8_t>(0);
-    // Two independent brakes and both must hold: `demand` is what the floor WANTS,
-    // `headroom` is what the back-off ALLOWS. The back-off wins ties by being the
-    // smaller of the two.
     out.wanted = std::min(demand, out.headroom);
     if (out.wanted == 0) return out;
     if (roster.n == 0 || roster.total == 0) return out;
@@ -661,10 +479,6 @@ FogTickReport samosbor_fog_tick_at(Registry& reg, const World& world,
         static_cast<std::uint32_t>(2 * kThreatOuterRadiusCells + 1);
     const std::uint32_t wanted = out.wanted;
 
-    // Re-tested after EVERY head rather than trusting the headroom computed above,
-    // which is what samosbor.h asks a caller to do: each arrival changes the census
-    // the next one is judged against, and the hard cap has to be the last word even
-    // if `wanted` was computed generously.
     ThreatCensus live = out.census;
 
     for (std::uint32_t i = 0; i < wanted; ++i) {
@@ -676,10 +490,6 @@ FogTickReport samosbor_fog_tick_at(Registry& reg, const World& world,
                 ((i + 1u) * 0x85ebca6bu) ^
                 (static_cast<std::uint32_t>(floorNumber) * 0x27220a95u));
 
-        // KIND FIRST, cell second — the order is load-bearing. The body sits
-        // `half.z` above the cell floor (1.70 m for a Boss), and the legality test
-        // below is the census's own distance test on the FINAL position, so the cell
-        // cannot be judged before the tier that decides how tall the thing is.
         const std::uint32_t pick = hash_u32(r ^ 0x2545f491u) % roster.total;
         std::uint32_t ri = 0;
         while (ri + 1 < roster.n && pick >= roster.cumWeight[ri]) ++ri;
@@ -717,30 +527,16 @@ FogTickReport samosbor_fog_tick_at(Registry& reg, const World& world,
         }
         if (!placed) continue;
 
-        // ONE head, and `packMode` is deliberately ignored. A fog roster is full of
-        // Crowd kinds with authored packs of 8..16, and the budget being spent is
-        // measured in *threats near the player* with a ceiling of 7 — so honouring
-        // one Crowd row would blow the whole band in a single draw and then the
-        // back-off would starve the rest of the samosbor. Grouping is a floor-load
-        // property ([mob_spawn.h] header); fog arrivals trickle. pack = 0 is the
-        // matching truth for wander: "walks alone".
         Entity e = emplace_mob(reg, &world, layer, kind, def, level, cx, cy, cz,
                                hash_u32(r ^ 0x51ed270bu), /*packId=*/0u,
                                simTick);
         reg.emplace<FogSpawn>(e);
         ++out.spawned;
 
-        // Exactly samosbor_census's two tests, applied to the head just added. The
-        // `<= nearR2` branch is unreachable for all but an exact-boundary candidate
-        // and is kept anyway: the moment it stops mirroring the census, the re-test
-        // above starts answering a different question than the gate.
         if (live.withinOuter < 0xFFu) ++live.withinOuter;
         if (d2 <= nearR2 && live.withinNear < 0xFFu) ++live.withinNear;
     }
 
-    // Ноги туманной голове дал сам `emplace_mob` — здесь стоял проход
-    // `wander_init` по всему слою после каждой волны, и он был ровно тем долгом,
-    // который консольный `spawn` забыл (2026-11-25).
     return out;
 }
 
@@ -752,10 +548,6 @@ FogTickReport samosbor_fog_tick(Registry& reg, const World& world,
     const Transform* tf =
         reg.valid(anchor) ? reg.try_get<Transform>(anchor) : nullptr;
     if (tf == nullptr || tf->layer != layer) {
-        // Nothing to measure pressure around: the anchor died and has not been
-        // re-possessed, or it is on another layer. The phase clean-up still has to
-        // run — a death mid-samosbor would otherwise leak that samosbor's whole fog
-        // population until some later cycle noticed — but nothing spawns.
         FogTickReport out;
         out.despawned = fog_phase_cleanup(reg, tr, layer);
         return out;

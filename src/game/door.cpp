@@ -2,26 +2,21 @@
 
 #include <cstdio>
 
-#include "ecs/components.h"    // Transform — «тело в проёме»
-#include "game/fast_travel.h"  // лифтовые узлы — механизм-створки
-#include "game/prop_system.h"  // spawn_prop_from_id — обвес кнопки/панели
-#include "world/anchor.h"      // anchor_face_pack — честная грань обвеса
-#include "world/destruct.h"    // materialize_sub_page, kSubMaterialName
-#include "world/surface.h"     // surface_face_at — точка крепления обвеса
-#include "world/medium.h"      // medium_recount — агрегат клетки после штампа
+#include "ecs/components.h"
+#include "game/fast_travel.h"
+#include "game/prop_system.h"
+#include "world/anchor.h"
+#include "world/destruct.h"
+#include "world/surface.h"
+#include "world/medium.h"
 #include "world/world.h"
 
 namespace giga::game {
 
 namespace {
 
-// Досягаемость актора до проёма, метры. Та же велечина, что жила у прежней
-// системы: тело 0.8 м у клетки 2 м — работать дверью можно из соседней.
 constexpr float kDoorReachM = 2.6f;
 
-// Проём-колонна -> группа: каждая клетка проёма несёт ФОРМУ ПОЛОТНА `leaf` —
-// сечение стены, в которой проём прорезан ([game/floor_gen.h] `Doorway::leaf`).
-// Центр ВЫВЕДЕН из клеток — представитель для прицела и дистанций.
 MaskGroup column_group(std::uint8_t cx, std::uint8_t cy, std::uint8_t cz,
                        std::uint8_t h, CellType mat, std::uint8_t mechanism,
                        const SubMask& leaf) {
@@ -48,20 +43,6 @@ void cell_coords(std::uint32_t ci, int& x, int& y, int& z) {
     z = static_cast<int>(ci / (kMacroDim * kMacroDim));
 }
 
-// «ПОЛОТНО ЗАМУРУЕТ ТЕЛО?» — пересекает ли коробка хоть одного тела хоть один
-// АТОМ ПОЛОТНА.
-//
-// ЧТО ЗДЕСЬ СТОЯЛО, И ПОЧЕМУ ТЕЛО ЗАСТРЕВАЛО (баг владельца 2026-11-12:
-// «персонаж сам застревает часто в двери при закрытии»; сторож
-// `[soak] EVENT stuck` поймал его в логе приёмки). Вопрос задавался КЛЕТКЕ
-// ЦЕНТРА тела: `macro_index(pos / kCellSize)` среди клеток группы. Тело
-// полуширины 0.4 м, чей центр стоял в соседней клетке, а бок — в проёме,
-// отказа не получало, и полотно штамповалось сквозь него. Вдобавок клетка
-// бралась усечением, а не полом. Это локальный вопрос о материи, а на такой
-// отвечают субвокселем, не клеткой (CANON S2).
-//
-// Коробка берётся по ближайшему образу тора; касание грани пересечением не
-// считается (правая граница исключена).
 bool body_in_portal(const MaskGroup& g, const Registry& reg, LayerId layer) {
     auto view = reg.view<const Transform, const AABB>();
     for (auto e : view) {
@@ -112,11 +93,6 @@ void door_declare(Doors& doors, const FloorRooms& rooms,
                   const std::vector<Doorway>& ways, const LiftEntrances& lifts) {
     doors.list.clear();
     for (auto& l : doors.lift) l = kNoPortal;
-    // Гермозона — ТЕГ КОМНАТЫ (CANON S12.1/S13.10: kHermeticRoomMask умер
-    // вместе с видом комнаты): проём получает гермополотно, когда любая из
-    // двух смежных клеток принадлежит комнате с kRoomTagHermetic. Какие
-    // комнаты гермо — решает МОДУЛЬ при объявлении (падик метит квартирные
-    // листья), не общая таксономия.
     auto hermetic_side = [&](int cx, int cy, int cz) {
         const RoomId rid = room_at(rooms, cx, cy, cz);
         return (rooms.room_tags(rid) & kRoomTagHermetic) != 0;
@@ -124,9 +100,6 @@ void door_declare(Doors& doors, const FloorRooms& rooms,
 
     std::uint32_t shapeless = 0;
     for (const Doorway& w : ways) {
-        // Проём без формы полотна — дефект модуля, и он кричит: молчаливая
-        // подстановка «полной клетки» вернула бы ровно тот блок 2 × 2 × 4 м,
-        // от которого форма и заведена.
         if (w.leaf.empty()) {
             ++shapeless;
             continue;
@@ -148,8 +121,6 @@ void door_declare(Doors& doors, const FloorRooms& rooms,
                      "полотна (Doorway::leaf пуст) — двери в них не стоят\n",
                      shapeless);
 
-    // Диагностика UX (владелец 2026-08-28 «не вижу табличек»): гистограмма
-    // высот — координаты для проверки радиуса в логе.
     {
         int byCz[8] = {0};
         for (const MaskGroup& q : doors.list) {
@@ -163,9 +134,6 @@ void door_declare(Doors& doors, const FloorRooms& rooms,
                      byCz[4], byCz[5], byCz[6], byCz[7]);
     }
 
-    // Лифтовые створки: механизм-группы на проёмах столбов, той же
-    // арифметикой, что штамповала геометрию (lift_entrance). Сталь: щит
-    // области и так делает их неприкосновенными, гермо-материал не нужен.
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hcx = 0, hcy = 0;
         fast_hub_cell(hub, hcx, hcy);
@@ -173,10 +141,6 @@ void door_declare(Doors& doors, const FloorRooms& rooms,
         const int dx = e.side == 0 ? 1 : e.side == 1 ? -1 : 0;
         const int dy = e.side == 2 ? 1 : e.side == 3 ? -1 : 0;
         doors.lift[hub] = static_cast<std::uint32_t>(doors.list.size());
-        // Тот же закон, что у двери модуля: полотно — сечение стены, в
-        // которой проём прорезан. Стенка столба лифта — полная клетка, значит
-        // и створка — полная клетка; это не исключение, а то же правило на
-        // другой толщине стены.
         SubMask shaftWall;
         shaftWall.set_all();
         doors.list.push_back(column_group(
@@ -228,14 +192,6 @@ void stamp_group(World& w, const MaskGroup& g,
             wrote = true;
         }
         if (wrote) {
-            // ТИП КЛЕТКИ — БАЗА ЕЁ МАТЕРИИ, тем же законом, что у генератора
-            // (`put_bits`: воздушная клетка, получившая первую материю, берёт
-            // её тип). Пока полотном была полная клетка, тип ставился «когда
-            // маска полна» — и этого хватало; у полотна-сечения клетка полной
-            // не становится никогда, а клетка типа «воздух» с материей внутри
-            // врёт двум читателям сразу: якорь на ней мёртв по первому же
-            // условию (`anchor_alive`), а бейк света прощает её атомы по
-            // прозрачности воздуха.
             if (w.grid().types()[mc.ci] == kCellAir)
                 w.grid().set_cell(cx, cy, cz, g.mat);
             medium_recount(w, mc.ci, pg);
@@ -271,9 +227,6 @@ void clear_group(World& w, const MaskGroup& g,
             wrote = true;
         }
         if (wrote) {
-            // Полотно ушло — клетка не имеет права числиться его материалом:
-            // тип возвращается к воздуху, если его ставило полотно (зеркало
-            // правила в `stamp_group`) или если в клетке не осталось тверди.
             if (m.empty() || w.grid().types()[mc.ci] == g.mat)
                 w.grid().set_cell(cx, cy, cz, kCellAir);
             medium_recount(w, mc.ci, pg);
@@ -326,11 +279,6 @@ void door_open(World& w, const MaskGroup& g,
     clear_group(w, g, dirty);
 }
 
-// 5c: обвес лифтовых порталов — кнопка вызова СНАРУЖИ у проёма, панель
-// ВНУТРИ кабины (оба — пропы-интеракторы строками CSV), и дефолт створок
-// «ЗАКРЫТО, пока не вызвал» (решение владельца: вызов открывает вход —
-// «лифт приехал»). Кнопка несёт DoorRef на створку СВОЕГО хаба:
-// активация ссылкой (S18), деривация хаба из позиции кнопки умерла.
 void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                         const LiftEntrances& lifts, LayerId layer,
                         std::vector<std::uint32_t>& dirty) {
@@ -345,11 +293,6 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
         const int oy = le.side == 2 ? 1 : le.side == 3 ? -1 : 0;
         const int jx = oy != 0 ? 1 : 0; // вдоль стены кольца
         const int jy = ox != 0 ? 1 : 0;
-        // Грань крепления обвеса ВЫВЕДЕНА из стороны проёма (нормаль от
-        // опорной стены к вещи = ±ox/±oy), точка — из примитива
-        // поверхностей. Прежний `SubVoxelAnchor a{}` оставлял face=0 (грань
-        // X+ независимо от стороны) и субвоксель-константу центра клетки —
-        // проба живости сканировала НЕ ТУ колонку (таблица S20.7).
         const auto anchor_on = [&w](int cx, int cy, int cz, int nx, int ny,
                                     SubVoxelAnchor& out) {
             const std::uint8_t face =

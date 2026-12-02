@@ -6,32 +6,28 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "ecs/components.h"      // Transform, Controller, NoClip, Velocity, AABB
-#include "game/combat.h"         // GodMode
-#include "game/embody.h"         // NpcRef — hub boarding reads pool cells via body
-#include "game/fast_travel.h"    // FastTravelState, fast_travel_gate (§24)
-#include "game/floor_registry.h" // registered-floor enumeration for teleport
-#include "game/floor_spec.h"     // floor_mob_tier — spawn at the floor's level
-#include "game/mob_spawn.h"      // spawn_mob_at
-#include "game/mob_table.h"      // kMobTokens, mob_kind_from_token
-#include "game/npc_pool.h"       // NpcPool cx/cy for hub boarding
-#include "game/prop_system.h"    // SubVoxelAnchor — якорь подвеса spawn_chain
-#include "game/prop_table.h"     // prop_id_by_string — cmd_prop, проп из таблицы
-#include "sim/camera.h"          // camera_forward — куда ставить проп
-#include "sim/rigid.h"           // form_from_box — spawn_box контактные сферы
-#include "core/wrap.h"           // wrapf — подвес цепи заворачивается тором
-#include "world/anchor.h"        // anchor_face_pack/anchor_alive — подвес
-#include "world/material_props.h" // kMatDensity/kMatHardness — spawn_ball derives
-#include "world/surface.h"       // surface_face_at — честный якорь cmd_prop
-#include "world/materials.h"     // material_id_by_name — cmd_sphere
-#include "world/types.h"         // kCellSize, wrap_macro
+#include "ecs/components.h"
+#include "game/combat.h"
+#include "game/embody.h"
+#include "game/fast_travel.h"
+#include "game/floor_registry.h"
+#include "game/floor_spec.h"
+#include "game/mob_spawn.h"
+#include "game/mob_table.h"
+#include "game/npc_pool.h"
+#include "game/prop_system.h"
+#include "game/prop_table.h"
+#include "sim/camera.h"
+#include "sim/rigid.h"
+#include "core/wrap.h"
+#include "world/anchor.h"
+#include "world/material_props.h"
+#include "world/surface.h"
+#include "world/materials.h"
+#include "world/types.h"
 
 
 namespace giga::game {
-
-// ---------------------------------------------------------------------------
-// Token helpers
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -64,10 +60,6 @@ MobKind mob_kind_from_token(const char* token) {
         if (ieq(token, kMobTokens[i])) return static_cast<MobKind>(i);
     return MobKind::Count;
 }
-
-// ---------------------------------------------------------------------------
-// Registry
-// ---------------------------------------------------------------------------
 
 bool Console::add(const ConsoleCommand& cmd) {
     if (!cmd.name || !*cmd.name || !cmd.run) return false;
@@ -155,10 +147,6 @@ std::uint32_t Console::complete(const ConsoleContext& ctx, const char* line,
     return cmd->complete(ctx, wordsBefore, wordStart, out, cap);
 }
 
-// ---------------------------------------------------------------------------
-// Default commands — each one a data row over the live tables
-// ---------------------------------------------------------------------------
-
 namespace {
 
 bool cmd_help(ConsoleContext&, int, const char* const*, char* out,
@@ -168,8 +156,6 @@ bool cmd_help(ConsoleContext&, int, const char* const*, char* out,
     put(out, cap, "commands are listed below — <> required, [] optional");
     return true;
 }
-
-// --- spawn <mob> [count] ---------------------------------------------------
 
 bool cmd_spawn(ConsoleContext& ctx, int argc, const char* const* argv,
                char* out, std::size_t cap) {
@@ -224,18 +210,12 @@ std::uint32_t complete_spawn(const ConsoleContext&, int argIndex,
     return n;
 }
 
-// --- god / noclip ----------------------------------------------------------
-
 bool cmd_god(ConsoleContext& ctx, int, const char* const*, char* out,
              std::size_t cap) {
     if (!ctx.ecs || ctx.player == entt::null || !ctx.ecs->valid(ctx.player)) {
         put(out, cap, "god: no live player");
         return false;
     }
-    // Переключается НАМЕРЕНИЕ (ctx.godWanted, живёт у приложения и переживает
-    // смену тела — см. console.h), компонент на теле ставится/снимается тут же
-    // как его проекция. Без указателя (headless-тесты) работает по-старому,
-    // прямо по компоненту: поведение тестов не меняется.
     const bool on = ctx.godWanted != nullptr
                         ? !*ctx.godWanted
                         : !ctx.ecs->all_of<GodMode>(ctx.player);
@@ -266,8 +246,6 @@ bool cmd_noclip(ConsoleContext& ctx, int, const char* const*, char* out,
     put(out, cap, on ? "noclip ON (fly)" : "noclip OFF (walk)");
     return true;
 }
-
-// --- teleport <floor> ------------------------------------------------------
 
 bool cmd_teleport(ConsoleContext& ctx, int argc, const char* const* argv,
                   char* out, std::size_t cap) {
@@ -322,10 +300,6 @@ std::uint32_t complete_teleport(const ConsoleContext& ctx, int argIndex,
     }
     return n;
 }
-
-// --- request rows: one bit each, the app performs the effect -----------------
-// One handler serves every row: argv[0] IS the row name, so adding an action is
-// one table entry here + one bit in ConsoleRequest — no new function.
 
 struct RequestRow {
     const char* name;
@@ -410,11 +384,6 @@ bool cmd_request(ConsoleContext& ctx, int, const char* const* argv, char* out,
     put(out, cap, "request: unknown row"); // unreachable via a registered name
     return false;
 }
-
-// --- fasttravel <floor> / ft <floor> ---------------------------------------
-// Lattice-hub jump to an unlocked floor ([elevators.md] §24). Unlike debug
-// teleport (any registered floor, keep x/y), this gates on hub boarding + the
-// discovery unlock set and lands on the SAME hub index on the destination.
 
 bool cmd_fasttravel(ConsoleContext& ctx, int argc, const char* const* argv,
                     char* out, std::size_t cap) {
@@ -508,12 +477,6 @@ std::uint32_t complete_fasttravel(const ConsoleContext& ctx, int argIndex,
     return n;
 }
 
-// --- carve [radius] [power] -------------------------------------------------
-// The universal destruction op ([world/destruct.h]) as a console row. The
-// command only PROPOSES a sphere (radius, power); the app aims it ahead of the
-// camera and performs it at its safe point — the same client-proposes/
-// server-disposes seam every other world mutation rides.
-
 bool cmd_carve(ConsoleContext& ctx, int argc, const char* const* argv,
                char* out, std::size_t cap) {
     float radius = 1.0f;
@@ -547,14 +510,6 @@ bool cmd_carve(ConsoleContext& ctx, int argc, const char* const* argv,
     return true;
 }
 
-// --- sphere <material> [radius_m] -------------------------------------------
-// ЕДИНЫЙ спавн материи шаром впереди камеры (решение владельца 2026-08-24:
-// вместо зоопарка `neon`/`glass` — одна команда, материал ИЗ ТАБЛИЦЫ по
-// CSV-имени; новый материал = строка materials.csv, команда узнаёт его без
-// правки кода). Зеркало карва: тот же субвоксельный масштаб, тот же
-// последующий путь (патч поля светоматериалов -> статик-таблица -> бейк
-// видимости). Родился как `neon` для проверки стабильности слотов ламп,
-// `sphere glass` проверяет прозрачность для света (neon-topology.md).
 bool cmd_sphere(ConsoleContext& ctx, int argc, const char* const* argv,
                 char* out, std::size_t cap) {
     if (argc < 2) {
@@ -592,17 +547,6 @@ bool cmd_sphere(ConsoleContext& ctx, int argc, const char* const* argv,
     return true;
 }
 
-// --- spawn_ball [radius_m] ---------------------------------------------------
-// Испытательный стенд рагдолл-ядра ([markoaudit/plans/ragdoll.md] инкремент 1):
-// шар на импульсном твердотеле — RigidBody + SelfIntegrating (physics_step его
-// НЕ двигает; интегратор — rigid_body_step, сфера↔субвоксель, отскок, трение,
-// сон). Бросается вперёд по взгляду, чтобы качение/отскок были видны сразу.
-//
-// Параметры ВЫВЕДЕНЫ из материала (S11), не назначены: шар — стальной
-// (kMatPipeMetal): масса = плотность × (4/3)πr³, инерция сферы = 0.4·m·r².
-// Отскок/трение — грубая шкала от hardness до инкремента 2 (пары материалов
-// по контакту); числа крутятся глазами владельца — метод эпика.
-
 bool cmd_spawn_ball(ConsoleContext& ctx, int argc, const char* const* argv,
                     char* out, std::size_t cap) {
     if (!ctx.ecs || ctx.player == entt::null || !ctx.ecs->valid(ctx.player)) {
@@ -614,17 +558,11 @@ bool cmd_spawn_ball(ConsoleContext& ctx, int argc, const char* const* argv,
         if (out && cap) put(out, cap, "spawn_ball: player has no transform");
         return false;
     }
-    // Радиус аргументом; дефолт 0.35 м (прежний габарит стенда). Пол — один
-    // субвоксель: шар мельче 0.25/2 проваливается в контактную сетку взгляда.
     float radius = 0.35f;
     if (argc >= 2) {
         radius = std::clamp(static_cast<float>(std::atof(argv[1])),
                             kVoxelSize * 0.5f, 1.0f);
     }
-    // Плотность аргументом: дефолт — сталь (7800), и стальной шар r=0.35 —
-    // это 1.4 ТОННЫ: игрок (70 кг) честно отлетает от него, а не он от
-    // игрока (фидбек владельца 2026-08-21 — это вес, не баг). Полый мяч —
-    // spawn_ball 0.35 100 (18 кг, пинается).
     float density = kMatDensity[kMatPipeMetal];
     if (argc >= 3) {
         density = std::clamp(static_cast<float>(std::atof(argv[2])),
@@ -653,9 +591,6 @@ bool cmd_spawn_ball(ConsoleContext& ctx, int argc, const char* const* argv,
     ctx.ecs->emplace<Transform>(ball, Transform{spawnPos, tr->layer});
     // AABB — рендер-габарит (сборщик тел рисует сферу, вписанную в него).
     ctx.ecs->emplace<AABB>(ball, AABB{vec3{radius, radius, radius}});
-    // Canonical form — same as combat.cpp projectiles. Bare vec3 is not the
-    // house style and has been a footgun when aggregate paren-init drifts.
-    // Бросок 6 м/с вперёд: качение и отскок видны с первого спавна.
     ctx.ecs->emplace<Velocity>(ball, Velocity{fwd * 6.0f});
     ctx.ecs->emplace<Renderable>(ball, Renderable{vec3{0.95f, 0.15f, 0.10f}});
     // Body collector / physics free-body filter ([jirnyak.md] section 18).
@@ -675,23 +610,6 @@ bool cmd_spawn_ball(ConsoleContext& ctx, int argc, const char* const* argv,
     return true;
 }
 
-// --- equip / unequip / gear — the player's HAND on the decision cells --------
-// Экипировка — решение ([equip.h]); у игрока решает не проход ИИ, а этот ввод.
-// The trio is the player-side writer of Equipped, the exact counterpart of
-// ai_equip_step for AiBrain bodies.
-
-// --- spawn_box [hx hy hz] ----------------------------------------------------
-// Стенд формы ([markoaudit/plans/ragdoll.md] инкремент 2): деревянный ящик на
-// том же рагдолл-ядре. Автор задаёт БОКС, солвер получает контактные сферы
-// (form_from_box: 8 углов + 6 граней) — единственная контактная процедура
-// ядра остаётся сферической. Бросается вперёд с подкруткой, чтобы кувырок и
-// укладка плашмя были видны сразу.
-//
-// Вывод параметров (S11): дерево (kMatParquet, 700 кг/м³): масса = плотность ×
-// объём бокса; скалярная инерция — среднее диагонали тензора бокса
-// I_avg = m·(dx²+dy²+dz²)/18; отскок/трение — та же шкала hardness, что у
-// spawn_ball (паркет 48 → e≈0.09, μ≈0.9: падает и ложится, почти не скачет).
-
 bool cmd_spawn_box(ConsoleContext& ctx, int argc, const char* const* argv,
                    char* out, std::size_t cap) {
     if (!ctx.ecs || ctx.player == entt::null || !ctx.ecs->valid(ctx.player)) {
@@ -703,8 +621,6 @@ bool cmd_spawn_box(ConsoleContext& ctx, int argc, const char* const* argv,
         if (out && cap) put(out, cap, "spawn_box: player has no transform");
         return false;
     }
-    // Полугабариты аргументами; дефолт — пропорции ящика (S14 supply_crate
-    // 1.1×1.1×0.9 м / 2). Пол по тонкой стороне — субвоксель.
     vec3 half{0.55f, 0.55f, 0.45f};
     if (argc >= 4) {
         half.x = std::clamp(static_cast<float>(std::atof(argv[1])),
@@ -754,15 +670,6 @@ bool cmd_spawn_box(ConsoleContext& ctx, int argc, const char* const* argv,
     return true;
 }
 
-// --- spawn_chain [n] [free|rope] ---------------------------------------------
-// Стенд линков ([markoaudit/plans/ragdoll.md] инкремент 3): «шарики на цепях»
-// буквально — n стальных шаров, связанных JointLink-СУЩНОСТЯМИ (разрубание =
-// destroy линка, cut_link ниже). По умолчанию цепь ПОДВЕШЕНА на мировой якорь
-// (линк с b = null) перед игроком — висит и мотается; free — без подвеса,
-// падает цепью; rope — связи только тянут (верёвка).
-//
-// Шаг цепи выведен: restLen = 3r — касание звеньев (2r) плюс зазор в радиус.
-
 bool cmd_spawn_chain(ConsoleContext& ctx, int argc, const char* const* argv,
                      char* out, std::size_t cap) {
     if (!ctx.ecs || ctx.player == entt::null || !ctx.ecs->valid(ctx.player)) {
@@ -777,10 +684,6 @@ bool cmd_spawn_chain(ConsoleContext& ctx, int argc, const char* const* argv,
     int n = 5;
     if (argc >= 2) n = std::clamp(std::atoi(argv[1]), 2, 12);
     bool anchored = true;
-    // Цепь по умолчанию — ВЕРЁВОЧНАЯ (звено только тянет): жёсткое звено
-    // толкает тоже, и разрубленная цепь не падает, а стоит колонной на
-    // нижнем шаре — честная физика стержней, но не цепи. rod — для стержней
-    // (позвоночник трупа, сцепка).
     bool rope = true;
     if (argc >= 3) {
         if (ieq(argv[2], "free")) anchored = false;
@@ -792,11 +695,6 @@ bool cmd_spawn_chain(ConsoleContext& ctx, int argc, const char* const* argv,
         fwd = vec3{std::cos(cam->yaw), std::sin(cam->yaw), 0.0f};
     }
 
-    // Подвес — через ЕДИНУЮ якорную систему ([world/anchor.h], S2, решение
-    // владельца 2026-08-21: «линк к миру через якоря, как провода»): скан
-    // вверх от головы цепи до первого субвокселя с живой колонкой; его нижняя
-    // грань — якорь, и карв опоры рвёт линк (anchor_validate_step). Точка в
-    // воздухе запрещена: цепь без потолка спавнится свободной, вслух.
     vec3 anchor = tr->pos + fwd * 2.5f + vec3{0.0f, 0.0f, 1.2f};
     anchor.x = wrapf(anchor.x, kWorldExtent);
     anchor.y = wrapf(anchor.y, kWorldExtent);
@@ -865,9 +763,6 @@ bool cmd_spawn_chain(ConsoleContext& ctx, int argc, const char* const* argv,
 
         // Линк — отдельная сущность: разрубание = её destroy (cut_link).
         if (i == 0) {
-            // Глагол якорения (S20.3): мировая точка солвера ВЫВОДИТСЯ из
-            // записи якоря внутри link_attach_world — ручной пары
-            // «anchorB + запись» здесь больше нет.
             if (anchored)
                 link_attach_world(*ctx.ecs, ball, vec3{}, sva, restLen, rope);
         } else {
@@ -884,12 +779,6 @@ bool cmd_spawn_chain(ConsoleContext& ctx, int argc, const char* const* argv,
                       rope ? "" : " (rod)");
     return true;
 }
-
-// --- carry [throw_speed] -----------------------------------------------------
-// Переноска ([markoaudit/plans/ragdoll.md] инкремент 9): тоггл — пусты руки,
-// берём ближайшее тело; несём — бросаем вперёд. Путь ОДИН на всех носителей
-// (S7): NPC и монстры позовут те же две функции, когда AI дорастёт.
-// Скорость броска по умолчанию 6 м/с — та же, что у стендового спавна.
 
 bool cmd_carry(ConsoleContext& ctx, int argc, const char* const* argv,
                char* out, std::size_t cap) {
@@ -947,11 +836,6 @@ bool cmd_carry(ConsoleContext& ctx, int argc, const char* const* argv,
     if (out && cap) put(out, cap, "carry: picked up (carry again to toss it)");
     return true;
 }
-
-// --- cut_link ----------------------------------------------------------------
-// Разрубание связи — механика фундамента §8: уничтожить ближайшую
-// JointLink-сущность в пределах досягаемости. Обе стороны будятся — обрубок
-// обязан упасть, а не висеть замороженным сном в воздухе.
 
 bool cmd_cut_link(ConsoleContext& ctx, int argc, const char* const* argv,
                   char* out, std::size_t cap) {
@@ -1030,10 +914,6 @@ bool cmd_equip(ConsoleContext& ctx, int argc, const char* const* argv,
         return false;
     }
     const Inventory& inv = ctx.pool->inventory(id);
-    // Номер слота ИЛИ имя предмета — тем же словарём, что give: владелец на
-    // плейтесте 2026-08-19 написал `equip flashlight` и получил «not a slot
-    // 0..63», при том что фонарик лежал в рюкзаке, а give понимает имена.
-    // Команды одной консоли обязаны говорить на одном языке.
     char* end = nullptr;
     long idx = std::strtol(argv[1], &end, 10);
     if (end == argv[1] || (end && *end)) {
@@ -1108,10 +988,6 @@ bool cmd_unequip(ConsoleContext& ctx, int argc, const char* const* argv,
     return true;
 }
 
-// give <item id|номер строки> [count] — предмет из таблицы в рюкзак игрока.
-// Универсально по построению: любой id из data/items.csv, никакого списка
-// «разрешённых». Кладёт THE transfer primitive ([item_table.h]
-// inventory_give) — та же стековая математика, что у лута и наград.
 bool cmd_give(ConsoleContext& ctx, int argc, const char* const* argv,
               char* out, std::size_t cap) {
     NpcId id{};
@@ -1151,11 +1027,6 @@ bool cmd_give(ConsoleContext& ctx, int argc, const char* const* argv,
     return rest < count;
 }
 
-// prop <prop id|row#> — якорный проп из data/props.csv в двух метрах перед
-// взглядом, якорь — верх первой твёрдой клетки под точкой. Универсально по
-// построению, как give: любой id таблицы, никакого белого списка — бочка-
-// заряд, ящик, лампа из пола проверяются в игре одной командой (S10:
-// «лампочки из пола — да пожалуйста»).
 bool cmd_prop(ConsoleContext& ctx, int argc, const char* const* argv,
               char* out, std::size_t cap) {
     if (!ctx.ecs || !ctx.stack || ctx.player == entt::null ||
@@ -1191,8 +1062,6 @@ bool cmd_prop(ConsoleContext& ctx, int argc, const char* const* argv,
     const int cy = wrap_macro(static_cast<int>(std::floor(at.y / kCellSize)));
     const int cz0 = static_cast<int>(std::floor(at.z / kCellSize));
     int ground = -1;
-    // Скан вниз врапает по Z, как всё на торе (прежний `cz0 - dz >= 0`
-    // обрезал поиск у нулевой клетки).
     for (int dz = 0; dz < 8; ++dz) {
         const int czq = wrap_macro(cz0 - dz);
         if (w.grid().cell(cx, cy, czq) != kCellAir) {
@@ -1204,9 +1073,6 @@ bool cmd_prop(ConsoleContext& ctx, int argc, const char* const* argv,
         put(out, cap, "prop: no floor below the aim point");
         return false;
     }
-    // Честный якорь пола: грань Z+ (вещь СТОИТ на опоре — шаг от опоры к
-    // вещи вверх), точка — из примитива поверхностей. Прежний face=0 был
-    // гранью X+ у вещи, стоящей на полу: проба сканировала не ту колонку.
     const std::uint8_t face = anchor_face_pack(2, 1);
     const SurfaceFace sf = surface_face_at(w.grid(), cx, cy, ground, face);
     if (sf.columns == 0) {
@@ -1237,11 +1103,6 @@ bool cmd_prop(ConsoleContext& ctx, int argc, const char* const* argv,
     if (!interact_valid(iid) && id == PropId::SupplyCrate)
         iid = InteractId::Crate;
     if (interact_valid(iid)) attach_prop_interact(*ctx.ecs, e, iid);
-    // RagdollRoll-строка — ЖИВОЕ тело по канону S3 («катается, толкается»),
-    // не якорная мебель: немедленный детач переводит её в рагдолл-ядро тем
-    // же законом, что отрыв (масса/габарит/материал строки). Закон владельца
-    // 2026-08-22: «prop ball» обязан равняться spawn_ball — путь создания
-    // не меняет физику. SimpleFall/GpuHandoff остаются якорной статикой.
     if (static_cast<PropFallMode>(d.fallMode) == PropFallMode::RagdollRoll &&
         ctx.bus != nullptr)
         prop_make_dynamic(*ctx.ecs, e, *ctx.bus);
@@ -1304,8 +1165,6 @@ bool console_register_defaults(Console& con) {
                    cmd_fasttravel, complete_fasttravel});
     ok &= con.add({"ft", "ft <floor>", "alias of fasttravel", cmd_fasttravel,
                    complete_fasttravel});
-    // `ride <up|down>` СНЕСЕНА 2026-11-30 (владелец): вторая поездка мимо
-    // машины лифта и закона дверей. Этаж меняется кабиной; дев-прыжок — `tp`/`ft`.
 
     ok &= con.add({"carve", "carve [radius] [power]",
                    "blast a sphere out of the world ahead of the camera",

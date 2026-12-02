@@ -1,21 +1,13 @@
 #include "game/status.h"
 
-#include <cstring>  // strcmp — status_by_token
+#include <cstring>
 
 namespace giga::game {
 namespace {
 
-// x1000 fixed-point multiply, rounded. Two multipliers compose as
-// (a * b) / 1000, and the +500 is round-to-nearest rather than truncation: chaining
-// three truncating multiplies drifts down by up to 3 parts in 1000, which is small
-// but one-directional, and a slow that silently gets slower every time it recomposes
-// is the kind of drift nobody finds by reading.
 std::uint16_t mul_e3(std::uint16_t a, std::uint16_t b) {
     const std::uint32_t v =
         (static_cast<std::uint32_t>(a) * static_cast<std::uint32_t>(b) + 500u) / 1000u;
-    // Clamp to the field's width. Composing several worsening multipliers (spore haze
-    // x1.65 on top of anything else) can exceed 65535 in principle; saturating is
-    // correct here because a spread multiplier past 65 is already "cannot aim".
     return v > 65535u ? static_cast<std::uint16_t>(65535u)
                       : static_cast<std::uint16_t>(v);
 }

@@ -1,4 +1,3 @@
-// gpu_cull_pass.cpp — GPU Compute Frustum & Distance Culling Pass Implementation.
 #include "render/gpu_cull_pass.h"
 
 #include <algorithm>
@@ -7,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "render/prop_pass.h" // kMeshRangeCount — диспатчей кулла за кадр
+#include "render/prop_pass.h"
 #include "render/render_io.h"
 #include "render/vk_common.h"
 #include "render/vk_device.h"
@@ -73,9 +72,6 @@ void GpuCullPass::destroy() noexcept {
 bool GpuCullPass::create_descriptor_set_layout() noexcept {
     VkDevice d = dev_->device;
 
-    // Binding 0: Input instances SSBO
-    // Binding 1: Output culled instances SSBO
-    // Binding 2: Indirect draw command SSBO
     VkDescriptorSetLayoutBinding bindings[3]{};
     for (uint32_t i = 0; i < 3; ++i) {
         bindings[i].binding         = i;
@@ -91,12 +87,6 @@ bool GpuCullPass::create_descriptor_set_layout() noexcept {
 
     VK_TRY(vkCreateDescriptorSetLayout(d, &dslci, nullptr, &descSetLayout_));
 
-    // Кольцо сетов ВЫВЕДЕНО (К5-C7, аудит 2026-08-26; было «64» из
-    // воздуха): диспатчей кулла за кадр максимум kMeshRangeCount (меш × набор,
-    // [prop_pass.h]: статика и тела — свои диапазоны), кадров в полёте
-    // kMaxFramesInFlight, x2 запас на повторный record кадра
-    // (ресайз/OUT_OF_DATE). Рост шейпов или наборов больше не сможет молча
-    // начать переиспользовать сет в полёте.
     constexpr uint32_t kCullSetRing =
         static_cast<uint32_t>(kMeshRangeCount) * kMaxFramesInFlight * 2;
     VkDescriptorPoolSize poolSize{};
@@ -203,10 +193,6 @@ void GpuCullPass::record_cull(VkCommandBuffer cmd,
     VkDescriptorSet set = descSets_[setHead_ % descSets_.size()];
     ++setHead_;
 
-    // Bind each shape's RANGE of the shared instance buffers via descriptor
-    // offsets — the shader indexes from 0 inside its range, so cull.comp
-    // needed no change. The culled write stays inside the range by
-    // construction: at most `instanceCount` survivors are appended.
     const VkDeviceSize rangeBytes =
         static_cast<VkDeviceSize>(instanceCount) * sizeof(PropInstance);
     VkDescriptorBufferInfo b0{srcInstanceBuf, srcOffsetBytes, rangeBytes};
@@ -246,10 +232,6 @@ void GpuCullPass::record_cull(VkCommandBuffer cmd,
     uint32_t groupX = (instanceCount + 63u) / 64u;
     vkCmdDispatch(cmd, groupX, 1, 1);
 
-    // 5. Barrier: Compute shader write -> Indirect draw command & vertex buffer
-    // read, AND -> host read: PropPass reads the surviving count back from the
-    // host-visible command once this frame slot's fence is waited (the fence
-    // alone covers device accesses only, not visibility to the host).
     VkMemoryBarrier mb2{};
     mb2.sType         = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
     mb2.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;

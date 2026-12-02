@@ -1,18 +1,18 @@
 #include "render/voxel_mirror.h"
 
 #include <algorithm>
-#include <bit>   // ёмкость пула — степень двойки (fit_pool_)
-#include <chrono> // цена classify по всему объёму — прибор входа на этаж
+#include <bit>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
-#include <thread> // classify всего объёма — вразброс по нитям (см. upload_all)
+#include <thread>
 #include <vector>
 
 #include "render/vk_device.h"
-#include "world/destruct.h" // kSubMaterialName
+#include "world/destruct.h"
 #include "world/macro_grid.h"
-#include "world/material_props.h" // kMatFlow/kMatDiffusion — класс 3 «среды»
-#include "world/stain.h"    // StainRGB — the paged stain mirror
+#include "world/material_props.h"
+#include "world/stain.h"
 #include "world/subfield.h"
 #include "world/world.h"
 
@@ -29,9 +29,6 @@ static_assert(sizeof(CellType) == sizeof(std::uint16_t),
 static_assert(SubField<CellType>::kNoPage == VoxelMirror::kNoPage,
               "the mirror's kNoPage sentinel must match SubField's");
 
-// One barrier shape for every upload path: transfers done, shaders may read.
-// Nothing reads the mirror yet (stage 2 does), but emitting the correct
-// barrier now means stage 2 is a pure shader drop-in.
 void barrier_transfer_to_shader(VkCommandBuffer cmd) {
     VkMemoryBarrier mb{};
     mb.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
@@ -43,17 +40,6 @@ void barrier_transfer_to_shader(VkCommandBuffer cmd) {
                          0, 1, &mb, 0, nullptr, 0, nullptr);
 }
 
-// Bits 0..1: 0 empty / 1 full / 2 partial / 3 partial С МАТЕРИЕЙ СРЕД — the
-// raymarcher's macro skip byte. Класс 3 (CANON S16, мост рендера): в клетке есть
-// материя без бита маски, чья строка движется — material_is_medium(), одна
-// выписка закона в [world/material_props.h]. Только такие клетки платят фетч
-// страницы на пустых битах маски в DDA; обычный мир (0/1/2) стоит ровно как
-// раньше. GPU-двойник закона — settle в [shaders/medium_sim.comp]; разъедутся —
-// verify() покраснеет.
-// Bit 2 (kClassLightPass, ход F matwej.md §9.4): в клетке есть хотя бы один
-// ТВЁРДЫЙ (с битом маски) субвоксель со светопроводящим материалом
-// (material_passes_light: стекло, неон, воздух). Когда бит 2 снят, теневой луч
-// встаёт на первом sub_solid без чтения uPageIdx + uPagePool.
 std::uint8_t classify(const SubMask& m, CellType type, const CellType* page) {
     if (m.full()) {
         bool lightPass = false;
@@ -78,9 +64,6 @@ std::uint8_t classify(const SubMask& m, CellType type, const CellType* page) {
             }
             return 0;
         }
-        // Закон чтения безстраничной клетки (sub_material_at,
-        // [world/destruct.cpp]): ТОЛЬКО пустая маска означает «вся клетка
-        // своего типа» (вода после collapse).
         return material_is_medium(type) ? 3 : 0;
     }
     std::uint8_t base = 2;
@@ -94,9 +77,6 @@ std::uint8_t classify(const SubMask& m, CellType type, const CellType* page) {
             if (base == 3 && lightPass) break;
         }
     } else {
-        // Частичная маска + тип-среда (rubble-завал генератора) — НЕ материя в
-        // дырах: класс остаётся 2. Все твёрдые субвоксели без страницы имеют
-        // единый тип `type`.
         lightPass = material_passes_light(type);
     }
     return static_cast<std::uint8_t>(
@@ -181,18 +161,11 @@ bool VoxelMirror::init(VulkanDevice& dev) {
                                           "voxel-mirror bulk-staging"))
         return false;
 
-    // The masks SSBO sits exactly at the spec-guaranteed minimum
-    // maxStorageBufferRange (2^27). Desktop drivers report far more; if one
-    // ever does not, stage 2 must bind the masks as two half-range buffers.
     if (dev.props.limits.maxStorageBufferRange < kMasksBytes)
         std::fprintf(stderr,
                      "[mirror] maxStorageBufferRange %u < masks %zu — the "
                      "raymarch pass must split the masks binding on this device\n",
                      dev.props.limits.maxStorageBufferRange, kMasksBytes);
-
-    // Сторож привязки пула (пул был ровно 2^32 при лимите 2^32-1 — kPageCap,
-    // voxel_mirror.h) стал частью ЗАКОНА: maxStorageBufferRange — один из
-    // трёх потолков ёмкости (pool_ceiling_pages_), выйти за него пул не может.
 
     VkCommandPoolCreateInfo pi{};
     pi.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
@@ -213,9 +186,6 @@ bool VoxelMirror::init(VulkanDevice& dev) {
     VK_TRY(vkCreateFence(dev.device, &fi, nullptr, &oneShotFence_));
     if (!fit_pool_(0, /*keep=*/false)) return false;
 
-    // Теневой сет для растровых пассов ([ddalight.md]): masks(0) + class(1) +
-    // occ(2), фрагментный стейдж — giga_shadow телам/пропсам маршует ту же
-    // занятость с пропуском 8³-бриков, что мир и физика.
     {
         VkDescriptorSetLayoutBinding b[3]{};
         for (uint32_t i = 0; i < 3; ++i) {
@@ -328,12 +298,6 @@ bool VoxelMirror::one_shot_submit() {
     return true;
 }
 
-// ПОТОЛОК ЁМКОСТИ — минимум трёх независимых пределов, каждый округлён вниз
-// до степени двойки (ёмкость всегда степень двойки, см. fit_pool_):
-//   * kPageCap — инвариант S16.9: страниц не больше, чем клеток (2^21);
-//   * maxStorageBufferRange устройства — пул биндится одним диапазоном;
-//   * порог переезда видеопамяти ([vk_device.h] spill_threshold): пулу
-//     достаётся то, что под порогом не занято НИЧЕМ, кроме него самого.
 std::uint32_t VoxelMirror::pool_ceiling_pages_() const {
     std::size_t ceil = kPageCap;
     const std::size_t bindPages =
@@ -354,23 +318,6 @@ std::uint32_t VoxelMirror::pool_ceiling_pages_() const {
     return ceil > 0 ? static_cast<std::uint32_t>(std::bit_floor(ceil)) : 1u;
 }
 
-// ЁМКОСТЬ ПО СПРОСУ (владелец 2026-11-29). Спрос — число слотов CPU-пула
-// (`page_count()`: пул GPU повторяет его слот в слот). Ёмкость — наименьшая
-// степень двойки СТРОГО выше спроса, но не выше потолка. Вывод: запас от
-// одной страницы до удвоения спроса; посреди игры пул растёт удвоением,
-// значит ростов за этаж не больше log2(потолок/спрос), а всё перекопированное
-// ростами меньше итогового размера — амортизированно O(1) на страницу.
-// Ёмкость НЕ СЖИМАЕТСЯ: спрос — максимум сессии по посещённым этажам.
-// Замер 2026-11-29 (M2 Pro): аллокация гигабайта — 171,5 мс, и при сжатии на
-// входе её платил бы КАЖДЫЙ подъём на падик в кадре свопа лифта; без сжатия —
-// один раз за сессию, за закрытыми створками. Стартовые хрущи и блейм держат
-// 64 и 32 МиБ, пока игрок на падик не поднялся.
-// Вход на этаж (оптовая заливка, keep == false) растит без копии — заливка
-// следом перекрывает всё; посреди игры (flush, keep == true) — с GPU-копией:
-// материя в полёте живёт на GPU впереди CPU-канона на кадр (шапка
-// voxel_mirror.h).
-// Спрос выше потолка — громко: клетки за ёмкостью рисуются своим однородным
-// типом (как и прежде при переполнении).
 bool VoxelMirror::fit_pool_(std::size_t want, bool keep) {
     const std::uint32_t ceil = pool_ceiling_pages_();
     std::size_t target = std::bit_ceil(want + 1);
@@ -401,9 +348,6 @@ bool VoxelMirror::fit_pool_(std::size_t want, bool keep) {
         fresh.destroy(*dev_);
         return poolCap_ > 0;
     }
-    // Старый буфер может читать любой кадр в полёте (раймарч, автомат), а
-    // замена перепривязывает их сеты: ждём устройство целиком. Событие
-    // редкое по построению (удвоение), цена — один кадр.
     vkDeviceWaitIdle(dev_->device);
     const std::uint32_t oldCap = poolCap_;
     if (keep && pagePool_.buffer != VK_NULL_HANDLE && poolPages_ > 0) {
@@ -445,16 +389,6 @@ bool VoxelMirror::fit_pool_(std::size_t want, bool keep) {
 bool VoxelMirror::upload_via_staging(VulkanBuffer& dst, const void* src,
                                      std::size_t bytes, std::size_t dstOff) {
     if (bytes == 0) return true;
-    // КУСКАМИ ЧЕРЕЗ ПОСТОЯННЫЙ БУФЕР (§80). Прежде здесь создавался стейджинг
-    // ПОЛНОГО размера на каждый вызов и тут же уничтожался: на пуле страниц
-    // обжитого этажа это ~954 МБ аллокации host-visible, memcpy гигабайта,
-    // копия гигабайта и освобождение гигабайта — замер владельца дал
-    // `[lift] swap: upload 3593 ms`, крупнейший стопор входа на этаж, при том
-    // что самого трафика там 150 МиБ плюс пул.
-    //
-    // Дисциплина синхронизации не меняется: one_shot_submit ЖДЁТ фенс, значит
-    // к моменту memcpy следующего куска GPU уже прочитал предыдущий, и один
-    // буфер переиспользуется без гонки.
     const std::uint8_t* p = static_cast<const std::uint8_t*>(src);
     std::size_t off = 0;
     while (off < bytes) {
@@ -462,9 +396,6 @@ bool VoxelMirror::upload_via_staging(VulkanBuffer& dst, const void* src,
             bytes - off < kBulkStagingBytes ? bytes - off : kBulkStagingBytes;
         std::memcpy(bulkStaging_.mapped, p + off, take);
         if (!one_shot_begin()) return false;
-        // Закрываем WAR/WAW против кадра F-1 (kMaxFramesInFlight=2): копия из
-        // Upload_* зовётся до begin_frame_cmd(), пока предыдущий кадр ещё может
-        // читать буферы зеркала в фрагментном/компьютном пассах.
         {
             VkMemoryBarrier preBar{};
             preBar.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
@@ -519,13 +450,6 @@ bool VoxelMirror::upload_wholesale_(const World& world, bool darkIdx) {
     const auto tClassify = std::chrono::steady_clock::now();
     classScratch_.resize(kMacroCells);
     {
-        // Клетка от клетки не зависит, а цена — ЛАТЕНТНОСТЬ: обход
-        // разыменовывает страницу клетки вразброс по пулу (на обжитом этаже
-        // 904 МиБ), однопоточно это 484 мс кадра SwapUpload — крупнейший
-        // именованный кусок прибытия лифта (покадровый замер машины,
-        // лифт-лимб 2, 2026-11-07). Диапазоны пишут в непересекающиеся
-        // куски classScratch_; число нитей — тот же вывод max(2, hw/2),
-        // что у RebakeScheduler.
         int hw = static_cast<int>(std::thread::hardware_concurrency());
         if (hw < 1) hw = 1;
         const int threads = hw / 2 < 2 ? 2 : hw / 2;
@@ -555,8 +479,6 @@ bool VoxelMirror::upload_wholesale_(const World& world, bool darkIdx) {
     build_occ_from_classes(classScratch_, occScratch_);
     ok = ok && upload_via_staging(occ_, occScratch_.data(), kOccTotalBytes);
 
-    // Fluid-буфер умер (чистка 2026-08-24): воду возят страницы.
-
     // Page indices: verbatim CPU page table, with out-of-capacity slots
     // clamped to kNoPage so the GPU never dereferences past its pool.
     const std::uint32_t pageCount =
@@ -568,9 +490,6 @@ bool VoxelMirror::upload_wholesale_(const World& world, bool darkIdx) {
     pageOverflow_ = pageCount > poolCap_;
     idxScratch_.assign(kMacroCells, kNoPage);
     if (sub && !darkIdx) {
-        // darkIdx (машинный вход): индекс остаётся сплошь kNoPage, пока пул
-        // не долит upload_entry_step — частичная клетка до того рендерится
-        // своим однородным типом, за закрытыми створками.
         const std::uint32_t* tab = sub->page_table();
         for (std::size_t i = 0; i < kMacroCells; ++i)
             idxScratch_[i] = tab[i] < poolPages_ ? tab[i] : kNoPage;
@@ -579,11 +498,6 @@ bool VoxelMirror::upload_wholesale_(const World& world, bool darkIdx) {
     // Пул страниц — ЗА вызывающим: upload_all одним куском тут же,
     // машинный вход — кадрами (upload_entry_step).
 
-    // Stain: the index must never stay raw VRAM — sub_stain() dereferences it
-    // for every hit pixel, and a garbage slot is a wild read into the pool.
-    // Reset every cell to kNoPage, then queue the cells that do carry stain
-    // pages; the flush path lands index + page together, so a valid slot never
-    // points at an unwritten page.
     idxScratch_.assign(kMacroCells, kNoPage);
     ok = ok && upload_via_staging(stainIdx_, idxScratch_.data(), kStainIdxBytes);
     if (const SubField<StainRGB>* stainF =
@@ -597,10 +511,6 @@ bool VoxelMirror::upload_wholesale_(const World& world, bool darkIdx) {
 
 bool VoxelMirror::upload_all(const World& world) {
     if (!ready_) return false;
-    // ПРИБОР §80: оптовая заливка зеркала была КРУПНЕЙШИМ куском входа на этаж
-    // (3593 мс, замер владельца), и до 2026-09-24 её никто не мерил — цену
-    // видели только целиком, кадром лифта. Печатаем вслух, как и всё
-    // остальное на входе.
     const auto tUpload = std::chrono::steady_clock::now();
     // Опт свежее любого машинного хвоста: недолитый пул предыдущего входа
     // перекрывается этим же вызовом целиком.
@@ -657,10 +567,6 @@ bool VoxelMirror::upload_entry_step(const World& world) {
         entryPending_ = false;
         return false;
     }
-    // Указатель и размер пула перечитываются КАЖДЫЙ шаг: ensure_page мог
-    // переаллоцировать вектор между кадрами. Содержимое уже уехавших слотов
-    // шаг не перечитывает — мутации после begin обязаны dirty (контракт
-    // шапки), их доставит первый flush после хвоста.
     const std::size_t total =
         std::min(static_cast<std::size_t>(poolPages_) * kPageBytes,
                  sub->page_count() * kPageBytes);
@@ -678,9 +584,6 @@ bool VoxelMirror::upload_entry_step(const World& world) {
         ++entryFrames_;
     }
     if (entryPoolOff_ >= total) {
-        // Пул долит — настоящий индекс поверх тёмного. Слоты, родившиеся
-        // ПОЗЖЕ begin (за пределами залитого куска), остаются тёмными до
-        // своего flush по dirty.
         idxScratch_.assign(kMacroCells, kNoPage);
         const std::uint32_t* tab = sub->page_table();
         for (std::size_t i = 0; i < kMacroCells; ++i)
@@ -765,9 +668,6 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
     }
     if (dirty_.empty() && idxDirty_.empty()) return;
 
-    // Sorted, adjacent dirty cells collapse into single copy regions — carves
-    // are spatially local, so runs are the common case, and the consumed
-    // prefix below is then well-defined.
     std::sort(dirty_.begin(), dirty_.end());
     std::sort(idxDirty_.begin(), idxDirty_.end());
 
@@ -776,9 +676,6 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
         world.subfields().find<CellType>(kSubMaterialName);
     const std::uint32_t* pageTab = sub ? sub->page_table() : nullptr;
     const CellType* poolData = sub ? sub->pages_data() : nullptr;
-    // Рост посреди игры — здесь, В НАЧАЛЕ записи кадра: до flush в кадровый
-    // cmd пул не читает никто (раймарч и автомат пишутся после), так что
-    // замена буфера не задевает уже записанных команд.
     if (sub && sub->page_count() > poolCap_)
         fit_pool_(sub->page_count(), /*keep=*/true);
     const std::uint32_t poolCount =
@@ -797,17 +694,6 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
                                                           : kStainPageCap)
                : 0u;
 
-    // How many sorted cells fit this frame's staging window.
-    //
-    // +3: ПОТОЛОК ВЫРАВНИВАНИЯ. Писатель ниже после класс-байтов ровняет off
-    // до 4 (`(off + 3) & ~3` — uint32-волны обязаны быть выровнены), т.е. до
-    // 3 неучтённых байт НА КАЖДЫЙ РАН. Ранов не больше, чем клеток, так что
-    // +3 на клетку — честная верхняя граница (~4% окна). Без неё лавина
-    // РАССЫПАННЫХ грязных клеток (десятки тысяч ранов — восстановленный этаж
-    // с проснувшимися средами) выгоняла off за staging-буфер: memmove бил
-    // SIGBUS либо молча портил кучу, и падали СЛУЧАЙНЫЕ жертвы — судья
-    // детача посреди cell_partition, деструктор зеркала на выходе. Три
-    // крашрепорта 2026-08-27, один корень.
     std::size_t take = 0;
     std::size_t need = 0;
     while (take < dirty_.size() && take < kMaxOccPatchPerFlush) {
@@ -949,9 +835,6 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
         off += bytes;
         idxI = idxJ;
     }
-    // Пояс к потолку выше: если оценщик и писатель когда-нибудь разойдутся
-    // снова, обрыв ЗДЕСЬ — с именем и числами — а не порча кучи с крашем в
-    // случайной жертве тремя минутами позже.
     if (off > kStagingBytes) {
         std::fprintf(stderr,
                      "[mirror] FATAL: staging overrun %zu > %zu (take %zu, idx %zu)\n",
@@ -959,9 +842,6 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
         std::abort();
     }
 
-    // Кадр N-1 в полёте (kMaxFramesInFlight=2) может ещё читать буферы зеркала
-    // в фрагментном/компьютном пассах или писать uOcc — барьер ДО TRANSFER_WRITE
-    // закрывает WAR/WAW-гонку без ожидания всего кадра.
     {
         VkMemoryBarrier preBar{};
         preBar.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
@@ -1053,8 +933,6 @@ bool VoxelMirror::readback_compare(VulkanBuffer& src, const void* expected,
         return false;
     bool ok = one_shot_begin();
     if (ok) {
-        // Order against everything previously submitted (frame flushes), then
-        // copy device -> host.
         VkMemoryBarrier mb{};
         mb.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
         mb.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
@@ -1130,8 +1008,6 @@ bool VoxelMirror::verify(const World& world) {
                               static_cast<std::size_t>(poolCount) * kPageBytes,
                               "page-pool", &m3) && ok;
 
-    // FLUID-буфер умер (чистка 2026-08-24) — сверять нечего.
-    // Stain half — the same truth-vs-GPU contract as sub-material above.
     const SubField<StainRGB>* stainF =
         world.subfields().find<StainRGB>(kStainFieldName);
     const std::uint32_t stainPages =

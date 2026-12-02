@@ -1,29 +1,14 @@
-// Speech — the pick. See [speech.h] for why this is a line bank and not a Markov
-// chain, and why it is a sibling of `rumour.h` rather than an extension of it.
-//
-// Everything here is O(1) and allocation-free. The generated table
-// ([speech_table.cpp]) has already baked the index, so a pick is: two bucket reads,
-// one `hash3`, one modulo, one add.
 #include "game/speech.h"
 #include <algorithm>
 
-#include "core/rng.h"        // hash3 / rand_below — the stateless mixer
-#include "game/ai.h"         // IntentId / kIntentNone / AiBrain — the committed decision
-#include "game/embody.h"     // NpcRef — the NpcId -> Entity link
-#include "game/needs.h"      // the warn thresholds, so speech invents no numbers
-#include "game/samosbor.h"   // SamosborPhase — the clock the three fog kinds read
+#include "core/rng.h"
+#include "game/ai.h"
+#include "game/embody.h"
+#include "game/needs.h"
+#include "game/samosbor.h"
 
 namespace giga::game {
 
-// ---------------------------------------------------------------------------
-// The coupling to the two enums this file switches on, made LOUD.
-//
-// `SpeechContext` carries `intent` and `samosborPhase` as bare bytes so [speech.h]
-// stays light and does not include two headers a concurrent editor may be reshaping.
-// The price of that is that a reorder in ai.h or samosbor.h would silently reroute the
-// crowd's voice instead of breaking the build — so it is paid here, once, in asserts.
-// ai.h states the same thing about its own ordering: "the INDEX is load-bearing".
-// ---------------------------------------------------------------------------
 static_assert(IntentSafety == 0 && IntentCombat == 1 && IntentFlee == 2 &&
                   IntentToilet == 3 && IntentDrink == 4 && IntentEat == 5 &&
                   IntentSleep == 6 && IntentWork == 7 && IntentHeal == 8 &&
@@ -40,14 +25,8 @@ static_assert(static_cast<std::uint8_t>(SamosborPhase::Idle) == 0 &&
 
 namespace {
 
-// Decorrelates the one anti-repeat re-roll from the first draw. Any odd constant with
-// good bit spread works; this is the golden-ratio word [core/rng.h] already uses as a
-// key mixer, reused rather than invented.
 constexpr std::uint32_t kRerollSalt = 0x9e3779b9u;
 
-// The two contiguous ranges a (situation, faction) pick draws from: the faction's own
-// lines first, then the wildcard register. Order matters — `speech_line_index` maps a
-// draw `k` onto it positionally, and the anti-repeat step walks it.
 struct LineUnion {
     std::uint16_t specFirst = 0;
     std::uint16_t specCount = 0;
@@ -80,9 +59,6 @@ std::uint16_t at(const LineUnion& u, std::uint32_t k) {
                : static_cast<std::uint16_t>(u.anyFirst + (k - u.specCount));
 }
 
-// Inverse of `at`. Returns `total` (an invalid position) when `idx` is in neither
-// range, which is how a stale `SpeechMemory` entry from a DIFFERENT situation is
-// rejected instead of being mistaken for a position in this one.
 std::uint32_t position_of(const LineUnion& u, std::uint16_t idx) {
     if (u.specCount != 0 && idx >= u.specFirst &&
         idx < static_cast<std::uint16_t>(u.specFirst + u.specCount))
@@ -93,9 +69,6 @@ std::uint32_t position_of(const LineUnion& u, std::uint16_t idx) {
     return u.total;
 }
 
-// Severity of a draining reserve: 0 outside the warning band, rising to 1 at empty.
-// The band edge is needs.h's OWN constant, so speech and the survival clock cannot
-// disagree about when a body is hungry.
 float reserve_severity(float value, float warnAt) {
     if (warnAt <= 0.0f || value >= warnAt) return 0.0f;
     const float v = value < 0.0f ? 0.0f : value;
@@ -114,8 +87,6 @@ float pressure_severity(float value, float warnAt) {
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-
 std::uint16_t speech_line_count(SpeechSituation s, std::uint16_t faction) {
     const LineUnion u = line_union(s, faction);
     return static_cast<std::uint16_t>(u.total);
@@ -126,9 +97,6 @@ std::uint16_t speech_line_index(NpcId speaker, SpeechSituation s,
     const LineUnion u = line_union(s, faction);
     if (u.total == 0) return kSpeechNoLine;  // generator-gated unreachable
 
-    // The situation and faction go into the hash TOGETHER rather than as separate
-    // rounds: one body's Ambient line and its Wounded line must be uncorrelated, or a
-    // crowd would visibly shift as one when the floor's mood changed.
     const std::uint32_t key = static_cast<std::uint32_t>(s) |
                               (static_cast<std::uint32_t>(faction) << 8);
     const std::uint32_t h = hash3(speaker, key, seed);
@@ -136,15 +104,10 @@ std::uint16_t speech_line_index(NpcId speaker, SpeechSituation s,
 }
 
 const char* speech_text(std::uint16_t index) {
-    // A generic line beats a mute body, and both beat a null dereference in the HUD's
-    // format string. Ambient/ANY is the fallback because the generator guarantees it is
-    // non-empty.
     if (index >= kSpeechLineCount)
         return kSpeechText[speech_bucket(SpeechSituation::Ambient, kSpeechAnySlot).first];
     return kSpeechText[index];
 }
-
-// ---------------------------------------------------------------------------
 
 SpeechContext speech_context(const Registry& reg, const NpcPool& pool, NpcId speaker,
                              std::uint8_t samosborPhase) {
@@ -178,14 +141,6 @@ SpeechSituation speech_situation(const SpeechContext& c) {
     if (c.samosborPhase == static_cast<std::uint8_t>(SamosborPhase::Active))
         return SpeechSituation::Fog;
 
-    // 2. Events in progress, before states. Fighting and running are things HAPPENING;
-    //    being hurt is a condition. Same strictly-decreasing-urgency rule [rumour.h]
-    //    applies to its own override order.
-    //
-    //    Note what is NOT here: a danger-field threshold. `score_intents` already owns
-    //    the danger -> flee mapping, so speech reads the DECISION. A second threshold
-    //    here could disagree with the brain and produce a body calmly discussing bread
-    //    while sprinting.
     if (c.intent == IntentCombat || c.intent == IntentFactionAssault)
         return SpeechSituation::Combat;
     if (c.intent == IntentFlee || c.intent == IntentSafety)
@@ -211,21 +166,9 @@ SpeechSituation speech_situation(const SpeechContext& c) {
         default: break;
     }
 
-    // 5b. ...and from the raw reserves when there is no brain to ask. `ai_step` is
-    //     dormant by default, and a crowd with the brain off should still sound like
-    //     bodies rather than furniture.
-    //
-    //     `seeded` is the gate, and it is not paranoia: an all-zero `Needs` reads as
-    //     starving AND parched AND exhausted, which would peg the entire crowd on food
-    //     lines. [ai.h] documents the same trap and substitutes a local roll; here the
-    //     honest answer is "this body has no needs state, so it has nothing to say
-    //     about needs".
     if (c.needs.seeded != 0) {
         float best = 0.0f;
         SpeechSituation pick = SpeechSituation::Ambient;
-        // Ties break toward the lower situation index, matching `select_intent`'s
-        // argmax rule — so a body equally hungry and thirsty is consistently hungry
-        // rather than flickering between the two.
         const float sev[4] = {
             reserve_severity(c.needs.food, kFoodWarnAt),
             reserve_severity(c.needs.water, kWaterWarnAt),
@@ -254,8 +197,6 @@ SpeechSituation speech_situation(const SpeechContext& c) {
     return SpeechSituation::Ambient;
 }
 
-// ---------------------------------------------------------------------------
-
 const char* speech_say(SpeechMemory& mem, NpcId speaker, SpeechSituation s,
                        std::uint16_t faction, std::uint32_t seed,
                        std::uint16_t* outIndex) {
@@ -269,9 +210,6 @@ const char* speech_say(SpeechMemory& mem, NpcId speaker, SpeechSituation s,
 
     std::uint16_t idx = speech_line_index(speaker, s, faction, seed);
     if (idx == prev) {
-        // One decorrelated re-roll, then a deterministic step. The step is what makes
-        // the guarantee absolute instead of "usually different": with the union holding
-        // more than one line, position+1 CANNOT be the position we came from.
         idx = speech_line_index(speaker, s, faction, seed ^ kRerollSalt);
         if (idx == prev) {
             const LineUnion u = line_union(s, faction);
@@ -289,10 +227,6 @@ const char* speech_say(SpeechMemory& mem, NpcId speaker, SpeechSituation s,
 const char* speech_say(SpeechMemory& mem, const NpcPool& pool, NpcId speaker,
                        const SpeechContext& ctx, std::uint32_t seed,
                        SpeechSituation* outSituation) {
-    // `const_cast` matches `dominant_faction` in rumour.cpp, for the same reason:
-    // NpcPool exposes its SoA columns only through non-const references, so a
-    // read-only consumer either casts or lies about its own signature. The cast is
-    // the smaller lie, and it is confined to this line.
     NpcPool& p = const_cast<NpcPool&>(pool);
     const SpeechSituation s = speech_situation(ctx);
     if (outSituation != nullptr) *outSituation = s;

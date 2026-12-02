@@ -1,27 +1,15 @@
 #include "game/focus.h"
 
-#include "ecs/components.h"    // Transform
-#include "game/prop_system.h"  // Interactable, PropMesh, PropOf
-#include "game/prop_verb.h"    // serve_prop_verb — табличка навеса деяния
-#include "world/los.h"         // sub_march — единственный субвоксельный луч
+#include "ecs/components.h"
+#include "game/prop_system.h"
+#include "game/prop_verb.h"
+#include "world/los.h"
 #include "world/world.h"
 
 namespace giga::game {
 
 namespace {
 
-// Полураствор конуса прицеливания: цель засчитана, если её центр лежит не
-// дальше kAimSlackM метров от оси взгляда. Выведено, а не назначено:
-// самая мелкая цель — кнопка лифта 0.18×0.26 м (data/props.csv), и по
-// центру такой в упор попасть нельзя без «липкости» примерно её половины;
-// 0.35 м = радиус, при котором прицел прощает промах в полкнопки и всё ещё
-// не хватает соседнюю дверь (проёмы разнесены на клетку, 2 м).
-// ИСПРАВЛЕНО ЗАМЕРОМ (GIGA_FOCUS_DBG, 2026-08-28): линейный допуск 0.35 м
-// давал «209 целей в досягаемости, В КОНУСЕ НОЛЬ» — на дистанции 2.5 м это
-// 8°, то есть требование попасть почти в центр объекта. Прицел стал
-// УГЛОВЫМ и от СИЛУЭТА: цель наведена, если луч проходит внутри её
-// габарита (PropMesh::scale из props.csv; у дверного проёма — клетка) плюс
-// человеческий разброс tan(12°) с полом 0.20 м вблизи.
 constexpr float kAimConeTan = 0.21f;
 constexpr float kAimFloorM = 0.20f;
 
@@ -41,10 +29,6 @@ float wrap_dist(const vec3& eye, const vec3& p) {
 
 // Проекция точки на луч: (along, off). along < 0 — цель позади.
 Cand project(const vec3& eye, const vec3& dir, const vec3& p) {
-    // ПОРЯДОК АРГУМЕНТОВ: wrap_delta_f(a, b) = b - a ([core/wrap.h]), то
-    // есть «от eye к p» — это (eye, p), а не (p, eye). Инверсия знака здесь
-    // считала ВСЕ цели стоящими позади игрока: третья причина немого
-    // прицела (первые две — своя формула взгляда и марш из материи).
     const float dx = wrap_delta_f(eye.x, p.x, kWorldExtent);
     const float dy = wrap_delta_f(eye.y, p.y, kWorldExtent);
     const float dz = wrap_delta_f(eye.z, p.z, kWorldExtent);
@@ -62,11 +46,6 @@ Cand project(const vec3& eye, const vec3& dir, const vec3& p) {
 bool blocked(const World& w, const vec3& eye, const vec3& dir,
              const vec3& target, float along) {
     if (along <= 0.05f) return false;
-    // Старт СМЕЩЁН вперёд на четверть метра: у sub_march «стартовый
-    // субвоксель участвует» (пуля, рождённая в материи, ею и стоит), а глаз
-    // стоит в клетке, где почти всегда есть материя — марш возвращал
-    // касание t=0 и заслонял ВСЁ. Это и была вторая половина дефекта «двери
-    // не реагируют, таблички нет».
     const vec3 from{eye.x + dir.x * kVoxelSize, eye.y + dir.y * kVoxelSize,
                     eye.z + dir.z * kVoxelSize};
     SubRayHit hit;
@@ -112,12 +91,6 @@ Focus focus_pick_debug(const Registry& reg, const World& w, LayerId layer,
             dbg.nearEntPos = tr.pos;
         }
         const Cand c = project(eye, dir, tr.pos);
-        // СИЛУЭТ — ИЗ ГАБАРИТА САМОЙ ЦЕЛИ; у тела он объявлен так же
-        // честно, как у пропа: AABB::half ставят И embody (стать →
-        // полуросты), И посев мобов; труп — ТА ЖЕ сущность, что моб.
-        // Литерал 0.45 был вдвое меньше тела (по z ~0.9) и запрещал прицел
-        // в упор: центр тела ~0.75 м ниже глаза, допуск сходился только
-        // дальше 1.43 м — труп под ногами и NPC вплотную были ненаводимы.
         float half = 0.45f; // последняя страховка: габарита нет вовсе
         if (const auto* pm = reg.try_get<PropMesh>(e)) {
             const float mx =
@@ -144,9 +117,6 @@ Focus focus_pick_debug(const Registry& reg, const World& w, LayerId layer,
         best.dist = c.along;
     }
 
-    // 2. Дверные группы — механизм-створки пропускаются (ими владеет
-    // машина, актор их не трогает: [game/door.h]). Представитель объёма —
-    // centre группы, выведенный при объявлении ([world/mask.h]).
     for (std::uint32_t i = 0; i < doors.list.size(); ++i) {
         const MaskGroup& p = doors.list[i];
         if (p.mechanism) continue;
@@ -189,9 +159,6 @@ const char* focus_prompt(const Focus& f, const World& w, const Doors& doors,
                          const Registry* reg) {
     switch (f.what) {
     case Focus::What::Entity:
-        // НАВЕС ДЕЯНИЯ НУЖДЫ (CANON S27.1, S32 П4б): у интерактора табличка —
-        // имя ЕЁ деяния («сон», «трапеза», «питьё», «облегчение»), из строки
-        // actions.csv по глаголу строки `interactables.csv`.
         if (reg != nullptr && reg->valid(f.entity)) {
             if (const Interactable* ia = reg->try_get<Interactable>(f.entity)) {
                 if (f.kind == Interactable::Kind::Serve) {

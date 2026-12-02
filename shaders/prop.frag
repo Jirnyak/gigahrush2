@@ -1,15 +1,5 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-// prop.frag — ЕДИНСТВЕННАЯ фрагментная стадия прохода мешей: оба набора
-// PropPass (статика — пропы и антураж, динамика — тела и сорванные пропы,
-// [render/prop_pass.h] MeshSet) шейдятся здесь. Шаг 2в «Одной системы мешей»
-// ([markoaudit/plans/bodies.md], решение владельца 2026-12-01: «один вид всех
-// мешей — как мир»): поверхность материала (шершавость, бамп, эмиссив) — своя,
-// спекуляр, ambient, туман с дрожью самосбора и тонмап ACES — общие с миром
-// (raymarch.frag) функциями surface_lib.glsl / volumetric_fog.glsl. До шага у
-// тел был свой cube.frag (ACES), у пропов — sRGB без тонмапа: сорванный проп
-// менял тон, переезжая из статики в динамику. У материала 0 (тела) поверхность
-// тождественна единице, бампа нет, эмиссива нет.
 
 layout(location = 0) in vec3  vNormal;
 layout(location = 1) in vec3  vColor;
@@ -24,16 +14,14 @@ layout(location = 9) flat in uint vSeed; // вид: зерно палитры (i
 layout(location = 10) flat in uint vLook; // вид: слой атласа | фракция | возраст
 
 #include "material_surface.glsl"
-#include "surface_lib.glsl" // общие шум/ambient/spec (дедуп К5)
+#include "surface_lib.glsl"
 
 #define GIGA_VOLUMETRIC_GRID_BINDINGS
 #include "volumetric_fog.glsl"
-#include "flicker.glsl" // единое мерцание: та же функция, что у света (CPU)
-#include "body_look.glsl"    // авторские цвета слотов слоёв атласа (кодоген)
-#include "look_palette.glsl" // наборы и гаммы палитры вида (кодоген)
+#include "flicker.glsl"
+#include "body_look.glsl"
+#include "look_palette.glsl"
 
-// ВИД ТЕЛА (И5в+г, CANON S28.8): атлас нарядов и причёсок, маска слотов в A
-// ([render/body_atlas.h]). Сет 3.
 layout(set = 3, binding = 0) uniform sampler2DArray uBodyAtlas;
 
 // Настоящие тени: теневой сет вокселного зеркала через ОБЩИЙ с cube-пассом
@@ -108,11 +96,6 @@ vec3 construct_perturbed_normal(vec3 n_geom, uint mat_id, vec2 uv, vec3 aw, floa
     vec3 B = cross(n_geom, T);
 
     const float eps = 0.002;
-    // Grain's finest octave (~2 cm period) is far below the 4 mm tap spacing:
-    // differencing across it decorrelates the shading normal from geometry
-    // (58 deg median tilt — single-pixel specular sparks). Hold grain constant
-    // across the taps so that octave cancels, exactly as the world pass's
-    // compute_grad_uv already does.
     float g0 = grain(uv);
     float s_right = surface(mat_id, uv + vec2(eps, 0.0), aw, px, g0);
     float s_left  = surface(mat_id, uv - vec2(eps, 0.0), aw, px, g0);
@@ -138,10 +121,6 @@ float compute_prop_roughness(uint mat_id, float g_noise) {
     float sigma = kMatSurface[mid].x;
 
     float baseRoughness = 0.50;
-    // Порог `|| mat_id >= 3u` ВЫРЕЗАН (аудит 2026-08-25, К1-3): остаток
-    // таблицы из четырёх материалов — он перехватывал ВСЕ материалы с
-    // id >= 3, и три семейства ниже были недостижимы (трубы/ржавчина/рубл
-    // считались формулой гладкой поверхности).
     if (fam == kFamSmooth) {
         baseRoughness = 0.22 + sigma * 1.5;
     } else if (fam == kFamRibbed) {
@@ -156,13 +135,6 @@ float compute_prop_roughness(uint mat_id, float g_noise) {
     return clamp(baseRoughness + microVariation, 0.05, 0.98);
 }
 
-// Emissive носителя: профиль мерцания — из ЕГО СТРОКИ props.csv (биты 0..2
-// vFlags), формула — та же единая функция, что красит ЕГО СВЕТ на CPU
-// ([game/flicker.h]): плафон и свет пульсируют синхронно по построению.
-// Бывший зоопарк Case A-D с ветками по mat_id и порогам baseEmissive умер —
-// семантика через магические диапазоны числа против законов проекта.
-// CRT (профиль 4) — не мерцание, а поверхностная анимация экрана: скан-линии
-// и осциллограф, взвинчиваемые самосбором.
 float compute_animated_emissive(float baseEmissive, uint flickerProfile, vec3 worldPos, float phaseRad, float timeSec, float samosborPulse) {
     if (baseEmissive < 0.001) return 0.0;
 
@@ -178,10 +150,6 @@ float compute_animated_emissive(float baseEmissive, uint flickerProfile, vec3 wo
     return baseEmissive * flicker_factor(flickerProfile, worldPos, timeSec);
 }
 
-// ---- ВИД ТЕЛА: палитра — чистая функция записи, считается здесь ----------
-// Эталон — palette_of генератора моделей (assets/models/src/build_models.py);
-// данные — data/palette_sets.csv и data/faction_gamut.csv. Хеш — hash01(a, b,
-// 0, 4242) генератора, бит-в-бит в uint32 (тот же у игры, look_hash01).
 float look_hash01(uint seed, uint salt) {
     uint h = (seed * 73856093u) ^ (salt * 19349663u) ^ (4242u * 2654435761u);
     h = (h ^ (h >> 13)) * 1274126177u;
@@ -272,9 +240,6 @@ void main() {
 
     // Calibrated material roughness & Blinn-Phong specular
     float roughness = compute_prop_roughness(vMat, g);
-    // Вывод спекуляра — та же формула, что у мира и тел (spec_terms). Здесь
-    // жила своя копия с вдвое большей интенсивностью (0.5 против 0.25 мира) —
-    // дрейф копии, не решение; снят шагом 2в.
     float specPow, specIntensity;
     spec_terms(roughness, specPow, specIntensity);
 
@@ -285,17 +250,8 @@ void main() {
                   d, pc.fog.x, directDiffuse, directSpec);
 
     float spec = 0.0;
-    // Солнечный спекуляр и fill ВЫРЕЗАНЫ 2026-08-25 — солнца нет (S15).
-    // Анизотропный блик «для труб и металла» ВЫРЕЗАН (аудит 2026-08-25,
-    // К1-3): ветка держалась за id 3/4 СТАРОЙ таблицы материалов — после
-    // роста до 38 строк это ВОДА и бежевая плита; настоящие трубы
-    // (pipe_metal=19) блика не имели давно. Вернётся data-driven колонкой
-    // materials.csv, если нужен по вкусу владельца.
 
 
-    // ЕДИНАЯ шкала ambient (К5, аудит 2026-08-25): прежние числа были в
-    // 4 РАЗА ярче стен без строки обоснования — дрейф копии, не решение.
-    // Пропы теперь живут в той же полусфере, что мир и тела.
     vec3 amb = hemi_ambient(n_shading, pc.fog.w);
 
     float ao = kAoFloor + (1.0 - kAoFloor) * vAo;
@@ -304,12 +260,6 @@ void main() {
     vec3 lit = albedo * (amb * ao + directDiffuse * aoDirect) + (directSpec + vec3(spec)) * aoDirect;
 
     float timeSec = pc.torus.w;
-    // torus.z IS the pulse: the CPU computes it every frame (main.cpp
-    // `push.torus = {kWorldExtent, kAoDirect, samosborPulse, time}`) and 0 is
-    // a legal value, not "unset". The old `> 0.0 ? : ` fallback re-derived the
-    // pulse from pc.fog.x against a hand-computed 76.8 where the CPU passes
-    // 64, so every prop pulsed at ~0.25 with no samosbor active — the bug
-    // cube.frag already had fixed ([problems.md] §20) and this file did not.
     float samosborPulse = clamp(pc.torus.z, 0.0, 1.0);
 
     // Volumetric fog raymarching with world-aligned light grid & Samosbor pulse

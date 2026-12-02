@@ -1,11 +1,11 @@
 #include "game/xp.h"
 
-#include "game/combat.h"     // Dead, Corpse — перепись судит живых
-#include "game/embody.h"     // NpcRef, npc_ref_current
+#include "game/combat.h"
+#include "game/embody.h"
 #include "game/event_bus.h"
-#include "game/loot.h"       // inventory_value — стоимость сумки
+#include "game/loot.h"
 #include "game/npc_pool.h"
-#include "game/rpg.h"        // RpgStats, award_xp, xp_total
+#include "game/rpg.h"
 
 namespace giga::game {
 

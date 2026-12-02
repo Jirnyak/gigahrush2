@@ -1,7 +1,3 @@
-// Вид контейнера — словарь, который читают и ящики ([game/container.h]), и
-// правила этажа модуля (`FloorSpec::crates`, [game/floor_spec.h]). Отдельный
-// заголовок потому, что container.h включает floor_gen.h -> floor_spec.h, и
-// enum в container.h давал бы правилам этажа цикл включений.
 #pragma once
 
 #include <cstdint>

@@ -1,12 +1,6 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-#include "volumetric_fog.glsl" // только distance_fog(); SSBO-биндинги за ifdef
-// shard.vert — черепки GpuHandoff (инкр. 5): ОДИН сегмент-лента на инстанс
-// из ПАРЫ верле-точек банка осколков (та же камеро-ориентированная лента,
-// что wire.vert, но короткая, толстая и с материальным цветом из элемента).
-// Мёртвый черепок (жизнь prev.w <= 0) клипается в 1e9.
-// Push = CubePush + VerletDrawPush (банковые числа не нужны — базы осколков
-// компил-тайм локстеп с gpu::kShardPointBase/kShardElemBase).
+#include "volumetric_fog.glsl"
 
 struct Pt {
     vec4 cur;

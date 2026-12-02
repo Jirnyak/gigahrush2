@@ -2,9 +2,9 @@
 
 #include <cstddef>
 
-#include "core/rng.h"            // hash_u32 — детерминированный жребий
-#include "game/faction.h"        // kFactionCount
-#include "game/room.h"           // kRoomTagHermetic
+#include "core/rng.h"
+#include "game/faction.h"
+#include "game/room.h"
 
 namespace giga::game {
 

@@ -4,25 +4,20 @@
 
 #include "core/wrap.h"
 #include "ecs/components.h"
-#include "game/ai.h"            // decider_of — чьё это тело (S13.7a)
-#include "game/equip.h"         // Equipped — strict weapon read
-#include "game/guide.h"         // заявка ведения: ранг вместо токена
-#include "game/combat.h"        // Dead, Corpse, apply_damage, entity_health, kMeleeReachSlack
-#include "game/embody.h"        // NpcRef
-#include "game/hunt.h"          // fill_npc_bins_8m — O(N) поиск ближайшего врага
-#include "game/weapon_table.h"  // MeleeDef, melee_for_item, unarmed_melee
-#include "game/noise.h"         // NoiseProfile, NoiseSource, noise_publish
-#include "world/types.h"        // kCellSize, kWorldExtent
+#include "game/ai.h"
+#include "game/equip.h"
+#include "game/guide.h"
+#include "game/combat.h"
+#include "game/embody.h"
+#include "game/hunt.h"
+#include "game/weapon_table.h"
+#include "game/noise.h"
+#include "world/types.h"
 
 namespace giga::game {
 
 namespace {
 
-// The full faction→row shorthand. Only C and P are referenced (the fallbacks and
-// the player-row copy below); L/K/S/W complete the symbolic set that names the
-// matrix's rows in one place, so they are kept and marked maybe_unused rather than
-// deleted piecemeal. (Clang -Wunused-const-variable flags them; MSVC did not, so
-// the build-win-verified merge left them firing on macOS.)
 constexpr std::uint8_t C = static_cast<std::uint8_t>(Faction::Citizens);
 [[maybe_unused]] constexpr std::uint8_t L = static_cast<std::uint8_t>(Faction::Liquidators);
 [[maybe_unused]] constexpr std::uint8_t K = static_cast<std::uint8_t>(Faction::Cultists);
@@ -37,26 +32,10 @@ std::int8_t clamp8(int v) {
 }
 
 #include "core/rng.h"
-// Сближение с врагом — БЕГ (владелец 2026-12-01, закон походки
-// [game/guide.h]): вторая походка любого тела, выведена из дома скорости, а не
-// литералом; прибавку режет жажда, воду тратит бег — как у бегства. Прежде здесь
-// стоял шаг `kWalkSpeedMps`, а до того — четвёртый литерал 1.35.
 constexpr float kFeudSpeed = kRunSpeedMps;
 
 } // namespace
 
-// Rows/columns in Faction order; the last is «Свои» — the player's faction.
-//
-//            Cit   Liq   Cul   Sci   Wild  Own
-//   Cit       100   +50     0   +50   -50    +50
-//   Liq       +50   100   -50   +50   -50    +25
-//   Cul         0   -50   100   -20   -50      0
-//   Sci       +50   +50   -20   100   -50    +25
-//   Wild      -50   -50   -50   -50   100    -50
-//   Own       +50   +25     0   +25   -50    100
-//
-// Self-relations are +100 and never consulted; they exist so the matrix is square
-// and a self-comparison can never read as hostile.
 const FactionRelations kBaseFactionMatrix = {{
     /* Cit    */ 100,  50,   0,  50, -50,  50,
     /* Liq    */  50, 100, -50,  50, -50,  25,
@@ -89,35 +68,18 @@ std::uint8_t rel_row(const NpcPool& pool, NpcId id) {
     return static_cast<std::uint8_t>(f % kFactionCount);
 }
 
-// ===========================================================================
-// NPC-vs-NPC hostility
-// ===========================================================================
-
 bool bodies_hostile(const FactionRelations& rel, const NpcPool& pool, NpcId a,
                     NpcId b) {
-    // Nobody fights themselves, and the matrix's +100 diagonal would say so anyway
-    // — but only for two records in the SAME row, so the identity case needs its
-    // own line.
     if (a == b) return false;
-    // An invalid or dangling id decides nothing. `pool.valid` already rejects
-    // kInvalidNpc (0xFFFFFFFF is never below count()), so this one check covers
-    // both. Without it `rel_row` would fold a dangling id onto row 0 and every
-    // dead handle in the game would read as a Citizen.
     if (!pool.valid(a) || !pool.valid(b)) return false;
     return rel.hostile(rel_row(pool, a), rel_row(pool, b));
 }
 
 bool npc_seeks_fight(std::uint32_t bodyId, std::uint64_t tick) {
-    // Per-identity phase, so the cohort turns over continuously. Without it every
-    // licence on the floor would expire on the same tick and a body whose window
-    // opened late would be handed a brawl it cannot finish.
     const std::uint64_t phase =
         static_cast<std::uint64_t>(giga::hash_u32(bodyId ^ 0x7c3ad19fu)) % kFeudEpochTicks;
     const std::uint32_t epoch =
         static_cast<std::uint32_t>((tick + phase) / kFeudEpochTicks);
-    // The epoch is mixed BEFORE it is combined, for the reason pack_target_node
-    // documents: raw epochs are 0,1,2... and xoring a small counter into an id makes
-    // neighbouring epochs and neighbouring ids collide in blocks.
     const std::uint32_t h = giga::hash_u32((bodyId * 0x9e3779b9u) ^ giga::hash_u32(epoch));
     return h % kFeudShare == 0u;
 }
@@ -167,72 +129,30 @@ std::uint32_t faction_feud_step(Registry& reg, NpcPool& pool,
                                 std::uint64_t tick,
                                 const GravityField* gravity,
                                 const ZoneNav* zones, const MacroGrid* grid) {
-    // The walking plane — ОДНОЙ ДВЕРЬЮ ([world/gravity.h] `steer_frame_of`):
-    // null (tests) keeps the NegZ frame bit-for-bit. Здесь стояла пятая
-    // дословная копия разрешения режима.
     const GravityFrame gf = steer_frame_of(gravity);
     // Земля сторожа края — та же, что возьмёт писатель ([game/guide.h]).
     const SteerGround ground = steer_ground_of(grid, gravity);
     const std::uint32_t phaseNow = static_cast<std::uint32_t>(tick % kFeudPeriod);
-    // The visit counter, not the tick: a body is looked at once per kFeudPeriod, so
-    // this is the number of chances it has had, which is what a swing cadence has to
-    // be counted in.
     const std::uint64_t visit = tick / kFeudPeriod;
 
-    // Two phases. apply_damage can `emplace<Dead>`, EnTT creates that storage the
-    // first time, and creating a storage can reallocate the registry's pool
-    // container — dangling the view being iterated. Phase 1 records intent while
-    // touching only components already in the view; phase 2 applies it once the view
-    // is gone. Same discipline as mob_attack_step / finalize_deaths / pickup_take,
-    // and the same reason: the crash only happens when the pool vector is at
-    // capacity, so it survives several clean runs and then bites.
     struct Swing {
         Entity attacker;
         Entity target;
         std::int16_t raw;
     };
-    // Allocates only on the ticks something actually swings (~1 tick in 6 on a
-    // Residential floor, see the budget note below); an empty std::vector does not
-    // touch the heap. Same shape mob_attack_step uses.
     static thread_local std::vector<Swing> queued;
     queued.clear();
     static thread_local CellBins foeBins8m;
     bool foeBinsBuilt = false;
 
-    // ПУЛ ЗАЯВОК ПРОГРЕТ ДО ОТКРЫТИЯ ВИДА — снятие УБ ([game/guide.h]
-    // `steer_pool_warm`). СКОРОСТИ В ВИДЕ НЕТ: вражда заявляет, пишет
-    // `guide_step` — второй писатель здесь НЕВЫРАЗИМ, а не запрещён.
     steer_pool_warm(reg);
     auto view = reg.view<const Transform, const NpcRef>();
     for (auto e : view) {
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
-        // The camera holder is steered by input and never becomes an AGGRESSOR — but
-        // it is a perfectly good target below, which is the whole point of the
-        // player having a matrix row.
         if (reg.all_of<CameraTag>(e)) continue;
         if (reg.all_of<Dead>(e)) continue;
-        // THE SINGLE-WRITER GUARD ([ai.h]). This pass steers licensed bodies — с
-        // 2026-11-30 ЗАЯВКОЙ ранга `Feud`, а не записью `Velocity` (последний
-        // писатель мимо `guide_step`, CANON S30 п.5), — which makes it a peer of
-        // wander_step under the same rule.
-        //
-        // Skipping the STEER is the whole cost: an ai-owned body is not made a feud
-        // aggressor this tick. It remains a perfectly good TARGET, exactly as the camera
-        // holder above does — the matrix still turns the crowd on it, so diplomacy is
-        // unaffected and only the steering is arbitrated.
-        //
-        // ЗАЯВЛЕНО КЕМ-ТО СИЛЬНЕЕ ([game/guide.h]) — бегством, нарядом или
-        // делом; прежде это был один из четырёх гейтов токена. Вопрос стоит ДО
-        // лицензии, скана врага, выстрела и замаха СОЗНАТЕЛЬНО: проигравший по
-        // рангу уже после них стрелял бы на бегу, а лицензия (единственный
-        // регулятор темпа вражды) сгорала бы на телах, которые не дерутся.
         if (steer_claimed_by_stronger(reg, e, SteerRank::Feud, tick)) continue;
-        // Когда тело несёт живой мозг S13 (ai_step уже совершил хотя бы один
-        // ре-план, то есть ИИ включён), дерущийся обязан иметь IntentCombat;
-        // при отсутствии мозга или при спящем ИИ (kIntentNone) остаётся прежний
-        // пропуск по лицензии (обратная совместимость с suite_faction2 и
-        // отключённым ИИ).
         if (const AiBrain* b = reg.try_get<AiBrain>(e)) {
             if (b->currentIntent != kIntentNone &&
                 b->currentIntent != IntentCombat)
@@ -243,19 +163,11 @@ std::uint32_t faction_feud_step(Registry& reg, NpcPool& pool,
         // crowd spreads evenly across the period with no scheduling state.
         const std::uint32_t id = static_cast<std::uint32_t>(entt::to_integral(e));
         if (giga::hash_u32(id) % kFeudPeriod != phaseNow) continue;
-        // Scarcity of aggressors is THE rate control ([faction_relations.h]
-        // kFeudShare). Everything below this line runs for ~6.5 bodies on a 420-body
-        // Residential floor, one eighth of them per tick.
         if (!npc_seeks_fight(id, tick)) continue;
 
         const NpcId selfId = reg.get<const NpcRef>(e).id;
         if (!pool.valid(selfId) || !pool.alive(selfId)) continue;
 
-        // The scan. Read-only and safe inside this live view for the one reason
-        // nearest_faction_foe documents: it takes a const Registry and can create no
-        // storage. Budget on floor 0: 0.8 licensed bodies per tick x 420 records =
-        // ~336 distance tests, against the ~1000 mob_attack_step's prey scan already
-        // spends there.
         if (!foeBinsBuilt) {
             fill_npc_bins_8m(reg, layer, foeBins8m);
             foeBinsBuilt = true;
@@ -275,14 +187,6 @@ std::uint32_t faction_feud_step(Registry& reg, NpcPool& pool,
         const float dz = wrap_delta_f(tr.pos.z, foe.pos.z, kWorldExtent);
         const float d2 = dx * dx + dy * dy + dz * dz;
 
-        // ЗДЕСЬ СТОЯЛА ВТОРАЯ РЕАЛИЗАЦИЯ ВЫСТРЕЛА (снесена 2026-11-30, план
-        // шутера Ш2; CANON S25.11 «сносится вторая реализация, а не
-        // способность»): без патронов, разброса, шума, окна и с пулей,
-        // рождённой внутри живого вида, по «дальности» `projSpeed×0.75`, которой
-        // нет ни в одной таблице. Стреляет теперь ОДНА дверь `ranged_step`
-        // (combat.h) по команде `HandTrigger`; решение «вступить в бой» и
-        // спуск для жителя — шаг Ш3. До него вражда — ближний бой.
-        // Melee reach check
         const float reach = static_cast<float>(w->reachMm) * 0.001f + kMeleeReachSlack;
         const bool inReach = d2 <= reach * reach;
 
@@ -290,10 +194,6 @@ std::uint32_t faction_feud_step(Registry& reg, NpcPool& pool,
             // Стоит и бьёт: владеемый ноль заявкой.
             steer_claim(reg, e, tick, SteerRank::Feud, target_hold());
         } else {
-            // К ВРАГУ — ОДНОЙ ДВЕРЬЮ ПЕЛЕНГА (CANON S30 п.5): враг в другой
-            // зоне — нав в его зону, в моей — пеленг в плоскости ходьбы (ось
-            // гравитации остаётся физике у писателя); упёрлась — цель брошена,
-            // тело ведёт слабейший заявитель.
             const vec3 toFoe{dx, dy, dz};
             Target walk;
             if (steer_pursue(reg, e, zones, gf, ground, tr.pos, toFoe, toFoe,
@@ -312,18 +212,6 @@ std::uint32_t faction_feud_step(Registry& reg, NpcPool& pool,
 
         std::int16_t raw = static_cast<std::int16_t>(w->dmg);
 
-        // Allow unclamped fatal damage ONLY for the named hot war — Liquidators
-        // vs Cultists/Wild. This used to test `rel_row(a) != rel_row(b)`, which
-        // is true of EVERY feud pair (a feud is cross-faction by construction),
-        // so the kFeudMinHpPct clamp below was dead code and Wild beat Citizens
-        // to 0 HP — exactly what the clamp exists to forbid (suite_faction2 §
-        // "no faction war kills").
-        //
-        // MERGE NOTE (origin/main 7d243ca): main fixed the same dead guard by
-        // removing the exemption entirely ("feud blows never kill"). This
-        // branch's resolution is kept — the clamp is live for every pair EXCEPT
-        // the named hot war, which is designed lethality, and suite_faction2's
-        // floor assertions are pinned against exactly this behaviour.
         const std::uint8_t ra = rel_row(pool, selfId);
         const std::uint8_t rb = rel_row(pool, foe.id);
         constexpr std::uint8_t kLiq = static_cast<std::uint8_t>(Faction::Liquidators);
@@ -356,8 +244,5 @@ std::uint32_t faction_feud_step(Registry& reg, NpcPool& pool,
     }
     return hits;
 }
-
-// relations_drain_deaths ВЫРЕЗАН (S19, 2026-08-29) — см. witness.cpp:
-// всевидящий потребитель NpcDied стал ценой глагола «убить» через свидетелей.
 
 } // namespace giga::game

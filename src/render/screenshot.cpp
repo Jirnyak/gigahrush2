@@ -126,9 +126,6 @@ bool capture_request(VulkanDevice& dev, VulkanRenderer& ren, Capture& cap) {
     cap.height = sc.extent.height;
     if (cap.width == 0 || cap.height == 0) return false;
 
-    // The renderer deliberately asks for a UNORM format so the shader does its own sRGB
-    // encode ([cube.frag]); both BGRA and RGBA are plausible depending on the driver, so
-    // handle both rather than assuming and silently writing a blue-tinted PNG.
     switch (sc.format) {
         case VK_FORMAT_B8G8R8A8_UNORM:
         case VK_FORMAT_B8G8R8A8_SRGB: cap.bgr = true; break;

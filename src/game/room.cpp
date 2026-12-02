@@ -1,10 +1,8 @@
-// Комната как объект — штамп зон в roomAt. Законы в room.h.
-
 #include "game/room.h"
 
 #include <cstring>
 
-#include "world/types.h" // macro_index, kMacroCells, wrap_macro
+#include "world/types.h"
 
 namespace giga::game {
 
@@ -20,8 +18,6 @@ void rooms_reset(FloorRooms& fr) {
     fr.aliases.clear();
     fr.overlapCells = 0;
     fr.refused = 0;
-    // 4 МиБ на резидентный этаж (решение владельца 2026-08-28) — против
-    // 11 полей по 2 МиБ, которые этот индекс хоронит: баланс −18 МиБ.
     fr.roomAt.assign(
         static_cast<std::size_t>(kMacroDim) * kMacroDim * kMacroDim, kNoRoom);
     fr.bins.assign(kRoomBinCount, {});
@@ -199,9 +195,6 @@ RoomId room_declare(FloorRooms& fr, const RoomBox* boxes, int boxCount,
     }
     feat.declaredArchetype = archIdx;
 
-    // Штамп сразу: один проход по клеткам боксов, wrap по всем трём осям
-    // (S1 — зона на шве тора так же законна, как блок падика на шве).
-    // Первый объявивший владеет клеткой; повторная клетка — overlapCells.
     std::uint32_t stamped = 0;
     for (int b = 0; b < boxCount; ++b) {
         const RoomBox& box = boxes[b];
@@ -221,9 +214,6 @@ RoomId room_declare(FloorRooms& fr, const RoomBox* boxes, int boxCount,
     }
     feat.cells = static_cast<std::uint16_t>(stamped > 0xFFFFu ? 0xFFFFu : stamped);
 
-    // Бины: каждый бин, чей объём пересекает бокс, знает комнату. Пуши
-    // одной комнаты идут подряд, поэтому дедуп боксов-соседей — проверкой
-    // хвоста, без множеств.
     for (int b = 0; b < boxCount; ++b) {
         const RoomBox& box = boxes[b];
         const int bx0 = box.x >> kRoomBinShift;

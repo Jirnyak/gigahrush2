@@ -6,16 +6,16 @@
 #include <cstdlib>
 
 #include "core/rng.h"
-#include "ecs/components.h" // Transform
-#include "game/embody.h"    // embody, body_half_height, kBodyHalfWidth
-#include "game/prop_system.h" // anchor_from_surface
-#include "sim/physics.h" // stand_probe / stand_centre — один предикат стояния
+#include "ecs/components.h"
+#include "game/embody.h"
+#include "game/prop_system.h"
+#include "sim/physics.h"
 #include "world/anchor.h"
 #include "world/clearance.h"
 #include "world/gravity.h"
 #include "world/macro_grid.h"
 #include "world/surface.h"
-#include "world/types.h" // wrap_macro, macro_index, kMacroCells
+#include "world/types.h"
 #include "world/world.h"
 
 namespace giga::game {
@@ -34,11 +34,6 @@ bool stand_point_in_cell(const World& world, vec3 half, int cx, int cy, int cz,
         centreOut = c;
         return true;
     }
-    // ДЕШЁВЫЙ ОТСЕВ, и он ТОЧНЫЙ, а не эвристика: плита подошвы шириной в
-    // тело лежит целиком в плане своей клетки, значит опорой может быть
-    // только материя самой клетки или клетки под ней. Обе пусты — стоять не
-    // на чем; своя забита целиком — стоять негде. Девять клеток из десяти на
-    // открытой геометрии отсеиваются здесь двумя чтениями масок.
     const SubMask& own = g.mask(wx, wy, wz);
     if (own.full()) return false;
     if (own.empty() && g.mask(wx + d.x, wy + d.y, wz + d.z).empty())
@@ -124,10 +119,6 @@ SubVoxelAnchor make_fallback_anchor(int wx, int wy, int wz, int axis,
     return a;
 }
 
-// Шаг обхода тора в режиме «просто где-то». Нечётный, значит по модулю
-// степени двойки (kMacroCells = 2^21) это полный цикл — каждая клетка
-// посещается ровно раз; золотое сечение разбрасывает соседние пробы по всему
-// объёму вместо того, чтобы идти строкой вдоль X.
 constexpr std::uint32_t kScatterStride = 0x9E3779B1u;
 static_assert((kMacroCells & (kMacroCells - 1)) == 0,
               "полный цикл нечётного шага держится на степени двойки");

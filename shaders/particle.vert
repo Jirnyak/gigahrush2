@@ -1,16 +1,6 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-#include "volumetric_fog.glsl" // только distance_fog(); SSBO-биндинги за ifdef
-// particle.vert — camera-facing billboards pulled straight from the SoA
-// VERLET POOL (stage-2 merge, 2026-09-01): the particle bank lives at a fixed
-// base after the antourage span, aux (tint/phys/life-total) rides binding 4.
-// 6 vertices per particle, one quad. Dead particles (life <= 0, in prev.w
-// since the pool relayout) clip to 1e9, same trick as dead wire chains.
-// Push = CubePush + VerletDrawPush (family layout; the bank numbers are
-// unused here — the particle base is a compile-time lockstep constant).
-//
-// TORUS LAW ([prop.vert]): the ANCHOR wraps, never the vertices — one
-// nearest_image per particle, corners offset after.
+#include "volumetric_fog.glsl"
 
 struct Pt {
     vec4 cur;

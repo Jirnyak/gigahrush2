@@ -1,11 +1,4 @@
 #version 450
-// particle.frag — a soft round sprite: ambient only like wire.frag, emissive
-// kinds (sparks) glow through the dark, fog fades to black. The circular
-// falloff does the anti-aliasing; no texture.
-//
-// ДОЛГ S5 ЗАКРЫТ 2026-08-21: второй дескрипторный сет — пыль, дым и кровь
-// освещают те же лампы и кластеры, что стены (dressing_light, сфера: среднее
-// косинуса по полной сфере = 1/4). Искры по-прежнему самосветятся (mix).
 
 layout(push_constant) uniform Push {
     mat4 viewProj;

@@ -1,8 +1,8 @@
 #include "game/floor_catalog.h"
 
-#include "game/floors/blame/blame.h"     // kBlameFloorNumber — номер, который папка заявляет
-#include "game/floors/khrushi/khrushi.h" // kKhrushiFloorNumber
-#include "game/floors/padic/padic.h"     // kPadicFloorNumber
+#include "game/floors/blame/blame.h"
+#include "game/floors/khrushi/khrushi.h"
+#include "game/floors/padic/padic.h"
 
 namespace giga::game {
 
@@ -27,9 +27,6 @@ const FloorDef* FloorCatalog::claimed(int number) const {
 bool build_default_floor_catalog(FloorCatalog& cat) {
     bool ok = true;
 
-    // Каждая папка модуля заявляет свой номер; других этажей нет. Заявку
-    // делает шов по константе манифеста: каталога в окне модуля нет
-    // (game/floor_window.h), и модуль чужих номеров не видит.
     ok &= cat.claim(kPadicFloorNumber, {"padic", FloorKind::Padic});
     ok &= cat.claim(kBlameFloorNumber, {"blame", FloorKind::Blame});
     ok &= cat.claim(kKhrushiFloorNumber, {"khrushi", FloorKind::Khrushi});

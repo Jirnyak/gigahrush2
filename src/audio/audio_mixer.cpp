@@ -1,4 +1,3 @@
-// Polyphonic 32-Voice Audio Mixer Pool & Master Bus Limiter implementation.
 #include "audio/audio_mixer.h"
 #include "audio/spatial_audio.h"
 #include <algorithm>
@@ -73,10 +72,6 @@ int AudioMixer::play_spatial_sound(SoundId sound, const vec3& pos, float gain,
     v.currentGainR = 1.0f;
     v.currentCutoff = 20000.0f;
 
-    // (Ветка «артистский сэмпл диктует длительность сам» снесена 2026-10-12:
-    //  длительность теперь ВСЕГДА авторская из таблицы ниже — надгробие и
-    //  довод в [audio_types.h].)
-    // Total sample duration per sound type
     switch (sound) {
     case SoundId::Gunshot:
         v.totalSamples = static_cast<uint32_t>(kAudioSampleRate * 0.18f); // 180 ms
@@ -117,8 +112,6 @@ int AudioMixer::play_spatial_sound(SoundId sound, const vec3& pos, float gain,
 }
 
 void AudioMixer::synthesize_spatial_voice_sample(SpatialVoice& v, float& outMono) {
-    // (Ветка «артистский сэмпл побеждает синтез» снесена 2026-10-12: пути файла
-    //  больше нет, синтез — единственный источник голоса. [audio_types.h].)
     float t = static_cast<float>(v.ageSamples) / kAudioSampleRate;
     float progress = static_cast<float>(v.ageSamples) / static_cast<float>(std::max(v.totalSamples, 1u));
     progress = std::clamp(progress, 0.0f, 1.0f);
@@ -247,10 +240,6 @@ void AudioMixer::mix_frames(float* outStereo, int numFrames,
         }
     }
 
-    // 3. Accumulate all voices and sub-synthesizers into stereo buffer
-    // Альфы фильтров окклюзии — РАЗ на блок, не на сэмпл: exp() на каждый
-    // сэмпл каждого голоса = ~10 млн трансцендентных вызовов/с на главном
-    // потоке (находка аудита). cutoff меняется только между блоками.
     float lpAlpha[kMaxSpatialVoices];
     for (int vIdx = 0; vIdx < kMaxSpatialVoices; ++vIdx)
         lpAlpha[vIdx] = 1.0f - std::exp(-kTwoPi * voices_[vIdx].currentCutoff /
@@ -302,12 +291,6 @@ void AudioMixer::mix_frames(float* outStereo, int numFrames,
                 v.active = false;
             }
         }
-
-        // (Музыкальный канал снесён 2026-10-12: он подмешивал зацикленный
-        //  артистский сэмпл и ничего больше, а процедурного дефолта у музыки нет
-        //  по построению — без пака это ветвление в самом горячем цикле движка
-        //  (48 000 раз в секунду) не срабатывало НИ РАЗУ за всю жизнь кода.
-        //  Надгробие и довод в [audio_types.h].)
 
         // Apply Master Bus Soft Limiter (tanh) to guarantee no digital clipping
         float limitedL = master_limiter(sumL * config_.masterGain);

@@ -1,9 +1,4 @@
 #version 450
-// prop.vert — per-instance vertex stage for arbitrary prop meshes.
-//
-// Binding 0 (per-vertex):   PropVertex   — local pos + normal + uv
-// Binding 1 (per-instance): PropInstance — world origin, orientation quat,
-//                            color, matId, emissive, flags, animPhase, scale
 
 layout(location = 0) in vec3  inPos;       // per-vertex, prop-local space
 layout(location = 1) in vec3  inNormal;    // per-vertex, prop-local space
@@ -53,18 +48,10 @@ vec3 quat_rotate(vec4 q, vec3 v) {
 }
 
 void main() {
-    // Full orientation (quaternion): a prop that only has a yaw arrives as a
-    // rotation about +Z (quat_about_z on the CPU), so its pixels are those of
-    // the old Z-yaw matrix.
     vec3 localPos    = quat_rotate(inRot, inPos * inScale);
     // Non-uniform scale bends normals by the INVERSE scale (then renormalise).
     vec3 localNormal = quat_rotate(inRot, normalize(inNormal / max(inScale, vec3(1e-4))));
 
-    // Wrap the INSTANCE ORIGIN once and keep the mesh rigid around it. The
-    // old per-vertex wrap tore any mesh longer than ~2 m near the half-period:
-    // a 100 m pipe leg's far verts jumped a full period and the triangles
-    // stretched into level-crossing ghost beams that came and went with the
-    // camera (owner's screenshots, 2026-08-03).
     vec3 world = nearest_image(inOrigin, pc.camPos.xyz, pc.torus.x) + localPos;
     gl_Position = pc.viewProj * vec4(world, 1.0);
 

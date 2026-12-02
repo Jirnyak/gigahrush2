@@ -1,15 +1,3 @@
-// The game → render seam of the UNIFIED PARTICLE POOL (owner's design,
-// 2026-08-03): blood, dust, sparks and drips are rows of data/particles.csv,
-// and every writer expresses itself as a BURST — "this kind, this many, from
-// here, roughly that way". Nothing in game/ ever touches the GPU: the app
-// drains this queue each sim tick, resolves material tints, jitters the
-// velocities deterministically from `seed`, and feeds the pool
-// (render/verlet_pass.h, банк частиц). Same one-dispose-path law as CarveProposalQueue
-// ([combat.h]) — many proposers, one drain.
-//
-// Bounded POD ring, no heap: a shotgun fan plus a carve in the same tick must
-// not allocate on the hot path, and overflow drops the newest burst (cosmetics
-// may drop; damage never does).
 #pragma once
 
 #include <cstdint>

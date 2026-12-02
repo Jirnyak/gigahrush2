@@ -1,26 +1,19 @@
 #include "game/conversation.h"
 
 #include <cstring>
-#include <iterator>          // std::size — утверждения сортировки по ДЛИНЕ таблицы
+#include <iterator>
 
-#include "core/rng.h"          // hash2 — детерминированный выбор живой реплики
-#include "game/dice.h"         // dice_stake_for — the game row prices itself
-#include "game/embody.h"       // NpcRef — the player's bag is a pool row too
-#include "game/faction.h"      // Faction — реплики и ориентировка по фракции
-#include "game/needs.h"        // Needs / item_feeds / item_hydrates / пороги
-#include "game/ranged_table.h" // ranged_for_item — проверка пустого ствола
-#include "game/weapon_table.h" // melee_for_item, item_durability — оружие и износ
+#include "core/rng.h"
+#include "game/dice.h"
+#include "game/embody.h"
+#include "game/faction.h"
+#include "game/needs.h"
+#include "game/ranged_table.h"
+#include "game/weapon_table.h"
 
 namespace giga::game {
 
 namespace {
-
-// ---------------------------------------------------------------------------
-// The option table — [conversation.md] "опция = строка таблицы"
-// ---------------------------------------------------------------------------
-// Adding an interaction (a game of dice, a recipe lesson, a paid service) is
-// one row here: order, label, visibility, activation. The menu is this table
-// sorted and filtered; the UI never learns what an option MEANS.
 
 using VisibleFn = bool (*)(const ConvContext&);
 using LabelFn = const char* (*)(const ConvContext&);
@@ -34,16 +27,12 @@ struct ConvOptionDef {
     ActivateFn activate;
 };
 
-// --- talk -------------------------------------------------------------------
 const char* talk_label(const ConvContext&) { return "РАЗГОВОР"; }
 
 ConvAction talk_activate(ConvContext& ctx) {
     ConvAction a;
     a.kind = ConvActionKind::Line;
     if (ctx.pool && ctx.speech && ctx.npc != kInvalidNpc) {
-        // The crowd's own voice ([speech.h]): faction bucket, deterministic
-        // pick, no-repeat memory. Ambient — the player walked up mid-life, not
-        // mid-crisis; the situation resolver is the HUD bark path's job.
         a.line = speech_say(*ctx.speech, ctx.npc, SpeechSituation::Ambient,
                             ctx.pool->faction(ctx.npc), ctx.seed);
     }
@@ -51,11 +40,6 @@ ConvAction talk_activate(ConvContext& ctx) {
     return a;
 }
 
-// --- quest ------------------------------------------------------------------
-// Опрос живого состояния собеседника: реальный дефицит в сумке/нуждах/HP/БК
-// подсвечивает «ЗАДАНИЕ !» и просит конкретную вещь в торг; при норме —
-// честная ориентировка по фракции, этажу, наличке и живой ситуации без
-// выдуманного квест-журнала.
 enum class UrgentNeed : std::uint8_t {
     None = 0,
     WoundedNoHeal,
@@ -291,7 +275,6 @@ ConvAction quest_activate(ConvContext& ctx) {
     }
 }
 
-// --- trade ------------------------------------------------------------------
 const char* trade_label(const ConvContext&) { return "ТОРГ"; }
 
 ConvAction trade_activate(ConvContext&) {
@@ -300,19 +283,6 @@ ConvAction trade_activate(ConvContext&) {
     return a;
 }
 
-// --- teller — КАССА ([economy.h] teller_deposit_cash/teller_withdraw_cash) ---
-// Закон владельца: `banked` — это СЧЁТ, и перенос налички туда и обратно есть
-// взаимодействие С ТЕЛОМ, а не магия пада. Ряд остался ровно по этой причине:
-// пад-банк (проценты, вклады, кредиты) снесён как легаси, а КОШЕЛЁК объявлен
-// ядром, и двигает его касса.
-//
-// ВИДИМОСТЬ СНЯТА, И ЭТО НЕ ПОСЛАБЛЕНИЕ. Прежде ряд гейтился колонкой ролей
-// (`RoleId::Duty` — ведомственная касса); колонка снесена вместе с системой
-// ролей, и гейт остался бы без источника правды. Выбор был между «кассы нет ни
-// у кого» и «касса у любого собеседника»: первое убрало бы из игры единственный
-// путь к счёту, второе — честная времянка. Настоящий ответ — ПОСТ агента
-// (место работы из agent-goals), и когда он приедет, здесь встанет предикат по
-// якорю, а не по архетипу.
 const char* teller_label(const ConvContext&) { return "КАССА"; }
 
 ConvAction teller_activate(ConvContext&) {
@@ -321,11 +291,6 @@ ConvAction teller_activate(ConvContext&) {
     return a;
 }
 
-// --- dice — the first GAME row, exactly the shape the table promised ---------
-// Visible when the dice are AT THE TABLE — either party's pocket counts, one
-// set is enough ([conversation.md]). The row prices itself on activation and
-// refuses in words rather than greying out: a broke partner has no stake, a
-// broke player cannot cover one, and both answers teach the economy.
 bool dice_visible(const ConvContext& ctx) {
     return conv_party_holds(ctx, kItemDiceBone);
 }
@@ -357,7 +322,6 @@ ConvAction dice_activate(ConvContext& ctx) {
     return a;
 }
 
-// --- leave ------------------------------------------------------------------
 const char* leave_label(const ConvContext&) { return "УЙТИ"; }
 
 ConvAction leave_activate(ConvContext&) {
@@ -366,9 +330,6 @@ ConvAction leave_activate(ConvContext&) {
     return a;
 }
 
-// Orders follow the reference's spacing so future rows (games at 100..,
-// authored services between) land without renumbering: talk 0, quest 10,
-// trade 20, leave 9000.
 constexpr ConvOptionDef kConvOptions[] = {
     {"talk", 0, talk_label, nullptr, talk_activate},
     {"quest", 10, quest_label, nullptr, quest_activate},
@@ -380,16 +341,6 @@ constexpr ConvOptionDef kConvOptions[] = {
     {"leave", 9000, leave_label, nullptr, leave_activate},
 };
 
-// Authored in order, checked at compile time — conv_options copies, never sorts.
-//
-// ПРОВЕРКА ИДЁТ ПО ДЛИНЕ ТАБЛИЦЫ, А НЕ ПО ПЕРЕЧИСЛЕННЫМ ИНДЕКСАМ. Прежде здесь
-// стояла цепочка `kConvOptions[0].order <= kConvOptions[1].order && ...` на
-// фиксированные шесть рядов, и это был отложенный дефект: удали ряд — и
-// утверждение читает ЗА КОНЦОМ массива, добавь ряд — и последний ряд не
-// проверяется вовсе, молча. Дефект разряжен сносом ролей (ряд `bank` уцелел
-// переименованием в `teller`, число рядов не поехало), но ждать второго случая
-// незачем. Та же болезнь, что у пина ДЛИНЫ таблицы в переписи VIII/IX: длина
-// ловит вставку и удаление, но за собой следить не умеет.
 constexpr bool conv_options_sorted() {
     for (std::size_t i = 1; i < std::size(kConvOptions); ++i)
         if (kConvOptions[i - 1].order > kConvOptions[i].order) return false;

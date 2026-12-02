@@ -1,42 +1,22 @@
-// gigahrush2 entry point.
-//
-// Brings up an SDL3 window + Vulkan, builds the level stack, seeds an alife
-// population and embodies one of its records as the player (who owns the
-// CameraTag + Controller — the "player is just an embodied record" model,
-// [npcs.md]), and runs a fixed-timestep sim loop against a variable-rate render
-// loop with an ImGui HUD.
-//
-// The default world is the floor-MODULE stack: several distinct 128^3 floors,
-// each themed by its FloorKind (floor_gen.h / floors.md) and wired through a
-// FloorRegistry. Only the ACTIVE floor is kept live — its World is generated and
-// its crowd embodied on entry, and folded back into the cold pool on exit
-// (streaming, floor_stream.h / master_prompt #9). Floors change through the
-// elevator cabin.
-//
-// Controls are DATA, not code: every key lives in the KeybindTable
-// ([keybind.h]) as a row mapping a scancode to a console command
-// ([console.h]), rebindable in the pause menu (Esc) and persisted to
-// gigahrush2.keys. Defaults: WASD move, mouse look (hold right mouse / Tab),
-// Space jump, F fly, Q door, E interact, [ / ] floor travel, ~ console.
 #include <SDL3/SDL.h>
 #include <algorithm>
 #ifdef __APPLE__
-#include <pthread/qos.h> // класс планирования главного потока — см. main()
+#include <pthread/qos.h>
 #endif
-#include <bit>     // std::popcount — счёт атомов в маске клетки
+#include <bit>
 #include <SDL3/SDL_vulkan.h>
 
 #include <chrono>
-#include <future>   // фоновая запись floor-файла (5a)   // покомпонентный замер [carve] — carve-hitch.md
+#include <future>
 #include <cmath>
-#include <climits>  // INT_MIN — the gas reseed sentinel
+#include <climits>
 #include <cstdint>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
-#include <mutex>    // канал восстановленных сущностей (v20/F): хук в воркере
+#include <mutex>
 #include <unordered_map>
 #include <vector>
 
@@ -55,32 +35,32 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
-#include "game/ai.h"       // the utility AI — adapted, wired, and dormant by default
-#include "game/patrol.h"   // PatrolPlan — маршрут прежнего владельца записи гасится при вселении
-#include "game/encumbrance.h" // carried weight -> mass, speed, fatigue, noise
-#include "game/door.h"   // НОВАЯ дверь: зарастание материей (2026-08-28)
-#include "game/door_crowd.h" // door_crowd_step — житель открывает дверь сам
-#include "game/room.h"   // комнаты этажа: объявляет модуль, roomAt (2026-08-28)
-#include "game/settle.h" // rooms_bake_anchors — O(1) опорные цели комнат (Инкремент D)
-#include "game/room_supply.h" // ОСНАЩЕНИЕ+ЗАПАС комнат из сущностей (S12.4)
-#include "game/place.h"    // выбор места суммой S13.2 и ход к нему
-#include "game/serve.h"    // деяние нужды на месте (S24) — замыкание цикла
-#include "game/prop_verb.h" // serve_prop_verb — глагол вещи под прицелом
-#include "game/prop_light.h" // PropLight, attach_prop_light, ShieldProgram — навес света (L5)
-#include "game/guide.h"     // ОДИН проход ведения: единственный писатель Velocity
-#include "game/sight_probe.h"  // ПРИБОР ВОСПРИЯТИЯ: кто кого видит и сквозь что (--action zrenie)
-#include "game/steer_probe.h"  // ПРИБОР ВЕДЕНИЯ: кто написал скорость тела (--action vedenie)
-#include "game/focus.h"  // ФОКУС: одна цель под прицелом (2026-08-28)
-#include "sim/camera.h"   // camera_forward — единственная формула взгляда
+#include "game/ai.h"
+#include "game/patrol.h"
+#include "game/encumbrance.h"
+#include "game/door.h"
+#include "game/door_crowd.h"
+#include "game/room.h"
+#include "game/settle.h"
+#include "game/room_supply.h"
+#include "game/place.h"
+#include "game/serve.h"
+#include "game/prop_verb.h"
+#include "game/prop_light.h"
+#include "game/guide.h"
+#include "game/sight_probe.h"
+#include "game/steer_probe.h"
+#include "game/focus.h"
+#include "sim/camera.h"
 #include "game/embody.h"
 #include "game/impact.h"
 #include "game/xp.h"
 #include "game/elevator.h"
 #include "game/console.h"
-#include "game/fast_travel.h" // §24 lattice hub unlock + boarding
+#include "game/fast_travel.h"
 #include "game/keybind.h"
 #include "game/floor_catalog.h"
-#include "game/floor_gen.h"    // сборщик этажа: оболочка знает его прямо
+#include "game/floor_gen.h"
 #include "game/floor_registry.h"
 #include "game/floor_spec.h"
 #include "game/floor_stream.h"
@@ -91,7 +71,7 @@
 #include "game/rumour.h"
 #include "game/speech.h"
 #include "game/samosbor.h"
-#include "game/barter.h"        // сделка ([conversation.md]); vendor.h — термы
+#include "game/barter.h"
 #include "game/conversation.h"
 #include "game/dice.h"
 #include "game/economy.h"
@@ -102,24 +82,24 @@
 #include "game/rpg.h"
 #include "game/save.h"
 #include "game/faction_relations.h"
-#include "game/prey.h"   // mob_hostile_to — монстр судит тело
-#include "game/witness.h"      // S19: деяние/свидетель/цена — witness_step, deed_publish
+#include "game/prey.h"
+#include "game/witness.h"
 #include "game/loot.h"
-#include "game/ranged_pick.h"   // equipped_ranged — ствол тела
+#include "game/ranged_pick.h"
 #include "game/weapon_table.h"
 #include "game/event_bus.h"
 #include "game/flicker.h"
 #include "game/light_bake.h"
-#include "game/interactor.h"    // interactor_census — перепись мест
+#include "game/interactor.h"
 #include "game/prop_system.h"
-#include "game/floor_dress.h"  // общие сеялки постановки (сборщик)
+#include "game/floor_dress.h"
 #include "game/investigate.h"
 #include "game/geom_writer.h"
-#include "game/mask_churn.h"   // перепись «где автомат меняет маски»  // ДОЛГ ПИСАТЕЛЯ ГЕОМЕТРИИ — таблица и вывод (S20.4)
-#include "game/body_pose.h" // body_parts_step — тело рисуется частями (S28.3, И2)
-#include "game/look.h"      // Look, look_step — ВЗГЛЯД любого тела (S25.7)
-#include "game/perceive.h"  // perceive_step — ОДИН проход восприятия (S25.8)
-#include "game/item_table.h" // kItemVerbs — предложение сущности из лута (goals B)
+#include "game/mask_churn.h"
+#include "game/body_pose.h"
+#include "game/look.h"
+#include "game/perceive.h"
+#include "game/item_table.h"
 #include "game/noise.h"
 #include "game/wander.h"
 #include "game/npc_pool.h"
@@ -127,18 +107,18 @@
 #include "input/input.h"
 #include "render/body_instances.h"
 #include "render/material_textures.h"
-#include "render/material_table.h" // kMaterial — generated albedo table
+#include "render/material_table.h"
 #include "render/gpu_medium_pass.h"
-#include "world/material_props.h" // material_phase — sphere не маскирует жидкость
-#include "world/medium.h" // агрегаты S16.4 — HUD/дыхание читают клетку тела
-#include "world/surface.h" // floor_standable — ходовая клетка (вопрос мира)
+#include "world/material_props.h"
+#include "world/medium.h"
+#include "world/surface.h"
 #include "render/verlet_pass.h"
 #include "render/prop_pass.h"
 
 #include "render/gpu_timer.h"
 #include "render/gpu_light_grid.h"
-#include "core/prof.h"  // GIGA_PROF=1 — per-system свод кадра ([prof] ниже)
-#include "core/table_guard.h"  // GIGA_TABLE_BY_ENUM — имена слотов профиля
+#include "core/prof.h"
+#include "core/table_guard.h"
 
 #include "render/gpu_cull_pass.h"
 #include "app/ui_shell.h"
@@ -157,10 +137,10 @@
 #include "sim/controller.h"
 #include "sim/diffusion.h"
 #include "sim/physics.h"
-#include "sim/presence.h" // пузырь вокруг наблюдателя — ОДИН на дерево (§23)
+#include "sim/presence.h"
 #include "sim/rigid.h"
 #include "world/destruct.h"
-#include "world/floor_awaken.h" // settle_uniform_pages — нормализация выхода
+#include "world/floor_awaken.h"
 #include "world/stain.h"
 #include "world/level_stack.h"
 #include "game/rebake.h"
@@ -180,61 +160,14 @@ constexpr const char* kBuildKind = "DEBUG — NO OPTIMIZATION, ~10x slower sim";
 constexpr int kWinW = 1280;
 constexpr int kWinH = 720;
 
-// Fixed sim step (seconds). Physics + controller run at this rate; rendering is
-// uncapped and interpolation is skipped for simplicity (the step is small).
-// The sim tick rate now lives in core/tick.h so the tests can see the same number.
-// See that header for why it is 125 and not 120.
-
-// Lighting tunables, packed into the dead lanes of CubePush (see prop.frag).
-// The floors are windowless interiors and ambient is deliberately near-black;
-// raise kAmbient and the world flattens back into an evenly-lit mosaic.
-//
-// НАЛОБНИКА БОЛЬШЕ НЕТ (владелец 2026-08-20, [CANON.md] S5 «света от камеры не
-// существует»). Он был вторым источником света мимо GpuLightGrid: интенсивность
-// ехала в `camPos.w`, радиус в `fog.z`, и три шейдера считали по ним обратный
-// квадрат. Обе лейны теперь МЁРТВЫ и пушатся нулями — намеренно, а не по
-// забывчивости: занять их нечем, а `CubePush` уже ровно 128 Б, то есть
-// гарантированный потолок пуш-констант ([material_textures.h]).
-// Свет в руке — предмет: `flashlight` в слоте Tool идёт через `add_light`
-// с конусом и параллаксом от руки (см. ниже по файлу), и NPC получат тот же
-// путь. Разбор — [markoaudit/plans/headlamp-death.md].
 constexpr float kAmbient = 0.06f;       // fog.w, scales the atmospheric hemispheric term
-// How much of the DIRECT light (grid + fill) baked AO is allowed to occlude.
-// Ambient is always fully occluded; this is the share of the lamp, and it is a dial
-// because occluding a direct light is not physical — it is a legibility choice. At
-// 0 AO is nearly invisible in this scene, because ambient is only ~8% of the image
-// here (see raymarch.frag). 0.65 reads as contact shadow without making corridors feel
-// like caves. «Доля лампы» здесь читается как доля СЕТОЧНОГО света: после смерти
-// налобника прямой свет — это лампы этажа и фонарик в руке.
 constexpr float kAoDirect = 0.65f;
-// How far the world closes in at the peak of a samosbor, as a fraction of the normal
-// fog end. The fog is the ONLY visual the hazard has right now, and it is deliberately
-// a range squeeze rather than a colour: fog mixes to BLACK and the encode satisfies
-// f(0) == 0, which is what hides the toroidal wrap seam ([surface_lib.glsl] aces_filmic). Tinting the fog
-// would break that unless the clear colour moved with it, and a visible seam is the
-// worst failure this renderer has. Pulling the range IN is strictly safe — more fog
-// hides the seam harder, never less.
 constexpr float kSamosborFogSqueeze = 0.34f;
 
-// Статические эмиттеры светоматериалов активного этажа ([game/light_bake.h]):
-// печётся в refresh_floor_props, читается collect_scene_lights. Файловый
-// статик, как g_saveSlot — этаж один, владелец один.
 static std::vector<game::BakedLight> g_bakedFloorLights;
-// Поле светоячеек под этими эмиттерами: полный субвоксельный скан 128³ платится
-// один раз при постройке этажа; карв и спавн неона латают поле по своим
-// dirtyCells — фриз 284 мс на каждом разрушении неона убит этим разделением
-// ([markoaudit/plans/neon-topology.md] §4).
 static game::EmitterField g_emitterField;
-// Идентичность кластеров между бейками — из СВЯЗНОСТИ атомов (решение
-// владельца 2026-08-24): id компоненты переживает изменение формы, позиция —
-// производная для рендера. Сбрасывается постройкой этажа вместе с таблицей.
 static game::EmitterClusters g_emitterClusters;
 
-// ЛОГ СВЕТА В ФАЙЛ (GIGA_LIGHT_LOG=1 -> light_debug.log рядом с бинарём).
-// Просьба владельца 2026-08-23: он играет и даёт фидбек, а строки в stderr
-// ловить не может — диагностика обязана оседать в файл сама. Пишем сюда то,
-// по чему судят о жизни ламп: рождение неона, пересборку статик-таблицы,
-// надгробия и переработку слотов, свапы бейка видимости.
 static void light_log(const char* fmt, ...) {
     static const bool on = [] {
         const char* e = std::getenv("GIGA_LIGHT_LOG");
@@ -251,17 +184,6 @@ static void light_log(const char* fmt, ...) {
     std::fclose(f);
 }
 
-// ЛОГ ЖИВОГО ПРОГОНА В ФАЙЛ (soak_log.txt рядом с бинарём; GIGA_SOAK=0 гасит).
-// Тот же мотив, что у light_log выше, и та же форма: владелец играет, а не
-// читает stderr. Отличие одно — ВКЛЮЧЁН ПО УМОЛЧАНИЮ, потому что цена прогона
-// живого человека выше цены файла на диске: забытая переменная окружения
-// означает потерянную сессию тестирования, а лишний файл не означает ничего.
-//
-// Пишет две вещи: периодический срез счётчиков (раз в kSoakPeriodSec) и
-// события, которые нельзя восстановить из среза (смерть, вход на этаж, кадр
-// длиннее kSoakBigFrameMs). Открывает файл на каждую строку намеренно: строк
-// ~12 в минуту, а незакрытый дескриптор при падении теряет хвост — то есть
-// ровно то, ради чего лог и заводится.
 static void soak_log(const char* fmt, ...) {
     static const bool on = [] {
         const char* e = std::getenv("GIGA_SOAK");
@@ -278,45 +200,13 @@ static void soak_log(const char* fmt, ...) {
     std::fclose(f);
 }
 
-// Срез — раз в 5 с: достаточно редко, чтобы час игры уложился в ~720 строк и
-// читался глазами, достаточно часто, чтобы утечка страниц и накопление трупов
-// были видны как НАКЛОН, а не как две точки.
 constexpr double kSoakPeriodSec = 5.0;
-// Порог «это заметил бы игрок». Детектор хитчей выше стоит на 50 мс (кадр
-// вдвое длиннее вертикальной синхронизации); здесь порог выше, потому что в
-// файл идёт то, что рвёт ощущение, а не то, что видно в профиле.
 constexpr float kSoakBigFrameMs = 120.0f;
 
-// Статик-таблица света этажа (план light-visibility-bake §1.1): пропы-света +
-// кластеры светоматериалов, СТАБИЛЬНЫЕ слот-id на поколение таблицы. Одна
-// нумерация на три потребителя: слот в GpuLightGrid (uPointLights[0..S)), id
-// в бейке видимости ([game/rebake.h] set_light_table) и PropLight.slot на
-// сущности. Перестраивается при постройке этажа и при карве светоматериала;
-// g_staticTableGen — сигнал collect_scene_lights перезалить таблицу в рендер.
 static std::vector<game::LightVisLamp> g_staticLamps;
 static std::vector<gpu::GpuPointLight> g_staticLightBase;
 static std::vector<std::uint32_t> g_bakedLightSlots; // слот на кластер бейка
-// id компоненты светоматериала -> её слот. СТАБИЛЬНОСТЬ СЛОТОВ
-// (баг найден и починен 2026-08-23): раньше таблица пересобиралась с нуля и
-// слоты раздавались по порядку обхода, поэтому гибель ОДНОЙ лампы сдвигала
-// id всех следующих — а запечённая видимость продолжала ссылаться на старые
-// номера, и до полного ребейка (до секунды) часть клеток светила ЧУЖИМИ
-// лампами. Теперь таблица в пределах этажа только РАСТЁТ: проп узнаёт свой
-// слот по PropLight.slot, кластер светоматериала — по id связной компоненты
-// атомов ([game/light_bake.h] EmitterClusters; матчить по позиции центроида —
-// хардкод и ошибка, решение владельца 2026-08-24: отломил кусок — центроид
-// уехал — система видела ДРУГУЮ лампу), а умершая лампа оставляет НАДГРОБИЕ
-// (радиус 0) вместо сдвига соседей. Заголовок gpu_light_grid.h обещал эту
-// стабильность с самого начала — теперь код ей соответствует.
 static std::vector<std::pair<std::uint32_t, std::uint32_t>> g_bakedSlotById;
-// Поколение таблицы, в котором слот умер (kAlive = живой). ПЕРЕРАБОТКА СЛОТОВ
-// (закон дома «пул с переработкой», CANON S11): новая лампа занимает мёртвый
-// слот, если он есть, и только иначе растит таблицу. Условие переработки —
-// слот обязан быть мёртв ДО последнего завершённого полного бейка видимости:
-// пока живы запечённые списки, ссылающиеся на этот номер, отдать его новой
-// лампе значит подсветить ею чужие клетки — тот самый баг, который здесь и
-// чинится. g_lightVisTableGen — поколение таблицы на момент последнего свапа
-// полного бейка.
 static constexpr std::uint32_t kSlotAlive = 0xFFFFFFFFu;
 static std::vector<std::uint32_t> g_slotDeadGen;
 static std::uint32_t g_lightVisTableGen = 0;
@@ -334,12 +224,6 @@ static_assert(gpu::kGridCellMeters == game::kLightVisCellM,
 static_assert(game::kNoLightSlot == gpu::kNoLightSlot,
               "сентинель «нет слота» обязан быть одним значением");
 
-// GIGA_SKIP=world,bodies,props,physdraw,lightgrid — ИЗМЕРИТЕЛЬНЫЕ тумблеры:
-// выключить пасс и прочитать дельту fps. Существуют потому, что на MoltenVK
-// по-пассовые GPU-таймстемпы внутри одного рендер-пасса схлопываются к нулю
-// (gpu_timer.h §PORTABILITY; замер владельца 2026-08-20: сумма пассов 1.8 мс
-// при frame 19.7 мс) — раскладку кадра на этом железе даёт только вычитание.
-// Не режим игры: активные скипы печатаются вслух при старте.
 static bool skip_pass(const char* name) {
     static const std::string list = [] {
         const char* e = std::getenv("GIGA_SKIP");
@@ -352,12 +236,6 @@ static bool skip_pass(const char* name) {
     return list.find(name) != std::string::npos;
 }
 
-// GIGA_MARCH=opaque — ИЗМЕРИТЕЛЬНЫЙ режим самого марша, брат GIGA_SKIP этажом
-// ниже: тот берёт разностью цену ПАССА, этот — цену субвоксельной работы
-// внутри мирового марша, который §85 оставил нераcложенным (7.62 мс = пиксели
-// × шагов × цена шага). Второй задуманный режим СНЯТ ЗАМЕРОМ — почему, и
-// почему это оказалось важнее его самого, написано у kMarch* в
-// [raymarch.frag]. Не режим игры: активный режим печатается вслух при старте.
 static float march_measure_mode() {
     static const float mode = [] {
         const char* e = std::getenv("GIGA_MARCH");
@@ -373,11 +251,6 @@ static float march_measure_mode() {
     return mode;
 }
 
-// GIGA_FOGMUL=<множитель> — ИЗМЕРИТЕЛЬНАЯ ручка дальности марша (tCap). Нужна
-// не ради «а если сократить видимость» (это решение владельца, и он его уже
-// принял — не сокращать), а потому, что цена ОДНОГО шага клетки берётся только
-// наклоном кривой «цена от дальности» в режиме GIGA_MARCH=nostop, где число
-// шагов известно. Поставлена 2026-10-01 вместе с режимами марша.
 static float march_fog_mul() {
     static const float mul = [] {
         const char* e = std::getenv("GIGA_FOGMUL");
@@ -390,20 +263,8 @@ static float march_fog_mul() {
     return mul;
 }
 
-// Перестройка статик-таблицы. Слоты пропов пишутся прямо в PropLight.slot;
-// пропы чужого слоя и сорванные (без StaticPropTag) получают kNoLightSlot и
-// светят динамическим хвостом. Интенсивность в base всегда 0 — её каждый кадр
-// пишет collect_scene_lights (мерцание/обесточка/поломка; 0 = надгробие).
-//
-// reset — постройка этажа: таблица начинается с нуля (за ней всё равно идёт
-// полный бейк видимости). Без reset (карв по светоматериалу) слоты СТАБИЛЬНЫ:
-// см. вывод у g_bakedSlotById.
 static void rebuild_static_light_table(Registry& reg, LayerId layer,
                                        bool reset) {
-    // GIGA_LIGHT_BUDGET=N — A/B-ручка ТОЛЬКО ДЛЯ ЗАМЕРА (перф-кривая
-    // 2026-08-18: сколько мс кадра стоят марши к лампам). Режет статик-таблицу
-    // до первых N ламп — детерминированно и воспроизводимо; срезанные лампы не
-    // светят вовсе (слот kNoLightSlot, вслух ниже).
     static const std::uint32_t kBudget = [] {
         const char* e = std::getenv("GIGA_LIGHT_BUDGET");
         const long v = e ? std::atol(e) : 0;
@@ -419,14 +280,8 @@ static void rebuild_static_light_table(Registry& reg, LayerId layer,
     }
     g_slotDeadGen.resize(g_staticLamps.size(), kSlotAlive);
     g_bakedLightSlots.clear();
-    // Подтверждённые этой пересборкой слоты; неподтверждённые станут
-    // надгробиями (лампа умерла) — но НЕ исчезнут, иначе поедут чужие id.
     std::vector<std::uint8_t> confirmed(g_staticLamps.size(), 0);
     std::uint32_t budgetDropped = 0;
-    // Записать лампу В КОНКРЕТНЫЙ слот (или в новый, если slot невалиден).
-    // Переработка: свободный мёртвый слот, безопасный по поколению (см. вывод
-    // у g_slotDeadGen). Курсор — чтобы не сканировать таблицу с нуля на каждую
-    // новую лампу: слоты слева от него уже разобраны этой пересборкой.
     std::uint32_t recycleCursor = 0;
     const auto take_dead_slot = [&]() -> std::uint32_t {
         for (; recycleCursor < g_staticLamps.size(); ++recycleCursor) {
@@ -475,9 +330,6 @@ static void rebuild_static_light_table(Registry& reg, LayerId layer,
         pl.slot = put_lamp(pl.slot, tr.pos + vec3{0.0f, 0.0f, -pl.dropM},
                            pl.radiusM, pl.color);
     }
-    // Кластеры светоматериала узнают свой слот по id связной компоненты
-    // ([game/light_bake.h]): id переживает изменение формы, позиция кластера
-    // между пересборками может уехать сколько угодно — слот тот же.
     std::vector<std::pair<std::uint32_t, std::uint32_t>> byId =
         std::move(g_bakedSlotById);
     std::sort(byId.begin(), byId.end());
@@ -492,13 +344,10 @@ static void rebuild_static_light_table(Registry& reg, LayerId layer,
         g_bakedLightSlots.push_back(slot);
         if (slot != game::kNoLightSlot) g_bakedSlotById.emplace_back(bl.id, slot);
     }
-    // Неподтверждённые слоты — надгробия: лампа умерла, но её НОМЕР остаётся
-    // занятым, иначе запечённые списки начнут указывать на чужие лампы.
-    // Радиус 0 = бейк её не печёт, биннинг не биннит, кадр не светит.
     std::uint32_t tombstoned = 0;
     for (std::size_t i = 0; i < g_staticLamps.size(); ++i) {
         if (confirmed[i]) continue;
-        if (g_staticLamps[i].radiusM == 0.0f) continue; // уже надгробие
+        if (g_staticLamps[i].radiusM == 0.0f) continue;
         g_staticLamps[i].radiusM = 0.0f;
         g_staticLightBase[i].posRadius.w = 0.0f;
         g_staticLightBase[i].colorIntensity.w = 0.0f;
@@ -525,24 +374,11 @@ static void rebuild_static_light_table(Registry& reg, LayerId layer,
     ++g_staticTableGen;
 }
 
-// `g_worldGen` СНЕСЁН 2026-11-12. Поколение мутаций мира жило здесь и
-// поднималось руками в двух хвостах писателя геометрии из семи (карв и
-// кисть), поэтому дверь, створки лифта и автомат среды фоновое допекание НЕ
-// будили. Счётчик ведёт сам планировщик: его поднимает сток клеток
-// `RebakeScheduler::patch_carved_cells` ([game/rebake.h]) — сдать клетки и не
-// разбудить цикл больше нельзя.
-
 // Кольцо wall-clock кадров для перф-свода --shot (пишется в топе кадра).
 static const float* g_wallRing = nullptr;
 static unsigned g_wallSeen = 0;
 static float g_wallFirstMs = -1.0f;  // первый кадр (загрузка); в кольце его нет
 
-// Покомпонентный замер карв-пути ([markoaudit/plans/carve-hitch.md],
-// инкремент 1 — ТОЛЬКО замер, чинить до чисел запрещено). Компоненты копятся
-// за кадр (боевой дренаж даёт пачку карвов за подшаг), строка [carve]
-// печатается в хвосте кадра — после flush() зеркала, когда известны и
-// prop_skin, и цена стейджинга. Wall-clock, не сим-тики: это диагностика
-// хитча КАДРА, а не SLA планировщика (тот меряется тиками, [game/rebake.h]).
 struct CarveTiming {
     bool carved = false;
     std::size_t cells = 0;     // Σ dirtyCells за кадр
@@ -564,9 +400,6 @@ static CarveTiming g_carveT;
 // Кто и сколько пишет в мир — счёт единственной двери писателя геометрии
 // (`geometry_changed`, ниже). Печатается на выходе строкой `[geom]`.
 static game::GeomWriteStats g_geomStats;
-// ГДЕ автомат среды меняет маски — печать `[sreda]` на выходе
-// ([game/mask_churn.h]): различает вечное падение по кольцу тора, переходный
-// процесс и возню на месте.
 static game::MaskChurn g_maskChurn;
 static int g_maskChurnFloor = 0; // этаж, чей счёт сейчас копится
 
@@ -591,9 +424,6 @@ static void mask_churn_report(int floor) {
     g_maskChurn = game::MaskChurn{};
 }
 
-// От чего гибнут тела — счёт единственной двери смерти (`finalize_deaths`),
-// печать `[smert]`. Копится за весь прогон, этажи не разделяет: строка несёт
-// номер этажа, а разность соседних строк и есть счёт за окно.
 static game::DeathCauses g_deathCauses;
 static std::uint32_t g_deathCausesPrinted = 0;
 
@@ -603,17 +433,10 @@ static std::uint64_t g_edgeHeld = 0;
 static std::uint64_t g_edgeLegs = 0;
 static std::uint64_t g_edgePrinted = 0;
 
-// Дозор хода по рангам заявки — печать `[peleng]` (CANON S30 п.5): заявок,
-// исполненных писателем, и из них — у стоящего тела, за окно печати.
 static std::uint64_t g_pelengClaims[game::kSteerRankCount] = {};
 static std::uint64_t g_pelengDir[game::kSteerRankCount] = {};
 static std::uint64_t g_pelengStalled[game::kSteerRankCount] = {};
 
-// СТОРОЖ ЗАРАСТАНИЯ (GIGA_REGROW_WATCH, баг «дыра заросла»): кольцо
-// выбитых атомов + скан «стал ли атом снова твёрдым» в CPU-каноне.
-// WATCH=1 — скан раз в 25 тиков в сим-секции; WATCH=2 — скан в ЧЕТЫРЁХ
-// точках кадра (после шва / после дверей / после сима / после рендера),
-// каждая печатает своё имя: виновник — система между двумя точками.
 struct RegrowAtom {
     std::uint32_t key;
     CellType was;
@@ -658,10 +481,6 @@ static void regrow_check(World& w, gpu::VoxelMirror& mirror,
         ca.was = 0;
     }
 }
-// CPU-цена мира-автомата в кадре (профиль по числам, закон дома): шов
-// назад (apply) и запись подтиков (record). Лейна poll УБИТА (К1-15,
-// аудит 2026-08-25): печатала вечный 0.00 — читалось «poll бесплатен»
-// вместо правды «poll не существует» (умер с CPU-протоколом).
 static float g_mediumApplyMs = 0.0f;
 static float g_mediumRecMs = 0.0f;
 static float carve_ms_since(std::chrono::steady_clock::time_point t0) {
@@ -670,13 +489,6 @@ static float carve_ms_since(std::chrono::steady_clock::time_point t0) {
         .count();
 }
 
-// [prof] GIGA_PROF=1 — постоянная per-system разбивка CPU-кадра. Детектор
-// [hitch] ниже печатает разбор только дороже порога (50 мс) — кадр между
-// бюджетом и порогом был НЕМЫМ (слепая зона §59.25). Здесь каждая именованная
-// система копит мс в g_profFrameMs, топ следующего кадра толкает суммы в
-// кольца ([core/prof.h]) и раз в 256 кадров печатает свод: медиана/p90/пик
-// по каждой строке + счётчики live + GPU-пассы. Выключено (по умолчанию) —
-// ноль замеров: prof_now() не читает часы, prof_add() — одна ветка.
 enum ProfSlot : unsigned {
     // внутри сим-тика (сумма по подшагам кадра)
     kProfTick,        // весь while(simAccum) — «прочее тика» = tick − сумма имён
@@ -684,24 +496,13 @@ enum ProfSlot : unsigned {
     kProfDiffusion,   // ai_panic_publish_step + diffusion_tick
     kProfAi,          // ai_step + ai_equip_step
     kProfController,  // controller_step
-    // ТРИ СЛОТА ВМЕСТО ОДНОГО, и это та же болезнь, что лечил раздел
-    // big_judge/big_debt ниже: слот, накрывающий несколько разных работ, даёт
-    // верное ЧИСЛО и неверную ПРИЧИНУ. `wander` накрывал ai_patrol_step +
-    // place_errand_step + wander_step — три системы, у которых и стоимость, и
-    // судьба разные (две из трёх прямо сейчас переезжают на нав по зонам, и
-    // мерить переезд общим слотом нельзя).
     kProfPatrol,      // ai_patrol_step — наряд
     kProfServe,       // serve_step — деяния нужд и контроль окон тела
-    kProfPlace,       // place_errand_step — дело (S12–S13)
+    kProfPlace,
     kProfWander,      // wander_step — прогулка
     kProfGuide,       // guide_step — ОДИН проход ведения (единственный писатель)
-    // ДВЕРИ. Сэмплер (`/usr/bin/sample`, §87.8) вывел `door_crowd_step` в
-    // КРУПНЕЙШУЮ собственную работу главного потока — 2798 отсчётов из 10 030
-    // не ожидающих, то есть 28%, — а в профиле её не было ПО ИМЕНИ вовсе: она
-    // стоит между `prof_add(kProfWander)` и `prof_add(kProfAcoustics)` и
-    // падала в «прочее тика». Первый шаг — слот, а не оптимизация.
     kProfDoors,       // door_crowd_step — житель открывает дверь
-    kProfAcoustics,   // investigate_step (слух мобов; шары вырезаны — problems.md §65)
+    kProfAcoustics,
     kProfCombat,      // player_melee..mob_attack..hazard..projectile..charge
     kProfPhysics,     // slow_step + physics_step (агенты)
     kProfRigid,       // rigid_body_step (твердотелы/рагдоллы)
@@ -709,31 +510,12 @@ enum ProfSlot : unsigned {
     kProfNeeds,       // encumbrance_step + needs_step
     // раз в кадр
     kProfFocus,       // focus_pick — прицел интеракций
-    kProfWitness,     // witness_step (S19)
+    kProfWitness,
     kProfNav,         // nav.step — амортизированный ребейк
-    // ВНИМАНИЕ: этот — НЕ «раз в кадр», он стоит ВНУТРИ while(simAccum), то
-    // есть `tick` его уже включает. Лежит в этой группе только по месту в
-    // перечислении. 2026-10-01 я поверил группе, а не вызову, и сложил его
-    // дважды — разбор хитча выдал `tick 132.2` при `sim 82.3`.
     kProfBigJudge,    // ТОЛЬКО big_judge_step — порция флуда/конверсии
-    // ДОЛГ ПИСАТЕЛЯ отделён от суда 2026-10-01 и вот почему. До этого один слот
-    // накрывал И суд, И всё, что платится ПОСЛЕ конверсии: mark_dirty,
-    // wake_cells, anchor_validate_step, антураж, побудку тел. Я поделил время
-    // ВСЕГО слота на узлы ТОЛЬКО флуда и получил «1.26 мкс/узел, вывод
-    // константы опровергнут в 8 раз» — §87.7, и это было НЕВЕРНО: сэмплер
-    // (`/usr/bin/sample`) не нашёл `big_judge_step` в профиле вовсе, зато
-    // вывел наверх `medium_recount` и `anchor_alive`, то есть ДОЛГ. Слот,
-    // накрывающий две разные работы, даёт верное ЧИСЛО и неверную ПРИЧИНУ.
     kProfBigDebt,
     kProfCount
 };
-// Имя слота несёт СВОЙ ЭНУМ КОЛОНКОЙ ([core/table_guard.h]). Прежде это был
-// плоский список из семнадцати литералов на `[kProfCount]`, и он проваливал
-// оба закона порядка таблиц разом: вставка слота в середину энума молча
-// сдвигала все имена ниже (профиль печатал бы чужие числа под правильными
-// именами), а слот, добавленный БЕЗ имени, добирался нулями — то есть
-// `%s` получал nullptr. Ни компилятор, ни ctest этого не видели.
-// Закрывает одну из семи строк остатка «закон порядка таблиц» (SKELETON №15).
 struct ProfRow {
     ProfSlot slot;
     const char* name;
@@ -754,23 +536,12 @@ static constexpr ProfRow kProfRows[] = {
     {kProfBigDebt, "big_debt"}};
 GIGA_TABLE_BY_ENUM(kProfRows, &ProfRow::slot, kProfCount);
 static const char* prof_name(unsigned s) { return kProfRows[s].name; }
-// НЕ const: GIGA_PROF=1 — путь разработчика, а флаг --prof ниже включает
-// то же самое БЕЗ переменной окружения. Игроку, которого просят снять
-// профиль, нельзя выдавать инструкцию «выставь переменную среды и
-// перенаправь stderr» — он пришлёт пустой файл, и виноват будет прибор.
 static bool g_profOn = [] {
     const char* e = std::getenv("GIGA_PROF");
     return e != nullptr && e[0] != '\0' && e[0] != '0';
 }();
 static float g_profFrameMs[kProfCount] = {};
 static giga::prof::Ring g_profRing[kProfCount];
-// Сколько СИМ-СЕКЦИЙ накопилось в g_profFrameMs с прошлого сброса. Обязан быть
-// 1: сброс стоит в блоке [prof] наверху кадра, а сим-секция — ниже по тому же
-// кадру. Если кадр уходит раньше блока (ранний continue петли), суммы ПЕРЕЖИВУТ
-// кадр и разбор хитча сложит два кадра в один — ровно так я 2026-10-01 получил
-// `tick 132.2` при `sim 82.3`. Прибор обязан такое СКАЗАТЬ, а не отдать
-// правдоподобную таблицу: §87.3 — честный и полный прибор, отвечающий не на
-// тот вопрос, уже стоил сессии.
 static unsigned g_profSpans = 0;
 // База монотонных счётчиков суда на начало кадра ([world/destruct.h]).
 static giga::BigJudgeCounters g_bjBase;
@@ -785,22 +556,11 @@ static void prof_add(unsigned slot, std::chrono::steady_clock::time_point t0) {
     if (g_profOn) g_profFrameMs[slot] += carve_ms_since(t0);
 }
 
-// Метки кадра для детектора хитча (carve-hitch.md, инкремент 1б): что
-// происходило в кадре, который только что закончился. Пишутся по ходу кадра,
-// читаются в топе СЛЕДУЮЩЕГО — wall-clock кадра впервые известен там, — там
-// же сбрасываются. Детектор закрывает вопрос «CPU или GPU» наверняка: любой
-// ощутимый затык обязан оставить строку [hitch] с разбором.
 struct FrameMark {
     float carveMs = 0.0f;     // [carve] total этого кадра
     float lightSwapMs = 0.0f; // залив свапа бейка видимости на GPU
     float propSkinMs = 0.0f;  // merge_ecs_prop_meshes
     bool floorEntry = false;  // begin_floor_nav: Fresh-бейк (свет+rooms) синхронно
-    // ВЕРХНЕУРОВНЕВЫЕ СЕКЦИИ КАДРА (2026-08-22). Хитч-лог владельца принёс
-    // кадры ~1000 мс со ВСЕМИ нулевыми метками и малым GPU — слепая зона
-    // класса 59.25: точечные метки не покрывают кадр целиком. Две секции
-    // делят его без дыр: simMs — от верха кадра до начала записи рендера
-    // (события, весь сим, консоль); renderMs — запись+сабмит+презент.
-    // «other» в печати = wall − sim − render (ожидание vsync/своп/хвост).
     float simMs = 0.0f;
     float renderMs = 0.0f;
 };
@@ -808,11 +568,6 @@ static FrameMark g_frameMark;
 // Верх кадра — точка отсчёта секций; ставится в блоке детектора хитча.
 static std::chrono::steady_clock::time_point g_frameT0;
 
-// Долг каждого запечённого слоя перед карвом — dirtyCells ([world/destruct.h]);
-// диффузия — единственный слой с ГОТОВЫМ поклеточным O(1)-приёмником, у
-// которого было НОЛЬ вызывающих: опасность текла сквозь закрытые двери и не
-// текла сквозь свежий пролом (markoaudit-systems.md §1.8). Гейт по слою —
-// битсет построен для driver.layer; чужой слой перестроит on_floor_built.
 static void mark_diffusion_dirty(DiffusionDriver& driver, const MacroGrid& grid,
                                  LayerId layer,
                                  const std::vector<std::uint32_t>& dirtyCells) {
@@ -824,18 +579,6 @@ static void mark_diffusion_dirty(DiffusionDriver& driver, const MacroGrid& grid,
         diffusion_mark_cell(grid, driver.scratch, x, y, z);
     }
 }
-
-// «Задел ли карв светоматериал» отвечает patch_emitter_field по dirtyCells
-// ПОСЛЕ карва: поле помнит, что светило до, — сравнение честное и
-// субвоксельное. Прежняя проверка до карва спрашивала только тип ячейки и не
-// видела неон, нарисованный атомами ([markoaudit/plans/neon-topology.md] §4).
-
-// Пред-объявление `samosbor_fog_scale` СНЕСЕНО 2026-11-06: его единственным
-// читателем выше определения был камерный радиус отбора ламп, а он переехал на
-// номинал системы присутствия (ниже, §23). Три живых вызова погодного
-// множителя — все в рендере и все ПОСЛЕ определения, поэтому пред-объявление
-// стало декларацией без потребителя, то есть мёртвым грузом с обещанием
-// «определение ниже», которое больше ничего не держит.
 
 static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
                                  float timeSec, std::uint64_t simTick,
@@ -855,55 +598,11 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
     }
     grid.clear_lights();
 
-    // Свет от камеры ЗАПРЕЩЁН (решение владельца 2026-08-17): НПЦ = игрок,
-    // бесплатного налобника не существует. Фонарик будет ПРЕДМЕТОМ инвентаря —
-    // add_light с конусом, тем же, каким получат его и NPC. [ddalight.md]
-    //
-    // Единственный закон калла: источник существует, если его сфера СВОЕГО
-    // радиуса касается сферы видимости вокруг КАМЕРЫ. Общих констант нет —
-    // лампы разные, решает радиус каждой. Иначе лампа «загорается» при
-    // приближении (репорт владельца — каллы были 32-48 м при видимости 128).
-    // Камерный сорт и kMaxPointLights мертвы (V-A/V-C): отбор статикам даёт
-    // бейк видимости, динамиков — единицы. [ddalight.md]
-    //
-    // ПЕРЕЕЗД НА СИСТЕМУ ПРИСУТСТВИЯ, 2026-11-06 (F0, matwej.md §23.4).
-    // Это был ЕДИНСТВЕННЫЙ живой камерный радиус в дереве, написанный от руки,
-    // и система его ПОГЛОЩАЕТ, а не дублирует: радиус теперь приходит из
-    // уровня `kVisible` ([sim/presence.h]), то есть из той же доли периода
-    // тора `kFogEndFrac`, из которой рендер берёт свой `fog.y`. Отбраковка
-    // сообщается системе (`presence_note`), чтобы предикат не был немым.
-    //
-    // ЧТО ИЗМЕНИЛОСЬ В ПОВЕДЕНИИ, ВСЛУХ: было `kWorldExtent × 0.5 ×
-    // samosbor_fog_scale`, то есть радиус СЖИМАЛСЯ самосбором до ×0.34 (128 →
-    // 43.5 м). Стал НОМИНАЛ 128 м всегда. Вне самосбора — бит-в-бит то же
-    // число (множитель был 1.0); в самосборе отбор ДИНАМИЧЕСКОГО хвоста стал
-    // шире. Это решение владельца и оно идёт из §23.1: радиус, зависящий от
-    // состояния мира, не коммутирует — пузырь обязан быть одним и тем же
-    // независимо от погоды. Статиков это не касается вовсе (им интенсивность
-    // пишет `set_static_intensity`, каллов у них нет с рождения бейка
-    // видимости), и переливом это не грозит: корневой кап таблицы
-    // `kRootLights` = 131 072 против ~12.6 тыс. статиков этажа 0, а перелив
-    // сверх него считается и печатается (`overflow_dropped`).
-    //
-    // `samosbor` ушёл из сигнатуры ВМЕСТЕ с этим множителем: он был его
-    // единственным читателем здесь, а мёртвый параметр в этом дереве есть
-    // дефект, а не запас. (Аудит 2026-08-25, К1-13, ловил ОБРАТНОЕ: ручную
-    // копию БЕЗ `fogScale` при живом `fogScale` в пуше. Теперь расхождения нет
-    // по построению — радиус один и его выдаёт одна дверь.)
     static const giga::PresenceId kLightPresence = giga::presence_register({
         "light:dynamic-emitters",
         giga::PresenceLevel::kVisible,
         giga::PresenceClass::kCoarsen,
-        // БЮДЖЕТ — СЕГОДНЯШНЯЯ ЦЕНА ЭТОГО ПРОХОДА, не пожелание: полный
-        // пере-сбор ламп 0.48-0.54 мс CPU (замер К5-E1, 2026-08-26); берём
-        // худшее из вилки.
         0.54f,
-        // ЦЕНА ШТУКИ — ЕДИНСТВЕННЫЙ ЗАМЕР ПО-ШТУЧНОЙ РАБОТЫ НА СВЕТОВОМ ПУТИ,
-        // который в этом дереве есть, и он ПРО ДРУГУЮ ШТУКУ: обход клеток, а
-        // не ламп. Сказано вслух, потому что число без происхождения — дефект,
-        // а число с чужим происхождением — дефект, выглядящий как решение.
-        // Верхняя граница взята сознательно: N от неё МЕНЬШЕ, то есть ошибка
-        // идёт в безопасную сторону.
         0.234f,
         "problems.md §78 (:4804-4806): rebuild_emitter_field, обход 2 097 152 "
         "клеток, 324-491 мс на входе этажа => 0.155-0.234 мкс/клетка; берём "
@@ -912,10 +611,6 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
         "ШТУКА ЗДЕСЬ ДРУГАЯ (клетка, не лампа) — опровергается скобкой prof "
         "вокруг самого предиката, и тогда N пересчитывается",
     });
-    // РЕЖИМ ОТКАЗА НАЗВАН ВСЛУХ: если регистрация не прошла, радиус = 0 и
-    // динамические лампы гаснут — ГРОМКО, вместе с печатью причины отказа.
-    // Фолбэка «взять номинал самому» здесь нет СОЗНАТЕЛЬНО: это был бы второй
-    // источник радиуса, то есть ровно то, против чего вся система.
     const float kFogRadius = giga::presence_radius(kLightPresence);
     std::uint32_t lrvTested = 0, lrvPassed = 0;
     auto light_reaches_view = [&](const vec3& pos, float radius) {
@@ -928,14 +623,6 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
         if (in) ++lrvPassed;
         return in;
     };
-
-    // 2. Тревога самосбора БОЛЬШЕ НЕ СВЕТИТ ОТ КАМЕРЫ. Здесь жил последний
-    // камерный источник (add_light(camPos+3м, 48 м) — прямое нарушение S5
-    // «света от камеры не существует», найден аудитом 2026-08-20 в тридцати
-    // строках под самим законом) — удалён. Тревогу несут сирена (аудио) и
-    // сжатие мглы (fogScale/samosborPulse); аварийное ЦВЕТНОЕ освещение по
-    // варианту самосбора — это программа ЩИТКА (S15.4: «аварийное освещение —
-    // другая программа щитка»), а не источник из воздуха.
 
     // 3. Mob Emitters (Lampovy & Lampoglaz)
     for (auto e : reg.view<const game::MobRef, const Transform>()) {
@@ -951,10 +638,6 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
         }
     }
 
-    // 4. Маячок неоткрытого ящика УДАЛЁН (решение владельца 2026-08-21,
-    // реализм: ящик не лампа; лут ищется глазами и фонарём). Ящик — проп
-    // (B1), светиться может только строкой props.csv, как любой проп.
-
     // 5. Flying Tracer & Plasma Projectile Light Emitters
     for (auto e : reg.view<const game::Projectile, const Transform>()) {
         const Transform& tr = reg.get<const Transform>(e);
@@ -963,29 +646,11 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
         if (proj.ttlMs == 0) continue;
 
         if (light_reaches_view(tr.pos, 10.0f)) {
-            // One colour for every shot in the air. It used to be two, keyed on
-            // `Projectile::team` — but a bullet no longer knows whose it is, and a
-            // HUD that claimed otherwise would be teaching the player a rule the
-            // simulation stopped having.
             vec3 pcol = vec3{1.0f, 0.85f, 0.40f};
             grid.add_light(tr.pos, 10.0f, pcol, 2.5f);
         }
     }
 
-    // 6. «Свет из шума» УДАЛЁН (2026-08-17). Блок вешал мерцающий свет на
-    // КАМЕРУ по каждому громкому событию — а шум шагов существует только на
-    // земле (grounded-гейт encumbrance_step), поэтому читалось как «налобник
-    // включается от WASD и гаснет в прыжке» (репорт владельца). Пока свет
-    // красил один туман, обман был незаметен; когда лампы стали освещать
-    // поверхности — вылез. Звук из физики, свет из ПРЕДМЕТОВ; синестезии не
-    // место в сетке. [ddalight.md]
-
-    // 7. Пропы-света: ЛЮБОЙ проп, чья строка data/props.csv светит, — PropLight
-    // испечён при спавне ([prop_system.h]), спец-случая «лампочка» нет; радиус,
-    // цвет и интенсивность — из таблицы. Гейты: Interactable.active (выкручена/
-    // разбита) для всех; power cut и хрущёвское мерцание — только для mains
-    // (проп на общей сети, interact LightBulb); прибор со своим питанием живёт
-    // при обесточке. [ddalight.md]
     std::uint32_t dbgTotal = 0, dbgLit = 0, dbgUnpowered = 0, dbgInactive = 0,
                   dbgCulled = 0, dbgPhaseDark = 0;
     {
@@ -995,9 +660,6 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
             if (tr.layer != activeLayer) continue;
             ++dbgTotal;
             const game::PropLight& pl = lampView.get<const game::PropLight>(e);
-            // С чистки 2026-11-07 лампы Interactable НЕ несут (сценография) —
-            // для них try_get даёт null и гейт прозрачен; он остаётся для
-            // СВЕТЯЩИХСЯ ИНТЕРАКТИВОВ (терминал: выключили — экран погас).
             if (const auto* ia = reg.try_get<const game::Interactable>(e);
                 ia && !ia->active) {
                 ++dbgInactive;
@@ -1006,17 +668,12 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
 
             const vec3 pos = tr.pos + vec3{0.0f, 0.0f, -pl.dropM};
             const auto profile = static_cast<game::FlickerProfile>(pl.flicker);
-            // Только mains-профиль сидит на общей сети — power cut и фаза
-            // щитка гасят его; прибор со своим питанием живёт при обесточке.
-            // (Сеть под пересмотром владельца — глубже не связываемся.)
             float phaseMul = 1.0f;
             if (profile == game::FlickerProfile::Mains) {
                 if (powerGrid && powerGrid->is_power_cut(pos)) {
                     ++dbgUnpowered;
                     continue;
                 }
-                // Программа щитка (S15.4): фаза «тьма» гасит лампу без
-                // отдельной ветки — нулевая интенсивность не рисуется.
                 phaseMul = game::shield_phase_level(pl.phaseLevels,
                                                     pl.phaseOffset, simTick);
                 if (phaseMul <= 0.001f) {
@@ -1025,18 +682,9 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
                 }
             }
 
-            // ЕДИНАЯ функция мерцания ([game/flicker.h] == shaders/flicker.glsl):
-            // та же математика красит emissive плафона в prop.frag — свет и
-            // арматура пульсируют синхронно по построению.
             const float intensity = pl.intensity * phaseMul *
                                     game::flicker_factor(profile, pos, timeSec);
 
-            // Заякоренный проп — статик-слот: в кадре пишется ТОЛЬКО
-            // интенсивность, позиция/радиус испечены таблицей, камерного калла
-            // нет (видимость — свойство геометрии, не камеры; S7). Слот
-            // kNoLightSlot у заякоренного = срез GIGA_LIGHT_BUDGET (no-op в
-            // set_static_intensity). Сорванный в RagdollRoll — динамический
-            // хвост со своей живой позицией (план §3.4).
             if (reg.all_of<game::StaticPropTag>(e)) {
                 grid.set_static_intensity(pl.slot, intensity);
             } else {
@@ -1050,31 +698,15 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
         }
     }
 
-    // 8. Светоматериалы — статические эмиттеры бейка этажа ([light_bake.h]):
-    // нарисованная светом вывеска, неоновая полоса, вылепленная вокселями
-    // лампа — настоящие источники, с тенями и гало. Слоты назначены
-    // rebuild_static_light_table; в кадре — только интенсивность (кластер не
-    // мерцает, но слот обязан переписываться после нуля clear_lights, и это
-    // же место умрёт клеточным мерцанием от щитка, S15.4).
     for (std::size_t i = 0; i < g_bakedFloorLights.size(); ++i) {
         grid.set_static_intensity(g_bakedLightSlots[i],
                                   g_bakedFloorLights[i].intensity);
     }
 
-    // 9. Свет из РУК: экипированный инструмент игрока ([equip.h] Tool), чья
-    // строка data/items.csv светит — фонарик конусом по взгляду. Это ПРЕДМЕТ,
-    // не свет камеры: его находят в луте, экипируют решением (`equip`), его
-    // можно проиграть в кости или отдать — закон «НПЦ = игрок» цел. NPC
-    // получат тот же путь, когда ai_equip_step научится инструментам.
-    // Числа света — строка системы освещения, которую называет предмет
-    // (колонка `light`, data/lights.csv; П4а): цвет, радиус, конус, мерцание.
     if (pool && reg.valid(player)) {
         const game::NpcRef* nr = reg.try_get<game::NpcRef>(player);
         const game::Equipped* eq = reg.try_get<game::Equipped>(player);
         if (nr && eq && pool->valid(nr->id))
-            // ДВЕ РУКИ (two-hands.md, верб «светить»): светящий предмет
-            // светит из ТОЙ руки, где лежит — фонарик на ЛКМ или ПКМ, или
-            // по одному в каждой. Параллакс руки зеркален по стороне.
             for (int hIdx = 0; hIdx < 2; ++hIdx) {
                 // Выключатель руки ([equip.h] off): погашенный светит нулём.
                 const game::ItemId tool = game::hand_lit(
@@ -1082,14 +714,6 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
                 if (tool == game::kInvalidItem) continue;
                 const game::ItemDef& d = game::item_def(tool);
                 {
-                    // Фонарик — В РУКЕ, не в глазу. Свет с нулевым параллаксом
-                    // от камеры не может показать НИ ОДНОЙ тени по построению
-                    // (заслон прячет путь света и путь взгляда одновременно) и
-                    // читается «искусственным кругом» (репорт владельца).
-                    // Рука: полплеча вправо (0.28), локоть ниже глаз (0.30),
-                    // чуть вперёд (0.10) — параллакс возвращает тени и живой
-                    // край луча; камера просто рендерит. NPC получат ту же
-                    // руку от своего Transform/facing.
                     const vec3 right = normalize(cross(camForward, camUp));
                     // ПКМ-рука справа (+0.28), ЛКМ — слева (−0.28).
                     const float side = hIdx == 1 ? 0.28f : -0.28f;
@@ -1120,16 +744,8 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
             }
     }
 
-    // Отбраковка предиката — В СИСТЕМУ, а не только в эту функцию: предикат,
-    // не говорящий, сколько он выкинул, молча выкидывает из мира (§24.4 п.5).
-    // Счёт идёт по ВЫЗОВАМ предиката, то есть по всем трём видам кандидатов
-    // (мобы-лампы, снаряды, сорванные пропы-светы) — у статиков каллов нет.
     giga::presence_note(kLightPresence, lrvTested, lrvPassed);
 
-    // GIGA_LIGHT_DBG=1: строка раз в ~2 с — кто из пропов-светов жив и куда
-    // делись остальные. На GPU теперь едет вся таблица (кап-512 мёртв);
-    // static/dynamic — граница секций. Диагностика «ниже не светятся»
-    // ([ddalight.md]).
     static const bool kLightDbg = std::getenv("GIGA_LIGHT_DBG") != nullptr;
     if (kLightDbg) {
         static std::uint32_t frame = 0;
@@ -1144,17 +760,8 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
     }
 }
 
-// (`kPlayerWalkSpeed` — особая скорость носителя камеры 6.0 — СНЕСЕНА 2026-12-01,
-// владелец: «игрок = NPC». База каждого тела — закон походки [game/guide.h]:
-// шаг или бег по замыслу, `gait_speed` × темп × статус, тот же, что у жителя.)
 
 
-
-// The floor catalog ([floor_catalog.h]): number -> the module that claimed it.
-// Этаж существует ТОЛЬКО по заявке модуля (владелец 2026-11-29: каждый этаж —
-// свой модуль); здесь жил демо-стек из 13 строк «номер → вид», и все 13 были
-// падиком под разными правилами. Built once. A refused claim — two modules on
-// one number — logs loudly here and is RED in tests/suite_floorcatalog.inl.
 const game::FloorCatalog& floor_catalog() {
     static game::FloorCatalog cat;
     static const bool ok = [] {
@@ -1170,17 +777,6 @@ const game::FloorCatalog& floor_catalog() {
     return cat;
 }
 
-// How far the world has closed in, as a multiplier on the fog range.
-//
-// The fog is the only visual a samosbor has right now. It ramps IN over the first
-// fifth of the Active phase and eases back OUT across the Aftermath, so one number —
-// `samosbor_phase01` — produces both halves with no extra state to keep in sync.
-//
-// A squeeze and NOT a tint, deliberately: fog mixes to black and the encode satisfies
-// f(0) == 0, which is what hides the toroidal wrap seam ([surface_lib.glsl] aces_filmic). Tinting would
-// break that unless the clear colour moved with it, and a visible seam is the worst
-// failure this renderer has. Pulling the range in is strictly safe — more fog hides
-// the seam harder, never less.
 float samosbor_fog_scale(const game::SamosborState& st) {
     const float p = game::samosbor_phase01(st);
     if (st.phase == static_cast<std::uint8_t>(game::SamosborPhase::Active)) {
@@ -1192,10 +788,6 @@ float samosbor_fog_scale(const game::SamosborState& st) {
     return 1.0f;
 }
 
-// Point the fresh player's camera somewhere interesting and start ON FOOT.
-// Полёт — отладочный чит (владелец, 2026-08-17), не режим по умолчанию:
-// жилец прибывает на этаж телом, с гравитацией и трением, а не свободной
-// камерой. Включается только явной консольной командой `fly`.
 void aim_player(Registry& reg, Entity player) {
     auto& cam = reg.get<CameraTag>(player);
     cam.yaw = 0.8f;
@@ -1203,11 +795,6 @@ void aim_player(Registry& reg, Entity player) {
     reg.get<Controller>(player).fly = false;
 }
 
-// Kind / rule-set of a CLAIMED floor. Незаявленный номер — этажа нет:
-// `spec_for_floor` отвечает nullptr (загрузка сейва и лифт это проверяют), а
-// `kind_for_floor` зовут только про зарегистрированный этаж — стек приложения
-// и есть заявки каталога, — так что промах здесь — нарушенный контракт, и он
-// гасит процесс вслух, а не подсовывает чужой модуль.
 const game::FloorSpec* spec_for_floor(int number) {
     const game::FloorDef* def = floor_catalog().claimed(number);
     return def ? &game::floor_spec(def->kind) : nullptr;
@@ -1224,19 +811,8 @@ game::FloorKind kind_for_floor(int number) {
     return def->kind;
 }
 
-// Ceiling on how many monsters one floor may add. The V-shape budget saturates
-// at 4096 on the deepest floors, which shares a pool with the embodied crowd and
-// would be a large one-frame allocation; the demo floors (|number| <= 4) are far
-// below this anyway, so it is a guard rail rather than a live limit.
 constexpr std::uint32_t kMobSpawnCap = 600;
 
-// Where a run lives on disk: a DIRECTORY PER SLOT, because the save is modular
-// like the game is ([game/save.h]) and the main menu picks SLOTS, not files.
-// `gigahrush2_save/slot<N>/run.sav` carries the run; each visited floor is its
-// own `floor_<F>.sav` beside it, written when the player leaves that floor and
-// read back whenever the floor is built again. `giga_game` does no file I/O by
-// design — it links giga_core and nothing platform-shaped ([AGENTS.md]) — so
-// every fopen is HERE and the formats are over there.
 constexpr int kMaxSaveSlots = 8;
 int g_saveSlot = 1;
 
@@ -1261,34 +837,6 @@ bool slot_occupied(int slot) {
     return false;
 }
 
-// WRITE BESIDE, THEN RENAME OVER. Never `fopen(path, "wb")` on the real save.
-//
-// "wb" truncates to zero length BEFORE the first byte is written, so the window
-// between the truncation and the last fwrite is a window in which the player's
-// previous save no longer exists and the new one does not exist yet. Anything that
-// ends the process in that window — a disk that fills, a kill, a crash in the very
-// code that is serializing — leaves a zero- or half-length file where a finished run
-// used to be. That is not a corrupted save the player can be warned about; it is
-// their progress, gone, and produced by the button whose entire purpose is to keep it.
-// This was the only defect in the 2026-08-09 audit sweep that DESTROYS work rather
-// than distorting behaviour (Docs/MASTER_ROADMAP.md 0.1а), which is why it goes first.
-//
-// The temp file absorbs the whole window. Until the rename, the old save is the only
-// thing under `path` and it is untouched; after the rename it is replaced in one
-// step. rename(2) over an existing file is atomic within a filesystem, and the temp
-// is deliberately created in the SAME directory so the two are never on different
-// volumes — that is the one thing that would silently turn the rename into a
-// copy-then-delete and hand the window back.
-//
-// Every save in the game goes through here — run.sav via write_run, each floor_N.sav
-// via write_floor_file — so the guarantee is not per-call-site discipline.
-//
-// HONEST LIMIT, stated because the next reader will otherwise assume more: this
-// makes the replacement atomic, not DURABLE. There is no fsync, so a power cut can
-// still lose bytes the OS had only in its page cache. Closing that needs
-// fsync()/_commit() behind a platform ifdef plus a directory fsync on POSIX, and it
-// buys protection against a strictly rarer event than the one above. Deliberately not
-// done here; when it is, it belongs in this function and nowhere else.
 bool write_bytes_file(const std::vector<std::uint8_t>& bytes, const char* path) {
     std::error_code ec; // error_code overloads: the app builds -fno-exceptions
     const std::filesystem::path finalPath = giga::app::fs_path_from_utf8(path);
@@ -1300,9 +848,6 @@ bool write_bytes_file(const std::vector<std::uint8_t>& bytes, const char* path) 
     std::FILE* f = giga::app::fopen_utf8(tmpStr, "wb");
     if (!f) return false;
     const std::size_t n = std::fwrite(bytes.data(), 1, bytes.size(), f);
-    // fclose can fail where fwrite succeeded: buffered bytes only reach the OS here,
-    // so a full disk usually surfaces at this call and nowhere earlier. Treating a
-    // failed close as success is how a truncated file gets renamed over a good one.
     const bool wrote = (n == bytes.size()) && (std::fclose(f) == 0);
     if (!wrote) {
         std::filesystem::remove(tmpPath, ec); // leave no debris; old save stands
@@ -1339,20 +884,9 @@ bool write_run(const game::SaveState& st, const char* path) {
 
 void flush_floor_write(); // 5a, определён ниже — синхронный писатель ждёт хвост
 
-// Persist one floor's exact grid + СУЩНОСТИ (v20/F) to its own file. A floor
-// transition is a load screen, so this is sanctioned I/O ([jirnyak.md] §6).
-// ЖДЁТ фоновый хвост (аудит F, жук №1): провалившаяся поездка (`[` на дне
-// стека) оставляет игрока НА этаже, чей async-кодек ещё летит; F5 в этом
-// окне писал ТОТ ЖЕ floor_<N>.sav.tmp вторым потоком — перемешанные байты,
-// rename битого поверх хорошего, CRC-отказ и «pristine» на следующем входе.
-// Этот же flush закрывает крэш-окно дюпа (№4): floor-файл покинутого этажа
-// долетает до диска РАНЬШЕ, чем save_run_now запишет run.sav с лутом.
 bool write_floor_file(const World& w, int floor,
                       const game::FloorEntityState& ents,
                       const game::FloorModuleKey& key) {
-    // ПРИБОР ВХОДА (лифт-лимб): синхронный писатель платит ТРИ разные цены, и
-    // первая — чужая: flush ждёт фоновый кодек+диск ПОКИНУТОГО этажа, если тот
-    // ещё летит. Без разбивки все три сливались в безымянный хвост прибытия.
     const auto t0 = std::chrono::steady_clock::now();
     flush_floor_write();
     const auto t1 = std::chrono::steady_clock::now();
@@ -1375,14 +909,6 @@ bool write_floor_file(const World& w, int floor,
     return ok;
 }
 
-// --- 5a (elevators-2x2.md, решение владельца): ДИСК — ФОНОМ ----------------
-// Кодек снимка бежит на main (слот World тут же перерабатывается под
-// целевой этаж — фоновому энкодеру не из чего читать), а вот запись байтов
-// на диск (~2 c из замеренных ~2.9 c кадра свапа) кадру не принадлежит.
-// Один полёт за раз: новый старт ждёт прежний (поездки разделены секундами),
-// а КАЖДЫЙ ЧИТАТЕЛЬ floor-файлов обязан сперва дождаться хвоста —
-// flush_floor_write зовут F9-загрузка, prebuild-старт (restore-ветка читает
-// файл воркером!) и выход.
 std::future<bool> g_floorWritePending;
 void flush_floor_write() {
     if (g_floorWritePending.valid()) {
@@ -1395,25 +921,6 @@ void write_floor_file_async(World& w, int floor,
                             game::FloorEntityState ents,
                             game::FloorModuleKey key) {
     flush_floor_write();
-    // Кадру принадлежит только то, что читает кодек (грид + страницы
-    // суб-материалов) — сам RLE-кодек (замерен 2.7 с!) и диск уезжают в фон.
-    // Слот World перерабатывается сразу после свапа, поэтому фоновому кодеку
-    // не из чего читать, кроме отданного здесь. Сущности (v20/F) собраны
-    // вызывающим на главном потоке (ECS воркеру не принадлежит) и едут
-    // значением.
-    //
-    // ПУЛ СУБ-МАТЕРИАЛОВ УКРАДЕН, А НЕ СКОПИРОВАН ([matwej.md] §9.4 ход C,
-    // решение владельца). Копия пула и была хитчем выхода: замер
-    // `[lift] leave 0: copy 634 ms`, из которых types+masks — 15-25 мс, а всё
-    // остальное — memcpy 1.6 ГиБ страниц. Покидаемому этажу пул больше не
-    // нужен (его состояние УЖЕ уезжает в файл, а restore-ветка входа всё
-    // равно начинает с mats.clear()), поэтому World отдаёт его перемещением и
-    // остаётся «этажом без страниц» — валидным, см. вывод у move-конструктора
-    // [world/subfield.h]: по полю ещё едут читатели этого кадра. Отсюда и
-    // неконстантная ссылка: украсть у `const World&` нельзя, а изображать
-    // кражу через const_cast значило бы спрятать то, что функция делает.
-    // Печать ниже оставлена как есть — это пин владельца, и теперь она мерит
-    // цену ПЕРЕМЕЩЕНИЯ (types+masks плюс 8 МиБ таблицы заново).
     const auto t0 = std::chrono::steady_clock::now();
     auto types = std::make_shared<std::vector<CellType>>(w.grid().types());
     auto masks = std::make_shared<std::vector<SubMask>>(w.grid().masks());
@@ -1444,10 +951,6 @@ void write_floor_file_async(World& w, int floor,
             if (stains)
                 tmp.subfields().get_or_create<StainRGB>(kStainFieldName) =
                     std::move(*stains);
-            // Схлопнуть раскрытое-без-записи ПЕРЕД кодеком (течь §76.5,
-            // [world/floor_awaken.h] settle_uniform_pages): tmp принадлежит
-            // этой нити целиком, живого мира и зеркала здесь нет. Файл и
-            // пул следующего рестора худеют на всю жизнь фронтира.
             const std::size_t settled = settle_uniform_pages(tmp);
             if (settled > 0)
                 std::fprintf(stderr,
@@ -1460,13 +963,6 @@ void write_floor_file_async(World& w, int floor,
         });
 }
 
-// --- Ход H: дисковый кэш Fresh-бейка видимости света -----------------------
-// Контент-адресные файлы: имя = ключ, ключ = хэш входов бейка, значит файл
-// не может протухнуть — он может только перестать быть нужным. Поэтому
-// валидации «свежее ли» нет, есть вытеснение по числу файлов (mtime).
-// Кодек и ключ — в game ([light_vis_bake.h]); каждый fopen — ЗДЕСЬ ([save.h]).
-// Запись tmp+rename фоном, один полёт за раз (образец g_floorWritePending);
-// файлы — единицы МиБ, так что и хвост, и вытеснение — миллисекунды.
 std::future<void> g_lightVisStorePending;
 void light_vis_cache_path(std::uint64_t key, char* out, std::size_t cap) {
     const std::string p = giga::app::app_paths().light_vis_file(key);
@@ -1494,13 +990,6 @@ void prune_light_vis_cache(std::size_t keep) {
         fs::remove(files[i].second, ec);
 }
 
-// --- КАНАЛ ВОССТАНОВЛЕННЫХ СУЩНОСТЕЙ (v20/F, S20.6) ------------------------
-// Хук restore бежит и в prebuild-ВОРКЕРЕ (build_world_half), а спавн
-// сущностей — только на главном потоке в ECS-половине прибытия. Мост — карта
-// «этаж → секции сущностей» под мьютексом: хук кладёт, прибытие забирает.
-// Наличие записи == «этаж ВОССТАНОВЛЕН» (эта же запись — сигнал развилки
-// сидеров: restore не сеет). Пустые секции — законное состояние (всё
-// вынесено/сломано), поэтому сигнал — присутствие ключа, не размер.
 std::mutex g_restoreMx;
 std::unordered_map<int, game::FloorEntityState> g_pendingRestore;
 
@@ -1513,16 +1002,7 @@ bool take_pending_restore(int floor, game::FloorEntityState& out) {
     return true;
 }
 
-// Stamp a floor's saved state over its freshly generated geometry, if a file
-// exists. Absent file = pristine floor; a REFUSED file is said out loud —
-// в том числе ModuleChanged (S20.6 закон 4: модуль изменился → честная
-// перегенерация, полуслияние запрещено).
 bool apply_floor_file(World& w, int floor, const game::FloorModuleKey& key) {
-    // СТУХШАЯ запись умирает ДО чтения (аудит F, жук №3): отменённый prebuild
-    // или провал поездки оставляли запись в карте; если СЛЕДУЮЩЕЕ чтение
-    // файла откажет, прибытие взяло бы RAM-состояние на пристинной материи —
-    // сидеры молчат, якорная проба массово детачит. Стирание первым делом
-    // делает «запись есть == ЭТО построение восстановлено» инвариантом.
     {
         std::lock_guard<std::mutex> lk(g_restoreMx);
         g_pendingRestore.erase(floor);
@@ -1546,10 +1026,6 @@ bool apply_floor_file(World& w, int floor, const game::FloorModuleKey& key) {
     return true;
 }
 
-// False when there is no save, when it cannot be read, or when the format refuses it.
-// `err` says which, and `game::save_error_text` turns that into a sentence for the
-// player. An absent file leaves `err` at None, which is how "first run" is told apart
-// from "your save is from an older build" — the two need different words.
 bool read_run(game::SaveState& st, const char* path, game::SaveError& err) {
     err = game::SaveError::None;
     std::FILE* f = giga::app::fopen_utf8(path, "rb");
@@ -1567,14 +1043,6 @@ bool read_run(game::SaveState& st, const char* path, game::SaveError& err) {
     return game::save_read(bytes.data(), bytes.size(), st, &err);
 }
 
-// Repopulate the active floor's monsters: clear whatever was on the layer, then
-// spawn this floor's roster from the global table ([monsters.md]). Mobs are not
-// alife records — they do not fold back, they are simply destroyed and remade,
-// deterministically per (floor, seed).
-// Containers are placed on the same trigger as monsters and with the same
-// determinism, so a floor you leave and return to holds the same crates in the same
-// rooms. Kept separate from refresh_floor_mobs because an emptied container is world
-// state a save must eventually keep, while a monster is not ([container.h]).
 std::uint32_t refresh_floor_containers(Registry& reg, const World& world,
                                       int floorNumber, LayerId layer) {
     // Clear whatever the previous occupant of this layer slot left behind.
@@ -1594,8 +1062,6 @@ std::uint32_t refresh_floor_mobs(Registry& reg, const World& world, int floorNum
     game::despawn_layer_mobs(reg, layer);
     const game::FloorKind kind = kind_for_floor(floorNumber);
     const game::FloorSpec& spec = game::floor_spec(kind);
-    // Число голов — закон глубины по номеру и враждебность модуля; тем по виду
-    // этажа нет (владелец 2026-11-29).
     std::uint32_t count = game::spawn_floor_mobs(
         reg, world, floorNumber, game::danger_for_hostility(spec.hostility),
         layer,
@@ -1609,10 +1075,6 @@ std::uint32_t refresh_floor_mobs(Registry& reg, const World& world, int floorNum
             game::sync_monster_armour(reg, e, m.kind);
         }
     }
-    // ПЕРЕПИСЬ ПОСЕВА МОБОВ — та же, что `[voploshenie]` у жителей, тем же
-    // предикатом ([sim/physics.h] stand_probe): сколько голов родилось стоя,
-    // сколько в тверди (тело в тверди не двигается больше никогда) и сколько
-    // в воздухе.
     {
         std::uint32_t heads = 0, standing = 0, inSolid = 0, inAir = 0;
         for (auto e : reg.view<const game::MobRef, const Transform, const AABB>()) {
@@ -1633,9 +1095,6 @@ std::uint32_t refresh_floor_mobs(Registry& reg, const World& world, int floorNum
     return count;
 }
 
-// СИДЕР пропов этажа — ТОЛЬКО ветка generate (S20.6 закон 2: restore НЕ
-// сеет; на restore пропы приходят из записей снимка). Клир слота и световой
-// хвост живут отдельно (floor_light_rebuild) — их платят ОБЕ ветки.
 std::uint32_t seed_floor_props(Registry& reg, const World& world,
                                int floorNumber, LayerId layer,
                                unsigned padicSeed,
@@ -1643,12 +1102,6 @@ std::uint32_t seed_floor_props(Registry& reg, const World& world,
                                std::uint64_t tick) {
     const std::uint32_t wallSeed =
         1337u ^ (static_cast<std::uint32_t>(floorNumber) * 0x9e3779b9u);
-    // Полосы устройств — СТРОКА ЭТАЖА (FloorSpec::wallDevices), сеялка
-    // агностична: политика расстановки в общем коде — дефект (решение
-    // владельца 2026-11-07 — полный перенос). Поимённая расстановка по
-    // координатам модуля живёт ниже, у floor_place_content (CANON S23);
-    // «мебельный сидер ниже», на который ссылались эти строки, не существует
-    // с rooms-object F.
     const game::FloorSpec* spec = spec_for_floor(floorNumber);
     std::uint32_t count = game::seed_wall_interactables(
         reg, world, layer, wallSeed, spec->wallDevices,
@@ -1674,37 +1127,18 @@ std::uint32_t seed_floor_props(Registry& reg, const World& world,
         }
     }
 
-    // Потолочные плафоны — ТА ЖЕ СТРОКА ЭТАЖА (ceilingLights): монетка
-    // BareBulb/FloodLamp уехала в данные, сеялка — тупой исполнитель.
-    // Лампа сценография: Interactable нет, свет и HUD читают PropLight/PropOf.
     const std::uint32_t nLamps = game::seed_ceiling_lights(
         reg, world, layer, wallSeed, spec->ceilingLights,
         game::kMaxDeviceBands);
     count += nLamps;
     std::fprintf(stderr, "[props] ceiling lamps seeded: %u\n", nLamps);
-    // РАССТАНОВКА МОДУЛЯ — ОДНА СТРОКА ДИСПАТЧА ([floor_gen.h]
-    // floor_place_content), после объявления комнат и с ними на руках.
-    // Здесь стояли ДВЕ ВЕТКИ ПО ВИДУ ЭТАЖА (`if (kind == Padic)` /
-    // `if (kind == Khrushi)`) — знание о двух конкретных модулях в общем коде
-    // (запрещено CANON S11), и третьему модулю пришлось бы дописывать ТРЕТЬЮ
-    // ветку прямо в app. Теперь это строка `kContentPlacers`, а мебель, свет
-    // и обвес модуль ставит СВОИМИ координатами: глагольный вектор пропа
-    // делает её видимой выбору цели (S12.3/S12.4).
     count += game::floor_place_content(game::FloorPlaceCtx{
         reg, world, rooms, *spec, layer, floorNumber, padicSeed, tick});
     return count;
 }
 
-// СВЕТОВОЙ ХВОСТ постройки этажа — обе ветки развилки, ПОСЛЕ того как пропы
-// существуют (сидер или записи снимка): эмиттеры материалов, кластеры,
-// статик-таблица ламп. PropLight.slot не персистится — перештамповка здесь
-// и есть его законная идентичность на генерацию.
 void floor_light_rebuild(Registry& reg, const World& world, int floorNumber,
                          LayerId layer) {
-    // Светоматериалы → статические эмиттеры ([game/light_bake.h]): полный
-    // скан поля + кластеризация при каждой постройке этажа, той же геометрии,
-    // что и всё. Единственное место полного скана — дальше поле только
-    // латается; идентичность компонент начинается с нуля вместе с таблицей.
     game::rebuild_emitter_field(world, g_emitterField);
     g_emitterClusters = {};
     g_bakedFloorLights =
@@ -1713,9 +1147,6 @@ void floor_light_rebuild(Registry& reg, const World& world, int floorNumber,
         std::fprintf(stderr, "[light-bake] floor %d: %zu emitter clusters\n",
                      floorNumber, g_bakedFloorLights.size());
 
-    // Статик-таблица света — из только что расставленных пропов и кластеров;
-    // begin_floor_nav (следом за нами у всех вызывающих) отдаст её бейку
-    // видимости ДО start_fresh.
     rebuild_static_light_table(reg, layer, /*reset=*/true);
 
     // Перепись навесов света: число и отпечаток каждым прибытием — правка
@@ -1729,10 +1160,6 @@ void floor_light_rebuild(Registry& reg, const World& world, int floorNumber,
 
 
 
-// ПЕРЕПИСЬ МЕСТ ЭТАЖА — строки `[место]`/`[запас]` после пересчёта запаса на
-// каждом прибытии: интеракторы пропов (число, Serve, отпечаток) и отпечаток
-// векторов предложения комнат. Перенос источника смысла (строка пропа →
-// строка интерактора, П4б) обязан оставить оба отпечатка бит-в-бит.
 static void report_floor_places(const Registry& reg,
                                 const game::FloorRooms& rooms, LayerId layer,
                                 int floorNumber) {
@@ -1748,15 +1175,6 @@ static void report_floor_places(const Registry& reg,
                  static_cast<unsigned long long>(sp));
 }
 
-// Upload StaticPropTag + PropMesh entities into PropPass after PropPlacer fills
-// non-interactable cosmetics. Interactable shapes (Terminal, ElectricalShield,
-// BareBulb, FloodLamp) are ECS-owned — PropPlacer only reserves their slots.
-// [jirnyak.md] §18 PropPass passive skin.
-// One rebuild = the whole scene list: ECS props PLUS the floor's baked
-// antourage ([game/antourage]). Clears first — add_instance appends, and with
-// real shapes in the catalog a second merge would double every mesh.
-// Pack the game-side wire chains into the render pass's POD format (render
-// never includes game/, so the translation lives here in the app).
 static void upload_wires(gpu::VerletPass& verletPass,
                          const game::AntourageBake* ab) {
     if (!verletPass.ready()) return;
@@ -1815,11 +1233,6 @@ static void upload_cloths(gpu::VerletPass& verletPass,
                          packed[i].cur[3].z);
 }
 
-// --- unified particle pool: the app-side packing seam -----------------------
-// Render never includes game/ ([ARCHITECTURE.md]), so bursts proposed in game/
-// ([game/particles.h]) become GpuParticle records HERE: the material tint is
-// resolved against the generated kMaterial albedo, and velocities/lifetimes
-// jitter deterministically off the burst seed (xorshift — no global RNG).
 namespace {
 
 struct ParticleRng {
@@ -1885,10 +1298,6 @@ void drain_particle_bursts(gpu::VerletPass& pass,
     q.clear();
 }
 
-// Carve → dust + debris: CarveResult already names every removed sub-voxel
-// WITH its material ([world/destruct.h] CarvedVoxel), so the puff is tinted by
-// the very wall it came from. Sampled with a stride — a blast stays a cloud,
-// not tens of thousands of sprites.
 void spawn_carve_particles(gpu::VerletPass& pass, const CarveResult& res,
                            std::uint32_t seed) {
     if (!pass.ready()) return;
@@ -1929,12 +1338,6 @@ void spawn_carve_particles(gpu::VerletPass& pass, const CarveResult& res,
 
 } // namespace
 
-// КЭШ СЛИТЫХ ИНСТАНСОВ (аудит 2026-08-25, К1-6): пока падают куски
-// антуража, кадр раньше пересобирал ВЕСЬ список (ECS-вью по пропам + проба
-// живости КАЖДОГО инстанса антуража об сетку) 8 секунд после любого
-// выстрела — кандидат в хитчи. Сбор (дорогой) и эмиссия (дешёвая) разъяты:
-// кэш строится только на реальную смену набора (propPassNeedsRebuild),
-// падающие кадры платят memcpy кэша + свои несколько кусков.
 static std::vector<std::pair<std::uint8_t, gpu::PropInstance>>
     g_propMergeCache;
 
@@ -1944,9 +1347,6 @@ static void emit_prop_instances(
     propPass.clear_instances();
     for (const auto& [shape, pi] : g_propMergeCache)
         propPass.add_instance(static_cast<gpu::PropShape>(shape), pi);
-    // ОТРЕЗАННЫЕ куски в полёте ([antourage.h] DetachedPiece): те же шейпы,
-    // трансформ — от падающего тела; живут в списке ровно пока летят —
-    // рендеру не нужен второй путь и второй шейдер.
     if (falling != nullptr) {
         for (const game::DetachedPiece& d : *falling) {
             gpu::PropInstance pi{};
@@ -1994,18 +1394,11 @@ static void merge_ecs_prop_meshes(const Registry& reg, LayerId layer,
         emit_prop_instances(propPass, falling);
         return;
     }
-    // UNIVERSAL antourage instances ([game/antourage/antourage.h]): the core
-    // renders whatever a module emitted — shape + transform + material +
-    // anchors — with zero knowledge of what it depicts. Aliveness reads the
-    // LIVE grid: carve an anchor away and the piece stops being drawn.
     static const bool antourageDebug =
         std::getenv("GIGA_ANTOURAGE_DEBUG") != nullptr;
     if (dripEmitters) dripEmitters->clear();
     for (const game::AntourageInstance& it : ab->instances) {
         if (!game::antourage_alive(world, it)) {
-            // A severed pipe piece: its anchor was carved away, so the mesh
-            // stops drawing — and the stump becomes a DRIP emitter for the
-            // unified particle pool (owner's design: якорь мёртв → эмиттер).
             if (dripEmitters && it.matId == kMatPipeMetal &&
                 dripEmitters->size() < 96)
                 dripEmitters->push_back(it.pos);
@@ -2030,67 +1423,22 @@ static void merge_ecs_prop_meshes(const Registry& reg, LayerId layer,
     emit_prop_instances(propPass, falling);
 }
 
-// Kick off this floor's navigation bake on a worker thread — the Fresh mode of
-// the RebakeScheduler ([game/rebake.h]).
-//
-// This used to block: coarse ~1.9 s + fine ~1.8 s, measured, so every elevator ride
-// froze the frame for ~3.7 s. Then it moved off the main thread; and 2026-10-12 the
-// lattice bake DIED outright (§88/F.2 шаг 3) — the only navigation section left is
-// the zone graph, whose cost the `[zones]` line prints. Those two multi-second BFS
-// sweeps are not merely asynchronous now, they are not paid at all.
-//
-// The player moves, looks, fights and loots immediately; the floor's crowd stands
-// still until the bake lands, because every walking pass no-ops on an unbuilt zone
-// nav. That degradation is automatic rather than special-cased.
-//
-// The worker owns oracle SNAPSHOTS by value (клиренс-поле нава 4 МиБ +
-// телесный битсет комнат 256 КиБ), never a pointer into the live grid — so
-// there is no ordering contract with door toggles or carves any more, and
-// floor changes cancel-join in tens of ms ([game/rebake.h]).
-// `lightAsync` — машинный вход лифта: свет уезжает первым шагом
-// Fresh-воркера, створки ждут его тем же nav.ready() ([game/rebake.h]).
-// Дев-швы зовут с false — синхронный свет остаётся прибором.
 void begin_floor_nav(const World& world, int floorNumber,
                      game::RebakeScheduler& bake,
                      const game::FloorRooms* rooms = nullptr,
                      bool lightAsync = false) {
-    // Поколение мутаций МОНОТОННО через всю сессию, на этаже НЕ сбрасывается
-    // (бухгалтерия RebakeScheduler сверяет поколения между этажами).
-    // Fresh-снапшот просто отражает текущее поколение.
     const game::FloorKind kind = kind_for_floor(floorNumber);
-    // Кадр входа на этаж платит синхронный Fresh-бейк (свет 1144 мс по замеру
-    // 2026-08-21, rooms ~23 мс) — детектор хитча обязан назвать его по имени.
     g_frameMark.floorEntry = true;
-    // Статик-таблица света (испечена refresh_floor_props) — бейку видимости
-    // ДО start_fresh: Fresh печёт свет синхронно из неё. Ёмкость клетки
-    // приходит от рендера — game лейаут-агностичен ([game/light_vis_bake.h]).
     bake.set_light_table(g_staticLamps.data(), g_staticLamps.size(),
                          gpu::kGridCellSlots, g_staticTableGen);
-    // Секция rooms умерла (rooms-object F): комнаты — раскраска roomAt из
-    // rooms_declare, flow-полей по виду больше нет — на балансе −18 МиБ.
-    // Зоны — секцией ЭТОГО планировщика (§88/F): второго пекаря не появилось, и
-    // дренаж карва кормит их тем же снапшотом оракула, что и решётку.
     bake.start_fresh(world.grid(), kind, floorNumber, rooms,
                      world.gravity().regime, lightAsync);
-    // Nav memory AT THE START of the bake, which is the number no document carried
-    // and the only moment it can be wrong. The scheduler frees the live flow field
-    // in start_fresh (the AsyncBake 260-MiB-peak lesson), so this reads ~1 MiB —
-    // the four resident/snapshot bitsets.
-    // The matching post-swap figure is on the `[nav]` line from finish_floor_nav.
     std::fprintf(stderr, "[nav] bake begins: nav holds %.1f MiB\n",
                  static_cast<double>(bake.resident_bytes()) / (1024.0 * 1024.0));
 }
 
-// Called once the bake has landed: hand the new floor's inhabitants somewhere to
-// walk. Separate from begin_floor_nav because it can only run after the swap.
-// `seed` ушёл вместе с семенем `wander_init` (§88/F.2): начальный бросок узла
-// решётки был его единственным читателем, а ногу теперь выбирает первый
-// посещающий проход — зону цели нельзя назвать до того, как бейк скажет,
-// сколько их. Мёртвый параметр в этом дереве есть дефект, а не запас.
 std::uint32_t finish_floor_nav(Registry& reg, LayerId layer,
                                const game::RebakeScheduler& bake) {
-    // Мобы ноги получают при рождении (`emplace_mob`, 2026-11-25) — счёт этой
-    // строки с того дня есть счёт ЖИТЕЛЕЙ, а не «всех ходячих».
     std::uint32_t n = game::wander_init(reg, layer);
     std::uint32_t aiCount = game::ai_init(reg, layer);
     std::fprintf(stderr,
@@ -2103,65 +1451,24 @@ std::uint32_t finish_floor_nav(Registry& reg, LayerId layer,
     return n;
 }
 
-// Wake up in someone else's body.
-//
-// There is no player singleton: the player IS whichever entity holds a CameraTag
-// plus a Controller ([npcs.md], embody.h). So death is not a special case needing
-// a save-game — it is losing those two components and gaining them somewhere else.
-// This picks a living resident already embodied on the floor and hangs the camera
-// on it. The building carries on; you are just someone new in it.
-//
-// Returns entt::null when the floor has nobody left to be, which is the honest
-// end state and the caller must handle it.
-// НАСЛЕДСТВО ЗАПИСИ НЕ ПЕРЕЖИВАЕТ ВСЕЛЕНИЯ (закон владельца 2026-09-23:
-// «игрок == НПЦ это по замыслу, но у записи игрока ИИ обязан быть ПУСТОЙ»).
-//
-// Вселение берёт НЕ новое тело, а ЖИВОГО жителя — и его решение приезжает
-// вместе с телом. Пока это стоило владельцу управления: `ai_patrol_step`
-// подхватывал унаследованный IntentPatrol и перетирал ввод человека
-// (bugs.md Б6.2). Гейт по decider_of там теперь есть, но наследство обязано
-// гаснуть и само — иначе любой проход, который судит по currentIntent (тот же
-// ai_panic_publish_step), получит от игрока чужой приказ.
-//
-// Гасим РАЗОВО, в момент вселения. Чистить это каждый тик в ai_step НЕЛЬЗЯ:
-// тело, побывшее игроком и отпущенное, теряло бы интент и переставало рулиться
-// (поймано существующим гейтом suite_utilai:696). Компонент не сносим —
-// ai_init возвращает мозг только на загрузке этажа.
-//
-// ОДИН ВЫЗОВ НА ОБА САЙТА: вселений два — смерть (possess_a_survivor) и
-// добровольное (possess_nearest_survivor, консольный `possess`). Закон,
-// списанный в два места, разъезжается первой же правкой — дерево про эту
-// ловушку предупреждает отдельно («two travel sites trap»).
 void clear_inherited_mind(Registry& reg, Entity body) {
     if (game::AiBrain* brain = reg.try_get<game::AiBrain>(body))
         brain->currentIntent = game::kIntentNone;
-    reg.remove<game::PatrolPlan>(body); // маршрут прежнего владельца записи
+    reg.remove<game::PatrolPlan>(body);
     reg.remove<game::WanderTarget>(body);
     reg.remove<game::ErrandPlan>(body);
     reg.remove<game::Acting>(body);
     if (reg.all_of<game::GodMode>(body)) reg.remove<game::GodMode>(body);
     if (reg.all_of<NoClip>(body)) reg.remove<NoClip>(body);
-    // ЗАЯВКА ВЕДЕНИЯ СНИМАЕТСЯ ТУТ ЖЕ, и это не перестраховка: вселение
-    // случается ПОСЕРЕДИНЕ кадра, а заявка, поданная до него, иначе
-    // исполнилась бы на теле человека и перетёрла ввод (дефект Б6.2, которым
-    // наряд однажды уже стоил владельцу управления). Второй рубеж —
-    // `guide_step`, который в тело человека не пишет вовсе.
     reg.remove<game::Steer>(body);
 }
 
 Entity possess_a_survivor(Registry& reg, game::NpcPool& pool, LayerId layer) {
-    // Choose first, mutate after: adding a component while a view is being
-    // iterated can dangle that view if EnTT has to grow its pool container. The
-    // pools involved here already exist, so this is insurance rather than a fix —
-    // but it is the same rule combat.cpp had to learn the hard way.
     Entity chosen = entt::null;
     game::NpcId chosenId = game::kInvalidNpc;
     for (auto e : reg.view<const game::NpcRef, const Transform>()) {
         if (reg.get<const Transform>(e).layer != layer) continue;
         if (reg.all_of<CameraTag>(e)) continue;      // already the player
-        // ОДИН предикат на оба вселения ([game/embody.h] possessable): ссылка
-        // жива ЧЕРЕЗ ВРЕМЯ и это не останки. Голый слот лгал — щуп владельца
-        // поймал вселение в труп с разъехавшимся поколением (bugs.md Б6.1).
         if (!game::possessable(reg, pool, e)) continue;
         chosen = e;
         chosenId = reg.get<const game::NpcRef>(e).id;
@@ -2172,16 +1479,6 @@ Entity possess_a_survivor(Registry& reg, game::NpcPool& pool, LayerId layer) {
     game::take_camera(reg, pool, chosen, chosenId);
     clear_inherited_mind(reg, chosen);
     std::fprintf(stderr, "[death] possessed record %u\n", chosenId);
-    // Смерть игрока сегодня не имеет НИ ОДНОГО следа на экране (ни экрана, ни
-    // затемнения, ни строки) — тестирующий человек её попросту не заметит и не
-    // сможет сказать, когда она случилась. В файл она обязана попасть.
-    // ЩУП ПОД Б6.1 (рагдолл висит на игроке). Разводящая гипотеза: вселение
-    // могло достаться КОРНЮ ТРУПА — рециклинг слотов взведён, макросим достаёт
-    // слот из свободного списка, и у трупа valid&&alive снова истина, а отбор
-    // выше смотрит голый слот, не поколение, и не исключает Corpse/Dead/
-    // RigidBody. Если так — сегменты на JointLink остаются на новом теле по
-    // построению, а движением рулит солвер рагдолла. Одна строка сока решает
-    // вопрос вместо догадки; гипотеза из кода, приборами НЕ подтверждена.
     const game::NpcRef& chosenRef = reg.get<const game::NpcRef>(chosen);
     soak_log("[soak] EVENT death: вселение в запись %u (слой %u) | gen ref=%u "
              "pool=%u | corpse=%d dead=%d rigid=%d segments=%d\n",
@@ -2216,9 +1513,6 @@ Entity possess_nearest_survivor(Registry& reg, game::NpcPool& pool, LayerId laye
         }
     }
     if (chosen == entt::null) {
-        // МОЛЧАЛИВЫХ ОТКАЗОВ НЕ БЫВАЕТ (S11). Владелец набрал `possess` и
-        // решил, что команда не работает — а она честно не нашла никого в
-        // радиусе: сообщать было некому.
         std::fprintf(stderr,
                      "[gameplay] possess: никого подходящего в радиусе %.0f м "
                      "(труп и чужое поколение не годятся)\n",
@@ -2226,9 +1520,6 @@ Entity possess_nearest_survivor(Registry& reg, game::NpcPool& pool, LayerId laye
         return entt::null;
     }
 
-    // Detach camera & controller from current player body. Keep the old entity
-    // handle so the camera-holder's counters (kills, shots) move onto the new
-    // body — the old body stays alive in the world (unlike death).
     Entity oldPlayer = entt::null;
     for (auto e : reg.view<CameraTag, const game::NpcRef>()) {
         if (reg.get<const Transform>(e).layer != layer) continue;
@@ -2244,32 +1535,12 @@ Entity possess_nearest_survivor(Registry& reg, game::NpcPool& pool, LayerId laye
 
     game::take_camera(reg, pool, chosen, chosenId);
     clear_inherited_mind(reg, chosen); // тот же закон, что и на пути смерти
-    // Kill tally + cumulative shots/hits follow the mind; the sheet stays with
-    // its body (шаг 4 анкеты). Chambered mag stays on oldPlayer. [combat.h]
     if (oldPlayer != entt::null)
         game::transfer_player_progression(reg, oldPlayer, chosen);
     std::fprintf(stderr, "[gameplay] Voluntarily possessed resident #%u\n", chosenId);
     return chosen;
 }
 
-// ГДЕ ЛЕЖИТ SPIR-V В МОМЕНТ ЗАПУСКА — вопрос, отдельный от того, где он лежал
-// в момент СБОРКИ. GIGA_SHADER_DIR — абсолютный путь сборочного каталога,
-// вшитый компилятором (CMakeLists.txt, target_compile_definitions). На машине
-// разработчика он существует и всё работает; в распакованном на чужой машине
-// архиве такого пути НЕТ ни у одного файла, и игра не находит ни одного
-// шейдера — то есть собранный билд нельзя отдать никому, включая Стим
-// ([steam-readiness.md]). Одна строка дефайна делала сборку невыдаваемой.
-//
-// Порядок тот же, что у resolve_texture_dir() в render/material_textures.cpp,
-// и по тем же причинам: env перебивает всё, затем каталог РЯДОМ С EXE (это и
-// есть раскладка архива), затем CWD, и только потом вшитый путь сборки.
-// Каталог рядом с exe стоит выше вшитого намеренно и ничего не меняет для
-// разработчика: у build/gigahrush2 каталог exe И ЕСТЬ build/, так что обе
-// ветки дают один и тот же build/shaders.
-//
-// Проверка — fopen конкретного .spv, а не is_directory: пустой каталог
-// shaders/ рядом с exe (ровно то, что оставит неполная распаковка) прошёл бы
-// проверку на каталог и увёл бы поиск от рабочего пути сборки.
 static bool shader_dir_has_spv(const std::string& dir) {
     const std::string probe = dir + "/prop.frag.spv";
     std::FILE* f = giga::app::fopen_utf8(probe, "rb");
@@ -2282,48 +1553,19 @@ static std::string resolve_shader_dir() {
     if (const char* env = std::getenv("GIGA_SHADER_DIR")) {
         if (*env != '\0' && shader_dir_has_spv(env)) return env;
     }
-    // SDL3: возвращаемую строку НЕ освобождать (владелец — SDL), в отличие от
-    // SDL2. nullptr возможен, если платформа не умеет сказать, где лежит exe.
     if (const char* base = SDL_GetBasePath()) {
         const std::string beside = std::string(base) + "shaders";
         if (shader_dir_has_spv(beside)) return beside;
     }
     if (shader_dir_has_spv("shaders")) return "shaders";
-    // Вшитый путь сборки — последним, и возвращается ДАЖЕ когда проверка не
-    // прошла: тогда пассы ругаются на отсутствующий файл привычным текстом со
-    // знакомым путём, а не на пустую строку.
     return GIGA_SHADER_DIR;
 }
 
 } // namespace
 
 int main(int argc, char** argv) {
-    // ОТМЕТКА СБОРКИ — первой строкой всякого запуска. Вопрос «тот ли билд
-    // я запустил» стоил владельцу целого круга тестирования 2026-08-28:
-    // рядом с рабочим деревом лежит старый бинарь (gigahrush2_backup), и
-    // отличить их в игре было нечем. Теперь любой лог сам себя датирует.
     std::fprintf(stderr, "[build] gigahrush2 собран %s %s\n", __DATE__,
                  __TIME__);
-    // ГЛАВНЫЙ ПОТОК ЗАЯВЛЯЕТ, ЧТО ОН ИНТЕРАКТИВНЫЙ. На процессорах с ядрами
-    // двух сортов (Apple Silicon: быстрые и энергоэффективные) планировщик сам
-    // решает, где и на какой частоте жить потоку, и поток, который МАЛО
-    // ЗАГРУЖЕН, уезжает на медленные ядра — где каждая его миллисекунда
-    // стоит три.
-    //
-    // ЗАМЕР 2026-11-12, геометрия хрущей, M2 Pro (8 + 4), --shot, звук=0.
-    // Проход прогулки подешевел на полмиллисекунды (перестал водить пропы),
-    // загрузка главного потока упала — и ВСЕ слоты тика утроились разом:
-    // физика 0.31 → 1.0 мс, восприятие 0.09 → 0.30, кадр 9.7 → 11.0 мс. Тот
-    // же профиль до сотых даёт принудительный запуск на медленных ядрах
-    // (`taskpolicy -c utility`: физика 1.05, восприятие 0.41). То есть
-    // ЛЕЧЕНИЕ замедлило кадр, и ни одна строка профиля не называла причину.
-    //
-    // С этой заявкой: кадр 10.31 мс (среднее пяти прогонов: 10.76, 10.27,
-    // 10.16, 10.09, 10.26) против 10.99 без неё (11.00, 10.90, 11.06), слот
-    // физики 0.75 против 0.98. Это ЧАСТЬ разницы, а не вся: к исходным 9.7
-    // кадр не вернулся — оставшееся делает частота ядра, которую система
-    // держит низкой под малой загрузкой, и заявкой она не управляется.
-    // Следствие для замеров — [performance.md], «слоты между прогонами».
 #ifdef __APPLE__
     const int qosRc =
         pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
@@ -2332,31 +1574,13 @@ int main(int argc, char** argv) {
                  "user-interactive (%s)\n",
                  qosRc == 0 ? "принят" : "ОТКАЗ");
 #endif
-    // --shot FILE [--frames N] [--ride N]: render, capture, exit.
-    //
-    // Visual work has to be looked at, and grabbing the window through the compositor
-    // proved unreliable — another window can come to the front between focusing the
-    // game and copying the pixels, and then the "proof" is a screenshot of a browser.
-    // This reads the presented swapchain image directly and quits, so the window is up
-    // for a couple of seconds instead of indefinitely. [screenshot.h]
     const char* shotPath = nullptr;
     int shotFrames = 600;    // ~10 s at 60 Hz: long enough for the first nav bake
     int shotRide = 0;        // floors to descend before capturing
-    // --floor N: ride straight to a labelled floor (up OR down — --ride only
-    // descends, which made the padic floor at +4 unreachable in a --shot
-    // proof). Uses the console teleport seam, so it exercises the real ride.
     int shotFloor = 0;
     bool shotFloorWanted = false;
     int shotFramesSeen = 0;
     int shotRideDone = 0;
-    // --lift N: поездка туда-обратно ЧЕРЕЗ МАШИНУ (start_lift_ride: Prebuild-
-    // воркер + шаги свапа по кадру + створки по готовности) — диегетический
-    // путь кабины, в отличие от --floor/--ride, которые идут СИНХРОННЫМИ
-    // дев-швами. Нога 0 едет на N, нога 1 — обратно на этаж посадки; триггер
-    // на той же каденции 420 кадров, только из Idle и при готовом нав-бейке.
-    // До этого рычага у start_lift_ride было РОВНО три вызова — все три
-    // ImGui-кнопки кабины, то есть машину нельзя было дёрнуть без руки на
-    // мыши, и покадрово её не мерил никто (лифт-лимб 2).
     int shotLift = 0;
     bool shotLiftWanted = false;
     int shotLiftLeg = 0; // 0: туда, 1: домой, 2: готово
@@ -2370,53 +1594,21 @@ int main(int argc, char** argv) {
     std::string shotAction;
     bool shotActionConsumed = false; // one-shot save/load; attack stays held
     bool shotLetopisPrinted = false; // --action letopis: ответ печатается раз
-    // Дебаг-портянка по умолчанию СКРЫТА (плейтест владельца 2026-08-17):
-    // игрок стартует с чистым худом ([hud_ui.h]); F1 / `hud` открывает её.
     bool showHud = false;
     // --no-crt: сырой кадр без пост-обработки (диагностика, пиксель-точные
     // сравнения скриншотов). Сама трубка — vk_renderer.h.
     bool noCrt = false;
-    // --vr: 3D-РЕЖИМ Side-by-Side. Это НЕ VR: трекинга головы нет, OpenXR нет,
-    // дисторсии линз нет, оба глаза делят одну матрицу проекции. Две картинки
-    // рядом для 3D-монитора или SBS-просмотрщика
-    // ([markoaudit/plans/marko-vr-pick.md] §3б).
     bool vrMode = false;
     float vrIpd = kDefaultIpd; // база стерео, метры ([sim/camera.h] — вывод там)
     // CLI сильнее сохранённого предпочтения: флаг просят на ОДИН запуск —
     // тот же закон, что у --no-crt.
     bool cliVrSet = false;
     bool cliIpdSet = false;
-    // --mirror-verify: after every wholesale upload and every ~300 frames, read
-    // the GPU voxel mirror back and memcmp it against the CPU grid. Diagnostic
-    // (queue-idles); the proof harness for the raymarch migration's stage 1.
     bool mirrorVerify = false;
-    // --prof [ФАЙЛ]: снять профиль в текстовый файл. Включает per-system
-    // разбор кадра ([prof] выше) и уводит ВЕСЬ stderr в файл — там уже
-    // лежат и [report] о машине, и gpu-ms по пассам, и [hitch], и
-    // предупреждения зеркала. Под виндой это единственный способ вообще
-    // что-то получить: у запущенного двойным кликом exe консоли нет и
-    // stderr уходит в никуда.
     bool profWanted = false;
     const char* profPath = nullptr;
     const char* saveDirCli = nullptr;
-    // --window-front: вернуть окну прибора обычные манеры — фокус, захват
-    // курсора, место посреди экрана. По умолчанию `--shot` ставит окно В
-    // СТОРОНУ (ниже, у SDL_CreateWindow): прибор гоняется десятками прогонов на
-    // машине, за которой в это время РАБОТАЮТ, и окно, забирающее фокус,
-    // клавиатуру и курсор, делает замер физически несовместимым с работой
-    // владельца. Флаг существует затем, что «в стороне» — это ИЗМЕНЕНИЕ УСЛОВИЙ
-    // ЗАМЕРА, и сверять «в стороне» со «спереди» надо уметь одной командной
-    // строкой, а не пересборкой (§85.1: прибор уже один раз врал СЦЕНОЙ).
     bool windowFront = false;
-    // --sound / --no-sound: звуковое устройство. По умолчанию `--shot` его НЕ
-    // ОТКРЫВАЕТ — тот же довод, что у окна в стороне: смоки и приборы гоняются
-    // десятками прогонов на машине, за которой работают, и каждый орал сиреной
-    // и эмбиентом в колонки (жалоба владельца 2026-11-12). Тишина идёт ровно тем
-    // путём, что и отказ устройства ([audio_system.h] is_device_open() == false
-    // — микшер не синтезирует, поток не качается), второго пути нет. Флаги —
-    // разовый CLI-override в обе стороны: `--sound` для прибора про звук,
-    // `--no-sound` для ручного запуска без `--shot`. Настройки игрока — отдельно
-    // (громкости в gigahrush2.ui), здесь только «открывать ли устройство».
     bool cliSoundSet = false;
     bool cliSound = false;
     std::uint32_t mirrorFrame = 0;
@@ -2448,9 +1640,6 @@ int main(int argc, char** argv) {
         else if (a == "--mirror-verify") mirrorVerify = true;
         else if (a == "--prof") {
             profWanted = true;
-            // Путь НЕОБЯЗАТЕЛЕН, и следующий аргумент берётся только
-            // если он не похож на флаг: иначе `--prof --no-crt` съел бы
-            // соседний флаг и писал профиль в файл с именем "--no-crt".
             if (i + 1 < argc && argv[i + 1][0] != '-') profPath = argv[++i];
         }
         else if (a == "--pos" && i + 3 < argc) {
@@ -2467,9 +1656,6 @@ int main(int argc, char** argv) {
             saveDirCli = argv[++i];
         }
     }
-    // Если передан --floor N, он перекрывает стартовый этаж шва (хрущи):
-    // приложение не видит манифестов модулей — номер отдаёт каталог. Номер без
-    // заявки модуля — этажа нет: говорим вслух и стартуем со шва.
     if (shotFloorWanted && !floor_catalog().claimed(shotFloor)) {
         std::fprintf(stderr,
                      "[floors] --floor %d: этаж не заявлен ни одним модулем; "
@@ -2481,12 +1667,6 @@ int main(int argc, char** argv) {
         shotFloorWanted ? shotFloor : game::start_floor_number();
     shotFloorWanted = false;
 
-    // ДО СТИМА — ПАПКА ЗАПУСКА (решение владельца 2026-11-28): сейвы, бинды и
-    // кэш света живут в cwd (`gigahrush2_save/`), как до волны, — на это
-    // завязаны все инструкции стендов и `rm -rf gigahrush2_save` перед замером.
-    // `--save-dir`/`GIGA_PREF_DIR`/`GIGA_SAVE_DIR` по-прежнему перекрывают.
-    // Переход на системный каталог = передать сюда
-    // `SDL_GetPrefPath("TenevikGames", "gigahrush2")` вместо nullptr.
     const giga::app::AppPaths paths =
         giga::app::init_app_paths(saveDirCli, nullptr);
 
@@ -2496,28 +1676,6 @@ int main(int argc, char** argv) {
     giga::app::crash_log_set_context(0, 0, g_saveSlot,
                                      shotPath ? "shot_init" : "startup");
 
-    // --prof: ВЕСЬ stderr уезжает в файл, и это сделано перенаправлением, а не
-    // вторым каналом вывода. Причина простая: диагностика этого движка — тысяча
-    // с лишним std::fprintf(stderr, ...) по всему дереву, и любой «аккуратный»
-    // логгер означал бы переписать их все, то есть получить профиль, в котором
-    // не хватает ровно той строки, которая нужна. Перенаправление берёт ВСЁ
-    // разом: [report] о машине, [prof] по системам, gpu-ms по пассам, [hitch],
-    // [carve], предупреждения зеркала.
-    //
-    // БЕЗ БУФЕРИЗАЦИИ (_IONBF), и это исправление, а не выбор из вкуса.
-    // Сначала здесь стояло _IOLBF («строчная»), и первый же прогон владельца
-    // под виндой дал ПУСТОЙ файл. Две причины сразу, обе — MSVC:
-    //   1. его CRT не поддерживает _IOLBF и молча считает её ПОЛНОЙ
-    //      буферизацией (документировано);
-    //   2. для буферизованных режимов size=0 недопустим, так что вызов ещё и
-    //      проваливался целиком, оставляя поток таким, каким его сделал
-    //      freopen, — то есть полностью буферизованным.
-    // Дальше достаточно было закрыть не то окно (у .bat их два — консоль и
-    // игра), чтобы процесс умер вместе с непролитым буфером. Профиль снимают
-    // именно тогда, когда игра тормозит, а такие сессии кончаются Диспетчером
-    // задач — прибор обязан переживать убийство процесса. _IONBF это даёт:
-    // каждая строка уходит в файл сразу. Цена — писать чаще, и она заплачена
-    // осознанно: инструмент, который теряет данные, не инструмент.
     if (profWanted) {
         const std::string defaultProf = paths.prof_log_file();
         const char* path = profPath ? profPath : defaultProf.c_str();
@@ -2536,21 +1694,11 @@ int main(int argc, char** argv) {
         } else {
             std::setvbuf(stderr, nullptr, _IONBF, 0);
             g_profOn = true;
-            // Отметка сборки печаталась ДО перенаправления и в файл не попала.
-            // Повторяется здесь, потому что первый вопрос к любому присланному
-            // профилю — «а тот ли это билд», и он должен решаться первой
-            // строкой файла, а не перепиской.
             std::fprintf(stderr, "[build] gigahrush2 собран %s %s\n", __DATE__,
                          __TIME__);
         }
     }
 
-    // SAY WHICH BINARY THIS IS, every launch. An unoptimized tree is ~10x
-    // slower on the sim (measured 2026-08-05: 62 ms/frame at -O0 against 5.9 ms
-    // at -O3, same scene) — and it looks exactly like a performance regression
-    // in whatever landed last, because nothing about the build says otherwise.
-    // Cheap line, one whole debugging session saved. Rebuild with
-    // `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`.
     std::fprintf(stderr, "[build] %s\n", kBuildKind);
     std::fprintf(stderr, "[paths] pref=%s (%s) save=%s writable=%s\n",
                  paths.prefDir.c_str(),
@@ -2560,30 +1708,14 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "[crash] handler installed -> %s\n",
                  giga::app::crash_log_path());
 
-    // SDL_INIT_GAMEPAD — без него подсистема не поднимается и ни одно
-    // устройство не видно: до 2026-09-12 в репозитории не было ни одного
-    // SDL_Gamepad вообще ([steam-readiness.md], трек D).
-    // SDL_INIT_AUDIO здесь НЕТ: подсистему поднимает сама AudioSystem::init()
-    // (SDL_InitSubSystem), и только когда звук включён — тихий прогон прибора
-    // не трогает аудиодрайвер вовсе (--sound/--no-sound ниже, у audioSys).
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return 1;
     }
 
-    // После SDL_Init: SDL_GetBasePath спрашивает платформу, где лежит exe.
-    // Печатается тем же тоном, что и отметка сборки выше, и ровно затем же —
-    // «те ли шейдеры я гоняю» ловится глазами в первых строках лога, а не
-    // восемью одинаковыми отказами пассов ниже.
     const std::string shaderDir = resolve_shader_dir();
     std::fprintf(stderr, "[build] шейдеры: %s\n", shaderDir.c_str());
 
-    // ОКНО ПРИБОРА НЕ ТРОГАЕТ РАБОЧИЙ СТОЛ. `--shot` уже заколотил ввод до
-    // камеры ([input.h] set_pinned), но это закон ВНУТРИ игры: операционная
-    // система про него не знает и честно отдаёт окну фокус, нажатия и курсор —
-    // то есть замер воровал клавиатуру и мышь у человека, который в это время
-    // работает за той же машиной. SDL_WINDOW_NOT_FOCUSABLE — тот же самый
-    // запрет, сказанный платформе.
     const bool windowAside = shotPath && !windowFront;
     SDL_WindowFlags winFlags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE;
     if (windowAside) winFlags |= SDL_WINDOW_NOT_FOCUSABLE;
@@ -2595,15 +1727,6 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // В СТОРОНУ, А НЕ СПРЯТАТЬ — и это НЕ вкусовщина. Спрятать
-    // (SDL_WINDOW_HIDDEN) нельзя по устройству снимка: он читается ИЗ
-    // SWAPCHAIN'а, headless-пути в рендерере нет вообще ([screenshot.h]), а
-    // невидимое окно macOS снимает с композитора — и тогда под вопросом и
-    // present, и частота GPU, то есть ровно измеряемая величина (§86: прибор,
-    // МЕНЯЮЩИЙ измеряемое, выглядит исправным). Поэтому окно остаётся живым и
-    // видимым, но уезжает краем за правый-нижний угол экрана: видимая полоска
-    // держит occlusion state = visible, а размер swapchain'а и число пикселей
-    // не меняются ни на один — считает GPU столько же, сколько считал.
     if (windowAside) {
         SDL_Rect bounds{};
         if (SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &bounds)) {
@@ -2641,9 +1764,6 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "[light-grid] pass init failed\n");
     }
 
-    // GPU mirror of the active floor's voxel truth ([render/voxel_mirror.h]).
-    // Инитится ДО cube/body-пассов: они несут его теневой сет (set 2,
-    // [ddalight.md]) в своих pipeline layout'ах.
     gpu::VoxelMirror voxelMirror;
     if (!voxelMirror.init(device)) {
         std::fprintf(stderr, "Voxel mirror init failed\n");
@@ -2668,10 +1788,6 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // The world renderer: a fullscreen two-level DDA over the mirror
-    // ([render/raymarch_pass.h]). MaterialTextures is the texture-array
-    // owner and the body/prop pipeline-layout donor until the mesher deletion
-    // lands; its record() is no longer called, so invalidate() is free.
     gpu::RaymarchPass raymarchPass;
     if (!raymarchPass.init(device, renderer.renderPass, shaderDir.c_str(),
                            voxelMirror, materialTex,
@@ -2687,13 +1803,6 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // ONE mesh-instance pass for props AND bodies ([render/prop_pass.h]
-    // MeshSet; «Одна система мешей», markoaudit/plans/bodies.md): the static
-    // set is the floor's prop skin, the dynamic set the population, collected
-    // every frame ([render/body_instances.h]). Shares MaterialTextures'
-    // pipeline layout and the world pass's render pass + depth, so meshes and
-    // voxels occlude cleanly. FATAL on failure, as the body pass was: without
-    // it the crowd is invisible, and that is not a game.
     gpu::PropPass propPass;
     if (!propPass.init(&device, materialTex.pipeline_layout(),
                        renderer.renderPass, shaderDir.c_str())) {
@@ -2726,17 +1835,6 @@ int main(int argc, char** argv) {
                      "verlet)\n");
     }
 
-    // GPU-газ 4 захардкоженных каналов УМЕР (инкремент 4, CANON S16.6:
-    // хардкод каналов газа запрещён — газ = строка таблицы): toxic_gas
-    // теперь МАТЕРИЯ мира-автомата (засев вырезан 2026-08-25), HUD
-    // читает агрегат клетки (S16.4). Химия горения потеряна осознанно
-    // (решение владельца 2026-08-23).
-
-    // МИР-АВТОМАТ (CANON S16): единственный двигатель материи — Margolus-
-    // правило прямо в каноническом pagePool зеркала ([render/gpu_medium_pass.h]).
-    // Такт — каждый 4-й сим-тик (решение владельца 2026-08-24): 125/4 =
-    // 31.25 Гц, падение 0.25 м x 31.25 = 7.8 м/с; пауза и детерминизм
-    // бесплатно — стоят сим-часы, стоит материя.
     gpu::GpuMediumPass mediumPass;
     if (!mediumPass.init(&device, shaderDir.c_str(), voxelMirror)) {
         std::fprintf(stderr,
@@ -2744,15 +1842,7 @@ int main(int argc, char** argv) {
     }
     std::uint64_t mediumSubstepsDone = 0;
 
-    // Частицы живут ТРЕТЬИМ БАНКОМ пула VerletPass (слияние 2026-09-01):
-    // отдельного пасса больше нет — кровь/пыль/искры/капли симулятся тем же
-    // verlet_sim.comp и коллизят о то же зеркало.
-    // Severed pipe stumps ([merge_ecs_prop_meshes]) — each drips on a slow
-    // clock while its floor stays loaded. Refilled at every prop merge.
     std::vector<vec3> dripEmitters;
-    // Antourage legs cut loose and still falling ([antourage.h] DetachedPiece).
-    // Transient render/sim state, never persisted: a reloaded floor re-bakes its
-    // dressing whole, so anything mid-air simply never happened.
     std::vector<game::DetachedPiece> antourageFalling;
 
 
@@ -2829,128 +1919,27 @@ int main(int argc, char** argv) {
     // --- World + ECS setup -------------------------------------------------
     // Build the world population-first, then embody the player from it ([npcs.md]).
     LevelStack stack;
-    // §22: lazy nav field rebake under frame budget after carves.
     Registry reg;
-    // Navigation for the ONE live floor. Re-baked on every floor entry; ~128 MiB
-    // for the flow fields, which is affordable precisely because streaming keeps
-    // a single floor resident (performance.md).
-    // Baked asynchronously; owns both the live graph the tick reads and the
-    // pending one a worker fills — plus the two live walkability bitsets and
-    // the background-rebake planner that keeps the bake current as the floor
-    // is carved (game/rebake.h).
-    //
-    // ОБЪЯВЛЕН ПОСЛЕ `streamer` — И ЭТО НЕ СТИЛЬ, А ВРЕМЯ ЖИЗНИ. Поездка на
-    // лифте отдаёт планировщику задание, взятое у стримера
-    // (`streamer.prebuild_begin` -> `nav.start_prebuild`), и замыкание задания
-    // держит `this` СТРИМЕРА и пишет в его поля ([floor_stream.cpp:406-412]).
-    // Воркер prebuild `cancel_` НЕ ОПРАШИВАЕТ ([rebake.cpp:239] — тело потока
-    // это `job(); exited_.store(true);`), поэтому единственный, кто его
-    // дожидается, — деструктор `~RebakeScheduler`, он джойнит. Пока `nav`
-    // стоял ВЫШЕ стримера, деструкторы шли в обратном порядке: стример умирал
-    // ПЕРВЫМ, а воркер продолжал писать в его труп — выход из игры в окне
-    // поездки давал use-after-free (найдено аудитом 2026-09-23). Перестановка
-    // ставит join раньше смерти стримера. `nav` не используется ни одной
-    // строкой между прежним и новым местом — проверено, и компилятор
-    // проверяет это же за нас на каждой сборке.
     game::NpcPool pool;
     pool.init();
-    // SLOT RECYCLING IS DELIBERATELY NOT ARMED HERE, and the line is left in place
-    // rather than omitted so the gate travels with it. Armed, a dead slot returns to an
-    // intrusive free list and a birth stops being a one-way draw on a finite reserve:
-    // measured in suite_npcpool.inl, 101,000 births cost 1,000 slots armed against
-    // 101,000 unarmed, and over 250 macro ticks against a 60-slot reserve the population
-    // holds at 3002 with 0 births refused instead of decaying to 2336 with 1197 refused.
-    //
-    // ARMED. A recycled id is a REUSED id, so every place that holds a bare NpcId ACROSS
-    // TIME had to become generation-checked first. All of them now are, and the count is
-    // written out because "fix one and declare victory" is how this would have shipped
-    // broken — I made that mistake twice and was corrected twice:
-    //   DONE  MacroSim::Journey::id  — stamps the departing generation, compares on landing.
-    //   GONE  Contract::giver / QuestProgress::giver — оба держали NpcHandle и
-    //                                  опрашивали handle_valid(); системы снесены
-    //                                  2026-11-08. ЗАМЕР, за который они здесь
-    //                                  стояли, остаётся в силе и адресуется всякому
-    //                                  новому держателю NpcId во времени: с голым
-    //                                  id работа платила 700 руб новорождённому,
-    //                                  который её не предлагал, и читалась Complete;
-    //                                  с хэндлом платит 0 и Fails.
-    //   DONE  Relationship::target   — the generation went into the dead `pad` field, so
-    //                                  rel_ (128 B/row, 128.0 MiB at capacity) gained
-    //                                  nothing. social_edge_target() returns kInvalidNpc for
-    //                                  a stale edge, so the line callers already wrote for
-    //                                  empty slots makes staleness safe by construction.
-    //   DONE  FloorModule::candidate — an NpcHandle in the same 32 bits (a 20-bit id leaves
-    //                                  room for the 12-bit generation). A stale designate
-    //                                  RE-DESIGNATES from the floor's live roster instead of
-    //                                  handing the camera to whoever inherited the slot.
-    //   DONE  NpcRef::id — шестое хранилище закрыто ПОКОЛЕНИЕМ (E-2
-    //                      skeleton-anchor, 2026-08-29): NpcRef несёт gen слота
-    //                      на момент воплощения, npc_ref_current — единственная
-    //                      проверка, fold_back со стейл-ссылкой не пишет строку
-    //                      наследника. Прежний аргумент «по графу вызовов»
-    //                      (совместная смерть записи и тела в combat.cpp) был
-    //                      хрупким по собственному признанию — третий вызывающий
-    //                      pool.kill() больше ничего не инвалидирует.
     pool.set_recycling(true);
-    //
-    // The demo seeds ~1,930 records into 2^20, so the reserve is not the binding
-    // constraint at this size — this matters at design scale, not in the test bed.
-    // The macro society: the whole cold population — aging, old-age mortality,
-    // births, bounded migration — advancing on its own coarse clock, decoupled from
-    // the 125 Hz sim and from the render loop. This is the piece that makes the
-    // world live whether or not anyone is looking at it. [macrosim.md]
-    //
-    // Declared beside the pool because both live the whole session. `init()` must
-    // precede `set_floors_from`. The birth target latches on the FIRST `step()` and
-    // deliberately not here: main seeds the world between this line and the first
-    // macro tick, so latching now would read a living count of 0 and no birth would
-    // ever happen.
     game::MacroSim macroSim;
     game::MacroParams macroParams;  // targetPopulation 0 -> hold the seeded size
     game::MacroStats macroStats{};  // last macro tick's tallies, for the HUD
     macroSim.init();
-    // Who hates whom — and it MOVES. `relations_drain_deaths` bends this matrix by
-    // who killed whom, so ten dead citizens push the Citizens row across the
-    // hostility boundary and `faction_feud_step` turns the building's crowd on you.
-    // Until this line `kBaseFactionMatrix` had no caller anywhere in src/, which
-    // made six faction functions dead code. [faction_relations.h]
     game::FactionRelations factionRel = game::kBaseFactionMatrix;
     game::RelationTick relTick{};   // last drain's tallies, for the HUD
     std::uint32_t feudHits = 0;     // running total of NPC-vs-NPC hits that landed
-    // Transient event ring ([events.md]). Combat publishes deaths into it; it is
-    // cleared once per frame, so a listener must consume within the frame or use
-    // the opt-in log.
     game::EventBus bus;
     bus.init();
-    // ЛЕТОПИСЬ (S21, [game/chronicle.h]) — вторая половина того же разделения
-    // труда: шина отвечает «это случилось СЕЙЧАС» и стирается каждый кадр,
-    // летопись отвечает «это случилось» и помнит окнами лестницы S15. Стоит
-    // рядом с шиной намеренно: читать их будут вместе, а дыра была ровно между
-    // ними — деяние, цена и свидетель были, памяти не было.
     game::Chronicle chron;
     chron.init();
-    // Recent noises, fading ([noise.h]). A sibling of the bus, not a part of it: the
-    // bus is "this happened" and is wiped every tick, this is "this happened HERE and
-    // is still fading". No init() — it is a 2 KB POD with no allocation anywhere.
     game::NoiseField noiseField;
-    // Акустика на скелете (G, S20.1): шары путевых дистанций живых шумов —
-    // ~7.5 МБ, на куче. Бейкается одним шагом перед потребителями слуха.
     game::FloorRegistry registry;
 
-    // Streaming keeps only the ACTIVE floor's World + crowd live; every other
-    // floor folds into the cold pool (floor_stream.h, master_prompt #9). This is
-    // what makes a deep 2^20-person building affordable: the sim tick is O(live
-    // entities), so exactly one floor's worth is ever simulated.
     game::FloorStreamer streamer;
 
-    // Навигация ОДНОГО живого этажа — ровно здесь, СРАЗУ ПОСЛЕ стримера, по
-    // причине из длинного комментария у `pool`: деструктор джойнит воркер,
-    // который пишет в поля стримера, значит он обязан умереть первым.
     game::RebakeScheduler nav;
-    // Ход H: кэш Fresh-бейка видимости. Байты — здесь ([save.h]: every fopen
-    // is HERE), ключ и кодек — в game. Чтение — в кадре входа (единицы МиБ);
-    // запись — кодек на главном (десятки мс, один раз на новый ключ), диск и
-    // вытеснение — фоном, один полёт за раз.
     nav.set_light_cache(
         [](std::uint64_t key, game::LightVisBake& out) -> bool {
             char path[1024];
@@ -2966,7 +1955,7 @@ int main(int argc, char** argv) {
             char path[1024];
             light_vis_cache_path(key, path, sizeof path);
             std::string p(path);
-            flush_light_vis_store(); // прежний полёт — этажи назад, хвост мал
+            flush_light_vis_store();
             g_lightVisStorePending = std::async(
                 std::launch::async, [bytes, p]() {
                     if (!write_bytes_file(*bytes, p.c_str()))
@@ -2986,16 +1975,8 @@ int main(int argc, char** argv) {
     // они записаны (он может быть ещё не активен — машинный путь лифта).
     std::vector<std::uint32_t> doorDirtyBuilt;
     LayerId doorDirtyBuiltLayer = kInvalidLayer;
-    // Комнаты этажа: объявляет модуль (S12.1), перештамповка на каждом входе
-    // (rooms_declare). Живут в reg.ctx() (прецедент AnchorBins), чтобы живые
-    // хуки supply на швах предметов/пропов не тащили их через сигнатуры.
     game::FloorRooms& floorRooms = reg.ctx().emplace<game::FloorRooms>();
     game::Focus g_focus;            // цель под прицелом этого кадра ([focus.h])
-    // ОДНО ПРАВИЛО ЦЕЛИ СТАНЦИИ (чистка 2026-11-07): станция крафта — У
-    // ПРОПА ПОД ПРИЦЕЛОМ, ровно того, по которому E открывает крафт-окно;
-    // без навеса под прицелом — голые руки. Тройная копия «пад = верстак,
-    // терминал рядом = NetTerminal» умерла вместе с рассинхроном «окно
-    // открывает прицел, станцию ищет дистанция»: источник один — g_focus.
     auto craft_station_under_aim = [&]() -> game::CraftStation {
         if (g_focus.what == game::Focus::What::Entity) {
             if (const auto* ia = reg.try_get<game::Interactable>(g_focus.entity)) {
@@ -3005,16 +1986,9 @@ int main(int argc, char** argv) {
         }
         return game::CraftStation::Any;
     };
-        // 5c: обвес лифтовых порталов — game::floor_dress_lift_portals
-    // ([game/door.h]): кнопка снаружи (DoorRef на створку хаба — активация
-    // ссылкой S18), панель в кабине, дефолт «закрыто». Перенесён в
-    // game-слой, чтобы быть headless-тестируемым (suite_doors).
     auto dress_lift_portals = [&](LayerId nl) {
         const game::FloorSpec* sp = spec_for_floor(currentFloor);
         if (sp == nullptr) return;
-        // Слой одевания НАЗВАН, а не подразумеван: на машинном пути лифта
-        // `nl` в этот кадр ещё не активен, и общий `doorDirty` отдал бы эти
-        // клетки этажу отправления.
         doorDirtyBuiltLayer = nl;
         game::floor_dress_lift_portals(reg, stack.layer(nl), doors, currentFloor,
                                  *sp,
@@ -3028,8 +2002,6 @@ int main(int argc, char** argv) {
     char elevDiagLine[160] = {};
     std::uint64_t elevDiagAt = 0;
     game::PowerGridState powerGrid{};
-    // Ключ модуля этажа (S20.6 закон 4) — kind И сид И версия генерации; им
-    // подписывается каждый floor-файл и им же он спрашивается на restore.
     auto module_key_for = [&](int floorNo) {
         const game::FloorKind k = kind_for_floor(floorNo);
         return game::FloorModuleKey{
@@ -3037,16 +2009,6 @@ int main(int argc, char** argv) {
             streamer.floor_seed_of(registry, floorNo),
             game::module_gen_version(k)};
     };
-    // СУЩНОСТНАЯ ПОЛОВИНА прибытия — РАЗВИЛКА (S20.6 закон 2: restore НЕ
-    // сеет). Обе ветки: клир слота + обесточка с нуля (ключи PowerGridState
-    // бесэтажны — саботаж щитка на этаже 0 гасил те же клетки на всех этажах;
-    // чистка каждым прибытием убивает межэтажный дефект по построению).
-    // generate: сидеры ящиков и пропов — ПОСЛЕ клира (прежний порядок сеял
-    // ящики до clear_layer_props, и клир убивал их той же активацией — этаж
-    // прибытия жил без единого ящика с посадки «ящик-проп» 2026-08-21).
-    // restore: сущности из снимка + якорная проба (закон 3), сидеры молчат.
-    // Возвращает «этаж восстановлен» — обвес лифта (dress) сеют только на
-    // generate, состояние створок на restore несёт сама материя снимка.
     auto floor_entity_half = [&](LayerId nl, int floorNo,
                                  std::uint64_t tick) -> bool {
         game::FloorEntityState ents;
@@ -3066,9 +2028,6 @@ int main(int argc, char** argv) {
                                        ents.debris.size());
             game::restore_power_keys(powerGrid, ents.powerKeys.data(),
                                      ents.powerKeys.size());
-            // Дельты комнат (S18, floor v8): rooms_declare этого прибытия уже
-            // отработал (комнаты РАНЬШЕ сидеров) — накопленное ложится
-            // поверх свежей декларации по индексу объявления.
             game::restore_room_deltas(floorRooms, ents.roomDeltas);
             std::fprintf(stderr,
                          "[persist] floor %d entities RESTORED: %zu props, "
@@ -3079,9 +2038,6 @@ int main(int argc, char** argv) {
                          ents.powerKeys.size(), ents.roomDeltas.size());
         } else {
             refresh_floor_containers(reg, stack.layer(nl), floorNo, nl);
-            // `floorRooms` — объявление ЭТОГО прибытия: каждый путь входа
-            // зовёт rooms_declare для floorNo прямо перед этой развилкой
-            // («комнаты раньше сидеров»), и расстановщик модуля видит их.
             seed_floor_props(reg, stack.layer(nl), floorNo, nl,
                              streamer.floor_seed_of(registry, floorNo),
                              floorRooms, tick);
@@ -3099,21 +2055,10 @@ int main(int argc, char** argv) {
     // Флаг «текущее прибытие — restore»: пишет floor_entity_half на каждом
     // прибытии, читает шаг дверей (dress только на generate).
     bool arrivedRestored = false;
-    // Doors derive from THE FLOOR'S OWN SEED — streamer.floor_seed_of(), the same
-    // value its geometry was generated from. There used to be a separate
-    // kDoorSeed constant here, and it was a bug factory, not a knob: door_build
-    // asks the grid whether each doorway is still an architectural opening, and
-    // with the doorway list derived from a DIFFERENT seed than the walls, the
-    // padic floor kept only the ~5% of doors that matched by coincidence
-    // (measured: 1302 of ~26k). One floor, one seed, every consumer.
 
     Entity player = entt::null;
 
     auto register_and_seed_modules = [&]() {
-        // Register every floor MODULE (number -> module + build recipe), then
-        // load ONLY startFloor. The rest stay cold until the elevator enters them,
-        // and leaving a floor folds its crowd back — re-entry re-embodies the same
-        // records, so the population never grows per visit.
         streamer.init(stack, /*keepRadius=*/0);
         // The registered building = the catalog's claims: every module folder's
         // own number (padic 4, blame 5, khrushi 6) and nothing else.
@@ -3139,9 +2084,6 @@ int main(int argc, char** argv) {
         const std::uint32_t seeded = streamer.seed_all_modules(pool);
         std::fprintf(stderr, "[pop] seeded %u cold records across %u registered floors\n",
                      seeded, macroSim.floor_count());
-        // ЗАКОН СНАРЯЖЕНИЯ — число в каждом прогоне (план шутера 5в): сколько
-        // живых записей несут ствол (и сколько из них с патронами к нему), по
-        // фракциям. Один проход по пулу при старте мира.
         {
             std::uint32_t armed[game::kFactionCount] = {};
             std::uint32_t loaded[game::kFactionCount] = {};
@@ -3194,14 +2136,11 @@ int main(int argc, char** argv) {
                 cam.pitch = customPitch;
             }
             LayerId l0 = reg.get<Transform>(player).layer;
-            // Комнаты РАНЬШЕ сидеров: спавн паков селится в объявленных
-            // комнатах (mob_spawn читает их из reg.ctx), двери — по тегу.
             game::rooms_declare(floorRooms, currentFloor,
                                 *spec_for_floor(currentFloor),
                                 streamer.floor_seed_of(registry, currentFloor));
             game::rooms_bake_anchors(floorRooms, stack.layer(l0));
             refresh_floor_mobs(reg, stack.layer(l0), currentFloor, l0, /*tick*/ 0);
-            // Развилка сущностей (S20.6): сидеры ИЛИ записи снимка.
             arrivedRestored = floor_entity_half(l0, currentFloor, /*tick*/ 0);
             game::rooms_supply_rebuild(floorRooms, reg, l0);
             report_floor_places(reg, floorRooms, l0, currentFloor);
@@ -3242,9 +2181,6 @@ int main(int argc, char** argv) {
     }
 
     draw_loading_frame("СИНХРОНИЗАЦИЯ ВОКСЕЛЬНОЙ МАТРИЦЫ...", 0.85f);
-    // The mirror's first full snapshot: whichever mode built the initial world,
-    // its geometry (doors included) is final by here. Arrival sites re-upload;
-    // carve and doors stream dirty cells from their existing seams.
     {
         World& w0 = stack.layer(reg.get<Transform>(player).layer);
         voxelMirror.upload_all(w0);
@@ -3252,9 +2188,6 @@ int main(int argc, char** argv) {
     }
 
     InputState input;
-    // Start with mouse-look on so the camera rotates immediately. Tab toggles
-    // it (freeing the cursor for the HUD); holding the right mouse button also
-    // engages look while held.
     input.set_mouselook(true);
     // --shot — прибор: физический ввод заколочен целиком ([input.h] set_pinned).
     if (shotPath) {
@@ -3269,40 +2202,17 @@ int main(int argc, char** argv) {
                                  : "СПЕРЕДИ (--window-front): фокус и курсор "
                                    "забраны у рабочего стола");
     }
-    // Курсор НЕ ЗАБИРАЕМ в режиме прибора: relative mouse mode увозит курсор с
-    // рабочего стола и держит его у себя, а до камеры прибор всё равно ввод не
-    // пускает — значит захват не делает ничего, кроме вреда оператору.
     SDL_SetWindowRelativeMouseMode(window, !windowAside);
 
-    // ОТЧЁТ О МАШИНЕ — здесь, а не сразу после device.init(): выше поднялись
-    // все пассы, зеркало и текстуры, то есть сумма аллокаций наконец полная.
-    // Ниже по коду её меняет только карв.
     gpu::write_device_report(device, "после подъёма пассов");
 
     bool running = true;
     float simAccum = 0.0f;
-    // Тиков, отброшенных срывом guard'а фиксированной петли (вывод — у самого
-    // сброса, ниже по кадру). Счётчик, а не молчание: по закону S11 упёршийся
-    // кап печатается вслух, а этот ещё и объясняет наблюдаемый рывок мира
-    // после входа на этаж. Если он растёт НЕ на входах — значит кадр перестал
-    // укладываться в бюджет там, где должен, и это уже дефект перфа.
     unsigned long long stuckDroppedTicks = 0;
-    // Monotonic sim-time (seconds), advanced one kSimDt per fixed step. The AI
-    // re-plan stagger ([ai.md] #12c) schedules each agent's next decision
-    // against an absolute deadline on this clock; frozen with the sim while
-    // paused. ЖИВАЯ: ai_step давно распаркован и читает её шестым аргументом
-    // — прежняя пометка «[[maybe_unused]]… PARKED» пережила эпоху и звала
-    // аудитора удалить живой узел (К1-15, аудит 2026-08-25).
     double simNow = 0.0;
     std::uint64_t prevTicks = SDL_GetPerformanceCounter();
     const double freq = static_cast<double>(SDL_GetPerformanceFrequency());
 
-    // CPU time spent inside each pass's record(), reported in the HUD. The HUD is
-    // built before the passes run, so these carry last frame's figures — which is
-    // what you want anyway when reading a steady-state number. This exists so
-    // "the renderer is slow" is a measurement and not a guess: it separates the
-    // CPU instance-build cost from GPU fill/present cost, which need opposite
-    // fixes.
     float cubeMs = 0.0f;
     float bodyMs = 0.0f;
 
@@ -3310,9 +2220,6 @@ int main(int argc, char** argv) {
     // steering across kWanderPeriod ticks with no per-agent scheduling state.
     std::uint64_t simTick = 0;
     std::uint32_t meleeHits = 0;   // cumulative, for the HUD
-    // Mobs steered by SOUND on the last sim tick ([investigate.h]). Not cumulative: the
-    // point of the readout is "is anything investigating right now", and a running
-    // total would answer a different question badly.
     std::uint32_t heardMobs = 0;
     game::PerceiveTick perceiveTick{};
     struct PerceiveSum {
@@ -3328,49 +2235,20 @@ int main(int argc, char** argv) {
     game::SamosborState samosbor = game::samosbor_new_game(sbRng);
     std::uint32_t samosborCycles = 0;
     std::int16_t samosborDamage = 0;
-    // The last thing overheard, and when. Held rather than recomputed per frame
-    // because a rumour is something you were TOLD — it should stay on screen after you
-    // walk away, not vanish the moment the speaker is out of range.
-    // The job on offer from whoever is nearest, and the book of taken ones.
-    // The whole run in ONE struct, because that is exactly what gets written to disk.
-    // `contracts` and `ledger` below are REFERENCES into it, not copies: every one of
-    // the ~30 existing use sites keeps working untouched, and there is no "which copy is
-    // authoritative at save time" question — the answer that bug always gives is "the
-    // stale one". A load is then `runState = in;` and both references see it. [save.h]
     game::SaveState runState;
-    // Книга контрактов, процедурное предложение работы и авторский квест-оффер
-    // жили здесь и снесены 2026-11-08 вместе со своими системами. Слух остался:
-    // он кормится ТЕМ ЖЕ свипом близости и единственный в нём выжил.
     char rumourLine[160] = {};
     std::uint64_t rumourAt = 0;
-    // The murmur, next to the rumour and deliberately separate from it: a rumour is a
-    // FACT the player can go and check, speech is what the nearest body sounds like.
-    // Different clock, different colour, no shared state. rumour.h states its own rule in
-    // capitals — a rumour must be TRUE and CHECKABLE — which a bark is not, and that is
-    // why this is a sibling rather than an extension. [speech.h]
-    //
-    // A const char*, not a char buffer: kSpeechText holds static-duration literals, so
-    // there is nothing to copy and nothing to truncate.
     const char* speechLine = nullptr;
     game::SpeechSituation speechSit = game::SpeechSituation::Ambient;
     game::SpeechMemory speechMem;
     std::uint64_t speechAt = 0;
     game::NeedsTick needs{};   // last step's report, for the HUD
-    // Last encumbrance report. Read by THREE consumers a frame apart — the
-    // Controller's speed chain, the footstep noise radius and the HUD — which is
-    // why the sweep reports instead of writing: one producer, three readers, no
-    // second writer of anyone's movement.
     game::EncumbranceTick encumbrance{};
     // Прибор закона походки: визитов, оплаченных бегом, за окно строки `[темп]`.
     std::uint64_t runPaidVisits = 0;
     int needsHpLost = 0;       // running total, so the HUD is not one tick
     game::RunLedger& ledger = runState.ledger;
     game::record_floor(ledger, currentFloor);
-    // `BankAccount& bankAcct` снесён вместе с пад-банком (2026-11-08). Кошелёк
-    // (`ledger.banked`) и был тем, что владелец объявил ядром, и он здесь.
-    // F5 saves, F9 loads. Recorded as intent and acted on in the sim loop, the same
-    // shape sellWanted/buyWanted use: a load rewrites world state and belongs on the
-    // sim's clock, not the window's.
     bool saveWanted = false;
     bool loadWanted = false;
     bool newRunWanted = false;
@@ -3380,14 +2258,6 @@ int main(int argc, char** argv) {
     bool wireClockReset = false;
     bool clothClockReset = false;
     std::uint32_t playerDeaths = 0;
-    // THE MAIN MENU — a separate app SCREEN, not a pause overlay. The world
-    // behind it is built but frozen; the run starts (or a slot loads) only when
-    // a menu row says so, which is also what makes a full v6 world restore
-    // safe: it happens before the player has touched anything. --shot captures
-    // skip the menu and start Playing directly, so a stray save directory can
-    // never alter a deterministic capture.
-    // ЕДИНЫЙ источник истины экрана/окна/страницы меню ([ui_shell.h]).
-    // --shot прыгает сразу в Playing: харнесс снимает игру, не заставку.
     UiShell shell;
     shell.screen = shotPath ? AppScreen::Playing : AppScreen::Intro;
     IntroFx introFx;  // пиксельная сборка TENEVIK GAMES -> титул [intro_ui.h]
@@ -3412,16 +2282,8 @@ int main(int argc, char** argv) {
     char saveLine[96] = {};
     std::uint64_t saveLineAt = 0;
     std::int32_t containerTake = 0;   // roubles pulled out of crates
-    // `contractPaid`, `questPaid` и `QuestLog& quests` снесены 2026-11-08: платить
-    // стало нечему. Рубли из ящиков — живой счётчик, и он остался.
-    // (sold/spent/vendorKind died with the Vendor window: trade is a barter
-    // DEAL against the partner's own bag now — [conversation.md]. The faction
-    // matrix keeps its live consumer: barter_terms_for prices by the PARTNER's
-    // faction row, per body instead of per floor.)
     std::uint32_t deaths = 0;
     std::uint32_t kills = 0;       // carried across possession
-    // Листа здесь нет: он у тела, тело — со СВОЕЙ анкетой (шаг 4 анкеты,
-    // владелец отменил POSRPG «лист следует за разумом»). За разумом — счётчики.
     bool attackHeld = false;
     bool rmbHeld = false; // ПКМ-рука (two-hands.md)
     // Carve scratch + result, reused across ops so a carve allocates nothing
@@ -3431,9 +2293,6 @@ int main(int argc, char** argv) {
     // Macro cells the stain layer dirtied this tick ([world/stain.h]) — the
     // same debt CarveResult::dirtyCells carries, drained into the mirror below.
     std::vector<std::uint32_t> stainDirty;
-    // Клетки, куда тела записали МОЧУ (субвоксель материала, CANON S27.1):
-    // долг писателя `GeomWriter::Excretion` платится одной дверью
-    // `geometry_changed` раз в кадр, рядом с грязью.
     std::vector<std::uint32_t> excretedCells;
     // Combat → geometry seam ([combat.h]): bullets/melee propose, sim disposes
     // below on the sim clock, through the same path as the console carve row.
@@ -3443,21 +2302,8 @@ int main(int argc, char** argv) {
     game::ParticleBurstQueue particleBursts;
 
     bool healWanted = false;
-    // ДЕЯНИЯ ЧЕЛОВЕКА ОДНОЙ ДВЕРЬЮ УТОЛЕНИЯ (CANON S27.1, [game/serve.h]).
-    // НАМЕРЕНИЯ, а не вызовы: кнопка «Использовать» живёт в UI-фазе кадра, а
-    // окно деяния открывается на сим-клоке — тем же швом, что все разовые
-    // действия выживания. Мгновенных eat/drink (G/T, позже консоль) больше нет.
     bool reliefWanted = false;    // P — облегчение на месте, окном
     game::ItemId useItemWanted = game::kInvalidItem; // «Использовать» в инвентаре
-    // СЛОВО НА СТЕКЛЕ ПОСЛЕ ДЕЯНИЯ: отказ двери («НЕ ХОЧЕТСЯ», «ЗДЕСЬ НЕЧЕМ»)
-    // или обрыв («ПРЕРВАНО»). Состояние ИНТЕРФЕЙСА, а не мира: дверь отвечает
-    // значением, слово выбирает тот, кто знает, что жал человек. Живёт две
-    // секунды сим-времени. Тело, чьё окно было открыто, помнится сущностью: при
-    // вселении посреди деяния «прервано» новому телу не достаётся.
-    // Ёмкость — в БАЙТАХ UTF-8: кириллица по 2 байта, и русские строки волны
-    // 2026-11-28 («Подождите окончания поездки на лифте» — 69 Б) в прежние 48 Б
-    // не влезали — `-Wformat-truncation` резал их на экране. 128 Б = 63 знака
-    // кириллицы плюс нуль, с запасом над самой длинной строкой.
     char deedNote[128] = {};
     std::uint64_t deedNoteAt = 0;
     Entity deedBody = entt::null;
@@ -3480,38 +2326,13 @@ int main(int argc, char** argv) {
     };
     bool craftWanted = false;     // C, consumed by one sim step
     bool scrapWanted = false;     // X, consumed by one sim step
-    // Run state, not world state, so it lives beside the ledger. CraftingState is a
-    // 96-byte POD ([craft.h]) — nothing to own, nothing to free. craft_init zeroes the
-    // material bank, sets tier 0 and marks the nine default-known recipes.
-    //
-    // This is the first reader the nine authored craft_* columns in data/items.csv have
-    // ever had: 446 items carried them and item_table.h:17 said in as many words
-    // "crafting is not implemented".
-    // Конфиг utility-AI. `enabled` ЖИВЁТ true с включения толпы — прежняя
-    // проза «defaults FALSE… dormant» пережила эпоху и врала читателю
-    // (аудит 2026-08-25, К1-15): флаг не конфиг, а исторический рубильник.
     game::AiConfig aiCfg;
     aiCfg.enabled = true;   // utility AI live; brains attached in finish_floor_nav
     aiCfg.memory = true;    // second axis: needs a real AiMemory* at ai_step
-    // Demand column owned HERE ([ai.h] "No global state"). Id-indexed so an
-    // elevator fold keeps the row: the cold NpcId is the key, not the body.
-    // Passed to every ai_step; null would be bit-for-bit the pre-memory pass.
     game::AiMemory aiMem;
-    // The danger field's producer loop ([diffusion.h]): panicked bodies publish,
-    // the driver sweeps at its own cadence, ai_step's threat term finally reads
-    // a real number. Lives beside aiMem because both are per-run brain state
-    // that survives floor travel; the FIELD does not (on_floor_built re-parks it).
     DiffusionDriver diffusionDriver;
     game::AiTick aiTick{};
-    // Что сделал ход по делам ([game/place.h]) — живёт рядом с aiTick, потому
-    // что это вторая половина одного решения: ai_step отвечает «что я хочу»,
-    // place_errand_step — «куда за этим идти».
     game::PlaceTick placeTick{};
-    // Что сделало ДЕЯНИЕ НУЖДЫ (S24, [game/serve.h]) — своя структура, а не
-    // поле в `PlaceTick`: это другая система, и сливать её счётчики со
-    // ходьбой значило бы повторить `byIntent` — счётчик, который говорил про
-    // другое решение. Обнуляется перед каждым вызовом: он ТИКОВЫЙ, как и
-    // `placeTick`, и накопление сделало бы «деяний начато» монотонным.
     game::ServeTick serveTick{};
     // Накопители деяний на весь прогон — пара к `crowdDead` ниже: «замкнут ли
     // цикл» есть вопрос про ОТНОШЕНИЕ этих чисел, а не про любое из них.
@@ -3519,18 +2340,9 @@ int main(int argc, char** argv) {
     std::uint64_t serveBeganTotal = 0, serveAppliedTotal = 0;
     double serveReliefTotal = 0.0; // окно-поток: доли очка за тик
     std::uint64_t serveByVerbTotal[game::kVerbCount] = {};
-    // ПРИБОР НАРЯДА И ПРОГУЛКИ, заведён 2026-10-12 перед переводом обоих на нав
-    // по зонам. Без него «перевод помог» было бы впечатлением: у дела прибор
-    // появился только в §88/E, и именно он отличил «прибытий ноль» от «идут,
-    // но медленно» после ТРЁХ заходов вслепую. Повторять ту слепоту на
-    // оставшихся двух потребителях нечем оправдать.
     game::PatrolTick patrolTick{};
     game::WanderTick wanderTick{};
     game::GuideTick guideTick{};
-    // ПРИБОР ВЕДЕНИЯ (--action vedenie). Живёт вне кадра: вектор строк
-    // переиспользуется, иначе замер платил бы аллокацией за каждый тик.
-    // Счётчики накопительные — тиковые тут врут по той же причине, по которой
-    // врал тиковый `byVerb` цикла нужд: запись случается в один тик стаггера.
     game::SteerProbe steerProbe{};
     std::uint64_t steerProbeLastPrint = 0;
     // ПРИБОР ВОСПРИЯТИЯ (--action zrenie). Тут же и по той же причине: векторы
@@ -3538,26 +2350,14 @@ int main(int argc, char** argv) {
     game::SightProbe sightProbe{};
     std::uint64_t sightProbeLastPrint = 0;
     std::uint64_t lastAimemLogTick = ~0ull;
-    // Cumulative residents finished off by attrition since the run began. A running
-    // total rather than a per-step count, because the failure it watches for is
-    // slow: one death per second reads as noise per step and as a morgue per minute.
     std::uint32_t crowdDead = 0;
     game::CraftingState crafting{};
     game::craft_init(crafting);
     std::uint32_t crafted = 0, scrapped = 0, recipesLearned = 0;
-    // Content-layer statuses (zhelemish / web / spore / govnyak). Slowed is the
-    // velocity CAP in combat.h; this is the authored table that decides what
-    // lands and for how long. Main-owned: Inventory is POD and status must not
-    // reach into it — gate checks happen at apply sites below.
     game::StatusSet playerStatus{};
     std::uint64_t lastStatusLogTick = ~0ull;
     std::int32_t healed = 0;
 
-    // ── Debug console (~) ───────────────────────────────────────────────
-    // The registry + default commands are game code ([console.h]); the app owns
-    // only the overlay state and the two seams: the per-frame context refresh
-    // and the teleport REQUEST (client proposes, server disposes — the app
-    // performs the ride at the top of a frame, never mid-draw).
     game::Console console;
     if (!game::console_register_defaults(console))
         std::fprintf(stderr, "[console] duplicate default command REFUSED\n");
@@ -3574,13 +2374,7 @@ int main(int argc, char** argv) {
     game::ConsoleContext consoleCtx;
     bool showConsole = false;
     bool consoleFocus = false;
-    // Инвентарная сетка ([inventory.md]): UI-состояние здесь, игровые данные —
-    // только по указателям в момент отрисовки. Заявка применяется НИЖЕ по
-    // кадру, на существующих примитивах.
     InvUiState invUi;
-    // Цель обыска — ящик или труп, чьи слоты показаны второй сеткой
-    // ([inventory_ui.h] InvUiSide). entt::null = одиночный экран «свой».
-    // Протухает вместе с окном (см. инвалидацию перед отрисовкой).
     Entity lootEntity = entt::null;
     bool lootIsCorpse = false;
     // Бартер ([conversation.md]): экран обыска в deal-режиме против пул-строки
@@ -3601,16 +2395,9 @@ int main(int argc, char** argv) {
     int consoleHistPos = -1;
     int pendingTeleport = game::ConsoleContext::kNoRequest;
     int pendingLandHub = -1; // lattice hub for fast-travel land; -1 = keep x/y
-    // §24 fast-travel unlock set. Discovery: boarding a hub unlocks THIS floor.
-    // Start floor unlocked so the first hub ride has somewhere to go back to.
     game::FastTravelState fastTravel;
     fastTravel.unlock(startFloor);
 
-    // ── Key bindings ────────────────────────────────────────────────────
-    // Keys are DATA: a KeybindTable row maps a scancode to a console command
-    // ([keybind.h]), so the event loop below does one lookup per keydown and
-    // the old per-key `if` chain is gone. The table parses/serializes bytes;
-    // the fopen lives HERE, the same split save.h uses.
     game::KeybindTable binds;
     if (!game::keybind_register_defaults(binds))
         std::fprintf(stderr, "[keybind] duplicate default bind REFUSED\n");
@@ -3638,10 +2425,6 @@ int main(int argc, char** argv) {
     // for a key, -1 when idle. Page index lives in UiShell::menuPage.
     int rebindCapture = -1;
 
-    // ── UI-настройки приложения ([settings_ui.h]) ───────────────────────
-    // Один текстовый файл рядом с биндами, тот же паттерн save_binds: ключ
-    // значение на строку. Настройки человека, не персонажа — сейв рана их
-    // не трогает ([menu.md]).
     const std::string uiCfgPath = giga::app::app_paths().ui_config_file();
     bool fullscreenState = false;
     auto save_ui_cfg = [&, uiCfgPath]() {
@@ -3699,14 +2482,6 @@ int main(int argc, char** argv) {
                 }
             }
             std::fclose(f);
-            // ПОД ПРИБОРОМ ФОРМА ОКНА БЕРЁТСЯ У ХАРНЕССА, А НЕ У ОПЕРАТОРА.
-            // Один тык в «полный экран» в меню — и дальше КАЖДЫЙ `--shot`
-            // считает другое число пикселей (не 1280x720, а разрешение
-            // дисплея), молча и навсегда: файл настроек — человека, а не рана,
-            // и его не сносит ни один `rm -rf gigahrush2_save`. Это ровно
-            // §85.1 — правильное число НЕ ТОЙ сцены, только спрятанное ещё
-            // дальше: не в виде камеры, а в постороннем файле. Заодно это и
-            // есть то самое окно, растянутое поверх чужой работы.
             if (fullscreenState && shotPath) {
                 std::fprintf(stderr,
                              "[shot] fullscreen из gigahrush2.ui ОТКЛОНЁН — "
@@ -3717,9 +2492,6 @@ int main(int argc, char** argv) {
             }
         }
     }
-    // Страница настроек — ОДНА ([settings_ui.h]), из главного меню и из
-    // паузы; заявка применяется тут же, сохранение немедленное (паттерн
-    // ребинда: настройка, которую app потом уронит, не должна пропасть).
     auto draw_settings_page = [&]() {
         SettingsCtx sctx;
         sctx.binds = &binds;
@@ -3753,10 +2525,6 @@ int main(int argc, char** argv) {
                : "";
         return (name && *name) ? name : "?";
     };
-    // The commands a key/menu row dispatches read the SAME context the typed
-    // console does; player/floor move under it, so it is re-pointed each frame.
-    // Намерение «неуязвим» (консольный `god`). Живёт у приложения, а не на
-    // теле, потому что тело расходно — см. console.h::godWanted и bugs.md Б4.
     bool godWanted = false;
     auto refresh_console_ctx = [&]() {
         consoleCtx.ecs = &reg;
@@ -3767,14 +2535,10 @@ int main(int argc, char** argv) {
         consoleCtx.catalog = &floor_catalog();
         consoleCtx.player = player;
         consoleCtx.currentFloor = currentFloor;
-        consoleCtx.tick = simTick;           // S22: `spawn` рождает ОКНО темпа
-        consoleCtx.fastTravel = &fastTravel; // §24 hub unlock bitset
+        consoleCtx.tick = simTick;
+        consoleCtx.fastTravel = &fastTravel;
         consoleCtx.godWanted = &godWanted;   // Б4: неуязвимость переживает тело
     };
-    // Проекция намерения на ТЕКУЩЕЕ тело (баг Б4, bugs.md). Ставится каждый
-    // кадр, потому что тело меняется без предупреждения: лифт, смерть,
-    // вселение — каждый раз это новая сущность, а человек за клавиатурой тот
-    // же. Снятие делает консоль, поэтому здесь только взвод.
     auto project_god_onto_body = [&]() {
         if (godWanted && reg.valid(player) && !reg.all_of<game::GodMode>(player))
             reg.emplace<game::GodMode>(player);
@@ -3785,19 +2549,8 @@ int main(int argc, char** argv) {
         if (showConsole && msg[0]) consoleLog.push_back(msg);
     };
 
-    // Отложенный автосейв поездки (лифт-лимб): снимок runState снят В КАДРЕ
-    // ПРИБЫТИЯ, run.sav уезжает на диск позже — когда фоновый кодек+диск
-    // ПОКИНУТОГО этажа сел. Закон дюпа «floor-файл покинутого РАНЬШЕ
-    // run.sav» держится порядком, а не блокировкой кадра (замер прибора
-    // входа: flush-wait 1769/2017 мс из arrive 2179/2442 — это и была
-    // доминанта). Дизарм: leave (садится там же, флуш всё равно неизбежен),
-    // F9/rebuild (садящийся позже снимок клоббернул бы загруженное), F5
-    // (пишет более свежее).
     bool rideAutosaveArmed = false;
     game::SaveState rideAutosaveSnap;
-    // Сбор ранового состояния в runState — дешёвая половина сейва (1-3 мс):
-    // поля игрока, часы рана, блобы пула/макро. Общая для F5 и автосейва
-    // поездки; диска не трогает.
     auto fill_run_state = [&]() -> bool {
         const game::NpcRef* nr =
             reg.valid(player) ? reg.try_get<game::NpcRef>(player) : nullptr;
@@ -3820,14 +2573,7 @@ int main(int argc, char** argv) {
             wrap_macro(static_cast<int>(sp.y / kCellSize)));
         runState.player.cz = static_cast<std::uint8_t>(
             wrap_macro(static_cast<int>(sp.z / kCellSize)));
-        // Version 7: crafting bank. Лист носителя камеры отдельно не едет
-        // (v31): он, как у каждого тела, ложится в строку пула ниже
-        // (`sheets_to_rows` перед `save_rows`).
         runState.craft = crafting;
-        // Version 8 / SAVMAG: chambered mag + kill tally. Lazy-attach stays
-        // lazy — only mark hasRanged when the body actually carries the
-        // component (elevator rule). kills is the person-state local that
-        // death-possession already stamps onto a new body.
         if (const game::PlayerRanged* pr = reg.try_get<game::PlayerRanged>(player)) {
             runState.hasRanged = 1;
             runState.ranged = *pr;
@@ -3840,40 +2586,18 @@ int main(int argc, char** argv) {
             runState.acting = game::acting_snap(*act, simTick);
         else
             runState.acting = game::ActingSnap{};
-        // Version 9 / SAVSTAT: live status effects. Local person-state — not an
-        // ECS component — so capture is a direct assignment. F5 mid-haze must
-        // not wipe timers on F9. [status.h]
         runState.status = playerStatus;
-        // v10 / SAVCLOCK: the two run-scoped clocks. Both are plain locals in this
-        // function's scope, which is exactly why they were never saved — nothing in
-        // save.cpp could see them. The samosbor one is the central crisis machine,
-        // and saving inside an Active phase used to hand back an Idle automaton with
-        // `count` 0 on load; the fast-travel one is every hub the player has
-        // discovered ([problems.md] §43). [samosbor.h] [fast_travel.h]
         runState.samosbor = samosbor;
         runState.fastTravel = fastTravel;
-        // v20/F: сущности резидентного этажа едут в ЕГО файл (материя И
-        // сущности одним снимком под ключом модуля), не в run.sav.
-        // v6: the macro world travels whole — pool table, macro clock, faction
-        // matrix. The society you come back to is the one you left. [save.h]
-        // Живые листы ВСЕХ тел — в строки, прямо перед снимком пула (шаг 5
-        // анкеты): на диске строка несёт нажитое, F9 воплотит его `embody`.
         game::sheets_to_rows(reg, pool);
         pool.save_rows(runState.poolBlob);
         macroSim.save_state(runState.macroBlob);
         runState.factions = factionRel;
-        // v27: ПАМЯТЬ МИРА (S21). Едет в run.sav, а не в файл этажа, по тому
-        // же доводу, по которому там едет матрица фракций: факт несёт МЕТКУ
-        // этажа и переживает уход с него — память межэтажная по построению,
-        // и у неё, как у общества, ровно один дом.
         chron.save_facts(runState.facts);
         return true;
     };
-    // THE save, one law: run.sav (the run) + the resident floor's own file
-    // (its geometry). F5 calls it — a deliberate act, so it blocks honestly.
-    // Поездки больше НЕ зовут его (см. schedule_ride_autosave ниже). [save.h]
     auto save_run_now = [&]() -> bool {
-        rideAutosaveArmed = false; // F5 пишет более свежее — снимок умер
+        rideAutosaveArmed = false;
         const auto tFill0 = std::chrono::steady_clock::now();
         if (!fill_run_state()) return false;
         const LayerId pl = reg.get<Transform>(player).layer;
@@ -3898,46 +2622,16 @@ int main(int argc, char** argv) {
         run_save_path(runPath, sizeof runPath);
         return write_run(runState, runPath);
     };
-    // Автосейв ПОЕЗДКИ: прежде здесь стоял полный save_run_now, и его
-    // write_floor_file душил кадр прибытия чужим хвостом (flush-wait). Файл
-    // этажа ПРИБЫТИЯ не пишется вовсе: в кадре прибытия этаж воспроизводим
-    // точно (restore — его файл только что прочитан, generate — сид и те же
-    // сидеры), его напишет следующий leave или F5. Снимок обязан сниматься
-    // ЗДЕСЬ, в кадре прибытия: отложенный сбор видел бы уже разъехавшуюся
-    // игру (лут, поднятый за секунды ожидания хвоста, дюпнулся бы).
     auto schedule_ride_autosave = [&]() {
         if (!fill_run_state()) return;
         rideAutosaveSnap = runState;
         rideAutosaveArmed = true;
     };
 
-    // One ride, either shape: the elevator keys ([ / ]) pass a DIRECTION, the
-    // console teleport passes an ABSOLUTE registered floor. Everything after
-    // the streamer call — the arrival refresh of mobs/containers/doors/nav/
-    // props and the per-floor clocks — is identical, which is exactly why it
-    // lives here once instead of twice.
-    // `landHub` (default -1): lattice hub index for §24 fast-travel landings;
-    // -1 keeps mirrored x/y (debug teleport / ±1 ride). Absolute path only.
-    //
-    // THE LIVE LAYER LIVES HERE, not inside the frame loop, and `do_ride` writes
-    // it back before returning. It used to be declared at the top of the loop
-    // body, which the lambda (defined above it) could not reach — so a ride left
-    // the enclosing `activeLayer` pointing at the slot the streamer had just
-    // recycled, and the REST OF THAT FRAME ran against the departed floor's
-    // World: carve, door_step, the mirror flush and bodyPass.record all took the
-    // wrong layer. Two of the four travel sites (F9, --shot) had each grown their
-    // own `activeLayer = nl;` patch; the console teleport and the [ / ] keys had
-    // not. With `keepRadius = 0` there are exactly two slots and `ensure_loaded`
-    // allocates before `unload` frees, so the id alternates on EVERY ride — the
-    // corruption was guaranteed, not occasional. [problems.md] §24.
     LayerId activeLayer = reg.get<Transform>(player).layer;
     // Половина «покинуть этаж» — общая для синхронной поездки (do_ride) и
     // лифтовой машины (elevators-2x2.md): записи мира, файл этажа, AIMEM.
     auto leave_current_floor = [&]() {
-        // Недолетевший отложенный автосейв ПРОШЛОЙ поездки садится здесь:
-        // флуш хвоста всё равно неизбежен (async-писатель один, строки ниже
-        // его ждут), а run.sav обязан лечь до старта следующего полёта —
-        // иначе точка автосейва теряется молча.
         if (rideAutosaveArmed) {
             rideAutosaveArmed = false;
             flush_floor_write();
@@ -3947,9 +2641,6 @@ int main(int argc, char** argv) {
                 std::fprintf(stderr,
                              "[save] ride autosave at leave FAILED\n");
         }
-        // Всё накопленное этажом — мир И сущности — уезжает в ЕГО файл ДО
-        // переработки слота (v20/F, S20.6: «этаж помнит ВСЁ»). Сбор — на
-        // главном потоке (ECS воркеру не принадлежит), кодек и диск — фоном.
         const LayerId leaveLayer =
             reg.valid(player)
                 ? reg.get<Transform>(player).layer
@@ -3963,98 +2654,30 @@ int main(int argc, char** argv) {
                                    std::move(ents),
                                    module_key_for(currentFloor));
         }
-        // Граф зон покидаемого этажа с этой строки ЧУЖОЙ ([game/rebake.h]
-        // `forget_live_graph`): машина лифта рождает мобов прибытия кадром
-        // раньше, чем стартует Fresh, и с ногами от рождения они выбрали бы
-        // цель по этому графу.
         nav.forget_live_graph();
-        // ЗДЕСЬ СТОЯЛ `ai_release` — снятие токена на покидаемом этаже, и это
-        // был ОДИН ИЗ ДВУХ ШВОВ ПОЕЗДКИ, на которых «починили один из двух»
-        // ловили дважды. Оба снятия умерли вместе с токеном 2026-11-09:
-        // заявка ведения живёт один тик ([game/guide.h]), застрять в ней
-        // нечему.
     };
-    // Половина «прибыть» — общий хвост обеих поездок: всё, что делает свежий
-    // этаж домом (журналы, двери, Fresh-бейк, зеркала GPU, тело в безопасной
-    // клетке). Вынесено из do_ride ради лифтовой машины — у неё между leave
-    // и arrive лежит асинхронный Prebuild, а хвост обязан быть ТЕМ ЖЕ кодом.
-    // Прибытие разрезано на ШАГИ (5d, решение владельца: «фриз лечить по
-    // уму»): синхронный путь зовёт все подряд, лифтовая машина — ПО КАДРУ ЗА
-    // ШАГ за закрытой створкой, чтобы рендер дышал. Свет остаётся синхронным
-    // внутри своего шага (решение владельца) — его 1.3-2.9 с живут одним
-    // кадром, остальное больше не складывается с ним в один 10-секундный.
     auto arrive_head = [&](game::RideResult ride, int landHub) -> LayerId {
         if (!ride.moved) return kInvalidLayer;
         doorDirty.clear();
         player = ride.player;
         currentFloor = ride.floor;
-        // (vendorKind died with the window; barter prices by the partner's
-        // own faction, per body — [conversation.md].)
-        // §24 discovery: landing on (or via) a lattice hub unlocks THIS floor
-        // for the fast-travel network. Boarding the cabin is the discover act.
         if (landHub >= 0)
             fastTravel.unlock(currentFloor);
-        // Deepest point reached, for the run score. |z|, because depth is
-        // bidirectional: the roof is as far from safety as the basement.
-        // [economy.h] record_floor
         game::record_floor(ledger, currentFloor);
-        // A new floor gets its own clock at its own depth. Not carried over:
-        // the cooldown is a function of |z|, so inheriting a 30-minute surface
-        // gap into the void would silently cancel the entire depth gradient.
-        //
-        // That reasoning was right and the function was wrong, for as long as this
-        // line existed. `samosbor_new_game` is the DEPTH-INDEPENDENT flat 120..180 s
-        // new-game roll — its own doc says "once per RUN" — so re-arming with it did
-        // the exact thing the sentence above refuses: at |z| = 50, where the authored
-        // cooldown is 60 s, it handed out 2-3x the calm that floor is meant to give,
-        // and riding down-and-back-up was a free reset of the depth pressure. It also
-        // zeroed `count`, and `count` is what `MobDef::minSamosbor` unlocks against —
-        // with a stack of demo floors the player rides constantly, so the fog roster
-        // was pinned at count 0 forever and the whole `min_samosbor` column of
-        // data/mobs.csv was dead data. Both defects silent. [samosbor.h] names them.
         samosbor = game::samosbor_enter_floor(samosbor, currentFloor, sbRng);
-        // The CONTRACT call ([diffusion.h]): a LevelStack slot is recycled, and
-        // generate_floor clears the grid but not the FieldRegistry, so the
-        // departed floor's danger would keep sitting in the arrival's cells.
-        // The layer-id backstop inside diffusion_tick cannot see this case.
         diffusion_driver_on_floor_built(diffusionDriver,
                                         stack.layer(reg.get<Transform>(player).layer),
                                         reg.get<Transform>(player).layer);
-        // A rumour is about a FLOOR, so carrying one across a ride makes it
-        // false. Caught on a capture: the line read "самосбор здесь часто
-        // (17.2%)" while the HUD's own duty for the floor underfoot said 35.0%
-        // — the number was true of the floor the speaker was standing on, two
-        // rides ago. The whole premise of this system is that a rumour is
-        // checkable, so a stale one is worse than none. [rumour.h]
         rumourLine[0] = 0;
         rumourAt = 0;
-        // A gunshot on the floor you just left must not be audible to the crowd
-        // on the one you arrived at. The streamer RECYCLES LayerId slots, so a
-        // surviving record would not merely be stale — it would match the new
-        // floor's layer id and be heard there. [noise.h]
         game::noise_clear(noiseField);
         audioSys.stop_spatial();
         currentSpec = spec_for_floor(currentFloor);
-        // Mobs belong to the floor, not to the player: the departed layer's are
-        // destroyed and the arrival's are spawned fresh (deterministically, so
-        // a floor looks the same every visit).
-        //
-        // ПУБЛИКАЦИЯ СЛОЯ — ЗДЕСЬ, в голове прибытия (лифт-лимб, шаг 3), и это
-        // одно место на синхронную поездку и на машину лифта. Тело уже на
-        // новом слое, диффузия уже перестроена под него (контрактный вызов
-        // выше) — с этой строки кадр обязан жить новым этажом. Прежде слой
-        // публиковали arrive_upload и начало СЛЕДУЮЩЕГО кадра: остаток кадра
-        // прибытия симулировал покинутый этаж, у которого уже забрали пул
-        // страниц, диффузия перестраивалась ещё дважды (раз — по сетке мёртвого
-        // мира, раз — обратно; по ~40 мс), а обратный шов автомата клал
-        // страницы в мёртвый мир (15 мс).
         activeLayer = reg.get<Transform>(player).layer;
         return activeLayer;
     };
     auto arrive_refresh = [&](LayerId nl) {
         const auto tR0 = std::chrono::steady_clock::now();
-        // Комнаты РАНЬШЕ сидеров: спавн паков селится в объявленных комнатах
-        // (mob_spawn читает их из reg.ctx), двери потом — по тегу.
         game::rooms_declare(floorRooms, currentFloor,
                             *spec_for_floor(currentFloor),
                             streamer.floor_seed_of(registry, currentFloor));
@@ -4062,8 +2685,6 @@ int main(int argc, char** argv) {
         const auto tR1 = std::chrono::steady_clock::now();
         refresh_floor_mobs(reg, stack.layer(nl), currentFloor, nl, simTick);
         const auto tR2 = std::chrono::steady_clock::now();
-        // РАЗВИЛКА S20.6 (закон 2): первый вход — сидеры, ревизит — записи
-        // снимка (клир слота, обесточка, свет — внутри, обеими ветками).
         arrivedRestored = floor_entity_half(nl, currentFloor, simTick);
         const auto tR3 = std::chrono::steady_clock::now();
         const auto ms = [](std::chrono::steady_clock::time_point a,
@@ -4077,16 +2698,11 @@ int main(int argc, char** argv) {
         // Doors before the bake: all-open geometry into the bitsets. No
         // freeze — the worker owns a snapshot. [door.h, game/rebake.h]
     };
-    // machine=true — лифтовая машина (та же развилка, что chunked у
-    // arrive_upload): свет Fresh уезжает в воркер, дев-швы остаются на
-    // синхронном приборе.
     auto arrive_doors_nav = [&](LayerId nl, bool machine = false) {
         const auto tD0 = std::chrono::steady_clock::now();
         game::rooms_supply_rebuild(floorRooms, reg, nl);
         report_floor_places(reg, floorRooms, nl, currentFloor);
         const auto tD1 = std::chrono::steady_clock::now();
-        // Программы щитков + привязка ламп (S15.4): декларация модульных
-        // данных, перештамповка на каждом прибытии (S18).
         game::stamp_shield_programs(reg, &floorRooms, nl);
         game::assign_lamp_shields(reg, nl);
         const auto tD2 = std::chrono::steady_clock::now();
@@ -4094,9 +2710,6 @@ int main(int argc, char** argv) {
                            *spec_for_floor(currentFloor),
                            streamer.floor_seed_of(registry, currentFloor));
         const auto tD3 = std::chrono::steady_clock::now();
-        // Обвес лифта — СИДЕР (кнопка/панель — сущности, дефолт «закрыто» —
-        // состояние): на restore кнопки приходят записями, створки — материей
-        // снимка; пересеивать их значило бы воскрешать сорванное (закон 2).
         if (!arrivedRestored) dress_lift_portals(nl);
         const auto tD4 = std::chrono::steady_clock::now();
         begin_floor_nav(stack.layer(nl), currentFloor, nav, &floorRooms,
@@ -4112,10 +2725,6 @@ int main(int argc, char** argv) {
                      ms(tD0, tD1), ms(tD1, tD2), ms(tD2, tD3), ms(tD3, tD4),
                      ms(tD4, tD5));
     };
-    // chunked=true — МАШИННЫЙ вход: пул страниц уезжает кадрами WaitFresh
-    // (upload_entry_step в теле кадра ниже), дев-швы остаются на синхронном
-    // upload_all (прибор). verify при хвосте в полёте не зовётся — сверит
-    // heartbeat, когда индекс ляжет.
     auto arrive_upload = [&](LayerId nl, bool chunked = false) {
         const auto tU0 = std::chrono::steady_clock::now();
         if (chunked)
@@ -4132,14 +2741,8 @@ int main(int argc, char** argv) {
                 upload_cloths(verletPass, streamer.antourage_at_layer(registry, nl));
         }
         const auto tU2 = std::chrono::steady_clock::now();
-        // ride_elevator keeps x/y and plants z=kArrivalCoord. ~1-in-5 Residential
-        // columns are solid at that z, so without this the body freezes in a
-        // wall forever (physics backs out every tick). F9 already calls
-        // place_body_at_cell; keyboard/--shot did not. [save.h]
         game::place_body_safely(reg, stack.layer(nl), player);
         const auto tU3 = std::chrono::steady_clock::now();
-        // Слой опубликован раньше — в arrive_head, который предшествует этой
-        // функции у обоих её вызывающих.
         schedule_ride_autosave();
         const auto tU4 = std::chrono::steady_clock::now();
         const auto ms = [](std::chrono::steady_clock::time_point a,
@@ -4151,12 +2754,6 @@ int main(int argc, char** argv) {
                      "place %.0f | save-snap %.0f ms\n",
                      ms(tU0, tU1), ms(tU1, tU2), ms(tU2, tU3), ms(tU3, tU4));
     };
-    // --- Лифтовая машина (elevators-2x2.md; ЗАКОН ДВЕРЕЙ — один пекарь) -----
-    // Idle -> Prebuilding: воркер строит мир целевого этажа в свободный слот,
-    // игрок заперт в кабине столба; -> WaitFresh: мир свапнут, игрок уже в
-    // кабине НАЗНАЧЕНИЯ, Fresh-бейк печётся «за закрытыми дверьми»; -> Idle:
-    // nav.step() вернул true (Fresh-свап) — двери открылись. Лифт сам ничего
-    // не печёт и не ждёт констант: финал даёт существующий сигнал пекаря.
     enum class LiftRide : std::uint8_t {
         Idle,
         Prebuilding,
@@ -4179,11 +2776,6 @@ int main(int argc, char** argv) {
         arrive_doors_nav(nl);
         const auto t3 = std::chrono::steady_clock::now();
         arrive_upload(nl);
-        // ЗАКОН ДВЕРЕЙ ОДИН ДЛЯ ЛЮБОГО ПРИБЫТИЯ: тело, высаженное этим путём
-        // в кабину (консольный `ft`, фолбэк отказавшего Prebuild), ждёт тот
-        // же сигнал пекаря, что и машина, — и створку открывает тот же шаг
-        // WaitFresh. Прежде здесь `door_open` не было вовсе: на свежем этаже
-        // обвес закрывал створки, и тело оставалось заперто в кабине.
         if (reg.valid(player) && liftRide == LiftRide::Idle) {
             const Transform& at = reg.get<Transform>(player);
             const int hub = game::fast_hub_at(
@@ -4207,15 +2799,6 @@ int main(int argc, char** argv) {
                      ms(t2, t3), ms(t3, t4));
         return true;
     };
-    // ПОЛНАЯ пересборка резидентного этажа с диска/генерации — «Новая игра»
-    // (аудит F, жук №2): этаж 0 строится ДО меню и мог быть ВОССТАНОВЛЕН из
-    // файлов прежнего рана в слоте по умолчанию (материя — испокон, сущности
-    // — с v20). Свежий ран обязан начаться на девственном этаже: после вайпа
-    // слота файлов нет → ensure_loaded генерирует, развилка сущностей идёт
-    // generate-веткой и сеет всё свежим. Тот же F9-хребет: unload → build →
-    // сущностная половина → двери/нав/зеркала → тело.
-    // Синхронный прыжок на этаж `target` (дев-`tp`/`ft`, фолбэк отказавшего
-    // Prebuild). Относительная ветка умерла с консольным `ride` 2026-11-30.
     auto do_ride = [&](int target, int landHub = -1) -> bool {
         if (target == currentFloor ||
             registry.module_at(target) == game::kInvalidModule) {
@@ -4235,15 +2818,6 @@ int main(int argc, char** argv) {
         return arrive_after_ride(ride, landHub);
     };
 
-    // Готовность Fresh-свапа спрашивается УРОВНЕМ (nav.ready() в условии
-    // створок), не пойманным краем nav.step()==true. Флаг-край liftFreshDone
-    // здесь жил и ДЕДЛОЧИЛ створки: на тонком этаже бейк зон (59 мс)
-    // финиширует, пока машина ещё в SwapUpload, край ловился только в
-    // WaitFresh — сигнал падал в пол, и игрок оставался заперт в кабине
-    // НАВСЕГДА (первый покадровый прогон машины, лифт-лимб 2, 2026-11-07:
-    // нога 0->6 так и не напечатала [lift] ride). Уровень гонки не имеет:
-    // start_fresh обнуляет живой граф зон, свап кладёт его обратно — в
-    // WaitFresh ready()==true РАВНОСИЛЬНО «Fresh назначения лёг».
     LayerId liftSwapLayer = kInvalidLayer; // слой шагов посадки (5d)
     auto start_lift_ride = [&](int dst, int hub,
                                bool deferFallback = false) -> bool {
@@ -4259,9 +2833,6 @@ int main(int argc, char** argv) {
             // синхронная поездка тем же законом прибытия.
             return do_ride(dst, hub);
         }
-        // Хвост фоновой записи — ДО старта воркера: restore-ветка Prebuild
-        // читает файл целевого этажа, а туда-обратно (0->4->0) целевой этаж
-        // и есть последний покинутый.
         flush_floor_write();
         // Створка посадки зарастает — игрок заперт в кабине (механизм-API
         // новой двери; дренаж doorDirty — швом карва в топе кадра).
@@ -4421,9 +2992,6 @@ int main(int argc, char** argv) {
         }
     };
 
-    // Единая точка загрузки рана (Menu, Pause, RunOver и F9 в бою): отказ
-    // чтения файла не срывает текущий экран, а успех чистит транзиентное
-    // состояние UI/мира и восстанавливает занятость окон (Acting v29).
     auto perform_load_run = [&]() {
         flush_floor_write();
         flush_light_vis_store();
@@ -4658,22 +3226,7 @@ int main(int argc, char** argv) {
         if (reg.valid(player)) activeLayer = reg.get<Transform>(player).layer;
         project_god_onto_body(); // Б4: тело могло смениться с прошлого кадра
         bool propPassNeedsRebuild = false;
-        // dressingSetChanged МЁРТВ (2026-08-31, приказ владельца): смерть
-        // антуража больше НЕ триггерит upload_wires/upload_cloths. Аплоад
-        // пишет rest-позы бейка поверх ЖИВОГО GPU-сима всего этажа — провод,
-        // потерявший последний якорь, телепортировался в дефолт-катенарию и
-        // падал из неё; любая смерть жёсткой ноги сбрасывала ВСЕ провода и
-        // шторы этажа (вторая половина §28.4). Страховка §59.26 («GPU не
-        // симулирует убитые цепи») живёт в покадровом пути: wire_live_pins +
-        // FallClock → write_wire_alive/write_wire_pins — и заперта гейтом
-        // verlet_test «мёртвый элемент замирает». Аплоады верле — только
-        // вход на этаж и полный ребилд.
 
-        // The dressing's half of every geometry mutation, next to the ECS-prop
-        // half (anchor_validate_step): whatever emptied these cells — a blast,
-        // a bullet, an opening door — the baked antourage anchored to them is
-        // severed, sheds debris through the shared particle queue, and the
-        // instance list owes a re-pack. True = "the GPU is drawing a lie".
         const auto antourage_carve_step_here =
             [&](const std::vector<std::uint32_t>& dirty,
                 std::uint32_t seed) -> bool {
@@ -4686,31 +3239,6 @@ int main(int argc, char** argv) {
                                               &antourageFalling) > 0;
         };
 
-        // ===================================================================
-        // ОДНА ДВЕРЬ ПИСАТЕЛЯ ГЕОМЕТРИИ (CANON S20.4, [game/geom_writer.h])
-        // ===================================================================
-        // Всякая запись в мир — карв, дверь, автомат среды, кисть, оба суда,
-        // грязь — платит долг ЗДЕСЬ и только здесь. До 2026-11-12 хвостов было
-        // СЕМЬ, каждый перечислял долг руками, и перечни разъехались (шапка
-        // заголовка). Что именно должен писатель, решает не он и не этот
-        // лямбда-список, а ТРИ ФАКТА его строки (`geom_debt`).
-        //
-        // СЛОЙ — ЧАСТЬ ЗАПИСИ. Долг делится на две половины по тому, кому он
-        // адресован:
-        //   * ЖИВЫМ производным активного слоя (зеркало, автомат, излучатели,
-        //     якоря, тела, антураж): запись в НЕактивный слой им ничего не
-        //     должна — активация слоя строит их заново с мира как он есть;
-        //   * ЗАПЕЧЁННЫМ производным (допекание, диффузия): каждая знает СВОЙ
-        //     слой и чужую запись отвергает сама — планировщик по тождеству
-        //     грида, диффузия по `driver.layer`. Поэтому запись в слой, который
-        //     допекание уже приняло, а камера ещё нет (створка прибытия лифта),
-        //     доходит до него честно, а запись автомата СТАРОГО этажа в те же
-        //     кадры его не портит.
-        //
-        // Возвращает число разбуженных тел: шов автомата ведёт им свой счётчик
-        // (rigid-stats, «сколько тел будит ИМЕННО автомат»).
-        // `t` — разбивка по слагаемым для хитч-профиля карва; у прочих
-        // писателей её не просят.
         const auto geometry_changed =
             [&](game::GeomWriter who, LayerId layer,
                 const std::vector<std::uint32_t>& cells, std::uint32_t seed,
@@ -4736,8 +3264,6 @@ int main(int argc, char** argv) {
                                           cells.size())) {
                 g_bakedFloorLights = game::bake_material_lights(
                     w, g_emitterField, g_emitterClusters);
-                // Кластеры пережиты с наследованием id — похудевший неон
-                // сохраняет слот, умерший целиком — надгробие.
                 rebuild_static_light_table(reg, layer, /*reset=*/false);
                 nav.set_light_table(g_staticLamps.data(), g_staticLamps.size(),
                                     gpu::kGridCellSlots, g_staticTableGen);
@@ -4747,8 +3273,6 @@ int main(int argc, char** argv) {
             if (live && (debt & game::kDebtMirror) != 0)
                 voxelMirror.mark_dirty(cells.data(), cells.size());
             lap(&CarveTiming::mirrorMarkMs);
-            // Писатель будит (S16.1: писатели будят, автомат двигает) —
-            // соседняя материя стечёт в свежую дыру, лишнее уснёт само.
             if (live && (debt & game::kDebtMedium) != 0 && mediumPass.ready())
                 mediumPass.wake_cells(cells.data(), cells.size(), w,
                                       voxelMirror);
@@ -4761,9 +3285,6 @@ int main(int argc, char** argv) {
             if ((debt & game::kDebtRebake) != 0)
                 nav.patch_carved_cells(w.grid(), cells.data(), cells.size());
             lap(&CarveTiming::patchMs);
-            // Пропы на срезанных якорях падают ([jirnyak.md] §18); сорванный
-            // сосуд-GpuHandoff льёт наполнение — долг пролива едет строкой
-            // `Excretion` тем же кадром ниже (якорям она не должна, петли нет).
             if (live && (debt & game::kDebtAnchors) != 0 &&
                 game::anchor_validate_step(reg, w, layer, bus, cells,
                                            &particleBursts, seed,
@@ -4775,9 +3296,6 @@ int main(int argc, char** argv) {
                 woken = rigid_wake_dirty_cells(reg, layer, cells.data(),
                                                cells.size());
             lap(&CarveTiming::anchorMs);
-            // Запечённое убранство отвечает той же записи. Смерть публикуется
-            // ПОКАДРОВО (write_alive/write_pins), а не ре-аплоадом — тот
-            // телепортировал живой сим в rest (§28.4).
             if (live && (debt & game::kDebtAntourage) != 0 &&
                 antourage_carve_step_here(cells, seed))
                 propPassNeedsRebuild = true;
@@ -4785,18 +3303,9 @@ int main(int argc, char** argv) {
             return woken;
         };
 
-        // §22: amortize nav field rebake under frame budget.
         std::uint64_t now = SDL_GetPerformanceCounter();
         float frameDt = static_cast<float>((now - prevTicks) / freq);
         prevTicks = now;
-        // Wall-clock гистограмма кадра для [gpu-shot]-свода: GPU-таймер не
-        // видит CPU-кость (сим, толпа, сбор света, презент). Пишем последние
-        // 256 кадров кольцом; свод печатает медиану/пик на выходе --shot.
-        // Первый кадр в кольцо НЕ входит: он несёт загрузку/первые бейки
-        // (сотни мс) и в коротком прогоне маскирует настоящий пик стационара —
-        // свод печатает его отдельной строкой (вопрос «пик 621 мс = первый
-        // кадр?» из core-stabilization.md перестаёт быть вопросом: первый
-        // кадр назван по имени, пик кольца — всегда стационар).
         {
             static float wallRing[256];
             static unsigned wallHead = 0;
@@ -4810,16 +3319,6 @@ int main(int argc, char** argv) {
             g_wallSeen = wallHead;
         }
 
-        // Детектор хитча ([markoaudit/plans/carve-hitch.md], инкремент 1б):
-        // «не знаю, может GPU» перестаёт быть ответом — любой ощутимый затык
-        // обязан оставить строку с разбором. Порог ВЫВЕДЕН, не выбран: глазу
-        // заметен кадр от ~3 vsync-периодов, 3×16.7 = 50 мс при 60 Гц
-        // (GIGA_HITCH_MS переопределяет — на 120 Гц панели порог вдвое ниже).
-        // frameDt меряет ПРЕДЫДУЩИЙ кадр — метки g_frameMark копились в нём же
-        // и сбрасываются здесь. CPU-виновник виден метками; GPU-виновник —
-        // длинным кадром при пустых метках, его проход называют пики окна
-        // GPU-таймера ([render/gpu_timer.h]: пик — 31 кадр, спайк может доехать
-        // строкой-двумя позже; dropped растёт = цифры несвежие).
         {
             static const float hitchMs = [] {
                 const char* e = std::getenv("GIGA_HITCH_MS");
@@ -4856,27 +3355,6 @@ int main(int argc, char** argv) {
                     static_cast<double>(gt.pass_ms_max(gpu::GpuPass::DrawPhysics)),
                     static_cast<double>(gt.pass_ms_max(gpu::GpuPass::Hud)),
                     gt.dropped());
-                // СОСТАВ ЭТОГО ЖЕ КАДРА, А НЕ ПИКИ КОЛЕЦ. §87.4: по сводке
-                // раз-в-256-кадров виновник хитча не определяется в принципе —
-                // максимумы там НЕЗАВИСИМЫ по кольцам, и ряд `sim` с пиком
-                // 659 мс соседствует с `tick` с пиком 164 мс без всякой
-                // гарантии, что это один и тот же кадр. Разбор по таким пикам
-                // есть гадание. Здесь метки ещё НЕ СБРОШЕНЫ (сброс ниже, в
-                // блоке [prof]) и wall уже известен — единственная точка
-                // кадра, где можно напечатать РОВНО тот кадр, что провалился.
-                //
-                // Двойного счёта нет: `tick` по построению ВКЛЮЧАЕТ свои
-                // подшаговые слагаемые (kProfNoise..kProfNeeds), поэтому они
-                // печатаются отдельной группой «в нём», а в сумму верхнего
-                // уровня входит только сам `tick`. Остаток «НЕ НАЗВАНО» —
-                // честная дыра покрытия: simMs меряет кадр от верха до начала
-                // записи рендера, и всё, что там не помечено, живёт здесь.
-                // БЕЗ GIGA_PROF РАЗБОРА НЕТ, И ОБ ЭТОМ НАДО СКАЗАТЬ. `prof_add`
-                // копит только при включённом профиле, поэтому иначе таблица
-                // напечатала бы нули по всем рядам и «НЕ НАЗВАНО» во весь
-                // кадр — то есть выглядела бы как найденная слепая зона. Это
-                // ровно §64а наоборот: не молчание прибора, а правдоподобный
-                // ноль. Одна строка честнее.
                 if (!g_profOn) {
                     std::fprintf(stderr,
                                  "[hitch-cpu] разбор недоступен — нужен "
@@ -4911,10 +3389,6 @@ int main(int argc, char** argv) {
                     put("carve", g_frameMark.carveMs);
                     put("light_swap", g_frameMark.lightSwapMs);
                     put("prop_skin", g_frameMark.propSkinMs);
-                    // «окон N>1» = суммы охватывают НЕ ОДИН кадр, и тогда
-                    // таблица ниже складывает разные кадры. Печатается ВСЕГДА,
-                    // а не только при расхождении: пропавшая оговорка хуже
-                    // громкой — §87.3.
                     std::fprintf(stderr,
                                  "[hitch-cpu] окон %u | sim %.1f =%s | НЕ "
                                  "НАЗВАНО %.1f\n",
@@ -4934,12 +3408,6 @@ int main(int argc, char** argv) {
                                  n > 0 ? cpu : " —",
                                  static_cast<double>(g_profFrameMs[kProfTick] -
                                                      inTick));
-                    // ЧТО ИМЕННО ДЕЛАЛ СУД. Мс говорят «он», а эта строка —
-                    // «чем»: фаза 0 (дел взято) бюджета не имеет, фаза 1
-                    // (узлов флуда) имеет 4096 НА СИМ-ТИК, а тиков в кадре до
-                    // восьми — то есть бюджет тика кадра не гарантирует,
-                    // вопреки big-judge.md:100. Разность монотонных счётчиков,
-                    // база обновляется там же, где сбрасываются суммы.
                     const giga::BigJudgeCounters bj = giga::big_judge_counters();
                     std::fprintf(
                         stderr,
@@ -4954,19 +3422,12 @@ int main(int argc, char** argv) {
                         giga::big_judge_flood_budget());
                 }
             }
-            // [prof] свод per-system: суммы прошлого кадра — в кольца, раз в
-            // 256 кадров (~4 с) — печать. Читается здесь же, где хитч-детектор,
-            // потому что это единственная точка, где wall-clock кадра уже
-            // известен, а метки ещё не сброшены.
             if (g_profOn && g_wallSeen > 1) {
                 static giga::prof::Ring profWall, profSim, profRender,
                     profCarve, profLightSwap, profPropSkin, profMedApply,
                     profMedRec, profMedLoop, profMedFrontier, profMedCarried;
                 profMedLoop.push(mediumPass.apply_loop_ms());
                 profMedFrontier.push(mediumPass.apply_frontier_ms());
-                // МЕЧЕНЫЕ КЛЕТКИ ЗА ПАК (ход A) — по одному числу на пак,
-                // гейт по seq: кадры между паками не раздувают медиану.
-                // Это число решает кап окна (§10: params.z или kRbSlotCap).
                 {
                     static std::uint32_t lastApplySeq = 0;
                     if (mediumPass.apply_seq() != lastApplySeq) {
@@ -5023,8 +3484,6 @@ int main(int argc, char** argv) {
                     line("med_record", profMedRec);
                     line("med_loop", profMedLoop);
                     line("med_frontier", profMedFrontier);
-                    // Единица — КЛЕТКИ за пак, не мс: кольцо решает кап
-                    // окна пака (п.5 прогона владельца).
                     line("med_carried", profMedCarried);
                     // Состав окна последнего применения: cmp-only = чистая
                     // цена memcmp неизменённых, copied = memcpy+recount.
@@ -5038,7 +3497,6 @@ int main(int argc, char** argv) {
                                  mediumPass.apply_copied(),
                                  mediumPass.apply_lazy(),
                                  mediumPass.apply_skip_fresh());
-                    // Большой суд (big-judge.md): очередь/фаза/вердикты.
                     {
                         const BigCourtStatus bj = big_judge_status();
                         std::fprintf(stderr,
@@ -5049,19 +3507,6 @@ int main(int argc, char** argv) {
                                      bj.convertLeft, bj.verdictsLoose,
                                      bj.verdictsSupported, bj.retries);
                     }
-                    // Состав rigid-сцены последнего тика (§59.11): разводит
-                    // «спящие платят за бины» от «дорогая физика бодрых».
-                    //
-                    // РАЗЛОЖЕНИЕ АГРЕГАТА (§64, 2026-09-30): `noisy` — сумма,
-                    // и полтора месяца на ней строились версии. Теперь рядом
-                    // печатаются слагаемые: ЧЕМ шумит тело (линейно против
-                    // вращения; с И1б 2026-11-25 сустав — шарнир с рычагом и
-                    // момент даёт, так что вращение может идти и от него),
-                    // ОТКУДА пробуждения (четыре точки
-                    // сброса сна; все четыре работают только на СПЯЩЕМ теле,
-                    // так что их нули означают «тела не засыпают», а не
-                    // «тела не будятся») и ОСТАТОК СУСТАВА, который подтяжка
-                    // Baumgarte превращает в 50·C м/с.
                     if (const RigidStats* rs = reg.ctx().find<RigidStats>())
                         std::fprintf(stderr,
                                      "[prof] rigid-stats bodies %u awake %u "
@@ -5129,11 +3574,6 @@ int main(int argc, char** argv) {
                     }
                 }
             }
-            // СРЕЗ ЖИВОГО ПРОГОНА (soak_log.txt). Стоит здесь, а не в своём
-            // месте, по той же причине, что и хитч-детектор строкой выше: это
-            // единственная точка кадра, где wall-clock уже известен, а метки
-            // ещё не сброшены. Ничего не считает сам — только читает то, что
-            // системы уже посчитали для себя.
             {
                 static auto soakT0 = std::chrono::steady_clock::now();
                 static auto soakLast = soakT0;
@@ -5155,18 +3595,6 @@ int main(int argc, char** argv) {
                 ++soakFrames;
                 if (wallMs > soakWorst) soakWorst = wallMs;
 
-                // ЩУП ЗАСТРЕВАНИЯ (bugs.md Б3.2: «невидимая стена в пустой
-                // комнате, и noclip не помог»). Ловит с поличным: игрок ХОЧЕТ
-                // идти (wishDir не ноль), а тело за секунду почти не сдвинулось.
-                //
-                // Печатает всё, что разводит кандидатов, потому что гадать по
-                // симптому здесь бессмысленно — «прижимает в сторону» одинаково
-                // выглядит при боковой гравитации, при отбрасывании от удара
-                // (combat.cpp:231) и при настоящей геометрии:
-                //   * флаги noclip/fly — работал ли аварийный выход ВООБЩЕ;
-                //   * вердикты проходимости клетки против того, что видно;
-                //   * вектор гравитации — «низ» мог оказаться вбок (тор, S-режимы);
-                //   * долг фикс-шага — при 0.2 fps ввод голодает, и это НЕ стена.
                 {
                     static vec3 stuckLastPos{0, 0, 0};
                     static double stuckSince = 0.0;
@@ -5193,9 +3621,6 @@ int main(int argc, char** argv) {
                         } else {
                             stuckArmed = false;
                         }
-                        // Порог 1.0 с: короткая заминка об угол — не баг, а
-                        // геометрия. Репорт не чаще раза в 3 с, чтобы застрявший
-                        // игрок не залил файл.
                         if (stuckArmed && nowSec - stuckSince > 1.0 &&
                             nowSec - stuckLastReport > 3.0) {
                             stuckLastReport = nowSec;
@@ -5226,9 +3651,6 @@ int main(int argc, char** argv) {
                     }
                 }
 
-                // Вход на этаж и одиночные длинные кадры — события, а не срез:
-                // из усреднённой строки раз в 5 с их не восстановить, а именно
-                // они и есть то, что чувствует человек за клавиатурой.
                 if (g_frameMark.floorEntry) {
                     soak_log("[soak] EVENT floor-entry: кадр %.0f мс "
                              "(sim %.1f render %.1f) слой %u\n",
@@ -5253,18 +3675,9 @@ int main(int argc, char** argv) {
                 if (sinceLast >= kSoakPeriodSec && soakFrames > 1) {
                     const giga::prof::Stats fs =
                         giga::prof::ring_stats(soakFrame);
-                    // Трупы и линки — носители §64 (накопление rigid). Страницы
-                    // пятен — носитель утечки stain. Обе величины интересны
-                    // ТОЛЬКО как наклон во времени, поэтому печатаются каждый
-                    // срез, даже когда не меняются.
                     const RigidStats* rs = reg.ctx().find<RigidStats>();
                     const auto corpses =
                         reg.view<const game::Corpse>().size();
-                    // `find`, а НЕ `get_or_create`: щуп обязан отличать «поля
-                    // ещё нет» от «страниц ноль». В прогоне 2026-09-12 столбец
-                    // держался в нуле при 479 трупах, и по одному нулю нельзя
-                    // было сказать, утечки нет или измерение недействительно.
-                    // Отсутствие поля печатается как -1.
                     long stainPages = -1, stainUsed = -1;
                     if (const SubField<StainRGB>* sf =
                             stack.layer(activeLayer)
@@ -5323,12 +3736,6 @@ int main(int argc, char** argv) {
             g_frameT0 = std::chrono::steady_clock::now();
         }
 
-        // ДВЕРЬ ОПЫТА ([game/xp.h], verbs-xp О2): деяния прошлого кадра — до
-        // F5, загрузки и поездки ниже (свёртка уносит лист в строку, опыт
-        // обязан лечь раньше) и до единственной очистки шины (bus.clear ниже
-        // свидетеля) — ровно один проход на кадр, двойного счёта нет. Фаза
-        // смены этажа читателя не глушит, в отличие от свидетеля: опыт не
-        // зависит от того, кто смотрит.
         (void)game::deed_xp_step(reg, pool, bus);
 
         // Сброс рана (U2.1 / Menu / RunOver) исполняется ТОЛЬКО здесь, до начала
@@ -5373,26 +3780,12 @@ int main(int argc, char** argv) {
             perform_load_run();
         }
 
-        // A console teleport is executed HERE, at the top of a frame, never in
-        // the ImGui callback that requested it: mid-draw the frame's layer and
-        // camera state are already committed, and yanking the world under them
-        // is exactly the class of bug the request seam exists to prevent.
         if (pendingTeleport != game::ConsoleContext::kNoRequest) {
             const int dst = pendingTeleport;
             const int hub = pendingLandHub;
             pendingTeleport = game::ConsoleContext::kNoRequest;
             pendingLandHub = -1;
-            // Дев-телепорт во время лифтовой поездки молча гасится: два
-            // одновременных перехода делят два физических слота и мир под
-            // закрытыми дверьми — гонка по построению.
             if (liftRide == LiftRide::Idle) do_ride(dst, hub);
-            // --shot --floor N --pos/--yaw/--pitch: КАМЕРА ПЕРЕСТАВЛЯЕТСЯ И
-            // ПОСЛЕ ПРЫЖКА. До 2026-10-01 ключи действовали только на старте
-            // (floor 0), а после телепорта камеру задавало место высадки плюс
-            // падение тела — и ДВА одинаковых прогона на этаже 6 дали raster
-            // 6.6 и 8.8 мс. Разброс вида больше любой разницы, которую здесь
-            // меряют: без закрепления вида разностное разложение `raster`
-            // (GIGA_SKIP) не имеет смысла по построению.
             if (shotPath && reg.valid(player)) {
                 if (hasCustomPos) reg.get<Transform>(player).pos = customPos;
                 if (hasCustomAng) {
@@ -5402,69 +3795,17 @@ int main(int argc, char** argv) {
                 }
             }
         }
-        // Консоль заспавнила якорный проп (cmd_prop) — та же безопасная
-        // точка, что телепорт: шкура PropPass перестраивается этим кадром,
-        // иначе проп существует в симе, но невидим (fuel_barrel 2026-08-22).
         if (consoleCtx.propsChanged) {
             consoleCtx.propsChanged = false;
             propPassNeedsRebuild = true;
         }
 
-        // Events are transient by design ([events.md]): whatever was published
-        // last frame has had its chance to be consumed. Clearing here rather than
-        // at the end means a consumer added later sees a full frame's batch.
-        // Drain the bus BEFORE clearing it. `finalize_deaths` publishes NpcDied with
-        // the victim's pool id and the mob kind, which is exactly what a Hunt job needs
-        // to count and what a giver's death needs to fail a contract — so both hook the
-        // same event the kill feed does rather than inventing a second notion of death.
         for (std::uint32_t i = 0; i < bus.size(); ++i) {
             const game::Event& ev = bus.events()[i];
             if (ev.type != game::EventType::NpcDied) continue;
             if (ev.type == game::EventType::NpcDied) {
-                // `b` is the mob kind, 0xFF when the dead thing was not a monster.
-                //
-                // AND `c` IS THE KILLER, which this site ignored until 2026-08-12.
-                // A Hunt job counted ANY monster death on the floor — one killed by
-                // another monster, by a hazard, by a fall. [problems.md] §40 filed
-                // that as sloppiness because it was nearly unobservable: monsters
-                // could not hit each other, so almost every mob death really was the
-                // player's doing.
-                //
-                // Removing `Projectile::team` the same day turned it into an
-                // EXPLOIT. Monsters now shoot each other as a matter of course, so a
-                // contract for eight Krysnozhka completes while the player stands
-                // still and watches. That is the friendly-fire change handing the
-                // player a reward system it was never meant to touch — and it is the
-                // reason this is fixed in the same session rather than filed.
-                //
-                // The player is the CAMERA HOLDER, not a stored id: "the player is
-                // not special, it is whoever holds the components" ([AGENTS.md]), so
-                // a possessed body earns its own kills without a second rule.
-                // XP works this way too — the kill deed names `d.killer` as its actor
-                // and `deed_xp_step` ([game/xp.h]) credits it — which is exactly why
-                // the two disagreed and only this one paid out for a death across
-                // the room.
-                // Подписчиков на это событие было двое — `contract_on_kill` и
-                // `quest_on_kill`, плюс `*_on_giver_died` на смерть заказчика по
-                // `ev.a`; обе системы снесены 2026-11-08. Опыт с 2026-11-30 идёт
-                // не отсюда, а деянием «убить» через `deed_xp_step` ([game/xp.h]);
-                // кольцо и его дренаж на верху кадра остаются ради свидетеля.
             }
         }
-        // Diplomacy reads the same ring, in the same frame-top drain, and for the same
-        // reason: one notion of death, not three. Deliberately here and NOT beside
-        // `finalize_deaths` in the substep — a frame can run several substeps, each
-        // publishing Deed, and a per-substep drain would re-read the earlier
-        // substeps' events and bill those deeds again. `witness_step` is only
-        // snapshot-bounded WITHIN one call. Draining once per frame, immediately before
-        // `bus.clear()`, is exactly the contract the header asks for and is
-        // double-count-free.
-        //
-        // S19 ЗАКРЫЛ ВСЕВИДЕНИЕ: relations_drain_deaths гнул матрицу без
-        // единого свидетеля; теперь убийство — деяние (Deed kill из
-        // finalize_deaths), и дипломатию двигает ТОЛЬКО воспринявший
-        // (sub_march-зрение / skeleton_audible-слух). Незамеченное убийство
-        // оставляет труп, но не дипломатию. [witness.h]
         {
             const auto profWitnessT0 = prof_now();
             const bool swapBusy = (liftRide == LiftRide::SwapRefresh ||
@@ -5482,10 +3823,6 @@ int main(int argc, char** argv) {
             relTick.kills = wt.witnessed;  // HUD: замеченные деяния кадра
             relTick.changes = wt.changes;
         }
-        // Сторож переполнения шины. event_bus.h обещает «OVERFLOW DROPS,
-        // LOUDLY», но до 2026-09-06 dropped() не читал никто — немое допущение
-        // о масштабе, класс §65. Дроп здесь = потерянные деяния/смерти, то
-        // есть дипломатия; печатается по факту роста, раз на изменение.
         {
             static std::uint64_t busDroppedSeen = 0;
             if (bus.dropped() != busDroppedSeen) {
@@ -5499,32 +3836,15 @@ int main(int argc, char** argv) {
         }
         bus.clear();
 
-        // Планировщик допекания ([game/rebake.h]): раз в кадр, в топе кадра до
-        // сим-подшагов — летопись мутаций (часы — сим-тики), свап готовых
-        // секций фонового Rebake (свет -> зоны, живые структуры
-        // пишутся только здесь, на главном потоке) и старт новых циклов по
-        // дебаунсу/дедлайну. true ровно на кадре Fresh-свапа — момент, когда
-        // толпе нового этажа пора ходить; Rebake-свапы пересева не требуют.
         const auto profNavT0 = prof_now();
         if (nav.step(simTick)) {
             const LayerId l = reg.valid(player)
                                   ? reg.get<Transform>(player).layer
                                   : activeLayer;
             finish_floor_nav(reg, l, nav);
-            // Лифт готовность Fresh-свапа читает УРОВНЕМ (nav.ready() в
-            // условии створок) — здесь края больше нет, и гонка «бейк
-            // финишировал до WaitFresh» невозможна по построению.
         }
         prof_add(kProfNav, profNavT0);
-        // Лифтовая машина, фаза свапа: воркер отдал мир — ecs-половина,
-        // перенос тела в кабину назначения и ВЕСЬ обычный хвост прибытия
-        // (arrive_after_ride запускает Fresh-бейк через begin_floor_nav);
-        // дальше ждём Fresh-свапа выше. Тот же топ кадра, что у телепорта:
-        // мир не дёргается под закоммиченным кадром.
         if (liftRide == LiftRide::Prebuilding && nav.take_prebuilt()) {
-            // Имена внутри кадра take_prebuilt (лифт-лимб 3): до сих пор из
-            // 91-168 мс именованной была только leave-копия (17-54), остальное
-            // шло немо — нож нельзя назвать, пока слагаемые не названы.
             const auto tP0 = std::chrono::steady_clock::now();
             game::NpcId pid = reg.valid(player)
                                   ? reg.get<game::NpcRef>(player).id
@@ -5576,12 +3896,6 @@ int main(int argc, char** argv) {
             if (liftHub >= 0 && liftHub < 4 &&
                 doors.lift[liftHub] != game::kNoPortal)
             {
-                // ЗАПИСЬ В СЛОЙ ПРИБЫТИЯ, а он ещё не активен: общий
-                // `doorDirty` дренируется в конце кадра против АКТИВНОГО слоя,
-                // то есть эти клетки платили бы долг этажу отправления.
-                // Поэтому свой список и дверь сразу — она сама разведёт, что
-                // из долга адресовано живому слою, а что допеканию, уже
-                // принявшему этаж прибытия.
                 static std::vector<std::uint32_t> arrivalDirt;
                 arrivalDirt.clear();
                 game::door_close(stack.layer(liftSwapLayer),
@@ -5604,15 +3918,6 @@ int main(int argc, char** argv) {
                              .count());
             liftRide = LiftRide::WaitFresh;
         }
-        // Двери открываются, когда запечено И допробужено: Fresh-свап
-        // прошёл, а очередь пробуждений будильника этажа выпита — вся вода
-        // этажа уже в живом списке автомата и падает физикой за закрытыми
-        // дверьми (решение владельца 2026-08-27). Замер — всегда.
-        // Третье слагаемое — пул зеркала долит: на СУХОМ этаже (ноль мокрых
-        // клеток) очередь пробуждений пуста с рождения, и без этого условия
-        // створки открывались в ТЁМНЫЙ индекс страниц (поймано первым же
-        // прогоном кусочной заливки: [lift] ride to 6 печатался раньше
-        // «индекс лёг»). «Недостроенное» включает зеркало.
         if (liftRide == LiftRide::WaitFresh && nav.ready() &&
             !mediumPass.wakes_pending() &&
             !voxelMirror.entry_upload_pending()) {
@@ -5628,18 +3933,8 @@ int main(int argc, char** argv) {
                          currentFloor,
                          static_cast<unsigned long long>(simTick - liftT0));
         }
-        // Хвост машинного входа: один кусок пула страниц за кадр (64 МиБ ~
-        // 13 мс на M2), после последнего — настоящий индекс страниц. Пока
-        // хвост в полёте, drain_wakes и flush зеркала пропускаются (очереди
-        // честно несут), а створки ждут пустую очередь пробуждений — так
-        // цепочка «пул -> пробуждения -> створки» держится законом дверей,
-        // без новых констант.
         if (voxelMirror.entry_upload_pending())
             voxelMirror.upload_entry_step(stack.layer(activeLayer));
-        // Отложенный автосейв поездки: ждём НЕ блокируя — run.sav пишется в
-        // тот кадр, когда фоновый кодек+диск покинутого этажа доложил
-        // готовность (wait_for(0) = опрос). Порядок закона дюпа сохранён,
-        // кадр прибытия свободен от чужого хвоста.
         if (rideAutosaveArmed &&
             (!g_floorWritePending.valid() ||
              g_floorWritePending.wait_for(std::chrono::seconds(0)) ==
@@ -5654,9 +3949,6 @@ int main(int argc, char** argv) {
                          "departed floor's tail landed)\n",
                          ok ? "written" : "FAILED");
         }
-        // Кабина заперта на всю поездку: контроллер в бокс — тело держится в
-        // клетке шахты (стены столба держат остальное), взгляд свободен.
-        // Створки/анимация — инкремент 5.
         if (liftRide != LiftRide::Idle && reg.valid(player) && liftHub >= 0) {
             std::uint8_t ccx = 0, ccy = 0;
             game::fast_hub_cell(liftHub, ccx, ccy);
@@ -5664,16 +3956,10 @@ int main(int argc, char** argv) {
             ltr.pos.x = (static_cast<float>(ccx) + 0.5f) * kCellSize;
             ltr.pos.y = (static_cast<float>(ccy) + 0.5f) * kCellSize;
         }
-        // ФОКУС ПРИЦЕЛА — состояние КАДРА, не рисования ([game/focus.h]).
-        // Считался внутри HUD-ветки (под showHud/playing/valid), а
-        // потребитель — обработчик E — живёт в сим-ветке: цель зависела от
-        // того, рисуется ли табличка. Теперь одна точка, до всех читателей.
         if (reg.valid(player) && activeLayer != kInvalidLayer) {
             const auto& camF = reg.get<CameraTag>(player);
             const vec3 aimF = camera_forward(camF.yaw, camF.pitch);
             vec3 eyeF = reg.get<Transform>(player).pos;
-            // Глаз И досягаемость — из одной статы роста (решение владельца
-            // 2026-11-07: «расстояние из роста», [game/embody.h] body_reach).
             float reachF = game::body_reach(0); // 0 → медианный рост
             if (const auto* nrF = reg.try_get<game::NpcRef>(player))
                 if (pool.valid(nrF->id)) {
@@ -5685,8 +3971,6 @@ int main(int argc, char** argv) {
                                        activeLayer, eyeF, aimF, reachF, doors,
                                        player);
             prof_add(kProfFocus, profFocusT0);
-            // ФАКТЫ ВМЕСТО ДОГАДОК (владелец: «таблички нет, смотрю в
-            // упор»): раз в игровую секунду — что видит прицел. GIGA_FOCUS_DBG.
             static const bool kFocusDbg =
                 std::getenv("GIGA_FOCUS_DBG") != nullptr;
             static std::uint64_t focusSaid = 0;
@@ -5717,12 +4001,6 @@ int main(int argc, char** argv) {
         }
         if (frameDt > 0.1f) frameDt = 0.1f; // clamp after a stall
 
-        // --- events --------------------------------------------------------
-        // Keydown dispatch is ONE table lookup ([keybind.h]): the row's console
-        // command runs through the same registry a typed line uses, and its
-        // effect lands as a request bit drained after this loop. The old per-key
-        // `if` chain is gone — adding a key action is a KeybindTable row plus a
-        // ConsoleCommand row, no app edit.
         refresh_console_ctx();
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
@@ -5747,9 +4025,6 @@ int main(int argc, char** argv) {
             }
             if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                 if (rebindCapture >= 0) {
-                    // The menu is listening: this key becomes the row's binding
-                    // (Esc cancels). Saved immediately — a rebind the app then
-                    // crashes on would otherwise be lost.
                     if (e.key.scancode != SDL_SCANCODE_ESCAPE)
                         binds.rebind(binds.at(static_cast<std::size_t>(rebindCapture)).action,
                                      static_cast<std::uint16_t>(e.key.scancode));
@@ -5757,34 +4032,11 @@ int main(int argc, char** argv) {
                     save_binds();
                     input.set_move_binds(game::keybind_move_binds(binds));
                 } else {
-                    // Открытая сетка владеет клавишами так же, как текстовый
-                    // ввод: обычные бинды молчат (E внутри инвентаря — это
-                    // «экипировать», а не глобальный interact), kBindTyping
-                    // пробиваются, чтобы закрыть то, что открыли.
-                    //
-                    // Консоль — по showConsole, НЕ по WantTextInput: фокус
-                    // слетает с поля после Enter или клика по логу, и одну
-                    // клавишу спустя WantTextInput уже false при открытой
-                    // консоли — так буквы набора дёргали бинды. И пока консоль
-                    // открыта, глушится ВСЯ таблица, включая kBindTyping-
-                    // тумблеры окон: их право пробивать typing существует,
-                    // чтобы I закрывала сетку, которая сама же и глушит, — а не
-                    // чтобы L в набранном `fly` открывала лифт (ровно это и
-                    // происходило). Единственное исключение — сам тумблер
-                    // консоли, иначе её нечем закрыть с клавиатуры.
                     const bool typing = showConsole ||
                                         ImGui::GetIO().WantTextInput ||
                                         shell.window != UiWindow::None;
                     const game::KeyBind* kb = binds.find_scancode(
                         static_cast<std::uint16_t>(e.key.scancode));
-                    // Plain rows fire only in live play; kBindAlways rows (menu,
-                    // console, hud) fire while paused, kBindTyping rows even
-                    // while a text field owns the keyboard — so the toggle key
-                    // can always close what it opened. This gate also stops a
-                    // vendor-filter keystroke from eating rations, which the old
-                    // chain happily did.
-                    // Playing — все бинды по typing-правилу; Pause и RunOver —
-                    // только kBindAlways (menu/console/hud/load). Intro/Menu — ничего.
                     if (kb &&
                         (shell.playing() ||
                          ((shell.screen == AppScreen::Pause ||
@@ -5820,21 +4072,11 @@ int main(int argc, char** argv) {
                            e.button.button == SDL_BUTTON_RIGHT) {
                     rmbHeld = false;
                 }
-                // МОГИЛА ЗАЖИМА-ВЗГЛЯДА НА ПКМ (приказ владельца 2026-08-31):
-                // ПКМ — вторая РУКА (эпик двух рук, план two-hands.md),
-                // взгляд остаётся тогглом Tab (mouselook-бинд).
-                // Feed movement/look events unless the HUD wants the cursor (only
-                // relevant when look is off — relative mode hides the cursor).
                 if (input.mouselook() || !ImGui::GetIO().WantCaptureMouse)
                     input.handle_event(e);
             }
         }
 
-        // --- console requests ---------------------------------------------
-        // Drain the one-shot request bits ([console.h]) that bound keys, menu
-        // buttons and typed console lines all set. The app performs each effect
-        // HERE, at its safe point — the same client-proposes/server-disposes
-        // seam the floor teleport rides.
         {
             using game::ConsoleRequest;
             const std::uint32_t reqs = consoleCtx.take_requests();
@@ -5842,14 +4084,6 @@ int main(int argc, char** argv) {
                 return (reqs & game::request_bit(r)) != 0;
             };
             if (has(ConsoleRequest::Quit)) running = false;
-            // --shot — ПРИБОР, а не игра: пауза под ним ЗАПРЕЩЕНА и слышна.
-            // Поймано 2026-10-01 при разложении raster: в прогонах харнесса
-            // меню «ПАУЗА» всплывало САМО (стрэй-Escape при смене фокуса окна,
-            // прогоны идут подряд) — и замер молча снимался с замороженного
-            // мира под полупрозрачной панелью, то есть прибор печатал честное
-            // число НЕ ТОЙ СЦЕНЫ. Ровно класс «прибор врёт молчанием».
-            // Гасим здесь, а не в биндах: источник события неизвестен, а
-            // запрет обязан стоять на ЕДИНСТВЕННОЙ точке смены экрана.
             if (shotPath && has(ConsoleRequest::Menu)) {
                 std::fprintf(stderr,
                              "[shot] пауза ОТКЛОНЕНА — измеряем, а не играем "
@@ -5858,9 +4092,6 @@ int main(int argc, char** argv) {
             } else if (has(ConsoleRequest::Menu) &&
                        (shell.screen == AppScreen::Playing ||
                         shell.screen == AppScreen::Pause)) {
-                // Esc: консоль закрывается первой, открытое UI-окно — вторым,
-                // пауза — третьей; мышь возвращается только когда поверх игры
-                // ничего не осталось.
                 if (shell.playing() && showConsole) {
                     showConsole = false;
                     sync_mouse_capture(shell.window == UiWindow::None);
@@ -5888,9 +4119,6 @@ int main(int argc, char** argv) {
             }
             if (has(ConsoleRequest::Hud)) showHud = !showHud;
             if (has(ConsoleRequest::Console)) {
-                // Opening frees the cursor so the input line is clickable; the
-                // '`' char itself is filtered in the InputText callback so the
-                // toggle never types into its own console.
                 showConsole = !showConsole;
                 consoleFocus = showConsole;
                 if (showConsole) {
@@ -5903,17 +4131,11 @@ int main(int argc, char** argv) {
                 sync_mouse_capture(!input.mouselook());
             }
             if (has(ConsoleRequest::Inventory)) {
-                // Открытие освобождает курсор для клеток; закрытие возвращает
-                // mouselook — сетка, в отличие от консоли, открывается по сто
-                // раз за ран, и «верни взгляд руками» стало бы налогом.
                 shell.toggle(UiWindow::Inventory);
                 sync_mouse_capture(shell.playing() &&
                                    shell.window == UiWindow::None &&
                                    !showConsole);
             }
-            // 3D Side-by-Side. Тумблер консольный и в настройках — клавиши он
-            // не получает: чистка 2026-08-28 сняла разовые действия с
-            // клавиатуры, и режим просмотра под то правило подходит целиком.
             if (has(ConsoleRequest::Stereo3d)) {
                 vrMode = !vrMode;
                 save_ui_cfg();
@@ -5923,16 +4145,7 @@ int main(int argc, char** argv) {
                              vrMode ? "включено" : "выключено",
                              static_cast<double>(vrIpd));
             }
-            // Здесь консольный `ride` вёл относительную поездку мимо машины
-            // лифта; снесён 2026-11-30 (владелец). Этаж меняется кабиной.
-            // Fly stays a PlayerCommand button: the bridge queues the edge and
-            // the server flips the state ([netcode-seam]).
             if (has(ConsoleRequest::Fly) && shell.playing()) input.queue_fly_toggle();
-            // Survival / persistence / trade one-shots are recorded as INTENT
-            // and acted on in the sim loop, exactly as before: they mutate pool
-            // rows or world state, which belongs on the sim's clock, not the
-            // window's. (Set even while paused so a menu button lands on the
-            // first tick after resume rather than vanishing.)
             if (has(ConsoleRequest::Heal)) healWanted = true;
             if (has(ConsoleRequest::Relief)) reliefWanted = true;
             if (has(ConsoleRequest::Possess)) possessWanted = true;
@@ -5986,9 +4199,6 @@ int main(int argc, char** argv) {
             // Z: pull the pin. One-shot like Interact — a held key would empty the
             // bag at the weapon's own cooldown, and a grenade is not an automatic.
             if (has(ConsoleRequest::Throw)) throwWanted = true;
-            // E брало работу на предложении — контракт, иначе квест; обе ветки
-            // снесены 2026-11-08. Остальные потребители E не тронуты: единая
-            // интеракция — дверь такой же потребитель, как терминал или ящик.
             if (has(ConsoleRequest::Interact)) {
                 interactWanted = true;
                 // Единая интеракция: дверь — такой же потребитель E, как
@@ -6000,39 +4210,14 @@ int main(int argc, char** argv) {
         // The layer the player is currently on drives sim + render below.
         // activeLayer already defined at frame top
 
-        // МИР-АВТОМАТ, шов кадра (ДО сим-писателей — порядок закон):
-        // 1) apply_readback — страницы, что автомат вернул прошлым кадром,
-        //    ложатся в CPU-канон: карв этого кадра режет уже СВЕЖУЮ воду
-        //    (инкремент 3 — обратный поток байт-копией, отставание <= кадра);
-        // 2) poll_activity — пробуждение соседей/усыпление по ActOut.
-        // Смена слоя = live-набор указывает в старый мир — сброс.
         if (mediumPass.ready() && activeLayer != kInvalidLayer) {
             if (mediumLayer != activeLayer) {
                 mediumLayer = activeLayer;
                 mediumPass.clear_live();
                 big_judge_reset(); // очередь дел указывала в уехавший этаж
                 mediumSubstepsDone = simTick / 4;
-                // БУДИЛЬНИК ЭТАЖА (вердикт владельца 2026-08-27, «висячая
-                // вода»): генераторный налив (pour_level падика) СПИТ с
-                // рождения — не в списке автомата, и висячую воду в шахтах
-                // не будит ничто (пуля ищет твёрдый атом и пролетает воду
-                // насквозь — наблюдение владельца). При активации этажа
-                // будим ВСЕ клетки с материей сред. Универсально через
-                // агрегаты S16.4 (medium_level пишет сам генератор в
-                // medium_recount) — будильник модуля не знает; вода с
-                // опорой оседает в подтик и засыпает нутром, висячая —
-                // честно падает автоматом на глазах. Скан 128³ один раз на
-                // смену слоя, не на тик.
                 {
                     World& mw = stack.layer(activeLayer);
-                    // ВОПРОС БУДИЛЬНИКА — ПОДВИЖНОСТЬ, НЕ ФАЗА. Прежде здесь
-                    // стоял medium_level != 0, а он считается по фазе
-                    // (Liquid|Gas), тогда как автомат двигает по СТРОКЕ
-                    // материала (mobile(): flow>0 || diffusion>0). Все 16
-                    // строк rubble подвижны при фазе Solid — висящая куча из
-                    // сейва не просыпалась НИЧЕМ (корень В2). Агрегат
-                    // подвижности печёт обход рождения тем же разбором, что
-                    // зовёт шов ([world/medium.h] medium_digest_*).
                     const std::uint8_t* mob = medium_mobile_data(mw);
                     static std::vector<std::uint32_t> wet;
                     wet.clear();
@@ -6058,15 +4243,6 @@ int main(int argc, char** argv) {
                                      "(скан %.1f ms, wake %.1f ms)\n",
                                      wet.size(), alarmScanMs, wakeMs);
                     }
-                    // ВХОДНАЯ РАЗВЁРТКА СУДЬИ (S20.5): единственный момент,
-                    // когда судья бегает по среде. Автомат двигает только
-                    // подвижную материю, а подвижное — не опора, значит ход
-                    // автомата не может осиротить статику ПО ПОСТРОЕНИЮ —
-                    // покадровый судья на изменениях масок был выброшен как
-                    // избыточный (и дорогой: 27k бюджетных флудов за 2000
-                    // кадров на floor 0). Остаются легаси-висяки старых
-                    // миров «статик на куче» — их снимает один суд клеток с
-                    // подвижной материей и их соседей на активации этажа.
                     {
                         static std::vector<std::uint32_t> mobileCells;
                         const auto tJudge = std::chrono::steady_clock::now();
@@ -6090,9 +4266,6 @@ int main(int argc, char** argv) {
                                          "%d converted\n",
                                          mobileCells.size(), judged);
                             if (judged > 0) {
-                                // Конверсия — писатель (S20.4): маска стоит,
-                                // а МАТЕРИАЛ стал подвижным. Что из этого
-                                // следует, решает строка `JudgeEntry`.
                                 geometry_changed(game::GeomWriter::JudgeEntry,
                                                  activeLayer,
                                                  judgeResult.dirtyCells,
@@ -6109,26 +4282,15 @@ int main(int argc, char** argv) {
             const auto ctMedA = std::chrono::steady_clock::now();
             if (voxelMirror.holds(stack.layer(activeLayer)) &&
                 !voxelMirror.entry_upload_pending()) {
-                // Список сдвинутого материала собирается, только когда его
-                // есть кому оплатить: светящаяся подвижная материя в словаре.
-                // Поле излучателей говорит шву, где светит СЕЙЧАС: в долг
-                // идут лишь клетки, где полю есть что менять (пометка пака
-                // «новая страница светит» или «поле считает — светит»).
                 mediumPass.apply_readback(
                     stack.layer(activeLayer), voxelMirror, &mediumMaskChanged,
                     game::kMatMobileEmitterAny ? &mediumPageChanged : nullptr,
                     g_emitterField.mat.size() == kMacroCells
                         ? g_emitterField.mat.data()
                         : nullptr);
-                // СНИМОК ШВА — ДОИГРЫШ (решение владельца 2026-12-02):
-                // подтики, простоявшие под долгом шва, номера не тратили, и
-                // их выдаёт заново догон ниже (кап 8/кадр) — эволюция
-                // материи остаётся функцией номера подтика (S16.3).
                 const std::uint64_t frozen = mediumPass.take_frozen_substeps();
                 mediumSubstepsDone -= std::min(frozen, mediumSubstepsDone);
             }
-            // ХОД ТЕКУЧЕГО — долг поля излучателей (заслонка фазы снята
-            // 2026-12-01): светящаяся жидкость/газ течёт — свет идёт за ней.
             if (!mediumPageChanged.empty())
                 (void)geometry_changed(game::GeomWriter::MediumMatter,
                                        activeLayer, mediumPageChanged,
@@ -6137,20 +4299,7 @@ int main(int argc, char** argv) {
                 regrow_check(stack.layer(activeLayer), voxelMirror, "шов",
                              simTick);
             g_mediumApplyMs = carve_ms_since(ctMedA);
-            // Маску от автомата меняют два события (S16.10 «падающее — не
-            // геометрия»): рыхлое УШЛО со своего места (бит гаснет) и рыхлое
-            // УЛЕГЛОСЬ (клетка дозрела в тишине — бит встаёт). Полёт масок не
-            // пишет. Изменённые клетки — нав-долг тем же патчем, что у карва
-            // (O(1)/клетка): по осевшему завалу ходят, дыра от уехавшего
-            // рубла проходима.
             if (!mediumMaskChanged.empty()) {
-                // Строка `Medium`: изменение пришло с GPU и двигает только
-                // подвижное — значит ни зеркалу, ни якорям, ни антуражу оно
-                // ничего не должно (S20.5), а допеканию, диффузии и спящим
-                // телам — должно: по осевшему завалу ходят, дыра от уехавшей
-                // кучи проходима, труп на уехавшей куче обязан проснуться.
-                // Замер §59.11-пересмотра: сколько тел будит ИМЕННО автомат
-                // (печать — rigid-stats).
                 {
                     if (currentFloor != g_maskChurnFloor) {
                         mask_churn_report(g_maskChurnFloor);
@@ -6170,63 +4319,16 @@ int main(int argc, char** argv) {
                     game::GeomWriter::Medium, activeLayer, mediumMaskChanged,
                     0x3ED1A000u);
             }
-            // Покадрового судьи связности на изменениях масок БОЛЬШЕ НЕТ
-            // (S20.5, замер 2026-08-29): автомат двигает только подвижную
-            // материю, подвижное — не опора, значит ход автомата не может
-            // осиротить статику по построению. Легаси-висяки снимает
-            // входная развёртка на активации этажа (блок будильника выше);
-            // писатели статики (карв, дверь) судят своими развёртками.
-            // poll_activity МЁРТВ: живой список и пробуждение строит сам GPU
-            // (GPU-резидентная петля, решение владельца 2026-08-24).
 
-            // БОЛЬШОЙ СУД (big-judge.md): порция флуда опоры или конверсии
-            // кадром; конвертированные клетки качаются в зеркало и автомат
-            // тем же швом, что entry-sweep (маски НЕ меняются — нав/свет/
-            // якоря не должники конверсии; их долги придут mediumMaskChanged
-            // когда автомат реально сдвинет рыхлое и когда оно уляжется).
-            // Порция суда переехала В СИМ-ЦИКЛ (2026-08-31, решение
-            // владельца): кадровый темп привязывал скорость обрушения к fps
-            // (60 порций/с на 60 fps, 30 на 30) — против закона каденса
-            // S16.3 «в игре ничего не должно зависеть от кадра». Теперь
-            // порция идёт на СИМ-ТИК (125 Гц) и стоит на паузе вместе с
-            // миром. Размер порции — крутить ПО ЗАМЕРУ [prof] big-judge.
         }
 
-        // --- fixed-step simulation ----------------------------------------
-        // Frozen while the pause menu is up; drop accumulated time so resuming
-        // does not fast-forward the missed interval. NOT frozen on the lift
-        // swap phases: the cabin never pauses (CANON S9 «КАБИНА — ИНВАРИАНТ»,
-        // owner 2026-11-28 — the lift columns are the frame's invariant
-        // structure, the floor is swapped AROUND them).
         if (shell.sim_frozen()) {
             simAccum = 0.0f;
         } else {
             simAccum += frameDt;
-            // The embodied AI steers against the live floor's baked danger field
-            // ([diffusion.md]); it is null when the floor seeds none -> threat reads
-            // 0 and no one flees, the scorer's stubbed-input stance ([ai.md]).
-            // Fetched once per frame: the fixed loop below never (re)creates it.
             World& activeWorld = stack.layer(activeLayer);
-            // `danger` is LIVE now: ai_panic_publish_step below writes panic into
-            // the field through the driver, diffusion_tick sweeps it, and ai_step's
-            // threat term reads a real number — the long-open §52 debt. The fetch
-            // is re-done after diffusion_tick inside the loop, because the first
-            // publish on a floor CREATES the field and this pre-loop pointer
-            // predates it.
             const Field<float>* danger = activeWorld.fields().find<float>("danger");
             const MacroGrid& activeGrid = activeWorld.grid();
-            // ЦЕНТРЫ ПУЗЫРЯ — РАЗ НА КАДР И ДО СИМ-ТИКОВ. Переехало сюда из
-            // секции рендера с F1 (2026-11-06): первым потребителем центров
-            // стал решатель рагдоллов внутри `rigid_body_step`, и он бежит
-            // ЗДЕСЬ, в сим-петле, а не там. Ставить центры в рендере значило
-            // бы кормить сим прошлым кадром — и, на первом кадре, пустым
-            // списком. Отбор ламп центров не читает вовсе: ему от присутствия
-            // нужен только радиус уровня (константа).
-            //
-            // ОТСЮДА, А НЕ ИЗ `compute_camera`: aspect свапчейна на этом месте
-            // кадра ещё неизвестен, а точка взгляда от него не зависит —
-            // `camera_eyes` ([sim/camera.h]) и есть та же дверь, суженная до
-            // «где глаза», с множественным числом от netcode.
             {
                 vec3 eyes[giga::kMaxPresenceCenters];
                 const std::uint32_t nEyes =
@@ -6236,23 +4338,11 @@ int main(int argc, char** argv) {
             int guard = 0;
             const auto profTickT0 = prof_now();
             while (simAccum >= kSimDt && guard++ < 8) {
-                // Age the noise field ONCE per tick, at the top ([noise.h]). Everything
-                // published later in this tick therefore gets a full tick of life before
-                // it can expire, and investigate_step below reads a field that nothing has yet
-                // mutated this tick — so a gunshot fired on tick N is investigated on
-                // tick N+1 rather than racing the pass that fired it.
                 const auto profNoiseT0 = prof_now();
                 game::noise_step(noiseField,
                                  static_cast<std::uint32_t>(kSimDt * 1000.0f + 0.5f));
                 prof_add(kProfNoise, profNoiseT0);
-                // Протухшее решение рук/брони забыто ДО подбора этого тика
-                // ([combat.h] equip_forget_step): находка в опустевшей клетке
-                // ложится в сумку, а не в руку (стенд 2026-11-30).
                 game::equip_forget_step(reg, pool);
-                // БОЛЬШОЙ СУД (big-judge.md): порция флуда опоры или
-                // конверсии НА СИМ-ТИК (не на кадр — закон каденса S16.3;
-                // переезд 2026-08-31). Конвертированные клетки качаются в
-                // зеркало и автомат тем же швом, что entry-sweep.
                 {
                     const auto profBigT0 = prof_now();
                     static std::vector<std::uint32_t> bigDirty;
@@ -6262,20 +4352,11 @@ int main(int argc, char** argv) {
                     // Отсюда и ниже — ДОЛГ ПИСАТЕЛЯ, своя строка профиля.
                     const auto profBigDebtT0 = prof_now();
                     if (!bigDirty.empty()) {
-                        // Строка `JudgeBig` — тот же вывод, что у суда входа
-                        // (плейтест владельца 2026-08-31: лампы висели в
-                        // пустоте после обрушения).
                         geometry_changed(game::GeomWriter::JudgeBig,
                                          activeLayer, bigDirty, 0x5EEDBEEFu);
                     }
                     prof_add(kProfBigDebt, profBigDebtT0);
                 }
-                // While the console is OPEN, WASD is text, not movement: skip
-                // the bridge and park the intent so the body does not glide on
-                // the last pre-console wishDir. The open inventory grid owns
-                // the keys the same way ([inventory.md]). showConsole, не
-                // `showConsole && WantTextInput`: фокус слетает с поля после
-                // Enter/клика по логу, и тело шло по WASD при открытой консоли.
                 if (showConsole || shell.window != UiWindow::None) {
                     if (reg.valid(player))
                         if (auto* c = reg.try_get<Controller>(player))
@@ -6283,10 +4364,6 @@ int main(int argc, char** argv) {
                 } else {
                     input.apply(reg, kSimDt);
                 }
-                // CARVE wall proof locomotion: input.apply clears wishDir from
-                // keyboard (no keys in --shot), so face+walk MUST land after
-                // apply and BEFORE controller_step consumes wishDir. The later
-                // shotAction=="wall" block only holds attackHeld + logs.
                 if (shotPath &&
                     (shotAction == "wall" || shotAction == "rpgcmbt") &&
                     reg.valid(player) &&
@@ -6340,9 +4417,6 @@ int main(int argc, char** argv) {
                         cam.yaw = std::atan2(bestDy, bestDx);
                         cam.pitch = 0.0f;
                         if (auto* ctl = reg.try_get<Controller>(player)) {
-                            // Walk старт и так дефолт (aim_player), но харнесс
-                            // не должен зависеть от чужого дефолта: wall walk
-                            // needs ground locomotion, спелим её явно.
                             ctl->fly = false;
                             // Always walk forward while out of unarmed reach
                             // (~1.9 m). wishDir.x is camera-local forward.
@@ -6351,12 +4425,6 @@ int main(int argc, char** argv) {
                         }
                     }
                 }
-                // CORPSHOT locomotion — тот же закон, что у wall выше: ходьба
-                // и наводка живут ТОЛЬКО здесь (после input.apply, до
-                // controller_step; wishDir camera-local). Поздний corp-блок
-                // держит атаку и жмёт E — его записи cam/wishDir были мертвы
-                // ДВАЖДЫ (перетирались пином ввода И несли Y-up рудимент
-                // atan2(dx,dz) с вертикалью в wishDir.z — d=74 навсегда).
                 if (shotPath && shotAction == "corp" && reg.valid(player) &&
                     shotFramesSeen >= 30) {
                     const vec3 ppos = reg.get<Transform>(player).pos;
@@ -6429,65 +4497,14 @@ int main(int argc, char** argv) {
                 }
                 // Embodied crowd (#12): needs decay, then the utility brain
 
-                // re-plans (identity-staggered) and steers each NON-player body's
-                // Velocity — BEFORE the controller/physics that integrate it, the
-                // same locomotion path as the player ([ai.md], [npcs.md]).
-                // PARKED: game::needs_step(reg, pool, kSimDt);  <- branch 3-arg call
-                // main already steps the clock at line ~1043 with the layer-scoped
-                // 4-arg signature and keeps its NeedsTick report for the HUD. The branch
-                // call operated on its per-entity Needs COMPONENT; main keeps the
-                // survival clock in the pool row, because the elevator destroys the body
-                // and a component would reset the clock on every floor ride.
-                // THE UTILITY AI, UNPARKED — and dormant, which is not the same as absent.
-                //
-                // It sat commented out because two systems writing Velocity fight every
-                // tick. That is now settled by a TOKEN rather than by hope: `AiBrain::motion`
-                // decides per body, and both foreign writers — wander_step and
-                // faction_feud_step — carry `if (ai_owns_motion(reg, e)) continue;`.
-                // ЗАМЕР СНЯТ КАК ПРОТУХШИЙ. Здесь стояло «MEASURED over 200
-                // ticks x 24 bodies: ai_step wrote Velocity 2400 times,
-                // wander_step 300» — снято 2026-10-12, потому что эти числа
-                // мерили дерево ДО сноса эрранд-ветки из `ai_step` (§83.5).
-                // Сегодня единственный владеющий интент — IntentFlee, а
-                // остальные двенадцать уходят в `MotionOwner::Wander`, то есть
-                // соотношение ОБРАТНОЕ. Арбитраж токеном от этого не слабее —
-                // «оба писателя в одном тике» по-прежнему невозможно по
-                // построению, и это держит `ai_owns_motion`, а не замер. Числа,
-                // которые не держат ни одного утверждения и при этом врут,
-                // хуже отсутствующих: следующий читатель будет планировать
-                // против них. [ai.h]
-                //
-                // `aiCfg.enabled` is TRUE and `aiMem` is passed every tick. Memory is the
-                // demand column owned above; null would disable recall/record bit-for-bit.
-                // `ai_init` attaches brains in finish_floor_nav; `ai_release` runs on floor
-                // leave (do_ride + --shot travel) and again inside FloorStreamer::unload.
-                // Clearing enabled mid-run without release would strand MotionOwner::Ai
-                // and freeze bodies under wander_step — that trap is what AIMEM closes.
-                // NOTE the `activeLayer` argument: the parked call was
-                // `ai_step(reg, pool, danger, activeGrid, simNow, kSimDt)` against an older
-                // SIX-argument signature with no layer, so it would not even have compiled
-                // if anyone had uncommented it. That is what "parked until adapted" was
-                // really hiding — a commented-out call is not a call, and nothing checks it.
-                // §23 hermetic flee: doors + activeWorld let IntentFlee steer toward
-                // door_nearest_shelter (sealed apartments) before −∇danger / memory.
-                // Эрранды по виду комнаты умерли (rooms-object F) — комнатную
-                // наводку интентов возвращает agent-goals скором S13.
                 const auto profDiffT0 = prof_now();
                 game::ai_panic_publish_step(reg, pool, diffusionDriver,
                                             activeWorld, activeLayer, kSimDt);
                 diffusion_tick(diffusionDriver, activeWorld, activeLayer, simTick);
                 prof_add(kProfDiffusion, profDiffT0);
                 danger = activeWorld.fields().find<float>("danger");
-                // ПРИБОР ВЕДЕНИЯ — ЧАСОВОЙ ВЗВОДИТСЯ ЗДЕСЬ, перед первым
-                // звеном цепочки, и снимается перед `slow_step`. Порог кадра
-                // 450 тот же, что у переписи нужд: `--floor K` срабатывает на
-                // 420-м, и замер обязан мерить ТОТ этаж, который просили.
                 const bool steerProbeOn =
                     (shotAction == "vedenie" && shotFramesSeen >= 450);
-                // ПРИБОР ВОСПРИЯТИЯ — ЧИТАЕТ, НЕ ПИШЕТ, поэтому стоит рядом и
-                // ничем не мешает цепочке. Проход раз в `kWanderPeriod` тиков,
-                // тем же стаггером, каким ходят заявители: вопрос «кто кого
-                // видит» между тиками почти не меняется, а цена у него O(n²).
                 if (shotAction == "zrenie" && shotFramesSeen >= 450 &&
                     (simTick % game::kWanderPeriod) == 0) {
                     game::sight_probe_pass(reg, activeGrid, noiseField, activeLayer,
@@ -6654,18 +4671,6 @@ int main(int argc, char** argv) {
                     game::steer_probe_begin(reg, activeLayer,
                                             steer_frame_of(&activeWorld.gravity()),
                                             steerProbe);
-                // ОДИН ПРОХОД ВОСПРИЯТИЯ — зрение и слух одной системой
-                // (S25.8). Стоит ПОСЛЕ старения шума (`noise_step`, верх тика)
-                // и диффузии, но ДО всех заявителей: бегство — первый и
-                // сильнейший, и оно обязано видеть воспринятое В ЭТОМ тике.
-                // Прибор ведения взводится ПОСЛЕ него, потому что восприятие
-                // скорости не пишет вовсе — у него нет `Velocity` в виде, и
-                // его заявку исполнит `guide_step` ниже.
-                // ЗАМКИ ПОД ВЗГЛЯДОМ — до всех заявителей хода и до двери
-                // действий: тело строки с `GazeLocksMove`/`GazeLocksAct`, на
-                // которое смотрит человек, этот тик не ходит и/или не действует
-                // (владелец 2026-12-01: «два ограничения, не сливать»). Взгляд —
-                // прошлого тика (`look_step` идёт после ведения).
                 (void)game::gaze_lock_step(reg, pool, activeLayer, simTick);
                 const auto profPerceiveT0 = prof_now();
                 perceiveTick = game::perceive_step(
@@ -6673,9 +4678,6 @@ int main(int argc, char** argv) {
                     simTick, &activeWorld.gravity(), &nav.zones());
                 prof_add(kProfAcoustics, profPerceiveT0);
                 heardMobs = perceiveTick.heard;
-                // ЗАМЕР ВОСПРИЯТИЯ — накопительный, той же формы, что у
-                // ведения: тиковая строка соврала бы, потому что тело
-                // посещается раз в `kPerceivePeriod`.
                 if (shotAction == "zrenie" && shotFramesSeen >= 450) {
                     perceiveSum.bodies += perceiveTick.bodies;
                     perceiveSum.blind += perceiveTick.blind;
@@ -6737,39 +4739,12 @@ int main(int argc, char** argv) {
                     &aiMem, nullptr, &activeWorld, &bus, simTick, &nav.zones());
                 if (steerProbeOn)
                     game::steer_probe_after(reg, game::SteerLink::Flee, steerProbe);
-                // (AGENT-GOALS ИНКРЕМЕНТ A СНЕСЁН 2026-09-30 вместе с
-                // game/goals.*: скорер S13.2 печатал argmax под
-                // GIGA_GOALS_DBG и на движение не влиял НИКОГДА. Решение
-                // владельца — убить: S13 как замысел закрыт, развилка
-                // «13 интентов, 12 из которых дают одно движение»
-                // ([ai.cpp] :885-901) остаётся открытой в problems.md §83,
-                // но закрывать её будет ДВИЖЕНИЕ, а не второй решатель
-                // рядом с первым.)
-                // Intent first, wardrobe second: the equip DECIDER re-scores
-                // each body's bag on its own staggered slot. [ai.h] [equip.h]
                 game::ai_equip_step(reg, pool, activeLayer, simTick);
                 prof_add(kProfAi, profAiT0);
-                // AIMEM proof trail: once nav has brains and AI is on, emit a
-                // compact stderr pulse so a --shot harness can assert the store
-                // is live (rows/writes/recalled) without parsing the HUD.
                 if (aiCfg.enabled && (lastAimemLogTick == ~0ull ||
                                      simTick - lastAimemLogTick >= 60ull)) {
                     lastAimemLogTick = simTick;
-                    // ЭРРАНД-ПОЛОВИНА ПУЛЬСА ВЕРНУЛАСЬ 2026-10-01, и вернулась
-                    // другой: прежняя печатала поля по flow-полям вида комнаты
-                    // (умерли в rooms-object F), эта печатает выбор СУММОЙ.
-                    // `judged`/`bins` здесь не украшение — это ЦЕНА запроса
-                    // числом: гейт плана «< 0.1 мс» был нарушен в инкременте A
-                    // ровно перебором всех 14742 комнат, и единственное, что
-                    // отличает отсечку работающую от объявленной, — счёт.
                     std::fprintf(stderr,
-                                 // Тег `[errand]`, а НЕ `[place]`: последний уже
-                                 // занят отладкой расстановки тел в
-                                 // `src/game/save.cpp` («[place] MOVE body»), и
-                                 // живой прогон 2026-10-01 выдал 245 её строк —
-                                 // пульс дела утонул бы в них, а замер стал бы
-                                 // неоднозначным ровно тем способом, которым
-                                 // прибор врёт СЦЕНОЙ (§85).
                                  "[errand] STEP tick=%llu seen=%u pick=%u walk=%u "
                                  "arrive=%u serve=%u unreach=%u offnav=%u idle=%u "
                                  "judged=%u bins=%u zdist=%u/%u\n",
@@ -6780,11 +4755,6 @@ int main(int argc, char** argv) {
                                  placeTick.unreachable, placeTick.offnav,
                                  placeTick.idle, placeTick.judged, placeTick.bins,
                                  placeTick.zoneDistSum, placeTick.zoneDistBodies);
-                    // ДЕЯНИЕ НУЖДЫ (S24) — СВОЯ СТРОКА, и в ней ПРИЧИНЫ
-                    // недобора, а не только успехи: `corridor` (стоит вне
-                    // комнат) и `nothing` (комнате нечего дать) — ровно те две
-                    // причины, которые перепись назвала главными, и без них
-                    // «деяний ноль» опять было бы неотличимо от «толпа сыта».
                     std::fprintf(stderr,
                                  "[serve] STEP tick=%llu hold=%u began=%u "
                                  "applied=%u consumed=%u bag=%u broke=%u corridor=%u "
@@ -6814,17 +4784,6 @@ int main(int argc, char** argv) {
                                  patrolTick.offnav, patrolTick.idle,
                                  patrolTick.zoneDistSum,
                                  patrolTick.zoneDistBodies);
-                    // ТЕ ЖЕ ИМЕНА И ТОТ ЖЕ ПОРЯДОК, что у дела и наряда
-                    // (§88/F.2): `stuck` стал `unreach`, появились `offnav` и
-                    // `zdist`. Три прохода ходьбы теперь читаются одним
-                    // `awk`-выражением, а не тремя — ровно это и делает перевод
-                    // третьего сверяемым с двумя переведёнными. `chase` и
-                    // `packed` остаются своими: первый считает тела, у которых
-                    // нав не спрашивался ВОВСЕ, второй — тела, у которых цель
-                    // пачковая и предела дальности не имеет по построению
-                    // ([game/wander.h] `pack_target_zone`), и без него
-                    // прибытия, делённые на всех ведомых, занижали бы работу
-                    // одиночного ходока.
                     std::fprintf(stderr,
                                  "[wander] STEP tick=%llu seen=%u walk=%u "
                                  "arrive=%u repick=%u unreach=%u offnav=%u "
@@ -6849,12 +4808,6 @@ int main(int argc, char** argv) {
                                  aiTick.memoryFled, aiMem.rows(),
                                  aiMem.writes(), aiMem.coalesced(),
                                  aiMem.evictions(), aiMem.resident_bytes());
-                    // THE HISTOGRAM IS THE ACCEPTANCE NUMBER, not own_ai alone.
-                    // [problems.md] §27's diagnosis is that the crowd's argmax is a
-                    // pure function of (faction, id) and therefore CONSTANT IN
-                    // TIME; a histogram that moves between two of these lines is
-                    // the evidence that the scorer became a decision. Printed on
-                    // the same 60-tick cadence so a --shot harness can diff two.
                     char intents[256];
                     int at = 0;
                     for (std::uint8_t i = 0; i < game::kIntentCount; ++i) {
@@ -6873,20 +4826,6 @@ int main(int argc, char** argv) {
                 prof_add(kProfController, profCtlT0);
                 if (steerProbeOn)
                     game::steer_probe_after(reg, game::SteerLink::Player, steerProbe);
-                // Steer the crowd BEFORE physics: wander writes horizontal
-                // velocity, physics integrates it and resolves collision.
-                //
-                // ЗДЕСЬ ТИКАЛ БАНК (`bank_open` + `bank_step`), и проводка стояла
-                // именно в сим-цикле, а не у travel-сайтов, потому что «починили
-                // один из двух» на них ловили дважды. Система снесена 2026-11-08;
-                // правило, которым она была оправдана, остаётся: пер-тиковую
-                // работу вешать на ОДИН шов кадра, а не на каждое место, где
-                // меняется этаж.
-                // Samosbor advances HERE — after controller_step, before
-                // wander_step — for the three reasons in [samosbor.h]: the seal can
-                // kill and must precede finalize_deaths by a whole tick; behaviour
-                // systems must never read a stale phase; and anything spawned on a
-                // transition needs physics in the same tick.
                 {
                     const game::SamosborTransition tr_ =
                         game::samosbor_step(samosbor,
@@ -6894,14 +4833,6 @@ int main(int argc, char** argv) {
                                                 kSimDt * 1000.0f + 0.5f),
                                             currentFloor, sbRng);
                     if (tr_.cycleEnded) ++samosborCycles;
-                    // PRINT THE NUMBER EVERY RUN ([AGENTS.md] §Measure). The central
-                    // crisis mechanic printed NOTHING to stderr — not a phase change,
-                    // not a variant, not the count — so "did a samosbor happen in that
-                    // run?" was unanswerable outside the HUD, and every claim about the
-                    // clock (including the two silent defects fixed at the ride sites)
-                    // had to be argued from the source instead of read off a log. One
-                    // line per TRANSITION, not per tick: transitions are rare by design
-                    // (>= 45 s apart at the floor), so this cannot flood.
                     if (tr_.warningBegan || tr_.activeBegan || tr_.activeEnded ||
                         tr_.cycleEnded) {
                         std::fprintf(stderr,
@@ -6918,26 +4849,6 @@ int main(int argc, char** argv) {
                                      tr_.activeEnded ? "ENDED " : "",
                                      tr_.cycleEnded ? "CYCLE " : "");
                     }
-                    // ТУМАН САМОСБОРА — ВЖИВЛЁН 2026-09-30 (решение владельца
-                    // «подключить»). До этого дня `samosbor_fog_tick` был
-                    // построен, покрыт тестами, ОТЛОЖЕН строкой в аллоулисте
-                    // [tools/check_wired.cmake] — и не звался ниоткуда, из-за
-                    // чего bugs.md Л3 «самосбор наступает пустым» был не багом,
-                    // а точным описанием: кризис менял фазу, красил экран и не
-                    // приводил НИКОГО.
-                    //
-                    // Место вызова продиктовано контрактом [mob_spawn.h]: ОДИН
-                    // безусловный вызов из того же braced-блока, что и
-                    // `samosbor_step`, до `wander_step` и `physics_step` — свежая
-                    // голова обязана получить цель и осесть в том же тике, в
-                    // котором появилась. Всё остальное (фаза, каданс, перепись,
-                    // потолок, уборка при `activeEnded`) гейтится ВНУТРИ, поэтому
-                    // здесь нет ни одного `if`: своё `if` тут и было бы вторым
-                    // законом рядом с первым.
-                    //
-                    // Якорь — носитель камеры, и это не «игрок особенный»: давление
-                    // меряется вокруг сущности, а невалидный якорь или якорь на
-                    // другом слое функция считает тихим no-op'ом сама.
                     {
                         const game::FogTickReport fog = game::samosbor_fog_tick(
                             reg, activeWorld, samosbor, tr_, activeLayer, player,
@@ -6945,10 +4856,6 @@ int main(int argc, char** argv) {
                             game::danger_for_hostility(
                                 spec_for_floor(currentFloor)->hostility),
                             simTick);
-                        // Печатаем ТОЛЬКО когда что-то произошло: каданс 2 с, а
-                        // переписи ещё реже, так что строка не может залить лог —
-                        // и без неё «пришёл ли кто-нибудь из тумана» снова стало
-                        // бы недоказуемым, ровно как было до сегодня.
                         if (fog.spawned != 0 || fog.despawned != 0) {
                             std::fprintf(stderr,
                                          "[fog] tick=%llu floor=%d +%u -%u "
@@ -6965,12 +4872,8 @@ int main(int argc, char** argv) {
                         }
                     }
 
-                    // The seal is ONE SHOT, not a per-tick drain. Modelled as a DoT a
-                    // 15-minute samosbor at |z|=50 would deal 3600 damage instead of
-                    // 4 — the correction that mattered most in the port.
                     if (tr_.sealed && reg.valid(player)) {
                         bool playerSheltered = false;
-                        // МОГИЛА ДВЕРЕЙ (2026-08-28). Гермо-укрытий нет — новая дверь вернёт их своим законом.
                         if (!playerSheltered) {
                             const game::SamosborPressure sp =
                                 game::samosbor_unsheltered_pressure(
@@ -6992,14 +4895,6 @@ int main(int argc, char** argv) {
                         }
                     }
                 }
-                // Exhaustion costs movement speed, not HP — three stacking HP
-                // drains is a death spiral with no decision in it. Applied to the
-                // live Controller each tick rather than baked into it, so recovering
-                // sleep restores the speed with nothing to remember. [needs.h]
-                // Status content layer: age slots, then fold move mult into the
-                // Controller before controller_step's writers are overridden next
-                // tick. Root forces moveSpeed 0 (Paupsina leading window).
-                // Needs exhaustion and status multiply — both bite.
                 if (reg.valid(player)) {
                     const std::uint32_t dtMs =
                         static_cast<std::uint32_t>(kSimDt * 1000.0f + 0.5f);
@@ -7008,15 +4903,6 @@ int main(int argc, char** argv) {
                         float sm = game::status_move_mult_e3(playerStatus) / 1000.0f;
                         if (game::status_is_rooted(playerStatus))
                             sm = 0.0f;
-                        // ТЕМП ТЕЛА (CANON S30 п.7) — ОДНА дверь множителей для
-                        // любого тела (`body_pace@game/encumbrance.h`: нужды ×
-                        // ноша × ловкость, пишет `encumbrance_step` в
-                        // `Climb::pace`); ведение жителя читает то же число.
-                        // Статус пока только у носителя — РАСХОЖДЕНИЕ S29.4,
-                        // закроет эпик effects Ш1 тем же швом.
-                        // ПОХОДКА (владелец 2026-12-01) — та же дверь, что у
-                        // жителя в `guide_step`: шаг или бег по замыслу ввода,
-                        // прибавку бега режет жажда (`Climb::run`), затем темп.
                         const Climb* paceOf = reg.try_get<const Climb>(player);
                         const float gait = game::gait_speed(
                             ctl_->run ? game::kRunSpeedMps : game::kWalkSpeedMps,
@@ -7057,11 +4943,6 @@ int main(int argc, char** argv) {
                         auto& cam = reg.get<CameraTag>(player);
                         cam.yaw += 0.015f;
                     }
-                    // attack stays held every tick (like LMB); interact is
-                    // one-shot-per-tick like E. save/load fire ONCE after all
-                    // --ride hops have landed so the snapshot is the deep floor,
-                    // not the hub. shotFramesSeen is presented-frame count and
-                    // lags sim ticks; rides fire at presented % 420 == 0.
                     if (shotAction == "rpgcmbt" && reg.valid(player)) {
                         // RPGCMBT-SHOT: force a loud sheet so scaled melee
                         // is visible in stderr + HUD (random_rpg is modest).
@@ -7097,11 +4978,6 @@ int main(int argc, char** argv) {
                         // Hold attack every tick (same as wall/attack).
                         attackHeld = true;
                     } else if (shotAction == "mag" && reg.valid(player)) {
-                        // MAGSHOT: live proof that PlayerRanged.magCount survives
-                        // elevator body-swap under --shot --ride. Unit pin owns the
-                        // pure seam (test_elevator FOR1/MAG1); this stamps a
-                        // distinctive partial mag + gun so the HUD gun line and
-                        // stderr can show the same count after each hop.
                         static bool magForced = false;
                         static int magLastRideLog = -1;
                         static std::uint16_t magStamp = 7;
@@ -7130,9 +5006,6 @@ int main(int argc, char** argv) {
                                     inv.slots[0] = game::ItemSlot{gun, 1};
                                     inv.slots[1] = game::ItemSlot{def.ammo, 30};
                                     game::PlayerRanged pr{};
-                                    // S22: таймеров в руке нет — занятость
-                                    // живёт окном (`Acting`), и свежая рука
-                                    // свободна по построению.
                                     pr.hand[0].magCount = magStamp;
                                     pr.hand[0].weapon = gun;
                                     pr.shots = 42;
@@ -7184,16 +5057,6 @@ int main(int argc, char** argv) {
                         interactWanted = true;
                     } else if (shotAction == "grenade" && reg.valid(player) &&
                                shotFramesSeen >= 30) {
-                        // GRENSHOT — the live half of the grenade proof, and the one
-                        // reading that cannot be argued with from a comment: the
-                        // player throws AT HIS OWN FEET and the log has to show his
-                        // own HP going down.
-                        //
-                        // Automates the stock and the aim only. The throw runs through
-                        // the real `player_throw_step`, the flight and the blast
-                        // through the real `projectile_step`, and the hole through the
-                        // real `carve_sphere` — the [carve] COMBAT line a few hundred
-                        // lines down prints it.
                         static bool grenForced = false;
                         static bool grenThrown = false;
                         static std::int16_t grenHpBefore = 0;
@@ -7264,14 +5127,6 @@ int main(int argc, char** argv) {
                         }
                     } else if (shotAction == "corp" && reg.valid(player) &&
                                shotFramesSeen >= 30) {
-                        // CORPSHOT: наводка и ходьба — у РАННЕГО блока (тот
-                        // же закон, что wall: после input.apply, до
-                        // controller_step). Здесь — держать атаку и один раз
-                        // нажать E, когда ФОКУС реально взял труп: ветка
-                        // трупа лестницы E переведена на прицел, и харнесс
-                        // обязан доказывать ровно этот путь. g_focus
-                        // считается на вершине кадра — «навёлся и сразу жму»
-                        // невозможно, E уходит кадром позже.
                         const vec3 ppos = reg.get<Transform>(player).pos;
                         bool corpseNear = false;
                         for (auto cEnt :
@@ -7287,9 +5142,6 @@ int main(int argc, char** argv) {
                                 break;
                             }
                         }
-                        // One real E press after the kill. Holding interact every
-                        // tick re-fires the loot screen on an empty searched
-                        // corpse and floods stderr.
                         if (corpseNear && !shotActionConsumed) {
                             if (g_focus.what == game::Focus::What::Entity &&
                                 g_focus.kind == game::InteractKind::Corpse) {
@@ -7397,20 +5249,12 @@ int main(int argc, char** argv) {
                     } else if (!shotActionConsumed && shotAction == "carve" &&
 
                                shotFramesSeen >= 30 && nav.ready()) {
-                        // One demolition charge ahead of the camera, once the
-                        // nav bake has landed — the same request path the
-                        // console `carve` row sets, so the screenshot
-                        // exercises the real seam ([world/destruct.h]).
                         consoleCtx.carveRadius = 1.5f;
                         consoleCtx.carvePower = 0xFFFF;
                         shotActionConsumed = true;
                     } else if (!shotActionConsumed && shotAction == "status" &&
 
                                shotFramesSeen >= 30) {
-                        // STATUS proof: каждая строка data/status.csv кладётся
-                        // настоящим status_apply — move_e3 падает ниже 1000, а
-                        // строка с корневым окном даёт rooted. Перебором строк:
-                        // код статусы не называет (владелец 2026-12-01).
                         for (std::size_t si = 0; si < game::kStatusCount; ++si)
                             game::status_apply(playerStatus,
                                                static_cast<game::StatusId>(si),
@@ -7424,23 +5268,6 @@ int main(int argc, char** argv) {
                         shotActionConsumed = true;
                     } else if (!shotActionConsumed && shotAction == "nuzhdy" &&
                                shotFramesSeen >= 450) {
-                        // Порог 450, а не 30: `--floor K` срабатывает на кадре
-                        // 420, и перепись обязана мерить ТОТ этаж, который
-                        // просили, иначе прибор честно отвечает про другой мир.
-                        // ПЕРЕПИСЬ ЦИКЛА НУЖД НА ЖИВОЙ МАШИНЕ. Образец — ветка
-                        // `status` выше: настоящие примитивы, а не мок, и ответ
-                        // ПЕЧАТАЕТСЯ, потому что дебаг-портянка худа скрыта.
-                        //
-                        // Зачем прибор ДО лечения: «толпа умирает по
-                        // построению» — утверждение о ПРИЧИНЕ, а причин у
-                        // недобора три (нечего хотеть / некуда идти / нечем
-                        // утолить), и в счётчиках `[errand]` они неразличимы.
-                        // Этот заход обязан поставить счётчик ПРИЧИН прежде,
-                        // чем объяснять недобор (урок 2026-11-08).
-                        //
-                        // Список глаголов НЕ зашит: обход идёт по kVerbCount и
-                        // печатает строку, у которой ненулевое хоть что-то, —
-                        // новый глагол в verbs.csv попадает в перепись сам.
                         std::uint32_t roomsWith[game::kVerbCount] = {};
                         std::int64_t sumDecl[game::kVerbCount] = {};
                         std::int64_t sumSup[game::kVerbCount] = {};
@@ -7491,10 +5318,6 @@ int main(int argc, char** argv) {
                             bool any = false;
                             for (std::size_t v = 0; v < game::kVerbCount; ++v) {
                                 if (demand[v] <= 0) continue;
-                                // Глагол «шататься» спрос имеет ВСЕГДА
-                                // (kDemandWanderFloor), поэтому «хочет
-                                // хоть что-то» считается без него — иначе
-                                // счётчик был бы тождеством.
                                 if (v != game::kVerbWander) any = true;
                                 ++wanters[v];
                                 sumDem[v] += demand[v];
@@ -7547,27 +5370,6 @@ int main(int argc, char** argv) {
                                 wanters[v],
                                 static_cast<long long>(sumDem[v]), topHere[v]);
                         }
-                        // ФАЗА 2 ТОЙ ЖЕ ВЕТКИ: СТАРИМ ТОЛПУ. Без этого прибор
-                        // мерит СЫТУЮ толпу — а сытая толпа законно не делает
-                        // ничего, и «деяний ноль» неотличимо от «деяние не
-                        // работает». Терпение строки глагола (S13.5) держит
-                        // спрос на нуле, пока недостаток мал, и дойти до
-                        // настоящего недостатка стоит минут СИМ-ВРЕМЕНИ,
-                        // которых у прогона в 700 кадров нет (замер: 780 тиков
-                        // = 6.2 с сима).
-                        //
-                        // Старение идёт НАСТОЯЩИМ КЛОКОМ (`needs_advance` одним
-                        // большим dt) — дословно тот же приём, которым
-                        // `needs_roll_resident` разводит толпу по её суткам:
-                        // состояние тела всегда такое, какое обычный клок мог
-                        // бы произвести, и ретюн расхода везёт прибор за собой.
-                        //
-                        // 300 с, а не «побольше»: на этом числе жажда уходит
-                        // далеко за своё терпение (вода ≈ 21 из 100 при начале
-                        // рампы на 50), а до ОТКАЗА бара (ноль, минус HP) ещё
-                        // 170 с — то есть прибор мерит ГОЛОДНУЮ толпу, а не
-                        // умирающую, и деяние успевает случиться прежде, чем
-                        // кто-нибудь умрёт.
                         std::uint32_t aged = 0;
                         for (auto [e, nr, tr] :
                              reg.view<const game::NpcRef, const Transform>()
@@ -7589,19 +5391,6 @@ int main(int argc, char** argv) {
                         shotActionConsumed = true;
                     } else if (shotAction == "utolenie" && reg.valid(player) &&
                                shotFramesSeen >= 450) {
-                        // ЖИВОЕ ДОКАЗАТЕЛЬСТВО ОДНОЙ ДВЕРИ УТОЛЕНИЯ (CANON S27.1)
-                        // НАСТОЯЩИМИ НАМЕРЕНИЯМИ ЧЕЛОВЕКА: те же поля
-                        // `useItemWanted` и `reliefWanted`, что пишут кнопка
-                        // «Использовать» и клавиша P, тот же блок двери ниже по
-                        // тику, тот же поллер. Прибор только кладёт бутылку в
-                        // сумку, ставит жажду и давление — и ПЕЧАТАЕТ, что
-                        // случилось: до окна, после окна, по шагам.
-                        //   шаг 1: «Использовать» питьё → окно, бутылка уходит
-                        //          из сумки сразу, вода течёт квантами всё окно;
-                        //   шаг 2: P → окно облегчения, давления — в ноль.
-                        // Порог 450 — как у `nuzhdy`: `--floor K` срабатывает на
-                        // кадре 420. Мгновенного пути в дереве нет — значит, бар
-                        // между «начато» и «свершилось» обязан РАСТИ ПОСТЕПЕННО.
                         static int utolStage = 0;
                         const auto* nrH = reg.try_get<game::NpcRef>(player);
                         if (nrH != nullptr && pool.valid(nrH->id)) {
@@ -7673,13 +5462,6 @@ int main(int argc, char** argv) {
                                 utolStage = 5;
                             }
                             if (utolStage >= 3 && utolStage <= 5) {
-                                // МОЧА — МАТЕРИЯ АВТОМАТА: каждые 125 тиков —
-                                // сколько атомов `urine` в кубе 9³ клеток вокруг
-                                // тела и на какой высоте (клетка z) самый
-                                // нижний. Субвоксель рождён в точке тела;
-                                // автомат обязан его ВЕСТИ — падение вниз видно
-                                // сдвигом нижней клетки, а число атомов не
-                                // меняется (материя сохраняется).
                                 if (simTick % 125u == 0u) {
                                     World& uw = stack.layer(activeLayer);
                                     const vec3 up = reg.get<Transform>(player).pos;
@@ -7715,25 +5497,8 @@ int main(int argc, char** argv) {
                             }
                         }
                     } else if (shotAction == "letopis" && reg.valid(player)) {
-                        // ЛЕТОПИСЬ (S21) НА ЖИВОЙ МАШИНЕ, а не в стенде.
-                        // Образец — ветка `status` выше: настоящий путь, не
-                        // мок, и ответ ПЕЧАТАЕТСЯ, потому что дебаг-портянка
-                        // по умолчанию скрыта и скриншотом худ не проверить.
-                        //
-                        // Деяние публикует СОСЕД, а свидетелем становится
-                        // игрок: он такая же запись пула («игрок не
-                        // особенный»), и это ровно тот шов, которым память
-                        // стоит на восприятии. Удар выбран за слышимость
-                        // (hear_m = 10 м из verbs.csv) — луч зрения в
-                        // коридоре мог бы и не дойти, и прибор мерил бы
-                        // геометрию вместо летописи.
                         const vec3 me = reg.get<Transform>(player).pos;
                         if (!shotActionConsumed && shotFramesSeen >= 30) {
-                            // Нужна ПАРА в пределах слышимости удара: деяние
-                            // без воспринявшего законно и ничего не оставляет
-                            // (в этом и закон), поэтому прибор ищет соседей, а
-                            // не ближайшее тело к камере — иначе он мерил бы
-                            // расстановку толпы.
                             Entity actor = entt::null;
                             game::NpcId victim = game::kInvalidNpc;
                             float best = 1e30f;
@@ -7782,13 +5547,6 @@ int main(int argc, char** argv) {
                                 floorRooms, static_cast<int>(me.x / kCellSize),
                                 static_cast<int>(me.y / kCellSize),
                                 static_cast<int>(me.z / kCellSize));
-                            // Печатаются ВСЕ ТРИ запроса: «рядом» и «рядом
-                            // этого рода» спрашиваются про комнату КАМЕРЫ
-                            // (деяние случилось в комнате соседей, поэтому
-                            // ноль здесь — правильный ответ, а не промах), а
-                            // «недавно» — про мир, и вот оно находит факт.
-                            // Строка — `fact_line`: слова выводятся сейчас, в
-                            // кольце их нет.
                             const game::Fact* newest = nullptr;
                             const std::uint32_t world = game::chronicle_recent(
                                 chron, game::kVerbStrike, simTick, &newest);
@@ -7827,14 +5585,6 @@ int main(int argc, char** argv) {
                         }
                     }
                 }
-                // ПОРЯДОК БОЛЬШЕ НЕ АРБИТРАЖ, И ЭТО ГЛАВНАЯ ПЕРЕМЕНА. Прежде
-                // наряд стоял перед прогулкой ПОТОМУ, что забирал токен, а
-                // прогулка его читала; `investigate_step` этого порядка не
-                // знал и перебивал прогулку — 45 двойных записей за 250 тиков
-                // по прибору. Теперь каждый проход ЗАЯВЛЯЕТ цель со своим
-                // РАНГОМ ([game/guide.h]), сильный перебивает слабого одним
-                // сравнением, а порядок вызовов влияет только на то, кто
-                // раньше ОТКАЖЕТСЯ от работы по чужой сильной заявке.
                 const auto profPatrolT0 = prof_now();
                 patrolTick = game::ai_patrol_step(
                     reg, nav.zones(), activeLayer, &activeWorld.gravity(),
@@ -7842,41 +5592,12 @@ int main(int argc, char** argv) {
                 prof_add(kProfPatrol, profPatrolT0);
                 if (steerProbeOn)
                     game::steer_probe_after(reg, game::SteerLink::Patrol, steerProbe);
-                // ДЕЛО ПОСЛЕ НАРЯДА И ПЕРЕД ПРОГУЛКОЙ — тот же порядок
-                // рангов: бегство → наряд → ДЕЛО → прогулка. Каждый следующий
-                // отказывается от работы по телу, уже заявленному сильнейшим
-                // (`steer_claimed_by_stronger`). Здесь ЗАМКНУЛОСЬ
-                // звено S12–S13: спрос из нужд × предложение комнаты − путь
-                // выбирает МЕСТО, и тело туда идёт ([game/place.h]).
-                // ...и ЗАМКНУЛОСЬ оно здесь же (S24): тело, которому сумма
-                // ответила «ничего не обгоняет место под ногами», СОВЕРШАЕТ
-                // деяние над предложением этого места — окном `Acting`, с
-                // контактным кадром в конце ([game/serve.h]).
-                //
-                // ОДИН ПОЛЛЕР ОКОН ДЕЯНИЯ — ДО прохода дела (CANON S27.1): он
-                // рвёт окно тела, ушедшего от дела (заявки бегства и наряда уже
-                // поданы выше), и снимает контактный кадр у ЛЮБОГО тела —
-                // жителя и носителя камеры одной дверью. Проход дела дальше
-                // спрашивает только «держит ли тело деяние».
                 const auto profServeT0 = prof_now();
                 serveTick = game::ServeTick{};
-                // Мир слоя — в МОМЕНТ вызова, как у клока нужд: ссылка
-                // `activeWorld`, взятая в начале кадра, после F9 посреди
-                // сим-петли смотрела бы в мир прежнего слота.
                 game::serve_step(game::ServeCtx{reg, pool, floorRooms, &bus,
                                                 simTick, &stack.layer(activeLayer),
                                                 &excretedCells},
                                  activeLayer, serveTick);
-                // ОБРЫВ ДЕЯНИЯ ЧЕЛОВЕКА — СЛОВОМ НА СТЕКЛЕ: F на ходу откроет
-                // окно и тут же сорвёт его, и без слова это выглядело бы как
-                // «ничего не произошло». Окно, закрытое без эффекта (`applied`
-                // ноль), — сорвано; севшее — нет.
-                // Тело ушло из реестра посреди окна (смерть, уборка слоя) —
-                // забываем его молча: иначе висящая сущность навсегда
-                // заслонила бы слежку за следующим деянием.
-                //
-                // Вселение посреди деяния: камера ушла в другое тело — исход
-                // прежнего тела стеклу НОВОГО не принадлежит, забываем молча.
                 if (deedBody != entt::null &&
                     (!reg.valid(deedBody) || deedBody != player))
                     deedBody = entt::null;
@@ -7887,11 +5608,6 @@ int main(int argc, char** argv) {
                         da != nullptr
                             ? game::act_slot(*da, game::ActSlot::Body).applied
                             : 0u;
-                    // Два исхода окна-потока, значением: сорвано — поток
-                    // кончился раньше конца (`applied` 0; отдано то, что
-                    // успело), или отдало всё. «Впустую» у потока не бывает:
-                    // предмет берётся в начале, место пересчитывается каждый
-                    // квант.
                     if (ap == 0u) {
                         std::snprintf(deedNote, sizeof deedNote, "ПРЕРВАНО");
                         deedNoteAt = simTick;
@@ -7921,39 +5637,15 @@ int main(int argc, char** argv) {
                 if (steerProbeOn)
                     game::steer_probe_after(reg, game::SteerLink::Walk, steerProbe);
 
-                // NPC-vs-NPC: bodies holding a staggered fight licence steer at their
-                // nearest enemy and swing when it is in reach. ЗАЯВИТЕЛЬ РАНГА
-                // `Feud` (CANON S30 п.5): стоять у выстрела и в замахе, к врагу —
-                // дверью пеленга; поэтому ДО единственного писателя, после прогулки
-                // и погони (вражда сильнее их рангом, а не порядком). И по-прежнему
-                // BEFORE physics_step so reach is tested against pre-integration
-                // positions: a 1 cm error at a 1.35 m/s walk over one 8 ms step, three
-                // orders of magnitude inside the 1.9 m unarmed reach.
-                //
-                // A feud can never kill a crowd body — damage to anyone but the camera
-                // holder is floored at hp-1, because nothing in this game heals a
-                // resident and a lethal feud would be a one-way population drain with
-                // no counterplay. The camera holder IS killable: the player has
-                // healing, resupply and possession-on-death. [faction_relations.h]
                 feudHits += game::faction_feud_step(reg, pool, factionRel, activeLayer,
                                                     simTick, &activeWorld.gravity(),
                                                     &nav.zones(), &activeWorld.grid());
 
-                // ОДИН ПРОХОД ВЕДЕНИЯ — ЕДИНСТВЕННЫЙ ПИСАТЕЛЬ ГОРИЗОНТАЛЬНОЙ
-                // `Velocity` ЖИТЕЛЕЙ И МОБОВ. Стоит после всех заявителей
-                // ходьбы и ПЕРЕД `slow_step` (тот клампит, а не ведёт).
-                //
-                // ВТОРЫХ ПИСАТЕЛЕЙ НЕТ: слух переехал в восприятие (2026-11-09),
-                // вражда — в заявки ранга `Feud` (2026-11-30, выше).
                 const auto profGuideT0 = prof_now();
                 guideTick = game::guide_step(reg, nav.zones(), activeLayer,
                                              simTick, &activeWorld.gravity(),
                                              &activeWorld.grid());
                 prof_add(kProfGuide, profGuideT0);
-                // СТОРОЖ КРАЯ — накопительно, той же формой, что `[smert]`:
-                // раз в 250 тиков и только когда счёт сдвинулся. «Тел у края»
-                // — тело-тики: одно тело, простоявшее у обрыва секунду, даёт
-                // 125. «Ног брошено» — цели, снятые заявителями у края.
                 g_edgeHeld += guideTick.edge;
                 g_edgeLegs += wanderTick.edge + placeTick.edge;
                 if (simTick % 250u == 0u &&
@@ -7967,9 +5659,6 @@ int main(int argc, char** argv) {
                                  static_cast<unsigned long long>(g_edgeHeld),
                                  static_cast<unsigned long long>(g_edgeLegs));
                 }
-                // ДОЗОР ХОДА ПО РАНГАМ (CANON S30 п.5) — снимок «стоит сейчас»
-                // переписью и счёт заявок за окно 1250 тиков (10 с сима):
-                // «ранг стоит/ведёт (пеленгом) | заявок за окно: стоящих/всех».
                 for (std::size_t r = 0; r < game::kSteerRankCount; ++r) {
                     g_pelengClaims[r] += guideTick.byRank[r];
                     g_pelengDir[r] += guideTick.pelengByRank[r];
@@ -7997,7 +5686,6 @@ int main(int argc, char** argv) {
                     std::fprintf(stderr, "[peleng] tick=%llu этаж=%d стоит/ведёт%s\n",
                                  static_cast<unsigned long long>(simTick),
                                  currentFloor, at > 0 ? row : " нет");
-                    // Лист у каждого тела (шаг 3 анкеты): кто вырос, пока стоит.
                     const game::SheetCensus sc =
                         game::sheet_census(reg, pool, activeLayer);
                     std::fprintf(stderr,
@@ -8006,7 +5694,6 @@ int main(int argc, char** argv) {
                                  static_cast<unsigned long long>(simTick),
                                  currentFloor, sc.bodies, sc.grown, sc.levels,
                                  static_cast<unsigned>(sc.top));
-                    // Темп у каждого тела (CANON S30 п.7): одна дверь множителей.
                     const game::PaceCensus pc = game::pace_census(reg, activeLayer);
                     std::fprintf(stderr,
                                  "[темп] tick=%llu этаж=%d тел %u | медленнее "
@@ -8064,20 +5751,10 @@ int main(int argc, char** argv) {
                 }
                 if (steerProbeOn)
                     game::steer_probe_after(reg, game::SteerLink::Guide, steerProbe);
-                // ВЗГЛЯД — ПОСЛЕ ведения, и это единственное законное место:
-                // скорость этого тика уже написана единственным писателем,
-                // значит направление хода известно. Восприятие следующего тика
-                // читает взгляд, отставший на один тик, — величина выводится
-                // из СОСТОЯНИЯ, а не из истории (CANON S16.9, марковость).
                 lookTick = game::look_step(reg, activeLayer,
                                            steer_frame_of(&activeWorld.gravity()),
                                            simTick);
 
-                // ЖИТЕЛЬ ОТКРЫВАЕТ ДВЕРЬ — вживлено 2026-09-30. Сразу ПОСЛЕ
-                // ходьбы: тело уже на своей тиковой позиции, поэтому «дошёл до
-                // проёма» спрашивается один раз и по свежему месту. Дренаж
-                // doorDirty — тот же шов карва в топе кадра, которым уходит
-                // тоггл игрока; второго пути у двери нет и быть не должно.
                 const auto profDoorsT0 = prof_now();
                 const std::uint32_t openedDoors = game::door_crowd_step(
                     stack.layer(activeLayer), doors, reg, activeLayer,
@@ -8091,30 +5768,6 @@ int main(int argc, char** argv) {
                                  currentFloor);
                 }
 
-                // Шаги игрока БОЛЬШЕ НЕ ЗДЕСЬ. Их публикует encumbrance_step —
-                // один закон на все тела, камера включительно (игрок = NPC), с
-                // гейтом grounded: прыжок и полёт не топают. Этот блок был
-                // особым игроцким паблишером без проверки земли — звук шагов
-                // в воздухе, пойманный плейтестом владельца 2026-08-17, и
-                // повод записать правило «звук — производная физики, не
-                // ввода» в [AGENTS.md].
-
-                // Sound overrides sight's absence: a mob with no visible prey that
-                // heard something recently walks at the sound instead of at a random
-                // lattice node. Purely additive on top of wander_step and it returns
-                // before touching an entity when the field is quiet, which is almost
-                // every tick. [investigate.h]
-                // Шары акустики ВЫРЕЗАНЫ (решение владельца 2026-09-06,
-                // problems.md §65): слышимость прямолинейная тором до эпика
-                // «звуковое поле этажа» (печь при генерации, как пути/свет).
-                // СЛУХ ПЕРЕЕХАЛ В ВОСПРИЯТИЕ (S25.8, 2026-11-09). Здесь стоял
-                // `investigate_step` — ПЯТЫЙ писатель скорости, который токена
-                // не читал вовсе и перебивал погоню на любой выстрел (замер
-                // прибора ведения: 45 двойных записей за 250 тиков, ВСЕ его).
-                // Теперь слух — канал одного прохода восприятия, и он слабее
-                // зрения РАНГОМ (`SteerRank::Noise < Chase`), а не порядком
-                // вызовов. Звено прибора `Noise` осталось: оно обязано
-                // показывать НОЛЬ записей — писателя здесь больше нет.
                 if (steerProbeOn)
                     game::steer_probe_after(reg, game::SteerLink::Noise, steerProbe);
 
@@ -8161,9 +5814,6 @@ int main(int argc, char** argv) {
                                 if (wrap_dist2(tr.pos, ppos, kWorldExtent) <
                                     2.15f * 2.15f) {
                                     game::apply_damage(reg, pool, player, 4, game::DamageChannel::Fire, me_, &activeGrid);
-                                    // Статус касания — строка моба (`hit_status`),
-                                    // не имя в коде. Предмет-ворота строки статуса
-                                    // (противогаз у мглы) выбирает ALT-колонку.
                                     const std::uint8_t hs = game::kMobHitStatus[mr.kind];
                                     if (hs != game::kNoHitStatus) {
                                         const auto st = static_cast<game::StatusId>(hs);
@@ -8184,12 +5834,6 @@ int main(int argc, char** argv) {
                         }
                     }
 
-                    // 4. Stalker / TonkayaTen Cloaking Tint Modulation.
-                    // The tell is LATERAL movement, so the vertical component comes
-                    // off via the gravity vector rather than a fixed axis. With the
-                    // old x^2+z^2 a Ten drifting along one real horizontal axis read
-                    // as motionless and stayed cloaked — the player's counterplay
-                    // (spot it while it moves) silently did not exist on that axis.
                     if (kind == game::MobKind::TonkayaTen || kind == game::MobKind::GlubinnayaTen) {
                         if (Renderable* rend = reg.try_get<Renderable>(me_)) {
                             const Velocity& vel = reg.get<Velocity>(me_);
@@ -8210,18 +5854,9 @@ int main(int argc, char** argv) {
 
 
                 }
-                // ВРАЖДА ПЕРЕЕХАЛА ВЫШЕ, К ЗАЯВИТЕЛЯМ (2026-11-30): скорости она
-                // больше не пишет, а заявка, поданная после `guide_step`, не
-                // исполнилась бы никогда. Звено прибора `Feud` осталось на месте
-                // и обязано показывать НОЛЬ записей — как звено `Noise`.
                 if (steerProbeOn) {
                     game::steer_probe_after(reg, game::SteerLink::Feud, steerProbe);
                     game::steer_probe_end(reg, steerProbe);
-                    // ПЕЧАТЬ НАКОПИТЕЛЬНАЯ, раз в 250 тиков. Тиковая строка
-                    // здесь соврала бы так же, как соврал тиковый `byVerb`
-                    // цикла нужд: запись скорости случается в СВОЙ слот
-                    // стаггера (1 тик из 8 у прогулки), и «кто ведёт толпу»
-                    // читается только по сумме.
                     if (steerProbe.ticks - steerProbeLastPrint >= 250) {
                         steerProbeLastPrint = steerProbe.ticks;
                         const double t = static_cast<double>(steerProbe.ticks);
@@ -8291,44 +5926,22 @@ int main(int argc, char** argv) {
                         std::fprintf(stderr, "[vedenie] писателей на тело:%s\n", hist);
                     }
                 }
-                // Slowed CAP enforcement: after every velocity writer
-                // (controller / wander / investigate / feud), before integrate.
-                // Was defined in combat.cpp and never called — dead path until now.
                 const auto profPhysT0 = prof_now();
                 game::slow_step(reg, activeLayer, kSimDt);
                 physics_step(reg, stack, kSimDt);
                 prof_add(kProfPhysics, profPhysT0);
-                // ОДОМЕТР НОГ (CANON S28.3, И3) — сразу после физики: опора
-                // (`grounded`) и скорость этого тика уже окончательны. Фазу шага
-                // из него читает поза тела раз на кадр.
                 game::gait_step(reg, stack, activeLayer, kSimDt);
-                // Рагдолл-ядро: импульсный твердотел (RigidBody +
-                // SelfIntegrating — physics_step такие тела пропускает).
-                // До impact_damage_step, чтобы его Impact-репорты попали в тот
-                // же универсальный закон урона. [markoaudit/plans/ragdoll.md]
                 const auto profRigidT0 = prof_now();
                 rigid_body_step(reg, stack, kSimDt);
                 prof_add(kProfRigid, profRigidT0);
-                // Жнец связей — одно правило смерти носителя (S20.3):
-                // линк с умершей стороной уничтожается (живая разбужена),
-                // сегмент без корня тоже; утечка линков при выгрузке этажа
-                // закрыта по построению — связи умирают тиком после сторон.
                 const auto profImpactT0 = prof_now();
                 game::attachment_reaper_step(reg);
-                // The universal impact law, straight after the sweep that wrote
-                // the reports: damage = k*m*v^2/2 over Mass — fall damage and
-                // prop crashes with no per-cause constants ([game/impact.h]).
                 game::impact_damage_step(reg, pool, &particleBursts);
                 // Контакт с опасной материей (кислота, огонь, газ из
                 // materials.csv) — один закон на все тела без спец-кода.
                 game::material_damage_step(reg, pool, stack, activeLayer,
                                            kSimDt, &particleBursts);
                 prof_add(kProfImpact, profImpactT0);
-                // prop_ragdoll_step умер (рагдолл-эпик, инкремент 6):
-                // сорванные пропы — тела rigid_body_step выше.
-                // НОВАЯ ДВЕРЬ: тоггл актором — единая интеракция E.
-                // door_step не существует: полотно — настоящая материя,
-                // физика/среды видят его без посредника.
                 if (doorWanted) {
                     doorWanted = false;
                     // E исполняет РОВНО ПОКАЗАННОЕ: дверь работает, только
@@ -8355,35 +5968,12 @@ int main(int argc, char** argv) {
                     }
                 }
 
-                // Universal destruction ([world/destruct.h]): the console/tools
-                // PROPOSED a sphere; the sim disposes here, on its own clock.
-                // No bake gate: the worker reads a snapshot, never the grid
-                // ([game/rebake.h]), so a carve is legal mid-bake. Collision is
-                // live off the mutated masks; every baked overlay's debt is
-                // exactly carveResult.dirtyCells, and nav stays stale only
-                // until the scheduler's next background swap.
-                // СПАВН МАТЕРИИ (`neon [r]` / `glass [r]`): рождает шар
-                // материала впереди камеры и гонит его тем же путём, что и
-                // карв — зеркало мира, бейк светоматериалов, статик-таблица,
-                // бейк видимости. `neon` существует ради проверки
-                // стабильности слотов (рождать и убивать лампы по команде),
-                // `glass` — прозрачности для света (light_transparent).
-                // РЕПРО-СТЕНД РАСТЕКАНИЯ (GIGA_POUR=1): автоналив воды под
-                // игроком на тике 200 и печать метрики изотропии по
-                // квадрантам на тиках 600/1200/1800 — сверка растекания
-                // числами между коммитами без участия владельца.
                 static const char* kPourEnv = std::getenv("GIGA_POUR");
                 if (kPourEnv) {
                     if (simTick == 200 && reg.valid(player)) {
                         const float pr =
                             static_cast<float>(std::atof(kPourEnv));
                         consoleCtx.paintRadius = pr > 0.0f ? pr : 1.0f;
-                        // GIGA_POUR_MAT=<имя строки materials.csv> — материал
-                        // стенда, дефолт water. Появился для замера ВОЗВРАТА
-                        // ГАЗА без сна сред (вердикт владельца 2026-08-27
-                        // «замер сначала»): GIGA_POUR=4 GIGA_POUR_MAT=toxic_gas
-                        // — тот же стенд, та же метрика [medium], ноль новых
-                        // механизмов.
                         consoleCtx.paintMat = kMatWater;
                         static const char* kPourMatEnv =
                             std::getenv("GIGA_POUR_MAT");
@@ -8401,11 +5991,6 @@ int main(int argc, char** argv) {
                     }
                     if ((simTick == 600 || simTick == 1200 ||
                          simTick == 1800) && reg.valid(player)) {
-                        // Скан CPU-канона по СУБВОКСЕЛЯМ относительно точки
-                        // налива: кванты и дальность фронта по знаку смещения
-                        // (тороидальная центрированная разность, 1024 суб/ось).
-                        // Считается материал СТЕНДА (GIGA_POUR_MAT), а не
-                        // вода: иначе налив кислоты или газа печатал нули.
                         const CellType pourMat = consoleCtx.paintMat;
                         constexpr float kSubSize = kCellSize / 8.0f;
                         constexpr int kSubSpan = kMacroDim * 8;
@@ -8459,12 +6044,6 @@ int main(int argc, char** argv) {
                             "+y %ld -y %ld | reach +x %d -x %d +y %d -y %d\n",
                             static_cast<unsigned long long>(simTick), qXp, qXn,
                             qYp, qYn, rXp, rXn, rYp, rYn);
-                        // ДИАГНОЗ СУХИХ КЛЕТОК: карта воды по клеткам слоя
-                        // налива + сигнатура каждой сухой клетки, граничащей
-                        // с мокрой (тип/маска/страница/состав/газ) — ответ
-                        // «кто запер клетку» без участия владельца.
-                        // Доминирующая z-плоскость лужи (вода падает от
-                        // точки налива вниз) — карта и диагноз строятся по ней.
                         int zHist[9] = {};
                         for (int dz = -5; dz <= 3; ++dz)
                             for (int dy = -8; dy <= 8; ++dy)
@@ -8556,9 +6135,6 @@ int main(int argc, char** argv) {
                                             }
                                         }
                                     }
-                                // Граничная плоскость мокрого соседа в
-                                // сторону сухой: вода/твердь на ней различают
-                                // «замёрзший фронт» и легитимную стену.
                                 int fw = 0, fs = 0;
                                 {
                                     int bdx = 0, bdy = 0;
@@ -8580,10 +6156,6 @@ int main(int argc, char** argv) {
                                         pf ? pf->page(wci) : nullptr;
                                     const SubMask& wm =
                                         pw.grid().masks()[wci];
-                                    // Плоскость соседа, обращённая К сухой.
-                                    // Плоскость соседа, ОБРАЩЁННАЯ к
-                                    // сухой: сосед в -x от сухой смотрит
-                                    // на неё своей x==7.
                                     const int ax = bdx != dx ? 0 : 1;
                                     const int plane =
                                         (ax == 0 ? bdx < dx : bdy < dy)
@@ -8664,13 +6236,6 @@ int main(int argc, char** argv) {
                             const int sx = ((gx % kSubDim) + kSubDim) % kSubDim;
                             const int sy = ((gy % kSubDim) + kSubDim) % kSubDim;
                             const int sz = ((gz % kSubDim) + kSubDim) % kSubDim;
-                            // УНИВЕРСАЛЬНЫЙ ПИСАТЕЛЬ (решение владельца
-                            // 2026-08-24): сфера честно ПИШЕТ материал в
-                            // истину — и точка. Бит SubMask — производный
-                            // кэш предиката «твёрдое» (S16.1): у твёрдого
-                            // ставится, у жидкости/газа СНИМАЕТСЯ. Отсюда
-                            // `sphere air` = детерминированный шар воздуха —
-                            // карв-кисть тем же законом, ноль особых путей.
                             if (material_phase(paintMat) == MatPhase::Solid)
                                 w.grid().mask(cx, cy, cz).set(
                                     sub_bit(sx, sy, sz));
@@ -8682,13 +6247,6 @@ int main(int argc, char** argv) {
                             painted.push_back(static_cast<std::uint32_t>(
                                 macro_index(cx, cy, cz)));
                         }
-                    // ОДИН ЗАКОН СВЯЗНОСТИ НА ВСЕХ ПИСАТЕЛЯХ (решение
-                    // владельца 2026-08-24): нарисованный в воздухе твёрдый
-                    // шар не висит — компонент записи проверяется от центра
-                    // тем же детач-свипом, несвязанное конвертируется в
-                    // рыхлого двойника и оседает автоматом. Лимит = атомы
-                    // записи + запас: шар, слившийся со стеной, превышает
-                    // его и стоит как записан.
                     if (material_phase(paintMat) == MatPhase::Solid &&
                         !painted.empty()) {
                         const int dcx = wrap_macro(static_cast<int>(
@@ -8724,18 +6282,6 @@ int main(int argc, char** argv) {
                                   g_staticLamps.size());
                     }
                 }
-                // ЕДИНЫЙ ХВОСТ КАРВА (аудит 2026-08-25: жил ТРЕМЯ копиями —
-                // консоль/бой/двери, копии уже разъехались). Всё, что должен
-                // ЛЮБОЙ писатель геометрии после carve_sphere: свет-патч,
-                // зеркало, пробуждение автомата (S16.5), диффузия,
-                // нав-битсеты, частицы, якоря пропов, антураж. Вызывающий
-                // добавляет только своё (шум взрыва, боевой лог).
-                // СТОРОЖ ЗАРАСТАНИЯ (GIGA_REGROW_WATCH=1, баг владельца
-                // 2026-08-26): кольцо последних выбитых атомов; в сим-тике
-                // ниже проверяется «стал ли атом снова твёрдым» и КАКИМ
-                // материалом — rubble_* = легитимная осадка крошки,
-                // исходник = воскрешение; на первом воскрешении — полная
-                // сверка зеркала CPU==GPU. Логи читает аудит, не владелец.
                 {
                     static bool once = false;
                     if (!once) {
@@ -8771,12 +6317,6 @@ int main(int argc, char** argv) {
                     activeLayer != kInvalidLayer)
                     regrow_check(stack.layer(activeLayer), voxelMirror,
                                  "сим", simTick);
-                // РЕПРО-СТЕНД «дыра заросла» v2 — ПАРАМЕТРЫ ВЛАДЕЛЬЦА из
-                // его лога (power 64, r 0.55, «шагающие» удары по чуть
-                // сдвинутым точкам, этаж 0, z~137.9): GIGA_CARVE_PROBE=
-                // "x,y,z" бьёт серию из 8 ударов и после КАЖДОГО проверяет,
-                // не воскрес ли ЛЮБОЙ ранее выбитый атом (CPU) + сверка
-                // зеркала в конце.
                 static const char* kCarveProbeEnv =
                     std::getenv("GIGA_CARVE_PROBE");
                 if (kCarveProbeEnv && activeLayer != kInvalidLayer) {
@@ -8795,7 +6335,6 @@ int main(int argc, char** argv) {
                             probeP = vec3{pp.x, pp.y, pp.z - 1.0f};
                         }
                     }
-                    // Паттерн владельца: сдвиги ~0.3-0.9 м между ударами.
                     static const float kOff[8][2] = {
                         {0.0f, 0.0f},  {0.9f, 0.8f},  {0.8f, 0.5f},
                         {1.4f, 0.9f},  {2.2f, 0.8f},  {1.0f, 0.0f},
@@ -8914,9 +6453,6 @@ int main(int argc, char** argv) {
                 }
                 if (interactWanted) {
                     interactWanted = false;
-                    // ЦЕЛЬ РЕШАЕТ ФОКУС: если под прицелом дверь, её и
-                    // работаем — ветки ниже ищут по БЛИЗОСТИ и раньше
-                    // перехватывали E у самой двери (жалоба владельца).
                     if (reg.valid(player) &&
                         g_focus.what == game::Focus::What::Portal) {
                         interactWanted = false;
@@ -8924,29 +6460,12 @@ int main(int argc, char** argv) {
                         const vec3 ppos = reg.get<Transform>(player).pos;
                         bool handled = false;
 
-                        // ЗАКОН ФОКУСА, ОДНОЙ СТРОКОЙ НА ВСЮ ЛЕСТНИЦУ: цель E
-                        // — РОВНО сущность под прицелом ([game/focus.h]),
-                        // второго способа выбрать её у клавиши больше нет
-                        // (чистка 2026-11-07: было 4 ветки по дистанции —
-                        // труп/ящик/NPC/щиток работали сквозь стены и за
-                        // спиной, табличка при этом показывала прицел).
-                        // reg.valid здесь не паранойя, а порядок кадра:
-                        // focus_pick стоит на ВЕРШИНЕ кадра, а между ним и
-                        // этим тиком работает samosbor_fog_tick — его
-                        // fog_phase_cleanup УНИЧТОЖАЕТ сущности слоя, и труп
-                        // под прицелом может не дожить до нажатия; try_get по
-                        // мёртвой сущности в EnTT не определён.
                         const bool aimedEnt =
                             g_focus.what == game::Focus::What::Entity &&
                             reg.valid(g_focus.entity);
                         const Entity aimed =
                             aimedEnt ? g_focus.entity : entt::null;
 
-                        // 1. Труп: E открывает ЭКРАН обыска (двухсторонняя
-                        // сетка, [inventory_ui.h]) вместо старого авто-лута
-                        // всем скопом — что взять, решают руки, а не reach.
-                        // loot_corpse_interact остался бэкендом харнесса
-                        // (--shot corp) и тестов; путь игрока — заявки Take.
                         {
                             if (aimedEnt &&
                                 g_focus.kind == game::InteractKind::Corpse &&
@@ -8966,14 +6485,7 @@ int main(int argc, char** argv) {
                             }
                         }
 
-                        // 1б. Ящик: E открывает тот же экран. Авто-высасывание
-                        // по близости снято (обход снесён 2026-12-01) —
-                        // ящик больше не пылесос, он ХРАНИЛИЩЕ: можно и брать,
-                        // и класть ([container.h] condition — износ едет).
                         if (!handled) {
-                            // Ящик — обычный Interactable (S14.1 B2), и цель
-                            // у него та же, что у всех: ПРИЦЕЛ. reach и конус
-                            // — внутри focus_pick, по компоненту строки пропа.
                             const Entity bestBox =
                                 (aimedEnt &&
                                  g_focus.kind == game::InteractKind::Crate &&
@@ -8988,11 +6500,6 @@ int main(int argc, char** argv) {
                                 shell.window = UiWindow::Inventory;
                                 input.set_mouselook(false);
                                 SDL_SetWindowRelativeMouseMode(window, false);
-                                // Крышка слышна — обыск не бесплатен. Профиль
-                                // ОДИН (`container_open_noise@game/noise.h`):
-                                // до 2026-12-01 здесь стояла его копия
-                                // литералом с тяжестью 1 вместо 2 — крышка
-                                // была тише порога «стоит взглянуть».
                                 game::noise_publish(noiseField, activeLayer,
                                                     g_focus.pos,
                                                     game::container_open_noise(),
@@ -9000,11 +6507,6 @@ int main(int argc, char** argv) {
                             }
                         }
 
-                        // 1в. Живой NPC: E открывает МЕНЮ взаимодействия
-                        // ([conversation.md]) — разговор/задание/торг, игры
-                        // придут строками таблицы. Ниже трупа и ящика по
-                        // приоритету: мёртвое и запертое не убегает, живой
-                        // собеседник подождёт клавишу.
                         if (!handled && activeLayer != kInvalidLayer) {
                             if (aimedEnt &&
                                 g_focus.kind == game::InteractKind::Npc &&
@@ -9025,21 +6527,7 @@ int main(int argc, char** argv) {
                             }
                         }
 
-                        // 2. Terminal / ControlPanel — zero-heap nearest Interactable
-                        // ([jirnyak.md] §18 interaction_step). No vector collect,
-                        // no fake hit when nothing is in reach.
                         if (!handled && activeLayer != kInvalidLayer) {
-                            // МОГИЛА ДВЕРЕЙ (2026-08-28): терминал больше не
-                            // тумблер замков; его скан по близости умер вместе
-                            // с ролью — окна ниже открывает ФОКУС (g_focus).
-                        // 5c: КНОПКА ВЫЗОВА снаружи столба — «лифт приехал»,
-                        // створка открывается (иллюзия приезда — следующий
-                        // инкремент); ПАНЕЛЬ в кабине — меню этажей (E, как
-                        // всё; клавиша L остаётся дев-дублёром).
-                        // АКТИВАЦИЯ ССЫЛКОЙ (S18): кнопка несёт DoorRef
-                        // на створку своего хаба — деривация хаба из
-                        // позиции кнопки (fast_hub_near) умерла. Кнопка
-                        // без ссылки — дефект обвеса, и он кричит.
                         if (!handled && aimedEnt &&
                             g_focus.kind == game::InteractKind::LiftCall) {
                             const auto* dr = reg.try_get<game::DoorRef>(aimed);
@@ -9057,13 +6545,6 @@ int main(int argc, char** argv) {
                                              "дефект обвеса\n");
                             }
                         }
-                        // КРАФТ — НАВЕС НА СТРОКЕ ПРОПА (решение владельца
-                        // 2026-11-07): верстак/станок/лабстол/терминал
-                        // различаются ДАННЫМИ (props.csv: глагол craft +
-                        // craft_station), не ветками — захардкоженный
-                        // `if (kind == Terminal)` снесён. Право открыть окно
-                        // несёт станция навеса; женитьбу «глагол ⟺ станция»
-                        // держит генератор, поэтому проба одна.
                         if (!handled && aimedEnt) {
                             const auto* ia = reg.try_get<game::Interactable>(aimed);
                             if (ia != nullptr &&
@@ -9082,10 +6563,6 @@ int main(int argc, char** argv) {
                                                !showConsole);
                             handled = true;
                         }
-                        // ЛУТ — НАВЕС «ДАТЬ ПРЕДМЕТ» (владелец 2026-11-07):
-                        // E забирает РОВНО сфокусированный пикап; пылесос по
-                        // близости умер. Полный инвентарь — остаток лежит,
-                        // табличка честна (E попробовал и не соврал).
                         if (!handled && aimedEnt &&
                             reg.all_of<game::Pickup>(aimed)) {
                             if (const auto* nrk =
@@ -9106,16 +6583,6 @@ int main(int argc, char** argv) {
 
                         }
 
-                        // 3. Саботаж щитка — тоже ПРИЦЕЛ: щиток в соседней
-                        // комнате через стену больше не выключается. Reach
-                        // теперь КОМПОНЕНТНЫЙ (props.csv reach_mm через
-                        // focus_pick), как у всех веток; interactables.csv
-                        // для щитка несёт 3.5 против 2.5 компонента — то же
-                        // расхождение таблиц, что у терминала, решается
-                        // данными, не веткой. Сообщение — stderr по форме
-                        // соседа (LiftCall выше): старый snprintf писал в
-                        // ЧУЖОЙ буфер elevDiagLine, который рисует только
-                        // дебаг-панель — игрок его не видел никогда.
                         if (!handled && activeLayer != kInvalidLayer) {
                             if (aimedEnt &&
                                 g_focus.kind ==
@@ -9143,16 +6610,6 @@ int main(int argc, char** argv) {
                             }
                         }
 
-                        // F НА ВЕЩИ — ДЕЯНИЕ ОДНОЙ ДВЕРЬЮ УТОЛЕНИЯ (CANON
-                        // S27.1: «деянием на месте — F в кухне, на койке»).
-                        // Ровно на вещи под прицелом, как любая интеракция:
-                        // койка — сон, плита — трапеза, раковина — питьё,
-                        // унитаз — облегчение; глагол называет строка пропа
-                        // (`serve_prop_verb`), табличка — тот же вызов.
-                        // Прежняя форма «место — цель последней очереди» (F в
-                        // пустоту комнаты) выжжена по плейтесту владельца
-                        // 2026-11-14: табличка «сон» висела, куда бы ни
-                        // смотрел, — обход закона фокуса.
                         if (!handled && aimedEnt &&
                             g_focus.kind == game::InteractKind::Serve &&
                             activeLayer != kInvalidLayer) {
@@ -9174,10 +6631,6 @@ int main(int argc, char** argv) {
                         }
                     }
                 }
-                // «ИСПОЛЬЗОВАТЬ» И P — ТА ЖЕ ДВЕРЬ (CANON S27.1). Предмет своей
-                // сумки окно запоминает; облегчение величину берёт у тела,
-                // лужу решает место. Стоит ДО клока нужд и итогов `[needs]`:
-                // начало деяния человека — такое же начало, как у жителя.
                 if (reliefWanted || useItemWanted != game::kInvalidItem) {
                     const bool relief = reliefWanted;
                     const game::ItemId useItem = useItemWanted;
@@ -9231,9 +6684,6 @@ int main(int argc, char** argv) {
                         Entity newPlayer = possess_nearest_survivor(reg, pool, activeLayer, ppos, 8.0f);
                         if (newPlayer != entt::null) {
                             player = newPlayer;
-                            // Keep the run-local kill tally honest so a later
-                            // death path / F5 save does not restore a stale one.
-                            // transfer_player_progression already stamped it.
                             if (const auto* pm =
                                     reg.try_get<game::PlayerMelee>(player))
                                 kills = pm->kills;
@@ -9250,25 +6700,10 @@ int main(int argc, char** argv) {
                         }
                     }
                 }
-                // Melee resolves AFTER physics, so reach is tested against where
-                // bodies actually ended up this step rather than where they
-                // intended to go.
-                // The player swings first on a tick, so trading blows is a trade
-                // rather than a guaranteed loss to whoever the view yields first.
-                // Left mouse routes by loadout: a gun shoots, a fist swings. One
-                // button, because there is no weapon-selection UI yet and adding a
-                // second bind for a system with no way to choose a weapon would be a
-                // control for a choice the player cannot make.
-                // Snapshot player HP before combat for damage-taken VFX.
                 std::int16_t preHp = 0, preMax = 0;
                 if (reg.valid(player))
                     game::entity_health(reg, pool, player, preHp, preMax);
 
-                // ДВЕ РУКИ (two-hands.md): верб каждой руки — ОДИН ответ
-                // таблиц `hand_verb` ([equip.h]): ствол стреляет, метательное
-                // бросается, свет щёлкает выключателем, пустая/холодная рука
-                // бьёт. Руки НЕЗАВИСИМЫ (решение владельца: очередь с одной,
-                // граната с другой).
                 game::HandVerb verbL = game::HandVerb::Swing;
                 game::HandVerb verbR = game::HandVerb::Swing;
                 if (reg.valid(player))
@@ -9285,13 +6720,6 @@ int main(int argc, char** argv) {
                                     (hr ? verbR : verbL) = game::hand_verb(hi);
                                 }
                         }
-                // ВТОРАЯ ПАРА РУК — ГЕЙМПАД. Триггеры складываются с мышью по
-                // ИЛИ, а не подменяют её: оба устройства живы одновременно,
-                // «режима геймпада» в игре нет и спрашивать игрока, чем он
-                // сейчас играет, не надо. Левый триггер — ЛЕВАЯ рука (та же,
-                // что ЛКМ), правый — ПРАВАЯ (ПКМ): одна кнопка на обе руки
-                // была бы откатом эпика двух рук ([two-hands.md]). Гейт по
-                // открытому окну держит сам InputState — тот же, что у осей.
                 const bool handsLive = shell.playing() &&
                                        shell.window == UiWindow::None &&
                                        !showConsole;
@@ -9303,17 +6731,10 @@ int main(int argc, char** argv) {
                     handsLive && (attackHeld || input.hand_left_held());
                 const bool handR =
                     handsLive && (rmbHeld || input.hand_right_held());
-                // Рука несёт и делает то, чем экипирована: спуск руки с
-                // метательным — бросок ЕЁ предмета (закон владельца,
-                // приоритетов нет по построению). throwWanted остаётся
-                // путём консоли/харнесса (скан сумки).
                 const bool throwHandL = verbL == game::HandVerb::Throw &&
                                         handL && shell.playing();
                 const bool throwHandR = verbR == game::HandVerb::Throw &&
                                         handR && shell.playing();
-                // ПРОП ЗАНИМАЕТ РУКУ (two-hands.md): верб занятой руки —
-                // «бросить несомое», по фронту нажатия её кнопки; та же
-                // скорость 6 м/с, что у консольной команды carry.
                 bool carriedL = false, carriedR = false;
                 for (auto ce : reg.view<CarriedBy>()) {
                     const auto& cb = reg.get<CarriedBy>(ce);
@@ -9341,15 +6762,7 @@ int main(int argc, char** argv) {
                 const bool meleeWanted =
                     (handL && verbL == game::HandVerb::Swing && !carriedL) ||
                     (handR && verbR == game::HandVerb::Swing && !carriedR);
-                // Combat carves: clear, fill during melee/projectiles, dispose
-                // same step. Nothing is dropped for a bake any more — the
-                // worker holds a snapshot, not the grid ([game/rebake.h]).
                 combatCarves.clear();
-                // ВВОД ПОРОЖДАЕТ КОМАНДУ, А НЕ ВЫСТРЕЛ (AGENTS.md, звук и
-                // действие — из сим-событий): спуск рук носителя камеры
-                // ложится в `HandTrigger` этого тика — ту же форму, что пишет
-                // решатель ИИ, — а стреляет ОДНА дверь `ranged_step` для всех
-                // тел (план шутера Ш2). Счёт выстрелов — `PlayerRanged::shots`.
                 if (reg.valid(player) && shell.playing() && (handL || handR))
                     game::hand_trigger(
                         reg, player, simTick,
@@ -9359,11 +6772,6 @@ int main(int argc, char** argv) {
                                   &noiseField, &playerStatus,
                                   &stack.layer(activeLayer).gravity());
                 game::hand_switch_step(reg, pool, simTick);
-                // IMMEDIATELY AFTER the firearm step and never before it: the two
-                // share `PlayerRanged::cooldownMs` (one pair of hands) and the step
-                // above owns its single decrement ([combat.h] player_throw_step).
-                // Consumed here rather than at the request site so the throw lands on
-                // a sim tick like every other action, not on a frame.
                 game::player_throw_step(reg, pool, activeLayer, throwHandL,
                                         throwHandR, throwWanted, simTick);
                 throwWanted = false;
@@ -9383,15 +6791,6 @@ int main(int argc, char** argv) {
                                                    &particleBursts,
                                    &stack.layer(activeLayer).gravity(),
                                    game::samosbor_active(samosbor));
-                // Здесь стоял `hazard_step` — снесён 2026-09-23 вместе со всей
-                // системой хазарда клеток (приговор в [combat.h]). Пол больше
-                // не бьёт никого: ни мобов, ни игрока, ни жителей.
-                // Shots resolve AFTER the pass that launched them, so a
-                // projectile never lands on the frame it is fired.
-                // Дельта PropDetached до/после: выстрел-в-проп внутри
-                // projectile_step сносит и GpuHandoff-лампы (reg.destroy), и
-                // якорные пропы целиком — без ребилда статичной шкуры PropPass
-                // плафон разбитой лампы рисовался бы до следующего карва.
                 const std::uint32_t propDetachedBeforeShots =
                     bus.cycle_count(game::EventType::PropDetached);
                 meleeHits += game::projectile_step(
@@ -9408,10 +6807,6 @@ int main(int argc, char** argv) {
                 if (bus.cycle_count(game::EventType::PropDetached) >
                     propDetachedBeforeShots)
                     propPassNeedsRebuild = true;
-                // Drain combat carve proposals through the same carve_sphere
-                // path the console uses.
-                // Gated like every other debug channel (GIGA_*_DBG): the counters
-                // are always kept, the line only prints when asked for.
                 static const bool carveDbg =
                     std::getenv("GIGA_CARVE_DBG") != nullptr;
                 if (carveDbg &&
@@ -9458,10 +6853,6 @@ int main(int argc, char** argv) {
                     }
                     combatCarves.clear();
                 }
-                // Severed pipes drip on a slow clock: one drop per stump
-                // roughly every 0.4 s ([game/particles.h] — the "якорь мёртв
-                // → эмиттер" writer). Emitters are refilled at every prop
-                // merge, so a re-carved or reloaded floor stays honest.
                 if ((simTick % 50u) == 0u && !dripEmitters.empty() &&
                     verletPass.sim_ready()) {
                     static std::vector<gpu::GpuParticle> dripTmp;
@@ -9478,11 +6869,6 @@ int main(int argc, char** argv) {
                                        static_cast<std::uint32_t>(
                                            dripTmp.size()));
                 }
-                // Binary diagnostic, same law as GIGA_ANTOURAGE_DEBUG: a
-                // fountain 3 m ahead of the camera answers "does the pool
-                // render at all" without hunting for dust. The env VALUE picks
-                // the CSV row (GIGA_PARTICLE_DBG=3 → sparks, =1 → debris...),
-                // so every kind can be eyeballed in isolation.
                 static const char* particleDbg =
                     std::getenv("GIGA_PARTICLE_DBG");
                 if (particleDbg != nullptr && (simTick % 15u) == 0u &&
@@ -9498,24 +6884,13 @@ int main(int argc, char** argv) {
                              pp.z + 1.2f + fw.z * 3.0f},
                         vec3{0.0f, 0.0f, 1.0f},
                         static_cast<game::ParticleKind>(dk), 12,
-                        // Оттенок пыли/крошки. Был `kMatElectricGrate` —
-                        // материал снесён вместе с системой хазарда
-                        // (2026-09-23); `rust` ближе по смыслу для крошки и
-                        // честнее: это отладочный спавн из консоли.
                         kMatRust,
                         static_cast<std::uint32_t>(simTick));
                 }
-                // Drain this tick's blood/spark proposals into the GPU pool.
-                // Under GIGA_PARTICLE_PIN the queue is dropped instead: the
-                // crowd bleeds nondeterministically and would poison the pin
-                // hash — the pin's only writer is the synthetic burst below.
                 if (gpu::particle_pin_active())
                     particleBursts.clear();
                 else
                     drain_particle_bursts(verletPass, particleBursts);
-                // GIGA_PARTICLE_PIN: one fixed-seed burst at the player spawn
-                // point, injected exactly once — the deterministic input the
-                // pin protocol hashes (markoaudit/plans/verlet-merge.md §6.1).
                 static bool particlePinInjected = false;
                 if (gpu::particle_pin_active() && !particlePinInjected &&
                     reg.valid(player)) {
@@ -9538,28 +6913,11 @@ int main(int argc, char** argv) {
 
 
 
-                // them and still before finalize_deaths: a monster's blow lands
-                // first, and if that already killed you apply_damage refuses the
-                // target, so you cannot be billed for starving after you are dead.
-                // [needs.h]
-                // Overhear the nearest body, at most once every kOverhearCooldownTicks.
-                // Without the cooldown, standing in a crowd would replace the line
-                // every frame and none of them would be readable — a flicker instead
-                // of information. [rumour.h]
-                // The crowd's own voice, on its own slower clock. It runs its OWN
-                // nearest_speaker sweep rather than sharing the rumour one below: the
-                // sweep is O(bodies on the layer) and fires at most once per 3 s, which
-                // is far cheaper than entangling two channels that must not tick
-                // together. [speech.h]
                 if (simTick - speechAt >= game::kSpeechCooldownTicks) {
                     const game::NpcId talker = game::nearest_speaker(reg, activeLayer);
                     if (talker != game::kInvalidNpc) {
                         const game::SpeechContext sc =
                             game::speech_context(reg, pool, talker, samosbor.phase);
-                        // The seed is the UTTERANCE COUNTER — the reference's
-                        // `repeatIndex: Math.floor(time)`. Identity is already folded in
-                        // by speech_line_index, so this is the only term that has to move
-                        // for the same body to say something new.
                         speechLine = game::speech_say(
                             speechMem, pool, talker, sc,
                             static_cast<std::uint32_t>(simTick /
@@ -9571,49 +6929,17 @@ int main(int argc, char** argv) {
                 if (simTick - rumourAt >= game::kOverhearCooldownTicks) {
                     const game::NpcId sp = game::nearest_speaker(reg, activeLayer);
                     if (sp != game::kInvalidNpc) {
-                        // Pass the LIVE samosbor clock, not the five-argument shim.
-                        // The shim substitutes a default-constructed SamosborState —
-                        // phase Idle, count 0 — and four of the nine rumour kinds gate
-                        // on exactly those fields, so Imminent (phase Warning), Variant
-                        // (phase Active), Veteran (count > 0) and Lull (a clock that has
-                        // ever been armed) were unreachable in play while being fully
-                        // implemented, texted and unit-tested. `samosbor` is the same
-                        // object speech_context reads a dozen lines above. [rumour.h]
                         const game::Rumour ru = game::rumour_for(
                             reg, pool, sp, activeLayer, currentFloor, samosbor);
                         if (game::rumour_text(ru, rumourLine, sizeof(rumourLine)))
                             rumourAt = simTick;
-                        // ЭТОТ СВИП НЁС ТРИ ПОЛЕЗНЫХ ГРУЗА, остался один — слух.
-                        // Контракт (`contract_offer`, сид 0x9E37) и авторский
-                        // квест (`quest_offer`, сид 0xB4C3) снесены 2026-11-08.
-                        // Два решения, которые они собой показывали, записаны
-                        // здесь, потому что оба легко повторить неверно:
-                        //   * РАЗНЫЕ СИДЫ на два вопроса об одном теле — чтобы
-                        //     хэши падали в разные классы и тело, нанятое на
-                        //     работу, не предлагало заодно квест с тем же
-                        //     исходом случайной цепочки;
-                        //   * сравнение с ПРАВИЛЬНЫМ сентинелом: `Contract::giver`
-                        //     был NpcHandle, а не NpcId, и сверка с `kInvalidNpc`
-                        //     работала ЧИСТО СЛУЧАЙНО — оба сентинела сегодня
-                        //     0xFFFFFFFF. Разойдутся молча.
                     }
                 }
-                // Амбиентная регенерация по виду комнаты умерла (rooms-object
-                // F; S12.5 — потребление реальное, вернёт agent-goals).
-                // ENCUMBRANCE before the needs clock, because it charges the same
-                // sleep bar the clock then reads for its exhaustion penalty — a
-                // load taxes you on the tick you carry it, not one tick later.
                 const auto profNeedsT0 = prof_now();
                 encumbrance = game::encumbrance_step(reg, pool, activeLayer, kSimDt,
                                                      simTick, &noiseField,
                                                      &activeWorld.gravity());
                 runPaidVisits += encumbrance.running;
-                // НЕВОЛЬНОЕ ОБЛЕГЧЕНИЕ ([needs.h]: давление лопнуло — клок
-                // слил его, где застало): мочу пишет САМ клок любому телу —
-                // субвоксель материала (`relief_urine`), дальше её ведёт
-                // автомат; социальную цену несёт деяние (S19). Здесь стоял
-                // блок, рисовавший пятно только носителю камеры, на литерале
-                // −Z, — снесён 2026-11-14 (S27.17 п.7).
                 needs = game::needs_step(reg, pool, activeLayer, kSimDt,
                                          &aiMem, simNow, &bus, simTick,
                                          &stack.layer(activeLayer),
@@ -9621,28 +6947,10 @@ int main(int argc, char** argv) {
                 prof_add(kProfNeeds, profNeedsT0);
                 needsHpLost += needs.hpLost;
                 voidPuddlesTotal += needs.puddles;
-                // The other half of the acceptance trail. `bodies` says the clock is
-                // no longer a one-body clock, `recovering` says rooms are actually
-                // feeding people, and `crowdDead` is the number that would climb if
-                // the ambient half were ever broken again — a silent morgue is the
-                // failure mode this widening had to buy its way past ([needs.h]).
-                // Cadence piggybacks on the [aimem] pulse a few hundred lines up,
-                // which set `lastAimemLogTick` to `simTick` earlier in THIS tick, so
-                // the two lines always describe the same frame.
                 crowdDead += needs.crowdKilled;
-                // ИТОГИ ДЕЯНИЙ — НАКОПИТЕЛЬНЫЕ, и стоят рядом со смертями
-                // ОСОЗНАННО: это две половины одного вопроса «замкнут ли
-                // цикл». Тиковые счётчики деяния (`[serve] STEP`) показывают
-                // мгновение, а замыкание видно только парой «деяний всего
-                // против смертей всего» на длинном прогоне.
                 serveBeganTotal += serveTick.began;
                 serveAppliedTotal += serveTick.applied;
                 serveReliefTotal += serveTick.reliefSum;
-                // ЧЕМ ИМЕННО утолялись — НАКОПИТЕЛЬНО, и это не дубль тиковой
-                // строки: деяние начинается в один тик и держится тысячи, так
-                // что тиковый `byVerb` почти всегда нули, и «что толпа делает»
-                // по нему не прочитать (поймано на первом же прогоне: 64
-                // деяния начались, а в тиковых ярлыках видно одно).
                 for (std::size_t v = 0; v < game::kVerbCount; ++v)
                     serveByVerbTotal[v] += serveTick.byVerb[v];
                 if (aiCfg.enabled && lastAimemLogTick == simTick)
@@ -9666,14 +6974,6 @@ int main(int argc, char** argv) {
                                      serveByVerbTotal[game::kVerbDrink]),
                                  static_cast<unsigned long long>(
                                      serveByVerbTotal[game::kVerbToilet]));
-                // Corpses pay out BEFORE they are destroyed. The gap between
-                // "hp hit zero" and "gone" is precisely what the Dead tag exists
-                // to create (combat.h defect 2) — the reference's P0 was culling
-                // an entity before its loot hook ran.
-                // deadRow-снимок умер с record_death (снос пада 2026-11-08):
-                // мёртвая строка пула и так хранит всё вечно, читателя нет.
-                // Лист сюда не снимается: он умирает с телом, новое тело
-                // придёт со своим (шаг 4 анкеты). Снимается счёт убитых.
                 if (reg.valid(player)) {
                     if (const auto* pm0 =
                             reg.try_get<game::PlayerMelee>(player))
@@ -9685,9 +6985,6 @@ int main(int argc, char** argv) {
                 // (combat.h). Nothing else in the tree destroys a damaged entity.
                 deaths += game::finalize_deaths(reg, stack, pool, bus, simTick,
                                                 &noiseField, &g_deathCauses);
-                // ОТ ЧЕГО ГИБНЕТ ТОЛПА — накопительно, раз в 250 тиков и только
-                // когда счёт сдвинулся: тиковая строка утонула бы в логе, а
-                // молчание при живой толпе не означает ничего.
                 if (simTick % 250u == 0u) {
                     std::uint32_t total = 0;
                     for (std::size_t i = 0; i < game::kDeathCauseCount; ++i)
@@ -9711,27 +7008,6 @@ int main(int argc, char** argv) {
                         std::fprintf(stderr, "\n");
                     }
                 }
-                // Ящики больше НЕ пылесосятся близостью: E открывает экран
-                // обыска, забор — заявками Take ([inventory_ui.h]), и там же
-                // ведутся loot/containerTake. Обход авто-лута снесён
-                // 2026-12-01 (срез 2 лестницы S33): прод-вызывающих не было.
-                // ПЫЛЕСОС ПИКАПОВ УМЕР ТЕМ ЖЕ РЕШЕНИЕМ (владелец 2026-11-07):
-                // подбор — глагол прицела, ветка Loot лестницы E
-                // (pickup_take); авто-забор по близости из тика выписан.
-                // ЭКСТРАКШН-ПАД УМЕР СЛЕДОМ (владелец 2026-11-08, «легаси,
-                // ядро должно быть чистым»): авто-депозит инвентаря по позиции
-                // был последним авто-действием близости в тике. Рубли в
-                // `ledger.banked` теперь двигают только явные глаголы: теллер
-                // банка, квесты, контракты.
-                // (Сохранение и загрузка теперь дренируются вверху кадра до
-                // sim_frozen — работают из Playing, Pause, RunOver и Menu.)
-                // (The pad shop is gone — [conversation.md]: trade is a deal
-                // with a BODY, not a place. The pad keeps its one job, banking.)
-                // CRAFTING (дев-канал ConsoleRequest::Craft/Scrap). Станции —
-                // СТРОКИ props.csv с навесом craft (верстак/станок/лабстол/
-                // терминал), пад перестал быть верстаком (чистка 2026-11-07,
-                // пад держит одну работу — банковать). Станция — у пропа под
-                // прицелом, то же правило, что у крафт-окна. [craft.h]
                 if ((craftWanted || scrapWanted) && reg.valid(player)) {
                     const game::CraftStation bench = craft_station_under_aim();
                     bool invChanged = false;
@@ -9760,11 +7036,6 @@ int main(int argc, char** argv) {
                                 const int slot = game::craft_scrap_slot(
                                     ci, game::held_slots_mask(
                                             ci, reg.try_get<game::Equipped>(player)));
-                                // rollKey is uint32_t and simTick is uint64_t, so the
-                                // narrowing is explicit. Truncation is harmless and in
-                                // fact wanted: this only salts the 50% schematic roll, so
-                                // the low bits are the entropy and wrapping every ~4.3e9
-                                // ticks (~1.1 sim years at 125 Hz) changes nothing.
                                 if (game::craft_disassemble(
                                         crafting, ci, slot, bench,
                                         static_cast<std::uint32_t>(simTick))
@@ -9774,54 +7045,17 @@ int main(int argc, char** argv) {
                                 }
                             }
                         }
-                    // combat.h: "call after anything that changes the inventory". Crafting
-                    // a better vest changes what equipped_armour resolves to, so skipping
-                    // this would leave the body wearing the old one.
                     if (invChanged) game::sync_armour(reg, pool, player);
                     craftWanted = false;
                     scrapWanted = false;
                 }
-                // Contracts advance and pay AFTER the extraction step, so a Fetch
-                // job completes at the pad — the same moment the loop's own payoff
-                // lands, which is what makes the errand feel like part of the trip
-                // rather than a parallel accounting system. [contract.h]
-                // Здесь стоял пер-тиковый шаг работ (`contract_step`/`quest_step`),
-                // и ЖИВОЙ лист персонажа заезжал в них нарочно, а не
-                // `carriedRpg`: `award_xp` мог поднять уровень, и обновление
-                // несколькими сотнями строк ниже (`carriedRpg = *rsLive`) уносило
-                // это вперёд — порядок был несущим. Системы снесены 2026-11-08,
-                // копия `carriedRpg` — шагом 4 анкеты; правило «живой
-                // компонент, а не его копия» остаётся.
-                // ЕДА, ПИТЬЁ, СОН И ОБЛЕГЧЕНИЕ ЧЕЛОВЕКА ЗДЕСЬ БОЛЬШЕ НЕ ЖИВУТ
-                // (2026-11-14, CANON S27.1). Здесь стояли мгновенные
-                // `use_best_food/drink` носителя камеры со ВТОРЫМ списанием HP
-                // за рискованную еду (каналом Kinetic, через броню, после пола
-                // hp−1 — то есть еда могла убить) и клавиша P, собранная прямо
-                // в приложении (`relieve_needs(100,100)` + лужа на литерале −Z +
-                // деяние). Теперь это ОДНА дверь утоления для любого тела
-                // ([game/serve.h]) — входы человека стоят у интеракций, ДО
-                // клока нужд, чтобы их начала попадали в итоги `[needs]`.
-                //
-                // Аптечка остаётся мгновенной: у глагола `heal` нет строки
-                // деяния (данные) — это следующий инкремент двери, а не её часть.
                 if (healWanted) {
                     healed += game::use_best_heal(reg, pool, bus, activeLayer,
                                                   simTick);
                     healWanted = false;
                 }
-                // The player is not exempt: if it died it no longer exists (or
-                // converted into a Corpse without CameraTag), and everything
-                // below reads through it. Take another body now.
                 if (!reg.valid(player) || !reg.all_of<CameraTag>(player)) {
                     ++playerDeaths;
-                    // Цену смерти несёт сам мир: мёртвая строка пула хранит
-                    // инвентарь вечно, и ни одно живое тело до него не
-                    // дотянется. Счётчик поверх этого факта (record_death)
-                    // был витриной экстракшн-лупа и снесён с ним (2026-11-08).
-                    // The PlayerMelee component dies with the body; the tally of
-                    // what that person killed does not. The character sheet DOES
-                    // die with the body: the survivor keeps its own (шаг 4 анкеты,
-                    // владелец отменил POSRPG — вселился в старика, стал стариком).
                     player = possess_a_survivor(reg, pool, activeLayer);
                     if (player == entt::null) {
                         // Живых на слое не осталось: в --shot завершаем прогон с
@@ -9863,29 +7097,10 @@ int main(int argc, char** argv) {
                         player, game::PlayerMelee{kills});
                 }
                 ++simTick;
-                // Граница фазы освещения (S15.4, раз в 17.5 мин): плафоны
-                // mains-ламп несут фазовый уровень в emissive инстанса —
-                // редкая пересборка пасса, ноль CPU между границами.
                 if (watch_light_phase_border(simTick - 1, simTick))
                     propPassNeedsRebuild = true;
-                // THE MACRO CLOCK. kMacroPeriodTicks = kSimHz*2 = 250, which is
-                // exactly 2.000 s at 125 Hz — kSimStepMs is exactly 8 ms, so the
-                // period is lossless and cannot drift. Placed after ++simTick so the
-                // first fire is tick 250 and not tick 0, before the world is embodied.
-                // The coarse clock (tick_/dayTenths_) lives inside MacroSim, so main
-                // holds no accumulator of its own.
-                //
-                // The live `factionRel` is lent, never copied: the social pass is the
-                // only reader and it stays gated off while socialFormRatePerYear is 0
-                // (that pass demands a 128 MiB rel_ column — see [npc_pool.h] — and
-                // nothing renders the graph yet). Passing the real matrix now means
-                // that when social is switched on it reads the one true source of
-                // attitudes instead of a second, silently diverging copy. [macrosim.md]
                 if (simTick % game::kMacroPeriodTicks == 0) {
                     macroStats = macroSim.step(pool, macroParams, &factionRel);
-                    // The world lives whether or not anyone is looking, and this line
-                    // is the proof: a headless run shows the population moving with no
-                    // HUD and no window. One line per macro tick, so ~30/minute.
                     std::fprintf(stderr,
                                  "[macro] tick=%llu day=%.1f living=%u births=%u "
                                  "deaths=%u blocked=%u depart=%u arrive=%u "
@@ -9896,41 +7111,10 @@ int main(int argc, char** argv) {
                                  macroStats.departures, macroStats.arrivals,
                                  macroStats.inTransit, macroStats.reserveRemaining);
                 }
-                // Вода/газ: их двигает МИР-АВТОМАТ на GPU (S16, единственный
-                // двигатель материи); мёртвый CPU fluid_step и его поле
-                // вычищены 2026-08-24 — вода наливается генератором материей
-                // и живёт правилом.
                 simNow += kSimDt;
                 simAccum -= kSimDt;
             }
-            // ПОЗА ЖИВЫХ ТЕЛ — РАЗ НА КАДР, ПОСЛЕ ВСЕХ ТИКОВ, ДО РЕНДЕРА (CANON
-            // S28.3, И2). Поза — производная сим-состояния (Transform и Look
-            // последнего тика), её только читает сборщик тел
-            // (`collect_body_instances`, [render/body_instances.h]); в решения тика она
-            // не входит, поэтому считать её чаще кадра незачем, а в секции
-            // рендера — нельзя (рендер ничего не пишет, AGENTS).
             game::body_parts_step(reg, stack, activeLayer, simTick);
-            // ГОРБ ДОЛГА СБРАСЫВАЕМ, А НЕ ОТРАБАТЫВАЕМ УСКОРЕНИЕМ.
-            //
-            // Понятие написано двадцатью строками выше — для паузы: «drop
-            // accumulated time so resuming does not fast-forward the missed
-            // interval». Для СРЫВА GUARD'А его не написали, и это вторая
-            // половина того же закона.
-            //
-            // Что происходило без этой строки. Вход на этаж даёт кадры до
-            // 3593 мс (замер §80). Накопитель берёт весь кадр, а петля отдаёт
-            // не больше 8 тиков = 64 мс, поэтому долг 3.5 с остаётся и
-            // дренажится следующими кадрами по 64 мс сим против ~16 мс
-            // настоящих — то есть мир идёт ВЧЕТВЕРО быстрее реального примерно
-            // секунду после каждого входа. Игрок видит рывок, которого не
-            // просил, а кадровый HUD печатает 1/frameDt от уже зажатого
-            // значения и потому выглядит здоровым.
-            //
-            // Почему сброс, а не отработка: догонять нечего. Тики, не
-            // случившиеся, пока грузился этаж, НЕ несут ни ввода игрока, ни
-            // решений — мир в это время не бежал. Отработать их значит проиграть
-            // вперёд симуляцию, которой никто не заказывал, и это прямо против
-            // S16.3 «в игре ничего не должно зависеть от кадра».
             if (guard >= 8 && simAccum >= kSimDt) {
                 const unsigned long long dropped =
                     static_cast<unsigned long long>(simAccum / kSimDt);
@@ -9946,7 +7130,6 @@ int main(int argc, char** argv) {
             prof_add(kProfTick, profTickT0);
         }
 
-        // --- render --------------------------------------------------------
         int fbw = 0, fbh = 0;
         SDL_GetWindowSizeInPixels(window, &fbw, &fbh);
         float aspect = fbh > 0 ? static_cast<float>(fbw) / fbh : 1.0f;
@@ -9958,9 +7141,6 @@ int main(int argc, char** argv) {
             lastCamMat = camMat;
         else if (lastCamMat.valid)
             camMat = lastCamMat;
-        // Стереопара для 3D-режима. Аспект — у ОДНОГО глаза: при Side-by-Side
-        // глазу достаётся половина ширины, и взять сюда аспект окна значило бы
-        // растянуть обе картинки вдвое ([sim/camera.h]).
         const float eyeAspect =
             fbh > 0 ? (static_cast<float>(fbw) * 0.5f) / fbh : 1.0f;
         StereoCameraMatrices stereoCam =
@@ -9972,12 +7152,6 @@ int main(int argc, char** argv) {
         renderer.stereo3d = stereoFrame;
 
         hud.begin_frame();
-        // Худ ИГРОКА ([hud_ui.h]) — таблица элементов по углам стекла. Только
-        // в Playing: пауза показывает меню, заставка — ничего. Рисуется и при
-        // открытом окне/консоли — стекло не гаснет от того, что поверх него
-        // подняли аппаратуру.
-        // Табличка интеракции — элемент худа ([hud_ui.h]); буфер живёт кадр
-        // рендера, пока hud_ui_draw не отрисует строку.
         char interactBuf[96];
         if (shell.screen == AppScreen::Playing) {
             HudContext hctx;
@@ -9988,12 +7162,7 @@ int main(int argc, char** argv) {
             hctx.samosbor = &samosbor;
             hctx.needsTick = &needs;
             hctx.stereo3d = stereoFrame;
-            hctx.tick = simTick;  // часы дома ([core/watch.h], S15)
-            // ЕДИНАЯ ТАБЛИЧКА ([game/focus.h], решение владельца 2026-08-28):
-            // под прицелом ровно одна цель, текст — из таблицы интерактивов
-            // (или состояния двери), клавиша — из биндов. Жила отдельным
-            // окном под showHud — флагом ДЕБАГ-панели: игрок с чистым худом
-            // не видел «F» никогда. Теперь это элемент стекла.
+            hctx.tick = simTick;
             if (shell.playing() && reg.valid(player) &&
                 activeLayer != kInvalidLayer) {
                 if (const char* what = game::focus_prompt(
@@ -10012,8 +7181,6 @@ int main(int argc, char** argv) {
                 hctx.speechLine = speechLine;
                 hctx.speechSit = game::speech_situation_name(speechSit);
             }
-            // Среда клетки под телом — из АГРЕГАТА автомата (S16.4): один
-            // путь для HUD, дыхания и плавучести, спецсистем нет (S16.6).
             if (reg.valid(player) && activeLayer != kInvalidLayer) {
                 const vec3& gp = reg.get<Transform>(player).pos;
                 const std::uint32_t lvl = medium_level_at(
@@ -10030,18 +7197,11 @@ int main(int argc, char** argv) {
             }
             hud_ui_draw(hctx);
         }
-        // Дебаг-панель — только в игре и паузе: поверх заставки и главного
-        // меню ей не место (плейтест владельца: «меню всратое» — панель со
-        // статами закрывала пол-экрана и титул).
         if (showHud && (shell.screen == AppScreen::Playing ||
                         shell.screen == AppScreen::Pause))
         {
             ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver);
             ImGui::Begin("gigahrush2");
-            // Разрешение — рядом с FPS: вся по-пиксельная работа света
-            // множится на эту площадь, и вопрос «в чём мы вообще рисуем» не
-            // должен решаться скриншотом (macOS снимает их всегда в нативных
-            // пикселях Retina, независимо от свапчейна).
             ImGui::Text("%.1f FPS (%.2f ms) @ %dx%d (%.1f Mpx)",
                         frameDt > 0 ? 1.0f / frameDt : 0.0f, frameDt * 1000.0f,
                         fbw, fbh, static_cast<float>(fbw) * fbh * 1e-6f);
@@ -10058,16 +7218,6 @@ int main(int argc, char** argv) {
                             1024.0,
                         voxelMirror.pages_in_pool(),
                         voxelMirror.page_overflowed() ? " OVERFLOW" : "");
-            // Real GPU time, per pass, from timestamp queries — NOT the frame
-            // time above. The frame time is wall-clock around sim + crowd + HUD
-            // + the FIFO present wait, so it sits pinned at the vsync period
-            // whenever the machine keeps up and cannot see a change below the
-            // cap. This line can: it is the GPU's own clock across each pass's
-            // draws. Median of 31 frames, and two frames stale by construction
-            // (gpu_timer.h). Read it before claiming a shader change is free.
-            // Three decimals, not two: the body and HUD passes land in the single
-            // microseconds, and printing those as "0.00" reads as "not measured"
-            // — the exact false-confidence this whole module exists to remove.
             if (renderer.timer.supported()) {
                 ImGui::Text("gpu: world %.3f | bodies %.3f | props %.3f | "
                             "sim %.3f | hud %.3f | frame %.3f ms",
@@ -10077,12 +7227,6 @@ int main(int argc, char** argv) {
                             renderer.timer.pass_ms(gpu::GpuPass::SimPhysics),
                             renderer.timer.pass_ms(gpu::GpuPass::Hud),
                             renderer.timer.frame_ms());
-                // The median above is DESIGNED to hide spikes — it takes 16 slow frames
-                // out of 31 to move it — so it cannot see a hitch. This line is the WORST
-                // frame in the same window. A peak that moved while the median did not is
-                // a stutter; both moving together is a real cost change. `drop` must stay
-                // at 0: a growing value means every figure above is computed over a stale
-                // window and none of them mean anything. [gpu_timer.h]
                 ImGui::Text("gpu peak: world %.3f | bodies %.3f | props %.3f | "
                             "sim %.3f | hud %.3f | frame %.3f ms | drop %u",
                             renderer.timer.pass_ms_max(gpu::GpuPass::World),
@@ -10092,22 +7236,9 @@ int main(int argc, char** argv) {
                             renderer.timer.pass_ms_max(gpu::GpuPass::Hud),
                             renderer.timer.frame_ms_max(), renderer.timer.dropped());
             } else {
-                // Deliberately no longer "queue family writes no timestamps": supported()
-                // is now ALSO false when the timer was switched off with GIGA_GPU_TIMER=0,
-                // and blaming the queue family in that case would be a lie.
                 ImGui::TextUnformatted(
                     "gpu: n/a (no timestamps, or GIGA_GPU_TIMER=0)");
             }
-            // GUARDED, because `player` can legitimately be null HERE. When the
-            // last living body on the layer dies, `possess_a_survivor` returns
-            // null and the sim loop does `running = false; break;` — but that
-            // `break` leaves the FIXED-STEP LOOP, not the frame, so execution
-            // walks straight on into this HUD. Three unchecked `reg.get<>` on a
-            // null entity followed: with -fno-exceptions and EnTT's asserts
-            // compiled out in Release that is a raw out-of-bounds sparse-set
-            // read, i.e. a crash at the exact moment a run ends. The other 48
-            // uses of `player` in this file test validity; these did not.
-            // [problems.md] §28.1
             if (reg.valid(player)) {
                 const auto& tr = reg.get<Transform>(player);
                 const auto& ctl = reg.get<Controller>(player);
@@ -10123,9 +7254,6 @@ int main(int argc, char** argv) {
             ImGui::Text("props %u | cull %s",
                         propPass.last_draw_count(),
                         cullPass.ready() ? "GPU-ready" : "off");
-            // Antourage — the binary "is it even there" line (owner's ask):
-            // baked pipe legs/joints + wire chains on THIS floor, straight from
-            // the resident bake. 0/0/0 = the bake did not run or was evicted.
             {
                 const game::AntourageBake* hudAb =
                     streamer.antourage_at_layer(registry, activeLayer);
@@ -10146,10 +7274,6 @@ int main(int argc, char** argv) {
                 if (pmax > 0) {
                     const float frac = static_cast<float>(php) /
                                        static_cast<float>(pmax);
-                    // Service-equipment status bar: hard-edged phosphor-green fill
-                    // (no glow), amber when critical, dark when dead. taste.md:
-                    // important status gets its own bar, not an overlay drawn over
-                    // the gameplay zone.
                     if (php <= 0)
                         ImGui::PushStyleColor(ImGuiCol_PlotHistogram,
                             ImVec4(0.30f, 0.05f, 0.05f, 1.00f)); // dead
@@ -10216,9 +7340,6 @@ int main(int argc, char** argv) {
                     const game::ItemId arm = game::equipped_armour(inv, peq);
                     const game::MeleeDef* md = game::melee_for_item(wpn);
                     if (!md) md = &game::unarmed_melee();
-                    // The firearm, when there is one. Named separately from the
-                    // melee line because they are different loadout slots, not two
-                    // spellings of the same one.
                     if (const game::ItemId g_ = game::equipped_ranged(inv, peq)) {
                         const game::RangedDef* rd = game::ranged_for_item(g_);
                         const auto* prs = reg.try_get<game::PlayerRanged>(player);
@@ -10253,16 +7374,9 @@ int main(int argc, char** argv) {
                                                           : game::item_name(arm));
                     }
                 }
-                // Кошелёк и глубина — живые читатели леджера (банк, квесты,
-                // контракты). Скоровая витрина экстракшн-лупа (at risk / lost
-                // to death / best haul) снесена вместе с падом (2026-11-08).
                 ImGui::Text("BANKED %lld rub | deepest %d (E%u)",
                             static_cast<long long>(ledger.banked),
                             ledger.deepestFloor, ledger.deepestBand);
-                // Which body you are wearing, and whether the floor wants to eat
-                // it. Printed because the mechanic is invisible otherwise: a cultist
-                // simply is not attacked, and with no readout that looks like the
-                // monsters are broken rather than like safety.
                 if (nr && pool.valid(nr->id)) {
                     const auto f = static_cast<game::Faction>(
                         pool.faction(nr->id) % game::kFactionCount);
@@ -10283,33 +7397,16 @@ int main(int argc, char** argv) {
                     ImGui::Text("crates %d unopened / %d emptied | took %d rub",
                                 shut, open, containerTake);
                 }
-                // Doors: built/shut/broken, plus how many bodies are leaning on one
-                // right now. `pressing` is the number that makes a shut door read as
-                // a consumable resource rather than a wall — you can watch it fall.
-                // What the last save or load said, for ~6 s. A save that fails silently
-                // is a save the player only finds out about by losing a run.
                 if (saveLine[0] && simTick - saveLineAt < 6u * kSimHz)
                     ImGui::TextUnformatted(saveLine);
                 ImGui::Text("loot %d rub (%d/%d slots) | healed %d | band E%u",
                             carried, slots, game::kInvSlots, healed,
                             game::economy_band(currentFloor));
-                // CARRIED WEIGHT — the reader `ItemDef::massG` exists for. Slots
-                // alone never said what a load-out COSTS: sixty rifle rounds and
-                // sixty documents each occupy one slot and are 0.96 kg against
-                // 1.5 kg of paper.
-                //
-                // The budget is THIS BODY's, not a constant: 64 kg + 4 kg per point
-                // of Strength ([rpg.h] carry_capacity_g). Printed with the Str that
-                // produced it, because a number that moves when you level up should
-                // say why on the same line.
                 if (reg.valid(player)) {
                     if (const auto* nr = reg.try_get<game::NpcRef>(player)) {
                         if (pool.valid(nr->id)) {
                             const std::uint32_t heldG =
                                 game::inventory_mass_g(pool.inventory(nr->id));
-                            // The sheet is an ECS component, not a pool column
-                            // ([combat.h] "RpgStats: copy from -> to"), so a body
-                            // with none reads as Str 0 rather than as no budget.
                             const game::RpgStats rs =
                                 reg.all_of<game::RpgStats>(player)
                                     ? reg.get<game::RpgStats>(player)
@@ -10317,10 +7414,6 @@ int main(int argc, char** argv) {
                             const std::uint32_t capG = game::carry_capacity_g(rs);
                             const game::EncumbranceEffect& ee =
                                 encumbrance.playerEffect;
-                            // The CONSEQUENCES, not just the number. A HUD that
-                            // says OVERLOADED and nothing else leaves the player
-                            // guessing what it cost; these are the three live
-                            // multipliers ([encumbrance.h]).
                             ImGui::Text(
                                 "weight %.1f / %.0f kg (64 + 4 x STR %u) | "
                                 "pace x%.2f | noise x%.2f%s",
@@ -10334,11 +7427,6 @@ int main(int argc, char** argv) {
                         }
                     }
                 }
-                // Crafting, on screen: C builds or reads, X strips. `bank` is the 8-axis
-                // material vector summed, because eight numbers on the HUD would be noise
-                // — the per-axis detail is what the craft menu is for when one exists.
-                // Tier only rises by reading a blueprint, so it is the one number here
-                // that reports progression rather than activity.
                 std::uint32_t bankTotal = 0;
                 for (std::size_t mi = 0; mi < game::kCraftMaterials; ++mi)
                     bankTotal += crafting.mat[mi];
@@ -10346,11 +7434,6 @@ int main(int argc, char** argv) {
                             "banked  (C build, X strip)",
                             static_cast<unsigned>(crafting.tier), crafted, scrapped,
                             recipesLearned, bankTotal);
-                // The macro society, on screen. `living` is the WHOLE cold population,
-                // not the handful embodied on this floor, so this number moving is the
-                // visible proof that the world runs on its own clock. It updates once
-                // every kMacroPeriodTicks (2.000 s), so it deliberately does not track
-                // the frame.
                 ImGui::Text("society %u alive | +%u births / -%u deaths | %u in transit"
                             "%s",
                             macroStats.living, macroStats.births, macroStats.deaths,
@@ -10363,12 +7446,6 @@ int main(int argc, char** argv) {
                             macroSim.day(),
                             static_cast<unsigned long long>(macroStats.tick), feudHits,
                             relTick.kills, relTick.changes);
-                // ЛЕТОПИСЬ (S21) — ЖУРНАЛ ЕСТЬ ВИД НА ПАМЯТЬ, а не второй её
-                // носитель: в кольце нет ни одной строки текста, слова
-                // выводятся ЗДЕСЬ (`fact_line` — глагол из verbs.csv,
-                // подлежащее из пула). Три числа — это три запроса летописи,
-                // и других запросов у неё нет: «рядом» (эта комната),
-                // «рядом этого рода» (здесь убивали), «недавно» (мир).
                 {
                     game::RoomId prid = game::kNoRoom;
                     if (reg.valid(player)) {
@@ -10397,30 +7474,18 @@ int main(int argc, char** argv) {
                                 nearKill, worldKill,
                                 newest != nullptr ? line : "мир пока ничего не помнит");
                 }
-                // `ai/wander` — single-writer split: те двое не бывают
-                // ненулевыми на одном теле в один тик (suite_utilai). Ветка
-                // «off (dormant)» была недостижима (enabled константно true
-                // с включения толпы) — врущий тернарник убит (К1-15). [ai.h]
                 ImGui::Text("ai ON | %u seen / %u replan / %u switch | own ai %u / wander %u"
                             " | mem %u recall / %u filed / %u fled",
                             aiTick.considered,
                             aiTick.replanned, aiTick.switches, aiTick.aiOwned,
                             aiTick.wanderOwned, aiTick.recalled, aiTick.remembered,
                             aiTick.memoryFled);
-                // ДЕЛО — вторая половина того же решения ([game/place.h]):
-                // `pick` считает выборы места суммой спрос·предложение, `walk`
-                // — тела, которые проход ведёт сам, `judged` — цену запроса.
                 ImGui::Text("дело | %u seen / %u pick / %u walk / %u arrive"
                             " | %u unreach / %u offnav / %u idle | %u judged",
                             placeTick.considered, placeTick.picked,
                             placeTick.walking, placeTick.arrived,
                             placeTick.unreachable, placeTick.offnav,
                             placeTick.idle, placeTick.judged);
-                // ЗАЧЕМ толпа идёт — ЯРЛЫК ВЫИГРАВШЕЙ ПАРЫ (S13, решение
-                // владельца 2026-11-08). Это та половина решения, которой
-                // раньше не было видно НИГДЕ: сумма считала глагол и
-                // выбрасывала, а худ показывал только «идут N». Три самых
-                // частых глагола — остальные хвост.
                 {
                     std::uint8_t top[3] = {0, 0, 0};
                     std::uint32_t cnt[3] = {0, 0, 0};
@@ -10473,12 +7538,6 @@ int main(int argc, char** argv) {
                 else
                     ImGui::TextUnformatted("nearest: -");
             }
-            // The loudest recent noise, and how far away it is. Without this the whole
-            // system is invisible: a monster walking toward a gunshot looks exactly
-            // like a monster wandering, and "a change nobody can see" is
-            // indistinguishable from a no-op. Reported from the PLAYER's ear with no
-            // hearing bonus and no severity floor, so it shows what is actually in the
-            // field rather than what a monster would bother with. [noise.h]
             {
                 float nd = 0.0f;
                 const game::Noise* ln = reg.valid(player)
@@ -10508,9 +7567,6 @@ int main(int argc, char** argv) {
                 const bool danger =
                     ph == game::SamosborPhase::Warning ||
                     ph == game::SamosborPhase::Active;
-                // Red only for the two phases that actually threaten you. The colour
-                // is reserved for danger ([faction.h]) and spending it on Idle would
-                // spend it on nothing.
                 if (danger)
                     ImGui::TextColored(ImVec4(0.90f, 0.31f, 0.36f, 1.0f),
                                        "SAMOSBOR %s  %s  %.0f%%  (%.1f s left)",
@@ -10521,10 +7577,6 @@ int main(int argc, char** argv) {
                                        game::samosbor_phase01(samosbor) * 100.0f,
                                        samosbor.phaseMs * 0.001f);
                 else
-                    // "to warning" is only true of Idle. In Aftermath phaseMs is the
-                    // aftermath's own remainder and the warning is a whole cooldown
-                    // away, so labelling both the same way printed a wrong number —
-                    // caught by reading my own HUD in a screenshot, not by a test.
                     ImGui::Text("samosbor %s  (%.0f s %s)",
                                 game::samosbor_phase_name(ph),
                                 samosbor.phaseMs * 0.001f,
@@ -10535,8 +7587,6 @@ int main(int argc, char** argv) {
                             samosborCycles, fogScale, samosborDamage);
                 if (elevDiagLine[0] && simTick - elevDiagAt < 8u * kSimHz)
                     ImGui::TextColored(ImVec4(0.35f, 0.85f, 1.0f, 1.0f), "%s", elevDiagLine);
-                // Среда клетки под камерой — читатель агрегата автомата
-                // ([world/medium.h], S16.4): кванты жидкости и газа.
                 if (reg.valid(player) && activeLayer != kInvalidLayer) {
                     const vec3& gp = reg.get<Transform>(player).pos;
                     const std::uint32_t lvl = medium_level_at(
@@ -10575,26 +7625,12 @@ int main(int argc, char** argv) {
                                 nd.food, nd.water, nd.sleep, toDmg / 60.0f);
                 ImGui::Text("pressure pee %.0f poo %.0f | speed x%.2f | starved %d hp",
                             nd.pee, nd.poo, needs.speedScale, needsHpLost);
-                // The PENDING queues, not just the bars: pee/poo have no autonomous
-                // growth, so without the queue on screen the pressure numbers look
-                // frozen when they are in fact many minutes of metering from 100.
                 ImGui::Text("pending pee %.0f poo %.0f", nd.pendingPee,
                             nd.pendingPoo);
             }
-            // БЛОК РАБОТ СНЕСЁН ЦЕЛИКОМ (2026-11-08): строки «job», «OFFER (E to
-            // take)», «QUEST (E to take)», «jobs N active | done | failed | paid»
-            // и список активных квестов. Один урок отсюда стоит унести: фильтр по
-            // СОСТОЯНИЮ обязан стоять в самом цикле рисования, а не только в
-            // заголовке — `quest_line` отказывал лишь на неверном id, печатал и
-            // Unseen, и Expired, и Orphaned, и у заголовка с телом РАСХОДИЛИСЬ
-            // ЧИСЛА: счётчик считал Active, а список печатал все девятнадцать.
             if (rumourLine[0])
                 ImGui::TextColored(ImVec4(0.40f, 0.85f, 0.91f, 1.0f), "\"%s\"",
                                    rumourLine);
-            // Tan, NOT rumour's cyan, and prefixed with the situation so the two channels
-            // are distinguishable at a glance. #cca is the reference's own authored bark
-            // colour, and keeping them different is what stops a murmur from reading as a
-            // checkable fact. [speech.h]
             if (speechLine != nullptr)
                 ImGui::TextColored(ImVec4(0.80f, 0.80f, 0.67f, 1.0f), "[%s] %s",
                                    game::speech_situation_name(speechSit), speechLine);
@@ -10604,9 +7640,6 @@ int main(int argc, char** argv) {
                         nav.last_zones_ms());
             ImGui::Text("mobs: %u live on this floor",
                         game::count_layer_mobs(reg, activeLayer));
-            // `alive`, not `count`: count() is the high-water mark of slots ever
-            // handed out and cannot decrease, so it was reporting a population that
-            // never fell no matter how many died.
             ImGui::Text("body parts: %u, %u past the cull  (pop %u alive / %u ever / %u slots)",
                         propPass.dynamic_count(),
                         propPass.culled_count(gpu::MeshSet::Dynamic),
@@ -10615,12 +7648,6 @@ int main(int argc, char** argv) {
             ImGui::Text("floor %d: %s (target pop %u)", currentFloor,
                         currentSpec ? currentSpec->name : "?",
                         currentSpec ? currentSpec->population : 64u);
-            // The coarse society tick's last report ([macro_sim.h]).
-            // `macroSim.tick()` is 0 until the first step
-            // lands ~2 s in, so this reads "warming up" rather than a row of zeroes
-            // that looks broken. births/deaths are this step's tallies; in-transit is
-            // the live migration backlog; reserve is the birth headroom the pool will
-            // never reclaim (the design-scale wall lives here, macro_sim.h banner).
             {
                 if (macroSim.tick() == 0)
                     ImGui::Text("society: warming up (first macro tick at %.1f s)",
@@ -10635,18 +7662,11 @@ int main(int argc, char** argv) {
                                 static_cast<unsigned long long>(macroStats.tick),
                                 macroSim.day());
             }
-            // `fly` — консольная команда без клавиши (решение владельца);
-            // строка обязана говорить правду о том, где полёт живёт СЕЙЧАС.
             ImGui::TextUnformatted(
                 "WASD ход | мышь обзор | Tab курсор | Space прыжок | F дело/взять/дверь | P нужда | I сумка | L лифт | ЛКМ/ПКМ руки | ~ консоль (fly/heal/grenade/ride) | F5/F9 | Esc");
             ImGui::End();
         }
 
-        // --- Interactive ImGui Crafting Workbench & Trader Windows ---
-        // ── Debug console (~) ──────────────────────────────────────────
-        // Context is refreshed every frame (player/floor move under it), the
-        // window draws whenever open — paused or not — and a teleport request
-        // is carried out at the top of the NEXT frame (see do_ride).
         if (showConsole) {
             const bool wasOpen = showConsole;
             refresh_console_ctx();
@@ -10658,11 +7678,6 @@ int main(int argc, char** argv) {
                 sync_mouse_capture(true);
         }
 
-        // ── Инвентарная сетка ([inventory.md]) ─────────────────────────
-        // Виджет ЧИТАЕТ и возвращает заявку; применяем её здесь же, на тех же
-        // примитивах, что консоль и ИИ ([equip.h]) — третьего пути к Equipped
-        // не появляется.
-        // Цель обыска живёт ровно пока открыто окно и жива сущность.
         if (shell.window != UiWindow::Inventory || !reg.valid(lootEntity)) {
             lootEntity = entt::null;
             lootIsBarter = false;
@@ -10680,16 +7695,8 @@ int main(int argc, char** argv) {
                 game::Equipped& peq =
                     reg.get_or_emplace<game::Equipped>(player);
                 InvUiPolicy policy{};  // self-режим: см. [inventory.md]
-                // «ИСПОЛЬЗОВАТЬ» — ВХОД В ОДНУ ДВЕРЬ УТОЛЕНИЯ (CANON S27.1):
-                // кнопка есть ровно у предмета, у которого есть глагол деяния
-                // (`serve_item_verb` спрашивает сам виджет); заявка уходит
-                // НАМЕРЕНИЕМ на сим-клок. Аптечки кнопки нет: у `heal` нет
-                // строки деяния — это данные, следующий инкремент двери.
                 policy.allowUse = true;
 
-                // Вторая сторона: живые слоты цели. Держатель канонический
-                // (B3): ящик отдаёт свои ItemSlot НАПРЯМУЮ, зеркало-копия
-                // умерла вместе с POD-тройками.
                 game::Container* boxC = nullptr;
                 game::Corpse* corpseC = nullptr;
                 game::Inventory* npcInv = nullptr;
@@ -10744,9 +7751,6 @@ int main(int argc, char** argv) {
                     policy.dealOk = bpv.ok;
                 } else if (lootEntity != entt::null) {
                     if (lootIsCorpse) {
-                        // C: лут трупа — ТОТ ЖЕ Container, что у ящика; ветка
-                        // отличается титулом и флагом searched. take/give идут
-                        // общим box-путём — второго механизма нет (S11).
                         corpseC = reg.try_get<game::Corpse>(lootEntity);
                         boxC = reg.try_get<game::Container>(lootEntity);
                         if (boxC) {
@@ -10775,14 +7779,6 @@ int main(int argc, char** argv) {
                 const bool twoSided = side.slots != nullptr;
                 if (twoSided) policy.title = lootIsBarter ? "СДЕЛКА" : "ОБЫСК";
 
-                // Один перенос ящик→сумка, все счётчики в одном месте:
-                // и Take, и TakeAll ходят сюда, третьей копии закона нет.
-                //
-                // ПЕРЕНОС — ПРИМИТИВОМ ИГРОВОГО СЛОЯ С ХУКОМ ЗАПАСА
-                // (`container_take_slot@game/container.h`): до 2026-11-14 здесь
-                // слоты перекладывались своей рукой мимо хука, и унесённый хлеб
-                // оставался в предложении комнаты — одна дверь утоления кормила
-                // им «призраком» (CANON S27.1, ревью готового кода).
                 auto take_box_slot = [&](int i) {
                     if (!boxC) return;
                     const game::ItemId it = boxC->inv.slots[i].item;
@@ -10792,12 +7788,6 @@ int main(int argc, char** argv) {
                     // Ценность руками считает carried (живой инвентарь).
                     containerTake += game::item_def(it).value * moved;
                 };
-                // ДЕЯНИЕ «обыск/кража» (S14.2 + S19): взятие из контейнера в
-                // комнате, владельцем которой стоит ЧУЖАЯ фракция, — rob; из
-                // ничьей — обыск, цены нет. Владельцы сегодня не назначаются
-                // (решение владельца 2026-09-05: owner == 0 до agent-goals) —
-                // шов спит и оживёт раздачей владельцев без правки здесь.
-                // Одно деяние на ДЕЙСТВИЕ (Take/TakeAll), не на слот.
                 auto publish_rob_if_owned = [&](std::int32_t takenBefore) {
                     if (containerTake == takenBefore) return; // ничего не взято
                     if (!reg.valid(player)) return;
@@ -10808,7 +7798,6 @@ int main(int argc, char** argv) {
                         static_cast<int>(pp.z / kCellSize));
                     const std::uint16_t roomOwner = floorRooms.room_owner(rid);
                     if (roomOwner == 0) return; // ничья
-                    // У своей фракции не воруют (кодировка S14.3: 1..count).
                     if (const auto* pref = reg.try_get<game::NpcRef>(player);
                         pref != nullptr && pool.valid(pref->id) &&
                         roomOwner <= game::kSocietyCount &&
@@ -10822,12 +7811,6 @@ int main(int argc, char** argv) {
                 auto mark_if_empty = [&]() {
                     if (boxC && boxC->inv.empty()) {
                         if (corpseC) corpseC->searched = true;
-                        // Крышка — один примитив ([container.h]): он же ставит
-                        // `opened`, он же темнит. Прежде здесь стояло голое
-                        // `boxC->opened = true`, и обысканный ящик не темнел
-                        // в игре НИ РАЗУ: цвет писал только обход, у которого
-                        // прод-вызывающих нет. Флаг перестройки обязателен —
-                        // статические инстансы читают цвет лишь под ним.
                         else if (game::container_mark_opened(reg, lootEntity,
                                                              *boxC))
                             propPassNeedsRebuild = true;
@@ -10843,7 +7826,6 @@ int main(int argc, char** argv) {
                             : game::RpgStats{}),
                     twoSided ? &side : nullptr);
                 switch (r.kind) {
-                    // ── Deal-режим ([conversation.md], [barter.h]) ─────────
                     case InvUiRequest::Kind::MarkOwn:
                         if (lootIsBarter && r.slot < game::kInvSlots)
                             barterOwnMarks ^= (1ull << r.slot);
@@ -10862,9 +7844,6 @@ int main(int argc, char** argv) {
                         if (done.ok) {
                             barterOwnMarks = 0;
                             barterOtherMarks = 0;
-                            // Сумки обеих сторон изменились — броня обеих
-                            // пересобирается из инвентаря ([combat.h] правило
-                            // «после любого изменения сумки»).
                             game::sync_armour(reg, pool, player);
                             game::sync_armour(reg, pool, lootEntity);
                         } else {
@@ -10895,18 +7874,12 @@ int main(int argc, char** argv) {
                     case InvUiRequest::Kind::Give: {
                         game::ItemSlot& s = pinv.slots[r.slot];
                         if (!game::item_valid(s.item) || s.count == 0) break;
-                        // Примитив с хуком запаса ([game/container.h]):
-                        // положенное в ящик становится местом (S12.5).
                         if (boxC && game::container_put_one(reg, lootEntity, s))
                             // Решение могло протухнуть вместе со слотом.
                             game::sync_armour(reg, pool, player);
                         break;
                     }
                     case InvUiRequest::Kind::Equip: {
-                        // Адрес руки несёт заявка (two-hands.md): Weapon =
-                        // ЛКМ, Tool = ПКМ; броня — по def, как раньше.
-                        // Рука, занятая НЕСОМЫМ пропом, экипировку не берёт
-                        // (эмерджентность владельца: проп занимает руку).
                         bool handBusy = false;
                         if (game::hand_accepts(r.eqSlot)) {
                             const std::uint8_t h =
@@ -10933,27 +7906,15 @@ int main(int argc, char** argv) {
                     case InvUiRequest::Kind::Drop: {
                         game::ItemSlot& s = pinv.slots[r.slot];
                         if (s.item != game::kInvalidItem && s.count > 0) {
-                            // Один предмет из стека — на пол, с его износом
-                            // ([loot.h] Pickup.condition), ЕДИНСТВЕННЫМ
-                            // писателем пикапа `spawn_pickup`: здесь стояла его
-                            // ручная копия, и она не звала хук запаса —
-                            // брошенное не становилось местом (S12.5).
                             const vec3 at = reg.get<Transform>(player).pos;
                             game::spawn_pickup(reg, activeLayer, at, s.item, 1,
                                                s.condition);
                             if (--s.count == 0) s = game::ItemSlot{};
-                            // Решение могло протухнуть вместе со слотом —
-                            // строгое чтение это увидит; броню пересинхронизи-
-                            // ровать надо сейчас.
                             game::sync_armour(reg, pool, player);
                         }
                         break;
                     }
                     case InvUiRequest::Kind::Repair: {
-                        // Станция — ТО ЖЕ одно правило, что у крафт-окна:
-                        // проп под прицелом (чистка 2026-11-07; пад и скан
-                        // «терминал рядом» умерли). Цену/станцию судит
-                        // примитив; отказ — словами в консоль-лог. [craft.h]
                         const game::RepairResult rr = game::craft_repair_item(
                             crafting, pinv, r.slot, craft_station_under_aim());
                         char line[128];
@@ -10981,9 +7942,6 @@ int main(int argc, char** argv) {
                         break;
                     }
                     case InvUiRequest::Kind::Use:
-                        // Только своя сетка: чужие слоты (ящик, сделка) не
-                        // едят — сперва взять. Предмет, а не слот: окно деяния
-                        // помнит ЧТО, а слот за время окна может уехать.
                         if (r.slot < game::kInvSlots &&
                             pinv.slots[r.slot].item != game::kInvalidItem)
                             useItemWanted = pinv.slots[r.slot].item;
@@ -10994,18 +7952,6 @@ int main(int argc, char** argv) {
             }
         }
 
-        // DRAINED UNCONDITIONALLY, outside the console overlay.
-        //
-        // This used to sit INSIDE `if (showConsole)`, so a floor request only
-        // ever landed while the console happened to be open. Every other console
-        // request (`requestBits`) is drained unconditionally, and this one is the
-        // channel `cmd_teleport` / `cmd_fasttravel` write to — which meant a
-        // KeyBind row running `ft 14`, exactly the one-row extension
-        // [ARCHITECTURE.md] advertises, did NOTHING when pressed. Worse, the
-        // request was not dropped but LATCHED: it sat in the context and fired
-        // the next time the player opened the console for some unrelated reason,
-        // teleporting them mid-thought. Same for a pause-menu MenuItem, which
-        // runs `exec_command` with the console shut. [problems.md] section 28.2
         if (consoleCtx.requestFloor != game::ConsoleContext::kNoRequest) {
             pendingTeleport = consoleCtx.requestFloor;
             pendingLandHub = consoleCtx.requestLandHub;
@@ -11014,10 +7960,6 @@ int main(int argc, char** argv) {
         }
 
         if ((shell.window == UiWindow::Craft) && reg.valid(player)) {
-            // Станция — проп, по которому окно и открыто (прицел E): одно
-            // правило цели на вход, окно и ремонт (чистка 2026-11-07).
-            // Прицел при открытом окне заморожен вместе с камерой, так что
-            // окно судит рецепты РОВНО той станцией, с которой открылось.
             const game::CraftStation bench = craft_station_under_aim();
 
             if (const auto* nrk = reg.try_get<game::NpcRef>(player)) {
@@ -11035,26 +7977,6 @@ int main(int argc, char** argv) {
             }
         }
 
-        // --- THE LIFT MENU --------------------------------------------------
-        // The manifesto (p.4) asks for three KINDS of transition: a fixed
-        // fast-travel grid, a procedural ride down, and a procedural ride up. It
-        // spells that as three separate 4x4 sets of columns — 48 shafts. Owner's
-        // decision 2026-08-12: keep ONE set and let the column offer all three,
-        // which is what this window is. Owner's decision 2026-08-27
-        // (elevators-2x2.md): lifts sit on the 2×2 SUBSET of the lattice — 4
-        // cabins per floor; the other 12 columns stay geometry without a menu.
-        //
-        // That is not only cheaper to build, it is the only version that does not
-        // move `kLatticeDim`. До 2026-10-12 у этого довода было второе плечо —
-        // поля потока нава (5 на ось подняли бы бейк с 128 до 250 МиБ); решётка
-        // в навигации снесена, и остался первый: третий набор столбов требовал
-        // бы второй решёточной константы.
-        //
-        // ВНИЗ/ВВЕРХ — машина лифта из кабины; строки быстрого перехода — та
-        // же машина (консольный `ride` снесён 2026-11-30, второй поездки нет).
-        // The menu adds a PLACE TO CHOOSE, not a mechanism — so the console, a
-        // keybind and this window cannot drift, and the deferred-request drain keeps
-        // the ride out of the middle of a frame.
         if ((shell.window == UiWindow::Elevator) && reg.valid(player)) {
             const Transform& et = reg.get<Transform>(player);
             const int ecx = wrap_macro(static_cast<int>(et.pos.x / kCellSize));
@@ -11073,29 +7995,14 @@ int main(int argc, char** argv) {
                 } else {
                     ImGui::Text("ЛИФТ %d  |  ЭТАЖ %d", shaft, currentFloor);
                     const int cabin = game::fast_hub_at(ecx, ecy);
-                    // В шахте, но не в кабине — значит в ПРОЁМЕ: створка не
-                    // закроется, пока в ней тело, и лифт не едет. Прежде
-                    // кнопки отсюда молча звали консольный дев-телепорт
-                    // `ride` — поездку мимо закона дверей: на свежем этаже
-                    // обвес закрывал створки, открыть их было некому, и тело
-                    // оставалось заперто (стенд владельца 2026-11-30, блейм).
                     if (cabin < 0)
                         ImGui::TextColored(
                             ImVec4(0.95f, 0.78f, 0.25f, 1.0f),
                             "[ПРОЁМ ЗАНЯТ] войдите в кабину — двери не "
                             "закроются");
-                    // ПОСАДКА = ОТКРЫТИЕ (§24): встал в кабину с открытой
-                    // панелью — этаж в сети. Раньше открывала только
-                    // консольная ft, и свежая игра видела пустой список —
-                    // бутстрап сети был мёртв (лог владельца 2026-08-27:
-                    // ни одной поездки).
                     if (cabin >= 0) fastTravel.unlock(currentFloor);
                     ImGui::Separator();
                     refresh_console_ctx();
-                    // 1 & 2 — соседние по номерам ДОСТУПНЫ ВСЕГДА (план,
-                    // решение 2), но только из кабины — честная лифтовая
-                    // поездка (Prebuild + двери по закону). Второй поездки
-                    // у окна нет: консольный `ride` снесён 2026-11-30.
                     ImGui::BeginDisabled(cabin < 0);
                     if (ImGui::Button("ВНИЗ", ImVec2(-FLT_MIN, 0))) {
                         const int dst =
@@ -11121,9 +8028,6 @@ int main(int argc, char** argv) {
                     }
                     ImGui::EndDisabled();
                     ImGui::Separator();
-                    // 3 — fast travel, and the list IS the unlock set. A floor the
-                    // player has never boarded from is simply not here, so the gate
-                    // and the UI cannot disagree about what is reachable.
                     ImGui::TextUnformatted("БЫСТРЫЙ ПЕРЕХОД");
                     int offered = 0;
                     for (int f = game::kMinFloor; f <= game::kMaxFloor; ++f) {
@@ -11133,17 +8037,11 @@ int main(int argc, char** argv) {
                         char row[64];
                         std::snprintf(row, sizeof row, "ЭТАЖ %d##ft%d", f, f);
                         if (ImGui::Button(row, ImVec2(-FLT_MIN, 0))) {
-                            // Диегетический путь один — кабина: поездка через
-                            // Prebuild, двери ждут Fresh-свапа (закон дверей,
-                            // elevators-2x2.md). Консольный `ft` остаётся
-                            // дев-инструментом с прежним синхронным хитчем.
                             int hub = -1;
                             if (game::fast_travel_gate(fastTravel, registry,
                                                        currentFloor, f, ecx,
                                                        ecy, &hub) ==
                                 game::FastTravelGate::Ok) {
-                                // Посадка = открытие ЭТОГО этажа (§24) — тот
-                                // же акт, что у консольной команды.
                                 fastTravel.unlock(currentFloor);
                                 if (start_lift_ride(f, hub, /*deferFallback=*/true)) {
                                     shell.close_window();
@@ -11166,9 +8064,6 @@ int main(int argc, char** argv) {
             }
         }
 
-        // ── Разговор с NPC ([conversation.md]) ─────────────────────────
-        // Меню опций; game-слой проецирует и толкует (conv_options /
-        // conv_activate), окно только рисует и возвращает выбранный id.
         if (shell.window == UiWindow::Conversation) {
             // Собеседник обязан быть жив, телесен и в досягаемости — каждый
             // кадр, не только при открытии: он может умереть или уйти.
@@ -11180,11 +8075,6 @@ int main(int argc, char** argv) {
                 const float dx = wrap_delta_f(pp.x, np.x, kWorldExtent);
                 const float dy = wrap_delta_f(pp.y, np.y, kWorldExtent);
                 const float dz = wrap_delta_f(pp.z, np.z, kWorldExtent);
-                // Поводок = досягаемость СМОТРЯЩЕГО из роста (body_reach —
-                // та же стата, что у прицела; табличный reachM снесён
-                // 2026-11-07) + 1 м гистерезиса, чтобы окно не мигало на
-                // границе. У медианного роста: 2.40 + 1.0 = 3.4 м (было
-                // 2.2 + 1.0 табличных).
                 const auto* convNr = reg.try_get<game::NpcRef>(player);
                 const float reach =
                     game::body_reach(convNr ? pool.height_mm(convNr->id) : 0) +
@@ -11242,9 +8132,6 @@ int main(int argc, char** argv) {
                             std::snprintf(convLine, sizeof convLine,
                                           "Выдавать нечего либо некуда.");
                     }
-                    // Срочный стол (вклад D/W, кредит L/R) снесён вместе с
-                    // банком 2026-11-08. Касса — ровно два глагола, и оба
-                    // клампят сами: сумкой и счётом.
                     if (br.close) bankCounterOpen = false;
                 } else {
                     bankCounterOpen = false;
@@ -11307,8 +8194,6 @@ int main(int argc, char** argv) {
                             bankCounterOpen = true;
                             break;
                         case game::ConvActionKind::Dice: {
-                            // Сид — от сим-тика, НЕ от мирового сида: перезаход
-                            // не должен читать следующий бросок ([dice.h]).
                             game::NpcId pidDice = game::kInvalidNpc;
                             if (const auto* nrd =
                                     reg.try_get<game::NpcRef>(player))
@@ -11348,16 +8233,7 @@ int main(int argc, char** argv) {
             }
         }
 
-        // MAIN MENU — the boot screen. Extensible BY DATA like the pause menu:
-        // each entry is a row, each sub-screen a page. The character-creation
-        // screen ([npcs.md]: the player IS an NPC row, so creation is an editor
-        // over the same char-sheet columns the pool serializes) plugs in as one
-        // more page here when it lands. Labels are ASCII — the default ImGui
-        // font ships no Cyrillic glyphs.
         if (shell.screen == AppScreen::Intro) {
-            // Титульная заставка ([ui_shell.h]): фосфор на чёрном, сканлайны,
-            // мигающая строка. Любой ввод (event loop) уводит в меню — здесь
-            // только пиксели, ноль состояния.
             ImGuiIO& io = ImGui::GetIO();
             ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
             ImGui::SetNextWindowSize(io.DisplaySize, ImGuiCond_Always);
@@ -11394,10 +8270,6 @@ int main(int argc, char** argv) {
         }
         if (shell.screen == AppScreen::Menu) {
             ImGuiIO& io = ImGui::GetIO();
-            // Титул «ГИГАХРУЩ 2» из тех же клеток, что собирали логотип
-            // студии — фоновым дроулистом, под окном меню, НА ЧЁРНОМ: без
-            // подложки за титулом просвечивал живой мир и красные клетки
-            // терялись (плейтест владельца). Та же подложка, что у интро.
             ImDrawList* mdl = ImGui::GetBackgroundDrawList();
             mdl->AddRectFilled(ImVec2(0, 0), io.DisplaySize,
                                IM_COL32(2, 8, 3, 255));
@@ -11544,12 +8416,6 @@ int main(int argc, char** argv) {
             }
         }
 
-        // Pause menu (Esc). Extensible BY DATA: a main-page item is a label plus
-        // a console line, so the same row already works from the keyboard and
-        // the typed console, and a future option is one table entry — never a
-        // new handler. Page 3 is THE settings window ([settings_ui.h]) — the
-        // same tabs the main menu shows. Кириллица в ярлыках законна: шрифт
-        // несёт её (имена мобов, худ).
         if (shell.screen == AppScreen::Pause) {
             ImGuiIO& io = ImGui::GetIO();
             ImGui::SetNextWindowPos(
@@ -11683,29 +8549,8 @@ int main(int argc, char** argv) {
             ImGui::End();
         }
 
-        // CRT / VHS full-screen overlay: scanlines, phosphor wash and tube
-        // vignette drawn on top of every ImGui window (and the 3D world through
-        // the transparent background), per the Soviet служебный aesthetic
-        // mandate ([jirnyak.md] §19/§8.6). Must be recorded after all HUD and
-        // menu windows so it sits on top of them, and before ImGui::Render().
         hud.draw_crt_overlay();
 
-        // Begin command recording & compute pass before graphics render pass
-        // Дренаж дверных dirtyCells — ДО рендер-ветки (аудит 2026-08-21 №1:
-        // блок жил внутри begin_frame_cmd, и при OUT_OF_DATE свапчейна —
-        // ресайз, сворачивание — отрыв пропов и диффузионная грязь просто не
-        // происходили: физика зависела от того, взялся ли кадр. Сим никогда
-        // не зависит от рендера — закон AGENTS.md; mark_dirty зеркала — лишь
-        // запись списка, командный буфер ей не нужен).
-        // Voxel-mirror upkeep, outside the render pass: doors publish
-        // their mask edits the same way carve does ([game/door.h]
-        // dirtyCells) — drain once per frame, then record this frame's
-        // dirty-cell copies.
-        // ДВЕРЬ — ПИСАТЕЛЬ СТАТИКИ, КАК КАРВ (S17, S20.4): долг один и
-        // полный, и платится он той же дверью `geometry_changed`. Здесь стоял
-        // СВОЙ перечень, и он расходился с карвом дважды: диффузию в него
-        // дописали позже («опасность текла сквозь закрытую дверь»), а поле
-        // излучателей и поколение мира не дописали вовсе.
         if (!doorDirty.empty()) {
             geometry_changed(game::GeomWriter::Door, activeLayer, doorDirty,
                              0xD00Du);
@@ -11721,17 +8566,9 @@ int main(int argc, char** argv) {
             regrow_check(stack.layer(activeLayer), voxelMirror, "двери",
                          simTick);
 
-        // СИМ ВНЕ РЕНДЕР-СКОБКИ (аудит 2026-08-25, тот же класс, что дренаж
-        // дверей выше): интеграция падающих ног антуража и часы истаивания
-        // проводов/тканей обязаны идти и при OUT_OF_DATE свапчейна — иначе
-        // ресайз/сворачивание окна замораживает физику. Внутри скобки
-        // остаются только записи в GPU-буферы.
         if (!antourageFalling.empty() && activeLayer != kInvalidLayer) {
             game::antourage_detach_step(stack.layer(activeLayer),
                                         antourageFalling, frameDt);
-            // propPassNeedsRebuild НЕ взводится: летящие куски эмитятся из
-            // кэша слитых инстансов (К1-6), полная пересборка — только на
-            // реальную смену набора.
         }
         static std::vector<std::uint8_t> wireAliveFrame;
         static std::vector<std::uint8_t> wirePinsFrame;
@@ -11747,13 +8584,6 @@ int main(int argc, char** argv) {
                     streamer.antourage_at_layer(registry, activeLayer)) {
                 const World& wg = stack.layer(activeLayer);
                 if (verletPass.chain_count() > 0) {
-                    // One probe, two answers: the live pin mask says which
-                    // ends still hold, and "no pin left" starts the FALL. The
-                    // chain keeps simulating unpinned for kAntourageFallSec,
-                    // so it drops, lands (world_land in verlet_sim.comp) and
-                    // only then stops being drawn ([antourage.md]).
-                    // Сброс по смене (этаж, слой): смена этажа с тем же
-                    // числом проводов наследовала чужие счётчики.
                     static game::FallClock wireFall;
                     static int wireFallFloor = INT_MIN;
                     static LayerId wireFallLayer = static_cast<LayerId>(~0u);
@@ -11806,52 +8636,16 @@ int main(int argc, char** argv) {
         ++g_profSpans;  // см. объявление: сторож однокадровости разбора
         if (renderer.begin_frame_cmd(window)) {
             VkCommandBuffer cmd = renderer.current_cmd();
-            // ВРЕМЯ ВИЗУАЛА — СИМ-ВРЕМЯ, не настенное (владелец 2026-08-20,
-            // [CANON.md] S15, шаг 0 плана time-watch). Здесь стоял
-            // `SDL_GetTicks()/1000`, и это был ЕДИНСТВЕННЫЙ вход настенных часов
-            // в картинку: мерцание ламп на CPU ([game/flicker.h]), мерцание
-            // плафонов и CRT на GPU (`torus.w` → [shaders/prop.frag]), дрожь
-            // тумана самосбора. Три следствия того, что было:
-            //   * мерцание НЕ замирало на паузе, хотя мир замирал;
-            //   * два прогона с одинаковым `simTick` давали разную картинку,
-            //     то есть свет было невозможно ни запинить, ни проверить;
-            //   * фаза цикла (S15) выводится сдвигами из `simTick`, а свет жил
-            //     в другом часовом поясе — программа щитка разъехалась бы с
-            //     календарём, и это было бы видно как рассинхрон освещения.
-            // Точность: float держит миллисекунду примерно до 4.6 часов
-            // непрерывной игры — ровно столько же, сколько держал прежний
-            // `SDL_GetTicks()/1000`, так что хуже не стало.
             float currentTimeSec = static_cast<float>(simTick) * kSimDt;
 
-            // The timer bracket is OUTSIDE the ready() test on purpose, and so is
-            // every other bracket this frame writes: collect() reads the whole
-            // frame's query range in one call and VK_NOT_READY on ANY unwritten
-            // query drops the ENTIRE sample ([gpu_timer.cpp]). A skipped pass must
-            // therefore still write its pair — an adjacent begin/end reads as a
-            // truthful 0.0 ms, not as a dead readout.
             renderer.timer.pass_begin(cmd, gpu::GpuPass::LightGrid);
             if (lightGrid.ready() && !skip_pass("lightgrid")) {
-                // Свап бейка видимости (Fresh на входе этажа, Rebake фоном):
-                // залить запечённые списки и поднять bakedGen — клетки,
-                // запачканные ПОСЛЕ снапшота, остаются грязными сами
-                // ([game/rebake.h] take_light_swap).
                 if (nav.take_light_swap() && nav.light_vis().valid()) {
-                    // Подозреваемый №2 хитча карва (carve-hitch.md): цена
-                    // самого GPU-свапа. Кадр свапа ≠ кадр карва (фон), поэтому
-                    // своя строка, не компонент [carve] total.
                     const auto ctSw = std::chrono::steady_clock::now();
                     lightGrid.upload_baked_grid(
                         nav.light_vis().cells.data(),
                         nav.light_vis().cells.size(),
                         static_cast<std::uint32_t>(nav.light_gen()));
-                    // Полный бейк лёг — списки клеток больше не ссылаются на
-                    // лампы, умершие до поколения СНАПШОТА этого бейка: их
-                    // слоты можно отдавать новым лампам (см. вывод у
-                    // g_slotDeadGen). Тег — СНАПШОТНЫЙ, не текущий (находка
-                    // №2 аудита 2026-08-23): таблица могла смениться за время
-                    // полёта бейка, и текущий тег переработал бы слот лампы,
-                    // на которую легшие списки ещё ссылаются, — клетки
-                    // светили бы чужой лампой до следующего полного бейка.
                     g_lightVisTableGen = nav.light_table_baked_tag();
                     light_log("[slots] full light bake landed at gen %u — dead "
                               "slots below it are now recyclable\n",
@@ -11862,9 +8656,6 @@ int main(int argc, char** argv) {
                                  static_cast<double>(g_frameMark.lightSwapMs),
                                  static_cast<unsigned long long>(nav.light_gen()));
                 }
-                // Свап дельта-патча (carve-hitch.md §3): на GPU едут ТОЛЬКО
-                // изменённые клетки; ген поднимается и при пустом списке —
-                // грязный шар обязан очиститься даже от карва в темноте.
                 {
                     const std::vector<std::uint32_t>* patchCells = nullptr;
                     if (nav.take_light_patch(&patchCells) &&
@@ -11884,19 +8675,7 @@ int main(int argc, char** argv) {
                     }
                 }
                 const auto ctLg = std::chrono::steady_clock::now();
-                // Центры пузыря ставятся РАНЬШЕ, перед сим-петлёй (см. там же
-                // вывод): их первый потребитель — решатель рагдоллов внутри
-                // `rigid_body_step`. Отбору ламп центры не нужны — он берёт у
-                // присутствия только радиус уровня.
-                // Полный пере-сбор ламп = 0.48-0.54 мс CPU (замер К5-E1,
-                // 2026-08-26) — dirty-редизайн отложен с числом: придёт
-                // естественно с программой щитка (S15.4), которая всё равно
-                // переустроит «кто пишет интенсивности».
                 collect_scene_lights(lightGrid, camMat.eye, currentTimeSec, simTick, reg, activeLayer, &noiseField, &powerGrid, camMat.forward, worldUp, &pool, player);
-                // GIGA_PRESENCE_DBG=1: белый список потребителей с их N,
-                // выводом N и отбраковкой — раз в ~2 с. Белый список печатает
-                // и сама регистрация, одной строкой на потребителя (§23.6);
-                // здесь — живые счётчики.
                 {
                     static const bool kPresenceDbg =
                         std::getenv("GIGA_PRESENCE_DBG") != nullptr;
@@ -11912,12 +8691,6 @@ int main(int argc, char** argv) {
 
 
 
-            // (Интеграция падающих ног ушла ИЗ скобки в сим-хвост выше —
-            // аудит 2026-08-25; здесь остался только репак скинов.)
-            // Полный сбор — ТОЛЬКО на смену набора; кадры с летящими
-            // кусками эмитят из кэша (К1-6: раньше 8 с после выстрела кадр
-            // пересобирал всё с пробами сетки). Хвостовой кадр после
-            // приземления последнего куска эмитит ещё раз — убрать его скин.
             {
                 const bool fallingActive = !antourageFalling.empty();
                 static bool fallingWasActive = false;
@@ -11935,10 +8708,6 @@ int main(int argc, char** argv) {
                 }
                 fallingWasActive = fallingActive;
             }
-            // ТЕЛА — ДИНАМИЧЕСКИЙ НАБОР ПРОХОДА МЕШЕЙ («Одна система мешей»,
-            // [markoaudit/plans/bodies.md]): сборщик кладёт тела в свою статью
-            // того же буфера до отбора, тем же радиусом тумана, что у него, и
-            // их отбирает тот же GpuCullPass.
             const float cullFogEnd =
                 kWorldExtent * kFogEndFrac * samosbor_fog_scale(samosbor);
             bodiesCollected = 0;
@@ -11947,22 +8716,10 @@ int main(int argc, char** argv) {
                     reg, activeLayer, camMat.eye, cullFogEnd, propPass);
             else
                 propPass.clear_dynamic();
-            // GIGA_NO_GPU_CULL=1 falls back to the CPU cull — the A/B switch
-            // that separates "cull.comp corrupts instances" from every other
-            // mesh-path suspect in one relaunch.
             static const bool noGpuCull = std::getenv("GIGA_NO_GPU_CULL") != nullptr;
             renderer.timer.pass_begin(cmd, gpu::GpuPass::Cull);
             if (!noGpuCull && cullPass.ready() && propPass.ready()) {
                 propPass.set_use_gpu_culling(true);
-                // ОТБОР В 3D: не выключается, а РАСШИРЯЕТСЯ. У глаз свои
-                // фрустумы, и отобрать по монокулярному значило бы терять
-                // пропы на краю у одного глаза — мигающая мебель по шву.
-                // Выключить отбор целиком (так делал перенесённый оригинал)
-                // дороже самого стерео: рисуются ВСЕ пропы обоим глазам.
-                // Вместо этого камера отбора отъезжает назад по взгляду ровно
-                // настолько, чтобы её фрустум накрыл оба глаза — вывод в
-                // [render/stereo_layout.h] stereo_cull_pullback. Одна матрица,
-                // один проход, ни одного лишнего пропа.
                 mat4 cullView = camMat.view;
                 if (stereoFrame) {
                     const float back = gpu::stereo_cull_pullback(
@@ -11975,11 +8732,6 @@ int main(int argc, char** argv) {
                 const mat4 vp = mat4_mul(camMat.proj, cullView);
                 const uint32_t fIdx = renderer.currentFrame;
                 const float torusPeriod = kWorldExtent;
-                // ONE shared instance buffer, (mesh x set) as ranges
-                // ([prop_pass.h] MeshSet: static props + dynamic bodies):
-                // upload cuts the ranges, the culler gets each range by
-                // offset. GpuCullPass is the only thing deciding what is
-                // drawn — PropPass stores everything submitted.
                 propPass.upload_instances(fIdx);
                 for (int r = 0; r < gpu::kMeshRangeCount; ++r) {
                     uint32_t count = propPass.range_count(r);
@@ -12000,17 +8752,6 @@ int main(int argc, char** argv) {
             }
             renderer.timer.pass_end(cmd, gpu::GpuPass::Cull);
 
-            // Засев газа ВЫРЕЗАН (решение владельца 2026-08-25, стабилизация):
-            // газ без фикспоинта держал 50k+ клеток вечно живыми — 8 мс GPU
-            // + 5 мс CPU-шва (замер core-stabilization.md). Материал
-            // toxic_gas жив строкой CSV (`sphere toxic_gas` руками); дизайн
-            // сна сред — решение владельца перед возвратом газа.
-
-            // Push bodies for the verlet passes: EVERY body on the active
-            // layer (the same set the body collector draws —
-            // [render/body_instances.h] — PLUS the camera holder —
-            // the player is an NPC with a camera, never a special case:
-            // wires and curtains answer to the whole crowd identically).
             {
                 static std::vector<vec4> pushBodies;
                 pushBodies.clear();
@@ -12022,8 +8763,6 @@ int main(int argc, char** argv) {
                     pushBodies.push_back(
                         vec4{tr.pos.x, tr.pos.y, tr.pos.z, 0.9f});
                     if (pushBodies.size() >= gpu::kMaxPushBodies) {
-                        // S11: переполнение вслух (кричит upload_bodies —
-                        // здесь только не собираем лишнего).
                         break;
                     }
                 }
@@ -12032,23 +8771,7 @@ int main(int argc, char** argv) {
                     static_cast<std::uint32_t>(pushBodies.size()));
             }
 
-            // Wire verlet: aliveness from the LIVE grid (anchor probe), then
-            // the compute step — recorded before the render pass like the cull.
-            //
-            // The SimPhysics span covers wire + cloth + particle compute, and the
-            // particle step is pinned AFTER the mirror flush (see below), so the
-            // nested VoxelFlush bracket is a SUB-span of this one by construction:
-            // subtract it to isolate pure sim cost. It closes after the particle
-            // record, unconditionally — see the LightGrid note on why every
-            // bracket must write its pair each frame.
             renderer.timer.pass_begin(cmd, gpu::GpuPass::SimPhysics);
-            // Реальный кадровый dt для GPU-симов (провода/ткань/частицы).
-            // Раньше здесь стояло 1/60 ЗА КАДР: на 144 FPS антураж падал в
-            // 2.4 раза быстрее, при том что FallClock строкой ниже уже жил по
-            // frameDt — две метрики времени в одном блоке. Потолок — два
-            // эталонных шага 60 Гц: верле помнит прошлую позицию, и хитч,
-            // пропущенный в dt целиком, отдаётся взрывом констрейнтов. Газ
-            // остаётся на 1/60 намеренно (см. его комментарий: поле фоновое).
             const float gpuSimDt = std::min(frameDt, 2.0f / 60.0f);
             if (verletPass.ready() && activeLayer != kInvalidLayer &&
                 (verletPass.chain_count() > 0 || verletPass.sheet_count() > 0)) {
@@ -12070,18 +8793,11 @@ int main(int argc, char** argv) {
             }
 
             if (!stainDirty.empty()) {
-                // В7 (Автомат-2 инкр. 4): грязь — писатель, а запись будит;
-                // прежде страница откатывалась зеркалом БЕЗ пробуждения —
-                // GPU-состояние клетки затиралось молча. Строка `Stain`: ни
-                // маска, ни статика не менялись, долг — зеркало и будильник.
                 geometry_changed(game::GeomWriter::Stain, activeLayer,
                                  stainDirty, 0u);
                 stainDirty.clear();
             }
             if (!excretedCells.empty()) {
-                // МОЧА — материя мира (CANON S27.1): строка `Excretion` — текучее
-                // в воздух, маска и статика на месте; долг — зеркало и
-                // будильник автомата, дальше материю ведёт автомат.
                 std::sort(excretedCells.begin(), excretedCells.end());
                 excretedCells.erase(
                     std::unique(excretedCells.begin(), excretedCells.end()),
@@ -12090,22 +8806,6 @@ int main(int argc, char** argv) {
                                  excretedCells, 0u);
                 excretedCells.clear();
             }
-            // МИР-АВТОМАТ: apply_readback и poll_activity ушли в НАЧАЛО
-            // кадра (до сим-писателей); здесь остался только диспатч
-            // подтиков после flush.
-            // Дренаж очереди пробуждений — ДО flush: страницы фронтира
-            // порции обязаны уехать на GPU этим же кадром, а инжект-буфер
-            // порции съест record_substeps ниже. Остаток очереди честно
-            // переносится (см. drain_wakes — прежний кап молча терял).
-            // ОДИН ВОПРОС НА ВСЕХ, КТО ТРОГАЕТ ЗЕРКАЛО: держит ли оно активный
-            // этаж целиком ([render/voxel_mirror.h] holds). Нет — значит идёт
-            // своп поездки: либо зеркало ещё несёт покинутый этаж (слой уже
-            // опубликован, оптовая заливка впереди), либо пул машинного входа
-            // в полёте. В обоих случаях — ни инжекта, ни флеша, ни подтиков:
-            // автомат не смеет шагать по чужой или недолитой материи, flush —
-            // класть клетки нового мира в зеркало старого, а пак — увозить
-            // оттуда байты в новый канон. Обе очереди несут, материя стоит;
-            // створки и так ждут пустую очередь пробуждений.
             const bool mirrorCurrent =
                 voxelMirror.holds(stack.layer(activeLayer));
             if (mirrorCurrent)
@@ -12118,9 +8818,6 @@ int main(int argc, char** argv) {
             g_carveT.flushMs = carve_ms_since(ctVf);
             renderer.timer.pass_end(cmd, gpu::GpuPass::VoxelFlush);
 
-            // МИР-АВТОМАТ: подтики, назревшие по сим-часам (каждый 4-й
-            // сим-тик), СРАЗУ после flush — писатели CPU легли, барьеры
-            // внутри record_substeps упорядочат автомат до читателей кадра.
             if (mediumPass.ready() && !mirrorCurrent) {
                 // Материя за закрытыми створками стоит: подтики свопа не
                 // копятся в долг и не догоняются рывком после него.
@@ -12130,9 +8827,6 @@ int main(int argc, char** argv) {
                 std::uint64_t owed = mediumTarget > mediumSubstepsDone
                                          ? mediumTarget - mediumSubstepsDone
                                          : 0;
-                // Кап 8 подтиков/кадр: длинный фриз списывается вслух, а не
-                // раскручивает спираль догоняния (материя в лагах идёт чуть
-                // медленнее реального такта — честный компромисс).
                 constexpr std::uint64_t kMediumMaxPerFrame = 8;
                 if (owed > kMediumMaxPerFrame) {
                     std::fprintf(stderr,
@@ -12145,9 +8839,6 @@ int main(int argc, char** argv) {
                     mediumSubstepsDone = mediumTarget - kMediumMaxPerFrame;
                     owed = kMediumMaxPerFrame;
                 }
-                // Звать и при owed == 0: обратный шов (ридбек страниц живых
-                // клеток) едет каждый кадр — хвост последнего подтика
-                // доезжает в CPU-канон спокойным кадром.
                 const CellStep md = regime_down(
                     stack.layer(activeLayer).gravity().regime);
                 const auto ctMedR = std::chrono::steady_clock::now();
@@ -12157,8 +8848,6 @@ int main(int argc, char** argv) {
                     renderer.currentFrame, voxelMirror.flush_gen());
                 g_mediumRecMs = carve_ms_since(ctMedR);
                 mediumSubstepsDone += owed;
-                // Числа каждый прогон (S11): раз в игровую секунду, пока
-                // есть живая материя или переполнение.
                 static std::uint64_t mediumLastLog = 0;
                 static const bool kMediumDbg =
                     std::getenv("GIGA_MEDIUM_DBG") != nullptr;
@@ -12189,11 +8878,6 @@ int main(int argc, char** argv) {
                 }
             }
 
-            // Покомпонентная строка хитча карва — каждый карв, числом, а не
-            // ощущением ([markoaudit/plans/carve-hitch.md] гейты). total =
-            // карв-сайт + хвост кадра; unmeasured = site − Σ компонентов сайта
-            // (если хитч там — меряли не то). lgrid/flush идут каждый кадр —
-            // на кадре карва интересен их всплеск над фоновым уровнем.
             if (g_carveT.carved) {
                 const float compSum = g_carveT.sphereMs + g_carveT.lightMatMs +
                                       g_carveT.mirrorMarkMs + g_carveT.diffMs +
@@ -12226,15 +8910,6 @@ int main(int argc, char** argv) {
             }
             g_carveT = CarveTiming{};
 
-            // Particle sim AFTER the mirror flush: its barrier orders the
-            // masks transfer before compute reads, so a particle collides
-            // with THIS frame's carve holes, not last frame's walls.
-            // Gravity is the layer's declared VECTOR — the flush above already
-            // dereferences activeLayer, so it is valid here.
-            // ЕДИНЫЙ верле-сим (антураж + частицы) — ПОСЛЕ flush зеркала:
-            // теперь и антураж коллизит с дырами ЭТОГО кадра, не прошлого
-            // (частицы жили так всегда; слияние подарило закон обоим).
-            // GIGA_WIRE_NOSIM / GIGA_PARTICLE_NOSIM пасс читает сам.
             if (activeLayer != kInvalidLayer)
                 verletPass.record_sim(
                     cmd, gpuSimDt,
@@ -12243,43 +8918,14 @@ int main(int argc, char** argv) {
 
             gpu::CubePush push{};
             push.viewProj = mat4_mul(camMat.proj, camMat.view);
-            // Лейна sunDir СНЕСЕНА из CubePush (К5, 2026-08-25): солнце
-            // вырезано в ноль решением владельца, последний читатель
-            // (fill-inscatter тумана) стал тождественным нулём и удалён.
-            // w = 0: лейна мертва с гибели налобника (S5). Ноль, а не мусор —
-            // чтобы шейдер, случайно прочитавший её, не получил свет из воздуха.
             push.camPos = vec4{camMat.eye.x, camMat.eye.y, camMat.eye.z, 0.0f};
             const float fogScale = samosbor_fog_scale(samosbor);
             const float samosborPulse = std::clamp((1.0f - fogScale) / (1.0f - kSamosborFogSqueeze), 0.0f, 1.0f);
-            // z: бывший радиус налобника, мёртвая лейна (S5) — ни один шейдер
-            // её не читал. С 2026-10-01 несёт ИЗМЕРИТЕЛЬНЫЙ РЕЖИМ МАРША
-            // ([raymarch.frag] kMarch*), в игре всегда 0.
-            // Доли — именованные ([world/types.h] kFogStartFrac/kFogEndFrac,
-            // там же их вывод из периода тора). `fogScale` и `march_fog_mul`
-            // ОСТАЮТСЯ здесь: погодное сжатие и измерительная ручка марша —
-            // дело рендера, и в номинал уровней присутствия они не входят
-            // (§23.1, шапка [sim/presence.h]).
             push.fog = vec4{kWorldExtent * kFogStartFrac * fogScale * march_fog_mul(),
                             kWorldExtent * kFogEndFrac * fogScale * march_fog_mul(),
                             march_measure_mode(), kAmbient};
-            // The wrap period, so cube.vert can place each cell at its nearest
-            // toroidal image itself. Instance origins are absolute, which is what
-            // makes the cube pass's instance cache possible.
             push.torus = vec4{kWorldExtent, kAoDirect, samosborPulse, currentTimeSec};
 
-            // --- РАСКЛАДКА ГЛАЗ -------------------------------------------
-            // 3D-режим Side-by-Side: кадр делится пополам, каждая половина —
-            // свой глаз. Моно — это один «глаз» во весь кадр, и тогда всё
-            // ниже сводится к прежнему единственному проходу.
-            //
-            // ПОРЯДОК ЦИКЛОВ: пасс снаружи, глаз ВНУТРИ. Глаза занимают
-            // непересекающиеся пиксели, так что порядок мир→тела→пропы→
-            // физика (он нужен для глубины и альфы) от этого не страдает, зато
-            // скобки GPU-таймера остаются ЧЕСТНЫМИ: каждая обнимает ровно свой
-            // пасс. Обратный порядок (глаз снаружи) заставил бы открывать
-            // скобку на первом глазу и закрывать на втором — замер превратился
-            // бы в «время от начала мира левого до конца мира правого», то
-            // есть включил бы в мировой пасс тела и пропы.
             const std::uint32_t eyeCount =
                 stereoFrame ? static_cast<std::uint32_t>(gpu::kStereoEyes) : 1u;
             const VkExtent2D frameExtent = renderer.swap().extent;
@@ -12298,9 +8944,6 @@ int main(int argc, char** argv) {
                     eyePush[e].camPos = vec4{ec.eye.x, ec.eye.y, ec.eye.z, 0.0f};
                 }
             }
-            // Вьюпорт и ножницы под глаз. В моно не трогаем вовсе — их уже
-            // выставил begin_pass во весь кадр, и лишний вызов только добавил
-            // бы путь, которого в моно не было.
             auto set_eye_viewport = [&](std::uint32_t e) {
                 if (eyeCount == 1) return;
                 const gpu::ScreenRect& r = eyeRect[e];
@@ -12319,12 +8962,6 @@ int main(int argc, char** argv) {
                 vkCmdSetScissor(cmd, 0, 1, &sc);
             };
 
-            // ПОЛУРЕЗНЫЙ СВЕТОВОЙ ПОЛУПАСС — до главного рендер-пасса, тем же
-            // пушем: весь световой цикл (лампы + теневые DDA-лучи) на
-            // полразрешения, полный кадр возьмёт его билатерально
-            // ([render/raymarch_pass.h] record_light, ddalight.md). В стерео
-            // цель остаётся полукадром на весь экран, глаза делят её
-            // прямоугольниками — потому шейдер не тронут.
             renderer.timer.pass_begin(cmd, gpu::GpuPass::Light);
             if (!skip_pass("world"))
                 raymarchPass.record_light(cmd, renderer.currentFrame, eyePush,
@@ -12335,10 +8972,6 @@ int main(int argc, char** argv) {
 
             renderer.timer.pass_begin(cmd, gpu::GpuPass::Raster);
             renderer.begin_pass(0.0f, 0.0f, 0.0f);
-            // Each pass is bracketed by GPU timestamps as well as by the CPU
-            // clock: the two answer different questions and need opposite fixes.
-            // The CPU figure is time spent building instance data on this thread;
-            // the GPU figure is what the hardware then spent rasterising it.
             std::uint64_t t0 = SDL_GetPerformanceCounter();
             renderer.timer.pass_begin(cmd, gpu::GpuPass::World);
             if (!skip_pass("world"))
@@ -12398,30 +9031,11 @@ int main(int argc, char** argv) {
             cubeMs = static_cast<float>((t1 - t0) / freq * 1000.0);
             bodyMs = static_cast<float>((t2 - t1) / freq * 1000.0);
 
-            // «Тёмная адаптация» (порт форка e6b5e24b) УДАЛЕНА 2026-08-17.
-            // Она была тем самым «подлетаешь к свету — и он тускнеет»
-            // (репорт владельца со скринами, стабильно весь день): «яркость
-            // сцены» считалась СУММОЙ ЛАМП В 16 М ОТ КАМЕРЫ ПО ДИСТАНЦИИ —
-            // не по свету, попавшему в глаз, — и экспозиция глушила кадр до
-            // 5x возле любого источника; лампа ЗА СТЕНОЙ душила так же, а на
-            // плотном этаже у света всегда стояло максимальное удушение.
-            // Свет обязан быть честным ([ddalight.md] закон №10); честная
-            // адаптация глаза, если понадобится, — это GPU-редукция реальной
-            // яркости кадра, осознанной системой, не суммой дистанций.
-            // Сцена закрыта; CRT-треугольник в свопчейн; ImGui — поверх, резкий.
             renderer.begin_post_pass();
-            // Скобка Raster закрывается ПОСЛЕ конца мирового пасса (он
-            // завершён внутри begin_post_pass) — тайлер обязан дорисовать
-            // его фрагменты до этого таймстемпа. Пост+CRT остаются в
-            // «frame − Σ скобок».
             renderer.timer.pass_end(cmd, gpu::GpuPass::Raster);
             renderer.timer.pass_begin(cmd, gpu::GpuPass::Hud);
             hud.render(cmd);
             renderer.timer.pass_end(cmd, gpu::GpuPass::Hud);
-            // Аудио-кадр: слушатель = тело с камерой (или последняя позиция при
-            // RunOver), события — NoiseField, опасность — danger-поле слоя.
-            // Когда мир заморожен (Menu/Pause/Intro/RunOver), сирены/Гейгер и
-            // мировые шумы заглушены, а хардварный поток продолжает кормиться.
             {
                 static vec3 lastAudioPos{0.0f, 0.0f, 0.0f};
                 static float lastAudioYaw = 0.0f;
@@ -12467,9 +9081,6 @@ int main(int argc, char** argv) {
             if (mirrorVerify && (++mirrorFrame % 300u) == 0u &&
                 !voxelMirror.entry_upload_pending()) {
                 voxelMirror.verify(stack.layer(activeLayer));
-                // Тем же ходом — перепись закона маски в самом каноне
-                // ([world/floor_awaken.h]): зеркало может быть согласно с
-                // каноном, а канон — нести стены, которых нет.
                 const MaskAuditStats ma =
                     audit_mask_law(stack.layer(activeLayer));
                 std::fprintf(stderr,
@@ -12483,22 +9094,8 @@ int main(int argc, char** argv) {
                              ma.static_unmasked);
             }
 
-            // --shot: count presented frames, then capture and quit. Counted here
-            // rather than in the event loop so a skipped frame (swapchain out of
-            // date, window minimised) does not count toward the budget — otherwise a
-            // capture on a machine that drops frames would fire before the nav bake
-            // and photograph a world with no crowd in it.
             if (shotPath) {
                 ++shotFramesSeen;
-                // --lift: та же каденция, но через МАШИНУ (start_lift_ride) —
-                // кнопка кабины руками харнесса. Триггер только из Idle и при
-                // готовом бейке (start_prebuild отменяет текущий бейк — дёрнуть
-                // машину ПОД бут-бейком значило бы убить Fresh этажа посадки);
-                // поездка длиннее каденции просто пропускает такт. Тело встаёт
-                // в центр кабины той же строкой закона, что держит его там всю
-                // поездку (пиннинг у цепочки машины). Фолбэк prebuild_begin ->
-                // do_ride печатается БРАКОМ: синхронный шов в прогоне машины —
-                // не замер, а авария прибора.
                 if (shotLiftWanted && shotLiftLeg < 2 &&
                     liftRide == LiftRide::Idle && nav.ready() &&
                     shotFramesSeen % 420 == 0 && reg.valid(player)) {
@@ -12542,16 +9139,10 @@ int main(int argc, char** argv) {
                     game::NpcId pid = reg.valid(player)
                                           ? reg.get<game::NpcRef>(player).id
                                           : game::kInvalidNpc;
-                    // Same capture as the keyboard ride path. Two travel sites;
-                    // without this, --shot loot -> ride -> return refills crates.
-                    // [save.h]
                     {
                         const LayerId leaveLayer =
                             reg.valid(player) ? reg.get<Transform>(player).layer
                                               : static_cast<LayerId>(0);
-                        // Same departure floor-file write as the keyboard
-                        // path — two travel sites, one law (v20: сущности
-                        // едут в файл этажа). [save.h]
                         game::FloorEntityState leaveEnts;
                         game::gather_floor_entities(reg, leaveLayer,
                                                     currentFloor, leaveEnts,
@@ -12560,11 +9151,6 @@ int main(int argc, char** argv) {
                                                currentFloor,
                                                std::move(leaveEnts),
                                                module_key_for(currentFloor));
-                        // Same AIMEM leave release as do_ride. Two travel
-                        // sites; a fix that touches only one proves nothing
-                        // under --shot --ride. [ai.h]
-                        // (`ai_release` снят 2026-11-09: второй шов поездки
-                        // умер вместе с первым и вместе с токеном.)
                     }
                     game::RideResult r = streamer.travel(
                         stack, registry, reg, pool, player, currentFloor, -1,
@@ -12573,43 +9159,20 @@ int main(int argc, char** argv) {
                         player = r.player;
                         currentFloor = r.floor;
                         game::record_floor(ledger, currentFloor);
-                        // currentSpec was "(HUD only)" until door_build started reading
-                        // it, and only the KEYBOARD ride path maintained it — so a
-                        // --shot ride built floor -36's doors against floor 0's
-                        // Residential spec and produced ZERO doors. Caught by running
-                        // the game, not by a test: the HUD read "doors 0 built" on a
-                        // floor where the keyboard path builds thousands.
-                        //
-                        // This is the two-travel-sites trap this file already warns
-                        // about, hit again by promoting a display variable to a source
-                        // of truth. Both sites now set it.
                         currentSpec = spec_for_floor(currentFloor);
-                        // Same arrival law as the keyboard ride above, and it has to be
-                        // the same call: this is the "two travel sites" trap the comment
-                        // right above warns about, and the samosbor clock is one more
-                        // thing both sites must set identically. [samosbor.h]
                         samosbor = game::samosbor_enter_floor(samosbor, currentFloor,
                                                               sbRng);
                         aim_player(reg, player);
                         LayerId nl = reg.get<Transform>(player).layer;
                         activeLayer = nl;
-                        // Third thing both travel sites must do identically:
-                        // the diffusion CONTRACT call ([diffusion.h]), or the
-                        // recycled slot keeps the departed floor's danger.
                         diffusion_driver_on_floor_built(diffusionDriver,
                                                         stack.layer(nl), nl);
-                        // Комнаты РАНЬШЕ сидеров: спавн паков селится в
-                        // объявленных комнатах (mob_spawn читает reg.ctx).
                         game::rooms_declare(
                             floorRooms, currentFloor,
                             *spec_for_floor(currentFloor),
                             streamer.floor_seed_of(registry, currentFloor));
                         game::rooms_bake_anchors(floorRooms, stack.layer(nl));
                         refresh_floor_mobs(reg, stack.layer(nl), currentFloor, nl, simTick);
-                        // РАЗВИЛКА S20.6 — тот же закон, что у клавиатурной
-                        // поездки: сидеры ИЛИ записи снимка, не оба. Второй
-                        // travel-сайт; правка одного пути ничего не докажет
-                        // под --shot. [save.h]
                         arrivedRestored = floor_entity_half(nl, currentFloor, simTick);
                         game::rooms_supply_rebuild(floorRooms, reg, nl);
                         report_floor_places(reg, floorRooms, nl, currentFloor);
@@ -12632,31 +9195,14 @@ int main(int argc, char** argv) {
                 upload_wires(verletPass, streamer.antourage_at_layer(registry, nl));
                 upload_cloths(verletPass, streamer.antourage_at_layer(registry, nl));
                         }
-                        // Same clear as the keyboard ride path. There are TWO travel
-                        // sites and the first fix only touched one, so a --shot
-                        // capture kept reporting a rumour about the floor it started
-                        // on. A duplicated code path is a duplicated bug; this is the
-                        // second one and the reason to be suspicious of the shape.
                         rumourLine[0] = 0;
                         rumourAt = 0;
-                        // A gunshot on the floor you just left must not be audible to
-                        // the crowd on the one you arrived at. The streamer RECYCLES
-                        // LayerId slots, so a surviving record would not merely be
-                        // stale — it would match the new floor's layer id and be heard
-                        // there. [noise.h]
                         game::noise_clear(noiseField);
         audioSys.stop_spatial();
-                        // Same place_body_safely as the keyboard ride path. Two travel
-                        // sites; a fix that touches only one leaves --shot soft-locked
-                        // in a wall. [save.h]
                         game::place_body_safely(reg, stack.layer(nl), player);
                     }
                     ++shotRideDone;
                 }
-                // Two frames, because the copy is recorded INSIDE end_frame — the
-                // only window in which the swapchain image legally belongs to the
-                // application. Request on the target frame, save on the next.
-                // [screenshot.h]
                 if (shotFramesSeen == shotFrames) {
                     gpu::capture_request(device, renderer, shotCap);
                 } else if (shotFramesSeen > shotFrames) {
@@ -12665,11 +9211,6 @@ int main(int argc, char** argv) {
                     std::fprintf(stderr, "shot: %s -> %s (floor %d, %d frames)\n",
                                  ok ? "saved" : "FAILED", shotPath, currentFloor,
                                  shotFramesSeen);
-                    // Полный пер-пассовый расклад GPU-кадра в stderr — HUD
-                    // печатает только 5 пассов из 9 и недоступен харнессу.
-                    // Медиана 31 кадра + пик, как в HUD ([gpu_timer.h]); это
-                    // ЕДИНСТВЕННЫЙ машинно-снимаемый замер кадра — wall-clock
-                    // FPS прибит FIFO-презентом и лжёт ниже всинка.
                     if (renderer.timer.supported()) {
                         static const char* kPassName[] = {
                             "lightgrid", "voxelflush", "cull", "sim",
@@ -12678,18 +9219,6 @@ int main(int argc, char** argv) {
                         static_assert(sizeof(kPassName) / sizeof(kPassName[0]) ==
                                           gpu::kGpuPassCount,
                                       "имена пассов == enum");
-                        // Скобки ВНУТРИ рендер-пасса на тайловом GPU меряют
-                        // пустоту — фрагментная работа исполняется вся на
-                        // vkCmdEndRenderPass ([gpu_timer.h] GpuPass).
-                        // «world 0.002 мс при кадре 12.7» — не сломанный
-                        // таймер, а свойство архитектуры; честные строки там —
-                        // light/raster (целые пассы). Помечаем, чтобы свод
-                        // нельзя было прочитать как «марш бесплатен», и ТУТ ЖЕ
-                        // называем тумблер, которым слагаемое меряется
-                        // разностью: иначе пометка говорит «не верь числу» и не
-                        // говорит, чем его добыть. Обе таблицы — общие
-                        // ([gpu_timer.h]), локальная копия здесь разъехалась с
-                        // правдой по `hud` и это нашлось только замером.
                         const bool tiler =
 #ifdef __APPLE__
                             true;
@@ -12720,14 +9249,6 @@ int main(int argc, char** argv) {
                                      renderer.timer.frame_ms_max(),
                                      renderer.timer.dropped());
                     }
-                    // СЦЕНА, НА КОТОРОЙ СНЯТЫ ЭТИ ЧИСЛА. Печатается всегда и
-                    // рядом с ними, потому что цена кадра здесь определяется
-                    // ВИДОМ: марш — 84% растера, а длина луча задаётся тем,
-                    // куда смотрит камера. 2026-10-01 два прогона с ОДНОЙ
-                    // командной строкой дали raster 9.010 и 3.800 мс — во
-                    // втором камера уехала в пол. Числа были честные, сцена
-                    // разная, и отличить это по выводу было НЕЧЕМ.
-                    // Два прогона сравнимы, только если эта строка совпала.
                     if (reg.valid(player)) {
                         const Transform& tr = reg.get<Transform>(player);
                         const CameraTag& pc = reg.get<CameraTag>(player);
@@ -12779,11 +9300,6 @@ int main(int argc, char** argv) {
                         else
                             std::fprintf(stderr, "[mag] PROOF=RED\n");
                     }
-                    // ЧИСЛО ОТБОРА ТЕЛ (проверка шага 2 «Одной системы мешей»):
-                    // сколько экземпляров тел собрано и сколько пропустил
-                    // GpuCullPass — толпа за спиной обязана отсекаться. Отбор
-                    // читается из indirect-команд с опозданием на кадры в
-                    // полёте; 0 после отбора на CPU-пути (GIGA_NO_GPU_CULL).
                     std::fprintf(stderr,
                                  "[mesh] тела: %u тел -> %u экземпляров, после "
                                  "отсечения %u | пропы: %u, после отсечения %u\n",
@@ -12802,10 +9318,6 @@ int main(int argc, char** argv) {
                                      renderer.timer.pass_ms(gpu::GpuPass::Hud),
                                      renderer.timer.frame_ms(),
                                      propPass.dynamic_count());
-                    // The peak beside the median, for the same reason the HUD carries
-                    // both: an unattended capture that records only a median cannot
-                    // distinguish "this got slower" from "this got spikier", and a
-                    // non-zero drop count invalidates every median in the line above.
                     if (renderer.timer.supported())
                         std::fprintf(stderr,
                                      "gpu-ms-peak: world %.3f bodies %.3f props %.3f "
@@ -12827,10 +9339,6 @@ int main(int argc, char** argv) {
         }
     }
 
-    // Второй отчёт — ДО teardown, пока устройство живо. Разница с первым и
-    // есть ответ на вопрос «выросло ли за сессию»: карв рождает страницы, а
-    // они живут в том самом пуле, который упирается в видеопамять.
-    // КТО И СКОЛЬКО ПИСАЛ В МИР — счёт единственной двери писателя геометрии.
     for (std::size_t i = 0; i < game::kGeomWriterCount; ++i)
         if (g_geomStats.calls[i] != 0)
             std::fprintf(stderr,
@@ -12861,7 +9369,6 @@ int main(int argc, char** argv) {
     }
     flush_light_vis_store();
 
-    // --- teardown (reverse order) -----------------------------------------
     hud.destroy();
 
     verletPass.destroy();
@@ -12874,10 +9381,6 @@ int main(int argc, char** argv) {
     lightGrid.destroy();
     renderer.destroy();
     device.destroy();
-    // Аудио гасится ДО SDL_Quit: audioSys живёт на стеке main и её деструктор
-    // сработал бы ПОСЛЕ return — SDL_DestroyAudioStream по мёртвому девайсу,
-    // сегфолт на каждом выходе из игры (стек: ~AudioSystem →
-    // SDL_UnbindAudioStreams → pthread_mutex_lock; крэши 01:39/03:44/05:04).
     audioSys.shutdown();
     SDL_DestroyWindow(window);
     SDL_Quit();

@@ -1,7 +1,7 @@
 #include "core/rng.h"
 #include "world/stain.h"
 
-#include "world/los.h" // sub_march — единственный субвоксельный марш (S11)
+#include "world/los.h"
 
 #include <cmath>
 
@@ -64,11 +64,6 @@ std::int32_t stain_splat(World& w, vec3 origin, vec3 bias, float reach,
         if (len < 1e-4f) continue;
         dir = dir * (1.0f / len);
 
-        // ЕДИНСТВЕННЫЙ субвоксельный марш дерева ([los.h], S11): прежний
-        // полушаговый сэмплинг был вторым маршем и пропускал атом по
-        // диагонали — кровь садилась не туда, куда долетела бы пуля
-        // (аудит 2026-08-25). stain_splat — событие (попадание/смерть),
-        // не тиковый свип: O(клеток сегмента) здесь законно.
         SubRayHit hit;
         if (!sub_march(w.grid(), origin, origin + dir * reach, hit)) continue;
         const float t = hit.t * reach;

@@ -16,8 +16,6 @@ namespace {
 
 constexpr float kPi = std::numbers::pi_v<float>;
 
-// ─────────────────────── helpers ─────────────────────────────────────────────
-
 // Append one quad (two CCW triangles from a,b,c,d viewed from outside).
 void push_quad(std::vector<PropVertex>& v, std::vector<uint32_t>& idx,
                vec3 a, vec3 b, vec3 c, vec3 d, vec3 n) {
@@ -45,10 +43,6 @@ vec3 ax(int axis, float a, float u, float v) {
 void push_cylinder(std::vector<PropVertex>& v, std::vector<uint32_t>& idx,
                    int axis, int segs = 8) {
     const float r = 0.5f;
-    // The (a, u, v) -> xyz swizzle for axis 1 is an ODD permutation — it
-    // mirrors orientation, so its winding must flip or the whole Y cylinder
-    // renders inside-out (measured on axes 0/2 first: sides low->high order
-    // back-face-culled away and only the elbow boxes drew).
     const bool flip = axis == 1;
     for (int i = 0; i < segs; ++i) {
         const float a0 = (2.0f * kPi * i) / segs;
@@ -89,10 +83,6 @@ void push_box(std::vector<PropVertex>& v, std::vector<uint32_t>& idx) {
     push_quad(v, idx, {-h,-h,-h}, {-h,h,-h}, {h,h,-h}, {h,-h,-h}, {0,0,-1});
 }
 
-// Unit UV-sphere, diameter 1 about the origin (the catalog's +-0.5 contract):
-// a RigidBody with no ContactForm IS a sphere — the solver's whole form
-// vocabulary ([markoaudit/plans/ragdoll.md] §6) — and must READ as one. 12x8
-// segments, flat facet normals: low-poly on purpose, the house style is faceted.
 void push_sphere(std::vector<PropVertex>& v, std::vector<uint32_t>& idx) {
     constexpr int kLon = 12, kLat = 8;
     auto point = [](int lon, int lat) {
@@ -115,17 +105,10 @@ void push_sphere(std::vector<PropVertex>& v, std::vector<uint32_t>& idx) {
             const vec3 d = point(lon, lat + 1), e = point(lon + 1, lat + 1);
             // One flat normal per facet — faceted shading, like the box.
             const vec3 n = normalize(a + b + d + e);
-            // WINDING: the triangle's geometric normal points OUTWARD (CCW
-            // seen from outside), or VK_CULL_MODE_BACK_BIT removes the visible
-            // side and draws the far hemisphere's inside. Until 2026-11-26 all
-            // 168 triangles of the body pass's copy were wound backwards, and
-            // the first heads of bodies-in-parts came out as black balls.
             if (lat > 0) tri(a, e, b, n);         // the pole rows are triangles
             if (lat < kLat - 1) tri(a, d, e, n);
         }
 }
-
-// ─────────────────────── upload to GPU ───────────────────────────────────────
 
 bool upload_mesh(const VulkanDevice& dev,
                  const std::vector<PropVertex>& verts,
@@ -153,8 +136,6 @@ bool upload_mesh(const VulkanDevice& dev,
 }
 
 } // namespace
-
-// ─────────────────────── public API ──────────────────────────────────────────
 
 void PropMesh::destroy(VkDevice dev) {
     if (vertexBuffer) { vkDestroyBuffer(dev, vertexBuffer, nullptr); vertexBuffer = VK_NULL_HANDLE; }

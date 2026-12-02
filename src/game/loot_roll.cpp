@@ -2,17 +2,13 @@
 
 #include <cstring>
 
-#include "core/rng.h"           // hash_u32 — сид от id источника, без состояния
-#include "game/ranged_table.h"  // ranged_for_item — ствол тянет свои патроны
+#include "core/rng.h"
+#include "game/ranged_table.h"
 
 namespace giga::game {
 
 namespace {
 
-// ЦЕНА КОМПЛЕКТА: ствол — вместе с магазинами своих патронов (запрос говорит,
-// сколько). Ствол, на патроны к которому бюджета нет, кандидатом не бывает:
-// ствол без патронов — палка (замер 2026-11-30: при одном ценовом гейте дорогой
-// ствол съедал бюджет целиком).
 std::int64_t bundle_cost(const LootQuery& q, ItemId id) {
     const std::int64_t v = item_def(id).value;
     const RangedDef* rd = ranged_for_item(id);
@@ -23,15 +19,6 @@ std::int64_t bundle_cost(const LootQuery& q, ItemId id) {
                    item_def(rd->ammo).value;
 }
 
-// Вес предмета в ЭТОЙ выдаче: АВТОРСКИЙ вес каталога (`spawnWeight`, 0 =
-// «никогда случайно») × множитель категории запроса; носимое не-оружие — ещё ×
-// множитель носимого. Не влезающее в остаток бюджета — ноль.
-//
-// ГЕЙТ ЦЕНЫ ОДИН — БЮДЖЕТ (замер 2026-11-30). Первая редакция брала вес этажа
-// `item_weight_on_floor`, который сам гасит всё дороже капа полосы ЭТАЖА, — и
-// глубина считалась дважды: бюджет профиля уже выведен из той же полосы. Итог
-// прогона: вооружён 1 дикий из 60 — ППШ за 1200 ₽ при бюджете 1350 ₽ сохранял
-// 0.7% веса, и профиль не мог сделать дикого богаче его этажа.
 std::uint64_t roll_weight(const LootQuery& q, ItemId id, std::int32_t left) {
     if (id == kItemRuble) return 0;  // деньги — кошелёк, не вещь выдачи
     const ItemDef& d = item_def(id);
@@ -52,8 +39,6 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
     LootOut out;
     std::int32_t left = q.budget;
     const std::uint32_t pr = hash_u32(seed ^ 0xB0CCA700u);
-    // Число вещей — бросок в [itemsMin, itemsMax]; при itemsMin == 0 это прежний
-    // `pr % (itemsMax + 1)` бит-в-бит (карман жителя не сдвинулся).
     const std::uint32_t lo = q.itemsMin <= q.itemsMax ? q.itemsMin : q.itemsMax;
     const std::uint32_t n =
         q.itemsMax == 0
@@ -93,10 +78,6 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
         out.spent += d.value * got;
         ++out.items;
 
-        // СТВОЛ ТЯНЕТ СВОИ ПАТРОНЫ — тем же сидом, из того же бюджета. КАЖДЫЙ
-        // ствол, а не только первый: до 2026-12-02 условие «ствола ещё не было»
-        // оставляло второй ствол той же выдачи палкой (поймал закон-тест трофея
-        // моба: 31 ствол, 30 с патронами). `out.gun` помнит первый — для прибора.
         const RangedDef* rd = ranged_for_item(it);
         if (rd != nullptr && !ranged_is_thrown(it) && item_valid(rd->ammo) &&
             q.magsPerGun > 0) {

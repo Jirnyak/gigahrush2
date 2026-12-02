@@ -1,4 +1,3 @@
-// Polyphonic 32-Voice Audio Mixer Pool & Master Bus Limiter.
 #pragma once
 
 #include "audio/audio_types.h"
@@ -32,8 +31,6 @@ public:
     UiSynth& ui() { return ui_; }
     AudioConfig& config() { return config_; }
 
-    // (`set_sample_bank` снесён 2026-10-12: банка больше нет — надгробие и
-    //  довод в [audio_types.h]. Микшер с этого дня ТОЛЬКО синтезирует.)
     const AudioConfig& config() const { return config_; }
 
     // Spatial voice pool inspection
@@ -48,8 +45,6 @@ public:
 
 private:
     AudioConfig config_;
-    // (`bank_` и `musicPos_` снесены 2026-10-12 вместе с сэмплным путём: курсор
-    //  музыки вёл по буферу, которого не будет.)
     SpatialVoice voices_[kMaxSpatialVoices]{};
 
     GeigerSynth geiger_;

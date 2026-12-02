@@ -1,14 +1,8 @@
-// body_look.h — меш и слой атласа части тела по её виду (И5в, CANON S28.8).
-//
-// Чистые функции над `Appearance` (ядро) и таблицей силуэтов (кодоген
-// tools/gen_mesh_pack.py) — ступень ТАБЛИЦ (T): их зовут и проход позы живого
-// (тела), и сборка трупа (пропы), поэтому выбор не может жить в
-// `appearance` (тела, он читает строку записи).
 #pragma once
 
 #include <cstdint>
 
-#include "ecs/components.h" // Appearance
+#include "ecs/components.h"
 #include "game/body_mesh_table.h"
 
 namespace giga::game {

@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-#include "game/embody.h" // kBodyClearanceSub — габарит всех нав-бейков
+#include "game/embody.h"
 #include "world/macro_grid.h"
 
 namespace giga::game {
@@ -51,9 +51,6 @@ void RebakeScheduler::set_light_table(const LightVisLamp* lamps, std::size_t n,
 }
 
 void RebakeScheduler::sync_shadow() {
-    // Теневая сетка догоняет живую O(1)-копиями ровно карвнутых клеток —
-    // зовётся ТОЛЬКО при стоящем воркере (обе start_* сначала джойнят).
-    // Идемпотентно: возврат клеток из отменённого цикла копирует их дважды.
     if (shadowGrid_ == nullptr || liveGrid_ == nullptr) return;
     const std::vector<SubMask>& masks = liveGrid_->masks();
     const std::vector<CellType>& types = liveGrid_->types();
@@ -67,10 +64,6 @@ void RebakeScheduler::sync_shadow() {
 }
 
 void RebakeScheduler::start_light_patch() {
-    // Воркер свободен (running_ проверен вызывающим). Карвы уезжают в
-    // carvedSnap_ — новые, пришедшие во время полёта, лягут в свежий список
-    // и запустят следующий цикл (стандартный приём генераций, гонок нет по
-    // построению).
     join_worker();
     discard_pending();
     cancel_.store(false, std::memory_order_relaxed);
@@ -102,10 +95,6 @@ void RebakeScheduler::start_light_patch() {
 }
 
 void RebakeScheduler::discard_pending() {
-    // ОСВОБОДИТЬ, не clear(): clear() хранит capacity мёртвыми байтами ровно в
-    // самый голодный момент. Решёточные 128 МиБ, ради которых это правило и
-    // писалось, умерли вместе с бейком (§88/F.2 шаг 3) — правило осталось, его
-    // предмет теперь зоны и свет.
     zonesPending_ = ZoneNav{};
     pendingLight_ = LightVisBake{};
     pendingPatch_ = LightVisPatch{};
@@ -129,9 +118,6 @@ void RebakeScheduler::cancel() {
 void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
                                   int floorNumber, const FloorRooms* rooms,
                                   GravityRegime gravity, bool lightAsync) {
-    // Любой бейк в полёте — отменить и джойнить. Отмена узловая, так что join
-    // здесь — десятки мс, не секунды: это и есть «F9/травел отменяет и едет».
-    // Цена джойна — в приборе входа ниже: «десятки мс» — обещание, не замер.
     const auto tJoin = std::chrono::steady_clock::now();
     cancel_.store(true, std::memory_order_relaxed);
     join_worker();
@@ -149,20 +135,11 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
     (void)kind; // вид этажа печь не читает — поле kind_ было write-only
     floorNumber_ = floorNumber;
 
-    // Оба живых оракула — с текущей геометрии, на всех ядрах (build сам
-    // parallel_for). Двери к этому моменту все открыты (door_build зовётся до
-    // begin_floor_nav и оставляет Open), так что премиса all-open впекается в
-    // оракулы по построению — и patch_carved_cells её дальше хранит.
     const auto tClear = std::chrono::steady_clock::now();
     navClear_.build(grid);
     const double clearMs = std::chrono::duration<double, std::milli>(
                                std::chrono::steady_clock::now() - tClear)
                                .count();
-    // Свету битсета мало — его лучи субвоксельные (S2): Fresh печёт прямо с
-    // живой сетки (мы на главном потоке); фоновые циклы читают ТЕНЬ —
-    // резидентную копию, которую sync_shadow дальше правит O(1) на карв
-    // (59.21: копия мира на каждый цикл мертва). Единственная полная копия —
-    // здесь, на входе этажа, где кадр и так платит генерацию/загрузку.
     liveGrid_ = &grid;
     const auto tShadow = std::chrono::steady_clock::now();
     shadowGrid_ = std::make_unique<MacroGrid>(grid);
@@ -175,29 +152,6 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
                  "shadow grid copy %.1f ms\n",
                  joinMs, clearMs, shadowMs);
 
-    // Секция rooms УМЕРЛА (rooms-object F): комнаты — раскраска roomAt,
-    // штампуется rooms_declare на входе; flow-полей по виду больше нет.
-
-    // Свет. Дев-швы (lightAsync=false) — СИНХРОННО на всех ядрах: видимый
-    // вход не терпит грязных клеток («войти со всеми грязными» стоило бы
-    // десятки мс КАЖДОГО кадра первые секунды), и для прибора этот вывод в
-    // силе. МАШИННЫЙ путь (lightAsync=true, рамка владельца 2026-11-08) — в
-    // воркере ниже, с теневой копии: за закрытыми створками грязного света
-    // не видит никто, а створки ждут Fresh-свапа уровнем nav.ready(), на
-    // котором свет и ложится вместе с зонами.
-    //
-    // ХОД H ПОСТРОЕН (matwej.md §13; замер 2026-11-04: 1083/2302 мс на этажах
-    // 0-1, 199 на 6 — «0.1-0.3 с принято» протухло в 7-10 раз). Лечение — НЕ
-    // асинхронность (она вернула бы грязные клетки в кадр), а дисковый кэш:
-    // ключ контент-адресный (маски+типы+лампы+slots, [light_vis_bake.h]) —
-    // протухших записей не существует по построению, generate-ветка покрыта
-    // без CRC-бухгалтерии. HIT заменяет бейк чтением; MISS печёт как пёк и
-    // отдаёт свежее состояние хуку store. Пост-рестор-карвы догоняют патчем
-    // (`patch_carved_cells`) ОБЕ ветки одинаково — в кэш едет только Fresh.
-    // Кэш жив и в воркерной ветке: промах там ЗАКОНЕН почти всегда (этаж
-    // мутирует за минуты жизни), но HIT после F9-круга остаётся HIT'ом.
-    //
-    // Цена печатается вслух — правило «бейк без замера прячет свою регрессию».
     freshLightAsync_ = lightAsync;
     freshLightBaked_ = false;
     if (lightAsync) {
@@ -255,10 +209,6 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
         lightSwapPending_ = true;
         lightTableBakedGen_ = lightTableGen_; // Fresh = полный бейк состава
         lightTableBakedTag_ = lightTableTag_; // синхронно с живой таблицы
-        // Пин видимости (образец GIGA_VERLET_PIN): хэш содержимого клеток
-        // после Fresh-бейка; два прогона одного сида обязаны совпасть — И
-        // между HIT/MISS кэша (кодек без потерь, бейк детерминирован): это
-        // гейт хода H в обе полярности.
         static const bool kPin = std::getenv("GIGA_LIGHT_VIS_PIN") != nullptr;
         if (kPin)
             std::fprintf(stderr, "[lightvis-pin] floor %d fnv=%016llx\n",
@@ -273,9 +223,6 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
 
     // Снапшот по значению — воркер не знает про World вообще.
     snapClear_.vals = navClear_.vals;
-    // Вход нава по зонам — тем же снапшотом по значению. Копируется ТОЛЬКО
-    // раскраска: списка комнат, бинов и потолков бейку зон не нужно, а тащить их
-    // значило бы копировать 304 КиБ потолков на каждый вход впустую.
     haveZones_ = rooms != nullptr && !rooms->roomAt.empty();
     if (haveZones_) {
         snapRooms_.roomAt = rooms->roomAt;
@@ -293,11 +240,6 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
     mode_ = Mode::Fresh;
     worker_ = std::thread([this]() {
         using clock = std::chrono::steady_clock;
-        // СВЕТ ПЕРВЫМ (порядок — тот же, что у Rebake-цикла: заметнее всего),
-        // с теневой копии — она снята этим же входом строкой выше и
-        // бит-в-бит равна живой сетке (гейт: fnv async == fnv sync). Кэш
-        // хода H целиком здесь же: ключ (единицы мс), чтение HIT'а, запись
-        // MISS'а — кадру входа от света не остаётся ничего.
         if (freshLightAsync_ && shadowGrid_ != nullptr) {
             std::uint64_t cacheKey = 0;
             double keyMs = 0.0;
@@ -340,9 +282,6 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
                         pendingLight_.rMaxM, pendingLight_.bakeMs, keyMs);
                 }
             }
-            // Пин видимости — тот же гейт хода H (HIT/MISS бит-в-бит), из
-            // воркера: вход бейка — копия, выход обязан совпасть с
-            // синхронным дев-швом той же геометрии.
             static const bool kPinW =
                 std::getenv("GIGA_LIGHT_VIS_PIN") != nullptr;
             if (kPinW && !cancel_.load(std::memory_order_relaxed))
@@ -363,9 +302,6 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
 }
 
 void RebakeScheduler::start_prebuild(std::function<void()> job) {
-    // Цикл в полёте — отменить и джойнить (узловая гранулярность — десятки
-    // мс): поездка главнее фонового допекания, а его долг никуда не денется —
-    // bakedGen < worldGen переживёт Prebuild, и цикл перезапустится сам.
     cancel_.store(true, std::memory_order_relaxed);
     join_worker();
     cancel_.store(false, std::memory_order_relaxed);
@@ -387,24 +323,12 @@ void RebakeScheduler::start_rebake(std::uint64_t simTick) {
     discard_pending();
     cancel_.store(false, std::memory_order_relaxed);
 
-    // Снапшот по значению: клиренс-поле нава (4 МиБ, доли мс) + телесный
-    // битсет комнат (256 KiB) и копия статик-таблицы ламп (12.5k × 16 Б ≈
-    // 200 КБ); субвоксельные лучи света (S2) читают резидентную ТЕНЬ,
-    // доливаемую sync_shadow O(1)-копиями карвнутых клеток (59.21 — копия
-    // мира на каждый цикл мертва). Дальше живой мир может меняться сколько
-    // угодно — воркер его не видит, а расхождение честно останется как
-    // bakedGen < worldGen после свапа.
     snapClear_.vals = navClear_.vals;
     // Тень догоняет мир O(1)-доливом — копия 134 МиБ мертва (59.21).
     const auto tSnap = std::chrono::steady_clock::now();
     sync_shadow();
     snapCopyMs_ = ms_between(tSnap, std::chrono::steady_clock::now());
     lampsSnap_ = lampsLive_;
-    // Карв-долг света уезжает в carvedSnap_ (на отмене — вернётся). Свет
-    // цикла: ПОЛНЫЙ, если менялся состав таблицы (рождение/смерть лампы) или
-    // дедлайн формы; иначе — ПАТЧЕМ этого же долга (гарантия: ни один карв не
-    // остаётся непокрытым, каким бы расписанием ни шли циклы). Если долга нет
-    // и полный не нужен — секции света в цикле нет вовсе.
     carvedSnap_.insert(carvedSnap_.end(), carvedSinceLight_.begin(),
                        carvedSinceLight_.end());
     carvedSinceLight_.clear();
@@ -417,7 +341,7 @@ void RebakeScheduler::start_rebake(std::uint64_t simTick) {
     lightTableGenSnap_ = lightTableGen_;
     lightTableTagSnap_ = lightTableTag_; // состав, который бейк УВИДИТ
     if (!cycleLightFull_ && carvedSnap_.empty())
-        lightSwapped_ = true; // свету нечего делать — секция закрыта заранее
+        lightSwapped_ = true;
     snapGen_ = worldGen_;
     lastStartTick_ = simTick;
 
@@ -427,11 +351,6 @@ void RebakeScheduler::start_rebake(std::uint64_t simTick) {
     const int number = floorNumber_;
     worker_ = std::thread([this, threads, number]() {
         using clock = std::chrono::steady_clock;
-        // Порядок — решение владельца (light-visibility-bake.md §финал):
-        // СВЕТ ПЕРВЫМ, перед путями и всем остальным — он заметнее всего, а
-        // его свап ужимает раздутые карвами списки клеток и возвращает кадры
-        // сразу; затем нав. После сноса решётки (§88/F.2 шаг 3) секций у
-        // цикла ДВЕ, а не четыре: свет и зоны.
         if (shadowGrid_ != nullptr && cycleLightFull_) {
             bake_light_visibility(*shadowGrid_, lampsSnap_.data(),
                                   lampsSnap_.size(), lightSlots_,
@@ -457,11 +376,6 @@ void RebakeScheduler::start_rebake(std::uint64_t simTick) {
             if (!cancel_.load(std::memory_order_relaxed))
                 lightDone_.store(true, std::memory_order_release);
         }
-        // Секция rooms умерла (rooms-object F), секция решётки — 2026-10-12
-        // (§88/F.2 шаг 3). Фоновому циклу остались СВЕТ и ЗОНЫ, и зоны печёт
-        // тот же снапшот оракула: карв протёк в него дренажом, значит зоны
-        // перепекаются ровно тем же механизмом, а не вторым (§88/F, «единая
-        // система»).
         const auto t0 = clock::now();
         if (haveZones_)
             game::bake_zone_nav(snapRooms_, snapClear_, kBodyClearanceSub,
@@ -469,10 +383,6 @@ void RebakeScheduler::start_rebake(std::uint64_t simTick) {
         const auto t1 = clock::now();
         if (!cancel_.load(std::memory_order_relaxed)) {
             zonesMs_ = ms_between(t0, t1);
-            // Строка-замер: по ней уточняются kWorstBakeTicks и производные
-            // SLA-константы на реальном железе (S11: вывод, не назначение).
-            // Числа решётки (coarse 1.9 + fine 1.8 с) отсюда УШЛИ вместе с
-            // бейком — и ровно их место в бюджете цикла теперь свободно.
             std::fprintf(stderr,
                          "[rebake] floor %d gen %llu baked: zones %.0f ms "
                          "= %.1f s @ %d threads | shadow sync %.2f ms MAIN\n",
@@ -499,9 +409,6 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
     // 2. Свап готовых секций — единственная точка записи живых структур.
     if (running_) {
         if (cancel_.load(std::memory_order_relaxed)) {
-            // Отменённый результат — мусор по контракту: дождаться выхода
-            // воркера и выбросить. Секции, свапнутые ДО отмены, легальны —
-            // это цельные бейки старого снапшота.
             if (exited_.load(std::memory_order_acquire)) {
                 join_worker();
                 discard_pending();
@@ -511,9 +418,6 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
         } else if (mode_ == Mode::Fresh) {
             if (exited_.load(std::memory_order_acquire)) {
                 join_worker();
-                // Свет машинного Fresh ложится ЗДЕСЬ ЖЕ, где зоны, — створки
-                // читают один уровень nav.ready(), третьего сигнала нет
-                // (вывод у start_fresh).
                 if (freshLightAsync_) {
                     lightVis_ = std::move(pendingLight_);
                     pendingLight_ = LightVisBake{};
@@ -538,21 +442,12 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
                 return true; // вызывающий делает finish_floor_nav
             }
         } else if (mode_ == Mode::Prebuild) {
-            // Свапать нечего: продукт — World в нерезидентном слоте, которым
-            // до этого кадра владел воркер. Здесь только передача владения
-            // главному потоку (acquire ниже + join); сам свап делает
-            // вызывающий (prebuild_finish + start_fresh целевого этажа).
             if (exited_.load(std::memory_order_acquire)) {
                 join_worker();
                 mode_ = Mode::Idle;
                 prebuiltPending_ = true;
             }
         } else if (mode_ == Mode::LightPatch) {
-            // Свап дельта-патча: добавки вливаются в ЖИВЫЕ списки на главном
-            // потоке (единственная точка записи, тот же закон, что у секций),
-            // lightGen поднимается — грязные клетки шара чистеют, GPU-фоллбэк
-            // умирает. bakedGen НЕ трогается: nav/rooms патч не печёт, полный
-            // цикл останется должен и придёт своим расписанием.
             if (exited_.load(std::memory_order_acquire)) {
                 join_worker();
                 const std::size_t changed = light_vis_apply_patch(
@@ -580,9 +475,6 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
                     pendingLight_ = LightVisBake{};
                     lightSwapPending_ = true; // перезалить GPU-грид целиком
                     lightTableBakedGen_ = lightTableGenSnap_;
-                    // Тег состава — СНАПШОТНЫЙ, не текущий (находка №2
-                    // аудита 2026-08-23): таблица могла смениться за время
-                    // полёта бейка, легшие списки отражают снапшот.
                     lightTableBakedTag_ = lightTableTagSnap_;
                     ++lightFullBakes_;
                 } else {
@@ -612,10 +504,6 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
                 bakedGen_ = snapGen_;
                 lastRebakeDurTicks_ = simTick - lastStartTick_;
                 mode_ = Mode::Idle;
-                // тень живёт дальше — транзиента цикла больше нет (59.21).
-                // Транзиентного пика «старый + новый fine ~260 МиБ» тоже
-                // больше нет: решётка снесена (§88/F.2 шаг 3), и на свапе
-                // удваиваются только зоны (их замер печатает [zones]).
                 std::fprintf(
                     stderr,
                     "[rebake] swap: floor %d gen %llu live | %llu ticks "
@@ -645,10 +533,6 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
         haveDirty_ && simTick - firstDirtyTick_ >= kRebakeDeadlineTicks;
     const bool fullDue = (quiet || overdue) &&
                          simTick - lastStartTick_ >= lastRebakeDurTicks_;
-    // 3а. Дельта-патч света (carve-hitch.md §3): дешёвый цикл со своим
-    // коротким дебаунсом — грязное окно GPU-фоллбэка сжимается с секунд до
-    // долей секунды. Полный цикл ГЛАВНЕЕ: если созрел он — стартует он (и
-    // кроет те же карвы целиком), патч лишь заполняет паузу до него.
     if (!fullDue && lightVis_.valid() && !carvedSinceLight_.empty() &&
         simTick - lastMutTick_ >= kLightPatchQuietTicks) {
         start_light_patch();
@@ -663,28 +547,13 @@ void RebakeScheduler::patch_carved_cells(const MacroGrid& grid,
                                          const std::uint32_t* cells,
                                          std::size_t n) {
     if (!navClear_.built()) return;
-    // ЧУЖОЙ ГРИД — НЕ МОЙ МИР. Оракул построен для грида, принятого
-    // `start_fresh`; патч с другого грида записал бы в него клиренс чужого
-    // этажа. Не гипотеза: в кадры пересадки лифта допекание уже принимало этаж
-    // прибытия, а автомат и дверь этажа отправления ещё сдавали сюда свои
-    // клетки вместе со СВОИМ гридом (найдено 2026-11-12).
     if (&grid != liveGrid_) return;
     const std::vector<CellType>& types = grid.types();
     const std::vector<SubMask>& masks = grid.masks();
     std::size_t aged = 0;  // клеток, РАЗОШЕДШИХСЯ с тем, что видел бейк
-    // Клетка двери (по индексу, координатам). Премиса all-open ([game/door.h]):
-    // оракулы построены на входе этажа при открытых дверях и обязаны её
-    // хранить — честный патч по маске закрытой двери впёк бы дверь в фоновый
-    // бейк. У гранного клиренса премиса живёт на уровне ГРАНИ: пропускается
-    // любая грань, чей ВТОРОЙ конец — клетка двери (её половину перехода
-    // считало открытое состояние).
-    // Дверей нет — каждая грань патчится по живой геометрии.
     auto door_at = [](int, int, int) { return false; };
     for (std::size_t i = 0; i < n; ++i) {
         const std::size_t idx = cells[i];
-        // Шесть граней карвнутой клетки: свои три плюс-нибла и плюс-ниблы
-        // трёх минус-соседей ([world/clearance.h] patch — та же шестёрка,
-        // здесь вручную ради дверного фильтра по граням).
         const int cx = static_cast<int>(idx % kMacroDim);
         const int cy = static_cast<int>((idx / kMacroDim) % kMacroDim);
         const int cz = static_cast<int>(idx / (kMacroDim * kMacroDim));
@@ -703,17 +572,6 @@ void RebakeScheduler::patch_carved_cells(const MacroGrid& grid,
                                    face_clearance_at(grid, mx, my, mz, axis));
         }
     }
-    // Долг света — вход дельта-патча (carve-hitch.md §3): клетки копятся до
-    // ближайшего цикла (патч или полный — кто раньше). ВСЕ клетки, включая
-    // дверные: свет живёт по реальной геометрии. Дедуп — на старте цикла.
-    //
-    // «МИР ИЗМЕНИЛСЯ» СУДИТ МИР, А НЕ ВЫЗЫВАЮЩИЙ. Клетка состарила запечённое,
-    // только если она РАЗОШЛАСЬ с теневой копией — тем, что видел последний
-    // бейк. Запись, вернувшая клетку к запечённому виду (или вовсе её не
-    // тронувшая: повторный штамп закрытой створки, одевание порталов до
-    // `start_fresh`), ни долга, ни поколения не создаёт — иначе каждый вход на
-    // этаж кончался бы холостым циклом. Клиренс выше патчится ВСЕГДА: он живой
-    // оракул и обязан идти за миром, а не за тенью.
     for (std::size_t i = 0; i < n; ++i) {
         const std::uint32_t idx = cells[i];
         if (shadowGrid_ != nullptr) {

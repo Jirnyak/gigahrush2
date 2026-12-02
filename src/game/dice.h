@@ -1,29 +1,3 @@
-// Dice — the conversation table's first GAME row ([conversation.md]).
-//
-// The reference's rules, ported as rules (dice.ts; the code is ours): blackjack
-// on two d6, target 21. The player rolls as many pairs as they dare — the score
-// accumulates — then holds; the partner then plays one greedy packet: rolls
-// while below 16 or behind the player, hard-capped at 8 rolls. Bust past 21
-// loses on the spot; both under 21 → higher score wins; both bust or equal →
-// draw, money stays home. Quitting mid-game is a surrender, not an exit: the
-// stake is paid, so a bad score cannot be Esc'd away.
-//
-// THE STAKE IS PHYSICAL. The reference reads `npc.money`; here money is an
-// item ([item_table.h] kItemRuble), so the stake is a tenth of the rubles the
-// partner actually carries (min 1), the game refuses to start when either side
-// cannot cover, and the loser pays in coins that MOVE between the two pool
-// rows — the same liquidity law barter runs on ([barter.h] закон 2). A pauper
-// simply has no game to offer, and beggaring an NPC at dice leaves them
-// beggared at barter too: one pocket, every system.
-//
-// Randomness is a PER-GAME stream seeded at start, deliberately NOT the world
-// seed: the reference keeps gambling off its deterministic seed so a reload
-// cannot read the next roll, and the same reasoning holds here — the seed
-// comes from the sim tick at the moment the dice hit the table. Tests inject
-// their own seed; given one, every roll is reproducible.
-//
-// Pure game layer, no UI: the panel ([conversation_ui.h]) draws this struct
-// and returns keys; main calls the three verbs. Headless-tested in suite_dice.
 #pragma once
 
 #include <cstdint>

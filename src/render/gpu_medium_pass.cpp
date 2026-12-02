@@ -1,7 +1,7 @@
 #include "render/gpu_medium_pass.h"
 
-#include <bit>    // std::popcount — знак изменения маски (S16.10)
-#include <chrono> // состав med_apply — фазовый замер §63
+#include <bit>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -12,11 +12,11 @@
 #include "render/vk_common.h"
 #include "render/vk_device.h"
 #include "render/voxel_mirror.h"
-#include "world/destruct.h" // kSubMaterialName, materialize_sub_page
-#include "world/floor_awaken.h" // kFrontierRadius, cell_full_static, open_frontier_cube
+#include "world/destruct.h"
+#include "world/floor_awaken.h"
 #include "world/macro_grid.h"
-#include "world/material_props.h" // material_is_medium — фильтр будильников
-#include "world/medium.h"   // medium_recount — агрегаты S16.4 на шве
+#include "world/material_props.h"
+#include "world/medium.h"
 #include "world/subfield.h"
 #include "world/world.h"
 
@@ -47,14 +47,6 @@ bool read_spv(const char* path, std::vector<char>& out) {
 // Слоты обратного шва: страница 1 КиБ + маска 64 Б, зеркало шейдера.
 constexpr VkDeviceSize kPageBytesBack = kSubVoxels * sizeof(std::uint16_t);
 constexpr VkDeviceSize kMaskBytesBack = 64;
-// Регион списка: 16 u32 заголовка (count ОТСКАНИРОВАННЫХ, quanta, woken,
-// slept, честный размер списка, флаг капа, start окна, истаявшие, ПОДПИСЬ
-// ПАКА (ген), активные биты, CARRIED — слоты нагрузки хода A, сухие-живые,
-// ДОЛГ ШВА, стоявшие подтики, два резерва) + ТРИ площадки по kRbSlotCap:
-// окно сканирования (ci живых), директория нагрузки (ci на слот
-// страницы/маски) и слово разбора страницы на слот (run_pack_copy). Зеркало
-// kRbHeader в [shaders/medium_sim.comp] — там та же арифметика записана как
-// `3u * kRbSlotCap + kRbHeader`.
 constexpr std::uint32_t kListHeader = 16;
 constexpr std::uint32_t kListStride =
     kListHeader + 3 * GpuMediumPass::kRbSlotCap;
@@ -76,18 +68,12 @@ constexpr std::uint32_t kModeMove = 1;
 constexpr std::uint32_t kModeSettle = 2;
 constexpr std::uint32_t kModeInject = 3;
 constexpr std::uint32_t kModePack = 4;
-// Мода 5 была kModeRelease и умерла с ping-pong протоколом списка
-// (инкремент 2 «Автомат-2»: членство = бит в uActiveBits). Ход A занял её
-// заголовком пака: счёт увезённых килобайтов известен только ПОСЛЕ
-// компактации, то есть после пак-пасса.
 constexpr std::uint32_t kModePackHeader = 5;
 constexpr std::uint32_t kModeGate = 6;     // словный гейт битсета
 constexpr std::uint32_t kModeFinalize = 7; // счёт гейта -> 2D indirect
 constexpr std::uint32_t kModeFill = 8;     // Ход I: 4 Б фронтир заполняет uPagePool
 constexpr std::uint32_t kModeOccPatch = 9; // Ход D: атомарный патч uOcc от CPU dirty
 constexpr std::uint32_t kModeOccSummary = 10; // Ход D: точная OR-сводка 16³ бриков
-// СНИМОК ШВА (2026-12-02): нагрузка пака — скан ВСЕГО мира по меткам, а не
-// окна списка; команды скана и копии считает однопоточный пасс.
 constexpr std::uint32_t kModePackScan = 11;
 constexpr std::uint32_t kModePackArgs = 12;
 constexpr std::uint32_t kModePackCopy = 13;
@@ -97,10 +83,6 @@ static_assert(GpuMediumPass::kFillCap == VoxelMirror::kMaxFillPerFlush,
 static_assert(GpuMediumPass::kOccPatchCap == VoxelMirror::kMaxOccPatchPerFlush,
               "kOccPatchCap must match VoxelMirror::kMaxOccPatchPerFlush");
 
-// РАДИУС ФРОНТИРА и предикат «полная статика» живут в ядре
-// ([world/floor_awaken.h]): фронтир рождения этажа раскрывает страницы в
-// воркере пребилда тем же законом, что писатель и шов здесь. Вывод радиуса
-// стоит на kRbRegions, которого ядро не видит, — равенство стережётся тут.
 static_assert(kFrontierRadius ==
                   static_cast<int>(GpuMediumPass::kRbRegions) + 2 + 1,
               "радиус фронтира выведен из круга доставки страницы: "
@@ -108,11 +90,6 @@ static_assert(kFrontierRadius ==
 
 } // namespace
 
-// Раскрыть (материализовать) страницы вокруг клеток БЕЗ пробуждения: пустые
-// страницы не входят в живой список (пробуждение пустых плодило каскад —
-// live 51 -> 5428 на одном наливе), материя будит цели сама wake-протоколом
-// move. Дедуп бесплатен: материализация делает клетку paged, повторный сосед
-// отсеивается первой проверкой; полнотвёрдые не трогаем — входа материи нет.
 void GpuMediumPass::open_frontier(World& world, VoxelMirror& mirror,
                                   const std::uint32_t* cells, std::size_t n) {
     const auto tFrontier = std::chrono::steady_clock::now();
@@ -136,30 +113,11 @@ void GpuMediumPass::open_frontier(World& world, VoxelMirror& mirror,
                        .count();
 }
 
-// КАНАЛ ЗАПРОСА СТРАНИЦЫ (ход E, matwej.md §10) — CPU-половина. GPU кладёт
-// в список адреса клеток, в которые материя УЖЕ упёрлась (отказ can_swap
-// ровно по writable, см. request_page в шейдере), здесь они раскрываются
-// МИМО вращающегося окна пака.
-//
-// Почему это лечит баг, а подъём kRbSlotCap нет: окно возит СТРАНИЦЫ (1 КиБ
-// на слот), и чтобы оно покрывало замеренный p99 live, слотов нужно 175 661
-// = 573 МиБ буферов; канал возит АДРЕС (4 Б) и ровно тех клеток, кому он
-// нужен сейчас. Окно остаётся как было — оно про шов, не про фронтир.
-//
-// ЦЕНА КАДРА В НОРМЕ — РОВНО НОЛЬ: одно чтение слова и выход. Работа есть
-// только когда материя голодает, то есть в режиме, где сегодня она
-// застывает насмерть.
 void GpuMediumPass::drain_page_requests(World& world, VoxelMirror& mirror) {
     if (!pageReqBack_.mapped) return;
     auto* req = static_cast<std::uint32_t*>(pageReqBack_.mapped);
     const std::uint32_t asked = req[0];
     if (asked == 0u) return; // НОРМА: канал молчит
-    // Голова ГАСИТСЯ ЗДЕСЬ, а не на GPU: счётчик uCnt[kCntPageReq] обнуляет
-    // трансфер в начале кадра (record_substeps), но между двумя чтениями CPU
-    // может не случиться ни одной копии — без этой строки тот же список
-    // обслуживался бы дважды. Потерять запрос из-за гонки с копией не
-    // страшно: предикат отказа повторяется каждый подтик, пока страницы
-    // нет, — это латентность кадра, а не потеря события.
     req[0] = 0u;
     const std::uint32_t taken = std::min(asked, kPageReqCap);
     pageReqAsked_ += asked;
@@ -173,19 +131,10 @@ void GpuMediumPass::drain_page_requests(World& world, VoxelMirror& mirror) {
         // GPU отстаёт от CPU на кольцо шва: страницу могли уже выделить
         // (фронтир, ленивый путь, писатель) — тогда работы нет совсем.
         if (f && f->paged(ci)) continue;
-        // Бит «округа раскрыта» СНИМАЕТСЯ: без этого канал был бы бессилен
-        // ровно там, где он нужен — у клетки, чей шар однажды раскрывали, а
-        // страницу потом схлопнул CPU-писатель. Повторного скана не будет:
-        // после раскрытия клетка paged, и фильтр выше её отсечёт.
         frontierDone_[ci >> 6] &= ~(1ull << (ci & 63u));
         pageReqCells_.push_back(ci);
     }
     const std::uint64_t pagesBefore = frontierPages_;
-    // Дубли в списке законны (дедуп шейдера — на блок, не на клетку):
-    // open_frontier идемпотентен по frontierDone_, повтор стоит одну
-    // проверку бита. Цена худшего кадра: 4096 шаров × 2197 проб = 9 млн,
-    // то есть половина замеренного полного окна (18 млн = 4-8 мс, замер
-    // 2026-08-30) — и платится она только в режиме застывания.
     if (!pageReqCells_.empty()) {
         const std::uint32_t chunks = std::max<std::uint32_t>(
             1u, (listTotal_ + kRbSlotCap - 1u) / kRbSlotCap);
@@ -198,9 +147,6 @@ void GpuMediumPass::drain_page_requests(World& world, VoxelMirror& mirror) {
                       pageReqCells_.size());
     }
     pageReqPages_ += frontierPages_ - pagesBefore;
-    // ПРИБОР: печатаем ПЕРВОЕ событие этажа и дальше раз в 64 непустых
-    // кадра (рейт-лимит как у wake carry). Молчащий канал не печатает ничего
-    // — в норме список пуст, и строка в логе означает «фронтир отстал».
     if ((pageReqFrames_ % 64u) == 1u)
         std::fprintf(stderr,
                      "[medium] канал страниц: запрошено %llu, взято %llu "
@@ -264,11 +210,6 @@ void GpuMediumPass::destroy() noexcept {
 
 bool GpuMediumPass::create_buffers() noexcept {
     const VkBufferUsageFlags st = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
-    // СПИСОК-ОДНОДНЕВКА (Автомат-2 инкр. 2): пересобирается гейтом каждый
-    // подтик из битсета, вмещает ВСЕ 2М клеток по построению — кап списка
-    // и его переполнение мертвы. TRANSFER_SRC — гейт-сверка битсета
-    // (test_bitset_execution) читает после queue-idle; боевой путь копий
-    // не делает. ListB умер вместе с ping-pong протоколом.
     if (!listA_.create_device_local_empty(
             *dev_, kMacroCells * sizeof(std::uint32_t),
             st | VK_BUFFER_USAGE_TRANSFER_SRC_BIT, "medium-exec-list"))
@@ -280,13 +221,6 @@ bool GpuMediumPass::create_buffers() noexcept {
                 VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
             "medium-counters"))
         return false;
-    // БИТСЕТ АКТИВНОСТИ (Автомат-2 инкр. 2): 1 бит/клетку = 256 КиБ. Имя
-    // поля осталось от инкремента 1, где бит был ТЕНЬЮ слова активности
-    // (kActInList) и держался парой shadow_or/shadow_and в шейдере. Ни того
-    // бита, ни той пары больше нет: битсет САМ стал членством в исполнении
-    // (medium_sim.comp wake_next/sleep_cell), а словный гейт каждый подтик
-    // строит из него список-однодневку. Комментарий звал читателя к двум
-    // функциям, которых в шейдере не существует — поправлено 2026-11-06.
     if (!shadowBits_.create_device_local_empty(
             *dev_, kMacroCells / 8,
             st | VK_BUFFER_USAGE_TRANSFER_DST_BIT |
@@ -311,9 +245,6 @@ bool GpuMediumPass::create_buffers() noexcept {
                 "medium-occ-patch"))
             return false;
     }
-    // ДВА ЭТАЖА ШВА (см. gpu_medium_pass.h): *Dev_ — цель pack-пасса, живёт в
-    // VRAM; *Back_ — приёмник копии, живёт на хосте и КЭШИРУЕМ, потому что его
-    // читает процессор. Размеры попарно равны — копия идёт регион в регион.
     const VkDeviceSize pageBytes =
         static_cast<VkDeviceSize>(kRbRegions) * kRbSlotCap * kPageBytesBack;
     const VkDeviceSize maskBytes =
@@ -344,14 +275,6 @@ bool GpuMediumPass::create_buffers() noexcept {
                                         VK_BUFFER_USAGE_TRANSFER_DST_BIT,
                                         "medium-list-back"))
         return false;
-    // КАНАЛ ЗАПРОСА СТРАНИЦЫ (ход E §10): 16 КиБ адресов, два этажа тем же
-    // законом, что и шов — шейдер пишет в VRAM (на дискретной карте прямая
-    // запись шейдера в host-visible и была половиной виндового замера, см.
-    // шапку полей *Dev_/*Back_ в хедере), на хост регион уезжает копией.
-    // Хостовая половина несёт ЛИШНЕЕ слово в голове — туда ложится счётчик
-    // uCnt[kCntPageReq] тем же трансфером: счёт и список обязаны приехать
-    // вместе, иначе CPU прочитал бы длину от одного кадра, а адреса от
-    // другого.
     const VkDeviceSize reqSlotBytes =
         static_cast<VkDeviceSize>(kPageReqCap) * sizeof(std::uint32_t);
     if (!pageReqDev_.create_device_local_empty(
@@ -488,10 +411,6 @@ void GpuMediumPass::wake_cells(const std::uint32_t* cells, std::size_t n,
     std::uint64_t stamped[kHoldGridCells / 64]{};
     const auto wakeHoldTtl =
         static_cast<std::uint8_t>(std::min<std::uint32_t>(255u, kRbRegions + 2u));
-    // Только постановка в дедуп-очередь: раскрытие граней (×7), фронтир и
-    // инжект — в drain_wakes, порцией под бюджет кадра. Клетка стоит в
-    // очереди один раз (битсет), повторная запись того же кадра бесплатна —
-    // это и убивает прежнюю ×7-амплификацию дублей в инжект-буфере.
     for (std::size_t i = 0; i < n; ++i) {
         const std::uint32_t ci = cells[i];
         if (ci >= kMacroCells) continue;
@@ -500,9 +419,6 @@ void GpuMediumPass::wake_cells(const std::uint32_t* cells, std::size_t n,
         stamp_hold_block_27(holdGrid_.data(), stamped, ci, wakeHoldTtl);
         std::uint64_t& w = wakeBits_[ci >> 6];
         const std::uint64_t bit = 1ull << (ci & 63u);
-        // Запись раскрывает округу ЗАНОВО (писатель мог схлопнуть страницу
-        // соседа/свою): бит «фронтир уже открыт» снимается, drain_wakes
-        // пересканирует R=6 этой клетки.
         frontierDone_[ci >> 6] &= ~bit;
         if (w & bit) continue;
         w |= bit;
@@ -543,17 +459,9 @@ void GpuMediumPass::drain_wakes(World& world, VoxelMirror& mirror) {
             touch(static_cast<std::uint32_t>(
                 macro_index(cx, cy, wrap_macro(cz + 1))));
         }
-        // Закон писателя, продолжение (2026-08-27): запись РАСКРЫВАЕТ округу —
-        // фронтир только ПОРЦИИ кадра, не всей пачке (прежний вызов на всю
-        // пачку будильника = разовый ~18-миллионный проход, хитч).
         open_frontier(world, mirror, wakeQueue_.data(), take);
         if (take == wakeQueue_.size()) {
             wakeQueue_.clear();
-            // ПРИБОР: очередь допита — печатаем, во что обошёлся транзиент входа
-            // целиком. Молчим, если фронтир ничего не пробовал (ровный кадр).
-            // Условие — ПРОБЫ, не страницы: с фронтиром рождения этажа
-            // ([world/floor_awaken.h]) честный ответ входа — «0 страниц», и
-            // молчание вместо него прятало бы саму приёмку шага.
             if (frontierProbes_ != 0)
                 std::fprintf(stderr,
                              "[medium] фронтир за этаж: %.1f ms, %llu страниц "
@@ -582,9 +490,6 @@ void GpuMediumPass::drain_wakes(World& world, VoxelMirror& mirror) {
         }
     }
 
-    // ХОД B (matwej.md §9.3–§9.4): инкрементальное схлопывание однородных
-    // страниц курсором по подтикам (substepsPending_), строго вне держ-решётки
-    // 16³ и ДО voxelMirror.flush(), чтобы GPU получил kNoPage тем же кадром.
     if (substepsPending_ > 0u) {
         const std::size_t toScan = static_cast<std::size_t>(
             std::min<std::uint64_t>(
@@ -609,12 +514,6 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
     if (!ready() || !pageBack_.mapped || !maskBack_.mapped ||
         !listBack_.mapped)
         return;
-    // КАНАЛ ЗАПРОСА СТРАНИЦЫ (ход E §10) — ПЕРВЫМ ДЕЛОМ и ДО всех выходов
-    // ниже: он не зависит ни от кольца регионов, ни от гейта подписи (он
-    // возит адреса, а не состояние — применять нечего, значит и стеречь
-    // свежесть нечего). Раньше шва он стоит ещё и по делу: страницы,
-    // раскрытые здесь, попадают в ту же очередь зеркала ПЕРЕД ленивыми
-    // материализациями шва, то есть уезжают первыми в окне стейджинга.
     drain_page_requests(world, mirror);
     if (rbGen_ < kRbRegions) return;
     RbRecord& rec = rbRing_[rbGen_ % kRbRegions];
@@ -625,21 +524,11 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
     const auto* list = static_cast<const std::uint32_t*>(listBack_.mapped) +
                        static_cast<std::size_t>(region) * kListStride;
     const std::uint32_t count = std::min(list[0], kRbSlotCap);
-    // ГЕЙТ ПОДПИСИ (корень «зарастаний», 2026-08-26): применяем регион,
-    // только если GPU РЕАЛЬНО записал в него ожидаемый пак. Счёт кадров
-    // (kRbRegions) в рантайме не держится: канарейка показала чужие паки
-    // с лагом 3-45 кадров в 167 из 168 применений — шов возил старьё
-    // (все «мешанины» и «дыра заросла» — этот корень). Непринятый регион
-    // остаётся valid и добирается, когда GPU догонит.
     if (list[kHdrPackGen] != rec.packGen) {
         rec.valid = true; // вернуть — попробуем на следующем кадре
         ++staleSkips_;
         return;
     }
-    // Метрики — ПОСЛЕ гейта подписи (аудит 2026-08-27: стейл-регион успевал
-    // переписать их чужими числами) и ЧЕСТНЫЕ: live = полный список list[4],
-    // не оконный count — при переливе rb-окна оконный счёт показывал
-    // 8192/12 попеременно.
     wokenTotal_ = list[2];
     sleptTotal_ = list[3];
     listTotal_ = list[4];
@@ -648,9 +537,6 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
     lastCount_ = list[4];
     lastQuanta_ = list[1];
     wakeCapHit_ = list[5] != 0;
-    // СНИМОК ШВА: долг этого пака и стоявшие под долгом подтики. Счёт
-    // стоявших — накопительный на GPU (с нуля на клире этажа), сюда приходит
-    // разность: её вызывающий доигрывает (take_frozen_substeps).
     const std::uint32_t owe = list[kHdrSeamOwe];
     const std::uint32_t frozenNow = list[kHdrFrozen];
     frozenOwed_ += frozenNow - frozenSeen_;
@@ -681,26 +567,18 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
     applyLiveCis_.reserve(count);
     auto& liveCis = applyLiveCis_;
     const bool probeDiag = std::getenv("GIGA_POUR") != nullptr;
-    // ХОД A: СКОЛЬКО КИЛОБАЙТОВ ПРИЕХАЛО (слот 10 заголовка) против
-    // отсканированного окна. Директория нагрузки лежит за окном
-    // сканирования — ci на каждый слот страницы/маски.
     const std::uint32_t carried = std::min(list[10], kRbSlotCap);
     const std::uint32_t* dir = list + kListHeader + kRbSlotCap;
     const std::uint32_t* dig = list + kListHeader + 2 * kRbSlotCap;
     // Агрегаты клетки кладутся через поля, разрешённые ОДИН раз на применение
     // (прежде — три поиска по имени на страницу, 5% цены шва).
     const MediumFields mf = medium_fields(world);
-    // Состав med_apply (§63, добро владельца 2026-08-30): фазовый замер —
-    // прежде чем трогать run_move, шов обязан назвать, кто ест его 11 мс.
     applyWindow_ = count;
     applyCarried_ = carried;
     ++applySeq_;
     applyCmpOnly_ = applyCopied_ = applyLazy_ = applySkipFresh_ = 0;
     applyBitsLaid_ = applyBitsGone_ = 0;
     const auto applyLoopT0 = std::chrono::steady_clock::now();
-    // ПРОХОД 1 — ПО СПИСКУ (4 Б на клетку, читается целиком). Он даёт
-    // liveCis фронтиру и приборам и материализует безстраничных. Тяжёлого
-    // здесь нет и никогда не было: килобайты разбирает проход 2.
     for (std::uint32_t i = 0; i < count; ++i) {
         const std::uint32_t word = list[kListHeader + i];
         const std::uint32_t ci = word & 0x7FFFFFFFu;
@@ -711,34 +589,17 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
             if (word & 0x80000000u) seamLazy_.insert(ci);
         }
         if ((word & 0x80000000u) == 0u) continue;
-        // ГЕЙТ СВЕЖЕСТИ ОТ ДОСТАВКИ (2026-08-26 v2: стейл-регион с меткой
-        // «бесстраничная» материализовал по маскам МИМО гейта —
-        // маскированные биты заливались базой; баг «дыра заросла»):
-        // CPU-запись честна на GPU только после её ФЛЕША, и окно стейджинга
-        // возит остаток кадрами.
         if (mirror.write_pending(ci) ||
             rec.flushCount <= mirror.upload_gen(ci)) {
             ++applySkipFresh_;
             continue;
         }
-        // GPU видел клетку безстраничной: материализуем лениво — flush
-        // довезёт страницу, материя подождёт у границы кадр-два. ПОСЛЕ
-        // ХОДА A эта ветка стала почти мёртвой и это ВЫВОД, а не наблюдение:
-        // пометку kActDirty ставят store_atom и зрелость тишины в settle
-        // (S16.10), и оба пишут лишь в писуемые (paged) клетки, значит
-        // безстраничная клетка в нагрузку не попадает никогда. Живой остаток — клетка, помеченная меченой и
-        // потерявшая страницу от CPU-писателя до своего пака. Голодный фронт
-        // лечит не эта ветка, а канал запроса страницы (ход E).
         if (!f->paged(ci)) {
             materialize_sub_page(world, ci);
             lazyDirty_.push_back(ci);
             ++applyLazy_;
         }
     }
-    // ПРОХОД 2 — ПО НАГРУЗКЕ (1088 Б на клетку). Ровно изменённые с прошлого
-    // пака: два memcmp и memcpy с пересчётом агрегатов платятся только за
-    // них. Это и есть ход A §9.4 — прибор med-apply-mix мерил здесь 11-31%
-    // полезного, остальное окно разбиралось зря.
     auto apply_payload = [&](std::uint32_t ci, const std::uint8_t* np,
                              const std::uint8_t* nm, std::uint32_t digest,
                              std::uint32_t flushCount) {
@@ -763,19 +624,6 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
                          mirror.write_pending(ci) ? 1 : 0, packSolid,
                          cpuSolid);
         }
-        // Тот же гейт свежести: пак между CPU-записью и её доставкой несёт
-        // до-записное состояние и воскресил бы выбитые карвом атомы. Часть
-        // снимка судится по флешу СВОЕГО пака (flushCount), не последнего.
-        //
-        // ХОД A ДОБАВЛЯЕТ ЗДЕСЬ НЕОЧЕВИДНЫЙ ИНВАРИАНТ, и он держится: GPU
-        // погасил бит, когда положил килобайт в регион, а мы этот килобайт
-        // сейчас ВЫБРАСЫВАЕМ — то есть повторной доставки не будет. Потери
-        // правды нет, потому что гейт срабатывает РОВНО когда свежее
-        // CPU-запись: канон уже держит истину, а зеркало получило её флешем,
-        // так что GPU и канон совпадают БЕЗ этой доставки. Если же автомат
-        // тронет клетку после записи — он поставит бит заново, и килобайт
-        // приедет снова. То же про ветку `!pg` ниже: страницу схлопнул
-        // CPU-писатель, зеркало об этом узнало тем же флешем.
         if (mirror.write_pending(ci) || flushCount <= mirror.upload_gen(ci)) {
             ++applySkipFresh_;
             return;
@@ -783,14 +631,6 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
         CellType* pg = f->page(ci);
         if (!pg) return; // CPU-писатель схлопнул — его решение свежее
         SubMask& m = world.grid().masks_mut()[ci];
-        // Два memcmp ОСТАЮТСЯ и после хода A, и это не перестраховка:
-        // «изменилась с прошлого ПАКА» (бит GPU) и «отличается от того, что
-        // лежит в каноне» (memcmp) — разные утверждения. Расходятся они
-        // законно: применение региона отстаёт на кольцо, CPU-писатель мог
-        // положить ровно то же, а маска могла не измениться при изменившейся
-        // странице. Сравнение дешевле копии с пересчётом агрегатов (замер
-        // 2026-08-25: apply 5-7 мс/кадр при полном окне, почти весь —
-        // memcpy+recount неизменённых страниц).
         const bool pageSame = std::memcmp(pg, np, kPageBytesBack) == 0;
         const bool maskSame = std::memcmp(m.words, nm, kMaskBytesBack) == 0;
         if (pageSame && maskSame) {
@@ -800,10 +640,6 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
         if (!pageSame) {
             ++applyCopied_;
             std::memcpy(pg, np, kPageBytesBack);
-            // СЧЁТ НА GPU (решение владельца 2026-12-02): целые агрегаты
-            // посчитал пак. Страница с вредным атомом — разбор CPU целиком
-            // (урон — его закон, ровно medium_digest_page); без вредного вклад
-            // урона ровно ноль, и 512 атомов CPU не перебирает.
             if ((digest & kDigHarm) != 0u) {
                 medium_store(mf, ci, medium_digest_page(pg));
             } else {
@@ -813,17 +649,12 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
                 d.mobile = (digest & kDigMobile) != 0u;
                 medium_store(mf, ci, d);
             }
-            // Долг поля излучателей — только там, где ему есть что менять:
-            // новая страница светит (пометка пака) или поле считает клетку
-            // светящейся сейчас (litNow). Остальным поле должно ровно ничего.
             if (changedPages &&
                 (litNow == nullptr || (digest & kDigEmits) != 0u ||
                  litNow[ci] != 0))
                 changedPages->push_back(ci);
         }
         if (!maskSame) {
-            // Знак записи (S16.10): бит встал — рыхлое улеглось, бит погас —
-            // рыхлое ушло с места. Третьего события у маски от автомата нет.
             SubMask incoming;
             std::memcpy(incoming.words, nm, kMaskBytesBack);
             for (std::size_t k = 0; k < kSubMaskWords; ++k) {
@@ -836,13 +667,6 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
             if (changedMasks) changedMasks->push_back(ci);
         }
     };
-    // СНИМОК ШВА. Пак с ДОЛГОМ увёз лишь часть снимка (меченых больше, чем
-    // слотов): автомат на GPU стоит, пока остаток не уедет, а части копятся
-    // здесь и в канон НЕ ложатся — полснимка и есть та потеря/удвоение,
-    // которую шов лечит (атом ушёл из A в B, а приехала одна A). Пак без
-    // долга закрывает снимок: сначала копленные части по порядку паков,
-    // потом его собственная нагрузка — одним применением, до читателей
-    // кадра.
     if (owe != 0u) {
         snapCis_.insert(snapCis_.end(), dir, dir + carried);
         snapDigest_.insert(snapDigest_.end(), dig, dig + carried);
@@ -864,9 +688,6 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
                          kRbSlotCap, owe);
         }
     } else {
-        // Истаявшие — ЧАСТЬ МАССЫ, поэтому их счёт берётся с того же пака,
-        // что закрывает снимок: канон + истаявшие == налитому на каждом
-        // применении (часть снимка с долгом несла бы счёт ВПЕРЕДИ канона).
         fadeTotal_ = list[7];
         for (std::size_t k = 0; k < snapCis_.size(); ++k)
             apply_payload(snapCis_[k], snapPages_.data() + k * kPageBytesBack,
@@ -885,14 +706,6 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
                           msrc + static_cast<std::size_t>(j) * kMaskBytesBack,
                           dig[j], rec.flushCount);
     }
-    // ФРОНТИР СТРОИТСЯ ВПЕРЁД МАТЕРИИ (закон владельца 2026-08-27: «в игре
-    // ничего не должно зависеть от кадра»). Ленивый путь выше ждёт страницу
-    // КАДРАМИ («материя подождёт у границы кадр-два») — скорость фронта
-    // через границы клеток зависела от fps (test_cadence_equivalence: 125
-    // против 121 кванта на тех же 200 подтиках). Лечение: страницы соседей
-    // живых клеток строятся ВПЕРЕДИ материи (радиус и вывод — у
-    // kFrontierRadius), стартовую округу раскрывает сам писатель
-    // (wake_cells), ленивый путь остаётся фолбэком на экстремальный догон.
     applyLoopMs_ = std::chrono::duration<float, std::milli>(
                        std::chrono::steady_clock::now() - applyLoopT0)
                        .count();
@@ -902,9 +715,6 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
     applyFrontierMs_ = std::chrono::duration<float, std::milli>(
                            std::chrono::steady_clock::now() - applyFrontT0)
                            .count();
-    // ДЕРЖ-РЕШЁТКА 16³ (ход B, matwej.md §9.3): стареем счётчик на 1 после
-    // применённого пака и перестемпливаем блоки живых клеток (+ 26 соседей).
-    // TTL = chunks + 1 удерживает все блоки при вращении окна (live > 8192).
     for (std::uint8_t& h : holdGrid_)
         if (h > 0u) --h;
     if (!liveCis.empty()) {
@@ -916,25 +726,6 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
         for (std::uint32_t ci : liveCis)
             stamp_hold_block_27(holdGrid_.data(), stamped, ci, ttl);
     }
-    // ГИСТОГРАММА СОСТАВА live-набора (§63 problems.md, инструмент вопроса 1:
-    // «кто эти 8k клеток и почему 108 мокрых не осели в 108 спящих»).
-    // Оконная выборка (rb-окно вращается по всему списку — за несколько
-    // секунд покрывает всё). Классы — по агрегату сред: СУХАЯ живая клетка
-    // ДЕТЕКТОР ЗАСТРЕВАНИЯ (problems.md §72.5) — всегда включён, печатает
-    // только при аварии. Раз в 32 применения шва (амортизация: сам скан
-    // линеен по живым, а живых бывает десять тысяч).
-    //
-    // ЧТО СЧИТАЕТСЯ АВАРИЕЙ: колонна вдоль гравитации остаётся ЖИВОЙ, но её
-    // передний край не сдвинулся ни на клетку kStuckScans замеров подряд.
-    // Живая и неподвижная — это ровно жалоба владельца, и ровно то, чего не
-    // видит ни один существующий счётчик: live_count() считает клетки, а не
-    // их движение, поэтому зависшая куча выглядит в нём как здоровая работа.
-    //
-    // Порог 8 замеров = 256 применений шва. Вывод: honest fall у нас идёт не
-    // медленнее 1 субвокселя за подтик (Марголус), то есть клетку за 8
-    // подтиков; 256 применений — это сотни подтиков, за которые честно
-    // падающая материя обязана пройти десятки клеток. Всё, что не сдвинулось
-    // за такой срок, стоит, а не «медленно едет».
     if (!liveCis.empty() && (++stuckScans_ % 32u) == 0u) {
         const int depthAxis = lastDown_.x != 0   ? 0
                               : lastDown_.y != 0 ? 1
@@ -991,12 +782,6 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
         static std::uint32_t applies = 0;
         if (++applies % 128u == 0u) {
             std::uint32_t dry = 0, liq = 0, gas = 0, mixed = 0;
-            // ОСЬ ФРЕЙМА, НЕ Z. Закон изотропии (CANON: «x/y/z равноправны,
-            // геометрия — фрейм»): «глубина» — это координата вдоль
-            // regime_down, а «колонна» — пара оставшихся осей. Печать,
-            // прибитая к z и паре xy, верна ровно при NegZ и врёт при семи
-            // остальных режимах — а гравитацию этажа задаёт модуль.
-            // Найдено владельцем 2026-09-23 по этому самому выводу.
             const int depthAxis = lastDown_.x != 0   ? 0
                                   : lastDown_.y != 0 ? 1
                                                      : 2;
@@ -1057,10 +842,6 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
     if (!lazyDirty_.empty()) {
         mirror.mark_dirty(lazyDirty_.data(), lazyDirty_.size());
         lazyTotal_ += static_cast<std::uint32_t>(lazyDirty_.size());
-        // Закон писателя: материализация — это запись, она меняет свободу
-        // материи соседей. Будим клетку И грани — иначе сосед-владелец
-        // межклеточных блоков мог уснуть об неписуемую страницу, и обрыв
-        // замерзает (тест frontier freeze).
         wake_cells(lazyDirty_.data(), lazyDirty_.size(), world, mirror);
     }
 }
@@ -1095,10 +876,6 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
         vkCmdFillBuffer(cmd, cellAct_.buffer, 0, VK_WHOLE_SIZE, 0u);
         vkCmdFillBuffer(cmd, counters_.buffer, 0, VK_WHOLE_SIZE, 0u);
         vkCmdFillBuffer(cmd, shadowBits_.buffer, 0, VK_WHOLE_SIZE, 0u);
-        // Номер подтика ведёт GPU (снимок шва): стартует с номера
-        // вызывающего, и без простоев GPU-нумерация совпадает с прежней
-        // CPU-нумерацией substepBase + s бит-в-бит. Пишет поверх полного
-        // филла выше — порядок двух трансферов держит барьер между ними.
         {
             VkMemoryBarrier ff{};
             ff.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
@@ -1124,17 +901,6 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
         for (auto& r : rbRing_) r.valid = false;
     }
 
-    // ДВА КАДРОВЫХ СЧЁТЧИКА — ОДНИМ ФИЛЛОМ: uCnt[13] запросы страниц (ход E)
-    // и uCnt[14] выданные слоты нагрузки (ход A) лежат рядом СПЕЦИАЛЬНО,
-    // чтобы обнуление было одной командой на 8 байт. Оба живут РОВНО КАДР:
-    // запросы накапливаются по всем подтикам и вычитываются CPU один раз
-    // (apply_readback), слоты раздаёт пак в конце кадра. В run_prepare
-    // обнулять нельзя — он идёт КАЖДЫЙ подтик и стирал бы запросы раньше,
-    // чем их прочли, а на спокойном кадре не идёт вовсе, и счётчик слотов
-    // рос бы через кадры. Indirect-команда uCnt[0..2] не тронута. Свой
-    // барьер не нужен: входной inBar ниже несёт TRANSFER_WRITE в
-    // srcAccessMask. При fullClear слоты уже обнулены полным клиром, и
-    // второй fill был бы перекрывающейся записью без синхронизации.
     static_assert(kCntPackSlots == kCntPageReq + 1,
                   "кадровые счётчики обязаны быть соседями: их обнуляет один "
                   "vkCmdFillBuffer на 8 байт");
@@ -1200,9 +966,6 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
                            sizeof(push), &push);
         vkCmdDispatch(cmd, gx, gy, 1);
     };
-    // Номер подтика ходу и осадке НЕ передаётся: его выдаёт prepare из
-    // счётчика GPU (kCntSubNo), и подтик, простоявший под долгом шва, номера
-    // не тратит.
     auto dispatch_indirect = [&](std::uint32_t mode) {
         push.params[0] = 0;
         push.params[1] = mode;
@@ -1259,11 +1022,6 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
         barrier();
     }
 
-    // Подтики (Автомат-2 инкр. 2): prepare (сброс счёта) -> словный гейт
-    // (список-однодневка исполнимых из битсета) -> finalize (2D indirect)
-    // -> move -> settle. Release умер вместе с ping-pong протоколом. На
-    // спокойном кадре (n == 0) не диспатчится ничего: pack показывает
-    // список и кванты последнего исполненного подтика.
     for (std::uint32_t s = 0; s < n; ++s) {
         dispatch_mode(kModePrepare, 0, 1, 1);
         barrier();
@@ -1293,11 +1051,6 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
     rbRing_[region].valid = true;
     rbRing_[region].flushCount = mirrorFlushGen;
     rbRing_[region].packGen = static_cast<std::uint32_t>(rbGen_);
-    // Поколение кольца — паку: вращает окно по списку (хвост не голодает).
-    // Все пассы пака берут push-константы КАК ЕСТЬ: params[0] = поколение
-    // кольца (из него и подпись региона, и start окна — заголовок обязан
-    // назвать то же окно, которое пак только что обошёл), params[3] = регион.
-    // Через dispatch_mode звать нельзя: он кладёт в params[0] номер подтика.
     push.params[0] = static_cast<std::uint32_t>(rbGen_);
     ++rbGen_;
     push.params[3] = region;
@@ -1326,17 +1079,10 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
     pack_pass(kModePackCopy, 0);
     vkCmdDispatchIndirect(cmd, counters_.buffer,
                           kCntCopyArgs * sizeof(std::uint32_t));
-    // 3) ЗАГОЛОВОК ПАКА — ПОСЛЕДНИМ (ход A): счёт увезённых килобайтов и
-    //    долг шва известны только когда скан закончен. Один поток, и он
-    //    диспатчится ВСЕГДА — пустой список обязан записать «счёт 0» (урок
-    //    ЗОМБИ-НОЛЯ: иначе CPU вечно видит последний ненулевой live).
     barrier();
     pack_pass(kModePackHeader, 0);
     vkCmdDispatch(cmd, 1, 1, 1);
 
-    // Выход: пул/классы/маски читают фрагменты и компьюты; регионы шва —
-    // хост (фенсовая дисциплина решает готовность). TRANSFER здесь — потому
-    // что регион пака сейчас же поедет копией на хостовый этаж.
     VkMemoryBarrier outBar{};
     outBar.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
     outBar.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
@@ -1349,28 +1095,6 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
                              VK_PIPELINE_STAGE_HOST_BIT,
                          0, 1, &outBar, 0, nullptr, 0, nullptr);
 
-    // ПЕРЕВОЗ РЕГИОНА НА ХОСТ. Копируется РОВНО регион этого кадра, а не весь
-    // буфер: пак писал только его, остальные два региона кольца в это время
-    // читает процессор — трогать их значило бы гонку с самим собой.
-    //
-    // Три копии вместо тысяч разрозненных записей шейдера через шину. Цена на
-    // дискретной карте — одна DMA-пачка (8.5 МиБ при полном окне, ~1 мс на
-    // PCIe 3.0); на едином поле Apple это копия памяти в память на полной
-    // пропускной способности, то есть десятки микросекунд. Замер владельца,
-    // который это лечит: simphys 53.8 мс при рисовании мира в 1.2 мс.
-    //
-    // ХОД A СОКРАТИЛ РАЗБОР, НО НЕ ЭТУ КОПИЮ, и это честный остаток, а не
-    // недоделка. Нагрузка лежит компактно в слотах [0, carried), и копировать
-    // надо было бы ровно их — но CARRIED ЗНАЕТ ТОЛЬКО GPU, а индирект-копии
-    // в Vulkan нет: размер vkCmdCopyBuffer пишется при записи команды, когда
-    // пак ещё не считал. Два законных выхода, оба — отдельное решение, не
-    // попутная правка: (1) CPU пушит БЮДЖЕТ слотов (params.z свободен), пак
-    // пишет только slot < бюджета, а остаток держит ЛИПКИЙ БИТ и доезжает
-    // следующим кадром — потерь нет по построению, появляется регулятор и
-    // его режим насыщения; (2) опустить kRbSlotCap до выведенного §10
-    // (p99 live 37 337 × доля изменений 0.31 = 11 574), после чего и окно, и
-    // копия станут вровень со спросом. Пока копия полная — на едином поле
-    // это десятки микросекунд, и доминанта §3.1 была не здесь, а в разборе.
     const VkDeviceSize pageRegion =
         static_cast<VkDeviceSize>(kRbSlotCap) * kPageBytesBack;
     const VkDeviceSize maskRegion =
@@ -1384,13 +1108,6 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
     vkCmdCopyBuffer(cmd, pageDev_.buffer, pageBack_.buffer, 1, &pageCopy);
     vkCmdCopyBuffer(cmd, maskDev_.buffer, maskBack_.buffer, 1, &maskCopy);
     vkCmdCopyBuffer(cmd, listDev_.buffer, listBack_.buffer, 1, &listCopy);
-    // КАНАЛ ЗАПРОСА СТРАНИЦЫ (ход E): СЧЁТ И СПИСОК ОДНИМ КАДРОМ. Счёт едет
-    // из counters_ в голову хостового буфера, слоты — из своей VRAM-копии
-    // сразу за ним: длина от одного кадра при адресах от другого дала бы
-    // чтение мусорных слотов. Регион возится целиком (16 КиБ = 0.2% от 8.5
-    // МиБ шва): длину CPU узнаёт только из этой же копии, выбирать объём
-    // переноса ему нечем, а экономить 16 КиБ ценой второго сабмита — обмен
-    // не в ту сторону.
     const VkBufferCopy reqCntCopy{kCntPageReq * sizeof(std::uint32_t), 0,
                                   sizeof(std::uint32_t)};
     const VkBufferCopy reqListCopy{
@@ -1401,9 +1118,6 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
     vkCmdCopyBuffer(cmd, pageReqDev_.buffer, pageReqBack_.buffer, 1,
                     &reqListCopy);
 
-    // Доставка копии хосту. Без этого барьера чтение из .mapped — гонка,
-    // которую фенс НЕ закрывает: фенс говорит «команды исполнены», а видимость
-    // записи TRANSFER для хоста обязана быть объявлена отдельно.
     VkMemoryBarrier hostBar{};
     hostBar.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
     hostBar.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;

@@ -47,10 +47,6 @@ bool VulkanSwapchain::create(const VulkanDevice& d, int fbWidth, int fbHeight) {
     }
     if (extent.width == 0 || extent.height == 0) return false;
 
-    // Вся по-пиксельная работа света множится на эту площадь, и «в каком
-    // разрешении мы вообще рисуем» не должно быть предметом гаданий — число
-    // печатается на каждом (пере)создании свапчейна (закон: print the number
-    // every run). Renderscale в дереве пока НЕТ: рисуем ровно в это.
     std::fprintf(stderr, "[render] swapchain %ux%u (%.1f Mpx)\n", extent.width,
                  extent.height, extent.width * extent.height * 1e-6);
 
@@ -66,10 +62,6 @@ bool VulkanSwapchain::create(const VulkanDevice& d, int fbWidth, int fbHeight) {
     ci.imageColorSpace = sf.colorSpace;
     ci.imageExtent = extent;
     ci.imageArrayLayers = 1;
-    // TRANSFER_SRC as well as COLOR_ATTACHMENT, so a presented frame can be read
-    // back to a PNG ([screenshot.h]). Universally supported for a swapchain and free
-    // when unused; without it vkCmdCopyImageToBuffer on a swapchain image is invalid
-    // usage, which validation would catch and Release would not.
     ci.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
                     VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 

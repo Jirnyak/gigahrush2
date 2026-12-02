@@ -1,14 +1,14 @@
 #include "world/floor_awaken.h"
 
-#include <bit> // countr_zero — НЕ __builtin_ctzll: тот ломал сборку под MSVC
+#include <bit>
 #include <chrono>
 #include <vector>
 
-#include "core/jobs.h"        // parallel_for — рождение этажа, время бейка
-#include "world/destruct.h"   // kSubMaterialName, settle_sub_page
-#include "world/gravity.h"    // regime_down — ось низа для аудита маски
-#include "world/medium.h"     // medium_digest_* — тот же разбор, что у шва
-#include "world/stain.h"      // kStainFieldName, StainRGB — схлопывание нулевых пятен
+#include "core/jobs.h"
+#include "world/destruct.h"
+#include "world/gravity.h"
+#include "world/medium.h"
+#include "world/stain.h"
 #include "world/subfield.h"
 #include "world/types.h"
 
@@ -29,9 +29,6 @@ FloorAwakenStats floor_awaken(World& w) {
     const std::vector<CellType>& types = w.grid().types();
     const std::vector<SubMask>& masks = w.grid().masks();
 
-    // Однородные страницы копим битсетом, а не списком: слово принадлежит
-    // ровно одному воркеру (срез z кратен 64 клеткам), значит запись
-    // дизъюнктна и результат бит-идентичен расписанию потоков.
     static_assert(kMacroCells % 64 == 0, "срез z не делит слово");
     std::vector<std::uint64_t> uniformBits(kMacroCells / 64, 0ull);
     std::uint64_t* ub = uniformBits.data();
@@ -94,25 +91,7 @@ FloorAwakenStats floor_awaken(World& w) {
         }
         stains->compact();
     }
-    // КОМПАКТ ПУЛА — сразу за схлопыванием, тем же серийным участком:
-    // потребители гонят пул по page_count() (верхняя вода), а не по занятым,
-    // и без компакта только что освобождённые сотни тысяч слотов (floor 6 —
-    // 649k) ехали бы в каждую заливку зеркала и сидели в ОЗУ до смерти
-    // слота. Дыры от живого settle душит та же точка: рождение —
-    // единственный массовый освободитель, и после него пул плотный
-    // (page_count == pages_in_use — гейт аудита страниц).
     mats.compact();
-    // ПУЛ НЕ РАСТЁТ РЫВКОМ. Страниц в мире не больше, чем клеток: у клетки одна
-    // страница, а освобождённые слоты переиспользуются раньше роста. Значит
-    // kMacroCells — точный потолок вместимости (он же потолок зеркала), и одна
-    // резервация здесь, в рождении этажа у воркера пребилда, снимает все
-    // будущие реаллокации. Без неё вектор растёт удвоением: фронтир шва
-    // доводит пул до границы вместимости и платит копией ВСЕГО пула на главном
-    // потоке (лог владельца 2026-11-13: кадр 227 мс, из них med_apply 217 мс,
-    // пул 1,36 млн страниц — 1,3 ГиБ копии, а в миг копии живут оба буфера).
-    // Резервация — адресное пространство: физически заняты только тронутые
-    // страницы. НЕ ПРОВЕРЕНО на Windows, где резерв кучи засчитывается в
-    // лимит фиксации (2 ГиБ на мир).
     mats.reserve_pages(kMacroCells);
 
     st.ms = std::chrono::duration<double, std::milli>(
@@ -235,9 +214,6 @@ std::size_t open_frontier_cube(World& w, std::uint32_t ci,
 FloorFrontierStats floor_open_frontier(World& w) {
     const auto t0 = std::chrono::steady_clock::now();
     FloorFrontierStats st;
-    // Источники — ровно те, кого разбудит будильник этажа ([app] блок смены
-    // слоя: клетки с подвижной материей, кроме полной статики), и в том же
-    // порядке. Серийно: материализация растит общий пул страниц.
     const std::uint8_t* mob = medium_mobile_data(w);
     if (!mob) return st;
     for (std::uint32_t ci = 0; ci < kMacroCells; ++ci) {
@@ -342,9 +318,6 @@ PageCollapseStats collapse_uniform_cursor_step(
         frontierDoneBits && frontierDoneBits->size() >= kMacroCells / 64u;
     std::uint64_t* fd = hasFrontier ? frontierDoneBits->data() : nullptr;
 
-    // Если в мире нет ни одной страницы в обоих полях — просто сдвигаем
-    // курсор без обхода 2048 записей (но сбрасывать frontierDone не нужно,
-    // т.к. страниц для отрыва и так нет).
     if (!mats && !stains) {
         st.scanned = cellsToScan;
         cursor = (cursor + cellsToScan) % kMacroCells;

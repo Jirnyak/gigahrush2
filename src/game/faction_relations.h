@@ -1,51 +1,17 @@
-// Faction relations — who tolerates whom, and who shoots on sight.
-//
-// [faction.h] ports the five societies and their colours. This ports the part that
-// makes them matter: a 6x6 signed matrix, mutable at runtime, that decides whether
-// two bodies in a corridor walk past each other or fight.
-//
-// **The sixth row is «Свои» — the PLAYER's faction, not samosbor.** Samosbor is a
-// territory owner with no diplomacy — it holds ground and colour (#e64e5c,
-// reserved, see faction.h) and has no matrix row at all. Monsters are likewise not
-// a row: they get a separate fixed vector, because a monster's disposition never
-// changes.
-//
-// С Ш3 (владелец 2026-12-01, CANON S19) «Свои» — настоящая строка перечня
-// `Faction`, и строка записи — номер её фракции, у игрока тоже: синглтона нет,
-// флага в суждении нет, а в «Своих» можно принять второго (спутника) без кода.
-// «Своим» запись делает старт новой игры; вселение фракцию не меняет —
-// вселился в культиста, стал культистом (владелец 2026-12-01).
-//
-// ---------------------------------------------------------------------------
-// **The matrix was dead until 2026-07-29, and the audit trail is in this tree.**
-// combat.cpp's own comment says it: "an audit found FactionRelations had zero
-// readers outside its own tests, so the 36 bytes were being maintained for
-// nobody." That audit wired ONE gate — `mob_hostile_to`, which reads the separate
-// fixed `kMobVsFaction` vector and never touches the matrix at all. So the fix
-// consumed the row that cannot change and left the five mutators, `rel_row` and
-// `kBaseFactionMatrix` with no caller anywhere in `src/`.
-//
-// What was missing was not a reader, it was the MECHANIC: NPC-vs-NPC hostility did
-// not exist. A monster hunted the crowd ([hunt.h]) and the crowd walked past its own
-// enemies. The bottom half of this file is that mechanic — `bodies_hostile`,
-// `nearest_faction_foe`, `faction_feud_step` — plus the one thing that makes a
-// mutable matrix worth having over a constant table: `relations_drain_deaths`,
-// which bends the rows in response to who killed whom, so a kill has a
-// consequence that outlives the corpse.
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
 
-#include "core/math.h"           // vec3
-#include "core/tick.h"           // kSimHz / kSimStepMs — never a bare 120 or 1/120
-#include "ecs/registry.h"        // Registry, Entity, entt::null
-#include "game/event_bus.h"      // EventBus, EventType::RelationChanged
+#include "core/math.h"
+#include "core/tick.h"
+#include "ecs/registry.h"
+#include "game/event_bus.h"
 #include "game/faction.h"
 #include "game/npc_pool.h"
 #include "sim/cell_bins.h"
-#include "world/gravity.h"       // GravityField — names the feud's walking plane
-#include "world/level_stack.h"   // LayerId
+#include "world/gravity.h"
+#include "world/level_stack.h"
 
 namespace giga {
 class MacroGrid;
@@ -55,17 +21,6 @@ namespace giga::game {
 
 struct ZoneNav;
 
-// Ширина строк (`kRelFactionCount`, строка «Своих» `kFactionOwn`),
-// порог вражды `kHostileRelation` и неизменный вектор монстров `kMobVsFaction` —
-// словарь [faction.h] (класс T): числа о фракциях, а не состояние матрицы
-// (срез 6 лестницы S33, 2026-12-01).
-
-// Signed relation, clamped to the int8 range on every mutation. Row-major
-// `a * kRelFactionCount + b`, and the matrix is kept symmetric by construction —
-// every mutator writes both cells, because a one-sided grudge has no meaning here
-// (there is no "A hates B but B is fine with it" mechanic).
-//
-// 36 bytes, POD, trivially copyable: it serializes with the world verbatim.
 struct FactionRelations {
     std::int8_t v[kRelFactionCount * kRelFactionCount];
 
@@ -85,18 +40,9 @@ struct FactionRelations {
     // Restore the authored starting matrix.
     void reset();
 
-    // `reset_player_row_col` СНЕСЁН 2026-12-01 (Ш3): читателей в src не было
-    // (только тесты на сам символ), а строка игрока стала строкой фракции
-    // «Свои» — её отношения есть память мира, как у любой другой.
 };
 static_assert(sizeof(FactionRelations) == 36);
 
-// The authored starting matrix. Readable as fiction, which is the point:
-//   * Citizens / Liquidators / Scientists are a civil bloc at +50.
-//   * Cultists are cold-neutral (0) to Citizens — they live *among* them, they are
-//     not an outside enemy — but at -50 with Liquidators, who police the building.
-//   * Wild are at -50 with everyone including the player. Every one of those cells
-//     sits exactly on the hostility boundary; see kHostileRelation.
 extern const FactionRelations kBaseFactionMatrix;
 
 
@@ -107,110 +53,24 @@ std::uint8_t rel_row(const NpcPool& pool, NpcId id);
 // Строка ТЕЛА (`body_row`) и «добыча ли тело для монстра» (`mob_hostile_to`) —
 // [prey.h], ступень тел: монстр судит тело, не зная ступени фракций.
 
-// ===========================================================================
-// NPC-vs-NPC hostility — the mechanic the matrix was written for
-// ===========================================================================
-
-// Do these two records fight when they meet?
-//
-// Resolved through `rel_row` on BOTH sides, and that is the deliberate opposite of
-// `mob_hostile_to`'s choice. A monster asks what body is in front of it, so it uses
-// `body_row`. A person asks who they are dealing with diplomatically, and the player
-// has their own standing with each society — so wearing a Cultist body does not make
-// the Liquidators forget what you did. That asymmetry is the entire reason both row
-// functions exist, and this is the first caller of `rel_row` outside a test.
-//
-// An invalid id is NOT hostile and is not folded to Citizens either. `rel_row`
-// returns row 0 for an invalid record, which would silently make every dangling id
-// a citizen; a dangling id must decide nothing at all.
 bool bodies_hostile(const FactionRelations& rel, const NpcPool& pool, NpcId a,
                     NpcId b);
 
-// --- rate control ----------------------------------------------------------
-//
-// The shape is [hunt.h]'s and for the same reason. That file's arithmetic is
-// decisive and applies here twice over: a Residential floor carries 420 residents,
-// and a Residential faction mix of {7,1,1,0,1} puts ~42 of them in Wild, which is
-// at -50 with every other row. If every hostile pair in the same room fought,
-// hundreds of concurrent brawls would start on load — and nothing heals a crowd
-// body ([needs.h] ticks only the camera holder's row), so every point of damage is
-// permanent. Restraint is therefore SCARCITY OF AGGRESSORS, exactly as it is for
-// predation, plus one hard rule the monsters do not get (see faction_feud_step).
-
-// How close two bodies must be before either takes an interest, metres.
-//
-// 8 m = four macro cells, "the same room or one doorway away". Sized against the
-// placement lattice rather than to taste: `seed_floor_from_spec` puts records on
-// interior offsets {3,6,9,12} cells inside a 16-cell room, so the nearest
-// room-mate is 3 cells = 6 m away. A radius under 6 m would mean a Wild resident
-// standing beside a Citizen never notices them and the feature is invisible on the
-// floor it is most likely to be seen on.
 inline constexpr float kFeudRadius = 8.0f;
 static_assert(kFeudRadius <= 2.0f * 4.0f,
               "8m CellBins cover kFeudRadius cleanly in 3x3x3 neighbourhood");
 
-// Visits per stagger cycle, i.e. an agent is looked at once every N ticks.
-//
-// 8, the same as [wander.h]'s kWanderPeriod, and duplicated rather than shared for
-// the reason `mix()` is duplicated in four files here: one constant, wanted
-// inlined, and depending on wander.h would drag world/nav.h and macro_grid.h into
-// every translation unit that only wanted the faction matrix.
 inline constexpr std::uint32_t kFeudPeriod = 8;
 
-// Sim ticks a body holds its licence to look for a fight. 20 s at the shipping
-// tick, derived from kSimHz so it cannot drift when the rate changes.
-//
-// Deliberately the same order as [hunt.h]'s kHuntEpochTicks (19.2 s): a brawl that
-// breaks off after twenty seconds reads as a fight rather than a duel to the death,
-// and — unlike predation — a short window costs nothing here, because a feud can
-// never take a crowd body's last hit point. The "abandoned half-kill" failure
-// hunt.h warns about cannot happen.
 inline constexpr std::uint64_t kFeudEpochTicks =
     static_cast<std::uint64_t>(kSimHz) * 20u;
 
-// One body in this many is looking for a fight at any moment.
-//
-// THE rate knob, and it is NOT a measured figure the way hunt.h's kHuntShare is —
-// hunt.h's value came from a ten-minute survivor count and this one has had no such
-// run. It is derived instead: 64 puts ~6.5 of a 420-body Residential floor in a
-// brawl at once, about a third of the 18 concurrent hunts hunt.h settled on, which
-// keeps the feud visible without making it the loudest thing on the floor. The
-// number that makes the choice SAFE is not this one — it is the non-lethal floor in
-// faction_feud_step. Change that and this needs a measured survivor count first.
 inline constexpr std::uint32_t kFeudShare = 64;
 
-// The share of its own max HP below which a feud will not push a crowd body, in
-// percent. Half, and the number is chosen against [hunt.h] rather than against feel.
-//
-// A hard floor of 1 HP was the first version and it is WRONG for a reason that only
-// shows up in the interaction: nothing heals a resident, so every body a brawl
-// touched would sit at 1 HP forever, and hunt.h's median monster (13 damage on a
-// 1.55 s cooldown) kills a 1 HP body on its first swing instead of its eighth. The
-// feud would not have killed anybody itself while quietly multiplying the measured
-// predation rate the hunt licence exists to bound. At 50% a beaten resident still
-// absorbs four monster swings instead of eight — a 2x acceleration on the ~6.5
-// bodies in a brawl at any moment, not on the floor.
-//
-// This interaction has NOT been re-measured with a survivor count. If this value or
-// kFeudShare moves, re-run test_hunt_all's ten-minute floor first.
 inline constexpr int kFeudMinHpPct = 50;
 
-// What one death does to the two rows involved, per kill.
-//
-// -10 and the arithmetic is the point: Player-vs-Citizens starts at +50, so the
-// TENTH citizen you murder lands the pair on exactly -50 — which IS hostile,
-// because the boundary is inclusive (kHostileRelation). Ten is a number a player
-// can feel accumulating, and the exact landing on the boundary is deliberate: it
-// exercises the one comparison this file says is the most breakable line in it.
 inline constexpr int kKillRelationDelta = -10;
 
-// Is this body looking for a fight right now?
-//
-// Pure, O(1), stateless — the same identity-hash licence as `mob_hunts_npcs`, with
-// its own salts so the two cohorts are independent. The epoch is offset by the
-// body's own identity so licences turn over continuously instead of the whole floor
-// swapping on one tick, and so every body gets a FULL window rather than whatever
-// remained of a globally aligned one.
 bool npc_seeks_fight(std::uint32_t bodyId, std::uint64_t tick);
 
 // The nearest body this one would fight, or a null entity.
@@ -220,63 +80,12 @@ struct FactionFoe {
     vec3 pos{0, 0, 0};
 };
 
-// Nearest embodied, hostile, not-already-dying record within `radius` of `from` on
-// `layer`, excluding `self`.
-//
-// The camera holder is deliberately NOT excluded (unlike `nearest_prey`, which
-// leaves it to the caller's longer-ranged rule). A society hostile to your row
-// should fight YOU, and after ten murders `relations_drain_deaths` makes that
-// happen — that is the whole payoff of a mutable matrix.
-//
-// Read-only: takes a const Registry and touches no component that could be
-// created, so it is safe to call from inside another view's iteration. Same
-// structural argument `nearest_prey` makes, and `faction_feud_step` relies on it.
 FactionFoe nearest_faction_foe(const Registry& reg, const NpcPool& pool,
                                const FactionRelations& rel, LayerId layer,
                                Entity self, NpcId selfId, const vec3& from,
                                float radius,
                                const CellBins* bins8m = nullptr);
 
-// One staggered NPC-vs-NPC pass: bodies holding a fight licence steer at their
-// nearest enemy and swing at it when it is in reach.
-//
-// **Steering and swinging in one function, and it writes Velocity.** That is a
-// layering compromise with a stated reason: the alternative is threading a
-// `const FactionRelations&` through `wander_step`, which changes its signature at
-// six call sites including the shared test seam. This runs AFTER `wander_step` and
-// overrides its velocity for the handful of licensed bodies, which is exactly the
-// override wander.cpp already performs internally when a mob aggroes. If the steer
-// ever moves into wander.cpp, delete the velocity write here and keep the rest.
-//
-// **A feud can never kill a crowd body**, and this is the rule that makes the
-// feature safe to switch on. Damage against a body that is not the camera holder is
-// floored at hp-1 — the same clamp `apply_consumable` uses for questionable food,
-// for the same reason: nothing in the game heals a resident, so a lethal feud is a
-// one-way population drain with no counterplay. The camera holder IS killable,
-// because the player has healing, resupply and possession-on-death.
-//
-// Placed after wander_step and before physics_step. Reach is therefore tested
-// against pre-integration positions, which is a 1 cm error at a 1.35 m/s walk over
-// one 8 ms step — three orders of magnitude inside the 1.9 m unarmed reach, so it
-// does not earn a second function the way mob_attack_step's post-physics placement
-// does.
-//
-// Two-phase, and it is a crash fix rather than a style choice: `apply_damage` can
-// `emplace<Dead>`, EnTT creates that storage on the first one, and creating a
-// storage can reallocate the pool container the live view is holding. Phase 1
-// records intent, phase 2 applies it. Same discipline as mob_attack_step,
-// finalize_deaths and pickup_take.
-//
-// Returns the number of feud hits that landed.
-// Optional `gravity` names the walking plane, same convention as knockback in
-// [combat.h]: null keeps the NegZ frame bit-for-bit (tests), the app passes the
-// live field so a feud on a side-regime floor walks its floor, not the world's XY.
-//
-// СКОРОСТИ ВРАЖДА НЕ ПИШЕТ (CANON S30 п.5, 2026-11-30): она ЗАЯВЛЯЕТ — стоять
-// у выстрела и в замахе, к врагу — дверью пеленга `steer_pursue@game/guide.h`
-// (враг в другой зоне — нав в его зону, упёрлась — цель брошена). Поэтому в
-// кадре она стоит ДО единственного писателя `guide_step`. `zones` и `grid` —
-// нав и геометрия для этой двери; `nullptr` (стенды) — пеленг без сторожа края.
 std::uint32_t faction_feud_step(Registry& reg, NpcPool& pool,
                                 const FactionRelations& rel, LayerId layer,
                                 std::uint64_t tick,
@@ -294,12 +103,5 @@ struct RelationTick {
     std::int8_t lastValue = 0;  // ...and its new relation value
     std::uint8_t pad_ = 0;
 };
-
-// relations_drain_deaths МЁРТВ (S19, 2026-08-29): он был ВСЕВИДЯЩ — убийство
-// гнуло матрицу без единого свидетеля. Его логика стала строкой цены глагола
-// «убить» (kVerbKill, rel_delta = прежний kKillRelationDelta), прогнанной
-// через воспринявших: [game/witness.h] witness_step — потребитель деяний,
-// он же теперь единственный продюсер RelationChanged. Незамеченное убийство
-// оставляет труп, но не дипломатию (расхождение S19.3 закрыто).
 
 } // namespace giga::game

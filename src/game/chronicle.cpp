@@ -2,16 +2,11 @@
 
 #include <cstdio>
 
-#include "core/tick.h"    // kSimHz — мост в секунды ТОЛЬКО для показа
-#include "game/faction.h" // faction_name — подлежащее, когда столбца имён нет
+#include "core/tick.h"
+#include "game/faction.h"
 
 namespace giga::game {
 
-// ПЯТЬ РОДОВ, И ОНИ НЕ ВЫДУМАНЫ. Утверждение проверяет САМИ ДАННЫЕ: роды
-// памяти обязаны совпасть с теми строками verbs.csv, у которых ненулевая цена.
-// Разошлись — значит, кто-то дописал цену глаголу и не заметил, что мир начал
-// это помнить (или снял цену и мир забыл). Число названо, потому что подсчёт
-// по той же таблице был бы тавтологией.
 constexpr int remembered_kind_count() {
     int n = 0;
     for (VerbId v = 0; v < kVerbCount; ++v)
@@ -24,9 +19,6 @@ static_assert(remembered_kind_count() == 5,
               "поехал словарь: сверь rel_delta/rep_delta и скажи вслух, что "
               "именно мир начал (или перестал) помнить");
 
-// Окна сегодняшних родов — ИСПОЛНЕНИЕМ, а не пересказом шапки: лестница S15
-// меняется одной строкой `kTactShift`, и если она двинется, эти пины покажут,
-// что память мира поехала вместе с календарём.
 static_assert(fact_window_ticks(kVerbStrike) == 32768);
 static_assert(fact_window_ticks(kVerbHeal) == 32768);
 static_assert(fact_window_ticks(kVerbToilet) == kWatchTicks);
@@ -61,10 +53,6 @@ bool Chronicle::file(std::uint64_t tick, VerbId kind, NpcId subject,
     f.kind = kind;
     f.pad_[0] = f.pad_[1] = f.pad_[2] = 0;
 
-    // Интрузивное звено: новый факт встаёт ГОЛОВОЙ цепи своей корзины, а
-    // прежняя голова становится его «следующим» (постарше). Если та уже
-    // вытеснена кольцом, звено мертво по построению — `at()` вернёт nullptr и
-    // обход кончится. Ни расцепления, ни учёта.
     const std::uint32_t b = bucket_of(room);
     f.nextInRoom = head_[b];
     head_[b] = seq;
@@ -80,11 +68,6 @@ void Chronicle::save_facts(std::vector<Fact>& out) const {
 
 bool Chronicle::load_facts(const Fact* facts, std::size_t n, std::uint64_t now) {
     if (n > kCapacity) return false;
-    // ПАЧКА ОБЯЗАНА БЫТЬ ОКНОМ КОЛЬЦА, а не просто возрастающей: номера идут
-    // подряд, без дыр. Не придирка к формату, а то, чем окно [first_, next_)
-    // является: дыра внутри него означала бы «живой» номер, под которым в
-    // кольце лежит нетронутый слот, то есть ответ из мусора. Возрастание
-    // проверяется этим же равенством (закон 4 — «раньше» обязано быть раньше).
     for (std::size_t i = 1; i < n; ++i)
         if (facts[i].seq != facts[i - 1].seq + 1) return false;
 
@@ -92,8 +75,6 @@ bool Chronicle::load_facts(const Fact* facts, std::size_t n, std::uint64_t now) 
     if (n == 0) return true;
     // База перебазирования — тик САМОГО СВЕЖЕГО факта (см. шапку `load_facts`).
     const std::uint64_t base = facts[n - 1].tick;
-    // seq сохраняются как были — иначе цепи, сейвы и «что раньше» разъехались
-    // бы при каждой загрузке. Окно садится ровно на пачку.
     first_ = facts[0].seq;
     next_ = facts[n - 1].seq + 1;
 
@@ -113,13 +94,6 @@ bool Chronicle::load_facts(const Fact* facts, std::size_t n, std::uint64_t now) 
     return true;
 }
 
-// --- три запроса -----------------------------------------------------------
-//
-// Общая форма у всех трёх: идём от свежего к старому и ОСТАНАВЛИВАЕМСЯ, как
-// только факт вышел из своего окна. Ранний выход законен, потому что и цепь, и
-// кольцо упорядочены по seq, а tick по seq не убывает: продюсер штампует время
-// тем же счётчиком сим-тиков.
-
 namespace {
 
 bool in_window(const Fact& f, std::uint64_t now) {
@@ -138,9 +112,6 @@ std::uint32_t chronicle_near(const Chronicle& ch, std::int16_t floor, RoomId roo
     std::uint32_t n = 0;
     for (const Fact* f = ch.bucket_head(room); f != nullptr;
          f = ch.chain_next(*f)) {
-        // РАННИЙ ВЫХОД — по САМОМУ ДОЛГОМУ окну, а не по окну этого звена:
-        // роды в цепи смешаны, и забытый удар стоит в ней впереди живого
-        // убийства. Дальше `kFactWindowMax` не помнит ни один род.
         if (f->tick < now && (now - f->tick) >= kFactWindowMax) break;
         // Корзина — хеш (Chronicle::kBuckets): место сверяется у КАЖДОГО
         // звена, иначе чужая комната или чужой этаж попали бы в ответ.
@@ -190,13 +161,8 @@ std::uint32_t chronicle_near_kind(const Chronicle& ch, std::int16_t floor,
     return n;
 }
 
-// --- вид -------------------------------------------------------------------
-
 namespace {
 
-// Подлежащее одной записи. Когда имя и фамилия заданы (`set_name` в посеве),
-// выводим «Имя Фамилия (Фракция)» (S19 гнёт матрицу по фракции, так что обе
-// привязки видны в летописи); пока столбец имён пуст — «Фракция #id».
 void write_who(const NpcPool& pool, NpcId id, char* buf, std::size_t cap) {
     if (cap == 0) return;
     if (!pool.valid(id)) {
@@ -227,9 +193,6 @@ std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
     char whom[80];
     write_who(pool, f.subject, who, sizeof(who));
     write_who(pool, f.object, whom, sizeof(whom));
-    // Возраст — в секундах, и это МОСТ для показа человеку, а не второе
-    // представление времени (тот же статус, что у `kTactSeconds`): внутри
-    // летопись живёт в тиках и окнами лестницы S15.
     const double ago = f.tick >= now
                            ? 0.0
                            : static_cast<double>(now - f.tick) /

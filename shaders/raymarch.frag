@@ -1,43 +1,7 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-// The world pass as a two-level DDA raymarch over the GPU voxel mirror
-// ([render/voxel_mirror.h]) — stage 2 of the raymarch migration. Replaces the
-// instanced-cube world draw: geometry is read per-ray straight from the same
-// masks physics collides against, so destruction costs the renderer nothing
-// beyond the mirror's 64 B/cell dirty upload. No meshing, no rebuild.
-//
-// SHADING PARITY IS THE CONTRACT. Everything below the "== shading ==" marker
-// is a verbatim port of shaders/cube.frag (which the mesh pass's dynamic set
-// keeps using for the crowd): same procedural families, same biome recolours, same light-grid /
-// fill / ambient / light-grid / volumetric model, same fog, dither, and sRGB
-// encode. The raster varyings become globals the marcher fills from the hit:
-//   vWorldPos = ray hit point (camera-relative march => nearest toroidal image
-//               by construction, matching cube.vert's placement rule)
-//   vNormal   = the DDA face normal
-//   vMat      = per-sub-voxel material (page ? page[bit] : CellType)
-//   vColor    = the material albedo table (what CubeInstance::color carried)
-//   vAo       = per-pixel sub-voxel corner AO (finer than the baked per-cell
-//               27-bit mask — craters now shade honestly, the known limit in
-//               [destruct.md])
-// When cube.frag's world-only shading dies with the mesher, THIS becomes the
-// single source.
-//
-// Depth is honest: gl_FragDepth = clip.z/clip.w through the SAME pc.viewProj
-// the raster passes use, so bodies/props/particles occlude against voxel walls
-// with zero changes to their pipelines ([render.md] hybrid contract).
-//
-// No 64-bit ints anywhere — masks are read as uint pairs (MoltenVK/Metal has
-// no shader int64).
 
 layout(location = 0) in vec2 vNdc;
-// ПОЛУРЕЗНЫЙ СВЕТ (ddalight.md, после опровержения квад-теней 2026-08-24):
-// три модуля из ОДНОГО исходника. -DGIGA_LIGHT_HALF — производитель света:
-// полурезный кадр, свой первичный DDA, surface_light со ВСЕМИ теневыми
-// лучами, выход — диффуз (до альбедо) + t луча в альфе и спекуляр. Обычный
-// модуль с -DGIGA_LIGHT_SAMPLED — потребитель: вместо своего surface_light
-// берёт свет 4 полурез-текселей билатерально (глубинный гейт по t). Фрагментов
-// со светом вчетверо меньше при ЛЮБОМ разрешении рендера — это и есть рычаг,
-// который квад-шеринг дать не мог (SIMD-лок-степ).
 #ifdef GIGA_LIGHT_HALF
 layout(location = 0) out vec4 outLightDiffuse; // rgb = диффуз до альбедо, a = t (м; <0 = промах)
 layout(location = 1) out vec4 outLightSpec;    // rgb = спекуляр (окрашен светом)
@@ -47,10 +11,10 @@ layout(location = 0) out vec4 outColor;
 
 // Per-material family + measured amplitude, GENERATED from data/materials.csv.
 #include "material_surface.glsl"
-#include "surface_lib.glsl" // общие шум/ambient/spec (дедуп К5)
+#include "surface_lib.glsl"
 
 #define GIGA_VOLUMETRIC_GRID_BINDINGS
-#include "volumetric_fog.glsl" // set 1: the light grid, same as cube.frag
+#include "volumetric_fog.glsl"
 
 // --- set 0: the voxel mirror -------------------------------------------------
 // Layouts mirror the CPU byte-for-byte (world/types.h macro_index, sub_bit).
@@ -71,7 +35,6 @@ layout(set = 0, binding = 5) uniform MarchUbo {
 bool mat_has_map(uint lo, uint hi, uint mid) {
     return ((mid < 32u ? (lo >> mid) : (hi >> (mid - 32u))) & 1u) != 0u;
 }
-// binding 6 (Ход D, matwej.md §9.2/§9.4): 256 KiB брик-биты занятости 8³ + 512 Б summary 16³.
 layout(set = 0, binding = 6, std430) readonly buffer OccBuf { uint uOcc[]; };
 layout(set = 0, binding = 7, std430) readonly buffer StainIdxBuf { uint uStainIdx[]; }; // 1/cell
 layout(set = 0, binding = 8, std430) readonly buffer StainPool { uint uStainPool[]; };  // 512 u32/page (RGBA8)
@@ -93,9 +56,6 @@ layout(push_constant) uniform Push {
 } pc;
 
 #ifdef GIGA_LIGHT_SAMPLED
-// Полурезный свет полупасса ([render/raymarch_pass.h] record_light). Сет —
-// последний в лейауте: 3 у текстурного модуля (2 занят альбедо-массивами),
-// 2 у процедурного.
 #ifdef GIGA_ALBEDO_ARRAY
 layout(set = 3, binding = 0) uniform sampler2D uHalfDiffuse;
 layout(set = 3, binding = 1) uniform sampler2D uHalfSpec;
@@ -104,12 +64,6 @@ layout(set = 2, binding = 0) uniform sampler2D uHalfDiffuse;
 layout(set = 2, binding = 1) uniform sampler2D uHalfSpec;
 #endif
 
-// БИЛАТЕРАЛЬНАЯ выборка полурезного света: 4 ближайших полурез-текселя,
-// вес = билинейный × близость глубины (альфа хранит t первичного луча
-// полупасса). Глубинный гейт режет чужие тексели на разрыве (край стены —
-// свет не течёт через угол); если чужие все — ближайший по глубине.
-// Гейт 32: вес падает вдвое при ошибке глубины 1/32 ≈ 3% — порядок
-// субвокселя на дистанции ~8 м (выведено, не подобрано).
 void sample_half_light(float d, out vec3 outDiff, out vec3 outSpec) {
     vec2 hxy = gl_FragCoord.xy * 0.5 - 0.5;
     ivec2 base = ivec2(floor(hxy));
@@ -150,42 +104,17 @@ vec3 vWorldPos;
 float vAo;
 uint vMat;
 
-// СРЕДЫ НА ЛУЧЕ (инкремент 6, рендер сред): прозрачные атомы (жидкость,
-// газ — по фазе строки; рендер фазу читать ВПРАВЕ, S16.2 запрещает её
-// только движению) не останавливают марш — копят оптическую глубину и
-// цвет, поверхность за ними красится поглощением Бэра. Выводы коэффициентов:
-// вода — видимость ~5.5 м (T=5% на 5.5 м -> k=0.55 1/м); газ читаем на
-// ~8 м (k=0.35).
 const float kAbsorbLiquid = 0.55;
 const float kAbsorbGas = 0.35;
-// СТЕКЛО ГЛАЗУ (владелец 2026-08-27; допуск про ВИД — S16.3): первичный луч
-// проходит сквозь свет-прозрачный НЕ-эмиттерный solid-атом, тонируя сегмент
-// тем же аккумулятором Бэра, что и среды. Условие — та же колонка
-// light_transparent, что у теневого марша (:400) и бейка видимости; эмиттер
-// исключён по kMatEmissive, иначе неон перестал бы рисоваться. Вывод 0.6:
-// оконная банда 0.5 м даёт exp(-0.3) ≈ 74% пропускания — стекло читается
-// тоном, но квартиры видны насквозь.
 const float kAbsorbGlass = 0.6;
-// ПОВЕРХНОСТЬ ЖИДКОСТИ (фикс «регрессии» видимости 2026-08-24: тонкий край
-// лужи поглощал ~4% — невидим, лужа выглядела съёжившейся): первый вход
-// луча в жидкость даёт фиксированную оптическую плёнку — граница фаз видна
-// независимо от толщины (0.5 ~ эквивалент 0.9 м воды, вклад ~40%).
 const float kLiquidSurface = 0.5;
 float gMediaDepth = 0.0;
 vec3 gMediaTint = vec3(0.0);
-// САМОСВЕЧЕНИЕ СРЕДЫ (заслонка фазы снята 2026-12-01, владелец: «свечение
-// материала уже есть — снимай заслонки»): жидкость и газ светятся той же
-// колонкой `emissive_e3`, что твёрдое на поверхности (`albedo * kMatEmissive`
-// ниже); вклад копится вдоль сегмента тем же весом Бэра, что и тон. Материал
-// без эмиссива даёт ноль — картинка прежних сред бит-в-бит.
 vec3 gMediaGlow = vec3(0.0);
 bool gLiquidEntered = false;
 
 const float kGamma = 2.2;
 
-// =============================================================================
-// == voxel fetch ==============================================================
-// =============================================================================
 const int kMacroDim = GIGA_MACRO_DIM;         // -D из CMakeLists <- world/types.h
 const uint kMacroDimU = uint(kMacroDim);
 const uint kBrickGridDim = kMacroDimU >> 3u;
@@ -263,9 +192,6 @@ bool sub_solid_global(ivec3 g) {
     return sub_solid(ci, g - c * 8);
 }
 
-// =============================================================================
-// == two-level DDA ============================================================
-// =============================================================================
 struct Hit {
     float t;
     vec3 n;
@@ -275,12 +201,6 @@ struct Hit {
     bool ok;
 };
 
-// March one cell's 8^3 bits between ray times t0..t1. `axisIn` is the axis the
-// macro DDA stepped to enter this cell (-1 on the camera's own cell).
-// `matter` — клетка класса 3 (материя сред, CANON S16): субвоксель занят и
-// тогда, когда бита маски нет, но материал страницы не воздух — так видны
-// лужа, газ и летящая осыпь (S16.10). Обычные клетки (класс 2) не платят
-// этот фетч вовсе.
 bool march_cell(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp, vec3 cellLo,
                 float t0, float t1, int axisIn, bool matter, out Hit h) {
     vec3 e = ro + rd * (t0 + 1e-5);
@@ -293,14 +213,6 @@ bool march_cell(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp, vec3 cellLo,
     for (int i = 0; i < 32; ++i) {
         bool solid = sub_solid(ci, s);
         if (matter && !solid) {
-            // Класс-3 клетка: немасочный не-воздух — материя в ведении
-            // автомата. Твёрдая фаза без бита — ЛЕТЯЩЕЕ или ещё не улёгшееся
-            // рыхлое (CANON S16.10 «падающее — не геометрия»: бит ставит
-            // зрелая тишина клетки, а не ход атома). Геометрией оно не
-            // считается нигде, кроме глаза: кусок рисуется тем же попаданием,
-            // что и улёгшийся, — иначе осыпь шла бы дымкой цвета материала.
-            // Жидкость и газ — прозрачный проход: копим сегмент атома и
-            // маршируем дальше.
             uint mm = sub_mat(ci, s);
             if (mm != 0u && kMatPhase[mm] == 0u) {
                 solid = true;
@@ -352,47 +264,11 @@ bool march_cell(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp, vec3 cellLo,
     return false;
 }
 
-// ИЗМЕРИТЕЛЬНЫЙ РЕЖИМ МАРША (pc.fog.z, env GIGA_MARCH=opaque) — не режим игры.
-//
-// Зачем. §85 разложил `raster` по пассам и упёрся в то, что `world` 7.62 мс —
-// САМ агрегат: пиксели × шагов на луч × цена шага. Лечатся слагаемые
-// противоположно (пропуск пустоты против удешевления тела цикла), поэтому
-// сначала прибор, а не правка.
-//
-// kMarchOpaque — клетка с любым содержимым = попадание сразу, внутренний
-// субвоксельный марш не исполняется. Дельта к базе = цена ВСЕЙ субвоксельной
-// работы, сверху (режим заодно укорачивает лучи: они встают на границе клетки,
-// а не на настоящем субвокселе).
-//
-// ЧЕГО ЗДЕСЬ НЕТ И ПОЧЕМУ — ЭТО ВАЖНЕЕ САМОГО РЕЖИМА.
-// Первая версия прибора несла второй режим «марш не прерывается, идёт до
-// предела» — чтобы число шагов стало известным и из наклона кривой вышла цена
-// ОДНОГО шага. Он потребовал одной лишней живой переменной `Hit best` в теле
-// цикла, и замер 2026-10-01 сказал: **одна эта структура подорожала марш на
-// 6.1 мс из 9.1, то есть на 67%** — при том что сами измерительные ветки в
-// режиме игры НЕ ИСПОЛНЯЮТСЯ (проверено отдельной сборкой: вариант с ветками,
-// но без `best`, даёт ту же базу, что HEAD, в пределах шума).
-//
-// Отсюда два следствия, и оба сильнее того, что режим должен был измерить:
-//   1. МАРШ УПИРАЕТСЯ В ЗАНЯТОСТЬ (регистры/живое состояние тела цикла), а не
-//      в выборки памяти. Это и есть адрес для «удешевить шаг»: сокращать живое
-//      состояние цикла, а не пропускать пустоту.
-//   2. ЛЮБОЙ прибор ВНУТРИ этого цикла недействителен по построению — он
-//      меняет измеряемое на десятки процентов. В частности, счётчик шагов
-//      атомиком в SSBO (он же был первым пунктом плана) соврал бы ровно этим
-//      механизмом и выглядел бы при этом исправным.
 const float kMarchPlay = 0.0;
 const float kMarchOpaque = 1.0;
 
 Hit march(vec3 ro, vec3 rd, float tCap) {
     const float measure = pc.fog.z;
-    // `h` НЕ ЗАПОЛНЯЕТСЯ ДО ЦИКЛА, и это не стиль, а цена кадра. Промах
-    // собирается ПОСЛЕ цикла (единственный выход, где он нужен), а `march_cell`
-    // объявлен `out`, а не `inout`, — он в `h` только пишет, ни одного чтения.
-    // Вместе это снимает девять полей попадания с удержания через все 224
-    // итерации: при `inout` компилятор обязан считать их живыми на каждом
-    // вызове. Почему это дорого — §86: одна лишняя живая `Hit` в этом цикле
-    // стоила +67% марша, и здесь та же форма жила в боевом коде.
     Hit h;
 
     // Degenerate components poison 1/rd with NaNs at exact cell boundaries.
@@ -483,11 +359,6 @@ Hit march(vec3 ro, vec3 rd, float tCap) {
                 if (march_cell(ci, ro, rd, rinv, stp, vec3(c) * kCell, t,
                                min(tExit, tCap), axis, cls == 3u, h))
                     return h;
-                // Ход J (matwej.md §9.4): остановка марша по непрозрачности сред.
-                // exp(-5.6) = 0.003698 < 1/255 (= 0.003922) — поверхность за толщей
-                // среды ниже порога 8-битного квантования (при kAbsorbLiquid=0.55
-                // это ~10.2 м воды вместо марша до 128 м; в сухом воздухе gMediaDepth
-                // равен 0 и пустые клетки сюда не входят).
                 if (gMediaDepth > 5.6) break;
             }
         }
@@ -498,8 +369,6 @@ Hit march(vec3 ro, vec3 rd, float tCap) {
         c[axis] += stp[axis];
         tMax[axis] += tDelta[axis];
     }
-    // ПРОМАХ. Поля ровно те, что раньше стояли предзаполнением: вызывающий
-    // читает `t` для тумана фона, остальное — нули.
     h.t = tCap;
     h.n = vec3(0.0, 0.0, 1.0);
     h.mat = 0u;
@@ -509,10 +378,6 @@ Hit march(vec3 ro, vec3 rd, float tCap) {
     return h;
 }
 
-// Per-pixel sub-voxel corner AO: the two edge neighbours and the diagonal on
-// the air side of the hit face, weighted by where inside the voxel face the
-// pixel sits — the same three-tap rule as cube.vert corner_ao, evaluated at
-// 0.25 m atoms per pixel instead of 2 m cells per vertex.
 float voxel_ao(vec3 hitP, vec3 n) {
     ivec3 ni = ivec3(round(n));
     ivec3 g = ivec3(floor(hitP / kVoxel - 0.5 * vec3(ni))); // the solid voxel
@@ -537,14 +402,6 @@ float voxel_ao(vec3 hitP, vec3 n) {
     return 1.0 - clamp(occ, 0.0, 1.0);
 }
 
-// Тень поверхности: булев DDA-луч к источнику ПО ТОЙ ЖЕ геометрии, что
-// физика и пули, — та же двухуровневая DDA, что march(), но ответ один бит:
-// без материала, нормали и текстурной страницы. Аудит 2026-08-20: полный
-// march() платил за sub_mat/нормаль ради «перекрыт/нет» на КАЖДЫЙ теневой
-// луч (главный едок кадра); у растровых пассов shadow_march.glsl всегда
-// отвечал мгновенно. Семантика тени бит в бит: стоп на первом твёрдом
-// субвокселе. Прокарвил дыру — свет хлынул в тот же кадр: луч читает тот же
-// обновлённый воксельный mirror. Смещения старта/финиша — у вызывающего.
 bool shadow_cell_occluded(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp,
                           vec3 cellLo, float t0, float t1, bool hasLightPass) {
     vec3 e = ro + rd * (t0 + 1e-5);
@@ -553,18 +410,6 @@ bool shadow_cell_occluded(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp,
     vec3 sMax = (bound - ro) * rinv;
     vec3 sDelta = vec3(kVoxel) * abs(rinv);
     for (int i = 0; i < 32; ++i) {
-        // ТЕНЬ ПРОЩАЕТ ПРОЗРАЧНЫЙ МАТЕРИАЛ, НЕ СВЕТЯЩИЙСЯ (решение владельца
-        // 2026-08-24): условие — колонка light_transparent из materials.csv,
-        // прозрачность эмиттеров и воздуха из неё ВЫВЕДЕНА (эмиттер не
-        // преграда своему свету — светящийся шар светит во все стороны;
-        // поймано владельцем 2026-08-24), а стекло получается строкой CSV:
-        // свет проходит, материя стоит. Тот же закон у бейка видимости —
-        // material_passes_light в [game/light_vis_bake.cpp]; менять только
-        // ВМЕСТЕ, обе стороны читают одну колонку. Материал берётся тем же
-        // sub_mat, что и рендер.
-        // Ход F (matwej.md §9.4): если (cls & kClassLightPass) == 0u, в клетке
-        // нет ни одного твёрдого субвокселя с kMatLightPass != 0 — встаём на
-        // первом же sub_solid без чтения uPageIdx + uPagePool.
         if (sub_solid(ci, s) &&
             (!hasLightPass ||
              kMatLightPass[min(sub_mat(ci, s), kMatSurfaceCount - 1u)] == 0u))
@@ -643,11 +488,6 @@ float giga_shadow(vec3 p, vec3 dirToLight, float dist) {
     }
     return 1.0;
 }
-
-// =============================================================================
-// == shading — verbatim port of cube.frag (single-sourced here once the
-// == mesher and cube.frag's world half are deleted) ===========================
-// =============================================================================
 
 float seam(vec2 uv) {
     vec2 e = abs(fract(uv) - 0.5);
@@ -820,10 +660,6 @@ float surface_height(uint fam, vec2 uv, float pitch, float g, bool isHorizontal)
         return -0.6 * jAcross - 0.4 * jAlong + 0.2 * streak;
     }
     if (fam == kFamPlaster) {
-        // Советская стена в три пояса (порт форка 16004b86, гейт — СЕМЬЯ
-        // материала, не floorIdx: один материал обязан выглядеть одинаково
-        // на любом этаже). Граница поясов — та же 0.58 доли клетки, что уже
-        // делит глянец в surface_albedo: рельеф и блеск режутся ОДНОЙ линией.
         float stain = vnoise(uv * pitch);
         if (isHorizontal) {
             // Плиты пола/потолка: швы по 2-метровой сетке клеток.
@@ -892,9 +728,6 @@ vec3 apply_chroma(vec3 albedo, uint id, vec2 uv, float pitch) {
 }
 
 void main() {
-    // Ray through this pixel: unproject the near and far NDC points with the
-    // CPU-inverted matrix, so ray generation matches the raster projection
-    // bit-for-bit (same Y flip, same [0,1] clip depth).
     vec4 p0 = ub.invViewProj * vec4(vNdc, 0.0, 1.0);
     vec4 p1 = ub.invViewProj * vec4(vNdc, 1.0, 1.0);
     vec3 ro = pc.camPos.xyz;
@@ -902,10 +735,6 @@ void main() {
 
     Hit h = march(ro, rd, pc.fog.y);
 #ifdef GIGA_LIGHT_HALF
-    // ПРОИЗВОДИТЕЛЬ ПОЛУРЕЗНОГО СВЕТА: первичный DDA свой (четверть цены
-    // полного кадра), весь световой цикл с теневыми лучами — здесь, выход —
-    // диффуз до альбедо + t луча (для глубинного гейта потребителя) и
-    // спекуляр. Ни тумана, ни альбедо, ни глубины — это делает полный кадр.
     if (!h.ok) {
         outLightDiffuse = vec4(0.0, 0.0, 0.0, -1.0);
         outLightSpec = vec4(0.0);
@@ -917,9 +746,6 @@ void main() {
         vec3 toCam = pc.camPos.xyz - P;
         float d = length(toCam);
         vec3 V = toCam / max(d, 1e-4);
-        // Нормаль — ГЕОМЕТРИЧЕСКАЯ: бамп-наклон субпиксельный, полурезная
-        // билатераль его всё равно усреднила бы. Спекуляр — шершавость 0.5,
-        // как у процедурного пути полного кадра.
         float roughness = 0.50;
         float specPow = max(
             2.0 / (roughness * roughness * roughness * roughness + 1e-4) - 2.0,
@@ -952,11 +778,6 @@ void main() {
     vNormal = h.n;
     vMat = min(h.mat, 63u);
     vColor = ub.albedo[vMat].rgb;
-    // Fluid-тинт УМЕР (чистка 2026-08-24): вода — материя автомата, её
-    // рисуют сами water-атомы (albedo строки); прозрачность — инкремент 6.
-    // Stains paint over everything else — wet organic matter on the surface.
-    // Strength follows the strongest channel (paint coverage), hue follows the
-    // accumulated mix, so blood + urine reads as their blend, emergently.
     vec3 stain = sub_stain(h.ci, h.sub);
     float stainAmt = max(stain.r, max(stain.g, stain.b));
     if (stainAmt > 0.0)
@@ -967,7 +788,6 @@ void main() {
     vec4 clip = pc.viewProj * vec4(vWorldPos, 1.0);
     gl_FragDepth = clamp(clip.z / clip.w, 0.0, 1.0);
 
-    // -- from here down: cube.frag main(), verbatim --------------------------
     vec3 n_geom = normalize(vNormal);
 
     vec3 aw = abs(n_geom);
@@ -995,11 +815,6 @@ void main() {
         } else {
             grad_world = vec3(-grad_uv.x * sign(n_geom.y), 0.0, -grad_uv.y * sign(n_geom.y));
         }
-        // Step discontinuities (floor/fract in surface_height) divide by the
-        // 5 mm tap — an unbounded gradient flips the shading normal and one
-        // pixel catches full additive specular on a flat dark surface
-        // (measured: 0.6-1.2% of lino/tread/rubble pixels at 6.5x flat).
-        // Cap the tilt so a spike cannot exceed ~30 deg.
         vec3 tilt = bump * grad_world;
         float tl = length(tilt);
         if (tl > 0.58) tilt *= 0.58 / tl;
@@ -1062,14 +877,8 @@ void main() {
     float specPow = max(2.0 / (roughness * roughness * roughness * roughness + 1e-4) - 2.0, 1.0);
     float specIntensity = (1.0 - roughness) * 0.25;
 
-    // Прямой свет — ЕДИНЫЙ цикл по light grid: лампы этажа, фонарик в руке (свет
-    // сетки — его аналитический двойник удалён, он учитывался дважды), мобы,
-    // трассеры, конусы. Тень каждого источника — giga_shadow выше.
     vec3 directDiffuse, directSpec;
 #ifdef GIGA_LIGHT_SAMPLED
-    // ГИБРИД: топ-K доминант — полнорезно ЗДЕСЬ (surface_light под
-    // GIGA_LIGHT_SAMPLED маршит только [0..K)), хвост — из полурезного
-    // полупасса билатералью (глубинный гейт выше). Сумма — весь свет клетки.
     surface_light(vWorldPos, n, V, specPow, specIntensity, pc.torus.x,
                   d, pc.fog.x, directDiffuse, directSpec);
     vec3 tailD, tailS;
@@ -1081,8 +890,6 @@ void main() {
                   d, pc.fog.x, directDiffuse, directSpec);
 #endif
 
-    // Направленный fill вырезан 2026-08-25 — солнца нет (S15).
-
     vec3 amb = hemi_ambient(n, pc.fog.w); // единая шкала ambient (К5)
 
     float ao = kAoFloor + (1.0 - kAoFloor) * vAo;
@@ -1093,15 +900,6 @@ void main() {
     // и в полной тьме; сам СВЕТ от него в сетку кладёт бейк этажа.
     lit += albedo * kMatEmissive[mid];
 
-    // fog.y is kWorldExtent*0.50*fogScale, so fogScale = fog.y / (extent*0.5) and
-    // the pulse is (1 - fogScale) / (1 - kSamosborFogSqueeze). Both constants used
-    // to be wrong here: the divisor was 128.0*0.50 = 64 instead of the 128 that is
-    // kWorldExtent*0.5, and the ramp was /0.70 instead of /0.66. Together they ran
-    // the effect at 0.457 where the CPU says 1.0 at full samosbor, and pinned it
-    // to zero for the whole first half of the ramp. The extent now comes from the
-    // push block (torus.x) rather than a literal; 0.66 mirrors main.cpp's
-    // kSamosborFogSqueeze = 0.34 and is the one number still duplicated here.
-    // [problems.md] section 20
     float samosborPulse = ub.timeParams.y;
     float timeSec = ub.timeParams.x;
 
@@ -1114,10 +912,6 @@ void main() {
     );
     lit = lit * fogT;
 
-    // СРЕДЫ (инкремент 6): поглощение Бэра по накопленной оптической глубине
-    // луча — вода синеет с толщей, газ даёт цветную дымку своим альбедо.
-    // Среда светится окружением (0.30 от собственного цвета) и САМА — колонкой
-    // `emissive_e3` своего материала (gMediaGlow; ноль у несветящихся).
     if (gMediaDepth > 0.0) {
         float mT = exp(-gMediaDepth);
         vec3 mediaCol = (gMediaTint * 0.30 + gMediaGlow) / max(gMediaDepth, 1e-4);

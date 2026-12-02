@@ -1,50 +1,14 @@
-// BLAME geometry — the megastructure void, sculpted in stages (owner's
-// direction, 2026-08-17: "как лепка" — big masses first, voids carved out of
-// them, elements answering the surfaces that result).
-//
-// THE PIPELINE (each stage works on what the previous stages left):
-//
-//   1. MASSES    — cyclopean primitives OR-ed into a 128^3 occupancy field:
-//                  two great walls (full-torus rings along y, full height), a
-//                  full-height cross rib, a hanging sky-slab, and a low
-//                  platform mass filling the back canyon's floor.
-//   2. CARVES    — voids subtracted in sculpting order: the MAIN CHASM (the
-//                  guaranteed motif — two facing walls, 28..40 m apart, empty
-//                  through all 128 z so a fall wraps forever), a narrow slit
-//                  crevasse hugging wall B's back face, interior wells, bore
-//                  tunnels through the walls, terrace steps at the platform
-//                  edge. Later carves cut earlier masses — the cross rib is
-//                  severed by the chasm on purpose.
-//   3. GRAMMAR   — elements respond to LOCAL geometry, not to a floorplan:
-//                  facing walls get grated bridge decks (some broken mid-span)
-//                  and hollow crossing pipes; tall faces get cantilevered
-//                  serpentine stairs (padic's closed 2/8 flight math, hung on
-//                  the outside of a wall over the abyss) and cornice ledges;
-//                  the platform top gets a terraced town of hollow boxes; the
-//                  wall interiors get a drunkard labyrinth whose corridors
-//                  sometimes punch straight through the face — the corridor
-//                  that ends in 100 m of nothing.
-//   4. LATTICE   — the mandatory 4x4x4 fast-travel lattice ([lattice.h],
-//                  radii from [fast_travel.h]): nodes inside mass get carved
-//                  lobbies every 8 cells; nodes hanging in a void get a
-//                  free-standing concrete PYLON around the shaft, with catwalks
-//                  cast outward to whatever face answers. Arrival z = 3 is a
-//                  standable lobby band on every node (save.h kArrivalCoord).
-//
-// Everything is a pure function of (seed, number), like padic. The sub-voxel
-// stamping helpers are deliberately restated here rather than shared with
-// padic_gen.cpp — modularity beats DRY, the folder is the module ([blame.h]).
 #include "core/rng.h"
 #include "game/floors/blame/blame.h"
 
-#include "game/floor_window.h" // язык игры для модуля: двери, словари, глаголы
-#include "world/medium.h" // kGasField (fluid.h умер)
-#include "world/destruct.h" // kSubMaterialName
-#include "world/stain.h"    // kStainFieldName, StainRGB
+#include "game/floor_window.h"
+#include "world/medium.h"
+#include "world/destruct.h"
+#include "world/stain.h"
 #include "world/lattice.h"
 #include "world/materials.h"
 #include "world/subfield.h"
-#include "world/matter_stamp.h" // put_bits/put_cell/put_sub — писатель материи генератора
+#include "world/matter_stamp.h"
 #include "world/types.h"
 #include "world/world.h"
 
@@ -70,9 +34,6 @@ inline int rnd(std::uint32_t& s, int lo, int hi) { // inclusive
     return lo + static_cast<int>(lcg(s) % static_cast<std::uint32_t>(hi - lo + 1));
 }
 
-// ---- the sculpting field -----------------------------------------------------
-// A transient 128^3 material field the mass/carve stages work on before any
-// grid write. 2 MB, alive only inside generate_blame_floor. kCellAir == void.
 struct Sculpt {
     std::vector<CellType> m;
     Sculpt() : m(static_cast<std::size_t>(kDim) * kDim * kDim, kCellAir) {}
@@ -89,11 +50,6 @@ struct Sculpt {
     bool solid(int x, int y, int z) { return at(x, y, z) != kCellAir; }
 };
 
-// ---- the plan ----------------------------------------------------------------
-// Scalars only: the element lists (bridges, houses, walks) are derived inside
-// their stages from the same rng chain, so the plan stays a readable skeleton.
-// All x are PLAN coordinates; `rot` rotates the whole massing on the torus so
-// which lattice nodes land in mass vs. void varies per (seed, number).
 struct Plan {
     int rot;               // torus rotation of the massing along x
     int tA, gap, tB, slit; // wall A | main chasm | wall B | slit crevasse
@@ -114,9 +70,6 @@ void build_plan(Plan& p, unsigned seed, int number) {
     if (rng == 0) rng = 0xB1A3Eu;
 
     p.rot = rnd(rng, 0, kDim - 1);
-    // Voids stay NARROW (owner's retune 2026-08-17: "поуже пустоты" — the awe
-    // is depth and closeness, not acreage): chasm 18..24 m, slit 6..8 m, and
-    // wall C below splits what used to be one 120 m back canyon in two.
     p.tA = rnd(rng, 22, 28);
     p.gap = rnd(rng, 9, 12);
     p.tB = rnd(rng, 18, 24);
@@ -147,25 +100,17 @@ void build_plan(Plan& p, unsigned seed, int number) {
     p.nDecks = 8;
 }
 
-// ---- stage 1+2: masses, then carves -----------------------------------------
-
 void sculpt_masses(Sculpt& s, const Plan& p) {
     const int r = p.rot;
     // The two great walls: full-torus rings along y, full height.
     s.box(r, r + p.tA, 0, kDim, 0, kDim, kMatConcrete);
     s.box(r + p.tA + p.gap, r + p.pSlit0, 0, kDim, 0, kDim, kMatConcrete);
-    // Cross rib (full height) and the hanging sky slab — both full-x rings,
-    // both about to be severed by the chasm and slit carves. Their cut faces
-    // are what the bridge stage later answers.
     s.box(0, kDim, p.yc1, p.yc1 + p.tc1, 0, kDim, kMatConcrete);
     s.box(0, kDim, p.yc2, p.yc2 + p.tc2, p.zc2, kDim, kMatConcrete);
     // Platform mass: the back canyon's floor, a town's worth of ground. Top
     // layer reads as street slab, not raw pour.
     s.box(r + p.pPlat0, r + kDim, 0, kDim, 0, p.zPlat, kMatConcrete);
     s.box(r + p.pPlat0, r + kDim, 0, kDim, p.zPlat - 1, p.zPlat, kMatSlabTan);
-    // Wall C: written last so its concrete wins over the street slab in its
-    // own footprint — the town's ground continues INTO the wall, streets end
-    // against a face, exactly the "город упирается в стену" read.
     s.box(r + p.xc, r + p.xc + p.tC, 0, kDim, 0, kDim, kMatConcrete);
 }
 
@@ -185,9 +130,6 @@ void carve_voids(Sculpt& s, const Plan& p) {
           kDim, kCellAir);
 }
 
-// Bore tunnels: 3x3 passages punched clean through a wall, floor kept solid.
-// Wall A bores stay above the platform (its back face meets the town); wall B
-// bores link the chasm to the slit at any height.
 void carve_bores(Sculpt& s, const Plan& p, std::uint32_t& rng) {
     const int r = p.rot;
     for (int i = 0; i < 3; ++i) {
@@ -203,9 +145,6 @@ void carve_bores(Sculpt& s, const Plan& p, std::uint32_t& rng) {
     }
 }
 
-// Crossing pipes: solid 3x3 metal tubes spanning the chasm, embedded two cells
-// into either wall, with a 1x1 crawl hollow and a walkable 2 m-wide top. Mass
-// ADDED after the carves — a pipe survives the chasm that cut everything else.
 void sculpt_pipes(Sculpt& s, const Plan& p, std::uint32_t& rng) {
     const int r = p.rot;
     for (int i = 0; i < 2; ++i) {
@@ -218,10 +157,6 @@ void sculpt_pipes(Sculpt& s, const Plan& p, std::uint32_t& rng) {
     }
 }
 
-// ---- stage 3a: the town ------------------------------------------------------
-// Hollow boxes scattered on the platform top on a jittered grid — placement
-// answers the ground (solid street below, open sky above), so houses thin out
-// under the sky slab's shadow columns and vanish where the cross rib stands.
 struct Roof {
     std::uint8_t x, y, w, d, z;
 };
@@ -272,11 +207,6 @@ void sculpt_town(Sculpt& s, const Plan& p, std::uint32_t& rng,
     }
 }
 
-// ---- stage 3b: the labyrinth -------------------------------------------------
-// Drunkard corridors inside the two great walls, in 2-cell-tall bands every
-// 6 z. A walk that reaches the wall's shell either stops (dead end) or — one
-// time in three — carves straight through: the corridor that opens onto the
-// abyss with no warning. That opening is the module's thesis in one doorway.
 void carve_labyrinth(Sculpt& s, const Plan& p, std::uint32_t& rng) {
     const int r = p.rot;
     struct WallRange { int x0, x1; }; // interior shell kept 2 cells thick
@@ -324,11 +254,6 @@ void carve_labyrinth(Sculpt& s, const Plan& p, std::uint32_t& rng) {
     }
 }
 
-// ---- stage 4: lattice lobbies and pylons ------------------------------------
-// The fixed 4x4 shaft columns ([lattice.h]) land wherever the rotated massing
-// put mass or void — the module answers per node. Lobby bands every 8 cells
-// (air at 8k+3..8k+4 over a guaranteed floor at 8k+2) include the arrival band
-// z = 3 ([blame.h] kBlameGroundCoord, save.h kArrivalCoord).
 struct NodeInfo {
     bool pylon;
 };
@@ -344,9 +269,6 @@ void sculpt_lattice(Sculpt& s, const Plan& /*p*/, NodeInfo (&nodes)[kLatticeDim]
             nodes[ny][nx].pylon = pylon;
 
             if (pylon) {
-                // A free-standing concrete tower around the shaft: 7x7, full
-                // height, added only where the sculpt left void (a pylon
-                // passing through the platform becomes a tower in the town).
                 for (int z = 0; z < kDim; ++z)
                     for (int dy = -3; dy <= 3; ++dy)
                         for (int dx = -3; dx <= 3; ++dx)
@@ -382,9 +304,6 @@ void sculpt_lattice(Sculpt& s, const Plan& /*p*/, NodeInfo (&nodes)[kLatticeDim]
     }
 }
 
-// ---- grid stamping -----------------------------------------------------------
-// put_bits / put_sub — одна дверь ядра [world/matter_stamp.h] (2026-12-01).
-
 void stamp_sculpt(MacroGrid& g, SubField<CellType>& sm, Sculpt& s) {
     sm.clear();
     for (int z = 0; z < kDim; ++z)
@@ -396,10 +315,6 @@ void stamp_sculpt(MacroGrid& g, SubField<CellType>& sm, Sculpt& s) {
             }
 }
 
-// ---- stage 3c: bridges over the voids ---------------------------------------
-// Classification, not coordinates: a deck row is placed only where the sculpt
-// really left two solid anchors and a clear run between them — so bridges also
-// answer the severed cross rib, the pylons, whatever the carves produced.
 void stamp_deck_row(MacroGrid& g, SubField<CellType>& sm, int x0, int x1,
                     int y, int rows, int walkZ) {
     for (int row = 0; row < rows; ++row)
@@ -407,12 +322,6 @@ void stamp_deck_row(MacroGrid& g, SubField<CellType>& sm, int x0, int x1,
             put_bits(g, sm, x, y + row, walkZ - 1, 7, kGrateBars, kMatTread);
 }
 
-// The bridge stage is a pure SCAN, no coordinates: at every deck level, walk
-// each candidate row along x in plan space (plan x = 0 is inside wall A, so no
-// air run ever straddles the seam) and span every solid|air...air|solid gap
-// that is short enough to be a crossing and tall enough to walk. This is what
-// bridges the chasm, the slit, both town canyons, the well — and the pylons,
-// because a pylon face is just another solid answer.
 void stamp_bridges(MacroGrid& g, SubField<CellType>& sm, Sculpt& s,
                    const Plan& p, std::uint32_t& rng) {
     const int r = p.rot;
@@ -463,9 +372,6 @@ void stamp_bridges(MacroGrid& g, SubField<CellType>& sm, Sculpt& s,
     }
 }
 
-// Pylon catwalks: from every other lobby band, cast along +-x until a face
-// answers within 40 cells; a clear run becomes a 1-row grate. This is what
-// stitches a void pylon to the walls (and to a neighbouring pylon).
 void stamp_catwalks(MacroGrid& g, SubField<CellType>& sm, Sculpt& s,
                     const NodeInfo (&nodes)[kLatticeDim][kLatticeDim]) {
     for (int ny = 0; ny < kLatticeDim; ++ny) {
@@ -492,18 +398,6 @@ void stamp_catwalks(MacroGrid& g, SubField<CellType>& sm, Sculpt& s,
     }
 }
 
-// ---- stage 3d: serpentines and cornices -------------------------------------
-// A cantilevered switchback ladder hung on the OUTSIDE of a wall face: padic's
-// closed-riser flight (thickness 2/8, rise 1 per going 2) in a 2-cell-deep,
-// 10-cell strip of open air — flights and 2x2 landings, the abyss on the third
-// side. One leg drops 3 cells; legs alternate direction.
-//
-// TWO LANES, NOT ONE (owner's live playtest, 2026-08-17): descending and
-// returning legs each get their OWN 1-cell lane of the strip's depth — padic's
-// flight-A-row / flight-B-row split. The first build put both directions in
-// the same lane and the opposing flights CROSSED mid-span at almost the same
-// height: stair over stair, no way through. The landings span both lanes, so
-// the turn is: walk off lane A, cross the 2x2 landing, step down lane B.
 void stamp_serpentine(MacroGrid& g, SubField<CellType>& sm, int cx0, int y0,
                       int zTop, int zBot) {
     zTop -= (zTop - zBot) % 3; // land the last leg exactly on zBot's level
@@ -572,12 +466,6 @@ void stamp_faces(MacroGrid& g, SubField<CellType>& sm, const Plan& p,
                       rnd(rng, 32, 56), rnd(rng, 30, 110));
 }
 
-// Roof slabs live in the TOP quarter of the top wall cell — the padic sandwich
-// convention (a walking surface is words 6..7 of the cell BELOW your feet).
-// The first build hung them in the BOTTOM words of the cell above, which is a
-// cell that reads solid but has its mass at your ankles: the placement
-// resolver seated a body inside it and the body stuck (owner's playtest).
-// Interior cells only — the perimeter walls are already full concrete there.
 void stamp_roofs(MacroGrid& g, SubField<CellType>& sm,
                  const std::vector<Roof>& roofs) {
     for (const Roof& rf : roofs)
@@ -588,11 +476,6 @@ void stamp_roofs(MacroGrid& g, SubField<CellType>& sm,
             }
 }
 
-// ---- lattice ground truth ----------------------------------------------------
-// МОГИЛА ТЕЛЕПОРТ-ОБВЕСА (решение владельца 2026-08-27, как у падика):
-// hub-pad перекраска узловых слоёв и четыре синих угловых столба умерли с
-// бескабинным телепортом. Остался финальный re-clear шахты — чтобы ни один
-// суб-воксельный захлёст палуб/пролётов не запачкал кабинную колонну.
 void stamp_lattice_markers(MacroGrid& g, SubField<CellType>& sm) {
     for (int ny = 0; ny < kLatticeDim; ++ny) {
         for (int nx = 0; nx < kLatticeDim; ++nx) {
@@ -610,13 +493,6 @@ void stamp_lattice_markers(MacroGrid& g, SubField<CellType>& sm) {
 
 } // namespace
 
-// ПРОЁМЫ МОДУЛЯ — НОЛЬ, И ЭТО ОТВЕТ, А НЕ МОЛЧАНИЕ ([blame.h]).
-//
-// Отверстия блейма — сырые: `carve_labyrinth` выгрызает ходы, пасти открывают
-// их прямо в бездну, и ни у одного нет двух наличников, между которыми можно
-// повесить полотно ([door.h] — дверь живёт в проёме, а не в дыре). Пробьёт
-// модуль гермошлюз на спуске в город — наполнится ТЕЛО этой функции, и больше
-// ничего во всём дереве.
 std::uint32_t blame_doorways(int /*number*/, unsigned /*seed*/,
                              std::vector<Doorway>& /*out*/) {
     return 0;
@@ -630,14 +506,8 @@ void blame_declare_rules(World& world, int /*number*/, const FloorSpec& /*spec*/
     world.gravity().regime = kBlameGravity;
 }
 
-// Rules on top of finished geometry: the void carries no standing water and no
-// gas today — but a recycled World slot may still hold the previous floor's
-// fluids, and a restored snapshot carries geometry only, so both fields are
-// created-or-zeroed on every entry.
 void blame_apply_rules(World& world, int /*number*/, const FloorSpec& /*spec*/,
                        unsigned /*seed*/) {
-    // Поля воды и газа МЕРТВЫ (чистки 2026-08-24/25): вода — материя
-    // автомата, засев газа вырезан стабилизацией.
 }
 
 void generate_blame_floor(World& world, int number, const FloorSpec& spec,
@@ -689,18 +559,11 @@ void generate_blame_floor(World& world, int number, const FloorSpec& spec,
 
 std::uint32_t blame_rooms(int number, unsigned seed, FloorRooms& out,
                           const FloorSpec* spec) {
-    // Комнаты мегаструктуры (rooms-object C): у пустоты жильё одно — лобби
-    // решётки, «герметичная комната под городом» ([blame.md]). sculpt_lattice
-    // гарантирует воздух зоны 5x5 на КАЖДОМ узле (у пилона lr=2, у массива 3;
-    // зона агностична к геометрии — берём гарантированное ядро, не заглядывая
-    // в скульпт) и пол под ним; band k: воздух 8k+3..8k+4. Чистая функция —
-    // от (seed, number) здесь не зависит ничего, но сигнатура диспетчера
-    // едина, и будущая грамматика комнат города ею воспользуется.
     (void)number;
     (void)seed;
     (void)spec;
     std::int16_t declared[kVerbCount] = {};
-    declared[kVerbShelter] = 10; // гермолобби: за стеной лучше, чем снаружи (S13.3)
+    declared[kVerbShelter] = 10;
     std::uint32_t n = 0;
     for (int ny = 0; ny < kLatticeDim; ++ny)
         for (int nx = 0; nx < kLatticeDim; ++nx) {

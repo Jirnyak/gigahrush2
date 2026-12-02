@@ -1,4 +1,3 @@
-// Swapchain + image views. Recreatable on window resize.
 #pragma once
 
 #include <vulkan/vulkan.h>

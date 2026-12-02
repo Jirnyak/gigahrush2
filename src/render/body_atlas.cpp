@@ -1,6 +1,6 @@
 #include "render/body_atlas.h"
 
-#include "render/vk_buffer.h" // VulkanBuffer (staging), mem_tally
+#include "render/vk_buffer.h"
 #include "render/vk_common.h"
 #include "render/vk_device.h"
 

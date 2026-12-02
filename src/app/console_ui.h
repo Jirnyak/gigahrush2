@@ -1,7 +1,3 @@
-// Окно консоли разработчика (~) ([console.h]).
-//
-// Тонкая ImGui-оболочка над game::Console.
-// Вынесено из main.cpp в изолированный модуль UI.
 #pragma once
 
 #include "game/console.h"

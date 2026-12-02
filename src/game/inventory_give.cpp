@@ -2,22 +2,6 @@
 
 namespace giga::game {
 
-// Hand-written sibling of the generated table, same split as ranged_pick.cpp:
-// re-running the generator cannot clobber it.
-//
-// THE transfer primitive (problems.md §39, [inventory.md]): every path that
-// puts items INTO an 8x8 grid goes through here — pickup, container take,
-// quest reward — so the stack law lives once. Returns the UNPLACED remainder;
-// the caller decides what a remainder means (stays on the floor, stays in the
-// box, reward truncated) — this function never deletes anything.
-//
-// Two condition laws, both load-bearing ([inventory.h]):
-//   1. Pass 1 tops up only stacks of the SAME condition. Merging a ruined
-//      tool into a mint stack would either launder the ruin or infect the
-//      stack — different wear is a different stack, full stop.
-//   2. Pass 2 writes `condition` EXPLICITLY into the fresh slot. A slot freed
-//      by sale/spill keeps its stale wear byte (emptiers only zero item and
-//      count), and inheriting it would hand a mint pickup a dead man's wear.
 std::uint16_t inventory_give(Inventory& inv, ItemId id, std::uint16_t count,
                              std::uint8_t condition) {
     if (!item_valid(id) || count == 0) return count;

@@ -9,9 +9,6 @@ namespace giga::gpu {
 
 namespace {
 
-// Вид тела в экземпляр (И5в+г, [render/prop_mesh.h] seed/look): зерно палитры
-// и слой атласа | фракция | возраст. Без вида или без слоя — нули: часть
-// красится `color`, как до атласа.
 void stamp_look(PropInstance& inst, const Appearance* ap, std::uint16_t layer) {
     if (ap == nullptr || layer == 0) {
         inst.seed = 0;
@@ -31,10 +28,6 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
                                      PropPass& out) {
     out.clear_dynamic();
     const float fogEndSq = fogEnd * fogEnd;
-    // Toroidal (minimal-image) placement, identical to every pass: the body
-    // lands at the tile-copy nearest the camera, so one across the seam shows
-    // in front of the player instead of vanishing at the wrap. One shared
-    // definition (core/wrap.h), mirrored by prop.vert / cull.comp.
     const float period = kWorldExtent;
     std::uint32_t bodies = 0;
 
@@ -58,10 +51,6 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
         PropInstance inst{};
         inst.color = view.get<const Renderable>(e).color;
 
-        // ТЕЛО ИЗ ЧАСТЕЙ (CANON S28.3, И2): живое тело с позой рисуется
-        // частями своего плана, а не боксом коллайдера. Поза написана игровым
-        // проходом (`body_parts_step`), здесь она только читается. Торический
-        // образ — ОДИН на тело (сдвиг центра).
         if (const auto* bp = reg.try_get<BodyParts>(e);
             bp != nullptr && bp->count != 0) {
             const vec3 shift = c - tr.pos;
@@ -80,9 +69,6 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
 
         inst.origin = c;
         inst.scale = view.get<const AABB>(e).half * 2.0f;
-        // Tumbling bodies carry a RigidBody orientation; everything else draws
-        // axis-aligned (identity quat). Read-only skin over sim state —
-        // sim -> render only, as ever.
         bool isSphere = false;
         if (const auto* rb = reg.try_get<RigidBody>(e)) {
             inst.rot = rb->q;

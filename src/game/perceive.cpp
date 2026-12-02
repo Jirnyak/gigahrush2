@@ -5,26 +5,24 @@
 
 #include "core/rng.h"
 #include "core/wrap.h"
-#include "game/combat.h"            // Dead — труп не воспринимает и не воспринимается
-#include "game/embody.h"            // NpcRef
-#include "game/faction_relations.h" // вражда: ОДИН вопрос «враждебны ли двое»
-#include "game/prey.h"              // mob_hostile_to — монстр судит тело
-#include "game/guide.h"             // steer_claim, SteerRank, цели
-#include "game/investigate.h"       // kInvestigateMinSeverity — порог слуха
-#include "game/look.h"              // Look, looking_at — конус любого тела
-#include "game/mob_behaviour.h"     // behaviour_aggro_radius, kGazeCosHalfAngle
-#include "game/mob_spawn.h"         // MobRef
-#include "game/mob_table.h"         // mob_def — строка монстра
-#include "game/noise.h"             // loudest_heard — поле шума
+#include "game/combat.h"
+#include "game/embody.h"
+#include "game/faction_relations.h"
+#include "game/prey.h"
+#include "game/guide.h"
+#include "game/investigate.h"
+#include "game/look.h"
+#include "game/mob_behaviour.h"
+#include "game/mob_spawn.h"
+#include "game/mob_table.h"
+#include "game/noise.h"
 #include "game/npc_pool.h"
-#include "game/wander.h"            // kAggroRadius — дефолт зрения монстра
+#include "game/wander.h"
 #include "world/macro_grid.h"
 #include "world/types.h"
 
 namespace giga::game {
 
-// Глаз жителя и взгляд поведений — одна дальность (CANON S25.7: «вижу» у
-// одного тела — одно число). Литерал в perceive.h, источник — kGazeRange.
 static_assert(kWitnessSightM == kGazeRange,
               "дальность глаза жителя (perceive.h) обязана равняться kGazeRange");
 
@@ -47,9 +45,6 @@ float sense_sight_m(SenseClass cls, const MobRef* mr) {
     const SenseRow& row = kSenseRows[static_cast<std::size_t>(cls)];
     if (cls != SenseClass::Monster || mr == nullptr) return row.sightM;
     if (static_cast<std::size_t>(mr->kind) >= kMobKindCount) return row.sightM;
-    // Переопределение строкой монстра — та же форма «дефолт + поведение»,
-    // которой `behaviour_aggro_radius` работает с 2026-09: авторская дальность
-    // 2.15…30 м остаётся ровно той, что была, и перенос ничего не сдвигает.
     return behaviour_aggro_radius(
         static_cast<MobBehaviour>(mob_def(static_cast<MobKind>(mr->kind)).behaviour),
         row.sightM);
@@ -61,18 +56,11 @@ float sense_hearing_mult(SenseClass cls, const MobRef* mr) {
     if (static_cast<std::size_t>(mr->kind) >= kMobKindCount) return row.hearingMult;
     const MobBehaviour beh = static_cast<MobBehaviour>(
         mob_def(static_cast<MobKind>(mr->kind)).behaviour);
-    // Довод Безэхого — перенос референса дословно: «deadEcho && !revealed ->
-    // return false», а «revealed» в этом дереве не существует, поэтому отказ И
-    // ЕСТЬ его до-раскрытое поведение. Ноль множителя выражает это данными.
     return beh == MobBehaviour::DeadEcho ? 0.0f : row.hearingMult;
 }
 
 namespace {
 
-// «Враждебны ли двое» — ОДИН вопрос, две сегодняшние двери под ним. Монстр
-// судит фракцию жертвы таблицей `kMobVsFaction` (`mob_hostile_to`), житель —
-// изменяемой матрицей фракций (`bodies_hostile`). Это НЕ ветка «если игрок»:
-// развилка идёт по тождеству СУБЪЕКТА, что и требует S13.7a.
 bool hostile_pair(const NpcPool& pool, const FactionRelations& rel,
                   bool selfIsMob, NpcId selfId, bool otherIsMob, NpcId otherId) {
     if (selfIsMob) {
@@ -85,26 +73,6 @@ bool hostile_pair(const NpcPool& pool, const FactionRelations& rel,
     return bodies_hostile(rel, pool, selfId, otherId);
 }
 
-// ПЕРЕПИСЬ ТЕЛ С ТОЖДЕСТВОМ — по ней идут ОБА цикла прохода, наблюдатели и
-// цели.
-//
-// ЗАЧЕМ ОНА ЕСТЬ: ЛЕЧЕНИЕ ЗАМЕРЕННОГО ДЕФЕКТА (2026-11-12, этаж 0, Release,
-// `--prof`). Первая редакция прохода обходила `view<const Transform>` дважды
-// вложенно, а `Transform` носит ВСЁ, что стоит в мире: на этаже 0 это ~32 тысячи
-// пропов против ~500 тел. Проход стоил **77.6 мс на кадр из 98.7** (~9.7 мс на
-// тик, восемь тиков в кадре, остальные отброшены) — игра шла в 10 кадров в
-// секунду, и дело было не в лучах: маршей в тике пять. Шапка заголовка при этом
-// сообщала «0.166 мс на проход» — она мерила МАРШ и не мерила ПРОХОД (AGENTS.md
-// «Measure the thing»: метрика была зелёной, а кадр — нет).
-//
-// ФОРМА — «обход по записям» ([sim/cell_bins.h] `nearest_in_radius`): дальность
-// зрения 20-30 м накрывает тысячи клеток, поэтому поиск идёт по ТЕЛАМ, а не по
-// клеткам, и стоит O(тел) на наблюдателя независимо от радиуса. Перепись
-// собирается из видов ТОЖДЕСТВА (`MobRef`, `NpcRef`): EnTT ведёт многокомпонентный
-// вид по меньшему пулу, поэтому сборка стоит O(тел), а не O(сущностей).
-//
-// Указатели на строки тождества живут до конца прохода: проход рождает только
-// `Senses` и `Steer`, пулы `MobRef`/`NpcRef` он не трогает.
 struct Body {
     Entity e;
     vec3 pos;
@@ -127,11 +95,6 @@ void census_bodies(Registry& reg, LayerId layer, const GravityFrame& gf,
     for (auto e : mobs) {
         const Transform& tr = mobs.get<const Transform>(e);
         if (tr.layer != layer) continue;
-        // ТРУП НЕ ВОСПРИНИМАЕТ И НЕ ВОСПРИНИМАЕТСЯ — и `Dead` (тик смерти), и
-        // `Corpse` (после `finalize_deaths`, который снимает `Dead`, а `NpcRef`
-        // оставляет). Одного `Dead` мало: ревизор шутера 2026-11-30 нашёл, что
-        // осевший труп жителя оставался в переписи «врагом» — `bodies_hostile`
-        // спрашивает `pool.valid`, а не `alive`, — и к нему шла погоня.
         if (reg.any_of<Dead, Corpse>(e)) continue;
         out.push_back(Body{e, tr.pos, &mobs.get<const MobRef>(e),
                            reg.try_get<NpcRef>(e), eye_of(reg, e, tr.pos, gf)});
@@ -166,9 +129,6 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
     const std::uint64_t phase = tick % kPerceivePeriod;
     const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
 
-    // ПРОГРЕВ ПУЛОВ — снятие УБ, а не удобство: `Senses` и `Steer` рождаются
-    // ВНУТРИ живого вида, и закон дерева требует, чтобы хранилище существовало
-    // до его открытия (тот же довод, что у `steer_pool_warm` в [game/guide.h]).
     (void)reg.storage<Senses>();
     (void)reg.storage<Aim>(); // заявка прицела рождается внутри обхода (Ш2б)
     steer_pool_warm(reg);
@@ -227,14 +187,6 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                                   tnr != nullptr ? tnr->id : kInvalidNpc))
                     continue;
                 ++out.pairsNear;
-                // ПЕЛЕНГ «ОТ СЕБЯ К ЦЕЛИ», и порядок аргументов тут несущий:
-                // `wrap_delta_f(a,b)` есть `b − a`. Первая редакция этого
-                // файла держала его НАОБОРОТ — конус смотрел назад, а погоня
-                // вела ОТ врага; поймано гейтом нового сьюта до прогона.
-                // Конвенция — та же, что у погони (`wander.cpp`) и у
-                // `steer_to_zone`.
-                // ГЛАЗ К ГЛАЗУ (Ш2б): конус и луч судят одну пару точек —
-                // прежде пеленг шёл центр→центр, а луч глаз→глаз.
                 const float bx = wrap_delta_f(eye.x, other.eye.x, kWorldExtent);
                 const float by = wrap_delta_f(eye.y, other.eye.y, kWorldExtent);
                 const float bz = wrap_delta_f(eye.z, other.eye.z, kWorldExtent);
@@ -244,21 +196,12 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                 ++out.pairsCone;
                 // ОТСЕЧКА 3 — ЗАСЛОНЕНИЕ, одной дверью и ПОСЛЕДНЕЙ.
                 ++out.rays;
-                // БЛИЖАЙШИЙ ОБРАЗ, А НЕ СЫРАЯ КООРДИНАТА. `sub_march` берёт
-                // конец «как дан» (его контракт — снарядный интегратор ходит в
-                // непрерывных координатах), поэтому пара на шве тора
-                // маршировалась бы через ПОЛМИРА и была заслонена всегда.
-                // Пеленг выше уже свёрнут — здесь тот же ответ, в точке.
                 const vec3 at{eye.x + bx, eye.y + by, eye.z + bz};
                 if (sight_blocked(grid, eye, at)) {
                     ++out.occluded;
                     continue;
                 }
                 if (sen.visible < 255) ++sen.visible;
-                // РАВНЫЕ РАССТОЯНИЯ РАЗВОДИТ id, А НЕ ПОРЯДОК ОБХОДА: «ближайший
-                // враг» обязан быть свойством мира, а не памяти (тот же закон,
-                // что у `CellBins::nearest_in_radius`). Иначе смена порядка
-                // переписи меняла бы исход на симметричной сцене.
                 if (sen.foe == entt::null || d2 < bestDist2 ||
                     (d2 == bestDist2 && t < sen.foe)) {
                     bestDist2 = d2;
@@ -269,9 +212,6 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
             }
         }
 
-        // ЗАЯВКА ЦЕЛИ. Восприятие СКОРОСТИ НЕ ПИШЕТ — у него нет `Velocity` в
-        // виде, поэтому второй писатель здесь НЕВЫРАЗИМ, а не запрещён
-        // (сильнейшая форма гейта, CANON S25.4).
         const bool immobile =
             mr != nullptr &&
             static_cast<std::size_t>(mr->kind) < kMobKindCount &&
@@ -279,9 +219,6 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
              static_cast<std::uint8_t>(AiFlag::Immobile)) != 0;
         if (sen.foe != entt::null) {
             ++out.sawFoe;
-            // ЗАЯВКА ПРИЦЕЛА (Ш2б): тело смотрит НА того, кого видит — глазом на
-            // его глаз, с вертикалью; `look_step` читает её старше хода.
-            // Носитель камеры смотрит камерой — заявка ему не нужна.
             if (!human) {
                 ++out.claimAim;
                 reg.emplace_or_replace<Aim>(
@@ -296,9 +233,6 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                               mob_def(static_cast<MobKind>(mr->kind)).speedMmps) *
                               0.001f
                         : kWalkSpeedMps;
-                // К СУЩНОСТИ — ОДНОЙ ДВЕРЬЮ ПЕЛЕНГА (CANON S30 п.5): враг в
-                // другой зоне — нав в его зону, хоть он и виден; в моей —
-                // пеленг; упёрся — цель брошена, тело ведёт слабейший.
                 Target chase;
                 if (steer_pursue(reg, e, zones, gf, ground, pos, bestBearing,
                                  bestBearing, sp, SteerRank::Chase, chase) &&
@@ -308,11 +242,6 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
             continue;  // ЗРЕНИЕ СТАРШЕ СЛУХА — услышанное уже не нужно
         }
 
-        // СЛУХ — диффузное поле шума, тот же вопрос, что задавал `investigate`.
-        // ГЛУХОЙ НЕ СПРАШИВАЕТ ПОЛЕ ВОВСЕ. Ноль множителя нельзя отдать
-        // `loudest_heard`: он начинается с `mult > 0 ? mult : 1.0f`, то есть
-        // КОЭРСИТ ноль в единицу, и «глухой по построению» стало бы ложью
-        // шапки. Поймано гейтом нового сьюта (блок 3b) до прогона.
         const float hearMult = sense_hearing_mult(cls, mr);
         if (hearMult <= 0.0f) continue;
         float dist = 0.0f;
@@ -325,10 +254,6 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         sen.heardSev = n->severity;
         if (immobile || human) continue;
         if (dist <= kInvestigateArriveRadius) {
-            // ПРИБЫЛ. Стоит у звука, а не вращается вокруг точки: это и есть
-            // «ищет», и это единственный устойчивый ответ — рулить на цель, на
-            // которой стоишь, значит нормировать ноль. Перенос из снесённого
-            // прохода слуха вместе с его доводом.
             if (steer_claim(reg, e, tick, SteerRank::Noise, target_hold()))
                 ++out.claimNoise;
             continue;
@@ -341,7 +266,6 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                                    mob_def(static_cast<MobKind>(mr->kind)).speedMmps) *
                                    0.001f
                              : kWalkSpeedMps;
-        // К ТОЧКЕ — той же дверью, что к сущности (CANON S30 п.5).
         const vec3 toNoise{hx, hy, hz};
         Target heard;
         if (steer_pursue(reg, e, zones, gf, ground, pos, toNoise, toNoise, sp,

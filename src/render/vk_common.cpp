@@ -2,19 +2,6 @@
 
 namespace giga::gpu {
 
-// Every VkResult that is core in Vulkan 1.0-1.2 (which is what vk_device.cpp asks
-// for: app.apiVersion = VK_API_VERSION_1_2), plus the three surface/display codes
-// that have lived in vulkan_core.h since 1.0. Nothing from 1.3 or from a
-// platform-gated extension header, so this compiles identically on the LunarG
-// Windows SDK and on Homebrew's MoltenVK headers.
-//
-// VK_ERROR_DEVICE_LOST is the reason this table was completed. It is what a
-// driver returns after a GPU hang or a timeout — i.e. the single most likely
-// result of a performance experiment that goes wrong, a bad barrier, or an
-// over-long submission — and it used to print as "VK_ERROR_<other>", which sends
-// the reader looking in the wrong place. Two of the call sites
-// (vk_renderer.cpp acquire and present) print only this string and not the numeric
-// code, so an unnamed result there is genuinely unrecoverable information.
 const char* vk_result_str(VkResult r) {
     switch (r) {
     case VK_SUCCESS: return "VK_SUCCESS";

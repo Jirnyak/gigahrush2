@@ -1,6 +1,4 @@
 #version 450
-// Fullscreen triangle for the raymarch pass — no vertex buffers; three
-// oversized corners cover the screen and the DDA runs per-fragment.
 layout(location = 0) out vec2 vNdc;
 
 void main() {

@@ -2,15 +2,15 @@
 
 #include <cmath>
 
-#include "core/wrap.h"       // wrap_macro — the body's cell is a toroidal lookup
+#include "core/wrap.h"
 #include "ecs/components.h"
-#include "game/embody.h"     // NpcRef
+#include "game/embody.h"
 #include "game/inventory.h"
-#include "game/deed.h"       // deed_publish — невольный слив = деяние (S19), факт в шину
-#include "world/destruct.h"  // set_sub_material / sub_material_at — моча как материя
-#include "world/materials.h" // kMatUrine; воздух — kCellAir (macro_grid.h)
-#include "world/types.h"     // kCellSize — pos -> macro cell, the one conversion
-#include "world/world.h"     // World::gravity — уклон лужи по гравитации
+#include "game/deed.h"
+#include "world/destruct.h"
+#include "world/materials.h"
+#include "world/types.h"
+#include "world/world.h"
 
 namespace giga::game {
 
@@ -30,9 +30,6 @@ float clamp_need(float v) {
     return v;
 }
 
-// Meter `rate` points out of a pending queue into a pressure bar. The amount that
-// does not fit under the 100 cap is discarded, not held — matching the reference,
-// where an overflowing bladder does not keep a backlog.
 void digest(float& pending, float& actual, float rate) {
     if (pending <= 0.0f) return;
     const float moved = pending < rate ? pending : rate;
@@ -47,11 +44,6 @@ float top_up(float& bar, float amount) {
     bar = clamp_need(bar + amount);
     return bar - before;
 }
-
-// (`find_player` / `use_best_for` — мгновенный путь утоления НОСИТЕЛЯ КАМЕРЫ,
-// со своим поиском тела по `CameraTag` и своим правилом выбора из сумки, —
-// СНЕСЕНЫ 2026-11-14: утоление одной дверью для любого тела, окном `Acting`,
-// предмет выбирает человек кнопкой «Использовать» (CANON S27.1, [game/serve.h]).)
 
 } // namespace
 
@@ -69,10 +61,6 @@ Needs needs_roll(std::uint32_t seed) {
     return n;
 }
 
-// Salt for the substitute needs roll. Distinct from every other hash stream so
-// the substituted values are uncorrelated with worldgen and the macro tick.
-// Приехал из анонимного пространства `ai.cpp` вместе с `needs_for` 2026-10-01 —
-// значение то же, поэтому ни одно решение ни одного тела не сдвинулось.
 inline constexpr std::uint32_t kSaltNeedsSubstitute = 0x0a1eed5u;
 
 void needs_new_trip(NpcPool& pool, NpcId id) {
@@ -88,10 +76,6 @@ Needs needs_row_for(NpcPool& pool, NpcId id) {
 
 Needs needs_roll_resident(std::uint32_t seed) {
     Needs n = needs_roll(seed);
-    // Built by RUNNING the real clock rather than by inventing a second set of
-    // bands: a resident's state is then always a state the ordinary clock could
-    // have produced, and retuning any drain moves the residents with it for free.
-    // Its own hash stream, so the phase is uncorrelated with the five bar rolls.
     const float phase =
         u01(giga::hash_u32(seed ^ 0xd4ec1e5eu)) * kResidentPhaseMaxSec;
     needs_advance(n, phase);
@@ -105,9 +89,6 @@ void needs_advance(Needs& n, float dt, ReliefResult* voided) {
     n.sleep = clamp_need(n.sleep - kSleepDrainPerSec * dt);
     digest(n.pendingPee, n.pee, kPeeDigestPerSec * dt);
     digest(n.pendingPoo, n.poo, kPooDigestPerSec * dt);
-    // НЕВОЛЬНОЕ ОБЛЕГЧЕНИЕ (владелец 2026-08-28): кап не состояние, а
-    // событие — давление слилось, бар пошёл заново, очередь продолжает
-    // метериться в пустое. Урона от давлений больше не существует.
     if (n.pee >= kNeedMax) {
         if (voided) voided->pee += n.pee;
         n.pee = 0.0f;
@@ -139,9 +120,6 @@ std::uint8_t needs_warn_mask(const Needs& n) {
 }
 
 float needs_hp_rate(const Needs& n) {
-    // Additive across every failed need, capped by nothing: both at once is
-    // 0.8 HP/s. Sleep is absent on purpose — see the header. Давления тоже:
-    // кап сливается клоком (невольное облегчение), урона не существует.
     const std::uint8_t f = needs_failed_mask(n);
     float rate = 0.0f;
     if (f & NeedFood)  rate += kHungerHpPerSec;
@@ -181,20 +159,6 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
     NeedsTick out;
     if (dt <= 0.0f) return out;
 
-    // ONE SWEEP over the embodied bodies of this layer, camera holder included as an
-    // ordinary row. There is no player branch in the loop — only a per-body question
-    // ("does this entity hold CameraTag") that decides which seed roll it gets and
-    // whose numbers land in the report ([jirnyak.md] §9: key on the component, never
-    // on an identity).
-    //
-    // ITERATING WHILE DAMAGING — SAFE BECAUSE THE POOL IS WARMED, not because no
-    // component is born. The old note here said `apply_damage` "creates NO
-    // component" — false: on a lethal blow it emplaces `Dead` ([combat.cpp]
-    // apply_damage tail), and the BIRTH of a pool under a live view is the class
-    // `mob_attack_step` is split in two for. So the `Dead` pool is warmed before
-    // the view opens (the rule `place_errand_step` and `serve_step` follow);
-    // emplacing an element into an existing pool moves nothing this view holds.
-    // (Caught by the review of the satiation door, 2026-11-14.)
     (void)reg.storage<Dead>();
     auto view = reg.view<const NpcRef, const Transform>();
     for (auto e : view) {
@@ -205,47 +169,17 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
 
         const bool camera = reg.all_of<CameraTag>(e);
         Needs& n = pool.needs(id);
-        // Lazy roll, the way `player_melee_step` attaches PlayerMelee lazily: no
-        // spawn path, elevator or possession has to remember to seed the clock.
-        // Seeded from the record id, so the same body is the same body across a
-        // reload — and every body is seeded at its own point of the day, so a
-        // floor is not 419 people who all ate breakfast on the same frame.
-        //
-        // ВЕТКИ «ЕСЛИ НОСИТЕЛЬ КАМЕРЫ — СЫТЫЙ БРОСОК» ЗДЕСЬ БОЛЬШЕ НЕТ
-        // (решение владельца 2026-11-14, ответ (б): «сытый старт сохранить, но
-        // как данные начала новой игры, а не ветку в клоке»; S27.17 п.7 «везде
-        // особенного игрока выжечь»). Клок сеет любую строку одним законом;
-        // сытым начинает тело, которое НОВАЯ ИГРА назвала началом поездки, —
-        // `needs_new_trip`, шагом новой игры, до первого тика.
         if (n.seeded == 0) n = needs_roll_resident(giga::hash_u32(id + 1u));
 
         ReliefResult voided;
         needs_advance(n, dt, &voided);
-        // ДЕЯНИЕ «невольный слив» (S19): позиция и тело в руках только
-        // здесь. Цена/уместность/свидетели — целиком у witness_step.
         if (bus != nullptr && (voided.pee > 0.0f || voided.poo > 0.0f))
             deed_publish(*bus, kVerbToilet, e, kInvalidNpc, tr.pos, tick);
-        // МОЧА — материя мира, и у ЛЮБОГО тела (S7, S27.17 п.7): субвоксель
-        // `kMatUrine` в точке тела, дальше её ведёт автомат. Ветки «если это
-        // носитель камеры» здесь нет: прежде клок отдавал флажок только про
-        // камеру, и толпа сливалась бесследно.
-        // Слив мгновенный — процесса нет, атомы разом (`kReliefUrineAtoms`).
         if (voided.pee > 0.0f && world != nullptr && excreted != nullptr)
             out.puddles += static_cast<std::uint32_t>(
                 relief_urine(*world, tr.pos, kReliefUrineAtoms, *excreted));
         ++out.bodies;
 
-        // АМБИЕНТНАЯ РЕГЕНЕРАЦИЯ ПО ВИДУ КОМНАТЫ УМЕРЛА (rooms-object F,
-        // S12.2: вида нет; S12.5: потребление РЕАЛЬНОЕ — NPC берёт предмет и
-        // ест его). Возвращает agent-goals: цель «есть» ведёт к комнате с
-        // предложением, изъятие предмета из контейнера двигает нужду.
-
-        // HEAL BANK SPILL — the mirror of the hpDebt drain below, and deliberately
-        // NOT behind that section's `rate <= 0` early-out: a body healing in a
-        // Medical room usually has no failed need at all, and gating the spill on
-        // starvation would make the ward heal only the starving. Whole HP moves,
-        // the fraction stays banked. NOT routed through apply_damage: healing is
-        // not a damage channel and must not wake armour or knockback.
         if (n.hpBank >= 1.0f) {
             const float whole = std::floor(n.hpBank);
             n.hpBank -= whole;
@@ -268,11 +202,6 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
         const float rate = needs_hp_rate(n);
         if (rate <= 0.0f) continue;
 
-        // HP is an integer and the slowest drain is 0.1 HP/s, which at the 125 Hz sim
-        // step is 0.00083 HP — truncating that to an int every step would make
-        // starvation cost exactly nothing, forever. So the fraction is BANKED in the
-        // row and only whole HP is ever spent. The debt is deliberately not forgiven
-        // when a need is topped back up: unpaid damage is still owed.
         n.hpDebt += rate * dt;
         if (n.hpDebt < 1.0f) continue;
 
@@ -333,19 +262,11 @@ ConsumeResult apply_consumable(Needs& n, ItemId item, std::int16_t hp,
     if (share > 1.0f) share = 1.0f;
 
     const UseEffect eff = static_cast<UseEffect>(item_def(item).useEffect);
-    // ДОЛЯ ПРЕДМЕТА (окно-поток, S27.1 2026-11-14): каждая величина ниже — от
-    // `a`, и умножение здесь ОДНО, поэтому бар, очередь пищеварения и побочки
-    // таблетки текут в одной пропорции. Цена HP — НЕ доля: её платят один раз,
-    // когда предмет взят (см. `hpCost` ниже и [game/serve.h]).
     const float a = static_cast<float>(item_def(item).useA) * share;
     if (a <= 0.0f) return out;   // nothing to give; `used` stays false
 
     float pooShare = 0.0f;
     float peeShare = 0.0f;
-    // ONE source for the cost, because the room's selection rule ranks on it
-    // (`best_lying@serve.cpp`): a switch here and a second switch there would drift,
-    // and the drift would be invisible — selection would keep calling a row free
-    // while eating it charged 6 HP.
     const std::int16_t cost = consumable_hp_cost(item);
 
     switch (eff) {
@@ -356,10 +277,6 @@ ConsumeResult apply_consumable(Needs& n, ItemId item, std::int16_t hp,
             break;
 
         case UseEffect::FeedPsi:
-            // Psi is not modelled in gigahrush2, so the psi half of `kulich` is
-            // dropped and only its food half lands. The generic 0.7 share gives it
-            // 24.5 points of bowel pressure against the reference's authored 25 —
-            // within 2 %, so it does not earn a special case.
             out.food = top_up(n.food, a);
             pooShare = kFeedPooShare;
             peeShare = kFeedPeeShare;
@@ -383,9 +300,6 @@ ConsumeResult apply_consumable(Needs& n, ItemId item, std::int16_t hp,
             break;
 
         case UseEffect::SleepingPills:
-            // The one item that restores sleep, and it charges for it in the other
-            // three bars. Not a food or a drink: `item_feeds`/`item_hydrates` both
-            // reject it; through the one door it is the verb `sleep`.
             out.sleep = top_up(n.sleep, a);
             n.water = clamp_need(n.water - kSleepingPillsWaterCost * share);
             n.food  = clamp_need(n.food  - kSleepingPillsFoodCost * share);
@@ -436,14 +350,6 @@ float needs_body_total(VerbId verb) {
 
 SatisfyResult needs_satisfy(Needs& n, VerbId verb, float amount) {
     SatisfyResult out;
-    // Запас: бар РАСТЁТ, и сколько реально легло, отвечает `top_up` — тот же
-    // файловый хелпер, которым кладёт в бар `apply_consumable`. Своя копия
-    // клампа здесь была написана и СНЕСЕНА тем же часом: «что ЛАНДЕД, а не
-    // число на жестянке» — правило в три строки, и вторая его реализация
-    // рядом с первой есть ровно тот дефект, от которого правило и существует.
-    //
-    // Нулевая величина у запаса — «место ничего не даёт», и это `served ==
-    // false` ЗНАЧЕНИЕМ: вызывающий по нему решает, начинать ли деяние.
     const auto fill = [&](float& bar) {
         if (amount <= 0.0f) return false;
         out.gained = top_up(bar, amount);
@@ -469,10 +375,6 @@ SatisfyResult needs_satisfy(Needs& n, VerbId verb, float amount) {
             out.peeQueued = amount * kDrinkPeeShare;
             break;
         case kVerbToilet: {
-            // ДАВЛЕНИЕ, А НЕ ЗАПАС: бар падает. Сколько снять — `amount`, а
-            // ВЕЛИЧИНУ ДЕЯНИЯ облегчения называет тело (`needs_body_total`):
-            // окно-поток делит её на кванты, и за всё окно тело опорожняется
-            // целиком — закон клавиши P владельца 2026-08-28 на любое тело.
             if (amount <= 0.0f) break;
             const ReliefResult r = relieve_needs(n, amount, amount);
             out.gained = r.pee + r.poo;

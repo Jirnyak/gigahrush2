@@ -1,6 +1,6 @@
 #include "render/vk_renderer.h"
 
-#include "render/vk_buffer.h"  // mem_tally — учёт видеопамяти образов
+#include "render/vk_buffer.h"
 
 #include "render/render_io.h"
 #include "render/vk_common.h"
@@ -19,7 +19,7 @@ namespace {
 
 // Push-константы пост-паса; раскладка зеркалит post_pass.frag.
 struct PostPush {
-    float params0[4];    // timeSec, СВОБОДЕН (бывш. экспозиция), crtEnabled, chromAberr
+    float params0[4];
     float params1[4];    // curvature, scanlineIntensity, vignettePower, phosphorWash
     float resolution[4]; // w, h, 1/w, 1/h
 };
@@ -126,12 +126,6 @@ bool VulkanRenderer::create_render_pass() {
     sub.pDepthStencilAttachment = &depthRef;
 
     VkSubpassDependency deps[2]{};
-    // EXTERNAL -> scene. HDR-таргет ОДИН на все кадры в полёте, и предыдущий
-    // кадр читает его ФРАГМЕНТ-ШЕЙДЕРОМ пост-паса: без FRAGMENT_SHADER в
-    // srcStageMask layout-переход UNDEFINED (discard) нового кадра не
-    // упорядочен против этого чтения — write-after-read гонка форка. Для
-    // WAR достаточно execution-зависимости, поэтому srcAccessMask пуст и
-    // второй таргет не нужен.
     deps[0].srcSubpass = VK_SUBPASS_EXTERNAL;
     deps[0].dstSubpass = 0;
     deps[0].srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
@@ -532,31 +526,15 @@ void VulkanRenderer::destroy_present_semaphores() {
 }
 
 bool VulkanRenderer::acquire_frame(SDL_Window* window) {
-    // Презентные ресурсы могли не родиться: `recreate` чистит семафоры и
-    // `imagesInFlight` ПЕРВЫМИ делом, а дальше любая из пяти его creation'ов
-    // вправе отказать — и тогда вектор остаётся ПУСТЫМ. Индексация по
-    // `currentImageIndex` ниже была бы чтением за концом, то есть падением
-    // вместо ещё одной попытки. Alt-tab и ресайз — самый частый путь сюда.
     if (imagesInFlight.empty()) {
         if (!recreate(window))
             std::fprintf(stderr, "[vk] пересоздание свапчейна отказало — кадр "
                                  "пропущен, попытка повторится\n");
         return false;
     }
-    // Код возврата ожидания обязателен: без него кадр едет по УТЕРЯННОМУ
-    // девайсу молча, и первым симптомом становится не строка в логе, а мусор
-    // на экране или зависание на следующем заборе. Соседний
-    // `voxel_mirror.cpp` то же ожидание уже оборачивает — это было
-    // исключением из собственной конвенции, а не стилем.
     VK_TRY(vkWaitForFences(dev->device, 1, &inFlight[currentFrame], VK_TRUE,
                            UINT64_MAX));
 
-    // The fence just waited on belongs to this slot's submission from
-    // kMaxFramesInFlight frames ago, so that frame's timestamps are now complete
-    // and readable with no additional stall. This is the only correct place for
-    // the readback: earlier would block on in-flight GPU work and inflate the
-    // very numbers being measured, and later would be after frame_begin() has
-    // reset the range. See GpuTimer::collect.
     timer.collect(currentFrame);
 
     VkResult acq = vkAcquireNextImageKHR(
@@ -579,16 +557,6 @@ bool VulkanRenderer::acquire_frame(SDL_Window* window) {
                                UINT64_MAX));
     imagesInFlight[currentImageIndex] = inFlight[currentFrame];
 
-    // ЗАБОР ЗДЕСЬ НЕ СБРАСЫВАЕТСЯ — он сбрасывается в `end_frame` ровно перед
-    // `vkQueueSubmit`, и это лечение вечного зависания, а не вкусовщина.
-    // Сброшенный здесь забор остаётся НЕСИГНАЛЬНЫМ, если кадр умрёт между
-    // этой точкой и сабмитом, а умереть он вправе дважды: отказом
-    // `vkBeginCommandBuffer` ниже и отказом `vkEndCommandBuffer` в `end_frame`.
-    // Оба пути возвращают false ДО сабмита, который единственный этот забор
-    // сигналит, — и следующий кадр садится на `vkWaitForFences(UINT64_MAX)`
-    // навсегда. Инвариант теперь один и проверяемый: забор НЕ СИГНАЛЕН только
-    // между своим сбросом и своим сабмитом, а между ними нет ни одного
-    // выхода.
     VkCommandBuffer c = cmd[currentFrame];
     vkResetCommandBuffer(c, 0);
     VkCommandBufferBeginInfo bi{};
@@ -676,7 +644,7 @@ void VulkanRenderer::begin_post_pass() {
 
     PostPush push{};
     push.params0[0] = static_cast<float>(SDL_GetTicks()) / 1000.0f;
-    push.params0[1] = 0.0f; // свободный слот (бывш. экспозиция, вырезана)
+    push.params0[1] = 0.0f;
     push.params0[2] = (crtEnabled && !stereo3d) ? 1.0f : 0.0f;
     push.params0[3] = chromaticAberration;
     push.params1[0] = crtCurvature;
@@ -697,15 +665,9 @@ bool VulkanRenderer::end_frame(SDL_Window* window) {
     VkCommandBuffer c = cmd[currentFrame];
     vkCmdEndRenderPass(c); // закрывает ПОСТ-пас (begin_post_pass обязателен)
 
-    // A pending capture is recorded HERE: after the render pass, before submit and
-    // present. This is the only point at which the swapchain image is legally ours to
-    // read — handed to us by vkAcquireNextImageKHR and not yet handed back.
     if (captureTo_ != VK_NULL_HANDLE &&
         (swapchain_->extent.width != captureExtent_.width ||
          swapchain_->extent.height != captureExtent_.height)) {
-        // Свопчейн пересоздался между запросом и копией — буфер захвата
-        // сайзился под старый extent, копия нового размера писала бы за
-        // его конец. Захват роняем громко; вызывающий увидит !capture_done.
         std::fprintf(stderr,
                      "[shot] capture dropped: swapchain %ux%u != requested "
                      "%ux%u\n",
@@ -760,10 +722,6 @@ bool VulkanRenderer::end_frame(SDL_Window* window) {
     si.pCommandBuffers = &c;
     si.signalSemaphoreCount = 1;
     si.pSignalSemaphores = &renderFinished[currentImageIndex];
-    // Сброс забора — последнее, что происходит до сабмита, который его и
-    // сигналит (см. длинный довод в `acquire_frame`). `vkQueueSubmit` требует
-    // забор НЕсигнальным, поэтому порядок этих двух строк обязателен, а
-    // отсутствие выходов между ними — и есть весь инвариант.
     VK_TRY(vkResetFences(dev->device, 1, &inFlight[currentFrame]));
     VK_TRY(vkQueueSubmit(dev->graphicsQueue, 1, &si, inFlight[currentFrame]));
     // Only now are this slot's queries worth reading: before the submit the GPU
@@ -784,9 +742,6 @@ bool VulkanRenderer::end_frame(SDL_Window* window) {
     if (pr == VK_ERROR_OUT_OF_DATE_KHR || pr == VK_SUBOPTIMAL_KHR
         || framebufferResized) {
         framebufferResized = false;
-        // Отказ пересоздания больше не проглатывается: он оставляет
-        // `imagesInFlight` пустым, и прежде это всплывало чтением за концом
-        // вектора в следующем `acquire_frame`, а не строкой в логе.
         if (!recreate(window)) {
             std::fprintf(stderr, "[vk] пересоздание свапчейна отказало "
                                  "(%s на present)\n", vk_result_str(pr));

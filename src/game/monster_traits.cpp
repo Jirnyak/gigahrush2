@@ -1,33 +1,19 @@
-// Trait readers. The DATA lives in the generated monster_traits_table.cpp; this file
-// is the behaviour, and every function in it is either pure or a single component
-// write.
 #include "game/monster_traits.h"
 
 #include <cmath>
 
-#include "core/wrap.h"        // wrap_macro — x/y/z all wrap, so no bare divide
-#include "game/combat.h"      // Armour, DamageChannel, kDamageChannels
-#include "world/medium.h"     // medium_level_data, kWetQuanta — порог мокрого один
-#include "world/types.h"      // kCellSize
+#include "core/wrap.h"
+#include "game/combat.h"
+#include "world/medium.h"
+#include "world/types.h"
 
 namespace giga::game {
 
-// The resist vector is copied element-wise onto Armour::resist, so the two widths are
-// the same number or the copy below silently truncates. Pinned here rather than in the
-// header so monster_traits.h does not have to include combat.h.
 static_assert(sizeof(MonsterTraits::resist) / sizeof(std::int8_t) == kDamageChannels,
               "MonsterTraits::resist width must match the damage channel count");
 
 namespace {
 
-// The default row. All multipliers are kTraitUnit, so every `trait_*_mult` returns
-// exactly 1.0f for a kind the CSV does not author — a caller cannot tell the default
-// row from an authored row of ones, which is the point: there is no special case.
-// ПОРЯДОК ПОЛЕЙ — порядок MonsterTraits ([monster_traits.h]): с каналом «химия»
-// (1580c00d) vulnFloorPct переехал за baitMask, а эта рукописная строка осталась
-// по старому — множитель хода в жидкости получал 0 (немаркированный моб
-// застывал в жидкости), реген в воде — единицу (регенерировал в воде). Суд — suite_monster.inl
-// «строка по умолчанию тождественна единицам».
 const MonsterTraits kDefaultRow = {
     {0, 0, 0, 0, 0, 0},
     static_cast<std::uint8_t>(TerrainPref::Any),
@@ -49,10 +35,6 @@ const MonsterTraits& monster_traits(std::uint8_t kind) {
     return kMonsterTraits[i];
 }
 
-// ---------------------------------------------------------------------------
-// Wet query
-// ---------------------------------------------------------------------------
-
 bool cell_wet(const std::uint32_t* medium, int x, int y, int z) {
     if (!medium) return false;
     const std::size_t ci =
@@ -62,10 +44,6 @@ bool cell_wet(const std::uint32_t* medium, int x, int y, int z) {
 
 bool pos_wet(const std::uint32_t* medium, const vec3& pos) {
     if (!medium) return false;
-    // floor(), not a truncating cast: a body standing at x = -0.4 sits in cell -1,
-    // and `static_cast<int>` would put it in cell 0 on the far side of the wrap.
-    // Positions are wrapped into [0, kWorldExtent) by physics, so this only bites on
-    // a caller passing an unwrapped delta — which wrap_macro then fixes anyway.
     const float inv = 1.0f / kCellSize;
     const int cx = static_cast<int>(std::floor(pos.x * inv));
     const int cy = static_cast<int>(std::floor(pos.y * inv));
@@ -73,17 +51,9 @@ bool pos_wet(const std::uint32_t* medium, const vec3& pos) {
     return cell_wet(medium, cx, cy, cz);
 }
 
-// ---------------------------------------------------------------------------
-// Terrain-keyed multipliers
-// ---------------------------------------------------------------------------
-
 float trait_wet_regen_hps(std::uint8_t kind) {
     return static_cast<float>(monster_traits(kind).wetRegenMilliHps) * 0.001f;
 }
-
-// ---------------------------------------------------------------------------
-// Counterplay
-// ---------------------------------------------------------------------------
 
 std::int16_t trait_counterplay_damage(std::uint8_t kind, std::uint8_t channel,
                                       std::int16_t base, std::int16_t maxHp) {
@@ -106,10 +76,6 @@ std::int16_t trait_counterplay_damage(std::uint8_t kind, std::uint8_t channel,
                : static_cast<std::int16_t>(floorDmg);
 }
 
-// ---------------------------------------------------------------------------
-// Armour installation
-// ---------------------------------------------------------------------------
-
 bool sync_monster_armour(Registry& reg, Entity e, std::uint8_t kind) {
     if (!reg.valid(e)) return false;
     const MonsterTraits& t = monster_traits(kind);
@@ -119,10 +85,6 @@ bool sync_monster_armour(Registry& reg, Entity e, std::uint8_t kind) {
         if (t.resist[i] != 0) any = true;
 
     if (!any) {
-        // REMOVE rather than leave a zeroed component behind. A zero-resist Armour is
-        // functionally inert, but it would make `apply_damage`'s `try_get<Armour>` hit
-        // on every mob in the game — 68 of 69 kinds — turning a storage miss into a
-        // pointer chase per hit for no mitigation at all.
         if (reg.all_of<Armour>(e)) reg.remove<Armour>(e);
         return false;
     }

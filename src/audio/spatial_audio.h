@@ -1,4 +1,3 @@
-// 3D Toroidal Spatial Audio, Constant-Power Azimuth Panning & Voxel Occlusion Filter.
 #pragma once
 
 #include "audio/audio_types.h"

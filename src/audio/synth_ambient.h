@@ -1,5 +1,3 @@
-// SECAM 15.625 kHz CRT flyback coil whine, 100 Hz Soviet fluorescent ballast hum with starter crackle,
-// and low-frequency subterranean megastructure rumble / pipe resonance.
 #pragma once
 
 #include "audio/audio_types.h"

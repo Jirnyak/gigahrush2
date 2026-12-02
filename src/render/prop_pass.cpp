@@ -51,8 +51,6 @@ bool make_module(VkDevice dev, const std::vector<char>& spv, VkShaderModule* m) 
 
 } // namespace
 
-// ─────────────────────── init / destroy ──────────────────────────────────────
-
 bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
                     VkRenderPass renderPass, const char* shaderDir) {
     dev_ = dev;
@@ -67,10 +65,6 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
         }
     }
 
-    // ONE shared instance buffer per frame (src + culled), sized by the two
-    // articles: (kRootPropInstances + kMaxBodies) × 64 B = 16 MiB each. Ranges
-    // are cut by upload_instances(); range starts must be legal SSBO bind
-    // offsets, so derive the alignment (in instances) from the device limit.
     {
         const VkDeviceSize minAlign =
             dev_->props.limits.minStorageBufferOffsetAlignment;
@@ -129,7 +123,6 @@ bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
     std::vector<char> vsrc, fsrc;
     if (!read_file(join(shaderDir, "prop.vert.spv"), vsrc)) return false;
 
-    // ОДНА фрагментная стадия на оба набора (шаг 2в, см. record() в шапке).
     if (!read_file(join(shaderDir, "prop.frag.spv"), fsrc)) return false;
 
     VkShaderModule vs = VK_NULL_HANDLE, fs = VK_NULL_HANDLE;
@@ -159,20 +152,6 @@ bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
     bindings[1].stride    = sizeof(PropInstance);
     bindings[1].inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
 
-    // Attribute layout must match prop.vert exactly:
-    //  loc 0 = inPos      (binding 0, PropVertex::pos)
-    //  loc 1 = inNormal   (binding 0, PropVertex::normal)
-    //  loc 2 = inOrigin   (binding 1, PropInstance::origin)
-    //  loc 3 = inRot      (binding 1, PropInstance::rot, quaternion xyzw)
-    //  loc 4 = inColor    (binding 1, PropInstance::color)
-    //  loc 5 = inMat      (binding 1, PropInstance::matId     as R8_UINT)
-    //  loc 6 = inEmissive (binding 1, PropInstance::emissive  as R8_UINT)
-    //  loc 7 = inFlags    (binding 1, PropInstance::flags     as R8_UINT)
-    //  loc 8 = inAnimPhase(binding 1, PropInstance::animPhase as R8_UNORM)
-    //  loc 9 = inScale    (binding 1, PropInstance::scale)
-    //  loc 10 = inUv      (binding 0, PropVertex::uv — И5, атлас модели)
-    //  loc 11 = inSeed    (binding 1, PropInstance::seed — зерно палитры вида)
-    //  loc 12 = inLook    (binding 1, PropInstance::look — слой | фракция | возраст)
     VkVertexInputAttributeDescription attrs[13]{};
     attrs[0] = {0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropVertex,   pos)};
     attrs[1] = {1, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropVertex,   normal)};
@@ -279,15 +258,10 @@ void PropPass::destroy() {
     dev_ = nullptr;
 }
 
-// ─────────────────────── per-frame API ───────────────────────────────────────
-
 void PropPass::add_instance(PropShape shape, const PropInstance& inst) {
     int s = static_cast<int>(shape);
     if (s < 0 || s >= kPropShapeCount) return;
     if (totalInst_ >= kRootPropInstances) {
-        // ROOT cap full ([light-perf.md] owner decision: the only cap left,
-        // and it talks). Say so ONCE per rebuild, then keep counting; the
-        // total goes out at clear_instances().
         if (++overflowDropped_ == 1u)
             std::fprintf(stderr,
                          "[prop] ROOT CAP FULL: %u instances total — "
@@ -319,9 +293,6 @@ bool PropPass::add_dynamic(std::uint16_t mesh, const PropInstance& inst) {
     const int s = static_cast<int>(mesh);
     if (s >= kMeshCount) return true; // not a catalog mesh: skip
     if (dynTotal_ >= kMaxBodies) {
-        // S11: silent cut by insertion order is forbidden — the overflow
-        // shouts (audit 2026-08-25: the verlet neighbour shouted, the body
-        // pass's tap was silent). Once per run, as the body pass did.
         if (!dynOverflowWarned_) {
             dynOverflowWarned_ = true;
             std::fprintf(stderr,
@@ -341,10 +312,6 @@ void PropPass::clear_dynamic() {
     for (auto& v : dynInst_) v.clear();
 }
 
-// Cut one set's per-shape ranges inside its own region. Range starts are
-// aligned to alignInstances_ so each start is a legal SSBO descriptor offset.
-// Alignment padding can eat into the tail only when the article is ~full to
-// the last few instances — if it does, the truncation is printed, never silent.
 void PropPass::cut_set(MeshSet set,
                        const std::array<std::vector<PropInstance>, kMeshCount>& lists,
                        uint32_t regionBase) {
@@ -384,9 +351,6 @@ void PropPass::compute_ranges() {
 }
 
 void PropPass::upload_instances(uint32_t frameIndex) {
-    // Readback first: this slot's fence was waited before its command buffer
-    // was re-recorded, so the culler's counts from its last run are final
-    // (record_cull's closing barrier makes them visible to the host).
     lastCulled_ = {};
     for (int r = 0; r < kMeshRangeCount; ++r) {
         if (cutCount_[frameIndex][r] == 0u) continue;
@@ -446,11 +410,6 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
     uint32_t drawn = 0;
 
     if (useGpuCulling_) {
-        // GPU MDI path: the caller ran upload_instances() and
-        // GpuCullPass::record_cull per range, so culledInstBuf_ holds the
-        // surviving instances at each range's offset and indirectCmdBufs_ the
-        // per-range draw. Visibility was decided there — this loop only binds
-        // ranges and fires the indirect draws.
         for (int s = 0; s < kMeshCount; ++s) {
             const int r = r0 + s;
             if (rangeCount_[r] == 0) continue;
@@ -475,9 +434,6 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
         const int r = r0 + s;
         const auto& src = lists[s];
         if (rangeCount_[r] == 0) continue;
-        // Mesh bounds in unit space (И5) — the same arithmetic as cull.comp:
-        // the instance's bounds centre is origin + rot·(scale·c), radius
-        // |scale·h|; a procedural shape (c = 0, h = 0.5) reads as before.
         const vec3 bc = (meshes_[s].lo + meshes_[s].hi) * 0.5f;
         const vec3 bh = (meshes_[s].hi - meshes_[s].lo) * 0.5f;
 
@@ -522,4 +478,3 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
 }
 
 } // namespace giga::gpu
-

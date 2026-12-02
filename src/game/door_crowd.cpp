@@ -1,8 +1,8 @@
 #include "game/door_crowd.h"
 
-#include "ecs/components.h"    // Transform, Controller — «тело в досягаемости»
-#include "game/combat.h"       // Dead, Corpse — трупы двери не открывают
-#include "game/embody.h"       // NpcRef — житель, который сам открывает дверь
+#include "ecs/components.h"
+#include "game/combat.h"
+#include "game/embody.h"
 
 namespace giga::game {
 

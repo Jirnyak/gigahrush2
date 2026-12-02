@@ -15,9 +15,6 @@ void deed_publish(EventBus& bus, VerbId verb, Entity actor, NpcId victim,
                             (static_cast<std::uint32_t>(cz) << 16) |
                             (static_cast<std::uint32_t>(cy) << 8) |
                             static_cast<std::uint32_t>(cx);
-    // Сентинел мира — целочисленный entt::null (все единицы), НЕ 0: первая
-    // созданная сущность целочисленно РАВНА нулю, и ноль-сентинел молча съедал
-    // бы её деяния (та же ловушка, что у noise ignoreActor).
     Event ev;
     ev.type = EventType::Deed;
     ev.d = static_cast<std::uint16_t>(xp > 65535u ? 65535u : xp);

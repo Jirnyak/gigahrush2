@@ -1,12 +1,3 @@
-// Реализация системы присутствия. Закон, выводы и причины — в [sim/presence.h];
-// здесь только механика.
-//
-// ФАЙЛОВЫЕ СТАТИКИ, А НЕ ОБЪЕКТ-ВЛАДЕЛЕЦ: присутствие единственно по
-// построению (ровно та единственность, которую держит правило в
-// [tools/check_source_rules.cmake]), и второй экземпляр был бы вторым
-// ответом на вопрос «где наблюдатель». Та же форма, что у статик-таблицы ламп
-// этажа: «этаж один, владелец один». Петля кадра однопоточная — центры ставит
-// app, запросы зовут потребители того же кадра.
 #include "sim/presence.h"
 
 #include <cstdio>
@@ -25,9 +16,6 @@ struct Consumer {
     float budgetMs = 0.0f;
     float costUs = 0.0f;
     std::uint32_t n = 0;
-    // Прибор потребителя: что он видел в ПОСЛЕДНИЙ раз и сколько выкинул за
-    // всё время. Последнее — чтобы строка отчёта отвечала про сейчас;
-    // накопленное — чтобы редкий отброс не утонул между печатями.
     std::uint32_t lastConsidered = 0;
     std::uint32_t lastEligible = 0;
     std::uint32_t lastPassed = 0;
@@ -56,10 +44,6 @@ const char* class_name(PresenceClass c) {
 } // namespace
 
 float presence_level_radius(PresenceLevel level) {
-    // Шов гейта коммутации: «радиус ∞» — ОДИН флаг в ОДНОМ месте, и он обязан
-    // проходить именно через эту дверь, иначе потребитель, читающий радиус
-    // мимо неё, останется конечным в прогоне «всё живое» и дайджест сойдётся
-    // по неверной причине.
     if (g_forceInfinite) return std::numeric_limits<float>::infinity();
     return level == PresenceLevel::kFull ? kPresenceFullRadius
                                          : kPresenceVisibleRadius;
@@ -121,13 +105,8 @@ PresenceId presence_register(const PresenceRegistration& reg) {
     c.cls = reg.cls;
     c.budgetMs = reg.budget_ms;
     c.costUs = reg.cost_per_item_us;
-    // ВЫВОД N — ОДНА СТРОКА, И ОНА ЖЕ ЕДИНСТВЕННОЕ МЕСТО, ГДЕ N РОЖДАЕТСЯ.
-    // Усечение вниз, не округление: N — это «сколько штук УКЛАДЫВАЕТСЯ в
-    // бюджет», и штука, влезающая наполовину, бюджет превышает.
     c.n = static_cast<std::uint32_t>(c.budgetMs * 1000.0f / c.costUs);
 
-    // Печать при регистрации, а не только в отчёте: потребитель, чей N никто
-    // не увидел, — это N без напечатанного вывода, то есть дефект (§23.6).
     std::fprintf(stderr,
                  "[presence] register '%s': level=%s (R=%.1f м) class=%s | "
                  "N = %.3f мс × 1000 / %.3f мкс = %u | цена: %s\n",
@@ -161,22 +140,13 @@ std::uint32_t presence_query(PresenceId id, const CellBins& bins,
     c.lastEligible = 0;
     c.lastPassed = 0;
     if (g_centerCount == 0) {
-        // Центров нет — наблюдателя нет. Это НЕ «всё внутри» и не «всё
-        // снаружи»: это «спрашивать не у кого», и ответ пустой. Кадр без
-        // камеры в этом движке существует (вход на этаж до посадки тела).
         c.totalDroppedByRadius += c.lastConsidered;
         return 0;
     }
 
-    // Счёт: при прогоне «всё живое» бюджета нет вовсе — иначе дайджест сошёлся
-    // бы по неверной причине (радиус ∞ при N = 128 это по-прежнему пузырь).
     const std::uint32_t budget = g_forceInfinite ? outCap : c.n;
     const std::uint32_t cap = budget < outCap ? budget : outCap;
 
-    // Позиция записи — её `Transform`. Сущности без него не существует как
-    // места: вернуть ей ноль значило бы поставить её в начало координат и
-    // втянуть в пузырь оттуда. NaN не проходит сравнение с радиусом ни при
-    // каком радиусе, включая ∞, — и попадает в отброшенные, то есть в печать.
     const float noPos = std::numeric_limits<float>::quiet_NaN();
     auto pos = [&reg, noPos](Entity e) -> vec3 {
         if (!reg.all_of<Transform>(e)) return vec3{noPos, noPos, noPos};

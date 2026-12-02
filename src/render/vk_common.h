@@ -1,6 +1,3 @@
-// Vulkan backend common includes + minimal error handling.
-// C API only (no vulkan.hpp); the render layer avoids exceptions to stay
-// consistent with the engine core.
 #pragma once
 
 #include <vulkan/vulkan.h>
@@ -10,11 +7,6 @@
 
 namespace giga::gpu {
 
-// Frame pipelining depth: how far the CPU may run ahead of the GPU. It lives in
-// the common header rather than in vk_renderer.h because the renderer, every
-// pass's per-frame buffers, and the GPU timer's query pool must all agree on it
-// — and gpu_timer.h cannot include vk_renderer.h, since the renderer owns a
-// timer by value.
 inline constexpr int kMaxFramesInFlight = 2;
 
 // Human-readable VkResult for logging. Covers the results we act on.

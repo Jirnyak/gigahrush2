@@ -1,8 +1,3 @@
-// Dear ImGui overlay: SDL3 + Vulkan backends wired to the engine's render pass.
-//
-// Provides a debug HUD (frame time, camera, world/fluid stats) rendered on top
-// of the cube pass inside the same render pass. Owns its own descriptor pool as
-// the ImGui Vulkan backend requires.
 #pragma once
 
 #include <vulkan/vulkan.h>

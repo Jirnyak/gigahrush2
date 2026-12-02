@@ -1,35 +1,14 @@
-// KHRUSHI geometry — the open microdistrict.
-//
-// Stage pipeline (each stage is a pure function of (seed, number)):
-//
-//   1. street slab   — one FULL cell of concrete at z = kKhrushiSlabZ across
-//                      the whole torus; its top face is the street the player
-//                      stands on (z = 3 = kArrivalCoord), its bottom face is
-//                      the "sky" the courtyards see far overhead through the
-//                      z-wrap. Nothing above it but what the city raises.
-//   2. city plan     — the ground SURFACE COURSE, one sub-layer over the slab
-//                      (an honest road build-up: wearing course over plate).
-//                      Avenues run ALONG the lattice lines, so every road
-//                      crossing IS a fast-travel hub — the intersection
-//                      becomes a square with the hub pad. Quarters between
-//                      the roads are 24×24 cells (48×48 m): yards by default,
-//                      ~1 in 4 a park.
-//   3. blocks        — (next increments) building footprints per quarter,
-//                      ten-storey khrushchevkas raised storey by storey.
-//
-// Sub-voxel stamping helpers are repeated from padic_gen.cpp on purpose —
-// modularity beats DRY ([padic.h] states the law).
 #include "core/rng.h"
 #include "game/floors/khrushi/khrushi.h"
 
-#include "game/floor_window.h" // язык игры для модуля: двери, словари, глаголы
-#include "world/anchor.h"   // anchor_face_pack — the wire's attachment face
-#include "world/destruct.h" // kSubMaterialName
+#include "game/floor_window.h"
+#include "world/anchor.h"
+#include "world/destruct.h"
 #include "world/lattice.h"
 #include "world/materials.h"
-#include "world/stain.h"    // kStainFieldName, StainRGB
+#include "world/stain.h"
 #include "world/subfield.h"
-#include "world/matter_stamp.h" // put_bits/put_cell/put_sub — писатель материи генератора
+#include "world/matter_stamp.h"
 #include "world/types.h"
 #include "world/world.h"
 
@@ -40,16 +19,6 @@ namespace giga::game {
 
 namespace {
 
-// ---- grid stamping: put_bits / put_cell / put_sub — одна дверь ядра
-// [world/matter_stamp.h] (2026-12-01).
-
-// ---- the city plan ---------------------------------------------------------
-//
-// Avenues run along BOTH axes on the lattice lines (centres {16,48,80,112}),
-// so the road crossings coincide with the 16 fast-travel hubs and each
-// crossing is a small square with the pad. Widths are derived, not styled:
-// a road is two 4 m lanes = 4 cells, a sidewalk is 4 m = 2 cells (enough for
-// two 0.8 m bodies to pass with margin and for lamp poles at the kerb).
 inline constexpr int kRoadHalfLo = -2; // road cells rc-2 .. rc+1 (4 wide)
 inline constexpr int kRoadHalfHi = 1;
 inline constexpr int kWalkW = 2;       // sidewalk band beyond the road edge
@@ -67,11 +36,6 @@ enum SurfKind : std::uint8_t {
     kSurfPad,      // fast-travel square — the pad, full cell, unbreakable
 };
 
-// ---- buildings -------------------------------------------------------------
-//
-// A khrushchevka block: a straight panel slab, kBldgDepth deep, made of
-// kSectionLen-long sections with one подъезд (stair core) each. All lengths
-// derived from the real thing at 2 m cells / 0.25 m sub-voxels:
 inline constexpr int kBldgDepth = 6;   // 12 m — панельная хрущёвка в глубину
 inline constexpr int kSectionLen = 6;  // 12 m of facade per подъезд-секция
 inline constexpr int kStoreys = 10;    // десятиэтажка
@@ -145,10 +109,6 @@ void building_entrances(const Building& b, std::vector<Entrance>& out) {
     }
 }
 
-// Building footprints per quarter. Three authored patterns picked by hash —
-// two parallel slabs (the default), a U of three, or a single long slab with
-// a wide yard. Positions jitter inside the quarter, lengths are whole
-// sections, and every block keeps ≥1 cell of setback from the sidewalks.
 void place_buildings(CityPlan& p, std::uint32_t salt) {
     auto add = [&](int x0, int y0, int lenX, int lenY, int axis, int court) {
         p.bldgs.push_back({static_cast<std::uint8_t>(x0),
@@ -234,9 +194,6 @@ void build_city_plan(CityPlan& p, unsigned seed, int number) {
         }
     }
 
-    // The 16 hub squares: the fast-travel pad footprint (7×7, kFastLobbyR)
-    // replaces the crossing surface — geometry and the boarding test agree
-    // through fast_travel.h, never through a local copy.
     for (int nj = 0; nj < kLatticeDim; ++nj)
         for (int ni = 0; ni < kLatticeDim; ++ni) {
             const int cx = lattice_coord(ni), cy = lattice_coord(nj);
@@ -280,8 +237,6 @@ inline CellType surf_mat(std::uint8_t s) {
     }
 }
 
-// ---- building stamp --------------------------------------------------------
-
 // One sub-layer at height H (sub-voxels above the street surface, whose
 // absolute base is cell kKhrushiGroundCoord).
 void put_hlayer(MacroGrid& g, SubField<CellType>& sm, int x, int y, int H,
@@ -290,9 +245,6 @@ void put_hlayer(MacroGrid& g, SubField<CellType>& sm, int x, int y, int H,
     put_bits(g, sm, x, y, kKhrushiGroundCoord + (H >> 3), H & 7, bits, mat);
 }
 
-// Wall bands: the outer 2-sub-voxel (0.5 m panel) skin of an edge cell, as one
-// 64-bit layer word (bit = sx + 8*sy). Windows are the 4-wide (1 m) middle of
-// each facade bay, so the piers between neighbouring bays add up to 1 m.
 inline constexpr std::uint64_t kBandXLo = 0x0303030303030303ull; // sx in {0,1}
 inline constexpr std::uint64_t kBandXHi = 0xC0C0C0C0C0C0C0C0ull; // sx in {6,7}
 inline constexpr std::uint64_t kBandYLo = 0x000000000000FFFFull; // sy in {0,1}
@@ -324,20 +276,6 @@ bool core_open_cell(const Building& b, int fa, int dc) {
     return m == 2 || m == 3;
 }
 
-// Apartments: TWO flats per storey per section, mirrored about the core — the
-// honest хрущёвка plan scaled to 2 m cells. Flat-local frame: `f` runs along
-// the facade away from the core (0 = gable-ward column), `j` runs along the
-// depth FROM THE STREET (0..2 street strip, 3..5 courtyard wing):
-//
-//   j=5 (двор):   санузел(0,5)   прихожая(1,5)  | ПЛОЩАДКА (core)
-//   j=4:          кухня  (0,4)   коридор (1,4)  | пролёты
-//   j=3:          кладовка(0,3)  коридор (1,3)  | пролёты
-//   j=0..2:       спальня(0,*)   зал (1..2,*)   — street strip
-//
-// Partitions are 0.5 m plaster bands with 1.5 m door openings; kitchen,
-// bath and corridor get lino, the rooms parquet. No door leaves: the door
-// system stamps whole-cell leaves (door.cpp fill_leaf), which cannot sit in
-// a 1.5-cell storey — leaves are an owner question, openings are honest.
 void stamp_section_flats(MacroGrid& g, SubField<CellType>& sm,
                          const Building& b, int sec) {
     const int base = sec * kSectionLen;
@@ -389,9 +327,6 @@ void stamp_section_flats(MacroGrid& g, SubField<CellType>& sm,
         for (int j = 0; j <= 2; ++j)
             wall(F(0), DC(j), bandBed, j == 2 ? doorBed : 0);
 
-        // floor wearing course, storey by storey: lino for the wet/corridor
-        // half, parquet for the rooms (the ground storey repaints the street
-        // slab's top sub-layer; upper storeys the slab's top sub-layer)
         auto floor_over = [&](int fa, int dc, CellType mat) {
             const int x = bcellx(b, fa, dc), y = bcelly(b, fa, dc);
             put_bits(g, sm, x, y, kKhrushiSlabZ, kSubDim - 1, ~std::uint64_t{0},
@@ -416,19 +351,6 @@ void stamp_section_flats(MacroGrid& g, SubField<CellType>& sm,
             wall(base + kSectionLen - 1, dc, bandFHi, 0);
 }
 
-// ---- street-lamp poles -----------------------------------------------------
-//
-// The pole is VOXELS, not a prop: a 0.25 m pipe column on the kerb, 5 m tall,
-// with a 2 m hook arm reaching over the road. The lamp is the prop, anchored
-// to the hook's under-face (S2: carve the pole and the lamp falls); wires run
-// hook to hook. Heights derived: lamp face at 4.5 m over the street — an СВ
-// pole over a 4 m lane.
-//
-// Section is ONE sub-voxel, pole and arm alike (owner, 2026-08-29): a street
-// pipe reads as a line, not as a 0.5 m mast. On the road axis the pole sits on
-// the very face the arm leaves from — 4 for a positive hook, 3 for a negative
-// one, the same mirror pair (o ↔ 7-o) the arm itself obeys — so the L stays
-// welded whichever way it points.
 void stamp_pole(MacroGrid& g, SubField<CellType>& sm, const KhrushiPole& p) {
     // Base cell chosen so every sub-voxel offset stays non-negative even when
     // the hook points to −x/−y (put_sub spills forward only).
@@ -443,12 +365,6 @@ void stamp_pole(MacroGrid& g, SubField<CellType>& sm, const KhrushiPole& p) {
     const int py = p.dy ? cy0 + (p.dy > 0 ? 4 : 3) : cy0 + kAcross;
     for (int H = 0; H < kKhrushiPoleTopH; ++H)
         put_sub(g, sm, bx, by, kKhrushiGroundCoord, px, py, H, kMatPipeMetal);
-    // Hook arm: the top sub-layer, one wide, running 2 m towards the road
-    // (1.25 m of it over the road cell, where the lamp will hang). The
-    // negative arm is the MIRROR of the positive one about the pole centre
-    // (3.5): offset o mirrors to 7-o, so 5+i mirrors to 2-i — the first cut
-    // used 10-i, which reaches AWAY from the road, and every high-side lamp
-    // silently refused to spawn (owner's screenshot, 2026-08-27).
     const int H = kKhrushiPoleTopH - 1;
     for (int i = 0; i < 8; ++i) {
         const int ox = p.dx ? cx0 + (p.dx > 0 ? 5 + i : 2 - i) : px;
@@ -526,12 +442,6 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
                                ~std::uint64_t{0}, kMatConcrete);
             }
 
-    // Stair cores, one per section. Sub-voxel frame: `av` runs along the
-    // facade inside the 2-cell core, `du` runs along the depth FROM the
-    // courtyard face inward, H is height over the street. Layout per storey
-    // (rises 12): landing du [0,8) at the slab, flight A du [8,20) — six
-    // 2-deep treads rising 1 each, midlanding du [20,24) at +6, flight B
-    // back over the other half of the width to the next landing at +12.
     const int coreDc0 = b.courtSign > 0 ? kBldgDepth - 3 : 0;
     for (int sec = 0; sec < sections; ++sec) {
         auto stair_sub = [&](int av, int du, int H, CellType mat) {
@@ -561,9 +471,6 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
                         stair_sub(av, du, base + 4 + th, kMatConcrete);
         }
 
-        // Core walls: plaster sides towards the flats, with a doorway onto
-        // every landing; a full wall between the flights and the street-side
-        // flats. The landing cell is the courtyard-most core cell.
         const int cf0 = sec * kSectionLen + 2, cf1 = cf0 + 1;
         const int dcLanding = b.courtSign > 0 ? kBldgDepth - 1 : 0;
         for (int i = 0; i < 3; ++i) {
@@ -591,13 +498,6 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
 
 } // namespace
 
-// Street wires: hook to hook along every kerb line, the module's antourage on
-// top of the generic bake. The pole list is replayed from khrushi_poles —
-// poles are emitted 4 per pitch step (road r: vert-lo, vert-hi, horiz-lo,
-// horiz-hi), so line (r, k) is every 4th entry and consecutive entries on a
-// line are one 8-cell (16 m) span apart; the last span wraps the torus, built
-// UNWRAPPED in metres like bake_wires' spans (a wrapped mesh would be a
-// 250-metre ghost), with only the anchor cells wrapped.
 void khrushi_bake_antourage(const World& /*world*/, int number, unsigned seed,
                             AntourageBake& out) {
     std::vector<KhrushiPole> poles;
@@ -609,10 +509,6 @@ void khrushi_bake_antourage(const World& /*world*/, int number, unsigned seed,
                            1) *
         (kCellSize / 8.0f); // under-face of the hook arm: 10.75 m absolute
 
-    // Attach at the hook ELBOW — the corner where the arm leaves the pole
-    // (0.3 m off the pole face), NOT at the tip: the tip is where the lamp
-    // hangs, and a wire pinned there ran straight through the shade
-    // (owner's screenshot, 2026-08-27). The line sags behind the lamps.
     auto attach = [&](const KhrushiPole& p, float along) {
         vec3 a{(static_cast<float>(p.x) + 0.5f) * kCellSize +
                    static_cast<float>(p.dx) * 0.3f,
@@ -680,9 +576,6 @@ std::uint32_t khrushi_entrances(unsigned seed, int number,
     return static_cast<std::uint32_t>(p.doors.size());
 }
 
-// Replay of the plan's roof list: one roof per BUILDING (не на секцию — плита
-// кладётся на весь дом разом, `s == kStoreys` накрывает и лестничные колодцы).
-// Детерминизм — как у всего остального: чистая функция (seed, number).
 std::uint32_t khrushi_roofs(unsigned seed, int number,
                             std::vector<KhrushiRoof>& out) {
     CityPlan p;
@@ -695,11 +588,6 @@ std::uint32_t khrushi_roofs(unsigned seed, int number,
     return static_cast<std::uint32_t>(p.bldgs.size());
 }
 
-// Pole layout: every 8 cells (16 m — city lamp pitch) along both kerbs of
-// every avenue, phase 4 so no pole lands inside a hub square (pad cells are
-// node±3; t ≡ 4 (mod 8) keeps |t − node| ≥ 4 for nodes at 16 + 32k). The
-// layout is regular by design — jitter would break the wire spans; seed and
-// number stay in the signature for the day the module wants variants.
 std::uint32_t khrushi_poles(unsigned /*seed*/, int /*number*/,
                             std::vector<KhrushiPole>& out) {
     std::uint32_t n = 0;
@@ -719,13 +607,6 @@ std::uint32_t khrushi_poles(unsigned /*seed*/, int /*number*/,
     return n;
 }
 
-// ПРОЁМЫ МОДУЛЯ — НОЛЬ ДО СЛЕДУЮЩЕГО ИНКРЕМЕНТА ([khrushi.h]).
-//
-// Квартирные планы и подъездные проходы уже стоят в геометрии, но дверных
-// отверстий с двумя наличниками, между которыми вешается полотно
-// ([door.h]), модуль ещё не объявляет. Клетки подъездов план уже знает
-// (`khrushi_entrances`) — значит инкремент «подъезды + квартирные двери»
-// наполняет ТЕЛО этой функции и не трогает ни общий код, ни таблицу.
 std::uint32_t khrushi_doorways(int /*number*/, unsigned /*seed*/,
                                std::vector<Doorway>& /*out*/) {
     return 0;
@@ -768,12 +649,6 @@ void generate_khrushi_floor(World& world, int number, const FloorSpec& spec,
     // mixes on the perimeter and core cells; interiors stay single-material).
     sm.reserve_pages(131072);
 
-    // Stages 1+2 — the street slab and its surface course. The slab is one
-    // full cell of concrete; the covering (asphalt / sidewalk slabs / soil)
-    // is the TOP sub-layer only — 0.25 m of wearing course over the plate,
-    // so a carve reveals concrete and the slab's underside (the "sky") stays
-    // concrete everywhere. Hub squares are the exception: the pad is the
-    // full unbreakable cell, exactly like padic's pads.
     for (int y = 0; y < kMacroDim; ++y)
         for (int x = 0; x < kMacroDim; ++x) {
             const std::uint8_t s = plan.surf[p2(x, y)];
@@ -812,25 +687,9 @@ void generate_khrushi_floor(World& world, int number, const FloorSpec& spec,
 
 std::uint32_t khrushi_rooms(int number, unsigned seed, FloorRooms& out,
                             const FloorSpec* spec) {
-    // Комнаты модуля (rooms-object C): фиксированная раскладка квартиры
-    // stamp_section_flats, город из build_city_plan — обе чистые функции
-    // (seed, number), объявление перештамповывается на каждом входе.
-    //
-    // ПОЛУТОРНЫЙ ЯРУС — внутреннее дело модуля (решение владельца 2026-08-28:
-    // «комнаты строго по клеткам 128^3, модуль сам разбирается со своими»):
-    // ярус s занимает суб-слои [s*kStoreyRise, (s+1)*kStoreyRise), клетка
-    // достаётся ярусу, в котором лежит её ЦЕНТР — ярусы чередуются высотой
-    // 1 и 2 клетки, дыр и пересечений нет по построению.
-    //
-    // Прихожая и коридор квартиры НЕ комнаты (владелец 2026-08-28 + S12.1:
-    // проход — то, через что идут); их клетки остаются kNoRoom, как коридоры
-    // этажа и подъездные площадки.
     CityPlan plan;
     build_city_plan(plan, seed, number);
 
-    // ОБЪЯВЛЕННОЕ предложение (S12.4, шкала референса 8..40): спальня спать
-    // 30 — канонический пример S13.3; зал — диван и стол вполсилы (полное
-    // дают пропы, S12.3); кухня/санузел/кладовка — как у падика.
     enum { kFlatBed = 0, kFlatHall, kFlatKitchen, kFlatBath, kFlatPantry };
     std::int16_t declared[5][kVerbCount] = {};
     declared[kFlatBed][kVerbSleep] = 30;
@@ -839,16 +698,6 @@ std::uint32_t khrushi_rooms(int number, unsigned seed, FloorRooms& out,
     declared[kFlatKitchen][kVerbEat] = 12;
     declared[kFlatBath][kVerbToilet] = 20;
     declared[kFlatPantry][kVerbStore] = 15;
-    // ВОДА — ОБЪЯВЛЕННОЕ, А НЕ МЕБЕЛЬ: кран санузла и кран кухни суть
-    // водопровод, то есть архитектура (S12.4 «объявленное неразрушимо —
-    // планировка это архитектура, а не мебель»). Поставлено ЗАМЕРОМ, а не по
-    // вкусу: перепись `--action nuzhdy` на этаже 6 дала жажде НОЛЬ комнат
-    // предложения при 145 жаждущих телах из 379 — а жажда по построению
-    // первый бар, который падает (static_assert в [game/needs.h]). Без этих
-    // двух строк цикл нужд замыкается для сна, еды и сортира и НЕ замыкается
-    // для питья, то есть толпа всё равно вымирает, только медленнее.
-    // Числа — политика модуля: кухонный кран полнее сортирного (14 против 10),
-    // и оба слабее, чем дало бы оснащение, которого у воды пока нет.
     declared[kFlatKitchen][kVerbDrink] = 14;
     declared[kFlatBath][kVerbDrink] = 10;
 

@@ -1,4 +1,3 @@
-// Procedural UI sound synthesizer implementation.
 #include "audio/synth_ui.h"
 #include <algorithm>
 #include <cmath>
@@ -68,9 +67,6 @@ void UiSynth::trigger(UiSound sound) {
 }
 
 void UiSynth::process_key_click(ActiveUiSound& snd, float& outSample) {
-    // Soviet DVK Solenoid:
-    // Component 1: Damped sine ping f = 2200 Hz, tau = 1.8 ms
-    // Component 2: Contact bounce noise through 4.5 kHz BP filter, tau = 0.9 ms
     float t = static_cast<float>(snd.ageSamples) / kAudioSampleRate;
     constexpr float fKey = 2200.0f;
     constexpr float tauPing = 0.0018f;
@@ -87,9 +83,6 @@ void UiSynth::process_key_click(ActiveUiSound& snd, float& outSample) {
 }
 
 void UiSynth::process_error_chirp(ActiveUiSound& snd, float& outSample) {
-    // Tritone Rejection Chirp:
-    // Tone A: 440 -> 180 Hz over 90 ms
-    // Tone B: 622 -> 254 Hz over 90 ms (tritone interval)
     float progress = static_cast<float>(snd.ageSamples) / static_cast<float>(snd.totalSamples);
     progress = std::clamp(progress, 0.0f, 1.0f);
 

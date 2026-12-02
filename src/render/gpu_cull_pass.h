@@ -1,9 +1,3 @@
-// gpu_cull_pass.h — GPU Compute Frustum & Distance Culling Pass.
-//
-// Computes GPU frustum & distance culling for prop mesh instances, populating
-// VkDrawIndexedIndirectCommand SSBOs for zero-CPU-overhead rendering.
-//
-// 0B GC on hot path, no RTTI, no exceptions, C++23.
 #pragma once
 
 #include <vulkan/vulkan.h>
@@ -27,12 +21,6 @@ struct GpuDrawIndexedIndirectCommand {
 };
 static_assert(sizeof(GpuDrawIndexedIndirectCommand) == 20, "GpuDrawIndexedIndirectCommand layout must be 20 bytes");
 
-// Matches CullPush in shaders/cull.comp (128 bytes — the Vulkan-guaranteed
-// push-constant floor; И5 spent the last 16 B on the mesh bounds).
-// Лейны boxMinExt.xyz/boxMaxParams.xyz СНЕСЕНЫ аудитом 2026-08-26 (К5-A5):
-// шейдер читал только .w обеих (границы у кулла ПО-ИНСТАНСНЫЕ, cull.comp
-// считает их из scale) — get_shape_aabb со switch из одной default-ветки
-// возил 24 Б мусора на каждый из 11 шейпов каждый кадр.
 struct alignas(16) CullPush {
     mat4     viewProj;      // 64B: View-Projection matrix
     vec4     camPos;        // 16B: xyz = camera position, w = fogEnd radius
@@ -59,13 +47,6 @@ public:
     bool init(VulkanDevice* dev, const char* shaderDir) noexcept;
     void destroy() noexcept;
 
-    // Record compute dispatch & barriers for GPU frustum culling.
-    // Writes culled instances to `outCulledInstanceBuf` and indirect command to `outIndirectBuf`.
-    // `srcOffsetBytes`/`dstOffsetBytes` bind a RANGE of the shared prop
-    // instance buffer (mesh x set ranges of one buffer, [prop_pass.h]
-    // MeshSet: static props and dynamic bodies); both must respect
-    // minStorageBufferOffsetAlignment —
-    // PropPass aligns its range starts for exactly this.
     void record_cull(VkCommandBuffer cmd,
                      const mat4& viewProj,
                      const vec3& camPos,
@@ -98,9 +79,6 @@ private:
     VkPipelineLayout      pipelineLayout_ = VK_NULL_HANDLE;
     VkPipeline            pipeline_       = VK_NULL_HANDLE;
     VkDescriptorPool      descPool_       = VK_NULL_HANDLE;
-    // Размер = kCullSetRing (вывод в create_descriptors) — вектор, чтобы
-    // счёт жил ОДНОЙ константой (хардкод 64 при выведенном кольце дал
-    // чтение мусора за layouts и редкий SIGSEGV на старте, 2026-08-26).
     std::vector<VkDescriptorSet> descSets_;
     uint32_t              setHead_        = 0;
 };

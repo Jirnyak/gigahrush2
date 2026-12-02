@@ -9,16 +9,16 @@
 #include <cstdint>
 #include <cstdio>
 
-#include "game/floors/blame/blame.h"     // the megastructure module (kind Blame)
-#include "game/floors/khrushi/khrushi.h" // the open microdistrict (kind Khrushi)
-#include "game/floors/padic/padic.h"     // the module every OTHER kind dispatches to
-#include "game/door.h"               // door_declare — сборщик называет дверь
-#include "game/fast_travel.h"        // лифтовая сетка 2×2 — узлы столбов
-#include "game/room.h"               // FloorRooms — комнаты объявляет модуль (S12.1)
-#include "world/destruct.h"          // kSubMaterialName — страницы под штампом
-#include "world/macro_grid.h"        // MacroGrid — the frame helpers query cells
-#include "world/surface.h"           // surface_face_at — проверка реальной опоры
-#include "world/world.h"             // World — live gravity regime + grid
+#include "game/floors/blame/blame.h"
+#include "game/floors/khrushi/khrushi.h"
+#include "game/floors/padic/padic.h"
+#include "game/door.h"
+#include "game/fast_travel.h"
+#include "game/room.h"
+#include "world/destruct.h"
+#include "world/macro_grid.h"
+#include "world/surface.h"
+#include "world/world.h"
 
 namespace giga::game {
 
@@ -26,21 +26,6 @@ namespace giga::game {
 
 int floor_ground_z() { return kFloorArrivalCoord; }
 
-// ---- КОНТРАКТ ПРИБЫТИЯ: ОДНО ЧИСЛО, И КАЖДЫЙ МОДУЛЬ ЕМУ ОБЯЗАН -------------
-// Поездка (ride_elevator) и загрузка сейва планируют координату прибытия
-// ЗАРАНЕЕ, одной на весь столб — `save.h kArrivalCoord` летит параметром, — а
-// значит модуль, который хочет быть достижимым лифтом, обязан держать ходовую
-// клетку (воздух, твердь на шаг вниз) ровно там. Промахнётся — каждая поездка
-// высаживает игрока внутрь потолочного сэндвича и перекладывает спасение на
-// разрешитель размещения.
-//
-// Здесь стоял ОДИН пин, `kPadicGroundCoord == 3`, то есть общий код проверял
-// соблюдение контракта у ОДНОГО модуля из трёх. Теперь утверждение на каждый
-// зарегистрированный модуль: `floor_gen.cpp` — единственное место, которое
-// включает все три манифеста, значит это и есть место для контракта. Модуль,
-// перестроивший геометрию и уехавший ground'ом, перестаёт СОБИРАТЬСЯ.
-// `save.h` по-прежнему повторён литералом: включить его отсюда нельзя
-// (save.h → container.h → floor_gen.h — цикл).
 static_assert(kFloorArrivalCoord == 3,
               "keep save.h kArrivalCoord in step with the lift contract");
 static_assert(kPadicGroundCoord == kFloorArrivalCoord,
@@ -54,14 +39,6 @@ static_assert(kKhrushiGroundCoord == kFloorArrivalCoord,
               "прибытия лифта — либо верни геометрию, либо подними контракт "
               "и save.h");
 
-// ---------------------------------------------------------------------------
-// Floor Generator Dispatch
-// ---------------------------------------------------------------------------
-// GEOMETRY COMES FROM MODULES, period ([floors.md] — the folder is the module).
-// There is no generic lattice builder any more: the old per-kind slab/wall
-// generator was purged (owner's mandate, 2026-08-02) and every kind dispatches
-// to the one registered geometry module. A new floor look = a new module folder
-// under src/game/floors/<name>/ + its row here, never a branch.
 using FloorGeneratorFunc = void (*)(World&, int, const FloorSpec&, unsigned);
 using FloorRoomsFunc = std::uint32_t (*)(int, unsigned, FloorRooms&,
                                          const FloorSpec*);
@@ -69,30 +46,6 @@ using FloorDoorwaysFunc = std::uint32_t (*)(int, unsigned, std::vector<Doorway>&
 using AntourageExtraFunc = void (*)(const World&, int, unsigned, AntourageBake&);
 using FloorPlaceFunc = std::uint32_t (*)(const FloorPlaceCtx&);
 
-// ---- КОНВЕЙЕР МОДУЛЯ: ДЕВЯТЬ ТАБЛИЦ, И У КАЖДОЙ СТРОКИ ЕСТЬ КЛЮЧ ----------
-//
-// Шесть из девяти: 2026-11-08 к шести конвейерным добавились гравитационный
-// фрейм, перечисление проёмов и РАССТАНОВКА СОДЕРЖИМОГО — три вопроса, на
-// которые общий код отвечал САМ (`return kPadicGravity;`,
-// `if (kind == Blame || kind == Khrushi)` и — в app, а не даже здесь —
-// `if (kind == Padic) seed_padic_props(...)`).
-//
-// Здесь стояли шесть ГОЛЫХ массивов, индексируемых `FloorKind`, и каждый был
-// прикрыт `static_assert`'ом на ДЛИНУ. Длина ловит вставку и удаление значения
-// энума и НЕ ловит перестановку — а эти шесть таблиц раздают работу МОДУЛЯМ
-// ЭТАЖЕЙ. Переставь два значения в `FloorKind`, и падик начнёт генерировать
-// хрущи: геометрия, законы, комнаты и версия снимка разъедутся по чужим
-// модулям, пройдя все шесть утверждений на длину и весь зелёный `ctest`.
-// Прямое нарушение CANON S11 («этажи — изолированные модули»), которое в дифе
-// энума глазами не видно.
-//
-// Лечение структурное: строка несёт свой `FloorKind` колонкой, и
-// `GIGA_TABLE_BY_ENUM` утверждает И население, И ПОРЯДОК. Съехавшая таблица
-// перестаёт СОБИРАТЬСЯ. Цена — одна колонка на строку и `.fn` на точке вызова;
-// никакого рантайма (всё `constexpr`).
-//
-// Перепись 2026-10-01: в дереве было 14 таблиц с проверкой длины и НОЛЬ
-// проверок порядка. Эти шесть и каталог `floor_spec.cpp` — первые семь.
 struct FloorGenRow { FloorKind kind; FloorGeneratorFunc fn; };
 struct FloorRoomsRow { FloorKind kind; FloorRoomsFunc fn; };
 struct FloorDoorwaysRow { FloorKind kind; FloorDoorwaysFunc fn; };
@@ -101,10 +54,6 @@ struct ModuleVersionRow { FloorKind kind; std::uint32_t version; };
 struct AntourageExtraRow { FloorKind kind; AntourageExtraFunc fn; };
 struct FloorPlaceRow { FloorKind kind; FloorPlaceFunc fn; };
 
-// There is no generic lattice builder any more: the old per-kind slab/wall
-// generator was purged (owner's mandate, 2026-08-02) and every kind dispatches
-// to the one registered geometry module. A new floor look = a new module folder
-// under src/game/floors/<name>/ + its row here, never a branch.
 constexpr FloorGenRow kGenerators[] = {
     {FloorKind::Padic,       generate_padic_floor},
     {FloorKind::Blame,       generate_blame_floor},   // the megastructure module's own geometry
@@ -119,17 +68,6 @@ constexpr FloorGenRow kRuleDeclarers[] = {
 };
 GIGA_TABLE_BY_ENUM(kRuleDeclarers, &FloorGenRow::kind, FloorKind::Count);
 
-// ГРАВИТАЦИОННЫЙ ФРЕЙМ МОДУЛЯ (CANON S11: «Модуль обязан уметь объявить свой
-// гравитационный фрейм»). Строка НАЗЫВАЕТ константу модуля, а не повторяет её
-// значение: `kPadicGravity`/`kBlameGravity`/`kKhrushiGravity` объявлены каждая
-// в своём манифесте, рядом с выводом («башня складывает ярусы против -Z»), и
-// тот же `kXGravity` модуль пишет в живой `world.gravity().regime` в своём
-// `*_declare_rules`. Поменять фрейм модуля = поправить ОДНУ константу в ОДНОМ
-// файле модуля; таблицу при этом трогать не надо.
-//
-// Жил здесь `GravityRegime floor_gravity_regime() { return kPadicGravity; }` —
-// движковый вопрос «какой фрейм у ЭТОГО этажа» с ответом фреймом ОДНОГО
-// модуля.
 constexpr GravityFrameRow kGravityFrames[] = {
     {FloorKind::Padic,       kPadicGravity},
     {FloorKind::Blame,       kBlameGravity},
@@ -137,21 +75,6 @@ constexpr GravityFrameRow kGravityFrames[] = {
 };
 GIGA_TABLE_BY_ENUM(kGravityFrames, &GravityFrameRow::kind, FloorKind::Count);
 
-// ---- ГЕЙТ: «ШАХТА ИНВАРИАНТНА» СИЛЬНЕЕ, ЧЕМ ИЗОТРОПИЯ ФРЕЙМА --------------
-// Сегодня латентный долг не виден: все три модуля объявляют NegZ. Но ровно в
-// тот день, когда модуль объявит -X, мина сработает молча — потому что
-// ЛИФТ У НАС Z-ОСЕВОЙ, и это не фрейм модуля, а общий каркас:
-// `stamp_lift_pillars` кладёт кольцо 3×3 в плоскости XY вокруг ПЛАНАРНОГО
-// узла латтиса (`fast_hub_cell` отдаёт только cx/cy) и гонит шахту через все
-// z; `LiftEntrance::h` и `kFloorArrivalCoord` — Z-координаты; кабина, её пол
-// и её потолок кладутся как `e.h - 1`/`e.h`/`e.h + 1` по z. Модуль с -X
-// получил бы ГОРИЗОНТАЛЬНУЮ трубу вместо шахты и «пол» кабины на стене.
-//
-// Поэтому фрейм модуля не свободен, пока у лифта одна ось, и это сказано
-// утверждением, а не надеждой. Zero законен — там падать некуда. Custom
-// отказан намеренно: он требует фолбэка на векторное поле, которого у таблицы
-// в compile-time нет. Снять этот гейт = сперва научить столб ложиться по
-// объявленной оси.
 constexpr bool lift_axis_ok(GravityRegime r) {
     return r == GravityRegime::NegZ || r == GravityRegime::PosZ ||
            r == GravityRegime::Zero;
@@ -175,9 +98,6 @@ constexpr FloorGenRow kRuleAppliers[] = {
 };
 GIGA_TABLE_BY_ENUM(kRuleAppliers, &FloorGenRow::kind, FloorKind::Count);
 
-// Объявители комнат (rooms-object C, S12.1: комнаты объявляет МОДУЛЬ) —
-// та же строка данных на kind, что генератор и законы. Чистые функции
-// (number, seed), перештамповка на каждом входе (закон масок S18).
 constexpr FloorRoomsRow kRoomDeclarers[] = {
     {FloorKind::Padic,       padic_rooms},
     {FloorKind::Blame,       blame_rooms},
@@ -185,19 +105,6 @@ constexpr FloorRoomsRow kRoomDeclarers[] = {
 };
 GIGA_TABLE_BY_ENUM(kRoomDeclarers, &FloorRoomsRow::kind, FloorKind::Count);
 
-// ПРОЁМЫ МОДУЛЯ — та же строка данных, что комнаты: чистая функция
-// (number, seed), перечисляющая клетки, в которые модуль пробил дверные
-// отверстия ([door.h] — полотно навешивает door_declare).
-//
-// НОЛЬ ТОЖЕ ОБЪЯВЛЯЕТ МОДУЛЬ. Здесь стояла ветка
-// `if (spec.kind == Blame || spec.kind == Khrushi) return 0;` — знание о двух
-// конкретных модулях в общем коде, с их причинами, записанными здесь. Причина
-// — свойство модуля, значит и ноль, и причина уехали в его файл
-// (`blame_doorways`, `khrushi_doorways`); когда у хрущей появятся подъездные и
-// квартирные двери, наполнится ТЕЛО функции модуля, а эта таблица не
-// шевельнётся. Строк `nullptr` здесь намеренно нет (в отличие от
-// kAntourageExtras, где null = «обвеса сверх общего бейка нет»): «проёмов
-// нет» — ответ модуля, а не отсутствие ответа.
 constexpr FloorDoorwaysRow kDoorwayEnumerators[] = {
     {FloorKind::Padic,       padic_doorways},
     {FloorKind::Blame,       blame_doorways},
@@ -206,23 +113,6 @@ constexpr FloorDoorwaysRow kDoorwayEnumerators[] = {
 GIGA_TABLE_BY_ENUM(kDoorwayEnumerators, &FloorDoorwaysRow::kind,
                    FloorKind::Count);
 
-// РАССТАНОВЩИКИ СОДЕРЖИМОГО (контракт — в шапке floor_gen.h): проп,
-// интерактор и — когда появится первый вызывающий — моб ПО КООРДИНАТАМ
-// МОДУЛЯ, после объявления комнат и с ними на руках.
-//
-// Здесь родилась не таблица, а ЗАМЕНА ДВУМ ВЕТКАМ: в `seed_floor_props`
-// (app/main.cpp) стояло
-//     if (kind_for_floor(floorNumber) == FloorKind::Padic)   seed_padic_props(…);
-//     if (kind_for_floor(floorNumber) == FloorKind::Khrushi) seed_khrushi_props(…);
-// — знание о двух конкретных модулях в общем коде, прямо запрещённое CANON
-// S11, и вдобавок единственная дверь модуля к рождению вещей была ею же и
-// закрыта для третьего модуля: блейму пришлось бы дописывать ТРЕТЬЮ ветку в
-// app.
-//
-// Строк `nullptr` здесь намеренно нет (как у kDoorwayEnumerators и в отличие
-// от kAntourageExtras): «я ничего не ставлю» — это ОТВЕТ модуля, который он
-// даёт из своего файла и со своей причиной, а не отсутствие ответа у
-// движка. Блейм отвечает нулём в blame_module.cpp.
 constexpr FloorPlaceRow kContentPlacers[] = {
     {FloorKind::Padic,       padic_place},
     {FloorKind::Blame,       blame_place},
@@ -245,29 +135,13 @@ std::size_t kind_row(FloorKind kind) {
 
 std::size_t kind_row(const FloorSpec& spec) { return kind_row(spec.kind); }
 
-// Версии генерации модулей (S20.6 закон 4) — строка данных на kind, как
-// генератор. ПОДНИМАТЬ РУКОЙ при любом изменении выхода generate_floor
-// этого kind; изменение общего каркаса (stamp_lift_pillars, сид-формулы)
-// поднимает ВСЕ строки. Стартуют с 1: 0 — «версии нет» у до-F снимков.
-// 1 -> 2 на 2026-11-08: потолок кабины в stamp_lift_pillars (общий каркас —
-// все строки разом); без поднятия фикс не доехал бы до обжитых сейвов —
-// столбы едут в снимок обычными клетками, restore не перештамповывает.
 constexpr ModuleVersionRow kModuleGenVersions[] = {
-    // 2 -> 3 (2026-11-12): полотно двери стало СЕЧЕНИЕМ СТЕНЫ вместо полной
-    // клетки. Геометрия генератора не менялась, но закрытая дверь едет в
-    // снимок материей, и прежний блок 2 × 2 × 4 м новая форма при открытии
-    // сняла бы не целиком. Этажи без дверей модуля (блейм, хрущи) не подняты.
-    // С 2026-11-29 число живёт в манифесте модуля (k<Имя>GenVersion), здесь —
-    // только строка шва.
     {FloorKind::Padic,       kPadicGenVersion},
     {FloorKind::Blame,       kBlameGenVersion},
     {FloorKind::Khrushi,     kKhrushiGenVersion},
 };
 GIGA_TABLE_BY_ENUM(kModuleGenVersions, &ModuleVersionRow::kind, FloorKind::Count);
 
-// ПРАВИЛА ЭТАЖА — строка модуля (k<Имя>Rules в манифесте), шов отдаёт её по
-// kind. Здесь, а не в floor_spec.cpp, потому что манифесты модулей видит
-// только шов (стена модулей, [floors.md] §Module folders).
 constexpr FloorSpec kFloorRules[] = {kPadicRules, kBlameRules, kKhrushiRules};
 GIGA_TABLE_BY_ENUM(kFloorRules, &FloorSpec::kind, FloorKind::Count);
 
@@ -333,8 +207,6 @@ void rooms_declare(FloorRooms& rooms, int number, const FloorSpec& spec,
         kRoomDeclarers[kind_row(spec)].fn(number, seed, rooms, &spec);
     std::size_t cells = 0;
     for (const RoomFeature& f : rooms.features) cells += f.cells;
-    // Счёт всегда вслух (S11: молчаливого обрезания и молчаливого нуля нет);
-    // пересечение зон и отказы — дефект объявителя, кричим отдельно.
     std::printf("[rooms] %s floor %d: %u rooms, %zu cells\n", spec.name, number,
                 n, cells);
     if (rooms.overlapCells != 0 || rooms.refused != 0)
@@ -345,14 +217,6 @@ void rooms_declare(FloorRooms& rooms, int number, const FloorSpec& spec,
 }
 
 LiftEntrance lift_entrance(FloorKind kind, int number, int node, unsigned seed) {
-    // Storey входа — ОБЩИЙ КОНТРАКТ СТОЛБА (kFloorArrivalCoord), и это не
-    // «политика модуля», как тут было написано: поездка планирует координату
-    // прибытия ДО того, как узнаёт модуль назначения (`save.h kArrivalCoord`
-    // летит параметром в ride_elevator), а каждый модуль утверждением в шапке
-    // этого файла обязан держать там ходовую клетку. Чтобы storey называл
-    // МОДУЛЬ (случайный жилой ярус, улица, машинное), поездку надо сперва
-    // научить спрашивать этаж назначения — тогда здесь встанет таблица, как у
-    // гравитационного фрейма. `kind` ждёт ровно этого дня.
     (void)kind;
     LiftEntrance e;
     e.h = floor_ground_z();
@@ -372,7 +236,7 @@ static constexpr int kLiftSideStep[4][2] = {
 
 void stamp_lift_protection(World& world) {
     FloorMasks& fm = world.masks();
-    fm.clear_all(); // слот перерабатывается — чужие маски умирают с этажом
+    fm.clear_all();
     // Полноклеточная форма: у столба защищён весь объём. Частичные формы
     // (гермостенка тоньше клетки) — то же поле allow с другими битами.
     SubMask full;
@@ -403,9 +267,6 @@ void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
-    // fill/clear правят тип+маску; страница суб-материалов, оставленная
-    // модулем под футпринтом столба (узорные стены и т.п.), обязана умереть
-    // вместе с узором — иначе тип говорит «бетон», а страница светит гипсом.
     auto restamp_page = [&](int x, int y, int z, CellType t) {
         const std::size_t ci =
             macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z));
@@ -439,13 +300,6 @@ void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
         restamp_page(ex, ey, e.h, kCellAir);
         g.fill_cell(cx, cy, wrap_macro(e.h - 1), kMatConcrete);
         restamp_page(cx, cy, e.h - 1, kMatConcrete);
-        // ПОТОЛОК КАБИНЫ (владелец 2026-11-08: «потолок кабины пропал»).
-        // Пропадать было нечему — его не строил никто: центр столба чистился
-        // через все z, и кабина была ДНОМ открытого колодца в 256 м. Кабина —
-        // замкнутая клетка-инвариант (рамка владельца: шахты одинаковы и
-        // неразрушимы), значит коробка закрывается здесь же, где кладутся её
-        // пол и проём: одна плита над storey входа. Остальной колодец выше
-        // плиты остаётся полым — он запечатан и игроку не принадлежит.
         g.fill_cell(cx, cy, wrap_macro(e.h + 1), kMatConcrete);
         restamp_page(cx, cy, e.h + 1, kMatConcrete);
     }
@@ -457,19 +311,11 @@ void floor_apply_rules(World& world, int number, const FloorSpec& spec,
 }
 
 std::uint32_t floor_place_content(const FloorPlaceCtx& ctx) {
-    // Вид берётся ИЗ КОНТЕКСТА, а не выводится здесь из номера: номер этажа —
-    // ярлык заявки модуля (`FloorCatalog::claim`), а не формула.
-    // ВРЕМЯ — ЧАСТЬ ОТВЕТА, а не украшение: плотность расстановки это политика
-    // модуля (владелец: «сколько и где хочет»), и единственный способ судить о
-    // ней — видеть цену рядом со счётом. Прибытие на этаж печатает так весь
-    // свой конвейер ([entry] light rebuild / mirror classify / …).
     const auto t0 = std::chrono::steady_clock::now();
     const std::uint32_t n = kContentPlacers[kind_row(ctx.spec)].fn(ctx);
     const float ms = std::chrono::duration<float, std::milli>(
                          std::chrono::steady_clock::now() - t0)
                          .count();
-    // Счёт вслух (S11: молчаливого нуля нет) — и ноль тоже ответ: он означает
-    // «модуль ничего не ставит» или «назвал клетки, где нет опоры».
     std::printf("[content] %s floor %d: %u вещей поставил модуль, %.0f ms\n",
                 ctx.spec.name, ctx.number, n, ms);
     return n;

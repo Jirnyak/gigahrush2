@@ -1,25 +1,17 @@
 #include "world/clearance.h"
 
-#include "core/jobs.h"       // parallel_for — бейк бейк-таймовый, жмёт ядра
+#include "core/jobs.h"
 #include "world/macro_grid.h"
 
 namespace giga {
 namespace {
 
-// Вся бит-магия ниже расписана под 8×8: слово маски = слой, байт слова =
-// ряд. types.h объявляет kSubDim подкруткой («flipping kSubDim is a one-line
-// change») — если это случится, здесь обязан упасть компилятор, а не тихо
-// поехать геометрия.
 static_assert(kSubDim == 8, "clearance bit tricks are written for 8x8x8 masks");
 static_assert(kSubMaskWords == kSubDim, "one mask word per sub-layer");
 
 constexpr std::uint64_t kLoNibbles = 0x0F0F0F0F0F0F0F0Full;
 constexpr std::uint64_t kHiNibbles = 0xF0F0F0F0F0F0F0F0ull;
 constexpr std::uint64_t kNo7F      = 0x7F7F7F7F7F7F7F7Full;
-// Сборка МЛАДШИХ битов восьми байтов в один байт: у флага байта i вес 2^i.
-// Умножение раскладывает x*C = Σ флаг_i * (C << 8i); байты C подобраны так,
-// что в старший байт произведения каждый флаг приносит ровно бит 2^i, без
-// переносов (каждый вклад — одиночный бит своей позиции).
 constexpr std::uint64_t kLsbGather = 0x0102040810204080ull;
 
 // Флаг «байт непуст» в СТАРШИЙ бит каждого байта: сложение 0x7F переносит в
@@ -33,13 +25,6 @@ inline std::uint64_t pack_byte_flags(std::uint64_t t) {
     return ((byte_nonzero_msb(t) >> 7) * kLsbGather) >> 56;
 }
 
-// Твёрдая проекция ПОЛОВИНЫ клетки вдоль `axis`: битмап 8×8 (u64), бит (u,v)
-// = «в половине есть атом с этими тангенциальными координатами». `high` —
-// половина у старшей грани оси (переход +axis), иначе у младшей. Раскладка
-// (u,v) на осях-соседях фиксирована ОДИНАКОВО для обеих клеток перехода —
-// только это и нужно, чтобы AND проекций сравнивал соосные столбцы:
-//   axis 0 (x): (u,v) = (sy,sz);  axis 1 (y): (u,v) = (sx,sz);
-//   axis 2 (z): (u,v) = (sx,sy).
 std::uint64_t half_proj_solid(const SubMask& m, int axis, bool high) {
     if (axis == 2) {
         // Z — ось упаковки: половина = 4 слова, проекция = их OR.
@@ -78,10 +63,6 @@ inline std::uint16_t cell_faces(const MacroGrid& g, int x, int y, int z) {
 } // namespace
 
 int max_square(std::uint64_t bitmap) {
-    // Эрозия: выживает бит, у которого живы соседи (u+1), (v+1), (u+1,v+1) —
-    // после k итераций выжившие биты = левые-нижние углы сплошных квадратов
-    // (k+1)×(k+1). Сдвиг на 1 и на 9 затаскивает бит u=0 следующего ряда в
-    // u=7 текущего — kNo7F гасит ровно эту колонку заворота.
     int s = 0;
     std::uint64_t b = bitmap;
     while (b != 0) {
@@ -101,10 +82,6 @@ std::uint8_t face_clearance_at(const MacroGrid& g, int x, int y, int z,
 }
 
 std::uint8_t face_clearance(const SubMask& a, const SubMask& b, int axis) {
-    // Воздух-над-воздухом — подавляющий случай этажа (полных клеток 0.4%, а
-    // непустых масок и того меньше): 16 OR-ов слов вместо двух проекций с
-    // ниблово-байтовой сборкой. Замер на диффузионном ребилде всего этажа:
-    // 45 -> 12 мс.
     std::uint64_t any = 0;
     for (int i = 0; i < kSubDim; ++i) any |= a.words[i] | b.words[i];
     if (any == 0) return static_cast<std::uint8_t>(kSubDim);

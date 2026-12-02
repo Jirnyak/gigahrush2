@@ -1,12 +1,8 @@
 #include "game/economy.h"
 
-// Кошелёк и глубина живут в своём же заголовке ([economy.h]) — экстракшн-пад
-// снесён 2026-11-08, банк-надстройка снесена тем же решением владельца.
-#include "game/item_table.h"   // kItemRuble + inventory_give — касса чеканит монеты
+#include "game/item_table.h"
 
 namespace giga::game {
-
-// --- касса (строка стойки в [conversation.md]) -----------------------------
 
 std::int32_t teller_deposit_cash(Inventory& inv, RunLedger& led) {
     std::int64_t moved = 0;

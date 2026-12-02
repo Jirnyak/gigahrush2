@@ -1,20 +1,17 @@
 #include "game/zone_nav.h"
 
 #include <algorithm>
-#include <cmath>   // cbrt, floor — оптимум числа секторов S = floor((Z²/2)^(1/3))
-#include <cstdio>  // размер зоны вслух: из него выводятся ОБА предела ноги
+#include <cmath>
+#include <cstdio>
 #include <vector>
 
-#include "core/jobs.h"        // parallel_for — бейк жмёт ядра
-#include "core/rng.h"         // hash3 — выбор соседки в блуждании `zone_pick_near`
-#include "world/types.h"      // kMacroDim, kMacroCells, macro_index, wrap_macro
+#include "core/jobs.h"
+#include "core/rng.h"
+#include "world/types.h"
 
 namespace giga::game {
 namespace {
 
-// Пара зон одним словом: (меньшая << 16) | большая. Ключ сортировки и дедупа.
-// RoomId — u16, поэтому пара влезает в u32 без остатка, и это НЕ совпадение:
-// тот же u16 держит `roomAt`, то есть кап зон у них общий (см. асёрт в бейке).
 inline std::uint32_t pack_pair(RoomId a, RoomId b) {
     return a < b ? (static_cast<std::uint32_t>(a) << 16) | b
                  : (static_cast<std::uint32_t>(b) << 16) | a;
@@ -278,9 +275,6 @@ std::uint32_t partition_zone_graph(const ZoneGraph& g,
 
     }
 
-    // Глобальные раунды жадного агломерационного слияния смежных секторов:
-    // сначала в мягком потолке 1.5*idealCap (не создавая гигантов раньше
-    // времени), затем в полном потолке 2*idealCap, с перетягиванием границ.
     const std::uint32_t sDistTarget = bigZ ? target_sector_count(bigZ) : 0u;
     const std::uint32_t softMax =
         std::max<std::uint32_t>(4u, (idealCap * 3u) / 2u);
@@ -433,18 +427,8 @@ void bake_zone_partition(const FloorRooms& fr, const ClearanceField& oracle, int
     out.at.assign(kMacroCells, kNoRoom);
     RoomId* at = out.at.data();
 
-    // Направления — ЕДИНСТВЕННЫЙ словарь дерева (`nav::kNavDir`), не свой.
-    // Второй словарь направлений здесь уже стоил тихо неверной грани (S20.7), и
-    // порядок важен отдельно: он и есть правило «кто пришёл раньше» при ничьей.
     std::vector<std::uint32_t> q;
     q.reserve(kMacroCells);
-    // СЕМЕНА ТОЖЕ ПРОХОДЯТ ЗАКОН КАСАНИЯ, и это нашёл гейт, а не рассуждение:
-    // объявленная клетка посреди воздуха высокой комнаты касания не имеет — в
-    // ней нельзя БЫТЬ, тело из неё упадёт на пол той же комнаты. Пропустить её в
-    // разбивку значило бы объявить проходимой середину воздуха, то есть вернуть
-    // ровно тот дефект §88, из-за которого поля вели толпу по воздуху.
-    // `roomAt` при этом неприкосновенна: объявление остаётся объявлением, в
-    // разбивку просто не попадает то, по чему не ходят.
     for (std::size_t i = 0; i < kMacroCells; ++i) {
         if (fr.roomAt[i] == kNoRoom) continue;
         const int x = static_cast<int>(i % kMacroDim);
@@ -468,24 +452,13 @@ void bake_zone_partition(const FloorRooms& fr, const ClearanceField& oracle, int
             const int ny = wrap_macro(cy + nav::kNavDir[d][1]);
             const int nz = wrap_macro(cz + nav::kNavDir[d][2]);
             const std::size_t ni = macro_index(nx, ny, nz);
-            if (at[ni] != kNoRoom) continue; // уже чья-то — ничья решена раньше
-            // Грань берётся у МЛАДШЕЙ клетки перехода: плюс-направления
-            // спрашивают себя, минус — соседа ([world/clearance.h]).
-            // Нибл берётся ОДНОЙ дверью оракула: `at` сам решает, чья это грань
-            // (плюс-направление — своя, минус — соседа), и разводить это здесь
-            // значило бы списать закон во второй раз.
+            if (at[ni] != kNoRoom) continue;
             if (oracle.at(cx, cy, cz, d) < size) continue;
-            // КАСАНИЕ: клетка без опоры И без стенки рядом не достаётся никому —
-            // в ней не может быть ни человека, ни паука (§88). Разбивка есть
-            // разбивка ПРОХОДИМОГО, а не объёма.
             if (!oracle.touching(nx, ny, nz, size)) continue;
             at[ni] = owner;
             q.push_back(static_cast<std::uint32_t>(ni));
         }
     }
-    // Клеток в разбивке — это ровно длина очереди: каждая попавшая клетка
-    // входит в неё однажды и никогда не выходит. Считать вторым проходом по
-    // 2 млн клеток было бы той же работой заново.
     out.cells = static_cast<std::uint32_t>(q.size());
 }
 
@@ -494,17 +467,9 @@ void bake_zone_graph(const ZonePartition& part, const ClearanceField& oracle, in
     out = ZoneGraph{};
     const std::size_t zones = part.zones;
     if (!part.built()) return;
-    // Кап зон — тот же u16, что у `roomAt` и `RoomId`. Переполнение здесь
-    // свернуло бы таблицу МОЛЧА (зона 65536 стала бы зоной 0 = kNoRoom),
-    // поэтому оно обязано быть названо вслух, а не обнаружено по странной
-    // толпе. Зон на этаже 0 сегодня 14742 — запас 4.4x.
     if (zones >= kZoneUnreachable) return; // не бейкуем ложь; вызывающий увидит !built()
     out.zones = static_cast<std::uint32_t>(zones);
 
-    // ПЕРВЫЙ ПРОХОД — собрать пары. Обход по +осям, а не по шести
-    // направлениям: каждая грань тора принадлежит ровно одной клетке со
-    // МЛАДШЕЙ стороны, поэтому каждая пара видится один раз, а не дважды.
-    // Заворот держит `face_clearance_at` сам.
     std::vector<std::uint32_t> pairs;
     pairs.reserve(1u << 16);
     const RoomId* zoneOf = part.at.data();
@@ -519,9 +484,6 @@ void bake_zone_graph(const ZonePartition& part, const ClearanceField& oracle, in
                     const int nz = axis == 2 ? wrap_macro(z + 1) : z;
                     const RoomId b = zoneOf[macro_index(nx, ny, nz)];
                     if (b == kNoRoom || b == a) continue;
-                    // СМЕЖНЫ ⟺ ТЕЛО ПРОЛЕЗАЕТ. Касание через глухую кладку
-                    // ребром не является: ярус 2 повёл бы агента на границу,
-                    // которую не перейти.
                     if (oracle.at(x, y, z, 2 * axis + 1) < size) continue;
                     pairs.push_back(pack_pair(a, b));
                 }
@@ -547,10 +509,6 @@ void bake_zone_graph(const ZonePartition& part, const ClearanceField& oracle, in
         out.nbr[cursor[a - 1]++] = b;
         out.nbr[cursor[b - 1]++] = a;
     }
-    // Соседки каждой зоны — по возрастанию: пары шли отсортированными, но
-    // записи ложились в две строки, поэтому порядок внутри строки надо
-    // восстановить. Это не косметика: детерминизм обхода яруса 1 опирается на
-    // порядок соседок.
     for (std::size_t i = 0; i < zones; ++i)
         std::sort(out.nbr.begin() + out.offset[i],
                   out.nbr.begin() + out.offset[i + 1]);
@@ -700,9 +658,6 @@ void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads,
         },
         threads);
 
-    // 4. Межсекторная матрица расстояний D × D только для связных секторов
-    //    с внешними рёбрами: изолированные компоненты не имеют переходов и
-    //    отсекаются за O(1) до чтения матрицы.
     out.sectorDistId.assign(S, kZoneUnreachable);
     std::vector<std::uint16_t> connSectors;
     connSectors.reserve(S);
@@ -962,9 +917,6 @@ void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g,
             }
             q.clear();
             next.clear();
-            // СЕМЕНА — ВСЯ ГРАНИЦА: свои клетки, у которых есть проходимый
-            // сосед из целевой зоны. Их много, и это не недостаток, а то самое
-            // третье чтение прототипа, которого здесь нет.
             for (std::uint32_t ci = cellOff[z]; ci < cellOff[z + 1]; ++ci) {
                 const std::uint32_t c = cellsOf[ci];
                 const int cz = static_cast<int>(c) / (W * W);
@@ -983,9 +935,6 @@ void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g,
                     // Направление ПЕРЕХОДА, а не отметка: из этой клетки шаг `d`
                     // уже выводит в целевую зону.
                     plane[isOv ? cellLocal[c] : c] = static_cast<std::uint8_t>(d);
-                    // Семя ложится в слой по СВОЕЙ цене: опёртое — в текущий,
-                    // висящее — в следующий. Иначе лексикографический порядок
-                    // сломался бы на первом же шаге.
                     if (oracle.supported(cx, cy, cz, size, gravity))
                         q.push_back(c);
                     else
@@ -993,10 +942,6 @@ void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g,
                     break;
                 }
             }
-            // Залив ВНУТРЬ зоны, СЛОЯМИ ПО ЛАЗАНИЮ (0-1 BFS). Обрезка — одна
-            // строка (`part.at[ni] != mine`), и она же есть причина, по которой
-            // поле стоит размер зоны. Касание проверять не надо: клетка, попавшая
-            // в разбивку, уже касается по построению.
             for (;;) {
                 for (std::size_t head = 0; head < q.size(); ++head) {
                     const std::uint32_t c = q[head];
@@ -1015,10 +960,6 @@ void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g,
                         // Шли c -> ni в направлении d, значит из ni обратно ведёт
                         // (d ^ 1) — тот же закон обратного шага, что у нава.
                         plane[writeIdx] = static_cast<std::uint8_t>(d ^ 1);
-                        // ЦЕНА РЕШАЕТ СЛОЙ: опёртая клетка дописывается в ТЕКУЩУЮ
-                        // очередь (значит внутри слоя порядок по длине — FIFO), а
-                        // висящая откладывается в следующий. Это и есть
-                        // «лексикографически: сначала лазание, потом длина».
                         if (oracle.supported(nx, ny, nz, size, gravity))
                             q.push_back(static_cast<std::uint32_t>(ni));
                         else
@@ -1041,15 +982,6 @@ void bake_zone_nav(const FloorRooms& fr, const ClearanceField& oracle, int size,
     bake_zone_dist(out.graph, out.dist, threads);
     bake_zone_flow(out.part, out.graph, oracle, size, gravity, out.flow);
 
-    // РАЗМЕР ЗОНЫ ВСЛУХ, И ЭТО НЕ ОТЛАДКА. Из него выводятся ОБА предела
-    // дальности ноги — `kWanderLegMetres` ([game/wander.h]) и `kPatrolLegMetres`
-    // ([game/patrol.h]), — а до 2026-10-12 числа в дереве не было вовсе: оба
-    // предела опирались на ПРОЗУ «зона порядка 5 клеток, то есть 10 м». Прозу
-    // нельзя пересчитать на другом модуле, и первый же боковой этаж сделал бы
-    // оба предела тихо неверными. Печатается здесь, а не у потребителя, потому
-    // что здесь оно ИЗВЕСТНО: ровно один проход по готовой разбивке.
-    //
-    // Плюс ОЗУ по капу тем же тактом — «бейк без замера прячет свою регрессию».
     if (out.part.built()) {
         const std::size_t owned = out.part.cells;
         const double perZone =
@@ -1123,12 +1055,6 @@ std::uint16_t zone_hops_for_metres(const ZonePartition& part, float metres) {
     // Вверх, а не вниз: бюджет есть ПОТОЛОК времени, и нога чуть длиннее
     // бюджета честнее ноги в ноль прыжков (та была бы «цель — своя зона»).
     const double up = hops < 1.0 ? 1.0 : std::ceil(hops);
-    // Кап — не «на всякий случай»: блуждание стоит O(прыжков) чтений на ВЫБОР,
-    // и бюджет, поделённый на микроскопическую зону чужого модуля, превратил бы
-    // константу шага в функцию размера мира — то есть сломал бы ровно тот
-    // ЗАКОН, которым нав по зонам объявлен. 64 выведено как диаметр
-    // 6-связного тора по одной оси ([world/nav.h] kLatticeDim * 16 = 64):
-    // дальше любого осмысленного обхода внутри этажа.
     return static_cast<std::uint16_t>(up > 64.0 ? 64.0 : up);
 }
 
@@ -1138,10 +1064,6 @@ RoomId zone_pick_near(const ZoneNav& zn, RoomId from, std::uint32_t salt,
     const std::uint32_t fromIdx = static_cast<std::uint32_t>(from) - 1u;
     if (fromIdx >= zn.graph.zones) return kNoRoom;
 
-    // Соль отдельная от соли наряда (`kPatrolSalt`, [game/patrol.h]): два
-    // разных решения об одном теле не должны коррелировать по построению.
-    // (Прежде этот довод ссылался на соль ролей; роли снесены 2026-11-08,
-    // довод — нет, он про НЕЗАВИСИМОСТЬ хешей, а не про архетипы.)
     constexpr std::uint32_t kZoneWalkSalt = 0x7A6F6E65u; // "zone"
 
     RoomId at = from;
@@ -1185,9 +1107,6 @@ std::uint8_t zone_walk_dir(const ZoneNav& zn, RoomId myZone, RoomId target,
         const RoomId steppedZone = zn.part.cell(x, y, z);
         if (steppedZone != curZone) {
             if (steppedZone == target || steppedZone == kNoRoom) return d;
-            // Транзитный переход между зонами по вертикали (лестница / Khrushi
-            // kStoreyRise=12): перешагиваем границу внутри lookahead и берём
-            // первый горизонтальный шаг уже в следующей зоне маршрута.
             curZone = steppedZone;
             nextZone = zone_next(zn.graph, zn.dist, curZone, target);
             if (nextZone == kNoRoom) return d;

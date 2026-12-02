@@ -7,12 +7,12 @@
 #include "ecs/components.h"
 #include "game/charge.h"
 #include "game/combat.h"
-#include "game/embody.h"    // NpcRef
-#include "game/mob_spawn.h" // MobRef
-#include "game/prop_system.h" // PropOf/PropFallMode
+#include "game/embody.h"
+#include "game/mob_spawn.h"
+#include "game/prop_system.h"
 #include "game/prop_table.h"
-#include "world/destruct.h"       // carve_roll/carve_hash — один закон разрушения атома
-#include "world/material_props.h" // kMatDensity, material_hardness
+#include "world/destruct.h"
+#include "world/material_props.h"
 
 namespace giga::game {
 
@@ -44,9 +44,6 @@ std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
         reg.remove<Impact>(e);
 
         if (!std::isfinite(speed)) continue;
-        // Хрупкие и наполненные пропы (бутылка, бочка кислоты, сгусток, лампа)
-        // при сильном ударе взводят разрушение (`ChargeArmed`, atTick=0) — та же
-        // одна дверь `destroy_prop` разобьёт оболочку и выльет материю.
         if (!reg.any_of<NpcRef, MobRef>(e)) {
             if (const PropOf* po = reg.try_get<PropOf>(e);
                 po && prop_valid(po->id) && !reg.all_of<ChargeArmed>(e)) {
@@ -79,9 +76,6 @@ std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
                                      ? std::int16_t{32767}
                                      : static_cast<std::int16_t>(rawDmg);
         if (dmg <= 0) continue;
-        // Источник — МИР (`kWorldActor`): у гравитации нет тела, которому
-        // вменить удар. До 2026-11-30 источником писалась сама жертва, и смерть
-        // от падения уходила в шину деянием «убил сам себя».
         apply_damage(reg, pool, e, dmg, DamageChannel::Kinetic, kWorldActor,
                      nullptr, particles);
         ++hurt;

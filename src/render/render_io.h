@@ -1,4 +1,3 @@
-// UTF-8 file I/O helpers for src/render (independent of src/app).
 #pragma once
 
 #include <cstdio>

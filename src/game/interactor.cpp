@@ -2,8 +2,8 @@
 
 #include <cstring>
 
-#include "ecs/components.h"   // Transform
-#include "game/prop_system.h" // Interactable, PropOf
+#include "ecs/components.h"
+#include "game/prop_system.h"
 
 namespace giga::game {
 

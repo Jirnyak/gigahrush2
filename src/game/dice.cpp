@@ -1,7 +1,7 @@
 #include "game/dice.h"
 
 #include "core/rng.h"
-#include "game/item_table.h"   // kItemRuble, inventory_give
+#include "game/item_table.h"
 
 namespace giga::game {
 
@@ -14,11 +14,6 @@ std::int64_t rubles_of(const Inventory& inv) {
     return total;
 }
 
-// Drain up to `amount` rubles out of `from` into `to`; returns what actually
-// crossed. The loser pays what they PHYSICALLY have — the reference clamps the
-// transfer to the payer's purse the same way, so a short payer pays short and
-// never goes negative. (A receiver with no slot for the coins bounds it too;
-// with the payer's own emptied stack in play that is a corner of a corner.)
 std::int32_t move_rubles(Inventory& from, Inventory& to, std::int32_t amount) {
     std::int32_t moved = 0;
     for (ItemSlot& s : from.slots) {

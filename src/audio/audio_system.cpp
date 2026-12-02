@@ -1,11 +1,8 @@
-// High-level engine audio coordinator and SDL3 hardware audio stream bridge implementation.
 #include "audio/audio_system.h"
 #include <SDL3/SDL.h>
 #include <cstdio>
 #include <algorithm>
 #include <cmath>
-// (`<cstring>` снят 2026-10-12: его единственными потребителями были
-//  `std::strcmp`/`std::strchr` внутри снесённого парсера `data/sounds.csv`.)
 
 namespace giga::audio {
 
@@ -43,9 +40,6 @@ bool AudioSystem::init() {
 
     deviceOpen_ = true;
     std::fprintf(stderr, "[audio] AudioSystem initialized: 48 kHz stereo 32-bit float (SDL3 AudioStream)\n");
-    // (Здесь стояли `load_sample_overrides()` + `mixer_.set_sample_bank(...)`.
-    //  Снесены 2026-10-12: загружать было нечего — надгробие в [audio_types.h].
-    //  Микшер синтезирует из коробки, никакой подготовки init'у не нужно.)
     return true;
 }
 
@@ -58,15 +52,6 @@ void AudioSystem::shutdown() {
     lastProcessedNoiseId_ = 0;
     mixer_.reset();
 }
-
-// НАДГРОБИЕ: `trigger_ui` и `play_3d` жили здесь и снесены 2026-10-12. Обе были
-// одной строкой проброса в микшер и обе имели НОЛЬ вызывающих во всём дереве —
-// публичный API «сыграй звук по id», то есть звук из ввода, а не из физики
-// ([sound-from-physics-rule]). Оправдывал их звуковой пак; пака не будет
-// (решение владельца 2026-10-12: композитора нет, демо без звука), поэтому
-// снесены СОЗНАТЕЛЬНО и вернутся ВМЕСТЕ С ПАКОМ, а не потерялись. Живой вход в
-// пространственные голоса — `process_noise_events` ниже, он зовёт
-// `mixer_.play_spatial_sound` напрямую.
 
 void AudioSystem::process_noise_events(const game::NoiseField& noiseField, LayerId activeLayer) {
     if (noiseField.quiet()) return;
@@ -129,12 +114,6 @@ void AudioSystem::process_noise_events(const game::NoiseField& noiseField, Layer
 }
 
 void AudioSystem::stop_spatial() {
-    // Только голоса. Курсор «до какого id услышано» НЕ сбрасывается: на паузе
-    // поле шумов заморожено вместе с симом (noise_age живёт в сим-тике), и
-    // сброс в ноль переигрывал при снятии паузы каждый ещё живой шум — выстрел
-    // звучал второй раз. `nextId` монотонен ровно ради таких курсоров
-    // (noise.cpp, noise_clear); заново собранное поле ловит проверка
-    // `nextId <= cursor` в process_noise_events.
     mixer_.clear_spatial_voices();
 }
 
@@ -143,12 +122,6 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
                          const game::SamosborState& samosbor,
                          const game::NoiseField& noiseField, float hudBrightness,
                          LayerId activeLayer) {
-    // Кадровый `dt` синтезу не нужен и поэтому не используется: все четыре
-    // синта тикают ПО СЭМПЛАМ внутри `mix_frames` (48 кГц), а не по кадрам, —
-    // шаг времени у них свой и ровный, 1/kAudioSampleRate. Параметр оставлен
-    // сознательно: он часть контракта «система на кадр», и первый же эффект с
-    // кадровой огибающей (затухание шины при паузе) возьмёт его без правки
-    // вызывающего. `(void)bus;` рядом НЕ стоит — параметр снят, см. [.h].
     (void)dt;
 
     // 1. Update Geiger counter danger and radiation dose level
@@ -168,10 +141,6 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
     if (sirenActive) {
         sirenIntensity = (samosbor.phase == static_cast<std::uint8_t>(game::SamosborPhase::Active)) ? 1.0f : 0.85f;
 
-        // Приглушение за гермодверью: samosbor_is_sheltered форка у нас нет;
-        // когда появится свой предикат укрытия — вернуть *0.25f здесь.
-        // Вертикальное затухание «от середины стека» удалено: на торе середины
-        // нет, этажное затухание уже делает ветка n.layer != activeLayer.
     }
     mixer_.siren().set_active(sirenActive, sirenIntensity);
 
@@ -197,33 +166,5 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
     }
 }
 
-
-// НАДГРОБИЕ: здесь жили `sound_id_by_name` (таблица слаг→SoundId) и
-// `load_sample_overrides()` — 66 строк, ЕДИНСТВЕННЫЙ рукописный парсер CSV в
-// движке и единственная куча во всём аудио-слое. Снесены 2026-10-12.
-//
-// Почему умерло, а не ждёт: путь не загрузил ни одного байта за всю свою жизнь
-// (`data/sounds.csv` — 14 байт, одна шапка и ноль строк; каталога
-// `data/sounds/` не существовало), а теперь у него нет и будущего — композитора
-// у студии нет, звукового пака не будет, предрелизное демо выходит БЕЗ ЗВУКА
-// (решение владельца 2026-10-12). Это РАМКА, а не недоделка: рамка записана в
-// markoaudit/plans/steam-readiness.md, секция «ЗВУК».
-//
-// Умерло вместе с ним и то, что оно одно держало: `SampleData`/`SampleBank`
-// ([audio_types.h]), `AudioMixer::set_sample_bank` + `bank_`/`musicPos_` и
-// музыкальный канал ([audio_mixer.cpp]), `data/sounds.csv` целиком и его строка
-// в `GIGA_CSV_UNCOVERED` (tools/check_csv_columns.cmake) — пин `covered=2/18`
-// поехал на `2/17` ТЕМ ЖЕ коммитом, иначе гейт сказал бы «ФАНТОМ CSV»
-// (проверено мутацией).
-//
-// Что ОСТАЛОСЬ и почему: синтез (geiger/siren/ambient/ui + 10 голосов в
-// `audio_mixer.cpp`) и сам микшер работают и соответствуют закону «звук из
-// физики, не из ввода» ([sound-from-physics-rule]) — их сносить незачем,
-// процедурный дефолт играет из коробки и без пака.
-//
-// Вернётся ВМЕСТЕ С ПАКОМ и тем же швом: мост (этот файл) грузит и владеет
-// памятью, DSP-слой видит указатели и форматов не знает. Второй раз писать
-// парсер руками не надо — к тому дню `data/sounds.csv` заводится кодогеном, как
-// остальные 17 таблиц (markoaudit/13-duplication.md §18).
 
 } // namespace giga::audio

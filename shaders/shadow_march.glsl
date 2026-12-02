@@ -1,16 +1,6 @@
 #ifndef SHADOW_MARCH_GLSL
 #define SHADOW_MARCH_GLSL
 
-// shadow_march.glsl — настоящий giga_shadow для РАСТРОВЫХ пассов (тела,
-// пропсы) ([ddalight.md] закон №5). Тот же двухуровневый DDA по вокселному
-// зеркалу, что и в raymarch.frag, но БЕЗ материалов/стейнов — луч отвечает на
-// один вопрос: «дойдёт ли свет». Прокарвил стену — тень пропала у ВСЕХ
-// потребителей тем же кадром: буфера общие с физикой.
-//
-// Включение: #define GIGA_SHADOW_SET <N> до инклюда; пайплайн обязан нести
-// теневой сет VoxelMirror (masks=0, class=1) под этим номером. Без дефайна
-// заголовок пуст — шейдер даёт свой стаб.
-
 #ifdef GIGA_SHADOW_SET
 
 layout(set = GIGA_SHADOW_SET, binding = 0, std430) readonly buffer ShadowMaskBuf {
@@ -130,9 +120,6 @@ float giga_shadow(vec3 ro, vec3 rd, float dist) {
             uint cls = sm_class(ci) & 3u;
             if (cls == 1u) return 0.0; // цельная клетка — свет не пройдёт
             float tExit = min(min(tMax.x, tMax.y), tMax.z);
-            // 2 = частичная, 3 = частичная С МАТЕРИЕЙ СРЕД (S16): тень считается
-            // по МАСКЕ в обеих — пол в клетке с лужей затеняет как затенял, сама
-            // вода (без бита) тень не бросает.
             if (cls >= 2u &&
                 sm_cell_blocked(ci, ro, rd, rinv, stp, vec3(c) * kSmCell, t,
                                 min(tExit, dist)))

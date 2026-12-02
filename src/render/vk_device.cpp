@@ -1,7 +1,7 @@
 #include "render/vk_device.h"
 
 #include "render/render_io.h"
-#include "render/vk_buffer.h"  // mem_tally_snapshot — наша сумма для отчёта
+#include "render/vk_buffer.h"
 #include "render/vk_common.h"
 
 #include <SDL3/SDL.h>
@@ -20,10 +20,6 @@ namespace {
 constexpr const char* kValidationLayer = "VK_LAYER_KHRONOS_validation";
 
 #ifdef __APPLE__
-// The Homebrew Vulkan loader does not always auto-discover the MoltenVK ICD,
-// and a packaged distribution ships MoltenVK beside the binary without Homebrew.
-// Probe relative to SDL_GetBasePath() first so a shipped bundle uses its own
-// ICD before falling back to dev system locations.
 void ensure_moltenvk_icd() {
     if (std::getenv("VK_ICD_FILENAMES") || std::getenv("VK_DRIVER_FILES"))
         return;
@@ -270,19 +266,12 @@ bool VulkanDevice::init(SDL_Window* window, bool enableValidation) {
     std::vector<const char*> devExts = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
     if (device_has_ext(physical, "VK_KHR_portability_subset"))
         devExts.push_back("VK_KHR_portability_subset");
-    // Чистая диагностика, ноль обязательств: расширение не меняет ни одного
-    // пути отрисовки, оно только разрешает СПРОСИТЬ у драйвера бюджет кучи.
-    // Включается, лишь если устройство его умеет, — MoltenVK на маке не умеет,
-    // и отчёт там честно печатает размеры куч без бюджета.
     if (device_has_ext(physical, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME)) {
         devExts.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
         memoryBudget = true;
     }
 
     VkPhysicalDeviceFeatures feats{};
-    // The renderer indexes SSBOs from GPU-resident tables (page indices, stain
-    // slots); with robustness off any stale slot is genuine UB. robustBufferAccess
-    // is the one feature the spec guarantees on every implementation.
     feats.robustBufferAccess = VK_TRUE;
 
     VkDeviceCreateInfo dci{};
@@ -369,10 +358,6 @@ bool VulkanDevice::init_headless(bool enableValidation) {
     std::vector<VkPhysicalDevice> devs(devN);
     vkEnumeratePhysicalDevices(instance, &devN, devs.data());
 
-    // One COMPUTE-capable family is the whole requirement. It lands in
-    // `families.graphics` (the name means "the main family" everywhere the
-    // buffer/staging machinery reads it), and present aliases it so no
-    // consumer ever sees UINT32_MAX.
     int best = -1;
     for (auto d : devs) {
         VkPhysicalDeviceProperties p{};
@@ -505,10 +490,6 @@ void write_device_report(const VulkanDevice& dev, const char* when) {
         default: break;
     }
     std::fprintf(stderr, "[report] ===== машина (%s) =====\n", when);
-    // driverVersion кодируется КАЖДЫМ вендором по-своему (у NVIDIA это не
-    // VK_VERSION_*), поэтому рядом с разобранным печатается сырое: разобранное
-    // читается глазом, сырое — сравнивается с тем, что показывает панель
-    // драйвера, и именно оно не врёт.
     std::fprintf(stderr,
                  "[report] GPU: %s | тип %s | api %u.%u.%u | драйвер raw "
                  "0x%08X | vendor 0x%04X\n",
@@ -559,10 +540,6 @@ void write_device_report(const VulkanDevice& dev, const char* when) {
         std::fprintf(stderr, "[report]   %8.1f МиБ  %s\n",
                      static_cast<double>(top[i].bytes) / kMiB, top[i].label);
 
-    // Вывод, ради которого весь блок: порог переезда ([vk_device.h]
-    // spill_threshold — тот же закон держит потолок пула страниц). Печатается
-    // ТОЛЬКО когда сработало: ровная строка каждый запуск перестала бы
-    // читаться на второй день.
     const VkDeviceSize limit = device_local_budget(dev).limit;
     if (limit && total > spill_threshold(limit))
         std::fprintf(stderr,

@@ -2,18 +2,13 @@
 
 #include <bit>
 
-#include "core/rng.h"            // hash2 / rand01 / rand_below — stateless, no seed to advance
-#include "game/weapon_table.h"   // item_durability — repair only what wears
+#include "core/rng.h"
+#include "game/weapon_table.h"
 
 namespace giga::game {
 
 namespace {
 
-// Where one unit of `id` would land: a partial stack of the same item first, then
-// the first free slot. Exactly the rule `give_loot` follows (loot.cpp:262) — one
-// spelling of "put an item in a bag" per file is already one too many, but that
-// one is buried inside a pickup loop and not callable, so this mirrors it rather
-// than diverging from it. Returns -1 when the bag has no room at all.
 int slot_for_one(const Inventory& inv, ItemId id) {
     const std::uint16_t cap = item_def(id).stackMax;
     if (cap > 1) {
@@ -23,11 +18,6 @@ int slot_for_one(const Inventory& inv, ItemId id) {
     return inv.first_free();
 }
 
-// Mirrors vendor.cpp's rule, and the duplication is deliberate rather than lazy:
-// `survival_category` / `kKeepAlive` are file-static in vendor.cpp and there is no
-// header to reach them through. Copying two lines is the smaller sin than editing
-// a file this lane does not own, but it IS a copy — if the vendor's keep-alive
-// rule is retuned, this is the second site.
 constexpr std::uint16_t kKeepAlive = 2;
 
 bool survival_category(ItemCategory cat) {
@@ -35,17 +25,10 @@ bool survival_category(ItemCategory cat) {
            cat == ItemCategory::Medicine;
 }
 
-// Salts, so the weighted material pick and the schematic roll do not correlate:
-// with one key both would be the same word, and every item that rolled its rarest
-// axis would also have taught its recipe.
 constexpr std::uint32_t kMaterialSalt = 0x0C7AF7u;
 constexpr std::uint32_t kLearnSalt    = 0x1EA711u;
 
 } // namespace
-
-// ---------------------------------------------------------------------------
-// Queries
-// ---------------------------------------------------------------------------
 
 const char* craft_fail_text(CraftFail e) {
     switch (e) {
@@ -100,9 +83,6 @@ std::uint32_t craft_known_count(const CraftingState& st) {
 
 bool craft_station_ok(CraftStation want, CraftStation at) {
     if (want >= CraftStation::Count || at >= CraftStation::Count) return false;
-    // Asymmetric: `Any` on the RECIPE means "needs nothing", so it is satisfied by
-    // every bench and by bare hands. `Any` as the PLAYER's station means bare
-    // hands, which satisfies only an `Any` recipe.
     return want == CraftStation::Any || want == at;
 }
 
@@ -131,21 +111,12 @@ CraftFail craft_check(const CraftingState& st, const Inventory& inv, ItemId id,
     return CraftFail::None;
 }
 
-// ---------------------------------------------------------------------------
-// Actions
-// ---------------------------------------------------------------------------
-
 CraftResult craft_item(CraftingState& st, Inventory& inv, ItemId id,
                        CraftStation at) {
     CraftResult out{};
     out.fail = craft_check(st, inv, id, at);
     if (out.fail != CraftFail::None) return out;
 
-    // Place FIRST, debit second. The reference debits then restores on failure
-    // (`craftKnownRecipe` puts the vector back if `addItem` refuses after the
-    // precheck); doing it in this order makes the rollback unnecessary rather than
-    // correct-if-remembered, because `slot_for_one` and the write below cannot
-    // disagree — they are the same index.
     const int slot = slot_for_one(inv, id);
     if (slot < 0) {                       // unreachable: craft_check just tested it
         out.fail = CraftFail::InventoryFull;
@@ -170,9 +141,6 @@ DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
                                     CraftStation at, std::uint32_t rollKey) {
     DisassembleResult out{};
     if (slot < 0 || slot >= kInvSlots) { out.fail = CraftFail::EmptySlot; return out; }
-    // The workbench is the only disassembly station, straight from the reference's
-    // `canDisassembleAtStation`. Checked before the slot contents so standing at a
-    // lathe gives the same answer whatever is in the bag.
     if (at != CraftStation::Workbench) {
         out.fail = CraftFail::DisassemblyStation;
         return out;
@@ -184,10 +152,6 @@ DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
     const CraftRecipe& r = craft_recipe(id);
     std::uint32_t total = 0;
     for (std::size_t i = 0; i < kCraftMaterials; ++i) total += r.comp[i];
-    // Unreachable against the shipped table — all 446 rows sum to at least 1, and
-    // tools/gen_craft_table.py refuses to emit a zero row precisely so this branch
-    // cannot be reached. It stays as the tripwire for the day that check is
-    // loosened, because the alternative here is a modulo by zero.
     if (total == 0) { out.fail = CraftFail::NoComposition; return out; }
 
     // Weighted pick over the composition: the axes are the buckets and their counts
@@ -271,9 +235,6 @@ LearnResult craft_learn_from_carried(CraftingState& st, Inventory& inv) {
         out.from = s.item;
         out.source = src;
         out.tier = st.tier;
-        // The reference's rule verbatim: single-use papers are "spent only after at
-        // least one new recipe is learned". A folder that only re-certified you is
-        // not spent.
         if (kCraftSources[src].consume != 0 && learned > 0) {
             s.count = static_cast<std::uint16_t>(s.count - 1);
             if (s.count == 0) s = ItemSlot{};
@@ -283,10 +244,6 @@ LearnResult craft_learn_from_carried(CraftingState& st, Inventory& inv) {
     }
     return out;
 }
-
-// ---------------------------------------------------------------------------
-// One-keypress paths
-// ---------------------------------------------------------------------------
 
 ItemId craft_best_available(const CraftingState& st, const Inventory& inv,
                             CraftStation at) {
@@ -303,9 +260,6 @@ ItemId craft_best_available(const CraftingState& st, const Inventory& inv,
 }
 
 int craft_scrap_slot(const Inventory& inv, std::uint64_t keep) {
-    // Survival stock is tallied over the WHOLE bag before anything is chosen, for
-    // the reason vendor.cpp gives: deciding per-slot would let two slots of one
-    // bandage each both qualify and leave zero.
     std::uint16_t have[static_cast<std::size_t>(ItemCategory::Count)] = {};
     for (const ItemSlot& s : inv.slots) {
         if (!item_valid(s.item) || s.count == 0) continue;
@@ -329,10 +283,6 @@ int craft_scrap_slot(const Inventory& inv, std::uint64_t keep) {
     }
     return best;
 }
-
-// ---------------------------------------------------------------------------
-// Save
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -382,10 +332,6 @@ bool craft_read(const std::uint8_t* in, std::size_t n, CraftingState& st) {
     const std::uint8_t tier = *p++;
     tmp.tier = tier > kCraftMaxTier ? kCraftMaxTier : tier;
 
-    // Drop bits naming rows the table does not have. 448 bits over 446 recipes, so
-    // this only ever clears the top 2 of the last word today. `if constexpr`
-    // because the count is known at compile time and MSVC /W4 raises C4127 on a
-    // runtime `if` over a constant — and [AGENTS.md] means zero warnings.
     constexpr std::size_t kSpareBits = kCraftKnownWords * 64 - kCraftRecipeCount;
     if constexpr (kSpareBits > 0)
         tmp.known[kCraftKnownWords - 1] &= (~0ull >> kSpareBits);
@@ -422,10 +368,6 @@ RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
         return out;
     }
 
-    // Цена по осям: ceil(comp[i] * damage / 510) — пропорция урона, вполцены
-    // постройки. Проверка ДО списания всех осей: одна короткая ось — отказ
-    // целиком, банк не тронут (частичное списание — это ремонт, которого не
-    // было, за деньги, которые были).
     const std::uint32_t damage = 255u - s.condition;
     std::uint32_t need[kCraftMaterials];
     for (std::size_t i = 0; i < kCraftMaterials; ++i) {

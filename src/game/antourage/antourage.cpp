@@ -1,22 +1,10 @@
-// The three seed modules: wall PIPES, hanging WIRES, hanging CLOTH.
-//
-// All three read the finished grid as pure CONTEXT — no knowledge of which floor
-// module built it. A pipe run is "a long straight strip of air hugging a wall
-// under a ceiling"; a wire is "two ceiling anchors a few cells apart over open
-// air". Any geometry that offers those shapes grows the dressing; one that
-// does not, does not — that is the whole contract.
-//
-// "Ceiling" is a FRAME word, not a Z word: every rule below is written against
-// the declared GravityFrame ([world/gravity.h]), so the same walkers dress a
-// floor pulled sideways and a floor with no gravity at all. Geometry is a frame
-// question and always answerable; only the wire's SAG is a force.
 #include "game/antourage/antourage.h"
 
 #include <cmath>
 
 #include "core/rng.h"
-#include "sim/physics.h"   // aabb_overlaps_solid — the solver's own predicate
-#include "world/anchor.h"  // anchor_alive/anchor_face_* — ОДНА проба на всех
+#include "sim/physics.h"
+#include "world/anchor.h"
 #include "world/macro_grid.h"
 #include "world/materials.h"
 #include "world/world.h"
@@ -25,13 +13,6 @@ namespace giga::game {
 
 namespace {
 
-
-// --- Speaking in AXES, never in letters --------------------------------------
-// The isotropy law ([world/gravity.h]): x, y and z are equal citizens on the
-// torus and gravity is the only asymmetry — so every module below indexes axes
-// through the DECLARED GravityFrame. `f.axis` is "vertical", `f.tanA`/`f.tanB`
-// are the two "horizontals", `f.upSign` says which way up is, and nothing in
-// this file spells `z + 1` for "the ceiling".
 
 struct WalkCell { int x, y, z; };
 
@@ -47,11 +28,6 @@ WalkCell stepped(const WalkCell& c, int axis, int d) {
     else r.z = wrap_macro(r.z + d);
     return r;
 }
-// The same step WITHOUT wrapping, for a SPAN: the far end of a wire or a sheet
-// must stay adjacent to the near end in world units (the nearest toroidal
-// image). Wrap it and the mesh becomes a ~250 m ghost across the seam — the bug
-// emit_leg() splits legs to avoid. Cell reads wrap themselves; only the stored
-// anchor bytes need wrap_all().
 WalkCell offset(const WalkCell& c, int axis, int d) {
     WalkCell r = c;
     if (axis == 0) r.x += d;
@@ -94,18 +70,7 @@ bool hug_ok(const MacroGrid& g, const GravityFrame& f, const WalkCell& c) {
 }
 
 
-// --- The pipe network ---------------------------------------------------------
-// PURE MESH: nothing is written into the grid (the law in antourage.h). Every
-// piece records the SOLID cell it is clamped to; carve that column and the
-// piece dies with it.
 
-
-// The REAL face of the ceiling over air cell `c`, as a coordinate along the
-// frame's axis in world metres. The sandwich slabs are partially carved from
-// the air side (lintel strips keep only their far layers), so the cell plane is
-// NOT where matter starts — hanging anything from the plane reads as hanging
-// from air. WHICH face that is comes from the frame, not from Z
-// ([macro_grid.h] face_layer).
 float ceiling_face(const MacroGrid& g, const GravityFrame& f, const WalkCell& c,
                    bool centreOnly) {
     const WalkCell cc = stepped(c, f.axis, f.upSign);
@@ -125,65 +90,13 @@ float ceiling_face(const MacroGrid& g, const GravityFrame& f, const WalkCell& c,
 
 
 
-// --- THE PIPE NETWORK -------------------------------------------------------
-// A building's plumbing is ONE CONNECTED THING that spans the floor and
-// branches into the rooms — not a scatter of straight runs. The old walker was
-// a screensaver: 16000 independent random walks, so every section it laid was
-// an orphan by construction, which is exactly what the owner kept seeing
-// ("ЕСТЬ ОДИНОЧНЫЕ ТРУБЫ РАЗБИТЫЕ, ЭТО НЕ СЕТЬ", 2026-08-05).
-//
-// The network is now a FUNCTION OF THE GRID, in three steps and no randomness
-// beyond where it aims:
-//
-//   1. CANDIDATES — every cell a pipe could physically hug: air under a real
-//      ceiling column (a run), or air against a real wall column (a riser).
-//   2. SPANNING FOREST — a multi-source BFS over those candidates. The sources
-//      are the plant rooms; the BFS's predecessor links ARE the mains, because
-//      a shortest-path tree merges: two rooms fed from the same source share
-//      their pipe all the way back to it.
-//   3. TRACE — pick outlets, walk each one's predecessors home, and mark what
-//      it used. The union is a tree: connected by construction, branching where
-//      outlets diverge, and covering as much of the floor as there are outlets.
-//
-// What gets emitted is then just a reading of that tree: a cylinder per edge, a
-// visible BRACKET where the pipe is clamped to its surface (the owner asked for
-// the anchors to be legible: "надо чтобы якоря были явно показаны"), an elbow
-// where it turns, and a junction box where a branch leaves a main.
-// The floor's whole pipe allowance in CELLS — the thing that actually costs
-// instances and GPU slots, so it is budgeted directly instead of being an
-// emergent property of a walker's step count. Split across the frames a regime
-// declares, exactly like the other two modules.
 constexpr int kPipeCellBudget = 3000;
 constexpr int kPipeOutlets = 700;
-// How far one branch may reach past the main it leaves. Without a cap the first
-// few outlets swallow the whole cell budget in two or three enormous runs and
-// the floor gets a pipeline, not a plumbing system; with it, the same budget
-// buys many short branches — which is what branching LOOKS like. Measured on
-// floor 0 at a fixed 3000-cell budget: cap 22 -> 259 branch points, 10 -> 392,
-// 6 -> 450. Eight keeps the branches long enough to read as pipes rather than
-// stubs while still branching every ~8 cells.
 constexpr int kPipeBranchCells = 8;    // branch endpoints drawn per floor
-// Plant rooms. Each grows its own tree, so this IS the component count of the
-// finished network — the owner's acceptance criterion is 1..3 ([problems.md]
-// §11), and a building fed from three risers is what that means physically.
 constexpr int kPipeSources = 3;
 constexpr int kPipeBracketEvery = 3; // cells between visible clamps
 constexpr int kPipeMaxRun = 4096;    // guard on a pathological trace
 
-// A NODE of the network is not a cell — it is (cell, FACE): "a pipe in this
-// cell, clamped to that surface". That distinction is the whole bug the first
-// attempt had: linking neighbouring CELLS let the tree hop from a cell hugging
-// the ceiling to one hugging a wall two metres away, and the two segments,
-// each correctly seated on its own surface, did not touch. On screen that is
-// exactly what the owner saw — stubs at different heights with gaps between
-// them ("все трубы разрывны... висящие в пустоте трубы с разрывами").
-//
-// With the face in the node, a move is one of two honest things:
-//   * ALONG the surface — to a neighbouring cell that can hug the SAME face, so
-//     consecutive segments are collinear and touch by construction;
-//   * AROUND a corner — same cell, different face, which is a real elbow and
-//     gets a fitting drawn over the bend.
-// Nothing else is a legal step, so the network cannot cross open air.
 struct NetNode {
     std::int32_t pred = -2;   // -2 = impossible, -3 = possible/unvisited,
                               // -1 = source, else predecessor STATE
@@ -202,9 +115,6 @@ inline std::size_t state_of(std::size_t cellIdx, int face) {
     return cellIdx * 6u + static_cast<std::size_t>(face);
 }
 
-// Can a pipe in `c` clamp to `face`? The cell must be air and the neighbour on
-// the far side of that face must carry matter in the 2x2 column the clamp
-// bites — the same question the bracket will be drawn against.
 bool can_hug(const MacroGrid& g, const WalkCell& c, int face) {
     if (!is_air(g, c)) return false;
     const int ax = anchor_face_axis(face);
@@ -255,20 +165,10 @@ void push_box(AntourageBake& out, vec3 pos, vec3 scale, std::uint8_t face0,
 void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
                 int budget, AntourageBake& out) {
     const MacroGrid& g = w.grid();
-    // One entry per (cell, face). Dense and transient: it lives for the length
-    // of one bake, on the load path where the budget is time, not bytes
-    // ([performance.md] dense over sparse).
     std::vector<NetNode> net(kMacroCells * 6u);
     std::vector<std::uint32_t> nodes;
     nodes.reserve(1u << 15);
 
-    // --- 1. every place a pipe could be clamped ----------------------------
-    // Faces are tried in the frame's own order: the ceiling first (where a main
-    // belongs), then the walls (risers and skirting runs).
-    // NOT the floor: a main clamped to the ground would lie across the walkway,
-    // and 1252 of 3208 segments did exactly that before this list lost it
-    // (owner: "часть труб была на полу"). Ceiling first, then the four walls —
-    // ceilings carry the distribution, walls carry the risers.
     const int kFaces = 5;
     const int faceOrder[kFaces] = {
         anchor_face_pack(f.axis, -f.upSign),
@@ -291,26 +191,11 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
             }
     if (nodes.size() < 64) return;
 
-    // --- 2. mains: cheapest-path forest, where a BEND COSTS MORE -----------
-    // Plain BFS treats "turn onto another surface" as free, so paths zig-zag
-    // between the ceiling and a wall inside a single cell — measured in zero-g,
-    // where every frame has five surfaces to play with, that produced two
-    // fittings per cell of pipe and almost no straight runs. A bend is
-    // deliberately three times a straight metre, so the network runs straight
-    // and turns only where the geometry actually makes it turn.
     constexpr int kStraightCost = 1;
     constexpr int kBendCost = 3;
     constexpr int kBuckets = kBendCost + 1;
     std::vector<std::uint32_t> bucket[kBuckets];
     std::vector<std::uint16_t> dist(net.size(), 0xFFFFu);
-    // Источники СТРАТИФИЦИРОВАНЫ вдоль оси кадра, не сыплются из общего
-    // мешка. Раньше pick был `nodes[h % nodes.size()]`, и «сеть по всей
-    // башне» держалась удачей хеша: перетасовка кандидатов (снос
-    // телепорт-обвеса 2026-08-27) пересдала кости, и все три источника легли
-    // на два яруса из восьми — ровно асимметрия §11, которую тест и ловит.
-    // Полоса источника s — равный отрезок оси (середины третей для трёх
-    // источников); внутри полосы выбирает прежний хеш. Пустая полоса
-    // (сплошная скала) делегирует общему мешку — источник не пропадает.
     std::vector<std::uint32_t> byBand[kPipeSources];
     {
         const int bandSpan = kMacroDim / kPipeSources;
@@ -381,7 +266,6 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
         if (!more) break;
     }
 
-    // --- 3. trace outlets home ---------------------------------------------
     std::uint32_t cells = 0;
     std::vector<std::int32_t> path;
     for (int o = 0; o < kPipeOutlets && cells < static_cast<std::uint32_t>(budget); ++o) {
@@ -389,9 +273,6 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
                                          (static_cast<std::uint32_t>(o) * 0x9E3779B9u));
         std::int32_t cur = static_cast<std::int32_t>(nodes[h % nodes.size()]);
         if (net[cur].pred == -3) continue;      // the mains never reached it
-        // Walk home first, THEN mark — and mark from the join end. Marking as we
-        // walk would spend the budget on the outlet side of a long path and stop
-        // in mid-air; taken from the join, a capped branch is still attached.
         path.clear();
         while (!net[cur].inNet && static_cast<int>(path.size()) < kPipeMaxRun) {
             path.push_back(cur);
@@ -415,14 +296,6 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
     }
     out.pipeCells += cells;
 
-    // --- 4. read the tree out, CONTEXTUALLY --------------------------------
-    // Borrowed wholesale from timaert's roads (shaders/macro.frag roadOverlay):
-    // a cell does not draw "a segment", it draws the UNION OF HALF-LINKS from
-    // its own centre toward every neighbour that is also network. Corners, tees
-    // and crosses then emerge from the neighbourhood instead of being special
-    // cases — and they emerge in all six directions, because the rule never
-    // names an axis. A straight pass-through is the one case worth collapsing
-    // back into a single full-length cylinder, which is most cells.
     auto linked = [&](std::size_t a, std::size_t b) {
         if (!net[a].inNet || !net[b].inNet) return false;
         return net[a].pred == static_cast<std::int32_t>(b) ||
@@ -452,9 +325,6 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
                     link[links++] = Link{axis, sgn};
             }
         }
-        // A bend to another surface of THIS cell is a connection too, but its
-        // partner sits at a different seat, so it is drawn as the fitting that
-        // spans both rather than as a half-link.
         bool bends = false;
         for (int fi = 0; fi < kFaces; ++fi) {
             const int other = faceOrder[fi];
@@ -487,12 +357,6 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
             out.instances.push_back(inst);
         };
 
-        // A STEP IN THE SURFACE — a door lintel, a lower slab — leaves the
-        // neighbour's seat at a different height on the SAME face. The two
-        // half-links then meet at the cell boundary at two different heights,
-        // which is the break the owner photographed. The jog closes it: a short
-        // piece along the face axis, spanning exactly the difference, emitted
-        // once per pair (by the lower cell index).
         for (int i = 0; i < links; ++i) {
             const WalkCell nb = stepped(c, link[i].axis, link[i].sgn);
             const std::size_t ns = state_of(macro_index(nb.x, nb.y, nb.z), face);
@@ -552,19 +416,11 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
     }
 }
 
-// --- GHOST: hanging wires ---------------------------------------------------
-// Anchors: two AIR cells with solid ceilings, kWireSpanMin..Max cells apart on
-// one tangent axis, clear air between them at anchor height. The rest pose is a
-// catenary-ish parabola sagging along gravity; the GPU verlet backend takes it
-// from there. ~1.2 cm copper-cored cable: mass from length, not authored.
 constexpr int kWireSpanMin = 3;
 constexpr int kWireSpanMax = 7;
 constexpr int kWireTriesPerRoomish = 12000; // draws over the whole floor
 constexpr float kWireKgPerMetre = 0.35f;
 
-// The world point a chain or a sheet is pinned at: the cell's tangent centre,
-// lifted off the real ceiling face by `lift` INTO the matter, so the visible
-// span starts exactly at the face.
 vec3 anchor_point(const GravityFrame& f, const WalkCell& c, float face,
                   float lift) {
     vec3 p{};
@@ -599,9 +455,6 @@ void bake_wires(const World& w, const GravityFrame& f, std::uint32_t fseed,
             clear = is_air(g, offset(c0, spanAxis, u));
         if (!clear) continue;
 
-        // Anchor to the REAL ceiling face at each end — the sandwich is
-        // partially carved from the air side, and an end pinned on the cell
-        // plane hangs from visible air. A holed centre column rejects the spot.
         const float face0 = ceiling_face(g, f, c0, true);
         const float face1 = ceiling_face(g, f, c1, true);
         if (face0 < 0.0f || face1 < 0.0f) continue;
@@ -617,10 +470,6 @@ void bake_wires(const World& w, const GravityFrame& f, std::uint32_t fseed,
         const vec3 a = anchor_point(f, c0, face0, 0.12f);
         const vec3 b = anchor_point(f, c1, face1, 0.12f);
         const float spanM = static_cast<float>(span) * kCellSize;
-        // Sag is the one thing here that is a FORCE, not a shape: a cable of
-        // given slack takes the same catenary under any pull, and under NO pull
-        // takes none at all — it hangs straight, and its rest length is the
-        // segment itself so the verlet has nothing to buckle ([gravity.md]).
         const float sag = f.pull ? 0.15f * spanM : 0.0f;
         const float up = static_cast<float>(f.upSign);
         for (int i = 0; i < kWirePoints; ++i) {
@@ -639,12 +488,6 @@ void bake_wires(const World& w, const GravityFrame& f, std::uint32_t fseed,
     }
 }
 
-// --- CLOTH module: hanging curtains/tarps -----------------------------------
-// The 2D-sheet primitive's first author ([antourage.h] ClothSheet): a strip of
-// canvas hung from the real ceiling under-face, top row pinned, everything
-// else swinging — pushed through by every body on the floor. The candidate
-// test mirrors bake_wires (ceilinged air over clear air) plus headroom below,
-// so a curtain hangs across walkable space, never inside an attic crevice.
 constexpr int kClothTries = 6000;       // draws over the whole floor
 constexpr float kClothWidthM = 1.8f;    // across, metres
 constexpr float kClothDropM = 1.6f;     // hang, metres
@@ -711,10 +554,6 @@ void bake_cloths(const World& w, const GravityFrame& f, std::uint32_t fseed,
 
 void bake_antourage(const World& w, int number, unsigned seed,
                     AntourageBake& out) {
-    // ISOTROPY ([gravity.md]): the walkers speak the DECLARED frame, so this
-    // dresses every regime — an axis regime hangs its pipes off the ceiling that
-    // regime names, and Zero, which names no axis, gets all six faces instead of
-    // a decreed one (owner, 2026-08-04). Silence is not an option any more.
     GravityFrame frames[kMaxGravityFrames];
     const int n = gravity_frames(w.gravity(), frames);
     const std::uint32_t fseed =
@@ -722,11 +561,6 @@ void bake_antourage(const World& w, int number, unsigned seed,
                        (static_cast<std::uint32_t>(number) * 0xA24BAED1u));
     for (int i = 0; i < n; ++i) {
         const GravityFrame& f = frames[i];
-        // The walker budget is per FLOOR, not per frame: a zero-g floor spreads
-        // the SAME dressing over six faces instead of one, so the GPU ceilings
-        // ([antourage.md]) hold whatever the regime is. Frame 0 keeps the floor's
-        // own seed, which is what makes a one-frame regime bit-for-bit the bake
-        // this file has always produced.
         const std::uint32_t fs =
             i == 0 ? fseed
                    : hash_u32(fseed ^ static_cast<std::uint32_t>(i) * 0x2545F491u);
@@ -735,8 +569,6 @@ void bake_antourage(const World& w, int number, unsigned seed,
         bake_cloths(w, f, hash_u32(fs ^ 0x7C0FFEE1u), kClothTries / n, out);
     }
 }
-
-// --- A SEVERED PIECE, FALLING -----------------------------------------------
 
 void antourage_detach_step(const World& w, std::vector<DetachedPiece>& pieces,
                            float dt) {
@@ -750,14 +582,7 @@ void antourage_detach_step(const World& w, std::vector<DetachedPiece>& pieces,
             continue;
         }
         d.vel = d.vel + w.gravity().at(d.pos) * dt;
-        // Half-extents of the piece's own box. The collision predicate is the
-        // SOLVER's (`aabb_overlaps_solid`), so a pipe rests on exactly the
-        // surface a body would stand on — one truth, not a second copy.
         const vec3 half = d.scale * 0.5f;
-        // A piece cut loose while its box still overlapped the surface it hugged
-        // (a segment's ends overlap their neighbours by design) must FALL OUT,
-        // not freeze: while it starts inside matter, it moves ballistically and
-        // the collision test resumes the moment it is clear.
         if (aabb_overlaps_solid(w, d.pos, half)) {
             d.pos = d.pos + d.vel * dt;
             d.yaw += d.spin * dt;
@@ -772,9 +597,6 @@ void antourage_detach_step(const World& w, std::vector<DetachedPiece>& pieces,
                 d.pos = next;
                 continue;
             }
-            // Blocked on this axis: kill that component and scrub the tumble.
-            // A little restitution reads as metal clanging off concrete rather
-            // than a box glued mid-air.
             vec_set(d.vel, a, vec_axis(d.vel, a) * -0.18f);
             grounded = true;
         }
@@ -787,24 +609,12 @@ void antourage_detach_step(const World& w, std::vector<DetachedPiece>& pieces,
     }
 }
 
-// --- DESTRUCTION ------------------------------------------------------------
-
-// Did the matter this end was pinned TO go away? The probe itself moved to the
-// engine ([world/anchor.h] anchor_alive) and became THE aliveness question for
-// everything anchored to the voxel skeleton — antourage asks it at the face
-// CENTRE (the default), which is where its ends hang; props ask at their own
-// attachment point. This wrapper only keeps the local negative-polarity name.
-// World, не MacroGrid: проба несёт закон опоры S20.5 (подвижный атом якорь
-// не держит), а для него нужен материал из страницы.
 static bool anchor_gone(const World& w, const SubVoxelAnchor& a) {
     return !anchor_alive(w, a);
 }
 
 
 bool antourage_alive(const World& w, const AntourageInstance& it) {
-    // BOTH ends, and each by the SUB-VOXEL column it hugs (anchor_gone below):
-    // a pipe with one end in the void is not a pipe, and a pipe whose wall was
-    // shot out where it clamps is not hanging on anything either.
     return !anchor_gone(w, it.a0) && !anchor_gone(w, it.a1);
 }
 std::uint8_t wire_live_pins(const World& w, const WireChain& c) {
@@ -835,17 +645,9 @@ bool antourage_alive(const World& w, const ClothSheet& s) {
 namespace {
 
 
-// The chain/sheet twin of cell_died: the anchor is GONE now (sub-voxel aware,
-// anchor_gone above) and the cell it lived in is in this op's dirty list, so it
-// was this carve that took it. The dirty list names cells whose MASK changed, so
-// a partial carve of a still-solid cell is in it — which is exactly the case the
-// cell-level test used to miss.
 bool anchor_died(const World& w, const std::uint32_t* dirty, std::size_t n,
                  const SubVoxelAnchor& a) {
     if (!anchor_gone(w, a)) return false;
-    // wrap перед macro_index: контракт индекса — канонический диапазон
-    // (types.h). Писатели врапают при записи, но генератор, забывший это
-    // завтра, получал бы тихо неверный ключ и пропущенный детач (S20.7).
     const std::uint32_t key = static_cast<std::uint32_t>(
         macro_index(wrap_macro(a.cx), wrap_macro(a.cy), wrap_macro(a.cz)));
     for (std::size_t i = 0; i < n; ++i)
@@ -853,17 +655,6 @@ bool anchor_died(const World& w, const std::uint32_t* dirty, std::size_t n,
     return false;
 }
 
-// Did the piece hanging between these two anchors die on THIS op? It must be
-// dead now AND have been alive before: every anchor is either still holding or
-// was severed by this very carve, and at least one was severed. Without the
-// second half a piece killed an hour ago would shed debris again every time a
-// carve grazed its other anchor.
-//
-// SUB-VOXEL aware, like everything else about aliveness. It was not, and that
-// was a real bug the owner hit: a shot that emptied a pipe's clamp column left
-// the CELL non-air, so this said "nothing died" while the renderer stopped
-// drawing the piece — it vanished instead of falling, with no debris and no
-// body handed over.
 bool pair_died(const World& w, const std::uint32_t* dirty, std::size_t n,
                const SubVoxelAnchor& a0, const SubVoxelAnchor& a1) {
     const bool d0 = anchor_died(w, dirty, n, a0);
@@ -883,9 +674,6 @@ std::uint32_t antourage_carve_step(const World& w, const AntourageBake& bake,
                                    std::uint32_t seed,
                                    std::vector<DetachedPiece>* fell) {
     if (dirtyCells == nullptr || dirtyCount == 0) return 0;
-    // Debris falls along gravity — the VECTOR at the piece, not a regime branch:
-    // a regional field tips the burst the way it tips a body, and in zero-g the
-    // shards drift from where they were cut instead of down a decreed axis.
     auto fall = [&](vec3 at) { return normalize(w.gravity().at(at)) * 0.4f; };
     std::uint32_t dead = 0;
     for (std::size_t i = 0; i < bake.instances.size(); ++i) {
@@ -916,9 +704,6 @@ std::uint32_t antourage_carve_step(const World& w, const AntourageBake& bake,
             fell->push_back(d);
         }
     }
-    // A chain or a sheet dies only when the LAST thing holding it lets go: cut
-    // one end and it dangles (wire_live_pins). So the test is "an anchor was
-    // severed by this op AND nothing is pinned any more".
     for (std::size_t i = 0; i < bake.wires.size(); ++i) {
         const WireChain& c = bake.wires[i];
         const bool cut =

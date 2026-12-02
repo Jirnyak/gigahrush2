@@ -1,46 +1,19 @@
-// Fast-travel lattice — discovery-unlock floors + lift-cabin boarding
-// ([elevators.md] §24; лифтовая сетка — [markoaudit/plans/elevators-2x2.md]).
-//
-// Adjacent ±1 rides (ride_elevator / FloorStreamer::travel) stay ride-from-anywhere.
-// Fast travel is a SEPARATE mode: teleport to an already-unlocked floor NUMBER, but
-// only while standing in a LIFT cabin. Lifts sit on a 2×2 SUBSET of the fixed
-// 4×4 lattice — every second node on both axes (решение владельца 2026-08-27:
-// 4×4 слишком плотно) — so the same hub index is positionally stable on every
-// floor, exactly like the lattice itself ([lattice.h] / [nav.md]).
-//
-// Unlock policy (elevators.md 2026-07-28):
-//   * start floor is pre-unlocked at new game;
-//   * a floor joins the network the first time you board a fast cabin on it
-//     (and the destination of a successful fast ride is unlocked too);
-//   * unlock is a dense bitset over FloorRegistry labels — O(1) test, no maps.
-//
-// Pure game-layer: no SDL/Vulkan/ImGui. Headless-tested in game_test.
 #pragma once
 
 #include <array>
 #include <cstdint>
 
-#include "game/floor_registry.h" // kMinFloor, kMaxFloor, kFloorSlots
-#include "world/lattice.h"       // kLatticeDim, lattice_coord, lattice_axis_of
-#include "world/types.h"         // kMacroDim
-#include "core/wrap.h"           // wrapi
+#include "game/floor_registry.h"
+#include "world/lattice.h"
+#include "world/types.h"
+#include "core/wrap.h"
 
 namespace giga::game {
 
-// --- Лифтовая сетка 2×2: подмножество латтиса (elevators-2x2.md) ------------
-// Кабины лифтов стоят на каждом ВТОРОМ узле решётки по обеим осям — чётные
-// (ix, iy), центры {16, 80}² — 4 лифта на этаж. Нав-граф 4×4 этого не знает и
-// знать не должен: для него решётка — Voronoi-разбиение пространства, а есть
-// ли в узле лифт — вопрос ЭТОЙ арифметики. Остальные 12 воздушных колонн
-// латтиса остаются геометрией (вертикали, водопады) — но кабин в них нет, и
-// ни гейт, ни посадка, ни подсказка ELEVATOR их больше не принимают.
 inline constexpr int kLiftGridDim = kLatticeDim / 2; // 2
 // Выводится из лифтовой сетки, не из всей грани решётки (план, §Дизайн).
 inline constexpr int kFastHubsPerFloor = kLiftGridDim * kLiftGridDim; // 4
 
-// Вход лифтового столба на этаже: ярус и сторона проёма в кольце. Считает его
-// сборщик (`lift_entrance@floor_gen.h` — та же арифметика, что штампует
-// столбы); дверь получает входы готовыми и сборщика не зовёт (2026-12-01).
 struct LiftEntrance {
     int h;    // walkable storey клетки входа (и пола кабины под ней)
     int side; // 0..3 = +x, -x, +y, -y — сторона проёма в кольце
@@ -72,30 +45,9 @@ inline int fast_hub_at(int cx, int cy) {
     return ly * kLiftGridDim + lx;
 }
 
-// --- the shaft's actual footprint, and WHY it lives here --------------------
-// The generator stamps a 3x3 air column through all 128 z (radius kFastShaftR)
-// inside a 7x7 cleared lobby at every storey (radius kFastLobbyR). Those two radii
-// used to exist ONLY as locals in padic_gen.cpp, while `on_fast_hub` above accepted
-// the single exact centre cell — so the geometry and the gameplay test agreed by
-// coincidence at one cell out of nine and disagreed everywhere else.
-//
-// They live here, and the generator includes this header, because this is the file
-// that has to AGREE with the stamped geometry. A second copy is how
-// padic_module.cpp ended up shadowing `kLatticeDim` with its own local 4.
 inline constexpr int kFastShaftR = 1;   // 3x3 air column, full height
 inline constexpr int kFastLobbyR = 3;   // 7x7 cleared lobby at each storey base
 
-// Hub index in [0, kFastHubsPerFloor) when (cx,cy) is anywhere INSIDE a LIFT
-// node's shaft column, else -1 — including every non-lift lattice column: an
-// odd node's shaft is geometry, not a cabin.
-//
-// `on_fast_hub` is the exact-centre test and stays exact: it is what the ride
-// LANDS you on and what `fast_hub_cell` inverts, so loosening it would make
-// "arrived at hub 3" mean nine different cells. This is the other question —
-// "is the player standing in the shaft" — and a body is 0.8 m wide in a 6 m column,
-// so demanding the centre cell would make the elevator unusable in practice.
-// Toroidal: a shaft at cx = 16 is entered from 15 and 17 alike, and cx = 0 is
-// adjacent to 127.
 inline int fast_hub_near(int cx, int cy) {
     const int wx = wrapi(cx, kMacroDim);
     const int wy = wrapi(cy, kMacroDim);
@@ -149,22 +101,6 @@ struct FastTravelState {
         return n;
     }
 
-    // --- persistence seam (save version 10) --------------------------------
-    // The set of floors the player has DISCOVERED is progress, and it used to be
-    // forgotten on quit: this struct lived as a local in main and appeared nowhere
-    // in save.cpp, so every hub found in a session was found again next session
-    // ([problems.md] §43). 32 bytes fixes it.
-    //
-    // Exposed as raw bytes rather than as a floor loop on purpose, and this is the
-    // one place in the save where that is the CONSERVATIVE choice: the state is
-    // already a dense little bitset with no multi-byte field, so there is no host
-    // padding and no byte order to get wrong — the two hazards the field-by-field
-    // rule in [save.h] exists to avoid. A loop over 255 floor labels would encode
-    // the same 255 bits through 255 branches and could disagree with `slot_of`.
-    //
-    // `wire_bytes()` is what the save writes; it is `kBytes` and the static_assert
-    // in save.cpp pins it, so widening kFloorSlots cannot silently change the
-    // format without failing the build.
     static constexpr std::size_t wire_bytes() { return static_cast<std::size_t>(kBytes); }
     const std::uint8_t* raw() const { return bits_; }
     std::uint8_t* raw() { return bits_; }
@@ -183,9 +119,7 @@ private:
 // has to run the streamer ride, which may no-op on an unregistered floor).
 enum class FastTravelGate : std::uint8_t {
     Ok = 0,
-    NotInCabin, // rider is not in a lift cabin (был NotOnHub — умер с сеткой
-                // 2×2: «хаб» перестал быть любым узлом решётки, отказ говорит
-                // словами кабины; elevators-2x2.md, решение владельца)
+    NotInCabin,
     Locked,     // destination floor not yet discovered
     NoFloor,    // destination has no registered module
     SameFloor,  // already there

@@ -1,18 +1,3 @@
-// Key bindings — the data-driven "key -> console line" table.
-//
-// The last hardcoded keys lived as an `if` chain in the app's event loop; this
-// table replaces them the same way ConsoleCommand replaced key-handler `if`s
-// ([console.h]): a binding is a ROW (action name, scancode, console line), the
-// app's event loop does ONE lookup per keydown and feeds the row's command to
-// Console::exec. Keyboard, pause-menu buttons and typed console lines therefore
-// all drive the SAME command rows — rebinding, save/load of bindings and new
-// actions are all data edits, never app code.
-//
-// Pure game layer: no SDL/ImGui. Scancodes are stored as the USB HID usage
-// codes SDL scancodes are DEFINED as (SDL_SCANCODE_A == 4, ...), so the table
-// can name defaults and stay headless-testable — the same no-dependency stance
-// as type_tag<T> vs RTTI. Serialization is a plain text format ("bind <action>
-// <scancode>"); the app owns the file I/O, exactly the save.h split.
 #pragma once
 
 #include <cstddef>
@@ -33,9 +18,6 @@ inline constexpr std::uint16_t kA = 4, kB = 5, kC = 6, kD = 7, kE = 8, kF = 9,
     kLCtrl = 224, kLShift = 225;
 } // namespace scan
 
-// One past the highest valid scancode (SDL_SCANCODE_COUNT). Rebinds beyond it
-// are refused so a corrupt bindings file can never index the input bridge's
-// keyboard-state array out of bounds.
 inline constexpr std::uint16_t kScancodeCount = 512;
 
 // Row flags. Default (0) rows fire only during live play — not while the pause
@@ -61,9 +43,6 @@ public:
 
     const KeyBind* find(const char* action) const;
 
-    // The first COMMAND row bound to this scancode, or nullptr. Axis rows are
-    // skipped, which is what lets one key be both a held axis and a pressed
-    // command (Q descends in fly AND works a door, as it always has).
     const KeyBind* find_scancode(std::uint16_t sc) const;
 
     // Point an existing action at a new key. Unknown action is refused.
@@ -81,9 +60,6 @@ public:
     // (NUL-terminated, truncated at cap).
     std::size_t serialize(char* out, std::size_t cap) const;
 
-    // Apply "bind ..." lines to EXISTING rows; unknown actions and malformed
-    // lines are skipped (a stale file must not invent actions). '#' comments.
-    // Returns rows applied.
     std::uint32_t parse(const char* text);
 
 private:
@@ -91,9 +67,6 @@ private:
     std::size_t count_ = 0;
 };
 
-// Held movement keys, extracted for the input bridge — these are POLLED every
-// tick (SDL_GetKeyboardState), not dispatched on a key edge, so they cross the
-// seam as a POD of scancodes rather than as command rows.
 struct MoveBinds {
     std::uint16_t fwd = scan::kW;
     std::uint16_t back = scan::kS;
@@ -106,9 +79,6 @@ struct MoveBinds {
     std::uint16_t run = scan::kLShift;  // бег — держать (закон походки)
 };
 
-// Register the universal default set: every action the app dispatches plus the
-// held axis rows. Returns false if any row was refused (a duplicate — pinned
-// green by the test suite, like console_register_defaults).
 bool keybind_register_defaults(KeybindTable& t);
 
 // The axis rows as a MoveBinds, falling back to the defaults above for any row

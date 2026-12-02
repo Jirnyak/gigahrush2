@@ -1,16 +1,13 @@
 #include "game/equip.h"
 
-#include "core/rng.h"          // hash_u32, rand_below — the wear roll
-#include "game/ranged_table.h" // ranged_for_item — верб «стрелять/бросить»
-#include "game/weapon_table.h" // melee_for_item — the melee durability source
+#include "core/rng.h"
+#include "game/ranged_table.h"
+#include "game/weapon_table.h"
 
 namespace giga::game {
 
 namespace {
 
-// Адресация: Weapon-адрес = рука ЛКМ, Tool-адрес = рука ПКМ (Tool-СЛОТ
-// убит — «теперь руки», владелец 2026-08-31; адресные имена доживают в
-// легаси-вызовах и консольных алиасах).
 std::uint8_t* eq_cell(Equipped& eq, EquipSlot slot) {
     switch (slot) {
         case EquipSlot::Weapon: return &eq.handL;
@@ -70,11 +67,6 @@ bool equip_hand(const Inventory& inv, Equipped& eq, std::uint8_t slotIdx,
         return false;
     if (!hand_accepts(static_cast<EquipSlot>(item_def(s.item).equipSlot)))
         return false;
-    // ОДИН СЛОТ ИНВЕНТАРЯ — НЕ БОЛЬШЕ ОДНОЙ РУКИ. Без этого один АК стоял
-    // в обеих руках, и каждая рука стреляла своим GunHand — пара из одного
-    // ствола. Взять в другую руку то, что уже в руке, — переложить, не отказ.
-    // Нюанс (назван владельцу 2026-11-28): стопка гранат тоже один слот —
-    // две гранаты из одной стопки в две руки только после разделения стопки.
     std::uint8_t& other = right ? eq.handL : eq.handR;
     if (other == slotIdx) other = kEquipNone;
     std::uint8_t& cell = right ? eq.handR : eq.handL;
@@ -109,10 +101,6 @@ ItemId equipped_item(const Inventory& inv, const Equipped& eq, EquipSlot slot) {
 }
 
 bool equip_forget_stale(const Inventory& inv, Equipped& eq) {
-    // Судья протухания — то же строгое чтение `equipped_index`, что у всех
-    // читателей: забывается ровно то, чего они уже не видят. Выключатель не
-    // трогается: у пустой руки он ничего не гасит, а новый предмет в руке
-    // `equip_hand` включает сам.
     constexpr EquipSlot kCells[] = {EquipSlot::Weapon, EquipSlot::Tool,
                                     EquipSlot::Armor};
     bool forgot = false;

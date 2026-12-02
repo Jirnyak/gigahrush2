@@ -1,11 +1,6 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-#include "volumetric_fog.glsl" // только distance_fog(); SSBO-биндинги за ifdef
-// wire.vert — pulls verlet points straight from the SoA pool (no vertex
-// buffer). INSTANCED since the pool relayout (2026-08-31): one instance per
-// chain (gl_InstanceIndex), 42 vertices each = 7 segments x 2 tris x 3.
-// Push = CubePush (family-shared) + VerletDrawPush (bank numbers, see
-// render/verlet_pass.h) laid back to back in one 128-byte block.
+#include "volumetric_fog.glsl"
 
 struct Pt {
     vec4 cur;
@@ -28,9 +23,6 @@ layout(push_constant) uniform Push {
 layout(location = 0) out float vFog;
 layout(location = 1) out vec3 vWorldPos;
 
-// Cable half-width, metres. A camera-facing RIBBON: 1 px lines were invisible
-// at any distance (owner's report), so each segment expands to two triangles
-// perpendicular to the view.
 const float kHalfWidth = 0.022;
 
 vec3 nearest_image(vec3 p, vec3 cam, float per) {

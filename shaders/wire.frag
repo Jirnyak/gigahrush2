@@ -1,11 +1,4 @@
 #version 450
-// wire.frag — a dark rubber cable: direct light from the light grid, fog to
-// black. Deliberately tiny: a 1-2 px line needs no material system.
-//
-// ДОЛГ S5 ЗАКРЫТ 2026-08-21: verlet_pass подключён вторым дескрипторным
-// сетом к световой сетке, трос освещают те же лампы и кластеры, что стены.
-// Тени тонкой декорации не маршатся (dressing_light — вывод там же); форма
-// цилиндра — среднее max(cosθ,0) по окружности = 1/π ≈ 0.318.
 
 layout(push_constant) uniform Push {
     mat4 viewProj;

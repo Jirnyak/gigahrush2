@@ -1,6 +1,6 @@
 #include "render/vk_texture.h"
 
-#include "render/vk_buffer.h"  // mem_tally — учёт видеопамяти образов
+#include "render/vk_buffer.h"
 
 #include "render/vk_common.h"
 #include "render/vk_device.h"
@@ -27,13 +27,6 @@ struct Target {
     const char* name;
 };
 
-// Order is preference, and it is an argument rather than a habit. BC7 first
-// because every desktop discrete GPU has it and it is what the pack was tuned
-// for; ASTC second because it is what Apple silicon has instead of BC, and
-// because it is LOSSLESS here — UASTC LDR 4x4 is an ASTC 4x4 subset, so that
-// transcode is a re-wrap where BC7 costs a measured mean -1.84 dB
-// (data/textures/README.md, per-map table). If BC ever stops being universal the
-// order is the only thing that has to change.
 constexpr Target kTargetsSrgb[] = {
     {VK_FORMAT_BC7_SRGB_BLOCK, KTX_TTF_BC7_RGBA, "BC7_SRGB_BLOCK"},
     {VK_FORMAT_ASTC_4x4_SRGB_BLOCK, KTX_TTF_ASTC_4x4_RGBA, "ASTC_4x4_SRGB_BLOCK"},
@@ -43,15 +36,6 @@ constexpr Target kTargetsUnorm[] = {
     {VK_FORMAT_ASTC_4x4_UNORM_BLOCK, KTX_TTF_ASTC_4x4_RGBA, "ASTC_4x4_UNORM_BLOCK"},
 };
 
-// Third copy of this eight-line search in src/render (vk_buffer.cpp and
-// screenshot.cpp have the other two), and it stays a copy on purpose: hoisting it
-// would mean editing vk_buffer.h, which belongs to another lane. When somebody
-// owns that header, this is the third consumer and therefore the moment
-// AGENTS.md's "a shared utility used by 3+ consumers" rule says to move it.
-//
-// UINT32_MAX on failure, never 0 — the bug vk_buffer.cpp documents at length is
-// that "type 0" and "not found" are indistinguishable, and a wrong-property
-// binding then succeeds all the way to a silent failure much later.
 std::uint32_t find_mem(const VkPhysicalDeviceMemoryProperties& mp,
                        std::uint32_t typeBits, VkMemoryPropertyFlags props) {
     for (std::uint32_t i = 0; i < mp.memoryTypeCount; ++i)
@@ -66,10 +50,6 @@ inline std::uint32_t mip_dim(std::uint32_t base, std::uint32_t level) {
     return d > 0 ? d : 1u;
 }
 
-// Exact byte count of one mip level as 4x4 blocks. ceil-divide, not floor: the
-// tail levels of a 2048 chain are 2x2 and 1x1 texels and still occupy one whole
-// block each, which is why the measured `uncompressedByteLength` of the last
-// three levels of every file in the pack is 16 and not 4 or 1.
 VkDeviceSize level_bytes(std::uint32_t width, std::uint32_t height,
                          std::uint32_t level) {
     const VkDeviceSize bw = (mip_dim(width, level) + kBlockDim - 1) / kBlockDim;
@@ -77,9 +57,6 @@ VkDeviceSize level_bytes(std::uint32_t width, std::uint32_t height,
     return bw * bh * kBlockBytes;
 }
 
-// Reject a file whose shape is not the shape the array image was created with.
-// Every one of these is a case where uploading anyway would produce a plausible
-// but wrong image, which is worse than refusing.
 bool validate_shape(const ktxTexture2* tex, const char* path, std::uint32_t width,
                     std::uint32_t height, std::uint32_t mips) {
     if (tex->numDimensions != 2 || tex->isCubemap || tex->numFaces != 1) {
@@ -113,10 +90,6 @@ bool validate_shape(const ktxTexture2* tex, const char* path, std::uint32_t widt
     return true;
 }
 
-// Inflate + transcode, then prove the result is the format the image was created
-// with. `NeedsTranscoding` is true for this pack (vkFormat is UNDEFINED); a file
-// that says false must already carry the exact target format or it cannot be
-// copied into this image.
 bool transcode_to_target(ktxTexture2* tex, const char* path, const Target& target) {
     if (ktxTexture2_NeedsTranscoding(tex)) {
         const KTX_error_code r = ktxTexture2_TranscodeBasis(tex, target.ttf, 0);
@@ -149,18 +122,6 @@ bool transcode_to_target(ktxTexture2* tex, const char* path, const Target& targe
     return true;
 }
 
-// Re-pack the decoded chain into the staging buffer at offsets THIS function
-// chooses, and fill `outOffsets` with them.
-//
-// This is the whole answer to trap 3. libktx reports where each level sits in its
-// own allocation, and for a supercompressed source those positions have no
-// alignment guarantee whatsoever — measured mod 16 across factory_wall.ktx2's
-// level index: 11, 4, 6, 0, 7, 7, 6, 12, 3, 10, 1, 8. A compressed-format
-// VkBufferImageCopy requires bufferOffset to be a multiple of the 16-byte block,
-// so copying "the whole blob once, then point at libktx's offsets" is invalid on
-// nine of those twelve levels. Copying level by level into a 16-aligned cursor
-// costs one memcpy of the same total bytes and removes the assumption entirely:
-// the offsets are ours, so their alignment is a fact rather than a hope.
 bool pack_levels(ktxTexture2* tex, const char* path, std::uint32_t mips,
                  std::uint32_t width, std::uint32_t height, void* staging,
                  VkDeviceSize stagingBytes, VkDeviceSize* outOffsets) {
@@ -186,9 +147,6 @@ bool pack_levels(ktxTexture2* tex, const char* path, std::uint32_t mips,
                          level, ktxErrorString(r));
             return false;
         }
-        // A truncated read cannot reach here silently: libktx would have failed
-        // the inflate, but the bound check is what makes that a guarantee rather
-        // than a belief about somebody else's code.
         if (static_cast<VkDeviceSize>(srcOff) + want
             > static_cast<VkDeviceSize>(tex->dataSize)) {
             std::fprintf(stderr,
@@ -211,11 +169,6 @@ bool pack_levels(ktxTexture2* tex, const char* path, std::uint32_t mips,
                     static_cast<std::size_t>(want));
         outOffsets[level] = cursor;
         cursor += want;
-        // Every level of a 16-byte-block chain is already a multiple of 16, so
-        // this round is a no-op today. It is here because "already aligned" is a
-        // property of the block size, and the one thing the old BC7 pack proved
-        // is that a loader which assumes an alignment it did not enforce breaks
-        // silently when the pack changes.
         cursor = (cursor + kBlockBytes - 1) / kBlockBytes * kBlockBytes;
     }
     return true;
@@ -242,9 +195,6 @@ const char* VulkanTextureArray::format_name() const {
 }
 
 bool VulkanTextureArray::choose_format() {
-    // SAMPLED_IMAGE alone is not enough: without FILTER_LINEAR the sampler below
-    // is invalid, and a NEAREST fallback on a 2048 map with 12 mips would shimmer
-    // so hard it would read as a bug in the mip chain.
     constexpr VkFormatFeatureFlags kNeed =
         VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT
         | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
@@ -320,11 +270,6 @@ bool VulkanTextureArray::create_image() {
     VK_TRY(vkBindImageMemory(dev_->device, image_, memory_, 0));
     deviceBytes_ = req.size;
 
-    // Same reasoning as vk_buffer.cpp's placement log: an allocation this size
-    // that nothing reports is an allocation nobody can reason about. 16 layers of
-    // a 12-level 2048 chain is 85.33 MiB of VRAM even though only six layers
-    // carry a photograph, and that trade is deliberate — see the layer-indexing
-    // note in material_textures.cpp.
     std::fprintf(stderr,
                  "[vk-mem] albedo array: %.2f MiB -> type %u heap %u (%.0f MiB) "
                  "%s %ux%u x%u layers x%u mips\n",
@@ -353,27 +298,15 @@ bool VulkanTextureArray::create_view_and_sampler() {
     si.magFilter = VK_FILTER_LINEAR;
     si.minFilter = VK_FILTER_LINEAR;
     si.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
-    // REPEAT on both axes because the uv the world pass feeds this is WORLD
-    // space in cell units, unbounded and growing with the grid — a clamped
-    // sampler would smear the last texel across an entire wall.
     si.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT;
     si.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT;
     si.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    // ANISOTROPY IS OFF, and not because it would not help. vk_device.cpp creates
-    // the logical device with a zero-initialised VkPhysicalDeviceFeatures, so
-    // samplerAnisotropy is NOT enabled and requesting it here would be an invalid
-    // sampler rather than a slow one. Enabling the feature is a one-line change in
-    // a file this lane does not own; until it happens, floors seen at a grazing
-    // angle are blurrier than they need to be. Stated rather than papered over.
     si.anisotropyEnable = VK_FALSE;
     si.maxAnisotropy = 1.0f;
     si.compareEnable = VK_FALSE;
     si.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
     si.unnormalizedCoordinates = VK_FALSE;
     si.minLod = 0.0f;
-    // The full chain. Not VK_LOD_CLAMP_NONE: mips_ is the exact level count, and
-    // pinning it means a future short chain clamps instead of sampling a level
-    // that does not exist.
     si.maxLod = static_cast<float>(mips_);
     VK_TRY(vkCreateSampler(dev_->device, &si, nullptr, &sampler_));
     return true;
@@ -408,12 +341,6 @@ bool VulkanTextureArray::create_descriptor() {
     ai.pSetLayouts = &setLayout_;
     VK_TRY(vkAllocateDescriptorSets(dev_->device, &ai, &set_));
 
-    // The set is allocated here and WRITTEN in finish(), once the image is
-    // actually in SHADER_READ_ONLY_OPTIMAL. Writing it now with that layout while
-    // the image is still TRANSFER_DST is legal by the letter of the spec — a
-    // descriptor is only consumed at draw time — but it makes the validation
-    // layer's image-layout tracking report a mismatch that is noise rather than a
-    // defect, and noise in the one channel that reports real defects is a cost.
     return true;
 }
 
@@ -474,9 +401,6 @@ bool VulkanTextureArray::submit_and_wait(VkCommandBuffer cmd) {
     si.commandBufferCount = 1;
     si.pCommandBuffers = &cmd;
     VK_TRY(vkQueueSubmit(dev_->graphicsQueue, 1, &si, VK_NULL_HANDLE));
-    // Load-time only, and load time is unbounded per performance.md. A fence per
-    // upload would buy nothing: the very next thing this does is overwrite the
-    // one staging buffer the copy is reading from.
     VK_TRY(vkQueueWaitIdle(dev_->graphicsQueue));
     vkFreeCommandBuffers(dev_->device, cmdPool_, 1, &cmd);
     return true;
@@ -518,10 +442,6 @@ bool VulkanTextureArray::copy_staged_levels(std::uint32_t layer,
     VkCommandBuffer cmd = VK_NULL_HANDLE;
     if (!run_one_shot(&cmd)) return false;
 
-    // 12 regions, one submit. bufferRowLength/bufferImageHeight stay 0 ("tightly
-    // packed, matching imageExtent"), which is correct because the pack is
-    // row-major with no per-row padding — data/textures/README.md states it and
-    // pack_levels() has just proved every level is exactly its block count.
     VkBufferImageCopy regions[32]{};
     const std::uint32_t n = std::min<std::uint32_t>(mips_, 32);
     for (std::uint32_t level = 0; level < n; ++level) {
@@ -565,12 +485,6 @@ bool VulkanTextureArray::init(VulkanDevice& dev, std::uint32_t layers,
     VK_TRY(vkCreateCommandPool(dev_->device, &pci, nullptr, &cmdPool_));
 
     if (!create_staging()) return false;
-    // Every layer, including the ones no file will ever fill. Their contents stay
-    // undefined, which is safe only because the caller's material mask stops the
-    // shader sampling them; see the mask contract in material_textures.cpp. A compressed
-    // image cannot be cleared (vkCmdClearColorImage rejects block formats) and
-    // hand-writing a constant-colour BC7 block to fake one would be exactly the
-    // plausible-looking wrong texture this repository bans.
     return transition(VK_IMAGE_LAYOUT_UNDEFINED,
                       VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 }
@@ -599,9 +513,6 @@ bool VulkanTextureArray::load_layer(std::uint32_t layer, const char* path) {
     const KTX_error_code r = ktxTexture2_CreateFromNamedFile(
         path, KTX_TEXTURE_CREATE_LOAD_IMAGE_DATA_BIT, &tex);
     if (r != KTX_SUCCESS || tex == nullptr) {
-        // The loudest of the loud paths, because it is the likely one: a missing
-        // file, a wrong working directory, or a truncated checkout. Named file,
-        // named libktx reason, no substitute image.
         std::fprintf(stderr, "[tex] ERROR %s: %s\n", path, ktxErrorString(r));
         return false;
     }
@@ -610,9 +521,6 @@ bool VulkanTextureArray::load_layer(std::uint32_t layer, const char* path) {
     bool ok = validate_shape(tex, path, width_, height_, mips_);
     if (ok) ok = transcode_to_target(tex, path, target);
     if (ok) {
-        // The chain is size-preserving, so this equality is a real check on the
-        // container rather than bookkeeping: 5,592,432 B for every 2048 map in
-        // the pack, before and after the transcode.
         const VkDeviceSize want = chain_bytes(width_, height_, mips_);
         if (static_cast<VkDeviceSize>(tex->dataSize) < want) {
             std::fprintf(stderr,

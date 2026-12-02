@@ -3,20 +3,17 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
-#include <cstring> // memcpy — невыровненные u64-чтения хэша ключа кэша
+#include <cstring>
 #include <thread>
 
 #include "core/jobs.h"
 #include "core/wrap.h"
-#include "world/los.h" // sub_march — единственный субвоксельный марш (S11)
+#include "world/los.h"
 
 namespace giga::game {
 
 namespace {
 
-// Тороидальная wrap-дельта той же формы, что light_grid.comp::wrap_delta —
-// скор обязан считаться той же математикой, что у шейдера, иначе оракул
-// «вытеснен честно» сверял бы два разных мира.
 inline float shader_wrap_delta(float a, float b, float L) {
     const float d = b - a;
     return d - L * std::floor((d + L * 0.5f) / L);
@@ -51,32 +48,14 @@ bool light_ray_passes(const MacroGrid& grid, const vec3& from, const vec3& to,
                           wrap_macro(static_cast<int>(std::floor(from.y / kCellSize))),
                           wrap_macro(static_cast<int>(std::floor(from.z / kCellSize)))};
     vec3 a = from;
-    // Перезапуск марша за прощённым препятствием (эмиссив, клетка лампы).
-    // Предел — страховка от вырожденного цикла; исчерпание = «свет прошёл»:
-    // ошибка обязана быть излишком, не потерей (инвариант (б)).
     for (int guard = 0; guard < 64; ++guard) {
         SubRayHit hit;
         if (!sub_march(grid, a, end, hit)) return true;
         const bool ownCell =
             hit.cx == lampC[0] && hit.cy == lampC[1] && hit.cz == lampC[2];
-        // ЛУЧ ПРОЩАЕТ ПРОЗРАЧНЫЙ МАТЕРИАЛ, НЕ СВЕТЯЩИЙСЯ (решение владельца
-        // 2026-08-24): колонка light_transparent, эмиттеры и воздух выведены
-        // прозрачными — стекло пропускает свет строкой CSV. Тот же закон в
-        // пиксельном луче — kMatLightPass в raymarch.frag shadow_cell_occluded;
-        // менять только ВМЕСТЕ, обе стороны читают одну колонку. Тип ЯЧЕЙКИ,
-        // не атома (у бейка нет субматериалов — только MacroGrid): субвоксель,
-        // нарисованный в ВОЗДУШНОЙ ячейке, прощается по прозрачности воздуха.
-        // Это ошибка ИЗЛИШКОМ (инвариант (б)): лампа лишний раз попадёт в
-        // список клетки, а честную тень по материалу атома дорисует пиксельный
-        // луч (sub_mat в shadow_cell_occluded). До 2026-08-24 тут было
-        // наоборот — потеря: нарисованный атомами неон блокировал сам себя.
         if (!ownCell &&
             !material_passes_light(grid.cell(hit.cx, hit.cy, hit.cz)))
             return false;
-        // Шаг за прощённый субвоксель: продолжить чуть дальше касания.
-        // 0.125 м (полсубвокселя) гарантирует выход из текущего; доля
-        // считается от ТЕКУЩЕГО отрезка [a,end] — он укорачивается с каждым
-        // перезапуском.
         const vec3 seg{end.x - a.x, end.y - a.y, end.z - a.z};
         const float curLen =
             std::sqrt(seg.x * seg.x + seg.y * seg.y + seg.z * seg.z);
@@ -90,15 +69,6 @@ bool light_ray_passes(const MacroGrid& grid, const vec3& from, const vec3& to,
 
 namespace {
 
-// Одна лампа: 9-лучевая прямая видимость + дилатация на 1 клетку светосетки
-// (решение владельца 2026-08-20, замена строгого флуда — вывод в заголовке
-// light_vis_bake.h). На каждую клетку в радиусе — луч к центру и к 8 углам
-// (клетка достижима, если хоть один чист); углы решётки общие для 8 клеток и
-// МЕМОИЗИРУЮТСЯ (~2.1 луча на клетку вместо 9). Дилатация — страховка
-// сэмплирования: канал уже 4 м может пройти между 9 лучами; расширение на
-// клетку покрывает промах размером до полного шага решётки сэмплов. Это
-// инженерная ставка, и потому она ЖИВЁТ ПОД ОРАКУЛОМ «не потерять свет»
-// (suite_lightvis, обратная полярность в самом тесте).
 void rays_one_lamp(const MacroGrid& grid, const LightVisLamp& lamp,
                    std::uint32_t lampId, RayScratch& sc,
                    std::vector<LampCellHit>& out) {
@@ -122,9 +92,6 @@ void rays_one_lamp(const MacroGrid& grid, const LightVisLamp& lamp,
                static_cast<std::size_t>(dy + br) * side +
                static_cast<std::size_t>(dz + br) * side * side;
     };
-    // Угол (gx,gy,gz) — узел решётки границ клеток: мировая точка
-    // (lc - br + g) * 4 м, без врапа (бокс мал, цель — ближайший образ по
-    // построению; врап только в чтении битсета внутри DDA).
     auto corner_clear = [&](int gx, int gy, int gz) {
         const std::size_t gi = static_cast<std::size_t>(gx) +
                                static_cast<std::size_t>(gy) * cside +
@@ -180,10 +147,6 @@ void rays_one_lamp(const MacroGrid& grid, const LightVisLamp& lamp,
                             lit = sc.reached[cell_index(ax, ay, az)] != 0;
                         }
                 if (!lit) continue;
-                // Прямое попадание против дилатации — В РАНГ (находка №1
-                // аудита 2026-08-23): перекрытая лампа несёт бит в id и +1.0
-                // к скору — все видимые выше всех перекрытых, теневой бюджет
-                // пикселя уходит видимым (вывод у kLampDilatedBit в .h).
                 const bool direct = sc.reached[cell_index(dx, dy, dz)] != 0;
                 out.push_back(LampCellHit{
                     static_cast<std::uint32_t>(light_vis_index(cx, cy, cz)),
@@ -227,10 +190,6 @@ void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
     for (std::size_t i = 0; i < lampCount; ++i)
         out.rMaxM = std::max(out.rMaxM, lamps[i].radiusM);
 
-    // Чанки ламп — та же арифметика, что parallel_for ([core/jobs.h]):
-    // непрерывные диапазоны, выход склеивается в порядке воркеров = порядке
-    // ламп, поэтому результат бит-идентичен при ЛЮБОМ числе потоков (сильнее
-    // контракта jobs, где идентичность обещана при фиксированных threads).
     int hw = static_cast<int>(std::thread::hardware_concurrency());
     if (hw < 1) hw = 1;
     int T = threads > 0 ? threads : hw;
@@ -284,10 +243,6 @@ void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
             for (const LampCellHit& e : h)
                 csr[cursor[e.cell]++] = IdScore{e.lamp, e.score};
     }
-
-    // (Синтез кластеров удалён 2026-08-23 вместе с механизмом: ссылки
-    // выбрасывались биннингом, а обрезка списка до 8 честных ламп рвала
-    // свет прямоугольниками по клеткам. Клетка держит top-slots честно.)
 
     // На клетку: сорт по вкладу (score, при равенстве — меньший id: полный
     // порядок ради детерминизма), обрезка top-slots, счёт переливов.
@@ -360,15 +315,8 @@ std::uint64_t light_vis_fnv(const LightVisBake& b) {
     return h;
 }
 
-// --- Ход H: ключ и кодек кэша (контракт в заголовке) ------------------------
-
 namespace {
 
-// 8 независимых дорожек xor-mul поверх u64-слов. Последовательный FNV упёрся
-// бы в зависимость по данным (~1 слово на 4-5 тактов): маски — 134 МиБ, это
-// ~80 мс на ключ; восемь дорожек дают ILP и ~10 мс на тот же объём. Хвост
-// короче слова доливается нулями через memcpy (детерминизм длиной: len
-// вмешан в свёртку). Обе платформы little-endian — порядок байт слова общий.
 std::uint64_t mix_lanes(std::uint64_t seed, const void* data,
                         std::size_t len) {
     constexpr std::uint64_t kMul = 0x9E3779B97F4A7C15ull;
@@ -489,9 +437,6 @@ void light_vis_cache_encode(const LightVisBake& b, std::uint64_t key,
                          (2 + b.maxPerCell) * 4);
     put_u32(out, kLightVisCacheMagic);
     put_u64(out, key);
-    // Хэш всего, что ПОСЛЕ этого поля: имя файла (ключ) доказывает «тот ли
-    // это мир», хэш — «не побились ли байты». Молча скормить битый список
-    // ламп — нарушение «не потерять свет»; бэкпатч в конце encode.
     const std::size_t hashAt = out.size();
     put_u64(out, 0);
     put_u32(out, b.slots);
@@ -577,10 +522,6 @@ void bake_light_visibility_patch(const MacroGrid& grid,
     out.bakeMs = 0.0f;
     if (lampCount == 0 || nCarved == 0) return;
 
-    // Затронутые лампы: центр карвнутой макроклетки ближе R + полудиагонали
-    // клетки (луч лампа→цель через дыру ⇒ дыра на отрезке ⇒ дыра внутри R —
-    // геометрия та же, что у шара дренажа в заголовке). Скан lamps × carved —
-    // тысячи × сотни, микросекунды.
     const float kHalfDiag = 0.8660254f * kCellSize; // sqrt(3)/2 · 2 м
     std::vector<std::uint32_t> affected;
     for (std::size_t i = 0; i < lampCount; ++i) {
@@ -672,22 +613,12 @@ std::size_t light_vis_apply_patch(LightVisBake& live,
     std::size_t i = 0;
     while (i < patch.hits.size()) {
         const std::uint32_t cell = patch.hits[i].cell;
-        // Пояс границы (аудит 2026-08-27): индекс клетки рождается у
-        // light_vis_index и замаскирован по построению, но это единственная
-        // точка цепочки, где границу держало доверие, а не проверка.
-        // ++i ОБЯЗАТЕЛЕН: единственный, кто двигает `i`, — внутренний for ниже,
-        // и голый `continue` здесь крутил бы внешний while вечно на том же
-        // элементе. Пояс, поставленный против выхода за границу, сам стал
-        // отказом хуже того, от которого защищал (аудит 2026-09-12).
         if (cell >= kLightVisCells) { ++i; continue; }
         std::uint32_t* dst = live.cells.data() + cell * stride;
         std::uint32_t count = dst[0];
         const std::uint32_t wasCount = count;
         bool cellChanged = false;
         for (; i < patch.hits.size() && patch.hits[i].cell == cell; ++i) {
-            // id несёт бит дилатации (kLampDilatedBit): тождество лампы — по
-            // маске, а флаг ЖИВОЙ — карв мог открыть прямой луч (или закрыть,
-            // оставив только дилатацию), и ранг обязан узнать.
             const std::uint32_t id = patch.hits[i].lamp;
             bool present = false;
             for (std::uint32_t k = 0; k < count && !present; ++k) {
@@ -704,11 +635,6 @@ std::size_t light_vis_apply_patch(LightVisBake& live,
                 cellChanged = true;
                 continue;
             }
-            // Клетка полна: вытеснить худшего ЧЕСТНОГО (masked id < lampCount
-            // — кластерные ссылки жили в верхнем регионе таблицы и не
-            // вытеснялись). Скор — тот же, что у ранга: геометрия + штраф
-            // дилатации, перекрытые вытесняются первыми. Тот же класс ошибки,
-            // что top-K полного бейка, и так же вслух — через overflowCells.
             const int lx = static_cast<int>(cell) & (kLightVisDim - 1);
             const int ly = (static_cast<int>(cell) / kLightVisDim) &
                            (kLightVisDim - 1);

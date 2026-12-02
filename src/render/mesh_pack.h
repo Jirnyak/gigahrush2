@@ -1,12 +1,3 @@
-// mesh_pack.h — части моделей в каталоге мешей (И5 «Одной системы мешей»,
-// [markoaudit/plans/bodies.md]; CANON S28.5).
-//
-// Данные пишет офлайн-конвертер tools/gen_mesh_pack.py в mesh_pack_data.cpp:
-// вершины в ЕДИНИЧНОМ пространстве бокса своего сегмента плана тела (тот же
-// закон экземпляра, что у процедурного бокса: origin = центр части, scale =
-// 2 * полугабарит), индексы и границы меша для отсечения. Номера — в
-// ecs/mesh_catalog.h: меш каталога k >= kMeshProceduralCount — это запись
-// kMeshPackEntries[k - kMeshProceduralCount].
 #pragma once
 
 #include <cstdint>

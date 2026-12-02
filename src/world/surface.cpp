@@ -2,8 +2,8 @@
 
 #include <bit>
 
-#include "world/gravity.h"  // regime_down — «вниз» живого режима
-#include "world/world.h"    // World — сетка и живой режим гравитации
+#include "world/gravity.h"
+#include "world/world.h"
 
 namespace giga {
 
@@ -23,10 +23,6 @@ bool floor_standable(const World& w, int x, int y, int z) {
     const int upSign = -(d.x + d.y + d.z);
     const SurfaceFace sf =
         surface_face_at(g, sx, sy, sz, anchor_face_pack(upAxis, upSign));
-    // Опора обязана выходить на примыкающую грань достаточной площадью (не 1
-    // висячий атом и не утопленная внутрь клетки плита без верхнего слоя).
-    // Порог 16 колонок (25% грани): решётка падика/блейма даёт 32, вход 40,
-    // сплошной пол 64.
     constexpr int kMinSupportColumns = 16;
     if (sf.columns < kMinSupportColumns) return false;
     const SubMask& m = g.mask(sx, sy, sz);

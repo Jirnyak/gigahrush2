@@ -2,13 +2,13 @@
 
 #include <cmath>
 
-#include "core/tick.h"  // kSimHz — окно дозора в тиках
+#include "core/tick.h"
 #include "core/wrap.h"
-#include "game/ai.h"      // decider_of — ЧЬЁ это тело (S13.7a)
-#include "game/impact.h"  // kImpactFreeSpeed — из него выведена высота края
-#include "sim/physics.h"  // support_gap_sub — просвет под следом по ходу
-#include "world/nav.h"    // nav::kNavDir — словарь направлений шага
-#include "world/types.h"  // kCellSize/kWorldExtent/cell_of_metres
+#include "game/ai.h"
+#include "game/impact.h"
+#include "sim/physics.h"
+#include "world/nav.h"
+#include "world/types.h"
 
 namespace giga::game {
 
@@ -38,9 +38,6 @@ SteerGround steer_ground_of(const MacroGrid* grid,
     if (grid == nullptr || g <= 0.0f ||
         (out.down.x == 0 && out.down.y == 0 && out.down.z == 0))
         return out; // сторожить нечего: grid остаётся nullptr
-    // h = v² / 2g — высота, с которой тело приземляется ровно на бесплатной
-    // скорости закона удара. Сопротивление воздуха её только увеличивает,
-    // так что предел без него — в безопасную сторону.
     const float freeDropM = kImpactFreeSpeed * kImpactFreeSpeed / (2.0f * g);
     out.dropLayers = static_cast<int>(freeDropM / kVoxelSize);
     out.grid = grid;
@@ -71,18 +68,6 @@ SteerStep steer_to_zone(const ZoneNav& zones, const GravityFrame& gf,
         out.fail = SteerFail::NoRoute;
         return out;
     }
-    // Единственный случай, когда дверь зон отдаёт шаг ВДОЛЬ гравитации:
-    // ступенька и есть выход из зоны. Тангенциального пеленга у него ровно
-    // ноль, то есть вести этим шагом нечем. Слепой прямой на цель здесь нет
-    // СОЗНАТЕЛЬНО: ровно она была остатком якоря у решётки и стоила §88 нуля
-    // прибытий.
-    //
-    // ЛАЗАЮЩЕЕ ТЕЛО (CANON S30) этот шаг ИСПОЛНИТ: держась за стену, оно лезет
-    // вверх со своей скоростью, а горизонтальный шаг следующей клетки заберёт его
-    // за край. Для нелазающего та же ступень — `StepUp`, и заявитель обязан
-    // бросить цель: стоять под ступенькой вечно — поглощающее состояние.
-    // Шаг ВНИЗ вдоль гравитации исполняет сама тяга — им вести тоже нечем, и он
-    // остаётся отказом как был.
     if (d < 6 && (d >> 1) == static_cast<std::uint8_t>(gf.axis)) {
         // `kNavDir`: чётный — минус оси, нечётный — плюс; «вверх» — по знаку фрейма.
         const bool up = ((d & 1) != 0) == (gf.upSign > 0);
@@ -93,9 +78,6 @@ SteerStep steer_to_zone(const ZoneNav& zones, const GravityFrame& gf,
         out.fail = SteerFail::StepUp;
         return out;
     }
-    // `zone_walk_dir` по контракту ([game/zone_nav.h]) отдаёт 0..5 либо
-    // `kZoneFlowNone`, а тот снят условием выше — индекс словаря законен по
-    // построению, и ветки «не шаг» здесь нет.
     const int nx = wrap_macro(cx + nav::kNavDir[d][0]);
     const int ny = wrap_macro(cy + nav::kNavDir[d][1]);
     const int nz = wrap_macro(cz + nav::kNavDir[d][2]);
@@ -187,27 +169,11 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
     // Земля под сторожа края — тоже одна на проход.
     const SteerGround ground = steer_ground_of(grid, gravity);
     const auto half_of = [&reg](Entity e) { return body_half(reg, e); };
-    // ЗАМЫСЕЛ ХОДА (CANON S30) — каждому телу, которое этот писатель ВЕДЁТ:
-    // своя скорость, которую он записал. Подъём — способ исполнить шаг, а не
-    // отдельное решение: упёрлось ли тело и есть ли край — знает физика, сколько
-    // тело поднимет — её закон силы и веса. Тело без сил замысел не исполнит, и
-    // ветки под это здесь нет.
     const auto ask_drive = [&reg](Entity e, float speed) {
         if (Climb* c = reg.try_get<Climb>(e)) c->drive = speed;
     };
-    // Непостроенный бейк НЕ останавливает проход, и это отличие от прежних
-    // ходоков: заявка вида `Dir` (бегство, погоня, шум) нава не спрашивает
-    // вовсе, а `Hold` — тем более. Отказывает только разрешение зоны, и
-    // отказывает оно у `zone_walk_dir`, который сам проверяет построенность
-    // ([game/zone_nav.h]).
-    // Пул дозора — ДО вида: рождение первого элемента нового рода посреди
-    // обхода дангл'ит указатели живого вида (довод у `steer_pool_warm`).
     (void)reg.storage<SteerProgress>();
     const std::uint32_t now = static_cast<std::uint32_t>(tick);
-    // ДОЗОР ХОДА (CANON S30 п.5) — один на тело, мерится у цели «зона» (ключ —
-    // зона) и у пеленга, по которому тело пошло (ключ — ранг). Стоять, пустой
-    // пеленг и стоп у края меру сбрасывают: возврат к той же цели после паузы —
-    // новый отсчёт, а не накопленный простой.
     const auto watch_off = [&reg](Entity e) {
         if (SteerProgress* p = reg.try_get<SteerProgress>(e)) {
             p->zone = kNoRoom;
@@ -215,9 +181,6 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             p->stalled = false;
         }
     };
-    // `zone == kNoRoom` — пеленг ранга `rank`. Ранг в ключ зоны НЕ входит:
-    // заявители зоны спрашивают дозор зоной (`steer_stalled`), и смена
-    // заявителя на той же зоне — та же неисполнимая дорога.
     const auto watch = [&](Entity e, const vec3& pos, RoomId zone,
                            SteerRank rank, float speed) {
         SteerProgress& p = reg.get_or_emplace<SteerProgress>(e);
@@ -238,11 +201,6 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             p.stalled = false;
             return;
         }
-        // Мерило — тот способ, которым тело ИСПОЛНЯЕТ шаг сейчас: поднимается
-        // (отчёт физики прошлого тика) — скорость подъёма по закону, идёт — шаг
-        // заявки. Брать подъём у упёршегося, но не поднимающегося тела значило
-        // бы держать его у стены в разы дольше, чем нужно, чтобы понять, что
-        // хода нет.
         const Climb* c = reg.try_get<Climb>(e);
         float slow = speed;
         if (c != nullptr && c->rate > 0.0f && c->rate < slow) slow = c->rate;
@@ -253,8 +211,6 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         if (!p.stalled) return;
         ++out.stalled;
         ++out.stalledByRank[static_cast<std::size_t>(rank)];
-        // ЦЕЛЬ БРОШЕНА: ранг и зона, где тело упёрлось. Упёрлось в другой зоне —
-        // прежние отказы не про неё, маска начинается заново.
         const RoomId here = zone_at(zones, pos);
         if (p.quitRanks == 0 || p.quitZone != here) {
             p.quitZone = here;
@@ -266,10 +222,6 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
     for (auto e : view) {
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
-        // ЗАМОК ХОДА (ситуационный эффект: взгляд на «замирающего», капкан —
-        // `MoveLock`, [ecs/components.h]) — у единственного писателя и ДО
-        // свежести заявки: тело без свежей заявки иначе катилось бы на прошлой
-        // скорости. Тело человека (`Decider::Human`) водит его ввод, не здесь.
         if (locked_now<MoveLock>(reg, e, tick) &&
             decider_of(reg, e) != Decider::Human) {
             watch_off(e);
@@ -281,9 +233,6 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         if (s.rank == SteerRank::None || s.rank >= SteerRank::Count ||
             s.target.kind == TargetKind::None ||
             s.target.kind >= TargetKind::Count) {
-            // Непонятный байт читается как «заявки нет»: тело едет на прошлой
-            // скорости. Счётчик обязан быть НУЛЁМ — это самопроверка, а не
-            // статистика.
             if (s.rank != SteerRank::None) ++out.bogus;
             continue;
         }
@@ -291,12 +240,6 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             ++out.stale;
             continue;
         }
-        // РАЗВИЛКА МОЗГОВ (S13.7a) У ЕДИНСТВЕННОГО ПИСАТЕЛЯ. Заявители её и
-        // так спрашивают (каждый про себя), но вопрос «можно ли писать в это
-        // тело» принадлежит писателю: вселение отдаёт `CameraTag` живому
-        // жителю ПОСЕРЕДИНЕ кадра, и заявка, поданная до вселения, иначе
-        // перетёрла бы ввод человека — ровно дефект Б6.2, которым наряд
-        // однажды уже стоил владельцу управления.
         const Decider dec = decider_of(reg, e);
         if (dec == Decider::Human || dec == Decider::None) {
             ++out.foreign;
@@ -304,21 +247,10 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         }
         Velocity& vel = view.get<Velocity>(e);
         const std::size_t rank = static_cast<std::size_t>(s.rank);
-        // ТЕМП ТЕЛА (CANON S30 п.7): заявитель пишет скорость замысла, тело
-        // исполняет её со своим темпом — нужды × ноша × ловкость, одна дверь
-        // `body_pace` ([game/encumbrance.h]), та же, что у носителя камеры.
-        // Множится ОДИН раз и до дозора: окно «упёрся» меряется той скоростью,
-        // которой тело реально идёт, иначе усталое тело бросало бы цель ложно.
-        // ПОХОДКА (владелец 2026-12-01) — та же дверь, что у носителя камеры:
-        // прибавка бега сверх шага тает с жаждой (`gait_speed`), затем темп.
         const Climb* paceOf = reg.try_get<const Climb>(e);
         const float speed =
             gait_speed(s.target.speed, paceOf != nullptr ? paceOf->run : 1.0f) *
             (paceOf != nullptr ? paceOf->pace : 1.0f);
-        // ОТКАЗ СНИМАЕТ СМЕНА ЗОНЫ (довод у `SteerProgress`): тело, которое
-        // ведут, вышло из зоны, где упёрлось, — брошенные там цели снова
-        // заявимы. Снимается здесь, у единственного писателя дозора, а не у
-        // читателя: иначе возврат в ту же зону воскресил бы старый отказ.
         if (SteerProgress* p = reg.try_get<SteerProgress>(e);
             p != nullptr && p->quitRanks != 0 &&
             zone_at(zones, tr.pos) != p->quitZone)
@@ -332,10 +264,6 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         }
         if (s.target.kind == TargetKind::Dir) {
             ++out.pelengByRank[rank];
-            // Пеленг заявителя: нормируем ЗДЕСЬ, потому что это половина
-            // «как дойти». Пустой вектор — остановка, а не толчок: вести
-            // нечем, а оставить прошлую скорость значило бы везти тело
-            // решением, которого уже нет.
             const vec3 d = steer_tangent(gf, s.target.dir.x, s.target.dir.y,
                                          s.target.dir.z);
             const float d2 = d.x * d.x + d.y * d.y + d.z * d.z;
@@ -347,9 +275,6 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
                 continue;
             }
             const vec3 unit = d * (1.0f / std::sqrt(d2));
-            // СТОРОЖ КРАЯ у пеленга: бегущее и гонящееся тело нава не
-            // спрашивает, и до сторожа шагало с обрыва вслепую. Загнанное к
-            // краю тело СТОИТ — владеемым нулём, а не прошлой скоростью.
             if (steer_off_edge(ground, tr.pos, half_of(e), unit)) {
                 watch_off(e);
                 steer_stop(gf, vel);
@@ -365,10 +290,6 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             continue;
         }
         watch(e, tr.pos, s.target.zone, s.rank, speed);
-        // Zone: нав по зонам. Зона тела — через дверь с опорой на соседа
-        // (клетка центра тела бывает ДЫРКОЙ в разбивке — замер §88: 26 тел на
-        // тик из 238 ведомых), «метры → клетка» — одной дверью
-        // `cell_of_metres` ([world/types.h]).
         const int cx = cell_of_metres(tr.pos.x);
         const int cy = cell_of_metres(tr.pos.y);
         const int cz = cell_of_metres(tr.pos.z);
@@ -379,30 +300,16 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
                 : steer_to_zone(zones, gf, ground, tr.pos, half_of(e), cx, cy,
                                 cz, from, s.target.zone, steer_climbs(reg, e));
         if (st.fail == SteerFail::Edge) {
-            // Заявитель, спросивший ту же дверь с той же землёй, сюда не
-            // приходит; пришедший — стоит у края, а не едет на прошлой
-            // скорости в обрыв.
             steer_stop(gf, vel);
             ++out.edge;
             ++out.byRank[rank];
             continue;
         }
         if (st.fail != SteerFail::None) {
-            // ЗАЯВИТЕЛЬ ОБЯЗАН БЫЛ ПРОВЕРИТЬ ИСПОЛНИМОСТЬ той же дверью и на
-            // тех же входах, поэтому этот счётчик — НОЛЬ по построению, и
-            // держать его ненулевым значит иметь заявителя, который заявляет
-            // недостижимое (и отнимает тело у того, кто его провёл бы).
-            // Скорость при этом НЕ ПИШЕТСЯ: тело едет на прошлой — тот же
-            // исход, что у тела без заявки, и он не зависит от того, успел ли
-            // слабый заявитель подать свою.
             ++out.unresolved;
             continue;
         }
         if (st.up) {
-            // ШАГ ВВЕРХ ЛАЗАЮЩЕГО (CANON S30): касательной скорости нет —
-            // держаться за стену и лезть; тягу по оси снимает физика, пока
-            // тело касается мира. Касания нет — просьба ничего не делает, и
-            // тело стоит, а не едет на прошлой скорости.
             steer_stop(gf, vel);
             if (Climb* c = reg.try_get<Climb>(e)) c->up = true;
             ask_drive(e, speed);

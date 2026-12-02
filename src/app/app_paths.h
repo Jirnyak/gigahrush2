@@ -1,10 +1,3 @@
-// Runtime user-writable paths for saves, lightvis cache, keybinds, UI config,
-// soak/debug logs, and crash reports.
-//
-// Resolves through SDL_GetPrefPath (passed from main after SDL_Init or before)
-// so launching from Finder/Explorer or any arbitrary CWD works instead of
-// failing on read-only working directories. Supports deterministic overrides
-// (--save-dir / GIGA_PREF_DIR / GIGA_SAVE_DIR) for tests and --shot harnesses.
 #pragma once
 
 #include <cstdint>
@@ -41,20 +34,6 @@ struct AppPaths {
     std::string crash_log_file() const;
 };
 
-// Initialize and store the process-wide path configuration.
-// Precedence for prefDir:
-//   1. cliOverride (--save-dir / --pref-dir)
-//   2. GIGA_PREF_DIR environment variable
-//   3. sdlPrefPath (from SDL_GetPrefPath, if non-null/non-empty & writable)
-//   4. GIGA_SAVE_DIR environment variable
-//   5. "." (CWD fallback)
-// Precedence for saveDir:
-//   - When cliOverride or GIGA_PREF_DIR is active: <prefDir>/save (full test isolation).
-//   - Else if GIGA_SAVE_DIR is set: GIGA_SAVE_DIR.
-//   - Else if SdlPrefPath is active: <prefDir>/save.
-//   - Else (CwdFallback): "gigahrush2_save".
-// Safe to call multiple times (e.g., early fallback before SDL, then after
-// SDL_GetPrefPath). Thread-safe.
 AppPaths init_app_paths(const char* cliOverride, const char* sdlPrefPath);
 
 // Returns a snapshot of the active path configuration. If init_app_paths has

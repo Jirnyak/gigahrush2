@@ -3,17 +3,17 @@
 #include <algorithm>
 #include <imgui.h>
 
-#include "core/watch.h"       // watch_cycle / watch_*_digit — календарь S15
-#include "game/action.h"      // Acting / act_busy — окно деяния тела (S22, S27.1)
-#include "game/combat.h"      // PlayerRanged — магазин/перезарядка
-#include "game/embody.h"      // NpcRef — тело с флажком, не синглтон
-#include "game/equip.h"       // equipped_melee/ranged — РЕШЕНИЯ, не скан
+#include "core/watch.h"
+#include "game/action.h"
+#include "game/combat.h"
+#include "game/embody.h"
+#include "game/equip.h"
 #include "game/inventory.h"
-#include "game/item_table.h"  // item_name — русские имена из items.csv
-#include "game/needs.h"       // NeedsTick — отчёт последнего шага нужд
+#include "game/item_table.h"
+#include "game/needs.h"
 #include "game/npc_pool.h"
 #include "game/ranged_table.h"
-#include "game/rpg.h"         // max_psi
+#include "game/rpg.h"
 #include "game/samosbor.h"
 #include "game/status.h"
 
@@ -28,17 +28,12 @@ constexpr ImVec4 kAmber{0.949f, 0.780f, 0.251f, 1.0f};
 constexpr ImVec4 kDanger{0.902f, 0.310f, 0.361f, 1.0f};
 constexpr ImVec4 kDim{0.349f, 0.949f, 0.400f, 0.55f};
 
-// Тело с флажком: NpcRef игрока, валидный в пуле, или nullptr — худ молчит.
-// Каждый элемент зовёт это сам, потому что пересадка тела может случиться
-// между кадрами, а таблица не имеет права закешировать чужой id.
 const game::NpcRef* live_ref(const HudContext& c) {
     if (!c.reg || !c.pool || c.player == entt::null || !c.reg->valid(c.player))
         return nullptr;
     const auto* nr = c.reg->try_get<game::NpcRef>(c.player);
     return (nr && c.pool->valid(nr->id)) ? nr : nullptr;
 }
-
-// --- элементы ---------------------------------------------------------------
 
 // Прицел: крест из четырёх штрихов с зазором, прямо в foreground-список —
 // прицелу не нужно окно, он живёт на самом стекле.
@@ -106,14 +101,6 @@ void draw_needs(const HudContext& c) {
     }
 }
 
-// Часы дома: цикл.вахта.такт, каждая цифра 0..7 ([core/watch.h], [CANON.md] S15).
-// В Гигахруще нет солнца, поэтому нет и «часов» — время читается лестницей
-// вахт, а не циферблатом. Цифры восьмеричные по построению: каждый уровень
-// ровно втрое-по-биту крупнее предыдущего, и та же тройка бит зажигает лампы
-// настенного табло — худ и табло показывают ОДНО число, просто разными телами.
-//
-// kDim, а не фосфор: время — это фон, а не тревога. Красный тут не появится
-// никогда, чем бы ни кончился цикл.
 void draw_time(const HudContext& c) {
     ImGui::TextColored(kDim, "ВАХТА %llu.%d.%d",
                        static_cast<unsigned long long>(watch_cycle(c.tick)),
@@ -127,9 +114,6 @@ void draw_psi(const HudContext& c) {
     ImGui::TextColored(kDim, "PSI %u/%u", rs->psi, game::max_psi(*rs));
 }
 
-// Рука: огнестрел с магазином, когда он ВЫБРАН решением экипировки; иначе
-// милишка (кулаки — честное имя пустой руки). Показывается решение
-// ([equip.h]), не содержимое сумки — худ отражает то, чем ударит ЛКМ.
 void draw_hands(const HudContext& c) {
     const game::NpcRef* nr = live_ref(c);
     if (!nr) return;
@@ -146,19 +130,12 @@ void draw_hands(const HudContext& c) {
         const game::RangedDef* rd = game::ranged_for_item(hi);
         if (rd && !game::ranged_is_thrown(hi)) {
             const game::GunHand* gh = pr ? &pr->hand[h] : nullptr;
-            // S22: «сколько осталось перезаряжать» — ОСТАТОК ОКНА руки, а не
-            // поле в руке. Худ спрашивает то же, что и бой, и не может
-            // разойтись с ним: величина одна.
             const game::ActSlot hs =
                 h == 1 ? game::ActSlot::HandR : game::ActSlot::HandL;
             const auto* act = c.reg->try_get<game::Acting>(c.player);
             const bool reloading =
                 act && game::acting_what(*act, hs, c.tick) == game::kActReload;
             if (reloading)
-                // СЛОВО — ИЗ СТРОКИ ДЕЙСТВИЯ (`kActionNames`), а не литерал
-                // здесь: литерал «ПЕРЕЗАРЯДКА» был вторым написанием того, что
-                // уже названо в `data/actions.csv`, и расходился бы с ним
-                // молча.
                 ImGui::TextColored(
                     kAmber, "%s: %s  %s %.1fс", tag,
                     game::item_name(hi),
@@ -210,10 +187,6 @@ void draw_status(const HudContext& c) {
     }
 }
 
-// Табличка интеракции: цель под прицелом ([game/focus.h]). Строку собирает
-// приложение; тихий элемент — нет цели, нет строки. Жила отдельным окном под
-// showHud (флагом ДЕБАГ-панели, выключенной по умолчанию) — игрок с чистым
-// худом не видел «F» никогда; это и была половина бага «таблички нет».
 bool interact_live(const HudContext& c) { return c.interactPrompt != nullptr; }
 
 void draw_interact(const HudContext& c) {
@@ -223,11 +196,6 @@ void draw_interact(const HudContext& c) {
     ImGui::PopTextWrapPos();
 }
 
-// ДЕЯНИЕ ТЕЛА (CANON S27.1): чем занят носитель камеры — имя строки
-// `actions.csv`, остаток окна и полоса. Вопрос ТОТ ЖЕ, что задаёт поллер
-// (`act_busy` слота тела над окном деяния нужды), поэтому стекло не может
-// разойтись с симуляцией. Боевые окна тела (замах) здесь не рисуются: у них
-// нет глагола нужды, и полоса замаха была бы шумом. Тихий элемент.
 const game::ActWindow* deed_window(const HudContext& c) {
     if (!c.reg || c.player == entt::null || !c.reg->valid(c.player))
         return nullptr;
@@ -263,13 +231,6 @@ void draw_deed(const HudContext& c) {
     if (c.deedNote) ImGui::TextColored(kDim, "%s", c.deedNote);
 }
 
-// Алерты: то, что требует реакции СЕЙЧАС. Пока два источника — самосбор
-// (сирена этажа) и кровотечение нужд; лента одноразовых событий («поднял:
-// бинт») придёт строкой сюда же, когда у неё будет шов-источник.
-// Самосборную половину спрашивает `samosbor_beat` — ОДИН switch без snprintf,
-// поэтому предикат живости стоит ровно столько же, сколько прежняя ветка по
-// фазе, и не рисует строку дважды ([samosbor.h]: «cheap enough that
-// samosbor_beat_text and samosbor_beat_pulse01 each call it»).
 bool alerts_live(const HudContext& c) {
     if (c.samosbor && game::samosbor_beat(*c.samosbor) != game::SamosborBeat::None)
         return true;
@@ -277,28 +238,10 @@ bool alerts_live(const HudContext& c) {
 }
 
 void draw_alerts(const HudContext& c) {
-    // ОДНА строка вместо своей копии закона. До этого здесь жила ТРЕТЬЯ запись
-    // баннера: ветка по фазе со своими русскими литералами и `phaseMs * 0.001`.
-    // Она врала трижды, и каждая ложь — следствие того, что считала сама:
-    //   * «САМОСБОР ЧЕРЕЗ 0 с» последние 999 мс окна решения (усечение вместо
-    //     округления ВВЕРХ — игрок читает «уже поздно», пока ещё может уйти);
-    //   * в Active печатала остаток фазы, тогда как на прибытии значимо
-    //     `phaseTotalMs` — на сколько ты подписался (30 с у z=0 против 15 мин
-    //     у |z|=50, та самая кривая глубины);
-    //   * про ПЕЧАТЬ и её цену в HP не говорила вовсе, то есть единственное
-    //     место, где игре положено назвать цену жизни снаружи укрытия,
-    //     молчало; `samosbor_alarm` берёт её из `samosbor_unsheltered_pressure`,
-    //     то есть из той же константы, которой биллится `apply_damage`.
-    // Плюс `Clear` («туман уходит») не существовал как бит вообще.
     const float maxAlertW =
         std::min(520.0f, std::max(200.0f, ImGui::GetIO().DisplaySize.x * 0.6f));
     if (c.samosbor) {
         if (const game::SamosborAlarm a = game::samosbor_alarm(*c.samosbor); a.on) {
-            // Пульс — в АЛЬФУ, а не в сам цвет: красный обязан остаться красным
-            // (мандат палитры — красный только там, где угроза), а треугольная
-            // волна на отсчёте даёт лампу тревоги. Дно 0.55, не 0: на нуле
-            // пульса строка исчезала бы целиком дважды за период, то есть
-            // мигала бы в НЕЧИТАЕМОСТЬ ровно тогда, когда её читают.
             ImVec4 col = kDanger;
             col.w = 0.55f + 0.45f * a.pulse;
             ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + maxAlertW);
@@ -337,8 +280,6 @@ void draw_speech(const HudContext& c) {
     ImGui::PopTextWrapPos();
 }
 
-// --- таблица ----------------------------------------------------------------
-
 HudElement g_elements[] = {
     {"crosshair", "Прицел",      HudSlot::Center,      true, draw_crosshair},
     {"rumour",    "Слухи",       HudSlot::BottomLeft,  true, draw_rumour, rumour_live},
@@ -347,9 +288,6 @@ HudElement g_elements[] = {
     {"needs",     "Потребности", HudSlot::BottomLeft,  true, draw_needs},
     {"psi",       "PSI",         HudSlot::BottomLeft,  true, draw_psi},
     {"hands",     "Рука",        HudSlot::BottomRight, true, draw_hands},
-    // Время — постоянный житель верхнего левого угла: `status` под ним тихий
-    // (пока нет статусов и воздух чист, его окно не открывается вовсе), так что
-    // угол до сих пор пустовал.
     {"time",      "Время",       HudSlot::TopLeft,     true, draw_time},
     {"status",    "Статусы",     HudSlot::TopLeft,     true, draw_status, status_live},
     {"interact",  "Интеракция",  HudSlot::Center,      true, draw_interact, interact_live},
@@ -357,9 +295,6 @@ HudElement g_elements[] = {
     {"alerts",    "Алерты",      HudSlot::Center,      true, draw_alerts, alerts_live},
 };
 
-// Одно угловое окно слота: прижато к своему углу, без ввода и декора, фон —
-// едва заметная подложка (0.35), чтобы фосфор читался поверх яркого дерева,
-// а мир просвечивал ([hud.md] Стиль).
 void begin_slot_window(HudSlot slot) {
     const ImVec2 ds = ImGui::GetIO().DisplaySize;
     constexpr float kPad = 12.0f;
@@ -397,11 +332,6 @@ HudElement* hud_elements(std::size_t& count) {
 }
 
 void hud_ui_draw(const HudContext& ctx) {
-    // 3D-режим: стекло худа плоское и рисуется ОДИН раз поверх обеих картинок
-    // — прицел повисает посреди шва, углы уезжают на чужой глаз. Пока худ не
-    // живёт в мировом пространстве, честнее снять его целиком, чем показывать
-    // сломанным. Окна ImGui (настройки, консоль) остаются: ими режим и
-    // выключают, и они честно моно.
     if (ctx.stereo3d) return;
     // Прицел — вне окон вовсе (foreground-список), поэтому Center-окно
     // открывается только под алерты и будущую ленту.

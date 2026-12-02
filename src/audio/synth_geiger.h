@@ -1,5 +1,3 @@
-// Geiger counter stochastic Poisson click generator (Soviet STS-5 / SBM-20 model).
-// Modulated by radiation/danger field and radDose with ionization dead-time saturation and dynamic pitch.
 #pragma once
 
 #include <cstdint>

@@ -1,20 +1,17 @@
 #include "game/samosbor.h"
 
 #include <algorithm>
-#include <cstdio>   // snprintf — samosbor_beat_text is the only user
+#include <cstdio>
 
 #include "core/rng.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
-#include "game/mob_spawn.h"  // MobRef — what counts as a threat
+#include "game/mob_spawn.h"
 
 namespace giga::game {
 
 namespace {
 
-// Linear interpolation between two millisecond endpoints, in double so a 30-min
-// span does not lose resolution to float's 24-bit mantissa (1'800'000 ms is
-// representable, but 1'800'000 * 0.9999 is not distinctly).
 std::uint32_t lerp_ms(std::uint32_t a, std::uint32_t b, float t) {
     const double da = static_cast<double>(a);
     const double db = static_cast<double>(b);
@@ -22,12 +19,6 @@ std::uint32_t lerp_ms(std::uint32_t a, std::uint32_t b, float t) {
     return static_cast<std::uint32_t>(v + 0.5);
 }
 
-// Mean-1 jitter multiplier, uniform on [1 - kSamosborJitter, 1 + kSamosborJitter).
-//
-// Mean-neutrality is load-bearing, not cosmetic: it is what makes
-// samosbor_duty01() an exact prediction of the sampled long-run duty cycle
-// instead of a rough one, which in turn is what lets the monotonicity test assert
-// against a closed form rather than against a noisy Monte-Carlo estimate.
 float jitter_mult(SamosborRng& rng) {
     return 1.0f - kSamosborJitter + samosbor_rand01(rng) * (2.0f * kSamosborJitter);
 }
@@ -48,10 +39,6 @@ void enter(SamosborState& st, SamosborPhase p, std::uint32_t ms) {
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// Stream
-// ---------------------------------------------------------------------------
-
 std::uint32_t samosbor_rand(SamosborRng& rng) {
     return giga::hash_u32(rng.state += 0x9e3779b9u);
 }
@@ -62,19 +49,6 @@ float samosbor_rand01(SamosborRng& rng) {
     return static_cast<float>(samosbor_rand(rng) >> 8) * (1.0f / 16777216.0f);
 }
 
-// ---------------------------------------------------------------------------
-// Variants
-// ---------------------------------------------------------------------------
-
-// Weights, durationMult and spawnMult are the reference's authored values
-// (src/data/samosbor_variants.ts:269-432), verified against balance.md:107-108.
-//
-// spawnMult here is the BASE value. The reference multiplies it by its active
-// modifiers, which widens the effective range from 0.52..1.18 to 0.24..1.49 (meat
-// reaches 1.18*1.1*1.15 and istotit falls to 0.52*0.55*0.85). Modifiers are not
-// ported — there are 19 of them and they are a separate system — so the base
-// values are what this table carries, and a future modifier layer must multiply
-// on top rather than rewriting these rows.
 const std::array<SamosborVariantDef, kSamosborVariantCount> kSamosborVariants = {{
     //                                       weight  durX100  spawnX100  sealDelta
     {static_cast<std::uint8_t>(SamosborVariant::Classic),   60, 100, 100,  0},
@@ -90,12 +64,6 @@ const std::array<const char*, kSamosborVariantCount> kSamosborVariantNames = {{
     "classic", "wet", "electric", "meat", "maronary", "istotit", "veretar",
 }};
 
-// Ported verbatim from `SAMOSBOR_VARIANTS[].displayName`. Written as \x escapes and
-// not as literal Cyrillic to match `rumour.cpp` and `faction.h`: every player-facing
-// STRING in hand-written source in this tree is escaped, while comments carry raw
-// UTF-8. That split is not decoration — the escaped form is byte-identical whatever
-// the editing host's code page is, and this repository is force-synced between a
-// CP1251 Windows box and macOS.
 const std::array<const char*, kSamosborVariantCount> kSamosborVariantNamesRu = {{
     // Типовой (ГОСТ-С)
     "\xd0\xa2\xd0\xb8\xd0\xbf\xd0\xbe\xd0\xb2\xd0\xbe\xd0\xb9"
@@ -118,10 +86,6 @@ const std::array<const char*, kSamosborVariantCount> kSamosborVariantNamesRu = {
     "\xd0\x92\xd0\xb5\xd1\x80\xd0\xb5\xd1\x82\xd0\xb0\xd1\x80",
 }};
 
-// Authored, one clause each, lower-case because they land mid-sentence in a rumour.
-// Order matches the enum, so index 4 is maronary's "things stop being yours" and not
-// meat's — the pairing is the only thing in this table that can be silently wrong, and
-// `test_samosborhud_all` pins two of the seven against their variant.
 const std::array<const char*, kSamosborVariantCount> kSamosborVariantEffectRu = {{
     // фиолетовый туман и твари по щелям
     "\xd1\x84\xd0\xb8\xd0\xbe\xd0\xbb\xd0\xb5\xd1\x82\xd0\xbe"
@@ -134,7 +98,6 @@ const std::array<const char*, kSamosborVariantCount> kSamosborVariantEffectRu = 
     "\x80\xd1\x8b\xd0\xb9, \xd1\x88\xd0\xb0\xd0\xb3\xd0\xb8 "
     "\xd1\x81\xd0\xbb\xd1\x8b\xd1\x88\xd0\xbd\xd0\xbe \xd0"
     "\xb4\xd0\xb0\xd0\xbb\xd1\x8c\xd1\x88\xd0\xb5",
-    // лампы бьют, гермы щёлкают раньше
     "\xd0\xbb\xd0\xb0\xd0\xbc\xd0\xbf\xd1\x8b \xd0\xb1\xd1"
     "\x8c\xd1\x8e\xd1\x82, \xd0\xb3\xd0\xb5\xd1\x80\xd0\xbc"
     "\xd1\x8b \xd1\x89\xd1\x91\xd0\xbb\xd0\xba\xd0\xb0\xd1"
@@ -170,15 +133,8 @@ SamosborVariant samosbor_pick_variant(SamosborRng& rng) {
         acc += kSamosborVariants[i].weight;
         if (roll < acc) return static_cast<SamosborVariant>(i);
     }
-    // Unreachable while the weights sum to kSamosborWeightTotal, which a static
-    // check in the test pins. Classic is the safe fallback rather than an assert:
-    // a missing samosbor is a worse failure than a mis-weighted one.
     return SamosborVariant::Classic;
 }
-
-// ---------------------------------------------------------------------------
-// The curve
-// ---------------------------------------------------------------------------
 
 std::uint32_t samosbor_duration_mean_ms(int floorZ) {
     return std::max(kSamosborDurationFloorMs,
@@ -193,11 +149,6 @@ std::uint32_t samosbor_cooldown_mean_ms(int floorZ) {
 }
 
 float samosbor_duty01(int floorZ) {
-    // Both operands are clamped lerps of the same monotone depth01: duration
-    // non-decreasing, cooldown non-increasing. d/(d+c) is increasing in d and
-    // decreasing in c, so the quotient is non-decreasing in |z| for every
-    // floorZ — no sampling, no tolerance, no way for a later edit to break
-    // monotonicity without changing one of the two lerps.
     const double d = static_cast<double>(samosbor_duration_mean_ms(floorZ));
     const double c = static_cast<double>(samosbor_cooldown_mean_ms(floorZ));
     return static_cast<float>(d / (d + c));
@@ -221,10 +172,6 @@ std::uint32_t samosbor_first_cooldown_ms(SamosborRng& rng) {
                    samosbor_rand01(rng));
 }
 
-// ---------------------------------------------------------------------------
-// State machine
-// ---------------------------------------------------------------------------
-
 const char* samosbor_phase_name(SamosborPhase p) {
     switch (p) {
         case SamosborPhase::Idle:      return "idle";
@@ -236,12 +183,6 @@ const char* samosbor_phase_name(SamosborPhase p) {
 }
 
 void samosbor_arm(SamosborState& st, std::uint32_t untilActiveMs) {
-    // `untilActiveMs` is the wall time from NOW until the next Active phase
-    // begins. Warning is the tail of it, so Idle is the remainder. Callers that
-    // arm from the end of an Aftermath must subtract the aftermath they already
-    // spent — which is exactly what makes a drawn cooldown come out as the true
-    // Active-end-to-Active-start gap, and therefore what makes
-    // samosbor_duty01() = duration / (duration + cooldown) with no third term.
     const std::uint32_t until = std::max(untilActiveMs, kSamosborArmFloorMs);
     enter(st, SamosborPhase::Idle, until - kSamosborWarningMs);
     st.sealed = false;
@@ -256,15 +197,7 @@ SamosborState samosbor_new_game(SamosborRng& rng) {
 SamosborState samosbor_enter_floor(const SamosborState& prev, int floorZ,
                                    SamosborRng& rng) {
     SamosborState st;
-    // The ONE field that crosses a ride. Everything else in the struct is a
-    // function of |z| or of the cycle in progress, and inheriting either would
-    // carry the departed floor's rhythm onto the arrival — which is the mistake
-    // the other direction, and the reason main.cpp reached for
-    // samosbor_new_game in the first place.
     st.count = prev.count;
-    // Same arithmetic as samosbor_step's Aftermath branch, so a ride and a
-    // completed cycle draw from one distribution rather than two. The aftermath
-    // deduction is what keeps a cooldown meaning Active-end-to-Active-start.
     samosbor_arm(st, samosbor_cooldown_ms(floorZ, rng) - kSamosborAftermathMs);
     return st;
 }
@@ -281,37 +214,17 @@ float samosbor_phase01(const SamosborState& st) {
     return clamp01(used / static_cast<float>(st.phaseTotalMs));
 }
 
-// ---------------------------------------------------------------------------
-// The beat
-// ---------------------------------------------------------------------------
-
 SamosborBeat samosbor_beat(const SamosborState& st) {
-    // Saturating, because `phaseMs > phaseTotalMs` is reachable from a hand-built or
-    // loaded state and an unsigned wrap here would read as "the phase has been running
-    // for 49 days", which every window test below would then pass.
     const std::uint32_t elapsed =
         st.phaseTotalMs > st.phaseMs ? st.phaseTotalMs - st.phaseMs : 0u;
 
     switch (static_cast<SamosborPhase>(st.phase)) {
         case SamosborPhase::Warning:
-            // The WHOLE window, not its first few seconds. 30 s is the one real
-            // decision in the loop; a banner that expired after 4 s would have been
-            // the beat being missed rather than delivered, and the countdown inside
-            // the line is what makes the remaining 26 s useful.
             return SamosborBeat::Warning;
 
         case SamosborPhase::Active: {
-            // The seal outranks the arrival where they collide. They normally cannot:
-            // the earliest seal is 8 s before the end (maronary, -2) and the shortest
-            // authored Active is kSamosborDurationFloorMs = 12 s. But electric's seal
-            // sits 14 s before the end, so a 12 s Active seals on its FIRST tick —
-            // `samosbor_step` documents that deliberate behaviour — and on that tick
-            // the cost the player has just paid is the more useful of the two facts.
             const std::uint32_t sealAt =
                 samosbor_seal_before_end_ms(static_cast<SamosborVariant>(st.variant));
-            // Ordering is load-bearing: `st.phaseMs <= sealAt` must be tested BEFORE
-            // the subtraction or the unsigned difference wraps for the whole first
-            // half of every Active phase and the Seal banner would be permanent.
             if (st.sealed && st.phaseMs <= sealAt &&
                 sealAt - st.phaseMs <= kSamosborBeatSealMs)
                 return SamosborBeat::Seal;
@@ -325,17 +238,6 @@ SamosborBeat samosbor_beat(const SamosborState& st) {
 
         case SamosborPhase::Idle:
         default:
-            // NOTHING on Idle, and the fifth beat that is not here is the interesting
-            // part. "You survived N samosbors" wants to fire on the Aftermath -> Idle
-            // edge, and keyed on early-Idle it is wrong twice: `samosbor_new_game` and
-            // `samosbor_enter_floor` both arm straight INTO Idle, so it would announce
-            // a survived samosbor on the first frame of a new run and on every single
-            // floor arrival. Level-shaped reading cannot tell those three apart, which
-            // is the honest limit of doing this without a latch — and Aftermath is
-            // where "it just ended" actually lives, so `Clear` already covers the beat
-            // that matters. A corrupt phase byte lands here too, and reporting no beat
-            // is the right answer for a clock that is about to be re-armed by
-            // `samosbor_step`'s own default branch.
             return SamosborBeat::None;
     }
 }
@@ -346,9 +248,6 @@ bool samosbor_beat_text(const SamosborState& st, char* out, std::size_t cap) {
 
     switch (samosbor_beat(st)) {
         case SamosborBeat::Warning: {
-            // Round UP. Truncating means the line reads "0 с" for the last 999 ms of
-            // the window, i.e. it tells the player the decision is already made while
-            // they can still act on it.
             const int secs = static_cast<int>((st.phaseMs + 999u) / 1000u);
             // !! САМОСБОР ЧЕРЕЗ %d С: %s | УКРОЙСЯ | пережито %u
             std::snprintf(out, cap,
@@ -362,10 +261,6 @@ bool samosbor_beat_text(const SamosborState& st, char* out, std::size_t cap) {
             return true;
         }
         case SamosborBeat::Impact: {
-            // `phaseTotalMs`, NOT `phaseMs`: the number that matters on arrival is how
-            // long the player is committing to, not how much of the four-second banner
-            // is left. At |z| = 50 that is 15 minutes and at z = 0 it is 30 seconds,
-            // which is the depth curve delivered as one string.
             const std::uint32_t total = st.phaseTotalMs / 1000u;
             // !! САМОСБОР ЗДЕСЬ: %s | %d:%02d до конца
             std::snprintf(out, cap,
@@ -379,11 +274,6 @@ bool samosbor_beat_text(const SamosborState& st, char* out, std::size_t cap) {
             return true;
         }
         case SamosborBeat::Seal:
-            // The accessor, never the raw constant. The seal line is the ONLY place the
-            // game tells the player what being caught outside costs, so it has to be
-            // billed from the same number `apply_damage` is handed or the tutorial and
-            // the mechanic drift.
-            // !! ПЕЧАТЬ: без укрытия %d HP
             std::snprintf(out, cap,
                           "!! \xd0\x9f\xd0\x95\xd0\xa7\xd0\x90\xd0\xa2\xd0\xac: "
                           "\xd0\xb1\xd0\xb5\xd0\xb7 \xd1\x83\xd0\xba\xd1\x80\xd1"
@@ -408,9 +298,6 @@ bool samosbor_beat_text(const SamosborState& st, char* out, std::size_t cap) {
 float samosbor_beat_pulse01(const SamosborState& st) {
     const SamosborBeat b = samosbor_beat(st);
     if (b == SamosborBeat::None) return 0.0f;
-    // Fast only in the TAIL of the warning window. Everywhere else the rate would carry
-    // no information, and an alarm that always blinks fast is an alarm the player stops
-    // reading — which is the failure this whole section exists to undo.
     const std::uint32_t period =
         (b == SamosborBeat::Warning && st.phaseMs < kSamosborBeatFastPulseMs)
             ? kSamosborBeatFastPulsePeriodMs
@@ -425,12 +312,6 @@ SamosborAlarm samosbor_alarm(const SamosborState& st) {
     const SamosborBeat b = samosbor_beat(st);
     out.beat = static_cast<std::uint8_t>(b);
     if (b == SamosborBeat::None) return out;
-    // `on` follows the TEXT and not the beat, which is the one non-obvious line here.
-    // samosbor_beat_text refuses a cap below kSamosborBeatTextCap, and `text` is sized
-    // at exactly that, so the refusal is unreachable today — but a later edit that
-    // shrinks the array would otherwise produce `on == true` with an empty string, i.e.
-    // a blank red banner on the frame the player most needs a sentence. Reporting what
-    // was actually written costs one assignment.
     out.on = samosbor_beat_text(st, out.text, sizeof(out.text));
     if (!out.on) return out;
     out.pulse = samosbor_beat_pulse01(st);
@@ -444,12 +325,6 @@ SamosborTransition samosbor_step(SamosborState& st, std::uint32_t dtMs, int floo
     out.to = st.phase;
     out.variant = st.variant;
 
-    // Bounded at one full cycle. Not a while(dt) loop: a caller that passes a
-    // 40-minute dt (a load stall, a debug time-skip) would otherwise walk the
-    // clock forward for as many cycles as it takes, allocating nothing but
-    // burning the frame it was trying to recover. Dropping the remainder after
-    // four crossings is the honest failure — the samosbor you skipped did not
-    // happen, rather than happening invisibly.
     constexpr int kMaxCrossings = 4;
 
     for (int guard = 0; guard < kMaxCrossings; ++guard) {
@@ -462,12 +337,6 @@ SamosborTransition samosbor_step(SamosborState& st, std::uint32_t dtMs, int floo
             dtMs = 0;
         }
 
-        // Seal on the POST-countdown value, so it lands in the same step it is
-        // due rather than one tick later. A phase whose whole duration is shorter
-        // than its seal window (kSamosborDurationFloorMs is 12 s and electric's
-        // seal sits at 14 s) seals on its first tick instead of never — the seal
-        // is the only pressure moment in the cycle and skipping it silently would
-        // make a short samosbor free.
         if (st.phase == static_cast<std::uint8_t>(SamosborPhase::Active) && !st.sealed) {
             const std::uint32_t sealAt =
                 samosbor_seal_before_end_ms(static_cast<SamosborVariant>(st.variant));
@@ -481,10 +350,6 @@ SamosborTransition samosbor_step(SamosborState& st, std::uint32_t dtMs, int floo
 
         switch (static_cast<SamosborPhase>(st.phase)) {
             case SamosborPhase::Idle: {
-                // Commit to a variant and roll its duration at the START of the
-                // warning, not at the start of the active phase. The warning text
-                // names the expected variant, so the decision the player makes in
-                // those 30 s has to be about a variant that is already decided.
                 const SamosborVariant v = samosbor_pick_variant(rng);
                 st.variant = static_cast<std::uint8_t>(v);
                 st.activeMs = samosbor_duration_ms(floorZ, v, rng);
@@ -506,11 +371,6 @@ SamosborTransition samosbor_step(SamosborState& st, std::uint32_t dtMs, int floo
                 // A survived samosbor is progression, not a statistic: `count`
                 // is what MobDef::minSamosbor gates the deeper roster on.
                 if (st.count < 0xFFFFu) ++st.count;
-                // The aftermath just spent is part of the cooldown, so hand
-                // samosbor_arm only what is LEFT of it. Adding the aftermath on
-                // top instead would stretch every gap by 12 s and quietly bias
-                // the duty cycle down — most visibly at |z| = 50, where 12 s is a
-                // fifth of the whole cooldown.
                 samosbor_arm(st, samosbor_cooldown_ms(floorZ, rng) -
                                      kSamosborAftermathMs);
                 out.cycleEnded = true;
@@ -531,23 +391,11 @@ SamosborTransition samosbor_step(SamosborState& st, std::uint32_t dtMs, int floo
     return out;
 }
 
-// ---------------------------------------------------------------------------
-// Unsheltered pressure
-// ---------------------------------------------------------------------------
-
 SamosborPressure samosbor_unsheltered_pressure(SamosborVariant variant) {
-    // Variant-independent today. The parameter is here because the reference's
-    // fog seed IS per-variant (via fogSeedMult) and the day a fog field lands
-    // this is where that lookup goes — a signature change at that point would
-    // touch every call site instead of one function body.
     (void)variant;
     return SamosborPressure{kSamosborFogRadiusCells, kSamosborFogStrength,
                             kSamosborUnshelteredHp, kSamosborUnshelteredPsi};
 }
-
-// ---------------------------------------------------------------------------
-// Threat density budget
-// ---------------------------------------------------------------------------
 
 bool samosbor_fog_spawn_allowed(const ThreatCensus& census, bool highRisk) {
     if (census.withinOuter >= kThreatHardMaxOuter) return false;
@@ -560,9 +408,6 @@ bool samosbor_fog_spawn_allowed(const ThreatCensus& census, bool highRisk) {
 std::uint8_t samosbor_threat_headroom(const ThreatCensus& census, bool highRisk) {
     if (!samosbor_fog_spawn_allowed(census, highRisk)) return 0;
     const std::uint8_t outerGate = highRisk ? kThreatSpikeMax : kThreatBackoffOuter;
-    // Two independent ceilings; the binding one wins. Both are guaranteed to be
-    // above the current count by the predicate above, so neither subtraction can
-    // wrap.
     const std::uint8_t outerRoom =
         static_cast<std::uint8_t>(outerGate - census.withinOuter);
     const std::uint8_t nearRoom =
@@ -592,10 +437,6 @@ ThreatCensus samosbor_census(const Registry& reg, LayerId layer, vec3 around) {
     for (auto e : view) {
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
-        // Toroidal on all three axes: a mob 2 m away across the seam is 2 m
-        // away, not kWorldExtent - 2. Getting this wrong makes the back-off
-        // silently stop working near a wrap boundary, which is 3 of every 128
-        // cells.
         const float dx = wrap_delta_f(around.x, tr.pos.x, kWorldExtent);
         const float dy = wrap_delta_f(around.y, tr.pos.y, kWorldExtent);
         const float dz = wrap_delta_f(around.z, tr.pos.z, kWorldExtent);
@@ -604,9 +445,6 @@ ThreatCensus samosbor_census(const Registry& reg, LayerId layer, vec3 around) {
         if (out.withinOuter < 0xFFu) ++out.withinOuter;
         if (d2 <= nearR2 && out.withinNear < 0xFFu) ++out.withinNear;
     }
-    // withLos stays 0 — see the header. The sim has no cheap line-of-fire query
-    // and faking one here would make the LOS gate look enforced while enforcing
-    // nothing.
     return out;
 }
 

@@ -1,21 +1,13 @@
-// Supply комнаты — оснащение и запас из мира. Законы в room_supply.h.
-
 #include "game/room_supply.h"
 
-#include "game/container.h"   // Container — ящики И трупы (one-container)
-#include "game/item_table.h"  // kItemVerbs, item_valid
-#include "game/loot.h"        // Pickup — предметы на полу
-#include "game/prop_system.h" // Interactable — строка интерактора на сущности
+#include "game/container.h"
+#include "game/item_table.h"
+#include "game/loot.h"
+#include "game/prop_system.h"
 
 namespace giga::game {
 
 RoomId room_at_pos(const FloorRooms& fr, const vec3& pos) {
-    // ОДНА ДВЕРЬ ПЕРЕВОДА (`cell_of_metres@world/types.h`), и это ИСПРАВЛЕНИЕ
-    // названного дефекта, а не косметика: здесь стояло `static_cast<int>(pos.x
-    // * 0.5f)`, то есть усечение К НУЛЮ, и −0.1 м давало клетку 0 вместо 127 —
-    // на шве тора вещь и тело молча попадали в чужую комнату. Решатель
-    // (`place_errand_step`) всё это время считал клетку через `floor` + wrap,
-    // так что расхождение было ещё и МЕЖДУ решением и миром.
     return room_at(fr, cell_of_metres(pos.x), cell_of_metres(pos.y),
                    cell_of_metres(pos.z));
 }
@@ -30,8 +22,6 @@ void supply_add_item(FloorRooms& fr, RoomId room, std::uint16_t item,
     const auto& vec = kItemVerbs[item - 1]; // item ids 1-based ([item_table.h])
     for (std::size_t v = 0; v < kVerbCount; ++v) {
         sup[v] += static_cast<std::int32_t>(vec[v]) * countDelta;
-        // Храповик радиус-отсечки (room.h): граница только растёт — падение
-        // supply её не сужает, поэтому она всегда ВЕРХНЯЯ (S13.2).
         const std::int32_t bound = static_cast<std::int32_t>(decl[v]) + sup[v];
         if (bound > fr.maxOffer[v]) fr.maxOffer[v] = bound;
     }
@@ -57,9 +47,6 @@ void rooms_supply_rebuild(FloorRooms& fr, Registry& reg, LayerId layer) {
     fr.supplies.assign(1, {}); // слот 0: дефолтное нулевое предложение
     for (auto& rec : fr.records) rec.supplyIdx = 0;
 
-    // ОСНАЩЕНИЕ: каждый активный статичный интерактор со строкой смысла
-    // (S32 П4б, S12.4: сорванный проп с `DynamicBodyTag` оснащение не даёт —
-    // совпадает с инкрементальным вычитанием в `mark_dynamic`).
     for (auto [e, ia, t] : reg.view<const Interactable, const Transform>().each())
         if (t.layer == layer && interact_valid(ia.row) &&
             !reg.all_of<DynamicBodyTag>(e))
@@ -74,7 +61,6 @@ void rooms_supply_rebuild(FloorRooms& fr, Registry& reg, LayerId layer) {
                 supply_add_item(fr, room, s.item, static_cast<int>(s.count));
     }
 
-    // ЗАПАС: пикапы на полу — место бойни само становится запасом (S12.5).
     for (auto [e, p, t] : reg.view<const Pickup, const Transform>().each())
         if (t.layer == layer && p.item != kInvalidItem)
             supply_add_item(fr, room_at_pos(fr, t.pos), p.item,

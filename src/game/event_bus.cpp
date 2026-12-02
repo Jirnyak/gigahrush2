@@ -17,25 +17,11 @@ void EventBus::init() {
 }
 
 bool EventBus::publish(const Event& e) {
-    // Шина ДО init() — кольцо не аллоцировано: считаем полным (дроп со
-    // счётчиком), не UB. Вылезло 2026-09-05 посадкой продюсеров деяний:
-    // тестовые шины без init() годами были безопасны, пока шаги игнорировали
-    // bus; писать в ring_[0] пустого вектора — сегфолт. Прод всегда init()ит
-    // — dropped() там от этой ветки не растёт.
     if (ring_.empty() || size_ >= kCapacity) {
-        // Bounded ring stays bounded: count the drop instead of growing.
-        //
-        // A dropped event is NOT tallied into cycle_/total_, deliberately: those
-        // count what a consumer could actually see, so `total_count(t) + dropped()`
-        // is the number published and the two figures never double-count. A drop is
-        // its own signal and reads differently — it means the ring is undersized.
         ++dropped_;
         return false;
     }
     ring_[size_++] = e;
-    // Two increments per publish, and the bounds check is what keeps a caller with
-    // a bogus u16 tag from writing past the arrays. EventType is an open u16 by
-    // design (the header says so), so this cannot be an assert.
     const std::size_t ix = static_cast<std::size_t>(e.type);
     if (ix < kEventTypeCount) {
         ++cycle_[ix];

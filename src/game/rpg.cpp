@@ -13,9 +13,6 @@ namespace {
 constexpr float kStrHpPerPoint = 0.01f;
 constexpr float kStrMeleeDamagePerPoint = 0.01f;
 constexpr float kStrHeavyWeaponSpeedPerPoint = 0.05f;
-// Ловкость в походке (владелец 2026-12-01): при 0.01 и одном очке за уровень её
-// не видно (житель 10-го ур. ≈ +3%). 0.03 — игрок 10-го ур., вложивший всё, идёт
-// и бежит на +27%. Множит обе походки через темп тела (`body_pace@game/encumbrance.h`).
 constexpr float kAgiMoveSpeedPerPoint = 0.03f;
 constexpr float kAgiAttackCooldownPerPoint = 0.02f;
 constexpr float kAgiSpreadPerPoint = 0.12f;
@@ -24,9 +21,6 @@ constexpr float kIntXpBonusPerPoint = 0.08f;
 constexpr float kIntXpBonusAsymptote = 1.0f;
 constexpr float kIntPsiCostEfficiencyPerPoint = 0.035f;
 
-// Round-half-up to the x1000 fixed point, clamped into u16. The clamp matters:
-// a linear multiplier at 255 points is only x3.55, but nothing guarantees a future
-// coefficient stays that tame, and a silent wrap would read as a debuff.
 std::uint16_t to_e3(float mult) {
     const float scaled = mult * 1000.0f;
     if (!(scaled > 0.0f)) return 0;              // also catches NaN
@@ -69,9 +63,6 @@ std::uint32_t scale_kill_xp(std::uint32_t base, std::uint8_t level) {
     return r > 4294967040.0f ? 4294967040u : static_cast<std::uint32_t>(r);
 }
 
-// Credit a max-HP increase to current HP by the DIFFERENCE, never a refill. Shared
-// by award_xp and spend_attr_point because the reference does the same arithmetic in
-// both, and doing it twice by hand is how the two drift apart.
 void credit_max_hp_gain(const RpgStats& r, std::int16_t* hp, std::int16_t* maxHp) {
     if (maxHp == nullptr) return;
     const std::int16_t newMax = static_cast<std::int16_t>(max_hp(r));
@@ -97,9 +88,6 @@ std::uint32_t xp_for_level(std::uint8_t level) {
 }
 
 std::uint64_t xp_total(const RpgStats& r) {
-    // Σ_{k=1..m} xp_for_level(k+1) = Σ (75 + 25k + 10k(k−1))
-    //   = 75m + 25·m(m+1)/2 + 10·(m−1)m(m+1)/3,  m = уровень − 1.
-    // Обе дроби целые (два соседних — чётно, три соседних — кратно трём).
     const std::uint64_t m = r.level > 1 ? static_cast<std::uint64_t>(r.level) - 1u : 0u;
     const std::uint64_t sum = 75u * m + 25u * m * (m + 1u) / 2u +
                               (m > 0 ? 10u * (m - 1u) * m * (m + 1u) / 3u : 0u);
@@ -137,9 +125,6 @@ RpgStats random_rpg(std::uint8_t level, std::uint32_t seed) {
     RpgStats r;
     r.level = clamp_rpg_level(level);
     const std::uint32_t points = static_cast<std::uint32_t>(r.level) - 1u;
-    // The reference's 34/33/33 split, one draw per point. Stateless: the draw index
-    // is the salt, so the same (seed, level) always rolls the same build and no RNG
-    // state has to be stored on a 2^20-record pool.
     for (std::uint32_t i = 0; i < points; ++i) {
         const float x = rand01(hash2(seed, i));
         const std::size_t slot = x < 0.34f ? 0u : (x < 0.67f ? 1u : 2u);
@@ -202,10 +187,6 @@ std::int16_t melee_damage(const RpgStats& r, ItemId weaponId,
     return static_cast<std::int16_t>(out > 32767 ? 32767 : (out < 0 ? 0 : out));
 }
 
-// ЦЕНЫ ОПЫТА — ДАННЫЕ (verbs-xp.md О1). Цена убийства вида — колонка `xp` его
-// строки mobs.csv (бывший switch на 35 авторских видов + `?? 10` эталона: десятка
-// теперь стоит явно в каждой строке). Цена убийства человека — колонка `xp`
-// глагола `kill` в verbs.csv (бывший литерал 10). Кривая уровня жертвы одна.
 std::uint32_t xp_for_monster_kill(MobKind kind, std::uint8_t monsterLevel) {
     return scale_kill_xp(kMobTable[static_cast<std::size_t>(kind)].killXp, monsterLevel);
 }

@@ -3,12 +3,12 @@
 #include <cmath>
 
 #include "ecs/components.h"
-#include "game/body_look.h"       // меш и слой части по виду (И5б-2, И5в)
-#include "game/body_mesh_table.h" // силуэт × сегмент -> номер меша (И5б-2)
-#include "game/combat.h"       // Corpse — мёртвым позу не пишут
-#include "game/encumbrance.h"  // kStepStrideOfHeight — длина шага от роста
-#include "game/guide.h"        // kWalkSpeedMps, steer_tangent — плоскость ходьбы
-#include "game/look.h"         // Look — перёд тела
+#include "game/body_look.h"
+#include "game/body_mesh_table.h"
+#include "game/combat.h"
+#include "game/encumbrance.h"
+#include "game/guide.h"
+#include "game/look.h"
 
 namespace giga::game {
 
@@ -29,9 +29,6 @@ float axis_of(vec3 v, int axis) {
     return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
 
-// Таблица поз по словарю глаголов (kVerbCount == 20, порядок из data/verbs.csv).
-// Единый источник для деяний нужды (`actions.csv` -> `kActionVerb`) и прямых
-// глагольных поз (`work`, `craft`, `heal`, `strike`).
 inline constexpr ActionPoseDef kVerbPoses[kVerbCount] = {
     /* sleep  */ {0.42f, 0.28f, -0.55f, 0.15f, 0.12f, 0.04f, 2.0f, PoseMotion::Cycle, 1},
     /* eat    */ {0.16f, 0.18f, -1.60f, 0.32f, 0.00f, 0.22f, 2.0f, PoseMotion::Cycle, 1},
@@ -318,9 +315,6 @@ PartJoint form_part_joint(FormId form, BodyScale s, std::uint16_t seg) {
     const FormSegDef& sd = kFormSegs[def.first + seg];
     if (sd.parent == kFormNoParent) return out;
     const FormSegDef& pd = kFormSegs[def.first + sd.parent];
-    // Доли — от центра корня в осях кадра; ось части в покое и есть ось
-    // кадра, поэтому разность долей, переведённая в метры, уже лежит в осях
-    // части (и родителя) — без поворота туда и обратно через мир.
     out.inPart = vec3{(sd.jx - sd.ox) * s.W, (sd.jy - sd.oy) * s.W,
                       (sd.jz - sd.oz) * s.H};
     out.inParent = vec3{(sd.jx - pd.ox) * s.W, (sd.jy - pd.oy) * s.W,
@@ -471,8 +465,6 @@ BodyPoseTick body_parts_step(Registry& reg, const LevelStack& stack,
             tr.pos, gs, aps, pose);
         BodyParts& bp = reg.get_or_emplace<BodyParts>(e);
         const FormDef& def = form_def(form);
-        // МЕШ ЧАСТИ (И5б-2): модель силуэта, если вид тела называет силуэт
-        // ЭТОГО плана; иначе — примитив строки плана (вечный фолбэк S28.5).
         std::uint16_t silFirst = kMeshNone;
         const Appearance* ap = reg.try_get<const Appearance>(e);
         if (ap != nullptr && ap->silhouette < kSilhouetteCount &&

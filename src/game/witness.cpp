@@ -3,37 +3,27 @@
 #include <cmath>
 #include <cstdio>
 
-#include "core/tick.h"      // kSimHz — каданс выцветания репутации
+#include "core/tick.h"
 #include "core/wrap.h"
-#include "ecs/components.h" // Transform
-#include "game/combat.h"    // Dead, Corpse — мёртвые не свидетели
-#include "game/embody.h"    // NpcRef
-#include "game/noise.h"     // kNoiseRadiusCap — кап радиуса слуха свидетеля
-#include "world/los.h"      // sub_march — зрение свидетеля
+#include "ecs/components.h"
+#include "game/combat.h"
+#include "game/embody.h"
+#include "game/noise.h"
+#include "world/los.h"
 #include "world/types.h"
 #include "world/world.h"
 
 namespace giga::game {
 
-// Цена убийства ВЫВЕДЕНА из прежней константы всевидящего потребителя —
-// засвидетельствованное убийство гнёт матрицу ровно как раньше гнулось
-// любое; разошлись — значит, кто-то поменял одно и забыл второе.
 static_assert(kVerbRelDelta[kVerbKill] == kKillRelationDelta,
               "цена глагола «убить» (verbs.csv) обязана равняться прежней "
               "kKillRelationDelta — поведение матрицы сохранено по выводу");
 
-// Сентинел «объект не человек» живёт в шине числом ([deed.h]: шина не знает
-// макропоп) — его равенство «нет жертвы минус один» сторожится здесь, где пул
-// известен законно.
 static_assert(kDeedNotPerson == kInvalidNpc - 1u,
               "kDeedNotPerson обязан быть kInvalidNpc - 1 (deed.h)");
 
 namespace {
 
-// Выцветание репутации комнаты: раз в секунду rep -= rep >> 8 (минимум 1 к
-// нулю). Вывод: экспонента 255/256 в секунду = полураспад ~3 мин — место
-// помнит стычку дольше, чем длится бой, но не вечно; линейный хвост >>8
-// добивает остаток до нуля, а не зависает на ±255.
 constexpr int kRepDecayShift = 8;
 
 } // namespace
@@ -71,8 +61,6 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         // Деяние без цены — не деяние для этой системы (publish легален,
         // цена нулевая: новая цена = правка CSV, не правка здесь).
         if (kVerbRelDelta[verb] == 0 && kVerbRepDelta[verb] == 0) continue;
-        // Объект — не человек (моб): не дипломатия (S19), и летописи нечего
-        // подшивать о людях. Опыт за такое деяние считает свой читатель.
         if (ev.b == kDeedNotPerson) continue;
 
         int dx = 0, dy = 0, dz = 0;
@@ -81,9 +69,6 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
                            (static_cast<float>(dy) + 0.5f) * kCellSize,
                            (static_cast<float>(dz) + 0.5f) * kCellSize};
 
-        // Актор: только человек с записью двигает дипломатию (как в прежнем
-        // потребителе смертей — деяние монстра не дипломатия). Сентинел —
-        // entt::null (см. deed_publish), 0 — ЗАКОННЫЙ первый хэндл.
         const Entity actor = static_cast<Entity>(ev.a);
         if (actor == entt::null || !reg.valid(actor)) continue;
         if (!reg.all_of<NpcRef>(actor)) continue;
@@ -100,10 +85,6 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         const bool hasVictim = pool.valid(victim);
         const std::uint8_t rowV = hasVictim ? rel_row(pool, victim) : 0;
 
-        // УМЕСТНОСТЬ (S19.1.3): комната сама предлагает глагол — цена ноль
-        // целиком, тем же предложением, которым живёт выбор цели (S12.4).
-        // Индекс напрямую (RoomId = индекс+1): репутация пишется в НАШ
-        // список, const-ручка room_of тут была бы враньём.
         const RoomId rid = room_at(rooms, dx, dy, dz);
         const bool validRoom = (rid != kNoRoom && rid <= rooms.records.size());
         RoomRecord* rec = validRoom ? &rooms.records[rid - 1] : nullptr;
@@ -126,23 +107,11 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             const NpcId wid = view.get<const NpcRef>(w).id;
             if (!pool.valid(wid) || !pool.alive(wid)) continue;
 
-            // Исходо-эквивалентная отсечка ДО дистанции и луча (§66, дешёвая
-            // половина — sound-field.md инкремент C): строка матрицы решается
-            // ЛЮБЫМ воспринявшим её членом (все множители ниже построчные),
-            // поэтому когда строка уже отреагировала — или свидетель свой,
-            // чей вклад только anyWitness, — восприятие не добавит ничего,
-            // ЕСЛИ замеченность уже установлена. Без anyWitness резать нельзя:
-            // деяние при одних своих всё ещё ЗАМЕЧЕНО (репутация места).
             const std::uint8_t rowW = rel_row(pool, wid);
             if (anyWitness && (rowW == rowA || rowSeen[rowW])) continue;
 
             const float dist = std::sqrt(wrap_dist2(tr.pos, deedPos,
                                                     kWorldExtent));
-            // Слух — прямолинейная тороидальная дистанция с капом радиуса:
-            // ОДИН закон слышимости с журналом шумов (решение владельца
-            // 2026-09-06, вырез акустики — problems.md §65). Проверяется
-            // ПЕРВЫМ: услышанному деянию луч не нужен, а sub_march — вся цена
-            // этой системы (§66); исход тот же, восприятие = слух ИЛИ зрение.
             bool perceived = hearM > 0.0f &&
                              dist <= (hearM < kNoiseRadiusCap ? hearM
                                                               : kNoiseRadiusCap);
@@ -188,8 +157,6 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
 
         if (anyWitness) {
             ++out.witnessed;
-            // Репутация места — одна запись на комнату (S13.6), раз за
-            // деяние, только ЗАМЕЧЕННОЕ: незамеченное не имеет цены нигде.
             if (rec != nullptr) {
                 const int nr = rec->rep + kVerbRepDelta[verb];
                 rec->rep = static_cast<std::int16_t>(

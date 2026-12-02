@@ -11,27 +11,17 @@
 #include <string>
 #include <system_error>
 
-#include "render/material_table.h" // GENERATED: kMaterial + kMaterialMaps
+#include "render/material_table.h"
 #include "world/materials.h"
 
 namespace giga::gpu {
 
 namespace {
 
-// kMaterial (mean albedo per id) is GENERATED — render/material_table.h,
-// from data/materials.csv. Measured rows carry their provenance in
-// data/textures.csv; edit the CSV, never a literal here.
-
 #ifndef GIGA_TEXTURE_DIR
 #define GIGA_TEXTURE_DIR "data/textures"
 #endif
 
-// Multi-candidate: the env var wins, then CWD-relative walks up three levels.
-// This is the WINDOWS seam — MSVC's out-of-source build runs the binary from
-// build/Release/, and the ../ walk is what finds data/ there without every
-// developer exporting an env var first. On a CWD nobody predicted, the
-// compile-time default stands and load_material_textures() reports the miss
-// loudly instead of dying.
 static std::string resolve_texture_dir() {
     std::error_code ec;
     if (const char* env = std::getenv("GIGA_TEXTURE_DIR")) {
@@ -80,9 +70,6 @@ namespace {
 #define GIGA_TEXTURE_DIR "data/textures"
 #endif
 
-// The pack's shape; load_layer() rejects a file whose dimensions or level count
-// differ, naming it. Measured across all six committed files: 2048x2048,
-// levelCount 12, 4x4 blocks, 16 bytes/block.
 inline constexpr std::uint32_t kAlbedoDim = 2048;
 constexpr std::uint32_t mip_count(std::uint32_t dim) {
     std::uint32_t n = 1;
@@ -118,9 +105,6 @@ bool MaterialTextures::init(VulkanDevice& dev, VkDescriptorSetLayout lightGridSe
     return create_layout();
 }
 
-// Load the pack, and say out loud what happened either way. This function
-// CANNOT fail the pass: every failure leaves the procedural surface — the
-// renderer this project shipped for its whole life — and one loud line.
 void MaterialTextures::load_material_textures() {
     const std::string dirStr = resolve_texture_dir();
     const char* dir = dirStr.c_str();
@@ -242,9 +226,6 @@ void MaterialTextures::load_material_textures() {
                  static_cast<unsigned long long>(roughnessMask_));
 }
 
-// The shared layout the prop pass borrows: (set0 textures-or-dummy,
-// set1 light grid) + the 128-byte CubePush range — byte-identical to what the
-// mesher-era pipeline used, so prop pipelines keep working unchanged.
 bool MaterialTextures::create_layout() {
     VkPushConstantRange pcr{};
     pcr.stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
@@ -276,9 +257,6 @@ bool MaterialTextures::create_layout() {
         setLayouts[1] = lightGridSetLayout_;
         setCount = 2;
     }
-    // Set 2 — теневой сет вокселного зеркала ([ddalight.md]): giga_shadow в
-    // prop.frag маршует занятость мира. Пайплайн прохода мешей делит ЭТОТ
-    // layout, так что сет достаётся ему бесплатно.
     if (shadowSetLayout_ != VK_NULL_HANDLE) {
         setLayouts[2] = shadowSetLayout_;
         setCount = 3;

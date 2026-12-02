@@ -9,10 +9,6 @@ namespace giga {
 
 namespace {
 
-// --- 5x7 глифы -------------------------------------------------------------
-// Ровно те буквы, что нужны двум словам и титулу — это заставка, не шрифт.
-// Кириллица адресуется идентификатором, не кодировкой: раскладка слова —
-// список глифов, декодер UTF-8 не нужен.
 enum Glyph : std::uint8_t {
     gT, gE, gN, gV, gI, gK, gG, gA, gM, gS,
     gGe, gII, gHa, gEr, gU, gShcha, g2, gSpace,
@@ -45,7 +41,6 @@ constexpr Glyph kTenevik[] = {gT, gE, gN, gE, gV, gI, gK};
 constexpr Glyph kGames[] = {gG, gA, gM, gE, gS};
 constexpr Glyph kTitle[] = {gGe, gII, gGe, gA, gHa, gEr, gU, gShcha, gSpace, g2};
 
-// --- Константы рефа (shell.cpp), под теми же именами -----------------------
 constexpr float kStep = 1.0f / 60.0f;  // фиксированный шаг: лента индексируется им
 constexpr int kScatterSteps = 165;     // длина ленты разбегания
 constexpr int kSuper = 2;              // клеток на один пиксель шрифта 5x7
@@ -67,9 +62,6 @@ constexpr float kPushHeldGain = 2.1f;  // с зажатой ЛКМ давит с
 constexpr float kPunchRadius = 240.0f; // щелчок — «разбить», не «смести»
 constexpr float kPunchImpulse = 1900.0f;
 
-// Палитра студии, красная доминанта (решение владельца после плейтеста).
-// Цвет держит СЛОВО: верхнее/титул — красный, нижнее — оранжевый, дрейф —
-// глухой кирпичный. Зелёный фосфор остаётся интерфейсу ([imgui_layer.cpp]).
 constexpr ImU32 kColTop = IM_COL32(242, 70, 56, 255);     // красный
 constexpr ImU32 kColBottom = IM_COL32(242, 166, 89, 255); // оранжевый
 constexpr ImU32 kColDrift = IM_COL32(140, 62, 48, 255);   // кирпичный дрейф
@@ -115,9 +107,6 @@ void layout_word(const Glyph* word, int n, float cellPx, float originX,
 
 } // namespace
 
-// Коллизии клетка-об-клетку — только между физическими: едущая по ленте
-// телепортируется по кадрам, толкать её бессмысленно. Соседи — по равномерной
-// сетке (попарный перебор ~3.4k клеток стоил бы миллионы пар за шаг).
 static void collide(IntroFx& s, float w, float h) {
     std::size_t physical = 0;
     for (const IntroFx::Cell& c : s.cells) physical += c.freed ? 1u : 0u;
@@ -138,9 +127,6 @@ static void collide(IntroFx& s, float w, float h) {
     for (std::size_t i = 0; i < s.cells.size(); ++i) {
         const IntroFx::Cell& c = s.cells[i];
         if (!c.freed) continue;
-        // «Горячая» = летит заметно быстрее скорости собственной тяги домой.
-        // Две спокойно едущие домой клетки проходят друг сквозь друга —
-        // сталкивается только то, что реально летит (урок рефа).
         const float dx = c.hx - c.x, dy = c.hy - c.y;
         const float own =
             std::sqrt(dx * dx + dy * dy) * (kSpringK / kSpringDamp);
@@ -207,9 +193,6 @@ static void integrate(IntroFx& s, float w, float h, float dt, bool homing) {
         kFlySpeed * (1.0f + s.stubborn * 1.5f) / (1.0f + s.stubborn * 4.0f);
     const float damp = std::pow(kFriction, dt * 60.0f);
     for (IntroFx::Cell& c : s.cells) {
-        // Клетка НА ЛЕНТЕ физике не подчиняется: её положение диктует запись.
-        // Без этого тяга домой в паузе REWIND_LEAD наполовину собирала поле,
-        // а первый кадр отмотки скачком откатывал его (замер в рефе).
         if (homing && !c.freed) continue;
         if (homing) {
             const float dx = c.hx - c.x, dy = c.hy - c.y;
@@ -251,9 +234,6 @@ static void integrate(IntroFx& s, float w, float h, float dt, bool homing) {
     collide(s, w, h);
 }
 
-// Разбегание: случайное блуждание + слабый исход из центра. Каждый шаг пишется
-// в ленту — потом она отматывается. По вертикали трясём сильнее: надпись шире,
-// чем выше, иначе два слова так и лежат двумя цветными полосами.
 static void step_scatter(IntroFx& s, float w, float h) {
     const float cx = w * 0.5f, cy = h * 0.5f;
     for (IntroFx::Cell& c : s.cells) {
@@ -277,10 +257,6 @@ static void step_scatter(IntroFx& s, float w, float h) {
     ++s.tapeSteps;
 }
 
-// Строит слово, МГНОВЕННО прокручивает разбегание в ленту (165 шагов, доли
-// миллисекунды, ни одного кадра на экране) и ставит поле в последний кадр.
-// Игрок с первого мгновения видит хаос и может мешать сборке — сам разбег
-// ему смотреть незачем (урок рефа №2).
 void IntroFx::build_logo(float w, float h) {
     cells.clear();
     tape.clear();
@@ -378,11 +354,6 @@ void IntroFx::retarget_title(float w, float h) {
 
 bool IntroFx::step_draw(ImDrawList* dl, float w, float h, float dt) {
     if (!builtLogo) build_logo(w, h);
-    // Ресайз окна (фуллскрин): слоты разложены под старый центр — без
-    // пере-раскладки слово уезжает из центра (плейтест владельца). Титул
-    // перетаргетируется на лету (retarget_title идемпотентен: те же клетки,
-    // новые дома — красиво доезжают пружинами); сборка логотипа строится
-    // заново — её лента записана в старых координатах.
     if (lastW > 0.0f && (std::abs(w - lastW) > 0.5f ||
                          std::abs(h - lastH) > 0.5f)) {
         if (titleMode) retarget_title(w, h);
@@ -393,7 +364,6 @@ bool IntroFx::step_draw(ImDrawList* dl, float w, float h, float dt) {
     phaseTime += dt;
     drawPx += (targetPx - drawPx) * std::min(1.0f, dt * 4.0f);
 
-    // --- Курсор: ведение, толчок, щелчок-взрыв ------------------------------
     const ImGuiIO& io = ImGui::GetIO();
     const float mx = io.MousePos.x, my = io.MousePos.y;
     const bool mouseOn = mx > -500.0f && my > -500.0f;
@@ -437,7 +407,6 @@ bool IntroFx::step_draw(ImDrawList* dl, float w, float h, float dt) {
         }
     }
 
-    // --- Отмотка ленты (только фаза логотипа) -------------------------------
     bool onTape = false;
     if (!titleMode) {
         if (phaseTime <= kRewindLead) {
@@ -473,7 +442,6 @@ bool IntroFx::step_draw(ImDrawList* dl, float w, float h, float dt) {
 
     integrate(*this, w, h, dt, true);
 
-    // --- Отрисовка ----------------------------------------------------------
     const float size =
         std::max(2.0f, drawPx - (drawPx > 5.0f ? 1.0f : 0.0f));
     int settled = 0;

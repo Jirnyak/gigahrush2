@@ -78,8 +78,6 @@ SavedSig g_savedSigs[] = {
 };
 #endif
 
-// ---- Async-signal-safe formatting buffer (zero heap, zero stdio) ----------
-
 struct SafeBuf {
     char* data;
     std::size_t cap;

@@ -8,9 +8,9 @@
 #include <cstring>
 #include <vector>
 
-#include "core/jobs.h"       // parallel_for — скан излучателей это бейк-тайм
+#include "core/jobs.h"
 #include "world/macro_grid.h"
-#include "world/destruct.h"  // kSubMaterialName, kSubGridDim
+#include "world/destruct.h"
 #include "world/material_props.h"
 #include "world/subfield.h"
 #include "world/types.h"
@@ -40,11 +40,6 @@ inline std::uint32_t atom_index(int ax, int ay, int az) {
            (static_cast<std::uint32_t>(az) << 20);
 }
 
-// СВЕТЯЩИЙСЯ АТОМ = ПРИСУТСТВУЕТ ∧ МАТЕРИАЛ СВЕТИТ (закон двух масштабов,
-// CANON S2: локальный вопрос обязан спрашивать субвоксели). Карв чистит только
-// маску присутствия (remove_key), материал страницы живёт до опустения клетки —
-// бейк, спрашивавший одни материалы, считал выбитые атомы светящимися.
-// Однородная ячейка без страницы остаётся быстрым путём.
 struct SubLookup {
     const SubMask* masks;
     const CellType* types;
@@ -62,15 +57,6 @@ struct SubLookup {
         }
     }
 
-    // Светящиеся атомы ячейки: материал первого (0 — нет ни одного) и их
-    // маска в *out.
-    //
-    // ЗАСЛОНКА ФАЗЫ СНЯТА 2026-12-01 (владелец: «свечение материала уже есть —
-    // снимай заслонки»): светит АТОМ светящегося материала любой фазы. Бит
-    // маски — правда ТВЁРДОСТИ, не свечения: прежде он отсекал жидкость и газ
-    // (бит у них снят по построению), и пролитый светящийся материал в сетку
-    // света не попадал. Твёрдая однородная клетка светит своей маской, как
-    // светила; текучая — всеми атомами (маски у неё нет, атомы её — все).
     CellType emitting_scan(std::uint32_t idx, SubMask* out) const {
         const SubMask& occ = masks[idx];
         const std::uint32_t pg =
@@ -120,24 +106,8 @@ void rebuild_emitter_field(const World& world, EmitterField& f) {
     f.mat.assign(kMacroCells, 0);
     f.cells.clear();
     f.emitMask.clear();
-    // ДВЕ ФАЗЫ вместо одной (2026-09-23, §78): дорого здесь РАЗРЕШЕНИЕ
-    // СТРАНИЦЫ и цикл по 512 атомам — 324-491 мс на этаже, каждый вход, обеими
-    // ветками. Это чистая функция клетки, значит её можно считать на всех
-    // ядрах; ЛИСТ — нет, он обязан остаться отсортированным по индексу.
-    //
-    // Фаза 1 — параллельная, пишет только ci-индексированный f.mat: контракт
-    // тот же, что у [world/clearance.h] build — срез z это kMacroDim^2 клеток,
-    // записи дизъюнктны по ci, результат бит-идентичен расписанию потоков.
-    //
-    // Цена при этом остаётся КОНСТАНТОЙ и от содержимого не зависит (S16.8,
-    // фикс-цена кадра): этаж с неоном и без неона стоят одинаково — делать
-    // цену пропорциональной находке значило бы отдать fps во власть контента
-    // (вердикт владельца 2026-09-23).
     {
         CellType* mat = f.mat.data();
-        // Здесь слов нет вовсе — запись идёт по СВОЕМУ ci в отдельный элемент
-        // массива, поэтому дизъюнктность выполняется по построению и делить
-        // объём можно как угодно.
         constexpr int kSlice = kMacroDim * kMacroDim;
         parallel_for(kMacroDim, [&sub, mat](int z) {
             const std::size_t lo = static_cast<std::size_t>(z) * kSlice;
@@ -146,9 +116,6 @@ void rebuild_emitter_field(const World& world, EmitterField& f) {
                                            nullptr);
         });
     }
-    // Фаза 2 — СЕРИЙНАЯ и по возрастанию индекса, поэтому cells отсортирован
-    // по построению, как и был. Страницу трогает только у ИЗЛУЧАТЕЛЕЙ (их
-    // единицы против двух миллионов), значит второй разбор ничего не стоит.
     for (std::uint32_t idx = 0; idx < kMacroCells; ++idx) {
         if (f.mat[idx] == 0) continue;
         SubMask m;
@@ -207,9 +174,6 @@ bool patch_emitter_field(const World& world, EmitterField& f,
 std::vector<BakedLight> bake_material_lights(const World& world,
                                              const EmitterField& f,
                                              EmitterClusters& c) {
-    // Печатает собственную стоимость, как [rooms] в main.cpp: этот бейк
-    // перепекается на карве прямо в кадре — слепых мест у планировщика
-    // допекания быть не должно ([markoaudit/plans/async-rebake.md] §1 №4).
     const auto t0 = std::chrono::steady_clock::now();
     std::vector<BakedLight> out;
     if (f.cells.empty()) {
@@ -226,9 +190,6 @@ std::vector<BakedLight> bake_material_lights(const World& world,
         return it - f.cells.begin();
     };
 
-    // Связные 6-компоненты светящихся АТОМОВ; visited — маска на светоячейку.
-    // Координаты в обходе НЕврапнутые относительно затравки, чтобы центроид
-    // кластера на шве тора не разъехался на полмира.
     struct Comp {
         CellType t = 0;
         std::vector<std::uint32_t> atoms; // врапнутые atom_index
@@ -308,11 +269,6 @@ std::vector<BakedLight> bake_material_lights(const World& world,
             newAtoms.emplace_back(a, static_cast<std::uint32_t>(i));
     std::sort(newAtoms.begin(), newAtoms.end());
 
-    // Наследник прошлой компоненты — компонента её САМОГО МЛАДШЕГО выжившего
-    // атома (atomOwner отсортирован по атому: первый найденный и есть
-    // младший). Разделение: часть с младшим выжившим атомом наследует id,
-    // прочие получают новые. Слияние: компонента собирает несколько прошлых
-    // id и берёт младший, прочие умирают надгробиями в статик-таблице.
     std::vector<std::pair<std::uint32_t, std::uint32_t>> heirs; // прошлый id→комп
     for (const auto& [atom, oldId] : c.atomOwner) {
         bool seen = false;
@@ -366,19 +322,6 @@ std::vector<BakedLight> bake_material_lights(const World& world,
         l.radiusM = tableR + halfDiag;
         l.color =
             vec3{kMatAlbedoR[comp.t], kMatAlbedoG[comp.t], kMatAlbedoB[comp.t]};
-        // ЯРКОСТЬ — ИЗ МАТЕРИИ, ПИК — ИЗ ФОРМЫ СПАДА (решение владельца
-        // 2026-08-24: «от материи, но не линейно»). Каждый атом излучает
-        // одинаково, эмиттер прозрачен своему свету (004b013a — оптически
-        // тонкий) ⇒ СУММАРНАЯ мощность кластера линейна от числа атомов. Но
-        // intensity в шейдере — ПИК спада (1−d/R)², а не мощность; мощность
-        // такой лампы ∝ пик·R³. Отсюда пик ВЫВОДИТСЯ:
-        //     I = I_табл · (атомы / kSubVoxels) · (R₁/R)³,
-        // где R₁ — радиус лампы из ОДНОЙ полной ячейки (якорь табличного
-        // значения: полный куб материала светит ровно I_табл). Пределы по
-        // построению: воксель-свечка в сотни раз тусклее вывески; гигантский
-        // билборд НЕ выжигает окрестности — его пик размазан по R³ и даже
-        // падает, зато достаёт дальше (R растёт) и суммарно светит линейно
-        // больше; выбили половину атомов при том же охвате — ровно вполсилы.
         const float r1 = tableR + std::sqrt(3.0f) * (kCellSize * 0.5f);
         const float rr = r1 / l.radiusM;
         l.intensity = static_cast<float>(kMatLightIntensityE3[comp.t]) *

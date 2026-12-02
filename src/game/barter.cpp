@@ -1,6 +1,6 @@
 #include "game/barter.h"
 
-#include "game/vendor.h"   // VendorKind, kBuyMult, kSellMult, vendor_kind_for
+#include "game/vendor.h"
 
 namespace giga::game {
 
@@ -46,9 +46,6 @@ bool any_marked_equipped(const Equipped* eq, std::uint64_t marks) {
     return false;
 }
 
-// Vacate every marked slot from `from` into a local staging list BEFORE any
-// `inventory_give`, so symmetric 1-for-1 / N-for-N swaps succeed even when both
-// bags are 64/64 full before the deal closes.
 int take_marked(Inventory& from, std::uint64_t marks,
                 ItemSlot (&out)[kInvSlots]) {
     int n = 0;
@@ -71,9 +68,6 @@ bool place_taken(Inventory& to, const ItemSlot* items, int n) {
     return true;
 }
 
-// Drain `amount` rubles out of `from`'s UNMARKED slots into `to`. The marked
-// ruble stacks are already part of the goods move, so the change must come
-// from what was not offered. True only if the full amount both left and landed.
 bool move_cash(Inventory& from, Inventory& to, std::uint64_t fromMarks,
                std::int64_t amount) {
     if (amount <= 0) return true;
@@ -158,10 +152,6 @@ BarterPreview barter_commit(Inventory& own, const Equipped* ownEq,
     const int nTheir = take_marked(theirStage, theirMarks, theirOffer);
     bool good = place_taken(theirStage, ownOffer, nOwn) &&
                 place_taken(ownStage, theirOffer, nTheir);
-    // Then the change, from the debtor's unmarked rubles. After the goods
-    // moves the marks no longer describe live slots on the stage, but the
-    // ruble stacks they shielded are exactly the ones that LEFT if marked —
-    // so the original masks still name the right protection set.
     if (good) {
         good = p.cash > 0 ? move_cash(ownStage, theirStage, ownMarks, p.cash)
                           : move_cash(theirStage, ownStage, theirMarks, -p.cash);

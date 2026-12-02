@@ -12,27 +12,12 @@ namespace giga::gpu {
 
 namespace {
 
-// Таблица учёта. 64 записи с запасом: сегодня аллокаций около двух десятков,
-// и переполнение не теряет байты — сумма считается отдельно от списка, так
-// что при переполнении врёт только «крупнейшие», а итог остаётся верным.
-// Мьютекс не из осторожности вообще, а потому что текстуры грузятся не
-// обязательно на главном потоке, и порванная запись в отчёте о памяти — это
-// прибор, который врёт, то есть худший вид отсутствия прибора.
 constexpr std::size_t kMemTallyCap = 64;
 std::mutex g_memTallyMx;
 MemTallyEntry g_memTally[kMemTallyCap];
 std::size_t g_memTallyN = 0;
 VkDeviceSize g_memTallyTotal = 0;
 
-// UINT32_MAX on failure, NOT 0.
-//
-// It used to return 0, which is indistinguishable from "found, and it is type 0" —
-// so a device with no matching memory type got type 0 bound to it,
-// vkAllocateMemory and vkBindBufferMemory both succeeded, and
-// create_device_local() returned **true** having bound memory with the wrong
-// properties. create_host_visible() then failed one line later at vkMapMemory with
-// no explanation. find_memory() in screenshot.cpp already gets this right; the two
-// now agree. This is a correctness fix, not a performance one.
 std::uint32_t find_mem(const VkPhysicalDeviceMemoryProperties& mp,
                        std::uint32_t typeBits, VkMemoryPropertyFlags props) {
     for (std::uint32_t i = 0; i < mp.memoryTypeCount; ++i)
@@ -42,23 +27,6 @@ std::uint32_t find_mem(const VkPhysicalDeviceMemoryProperties& mp,
     return UINT32_MAX;
 }
 
-// Which heap a buffer actually landed in, and how big that heap is.
-//
-// WHY THIS IS LOGGED. The two instance buffers of the cube pass are 64 MiB each
-// (kMacroCells * sizeof(CubeInstance) = 2,097,152 * 32) and the body pass adds
-// 2.25 MiB each, so the render layer pins ~132.5 MiB of HOST_VISIBLE memory for
-// the life of the process — written by the CPU every rebuild and read by the GPU
-// every frame. find_mem takes the FIRST type matching HOST_VISIBLE|HOST_COHERENT,
-// and on a resizable-BAR system that can be a DEVICE_LOCAL|HOST_VISIBLE type: then
-// those 132.5 MiB come out of the VRAM budget and CPU writes cross PCIe. It can
-// equally be plain system memory, and then the GPU reads cross PCIe instead. Which
-// one happens was not discoverable anywhere in the logs, so nobody could reason
-// about it, let alone measure it. Four lines at boot, nothing per frame.
-//
-// The selection heuristic is deliberately NOT changed. Which placement is faster
-// depends on the CPU-write to GPU-read ratio of this exact access pattern; that is
-// a measurement, and silently moving 132 MiB between heaps on the strength of a
-// guess is how a change regresses on hardware the author does not own.
 void log_placement(const VkPhysicalDeviceMemoryProperties& mp, std::uint32_t type,
                    VkDeviceSize bytes, const char* what) {
     const VkMemoryPropertyFlags f = mp.memoryTypes[type].propertyFlags;
@@ -88,10 +56,6 @@ bool make_buffer(const VulkanDevice& dev, VkDeviceSize size,
     VkMemoryRequirements req{};
     vkGetBufferMemoryRequirements(dev.device, *buf, &req);
 
-    // Queried once per buffer creation, which happens 8 times in the whole
-    // process (two meshes x a staging pair, plus four instance buffers). Caching
-    // it across calls would be optimising nothing measurable; noted so the next
-    // reader does not have to work that out again.
     VkPhysicalDeviceMemoryProperties mp{};
     vkGetPhysicalDeviceMemoryProperties(dev.physical, &mp);
     const std::uint32_t type = find_mem(mp, req.memoryTypeBits, props);
@@ -101,11 +65,6 @@ bool make_buffer(const VulkanDevice& dev, VkDeviceSize size,
                      what ? what : "buffer",
                      static_cast<unsigned>(req.memoryTypeBits),
                      static_cast<unsigned>(props));
-        // The VkBuffer above is already live, and this is the one failure path
-        // that returns without the caller ever seeing the handle: the staging
-        // pair in create_device_local passes a LOCAL VkBuffer, so nothing would
-        // ever destroy it. Hand back VK_NULL_HANDLE so every caller's
-        // VulkanBuffer::destroy() stays correct whichever way it failed.
         vkDestroyBuffer(dev.device, *buf, nullptr);
         *buf = VK_NULL_HANDLE;
         return false;
@@ -118,11 +77,6 @@ bool make_buffer(const VulkanDevice& dev, VkDeviceSize size,
     VK_TRY(vkAllocateMemory(dev.device, &ai, nullptr, mem));
     VK_TRY(vkBindBufferMemory(dev.device, *buf, *mem, 0));
     if (what) log_placement(mp, type, req.size, what);
-    // what == nullptr — это ВРЕМЕННЫЙ staging, созданный и уничтоженный внутри
-    // одного вызова (см. create_device_local ниже). В первом прогоне отчёта он
-    // дал строку «безымянный буфер» на 951 МиБ и завысил резидентную сумму на
-    // гигабайт — то есть прибор врал В ТУ ЖЕ СТОРОНУ, куда шло подозрение
-    // («не влезаем в VRAM»). Такое врут только один раз.
     mem_tally(what, req.size);
     return true;
 }
@@ -134,9 +88,6 @@ void mem_tally(const char* label, VkDeviceSize bytes) {
     std::lock_guard<std::mutex> lk(g_memTallyMx);
     g_memTallyTotal += bytes;
     for (std::size_t i = 0; i < g_memTallyN; ++i) {
-        // Слияние по имени, а не отдельная строка на каждый экземпляр: слоты
-        // кадра выделяют одно и то же по два-три раза, и отчёт из двадцати
-        // одинаковых строк читается хуже, чем одна с суммой.
         if (std::strcmp(g_memTally[i].label, label) == 0) {
             g_memTally[i].bytes += bytes;
             return;
@@ -165,9 +116,6 @@ std::size_t mem_tally_snapshot(MemTallyEntry* out, std::size_t cap,
                                VkDeviceSize* totalOut) {
     std::lock_guard<std::mutex> lk(g_memTallyMx);
     if (totalOut) *totalOut = g_memTallyTotal;
-    // Сортируется ПОЛНАЯ таблица, и только потом отрезаются первые cap:
-    // отсортировать усечённую голову значило бы выдать за «крупнейшие» те,
-    // что просто зарегистрировались раньше.
     MemTallyEntry tmp[kMemTallyCap];
     for (std::size_t i = 0; i < g_memTallyN; ++i) tmp[i] = g_memTally[i];
     std::sort(tmp, tmp + g_memTallyN,
@@ -289,9 +237,6 @@ bool VulkanBuffer::create_host_readback(const VulkanDevice& dev,
                                         VkBufferUsageFlags usage,
                                         const char* label) {
     size = bytes;
-    // Наличие пары проверяется ЗАРАНЕЕ, а не попыткой создать буфер: make_buffer
-    // на неудачном подборе типа печатает громкую строку об ошибке, и на карте
-    // без HOST_CACHED штатный откат выглядел бы в логе как поломка.
     VkPhysicalDeviceMemoryProperties mp{};
     vkGetPhysicalDeviceMemoryProperties(dev.physical, &mp);
     constexpr VkMemoryPropertyFlags kCached =

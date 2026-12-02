@@ -1,18 +1,18 @@
 #include "render/raymarch_pass.h"
 
-#include "render/vk_buffer.h"  // mem_tally — учёт видеопамяти образов
+#include "render/vk_buffer.h"
 
 #include <cstdlib>
 #include <cstring>
 
-#include "world/materials.h" // kMatNames — дебаг-подсветка рубла
+#include "world/materials.h"
 
 #include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
 
-#include "render/material_textures.h" // CubePush, material_albedo_table, texture getters
+#include "render/material_textures.h"
 #include "render/render_io.h"
 #include "render/vk_common.h"
 #include "render/vk_device.h"
@@ -27,10 +27,6 @@ struct MarchUbo {
     mat4 invViewProj;
     vec4 albedo[64]; // 38 материалов с рыхлыми двойниками; 32 обрезало их цвет
     vec4 timeParams; // x = timeSec, y = samosborPulse
-    // Маски карт материалов ПАРАМИ u32 (lo,hi) = честные 64 бита (К1-2,
-    // аудит 2026-08-25): прежний путь «float(torus.z)» с id двойников за
-    // 24 бита мантиссы корёжил округлением ВСЮ маску альбедо, а упаковка
-    // 16+16 в torus.w молча отрезала карты материалов с id >= 16.
     std::uint32_t texMaskAN[4]; // albedo lo,hi; normal lo,hi
     std::uint32_t texMaskR[4];  // roughness lo,hi; z,w резерв
 };
@@ -52,9 +48,6 @@ void write_tex_masks(MarchUbo* u, std::uint64_t a, std::uint64_t n,
 }
 } // namespace
 
-// General 4x4 inverse (cofactor expansion). Runs once per frame on the CPU so
-// ray generation matches the raster projection bit-for-bit; render-local, so
-// core/math.h stays minimal.
 mat4 mat4_inverse(const mat4& m) {
     const float* a = m.m;
     float inv[16];
@@ -177,7 +170,6 @@ bool RaymarchPass::init(VulkanDevice& dev, VkRenderPass renderPass,
 }
 
 bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
-    // Биндинг 6: 256 KiB брик-биты занятости + 512 Б summary (ход D, matwej.md §9.4).
     constexpr std::uint32_t kBindIds[9] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
     VkDescriptorSetLayoutBinding b[9]{};
     for (std::uint32_t i = 0; i < 9; ++i) {
@@ -221,8 +213,6 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
                                            &halfSetLayout_));
     }
 
-    // Мировых сетов теперь по одному НА ГЛАЗ (kStereoEyes), полурезный сет —
-    // по-прежнему один на кадр: цель у глаз общая, делится прямоугольниками.
     VkDescriptorPoolSize sizes[3]{};
     sizes[0].type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     sizes[0].descriptorCount = 8 * kMaxFramesInFlight * kStereoEyes;
@@ -260,12 +250,6 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
         u->invViewProj = mat4_identity();
         // Маски карт статичны после загрузки — пишутся один раз здесь.
         write_tex_masks(u, texMask_, normalMask_, roughnessMask_);
-        // GIGA_RUBBLE_DBG=1: рыхлые двойники — МАЛИНОВЫМ. Диагностика
-        // «перестройки» разрушений (репорт владельца 2026-08-26): двойник
-        // выглядит почти как исходник (0.85 яркости), и честная конверсия+
-        // осадка отвязанного читалась как «стена сдвинулась». С подсветкой
-        // видно: малиновое = отвязанный компонент (замысел), НЕ-малиновая
-        // телепортация твёрдого = баг.
         static const bool rubbleDbg =
             std::getenv("GIGA_RUBBLE_DBG") != nullptr;
         for (std::uint32_t i = 0; i < 64; ++i) {
@@ -357,9 +341,6 @@ bool RaymarchPass::create_pipeline(VkRenderPass renderPass,
                                    const char* shaderDir) {
     std::vector<char> vsrc, fsrc;
     if (!read_spv(join(shaderDir, "raymarch.vert.spv"), vsrc)) return false;
-    // Same two-modules-from-one-source scheme as cube.frag: the textured module
-    // statically uses set 2's samplers, so the procedural fallback needs a
-    // module that never declares them.
     const char* fragSpv = textured_ ? "raymarch_tex.frag.spv" : "raymarch.frag.spv";
     if (!read_spv(join(shaderDir, fragSpv), fsrc)) return false;
 
@@ -430,9 +411,6 @@ bool RaymarchPass::create_pipeline(VkRenderPass renderPass,
     pcr.offset = 0;
     pcr.size = sizeof(CubePush);
 
-    // Сет полурезного света — ПОСЛЕДНИЙ (шейдер: set 3 у текстурного, set 2
-    // у процедурного). Полупасс-пайплайн делит этот же лейаут: лишние сеты
-    // его шейдер просто не объявляет — это легально.
     VkDescriptorSetLayout setLayouts[4] = {setLayout_, lightGridSetLayout_,
                                            textured_ ? texSetLayout_
                                                      : halfSetLayout_,
@@ -523,9 +501,6 @@ bool RaymarchPass::create_pipeline(VkRenderPass renderPass,
     return ok;
 }
 
-// Оффскрин-рендерпасс полурезного света: 2×RGBA16F, из UNDEFINED в
-// SHADER_READ_ONLY; зависимость 0→EXTERNAL отдаёт запись фрагментному чтению
-// главного пасса, EXTERNAL→0 ждёт чтение прошлого кадра этих целей.
 bool RaymarchPass::create_half_pass() {
     VkAttachmentDescription at[2]{};
     for (int i = 0; i < 2; ++i) {
@@ -761,9 +736,6 @@ void RaymarchPass::record(VkCommandBuffer cmd, std::uint32_t frameIndex,
                             &halfSets_[frameIndex % kMaxFramesInFlight], 0,
                             nullptr);
 
-    // Маски карт едут в MarchUbo (64 бита честно, К1-2) — torus.z/w
-    // остаются тем, чем их положил кадр (samosborPulse/время): двойное
-    // назначение лейны и float-округление маски умерли.
     vkCmdPushConstants(cmd, layout_, VK_SHADER_STAGE_FRAGMENT_BIT, 0,
                        sizeof(CubePush), &push);
     vkCmdDraw(cmd, 3, 1, 0, 0);

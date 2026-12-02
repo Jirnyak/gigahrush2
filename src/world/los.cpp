@@ -10,9 +10,6 @@ namespace giga {
 
 namespace {
 
-// Component `a` of a vec3 by index. The whole traversal below is written over this
-// accessor and a 3-iteration loop, so no axis can acquire a special case — the same
-// discipline `grenade_advance` follows for the same reason ([problems.md] §34).
 inline float& axis(vec3& v, int a) { return a == 0 ? v.x : (a == 1 ? v.y : v.z); }
 inline float axis(const vec3& v, int a) { return a == 0 ? v.x : (a == 1 ? v.y : v.z); }
 inline int& axis(ivec3& v, int a) { return a == 0 ? v.x : (a == 1 ? v.y : v.z); }
@@ -23,9 +20,6 @@ inline int& axis(ivec3& v, int a) { return a == 0 ? v.x : (a == 1 ? v.y : v.z); 
 
 namespace {
 
-// Мировой субвоксельный индекс → (клетка, субвоксель). Честное деление с полом,
-// без битовых допущений о kSubDim ([world/types.h]: переключение на 16 обязано
-// остаться однострочником) и без UB на отрицательных.
 inline void split_sub(int v, int& c, int& s) {
     c = v >= 0 ? v / kSubDim : (v - (kSubDim - 1)) / kSubDim;
     s = v - c * kSubDim;
@@ -122,13 +116,6 @@ bool sub_march(const MacroGrid& grid, const vec3& a, const vec3& b,
     return false;
 }
 
-// Толщина материи вдоль отрезка В КЛЕТКАХ-ЭКВИВАЛЕНТАХ: счёт СОЛИДНЫХ
-// субвокселей на DDA-пути / kSubDim, с потолком вверх (тонкая лепленая
-// стена в 2 атома обязана дать 1, не 0). Заменяет клеточный los_blockers
-// у звука (аудит 2026-08-25, К1-9): клеточный предикат на лепленом этаже
-// (полных клеток 0.4%) почти никогда не видел заслона — окклюзия звука
-// была no-op. Та же DDA-шагалка, что sub_march — второго марша нет (S11),
-// отличие только в вопросе («сколько материи» против «первый контакт»).
 int sub_thickness_cells(const MacroGrid& grid, const vec3& a, const vec3& b) {
     const vec3 d{b.x - a.x, b.y - a.y, b.z - a.z};
     ivec3 sv{static_cast<int>(std::floor(a.x / kVoxelSize)),

@@ -1,6 +1,3 @@
-// Samosbor C-40 civil defense siren procedural DSP generator.
-// Dual-tone motor glide (220 -> 440 Hz + 1.503x fifth), asymmetric tanh overdrive, SVF throat resonance,
-// and shaft / corridor acoustic reverberation feedback network.
 #pragma once
 
 #include "audio/audio_types.h"

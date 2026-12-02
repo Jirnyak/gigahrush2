@@ -1,5 +1,3 @@
-// Выбор места и ход к нему. Законы и выводы — в place.h.
-
 #include "game/place.h"
 
 #include <algorithm>
@@ -10,25 +8,25 @@
 #include <span>
 #include <vector>
 
-#include "core/math.h"        // vec3
-#include "core/rng.h"         // rand01 — стаггер пере-выбора
-#include "core/wrap.h"        // wrap_delta / wrap_macro — тор по всем трём осям
-#include "ecs/components.h"   // Transform, Velocity
-#include "game/combat.h"      // Dead, Corpse — труп не занимает вместимость комнаты
-#include "game/embody.h"      // NpcRef
-#include "game/action_table.h" // kVerbAction — в сумму сумки идут глаголы деяния
-#include "game/guide.h"       // ВЕДЕНИЕ ОДНОЙ ДВЕРЬЮ: фрейм, шаг к зоне, запись, стоп
-#include "game/item_table.h"  // kItemVerbs — что предмет утоляет
-#include "game/loot.h"        // Pickup — лежащие на полу пикапы не утоляются serve
-#include "game/needs.h"       // needs_row_for — ОДНА строка нужд на всех решателей
-#include "game/prop_system.h" // anchor_from_surface — якорь от SurfaceFace
-#include "game/room_supply.h" // room_at_pos — клетка пикапа для согласования с serve
-#include "game/serve.h"       // деяние нужды на месте (S24) — политика там
-#include "game/settle.h"      // cell_standable_on_grid, RoomTargetAnchor
-#include "world/gravity.h"    // GravityFrame / steer_frame_of — плоскость ходьбы
-#include "world/macro_grid.h" // MacroGrid — проверка твёрдой плиты при выборе цели
-#include "world/surface.h"    // surface_face_at — обновление якоря после карва
-#include "world/types.h"      // kCellSize, kMacroDim, wrap_macro
+#include "core/math.h"
+#include "core/rng.h"
+#include "core/wrap.h"
+#include "ecs/components.h"
+#include "game/combat.h"
+#include "game/embody.h"
+#include "game/action_table.h"
+#include "game/guide.h"
+#include "game/item_table.h"
+#include "game/loot.h"
+#include "game/needs.h"
+#include "game/prop_system.h"
+#include "game/room_supply.h"
+#include "game/serve.h"
+#include "game/settle.h"
+#include "world/gravity.h"
+#include "world/macro_grid.h"
+#include "world/surface.h"
+#include "world/types.h"
 
 namespace giga::game {
 
@@ -42,9 +40,6 @@ static_assert(kRoomBodiesPerCell ==
 
 namespace {
 
-// Σ спрос·вектор, делённая на тысячу ОДИН раз — на сумме. i64 в накопителе:
-// `supply` у богатой комнаты — рубли (i32), и тысяча таких слагаемых i32
-// переполнила бы i32, а i64 не переполнит (1000 · 2^31 ≈ 2.1·10^12).
 std::int32_t dot_e3(const DemandE3 demand[kVerbCount], const std::int32_t* v) {
     std::int64_t acc = 0;
     for (std::size_t i = 0; i < kVerbCount; ++i)
@@ -52,9 +47,6 @@ std::int32_t dot_e3(const DemandE3 demand[kVerbCount], const std::int32_t* v) {
     return static_cast<std::int32_t>(acc / kDemandFull);
 }
 
-// Тороидальная манхэттенская дистанция в клетках. ТРИ оси через `wrap_delta` —
-// неполную тройку (две через заворот, третью голым вычитанием) ловит Rule 8
-// прибора `check_source_rules`, и ловит по делу.
 int cell_dist_l1(int ax, int ay, int az, int bx, int by, int bz) {
     return std::abs(wrap_delta(ax, bx, kMacroDim)) +
            std::abs(wrap_delta(ay, by, kMacroDim)) +
@@ -69,10 +61,6 @@ std::int32_t place_interest_adj(std::span<const std::int16_t, kVerbCount> decl,
     std::int64_t top = 0;
     VerbId topV = static_cast<VerbId>(kVerbCount);
     for (std::size_t v = 0; v < kVerbCount; ++v) {
-        // ПРЕДЛОЖЕНИЕ = объявлено + оснащение/запас, одним вектором (S12.4:
-        // «K чисел на комнату — всё предложение целиком»). Пикапы на полу в нём
-        // остаются: решение жителя стоит на `place_offer` с ними, и «разойтись с
-        // place_interest ему нельзя» (serve.cpp, закон 2026-11-14).
         const std::int64_t offer =
             static_cast<std::int64_t>(decl[v]) + static_cast<std::int64_t>(sup[v]);
         const std::int64_t term = static_cast<std::int64_t>(demand[v]) * offer;
@@ -86,10 +74,6 @@ std::int32_t place_interest_adj(std::span<const std::int16_t, kVerbCount> decl,
     return static_cast<std::int32_t>(acc / kDemandFull);
 }
 
-// Целевая клетка внутри комнаты для наводки и прибытия place_errand_step:
-// избегает точек внутри сплошной твёрдой плиты (grid->mask.full()) или в
-// несвязанной высоте бокса, предпочитая ближайшую клетку, принадлежащую
-// roomId и входящую в её ZonePartition.
 int errand_target_cell(FloorRooms& fr, RoomId roomId,
                        const ZoneNav* zones, const MacroGrid* grid,
                        const GravityField* gravity,
@@ -179,20 +163,12 @@ int errand_target_cell(FloorRooms& fr, RoomId roomId,
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// СПРОС
-// ---------------------------------------------------------------------------
-
 void demand_from_needs_table(const Needs& n, std::size_t verbCount,
                              const std::uint8_t* needMask,
                              const std::uint16_t* weightE3,
                              const std::int16_t* floorE3,
                              const VerbId* patienceSource, DemandE3* out) {
     if (out == nullptr || verbCount == 0) return;
-    // Кривые — `needs_low_pressure`/`needs_high_pressure` из [game/needs.h], то
-    // есть РОВНО те, которыми интент-арбитр судит те же самые бары. Одна
-    // величина — одна кривая (см. довод о §64 в шапке needs.h), и КОЛЕНО у
-    // каждой приходит из терпения СВОЕЙ строки (S13.5).
     for (std::size_t v = 0; v < verbCount; ++v) {
         const std::uint8_t mask = needMask != nullptr ? needMask[v] : 0u;
         float p = 0.0f;
@@ -245,10 +221,6 @@ void demand_add_health(float hp, float maxHp, DemandE3 out[kVerbCount]) {
     const std::int32_t sum = static_cast<std::int32_t>(out[kVerbHeal]) + add;
     out[kVerbHeal] = static_cast<DemandE3>(sum > kDemandFull ? kDemandFull : sum);
 }
-
-// ---------------------------------------------------------------------------
-// ОДНА СУММА
-// ---------------------------------------------------------------------------
 
 std::int32_t place_interest(const FloorRooms& fr, RoomId id,
                             const DemandE3 demand[kVerbCount],
@@ -387,9 +359,6 @@ std::int32_t place_cost(const FloorRooms& fr, const Room& r, int cx, int cy, int
     int tx = 0, ty = 0, tz = 0;
     const int cells = place_target_cell(fr, r, cx, cy, cz, tx, ty, tz);
     if (cells < 0) return 0;
-    // ЕДИНСТВЕННОЕ МЕСТО, КУДА ПРИХОДЯТ БУДУЩИЕ ИЗДЕРЖКИ (решение владельца
-    // 2026-10-01): путь, толпа при переполнении (У1.7), в будущем территория
-    // и опасность. Скорер не трогается.
     return cells * kPlacePathCostPerCell + place_crowd_cost(fr, r, cx, cy, cz);
 }
 
@@ -414,10 +383,6 @@ PlacePick place_pick_impl(const FloorRooms& fr, const DemandE3 demand[kVerbCount
     PlacePick out;
     if (fr.empty() || fr.bins.empty() || fr.binCeil.empty()) return out;
 
-    // ТОЧКА ПОД НОГАМИ — КАНДИДАТ ВСЕГДА, и её путь нулевой. Коридор даёт ноль:
-    // то, через что идут, не предлагает ничего (S12.1) — кроме того, что тело
-    // несёт с собой: своя сумка едет с телом и прибавляется к месту под ногами
-    // (2026-11-14), а не к далёким комнатам.
     std::int32_t best = carried != nullptr ? dot_e3(demand, carried) : 0;
     std::int32_t bestCost = 0;
     VerbId bestVerb = static_cast<VerbId>(kVerbCount);
@@ -434,9 +399,6 @@ PlacePick place_pick_impl(const FloorRooms& fr, const DemandE3 demand[kVerbCount
         }
     }
 
-    // РАДИУС ВЫВОДИТСЯ: глобальная верхняя грань интереса — храповик `maxOffer`
-    // (max по комнатам, только растёт), значит ни одна комната тора не даст
-    // больше. Не обгоняет место под ногами — искать нечего вовсе.
     const std::int32_t top = dot_e3(demand, fr.maxOffer);
     if (top <= best) return out;
 
@@ -503,10 +465,6 @@ PlacePick place_pick(const FloorRooms& fr, const DemandE3 demand[kVerbCount],
     return place_pick_impl(fr, demand, cx, cy, cz, carried);
 }
 
-// ---------------------------------------------------------------------------
-// ХОД К ВЫБРАННОМУ МЕСТУ
-// ---------------------------------------------------------------------------
-
 PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
                             LayerId layer, double now, std::uint64_t tick,
                             const GravityField* gravity, const ZoneNav* zones,
@@ -517,26 +475,9 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
     // счётчик дали» размножили бы условия по всему проходу.
     ServeTick serveSink;
     ServeTick& srv = serve != nullptr ? *serve : serveSink;
-    // Непостроенный нав — no-op, не UB: тот же контракт, которым живут
-    // `wander_step` и `ai_patrol_step`. Пока бейк в полёте тела ходят вандером,
-    // как всегда. До 2026-10-12 этой проверкой был `fine.flow.empty()` —
-    // решётка; теперь единственный нав ходьбы это зоны, и ветки «без зон»
-    // больше нет (§88/F.2 шаг 3).
     if (zones == nullptr || !zones->built()) return out;
     if (fr.roomAt.empty() || fr.empty()) return out;
 
-    // ПУЛЫ ПРОГРЕТЫ ДО ОТКРЫТИЯ ВИДА, и это не оптимизация, а снятие класса
-    // UB. Внутри обхода проход СОЗДАЁТ компоненты (`ErrandPlan` лениво,
-    // `Acting` — деяние) и может позвать `apply_damage` (цена сомнительной
-    // еды), а тот крепит `Dead`. РОЖДЕНИЕ НОВОГО ПУЛА растит контейнер пулов
-    // реестра и дангл'ит указатели, которые держит ЖИВОЙ вид, — дословно тот
-    // дефект, ради которого `mob_attack_step` разрезан на две фазы
-    // ([game/combat.cpp]). Существующий пул от вставки элемента не переезжает,
-    // поэтому достаточно, чтобы к моменту открытия вида все три пула уже БЫЛИ.
-    //
-    // Шапка ниже утверждала обратное («эмплейс компоненты, которой вид не
-    // обходит, итерацию не ломает») — утверждение верно для ЭЛЕМЕНТА и неверно
-    // для ПЕРВОГО элемента нового рода; аудит это и нашёл.
     (void)reg.storage<ErrandPlan>();
     (void)reg.storage<Acting>();
     (void)reg.storage<Dead>();
@@ -545,24 +486,9 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
     // комнатах и уже направленных к ним тел, а по ходу цикла добираем бронь.
     rooms_occupants_rebuild(fr, reg, layer);
 
-    // Фрейм гравитации — свойство мира, не тела, и спрашивается ОДНОЙ ДВЕРЬЮ
-    // ([world/gravity.h] `steer_frame_of`): здесь стояла дословная копия того
-    // же разрешения режима и та же лямбда `tangent`, что в трёх других
-    // проходах ведения. null держит NegZ побитово (тесты), Custom разрешается
-    // вектором.
     const GravityFrame gf = steer_frame_of(gravity);
     // Земля под сторожа края — та же, что возьмёт писатель ([game/guide.h]).
     const SteerGround ground = steer_ground_of(grid, gravity);
-    // ДЕРЖАТЬ НА МЕСТЕ (S24): забрать токен и обнулить скорость В ПЛОСКОСТИ
-    // ХОДЬБЫ — ось гравитации не трогаем, её владелец физика. Владеемый ноль
-    // здесь законен и необходим: «замирающий NPC есть дефект» (S13.2) сказано
-    // про тело БЕЗ решения, а это тело решение как раз ИСПОЛНЯЕТ. Не обнулить
-    // — и `wander_step`, пропустив тело по токену, оставит ему прежнюю
-    // скорость, то есть деяние свершится на ходу.
-    // ДЕРЖАТЬ НА МЕСТЕ — ЭТО ЦЕЛЬ `Hold`, а не отсутствие цели. Прежде это
-    // был забор СВОЕГО токена плюс обнуление скорости своей рукой; довод
-    // остался тот же (S13.2 «замирающий NPC есть дефект» сказано про тело БЕЗ
-    // решения, а это тело решение ИСПОЛНЯЕТ), а второго писателя больше нет.
     const auto hold_still = [&reg, tick](Entity e) {
         steer_claim(reg, e, tick, SteerRank::Errand, target_hold());
     };
@@ -571,25 +497,7 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
     for (auto e : view) {
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
-        // РАЗВИЛКА МОЗГОВ (S13.7a): проход обслуживает ЖИТЕЛЕЙ. Формулировка
-        // положительная, а не «это не игрок и не моб» — отрицательная
-        // рассыпается при добавлении прохода, и однажды рассыпалась
-        // (`ai_equip_step` снимал фонарь из руки игрока, bugs.md Б1).
         if (decider_of(reg, e) != Decider::Resident) continue;
-        // ТЕЛО ЗАЯВЛЕНО КЕМ-ТО СИЛЬНЕЕ — это бегство (`Flee`) или наряд
-        // (`Patrol`), ровно те двое, что были токеном `Ai`. Угроза и наряд
-        // старше дела; не вмешиваемся.
-        //
-        // ВОПРОС ЗАДАЁТСЯ ДО ВСЕЙ РАБОТЫ, а не перед записью скорости, и это
-        // не вкус: ниже проход ОТКРЫВАЕТ ОКНО ДЕЯНИЯ и ИЗЫМАЕТ предмет из
-        // ящика. Заявитель, проигравший по рангу уже после этого, ел бы на
-        // ходу — тот самый дефект, под который и построен `hold_still`.
-        //
-        // Открытое ДЕЯНИЕ такого тела уже сорвано: обрыв «тело ушло от дела»
-        // делает поллер `serve_step` ([game/serve.h], закон 5), который стоит в
-        // тике ПЕРЕД этим проходом. До 2026-11-14 рвали здесь — и поэтому окна
-        // носителя камеры не рвал и не опрашивал никто: этот проход
-        // обслуживает только жителей.
         if (steer_claimed_by_stronger(reg, e, SteerRank::Errand, tick))
             continue;
 
@@ -602,10 +510,6 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
         if (!reg.all_of<ErrandPlan>(e)) reg.emplace<ErrandPlan>(e);
         ErrandPlan& plan = reg.get<ErrandPlan>(e);
 
-        // ОДНА ДВЕРЬ «метры → клетка тора» (`cell_of_metres@world/types.h`):
-        // здесь эта свёртка была выписана в строку трижды, а у комнаты предмета
-        // (`room_at_pos`) — ЧЕТВЁРТЫЙ раз и с усечением к нулю вместо `floor`,
-        // то есть решение и мир расходились на шве тора.
         const int cx = cell_of_metres(tr.pos.x);
         const int cy = cell_of_metres(tr.pos.y);
         const int cz = cell_of_metres(tr.pos.z);
@@ -633,16 +537,6 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
             haveTarget =
                 errand_target_cell(fr, plan.room, zones, grid, gravity,
                                    cx, cy, cz, tx, ty, tz) >= 0;
-            // ПРИБЫЛ = ВНУТРИ БОКСА (S13.3) или в целевой клетке (перекрытие —
-            // `overlapCells` бывает непустым). ТРЕТЬЕ УСЛОВИЕ — ЗОНА РАЗБИВКИ
-            // (§88/E). С навом по зонам цель ЕСТЬ зона, и дошёл тот, кто в ней
-            // стоит. Разбивка шире объявленного бокса (она впитала коридор между
-            // комнатами), и это не поблажка: предложение и глаголы живут НА ЗОНЕ,
-            // а тело внутри зоны их и получает. Без этого условия поле вело бы
-            // тело до границы зоны, а прибытие ждало бы объявленных клеток — то
-            // есть последнюю ногу пришлось бы идти вслепую, ровно как с остатком
-            // якоря у решётки. (Волна 2026-11-28 сняла условие и вела последнюю
-            // ногу прямым пеленгом — возвращено решением владельца.)
             if (room_at(fr, cx, cy, cz) == plan.room ||
                 zone_of_body(*zones, cx, cy, cz) == plan.room ||
                 (haveTarget && cx == tx && cy == ty && cz == tz)) {
@@ -653,13 +547,6 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
                 plan.verb = static_cast<VerbId>(kVerbCount);
                 plan.nextPickAt = stagger();
                 goalValid = false;
-                // Дошёл — цель снята, и тело падает в ветку «сумма сказала
-                // оставайся» НИЖЕ, то есть прибытие и есть вход в деяние
-                // (S24). Своей ветки у прибытия нет СОЗНАТЕЛЬНО: деяние
-                // вешается на СОСТОЯНИЕ «стою там, где предлагают», а не на
-                // событие прихода, — замер показал, что 375 тел из 379 стоят
-                // в коридорах и никуда не идут, то есть событие прихода
-                // обслуживало бы четыре тела из трёхсот семидесяти девяти.
             } else if (!haveTarget) {
                 ++out.unreachable;
                 room_occupant_add(fr, plan.room, -1);
@@ -725,10 +612,6 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
             ++out.idle;
             continue;
         }
-        // КУДА ШАГНУТЬ — ОДНОЙ ДВЕРЬЮ ([game/guide.h] `steer_to_zone`): два
-        // чтения нава, прицел в ЦЕНТР следующей клетки, нормировка. Эти
-        // тридцать строк стояли побайтово одинаково здесь, в `wander.cpp` и в
-        // `ai.cpp`.
         const AABB* box = reg.try_get<AABB>(e);
         const vec3 half = box != nullptr ? box->half : vec3{0.4f, 0.4f, 0.4f};
         const SteerStep st = steer_to_zone(
@@ -746,13 +629,6 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
         if (st.fail == SteerFail::NoRoute || st.fail == SteerFail::Edge ||
             st.fail == SteerFail::StepUp ||
             steer_stalled(reg, e, plan.room)) {
-            // Маршрута нет (разные компоненты связности, или цель в толще) —
-            // либо за шагом обрыв, падение с которого ранит (сторож ведения),
-            // либо ступень вверх у НЕЛАЗАЮЩЕГО тела (CANON S30): исполнить её
-            // нечем, а держать цель значило стоять под ступенькой вечно. И
-            // дозор хода (S30 п.5): тело упёрлось, и шаг ему неисполним.
-            // Цель снимается со стаггером: пере-спрашивать каждый тик значило
-            // бы платить ценой запроса за безнадёжное тело каждый кадр.
             if (st.fail == SteerFail::Edge) ++out.edge;
             ++out.unreachable;
             if (plan.room != room_at(fr, cx, cy, cz))
@@ -763,39 +639,12 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
             continue;
         }
 
-        // НАПРАВЛЕНИЕ СЧИТАЕТСЯ ДО ЗАБОРА ТОКЕНА, и порядок здесь не вкусовой:
-        // тело, забранное токеном и не получившее скорости, пропускается
-        // `wander_step` и не ведётся никем — то есть ЗАМИРАЕТ, а замирающий NPC
-        // есть дефект (S13.2). Поймано на себе при посадке проверки
-        // проходимости ниже: `continue` стоял после забора.
-        // Шаг ВВЕРХ лазающего (`st.up`) исполним — заявка ниже как всякая
-        // (CANON S30). Ветка «цель остаётся, тело отдаётся вандеру» под
-        // ступенькой снята 2026-11-28: вандер такое тело не уводил, и оно
-        // стояло вечно; неисполнимая ступень теперь снимается выше.
         if (st.fail == SteerFail::NoBearing) {
-            // Направления нет (проекция опустошила вектор, или тело стоит в
-            // целевой клетке). Владеемый ноль здесь был бы остановкой на ровном
-            // месте, поэтому тело отдаётся вандеру, а цель остаётся.
             ++out.idle;
             continue;
         }
 
-        // ЗАБОР ТОКЕНА — только теперь, когда направление ЕСТЬ. Отсюда и до
-        // конца тика этот проход — единственный писатель горизонтальной
-        // `Velocity` этого тела.
-        //
-        // Заявка подаётся ТОЛЬКО когда шаг найден, и порядок здесь не
-        // вкусовой: заявка на недостижимую цель отняла бы тело у прогулки,
-        // которая его ещё провела бы, — то есть тело ЗАМЕРЛО БЫ, а замирающий
-        // NPC есть дефект (S13.2). Поймано на себе при посадке проверки
-        // проходимости: `continue` стоял после забора токена.
         ++out.walking;
-        // ДЕЛО — ЭТО ХОДЬБА, а не бегство: шаг в точности равен шагу вандера
-        // (один дом числа — `kWalkSpeedMps@game/guide.h`), поэтому тело,
-        // перешедшее с прогулки на дело, меняет НАПРАВЛЕНИЕ, а не походку.
-        // Множитель паники остаётся читаемым ровно потому, что обычный шаг
-        // обычен. Цель — ЗОНА: шаг по ней найдёт единственный писатель той же
-        // дверью, которой проход только что проверил исполнимость.
         steer_claim(reg, e, tick, SteerRank::Errand,
                     target_zone(plan.room, kErrandSpeed));
     }

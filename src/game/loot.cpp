@@ -7,14 +7,14 @@
 #include "core/math.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
-#include "game/combat.h"   // Dead, MobRef window
+#include "game/combat.h"
 #include "game/embody.h"
-#include "game/equip.h"   // equipped_hand — рука переписи вещей
-#include "game/mob_spawn.h"  // MobRef
-#include "game/room_supply.h" // живые хуки: упало += / подобрано −= (S12.5)
+#include "game/equip.h"
+#include "game/mob_spawn.h"
+#include "game/room_supply.h"
 #include "game/mob_table.h"
-#include "game/prop_system.h" // Interactable::Kind::Loot — §18 interaction tag
-#include "game/loot_profile_table.h" // kLootProfiles — профиль трофея моба
+#include "game/prop_system.h"
+#include "game/loot_profile_table.h"
 #include "world/types.h"
 
 
@@ -23,10 +23,6 @@ namespace giga::game {
 namespace {
 
 
-// A dropped item is a small box on the ground. Bright warm gold: it must be
-// findable in a lamp cone, and it must not collide with either the faction
-// palette (green-teal/blue/violet/cyan/amber) or the monster one (the red axis).
-// Gold sits between amber and white, brighter than any body.
 constexpr vec3 kPickupColor{1.00f, 0.86f, 0.42f};
 constexpr vec3 kPickupHalf{0.16f, 0.16f, 0.16f};
 
@@ -68,16 +64,6 @@ ThingCensus thing_census(const Registry& reg, NpcPool& pool, LayerId layer) {
 
 Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
                     std::uint16_t count, std::uint8_t condition) {
-    // ID ПРИХОДИТ ИЗ ФАЙЛА. Этот глагол — единственный писатель пикапа, и один
-    // из трёх его вызовов restore снимка этажа (save.cpp:1078), то есть `id`
-    // здесь может быть любым числом с диска. Ниже `item_def(id)` разыменует
-    // `kItemTable[id - 1]` ([item_table.h:165]) — при `id == 0` это индекс
-    // МИНУС ОДИН, при `id > kItemCount` — за концом таблицы. Проверка есть у
-    // соседей по файлу (`inventory_value`, `inventory_mass_g` гоняют
-    // `item_valid` перед каждым `item_def`), сюда её не донесли.
-    // Отказ громкий и ровно той формы, которую вызывающий уже ждёт: restore
-    // считает удачи по `!= entt::null` и печатает разницу. Молчаливое
-    // обрезание запрещено (S11), поэтому строка в stderr обязательна.
     if (!item_valid(id)) {
         std::fprintf(stderr,
                      "[loot] spawn_pickup: предмет %u вне таблицы (1..%u) — "
@@ -96,18 +82,9 @@ Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
     reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
     reg.emplace<Renderable>(e, Renderable{kPickupColor});
     reg.emplace<Pickup>(e, Pickup{id, count, condition});
-    // Упавшее СТАНОВИТСЯ местом (живой хук supply, S12.5): место бойни
-    // само делается запасом и стягивает мародёров.
     supply_item_at(reg, tr.pos, id, static_cast<int>(count));
-    // MASS: the bundle weighs its rounds, not one round — the same stack
-    // multiply `inventory_mass_g` does; a pile on the floor and the same pile
-    // in a pocket must not disagree about what they weigh.
     reg.emplace<Mass>(e, Mass{static_cast<float>(item_def(id).massG) * 0.001f *
                               static_cast<float>(count)});
-    // НАВЕС ИНТЕРАКТОРА (владелец 2026-11-07): лут — тело с интерактором,
-    // ДАЮЩИМ предмет: «[E] PICK UP» исполняется pickup_take по прицелу.
-    // Досягаемость — из РОСТА смотрящего (body_reach), не из таблицы цели.
-    // Авто-пылесос умер.
     reg.emplace<Interactable>(
         e, Interactable{Interactable::Kind::Loot, true});
     return e;
@@ -118,8 +95,6 @@ LootOut mob_trophy(std::uint8_t mobKind, int floorNumber, std::uint32_t seed,
     if (static_cast<std::size_t>(mobKind) >= kMobKindCount) return {};
     const std::uint8_t pi = kMobTable[mobKind].lootProfile;
     if (pi >= kLootProfileCount) return {};
-    // Тот же запрос, что у кармана жителя: среднее — доля полосы этажа из строки
-    // профиля, бюджет — богатство тела одним законом (S34 п.7).
     LootQuery q = loot_query_of(kLootProfiles[pi], floorNumber);
     q.budget = record_wealth(q.budget, seed);
     return loot_roll(q, seed, into);
@@ -127,12 +102,6 @@ LootOut mob_trophy(std::uint8_t mobKind, int floorNumber, std::uint32_t seed,
 
 std::uint32_t loot_dead_mobs(Registry& reg, LayerId layer, int floorNumber,
                              std::uint32_t seed) {
-    // CORP1 + C (2026-08-21): лут ложится прямо в КАНОНИЧЕСКИЙ носитель — Container
-    // на Dead-сущности (finalize_deaths сохраняет за собой рождение идентичности и
-    // физики трупа). На пол ничего не падает.
-    //
-    // Снимок сущностей сначала: emplace_or_replace может переаллоцировать хранилище
-    // компонента и инвалидировать итератор живого вида.
     std::vector<Entity> dead;
     for (auto e : reg.view<const Dead, const MobRef, const Transform>()) {
         if (reg.get<const Transform>(e).layer != layer) continue;
@@ -150,8 +119,6 @@ std::uint32_t loot_dead_mobs(Registry& reg, LayerId layer, int floorNumber,
 
         Container box{};
         (void)mob_trophy(m.kind, floorNumber, seed ^ key, box.inv);
-        // Лут, лёгший в труп, СТАНОВИТСЯ местом (S12.5) — тем же хуком, что
-        // `spawn_pickup`; без него запас комнаты не видел мобьей добычи.
         const vec3 at = reg.get<const Transform>(e).pos;
         for (const ItemSlot& s : box.inv.slots)
             if (s.item != kInvalidItem && s.count > 0) {
@@ -175,25 +142,16 @@ PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,
     const Pickup p = reg.get<Pickup>(pickup);
     const vec3 at = reg.get<Transform>(pickup).pos;
     if (!item_valid(p.item)) {
-        // Мусорная запись — убрать молча (прежний пылесос делал то же).
         reg.destroy(pickup);
         r.destroyed = true;
         return r;
     }
 
-    // THE transfer primitive does the stacking ([item_table.h]
-    // inventory_give): same-condition top-up, explicit condition on fresh
-    // slots, clamp-before-store. The remainder STAYS ON THE FLOOR as a
-    // smaller Pickup — the old auto path once both destroyed the overflow
-    // of a clamped merge and paid `gained` for it, a silent discard that
-    // briefly made 64 slots a soft constraint.
     Inventory& inv = pool.inventory(to);
     const std::uint16_t unplaced = inventory_give(inv, p.item, p.count, p.condition);
     const std::uint16_t placed = static_cast<std::uint16_t>(p.count - unplaced);
     if (placed == 0) return r;  // full: it stays where it is, табличка честна
 
-    // Подобранное покидает МЕСТО (живой хук supply, S12.5): носимое
-    // принадлежит агенту, а не комнате.
     supply_item_at(reg, at, p.item, -static_cast<int>(placed));
     r.placed = placed;
     r.gained = item_def(p.item).value * static_cast<std::int32_t>(placed);
@@ -253,9 +211,6 @@ std::int16_t use_best_heal(Registry& reg, NpcPool& pool, EventBus& bus,
 
     Inventory& inv = pool.inventory(selfId);
 
-    // Smallest heal that still covers the wound, else the largest we have. So a
-    // full medkit is not spent on a scratch, and a scratch's worth of bandage is
-    // not withheld when it is all there is.
     int best = -1;
     std::int16_t bestAmt = 0;
     for (int i = 0; i < kInvSlots; ++i) {
@@ -305,9 +260,6 @@ CorpseLootResult loot_corpse_interact(Registry& reg, NpcPool& pool, EventBus& bu
     for (auto e : reg.view<const Corpse, const Transform>()) {
         const Transform& tr = reg.get<const Transform>(e);
         if (tr.layer != layer) continue;
-        // wrap_dist2 — все три оси завёрнуты одной формой ядра. Раньше y был
-        // голой разностью (труп в 2 м через y-шов «не виден» для обыска —
-        // базлайн гейта B, ужат этим коммитом).
         const float distSq = wrap_dist2(playerPos, tr.pos, kWorldExtent);
         if (distSq < minDistSq) {
             minDistSq = distSq;
@@ -318,9 +270,6 @@ CorpseLootResult loot_corpse_interact(Registry& reg, NpcPool& pool, EventBus& bu
     if (targetCorpse == entt::null) return res;
     res.foundCorpse = true;
 
-    // Resolve the player BEFORE marking searched or touching slots. A missing
-    // CameraTag/NpcRef must not brick the corpse (searched=true with loot still
-    // inside) or destroy items the player never absorbed.
     Entity self = entt::null;
     NpcId selfId = kInvalidNpc;
     for (auto e : reg.view<const CameraTag, const Transform, const NpcRef>()) {
@@ -337,9 +286,6 @@ CorpseLootResult loot_corpse_interact(Registry& reg, NpcPool& pool, EventBus& bu
     // the inventory is full and nothing moves (they looked; loot stays for later).
     corpse.searched = true;
 
-    // C: сток трупа — канонический Container; ручной дрейн (ещё одна копия
-    // закона добавления, И терявшая condition — дюп-ремонт обыском) умер в
-    // пользу единственного примитива inventory_give.
     Inventory& inv = pool.inventory(selfId);
     Container* box = reg.try_get<Container>(targetCorpse);
     if (box) {
@@ -350,19 +296,6 @@ CorpseLootResult loot_corpse_interact(Registry& reg, NpcPool& pool, EventBus& bu
                 inventory_give(inv, sl.item, sl.count, sl.condition);
             const std::uint16_t moved =
                 static_cast<std::uint16_t>(sl.count - unplaced);
-            // `continue`, НЕ `break`: отказ ПО СЛОТУ локален. `inventory_give`
-            // доливает частичный стек ТОГО ЖЕ предмета и ТОГО ЖЕ износа
-            // ([inventory_give.cpp] проход 1), поэтому «этому слоту места нет»
-            // не значит «места нет никому» — при забитых 64 слотах патроны не
-            // влезают, а бинты долились бы в начатый стек, и `break` не брал
-            // их никогда.
-            //
-            // ЭТО НЕ ЗАКРЫВАЕТ bugs.md Б2. Живой путь игрока — экран обыска
-            // (`take_box_slot`, [main.cpp]), и там закон УЖЕ верен: отказ это
-            // `return` из пер-слотовой лямбды, а TakeAll зовёт её в цикле. Эта
-            // функция прод-вызывающих не имеет (харнесс-бэкенд, сказано в
-            // [main.cpp] у шва обыска), так что правка лечит будущую вторую
-            // реализацию, а не жалобу владельца. Причина Б2 не найдена.
             if (moved == 0) continue;
             res.roublesGained +=
                 item_def(sl.item).value * static_cast<std::int32_t>(moved);
@@ -374,8 +307,6 @@ CorpseLootResult loot_corpse_interact(Registry& reg, NpcPool& pool, EventBus& bu
         }
     }
 
-    // [jirnyak.md] §18: empty searched corpse drops out of the interact set so
-    // find_nearest_interactable / HUD stop advertising LOOT CORPSE.
     if (corpse.searched && (!box || box->inv.empty())) {
         if (Interactable* ia = reg.try_get<Interactable>(targetCorpse))
             ia->active = false;

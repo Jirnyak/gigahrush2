@@ -16,9 +16,6 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
                       VkRenderPass renderPass, std::uint32_t imageCount) {
     dev_ = &dev;
 
-    // The ImGui Vulkan backend allocates its font texture + per-frame descriptor
-    // sets from a pool it does not own; give it a generous combined-image-sampler
-    // pool.
     VkDescriptorPoolSize sizes[] = {
         {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 64},
     };
@@ -33,9 +30,6 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGui::StyleColorsDark();
-    // VHS / CRT / PS1 retro HUD mandate (Overseer / jirnyak UI law):
-    // no sterile modern flat chrome -- phosphor green on near-black, hard
-    // corners, thick borders, low alpha so the world bleeds through like CRT.
     {
         ImGuiStyle& st = ImGui::GetStyle();
         st.WindowRounding = 0.0f;
@@ -118,20 +112,7 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr; // no imgui.ini side effects for a debug HUD
 
-    // Cyrillic. The default ImGui font is ProggyClean, which is ASCII-only, so any
-    // Russian string handed to ImGui::Text renders as mojibake — and the HUD now
-    // prints item and monster names straight out of the content tables, all of
-    // which are Russian. This was a live defect: the weapon/armour line was showing
-    // garbage rather than "Арматура".
-    //
-    // A system font is loaded rather than a vendored one so no font binary lands in
-    // the repository. If it is missing the default font is kept: a HUD in mojibake
-    // is worse than one in ASCII, but neither is worth failing to boot over, and
-    // ImGui falls back on its own if AddFontFromFileTTF returns null.
     {
-        // Диапазоны через builder, не голый GetGlyphRangesCyrillic: тот не
-        // покрывает General Punctuation — em-dash «—» в заставке рендерился
-        // «?» (живой дефект, пойман скрин-пробой). Плюс № (0x2116) и стрелки.
         ImFontGlyphRangesBuilder builder;
         builder.AddRanges(io.Fonts->GetGlyphRangesDefault());
         builder.AddRanges(io.Fonts->GetGlyphRangesCyrillic());
@@ -216,15 +197,9 @@ void ImGuiLayer::draw_crt_overlay() {
 
     ImDrawList* draw = ImGui::GetWindowDrawList();
 
-    // --- Phosphor wash: faint green tint across the whole display, so the
-    // 3D world bleeds through the HUD like it is being viewed through a CRT
-    // screen (low alpha phosphor residue). (#59F266 @ ~4% alpha.)
     draw->AddRectFilled(ImVec2(0.0f, 0.0f), ImVec2(w, h),
                         IM_COL32(89, 242, 102, 10));
 
-    // --- CRT scanlines: alternating dark bands at 3px period. Two passes so
-    // the lines read as hardware geometry rather than a flat stripe: a thin
-    // opaque black line on each 3px boundary, plus a softer half-tone under it.
     for (float y = 0.0f; y < h; y += 3.0f) {
         // Primary scanline: the "blanking" row of the raster.
         draw->AddLine(ImVec2(0.0f, y), ImVec2(w, y), IM_COL32(0, 0, 0, 110));
@@ -235,10 +210,6 @@ void ImGuiLayer::draw_crt_overlay() {
                           IM_COL32(0, 0, 0, 45));
     }
 
-    // --- Vignette: the CRT tube darkens toward the corners (screen curvature
-    // is too expensive a shader to fake here, but a radial falloff reads as
-    // "tube" and kills the flat-panel look the mandate forbids). Drawn as four
-    // overlapping gradient quads so the falloff is smooth, not a hard band.
     constexpr std::uint32_t kVig = 60u;
     draw->AddRectFilledMultiColor(ImVec2(0.0f, 0.0f), ImVec2(w * 0.5f, h * 0.5f),
                                   IM_COL32(0, 0, 0, kVig), IM_COL32(0, 0, 0, 0),
