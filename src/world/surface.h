@@ -33,6 +33,37 @@ struct SurfaceFace {
     std::uint8_t columns = 0;   // экспонированных колонок из 64 — площадь грани
 };
 
+// ОДНА КОЛОНКА ГРАНИ — экспонирована ли колонка атомов (u, v) грани `face`
+// клетки и на каком слое лежит её поверхность. −1 — нет: в колонке нет материи
+// или грань внутренняя (заподлицо, а примыкающий атом соседа твёрд). Это тот же
+// вопрос, который `surface_face_at` задаёт всем 64 колонкам, — ОДНА правда, а
+// не вторая копия; его же задаёт универсальный глагол постановки по ИНДЕКСУ
+// атома (`place_prop_at`, CANON S23: «модуль = редактор»).
+inline int surface_column_layer(const SubMask& m, const SubMask& nm, int axis,
+                                int dir, int u, int v) {
+    const int faceLayer = dir > 0 ? kSubDim - 1 : 0; // крайний слой опоры у грани
+    const int nTouch = dir > 0 ? 0 : kSubDim - 1;    // примыкающий слой соседа
+    int s = -1; // первый твёрдый слой колонки со стороны грани
+    for (int i = 0; i < kSubDim; ++i) {
+        const int l = dir > 0 ? kSubDim - 1 - i : i;
+        const int bit = axis == 0   ? sub_bit(l, u, v)
+                        : axis == 1 ? sub_bit(u, l, v)
+                                    : sub_bit(u, v, l);
+        if (m.test(bit)) {
+            s = l;
+            break;
+        }
+    }
+    if (s < 0) return -1; // в колонке нет материи
+    if (s == faceLayer) {
+        const int nbit = axis == 0   ? sub_bit(nTouch, u, v)
+                         : axis == 1 ? sub_bit(u, nTouch, v)
+                                     : sub_bit(u, v, nTouch);
+        if (nm.test(nbit)) return -1; // запечатано соседом — грань внутренняя
+    }
+    return s;
+}
+
 // Точечный запрос: экспонирована ли грань (клетка, face) и где её реальная
 // поверхность. columns == 0 — поверхности нет. Колонка экспонирована, когда в
 // ней есть материя И перед её первым твёрдым слоем есть воздух: либо
@@ -54,29 +85,11 @@ inline SurfaceFace surface_face_at(const MacroGrid& g, int cx, int cy, int cz,
     const SubMask& nm = g.mask(out.cx + (axis == 0 ? dir : 0),
                                out.cy + (axis == 1 ? dir : 0),
                                out.cz + (axis == 2 ? dir : 0));
-    const int faceLayer = dir > 0 ? kSubDim - 1 : 0; // крайний слой опоры у грани
-    const int nTouch = dir > 0 ? 0 : kSubDim - 1;    // примыкающий слой соседа
     int bestD = 255;
     for (int v = 0; v < kSubDim; ++v) {
         for (int u = 0; u < kSubDim; ++u) {
-            int s = -1; // первый твёрдый слой колонки со стороны грани
-            for (int i = 0; i < kSubDim; ++i) {
-                const int l = dir > 0 ? kSubDim - 1 - i : i;
-                const int bit = axis == 0   ? sub_bit(l, u, v)
-                                : axis == 1 ? sub_bit(u, l, v)
-                                            : sub_bit(u, v, l);
-                if (m.test(bit)) {
-                    s = l;
-                    break;
-                }
-            }
-            if (s < 0) continue; // в колонке нет материи
-            if (s == faceLayer) {
-                const int nbit = axis == 0   ? sub_bit(nTouch, u, v)
-                                 : axis == 1 ? sub_bit(u, nTouch, v)
-                                             : sub_bit(u, v, nTouch);
-                if (nm.test(nbit)) continue; // запечатано соседом — грань внутренняя
-            }
+            const int s = surface_column_layer(m, nm, axis, dir, u, v);
+            if (s < 0) continue;
             ++out.columns;
             // Представитель — ближайшая к центру грани экспонированная колонка
             // (центра 3.5 в целых нет; метрика на удвоенных координатах).
@@ -91,6 +104,31 @@ inline SurfaceFace surface_face_at(const MacroGrid& g, int cx, int cy, int cz,
             }
         }
     }
+    return out;
+}
+
+// Точечный запрос одной колонки: грань (клетка, face) в колонке (u, v) —
+// `columns` = 1 и слой её поверхности, если колонка экспонирована, иначе 0.
+inline SurfaceFace surface_column_at(const MacroGrid& g, int cx, int cy, int cz,
+                                     std::uint8_t face, int u, int v) {
+    SurfaceFace out;
+    out.cx = wrap_macro(cx);
+    out.cy = wrap_macro(cy);
+    out.cz = wrap_macro(cz);
+    out.face = face;
+    if (u < 0 || u >= kSubDim || v < 0 || v >= kSubDim) return out;
+    const int axis = anchor_face_axis(face);
+    const int dir = anchor_face_dir(face);
+    const SubMask& m = g.mask(out.cx, out.cy, out.cz);
+    const SubMask& nm = g.mask(out.cx + (axis == 0 ? dir : 0),
+                               out.cy + (axis == 1 ? dir : 0),
+                               out.cz + (axis == 2 ? dir : 0));
+    const int s = surface_column_layer(m, nm, axis, dir, u, v);
+    if (s < 0) return out;
+    out.su = static_cast<std::uint8_t>(u);
+    out.sv = static_cast<std::uint8_t>(v);
+    out.layer = static_cast<std::uint8_t>(s);
+    out.columns = 1;
     return out;
 }
 

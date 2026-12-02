@@ -591,6 +591,112 @@ static void test_module_places_mobs_with_live_tick() {
 
 } // namespace content_suite
 
+namespace content_suite {
+
+// ---- 6: УНИВЕРСАЛЬНЫЙ ГЛАГОЛ — вещь на грани опоры по индексу атома ------
+// Владелец 2026-12-01: «ГЕНЕРАТОР ЭТАЖА — редактор, глаголы универсальные;
+// ставить в субвоксель по индексу и с ориентацией». Судится: посреди зала (без
+// стены), поворот, точка опоры по ИНДЕКСУ атома, многоклеточный габарит в обе
+// полярности, стена, отказ без опоры, сетка вызовом в цикле.
+static void test_place_at_universal_verb() {
+    Registry reg;
+    World world;
+    const LayerId layer = 3;
+    const std::uint8_t up = anchor_face_pack(2, +1);
+    // Пол-плита клеток x,y 10..20 на z = 9 и стена x = 21 на z = 10.
+    for (int y = 10; y <= 20; ++y) {
+        for (int x = 10; x <= 20; ++x) world.grid().fill_cell(x, y, 9, kMatConcrete);
+        world.grid().fill_cell(21, y, 10, kMatConcrete);
+    }
+    const float floorTop = 10.0f * kCellSize;
+    const PropDef& td = prop_def(PropId::KitchenTable);
+    const float tHalfH = 0.5f * static_cast<float>(td.sizeZMm) * 0.001f;
+
+    // ПОСРЕДИ ЗАЛА — стены рядом нет, вещь стоит.
+    PropPlace at;
+    at.cx = 15; at.cy = 15; at.cz = 9; at.face = up; at.su = 3; at.sv = 3;
+    const Entity t0 = place_prop_at(reg, world, layer, at, PropId::KitchenTable);
+    CHECK(t0 != entt::null);
+    if (t0 != entt::null) {
+        const vec3& p = reg.get<const Transform>(t0).pos;
+        CHECK(std::fabs(p.z - (floorTop + tHalfH + 0.01f)) < 1e-4f);
+        CHECK(std::fabs(p.x - (15.0f * kCellSize + 3.5f * kVoxelSize)) < 1e-4f);
+        CHECK(std::fabs(p.y - (15.0f * kCellSize + 3.5f * kVoxelSize)) < 1e-4f);
+        const SubVoxelAnchor& a = reg.get<const SubVoxelAnchor>(t0);
+        CHECK(a.cx == 15 && a.cy == 15 && a.cz == 9);       // якорь — в опору
+        CHECK(a.subX == 3 && a.subY == 3 && a.subZ == kSubDim - 1);
+        CHECK(world.grid().solid(a.cx, a.cy, a.cz, a.subX, a.subY, a.subZ));
+    }
+    // ИНДЕКС АТОМА двигает точку опоры ровно на атомы.
+    at.cx = 13; at.su = 0;
+    const Entity tA = place_prop_at(reg, world, layer, at, PropId::KitchenTable);
+    at.su = 7;
+    const Entity tB = place_prop_at(reg, world, layer, at, PropId::KitchenTable);
+    CHECK(tA != entt::null && tB != entt::null);
+    if (tA != entt::null && tB != entt::null)
+        CHECK(std::fabs(reg.get<const Transform>(tB).pos.x -
+                        reg.get<const Transform>(tA).pos.x - 7.0f * kVoxelSize) < 1e-4f);
+    // ПОВОРОТ вокруг нормали пола.
+    at.cx = 17; at.su = 3; at.spin = 1.5707963f;
+    const Entity tS = place_prop_at(reg, world, layer, at, PropId::KitchenTable);
+    CHECK(tS != entt::null);
+    if (tS != entt::null)
+        CHECK(std::fabs(reg.get<const PropMesh>(tS).yaw - 1.5707963f) < 1e-6f);
+
+    // НЕТ ОПОРЫ — отказ: клетка над полом — воздух, её «верха» нет.
+    PropPlace air = at; air.cz = 10; air.spin = 0.0f;
+    const int before = layer_props(reg, layer);
+    CHECK(place_prop_at(reg, world, layer, air, PropId::KitchenTable) == entt::null);
+    CHECK(layer_props(reg, layer) == before);
+
+    // ГАБАРИТ В ОБЕ ПОЛЯРНОСТИ. Койка 1.9 м вдоль x у стены x = 21: центр над
+    // атомом 5 клетки 20 (41.375 м) — край 42.33 м в стене, отказ; та же точка,
+    // повёрнутая на 90°, — край 41.8 м, стоит.
+    PropPlace bed; bed.cx = 20; bed.cy = 15; bed.cz = 9; bed.face = up;
+    bed.su = 5; bed.sv = 3;
+    CHECK(place_prop_at(reg, world, layer, bed, PropId::BedCot) == entt::null);
+    bed.spin = 1.5707963f;
+    CHECK(place_prop_at(reg, world, layer, bed, PropId::BedCot) != entt::null);
+    // ...а многоклеточная вещь законна, пока соседняя клетка свободна: та же
+    // койка вдоль x у края клетки 11 заходит в клетку 12 — стоит.
+    PropPlace wide; wide.cx = 11; wide.cy = 19; wide.cz = 9; wide.face = up;
+    wide.su = 7; wide.sv = 3;
+    const Entity wb = place_prop_at(reg, world, layer, wide, PropId::BedCot);
+    CHECK(wb != entt::null);
+    if (wb != entt::null) {
+        const PropDef& bd = prop_def(PropId::BedCot);
+        const float edge = reg.get<const Transform>(wb).pos.x +
+                           0.5f * static_cast<float>(bd.sizeXMm) * 0.001f;
+        CHECK(edge > 12.0f * kCellSize);   // и правда в двух клетках
+    }
+
+    // СТЕНА: вещь стоит прямо, спиной к опоре; поворот вокруг нормали стены
+    // выразить нечем до кватерниона — отказ, а не «не тот» поворот.
+    PropPlace w; w.cx = 21; w.cy = 12; w.cz = 10; w.face = anchor_face_pack(0, -1);
+    w.su = 3; w.sv = 3; w.spin = 0.5f;
+    CHECK(place_prop_at(reg, world, layer, w, PropId::KitchenTable) == entt::null);
+    w.spin = 0.0f;
+    const Entity onWall = place_prop_at(reg, world, layer, w, PropId::KitchenTable);
+    CHECK(onWall != entt::null);
+    if (onWall != entt::null)
+        CHECK(reg.get<const PropMesh>(onWall).yaw == prop_wall_yaw(w.face));
+
+    // СЕТКА — вызов глагола в цикле: ряды столов 3 × 3.
+    int grid = 0;
+    for (int gy = 0; gy < 3; ++gy)
+        for (int gx = 0; gx < 3; ++gx) {
+            PropPlace g; g.cx = 14 + gx; g.cy = 11 + gy; g.cz = 9; g.face = up;
+            if (place_prop_at(reg, world, layer, g, PropId::KitchenTable) != entt::null)
+                ++grid;
+        }
+    CHECK(grid == 9);
+    std::printf("[content] универсальный глагол: посреди зала, по индексу атома, "
+                "поворот, габарит (койка у стены — отказ, повёрнутая — стоит), "
+                "сетка %d из 9\n", grid);
+}
+
+} // namespace content_suite
+
 static void test_content_all() {
     content_suite::test_content_refuses_without_support();
     content_suite::test_content_wall_and_hang_anchor_their_support();
@@ -600,4 +706,5 @@ static void test_content_all() {
     content_suite::test_module_furnishes_by_declared_verb();
     content_suite::test_dispatch_is_a_row();
     content_suite::test_module_places_mobs_with_live_tick();
+    content_suite::test_place_at_universal_verb();
 }

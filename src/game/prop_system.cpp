@@ -13,6 +13,7 @@
 #include "world/gravity.h"        // GravityFrame/gravity_frames — «пол» и «потолок» СЛОВА ФРЕЙМА
 #include "world/material_props.h" // kMatDensity/kMatHardness — масса и e/μ
 #include "world/surface.h"
+#include "sim/physics.h"          // aabb_overlaps_solid — габарит вещи по атомам
 #include "world/macro_grid.h"
 #include "world/materials.h"
 #include "world/types.h"
@@ -960,6 +961,57 @@ Entity place_prop_hanging(Registry& reg, const World& world, LayerId layer,
     seed_vec_set(pos, axis, faceM + static_cast<float>(dir) * dropM);
     return spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf), id, layer,
                               yaw, animPhase, /*flags*/ 0);
+}
+
+Entity place_prop_at(Registry& reg, const World& world, LayerId layer,
+                     const PropPlace& at, PropId id, std::uint8_t animPhase) {
+    const MacroGrid& grid = world.grid();
+    const SurfaceFace sf =
+        surface_column_at(grid, at.cx, at.cy, at.cz, at.face, at.su, at.sv);
+    if (sf.columns == 0) return entt::null; // колонка не экспонирована — отказ
+    const int axis = anchor_face_axis(at.face);
+    const int dir = anchor_face_dir(at.face);
+    const bool wall = axis != 2;
+    // Модель вертится только по рысканью (шапка [prop_system.h]): поворот
+    // вокруг нормали стены выразить нечем — отказ, а не «не тот» поворот.
+    if (wall && at.spin != 0.0f) return entt::null;
+
+    const PropDef& d = prop_def(id);
+    const float hx0 = 0.5f * static_cast<float>(d.sizeXMm) * 0.001f;
+    const float hy0 = 0.5f * static_cast<float>(d.sizeYMm) * 0.001f;
+    const float hz0 = 0.5f * static_cast<float>(d.sizeZMm) * 0.001f;
+    const float yaw = wall ? prop_wall_yaw(at.face) : at.spin;
+    const float c = std::fabs(std::cos(yaw));
+    const float s = std::fabs(std::sin(yaw));
+    // Габарит повёрнутой коробки по осям мира.
+    const vec3 half{c * hx0 + s * hy0, s * hx0 + c * hy0, hz0};
+    const float alongN = axis == 0 ? half.x : axis == 1 ? half.y : half.z;
+
+    const SeedCell sup{at.cx, at.cy, at.cz};
+    const GravityFrame t = seed_axis_frame(axis);
+    vec3 pos = seed_cell_centre(at.cx, at.cy, at.cz);
+    // Центр вещи — над центром НАЗВАННОГО атома по тангенсам грани.
+    seed_vec_set(pos, t.tanA,
+                 static_cast<float>(seed_cell_axis(sup, t.tanA)) * kCellSize +
+                     (static_cast<float>(at.su) + 0.5f) * kVoxelSize);
+    seed_vec_set(pos, t.tanB,
+                 static_cast<float>(seed_cell_axis(sup, t.tanB)) * kCellSize +
+                     (static_cast<float>(at.sv) + 0.5f) * kVoxelSize);
+    // По нормали — от реальной поверхности этой колонки, зазор тот же, что у
+    // стоячего глагола (1 см).
+    constexpr float kPlaceGapM = 0.01f;
+    seed_vec_set(pos, axis,
+                 surface_plane_m(sf, seed_cell_axis(sup, axis)) +
+                     static_cast<float>(dir) * (alongN + kPlaceGapM));
+    // ГАБАРИТ ПО АТОМАМ — тем же предикатом, которым судит физика. Кожа в два
+    // зазора: вещь заподлицо со стеной — законна, вещь В стене — отказ.
+    constexpr float kFootSkinM = 2.0f * kPlaceGapM;
+    const vec3 probe{half.x > kFootSkinM ? half.x - kFootSkinM : half.x,
+                     half.y > kFootSkinM ? half.y - kFootSkinM : half.y,
+                     half.z > kFootSkinM ? half.z - kFootSkinM : half.z};
+    if (aabb_overlaps_solid(world, pos, probe)) return entt::null;
+    return spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf), id,
+                              layer, yaw, animPhase, /*flags*/ 0);
 }
 
 bool interact_fits_room(InteractId id,
