@@ -12,9 +12,14 @@ inline constexpr int wrapi(int v, int size) {
     return m < 0 ? m + size : m;
 }
 
+// fmod is exact, so only the `m + size` add can leave [0, size): for
+// m in [-ulp(size)/2, 0) it rounds to exactly `size` (wrapf(-1e-9f, 256) was
+// 256.0f). On the torus size ≡ 0, so 0 is the nearest image, not a clamp.
 inline float wrapf(float v, float size) {
-    float m = std::fmod(v, size);
-    return m < 0 ? m + size : m;
+    const float m = std::fmod(v, size);
+    if (m >= 0) return m;
+    const float w = m + size;
+    return w < size ? w : 0.0f;
 }
 
 // Shortest signed delta from a to b on a wrapped axis of the given size.

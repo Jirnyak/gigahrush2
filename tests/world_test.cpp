@@ -80,6 +80,13 @@ static void test_wrap() {
     CHECK(wrap_dist2(b, a, p) == 12.0f);           // symmetric
     const vec3 w = wrap_pos(vec3{-1.0f, 256.0f, 300.0f}, p);
     CHECK(w.x == 255.0f && w.y == 0.0f && w.z == 44.0f);
+
+    // wrapf stays in [0, size): fmod(-1e-9, 256) + 256 rounds to exactly
+    // 256.0f, the same point as 0 on the torus. One step further below zero
+    // is representable under 256 and must stay there, not snap to 0.
+    CHECK(wrapf(-1e-9f, p) == 0.0f);
+    const float justUnder = wrapf(-2e-5f, p);
+    CHECK(justUnder > 255.9f && justUnder < p);
 }
 
 // The minimal-image rule the renderer draws by. This is a *contract test*: the

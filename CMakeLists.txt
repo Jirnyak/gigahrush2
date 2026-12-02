@@ -1141,7 +1141,10 @@ if(GIGA_BUILD_TESTS)
         #   `test_put_atom_verb` — твердь ставит бит, жидкость не ставит и
         #   снимает его с тверди, воздух пустит атом, агрегат — обходом
         #   рождения. Мутация «фаза не спрашивается» — 2 красных.
-        PASS_REGULAR_EXPRESSION "16244/16244 checks passed"
+        # 16244 + 2 = 16246 на 2026-12-02 (`wrapf` держит [0, size): -1e-9
+        #   больше не округляется в ровно 256.0f, а даёт 0; -2e-5 остаётся под
+        #   256). Мутация «старый wrapf без защиты» — 1 красный.
+        PASS_REGULAR_EXPRESSION "16246/16246 checks passed"
     ) # The deliberately-red audit findings get their own target and their own exit code.
     # They used to be #included into game_test, which meant game_test returned 1 while
     # any finding stood — so ctest reported one bit, "game_test failed", identically
