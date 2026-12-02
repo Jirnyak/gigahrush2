@@ -204,8 +204,10 @@ each one**. Correctness first; speed is a side effect of not backtracking.
   с уловом в первую очередь. Мир теста рождается дверями игры; число контента тест не
   пересказывает; у параллельных строк свидетель один — по таблице. Новый тест — только
   после обсуждения с владельцем; бесполезный сносится без вердикта, но сперва
-  `static_assert` и обходы таблиц из него переносятся в код *(снос по аудиту и
-  закрытый список строятся)*.
+  `static_assert` и обходы таблиц из него переносятся в код. Список закрыт храповиком
+  `GIGA_TESTS` в `tools/check_source_rules.cmake`: новый файл в `tests/` или новый
+  `add_test` — красный; снос вычёркивает строку тем же коммитом *(снос по аудиту
+  2026-12-02 идёт шагами)*.
 - **No exceptions. No RTTI.** The core is built `-fno-exceptions -fno-rtti`
   (EnTT with `ENTT_NOEXCEPTION`). Do not use `try`/`catch`/`throw`/
   `dynamic_cast`/`typeid`. For type identity without RTTI use the `type_tag<T>()`

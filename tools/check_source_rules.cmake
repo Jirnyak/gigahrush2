@@ -1622,6 +1622,70 @@ endforeach()
 list(LENGTH _giga_cl_keys _giga_cl_n)
 message("GIGA_CONTENT_WALL ledger=${_giga_cl_n} names_in_code=${_giga_cl_hits}")
 
+# ── ТЕСТЫ — ЗАКРЫТЫЙ СПИСОК (AGENTS.md, закон 2026-12-02) ──────────────────
+# Новый файл в tests/ или новый add_test — красный: тест вводится только после
+# обсуждения с владельцем. Снос вычёркивает строку тем же коммитом; список тает.
+set(GIGA_TEST_FILES
+    game_test.cpp macro_bench.cpp medium_test.cpp perceive_bench.cpp rigid_bench.cpp
+    sim_bench.cpp suite_action.inl suite_antourage.inl suite_barter.inl
+    suite_behaviours.inl suite_budgets.inl suite_chronicle.inl suite_clearance.inl
+    suite_climb.inl suite_content.inl suite_craft.inl suite_deathcause.inl
+    suite_destruct.inl suite_dice.inl suite_diffusion.inl suite_doors.inl
+    suite_economy.inl suite_eventsweb.inl suite_faction2.inl suite_floorcatalog.inl
+    suite_geomwriter.inl suite_gravity_regimes.inl suite_hunt.inl suite_keybind.inl
+    suite_kray.inl suite_lightbake.inl suite_lightvis.inl suite_loottable.inl
+    suite_macrosim.inl suite_monster.inl suite_needs.inl suite_noise.inl
+    suite_npcpool.inl suite_packs.inl suite_particles.inl suite_peleng.inl
+    suite_perceive.inl suite_persist.inl suite_place.inl suite_prebuild.inl
+    suite_presence.inl suite_props.inl suite_props_game.inl suite_ragdoll_bubble.inl
+    suite_rebake.inl suite_rooms_object.inl suite_rpg.inl suite_samosbor.inl
+    suite_samosbor2.inl suite_samosborhud.inl suite_saveload.inl suite_serve.inl
+    suite_settle.inl suite_shield.inl suite_shooter.inl suite_shotsub.inl suite_soak.inl
+    suite_speech.inl suite_status.inl suite_surface.inl suite_utilai.inl suite_verbs.inl
+    suite_watch.inl suite_zonenav.inl verlet_test.cpp world_test.cpp zone_fixture.inl)
+set(GIGA_TEST_NAMES
+    world_test medium_test verlet_test game_test source_rules wired tables_fresh
+    csv_columns row_law doc_refs ladder)
+file(GLOB _gt_found RELATIVE "${GIGA_ROOT}/tests" "${GIGA_ROOT}/tests/*")
+foreach(_f IN LISTS _gt_found)
+    list(FIND GIGA_TEST_FILES "${_f}" _gti)
+    if(_gti EQUAL -1)
+        list(APPEND GIGA_FAILURES "tests/${_f}: новый тест вне закрытого списка — вводится только после обсуждения с владельцем (AGENTS.md); закон, который проверяет компилятор, — static_assert в коде игры")
+    endif()
+endforeach()
+foreach(_f IN LISTS GIGA_TEST_FILES)
+    if(NOT EXISTS "${GIGA_ROOT}/tests/${_f}")
+        list(APPEND GIGA_FAILURES "tests/${_f}: файла нет — вычеркни его из GIGA_TEST_FILES тем же коммитом (список только тает)")
+    endif()
+endforeach()
+file(STRINGS "${GIGA_ROOT}/CMakeLists.txt" _gt_calls REGEX "add_test[ \t]*\\(")
+set(_gt_names)
+foreach(_l IN LISTS _gt_calls)
+    if(_l MATCHES "^[ \t]*#")
+        continue()
+    endif()
+    if(_l MATCHES "add_test[ \t]*\\(NAME ([A-Za-z0-9_]+)")
+        list(APPEND _gt_names "${CMAKE_MATCH_1}")
+    else()
+        list(APPEND GIGA_FAILURES "CMakeLists.txt: add_test без NAME — закрытый список тестов не видит такую регистрацию")
+    endif()
+endforeach()
+foreach(_n IN LISTS _gt_names)
+    list(FIND GIGA_TEST_NAMES "${_n}" _gti)
+    if(_gti EQUAL -1)
+        list(APPEND GIGA_FAILURES "CMakeLists.txt: add_test ${_n} вне закрытого списка GIGA_TEST_NAMES — новый тест только после обсуждения с владельцем (AGENTS.md)")
+    endif()
+endforeach()
+foreach(_n IN LISTS GIGA_TEST_NAMES)
+    list(FIND _gt_names "${_n}" _gti)
+    if(_gti EQUAL -1)
+        list(APPEND GIGA_FAILURES "CMakeLists.txt: тест ${_n} из GIGA_TEST_NAMES не зарегистрирован — вычеркни строку тем же коммитом")
+    endif()
+endforeach()
+list(LENGTH GIGA_TEST_FILES _gt_nf)
+list(LENGTH _gt_names _gt_nn)
+message("GIGA_TESTS files=${_gt_nf} ctest=${_gt_nn}")
+
 # ── КОММЕНТАРИИ: ТРИ ОДНОСТРОЧНЫХ РОДА (AGENTS.md, закон 2026-12-02) ─────────
 # Блок длиннее двух строк, шапка файла, дата/§/S-номер в комментарии и хвост
 # у #include краснеют без ведомости; счёт строк и хвостов — потолок, только вниз.
