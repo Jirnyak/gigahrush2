@@ -392,7 +392,6 @@ inline constexpr float kFleeSpeed = kRunSpeedMps;
 
 inline constexpr float kErrandSpeed = kWalkSpeedMps;
 
-inline constexpr float kSeatArriveM = kCellSize * 0.35f;
 
 // ниже — поле без направления: бегство отдаёт тело прогулке, а не пишет нулевую скорость
 inline constexpr float kMinFleeGrad2 = 1e-10f;

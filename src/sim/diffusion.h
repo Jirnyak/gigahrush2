@@ -50,7 +50,6 @@ struct DiffusionScratch {
 
     std::vector<std::uint64_t> hotGroups;
 
-    bool geomDirty = false;
 
     bool walkable_ready() const { return !open.empty() && !faceX.empty(); }
 };
@@ -60,9 +59,6 @@ void diffusion_refresh_walkable(const MacroGrid& grid, DiffusionScratch& scratch
 void diffusion_mark_cell(const MacroGrid& grid, DiffusionScratch& scratch, int x,
                          int y, int z);
 
-inline void diffusion_mark_geometry_dirty(DiffusionScratch& scratch) {
-    scratch.geomDirty = true;
-}
 
 // Битсет и обнуление — одним вызовом: слот этажа переиспользуется, а поле реестра переживает этаж
 void diffusion_on_floor_built(World& world, DiffusionScratch& scratch,
@@ -103,7 +99,6 @@ struct DiffusionDriver {
     DiffusionStep last{};       // the most recent sweep's report; zeroed until the first
 };
 
-inline void diffusion_arm(DiffusionDriver& driver) { driver.hot = true; }
 
 float diffusion_driver_add(DiffusionDriver& driver, World& world, int x, int y, int z,
                            float amount, const std::string& field = kDangerField);

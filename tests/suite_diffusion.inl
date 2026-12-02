@@ -58,7 +58,6 @@ static void test_diffusion_all() {
         DiffusionScratch sc;
         diffusion_refresh_walkable(w.grid(), sc);
         CHECK(sc.walkable_ready());
-        CHECK(!sc.geomDirty); // a refresh clears the valve
         // All air, so the bitset must be entirely set: 2,097,152 open cells.
         CHECK(diffusion_open_count(sc) == kMacroCells);
 
@@ -360,25 +359,6 @@ static void test_diffusion_all() {
         diffusion_mark_cell(w.grid(), sc, -128, 256, 0);
         CHECK(diffusion_open_count(sc) == kMacroCells - 1u);
 
-        World v;
-        DiffusionScratch sv;
-        diffusion_refresh_walkable(v.grid(), sv);
-        diffusion_add(v, 64, 64, 64, 1.0f);
-        v.grid().fill_cell(65, 64, 64, kMatConcrete);
-        v.grid().fill_cell(63, 64, 64, kMatConcrete);
-        CHECK(diffusion_open_count(sv) == kMacroCells); // still stale at this point
-        diffusion_mark_geometry_dirty(sv);
-        CHECK(sv.geomDirty);
-        const DiffusionStep sd = diffusion_step(v, sv);
-        CHECK(!sv.geomDirty); // the sweep consumed the flag
-        CHECK(sd.openCells == static_cast<std::uint32_t>(kMacroCells - 2u));
-        CHECK(diffusion_at(v, 65, 64, 64) == 0.0f);
-        CHECK(diffusion_at(v, 63, 64, 64) == 0.0f);
-        // Idempotent: the valve is cheap enough to set every tick.
-        diffusion_mark_geometry_dirty(sv);
-        diffusion_mark_geometry_dirty(sv);
-        diffusion_step(v, sv);
-        CHECK(!sv.geomDirty);
     }
 
     { // ---- world-space sources land in the same cell the rest of the engine uses ----
@@ -540,32 +520,6 @@ static void test_diffusion_all() {
         // another World, not this one. A World IS one layer, so this is structural.
         CHECK(diffusion_at(a, 64, 64, 64) > 0.0f);
 
-        { // ---- diffusion_arm: the design's ONE footgun, and its documented repair ----
-            World d;
-            DiffusionDriver dd;
-            constexpr LayerId kLayerD = 11u;
-            diffusion_driver_on_floor_built(dd, d, kLayerD);
-
-            // Behind the driver's back, on purpose.
-            CHECK(diffusion_add(d, 64, 64, 64, kDangerUnit) == kDangerUnit);
-            CHECK(!dd.hot);           // the gate is still shut
-            CHECK(dd.deposits == 0u); // and the deposit was never counted
-            // Four cadence slots and the field does not move a cell. This is the frozen
-            // state the header warns about, stated as a work count.
-            for (std::uint64_t t = 25u; t <= 100u; t += 25u)
-                CHECK(!diffusion_tick(dd, d, kLayerD, t));
-            CHECK(dd.sweeps == 0u);
-            CHECK(diffusion_at(d, 64, 64, 64) == kDangerUnit); // untouched, not decayed
-
-            diffusion_arm(dd);
-            CHECK(dd.hot);
-            CHECK(diffusion_tick(dd, d, kLayerD, 125u));
-            CHECK(dd.sweeps == 1u);
-            CHECK(dd.last.present);
-            CHECK(dd.last.liveCells == 7u); // source plus its six open faces, exactly
-            CHECK(dd.hot);                  // live, so it keeps sweeping on its own now
-            CHECK(dd.deposits == 0u);       // arming is not a deposit
-        }
     }
 
     { // ---- the zero-group skip must not blind the stencil at a run boundary ----
@@ -646,7 +600,6 @@ static void test_diffusion_all() {
         CHECK(sc.open.size() == (kMacroCells + 63) / 64); // 32,768 words = 256 KiB
         CHECK(sc.back.size() == kMacroCells);             // one 8.00 MiB back buffer
         CHECK(sc.hotGroups.size() == 512u);               // 32,768 run bits = 4 KiB
-        CHECK(!sc.geomDirty);
         CHECK(last.liveCells * 20u < static_cast<std::uint32_t>(openCells));
 
         fp->fill(1.0f);

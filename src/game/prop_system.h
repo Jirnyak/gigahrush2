@@ -203,9 +203,6 @@ inline SeedCell seed_step(int x, int y, int z, int axis, int d) {
 
 inline bool is_solid_cell(CellType type) { return type != kCellAir; }
 
-std::uint32_t collect_interactable_positions(const Registry& reg, LayerId layer,
-                                             Interactable::Kind kind,
-                                             std::vector<vec3>& out);
 
 
 void prop_make_dynamic(Registry& reg, Entity prop, EventBus& bus);

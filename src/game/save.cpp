@@ -939,42 +939,6 @@ static_assert(kMaxLoadHops >= kFloorSlots,
 static_assert(kEmbodyCellSize == kCellSize,
               "embody and placement must agree on the size of a macro cell");
 
-LoadTravel travel_to_saved_floor(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
-                                 NpcPool& pool, FloorStreamer& streamer, Entity player,
-                                 int fromFloor, int targetFloor,
-                                 std::uint8_t arrivalCoord) {
-    LoadTravel out;
-    out.floor = fromFloor;
-    out.player = player;
-    if (const Transform* tr = ecs.try_get<Transform>(player)) out.layer = tr->layer;
-
-    if (targetFloor == fromFloor) {
-        out.arrived = true;
-        return out;
-    }
-    if (reg.module_at(targetFloor) == kInvalidModule) return out;
-
-    for (int hop = 0; hop < kMaxLoadHops && out.floor != targetFloor; ++hop) {
-        const int dir = targetFloor > out.floor ? +1 : -1;
-        NpcId pid = kInvalidNpc;
-        if (const NpcRef* ref = ecs.try_get<NpcRef>(out.player)) pid = ref->id;
-        if (pid == kInvalidNpc) break;
-
-        const RideResult ride = streamer.travel(stack, reg, ecs, pool, out.player,
-                                               out.floor, dir, arrivalCoord, pid);
-        if (!ride.moved) break;   // end of the stack, or the next floor would not load
-        out.player = ride.player;
-        out.layer = ride.layer;
-        out.floor = ride.floor;
-        out.moved = true;
-        ++out.hops;
-        if ((dir > 0 && out.floor > targetFloor) ||
-            (dir < 0 && out.floor < targetFloor))
-            break;
-    }
-    out.arrived = (out.floor == targetFloor);
-    return out;
-}
 
 void macro_cell_of(const vec3& pos, std::uint8_t& cx, std::uint8_t& cy,
                    std::uint8_t& cz) {

@@ -119,9 +119,6 @@ struct FloorRooms {
     // Потолки бинов [бин × kVerbCount], храповик как maxOffer (см. шапку).
     std::vector<std::int32_t> binCeil;
     std::int32_t maxOffer[kVerbCount] = {};
-    // Псевдонимы модуля: fnv1a(токен) -> id. Линейный список: их единицы
-    // на этаж (только авторские комнаты), поиск — по событию, не по тику.
-    std::vector<std::pair<std::uint32_t, RoomId>> aliases;
     // Клетки, объявленные дважды. Гейт: 0. Первый объявивший владеет клеткой
     // (детерминизм); второй считается вслух, а не молчит.
     std::uint32_t overlapCells = 0;
@@ -203,17 +200,6 @@ inline bool room_offers(const FloorRooms& fr, RoomId id, VerbId v) noexcept {
     if (id == kNoRoom || v >= kVerbCount) return false;
     return fr.room_declared(id)[v] > 0 || fr.room_supply(id)[v] > 0;
 }
-
-inline constexpr std::uint32_t room_alias_hash(const char* s) {
-    std::uint32_t h = 2166136261u; // FNV-1a offset basis
-    for (; *s != '\0'; ++s) {
-        h ^= static_cast<std::uint32_t>(static_cast<unsigned char>(*s));
-        h *= 16777619u; // kFnvPrime (ai.h) — constexpr-копия, тот же алгоритм
-    }
-    return h;
-}
-void room_alias(FloorRooms& fr, std::uint32_t aliasHash, RoomId id);
-RoomId room_find_alias(const FloorRooms& fr, std::uint32_t aliasHash);
 
 } // namespace giga::game
 

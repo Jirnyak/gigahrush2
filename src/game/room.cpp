@@ -15,7 +15,6 @@ void rooms_reset(FloorRooms& fr) {
     fr.declaredArchetypes.push_back({}); // слот 0: нулевой профиль декларации
     fr.supplies.clear();
     fr.supplies.push_back({});           // слот 0: нулевой запас комнаты
-    fr.aliases.clear();
     fr.overlapCells = 0;
     fr.refused = 0;
     fr.roomAt.assign(
@@ -272,14 +271,6 @@ void rooms_occupants_clear(FloorRooms& fr) {
     for (auto& rec : fr.records) rec.occupants = 0;
 }
 
-void room_alias(FloorRooms& fr, std::uint32_t aliasHash, RoomId id) {
-    fr.aliases.emplace_back(aliasHash, id);
-}
 
-RoomId room_find_alias(const FloorRooms& fr, std::uint32_t aliasHash) {
-    for (const auto& [h, id] : fr.aliases)
-        if (h == aliasHash) return id;
-    return kNoRoom;
-}
 
 } // namespace giga::game

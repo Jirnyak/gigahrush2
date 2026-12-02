@@ -53,14 +53,12 @@ struct FloorSpec {
 const FloorSpec& floor_spec(FloorKind kind);
 
 
-inline constexpr int kMobSoftCap = 384;
 
 // |этаж| / 25: эталон шагает по route-z ±50 через ~2 z на этаж — та же глубина |z| / 50
 float floor_depth01(int floor);
 
 int floor_danger(int floor);
 
-int floor_mob_count(int floor, const FloorSpec& spec);
 
 int floor_mob_tier(int floor);
 

@@ -116,13 +116,10 @@ static void test_rooms_deterministic_ids_and_alias() {
         std::int16_t declared[kVerbCount] = {};
         declared[kVerbSleep] = 30;
         (void)room_declare(*fr, &r1, 1, kRoomTagHermetic, 7, declared);
-        const RoomId lab = room_declare(*fr, r2, 2, 0, 0);
-        room_alias(*fr, room_alias_hash("yakov_lab"), lab);
+        (void)room_declare(*fr, r2, 2, 0, 0);
     }
     CHECK(a.size() == b.size());
     CHECK(a.roomAt == b.roomAt);
-    CHECK(room_find_alias(a, room_alias_hash("yakov_lab")) == 2);
-    CHECK(room_find_alias(a, room_alias_hash("no_such_room")) == kNoRoom);
     // Объявленное предложение неразрушимо и читается через акцессоры и фасад Room.
     const Room r = a.room(1);
     CHECK(r.declared[kVerbSleep] == 30);

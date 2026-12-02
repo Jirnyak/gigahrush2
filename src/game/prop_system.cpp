@@ -975,22 +975,6 @@ int room_stand_spots(const World& world, const FloorRooms& rooms,
     return n;
 }
 
-std::uint32_t collect_interactable_positions(const Registry& reg, LayerId layer,
-                                             Interactable::Kind kind,
-                                             std::vector<vec3>& out)
-{
-    std::uint32_t n = 0;
-    auto view = reg.view<const Transform, const Interactable>();
-    for (auto e : view) {
-        const auto& tr = view.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        const auto& ia = view.get<const Interactable>(e);
-        if (!ia.active || ia.kind != kind) continue;
-        out.push_back(tr.pos);
-        ++n;
-    }
-    return n;
-}
 
 std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
                                   vec3 bodyHalf, float totalKg,

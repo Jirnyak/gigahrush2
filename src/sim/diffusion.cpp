@@ -100,7 +100,6 @@ void diffusion_refresh_walkable(const MacroGrid& grid, DiffusionScratch& scratch
                 }
             }
         }
-    scratch.geomDirty = false;
     const double ms = std::chrono::duration<double, std::milli>(
                           std::chrono::steady_clock::now() - t0)
                           .count();
@@ -156,7 +155,7 @@ DiffusionStep diffusion_step(World& world, DiffusionScratch& scratch,
     out.present = true;
     Field<float>& f = *fp;
 
-    if (!scratch.walkable_ready() || scratch.geomDirty)
+    if (!scratch.walkable_ready())
         diffusion_refresh_walkable(world.grid(), scratch);
     if (scratch.back.size() != kMacroCells) scratch.back.resize(kMacroCells);
 

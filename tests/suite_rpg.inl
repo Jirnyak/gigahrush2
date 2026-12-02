@@ -55,7 +55,6 @@ static void test_rpg_derived() {
     CHECK(agi_attack_speed_mult_e3(r) == 1000);
     CHECK(agi_ranged_spread_mult_e3(r) == 1000);
     CHECK(int_xp_mult_e3(r) == 1000);
-    CHECK(int_psi_cost_mult_e3(r) == 1000);
 
     // LINEAR: STR at +1%/point. 10 points = x1.10 HP and x1.10 melee.
     r = fresh_rpg(1);
@@ -85,10 +84,7 @@ static void test_rpg_derived() {
     CHECK(agi_attack_speed_mult_e3(r) < 1000);
     CHECK(agi_ranged_spread_mult_e3(r) > 0);
 
-    // INVERSE: INT psi cost at k=0.035 — 10 points gives 1/1.35 = 0.7407 -> 741.
     r = fresh_rpg(1);
-    r.attr[static_cast<std::size_t>(Attr::Int)] = 10;
-    CHECK(int_psi_cost_mult_e3(r) == 741);
 
     // ASYMPTOTIC, and the ceiling is the whole point: INT's xp bonus saturates at
     // +100% (asymptote 1.0), so no number of points reaches x2.000.

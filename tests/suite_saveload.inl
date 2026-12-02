@@ -1340,100 +1340,6 @@ void snapshot_restores_the_row_not_the_body() {
     CHECK(pool.hp(id) == 32767);
 }
 
-void travel_drives_the_existing_elevator() {
-    Registry ecs;
-    NpcPool pool;
-    pool.init();
-    FloorRegistry reg;
-    LevelStack stack;
-
-    FloorStreamer stream;
-    stream.init(stack, /*keepRadius=*/0);   // two recyclable physical layers
-    stream.add_module(reg, /*number=*/0, FloorKind::Padic, /*seed=*/1u);
-    stream.add_module(reg, /*number=*/-8, FloorKind::Padic, /*seed=*/2u);
-    stream.add_module(reg, /*number=*/-26, FloorKind::Padic, /*seed=*/3u);
-    const std::uint32_t pop = floor_spec(FloorKind::Padic).population;
-
-    NpcId playerId = kInvalidNpc;
-    LoadResult start = stream.ensure_loaded(stack, reg, ecs, pool, 0, playerId);
-    CHECK(start.player != entt::null);
-    CHECK(playerId != kInvalidNpc);
-    Entity player = start.player;
-    CHECK(pool.count() == pop);   // only floor 0 seeded so far
-
-    // Already there: no hops, no state touched, and `arrived` is true — which is what
-    // tells the caller it does NOT need to re-arm the floor.
-    const LoadTravel here = travel_to_saved_floor(stack, reg, ecs, pool, stream, player,
-                                                  0, 0);
-    CHECK(here.arrived);
-    CHECK(!here.moved);
-    CHECK(here.hops == 0);
-    CHECK(here.player == player);
-    CHECK(here.floor == 0);
-    CHECK(pool.count() == pop);
-
-    // A floor this build's stack does not have. Refused whole: a load that travelled
-    // halfway is harder to explain than one that says it could not go.
-    const LoadTravel nowhere = travel_to_saved_floor(stack, reg, ecs, pool, stream,
-                                                     player, 0, -99);
-    CHECK(!nowhere.moved);
-    CHECK(!nowhere.arrived);
-    CHECK(nowhere.floor == 0);
-    CHECK(nowhere.player == player);
-    CHECK(stream.loaded(reg, 0));
-    CHECK(pool.count() == pop);
-
-    // Two labelled floors down, in one call. The sparse gap is the point: 0 -> -26 is
-    // not -26 hops, and `from + dir` lands on nothing for most of this stack.
-    const LoadTravel deep = travel_to_saved_floor(stack, reg, ecs, pool, stream, player,
-                                                  0, -26);
-    CHECK(deep.arrived);
-    CHECK(deep.moved);
-    CHECK(deep.hops == 2);              // via -8, the nearest label on the way
-    CHECK(deep.floor == -26);
-    CHECK(deep.player != entt::null);
-    CHECK(deep.player == player);       // тело едет, а не пересоздаётся
-    CHECK(ecs.valid(player));
-    player = deep.player;
-    // Same record throughout — the run is the record, not the entity.
-    CHECK(ecs.get<NpcRef>(player).id == playerId);
-    CHECK(pool.is_player(playerId));
-    CHECK(pool.embodied(playerId));
-    CHECK(ecs.get<Transform>(player).layer == deep.layer);
-    CHECK(deep.layer == reg.layer_at(-26));
-    // Only the destination is resident: keepRadius 0, so the two floors crossed folded
-    // back into the cold pool on the way through.
-    CHECK(stream.loaded(reg, -26));
-    CHECK(!stream.loaded(reg, 0));
-    CHECK(!stream.loaded(reg, -8));
-    // Each floor seeded its crowd exactly once, including the one only passed through.
-    CHECK(pool.count() == 3u * pop);
-
-    // And back up, to prove the direction is derived and not assumed.
-    const LoadTravel back = travel_to_saved_floor(stack, reg, ecs, pool, stream, player,
-                                                  -26, 0);
-    CHECK(back.arrived);
-    CHECK(back.hops == 2);
-    CHECK(back.floor == 0);
-    CHECK(pool.count() == 3u * pop);    // no per-visit growth on the return trip
-    CHECK(stream.loaded(reg, 0));
-    player = back.player;
-    CHECK(ecs.get<NpcRef>(player).id == playerId);
-    CHECK(ecs.get<Transform>(player).layer == back.layer);
-
-    // A body with no NpcRef cannot ride: `travel` would forward kInvalidNpc and
-    // `ensure_loaded` would designate a SECOND player on the destination floor.
-    Entity impostor = ecs.create();
-    ecs.emplace<Transform>(impostor, Transform{vec3{4.0f, 4.0f, 3.0f}, back.layer});
-    const LoadTravel refused = travel_to_saved_floor(stack, reg, ecs, pool, stream,
-                                                     impostor, 0, -8);
-    CHECK(!refused.moved);
-    CHECK(!refused.arrived);
-    CHECK(refused.floor == 0);
-    CHECK(!stream.loaded(reg, -8));
-    CHECK(pool.count() == 3u * pop);
-}
-
 void candidate_slot_recycled() {
     const std::uint32_t pop = floor_spec(FloorKind::Padic).population;
 
@@ -2417,6 +2323,5 @@ static void test_saveload_all() {
     saveload_test::placement_writes_the_body_or_nothing();
     saveload_test::support_gap_follows_the_gravity_frame();
     saveload_test::snapshot_restores_the_row_not_the_body();
-    saveload_test::travel_drives_the_existing_elevator();
     saveload_test::candidate_slot_recycled();
 }

@@ -57,20 +57,6 @@ static void test_eventsweb_all() {
     using namespace eventsweb;
 
     {
-        EventBus bus;
-        bus.init();
-        CHECK(!bus.logging());
-        bus.set_logging(true);
-        bus.publish(EventType::ItemTransferred, 1u, 2u, 3u, 1u);
-        bus.clear();
-        bus.publish(EventType::ItemTransferred, 4u, 5u, 6u, 2u);
-        CHECK(bus.size() == 1);          // the ring lost the first
-        CHECK(bus.log().size() == 2);    // the log did not
-        bus.clear_log();
-        CHECK(bus.log().empty());
-    }
-
-    {
         NpcPool pool;
         pool.init();
         Registry reg;

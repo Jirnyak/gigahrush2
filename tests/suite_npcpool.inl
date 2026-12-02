@@ -429,7 +429,6 @@ static void test_npcpool_all() {
         pool.rpg(a).attrPoints = 4;
         pool.rpg(a).attr[2] = 9;
         pool.set_name(a, "Ivan", "Petrov");
-        pool.set_design(a, true);
         pool.set_player(a, true);
         pool.set_embodied(a, true);
         pool.set_floor(a, -50);
@@ -460,7 +459,6 @@ static void test_npcpool_all() {
         CHECK(pool.flags(reborn) == static_cast<std::uint8_t>(NpcAlive));
         CHECK(!pool.embodied(reborn));
         CHECK(!pool.is_player(reborn));            // NpcPlayer must not come back
-        CHECK(!(pool.flags(reborn) & NpcDesign));  // nor an authored-NPC bit
         CHECK(pool.faction(reborn) == 0);
         CHECK(pool.hp(reborn) == 0 && pool.max_hp(reborn) == 0);
         CHECK(pool.cx(reborn) == 0 && pool.cy(reborn) == 0 && pool.cz(reborn) == 0);

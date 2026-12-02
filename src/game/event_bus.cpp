@@ -12,8 +12,6 @@ void EventBus::init() {
         cycle_[i] = 0;
         total_[i] = 0;
     }
-    logging_ = false;
-    log_.clear();
 }
 
 bool EventBus::publish(const Event& e) {
@@ -28,7 +26,6 @@ bool EventBus::publish(const Event& e) {
         ++cycle_[ix];
         ++total_[ix];
     }
-    if (logging_) log_.push_back(e);
     return true;
 }
 

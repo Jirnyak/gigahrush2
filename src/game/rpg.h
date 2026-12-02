@@ -65,7 +65,6 @@ std::uint16_t agi_move_speed_mult_e3(const RpgStats& r);
 std::uint16_t agi_attack_speed_mult_e3(const RpgStats& r);   // <1000 = faster
 std::uint16_t agi_ranged_spread_mult_e3(const RpgStats& r);  // <1000 = tighter
 std::uint16_t int_xp_mult_e3(const RpgStats& r);
-std::uint16_t int_psi_cost_mult_e3(const RpgStats& r);
 
 inline constexpr std::uint16_t kHeavyWeaponCooldownMs = 650;
 std::uint16_t str_heavy_weapon_speed_mult_e3(const RpgStats& r,

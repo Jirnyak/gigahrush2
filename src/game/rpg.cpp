@@ -20,7 +20,6 @@ constexpr float kAgiSpreadPerPoint = 0.12f;
 constexpr float kIntPsiPerPoint = 0.01f;
 constexpr float kIntXpBonusPerPoint = 0.08f;
 constexpr float kIntXpBonusAsymptote = 1.0f;
-constexpr float kIntPsiCostEfficiencyPerPoint = 0.035f;
 
 // Зажим в u16, а не перенос: переполненный множитель читался бы как дебафф
 std::uint16_t to_e3(float mult) {
@@ -158,10 +157,6 @@ std::uint16_t int_xp_mult_e3(const RpgStats& r) {
                                          kIntXpBonusAsymptote));
 }
 
-std::uint16_t int_psi_cost_mult_e3(const RpgStats& r) {
-    return to_e3(inverse_mult(attr_of(r, Attr::Int),
-                              kIntPsiCostEfficiencyPerPoint));
-}
 
 std::uint16_t str_heavy_weapon_speed_mult_e3(const RpgStats& r,
                                             std::uint16_t baseCooldownMs) {

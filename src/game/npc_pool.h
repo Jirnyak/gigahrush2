@@ -84,7 +84,6 @@ inline constexpr std::int16_t kRelFriendly    =   64;
 enum NpcFlag : std::uint8_t {
     NpcAlive    = 1u << 0,  // not dead (dead slots stay in the table)
     NpcEmbodied = 1u << 1,  // currently instantiated as an ECS entity
-    NpcDesign   = 1u << 2,  // authored NPC (vs procedurally generated)
     NpcPlayer   = 1u << 3,  // the record the camera+controller are attached to.
 };
 
@@ -120,10 +119,6 @@ public:
     void set_embodied(NpcId id, bool on) {
         if (on) flags_[id] |= NpcEmbodied;
         else    flags_[id] &= static_cast<std::uint8_t>(~NpcEmbodied);
-    }
-    void set_design(NpcId id, bool on) {
-        if (on) flags_[id] |= NpcDesign;
-        else    flags_[id] &= static_cast<std::uint8_t>(~NpcDesign);
     }
     void set_player(NpcId id, bool on) {
         if (on) flags_[id] |= NpcPlayer;

@@ -162,22 +162,6 @@ static void test_wall_interactables_seed_and_collect() {
         CHECK(litShields == 0);
     }
 
-    // collect_interactable_positions is the sim/HUD path — must see the same set.
-    std::vector<vec3> termPos, shieldPos;
-    game::collect_interactable_positions(reg, layer, game::Interactable::Kind::Terminal, termPos);
-    game::collect_interactable_positions(reg, layer, game::Interactable::Kind::ElectricalShield,
-                                         shieldPos);
-    CHECK(static_cast<int>(termPos.size()) == terms);
-    CHECK(static_cast<int>(shieldPos.size()) == shields);
-
-    for (const vec3& p : termPos) {
-        CHECK(std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z));
-        CHECK(p.x != 0.0f || p.y != 0.0f || p.z != 0.0f);
-    }
-    for (const vec3& p : shieldPos) {
-        CHECK(std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z));
-        CHECK(p.x != 0.0f || p.y != 0.0f || p.z != 0.0f);
-    }
 
     // Entities carry Transform.layer so a recycled LayerId slot can be cleared.
     auto view = reg.view<const game::Interactable, const Transform>();
@@ -216,14 +200,6 @@ static void test_wall_interactables_clear_is_layer_scoped() {
               count_kind(reg, layerB, game::Interactable::Kind::ElectricalShield) ==
           static_cast<int>(nB));
 
-    std::vector<vec3> emptyTerms;
-    game::collect_interactable_positions(reg, layerA, game::Interactable::Kind::Terminal, emptyTerms);
-    CHECK(emptyTerms.empty());
-    std::vector<vec3> stillThere;
-    game::collect_interactable_positions(reg, layerB, game::Interactable::Kind::Terminal, stillThere);
-    game::collect_interactable_positions(reg, layerB, game::Interactable::Kind::ElectricalShield,
-                                         stillThere);
-    CHECK(static_cast<int>(stillThere.size()) == static_cast<int>(nB));
 }
 
 
@@ -2237,32 +2213,6 @@ static void test_projectile_shatters_lamp_and_light_dies() {
 }
 
 
-static void test_sim_owned_terminals_seed_and_interact() {
-    Registry reg;
-    World world;
-    EventBus bus;
-    bus.init();
-    const LayerId layer = 21;
-    const std::uint32_t seed = 0xC0FFEEu;
-
-    // Z-up floor band with wall columns -- seed_wall_interactables needs air
-    // above solid floor + solid W/E/N/S. Tiny rooms under-seed for this salt.
-    paint_floor_band(world, /*x0*/2, /*x1*/70, /*zFloor*/5, /*y0*/2, /*y1*/70);
-
-    const std::uint32_t nWall = game::seed_wall_interactables(
-        reg, world, layer, seed, kLegacyWallBands, kLegacyWallBandCount);
-    CHECK(nWall > 0u);
-
-    std::vector<vec3> terms;
-    game::collect_interactable_positions(reg, layer, game::Interactable::Kind::Terminal, terms);
-    std::vector<vec3> shields;
-    game::collect_interactable_positions(reg, layer, game::Interactable::Kind::ElectricalShield, shields);
-    CHECK(terms.size() + shields.size() > 0u);
-
-    printf("[props] s20 sim-owned terminals: nWall=%u terms=%zu shields=%zu seed=ok\n",
-           nWall, terms.size(), shields.size());
-}
-
 static void test_anchor_validate_layer_filter() {
     Registry reg;
     World world;
@@ -2638,7 +2588,6 @@ void test_props_game_all() {
     test_lamp_rows_are_gpu_handoff_neon();
     test_projectile_shatters_lamp_and_light_dies();
     test_light_is_a_hang_not_a_model();
-    test_sim_owned_terminals_seed_and_interact();
     test_collect_static_prop_mesh_instances_shapes();
     test_corpse_and_loot_are_interactable();
 }

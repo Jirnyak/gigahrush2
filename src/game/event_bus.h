@@ -76,10 +76,6 @@ public:
 
     // Optional append-only history. Off by default. When on, every successfully
     // published event is also appended here and kept across clear() calls.
-    void set_logging(bool on) { logging_ = on; }
-    bool logging() const { return logging_; }
-    const std::vector<Event>& log() const { return log_; }
-    void clear_log() { log_.clear(); }
 
 private:
     std::vector<Event> ring_;  // fixed capacity, reused each cycle
@@ -87,8 +83,6 @@ private:
     std::uint64_t dropped_ = 0;
     std::uint32_t cycle_[kEventTypeCount] = {};
     std::uint64_t total_[kEventTypeCount] = {};
-    bool logging_ = false;
-    std::vector<Event> log_;   // grows only while logging_ is true
 };
 
 inline std::uint32_t pack_relation(std::int8_t v) {

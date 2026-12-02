@@ -15,7 +15,6 @@ public:
     GeigerSynth();
 
     void set_danger(float danger);
-    void set_rad_dose(float radDose);
     void set_radiation(float danger, float radDose = 0.0f);
     float get_danger() const { return danger_; }
     float get_rad_dose() const { return radDose_; }

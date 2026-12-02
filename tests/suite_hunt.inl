@@ -55,7 +55,6 @@ static void test_hunt_all() {
         pool.init();
         EventBus bus;
         bus.init();
-        bus.set_logging(true);
 
         const NpcId victimId = pool.spawn();
         pool.hp(victimId) = kFrailHp;
@@ -110,7 +109,7 @@ static void test_hunt_all() {
         CHECK(pool.alive(victimId));
         CHECK(pool.alive() == aliveBefore);
 
-        const std::size_t logBefore = bus.log().size();
+        const std::size_t logBefore = bus.size();
         CHECK(finalize_deaths(reg, stack, pool, bus, t) == 1);
         // ...and only now. NpcPool::kill was reached, the slot was NOT reclaimed, and
         // exactly one NpcDied names the victim and the killer.
@@ -119,12 +118,12 @@ static void test_hunt_all() {
         CHECK(pool.valid(victimId));                // an id stays valid forever
         CHECK(pool.alive() == aliveBefore - 1u);
         std::uint32_t died = 0;
-        for (std::size_t i = logBefore; i < bus.log().size(); ++i) {
-            if (bus.log()[i].type != EventType::NpcDied) continue;
+        for (std::size_t i = logBefore; i < bus.size(); ++i) {
+            if (bus.events()[i].type != EventType::NpcDied) continue;
             ++died;
-            CHECK(bus.log()[i].a == victimId);
-            CHECK(bus.log()[i].b == 0xFFu);         // a body, not a mob kind
-            CHECK(bus.log()[i].c ==
+            CHECK(bus.events()[i].a == victimId);
+            CHECK(bus.events()[i].b == 0xFFu);         // a body, not a mob kind
+            CHECK(bus.events()[i].c ==
                   static_cast<std::uint32_t>(entt::to_integral(mob)));
         }
         CHECK(died == 1);

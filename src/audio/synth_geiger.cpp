@@ -50,9 +50,6 @@ void GeigerSynth::set_danger(float danger) {
     danger_ = std::clamp(danger, 0.0f, 1.0f);
 }
 
-void GeigerSynth::set_rad_dose(float radDose) {
-    radDose_ = std::max(0.0f, radDose);
-}
 
 void GeigerSynth::set_radiation(float danger, float radDose) {
     danger_ = std::clamp(danger, 0.0f, 1.0f);

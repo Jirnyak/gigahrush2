@@ -311,19 +311,6 @@ inline constexpr std::uint8_t kArrivalCoord = 3;
 // Не меньше kFloorSlots: ход монотонен, каждую метку проходит не больше раза
 inline constexpr int kMaxLoadHops = 255;
 
-struct LoadTravel {
-    int floor = 0;                // where the player actually ended up
-    Entity player = entt::null;   // the CURRENT player entity: a ride rebuilds the body
-    LayerId layer = kInvalidLayer;
-    std::uint8_t hops = 0;        // labelled floors crossed
-    bool moved = false;           // the floor changed, so the caller must re-arm it
-    bool arrived = false;         // ...and it is the floor the save named
-};
-
-LoadTravel travel_to_saved_floor(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
-                                 NpcPool& pool, FloorStreamer& streamer, Entity player,
-                                 int fromFloor, int targetFloor,
-                                 std::uint8_t arrivalCoord = kArrivalCoord);
 
 inline constexpr int kPlaceRadius = 8;
 
