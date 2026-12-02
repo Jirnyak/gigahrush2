@@ -1981,7 +1981,7 @@ static void merge_ecs_prop_meshes(const Registry& reg, LayerId layer,
         if (m.shape >= static_cast<std::uint8_t>(gpu::kPropShapeCount)) continue;
         gpu::PropInstance pi{};
         pi.origin    = m.origin;
-        pi.rot       = quat_about_z(m.yaw);
+        pi.rot       = m.rot;
         pi.color     = m.color;
         pi.scale     = m.scale;
         pi.matId     = m.matId;

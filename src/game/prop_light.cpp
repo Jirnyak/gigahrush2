@@ -219,7 +219,7 @@ std::uint32_t collect_static_prop_mesh_instances(const Registry& reg, LayerId la
         PropMeshInstance inst{};
         inst.shape     = mesh.shape;
         inst.origin    = tr.pos;
-        inst.yaw       = mesh.yaw;
+        inst.rot       = mesh.q;
         inst.scale     = mesh.scale;
         inst.matId     = mesh.matId;
         inst.emissive  = mesh.emissive;

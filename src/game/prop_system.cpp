@@ -176,11 +176,11 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
     // плотности материала × объём (S11).
     vec3 half{0.2f, 0.2f, 0.2f};
     std::uint8_t matId = 0;
-    float meshYaw = 0.0f;
+    quat meshQ{};
     if (const auto* pm = reg.try_get<PropMesh>(prop)) {
         half = pm->scale * 0.5f;
         matId = pm->matId;
-        meshYaw = pm->yaw;
+        meshQ = pm->q;
     } else if (const auto* box = reg.try_get<AABB>(prop)) {
         half = box->half;
     }
@@ -232,7 +232,7 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
     // и меш кватернионом, поэтому half честно остаётся в авторском фрейме.
     {
         RigidBody& rb = reg.get<RigidBody>(prop);
-        rb.q = quat_about_z(meshYaw);
+        rb.q = meshQ;
         // КУВЫРОК ВЫВЕДЕН, НЕ НАЗНАЧЕН (S11; прежний w.z = 1.0 рад/с был
         // константой из ниоткуда и крутил даже лежащий restore-проп).
         // Скорость v приложена в точке крепления с рычагом arm от центра:
@@ -652,7 +652,7 @@ Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
     // PropMesh carries PropShape ordinal + instance payload for PropPass skin.
     PropMesh mesh{};
     mesh.shape     = static_cast<std::uint8_t>(meshKind);
-    mesh.yaw       = yaw;
+    mesh.q         = quat_about_z(yaw);
     mesh.matId     = matId;
     mesh.emissive  = emissive;
     mesh.flags     = flags;
@@ -971,20 +971,18 @@ Entity place_prop_at(Registry& reg, const World& world, LayerId layer,
     if (sf.columns == 0) return entt::null; // колонка не экспонирована — отказ
     const int axis = anchor_face_axis(at.face);
     const int dir = anchor_face_dir(at.face);
-    const bool wall = axis != 2;
-    // Модель вертится только по рысканью (шапка [prop_system.h]): поворот
-    // вокруг нормали стены выразить нечем — отказ, а не «не тот» поворот.
-    if (wall && at.spin != 0.0f) return entt::null;
 
     const PropDef& d = prop_def(id);
     const float hx0 = 0.5f * static_cast<float>(d.sizeXMm) * 0.001f;
     const float hy0 = 0.5f * static_cast<float>(d.sizeYMm) * 0.001f;
     const float hz0 = 0.5f * static_cast<float>(d.sizeZMm) * 0.001f;
-    const float yaw = wall ? prop_wall_yaw(at.face) : at.spin;
-    const float c = std::fabs(std::cos(yaw));
-    const float s = std::fabs(std::sin(yaw));
-    // Габарит повёрнутой коробки по осям мира.
-    const vec3 half{c * hx0 + s * hy0, s * hx0 + c * hy0, hz0};
+    // Габарит ПОВЁРНУТОЙ коробки по осям мира: |R| · h.
+    const vec3 ex = quat_rotate(at.q, vec3{1.0f, 0.0f, 0.0f});
+    const vec3 ey = quat_rotate(at.q, vec3{0.0f, 1.0f, 0.0f});
+    const vec3 ez = quat_rotate(at.q, vec3{0.0f, 0.0f, 1.0f});
+    const vec3 half{std::fabs(ex.x) * hx0 + std::fabs(ey.x) * hy0 + std::fabs(ez.x) * hz0,
+                    std::fabs(ex.y) * hx0 + std::fabs(ey.y) * hy0 + std::fabs(ez.y) * hz0,
+                    std::fabs(ex.z) * hx0 + std::fabs(ey.z) * hy0 + std::fabs(ez.z) * hz0};
     const float alongN = axis == 0 ? half.x : axis == 1 ? half.y : half.z;
 
     const SeedCell sup{at.cx, at.cy, at.cz};
@@ -1010,8 +1008,29 @@ Entity place_prop_at(Registry& reg, const World& world, LayerId layer,
                      half.y > kFootSkinM ? half.y - kFootSkinM : half.y,
                      half.z > kFootSkinM ? half.z - kFootSkinM : half.z};
     if (aabb_overlaps_solid(world, pos, probe)) return entt::null;
-    return spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf), id,
-                              layer, yaw, animPhase, /*flags*/ 0);
+    const Entity e = spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf),
+                                        id, layer, 0.0f, animPhase, /*flags*/ 0);
+    if (e != entt::null)
+        if (PropMesh* pm = reg.try_get<PropMesh>(e)) pm->q = at.q;
+    return e;
+}
+
+quat prop_orient_on_face(std::uint8_t face, float spin) {
+    const int axis = anchor_face_axis(face);
+    const float dir = static_cast<float>(anchor_face_dir(face));
+    // Наклон, переводящий +Z модели в нормаль грани, затем поворот вокруг неё.
+    quat tilt{};
+    constexpr float kHalfPi = 1.5707963267948966f;
+    if (axis == 2) {
+        if (dir < 0.0f) tilt = quat{1.0f, 0.0f, 0.0f, 0.0f};  // 180° вокруг X
+    } else {
+        // +Z → ±X: поворот вокруг Y на ±90°; +Z → ±Y: вокруг X на ∓90°.
+        const float a = (axis == 0 ? dir : -dir) * kHalfPi * 0.5f;
+        tilt = axis == 0 ? quat{0.0f, std::sin(a), 0.0f, std::cos(a)}
+                         : quat{std::sin(a), 0.0f, 0.0f, std::cos(a)};
+    }
+    // Поворот вокруг нормали в мире = поворот вокруг +Z модели до наклона.
+    return quat_mul(tilt, quat_about_z(spin));
 }
 
 bool interact_fits_room(InteractId id,

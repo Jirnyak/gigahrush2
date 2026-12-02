@@ -90,6 +90,10 @@ void full_round_trip() {
         /*anim*/ 42, /*flags*/ 0);
     CHECK(lamp != entt::null);
     CHECK(attach_prop_light(reg, lamp, LightId::BareBulb) == lamp);
+    // ОРИЕНТАЦИЯ СТАТИКИ — кватернион (v15, «модуль = редактор»): лампа наклонена
+    // «из стены» с поворотом — сейв обязан вернуть поворот бит-в-бит, не рысканье.
+    const quat kTilt = prop_orient_on_face(anchor_face_pack(0, +1), 0.3f);
+    reg.get<PropMesh>(lamp).q = kTilt;
     // Выключенный интерактор (kPropRecInactive) — ТЕРМИНАЛ: лампа с чистки
     // 2026-11-07 сценография и компонента не носит, а экран терминала —
     // живой будущий писатель active=false («выключили — погас»).
@@ -254,6 +258,9 @@ void full_round_trip() {
                           static_cast<float>(
                               light_def(LightId::BareBulb).radiusMm) * 0.001f);
                     CHECK(pl->dropM == reg2.get<PropMesh>(le).scale.z * 0.5f);
+                    const quat rq = reg2.get<PropMesh>(le).q;
+                    CHECK(rq.x == kTilt.x && rq.y == kTilt.y && rq.z == kTilt.z &&
+                          rq.w == kTilt.w);
                 }
                 if (pl->lightId == static_cast<std::uint16_t>(LightId::Terminal))
                     ++crtLights;

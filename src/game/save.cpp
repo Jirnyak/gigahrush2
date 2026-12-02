@@ -422,8 +422,7 @@ void visit_prop_rec(Ar& ar, R& rec) {
     ar.u16(rec.propId);
     ar.u8(rec.flags);
     visit_vec3(ar, rec.pos);
-    ar.f32(rec.yaw);
-    ar.f32(rec.q.x); // ориентация лежащего тела (v4) — см. PropRecord
+    ar.f32(rec.q.x); // ориентация вещи (v15: и статики) — см. PropRecord
     ar.f32(rec.q.y);
     ar.f32(rec.q.z);
     ar.f32(rec.q.w);
@@ -959,7 +958,7 @@ std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
         rec.propId = static_cast<std::uint16_t>(reg.get<const PropOf>(e).id);
         rec.pos = t.pos;
         if (const PropMesh* pm = reg.try_get<PropMesh>(e)) {
-            rec.yaw = pm->yaw;
+            rec.q = pm->q;
             rec.animPhase = pm->animPhase;
             rec.meshFlags = pm->flags;
         }
@@ -1096,7 +1095,7 @@ std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
         // судьбу записи решает проба ниже, потеря вещи молчанием запрещена.
         Entity e = spawn_prop_from_id(reg, world, rec.pos, rec.anchor,
                                       static_cast<PropId>(rec.propId), layer,
-                                      rec.yaw, rec.animPhase, /*flags*/ 0,
+                                      0.0f, rec.animPhase, /*flags*/ 0,
                                       /*gateAnchor=*/false);
         if (e == entt::null) continue; // невалидная строка таблицы
         if (interact_valid(static_cast<InteractId>(rec.interactId)))
@@ -1107,6 +1106,10 @@ std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
             // Верните флаги как были: attach_prop_light уже вклеил мерцание
             // из таблицы, запись хранит точное поле (яблоко от яблока — бит в бит).
             pm->flags = rec.meshFlags;
+            // Ориентация вещи (v15) — до детача: тот сеет тело из `PropMesh::q`.
+            const float ql2 = rec.q.x * rec.q.x + rec.q.y * rec.q.y +
+                              rec.q.z * rec.q.z + rec.q.w * rec.q.w;
+            if (ql2 > 0.5f) pm->q = rec.q;
         }
         if (rec.flags & kPropRecInactive)
             if (Interactable* ia = reg.try_get<Interactable>(e))
@@ -1125,7 +1128,7 @@ std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
         if ((rec.flags & kPropRecDetached) || !anchor_alive(world, rec.anchor))
             prop_detach(reg, e, bus);
         // Снятая при выгрузке ориентация тела возвращается ПОВЕРХ детача
-        // (тот сеет q из yaw как дефолт): лежавший на боку встаёт на бок.
+        // (тот сеет q из `PropMesh::q`): лежавший на боку встаёт на бок.
         // Нулевой кватернион означает пустую запись, ненулевой (включая 180°,
         // где w == 0) восстанавливается целиком.
         const float qLen2 = rec.q.x * rec.q.x + rec.q.y * rec.q.y +

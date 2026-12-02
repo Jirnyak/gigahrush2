@@ -605,11 +605,9 @@ struct PropRecord {
     std::uint16_t propId = 0;   // строка props.csv (PropId)
     std::uint8_t flags = 0;     // kPropRec*
     vec3 pos{};
-    float yaw = 0.0f;
-    // Ориентация ТЕЛА лежащего пропа (v4, 2026-08-31): без неё загрузка
-    // ставила упавший проп «стоймя» в позу yaw — restore шёл через
-    // prop_detach, а тот сеет q из yaw. Осмыслена под kPropRecDetached;
-    // у якорной статики ориентация — сам yaw, как и была.
+    // ОРИЕНТАЦИЯ ВЕЩИ (v15, 2026-12-01): у якорной статики — `PropMesh::q`, у
+    // сорванной — поворот тела солвера (v4: без него упавший проп вставал
+    // стоймя). Поле `yaw` записи снято вместе со скаляром в PropMesh.
     quat q{};
     std::uint8_t animPhase = 0;
     std::uint8_t meshFlags = 0; // PropMesh.flags как есть (мерцание и пр.)
@@ -660,7 +658,7 @@ struct FloorEntityState {
 // Проводные ширины записей. Якорь: клетка 3×u8 (макро-координаты — байты по
 // построению) + субвоксель 3×u8 + грань u8 = 7.
 inline constexpr std::size_t kPropRecWire =
-    2 + 1 + 12 + 4 + 16 + 1 + 1 + 7 + 4 + 2 + 2;          // 52: +2 lightId (v10), +2 interactId (v11)
+    2 + 1 + 12 + 16 + 1 + 1 + 7 + 4 + 2 + 2;              // 48: +2 lightId (v10), +2 interactId (v11), −4 yaw (v15)
 inline constexpr std::size_t kPropRecContainerWire = 1 + 1 + 64 * 5; // 322
 inline constexpr std::size_t kPickupRecWire = 2 + 2 + 1 + 12;        // 17
 
@@ -745,7 +743,11 @@ inline constexpr std::uint32_t kFloorMagic = 0x46324847u; // 'G','H','2','F'
 // v13 -> v14 (2026-12-01, линия Б, И5в+г): вместо силуэта CorpseRecord несёт
 // ВХОДЫ вида (пол, возраст, фракция, зерно; +6 Б, 361 -> 367) — труп после
 // загрузки лежит в том же наряде, с той же причёской и палитрой.
-inline constexpr std::uint32_t kFloorFileVersion = 14u;
+// v14 -> v15 (2026-12-01, сессия стенда, согласие линии А): ориентация пропа —
+// кватернион (`PropMesh::q`, «модуль = редактор»); PropRecord теряет `yaw`
+// (−4 Б), статика едет полем `q`. v14 прочитался бы со сдвигом полей —
+// отклоняется (BadVersion).
+inline constexpr std::uint32_t kFloorFileVersion = 15u;
 inline constexpr std::size_t kFloorHeaderWire = 16;
 
 // Encode the World + сущности этажа into a complete floor file

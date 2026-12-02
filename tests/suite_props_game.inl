@@ -1960,7 +1960,7 @@ static void test_detached_prop_is_rigid_body() {
     // его в тело (до фикса 2026-08-31 q стартовал identity и проп скакал
     // ровно на -yaw в кадр отрыва).
     const float testYaw = 1.5707963f;
-    reg.get<game::PropMesh>(e).yaw = testYaw;
+    reg.get<game::PropMesh>(e).q = quat_about_z(testYaw);
 
     world.grid().clear_cell(7, 3, 7);
     const std::vector<std::uint32_t> dirty{

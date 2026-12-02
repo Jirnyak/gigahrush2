@@ -637,14 +637,16 @@ static void test_place_at_universal_verb() {
         CHECK(std::fabs(reg.get<const Transform>(tB).pos.x -
                         reg.get<const Transform>(tA).pos.x - 7.0f * kVoxelSize) < 1e-4f);
     // ПОВОРОТ вокруг нормали пола.
-    at.cx = 17; at.su = 3; at.spin = 1.5707963f;
+    at.cx = 17; at.su = 3; at.q = prop_orient_on_face(up, 1.5707963f);
     const Entity tS = place_prop_at(reg, world, layer, at, PropId::KitchenTable);
     CHECK(tS != entt::null);
-    if (tS != entt::null)
-        CHECK(std::fabs(reg.get<const PropMesh>(tS).yaw - 1.5707963f) < 1e-6f);
+    if (tS != entt::null) {
+        const quat q = reg.get<const PropMesh>(tS).q;   // на полу — рысканье
+        CHECK(std::fabs(q.z - std::sin(0.785398f)) < 1e-5f && std::fabs(q.w - std::cos(0.785398f)) < 1e-5f);
+    }
 
     // НЕТ ОПОРЫ — отказ: клетка над полом — воздух, её «верха» нет.
-    PropPlace air = at; air.cz = 10; air.spin = 0.0f;
+    PropPlace air = at; air.cz = 10; air.q = quat{};
     const int before = layer_props(reg, layer);
     CHECK(place_prop_at(reg, world, layer, air, PropId::KitchenTable) == entt::null);
     CHECK(layer_props(reg, layer) == before);
@@ -655,7 +657,7 @@ static void test_place_at_universal_verb() {
     PropPlace bed; bed.cx = 20; bed.cy = 15; bed.cz = 9; bed.face = up;
     bed.su = 5; bed.sv = 3;
     CHECK(place_prop_at(reg, world, layer, bed, PropId::BedCot) == entt::null);
-    bed.spin = 1.5707963f;
+    bed.q = prop_orient_on_face(up, 1.5707963f);
     CHECK(place_prop_at(reg, world, layer, bed, PropId::BedCot) != entt::null);
     // ...а многоклеточная вещь законна, пока соседняя клетка свободна: та же
     // койка вдоль x у края клетки 11 заходит в клетку 12 — стоит.
@@ -670,16 +672,26 @@ static void test_place_at_universal_verb() {
         CHECK(edge > 12.0f * kCellSize);   // и правда в двух клетках
     }
 
-    // СТЕНА: вещь стоит прямо, спиной к опоре; поворот вокруг нормали стены
-    // выразить нечем до кватерниона — отказ, а не «не тот» поворот.
+    // СТЕНА, ЛЮБАЯ ОРИЕНТАЦИЯ (кватернион): прямо стоящая вещь отходит от стены
+    // на полширины по X; та же вещь, «растущая» из стены (`prop_orient_on_face`),
+    // — на полвысоты; высота над опорой — от ПОВЁРНУТОЙ коробки.
     PropPlace w; w.cx = 21; w.cy = 12; w.cz = 10; w.face = anchor_face_pack(0, -1);
-    w.su = 3; w.sv = 3; w.spin = 0.5f;
-    CHECK(place_prop_at(reg, world, layer, w, PropId::KitchenTable) == entt::null);
-    w.spin = 0.0f;
-    const Entity onWall = place_prop_at(reg, world, layer, w, PropId::KitchenTable);
-    CHECK(onWall != entt::null);
-    if (onWall != entt::null)
-        CHECK(reg.get<const PropMesh>(onWall).yaw == prop_wall_yaw(w.face));
+    w.su = 3; w.sv = 3;
+    const float wallPlane = 21.0f * kCellSize;
+    const float hx0 = 0.5f * static_cast<float>(td.sizeXMm) * 0.001f;
+    const Entity upright = place_prop_at(reg, world, layer, w, PropId::KitchenTable);
+    CHECK(upright != entt::null);
+    if (upright != entt::null)
+        CHECK(std::fabs(reg.get<const Transform>(upright).pos.x - (wallPlane - hx0 - 0.01f)) < 1e-4f);
+    w.cy = 14; w.q = prop_orient_on_face(w.face, 0.0f);
+    const Entity grows = place_prop_at(reg, world, layer, w, PropId::KitchenTable);
+    CHECK(grows != entt::null);
+    if (grows != entt::null) {
+        CHECK(std::fabs(reg.get<const Transform>(grows).pos.x - (wallPlane - tHalfH - 0.01f)) < 1e-4f);
+        // «Верх» модели смотрит по нормали стены (−X).
+        const vec3 upv = quat_rotate(reg.get<const PropMesh>(grows).q, vec3{0.0f, 0.0f, 1.0f});
+        CHECK(upv.x < -0.999f);
+    }
 
     // СЕТКА — вызов глагола в цикле: ряды столов 3 × 3.
     int grid = 0;
