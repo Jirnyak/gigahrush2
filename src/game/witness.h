@@ -53,7 +53,7 @@
 #include "game/event_bus.h"
 #include "game/faction_relations.h"
 #include "game/npc_pool.h"
-#include "game/perceive.h"       // kWitnessSightM, kEyeLiftM — глаз тела
+#include "game/perceive.h"       // kWitnessSightM — дальность глаза тела
 #include "game/room.h"
 #include "game/verb_table.h"
 #include "world/level_stack.h"
@@ -64,9 +64,9 @@ class World;
 
 namespace giga::game {
 
-// Глаз тела (`kWitnessSightM`, `kEyeLiftM`) — в [perceive.h]: дальность и
-// высота глаза есть свойство ТЕЛА, свидетель их только читает (срез 4 лестницы
-// S33, 2026-12-01; до того восприятие тел включало ступень фракций ради глаза).
+// Глаз тела — дальность `kWitnessSightM` ([perceive.h]) и точка `body_eye`
+// ([embody.h], Ш2б): свойство ТЕЛА, свидетель их только читает (срез 4
+// лестницы S33, 2026-12-01; до того восприятие тел включало ступень фракций).
 
 // Дверь факта деяния (`deed_publish`, `kDeedNotPerson`, кодек слова `c`) —
 // в [deed.h], класс шины: производители ступени тел зовут её, не зная ступени

@@ -147,10 +147,13 @@ Run measure(const World& world, const std::vector<Spot>& spots, int n,
             pool.height_mm(id) = 1750;
             reg.emplace<NpcRef>(e, NpcRef{id});
         }
-        eyes.push_back(vec3{pos.x, pos.y, pos.z + kEyeLiftM});
+        eyes.push_back(reg.all_of<AABB>(e)
+                           ? body_eye(pos, reg.get<AABB>(e).half,
+                                      steer_frame_of(&world.gravity()))
+                           : pos);
     }
     const GravityFrame gf = steer_frame_of(&world.gravity());
-    look_step(reg, layer, gf);  // взгляд новорождённых — из тождества
+    look_step(reg, layer, gf, 0);  // взгляд новорождённых — из тождества
 
     Run r{};
     PerceiveTick sum{};

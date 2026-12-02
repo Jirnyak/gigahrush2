@@ -402,6 +402,8 @@ inline Entity spawn_mob(Registry& reg, LayerId layer, MobKind k, const vec3& pos
     reg.emplace<Velocity>(e, Velocity{});
     reg.emplace<MobRef>(e, MobRef{static_cast<std::uint8_t>(k), 1, 40, 40});
     reg.emplace<Look>(e, Look{gaze});
+    // Габарит тела: глаз — доля роста по оси гравитации (`body_eye`, Ш2б).
+    reg.emplace<AABB>(e, AABB{vec3{0.4f, 0.4f, 0.9f}});
     return e;
 }
 
@@ -826,10 +828,17 @@ static void test_noise_passes_the_wall_that_stops_sight(MacroGrid& grid) {
     // счётчики, а скорость только подтверждает, что тело вообще поехало.
     CHECK(noise_publish(f, 0, preyAt, loud_profile(30.0f), 0) != 0);
 
-    // ПУТЬ ГЛАЗА — НА ВЫСОТЕ ГЛАЗА, А НЕ ПОЛА: `kEyeLiftM` = 0.6 м поднимает
-    // оба конца, и луч идёт на z = 3.6 м, то есть внутри клетки z=1 (2..4 м).
-    const vec3 eye{eyeAt.x, eyeAt.y, eyeAt.z + kEyeLiftM};
-    const vec3 target{preyAt.x, preyAt.y, preyAt.z + kEyeLiftM};
+    // ПУТЬ ГЛАЗА — НА ВЫСОТЕ ГЛАЗА, А НЕ ПОЛА: глаз тела (`body_eye`, Ш2б)
+    // поднимает оба конца на долю роста, и луч идёт около z = 3.75 м, то есть
+    // внутри клетки z=1 (2..4 м).
+    const GravityFrame gf0 = steer_frame_of(nullptr);
+    const AABB* mBox = reg.valid(m) ? reg.try_get<AABB>(m) : nullptr;
+    const AABB* pBox = reg.valid(prey) ? reg.try_get<AABB>(prey) : nullptr;
+    CHECK(mBox != nullptr && pBox != nullptr);
+    if (mBox == nullptr || pBox == nullptr) return;
+    const vec3 eye = body_eye(eyeAt, mBox->half, gf0);
+    const vec3 target = body_eye(preyAt, pBox->half, gf0);
+    CHECK(cell_of_metres(eye.z) == 1 && cell_of_metres(target.z) == 1);
     // ДВЕРЬ ПИНИТСЯ ДО ПРОХОДА: если фикстура промахнулась мимо луча, падёт
     // ЭТА строка, а не пять ниже — отказ назван там, где он произошёл.
     CHECK(!sight_blocked(grid, eye, target));
@@ -1100,7 +1109,7 @@ static void test_noise_moves_a_monster_that_cannot_see_you() {
             CHECK(gt.bogus == 0u);
             CHECK(gt.unresolved == 0u);
             CHECK(gt.foreign == 0u);
-            look_step(r->reg, 0, gf);
+            look_step(r->reg, 0, gf, 0);
             physics_step(r->reg, stack, dt);
             // Fire once, on tick 0. The silent run fires the same shot with no sink,
             // so the projectile, the ammo spend and the cooldown are identical and the

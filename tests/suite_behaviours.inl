@@ -167,7 +167,7 @@ inline void steer_tick(Registry& reg, const MacroGrid& grid, NpcPool& pool,
     // отличающаяся РОВНО одним прогревом перед первым тиком; прогрев
     // обязателен, потому что тело, только что рождённое стендом, взгляда ещё
     // не имеет, и первый тик судил бы отсутствие компоненты.
-    const LookTick lt = look_step(reg, layer, steer_frame_of(nullptr));
+    const LookTick lt = look_step(reg, layer, steer_frame_of(nullptr), 0);
     // САМОПРОВЕРКА ПИСАТЕЛЯ, НА КАЖДОМ ТИКЕ. Тело с тождеством обязано уйти
     // РОВНО В ОДИН из трёх исходов — взгляд из камеры, сдвинут ходом, держит
     // прежний. Остаток означал бы тело, которое проход посчитал и не написал,
@@ -1115,7 +1115,7 @@ static void test_behaviours_all() {
         // ходьбы (их заморозка обязана погасить).
         reg.get<Velocity>(watched).v = vec3{0.125f, 3.0f, 4.0f};
         for (std::uint64_t t = 0; t < kWanderPeriod; ++t) {
-            const LookTick lt = look_step(reg, layer, steer_frame_of(&sideways));
+            const LookTick lt = look_step(reg, layer, steer_frame_of(&sideways), 0);
             CHECK(lt.moved + lt.held + lt.human == lt.bodies);
             wander_step(reg, grid, pool, zn, layer, t, &sideways);
             const GuideTick gt = guide_step(reg, zn, layer, t, &sideways, nullptr);
@@ -1487,7 +1487,7 @@ static void test_behaviours_all() {
             reg.emplace<Velocity>(prop, Velocity{vec3{3.0f, 0.0f, 0.0f}});
         }
 
-        const LookTick born = look_step(reg, layer, steer_frame_of(nullptr));
+        const LookTick born = look_step(reg, layer, steer_frame_of(nullptr), 0);
         std::fprintf(stderr,
                      "[behaviours] look_step: тел %u, рождены %u, ход %u, "
                      "держат %u, камера %u\n",
@@ -1523,7 +1523,7 @@ static void test_behaviours_all() {
         // двумерность, которую блок 8г только что похоронил: взгляд в пол
         // стал бы взглядом в горизонт.
         reg.get<CameraTag>(human).pitch = -0.6f;   // смотрит ВНИЗ
-        const LookTick pitched = look_step(reg, layer, steer_frame_of(nullptr));
+        const LookTick pitched = look_step(reg, layer, steer_frame_of(nullptr), 0);
         CHECK(pitched.human == 1u);
         const vec3 wantDown = camera_forward(1.5707963f, -0.6f);
         CHECK(reg.get<const Look>(human).dir.z == wantDown.z);
@@ -1533,7 +1533,7 @@ static void test_behaviours_all() {
         // ноль был бы слепотой, а слепой житель не морозит Скульптуру и не
         // ловит удар в спину.
         reg.get<Velocity>(walker).v = vec3{0.0f, 0.0f, 0.0f};
-        const LookTick stopped = look_step(reg, layer, steer_frame_of(nullptr));
+        const LookTick stopped = look_step(reg, layer, steer_frame_of(nullptr), 0);
         CHECK(stopped.born == 0u);   // второй раз никто не рождается
         CHECK(stopped.moved == 0u);
         CHECK(stopped.held == 2u);
@@ -1546,13 +1546,13 @@ static void test_behaviours_all() {
         // прошла бы и для писателя, читающего неравенство наоборот.
         reg.get<Velocity>(walker).v =
             vec3{0.0f, kWalkSpeedMps * kLookMovingFrac * 0.5f, 0.0f};
-        const LookTick creep = look_step(reg, layer, steer_frame_of(nullptr));
+        const LookTick creep = look_step(reg, layer, steer_frame_of(nullptr), 0);
         CHECK(creep.moved == 0u);
         CHECK(creep.held == 2u);
         CHECK(near_eq(reg.get<const Look>(walker).dir.x, 1.0f));
         reg.get<Velocity>(walker).v =
             vec3{0.0f, kWalkSpeedMps * kLookMovingFrac * 2.0f, 0.0f};
-        const LookTick crawl = look_step(reg, layer, steer_frame_of(nullptr));
+        const LookTick crawl = look_step(reg, layer, steer_frame_of(nullptr), 0);
         CHECK(crawl.moved == 1u);
         CHECK(near_eq(reg.get<const Look>(walker).dir.y, 1.0f));
 
@@ -1564,7 +1564,7 @@ static void test_behaviours_all() {
         sideways.regime = GravityRegime::PosX;
         sideways.global = vec3{9.81f, 0.0f, 0.0f};
         reg.get<Velocity>(walker).v = vec3{5.0f, kWalkSpeedMps, 0.0f};
-        const LookTick side = look_step(reg, layer, steer_frame_of(&sideways));
+        const LookTick side = look_step(reg, layer, steer_frame_of(&sideways), 0);
         CHECK(side.moved == 1u);
         const vec3 sideDir = reg.get<const Look>(walker).dir;
         CHECK(sideDir.x == 0.0f);
@@ -1579,7 +1579,7 @@ static void test_behaviours_all() {
         reg.get<CameraTag>(human).yaw = 0.0f;
         reg.get<CameraTag>(human).pitch = 0.0f;   // ровно вдоль оси гравитации
         const LookTick sideHuman =
-            look_step(reg, layer, steer_frame_of(&sideways));
+            look_step(reg, layer, steer_frame_of(&sideways), 0);
         CHECK(sideHuman.human == 1u);
         CHECK(reg.get<const Look>(human).dir.x == 1.0f);
         CHECK(near_eq(vec_len(reg.get<const Look>(human).dir), 1.0f));
@@ -2138,7 +2138,7 @@ static void test_behaviours_all() {
 
             // Взгляд человека пишет проход, из камеры; (1,0,0) при yaw = 0 —
             // монстр за спиной, пеленг жертва→монстр равен (−1.5, 0, 0).
-            (void)look_step(regBehind, layer, steer_frame_of(nullptr));
+            (void)look_step(regBehind, layer, steer_frame_of(nullptr), 0);
             CHECK(regBehind.get<const Look>(pEnt).dir.x == 1.0f);
             std::uint32_t swings = mob_attack_step(regBehind, grid, poolBehind, busBehind, layer, 0.008f, 0);
             CHECK(swings == 1u);
@@ -2160,7 +2160,7 @@ static void test_behaviours_all() {
             spawn_at(regFacing, layer, MobKind::Bezekhiy, facingPos);
 
             // Та же камера, тот же писатель — монстр теперь ПЕРЕД лицом.
-            (void)look_step(regFacing, layer, steer_frame_of(nullptr));
+            (void)look_step(regFacing, layer, steer_frame_of(nullptr), 0);
             CHECK(regFacing.get<const Look>(pEnt).dir.x == 1.0f);
             std::uint32_t swings = mob_attack_step(regFacing, grid, poolFacing, busFacing, layer, 0.008f, 0);
             CHECK(swings == 1u);
@@ -2198,7 +2198,7 @@ static void test_behaviours_all() {
             std::uint32_t swings = 0;
             std::uint64_t t = 0;
             for (; t < 64; ++t) {
-                (void)look_step(r, layer, steer_frame_of(nullptr));
+                (void)look_step(r, layer, steer_frame_of(nullptr), 0);
                 (void)gaze_lock_step(r, p, layer, t);
                 swings += mob_attack_step(r, grid, p, b, layer, kSimDt, t);
             }
@@ -2212,7 +2212,7 @@ static void test_behaviours_all() {
             r.get<CameraTag>(person).yaw = 3.14159265f;
             std::uint32_t freeSwings = 0;
             for (std::uint64_t k = 0; k < 64 && freeSwings == 0; ++k, ++t) {
-                (void)look_step(r, layer, steer_frame_of(nullptr));
+                (void)look_step(r, layer, steer_frame_of(nullptr), 0);
                 (void)gaze_lock_step(r, p, layer, t);
                 freeSwings += mob_attack_step(r, grid, p, b, layer, kSimDt, t);
             }

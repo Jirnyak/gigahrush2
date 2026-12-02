@@ -8058,7 +8058,8 @@ int main(int argc, char** argv) {
                 // читает взгляд, отставший на один тик, — величина выводится
                 // из СОСТОЯНИЯ, а не из истории (CANON S16.9, марковость).
                 lookTick = game::look_step(reg, activeLayer,
-                                           steer_frame_of(&activeWorld.gravity()));
+                                           steer_frame_of(&activeWorld.gravity()),
+                                           simTick);
 
                 // ЖИТЕЛЬ ОТКРЫВАЕТ ДВЕРЬ — вживлено 2026-09-30. Сразу ПОСЛЕ
                 // ходьбы: тело уже на своей тиковой позиции, поэтому «дошёл до

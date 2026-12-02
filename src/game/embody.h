@@ -28,6 +28,7 @@
 #include "ecs/components.h"
 #include "ecs/registry.h"
 #include "game/npc_pool.h"
+#include "world/gravity.h" // GravityFrame — «верх» глаза тела
 #include "world/types.h" // kVoxelSize — вывод kBodyClearanceSub
 
 namespace giga {
@@ -143,6 +144,14 @@ void body_forces(Climb& c, float bodyKg, const RpgStats& sheet);
 // The eye height for a body of this stature (world units above Transform::pos).
 // Eyes sit a little below the crown; whoever holds the camera sees from here.
 float body_eye_height(std::uint16_t height_mm);
+
+// ГЛАЗ ТЕЛА — ОДИН НА ДВИЖОК (шутер Ш2б, [markoaudit/plans/shooter.md] §5б п.2):
+// центр тела + «верх» кадра гравитации × подъём глаза от роста — того же, что у
+// `body_eye_height` (камера носителя). Рост — габарит тела вдоль оси гравитации
+// (AABB): житель, монстр и тело без записи одним законом. Заменил три числа
+// (0.6 «kEyeLiftM» восприятия, 0.7 по умолчанию, h·0.43 камеры) и букву Z.
+float eye_lift_of_height(float heightM);
+vec3 body_eye(const vec3& pos, const vec3& half, const GravityFrame& gf);
 
 // Досягаемость интеракции — ВЫВОД ИЗ РОСТА, как высота глаз (решение
 // владельца 2026-11-07: «расстояние из роста/размера»). Одно происхождение

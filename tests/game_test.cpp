@@ -121,7 +121,7 @@ inline std::uint32_t fire_hands(Registry& reg, NpcPool& pool, LayerId layer,
                 hand_trigger(reg, e, tick,
                              static_cast<std::uint8_t>((wantL ? 1u : 0u) |
                                                        (wantR ? 2u : 0u)));
-    (void)look_step(reg, layer, steer_frame_of(nullptr));
+    (void)look_step(reg, layer, steer_frame_of(nullptr), 0);
     return ranged_step(reg, pool, layer, dt, tick, noise);
 }
 

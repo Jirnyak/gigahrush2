@@ -32,6 +32,8 @@
 
 #include "core/row_law.h"
 #include "core/rng.h"  // hash_u32 — детерминированный взгляд новорождённого
+#include "core/wrap.h" // wrap_delta3 — глаз → точка прицела через шов тора
+#include "world/types.h" // kWorldExtent
 #include "ecs/components.h"
 #include "ecs/registry.h"
 #include "game/embody.h"     // NpcRef — тождество жителя
@@ -54,6 +56,19 @@ inline constexpr float kLookMovingFrac = 0.01f;
 struct Look {
     vec3 dir{1.0f, 0.0f, 0.0f};
 };
+
+// ЗАЯВКА ПРИЦЕЛА (шутер Ш2б, [markoaudit/plans/shooter.md] §5б п.2, закон 1
+// «одна команда тела»): точка, на которую тело смотрит ГЛАЗОМ, — с вертикалью,
+// не только по ходу. Пишет решатель тела — восприятие кладёт её на врага,
+// которого видит, бой (Ш3) — на цель выстрела; читает ТОЛЬКО `look_step`, и она
+// старше хода. Дверь выстрела по-прежнему читает только `Look`. Свежесть — тики
+// со штампа: восприятие перезаявляет раз в свой период (`kPerceivePeriod`), так
+// что заявка живёт ровно до следующего визита и гаснет сама, если врага нет.
+struct Aim {
+    vec3 point{0.0f, 0.0f, 0.0f};
+    std::uint32_t tick = 0;
+};
+inline constexpr std::uint32_t kAimFreshTicks = 8; // = kPerceivePeriod ([perceive.h], static_assert там)
 
 // Взгляд новорождённого тела — из ТОЖДЕСТВА, а не из нуля и не из +X для всех.
 // Ноль был бы слепотой (dot == 0), а общий +X — молчаливой анизотропией: вся
@@ -82,12 +97,15 @@ struct LookTick {
     std::uint32_t moved = 0;   // взгляд сдвинут ходом
     std::uint32_t held = 0;    // стоят — держат прежний
     std::uint32_t human = 0;   // взгляд из камеры
+    std::uint32_t aimed = 0;   // взгляд по свежей заявке прицела (Ш2б)
 };
 
 // ЕДИНСТВЕННЫЙ ПИСАТЕЛЬ ВЗГЛЯДА. Стоит в кадре ПОСЛЕ ведения (скорость этого
 // тика уже написана) и до восприятия следующего тика: взгляд отстаёт на тик, и
 // это марковски честно — величина выводится из состояния, а не из истории.
-inline LookTick look_step(Registry& reg, LayerId layer, const GravityFrame& gf) {
+inline LookTick look_step(Registry& reg, LayerId layer, const GravityFrame& gf,
+                          std::uint64_t tick) {
+    const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
     LookTick out{};
     // Хранилище взгляда существует ДО открытия видов: первое тело рождает
     // `Look` внутри обхода (тот же довод, что у `steer_pool_warm`).
@@ -112,6 +130,20 @@ inline LookTick look_step(Registry& reg, LayerId layer, const GravityFrame& gf) 
             look->dir = camera_forward(cam.yaw, cam.pitch);
             ++out.human;
             return;
+        }
+        // ЗАЯВКА ПРИЦЕЛА СТАРШЕ ХОДА (Ш2б): глаз → точка, с вертикалью.
+        if (const Aim* aim = reg.try_get<const Aim>(e);
+            aim != nullptr && stamp - aim->tick < kAimFreshTicks) {
+            const AABB* box = reg.try_get<const AABB>(e);
+            const vec3 eye = box != nullptr ? body_eye(tr.pos, box->half, gf)
+                                            : tr.pos;
+            const vec3 d = wrap_delta3(eye, aim->point, kWorldExtent);
+            const float dl = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+            if (dl > 1e-4f) {
+                look->dir = vec3{d.x / dl, d.y / dl, d.z / dl};
+                ++out.aimed;
+                return;
+            }
         }
         const Velocity* vel = reg.try_get<Velocity>(e);
         if (vel == nullptr) { ++out.held; return; }
@@ -168,3 +200,5 @@ inline bool looking_at(const vec3& fwd, float dx, float dy, float dz,
 
 GIGA_ROW(giga::game::Look);
 GIGA_ROW_BYTES(giga::game::Look, 12);
+GIGA_ROW(giga::game::Aim);
+GIGA_ROW_BYTES(giga::game::Aim, 16);

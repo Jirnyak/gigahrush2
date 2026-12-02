@@ -43,6 +43,8 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
                          const World& world, LayerId layer, std::int16_t floor,
                          std::uint64_t tick) {
     WitnessTick out;
+    // «Верх» глаза свидетеля — кадр гравитации слоя (Ш2б: глаз один).
+    const GravityFrame gf = steer_frame_of(&world.gravity());
 
     // Выцветание — секундный каданс, независимо от деяний.
     if (tick % static_cast<std::uint64_t>(kSimHz) == 0) {
@@ -145,7 +147,11 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
                              dist <= (hearM < kNoiseRadiusCap ? hearM
                                                               : kNoiseRadiusCap);
             if (!perceived && dist <= kWitnessSightM) {
-                const vec3 eye{tr.pos.x, tr.pos.y, tr.pos.z + kEyeLiftM};
+                // Глаз свидетеля — один на движок (`body_eye`, Ш2б).
+                const AABB* box = reg.try_get<const AABB>(w);
+                const vec3 eye = box != nullptr
+                                     ? body_eye(tr.pos, box->half, gf)
+                                     : tr.pos;
                 const vec3 delta = wrap_delta3(eye, deedPos, kWorldExtent);
                 const vec3 target{eye.x + delta.x, eye.y + delta.y,
                                   eye.z + delta.z};

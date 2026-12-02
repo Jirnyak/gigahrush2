@@ -110,9 +110,18 @@ struct Body {
     vec3 pos;
     const MobRef* mr;
     const NpcRef* nr;
+    vec3 eye; // глаз тела (`body_eye@game/embody.h`) — один на движок, Ш2б
 };
 
-void census_bodies(Registry& reg, LayerId layer, std::vector<Body>& out) {
+// Глаз из габарита тела; тело без AABB смотрит из центра.
+vec3 eye_of(const Registry& reg, Entity e, const vec3& pos,
+            const GravityFrame& gf) {
+    const AABB* box = reg.try_get<const AABB>(e);
+    return box != nullptr ? body_eye(pos, box->half, gf) : pos;
+}
+
+void census_bodies(Registry& reg, LayerId layer, const GravityFrame& gf,
+                   std::vector<Body>& out) {
     out.clear();
     auto mobs = reg.view<const Transform, const MobRef>();
     for (auto e : mobs) {
@@ -125,7 +134,7 @@ void census_bodies(Registry& reg, LayerId layer, std::vector<Body>& out) {
         // спрашивает `pool.valid`, а не `alive`, — и к нему шла погоня.
         if (reg.any_of<Dead, Corpse>(e)) continue;
         out.push_back(Body{e, tr.pos, &mobs.get<const MobRef>(e),
-                           reg.try_get<NpcRef>(e)});
+                           reg.try_get<NpcRef>(e), eye_of(reg, e, tr.pos, gf)});
     }
     auto npcs = reg.view<const Transform, const NpcRef>();
     for (auto e : npcs) {
@@ -133,9 +142,14 @@ void census_bodies(Registry& reg, LayerId layer, std::vector<Body>& out) {
         const Transform& tr = npcs.get<const Transform>(e);
         if (tr.layer != layer) continue;
         if (reg.any_of<Dead, Corpse>(e)) continue;  // довод — выше
-        out.push_back(Body{e, tr.pos, nullptr, &npcs.get<const NpcRef>(e)});
+        out.push_back(Body{e, tr.pos, nullptr, &npcs.get<const NpcRef>(e),
+                           eye_of(reg, e, tr.pos, gf)});
     }
 }
+
+static_assert(kAimFreshTicks == kPerceivePeriod,
+              "заявка прицела живёт ровно период восприятия: восприятие "
+              "перезаявляет её раз в свой период ([look.h] Aim)");
 
 } // namespace
 
@@ -156,11 +170,12 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
     // ВНУТРИ живого вида, и закон дерева требует, чтобы хранилище существовало
     // до его открытия (тот же довод, что у `steer_pool_warm` в [game/guide.h]).
     (void)reg.storage<Senses>();
+    (void)reg.storage<Aim>(); // заявка прицела рождается внутри обхода (Ш2б)
     steer_pool_warm(reg);
     // Буфер переживает проходы — аллокаций в тике нет (тот же приём, что у
     // бинов в [game/combat.cpp]).
     static thread_local std::vector<Body> bodies;
-    census_bodies(reg, layer, bodies);
+    census_bodies(reg, layer, gf, bodies);
     for (const Body& self : bodies) {
         const Entity e = self.e;
         const vec3& pos = self.pos;
@@ -192,7 +207,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         sen.heardSev = 0;
         sen.tick = stamp;
 
-        const vec3 eye{pos.x, pos.y, pos.z + kEyeLiftM};
+        const vec3 eye = self.eye;
         float bestDist2 = sight2;
         vec3 bestBearing{0.0f, 0.0f, 0.0f};
 
@@ -218,9 +233,11 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                 // вела ОТ врага; поймано гейтом нового сьюта до прогона.
                 // Конвенция — та же, что у погони (`wander.cpp`) и у
                 // `steer_to_zone`.
-                const float bx = wrap_delta_f(pos.x, other.pos.x, kWorldExtent);
-                const float by = wrap_delta_f(pos.y, other.pos.y, kWorldExtent);
-                const float bz = wrap_delta_f(pos.z, other.pos.z, kWorldExtent);
+                // ГЛАЗ К ГЛАЗУ (Ш2б): конус и луч судят одну пару точек —
+                // прежде пеленг шёл центр→центр, а луч глаз→глаз.
+                const float bx = wrap_delta_f(eye.x, other.eye.x, kWorldExtent);
+                const float by = wrap_delta_f(eye.y, other.eye.y, kWorldExtent);
+                const float bz = wrap_delta_f(eye.z, other.eye.z, kWorldExtent);
                 // ОТСЕЧКА 2 — КОНУС. Агностичен к тому, что в клетке: это
                 // чистая геометрия над направлением взгляда любого тела.
                 if (!looking_at(look->dir, bx, by, bz, row.fovCos)) continue;
@@ -262,6 +279,16 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
              static_cast<std::uint8_t>(AiFlag::Immobile)) != 0;
         if (sen.foe != entt::null) {
             ++out.sawFoe;
+            // ЗАЯВКА ПРИЦЕЛА (Ш2б): тело смотрит НА того, кого видит — глазом на
+            // его глаз, с вертикалью; `look_step` читает её старше хода.
+            // Носитель камеры смотрит камерой — заявка ему не нужна.
+            if (!human) {
+                ++out.claimAim;
+                reg.emplace_or_replace<Aim>(
+                    e, Aim{vec3{eye.x + bestBearing.x, eye.y + bestBearing.y,
+                                eye.z + bestBearing.z},
+                           stamp});
+            }
             if (!immobile && !human) {
                 const float sp =
                     mr != nullptr

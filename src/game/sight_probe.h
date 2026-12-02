@@ -53,7 +53,7 @@
 #include "game/mob_table.h"         // kMobTable — поведение по киндy
 #include "game/noise.h"             // NoiseField, loudest_heard
 #include "game/wander.h"            // kAggroRadius — база сегодняшнего зрения
-#include "game/perceive.h"          // kWitnessSightM, kEyeLiftM — глаз тела
+#include "game/perceive.h"          // kWitnessSightM; глаз тела — body_eye (embody.h)
 #include "sim/camera.h"             // camera_forward — взгляд носителя камеры
 #include "world/gravity.h"          // GravityFrame — плоскость ходьбы
 #include "world/level_stack.h"      // LayerId
@@ -179,6 +179,7 @@ struct SightProbe {
         const MobRef* mr = nullptr;
         bool human = false;
         bool split = false;  // клетка ГЛАЗА расщеплена на 2+ кармана
+        vec3 eye{0, 0, 0};   // глаз тела — тот же `body_eye`, что у восприятия
     };
     std::vector<Seen> census;
     std::vector<Cand> cand;  // переживают проходы — векторы не переаллоцируются зря
@@ -301,15 +302,19 @@ inline void sight_probe_pass(Registry& reg, const MacroGrid& grid,
             if (tr.layer != layer) return;
             if (reg.all_of<Dead>(e)) return;
             // Клетка ГЛАЗА, а не центра тела: поле обзора спрашивают глазом.
+            // Глаз — тот же, что у прохода восприятия (`body_eye`, Ш2б).
+            const AABB* box = reg.try_get<const AABB>(e);
+            const vec3 eye = box != nullptr ? body_eye(tr.pos, box->half, gf)
+                                            : tr.pos;
             const SubMask& eyeCell =
-                grid.mask(cell_of_metres(tr.pos.x), cell_of_metres(tr.pos.y),
-                          cell_of_metres(tr.pos.z + kEyeLiftM));
+                grid.mask(cell_of_metres(eye.x), cell_of_metres(eye.y),
+                          cell_of_metres(eye.z));
             const bool split = !eyeCell.empty() && !eyeCell.full() &&
                                cell_air_pockets(eyeCell) >= 2;
             p.census.push_back(SightProbe::Seen{e, tr.pos,
                                                 reg.try_get<MobRef>(e),
                                                 reg.all_of<CameraTag>(e),
-                                                split});
+                                                split, eye});
         };
         auto mobs = reg.view<const Transform, const MobRef>();
         for (auto e : mobs) add(e, mobs.get<const Transform>(e));
@@ -358,7 +363,7 @@ inline void sight_probe_pass(Registry& reg, const MacroGrid& grid,
 
         const float radius = sight_radius_today(who, mr);
         const float r2 = radius * radius;
-        const vec3 eye{pos.x, pos.y, pos.z + kEyeLiftM};
+        const vec3 eye = self.eye;
 
         for (const SightProbe::Seen& other : p.census) {
             if (other.e == e) continue;
@@ -373,9 +378,9 @@ inline void sight_probe_pass(Registry& reg, const MacroGrid& grid,
             // редакция прибора держала аргументы НАОБОРОТ и мерила ЗАДНИЙ конус
             // (найдено аудитом 2026-11-12) — тот же дефект, что был пойман
             // гейтом в самом проходе восприятия, а в приборе пережил его.
-            const float bx = wrap_delta_f(pos.x, other.pos.x, kWorldExtent);
-            const float by = wrap_delta_f(pos.y, other.pos.y, kWorldExtent);
-            const float bz = wrap_delta_f(pos.z, other.pos.z, kWorldExtent);
+            const float bx = wrap_delta_f(eye.x, other.eye.x, kWorldExtent);
+            const float by = wrap_delta_f(eye.y, other.eye.y, kWorldExtent);
+            const float bz = wrap_delta_f(eye.z, other.eye.z, kWorldExtent);
             bool cone = false;
             if (haveDir && d2 > 1e-6f) {
                 const float bl = std::sqrt(d2);
@@ -445,7 +450,8 @@ inline void sight_probe_pass(Registry& reg, const MacroGrid& grid,
         if (n == nullptr) continue;
         ++p.heard;
         p.ears.push_back(SightProbe::Ear{
-            vec3{tr.pos.x, tr.pos.y, tr.pos.z + kEyeLiftM},
+            reg.all_of<AABB>(e) ? body_eye(tr.pos, reg.get<const AABB>(e).half, gf)
+                                : tr.pos,
             vec3{n->x, n->y, n->z}});
     }
     const auto t4 = std::chrono::steady_clock::now();

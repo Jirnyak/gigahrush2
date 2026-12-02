@@ -52,10 +52,23 @@ float body_mass_kg(std::uint16_t height_mm) {
     return 22.0f * hm * hm;
 }
 
-float body_eye_height(std::uint16_t height_mm) {
+float eye_lift_of_height(float heightM) {
     // Eyes ~7% below the crown, measured from the body centre (Transform::pos).
-    float h = resolved_height_mm(height_mm) * 0.001f;
-    return h * 0.5f - h * 0.07f;
+    return heightM * 0.5f - heightM * 0.07f;
+}
+
+float body_eye_height(std::uint16_t height_mm) {
+    return eye_lift_of_height(resolved_height_mm(height_mm) * 0.001f);
+}
+
+vec3 body_eye(const vec3& pos, const vec3& half, const GravityFrame& gf) {
+    const float h = 2.0f * (gf.axis == 0 ? half.x : gf.axis == 1 ? half.y : half.z);
+    const float lift = static_cast<float>(gf.upSign) * eye_lift_of_height(h);
+    vec3 eye = pos;
+    if (gf.axis == 0) eye.x += lift;
+    else if (gf.axis == 1) eye.y += lift;
+    else eye.z += lift;
+    return eye;
 }
 
 float body_reach(std::uint16_t height_mm) {

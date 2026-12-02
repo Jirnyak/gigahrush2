@@ -150,7 +150,11 @@ inline int sub_index_of(float m) {
 // и целиком лежит в одном субвоксельном ряду. Та же арифметика по y. Числа
 // проверяются `sub_index_of` в блоке 1 — не комментарием.
 inline constexpr float kEyeZ = 10.125f;
-inline constexpr float kStandZ = kEyeZ - kEyeLiftM;   // 9.525 м — высота тела
+// Тела стенда — рост 1.75 м (AABB ниже), глаз — `body_eye` (Ш2б): подъём глаза
+// той же долей роста, что у камеры.
+inline constexpr float kStandHalfH = 0.875f;
+inline const float kStandZ =
+    kEyeZ - eye_lift_of_height(2.0f * kStandHalfH);   // ≈ 9.3725 м — высота тела
 inline constexpr int kEyeCellZ = 5;
 inline constexpr int kEyeSubZ = 0;
 inline constexpr int kRaySubY = 0;
@@ -195,6 +199,7 @@ inline void tick_add(PerceiveTick& a, const PerceiveTick& b) {
     a.sawFoe += b.sawFoe;
     a.heard += b.heard;
     a.claimSight += b.claimSight;
+    a.claimAim += b.claimAim;
     a.claimNoise += b.claimNoise;
 }
 
@@ -251,6 +256,8 @@ struct Stand {
         reg.emplace<Velocity>(e, Velocity{});
         const std::int16_t hp = static_cast<std::int16_t>(mob_def(k).hp);
         reg.emplace<MobRef>(e, MobRef{static_cast<std::uint8_t>(k), 1, hp, hp});
+        // Габарит — рост стенда: глаз обоих тел в одном субвоксельном ряду.
+        reg.emplace<AABB>(e, AABB{vec3{0.4f, 0.4f, kStandHalfH}});
         return e;
     }
 
@@ -264,6 +271,7 @@ struct Stand {
         reg.emplace<Transform>(e, Transform{at, layer});
         reg.emplace<Velocity>(e, Velocity{});
         reg.emplace<NpcRef>(e, NpcRef{id});
+        reg.emplace<AABB>(e, AABB{vec3{0.4f, 0.4f, kStandHalfH}});
         return e;
     }
 
@@ -585,8 +593,9 @@ static void test_perceive_all() {
         CHECK(grid.solid(wallCx, cy, kEyeCellZ, 0, kRaySubY, kEyeSubZ));
         // Дверь заслонения — ПРЯМО, до всякого прохода: один вопрос, один
         // читатель. Отрезок тот же, что построит проход (глаз → глаз).
-        const vec3 eye{obsAt.x, obsAt.y, obsAt.z + kEyeLiftM};
-        const vec3 at{foeAt.x, foeAt.y, foeAt.z + kEyeLiftM};
+        const GravityFrame gf0 = steer_frame_of(nullptr);
+        const vec3 eye = body_eye(obsAt, vec3{0.4f, 0.4f, kStandHalfH}, gf0);
+        const vec3 at = body_eye(foeAt, vec3{0.4f, 0.4f, kStandHalfH}, gf0);
         CHECK(near_eq(eye.z, kEyeZ));
         CHECK(sight_blocked(grid, eye, at));
         CHECK(sight_blocked(grid, at, eye));     // заслон симметричен
@@ -1264,7 +1273,7 @@ static void test_perceive_all() {
         reg.get<CameraTag>(human).pitch = 0.0f;
 
         // --- A. ПЕРВЫЙ ПРОХОД: РОЖДЕНИЕ ------------------------------------
-        const LookTick born = look_step(reg, layer, gf);
+        const LookTick born = look_step(reg, layer, gf, 0);
         CHECK(born.bodies == 3u);                 // walker, stander, human
         CHECK(born.born == 3u);                   // чужой слой и проп не считаны
         CHECK(reg.try_get<Look>(prop) == nullptr);
@@ -1291,7 +1300,7 @@ static void test_perceive_all() {
         // прежний» отличается и от нуля, и от «перезаписал ходом».
         const vec3 kept{0.6f, 0.8f, 0.0f};
         reg.get<Look>(stander).dir = kept;
-        const LookTick again = look_step(reg, layer, gf);
+        const LookTick again = look_step(reg, layer, gf, 0);
         CHECK(again.born == 0u);
         CHECK(again.held == 1u);
         CHECK(reg.get<const Look>(stander).dir.x == kept.x);
@@ -1302,10 +1311,10 @@ static void test_perceive_all() {
         // нулём (дрожь физики начала бы вертеть взглядом всей толпы).
         const float thresh = kWalkSpeedMps * kLookMovingFrac;
         reg.get<Velocity>(stander).v = vec3{thresh * 0.5f, 0.0f, 0.0f};
-        look_step(reg, layer, gf);
+        look_step(reg, layer, gf, 0);
         CHECK(reg.get<const Look>(stander).dir.x == kept.x);
         reg.get<Velocity>(stander).v = vec3{thresh * 2.0f, 0.0f, 0.0f};
-        look_step(reg, layer, gf);
+        look_step(reg, layer, gf, 0);
         CHECK(near_eq(reg.get<const Look>(stander).dir.x, 1.0f));
 
         // --- D. КАМЕРА СТАРШЕ ХОДА -----------------------------------------
@@ -1319,7 +1328,7 @@ static void test_perceive_all() {
         CHECK(near_eq(hd.x, 1.0f));
         CHECK(near_eq(hd.y, 0.0f));          // НЕ −1: ход не победил камеру
         reg.get<CameraTag>(human).yaw = 1.5707963f;    // +y
-        look_step(reg, layer, gf);
+        look_step(reg, layer, gf, 0);
         CHECK(near_eq(reg.get<const Look>(human).dir.y, 1.0f));
         CHECK(near_eq(reg.get<const Look>(human).dir.x, 0.0f));
 
@@ -1467,7 +1476,7 @@ static void test_perceive_all() {
         // Взгляд человека приезжает ИЗ КАМЕРЫ через проход взгляда — здесь он
         // зовётся честно, а не подменяется рукой: это единственное место файла,
         // где два прохода восприятия стоят подряд, как в кадре игры.
-        look_step(st.reg, st.layer, steer_frame_of(nullptr));
+        look_step(st.reg, st.layer, steer_frame_of(nullptr), 0);
         CHECK(near_eq(st.reg.get<const Look>(man).dir.x, 1.0f));
         // ...а мобу взгляд ОТВОДИТСЯ рукой: проход выдал румб рождения и ему
         // тоже, а его заявка смазала бы атрибуцию счётчиков.
@@ -1526,7 +1535,7 @@ static void test_perceive_all() {
                                        kStandZ}));
         // Взгляд всем — ПРОХОДОМ, а не рукой: иначе этот блок стал бы ещё
         // одним блоком слепоты.
-        const LookTick lt = look_step(st.reg, st.layer, steer_frame_of(nullptr));
+        const LookTick lt = look_step(st.reg, st.layer, steer_frame_of(nullptr), 0);
         CHECK(lt.bodies == static_cast<std::uint32_t>(kHerd));
         CHECK(lt.born == static_cast<std::uint32_t>(kHerd));
         // Один громкий шум: слышат ВСЕ (иначе «не посещён» слилось бы с «не
@@ -1813,5 +1822,41 @@ static void test_perceive_all() {
         CHECK(p.pairsSplit == 0u);      // ...и ни в одной паре не участвует
         wipe_cell(grid, wallCx, rowCy, kEyeCellZ);
         wipe_cell(grid, splitCx, rowCy, kEyeCellZ);
+    }
+    // ---- Ш2б. ВИЖУ — СМОТРЮ НА НЕГО: заявка прицела старше хода --------------
+    // Восприятие кладёт `Aim` на видимого врага — глазом на его глаз, с
+    // вертикалью; `look_step` читает заявку раньше скорости (тело идёт вбок, а
+    // смотрит на врага) и бросает её сама через период восприятия.
+    {
+        const float y = 252.125f;
+        Stand st;
+        const GravityFrame gf0 = steer_frame_of(nullptr);
+        const vec3 half{0.4f, 0.4f, kStandHalfH};
+        const vec3 obsAt{30.1f, y, kStandZ};
+        const vec3 foeAt{40.1f, y, kStandZ + 3.0f};   // на 3 м выше — вертикаль
+        const Entity obs = st.mob(MobKind::Zombie, obsAt);
+        const Entity foe = st.resident(Faction::Citizens, foeAt);
+        const vec3 obsEye = body_eye(obsAt, half, gf0);
+        const vec3 foeEye = body_eye(foeAt, half, gf0);
+        st.aim(obs, foeEye - obsEye);                 // враг в конусе
+        const Watched w = st.window(grid, obs, 4000);
+        CHECK(w.visits == 1u && w.sen.foe == foe);
+        const Aim* aim = st.reg.try_get<Aim>(obs);
+        CHECK(aim != nullptr && aim->tick == static_cast<std::uint32_t>(w.at));
+        CHECK(aim != nullptr && length(aim->point - foeEye) < 1e-3f);
+        CHECK(w.sum.claimAim >= 1u);
+
+        st.reg.get<Velocity>(obs).v = vec3{0.0f, kWalkSpeedMps, 0.0f}; // идёт вбок
+        const LookTick lt = look_step(st.reg, st.layer, gf0, w.at);
+        CHECK(lt.aimed == 1u);
+        const vec3 want = normalize(foeEye - obsEye);
+        CHECK(length(st.reg.get<Look>(obs).dir - want) < 1e-4f);
+        CHECK(st.reg.get<Look>(obs).dir.z > 0.2f);    // вертикаль, не только ход
+        // Заявка гаснет сама: через период восприятия — снова по ходу.
+        const LookTick late =
+            look_step(st.reg, st.layer, gf0, w.at + kAimFreshTicks);
+        CHECK(late.aimed == 0u);
+        CHECK(std::fabs(st.reg.get<Look>(obs).dir.z) < 1e-4f);
+        CHECK(st.reg.get<Look>(obs).dir.y > 0.99f);
     }
 }
