@@ -428,9 +428,13 @@ static void test_monster_all() {
         floor_declare_rules(w, -26, floor_spec(FloorKind::Padic), 4242u);
         generate_floor(w, -26, floor_spec(FloorKind::Padic), 4242u);
         floor_apply_rules(w, -26, floor_spec(FloorKind::Padic), 4242u);
+        // ...и ЧЕТВЁРТЫЙ шаг контракта стримера — обход рождения (`floor_awaken`,
+        // [world/floor_awaken.h]): агрегаты сред считает он, обеими ветками.
+        // С 2026-12-01 модуль пишет материю общим глаголом `put_atom` и агрегат
+        // сам не считает (раньше налив падика считал его в обход этого шага).
+        (void)floor_awaken(w);
         // fluid_step УМЕР (чистка 2026-08-24): вода наливается генератором
-        // МАТЕРИЕЙ по уровню (фикспоинт с рождения) и агрегат S16.4 полон
-        // сразу — шагать нечего.
+        // МАТЕРИЕЙ по уровню (фикспоинт с рождения) — шагать нечего.
         const std::uint32_t* wet = medium_level_data(w);
         CHECK(wet != nullptr);   // Derelict seeds sumps; if this fails the rest is moot
 

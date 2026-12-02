@@ -555,25 +555,26 @@ void padic_apply_rules(World& world, int number, const FloorSpec& /*spec*/,
     build_plan(p, seed, number);
 
     // ВОДА = МАТЕРИЯ автомата (fluid-поле УМЕРЛО, чистка 2026-08-24 «не
-    // щадя»): ямы наливаются water-атомами ПО УРОВНЮ снизу вверх — плоская
-    // вода в фикспоинте с рождения, автомат её не трогает, пока писатель
-    // (карв, тело) не потревожит. frac клетки = доля объёма водой.
+    // щадя»): ямы наливаются water-атомами ПО УРОВНЮ снизу вверх — циклом
+    // модуля поверх глагола ядра `put_atom` ([world/matter_stamp.h]): плоская
+    // вода в фикспоинте с рождения. frac клетки = доля объёма водой. Агрегаты
+    // сред пересчитывает обход рождения этажа (`floor_awaken`), не модуль.
+    SubField<CellType>& subMat =
+        world.subfields().get_or_create<CellType>(kSubMaterialName);
     auto pour_level = [&](int cx, int cy, int cz, float frac) {
-        const std::size_t ci =
-            macro_index(wrap_macro(cx), wrap_macro(cy), cz);
-        CellType* pg = materialize_sub_page(world, ci);
+        const std::size_t ci = macro_index(wrap_macro(cx), wrap_macro(cy), cz);
         const SubMask& m = world.grid().masks()[ci];
         int quanta = static_cast<int>(frac * kSubVoxels);
         for (int b = 0; b < kSubVoxels && quanta > 0; ++b) {
-            // sub_bit растёт по z старшими битами — порядок b и есть
-            // «снизу вверх» послойно.
-            if (m.test(b) || pg[b] != kCellAir) continue;
-            pg[b] = kMatWater;
+            // sub_bit растёт по z старшими битами — порядок b и есть «снизу
+            // вверх» послойно. Свободен атом по S16.1: без бита маски, и в
+            // странице (если она есть) — воздух.
+            if (m.test(b)) continue;
+            if (const CellType* pg = subMat.page(ci); pg && pg[b] != kCellAir)
+                continue;
+            put_atom(world, cx, cy, cz, b & 7, (b >> 3) & 7, b >> 6, kMatWater);
             --quanta;
         }
-        // Агрегат S16.4 сразу: спокойную генераторную воду шов не понесёт
-        // (она не в списке автомата), а спавн-гейт и слизни читают агрегат.
-        medium_recount(world, ci, pg);
     };
 
 

@@ -25,7 +25,9 @@
 #include "world/level_stack.h"
 #include "world/los.h"
 #include "world/macro_grid.h"
-#include "world/medium.h" // агрегаты S16.4 — тест плавучести
+#include "world/medium.h"
+#include "world/floor_awaken.h"   // floor_awaken — обход рождения (агрегаты сред)
+#include "world/matter_stamp.h"  // put_bits / pour_level — глаголы материи генератора // агрегаты S16.4 — тест плавучести
 #include "world/stain.h"
 #include "world/subfield.h"
 #include "world/world.h"
@@ -242,6 +244,40 @@ static void test_physics_lands_on_floor() {
     CHECK(reg.get<GravityAffected>(e).grounded);
     // Did not fall through.
     CHECK(!aabb_overlaps_solid(w, out.pos, vec3{0.2f, 0.2f, 0.4f}));
+}
+
+// АТОМ ПО ИНДЕКСУ = МАТЕРИАЛ СТРОКИ — общий глагол материи (S16.1: маска —
+// производная от материала). Твёрдое ставит бит, жидкость и газ — нет (и
+// снимают его с твёрдого атома), воздух пустит атом. Вызывающий твёрдость не
+// выбирает: её решает столбец `phase` строки.
+static void test_put_atom_verb() {
+    World w;
+    const std::size_t ci = macro_index(5, 5, 5);
+    const SubMask& m = w.grid().masks()[ci];
+    auto mat_at = [&](int sx, int sy, int sz) {
+        const CellType* pg =
+            w.subfields().get_or_create<CellType>(kSubMaterialName).page(ci);
+        return pg ? pg[sub_bit(sx, sy, sz)] : w.grid().cell(5, 5, 5);
+    };
+    put_atom(w, 5, 5, 5, 1, 2, 3, kMatConcrete);           // твердь
+    CHECK(m.test(sub_bit(1, 2, 3)));
+    CHECK(mat_at(1, 2, 3) == kMatConcrete);
+    put_atom(w, 5, 5, 5, 1, 2, 4, kMatAcid);               // жидкость
+    CHECK(!m.test(sub_bit(1, 2, 4)));
+    CHECK(mat_at(1, 2, 4) == kMatAcid);
+    CHECK(mat_at(1, 2, 3) == kMatConcrete);                // твердь не тронута
+    put_atom(w, 5, 5, 5, 1, 2, 3, kMatAcid);               // жидкость ПОВЕРХ тверди
+    CHECK(!m.test(sub_bit(1, 2, 3)));                       // бит снят
+    CHECK(mat_at(1, 2, 3) == kMatAcid);
+    put_atom(w, 5, 5, 5, 1, 2, 4, kCellAir);               // воздух пустит
+    CHECK(!m.test(sub_bit(1, 2, 4)));
+    CHECK(mat_at(1, 2, 4) == kCellAir);
+    // Агрегат среды — обход рождения: кислота одним атомом.
+    (void)floor_awaken(w);
+    CHECK(medium_level_field(w).data()[ci] == 1u);
+    std::printf("[put_atom] твердь — бит, жидкость поверх тверди — бит снят, "
+                "агрегат после обхода рождения %u\n",
+                static_cast<unsigned>(medium_level_field(w).data()[ci]));
 }
 
 // ВЫТАЛКИВАНИЕ ИЗ ТВЕРДИ (владелец 2026-12-01: «если рядом есть свободный
@@ -1874,6 +1910,7 @@ int main() {
     test_level_stack();
     test_aabb_overlap();
     test_physics_lands_on_floor();
+    test_put_atom_verb();
     test_unstick_from_solid();
     test_buoyancy();
     test_rigid_ball_settles_and_sleeps();
