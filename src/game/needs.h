@@ -130,7 +130,6 @@ struct NeedsTick {
     bool ticked = false;          // false when no camera holder is on this layer
     std::uint32_t puddles = 0;    // субвокселей мочи невольного слива этим шагом — у ЛЮБОГО тела
     std::uint32_t bodies = 0;     // clocks advanced this step, camera holder included
-    std::uint32_t recovering = 0; // of those, standing in a room that restores
     std::uint32_t crowdKilled = 0; // non-camera bodies this step's attrition finished
 };
 

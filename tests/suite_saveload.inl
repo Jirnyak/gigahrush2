@@ -158,7 +158,7 @@ void same_run(const SaveState& a, const SaveState& b) {
     CHECK(a.ledger.deepestBand == b.ledger.deepestBand);
 
     // Padding-free structs, so a raw byte compare is exact rather than optimistic.
-    static_assert(sizeof(Needs) == 9 * 4 + 1 + 3, "Needs has no implicit padding");
+    static_assert(sizeof(Needs) == 8 * 4 + 1 + 3, "Needs has no implicit padding");
     static_assert(sizeof(Inventory) == 64 * 6,
                   "Inventory: 6 B cells since the v14 u16 count; the pad byte is\n"
                   "explicit ([inventory.h]), so a raw compare is still exact");
@@ -246,15 +246,13 @@ void wire_layout() {
     static_assert(kStatusWire == 42);
     static_assert(kSamosborWire == 17);
     static_assert(kFastTravelWire == 32);
-    // 927 repeats v10's total by coincidence, not compatibility: v10 had nine
-    // craft axes and no hpBank, v12 has eight and hpBank. See [save.cpp].
-    static_assert(kSaveFixedWire == 620);
+    static_assert(kSaveFixedWire == 616);
     static_assert(kFactionWire == 36);
-    static_assert(save_bytes_for() == 720); // v31: лист в строке пула
-    static_assert(save_bytes_for(100, 50) == 720 + 150);
+    static_assert(save_bytes_for() == 716);
+    static_assert(save_bytes_for(100, 50) == 716 + 150);
     static_assert(kFactWire == 25);
     static_assert(kFactWire != sizeof(Fact));
-    static_assert(save_bytes_for(0, 0, 3) == 720 + 75);
+    static_assert(save_bytes_for(0, 0, 3) == 716 + 75);
 
     std::vector<std::uint8_t> bytes;
     SaveState empty;
@@ -264,7 +262,6 @@ void wire_layout() {
     const SaveState st = busy_run();
     save_write(st, bytes);
     CHECK(bytes.size() == save_bytes_for(0, 0, st.facts.size()));
-    CHECK(bytes.size() == 795u);
 
     // The magic is readable in a hex dump: 'G' 'H' '2' 'S'.
     CHECK(bytes[0] == 'G');

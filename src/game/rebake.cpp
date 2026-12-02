@@ -551,25 +551,19 @@ void RebakeScheduler::patch_carved_cells(const MacroGrid& grid,
     const std::vector<CellType>& types = grid.types();
     const std::vector<SubMask>& masks = grid.masks();
     std::size_t aged = 0;  // клеток, РАЗОШЕДШИХСЯ с тем, что видел бейк
-    auto door_at = [](int, int, int) { return false; };
     for (std::size_t i = 0; i < n; ++i) {
         const std::size_t idx = cells[i];
         const int cx = static_cast<int>(idx % kMacroDim);
         const int cy = static_cast<int>((idx / kMacroDim) % kMacroDim);
         const int cz = static_cast<int>(idx / (kMacroDim * kMacroDim));
         for (int axis = 0; axis < 3; ++axis) {
-            const int px = axis == 0 ? cx + 1 : cx;
-            const int py = axis == 1 ? cy + 1 : cy;
-            const int pz = axis == 2 ? cz + 1 : cz;
-            if (!door_at(px, py, pz))
-                navClear_.set_face(cx, cy, cz, axis,
-                                   face_clearance_at(grid, cx, cy, cz, axis));
+            navClear_.set_face(cx, cy, cz, axis,
+                               face_clearance_at(grid, cx, cy, cz, axis));
             const int mx = axis == 0 ? cx - 1 : cx;
             const int my = axis == 1 ? cy - 1 : cy;
             const int mz = axis == 2 ? cz - 1 : cz;
-            if (!door_at(mx, my, mz))
-                navClear_.set_face(mx, my, mz, axis,
-                                   face_clearance_at(grid, mx, my, mz, axis));
+            navClear_.set_face(mx, my, mz, axis,
+                               face_clearance_at(grid, mx, my, mz, axis));
         }
     }
     // Долг — только клетки, разошедшиеся с тенью: иначе каждый вход на этаж давал бы холостой цикл

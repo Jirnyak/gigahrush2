@@ -202,7 +202,6 @@ void visit_needs(Ar& ar, N& n) {
     ar.f32(n.pendingPee);
     ar.f32(n.pendingPoo);
     ar.f32(n.hpDebt);
-    ar.f32(n.hpBank);
     ar.u8(n.seeded);
 }
 
@@ -429,7 +428,7 @@ static_assert(sizeof(SaveHeader) == kSaveHeaderWire,
               "SaveHeader happens to have no padding; if that changes, the wire size is "
               "still 64 and only this assert needs relaxing");
 static_assert(kLedgerWire == 8 + 4 + 1); // v25: banked + deepestFloor + band
-static_assert(kNeedsWire == 9 * 4 + 1);
+static_assert(kNeedsWire == 8 * 4 + 1);
 static_assert(kInventoryWire == 64 * 5);  // v14: item u16 + count u16 + condition u8
 static_assert(kCraftingWire == 89);
 static_assert(kRangedWire == 16); // v28: таймеры рук ушли в снимок занятости
@@ -445,11 +444,11 @@ static_assert(kSaveFixedWire ==
               kLedgerWire + kPlayerWire + kCraftingWire +
                   kCombatSaveWire + kStatusWire + kSamosborWire +
                   kFastTravelWire);
-static_assert(kSaveFixedWire == 620);
+static_assert(kSaveFixedWire == 616);
 static_assert(kFactionWire == 36);
 static_assert(save_bytes_for() == kSaveHeaderWire + kSaveFixedWire + kFactionWire);
-static_assert(save_bytes_for() == 720);  // v29: 726 + 6; v31: −12 листа
-static_assert(save_bytes_for(100, 50) == 720 + 150);
+static_assert(save_bytes_for() == 716);
+static_assert(save_bytes_for(100, 50) == 716 + 150);
 
 static_assert(sizeof(Inventory) == 384, "the 8x8 grid is 64 x 6 B ([inventory.h])");
 

@@ -317,7 +317,7 @@ struct ByteReader {
 
 inline constexpr std::size_t kRpgRowWire = 4 + 2 + 1 + 1 + kAttrCount;
 static_assert(kRpgRowWire == 11);
-inline constexpr std::size_t kPoolRowWire = (18 + kRpgRowWire) + 37 + 320;
+inline constexpr std::size_t kPoolRowWire = (18 + kRpgRowWire) + (8 * 4 + 1) + 320;
 inline constexpr std::size_t kPoolHeadWire = 4 + 4 + 1 + 1;
 
 } // namespace
@@ -361,7 +361,6 @@ void NpcPool::save_rows(std::vector<std::uint8_t>& out) const {
         put_f32(out, nd.pendingPee);
         put_f32(out, nd.pendingPoo);
         put_f32(out, nd.hpDebt);
-        put_f32(out, nd.hpBank);
         put_u8(out, nd.seeded);
         const Inventory& inv = inv_[id];
         // Save v14 cell: u16 count is back beside the u8 condition — 5 B per
@@ -432,7 +431,6 @@ bool NpcPool::load_rows(const std::uint8_t* bytes, std::size_t n) {
         nd.pendingPee = r.f32();
         nd.pendingPoo = r.f32();
         nd.hpDebt = r.f32();
-        nd.hpBank = r.f32();
         nd.seeded = r.u8();
         Inventory& inv = inv_[id];
         for (int s = 0; s < kInvSlots; ++s) {

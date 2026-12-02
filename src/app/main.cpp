@@ -6978,13 +6978,13 @@ int main(int argc, char** argv) {
                     serveByVerbTotal[v] += serveTick.byVerb[v];
                 if (aiCfg.enabled && lastAimemLogTick == simTick)
                     std::fprintf(stderr,
-                                 "[needs] tick=%llu bodies=%u recovering=%u "
+                                 "[needs] tick=%llu bodies=%u "
                                  "crowd_dead_total=%u лужи_слива=%llu | деяний=%llu "
                                  "эффектов=%llu "
                                  "Σутолено=%.0f | сон=%llu еда=%llu питьё=%llu "
                                  "сортир=%llu\n",
                                  static_cast<unsigned long long>(simTick),
-                                 needs.bodies, needs.recovering, crowdDead,
+                                 needs.bodies, crowdDead,
                                  static_cast<unsigned long long>(voidPuddlesTotal),
                                  static_cast<unsigned long long>(serveBeganTotal),
                                  static_cast<unsigned long long>(serveAppliedTotal),

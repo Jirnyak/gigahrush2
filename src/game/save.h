@@ -37,7 +37,7 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 31u;
+inline constexpr std::uint32_t kSaveVersion = 32u;
 
 std::uint32_t item_table_fingerprint();
 std::uint32_t mob_table_fingerprint();
@@ -86,7 +86,7 @@ struct SaveHeader {
 // Проводные ширины, а не sizeof: поля пишутся поштучно LE, паддинг хоста в файл не едет
 inline constexpr std::size_t kSaveHeaderWire = 64;   // 48 v1; +8 v2 quests; +8 v6 pool/macro
 inline constexpr std::size_t kLedgerWire = 13;
-inline constexpr std::size_t kNeedsWire = 37;        // 9 floats + seeded (v11: +hpBank)
+inline constexpr std::size_t kNeedsWire = 33;        // 8 floats + seeded
 // v14: item u16 + count u16 + condition u8 = 5 B per slot; the pad byte stays home.
 inline constexpr std::size_t kInventoryWire = static_cast<std::size_t>(kInvSlots) * 5;
 inline constexpr std::size_t kPlayerWire =
@@ -113,7 +113,7 @@ inline constexpr std::size_t kDebrisRecWire = 2 + 36 + 12 + 1;        // 51
 inline constexpr std::size_t kSaveFixedWire =
     kLedgerWire + kPlayerWire + kCraftingWire +
     kCombatSaveWire + kStatusWire + kSamosborWire + kFastTravelWire;
-static_assert(kSaveFixedWire == 620,
+static_assert(kSaveFixedWire == 616,
               "kSaveFixedWire поехал — сверь слагаемые выше и бампни "
               "kSaveVersion в той же правке");
 

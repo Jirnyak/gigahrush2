@@ -646,7 +646,6 @@ void the_whole_floor_lives_on_one_clock() {
     const NeedsTick first = needs_step(reg, pool, 0, kRefPeriod);
     CHECK(first.ticked);            // the camera holder's report is unchanged in shape
     CHECK(first.bodies == 64u);     // ...and 64 clocks moved, not 1
-    CHECK(first.recovering == 0u);  // no rooms passed: nothing restores
 
     CHECK(pool.needs(playerId).seeded == 1);
     CHECK(pool.needs(playerId).water > kStartWaterLo - 1.0f);

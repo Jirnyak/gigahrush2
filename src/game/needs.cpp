@@ -180,18 +180,6 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
                 relief_urine(*world, tr.pos, kReliefUrineAtoms, *excreted));
         ++out.bodies;
 
-        // До выхода по rate <= 0: в лазарете лечится и тот, у кого ни одна нужда не провалена
-        if (n.hpBank >= 1.0f) {
-            const float whole = std::floor(n.hpBank);
-            n.hpBank -= whole;
-            std::int16_t& hp = pool.hp(id);
-            const std::int16_t maxHp = pool.max_hp(id);
-            const float room = static_cast<float>(maxHp - hp);
-            const std::int16_t gain =
-                static_cast<std::int16_t>(whole < room ? whole : room);
-            if (gain > 0) hp = static_cast<std::int16_t>(hp + gain);
-        }
-
         if (camera) {
             out.ticked = true;
             out.failed = needs_failed_mask(n);
