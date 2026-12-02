@@ -1398,8 +1398,10 @@ void a_body_in_solid_never_moves_again() {
     const vec3 before = reg.get<Transform>(e).pos;
     for (int i = 0; i < kSimHz; ++i) physics_step(reg, stack, kSimDt);   // one second
     const vec3 after = reg.get<Transform>(e).pos;
-    // Not "barely moved" — did not move at all. Every axis binary-searches back to zero
-    // and every velocity component is zeroed, every tick, forever.
+    // Not "barely moved" — did not move at all. 2026-12-01: закон выталкивания
+    // (`unstick_step`, [sim/physics.cpp]) выпускает тело, только если коробка выходит
+    // наружу не дальше своего габарита; тело ГЛУБОКО в стене выхода рядом не
+    // имеет — стоит, скорость гасится каждый тик (не копит падение).
     CHECK(std::fabs(after.x - before.x) < 1e-6f);
     CHECK(std::fabs(after.y - before.y) < 1e-6f);
     CHECK(std::fabs(after.z - before.z) < 1e-6f);

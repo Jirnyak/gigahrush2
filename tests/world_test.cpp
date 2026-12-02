@@ -244,6 +244,70 @@ static void test_physics_lands_on_floor() {
     CHECK(!aabb_overlaps_solid(w, out.pos, vec3{0.2f, 0.2f, 0.4f}));
 }
 
+// ВЫТАЛКИВАНИЕ ИЗ ТВЕРДИ (владелец 2026-12-01: «если рядом есть свободный
+// субвоксель — выталкивать через связность; нету — прям жёстко застрял»; O(1):
+// шесть точек коробки тела, по атому каждая).
+// Три случая: вросло в пол — вверх за тик; вросло в стену сбоку — вбок, атом за тик;
+// замуровано в монолит — стоит, скорость погашена (не копит падение).
+static void test_unstick_from_solid() {
+    LevelStack stack;
+    LayerId g = stack.push_layer();
+    World& w = stack.layer(g);
+    for (int y = 0; y < 20; ++y)
+        for (int x = 0; x < 20; ++x) w.grid().fill_cell(x, y, 4, 1);   // пол
+    for (int z = 5; z <= 8; ++z) w.grid().fill_cell(12, 10, z, 1);      // стена
+    for (int z = 4; z <= 8; ++z)                                         // монолит
+        for (int y = 2; y <= 4; ++y)
+            for (int x = 2; x <= 4; ++x) w.grid().fill_cell(x, y, z, 1);
+    const vec3 half{0.2f, 0.2f, 0.4f};
+    auto body = [&](Registry& r, vec3 p) {
+        const Entity e = r.create();
+        Transform tr;
+        tr.pos = p;
+        tr.layer = g;
+        r.emplace<Transform>(e, tr);
+        r.emplace<Velocity>(e);
+        r.emplace<AABB>(e, AABB{half});
+        r.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
+        return e;
+    };
+    Registry reg;
+    const float floorTop = 5.0f * kCellSize;
+    // 1. Вросло в пол на 0.2 м.
+    const Entity sunk = body(reg, vec3{10.5f * kCellSize, 10.5f * kCellSize,
+                                       floorTop + half.z - 0.2f});
+    // 2. Вросло в стену x = 12 (её грань на 24 м) на 0.3 м сбоку, над полом.
+    const Entity side = body(reg, vec3{12.0f * kCellSize - half.x + 0.3f,
+                                       10.5f * kCellSize, floorTop + half.z + 0.6f});
+    // 3. Внутри монолита.
+    const vec3 deepAt{3.5f * kCellSize, 3.5f * kCellSize, 6.5f * kCellSize};
+    const Entity deep = body(reg, deepAt);
+    reg.get<Velocity>(deep).v = vec3{0.0f, 0.0f, -5.0f};
+    CHECK(aabb_overlaps_solid(w, reg.get<Transform>(sunk).pos, half));
+    CHECK(aabb_overlaps_solid(w, reg.get<Transform>(side).pos, half));
+    CHECK(aabb_overlaps_solid(w, deepAt, half));
+    const vec3 sideAt = reg.get<Transform>(side).pos;
+
+    physics_step(reg, stack, kSimDt);
+
+    const vec3 sp = reg.get<Transform>(sunk).pos;
+    CHECK(!aabb_overlaps_solid(w, sp, half));             // за один тик
+    CHECK(std::fabs(sp.z - (floorTop + half.z - 0.2f + kVoxelSize)) < 1e-4f); // вверх на атом
+    CHECK(std::fabs(sp.x - 10.5f * kCellSize) < 1e-6f);   // не вбок
+    // Стена: выскальзывает на атом за тик, ПРОЧЬ от стены (−x), за два тика.
+    CHECK(aabb_overlaps_solid(w, reg.get<Transform>(side).pos, half));
+    physics_step(reg, stack, kSimDt);
+    const vec3 wp = reg.get<Transform>(side).pos;
+    CHECK(!aabb_overlaps_solid(w, wp, half));
+    CHECK(std::fabs(wp.x - (sideAt.x - 2.0f * kVoxelSize)) < 1e-4f);
+    const Transform& dt = reg.get<Transform>(deep);
+    CHECK(dt.pos.x == deepAt.x && dt.pos.y == deepAt.y && dt.pos.z == deepAt.z);
+    CHECK(reg.get<Velocity>(deep).v.z == 0.0f);          // не копит падение
+    std::printf("[unstick] пол: z %.3f -> %.3f; стена: x %.3f -> %.3f; монолит — стоит\n",
+                static_cast<double>(floorTop + half.z - 0.2f), static_cast<double>(sp.z),
+                static_cast<double>(sideAt.x), static_cast<double>(wp.x));
+}
+
 // ПЛАВУЧЕСТЬ (CANON S16.4, инкремент 4): тело читает агрегат СВОЕЙ клетки —
 // один член силы, толчок против гравитации фрейма x погружённость.
 // kBuoyancy = 1000/985 (человек с воздухом в лёгких) — в полной воде тело
@@ -1810,6 +1874,7 @@ int main() {
     test_level_stack();
     test_aabb_overlap();
     test_physics_lands_on_floor();
+    test_unstick_from_solid();
     test_buoyancy();
     test_rigid_ball_settles_and_sleeps();
     test_rigid_box_lies_flat();

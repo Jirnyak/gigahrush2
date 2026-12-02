@@ -1119,7 +1119,12 @@ if(GIGA_BUILD_TESTS)
         #   экземпляра, очистка); `test_prop_two_articles_not_merged` +8 — две
         #   НАЗВАННЫЕ статьи одного буфера: полная статика не душит тела,
         #   статья тел отказывает на kMaxBodies и не трогает статику.
-        PASS_REGULAR_EXPRESSION "16223/16223 checks passed"
+        # 16223 + 11 = 16234 на 2026-12-01 (выталкивание из тверди, владелец:
+        #   «если части тела торчат в пустоте — выталкивать; нету — застрял; O(1)»):
+        #   `test_unstick_from_solid` — вросло в пол (вверх за тик), в стену
+        #   (вбок, атом за тик, выход в пределах габарита), монолит (стоит,
+        #   скорость погашена). Мутация «закона нет» — 4 красных.
+        PASS_REGULAR_EXPRESSION "16234/16234 checks passed"
     ) # The deliberately-red audit findings get their own target and their own exit code.
     # They used to be #included into game_test, which meant game_test returned 1 while
     # any finding stood — so ctest reported one bit, "game_test failed", identically

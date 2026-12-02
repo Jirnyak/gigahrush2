@@ -1,6 +1,7 @@
 #include "sim/physics.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include "core/math.h"
@@ -275,6 +276,92 @@ std::uint8_t ledge_atoms(const World& w, const vec3& pos, const vec3& half,
     return 0;
 }
 
+// ВЫТАЛКИВАНИЕ ИЗ ТВЕРДИ (владелец 2026-12-01/02: «лайтово — если рядом есть
+// свободный субвоксель, выталкивать через связность; нету — прям жёстко
+// застрял»; «если части тела торчат в пустоте — та же проверка через
+// субвоксели, что попадание и дыхание — выталкивает оттуда, где застряло; это
+// O(1)»). Тело, чья коробка УЖЕ пересекает твердь (осели обломки, сомкнулась
+// материя), иначе стоит намертво: `sweep_axis` с перекрытием на старте
+// откатывает любой ход к нулю, по всем осям, и вверх тоже.
+//
+// ВЫБОРКА — точки САМОГО тела: по одной у каждой из шести граней его коробки
+// (на 0.9 полугабарита внутрь), каждая отвечает ОДНИМ атомом — твердь или
+// пусто. Коробка, а не поза частей: поза — производная для глаза и в решения
+// симуляции не входит ([ecs/components.h] `BodyParts`). Тело выскальзывает на
+// ОДИН атом за тик в сторону торчащих в пустоту точек (сумма их сдвигов, по
+// главной оси; поровну — «вверх» против тяжести первым), пока не освободится —
+// и только если выход наружу в этом направлении не дальше своего габарита;
+// все шесть в тверди или выхода рядом нет — застряло по-настоящему. Урона здесь нет: застрявший в
+// тверди задыхается законом ДЫХАНИЯ (атом у головы).
+static bool atom_solid_at(const MacroGrid& g, const vec3& p) {
+    const int cx = static_cast<int>(std::floor(p.x / kCellSize));
+    const int cy = static_cast<int>(std::floor(p.y / kCellSize));
+    const int cz = static_cast<int>(std::floor(p.z / kCellSize));
+    auto sub = [](float v, int c) {
+        const int s = static_cast<int>(
+            std::floor((v - static_cast<float>(c) * kCellSize) / kVoxelSize));
+        return std::clamp(s, 0, kSubDim - 1);
+    };
+    return g.solid(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz), sub(p.x, cx),
+                   sub(p.y, cy), sub(p.z, cz));
+}
+
+enum class Unstick : std::uint8_t { Slid, Stuck };
+constexpr int kUnstickMaxAtoms = 8;  // выход не дальше 2 м — габарит тела в рост
+
+Unstick unstick_step(const World& w, vec3& pos, const vec3& half,
+                     const vec3& up) {
+    constexpr float kProbeFrac = 0.9f; // точка — на 0.9 полугабарита от центра
+    const MacroGrid& g = w.grid();
+    float dir[3] = {0.0f, 0.0f, 0.0f};
+    bool anyFree = false;
+    for (int axis = 0; axis < 3; ++axis) {
+        const float h = axis == 0 ? half.x : axis == 1 ? half.y : half.z;
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            vec3 p = pos;
+            const float d = static_cast<float>(sgn) * kProbeFrac * h;
+            if (axis == 0) p.x += d; else if (axis == 1) p.y += d; else p.z += d;
+            if (atom_solid_at(g, p)) continue;
+            anyFree = true;
+            dir[axis] += static_cast<float>(sgn);
+        }
+    }
+    if (!anyFree) return Unstick::Stuck;
+    // Главная ось суммы; поровну (свободны обе стороны оси) — ось «вверх».
+    int best = -1;
+    float bestMag = 0.0f;
+    for (int axis = 0; axis < 3; ++axis)
+        if (std::fabs(dir[axis]) > bestMag) {
+            bestMag = std::fabs(dir[axis]);
+            best = axis;
+        }
+    vec3 step{0.0f, 0.0f, 0.0f};
+    if (best >= 0) {
+        const float sgn = dir[best] > 0.0f ? 1.0f : -1.0f;
+        if (best == 0) step.x = sgn; else if (best == 1) step.y = sgn; else step.z = sgn;
+    } else {
+        step = up;  // свободные точки уравновесились — выходим против тяжести
+    }
+    // ВЫХОД ОБЯЗАН БЫТЬ РЯДОМ: точка может торчать в тонкий воздушный канал
+    // ВНУТРИ стены, куда тело не пролезет, и тогда шаг за шагом оно скользило бы
+    // сквозь твердь (поймано тестом сейва: 4.5 м вверх внутри стены). Поэтому
+    // тело трогается, только если коробка целиком выходит наружу в этом
+    // направлении не дальше СВОЕГО ГАБАРИТА вдоль него: часть торчит в пустоту —
+    // вытаскивается, даже если в тверди больше половины (≤ 8 атомов) — иначе
+    // застряло и стоит. Проверки коробки — только у застрявших.
+    const float hAlong = std::fabs(step.x) * half.x + std::fabs(step.y) * half.y +
+                         std::fabs(step.z) * half.z;
+    const int reach = std::clamp(
+        static_cast<int>(std::ceil(2.0f * hAlong / kVoxelSize)), 1, kUnstickMaxAtoms);
+    for (int k = 1; k <= reach; ++k)
+        if (!aabb_overlaps_solid(w, pos + step * (static_cast<float>(k) * kVoxelSize),
+                                 half)) {
+            pos = pos + step * kVoxelSize;  // выскальзывает на атом за тик
+            return Unstick::Slid;
+        }
+    return Unstick::Stuck;
+}
+
 } // namespace
 
 void physics_step(Registry& reg, LevelStack& stack, float dt,
@@ -310,6 +397,19 @@ void physics_step(Registry& reg, LevelStack& stack, float dt,
 
             vec3 half = reg.all_of<AABB>(e) ? reg.get<AABB>(e).half
                                             : vec3{0.4f, 0.4f, 0.4f};
+
+            // ВЫТАЛКИВАНИЕ ИЗ ТВЕРДИ — раз в тик, до хода (закон выше, O(1)).
+            if (s == 0 && aabb_overlaps_solid(w, tr.pos, half)) {
+                const vec3 gHere = w.gravity().at(tr.pos);
+                const float g2 = dot(gHere, gHere);
+                const vec3 upHere = g2 > 1e-8f ? gHere * (-1.0f / std::sqrt(g2))
+                                               : vec3{0.0f, 0.0f, 1.0f};
+                // Пока тело в тверди, ход и падение не копятся: выскальзывает
+                // на атом за тик или стоит (застряло), sweep этого тика не нужен.
+                (void)unstick_step(w, tr.pos, half, upHere);
+                vel.v = vec3{0.0f, 0.0f, 0.0f};
+                continue;
+            }
 
             // Gravity + jump (only if the entity opts in).
             vec3 up{0, 0, 1};
