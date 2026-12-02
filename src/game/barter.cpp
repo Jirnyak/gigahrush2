@@ -68,6 +68,7 @@ bool place_taken(Inventory& to, const ItemSlot* items, int n) {
     return true;
 }
 
+// сдача — из непомеченных слотов, как считало превью: помеченные рубли уже ушли товаром
 bool move_cash(Inventory& from, Inventory& to, std::uint64_t fromMarks,
                std::int64_t amount) {
     if (amount <= 0) return true;

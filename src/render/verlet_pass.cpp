@@ -48,7 +48,7 @@ std::string join(const char* dir, const char* file) {
 }
 
 struct VerletPush {
-    vec4 dims; // x point count (this dispatch), y point base (offset),
+    vec4 dims; // x point count (this dispatch), y point base, z cloth point base, w phase
                //   z cloth point base, w phase
     vec4 sim;  // x dt, y damping, z wrap period (m), w element count
     vec4 grav; // xyz gravity vector (m/s^2), w body count — NEVER assume -Z
@@ -56,11 +56,12 @@ struct VerletPush {
 static_assert(sizeof(VerletPush) == 48,
               "sim push must stay under the 128-byte guaranteed range");
 
+// Демпфер среды γ = ½·C_d·A·v₀·ρ/m: CPU кладёт в els.w всё, кроме ρ; плотность клетки множит GPU
 constexpr float kCdCylinder = 1.2f;  // цилиндр поперёк потока (справочный)
 constexpr float kCdPlate = 1.2f;     // пластина ткани — тот же порядок
 constexpr float kSwingV0 = 0.5f;     // м/с — масштаб скорости качания точек
                                      // (линеаризация квадратичного закона)
-constexpr float kWireDiameterM = 0.044f; // = 2·kHalfWidth (wire.vert);
+constexpr float kWireDiameterM = 0.044f; // = 2·kHalfWidth (wire.vert)
                                          // диаметр из бейка — будущий шов
 constexpr float kClothKgPerM2 = 0.4f;    // брезент ~400 г/м² (справочный)
 

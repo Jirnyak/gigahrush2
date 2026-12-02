@@ -45,6 +45,7 @@ inline constexpr float kStartSleepLo = 60.0f, kStartSleepHi = 100.0f;
 inline constexpr float kStartPeeLo   =  0.0f, kStartPeeHi   =  30.0f;
 inline constexpr float kStartPooLo   =  0.0f, kStartPooHi   =  20.0f;
 
+// Середина 90–150 с, за которые находят и выпивают бутылку
 inline constexpr float kNeedWarnLeadSec = 120.0f;
 inline constexpr float kFoodWarnAt  = kFoodDrainPerSec  * kNeedWarnLeadSec;  //  9.6
 inline constexpr float kWaterWarnAt = kWaterDrainPerSec * kNeedWarnLeadSec;  // 14.4
@@ -67,13 +68,16 @@ static_assert(kPeeDigestPerSec > kWaterDrainPerSec * kDrinkPeeShare,
 static_assert(kPooDigestPerSec > kFoodDrainPerSec * kFeedPooShare,
               "poo must meter out faster than continuous eating queues it");
 
+// Медиана use_b рисковой еды в items.csv: столбца use_b у ItemDef нет
 inline constexpr std::int16_t kRiskyFeedHpCost = 6;
 
+// Ровно use_b единственной строки DrinkStim: столбца use_b у ItemDef нет
 inline constexpr float kDrinkStimSleepBonus = 10.0f;     // items.ts:449
 inline constexpr float kSleepingPillsWaterCost = 16.0f;  // items.ts:37
 inline constexpr float kSleepingPillsFoodCost  =  8.0f;
 inline constexpr std::int16_t kSleepingPillsHpCost = 4;
 
+// За последним каналом; каст законен — enum на uint8_t вмещает любой байт
 inline constexpr DamageChannel kAttritionChannel =
     static_cast<DamageChannel>(kDamageChannels);
 
@@ -173,6 +177,7 @@ int relief_urine(World& w, const vec3& pos, int count,
 
 inline constexpr int kReliefUrineAtoms = 4;
 
+// По UseEffect, не по категории: DRINK и FOOD бывают и у вещей, что не утоляют
 bool item_feeds(ItemId id);     // Feed | FeedRisky | FeedPsi   (21 of 446)
 bool item_hydrates(ItemId id);  // Drink | DrinkStim            ( 8 of 446)
 

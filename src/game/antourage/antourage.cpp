@@ -28,6 +28,7 @@ WalkCell stepped(const WalkCell& c, int axis, int d) {
     else r.z = wrap_macro(r.z + d);
     return r;
 }
+// шаг БЕЗ wrap — для пролёта: дальний конец — ближайший образ, иначе меш — призрак через шов
 WalkCell offset(const WalkCell& c, int axis, int d) {
     WalkCell r = c;
     if (axis == 0) r.x += d;
@@ -92,13 +93,15 @@ float ceiling_face(const MacroGrid& g, const GravityFrame& f, const WalkCell& c,
 
 constexpr int kPipeCellBudget = 3000;
 constexpr int kPipeOutlets = 700;
-constexpr int kPipeBranchCells = 8;    // branch endpoints drawn per floor
+// кап длины ветки за магистралью, клеток: без него первые отводы съедают весь бюджет длинными трубами
+constexpr int kPipeBranchCells = 8;
+// число котельных = число компонент сети: каждая растит своё дерево
 constexpr int kPipeSources = 3;
 constexpr int kPipeBracketEvery = 3; // cells between visible clamps
 constexpr int kPipeMaxRun = 4096;    // guard on a pathological trace
 
 struct NetNode {
-    std::int32_t pred = -2;   // -2 = impossible, -3 = possible/unvisited,
+    std::int32_t pred = -2;   // -2 = impossible, -3 = possible/unvisited, -1 = source, else predecessor state
                               // -1 = source, else predecessor STATE
     std::uint8_t inNet = 0;
     std::uint8_t axis = 0;    // move axis; 0xFF marks a same-cell face change
@@ -191,6 +194,7 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
             }
     if (nodes.size() < 64) return;
 
+    // поворот втрое дороже прямого шага: иначе путь зигзагует между гранями внутри одной клетки
     constexpr int kStraightCost = 1;
     constexpr int kBendCost = 3;
     constexpr int kBuckets = kBendCost + 1;
@@ -655,6 +659,7 @@ bool anchor_died(const World& w, const std::uint32_t* dirty, std::size_t n,
     return false;
 }
 
+// умерла ЭТИМ карвом, а не раньше: иначе давно мёртвая деталь сорила бы обломками от каждого карва
 bool pair_died(const World& w, const std::uint32_t* dirty, std::size_t n,
                const SubVoxelAnchor& a0, const SubVoxelAnchor& a1) {
     const bool d0 = anchor_died(w, dirty, n, a0);

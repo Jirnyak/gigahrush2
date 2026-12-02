@@ -429,6 +429,7 @@ void bake_zone_partition(const FloorRooms& fr, const ClearanceField& oracle, int
 
     std::vector<std::uint32_t> q;
     q.reserve(kMacroCells);
+    // Семена тоже проходят касание: объявленная клетка посреди воздуха — не место, тело из неё упадёт
     for (std::size_t i = 0; i < kMacroCells; ++i) {
         if (fr.roomAt[i] == kNoRoom) continue;
         const int x = static_cast<int>(i % kMacroDim);
@@ -467,6 +468,7 @@ void bake_zone_graph(const ZonePartition& part, const ClearanceField& oracle, in
     out = ZoneGraph{};
     const std::size_t zones = part.zones;
     if (!part.built()) return;
+    // Кап u16 как у RoomId: зона 65536 молча свернулась бы в 0 = kNoRoom
     if (zones >= kZoneUnreachable) return; // не бейкуем ложь; вызывающий увидит !built()
     out.zones = static_cast<std::uint32_t>(zones);
 
@@ -935,6 +937,7 @@ void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g,
                     // Направление ПЕРЕХОДА, а не отметка: из этой клетки шаг `d`
                     // уже выводит в целевую зону.
                     plane[isOv ? cellLocal[c] : c] = static_cast<std::uint8_t>(d);
+                    // Семя ложится в слой по своей цене — опёртое в текущий, висящее в следующий: иначе порядок ломается
                     if (oracle.supported(cx, cy, cz, size, gravity))
                         q.push_back(c);
                     else

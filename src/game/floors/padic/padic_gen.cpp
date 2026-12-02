@@ -24,6 +24,7 @@ inline constexpr int kLastBase = 123;  // storeys at b = 0,3,...,123; 126..127 a
 inline constexpr int kCeilW = 6;       // sandwich: ceiling sub-layer == mask word 6
 inline constexpr int kFloorW = 7;      // sandwich: floor sub-layer  == mask word 7
 
+// слой sz маски — ровно одно u64 (бит = sx + 8·sy + 64·sz): штамп слоя — один OR
 inline constexpr std::uint64_t kAllBits = ~std::uint64_t{0};
 // Thin wall bits inside one layer: sy in {3,4} / sx in {3,4}.
 inline constexpr std::uint64_t kWallY34 = 0x000000FFFF000000ull;
@@ -415,6 +416,7 @@ void padic_declare_rules(World& world, int /*number*/, const FloorSpec& /*spec*/
     // the generator's put_bits or the snapshot reader's ensure_page — touches it.
     world.subfields().get_or_create<CellType>(kSubMaterialName);
 
+    // значение при входе: тяжесть — закон модуля, в снимок этажа не едет, потребители её перечитывают
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
     world.gravity().regime = kPadicGravity;
 }

@@ -498,6 +498,7 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
 
 } // namespace
 
+// khrushi_poles кладёт по 4 столба на шаг (x-кромка lo/hi, y-кромка lo/hi): линия (r, k) — каждый 4-й
 void khrushi_bake_antourage(const World& /*world*/, int number, unsigned seed,
                             AntourageBake& out) {
     std::vector<KhrushiPole> poles;

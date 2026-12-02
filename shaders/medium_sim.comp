@@ -34,11 +34,13 @@ const uint kMacroDimU = uint(kMacroDim);
 const uint kCells = uint(kMacroDim * kMacroDim * kMacroDim);
 const uint kNoPage = 0xFFFFFFFFu;
 const uint kRbSlotCap = GIGA_MEDIUM_RB_SLOTS;
+// Выражением, не литералом: то же в gpu_medium_pass.h, источник один — kRbSlotCap через -D
 const uint kPageReqCap = kRbSlotCap / 2u;
 // Слоты счётчиков под каналы кадра. Свободными остались 6 и 7 — занятые
 // перечислены у объявления Counters выше.
 const uint kCntPageReq = 13u;   // запросы страниц (ход E)
 const uint kCntPackSlots = 14u; // меченых клеток, найденных сканом пака за кадр
+// Долг шва: пока не ноль, автомат стоит — иначе канон по кадрам теряет или удваивает атом
 const uint kCntSeamOwe = 6u;
 const uint kCntSubNo = 7u;
 const uint kCntFrozen = 16u;   // стоявших подтиков всего — CPU их доигрывает
@@ -83,6 +85,7 @@ void mark_dirty(uint ci, uint bits) {
     if ((old & kActDirty) == 0u) atomicAdd(uCnt[kCntDirty], 1u);
 }
 
+// Жребий по хешу (клетка, подтик), не по слоту: слот раздаёт atomicAdd гонкой — недетерминизм
 bool cell_budgeted(uint ci) {
     uint budget = uint(pc.downStep.w);
     if (budget == 0u) return true;
@@ -311,6 +314,7 @@ void run_move(uint slot, uint threadId) {
                 bool movesUp = downPos ? (dst == a) : (dst == b);
                 if (movesUp && kMatDensity[mv] > kMatDensity[0u]) continue;
             }
+            // can_swap — после закона плотности: иначе просили бы страницу под ход, который тот запрещает
             if (!can_swap(sv[a], sv[b])) {
                 request_page(sv[a], sv[b], asked);
                 continue;
@@ -365,7 +369,7 @@ void run_move(uint slot, uint threadId) {
 }
 
 shared uint sQuanta;   // ВСЯ подвижная материя (вода + рубл) — сон, лог
-shared uint sFree;     // БЕЗмасочная подвижная материя (вода, газ,
+shared uint sFree;     // БЕЗмасочная подвижная материя (вода, газ, неулёгшееся рыхлое) — класс 3
                        // неулёгшееся рыхлое) — класс 3 (мост рендера)
 shared uint sMaskBits;
 shared uint sLaid;
@@ -397,6 +401,7 @@ void run_settle(uint slot, uint threadId) {
     barrier();
 
     uint pg = uPageIdx[ci];
+    // Ровно на пороге, не «>=»: гало-клетка с насыщенной тишиной не пересчитывается каждый подтик
     uint act0 = uCellAct[ci];
     bool lay = pg != kNoPage && (act0 & kActChanged) == 0u &&
                ((act0 & kActQuietMask) >> kActQuietShift) + 1u ==
@@ -466,6 +471,7 @@ void run_settle(uint slot, uint threadId) {
 
     // Судьба клетки: changed сбрасывает тишину, тишина растит счётчик.
     uint act = uCellAct[ci];
+    // Непокойная материя (огонь) держит клетку бодрой, иначе пламя в тихой клетке застыло бы
     uint quiet = ((act & kActChanged) != 0u || sRestless != 0u)
                      ? 0u
                      : min(((act & kActQuietMask) >> kActQuietShift) + 1u,
@@ -558,6 +564,7 @@ void run_pack_args(uint sel) {
     }
 }
 
+// Метка гасится при выдаче слота: гашения на CPU GPU не увидит, а в settle смена между паками пропадёт
 void run_pack_scan(uint ci) {
     if (ci >= kCells) return;
     if ((uCellAct[ci] & kActDirty) == 0u) return;
@@ -611,6 +618,7 @@ void run_pack_copy(uint slot, uint threadId) {
             sDigLiq | (sDigGas << 10u) | (sDigFlags << 20u);
 }
 
+// Прямой диспатч после пака: пустой список обязан записать счёт 0, иначе CPU видит старый
 void run_pack_header() {
     uint listBase = pc.params.w * (3u * kRbSlotCap + kRbHeader);
     uint total = uCnt[3];

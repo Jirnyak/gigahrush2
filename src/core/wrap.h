@@ -25,11 +25,13 @@ inline int wrap_delta(int a, int b, int size) {
     return d;
 }
 
+// floor(x+0.5), не round(): у GLSL round() на половине не определён, а формула общая с шейдерами
 inline float wrap_delta_f(float a, float b, float period) {
     float d = b - a;
     return d - period * std::floor(d / period + 0.5f);
 }
 
+// Шейдеры держат копию этой формулы (GLSL заголовок не включает) — менять вместе
 inline float nearest_image(float absPos, float ref, float period) {
     return ref + wrap_delta_f(ref, absPos, period);
 }

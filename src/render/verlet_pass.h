@@ -10,6 +10,7 @@
 
 namespace giga::gpu {
 
+// meta: x — длина звена, y — жив, z — масса, кг; cur[i].w — обратная масса (0 = пин)
 inline constexpr int kWireChainPoints = 8;
 struct GpuWireChain {
     vec4 meta;
@@ -18,6 +19,7 @@ struct GpuWireChain {
 };
 static_assert(sizeof(GpuWireChain) == 272, "three-vec4-clean layout");
 
+// Ряды сверху вниз; meta: x — шаг по ширине, y — жив, z — по высоте; cur[i].w — обратная масса
 inline constexpr int kClothGridW = 8;
 inline constexpr int kClothGridH = 4;
 inline constexpr int kClothGridPoints = kClothGridW * kClothGridH;
@@ -34,6 +36,7 @@ inline constexpr std::uint32_t kClothVertsPerSheet =
 
 inline constexpr std::uint32_t kRootAntouragePoints = 1u << 20;
 
+// Базы банков ниже — литералы в verlet_sim.comp, particle.vert и shard.vert: менять вместе
 inline constexpr std::uint32_t kRootParticles = 32768;
 inline constexpr std::uint32_t kParticlePointBase = kRootAntouragePoints;
 inline constexpr std::uint32_t kPoolPoints =
@@ -50,6 +53,7 @@ inline constexpr std::uint32_t kShardElemBase =
 inline constexpr std::uint32_t kMaxAntourageElems =
     kRootAntouragePoints / static_cast<std::uint32_t>(kWireChainPoints);
 
+// = Pt в verlet_sim.comp/wire.vert/cloth.vert: cur.w — обратная масса (0 = пин), prev.w — жизнь
 struct VerletPoint {
     vec4 cur;
     vec4 prev;
@@ -76,6 +80,7 @@ struct VerletParticleAux {
 };
 static_assert(sizeof(VerletParticleAux) == 48, "three-vec4-clean layout");
 
+// Свой vertex-диапазон сразу за CubePush (смещение 112), не внутри: CubePush общий у семьи пассов
 struct VerletDrawPush {
     std::uint32_t clothPointBase;
     std::uint32_t wireElemCount;

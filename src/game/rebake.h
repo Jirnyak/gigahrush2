@@ -18,15 +18,19 @@ namespace giga::game {
 class RebakeScheduler {
 public:
 
+    // 8192 тика = 65.5 с: потолок устаревания «порядка минуты»
     static constexpr std::uint64_t kRebakeCeilTicks = 8192;
 
+    // 2560 тиков = 20.5 с: верхняя оценка полного бейка на худшем целевом железе (8 потоков)
     static constexpr std::uint64_t kWorstBakeTicks = 2560;
 
     static constexpr std::uint64_t kRebakeDeadlineTicks =
         kRebakeCeilTicks - 2 * kWorstBakeTicks;
 
+    // 256 тиков = 2.05 с: нижний край боевой пачки карвов (2–3 с), бой с паузами не ждёт дедлайна
     static constexpr std::uint64_t kRebakeQuietTicks = 256;
 
+    // 32 тика = 0.26 с: два межвыстрельных интервала очереди 600 в мин (12.5 тика) с запасом
     static constexpr std::uint64_t kLightPatchQuietTicks = 32;
 
     RebakeScheduler();
@@ -86,6 +90,7 @@ public:
         lightSwapPending_ = false;
         return f;
     }
+    // Пустой список (карв в темноте) тоже заливать: заливка поднимает поколение запечённого
     bool take_light_patch(const std::vector<std::uint32_t>** cells) {
         if (!lightPatchPending_) return false;
         lightPatchPending_ = false;

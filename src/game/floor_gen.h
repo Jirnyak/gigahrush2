@@ -39,6 +39,7 @@ void rooms_build(FloorRooms& rooms, int number, const FloorSpec& spec,
 
 // Собственник комнаты (`floor_room_owner`) — контракт шва, [floor_seam.h].
 
+// одна на весь столб: поездка садит тело на kArrivalCoord — модуль обязан держать тут ходовую клетку
 inline constexpr int kFloorArrivalCoord = 3;
 
 // `LiftEntrance` — [fast_travel.h] (решётка лифтов, L0).

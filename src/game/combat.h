@@ -47,6 +47,7 @@ inline constexpr std::size_t kMaxDestroyedShields = 128;
 
 inline constexpr float kPowerCutRadius = 12.0f;
 
+// клетка мельче радиуса 12 м, иначе штамп раздувает зону; решётка 64³ по биту — 32 КиБ
 inline constexpr float kPowerCutCoarse = 2.0f * kCellSize; // 4 м
 inline constexpr int kPowerCutCoarseDim =
     static_cast<int>(kWorldExtent / kPowerCutCoarse); // 64
@@ -149,6 +150,7 @@ struct Armour {
 
 struct GodMode {};
 
+// урон без живого автора (падение, газ, голод) — от мира, не от жертвы: иначе смерть — «убил себя»
 inline constexpr Entity kWorldActor{entt::null};
 
 struct Dead {
@@ -184,10 +186,13 @@ struct Projectile {
     std::uint8_t hitStatus = 0xFF;
 };
 
+// пуля эталона падает ~2.4 м/с² (1.2 клетки/с² при клетке 2 м) против kProjGravity 6.0 — 40 %
 inline constexpr std::uint8_t kGunGravityPct = 40;
 
+// body_mass_kg взрослого 1.75 м: 22 · 1.75² = 67.4 кг
 inline constexpr float kKnockbackRefMassKg = 67.4f;
 
+// лишь нижняя граница: выход ствола из своей сферы попадания гарантирует muzzle_point, не это число
 inline constexpr float kMuzzleForward = 1.7f;
 
 struct GunHand {
@@ -201,6 +206,7 @@ struct PlayerRanged {
     std::uint32_t hits = 0;
 };
 
+// тик полем: команда чужого тика не исполняется — вселённое тело не наследует зажатый спуск
 struct HandTrigger {
     std::uint32_t tick = 0;
     std::uint8_t sockets = 0;
@@ -234,8 +240,10 @@ struct PlayerMelee {
 
 void transfer_player_progression(Registry& reg, Entity from, Entity to);
 
+// косинус полуугла: 0.35 ≈ 70° — щедро в тёмном коридоре, но за спину не достать
 inline constexpr float kMeleeFacingDot = 0.35f;
 
+// надбавка на габарит тела, не баф оружия: без неё метровый кулак не дотянулся бы до крупного тела
 inline constexpr float kMeleeReachSlack = 0.9f;   // metres
 
 inline constexpr float kProjGravity = 6.0f;        // m/s^2
@@ -246,8 +254,10 @@ inline constexpr float kGrenadeRestitution = 0.38f;   // normal component kept
 inline constexpr float kGrenadeFriction    = 0.72f;   // tangential kept per bounce
 inline constexpr float kGrenadeRestSpeed   = 0.55f;   // m/s below which it settles
 
+// доля радиуса урона: 0.35 × 5 м (Ф-1) = 1.75 м карва — один проём, а не воронка в комнату
 inline constexpr float kBlastCarveScale = 0.35f;
 
+// бег 4.33 > паупсины 4.0 — уйдёшь; 4.33 × 0.45 = 1.95 < 4.0 — уже нет: в этом весь смысл паутины
 inline constexpr float kWebSlowScale = 0.45f;
 inline constexpr std::uint16_t kWebSlowMs = 2500;
 

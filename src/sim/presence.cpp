@@ -147,6 +147,7 @@ std::uint32_t presence_query(PresenceId id, const CellBins& bins,
     const std::uint32_t budget = g_forceInfinite ? outCap : c.n;
     const std::uint32_t cap = budget < outCap ? budget : outCap;
 
+    // NaN, не ноль: ноль втянул бы сущность без места в пузырь из начала координат
     const float noPos = std::numeric_limits<float>::quiet_NaN();
     auto pos = [&reg, noPos](Entity e) -> vec3 {
         if (!reg.all_of<Transform>(e)) return vec3{noPos, noPos, noPos};

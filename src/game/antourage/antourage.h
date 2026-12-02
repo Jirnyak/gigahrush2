@@ -20,6 +20,7 @@ struct WireChain {
     float restLen = 0.0f;      // segment rest length (uniform per chain)
     float massKg = 0.0f;       // whole-chain mass (materials density * volume)
     SubVoxelAnchor a0, a1;
+    // бит i — точка i закреплена: 0x81 — оба конца (провод), 0x01 — только верх (полоса-занавеска)
     std::uint8_t pinMask = 0x81;
     std::uint8_t matId = 0;
 };
@@ -55,6 +56,7 @@ struct AntourageBake {
     std::uint32_t pipeCells = 0;   // cells the pipe walker traversed (stats)
 };
 
+// номера PropShape из render/prop_mesh.h: game не включает render/, совпадение держит рука
 inline constexpr std::uint8_t kShapeBox = 0;
 inline constexpr std::uint8_t kShapeCylinderX = 1;
 inline constexpr std::uint8_t kShapeCylinderY = 2;

@@ -16,6 +16,7 @@ inline constexpr std::uint32_t kMacroPeriodTicks = static_cast<std::uint32_t>(kS
 inline constexpr std::int16_t kSocialAffinityMin = -127;
 inline constexpr std::int16_t kSocialAffinityMax =  127;
 
+// Пустой слот — kInvalidHandle, не npc_handle(kInvalidNpc): маска даст законный id 0xFFFFF
 inline NpcHandle social_edge_handle(const Relationship& e) {
     return e.target == kInvalidNpc ? kInvalidHandle : npc_handle(e.target, e.pad);
 }
@@ -33,6 +34,7 @@ inline NpcId social_edge_target(const NpcPool& pool, const Relationship& e) {
 // zeros read as a relationship with NPC 0 ([npc_pool.h] reset_row says so too).
 inline void social_edge_clear(Relationship& e) { e = Relationship{}; }
 
+// Поколение берётся раз, при записи: поэтому сверка потом — тест ABA, а не живости
 inline void social_edge_set(Relationship& e, const NpcPool& pool, NpcId target,
                             std::int16_t affinity) {
     e.target = target;
@@ -86,6 +88,7 @@ struct MacroStats {
 
 class MacroSim {
 public:
+    // Сбрасывает и набор этажей: set_floors() звать только ПОСЛЕ init()
     void init();
 
     void set_floors(const std::int16_t* labels, std::uint32_t count);
@@ -99,6 +102,7 @@ public:
     MacroStats step(NpcPool& pool, const MacroParams& params,
                     const FactionRelations* factions = nullptr);
 
+    // Набор этажей в сейв не едет: после load_state зови set_floors_from()
     void save_state(std::vector<std::uint8_t>& out) const;
     bool load_state(const std::uint8_t* bytes, std::size_t n);
 

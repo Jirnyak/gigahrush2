@@ -27,6 +27,7 @@ VerbId window_verb(const ActWindow& w) {
     return kActionVerb[w.action];
 }
 
+// Ключ 1 — цена HP, безусловно: иначе аргмакс величины покупал бы сытость дефицитным HP
 struct Lying {
     Entity box = entt::null;
     int slot = -1;
@@ -72,6 +73,7 @@ Lying best_lying(Registry& reg, const FloorRooms& fr, RoomId room, LayerId layer
     return out;
 }
 
+// Вычитается: пикап деянием не изымается, иначе одна брошенная банка кормила бы этаж
 std::int32_t pickup_offer(Registry& reg, const FloorRooms& fr, RoomId room,
                           LayerId layer, VerbId verb) {
     std::int32_t sum = 0;

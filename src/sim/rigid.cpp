@@ -106,6 +106,7 @@ SphereContact sphere_deepest_contact(const World& world, vec3 pos, float r) {
     return best;
 }
 
+// 0.05 м/с × тик 8 мс = 0.4 мм за тик (~1/600 атома) — на глаз неподвижно
 constexpr float kSleepV = 0.05f;
 constexpr float kSleepV2 = kSleepV * kSleepV;
 constexpr int kSleepAfter = 32;
@@ -113,12 +114,14 @@ constexpr float kWakeV2 = (2.0f * kSleepV) * (2.0f * kSleepV);
 
 constexpr int kSuspendQuietTicks = kSleepAfter;
 
+// На порядок выше прироста падения за тик (9.8·0.008 ≈ 0.08 м/с): гасит дребезг, не удары
 constexpr float kBounceMinV = 0.8f;
 
 constexpr float kRollCrr = 0.03f;
 
 constexpr float kSpinDamp = 3.0f; // 1/с
 
+// Гаусс-Зейдель в худшем порядке двигает импульс на звено за проход: 8 ≥ звеньев тела
 constexpr int kJointIters = 8;
 constexpr float kJointBias = 0.2f;
 
@@ -157,6 +160,7 @@ AgentForm agent_form(vec3 half) {
 void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     if (dt <= 0.0f) return;
 
+    // На терминальных 55.5 м/с не пролететь атом 0.25 м: 0.25/55.5 = 4.5 мс → 4 мс, два подшага
     constexpr float kMaxStep = 0.004f;
     const int steps = std::clamp(
         static_cast<int>(std::ceil(dt / kMaxStep)), 1, 4);
@@ -621,6 +625,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             rb.sleepTicks = 0;
             ++stats.wokeExtern;
         }
+        // Стаж спящего копится здесь: свип сна стоит за ранним выходом и на спящей сцене не исполняется
         if (rb.asleep && !rb.suspended &&
             rb.quietTicks < static_cast<std::uint8_t>(kSuspendQuietTicks))
             ++rb.quietTicks;
@@ -718,6 +723,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
 
     const auto statsPresT0 = std::chrono::steady_clock::now();
     {
+        // Нет наблюдателя — не застывает ничто: прогон без камеры (тесты) обязан считать физику честно
         if (presence_center_count() == 0) {
             for (auto e : view) {
                 auto& rb = view.get<RigidBody>(e);
@@ -783,6 +789,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             bubbleRoots.push_back(nearBuf[i].e);
         std::sort(bubbleRoots.begin(), bubbleRoots.end());
 
+        // Голос корня за всю цепь: оживление по скорости не дошло бы до хвоста, и цепь рвалась бы
         auto is_ready = [&](Entity e, const RigidBody& rb) {
             return rb.quietTicks >=
                        static_cast<std::uint8_t>(kSuspendQuietTicks) &&
@@ -916,6 +923,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                            std::chrono::steady_clock::now() - statsPresT0)
                            .count();
 
+    // Выход — после решателя пузыря: застывшую гору оживляет только он, и бежать ему каждый тик
     if (awakeCount == 0 && agents.empty()) {
         link_error_sweep();
         reg.ctx().insert_or_assign(stats);
@@ -1336,6 +1344,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         const float wr2 = dot(rb.w, rb.w) * rb.radius * rb.radius;
         const float v2 = dot(vel.v, vel.v);
         const bool quiet = v2 < kSleepV2 && wr2 < kSleepV2;
+        // Насыщение на пороге: u8 на 255 перешёл бы в 0 и размораживал гору каждые ~2 с
         if (!quiet) rb.quietTicks = 0;
         else if (rb.quietTicks < static_cast<std::uint8_t>(kSuspendQuietTicks))
             ++rb.quietTicks;

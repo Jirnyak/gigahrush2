@@ -272,6 +272,7 @@ bool VulkanDevice::init(SDL_Window* window, bool enableValidation) {
     }
 
     VkPhysicalDeviceFeatures feats{};
+    // Индексы SSBO приходят из GPU-таблиц (страницы, пятна): без robustness устаревший слот — UB
     feats.robustBufferAccess = VK_TRUE;
 
     VkDeviceCreateInfo dci{};

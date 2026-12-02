@@ -26,6 +26,7 @@ enum class BaitBit : std::uint16_t {
     Risky    = 1u << 9,   // bait_risky / bad_batch
 };
 
+// Не 0: ноль — DamageChannel::Kinetic, всем видам досталась бы уязвимость к кинетике
 inline constexpr std::uint8_t kNoVulnChannel = 0xFFu;
 
 inline constexpr std::uint16_t kTraitUnit = 100u;

@@ -12,6 +12,7 @@
 
 namespace giga::game {
 
+// «звена нет» — не ноль: seq 0 — законный первый факт мира
 inline constexpr std::uint32_t kFactNone = 0xFFFFFFFFu;
 
 constexpr int fact_price_bits(int d) {
@@ -64,6 +65,7 @@ class Chronicle {
 public:
     static constexpr std::uint32_t kCapacity = 4096;
 
+    // корзин = фактов: различных комнат в кольце не больше, чем фактов в нём
     static constexpr std::uint32_t kBuckets = kCapacity;
 
     // Разложить кольцо и индекс. Идемпотентна; сбрасывает счётчики.

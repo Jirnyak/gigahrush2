@@ -17,8 +17,10 @@ struct PropVertex {
     vec2 uv{0.0f, 0.0f};
 };
 
+// Зеркало PropInstance в cull.comp (четыре vec4 std430) и атрибутов экземпляра в prop.vert
 struct PropInstance {
     vec3    origin;    // world-space CENTRE of the unit mesh
+    // Четвёртая лейна первого vec4: без неё rot съехал бы с 16-байтной границы vec4 в cull.comp
     std::uint32_t seed = 0;
     quat    rot;       // orientation, applied after `scale` (identity = authored axes)
     vec3    color;     // display-referred RGB (prop.frag gamma-expands it)
@@ -27,6 +29,7 @@ struct PropInstance {
     uint8_t flags;     // bit0=flipX, bit1=damaged(tint darker), bit2=glow pulse
     uint8_t animPhase; // 0-255 mapped 0-2pi: valve spin, lamp flicker phase
     vec3    scale{1.0f, 1.0f, 1.0f};
+    // Биты 0..15 — слой атласа (0 = красить color), 16..23 — фракция, 24..31 — возраст
     std::uint32_t look = 0;
 };
 static_assert(sizeof(PropInstance) == 64, "PropInstance size mismatch");

@@ -13,6 +13,7 @@ namespace giga::game {
 // макропопа ей знать незачем (тот же приём, что у [xp.h]).
 using NpcId = std::uint32_t;
 
+// жертва — не человек (моб): свидетель не судит; не kInvalidNpc — «жертвы нет» он судит
 inline constexpr NpcId kDeedNotPerson = 0xFFFFFFFEu;
 
 void deed_publish(EventBus& bus, VerbId verb, Entity actor, NpcId victim,

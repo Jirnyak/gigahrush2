@@ -13,6 +13,7 @@
 
 namespace giga::game {
 
+// Порядок обязан совпадать с SITUATIONS в tools/gen_speech_table.py: старший индекс корзин
 enum class SpeechSituation : std::uint8_t {
     Ambient = 0, // nothing in particular — the bulk of a living floor
     Hunger,      // food reserve low / IntentEat
@@ -39,6 +40,7 @@ inline constexpr std::size_t kSpeechFactionSlots = kSocietyCount + 1u;
 
 inline constexpr float kSpeechWoundedHpFrac = 0.5f;
 
+// 3 с, а не 2 с слухов: на одних часах две строки худа читались бы одним мерцанием
 inline constexpr std::uint32_t kSpeechCooldownTicks =
     3u * static_cast<std::uint32_t>(kSimHz);   // 375 ticks = 3 s, exactly
 static_assert(kSpeechCooldownTicks * static_cast<std::uint32_t>(kSimStepMs) == 3000u,

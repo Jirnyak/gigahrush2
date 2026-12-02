@@ -121,6 +121,7 @@ inline mat4 mat4_perspective(float fovyRad, float aspect, float zn, float zf) {
 
 inline mat4 mat4_lookAt(vec3 eye, vec3 center, vec3 up) {
     vec3 f = normalize(center - eye);
+    // f ∥ up — частый случай при up по гравитации: запасная ось — где |f| меньше всего (sin ≥ 0.816)
     vec3 axis = cross(f, up);
     if (dot(axis, axis) < 1e-6f) {
         const float ax = std::fabs(f.x), ay = std::fabs(f.y), az = std::fabs(f.z);

@@ -61,8 +61,10 @@ inline constexpr const char* kIntentScoreChannel[kIntentCount] = {
 
 struct AiBrain {
     std::uint8_t currentIntent = kIntentNone;
+    // байт 1 — дыра выравнивания за u8: следующее узкое поле класть сюда, хвост раздует 16 Б
     std::uint16_t decisions = 0; // re-plan count
     std::uint16_t switches = 0;  // times currentIntent actually CHANGED
+    // тип как у NpcPool::hp; ноль не сентинел: первый визит читает hp > 0 как лечение и лишь запоминает
     std::int16_t lastHp = 0;
     float stateTimer = 0.0f;     // seconds committed to currentIntent
     float nextDecisionAt = 0.0f; // absolute sim time of the next re-plan
@@ -169,6 +171,7 @@ inline constexpr float mem_ttl_sec(std::uint8_t kind) {
     return kind < kMemKindCount ? kMemTtlSec[kind] : 0.0f;
 }
 
+// 30 − ⌊возраст / 30 с⌋ гаснет ровно на 900 с — самом длинном TTL выше; держать согласованными
 inline constexpr float kMemFreshnessMax = 30.0f;
 inline constexpr float kMemFreshnessStepSec = 30.0f;
 inline constexpr float mem_freshness(float ageSec) {
@@ -206,6 +209,7 @@ inline constexpr int mem_cell_z(std::uint32_t payload) {
     return static_cast<int>((payload >> (kMemCellBits * 2)) & 0x7Fu);
 }
 
+// seenAt — float-секунды на часах ai_step: узкий тиковый счётчик обернулся бы и читался «только что»
 struct MemoryTrace {
     std::uint32_t packed = 0;  // strength | kind | payload
     float seenAt = 0.0f;       // absolute sim seconds
@@ -256,6 +260,7 @@ inline constexpr std::uint32_t kMemChunk = 4096;
 // empty memory instead of indexing an empty vector.
 inline constexpr MemoryRow kBlankMemoryRow{};
 
+// remember() может нарастить вектор: ссылка из row() умирает на следующем remember()
 class AiMemory {
 public:
     bool remember(NpcId id, std::uint8_t kind, std::uint32_t payload,
@@ -295,8 +300,10 @@ private:
     std::uint32_t evictions_ = 0;
 };
 
+// в макроклетках: 12 × kCellSize = 24 м
 inline constexpr int kMemRecallCells = 12;
 
+// память — улика слабее живого поля (как выстрел 0.75, туман 0.6): в общем max уступает равному живому
 inline constexpr float kMemThreatWeight = 0.70f;
 
 inline constexpr float kMemAffordanceCap = 10.0f;
@@ -369,6 +376,7 @@ struct Perception {
 
 void apply_recall(const MemoryRecall& r, std::uint16_t faction, Perception& p);
 
+// 7 — отгружаемый порог FSM эталона, не дефолт 8: на 8 выбор расходится на границе гистерезиса
 inline constexpr float kSwitchMargin = 7.0f;
 inline constexpr float kRethinkBaseSec = 1.5f;   // re-plan cadence lower bound
 inline constexpr float kRethinkSpreadSec = 2.5f; // + rand01*spread -> [1.5, 4.0]
@@ -386,6 +394,7 @@ inline constexpr float kErrandSpeed = kWalkSpeedMps;
 
 inline constexpr float kSeatArriveM = kCellSize * 0.35f;
 
+// ниже — поле без направления: бегство отдаёт тело прогулке, а не пишет нулевую скорость
 inline constexpr float kMinFleeGrad2 = 1e-10f;
 
 // Stickiness bonus for the current intent: 5 + min(7, t*0.18) -> [5, 12].

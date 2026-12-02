@@ -14,6 +14,7 @@ struct GravityField;
 
 namespace game {
 
+// NpcPool живёт в giga::game: объявление в giga сделало бы имя неоднозначным при обоих using
 class NpcPool;
 struct NoiseField;
 struct FactionRelations;

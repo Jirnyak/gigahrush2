@@ -22,6 +22,7 @@ class VoxelMirror {
 public:
     // Mirrors SubField<T>::kNoPage — asserted equal in the .cpp.
     static constexpr std::uint32_t kNoPage = 0xFFFFFFFFu;
+    // Потолок, не размер: страниц не больше, чем клеток; резидентная ёмкость — по спросу (fit_pool_)
     static constexpr std::uint32_t kPageCap =
         static_cast<std::uint32_t>(kMacroCells);
 
@@ -30,10 +31,12 @@ public:
     static constexpr std::size_t kMasksBytes = kMacroCells * kMaskBytesPerCell;
     static constexpr std::size_t kTypesBytes = kMacroCells * sizeof(std::uint16_t);
     static constexpr std::size_t kPageIdxBytes = kMacroCells * sizeof(std::uint32_t);
+    // Класс-байт общий с шейдерами: биты 0..1 — пусто/полна/частична/+среда, бит 2 — пропускает свет
     static constexpr std::uint8_t kClassBaseMask = 0x03u;
     static constexpr std::uint8_t kClassLightPass = 1u << 2;
     static constexpr std::size_t kClassBytes = kMacroCells;
 
+    // Брик 8³ = 512 клеток = 16 u32 = 64 Б — одна кеш-линия; сводка бриков — хвостом того же SSBO
     static constexpr std::size_t kBrickDim = 8u;
     static constexpr std::size_t kBrickCells =
         kBrickDim * kBrickDim * kBrickDim;
@@ -57,9 +60,11 @@ public:
     static constexpr std::uint32_t kMaxFillPerFlush = 131072u;
     static constexpr std::uint32_t kMaxOccPatchPerFlush = 131072u;
     static constexpr std::uint32_t kStainPageCap = 16384u; // 32 MiB
+    // u32 на атом (RGBA8): шейдер читает слово на атом, CPU-атом StainRGB 3 Б перепаковывается
     static constexpr std::size_t kStainPageBytes = kSubVoxels * 4;
     static constexpr std::size_t kStainIdxBytes = kMacroCells * sizeof(std::uint32_t);
     static constexpr std::size_t kStainPoolBytes = kStainPageCap * kStainPageBytes;
+    // ≈ 11k грязных клеток со страницей за кадр: 1 КиБ + маска 64 Б + 14 Б служебных
     static constexpr std::size_t kStagingBytes = 12u * 1024u * 1024u;
 
     bool init(VulkanDevice& dev);
@@ -146,6 +151,7 @@ private:
     VulkanBuffer stainIdx_;
     VulkanBuffer stainPool_;
     VulkanBuffer staging_[kMaxFramesInFlight];
+    // Пул ~1 ГиБ — за ≤ 16 сабмитов; кадровый staging_ не годится: его читает flush в полёте
     static constexpr std::size_t kBulkStagingBytes = 64u * 1024u * 1024u;
     VulkanBuffer bulkStaging_;
 

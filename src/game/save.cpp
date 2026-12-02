@@ -34,6 +34,7 @@ namespace giga::game {
 
 namespace {
 
+// Побайтно LE, не memcpy структуры: паддинг и порядок байт хоста попали бы в файл
 class Writer {
 public:
     explicit Writer(std::vector<std::uint8_t>& out) : out_(&out) {}
@@ -613,6 +614,7 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
 
 std::size_t spawn_debris_records(Registry& reg, LayerId layer, int floorNumber,
                                  const DebrisRecord* recs, std::size_t n) {
+    // Сперва снос: повторная загрузка резидентного этажа удвоила бы обломки; PropOf — своя секция
     std::vector<Entity> stale;
     for (auto e : reg.view<const RigidBody, const Transform>()) {
         if (reg.all_of<Corpse>(e) || reg.all_of<Container>(e)) continue;
@@ -1007,6 +1009,7 @@ void probe_cell(const World& world, const vec3& half, int cx, int cy, int cz,
     supported = p.supported;
 }
 
+// Зажим, не усечение: поддельный hp = 65636 при усечении стал бы правдоподобными 100
 std::int16_t clamp_i16(std::int32_t v) {
     if (v < INT16_MIN) return static_cast<std::int16_t>(INT16_MIN);
     if (v > INT16_MAX) return static_cast<std::int16_t>(INT16_MAX);
@@ -1032,6 +1035,7 @@ PlacedCell find_standable_cell(const World& world, const vec3& half, std::uint8_
     if (radius < 1) return out;
     if (radius > kPlaceRadiusMax) radius = kPlaceRadiusMax;
 
+    // Опорная корзина выигрывает, но клетка без пола — не отказ: тело над шахтой упадёт и встанет
     struct Best {
         int ring = 0;
         int adz = 0;
@@ -1042,6 +1046,7 @@ PlacedCell find_standable_cell(const World& world, const vec3& half, std::uint8_
         bool have = false;
     };
     Best best[2];
+    // Строго лучше: ничья остаётся первому найденному — две загрузки ставят тело одинаково
     auto improves = [](const Best& b, int ring, int adz, int planar) {
         if (!b.have) return true;
         if (ring != b.ring) return ring < b.ring;

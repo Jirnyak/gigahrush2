@@ -26,6 +26,7 @@ struct VulkanDevice {
     VkQueue presentQueue = VK_NULL_HANDLE;
     QueueFamilies families;
     VkPhysicalDeviceProperties props{};
+    // Ширина счётчика таймстемпов графической семьи: 0 — не пишет вовсе, биты выше — не определены
     std::uint32_t graphicsTimestampValidBits = 0;
     bool validation = false;
     bool memoryBudget = false;
@@ -50,6 +51,7 @@ struct DeviceLocalBudget {
 };
 DeviceLocalBudget device_local_budget(const VulkanDevice& dev);
 
+// 4/5 предела — не из спеки: выше драйверы молча переселяют аллокации в системную память
 inline VkDeviceSize spill_threshold(VkDeviceSize limit) {
     return (limit / 5) * 4;
 }

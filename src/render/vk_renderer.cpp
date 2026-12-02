@@ -126,6 +126,7 @@ bool VulkanRenderer::create_render_pass() {
     sub.pDepthStencilAttachment = &depthRef;
 
     VkSubpassDependency deps[2]{};
+    // FRAGMENT_SHADER в src: HDR-таргет один на все кадры, прошлый кадр ещё читает его в пост-пасе
     deps[0].srcSubpass = VK_SUBPASS_EXTERNAL;
     deps[0].dstSubpass = 0;
     deps[0].srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
@@ -557,6 +558,7 @@ bool VulkanRenderer::acquire_frame(SDL_Window* window) {
                                UINT64_MAX));
     imagesInFlight[currentImageIndex] = inFlight[currentFrame];
 
+    // Забор не сбрасывать здесь: кадр, умерший до сабмита, оставил бы его несигнальным навсегда
     VkCommandBuffer c = cmd[currentFrame];
     vkResetCommandBuffer(c, 0);
     VkCommandBufferBeginInfo bi{};

@@ -215,6 +215,7 @@ float samosbor_phase01(const SamosborState& st) {
 }
 
 SamosborBeat samosbor_beat(const SamosborState& st) {
+    // Насыщение: phaseMs > phaseTotalMs достижимо из загрузки, перенос дал бы «фазу длиной 49 суток»
     const std::uint32_t elapsed =
         st.phaseTotalMs > st.phaseMs ? st.phaseTotalMs - st.phaseMs : 0u;
 
@@ -225,6 +226,7 @@ SamosborBeat samosbor_beat(const SamosborState& st) {
         case SamosborPhase::Active: {
             const std::uint32_t sealAt =
                 samosbor_seal_before_end_ms(static_cast<SamosborVariant>(st.variant));
+            // Сравнение до вычитания: иначе разность переносится всю первую половину Active и баннер вечен
             if (st.sealed && st.phaseMs <= sealAt &&
                 sealAt - st.phaseMs <= kSamosborBeatSealMs)
                 return SamosborBeat::Seal;
@@ -274,6 +276,7 @@ bool samosbor_beat_text(const SamosborState& st, char* out, std::size_t cap) {
             return true;
         }
         case SamosborBeat::Seal:
+            // Число из того же аксессора, что уходит в apply_damage: иначе подсказка и механика разойдутся
             std::snprintf(out, cap,
                           "!! \xd0\x9f\xd0\x95\xd0\xa7\xd0\x90\xd0\xa2\xd0\xac: "
                           "\xd0\xb1\xd0\xb5\xd0\xb7 \xd1\x83\xd0\xba\xd1\x80\xd1"
@@ -312,6 +315,7 @@ SamosborAlarm samosbor_alarm(const SamosborState& st) {
     const SamosborBeat b = samosbor_beat(st);
     out.beat = static_cast<std::uint8_t>(b);
     if (b == SamosborBeat::None) return out;
+    // on — по записанному тексту, а не по биту: урезанный буфер дал бы пустой красный баннер
     out.on = samosbor_beat_text(st, out.text, sizeof(out.text));
     if (!out.on) return out;
     out.pulse = samosbor_beat_pulse01(st);
@@ -325,6 +329,7 @@ SamosborTransition samosbor_step(SamosborState& st, std::uint32_t dtMs, int floo
     out.to = st.phase;
     out.variant = st.variant;
 
+    // Один полный цикл: огромный dt (стойка загрузки) не крутит часы, остаток отбрасывается
     constexpr int kMaxCrossings = 4;
 
     for (int guard = 0; guard < kMaxCrossings; ++guard) {
@@ -337,6 +342,7 @@ SamosborTransition samosbor_step(SamosborState& st, std::uint32_t dtMs, int floo
             dtMs = 0;
         }
 
+        // Печать по остатку после отсчёта: фаза короче окна печати печатается на первом тике, а не никогда
         if (st.phase == static_cast<std::uint8_t>(SamosborPhase::Active) && !st.sealed) {
             const std::uint32_t sealAt =
                 samosbor_seal_before_end_ms(static_cast<SamosborVariant>(st.variant));

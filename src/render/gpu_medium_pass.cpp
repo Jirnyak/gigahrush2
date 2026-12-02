@@ -47,6 +47,7 @@ bool read_spv(const char* path, std::vector<char>& out) {
 // Слоты обратного шва: страница 1 КиБ + маска 64 Б, зеркало шейдера.
 constexpr VkDeviceSize kPageBytesBack = kSubVoxels * sizeof(std::uint16_t);
 constexpr VkDeviceSize kMaskBytesBack = 64;
+// Зеркало литерала kRbHeader = 16u в shaders/medium_sim.comp — менять оба
 constexpr std::uint32_t kListHeader = 16;
 constexpr std::uint32_t kListStride =
     kListHeader + 3 * GpuMediumPass::kRbSlotCap;
@@ -118,6 +119,7 @@ void GpuMediumPass::drain_page_requests(World& world, VoxelMirror& mirror) {
     auto* req = static_cast<std::uint32_t*>(pageReqBack_.mapped);
     const std::uint32_t asked = req[0];
     if (asked == 0u) return; // НОРМА: канал молчит
+    // Голову гасит CPU: кадр без новой копии оставил бы её прежней, и список обслужился бы дважды
     req[0] = 0u;
     const std::uint32_t taken = std::min(asked, kPageReqCap);
     pageReqAsked_ += asked;
@@ -210,6 +212,7 @@ void GpuMediumPass::destroy() noexcept {
 
 bool GpuMediumPass::create_buffers() noexcept {
     const VkBufferUsageFlags st = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+    // TRANSFER_SRC — лишь для readback exec_list_buffer() в tests/medium_test.cpp; боевой путь не копирует
     if (!listA_.create_device_local_empty(
             *dev_, kMacroCells * sizeof(std::uint32_t),
             st | VK_BUFFER_USAGE_TRANSFER_SRC_BIT, "medium-exec-list"))
@@ -1051,6 +1054,7 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
     rbRing_[region].valid = true;
     rbRing_[region].flushCount = mirrorFlushGen;
     rbRing_[region].packGen = static_cast<std::uint32_t>(rbGen_);
+    // Пак — не через dispatch_mode: тот кладёт в params[0] номер подтика, а паку нужно поколение кольца
     push.params[0] = static_cast<std::uint32_t>(rbGen_);
     ++rbGen_;
     push.params[3] = region;
@@ -1079,6 +1083,7 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
     pack_pass(kModePackCopy, 0);
     vkCmdDispatchIndirect(cmd, counters_.buffer,
                           kCntCopyArgs * sizeof(std::uint32_t));
+    // Заголовок пака — последним и всегда: пустой пак обязан записать счёт 0, иначе CPU видит старый live
     barrier();
     pack_pass(kModePackHeader, 0);
     vkCmdDispatch(cmd, 1, 1, 1);
@@ -1095,6 +1100,7 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
                              VK_PIPELINE_STAGE_HOST_BIT,
                          0, 1, &outBar, 0, nullptr, 0, nullptr);
 
+    // Копировать только регион этого кадра: остальные регионы кольца в это время читает CPU
     const VkDeviceSize pageRegion =
         static_cast<VkDeviceSize>(kRbSlotCap) * kPageBytesBack;
     const VkDeviceSize maskRegion =
@@ -1118,6 +1124,7 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
     vkCmdCopyBuffer(cmd, pageReqDev_.buffer, pageReqBack_.buffer, 1,
                     &reqListCopy);
 
+    // Фенс не делает запись TRANSFER видимой хосту: без барьера в HOST чтение .mapped — гонка
     VkMemoryBarrier hostBar{};
     hostBar.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
     hostBar.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;

@@ -15,6 +15,7 @@ void deed_publish(EventBus& bus, VerbId verb, Entity actor, NpcId victim,
                             (static_cast<std::uint32_t>(cz) << 16) |
                             (static_cast<std::uint32_t>(cy) << 8) |
                             static_cast<std::uint32_t>(cx);
+    // мир в ev.a — entt::null (все единицы), не 0: первая сущность целочисленно равна нулю
     Event ev;
     ev.type = EventType::Deed;
     ev.d = static_cast<std::uint16_t>(xp > 65535u ? 65535u : xp);

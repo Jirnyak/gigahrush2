@@ -12,6 +12,7 @@ namespace giga::game {
 // HP-banded, DERIVED — the reference authors no tier field anywhere.
 enum class MobTier : std::uint8_t { Trash, Light, Medium, Heavy, Elite, Boss, Count };
 
+// Лишь флаги, общие нескольким видам; повадка одного вида — значение MobBehaviour, не бит
 enum class AiFlag : std::uint32_t {
     None         = 0u,
     // Shared by more than one kind in the reference.
@@ -89,6 +90,7 @@ struct MobDef {
     std::uint8_t packMax;          // 32  1..16
     std::uint8_t packSpread;       // 33  клетки сетки (2 м), 0..10
     std::uint16_t killXp;          // 34
+    // Граммы, как у пропов и предметов: u32 вмещает от патрона до кабины лифта
     std::uint32_t massG;           // 36
     std::uint8_t lootProfile;      // 40
 };

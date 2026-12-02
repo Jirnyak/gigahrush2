@@ -28,8 +28,10 @@ struct StereoCameraMatrices {
     bool valid = false;
 };
 
+// Средний межзрачковый взрослого ≈ 63–64 мм: база стерео из антропометрии, не на вкус
 inline constexpr float kDefaultIpd = 0.064f;
 
+// Края взрослой выборки IPD: шире база не «усиливает 3D», а врёт о масштабе мира
 inline constexpr float kMinIpd = 0.050f;
 inline constexpr float kMaxIpd = 0.078f;
 

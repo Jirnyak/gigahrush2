@@ -106,6 +106,7 @@ inline BreakResult break_flow(Acting& a, ActSlot s, std::uint8_t reason) {
     return break_action(a, s, reason, w.startTick);
 }
 
+// отказ по act_open, не act_busy: перезапись окна с неснятым эффектом теряет эффект молча
 inline bool acting_begin(Acting& a, ActSlot s, ActionId id,
                          std::uint32_t durTicks, std::uint32_t applyTicks,
                          std::uint64_t tick, std::uint16_t item = 0) {
@@ -159,6 +160,7 @@ inline bool acting_applied(const Acting& a, ActSlot s) {
     return act_slot(a, s).applied != 0;
 }
 
+// остаток, а не тик начала: simTick после загрузки идёт с нуля, абсолютное окно повисло бы в будущем
 struct ActWindowSnap {
     std::uint16_t durTicks = 0;
     std::uint16_t remainTicks = 0; // 0 = слот был свободен

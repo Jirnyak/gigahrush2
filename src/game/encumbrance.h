@@ -14,6 +14,7 @@ namespace giga::game {
 // enough that a pickup is reflected inside ~64 ms at kSimHz.
 inline constexpr std::uint32_t kEncumbrancePeriod = 8;
 
+// пол замедления: без него перегруз не тормозит, а замораживает тело — тупик, а не штраф
 inline constexpr float kEncumbranceMinScale = 0.35f;
 
 inline constexpr float kOverloadSleepDrainPerSec = 0.10f;
@@ -22,8 +23,10 @@ inline constexpr float kRunWaterPerSec = 0.24f;
 
 inline constexpr float kNoiseLoadGain = 0.6f;
 
+// шаг = 0.26 · рост: 1.75 м на 2 м/с — 28 тиков, ~224 мс между шагами
 inline constexpr float kStepStrideOfHeight = 0.26f;
 
+// не короче стаггера визитов: при period <= interval шаг звучал бы на каждом визите
 inline constexpr std::uint32_t kFootstepPeriodMin = 8;    // = kEncumbrancePeriod
 inline constexpr std::uint32_t kFootstepPeriodMax = 125;  // 1 с на 125 Гц
 
@@ -52,6 +55,7 @@ struct EncumbranceEffect {
 
 EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t capacityG);
 
+// незасеянная строка нужд — темп 1: иначе её нули читались бы голодом, жаждой и изнеможением сразу
 float body_pace(const Needs& needs, const EncumbranceEffect& load,
                 const RpgStats& sheet, float walkScale);
 

@@ -25,6 +25,7 @@ static_assert(static_cast<std::uint8_t>(SamosborPhase::Idle) == 0 &&
 
 namespace {
 
+// Слово золотого сечения: годится любой нечётный с хорошим разбросом, развязывающий пере-бросок
 constexpr std::uint32_t kRerollSalt = 0x9e3779b9u;
 
 struct LineUnion {
@@ -97,6 +98,7 @@ std::uint16_t speech_line_index(NpcId speaker, SpeechSituation s,
     const LineUnion u = line_union(s, faction);
     if (u.total == 0) return kSpeechNoLine;  // generator-gated unreachable
 
+    // Ситуация в ключе хеша: иначе вся толпа сменила бы реплики согласованно со сменой настроения
     const std::uint32_t key = static_cast<std::uint32_t>(s) |
                               (static_cast<std::uint32_t>(faction) << 8);
     const std::uint32_t h = hash3(speaker, key, seed);
@@ -141,6 +143,7 @@ SpeechSituation speech_situation(const SpeechContext& c) {
     if (c.samosborPhase == static_cast<std::uint8_t>(SamosborPhase::Active))
         return SpeechSituation::Fog;
 
+    // Порога опасности нет: бегство решает score_intents, второй порог разошёлся бы с мозгом
     if (c.intent == IntentCombat || c.intent == IntentFactionAssault)
         return SpeechSituation::Combat;
     if (c.intent == IntentFlee || c.intent == IntentSafety)

@@ -14,6 +14,7 @@
 
 namespace giga::gpu {
 
+// Кап на все меши статики вместе, не на меш; статья — 2^17 × 64 Б = 8 МиБ в буфере кадра
 static constexpr uint32_t kRootPropInstances = 1u << 17; // 131072
 
 enum class MeshSet : uint8_t { Static = 0, Dynamic = 1 };
@@ -144,6 +145,7 @@ private:
     std::array<VulkanBuffer, kMaxFramesInFlight> instBuf_;
     std::array<VulkanBuffer, kMaxFramesInFlight> culledInstBuf_;
     std::array<std::array<VulkanBuffer, kMaxFramesInFlight>, kMeshRangeCount> indirectCmdBufs_;
+    // Что слот отдал отбору в прошлый раз: команду пустого диапазона GPU не пишет — её не читать
     std::array<std::array<uint32_t, kMeshRangeCount>, kMaxFramesInFlight> cutCount_{};
     std::array<uint32_t, kMeshSetCount> lastCulled_{};
 

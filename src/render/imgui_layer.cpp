@@ -113,6 +113,7 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
     io.IniFilename = nullptr; // no imgui.ini side effects for a debug HUD
 
     {
+        // Не голый GetGlyphRangesCyrillic: в нём нет General Punctuation, и «—» рисовался «?»
         ImFontGlyphRangesBuilder builder;
         builder.AddRanges(io.Fonts->GetGlyphRangesDefault());
         builder.AddRanges(io.Fonts->GetGlyphRangesCyrillic());

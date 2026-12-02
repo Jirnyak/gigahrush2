@@ -24,6 +24,7 @@ static_assert(std::is_trivially_copyable_v<MeleeDef>);
 
 extern const std::array<MeleeDef, kMeleeCount> kMeleeTable;
 
+// 0 — «не холодное», поэтому безоружная строка 0 достижима только явным unarmed_melee()
 extern const std::array<std::uint8_t, kItemCount + 1> kMeleeByItem;
 
 // The unarmed row. 3 damage, 1.0 м, 340 ms — deliberately feeble, so finding

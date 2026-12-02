@@ -18,6 +18,7 @@ inline constexpr std::uint16_t kA = 4, kB = 5, kC = 6, kD = 7, kE = 8, kF = 9,
     kLCtrl = 224, kLShift = 225;
 } // namespace scan
 
+// SDL_SCANCODE_COUNT: ребинд дальше отвергается, битый файл не выйдет за массив клавиш
 inline constexpr std::uint16_t kScancodeCount = 512;
 
 // Row flags. Default (0) rows fire only during live play — not while the pause

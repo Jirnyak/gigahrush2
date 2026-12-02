@@ -33,6 +33,7 @@ inline constexpr FloorSpec kBlameRules{
      {ContainerKind::Safe, 15}},
 };
 
+// поднимать рукой при правке выхода генератора или каркаса: иначе снимок ляжет на чужую геометрию
 inline constexpr std::uint32_t kBlameGenVersion = 2;
 
 // The module's LAWS, before any geometry: gravity frame + sub-material

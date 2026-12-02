@@ -23,6 +23,7 @@ namespace giga::game {
 namespace {
 
 
+// Тёплое золото ярче янтаря Диких и вне красной оси мобов: вещь видна в конусе лампы
 constexpr vec3 kPickupColor{1.00f, 0.86f, 0.42f};
 constexpr vec3 kPickupHalf{0.16f, 0.16f, 0.16f};
 
@@ -83,6 +84,7 @@ Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
     reg.emplace<Renderable>(e, Renderable{kPickupColor});
     reg.emplace<Pickup>(e, Pickup{id, count, condition});
     supply_item_at(reg, tr.pos, id, static_cast<int>(count));
+    // Масса всей стопки, как в inventory_mass_g: на полу и в кармане вес обязан совпадать
     reg.emplace<Mass>(e, Mass{static_cast<float>(item_def(id).massG) * 0.001f *
                               static_cast<float>(count)});
     reg.emplace<Interactable>(
@@ -270,6 +272,7 @@ CorpseLootResult loot_corpse_interact(Registry& reg, NpcPool& pool, EventBus& bu
     if (targetCorpse == entt::null) return res;
     res.foundCorpse = true;
 
+    // Искателя найти до отметки searched: без него труп остался бы «обысканным» с вещами
     Entity self = entt::null;
     NpcId selfId = kInvalidNpc;
     for (auto e : reg.view<const CameraTag, const Transform, const NpcRef>()) {

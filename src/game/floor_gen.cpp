@@ -267,6 +267,7 @@ void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
+    // страница суб-материалов под столбом умирает вместе с узором: иначе тип «бетон», а светит гипсом
     auto restamp_page = [&](int x, int y, int z, CellType t) {
         const std::size_t ci =
             macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z));

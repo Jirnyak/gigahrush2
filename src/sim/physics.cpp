@@ -170,6 +170,7 @@ float axis_of(const vec3& v, int comp) {
     return comp == 0 ? v.x : comp == 1 ? v.y : v.z;
 }
 
+// Атом ступени + скин: повторный свип обязан пройти верх ступени, а не упереться в её кромку
 constexpr float kStepRise = kVoxelSize + kContactSkin;
 constexpr float kStepGainEps = 1e-4f;
 
@@ -283,6 +284,7 @@ Unstick unstick_step(const World& w, vec3& pos, const vec3& half,
     } else {
         step = up;  // свободные точки уравновесились — выходим против тяжести
     }
+    // Выход не дальше габарита: точка может торчать в узкий канал стены — тело поползло бы сквозь твердь
     const float hAlong = std::fabs(step.x) * half.x + std::fabs(step.y) * half.y +
                          std::fabs(step.z) * half.z;
     const int reach = std::clamp(
@@ -388,6 +390,7 @@ void physics_step(Registry& reg, LevelStack& stack, float dt,
             int upComp = (az >= ax && az >= ay) ? 2 : (ay >= ax) ? 1 : 0;
             float upSign = axis_of(up, upComp) >= 0.0f ? 1.0f : -1.0f;
 
+            // После тяжести и сопротивления: подъём заменяет их вклад по оси вверх, а не складывается с ним
             Climb* climb = reg.try_get<Climb>(e);
             bool climbNow = false;
             if (climb != nullptr) {

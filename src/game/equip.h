@@ -14,6 +14,7 @@ struct Equipped {
     std::uint8_t handL = kEquipNone; // рука ЛКМ: индекс слота 0..63
     std::uint8_t armor = kEquipNone;
     std::uint8_t handR = kEquipNone;
+    // бит hand_bit руки: 1 — предмет в ней погашен, 0 — горит
     std::uint8_t off = 0;
 };
 static_assert(sizeof(Equipped) == 4, "Equipped must stay 4 bytes POD");

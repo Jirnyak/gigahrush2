@@ -13,6 +13,7 @@ namespace {
 constexpr float kStrHpPerPoint = 0.01f;
 constexpr float kStrMeleeDamagePerPoint = 0.01f;
 constexpr float kStrHeavyWeaponSpeedPerPoint = 0.05f;
+// 0.03: при 0.01 ловкость в походке не видна; 9 очков к 10-му уровню дают +27 %
 constexpr float kAgiMoveSpeedPerPoint = 0.03f;
 constexpr float kAgiAttackCooldownPerPoint = 0.02f;
 constexpr float kAgiSpreadPerPoint = 0.12f;
@@ -21,6 +22,7 @@ constexpr float kIntXpBonusPerPoint = 0.08f;
 constexpr float kIntXpBonusAsymptote = 1.0f;
 constexpr float kIntPsiCostEfficiencyPerPoint = 0.035f;
 
+// Зажим в u16, а не перенос: переполненный множитель читался бы как дебафф
 std::uint16_t to_e3(float mult) {
     const float scaled = mult * 1000.0f;
     if (!(scaled > 0.0f)) return 0;              // also catches NaN

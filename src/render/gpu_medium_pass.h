@@ -33,14 +33,17 @@ static_assert(sizeof(MediumPush) == 32, "MediumPush layout must be 32 bytes");
 
 class GpuMediumPass {
 public:
+    // +1: apply_readback идёт до ожидания фенса кадра, в полёте ещё kMaxFramesInFlight паков
     static constexpr std::uint32_t kRbRegions = kMaxFramesInFlight + 1;
     static constexpr std::uint32_t kRbSlotCap = 8192;
 
+    // Та же формула kRbSlotCap / 2u в shaders/medium_sim.comp — делитель менять в обоих местах
     static constexpr std::uint32_t kPageReqCap = kRbSlotCap / 2;
     // Капы Хода I (4 Б фронтир -> kModeFill) и Хода D (CPU occ-патчи ->
     // kModeOccPatch): синхронизированы с VoxelMirror::kMax*PerFlush.
     static constexpr std::uint32_t kFillCap = 131072u;
     static constexpr std::uint32_t kOccPatchCap = 131072u;
+    // Слоты uCnt — литералы-зеркала kCnt* в shaders/medium_sim.comp — менять парой
     static constexpr std::uint32_t kCntPageReq = 13;   // запросы страниц (E)
     static constexpr std::uint32_t kCntPackSlots = 14; // меченых за кадр (A)
     static constexpr std::uint32_t kCntSubNo = 7;
@@ -48,6 +51,7 @@ public:
     static constexpr std::uint32_t kCntCopyArgs = 24; // indirect копии пака
     static constexpr std::uint32_t kCounterWords = 32;
 
+    // 16 тихих подтиков ≈ 0.51 с при kSimHz / 4 = 31.25 Гц подтиков среды
     static constexpr std::uint32_t kSleepSubsteps = 16u;
 
     GpuMediumPass() = default;
@@ -89,6 +93,7 @@ public:
         std::fill(frontierDone_.begin(), frontierDone_.end(), 0ull);
         lastCount_ = 0;
         lastQuanta_ = 0;
+        // Хост-голову канала гасим сами: иначе первый кадр нового этажа раскрыл бы клетки старого
         if (pageReqBack_.mapped)
             *static_cast<std::uint32_t*>(pageReqBack_.mapped) = 0u;
         pageReqAsked_ = 0;
@@ -220,6 +225,7 @@ private:
     std::vector<std::uint32_t> wakeQueue_;
     std::vector<std::uint64_t> wakeBits_ =
         std::vector<std::uint64_t>(kMacroCells / 64, 0ull);
+    // «Вниз» последнего прогона — для печати: разбор живого набора по z верен только при NegZ
     CellStep lastDown_{0, 0, -1};
 
     std::vector<std::uint8_t> colEdge_ =

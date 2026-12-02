@@ -118,6 +118,7 @@ Container roll_in_room(ContainerKind kind, int floorZ, std::uint32_t seed) {
     }
     if (fill > kContainerRollSlots) fill = kContainerRollSlots;
 
+    // патроны кладутся напрямую: у всех строк ammo в items.csv spawn_w_milli = 0, ролл их не выдаст
     int firstSlot = 0;
     if (kind == ContainerKind::WeaponCrate) {
         ItemId ammo = kInvalidItem;

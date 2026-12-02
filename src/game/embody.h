@@ -16,6 +16,7 @@ namespace giga::game {
 
 struct NpcRef {
     NpcId id = kInvalidNpc;
+    // поколение слота при воплощении: слоты записей переиспользуются, голый id указал бы на наследника
     std::uint16_t gen = 0;
 };
 

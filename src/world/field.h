@@ -35,6 +35,7 @@ private:
     std::vector<T> data_;
 };
 
+// Адрес статического байта на каждый T — тождество типа без RTTI (ядро собрано -fno-rtti)
 using TypeTag = const void*;
 template <class T>
 inline TypeTag type_tag() {

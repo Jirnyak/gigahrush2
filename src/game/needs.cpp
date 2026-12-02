@@ -180,6 +180,7 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
                 relief_urine(*world, tr.pos, kReliefUrineAtoms, *excreted));
         ++out.bodies;
 
+        // До выхода по rate <= 0: в лазарете лечится и тот, у кого ни одна нужда не провалена
         if (n.hpBank >= 1.0f) {
             const float whole = std::floor(n.hpBank);
             n.hpBank -= whole;

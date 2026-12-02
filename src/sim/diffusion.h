@@ -17,6 +17,7 @@ inline constexpr const char* kDangerField = "danger";
 
 inline constexpr float kDiffusionMinLevel = 1e-4f;
 
+// Явная 6-соседняя схема устойчива лишь при rate·6 ≤ 1; выше шахматная мода расходится
 inline constexpr float kDiffusionMaxRate = 1.0f / 6.0f;
 
 inline constexpr int kDiffusionSweepTicks = 25;
@@ -36,6 +37,7 @@ struct DiffusionStep {
     bool present = false;        // the field existed; false = nothing to diffuse
     float total = 0.0f;          // summed level AFTER the sweep
     std::uint32_t liveCells = 0; // cells >= minLevel after the sweep
+    // Знаменатель нс/клетку (popcount битсета), не исполненная работа: нулевые группы не считаются
     std::uint32_t openCells = 0;
 };
 
@@ -62,6 +64,7 @@ inline void diffusion_mark_geometry_dirty(DiffusionScratch& scratch) {
     scratch.geomDirty = true;
 }
 
+// Битсет и обнуление — одним вызовом: слот этажа переиспользуется, а поле реестра переживает этаж
 void diffusion_on_floor_built(World& world, DiffusionScratch& scratch,
                               const std::string& field = kDangerField);
 

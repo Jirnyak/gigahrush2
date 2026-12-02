@@ -36,6 +36,7 @@ inline constexpr float kWalkSpeedMps =
 static_assert(kWalkSpeedMps > 2.16f && kWalkSpeedMps < 2.17f,
               "вывод: √(0.5 · 9.81 · 0.53 · 1.8) ≈ 2.163 м/с");
 
+// Доли своего веса без ноши при 1g: подъём = скорость × min(1, F / (m·|g|))
 inline constexpr float kHumanLegsOfWeight = 0.5f;
 inline constexpr float kHumanGripOfWeight = 0.15f;
 
@@ -48,6 +49,7 @@ inline float gait_speed(float wanted, float run) {
     return kWalkSpeedMps + (wanted - kWalkSpeedMps) * share;
 }
 
+// (1e-5 м)²: нормировка вектора короче сотой миллиметра несёт шум float, а не пеленг
 inline constexpr float kSteerMinBearing2 = 1e-10f;
 
 enum class SteerFail : std::uint8_t {
@@ -66,6 +68,7 @@ struct SteerGround {
 
 SteerGround steer_ground_of(const MacroGrid* grid, const GravityField* gravity);
 
+// Постоянная, не скорость тела: заявитель и писатель зовут одну дверь и видят одну кромку
 inline constexpr float kEdgeReachM = kRunSpeedMps * kSimDt;
 
 // Обрыв ли по ходу `dir` (единичный, в плоскости ходьбы) для тела габарита
@@ -119,6 +122,7 @@ enum class TargetKind : std::uint8_t {
     Count
 };
 
+// Ноль — «заявки нет», сильнее — больше: занулённый или битый байт не станет бегством
 enum class SteerRank : std::uint8_t {
     None = 0,  // заявки нет
     Walk,      // прогулка: слабейший заявитель, за ним никого
@@ -227,6 +231,7 @@ inline bool steer_claimed_by_stronger(const Registry& reg, Entity e,
     return s != nullptr && steer_claim_live(*s, tick) && s->rank > mine;
 }
 
+// Заявлять только исполнимое: проваленная заявка отнимает тело у слабейшего, что мог вести
 inline bool steer_claim(Registry& reg, Entity e, std::uint64_t tick,
                         SteerRank rank, const Target& target) {
     const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
@@ -268,6 +273,7 @@ struct GuideTick {
     std::uint32_t stalledByRank[kSteerRankCount] = {};
 };
 
+// grid без умолчания: забытый грид молча выключил бы сторожа края у всей толпы
 GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
                      std::uint64_t tick, const GravityField* gravity,
                      const MacroGrid* grid);

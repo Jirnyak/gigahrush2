@@ -51,7 +51,7 @@ layout(push_constant) uniform Push {
     mat4 viewProj;
     vec4 camPos;   // xyz = camera world position, w = МЁРТВАЯ ЛЕЙНА (нуль)
     vec4 fog;      // x = fog start, y = fog end, z = МЁРТВАЯ ЛЕЙНА, w = ambient
-    vec4 torus;    // x = wrap period; y = AO direct share; z = albedo tex mask;
+    vec4 torus;    // x = wrap period; y = AO direct share
                    // w = packed normal|roughness masks (textured) / uTime
 } pc;
 
@@ -106,6 +106,7 @@ uint vMat;
 
 const float kAbsorbLiquid = 0.55;
 const float kAbsorbGas = 0.35;
+// exp(−0.6·0.5) ≈ 74%: стекло в 0.5 м читается тоном, а квартиры за ним видны
 const float kAbsorbGlass = 0.6;
 const float kLiquidSurface = 0.5;
 float gMediaDepth = 0.0;
@@ -213,6 +214,7 @@ bool march_cell(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp, vec3 cellLo,
     for (int i = 0; i < 32; ++i) {
         bool solid = sub_solid(ci, s);
         if (matter && !solid) {
+            // Твёрдое без бита (летит, не улеглось) глаз рисует твёрдым: иначе осыпь шла бы дымкой
             uint mm = sub_mat(ci, s);
             if (mm != 0u && kMatPhase[mm] == 0u) {
                 solid = true;

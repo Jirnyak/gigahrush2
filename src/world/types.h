@@ -18,6 +18,7 @@ inline constexpr int kSubDim = 8;
 inline constexpr int kSubVoxels = kSubDim * kSubDim * kSubDim;
 inline constexpr std::size_t kSubMaskWords = (kSubVoxels + 63) / 64;
 
+// Метры (клетка ≈ 2 м, атом 0.25 м): скорости и ускорения тел читаются в настоящих м/с
 inline constexpr float kCellSize = 2.0f;
 inline constexpr float kVoxelSize = kCellSize / static_cast<float>(kSubDim);
 
@@ -44,6 +45,7 @@ inline std::size_t macro_index(int x, int y, int z) {
 // Wrap a macro coordinate onto the torus.
 inline int wrap_macro(int c) { return wrapi(c, kMacroDim); }
 
+// floor, не static_cast: каст округляет к нулю, и −0.1 м попало бы в клетку 0 вместо 127
 inline int cell_of_metres(float m) {
     return wrap_macro(static_cast<int>(std::floor(m / kCellSize)));
 }

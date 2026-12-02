@@ -51,6 +51,7 @@ inline float unitish(float v) {
     return giga::clamp01(v / 255.0f);
 }
 
+// максимум, а не сумма: память не досчитывает поверх живого поля той же силы
 inline float compute_threat_pressure(const Perception& p) {
     float m = unitish(p.danger);
     m = std::max(m, unitish(p.monster));
@@ -589,6 +590,7 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
                 }
             }
             if (!owned && haveRecall && recall.haveAway) {
+                // след — данные (x, y): проекция на плоскость хода может обнулить его; ноль не берём — тело бы замерло
                 const vec3 away = tangent(recall.awayX, recall.awayY, 0.0f);
                 const float d2 = away.x * away.x + away.y * away.y + away.z * away.z;
                 if (d2 > 1e-8f) {
@@ -650,6 +652,7 @@ PatrolTick ai_patrol_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         AiBrain& brain = view.get<AiBrain>(e);
         if (brain.currentIntent != IntentPatrol) continue;
         if (steer_claimed_by_stronger(reg, e, SteerRank::Patrol, tick)) continue;
+        // после отказа по токену: знаменатель доли прибытий — тела, которых вёл бы проход, а не чужой арбитраж
         ++out.considered;
 
         const int cx = wrap_macro(static_cast<int>(std::floor(tr.pos.x / kCellSize)));
@@ -751,6 +754,7 @@ void ai_panic_publish_step(Registry& reg, const NpcPool& pool,
 
 void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,
                    std::uint64_t tick) {
+    // 250 тиков = 2 с при kSimHz 125; сдвиг по id — толпа не решает в один тик
     constexpr std::uint64_t kEquipDecideTicks = 250;
 
     auto view = reg.view<const AiBrain, const NpcRef, const Transform>();

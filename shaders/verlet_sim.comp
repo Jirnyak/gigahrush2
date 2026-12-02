@@ -63,7 +63,7 @@ vec3 world_land(vec3 cur, vec3 np) {
 
 // One name, one meaning per field — mirrors gpu::VerletPush.
 layout(push_constant) uniform VerletPush {
-    vec4 dims; // x = point count (this dispatch), y = point base (offset),
+    vec4 dims; // x = point count (this dispatch), y = point base, z = cloth point base, w = phase
                //   z = cloth point base, w = phase
     vec4 sim;  // x = dt, y = damping, z = wrap period (m), w = element count
     vec4 grav; // xyz = gravity VECTOR (m/s^2), w = body count — NEVER assume -Z

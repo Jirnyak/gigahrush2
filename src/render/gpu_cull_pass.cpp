@@ -87,6 +87,7 @@ bool GpuCullPass::create_descriptor_set_layout() noexcept {
 
     VK_TRY(vkCreateDescriptorSetLayout(d, &dslci, nullptr, &descSetLayout_));
 
+    // ≤ kMeshRangeCount диспатчей за кадр × кадры в полёте × 2 запаса: сет в полёте не перепишется
     constexpr uint32_t kCullSetRing =
         static_cast<uint32_t>(kMeshRangeCount) * kMaxFramesInFlight * 2;
     VkDescriptorPoolSize poolSize{};

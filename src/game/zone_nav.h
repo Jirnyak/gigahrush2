@@ -31,6 +31,7 @@ struct ZonePartition {
 void bake_zone_partition(const FloorRooms& fr, const ClearanceField& oracle, int size,
                          GravityRegime gravity, ZonePartition& out);
 
+// Индекс зоны с нуля (RoomId − 1): ноль RoomId занят kNoRoom
 struct ZoneGraph {
     std::uint32_t zones = 0;            // Z
     std::vector<std::uint32_t> offset;  // Z + 1, offset[0] == 0
@@ -139,6 +140,7 @@ int zone_nbr_slot(const ZoneGraph& g, RoomId zone, RoomId nbr);
 
 inline constexpr std::uint8_t kZoneFlowNone = 0xFFu; // не моя зона / не достигнута
 
+// 16 плоскостей × 2 МиБ (байт на клетку) = 32 МиБ; зоны большей степени уходят в overflow
 inline constexpr std::uint32_t kZoneFlowMaxPlanes = 16u;
 
 struct ZoneFlow {
@@ -213,11 +215,13 @@ void bake_zone_nav(const FloorRooms& fr, const ClearanceField& oracle, int size,
 std::uint8_t zone_walk_dir(const ZoneNav& zn, RoomId myZone, RoomId target,
                            int cx, int cy, int cz, int gravityAxis);
 
+// Пустая клетка берёт зону соседа: дыры разбивки — от слепоты клиренса, раздутие солгало бы
 RoomId zone_of_body(const ZoneNav& zn, int cx, int cy, int cz);
 
 RoomId zone_pick_near(const ZoneNav& zn, RoomId from, std::uint32_t salt,
                       std::uint16_t legZones);
 
+// Корень из объёма занижает размах плоской зоны — смещение безопасно: нога выходит длиннее
 float zone_span_m(const ZonePartition& part);
 std::uint16_t zone_hops_for_metres(const ZonePartition& part, float metres);
 

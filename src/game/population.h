@@ -7,6 +7,7 @@
 
 namespace giga::game {
 
+// floor — знаковый int: метки этажей бывают отрицательными (kMinFloor = -127)
 NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
                            std::uint32_t seed);
 

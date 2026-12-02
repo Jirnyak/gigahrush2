@@ -6,6 +6,7 @@
 
 namespace giga::game {
 
+// Метательное исключено: иначе по DPS «лучшим стволом» в сумке могла бы выйти граната
 ItemId equipped_ranged(const Inventory& inv, const Equipped* eq = nullptr);
 
 ItemId equipped_throwable(const Inventory& inv);

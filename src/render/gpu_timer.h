@@ -22,6 +22,7 @@ enum class GpuPass : std::uint32_t {
     Props,      // prop_pass
     DrawPhysics, // wire/cloth/particle draw
     Hud,
+    // Тайлер (MoltenVK) исполняет фрагменты на vkCmdEndRenderPass: честна лишь скобка целого пасса
     Light,  // световой полупасс (полразрешения, свой рендер-пасс целиком)
     Raster, // главный мировой рендер-пасс целиком (begin_pass..end)
     kCount
@@ -54,6 +55,7 @@ static_assert([] {
 // bottom, and a begin/end pair per pass.
 inline constexpr std::uint32_t kGpuMarksPerFrame = 2 + 2 * kGpuPassCount;
 
+// 31 кадр ≈ 0.5 с при 60 Гц — окно медианы и пика на HUD
 inline constexpr std::uint32_t kGpuTimerWindow = 31;
 
 class GpuTimer {
@@ -67,6 +69,7 @@ public:
     void pass_begin(VkCommandBuffer cmd, GpuPass p);
     void pass_end(VkCommandBuffer cmd, GpuPass p);
     void frame_end(VkCommandBuffer cmd);
+    // Только после успешного vkQueueSubmit: иначе collect() читал бы запросы, которых GPU не писал
     void frame_submitted();
 
     void collect(std::uint32_t frameIndex);

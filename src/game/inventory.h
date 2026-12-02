@@ -11,6 +11,7 @@ inline constexpr int kInvSlots = kInvCols * kInvRows; // 64
 
 struct ItemSlot {
     std::uint16_t item = 0;      // 0 = empty
+    // Сумму считать в int и клампить до stackMax: u16 += переполнится раньше любого капа
     std::uint16_t count = 0;
     std::uint8_t condition = 255;
     std::uint8_t pad_ = 0;

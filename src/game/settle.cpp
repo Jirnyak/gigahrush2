@@ -119,6 +119,7 @@ SubVoxelAnchor make_fallback_anchor(int wx, int wy, int wz, int axis,
     return a;
 }
 
+// Нечётный — обход по модулю 2^21 полный цикл; золотое сечение разносит соседние пробы по тору
 constexpr std::uint32_t kScatterStride = 0x9E3779B1u;
 static_assert((kMacroCells & (kMacroCells - 1)) == 0,
               "полный цикл нечётного шага держится на степени двойки");

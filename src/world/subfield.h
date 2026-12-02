@@ -22,6 +22,7 @@ public:
 
     SubField() : pageOf_(kMacroCells, kNoPage) {}
 
+    // Источник жив: at()/paged() индексируют pageOf_ без проверки — таблица остаётся kMacroCells
     SubField(SubField&& o) noexcept
         : pageOf_(std::move(o.pageOf_)),
           pages_(std::move(o.pages_)),

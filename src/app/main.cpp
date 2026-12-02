@@ -161,7 +161,9 @@ constexpr int kWinW = 1280;
 constexpr int kWinH = 720;
 
 constexpr float kAmbient = 0.06f;       // fog.w, scales the atmospheric hemispheric term
+// Доля AO на прямом свете (ambient затеняется весь); 0.65 — контактная тень, но не пещера
 constexpr float kAoDirect = 0.65f;
+// Самосбор сжимает дальность тумана, а не красит его: туман в чёрное прячет шов тора
 constexpr float kSamosborFogSqueeze = 0.34f;
 
 static std::vector<game::BakedLight> g_bakedFloorLights;
@@ -184,6 +186,7 @@ static void light_log(const char* fmt, ...) {
     std::fclose(f);
 }
 
+// Файл открывается на каждую строку: открытый дескриптор при падении теряет хвост лога
 static void soak_log(const char* fmt, ...) {
     static const bool on = [] {
         const char* e = std::getenv("GIGA_SOAK");
@@ -200,6 +203,7 @@ static void soak_log(const char* fmt, ...) {
     std::fclose(f);
 }
 
+// 3600 / 5 = 720 строк за час: читается глазами, а утечка видна наклоном, не двумя точками
 constexpr double kSoakPeriodSec = 5.0;
 constexpr float kSoakBigFrameMs = 120.0f;
 
@@ -207,6 +211,7 @@ static std::vector<game::LightVisLamp> g_staticLamps;
 static std::vector<gpu::GpuPointLight> g_staticLightBase;
 static std::vector<std::uint32_t> g_bakedLightSlots; // слот на кластер бейка
 static std::vector<std::pair<std::uint32_t, std::uint32_t>> g_bakedSlotById;
+// Мёртвый слот отдаётся новой лампе лишь после свапа бейка видимости, иначе светит в чужие клетки
 static constexpr std::uint32_t kSlotAlive = 0xFFFFFFFFu;
 static std::vector<std::uint32_t> g_slotDeadGen;
 static std::uint32_t g_lightVisTableGen = 0;
@@ -512,6 +517,7 @@ enum ProfSlot : unsigned {
     kProfFocus,       // focus_pick — прицел интеракций
     kProfWitness,
     kProfNav,         // nav.step — амортизированный ребейк
+    // Этот и big_debt мерятся внутри while(simAccum): `tick` их уже включает, к кадру не прибавлять
     kProfBigJudge,    // ТОЛЬКО big_judge_step — порция флуда/конверсии
     kProfBigDebt,
     kProfCount
@@ -837,6 +843,7 @@ bool slot_occupied(int slot) {
     return false;
 }
 
+// Пишем в path.tmp и rename поверх: "wb" по живому сейву обнулил бы его до первого байта
 bool write_bytes_file(const std::vector<std::uint8_t>& bytes, const char* path) {
     std::error_code ec; // error_code overloads: the app builds -fno-exceptions
     const std::filesystem::path finalPath = giga::app::fs_path_from_utf8(path);
@@ -921,6 +928,7 @@ void write_floor_file_async(World& w, int floor,
                             game::FloorEntityState ents,
                             game::FloorModuleKey key) {
     flush_floor_write();
+    // Страницы уводятся перемещением, не копией: после вызова их у World нет; копия пула — хитч
     const auto t0 = std::chrono::steady_clock::now();
     auto types = std::make_shared<std::vector<CellType>>(w.grid().types());
     auto masks = std::make_shared<std::vector<SubMask>>(w.grid().masks());
@@ -1451,6 +1459,7 @@ std::uint32_t finish_floor_nav(Registry& reg, LayerId layer,
     return n;
 }
 
+// Гасим интент, а AiBrain не сносим: отпущенное камерой тело снова рулится своим мозгом
 void clear_inherited_mind(Registry& reg, Entity body) {
     if (game::AiBrain* brain = reg.try_get<game::AiBrain>(body))
         brain->currentIntent = game::kIntentNone;
@@ -1541,6 +1550,7 @@ Entity possess_nearest_survivor(Registry& reg, game::NpcPool& pool, LayerId laye
     return chosen;
 }
 
+// Проба — файл .spv, а не каталог: пустой shaders/ от неполной распаковки увёл бы поиск
 static bool shader_dir_has_spv(const std::string& dir) {
     const std::string probe = dir + "/prop.frag.spv";
     std::FILE* f = giga::app::fopen_utf8(probe, "rb");
@@ -1566,6 +1576,7 @@ static std::string resolve_shader_dir() {
 int main(int argc, char** argv) {
     std::fprintf(stderr, "[build] gigahrush2 собран %s %s\n", __DATE__,
                  __TIME__);
+// Без заявки недогруженный главный поток уезжает на энергоэффективные ядра, и тик дорожает
 #ifdef __APPLE__
     const int qosRc =
         pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
@@ -1692,6 +1703,7 @@ int main(int argc, char** argv) {
             std::printf("[prof] НЕ УДАЛОСЬ открыть %s — профиль остаётся в stderr\n",
                         path);
         } else {
+            // _IONBF, не _IOLBF: CRT MSVC считает _IOLBF полной буферизацией, и убитый процесс теряет профиль
             std::setvbuf(stderr, nullptr, _IONBF, 0);
             g_profOn = true;
             std::fprintf(stderr, "[build] gigahrush2 собран %s %s\n", __DATE__,
@@ -2343,6 +2355,7 @@ int main(int argc, char** argv) {
     game::PatrolTick patrolTick{};
     game::WanderTick wanderTick{};
     game::GuideTick guideTick{};
+    // Приборы живут вне кадра: их векторы переиспользуются, иначе замер платит аллокацией за тик
     game::SteerProbe steerProbe{};
     std::uint64_t steerProbeLastPrint = 0;
     // ПРИБОР ВОСПРИЯТИЯ (--action zrenie). Тут же и по той же причине: векторы
@@ -2632,6 +2645,7 @@ int main(int argc, char** argv) {
     // Половина «покинуть этаж» — общая для синхронной поездки (do_ride) и
     // лифтовой машины (elevators-2x2.md): записи мира, файл этажа, AIMEM.
     auto leave_current_floor = [&]() {
+        // Недолетевший автосейв прошлой поездки ложится здесь: следующий schedule затёр бы его снимок
         if (rideAutosaveArmed) {
             rideAutosaveArmed = false;
             flush_floor_write();
@@ -3355,6 +3369,7 @@ int main(int argc, char** argv) {
                     static_cast<double>(gt.pass_ms_max(gpu::GpuPass::DrawPhysics)),
                     static_cast<double>(gt.pass_ms_max(gpu::GpuPass::Hud)),
                     gt.dropped());
+                // Разбор — до сброса меток в блоке [prof] ниже: только здесь он принадлежит провалившемуся кадру
                 if (!g_profOn) {
                     std::fprintf(stderr,
                                  "[hitch-cpu] разбор недоступен — нужен "
@@ -3780,11 +3795,13 @@ int main(int argc, char** argv) {
             perform_load_run();
         }
 
+        // Переход — здесь, в начале кадра, а не в колбэке консоли: посреди отрисовки слой и камера заданы
         if (pendingTeleport != game::ConsoleContext::kNoRequest) {
             const int dst = pendingTeleport;
             const int hub = pendingLandHub;
             pendingTeleport = game::ConsoleContext::kNoRequest;
             pendingLandHub = -1;
+            // Пока едет лифт, переход молча гасится: второй переход посреди поездки — гонка за слой
             if (liftRide == LiftRide::Idle) do_ride(dst, hub);
             if (shotPath && reg.valid(player)) {
                 if (hasCustomPos) reg.get<Transform>(player).pos = customPos;
@@ -3918,6 +3935,7 @@ int main(int argc, char** argv) {
                              .count());
             liftRide = LiftRide::WaitFresh;
         }
+        // Уровень ready(), не край nav.step(): Fresh может лечь ещё в SwapUpload, и край бы потерялся
         if (liftRide == LiftRide::WaitFresh && nav.ready() &&
             !mediumPass.wakes_pending() &&
             !voxelMirror.entry_upload_pending()) {
@@ -4032,6 +4050,7 @@ int main(int argc, char** argv) {
                     save_binds();
                     input.set_move_binds(game::keybind_move_binds(binds));
                 } else {
+                    // showConsole, а не только WantTextInput: фокус слетает с поля после Enter, и набор дёргал бы бинды
                     const bool typing = showConsole ||
                                         ImGui::GetIO().WantTextInput ||
                                         shell.window != UiWindow::None;
@@ -4826,6 +4845,7 @@ int main(int argc, char** argv) {
                 prof_add(kProfController, profCtlT0);
                 if (steerProbeOn)
                     game::steer_probe_after(reg, game::SteerLink::Player, steerProbe);
+                // Самосбор — до ходоков и физики: печать бьёт до finalize_deaths, спавн попадает в физику тика
                 {
                     const game::SamosborTransition tr_ =
                         game::samosbor_step(samosbor,
@@ -5318,6 +5338,7 @@ int main(int argc, char** argv) {
                             bool any = false;
                             for (std::size_t v = 0; v < game::kVerbCount; ++v) {
                                 if (demand[v] <= 0) continue;
+                                // «Шататься» хочется всегда (пол спроса в verbs.csv): с ним «хочет хоть что-то» было бы тождеством
                                 if (v != game::kVerbWander) any = true;
                                 ++wanters[v];
                                 sumDem[v] += demand[v];
@@ -5637,6 +5658,7 @@ int main(int argc, char** argv) {
                 if (steerProbeOn)
                     game::steer_probe_after(reg, game::SteerLink::Walk, steerProbe);
 
+                // До guide_step: заявку Feud исполняет писатель этого тика; до физики: досягаемость до шага
                 feudHits += game::faction_feud_step(reg, pool, factionRel, activeLayer,
                                                     simTick, &activeWorld.gravity(),
                                                     &nav.zones(), &activeWorld.grid());
@@ -5926,6 +5948,7 @@ int main(int argc, char** argv) {
                         std::fprintf(stderr, "[vedenie] писателей на тело:%s\n", hist);
                     }
                 }
+                // Кап Slowed — после всех писателей скорости и до интеграции: иначе писатель перетрёт кап
                 const auto profPhysT0 = prof_now();
                 game::slow_step(reg, activeLayer, kSimDt);
                 physics_step(reg, stack, kSimDt);
@@ -7114,6 +7137,7 @@ int main(int argc, char** argv) {
                 simNow += kSimDt;
                 simAccum -= kSimDt;
             }
+            // Раз за кадр после всех тиков и до сборки тел рендером: решения тика позу не читают
             game::body_parts_step(reg, stack, activeLayer, simTick);
             if (guard >= 8 && simAccum >= kSimDt) {
                 const unsigned long long dropped =
@@ -8549,6 +8573,7 @@ int main(int argc, char** argv) {
             ImGui::End();
         }
 
+        // После всех окон худа и меню и до hud.render(): трубка ложится поверх них
         hud.draw_crt_overlay();
 
         if (!doorDirty.empty()) {
@@ -8636,6 +8661,7 @@ int main(int argc, char** argv) {
         ++g_profSpans;  // см. объявление: сторож однокадровости разбора
         if (renderer.begin_frame_cmd(window)) {
             VkCommandBuffer cmd = renderer.current_cmd();
+            // float: шаг меньше 1 мс до 2^14 с ≈ 4.5 ч непрерывной игры, дальше мерцание грубеет
             float currentTimeSec = static_cast<float>(simTick) * kSimDt;
 
             renderer.timer.pass_begin(cmd, gpu::GpuPass::LightGrid);
@@ -9094,6 +9120,7 @@ int main(int argc, char** argv) {
                              ma.static_unmasked);
             }
 
+            // Считаются только поданные кадры: пропуск свапчейна иначе тратил бы бюджет --shot до бейка нава
             if (shotPath) {
                 ++shotFramesSeen;
                 if (shotLiftWanted && shotLiftLeg < 2 &&
@@ -9219,6 +9246,7 @@ int main(int argc, char** argv) {
                         static_assert(sizeof(kPassName) / sizeof(kPassName[0]) ==
                                           gpu::kGpuPassCount,
                                       "имена пассов == enum");
+                        // На тайлере (Apple) фрагменты исполняются на vkCmdEndRenderPass: скобки внутри пасса меряют пустоту
                         const bool tiler =
 #ifdef __APPLE__
                             true;

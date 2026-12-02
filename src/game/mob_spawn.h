@@ -28,9 +28,11 @@ struct MobRef {
     std::uint8_t pack = 0;   // spawn group, 1..255; 0 = never grouped
 };
 
+// pack последним: вызовы MobRef{kind, level, hp, maxHp} полагаются на нулевой хвост
 static_assert(offsetof(MobRef, hp) == 2,
               "MobRef{kind,level,hp,maxHp} call sites would shift");
 
+// id стаи — байт по кругу: совпадение безвредно, общий id даёт лишь общую цель прогулки
 inline constexpr std::uint32_t kPackIdSpan = 255;
 
 // FloorSpec stores hostility as 0..1; the budgets want danger 1..5.

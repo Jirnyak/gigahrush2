@@ -36,6 +36,7 @@ constexpr Target kTargetsUnorm[] = {
     {VK_FORMAT_ASTC_4x4_UNORM_BLOCK, KTX_TTF_ASTC_4x4_RGBA, "ASTC_4x4_UNORM_BLOCK"},
 };
 
+// Промах — UINT32_MAX, не 0: тип 0 законен, и «не нашлось» с ним было бы неотличимо
 std::uint32_t find_mem(const VkPhysicalDeviceMemoryProperties& mp,
                        std::uint32_t typeBits, VkMemoryPropertyFlags props) {
     for (std::uint32_t i = 0; i < mp.memoryTypeCount; ++i)
@@ -122,6 +123,7 @@ bool transcode_to_target(ktxTexture2* tex, const char* path, const Target& targe
     return true;
 }
 
+// Свои смещения, кратные 16: офсеты уровней libktx не выровнены, а копия сжатого требует блока
 bool pack_levels(ktxTexture2* tex, const char* path, std::uint32_t mips,
                  std::uint32_t width, std::uint32_t height, void* staging,
                  VkDeviceSize stagingBytes, VkDeviceSize* outOffsets) {
@@ -485,6 +487,7 @@ bool VulkanTextureArray::init(VulkanDevice& dev, std::uint32_t layers,
     VK_TRY(vkCreateCommandPool(dev_->device, &pci, nullptr, &cmdPool_));
 
     if (!create_staging()) return false;
+    // Все слои, и пустые: их мусор безопасен лишь потому, что маска материалов не даёт их семплить
     return transition(VK_IMAGE_LAYOUT_UNDEFINED,
                       VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 }

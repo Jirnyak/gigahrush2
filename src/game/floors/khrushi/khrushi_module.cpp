@@ -100,6 +100,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         }
     }
 
+    // своя соль: иначе мебель коррелировала бы с плафонами и панелями той же клетки
     const std::uint32_t salt = ctx.seed ^ 0x6B687275u; // 'khru'
     StandSpot spots[kMaxStandSpots];
     std::uint32_t furnished = 0;

@@ -70,6 +70,7 @@ inline constexpr std::uint32_t kCarveEnduranceStressInv = 2;  // σ_вын/σ_п
 inline constexpr std::uint32_t kCarveEnduranceInv =
     kCarveEnduranceStressInv * kCarveEnduranceStressInv;      // по энергии: 1/4
 
+// power — сила, дошедшая до атома (после спада), а не в центре удара: порог — закон материала
 bool carve_roll(std::uint32_t h, std::uint16_t power, std::uint16_t hardness);
 
 // Material of one sub-voxel: the sub_material page if the cell is mixed, else

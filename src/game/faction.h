@@ -60,6 +60,7 @@ inline const char* faction_name(Faction f) {
 inline constexpr std::size_t kRelFactionCount = kFactionCount;
 static_assert(kRelFactionCount == 6, "five societies and the player's own faction");
 
+// граница включительна: строка диких — ровно −50, строгое < оставило бы ноль враждебных пар
 inline constexpr std::int8_t kHostileRelation = -50;
 
 inline constexpr std::int8_t kMobVsFaction[kRelFactionCount] = {

@@ -318,6 +318,7 @@ std::uint32_t VoxelMirror::pool_ceiling_pages_() const {
     return ceil > 0 ? static_cast<std::uint32_t>(std::bit_floor(ceil)) : 1u;
 }
 
+// Ёмкость не сжимается: иначе каждый вход на большой этаж заново платил бы аллокацию пула
 bool VoxelMirror::fit_pool_(std::size_t want, bool keep) {
     const std::uint32_t ceil = pool_ceiling_pages_();
     std::size_t target = std::bit_ceil(want + 1);
@@ -389,6 +390,7 @@ bool VoxelMirror::fit_pool_(std::size_t want, bool keep) {
 bool VoxelMirror::upload_via_staging(VulkanBuffer& dst, const void* src,
                                      std::size_t bytes, std::size_t dstOff) {
     if (bytes == 0) return true;
+    // Один буфер на все куски без гонки: one_shot_submit ждёт фенс до memcpy следующего куска
     const std::uint8_t* p = static_cast<const std::uint8_t*>(src);
     std::size_t off = 0;
     while (off < bytes) {
@@ -498,6 +500,7 @@ bool VoxelMirror::upload_wholesale_(const World& world, bool darkIdx) {
     // Пул страниц — ЗА вызывающим: upload_all одним куском тут же,
     // машинный вход — кадрами (upload_entry_step).
 
+    // Индекс пятен не оставлять сырым: sub_stain разыменует его на каждом пикселе попадания
     idxScratch_.assign(kMacroCells, kNoPage);
     ok = ok && upload_via_staging(stainIdx_, idxScratch_.data(), kStainIdxBytes);
     if (const SubField<StainRGB>* stainF =
@@ -567,6 +570,7 @@ bool VoxelMirror::upload_entry_step(const World& world) {
         entryPending_ = false;
         return false;
     }
+    // Указатель и размер пула — заново каждый шаг: ensure_page мог переаллоцировать вектор
     const std::size_t total =
         std::min(static_cast<std::size_t>(poolPages_) * kPageBytes,
                  sub->page_count() * kPageBytes);
@@ -694,6 +698,7 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
                                                           : kStainPageCap)
                : 0u;
 
+    // +3 Б на клетку — потолок выравнивания рана до 4 Б (ранов не больше клеток), иначе выход за staging
     std::size_t take = 0;
     std::size_t need = 0;
     while (take < dirty_.size() && take < kMaxOccPatchPerFlush) {
@@ -843,6 +848,7 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
     }
 
     {
+        // Кадр в полёте ещё читает эти буферы (фрагмент/компьют) или пишет uOcc: WAR/WAW до TRANSFER_WRITE
         VkMemoryBarrier preBar{};
         preBar.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
         preBar.srcAccessMask = VK_ACCESS_SHADER_READ_BIT |

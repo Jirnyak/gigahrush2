@@ -118,6 +118,7 @@ Rumour rumour_for(const Registry& reg, const NpcPool& pool, NpcId speaker,
             r.valid = true;
             return r;
         }
+        // Только взведённый Idle: в другой фазе phaseMs — чужой остаток, у невзведённых часов — ноль
         if (sb.phase == static_cast<std::uint8_t>(SamosborPhase::Idle) &&
             sb.phaseTotalMs != 0 &&
             sb.phaseMs <= kRumourLullSpeakMs - kSamosborWarningMs) {
@@ -143,6 +144,7 @@ Rumour rumour_for(const Registry& reg, const NpcPool& pool, NpcId speaker,
             std::uint32_t live = 0;
             const std::uint16_t k =
                 sample_live_mob_kind(reg, layer, hash_u32(seed ^ 0x11u), live);
+            // Живых нет — строка о доле тумана: она верна без условий, а пустая угроза была бы ложью
             if (k == 0xFFFFu || live == 0) {
                 r.kind = RumourKind::Fog;
                 r.value = static_cast<std::int32_t>(
@@ -299,6 +301,7 @@ bool rumour_text(const Rumour& r, char* out, std::size_t cap) {
                 static_cast<int>(r.value), static_cast<int>(r.subject));
             break;
         case RumourKind::Lull:
+            // Порог 90 с, а не 60: под полторы минуты решают секунды; минуты дальше округляются вверх
             if (r.value < 90)
                 // "Самосбор через %d с. Иди к герме." — 54 B of literal.
                 written = std::snprintf(

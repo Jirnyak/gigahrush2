@@ -35,6 +35,7 @@ inline bool bit_open(const std::uint64_t* words, std::size_t i) {
     return ((words[i >> 6] >> (i & 63)) & 1ull) != 0ull;
 }
 
+// memcmp, не `== 0.0f`: пропуску нужен побитовый +0.0f, а сравнение float пропустит −0.0f
 alignas(64) constexpr float kZeroGroup[64] = {};
 
 // Words in the non-zero-group bitset: one bit per 64-cell group.
@@ -123,6 +124,7 @@ void diffusion_mark_cell(const MacroGrid& grid, DiffusionScratch& scratch, int x
 void diffusion_on_floor_built(World& world, DiffusionScratch& scratch,
                               const std::string& field) {
     diffusion_refresh_walkable(world.grid(), scratch);
+    // find, не get_or_create: этаж, где никто не ранен, не заводит 8 МиБ поля от загрузки
     if (Field<float>* f = world.fields().find<float>(field)) f->fill(0.0f);
 }
 
@@ -171,6 +173,7 @@ DiffusionStep diffusion_step(World& world, DiffusionScratch& scratch,
     const float keep = 1.0f - std::clamp(params.decay, 0.0f, 1.0f);
     const float minLevel = params.minLevel;
 
+    // Пропуск честен, пока стенсил читает лишь группу и 6 соседних: все нули ⇒ ровно +0.0f
     std::uint64_t* __restrict hot = scratch.hotGroups.data();
     std::memset(hot, 0, kGroupWords * sizeof(std::uint64_t));
     for (std::size_t g = 0; g < kOpenWords; ++g)
@@ -208,6 +211,7 @@ DiffusionStep diffusion_step(World& world, DiffusionScratch& scratch,
             const float* __restrict rzp = src + i0 + zp;
             float* __restrict rd = dst + i0;
 
+            // Звать строго по возрастанию x: total — упорядоченная цепь double, иначе сдвинутся младшие биты
             const auto edge_cell = [&](int x) {
                 const std::size_t i = i0 + static_cast<std::size_t>(x);
                 if (!bit_open(open, i)) return; // a wall; the group memset already did it
@@ -302,6 +306,7 @@ vec3 diffusion_gradient(const Field<float>& f, const MacroGrid& g, int x, int y,
 
 vec3 diffusion_gradient(const Field<float>& f, const DiffusionScratch& scratch, int x,
                         int y, int z) {
+    // Без битсетов все грани читались бы стенами и градиент — ложным нулём; берём голую разность
     if (!scratch.walkable_ready())
         return gradient_impl(f, [](int, int, int, int) { return true; }, x, y, z);
     const std::uint64_t* fX = scratch.faceX.data();
@@ -352,6 +357,7 @@ void diffusion_driver_on_floor_built(DiffusionDriver& driver, World& world, Laye
 
 bool diffusion_tick(DiffusionDriver& driver, World& world, LayerId layer,
                     std::uint64_t simTick, const DiffusionParams& params) {
+    // Лишь страховка: переработанный слот вернёт тот же LayerId с другой геометрией — нужен on_floor_built
     if (layer != driver.layer) {
         driver.layer = layer;
         diffusion_refresh_walkable(world.grid(), driver.scratch);

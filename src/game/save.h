@@ -74,6 +74,7 @@ struct SaveHeader {
     std::uint16_t invBytes = 0;           // 38  sizeof(Inventory)
     std::uint32_t payloadBytes = 0;       // 40
     std::uint32_t payloadCrc = 0;         // 44  CRC-32 of every byte after the header
+    // Счётчик в шапке, а не в секции: длина payload обязана сойтись до чтения тела
     std::uint32_t factCount = 0;          // 48  (был questCount)
     std::uint32_t reserved52_ = 0;        // 52  (был questFingerprint)
     // Version 6 additions: byte lengths of the pool and macro-sim blobs that ride
@@ -82,6 +83,7 @@ struct SaveHeader {
     std::uint32_t macroBytes = 0;         // 60
 };
 
+// Проводные ширины, а не sizeof: поля пишутся поштучно LE, паддинг хоста в файл не едет
 inline constexpr std::size_t kSaveHeaderWire = 64;   // 48 v1; +8 v2 quests; +8 v6 pool/macro
 inline constexpr std::size_t kLedgerWire = 13;
 inline constexpr std::size_t kNeedsWire = 37;        // 9 floats + seeded (v11: +hpBank)
@@ -116,12 +118,14 @@ static_assert(kSaveFixedWire == 620,
               "kSaveVersion в той же правке");
 
 inline constexpr std::uint32_t kMaxFloorRecords = 65536u;
+// 2^20 строк × 434 Б (kPoolRowWire с именами) ≈ 455 МБ: 512 МиБ — с запасом
 inline constexpr std::uint32_t kMaxPoolBytes = 512u * 1024u * 1024u;
 inline constexpr std::uint32_t kMaxMacroBytes = 64u * 1024u * 1024u;
 // The faction matrix rides fixed-size: 36 signed bytes ([faction_relations.h]).
 inline constexpr std::size_t kFactionWire =
     kRelFactionCount * kRelFactionCount;
 
+// 1 ГиБ: битая шапка с гигабайтами отвергается, а сильно разрушенный этаж законно растёт
 inline constexpr std::uint32_t kMaxSnapBytes = 1024u * 1024u * 1024u;
 
 inline constexpr std::size_t save_bytes_for(std::size_t poolBytes = 0,
@@ -231,6 +235,7 @@ struct PlayerSnapshot {
     Inventory inv{};            // 64 slots, 256 B
     std::int32_t hp = 0;        // also pool-row state, also unreproducible
     std::int32_t maxHp = 0;
+    // Хранится отдельно: NpcPool::floor() — метка посева, поездка её не меняет, а LayerId — слот
     std::int32_t floorNumber = 0;
     std::uint8_t cx = 0;
     std::uint8_t cy = 0;
@@ -303,6 +308,7 @@ void restore_room_deltas(FloorRooms& rooms, std::span<const RoomDelta> deltas);
 
 inline constexpr std::uint8_t kArrivalCoord = 3;
 
+// Не меньше kFloorSlots: ход монотонен, каждую метку проходит не больше раза
 inline constexpr int kMaxLoadHops = 255;
 
 struct LoadTravel {
@@ -321,6 +327,7 @@ LoadTravel travel_to_saved_floor(LevelStack& stack, FloorRegistry& reg, Registry
 
 inline constexpr int kPlaceRadius = 8;
 
+// (2·24+1)³ = 117 649 клеток — уже в 24 раза больше 17³ по умолчанию
 inline constexpr int kPlaceRadiusMax = 24;
 
 // Where a body may actually stand, and how far that is from where it was asked to.

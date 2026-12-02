@@ -58,6 +58,7 @@ inline constexpr float kDebrisOpenDamage = 0.75f;
 inline constexpr float kWallBraceSpeed = 1.02f;
 inline constexpr float kWallBraceOpenSpeed = 0.90f;
 
+// claimed — старшинство, не mult ≠ 1: владеющему темпом поведению wall_bias_speed не множат
 struct MoveMult {
     float mult = 1.0f;
     bool claimed = false;
@@ -66,16 +67,19 @@ MoveMult behaviour_move_mult(MobBehaviour b, bool adjacentWall);
 
 float behaviour_damage_mult(MobBehaviour b, bool adjacentWall);
 
+// Пара MoveMult::claimed для урона: true — wall_bias_damage поверх не множить
 bool behaviour_claims_damage(MobBehaviour b);
 
 bool wall_query_needed(std::uint32_t aiFlags, MobBehaviour b);
 
+// PANELNIK_BRACE_REACH; открытый охват вида — в его строке mobs.csv
 inline constexpr float kWallBraceReachM = 3.5f;
 inline constexpr float kWallBraceIncoming = 0.58f;     // PANELNIK_WALL_BRACE_DAMAGE_MULT
 
 float behaviour_melee_reach(MobBehaviour b, std::uint16_t baseReachMm,
                             bool adjacentWall);
 
+// Пол урона в 1 очко — у вызывающего, в целых: здесь он обратил бы ×0.58 в ×1 на слабых ударах
 float behaviour_incoming_mult(MobBehaviour b, bool adjacentWall);
 
 inline constexpr float kCrowdShoveHurtSpeed = 0.96f;   // DIKIY_MERTVYAK, damaged

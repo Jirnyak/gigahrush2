@@ -76,6 +76,7 @@ bool GpuLightGrid::init(VulkanDevice* dev, const char* shaderDir) {
 }
 
 bool GpuLightGrid::create_buffers() noexcept {
+    // 16 Б — четыре u32 заголовка PointLightBuffer в light_grid.comp и volumetric_fog.glsl
     constexpr VkDeviceSize kLightBufSize = 16 + kRootLights * sizeof(GpuPointLight);
     if (!lightBuf_.create_host_visible(*dev_, kLightBufSize,
             VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, "light-point-buf")) {

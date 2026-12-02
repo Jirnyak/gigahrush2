@@ -101,6 +101,7 @@ void GpuTimer::frame_begin(VkCommandBuffer cmd, std::uint32_t frameIndex) {
     active_ = frameIndex;
     if (!supported_) return;
     const std::uint32_t base = frameIndex * kGpuMarksPerFrame;
+    // Сброс запросов внутри рендер-пасса запрещён: frame_begin зовётся до vkCmdBeginRenderPass
     vkCmdResetQueryPool(cmd, pool_, base, kGpuMarksPerFrame);
     vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, pool_, base);
 }
@@ -136,6 +137,7 @@ void GpuTimer::collect(std::uint32_t frameIndex) {
 
     const std::uint32_t base = frameIndex * kGpuMarksPerFrame;
     std::uint64_t raw[kGpuMarksPerFrame] = {};
+    // Без WAIT_BIT: готовность даёт фенс, а сброшенный, но не записанный запрос ждал бы вечно
     const VkResult r = vkGetQueryPoolResults(
         dev_->device, pool_, base, kGpuMarksPerFrame, sizeof(raw), raw,
         sizeof(std::uint64_t), VK_QUERY_RESULT_64_BIT);

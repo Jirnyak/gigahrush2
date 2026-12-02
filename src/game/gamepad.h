@@ -7,12 +7,16 @@
 
 namespace giga::game {
 
+// Выше паспортного дрейфа центра стика (~10% хода), ниже 0.25, где теряется доводка прицела
 inline constexpr float kStickDeadzone = 0.15f;
 
+// Щелчок аналогового триггера — около четверти хода: рука срабатывает на упоре пальца
 inline constexpr float kTriggerThreshold = 0.25f;
 
+// Бег, а не живая скорость тела: ноша и жажда замедляют тело, но не взгляд
 inline constexpr float kRefWalkSpeed = kRunSpeedMps;
 
+// ω = v / r: взгляд удерживает точку, мимо которой тело бежит по касательной в клетке от себя
 inline constexpr float kGamepadLookSpeed = kRefWalkSpeed / kCellSize;
 
 struct GamepadAxes {

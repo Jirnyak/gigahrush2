@@ -71,6 +71,7 @@ inline bool atom_exists(const World& w, const SubField<CellType>* mats,
            material_is_medium(w.grid().types()[ci]);
 }
 
+// Страница схлопывается лишь однородной: вырезанный бит пола не испаряет лужу той же клетки
 inline bool remove_key(World& w, SubField<CellType>* mats,
                        SubField<StainRGB>* stains, std::uint32_t key,
                        std::vector<std::uint32_t>& dirty) {
@@ -701,6 +702,7 @@ std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
     SubField<StainRGB>* stains =
         w.subfields().find<StainRGB>(kStainFieldName);
 
+    // Радиус зажат до четверти тора (64 м): коробка обхода не перекрывает сама себя через шов
     const float inv = 1.0f / kVoxelSize;
     const float cx = op.x * inv, cy = op.y * inv, cz = op.z * inv;
     const float r =
@@ -819,6 +821,7 @@ void collect_mobile_support_cells(const World& w,
             macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z));
         marked[ci >> 6] |= std::uint64_t{1} << (ci & 63u);
     };
+    // Предикат параллелен по z-срезам; пометка соседей пишет через срезы — только серийно
     static_assert((kMacroDim * kMacroDim) % 64 == 0,
                   "срез z обязан быть кратен слову битсета");
     std::vector<std::uint64_t> mobileBits(kMacroCells / 64, 0);
@@ -1226,6 +1229,7 @@ void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut) {
         const SubMask& m = w.grid().masks()[ci];
         bool wrote = false;
         for (int wi = 0; wi < 8; ++wi) {
+            // AND с живой маской: выбитое карвом после вердикта не воскрешаем
             std::uint64_t bits = sn.wv[wi] & m.words[wi];
             while (bits != 0) {
                 const int b = std::countr_zero(bits);

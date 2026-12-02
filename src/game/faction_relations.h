@@ -69,6 +69,7 @@ inline constexpr std::uint32_t kFeudShare = 64;
 
 inline constexpr int kFeudMinHpPct = 50;
 
+// «Свои» к жильцам +50: десятое убийство кладёт пару ровно на −50 — враждебно, граница включительна
 inline constexpr int kKillRelationDelta = -10;
 
 bool npc_seeks_fight(std::uint32_t bodyId, std::uint64_t tick);

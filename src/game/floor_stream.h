@@ -25,6 +25,7 @@ struct FloorModule {
 
     bool seeded = false;
 
+    // хэндл с поколением, не голый id: держится всю сессию, а слоты записей переиспользуются
     NpcHandle candidate = kInvalidHandle; // the seed's player-designate (gen-checked)
 
     // Live set while loaded (empty when cold): the entities embodied for this
@@ -56,6 +57,7 @@ public:
 
     std::uint32_t seed_all_modules(NpcPool& pool);
 
+    // единственный сид этажа: второй (двери, нав-кеш) развёл бы план проёмов и стен по разным зданиям
     std::uint32_t floor_seed_of(const FloorRegistry& reg, int number) const;
 
     LoadResult ensure_loaded(LevelStack& stack, FloorRegistry& reg, Registry& ecs,

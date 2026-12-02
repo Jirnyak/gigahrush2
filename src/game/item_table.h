@@ -56,6 +56,7 @@ struct ItemDef {
     std::uint32_t massG;        //  4
     std::uint16_t spawnWeight;  //  8  milli-weight, 0..50,000; 0 = never random
     std::int16_t useA;          // 10  primary use magnitude, signed (-6 .. 60)
+    // u16 ради рубля: деньги лежат стопкой до потолка u16 (65535)
     std::uint16_t stackMax;     // 12..13
     std::uint16_t durability;   // 14..15
     std::uint16_t light;        // 16..17 LightId (0xFFFF = нет)

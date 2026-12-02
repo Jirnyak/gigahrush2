@@ -14,6 +14,7 @@ namespace giga::game {
 
 namespace {
 
+// Та же формула, что wrap_delta в light_grid.comp: оракул обязан мерить мир шейдера
 inline float shader_wrap_delta(float a, float b, float L) {
     const float d = b - a;
     return d - L * std::floor((d + L * 0.5f) / L);

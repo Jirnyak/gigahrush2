@@ -53,6 +53,7 @@ int faction_affinity(const FactionRelations& fr, const NpcPool& pool, NpcId a,
     const std::uint8_t ra = rel_row(pool, a);
     const std::uint8_t rb = rel_row(pool, b);
     const int sum = static_cast<int>(fr.at(ra, rb)) + static_cast<int>(fr.at(rb, ra));
+    // >> 2, а не / 4: деление округлило бы отрицательную сумму к нулю, сдвиг — вниз
     return (sum + 2) >> 2;
 }
 
@@ -107,6 +108,7 @@ bool form_edge(NpcPool& pool, const FactionRelations& fr, NpcId a, NpcId b,
 } // namespace
 
 void MacroSim::init() {
+    // Освободить, а не только clear: повторный init() иначе держал бы память прошлого населения
     ageDays_.clear();
     ageDays_.shrink_to_fit();
     traveling_.clear();
@@ -204,6 +206,7 @@ MacroStats MacroSim::step(NpcPool& pool, const MacroParams& params,
             continue;
         }
 
+        // Воплощённых ведёт живая симуляция: макро-проход иначе старил бы до смерти тело на экране
         if (pool.embodied(id)) {
             ++living;
             continue;
@@ -312,6 +315,7 @@ MacroStats MacroSim::step(NpcPool& pool, const MacroParams& params,
     std::uint32_t departures = 0;
     std::uint32_t arrivals = 0;
 
+    // Посадка — вне ворот миграции: выключи её на ходу, и летящие застрянут с traveling_
     if (!journeys_.empty()) {
         static thread_local std::vector<NpcId> staleRecycledIds;
         staleRecycledIds.clear();
@@ -322,6 +326,7 @@ MacroStats MacroSim::step(NpcPool& pool, const MacroParams& params,
                 traveling_[j.id] = 0;
                 continue;
             }
+            // Слот переработан: traveling_ не сносить — новый жилец мог уже выехать; добивается после
             if (pool.generation(j.id) != j.gen) {
                 staleRecycledIds.push_back(j.id);
                 continue;
@@ -370,6 +375,7 @@ MacroStats MacroSim::step(NpcPool& pool, const MacroParams& params,
             NpcId id = migCursor_ % total;
             for (std::uint32_t k = 0; k < budget; ++k, id = (id + 1u) % total) {
                 if (!pool.alive(id) || pool.embodied(id) || traveling_[id]) continue;
+                // continue, не break: break заморозил бы курсор у капа, остаток пула не обходился бы
                 if (departures >= room) continue;
                 if (rand01(hash3(id, t32, sMigrate)) >= departProb) continue;
 

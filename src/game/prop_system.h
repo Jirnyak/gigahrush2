@@ -149,6 +149,7 @@ struct StandSpot {
 
 inline constexpr int kMaxStandSpots = 8;
 
+// Места отбираются минимумом хеша, а не обходом: иначе мебель вставала бы в младший угол комнаты
 int room_stand_spots(const World& world, const FloorRooms& rooms,
                      std::uint16_t id, std::uint32_t salt, StandSpot* out,
                      int max);
@@ -188,6 +189,7 @@ inline SeedFaces seed_faces(const GravityField& g) {
     return s;
 }
 
+// Шаг без врапа: grid.cell()/mask() врапают сами, а метры у шва обязаны остаться смежными
 struct SeedCell {
     int x, y, z;
 };

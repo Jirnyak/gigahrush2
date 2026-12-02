@@ -147,6 +147,7 @@ vec3 mob_stand_pos(const World& world, int cx, int cy, int cz, const vec3& half)
     return wrap_pos(stand_centre(world, pos, half), kWorldExtent);
 }
 
+// headHash — на голову: общий хеш стаи дал бы всей комнате один цвет и один такт удара
 Entity emplace_mob(Registry& reg, const World* world, LayerId layer,
                    MobKind kind, const MobDef& def, std::uint8_t level,
                    int cx, int cy, int cz, std::uint32_t headHash,
@@ -370,6 +371,7 @@ namespace {
 
 constexpr std::uint32_t kFogSalt = 0xF0605EEDu;
 
+// Кольцо переписи — 47.8% квадрата 41²: 32 пробы мажут по геометрии с вероятностью ~1e-9
 constexpr int kFogPlaceTries = 32;
 
 std::uint32_t fog_phase_cleanup(Registry& reg, const SamosborTransition& tr,
@@ -548,6 +550,7 @@ FogTickReport samosbor_fog_tick(Registry& reg, const World& world,
     const Transform* tf =
         reg.valid(anchor) ? reg.try_get<Transform>(anchor) : nullptr;
     if (tf == nullptr || tf->layer != layer) {
+        // Якоря нет, но уборка фазы обязательна: смерть посреди самосбора оставила бы туман-мобов
         FogTickReport out;
         out.despawned = fog_phase_cleanup(reg, tr, layer);
         return out;

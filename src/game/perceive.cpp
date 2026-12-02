@@ -202,6 +202,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                     continue;
                 }
                 if (sen.visible < 255) ++sen.visible;
+                // Равные дистанции разводит id, а не порядок обхода: ближайший враг — свойство мира
                 if (sen.foe == entt::null || d2 < bestDist2 ||
                     (d2 == bestDist2 && t < sen.foe)) {
                     bestDist2 = d2;

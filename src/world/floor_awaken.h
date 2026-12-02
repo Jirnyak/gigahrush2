@@ -53,8 +53,10 @@ struct MaskAuditStats {
 
 MaskAuditStats audit_mask_law(const World& w);
 
+// Не на живом мире: зеркало держит GPU-индекс страниц по слотам, снятая страница покажет чужое
 std::size_t settle_uniform_pages(World& w);
 
+// Доставка страницы kRbRegions+2 = 5 кадров × 8 подтиков ÷ 8 подтиков на клетку + 1 запаса
 inline constexpr int kFrontierRadius = 6;
 
 bool cell_full_static(const World& w, std::uint32_t ci);
@@ -81,6 +83,7 @@ static_assert(kFrontierRadius < kSubDim,
               "радиус фронтира R=6 обязан помещаться в соседний блок 8^3");
 static_assert(kHoldGridCells == 4096u, "держ-решётка 16^3 = 4096 байт");
 
+// Степень двойки над бюджетом 0.1 мс/кадр (~1875 стр./подтик); оборот 2^21 клеток ≈ 33 с
 inline constexpr std::size_t kCollapseCellsPerSubstep = 2048u;
 
 struct PageCollapseStats {

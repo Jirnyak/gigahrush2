@@ -33,6 +33,7 @@ constexpr float kRing[8][2] = {
 };
 
 
+// Любая ненулевая соль; базис FNV-1a взят лишь ради битового узора
 constexpr std::uint32_t kBurstSalt = 0x811c9dc5u;
 
 } // namespace
@@ -146,6 +147,7 @@ float facing_damage_mult(MobBehaviour b, const vec3& victimFwd, float dx,
                          float dy, float dz) {
     if (b != MobBehaviour::DeadEcho) return 1.0f;
     const float d2 = dx * dx + dy * dy + dz * dz;
+    // Вплотную — «лицом»: бонус за спину не достаётся тому, кого уже поймали
     if (d2 < 1e-6f) return kDeadEchoFacedDamage;
     const float f2 = victimFwd.x * victimFwd.x + victimFwd.y * victimFwd.y +
                      victimFwd.z * victimFwd.z;
@@ -158,6 +160,7 @@ float facing_damage_mult(MobBehaviour b, const vec3& victimFwd, float dx,
 BurstPhase burst_phase(MobBehaviour b, std::uint32_t mobId, std::uint64_t tick,
                        float dist) {
     if (b != MobBehaviour::FractureSprint) return BurstPhase::Idle;
+    // !(dist <= R), а не dist > R: NaN уходит в Idle, NaN-множитель отравил бы Velocity
     if (!(dist <= kFractureRange)) return BurstPhase::Idle;
 
     // Per-identity phase offset, so a pack does not sprint in unison. The offset is a

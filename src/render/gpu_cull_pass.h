@@ -47,6 +47,7 @@ public:
     bool init(VulkanDevice* dev, const char* shaderDir) noexcept;
     void destroy() noexcept;
 
+    // srcOffsetBytes/dstOffsetBytes обязаны быть кратны minStorageBufferOffsetAlignment
     void record_cull(VkCommandBuffer cmd,
                      const mat4& viewProj,
                      const vec3& camPos,

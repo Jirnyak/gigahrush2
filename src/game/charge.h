@@ -7,6 +7,7 @@
 #include "game/damage_channel.h"
 
 namespace giga::game {
+// калибровка по Ф-1: 60 г ВВ — 90 урона в центре; урон линеен по массе (энергия m·q)
 inline constexpr float kChargeDmgPerGram = 90.0f / 60.0f;
 inline constexpr float kChargeRadiusMPerSqrtG = 5.0f / 7.7459667f; // 5 м/√60 г
 

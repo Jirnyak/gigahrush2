@@ -52,6 +52,7 @@ void main() {
     // Non-uniform scale bends normals by the INVERSE scale (then renormalise).
     vec3 localNormal = quat_rotate(inRot, normalize(inNormal / max(inScale, vec3(1e-4))));
 
+    // Врап только начала экземпляра: по-вершинный рвёт длинный меш у полупериода в призрачные балки
     vec3 world = nearest_image(inOrigin, pc.camPos.xyz, pc.torus.x) + localPos;
     gl_Position = pc.viewProj * vec4(world, 1.0);
 

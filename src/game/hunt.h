@@ -17,6 +17,7 @@ static_assert(kHuntRadius <= kCellSize * 4.0f,
 
 inline constexpr std::uint64_t kHuntEpochTicks = 2400;
 
+// Не выведено — подобрано замером test_hunt_all: меняешь долю, перемерь тот же сценарий
 inline constexpr std::uint32_t kHuntShare = 32;
 
 bool mob_hunts_npcs(std::uint32_t mobId, std::uint64_t tick);

@@ -313,6 +313,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
     for (Entity e : doomed) {
         const Dead& d = reg.get<const Dead>(e);
 
+        // актор шума — жертва, а не убийца: иначе моб-убийца отбросил бы этот шум как свой
         if (noise)
             if (const Transform* tr = reg.try_get<Transform>(e))
                 noise_publish(*noise, tr->layer, tr->pos, body_fall_noise(),
@@ -534,11 +535,13 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         }
         if (!aiming && acting_busy(act, ActSlot::Body, tick)) continue;
 
+        // стрелок контроля бьёт эффектом снаряда (паутина при уроне 0): отсев по dmg == 0 его не трогает
         const bool control =
             static_cast<ProjType>(def.projType) != ProjType::Bullet &&
             def.shotRangeMm != 0;
         if (def.dmg == 0 && !control) continue;
 
+        // поиск добычи внутри живого view законен: nearest_prey читает const Registry и хранилищ не создаёт
         Entity victim = player;
         vec3 victimPos = playerPos;
         if (mob_hunts_npcs(static_cast<std::uint32_t>(entt::to_integral(e)), tick)) {
@@ -601,6 +604,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
 
         const std::int16_t raw = static_cast<std::int16_t>(dmg);
 
+        // raw > 0 стережёт ветку: удар в 0 apply_damage отвергнет, темп не встанет — очередь каждый тик
         const float reach = behaviour_melee_reach(beh, def.meleeReachMm, nearWall);
         if (raw > 0 && d2 <= reach * reach) {
             if (aiming) break_action(act, ActSlot::Body, kBreakTarget, tick);
@@ -645,6 +649,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
             // замахе и держит виндап + кулдаун целиком (`s.cd` у выстрела 0).
             continue;   // a shot in flight is not a hit yet
         }
+        // без break на смертельном: в очереди удары по разным целям, мёртвую цель apply_damage отвергнет сам
         DamageResult r = apply_damage(reg, pool, s.target, s.raw,
                                       DamageChannel::Kinetic, s.mob, &grid,
                                       particles, gravity);
@@ -1056,6 +1061,7 @@ std::uint32_t slow_step(Registry& reg, LayerId layer, float dt) {
         if (reg.get<Transform>(e).layer != layer) continue;
         ++live;
 
+        // кламп, а не умножение: скорость, не переписанная за тик, иначе таяла бы к нулю
         Velocity& v = reg.get<Velocity>(e);
         const float sp2 = v.v.x * v.v.x + v.v.y * v.v.y;
         if (sp2 <= s.maxSpeed * s.maxSpeed) continue;
@@ -2179,6 +2185,7 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
 
     for (Entity e : clearList) reg.remove<MatterExposure>(e);
 
+    // броня — в дробном долге до округления: целый mitigate на импульсе 2 HP резист < 50% не режет вовсе
     constexpr float kPulseDt = 0.25f;
     std::uint32_t hurt = 0;
     for (const BodyHit& h : hits) {

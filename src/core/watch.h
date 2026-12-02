@@ -6,6 +6,7 @@
 
 namespace giga {
 
+// 2^13 = 8192 тика (65.5 с) — ближайшая степень двойки к минуте: 60 с × 125 Гц = 7500
 inline constexpr int kTactShift = 13;
 
 inline constexpr int kLevelBits = 3;
@@ -58,6 +59,7 @@ inline constexpr int watch_light_phase(std::uint64_t tick) {
     return static_cast<int>((tick >> kLightPhaseShift) & (kLightPhases - 1));
 }
 
+// Сравнивать внутри сим-цикла: кадр несёт до 8 подтиков, раз в кадр виден лишь последний
 inline constexpr bool watch_tact_border(std::uint64_t prev, std::uint64_t now) {
     return watch_tact(prev) != watch_tact(now);
 }

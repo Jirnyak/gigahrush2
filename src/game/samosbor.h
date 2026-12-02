@@ -22,6 +22,7 @@ inline constexpr std::uint32_t kSamosborDurationAtDepthMs = 15u * 60u * 1000u;
 inline constexpr std::uint32_t kSamosborCooldownAtSurfaceMs = 30u * 60u * 1000u;
 inline constexpr std::uint32_t kSamosborCooldownAtDepthMs = 60u * 1000u;
 
+// Равномерно на [1−j, 1+j], E = 1: разброс не сдвигает средние длительность и откат
 inline constexpr float kSamosborJitter = 0.25f;
 
 inline constexpr std::uint32_t kSamosborWarningMs = 30u * 1000u;
@@ -44,6 +45,7 @@ inline constexpr std::uint32_t kSamosborArmFloorMs =
 static_assert(kSamosborArmFloorMs + kSamosborAftermathMs == kSamosborCooldownFloorMs,
               "arm floor and cooldown floor must stay two views of one number");
 
+// Страховка: кратчайший бросок 30 с · 0.75 · 0.82 ≈ 18.5 с до неё не доходит
 inline constexpr std::uint32_t kSamosborDurationFloorMs = 12u * 1000u;
 
 inline constexpr std::uint32_t kSamosborFirstTimerMinMs = 120u * 1000u;
@@ -100,6 +102,7 @@ inline const char* samosbor_variant_effect_ru(SamosborVariant v) {
     return kSamosborVariantEffectRu[i < kSamosborVariantCount ? i : 0u];
 }
 
+// Σ весов kSamosborVariants: 60+20+16+14+4+3+4; три редких вместе — 11/121 ≈ 9 %
 inline constexpr std::uint32_t kSamosborWeightTotal = 121u;
 
 // One weighted draw over the authored weights. Flat scan of seven rows — no
@@ -137,6 +140,7 @@ struct SamosborState {
 };
 static_assert(std::is_trivially_copyable_v<SamosborState>);
 
+// Флаги не выводить из from/to: шаг проходит до четырёх переходов, промежуточные фазы теряются
 struct SamosborTransition {
     std::uint8_t from = 0;        // SamosborPhase at entry
     std::uint8_t to = 0;          // SamosborPhase at exit

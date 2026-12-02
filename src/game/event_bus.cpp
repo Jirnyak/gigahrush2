@@ -17,6 +17,7 @@ void EventBus::init() {
 }
 
 bool EventBus::publish(const Event& e) {
+    // шина без init(): кольцо пусто — считаем полным и роняем со счётом, а не пишем в пустой вектор
     if (ring_.empty() || size_ >= kCapacity) {
         ++dropped_;
         return false;

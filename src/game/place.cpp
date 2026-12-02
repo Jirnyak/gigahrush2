@@ -40,6 +40,7 @@ static_assert(kRoomBodiesPerCell ==
 
 namespace {
 
+// Накопитель i64: спрос (до 1000) × предложение i32 переполняет i32 уже одним слагаемым
 std::int32_t dot_e3(const DemandE3 demand[kVerbCount], const std::int32_t* v) {
     std::int64_t acc = 0;
     for (std::size_t i = 0; i < kVerbCount; ++i)
@@ -478,6 +479,7 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
     if (zones == nullptr || !zones->built()) return out;
     if (fr.roomAt.empty() || fr.empty()) return out;
 
+    // Пулы греются до открытия вида: рождение пула внутри обхода дангл'ит живой вид
     (void)reg.storage<ErrandPlan>();
     (void)reg.storage<Acting>();
     (void)reg.storage<Dead>();

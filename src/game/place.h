@@ -55,6 +55,7 @@ int place_target_cell(const FloorRooms& fr, RoomId id, int cx, int cy, int cz,
 std::int32_t place_cost(const FloorRooms& fr, const Room& r, int cx, int cy, int cz);
 std::int32_t place_cost(const FloorRooms& fr, RoomId id, int cx, int cy, int cz);
 
+// Лишнее тело стоит как путь в один бин: kPlacePathCostPerCell (1) × 8 клеток
 inline constexpr std::int32_t kRoomCrowdCostPerExtra = kRoomBinEdge;
 
 // Издержка переполнения комнаты `r` с точки `(cx, cy, cz)`. Если тело уже стоит

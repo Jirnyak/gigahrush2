@@ -2,6 +2,7 @@
 
 layout (local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
+// Зеркало PropInstance из render/prop_mesh.h (64 Б, std430): менять парой, иначе экземпляры поедут
 struct PropInstance {
     vec3  origin;      // World position / centre (12 B)
     uint  seed;        // вид тела: зерно палитры (4 B) — копируется как есть

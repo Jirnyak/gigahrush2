@@ -15,6 +15,7 @@
 
 namespace giga::gpu {
 
+// 64 × 4 м = kWorldExtent: сетка — весь тор, шейдеры врапят клетку маской (dim − 1)
 static constexpr uint32_t kGridDimX = 64;
 static constexpr uint32_t kGridDimY = 64;
 static constexpr uint32_t kGridDimZ = 64;
@@ -27,13 +28,14 @@ static constexpr uint32_t kNoLightSlot = 0xFFFFFFFFu;
 
 static constexpr uint32_t kFullResLights = 4;
 
+// Зеркало литерала kTombstone в shaders/light_grid.comp — менять оба
 static constexpr float kTombstoneIntensity = 0.001f;
 
 // Matches PointLight in shaders/light_grid.comp and shaders/volumetric_fog.glsl (std430)
 struct alignas(16) GpuPointLight {
     vec4 posRadius;      // xyz = world pos (m), w = radius (m)
     vec4 colorIntensity; // rgb = linear color (0..1), w = effective intensity scale
-    vec4 dirCone;        // xyz = spot direction, w = cos(outer half-angle);
+    vec4 dirCone;        // xyz = spot direction, w = cos(outer half-angle); w <= -1.5 — омни
                          // w <= -1.5 — сентинель «омни» (см. add_light)
 };
 static_assert(sizeof(GpuPointLight) == 48, "GpuPointLight std430 layout must be 48 bytes");

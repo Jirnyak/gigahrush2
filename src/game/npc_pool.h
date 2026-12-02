@@ -43,6 +43,7 @@ static_assert(npc_handle(kNpcPoolSize - 1u, kInvalidGen) == kInvalidHandle,
               "kInvalidHandle must be the one packing the live counter never mints, "
               "which is what makes 0xFFF a reserved generation and not a usable one");
 
+// INT16_MIN, не 0xFFFF: метки знаковые, а −1 — законный этаж
 inline constexpr std::int16_t kNoFloorLabel = -32768;
 
 inline constexpr int kNameLen = 24;   // inline fixed-width, no heap strings
@@ -58,6 +59,7 @@ struct Relationship {
 static_assert(sizeof(Relationship) == 8, "Relationship must stay a tight 8-byte edge");
 static_assert(alignof(Relationship) == 4);
 
+// В строке пула: тело пересоздаётся из записи; нули — seeded == 0, «не катилось», не голод
 struct Needs {
     float food = 0.0f;        // 0..100 reserve, drains; 0 = starving
     float water = 0.0f;       // 0..100 reserve, drains; 0 = dehydrated
@@ -133,6 +135,7 @@ public:
         return id < gen_.size() ? gen_[id] : static_cast<std::uint16_t>(0);
     }
 
+    // Хранить его, а не голый id, где ссылка переживает запись: ловит и смерть, и переработку
     NpcHandle handle(NpcId id) const { return npc_handle(id, generation(id)); }
 
     bool handle_valid(NpcHandle h) const {
@@ -147,6 +150,7 @@ public:
     // null-terminating as needed.
     void set_name(NpcId id, const char* first, const char* last);
 
+    // Не убывает и не население: число живых — alive()
     std::uint32_t count() const { return count_; }
 
     std::uint32_t alive() const { return alive_; }
@@ -176,6 +180,7 @@ public:
     std::uint8_t&  cy(NpcId id)      { return cy_[id]; }
     std::uint8_t&  cz(NpcId id)      { return cz_[id]; }
 
+    // Только чтение: пишет set_floor() — прямая запись рассинхронит корзины этажей
     std::int16_t floor(NpcId id) const { return floor_[id]; }
     void set_floor(NpcId id, std::int16_t label);
 
@@ -266,6 +271,7 @@ private:
 
 #include "core/po2.h"
 
+// Степень двойки несущая: id берётся маской kNpcPoolSize − 1
 GIGA_PO2(giga::game::kNpcPoolSize);
 
 static_assert(giga::game::kNpcIdMask + 1 == giga::game::kNpcPoolSize,

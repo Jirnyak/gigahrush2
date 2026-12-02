@@ -5,6 +5,7 @@
 
 namespace giga {
 
+// Шаблон, не перегрузки u64/i64: int-кап приводится к обеим одинаково — вызов неоднозначен
 template <class T>
 inline constexpr bool is_po2(T v) {
     static_assert(std::is_integral_v<T>, "кап — целое число");

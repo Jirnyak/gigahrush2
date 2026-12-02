@@ -76,6 +76,7 @@ struct VulkanRenderer {
 
     VkCommandBuffer current_cmd() const { return cmd[currentFrame]; }
 
+    // Копию пишет следующий end_frame до present: после vkQueuePresentKHR образ свопчейна не наш
     void request_capture(VkBuffer dst, VkExtent2D extent) {
         captureTo_ = dst;
         captureExtent_ = extent;

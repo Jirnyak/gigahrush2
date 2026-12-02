@@ -26,6 +26,7 @@ struct RigidStats {
     std::uint32_t wokeAgent = 0;   // контакт с агентом
     std::uint32_t wokeExtern = 0;  // запись Velocity извне
     float noisyMaxV = 0.0f;        // худшая линейная скорость среди шумных
+    // Остаток выше kSleepV·h/β (1 мм при h = 4 мс): Baumgarte сам гонит такой сустав ≥ kSleepV
     std::uint32_t linksBeyondSlop = 0;
     float linkMaxAbsC = 0.0f; // м
     std::uint32_t linksSolved = 0;

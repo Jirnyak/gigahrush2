@@ -71,6 +71,7 @@ std::uint8_t rel_row(const NpcPool& pool, NpcId id) {
 bool bodies_hostile(const FactionRelations& rel, const NpcPool& pool, NpcId a,
                     NpcId b) {
     if (a == b) return false;
+    // без проверки rel_row сложил бы висячий id в строку жильцов
     if (!pool.valid(a) || !pool.valid(b)) return false;
     return rel.hostile(rel_row(pool, a), rel_row(pool, b));
 }
@@ -150,6 +151,7 @@ std::uint32_t faction_feud_step(Registry& reg, NpcPool& pool,
     for (auto e : view) {
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
+        // носитель камеры не нападает сам, но целью остаётся — для того у игрока строка матрицы
         if (reg.all_of<CameraTag>(e)) continue;
         if (reg.all_of<Dead>(e)) continue;
         if (steer_claimed_by_stronger(reg, e, SteerRank::Feud, tick)) continue;

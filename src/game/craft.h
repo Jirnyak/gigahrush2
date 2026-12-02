@@ -13,6 +13,7 @@
 
 namespace giga::game {
 
+// порядок осей ниже — контракт сейва и столбцов craft_* items.csv: перестановка молча переоценит всё
 inline constexpr std::size_t kCraftMaterials = 8;
 
 enum class CraftMaterial : std::uint8_t {
@@ -50,6 +51,7 @@ inline CraftStation interact_craft_station(InteractId id) {
         : CraftStation::Count;
 }
 
+// u8 на ось: наибольшая авторская ось в items.csv — 70, запас почти вчетверо
 struct CraftRecipe {
     std::uint8_t comp[kCraftMaterials];  //  0..7  cost AND disassembly yield vector
     std::uint8_t station;                //  8     CraftStation

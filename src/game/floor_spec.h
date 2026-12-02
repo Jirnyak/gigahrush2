@@ -44,6 +44,7 @@ struct FloorSpec {
     // младшие остатки хеша; менять порядок = передвинуть устройства).
     DeviceBand wallDevices[kMaxDeviceBands];   // висят на стене (панели)
     DeviceBand floorDevices[kMaxDeviceBands];
+    // веса — смесь плафонов (per2000 / Σ), не плотность: число ламп задаёт решётка блоков
     DeviceBand ceilingLights[kMaxDeviceBands];
     // Какие ящики родит этаж и в какой доле (`spawn_floor_containers`).
     CrateBand crates[kMaxCrateBands];
@@ -54,6 +55,7 @@ const FloorSpec& floor_spec(FloorKind kind);
 
 inline constexpr int kMobSoftCap = 384;
 
+// |этаж| / 25: эталон шагает по route-z ±50 через ~2 z на этаж — та же глубина |z| / 50
 float floor_depth01(int floor);
 
 int floor_danger(int floor);

@@ -93,6 +93,7 @@ game::GamepadAxes InputState::poll_gamepad() const {
     game::GamepadAxes ax{};
     if (!gamepad_) return ax;
 
+    // Sint16 — от −32768 до 32767: делители разные, иначе упор влево дал бы |v| > 1
     auto norm = [](Sint16 raw) {
         return static_cast<float>(raw) / (raw < 0 ? 32768.0f : 32767.0f);
     };
@@ -118,6 +119,7 @@ game::PlayerCommand InputState::build_command(Registry& reg, Entity avatar,
                                               float dt) const {
     game::PlayerCommand cmd{};
 
+    // Фронт полёта без гейта mouselook_: его ставит консольный `fly`, а при консоли mouselook снят
     bool willFly = false;
     if (const auto* ctl = reg.try_get<Controller>(avatar)) willFly = ctl->fly;
     if (toggleFlyEdge_) {

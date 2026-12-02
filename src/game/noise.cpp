@@ -47,6 +47,7 @@ std::uint32_t noise_publish(NoiseField& field, LayerId layer, const vec3& pos,
         ++field.dropped;
         return 0;
     }
+    // Отказ, не id % 256: иначе выстрел на одном этаже был бы слышен на другом
     if (layer > kNoiseLayerMax) {
         ++field.dropped;
         return 0;
@@ -134,6 +135,7 @@ std::uint32_t noise_step(NoiseField& field, std::uint32_t dtMs) {
     return expired;
 }
 
+// nextId не сбрасывается: помнящий последний id иначе пропустил бы шумы нового этажа
 void noise_clear(NoiseField& field) {
     for (Noise& s : field.slot) s = Noise{};
     field.liveCount = 0;
@@ -201,6 +203,7 @@ const char* noise_source_name(NoiseSource s) {
 }
 
 float noise_distance(const Noise& n, const vec3& pos) {
+    // z тоже по тору: стопка этажей — W, в расстояние слуха она не входит
     const float dx = wrap_delta_f(pos.x, n.x, kWorldExtent);
     const float dy = wrap_delta_f(pos.y, n.y, kWorldExtent);
     const float dz = wrap_delta_f(pos.z, n.z, kWorldExtent);
@@ -229,6 +232,7 @@ const Noise* loudest_heard(const NoiseField& field, LayerId layer, const vec3& p
         if (s.id == 0) continue;
         if (s.layer != wantLayer) continue;
         if (s.severity < minSeverity) continue;
+        // 0 — «без фильтра»: иначе слушатель с 0 отбросил бы все безымянные шумы (actor = 0)
         if (ignoreActor != 0 && s.actor == ignoreActor) continue;
 
         const float r = s.radius * mult;

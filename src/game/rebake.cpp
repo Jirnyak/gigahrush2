@@ -572,6 +572,7 @@ void RebakeScheduler::patch_carved_cells(const MacroGrid& grid,
                                    face_clearance_at(grid, mx, my, mz, axis));
         }
     }
+    // Долг — только клетки, разошедшиеся с тенью: иначе каждый вход на этаж давал бы холостой цикл
     for (std::size_t i = 0; i < n; ++i) {
         const std::uint32_t idx = cells[i];
         if (shadowGrid_ != nullptr) {

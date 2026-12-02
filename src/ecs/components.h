@@ -23,6 +23,7 @@ struct AABB {
     vec3 half{0.4f, 0.4f, 0.9f};
 };
 
+// У жителя kg = тело + ноша: encumbrance_step переписывает его, ставить руками бесполезно
 struct Mass {
     float kg = 70.0f;
 };
@@ -91,22 +92,26 @@ struct Renderable {
 struct RigidBody {
     quat q{};                    // ориентация (единичный кватернион)
     vec3 w{0.0f, 0.0f, 0.0f};    // угловая скорость, рад/с, мировой фрейм
-    float radius = 0.3f;         // коллизионная сфера БЕЗ ContactForm; с ней —
+    float radius = 0.3f;         // коллизионная сфера БЕЗ ContactForm; с ней — радиус ограничивающей сферы
                                  // радиус ограничивающей сферы (брод-фаза)
     float invMass = 1.0f;        // 1/кг
-    float invInertia = 1.0f;     // 1/(кг·м²), скаляр (диагональный тензор —
+    float invInertia = 1.0f;     // 1/(кг·м²), скаляр
     float restitution = 0.3f;    // отскок 0..1 (порог в ядре гасит дребезг)
     float friction = 0.5f;       // Кулон μ — он же раскручивает качение
     std::uint8_t sleepTicks = 0; // подряд тихих тиков с контактом
-    bool asleep = false;         // спит: v=w=0, интегратор пропускает;
+    bool asleep = false;         // спит: v=w=0, интегратор пропускает; будит запись Velocity извне и линк
                                  // будится записью Velocity извне и линком
     bool touchedTick = false;    // ТРАНЗИТ: был контакт с миром в этом тике
+    // Не asleep: asleep — вывод солвера, suspended — решение пузыря, и пузырь снимает только своё
     bool suspended = false;
+    // Тихие тики БЕЗ контакта (в отличие от sleepTicks): тело на спящей опоре контакта не получает
     std::uint8_t quietTicks = 0;
     bool suspendVote = false;
+    // Корень цепи суставов + 1, 0 — вне цепей; тела одной цепи друг с другом не сталкиваются
     std::uint32_t chain = 0;
 };
 
+// 16 quat + 12 w + 5×4 чисел = 48; флаги 48..53, паддинг 54..55, chain 56..59 = 60 Б
 static_assert(sizeof(RigidBody) == 60,
               "раскладка RigidBody поехала: вывод выше (48 Б чисел + 4 Б "
               "флагов + 4 Б метки цепи = 56, из них один байт был "
@@ -117,6 +122,7 @@ static_assert(alignof(RigidBody) == 4,
               "появился double/указатель — цена структуры выросла на padding, "
               "и это надо увидеть здесь, а не в профиле памяти");
 
+// 8 углов + 6 центров граней бокса (form_from_box) — самый жирный примитив словаря
 inline constexpr int kMaxContactSpheres = 14;
 
 struct ContactForm {
@@ -136,10 +142,11 @@ struct JointLink {
     Entity b = entt::null;            // entt::null = мировой якорь
     vec3 anchorA{0.0f, 0.0f, 0.0f};   // фрейм тела a
     vec3 anchorB{0.0f, 0.0f, 0.0f};   // фрейм тела b, либо мировая точка
-    float restLen = 0.0f;             // покойная длина, м; 0 = ШАРНИР —
+    float restLen = 0.0f;             // покойная длина, м; 0 = шарнир (точки якорей совпадают)
     bool rope = false;                // true: только тянет
 };
 
+// Ёмкость ≥ kMaxFormSegs самой длинной формы; сверка — static_assert в game/body_pose.cpp
 inline constexpr std::uint8_t kMaxBodyParts = 8;
 struct BodyPart {
     vec3 pos{0.0f, 0.0f, 0.0f};

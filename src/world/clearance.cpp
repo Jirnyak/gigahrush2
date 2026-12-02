@@ -12,6 +12,7 @@ static_assert(kSubMaskWords == kSubDim, "one mask word per sub-layer");
 constexpr std::uint64_t kLoNibbles = 0x0F0F0F0F0F0F0F0Full;
 constexpr std::uint64_t kHiNibbles = 0xF0F0F0F0F0F0F0F0ull;
 constexpr std::uint64_t kNo7F      = 0x7F7F7F7F7F7F7F7Full;
+// Байт j = 2^(7−j): флаг байта i ложится в бит 56+i, вклады в разных битах — без переносов
 constexpr std::uint64_t kLsbGather = 0x0102040810204080ull;
 
 // Флаг «байт непуст» в СТАРШИЙ бит каждого байта: сложение 0x7F переносит в

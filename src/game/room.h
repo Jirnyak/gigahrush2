@@ -19,6 +19,7 @@ struct Doorway {
     std::uint8_t cz = 0;   // BOTTOM cell of the opening
     std::uint8_t h = 0;    // opening height in cells, >= 1
     std::uint8_t axis = 0; // which wall line holds it (see above)
+    // Сечение стены в проёме задаёт модуль: из мира его не вывести, когда косяки выбиты карвом
     SubMask leaf;
 };
 
@@ -55,6 +56,7 @@ struct RoomRecord {
 struct Room {
     std::uint16_t tags = 0;
     std::uint16_t owner = 0;
+    // Знак: плюс — здесь лечили, минус — били, грабили, убивали; выцветает к нулю
     std::int16_t rep = 0;
     std::uint32_t boxFirst = 0; // композиция: боксы в общем пуле FloorRooms
     std::uint16_t boxCount = 0;
@@ -63,6 +65,7 @@ struct Room {
     std::int32_t supply[kVerbCount] = {};
 };
 
+// Ребро 8: (128/8)³ = 4096 бинов дёшево судятся потолками; ребро 4 дало бы ×8 бинов ради 4 клеток
 inline constexpr int kRoomBinShift = 3;
 inline constexpr int kRoomBinEdge = 1 << kRoomBinShift;        // 8 клеток = 16 м
 inline constexpr int kRoomBinDim = kMacroDim >> kRoomBinShift; // 128 >> 3 = 16
@@ -77,6 +80,7 @@ inline std::size_t room_bin_index(int bx, int by, int bz) {
            static_cast<std::size_t>(bx & m);
 }
 
+// (kSubDim / kBodyClearanceSub)² = (8 / 4)²: тел с клиренсом 1 м на клетку 2 м
 inline constexpr std::uint32_t kRoomBodiesPerCell = 4;
 
 inline std::uint32_t room_capacity(std::uint16_t cells) noexcept {

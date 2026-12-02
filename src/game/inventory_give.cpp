@@ -31,6 +31,7 @@ std::uint16_t inventory_give(Inventory& inv, ItemId id, std::uint16_t count,
         const int take = cap < left ? cap : left;
         s.item = id;
         s.count = static_cast<std::uint16_t>(take);
+        // Опустошённый слот бывает с чужим износом: без явной записи новая вещь его унаследует
         s.condition = condition;
         left -= take;
     }

@@ -117,6 +117,7 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
     for (auto e : reg.view<const CameraTag, const Transform>()) {
         const Transform& t = reg.get<const Transform>(e);
         if (t.layer != layer) continue;
+        // Тот же гейт добычи, что у атаки моба: иначе моб гнался бы за тем, кого не бьёт
         if (const NpcRef* nr = reg.try_get<NpcRef>(e))
             if (!mob_hostile_to(pool, nr->id)) continue;
         victimPos = t.pos;
@@ -139,6 +140,7 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
 
         if (steer_claimed_by_stronger(reg, e, SteerRank::Walk, tick)) continue;
 
+        // Отсекает решатель, а не компонент: вселение (take_camera) оставляет телу его WanderTarget
         {
             const Decider dec = decider_of(reg, e);
             if (dec == Decider::Human || dec == Decider::None) continue;
@@ -152,6 +154,7 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
 
         WanderTarget& wt = view.get<WanderTarget>(e);
 
+        // Цель пачки выводится каждый проход, не запоминается: иначе члены в разных слотах разойдутся
         if (wt.pack != 0) {
             wt.zone = pack_target_zone(wt.pack, tick, zones.dist.zones);
             ++out.packed;
@@ -162,6 +165,7 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
             const MobBehaviour beh = static_cast<MobBehaviour>(md.behaviour);
             const float radius = behaviour_aggro_radius(beh, kAggroRadius);
 
+            // Скан добычи внутри живого вида безопасен: nearest_prey и бины читают const Registry
             bool chasing = false;
             float ax = 0.0f, ay = 0.0f, az = 0.0f;
             std::uint32_t chaseId = victimId;
@@ -172,6 +176,7 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
                 if (ax * ax + ay * ay + az * az < radius * radius) chasing = true;
             }
             if (!chasing && mob_hunts_npcs(id, tick)) {
+                // Свой радиус моба: с обзором уже kHuntRadius он ел бы жителя, не видя игрока ближе
                 const float preyRadius = radius < kHuntRadius ? radius : kHuntRadius;
                 if (!preyBinsBuilt) {
                     fill_npc_bins_8m(reg, layer, preyBins8m);
@@ -296,6 +301,7 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
         }
 
         ++out.walking;
+        // Заявка — только после найденного шага: неисполнимая цель отняла бы тело у того, кто его проведёт
         steer_claim(reg, e, tick, SteerRank::Walk,
                     target_zone(wt.zone, speed));
     }

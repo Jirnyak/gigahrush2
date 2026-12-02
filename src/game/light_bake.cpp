@@ -108,6 +108,7 @@ void rebuild_emitter_field(const World& world, EmitterField& f) {
     f.emitMask.clear();
     {
         CellType* mat = f.mat.data();
+        // Параллельно пишется лишь f.mat, каждый — свой элемент; лист ниже подряд: его ищут lower_bound
         constexpr int kSlice = kMacroDim * kMacroDim;
         parallel_for(kMacroDim, [&sub, mat](int z) {
             const std::size_t lo = static_cast<std::size_t>(z) * kSlice;

@@ -10,6 +10,7 @@ namespace giga::game {
 
 namespace {
 
+// tan 12° — человеческий разброс сверх габарита цели; вблизи не уже kAimFloorM
 constexpr float kAimConeTan = 0.21f;
 constexpr float kAimFloorM = 0.20f;
 

@@ -35,6 +35,7 @@ inline constexpr FloorSpec kKhrushiRules{
      {ContainerKind::Safe, 15}},
 };
 
+// поднимать рукой при правке выхода генератора или каркаса: иначе снимок ляжет на чужую геометрию
 inline constexpr std::uint32_t kKhrushiGenVersion = 2;
 
 // The street slab cell (one FULL cell of concrete, both faces real surfaces —

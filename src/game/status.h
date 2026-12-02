@@ -26,6 +26,7 @@ struct StatusDef {
     std::uint16_t waterDrainE3;   // 22  extra water drain per second x1000
     ItemId gateItem;             // 24
     std::uint8_t stacks;         // 26  1 = intensity accumulates (the govnyak three)
+    // = 0 обязателен: генератор не пишет pad_ — без умолчания байт неопределён и -Wextra ругается
     std::uint8_t pad_ = 0;       // 27
 };
 static_assert(sizeof(StatusDef) == 28, "StatusDef must stay a tight row");
@@ -60,6 +61,7 @@ struct StatusSet {
     // Accumulated intensity for the stacking statuses, x1000. The reference caps this
     // (`GOVNYAK_STATUS_INTENSITY_CAP`); non-stacking rows leave it at 1000.
     std::uint16_t intensityE3[kStatusCount] = {};
+    // Защёлка при наложении: снятый посреди эффекта противогаз не удлиняет уже укороченный
     std::uint8_t alt[kStatusCount] = {};
 };
 
@@ -75,6 +77,7 @@ bool status_active(const StatusSet& set, StatusId id);
 // Хоть один статус держится — для лога и HUD, перебором строк, а не по именам.
 bool status_any_active(const StatusSet& set);
 
+// Множители перемножаются: два независимых замедления обязаны укусить оба
 std::uint16_t status_move_mult_e3(const StatusSet& set);
 std::uint16_t status_aim_mult_e3(const StatusSet& set);
 std::uint16_t status_melee_mult_e3(const StatusSet& set);

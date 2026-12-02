@@ -35,6 +35,7 @@ struct LightVisLamp {
     vec3 color{1.0f, 1.0f, 1.0f};
 };
 
+// CMake вычитывает эту строку в GIGA_LAMP_DILATED_BIT шейдера — имя и форму не менять
 inline constexpr std::uint32_t kLampDilatedBit = 0x80000000u;
 inline constexpr std::uint32_t kLampIdMask = kLampDilatedBit - 1u;
 

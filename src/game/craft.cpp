@@ -25,6 +25,7 @@ bool survival_category(ItemCategory cat) {
            cat == ItemCategory::Medicine;
 }
 
+// две соли на один rollKey: иначе выбор материала и выучка рецепта коррелировали бы
 constexpr std::uint32_t kMaterialSalt = 0x0C7AF7u;
 constexpr std::uint32_t kLearnSalt    = 0x1EA711u;
 
@@ -332,6 +333,7 @@ bool craft_read(const std::uint8_t* in, std::size_t n, CraftingState& st) {
     const std::uint8_t tier = *p++;
     tmp.tier = tier > kCraftMaxTier ? kCraftMaxTier : tier;
 
+    // if constexpr: обычный if над константой — C4127 под MSVC /W4, а предупреждений ноль
     constexpr std::size_t kSpareBits = kCraftKnownWords * 64 - kCraftRecipeCount;
     if constexpr (kSpareBits > 0)
         tmp.known[kCraftKnownWords - 1] &= (~0ull >> kSpareBits);

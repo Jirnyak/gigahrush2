@@ -89,6 +89,7 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
                                  const FloorRooms& zones, FloorModule& fm,
                                  LayerId layer, NpcId& playerId,
                                  Entity& outPlayer) {
+    // копия, не ссылка: set_floor свопом вынимает записи из этого ведра — обход по ссылке поехал бы
     const std::vector<NpcId> crowd =
         pool.floor_bucket(static_cast<std::int16_t>(fm.number));
 
@@ -138,6 +139,7 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
 
     for (NpcId id : order) {
         if (pool.embodied(id)) continue;
+        // игрока пропускаем явно: сейв снимает NpcEmbodied, тест выше его не отсеет — вышел бы клон
         if (id == playerId) continue;
 
         const bool asPlayer = needPlayer && !cameraGiven;
@@ -359,6 +361,7 @@ void FloorStreamer::unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
 
     antourage_[m].reset();
 
+    // всё прочее на слое тоже снести: слот уйдёт в переработку, сироты с этим layer жили бы вечно
     auto onLayer = ecs.view<const Transform>();
     for (auto e : onLayer) {
         if (onLayer.get<const Transform>(e).layer != layer) continue;

@@ -39,6 +39,7 @@ void controller_step(Registry& reg, float dt, const GravityField* gravity) {
 
         float cy = std::cos(cam.yaw), sy = std::sin(cam.yaw);
 
+        // right — из рыскания, не cross(fwd, up): базис не вырождается при взгляде вдоль тяжести
         vec3 fwd{0.0f, 0.0f, 0.0f};
         comp(fwd, tanA) = cy;
         comp(fwd, tanB) = sy;

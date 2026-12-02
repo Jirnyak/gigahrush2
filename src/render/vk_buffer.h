@@ -9,6 +9,7 @@ namespace giga::gpu {
 
 struct VulkanDevice;
 
+// Звать при каждом vkAllocateMemory мимо make_buffer (образы): иначе сумма отчёта молча занижена
 void mem_tally(const char* label, VkDeviceSize bytes);
 void mem_untally(const char* label, VkDeviceSize bytes);
 
@@ -41,6 +42,7 @@ struct VulkanBuffer {
                              VkBufferUsageFlags usage,
                              const char* label = "host-visible buffer");
 
+    // +HOST_CACHED: без него дискретная карта даёт write-combining, и чтение CPU идёт мимо кэша
     bool create_host_readback(const VulkanDevice& dev, VkDeviceSize bytes,
                               VkBufferUsageFlags usage,
                               const char* label = "host-readback buffer");

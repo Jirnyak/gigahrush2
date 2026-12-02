@@ -106,7 +106,7 @@
 | что | как в коде | статус |
 |---|---|---|
 | сторона мира и число клеток живут В ОДНОМ МЕСТЕ | `src/world/types.h:11 «inline constexpr int kMacroDim = 128;»`; `kMacroCells@src/world/types.h` выведен умножением, а не записан числом | **ПРАВДА** |
-| клетка 2 м, субвоксель 0.25 м, тор 256 м — всё ВЫВЕДЕНО | `src/world/types.h:21 «inline constexpr float kCellSize = 2.0f;»`; `kVoxelSize@src/world/types.h` = `kCellSize / kSubDim`; `kWorldExtent@src/world/types.h` = `kMacroDim * kCellSize` | **ПРАВДА** — ни одно из трёх не назначено |
+| клетка 2 м, субвоксель 0.25 м, тор 256 м — всё ВЫВЕДЕНО | `src/world/types.h:22 «inline constexpr float kCellSize = 2.0f;»`; `kVoxelSize@src/world/types.h` = `kCellSize / kSubDim`; `kWorldExtent@src/world/types.h` = `kMacroDim * kCellSize` | **ПРАВДА** — ни одно из трёх не назначено |
 | адрес клетки — одно число | `macro_index@src/world/types.h` | **ПРАВДА** |
 | заворот координаты на тор — одна дверь | `wrap_macro@src/world/types.h` → `wrapi@src/core/wrap.h` | **ПРАВДА по форме**, см. расхождение ниже |
 | тороидальное расстояние — ВЕКТОРНЫЕ формы, чтобы правильное написание было КОРОЧЕ неправильного | `wrap_delta3@src/core/wrap.h`, `wrap_dist2@src/core/wrap.h`, `wrap_dist@src/core/wrap.h`, `wrap_pos@src/core/wrap.h` | **ПРАВДА** |
@@ -191,11 +191,11 @@ macOS/Clang и на MSVC, что важно отдельно, пока винд�
 | сторона субблока | 8 = 2^3 | там же, плюс `kSubMaskWords * 64 == kSubVoxels` | **ПРАВДА** |
 | население | 2^20 = 1 048 576 | `src/game/npc_pool.h:15 «inline constexpr std::uint32_t kNpcPoolSize = 1u << kNpcPoolBits; // 1,048,576»`; плюс `kNpcIdMask + 1 == kNpcPoolSize` | **ПРАВДА** |
 | инвентарь | 8×8 = 64, ячейка 6 Б → 384 Б | `src/game/inventory.h:10 «inline constexpr int kInvSlots = kInvCols * kInvRows; // 64»`; `GIGA_ROW_BYTES(giga::game::Inventory, 384)` + равенство `sizeof(Inventory) == sizeof(ItemSlot) * kInvSlots` | **ПРАВДА** |
-| свет (корневой, CANON S11) | 131072 | `src/render/gpu_light_grid.h:23 «static constexpr uint32_t kRootLights = 131072;»` | **ПРАВДА** |
-| пропы (корневой) | 2^17 = 131072 | `src/render/prop_pass.h:17 «static constexpr uint32_t kRootPropInstances = 1u << 17; // 131072»` | **ПРАВДА** |
-| антураж (корневой) | 2^20 точек | `src/render/verlet_pass.h:35 «inline constexpr std::uint32_t kRootAntouragePoints = 1u << 20;»` | **ПРАВДА** |
-| частицы (корневой) | 32768 | `src/render/verlet_pass.h:37 «inline constexpr std::uint32_t kRootParticles = 32768;»` | **ПРАВДА** |
-| тела (корневой, от ЗАМЕРА) | 2^17 = 131072 | `src/render/prop_pass.h:31 «inline constexpr std::uint32_t kMaxBodies = std::bit_ceil(»`; ~~вывод «4096 бодрых × 8 множитель сна»~~ **ПЕРЕПИСАН 2026-11-06 (F1, matwej.md §17.2):** кап выводится из того, что РИСУЕТСЯ. **ПЕРЕВЁРНУТ 2026-11-25 (И1б, тело из 7 частей), АКТОРЫ ЧАСТЯМИ 2026-11-26 (И2):** снизу вверх — степень двойки над (4096 акторов-контракт + 7168 застывших трупов, потолок F1 сохранён) × 7 частей = 78848, остаток 52224 — названная статья «запас на пропы» (`kPropReserve`); части на тело (`kPartsPerBody`) связаны с `kMaxFormSegs` гейтом `source_rules` | **ПРАВДА**, но см. расхождение ниже |
+| свет (корневой, CANON S11) | 131072 | `src/render/gpu_light_grid.h:24 «static constexpr uint32_t kRootLights = 131072;»` | **ПРАВДА** |
+| пропы (корневой) | 2^17 = 131072 | `src/render/prop_pass.h:18 «static constexpr uint32_t kRootPropInstances = 1u << 17; // 131072»` | **ПРАВДА** |
+| антураж (корневой) | 2^20 точек | `src/render/verlet_pass.h:37 «inline constexpr std::uint32_t kRootAntouragePoints = 1u << 20;»` | **ПРАВДА** |
+| частицы (корневой) | 32768 | `src/render/verlet_pass.h:40 «inline constexpr std::uint32_t kRootParticles = 32768;»` | **ПРАВДА** |
+| тела (корневой, от ЗАМЕРА) | 2^17 = 131072 | `src/render/prop_pass.h:32 «inline constexpr std::uint32_t kMaxBodies = std::bit_ceil(»`; ~~вывод «4096 бодрых × 8 множитель сна»~~ **ПЕРЕПИСАН 2026-11-06 (F1, matwej.md §17.2):** кап выводится из того, что РИСУЕТСЯ. **ПЕРЕВЁРНУТ 2026-11-25 (И1б, тело из 7 частей), АКТОРЫ ЧАСТЯМИ 2026-11-26 (И2):** снизу вверх — степень двойки над (4096 акторов-контракт + 7168 застывших трупов, потолок F1 сохранён) × 7 частей = 78848, остаток 52224 — названная статья «запас на пропы» (`kPropReserve`); части на тело (`kPartsPerBody`) связаны с `kMaxFormSegs` гейтом `source_rules` | **ПРАВДА**, но см. расхождение ниже |
 | решётка лифтов / coarse-граф нава | 4³ = 64, шаг 32 | `src/world/lattice.h:9 «inline constexpr int kLatticeDim = 4;»`; плюс `kLatticeSpacing * kLatticeDim == kMacroDim` | **ПРАВДА** |
 | сторона световой сетки, байты клетки, дин-бакет | 64 / 256 / 16 | `GIGA_PO2` в блоке `src/render/gpu_light_grid.h`; кубичность сетки проверяет САМ CMakeLists при конфигурации (FATAL_ERROR), и это правильное место — он же раздаёт число шейдерам через `-DGIGA_LIGHT_GRID_DIM` | **ПРАВДА** |
 
@@ -203,7 +203,7 @@ macOS/Clang и на MSVC, что важно отдельно, пока винд�
 
 CANON S11 объявляет тела пятой корневой системой и единственной, чей кап выведен
 из ЗАМЕРА, а не из другого капа. Живёт это число в
-`src/render/prop_pass.h:31 «inline constexpr std::uint32_t kMaxBodies = std::bit_ceil(»` —
+`src/render/prop_pass.h:32 «inline constexpr std::uint32_t kMaxBodies = std::bit_ceil(»` —
 в шапке **рендер-прохода** (`PropPass@src/render/prop_pass.h` с 2026-11-30 держит
 динамический набор для `collect_body_instances@src/render/body_instances.h` и
 64-байтного `PropInstance@src/render/prop_mesh.h`; прежний проход тел и его
@@ -323,7 +323,7 @@ Never run BFS/A* or worse-than-O(n) work in the hot path.»
 | бейк | структура | адрес | что известно |
 |---|---|---|---|
 | nav ходьбы, ярус 1 — граф зон | `ZoneGraph@src/game/zone_nav.h`, таблица `ZoneDist@src/game/zone_nav.h` | `bake_zone_nav@src/game/zone_nav.h` | смежность зон = ПРОХОДИМОСТЬ грани, не касание; прежняя плотная таблица zones² × 2 Б (до 414.5 МиБ) заменена двухуровневой секторной `ZoneDist` (`intraDist` + `sectorDist`, потолок `<= 2.0 MiB` в `tests/suite_budgets.inl`, суммарно весь `ZoneNav` `<= 48.0 MiB`) |
-| nav ходьбы, ярус 2 — поля внутри зоны | `ZoneFlow@src/game/zone_nav.h` | там же | поле по клеткам ОДНОЙ зоны на каждую её соседку, обрезано границей зоны; **РАСХОЖДЕНИЕ с `problems.md` §89.4:** в коде зашит кап `src/game/zone_nav.h:142 «inline constexpr std::uint32_t kZoneFlowMaxPlanes = 16u;»` + `std::lower_bound` overflow при степени > 16 (и проверка `zn.flow.planes <= kZoneFlowMaxPlanes` в `tests/suite_budgets.inl`), тогда как §89.4 этот кап отклонил («число плоскостей = максимальная степень зоны») |
+| nav ходьбы, ярус 2 — поля внутри зоны | `ZoneFlow@src/game/zone_nav.h` | там же | поле по клеткам ОДНОЙ зоны на каждую её соседку, обрезано границей зоны; **РАСХОЖДЕНИЕ с `problems.md` §89.4:** в коде зашит кап `src/game/zone_nav.h:144 «inline constexpr std::uint32_t kZoneFlowMaxPlanes = 16u;»` + `std::lower_bound` overflow при степени > 16 (и проверка `zn.flow.planes <= kZoneFlowMaxPlanes` в `tests/suite_budgets.inl`), тогда как §89.4 этот кап отклонил («число плоскостей = максимальная степень зоны») |
 | клиренс (оракул проходимости) | `ClearanceField@src/world/clearance.h` | `src/world/clearance.cpp` | гранный, воркер владеет КОПИЕЙ |
 | видимость «лампа→клетка» | `LightVisBake@src/game/light_vis_bake.h` | `src/game/light_vis_bake.cpp` | 9 СУБВОКСЕЛЬНЫХ лучей + дилатация; `kLampDilatedBit@src/game/light_vis_bake.h` парсится CMakeLists и едет в шейдер |
 | светоматериалы (эмиттеры) | `EmitterField@src/game/light_bake.h` | `src/game/light_bake.cpp` | 6-связность АТОМОВ по тору |
@@ -428,7 +428,7 @@ GPU-мира в этом файле нет.
 | что | адрес | статус |
 |---|---|---|
 | марш теней — пиксельный, живёт всегда | `shaders/shadow_march.glsl` | **ПРАВДА** |
-| светосетка 64³, клетка 4 м, 256 Б на клетку → 63 слота | `src/render/gpu_light_grid.h:41 «static constexpr uint32_t kGridCellBytes = 256;»`, `kGridCellSlots@src/render/gpu_light_grid.h`, `GpuGridCell@src/render/gpu_light_grid.h` под `static_assert` на std430 | **ПРАВДА** |
+| светосетка 64³, клетка 4 м, 256 Б на клетку → 63 слота | `src/render/gpu_light_grid.h:43 «static constexpr uint32_t kGridCellBytes = 256;»`, `kGridCellSlots@src/render/gpu_light_grid.h`, `GpuGridCell@src/render/gpu_light_grid.h` под `static_assert` на std430 | **ПРАВДА** |
 | налобник УБИТ | форвардный `kLampIntensity`/`kLampRadius` в мёртвых лейнах считался в трёх шейдерах — вторая система освещения мимо `GpuLightGrid` | **ПРАВДА** (2026-08-20); свет в руке — ПРЕДМЕТ со слотом Tool и конусом от РУКИ |
 | `kMaxPointLights` и дистанционная сортировка МЕРТВЫ | закрыто 2026-08-21 | **ПРАВДА** |
 | антураж и частицы освещаются ТЕМИ ЖЕ лампами, что стены | `dressing_light` вторым дескрипторным сетом | **ПРАВДА** (2026-08-21) — свет действительно одна система на всё дерево |
@@ -684,9 +684,9 @@ grep -c 'room_at\|FloorRooms\|declared\[\|supply\[' src/game/place.h   → 6
 | следствие | мера СЕГОДНЯ | статус |
 |---|---|---|
 | запрос «место, где можно Х» не задавался НИГДЕ | `place_pick@src/game/place.h`, и у него есть прод-вызывающий — `place_errand_step@src/game/place.h` | **ЗАКРЫТО** |
-| храповик радиус-отбора построен и не прочитан | `maxOffer@src/game/room.h` читается в `src/game/place.cpp:402 «    const std::int32_t top = dot_e3(demand, fr.maxOffer);»` | **ЗАКРЫТО** |
-| бины комнат заполняются впустую | `bins@src/game/room.h` обходится в `src/game/place.cpp:424 «                    for (const RoomId id : fr.bins[bi]) {»` | **ЗАКРЫТО** |
-| потолки бинов — 304 КиБ на этаж впустую | `binCeil@src/game/room.h` читается отсечкой в `src/game/place.cpp:422 «                        dot_e3(demand, &fr.binCeil[bi * kVerbCount]);»` | **ЗАКРЫТО** |
+| храповик радиус-отбора построен и не прочитан | `maxOffer@src/game/room.h` читается в `src/game/place.cpp:403 «    const std::int32_t top = dot_e3(demand, fr.maxOffer);»` | **ЗАКРЫТО** |
+| бины комнат заполняются впустую | `bins@src/game/room.h` обходится в `src/game/place.cpp:425 «                    for (const RoomId id : fr.bins[bi]) {»` | **ЗАКРЫТО** |
+| потолки бинов — 304 КиБ на этаж впустую | `binCeil@src/game/room.h` читается отсечкой в `src/game/place.cpp:423 «                        dot_e3(demand, &fr.binCeil[bi * kVerbCount]);»` | **ЗАКРЫТО** |
 | девять глаголов из 19 не названы в `src/` нигде | **семь**: не названы `kVerbWork`, `kVerbTrade`, `kVerbPatrol`, `kVerbNest`, `kVerbHunt`, `kVerbHaul`, `kVerbProfit`; `kVerbDrink` и `kVerbWander` назвал спрос | **ЧАСТИЧНО** (12 из 19 названы) |
 | 11 из 13 интентов дают ОДНО движение | по-прежнему так, НО движение по делам больше не зависит от интента: его определяет сумма. См. VIII.2 | **ПЕРЕФОРМУЛИРОВАНО, открыто** |
 | ось срочности S13.5 мертва | `kVerbPatienceE3@src/game/verb_table.h` — **0** читателей вне своей таблицы | **ОТКРЫТО**: решение владельца 2026-10-01 — издержка пока только путь |
@@ -760,7 +760,7 @@ grep -rn 'supply_prop_at' src/ | grep -v room_supply  → 3   (prop_system.cpp �
 | единственный писатель | `guide_step@src/game/guide.h`, в кадре после `wander_step@src/game/wander.h` и перед `slow_step` — слот `kProfGuide@src/app/main.cpp` | **ПРАВДА** |
 | вид цели — три, и только три | `TargetKind@src/game/guide.h`: `Hold`/`Zone`/`Dir` (+ `None` = заявки нет) | **ПРАВДА** (довод о четырёх видах S13.3 — в CANON S25.3) |
 | заявка — компонента на ОДИН тик | `Steer@src/game/guide.h`, 28 Б, пин `GIGA_ROW_BYTES`; тик полем, сбросного прохода нет | **ПРАВДА** |
-| дом скорости походки | шаг `kWalkSpeedMps@src/game/guide.h` — закон Фруда √(0.5·|g|·0.53·рост) у опорного тела (1.8 м, 1g) ≈ 2.16 м/с, бег `kRunSpeedMps@src/game/guide.h` = шаг × `kRunOfWalk@src/game/guide.h` (2) ≈ 4.33 м/с; своё тело множит обе походки на `body_walk_scale@src/game/embody.h` (рост записи, живая тяжесть) в двери темпа `body_pace@src/game/encumbrance.h` (владелец 2026-12-01 на стенде); одна дверь `gait_speed@src/game/guide.h` (прибавка бега × доля воды `Climb::run`) у обоих писателей ходьбы — ведения `guide_step@src/game/guide.h` и оболочки носителя камеры; заявители: шаг (`src/game/wander.cpp:292 «        float speed = kWalkSpeedMps;»`), бег — `kFleeSpeed@src/game/ai.h`, `kFeudSpeed@src/game/faction_relations.cpp`; цена бега — вода `kRunWaterPerSec@src/game/encumbrance.h` по касательной скорости тела на опоре | **ПРАВДА с 2026-12-01** (закон походки, владелец: «игрок = NPC»): три дома особой скорости игрока снесены (`kPlayerWalkSpeed` 6.0 в оболочке, умолчание `Controller::moveSpeed` 6.0 в ядре, `Controller{7.0f}` при вселении); бегство прибито к бегу гейтом (`tests/suite_utilai.inl:548 «        CHECK(kFleeSpeed == kRunSpeedMps);»`), закон — судом `test_gait_one_law_for_every_body@tests/suite_rpg.inl`. **РАСХОЖДЕНИЕ** остаётся одно: `kWanderLegMetres@src/game/wander.h` — литерал `1.35f`, а не дом |
+| дом скорости походки | шаг `kWalkSpeedMps@src/game/guide.h` — закон Фруда √(0.5·|g|·0.53·рост) у опорного тела (1.8 м, 1g) ≈ 2.16 м/с, бег `kRunSpeedMps@src/game/guide.h` = шаг × `kRunOfWalk@src/game/guide.h` (2) ≈ 4.33 м/с; своё тело множит обе походки на `body_walk_scale@src/game/embody.h` (рост записи, живая тяжесть) в двери темпа `body_pace@src/game/encumbrance.h` (владелец 2026-12-01 на стенде); одна дверь `gait_speed@src/game/guide.h` (прибавка бега × доля воды `Climb::run`) у обоих писателей ходьбы — ведения `guide_step@src/game/guide.h` и оболочки носителя камеры; заявители: шаг (`src/game/wander.cpp:297 «        float speed = kWalkSpeedMps;»`), бег — `kFleeSpeed@src/game/ai.h`, `kFeudSpeed@src/game/faction_relations.cpp`; цена бега — вода `kRunWaterPerSec@src/game/encumbrance.h` по касательной скорости тела на опоре | **ПРАВДА с 2026-12-01** (закон походки, владелец: «игрок = NPC»): три дома особой скорости игрока снесены (`kPlayerWalkSpeed` 6.0 в оболочке, умолчание `Controller::moveSpeed` 6.0 в ядре, `Controller{7.0f}` при вселении); бегство прибито к бегу гейтом (`tests/suite_utilai.inl:548 «        CHECK(kFleeSpeed == kRunSpeedMps);»`), закон — судом `test_gait_one_law_for_every_body@tests/suite_rpg.inl`. **РАСХОЖДЕНИЕ** остаётся одно: `kWanderLegMetres@src/game/wander.h` — литерал `1.35f`, а не дом |
 
 ### ЗАЯВИТЕЛИ И ИХ РАНГИ — ПО АДРЕСУ ЗАЯВКИ, А НЕ ПО ПОРЯДКУ ВЫЗОВОВ
 
@@ -769,13 +769,13 @@ Patrol < Flee`, сильнее — больше, ноль есть «заявк�
 
 | ранг | кто заявляет | вид цели | адрес заявки |
 |---|---|---|---|
-| `Flee` | бегство (−∇danger, затем след памяти); пеленг брошен дозором — выход из зоны (`steer_exit_toward@src/game/guide.h`, CANON S30 п.5) | `Dir` / `Zone` | `src/game/ai.cpp:628 «        steer_claim(reg, e, tick, SteerRank::Flee,»` |
-| `Patrol` | наряд | `Zone`; `Hold` только при `NoBearing`. На `NoRoute` и `StepUp` заявки НЕТ ВОВСЕ — тело достаётся прогулке, цель остаётся | `src/game/ai.cpp:720 «        steer_claim(reg, e, tick, SteerRank::Patrol,»` |
-| `Errand` | дело: ход к месту И деяние нужды на месте | `Zone` / `Hold` | `src/game/place.cpp:649 «                    target_zone(plan.room, kErrandSpeed));»` и `src/game/place.cpp:493 «        steer_claim(reg, e, tick, SteerRank::Errand, target_hold());»` |
-| `Chase` | погоня: восприятие (зрение) и погоня моба за жертвой — ОДНОЙ дверью пеленга `steer_pursue@src/game/guide.h` (CANON S30 п.5: жертва в другой зоне — нав в её зону) | `Zone` / `Dir` / `Hold` ближе меры хода | `src/game/perceive.cpp:239 «                    steer_claim(reg, e, tick, SteerRank::Chase, chase))»` и `src/game/wander.cpp:217 «                        steer_claim(reg, e, tick, SteerRank::Chase, chase);»` |
-| `Noise` | слух (восприятие) — та же дверь пеленга, к точке | `Zone` / `Dir` / `Hold` | `src/game/perceive.cpp:273 «            steer_claim(reg, e, tick, SteerRank::Noise, heard))»` |
-| `Walk` | прогулка + заморозка взглядом | `Zone` / `Hold` | `src/game/wander.cpp:300 «                    target_zone(wt.zone, speed));»` и `src/game/wander.cpp:233 «            steer_claim(reg, e, tick, SteerRank::Walk, target_hold());»` |
-| `Feud` | вражда (с 2026-11-30 — заявитель, скорости не пишет; стоит в кадре ДО писателя): стоять у выстрела и в замахе, к врагу — дверью пеленга `steer_pursue@src/game/guide.h` | `Hold` / `Zone` / `Dir` | `src/game/faction_relations.cpp:194 «            // Стоит и бьёт: владеемый ноль заявкой.»` и `src/game/faction_relations.cpp:201 «                steer_claim(reg, e, tick, SteerRank::Feud, walk);»` |
+| `Flee` | бегство (−∇danger, затем след памяти); пеленг брошен дозором — выход из зоны (`steer_exit_toward@src/game/guide.h`, CANON S30 п.5) | `Dir` / `Zone` | `src/game/ai.cpp:630 «        steer_claim(reg, e, tick, SteerRank::Flee,»` |
+| `Patrol` | наряд | `Zone`; `Hold` только при `NoBearing`. На `NoRoute` и `StepUp` заявки НЕТ ВОВСЕ — тело достаётся прогулке, цель остаётся | `src/game/ai.cpp:723 «        steer_claim(reg, e, tick, SteerRank::Patrol,»` |
+| `Errand` | дело: ход к месту И деяние нужды на месте | `Zone` / `Hold` | `src/game/place.cpp:651 «                    target_zone(plan.room, kErrandSpeed));»` и `src/game/place.cpp:495 «        steer_claim(reg, e, tick, SteerRank::Errand, target_hold());»` |
+| `Chase` | погоня: восприятие (зрение) и погоня моба за жертвой — ОДНОЙ дверью пеленга `steer_pursue@src/game/guide.h` (CANON S30 п.5: жертва в другой зоне — нав в её зону) | `Zone` / `Dir` / `Hold` ближе меры хода | `src/game/perceive.cpp:240 «                    steer_claim(reg, e, tick, SteerRank::Chase, chase))»` и `src/game/wander.cpp:222 «                        steer_claim(reg, e, tick, SteerRank::Chase, chase);»` |
+| `Noise` | слух (восприятие) — та же дверь пеленга, к точке | `Zone` / `Dir` / `Hold` | `src/game/perceive.cpp:274 «            steer_claim(reg, e, tick, SteerRank::Noise, heard))»` |
+| `Walk` | прогулка + заморозка взглядом | `Zone` / `Hold` | `src/game/wander.cpp:306 «                    target_zone(wt.zone, speed));»` и `src/game/wander.cpp:238 «            steer_claim(reg, e, tick, SteerRank::Walk, target_hold());»` |
+| `Feud` | вражда (с 2026-11-30 — заявитель, скорости не пишет; стоит в кадре ДО писателя): стоять у выстрела и в замахе, к врагу — дверью пеленга `steer_pursue@src/game/guide.h` | `Hold` / `Zone` / `Dir` | `src/game/faction_relations.cpp:196 «            // Стоит и бьёт: владеемый ноль заявкой.»` и `src/game/faction_relations.cpp:203 «                steer_claim(reg, e, tick, SteerRank::Feud, walk);»` |
 
 «Кто-то сильнее уже заявил» — один вопрос, `steer_claimed_by_stronger@src/game/guide.h`,
 и он стоит ДО всей работы заявителя, а не перед записью скорости: у вражды и
@@ -831,7 +831,7 @@ CANON S25.6) и вражда. Слух переехал в восприятие 
 угрозу (`IntentFlee` — единственный интент, который заявляет `Flee`).
 
 **Названное следствие:** идущее по делу тело не драчливо — вражда уступает
-рангу `Errand` (`src/game/faction_relations.cpp:155 «        if (steer_claimed_by_stronger(reg, e, SteerRank::Feud, tick)) continue;»`),
+рангу `Errand` (`src/game/faction_relations.cpp:157 «        if (steer_claimed_by_stronger(reg, e, SteerRank::Feud, tick)) continue;»`),
 и теперь это свойство выражено сравнением, а не порядком вызовов.
 
 **Чего это НЕ закрыло:** интент и место решаются двумя разными функциями над
@@ -853,8 +853,8 @@ CANON S25.6) и вражда. Слух переехал в восприятие 
 
 | что | мера | следствие |
 |---|---|---|
-| `rhythm` в восьми формулах | `src/game/ai.cpp:146 «    const float rhythm = 0.0f;»`; `grep -rn minuteOfDay src/` → **1**, объявление в `Perception` | суточного ритма в общем решателе НЕТ по закону: часы читает МОДУЛЬ своими данными поверх одного времени (CANON S15.4, владелец 2026-11-28); распорядок литералами волны Матвея (`rhythm_bias`) снят |
-| ~~`p.armed`~~ | **ПИСАТЕЛЬ ЕСТЬ** (сверка 2026-11-30): `src/game/ai.cpp:511 «            p.armed = selfRanged || selfMelee;»` — из `Equipped` | строка карты устарела; оставлена зачёркнутой как след |
+| `rhythm` в восьми формулах | `src/game/ai.cpp:147 «    const float rhythm = 0.0f;»`; `grep -rn minuteOfDay src/` → **1**, объявление в `Perception` | суточного ритма в общем решателе НЕТ по закону: часы читает МОДУЛЬ своими данными поверх одного времени (CANON S15.4, владелец 2026-11-28); распорядок литералами волны Матвея (`rhythm_bias`) снят |
+| ~~`p.armed`~~ | **ПИСАТЕЛЬ ЕСТЬ** (сверка 2026-11-30): `src/game/ai.cpp:512 «            p.armed = selfRanged || selfMelee;»` — из `Equipped` | строка карты устарела; оставлена зачёркнутой как след |
 | `p.factionAssaultTarget` | писателя нет | `IntentFactionAssault` не может выиграть argmax **никогда** |
 
 Всего в контексте агента `Perception@src/game/ai.h` — **27 полей** (сверка
@@ -940,7 +940,7 @@ S12.3». **Решение владельца 2026-10-01: склейка есть
 | что | адрес | статус |
 |---|---|---|
 | три резерва + два давления + две очереди + два банка | `Needs@src/game/npc_pool.h` | **ПРАВДА** |
-| хранятся КОЛОНКОЙ пула, не компонентой ECS | `src/game/npc_pool.h:197 «    Needs&         needs(NpcId id)     { return needs_[id]; }»` | **ПРАВДА** |
+| хранятся КОЛОНКОЙ пула, не компонентой ECS | `src/game/npc_pool.h:202 «    Needs&         needs(NpcId id)     { return needs_[id]; }»` | **ПРАВДА** |
 | размер прибит | `static_assert(sizeof(Needs) == 40` в `src/game/npc_pool.h` | **ПРАВДА** |
 | тикает один проход, без аллокаций, без ветки «игрок» | `needs_step@src/game/needs.h`; род определяется компонентой `CameraTag`, а не флагом | **ПРАВДА** (CANON S7) |
 | провод сейва выведен, паддинг не едет | `kNeedsWire@src/game/save.h` | **ПРАВДА** |
@@ -970,7 +970,7 @@ S12.3». **Решение владельца 2026-10-01: склейка есть
 |---|---|---|
 | дверь O(1)-запроса навигации | `zone_walk_dir@src/game/zone_nav.h` — два чтения: таблица даёт соседку, плоскость соседки даёт направление | **ПРАВДА** |
 | вызовов `zone_walk_dir` в проде | **1 с 2026-11-09**: `src/game/guide.cpp:66 «        zone_walk_dir(zones, from, target, cx, cy, cz, gf.pull ? gf.axis : -1);»` — внутри `steer_to_zone@src/game/guide.h`. ~~**3, и все три — проходы ходьбы**: дело, наряд, прогулка~~ Три ПОБАЙТОВО одинаковых копии «куда шагнуть к зоне» по 30 строк слиты в эту одну дверь (CANON S25) | — |
-| вызывающих `steer_to_zone` | **6, и роли у них РАЗНЫЕ**: пишет скорость только `guide_step@src/game/guide.h`; дверь пеленга `steer_pursue@src/game/guide.h` и выход бегства `steer_exit_toward@src/game/guide.h` (с 2026-11-30, CANON S30 п.5) спрашивают её за заявителей пеленга; дело (`src/game/place.cpp:617 «        const SteerStep st = steer_to_zone(»`), наряд (`src/game/ai.cpp:697 «        const SteerStep st = steer_to_zone(»`) и прогулка (`src/game/wander.cpp:257 «        const SteerStep st = steer_to_zone(»`) зовут ТУ ЖЕ дверь только чтобы спросить «исполнимо ли», и на отказе заявки не подают (CANON S25.5); с 2026-11-12 дверь несёт и сторожа края — землю `SteerGround@src/game/guide.h` и габарит тела берут все шестеро | **ПРАВДА** — «заявлять только исполнимое» |
+| вызывающих `steer_to_zone` | **6, и роли у них РАЗНЫЕ**: пишет скорость только `guide_step@src/game/guide.h`; дверь пеленга `steer_pursue@src/game/guide.h` и выход бегства `steer_exit_toward@src/game/guide.h` (с 2026-11-30, CANON S30 п.5) спрашивают её за заявителей пеленга; дело (`src/game/place.cpp:619 «        const SteerStep st = steer_to_zone(»`), наряд (`src/game/ai.cpp:700 «        const SteerStep st = steer_to_zone(»`) и прогулка (`src/game/wander.cpp:262 «        const SteerStep st = steer_to_zone(»`) зовут ТУ ЖЕ дверь только чтобы спросить «исполнимо ли», и на отказе заявки не подают (CANON S25.5); с 2026-11-12 дверь несёт и сторожа края — землю `SteerGround@src/game/guide.h` и габарит тела берут все шестеро | **ПРАВДА** — «заявлять только исполнимое» |
 | второй и третьей двери НЕТ | `route_step` снесён вместе с `CoarseGraph`/`FineNav` и ручной композицией двух ярусов в `src/game/ai.cpp`/`src/game/wander.cpp`; реализация решёточного бейка (nav-cpp в src/world) УДАЛЕНА целиком, в `src/world/nav.h` остался только словарь шести направлений `kNavDir@src/world/nav.h` | — |
 
 **ЧЕМ ЭТО КОНЧИЛОСЬ, ЧИСЛОМ.** Прежняя дверь отвечала «шаг к ближайшему ЯКОРЮ
@@ -994,7 +994,7 @@ S12.3». **Решение владельца 2026-10-01: склейка есть
 | Khrushi floor 6 (ДЕМО-этаж) | 5700 | **98.0 МиБ** | 130.01 МиБ | **52 мс** |
 
 То есть на демо-этаже снос стал чистым выигрышем (−130 МиБ решётки при 98 МиБ
-зон), а на плотном жилом исходная квадратичная таблица зон 2026-10-12 была дороже снесённой в 3.3 раза (floor 0: 560 → 430 МиБ; floor 6: 228 → 98 МиБ; бейк с ~3.7 с до **52 мс**). **ЗАКРЫТО НА `799597b5`:** `ZoneDist@src/game/zone_nav.h` переведена на двухуровневую секторную таблицу (`intraDist` + `sectorDist`) с потолком `<= 2.0 MiB` и суммарным бюджетом всего `ZoneNav` `<= 48.0 MiB` (вместо 512 МиБ) в `tests/suite_budgets.inl`. **НОВОЕ РАСХОЖДЕНИЕ (с `problems.md` §89.4):** в `ZoneFlow@src/game/zone_nav.h` по-прежнему зашит отвергнутый §89.4 кап `src/game/zone_nav.h:142 «inline constexpr std::uint32_t kZoneFlowMaxPlanes = 16u;»` + `std::lower_bound` overflow при степени > 16 (и проверка `zn.flow.planes <= kZoneFlowMaxPlanes` в `tests/suite_budgets.inl`).
+зон), а на плотном жилом исходная квадратичная таблица зон 2026-10-12 была дороже снесённой в 3.3 раза (floor 0: 560 → 430 МиБ; floor 6: 228 → 98 МиБ; бейк с ~3.7 с до **52 мс**). **ЗАКРЫТО НА `799597b5`:** `ZoneDist@src/game/zone_nav.h` переведена на двухуровневую секторную таблицу (`intraDist` + `sectorDist`) с потолком `<= 2.0 MiB` и суммарным бюджетом всего `ZoneNav` `<= 48.0 MiB` (вместо 512 МиБ) в `tests/suite_budgets.inl`. **НОВОЕ РАСХОЖДЕНИЕ (с `problems.md` §89.4):** в `ZoneFlow@src/game/zone_nav.h` по-прежнему зашит отвергнутый §89.4 кап `src/game/zone_nav.h:144 «inline constexpr std::uint32_t kZoneFlowMaxPlanes = 16u;»` + `std::lower_bound` overflow при степени > 16 (и проверка `zn.flow.planes <= kZoneFlowMaxPlanes` в `tests/suite_budgets.inl`).
 
 **ЧТО СКАЗАЛ КОНТРОЛЬНЫЙ ПРОГОН** (30000 кадров, этаж 6, 752 замера, сразу
 после сноса): прогулка 13.16 прибытий на 100 замеров, дело 0.80, наряд 0.53 —
@@ -1456,7 +1456,7 @@ contract.h/.cpp, каталог quests.csv и сьют suite_quest.inl — **319
 | 7 | ~~**ДВЕРЕЙ К ВОПРОСУ «КУДА ШАГНУТЬ» СТАЛО ТРИ**~~ **ЗАКРЫТО 2026-10-12**: дверь одна (`zone_walk_dir@src/game/zone_nav.h`) и ни одного конкурента — см. VIII.5. **Уточнение 2026-11-09:** прод-вызывающих у неё стало ОДИН (`steer_to_zone@src/game/guide.h` внутри прохода ведения) — три копии у дела, наряда и прогулки были ПОБАЙТОВО одинаковы и слиты (CANON S25). Было: **ДВЕРЕЙ СТАЛО ТРИ, И ЭТО ХУЖЕ, ЧЕМ БЫЛО** — названо вслух 2026-10-06. К объявленной `route_step` (снесён) и к ручной композиции в `src/game/ai.cpp` (4 строки) и `src/game/wander.cpp` (2) добавилась третья: `zone_walk_dir@src/game/zone_nav.h`, по которой с 2026-10-06 ходит ДЕЛО. Третья и есть правильная (два чтения, без решётки, без слепого остатка якоря), и две первых обязаны умереть инкрементом F — но пока живы все три, и выбор между ними для читателя кода стал ещё менее очевиден. Долг НЕ закрыт, он ВЫРОС, и держать это неназванным было бы ровно той ложью карты, за которую тут уже платили | VIII.5 | инкремент F плана [zone-nav](markoaudit/plans/zone-nav.md) |
 | 8 | **O(n²) в тике**: ~~скан медика~~ **СНЕСЁН 2026-11-08** (role.h); охота (`nearest_prey@src/game/hunt.h`) больше не O(n²) — ищет по 8-метровым корзинам; остаются лучи зрения `perceive_step@src/game/perceive.h` (`kPerceivePeriod@src/game/perceive.h` = 8) | VIII.2 | нет |
 | 9 | статического трения нет как закона: порог съезда не зависит от µ | IV.0 | §64в |
-| 10 | **два слагаемых скорера тождественно мертвы**: `rhythm` = 0 в восьми формулах (суточный ритм отдан модулю, CANON S15.4); `factionAssaultTarget` без писателя ⇒ интент не может выиграть argmax никогда (`p.armed` получил писателя: `src/game/ai.cpp:511 «            p.armed = selfRanged || selfMelee;»`). Живых полей контекста **18 из 27** (после сноса `samosborActive`/`samosborWarning`) | VIII.2 | нет |
+| 10 | **два слагаемых скорера тождественно мертвы**: `rhythm` = 0 в восьми формулах (суточный ритм отдан модулю, CANON S15.4); `factionAssaultTarget` без писателя ⇒ интент не может выиграть argmax никогда (`p.armed` получил писателя: `src/game/ai.cpp:512 «            p.armed = selfRanged || selfMelee;»`). Живых полей контекста **18 из 27** (после сноса `samosborActive`/`samosborWarning`) | VIII.2 | нет |
 | 11 | **предложение комнаты — 3 слагаемых из 6.** ~~и в ДВУХ векторах: ОСНАЩЕНИЕ и ЗАПАС склеены~~ **ВТОРАЯ ПОЛОВИНА СНЯТА КАК ПЕРЕОЦЕНЁННАЯ 2026-10-01** (решение владельца): склейка есть КАНОН, а не нарушение — S12.4 задаёт предложение одним вектором как сумму шести слагаемых, а S12.3 прямо пишет, что голодный «получает оба, не зная, из чего оно сложилось». Различие «расходуется?» живёт у ПИСАТЕЛЕЙ, и они раздельны (`supply_add_interact@src/game/room_supply.h` против `supply_add_item@src/game/room_supply.h`). Открытым остаётся только счёт: СРЕДА/ФОРМА/НАРОД не построены | VIII.3 | нет |
 | 12 | степень двойки объявлена, но не обналичена: `wrapi@src/core/wrap.h` сворачивает мир через `%` | I.0 | нет (решение владельца — не трогать) |
 | 13 | пятый корневой кап (`kMaxBodies@src/render/prop_pass.h`) живёт в рендере (динамический набор `PropPass@src/render/prop_pass.h`, прежний проход тел снесён в `52afa10b`) | I.3 | нет |
@@ -1472,7 +1472,7 @@ contract.h/.cpp, каталог quests.csv и сьют suite_quest.inl — **319
 | 24 | нет прибора, отличающего bulk-писателя грида от поклеточного | I.4 | нет |
 | 25 | аллокатор страниц на GPU — единственное лечение входа на этаж | II.1 | есть, ждёт сознательно |
 | 26 | долги изотропии (три живых + камерный фрейм) в этот файл не перенесены | I.2 | навык `dolgi-izotropiya` |
-| **27** | **кап плоскостей `ZoneFlow@src/game/zone_nav.h`**: в коде зашит `src/game/zone_nav.h:142 «inline constexpr std::uint32_t kZoneFlowMaxPlanes = 16u;»` + `std::lower_bound` overflow при степени > 16, отклонённый `problems.md` §89.4 | II.0, VIII.5 | `problems.md` §89.4 |
+| **27** | **кап плоскостей `ZoneFlow@src/game/zone_nav.h`**: в коде зашит `src/game/zone_nav.h:144 «inline constexpr std::uint32_t kZoneFlowMaxPlanes = 16u;»` + `std::lower_bound` overflow при степени > 16, отклонённый `problems.md` §89.4 | II.0, VIII.5 | `problems.md` §89.4 |
 
 ### ЧТО ПЕРЕПИСЬ НАШЛА КАК ЗАСЛУГУ — И ЭТО СТОИТ ЗАПИСАТЬ
 

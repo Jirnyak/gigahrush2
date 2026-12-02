@@ -17,6 +17,7 @@ struct GravityField;
 
 namespace giga::game {
 
+// Зона — RoomId (u16): зон на этаже тысячи, u8 их не назовёт; 2 + 1 + 1 = 4 без дырки
 struct WanderTarget {
     RoomId zone = kNoRoom;      // зона-цель; kNoRoom = ноги ещё нет
     std::uint8_t cooldown = 0;  // staggered visits to wait before repathing
@@ -26,15 +27,18 @@ static_assert(sizeof(WanderTarget) == 4,
               "вся навигация агента — четыре байта: зона (u16) и два байта, "
               "купленных замером (стаггер пере-выбора и пачка)");
 
+// 8 тиков при 125 Гц ≈ 16 решений в секунду: ходоку довольно, а цена — восьмая часть обхода
 inline constexpr std::uint32_t kWanderPeriod = 8;
 
 inline constexpr float kAggroRadius = 20.0f;
 
+// Квант, а не решение: цель пачки — функция (пачка, эпоха), члены в разных слотах согласны
 inline constexpr std::uint64_t kPackEpochTicks = 15u * static_cast<std::uint64_t>(kSimHz);
 
 inline constexpr float kWanderLegMetres =
     15.0f * kWalkSpeedMps; // kPackEpochTicks / kSimHz × шаг ≈ 32.4 м
 
+// Нога моба по его скорости, а не по шагу жителя: 15 с × 2.7 = 40.5 м длиннее kAggroRadius
 inline constexpr float kMobMedianSpeedMps = 2.7f;  // медиана speed_mps, mobs.csv (СИ)
 inline constexpr float kWanderLegMetresMob =
     15.0f * kMobMedianSpeedMps;  // 40.5 м

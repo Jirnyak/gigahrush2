@@ -102,6 +102,7 @@ inline GravityFrame steer_frame_of(const GravityField* g) {
     return regime_frame(r);
 }
 
+// Под Zero кадров шесть: бюджет на кадр потребитель делит на их число, а не умножает вшестеро
 inline int gravity_frames(const GravityField& g, GravityFrame* out) {
     GravityRegime r = g.regime;
     if (r == GravityRegime::Custom) r = regime_from_vector(g.global);

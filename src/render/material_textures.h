@@ -14,10 +14,10 @@ struct VulkanDevice;
 
 struct CubePush {
     mat4 viewProj;
-    vec4 camPos;    // xyz = camera world position (toroidal placement, fog),
+    vec4 camPos;    // xyz = camera world position; w — мёртвая лейна, пушится нулём
                     // w = МЁРТВАЯ ЛЕЙНА, пушится нулём
-    vec4 fog;       // x = fog start dist, y = fog end dist (fades to black),
-    vec4 torus;     // x = wrap period (kWorldExtent), y = AO strength 0..1,
+    vec4 fog;       // x = fog start, y = fog end, z = march_measure_mode(), w = kAmbient
+    vec4 torus;     // x = wrap period (kWorldExtent), y = AO strength 0..1
 };
 static_assert(sizeof(CubePush) == 112,
               "CubePush must not exceed the 128-byte guaranteed push-constant "

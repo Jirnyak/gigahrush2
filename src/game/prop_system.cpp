@@ -168,6 +168,7 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
     } else if (const auto* box = reg.try_get<AABB>(prop)) {
         half = box->half;
     }
+    // Пол 200 кг/м³: бытовой предмет полый, а воздух (matId 0, 1.2 кг/м³) дал бы огромную обратную массу
     const float density =
         std::max(200.0f, matId < kMatCount ? kMatDensity[matId] : 200.0f);
     const float hardness = static_cast<float>(
@@ -176,6 +177,7 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
     const float mu = friction_from_hardness(hardness);
 
     if (mode == PropFallMode::RagdollRoll) {
+        // Аспект ≤ 1.25 — сфера, вытянутое — бокс: иначе стул катился бы вместо кувырка
         const float hMin = std::min({half.x, half.y, half.z});
         const float hMax = std::max({half.x, half.y, half.z});
         reg.emplace_or_replace<Velocity>(prop, Velocity{impulse});
@@ -530,6 +532,7 @@ Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
     int cy = wrap_macro(anchor.cy);
     int cz = wrap_macro(anchor.cz);
 
+    // Гейт спавна спрашивает то же, что проба живости: иначе вещь отвалится первым же карвом соседа
     const AnchorUV uv =
         anchor_face_uv(anchor.face, anchor.subX, anchor.subY, anchor.subZ);
     if (gateAnchor &&

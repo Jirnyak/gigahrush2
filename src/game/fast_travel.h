@@ -45,6 +45,7 @@ inline int fast_hub_at(int cx, int cy) {
     return ly * kLiftGridDim + lx;
 }
 
+// радиусы штампа здесь, а не в генераторах: штамп и проба «у шахты» обязаны читать одно число
 inline constexpr int kFastShaftR = 1;   // 3x3 air column, full height
 inline constexpr int kFastLobbyR = 3;   // 7x7 cleared lobby at each storey base
 

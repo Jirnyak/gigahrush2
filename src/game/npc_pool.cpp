@@ -22,6 +22,7 @@ std::size_t column_bytes(const std::vector<T>& col) {
     return col.capacity() * sizeof(T);
 }
 
+// Отдать память, не только clear: иначе column_bytes считал бы пустую колонку занятой
 template <class T>
 void drop_column(std::vector<T>& col) {
     col.clear();
@@ -77,12 +78,15 @@ void NpcPool::grow_live_columns(std::uint32_t rows) {
 }
 
 void NpcPool::set_recycling(bool on) {
+    // Очередь без повторов держит не этот выход, а сброс списка в rebuild_free_list
     if (on == recycle_) return;
     recycle_ = on;
     if (on) {
+        // Включение выводит очередь из битов жизни: иначе смерти до включения навсегда теряют слоты
         rebuild_free_list();
         return;
     }
+    // Выключение забывает очередь: free_slots() > 0 ⇔ переработка включена, резерв не врёт
     freeHead_ = kInvalidNpc;
     freeTail_ = kInvalidNpc;
     freeCount_ = 0;
@@ -92,6 +96,7 @@ void NpcPool::rebuild_free_list() {
     freeHead_ = kInvalidNpc;
     freeTail_ = kInvalidNpc;
     freeCount_ = 0;
+    // Не ускорение: до init() flags_ пуст, а set_recycling(true) до init() законен
     if (count_ == 0u) return;
     for (NpcId id = 0; id < count_; ++id) {
         if (flags_[id] & NpcAlive) continue;
@@ -169,13 +174,16 @@ NpcId NpcPool::spawn() {
     // Slot came from the zeroed tail; just light the ALIVE bit.
     flags_[id] = NpcAlive;
     ++alive_;
+    // Нулевой хвост читался бы этажом 0 — настоящим; до set_floor() запись ни на каком этаже
     floor_[id] = kNoFloorLabel;
     return id;
 }
 
 void NpcPool::kill(NpcId id) {
     if (!valid(id)) return;
+    // Повторное убийство дважды уменьшило бы alive_ и дважды поставило слот в очередь
     if (!(flags_[id] & NpcAlive)) return;
+    // NpcPlayer снимается и тут: смерть идёт мимо fold_back, иначе мёртвый остался бы «игроком»
     flags_[id] &=
         static_cast<std::uint8_t>(~(NpcAlive | NpcEmbodied | NpcPlayer));
     --alive_;
@@ -261,6 +269,7 @@ std::size_t NpcPool::resident_bytes() const {
 
 namespace {
 
+// Побайтно little-endian, без memcpy структур: паддинг и порядок байт хоста в сейв не попадут
 void put_u8(std::vector<std::uint8_t>& o, std::uint8_t v) { o.push_back(v); }
 void put_u16(std::vector<std::uint8_t>& o, std::uint16_t v) {
     o.push_back(static_cast<std::uint8_t>(v & 0xFFu));

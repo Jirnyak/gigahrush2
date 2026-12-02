@@ -24,6 +24,7 @@ static_assert(kDeedNotPerson == kInvalidNpc - 1u,
 
 namespace {
 
+// rep −= rep / 256 раз в секунду: полураспад ≈ 3 мин — место помнит стычку дольше боя
 constexpr int kRepDecayShift = 8;
 
 } // namespace
@@ -108,6 +109,7 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             if (!pool.valid(wid) || !pool.alive(wid)) continue;
 
             const std::uint8_t rowW = rel_row(pool, wid);
+            // Режем лишь при anyWitness: деяние при одних своих всё равно замечено — репутация места
             if (anyWitness && (rowW == rowA || rowSeen[rowW])) continue;
 
             const float dist = std::sqrt(wrap_dist2(tr.pos, deedPos,

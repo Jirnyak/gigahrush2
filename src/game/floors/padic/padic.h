@@ -20,6 +20,7 @@ inline constexpr int kPadicFloorNumber = 4;
 
 inline constexpr GravityRegime kPadicGravity = GravityRegime::NegZ;
 
+// этаж — 3 клетки (воздух b, b+1, сэндвич b+2): первая клетка с опорой — 3, над сэндвичем этажа 0
 inline constexpr int kPadicGroundCoord = 3;
 
 inline constexpr FloorSpec kPadicRules{
@@ -33,6 +34,7 @@ inline constexpr FloorSpec kPadicRules{
      {ContainerKind::Safe, 15}},
 };
 
+// поднимать рукой при правке выхода генератора или каркаса: иначе снимок ляжет на чужую геометрию
 inline constexpr std::uint32_t kPadicGenVersion = 3;
 
 void padic_declare_rules(World& world, int number, const FloorSpec& spec,

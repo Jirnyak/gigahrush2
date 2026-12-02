@@ -21,6 +21,7 @@ namespace giga::game {
 constexpr std::uint32_t kSaltWall = 0x33333333u;
 // Salt for ceiling-light placement rolls (same inheritance as kSaltWall above).
 constexpr std::uint32_t kSaltLight = 0x44444444u;
+// свой поток бросков: станок не коррелирует с панелью той же клетки
 constexpr std::uint32_t kSaltFloorDevice = 0x55555555u;
 
 inline int lamp_light_radius_cells() {
@@ -29,6 +30,7 @@ inline int lamp_light_radius_cells() {
     return r > 0 ? r : 1;
 }
 
+// шаг — степень двойки, делящая 128: иначе короткий последний блок сгустит лампы на шве тора
 inline int lamp_pitch_cells() {
     const int span = 2 * lamp_light_radius_cells(); // pools still overlap
     int pitch = 1;
@@ -201,6 +203,7 @@ std::uint32_t seed_ceiling_lights(Registry& reg, const World& world,
                                   const DeviceBand* mix, std::size_t mixCount)
 {
     if (mix == nullptr) mixCount = 0;
+    // знаменатель — Σ весов, а не 2000: плотность ламп задаёт решётка блоков, веса — лишь смесь
     std::uint32_t mixTotal = 0;
     for (std::size_t b = 0; b < mixCount; ++b) mixTotal += mix[b].per2000;
     if (mixTotal == 0) return 0;
@@ -251,6 +254,7 @@ std::uint32_t seed_ceiling_lights(Registry& reg, const World& world,
                 const int upAxis = faces.up[ui].axis;
                 const int upSign = faces.up[ui].sign;
 
+                // стены по обе стороны касательной оси — перемычка проёма: лампа там висела бы в воздухе
                 bool niche = false;
                 for (int a = 0; a < 3 && !niche; ++a) {
                     if (a == upAxis) continue;

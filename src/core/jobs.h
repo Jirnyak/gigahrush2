@@ -6,6 +6,7 @@
 
 namespace giga {
 
+// body зовут параллельно: пишет лишь память своего i, иначе гонка и бейк не бит-идентичен
 template <class F>
 void parallel_for(int n, F body, int threads = 0) {
     if (n <= 0) return;

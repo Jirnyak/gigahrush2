@@ -27,6 +27,7 @@ struct MarchUbo {
     mat4 invViewProj;
     vec4 albedo[64]; // 38 материалов с рыхлыми двойниками; 32 обрезало их цвет
     vec4 timeParams; // x = timeSec, y = samosborPulse
+    // Пары u32 (lo,hi), не float: 24 бита мантиссы корёжили 64-битную маску карт материалов
     std::uint32_t texMaskAN[4]; // albedo lo,hi; normal lo,hi
     std::uint32_t texMaskR[4];  // roughness lo,hi; z,w резерв
 };
@@ -341,6 +342,7 @@ bool RaymarchPass::create_pipeline(VkRenderPass renderPass,
                                    const char* shaderDir) {
     std::vector<char> vsrc, fsrc;
     if (!read_spv(join(shaderDir, "raymarch.vert.spv"), vsrc)) return false;
+    // Без текстур — свой модуль: текстурный статически объявляет массивы сэмплеров, которых тогда нет
     const char* fragSpv = textured_ ? "raymarch_tex.frag.spv" : "raymarch.frag.spv";
     if (!read_spv(join(shaderDir, fragSpv), fsrc)) return false;
 

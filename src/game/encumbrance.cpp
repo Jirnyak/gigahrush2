@@ -90,6 +90,7 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
 
     const std::uint32_t phase =
         static_cast<std::uint32_t>(tick % kEncumbrancePeriod);
+    // толпу навещают раз в период: списывать за весь период, иначе стаггер берёт 1/8 положенного
     const float slice = dt * static_cast<float>(kEncumbrancePeriod);
 
     auto view = reg.view<const NpcRef, const Transform, Mass>();

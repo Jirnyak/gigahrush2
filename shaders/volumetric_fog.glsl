@@ -6,9 +6,10 @@
 struct PointLight {
     vec4 posRadius;      // xyz = world position (m), w = radius (m)
     vec4 colorIntensity; // rgb = linear color (0..1), w = effective intensity
-    vec4 dirCone;        // xyz = spot direction (unit), w = cos(outer half-angle);
+    vec4 dirCone;        // xyz = spot direction (unit), w = cos(outer half-angle); w <= -1.5 — омни
 };
 
+// Байты клетки — из gpu_light_grid.h через -D: слоты = байты/4 минус слово счётчика
 const uint kLightCellSlots = uint(GIGA_LIGHT_CELL_BYTES) / 4u - 1u;
 
 struct LightGridCell {
@@ -125,6 +126,7 @@ void surface_light(vec3 P, vec3 N, vec3 viewDir, float specPow,
 
         if (budget == 0u) continue;
         budget--;
+        // Старт на ¼ атома от грани — не в своём теле; конец не доходя лампы — не в её арматуру
         float vis = giga_shadow(P + N * 0.06, L, d - 0.26);
         if (vis <= 0.0) continue;
 

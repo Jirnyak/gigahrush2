@@ -10,6 +10,7 @@ struct PointLight {
                          // конус применяют потребители (surface_light / fog march).
 };
 
+// Байты клетки — из gpu_light_grid.h через -D: слоты = байты/4 минус слово счётчика
 const uint kCellSlots = uint(GIGA_LIGHT_CELL_BYTES) / 4u - 1u;
 
 const float kTombstone = 0.001;
@@ -44,7 +45,7 @@ const uint kDynFallback = 0xFFFFFFFFu;
 layout(push_constant) uniform GridPush {
     vec4 gridMin;   // xyz = min-угол сетки в мире, w = размер клетки x/z (4.0 м)
     vec4 gridExt;   // xyz = размеры сетки (64,64,64), w = размер клетки y (4.0 м)
-    vec4 params;    // x = activeLightCount,
+    vec4 params;    // x = activeLightCount, y = период тора, м (kWorldExtent)
                     // y = TORUS WRAP PERIOD in metres (kWorldExtent, pushed by the host)
     uint genStaticCount; // граница секций таблицы: [0..S) статики, [S..N) динамики
     uint dynBucketDim;   // решётка бакетов динамиков (= kDynBucketDim хоста)

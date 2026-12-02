@@ -8,6 +8,7 @@
 
 namespace giga::game {
 
+// 255 = максимум u8, где лежат уровень и атрибуты: зажим у потолка не спутать с переносом в 0
 inline constexpr std::uint8_t kRpgLevelCap = 255;
 inline constexpr std::uint8_t kRpgAttributeCap = 255;
 
