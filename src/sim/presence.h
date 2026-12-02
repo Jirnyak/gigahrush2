@@ -68,7 +68,6 @@ void presence_note(PresenceId id, std::uint32_t considered,
                    std::uint32_t passed);
 
 void presence_force_infinite(bool on);
-bool presence_forced_infinite();
 
 void presence_report();
 

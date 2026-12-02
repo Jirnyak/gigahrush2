@@ -118,7 +118,8 @@ PresenceId presence_register(const PresenceRegistration& reg) {
 }
 
 std::uint32_t presence_budget_n(PresenceId id) {
-    return id < g_consumerCount ? g_consumers[id].n : 0;
+    if (id >= g_consumerCount) return 0;
+    return g_forceInfinite ? std::numeric_limits<std::uint32_t>::max() : g_consumers[id].n;
 }
 
 float presence_radius(PresenceId id) {
@@ -184,8 +185,6 @@ void presence_force_infinite(bool on) {
                  "(matwej.md §23.1), не режим игры\n",
                  on ? "= ∞, счёт не ограничен" : "вернулся к номиналу");
 }
-
-bool presence_forced_infinite() { return g_forceInfinite; }
 
 void presence_report() {
     std::fprintf(stderr,

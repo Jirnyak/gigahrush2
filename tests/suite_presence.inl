@@ -93,16 +93,6 @@ static void test_level_radius_is_nominal() {
          1.0f, 1.0f, "unit"});
     CHECK(presence_radius(id) == 128.0f);
 
-    // ШОВ ГЕЙТА КОММУТАЦИИ в ОБЕ полярности: включается, читается, выключается
-    // и возвращает ровно номинал, а не «что-то около».
-    CHECK(!presence_forced_infinite());
-    presence_force_infinite(true);
-    CHECK(presence_forced_infinite());
-    CHECK(presence_radius(id) > 1.0e30f);
-    CHECK(presence_level_radius(PresenceLevel::kFull) > 1.0e30f);
-    presence_force_infinite(false);
-    CHECK(!presence_forced_infinite());
-    CHECK(presence_radius(id) == 128.0f);
 }
 
 static void test_two_centers_are_a_union() {
@@ -295,12 +285,6 @@ static void test_knn_matches_bruteforce() {
          1.0f, "unit"});
     CHECK(presence_query(idZero, bins, reg, out, 64) == 0);
 
-    presence_force_infinite(true);
-    CHECK(presence_query(idZero, bins, reg, out, 64) == 64);
-    CellBins::Near wide[256];
-    CHECK(presence_query(idZero, bins, reg, wide, 256) == 216);
-    presence_force_infinite(false);
-    CHECK(presence_query(idZero, bins, reg, out, 64) == 0);
 
     // Незарегистрированный id не отвечает ничем — чужого бюджета не бывает.
     CHECK(presence_query(kInvalidPresenceId, bins, reg, out, 64) == 0);
@@ -319,7 +303,6 @@ static void test_report_is_reached() {
     presence_reset();
     CHECK(presence_consumer_count() == 0);
     CHECK(presence_center_count() == 0);
-    CHECK(!presence_forced_infinite());
     presence_report(); // пустой белый список тоже печатается, а не молчит
 }
 

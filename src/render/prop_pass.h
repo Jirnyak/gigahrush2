@@ -116,8 +116,6 @@ private:
                  const std::array<std::vector<PropInstance>, kMeshCount>& lists,
                  uint32_t regionBase);
 
-    // NOTE: tests/suite_props.inl mirrors this member prefix (through
-    // cpuInst_) via a layout-compatible inspector — keep the order.
     VulkanDevice*    dev_ = nullptr;
     VkPipelineLayout layout_ = VK_NULL_HANDLE;
     VkPipeline       pipeline_ = VK_NULL_HANDLE;

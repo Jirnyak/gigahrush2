@@ -754,15 +754,15 @@ static void test_faction2_all() {
         }
         CHECK(pool.hp(wldId) == static_cast<std::int16_t>(1000 - strongDmg));
 
-        // AiBrain with kIntentNone (AI dormant) keeps legacy feud; IntentWork blocks it;
-        // IntentCombat allows it.
+        // тело с мозгом бьёт, только когда мозг выбрал IntentCombat; спящий мозг (None) — нет
         AiBrain& br = reg.emplace<AiBrain>(liq);
         CHECK(br.currentIntent == kIntentNone);
         pool.hp(wldId) = 1000;
         std::uint32_t dormantHits = 0;
         for (std::uint64_t t = open; t < open + 400u; ++t)
             dormantHits += faction_feud_step(reg, pool, base, kLayer, t);
-        CHECK(dormantHits > 0u);
+        CHECK(dormantHits == 0u);
+        CHECK(pool.hp(wldId) == 1000);
 
         br.currentIntent = IntentWork;
         pool.hp(wldId) = 1000;

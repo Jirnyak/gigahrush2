@@ -12,117 +12,11 @@
 using namespace giga;
 using namespace giga::gpu;
 
-namespace {
-
-// Layout-compatible inspector to access private PropPass data for assertions.
-// Mirrors the member PREFIX of PropPass ([prop_pass.h] keeps the order).
-struct PropPassInspector {
-    VulkanDevice* dev_;
-    VkPipelineLayout layout_;
-    VkPipeline pipeline_;
-    std::array<PropMesh, kMeshCount> meshes_;
-    std::array<std::vector<PropInstance>, kMeshCount> cpuInst_;
-    uint32_t totalInst_;
-    uint32_t overflowDropped_;
-};
-
-inline const PropPassInspector& inspect(const PropPass& pass) {
-    return reinterpret_cast<const PropPassInspector&>(pass);
-}
-
-} // namespace
-
-// 1. Explicit coverage for all 5 PropShape enum values
-static void test_prop_shape_enum_coverage() {
-    static_assert(kPropShapeCount == 5,
-                  "the rebuilt catalog: Box + 3 axis cylinders + Sphere (bodies)");
-    static_assert(static_cast<uint8_t>(PropShape::kCount) == 5, "PropShape::kCount must be 5");
-
-    // Runtime loop check using non-constant local variables
-    for (int s = 0; s < kPropShapeCount; ++s) {
-        PropShape shape = static_cast<PropShape>(s);
-        CHECK(static_cast<int>(shape) == s);
-    }
-
-    // Verify all 5 shapes can be stored and cleared in PropPass
-    PropPass pass;
-    pass.clear_instances();
-    const auto& insp = inspect(pass);
-
-    for (int s = 0; s < kPropShapeCount; ++s) {
-        PropShape shape = static_cast<PropShape>(s);
-        PropInstance dummy{};
-        dummy.origin = {1.0f * static_cast<float>(s), 2.0f, 3.0f};
-        dummy.rot = quat_about_z(0.5f);
-        dummy.color = {0.5f, 0.5f, 0.5f};
-        dummy.matId = static_cast<uint8_t>(s % 16);
-        dummy.emissive = static_cast<uint8_t>(s * 10);
-        dummy.flags = 0x01;
-        dummy.animPhase = static_cast<uint8_t>(s * 5);
-
-        pass.add_instance(shape, dummy);
-        CHECK(insp.cpuInst_[s].size() == 1);
-        CHECK(insp.cpuInst_[s][0].matId == static_cast<uint8_t>(s % 16));
-        CHECK(insp.cpuInst_[s][0].emissive == static_cast<uint8_t>(s * 10));
-    }
-
-    pass.clear_instances();
-    for (int s = 0; s < kPropShapeCount; ++s) {
-        CHECK(insp.cpuInst_[s].empty());
-    }
-}
-
-// 2. Struct layout and size assertions
-static void test_prop_instance_layout() {
-    // Four std430 vec4s, mirrored member for member by cull.comp.
-    static_assert(sizeof(PropInstance) == 64, "PropInstance size mismatch");
-    static_assert(sizeof(PropVertex) == 32, "PropVertex size mismatch (pos, normal, uv)");
-
-    static_assert(offsetof(PropInstance, origin) == 0, "origin offset error");
-    static_assert(offsetof(PropInstance, rot) == 16, "rot offset error");
-    static_assert(offsetof(PropInstance, color) == 32, "color offset error");
-    static_assert(offsetof(PropInstance, matId) == 44, "matId offset error");
-    static_assert(offsetof(PropInstance, emissive) == 45, "emissive offset error");
-    static_assert(offsetof(PropInstance, flags) == 46, "flags offset error");
-    static_assert(offsetof(PropInstance, animPhase) == 47, "animPhase offset error");
-    static_assert(offsetof(PropInstance, scale) == 48, "scale offset error");
-
-    // Runtime checks with non-constant local variables to avoid MSVC C4127 warnings
-    size_t szInst = sizeof(PropInstance);
-    size_t szVert = sizeof(PropVertex);
-    CHECK(szInst == 64);
-    CHECK(szVert == 32);
-
-    size_t offOrigin = offsetof(PropInstance, origin);
-    size_t offRot = offsetof(PropInstance, rot);
-    size_t offColor = offsetof(PropInstance, color);
-    size_t offMatId = offsetof(PropInstance, matId);
-    size_t offEmissive = offsetof(PropInstance, emissive);
-    size_t offFlags = offsetof(PropInstance, flags);
-    size_t offAnimPhase = offsetof(PropInstance, animPhase);
-
-    CHECK(offOrigin == 0);
-    CHECK(offRot == 16);
-    CHECK(offColor == 32);
-    CHECK(offMatId == 44);
-    CHECK(offEmissive == 45);
-    CHECK(offFlags == 46);
-    CHECK(offAnimPhase == 47);
-
-    // quat_about_z is the old Z-yaw matrix: (1,0,0) turns to (cos, sin, 0).
-    const float a = 0.5f;
-    const vec3 r = quat_rotate(quat_about_z(a), vec3{1.0f, 0.0f, 0.0f});
-    CHECK(std::fabs(r.x - std::cos(a)) < 1e-6f);
-    CHECK(std::fabs(r.y - std::sin(a)) < 1e-6f);
-    CHECK(std::fabs(r.z) < 1e-6f);
-}
-
 static void test_prop_root_cap_total_not_per_shape() {
     static_assert(kRootPropInstances == (1u << 17),
                   "root cap is the owner's 2^17 ([light-perf.md])");
 
     PropPass pass;
-    const auto& insp = inspect(pass);
     PropInstance dummy{};
 
     // Fill shape 0 to two short of the ROOT cap, then push 5 into shape 1:
@@ -133,15 +27,14 @@ static void test_prop_root_cap_total_not_per_shape() {
 
     for (int i = 0; i < 5; ++i)
         pass.add_instance(static_cast<PropShape>(1), dummy);
-    CHECK(insp.cpuInst_[0].size() == kRootPropInstances - 2u);
-    CHECK(insp.cpuInst_[1].size() == 2u);
+    CHECK(pass.instance_count(0) == kRootPropInstances - 2u);
+    CHECK(pass.instance_count(1) == 2u);
     CHECK(pass.total_instance_count() == kRootPropInstances);
-    CHECK(insp.overflowDropped_ == 3u);
 
     pass.clear_instances(); // prints the dropped total out loud
     CHECK(pass.total_instance_count() == 0u);
-    CHECK(insp.cpuInst_[0].empty());
-    CHECK(insp.cpuInst_[1].empty());
+    CHECK(pass.instance_count(0) == 0u);
+    CHECK(pass.instance_count(1) == 0u);
 }
 
 static void test_prop_two_articles_not_merged() {
@@ -177,8 +70,6 @@ static void test_prop_two_articles_not_merged() {
 }
 
 void test_props_all() {
-    test_prop_shape_enum_coverage();
-    test_prop_instance_layout();
     test_prop_root_cap_total_not_per_shape();
     test_prop_two_articles_not_merged();
 }

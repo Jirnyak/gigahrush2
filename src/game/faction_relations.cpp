@@ -155,11 +155,8 @@ std::uint32_t faction_feud_step(Registry& reg, NpcPool& pool,
         if (reg.all_of<CameraTag>(e)) continue;
         if (reg.all_of<Dead>(e)) continue;
         if (steer_claimed_by_stronger(reg, e, SteerRank::Feud, tick)) continue;
-        if (const AiBrain* b = reg.try_get<AiBrain>(e)) {
-            if (b->currentIntent != kIntentNone &&
-                b->currentIntent != IntentCombat)
-                continue;
-        }
+        if (const AiBrain* b = reg.try_get<AiBrain>(e))
+            if (b->currentIntent != IntentCombat) continue;
 
         // Identity-hash stagger: a body's slot is a function of its own id, so the
         // crowd spreads evenly across the period with no scheduling state.

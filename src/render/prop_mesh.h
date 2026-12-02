@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vulkan/vulkan.h>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -33,6 +34,12 @@ struct PropInstance {
     std::uint32_t look = 0;
 };
 static_assert(sizeof(PropInstance) == 64, "PropInstance size mismatch");
+static_assert(offsetof(PropInstance, origin) == 0 && offsetof(PropInstance, seed) == 12 &&
+                  offsetof(PropInstance, rot) == 16 && offsetof(PropInstance, color) == 32 &&
+                  offsetof(PropInstance, matId) == 44 && offsetof(PropInstance, emissive) == 45 &&
+                  offsetof(PropInstance, flags) == 46 && offsetof(PropInstance, animPhase) == 47 &&
+                  offsetof(PropInstance, scale) == 48 && offsetof(PropInstance, look) == 60,
+              "PropInstance — четыре vec4 std430, поле в поле как в cull.comp");
 
 struct PropMesh {
     VkBuffer       vertexBuffer = VK_NULL_HANDLE;

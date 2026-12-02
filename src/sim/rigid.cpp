@@ -772,11 +772,9 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
 
         static thread_local std::vector<CellBins::Near> nearBuf;
         static thread_local std::vector<Entity> bubbleRoots;
-        const std::uint32_t budgetN = presence_budget_n(kRagdollPresence);
         const std::uint32_t outCap =
-            presence_forced_infinite()
-                ? static_cast<std::uint32_t>(chainBins.entries.size())
-                : budgetN;
+            std::min(presence_budget_n(kRagdollPresence),
+                     static_cast<std::uint32_t>(chainBins.entries.size()));
         nearBuf.resize(outCap);
         const std::uint32_t got =
             outCap == 0
@@ -864,11 +862,9 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
 
         static thread_local std::vector<CellBins::Near> debrisNearBuf;
         static thread_local std::vector<Entity> bubbleDebris;
-        const std::uint32_t debrisBudgetN = presence_budget_n(kDebrisPresence);
         const std::uint32_t debrisOutCap =
-            presence_forced_infinite()
-                ? static_cast<std::uint32_t>(debrisBins.entries.size())
-                : debrisBudgetN;
+            std::min(presence_budget_n(kDebrisPresence),
+                     static_cast<std::uint32_t>(debrisBins.entries.size()));
         debrisNearBuf.resize(debrisOutCap);
         const std::uint32_t gotDebris =
             debrisOutCap == 0
