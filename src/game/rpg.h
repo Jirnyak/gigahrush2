@@ -157,7 +157,7 @@ std::uint64_t xp_total(const RpgStats& r);
 // An NPC/monster rolled to `level`: it has (level-1) points, distributed 34/33/33
 // across str/agi/int. Deterministic from `seed` via [core/rng.h]'s stateless
 // hashing — the reference calls a stateful `rng()` per point, which cannot be
-// replayed; same substitution `loot_table.cpp` documents.
+// replayed.
 RpgStats random_rpg(std::uint8_t level, std::uint32_t seed);
 
 // ---------------------------------------------------------------------------

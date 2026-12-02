@@ -16,10 +16,10 @@
 // partly answered on this side already, and re-porting them would have produced a
 // second table that disagrees with the first:
 //
-//   monster_drops.ts        ALREADY COVERED, in full, by [loot_table.h]. All 136
-//                           authored `rareDrops` rows across all 69 kinds landed
-//                           there, wired through `drop_mob_loot`'s existing roll.
-//                           NOTHING about drops is in this file.
+//   monster_drops.ts        НЕ ПОРТИРУЕТСЯ: трофей моба — одна выдача по
+//                           стоимости (профиль `loot` строки моба, [loot.h]
+//                           mob_trophy, CANON S34 п.7); рукописный редкий дроп
+//                           снесён Л2 2026-12-02. О дропе в этом файле — НИЧЕГО.
 //   monster_pack.ts         The GROUPING half is covered — `MobDef::packMode /
 //                           packMin / packMax / packSpread` ([mob_table.h]) plus
 //                           `pack_target_node` ([wander.h]) already spawn and steer a
@@ -234,8 +234,7 @@ extern const std::size_t kMonsterTraitRows;
 extern const std::array<MonsterTraits, kMobKindCount> kMonsterTraits;
 
 // Read a kind's row. Bounds-tolerant: any kind >= kMobKindCount answers the default
-// row rather than indexing out of range, the same defensive shape as `mob_loot`
-// ([loot_table.h]) and `item_def`. The default row itself has no separate accessor —
+// row rather than indexing out of range, the same defensive shape as `item_def`. The default row itself has no separate accessor —
 // `monster_traits(255)` IS it, by the identity the suite asserts (`monster_traits_default`
 // снесён 2026-09-30 как второй способ спросить одно и то же).
 const MonsterTraits& monster_traits(std::uint8_t kind);

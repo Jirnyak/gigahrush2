@@ -52,8 +52,13 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
     LootOut out;
     std::int32_t left = q.budget;
     const std::uint32_t pr = hash_u32(seed ^ 0xB0CCA700u);
+    // Число вещей — бросок в [itemsMin, itemsMax]; при itemsMin == 0 это прежний
+    // `pr % (itemsMax + 1)` бит-в-бит (карман жителя не сдвинулся).
+    const std::uint32_t lo = q.itemsMin <= q.itemsMax ? q.itemsMin : q.itemsMax;
     const std::uint32_t n =
-        q.itemsMax == 0 ? 0u : pr % (static_cast<std::uint32_t>(q.itemsMax) + 1u);
+        q.itemsMax == 0
+            ? 0u
+            : lo + pr % (static_cast<std::uint32_t>(q.itemsMax) - lo + 1u);
     for (std::uint32_t k = 0; k < n; ++k) {
         const std::uint32_t h = hash_u32(pr ^ ((k + 1u) * 0x9E3779B9u));
         std::uint64_t total = 0;
@@ -88,11 +93,14 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
         out.spent += d.value * got;
         ++out.items;
 
-        // СТВОЛ ТЯНЕТ СВОИ ПАТРОНЫ — тем же сидом, из того же бюджета.
+        // СТВОЛ ТЯНЕТ СВОИ ПАТРОНЫ — тем же сидом, из того же бюджета. КАЖДЫЙ
+        // ствол, а не только первый: до 2026-12-02 условие «ствола ещё не было»
+        // оставляло второй ствол той же выдачи палкой (поймал закон-тест трофея
+        // моба: 31 ствол, 30 с патронами). `out.gun` помнит первый — для прибора.
         const RangedDef* rd = ranged_for_item(it);
         if (rd != nullptr && !ranged_is_thrown(it) && item_valid(rd->ammo) &&
-            q.magsPerGun > 0 && out.gun == kInvalidItem) {
-            out.gun = it;
+            q.magsPerGun > 0) {
+            if (out.gun == kInvalidItem) out.gun = it;
             std::uint32_t want = static_cast<std::uint32_t>(rd->magazine) * q.magsPerGun;
             const std::int32_t av = item_def(rd->ammo).value;
             if (av > 0) {
@@ -107,7 +115,7 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
                                           static_cast<std::uint16_t>(want)));
                 left -= av * ag;
                 out.spent += av * ag;
-                out.ammo = ag;
+                if (it == out.gun) out.ammo = ag;   // прибор: патроны первого ствола
             }
         }
     }
@@ -139,6 +147,7 @@ LootQuery loot_query_of(const LootProfile& def, int floor) {
     LootQuery q;
     q.budget = kLootValueCap[economy_band(floor)] * def.budgetPct / 100;
     q.floor = floor;
+    q.itemsMin = def.itemsMin;
     q.itemsMax = def.itemsMax;
     q.magsPerGun = def.magsPerGun;
     for (std::size_t c = 0; c < static_cast<std::size_t>(ItemCategory::Count); ++c)

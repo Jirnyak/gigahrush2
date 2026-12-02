@@ -131,6 +131,14 @@ def mask(value, table, cpp_enum, field, row_idx):
     return " | ".join(bits) if bits else "0"
 
 
+def loot_profile(r, i, profile_index):
+    tok = (r.get("loot") or "").strip()
+    if tok not in profile_index:
+        die("row %d (%s): loot %r is not an id in data/loot_profiles.csv"
+            % (i, r["id"], tok))
+    return profile_index[tok]
+
+
 def cpp_string(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
@@ -141,6 +149,12 @@ def main():
     # Статус удара моба — ссылка на строку data/status.csv ПО ИМЕНИ (закон
     # межтабличных ссылок): номер строки статуса выводит генератор, опечатка —
     # отказ, а не тихий «без статуса».
+    # ПРОФИЛЬ ТРОФЕЯ — строка data/loot_profiles.csv ПО ИМЕНИ (CANON S34 п.7): что
+    # тело моба несёт, выдаёт та же loot_roll, что карман жителя; номер строки —
+    # производное генератора, опечатка — отказ.
+    prof_csv = os.path.join(os.path.dirname(CSV_PATH), "loot_profiles.csv")
+    with open(prof_csv, encoding="utf-8", newline="") as fh:
+        profile_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
     status_csv = os.path.join(os.path.dirname(CSV_PATH), "status.csv")
     with open(status_csv, encoding="utf-8", newline="") as fh:
         status_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
@@ -192,7 +206,7 @@ def main():
              u8(MobBehaviour::{beh}), u8(ProjType::{proj}),
              {samo}, static_cast<std::uint8_t>({floors}),
              u8(MobPackMode::{pack}), {pmin}, {pmax}, {pspread},
-             {xp}, {massx10} }},"""
+             {xp}, {massx10}, {loot} }},"""
             .format(
                 idx=i, rid=r["id"],
                 flags=" | ".join(flags) if flags else "0u",
@@ -232,7 +246,8 @@ def main():
                 # с нулями делает закон «опыт = цена» нулём, а пустая клетка
                 # неотличима от «никто не заполнил». Умолчание 10 эталона
                 # (`?? 10`) стоит в каждой строке явно.
-                xp=fixed(r.get("xp") or "", 1, "xp", i, 1, 65535)))
+                xp=fixed(r.get("xp") or "", 1, "xp", i, 1, 65535),
+                loot=loot_profile(r, i, profile_index)))
         names.append("    %s," % cpp_string(r["name_ru"]))
         # Latin console token: the CSV id lowercased. ASCII by construction (the
         # id column doubles as the enumerator map key), so a console can match it

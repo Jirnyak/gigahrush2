@@ -148,20 +148,20 @@ struct MobDef {
     std::uint16_t projSpeedCmps;   // 14  м/с * 100 (см/с), 0 = melee only
     std::uint16_t spawnWeightX10;  // 16  ecology.spawnWeight * 10, 0..85
     // --- ranged: 13 of 69 kinds; zero on the rest ------------------------
-    std::uint16_t shotRangeMm;     // 20  м * 1000 (мм), 0 = melee only
-    std::uint16_t minRangeMm;      // 22  dead zone; inside it a ranged kind closes
-    std::uint16_t windupMs;        // 24  telegraph before the shot leaves
+    std::uint16_t shotRangeMm;     // 18  м * 1000 (мм), 0 = melee only
+    std::uint16_t minRangeMm;      // 20  dead zone; inside it a ranged kind closes
+    std::uint16_t windupMs;        // 22  telegraph before the shot leaves
     // --- bytes ------------------------------------------------------------
-    std::uint8_t kind;             // 26  MobKind; must equal the row index
-    std::uint8_t tier;             // 27  MobTier, derived
-    std::uint8_t behaviour;        // 28  MobBehaviour
-    std::uint8_t projType;         // 29  ProjType
-    std::uint8_t minSamosbor;      // 30  ecology.minSamosborCount; 99 = never
-    std::uint8_t floorMask;        // 31  FloorBit bitmask
-    std::uint8_t packMode;         // 32  MobPackMode
-    std::uint8_t packMin;          // 33  1..8
-    std::uint8_t packMax;          // 34  1..16
-    std::uint8_t packSpread;       // 35  клетки сетки (2 м), 0..10
+    std::uint8_t kind;             // 24  MobKind; must equal the row index
+    std::uint8_t tier;             // 25  MobTier, derived
+    std::uint8_t behaviour;        // 26  MobBehaviour
+    std::uint8_t projType;         // 27  ProjType
+    std::uint8_t minSamosbor;      // 28  ecology.minSamosborCount; 99 = never
+    std::uint8_t floorMask;        // 29  FloorBit bitmask
+    std::uint8_t packMode;         // 30  MobPackMode
+    std::uint8_t packMin;          // 31  1..8
+    std::uint8_t packMax;          // 32  1..16
+    std::uint8_t packSpread;       // 33  клетки сетки (2 м), 0..10
     // (nav-профиль navStepSub/navClimbSub/navDropSub/navFly — 4×69 write-only
     // с рождения — СНЕСЁН вердиктом владельца 2026-08-27, §35-класс: нав-бейк
     // эти колонки не читал никогда. После эпика occupancy проходимость — один
@@ -170,8 +170,7 @@ struct MobDef {
     // а не четырьмя назначенными колонками.)
     // ЦЕНА ОПЫТА за убийство вида — колонка `xp` mobs.csv (verbs-xp.md О1), база
     // до кривой уровня жертвы (`scale_kill_xp`). >= 1 в каждой строке: генератор
-    // нуля не пропускает. Легла в два байта выравнивания перед massG — строка
-    // осталась 40 байт.
+    // нуля не пропускает. Легла в два байта перед massG.
     std::uint16_t killXp;          // 34
     // --- universal mass ([ecs/components.h] Mass) --------------------------
     // GRAMS, and the unit is the same one [prop_table.h] uses — that is the whole
@@ -188,8 +187,16 @@ struct MobDef {
     // Feeds E = m*v^2/2 and p = m*v — fall damage, knockback, ragdoll swing —
     // never a per-system constant.
     std::uint32_t massG;           // 36
+    // ТРОФЕЙ — номер строки data/loot_profiles.csv (колонка `loot` mobs.csv ПО
+    // ИМЕНИ, CANON S34 п.7): что тело несёт, выдаёт та же `loot_roll`, что карман
+    // жителя. Свободного байта в 40 не было — строка выросла до 44 (68 видов ×
+    // 4 Б); смещения выше сверены с offsetof 2026-12-02 (комментарии от
+    // shotRangeMm стояли на 2 байта дальше правды).
+    std::uint8_t lootProfile;      // 40
 };
-static_assert(sizeof(MobDef) == 40, "MobDef must stay a tight 40-byte row");
+static_assert(sizeof(MobDef) == 44, "MobDef must stay a tight 44-byte row");
+static_assert(offsetof(MobDef, massG) == 36 && offsetof(MobDef, lootProfile) == 40,
+              "смещения в комментариях — правда");
 static_assert(alignof(MobDef) == 4);
 static_assert(std::is_trivially_copyable_v<MobDef>);
 static_assert(offsetof(MobDef, projSpeedCmps) == 14, "hot prefix boundary moved");
@@ -204,7 +211,7 @@ extern const std::array<const char*, kMobKindCount> kMobNames;
 
 // СТАТУС УДАРА МОБА — колонка `hit_status` data/mobs.csv, номер строки
 // data/status.csv (генератор резолвит по ИМЕНИ строки). Холодный столбец рядом с
-// таблицей, а не поле `MobDef`: строке 40 байт без запаса, а читатель один — снаряд
+// таблицей, а не поле `MobDef`: строка плотная (44 байта), а читатель один — снаряд
 // при рождении и касание моба. `kNoHitStatus` — удар без статуса. Так моб
 // выбирает статус ДАННЫМИ, и код не называет ни паутину, ни мглу (владелец
 // 2026-12-01: «контент не называется в коде»).

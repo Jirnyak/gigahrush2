@@ -2160,13 +2160,15 @@ static void test_corpse_and_loot_are_interactable() {
         return best;
     };
     {
-        const std::uint32_t n = drop_mob_loot(
-            reg, /*layer=*/0, ppos,
-            /*mobKind=*/static_cast<std::uint8_t>(MobKind::Mancobus),
-
-            /*mobTier=*/static_cast<std::uint8_t>(MobTier::Boss),
-            /*floorNumber=*/0, /*seed=*/99u);
-        CHECK(n > 0);
+        // Пикапы — единственным писателем `spawn_pickup` (предмет этого теста —
+        // навес и pickup_take, а не выдача; бросок моба на пол снесён Л2: трофей
+        // лежит в теле, CANON S34 п.7).
+        std::uint32_t n = 0;
+        for (int k = 0; k < 3; ++k)
+            n += spawn_pickup(reg, /*layer=*/0,
+                              vec3{ppos.x + 0.3f * static_cast<float>(k), ppos.y, ppos.z},
+                              static_cast<ItemId>(1 + k), 1) != entt::null;
+        CHECK(n == 3);
 
     }
     std::uint32_t pickups = 0, hung = 0;

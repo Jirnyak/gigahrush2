@@ -152,7 +152,7 @@ inline std::uint32_t fire_hands(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_content.inl"  // ПОСТАНОВКА содержимого модулем (хук + три глагола)
 // Wave 5. Each of these carries its own #includes rather than leaning on the prelude
 // above, because they reach for headers this file never needed: sim/diffusion.h,
-// game/ai.h, game/loot_table.h, game/needs.h, world/field.h.
+// game/ai.h, game/needs.h, world/field.h.
 #include "suite_diffusion.inl"
 #include "suite_loottable.inl"
 #include "suite_utilai.inl"
@@ -2443,7 +2443,8 @@ static void test_loot_drops_before_the_corpse_is_gone() {
     Entity player = embody_as_player(reg, pool, pid, 0);
     const vec3 ppos = reg.get<Transform>(player).pos;
 
-    // A Boss dies right next to the player: 5 rolls at 100% means it always pays.
+    // A Boss dies right next to the player: профиль `mob_boss` (items_min 2) —
+    // трофей не пустеет, если бюджет тела позволяет хоть что-то (S34 п.7).
     Entity boss = reg.create();
     Transform bt;
     bt.pos = ppos;
@@ -2460,7 +2461,7 @@ static void test_loot_drops_before_the_corpse_is_gone() {
     CHECK(reg.valid(boss));       // tagged, not gone — this is the window
 
     const std::uint32_t staged = loot_dead_mobs(reg, 0, /*floor=*/0, 1234u);
-    CHECK(staged > 0);            // a boss always pays out
+    CHECK(staged > 0);            // босс не пустеет (items_min профиля)
     CHECK(reg.all_of<Container>(boss));
     {
         std::uint32_t filled = 0;
@@ -3206,39 +3207,11 @@ static void test_ranged_table() {
     static_assert(kGunGravityPct == 40,
                   "the reference's own 2.4 / 6.0 ratio, not a guess");
 
-    // 4. THE AMMO SUPPLY. Every AMMO row has spawn weight 0, so the loot roller can
-    //    never produce a bullet — a fact, not an opinion. If this ever becomes false
-    //    the bundling rule is redundant and should be reconsidered rather than
-    //    silently doubled up.
-    int ammoRows = 0, ammoWithWeight = 0;
-    for (ItemId i = 1; i <= kItemCount; ++i) {
-        if (static_cast<ItemCategory>(item_def(i).category) != ItemCategory::Ammo)
-            continue;
-        ++ammoRows;
-        if (item_def(i).spawnWeight != 0) ++ammoWithWeight;
-    }
-    CHECK(ammoRows == 17);
-    CHECK(ammoWithWeight == 0);   // hence drop_weapon_ammo
-
-    // The bundle itself: dropping a gun must put reachable ammo of the RIGHT kind
-    // beside it. Without this the increment ships a gun you can never load.
-    {
-        Registry reg;
-        const std::uint32_t made =
-            drop_weapon_ammo(reg, 0, vec3{10.0f, 10.0f, 4.0f}, shotgunId, 12345u);
-        CHECK(made == 1);
-        int found = 0;
-        for (auto e : reg.view<const Pickup>()) {
-            const Pickup& pk = reg.get<const Pickup>(e);
-            CHECK(pk.item == ranged_for_item(shotgunId)->ammo);
-            CHECK(pk.count >= 4 && pk.count <= 11);   // the shotgun rule
-            ++found;
-        }
-        CHECK(found == 1);
-        // A melee weapon bundles nothing — the rule must not fire for a crowbar.
-        Registry r2;
-        CHECK(drop_weapon_ammo(r2, 0, vec3{1, 1, 1}, kInvalidItem, 1u) == 0);
-    }
+    // 4. ПАТРОНЫ ИДУТ ЗА СТВОЛОМ — закон выдачи `loot_roll` (тот же сид, тот же
+    //    бюджет, калибр — строка ствола); его судят suite_shooter (карман жителя)
+    //    и suite_loottable (трофей моба). Отдельный «бандлер» drop_weapon_ammo и
+    //    пины контента (число строк патронов, их нулевой вес) сняты с Л2
+    //    2026-12-02 (CANON S34 п.7).
 }
 
 

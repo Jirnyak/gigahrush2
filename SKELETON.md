@@ -1461,7 +1461,7 @@ contract.h/.cpp, каталог quests.csv и сьют suite_quest.inl — **319
 | 12 | степень двойки объявлена, но не обналичена: `wrapi@src/core/wrap.h` сворачивает мир через `%` | I.0 | нет (решение владельца — не трогать) |
 | 13 | пятый корневой кап (`kMaxBodies@src/render/prop_pass.h`) живёт в рендере (динамический набор `PropPass@src/render/prop_pass.h`, прежний проход тел снесён в `52afa10b`) | I.3 | нет |
 | 14 | ~~**сравнение хэндла с id-сентинелом** на единственной точке вызова оффера; работает СЛУЧАЙНО (обе константы `0xFFFFFFFF`)~~ **СНЕСЕНО 2026-11-08** (см. IX.3) | IX.3 | закрыто сносом |
-| 15 | 14 параллельных таблиц, индексируемых энумом, проверена только ДЛИНА. **ЗАКРЫТО НА `GIGA_TABLE_BY_ENUM@src/core/table_guard.h` — уже 16 таблиц под законом** (`src/game/floor_gen.cpp` ×10, `src/game/combat.h`, `src/game/geom_writer.h`, `src/game/guide.h`, `src/game/sight_probe.h`, `src/game/steer_probe.h`, `src/app/main.cpp`). Остаток **7** из исходного счёта: `kMobLootTable@src/game/loot_table.cpp` (ключ в КОММЕНТАРИИ), `kMaterial@src/render/material_table.h`, `kMatHardness@src/world/material_props.h`, `kMaterialMaps@src/render/material_table.h`, `kPassName` в `src/app/main.cpp`, два в `src/game/container.cpp` | XIII.0, XIV | частично |
+| 15 | 14 параллельных таблиц, индексируемых энумом, проверена только ДЛИНА. **ЗАКРЫТО НА `GIGA_TABLE_BY_ENUM@src/core/table_guard.h` — уже 16 таблиц под законом** (`src/game/floor_gen.cpp` ×10, `src/game/combat.h`, `src/game/geom_writer.h`, `src/game/guide.h`, `src/game/sight_probe.h`, `src/game/steer_probe.h`, `src/app/main.cpp`). Остаток **6** из исходного счёта (`kMobLootTable` с ключом в КОММЕНТАРИИ СНЕСЕНА 2026-12-02 — трофей моба одной выдачей по стоимости, CANON S34 п.7): `kMaterial@src/render/material_table.h`, `kMatHardness@src/world/material_props.h`, `kMaterialMaps@src/render/material_table.h`, `kPassName` в `src/app/main.cpp`, два в `src/game/container.cpp` | XIII.0, XIV | частично |
 | 16 | `kSubDim` не one-line change, а шапка `src/world/types.h` обещает | I.1 | нет |
 | 17 | **мёртвые ссылки прозы, обосновывающие ЖИВОЕ поведение**: `room_recover`, `intent_room_mask`, room_zone.h — ими снят запрет «тикает только носитель камеры»; поведение живо, основание испарилось. Плюс `sizeof(Needs)` = 40 против «36» в трёх комментариях | VIII.4 | нет |
 | 18 | шина: **6 типов из 9 не читает никто** (`Deed` читают двое — `witness_step@src/game/witness.h` и `deed_xp_step@src/game/xp.h`; `sizeof(Event)` прибит `GIGA_ROW_BYTES` в `src/game/event_bus.h`), 4 из 9 никто не пишет; `total_count` — лекарство, которое само не читается | IX.2 | частично названо кодом |
@@ -1569,8 +1569,8 @@ grep -rn 'use_item\|consume\|eat_item' src/game/ | grep -v '//'
 уже держит **16** таблиц в `src/`). Механично,
 образец стоит рядом: `GIGA_TABLE_BY_ENUM@src/core/table_guard.h` (десять
 применений в `src/game/floor_gen.cpp`, а также в `src/game/combat.h`, `src/game/geom_writer.h`, `src/game/guide.h`, `src/game/sight_probe.h`, `src/game/steer_probe.h` и `src/app/main.cpp`).
-Начинать с `kMobLootTable@src/game/loot_table.cpp` — там ключ лежит в
-КОММЕНТАРИИ `/*  0 Sborka */`, то есть таблице сперва нужна колонка.
+(`kMobLootTable` с ключом в КОММЕНТАРИИ `/*  0 Sborka */` снесена 2026-12-02 целиком —
+трофей моба стал одной выдачей по стоимости, `mob_trophy@src/game/loot.h`.)
 
 
 ## ЧТО СНЯТЬ СЛЕДУЮЩИМИ СРЕЗАМИ

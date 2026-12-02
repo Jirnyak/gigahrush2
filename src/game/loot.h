@@ -10,54 +10,22 @@
 // spawn weight exponentially past that cap — so a shallow floor *can* cough up
 // something absurd, just rarely. That rare payout is the loop.
 //
-// Honest inheritance note, CORRECTED 2026-07-29. This file used to claim "66 of the
-// reference's 69 monster kinds have no loot table at all", and treated that as licence to
-// ignore `mobKind` entirely. The half that is true: 66 of 69 kinds carry no `lootTable`.
-// The half that was wrong, and it is the load-bearing half: the reference authors **136
-// `rareDrops` rows across all 69 kinds** — every kind has at least one. It simply never
-// reads them (`generateMonsterLoot` consults `lootTable` only), which is why a port that
-// went looking for a reader found nothing.
+// ТРОФЕЙ — ОДНА ВЫДАЧА ПО СТОИМОСТИ (владелец 2026-12-02: «лут — через систему
+// стоимости, одну, максимально агностично»; CANON S34 п.7, core-closure.md Б18).
+// Тело моба несёт то, что выдала ему та же `loot_roll` ([loot_roll.h]), что
+// кладёт карман жителя: запрос = строка профиля `data/loot_profiles.csv`, которую
+// строка моба называет колонкой `loot` ПО ИМЕНИ, бюджет — богатство тела тем же
+// законом `record_wealth` от среднего профиля (доля денежной полосы этажа — «глубже
+// богаче» выходит само), ствол тянет свои патроны из того же бюджета. Трофей =
+// содержимое тела (timaert: «у павшего нет величин — его имущество берут»): лут
+// ложится в контейнер трупа, на пол ничего не падает.
 //
-// So drops are now **per-kind first, catalog second**: `drop_mob_loot` offers each roll
-// to the mob's authored row ([loot_table.h]) and falls back to the global weighted
-// catalog when it misses. The tier envelope below still decides HOW MUCH falls; the table
-// only decides WHAT. One roller, one `Pickup` spawner, one walk over the `Dead` set —
-// there is deliberately no second death-drop system beside this one.
-//
-// ---------------------------------------------------------------------------
-// Kills vs crates — measured, and it contradicts what [container.h] asserts
-// ---------------------------------------------------------------------------
-// [container.h] opens by stating that containers are the PRIMARY loot source and monster
-// drops the secondary one, citing the reference's economics doc. Measured 2026-07-29
-// against the tables this build actually ships, that is false at every depth, and by one
-// to two orders of magnitude at the bottom:
-//
-//   floor   heads/floor   rub/kill   all kills   24 crates   42 crates
-//   0            106          53.3       5,647       1,717        3,003
-//   -13          622         720.5     448,174      13,997       24,495
-//   -26        2,157       1,657.4   3,574,960      36,632       64,106
-//
-// (heads = `mob_count_for_floor(z, danger 3, Ministry)`, re-derived from the shipped
-// curve: 106 / 622 / 2,157. rub/kill averaged over all 69 kinds at their own tier. A
-// crate priced as the modal RoomStash — 71.5 / 583.2 / 1,526.3 rub — times the only two
-// answers `container_budget` can give: its hard floor of 24, for the wide-stride kinds
-// (Commercial 16, Industrial 32, whose `rooms / 6` comes out at 10 and 2), and 42 for the
-// stride-8 kinds, Residential and Derelict, where 256 rooms / 6 = 42. main passes a cap
-// of 64, which never binds.) A floor's monsters carry 1.9x to 98x what its crates do:
-// nearly even on the hub, two orders of magnitude apart at the bottom. The crate column
-// is also OPTIMISTIC — it prices a crate off the whole-floor table (roomMask 0), while
-// the generator places crates in rooms and a room mask only ever removes candidates, so
-// the real gap is wider than 1.9x everywhere.
-//
-// **This is not caused by the loot table and must not be "fixed" here.** The table
-// moved expected income by -10.2% to +4.4% — a discount on 28 of the grid's 30 tier x
-// depth cells, a small gain on the other two ([loot_table.h] has it). The imbalance is a
-// head-count fact — `mob_count_for_floor` reaches 2,157 on floor -26 while
-// `container_budget` never exceeds 42 and bottoms out at 24. Nobody clears a floor, so
-// what the player feels is softer than the totals; but 22 kills at -26 already out-earn
-// every crate on a 24-crate floor and 39 do on a 42-crate one, so the ratio does not save
-// the claim either. Which loop the game pays for is an owner-level balance decision, so it
-// is recorded here with its numbers rather than silently patched by a roller.
+// СНЕСЕНО Л2 (2026-12-02), а не перенесено: рукописная таблица редкого дропа по
+// видам (`loot_table.*`, 136 строк, номера предметов литералами), литералы по
+// тиру (сколько бросков и с каким шансом), две копии броска (`drop_mob_loot`,
+// `roll_mob_loot_slots`) и две копии «патроны к стволу». Вкус вида («с
+// арматурщика — арматура») — строка профиля с весами категорий, не строка на моба.
+// Замер до/после — core-closure.md §Б18.
 #pragma once
 
 #include <cstdint>
@@ -67,6 +35,7 @@
 #include "game/event_bus.h"
 #include "game/item_table.h"
 #include "game/inventory.h"
+#include "game/loot_roll.h"   // LootOut — трофей моба той же выдачей
 #include "game/npc_pool.h"
 #include "world/level_stack.h"
 
@@ -91,43 +60,18 @@ struct Pickup {
 // 1.8f умер вместе с авто-пылесосом pickup_step (владелец 2026-11-07:
 // «лут — тело с навесом интерактора, дающего предмет»).
 
-// Stage the spoils of every mob that is tagged Dead but not yet finalized.
-//
-// **Call this between the damage systems and finalize_deaths.** That window — the
-// gap between "hp hit zero" and "the entity is gone" — is precisely what the `Dead`
-// tag exists to create ([combat.h] defect 2): the reference's P0 was that an entity
-// could be culled before its loot hook ran, and this is the shape that makes it
-// impossible.
-//
-// CORP1: does NOT spawn floor Pickups. Rolls into a POD `CorpseLootPending` on the
-// dead entity; `finalize_deaths` moves those slots onto the persistent `Corpse`.
-// Player loots via `loot_corpse_interact`. No double-drop.
-//
-// Returns how many item slots were staged across all corpses (0 is normal and common).
+// Положить трофей в КАЖДОГО моба слоя, помеченного Dead, но ещё не
+// финализированного (окно между «hp дошёл до нуля» и «сущности нет», [combat.h]):
+// контейнер на теле — канонический носитель (CORP1), `finalize_deaths` даёт трупу
+// идентичность и физику. На пол ничего не падает. Звать между уроном и
+// `finalize_deaths`. Возвращает число заполненных клеток (0 — обычный исход).
 std::uint32_t loot_dead_mobs(Registry& reg, LayerId layer, int floorNumber,
                              std::uint32_t seed);
 
-// Drop one mob's spoils as floor Pickups at `pos`.
-//
-// Kept for any non-corpse caller (debug, scripted drops). Production death path uses
-// `loot_dead_mobs` → CorpseLootPending → Corpse.lootSlots instead.
-//
-// `mobTier` sets the envelope — how many rolls and how likely each is to pay. Each
-// paying roll then asks `roll_kind_drop(mobKind, ...)` ([loot_table.h]) for the mob's own
-// authored item and, on a miss, picks from the global catalog through the floor's value
-// cap. So what falls is both depth-appropriate AND recognisable as having come off THAT
-// monster, and the substitution keeps the item count per kill exactly what the envelope
-// says it is.
-std::uint32_t drop_mob_loot(Registry& reg, LayerId layer, const vec3& pos,
-                            std::uint8_t mobKind, std::uint8_t mobTier,
-                            int floorNumber, std::uint32_t seed);
-
-// Roll mob loot into a fixed POD slot buffer (same rolls/chance/kind/catalog/ammo
-// rules as drop_mob_loot). Returns how many slots were filled (capped at outCap).
-// No entities created — pure data for Corpse / CorpseLootPending.
-std::uint32_t roll_mob_loot_slots(std::uint8_t mobKind, std::uint8_t mobTier,
-                                  int floorNumber, std::uint32_t seed,
-                                  ItemSlot* outSlots, std::uint8_t outCap);
+// Трофей ОДНОГО моба вида `mobKind` в контейнер `into` — чистая функция без
+// сущностей (стенд, прибор `[лут]`). Профиль — `kMobTable[mobKind].lootProfile`.
+LootOut mob_trophy(std::uint8_t mobKind, int floorNumber, std::uint32_t seed,
+                   Inventory& into);
 
 
 // ПОДБОР — ГЛАГОЛ ПРИЦЕЛА (владелец 2026-11-07: «лут — тело с навесом
@@ -161,29 +105,12 @@ std::int16_t use_best_heal(Registry& reg, NpcPool& pool, EventBus& bus,
 std::int16_t use_heal_item(Registry& reg, NpcPool& pool, EventBus& bus,
                            LayerId layer, ItemId item, std::uint64_t tick);
 
-// How much ammo drops alongside a firearm, from the reference's own bundling rule.
-//
-// **Without this the firearm increment is unplayable, and the reason is a data fact
-// rather than a design opinion: every one of the 17 AMMO rows in items.csv has
-// `spawn_w_milli == 0`.** `drop_mob_loot` rolls the global catalog BY WEIGHT, so it
-// can never produce a single bullet — while guns spawn freely at weight 1000. A
-// player would find a Makarov and never be able to load it.
-//
-// The reference does not solve this with loot weights either; it bundles ammo at the
-// moment a weapon drops. Shotguns get 4..11 shells; everything else gets
-// max(10, magazine) + 0..19 rounds. So a Makarov (mag 8) yields 10..29 and an RPL-23
-// (mag 100) yields 100..119 — the magazine size decides the bundle, which keeps a
-// belt-fed LMG from being a paperweight.
 // ЕДИНСТВЕННЫЙ писатель сущности-пикапа: Transform/Velocity/AABB/гравитация/
-// скин/Pickup/Mass/Interactable + живой хук supply — одним глаголом. Роллеры
-// (drop_mob_loot, drop_weapon_ammo) считают ЧТО и СКОЛЬКО, этот глагол —
-// КАК вещь лежит; restore снимка (S20.6) пересоздаёт лут им же, поэтому
+// скин/Pickup/Mass/Interactable + живой хук supply — одним глаголом. Выдача
+// (`loot_roll`) считает ЧТО и СКОЛЬКО, этот глагол — КАК вещь лежит; restore снимка (S20.6) пересоздаёт лут им же, поэтому
 // восстановленный пикап неотличим от живого дропа по построению.
 Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
                     std::uint16_t count, std::uint8_t condition = 255);
-
-std::uint32_t drop_weapon_ammo(Registry& reg, LayerId layer, const vec3& pos,
-                               ItemId weapon, std::uint32_t seed);
 
 // ПЕРЕПИСЬ ВЕЩЕЙ (items-as-props П0): сколько вещей лежит ТЕЛОМ на слое и
 // сколько тел держат ЗАПИСЬ в руке. Без этих чисел цену «лежащее = твердотело»

@@ -16,10 +16,13 @@
 
 Столбцы:
     id           — имя строки, ASCII snake_case, уникально (по нему ссылаются);
-    faction      — имя `Faction` (Citizens/Liquidators/Cultists/Scientists/Wild);
+    faction      — имя `Faction` или ПУСТО: строку не выбирают по фракции, а
+                   называют по `id` (моб, ящик); тогда и `module` пуст; (Citizens/Liquidators/Cultists/Scientists/Wild);
     module       — пусто или `FloorSpec::name` модуля;
     budget_pct   — бюджет выдачи в процентах капа денежной полосы этажа;
-    items_max    — сколько предметов выдача может положить (0..N, бросок);
+    items_min    — сколько предметов выдача кладёт не меньше (если бюджет
+                   позволяет; босс и сейф не пустеют), <= items_max;
+    items_max    — сколько предметов выдача может положить (items_min..N);
     w_<категория>— множитель веса предмета этой `ItemCategory`, проценты;
                    0 — «никогда» (горожанин без оружия — ноль, не ветка);
     w_wear       — множитель для носимого НЕ-оружия (слот брони/инструмента);
@@ -65,6 +68,10 @@ def main():
         rows = list(csv.DictReader(fh))
     if not rows:
         die("no rows")
+    for r in rows:
+        if None in r:
+            die("row %s: лишние столбцы %r — запятая в неэкранированном поле "
+                "(возьми его в кавычки)" % (r.get("id"), r[None]))
     seen = set()
     for f in FACTIONS:
         if not any(r["faction"].strip() == f and not r["module"].strip()
@@ -81,19 +88,29 @@ def main():
             die("duplicate id %r" % rid)
         ids.add(rid)
         f = r["faction"].strip()
-        if f not in FACTIONS:
-            die("unknown faction %r" % f)
         m = r["module"].strip()
-        key = (f, m)
-        if key in seen:
-            die("duplicate row %s/%s" % key)
-        seen.add(key)
+        if f == "":
+            # Строка по имени (моб, ящик): по фракции её не выбирают.
+            if m:
+                die("row %s: module %r without faction" % (rid, m))
+            f = "Count"
+        else:
+            if f not in FACTIONS:
+                die("unknown faction %r" % f)
+            key = (f, m)
+            if key in seen:
+                die("duplicate row %s/%s" % key)
+            seen.add(key)
         if len(m) > 15:
             die("module name %r longer than 15 bytes" % m)
         w = [num(r, "w_" + c, 0, 10000) for c in CATS]
         note = r["note"].strip().replace("*/", "* /")
+        imin = num(r, "items_min", 0, 16)
+        imax = num(r, "items_max", 0, 16)
+        if imin > imax:
+            die("row %s: items_min %d > items_max %d" % (rid, imin, imax))
         out.append((f, m, num(r, "budget_pct", 0, 10000),
-                    num(r, "items_max", 0, 16), w, num(r, "w_wear", 0, 10000),
+                    imin, imax, w, num(r, "w_wear", 0, 10000),
                     num(r, "mags_per_gun", 0, 16), note))
 
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
@@ -117,10 +134,11 @@ namespace giga::game {
 inline constexpr std::uint8_t kLootProfileCount = %du;
 
 struct LootProfile {
-    Faction faction;
+    Faction faction;             // Count — строка по имени (моб, ящик)
     const char* module;          // "" — умолчание фракции
     std::uint16_t budgetPct;     // проценты капа денежной полосы этажа
-    std::uint8_t itemsMax;       // предметов за выдачу, 0..N
+    std::uint8_t itemsMin;       // не меньше (если бюджет позволяет)
+    std::uint8_t itemsMax;       // предметов за выдачу, itemsMin..N
     std::uint8_t magsPerGun;     // магазинов к выпавшему стволу
     std::uint16_t catPct[static_cast<std::size_t>(ItemCategory::Count)];
     std::uint16_t wearPct;       // носимое не-оружие
@@ -130,10 +148,10 @@ static_assert(static_cast<std::size_t>(ItemCategory::Count) == %d,
 
 inline constexpr LootProfile kLootProfiles[kLootProfileCount] = {
 """ % (len(out), len(CATS)))
-        for (f, m, b, n, w, wear, mags, note) in out:
+        for (f, m, b, nmin, n, w, wear, mags, note) in out:
             fh.write("    // %s\n" % note)
-            fh.write("    {Faction::%s, \"%s\", %d, %d, %d, {%s}, %d},\n"
-                     % (f, m, b, n, mags, ", ".join(str(x) for x in w), wear))
+            fh.write("    {Faction::%s, \"%s\", %d, %d, %d, %d, {%s}, %d},\n"
+                     % (f, m, b, nmin, n, mags, ", ".join(str(x) for x in w), wear))
         fh.write("""};
 
 } // namespace giga::game

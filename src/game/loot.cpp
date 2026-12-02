@@ -10,12 +10,11 @@
 #include "game/combat.h"   // Dead, MobRef window
 #include "game/embody.h"
 #include "game/equip.h"   // equipped_hand — рука переписи вещей
-#include "game/loot_table.h"  // roll_kind_drop — the per-kind identity half of a roll
 #include "game/mob_spawn.h"  // MobRef
 #include "game/room_supply.h" // живые хуки: упало += / подобрано −= (S12.5)
 #include "game/mob_table.h"
 #include "game/prop_system.h" // Interactable::Kind::Loot — §18 interaction tag
-#include "game/ranged_table.h"
+#include "game/loot_profile_table.h" // kLootProfiles — профиль трофея моба
 #include "world/types.h"
 
 
@@ -31,125 +30,7 @@ namespace {
 constexpr vec3 kPickupColor{1.00f, 0.86f, 0.42f};
 constexpr vec3 kPickupHalf{0.16f, 0.16f, 0.16f};
 
-// Drops per tier. Trash mobs mostly leave nothing; a boss is worth the fight.
-std::uint32_t rolls_for_tier(std::uint8_t tier) {
-    switch (static_cast<MobTier>(tier)) {
-        case MobTier::Trash:  return 1;   // ...and usually fails the odds below
-        case MobTier::Light:  return 1;
-        case MobTier::Medium: return 2;
-        case MobTier::Heavy:  return 2;
-        case MobTier::Elite:  return 3;
-        case MobTier::Boss:   return 5;
-        default:              return 1;
-    }
-}
-
-// Percent chance each roll produces anything. Keeps a corridor of dead Sborka from
-// carpeting the floor in gold while a real kill still feels paid.
-std::uint32_t drop_chance_for_tier(std::uint8_t tier) {
-    switch (static_cast<MobTier>(tier)) {
-        case MobTier::Trash:  return 12;
-        case MobTier::Light:  return 25;
-        case MobTier::Medium: return 45;
-        case MobTier::Heavy:  return 65;
-        case MobTier::Elite:  return 85;
-        case MobTier::Boss:   return 100;
-        default:              return 20;
-    }
-}
-
-// Ammo count bundled with a firearm — same rule as drop_weapon_ammo, pure data.
-// Returns 0 if weapon is not ranged.
-std::uint16_t weapon_ammo_count(ItemId weapon, std::uint32_t seed) {
-    const RangedDef* def = ranged_for_item(weapon);
-    if (!def) return 0;
-    const std::uint32_t h = hash_u32(seed ^ 0xA11A3300u);
-    std::uint16_t count;
-    if (def->pellets > 1)
-        count = static_cast<std::uint16_t>(4u + (h % 8u));
-    else {
-        const std::uint16_t base = def->magazine > 10 ? def->magazine : 10;
-        count = static_cast<std::uint16_t>(base + (h % 20u));
-    }
-    const std::uint16_t cap = item_def(def->ammo).stackMax;
-    if (cap && count > cap) count = cap;
-    return count;
-}
-
-// Append one ItemSlot into a fixed POD buffer. Returns false if full.
-bool push_slot(ItemSlot* out, std::uint8_t cap, std::uint8_t& n,
-               ItemId id, std::uint16_t count) {
-    if (!out || n >= cap || id == kInvalidItem || count == 0) return false;
-    // The cell's count is u16 by law ([inventory.h]); the wire matches, so a
-    // full ruble stack rides one slot with nothing to clamp against but itself.
-    out[n++] = ItemSlot{id, count};
-    return true;
-}
-
 } // namespace
-
-std::uint32_t roll_mob_loot_slots(std::uint8_t mobKind, std::uint8_t mobTier,
-                                  int floorNumber, std::uint32_t seed,
-                                  ItemSlot* outSlots, std::uint8_t outCap) {
-    if (!outSlots || outCap == 0) return 0;
-
-    const std::uint32_t rolls = rolls_for_tier(mobTier);
-    const std::uint32_t chance = drop_chance_for_tier(mobTier);
-
-    std::vector<ItemId> pool;
-    std::vector<std::uint32_t> cum;
-    std::uint32_t total = 0;
-    bool poolBuilt = false;
-
-    std::uint8_t filled = 0;
-    for (std::uint32_t r = 0; r < rolls; ++r) {
-        if (filled >= outCap) break;
-        std::uint32_t h = hash_u32(seed ^ (r * 0x9e3779b9u));
-        if ((h % 100u) >= chance) continue;
-
-        KindDrop kd = roll_kind_drop(mobKind, floorNumber, hash_u32(h ^ 0x10071ee7u));
-        if (kd.item == kInvalidItem) {
-            if (!poolBuilt) {
-                poolBuilt = true;
-                pool.reserve(64);
-                cum.reserve(64);
-                for (std::size_t i = 0; i < kItemCount; ++i) {
-                    const ItemId cid = static_cast<ItemId>(i + 1);
-                    const std::uint32_t w = item_weight_on_floor(cid, floorNumber);
-                    if (w == 0) continue;
-                    total += w;
-                    pool.push_back(cid);
-                    cum.push_back(total);
-                }
-            }
-            if (total == 0) continue;
-            const std::uint32_t pick = hash_u32(h) % total;
-            std::size_t k = 0;
-            while (k + 1 < pool.size() && pick >= cum[k]) ++k;
-            kd.item = pool[k];
-            kd.count = 1;
-        }
-        const ItemId id = kd.item;
-        const std::uint16_t cap = item_def(id).stackMax;
-        if (kd.count < 1) kd.count = 1;
-        if (cap && kd.count > cap) kd.count = cap;
-
-        if (!push_slot(outSlots, outCap, filled, id,
-                       static_cast<std::uint16_t>(kd.count)))
-            break;
-
-        // Firearm → append ammo ItemSlot (mirror drop_weapon_ammo), no floor entity.
-        const std::uint32_t j = hash_u32(h ^ 0x51ed270bu);
-        if (const RangedDef* rdef = ranged_for_item(id)) {
-            const std::uint16_t ac =
-                weapon_ammo_count(id, seed ^ (j * 0x2545F491u));
-            if (ac > 0)
-                push_slot(outSlots, outCap, filled, rdef->ammo, ac);
-        }
-    }
-    return filled;
-}
-
 
 std::int32_t inventory_value(const Inventory& inv) {
     std::int32_t total = 0;
@@ -232,138 +113,30 @@ Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
     return e;
 }
 
-std::uint32_t drop_mob_loot(Registry& reg, LayerId layer, const vec3& pos,
-                            std::uint8_t mobKind, std::uint8_t mobTier,
-                            int floorNumber, std::uint32_t seed) {
-    const std::uint32_t rolls = rolls_for_tier(mobTier);
-    const std::uint32_t chance = drop_chance_for_tier(mobTier);
-
-    // The floor's droppable set, the FALLBACK half of each roll. Room mask 0 =
-    // "anywhere", because a monster carries what it carries regardless of which room it
-    // died in. Cumulative weights, so the pick is one scan.
-    //
-    // **Built lazily, on the first roll the authored table does not answer.** Scanning
-    // 446 rows through `item_weight_on_floor` (a divide + an `exp` past the band cap) is
-    // the most expensive thing in this function, and a Trash corpse fails its single 12%
-    // roll seven times out of eight — so on the common path it is now not built at all.
-    std::vector<ItemId> pool;
-    std::vector<std::uint32_t> cum;
-    std::uint32_t total = 0;
-    bool poolBuilt = false;
-
-    std::uint32_t made = 0;
-    for (std::uint32_t r = 0; r < rolls; ++r) {
-        std::uint32_t h = hash_u32(seed ^ (r * 0x9e3779b9u));
-        if ((h % 100u) >= chance) continue;
-
-        // ---- WHAT falls. The tier envelope above already decided HOW MUCH. -------
-        // The mob's own authored row gets first refusal ([loot_table.h]): 136 reference
-        // rows across all 69 kinds, so a dead Rebar leaves rebar and a dead Robot leaves
-        // a circuit board instead of both drawing the same anonymous catalog sample.
-        // A hit SUBSTITUTES for the catalog pick rather than adding to it, which is why
-        // the per-kill item count — and therefore the whole economy — is unchanged.
-        // A miss (and every kind at every depth can miss) falls through to the catalog,
-        // exactly as every kind did before the table existed.
-        KindDrop kd = roll_kind_drop(mobKind, floorNumber, hash_u32(h ^ 0x10071ee7u));
-        if (kd.item == kInvalidItem) {
-            if (!poolBuilt) {
-                poolBuilt = true;
-                pool.reserve(64);
-                cum.reserve(64);
-                for (std::size_t i = 0; i < kItemCount; ++i) {
-                    const ItemId cid = static_cast<ItemId>(i + 1);
-                    const std::uint32_t w = item_weight_on_floor(cid, floorNumber);
-                    if (w == 0) continue;
-                    total += w;
-                    pool.push_back(cid);
-                    cum.push_back(total);
-                }
-            }
-            if (total == 0) continue;   // nothing legal on this floor; the roll is void
-            const std::uint32_t pick = hash_u32(h) % total;
-            std::size_t k = 0;
-            while (k + 1 < pool.size() && pick >= cum[k]) ++k;
-            kd.item = pool[k];
-            kd.count = 1;
-        }
-        const ItemId id = kd.item;
-
-        // Scatter slightly so multiple drops from one corpse are separately
-        // visible rather than one box hiding the others.
-        const std::uint32_t j = hash_u32(h ^ 0x51ed270bu);
-        const float ox = (static_cast<float>(j & 0xFFu) / 255.0f - 0.5f) * 1.2f;
-        const float oy = (static_cast<float>((j >> 8) & 0xFFu) / 255.0f - 0.5f) * 1.2f;
-
-        // Never over the item's own stack cap: a single pickup carrying more than an
-        // inventory slot may legally hold is silently truncated by the pickup path. The
-        // authored counts are 1..2 and every count-bearing row stacks well past that, so
-        // this is the rule stated rather than a bug fixed.
-        const std::uint16_t cap = item_def(id).stackMax;
-        if (kd.count < 1) kd.count = 1;
-        if (cap && kd.count > cap) kd.count = cap;
-        spawn_pickup(reg, layer, vec3{pos.x + ox, pos.y + oy, pos.z}, id,
-                     kd.count);
-        ++made;
-
-        // A gun without bullets is a paperweight. Bundle its ammo at the moment it
-        // drops, because the CATALOG roller cannot produce ammo any other way — all 17
-        // AMMO rows have spawn weight 0. [loot.h drop_weapon_ammo]
-        //
-        // Runs on the authored item too, unconditionally, and that is deliberate rather
-        // than sloppy: it is a no-op for every row the table can produce. Measured — the
-        // five WEAPON-category authored items are rebar, pipe and the three psi clots, and
-        // none of the five appears in `kRangedTable`, so `ranged_for_item` answers nullptr
-        // for all of them. One call site covers both halves of the roll; a guard would
-        // only encode which half we are in.
-        made += drop_weapon_ammo(reg, layer,
-                                 vec3{pos.x + ox, pos.y + oy, pos.z}, id,
-                                 seed ^ (j * 0x2545F491u));
-    }
-    return made;
+LootOut mob_trophy(std::uint8_t mobKind, int floorNumber, std::uint32_t seed,
+                   Inventory& into) {
+    if (static_cast<std::size_t>(mobKind) >= kMobKindCount) return {};
+    const std::uint8_t pi = kMobTable[mobKind].lootProfile;
+    if (pi >= kLootProfileCount) return {};
+    // Тот же запрос, что у кармана жителя: среднее — доля полосы этажа из строки
+    // профиля, бюджет — богатство тела одним законом (S34 п.7).
+    LootQuery q = loot_query_of(kLootProfiles[pi], floorNumber);
+    q.budget = record_wealth(q.budget, seed);
+    return loot_roll(q, seed, into);
 }
-
-std::uint32_t drop_weapon_ammo(Registry& reg, LayerId layer, const vec3& pos,
-                               ItemId weapon, std::uint32_t seed) {
-    const RangedDef* def = ranged_for_item(weapon);
-    if (!def) return 0;
-    const std::uint32_t h = hash_u32(seed ^ 0xA11A3300u);
-
-    // Shotguns get shells by the handful; everything else gets at least a magazine
-    // plus change, so the magazine size — not the item's rarity — decides the bundle.
-    std::uint16_t count;
-    if (def->pellets > 1)
-        count = static_cast<std::uint16_t>(4u + (h % 8u));            // 4..11
-    else {
-        const std::uint16_t base = def->magazine > 10 ? def->magazine : 10;
-        count = static_cast<std::uint16_t>(base + (h % 20u));         // base..base+19
-    }
-    // Never exceed the item's own stack cap, or a single pickup would carry more than
-    // an inventory slot can legally hold and the pickup path would silently drop the rest.
-    const std::uint16_t cap = item_def(def->ammo).stackMax;
-    if (cap && count > cap) count = cap;
-
-    // Beside the gun, not inside it: two pickups at the same point are one pickup you
-    // can see.
-    spawn_pickup(reg, layer, vec3{pos.x + 0.45f, pos.y - 0.35f, pos.z},
-                 def->ammo, count);
-    return 1;
-}
-
 
 std::uint32_t loot_dead_mobs(Registry& reg, LayerId layer, int floorNumber,
                              std::uint32_t seed) {
-    // CORP1 + C (2026-08-21): stage loot straight into the CANONICAL holder —
-    // a Container component on the Dead entity (finalize keeps sole right to
-    // birth Corpse identity/physics). CorpseLootPending — четвёртая копия
-    // носителя, жившая один тик, — умерла. No floor Pickup spawn — that was
-    // the double-drop defect (empty corpse + gold boxes on the floor).
+    // CORP1 + C (2026-08-21): лут ложится прямо в КАНОНИЧЕСКИЙ носитель — Container
+    // на Dead-сущности (finalize_deaths сохраняет за собой рождение идентичности и
+    // физики трупа). На пол ничего не падает.
     //
-    // Snapshot entity ids first: emplace_or_replace can reallocate component
-    // storage and invalidate a live view iterator.
+    // Снимок сущностей сначала: emplace_or_replace может переаллоцировать хранилище
+    // компонента и инвалидировать итератор живого вида.
     std::vector<Entity> dead;
     for (auto e : reg.view<const Dead, const MobRef, const Transform>()) {
         if (reg.get<const Transform>(e).layer != layer) continue;
-        // Already staged this death window — do not re-roll.
+        // Уже положено в это окно смерти — не перекатывать.
         if (reg.all_of<Container>(e)) continue;
         dead.push_back(e);
     }
@@ -372,22 +145,20 @@ std::uint32_t loot_dead_mobs(Registry& reg, LayerId layer, int floorNumber,
     for (Entity e : dead) {
         if (!reg.valid(e) || !reg.all_of<MobRef>(e)) continue;
         const MobRef& m = reg.get<const MobRef>(e);
-        const std::uint8_t tier = kMobTable[m.kind].tier;
         const std::uint32_t key =
             static_cast<std::uint32_t>(entt::to_integral(e));
 
         Container box{};
-        staged += static_cast<std::uint32_t>(roll_mob_loot_slots(
-            m.kind, tier, floorNumber, seed ^ key, box.inv.slots,
-            static_cast<std::uint8_t>(kMaxCorpseSlots)));
-        reg.emplace_or_replace<Container>(e, box);
+        (void)mob_trophy(m.kind, floorNumber, seed ^ key, box.inv);
         // Лут, лёгший в труп, СТАНОВИТСЯ местом (S12.5) — тем же хуком, что
-        // `spawn_pickup` выше; без него запас комнаты не видел мобьей добычи,
-        // а одна дверь утоления, съев её, вычитала из чужого (ревью 2026-11-14).
+        // `spawn_pickup`; без него запас комнаты не видел мобьей добычи.
         const vec3 at = reg.get<const Transform>(e).pos;
         for (const ItemSlot& s : box.inv.slots)
-            if (s.item != kInvalidItem && s.count > 0)
+            if (s.item != kInvalidItem && s.count > 0) {
+                ++staged;
                 supply_item_at(reg, at, s.item, static_cast<int>(s.count));
+            }
+        reg.emplace_or_replace<Container>(e, box);
     }
     return staged;
 }

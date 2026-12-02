@@ -425,7 +425,8 @@ static void gun_kills_counted() {
 //     player through the crate slot below, the corpse bundle, and barter with
 //     whoever carries rounds in their own bag.)
 //
-// So outside of trade the only ammunition is `drop_weapon_ammo`'s bundle and the
+// So outside of trade the only ammunition rides WITH a gun (`loot_roll` issues a
+// gun together with its own magazines — карман, трофей моба; CANON S34 п.7) and the
 // weapon crate's reserved slot; a gun without either is a gun you cannot load.
 // (`kNoDescentYet` стоял здесь — базовая линия для Descend-контракта; умер
 // вместе с системой контрактов 2026-11-08.)
