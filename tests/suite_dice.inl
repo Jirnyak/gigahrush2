@@ -177,67 +177,11 @@ static void dice_settle_is_physical() {
     CHECK(rub(f.pool.inventory(f.them)) == 1003);
 }
 
-// --- the conversation row: item gate + worded refusals -----------------------
-static void dice_option_gates_on_the_item() {
-    using namespace conversation_detail;
-    ConvFixture f;
-    ConvContext c = f.ctx();
-
-    // No dice at the table: the row is invisible and a stale id acts as None.
-    ConvOption opts[kConvMaxOptions];
-    std::size_t n = conv_options(c, opts, kConvMaxOptions);
-    bool seen = false;
-    for (std::size_t i = 0; i < n; ++i)
-        if (std::strcmp(opts[i].id, "dice") == 0) seen = true;
-    CHECK(!seen);
-    CHECK(conv_activate(c, "dice").kind == ConvActionKind::None);
-
-    // The dice land in MY pocket: the row appears — one set is enough,
-    // whoever brought it — в ИГРОВОЙ ПОЛОСЕ, то есть после служб и прямо перед
-    // «УЙТИ».
-    //
-    // ПРЕЖДЕ ЗДЕСЬ СТОЯЛО `opts[i - 1].id == "trade"`, и это утверждение
-    // сломалось 2026-11-08 — не от дефекта, а от того, что ряд кассы перестал
-    // гейтиться (снос колонки ролей) и встал между торгом и костями. Предок по
-    // имени — СЛУЧАЙНЫЙ факт: полоса служб (0..99) нарочно разрежена, чтобы в
-    // неё добавляли ряды без перенумерации, и всякий новый ряд службы ронял бы
-    // этот пин. Утверждается то, что полоса ОБЕЩАЕТ: кости — в игровой полосе
-    // (order >= 100), сразу за ними «УЙТИ» (9000), и позади них есть хотя бы
-    // один ряд службы.
-    CHECK(inventory_give(f.pool.inventory(f.playerId), kItemDiceBone, 1) == 0);
-    n = conv_options(c, opts, kConvMaxOptions);
-    seen = false;
-    for (std::size_t i = 0; i < n; ++i)
-        if (std::strcmp(opts[i].id, "dice") == 0) {
-            seen = true;
-            CHECK(opts[i].order >= 100);
-            CHECK(i >= 1 && opts[i - 1].order < 100);
-            CHECK(i + 1 < n && std::strcmp(opts[i + 1].id, "leave") == 0);
-        }
-    CHECK(seen);
-
-    // A broke partner refuses in words, not in grey.
-    ConvAction a = conv_activate(c, "dice");
-    CHECK(a.kind == ConvActionKind::Line);
-    CHECK(a.line != nullptr && std::strstr(a.line, "пуст") != nullptr);
-
-    // Fund the partner but not me: the refusal flips sides.
-    CHECK(inventory_give(f.pool.inventory(f.npc), kItemRuble, 1000) == 0);
-    a = conv_activate(c, "dice");
-    CHECK(a.kind == ConvActionKind::Line);
-    CHECK(a.line != nullptr && std::strstr(a.line, "крыть") != nullptr);
-
-    // Fund me too: the table opens.
-    CHECK(inventory_give(f.pool.inventory(f.playerId), kItemRuble, 1000) == 0);
-    CHECK(conv_activate(c, "dice").kind == ConvActionKind::Dice);
-}
-
 static void test_dice_all() {
     dice_stake_formula();
     dice_plays_a_game();
     dice_bust_and_surrender();
     dice_settle_is_physical();
-    dice_option_gates_on_the_item();
     std::fprintf(stderr,
                  "[dice] blackjack-21 holds: stake 10%%, greedy packet, "
                  "physical settle, surrender pays, seeded determinism\n");

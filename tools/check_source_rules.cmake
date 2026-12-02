@@ -1035,8 +1035,7 @@ set(_floor_cm_allowed
     "set(GIGA_FLOOR_SEAM_SOURCES src/game/floor_gen.cpp src/game/floor_catalog.cpp)"
     "set_property(SOURCE \${GIGA_FLOOR_SEAM_SOURCES} APPEND PROPERTY COMPILE_DEFINITIONS GIGA_FLOOR_SEAM)"
     "COMPILE_DEFINITIONS \"GIGA_FLOOR_SELF_\${_floor_name}\")"
-    "target_compile_definitions(game_test PRIVATE GIGA_FLOOR_SEAM)"
-    "target_compile_definitions(e2e_test PRIVATE GIGA_FLOOR_SEAM)")
+    "target_compile_definitions(game_test PRIVATE GIGA_FLOOR_SEAM)")
 set(_floor_cm_seen 0)
 foreach(_cl IN LISTS _floor_cm_lines)
     string(STRIP "${_cl}" _cl)
@@ -1046,7 +1045,7 @@ foreach(_cl IN LISTS _floor_cm_lines)
     list(FIND _floor_cm_allowed "${_cl}" _cl_at)
     if(_cl_at LESS 0)
         list(APPEND GIGA_FAILURES
-            "CMakeLists.txt:1: незакреплённый пропуск через стену модулей этажей — `${_cl}`. Шов — ровно floor_gen.cpp и floor_catalog.cpp, пропуск тестов — game_test и e2e_test. Расширить шов — решение владельца: правится здесь, в tools/check_source_rules.cmake, на виду.")
+            "CMakeLists.txt:1: незакреплённый пропуск через стену модулей этажей — `${_cl}`. Шов — ровно floor_gen.cpp и floor_catalog.cpp, пропуск тестов — game_test. Расширить шов — решение владельца: правится здесь, в tools/check_source_rules.cmake, на виду.")
     else()
         math(EXPR _floor_cm_seen "${_floor_cm_seen} + 1")
     endif()

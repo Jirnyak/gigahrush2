@@ -465,7 +465,51 @@ void thing_census_counts_floor_and_hands() {
 
 } // namespace shooter_test
 
+static void test_projectile_one_integrator() {
+    LevelStack stack;
+    const LayerId layer = stack.push_layer();
+    Registry reg;
+    NpcPool pool;
+    pool.init();
+    EventBus bus;
+    bus.init();
+    const float speed = 30.0f;
+    const int ticks = 12;
+    const float want = speed * static_cast<float>(ticks) * kSimDt;
+    auto shoot = [&]() {
+        spawn_projectile_dir(reg, layer, vec3{40.0f, 40.0f, 40.0f}, vec3{1.0f, 0.0f, 0.0f},
+                             10, static_cast<std::uint16_t>(speed * 100.0f), entt::null, 0);
+        Entity p = entt::null;
+        for (const Entity e : reg.view<Projectile>()) p = e;
+        return p;
+    };
+    {
+        const Entity p = shoot();
+        CHECK(reg.valid(p) && reg.all_of<SelfIntegrating>(p));
+        const float x0 = reg.get<Transform>(p).pos.x;
+        physics_step(reg, stack, kSimDt);
+        CHECK(reg.get<Transform>(p).pos.x == x0);
+        reg.destroy(p);
+    }
+    // без тега тот же снаряд обязан лететь вдвое дальше: иначе равенство выше — не исключение физики, а случай
+    for (int tagged = 1; tagged >= 0; --tagged) {
+        const Entity p = shoot();
+        if (!tagged) reg.remove<SelfIntegrating>(p);
+        const float x0 = reg.get<Transform>(p).pos.x;
+        for (int i = 0; i < ticks; ++i) {
+            physics_step(reg, stack, kSimDt);
+            projectile_step(reg, pool, bus, stack, layer, kSimDt, static_cast<std::uint64_t>(i));
+        }
+        CHECK(reg.valid(p));
+        if (!reg.valid(p)) continue;
+        const float moved = reg.get<Transform>(p).pos.x - x0;
+        CHECK(std::fabs(moved - (tagged ? 1.0f : 2.0f) * want) < 0.02f);
+        reg.destroy(p);
+    }
+}
+
 static void test_shooter_all() {
+    test_projectile_one_integrator();
     shooter_test::resident_fires_through_the_one_door();
     shooter_test::empty_bag_never_fires();
     shooter_test::feud_spawns_no_bullets();

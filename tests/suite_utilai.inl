@@ -222,7 +222,43 @@ inline Perception calm_citizen(std::uint32_t npcId, Faction f = Faction::Citizen
 
 } // namespace utilai
 
+static void test_guide_layer_and_target_kind() {
+    constexpr float kSent = -7.25f;
+    ZoneNav zn;
+    Registry reg;
+    auto body = [&](NpcId id, LayerId layer) {
+        const Entity e = reg.create();
+        reg.emplace<NpcRef>(e, NpcRef{id});
+        reg.emplace<Transform>(e, Transform{vec3{16.0f, 16.0f, 16.0f}, layer});
+        reg.emplace<Velocity>(e, Velocity{vec3{kSent, kSent, kSent}});
+        return e;
+    };
+    const Entity e0 = body(1u, 0u);
+    const Entity e1 = body(2u, 1u);
+    const Target go = target_dir(vec3{1.0f, 0.0f, 0.0f}, kWalkSpeedMps);
+    CHECK(steer_claim(reg, e0, 2u, SteerRank::Walk, go));
+    CHECK(steer_claim(reg, e1, 2u, SteerRank::Walk, go));
+    CHECK(guide_step(reg, zn, 0u, 2u, nullptr, nullptr).led == 1u);
+    CHECK(std::fabs(reg.get<Velocity>(e0).v.x - kWalkSpeedMps) < 1e-4f);
+    CHECK(reg.get<Velocity>(e1).v.x == kSent);
+    CHECK(guide_step(reg, zn, 1u, 2u, nullptr, nullptr).led == 1u);
+    CHECK(std::fabs(reg.get<Velocity>(e1).v.x - kWalkSpeedMps) < 1e-4f);
+
+    CHECK(steer_claim(reg, e0, 3u, SteerRank::Flee, go));
+    reg.get<Steer>(e0).target.kind = static_cast<TargetKind>(42);
+    reg.get<Velocity>(e0).v = vec3{kSent, kSent, kSent};
+    const GuideTick bad = guide_step(reg, zn, 0u, 3u, nullptr, nullptr);
+    CHECK(bad.bogus == 1u && bad.led == 0u && bad.held == 0u);
+    CHECK(reg.get<Velocity>(e0).v.x == kSent);
+    reg.get<Steer>(e0).target = target_hold();
+    const GuideTick held = guide_step(reg, zn, 0u, 3u, nullptr, nullptr);
+    CHECK(held.bogus == 0u && held.held == 1u);
+    CHECK(reg.get<Velocity>(e0).v.x == 0.0f);
+    CHECK(reg.get<Velocity>(e0).v.z == kSent);
+}
+
 static void test_utilai_all() {
+    test_guide_layer_and_target_kind();
     using namespace utilai;
 
     // ======================================================================

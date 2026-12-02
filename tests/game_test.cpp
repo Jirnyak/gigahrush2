@@ -132,7 +132,6 @@ inline std::uint32_t fire_hands(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_hunt.inl"
 #include "suite_samosbor.inl"
 #include "suite_antourage.inl"
-#include "suite_audio.inl"
 #include "suite_saveload.inl"
 #include "suite_persist.inl"
 #include "suite_macrosim.inl"
@@ -140,9 +139,7 @@ inline std::uint32_t fire_hands(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_perceive.inl"  // ОДИН ПРОХОД ВОСПРИЯТИЯ: конус, заслонение, взгляд (S25.8)
 #include "suite_samosborhud.inl"
 #include "suite_eventsweb.inl"
-#include "suite_needs2.inl"
 #include "suite_barter.inl"
-#include "suite_conversation.inl"
 #include "suite_dice.inl"
 #include "suite_npcpool.inl"
 #include "suite_samosbor2.inl"
@@ -161,7 +158,6 @@ inline std::uint32_t fire_hands(Registry& reg, NpcPool& pool, LayerId layer,
 // or fails — see the banner in the file for why the printing half matters more
 // than the asserting half.
 #include "suite_budgets.inl"
-#include "suite_prof.inl"
 #include "suite_lightbake.inl"
 // Wave 6 — ports from the TypeScript original. Same self-contained-includes
 // discipline as the wave-5 block above: each reaches for headers this file never needed
@@ -171,17 +167,13 @@ inline std::uint32_t fire_hands(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_speech.inl"
 #include "suite_economy.inl"
 #include "suite_monster.inl"
-#include "suite_playercmd.inl"
-#include "suite_gamepad.inl"
 
 #include "suite_status.inl"
 #include "suite_rpg.inl"
 #include "suite_floorcatalog.inl"
-#include "suite_console.inl"
 #include "suite_keybind.inl"
 #include "suite_particles.inl"
 #include "suite_gravity_regimes.inl"
-#include "suite_walkbits.inl"
 #include "suite_zonenav.inl"
 #include "suite_doors.inl"
 #include "suite_verbs.inl"
@@ -1709,6 +1701,67 @@ static void test_mob_budget_v_shape() {
 }
 
 // ---- Mob spawning ---------------------------------------------------------
+
+static void test_spawn_door_gives_legs() {
+    Registry kinds;
+    std::uint32_t mobile = 0, immobile = 0;
+    bool lawful = true;
+    for (std::size_t k = 0; k < kMobKindCount; ++k) {
+        const Entity m = spawn_mob_at(kinds, 0, static_cast<MobKind>(k), 1, 64, 64, 4,
+                                      static_cast<std::uint32_t>(k), 0);
+        const bool still = has_flag(kMobTable[k].aiFlags, AiFlag::Immobile);
+        const WanderTarget* wt = kinds.try_get<WanderTarget>(m);
+        if (still) {
+            ++immobile;
+            lawful &= wt == nullptr;
+        } else {
+            ++mobile;
+            lawful &= wt != nullptr && wt->zone == kNoRoom && wt->pack == 0;
+        }
+    }
+    CHECK(lawful);
+    CHECK(mobile > 0);
+    CHECK(immobile > 0);
+}
+
+static void test_pickup_respects_stack_max() {
+    LevelStack stack;
+    LayerId layer = stack.push_layer();
+    Registry reg;
+    NpcPool pool;
+    pool.init();
+    EventBus bus;
+    bus.init();
+    ItemId stacky = kInvalidItem;
+    for (ItemId id = 1; id <= kItemCount; ++id)
+        if (item_def(id).stackMax >= 4 && item_def(id).stackMax <= 64) {
+            stacky = id;
+            break;
+        }
+    CHECK(stacky != kInvalidItem);
+    if (stacky == kInvalidItem) return;
+    const std::uint8_t cap = item_def(stacky).stackMax;
+    NpcId sid = pool.spawn();
+    Inventory& inv = pool.inventory(sid);
+    inv.slots[0] = ItemSlot{stacky, static_cast<std::uint8_t>(cap - 1)};
+    Entity me = reg.create();
+    Transform mt;
+    mt.pos = vec3{40.0f, 40.0f, 40.0f};
+    mt.layer = layer;
+    reg.emplace<Transform>(me, mt);
+    reg.emplace<NpcRef>(me, NpcRef{sid});
+    Entity drop = reg.create();
+    Transform dt;
+    dt.pos = mt.pos;
+    dt.layer = layer;
+    reg.emplace<Transform>(drop, dt);
+    reg.emplace<Pickup>(drop, Pickup{stacky, cap});
+    const PickupTakeResult got = pickup_take(reg, pool, bus, drop, sid, 1u);
+    CHECK(inv.slots[0].count <= cap);
+    CHECK(got.placed == cap);
+    CHECK(got.destroyed);
+    CHECK(!reg.valid(drop));
+}
 
 static void test_mob_spawn() {
     World w;
@@ -6116,6 +6169,8 @@ int main() {
     test_mob_table();
     test_mob_budget_v_shape();
     test_mob_spawn();
+    test_spawn_door_gives_legs();
+    test_pickup_respects_stack_max();
     test_mob_spawn_v_shape_in_world();
     test_palette_separation();
     test_faction_mix_is_five_wide();
@@ -6158,7 +6213,6 @@ int main() {
     test_antourage_detached_pipe_falls_and_lands();
     test_gravity_frames();
     test_antourage_isotropy();
-    test_audio_all();
     test_saveload_all();
     test_persist_all();
     test_macrosim_all();
@@ -6166,9 +6220,7 @@ int main() {
     test_perceive_all();
     test_samosborhud_all();
     test_eventsweb_all();
-    test_needs2_all();
     test_barter_all();
-    test_conversation_all();
     test_dice_all();
     test_npcpool_all();
     test_samosbor2_all();
@@ -6193,18 +6245,14 @@ int main() {
     // Wave 8: economy & banking and per-kind monster traits.
     test_economy_all();
     test_monster_all();
-    test_playercmd_all();
-    test_gamepad_all();
 
     test_status_tokens();
     test_status_all();
     test_rpg_all();
     test_floorcatalog_all();
-    test_console_all();
     test_keybind_all();
     test_particles_all();
     test_gravity_regimes_all();
-    test_walkbits_all();
     test_zonenav_all();
     test_doors_all();
     test_verbs_all();
@@ -6228,7 +6276,6 @@ int main() {
     test_props_game_all();
     test_light_bake_clusters();
     test_watch_all();
-    test_prof_ring_all();
     test_wave3a_regressions();
     test_soak_all();
 

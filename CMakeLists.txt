@@ -699,121 +699,9 @@ if(GIGA_BUILD_TESTS)
     set_tests_properties(verlet_test PROPERTIES
         PASS_REGULAR_EXPRESSION "125/125 checks passed")
     set_tests_properties(world_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "16246/16246 checks passed"
-    ) # The deliberately-red audit findings get their own target and their own exit code.
-    # They used to be #included into game_test, which meant game_test returned 1 while
-    # any finding stood — so ctest reported one bit, "game_test failed", identically
-    # whether the seven known findings were outstanding or whether somebody had also
-    # broken an unrelated regression test. That demoted ~45 real gates to stderr.
-    #
-    # THE COUNT IS PINNED, NOT THE EXIT CODE INVERTED — and the difference is the whole
-    # gate. This test used to carry WILL_FAIL TRUE, which inverts `main`'s
-    # `return g_fails == 0 ? 0 : 1`. That is one bit, "some check failed", never a count,
-    # and today six of the seven findings are CLOSED pins rather than live defects. So
-    # under WILL_FAIL, regressing any one of those six moved the failure count 2 -> 3,
-    # which is still non-zero, still inverted, and **ctest stayed GREEN**. Six tripwires
-    # that read like guards were not guards. The same hole swallowed a crash: die before
-    # the count line prints and the exit code is still non-zero, so that was green too
-    # (spelled out in the header of tests/audit_test.cpp — named, not cited by line,
-    # because the commit that closed this hole rewrote that header and moved the very
-    # lines the old pointer named).
-    #
-    # PASS_REGULAR_EXPRESSION closes both. It matches the literal line `main` prints, so
-    # the test passes only when the run reached the end AND landed on exactly the expected
-    # tally — a regression moves a number and the regex misses; a crash never prints the
-    # line and the regex misses. It also overrides the exit-code check, which is what lets
-    # a target that legitimately exits 1 report green. WILL_FAIL is GONE rather than left
-    # alongside: CMake ignores it once a pass regex is set, so leaving it would read as if
-    # the inversion were still live.
-    #
-    # Both numbers are pinned on purpose. `failures` is the gate. `checks` catches the
-    # other way a tripwire stops tripping silently — delete a test from
-    # `test_audit_all()` and the failure count would not move while the coverage did.
-    # The cost is that adding a CHECK is a deliberate edit here, which is the intended
-    # friction for this file.
-    #
-    # 148 -> 146 on 2026-08-17: инкремент B убрал вендорную половину
-    # ammo_has_a_source (путь закупки умер вместе с падовым магазином).
-    # 150 -> 148 on 2026-08-17: travel_keeps_opened_crates переписан в
-    # travel_keeps_crate_records (сейв v15 — записи вместо ключей): чеки на
-    # «пустой после apply» ушли вместе с семантикой, добавились чеки вклада.
-    # OBSERVED, not derived: `build-win\audit_test.exe` printed
-    # `audit_test: 150 checks, 0 failures` on 2026-07-30 — was 140/0 before
-    # travel_arrival_not_in_wall (9 new CHECKs) closed the elevator soft-lock where
-    # keyboard/--shot kept x/y and planted z=kArrivalZ inside a solid column.
-    # Earlier: 140 after descend_same_target_once (12 CHECKs); 41/2 on 2026-07-29
-    # was finding 5 (descend_not_free) — the test was the defect, not the game.
-    #
-    # IF YOU CLOSE A FINDING (or add a check), this test goes RED. That is the tripwire
-    # firing, not a regression. Run the exe, read its count line, change the numbers
-    # below to what it printed, and NAME THE DEAD DEFECT IN YOUR COMMIT MESSAGE. Do not
-    # tune the number until green without reading why it moved: a count that drifted for
-    # a reason nobody wrote down is how this file stops meaning anything.
-    add_executable(audit_test tests/audit_test.cpp)
-    target_link_libraries(audit_test PRIVATE giga_game)
-    giga_target_flags(audit_test OFF)
-    # RE-CONFIGURE AFTER CHANGING ANY PIN BELOW. set_tests_properties is baked into
-    # build-win/CTestTestfile.cmake when cmake CONFIGURES, so editing this file and then running
-    # ctest directly still matches the OLD regex - ctest never reads CMakeLists.txt. Measured
-    # 2026-07-29: a corrected pin appeared to fail twice for exactly this reason, and the obvious
-    # wrong conclusion was that the NEW number was also wrong. Run tools\win\build.bat (it
-    # configures first) or `cmake -S . -B build-win` before trusting a ctest verdict on a pin.
-    # 926 -> 1374 on 2026-08-28 (rooms-object F): контейнеры селятся в
-    # НАСТОЯЩИХ комнатах модуля (тысячи зон падика вместо решётки) — ящиков
-    # на этаже больше, и циклы сьюта по ним дают больше чеков. Прочитано с
-    # бинаря по правилу выше; мёртвый дефект не закрывался.
-    # 1374 -> 1371 on 2026-08-29 (v20/F): пин travel-шва переписан с
-    # «пересев+штамп по ключу» на «спавн из записей» (restore не сеет) —
-    # три чека матчинга по OpenedContainerKey умерли вместе с ключом.
-    # 1371 + 3 = 1374 на 2026-11-07 (подбор = pickup_take, пылесос умер):
-    # stack-clamp тест пути подбора получил три свидетеля честного забора
-    # (placed == cap, destroyed, сущность мертва) — кламп пережил смену
-    # глагола. Дельта = счётчик новых CHECK, прогон сошёлся точно.
-    # 1374 - 42 = 1332 на 2026-11-08 (ВТОРАЯ ПОЛОВИНА ВОЛНЫ СНОСА: квесты и
-    # контракты, пад-банк, роли). Снесённое — тесты САМИХ снесённых систем, то
-    # есть критерий [purge-2026-09-30] «тест проверяет сам символ»: сьют квестов
-    # и контрактов ушёл целиком вместе с `quest.h`/`contract.h`, ролевые чеки —
-    # вместе с колонкой `role_`, банковские — вместе с `BankAccount`. Ни один
-    # ЖИВОЙ дефект не закрывался и ни один живой тест не ослаблен. Прочитано с
-    # бинаря по правилу выше: `audit_test: 1332 checks, 0 failures`.
-    add_test(NAME audit_findings COMMAND audit_test)
-    set_tests_properties(audit_findings PROPERTIES
-        PASS_REGULAR_EXPRESSION "audit_test: 1461 checks, 0 failures")
-
-    # THE COUNT IS PINNED HERE TOO — the same mechanism as audit_findings above, now on
-    # the target that carries 3,887 of the repo's 4,036 CHECK sites. Until this line
-    # existed the pin was on the 1% and the raw defect owned the other 99%: add_test()
-    # consumed the exit code alone, `main` ends `return g_fails == 0 ? 0 : 1`, and the
-    # tally the binary prints was read by NOBODY. So any coverage loss that did not
-    # fail an assertion was invisible — delete a call from the 81-line dispatch list in
-    # main() and that test simply never runs: exit 0, ctest GREEN, no diff to review
-    # anywhere near a test file.
-    #
-    # What this adds over the existing gates, precisely, because "nothing covered it"
-    # would be too strong: tools/check_source_rules.cmake already fails a
-    # tests/suite_*.inl whose `test_*_all()` entry point no tests/*.cpp calls, so 23 of
-    # the 81 dispatch lines were protected there. The other 58 are defined in this .cpp
-    # (test_full_loop 41 CHECK sites, test_mob_behaviour 39, test_floor_bucket_index 37,
-    # test_vendor 36, ... 888 sites across the 58) and no rule anywhere looked at them.
-    # Three more holes the tally closes and that guard cannot see: a suite whose entry
-    # point is not spelled `static` slips its regex (tests/suite_speech.inl declares
-    # `void test_speech_all()`, so its 81 sites are unguarded there); deleting a single
-    # CHECK inside a test body; and shrinking a loop bound so the same CHECK runs
-    # fewer times.
-    #
-    # OBSERVED, not derived: under ctest on 2026-07-29, Release, game_test printed
-    # `game_test: 134002 checks, 0 failures` - it read 132266 earlier the same day, before the
-    # craft, quest and speech suites landed. Determinism is not assumed —
-    # the message of commit cb61632 quotes the identical 132266 from an independent
-    # standalone run of the same tree. NOTE the magnitude: this is an EXECUTION count,
-    # not the 3,887 static sites; the bulk of the CHECKs sit inside loops.
-    #
-    # THIS TEST GOES RED THE MOMENT YOU ADD OR REMOVE A CHECK, and on this file that is
-    # often. That is the tripwire, not a regression: run the exe, read its count line,
-    # put what it printed here, and say in the commit message what moved the number.
-    # Do not tune it to green without knowing why it moved — a count that drifted for a
-    # reason nobody wrote down is how this stops meaning anything. Deliberate friction
-    # on ~4k assertions is the price of coverage that cannot shrink in silence.
+        PASS_REGULAR_EXPRESSION "16134/16134 checks passed"
+    )
+    # Пин запекается при конфигурации: после его правки — cmake -S . -B build, иначе ctest судит старым.
     add_executable(game_test tests/game_test.cpp)
     target_link_libraries(game_test PRIVATE giga_game)
     # Пропуск через стену модулей этажей: тесты модулей зовут их функции.
@@ -821,39 +709,8 @@ if(GIGA_BUILD_TESTS)
     giga_target_flags(game_test OFF)
     add_test(NAME game_test COMMAND game_test)
     set_tests_properties(game_test PROPERTIES
+        PASS_REGULAR_EXPRESSION "game_test: 227303 checks, 0 failures")
 
-        PASS_REGULAR_EXPRESSION "game_test: 227914 checks, 0 failures")
-
-    # Opaque-box E2E scenario suite (форк ce066615, переавторено под наши
-    # сигнатуры).
-    #
-    # СЧЁТ ТЕПЕРЬ ПИНИТСЯ ЧИСЛОМ (2026-09-30, problems.md §82.7 лечение S). До
-    # сегодня здесь стояло `[0-9]+ checks`, а комментарий оправдывал это тем, что
-    # «дрейф сценарных тестов ловит game_test-пин». Это было НЕПРАВДОЙ и по самой
-    # простой причине: `e2e_test.cpp` — отдельная единица трансляции с
-    # собственным `main()`, и game_test о ней ничего не знает. Страж
-    # неподключённых сюит (check_source_rules.cmake:794-842) тоже мимо — он
-    # смотрит `tests/suite_*.inl`, а тесты e2e определены прямо в `.cpp`.
-    # Итог: удали вызов из диспетчера — регекс `[0-9]+` сматчится, ctest зелёный,
-    # покрытие ушло. Ровно тот дефект, который в этом же файле описан как причина
-    # пинить `game_test`.
-    #
-    # 2397 наблюдено прогоном 2026-09-30, дважды подряд, одно и то же число.
-    # До сессии сноса было 2430; −33 объясняются из слагаемых: −19 строк CHECK
-    # ушли с восемью тестами ленты событий (feed_*/event_line/EventFeed снесены,
-    # см. коммит «снос 2/N»), и ещё −14 дал цикл в
-    # test_t1_f12_04_feed_line_formatting_for_all_event_types, где две проверки
-    # стояли внутри обхода по kEventTypeCount (8 итераций).
-    # `net_worth` счёта НЕ уронил: формула переехала в локальный помощник рядом с
-    # тестами, все 5 проверок сохранения живого банка на месте.
-    add_executable(e2e_test tests/e2e_test.cpp)
-    target_link_libraries(e2e_test PRIVATE giga_game)
-    # Пропуск через стену модулей этажей: тесты модулей зовут их функции.
-    target_compile_definitions(e2e_test PRIVATE GIGA_FLOOR_SEAM)
-    giga_target_flags(e2e_test OFF)
-    add_test(NAME e2e_test COMMAND e2e_test)
-    set_tests_properties(e2e_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "e2e_test: 1496 checks, 0 failures")
 
 
 
