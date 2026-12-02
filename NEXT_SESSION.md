@@ -10,6 +10,40 @@ CMake+ctest, ~95k строк). Отвечай и комментируй код �
 `doselenie-2026-11-12`, `session-2026-11-12`, `marko-wave-2026-11-28`, `anketa-closed-2026-11-30`, `xp-wealth-decisions-2026-11-30`, `world-actor-floor-sim-2026-11-30` и всё, на что они ссылаются. Владелец просит: вопросы по замыслу, нюансам и
 противоречиям ЗАДАВАТЬ; субагенты — на Opus, активно.
 
+## ЧИСТКА КОММЕНТАРИЕВ И ТЕСТОВ (владелец 2026-12-02, по прецеденту timaert) — СОСТОЯНИЕ
+
+Закон — `AGENTS.md` (`927f05d2`): комментарии в коде запрещены, кроме трёх
+однострочных; тесты минимизируются, новый — только после обсуждения с владельцем.
+Держат храповики в `tools/check_source_rules.cmake`: `GIGA_COMMENTS` (src+shaders
+3 695 строк / 3 089 хвостов, tests 3 241 / 2 075 — только вниз; нужна строка —
+сними лишнюю) и `GIGA_TESTS` (72 файла `tests/`, 11 `add_test` — закрытый список).
+Сделано: срез src+shaders 35 345 → 3 275 строк (+420 проверенных однострочников),
+история пинов из `CMakeLists.txt` (−2 534), tests 14 015 → 3 281; снесены 8 сюит,
+`e2e_test`, `audit_test`, стерео `world_test`, 15 функций `game_test`; законы из них
+перенесены, порядок рангов ведения — `static_assert` в `src/game/guide.h`. Каждый
+шаг: поток токенов/SPIR-V тот же или ctest 11/11.
+Очередь (адреса — память `tests-comments-audit-2026-12-02`, на HEAD съехали):
+(1) поблочный снос «СНЕСТИ» в оставшихся сюитах — hunt (десятиминутный прогон с
+пересказанными числами), diffusion, samosborhud, macrosim бл.5/8, monster бл.6,
+packs, saveload, props_game (carry, мировые связи — консольное легаси), noise,
+npcpool, craft бл.10–11, rpg, medium_test (10 блоков + `bitmask_stand.comp`), needs,
+status, eventsweb, budgets; (2) свернуть CHECK на экземпляр (антураж ~16,5 тыс.,
+позы ~9,4 тыс., world_test, CHECK(run_batch) в medium_test); (3) переписать дверями
+(zone_fixture, place errand, `steer_tick` в behaviours без perceive/ai); (4) второй
+проход коротких строк — остаток лжи: `gpu_medium_pass.h` «16 u32», `raymarch_pass.cpp`
+«vec4[32] 592 B», `status.h` «24 bytes», сообщение static_assert «= 56» в
+`components.h`, висящие «см. выше» (gpu_timer.h, prop_pass.h, prey.h, diffusion.cpp,
+presence.cpp, floor_dress.cpp).
+**Владельцу — код игры, который гнут тесты:** ветка `kIntentNone` в
+`faction_relations.cpp` («совместимость с suite_faction2»); глобальный
+`g_forceInfinite` (`presence.cpp`) читает `rigid.cpp`, взводят только тесты;
+«keep the order» в `prop_pass.h` ради UB-инспектора `suite_props`. **Дефекты игры
+попутно:** `Needs::hpBank` пополнять некому; `door_at` — заглушка `false`
+(`rebake.cpp`); пустой цикл `NpcDied` в `main.cpp`; API без вызывающих в игре
+(diffusion_arm, room_alias, lattice_*, set_design, set_logging,
+seed_floor_population, floor_mob_count, travel_to_saved_floor, int_psi_cost_mult_e3,
+capability_e3).
+
 ## БАЗИС ЯДРА — ЗАМЫКАНИЕ ФОРМ (владелец 2026-12-02, CANON S34) — ВЕКТОР ВСЕХ ЛИНИЙ
 
 **Вход сессии базиса: «работаем по NEXT_SESSION, базис, З2».** Чертёж —
@@ -1963,7 +1997,7 @@ x.png --frames 200 --no-crt --pitch -0.9` — тот же ком на тике 2
 (`AGENTS.md:45-51` поддельный манифест, ссылка на несуществующий
 `master_prompt.md`, `CONTINUE.md`, `bugs.md`, README, `fluid.md`).
 
-## «КОММЕНТАРИЙ ВРЁТ» — найдено аудитами, НЕ ИСПРАВЛЕНО
+## «КОММЕНТАРИЙ ВРЁТ» — СНЯТО срезом комментариев 2026-12-02 (`edfc368b`); ниже — исторический список
 
 - `impact.h:34-36`: «10 м … ~98 — lethal»: 98 < 100 HP; смертельно с 10.6 м.
 - `physics.cpp:279-281`: порог 4 м/с «бережёт приземления после прыжка» —

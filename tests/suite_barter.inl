@@ -241,7 +241,40 @@ static void barter_crowd_has_pockets() {
                  withGoods, withCash, static_cast<long long>(cashTotal));
 }
 
+static void barter_round_trip_conserves_value() {
+    Inventory ti;
+    ItemId goods = kInvalidItem;
+    for (ItemId i = 1; i <= kItemCount; ++i)
+        if (i != kItemRuble && item_def(i).value >= 20 && item_def(i).stackMax >= 10) {
+            goods = i;
+            break;
+        }
+    CHECK(goods != kInvalidItem);
+    if (goods == kInvalidItem) return;
+    ti.slots[0] = ItemSlot{goods, 10};
+    CHECK(inventory_give(ti, kItemRuble, 5000) == 0);
+    Inventory mine;
+    CHECK(inventory_give(mine, kItemRuble, 5000) == 0);
+    const std::int32_t worth0 = inventory_value(mine);
+    const BarterTerms terms = barter_terms_for(Faction::Citizens);
+    const BarterPreview buy = barter_commit(mine, nullptr, ti, nullptr, 0ull, 1ull, terms);
+    CHECK(buy.ok);
+    CHECK(buy.cash > 0);
+    std::uint64_t sellMark = 0;
+    for (int i = 0; i < kInvSlots; ++i)
+        if (mine.slots[i].item == goods) {
+            sellMark = 1ull << i;
+            break;
+        }
+    CHECK(sellMark != 0);
+    const BarterPreview sell = barter_commit(mine, nullptr, ti, nullptr, sellMark, 0ull, terms);
+    CHECK(sell.ok);
+    CHECK(inventory_value(mine) < worth0);
+    CHECK(inventory_value(mine) + inventory_value(ti) == worth0 + item_def(goods).value * 10 + 5000);
+}
+
 static void test_barter_all() {
+    barter_round_trip_conserves_value();
     barter_crowd_has_pockets();
     barter_cash_settles_the_difference();
     barter_liquidity_is_physical();

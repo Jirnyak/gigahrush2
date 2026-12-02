@@ -228,89 +228,6 @@ static void test_power_cut_broadphase() {
                                 wrapf(spA.z + 128.0f, kWorldExtent)}));
 }
 
-static void test_pool_basics() {
-    // 2^20 slots is a load-bearing constant (id masking, verbatim serialization
-    // with the world) — assert it at build time.
-    static_assert(kNpcPoolSize == 1048576u, "pool is 2^20 slots ([npcs.md])");
-
-    NpcPool pool;
-    pool.init();
-    CHECK(pool.capacity() == kNpcPoolSize);
-    CHECK(pool.count() == 0);
-    CHECK(pool.reserve_remaining() == kNpcPoolSize);
-
-    NpcId a = pool.spawn();
-    NpcId b = pool.spawn();
-    CHECK(a == 0);            // id is the slot index
-    CHECK(b == 1);
-    CHECK(pool.count() == 2);
-    CHECK(pool.valid(a) && pool.valid(b));
-    CHECK(pool.alive(a) && pool.alive(b));
-    CHECK(!pool.embodied(a)); // spawned NPCs start de-embodied
-    CHECK(!pool.valid(2));    // beyond high-water mark
-
-    // Name is inline fixed-width, truncated + null-terminated.
-    pool.set_name(a, "Ivan", "Petrov");
-    CHECK(std::strcmp(pool.name(a).data(), "Ivan") == 0);
-    CHECK(std::strcmp(pool.surname(a).data(), "Petrov") == 0);
-
-    // Fields are per-id SoA rows.
-    pool.hp(a) = 30;
-    pool.max_hp(a) = 30;
-    pool.faction(a) = 4;
-    pool.set_floor(a, 12);
-    CHECK(pool.hp(a) == 30 && pool.faction(a) == 4 && pool.floor(a) == 12);
-
-    // Inventory lives inline in the row.
-    pool.inventory(a).at(0, 0).item = 42;
-    CHECK(pool.inventory(a).at(0, 0).item == 42);
-    CHECK(pool.inventory(b).empty()); // rows are independent
-}
-
-static void test_pool_death_keeps_slot() {
-    NpcPool pool;
-    pool.init();
-    NpcId a = pool.spawn();
-    NpcId b = pool.spawn();
-    pool.set_embodied(a, true);
-    CHECK(pool.embodied(a));
-
-    pool.kill(a);
-    CHECK(pool.valid(a));   // id still valid — the dead stay in the table
-    CHECK(!pool.alive(a));
-    CHECK(!pool.embodied(a)); // kill also de-embodies
-
-    // The next spawn bumps the tail; it never reuses the dead slot.
-    NpcId c = pool.spawn();
-    CHECK(c == 2);
-    CHECK(c != a);
-    CHECK(pool.count() == 3);
-    CHECK(pool.alive(b) && pool.alive(c));
-}
-
-static void test_relationships() {
-    NpcPool pool;
-    pool.init();
-    NpcId a = pool.spawn();
-    auto& rel = pool.relations(a);
-    CHECK(rel.size() == static_cast<std::size_t>(kRelSlots));
-    CHECK(rel[0].target == kInvalidNpc); // zeroed = no relation
-    rel[0].target = 5;
-    rel[0].affinity = -100;
-    CHECK(pool.relations(a)[0].target == 5);
-    CHECK(pool.relations(a)[0].affinity == -100);
-}
-
-static void test_design_flag() {
-    NpcPool pool;
-    pool.init();
-    NpcId a = pool.spawn(); // procedural by default
-    CHECK(!(pool.flags(a) & NpcDesign));
-    pool.set_design(a, true);
-    CHECK(pool.flags(a) & NpcDesign);
-    CHECK(pool.alive(a)); // setting design doesn't disturb alive bit
-}
-
 static void test_event_bus_transient() {
     EventBus bus;
     bus.init();
@@ -345,39 +262,6 @@ static void test_event_bus_overflow() {
     CHECK(!bus.publish(EventType::NpcMigrated, 10000));
     CHECK(bus.size() == EventBus::kCapacity);
     CHECK(bus.dropped() == 2);
-}
-
-static void test_event_bus_log() {
-    EventBus bus;
-    bus.init();
-    bus.set_logging(true);
-    CHECK(bus.logging());
-
-    bus.publish(EventType::ItemTransferred, 1, 2, 55);
-    bus.clear(); // transient batch gone...
-    bus.publish(EventType::ItemTransferred, 3, 4, 66);
-
-    CHECK(bus.empty() == false);
-    CHECK(bus.log().size() == 2); // ...but the log kept both across clear()
-    CHECK(bus.log()[0].c == 55);
-    CHECK(bus.log()[1].c == 66);
-
-    bus.clear_log();
-    CHECK(bus.log().empty());
-}
-
-static void test_sheet_columns() {
-    NpcPool pool;
-    pool.init();
-    NpcId id = pool.spawn();
-    pool.age(id) = 30;
-    pool.sex(id) = SexFemale;
-    pool.height_mm(id) = 1720;
-    pool.level(id) = 7;
-    CHECK(pool.age(id) == 30);
-    CHECK(pool.sex(id) == SexFemale);
-    CHECK(pool.height_mm(id) == 1720);
-    CHECK(pool.level(id) == 7);
 }
 
 static void test_height_maps_to_body() {
@@ -474,27 +358,6 @@ static void test_player_is_a_record() {
     pool.kill(tallId);
     CHECK(!pool.alive(tallId));
     CHECK(!pool.embodied(tallId)); // kill() clears embodiment too
-}
-
-static void test_population_seed() {
-    NpcPool pool;
-    pool.init();
-    NpcId playerId = seed_floor_population(pool, /*floor=*/5, /*n=*/32, /*seed=*/1u);
-    CHECK(playerId != kInvalidNpc);
-    CHECK(pool.count() == 32);
-    // Every seeded record lives on the floor, is alive, has a stature and an age.
-    for (NpcId id = 0; id < pool.count(); ++id) {
-        CHECK(pool.alive(id));
-        CHECK(pool.floor(id) == 5);
-        CHECK(pool.age(id) >= 1 && pool.age(id) <= 100);
-        CHECK(pool.height_mm(id) > 0);
-        CHECK(pool.cz(id) < kMacroDim);
-    }
-    // Seeding alone does not make anyone the player; embodiment does.
-    CHECK(!pool.is_player(playerId));
-
-    // Height-for-age is monotonic through childhood into adulthood.
-    CHECK(height_for_age(30, 0) > height_for_age(5, 0));
 }
 
 static void test_floor_spec() {
@@ -667,51 +530,6 @@ static std::size_t solid_cells(const World& w) {
     for (CellType t : w.grid().types())
         if (t != kCellAir) ++n;
     return n;
-}
-
-static void test_lattice() {
-    // Geometry contract, so a static_assert rather than a CHECK: 4^3 nodes at a
-    // 32-cell spacing is what makes the lattice a cyclic (Z/4)^3 torus graph.
-    static_assert(kLatticeCount == 64, "4x4x4 nav lattice ([floors.md])");
-    static_assert(kLatticeSpacing == 32, "128 / 4 == 32 cells between nodes");
-
-    CHECK(lattice_coord(0) == 16);
-    CHECK(lattice_coord(1) == 48);
-    CHECK(lattice_coord(2) == 80);
-    CHECK(lattice_coord(3) == 112);
-
-    // Each axis band is the node's Voronoi cell: [0,32)->0 ... [96,128)->3.
-    CHECK(lattice_axis_of(0) == 0);
-    CHECK(lattice_axis_of(31) == 0);
-    CHECK(lattice_axis_of(32) == 1);
-    CHECK(lattice_axis_of(112) == 3);
-    CHECK(lattice_axis_of(127) == 3);
-
-    // id <-> (ix,iy,iz) round-trips for all 64 nodes.
-    for (int id = 0; id < kLatticeCount; ++id) {
-        LatticeNode n = lattice_unpack(id);
-        CHECK(n.ix >= 0 && n.ix < kLatticeDim);
-        CHECK(n.iy >= 0 && n.iy < kLatticeDim);
-        CHECK(n.iz >= 0 && n.iz < kLatticeDim);
-        CHECK(lattice_id(n.ix, n.iy, n.iz) == id);
-    }
-
-    // The graph wraps on every axis (the "no seam" property): stepping off the
-    // last column returns to the first, and -x/+x are inverses.
-    CHECK(lattice_neighbor(lattice_id(3, 1, 2), 1) == lattice_id(0, 1, 2)); // +x
-    CHECK(lattice_neighbor(lattice_id(0, 1, 2), 0) == lattice_id(3, 1, 2)); // -x
-    CHECK(lattice_neighbor(lattice_id(2, 3, 0), 3) == lattice_id(2, 0, 0)); // +y
-    CHECK(lattice_neighbor(lattice_id(1, 1, 3), 5) == lattice_id(1, 1, 0)); // +z
-    // Every node has exactly 6 distinct neighbours (degree-6 cyclic graph).
-    for (int id = 0; id < kLatticeCount; ++id) {
-        bool seen[kLatticeCount] = {false};
-        for (int d = 0; d < 6; ++d) {
-            int nb = lattice_neighbor(id, d);
-            CHECK(nb != id);
-            CHECK(!seen[nb]);
-            seen[nb] = true;
-        }
-    }
 }
 
 static void test_floor_gen() {
@@ -1607,104 +1425,6 @@ static void test_mob_spawn() {
     CHECK(count_layer_mobs(reg, 0) == 0);
 }
 
-// The hub must be meaningfully safer than the depths — the V-shape has to survive
-// contact with real generated geometry, not just the formula.
-static void test_mob_spawn_v_shape_in_world() {
-    Registry reg;
-    World hub, deep;
-    generate_floor(hub, 0, floor_spec(FloorKind::Padic), 3u);
-    generate_floor(deep, 40, floor_spec(FloorKind::Padic), 3u);
-
-    // ctx несёт комнаты ОДНОГО этажа — как в игре: перед каждым спавном
-    // перештамповка под его геометрию (rooms-object E).
-    FloorRooms& vfr = reg.ctx().emplace<FloorRooms>();
-    rooms_declare(vfr, 0, floor_spec(FloorKind::Padic), 3u);
-    std::uint32_t nHub = spawn_floor_mobs(
-        reg, hub, 0, danger_for_hostility(floor_spec(FloorKind::Padic).hostility),
-        0, 5u, /*tick=*/4096);
-    rooms_declare(vfr, 40, floor_spec(FloorKind::Padic), 3u);
-    std::uint32_t nDeep = spawn_floor_mobs(
-        reg, deep, 40, danger_for_hostility(floor_spec(FloorKind::Padic).hostility),
-        1, 5u, /*tick=*/4096);
-
-    CHECK(nHub < nDeep);
-    CHECK(count_layer_mobs(reg, 0) == nHub);
-    CHECK(count_layer_mobs(reg, 1) == nDeep);
-
-    // ...and the roof arm is as crowded as the equally-deep basement arm, because
-    // COUNT is driven by |floor|.
-    World roof;
-    generate_floor(roof, -40, floor_spec(FloorKind::Padic), 3u);
-    Registry r2;
-    rooms_declare(r2.ctx().emplace<FloorRooms>(), -40,
-                  floor_spec(FloorKind::Padic), 3u);
-    std::uint32_t nRoof = spawn_floor_mobs(
-        r2, roof, -40, danger_for_hostility(floor_spec(FloorKind::Padic).hostility),
-        0, 5u, /*tick=*/4096);
-    // Not equal — placement depends on the floor's own geometry — but the same
-    // order of magnitude, and both far above the hub.
-    CHECK(nRoof > nHub * 2);
-}
-
-static void test_palette_separation() {
-    // faction.h owns the people side; sample it through the public accessor.
-    vec3 people[kFactionCount];
-    for (std::uint16_t f = 0; f < kFactionCount; ++f)
-        people[f] = faction_color(f, /*jitterKey=*/0u);
-
-    const vec3 threats[] = {
-        {0.30f, 0.26f, 0.22f}, {0.42f, 0.30f, 0.18f}, {0.56f, 0.26f, 0.15f},
-        {0.68f, 0.14f, 0.13f}, {0.90f, 0.31f, 0.36f}, {1.00f, 0.58f, 0.52f},
-    };
-    const std::size_t nThreats = sizeof(threats) / sizeof(threats[0]);
-    static_assert(sizeof(threats) / sizeof(threats[0]) ==
-                      static_cast<std::size_t>(MobTier::Count),
-                  "one mirrored tier colour per MobTier");
-
-    auto worst_d2 = [](const vec3& a, const vec3& b) {
-        const float d0 = a.x - b.x, d1 = a.y - b.y, d2v = a.z - b.z;
-        const float S = d0 + d1 + d2v;
-        const float Q = d0 * d0 + d1 * d1 + d2v * d2v;
-        float delta = -S / 3.0f;
-        if (delta < -0.18f) delta = -0.18f;
-        if (delta > 0.18f) delta = 0.18f;
-        return Q + 2.0f * S * delta + 3.0f * delta * delta;
-    };
-
-    for (std::uint16_t f = 0; f < kFactionCount; ++f)
-        for (std::size_t t = 0; t < nThreats; ++t)
-            CHECK(worst_d2(people[f], threats[t]) > 0.040f);
-
-    for (std::uint16_t a = 0; a < kFactionCount; ++a)
-        for (std::uint16_t b = static_cast<std::uint16_t>(a + 1);
-             b < kFactionCount; ++b)
-            CHECK(worst_d2(people[a], people[b]) > 0.025f);
-
-    auto d2 = [](const vec3& a, const vec3& b) {
-        const float dr = a.x - b.x, dg = a.y - b.y, db = a.z - b.z;
-        return dr * dr + dg * dg + db * db;
-    };
-
-    static_assert(kFactionCount == 6, "five societies and the player's own");
-    for (std::uint16_t f = 0; f < kFactionCount; ++f)
-        CHECK(d2(faction_color(f, 0u),
-                 faction_color(static_cast<std::uint16_t>(f + kFactionCount), 0u))
-              < 1e-6f);  // wraps by modulo, same hue
-    CHECK(d2(faction_color(static_cast<std::uint16_t>(Faction::Wild), 0u),
-             faction_color(static_cast<std::uint16_t>(Faction::Citizens), 0u))
-          > 0.03f);
-}
-
-// The floor catalog must carry five faction weights and mean something by them.
-static void test_faction_mix_is_five_wide() {
-    for (int k = 0; k < static_cast<int>(FloorKind::Count); ++k) {
-        const FloorSpec& s = floor_spec(static_cast<FloorKind>(k));
-        std::uint32_t total = 0;
-        for (std::size_t f = 0; f < kFactionCount; ++f) total += s.factionMix[f];
-        CHECK(total > 0);  // a zero mix would seed one arbitrary faction
-    }
-}
-
 static void test_wander_moves_the_crowd() {
     World w;
     const FloorSpec& spec = floor_spec(FloorKind::Padic);
@@ -2574,19 +2294,6 @@ static void test_faction_relations() {
     CHECK(rel_row(pool, b) < kFactionCount);
 }
 
-
-static void test_run_depth() {
-    RunLedger d;
-    record_floor(d, -3);
-    CHECK(d.deepestFloor == -3);
-    record_floor(d, 1);
-    CHECK(d.deepestFloor == -3);            // shallower, ignored
-    record_floor(d, 9);
-    CHECK(d.deepestFloor == 9);             // |9| > |-3|
-    CHECK(d.deepestBand == economy_band(9));
-    record_floor(d, -9);
-    CHECK(d.deepestFloor == 9);             // equal magnitude does not overwrite
-}
 
 
 static void test_mob_behaviour() {
@@ -4375,146 +4082,6 @@ static void test_containers() {
 
 
 
-static void test_barter_terms() {
-    const BarterTerms sci = barter_terms_for(Faction::Scientists);
-    const BarterTerms cit = barter_terms_for(Faction::Citizens);
-    const BarterTerms liq = barter_terms_for(Faction::Liquidators);
-    const BarterTerms cul = barter_terms_for(Faction::Cultists);
-    const BarterTerms wild = barter_terms_for(Faction::Wild);
-
-    // One charge rate for everyone — the reference authors one.
-    CHECK(sci.chargeMultE3 == 1150);
-    CHECK(cit.chargeMultE3 == 1150);
-    CHECK(wild.chargeMultE3 == 1150);
-
-    // The pay ladder, and the civil bloc's collapse onto the default rate.
-    CHECK(sci.payMultE3 == 920);
-    CHECK(cit.payMultE3 == 850);
-    CHECK(liq.payMultE3 == 850);
-    CHECK(cul.payMultE3 == 850);
-    CHECK(wild.payMultE3 == 720);
-
-    // Sell strictly under buy at every rate: the money press stays closed.
-    CHECK(sci.payMultE3 < sci.chargeMultE3);
-    CHECK(wild.payMultE3 < wild.chargeMultE3);
-
-    // Out-of-range garbage still maps to a real rate (total function).
-    const BarterTerms junk = barter_terms_for(static_cast<Faction>(250));
-    CHECK(junk.payMultE3 == 850);
-}
-
-static void test_full_loop() {
-    LevelStack stack;
-    FloorRegistry registry;
-    Registry reg;
-    NpcPool pool;
-    EventBus bus;
-    pool.init();
-
-    LayerId layer = stack.push_layer();
-    generate_floor(stack.layer(layer), -26, floor_spec(FloorKind::Padic), 11u);
-
-    rooms_declare(reg.ctx().emplace<FloorRooms>(), -26,
-                  floor_spec(FloorKind::Padic), 11u);
-    const std::uint32_t crates =
-        spawn_floor_containers(reg, stack.layer(layer), -26,
-                               floor_spec(FloorKind::Padic), layer, 4242u,
-                               container_budget(/*roomCount=*/1024));
-    CHECK(crates > 0);
-
-    Entity crate = entt::null;
-    int valuedCrates = 0;
-    for (auto e : reg.view<const Container, const Transform>()) {
-        const Container& c = reg.get<const Container>(e);
-        bool anyValued = false;
-        for (int i = 0; i < kInvSlots; ++i) {
-            const ItemId id = c.inv.slots[i].item;
-            if (!item_valid(id)) continue;
-            if (item_def(id).value > 0) anyValued = true;
-        }
-        if (!anyValued) continue;
-        ++valuedCrates;
-        if (crate == entt::null) crate = e;
-    }
-    std::printf("  crates with priced loot: %d\n", valuedCrates);
-    CHECK(valuedCrates > 0);
-    CHECK(crate != entt::null);
-
-    NpcId me = pool.spawn();
-    Inventory& inv = pool.inventory(me);
-    Container& box = reg.get<Container>(crate);
-    auto take_all = [&]() {
-        std::int32_t value = 0;
-        for (int i = 0; i < kInvSlots; ++i) {
-            const ItemId id = box.inv.slots[i].item;
-            if (!item_valid(id)) continue;
-            value += item_def(id).value *
-                     container_take_slot(reg, crate, inv, i);
-        }
-        return value;
-    };
-    const std::int32_t looted = take_all();
-    CHECK(looted > 0);                                   // the crate paid out
-    CHECK(box.inv.empty());                              // emptied into the bag
-    if (box.inv.empty()) (void)container_mark_opened(reg, crate, box);
-    CHECK(box.opened);                                   // and it stays opened
-    CHECK(inventory_value(inv) > 0);                     // into MY inventory
-
-    // Looting the same crate twice must yield nothing. An opened crate that refills is
-    // an infinite money press, and it would be invisible — the number would just rise.
-    CHECK(take_all() == 0);
-
-    RunLedger led;
-    record_floor(led, -26);
-    CHECK(led.deepestFloor == -26);
-    CHECK(led.deepestBand == economy_band(-26));
-
-    {
-        // A partner with a priced stack and enough cash to be a real buyer.
-        const NpcId trader = pool.spawn();
-        Inventory& ti = pool.inventory(trader);
-        ItemId goods = kInvalidItem;
-        for (ItemId i = 1; i <= kItemCount; ++i)
-            if (i != kItemRuble && item_def(i).value >= 20 &&
-                item_def(i).stackMax >= 10) { goods = i; break; }
-        CHECK(goods != kInvalidItem);
-        ti.slots[0] = ItemSlot{goods, 10};
-        CHECK(inventory_give(ti, kItemRuble, 5000) == 0);
-
-        Inventory mine;
-        CHECK(inventory_give(mine, kItemRuble, 5000) == 0);
-        const std::int32_t worth0 = inventory_value(mine);
-
-        const BarterTerms terms = barter_terms_for(Faction::Citizens);
-        // Buy the stack: mark THEIR slot 0, cash settles itself.
-        const BarterPreview buy =
-            barter_commit(mine, nullptr, ti, nullptr, 0ull, 1ull, terms);
-        CHECK(buy.ok);
-        CHECK(buy.cash > 0);   // the goods cost money, and it left my rubles
-
-        // Sell it straight back: mark MY slot that now holds the stack.
-        std::uint64_t sellMark = 0;
-        for (int i = 0; i < kInvSlots; ++i)
-            if (mine.slots[i].item == goods) { sellMark = 1ull << i; break; }
-        CHECK(sellMark != 0);
-        const BarterPreview sell =
-            barter_commit(mine, nullptr, ti, nullptr, sellMark, 0ull, terms);
-        CHECK(sell.ok);
-
-        // Same items, two signatures later: strictly poorer. 26% round-trip
-        // loss at the citizen rate, same invariant the old window pinned.
-        CHECK(inventory_value(mine) < worth0);
-        // And nothing was minted or burned: the pair's total worth is constant
-        // — barter moves value, only the SPLIT changes.
-        CHECK(inventory_value(mine) + inventory_value(ti) ==
-              worth0 + item_def(goods).value * 10 + 5000);
-    }
-
-    // --- seam 6: the run is now readable ------------------------------------
-    // Everything the HUD prints about this run has to agree with what happened.
-    CHECK(led.deepestFloor == -26);
-}
-
 
 
 
@@ -4665,101 +4232,6 @@ static void test_stream_migration_reembodies() {
           (int)pool.floor_bucket(0).size());
 }
 
-
-static void repro_grate_hang() {
-    // ЛОКАЛЬНЫЙ РЕПРО (не коммитить): «решётка отвязана, но висит».
-    World w;
-    generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
-    const SubField<CellType>* sm =
-        w.subfields().find<CellType>(kSubMaterialName);
-    CHECK(sm != nullptr);
-    int tried = 0, converted = 0, hung = 0, supported = 0;
-    {   // разведка: есть ли решётка вообще и в каком виде
-        int paged = 0, uniform = 0;
-        for (std::uint32_t ci = 0; ci < kMacroCells; ++ci) {
-            if (w.grid().types()[ci] == kMatTread) ++uniform;
-            const CellType* pg = sm->page(ci);
-            if (!pg) continue;
-            for (int b = 0; b < kSubVoxels; ++b)
-                if (pg[b] == kMatTread) { ++paged; break; }
-        }
-        std::printf("[repro] grate presence: paged cells %d, uniform %d\n",
-                    paged, uniform);
-    }
-    for (std::uint32_t ci = 0; ci < kMacroCells && tried < 40; ++ci) {
-        if (w.grid().types()[ci] != kMatTread) continue; // однородная
-        const int cx = static_cast<int>(ci % kMacroDim);
-        const int cy = static_cast<int>((ci / kMacroDim) % kMacroDim);
-        const int cz = static_cast<int>(ci / (kMacroDim * kMacroDim));
-        // Полоса вдоль Y: режем два разреза по y-соседям (обрезаем нить с
-        // обеих сторон), середина остаётся сегментом в этой клетке.
-        CarveResult res;
-        auto cut = [&](float wx, float wy, float wz) {
-            CarveScratch scr; // СВОЙ scratch каждому разрезу — проверка
-                              // гипотезы «VisitedSet переживает свипы»
-            CarveOp op;
-            op.x = wx; op.y = wy; op.z = wz;
-            op.radius = 1.0f;
-            op.power = 512; // решётка мягкая (24? grate hardness?) — режет
-            op.seed = 99u + ci;
-            res = CarveResult{};
-            const std::int32_t rem = carve_sphere(w, op, scr, res);
-            if (tried < 3)
-                std::printf("[repro]   cut at (%.0f,%.0f,%.0f): removed %d, "
-                            "detached %zu, dirty %zu\n",
-                            wx, wy, wz, rem, res.detached.size(),
-                            res.dirtyCells.size());
-        };
-        const float zc = (cz + 0.9f) * kCellSize; // верхний слой клетки
-        cut((cx + 0.5f) * kCellSize, (cy - 0.5f) * kCellSize, zc);
-        cut((cx + 0.5f) * kCellSize, (cy + 1.5f) * kCellSize, zc);
-        ++tried;
-        // Что осталось в средней клетке?
-        const CellType* pg2 = sm->page(ci);
-        bool stillGrate = false, nowRubble = false;
-        for (int b = 0; b < kSubVoxels; ++b) {
-            if (!w.grid().masks()[ci].test(b)) continue;
-            const CellType m2 =
-                pg2 ? pg2[b] : w.grid().types()[ci];
-            if (m2 == kMatTread) stillGrate = true;
-            if (m2 == material_rubble_of(kMatTread)) nowRubble = true;
-        }
-        if (nowRubble && !stillGrate) ++converted;
-        else if (stillGrate) {
-            ++hung;
-            // Дифференциал: судья НАПРЯМУЮ на висящую клетку — если
-            // конвертирует, дефект в сидинге карва; если нет — в суде.
-            if (hung <= 3) {
-                CarveScratch scr2;
-                CarveResult res2;
-                std::uint32_t one = ci;
-                const std::int32_t conv =
-                    detach_judge_cells(w, &one, 1, scr2, res2);
-                std::printf("[repro]   direct judge on hung cell (%d,%d,%d): "
-                            "converted %d; atoms:",
-                            cx, cy, cz, conv);
-                for (std::size_t k = 0; k < res2.detached.size() && k < 24;
-                     ++k) {
-                    const auto& dv = res2.detached[k];
-                    const int sx = dv.bit & 7, sy = (dv.bit >> 3) & 7,
-                              sz = dv.bit >> 6;
-                    std::printf(" (%d,%d,%d|%d,%d,%d)",
-                                static_cast<int>(dv.cell % kMacroDim),
-                                static_cast<int>((dv.cell / kMacroDim) %
-                                                 kMacroDim),
-                                static_cast<int>(dv.cell /
-                                                 (kMacroDim * kMacroDim)),
-                                sx, sy, sz);
-                }
-                std::printf("\n");
-            }
-        }
-        else ++supported;
-    }
-    std::printf("[repro] grate cells tried %d: converted %d, HUNG %d, "
-                "emptied/other %d\n",
-                tried, converted, hung, supported);
-}
 
 static void test_wave3a_regressions() {
     // 1. Stain SubField clears on recycled World regeneration across modules.
@@ -5138,34 +4610,21 @@ static void test_wave3a_regressions() {
 }
 
 int main() {
-    if (std::getenv("GIGA_GRATE_REPRO") != nullptr) {
-        setvbuf(stdout, nullptr, _IONBF, 0);
-        repro_grate_hang();
-        return 0;
-    }
     // Unbuffered stdio so redirected CI/agent runs show suite progress live
     // instead of looking hung at the first long suite (npcpool/samosbor2).
     setvbuf(stdout, nullptr, _IONBF, 0);
     setvbuf(stderr, nullptr, _IONBF, 0);
     test_inventory();
     test_power_cut_broadphase();
-    test_pool_basics();
-    test_pool_death_keeps_slot();
-    test_relationships();
-    test_design_flag();
     test_event_bus_transient();
     test_event_bus_overflow();
-    test_event_bus_log();
-    test_sheet_columns();
     test_height_maps_to_body();
     test_embody_and_foldback();
     test_npc_ref_generation();
     test_player_is_a_record();
-    test_population_seed();
     test_floor_spec();
     test_seed_from_spec();
     test_floor_registry();
-    test_lattice();
     test_floor_gen();
     test_elevator();
     test_fast_travel();
@@ -5178,9 +4637,6 @@ int main() {
     test_mob_spawn();
     test_spawn_door_gives_legs();
     test_pickup_respects_stack_max();
-    test_mob_spawn_v_shape_in_world();
-    test_palette_separation();
-    test_faction_mix_is_five_wide();
     test_wander_moves_the_crowd();
     test_damage_reports_applied_not_raw();
     test_death_goes_through_one_finalizer();
@@ -5194,11 +4650,8 @@ int main() {
     test_ranged_windup_and_deadzone();
     test_faction_relations();
     test_faction_gates_hunting();
-    test_run_depth();
     test_containers();
-    test_barter_terms();
     test_hunt_all();
-    test_full_loop();
     test_mob_behaviour();
     test_ranged_table();
     test_footsteps_from_physics();
