@@ -378,7 +378,7 @@ void settle_begin(Settlement& s, const World& world, const FloorRooms& rooms) {
         const std::uint16_t owner =
             ri < rooms.records.size() ? rooms.records[ri].owner : 0u;
         const std::size_t bucket =
-            owner <= kFactionCount ? static_cast<std::size_t>(owner) : 0u;
+            owner <= kSocietyCount ? static_cast<std::size_t>(owner) : 0u;
         FactionSpan& sp = s.byOwner[bucket];
         for (std::uint32_t b = 0; b < rf.boxCount; ++b) {
             const std::uint32_t bi = rf.boxFirst + b;
@@ -410,7 +410,7 @@ void commit_slot(Settlement& s, std::size_t ci, int cx, int cy, int cz,
         s.rooms != nullptr ? room_at(*s.rooms, cx, cy, cz) : kNoRoom;
     const bool hasRoom = rid != kNoRoom && rid <= s.rooms->size();
     const std::uint16_t owner = hasRoom ? s.rooms->room_owner(rid) : 0u;
-    if (faction < kFactionCount && hasRoom) {
+    if (faction < kSocietyCount && hasRoom) {
         if (owner == static_cast<std::uint16_t>(faction + 1u))
             ++s.settledOwnOwner;
         else if (owner == 0u)
@@ -512,7 +512,7 @@ bool settle_spot(Settlement& s, std::uint32_t key, vec3 half,
         ++s.homeless;
         return false;
     }
-    if (faction < kFactionCount) {
+    if (faction < kSocietyCount) {
         const std::uint16_t ownOwner = static_cast<std::uint16_t>(faction + 1u);
         const FactionSpan& ownSpan = s.byOwner[ownOwner];
         if (ownSpan.total > 0) {
@@ -529,8 +529,8 @@ bool settle_spot(Settlement& s, std::uint32_t key, vec3 half,
                        neuSpan.total, 0u, true, faction, key ^ 0x4E455554u,
                        half, budget, centreOut))
             return true;
-        for (std::size_t step = 0; step < kFactionCount; ++step) {
-            const std::size_t ob = 1u + ((faction + 1u + step) % kFactionCount);
+        for (std::size_t step = 0; step < kSocietyCount; ++step) {
+            const std::size_t ob = 1u + ((faction + 1u + step) % kSocietyCount);
             if (ob == ownOwner) continue;
             const FactionSpan& sp = s.byOwner[ob];
             if (sp.total == 0) continue;

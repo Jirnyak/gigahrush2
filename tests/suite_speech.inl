@@ -173,7 +173,7 @@ void test_coverage() {
         }
     }
     CHECK(cells == static_cast<int>(kSpeechSituationCount * kFactionCount));
-    CHECK(cells == 65);
+    CHECK(cells == 78); // 13 ситуаций × 6 фракций (пять обществ и «Свои», Ш3)
     CHECK(thin == 0);
     CHECK(mute == 0);
 
@@ -182,9 +182,11 @@ void test_coverage() {
     CHECK(speech_text(0xFFFFu) != nullptr);
     CHECK(speech_text(0xFFFFu)[0] != 0);
     CHECK(speech_text(static_cast<std::uint16_t>(kSpeechLineCount))[0] != 0);
-    // Faction ids past the enum fold by MODULO, not by a mask — the `& 3` bug
-    // [faction.h] records folded Wild onto Citizens.
+    // «Свои» (5, Ш3) и номера за перечнем говорят ОБЩИМ регистром — ровно
+    // джокером, без маски `& 3`, сложившей бы Диких в Жильцов.
     CHECK(speech_line_count(SpeechSituation::Ambient, 5u) ==
+          speech_line_count(SpeechSituation::Ambient, 0xFFu));
+    CHECK(speech_line_count(SpeechSituation::Ambient, 5u) <
           speech_line_count(SpeechSituation::Ambient, 0u));
     CHECK(speech_line_count(SpeechSituation::Ambient, 4u) !=
           speech_line_count(SpeechSituation::Ambient, 0u));

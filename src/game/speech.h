@@ -111,12 +111,13 @@ inline constexpr std::size_t kSpeechSituationCount =
 static_assert(kSpeechSituationCount == 13,
               "the bucket table's major dimension is generated against this");
 
-// The faction axis is `kFactionCount` real slots plus one wildcard. A pick for
+// The faction axis is `kSocietyCount` real slots plus one wildcard. A pick for
 // (situation, faction) draws from the union of the faction's own lines and the
 // wildcard's, which is why a faction with no authored line for a situation is never
-// mute — it simply speaks the common register.
-inline constexpr std::uint8_t kSpeechAnySlot = static_cast<std::uint8_t>(kFactionCount);
-inline constexpr std::size_t kSpeechFactionSlots = kFactionCount + 1u;
+// mute — it simply speaks the common register. «Свои» своих реплик не имеют и
+// говорят общим регистром (слот-джокер).
+inline constexpr std::uint8_t kSpeechAnySlot = static_cast<std::uint8_t>(kSocietyCount);
+inline constexpr std::size_t kSpeechFactionSlots = kSocietyCount + 1u;
 
 // Row count of `data/speech_lines.csv`. The `source_rules` ctest compares the two and
 // fails on drift, the same way it guards `kItemCount` — see the note at the bottom of

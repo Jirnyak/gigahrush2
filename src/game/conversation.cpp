@@ -139,10 +139,14 @@ PartnerProbe probe_partner(const ConvContext& ctx) {
 }
 
 const char* faction_urgent_line(Faction f, UrgentNeed u) {
-    const std::size_t fi = static_cast<std::size_t>(f) % kFactionCount;
+    // Реплики авторские у пяти обществ; «Свои» говорят веткой по умолчанию —
+    // жильцами (как их строка черт ИИ, [ai.h] kFactionTraits).
+    const std::size_t fi = static_cast<std::size_t>(f) < kSocietyCount
+                               ? static_cast<std::size_t>(f)
+                               : static_cast<std::size_t>(Faction::Citizens);
     switch (u) {
         case UrgentNeed::WoundedNoHeal: {
-            static constexpr const char* kLines[kFactionCount] = {
+            static constexpr const char* kLines[kSocietyCount] = {
                 "Задело сильно, бинта в сумке нет. Если есть медицина — выручай через торг.",
                 "Ранен, перевязки нет. Есть бинт или коагулянт — отдай в торге, сочтёмся.",
                 "Плоть сечёт, а повязки нет. Подай бинт через торг — и дверь тебя запомнит.",
@@ -152,7 +156,7 @@ const char* faction_urgent_line(Faction f, UrgentNeed u) {
             return kLines[fi];
         }
         case UrgentNeed::ThirstyNoDrink: {
-            static constexpr const char* kLines[kFactionCount] = {
+            static constexpr const char* kLines[kSocietyCount] = {
                 "Вода на нуле, а краны сухие. Если есть бутылка — неси в торг.",
                 "Фляга сухая, смена длинная. Есть вода — заберу по торгу.",
                 "Горло пересохло, воды нет. Поделишься флягой через торг — зачтётся.",
@@ -162,7 +166,7 @@ const char* faction_urgent_line(Faction f, UrgentNeed u) {
             return kLines[fi];
         }
         case UrgentNeed::HungryNoFood: {
-            static constexpr const char* kLines[kFactionCount] = {
+            static constexpr const char* kLines[kSocietyCount] = {
                 "Пайка кончилась, в сумке шаром покати. Подкинешь еды через торг?",
                 "Паёк вышел, а впереди сектор. Скинешь еды в торге — заберу.",
                 "Живот пуст, а хлеба у нас не осталось. Принесёшь еды в торг — отблагодарим.",
@@ -172,7 +176,7 @@ const char* faction_urgent_line(Faction f, UrgentNeed u) {
             return kLines[fi];
         }
         case UrgentNeed::GunNoAmmo: {
-            static constexpr const char* kLines[kFactionCount] = {
+            static constexpr const char* kLines[kSocietyCount] = {
                 "Оружие есть, а зарядить нечем. Попадутся патроны — неси в торг.",
                 "Ствол при мне, да патрон вышел. Найдёшь боеприпас под калибр — в торг.",
                 "Оружие без патронов молчит. Принесёшь патроны в торг — пойдёт дело.",
@@ -182,7 +186,7 @@ const char* faction_urgent_line(Faction f, UrgentNeed u) {
             return kLines[fi];
         }
         case UrgentNeed::BrokenGear: {
-            static constexpr const char* kLines[kFactionCount] = {
+            static constexpr const char* kLines[kSocietyCount] = {
                 "Вещи изношены вхлам, до верстака не дошёл. Нужна замена через торг.",
                 "Снаряжение битое, держится на честном слове. Нужна замена или починка.",
                 "Вещь износилась, трещит по швам. Нужен целый инструмент в торг.",

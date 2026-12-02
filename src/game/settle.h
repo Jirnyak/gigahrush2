@@ -108,9 +108,9 @@ struct Settlement {
     // объявления; `boxEnd[b]` — сколько клеток в боксах 0..b. Плоско и без
     // куч на зону: место = число, зона места = двоичный поиск.
     std::vector<std::uint32_t> boxEnd;
-    // Индекс по хозяину земли (`0` = нейтральные `owner == 0`, `1..kFactionCount`
-    // = фракция `f = owner - 1`).
-    std::array<FactionSpan, kFactionCount + 1> byOwner;
+    // Индекс по хозяину земли (`0` = нейтральные `owner == 0`, `1..kSocietyCount`
+    // = общество `f = owner - 1`; «Свои» землёй не владеют).
+    std::array<FactionSpan, kSocietyCount + 1> byOwner;
     std::uint32_t total = 0; // размер пространства; 0 зон → весь тор
     std::vector<std::uint64_t> taken; // бит на макроклетку: место занято телом
     // Счёт вслух (S11).

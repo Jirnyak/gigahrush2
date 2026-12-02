@@ -166,7 +166,7 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             int delta = kVerbRelDelta[verb];
             // Своя территория: свидетель из фракции собственника комнаты.
             if (rec != nullptr && rec->owner >= 1 &&
-                rec->owner <= kFactionCount &&
+                rec->owner <= kSocietyCount &&
                 static_cast<std::uint8_t>(rec->owner - 1) == rowW)
                 delta = delta * kVerbTurfMultE3[verb] / 1000;
             // Своя жертва: жертва из фракции свидетеля.

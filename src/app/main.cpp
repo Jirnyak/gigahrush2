@@ -2169,12 +2169,7 @@ Entity possess_a_survivor(Registry& reg, game::NpcPool& pool, LayerId layer) {
     }
     if (chosen == entt::null) return entt::null;
 
-    CameraTag cam;
-    cam.eyeOffset =
-        vec3{0.0f, 0.0f, game::body_eye_height(pool.height_mm(chosenId))};
-    reg.emplace<CameraTag>(chosen, cam);
-    reg.emplace<Controller>(chosen, Controller{game::kWalkSpeedMps, {0, 0, 0}, false});
-    pool.set_player(chosenId, true);
+    game::take_camera(reg, pool, chosen, chosenId);
     clear_inherited_mind(reg, chosen);
     std::fprintf(stderr, "[death] possessed record %u\n", chosenId);
     // Смерть игрока сегодня не имеет НИ ОДНОГО следа на экране (ни экрана, ни
@@ -2247,12 +2242,7 @@ Entity possess_nearest_survivor(Registry& reg, game::NpcPool& pool, LayerId laye
         break;
     }
 
-    CameraTag cam;
-    cam.eyeOffset =
-        vec3{0.0f, 0.0f, game::body_eye_height(pool.height_mm(chosenId))};
-    reg.emplace<CameraTag>(chosen, cam);
-    reg.emplace<Controller>(chosen, Controller{game::kWalkSpeedMps, {0, 0, 0}, false});
-    pool.set_player(chosenId, true);
+    game::take_camera(reg, pool, chosen, chosenId);
     clear_inherited_mind(reg, chosen); // тот же закон, что и на пути смерти
     // Kill tally + cumulative shots/hits follow the mind; the sheet stays with
     // its body (шаг 4 анкеты). Chambered mag stays on oldPlayer. [combat.h]
@@ -10808,7 +10798,7 @@ int main(int argc, char** argv) {
                     // У своей фракции не воруют (кодировка S14.3: 1..count).
                     if (const auto* pref = reg.try_get<game::NpcRef>(player);
                         pref != nullptr && pool.valid(pref->id) &&
-                        roomOwner <= game::kFactionCount &&
+                        roomOwner <= game::kSocietyCount &&
                         pool.faction(pref->id) + 1u == roomOwner)
                         return;
                     game::deed_publish(bus, game::kVerbRob, player,

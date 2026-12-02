@@ -1028,7 +1028,7 @@ static void test_t2_f5_04_liquidator_unarmed_combat_scoring() {
 
 static void test_t2_f5_05_liquidator_corrupted_faction_id_fallback() {
     const FactionTraits& ft = faction_traits(9999u);
-    const FactionTraits& fallback = faction_traits(static_cast<std::uint16_t>(kFactionPlayerRow));
+    const FactionTraits& fallback = faction_traits(static_cast<std::uint16_t>(kFactionOwn));
     CHECK(std::memcmp(&ft, &fallback, sizeof(FactionTraits)) == 0);
 }
 

@@ -30,7 +30,7 @@ constexpr std::uint8_t kCit = static_cast<std::uint8_t>(Faction::Citizens);
 constexpr std::uint8_t kLiq = static_cast<std::uint8_t>(Faction::Liquidators);
 constexpr std::uint8_t kCul = static_cast<std::uint8_t>(Faction::Cultists);
 constexpr std::uint8_t kWld = static_cast<std::uint8_t>(Faction::Wild);
-constexpr std::uint8_t kPly = kFactionPlayerRow;
+constexpr std::uint8_t kPly = kFactionOwn; // «Свои» — фракция игрока (Ш3)
 
 // A bare layer id, not a pushed LevelStack layer: `faction_feud_step` never reads
 // the stack or the grid, so allocating a 128^3 World per case would buy nothing but
@@ -130,18 +130,19 @@ static void test_faction2_all() {
         CHECK(!bodies_hostile(base, pool, kInvalidNpc, wld));
         CHECK(!bodies_hostile(base, pool, pool.count() + 7u, wld));
 
-        // Now the row choice. A player wearing a CULTIST body:
-        //   * diplomatically it is the PLAYER row  -> at(P, Liq) = +25, no fight
-        //   * to a monster it is still a cultist   -> kMobVsFaction[Cul] = +50, ignored
-        // Both must hold at once, and going through the wrong row breaks exactly one
-        // of them, which is why they are asserted together.
+        // Now the row choice. A player wearing a CULTIST body (владелец
+        // 2026-12-01, Ш3: «вселился — стал тем, в кого вселился»): строка — номер
+        // фракции записи, флаг носителя о вражде НИЧЕГО не говорит:
+        //   * diplomatically it is a CULTIST -> at(Cul, Liq) = -50, полиция бьёт
+        //   * to a monster it is a cultist   -> kMobVsFaction[Cul] = +50, ignored
+        // Маскировка обоюдная — оба суда идут по телу, с флагом и без.
         pool.set_player(cul, true);
-        CHECK(rel_row(pool, cul) == kPly);
+        CHECK(rel_row(pool, cul) == kCul);
         CHECK(body_row(pool, cul) == kCul);
-        CHECK(!bodies_hostile(base, pool, cul, liq));   // was hostile as a cultist
+        CHECK(bodies_hostile(base, pool, cul, liq));    // полиция видит культиста
         CHECK(!mob_hostile_to(pool, cul));              // still ignored by monsters
         pool.set_player(cul, false);
-        CHECK(bodies_hostile(base, pool, cul, liq));    // and the grudge comes back
+        CHECK(bodies_hostile(base, pool, cul, liq));    // флаг ничего не менял
     }
 
     // ---- 2. The licence is pure, SCARCE, and expires in whole windows ---------
@@ -230,7 +231,8 @@ static void test_faction2_all() {
 
         const vec3 home{40.0f, 40.0f, 4.0f};
         const NpcId plyId = pool.spawn();
-        pool.faction(plyId) = static_cast<std::uint16_t>(Faction::Citizens);
+        // Герой новой игры — «Свои» (старт делает его таким, [floor_stream.cpp]).
+        pool.faction(plyId) = static_cast<std::uint16_t>(Faction::Own);
         pool.hp(plyId) = 100;
         pool.max_hp(plyId) = 100;
         Entity player = embody_as_player(reg, pool, plyId, kLayer);
@@ -321,7 +323,8 @@ static void test_faction2_all() {
 
         const vec3 home{40.0f, 40.0f, 40.0f};
         const NpcId plyId = pool.spawn();
-        pool.faction(plyId) = static_cast<std::uint16_t>(Faction::Citizens);
+        // Герой новой игры — «Свои» (старт делает его таким, [floor_stream.cpp]).
+        pool.faction(plyId) = static_cast<std::uint16_t>(Faction::Own);
         pool.hp(plyId) = 100;
         pool.max_hp(plyId) = 100;
         Entity player = embody_as_player(reg, pool, plyId, kLayer);
@@ -382,7 +385,8 @@ static void test_faction2_all() {
 
         const vec3 home{40.0f, 40.0f, 4.0f};
         const NpcId plyId = pool.spawn();
-        pool.faction(plyId) = static_cast<std::uint16_t>(Faction::Citizens);
+        // Герой новой игры — «Свои» (старт делает его таким, [floor_stream.cpp]).
+        pool.faction(plyId) = static_cast<std::uint16_t>(Faction::Own);
         pool.hp(plyId) = 100;
         pool.max_hp(plyId) = 100;
         Entity player = embody_as_player(reg, pool, plyId, kLayer);
@@ -535,7 +539,8 @@ static void test_faction2_all() {
 
         const vec3 home{40.0f, 40.0f, 4.0f};
         const NpcId pid = pool.spawn();
-        pool.faction(pid) = static_cast<std::uint16_t>(Faction::Liquidators);
+        // Герой новой игры — «Свои» (Ш3): его деяния гнут строку «Своих».
+        pool.faction(pid) = static_cast<std::uint16_t>(Faction::Own);
         pool.hp(pid) = 100;
         pool.max_hp(pid) = 100;
         Entity player = embody_as_player(reg, pool, pid, kLayer);
@@ -666,7 +671,9 @@ static void test_faction2_all() {
         // Свидетель ИЗ ФРАКЦИИ АКТОРА дипломатию не двигает (свои — прест-
         // упление, не дипломатия); ТРЕТЬЯ фракция братоубийство судит.
         {
-            pool.set_player(pid, false);
+            // Актор-ликвидатор: строка — номер фракции записи (флаг носителя о
+            // вражде не говорит), поэтому сменить строку — сменить фракцию.
+            pool.faction(pid) = static_cast<std::uint16_t>(Faction::Liquidators);
             CHECK(rel_row(pool, pid) == kLiq);
             const std::int8_t before = rel.at(kLiq, kCit);
             NpcId sameRow = 0;
@@ -682,7 +689,7 @@ static void test_faction2_all() {
             CHECK(wt.changes == 1);
             CHECK(rel.at(kLiq, kCit) == before - 10);
             CHECK(rel.at(kLiq, kLiq) == 100); // диагональ не тронута
-            pool.set_player(pid, true);
+            pool.faction(pid) = static_cast<std::uint16_t>(Faction::Own);
             bus.clear();
         }
 
@@ -708,12 +715,9 @@ static void test_faction2_all() {
             bus.clear();
         }
 
-        // Rebirth. The player's row and column go back to authored; the world's
-        // own politics do not.
-        rel.add_mutual(kCit, kLiq, -70);
-        rel.reset_player_row_col();
-        CHECK(rel.at(kPly, kCit) == 50);              // forgiven
-        CHECK(!bodies_hostile(rel, pool, pid, bystander));
+        // `reset_player_row_col` («перерождение прощает») снесён 2026-12-01 (Ш3):
+        // читателей в src не было, а строка игрока стала строкой «Своих» —
+        // память мира, как у любой фракции.
     }
 
     // ---- 6б. ЦЕНА СВИДЕТЕЛЯ (§66) и отсечки до луча --------------------------

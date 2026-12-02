@@ -57,18 +57,19 @@ struct LineUnion {
 };
 
 LineUnion line_union(SpeechSituation s, std::uint16_t faction) {
-    // MODULO, not a mask: five factions is not a power of two, and `& 3` is exactly
-    // the bug [faction.h] records — it silently folded Wild onto Citizens.
-    const std::uint8_t slot =
-        static_cast<std::uint8_t>(faction % static_cast<std::uint16_t>(kFactionCount));
-    const SpeechBucket& sp = speech_bucket(s, slot);
+    // Своя полка — только у обществ; «Свои» (Ш3) и номера за перечнем говорят
+    // общим регистром (джокер), без маски `& 3`, сложившей бы Диких в Жильцов.
     const SpeechBucket& an = speech_bucket(s, kSpeechAnySlot);
     LineUnion u;
-    u.specFirst = sp.first;
-    u.specCount = sp.count;
+    if (faction < kSocietyCount) {
+        const SpeechBucket& sp =
+            speech_bucket(s, static_cast<std::uint8_t>(faction));
+        u.specFirst = sp.first;
+        u.specCount = sp.count;
+    }
     u.anyFirst = an.first;
     u.anyCount = an.count;
-    u.total = static_cast<std::uint32_t>(sp.count) + static_cast<std::uint32_t>(an.count);
+    u.total = static_cast<std::uint32_t>(u.specCount) + static_cast<std::uint32_t>(an.count);
     return u;
 }
 

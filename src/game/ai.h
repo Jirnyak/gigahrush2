@@ -497,12 +497,11 @@ inline float jitter_signed(std::uint32_t channelSeed, float amp) {
 
 // --- Faction traits ---------------------------------------------------------
 // With no occupation layer yet ([npcs.md]), the scorer's behavioural traits
-// resolve purely from faction. The table is kFactionCount + 1 rows wide because
-// `kFactionPlayerRow` ([faction_relations.h]) is a real index a pool row can
-// hold; the player row equals the Citizen row, which is the reference's
-// "default" branch. `workDrive` is the reference default 0.5 everywhere until
-// occupations land.
-inline constexpr std::size_t kAiTraitRows = kFactionCount + 1;
+// resolve purely from faction. The table is kFactionCount rows wide: «Свои»
+// ([faction.h], фракция игрока, Ш3) — настоящая строка, которую держит запись;
+// она равна строке жильцов, ветке «по умолчанию» эталона. `workDrive` is the
+// reference default 0.5 everywhere until occupations land.
+inline constexpr std::size_t kAiTraitRows = kFactionCount;
 struct FactionTraits {
     float duty;
     float sociability;
@@ -517,7 +516,7 @@ inline constexpr FactionTraits kFactionTraits[kAiTraitRows] = {
     /* Cultists    */ {0.62f, 0.32f, 0.60f, 0.35f, 0.58f, 0.50f},
     /* Scientists  */ {0.74f, 0.48f, 0.32f, 0.50f, 0.08f, 0.50f},
     /* Wild        */ {0.55f, 0.25f, 0.60f, 0.35f, 0.42f, 0.50f},
-    /* Player row  */ {0.55f, 0.48f, 0.32f, 0.50f, 0.08f, 0.50f},
+    /* Own (Свои)  */ {0.55f, 0.48f, 0.32f, 0.50f, 0.08f, 0.50f},
 };
 // Clamp rather than modulo: folding an out-of-range faction onto Citizens would
 // repeat the `faction & 3` bug that silently made Wild behave like a citizen.

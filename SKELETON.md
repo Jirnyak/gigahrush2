@@ -775,7 +775,7 @@ Patrol < Flee`, сильнее — больше, ноль есть «заявк�
 | `Chase` | погоня: восприятие (зрение) и погоня моба за жертвой — ОДНОЙ дверью пеленга `steer_pursue@src/game/guide.h` (CANON S30 п.5: жертва в другой зоне — нав в её зону) | `Zone` / `Dir` / `Hold` ближе меры хода | `src/game/perceive.cpp:278 «                    steer_claim(reg, e, tick, SteerRank::Chase, chase))»` и `src/game/wander.cpp:391 «                        steer_claim(reg, e, tick, SteerRank::Chase, chase);»` |
 | `Noise` | слух (восприятие) — та же дверь пеленга, к точке | `Zone` / `Dir` / `Hold` | `src/game/perceive.cpp:322 «            steer_claim(reg, e, tick, SteerRank::Noise, heard))»` |
 | `Walk` | прогулка + заморозка взглядом | `Zone` / `Hold` | `src/game/wander.cpp:542 «                    target_zone(wt.zone, speed));»` и `src/game/wander.cpp:413 «            steer_claim(reg, e, tick, SteerRank::Walk, target_hold());»` |
-| `Feud` | вражда (с 2026-11-30 — заявитель, скорости не пишет; стоит в кадре ДО писателя): стоять у выстрела и в замахе, к врагу — дверью пеленга `steer_pursue@src/game/guide.h` | `Hold` / `Zone` / `Dir` | `src/game/faction_relations.cpp:296 «            // Стоит и бьёт: владеемый ноль заявкой.»` и `src/game/faction_relations.cpp:307 «                steer_claim(reg, e, tick, SteerRank::Feud, walk);»` |
+| `Feud` | вражда (с 2026-11-30 — заявитель, скорости не пишет; стоит в кадре ДО писателя): стоять у выстрела и в замахе, к врагу — дверью пеленга `steer_pursue@src/game/guide.h` | `Hold` / `Zone` / `Dir` | `src/game/faction_relations.cpp:290 «            // Стоит и бьёт: владеемый ноль заявкой.»` и `src/game/faction_relations.cpp:301 «                steer_claim(reg, e, tick, SteerRank::Feud, walk);»` |
 
 «Кто-то сильнее уже заявил» — один вопрос, `steer_claimed_by_stronger@src/game/guide.h`,
 и он стоит ДО всей работы заявителя, а не перед записью скорости: у вражды и
@@ -831,7 +831,7 @@ CANON S25.6) и вражда. Слух переехал в восприятие 
 угрозу (`IntentFlee` — единственный интент, который заявляет `Flee`).
 
 **Названное следствие:** идущее по делу тело не драчливо — вражда уступает
-рангу `Errand` (`src/game/faction_relations.cpp:236 «        if (steer_claimed_by_stronger(reg, e, SteerRank::Feud, tick)) continue;»`),
+рангу `Errand` (`src/game/faction_relations.cpp:230 «        if (steer_claimed_by_stronger(reg, e, SteerRank::Feud, tick)) continue;»`),
 и теперь это свойство выражено сравнением, а не порядком вызовов.
 
 **Чего это НЕ закрыло:** интент и место решаются двумя разными функциями над

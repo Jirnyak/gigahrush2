@@ -168,15 +168,7 @@ Entity embody_as_player(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     Entity e = embody(reg, pool, id, layer);
     if (e == entt::null) return e;
 
-    // The camera sits at THIS body's eye height, so swapping into a shorter or
-    // taller record immediately views from its stature.
-    CameraTag cam;
-    cam.eyeOffset = vec3{0.0f, 0.0f, body_eye_height(pool.height_mm(id))};
-    reg.emplace<CameraTag>(e, cam);
-    // Скорость — шаг закона походки ([game/guide.h]); дальше её каждый тик
-    // переписывает оболочка той же дверью `gait_speed`, что ведёт жителя.
-    // (Прежние 7.0 — третий дом особой скорости игрока, снесён 2026-12-01.)
-    reg.emplace<Controller>(e, Controller{kWalkSpeedMps, {0, 0, 0}, false});
+    take_camera(reg, pool, e, id);
 
     // Лист игрока своего ролла больше не имеет: его положил `embody` из строки,
     // как любому телу (шаг 3 анкеты). Строка рождается с роллом `random_rpg`
@@ -186,9 +178,24 @@ Entity embody_as_player(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     // hand, so a fresh embodiment fights with fists until `equip` says
     // otherwise. No auto-equip — its absence here is the design, not a gap.
     reg.emplace_or_replace<Equipped>(e, Equipped{});
-
-    pool.set_player(id, true);
     return e;
+}
+
+void take_camera(Registry& reg, NpcPool& pool, Entity e, NpcId id) {
+    // The camera sits at THIS body's eye height, so swapping into a shorter or
+    // taller record immediately views from its stature.
+    CameraTag cam;
+    cam.eyeOffset = vec3{0.0f, 0.0f, body_eye_height(pool.height_mm(id))};
+    reg.emplace_or_replace<CameraTag>(e, cam);
+    // Скорость — шаг закона походки ([game/guide.h]); дальше её каждый тик
+    // переписывает оболочка той же дверью `gait_speed`, что ведёт жителя.
+    // (Прежние 7.0 — третий дом особой скорости игрока, снесён 2026-12-01.)
+    reg.emplace_or_replace<Controller>(e,
+                                       Controller{kWalkSpeedMps, {0, 0, 0}, false});
+    pool.set_player(id, true);
+    // Фракцию дверь НЕ трогает (владелец 2026-12-01): вселился — стал тем, в
+    // кого вселился, вражда и маскировка следуют за телом, как анкета.
+    // «Своим» запись делает только старт новой игры ([floor_stream.cpp]).
 }
 
 void sheets_to_rows(const Registry& reg, NpcPool& pool) {

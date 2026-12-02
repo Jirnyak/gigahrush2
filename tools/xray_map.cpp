@@ -826,7 +826,7 @@ void render_mode_pop(Image& img, WorldContext& ctx, const ToolOptions& opt) {
     // цвета выписаны литералами, рано или поздно начинает врать о картинке.
     {
         static const char* kNames[kFactionCount] = {
-            "Citizens", "Liquidators", "Cultists", "Scientists", "Wild"};
+            "Citizens", "Liquidators", "Cultists", "Scientists", "Wild", "Own"};
         for (std::size_t fi = 0; fi < kFactionCount; ++fi) {
             const vec3 lc = faction_color(static_cast<std::uint16_t>(fi), 0u);
             const int col = (fi % 2 == 0) ? legX + 8 : legX + 160;

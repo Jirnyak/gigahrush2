@@ -1,5 +1,6 @@
 #include "game/floor_stream.h"
 
+#include "game/faction.h" // kFactionOwn — герой новой игры «Свои» (Ш3)
 #include "game/needs.h" // needs_new_trip — начало поездки, шаг новой игры
 
 #include <algorithm> // std::sort — порядок расселения не зависит от случая
@@ -237,7 +238,12 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
         playerId == kInvalidNpc && designate != kInvalidNpc &&
         !pool.embodied(designate) &&
         std::find(crowd.begin(), crowd.end(), designate) != crowd.end();
-    if (needPlayer) order.push_back(designate);
+    if (needPlayer) {
+        order.push_back(designate);
+        // ГЕРОЙ НОВОЙ ИГРЫ — «СВОИ» (Ш3) ДО места: доселение судит хозяина
+        // земли по фракции, и повторный вход обязан поставить героя туда же.
+        pool.faction(designate) = kFactionOwn;
+    }
     for (NpcId id : crowd)
         if (!(needPlayer && id == designate)) order.push_back(id);
     std::sort(order.begin() + (needPlayer ? 1 : 0), order.end());
@@ -296,6 +302,12 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
             // клока: тело, ставшее носителем камеры здесь, начинает сытым
             // (решение владельца 2026-11-14, [game/needs.h] needs_new_trip).
             needs_new_trip(pool, id);
+            // ГЕРОЙ НОВОЙ ИГРЫ — «СВОИ» (владелец 2026-12-01, CANON S19: «в
+            // начале он один, но смысл в этом»): строка вражды — номер
+            // фракции записи. Здесь, а не в двери камеры: вселение фракцию не
+            // меняет. Назначенный стал «Своим» ещё до места (выше); сюда
+            // доходит и запасной носитель, если назначенному места не нашлось.
+            pool.faction(id) = kFactionOwn;
         }
         fm.bodies.push_back(e);
 

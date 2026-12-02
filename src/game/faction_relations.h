@@ -4,15 +4,17 @@
 // makes them matter: a 6x6 signed matrix, mutable at runtime, that decides whether
 // two bodies in a corridor walk past each other or fight.
 //
-// **The sixth row is the PLAYER, not samosbor.** Samosbor is a territory owner with
-// no diplomacy — it holds ground and colour (#e64e5c, reserved, see faction.h) and
-// has no matrix row at all. Monsters are likewise not a row: they get a separate
-// fixed vector, because a monster's disposition never changes.
+// **The sixth row is «Свои» — the PLAYER's faction, not samosbor.** Samosbor is a
+// territory owner with no diplomacy — it holds ground and colour (#e64e5c,
+// reserved, see faction.h) and has no matrix row at all. Monsters are likewise not
+// a row: they get a separate fixed vector, because a monster's disposition never
+// changes.
 //
-// The player gets a row without becoming a singleton, which is the whole trick: the
-// row is selected by the `NpcPlayer` bit on an ordinary record ([npcs.md]), so
-// "the player" is still just whichever record currently carries it. Possess a new
-// body after death and the row follows the bit, not a pointer.
+// С Ш3 (владелец 2026-12-01, CANON S19) «Свои» — настоящая строка перечня
+// `Faction`, и строка записи — номер её фракции, у игрока тоже: синглтона нет,
+// флага в суждении нет, а в «Своих» можно принять второго (спутника) без кода.
+// «Своим» запись делает старт новой игры; вселение фракцию не меняет —
+// вселился в культиста, стал культистом (владелец 2026-12-01).
 //
 // ---------------------------------------------------------------------------
 // **The matrix was dead until 2026-07-29, and the audit trail is in this tree.**
@@ -53,7 +55,7 @@ namespace giga::game {
 
 struct ZoneNav;
 
-// Ширина строк (`kRelFactionCount`, строка фракции игрока `kFactionPlayerRow`),
+// Ширина строк (`kRelFactionCount`, строка «Своих» `kFactionOwn`),
 // порог вражды `kHostileRelation` и неизменный вектор монстров `kMobVsFaction` —
 // словарь [faction.h] (класс T): числа о фракциях, а не состояние матрицы
 // (срез 6 лестницы S33, 2026-12-01).
@@ -83,11 +85,9 @@ struct FactionRelations {
     // Restore the authored starting matrix.
     void reset();
 
-    // Rebirth: wipe ONLY the player's row and column back to their authored values
-    // — 11 of the 36 cells — and leave the other 25 exactly as the world has bent
-    // them. Faction-to-faction politics are the world's memory and must survive;
-    // the reborn actor simply is not recognised as the player yet.
-    void reset_player_row_col();
+    // `reset_player_row_col` СНЕСЁН 2026-12-01 (Ш3): читателей в src не было
+    // (только тесты на сам символ), а строка игрока стала строкой фракции
+    // «Свои» — её отношения есть память мира, как у любой другой.
 };
 static_assert(sizeof(FactionRelations) == 36);
 
@@ -100,9 +100,8 @@ static_assert(sizeof(FactionRelations) == 36);
 extern const FactionRelations kBaseFactionMatrix;
 
 
-// Which matrix row a record occupies. This is the one mechanism that gives the
-// player a row without a player singleton: it is the NpcPlayer bit, not an id or a
-// pointer, that selects row 5.
+// Which matrix row a record occupies: the number of its faction, the player's
+// record included («Свои», row 5) — no singleton, no flag.
 std::uint8_t rel_row(const NpcPool& pool, NpcId id);
 
 // Строка ТЕЛА (`body_row`) и «добыча ли тело для монстра» (`mob_hostile_to`) —

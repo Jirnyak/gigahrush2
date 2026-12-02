@@ -26,21 +26,22 @@ namespace {
 // Колонки `cx/cy/cz` строки пула остались: их пишут `fold_back` и поездка
 // лифта, читает прибытие носителя камеры.
 
-// Sample a faction 0..3 from relative weights. Zero total falls back to a flat
-// spread so a blank spec still produces a mixed crowd rather than all faction 0.
-std::uint16_t sample_faction(const std::uint8_t mix[kFactionCount],
+// Sample a SOCIETY from relative weights (население «Своих» не рождает —
+// [faction.h] kSocietyCount). Zero total falls back to a flat spread so a blank
+// spec still produces a mixed crowd rather than all faction 0.
+std::uint16_t sample_faction(const std::uint8_t mix[kSocietyCount],
                             std::uint32_t r) {
     std::uint32_t total = 0;
-    for (std::size_t f = 0; f < kFactionCount; ++f) total += mix[f];
+    for (std::size_t f = 0; f < kSocietyCount; ++f) total += mix[f];
     if (total == 0)
-        return static_cast<std::uint16_t>(r % kFactionCount);
+        return static_cast<std::uint16_t>(r % kSocietyCount);
     std::uint32_t pick = r % total;
     std::uint32_t acc = 0;
-    for (std::uint16_t f = 0; f < kFactionCount; ++f) {
+    for (std::uint16_t f = 0; f < kSocietyCount; ++f) {
         acc += mix[f];
         if (pick < acc) return f;
     }
-    return static_cast<std::uint16_t>(kFactionCount - 1);
+    return static_cast<std::uint16_t>(kSocietyCount - 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -256,7 +257,7 @@ NpcId seed_floor_population(NpcPool& pool, int floor, std::uint32_t n,
     FloorSpec uniform{};
     uniform.name = "uniform";
     uniform.population = n;
-    for (std::size_t f = 0; f < kFactionCount; ++f) uniform.factionMix[f] = 1;
+    for (std::size_t f = 0; f < kSocietyCount; ++f) uniform.factionMix[f] = 1;
     uniform.hostility = 0.0f;
     uniform.minAge = 1;
     uniform.maxAge = 100;

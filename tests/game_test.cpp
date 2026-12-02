@@ -1888,9 +1888,10 @@ static void test_palette_separation() {
         return dr * dr + dg * dg + db * db;
     };
 
-    // Five factions, and the index must wrap by modulo, not fold: the `faction & 3`
-    // mask this replaced silently mapped Wild onto Citizens.
-    static_assert(kFactionCount == 5, "five factions");
+    // Six factions (five societies and «Свои», Ш3), and the index must wrap by
+    // modulo, not fold: the `faction & 3` mask this replaced silently mapped Wild
+    // onto Citizens.
+    static_assert(kFactionCount == 6, "five societies and the player's own");
     for (std::uint16_t f = 0; f < kFactionCount; ++f)
         CHECK(d2(faction_color(f, 0u),
                  faction_color(static_cast<std::uint16_t>(f + kFactionCount), 0u))
@@ -2864,7 +2865,7 @@ static void test_faction_relations() {
     const std::uint8_t cul = static_cast<std::uint8_t>(Faction::Cultists);
     const std::uint8_t sci = static_cast<std::uint8_t>(Faction::Scientists);
     const std::uint8_t wld = static_cast<std::uint8_t>(Faction::Wild);
-    const std::uint8_t ply = kFactionPlayerRow;
+    const std::uint8_t ply = kFactionOwn; // «Свои» — фракция игрока (Ш3)
 
     // Wild against everyone; cultists against the police only.
     CHECK(m.hostile(wld, cit) && m.hostile(wld, liq) && m.hostile(wld, cul));
@@ -2885,16 +2886,14 @@ static void test_faction_relations() {
     CHECK(m.add_mutual(cit, liq, -10000) == -128);   // clamps, does not wrap
     CHECK(m.add_mutual(cit, liq, 100000) == 127);
 
-    // Rebirth: the player's row and column reset; the world's memory does not.
+    // The player's standing is a faction row like any other («Свои», Ш3): the
+    // world bends it and nothing resets it (`reset_player_row_col` снесён).
     m.reset();
     m.add_mutual(cit, liq, -30);          // the world bends
     m.add_mutual(ply, liq, -30);          // and so does the player's standing
     CHECK(m.at(cit, liq) == 20);
     CHECK(m.at(ply, liq) == -5);
-    m.reset_player_row_col();
-    CHECK(m.at(cit, liq) == 20);          // survived — this is the point
-    CHECK(m.at(ply, liq) == 25);          // back to authored
-    CHECK(m.at(liq, ply) == 25);          // and the column too
+    CHECK(m.at(liq, ply) == -5);          // symmetric
 
     // Monsters: cultists are the one society they leave alone.
     CHECK(kMobVsFaction[cul] > 0);
@@ -2914,7 +2913,9 @@ static void test_faction_relations() {
     CHECK(mob_hostile_to(pool, b));
 
     pool.set_player(a, true);
-    CHECK(rel_row(pool, a) == ply);       // the bit moved the DIPLOMATIC row
+    // Флаг носителя строку вражды НЕ двигает (Ш3, владелец 2026-12-01:
+    // вселился — стал тем, в кого вселился): культист для людей и монстров.
+    CHECK(rel_row(pool, a) == cul);
     // ...but NOT what a monster sees. A monster does not care who is driving, only
     // what body is in front of it — so a player wearing a cultist body is still
     // ignored. Going through rel_row here was a live bug: the player row (-100)
@@ -4982,7 +4983,8 @@ static void test_faction_gates_hunting() {
         CHECK(!mob_hostile_to(p, id));
         p.set_player(id, true);
         CHECK(!mob_hostile_to(p, id));   // still ignored while BEING the player
-        CHECK(rel_row(p, id) == kFactionPlayerRow);   // diplomacy still sees a player
+        // Вражда — тоже по телу (Ш3): флаг носителя о строке ничего не говорит.
+        CHECK(rel_row(p, id) == static_cast<std::uint8_t>(Faction::Cultists));
     }
 
     // A citizen is prey and loses HP.

@@ -78,9 +78,10 @@ struct FloorSpec {
     FloorKind kind;
     const char* name;            // static label for HUD/debug
     std::uint32_t population;     // how many alife records to seed here
-    // Relative weights of the five factions (any scale). FIVE, not four: an
-    // earlier four-slot version silently folded Wild onto Citizens.
-    std::uint8_t factionMix[kFactionCount];
+    // Relative weights of the five SOCIETIES (any scale). FIVE, not four: an
+    // earlier four-slot version silently folded Wild onto Citizens. «Своих»
+    // этаж не заселяет — они не общество ([faction.h] kSocietyCount).
+    std::uint8_t factionMix[kSocietyCount];
     float hostility;             // 0..1 monster spawn-weight multiplier (used once mobs land)
     std::uint8_t minAge;         // demographic window: youngest resident...
     std::uint8_t maxAge;         // ...and oldest

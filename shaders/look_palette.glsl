@@ -34,10 +34,10 @@ const vec3 kEyeSet[4] = vec3[4](
 const vec3 kGreyHair = vec3(0.658824, 0.650980, 0.627451);
 
 // Гамма [фракция * 5 + слот] (слоты: top, bottom, shoes, accent, headwear; порядок фракций —
-// enum Faction: Citizens, Liquidators, Cultists, Scientists, Wild). x,y — оттенок (x < 0 — любой), z,w —
+// enum Faction: Citizens, Liquidators, Cultists, Scientists, Wild, Own). x,y — оттенок (x < 0 — любой), z,w —
 // насыщенность; kGamutValue — яркость.
-const uint kGamutFactions = 5u;
-const vec4 kGamutHueSat[25] = vec4[25](
+const uint kGamutFactions = 6u;
+const vec4 kGamutHueSat[30] = vec4[30](
     vec4(-1.0000, -1.0000, 0.1000, 0.4200),
     vec4(-1.0000, -1.0000, 0.0600, 0.3500),
     vec4(-1.0000, -1.0000, 0.1000, 0.4500),
@@ -62,8 +62,13 @@ const vec4 kGamutHueSat[25] = vec4[25](
     vec4(0.0600, 0.1200, 0.2500, 0.5000),
     vec4(-1.0000, -1.0000, 0.1000, 0.4000),
     vec4(0.1000, 0.1400, 0.6000, 0.8500),
-    vec4(0.0600, 0.1200, 0.2500, 0.5500));
-const vec2 kGamutValue[25] = vec2[25](
+    vec4(0.0600, 0.1200, 0.2500, 0.5500),
+    vec4(-1.0000, -1.0000, 0.1000, 0.4200),
+    vec4(-1.0000, -1.0000, 0.0600, 0.3500),
+    vec4(-1.0000, -1.0000, 0.1000, 0.4500),
+    vec4(0.3000, 0.3600, 0.5500, 0.8000),
+    vec4(-1.0000, -1.0000, 0.2500, 0.6500));
+const vec2 kGamutValue[30] = vec2[30](
     vec2(0.2600, 0.7000),
     vec2(0.1600, 0.5000),
     vec2(0.1200, 0.3800),
@@ -88,6 +93,11 @@ const vec2 kGamutValue[25] = vec2[25](
     vec2(0.1000, 0.3000),
     vec2(0.0600, 0.1800),
     vec2(0.5500, 0.8000),
-    vec2(0.1200, 0.3200));
+    vec2(0.1200, 0.3200),
+    vec2(0.2600, 0.7000),
+    vec2(0.1600, 0.5000),
+    vec2(0.1200, 0.3800),
+    vec2(0.5500, 0.8500),
+    vec2(0.3500, 0.8000));
 
 #endif // GIGA_LOOK_PALETTE

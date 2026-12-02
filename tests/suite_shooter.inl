@@ -277,9 +277,12 @@ void loadout_module_overrides_faction() {
     CHECK(loadout_pick(table, 3, wild, nullptr) == &table[0]);
     CHECK(loadout_pick(table, 3, cit, "Blame") == &table[2]);
     CHECK(loadout_pick(table, 3, liq, "Blame") == nullptr);
-    // Живые данные: умолчание есть у КАЖДОЙ фракции (генератор это требует).
-    for (std::uint16_t f = 0; f < kFactionCount; ++f)
+    // Живые данные: умолчание есть у КАЖДОГО общества (генератор это
+    // требует). «Свои» (Ш3) население не рождает — профиля у них нет, и выдача
+    // зовущего (`population.cpp`, гейт `if (lo)`) это держит.
+    for (std::uint16_t f = 0; f < kSocietyCount; ++f)
         CHECK(loadout_pick(kLoadoutTable, kLoadoutCount, f, nullptr) != nullptr);
+    CHECK(loadout_pick(kLoadoutTable, kLoadoutCount, kFactionOwn, nullptr) == nullptr);
     // Бюджет профиля — доля капа полосы ЭТОГО этажа.
     const LootQuery q = loot_query_of(table[1], 5);
     CHECK(q.budget == kLootValueCap[economy_band(5)] * 900 / 100);
