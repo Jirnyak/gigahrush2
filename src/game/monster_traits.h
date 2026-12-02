@@ -221,12 +221,11 @@ static_assert(offsetof(MonsterTraits, wetMoveX100) == 8, "the byte prefix moved"
 // default row and are NOT a gap — see `monster_traits_unauthored_reason` for why each
 // one has no trait to port.
 //
-// Declared here, in the shape `tools/check_source_rules.cmake` rule 7 can regex, so a
-// CSV edit without a regenerate fails the gate instead of shipping silently. That gate
-// row is not yet added — see the handoff.
-inline constexpr std::size_t kMonsterTraitRows = 21;
-static_assert(kMonsterTraitRows < kMobKindCount,
-              "a fully authored table would mean the default row is dead");
+// ПРОИЗВОДНОЕ таблицы (CANON S34, З1): число пишет генератор в
+// monster_traits_table.cpp, правило 7 tools/check_source_rules.cmake сверяет его со
+// строками CSV — правка CSV без перегенерации краснеет без питона. Рукописного пина
+// нет: новая строка черт — одна строка CSV.
+extern const std::size_t kMonsterTraitRows;
 
 // Generated from data/monster_traits.csv by tools/gen_monster_traits.py into
 // src/game/monster_traits_table.cpp. DENSE: one entry per MobKind, in kMobTable

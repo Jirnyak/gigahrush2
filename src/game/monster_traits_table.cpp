@@ -15,6 +15,10 @@ constexpr std::uint8_t t(TerrainPref v) { return static_cast<std::uint8_t>(v); }
 constexpr std::uint16_t b(BaitBit v) { return static_cast<std::uint16_t>(v); }
 } // namespace
 
+// Авторских строк data/monster_traits.csv — производное, его сверяет правило 7
+// tools/check_source_rules.cmake (CSV правлен без перегенерации — красный).
+const std::size_t kMonsterTraitRows = 21;
+
 const std::array<MonsterTraits, kMobKindCount> kMonsterTraits = {{
     // [0] SBORKA  monster_bait.ts:74 BAIT_TRAITS_BY_ECOLOGY_TAG.monster_sborka
     MonsterTraits{ {0, 0, 0, 0, 0, 0}, t(TerrainPref::Any),

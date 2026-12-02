@@ -418,8 +418,8 @@ endmacro()
 
 _giga_csv_vs_header("data/items.csv" "src/game/item_table.h"
     "kItemCount[ \t]*=[ \t]*([0-9]+)" "item")
-_giga_csv_vs_header("data/mobs.csv" "src/game/mob_table.h"
-    "kMobKindCount[ \t]*==[ \t]*([0-9]+)" "mob kind")
+_giga_csv_vs_header("data/mobs.csv" "src/game/mob_kind.h"
+    "kMobKindCount[ \t]*=[ \t]*([0-9]+)" "mob kind")
 _giga_csv_vs_header("data/loadouts.csv" "src/game/loadout_table.h"
     "kLoadoutCount[ \t]*=[ \t]*([0-9]+)u" "loadout profile")
 # Melee weapons were shipping OUTSIDE this gate — a third generated table with the
@@ -505,9 +505,9 @@ endif()
 # law as interactables (ParticleBurst stores the row index), same drift hazard.
 _giga_csv_vs_header("data/particles.csv" "src/game/particle_table.h"
     "kParticleKindCount[ \t]*=[ \t]*([0-9]+)" "particle")
-# Monster traits — hand-maintained header mirroring the ported TS bait/resist
-# table, so it drifts the moment a row is added to the CSV alone.
-_giga_csv_vs_header("data/monster_traits.csv" "src/game/monster_traits.h"
+# Monster traits — число авторских строк пишет генератор в .cpp (CANON S34, З1);
+# правка CSV без перегенерации расходится с ним и краснеет здесь.
+_giga_csv_vs_header("data/monster_traits.csv" "src/game/monster_traits_table.cpp"
     "kMonsterTraitRows[ \t]*=[ \t]*([0-9]+)" "monster traits")
 # Verb vocabulary (CANON S12.2-S12.3, rooms-object gate A) — K = kVerbCount is
 # the length of EVERY verb-indexed vector (prop offer, item satisfy, room

@@ -16,6 +16,8 @@
 // (SCULPTURE, GNOME) are included because they exist in code.
 #pragma once
 
+#include "game/mob_kind.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -27,24 +29,9 @@ namespace giga::game {
 // Kinds
 // ---------------------------------------------------------------------------
 
-// Row index into kMobTable. Order matches the reference enum so saves and the
-// source CSV stay comparable; `MobDef::kind` re-states it for a load-time assert.
-enum class MobKind : std::uint8_t {
-    Sborka = 0, Tvar, Polzun, Betonnik, Zombie, Eye, Nightmare, Shadow, Rebar,
-    Matka, Idol, Mancobus, Herald, Creator, Spirit, Robot, Shovnik, Lampovy,
-    Pechateed, Paragraph, Nelyud, Krysnozhka, Kostorez, Safeguard,
-    BlackLiquidator, KhorovayaMatka, Slimevik, Sobrannyy, ZhornayaTvar,
-    Bezekhiy, Pseudolift, Slepoglaz, Olgoy, VodyanoyKoshmar, Lampoglaz,
-    Tumannik, Chernosliz, Rzhavnik, Betonoed, Panelnik, Paupsina, Borshchevik,
-    Obzhivalshchik, HeadSlug, Protokolnik, DikiyMertvyak, Kontorshchik,
-    TonkayaTen, KantselyarskiyIdol, LozhnyyDukh, ChervieAvatar, PomoynyRoy,
-    Sculpture, TrubnyyAvtomat, Lotochnik, Treskotnik, ZakalennayaArmatura,
-    GlubinnayaTen, GreenDog, SlimeWoman, Gnilushka, MukhozhukHost, FogShark,
-    BloodPlant, Swarm, SporeCarpet, Lishennyy, Gnome,
-    Count
-};
-inline constexpr std::size_t kMobKindCount = static_cast<std::size_t>(MobKind::Count);
-static_assert(kMobKindCount == 68, "the reference has exactly 68 monster kinds");
+// Row index into kMobTable — GENERATED (mob_kind.h): enumerator name = the CSV
+// `id` in CamelCase, value = row order. `MobDef::kind` re-states it for a
+// load-time assert. Count is the CSV's, never a hand pin (CANON S34, З1).
 
 // HP-banded, DERIVED — the reference authors no tier field anywhere.
 enum class MobTier : std::uint8_t { Trash, Light, Medium, Heavy, Elite, Boss, Count };

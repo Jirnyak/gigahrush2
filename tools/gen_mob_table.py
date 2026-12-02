@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
-"""Generate src/game/mob_table.cpp from data/mobs.csv.
+"""Generate src/game/mob_table.cpp and src/game/mob_kind.h from data/mobs.csv.
 
 The mob catalog is data ([monsters.md]): adding a monster is one CSV row plus a
 regenerate, never an edit to engine code. This script is the regenerate.
+
+СТЕНА КОНТЕНТА СНЯТА (CANON S34, core-closure.md З1): перечисление `MobKind` и
+число видов — ПРОИЗВОДНОЕ этой таблицы, их пишет генератор в mob_kind.h. Имя
+перечисления выводится из колонки `id` (SNAKE_CASE -> CamelCase), номер — из
+порядка строк. Рукописного списка имён, пина числа строк и колонки `idx` (копии
+номера) больше нет: новый моб — одна строка CSV.
 
     python tools/gen_mob_table.py
 
@@ -21,8 +27,7 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "mobs.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "mob_table.cpp")
-
-EXPECTED_ROWS = 68
+OUT_KIND_H = os.path.join(REPO, "src", "game", "mob_kind.h")
 
 # CSV token -> C++ enumerator. Any token missing from these maps is a hard error:
 # silently mapping an unknown behaviour to Plain is exactly how content rots.
@@ -141,16 +146,10 @@ def main():
         status_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
     hit_status = []
 
-    if len(rows) != EXPECTED_ROWS:
-        die("expected %d rows, got %d — if the catalog really changed, update "
-            "EXPECTED_ROWS here AND MobKind/kMobKindCount in mob_table.h"
-            % (EXPECTED_ROWS, len(rows)))
+    kinds = mob_kind_names(rows, die)
 
     out, names, tokens, used_behaviours = [], [], [], set()
     for i, r in enumerate(rows):
-        if int(r["idx"]) != i:
-            die("row %d has idx %s — the CSV must stay in enum order" % (i, r["idx"]))
-
         flags = []
         for tok in (r["shared_flags"] or "").split("|"):
             tok = tok.strip()
@@ -208,7 +207,7 @@ def main():
                 shot=fixed(r["shot_range_m"], 1000, "shot_range_m", i),
                 minr=fixed(r["min_range_m"], 1000, "min_range_m", i),
                 wind=fixed(r["windup_s"], 1000, "windup_s", i),
-                kind=cpp_kind(r["id"], i),
+                kind=kinds[i],
                 tier=TIER[tier], beh=BEHAVIOUR[beh], proj=PROJ[proj],
                 samo=fixed(r["min_samosbor"], 1, "min_samosbor", i, 0, 99),
                 floors=mask(r["floors_z"], FLOOR, "FloorBit", "floors_z", i),
@@ -269,40 +268,66 @@ def main():
         fh.write("\n".join(hit_status))
         fh.write("\n}};\n\n")
         fh.write(FOOTER)
+    write_kind_header(kinds)
 
-    sys.stderr.write("gen_mob_table: wrote %d rows to %s\n" % (len(rows), OUT_PATH))
-
-
-# MobKind enumerator names, in CSV order. Kept explicit rather than derived from
-# the CSV `id` column so a renamed id cannot silently reorder the enum.
-KINDS = [
-    "Sborka", "Tvar", "Polzun", "Betonnik", "Zombie", "Eye", "Nightmare",
-    "Shadow", "Rebar", "Matka", "Idol", "Mancobus", "Herald", "Creator",
-    "Spirit", "Robot", "Shovnik", "Lampovy", "Pechateed",
-    "Paragraph", "Nelyud", "Krysnozhka", "Kostorez", "Safeguard",
-    "BlackLiquidator", "KhorovayaMatka", "Slimevik", "Sobrannyy",
-    "ZhornayaTvar", "Bezekhiy", "Pseudolift", "Slepoglaz", "Olgoy",
-    "VodyanoyKoshmar", "Lampoglaz", "Tumannik", "Chernosliz", "Rzhavnik",
-    "Betonoed", "Panelnik", "Paupsina", "Borshchevik", "Obzhivalshchik",
-    "HeadSlug", "Protokolnik", "DikiyMertvyak", "Kontorshchik", "TonkayaTen",
-    "KantselyarskiyIdol", "LozhnyyDukh", "ChervieAvatar", "PomoynyRoy",
-    "Sculpture", "TrubnyyAvtomat", "Lotochnik", "Treskotnik",
-    "ZakalennayaArmatura", "GlubinnayaTen", "GreenDog", "SlimeWoman",
-    "Gnilushka", "MukhozhukHost", "FogShark", "BloodPlant", "Swarm",
-    "SporeCarpet", "Lishennyy", "Gnome",
-]
+    sys.stderr.write("gen_mob_table: wrote %d rows to %s and %s\n"
+                     % (len(rows), OUT_PATH, OUT_KIND_H))
 
 
-def cpp_kind(csv_id, idx):
-    if idx >= len(KINDS):
-        die("row %d (%s): no MobKind name — extend KINDS and MobKind" % (idx, csv_id))
-    # Имя перечисления и id строки — одно имя (регистр и «_» не в счёт): держать
-    # их сопряжёнными по ПОЗИЦИИ значило бы молча переименовать вид при
-    # перестановке строки (владелец 2026-12-01: ссылки — по имени).
-    if KINDS[idx].upper() != csv_id.replace("_", "").upper():
-        die("row %d: id %r but KINDS[%d] = %r — MobKind is tied by NAME, not by "
-            "position" % (idx, csv_id, idx, KINDS[idx]))
-    return KINDS[idx]
+def mob_kind_names(rows, die):
+    """Имя перечисления `MobKind` каждой строки — производное колонки `id`.
+
+    SNAKE_CASE -> CamelCase (BLACK_LIQUIDATOR -> BlackLiquidator), номер — порядок
+    строки. Единственное место вывода: gen_monster_traits.py импортирует эту же
+    функцию, третьей копии списка имён нет (была — `CPP_KIND`). Переименовать id —
+    значит переименовать вид в коде, и компилятор назовёт каждое место; переставить
+    строки — значит сменить номера (сейвы не щадим), имена в коде не двигаются.
+    """
+    names, seen = [], set()
+    for i, r in enumerate(rows):
+        rid = (r.get("id") or "").strip()
+        if not rid or not all(c.isascii() and (c.isupper() or c.isdigit() or c == "_")
+                              for c in rid) or not rid[0].isalpha():
+            die("row %d: id %r must be ASCII SNAKE_CASE (A-Z, 0-9, _) starting with "
+                "a letter — it becomes the MobKind enumerator" % (i, rid))
+        name = "".join(w.capitalize() for w in rid.lower().split("_") if w)
+        if name in seen or name == "Count":
+            die("row %d: id %r gives MobKind::%s, which is already taken" % (i, rid, name))
+        seen.add(name)
+        names.append(name)
+    if len(names) > 255:
+        die("%d mob kinds do not fit MobKind's u8 (Count must stay <= 255)" % len(names))
+    return names
+
+
+KIND_H = """// GENERATED by tools/gen_mob_table.py from data/mobs.csv — do not hand-edit.
+// Перечисление видов и их число — производное строк data/mobs.csv (CANON S34,
+// core-closure.md З1): новый моб — одна строка CSV и перегенерация, ноль правок
+// кода. Имя — колонка `id` в CamelCase, номер — порядок строки.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+namespace giga::game {
+
+enum class MobKind : std::uint8_t {
+%s
+    Count
+};
+inline constexpr std::size_t kMobKindCount = %d;
+static_assert(kMobKindCount == static_cast<std::size_t>(MobKind::Count));
+
+} // namespace giga::game
+"""
+
+
+def write_kind_header(kinds):
+    lines = []
+    for i, k in enumerate(kinds):
+        lines.append("    %s = %d," % (k, i) if i == 0 else "    %s," % k)
+    with open(OUT_KIND_H, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(KIND_H % ("\n".join(lines), len(kinds)))
 
 
 HEADER = """// GENERATED by tools/gen_mob_table.py from data/mobs.csv — do not hand-edit.

@@ -130,6 +130,7 @@ light_table         T    # таблица источников света (light
 loadout_table       T
 loot_table          T
 mob_table           T
+mob_kind            T    # кодоген: перечисление видов = строки mobs.csv (S34, З1)
 particle_table      T
 prop_form_table     T
 prop_table          T

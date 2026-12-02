@@ -31,11 +31,11 @@ CSV_PATH = os.path.join(REPO, "data", "monster_traits.csv")
 MOBS_PATH = os.path.join(REPO, "data", "mobs.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "monster_traits_table.cpp")
 
-# Authored rows. Must equal kMonsterTraitRows in src/game/monster_traits.h, which is
-# also what tools/check_source_rules.cmake rule 7 regexes for.
-EXPECTED_ROWS = 21
-# The dense table width. Must equal kMobKindCount, which mob_table.h static_asserts.
-EXPECTED_KINDS = 68
+# Число авторских строк и ширина плотной таблицы — ПРОИЗВОДНЫЕ (CANON S34, З1): первое
+# генератор пишет в monster_traits_table.cpp (`kMonsterTraitRows`, его же сверяет
+# правило 7 tools/check_source_rules.cmake), второе — число строк data/mobs.csv.
+# Пинов EXPECTED_ROWS/EXPECTED_KINDS и третьей копии имён видов (`CPP_KIND`) нет.
+from gen_mob_table import mob_kind_names
 
 TERRAIN = {"ANY": "Any", "WET": "Wet"}
 
@@ -151,33 +151,23 @@ def vuln(row, i):
 
 
 def load_kind_index():
-    """id -> row index, straight from data/mobs.csv. The mob catalog is the authority."""
+    """id -> row index, straight from data/mobs.csv. The mob catalog is the authority:
+    номер вида — порядок строки, имя перечисления — тот же вывод, что у
+    gen_mob_table.py (одна функция `mob_kind_names`)."""
     with open(MOBS_PATH, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
-    if len(rows) != EXPECTED_KINDS:
-        die("data/mobs.csv has %d rows, expected %d — if the catalog really changed, "
-            "update EXPECTED_KINDS here, kMobKindCount in mob_table.h and re-check "
-            "every idx in data/monster_traits.csv" % (len(rows), EXPECTED_KINDS))
     index, names = {}, []
     for i, r in enumerate(rows):
-        if int(r["idx"]) != i:
-            die("data/mobs.csv row %d has idx %s — it must stay in enum order"
-                % (i, r["idx"]))
         index[r["id"].strip()] = i
         names.append(r["id"].strip())
-    return index, names
+    return index, names, mob_kind_names(rows, die)
 
 
 def main():
-    kind_index, kind_names = load_kind_index()
+    kind_index, kind_names, cpp_kind = load_kind_index()
 
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
-
-    if len(rows) != EXPECTED_ROWS:
-        die("expected %d rows, got %d — if the trait set really changed, update "
-            "EXPECTED_ROWS here AND kMonsterTraitRows in monster_traits.h"
-            % (EXPECTED_ROWS, len(rows)))
 
     authored = {}
     last_idx = -1
@@ -218,8 +208,7 @@ def main():
                        any(v != 100 for v in mults.values()))
         if not interesting:
             die("row %d (%s): every column is the default, so this row changes "
-                "nothing. Delete it (and decrement EXPECTED_ROWS plus "
-                "kMonsterTraitRows) or author a trait." % (i, mob_id))
+                "nothing. Delete it or author a trait." % (i, mob_id))
 
         authored[idx] = {
             "id": mob_id,
@@ -234,7 +223,7 @@ def main():
         }
 
     out = []
-    for k in range(EXPECTED_KINDS):
+    for k in range(len(kind_names)):
         a = authored.get(k)
         if a is None:
             out.append(
@@ -242,7 +231,7 @@ def main():
                 "    MonsterTraits{ {0, 0, 0, 0, 0, 0}, t(TerrainPref::Any),\n"
                 "                   kNoVulnChannel, 100, 100, 100, 100, 100, 0, 0,\n"
                 "                   0, u8(MobKind::%s), 0, 0 },"
-                % (k, kind_names[k], CPP_KIND[k]))
+                % (k, kind_names[k], cpp_kind[k]))
             continue
         out.append(
             "    // [%d] %s  %s\n"
@@ -258,43 +247,20 @@ def main():
                a["wetIncomingX100"], a["regen"],
                a["bait"],
                a["vpct"],
-               CPP_KIND[k]))
+               cpp_kind[k]))
 
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(HEADER % (len(authored), EXPECTED_KINDS))
+        fh.write(HEADER % (len(authored), len(kind_names)))
+        fh.write("// Авторских строк data/monster_traits.csv — производное, его сверяет правило 7\n"
+                 "// tools/check_source_rules.cmake (CSV правлен без перегенерации — красный).\n"
+                 "const std::size_t kMonsterTraitRows = %d;\n\n" % len(authored))
         fh.write("const std::array<MonsterTraits, kMobKindCount> kMonsterTraits = {{\n")
         fh.write("\n".join(out))
         fh.write("\n}};\n\n")
         fh.write(FOOTER)
 
     sys.stderr.write("gen_monster_traits: wrote %d authored rows (%d dense entries) "
-                     "to %s\n" % (len(authored), EXPECTED_KINDS, OUT_PATH))
-
-
-# MobKind enumerator names, in CSV order — the same list gen_mob_table.py carries, and
-# for the same reason: kept explicit rather than derived from the CSV `id` column so a
-# renamed id cannot silently reorder the enum. The generator cross-checks its LENGTH
-# against data/mobs.csv, so the two cannot drift in count without failing here.
-CPP_KIND = [
-    "Sborka", "Tvar", "Polzun", "Betonnik", "Zombie", "Eye", "Nightmare",
-    "Shadow", "Rebar", "Matka", "Idol", "Mancobus", "Herald", "Creator",
-    "Spirit", "Robot", "Shovnik", "Lampovy", "Pechateed",
-    "Paragraph", "Nelyud", "Krysnozhka", "Kostorez", "Safeguard",
-    "BlackLiquidator", "KhorovayaMatka", "Slimevik", "Sobrannyy",
-    "ZhornayaTvar", "Bezekhiy", "Pseudolift", "Slepoglaz", "Olgoy",
-    "VodyanoyKoshmar", "Lampoglaz", "Tumannik", "Chernosliz", "Rzhavnik",
-    "Betonoed", "Panelnik", "Paupsina", "Borshchevik", "Obzhivalshchik",
-    "HeadSlug", "Protokolnik", "DikiyMertvyak", "Kontorshchik", "TonkayaTen",
-    "KantselyarskiyIdol", "LozhnyyDukh", "ChervieAvatar", "PomoynyRoy",
-    "Sculpture", "TrubnyyAvtomat", "Lotochnik", "Treskotnik",
-    "ZakalennayaArmatura", "GlubinnayaTen", "GreenDog", "SlimeWoman",
-    "Gnilushka", "MukhozhukHost", "FogShark", "BloodPlant", "Swarm",
-    "SporeCarpet", "Lishennyy", "Gnome",
-]
-
-if len(CPP_KIND) != EXPECTED_KINDS:
-    die("CPP_KIND has %d names, EXPECTED_KINDS is %d"
-        % (len(CPP_KIND), EXPECTED_KINDS))
+                     "to %s\n" % (len(authored), len(kind_names), OUT_PATH))
 
 
 HEADER = """// GENERATED by tools/gen_monster_traits.py from data/monster_traits.csv — do not

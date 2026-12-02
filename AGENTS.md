@@ -244,7 +244,8 @@ each one**. Correctness first; speed is a side effect of not backtracking.
   worked right up until the next regeneration silently discards it. The reverse
   failure — CSV edited, generator not re-run — is invisible to the compiler, so the
   `source_rules` ctest compares each CSV's row count against the count the
-  generated header declares (`kItemCount`, the `kMobKindCount` static_assert) and
+  generated header declares (`kItemCount`, `kMobKindCount` in the generated
+  `mob_kind.h` — the `MobKind` enum itself is derived from `mobs.csv` ids) and
   fails on drift. These files are also why `/utf-8` is load-bearing on MSVC — they
   carry Cyrillic name literals; the measured byte counts live once, in §Build.
 - **Ссылка между таблицами — ТОЛЬКО ПО ИМЕНИ СТРОКИ (владелец, 2026-12-01).**
