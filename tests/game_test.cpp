@@ -4658,9 +4658,37 @@ static void test_grenade() {
         Entity crashBlob = spawn_prop_from_id(reg, stack.layer(layer),
                                               vec3{51.0f, 41.0f, 40.5f},
                                               anchor, bloodBlobId, layer);
-        reg.emplace<Impact>(crashBlob, Impact{6.0f});
+        // РАЗБИТИЕ УДАРОМ — закон карва (владелец 2026-12-01, вариант А):
+        // сила = k·½·ρ_оболочки·V_атома·v², исход carve_roll. Сгусток в грунте
+        // (ρ 1600, твёрдость 64): v_мин = √(64/(2·0.05·1600·0.25³)) = 5.06 м/с,
+        // верно — вдвое, 10.12. Ниже предела выносливости не бьётся никогда
+        // (5.0 м/с — прежний литерал 4.5 бил бы), с силы = твёрдости — всегда.
+        // Обратная полярность: вернуть черту 4.5/9.0 — 5.0 м/с взводит.
+        CHECK(shell_impact_power(kMatSoil, 5.0f) * 4u < kMatHardness[kMatSoil]);
+        CHECK(shell_impact_power(kMatSoil, 10.2f) >= kMatHardness[kMatSoil]);
+        CHECK(!shell_breaks_on_impact(static_cast<CellType>(kMatCount), 1000.0f,
+                                      0u));       // неизвестный — несокрушим
+        reg.emplace<Impact>(crashBlob, Impact{5.0f});
+        CHECK(impact_damage_step(reg, pool) == 0u);
+        CHECK(!reg.all_of<ChargeArmed>(crashBlob));
+        reg.emplace<Impact>(crashBlob, Impact{10.2f});
         CHECK(impact_damage_step(reg, pool) == 1u);
         CHECK(reg.all_of<ChargeArmed>(crashBlob));
+        {
+            const auto vmin = [](CellType m) {
+                return std::sqrt(static_cast<float>(kMatHardness[m]) /
+                                 (2.0f * kImpactHpPerJoule * kMatDensity[m] *
+                                  kVoxelSize * kVoxelSize * kVoxelSize));
+            };
+            std::fprintf(stderr,
+                         "[удар] порог оболочки, м/с (мин/верно): грунт "
+                         "%.1f/%.1f, асфальт %.1f/%.1f, стекло %.1f/%.1f, "
+                         "pipe_metal %.1f/%.1f\n",
+                         vmin(kMatSoil), 2.0f * vmin(kMatSoil),
+                         vmin(kMatAsphalt), 2.0f * vmin(kMatAsphalt),
+                         vmin(kMatGlass), 2.0f * vmin(kMatGlass),
+                         vmin(kMatPipeMetal), 2.0f * vmin(kMatPipeMetal));
+        }
         std::vector<std::uint32_t> crashDirty;
         CHECK(charge_step(reg, pool, stack, layer, 972u, nullptr, nullptr,
                           nullptr, &bus, &crashDirty) == 1u);

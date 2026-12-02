@@ -1,5 +1,6 @@
 #include "game/impact.h"
 
+#include <bit>
 #include <cmath>
 #include <vector>
 
@@ -10,9 +11,23 @@
 #include "game/mob_spawn.h" // MobRef
 #include "game/prop_system.h" // PropOf/PropFallMode
 #include "game/prop_table.h"
-#include "world/material_props.h" // kMatHardness
+#include "world/destruct.h"       // carve_roll/carve_hash — один закон разрушения атома
+#include "world/material_props.h" // kMatDensity, material_hardness
 
 namespace giga::game {
+
+std::uint16_t shell_impact_power(CellType shell, float speed) {
+    if (shell >= kMatCount || !(speed > 0.0f)) return 0u;
+    const float atomKg = kMatDensity[shell] * kVoxelSize * kVoxelSize * kVoxelSize;
+    const float p = kImpactHpPerJoule * 0.5f * atomKg * speed * speed;
+    if (!std::isfinite(p) || !(p > 0.0f)) return 0u;
+    return p >= 65534.0f ? std::uint16_t{65534} : static_cast<std::uint16_t>(p);
+}
+
+bool shell_breaks_on_impact(CellType shell, float speed, std::uint32_t roll) {
+    return carve_roll(roll, shell_impact_power(shell, speed),
+                      material_hardness(shell));
+}
 
 std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
                                  ParticleBurstQueue* particles) {
@@ -31,18 +46,18 @@ std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
         if (!std::isfinite(speed)) continue;
         // Хрупкие и наполненные пропы (бутылка, бочка кислоты, сгусток, лампа)
         // при сильном ударе взводят разрушение (`ChargeArmed`, atTick=0) — та же
-        // одна дверь `destroy_prop` разобьёт оболочку и выльет материю. Порог
-        // скорости выведен из твёрдости оболочки (`materials.csv`).
+        // одна дверь `destroy_prop` разобьёт оболочку и выльет материю.
         if (!reg.any_of<NpcRef, MobRef>(e)) {
             if (const PropOf* po = reg.try_get<PropOf>(e);
                 po && prop_valid(po->id) && !reg.all_of<ChargeArmed>(e)) {
                 const PropDef& pd = prop_def(po->id);
                 if (prop_has_filling(pd) ||
                     pd.fallMode == static_cast<std::uint8_t>(PropFallMode::GpuHandoff)) {
-                    const std::uint16_t hShell =
-                        pd.matId < kMatCount ? kMatHardness[pd.matId] : 64u;
-                    const float breakSpd = hShell <= 96u ? 4.5f : 9.0f;
-                    if (speed >= breakSpd) {
+                    const CellType shell = static_cast<CellType>(pd.matId);
+                    const std::uint32_t h = static_cast<std::uint32_t>(
+                        entt::to_integral(e)) ^ std::bit_cast<std::uint32_t>(speed);
+                    if (shell_breaks_on_impact(shell, speed,
+                                               carve_hash(h, pd.matId, 0u))) {
                         reg.emplace<ChargeArmed>(
                             e, ChargeArmed{0u, entt::null,
                                            static_cast<std::uint8_t>(
