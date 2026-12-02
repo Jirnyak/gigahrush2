@@ -2329,10 +2329,8 @@ static void test_melee_cooldown_and_reach() {
 // ---- Item table + the greed loop -------------------------------------------
 
 static void test_item_table() {
-    // 446, not the ~434 items.md and the reference's own desdoc.md both claim, and
-    // not the 253 in its balance.md. Compile-time, so it belongs to the build.
-    static_assert(kItemCount == 443, "442 ported + the ruble ([items.md], [barter])");
-    static_assert(kMeleeCount == 22, "22 melee weapons, 21 of them items");
+    // Число строк — производное CSV (CANON S34, З1): пин числа контента в тесте был
+    // той же стеной, что пин в генераторе, — новая строка роняла сборку тестов.
 
     CHECK(kItemTable.size() == kItemCount);
     CHECK(kItemNames.size() == kItemCount);

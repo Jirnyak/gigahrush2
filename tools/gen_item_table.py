@@ -39,11 +39,14 @@ def load_verbs():
     with open(path, encoding="utf-8", newline="") as fh:
         return {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
 
+from table_count import write_count_header
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "items.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "item_table.cpp")
-
-EXPECTED_ROWS = 443
+# Число предметов — производное строк (CANON S34, З1): пишется сюда, рукописного
+# пина нет ни здесь, ни в item_table.h.
+OUT_COUNT_H = os.path.join(REPO, "src", "game", "item_count.h")
 
 CATEGORY = {
     "MISC": "Misc", "WEAPON": "Weapon", "FOOD": "Food", "MEDICINE": "Medicine",
@@ -166,11 +169,6 @@ def item_mass_g(row, i):
 def main():
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
-
-    if len(rows) != EXPECTED_ROWS:
-        die("expected %d rows, got %d — if the catalog really changed, update "
-            "EXPECTED_ROWS here AND kItemCount in item_table.h"
-            % (EXPECTED_ROWS, len(rows)))
 
     seen, out, names, descs = set(), [], [], []
     used_cat, used_use = set(), set()
@@ -369,6 +367,8 @@ def main():
         fh.write("}};\n\n")
         fh.write(FOOTER)
 
+    write_count_header(OUT_COUNT_H, "gen_item_table.py", "items.csv", "kItemCount",
+                       len(rows), "Число предметов")
     sys.stderr.write("gen_item_table: wrote %d rows to %s\n" % (len(rows), OUT_PATH))
 
 

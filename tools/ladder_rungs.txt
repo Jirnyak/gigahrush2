@@ -131,6 +131,11 @@ loadout_table       T
 loot_table          T
 mob_table           T
 mob_kind            T    # кодоген: перечисление видов = строки mobs.csv (S34, З1)
+item_count          T    # кодоген: число строк items.csv (S34, З1)
+craft_count         T    # кодоген: число строк craft_recipes.csv (S34, З1)
+ranged_count        T    # кодоген: число строк weapons_ranged.csv (S34, З1)
+melee_count         T    # кодоген: число строк weapons_melee.csv (S34, З1)
+speech_count        T    # кодоген: число строк speech_lines.csv (S34, З1)
 particle_table      T
 prop_form_table     T
 prop_table          T

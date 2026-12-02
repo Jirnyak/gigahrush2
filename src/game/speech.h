@@ -67,6 +67,8 @@
 // `SpeechMemory`, a fixed 512-byte anti-repeat cache the caller owns.
 #pragma once
 
+#include "game/speech_count.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -119,10 +121,9 @@ static_assert(kSpeechSituationCount == 13,
 inline constexpr std::uint8_t kSpeechAnySlot = static_cast<std::uint8_t>(kSocietyCount);
 inline constexpr std::size_t kSpeechFactionSlots = kSocietyCount + 1u;
 
-// Row count of `data/speech_lines.csv`. The `source_rules` ctest compares the two and
-// fails on drift, the same way it guards `kItemCount` — see the note at the bottom of
-// this file for the exact registration line.
-inline constexpr std::size_t kSpeechLineCount = 284;
+// Row count of `data/speech_lines.csv` — GENERATED (speech_count.h, CANON S34 З1):
+// рукописного пина нет; свежесть держит ctest `tables_fresh` (сверка source_rules для
+// этого CSV невозможна — см. заметку внизу файла про file(STRINGS) и кириллицу).
 
 // Half health. AUTHORED, and deliberately not derived from the AI: `IntentHeal`'s
 // score in ai.cpp crosses its own 58-point emergency override at hp/maxHp ~ 0.45, but

@@ -22,13 +22,16 @@ import csv
 import os
 import sys
 
+from table_count import write_count_header
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MELEE_CSV = os.path.join(REPO, "data", "weapons_melee.csv")
 ITEMS_CSV = os.path.join(REPO, "data", "items.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "weapon_table.cpp")
 
-EXPECTED_ROWS = 22        # 21 item-backed + fists
-EXPECTED_ITEM_ROWS = 443  # must agree with kItemCount
+# Число строк рукопашной — производное (CANON S34, З1): генератор пишет его в
+# melee_count.h (`kMeleeCount`); число предметов — длина items.csv. Пинов нет.
+OUT_COUNT_H = os.path.join(REPO, "src", "game", "melee_count.h")
 
 
 def die(msg):
@@ -51,12 +54,6 @@ def main():
     with open(ITEMS_CSV, encoding="utf-8", newline="") as fh:
         items = [r["id"] for r in csv.DictReader(fh)]
 
-    if len(rows) != EXPECTED_ROWS:
-        die("expected %d melee rows, got %d — update EXPECTED_ROWS here AND "
-            "kMeleeCount in weapon_table.h" % (EXPECTED_ROWS, len(rows)))
-    if len(items) != EXPECTED_ITEM_ROWS:
-        die("items.csv has %d rows, expected %d — the item table moved; the "
-            "kMeleeByItem index width depends on it" % (len(items), EXPECTED_ITEM_ROWS))
 
     # item id -> 1-based ItemId, matching item_table.h's convention.
     item_index = {name: i + 1 for i, name in enumerate(items)}
@@ -69,7 +66,7 @@ def main():
 
     # Sparse index: 0 means "this item is not a melee weapon", which is why the
     # unarmed row has to sit at index 0 and be reachable only as a fallback.
-    by_item = [0] * (EXPECTED_ITEM_ROWS + 1)
+    by_item = [0] * (len(items) + 1)
     out = []
     for i, r in enumerate(rows):
         name = r["item_id"].strip()
@@ -94,8 +91,8 @@ def main():
                 fixed(r, "hit_radius", 1000, 0, 65535)))
 
     mapped = sum(1 for v in by_item if v)
-    if mapped != EXPECTED_ROWS - 1:
-        die("mapped %d items but expected %d" % (mapped, EXPECTED_ROWS - 1))
+    if mapped != len(rows) - 1:
+        die("mapped %d items but expected %d" % (mapped, len(rows) - 1))
 
     idx = []
     for i in range(0, len(by_item), 24):
@@ -112,6 +109,8 @@ def main():
         fh.write("\n}};\n\n")
         fh.write(FOOTER)
 
+    write_count_header(OUT_COUNT_H, "gen_weapon_table.py", "weapons_melee.csv",
+                       "kMeleeCount", len(rows), "Число строк рукопашной (с кулаком)")
     sys.stderr.write("gen_weapon_table: wrote %d melee rows, %d item links, to %s\n"
                      % (len(rows), mapped, OUT_PATH))
 

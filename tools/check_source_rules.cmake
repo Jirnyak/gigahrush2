@@ -416,7 +416,7 @@ macro(_giga_csv_vs_header _csv _header _regex _label)
     endif()
 endmacro()
 
-_giga_csv_vs_header("data/items.csv" "src/game/item_table.h"
+_giga_csv_vs_header("data/items.csv" "src/game/item_count.h"
     "kItemCount[ \t]*=[ \t]*([0-9]+)" "item")
 _giga_csv_vs_header("data/mobs.csv" "src/game/mob_kind.h"
     "kMobKindCount[ \t]*=[ \t]*([0-9]+)" "mob kind")
@@ -425,13 +425,17 @@ _giga_csv_vs_header("data/loadouts.csv" "src/game/loadout_table.h"
 # Melee weapons were shipping OUTSIDE this gate — a third generated table with the
 # same drift hazard as the other two and none of the protection. Add every new
 # CSV-generated table here at the same time as the generator, not afterwards.
-_giga_csv_vs_header("data/weapons_melee.csv" "src/game/weapon_table.h"
+_giga_csv_vs_header("data/weapons_melee.csv" "src/game/melee_count.h"
     "kMeleeCount[ \t]*=[ \t]*([0-9]+)" "melee weapon")
 # And the very next table did exactly what the note above warns against: ranged
 # weapons shipped outside this gate. Found by an audit, not by the gate — which is the
 # whole argument for the gate.
-_giga_csv_vs_header("data/weapons_ranged.csv" "src/game/ranged_table.h"
+_giga_csv_vs_header("data/weapons_ranged.csv" "src/game/ranged_count.h"
     "kRangedCount[ \t]*=[ \t]*([0-9]+)" "ranged weapon")
+# Источники рецептов (craft_recipes.csv) — комментарий генератора годами утверждал,
+# что эта сверка есть; её не было. Заведена с генерируемым счётом (CANON S34, З1).
+_giga_csv_vs_header("data/craft_recipes.csv" "src/game/craft_count.h"
+    "kCraftSourceCount[ \t]*=[ \t]*([0-9]+)" "craft source")
 # Materials — tools/gen_material_table.py, ONE ROW PER CellType in
 # data/materials.csv driving four generated artifacts (materials.h,
 # material_props.h, material_table.h, material_surface.glsl). The GLSL carries

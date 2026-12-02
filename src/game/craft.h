@@ -85,6 +85,8 @@
 // reference's `CraftFailureReason` union already was.
 #pragma once
 
+#include "game/craft_count.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -222,7 +224,7 @@ enum class CraftSourceKind : std::uint8_t {
     Count
 };
 
-inline constexpr std::size_t kCraftSourceCount = 24;      // 1 default + 23 ported
+// kCraftSourceCount — GENERATED (craft_count.h): строки craft_recipes.csv (S34, З1).
 inline constexpr std::size_t kCraftSourceMaxRecipes = 9;  // the default row is the widest
 
 // One knowledge source. Fixed-width recipe list, zero-padded — `count` says how

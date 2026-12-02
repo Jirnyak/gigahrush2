@@ -34,7 +34,6 @@ ITEMS_CSV = os.path.join(REPO, "data", "items.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "status_table.cpp")
 
 EXPECTED_ROWS = 6         # must agree with kStatusCount in status.h
-EXPECTED_ITEM_ROWS = 443  # must agree with kItemCount
 
 
 def die(msg):
@@ -59,10 +58,8 @@ def main():
     if len(rows) != EXPECTED_ROWS:
         die("expected %d status rows, got %d — update EXPECTED_ROWS here AND "
             "kStatusCount in status.h" % (EXPECTED_ROWS, len(rows)))
-    if len(items) != EXPECTED_ITEM_ROWS:
-        die("items.csv has %d rows, expected %d — the item table moved and the "
-            "gate_item resolution depends on it"
-            % (len(items), EXPECTED_ITEM_ROWS))
+    # Пина числа предметов нет (CANON S34, З1): gate_item ищется по имени, номер —
+    # производное порядка items.csv. Таблица статусов сама уходит в effects.csv (З4).
 
     item_index = {r["id"]: i + 1 for i, r in enumerate(items)}
 

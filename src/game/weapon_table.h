@@ -12,6 +12,8 @@
 // empty string — fists, which are correctly not an item and live at index 0.
 #pragma once
 
+#include "game/melee_count.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -21,7 +23,8 @@
 
 namespace giga::game {
 
-inline constexpr std::size_t kMeleeCount = 22;   // 21 item-backed + unarmed
+// kMeleeCount — GENERATED (melee_count.h): строки weapons_melee.csv, кулак — одна
+// из них (S34, З1).
 
 // POD, 12 bytes. Fixed-point for the same reason as everywhere else: the reference
 // authors fractional reach (1.0 .. 4.7 м) and cooldowns (0.20 .. 2.40 s), and

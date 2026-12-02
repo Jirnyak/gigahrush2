@@ -38,18 +38,17 @@ import csv
 import os
 import sys
 
+from table_count import write_count_header
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ITEMS_PATH = os.path.join(REPO, "data", "items.csv")
 SOURCES_PATH = os.path.join(REPO, "data", "craft_recipes.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "craft_table.cpp")
 
-# Must equal kItemCount in item_table.h AND kCraftRecipeCount in craft.h, which is
-# defined as kItemCount — so the recipe count cannot drift from the item count by
-# construction and this is only a guard on the CSV itself.
-EXPECTED_ITEM_ROWS = 443
-# Must equal kCraftSourceCount in craft.h. The `source_rules` ctest compares this
-# CSV's row count against that constant; see the note at the bottom of this file.
-EXPECTED_SOURCE_ROWS = 24
+# Числа строк — производные (CANON S34, З1): рецептов столько же, сколько предметов
+# (kCraftRecipeCount = kItemCount по построению), а число источников генератор пишет
+# в craft_count.h (`kCraftSourceCount`) — рукописных пинов нет.
+OUT_COUNT_H = os.path.join(REPO, "src", "game", "craft_count.h")
 # Must equal kCraftSourceMaxRecipes in craft.h.
 MAX_SOURCE_RECIPES = 9
 MAX_TIER = 4
@@ -108,20 +107,12 @@ def read_items():
             die("items.csv carries craft column(s) nothing reads: %s — the axes "
                 "are MATERIAL_COLS here and CraftMaterial in craft.h, one fact in "
                 "two places" % ", ".join(ghosts))
-    if len(rows) != EXPECTED_ITEM_ROWS:
-        die("expected %d item rows, got %d — if the catalog really changed, update "
-            "EXPECTED_ITEM_ROWS here AND kItemCount in item_table.h, then re-run "
-            "BOTH generators" % (EXPECTED_ITEM_ROWS, len(rows)))
     return rows
 
 
 def read_sources():
     with open(SOURCES_PATH, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
-    if len(rows) != EXPECTED_SOURCE_ROWS:
-        die("expected %d source rows, got %d — update EXPECTED_SOURCE_ROWS here AND "
-            "kCraftSourceCount in craft.h (the source_rules ctest compares the two)"
-            % (EXPECTED_SOURCE_ROWS, len(rows)))
     return rows
 
 
@@ -298,9 +289,9 @@ def main():
                              "%s\n" % (name, ", ".join(unused)))
 
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(HEADER % (EXPECTED_ITEM_ROWS, total_units, tier_hist[0],
+        fh.write(HEADER % (len(items), total_units, tier_hist[0],
                            tier_hist[1], tier_hist[2], tier_hist[3], tier_hist[4],
-                           EXPECTED_SOURCE_ROWS, learn_total))
+                           len(sources), learn_total))
         fh.write("const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{\n")
         fh.write("\n".join(recipes))
         fh.write("\n}};\n\n")
@@ -315,6 +306,8 @@ def main():
         fh.write("\n}};\n\n")
         fh.write(FOOTER)
 
+    write_count_header(OUT_COUNT_H, "gen_craft_table.py", "craft_recipes.csv",
+                       "kCraftSourceCount", len(sources), "Число источников рецептов")
     sys.stderr.write(
         "gen_craft_table: wrote %d recipes (%d material units, tiers %s) and %d "
         "sources (%d taught recipes, %d zero-composition rows) to %s\n"

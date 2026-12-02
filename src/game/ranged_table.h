@@ -60,6 +60,8 @@
 //   accuracy, recoil, ADS, penetration, falloff — none of these exist at all.
 #pragma once
 
+#include "game/ranged_count.h"
+
 #include <array>
 #include <cstdint>
 #include <type_traits>
@@ -68,7 +70,7 @@
 
 namespace giga::game {
 
-inline constexpr std::size_t kRangedCount = 30;
+// kRangedCount — GENERATED (ranged_count.h): строки weapons_ranged.csv (S34, З1).
 
 // POD, 18 bytes, no interior padding. The whole table is 540 B.
 //

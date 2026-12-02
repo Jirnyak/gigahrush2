@@ -4,8 +4,8 @@
 // the catalog, it only shifts which rows are likely to appear ([items.md]). Adding
 // an item is one row in `data/items.csv` plus `python tools/gen_item_table.py`.
 //
-// **443 items** live in the CSV today (kItemCount is generated from it and is
-// the truth). The port originally landed 446 — what `Object.keys(ITEMS)` of the
+// The item count is the CSV's (kItemCount is generated into item_count.h and is
+// the truth — never a hand pin, CANON S34 З1). The port originally landed 446 — what `Object.keys(ITEMS)` of the
 // TypeScript reference actually yields once spreads and computed keys resolve
 // (not the ~434 its own docs claim) — four rows have since been purged, and one
 // added: the RUBLE, the money-as-item the barter economy stands on ([barter]).
@@ -30,6 +30,8 @@
 // one on the assumption it was lost in translation.
 #pragma once
 
+#include "game/item_count.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -46,7 +48,8 @@ namespace giga::game {
 using ItemId = std::uint16_t;
 inline constexpr ItemId kInvalidItem = 0;
 
-inline constexpr std::size_t kItemCount = 443;
+// kItemCount — GENERATED (item_count.h): число строк data/items.csv, рукописного
+// пина нет (CANON S34, З1).
 
 // The money row ([barter]): value=1, stackMax 65535, an ordinary MISC item in an
 // ordinary slot. Named because loot/vendor code rolls cash by id, and a runtime

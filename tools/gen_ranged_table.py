@@ -44,13 +44,16 @@ import csv
 import os
 import sys
 
+from table_count import write_count_header
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RANGED_CSV = os.path.join(REPO, "data", "weapons_ranged.csv")
 ITEMS_CSV = os.path.join(REPO, "data", "items.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "ranged_table.cpp")
 
-EXPECTED_ROWS = 30        # 29 ProjType.NORMAL + grenade
-EXPECTED_ITEM_ROWS = 443  # must agree with kItemCount
+# Число стволов — производное строк (CANON S34, З1): генератор пишет его в
+# ranged_count.h (`kRangedCount`); число предметов — длина items.csv. Пинов нет.
+OUT_COUNT_H = os.path.join(REPO, "src", "game", "ranged_count.h")
 
 # CSV token -> ProjType ordinal ([mob_table.h]). An unknown token is a hard error,
 # not a default: the whole point of the column is that a row states what it fires,
@@ -79,13 +82,6 @@ def main():
     with open(ITEMS_CSV, encoding="utf-8", newline="") as fh:
         items = list(csv.DictReader(fh))
 
-    if len(rows) != EXPECTED_ROWS:
-        die("expected %d ranged rows, got %d — update EXPECTED_ROWS here AND "
-            "kRangedCount in ranged_table.h" % (EXPECTED_ROWS, len(rows)))
-    if len(items) != EXPECTED_ITEM_ROWS:
-        die("items.csv has %d rows, expected %d — the item table moved; the "
-            "kRangedByItem index width depends on it"
-            % (len(items), EXPECTED_ITEM_ROWS))
 
     item_index = {r["id"]: i + 1 for i, r in enumerate(items)}
     item_cat = {r["id"]: (r.get("category") or "").strip().upper() for r in items}
@@ -117,7 +113,7 @@ def main():
         die("props.csv has %d rows — thrownPropId is a uint8 with 255 = none"
             % len(props))
 
-    by_item = [0] * (EXPECTED_ITEM_ROWS + 1)
+    by_item = [0] * (len(items) + 1)
     out = []
     for i, r in enumerate(rows):
         name = r["item_id"].strip()
@@ -204,9 +200,9 @@ def main():
                 fuseDs))
 
     mapped = sum(1 for v in by_item if v)
-    if mapped != EXPECTED_ROWS:
+    if mapped != len(rows):
         die("mapped %d items but expected %d — every ranged row must be reachable "
-            "by its own item id" % (mapped, EXPECTED_ROWS))
+            "by its own item id" % (mapped, len(rows)))
 
     idx = []
     for i in range(0, len(by_item), 24):
@@ -226,6 +222,8 @@ def main():
         fh.write("\n}};\n\n")
         fh.write(FOOTER)
 
+    write_count_header(OUT_COUNT_H, "gen_ranged_table.py", "weapons_ranged.csv",
+                       "kRangedCount", len(rows), "Число стволов")
     sys.stderr.write("gen_ranged_table: wrote %d ranged rows to %s\n"
                      % (len(rows), OUT_PATH))
 

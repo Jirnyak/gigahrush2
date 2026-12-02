@@ -35,11 +35,15 @@ import csv
 import os
 import sys
 
+from table_count import write_count_header
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "speech_lines.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "speech_table.cpp")
 
-EXPECTED_ROWS = 284
+# Число реплик — производное строк (CANON S34, З1): генератор пишет его в
+# speech_count.h (`kSpeechLineCount`), рукописного пина нет.
+OUT_COUNT_H = os.path.join(REPO, "src", "game", "speech_count.h")
 
 # Order MUST match `enum class SpeechSituation` in src/game/speech.h: it is the
 # generated bucket table's major index.
@@ -89,11 +93,6 @@ def cpp_string(s):
 def main():
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
-
-    if len(rows) != EXPECTED_ROWS:
-        die("expected %d rows, got %d — if the bank really changed, update "
-            "EXPECTED_ROWS here AND kSpeechLineCount in src/game/speech.h"
-            % (EXPECTED_ROWS, len(rows)))
 
     seen_text = {}
     parsed = []
@@ -189,6 +188,8 @@ def main():
     for sit in SITUATIONS:
         name_rows.append('    "%s",' % sit.lower())
 
+    write_count_header(OUT_COUNT_H, "gen_speech_table.py", "speech_lines.csv",
+                       "kSpeechLineCount", len(rows), "Число реплик")
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(HEADER % (len(parsed), len(SITUATIONS), ANY_SLOT + 1))
         fh.write("const std::array<const char*, kSpeechLineCount> kSpeechText = {{\n")
