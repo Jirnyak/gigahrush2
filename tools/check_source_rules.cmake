@@ -1091,6 +1091,15 @@ foreach(_fm IN LISTS _floor_module_files)
         if(_mi STREQUAL "game/floor_window.h")
             continue() # окно и есть вход только для модулей — по замыслу
         endif()
+        # ГЛАГОЛ ЯДРА (владелец 2026-12-02, «язык модуля = глаголы ядра»):
+        # заголовок ЯДРА (world/core/sim/ecs), который пока включают только
+        # модули, — примитив движка (запись материи `world/matter_stamp.h`, закон
+        # S16.1 в одном доме), а не «слой тем». «Модульность важнее DRY» остаётся
+        # законом для ОБЛИКА этажа: заголовок src/game только для модулей —
+        # по-прежнему красное.
+        if(_mi MATCHES "^(world|core|sim|ecs)/")
+            continue()
+        endif()
         list(FIND _floor_engine_incs "${_mi}" _mi_at)
         if(_mi_at LESS 0)
             list(APPEND GIGA_FAILURES

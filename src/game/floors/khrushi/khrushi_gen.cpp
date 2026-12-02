@@ -29,6 +29,7 @@
 #include "world/materials.h"
 #include "world/stain.h"    // kStainFieldName, StainRGB
 #include "world/subfield.h"
+#include "world/matter_stamp.h" // put_bits/put_cell/put_sub — писатель материи генератора
 #include "world/types.h"
 #include "world/world.h"
 
@@ -39,53 +40,8 @@ namespace giga::game {
 
 namespace {
 
-// ---- grid stamping (same contract as padic_gen.cpp put_bits) ---------------
-
-// OR `bits` into layer word `wz` of cell (x,y,z) as material `mat`. Pages are
-// created only when a second material genuinely lands in the cell; unmasked
-// page atoms are backfilled to air (S16.1 read law — see padic_gen.cpp).
-void put_bits(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z, int wz,
-              std::uint64_t bits, CellType mat) {
-    if (bits == 0 || z < 0 || z >= kMacroDim) return;
-    x = wrap_macro(x);
-    y = wrap_macro(y);
-    const std::size_t ci = macro_index(x, y, z);
-    SubMask& m = g.mask(x, y, z);
-    const CellType cur = g.cell(x, y, z);
-    CellType* page = sm.page(ci);
-    if (!page && cur == kCellAir) {
-        g.set_cell(x, y, z, mat);
-    } else if (page || cur != mat) {
-        CellType* pg = page;
-        if (!pg) {
-            pg = sm.ensure_page(ci, cur);
-            for (int i = 0; i < kSubVoxels; ++i)
-                if (!m.test(i)) pg[i] = kCellAir;
-        }
-        for (int i = 0; i < 64; ++i)
-            if ((bits >> i) & 1u) pg[wz * 64 + i] = mat;
-    }
-    m.words[wz] |= bits;
-}
-
-// A full cell of one material: 8 layer words in one call.
-void put_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
-              CellType mat) {
-    for (int wz = 0; wz < kSubDim; ++wz)
-        put_bits(g, sm, x, y, z, wz, ~std::uint64_t{0}, mat);
-}
-
-// Single sub-voxel at arbitrary (SX, SY, L) offsets from a base cell, spilling
-// across cell boundaries (same contract as padic_gen.cpp put_sub).
-void put_sub(MacroGrid& g, SubField<CellType>& sm, int cx, int cy, int baseZ,
-             int SX, int SY, int L, CellType mat) {
-    if (L < 0) return;
-    const int wz = L & 7;
-    const std::uint64_t bit = std::uint64_t{1}
-                              << ((SX & 7) + (SY & 7) * kSubDim);
-    put_bits(g, sm, cx + (SX >> 3), cy + (SY >> 3), baseZ + (L >> 3), wz, bit,
-             mat);
-}
+// ---- grid stamping: put_bits / put_cell / put_sub — одна дверь ядра
+// [world/matter_stamp.h] (2026-12-01).
 
 // ---- the city plan ---------------------------------------------------------
 //

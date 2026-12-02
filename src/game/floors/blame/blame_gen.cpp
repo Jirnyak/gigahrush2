@@ -44,6 +44,7 @@
 #include "world/lattice.h"
 #include "world/materials.h"
 #include "world/subfield.h"
+#include "world/matter_stamp.h" // put_bits/put_cell/put_sub — писатель материи генератора
 #include "world/types.h"
 #include "world/world.h"
 
@@ -382,43 +383,7 @@ void sculpt_lattice(Sculpt& s, const Plan& /*p*/, NodeInfo (&nodes)[kLatticeDim]
 }
 
 // ---- grid stamping -----------------------------------------------------------
-// put_bits / put_sub: restated from padic_gen.cpp (the folder is the module).
-void put_bits(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z, int wz,
-              std::uint64_t bits, CellType mat) {
-    if (bits == 0 || z < 0 || z >= kDim) return;
-    x = wrap_macro(x);
-    y = wrap_macro(y);
-    const std::size_t ci = macro_index(x, y, z);
-    SubMask& m = g.mask(x, y, z);
-    const CellType cur = g.cell(x, y, z);
-    CellType* page = sm.page(ci);
-    if (!page && cur == kCellAir) {
-        g.set_cell(x, y, z, mat);
-    } else if (page || cur != mat) {
-        CellType* pg = page;
-        if (!pg) {
-            pg = sm.ensure_page(ci, cur);
-            // Закон чтения (S16.1, sub_material_at [world/destruct.h]):
-            // немаскированный атом страницы — ВОЗДУХ, не заливка базой
-            // (фантомные кубы при классе 3 — фидбек владельца 2026-08-24).
-            for (int i = 0; i < kSubVoxels; ++i)
-                if (!m.test(i)) pg[i] = kCellAir;
-        }
-        for (int i = 0; i < 64; ++i)
-            if ((bits >> i) & 1u) pg[wz * 64 + i] = mat;
-    }
-    m.words[wz] |= bits;
-}
-
-void put_sub(MacroGrid& g, SubField<CellType>& sm, int cx, int cy, int baseZ,
-             int SX, int SY, int L, CellType mat) {
-    if (L < 0) return;
-    const int wz = L & 7;
-    const std::uint64_t bit = std::uint64_t{1}
-                              << ((SX & 7) + (SY & 7) * kSubDim);
-    put_bits(g, sm, cx + (SX >> 3), cy + (SY >> 3), baseZ + (L >> 3), wz, bit,
-             mat);
-}
+// put_bits / put_sub — одна дверь ядра [world/matter_stamp.h] (2026-12-01).
 
 void stamp_sculpt(MacroGrid& g, SubField<CellType>& sm, Sculpt& s) {
     sm.clear();

@@ -47,6 +47,7 @@
 #include "world/materials.h"
 #include "world/stain.h"    // kStainFieldName, StainRGB
 #include "world/subfield.h"
+#include "world/matter_stamp.h" // put_bits/put_cell/put_sub — писатель материи генератора
 #include "world/types.h"
 #include "world/world.h"
 
@@ -315,48 +316,7 @@ void build_plan(Plan& p, unsigned seed, int number) {
 
 // ---- grid stamping -----------------------------------------------------------
 
-// OR `bits` into layer word `wz` of cell (x,y,z) as material `mat`. Pages are
-// created only when a second material genuinely lands in the cell, and a page's
-// content is fully deterministic — the render stretch relies on byte-identical
-// pages ([render/material_textures.cpp]).
-void put_bits(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z, int wz,
-              std::uint64_t bits, CellType mat) {
-    if (bits == 0 || z < 0 || z >= kMacroDim) return;
-    x = wrap_macro(x);
-    y = wrap_macro(y);
-    const std::size_t ci = macro_index(x, y, z);
-    SubMask& m = g.mask(x, y, z);
-    const CellType cur = g.cell(x, y, z);
-    CellType* page = sm.page(ci);
-    if (!page && cur == kCellAir) {
-        g.set_cell(x, y, z, mat);
-    } else if (page || cur != mat) {
-        CellType* pg = page;
-        if (!pg) {
-            pg = sm.ensure_page(ci, cur);
-            // Закон чтения (S16.1, sub_material_at [world/destruct.h]):
-            // немаскированный атом страницы — ВОЗДУХ. Прежняя заливка базой
-            // клала «паркет» в пустую середину сэндвича — фантомные
-            // кубы-призраки, когда вода делала клетку классом 3 (скриншоты
-            // владельца 2026-08-24).
-            for (int i = 0; i < kSubVoxels; ++i)
-                if (!m.test(i)) pg[i] = kCellAir;
-        }
-        for (int i = 0; i < 64; ++i)
-            if ((bits >> i) & 1u) pg[wz * 64 + i] = mat;
-    }
-    m.words[wz] |= bits;
-}
-
-void put_sub(MacroGrid& g, SubField<CellType>& sm, int cx, int cy, int baseZ,
-             int SX, int SY, int L, CellType mat) {
-    if (L < 0) return;
-    const int wz = L & 7;
-    const std::uint64_t bit = std::uint64_t{1}
-                              << ((SX & 7) + (SY & 7) * kSubDim);
-    put_bits(g, sm, cx + (SX >> 3), cy + (SY >> 3), baseZ + (L >> 3), wz, bit,
-             mat);
-}
+// put_bits / put_sub — одна дверь ядра [world/matter_stamp.h] (2026-12-01).
 
 // The sandwich of one storey, at cell layer zc (== b+2, or 127 for the attic).
 void stamp_sandwich(MacroGrid& g, SubField<CellType>& sm, const Plan& p,
