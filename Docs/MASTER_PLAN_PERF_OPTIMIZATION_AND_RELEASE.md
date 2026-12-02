@@ -1,561 +1,329 @@
-# GIGAHRUSH 2 — МАСТЕР-ПЛАН ОПТИМИЗАЦИИ ПРОИЗВОДИТЕЛЬНОСТИ C++23, CPU/RAM/VRAM, СЕЙВОВ 1.0, КРОССПЛАТФОРМЕННОЙ УПАКОВКИ И РЕЛИЗА В STEAM
+# GIGAHRUSH 2 — МАСТЕР-ПЛАН ОПТИМИЗАЦИИ ПРОИЗВОДИТЕЛЬНОСТИ C++23, CPU/RAM/VRAM, СЕЙВОВ, КРОССПЛАТФОРМЕННОЙ УПАКОВКИ И РЕЛИЗА В STEAM
 
-> **Статус документа:** Инженерная библия и план выпуска (Release Engineering & Performance Master Plan).
-> **Актуальность кодовой базы:** **2026-12-01**, `main` HEAD `a68a2492` (поверх ядра `799597b5` + `2b8abfc7` П0 + `87a08197` П4 шаг 0).
-> **Стек:** Нативный C++23 (без исключений `-fno-exceptions`, без RTTI `-fno-rtti` в `giga_core`/`giga_audio`/`giga_game`, DOD/ECS EnTT v3.14.0), Vulkan 1.2 (MoltenVK macOS ARM64 + LunarG SDK Windows x64 MSVC/Ninja), SDL3 `release-3.4.12`, Dear ImGui `v1.91.5`, KTX-Software `v4.4.0`.
-> **Канонические опоры:** `AGENTS.md`, `CANON.md` (S1–S33), `SKELETON.md`, `jirnyak.md`, `performance.md`, `problems.md` (§64–§90), `markoaudit/plans/steam-readiness.md`, `Docs/specs/05_TESTING_AND_PERF_BUDGETS.md`, `10_SAVE_AND_PERSISTENCE.md`, `18_BUILD_GATES_AND_CI.md`, `19_ECS_COMPONENTS_AND_ORDER.md`.
-> **Рамка этапа выпуска (`problems.md §90`, 2026-11-29):** Jirnyak и marko1olo — партнёры 50/50. Страница в Steam **уже открыта**. Окно на рынке («3D-Noita» + субвоксели + 3D-автомат сред + тысячи тел + векторная гравитация + 128³ тор) конечно. Цель — выжать максимум стабильности, FPS (120+ FPS без хитчей > 16 мс), уложиться в < 2.5 ГиБ VRAM на народных GPU (GTX 1060 6GB / RX 580 / 4GB laptop / Steam Deck / Apple Silicon), закрыть блокеры упаковки/релиза и выпустить продукт без недель на теоретические переделки. **Единственный довод — живой прогон (`--shot` наклоном двух длин в Release, `[build] optimized`) и измеренное число.**
+> **Статус документа:** Инженерная библия и план выпуска (Release Engineering & Performance Master Plan), **сверен и вычищен по Opus-аудиту `markoaudit/master-plans-audit-2026-12-01.md`**.
+> **Актуальность кодовой базы:** **2026-12-02**, `main` HEAD `2e74f407` (после 9 коммитов девятого и десятого заходов: `kMatCount = 45` с acid/smoke/blood/fire/fuel/tnt и `data/transitions.csv`, `П4а` `data/lights.csv`, `П4б–г` `data/interactables.csv`, канал «химия» и урон от материи, единая дверь уничтожения пропа «всё — материя» `d46af32e`, пропуск динамических пропов в `room_supply` `2e74f407`, файл этажа **v11** со снятым чтением v7).
+> **Стек:** Нативный C++23 (без исключений `-fno-exceptions`, без RTTI `-fno-rtti` в `giga_core`/`giga_audio`/`giga_game`, DOD/ECS EnTT v3.14.0), Vulkan 1.2 (MoltenVK macOS ARM64 + LunarG SDK Windows x64 MSVC/Ninja + Linux/Steam Deck), SDL3 `release-3.4.12`, Dear ImGui `v1.91.5`, KTX-Software `v4.4.0`.
+> **Канонические опоры:** `AGENTS.md`, `CANON.md` (S1–S33, включая решения S27.1–S27.18), `SKELETON.md`, `jirnyak.md`, `performance.md`, `problems.md` (§64–§90), `NEXT_SESSION.md` (правило двух линий А/Б), `markoaudit/master-plans-audit-2026-12-01.md`, `markoaudit/plans/steam-readiness.md`, `Docs/specs/05_TESTING_AND_PERF_BUDGETS.md`, `10_SAVE_AND_PERSISTENCE.md`, `18_BUILD_GATES_AND_CI.md`, `19_ECS_COMPONENTS_AND_ORDER.md`.
+> **Рамка этапа выпуска (`problems.md §90`, 2026-11-29):** Jirnyak и marko1olo — партнёры 50/50. Страница в Steam **уже открыта**. Окно на рынке («3D-Noita» + субвоксели + 3D-автомат сред + тысячи тел + векторная гравитация + 128³ тор) конечно. Цель — убрать блокеры дистрибутива, упаковки, утечек VRAM, потери прогресса при выходе и реальных подтверждённых прибором узких мест без недель на теоретические переделки и без рефакторов чужого. **Единственный довод — живой прогон игры (`--shot` / живая сессия в Release, `[build] optimized`) и приборное число (`[vk-mem]`, `[lift]`, `[hitch]`, `[soak]`); тест, написанный агентом, сам по себе доводом не считается (§90.1). Системные требования (минспек) финализируются владельцем строго после живых прогонов на целевом железе.**
 
 ---
 
 ## ОГЛАВЛЕНИЕ
 
-1. **[ХИРУРГИЧЕСКИЙ АУДИТ ПРОИЗВОДИТЕЛЬНОСТИ И РЕЛИЗНЫХ БЛОКЕРОВ НА 2026-12-01 (HEAD `a68a2492`)](#1-хирургический-аудит-производительности-и-релизных-блокеров-на-2026-12-01-head-a68a2492)**
-   - 1.1. Методологический инвариант: ревизия устаревших диагнозов (сентябрь vs декабрь 2026)
-   - 1.2. Полная матрица реального состояния треков A, B1–B9, C1–C10, D1–D14 на HEAD `a68a2492`
+1. **[ХИРУРГИЧЕСКИЙ АУДИТ ПРОИЗВОДИТЕЛЬНОСТИ И РЕЛИЗНЫХ БЛОКЕРОВ НА 2026-12-02 (HEAD `2e74f407`)](#1-хирургический-аудит-производительности-и-релизных-блокеров-на-2026-12-02-head-2e74f407)**
+   - 1.1. Методологический инвариант: сверка с кодом `2e74f407` и Opus-аудитом `2026-12-01`
+   - 1.2. Полная матрица реального состояния треков A, B1–B9, C1–C10, D1–D14 на HEAD `2e74f407`
    - 1.3. Текущий контур сборки и 13 автоматических гейтов `ctest` (актуальные пины `CMakeLists.txt`)
-   - 1.4. Точный перф-паспорт CPU (125 Гц тик: `rigid`, `med_apply`, `big_judge`, `ai`/`guide`, `embody`, `rebake`, `door_crowd`)
-   - 1.5. Точный перф-паспорт GPU (`raymarch`, `light`, `prop/mesh pass` после сноса `BodyPass`, заливка зеркала)
-   - 1.6. Сводка решений владельца (§89.1, §89.5, §90) — что ПРИНЯТО и что ОТКЛОНЕНО
-2. **[ЭКСТРЕМАЛЬНАЯ ОПТИМИЗАЦИЯ CPU, CACHE-FRIENDLINESS, RUNTIME SIMD И `JobSystem`](#2-экстремальная-оптимизация-cpu-cache-friendliness-runtime-simd-и-jobsystem)**
-   - 2.1. Аудит горячего цикла симуляции (125 Гц) и выравнивания памяти SoA (`MacroGrid`, `SubField`, `NpcPool`, `row_law.h`)
-   - 2.2. Снятие деления в `wrapi` / `wrap_macro`, cache-friendly раскладки и ликвидация узких мест тика (`big_judge`, `med_apply`, `door_crowd`, `rigid`)
+   - 1.4. Точный перф-паспорт CPU (125 Гц тик с поправками §87.8: `door_crowd`, `med_apply`, `leave copy`, `rigid`, `big_judge`, `rebake`)
+   - 1.5. Точный перф-паспорт GPU (`raymarch` 72.4–72.9%, `light`, `PropPass` после сноса `BodyPass`, заливка зеркала)
+   - 1.6. Сводка решений владельца (CANON S27, `problems.md §89.1, §89.5, §90`) — красные линии архитектуры
+2. **[ОПТИМИЗАЦИЯ CPU, CACHE-FRIENDLINESS, RUNTIME SIMD (B6) И КООПЕРАТИВНАЯ ОТМЕНА (C4)](#2-оптимизация-cpu-cache-friendliness-runtime-simd-b6-и-кооперативная-отмена-c4)**
+   - 2.1. Аудит раскладки SoA и скрытой работы (`SubMask`/`Page` alignas(64), `revive_empty`, `shadowGrid_`)
+   - 2.2. Приборно подтверждённые CPU-цели (`door_crowd_step` 28%, `med_apply`, `rigid` sleep/awake bins, точный разбор `big_judge` по §87.8; запрет на правку `wrap_macro`)
    - 2.3. Лечение `/arch:AVX2` SIGILL (Track B6): безопасный runtime SIMD-диспетчер без заражения бинаря (SSE4.2 + AVX2 + NEON)
-   - 2.4. Кооперативная отмена и явный `JobPool` без глобального состояния и исключений (закрытие Track C4: выход < 50 мс вместо 6.4 с)
-   - 2.5. Жёсткая таблица бюджетов кадра (60 FPS = 16.6 мс / 120 FPS = 8.3 мс) и автоматический `[hitch]`-триаж
-3. **[ОПТИМИЗАЦИЯ GPU / VULKAN И ЖЁСТКИЙ БЮДЖЕТ VRAM < 2.5 ГИБ (ТРЕКИ B4, B5, C6, A2)](#3-оптимизация-gpu--vulkan-и-жёсткий-бюджет-vram--25-гиб-треки-b4-b5-c6-a2)**
-   - 3.1. Аудит `VoxelMirror` после посадки `fit_pool_` (Track B4): `maxStorageBufferRange`, `4 GiB − 1` граница и адаптивные банки
-   - 3.2. Сжатие VRAM до < 2.2 ГиБ (Track B5): ликвидация пустых слоёв в `material_textures.cpp` (~512–620 МиБ) и инвентарь всех буферов
-   - 3.3. Утечка и жизненный цикл `SubField<StainRGB>` (Track C6 + A2) и фронтирный GC (CANON S16.9)
-   - 3.4. Оптимизация `raymarch.frag` (Ход G, Ход D, регистровый обрыв §86) и `PropPass` после сноса `BodyPass`
-   - 3.5. Чек-лист прогона под Vulkan Validation Layers (NVIDIA / AMD / Intel / MoltenVK), синхронизация, Alt-Tab и `VK_ERROR_DEVICE_LOST`
-4. **[СЕЙВ-ФОРМАТ 1.0 И СЖАТИЕ С 219 МБ ДО 2–10 МБ (ТРЕК B8 + STEAM CLOUD)](#4-сейв-формат-10-и-сжатие-с-219-мб-до-210-мб-трек-b8--steam-cloud)**
-   - 4.1. Реальный аудит `save.h` / `save.cpp` (v31 `run.sav`, v8 `floor_<N>.sav`) и анатомия раздувания обжитых этажей
-   - 4.2. Архитектура Save 1.0 (Delta-from-Seed v8 + Zstd/LZ4 фрейминг + CRC32/XXH64) и бюджеты I/O (< 30–50 мс)
-   - 4.3. Политика версионирования, атомарность (`temp` → `fflush` → `_commit`/`fsync` → `rename`), транзакция `run+floor` и автосейвы (D8)
-   - 4.4. OS-стандартные пути и режим Steam Cloud (`app_paths.cpp`, `SDL_GetPrefPath`, `GIGA_STEAM_BUILD` vs dev `cwd` — Track B7)
-5. **[ДИСТРИБУТИВ, ПОРТИРУЕМОСТЬ WINDOWS + MACOS И STEAM DEPLOY (ТРЕКИ B1–B3, B9)](#5-дистрибутив-портируемость-windows--macos-и-steam-deploy-треки-b1b3-b9)**
-   - 5.1. Единый `PathResolver` ассетов и шейдеров на базе `SDL_GetBasePath()` (Track B1 + аудит `material_textures.cpp` и шрифтов)
-   - 5.2. Готовые спецификации `CMakeLists.txt`, `install()` и `CPack` для Windows MSVC и macOS `.app` bundle (Tracks B2, B3)
-   - 5.3. Windows MSVC паритет (`tools/win/README.md`, §69, `/O2` vs `-O3`, LTO, `WIN32`-подсистема, `.ico`/`version.rc`, лог-файл)
-   - 5.4. Steamworks, `steamcmd` депо (`app_build.vdf` / `depot_build_win.vdf` / `depot_build_mac.vdf`), Auto-Cloud и локальные предрелизные гейты + CI (Track B9)
-6. **[КРАШ-ХЕНДЛЕР (C7), 1-ЧАСОВОЙ SOAK-ХАРНЕСС И ПРОДУКТОВЫЙ ПОЛИШ (ТРЕК D + БРЕНД A4)](#6-краш-хендлер-c7-1-часовой-soak-харнесс-и-продуктовый-полиш-трек-d--бренд-a4)**
-   - 6.1. Расширение `crash_log.h/.cpp` (Track C7): `MiniDumpWriteDump` (`.dmp`), git hash, кольцевой буфер последних 50 строк лога и кнопка «Открыть папку логов»
-   - 6.2. Автоматический 1-часовой Soak-Харнесс (`soak_test`: 450 000 тиков) и жёсткие инварианты стабильности
-   - 6.3. Продуктовый полиш Трека D (D1–D14) и бренд-минимум A4 — пофактный аудит и план доведения до Steam EA
-7. **[ПОШАГОВЫЙ МАСТЕР-ПЛАН НАРЯДОВ (АТОМАРНЫЕ ТИКЕТЫ ДЛЯ РАБОЧИХ АГЕНТОВ)](#7-пошаговый-мастер-план-нарядов-атомарные-тикеты-для-рабочих-агентов)**
-   - 7.1. Матрица приоритетов и граф зависимостей (P0 → P1 → P2)
-   - 7.2. Детальные инженерные тикеты (36 атомарных нарядов с файлами, диффами, формулами замеров и DoD)
+   - 2.4. Кооперативная отмена воркеров (`cancel_`, закрытие Track C4 + `bake_zone_dist`, без изобретения `JobPool`)
+   - 2.5. Таблица бюджетов кадра и приборный `[hitch]`-триаж
+3. **[ОПТИМИЗАЦИЯ GPU / VULKAN И УПРАВЛЕНИЕ VRAM (ТРЕКИ B4, B5, C6, `mem_untally`)](#3-оптимизация-gpu--vulkan-и-управление-vram-треки-b4-b5-c6-mem_untally)**
+   - 3.1. Аудит `VoxelMirror` (`fit_pool_` без сжатия за сессию): фикс пикового OOM при `keep=false` и утечек учёта `mem_tally`/`mem_untally`
+   - 3.2. Уплотнение `MaterialTextures` (`kMatCount = 45` → ~11 слоёв, −0.5 ГиБ по `[vk-mem]`) и `static_assert(kMatCount <= 64)`
+   - 3.3. Жизненный цикл `SubField<StainRGB>` (Track C6 + A2.1) и фронтирный GC (CANON S16.9)
+   - 3.4. Измеримые рычаги `raymarch.frag` (Ход G, Render Scale, VSync/Present Mode) и `PropPass` (без снятого тумблера полуреза света)
+   - 3.5. Чек-лист прогона под Vulkan Validation Layers (NVIDIA / AMD / Intel / MoltenVK), минимизация и `VK_ERROR_DEVICE_LOST`
+4. **[СЕЙВЫ БЕЗ МИГРАЦИЙ: УСКОРЕНИЕ F5 (BASELINE), СЖАТИЕ, DURABILITY, АВТОСЕЙВ (D8) И STEAM CLOUD (B7–B8)](#4-сейвы-без-миграций-ускорение-f5-baseline-сжатие-durability-автосейв-d8-и-steam-cloud-b7b8)**
+   - 4.1. Реальный аудит `save.h`/`save.cpp` (`run.sav` v31, `floor_<N>.sav` v11, `v7` уже снесена `94b579e4`, повторная генерация `World base` на F5)
+   - 4.2. Ускорение F5/лифта без нарушения S16.9 (передача готового baseline, Slicing-by-8 CRC32, опциональный Zstd + разрежённый инвентарь `NpcPool`, 0 миграций по §89.1 п.8)
+   - 4.3. Атомарность, durability (`_commit`/`fsync`), транзакционный `saveGen` и точки автосейва (Track D8 + CANON S27.17 п.2)
+   - 4.4. Системные пути ОС (`SDL_GetPrefPath` под `GIGA_RELEASE_BUILD` — Track B7) и Steam Auto-Cloud (Windows + macOS + Linux/Steam Deck)
+5. **[ДИСТРИБУТИВ, ПОРТАТИВНАЯ УПАКОВКА WINDOWS + MACOS `.APP` + LINUX/DECK И STEAM DEPLOY (ТРЕКИ B1–B3, B9, S27.15)](#5-дистрибутив-портативная-упаковка-windows--macos-app--linuxdeck-и-steam-deploy-треки-b1b3-b9-s2715)**
+   - 5.1. Аудит существующих резолверов (`resolve_shader_dir`, `resolve_texture_dir`, `ensure_moltenvk_icd`) и недостающие звенья для `.app` / шрифтов (Track B1)
+   - 5.2. Готовые спецификации `CMakeLists.txt`, `GIGA_RELEASE_BUILD`, `install()` и `CPack` (Windows `WIN32`, macOS `.app` bundle + dylib/ICD, Linux/Deck)
+   - 5.3. Windows MSVC паритет (`tools/win/README.md`, §69, LTO, `/Zi` PDB вне депо, запрет `GIGA_ASAN` в релизе)
+   - 5.4. Steamworks, `steamcmd` депо (Windows + macOS + Linux/Steam Deck по S27.15) и локальный 6-ступенчатый Pre-Release Gate
+6. **[КРАШЛОГЕР (C7), 1-ЧАСОВОЙ SOAK-ХАРНЕСС, ДВОЙНОЙ CRT И ПРОДУКТОВЫЙ ПОЛИШ ТРЕКА D (D1–D14 + A4)](#6-крашлогер-c7-1-часовой-soak-харнесс-двойной-crt-и-продуктовый-полиш-трека-d-d1d14--a4)**
+   - 6.1. Апгрейд `crash_log.h/.cpp` (Track C7): `MiniDumpWriteDump` (`.dmp`), `GIGA_GIT_HASH`, lock-free буфер хлебных крошек и «Открыть папку логов»
+   - 6.2. Автоматический 1-часовой Soak-харнесс (`soak_test`: 450 000 тиков) и живой `--soak` прогон
+   - 6.3. Продуктовый полиш Трека D (D1–D14), фикс двойного CRT и бренд-минимум A4 строго по CANON S27 (S27.2, S27.3, S27.4, S27.9, S27.17)
+7. **[ПОШАГОВЫЙ МАСТЕР-ПЛАН НАРЯДОВ (32 АТОМАРНЫХ ТИКЕТА) И ПРОТОКОЛ ДВУХ ЛИНИЙ](#7-пошаговый-мастер-план-нарядов-32-атомарных-тикета-и-протокол-двух-линий)**
+   - 7.1. Протокол двух линий (Линия А / Линия Б), правила пуша и живой актуализации плана
+   - 7.2. Матрица приоритетов и граф зависимостей (P0 → P1 → P2)
+   - 7.3. Детальные инженерные тикеты (32 атомарных наряда: Шаг 0 прибор ДО кода → дифф → живой DoD + ctest 13/13)
 
 ---
 
-## 1. ХИРУРГИЧЕСКИЙ АУДИТ ПРОИЗВОДИТЕЛЬНОСТИ И РЕЛИЗНЫХ БЛОКЕРОВ НА 2026-12-01 (HEAD `a68a2492`)
+## 1. ХИРУРГИЧЕСКИЙ АУДИТ ПРОИЗВОДИТЕЛЬНОСТИ И РЕЛИЗНЫХ БЛОКЕРОВ НА 2026-12-02 (HEAD `2e74f407`)
 
-### 1.1. Методологический инвариант: ревизия устаревших диагнозов (сентябрь vs декабрь 2026)
+### 1.1. Методологический инвариант: сверка с кодом `2e74f407` и Opus-аудитом `2026-12-01`
 
-Аудит `markoaudit/plans/steam-readiness.md` был снят **2026-09-12** и лишь частично поправлен 2026-11-06. За два с половиной месяца (сентябрь–декабрь 2026) в `main` приземлились критические архитектурные сдвиги:
+Аудит `markoaudit/plans/steam-readiness.md` был снят **2026-09-12** и лишь частично поправлен 2026-11-06. Кроме того, за девятый и десятый заходы (`bcdd6493..2e74f407`, 2026-12-01/02) в `main` приземлилась крупная волна изменений, а четыре мастер-плана прошли жёсткую сверку с кодом (`markoaudit/master-plans-audit-2026-12-01.md`). Фактическое состояние `main` на **`2e74f407`**:
 - снесены решёточная навигация (`FineNav` 128 МиБ + `CoarseGraph`) и внедрена двухуровневая зоновая навигация `ZoneNav` (≤ 48 МиБ, `ZoneDist` ≤ 2 МиБ);
 - закрыт корень джиттера рагдоллов (`§64а` — запрет самостолкновения тел одной суставной цепи) и внедрён **пузырь присутствия F1/F2** (`suite_presence.inl`, `suite_ragdoll_bubble.inl`, `test_debris_settled_bubble`);
-- внедрён **пул зеркала по спросу** (`fit_pool_@src/render/voxel_mirror.cpp`, 2026-11-29) — Хрущи упали с 2048 МиБ до **64 МиБ**, Падик — до **1024 МиБ**;
-- внедрены **дельта-сейвы этажей `floor_<N>.sav` v7/v8** (нетронутый этаж сжат до **62 байт**);
+- внедрён **пул зеркала по спросу** (`fit_pool_@src/render/voxel_mirror.cpp`, 2026-11-29, без сжатия за сессию) — Хрущи упали с 2048 МиБ до **64 МиБ**, Падик — до **1024 МиБ**;
+- `kMatCount` вырос до **`45`** (`src/world/materials.h:68`: id 23..28 = `acid, smoke, blood, fire, fuel, tnt`; id 29..44 = выведенные рыхлые двойники `rubble_*`), добавлена таблица переходов `data/transitions.csv`, канал «химия» и урон от материи (`5aa7790a`, `1580c00d`), а также единая дверь уничтожения пропа («всё — материя», `d46af32e`);
+- внедрены **`П4а`** (`data/lights.csv` + навес света `prop_light` L5) и **`П4б–г`** (`data/interactables.csv` + `attach_prop_interact`);
+- файл этажа поднят до **`floor_<N>.sav` v11** (`src/game/save.h:728`) с дельта-режимом, а чтение устаревшей ветки v7 **уже снято в `94b579e4`**;
 - снесён `BodyPass` (`52afa10b`) — живые тела из 7 частей и пропы рендерятся единым проходом `PropPass` (64-байтный `PropInstance` с кватернионом);
-- написаны и подключены **`src/app/app_paths.cpp`** (с поддержкой `SDL_GetPrefPath` и UTF-8 `_wfopen` на Windows) и **`src/app/crash_log.cpp`** (Windows SEH + POSIX `sigaction` на `sigaltstack`);
-- вычищены оба `__builtin_popcountll` (0 вхождений `__builtin_` во всём `src/` и `tests/`);
-- в `CMakeLists.txt` добавлены базовые правила `install()` (строки 612–632) и `INSTALL_RPATH` для macOS;
-- в `main.cpp:5704–5706` подключена реакция на потерю фокуса/минимизацию (`SDL_EVENT_WINDOW_FOCUS_LOST | MINIMIZED | HIDDEN`);
-- в `main.cpp:2261–2274` добавлен резолв шейдеров через `GIGA_SHADER_DIR` (env) → `SDL_GetBasePath()` → compile-time fallback;
-- в `2026-11-08` (v26) **удалены старые `QuestLog`, `ContractBook`, `BankAccount` и `data/quests.csv` / `data/economy.csv`** (в пользу будущей системы О6: задания = предикаты над летописью `Chronicle` + оплата сделкой);
-- в `2026-12-01` введён **закон Лестницы S33** (ациклический граф ступеней ядра и `src/game/`, 13-й ctest `ladder`), а также сделаны срезы 1–12 (`up: 31 → 9`, `cycle: 42 → 30`).
+- уже написаны и подключены **`src/app/app_paths.cpp`** (`SDL_GetPrefPath`, UTF-8 `_wfopen`), **`src/app/crash_log.cpp`** (Windows SEH + POSIX `sigaction`), **`resolve_shader_dir()`** (`main.cpp:2260`), **`resolve_texture_dir()`** (`material_textures.cpp:35`) и **`ensure_moltenvk_icd()`** (`vk_device.cpp:27`, включая пробу `../Resources/vulkan/icd.d/MoltenVK_icd.json`);
+- вычищены все `__builtin_*` (0 вхождений в `src/` и `tests/`);
+- в `2026-11-08` (v26) **удалены старые `QuestLog`, `ContractBook`, `BankAccount` и `data/quests.csv` / `data/economy.csv`**;
+- введён **закон Лестницы S33** (13-й ctest `ladder`), выполнены срезы **1–9, 12, 17–19** и попутные (`tools/ladder_ledger.txt` на `2e74f407`: `up=8, cycle=25, faction=4`, `wall=0`).
 
-> **Правило данного документа:** Ни один пункт из сентябрьского отчёта не переносится на веру. Каждый трек (A, B, C, D) сверен построчно с текущим деревом HEAD `a68a2492` и с решениями владельца `problems.md §89–§90`.
+> **Правило данного документа:** Ни один пункт из устаревших планов не переносится на веру. Каждый трек (A, B, C, D) сверен построчно с деревом HEAD `2e74f407`, с отчётом `markoaudit/master-plans-audit-2026-12-01.md` и с решениями владельца (CANON S27, `problems.md §89–§90`).
 
 ---
 
-### 1.2. Полная матрица реального состояния треков A, B, C, D на HEAD `a68a2492`
+### 1.2. Полная матрица реального состояния треков A, B, C, D на HEAD `2e74f407`
 
 #### Трек 0 и Трек A — Магазин Steam, визуальные дефекты и бренд
 
-| Код | Исходный дефект (2026-09-12) | Реальный статус на 2026-12-01 (`a68a2492`) | Фактический адрес / доказательство | Что осталось до релиза EA |
+| Код | Исходный дефект (2026-09-12) | Реальный статус на 2026-12-02 (`2e74f407`) | Фактический адрес / доказательство | Что осталось до релиза EA |
 |---|---|---|---|---|
-| **T0** | Заявка Steam-партнёрки, Win-машина, CI | **ЧАСТИЧНО ЗАКРЫТ:** Страница Steam **уже открыта** (§90.1); Windows-ветка под контролем Матвея; GitHub Actions **лежит с ~2026-09-28 по биллингу** на обоих remote (`Jirnyak` и `TENEVIKS`) | `AGENTS.md §Build`, `problems.md §90.1, §90.5` | Локальный предрелизный гейт-раннер на обеих машинах (Win + macOS) + восстановление CI-биллинга или self-hosted runner |
-| **A1** | Скриншоты (`screenshot.cpp`, `--no-hud` пустышка) | **РАБОТАЕТ С ОГОВОРКАМИ:** PNG-писатель корректен; `--shot` замораживает ввод и печатает `[shot-scene]` + `[gpu-shot]`, игнорирует `fullscreen` из `gigahrush2.ui` (`CONTINUE.md:295–305`) | `src/render/screenshot.cpp`, `src/app/main.cpp` | Проверить актуальный путь загрузки текстур вне корня репозитория (B1) |
-| **A2.1** | Кровь с чужого этажа на чистых стенах (`SubField<StainRGB>`) | **ЗАКРЫТО (Волна 3A + `bf6c2efd`):** `test_wave3a_regressions()` пинит очистку `StainRGB`, карв сдаёт пустую страницу (`test_carve_clears_stain`), аудит проверяет пятна | `CMakeLists.txt:1071,2855`, `problems.md §89.4` | Подтвердить при реюзе слота этажа в `FloorStreamer` / генераторах (Чанк 3/4) |
-| **A2.2** | Полурезный свет `-DGIGA_LIGHT_SAMPLED` жёстко вшит в CMake | **ОТКРЫТО (не переведено в настройку):** `CMakeLists.txt:456–458,559` по-прежнему безусловно передаёт `-DGIGA_LIGHT_SAMPLED` в `raymarch.frag` и `raymarch_tex.frag` | `CMakeLists.txt:456–458,559` | Вынести выбор full-res / half-res света в опцию качества (`settings_ui` + 2 pipeline-варианта) |
+| **T0** | Заявка Steam-партнёрки, Win-машина, CI | **ЧАСТИЧНО ЗАКРЫТ:** Страница Steam **уже открыта** (§90.1); Windows-ветка под контролем Матвея; GitHub Actions **лежит с ~2026-09-28 по биллингу** на обоих remote (`Jirnyak` и `TENEVIKS`) | `AGENTS.md §Build`, `problems.md §90.1, §90.5` | Локальный предрелизный гейт-раннер (Win + macOS + Linux/Deck) + восстановление CI-биллинга или self-hosted runner |
+| **A1** | Скриншоты (`screenshot.cpp`, `--no-hud` пустышка) | **РАБОТАЕТ:** PNG-писатель корректен; `--shot` замораживает ввод и печатает `[shot-scene]` + `[gpu-shot]`, игнорирует `fullscreen` из `gigahrush2.ui` (`CONTINUE.md:295–305`) | `src/render/screenshot.cpp`, `src/app/main.cpp` | Проверить чистый запуск из чужого каталога (B1) |
+| **A2.1** | Кровь с чужого этажа на чистых стенах (`SubField<StainRGB>`) | **ЗАКРЫТО (Волна 3A + `bf6c2efd`):** `test_wave3a_regressions()` пинит очистку `StainRGB`, карв сдаёт пустую страницу (`test_carve_clears_stain`), аудит проверяет пятна | `CMakeLists.txt`, `problems.md §89.4` | Подтвердить в 1-часовом живом `--soak` при многократном реюзе слота этажа |
+| **A2.2** | Полурезный свет `-DGIGA_LIGHT_SAMPLED` | **СНЯТО РЕШЕНИЕМ ВЛАДЕЛЬЦА (`ddalight.md`, зачёркнуто 2026-11-06):** гибридный/полурезный свет — канонический дефолт, отдельную ручку в `settings_ui` НЕ делать | `ddalight.md`, `markoaudit/master-plans-audit-2026-12-01.md:33–34` | — (не трогать) |
+| **A2.3** | **Двойной CRT-оверлей** *(подтверждено аудитом!)* | **ОТКРЫТО (P0/P1, дешёвый фикс):** `ImGuiLayer::draw_crt_overlay()` вызывается безусловно (`main.cpp:11641`), игнорирует `--no-crt` / `crtEnabled` и кладёт вторые скан-линии и виньетку поверх `post_pass.frag` | `src/app/main.cpp:11641`, `src/render/imgui_layer.cpp:199–258`, `master-plans-audit:69–70` | Привязать к `crtEnabled` и убрать дублирующие скан-линии поверх `post_pass.frag` (единый CRT-тракт) |
 | **A3** | Трейлер (нет реплея/катсцен) | **ВНЕ ЯДРА (решение этапа выпуска):** снимается через OBS + `noclip` / `--orbit` | `markoaudit/plans/steam-readiness.md §A3` | Не строить катсцен-движок до EA; снять геймплейный трейлер 60–90 с |
-| **A4** | Бренд-минимум: иконка (`.ico`/`.icns`), семвер, заголовок окна | **ОТКРЫТО (проверить `main.cpp` в Чанке 4):** нет `.ico`/`.rc`, нет `.icns`/`.app` бандла, семвер и git hash не вшиты в CMake `configure_file` | `CMakeLists.txt:12,585`, `src/app/crash_log.h:12–17` | Ввести `GIGA_VERSION` + `GIGA_GIT_HASH` из CMake, `.ico` + `version.rc`, `.icns` + `Info.plist`, `SDL_SetWindowIcon`, единое имя окна `"GIGAHRUSH 2"` |
-| **A5** | Тексты магазина, анкета контента, системные требования | **ОТКРЫТО (требует замера на Win GPU):** системные требования нельзя финализировать до B5 (VRAM) и B6 (SIMD) | `problems.md §89.5, §90.5` | Финализировать минспек (VRAM < 2.5 ГиБ, x86-64 SSE4.2 / AVX2, macOS ARM64) после B5/B6 |
+| **A4** | Бренд-минимум: иконка (`.ico`/`.icns`), семвер, заголовок окна | **ОТКРЫТО (P0):** `main.cpp:2570` всё ещё ставит `"gigahrush2 — voxel core"`; нет `.ico`/`.rc`, нет `.icns`/`.app` бандла, семвер и git hash не вшиты через `configure_file` | `CMakeLists.txt`, `src/app/main.cpp:2570`, `src/app/crash_log.h` | Ввести `GIGA_VERSION` + `GIGA_GIT_HASH` из CMake, `.ico` + `version.rc`, `.icns` + `Info.plist`, `SDL_SetWindowIcon`, единое имя окна `"GIGAHRUSH 2"` |
+| **A5** | Тексты магазина, анкета контента, системные требования | **ОТКРЫТО (требует живых замеров на целевом железе):** минспек **не назначается оценкой с потолка** | `problems.md §90.1`, `master-plans-audit:59–60` | Финализируется владельцем строго после живого прогона на целевых машинах (Win GPU, Mac, Linux/Steam Deck) после B5/B6 |
 
 #### Трек B — Дистрибутив, портативность, память GPU и упаковка (КРИТИЧЕСКИЙ ПУТЬ)
 
-| Код | Исходный блокер (2026-09-12) | Реальный статус на 2026-12-01 (`a68a2492`) | Фактический адрес / доказательство | Что осталось до релиза EA |
+| Код | Исходный блокер (2026-09-12) | Реальный статус на 2026-12-02 (`2e74f407`) | Фактический адрес / доказательство | Что осталось до релиза EA |
 |---|---|---|---|---|
-| **B1** | Абсолютный путь к шейдерам (`GIGA_SHADER_DIR`) и cwd-ассеты | **ЧАСТИЧНО ЗАКРЫТО:** `main.cpp:2261–2274` и `vk_device.cpp:42` уже используют `SDL_GetBasePath()`; но нужно проверить `material_textures.cpp` (`data/textures/`), шрифты (`imgui_layer.cpp`) и macOS `.app/Contents/Resources/` | `CMakeLists.txt:588–589`, `src/app/main.cpp:2261–2274`, `src/render/vk_device.cpp:42` | Единый `PathResolver` для **всех** read-only ассетов (`shaders/`, `data/textures/`, `assets/fonts/`) с порядком `env → Resources/ → exe_dir/ → build_fallback` |
-| **B2** | Ноль `install()`, нет CPack, нет `WIN32` подсистемы | **ЧАСТИЧНО ЗАКРЫТО:** `CMakeLists.txt:621–632` получил `install()` для exe, `.spv`, `.ktx2`, runtime DLL; но **НЕТ `WIN32` подсистемы** (консоль с `fprintf` видна игроку), **НЕТ CPack**, **НЕТ `.rc`/иконки**, **НЕТ `install()` шрифта** | `CMakeLists.txt:585,612–632`, `problems.md §89.5 п.3` | Опция `GIGA_RELEASE_BUILD`: `WIN32` + `main()` entry via `SDL3::SDL3` / `/ENTRY:mainCRTStartup`, редирект `stderr` в лог-файл, `version.rc`, `CPack` (ZIP/NSIS/DMG), `install()` шрифта |
-| **B3** | macOS бинарь жёстко слинкован на `/opt/homebrew/...` | **ЧАСТИЧНО ЗАКРЫТО:** `CMakeLists.txt:616–618` прописал `INSTALL_RPATH "@executable_path;@executable_path/../Frameworks"`, **НО сами dylib (`libSDL3`, `libMoltenVK`, `libvulkan`) и `MoltenVK_icd.json` в `install()` не копируются и `install_name_tool` не запускается** | `CMakeLists.txt:613–619`, `problems.md §89.5 п.3` | Полноценный `.app` bundle (`MACOSX_BUNDLE`, `Info.plist`, `Contents/Frameworks/` с вшитыми `libSDL3`/`libvulkan`/`libMoltenVK` + `install_name_tool` + ad-hoc/Developer ID codesign + скрипт верификации `otool -L`) |
-| **B4** | `kPoolBytes = 4 GiB` ровно (UB > `maxStorageBufferRange`) | **ПОЧТИ ЗАКРЫТО (проверить граничный случай в Чанке 3):** 2026-11-29 внедрён пул по спросу `fit_pool_` (`voxel_mirror.cpp`) с потолком по `maxStorageBufferRange` и 4/5 VRAM; Хрущи 64 МиБ, Падик 1024 МиБ | `CMakeLists.txt:836–842`, `problems.md §89.5 п.4` | Полный аудит `voxel_mirror.h/.cpp` в Чанке 3 на отсутствие 1-байтового off-by-one при `maxStorageBufferRange == 0xFFFFFFFF` и на поведение при нехватке VRAM (< 4 ГБ GPU) |
-| **B5** | Суммарно device-local ~5.0 ГиБ; ~620 МиБ пустых текстурных слотов | **ОТКРЫТО (по текстурам и бюджету 4–6 ГБ GPU):** пул зеркала ужался с 2–4 ГиБ до 64–1024 МиБ, **но `material_textures.cpp` всё ещё аллоцирует массив на `kMatCount = 38` слоёв при 6 реальных текстурах (~512 МиБ VRAM впустую)** | `problems.md §89.5 п.2`, `src/render/material_textures.cpp` | Компактная индексация текстурных слоёв (`matToTexLayer[kMatCount]` → массив ровно на `N_used` слоёв + мип-политика) → экономия ~450–550 МиБ VRAM (одобрено владельцем как render-local free perf!) |
-| **B6** | `/arch:AVX2` / `-mavx2 -mfma` на весь таргет (SIGILL pre-2013 CPU) | **ОТКРЫТО:** `CMakeLists.txt:129–133` по-прежнему компилирует **весь** `giga_core`/`giga_game`/`gigahrush2` с `/arch:AVX2` (MSVC) и `-mavx2 -mfma` (x86_64) без CPUID-диспетча | `CMakeLists.txt:125–133` | Базовая компиляция x86-64 на SSE4.2 + точечные `.avx2.cpp` единицы трансляции для 4 горячих ядер с runtime `__cpuid` диспетчером (и NEON на ARM64) |
-| **B7** | Сейвы, бинды, конфиги, логи в `cwd` | **АРХИТЕКТУРНО ГОТОВО, НАМЕРЕННО ВЫКЛЮЧЕНО ДО СТИМА:** `src/app/app_paths.cpp` полностью реализован (`SDL_GetPrefPath`, UTF-8 `_wfopen`, probe writable), но `main.cpp:2470` намеренно передаёт `nullptr` («до Стима — папка запуска», `§89.5`) | `src/app/app_paths.cpp`, `src/app/main.cpp:2468–2470`, `problems.md §89.5` | Переключить на `SDL_GetPrefPath("TenevikGames", "GigaHrush2")` под `#ifdef GIGA_RELEASE_BUILD` (плюс CLI `--portable` / `--save-dir` для дева и тестов) |
-| **B8** | Слот сейва 219 МБ (`floor_0.sav`), запись на лифте 2.9–6.4 с | **ЧАСТИЧНО ЗАКРЫТО:** `floor_<N>.sav` v7/v8 переведён на **дельту от детерминированного генератора** (62 Б на нетронутом этаже, `CMakeLists.txt:2839–2840`); но при массовом карве/осевшей среде и в `run.sav` (2²⁰ `NpcPool`) нет потокового сжатия Zstd/LZ4 | `Docs/specs/10_SAVE_AND_PERSISTENCE.md:10`, `CMakeLists.txt:2839`, `src/game/save.cpp` | Детальный аудит `save.cpp` (Чанк 4) + Zstd/LZ4 сжатие дельты и `NpcPool` (219 МБ worst-case → 2–10 МБ, запись < 50 мс) + совместимость со Steam Auto-Cloud |
-| **B9** | CI сборки игры и Windows-проверка | **ЧАСТИЧНО ЗАКРЫТО, НО ЗАБЛОКИРОВАНО БИЛЛИНГОМ:** `.github/workflows/` содержит `source-rules.yml`, `mac-build.yml`, `win-build.yml`; `__builtin_popcountll` уже вычищены (0 вхождений); **но GitHub Actions не стартует с ~2026-09-28 из-за биллинга** | `AGENTS.md §Build`, `Docs/specs/18_BUILD_GATES_AND_CI.md:10` | Локальный pre-release gate script (`tools/release_gate.{ps1,sh}`), унификация LTO/`/O2` на MSVC, готовый `release.yml` с упаковкой артефактов + `steamcmd` |
+| **B1** | Абсолютный путь к шейдерам (`GIGA_SHADER_DIR`) и cwd-ассеты | **БОЛЬШАЯ ЧАСТЬ ПОСТРОЕНА:** `resolve_shader_dir()` (`main.cpp:2260`), `resolve_texture_dir()` (`material_textures.cpp:35`) и `ensure_moltenvk_icd()` (`vk_device.cpp:27`) уже опираются на `SDL_GetBasePath()`. **Осталось:** единая поддержка `../Resources/` для `.app` в `resolve_shader_dir()` и `resolve_texture_dir()`, плюс загрузка встроенного шрифта (D12) и диалог `SDL_ShowSimpleMessageBox` при потере ассетов | `src/app/main.cpp:2260`, `src/render/material_textures.cpp:35`, `src/render/vk_device.cpp:27` | Докрутить `../Resources/` в `resolve_shader_dir` + `resolve_texture_dir`, подключить встроенный шрифт от `SDL_GetBasePath()` и закрыть alien-dir smoke test |
+| **B2** | Ноль `install()`, нет CPack, нет `WIN32` подсистемы | **ЧАСТИЧНО ЗАКРЫТО:** `CMakeLists.txt` получил плоский `install()` для exe, `.spv`, `.ktx2`, runtime DLL; но **НЕТ `WIN32`-подсистемы** (чёрная консоль с `fprintf`), **НЕТ CPack**, **НЕТ `.rc`/иконки**, **НЕТ `install()` шрифта** | `CMakeLists.txt`, `master-plans-audit:83–84` | Флаг `GIGA_RELEASE_BUILD`: `WIN32_EXECUTABLE TRUE` + `/ENTRY:mainCRTStartup`, редирект `stderr` в ротируемый лог-файл, `version.rc`, `CPack`, `install()` шрифта |
+| **B3** | macOS бинарь жёстко слинкован на `/opt/homebrew/...` | **ОТКРЫТО В `CMakeLists.txt`:** `install()` плоский, без `MACOSX_BUNDLE`, **dylib (`libSDL3`, `libMoltenVK`, `libvulkan`) и `MoltenVK_icd.json` не копируются** (логика бандлинга живёт только внутри `.github/workflows/mac-build.yml` для плоского tar.gz) | `CMakeLists.txt`, `.github/workflows/mac-build.yml`, `master-plans-audit:83–84` | Полноценный `GigaHrush2.app` (`MACOSX_BUNDLE`, `Info.plist`, `Contents/Frameworks/` + `Contents/Resources/vulkan/icd.d/MoltenVK_icd.json`), вынести скрипт `install_name_tool` + `otool -L` из YAML в `tools/mac/bundle_and_verify.py`, подпись/нотаризация |
+| **B4** | `kPoolBytes = 4 GiB` ровно (UB > `maxStorageBufferRange`) | **ЗАКРЫТО ПО ГРАНИЦЕ + 2 РЕАЛЬНЫХ ДЕФЕКТА НАЙДЕНЫ КОДОМ:** `fit_pool_` (`voxel_mirror.cpp:374`, без сжатия за сессию) уложил пул в `maxStorageBufferRange` и 4/5 VRAM. **Но в коде два реальных бага (§3.1):** (1) при `keep == false` `fit_pool_` аллоцирует `fresh` ДО освобождения старого `pagePool_` (двойной пик VRAM); (2) `mem_tally` без `mem_untally` у HDR/depth/half-light/staging | `src/render/voxel_mirror.cpp:393–429`, `vk_renderer.cpp:230,286`, `master-plans-audit:80–82` | Освобождать старый `pagePool_` ДО аллокации `fresh` при `keep == false`; поставить парные `mem_untally` (проверка строкой `[vk-mem]`) |
+| **B5** | Суммарно device-local ~5.0 ГиБ; пустые текстурные слои | **ОТКРЫТО (P0, подтверждено аудитом):** `material_textures.cpp:124–136` выделяет `kMatCount = 45` слоёв × 3 массива (albedo/normal/roughness) при ~6–11 реальных файлах → **~0.5–0.7 ГиБ VRAM впустую**; попутно `vec4 albedo[64]` в UBO не имеет `static_assert(kMatCount <= 64)`! | `src/render/material_textures.cpp:124–149`, `raymarch_pass.cpp:28`, `master-plans-audit:74–76` | Ремап `matId → denseTexLayer` (или ремап двойников `rubble_*` на родительский слой) + `static_assert(kMatCount <= 64)` (мерить строкой `[vk-mem]`!) |
+| **B6** | `/arch:AVX2` / `-mavx2 -mfma` на весь таргет (SIGILL pre-2013 CPU) | **ОТКРЫТО (подтверждено аудитом):** `CMakeLists.txt` всё ещё задаёт `/arch:AVX2` / `-mavx2 -mfma` глобально на все цели без CPUID-диспетча | `CMakeLists.txt:125–133`, `master-plans-audit:84` | Снять глобальный `/arch:AVX2` / `-mavx2 -mfma` (база SSE4.2/x86-64); при подтверждённой замером необходимости — точечные `*_avx2.cpp` единицы с CPUID+XGETBV диспетчером |
+| **B7** | Сейвы, бинды, конфиги, логи в `cwd` | **АРХИТЕКТУРНО ГОТОВО, НАМЕРЕННО ВЫКЛЮЧЕНО ДО СТИМА:** `src/app/app_paths.cpp` готов, но `main.cpp:2470` передаёт `nullptr` («до Стима — папка запуска», `§89.5`) | `src/app/app_paths.cpp`, `src/app/main.cpp:2468–2470` | Включать `SDL_GetPrefPath("TenevikGames", "GigaHrush2")` под `#ifdef GIGA_RELEASE_BUILD` (+ `--portable` / `--save-dir` для стендов) |
+| **B8** | Размер сейва и время записи F5 / лифта | **ЧАСТИЧНО ЗАКРЫТО + 1 КРУПНЫЙ БАГ ПОДТВЕРЖДЁН АУДИТОМ:** `floor_<N>.sav` **v11** уже дельта-формата, чтение v7 снято (`94b579e4`). **Но при СОХРАНЕНИИ** `main.cpp:1356,1454` передают `baseline = nullptr`, заставляя `floor_file_write` заново генерировать полный базовый `World` на каждом F5 (время главного потока + пик RSS); `crc32()` битово-последовательный без LUT; нет потокового сжатия для обжитых этажей и `NpcPool` | `src/game/save.cpp:468–476,2114–2122`, `main.cpp:1356,1454`, `master-plans-audit:78–79` | Передавать готовый базовый `World` при сохранении (без нарушения S16.9!), ускорить `crc32()` (Slicing-by-8), замерить Zstd/разрежённый `Inventory` (строго БЕЗ миграций — «каждая версия игры — новые сейвы», §89.1 п.8!) |
+| **B9** | CI сборки и кроссплатформенный депо-конвейер (Win + macOS + **Linux/Deck**) | **ЧАСТИЧНО ЗАКРЫТО, CI НА ПАУЗЕ ПО БИЛЛИНГУ:** `.github/workflows/` есть для Win и macOS, но **нет Linux/Steam Deck** сборки (CANON S27.15), а Actions остановлен с 09-28 | `.github/workflows/`, `CANON.md S27.15`, `S27.17 п.10` | Локальный pre-release gate script (`tools/release_gate.{ps1,sh}`), VDF-депо для **Win64 + macOS `.app` + Linux/Steam Deck** (+ проверка Proton по S27.17 п.10) |
 
 #### Трек C — Краши, зависания, утечки и детерминизм
 
-| Код | Исходный дефект (2026-09-12) | Реальный статус на 2026-12-01 (`a68a2492`) | Фактический адрес / доказательство | Что осталось до релиза EA |
+| Код | Исходный дефект (2026-09-12) | Реальный статус на 2026-12-02 (`2e74f407`) | Фактический адрес / доказательство | Что осталось до релиза EA |
 |---|---|---|---|---|
-| **C1** | Бесконечный цикл в `light_vis_bake.cpp` | **ЗАКРЫТО (2026-09-12)** | `steam-readiness.md:246` | — |
-| **C2** | Сброс fence до `vkQueueSubmit` → вечный wait | **ЗАКРЫТО (перепроверено 2026-11-06)** | `src/render/vk_renderer.cpp` (`end_frame`) | Проверить в Чанке 3 обработку `VK_ERROR_DEVICE_LOST` |
-| **C3** | Отброшенный результат `recreate()` при Alt-Tab | **ЗАКРЫТО (перепроверено 2026-11-06)** | `src/render/vk_renderer.cpp` (все 3 вызова) | Проверить минимизацию `extent == 0x0` на Windows NVIDIA/AMD |
-| **C4** | Выход во время поездки на лифте ждёт воркер до 6.4 с | **ОТКРЫТО (переквалифицировано в МЕДЛЕННЫЙ ВЫХОД, не UAF):** `~RebakeScheduler` джойнит поток, а restore-чтение и генерация/lightvis не опрашивают `cancel_` | `steam-readiness.md:227–231`, `problems.md §89.5 п.3`, `src/game/rebake.h` | Периодический опрос `cancel_.load(relaxed)` внутри `generate_floor`, `apply_floor_snapshot`, `bake_light_visibility` и `zone_nav` → выход **< 50 мс** |
-| **C5** | Необратимый slow-motion при упоре `simAccum` | **ЗАКРЫТО (перепроверено 2026-11-06)** | `src/app/main.cpp` (слив `simAccum` после `guard >= 8`) | — |
-| **C6** | Утечка страниц `SubField<StainRGB>` | **ЧАСТИЧНО ЗАКРЫТО:** карв теперь сдаёт пустую страницу (`test_carve_clears_stain`), фоновый курсор схлопывания (`test_collapse_cursor`) обрабатывает `StainRGB`, `stainPool_` ограничен `16384` стр. (32 МиБ) | `CMakeLists.txt:829,1071`, `performance.md:100`, `problems.md §89.4` | Проверить в Чанке 3/4: затухание пятен (`stain_decay`) + освобождение/переиспользование слотов `stainPool_` на длинной 1-часовой сессии |
-| **C7** | Нет краш-хендлера и крашлога | **ОСНОВА ПОСАЖЕНА, ТРЕБУЕТ ДОВОДКИ ДО STEAM:** `src/app/crash_log.h/.cpp` уже установлен в `main.cpp:2474` (SEH + `sigaction` + `SA_ONSTACK` + `CaptureStackBackTrace` / `backtrace_symbols_fd` + контекст этажа/тика/слота) | `src/app/crash_log.cpp` (659 строк), `src/app/main.cpp:2474` | Добавить Windows `MiniDumpWriteDump` (`.dmp`), `GIGA_GIT_HASH`, кольцевой буфер последних 50 строк лога (lock-free), кнопку «Открыть папку логов» в меню паузы |
-| **C8** | OOB-запись `journeys[i].id` из сейва | **ЗАКРЫТО (перепроверено 2026-11-06)** | `src/game/macro_sim.cpp` | — |
-| **C9** | OOB-чтение `spawn_pickup` из floor-сейва | **ЗАКРЫТО (перепроверено 2026-11-06)** | `src/game/loot.cpp` (`item_valid`) | — |
-| **C10** | Запечатанные лобби на `blame` + `noclip` | **ОТКРЫТО (проверить в Чанке 4):** подтверждалось плейтестом (`bugs.md Б3.2`), потолок кабины починен 2026-11-08 (`lift-limb-2-prompt.md:19–27`), но связность выхода лобби `blame` требует гейта | `problems.md §57`, `lift-limb-2-prompt.md` | Добавить инвариантный тест проходимости выхода из всех 16 лифтовых кабин на всех живых модулях (`padic`, `blame`, `khrushi`) |
-| **§69** | MSVC: `test_humanoid_reaches_sleep` красный | **КОРЕНЬ ВЕРОЯТНО ЗАКРЫТ (§64а), НЕ ПОДТВЕРЖДЕНО НА MSVC:** после сноса самостолкновения труп засыпает за 2.0 с вместо 12 с на грани; но Win CI лежит с 09-28 | `problems.md §69` (строки 4099–4119) | Прогон `tools\win\build.bat` + `ctest` на Windows-машине (подтвердить закрытие §69) |
+| **C1–C3, C5, C8, C9** | Зависания `light_vis_bake`, fence wait, `recreate()`, `simAccum`, OOB `macro_sim`/`loot` | **ЗАКРЫТО (перепроверено 2026-11-06)** | `vk_renderer.cpp`, `main.cpp`, `macro_sim.cpp`, `loot.cpp` | Проверить `VK_ERROR_DEVICE_LOST` и минимизацию `extent == 0x0` под Validation Layers (§3.5) |
+| **C4** | Выход во время поездки на лифте ждёт воркер до 6.4 с | **ОТКРЫТО (подтверждено аудитом):** `RebakeScheduler` джойнит поток; `generate_floor`, `floor_file_write`, `bake_light_visibility` и **`bake_zone_nav` → `bake_zone_dist`** не протягивают `cancel_` | `src/game/rebake.cpp`, `master-plans-audit:95–96` | Протянуть `const std::atomic<bool>* cancel` во все фоновые шаги (включая `bake_zone_dist`) → выход < 50 мс |
+| **C6** | Утечка страниц `SubField<StainRGB>` | **ЧАСТИЧНО ЗАКРЫТО:** карв сдаёт пустую страницу, курсор схлопывания (`Ход B`) работает, `stainPool_` ограничен 16 384 стр. (32 МиБ) | `CMakeLists.txt`, `voxel_mirror.h:201` | Проверить сброс и переиспользование слотов пятен на 1-часовом живом прогоне (`--soak`) |
+| **C7** | Нет краш-хендлера и крашлога | **ОСНОВА ПОСАЖЕНА, ТРЕБУЕТ ДОВОДКИ ДО STEAM:** `src/app/crash_log.h/.cpp` уже установлен (`main.cpp:2474`) | `src/app/crash_log.cpp`, `src/app/main.cpp:2474` | Добавить Windows `MiniDumpWriteDump` (`.dmp`), `GIGA_GIT_HASH`, lock-free кольцевой буфер хлебных крошек и кнопку «Открыть папку логов» |
+| **C10** | Запечатанные лобби на `blame` | **ПРОВЕРИТЬ ЖИВЫМ ПРОГОНОМ:** потолок кабины починен `2026-11-08`, связность выходов всех 4×4/2×2 кабин на всех модулях проверить инвариантом | `problems.md §57`, `lift-limb-2-prompt.md` | Добавить проверку связности выходов всех лифтовых кабин по всем модулям этажей |
+| **§69** | MSVC: `test_humanoid_reaches_sleep` красный | **КОРЕНЬ ВЕРОЯТНО ЗАКРЫТ (§64а), НУЖЕН ПРОГОН НА MSVC:** на Windows-машине с GPU давно не подтверждено из-за паузы CI | `problems.md §69` | Прогон `tools\win\build.bat` + все 13 `ctest` (включая `medium_test` и `verlet_test`) на реальной Win-машине |
 
-#### Трек D — Продуктовый полиш (срез до Чанка 4 — окончательная верификация по `main.cpp` и `settings_ui.cpp` в Разделе 6)
+#### Трек D — Продуктовый полиш (сводка статуса на HEAD `2e74f407`; детализация строго по CANON S27 в §6.3)
 
-| Код | Проблема (2026-09-12) | Предварительный статус на 2026-12-01 (уточняется в Чанке 4) | Известная фактура на HEAD `a68a2492` |
+| Код | Проблема | Статус на `2e74f407` | Канон / факт кода |
 |---|---|---|---|
-| **D1** | Еду нельзя съесть из UI | **ПЕРЕДЕЛАНО ЧЕРЕЗ `Acting` (2026-11-14):** внедрена единая дверь утоления (`serve_begin` / `serve_start`, `items.csv:use_ms`, `CMakeLists.txt:2747–2784`: «у кулича и энергетика появилась кнопка Использовать») | Проверить в Чанке 4 удобство 1-клавишного/UI-использования еды и воды в `inventory_ui.cpp` / `main.cpp` |
-| **D2** | Квесты/слухи/реплики скрыты в F1 | **АРХИТЕКТУРА ИЗМЕНИЛАСЬ (v26, 2026-11-08):** старые `quest.h` + `data/quests.csv` **СНЕСЕНЫ**; диалог «ЗАДАНИЕ» получил живое состояние (`suite_conversation.inl`, Волна 5); слухи/летопись `Chronicle` (S21) живы, новые задания О6 проектируются над летописью | Вывести активные слухи/летопись/задания в штатный CRT-HUD / журнал, а не в F1 |
-| **D3** | Смерть невидима / тихий `running = false` | **ОТКРЫТО (проверить в Чанке 4):** при смерти игрок превращается в лутаемый труп (`Wave 3A`), перенос камеры в другого жителя работает (`STEP 4` анкеты), но нужен внятный экран смерти / выбора исхода | Экран смерти (причина из `kWorldActor`/убийцы + статистика + кнопка возрождения/новой игры/загрузки) |
-| **D4** | `samosbor_fog_tick` не вызывался | **ЗАКРЫТО (2026-09-30):** Самосбор приводит толпу, `[fog]` печатает в лог (`CONTINUE.md:310`, `release-roadmap.md:198`) | Проверить в Чанке 4 полноту цикла Самосбора и баланс волны |
-| **D5** | `playerSheltered = false` хардкод | **ТРЕБУЕТ СВЕРКИ В ЧАНКЕ 4:** `AiEnv` и хардкод гермо-регена сняты 2026-11-28 (должен идти через систему эффектов S29 + герметичность комнат/дверей) | Проверить `main.cpp` и закрыть честную проверку укрытия (гермокомната с закрытой гермодверью) |
-| **D6** | Дев-телепорт в боевом UI лифта | **ТРЕБУЕТ СВЕРКИ В ЧАНКЕ 4:** консольный `ride` снесён (`6826c51b`), окно из проёма погашено (`2bbeae80`) | Проверить кнопки боевого UI лифта и убрать/скрыть за `!GIGA_RELEASE_BUILD` любые дев-телепорты |
-| **D7–D14** | Выход в меню, автосейвы, настройки (`settings_ui.cpp` уже вынесен!), `GIGA_RELEASE_BUILD`, автопауза (`main.cpp:5704` уже есть!), шрифт кириллицы, локализация, станки крафта | **ЧАСТИЧНО ПРОДВИНУТО:** `src/app/settings_ui.cpp` (9.6 КБ), `craft_ui.cpp` (10.7 КБ), `hud_ui.cpp` (23.6 КБ), `console_ui.cpp` (4.7 КБ) уже выделены из `main.cpp`; `SDL_EVENT_WINDOW_FOCUS_LOST` уже перехватывается на `main.cpp:5704` | Полная инвентаризация всех 8 пунктов в Чанке 4 и закрытие остатка в Разделе 6 |
+| **D1** | Еда/питьё из UI | **90% ЗАКРЫТО** | `inventory_ui.cpp:502–510` («Использовать [U]» через единую дверь `Acting` S27.1). Добавить лишь тихую подсказку `[I -> U]` при красном голоде/жажде. |
+| **D2** | Ориентир / Летопись вне F1 | **ОТКРЫТО (P1)** | `QuestLog`/`ContractBook` удалены (v26). Вывести штатный экран `Chronicle` + `RunLedger` + слухов без выдумывания квест-машин (строго S21). |
+| **D3** | Экран смерти | **ОТКРЫТО (P0, по S27.2 / S27.17 п.2!)** | `AppScreen::RunOver` есть, но при живых жителях камера молча пересаживается (`main.cpp:2149`). **Закон владельца S27.2 + S27.17 п.2:** по умолчанию смерть = экран смерти → выход в меню и продолжение с последнего автосейва (вселение и айрон-мод — отдельные режимы позже; возрождения у лифта НЕТ!). |
+| **D4** | Самосбор — угроза в тумане | **ЗАКРЫТО (живой тест)** | `samosbor_fog_tick` подключён (`main.cpp:6886–6910`), баннер `samosbor_alarm` в `hud_ui.cpp:295`. |
+| **D5** | Укрытие от Самосбора (`playerSheltered = false`) | **ОТКРЫТО (P0, по S27.9 + S27.17 п.7!)** | `main.cpp:6916` всё ещё хардкодит `playerSheltered = false`. **Закон владельца:** гермокомната `kRoomTagHermetic` под маской неразрушимости (не пробивается карвом!), закрытость двери — `door_closed(w, g)` (никакого `DoorState`!), и печать бьёт **ВСЕ тела вне укрытия**, без особенного игрока (S27.17 п.7)! |
+| **D6** | Лифт без дев-телепорта | **ЗАКРЫТО** | `main.cpp:11008–11115`: консольный `ride` снесён `2026-11-30`, все кнопки кабины едут честно через `start_lift_ride`. |
+| **D7–D8** | Пауза → «В главное меню» + автосейв при выходе | **ОТКРЫТО (P0 — подтверждено аудитом!)** | **Прямо бьёт по S27.17 п.2:** при выходе `save_run_now()` не вызывается, а в меню паузы (`main.cpp:11515`) нет «В главное меню» — игрок теряет прогресс! |
+| **D9** | Полные настройки (`settings_ui.cpp`) | **ОТКРЫТО (P1)** | Добавить чувствительность мыши, инверсию Y, FOV, Render Scale, дальность прорисовки, VSync/FPS-лимит, громкости, язык, «Открыть папку логов»; убрать «3D Side-by-Side» из релиза. |
+| **D10** | `F1` и консоль `` ` `` в релизе | **СНЯТО (CANON S27.3!)** | **Решение владельца S27.3:** консоль `` ` `` и панель `F1` **ОСТАЮТСЯ в релизе как есть!** Не скрывать и не гейтить! |
+| **D11** | Авто-пауза при Alt-Tab | **ОТКРЫТО (P1)** | `main.cpp:5704–5709` сбрасывает только `attackHeld`/`rmbHeld`, но не ставит `AppScreen::Pause` и не отпускает захват мыши. |
+| **D12** | Встроенный кириллический шрифт | **ОТКРЫТО (P0 — подтверждено аудитом!)** | В репозитории нет файла шрифта; `imgui_layer.cpp:150` ищет только системные пути ОС → `????` на Steam Deck / Linux. |
+| **D13** | Локализация RU/EN | **ОТКРЫТО (P1, строго CANON S27.4)** | Единая дверь строк: CSV (`key, ru, en, ...`) + кодоген-таблица + единая функция вывода (без литералов UI в C++). |
+| **D14** | Станции `Lathe` / `LabBench` | **ЧАСТИЧНО ЗАКРЫТО (подтверждено аудитом)** | Строки в `props.csv` / `interactables.csv` есть, но `Lathe` и `LabBench` не расставляет ни один модуль, а вкладка «Разбор» в `craft_ui.cpp:169,207` прибита только к `Workbench`. |
 
 ---
 
-### 1.3. Текущий контур сборки и 13 автоматических гейтов `ctest` (HEAD `a68a2492`)
+### 1.3. Текущий контур сборки и 13 автоматических гейтов `ctest` (HEAD `2e74f407`)
 
-На 2026-12-01 система сборки (`CMakeLists.txt`, 3476 строк) удерживает **13 обязательных тестов `ctest`** и 5 вне-ctest стендов (`xray_map`, `sim_bench`, `rigid_bench`, `perceive_bench`, `macro_bench`). Любой наряд из Раздела 7 обязан оставлять **все 13 гейтов зелёными** и объяснять сдвиг каждого точного пина покомпонентно:
+На `2026-12-02` система сборки (`CMakeLists.txt`) удерживает **13 обязательных тестов `ctest`** и 5 вне-ctest стендов (`xray_map`, `sim_bench`, `rigid_bench`, `perceive_bench`, `macro_bench`). Любой наряд из Раздела 7 обязан оставлять **все 13 гейтов зелёными** и объяснять сдвиг каждого точного пина покомпонентно (при rebase в режиме двух линий пины не сливаются текстом — см. §7.1):
 
-| # | Имя `ctest` | Тип | Текущий пин (`CMakeLists.txt` на `a68a2492`) | Что стережёт |
+| # | Имя `ctest` | Тип | Актуальный пин (`CMakeLists.txt` на `2e74f407`) | Что стережёт |
 |---|---|---|---|---|
-| 1 | `world_test` | CPU binary | `16223/16223 checks passed` | Ядро мира, тор, субвоксели, карв (предел выносливости 1/4), судья связности, клиренс, `rigid`, F0/F1/F2 пузырь, S30 лазанье, `PropPass` 2 статьи |
-| 2 | `medium_test` | **GPU compute** | `3033/3033 checks passed` | Настоящий `medium_sim.comp.spv` (headless Vulkan), S16.10 «падающее не геометрия», курсор схлопывания, пул зеркала по спросу `fit_pool_` |
+| 1 | `world_test` | CPU binary | `16223/16223 checks passed` | Ядро мира, тор, субвоксели, карв, судья связности, клиренс, `rigid`, F0/F1/F2 пузырь, S30 лазанье, `PropPass` |
+| 2 | `medium_test` | **GPU compute** | `3126/3126 checks passed` | Настоящий `medium_sim.comp.spv` (headless Vulkan), S16.10, `data/transitions.csv`, курсор схлопывания, пул зеркала по спросу `fit_pool_` |
 | 3 | `verlet_test` | **GPU compute** | `125/125 checks passed` | Настоящий `verlet_sim.comp.spv` (провода, ткань, частицы, черепки `GpuHandoff`, демпфер средой) |
 | 4 | `audit_findings` | CPU binary | `audit_test: 1461 checks, 0 failures` | Инварианты переходов этажей, ящики, пикапы, отсутствие регрессий закрытых багов |
-| 5 | `game_test` | CPU binary | `game_test: 252060 checks, 0 failures` | Вся игровая симуляция (`NpcPool`, `ZoneNav`, `save` v31/v8, `LightVis` `.lvc`, RPG анкеты, шутер Ш2, походка, вещи П0, 3000-тик `suite_soak`) |
-| 6 | `e2e_test` | CPU binary | `e2e_test: 1496 checks, 0 failures` | Сквозные сценарии (черный ящик) по всем живым модулям этажей |
+| 5 | `game_test` | CPU binary | `game_test: 252166 checks, 0 failures` | Вся игровая симуляция (`NpcPool`, `ZoneNav`, `save` v31/v11, `LightVis` `.lvc`, П4а/П4б–г, химия/урон материи, «всё — материя», `room_supply`, 3000-тик `suite_soak`) |
+| 6 | `e2e_test` | CPU binary | `e2e_test: 1496 checks, 0 failures` | Сквозные сценарии (чёрный ящик) по всем живым модулям этажей |
 | 7 | `source_rules` | `cmake -P` | `GIGA_SOURCE_RULES=PASS files_scanned=[0-9]{3}` | Запрет `throw`/`catch`/`try`, RTTI, GLM/Eigen, изоляция `giga_core`/`giga_game`, Rule 8 тор-дельта, Rule 9 запрет литералов сетки в GLSL, стена модулей этажей |
-| 8 | `wired` | `cmake -P` | `GIGA_WIRED=PASS entry_points=[0-9]{2} deferred=3 stale_rows=0` | Запрет мёртвых `*_step`/`*_tick` без продового вызова (ровно 3 документированных отложки) |
-| 9 | `tables_fresh` | `cmake -P` + Py3 | `GIGA_TABLES_FRESH=PASS generators=[0-9]{2} files_compared=[0-9]{3}` | Побайтовое совпадение всех сгенерированных `*_table.cpp` с `data/*.csv` |
-| 10 | `csv_columns` | `cmake -P` | `covered=5/17 columns=102 live=73 gen=11 writeonly=7 dead=11` | Храповик живых/мёртвых колонок CSV |
+| 8 | `wired` | `cmake -P` | `GIGA_WIRED=PASS entry_points=... stale_rows=0` | Запрет мёртвых `*_step`/`*_tick` без продового вызова |
+| 9 | `tables_fresh` | `cmake -P` + Py3 | `GIGA_TABLES_FRESH=PASS ...` | Побайтовое совпадение всех сгенерированных `*_table.cpp`/`.h` с `data/*.csv` |
+| 10 | `csv_columns` | `cmake -P` | Храповик колонок CSV | Живые/мёртвые колонки таблиц `data/*.csv` |
 | 11 | `row_law` | `cmake -P` | `GIGA_ROW_LAW=PASS structs=35 contours=35` | Закон контура POD-строк мира (`GIGA_ROW` / `GIGA_ROW_BYTES`, 0 динамических контейнеров и `virtual`) |
-| 12 | `doc_refs` | `cmake -P` | `form1=[0-9]{2}+ form2=[0-9]{2}+ plain=[0-9]{2}+` | Целостность всех адресов кода и отпечатков строк в `SKELETON.md` |
-| 13 | `ladder` | `cmake -P` | `wall=0 up=[0-9]+ cycle=[0-9]+ faction=[0-9]+` | Закон Лестницы S33 (0 нарушений стены каталогов, тающая ведомость `tools/ladder_ledger.txt`: `up=9, cycle=30, faction=14`) |
+| 12 | `doc_refs` | `cmake -P` | Целостность ссылок `SKELETON.md` | Проверка адресов кода и отпечатков строк в `SKELETON.md` |
+| 13 | `ladder` | `cmake -P` | `wall=0` (ведомость на `2e74f407`: `up=8, cycle=25, faction=4`) | Закон Лестницы S33 (0 нарушений стены каталогов, ведомость `tools/ladder_ledger.txt` только тает) |
 
-**Критическая платформа-асимметрия (`Docs/specs/18_BUILD_GATES_AND_CI.md §2`):**
-1. На MSVC отсутствует LTO (`if(NOT MSVC) check_ipo_supported`) и нет явного `/O2` / `/Oi` / `/Ot` вне дефолта CMake — сравнение CPU-прогонов Win vs macOS искажено.
-2. `GIGA_ASAN=ON` на Windows включает только ASan (без UBSan) молча.
-3. GPU-тесты `medium_test` и `verlet_test` не гоняются на headless GitHub-раннерах (`-E "medium_test|verlet_test"`), а сам CI лежит по биллингу с 2026-09-28 → Windows/MSVC сейчас проверяется **только локальными прогонами**.
-4. Ни на одном тесте не задан `TIMEOUT` (наследуется 1500 с).
+**Платформенные асимметрии сборки (`Docs/specs/18_BUILD_GATES_AND_CI.md §2`):**
+1. На MSVC отсутствует LTO (`if(NOT MSVC) check_ipo_supported`) и нет явного `/O2 /Oi /Ot` вне дефолта CMake.
+2. `GIGA_ASAN=ON` на Windows включает только ASan (без UBSan) молча — нужна явная защита `FATAL_ERROR` при сочетании с `GIGA_RELEASE_BUILD=ON`.
+3. GPU-тесты `medium_test` и `verlet_test` исключены на headless GitHub-раннерах (`-E "medium_test|verlet_test"`), а сам CI на паузе по биллингу → Windows и Linux/Deck требуют локального прогона полного комплекта `ctest 13/13`.
 
 ---
 
-### 1.4. Точный перф-паспорт CPU (125 Гц тик и транзиенты)
+### 1.4. Точный перф-паспорт CPU (125 Гц тик с поправками тихой машины §87.8)
 
-Бюджет одного фиксированного шага симуляции (`kSimHz = 125`, `src/core/tick.h`): **8.000 мс строго**.
-Предохранитель спирали смерти: `while (simAccum >= kSimDt && guard++ < 8)` со сливом остатка `simAccum` (C5 закрыт).
+Бюджет одного фиксированного шага симуляции (`kSimHz = 125`, `src/core/tick.h`): **8.000 мс**. Предохранитель спирали смерти: `while (simAccum >= kSimDt && guard++ < 8)` со сливом остатка `simAccum` (C5 закрыт).
 
-**Фактическая картина замеров (Apple M2 Pro, Release `-O3 -flto`, `problems.md §64, §67, §76, §80, §87`, `performance.md`, `lift-limb-2-prompt.md`):**
+**Фактическая картина замеров на тихой машине (Apple M2 Pro, Release `-O3 -flto`, `problems.md §64, §67, §76, §80, §87.8`, `NEXT_SESSION.md` девятый заход):**
+Главный вывод §87.8 (`problems.md:6560–6577`): **70% времени главного потока — ожидание GPU (`vkWaitForFences`)**, поэтому на свежем мире крупный CPU-эпик не нужен; реальные цели — точечные доминанты и событийные хитчи:
 
-| Подсистема / Фаза | Измеренное время (Release) | Где болит / Доминанта | Текущий статус (2026-12-01) | Целевой бюджет к релизу EA |
-|---|---|---|---|---|
-| **Стендовый порог толпы (`sim_bench`, 16k агентов)** | **10.5 мс** (1 поток, 131% бюджета 8 мс) → **~1.5 мс** (8–12 потоков, 19%) | В живой игре `physics_step`, `rigid_body_step`, `guide_step`, `ai_step` всё ещё **однопоточны** (`performance.md:55–60`) | Открыто для масштабирования > 2000–4000 живых тел | ≤ **2.0 мс** на тик при 4000+ телах (многопоточный `physics_step` + `perceive_step`) |
-| **`rigid` (рагдоллы + динамические пропы)** | Было **9.45–15.8 мс** (1340 вечно бодрых тел, 93% тика) → после §64а + F1/F2: **0.006–0.55 мс** (спящая куча 4000 тел = 0.006 мс solve + 0.129 мс bins) | Хвост плотной кучи (шаг 0.7 м: 192/256 спят); `bins` строится от всех тел каждый тик (~0.03 мкс/тело); спящие участвуют в сортировке (§64:3692) | Корень джиттера закрыт; F1/F2 замораживают дальние цепи > 64 м | ≤ **0.8 мс** медиана, ≤ **2.5 мс** пик при большом обрушении |
-| **`med_apply` (CPU-приёмка шва автомата сред)** | **2.97–3.24 мс** медиана (пик **33–93 мс**) на этажах 0/1 (38k–43k живых клеток среды); 0.00–0.08 мс на этажах 5/6 | Крупнейшая CPU-доминанта кадра на «мокрых» этажах 0/1; линейна по окну обратного шва `kRbSlotCap = 8192` | Открыто; окно 8192 переполняется при обрушениях (`11517 > 8192`) | ≤ **1.0 мс** медиана, ≤ **3.0 мс** пик (батчинг/SIMD-распаковка + умный бюджет шва) |
-| **`big_judge` (большой суд связности, `destruct.cpp`)** | Медиана **0.001 мс**, но **пик 28.8–64.7 мс (80–88% хитчей > 50 мс)** каждые ~2.5 с! | Вывод константы ошибался в **69×**: 1 узел стоит **1.26 мкс** (обещалось 100–200 нс, ×8) + бюджет 4096 узлов тратится **на тик**, а в кадре до 8 тиков (×8) → **41 мс/кадр** + петля `simAccum` | **ОТКРЫТО (главный хитч-генератор вне лифта, §87.6–87.7)** | ≤ **0.8 мс/кадр** строго (бюджет на **кадр**, а не на тик + ускорение узла флуда с 1.26 мкс до < 250 нс) |
-| **`door_crowd_step`** | **28%** собственной CPU-работы главного потока по `/usr/bin/sample` (`CONTINUE.md:293–294`) | Полностью вне слотов `GIGA_PROF` (слепая зона!) | Выделен в `door_crowd.cpp` (срез 12 лестницы), не оптимизирован | ≤ **0.25 мс** (пространственные корзины дверей + слот `GIGA_PROF`) |
-| **`wrapi` / `wrap_macro` (`src/core/wrap.h`)** | Деление `%` + ветка на степени двойки `kMacroDim = 128` (`20–40 тактов` вместо `1 такт & 127`) | Вызывается миллионы раз за тик в физике, лучах, клиренсе, навигаторе (`SKELETON.md:116–132`) | Открыто (ожидало замера) | Разделить `wrap_macro` (`& 127` без ветвлений) и `wrapi_arbitrary` + A/B на `sim_bench` и `perceive_bench` |
-| **Лифт-свап (`SwapDoorsNav` / `SwapUpload` / `take_prebuilt`)** | После Лифт-Лимба 2 (Сессии 1–3): `doors+nav` **1402 → 23–42 мс** (холодный async lightvis) / **115–117 мс** (тёплый); `shields` **91–130 мс**; `refresh` **145–228 мс**; `take_prebuilt` **91–168 мс**; `mirror classify` **484 → 145 мс**; пул льётся кадрами по **12.5 мс** | Остались 3 жирных кадра на свапе: `shields` (91–130 мс), `refresh` (145–228 мс), `take_prebuilt` (91–168 мс) + `leave copy` (17–54 мс; ранее 208–301 мс) | Заметно сжато, но ещё выше 16.6 мс в момент переключения | Все фазы лифтового свапа разнесены по кадрам ≤ **12 мс/кадр**, 0 фризов кабины («бесшовный Dead Space», §89.1 п.7) |
-| **Выход из игры (`~RebakeScheduler`, Track C4)** | До **6.4 с** зависания на закрытии окна | Воркер `Prebuild` (restore / generate / lightvis) не опрашивает `cancel_` | **ОТКРЫТО (§89.5 п.3)** | **< 50 мс** кооперативная отмена во всех тяжёлых воркерах |
-| **Ловушка планировщика macOS E-cores (`performance.md:224–261`)** | 3× замедление CPU-слотов при простое главного потока на GPU-ограниченных сценах | Главный поток мигрирует на медленные ядра при малой нагрузке | Частично смягчено интерактивным QoS (`[thread]`) | Замеры CPU сравнивать строго по **счётчикам работы** или на нагруженных CPU-стендах (`sim_bench`, `perceive_bench`, `rigid_bench`) |
+| Подсистема / Фаза | Измеренный факт (Release, тихая машина) | Источник замера | Реальный диагноз |
+|---|---|---|---|
+| **`door_crowd_step`** (`kProfDoors` уже добавлен в `main.cpp:703`) | **28% всей собственной CPU-работы главного потока** (2798 семплов из ~10030 активных в `/usr/bin/sample`) | `problems.md §87.8 п.4` (`6559–6573`) | **Крупнейшая установившаяся работа CPU!** Два линейных прохода по всему `doors.list` на каждого проверяемого жителя (`door_query_near` + `door_toggle_near`) |
+| **Выход с этажа (`leave copy` в `write_floor_file_async` + генерация `World base` на F5)** | **4 из 5 хитчей на тихой машине** (`leave copy` 208–301 мс до хода C, 17–54 мс после кражи пула суб-материалов; плюс полная перегенерация `World base` при `baseline == nullptr` на синхронном F5!) | `problems.md §87.8 п.3`, `main.cpp:1356,1454`, `master-plans-audit:78` | Главный событийный хитч кадра и пик RSS при сохранении |
+| **`med_apply` / семья среды** (`apply_readback`, `open_frontier`, `materialize_sub_page`, `ensure_page`, `medium_recount`) | **3 из 9 хитчей** (пики 33–93 мс на этажах 0/1; 3018 семплов в `/usr/bin/sample`); после `94b579e4` / `2569a77f`: вода p90 `0.04 мс` → кислота `0.47 мс` → огненный шар r=4 м p90 `0.88 мс`, пик `3.0 мс` | `problems.md §87.8 п.3–4`, `NEXT_SESSION.md:115–124` | Вторая доминанта CPU (событийные порции обратного шва и рост излучателей активных сред) |
+| **`big_judge` (`destruct.cpp`)** | На тихой машине **0 из 9 хитчей**; разделённый слот `kProfBigDebt = 0.000 мс`; фактическая цена узла **0.73 мкс** (диапазон 0.68–0.78, против расчётных 0.10–0.20 = 4.8×). Бит-параллельный `comp_grow` уже реализован в `destruct.cpp:270` | `problems.md §87.8 п.2` (`6524–6538`) | **Прежний диагноз §87.6 («80–88% хитча») ОПРОВЕРГНУТ §87.8!** Работать по `big_judge` только после отдельного замера при реальном массовом обрушении |
+| **`rigid` (рагдоллы + динамические пропы)** | После §64а + пузыря F1/F2: **0.006–0.55 мс** (спящая куча 4000 тел = `0.006 мс` solve + `0.129 мс` bins) | `problems.md §64` (`3692`) | Корень джиттера закрыт; единственный хвост — спящие тела в пересборке `bins` (проверить целесообразность замером на живой сцене) |
+| **Лифт-свап (`shields` / `refresh` / `take_prebuilt` / `mirror classify`)** | После Лифт-Лимба 2: `doors+nav` **1402 → 23–42 мс** (холодный) / `115–117 мс` (тёплый); `shields` `91–130 мс`; `refresh` `145–228 мс`; `take_prebuilt` `91–168 мс`; `mirror classify` `484 → 145 мс`; пул льётся кадрами по `12.5 мс` | `lift-limb-2-prompt.md` | Три жирных кадра на переключении этажа (за закрытой створкой кабины) |
+| **Выход из игры (`~RebakeScheduler`, Track C4)** | До **6.4 с** ожидания при закрытии во время пребилда/бейка | `steam-readiness.md:227`, `master-plans-audit:95–96` | `bake_zone_nav` не передаёт `cancel` в `bake_zone_dist`; `generate_floor`/`lightvis` не опрашивают `cancel_` |
+| **Ловушка E-cores macOS (`performance.md:224–261`)** | До 3× сдвига CPU-слотов при простое главного потока на GPU-ограниченных сценах (смягчено `QOS_CLASS_USER_INTERACTIVE` в `main.cpp:2308`) | `performance.md`, `main.cpp:2286–2313` | Все A/B замеры CPU проводить строго на тихой машине с фиксацией `uptime` рядом с числами (§87.8) |
 
 ---
 
 ### 1.5. Точный перф-паспорт GPU (Vulkan / MoltenVK)
 
 **Разрешение-зависимость (поправка 2026-11-06 к §85–§87):**
-- Стенд `--shot` **1280×720** (921 600 px): `GPU frame = 6.3–11.5 мс`, `raster = 4.46–9.06 мс` (**72.4–72.9%** GPU-кадра).
+- Стенд `--shot` **1280×720** (921 600 px): `GPU frame = 6.3–11.5 мс`, `raster = 4.46–9.06 мс` (**72.4–72.9%** GPU-кадра — прежняя цифра «78%» скорректирована).
 - Живое окно **1728×1080** (1 866 240 px, ×2.025 пикселей): `GPU frame = 17–18.7 мс`, `raster = 13.9–15.2 мс` (**~83%** GPU-кадра; коэффициент масштабирования ~1.6×).
 
-**Разложение `raster` (разностно через `GIGA_SKIP`, 1280×720, этаж 6, §85.2–85.5):**
+**Разложение `raster` (разностно через `GIGA_SKIP`, 1280×720, этаж 6, §85.2–85.5, плюс девятый заход `2569a77f`):**
 
 | Пасс GPU | Время (1280×720, M2 Pro) | Доля GPU-кадра | Комментарий и точка рычага |
 |---|---|---|---|
-| `world` (первичный `raymarch.frag`) | **7.62 мс** (после `out Hit` §86.5: **7.02 мс**) | **~65–72%** | **Абсолютная доминанта GPU.** Упирается в **регистровую занятость** (обрыв §86: +9 регистров = +67% цены; ALU 8.5%). Субвоксельная часть ≤ 30%; ≥ 70% — внешний DDA + затенение. |
-| `light` (полурезный `raymarch_light.frag`) | **0.21–1.46 мс** (эт. 0: 0.21, эт. 6: 1.46) | **~2–12%** | Тот же марш в 1/4 пикселей; число ламп (12.7k vs 1.4k) почти не влияет на кадр, влияет на входной бейк. |
-| `lightgrid` (`light_grid.comp`) | **0.63–0.71 мс** | **~6%** | Стабилен; удобен как индикатор сдвига частот GPU. |
+| `world` (первичный `raymarch.frag`) | **7.62 мс** (после `out Hit` §86.5: **7.02 мс**); с огненным шаром/дымом `2569a77f`: **+1.3 мс** | **~65–72.9%** | **Абсолютная доминанта GPU.** Упирается в **регистровую занятость** (обрыв §86: +9 регистров = +67% цены; ALU 8.5%). Субвоксельная часть ≤ 30%; ≥ 70% — внешний DDA + затенение. |
+| `light` (гибридный `raymarch_light.frag`) | **0.21–1.46 мс** (эт. 0: `0.21`, эт. 6: `1.01 → 1.08` с кислотой `94b579e4`, до `1.46` при высокой плотности) | **~2–12%** | Дефолт по `ddalight.md`; число ламп влияет на входной бейк и светящиеся среды (305 клубов огня). |
+| `lightgrid` (`light_grid.comp`) | **0.63–0.71 мс** | **~6%** | Стабилен; `kGridCellBytes = 256` зафиксировано решением. |
 | `simphys` (`medium_sim.comp` + `verlet_sim.comp`) | **0.30–0.36 мс** | **~3%** | Compute-автомат сред и верле дёшевы на GPU. |
-| `bodies + props + drawphys` (`PropPass` + провода/ткань) | **0.23–0.46 мс** | **~2–4%** | `BodyPass` уже снесён (`52afa10b`) — тела и пропы идут единым батчем `PropPass` (инстансы 64 Б). |
+| `bodies + props + drawphys` (`PropPass` + провода/ткань) | **0.23–0.46 мс** | **~2–4%** | `BodyPass` снесён (`52afa10b`) — тела и пропы идут единым батчем `PropPass` (инстансы 64 Б). |
 | `cull` (`cull.comp`) | **0.022–0.025 мс** | **< 0.3%** | Эталонный контрольный пасс для проверки стабильности частот GPU при A/B. |
-| `post + CRT + HUD` | **0.03 мс** | **< 0.3%** | Почти бесплатен. |
+| `post + CRT + HUD` | **0.03 мс** | **< 0.3%** | Убрать двойной CRT в `ImGuiLayer::draw_crt_overlay()` (§6.3.2). |
 
-**Закон цены марша (§85.4):**
+**Измеренный закон цены марша (§85.4):**
 - Дальность `fog.y` (`tCap`): `128 м` = `11.74 мс` → `96 м` = `10.60 мс` (−10%) → `64 м` = `8.11 мс` (**−31%**) → `32 м` = `5.83 мс` (−50%).
 - Масштаб рендера (render scale): `100%` (1280×720) = `9.04 мс` → `~70%` (половина пикселей, 905×509) = `4.87 мс` (**−46%**). Ниже 50% пикселей цена на пиксель взлетает (10 → 17 нс) из-за дивергенции лучей — **пол render scale = 0.70 (50% пикселей)**.
-- **Бесплатные render-local рычаги (не трогающие картинку / почти невидимые):**
-  1. **Ход G (§89.2):** перенос теневого цикла на геометрическую нормаль до текстурирования (ожидание **−0.4..−0.8 мс**, требует A/B).
-  2. **Ход D (§89.4):** битовая маска занятости 128³ (256 КиБ — влезет в L2 GPU!) для быстрого пропуска пустых клеток во внешнем DDA (судить строго по A/B и бит-в-бит картинке).
-  3. **Текстурные массивы B5 (§89.5 п.2):** сжатие `kMatCount = 38` → `N_used` реальных слоёв экономит **~512 МиБ VRAM** и улучшает кэш текстур.
+- **Бесплатные render-local рычаги (проверяются строго A/B + `[vk-mem]`):**
+  1. **Текстурные массивы B5 (§89.5 п.2, подтверждено аудитом):** `kMatCount = 45` → плотный ремап на ~11 реальных слоёв (убирает ~0.5–0.7 ГиБ пустых слоёв VRAM по `[vk-mem]`) + `static_assert(kMatCount <= 64)` на `MarchUbo::albedo[64]`.
+  2. **Ход G (§89.2):** перенос теневого цикла на геометрическую нормаль до текстурирования (судить строго по A/B на `--shot` при плоском `cull`).
+  3. **Ход D (§89.4):** битовая маска занятости 128³ (256 КиБ) для быстрого пропуска пустых клеток (судить строго по A/B и бит-в-бит картинке).
 
 ---
 
-### 1.6. Сводка директив владельца (§89.1, §89.5, §90) — Красные линии архитектуры
+### 1.6. Сводка директив владельца (CANON S27, `problems.md §89.1, §89.5, §90`) — Красные линии архитектуры
 
 Чтобы ни один тикет из этого плана не вступил в конфликт с каноном и не был отклонён на ревью:
 
 1. **ПРИНЯТО И ОБЯЗАТЕЛЬНО:**
-   - Дельта-сейвы этажей относительно генератора (§89.1 п.8, `floor_<N>.sav` v7/v8).
-   - Пул зеркала по спросу `fit_pool_` (уже в `main` с 2026-11-29, §89.5 п.4).
-   - Сжатие пустых текстурных слоёв в `material_textures.cpp` (render-local бесплатная производительность, §89.5 п.2).
-   - Бесшовная кабина лифта без заморозки сима внутри кабины на свапе (§89.1 п.7).
-   - Чеклист релиза: `WIN32`-подсистема, бандл и rpath, `install()` шрифта, `.dmp`, отмена фонового бейка (§89.5 п.3).
-   - Бесплатная производительность и A/B-проверка Хода G и Хода D (§89.1 п.3, §89.2, §89.4).
-   - C-подобный DOD C++23: 0 `virtual`, 0 исключений, 0 RTTI, 0 аллокаций в горячем тике, 0 глобальных синглтонов (`No global state`).
-2. **ОТКЛОНЕНО ВЛАДЕЛЬЦЕМ (ЗАПРЕЩЕНО ПРОЕКТИРОВАТЬ В ПЛАНЕ):**
-   - ❌ Глобальный `JobSystem::global()` (§89.5) → вместо синглтона используем **явно передаваемый `JobPool&`** (владелец — `RebakeScheduler` / `AppContext`), привязанный к рабочим потокам без глобального состояния!
-   - ❌ GPU free-list страниц и искусственный хард-кап по VRAM (§89.5, против S16.9a/c) → вместо этого удерживаем `fit_pool_` + фронтирный GC на CPU + компактные текстуры B5!
-   - ❌ Принудительный перенос сейвов в системный каталог в dev-сборках («до Стима — папка запуска», §89.5) → решаем флагом сборки `GIGA_STEAM_BUILD` / `GIGA_RELEASE_BUILD`: dev по умолчанию пишет в `cwd` (`gigahrush2_save`), Steam/Release сборка — в `SDL_GetPrefPath` (уже готовый `app_paths.cpp`)!
-   - ❌ Сложные цепочки миграций v2..v31 до заморозки 1.0 (§89.1 п.8: «до релиза сменили генератор — новая версия») → заморозка и контракт совместимости Save 1.0 включаются ровно на пороге публичного EA-билда!
-   - ❌ Кап плоскостей `ZoneFlow = 16` с `lower_bound` (§89.4) → вернуть O(1) раскладку по фактической макс. степени зоны (зафиксировано расхождение в `SKELETON.md:325`).
-   - ❌ Доработка VR/геймпадов (`NEXT_SESSION.md:35–37`) и переделка звука до появления композитора (`steam-readiness.md:288`).
+   - **Довод — только живой прогон и приборное число (§90.1):** тест, написанный агентом, сам по себе доводом не считается; теоретические «% выигрыша» без замера запрещены.
+   - **Без рефакторов чужого на этапе выпуска (§90.1):** не дробить `main.cpp` ради красоты, не переписывать рабочие подсистемы.
+   - **Платформы релиза (CANON S27.15 + S27.17 п.10):** Windows + macOS (основа) + **Linux и Steam Deck** (включая проверку Proton).
+   - **Смерть по умолчанию (CANON S27.2 + S27.17 п.2):** выход в меню и продолжение с последнего автосейва (теряется только прогресс после него); вселение и айрон-мод — отдельные режимы позже; возрождения у лифта НЕ будет. Отсюда **P0-приоритет автосейва при выходе (D8) и «В главное меню» (D7)**!
+   - **Укрытие от Самосбора (CANON S27.9 + S27.17 п.7):** гермокомната `kRoomTagHermetic` под той же маской неразрушимости, что лифты (не карвится и не пробивается!); печать бьёт **каждое тело** вне укрытия («ВЕЗДЕ ОСОБЕННОГО ИГРОКА ВЫЖЕЧЬ»).
+   - **Консоль `` ` `` и `F1` ОСТАЮТСЯ в релизе (CANON S27.3).**
+   - **Локализация — одна дверь строк (CANON S27.4):** CSV (`key, ru, en, ...`) + кодоген-таблица + единая функция вывода.
+   - **Пул зеркала по спросу `fit_pool_` без сжатия за сессию** (`voxel_mirror.cpp:363`) + фикс пика при `keep == false` и парный `mem_untally`.
+   - **Уплотнение пустых слоёв `MaterialTextures` (~0.5–0.7 ГиБ VRAM по `[vk-mem]`)** + `static_assert(kMatCount <= 64)`.
+   - **Упаковка:** `WIN32`-подсистема, `.app` bundle на macOS с dylib/ICD, встроенный шрифт кириллицы, снятие глобального `/arch:AVX2`, `SDL_GetPrefPath` под `GIGA_RELEASE_BUILD` (dev остаётся в `cwd` — «до Стима — папка запуска», §89.5), крашлогер `.dmp` + отмена фоновых воркеров (C4).
+2. **СТРОГО ЗАПРЕЩЕНО В ПЛАНЕ (ОТКЛОНЕНО ВЛАДЕЛЬЦЕМ / КАНОНОМ):**
+   - ❌ **Миграции сейвов, `schemaMinor`, золотые `.sav` фикстуры** — закон владельца (§89.1 п.8, §89.5): **«каждая версия игры — новые сейвы»** (честный отказ `BadVersion`).
+   - ❌ **`DirtyCellBitset` в сейве/мире** — нарушает CANON S16.9 («представление — чистая функция содержимого»).
+   - ❌ **Скрытие `F1` и консоли в релизе** — противоречит CANON S27.3.
+   - ❌ **Трогать `wrap_macro`** — прямой запрет `SKELETON.md`: «НЕ ТРОГАТЬ».
+   - ❌ **Изобретать `JobSystem::global()` или `JobPool`** без приборного обоснования (§89.5, §90.1).
+   - ❌ **Менять `kGridCellBytes` с `256` на `128`** — зафиксировано решение 256 Б (`gpu_light_grid.h:88`).
+   - ❌ **Сжатие пула страниц зеркала за сессию** и GPU free-list / хард-кап VRAM (`voxel_mirror.cpp:363`, §89.5).
+   - ❌ **Тумблер полуреза света в настройках** (`ddalight.md` зачёркнуто 2026-11-06).
+   - ❌ **Вселение по умолчанию при смерти / укрытие «только для игрока» / пробой гермостены** (S27.2, S27.9, S27.17).
+   - ❌ **VR / геймпады** и переделка звука до композитора (`NEXT_SESSION.md:154`, `steam-readiness.md:288`).
+   - ❌ **Назначение минспека оценкой с потолка** — только владелец по итогам живого прогона на реальном железе.
+
 
 ---
 
-*(Разделы 2–7 дописываются итеративно по результатам аудита Чанков 2, 3 и 4.)*
+## 2. ОПТИМИЗАЦИЯ CPU, CACHE-FRIENDLINESS, RUNTIME SIMD (B6) И КООПЕРАТИВНАЯ ОТМЕНА (C4)
 
+> **Железный закон раздела (`problems.md §90.1`):** Ни одна CPU-оптимизация не пишется «в теории» и без базового числа. Для каждого пункта ниже обязателен **Шаг 0: снять базовую строку прибора (`[prof]`, `[hitch-cpu]`, `/usr/bin/sample` или ETW/Tracy на тихой машине с фиксацией `uptime`) → внести минимальную правку → снять повторный замер на том же стенде**. Теоретические «% ускорения» без замера запрещены.
 
----
+### 2.1. Аудит раскладки SoA и скрытой работы (`SubMask`, `SubField`, `shadowGrid_`)
 
-## 2. ЭКСТРЕМАЛЬНАЯ ОПТИМИЗАЦИЯ CPU, CACHE-FRIENDLINESS, RUNTIME SIMD И `JobSystem`
+Прямой аудит `src/world/macro_grid.h`, `src/world/subfield.h` и `src/game/rebake.cpp` на HEAD `2e74f407` выявил три точечных структурных дефекта без изменения игровой семантики (каждый проверяется A/B-замером):
 
-### 2.1. Аудит горячего цикла симуляции (125 Гц) и раскладки SoA
+1. **64-байтное выравнивание `SubMask` (`src/world/macro_grid.h:28`) и `SubField<T>::Page` (`src/world/subfield.h:300–305`):**
+   - `sizeof(SubMask) == 64 Б` (`GIGA_ROW_BYTES(giga::SubMask, 64)`), но `alignof(SubMask) == 8`. При 16-байтном `malloc` 75% выделений `MacroGrid::masks_` (128 МиБ) могут попадать мимо 64-байтной кэш-линии.
+   - Аналогично `SubField<CellType>::Page` (`1024 Б = 16 × 64 Б`) и `SubField<StainRGB>::Page` (`1536 Б = 24 × 64 Б`) имеют естественное выравнивание 2 Б и 1 Б.
+   - **Правка (минимальная, `sizeof` не меняется ни на байт):**
+     ```cpp
+     struct alignas(64) SubMask {
+         std::uint64_t words[kSubMaskWords] = {};
+     };
+     // В SubField<T>::Page:
+     struct alignas((sizeof(T) * kSubVoxels) % 64 == 0 ? 64 : alignof(T)) Page {
+         T v[kSubVoxels];
+     };
+     ```
+   - *Приёмка:* `ctest 13/13` (`row_law` и `GIGA_ROW_BYTES(giga::SubMask, 64)` зелёные) + A/B замер на `sim_bench` / `mirror classify`.
 
-Главное правило ядра (`AGENTS.md`, `performance.md`, `jirnyak.md §3`): **CPU — единственный жёстко дефицитный ресурс**, фиксированный шаг симуляции равен строго **8.000 мс** (`kSimHz = 125`, `kSimStepMs = 8`, `src/core/tick.h:28–35`), и в горячем тике не допускается ни одной аллокации кучи, ни одного `virtual`, ни одного `std::unordered_map` поиска по строке.
+2. **Двойная заливка 8 МиБ в `SubField::revive_empty()` (`src/world/subfield.h:295–298`):**
+   - `pageOf_.assign(kMacroCells, kNoPage)` заливает 8 МиБ, а следующая строка `clear()` повторно вызывает `std::fill` тех же 8 МиБ.
+   - **Правка:** в `revive_empty()` после `pageOf_.assign(kMacroCells, kNoPage)` очищать только `pages_` и `free_` без второго `std::fill` 8 МиБ.
 
-Прямой аудит структур `src/world/macro_grid.h`, `src/world/subfield.h`, `src/core/wrap.h`, `src/core/row_law.h` на HEAD `a68a2492` выявил четыре конкретных дефекта кэш-линий и скрытой работы, исправление которых даёт **бесплатный прирост CPU без изменения игровой семантики**:
-
-#### 2.1.1. 64-байтное выравнивание `SubMask` и `SubField<T>::Page` (устранение Split Cache Line Loads)
-
-- **`src/world/macro_grid.h:28` (`struct SubMask`):** размер `SubMask` равен ровно **64 байтам** (`8 × uint64_t`, защищено `GIGA_ROW_BYTES(giga::SubMask, 64)` на строке 195), что точно совпадает с одной кэш-линией x86-64 (64 Б) и половиной кэш-линии Apple Silicon (128 Б). Однако естественное выравнивание структуры равно `alignof(uint64_t) == 8`. Аллокатор `std::vector<SubMask>` (`MacroGrid::masks_`, 128 МиБ) при 16-байтном `malloc` на 64-битном Windows/Linux имеет **75% вероятность начать буфер не на 64-байтной границе**, из-за чего **каждое** обращение к `SubMask` в `physics_step`, `sub_march`, `rigid_body_step` и `mirror classify` будет порождать **два чтения кэш-линии вместо одного** (split-line load + штраф на AVX2 `vmovdqa`).
-  - **Фикс (1 слово):**
-    ```cpp
-    struct alignas(64) SubMask {
-        std::uint64_t words[kSubMaskWords] = {};
-        // ... без изменения полей
-    };
-    // static_assert(sizeof(SubMask) == 64 && alignof(SubMask) == 64);
-    // C++17+ std::vector автоматически использует aligned operator new(size, std::align_val_t{64})!
-    ```
-    Инвариант `GIGA_ROW_BYTES(giga::SubMask, 64)` и `sizeof == sizeof(uint64_t) * kSubMaskWords` сохраняется **бит-в-бит**; на x86-64/ARM64 открывается безопасное использование выровненных векторных загрузок (`_mm256_load_si256` / `vld1q_u64`).
-
-- **`src/world/subfield.h:300–305` (`struct SubField<T>::Page`):**
-  - Для `T = CellType` (`uint16_t`): `sizeof(Page) == 512 × 2 = 1024 Б = 16 × 64 Б` (кратно 64!).
-  - Для `T = StainRGB` (`3 Б`): `sizeof(Page) == 512 × 3 = 1536 Б = 24 × 64 Б` (кратно 64!).
-  - Сегодня `alignof(Page) == alignof(T)` (2 Б для `CellType`, 1 Б для `StainRGB`), из-за чего `is_page_uniform()` (`subfield.h:171–205`), `ensure_page()` и `floor_awaken` не могут гарантировать выравненный доступ к 256-битным регистрам.
-  - **Фикс:**
-    ```cpp
-    struct alignas(64) Page {
-        T v[kSubVoxels];
-    };
-    static_assert(sizeof(Page) == sizeof(T) * kSubVoxels,
-                  "pages must stay tight: 1024 B (CellType) and 1536 B (StainRGB) are exact multiples of 64");
-    ```
-    *Оговорка для произвольных `T` (если `sizeof(T) * 512 % 64 != 0`):* `alignas((sizeof(T) * kSubVoxels) % 64 == 0 ? 64 : alignof(T))`. Для обоих боевых `SubField` (`CellType`, `StainRGB`) это даёт строгие 64 Б без единого байта паддинга!
-
-- **`src/world/subfield.h:295–298` (`SubField::revive_empty()` — двойная заливка 8 МиБ на выходе с этажа):**
-  ```cpp
-  void revive_empty() {
-      pageOf_.assign(kMacroCells, kNoPage); // Заливает 8 МиБ в kNoPage
-      clear();                               // Внутри clear() СНОВА std::fill 8 МиБ в kNoPage!
-  }
-  ```
-  - **Фикс:** `revive_empty()` вызывает `pageOf_.assign(kMacroCells, kNoPage)` и напрямую освобождает `pages_` и `free_` (`pages_.clear(); pages_.shrink_to_fit(); free_.clear(); free_.shrink_to_fit();`) без повторного прохода по 8 МиБ.
-
-- **Переиспользование `shadowGrid_` в `src/game/rebake.cpp:168`:**
-  - Сегодня каждый `RebakeScheduler::start_fresh` выполняет `shadowGrid_ = std::make_unique<MacroGrid>(grid);` — это освобождение старых 132 МиБ (`munmap` / `VirtualFree`), выделение новых 132 МиБ с ленивым обнулением страниц ядром ОС (page faults на ~33 792 страницы по 4 КБ!) и `memcpy`.
-  - **Фикс:**
-    ```cpp
-    if (!shadowGrid_) {
-        shadowGrid_ = std::make_unique<MacroGrid>(grid);
-    } else {
-        std::memcpy(shadowGrid_->types_mut().data(), grid.types().data(),
-                    grid.types().size() * sizeof(CellType));
-        std::memcpy(shadowGrid_->masks_mut().data(), grid.masks().data(),
-                    grid.masks().size() * sizeof(SubMask));
-    }
-    ```
-    Снимает ~33k hard page faults на каждом входе этажа (выигрыш **8–18 мс** на `shadow grid copy`, особенно заметно на Windows с `VirtualAlloc` + zero-page faults).
+3. **Переиспользование буфера `shadowGrid_` в `src/game/rebake.cpp:168`:**
+   - Сейчас каждый `RebakeScheduler::start_fresh` заново переаллоцирует 132 МиБ (`std::make_unique<MacroGrid>(grid)`), вызывая ~33 792 soft/zero page faults ядра ОС.
+   - **Правка:** при живом `shadowGrid_` выполнять `std::memcpy` поверх уже выделенных векторов `types_mut()` и `masks_mut()`. Приёмка — сравнение `[lift]` времени старта бейка ДО/ПОСЛЕ на Windows и macOS.
 
 ---
 
-### 2.2. Устранение главных CPU-тормозов тика (`wrapi`, `big_judge`, `door_crowd`, `med_apply`, `rigid`)
+### 2.2. Приборно подтверждённые CPU-цели (`door_crowd_step`, `med_apply`, `rigid`, `big_judge`) и запрет `wrap_macro`
 
-#### 2.2.1. Снятие целочисленного деления в `wrap_macro` и починка `wrapf` (`src/core/wrap.h`)
+#### 2.2.1. Прямой запрет `SKELETON.md`: `wrap_macro` НЕ ТРОГАТЬ
 
-В `src/core/wrap.h:10–18` на HEAD `a68a2492`:
-```cpp
-inline constexpr int wrapi(int v, int size) {
-    int m = v % size;
-    return m < 0 ? m + size : m;
-}
-inline float wrapf(float v, float size) {
-    float m = std::fmod(v, size);
-    return m < 0 ? m + size : m;
-}
-```
-Две измеримые проблемы (`SKELETON.md:116–132`, `Docs/specs/05 §2.6`):
-1. `wrap_macro(int c)` (`src/world/types.h`) делегирует в `wrapi(c, kMacroDim)`. При `kMacroDim = 128` компилятор обязан генерировать деление/сдвиг с коррекцией знака + ветвление (`cmov`/jump) вместо одной битовой маски.
-2. `wrapf(-1e-9f, 256.0f)`: `std::fmod` возвращает `-1e-9f`, затем `-1e-9f + 256.0f` в IEEE-754 float32 округляется ровно в **`256.0f`**, нарушая полуинтервал `[0, size)` и провоцируя выход индекса за край при `int(pos / kCellSize)` без повторного `wrap_macro`! Кроме того, `std::fmod` — дорогой вызов libm (~25–60 тактов).
+> **СТОП-ПРАВИЛО (`SKELETON.md`, подтверждено аудитом `2026-12-01`):** `wrap_macro` / `wrapi` в `src/core/wrap.h` и `src/world/types.h` **НЕ ТРОГАТЬ** (в карте кода стоит прямой запрет на самовольные правки этой функции). Ни один тикет данного плана не меняет `wrap_macro`.
 
-**Эталонное C++23 решение (zero UB, branchless, точный `[0, size)`):**
-```cpp
-// src/core/wrap.h
-// Для степеней двойки (kMacroDim = 128): 1 такт CPU, 0 делений, 0 веток.
-// В C++20/23 знаковое целое гарантированно two's complement: (-1) & 127 == 127.
-template <int Size>
-requires (Size > 0 && (Size & (Size - 1)) == 0)
-inline constexpr int wrapi_po2(int v) noexcept {
-    return v & (Size - 1);
-}
+#### 2.2.2. Главная подтверждённая CPU-доминанта: `door_crowd_step` (28% собственной работы главного потока, §87.8)
 
-// Быстрый безветвевой wrapf с гарантией строгого [0, size).
-inline float wrapf(float v, float size) noexcept {
-    const float inv = 1.0f / size; // для константного kWorldExtent=256.0f сворачивается в 1/256 (точная степень 2!)
-    float r = v - size * std::floor(v * inv);
-    // Защита от IEEE-754 округления (-eps + size == size) и -0.0f:
-    if (r >= size || r < 0.0f) r = 0.0f;
-    return r;
-}
+По прямому профилю `/usr/bin/sample` (`problems.md §87.8 п.4`, подтверждено аудитом `master-plans-audit-2026-12-01.md:77`): `door_crowd_step` составляет **28% всей собственной CPU-работы главного потока** (2798 семплов). Слот профилировщика **`kProfDoors`** уже заведён в `src/app/main.cpp:703,748` (добавлять второй слот не нужно!).
 
-// src/world/types.h:
-inline constexpr int wrap_macro(int c) noexcept {
-    return wrapi_po2<kMacroDim>(c);
-}
-```
-> **Замер приёмки:** A/B на `sim_bench` (16k агентов) и `perceive_bench` + новый unit-тест в `world_test.cpp`: `wrapf(-1e-9f, 256.0f) == 0.0f`, `wrapf(-std::numeric_limits<float>::denorm_min(), 256.0f) == 0.0f`, `wrap_macro(-1) == 127`, `wrap_macro(-129) == 127`, `wrap_macro(128) == 0`.
+Причина в `src/game/door_crowd.cpp:13–32`:
+1. Строка 25 вызывает `door_query_near(doors, t.pos)` — линейный проход по всему `doors.list`.
+2. Строка 28 вызывает `door_toggle_near(w, doors, reg, layer, t.pos, dirty)` — **второй** полный линейный проход по всему `doors.list`, хотя индекс группы `id` уже найден строкой выше!
+
+**Точечный фикс (без изменения законов двери S18 — `door_closed(w, g)` остаётся единственной правдой):**
+1. В `Doors` (`src/game/door.h`) построить плоскую CSR-сетку корзин **32³** (`binHead[32769]` = 128 КиБ + `binDoors`) один раз в конце `door_declare()` — 0 аллокаций в тике; `door_query_near` осматривает только 2×2×2 = 8 соседних корзин.
+2. В `door_crowd_step` добавить/вызвать `door_toggle_by_id(w, doors, reg, layer, id, dirty)` по уже найденному `id` вместо повторного линейного `door_toggle_near`.
+3. **Приёмка:** снять `[prof] doors` и `/usr/bin/sample` ДО и ПОСЛЕ на этаже 0 и Падике (тихая машина, с `uptime`) + `ctest 13/13`.
+
+#### 2.2.3. Уточнённый статус `big_judge` (поправка §87.8) и `med_apply` / `rigid`
+
+1. **`big_judge` (`src/world/destruct.cpp`) — поправка §87.8:**
+   - Бит-параллельный рост компоненты в 8³ `SubMask` **уже реализован** в коде (`comp_grow()` на `src/world/destruct.cpp:270` — дублировать его нельзя!).
+   - На тихой машине (§87.8) `big_judge` дал **0 из 9 хитчей**, `kProfBigDebt = 0.000 мс`, цена узла = **0.73 мкс** (0.68–0.78).
+   - **Действие:** в P0/P1 `big_judge` **не трогать**! Вернуться к нему (кадровый бюджет узлов + слияние `vKey`/`vVal` в один массив структур) **только если** живой прогон массового подрыва («всё — материя», `d46af32e` с `kMatTnt`) поднимет `[hitch-cpu] big_judge` выше 8 мс.
+2. **`med_apply` (3 из 9 хитчей на тихой машине §87.8 + замер огня/кислоты девятого захода):**
+   - После введения `acid`/`smoke`/`blood`/`fire`/`fuel`/`tnt` (`kMatCount = 45`) замер огненного шара r=4 м (`2569a77f`) показал: до 305 ламп-клубов, `med_apply` p90 = `0.88 мс` / пик `3.0 мс`, растр `+1.3 мс`.
+   - **Действие (только при подтверждении хитча > 5 мс на живом прогоне):** предвычисленные 64-битные битовые маски свойств материалов (`kMatCount = 45 <= 64`, защищено `static_assert(kMatCount <= 64)`) для ускорения `medium_digest_page`, плюс проверка переполнения `kRbSlotCap = 8192` на обрушениях и опциональное укрупнение света газа (как уже намечено в `NEXT_SESSION.md:124`).
+3. **`rigid` broadphase (`src/sim/rigid.cpp`, §64б):**
+   - После §64а и пузыря F1/F2 спящая куча из 4000 тел занимает `0.006 мс` solve + `0.129 мс` bins. Разделение `staticSleepBins` и `awakeBins` держать в резерве P2 — реализовывать **только если** живой прогон на густой сцене покажет `[prof] rigid > 1.5 мс`.
 
 ---
 
-#### 2.2.2. Ликвидация главного хитч-генератора `big_judge` (64.7 мс → ≤ 0.8 мс/кадр)
-
-Аудит `src/world/destruct.cpp:1052–1250` и замеров `problems.md §87.6–87.7` показал двойную природу хитча `big_judge` (80–88% всех провалов кадра > 50 мс):
-1. **Бюджетная петля положительной обратной связи (`×8`):** `g_bigFloodBudget = 4096` узлов списывается **за каждый сим-тик** внутри `while (simAccum >= kSimDt && guard++ < 8)`. Как только кадр проседает, он набирает 5–8 тиков → суд проходит 20 480–32 768 узлов за один кадр → 41–65 мс → сбрасываются сим-тики.
-2. **Цена одного узла флуда (`1.26 мкс` вместо расчётных `100–200 нс`, `×8`):**
-   - `big_probe()` (`destruct.cpp:1113–1152`) в горячем цикле держит две отдельные таблицы (`vKey`, `vVal`) + вектор `vUsed`, при перехэше выделяет два временных `std::vector<uint32_t>` в куче!
-   - `cell_partition()` выполняет скалярный 512-воксельный BFS по битам `SubMask` для каждой новой клетки.
-
-**Двухшаговое лечение (без потери точности и без отставания очереди):**
-
-1. **Бит-параллельная 3D-разметка компонент `SubMask` за ~40 нс вместо ~1000 нс (8 слов `uint64_t` = 8 срезов 8×8):**
-   Внутри `SubMask` 64 бита слова `w[z]` — это ровно плоскость `8×8` (`bit = x + 8*y`, `src/world/types.h`). Раздувание одного стартового бита до полной 6-связной компоненты внутри `SubMask` делается **без очереди и без циклов по 512 атомам** — чистым побитовым сдвигом 8 слов:
-   ```cpp
-   // Bit-parallel 6-connected flood fill inside an 8x8x8 SubMask.
-   // Spreads seed mask `cur[8]` within `solid[8]` until fixpoint (<= 10 iters typical, worst 22).
-   inline void flood_submask_bitparallel(const std::uint64_t solid[8],
-                                         std::uint64_t cur[8]) noexcept {
-       constexpr std::uint64_t kNotCol0 = 0xFEFEFEFEFEFEFEFEull; // mask off x==0 before >>1
-       constexpr std::uint64_t kNotCol7 = 0x7F7F7F7F7F7F7F7Full; // mask off x==7 before <<1
-       for (;;) {
-           std::uint64_t changed = 0;
-           std::uint64_t prev = 0;
-           for (int z = 0; z < 8; ++z) {
-               const std::uint64_t c = cur[z];
-               std::uint64_t grow = c
-                   | ((c & kNotCol7) << 1)
-                   | ((c & kNotCol0) >> 1)
-                   | (c << 8)
-                   | (c >> 8)
-                   | prev
-                   | (z < 7 ? cur[z + 1] : 0ull);
-               prev = c;
-               grow &= solid[z];
-               changed |= (grow ^ c);
-               cur[z] = grow;
-           }
-           if (changed == 0) break;
-       }
-   }
-   ```
-   - За **один** проход по 8 регистрам `uint64_t` фронт волны сдвигается сразу по всем 6 направлениям во всей клетке! Типовой монолит/плита сходится за **3–7 итераций (~40–80 тактов = 15–30 нс)** против ~1200 нс у скалярного BFS по массиву `uint16_t queue[512]`.
-   - Кроме того, **плоская 6-гранная проверка `face_overlap`** между соседними клетками сводится к 1 `AND` для осей ±Z (`a.words[7] & b.words[0]`) и к 8-словному `AND` со сдвигом для ±X / ±Y (мгновенно векторизуется в 2 инструкции AVX2 `vpand` + `vptest`).
-2. **Анти-спиральный бюджет суда на КАДР (а не ×8 за догоняющие тики):**
-   - В `main.cpp` вызов `big_judge_step(...)` переводится либо на **1 вызов на рендер-кадр** (либо получает флаг `bool firstTickOfFrame` / остаток кадрового бюджета `frameNodeBudget = 2048` узлов на кадр, а не `4096 × 8 = 32768`).
-   - При ускорении узла с 1.26 мкс до **< 250 нс**, бюджет `2048` узлов/кадр даёт **≤ 0.50 мс/кадр** (в 100× ниже пика 64.7 мс!) при сохранении пропускной способности суда **выше**, чем раньше при 512 узлах!
-   - Предварительное резервирование `BigCourt::vKey`/`vVal` на 65 536 слотов (512 КиБ фиксированно, 0 реаллокаций в горячем цикле) + объединение в `struct Entry { uint32_t key; uint32_t val; }` (1 кэш-промах вместо 2 на каждый probe!).
-
----
-
-#### 2.2.3. Устранение 28% простоя CPU в `door_crowd_step` (`src/game/door_crowd.cpp`)
-
-Прямой аудит `src/game/door_crowd.cpp:13–32` объяснил загадку `/usr/bin/sample` (`CONTINUE.md:293–294`: `door_crowd_step` = **28% всей CPU-работы игры**!):
-1. Строка 25 вызывает `door_query_near(doors, t.pos)` — линейный проход по всему `doors.list` (до 15 000 порталов на Падике!).
-2. Строка 28 для каждой закрытой двери вызывает `door_toggle_near(w, doors, reg, layer, t.pos, dirty)` — который **снова** делает линейный проход по всему `doors.list`, хотя `id` уже найден строкой выше!
-3. При 500–16 000 жителях даже со стаггером 16 это даёт `O(N_agents / 16 × N_doors)` = до `500 × 15000 / 16 ≈ 470 000` тороидальных проверок расстояний **за каждый тик**!
-
-**Фикс (два шага, O(1) вместо O(N_doors)):**
-1. В `Doors` (`src/game/door.h`) добавить плоскую пространственную сетку корзин **32³** (размер корзины = `4 × 4 × 4` макро-клетки = `8 × 8 × 8 м`, перекрывает `kDoorReachM` за 2×2×2 = 8 корзин):
-   - `std::array<std::uint32_t, 32768 + 1> binHead` (128 КиБ) + `std::vector<std::uint32_t> binDoors` (по числу дверей, ~60 КиБ), строится **один раз** в конце `door_build()` (CSR, 0 аллокаций в тике!).
-   - `door_query_near(doors, pos)` осматривает только 8 соседних корзин (в среднем 1–3 двери вместо 15 000) — ускорение в **1000–5000×**!
-2. В `door_crowd_step` передавать уже найденный `id` напрямую в `door_toggle_by_id(w, doors, reg, layer, id, dirty)` вместо повторного `door_toggle_near(...)`.
-3. Добавить `kProfDoorCrowd` в `src/core/prof.h`, чтобы функция перестала быть слепой зоной профилировщика.
-
----
-
-#### 2.2.4. Разгрузка `med_apply` (3.24 мс → < 1.0 мс) и `rigid` broadphase
-
-- **`med_apply` (этажи 0/1, 3.24 мс медиана / 93 мс пик, §87):**
-  - Причина стоимости: поэлементное копирование до `kRbSlotCap = 8192` страниц из GPU readback staging буфера в CPU `SubField<CellType>` + скалярный пересчёт `medium_digest_page` (512 итераций × проверка таблиц материалов) + `SubMask` обновление на каждую принятую клетку.
-  - **Ускорение:**
-    1. **SIMD-ядро `medium_digest_page`** (раздел 2.3): предвычисленная 64-байтная битовая маска свойств материалов `uint64_t kMatIsLiquidMask`, `kMatIsGasMask`, `kMatIsMobileMask` (`kMatCount <= 64` → одна 64-битная константа в регистре!). Вместо lookup-таблицы в памяти для каждого из 512 атомов — векторная проверка диапазонов/битов + `is_page_uniform` по 256-битным векторам.
-    2. **Динамический батч обратного шва:** если readback принёс > 2048 грязных страниц в одном кадре (массовое обрушение), не сбрасывать их и не проваливать кадр на 93 мс — а применять с лимитом **2048 страниц/кадр** по круглому буферу или параллелить `medium_digest_page` + `SubMask` пересборку по непересекающимся `ci` через `JobPool`!
-- **`rigid` broadphase (`src/sim/rigid.cpp`, §64б):**
-  - В `problems.md §64` (строка 3692) отмечен живой долг: спящие тела участвуют в сортировке широкой фазы и перестроении корзин каждый тик (`0.129 мс` на 4000 телах, линейно растёт с трупами).
-  - **Фикс:** поддерживать **две раздельные таблицы корзин** — `staticSleepBins` (перестраивается только при засыпании/пробуждении/удалении тела — `dirtySleepBins_` флаг) и `awakeBins` (перестраивается каждый тик только по `awakeCount` телам!). При 10 бодрых и 4000 спящих тел стоимость `bins` падает с `0.13 мс` до **`< 0.005 мс`** (×25)!
-
----
-
-### 2.3. Лечение `/arch:AVX2` SIGILL (Track B6): безопасный runtime SIMD-диспетчер без заражения бинаря
+### 2.3. Лечение `/arch:AVX2` SIGILL (Track B6 — подтверждено аудитом!): безопасная база x86-64 + runtime SIMD-диспетчер
 
 #### Проблема (`CMakeLists.txt:125–133`)
 
-Сегодня `giga_target_flags()` в `CMakeLists.txt:129–133` глобально выставляет:
-```cmake
-if(MSVC)
-    target_compile_options(${tgt} PRIVATE /arch:AVX2)
-elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
-    target_compile_options(${tgt} PRIVATE -mavx2 -mfma)
-endif()
-```
-Компилятор вставляет VEX-инструкции (`vmovdqu`, `vzeroupper`, `vfmadd231ps`) в пролог **любой** функции, включая `main()` и CRT-инициализаторы. На любом x86-64 CPU без AVX2 (Intel Sandy/Ivy Bridge, старые Pentium/Celeron/Xeon, AMD Bulldozer/Piledriver, часть виртуальных машин и старых ноутбуков ~3–5% базы Steam) игра **мгновенно падает с `EXCEPTION_ILLEGAL_INSTRUCTION` (`0xC000001D`) / `SIGILL`** ещё до инициализации окна и крашлога!
+Сегодня `giga_target_flags()` глобально выставляет `/arch:AVX2` (MSVC) и `-mavx2 -mfma` (x86_64 Clang/GCC) на **все** цели (`giga_core`, `giga_audio`, `giga_game`, `gigahrush2`). Компилятор вставляет VEX-инструкции в прологи обычных функций до `main()` — на любом x86-64 CPU без AVX2 (часть старых Intel/AMD/VM) игра немедленно падает с `EXCEPTION_ILLEGAL_INSTRUCTION` (`0xC000001D`) / `SIGILL` до создания окна и `crash.log`.
 
-При этом полный отказ от AVX2 невыгоден: четыре горячих вычислительных ядра выигрывают от 256-битных регистров **2.2×–4.5×** на современных CPU.
+#### Двухшаговое решение без лишней сложности
 
-#### Архитектура безопасного Runtime SIMD-диспетчера (x86-64 SSE4.2 + AVX2; ARM64 NEON)
-
-**Закон изоляции ISA (Zero Taint Rule):**
-1. **Весь основной код** (`giga_core`, `giga_audio`, `giga_game`, `gigahrush2`) на x86-64 компилируется под **базовый уровень x86-64-v2 (SSE4.2 + POPCNT)**:
-   - MSVC: без `/arch:AVX2` (дефолт x64 = SSE2; интринсики SSE4.2/POPCNT доступны через `<nmmintrin.h>` после runtime-проверки или `/arch:SSE2` + отдельная единица; для x86-64-v2 на 100% целевых Steam CPU с 2009 года — `SSE4.2` + `POPCNT` проверяется при старте с человеческим диалогом ошибки, если CPU старше 2008 года!).
-   - Clang/GCC (x86_64): `-msse4.2 -mpopcnt` (вместо `-mavx2 -mfma`).
-   - ARM64 (Apple Silicon / Windows ARM64): NEON включён аппаратно по умолчанию в ABI, отдельный флаг не нужен.
-2. **Ровно 4 изолированных `.avx2.cpp` единицы трансляции** получают флаг `/arch:AVX2` (MSVC) или `-mavx2 -mfma` (Clang/GCC) через `set_source_files_properties(...)` **точечно**, и вызываются **строго через таблицу указателей на функции**, заполняемую один раз после проверки `CPUID` + `XGETBV` (`OSXSAVE` + биты XMM/YMM `0x6`)!
-
-```cmake
-# CMakeLists.txt — замена глобального /arch:AVX2 (Track B6)
-function(giga_target_flags tgt rtti)
-    # ... warning / rtti flags ...
-    # Базовый x86-64: SSE4.2 + POPCNT (без глобального AVX2 — ZERO SIGILL!).
-    # Для MSVC x64 базовый ABI = SSE2 (без /arch:AVX2), чтобы не генерировать
-    # VEX-инструкции в прологе main(). AVX2 включается ТОЧЕЧНО ниже.
-    if(NOT MSVC AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
-        target_compile_options(${tgt} PRIVATE -msse4.2 -mpopcnt)
-    endif()
-    # ... IPO ...
-endfunction()
-
-# Точечная компиляция SIMD-ядер AVX2 (строго изолированные TU, ноль заражения!)
-set(GIGA_AVX2_SOURCES
-    ${CMAKE_SOURCE_DIR}/src/core/simd_kernels_avx2.cpp
-)
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|x64")
-    if(MSVC)
-        set_source_files_properties(${GIGA_AVX2_SOURCES} PROPERTIES
-            COMPILE_OPTIONS "/arch:AVX2")
-    else()
-        set_source_files_properties(${GIGA_AVX2_SOURCES} PROPERTIES
-            COMPILE_OPTIONS "-mavx2;-mfma")
-    endif()
-endif()
-```
-
-> **Критическая ловушка LTO (`/GL` / `-flto`) + per-TU `-mavx2`!**
-> При `-flto` (Clang/GCC) оптимизатор хранит target-features в LLVM IR на уровне каждой функции (безопасно), но **inlining** функции из `simd_kernels_avx2.cpp` в обычный код запрещён несовпадением атрибутов. На MSVC при включённом `/GL` (Whole Program Optimization) смешивание `/arch:AVX2` в одной статической библиотеке безопасно **только если функции в `simd_kernels_avx2.cpp` имеют внешнюю линковку (`extern`) и вызываются косвенно через `SimdDispatch` (таблица указателей на функции)**, а также помечены `__declspec(noinline)` / `[[gnu::noinline]]`!
-
-#### Точный код детектора CPU и таблицы 4 горячих ядер (`src/core/simd_dispatch.h` + `.cpp` + `_avx2.cpp`)
-
-Никаких глобальных мутируемых синглтонов (`No global state`): `SimdDispatch` — immutable POD-таблица указателей на чистые функции, собираемая один раз функцией `giga::detect_simd_dispatch()` (или передаваемая по `const SimdDispatch&` / хранимая в `SimdCaps`):
+1. **Шаг 1 (P0, обязательный до Steam):** снять глобальный `/arch:AVX2` и `-mavx2 -mfma` в `CMakeLists.txt:125–133`!
+   - MSVC x64: базовый ABI без `/arch:AVX2` (гарантирован SSE2; VEX в `main()` не генерируется).
+   - Clang/GCC x86-64 (Linux/Steam Deck): `-msse4.2 -mpopcnt` (база x86-64-v2, совместима со всеми CPU с 2009 г. и Steam Deck).
+   - ARM64 (Apple Silicon): NEON встроен в ABI по умолчанию.
+   - **Сразу после снятия флага снять живой A/B замер на Windows x64 (`--shot` + `sim_bench` + `light_vis_bake`)**! Это честно покажет реальную цену отказа от глобального AVX2 числом, а не догадкой.
+2. **Шаг 2 (P1, строго по числу Шага 1):** если замер на Windows x64 покажет регрессию > 5% в конкретном горячем ядре (`is_page_uniform`, `classify_masks`, `light_vis_bake` хэш, `medium_digest`), вынести **ровно это ядро** в изолированную единицу трансляции `src/core/simd_kernels_avx2.cpp` с точечным `set_source_files_properties(... COMPILE_OPTIONS "/arch:AVX2")` и вызывать его **косвенно через указатель функции** с `__declspec(noinline)` / `[[gnu::noinline]]` после проверки `CPUID` + `OSXSAVE` + `XGETBV(0) & 0x6 == 0x6`:
 
 ```cpp
-// src/core/simd_dispatch.h — POD, zero exceptions, zero RTTI, zero heap.
-#pragma once
-#include <cstddef>
-#include <cstdint>
-
-namespace giga {
-
-enum class SimdTier : std::uint8_t {
-    Scalar = 0, // Фолбэк / неподдерживаемый x86
-    SSE42  = 1, // x86-64 базовый (128-bit)
-    AVX2   = 2, // x86-64 ускоренный (256-bit + FMA)
-    NEON   = 3, // ARM64 (Apple Silicon / Win ARM64, 128-bit)
-};
-
-// 4 критических вычислительных ядра движка:
-struct SimdKernels {
-    SimdTier tier = SimdTier::Scalar;
-
-    // Ядро 1: light_vis_bake — хэш 134 МиБ геометрии (mix_lanes) + пакетная
-    // проверка AABB-сфер ламп (8 ламп / 4 лампы за такт).
-    std::uint64_t (*hash_bytes)(std::uint64_t seed, const void* data,
-                                std::size_t len) noexcept = nullptr;
-
-    // Ядро 2: mirror classify + SubField::is_page_uniform / fill_page —
-    // проверка однородности 512x u16 (1024 Б) и классификация 2M SubMask.
-    bool (*page_uniform_u16)(const std::uint16_t* page512) noexcept = nullptr;
-    void (*classify_masks_range)(const std::uint64_t* masksFlat, // aligned 64
-                                 const std::uint16_t* types,
-                                 const std::uint32_t* pageOf,
-                                 std::uint8_t* outClass,
-                                 std::size_t count) noexcept = nullptr;
-
-    // Ядро 3: medium digest — подсчёт уровня/подвижности по 512x u16 странице
-    // (ускорение floor_awaken и med_apply).
-    void (*medium_digest_u16)(const std::uint16_t* page512,
-                              std::uint64_t liquidMask,
-                              std::uint64_t gasMask,
-                              std::uint64_t mobileMask,
-                              std::uint32_t* outLevel,
-                              std::uint8_t* outMobile) noexcept = nullptr;
-
-    // Ядро 4: rigid broadphase + SubMask::intersects — пакетный AABB overlap
-    // (8 кандидатов за раз) и проверка пересечения 64-байтных SubMask.
-    bool (*submask_intersects)(const std::uint64_t a[8],
-                               const std::uint64_t b[8]) noexcept = nullptr;
-    std::size_t (*aabb_overlap_batch)(const float* minX, const float* maxX,
-                                      const float* minY, const float* maxY,
-                                      const float* minZ, const float* maxZ,
-                                      std::size_t count,
-                                      float qMinX, float qMaxX,
-                                      float qMinY, float qMaxY,
-                                      float qMinZ, float qMaxZ,
-                                      std::uint32_t* outHits,
-                                      std::size_t outCap) noexcept = nullptr;
-};
-
-// Безопасная проверка CPUID + OSXSAVE (XGETBV) на x86-64, безусловный NEON на ARM64.
-// Принудительный оверрайд для A/B-тестирования и ctest: GIGA_SIMD=scalar|sse42|avx2.
-SimdTier detect_cpu_simd_tier() noexcept;
-SimdKernels build_simd_kernels(SimdTier tier) noexcept;
-const char* simd_tier_name(SimdTier tier) noexcept;
-
-} // namespace giga
-```
-
-**Критически правильная проверка AVX2 на x86-64 (многие забывают `OSXSAVE` + `XGETBV` и ловят `SIGILL` на старых гипервизорах / Win7!):**
-```cpp
-// src/core/simd_dispatch.cpp (компилируется БЕЗ /arch:AVX2!)
+// src/core/simd_dispatch.cpp (компилируется СТРОГО БЕЗ /arch:AVX2!)
 #if defined(_M_X64) || defined(__x86_64__)
 #ifdef _MSC_VER
 #include <intrin.h>
-static void giga_cpuid(int regs[4], int leaf, int subleaf) noexcept {
-    __cpuidex(regs, leaf, subleaf);
-}
+static void giga_cpuid(int regs[4], int leaf, int subleaf) noexcept { __cpuidex(regs, leaf, subleaf); }
 static std::uint64_t giga_xgetbv0() noexcept { return _xgetbv(0); }
 #else
 #include <cpuid.h>
@@ -569,256 +337,83 @@ static std::uint64_t giga_xgetbv0() noexcept {
 }
 #endif
 
-SimdTier detect_cpu_simd_tier() noexcept {
+bool cpu_supports_avx2() noexcept {
     int r[4]{};
     giga_cpuid(r, 0, 0);
-    const int maxLeaf = r[0];
-    if (maxLeaf < 1) return SimdTier::Scalar;
-
+    if (r[0] < 7) return false;
     giga_cpuid(r, 1, 0);
-    const bool hasSSE42   = (r[2] & (1 << 20)) != 0;
-    const bool hasPOPCNT  = (r[2] & (1 << 23)) != 0;
-    const bool hasOSXSAVE = (r[2] & (1 << 27)) != 0;
-    const bool hasAVX     = (r[2] & (1 << 28)) != 0;
-    const bool hasFMA     = (r[2] & (1 << 12)) != 0;
-
-    if (!hasSSE42 || !hasPOPCNT) return SimdTier::Scalar;
-
-    if (hasOSXSAVE && hasAVX && hasFMA && maxLeaf >= 7) {
-        // ОС обязана сохранять YMM-регистры (XCR0 bits 1=XMM, 2=YMM -> 0x6)
-        const std::uint64_t xcr0 = giga_xgetbv0();
-        if ((xcr0 & 0x6ull) == 0x6ull) {
-            giga_cpuid(r, 7, 0);
-            const bool hasAVX2 = (r[1] & (1 << 5)) != 0;
-            if (hasAVX2) return SimdTier::AVX2;
-        }
-    }
-    return SimdTier::SSE42;
+    const bool osxsave = (r[2] & (1 << 27)) != 0;
+    const bool avx     = (r[2] & (1 << 28)) != 0;
+    const bool fma     = (r[2] & (1 << 12)) != 0;
+    if (!osxsave || !avx || !fma) return false;
+    if ((giga_xgetbv0() & 0x6ull) != 0x6ull) return false; // ОС обязана сохранять YMM!
+    giga_cpuid(r, 7, 0);
+    return (r[1] & (1 << 5)) != 0; // AVX2 bit
 }
-#elif defined(__aarch64__) || defined(_M_ARM64)
-SimdTier detect_cpu_simd_tier() noexcept { return SimdTier::NEON; }
 #else
-SimdTier detect_cpu_simd_tier() noexcept { return SimdTier::Scalar; }
+bool cpu_supports_avx2() noexcept { return false; }
 #endif
 ```
 
-**Пример AVX2-ядра №2 (`page_uniform_u16` — 1024 Б за 32 такта, в ~6× быстрее скалярного цикла):**
-```cpp
-// src/core/simd_kernels_avx2.cpp — компилируется с /arch:AVX2 или -mavx2 -mfma
-#include <immintrin.h>
-#include <cstdint>
-
-namespace giga::simd_avx2 {
-
-bool page_uniform_u16(const std::uint16_t* p) noexcept {
-    const __m256i pat = _mm256_set1_epi16(static_cast<short>(p[0]));
-    __m256i diff = _mm256_setzero_si256();
-    // 512 x u16 = 32 x 256-bit vectors. Развёртка x4 убирает зависимость по веткам.
-    for (int i = 0; i < 512; i += 64) {
-        const __m256i v0 = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p + i +  0));
-        const __m256i v1 = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p + i + 16));
-        const __m256i v2 = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p + i + 32));
-        const __m256i v3 = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p + i + 48));
-        diff = _mm256_or_si256(diff, _mm256_xor_si256(v0, pat));
-        diff = _mm256_or_si256(diff, _mm256_xor_si256(v1, pat));
-        diff = _mm256_or_si256(diff, _mm256_xor_si256(v2, pat));
-        diff = _mm256_or_si256(diff, _mm256_xor_si256(v3, pat));
-        if (!_mm256_testz_si256(diff, diff)) return false; // ранний выход на 128 Б!
-    }
-    return true;
-}
-
-bool submask_intersects(const std::uint64_t a[8], const std::uint64_t b[8]) noexcept {
-    const __m256i a0 = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(a));
-    const __m256i b0 = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(b));
-    const __m256i a1 = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(a + 4));
-    const __m256i b1 = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(b + 4));
-    const __m256i hit = _mm256_or_si256(_mm256_and_si256(a0, b0),
-                                        _mm256_and_si256(a1, b1));
-    return !_mm256_testz_si256(hit, hit); // 5 инструкций, 0 веток!
-}
-
-} // namespace giga::simd_avx2
-```
-
-**Гейт битовой идентичности (`tests/world_test.cpp`):**
-Новый тест `test_simd_kernels_bit_exact()` прогоняет все 4 ядра в `SimdTier::Scalar` против `detect_cpu_simd_tier()` (AVX2 на x86-64 / NEON на ARM64) на 1024 случайных (с фикс. сидом) входах и требует **побитового совпадения каждого выхода**. Плюс проверка на Windows-сборке `dumpbin /disasm` / проверка отсутствия `vzeroupper` в `main()` (гарантия от случайного заражения AVX2).
+**Контроль отсутствия заражения на Windows:** проверка `dumpbin /disasm gigahrush2.exe` (или скрипт в `release_gate.ps1`) подтверждает 0 VEX-инструкций (`vzeroupper` / `vmovdqu`) в `main()` и CRT-инициализаторах, плюс тест побитового совпадения скалярного и AVX2-ядра при `GIGA_SIMD=scalar` vs `GIGA_SIMD=avx2`.
 
 ---
 
-### 2.4. Кооперативная отмена и явный `JobPool` без глобального состояния и исключений (закрытие Track C4)
+### 2.4. Кооперативная отмена воркеров (`cancel_`, Track C4) — без изобретения `JobPool`
 
-#### Почему нельзя делать `JobSystem::global()` и почему текущий `parallel_for` слаб
+> **Согласование с аудитом и `problems.md §89.5, §90.1`:** В этом плане **НЕ проектируется** ни глобальный `JobSystem::global()`, ни новый самописный `JobPool`. Текущий `parallel_for` (`src/core/jobs.h`) и `RebakeScheduler` (`src/game/rebake.h`) закрывают текущие задачи; проблема выхода до 6.4 с (Track C4) — это исключительно отсутствие опроса флага `cancel_` внутри уже существующих фоновых шагов!
 
-1. **Запрет владельца (`problems.md §89.5`, `AGENTS.md §C++ Style`):** `No global state` — глобальный синглтон `JobSystem::global()` прямо отклонён владельцем!
-2. **Недостатки текущего `src/core/jobs.h:31–57`:**
-   - Каждый вызов `parallel_for` создаёт и уничтожает `std::vector<std::thread>` (`CreateThread`/`pthread_create` + `join` = **0.5–1.5 мс системного оверхеда** на каждый вызов, непригодно для кадровых и частых мелких задач).
-   - Статический раздел на `t` равных кусков даёт длинный хвост простоя на неравномерных задачах (`light_vis_bake`, `mirror classify`, `floor_awaken`).
-   - Отсутствует кооперативная отмена (`const std::atomic<bool>* cancel`).
-3. **Корень Track C4 (`src/game/rebake.cpp`, задержка выхода до 6.4 с):**
-   - `RebakeScheduler::start_prebuild` (`rebake.cpp:365–383`) запускает `job()` без передачи `&cancel_`. Внутри `job()` работают `apply_floor_snapshot` (чтение и разбор файла этажа) и `generate_floor` — ни один из них не опрашивает `cancel_`.
-   - `RebakeScheduler::start_fresh` (`rebake.cpp:355`) и `start_rebake` (`rebake.cpp:466`) вызывают `bake_zone_nav(...)` **без проверки `!cancel_.load(relaxed)` ДО вызова** и **без передачи `&cancel_` ВНУТРЬ `bake_zone_nav`**.
+**Четыре точечных места протяжки `const std::atomic<bool>* cancel` (без нового планировщика и без аллокаций):**
 
-#### Архитектура явного `JobPool` (`src/core/job_pool.h/.cpp` — C++23, zero exceptions, zero RTTI, zero global state)
-
-Владельцы пула — строго явные:
-- `AppContext` / `main()` создаёт один `giga::JobPool bakePool(hw - 1)` и передаёт ссылку `JobPool*` в `RebakeScheduler`, `VoxelMirror::classify`, `floor_awaken` и (опционально) многопоточный `physics_step`.
-- В тестах `JobPool` либо не создаётся (`nullptr` → синхронный или временный фолбэк, обратная совместимость 100%), либо создаётся локально на стеке функции теста (0 глобального состояния, идеален для TSAN/ASAN!).
-
-**Ключевые свойства `JobPool`:**
-- **0 аллокаций в работе:** фиксированный массив воркеров (`std::vector<std::thread>` аллоцируется ровно 1 раз в `init(numWorkers)`).
-- **Минимальная задержка пробуждения:** C++20/23 `std::atomic<std::uint64_t>::wait()` / `notify_all()` (futex на Linux, `WaitOnAddress` на Windows, `ulock` на macOS) — 0 мьютексов на горячем пути, задержка старта волны **< 15 мкс** вместо 500–1500 мкс у `std::thread` spawn!
-- **Два режима распределения работы:**
-  1. `parallel_for_deterministic(int n, Fn&& fn, const std::atomic<bool>* cancel = nullptr)` — фиксированные смежные диапазоны `[lo, hi)` (гарантирует бит-идентичность для `collect_mobile_support_cells`, `clearance`, `floor_awaken`).
-  2. `parallel_for_dynamic(int n, int grain, Fn&& fn, const std::atomic<bool>* cancel = nullptr)` — lock-free `nextIdx.fetch_add(grain, memory_order_relaxed)` (убирает дисбаланс потоков в `light_vis_bake` и `mirror classify` — даёт **−25..−40% времени бейка света** на Падике!).
-- **Безопасная реентерабельность:** главный поток участвует в исполнении чанков наравне с воркерами, пока все чанки не завершены (`activeTasks == 0`).
-
-```cpp
-// src/core/job_pool.h — явный пул потоков без синглтонов, исключений и std::function-аллокаций.
-#pragma once
-#include <atomic>
-#include <cstdint>
-#include <thread>
-#include <vector>
-
-namespace giga {
-
-class JobPool {
-public:
-    explicit JobPool(int workers = 0) noexcept;
-    ~JobPool() noexcept;
-    JobPool(const JobPool&) = delete;
-    JobPool& operator=(const JobPool&) = delete;
-
-    int worker_count() const noexcept { return static_cast<int>(threads_.size()); }
-
-    // Динамический lock-free чанкинг с кооперативной отменой (для lightvis / classify / physics).
-    template <class Fn>
-    void parallel_for_dynamic(int n, int grain, Fn&& body,
-                              const std::atomic<bool>* cancel = nullptr) noexcept {
-        if (n <= 0) return;
-        if (threads_.empty() || n <= grain) {
-            for (int i = 0; i < n; ++i) {
-                if (cancel && (i & 31) == 0 && cancel->load(std::memory_order_relaxed))
-                    return;
-                body(i);
-            }
-            return;
-        }
-        DispatchState st{};
-        st.total = n;
-        st.grain = grain > 0 ? grain : 1;
-        st.cancel = cancel;
-        st.ctx = &body;
-        st.thunk = [](void* ctx, int lo, int hi, const std::atomic<bool>* c) noexcept {
-            auto& f = *static_cast<Fn*>(ctx);
-            for (int i = lo; i < hi; ++i) {
-                if (c && (i & 31) == 0 && c->load(std::memory_order_relaxed)) return;
-                f(i);
-            }
-        };
-        dispatch_and_wait(st);
-    }
-
-    // Асинхронная фоновая задача (1 слот — для save_floor_async / prebuild),
-    // без глобального состояния и с явным join при разрушении.
-    void shutdown() noexcept;
-
-private:
-    struct alignas(64) DispatchState {
-        std::atomic<int> next{0};
-        std::atomic<int> remainingWorkers{0};
-        int total = 0;
-        int grain = 1;
-        const std::atomic<bool>* cancel = nullptr;
-        void* ctx = nullptr;
-        void (*thunk)(void*, int, int, const std::atomic<bool>*) noexcept = nullptr;
-    };
-
-    void dispatch_and_wait(DispatchState& st) noexcept;
-    void worker_loop() noexcept;
-
-    std::vector<std::thread> threads_;
-    alignas(64) std::atomic<std::uint64_t> epoch_{0};
-    alignas(64) std::atomic<bool> stop_{false};
-    alignas(64) std::atomic<DispatchState*> current_{nullptr};
-};
-
-} // namespace giga
-```
-
-#### Закрытие Track C4 (выход из игры и смена этажа за **< 50 мс** вместо 6.4 с)
-
-Четыре точечных точки опроса `cancel->load(std::memory_order_relaxed)` (цена — 1 чтение L1-кэша раз на 4096 клеток / 16 комнат = **< 0.001% CPU**):
-
-| Точка зависания | Файл | Где вставить `cancel->load(relaxed)` | Ожидаемое время реакции на выход |
+| № | Узел / Файл | Фактическая дыра на HEAD `2e74f407` | Минимальная правка |
 |---|---|---|---|
-| **1. `Prebuild` (лифт)** | `src/game/rebake.h:198`, `rebake.cpp:365` | Сигнатура `start_prebuild(std::function<void(const std::atomic<bool>&)> job)` → передать `cancel_` внутрь `FloorStreamer::build_world_half` | — (проводка токена) |
-| **2. Разбор файла этажа** | `src/game/save.cpp` (`apply_floor_snapshot` / `floor_file_read`) | В цикле RLE/дельта-потоков и распаковке страниц каждые 256 страниц + перед чтением CRC (при отмене возвращать `false` немедленно) | **< 15 мс** (вместо 2.5–6.4 с!) |
-| **3. Генерация этажа** | `src/game/floor_gen.cpp` + модули (`padic`/`blame`/`khrushi`) | Между фазами генератора (каркас → комнаты → пропы → `floor_awaken`) и в срезах `z` внутри `floor_awaken` | **< 25 мс** |
-| **4. Бейк `ZoneNav` и `LightVis`** | `src/game/rebake.cpp:355,466` + `src/game/zone_nav.cpp` | Проверить `!cancel_.load(relaxed)` ДО запуска `bake_zone_nav`, пробросить `const std::atomic<bool>* cancel` внутрь `bake_zone_dist` (между секторами) и `bake_zone_flow` (между зонами) | **< 20 мс** |
+| **1** | `src/game/rebake.h:198`, `rebake.cpp:365` | `start_prebuild` запускает `job()` без передачи `cancel_` | Передать `const std::atomic<bool>& cancel_` в `job`, пробросить его в `FloorStreamer::build_world_half` |
+| **2** | **`src/game/zone_nav.cpp` (`bake_zone_nav` → `bake_zone_dist`)** *(подтверждено аудитом п.11!)* | `bake_zone_nav` **не передаёт `cancel`** в `bake_zone_dist`; `rebake.cpp:355,466` не проверяет `cancel_` перед вызовом | Проверить `cancel_.load(relaxed)` до `bake_zone_nav` и пробросить `const std::atomic<bool>* cancel` внутрь циклов `bake_zone_dist` (между секторами) и `bake_zone_flow` (между зонами) |
+| **3** | `src/game/light_vis_bake.cpp` | Холодный бейк видимости света не прерывается при выходе | Опрос `cancel->load(relaxed)` на внешнем шаге по лампам / батчам с ранним выходом |
+| **4** | `src/game/floor_gen.cpp` + `src/game/save.cpp` (`floor_file_read`/`write`) | Долгая генерация Падика или чтение/запись крупного файла этажа дожидаются конца | Опрос `cancel` между фазами генератора (каркас → комнаты → `floor_awaken`) и каждые 256 страниц в кодеке этажа |
 
-**Гейт приёмки C4 (`tests/suite_rebake.inl`):** `test_prebuild_and_zones_cancel_fast` запускает `start_prebuild` на генерации Падика, через 10 мс вызывает `cancel()` + деструктор `RebakeScheduler`, и проверяет, что `cancel_` был прочитан и `join` завершился без порчи живого `World` и с `cancelled == true`.
+**Приёмка C4:** живой тест — нажать поездку на Падик и закрыть окно через 100 мс → лог выхода печатает время teardown **< 100 мс** (вместо 2–6.4 с), без порчи `World` и без падения + `ctest 13/13`.
 
 ---
 
-### 2.5. Жёсткая таблица бюджетов кадра (60 FPS / 120 FPS) и автоматический `[hitch]`-триаж
+### 2.5. Таблица контрольных порогов и приборный `[hitch]`-триаж
 
-#### Матрица целевых бюджетов (Release `-O3`/`/O2` + LTO, 1080p)
+Поскольку целевой минспек финализируется владельцем строго после живого прогона на целевом железе (§90.1), ниже зафиксированы **ориентиры прибора** для регрессионного контроля (на эталонной дев-машине и на каждом тестируемом железе):
 
-| Подсистема | Бюджет 60 FPS (16.67 мс) | Бюджет 120 FPS (8.33 мс) | Верхний потолок p99 (хитч-порог) | Прибор контроля |
-|---|---|---|---|---|
-| **CPU: 1 сим-тик (125 Гц)** | ≤ **4.0 мс** | ≤ **2.5 мс** | ≤ **6.0 мс** | `[prof] tick` |
-| └ `physics_step` (агенты, swept-AABB) | ≤ 1.0 мс | ≤ 0.6 мс | ≤ 1.8 мс | `[prof] physics` + `sim_bench` |
-| └ `rigid_body_step` (бодрые цепи + bins) | ≤ 0.8 мс | ≤ 0.5 мс | ≤ 2.5 мс (обрушение) | `[prof] rigid` + `rigid_bench` |
-| └ `guide_step` + `ai_step` + `perceive` | ≤ 0.8 мс | ≤ 0.5 мс | ≤ 1.5 мс | `[prof] ai/perceive` + `perceive_bench` |
-| └ `door_crowd_step` (после корзин 32³) | ≤ 0.15 мс | ≤ 0.08 мс | ≤ 0.25 мс | `[prof] door_crowd` (новый слот!) |
-| └ `big_judge_step` (кадровый бюджет) | ≤ 0.50 мс/кадр | ≤ 0.35 мс/кадр | ≤ 0.80 мс/кадр | `[prof] big_judge` |
-| **CPU: кадровый шов (раз в кадр)** | ≤ **2.5 мс** | ≤ **1.5 мс** | ≤ **4.0 мс** | `[prof] sim - tick` |
-| └ `med_apply` (шов GPU→CPU сред) | ≤ 1.0 мс | ≤ 0.6 мс | ≤ 2.5 мс | `[prof] med_apply` |
-| └ `PropPass` collect + upload (`BodyParts`) | ≤ 0.4 мс | ≤ 0.25 мс | ≤ 0.8 мс | `[prof] prop_skin` |
-| └ `ImGui` build + Vulkan record | ≤ 0.6 мс | ≤ 0.4 мс | ≤ 1.0 мс | `[prof] render` |
-| **GPU: полный кадр (1080p, GTX 1060 / M2 Pro)** | ≤ **14.5 мс** | ≤ **7.5 мс** | ≤ **16.5 мс** | `[gpu-shot] frame` |
-| └ `world` (`raymarch.frag`, дальность 96–128 м) | ≤ 10.5 мс | ≤ 5.2 мс (render scale 0.75 / 64–96 м) | ≤ 12.0 мс | `GIGA_SKIP=world` дельта |
-| └ `light` (`raymarch_light.frag` half-res) | ≤ 1.8 мс | ≤ 1.0 мс | ≤ 2.5 мс | `[gpu-shot] light` |
-| └ `lightgrid` + `simphys` + `cull` + `PropPass` | ≤ 2.0 мс | ≤ 1.2 мс | ≤ 2.5 мс | `[gpu-shot]` |
-| **Лифт-свап (каждый кадр поездки)** | ≤ **14.0 мс/кадр** | ≤ **8.0 мс/кадр** | **0 кадров > 20 мс** | `[lift] swap:` + `[hitch-cpu]` |
-| **Выход из игры / смена слота** | — | — | **< 50 мс** | `crash_log` / exit timer |
-
-#### Автоматический `[hitch]`-триаж (единый протокол отлова провалов)
-
-1. Порог `[hitch]` в релизном профилировании (`GIGA_HITCH_MS`): снизить с `50 мс` до **`16.6 мс`** на QA-прогонах (в боевом логе оставить `50 мс`, чтобы не спамить на слабых ноутбуках).
-2. Обязательный инвариант `[hitch-cpu]` (урок §87.6–87.8):
-   - перед любым замером снимать нагрузку машины (`uptime` на macOS, `% Processor Time` на Windows);
-   - печатать `окон N` (обязано быть `1`), **отдельный слот `door_crowd`**, `big_judge`, `med_apply`, `kProfBigDebt`, и остаток `НЕ НАЗВАНО` (любой `НЕ НАЗВАНО > 3 мс` = слепая зона, подлежащая немедленному разложению через `/usr/bin/sample` или ETW/Superluminal/Tracy на Windows, до любых гипотез!).
-3. Для GPU на тайлерах (Apple Silicon / MoltenVK) запрещены выводы по внутрипассовым скобкам — цена пасса снимается **только** разностно через `GIGA_SKIP=...` с контрольным `cull` в той же строке (§85.3).
+| Метрика | Контрольный прибор | Тревожный порог (триаж) | Примечание |
+|---|---|---|---|
+| **Сим-тик (125 Гц)** | `[prof] tick` | p99 > 6.0 мс (бюджет шага 8.0 мс) | Снимать на тихой машине с фиксацией `uptime` |
+| **`door_crowd_step`** | `[prof] doors` *(уже есть в `main.cpp:703`!)* | медиана > 0.5 мс | Главная цель CPU после §87.8 |
+| **`med_apply`** | `[prof] med_apply` | пик > 10 мс | На активных средах (`acid`/`fire`/`water`) |
+| **GPU-кадр / `world`** | `[gpu-shot]` + `GIGA_SKIP=world` + плоский `cull` | регрессия > 5% от базы коммита | На тайлерах (Apple Silicon) — только разностно через `GIGA_SKIP` (§85.3) |
+| **Хитч кадра** | `[hitch-cpu]` (`окон N == 1`) | > 16.6 мс на QA / > 50 мс в боевом логе | Любой остаток `НЕ НАЗВАНО > 3 мс` → сэмплер (`/usr/bin/sample` / ETW), а не гадание |
+| **Выход из процесса** | таймер teardown в `main.cpp` | > 150 мс | После C4 + быстрого F5/автосейва |
+| **Учёт VRAM** | `[vk-mem]` на старте и на выходе | рост неучтённого дельты после ресайза > 0 Б | После фикса `mem_untally` (§3.1) |
 
 
 ---
 
-## 3. ОПТИМИЗАЦИЯ GPU / VULKAN И ЖЁСТКИЙ БЮДЖЕТ VRAM < 2.5 ГИБ (ТРЕКИ B4, B5, C6, A2)
+## 3. ОПТИМИЗАЦИЯ GPU / VULKAN И УПРАВЛЕНИЕ VRAM (ТРЕКИ B4, B5, C6, `mem_untally`)
 
-### 3.1. Аудит `VoxelMirror` после посадки `fit_pool_` (Track B4) и реальные баги VRAM-пика
+### 3.1. Аудит `VoxelMirror` (`fit_pool_` без сжатия за сессию) и два подтверждённых бага VRAM
 
-#### Что уже вылечено на HEAD `a68a2492` (`src/render/voxel_mirror.h:116–150`, `voxel_mirror.cpp:337–443`)
+#### Что уже вылечено на HEAD `2e74f407` (`src/render/voxel_mirror.h:116–150`, `voxel_mirror.cpp:337–443`)
 
 1. **Критический UB `kPoolBytes = 4 294 967 296` ровно (Track B4) ЗАКРЫТ в два шага:**
-   - 2026-09-30: `kPageCap` ужат с `4 194 303` до **`kMacroCells = 2 097 152`** (максимум 2 ГиБ = `2^31 Б`, что вдвое ниже `maxStorageBufferRange = 4 294 967 295` у NVIDIA/AMD/Intel — инвариант CANON S16.9: страниц не может быть больше, чем макроклеток).
-   - 2026-11-29: внедрён **пул по спросу `fit_pool_()`** (`voxel_mirror.cpp:374–443`), который вычисляет потолок как минимум трёх независимых границ (`pool_ceiling_pages_()`, строки 337–355):
-     $$\text{ceil} = \operatorname{bit\_floor}\!\left(\min\!\left(\text{kPageCap},\;\left\lfloor\frac{\texttt{maxStorageBufferRange}}{\texttt{kPageBytes}}\right\rfloor,\;\left\lfloor\frac{\text{spill\_threshold}(\text{limit}) - \text{others}}{\texttt{kPageBytes}}\right\rfloor\right)\right)$$
-     где `spill_threshold(limit) = (limit / 5) * 4` (`vk_device.h:95–97`), а реальный `limit`/`used` читается через `VK_EXT_memory_budget` (`vk_device.cpp:470–494`).
-   - В итоге стартовые этажи перестали переплачивать в 30–50×: **Блейм = 32 МиБ**, **Хрущи = 64 МиБ**, **Падик = 1024 МиБ** (вместо прежних 2048–4096 МиБ!).
-2. **Оптовая заливка пула (§80)** больше не создаёт 1-гигабайтный временный staging-буфер, а возит его кусками через постоянный `bulkStaging_` (64 МиБ) и на лифте разнесена по кадрам (`upload_entry_begin` + `upload_entry_step`, `voxel_mirror.cpp:628–705`).
+   - `kPageCap` ужат с `4 194 303` до **`kMacroCells = 2 097 152`** (максимум 2 ГиБ = `2^31 Б` < `maxStorageBufferRange` = `4 294 967 295`).
+   - Внедрён **пул по спросу `fit_pool_()`** (`voxel_mirror.cpp:357–443`) с потолком по `min(kPageCap, maxStorageBufferRange / kPageBytes, (spill_threshold(limit) - others) / kPageBytes)`. Стартовые этажи держат **32 МиБ (Блейм)** и **64 МиБ (Хрущи)**, Падик — **1024 МиБ**.
+   - **Зафиксированное решение в коде (`voxel_mirror.cpp:363`):** **ёмкость пула НЕ сжимается за сессию** (аллокация гигабайта стоит 171.5 мс, без сжатия платится максимум 1 раз за сессию; попытка сжимать пул даёт красную мутацию). Данный план **сохраняет этот инвариант без изменений**.
+2. **Оптовая заливка пула (§80)** идёт кусками через постоянный `bulkStaging_` (64 МиБ) и на лифте разнесена по кадрам (`upload_entry_begin` + `upload_entry_step`, `voxel_mirror.cpp:628–705`).
 
-#### Три скрытых дефекта в `voxel_mirror.cpp` и `vk_buffer.cpp`, обнаруженные прямым чтением кода
+#### Два P0-дефекта VRAM, подтверждённые Opus-аудитом (`master-plans-audit-2026-12-01.md:80–82`)
 
-1. **Дефект B4-ext (пиковый двойной расход VRAM при росте пула, `voxel_mirror.cpp:393–429`):**
-   При росте `fit_pool_(want, /*keep=*/false)` на входе нового этажа (например, переход Хрущи `64 МиБ` → Падик `1024 МиБ`, либо `512 → 1024 МиБ`), код сначала аллоцирует `fresh` (1024 МиБ), и только потом уничтожает старый `pagePool_` (512 МиБ)! При `keep == false` старое содержимое **никому не нужно** (оно перезаливается целиком через `upload_wholesale_` строкой ниже), но на 4–6 ГБ видеокарте одновременное удержание `old + fresh` (1.5 ГиБ) провоцирует **`VK_ERROR_OUT_OF_DEVICE_MEMORY`** или тихий PCIe spill.
+1. **Дефект B4-ext (двойной пик VRAM в `fit_pool_` при `keep == false`, `voxel_mirror.cpp:393–429`):**
+   При росте `fit_pool_(want, /*keep=*/false)` на входе этажа (например, 512 → 1024 МиБ) код сначала аллоцирует `fresh` (1024 МиБ) и лишь затем освобождает старый `pagePool_` (512 МиБ). Поскольку при `keep == false` старое содержимое перезаливается целиком, одновременное удержание `old + fresh` даёт ложный **`VK_ERROR_OUT_OF_DEVICE_MEMORY`** на видеокартах с ограниченной VRAM.
    - **Фикс (`voxel_mirror.cpp:389–432`):**
      ```cpp
+     const std::uint32_t oldCap = poolCap_;
      if (!keep && pagePool_.buffer != VK_NULL_HANDLE) {
-         // Содержимое старого пула не нужно — отдаём VRAM драйверу ДО аллокации fresh,
-         // чтобы на 4–6 ГБ картах не ловить ложный OOM на пике (old + fresh).
+         // Содержимое старого пула не нужно — отдаём VRAM драйверу ДО аллокации fresh.
          vkDeviceWaitIdle(dev_->device);
          VkMemoryRequirements req{};
          vkGetBufferMemoryRequirements(dev_->device, pagePool_.buffer, &req);
@@ -827,132 +422,102 @@ private:
          poolCap_ = 0;
      }
      ```
-     *Аварийный фолбэк:* если при `keep == false` аллокация `fresh` всё же отказала (чужой процесс съел VRAM), откатиться ступеньками `cap >>= 1` вниз до `std::max(1u, oldCap)` вместо оставления `poolCap_ == 0`!
-   - Для `keep == true` (рост посреди игры в `flush()`): если `fresh` (2×) не влез рядом со старым (1×), выполнить принудительный readback-слив 1 кадра автомата на CPU, уничтожить старый `pagePool_`, аллоцировать `fresh` и залить из `sub->pages_data()` — **нулевой риск OOM при 3×/2× пике**.
+     *Аварийный фолбэк:* если при `keep == false` аллокация `fresh` всё же отказала, откатываться ступеньками `cap >>= 1` вниз до `std::max(1u, oldCap)`, чтобы не оставить `poolCap_ == 0`.
 
-2. **Дефект `mem_tally` / `mem_untally` (ложная утечка учёта VRAM на MoltenVK / без `VK_EXT_memory_budget`):**
-   Аудит всех вызовов `mem_tally` в `src/render/` выявил: `mem_untally()` вызывается **ровно в одном месте во всём репозитории** (`voxel_mirror.cpp:427`). При этом:
+2. **Дефект `mem_tally` без `mem_untally` (ложное зажатие потолка пула после ресайза):**
+   `mem_untally()` сейчас вызывается **только в одном месте** (`voxel_mirror.cpp:427`). При этом:
    - `vk_renderer.cpp:230,286` учитывает `hdrMemory` и `depthMemory`, но `destroy_hdr_target()`/`:257` и `destroy_depth()`/`:301` их **не вычитают**;
-   - `raymarch_pass.cpp:626` учитывает `полурезный свет`, но при ресайзе/уничтожении **не вычитает**;
-   - `vk_texture.cpp:449` учитывает 3 × 5.5 МиБ `staging текстур` (~16.5 МиБ), которые **освобождаются в `finish()`** и никогда не вычитаются!
-   - **Последствие:** каждый Alt-Tab / смена разрешения наращивает `mem_tally`, который на macOS (без `VK_EXT_memory_budget`) напрямую кормит `device_local_budget()` → `pool_ceiling_pages_()` и ложно зажимает потолок пула!
-   - **Фикс:** хранить `VkDeviceSize talliedBytes_` и `const char* tallyLabel_` прямо в `VulkanBuffer` и вычитать в `VulkanBuffer::destroy()`, а также добавить парные `mem_untally` в `destroy_hdr_target`, `destroy_depth`, `raymarch_pass` и `vk_texture.cpp::finish()`.
+   - `raymarch_pass.cpp:626` учитывает полурезный свет, но при ресайзе/уничтожении **не вычитает**;
+   - `vk_texture.cpp:449` учитывает staging текстур, который **освобождается в `finish()`** и никогда не вычитается!
+   - **Последствие:** без `VK_EXT_memory_budget` (например, на MoltenVK) каждый ресайз/Alt-Tab наращивает счётчик `mem_tally`, напрямую зажимая `pool_ceiling_pages_()`.
+   - **Фикс:** добавить парные `mem_untally` во все 4 места (и/или хранить `talliedBytes_` + `tallyLabel_` в `VulkanBuffer` с вычитанием в `destroy()`). Приёмка — строка `[vk-mem]` до и после 10 ресайзов окна: дельта = **0 Б**.
 
-3. **Дефект `build_occ_from_classes` и ad-hoc потоков в `voxel_mirror.cpp:116–141, 529–548`:**
-   - `upload_wholesale_` на каждом входе этажа спавнит ad-hoc `std::vector<std::thread>` вместо переиспользования `JobPool`.
-   - `build_occ_from_classes` (`voxel_mirror.cpp:116–141`) работает в 1 поток по `2 097 152` клеткам с делением `/` и `%` вместо битовых сдвигов (`ci & 127`, `(ci >> 7) & 127`, `ci >> 14`, `(cx >> 3)`) — перевод на битовые сдвиги + параллель по 16 слоям `bz` срезает `occ`-сборку в ~10× (до **< 1 мс**).
-
----
-
-### 3.2. Сжатие VRAM с ~5.0 ГиБ до < 2.2 ГиБ (Track B5): точный инвентарь и уплотнение `material_textures.cpp`
-
-#### Полная таблица резидентной VRAM до и после оптимизации (1080p, GTX 1060 6GB / RX 580 / 4GB Laptop / Steam Deck)
-
-| GPU-ресурс | Файл / адрес | Было (сент. 2026) | Текущее (HEAD `a68a2492`) | Целевое (после B5) | Примечание |
-|---|---|---|---|---|---|
-| `VoxelMirror::pagePool_` | `voxel_mirror.cpp:374` | **4 096 МиБ** | 64 МиБ (Хрущи) / **1 024 МиБ** (Падик) | 64–**1 024 МиБ** (сжатие при уходе с Падика опционально для ≤ 4 ГБ GPU!) | На картах с `limit <= 4.5 GiB` разрешить сжатие `pagePool_` при возврате с Падика на тонкий этаж (Хрущи/Блейм) |
-| `VoxelMirror` статика (`masks` 128 + `types` 4 + `pageIdx` 8 + `class` 2 + `occ` 0.25 + `stainIdx` 8 + `stainPool` 32) | `voxel_mirror.cpp:151–173` | 182.25 МиБ | **182.25 МиБ** | **182.25 МиБ** | Фиксированный каркас 128³ |
-| `VoxelMirror` host-visible staging (`staging_[2]` 2×12 + `bulkStaging_` 64) | `voxel_mirror.cpp:174–182` | 88 МиБ (host) | 88 МиБ (host) | 88 МиБ (host; 0 в `DEVICE_LOCAL` на дискретке) | На unified-memory (Steam Deck / Apple Silicon) ест общую RAM |
-| **`MaterialTextures` (albedo + normal + roughness 2048²×12 BC7/ASTC)** | **`material_textures.cpp:124–136`** | **~627 МиБ** (`3 × 38` слоёв) | **~627 МиБ** (`3 × 38` слоёв при **6** реальных!) | **~96 МиБ** (`6 + 6 + 6` слоёв, **−531 МиБ!**) | **Крупнейший неснятый мусор VRAM (`§89.5 п.2`)** |
-| `GpuLightGrid` (`bakedGrid_` 64³ × 256 Б = 64 МиБ + `grid_` 64 МиБ + `lights` 6 МиБ) | `gpu_light_grid.h` | ~134 МиБ | **~134 МиБ** | **~134 МиБ** (опция `Low VRAM`: `kGridCellBytes = 128` → 68 МиБ) | `64³ × 256 Б = 67 108 864 Б` на буфер |
-| `GpuMediumPass` (списки, окна readback `kRbSlotCap = 8192`) | `gpu_medium_pass.h` | ~42 МиБ | **~42 МиБ** | **~42 МиБ** | — |
-| `PropPass` (статика `2^17 × 64 Б` + тела `2^17 × 64 Б`, после сноса `BodyPass`) | `prop_pass.h:49,98` | ~24 МиБ | **~16 МиБ** | **~16 МиБ** | `BodyPass` удалён (`52afa10b`) |
-| `VerletPass` (`kRootAntouragePoints = 2^20` + частицы 32k) | `verlet_pass.h:71–78` | ~48 МиБ | **~48 МиБ** | **~48 МиБ** | 3 банка (провода, ткань, частицы/черепки) |
-| Framebuffers 1080p (HDR `RGBA16F` 16 МиБ + Depth 8 МиБ + Half-light 8 МиБ + Swapchain 3×8 МиБ) | `vk_renderer.cpp`, `raymarch_pass.cpp` | ~56 МиБ | **~56 МиБ** | **~56 МиБ** | 1080p; на 1440p ≈ 100 МиБ |
-| **ИТОГО `DEVICE_LOCAL` (Хрущи / Блейм)** | — | **~5 215 МиБ** | **~1 169 МиБ** | **~638 МиБ** | **Летает даже на 2–4 ГБ GPU и Steam Deck!** |
-| **ИТОГО `DEVICE_LOCAL` (тяжёлый Падик, ~770k стр.)** | — | **~5 215 МиБ** | **~2 129 МиБ** | **~1 598 МиБ** | **Укладывается в < 2.0 ГиБ (комфорт на 4 ГБ и GTX 1060 6GB с запасом ×2–3!)** |
-
-#### Хирургическая архитектура фикса Track B5 (`material_textures.cpp` + `raymarch_pass.cpp` + `shaders/raymarch.frag`)
-
-Сегодня в `material_textures.cpp:124–149`:
-- `albedo_.init(*dev_, kMatCount, 2048, 2048, 12, false)` выделяет `kMatCount = 38` слоёв (каждый 5.33–5.5 МиБ = ~209 МиБ), но загружает только слои, указанные в `kMaterialMaps` (6 материалов!).
-- То же повторяется для `normal_` (+209 МиБ) и `roughness_` (+209 МиБ) — **32 из 38 слоёв в каждом из трёх 2D-массивов пустуют навсегда!**
-
-**Решение (100% render-local, ноль изменений в `data/*.csv`, ноль потери качества, совместимо с BC7 и ASTC):**
-
-1. **Компактная дедуплицированная таблица слоёв в `MaterialTextures`:**
-   ```cpp
-   // src/render/material_textures.h
-   // Плотный индекс слоя в каждом массиве текстур по id материала (0xFF = нет карты).
-   // Дедупликация по имени файла: если 2 материала делят concrete.ktx2, они делят 1 слой!
-   struct MaterialTexIndices {
-       std::uint8_t albedo[64];    // 0xFF = процедурный фолбэк
-       std::uint8_t normal[64];    // 0xFF = нет normal map
-       std::uint8_t roughness[64]; // 0xFF = нет roughness map
-   };
-   ```
-   В `MaterialTextures::load_material_textures()`:
-   - Проход 1 (без GPU): собрать уникальные непустые пути `albedoFiles`, `normalFiles`, `roughnessFiles` из `kMaterialMaps` (проверив существование файла через `fopen_utf8`, чтобы мёртвый файл не тратил слой!).
-   - Проход 2: вызвать `albedo_.init(*dev_, max(1u, uniqueAlbedo.size()), ...)`, `normal_.init(*dev_, max(1u, uniqueNormal.size()), ...)`, `roughness_.init(*dev_, max(1u, uniqueRough.size()), ...)`.
-   - Проход 3: загрузить каждый уникальный `.ktx2` ровно один раз в слой `0 .. N-1` и прописать индекс в `texIndices_.albedo[m.id]`, `normal[m.id]`, `roughness[m.id]`.
-2. **Передача индексов в шейдер без единого нового дескриптора:**
-   В `MarchUbo` (`src/render/raymarch_pass.cpp:271–279`) поле `vec4 albedo[64]` сейчас держит `albedo[i].w = 0.0f` (256 неиспользуемых байт!). Упаковываем три индекса слоя прямо в `albedo[i].w` как `uintBitsToFloat((alb << 0) | (nrm << 8) | (rgh << 16))` (или добавляем `uvec4 texLayer[64]` — ещё 1 КБ в UBO, ноль битового переупаковывания в горячем цикле фрагментного шейдера — **предпочтительнее для регистрового бюджета §86!**):
-   ```glsl
-   // shaders/raymarch.frag (при #ifdef GIGA_ALBEDO_ARRAY):
-   // Было: texture(uAlbedoArr, vec3(uv, float(matId)))
-   // Стало:
-   uint layerIdx = ubo.texLayer[matId].x; // pre-resolved dense layer (0..N-1)
-   vec3 texCol = texture(uAlbedoArr, vec3(uv, float(layerIdx))).rgb;
-   ```
-3. **Экономия времени загрузки:** кроме **−531 МиБ VRAM**, сокращается время `vkCmdPipelineBarrier` (переходы layout 18 слоёв вместо 114) и исчезает повторный декод UASTC+Zstd, если два материала ссылаются на одну текстуру.
-4. **Опция «Качество текстур» (для 2–4 ГБ GPU / Steam Deck Low):** параметр `kAlbedoBaseMip` (`0` = 2048², `1` = 1024² → ещё **−75% VRAM текстур**: 96 МиБ → **24 МиБ**!) — при загрузке в `vk_texture.cpp` просто пропускается mip 0 и создаётся массив 1024²×11.
+3. **Мелкая чистота `build_occ_from_classes` (`voxel_mirror.cpp:116–141`):**
+   Заменить деления `/` и `%` в обходе `2 097 152` клеток на битовые сдвиги (`ci & 127`, `(ci >> 7) & 127`, `ci >> 14`, `(cx >> 3)`) — измерить до/после на входе Падика.
 
 ---
 
-### 3.3. Утечка и жизненный цикл `SubField<StainRGB>` (Track C6 + A2) и фронтирный GC (CANON S16.9)
+### 3.2. Уплотнение `MaterialTextures` (`kMatCount = 45` → ~11 слоёв, Track B5) и защита `vec4 albedo[64]`
 
-#### Реальное состояние на HEAD `a68a2492`
+#### Инвентарь резидентной VRAM на HEAD `2e74f407` (мерится строкой `[vk-mem]`!)
 
-1. **Кровь с чужого этажа (Track A2.1):** уже закрыта в Волне 3A (`test_wave3a_regressions`) + карв очищает и сдаёт пустую страницу `StainRGB` (`test_carve_clears_stain`, `world_test`).
-2. **Фоновый курсор схлопывания (`test_collapse_cursor`, `CMakeLists.txt:829`):** уже умеет проверять `is_page_uniform` по 64-битным словам и для `CellType` (2 Б), и для `StainRGB` (3 Б), сворачивая нулевые страницы и отправляя `kNoPage` в `mirror.mark_dirty`.
-3. **Оставшийся риск Track C6 (накопление за 1+ час активного боя):**
-   - GPU-пул пятен жёстко ограничен `kStainPageCap = 16384` (32 МиБ, `voxel_mirror.h:201`).
-   - В `src/world/stain.cpp` затухание пятен (`stain_decay`) либо не запускается периодически, либо при обнулении последнего пикселя в странице затуханием не вызывается `collapse_if_uniform` + `mirror.mark_dirty`. В результате после часа перестрелок и Самосборов на одном этаже `stainPool_` упирается в 16 384 страниц, и новые пятна перестают отображаться на GPU.
-   - **Фикс C6:**
-     1. Проверить `stain_decay_step` (или фоновый курсор `StainRGB` с бюджетом 64 страницы/кадр): когда затухание/стирание обнуляет страницу (`is_page_uniform` && `v[0] == StainRGB{0,0,0}`), немедленно вызывать `stainField->drop_page(ci)` + `mirror.mark_dirty(&ci, 1)`.
-     2. На `upload_wholesale_` (`voxel_mirror.cpp:589–594`) убедиться, что при переиспользовании слота этажа в `FloorStreamer` всегда вызывается `stainF->clear()` ДО генерации, а при `stainF->pages_in_use() == 0 && stainF->page_count() > 0` вызывается `stainF->compact()` (иначе `stainTab[ci]` на GPU получает слот `>= kStainPageCap` из-за дыр `free_`!).
-     3. Закрыть это автоматическим гейтом в 1-часовом `soak_test`: после 10 000 брызг + затухания / карвов `stainF->pages_in_use()` обязано вернуться в стабильное плато `<< kStainPageCap`.
+| GPU-ресурс | Файл / адрес | Текущее (`2e74f407`, `kMatCount = 45`) | После фикса B5 (`MaterialTextures`) | Примечание |
+|---|---|---|---|---|
+| `VoxelMirror::pagePool_` | `voxel_mirror.cpp:374` | 32 МиБ (Блейм) / 64 МиБ (Хрущи) / 1024 МиБ (Падик) | без изменений (не сжимается за сессию, §3.1) | Фикс только пика `old+fresh` при `keep=false` |
+| `VoxelMirror` статика (`masks` 128 + `types` 4 + `pageIdx` 8 + `class` 2 + `occ` 0.25 + `stainIdx` 8 + `stainPool` 32) | `voxel_mirror.cpp:151–173` | **182.25 МиБ** | **182.25 МиБ** | Фиксированный каркас 128³ |
+| **`MaterialTextures` (albedo + normal + roughness 2048²×12 BC7/ASTC)** | **`material_textures.cpp:124–149`** | **`3 × 45` слоёв (~720–740 МиБ при ~6–11 реальных текстурах!)** | **~11 слоёв на массив (~175 МиБ или меньше при дедупликации: экономия ~0.5+ ГиБ по `[vk-mem]`!)** | **Крупнейший подтверждённый аудитом мусор VRAM (`master-plans-audit:74–76`)!** |
+| `GpuLightGrid` (`bakedGrid_` + `grid_` + `lights`, `kGridCellBytes = 256` Б — зафиксировано!) | `gpu_light_grid.h:88` | **~134 МиБ** | **~134 МиБ** *(256 Б не менять!)* | Зафиксированное решение: `kGridCellBytes = 256` |
+| `GpuMediumPass` + `PropPass` + `VerletPass` + Framebuffers (1080p) | `gpu_medium_pass.h`, `prop_pass.h`, `verlet_pass.h`, `vk_renderer.cpp` | **~162 МиБ** | **~162 МиБ** | `BodyPass` снесён (`52afa10b`) |
 
-4. **Внутрисессионная инфляция `sub_material` от фронтира (`lift-limb-2-prompt.md:41–48`):**
-   - За один визит фронтир автомата сред надувает этаж 0 на `+86k` однородных страниц (+86 МиБ), потому что живой `settle` ходит только по активному списку, а фронтир раскрывает страницы вне его.
-   - **Решение (согласованное в `lift-limb-2-prompt.md:45–48`):** довести фоновый курсор схлопывания (`holdGrid 16³` уже в `medium_test`!) до полного покрытия вне активного окна с бюджетом `K = 256` страниц/кадр: если клетка не в `holdGrid` и `is_page_uniform` (SIMD AVX2/NEON за ~30 нс/страницу → 256 стр. = **< 0.01 мс/кадр!**) → `settle_sub_page` + `mark_dirty` + снятие `frontierDone_` (канал страниц уже поддерживает повторное раскрытие).
+> **Системные требования (минспек):** минимальный объём VRAM для страницы Steam **не назначается расчётом по таблице** — он финализируется владельцем строго после живого прогона собранного билда на целевых видеокартах (после посадки B5 и фикса `fit_pool_` `keep=false`, по строке `[vk-mem]`).
+
+#### Хирургический фикс B5 + `static_assert(kMatCount <= 64)` (`material_textures.cpp`, `raymarch_pass.cpp`, `shaders/raymarch.frag`)
+
+1. **Обязательный предохранитель потолка UBO (подтверждено аудитом `master-plans-audit:75–76`):**
+   После девятого захода `kMatCount` уже вырос с `38` до **`45`** (`src/world/materials.h:68`), а директива владельца гласит «материалов будет много». При этом `MarchUbo` (`raymarch_pass.cpp:28` и `shaders/raymarch.frag:64`) жёстко объявляет `vec4 albedo[64]` **без единого `static_assert`**! Добавление ещё 20 строк в `materials.csv` молча отрежет цвета новых материалов.
+   - **Немедленная правка (1 строка):**
+     ```cpp
+     // src/render/raymarch_pass.cpp (рядом с MarchUbo):
+     static_assert(kMatCount <= 64,
+                   "MarchUbo::albedo[64] overflow — bump UBO capacity or move material tables to SSBO");
+     ```
+   - При приближении `kMatCount` к 60 — перенести `albedo[]` и `texLayer[]` из `MarchUbo` в компактный read-only SSBO (произвольное число материалов без потолка 64).
+
+2. **Плотный ремап слоёв `MaterialTextures` (экономия ~0.5+ ГиБ VRAM, 100% render-local):**
+   - В `MaterialTextures::load_material_textures()` сначала собрать уникальные реально существующие файлы `albedo`, `normal`, `roughness` из `kMaterialMaps` (включая возможность шаринга слоя рыхлыми двойниками `rubble_*` с родительским материалом через `kMatRubbleOf`).
+   - Выделить `albedo_.init(*dev_, max(1u, uniqueAlbedo.size()), ...)`, `normal_.init(...)`, `roughness_.init(...)` строго по числу реальных уникальных текстур (~6–11 слоёв вместо `kMatCount = 45`!).
+   - Передать таблицу индексов `uvec4 texLayer[64]` (`.x = albedoLayer`, `.y = normalLayer`, `.z = roughLayer`, `0xFF = нет карты`) в `MarchUbo` (либо в тот же SSBO материалов). В `raymarch.frag` чтение `texLayer[matId]` выполняется **после** DDA-хита, не увеличивая регистровое давление внутри цикла марша!
+   - **Приёмка:** живой запуск на этаже 0 и этаже 6 → сравнение строк **`[vk-mem]`** ДО и ПОСЛЕ + попиксельная сверка `--shot` (картинка идентична бит-в-бит!).
 
 ---
 
-### 3.4. Оптимизация `raymarch.frag` (Ход G, регистровый обрыв §86) и `PropPass`
+### 3.3. Жизненный цикл `SubField<StainRGB>` (Track C6 + A2.1) и фронтирный GC (CANON S16.9)
 
-По данным §85–§86 (`problems.md:6044–6280`), `raymarch.frag` составляет **65–72% GPU-кадра** и стоит ровно **на обрыве регистровой занятости** (occupancy cliff: +9 регистров в цикле DDA = +67% цены).
+На HEAD `2e74f407` **уже построены и работают**:
+- очистка `StainRGB` при смене этажа (`test_wave3a_regressions`) и сдача пустой страницы при карве (`test_carve_clears_stain`);
+- **Ход B** — фоновый курсор схлопывания однородных страниц (`settle_uniform_pages` / `test_collapse_cursor`), обслуживающий и `CellType`, и `StainRGB`;
+- переработка надгробий ламп после фонового бейка видимости (`NEXT_SESSION.md:117`: таблица ламп на плато 8–10 тыс. при потолке 131 072 — утечки нет).
 
-**Четыре конкретных, измеримых рычага GPU (каждый проверяется A/B через `--shot` + `GIGA_SKIP=world` + плоский `cull`):**
+**Что остаётся проверить и при необходимости закрыть (Track C6):**
+1. Проверить в 1-часовом живом прогоне (`--soak`), не упирается ли `stainPool_` (`kStainPageCap = 16384`, 32 МиБ) при длительном бое/затухании и сбрасывается ли `stainF->pages_in_use()` до `0` при реюзе слота этажа в `FloorStreamer`.
+2. Убедиться, что при `stainF->pages_in_use() == 0 && stainF->page_count() > 0` на реюзе слота вызывается `clear()`/`compact()`, чтобы разрежённые дыры `free_` не выталкивали индексы за `kStainPageCap`.
+
+---
+
+### 3.4. Измеримые рычаги `raymarch.frag` (Ход G, Render Scale, VSync) и `PropPass`
+
+По замерам §85–§86 (`problems.md:6044–6280`), `raymarch.frag` занимает **65–72.9% GPU-кадра** (1280×720) и стоит на обрыве регистровой занятости (+9 регистров в DDA = +67% цены).
+
+> **Снято решением владельца (`ddalight.md`, зачёркнуто 2026-11-06):** отдельный переключатель «Полурезный / Полнорезный свет» в `settings_ui` **НЕ добавляется** — гибридный свет является каноническим дефолтом.
+
+**Реальные рычаги GPU (каждый подтверждается живым A/B на `--shot` + `GIGA_SKIP=world` + плоским `cull`):**
 
 1. **Ход G (`problems.md §89.2`, одобрено владельцем к A/B-замеру):**
-   Перенести теневые марши в `raymarch.frag` на **геометрическую нормаль грани** ДО выборки текстур (`uAlbedoArr`/`uNormalArr`/`uRoughnessArr`) и расчёта трипланарных UV. Это разрывает длинные live-ranges (`albedo`, `uv`, `tangentNormal`, `roughness`, `vAo` не висят в регистрах во время цикла теневых маршей!), сдвигая шейдер вниз через регистровый порог занятости (ожидание **−0.5..−1.2 мс** на 1080p).
-2. **Упаковка `texLayer` без битовых манипуляций в цикле:** хранение `uvec4 texLayer[64]` в `MarchUbo` не добавляет регистров в тело DDA-цикла (чтение только после `hit`).
-3. **Настройки графики для 60/120 FPS на народных GPU (`settings_ui.cpp` + `vk_renderer.cpp`):**
-   - **Дальность прорисовки (`fog.y` / `tCap`):** Пресеты `64 м` (Low/Deck, **−31% GPU**), `96 м` (Medium, **−10% GPU**), `128 м` (High/Ultra, макс. полтора).
-   - **Внутренний масштаб рендера (Render Scale `0.70 .. 1.00`):** рендер `hdrImage` и `depthImage` в `round(w * scale) × round(h * scale)` с последующим билинейным/CRT апскейлом в `post_pass.frag`! При `0.75` (56% пикселей) даёт **−40% цены марша** при сохранении идеально чёткого нативного ImGui/CRT-худа! Нижний предел строго **`0.70`** (ниже 0.70 цена пикселя растёт из-за расхождения лучей, §85.4).
-   - **Полурезный vs Полнорезный свет (Track A2.2):** убрать жёсткий `-DGIGA_LIGHT_SAMPLED` как единственный вариант; скомпилировать оба SPIR-V (`raymarch_full.frag.spv` и `raymarch_sampled.frag.spv`) и переключать в `settings_ui` (`Полурезный свет: Вкл/Выкл`).
-   - **Режим VSync / Present Mode (`vk_swapchain.cpp:86`):** перестать хардкодить `VK_PRESENT_MODE_FIFO_KHR` — поддержать выбор `FIFO` (VSync ON) vs `MAILBOX` → `IMMEDIATE` → `FIFO` (VSync OFF) + настраиваемый FPS-кап (60 / 120 / 144 / Без лимита), чтобы на 120–240 Гц мониторах и в бенчмарках игра честно выдавала **120+ FPS**.
-4. **Единый `PropPass` после сноса `BodyPass` (`52afa10b`):**
-   - Сейчас `PropPass` держит два участка буфера (`Static` `2^17` и `Dynamic/Bodies` `2^17` × 64 Б = 16 МиБ) и рисует всё за минимальное число draw calls (`0.23–0.46 мс` суммарно!).
-   - Проверить в `PropPass::upload` использование `kMaxFramesInFlight` кольцевого буфера инстансов (чтобы убрать последний остаток `problems.md §18` — запись CPU в буфер, который читает GPU кадра `F-1`!).
+   Перенести теневые марши в `raymarch.frag` на геометрическую нормаль грани ДО выборки текстур (`uAlbedoArr`/`uNormalArr`/`uRoughnessArr`) и расчёта трипланарных UV, разрывая длинные live-ranges регистров. **Окончательное решение «оставить или откатить» принимается строго по живому A/B-числу `--shot` и визуальной сверке!**
+2. **Настройки масштабирования под разное железо (`settings_ui.cpp` + `vk_renderer.cpp`):**
+   - **Дальность прорисовки (`fog.y` / `tCap`):** пресеты `64 м` (измерено −31% GPU по §85.4), `96 м` (−10%), `128 м` (макс. полтора).
+   - **Внутренний масштаб рендера (Render Scale `0.70 .. 1.00`):** рендер `hdrImage`/`depthImage` в пониженном разрешении с апскейлом в `post_pass.frag` и чётким нативным ImGui-худом (по §85.4 на 70% измерено −46% цены марша; пол строго `0.70`, ниже дивергенция лучей ломает эффективность).
+   - **Режим VSync / Present Mode (`vk_swapchain.cpp:86`):** выбор `FIFO` (VSync ON) vs `MAILBOX` → `IMMEDIATE` → `FIFO` (VSync OFF) + лимит FPS (`60 / 120 / 144 / Без лимита`).
+3. **Единый `PropPass` (после сноса `BodyPass`, `52afa10b`) и цветовой тракт (связка с Линией Б, шаг 2в):**
+   - Проверить кольцевание `[kMaxFramesInFlight]` для host-visible буферов `PropPass`/`VerletPass` (`problems.md §18`), чтобы CPU не переписывал буфер, читаемый GPU кадра `F-1`.
+   - *Примечание координации с Линией Б (`master-plans-audit:71–73`):* сведение трёх тональных пространств в одной `RGBA16F`-цели (`cube.frag` ACES+sRGB vs `prop.frag` без ACES vs `verlet` линейный) относится к очереди **Линии Б (шаг 2в)** — перф-тикеты этого плана не конфликтуют с ней.
 
 ---
 
 ### 3.5. Чек-лист прогона под Vulkan Validation Layers (NVIDIA / AMD / Intel / MoltenVK)
 
-На Windows/NVIDIA/AMD валидационные слои **не прогонялись ни разу с июля 2026** (`steam-readiness.md:204`). Перед выпуском демо обязателен чистый (0 `ERROR`, 0 `WARNING`) прогон с `VK_LAYER_KHRONOS_validation` + Synchronization Validation (`VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT`) на трёх драйверах (NVIDIA, AMD, MoltenVK):
+На Windows/NVIDIA/AMD валидационные слои не прогонялись с июля 2026 (`steam-readiness.md:204`). Перед выпуском обязателен чистый (0 `ERROR`, 0 `WARNING`) прогон с `VK_LAYER_KHRONOS_validation` + `VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT` на NVIDIA, AMD и MoltenVK:
 
 | # | Проверка Vulkan Spec / Validation | Текущий риск в коде | Обязательное исправление |
 |---|---|---|---|
-| 1 | **Синхронизация `hdrImage` и `depthImage` между кадрами** | `vk_renderer.cpp:135–144` закрывает WAR на `hdrImage`, но `depthImage` один на оба кадра в полёте (`kMaxFramesInFlight = 2`) — проверить отсутствие WAW/WAR предупреждений под `SYNCHRONIZATION_VALIDATION` | Добавить `VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT` в `deps[0].srcStageMask` и `VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT` в `deps[0].srcAccessMask` |
-| 2 | **Синхронизация `VoxelMirror::flush` и `GpuMediumPass`** | `voxel_mirror.cpp:966–978` ставит pre-barrier `FRAGMENT|COMPUTE|TRANSFER → TRANSFER`, затем post-barrier `TRANSFER → FRAGMENT|COMPUTE` — верно, но проверить барьер на `lastFillCells` / `occ_` при чтении `RaymarchPass` и `PropPass` (теневой сет) | Прогнать `--mirror-verify` под Synchronization Validation на 500 кадрах карва + обрушения |
-| 3 | **Минимизация окна (`w == 0 || h == 0`) и Alt-Tab на Windows** | `vk_renderer.cpp:805` возвращает `true` без пересоздания → `acquire_frame` на следующем кадре снова вызывает `vkAcquireNextImageKHR` на свёрнутом окне (спам `OUT_OF_DATE` / VUID) | В самом начале `acquire_frame`: если `drawable_size == (0, 0)`, вернуть `false` до `vkWaitForFences`/`vkAcquireNextImageKHR` (в `main.cpp` спать `SDL_Delay(16)` пока окно свёрнуто); в `recreate()` проверять `caps.currentExtent != 0` ДО разрушения старого swapchain |
+| 1 | **Синхронизация `hdrImage` и `depthImage` между кадрами** | `vk_renderer.cpp:135–144` закрывает WAR на `hdrImage`, но `depthImage` один на оба кадра в полёте (`kMaxFramesInFlight = 2`) | Добавить `VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT` в `deps[0].srcStageMask` и `VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT` в `deps[0].srcAccessMask` |
+| 2 | **Синхронизация `VoxelMirror::flush` и `GpuMediumPass`** | Проверить барьеры на `lastFillCells` / `occ_` при чтении `RaymarchPass` и `PropPass` | Прогнать `--mirror-verify` под Synchronization Validation на 500 кадрах карва + обрушения |
+| 3 | **Минимизация окна (`w == 0 || h == 0`) и Alt-Tab на Windows** | `vk_renderer.cpp:805` возвращает `true` без пересоздания → повторные `vkAcquireNextImageKHR` на свёрнутом окне | В начале `acquire_frame`: при `drawable_size == (0, 0)` вернуть `false` до `vkWaitForFences`/`vkAcquireNextImageKHR` (`SDL_Delay(16)` в `main.cpp`); в `recreate()` проверять `caps.currentExtent != 0` ДО разрушения старого swapchain |
 | 4 | **`VK_IMAGE_USAGE_TRANSFER_SRC_BIT` на swapchain** | `vk_swapchain.cpp:73` ставит флаг без проверки `caps.supportedUsageFlags` | Ставить `TRANSFER_SRC_BIT` только если `(caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0`, иначе `capture_request()` честно возвращает `false` |
-| 5 | **`find_mem_type` в `vk_renderer.cpp:51–60`** | Возвращает `0` при промахе вместо ошибки | Возвращать `UINT32_MAX`, проверять в `create_hdr_target()` / `create_depth()` и печатать явный отказ |
-| 6 | **CPU-запись в GPU-буферы без кольца (`problems.md §18`)** | `verlet_pass.h:290–293` (и проверить `PropPass` dynamic slice, `GpuLightGrid` UBO) могут переписывать host-visible память, пока кадр `F-1` ещё на GPU | Проверить все `host_visible` буферы: любой буфер, модифицируемый каждый кадр, обязан быть массивом `[kMaxFramesInFlight]` |
-| 7 | **`VK_ERROR_DEVICE_LOST` (Windows TDR recovery)** | `vk_renderer.cpp:551,768,780`: при `DEVICE_LOST` приложение бесконечно крутит пустой цикл со спамом в stderr | Ввести `bool VulkanRenderer::device_lost() const`; при `VK_ERROR_DEVICE_LOST` немедленно выполнить аварийный CPU-автосейв (`save_run_now`), записать `[vk] DEVICE_LOST` в `crash.log`, показать `SDL_ShowSimpleMessageBox` и корректно завершить процесс |
-| 8 | **MoltenVK / macOS portability & descriptor bounds** | `feats.robustBufferAccess = VK_TRUE` уже включён (`vk_device.cpp:286`); `maxStorageBufferRange` учтён в `pool_ceiling_pages_()` | Проверить `maxPerStageDescriptorStorageBuffers >= 12` и `maxPushConstantsSize >= 128` при выборе `VkPhysicalDevice` в `score_device()` (`vk_device.cpp:116–122`) |
+| 5 | **`find_mem_type` в `vk_renderer.cpp:51–60`** | Возвращает `0` при промахе вместо ошибки | Возвращать `UINT32_MAX`, проверять в `create_hdr_target()` / `create_depth()` с явным отказом |
+| 6 | **CPU-запись в GPU-буферы без кольца (`problems.md §18`)** | `verlet_pass.h:290–293` (и проверить `PropPass` dynamic slice, `GpuLightGrid` UBO) | Любой `host_visible` буфер, модифицируемый каждый кадр, обязан быть массивом `[kMaxFramesInFlight]` |
+| 7 | **`VK_ERROR_DEVICE_LOST` (Windows TDR recovery)** | `vk_renderer.cpp:551,768,780`: бесконечный цикл со спамом в stderr | Ввести `bool VulkanRenderer::device_lost() const`; при `DEVICE_LOST` выполнить аварийный CPU-автосейв (`save_run_now`), записать `[vk] DEVICE_LOST` в `crash.log`, показать `SDL_ShowSimpleMessageBox` и корректно выйти |
+| 8 | **MoltenVK / Linux / Intel portability & descriptor bounds** | `feats.robustBufferAccess = VK_TRUE` уже включён (`vk_device.cpp:286`) | Проверить `maxPerStageDescriptorStorageBuffers >= 12` и `maxPushConstantsSize >= 128` в `score_device()` (`vk_device.cpp:116–122`) |
 
 
 ---
