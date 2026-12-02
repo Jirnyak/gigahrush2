@@ -857,6 +857,34 @@ const uint kMaterialCsvRows = %du;
         fh.write(elements(mats, ["%du" % PHASE[m["phase"]] for m in mats], names))
         fh.write(");\n\n")
 
+        # ФЛАГИ РАЗБОРА СТРАНИЦЫ для пака шва (снимок шва 2026-12-02, решение
+        # владельца «счёт на GPU»): целые агрегаты клетки (жидкость/газ по
+        # kMatPhase, подвижность) пак считает сам, CPU их только кладёт.
+        # Подвижность — ровно material_is_medium [world/material_props.h]: он
+        # сравнивает с нулём литерал kMatFlow/kMatDiffusion, напечатанный %.3f,
+        # поэтому флаг судит ТОТ ЖЕ округлённый литерал, а не сырое число
+        # (иначе текучесть < 0.0005 разошлась бы с CPU). Вредное и излучатель
+        # — только ПОМЕТКИ: по помеченной странице CPU считает урон и поле
+        # излучателей своим законом, по непомеченной их вклад ровно ноль.
+        def lit3(v):
+            return float("%.3f" % v)
+        def digest_flags(m):
+            f = 0
+            if m["id"] != 0 and (lit3(m["flow"]) > 0.0 or
+                                 lit3(m["diffusion"]) > 0.0):
+                f |= 1
+            if m["dmg_channel"] != NO_CHANNEL:
+                f |= 2
+            if m["light_radius_mm"] != 0 and m["light_intensity_e3"] != 0:
+                f |= 4
+            return f
+        fh.write("// Флаги разбора страницы для пака шва: бит 0 — подвижное\n"
+                 "// (material_is_medium), бит 1 — несёт урон (канал строки),\n"
+                 "// бит 2 — излучает свет (material_emits_light).\n")
+        fh.write("const uint kMatDigestFlags[%d] = uint[%d](\n" % (n, n))
+        fh.write(elements(mats, ["%du" % digest_flags(m) for m in mats], names))
+        fh.write(");\n\n")
+
         fh.write("// Плотность кг/м³ — третий параметр движения материи\n"
                  "// (CANON S16.2: тяжелее — тонет, легче — всплывает).\n"
                  "// Зеркало kMatDensity [world/material_props.h].\n")

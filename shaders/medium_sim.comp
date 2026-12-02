@@ -76,13 +76,17 @@ layout(std430, binding = 6) buffer ActBuf            { uint uCellAct[]; }; // 1 
 // [8] = кванты подвижной материи (лог), [10] = woken, [11] = slept —
 // накопительные по переходам бита, [12] = истаявшие, [13] = ЗАПРОСЫ
 // СТРАНИЦ (канал хода E), [14] = ВЫДАННЫЕ СЛОТЫ ПАКА (ход A) — оба живут
-// РОВНО КАДР и обнуляются трансфером CPU, [15] = сухие-живые.
+// РОВНО КАДР и обнуляются трансфером CPU, [15] = сухие-живые. Снимок шва
+// (2026-12-02): [6] = ДОЛГ ШВА, [7] = номер подтика, [16] = стоявшие
+// подтики, [17] = меченые клетки, [20..22] и [24..26] — indirect-команды
+// скана и копии пака (смысл — у констант kCnt* ниже).
 layout(std430, binding = 7) buffer Counters          { uint uCnt[];     };
 layout(std430, binding = 8) readonly buffer AppendBuf { uint uAppend[]; }; // [0]=счёт, дальше клетки
-// Обратный шов, host-visible регионы кольца: pack-пасс пишет сам.
+// Обратный шов, регионы кольца: pack-пассы пишут сами. Список НЕ writeonly:
+// копия пака читает директорию, которую перед ней записал скан.
 layout(std430, binding = 9) writeonly buffer RbPages  { uint uRbPages[]; }; // 256 u32/слот
 layout(std430, binding = 10) writeonly buffer RbMasks { uint uRbMasks[]; }; // 16 u32/слот
-layout(std430, binding = 11) writeonly buffer RbList  { uint uRbList[];  }; // [0]=count,[1]=quanta,[2]=woken,[3]=slept, дальше ci
+layout(std430, binding = 11) buffer RbList            { uint uRbList[];  }; // заголовок kRbHeader, окно списка, директория
 // БИТСЕТ АКТИВНОСТИ (эпик «Автомат-2», medium-bitmask.md) — нервная
 // система автомата: 1 бит/клетку = 256 КиБ. Пробуждение = atomicOr бита
 // (идемпотентно, писатель не думает «кого будить»), сон = atomicAnd.
@@ -104,10 +108,9 @@ layout(std430, binding = 16) readonly buffer OccPatchBuf { uint uOccPatch[]; }; 
 
 layout(push_constant) uniform Push {
     ivec4 downStep; // xyz = regime_down фрейма (ровно одна компонента ±1)
-    // x = номер подтика; y = режим (0 prepare / 1 move / 2 settle /
-    // 3 inject / 6 gate32 / 7 finalize / иначе pack); z = свободен
-    // (селектор списков умер с ping-pong); w = ИНДЕКС rb-региона (pack) /
-    // флаг настоящего подтика (prepare).
+    // x = поколение кольца (пассы пака); номер подтика ход и осадка берут
+    // из счётчика kCntSubNo (gSub). y = режим (main); z = селектор команды
+    // пака (run_pack_args); w = ИНДЕКС rb-региона (pack).
     uvec4 params;
 } pc;
 
@@ -142,7 +145,33 @@ const uint kPageReqCap = kRbSlotCap / 2u;
 // Слоты счётчиков под каналы кадра. Свободными остались 6 и 7 — занятые
 // перечислены у объявления Counters выше.
 const uint kCntPageReq = 13u;   // запросы страниц (ход E)
-const uint kCntPackSlots = 14u; // ВЫДАННЫЕ слоты полезной нагрузки (ход A)
+const uint kCntPackSlots = 14u; // меченых клеток, найденных сканом пака за кадр
+// СНИМОК ШВА (дефект 2026-12-02, решение владельца «материя ждёт шов»).
+// CPU-канон обязан быть снимком GPU на ОДИН момент: атом, ушедший из A в B,
+// приезжает в A и в B одним паком, иначе канон на кадр теряет его (или
+// удваивает). Пак, бравший меченых только из окна списка исполнимых, этого
+// не держал дважды: окно вращалось при списке > kRbSlotCap, а клетка-
+// приёмник «+»-стороны в список последнего подтика не попадает вовсе (гейт
+// строится ДО хода) — замер: по +Z и +X канон терял до 256 из 1024 квантов
+// при списке в сотню клеток. Теперь скан пака обходит ВСЕ клетки, и меченые
+// едут целиком. Не влезли в kRbSlotCap — остаток копится в ДОЛГЕ ШВА, и пока
+// долг не ноль, автомат СТОИТ (prepare/гейт/ход/осадка пусты): материя не
+// меняется, поэтому части снимка, увезённые в разные кадры, — один момент.
+const uint kCntSeamOwe = 6u;
+// НОМЕР ПОДТИКА ВЕДЁТ GPU: стоявший подтик номера не тратит, и CPU доигрывает
+// его догоном — эволюция материи остаётся функцией номера подтика, а не
+// нарезки кадров (S16.3). Хранится номер СЛЕДУЮЩЕГО: prepare его выдаёт.
+const uint kCntSubNo = 7u;
+const uint kCntFrozen = 16u;   // стоявших подтиков всего — CPU их доигрывает
+// Меченых клеток прямо сейчас (бегущий счёт по переходам бита kActDirty):
+// пустой мир не платит за скан 2М клеток ни одного диспатча (S16.1).
+const uint kCntDirty = 17u;
+const uint kCntScanArgs = 20u; // indirect-команда скана пака (x, y, z)
+const uint kCntCopyArgs = 24u; // indirect-команда копии пака (x, y, z)
+// Заголовок региона списка: 16 слов (смысл — у run_pack_header), зеркало
+// kListHeader в [render/gpu_medium_pass.cpp]. За ним три площадки по
+// kRbSlotCap: окно списка, директория нагрузки, слово разбора на слот.
+const uint kRbHeader = 16u;
 // Складка indirect-диспатча по X: 2М/64 = 32768 групп словного гейта, он же
 // потолок строки indirect-команды (гарантированный лимит оси — 65535;
 // прежний indirect по списку кап 131072 был формально вне спеки).
@@ -156,16 +185,15 @@ const uint kMaxGroupsX = 32768u;
 // исполнении — бит в uActiveBits, а не слово активности.)
 const uint kActChanged = 1u;
 // ХОД A, matwej.md §9.4 — ПАК ВОЗИТ ТОЛЬКО ИЗМЕНЁННОЕ. Бит ставится ТОЙ ЖЕ
-// атомарной записью, что kActChanged (ноль новых атомиков на горячем пути), а
-// гасится ТОЛЬКО когда пак реально увёз килобайт клетки — не когда CPU его
-// применил и не когда settle погасил kActChanged. Отсюда два разных времени
-// жизни в одном слове: kActChanged живёт ПОДТИК (его читает судья сна),
-// kActDirty живёт до своего окна пака (его читает шов). Липкость —
-// несущая часть, а не страховка: клетка, изменившаяся, но ещё не дождавшаяся
-// своего захода окна, остаётся помеченной И НЕ ЗАСЫПАЕТ (run_settle) — пак
-// возит только список гейта, а уснувшая из него выпадает. Байты не
-// теряются, теряется только латентность. Смену этажа бит не переживает:
-// clear_live() ставит actNeedsClear_, и cellAct_ обнуляется целиком.
+// атомарной записью, что kActChanged (mark_dirty: новый атомик — только счёт
+// перехода 0 -> 1, раз на клетку за кадр), а гасится ТОЛЬКО когда скан пака
+// выдал клетке слот — не когда CPU применил и не когда settle погасил
+// kActChanged. Отсюда два разных времени жизни в одном слове: kActChanged
+// живёт ПОДТИК (его читает судья сна), kActDirty — до ближайшего пака со
+// свободным слотом (его читает шов). Скан обходит ВЕСЬ мир, а не список
+// гейта, поэтому меченая клетка доезжает и уснувшей, и не бывшей в списке.
+// Смену этажа бит не переживает: clear_live() ставит actNeedsClear_, и
+// cellAct_ обнуляется целиком вместе со счётом kCntDirty.
 // НЕ ПУТАТЬ с 0x80000000 в uRbList — там это «клетка без страницы», другой
 // буфер и другой смысл.
 const uint kActDirty = 0x80000000u;
@@ -184,9 +212,9 @@ const uint kSleepSubsteps = GIGA_MEDIUM_SLEEP;
 // осей. Клетка, не изменившаяся за столько ИСПОЛНЕННЫХ подтиков, перебрала
 // все разбиения на блоки, и ни одно не нашло хода: её материя лежит. На
 // этом пороге стоят два закона: защита фаз у часов замороженной клетки и
-// «улеглось ⟹ геометрия» (S16.10). Сон (kSleepSubsteps) наступает позже —
-// между порогами клетка остаётся в списке гейта, и пак успевает увезти
-// маску, поставленную на зрелости.
+// «улеглось ⟹ геометрия» (S16.10). Сон (kSleepSubsteps) наступает позже;
+// доставке маски зрелости порядок порогов не нужен — скан пака обходит весь
+// мир, уснувшая меченая едет тем же паком.
 const uint kMatureSubsteps = 8u;
 
 // Пробуждение = БИТ (Автомат-2 инкр. 2): идемпотентный atomicOr — писатель
@@ -236,6 +264,20 @@ void sleep_cell(uint ci) {
 // недетерминизм, пойманный гейтом с первого прогона). Смещение от
 // 2^32 % total — < total/2^32, пренебрежимо. Неисполненная клетка
 // заморожена — корректно по построению Марголуса, как и при страйде.
+// НОМЕР ИСПОЛНЯЕМОГО ПОДТИКА для хода и осадки (сдвиг Марголуса, роллы,
+// расписание бюджета). Его выдаёт prepare из kCntSubNo, main кладёт сюда до
+// run_move/run_settle: стоявший подтик номера не тратит (см. kCntSeamOwe).
+uint gSub = 0u;
+
+// МЕТКА «байты клетки изменились с прошлого пака» вместе с kActChanged или без
+// него. Бегущий счёт меченых (kCntDirty) растёт ровно на переходе 0 -> 1 —
+// atomicOr и так возвращает прежнее слово, нового атомика на клетку нет,
+// кроме счёта перехода (раз на клетку за кадр).
+void mark_dirty(uint ci, uint bits) {
+    uint old = atomicOr(uCellAct[ci], bits | kActDirty);
+    if ((old & kActDirty) == 0u) atomicAdd(uCnt[kCntDirty], 1u);
+}
+
 bool cell_budgeted(uint ci) {
     uint budget = uint(pc.downStep.w);
     if (budget == 0u) return true;
@@ -246,7 +288,7 @@ bool cell_budgeted(uint ci) {
     if (total <= budget) return true;
     // Финализатор (murmur3-класс) над (клетка, подтик): равномерность по
     // ОБОИМ входам — Кнут один размазывает клетки, но не пару.
-    uint h = (ci * 2654435761u) ^ (uint(pc.params.x) * 0x9E3779B9u);
+    uint h = (ci * 2654435761u) ^ (gSub * 0x9E3779B9u);
     h ^= h >> 16;
     h *= 0x7FEB352Du;
     h ^= h >> 15;
@@ -434,9 +476,9 @@ void run_move(uint slot, uint threadId) {
     // пропасти, скорость 2 м/с вместо выведенных 7.8). Латеральные оси —
     // биты 1 и 2 (полный цикл чётностей за 8 подтиков сохранён).
     ivec3 off;
-    off[downAxis] = int(pc.params.x & 1u);
-    off[downAxis == 0 ? 1 : 0] = int((pc.params.x >> 1) & 1u);
-    off[downAxis == 2 ? 1 : 2] = int((pc.params.x >> 2) & 1u);
+    off[downAxis] = int(gSub & 1u);
+    off[downAxis == 0 ? 1 : 0] = int((gSub >> 1) & 1u);
+    off[downAxis == 2 ? 1 : 2] = int((gSub >> 2) & 1u);
     // Мин-угол блока в глобальных суб-координатах: 4x4x4 блоков на клетку.
     ivec3 bc = ivec3(int(threadId & 3u), int((threadId >> 2) & 3u),
                      int((threadId >> 4) & 3u));
@@ -484,7 +526,7 @@ void run_move(uint slot, uint threadId) {
     // Порядок латеральных осей — от ролла: без него ходы предпочитали бы x.
     int lat0 = downAxis == 0 ? 1 : 0;
     int lat1 = downAxis == 2 ? 1 : 2;
-    if (roll01(pc.params.x, minG, 101u) < 0.5) {
+    if (roll01(gSub, minG, 101u) < 0.5) {
         int t = lat0; lat0 = lat1; lat1 = t;
     }
     for (int pass = 0; pass < 2 && hasGrav; ++pass) {
@@ -511,7 +553,7 @@ void run_move(uint slot, uint threadId) {
                     request_page(sv[up], sv[oLo], asked);
                     continue;
                 }
-                if (roll01(pc.params.x, minG,
+                if (roll01(gSub, minG,
                            uint(16 + ax * 32 + i * 4 + dir)) <
                     kMatMedium[mats[up]].x) {
                     uint t = mats[up]; mats[up] = mats[oLo]; mats[oLo] = t;
@@ -552,7 +594,7 @@ void run_move(uint slot, uint threadId) {
             // (Поверхностное натяжение по соседям строилось здесь и ВЫРЕЗАНО
             // решением владельца 2026-08-24: по тестам в игре не работало —
             // ядро остаётся минимальным, диффузия чистая.)
-            if (roll01(pc.params.x, minG, uint(160 + ax * 16 + i)) <
+            if (roll01(gSub, minG, uint(160 + ax * 16 + i)) <
                 kMatMedium[mv].y * 0.5) {
                 uint t = mats[a]; mats[a] = mats[b]; mats[b] = t;
             }
@@ -590,7 +632,7 @@ void run_move(uint slot, uint threadId) {
             }
             uint salt = kind == kTrLone ? 131u + uint(i)
                                         : 300u + uint(i) * 64u + k;
-            if (roll01(pc.params.x, minG, salt) < kTrChance[r]) {
+            if (roll01(gSub, minG, salt) < kTrChance[r]) {
                 mats[i] = kTrTo[r];
                 if (kTrTo[r] == 0u) atomicAdd(uCnt[12], 1u);
                 break;
@@ -619,11 +661,11 @@ void run_move(uint slot, uint threadId) {
         if (sv[i].ci == ci) {
             changedOwn = true;
         } else {
-            atomicOr(uCellAct[sv[i].ci], kActChanged | kActDirty);
+            mark_dirty(sv[i].ci, kActChanged);
             wake_next(sv[i].ci);
         }
     }
-    if (changedOwn) atomicOr(uCellAct[ci], kActChanged | kActDirty);
+    if (changedOwn) mark_dirty(ci, kActChanged);
 }
 
 // =============================================================================
@@ -674,7 +716,7 @@ void run_settle(uint slot, uint threadId) {
         fq = min(fq + 1u, kActQuietMax);
         atomicAnd(uCellAct[ci], ~kActQuietMask);
         atomicOr(uCellAct[ci], fq << kActQuietShift);
-        if (fq >= kSleepSubsteps && (fact & kActDirty) == 0u) sleep_cell(ci);
+        if (fq >= kSleepSubsteps) sleep_cell(ci);
         return;
     }
     if (threadId == 0u) {
@@ -785,38 +827,28 @@ void run_settle(uint slot, uint threadId) {
     // Маска, поставленная улёгшемуся, — изменение байтов клетки: пак обязан
     // её увезти. Только kActDirty: kActChanged обнулил бы тишину, клетка не
     // уснула бы никогда и ставила бы биты по кругу.
-    atomicOr(uCellAct[ci],
-             (quiet << kActQuietShift) | (sLaid != 0u ? kActDirty : 0u));
+    if (sLaid != 0u) mark_dirty(ci, quiet << kActQuietShift);
+    else atomicOr(uCellAct[ci], quiet << kActQuietShift);
     // Судьба битом — ТРИ исхода, и середина не вербует (урок первого
     // прогона инкремента 2: «stay = wake_next» ставил бит ГАЛО-клеткам,
     // исполнимым лишь через соседа, — те вербовали собственное гало, и
     // активность расползалась лесным пожаром +1 клетка/подтик по тору,
     // live 700k):
     //   изменилась         -> бит ставится (материя въехала/сдвинулась);
-    //   тихая незрелая     -> бит КАК ЕСТЬ: активная остаётся до порога
-    //                         (финальное состояние обязано успеть в pack —
-    //                         «остаёмся даже пустыми»), гало не вербуется;
-    //   тишина дозрела     -> бит снимается (сон) — НО ТОЛЬКО У ДОСТАВЛЕННОЙ:
-    //                         клетка, чьё изменение пак ещё не увёз
-    //                         (kActDirty), не засыпает. Уснувшая выпадает из
-    //                         списка гейта, а пак возит только список — её
-    //                         байты остались бы на GPU до случайного
-    //                         пробуждения. При списке длиннее окна пака это
-    //                         было монеткой (окно обходит клетку раз в chunks
-    //                         кадров, сон наступал через два), а с S16.10
-    //                         недоставленная маска — куча, которую видно и
-    //                         сквозь которую ходят. Ждёт клетка своего
-    //                         захода окна — обычно один оборот; и пока ждёт,
-    //                         бодрствует, то есть её одиночки получают свои
-    //                         роллы истаивания (тесты точной массы у такой
-    //                         клетки обязаны учитывать fade).
+    //   тихая незрелая     -> бит КАК ЕСТЬ: активная остаётся до порога,
+    //                         гало не вербуется;
+    //   тишина дозрела     -> бит снимается (сон). Недоставленное изменение
+    //                         сну не помеха: скан пака обходит весь мир, а не
+    //                         список гейта, и меченая уснувшая доезжает тем же
+    //                         паком (снимок шва 2026-12-02; прежнее «меченая не
+    //                         засыпает» держало доставку, пока пак брал
+    //                         меченых из окна списка, и умерло вместе с ним).
     // Face-пуши УМЕРЛИ: пары нашей −границы исполняет −сосед по правилу
     // «+7» гейта (мы — его «+»-сосед, он исполним, пока мы активны) —
     // вечный зомби-цикл «face-пуш держит соседа в списке» невозможен по
     // построению.
-    if (quiet >= kSleepSubsteps) {
-        if ((act & kActDirty) == 0u) sleep_cell(ci);
-    } else if ((act & kActChanged) != 0u) wake_next(ci);
+    if (quiet >= kSleepSubsteps) sleep_cell(ci);
+    else if ((act & kActChanged) != 0u) wake_next(ci);
 }
 
 // =============================================================================
@@ -825,7 +857,16 @@ void run_settle(uint slot, uint threadId) {
 // PREPARE (1 поток, только НАСТОЯЩИЙ подтик): сброс счёта гейта и
 // лог-квантов. На спокойном кадре не диспатчится вовсе — pack показывает
 // честный список и кванты последнего исполненного подтика (S11).
+// ДОЛГ ШВА (kCntSeamOwe) ставит подтик на месте: prepare не выдаёт номера и
+// считает простой, гейт/ход/осадка уходят на первой проверке (main). Список
+// и счёт гейта остаются от последнего исполненного подтика — их и читает
+// окно пака.
 void run_prepare() {
+    if (uCnt[kCntSeamOwe] != 0u) {
+        uCnt[kCntFrozen] += 1u;
+        return;
+    }
+    uCnt[kCntSubNo] += 1u;
     uCnt[0] = 0u;
     uCnt[1] = 1u;
     uCnt[2] = 1u;
@@ -894,79 +935,127 @@ void run_inject(uint j) {
     wake_next(ci);
 }
 
-// PACK: обратный шов — страницы, маски и сам список ЖИВЫХ клеток в
-// host-visible регион кольца GPU-пассом (CPU строить копии не должен: он
-// узнаёт состав списка ИЗ этого же региона, фенсовой дисциплиной).
-// Клетка без страницы помечается старшим битом — CPU лениво материализует.
+// PACK: обратный шов — страницы, маски и сам список ЖИВЫХ клеток в регион
+// кольца GPU-пассами (CPU строить копии не должен: он узнаёт состав ИЗ этого
+// же региона, фенсовой дисциплиной).
 //
-// ХОД A (matwej.md §9.4): РЕГИОН ДЕЛИТСЯ НА ДВЕ ЧАСТИ, и это вывод из цены
-// слота, а не вкусовщина.
-//   * СПИСОК (4 Б на клетку) едет ЦЕЛИКОМ, как раньше. Его читатели —
-//     фронтир (open_frontier по liveCis), детектор застревания и
-//     гистограммы состава; им нужны ВСЕ живые, включая гало, иначе страницы
-//     перестают строиться впереди материи и физика поедет за кадром. При
-//     8192 слотах это 32 КиБ на кадр — 0.4% от нагрузки ниже.
-//   * ПОЛЕЗНАЯ НАГРУЗКА (1088 Б = страница 1 КиБ + маска 64 Б) едет ТОЛЬКО
-//     помеченным kActDirty. Замер прибора med-apply-mix: при окне 548-627
-//     реально менялось 60-84 клетки (11%), при окне 8192 — 17-31%;
-//     остальные 69-89% килобайт шли через шину и два memcmp, чтобы быть
-//     выброшенными. Слот нагрузки раздаётся atomicAdd'ом только меченым, и
-//     ДИРЕКТОРИЯ (ci на слот) лежит во второй половине списка — CPU по ней
-//     знает, чей килобайт в каком слоте.
-// ПЕРЕПОЛНЕНИЯ НЕТ ПО ПОСТРОЕНИЮ: меченые — подмножество отсканированных,
-// а скан ограничен окном kRbSlotCap, значит выданных слотов не больше капа.
-// Гард ниже — ремень поверх этого вывода, не режим.
-shared uint sPackSlot;
-
-void run_pack(uint scan, uint threadId) {
-    // pc.params.w = ИНДЕКС региона кольца; базы выводятся: регион списка
-    // несёт 12-словный заголовок + окно сканирования + директорию нагрузки.
-    uint listBase = pc.params.w * (2u * kRbSlotCap + 12u);
-    uint slotBase = pc.params.w * kRbSlotCap;
+// РЕГИОН ДЕЛИТСЯ НА ДВЕ ЧАСТИ, и у них РАЗНЫЕ правила обхода.
+//   * ОКНО СПИСКА (4 Б на клетку, run_pack): исполнимые клетки последнего
+//     гейта. Читатели — фронтир (open_frontier по liveCis), детектор
+//     застревания, держ-решётка и гистограммы; клетка без страницы помечена
+//     старшим битом — CPU лениво материализует. При списке длиннее окна оно
+//     ВРАЩАЕТСЯ (тест seam tail: раньше первые 8192 слота монополизировали
+//     шов — сухие квадраты в луже); голодный фронт лечит канал хода E.
+//   * НАГРУЗКА (1088 Б = страница 1 КиБ + маска 64 Б): ВСЕ клетки с kActDirty
+//     мира, а не окна (снимок шва, см. kCntSeamOwe). Скан (run_pack_scan)
+//     раздаёт слоты и пишет ДИРЕКТОРИЮ (ci на слот) за окном списка, копия
+//     (run_pack_copy) возит килобайты по директории и кладёт на слот слово
+//     разбора страницы (третья площадка региона). Ход A
+//     цел: едут только меченые (замер med-apply-mix: при окне 8192 менялось
+//     17-31%, остальное шло через шину зря).
+void run_pack(uint scan) {
+    // pc.params.w = ИНДЕКС региона кольца; база выводится: регион списка
+    // несёт заголовок kRbHeader + окно сканирования + директорию нагрузки.
+    uint listBase = pc.params.w * (3u * kRbSlotCap + kRbHeader);
     uint total = uCnt[3]; // список-однодневка последнего гейта
-    // ВРАЩАЮЩЕЕСЯ ОКНО (pc.params.x = поколение кольца): при total > окна
-    // пак покрывает список ЦЕЛИКОМ за ceil(total/окно) кадров — хвост не
-    // голодает, новорожденные клетки фронта материализуются (тест seam
-    // tail: раньше первые 8192 слота монополизировали шов, и клетка за
-    // окном никогда не получала страницу — сухие квадраты в луже).
-    // Ход A окно НЕ ТРОГАЕТ: он сокращает ВЕС слота, а не правило обхода.
+    // pc.params.x = поколение кольца — фаза вращения окна.
     uint chunks = (total + kRbSlotCap - 1u) / kRbSlotCap;
     uint start = chunks <= 1u ? 0u : (pc.params.x % chunks) * kRbSlotCap;
     uint count = min(total - start, kRbSlotCap);
-    if (scan >= count) return; // однородно на воркгруппу (scan от WorkGroupID)
+    if (scan >= count) return;
     uint ci = uListA[start + scan];
-    uint pg = uPageIdx[ci];
-    if (threadId == 0u)
-        uRbList[listBase + 12u + scan] =
-            pg == kNoPage ? (ci | 0x80000000u) : ci;
-    // ОДНОРОДНОСТЬ ЭТОГО ВЕТВЛЕНИЯ — УСЛОВИЕ ЗАКОННОСТИ barrier() НИЖЕ, и
-    // она доказывается, а не предполагается: (1) move/settle в этот момент
-    // не идут — между диспатчами стоит барьер; (2) чужая воркгруппа пака
-    // держит ДРУГУЮ клетку, потому что гейт кладёт каждую в список ровно
-    // раз; (3) СВОЙ поток 0 гасит бит ТОЛЬКО ПОСЛЕ barrier(), а значит после
-    // того, как это чтение прошли все 64 — иначе он выбил бы часть своей же
-    // воркгруппы из барьера на половине. Порядок «читаем → барьер → гасим»
-    // здесь несущий.
-    if ((uCellAct[ci] & kActDirty) == 0u) return;
-    if (threadId == 0u) sPackSlot = atomicAdd(uCnt[kCntPackSlots], 1u);
-    barrier();
-    uint slot = sPackSlot;
-    if (slot >= kRbSlotCap) return; // недостижимо (см. вывод выше) — ремень
-    if (threadId == 0u) {
-        uRbList[listBase + 12u + kRbSlotCap + slot] = ci; // директория
-        // ГАСИМ ЗДЕСЬ — в точке, где килобайт УЖЕ записан в регион. Гасить
-        // по применению на CPU нельзя (GPU о нём не узнаёт), гасить вместе с
-        // kActChanged в settle нельзя тем более: клетка, сменившаяся между
-        // двумя паками, потеряла бы свою доставку молча.
-        atomicAnd(uCellAct[ci], ~kActDirty);
+    uRbList[listBase + kRbHeader + scan] =
+        uPageIdx[ci] == kNoPage ? (ci | 0x80000000u) : ci;
+}
+
+// КОМАНДЫ ПАКА (1 поток). sel 0 — скан: весь мир (kCells/64 групп), только
+// когда есть меченые; пустой мир не платит за 2М потоков ни диспатча (S16.1).
+// sel 1 — копия: группа на выданный слот.
+void run_pack_args(uint sel) {
+    if (sel == 0u) {
+        uCnt[kCntScanArgs] = uCnt[kCntDirty] != 0u ? kCells / 64u : 0u;
+        uCnt[kCntScanArgs + 1u] = 1u;
+        uCnt[kCntScanArgs + 2u] = 1u;
+    } else {
+        uCnt[kCntCopyArgs] = min(uCnt[kCntPackSlots], kRbSlotCap);
+        uCnt[kCntCopyArgs + 1u] = 1u;
+        uCnt[kCntCopyArgs + 2u] = 1u;
     }
-    if (pg != kNoPage)
-        for (uint k = 0u; k < 4u; ++k)
-            uRbPages[(slotBase + slot) * 256u + threadId * 4u + k] =
-                uPagePool[pg * 256u + threadId * 4u + k];
+}
+
+// СКАН ПАКА: поток = клетка мира. Меченая получает слот и теряет метку —
+// ГАСИМ РОВНО ЗДЕСЬ: гасить по применению на CPU нельзя (GPU о нём не
+// узнаёт), вместе с kActChanged в settle — тем более (клетка, сменившаяся
+// между двумя паками, потеряла бы доставку молча). Килобайт поедет копией
+// этого же кадра, а метка снята в том же кадре — автомат между ними не
+// шагает. Слотов не хватило — метка СТОИТ, клетка копится в долге шва и
+// уезжает следующим кадром, пока автомат стоит.
+void run_pack_scan(uint ci) {
+    if (ci >= kCells) return;
+    if ((uCellAct[ci] & kActDirty) == 0u) return;
+    uint slot = atomicAdd(uCnt[kCntPackSlots], 1u);
+    if (slot >= kRbSlotCap) return;
+    uint listBase = pc.params.w * (3u * kRbSlotCap + kRbHeader);
+    uRbList[listBase + kRbHeader + kRbSlotCap + slot] = ci; // директория
+    atomicAnd(uCellAct[ci], ~kActDirty);
+    atomicAdd(uCnt[kCntDirty], 0xFFFFFFFFu); // −1: переход 1 -> 0
+}
+
+// КОПИЯ ПАКА: воркгруппа = выданный слот, 64 потока возят килобайт страницы и
+// маску клетки из директории. Слот — функция WorkGroupID, выход однороден
+// (условие законности barrier() ниже).
+//
+// РАЗБОР СТРАНИЦЫ ПО ПУТИ (снимок шва 2026-12-02, решение владельца «счёт на
+// GPU»): пак уже читает все 512 атомов, поэтому ЦЕЛЫЕ агрегаты клетки —
+// кванты жидкости и газа (kMatPhase) и «есть подвижное» — считает он, а CPU
+// их только кладёт. Это двойник medium_digest_page [world/medium.h] по
+// целым: те же таблицы из того же генератора, флаг подвижности судит тот же
+// литерал, что material_is_medium. Урон и свет двойника НЕ имеют: пак ставит
+// лишь ПОМЕТКИ «есть вредное» и «есть излучатель», и по помеченной странице
+// CPU считает их своим законом (вклад непомеченной — ровно ноль). Замер
+// прежней цены: разбор 512 атомов на CPU был 58% применения шва на этаже 4.
+// Слово на слот: биты 0..9 жидкость, 10..19 газ (0..512 — 10 бит), 20
+// подвижное, 21 вредное, 22 излучатель (kMatDigestFlags << 20).
+shared uint sDigLiq, sDigGas, sDigFlags;
+
+void run_pack_copy(uint slot, uint threadId) {
+    if (slot >= min(uCnt[kCntPackSlots], kRbSlotCap)) return;
+    uint listBase = pc.params.w * (3u * kRbSlotCap + kRbHeader);
+    uint slotBase = pc.params.w * kRbSlotCap;
+    uint ci = uRbList[listBase + kRbHeader + kRbSlotCap + slot];
+    uint pg = uPageIdx[ci];
+    if (threadId == 0u) {
+        sDigLiq = 0u;
+        sDigGas = 0u;
+        sDigFlags = 0u;
+    }
+    barrier();
+    if (pg != kNoPage) {
+        const uint kMatN = uint(kMatDigestFlags.length());
+        uint liq = 0u, gas = 0u, flags = 0u;
+        for (uint k = 0u; k < 4u; ++k) {
+            uint w = uPagePool[pg * 256u + threadId * 4u + k];
+            uRbPages[(slotBase + slot) * 256u + threadId * 4u + k] = w;
+            for (uint h = 0u; h < 2u; ++h) {
+                uint m = (w >> (16u * h)) & 0xFFFFu;
+                if (m == 0u || m >= kMatN) continue; // воздух и чужой id — ноль
+                uint ph = kMatPhase[m];
+                if (ph == 1u) ++liq;
+                else if (ph == 2u) ++gas;
+                flags |= kMatDigestFlags[m];
+            }
+        }
+        if (liq != 0u) atomicAdd(sDigLiq, liq);
+        if (gas != 0u) atomicAdd(sDigGas, gas);
+        if (flags != 0u) atomicOr(sDigFlags, flags);
+    }
     if (threadId < 16u)
         uRbMasks[(slotBase + slot) * 16u + threadId] =
             uMasks[ci * 16u + threadId];
+    barrier();
+    if (threadId == 0u)
+        uRbList[listBase + kRbHeader + 2u * kRbSlotCap + slot] =
+            sDigLiq | (sDigGas << 10u) | (sDigFlags << 20u);
 }
 
 // PACK HEADER (1 поток, ПОСЛЕ пака): счёт выданных слотов нагрузки известен
@@ -975,7 +1064,7 @@ void run_pack(uint scan, uint threadId) {
 // урок ЗОМБИ-НОЛЯ (CPU иначе вечно видит последний ненулевой live) держится
 // по построению: пасс диспатчится всегда, независимо от indirect-команды.
 void run_pack_header() {
-    uint listBase = pc.params.w * (2u * kRbSlotCap + 12u);
+    uint listBase = pc.params.w * (3u * kRbSlotCap + kRbHeader);
     uint total = uCnt[3];
     uint chunks = (total + kRbSlotCap - 1u) / kRbSlotCap;
     uint start = chunks <= 1u ? 0u : (pc.params.x % chunks) * kRbSlotCap;
@@ -1000,8 +1089,20 @@ void run_pack_header() {
     // Слот 10 (бывший резерв зомби-класса) — ход A: СКОЛЬКО КИЛОБАЙТОВ
     // реально уехало. Отношение carried/count и есть та доля полезного,
     // которую прибор med-apply-mix мерил снаружи.
-    uRbList[listBase + 10u] = min(uCnt[kCntPackSlots], kRbSlotCap);
+    uint found = uCnt[kCntPackSlots];
+    uint carried = min(found, kRbSlotCap);
+    uRbList[listBase + 10u] = carried;
     uRbList[listBase + 11u] = uCnt[15]; // живые с нулём квантов, голосов
+    // СНИМОК ШВА. Слот 12 — ДОЛГ: меченых, не влезших в слоты этого пака.
+    // Не ноль — снимок ЧАСТИЧНЫЙ: CPU копит его части и применяет разом на
+    // паке с нулём, а автомат до тех пор стоит (prepare читает kCntSeamOwe).
+    // Слот 13 — стоявших подтиков всего: CPU доигрывает их догоном.
+    uint owe = found - carried;
+    uCnt[kCntSeamOwe] = owe;
+    uRbList[listBase + 12u] = owe;
+    uRbList[listBase + 13u] = uCnt[kCntFrozen];
+    uRbList[listBase + 14u] = 0u; // резерв
+    uRbList[listBase + 15u] = 0u; // резерв
 }
 
 // FILL (Ход I, matwej.md §9.4): 1 воркгруппа = 1 свежематериализованная клетка.
@@ -1071,25 +1172,31 @@ uint folded_slot() {
 
 void main() {
     uint mode = pc.params.y;
+    // Долг шва — автомат стоит (kCntSeamOwe): гейт, ход и осадка пусты,
+    // однородно на весь диспатч. Номер подтика выдаёт только prepare.
+    bool seamOwes = uCnt[kCntSeamOwe] != 0u;
     if (mode == 0u) {
         if (gl_GlobalInvocationID.x == 0u) run_prepare();
     } else if (mode == 1u) {
         uint slot = folded_slot();
-        if (slot >= uCnt[3]) return;
+        if (seamOwes || slot >= uCnt[3]) return;
+        gSub = uCnt[kCntSubNo] - 1u;
         run_move(slot, gl_LocalInvocationID.x);
     } else if (mode == 2u) {
         uint slot = folded_slot();
-        if (slot >= uCnt[3]) return;
+        if (seamOwes || slot >= uCnt[3]) return;
+        gSub = uCnt[kCntSubNo] - 1u;
         run_settle(slot, gl_LocalInvocationID.x);
     } else if (mode == 3u) {
         run_inject(gl_GlobalInvocationID.x);
     } else if (mode == 4u) {
-        run_pack(folded_slot(), gl_LocalInvocationID.x);
+        if (gl_LocalInvocationID.x == 0u) run_pack(folded_slot());
     } else if (mode == 5u) {
         // Мода 5 освободилась смертью ping-pong протокола (kModeRelease) —
         // её занял заголовок пака (ход A).
         if (gl_GlobalInvocationID.x == 0u) run_pack_header();
     } else if (mode == 6u) {
+        if (seamOwes) return;
         run_gate32(gl_GlobalInvocationID.x);
     } else if (mode == 7u) {
         if (gl_GlobalInvocationID.x == 0u) run_finalize();
@@ -1099,5 +1206,11 @@ void main() {
         run_occ_patch(gl_GlobalInvocationID.x);
     } else if (mode == 10u) {
         run_occ_summary(gl_WorkGroupID.x, gl_LocalInvocationID.x);
+    } else if (mode == 11u) {
+        run_pack_scan(gl_GlobalInvocationID.x);
+    } else if (mode == 12u) {
+        if (gl_GlobalInvocationID.x == 0u) run_pack_args(pc.params.z);
+    } else if (mode == 13u) {
+        run_pack_copy(gl_WorkGroupID.x, gl_LocalInvocationID.x);
     }
 }

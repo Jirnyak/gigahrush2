@@ -6111,9 +6111,21 @@ int main(int argc, char** argv) {
                 !voxelMirror.entry_upload_pending()) {
                 // Список сдвинутого материала собирается, только когда его
                 // есть кому оплатить: светящаяся подвижная материя в словаре.
+                // Поле излучателей говорит шву, где светит СЕЙЧАС: в долг
+                // идут лишь клетки, где полю есть что менять (пометка пака
+                // «новая страница светит» или «поле считает — светит»).
                 mediumPass.apply_readback(
                     stack.layer(activeLayer), voxelMirror, &mediumMaskChanged,
-                    game::kMatMobileEmitterAny ? &mediumPageChanged : nullptr);
+                    game::kMatMobileEmitterAny ? &mediumPageChanged : nullptr,
+                    g_emitterField.mat.size() == kMacroCells
+                        ? g_emitterField.mat.data()
+                        : nullptr);
+                // СНИМОК ШВА — ДОИГРЫШ (решение владельца 2026-12-02):
+                // подтики, простоявшие под долгом шва, номера не тратили, и
+                // их выдаёт заново догон ниже (кап 8/кадр) — эволюция
+                // материи остаётся функцией номера подтика (S16.3).
+                const std::uint64_t frozen = mediumPass.take_frozen_substeps();
+                mediumSubstepsDone -= std::min(frozen, mediumSubstepsDone);
             }
             // ХОД ТЕКУЧЕГО — долг поля излучателей (заслонка фазы снята
             // 2026-12-01): светящаяся жидкость/газ течёт — свет идёт за ней.
@@ -12157,7 +12169,8 @@ int main(int argc, char** argv) {
                     std::fprintf(
                         stderr,
                         "[medium] live %u cells (active %u), %u quanta (%.0f l), woken %u, "
-                        "slept %u, lazy %u, listTot %u, fade %u, skip %u, substeps %llu | cpu ms: apply "
+                        "slept %u, lazy %u, listTot %u, fade %u, skip %u, substeps %llu | шов: "
+                        "ждал %u кадров, снимок до %u, стояло %llu | cpu ms: apply "
                         "%.2f rec %.2f%s\n",
                         mediumPass.live_count(), mediumPass.active_count(),
                         mediumPass.live_quanta(),
@@ -12166,6 +12179,10 @@ int main(int argc, char** argv) {
                         mediumPass.lazy_total(), mediumPass.list_total(),
                         mediumPass.fade_total(), mediumPass.stale_skips(),
                         static_cast<unsigned long long>(mediumSubstepsDone),
+                        mediumPass.seam_wait_frames(),
+                        mediumPass.seam_snapshot_max(),
+                        static_cast<unsigned long long>(
+                            mediumPass.frozen_substeps_total()),
                         static_cast<double>(g_mediumApplyMs),
                         static_cast<double>(g_mediumRecMs),
                         mediumPass.overflowed() ? " [WAKE CARRY]" : "");

@@ -179,13 +179,33 @@ inline float gas_frac_at(const World& w, std::size_t ci) {
            static_cast<float>(kSubVoxels);
 }
 
-// Пересчёт агрегата клетки по её странице материалов — зовёт обратный шов
-// после memcpy страницы.
+// ГДЕ ЛЕЖАТ АГРЕГАТЫ — одно место на всех, кто их кладёт. Поля разрешаются по
+// имени (хеш строки), поэтому писатель многих клеток берёт их ОДИН раз
+// (medium_fields) и кладёт разбор каждой клетки через medium_store. Так
+// делает обратный шов: целые агрегаты ему считает пак GPU (снимок шва
+// 2026-12-02, решение владельца «счёт на GPU»), урон — этот же разбор CPU.
+struct MediumFields {
+    std::uint32_t* level = nullptr;
+    std::uint8_t* mobile = nullptr;
+    std::uint32_t* harm = nullptr;
+};
+
+inline MediumFields medium_fields(World& w) {
+    return MediumFields{medium_level_field(w).data().data(),
+                        medium_mobile_field(w).data().data(),
+                        medium_harm_field(w).data().data()};
+}
+
+inline void medium_store(const MediumFields& f, std::size_t ci,
+                         const MediumDigest& d) {
+    f.level[ci] = d.liq | (d.gas << 16);
+    f.mobile[ci] = d.mobile ? 1u : 0u;
+    f.harm[ci] = d.harm;
+}
+
+// Пересчёт агрегата клетки по её странице материалов (писатели одной клетки).
 inline void medium_recount(World& w, std::size_t ci, const CellType* page) {
-    const MediumDigest d = medium_digest_page(page);
-    medium_level_field(w).data()[ci] = d.liq | (d.gas << 16);
-    medium_mobile_field(w).data()[ci] = d.mobile ? 1u : 0u;
-    medium_harm_field(w).data()[ci] = d.harm;
+    medium_store(medium_fields(w), ci, medium_digest_page(page));
 }
 
 // ОЖИВЛЕНИЕ СРЕД как отдельный проход по всем клеткам здесь УМЕРЛО

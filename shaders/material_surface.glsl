@@ -822,6 +822,57 @@ const uint kMatPhase[45] = uint[45](
     0u   // 44 rubble_tnt
 );
 
+// Флаги разбора страницы для пака шва: бит 0 — подвижное
+// (material_is_medium), бит 1 — несёт урон (канал строки),
+// бит 2 — излучает свет (material_emits_light).
+const uint kMatDigestFlags[45] = uint[45](
+    0u,  //  0 air
+    0u,  //  1 concrete
+    0u,  //  2 soil
+    1u,  //  3 water
+    0u,  //  4 slab_tan
+    0u,  //  5 door
+    0u,  //  6 hub_pad
+    0u,  //  7 plaster
+    0u,  //  8 parquet
+    0u,  //  9 shop_shutter
+    0u,  // 10 lino
+    0u,  // 11 factory_wall
+    0u,  // 12 tread
+    0u,  // 13 rust
+    1u,  // 14 rubble
+    0u,  // 15 pipe_metal
+    4u,  // 16 neon_tube
+    0u,  // 17 glass
+    3u,  // 18 toxic_gas
+    0u,  // 19 asphalt
+    0u,  // 20 door_steel
+    0u,  // 21 door_hermetic
+    1u,  // 22 urine
+    7u,  // 23 acid
+    1u,  // 24 smoke
+    1u,  // 25 blood
+    7u,  // 26 fire
+    1u,  // 27 fuel
+    0u,  // 28 tnt
+    1u,  // 29 rubble_concrete
+    1u,  // 30 rubble_soil
+    1u,  // 31 rubble_slab_tan
+    1u,  // 32 rubble_plaster
+    1u,  // 33 rubble_parquet
+    1u,  // 34 rubble_shop_shutter
+    1u,  // 35 rubble_lino
+    1u,  // 36 rubble_factory_wall
+    1u,  // 37 rubble_tread
+    1u,  // 38 rubble_rust
+    1u,  // 39 rubble_pipe_metal
+    1u,  // 40 rubble_neon_tube
+    1u,  // 41 rubble_glass
+    1u,  // 42 rubble_asphalt
+    1u,  // 43 rubble_door_steel
+    1u   // 44 rubble_tnt
+);
+
 // Плотность кг/м³ — третий параметр движения материи
 // (CANON S16.2: тяжелее — тонет, легче — всплывает).
 // Зеркало kMatDensity [world/material_props.h].

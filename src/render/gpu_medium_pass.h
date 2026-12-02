@@ -53,8 +53,9 @@ class VoxelMirror;
 // Зеркало Push в shaders/medium_sim.comp.
 struct alignas(16) MediumPush {
     ivec4 downStep; // xyz = regime_down фрейма
-    // x = номер подтика (offset Margolus + соль роллов), y = живых клеток,
-    // z = режим (0 move / 1 settle), w = свободно.
+    // x = поколение кольца (пассы пака: подпись и фаза окна); ход и осадка
+    // его не читают — номер подтика ведёт GPU (kCntSubNo). y = режим,
+    // z = селектор (команды пака), w = индекс региона шва.
     std::uint32_t params[4];
 };
 static_assert(sizeof(MediumPush) == 32, "MediumPush layout must be 32 bytes");
@@ -100,7 +101,14 @@ public:
     // Соседство обязательно: обнуляются одним vkCmdFillBuffer на 8 байт, и
     // в record_substeps это закреплено static_assert'ом.
     static constexpr std::uint32_t kCntPageReq = 13;   // запросы страниц (E)
-    static constexpr std::uint32_t kCntPackSlots = 14; // слоты нагрузки (A)
+    static constexpr std::uint32_t kCntPackSlots = 14; // меченых за кадр (A)
+    // СНИМОК ШВА (2026-12-02) — зеркало констант [shaders/medium_sim.comp]:
+    // номер подтика ведёт GPU (стоявший подтик номера не тратит), его
+    // стартовое значение кладёт CPU при полном клире счётчиков.
+    static constexpr std::uint32_t kCntSubNo = 7;
+    static constexpr std::uint32_t kCntScanArgs = 20; // indirect скана пака
+    static constexpr std::uint32_t kCntCopyArgs = 24; // indirect копии пака
+    static constexpr std::uint32_t kCounterWords = 32;
 
     // Порог сна: 16 тихих подтиков = 0.51 с на 31.25 Гц. Сон — НАБЛЮДЕНИЕ
     // планировщика («ни одного свопа»), правило о нём не знает (чистый
@@ -150,22 +158,30 @@ public:
     // Применить готовый (по фенсовой дисциплине) регион шва в CPU-канон:
     // СПИСОК живых клеток пришёл ИЗ РЕГИОНА (его собрал pack-пасс GPU —
     // CPU-протокола диспетчеризации не существует, решение владельца
-    // 2026-08-24). ДВА ПРОХОДА С ХОДА A (§9.4): по списку целиком —
+    // 2026-08-24). ДВА ПРОХОДА С ХОДА A (§9.4): по окну списка —
     // liveCis фронтиру, приборы и ленивая материализация (4 Б на клетку);
-    // по ДИРЕКТОРИИ НАГРУЗКИ — только изменившиеся с прошлого пака, им
-    // страницы и маски memcpy слот-в-слот, агрегаты
-    // пересчитываются, клетки без GPU-страницы лениво материализуются
-    // (mark_dirty довезёт, материя подождёт у границы кадр-два). Звать в
+    // по ДИРЕКТОРИИ НАГРУЗКИ — все изменившиеся с прошлого пака клетки мира,
+    // им страницы и маски memcpy слот-в-слот, агрегаты пересчитываются.
+    // СНИМОК ШВА (2026-12-02): нагрузка пака — снимок GPU на один момент;
+    // снимок не влез в kRbSlotCap — пак несёт ДОЛГ, автомат стоит, а части
+    // копятся здесь и ложатся в канон разом, на паке без долга. Канон
+    // поэтому никогда не видит полснимка: атом, ушедший из A в B, приезжает
+    // в обе клетки одним применением. Звать в
     // начале кадра, ДО сим-писателей. changedMasks — клетки с реально
     // изменившейся маской (нав-долг вызывающего; судья связности сюда НЕ
     // подключён — ход автомата не может осиротить статику по закону
     // опоры S20.5, см. [world/destruct.h] detach_judge_cells).
     // `changedPages` (2026-12-01) — клетки, где сменился МАТЕРИАЛ атомов при
     // неизменной маске или вместе с ней (текучее сдвинулось): долг поля
-    // излучателей, когда светящаяся подвижная материя есть в словаре.
+    // излучателей, когда светящаяся подвижная материя есть в словаре. С
+    // `litNow` (материал излучателя клетки по мнению поля, 0 — не светит)
+    // в долг идут лишь клетки, где полю есть что менять: новая страница несёт
+    // излучатель (пометка пака) или поле считает клетку светящейся; без него
+    // — все клетки со сменившимся материалом.
     void apply_readback(World& world, VoxelMirror& mirror,
                         std::vector<std::uint32_t>* changedMasks = nullptr,
-                        std::vector<std::uint32_t>* changedPages = nullptr);
+                        std::vector<std::uint32_t>* changedPages = nullptr,
+                        const CellType* litNow = nullptr);
 
     // Смена слоя/этажа: GPU-список указывает в старый мир — гасим всё
     // (счётчики и биты обнулит клир на ближайшем record).
@@ -198,6 +214,19 @@ public:
         pageReqFrames_ = 0;
         lastPatchFlushGen_ = 0xFFFFFFFFu;
         for (auto& r : rbRing_) r.valid = false;
+        // Части снимка уехавшего этажа в канон нового не ложатся, а счёт
+        // стоявших подтиков GPU начнёт с нуля вместе с клиром счётчиков.
+        snapCis_.clear();
+        snapDigest_.clear();
+        snapPages_.clear();
+        snapMasks_.clear();
+        snapFlush_.clear();
+        frozenSeen_ = 0;
+        frozenOwed_ = 0;
+        frozenTotal_ = 0;
+        seamWaitFrames_ = 0;
+        seamSnapMax_ = 0;
+        seamWaitWarned_ = false;
         // Поколение шва — В НОЛЬ СИНХРОННО (гейт свежести живёт на клоке
         // ЗЕРКАЛА и смену слоя переживает сам — flushGen монотонен).
         rbGen_ = 0;
@@ -247,6 +276,21 @@ public:
     // 2026-08-27 — лавина будильника этажа целиком уходит за закрытые
     // двери бесшовной загрузки; суб-степовый инжект не нужен по построению).
     bool wakes_pending() const noexcept { return !wakeQueue_.empty(); }
+
+    // СНИМОК ШВА — доигрыш. Подтики, простоявшие под долгом шва, номера не
+    // тратят, и вызывающий обязан выдать их заново (каденс S16.3: эволюция —
+    // функция номера подтика, а не нарезки кадров). Возвращает стоявшие с
+    // прошлого вызова и обнуляет счёт; приходят с лагом кольца.
+    std::uint64_t take_frozen_substeps() noexcept {
+        const std::uint64_t n = frozenOwed_;
+        frozenOwed_ = 0;
+        return n;
+    }
+    // Приборы снимка за этаж: кадров, когда пак увёз лишь часть снимка
+    // (автомат стоял), и самый большой снимок в клетках.
+    std::uint32_t seam_wait_frames() const noexcept { return seamWaitFrames_; }
+    std::uint32_t seam_snapshot_max() const noexcept { return seamSnapMax_; }
+    std::uint64_t frozen_substeps_total() const noexcept { return frozenTotal_; }
 
     // Числа для печати каждый прогон (S11) — с лагом фенсового кольца.
     std::uint32_t live_count() const noexcept { return lastCount_; }
@@ -410,10 +454,11 @@ private:
     VulkanBuffer listDev_;
     VulkanBuffer pageBack_; // приёмник копии: хост, кэшируемый
     VulkanBuffer maskBack_;
-    // Регион списка: 12 u32 заголовка + ОКНО СКАНИРОВАНИЯ (kRbSlotCap ci
+    // Регион списка: 16 u32 заголовка + ОКНО СКАНИРОВАНИЯ (kRbSlotCap ci
     // живых, 4 Б на клетку — их читает фронтир и приборы) + ДИРЕКТОРИЯ
     // НАГРУЗКИ (kRbSlotCap ci, по слоту страницы/маски — ход A). Нагрузку
-    // возят только изменившиеся с прошлого пака, директория говорит кто где.
+    // возят только изменившиеся с прошлого пака клетки ВСЕГО мира (скан
+    // пака), директория говорит кто где.
     VulkanBuffer listBack_;
     // КАНАЛ ЗАПРОСА СТРАНИЦЫ (ход E) — те же ДВА ЭТАЖА и по той же причине:
     // шейдер пишет в VRAM, на хост регион уезжает одной копией. Кольца
@@ -498,6 +543,20 @@ private:
     std::uint32_t wokenTotal_ = 0;
     std::uint32_t sleptTotal_ = 0;
     bool overflow_ = false;      // очередь пробуждений несёт остаток (см. drain_wakes)
+    // СНИМОК ШВА: части снимка, увезённые паками с долгом, ждут здесь пака
+    // без долга и ложатся в канон вместе с ним (см. apply_readback). Гейт
+    // свежести судит каждую часть по флешу СВОЕГО пака — snapFlush_.
+    std::vector<std::uint32_t> snapCis_;
+    std::vector<std::uint32_t> snapDigest_; // слово разбора страницы на часть
+    std::vector<std::uint8_t> snapPages_;
+    std::vector<std::uint8_t> snapMasks_;
+    std::vector<std::uint32_t> snapFlush_;
+    std::uint32_t frozenSeen_ = 0;   // последний счёт стоявших из заголовка
+    std::uint64_t frozenOwed_ = 0;   // стоявшие, ещё не отданные вызывающему
+    std::uint64_t frozenTotal_ = 0;  // стоявших за этаж (прибор)
+    std::uint32_t seamWaitFrames_ = 0;
+    std::uint32_t seamSnapMax_ = 0;
+    bool seamWaitWarned_ = false;
     std::uint32_t wakeCarryEvents_ = 0; // рейт-лимит строки wake carry
 };
 
