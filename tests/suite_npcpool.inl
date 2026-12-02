@@ -1,32 +1,3 @@
-// NpcPool tests — the signed floor label and the column allocation policy. Included
-// into game_test.cpp, so it uses that file's CHECK macro and its
-// `using namespace giga::game`.
-//
-// Two things are being pinned, and they are pinned for opposite reasons.
-//
-// 1. THE FLOOR LABEL IS SIGNED. The building descends: main.cpp's demo stack is
-//    {0, 1, 2, -8, -14, -26, -36, -50, 14, 30} and FloorRegistry's legal range is
-//    -127..+127. The column was std::uint16_t and floor_stream.cpp cast the module
-//    number into it, so every floor below the hub was stored as 65486/65500/65510/
-//    65522/65528. Nothing in src/ read pool.floor() back, which is the ONLY reason
-//    this never showed up — master_prompt #10 replaces FloorStreamer's fixed
-//    [firstId, count) roster with a per-floor bucket index over pool.floor(id), and
-//    that reader would have inherited the corruption. A wrap bug with no reader is
-//    still a wrap bug; this file gives it the reader.
-//
-// 2. THE ALLOCATION CHANGE MOVED NO BOOKKEEPING. init() no longer writes 179 B/row of
-//    columns nothing reads, so 6 of the 17 SoA columns are now grown lazily (было
-//    187 Б и 7 из 18: восьмибайтовый блок перков не отложен, а СНЕСЁН 2026-10-12,
-//    надгробие в [npc_pool.h]). The
-//    failure mode that would follow is not a crash — it is a resize that silently
-//    drops or shifts rows while count()/alive() keep reporting the right totals. So
-//    the checks below deliberately measure the same quantities before and after the
-//    lazy columns are touched, and re-read 5,000 records across a growth boundary.
-//
-// This is a .inl and not a .cpp on purpose: game_test.cpp owns the CHECK macro and the
-// counters, so the include has to land AFTER that macro rather than up among the
-// ordinary includes.
-
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -36,17 +7,13 @@
 #include "game/floor_registry.h"
 #include "game/floor_spec.h"
 #include "game/floor_stream.h"
-#include "game/macro_sim.h"   // the wall block below drives the REAL demographic tick
+#include "game/macro_sim.h"
 #include "game/npc_pool.h"
 #include "game/population.h"
 #include "world/level_stack.h"
 
 static void test_npcpool_all() {
     { // ---- the signed floor column round-trips the whole legal range ----
-        // The old column was std::uint16_t, so floor -50 was stored as 65536 - 50 =
-        // 65486, -36 as 65500, -14 as 65522 and -8 as 65528. FloorRegistry's whole
-        // legal range is checked below, not just those four, because the demo stack is
-        // data and the next stack will pick different numbers.
         static_assert(kMinFloor == -127 && kMaxFloor == 127,
                       "the range the round-trip below has to cover ([floors.md])");
 
@@ -108,10 +75,6 @@ static void test_npcpool_all() {
         const LoadResult r = stream.ensure_loaded(stack, reg, ecs, pool, -50, playerId);
         CHECK(r.layer != kInvalidLayer);
         CHECK(pool.count() == floor_spec(FloorKind::Padic).population);
-        // НАЧАЛО ПОЕЗДКИ — ШАГ НОВОЙ ИГРЫ (решение владельца 2026-11-14): вход
-        // без игрока назначает носителя камеры, и его строка нужд — свежий
-        // бросок полос старта, а не точка чужих суток. Мутация «снять
-        // needs_new_trip из floor_stream» красит строку броска.
         CHECK(ecs.valid(r.player));
         if (ecs.valid(r.player)) {
             const NpcId pid = ecs.get<NpcRef>(r.player).id;
@@ -174,19 +137,12 @@ static void test_npcpool_all() {
         CHECK(std::strcmp(pool.name(ids[0]).data(), "Ivan") == 0);
         CHECK(std::strcmp(pool.surname(ids[0]).data(), "Petrov") == 0);
         CHECK(pool.name(ids[1])[0] == '\0');
-        // Нетронутая строка — чистый лист анкеты: уровень 1 (2026-11-30,
-        // байт level_ стал листом `rpg_`; уровня 0 у листа не бывает).
         CHECK(pool.level(ids[0]) == 7 && pool.level(ids[1]) == 1);
-        // Пятая колонка этого списка — блок перков — снесена 2026-10-12
-        // ([npc_pool.h]); её запись и сверка ушли вместе с ней.
     }
 
     { // ---- an untouched DEMAND column reads blank rather than out of bounds ----
         NpcPool pool;
         pool.init();
-        // No spawn and no set_name: name_ / surname_ hold zero bytes. A const accessor
-        // cannot materialize a column, so it must hand back the shared blank row —
-        // returning row 0 of an empty vector is the bug this guards.
         CHECK(pool.name(0)[0] == '\0');
         CHECK(pool.surname(0)[0] == '\0');
         CHECK(pool.name(kNpcPoolSize - 1u)[0] == '\0');
@@ -195,9 +151,6 @@ static void test_npcpool_all() {
     }
 
     { // ---- LIVE columns survive a geometric resize with every row intact ----
-        // kNpcLazyChunk is 4096, so 5,000 records force at least one reallocation.
-        // A resize that dropped, shifted or re-zeroed rows is the one regression this
-        // lane can introduce, and it is invisible from count()/alive().
         NpcPool pool;
         pool.init();
         constexpr std::uint32_t n = 5000;
@@ -219,13 +172,6 @@ static void test_npcpool_all() {
             if (pool.sex(id) != ((i & 1u) ? SexFemale : SexMale)) intact = false;
             if (pool.level(id) != static_cast<std::uint8_t>(1u + i % 100u))
                 intact = false;
-            // Блок перков был пятой — и самой широкой (8 Б) — LIVE-колонкой этого
-            // прохода; снесён 2026-10-12 ([npc_pool.h]). На его место встала
-            // колонка role_, и снесена она же 2026-11-08 вместе с системой
-            // ролей. Пин НЕ двигается в обе эти даты: проверка складывалась в
-            // тот же один `CHECK(intact)` ниже, а не в свой CHECK.
-            // Переживших LIVE-колонок три (age_/sex_/level_) плюс gen_, который
-            // этот проход не трогает по построению: его пишет kill(), не spawn().
         }
         CHECK(intact);
     }
@@ -234,14 +180,6 @@ static void test_npcpool_all() {
         // The capacity is exactly 2^20, so 1 B of row width == 1.0 MiB of table and
         // every figure here is just a row width.
         constexpr std::size_t kRow = static_cast<std::size_t>(kNpcPoolSize);
-        // 612 = the same 16 columns at TODAY'S widths (inv_ went 256 -> 384 when
-        // v14 widened the slot count to u16, [inventory.h]) — the comparison is
-        // against what eager-everything would cost NOW, not a 2026-07 memory.
-        // БЫЛО 621 при 18 колонках: блок перков 8 Б/строка снесён 2026-10-12,
-        // 613 при 17 — колонка role_ 1 Б/строка снесена 2026-11-08 вместе с
-        // системой ролей ([npc_pool.h]). Число обязано ехать каждый раз, иначе
-        // «было столько-то МиБ» считало бы колонку, которой нет, и реестр врал
-        // бы в тесте.
         constexpr std::size_t kOldTable = 612u * kRow;   // all 16 columns assign()ed
         constexpr std::size_t kEagerTable = 434u * kRow; // what init() still writes
 
@@ -253,26 +191,15 @@ static void test_npcpool_all() {
                     static_cast<double>(afterInit) / (1024.0 * 1024.0),
                     static_cast<double>(kOldTable) / (1024.0 * 1024.0),
                     static_cast<double>(kOldTable - afterInit) / (1024.0 * 1024.0));
-        // A band rather than equality: vector::assign into a fresh vector allocates
-        // exactly the requested count on MSVC, libstdc++ and libc++ alike, but an
-        // allocator is entitled to round up and that is not what this test is about.
         CHECK(afterInit >= kEagerTable);
         CHECK(afterInit <= kEagerTable + 4u * kRow);
         CHECK(kOldTable - afterInit >= 172u * kRow); // 179 B/row is the paper figure
 
-        // The LIVE columns cost one chunk, not one capacity: 5 B/row x 4096 (11 B when
-        // this was written; gen_ added 2 B/row for slot recycling's generation counter,
-        // the 8 B perk block was СНЕСЁН 2026-10-12 — 14 -> 6 B/row, и колонка role_
-        // 1 Б снесена 2026-11-08 — 6 -> 5 Б/строка).
         const NpcId id = pool.spawn();
         const std::size_t afterSpawn = pool.resident_bytes();
         CHECK(afterSpawn - afterInit >= 16u * 1024u);
-        // 5 -> 16 Б/строка 2026-11-30: байт level_ стал листом анкеты rpg_ 12 Б.
         CHECK(afterSpawn - afterInit < 80u * 1024u); // 65,536 B = 16 B x 4096
 
-        // rel_ is the widest column in the table — 128 B/row, 128.0 MiB at capacity —
-        // and it holds nothing at all until someone calls relations(). This is the
-        // single biggest line item in the lane, so measure the first touch.
         using RelRow = std::array<Relationship, kRelSlots>;
         static_assert(sizeof(RelRow) == 128, "16 x 8 B; the 128 MiB figure needs it");
         pool.relations(id)[0].affinity = 1;
@@ -286,11 +213,6 @@ static void test_npcpool_all() {
     }
 
     { // ---- the demo stack's whole population, measured ----
-        // 1,930 records is main.cpp's ten-floor stack in full
-        // (420+260+150+40+150+40+150+40+260+420); startup is 420 of them, because
-        // only floor 0 loads. The point of the number is that it is nowhere near 950k:
-        // kNpcActiveTarget is a design target, and the LIVE columns are sized to what
-        // actually exists rather than to what the design hopes for.
         NpcPool pool;
         pool.init();
         const std::size_t base = pool.resident_bytes();
@@ -306,15 +228,6 @@ static void test_npcpool_all() {
     }
 
     { // ---- kill() IS IDEMPOTENT: alive() cannot be double-decremented ----
-        // The bug: kill() ended in `if (alive_) --alive_;` with no check that the record
-        // had been alive, so a second kill on the same id decremented the counter again.
-        // Nothing else went wrong — count() stayed a high-water mark, alive(id) stayed
-        // false, flags stayed cleared — so the ONLY symptom was alive() drifting below
-        // the truth by exactly the number of double-kills, permanently, with the
-        // `if (alive_)` clamp bottoming it out at 0 instead of underflowing to 4 billion
-        // where somebody would have noticed. Two callers can reach the same corpse:
-        // `finalize_deaths` kills the record behind a Dead entity ([combat.cpp]) and the
-        // macro sweep kills cold records ([macro_sim.cpp]).
         NpcPool pool;
         pool.init();
         NpcId ids[8] = {};
@@ -340,10 +253,6 @@ static void test_npcpool_all() {
         CHECK(pool.alive() == 7u);
         CHECK(pool.count() == 8u);
 
-        // Quantified: 200 records, 100 of them killed TWICE. The old counter took 200
-        // decrements and clamped to 0; the truth is 100. A single double-kill is a
-        // 1-person lie, which is why this went unnoticed — at scale it reports an empty
-        // building.
         NpcPool big;
         big.init();
         for (std::uint32_t i = 0; i < 200u; ++i) (void)big.spawn();
@@ -385,10 +294,6 @@ static void test_npcpool_all() {
         CHECK(pool.alive(again));
         CHECK(pool.floor(again) == kNoFloorLabel);   // a fresh record is on no floor
 
-        // FIFO in KILL ORDER, which is the property determinism rests on: reuse must not
-        // depend on an address, a hash or a set iteration, only on the order kill() was
-        // called in. Oldest death first also maximizes the window in which a stale
-        // reference is still detectable.
         pool.kill(ids[4]);
         pool.kill(ids[0]);
         pool.kill(ids[3]);
@@ -403,9 +308,6 @@ static void test_npcpool_all() {
         CHECK(pool.spawn() == 6u);
         CHECK(pool.count() == 7u);
 
-        // reserve_remaining() counts the queue, because that is the number MacroSim gates
-        // births on: a tail-only figure would refuse every birth once the plast ran dry
-        // while recycled slots sat unused ([npc_pool.h] reserve_remaining).
         CHECK(pool.reserve_remaining() == kNpcPoolSize - 7u);
         pool.kill(1u);
         pool.kill(5u);
@@ -420,13 +322,6 @@ static void test_npcpool_all() {
     }
 
     { // ---- a DOUBLE kill cannot queue one slot twice ----
-        // [npc_pool.h] kill() claims this and nothing tested it. Without the NpcAlive
-        // guard, `kill(a); kill(a);` pushed `a` twice — and because push_free links
-        // through nextFree_[a], the second push pointed that row AT ITSELF, so two
-        // consecutive spawn()s both returned `a`: one id, two live records, alive_
-        // incremented twice for one slot. That is strictly worse than the wrong HUD
-        // number the never-reclaim pool got away with, because the two records then
-        // share an inventory, a survival clock and a floor bucket entry.
         NpcPool pool;
         pool.init();
         pool.set_recycling(true);
@@ -456,13 +351,6 @@ static void test_npcpool_all() {
     }
 
     { // ---- ARMING rebuilds the queue from the alive bits ----
-        // Disarming drops the queue, so arming has to re-derive it or the two are
-        // asymmetric: every death taken before the flag went on would be a slot lost for
-        // good, i.e. the never-reclaim wall back under a flag that says it is closed, with
-        // reserve_remaining() reporting slots spawn() will never hand out. This is also
-        // the "rebuilt from the alive bits" half of the save-format note in [npc_pool.h]
-        // "Column allocation policy": with it, a load arms recycling and the free list
-        // does not have to travel in the save at all.
         NpcPool pool;
         pool.init();
         CHECK(!pool.recycling());
@@ -484,9 +372,6 @@ static void test_npcpool_all() {
         CHECK(pool.alive() == 6u);                          // and nobody was revived
         CHECK(pool.count() == 10u);
 
-        // ASCENDING ID, not the kill order — a rebuild has no kill order to read, and
-        // ascending id is the one ordering that is a pure function of the alive bits,
-        // which is the same determinism property kill order has.
         CHECK(pool.spawn() == 2u);
         CHECK(pool.spawn() == 4u);
         CHECK(pool.spawn() == 7u);
@@ -496,13 +381,6 @@ static void test_npcpool_all() {
         CHECK(pool.alive() == 10u);
         CHECK(pool.recycled() == 4u);
 
-        // Arming an ALREADY-armed pool is a no-op, so a caller may arm defensively.
-        // Stated precisely, because it is easy to overclaim: these three lines pass
-        // whether or not set_recycling() early-returns, because rebuild_free_list()
-        // RESETS the queue before it scans and so re-derives the same set. What they pin
-        // is the OBSERVABLE contract (a redundant arm changes nothing); the reset inside
-        // rebuild_free_list is what makes that true, and the round trip below is what
-        // would catch its loss.
         pool.kill(3u);
         CHECK(pool.free_slots() == 1u);
         pool.set_recycling(true);
@@ -530,11 +408,6 @@ static void test_npcpool_all() {
     }
 
     { // ---- a recycled row carries NO stale data, in ANY column ----
-        // The failure this blocks is not a crash: it is a corpse's inventory, survival
-        // clock, name or relationship edges turning up inside a newborn, and a floor
-        // roster still listing the dead man. Every column the pool owns is written here
-        // and then checked blank, INCLUDING the lazily-grown ones, because a reset that
-        // only covers the EAGER block is the easy version of this bug.
         NpcPool pool;
         pool.init();
         pool.set_recycling(true);
@@ -606,15 +479,6 @@ static void test_npcpool_all() {
         CHECK(pool.level(reborn) == 1);
         CHECK(pool.rpg(reborn).xp == 0u && pool.rpg(reborn).psi == 100u);
         CHECK(pool.rpg(reborn).attrPoints == 0u && pool.rpg(reborn).attr[2] == 0u);
-        // Две проверки блока перков (слот 0 и слот 7) умерли вместе с колонкой
-        // 2026-10-12 ([npc_pool.h]); на их место встала ОДНА по role_, и она
-        // умерла вместе со СВОЕЙ колонкой 2026-11-08 (система ролей снесена
-        // целиком). Блок по-прежнему объявляет «every column the pool owns is
-        // written here and then checked blank», и список выше теперь совпадает
-        // с телом `reset_row` строка в строку: age_/sex_/level_ и ни одной
-        // колонки сверх.
-        // DEMAND columns. rel_ is the trap: a blank edge is `target == kInvalidNpc`, so a
-        // memset row would read as sixteen relationships with NPC 0.
         CHECK(pool.name(reborn)[0] == '\0');
         CHECK(pool.surname(reborn)[0] == '\0');
         CHECK(pool.relations(reborn)[0].target == kInvalidNpc);
@@ -643,11 +507,6 @@ static void test_npcpool_all() {
     }
 
     { // ---- a reused id is DISTINGUISHABLE: the generation counter ----
-        // Requirement (d): "an id handed out twice must be distinguishable, or dangling
-        // references silently address a different creature". Six places in src/ store a
-        // bare NpcId across time (Relationship::target, NpcRef::id, Contract::giver,
-        // FloorModule::candidate, MacroSim::Journey::id, RelationEdge::id); this is the
-        // tool each of them needs, and none of them uses it yet.
         static_assert(kNpcGenBits == 12u, "20 id bits of a 32-bit word leaves 12 spare");
         static_assert(kNpcPoolSize - 1u == kNpcIdMask, "an id fills exactly kNpcPoolBits");
 
@@ -798,11 +657,6 @@ static void test_npcpool_all() {
     }
 
     { // ---- recycling is BIT-DETERMINISTIC: identical scripts, identical pools ----
-        // suite_macrosim.inl folds two independently-built pools into one FNV-1a digest
-        // and requires them equal, and every macro decision is `hash(id, tick, salt)` —
-        // so a free list whose order depended on anything but the recorded kill order
-        // would hand newborns different ids in two identical runs and change the society.
-        // Same fold here, over the columns a recycled row has to reset.
         auto digest = [](NpcPool& p) -> std::uint64_t {
             std::uint64_t h = 1469598103934665603ull;
             auto fold = [&h](std::uint64_t v) {
@@ -828,10 +682,6 @@ static void test_npcpool_all() {
                 fold(p.age(id));
                 fold(p.sex(id));
                 fold(p.level(id));
-                // Восемь байт блока перков уходили в дайджест до 2026-10-12;
-                // колонки нет — сворачивать нечего. Литерала дайджеста здесь
-                // никогда не было (сравниваются ДВА пула между собой), поэтому
-                // значение сдвинулось, а проверка осталась той же.
                 for (int s = 0; s < kInvSlots; ++s) {
                     fold(p.inventory(id).slots[static_cast<std::size_t>(s)].item);
                     fold(p.inventory(id).slots[static_cast<std::size_t>(s)].count);
@@ -895,10 +745,6 @@ static void test_npcpool_all() {
         CHECK(handedA == handedB);            // the id SEQUENCE reproduced, not just state
         CHECK(!handedA.empty());
 
-        // ...and the order is load-bearing rather than incidental: kill the same records
-        // in the opposite order and the ids handed to the survivors change. If this were
-        // equal, the free list would not be honouring kill order at all and the check
-        // above would be passing for the wrong reason.
         { NpcPool c; run(c, true, handedRev); (void)digest(c); }
         CHECK(handedRev.size() == handedA.size());
         CHECK(handedRev != handedA);
@@ -909,14 +755,6 @@ static void test_npcpool_all() {
     }
 
     { // ---- THE WALL, in miniature: MacroSim births stop dead without recycling ----
-        // [macro_sim.h]'s banner models the design size: 950,000 records into 2^20 leaves
-        // a 98,576-slot reserve, replacement births drain it by tick 149 (~2.9 simulated
-        // years) and the population then decays monotonically 949,666 -> 825,347 with no
-        // parameter able to move the wall, because "closing it properly needs slot
-        // RECYCLING in NpcPool". This runs the REAL MacroSim against a reserve squeezed
-        // down to kRoom slots so the same wall arrives in seconds, and shows recycling
-        // closing it. Nothing here is a stub: the only thing that differs between the two
-        // runs is `set_recycling`.
         constexpr std::uint32_t kSeeded = 3000;
         constexpr std::uint32_t kRoom = 60;     // reserve slots the demographic pass gets
         constexpr int kTicks = 250;             // 4.8 simulated years at 7 days/tick
@@ -943,9 +781,6 @@ static void test_npcpool_all() {
             MacroSim sim;
             sim.init();
             MacroParams p{};   // targetPopulation 0 -> latch the seeded size
-            // Squeeze the reserve: room = reserve_remaining() - reserveFloor == kRoom at
-            // the start of the run, for both modes, so the ONLY difference is whether
-            // deaths give slots back.
             p.reserveFloor = pool.reserve_remaining() - kRoom;
 
             bool wallHit = false;
@@ -957,10 +792,6 @@ static void test_npcpool_all() {
                 out.deaths += st.deaths;
                 out.blocked += st.birthsBlocked;
                 if (st.living < out.minAlive) out.minAlive = st.living;
-                // Once the plast is gone no birth can ever be granted again, so the
-                // population is structurally unable to recover: that is the "decays
-                // monotonically, no parameter moves it" claim in [macro_sim.h]'s banner,
-                // checked rather than quoted.
                 if (wallHit && st.living > prevLiving) out.roseAfterWall = true;
                 if (st.birthsBlocked > 0u && st.births == 0u) wallHit = true;
                 prevLiving = st.living;
@@ -998,9 +829,6 @@ static void test_npcpool_all() {
         // Births past the tail's kRoom slots can only have come from the queue.
         CHECK(open.reuses + kRoom >= open.births);
         CHECK(open.alive > wall.alive);              // strictly more people, same params
-        // Stationary, not merely non-empty: the closed loop holds the latched target.
-        // 5% is the guard rail, not the claim — the modelled band for this algorithm is
-        // a fraction of a percent ([suite_macrosim.inl] block 1 measures +0.00..+0.12%).
         CHECK(open.alive >= kSeeded - kSeeded / 20u);
         CHECK(open.alive <= kSeeded + kSeeded / 20u);
         CHECK(open.minAlive >= kSeeded - kSeeded / 20u);

@@ -1,42 +1,14 @@
-// prebuild — гейт лифтового Prebuild (инкремент 2, elevators-2x2.md).
-//
-// Включается в game_test.cpp: CHECK-макрос и using-декларации оттуда. Всё,
-// кроме входной точки test_prebuild_all(), живёт в namespace prebuild_test.
-//
-// Что пинится, и почему только это:
-//
-//   1. БИТ-ИДЕНТИЧНОСТЬ ПУТЕЙ: этаж, построенный воркером через
-//      RebakeScheduler::start_prebuild (мировая половина в нерезидентный
-//      слот), == этаж синхронного ensure_loaded — байт в байт по
-//      snapshot_floor (типы, маски, суб-материальные страницы: вся геометрия
-//      и вся вода правил). Плюс ecs-половина: тот же player-designate, та же
-//      численность пула, тот же антураж по счётчикам. Это ЕДИНСТВЕННОЕ
-//      определение корректности Prebuild: он обязан быть неотличим от
-//      обычного входа на этаж.
-//   2. RESTORE-ВЕТКА ИСПОЛНЯЕТСЯ ВОРКЕРОМ: хук set_floor_restore зовётся на
-//      НЕ-главном потоке — ключевой замер плана («доминирует чтение снимка
-//      6.4 с, Prebuild обязан крыть restore») без этого прятал бы 98% работы
-//      на главном. И восстановленное реально ОТЛИЧАЕТСЯ от генерации
-//      (снимок с мутацией != прежний мир), иначе «restore прошёл» было бы
-//      недоказуемо.
-//   3. ПРОТОКОЛ: один Prebuild за раз (второй begin в полёте — отказ),
-//      prebuild_floor() отвечает этажом в полёте и kNoFloor после finish,
-//      cancel возвращает слот, отменённый планировщиком Prebuild никогда не
-//      отдаёт take_prebuilt() == true (результат — мусор по контракту).
-//
-// Nav здесь НЕ проверяется намеренно: запекание — собственность
-// RebakeScheduler (закон дверей), его гейт — suite_rebake.
 #include <atomic>
 #include <chrono>
 #include <functional>
 #include <thread>
 #include <vector>
 
-#include "game/floor_gen.h"    // generate_floor — эталон «мутация видна»
-#include "game/floor_spec.h"   // FloorKind, floor_spec
-#include "game/floor_stream.h" // FloorStreamer — предмет теста
-#include "game/rebake.h"       // RebakeScheduler::start_prebuild/take_prebuilt
-#include "game/save.h"         // snapshot_floor, floor_file_write/read
+#include "game/floor_gen.h"
+#include "game/floor_spec.h"
+#include "game/floor_stream.h"
+#include "game/rebake.h"
+#include "game/save.h"
 #include "world/level_stack.h"
 #include "world/macro_grid.h"
 #include "world/world.h"
@@ -54,11 +26,6 @@ struct PathResult {
     std::uint32_t pipeCells = 0;
 };
 
-// Прогнать ОДИН путь загрузки этажа `number` в собственном свежем мире-стеке
-// и снять всё сравнимое. viaPrebuild выбирает путь; restoreFile != nullptr
-// вешает хук восстановления из этих байтов (hookOnOtherThread получает, на
-// чужом ли потоке хук исполнился). Стек локален и умирает со скоупом — два
-// пути никогда не держат четыре World одновременно.
 PathResult run_path(bool viaPrebuild, int number, std::uint32_t seed,
                     const std::vector<std::uint8_t>* restoreFile,
                     std::atomic<bool>* hookOnOtherThread) {
@@ -99,9 +66,6 @@ PathResult run_path(bool viaPrebuild, int number, std::uint32_t seed,
         RebakeScheduler sched;
         sched.start_prebuild(std::move(job));
         CHECK(sched.baking());
-        // Часы — та же проекция wall-clock -> сим-тики, что в кадровом цикле
-        // (8 мс = 1 тик); потолок 120 с даёт КРАСНЫЙ CHECK вместо вечного
-        // цикла, если передача владения сломана.
         bool done = false;
         const auto t0 = std::chrono::steady_clock::now();
         while (!done && std::chrono::steady_clock::now() - t0 <
@@ -137,13 +101,6 @@ PathResult run_path(bool viaPrebuild, int number, std::uint32_t seed,
         out.antCloths = ab->cloths.size();
         out.pipeCells = ab->pipeCells;
     }
-    // ФРОНТИР РОЖДЁН ВМЕСТЕ С ЭТАЖОМ (лифт-лимб, шаг 2) — и синхронным путём,
-    // и воркером: повторное раскрытие на готовом мире не находит ни одной
-    // страницы, то есть главному потоку в кадре входа остаются одни пробы.
-    // Источники обязаны быть: на этаже без подвижной материи чек был бы
-    // зелёным и там, где фронтир не раскрывали вовсе. ПОСЛЕ снимка — чтобы
-    // красный прогон не подправил сравниваемый мир. ПОЛЯРНОСТЬ: снять вызов
-    // floor_open_frontier в build_world_half [game/floor_stream.cpp].
     const giga::FloorFrontierStats again =
         giga::floor_open_frontier(stack.layer(r.layer));
     CHECK(again.sources > 0);
@@ -172,9 +129,6 @@ void generate_branch_bit_identical() {
 
 // Гарантия 2: restore-ветка бит-в-бит, и у Prebuild её исполняет ВОРКЕР.
 void restore_branch_bit_identical_and_on_worker() {
-    // Источник снимка: настоящий этаж + отличимая мутация (пролом первой
-    // полностью солидной клетки). Мутация обязательна: без неё «restore
-    // прошёл» неотличим от «restore тихо упал и этаж перегенерировался».
     std::vector<std::uint8_t> file;
     {
         World src;

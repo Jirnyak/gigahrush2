@@ -1,12 +1,3 @@
-// RPG progression — the port of the reference `systems/rpg.ts`.
-//
-// The reference pins three XP-curve values in its OWN source comment
-// (xpForLevel(2)=100, (5)=295, (10)=1020). Those are the highest-value checks in
-// this file: they are the reference author's stated intent, not this port's
-// arithmetic restated, so they catch a transcription error the formula itself
-// cannot. Everything else is either a shape property (monotonicity, asymptote
-// ceilings, inverse-never-zero) or a hand-computed reference value.
-
 static void test_rpg_curve() {
     // The three values the reference comment pins.
     CHECK(xp_for_level(2) == 100);
@@ -59,9 +50,6 @@ static void test_rpg_derived() {
     CHECK(max_psi(r) == 100);
     CHECK(max_hp(r) == 100);
 
-    // Every multiplier is x1.000 at zero points. This is the check that a wrong
-    // shape (e.g. an asymptotic stat coded as linear) most often survives, so it is
-    // worth stating for all nine.
     CHECK(str_melee_dmg_mult_e3(r) == 1000);
     CHECK(agi_move_speed_mult_e3(r) == 1000);
     CHECK(agi_attack_speed_mult_e3(r) == 1000);
@@ -78,7 +66,6 @@ static void test_rpg_derived() {
     CHECK(str_melee_dmg_mult_e3(r) == 1500);
     CHECK(max_hp(r) == 150);
 
-    // LINEAR: AGI move speed, +3%/point (владелец 2026-12-01; эталон — +1%).
     r = fresh_rpg(1);
     r.attr[static_cast<std::size_t>(Attr::Agi)] = 25;
     CHECK(agi_move_speed_mult_e3(r) == 1750);
@@ -88,9 +75,6 @@ static void test_rpg_derived() {
     r.attr[static_cast<std::size_t>(Attr::Int)] = 20;
     CHECK(max_psi(r) == 120);
 
-    // INVERSE: 1/(1 + p*k). AGI attack cooldown at k=0.02 — 10 points gives
-    // 1/1.2 = 0.8333 -> 833, and the value must always be BELOW 1000 (faster) and
-    // never reach 0 no matter how many points go in.
     r = fresh_rpg(1);
     r.attr[static_cast<std::size_t>(Attr::Agi)] = 10;
     CHECK(agi_attack_speed_mult_e3(r) == 833);
@@ -135,9 +119,6 @@ static void test_rpg_derived() {
 }
 
 static void test_rpg_melee_and_psi() {
-    // The reference's two-branch melee rule, and the branch is easy to get wrong:
-    // WITH a weapon, damage is weaponDamage + (level-1); BARE HANDED the weapon
-    // number is ignored entirely and damage is the level itself.
     RpgStats r = fresh_rpg(1);
     CHECK(melee_damage(r, 0, 999) == 1);      // bare hands at level 1: 1, not 999
     CHECK(melee_damage(r, 1, 25) == 25);      // armed at level 1: no level bonus
@@ -155,9 +136,6 @@ static void test_rpg_melee_and_psi() {
     r = fresh_rpg(5);
     CHECK(melee_damage(r, 1, 0) == 4);
 
-    // (Блок «цена пси после ИНТЕЛЛЕКТА» снесён 2026-09-30 вместе с
-    // `adjusted_psi_cost`: применителя у неё не было ни одного. Сам множитель
-    // `int_psi_cost_mult_e3` жив и проверяется выше.)
 }
 
 static void test_rpg_xp_sources() {
@@ -181,10 +159,6 @@ static void test_rpg_xp_sources() {
     CHECK(xp_for_monster_kill(MobKind::Panelnik, 1) == 10);
     CHECK(xp_for_monster_kill(MobKind::Paupsina, 1) == 10);
 
-    // ЦЕНА — ДАННЫЕ (verbs-xp.md О1). Читатель отвечает строкой таблицы у
-    // КАЖДОГО вида, и строка не ноль: убийство без цены — ловушка timaert
-    // («опыт = цена» при нулевой колонке даёт ноль). Мутация «читатель вернул
-    // литерал 10» краснеет на 34 видах с авторской ценой.
     std::uint32_t authored = 0;
     std::uint64_t sum = 0, fnv = 1469598103934665603ull;
     for (std::size_t k = 0; k < kMobKindCount; ++k) {
@@ -209,9 +183,6 @@ static void test_rpg_xp_sources() {
         fnv = (fnv ^ v) * 1099511628211ull;
     }
 
-    // Отпечаток всех цен на уровнях 0..12 — НЕ пин (цена — контент, автор
-    // правит её свободно), а число в логе: до О1 тот же проход по switch и
-    // литералу давал «сумма 403107, отпечаток 08bb6905910a281a».
     std::fprintf(stderr, "[xp] цены данными: видов %zu (своя цена у %u), "
                  "убийство человека %u; сумма %llu, отпечаток %016llx\n",
                  kMobKindCount, authored, static_cast<unsigned>(kVerbXp[kVerbKill]),
@@ -291,9 +262,6 @@ static void test_rpg_award_and_spend() {
     CHECK(r.xp == xpBefore);
     CHECK(r.level == 3);
 
-    // AT THE CAP: xp is zeroed, no further levels, and the flag says so. A capped
-    // character accumulating xp forever is how the reference's u32 would eventually
-    // wrap.
     r = fresh_rpg(kRpgLevelCap);
     a = award_xp(r, 1000000);
     CHECK(a.atCap);
@@ -413,13 +381,6 @@ static void test_rpg_random_build() {
     CHECK(static_cast<int>(capped.attr[0]) + capped.attr[1] + capped.attr[2] == 254);
 }
 
-// ---- Анкета рождается с записью (шаг 2 анкеты, S30 п.7) --------------------
-//
-// Судится: каждая посеянная запись несёт ПОЛНЫЙ лист — уровень 1..10 и ровно
-// (уровень − 1) розданных очков, — а не чистый бланк с одним байтом уровня; и
-// тело, воплощённое игроком, держит ровно лист СВОЕЙ строки (с шага 3 его
-// кладёт `embody` из строки; до того `embody_as_player` роллил тот же лист сам
-// тем же сидом — гейт пережил замену без правки).
 static void test_rpg_born_with_the_row() {
     NpcPool pool;
     pool.init();
@@ -461,15 +422,8 @@ static void test_rpg_born_with_the_row() {
                       sizeof(RpgStats)) == 0);
 }
 
-// ---- Шаг 3 анкеты: ОДНА ДВЕРЬ ВОПЛОЩЕНИЯ ------------------------------------
-//
-// Судится: (1) любое тело, воплощённое обычным `embody`, несёт лист СВОЕЙ строки
-// бит-в-бит — лист не привилегия носителя камеры; (2) житель-убийца получает
-// опыт (компонент — лицензия, и теперь она у каждого тела), а уровень жертвы
-// читается с её ЖИВОГО листа, не с устаревшей строки; (3) `fold_back` сливает
-// нажитое обратно в строку, и повторное воплощение продолжает с того же места.
 static void test_rpg_one_door_of_embodiment() {
-    LevelStack deathStack; // труп раскладывается в кадре слоя (CANON S28)
+    LevelStack deathStack;
     deathStack.push_layer();
     NpcPool pool;
     pool.init();
@@ -540,13 +494,6 @@ static void test_rpg_one_door_of_embodiment() {
                  resumed ? "продолжает" : "С НУЛЯ");
 }
 
-// ---- Шаг 5 анкеты: ЛИСТ ЕДЕТ В СЕЙВ СТРОКОЙ ПУЛА ---------------------------
-//
-// Судится путём F5/F9 без приложения: тело стоит, лист вырос (опыт, уровень,
-// очко); `sheets_to_rows` кладёт живые листы в строки, `save_rows` →
-// `load_rows` в новый пул, воплощение из него — лист тот же. Тело при этом
-// не свёрнуто (F5 мир не останавливает). Второго пути листа в сейве нет: поле
-// `rpg` снимка снесено (v31), поэтому без `sheets_to_rows` нажитое пропало бы.
 static void test_rpg_sheet_rides_the_row_save() {
     NpcPool pool;
     pool.init();
@@ -595,14 +542,8 @@ static void test_rpg_sheet_rides_the_row_save() {
                  okN ? "тот же" : "ПОТЕРЯН");
 }
 
-// ---- Integration: XP actually lands on a real kill -------------------------
-//
-// Everything above tests the formulas in isolation. This tests the WIRING, which
-// is the part that can be complete and still dead: `rpg.h` existed, compiled and
-// passed its whole suite while nothing in src/ read it. The check is therefore not
-// "does award_xp work" but "does killing a monster reach award_xp at all".
 static void test_rpg_kill_awards_xp() {
-    LevelStack deathStack; // труп раскладывается в кадре слоя (CANON S28)
+    LevelStack deathStack;
     deathStack.push_layer();
     Registry reg;
     NpcPool pool;
@@ -695,22 +636,10 @@ static void test_rpg_kill_awards_xp() {
 }
 
 
-// ---------------------------------------------------------------------------
-// RPGCMBT — formulas must reach the swing / shot sites in combat.cpp
-// ---------------------------------------------------------------------------
-// suite_rpg already pins melee_damage / agi_*_mult_e3 arithmetic in isolation.
-// Before RPGCMBT those helpers had ZERO callers in combat.cpp: a level-20 STR
-// brute swung for the same fist damage as a fresh spawn. This drives the real
-// player_melee_step / player_ranged_step entry points and asserts the scaled
-// numbers land on MobRef::hp and PlayerMelee/PlayerRanged::cooldownMs.
-//
-// Identity contract (no RpgStats component): raw table values — the same path
-// test_player_shoots exercises, so that pin stays green without edits.
 static void test_rpg_combat_wire() {
     const float dt = kSimDt;
     EventBus bus;
 
-    // ---- 1. Melee bare fists, NO RpgStats → table dmg + table CD ------------
     {
         Registry reg;
         NpcPool pool;
@@ -749,8 +678,6 @@ static void test_rpg_combat_wire() {
                                 /*tick=*/1u) == true);
         CHECK(reg.get<MobRef>(mob).hp ==
               hp0 - static_cast<std::int16_t>(fist.dmg));
-        // S22: темп замаха — ДЛИНА ОКНА `swing` на слоте тела, и число то же
-        // самое, только в тиках (перевод вверх, [core/tick.h] ms_to_ticks).
         CHECK(acting_what(reg.get<Acting>(self), ActSlot::Body, 1u) == kActSwing);
         CHECK(act_slot(reg.get<Acting>(self), ActSlot::Body).durTicks ==
               ms_to_ticks(fist.cooldownMs));
@@ -815,7 +742,6 @@ static void test_rpg_combat_wire() {
               ms_to_ticks(static_cast<std::uint32_t>(expectCd)));
     }
 
-    // ---- 3. Ranged, NO RpgStats → table cooldown (identity) ----------------
     {
         Registry reg;
         NpcPool pool;
@@ -864,7 +790,6 @@ static void test_rpg_combat_wire() {
               ms_to_ticks(def->cooldownMs));
     }
 
-    // ---- 4. Ranged, high AGI → shortened cooldown --------------------------
     {
         Registry reg;
         NpcPool pool;
@@ -924,11 +849,6 @@ static void test_rpg_combat_wire() {
     }
 }
 
-// ВСЕЛЕНИЕ СО СВОЕЙ АНКЕТОЙ (шаг 4 анкеты; владелец 2026-11-30 отменил POSRPG
-// «лист следует за разумом»): добровольный прыжок камеры переносит только
-// СЧЁТЧИКИ носителя (убито, выстрелы/попадания), лист остаётся у своего тела —
-// вселился в старика, стал стариком. transfer_player_progression — общий штамп
-// (main.cpp possess_nearest_survivor зовёт его после переноса камеры).
 static void test_rpg_possess_transfer() {
     Registry reg;
     NpcPool pool;
@@ -946,8 +866,6 @@ static void test_rpg_possess_transfer() {
     // Свой лист у жителя-цели, отличимый от листа игрока ниже.
     pool.rpg(idB) = random_rpg(8, idB);
 
-    // Player body + ordinary resident. Both carry their row's sheet: every
-    // embodiment lays it (шаг 3 анкеты), not only the player's.
     Entity from = embody_as_player(reg, pool, idA, layer);
     Entity to = embody(reg, pool, idB, layer);
     CHECK(from != entt::null);
@@ -1021,17 +939,8 @@ static void test_rpg_possess_transfer() {
     transfer_player_progression(reg, to, entt::null);
 }
 
-// jirnyak §19: death dumps the NPC 8×8 bag into Corpse (8 slots) then same-cell
-// Containers (kCellSize grid on the torus). Staged table loot (CorpseLootPending)
-// still fills first; inventory overflow lands in the cell container.
-//
-// finalize_deaths does not require a tag beyond Dead + optional NpcRef/MobRef —
-// MobTag is not a component in this codebase. Container::kind is a raw u8
-// holding a ContainerKind value (no Crate enumerator; RoomStash is fine).
-// Body Y is lowered by 0.45f when the Corpse is built, so the overflow box must
-// share the post-flatten cell, not merely the pre-death one.
 static void test_death_spills_inventory_to_corpse_and_cell() {
-    LevelStack deathStack; // труп раскладывается в кадре слоя (CANON S28)
+    LevelStack deathStack;
     deathStack.push_layer();
     Registry reg;
     NpcPool pool;
@@ -1075,9 +984,6 @@ static void test_death_spills_inventory_to_corpse_and_cell() {
     const std::uint32_t n = finalize_deaths(reg, deathStack, pool, bus, /*tick*/2);
     CHECK(n == 1);
     CHECK(reg.all_of<Corpse>(mob));
-    // C: труп несёт канонический 64-слотовый контейнер — ВСЯ сумка легла на
-    // труп (inventory_give стекует), перелив в ящик клетки не понадобился
-    // (путь остался страховкой на действительно полный труп).
     const Inventory& ci = reg.get<Container>(mob).inv;
     int foundA = 0, foundBCorpse = 0;
     for (int i = 0; i < kInvSlots; ++i) {
@@ -1117,13 +1023,6 @@ static void test_capability_seam() {
 }
 
 
-// ДВЕРЬ ОПЫТА — ЧИТАТЕЛЬ ДЕЯНИЙ (verbs-xp О2). Кадр игры — до восьми подшагов
-// сима, каждый со своим `finalize_deaths`, и ОДИН проход `deed_xp_step` до
-// единственной очистки шины. Опыт кладёт читатель, не смерть: цену деяние
-// везёт само (вид и уровень жертвы — в момент акта), и игрок не особенный —
-// убийца здесь житель с записью, рост здоровья ложится в его строку.
-// Мутации: «смерть начисляет сама» (опыт до читателя ≠ 0, после — двойной),
-// «деяние без цены» (вместо 119 — цена глагола 10 на каждое) — красные.
 static void test_xp_one_door_of_deeds() {
     LevelStack st;
     st.push_layer();
@@ -1154,19 +1053,16 @@ static void test_xp_one_door_of_deeds() {
     NpcId kid = kInvalidNpc, vid = kInvalidNpc, sid = kInvalidNpc, fid = kInvalidNpc;
     const Entity killer = person(vec3{10, 10, 4}, 1, kid);
 
-    // Подшаг 1: две Твари 1-го уровня (по 50).
     tvar(vec3{11, 10, 4}, killer);
     tvar(vec3{12, 10, 4}, killer);
     CHECK(finalize_deaths(reg, st, pool, bus, 1) == 2u);
     const std::uint32_t beforeReader = reg.get<RpgStats>(killer).xp;
     CHECK(beforeReader == 0u);   // смерть опыта не кладёт — дверь одна
 
-    // Подшаг 2: житель 5-го уровня по живому листу (19).
     const Entity victim = person(vec3{13, 10, 4}, 5, vid);
     reg.emplace<Dead>(victim, Dead{killer, 0});
     CHECK(finalize_deaths(reg, st, pool, bus, 2) == 1u);
 
-    // Подшаг 3: убил себя своим оружием и убит миром — опыта не стоят.
     const Entity self = person(vec3{20, 10, 4}, 1, sid);
     reg.emplace<Dead>(self, Dead{self, 0});
     const Entity fallen = person(vec3{22, 10, 4}, 1, fid);
@@ -1213,18 +1109,6 @@ static void test_xp_one_door_of_deeds() {
                  static_cast<int>(pool.max_hp(kid)));
 }
 
-// ОДНА ДВЕРЬ МНОЖИТЕЛЕЙ (CANON S30 п.7): нужды × ноша × ловкость — темп, сила
-// листа — обе силы хода, и у ЛЮБОГО тела, а не только у носителя камеры. Два
-// жителя без камеры: усталый, перегруженный и ловкий против незасеянного
-// (часы не пошли — темп 1, а не ×0.24 голода-жажды-изнеможения сразу).
-// Ведение исполняет заявку с темпом тела — скорость и замысел подъёма.
-// Мутации: «темп только у носителя камеры», «ведение без темпа», «сила не из
-// листа» — красные.
-// ПОХОДКА — ОДИН ЗАКОН ДЛЯ ЛЮБОГО ТЕЛА (владелец 2026-12-01: «игрок = NPC»; «бег
-// через Shift + расход ресурса, как в ГигаХруще 1»). Шаг и бег — две походки
-// одного дома ([game/guide.h]); прибавку бега сверх шага режет жажда
-// (`gait_speed`, доля `Climb::run` = запас воды); бег на опоре пьёт воду
-// (`kRunWaterPerSec`) у жителя и у носителя камеры одной ценой; шаг — бесплатен.
 static void test_gait_one_law_for_every_body() {
     // Дверь походки: заявка не выше шага — как есть; бег — шаг + доля прибавки.
     CHECK(gait_speed(kWalkSpeedMps, 0.0f) == kWalkSpeedMps);
@@ -1235,10 +1119,6 @@ static void test_gait_one_law_for_every_body() {
     CHECK(gait_speed(kRunSpeedMps, 0.0f) == kWalkSpeedMps);  // без воды — шагом
     CHECK(kFleeSpeed == kRunSpeedMps);                       // бегство — бег
 
-    // ШАГ — СВОЙСТВО ТЕЛА, ЗАКОН ФРУДА (владелец 2026-12-01): шаг тела =
-    // √(Fr·|g|·L), L = 0.53 роста. Опорное тело (рост по умолчанию, стандартная
-    // тяжесть) — ровно `kWalkSpeedMps`; своё — множитель `body_walk_scale`.
-    // Мутации: «множитель без роста», «без тяжести» — красные.
     {
         const float g0 = length(GravityField{}.global);
         CHECK(std::fabs(body_walk_scale(kDefaultHeightMm, g0) - 1.0f) < 1e-6f);
@@ -1419,11 +1299,6 @@ static void test_pace_one_door_for_every_body() {
                  static_cast<double>(vb));
 }
 
-// РАНГ — ПЕРЕПИСЬ (verbs-xp О5): счёт = нажитый опыт + стоимость сумки, по
-// всему пулу; воплощённого судит ЖИВОЙ лист тела (новее строки до свёртки).
-// Закрытая формула нажитого опыта сверяется с суммой порогов кривой на всех
-// уровнях. Мутации «кумулятив без последнего порога», «воплощённого судит
-// строка», «воплощённый посчитан дважды» — красные.
 static void test_rank_census_xp_plus_value() {
     // Нажитый опыт = Σ порогов до уровня + опыт сверх (закрытая формула).
     std::uint64_t sum = 0;
@@ -1492,12 +1367,6 @@ static void test_rank_census_xp_plus_value() {
                  static_cast<unsigned>(rc.top[0].id), rc.place);
 }
 
-// БОГАТСТВО ЗАПИСИ — ВТОРАЯ ОСЬ ПРОГРЕССА (verbs-xp О4; владелец 2026-12-01:
-// «опыт и богатство — две оси», «богатство — своё случайное число записи,
-// независимое от уровня»). Функция: равномерно на [0, 2·среднее], среднее —
-// профиля, оси независимы. Путь посева: часть ликвидаторов тратит на снаряжение
-// БОЛЬШЕ среднего профиля — при общем бюджете профиля это невозможно. Мутации
-// «бюджет = среднее профиля» (посев) и «богатство = уровню» — красные.
 static void test_record_wealth_own_axis() {
     const std::int32_t mean = 1200;
     std::int64_t sum = 0;
@@ -1526,9 +1395,6 @@ static void test_record_wealth_own_axis() {
     CHECK(std::fabs(rho) < 0.05);                         // оси независимы
     CHECK(record_wealth(0, 7u) == 0);
 
-    // Дверь кармана своим сидом: ликвидатор хрущей этажа 6. Снаряжение никогда
-    // не дороже богатства ЗАПИСИ — при общем бюджете профиля запись с малым
-    // богатством покупала бы на всё среднее (мутация — красная).
     const FloorSpec& spec = floor_spec(FloorKind::Khrushi);
     const std::uint16_t liq = static_cast<std::uint16_t>(Faction::Liquidators);
     const LootProfile* lo6 = loot_profile_pick(kLootProfiles, kLootProfileCount, liq, spec.name);
@@ -1593,4 +1459,3 @@ static void test_rpg_all() {
     test_death_spills_inventory_to_corpse_and_cell();
     test_capability_seam();
 }
-

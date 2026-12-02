@@ -1,23 +1,8 @@
-// Комната как объект (rooms-object инкремент B) — гейты плана:
-//
-//   1. ИЗОТРОПИЯ (гейт 1): объявление, повёрнутое по осям x<->y<->z, даёт
-//      идентично повёрнутый roomAt. Старая комната-КОЛОННА (hash без z) этот
-//      тест провалила бы — это и есть доказательство, что 2D умерло (S12.1).
-//   2. Ни одной клетки в двух комнатах, ни одной комнаты без клеток (гейт 2):
-//      пересечение считается вслух (overlapCells), пустая композиция —
-//      отказ (refused), не молчаливый мусор.
-//   3. WRAP (S1): зона на шве тора штампует по всем трём осям — сумма клеток
-//      по боксам == непустым клеткам roomAt в обоих положениях.
-//   4. RoomId бит-в-бит: одна последовательность объявлений — один результат,
-//      порядок объявления и есть источник устойчивости id между сессиями.
-//
-// Included from game_test.cpp like every suite; uses its CHECK.
-
-#include "game/floor_gen.h"  // rooms_declare — диспетч в объявитель модуля
-#include "game/floor_spec.h" // floor_spec(kind)
-#include "game/floors/khrushi/khrushi.h" // khrushi_rooms — тест обратной совместимости
+#include "game/floor_gen.h"
+#include "game/floor_spec.h"
+#include "game/floors/khrushi/khrushi.h"
 #include "game/room.h"
-#include "game/room_supply.h" // ОСНАЩЕНИЕ+ЗАПАС: оракул rebuild == инкремент
+#include "game/room_supply.h"
 
 // Повернуть клетку перестановкой осей perm: outAxis <- inAxis perm[outAxis].
 static void rooms_permute_cell(const int perm[3], int in[3], int out[3]) {
@@ -99,8 +84,6 @@ static void test_rooms_no_overlap_no_empty() {
 
 static void test_rooms_wrap_all_axes() {
     using namespace giga::game;
-    // Одна и та же зона 6x3x4 у шва и вдали от шва — счёт клеток обязан
-    // совпасть по каждой оси (S1: заворачивание всегда, по всем трём).
     for (int axis = 0; axis < 3; ++axis) {
         FloorRooms seam, mid;
         rooms_reset(seam);
@@ -125,8 +108,6 @@ static void test_rooms_wrap_all_axes() {
 
 static void test_rooms_deterministic_ids_and_alias() {
     using namespace giga::game;
-    // Одна последовательность объявлений — байт-в-байт один roomAt и один
-    // список: RoomId поедет в якоря агентов (S13.8) и обязан пережить сессию.
     FloorRooms a, b;
     for (FloorRooms* fr : {&a, &b}) {
         rooms_reset(*fr);
@@ -154,10 +135,6 @@ static void test_rooms_deterministic_ids_and_alias() {
     CHECK(a.room(999).cells == 0);
 }
 
-// Гейт инкремента C: модуль объявляет свои НАСТОЯЩИЕ комнаты — падик отдаёт
-// BSP-листья всех 42 ярусов, blame — гермолобби решётки; зоны не пересекаются
-// и не отвергаются; RoomId бит-в-бит между двумя объявлениями (устойчивость
-// между сессиями — источник в детерминизме плана).
 static void test_rooms_modules_declare() {
     using namespace giga::game;
     FloorRooms a, b;
@@ -222,9 +199,6 @@ static void test_rooms_modules_declare() {
     CHECK(saw6);
 }
 
-// Supply (инкремент D): выведенные таблицы глаголов живы, а полный пересчёт
-// (rebuild) и инкрементальный путь (supply_add_*) дают ПОБИТОВО одинаковый
-// вектор — гейт закона S12.4 «инкрементально, событием, а не опросом».
 static void test_rooms_supply_oracle() {
     using namespace giga::game;
     // Таблицы: у койки спать 17 (props.csv verbs), у хлеба есть и нажива
@@ -304,13 +278,6 @@ static void test_rooms_supply_oracle() {
     supply_add_item(fr, kNoRoom, bread, 5);
 }
 
-// ШОВ ТОРА: «метры → клетка» ОДНОЙ дверью, и она считает floor, а не усечение.
-//
-// Дефект был назван вслух 2026-11-08 и исправлен в тот же день: `room_at_pos`
-// усекала К НУЛЮ (`static_cast<int>(pos.x * 0.5f)`), поэтому −0.1 м давало
-// клетку 0 вместо 127 — вещь и тело на шве тора молча попадали в чужую
-// комнату, а решатель (`place_errand_step`) всё это время считал ту же клетку
-// через floor+wrap. Гейт проверяет ОБА конца шва и совпадение с примитивом.
 static void test_rooms_seam_metres_to_cell() {
     using namespace giga::game;
     // Клетка 127 — последняя по каждой оси; объявляем её целиком.
@@ -338,17 +305,8 @@ static void test_rooms_seam_metres_to_cell() {
     CHECK(room_at_pos(fr, vec3{256.5f, 256.5f, 256.5f}) == home);
 }
 
-// ЗАПАС ИДЁТ ЗА ПРЕДМЕТОМ НА КАЖДОМ ПЕРЕНОСЕ (ревью готового кода, 2026-11-14).
-// Оракул выше судит сам хук; здесь — что ВСЕ живые пути переноса его зовут:
-// экран обыска (взять слот, положить один — `container_take_slot` /
-// `container_put_one`), бросок на пол (`spawn_pickup`), спилл сумки умершего в
-// труп (`finalize_deaths`) и мобья добыча в трупе (`loot_dead_mobs`). Прежде
-// первые два и последние два шли мимо хука, и одна дверь утоления (CANON S27.1)
-// кормила «призраком» унесённого хлеба либо отвечала «здесь нечем» при полном
-// трупе. После каждого шага инкрементальный запас обязан совпасть с полным
-// пересчётом. Мутация «снять хук» на любом из пяти путей красит свою строку.
 static void test_rooms_supply_follows_every_transfer() {
-    LevelStack deathStack; // труп раскладывается в кадре слоя (CANON S28)
+    LevelStack deathStack;
     deathStack.push_layer();
     using namespace giga::game;
     Registry reg;
@@ -426,10 +384,6 @@ static void test_rooms_supply_follows_every_transfer() {
     CHECK(in_step());
 }
 
-// Назначение собственников комнат из политики FloorSpec::factionMix (S14.3):
-// жилые и хрущёвские комнаты получают детерминированных владельцев строго
-// из ненулевых фракций spec.factionMix (1..kFactionCount), нулевая смесь или
-// spec == nullptr даёт 0, а гермозоны blame / kRoomTagHermetic остаются 0.
 static void test_room_owners_from_spec() {
     using namespace giga::game;
 

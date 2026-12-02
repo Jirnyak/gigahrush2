@@ -1,7 +1,3 @@
-// Destruction suite — the universal carve ([world/destruct.h]), the sparse
-// sub-voxel fields it rides on ([world/subfield.h]), and the hardness table
-// ([world/material_props.h]). Included by world_test.cpp; uses its CHECK.
-
 #include <chrono>
 #include <thread>
 #include "world/anchor.h"
@@ -10,9 +6,6 @@
 #include "world/nav.h"
 #include "world/stain.h"
 
-// The sparse sub-field: uniform cells cost nothing, mixed cells page, pages
-// collapse back and recycle, and the WORST case is pinned to exactly the dense
-// array it would replace — the "degrades to 2 GB, never worse" contract.
 static void test_subfield() {
     SubFieldRegistry reg;
     CHECK(!reg.exists("sub_material"));
@@ -79,9 +72,6 @@ static void test_carve_roll() {
             ++removed;
     CHECK(removed > n * 2 / 5 && removed < n * 3 / 5);
 
-    // ПРЕДЕЛ ВЫНОСЛИВОСТИ (S16.5): ровно на четверти твёрдости — прежний закон
-    // (доля ~1/4), на единицу ниже — НИ ОДНОГО атома ни при каком хеше. Тот же
-    // удар по мягкой строке — прежний закон: порог — свойство материала.
     int atQuarter = 0, belowQuarter = 0, softBelow = 0;
     for (int i = 0; i < n; ++i) {
         const std::uint32_t h =
@@ -104,18 +94,10 @@ static void test_carve_roll() {
     CHECK(material_hardness(kMatConcrete) == 256);
 }
 
-// The pickaxe primitive against live geometry: certain removal at full power,
-// air-collapse of emptied cells, and the detachment handoff for what the hit
-// left hanging.
 static void test_carve_at() {
     CarveScratch scratch;
     CarveResult res;
 
-    // Two lone sub-voxels in an otherwise empty torus. Chipping one must (a)
-    // remove it, (b) find the survivor now floats unsupported and CONVERT it
-    // to rubble IN PLACE (закон владельца 2026-08-24, S16.5: потерявший
-    // связность кусок не исчезает и ничего не рождает — те же атомы
-    // становятся рыхлой строкой и дальше падают автоматом, как вода).
     {
         World w;
         w.grid().set_cell(10, 10, 10, kMatConcrete);
@@ -137,9 +119,6 @@ static void test_carve_at() {
         CHECK(!carve_at(w, 10, 10, 10, 4, 4, 4, 256, 2, scratch, res));
     }
 
-    // A single full cell floating in air is one 512-voxel component — exactly
-    // the detach limit — so chipping one voxel off casts the other 511 loose:
-    // они конвертируются в rubble НА МЕСТЕ (падать им дальше — автоматом).
     {
         World w;
         w.grid().fill_cell(20, 20, 20, kMatConcrete);
@@ -151,15 +130,6 @@ static void test_carve_at() {
         CHECK(sub_material_at(w, 20, 20, 20, 1, 0, 0) == kMatRubbleConcrete);
     }
 
-    // The same chip against a floating TWO-cell block: 1023 survivors SPAN THE
-    // SEAM, и прежний атомный лимит 512 объявлял их «слишком большими, чтобы
-    // быть оторванными» — блок висел в воздухе (репорт владельца, скриншот
-    // 2026-08-25: балки над прогрызенной дырой). Иерархический судья (узел =
-    // клеточный компонент, рёбра = AND граневых слоёв) обязан судить честно:
-    // весь блок конвертируется в рыхлого двойника и падает автоматом.
-    // …и по ВСЕМ ТРЁМ осям шва (изотропия S1): рёбра судьи — гранёвая
-    // бит-магия с своим сдвигом на каждую ось, ошибка в любом из шести
-    // сдвигов оставила бы висяк ровно на «своей» оси.
     for (int axis = 0; axis < 3; ++axis) {
         World w;
         const int nx = 30 + (axis == 0), ny = 30 + (axis == 1),
@@ -175,12 +145,6 @@ static void test_carve_at() {
         CHECK(sub_material_at(w, 30, 30, 30, 4, 4, 4) == kMatRubbleConcrete);
     }
 
-    // Сценарий скриншота: балка 4×4 сечением через ПЯТЬ клеток (40 слоёв ×
-    // 16 = 640 атомов > старого лимита 512), прикреплённая к ОПОРНОЙ плите.
-    // Опора — 26×26 = 676 полных клеток: больше узлового бюджета, «сам дом»
-    // (в пустом торе меньшая опора честно рыхлая — земли нет, держит
-    // размер). Отруб у самой плиты: балка конвертируется ЦЕЛИКОМ, плита —
-    // стоит бетоном.
     {
         World w;
         for (int y = 20; y <= 45; ++y)                // опорная плита x=40
@@ -221,14 +185,8 @@ static void test_carve_at() {
     }
 }
 
-// Layered materials: a plaster coat painted over a concrete cell reads back
-// per-sub-voxel, carves at plaster hardness, and reveals the concrete beneath —
-// the "краска снаружи, бетон внутри" example verbatim.
 static void test_carve_layers() {
     World w;
-    // Three cells in a row, ANCHORED into a 676-cell slab («сам дом» — больше
-    // узлового бюджета судьи): под новой аксиомой опоры голая полоса из трёх
-    // клеток в пустом торе честно рыхлая, её ничто не держит.
     for (int y = 37; y <= 62; ++y)
         for (int z = 37; z <= 62; ++z)
             w.grid().fill_cell(53, y, z, kMatConcrete);
@@ -274,21 +232,10 @@ static void test_carve_layers() {
     CHECK(vm->pages_in_use() == 0);
 }
 
-// The sphere carve: deterministic for a given seed, honours the falloff
-// radius, wraps the torus seam, and severs+hands-off a component the blast
-// disconnects while the anchored side stands.
 static void test_carve_sphere() {
     CarveScratch scratch;
 
-    // A 1-voxel-wide arm between a heavy anchor (2 full cells, 1024 voxels)
-    // and a light blob (1 full cell + arm stub, 514 voxels). Blasting the arm
-    // mid-span must destroy exactly the 3 arm voxels under the blast (power
-    // dwarfs hardness there), then detach the blob side (<= limit 1024) and
-    // keep the anchor side (> limit).
     auto build = [](World& w) {
-        // Якорь упирается в плиту 26×26 = 676 клеток: больше узлового
-        // бюджета судьи — «сам дом». Двухклеточный якорь без неё под новой
-        // аксиомой честно рыхлый: в пустом торе его ничто не держит.
         for (int y = 0; y <= 25; ++y)
             for (int z = 0; z <= 25; ++z)
                 w.grid().fill_cell(9, y, z, kMatConcrete);
@@ -320,8 +267,6 @@ static void test_carve_sphere() {
     CHECK(w.grid().mask(11, 10, 10).full());
     CHECK(w.grid().mask(12, 10, 10).test(sub_bit(0, 4, 4))); // ...stub too
     CHECK(w.grid().mask(12, 10, 10).test(sub_bit(2, 4, 4)));
-    // Blob is the AUTOMATON's now: конверсия на месте, маска стоит, падать
-    // ему дальше по гравитации фрейма (закон владельца 2026-08-24).
     CHECK(w.grid().mask(13, 10, 10).full());
     CHECK(sub_material_at(w, 13, 10, 10, 0, 0, 0) == kMatRubbleConcrete);
     for (const auto& d : res.detached) CHECK(d.mat == kMatConcrete);
@@ -347,19 +292,12 @@ static void test_carve_sphere() {
                res.detached[i].bit == res2.detached[i].bit;
     CHECK(same);
 
-    // Blast radius is respected: nothing outside the sphere was rolled. (The
-    // blob was removed by DETACHMENT, not by the blast — verified above by the
-    // destroyed/detached split.)
     for (const auto& d : res.destroyed) {
         const int bit = d.bit;
         const int ax = static_cast<int>(d.cell & 127u) * kSubDim + (bit & 7);
         CHECK(ax >= 99 && ax <= 101);
     }
 
-    // Torus seam: a blast centred at x=0 removes voxels from cells on BOTH
-    // sides of the wrap. Балка упёрта концом в плиту-«дом» (676 клеток), и
-    // малый кратер её не перерубает — детача нет; голая балка в пустом торе
-    // под новой аксиомой рыхлая с рождения.
     World s;
     for (int y = 0; y <= 25; ++y)
         for (int z = 0; z <= 25; ++z)
@@ -374,9 +312,6 @@ static void test_carve_sphere() {
     seam.seed = 77;
     CarveResult sres;
     carve_sphere(s, seam, scratch, sres);
-    // At minimum the four on-axis voxels (ax 1022,1023 | 0,1 at ay=az=44) are
-    // certain removals; off-axis rim voxels roll per seed. Both sides of the
-    // seam must be hit, and a small crater cannot sever the 4-cell beam.
     CHECK(sres.destroyed.size() >= 4);
     bool sawLeft = false, sawRight = false;
     for (const auto& d : sres.destroyed) {
@@ -395,11 +330,6 @@ static void test_carve_sphere() {
     CHECK(carve_sphere(w2, dead, scratch, res2) == 0);
 }
 
-// ПОРОГ — У АТОМА, НЕ У УДАРА (владелец 2026-11-29). В ролл идёт сила,
-// дошедшая до атома по спаду: удар 128 радиусом 2.2 атома в толще бетона
-// (256, порог 64) даёт d²=0 → 128, d²=1 → 101, d²=2 → 75 — катаются;
-// d²=3 → 48, d²=4 → 22 — ниже четверти, не снимаются НИКОГДА. Сравни ролл
-// с силой удара (а не атома) — d²≥3 начнут сниматься, тест покраснеет.
 static void test_carve_endurance_at_atom() {
     CarveScratch scratch;
     World w;
@@ -438,11 +368,6 @@ static void test_carve_endurance_at_atom() {
 }
 
 
-// ТОЧНОЕ ВЫРАВНИВАНИЕ ГРАНЕВЫХ БИТОВ — несущая часть закона: стаб держится
-// за плиту-«дом» ЕДИНСТВЕННЫМ атомным контактом через грань, по каждой из
-// трёх осей. Пары полных клеток к порче сдвига слепы (любой ненулевой мусор
-// попадает в единственный компонент полного соседа — мутация вживую это
-// показала); одноатомный контакт краснеет от любого неверного сдвига.
 static void test_detach_face_alignment() {
     CarveScratch scratch;
     CarveResult res;
@@ -472,17 +397,9 @@ static void test_detach_face_alignment() {
                     c[oth] = v;
                     w.grid().fill_cell(c[0], c[1], c[2], kMatConcrete);
                 }
-            // Стаб в (30,30,30): стержень по оси на (tan=4) + Г-образный
-            // кончик В ГРАНЕВОМ СЛОЕ на (tan=5): слой грани отличается от
-            // предыдущего — перенос не того слоя (z-семья мутаций) рвёт
-            // контакт, а не копирует его.
             for (int t = 0; t < 4; ++t)
                 put(w.grid(), 30, 30, 30, side == 0 ? 4 + t : 3 - t, 4, 4);
             put(w.grid(), 30, 30, 30, aFace, 5, 4);
-            // Мост в соседней клетке: контакт (tan=5) + колено (tan=6) +
-            // стержень до плиты на (tan=6). На линии (tan=4/5) вдоль оси
-            // материи НЕТ — мусор неверного СДВИГА (x/y-семья: биты падают
-            // на слой a=1/a=6 с теми же tan) ни во что не попадает.
             int b[3] = {30, 30, 30};
             b[axis] = 30 + dir;
             put(w.grid(), b[0], b[1], b[2], aTouch, 5, 4); // контакт
@@ -502,11 +419,6 @@ static void test_detach_face_alignment() {
         }
 }
 
-// СУДЬЯ СВЯЗНОСТИ НА ШВЕ (§60/§61, баг владельца 2026-08-26 «висящие
-// атомы»): ход АВТОМАТА (не карв!) рвёт мостик — крошка уехала/истаяла,
-// а развёртка отвязки бежала только при карве: сосед висел в пустоте.
-// detach_judge_cells обязан судить клетки изменённых масок и конвертнуть
-// отвязанное; опёртое (упирающееся в большой компонент) — не трогать.
 static void test_detach_judge() {
     static World w;
     // Опора: полная клетка. Мостик B и висюк A — атомы в соседней клетке:
@@ -541,15 +453,7 @@ static void test_detach_judge() {
     CHECK(sub_material_at(w, 20, 20, 20, 4, 4, 4) == kMatConcrete);
 }
 
-// ЗАКОН ОПОРЫ (CANON S20.5, решение владельца 2026-08-29): «подвижное — не
-// опора». Атом материала-среды (рыхлые двойники, вода) не передаёт опору
-// судье и не держит якорь. Корень бага «кучи дебриса у лестниц»: пока
-// rubble считался опорой, балка на куче жила до отъезда кучи, суд шёл
-// вслед движению, и каждый вердикт рождал новое rubble — петля. Теперь
-// балка, держащаяся только за кучу, рыхлеет ОДНИМ судом, а движение кучи
-// не пересуживает ничего. Обе полярности + сид от изменения + якорь.
 static void test_support_law() {
-    // Таблица: закон выведен из параметров строки (S16.2), не назначен.
     CHECK(material_bears_load(kMatConcrete));
     CHECK(!material_bears_load(kMatRubble));
     CHECK(!material_bears_load(material_rubble_of(kMatConcrete)));
@@ -582,9 +486,6 @@ static void test_support_law() {
         CHECK(sub_material_at(w, cx, cy, cz, 4, 4, 1) == kMatParquet);
     }
 
-    // ПОЛЯРНОСТЬ «рыхлое — не опора»: тот же мост из КРОШКИ — висюк
-    // конвертируется ОДНИМ судом, крошка не судится (идемпотентно) и
-    // маской стоит, плита цела.
     {
         CellType* pg = materialize_sub_page(w, ci);
         pg[bB] = kMatRubble;
@@ -603,9 +504,6 @@ static void test_support_law() {
         CHECK(detach_judge_cells(w, &cell32, 1, scratch, res) == 0);
     }
 
-    // ВХОДНАЯ РАЗВЁРТКА (collect_mobile_support_cells + судья): домен —
-    // клетки с подвижной материей и их соседи; новый висюк на новой крошке
-    // попадает в домен через клетку крошки и рыхлеет одним входным судом.
     {
         const int bD = sub_bit(6, 6, 0); // крошка
         const int bC = sub_bit(6, 6, 1); // висюк
@@ -635,8 +533,6 @@ static void test_support_law() {
                                  res) == 0);
     }
 
-    // ЯКОРЬ (S20.2): колонка, стоящая на рыхлом, мертва для World-пробы;
-    // масочная проба — уровень кэша, закона не знает (обе полярности).
     {
         static World wa;
         const int ax = 60, ay = 60, az = 60;
@@ -661,11 +557,6 @@ static void test_support_law() {
     }
 }
 
-// S18/S20.7 «ложь CarveResult»: щитовый атом НЕ числится уничтоженным.
-// Прежде carve пушил в destroyed ДО remove_key, а тот при щите молча
-// выходил — частицы летели из целого бетона, сев детача шёл от
-// несуществующих дыр, возврат врал. Обе полярности: под щитом карв
-// бессилен И честен (ноль в отчёте), без щита та же операция рубит.
 static void test_carve_shield_honesty() {
     static World w;
     w.grid().fill_cell(70, 70, 70, kMatConcrete);
@@ -699,9 +590,6 @@ static void test_carve_shield_honesty() {
     CHECK(!res.destroyed.empty());
 }
 
-// S20.7 «краска на несуществующей материи»: стейн вырезанного атома
-// чистится вместе с ним. Обе полярности: до карва пятно стоит, после —
-// нулевое.
 static void test_carve_clears_stain() {
     static World w;
     w.grid().fill_cell(75, 75, 75, kMatConcrete);
@@ -723,19 +611,11 @@ static void test_carve_clears_stain() {
     CHECK(sf->at(ci, bit, StainRGB{}) == StainRGB{});
 }
 
-// Кросс-пин двух словарей направлений (S20.7): nav-порядок инвертирован по
-// чётности против anchor_face_pack; мост — nav_dir_to_anchor_face. Сломается
-// любой словарь — красный компилятор ЗДЕСЬ, а не тихая грань не с той
-// стороны.
 static_assert(nav::nav_dir_to_anchor_face(0) == anchor_face_pack(0, -1));
 static_assert(nav::nav_dir_to_anchor_face(1) == anchor_face_pack(0, +1));
 static_assert(nav::nav_dir_to_anchor_face(2) == anchor_face_pack(1, -1));
 static_assert(nav::nav_dir_to_anchor_face(5) == anchor_face_pack(2, +1));
 
-// S20.5/D.3 «щит = земля»: компонент, касающийся щит-битов, опёрт по
-// определению — судья не рушит гермостену. Прежде это была надежда в
-// комментарии convert_nodes без единого теста. Обе полярности: столбик на
-// щите стоит, тот же столбик без щита рыхлеет целиком.
 static void test_judge_shield_is_ground() {
     static World w;
     // Отдельно стоящий столбик: 2 полные клетки = 2 узла < бюджета — без
@@ -764,17 +644,6 @@ static void test_judge_shield_is_ground() {
           material_rubble_of(kMatConcrete));
 }
 
-// §77: СИД В УЖЕ ЗАВЕДЁННОМ ДЕЛЕ НЕ ПЛАТИТ СВОИ 512 УЗЛОВ ЗАНОВО.
-//
-// Репро жалобы владельца «на карве иногда фризит»: снос хрущёвки сажал тысячи
-// сидов в ОДИН компонент, каждый обходил свои 512 узлов и сдавался — 82 944
-// отсечки за сессию, 595 мс на один карв из 232 клеток, полезной работы ноль.
-// Корень: ран, оборванный бюджетом, ОТКАТЫВАЛ свои пометки (правильно для
-// вывода об опоре, но вместе с ним выбрасывался и факт «дело заведено»).
-//
-// Сцена: плита заведомо больше бюджета и БЕЗ щита — значит любой флуд обязан
-// упереться в потолок. Сиды берутся вплотную к первому, чтобы гарантированно
-// попасть в те узлы, которые первый флуд успел обойти.
 static void test_judge_escalation_is_asked_once() {
     static World w;
     big_judge_reset();
@@ -797,13 +666,9 @@ static void test_judge_escalation_is_asked_once() {
     CarveScratch scratch;
     CarveResult res;
     const std::uint32_t before = detach_cap_events();
-    // Ни один атом не смеет уехать: компонент больше бюджета, вердикт малого
-    // суда — «не мне», дело у большого.
     CHECK(detach_judge_cells(w, seeds.data(), seeds.size(), scratch, res) == 0);
     const std::uint32_t caps = detach_cap_events() - before;
 
-    // ВОТ ОН, ГЕЙТ: отсечка считает РАЗНЫЕ компоненты, а не сиды. До правки
-    // здесь было ровно seeds.size() — каждый сид платил свои 512 узлов.
     CHECK(caps >= 1);              // дело обязано быть заведено
     CHECK(caps < seeds.size());    // но не каждым сидом заново
     CHECK(caps <= 2);              // на одном компоненте — один вопрос
@@ -814,16 +679,6 @@ static void test_judge_escalation_is_asked_once() {
     big_judge_reset();
 }
 
-// БОЛЬШОЙ СУД ([markoaudit/plans/big-judge.md] A-C). Что запинено:
-// (1) ТОР-ПЕРКОЛЯЦИЯ = ОПОРА — кольцо через весь тор оправдано, ни один
-//     атом не тронут (мутация «без проверки смещений» роняет ровно это);
-// (2) висячий ящик БОЛЬШЕ бюджета малого судьи получает вердикт «без
-//     опоры» и конвертируется в рыхлого двойника ЦЕЛИКОМ, маски стоят
-//     (масса бит-в-бит), конверсия идёт порциями (бюджет шага);
-// (3) башня на перколирующей плите ОПРАВДАНА — земля этажа опёрта тем же
-//     законом перколяции, отдельного понятия «земля» нет;
-// (4) валидация грязи: запись статики во время дела даёт пересуд
-//     (retries растёт), вердикт всё равно доезжает.
 static void big_judge_run_to_idle(World& w) {
     std::vector<std::uint32_t> dirty;
     for (int i = 0; i < 200000; ++i) {
@@ -895,7 +750,6 @@ static void test_big_judge() {
     }
 
     { // (4) грязь: запись статики ПОСЛЕ первой порции флуда — пересуд
-      // (retries), вердикт всё равно доезжает.
         World w;
         big_judge_reset();
         for (int x = 40; x < 49; ++x)

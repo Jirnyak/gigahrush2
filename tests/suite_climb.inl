@@ -1,18 +1,3 @@
-// ХОД ПРОТИВ ВЕСА — ИГРОВАЯ ПОЛОВИНА ЗАКОНА (CANON S30, вторая редакция
-// 2026-11-29).
-//
-// Физическая половина (подъём = своя скорость × сила/вес; ноги — ступень, хват
-// — вис; потолок не пускает; три гравитации) судится в
-// `test_climb_law@tests/world_test.cpp`. Здесь — то, что решает ведение:
-//   * дверь шага судит вертикаль по ХВАТУ тела: шаг вверх — вис, у тела с
-//     хватом он исполним (`up`), без хвата — `StepUp`; шаг вниз — не подъём;
-//   * единственный писатель ставит замысел — свою скорость, которую записал,
-//     каждому ведомому; шагу вверх — ещё и «вверх»;
-//   * ДОЗОР ХОДА: ведомое к зоне тело, не сдвинувшееся на меру хода дольше
-//     окна, помечено; окно — по способу исполнения (идёт или поднимается, по
-//     отчёту физики); ход и смена цели метку снимают;
-//   * заявители бросают цель, которую дозор назвал неисполнимой (наряд,
-//     прогулка; дело читает тот же предикат той же строкой — `place.cpp`).
 #include <cstdint>
 
 #include "ecs/components.h"
@@ -24,7 +9,7 @@
 #include "game/patrol.h"
 #include "game/wander.h"
 #include "game/zone_nav.h"
-#include "sim/physics.h"   // kContactSkin — тело стоит на полу вплотную
+#include "sim/physics.h"
 #include "world/clearance.h"
 #include "world/gravity.h"
 #include "world/macro_grid.h"
@@ -177,7 +162,6 @@ void watch_drops_the_unexecutable() {
     steer_claim(reg, e, t, SteerRank::Walk, target_zone(3u, kWalkSpeedMps));
     (void)guide_step(reg, zn, 0u, t, nullptr, nullptr);
     CHECK(!steer_stalled(reg, e, 3u));
-    // Метка про прежнюю цель ответом про новую не считается.
     reg.get<SteerProgress>(e).stalled = true;
     CHECK(!steer_stalled(reg, e, 1u));
 }
@@ -202,9 +186,6 @@ void claimants_drop_the_stalled_goal() {
         (void)ai_patrol_step(reg, zn, 0u, nullptr, 7u, nullptr);
         CHECK(reg.get<PatrolPlan>(e).zoneTo != 3u);
     }
-    // Прогулке грид обязателен (сторож края), поэтому под телом и по ходу — пол:
-    // иначе цель снял бы СТОРОЖ, а не дозор, и сцена мерила бы не то. Контроль —
-    // та же сцена без метки дозора: цель обязана остаться.
     for (int x = 19; x <= 23; ++x) grid.fill_cell(x, 20, 10, 1);
     for (int stalled = 0; stalled <= 1; ++stalled) {
         Registry reg;

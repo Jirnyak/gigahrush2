@@ -1,32 +1,3 @@
-// lightvis — запечённая видимость «лампа -> клетка светосетки»
-// ([game/light_vis_bake.h], план markoaudit/plans/light-visibility-bake.md).
-//
-// Включается в game_test.cpp: CHECK-макрос оттуда. Всё, кроме входной точки
-// test_lightvis_all(), живёт в namespace lightvis_test.
-//
-// Что проверяется, и почему только это:
-//
-//   1. Закон «кто твёрд для луча»: СУБВОКСЕЛЬ (S2 — луч локален; стена
-//      блокирует, реальная щель в почти полной клетке пропускает, неон
-//      светит из собственного тела, клетка лампы проходима принудительно).
-//   2. ПИН воспроизводимости (план §6.1): два бейка одного мира дают
-//      бит-идентичные клетки И одинаковый fnv — при РАЗНОМ числе потоков
-//      (merge детерминирован конкатенацией чанков в порядке ламп, что сильнее
-//      контракта [core/jobs.h]).
-//   3. ОРАКУЛ «не потерять свет» (план §6.2, главный тест инварианта «ошибка
-//      всегда посветить лишним»): на реальном этаже каждая лампа, достающая
-//      клетку ПРЯМЫМ субвоксельным лучом, обязана быть в её запечённом списке
-//      (либо честно вытеснена по вкладу при переливе). Референс — независимое
-//      плотное сэмплирование, бейк — sub_march: сверяются два разных кода.
-//      Обратная полярность ЖИВЁТ В ТЕСТЕ: тот же оракул против бейка по
-//      нарочно испорченной сетке (частичные клетки залиты монолитом) обязан
-//      найти потери — тест доказывает свои зубы каждый прогон
-//      (run-the-mutation).
-//   4. Мгновенность карва (план §6.3): дренаж dirty-клеток ТЕМ ЖЕ вызовом
-//      метит клетку светосетки, дистанционный фолбэк (CPU-эмуляция шейдерного
-//      слияния) немедленно видит лампу, а ребейк по пропатченным битсетам
-//      вписывает её в запечённый список.
-//   5. Вывод rDirty из R_max — формула из плана §3.2, падик = 5.
 #include <cstring>
 
 #include "game/floor_gen.h"
@@ -52,12 +23,6 @@ struct Rng {
     }
 };
 
-// Референс оракула — НЕЗАВИСИМАЯ субвоксельная правда: плотное сэмплирование
-// отрезка (шаг 0.06 м, четверть субвокселя) по маскам, с теми же двумя
-// поправками света, что у бейка (эмиссив прощён, клетка лампы проходима
-// принудительно). Бейк идёт ДРУГИМ кодом ([world/los] sub_march,
-// Amanatides-Woo) — совпадение ответов не гарантировано ничем, кроме физики:
-// это и делает оракул оракулом.
 bool ray_clear(const World& w, vec3 from, vec3 to) {
     const MacroGrid& g = w.grid();
     // Ближайший образ цели — луч идёт кратчайшей дугой тора.
@@ -96,12 +61,6 @@ bool ray_clear(const World& w, vec3 from, vec3 to) {
     return true;
 }
 
-// Лампа в списке клетки? id несут бит дилатации ([light_vis_bake.h]
-// kLampDilatedBit) — тождество по маске. При переливе — честность вытеснения:
-// каждый хранимый обязан иметь вклад не хуже кандидата; скор хранимого — с
-// дилатационным штрафом (+1), у кандидата штраф оракулу неизвестен (его
-// «дошёл» — плотное сэмплирование, у бейка тот же путь мог быть дилатацией),
-// поэтому граница консервативна ровно на величину штрафа.
 bool lamp_accounted(const LightVisBake& b, const LightVisLamp* lamps,
                     std::size_t cell, std::uint32_t lamp) {
     const std::uint32_t* row = b.cells.data() + cell * (1 + b.slots);
@@ -154,9 +113,6 @@ std::uint32_t oracle_lost_pairs(const World& w, const LightVisBake& b,
             if (giga::game::light_cell_score(L.pos, L.radiusM, cx, cy, cz) >
                 1.0f)
                 continue; // вне досягаемости — шейдер бы тоже не биннил
-            // Сэмплы клетки: центр + 4 разнесённых точки. Луч чист хотя бы к
-            // одному ⇒ свет физически достаёт клетку ⇒ лампа ОБЯЗАНА быть
-            // учтена в списке.
             const float m = giga::game::kLightVisCellM;
             const vec3 base{cx * m, cy * m, cz * m};
             const vec3 pts[5] = {
@@ -205,10 +161,6 @@ void make_floor_and_lamps(World& w, std::vector<LightVisLamp>& lamps) {
 }
 
 void solidity_law() {
-    // Кто твёрд для луча: СУБВОКСЕЛЬ, не клетка (S2: луч — локальный вопрос;
-    // урок 2026-08-20 — макро-предикат светил сквозь стены, полных клеток на
-    // падике 0.4%). Мир пустой, лампа и цель в воздухе, между ними клетка
-    // (8,5,5); луч идёт по субвоксельному ряду (sy=0, sz=0) этой клетки.
     World w;
     MacroGrid& g = w.grid();
     const CellType rock = 3; // любой неэмиссивный тип
@@ -227,10 +179,6 @@ void solidity_law() {
     CHECK(material_emits_light(neon)); // предпосылка закона, не вера
     g.fill_cell(8, 5, 5, neon);
     CHECK(giga::game::light_ray_passes(g, from, to));
-    // СТЕКЛО (колонка light_transparent, решение владельца 2026-08-24):
-    // материал НЕ светит, но ПРОЗРАЧЕН — свет проходит, материя стоит.
-    // Прощение по прозрачности, а не по эмиссивности: неон выше прошёл бы и
-    // по старому условию, стекло ловит именно новую колонку.
     const CellType glass = kMatGlass;
     CHECK(!material_emits_light(glass)); // предпосылка: не эмиттер
     CHECK(material_passes_light(glass)); // но прозрачен — из колонки
@@ -243,17 +191,11 @@ void solidity_law() {
     CHECK(giga::game::light_ray_passes(g, from, to));
 }
 
-// dirty_radius_derivation() жил здесь до чистки 2026-08-23: он пиновал вывод
-// радиуса грязного шара (light_dirty_radius_cells). Дренаж «тем же кадром»
-// вырезан вместе с грязной веткой шейдера (закон владельца 2026-08-22: свет
-// ДОГОНЯЕТ мир) — тестировать больше нечего.
-
 void pin_and_oracle_on_a_real_floor() {
     World w;
     std::vector<LightVisLamp> lamps;
     make_floor_and_lamps(w, lamps);
 
-    // --- ПИН: бит-идентичность при разном числе потоков (план §6.1) ------
     LightVisBake a, b;
     giga::game::bake_light_visibility(w.grid(), lamps.data(), lamps.size(),
                                       kSlots, a, /*threads=*/1);
@@ -268,28 +210,16 @@ void pin_and_oracle_on_a_real_floor() {
                 static_cast<unsigned long long>(giga::game::light_vis_fnv(a)),
                 a.litCells, a.maxPerCell);
 
-    // --- ОРАКУЛ, прямая полярность: потерь света нет (план §6.2) ---------
     std::uint32_t tested = 0;
     const std::uint32_t lost = oracle_lost_pairs(w, a, lamps, tested);
     CHECK(tested > 150); // выборка настоящая, не вырожденная
     CHECK(lost == 0);
 }
 
-// ОБРАТНАЯ полярность оракула (run-the-mutation) на ПОСТРОЕННОЙ сцене —
-// случайный этаж не гарантирует детерминированной потери, а тест обязан
-// быть красным на мутации каждый прогон. Сцена: сплошная стена-плоскость
-// между лампой и клеткой, в стене субвоксельная щель точно по лучу.
-// Реальная сетка: референс видит свет, бейк включает лампу. Мутация «щель
-// замурована» (ровно та ошибка, от которой защищает закон «твёрд =
-// субвоксель»): референс по НАСТОЯЩЕЙ сетке всё ещё видит свет, а
-// бейк-мутант лампу теряет — предикат оракула нарушен, у теста есть зубы.
 void oracle_reverse_polarity_constructed() {
     World w;
     MacroGrid& g = w.grid();
     const CellType rock = 3;
-    // Стена — ДВЕ сплошные плоскости x=8,9 (толщина 4 м = клетка светосетки):
-    // в обход не облететь, а легальная протечка дилатации на 1 клетку от
-    // углов передней грани до цели не дотягивается — цель на 2 клетки глубже.
     for (int z = 0; z < kMacroDim; ++z)
         for (int y = 0; y < kMacroDim; ++y) {
             g.fill_cell(8, y, z, rock);
@@ -303,9 +233,6 @@ void oracle_reverse_polarity_constructed() {
     const int tcx = 6, tcy = 2, tcz = 2;
     const std::size_t targetCell = giga::game::light_vis_index(tcx, tcy, tcz);
     const vec3 centre{26.0f, 10.0f, 10.0f};
-    // Щель по лучу: отрезок пересекает клетки стены (8,4,4) и (9,4,4) при
-    // y=z≈9.81..9.89 — локальные субвоксели (6..7, 6..7); чистим канал 2×2
-    // на всю толщину обеих клеток.
     for (int wx = 8; wx <= 9; ++wx)
         for (int sx = 0; sx < 8; ++sx)
             for (int sy = 6; sy < 8; ++sy)
@@ -318,10 +245,6 @@ void oracle_reverse_polarity_constructed() {
                                       real, /*threads=*/2);
     CHECK(lamp_accounted(real, lamps.data(), targetCell, 0)); // бейк честен
 
-    // БИТ ДИЛАТАЦИИ ([light_vis_bake.h] kLampDilatedBit, находка №1 аудита
-    // 2026-08-23): клетка (5,2,2) — первая ЗА стеной; со щелью луч к её
-    // центру прямой (бит чист), без щели она достижима только расширением от
-    // передних клеток — бит обязан стоять, чтобы ранг штрафовал перекрытую.
     const auto raw_id_at = [&](const LightVisBake& b, int cx, int cy, int cz,
                                bool* found) -> std::uint32_t {
         const std::size_t cell = giga::game::light_vis_index(cx, cy, cz);
@@ -402,9 +325,6 @@ void carve_expands_same_call() {
     }
     CHECK(lampId >= 0); // на настоящем этаже перекрытая пара обязана найтись
 
-    // «Карв»: пробить ТОЛСТЫЙ тоннель (куб 3³ вокруг каждой точки отрезка,
-    // как сделал бы carve_sphere радиуса ~2 м) от лампы к центру клетки —
-    // очистить все твёрдые макроклетки коридора.
     const LightVisLamp& L = lamps[static_cast<std::uint32_t>(lampId)];
     const float m4 = giga::game::kLightVisCellM;
     vec3 to{(tcx + 0.5f) * m4, (tcy + 0.5f) * m4, (tcz + 0.5f) * m4};
@@ -437,11 +357,6 @@ void carve_expands_same_call() {
     }
     CHECK(!dirty.empty()); // стена была настоящей
 
-    // (Шаги «мгновенности» — дренаж dirtyGen + грязный фолбэк — жили здесь до
-    // чистки 2026-08-23; инвариант «свет тем же кадром» снят владельцем, свет
-    // догоняет мир патчем. Осталась сама догоняющая половина:)
-    // Фоновый ребейк (снапшот масок снимается заново — поклеточного
-    // патча у света нет) ужимает и ВПИСЫВАЕТ лампу.
     LightVisBake after;
     giga::game::bake_light_visibility(w.grid(), lamps.data(), lamps.size(),
                                       kSlots, after, /*threads=*/2);
@@ -455,11 +370,6 @@ void carve_expands_same_call() {
     CHECK(present); // дыра пробита — ребейк обязан увидеть лампу в клетке
 }
 
-// Дельта-патч (carve-hitch.md §3): частичное допекание только затронутых
-// ламп. Обе полярности: ДО патча лампа за стеной отсутствует в списке клетки
-// (конструкция пары это гарантирует), ПОСЛЕ применения — присутствует; при
-// этом ни одна старая запись не теряется (слияние — только добавки), а патч
-// бит-идентичен при разном числе потоков (тот же контракт, что у полного).
 void delta_lamp_patch() {
     World w;
     std::vector<LightVisLamp> lamps;
@@ -653,9 +563,6 @@ void cache_roundtrip_key_and_corruption() {
     CHECK(decoded.packedMeanPerCell == baked.packedMeanPerCell);
     CHECK(decoded.bakeMs == 0.0f);
 
-    // Content-addressed key invariants: identical inputs match; mutating a
-    // submask bit, cell type, emitter position, emitter radius, slot capacity,
-    // or emitter count changes the key.
     CHECK(giga::game::light_vis_cache_key(w.grid(), lamps.data(),
                                           lamps.size(), kSlots) == key);
     {
@@ -695,9 +602,6 @@ void cache_roundtrip_key_and_corruption() {
     CHECK(giga::game::light_vis_cache_key(w.grid(), lamps.data(),
                                           lamps.size() - 1u, kSlots) != key);
 
-    // Negative decode mutations: truncation, bad magic, wrong/corrupted key,
-    // payload checksum mismatch (header and tail), and trailing garbage must
-    // return false without mutating the output.
     LightVisBake reject;
     reject.slots = 77u;
     CHECK(!giga::game::light_vis_cache_decode(blob.data(), 0u, key, reject));

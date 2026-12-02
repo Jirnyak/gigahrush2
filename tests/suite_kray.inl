@@ -1,22 +1,10 @@
-// СТОРОЖ КРАЯ — СУД ([game/guide.h] steer_off_edge, CANON S26.5).
-//
-// РЕШЕНИЕ ВЛАДЕЛЬЦА 2026-11-12: тело само не шагает туда, где падение ранит;
-// сторож стоит в двери ведения. До него сторожа не было нигде: бегство,
-// погоня и идти-на-шум вели вслепую, а цена обрыва в полях нава отговаривала
-// только цели вида «зона» и только внутри зоны.
-//
-// ЧТО СУДИТСЯ: высота края выведена из закона удара и тяги ЭТОГО мира; обрыв
-// распознаётся в шести системах гравитации; граница — ровно безвредная
-// высота; стена и ступень краем не считаются; единственный писатель скорости
-// останавливает тело у края владеемым нулём — и это проверено ХОДОМ через
-// настоящий солвер, в обе полярности (со сторожем стоит, без него падает).
 #include <cmath>
 #include <cstdint>
 
 #include "ecs/components.h"
 #include "ecs/registry.h"
-#include "game/ai.h"       // decider_of — у вещи решателя нет
-#include "game/embody.h"   // NpcRef, kBodyHalfWidth
+#include "game/ai.h"
+#include "game/embody.h"
 #include "game/guide.h"
 #include "game/impact.h"
 #include "game/npc_pool.h"
@@ -50,7 +38,6 @@ void fill_at(MacroGrid& g, int axis, int a, int b, int depth) {
     g.fill_cell(cx, cy, cz, kMatConcrete);
 }
 
-// ---- 1. ВЫСОТА КРАЯ ВЫВЕДЕНА, А НЕ НАЗНАЧЕНА --------------------------------
 void drop_height_is_derived() {
     MacroGrid grid;
     const GravityField earth = field_of(GravityRegime::NegZ);
@@ -71,9 +58,6 @@ void drop_height_is_derived() {
                           kCube, vec3{1, 0, 0}));
 }
 
-// ---- 2. ОБРЫВ В ШЕСТИ СИСТЕМАХ ГРАВИТАЦИИ -----------------------------------
-// Платформа — пятно 3×3 клетки (a, b ∈ 20..22) на шаг «ниже» клеток тела;
-// тело стоит на средней клетке и смотрит по первой касательной оси.
 void edge_is_frame_agnostic() {
     const GravityRegime regimes[] = {
         GravityRegime::NegX, GravityRegime::PosX, GravityRegime::NegY,
@@ -107,10 +91,6 @@ void edge_is_frame_agnostic() {
         // В середине платформы шаг законен в обе стороны.
         CHECK(!steer_off_edge(g, at(plane, plane), kCube, fwd));
         CHECK(!steer_off_edge(g, at(plane, plane), kCube, back));
-        // У кромки: передний край тела дошёл до края платформы (кромка на
-        // 23 клетках = 46 м по ходу) и перешёл его на 3 см — дальше пустота.
-        // РОВНО на кромку ставить нельзя: предикат тверди на точной границе
-        // субвокселя отвечает по округлению float, и тест судил бы его.
         const float brink = 23.0f * kCellSize - kCube.x + 0.03f;
         CHECK(steer_off_edge(g, at(brink, plane), kCube, fwd));
         CHECK(!steer_off_edge(g, at(brink, plane), kCube, back)); // назад можно
@@ -198,7 +178,6 @@ struct Walk {
     }
 };
 
-// ---- 3. ЕДИНСТВЕННЫЙ ПИСАТЕЛЬ ОСТАНАВЛИВАЕТ ТЕЛО У КРАЯ — ХОДОМ -------------
 void writer_stops_at_the_brink() {
     constexpr float kBrinkX = 15.0f * kCellSize; // край платформы, 30 м
     constexpr int kTicks = 8 * kSimHz;           // восемь секунд бегства
@@ -233,7 +212,6 @@ void writer_stops_at_the_brink() {
         CHECK(last.led == 1u);
     }
     { // ТОЛКНУЛИ — ЛЕТИТ. Сторож держит только СВОЙ шаг: скорость, написанная
-      // мимо ведения (отброс, взрыв), сбрасывает с края, как и раньше.
         Walk w;
         w.reg.get<Velocity>(w.e).v.x = 12.0f;
         for (int t = 0; t < kSimHz; ++t) {
@@ -247,10 +225,6 @@ void writer_stops_at_the_brink() {
     }
 }
 
-// ---- 4. ЗАЯВИТЕЛЬ УЗНАЁТ ОБ ОБРЫВЕ ТОЙ ЖЕ ДВЕРЬЮ ----------------------------
-// Поле зон говорит «+x» всюду. На платформе шаг есть; у кромки дверь «куда
-// шагнуть» отдаёт отказ `Edge` — и прогулка снимает ногу, а не стоит у края с
-// целью, которую считает исполнимой.
 void claimant_learns_from_the_same_door() {
     Walk w;
     ZoneNav zn;
@@ -280,10 +254,6 @@ void claimant_learns_from_the_same_door() {
                         static_cast<RoomId>(2), /*climbs=*/false)
               .fail == SteerFail::None);
 
-    // ПИСАТЕЛЬ И ЗАЯВКА ВИДА «ЗОНА». Заявитель без земли (стенд, чужой
-    // проход) мог заявить такую цель — писатель обязан ОСТАНОВИТЬ тело у
-    // края, а не оставить ему прошлую скорость: «заявка не исполнена» у
-    // обрыва значит «едет в обрыв на том, что было».
     {
         w.reg.get<Velocity>(w.e).v = vec3{1.5f, 0.0f, 0.0f};
         CHECK(steer_claim(w.reg, w.e, 5u, SteerRank::Errand,
@@ -314,12 +284,6 @@ void claimant_learns_from_the_same_door() {
     CHECK(w.reg.get<WanderTarget>(w.e).zone == kNoRoom);
 }
 
-// ---- 5. ВЕЩЬ — НЕ ТЕЛО: решателя у неё нет, ног ей не выдают ----------------
-// Этот закон привёл сам сторож: до 2026-11-12 `decider_of` отвечал «житель»
-// про ЛЮБУЮ сущность без `MobRef` и камеры, `wander_init` выдавал ноги каждому
-// `Transform` слоя, и проход прогулки посещал 4069 сущностей в тик там, где
-// тел 62 — выбирал пропам ногу, спрашивал нав, подавал заявку. Лампа на стене
-// получила отказ «за шагом обрыв», и счётчик `walk` упал в двенадцать раз.
 void a_thing_is_not_a_body() {
     Registry reg;
     NpcPool pool;

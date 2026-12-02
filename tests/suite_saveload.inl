@@ -1,41 +1,13 @@
-// Save / load — the format, and the two ways it is allowed to fail.
-//
-// Included into game_test.cpp, so it uses that file's CHECK macro and its
-// `using namespace giga::game`. Everything except the single entry point
-// `test_saveload_all()` lives in `namespace saveload_test`.
-//
-// Two load-bearing tests, and they are testing opposite things:
-//
-//   * `round_trip()` proves the format is lossless. It fills EVERY field with a
-//     distinct value first, because a round-trip over zeroes passes even when the
-//     serializer drops half the struct.
-//   * `weak_check_vs_strong_check()` proves the format refuses a save it would
-//     otherwise misread. That is the whole reason this file exists: `ItemId` is a row
-//     index into an alphabetically-sorted CSV, so a reordered table turns a valid save
-//     into a valid save that means something else. It re-derives the fingerprint
-//     independently, then shows a REORDER at constant row count — the case
-//     `kItemCount` cannot see — is rejected.
-//
-// A note on "byte-for-byte", because the phrase is easy to get wrong here. The
-// assertions compare the SERIALIZED BYTES, not the structs. `RunLedger` carries implicit
-// padding at its tail (а `Contract` нёс две байты между `subject` и `target`, пока
-// система контрактов была жива — снесена 2026-11-08),
-// and the standard says nothing about what aggregate initialization puts in them — so a
-// `memcmp` of two of those structs is a test that could fail for a reason that is not a
-// bug. The wire has no padding at all (every field is written individually), so a
-// byte-for-byte comparison there is exact and means what it says. `Needs` and
-// `Inventory` have no implicit padding — 8x4+1+3 and 64x4 — so those two ARE compared
-// with memcmp.
-#include <algorithm> // std::min/max — размах частей трупа
+#include <algorithm>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
-#include <memory>   // make_shared — кража пула на выходе с этажа (§9.4 ход C)
+#include <memory>
 #include <type_traits>
-#include <utility>  // std::move — там же
+#include <utility>
 #include <vector>
 
-#include "core/tick.h"        // kSimDt — never a bare 1/120 ([core/tick.h])
+#include "core/tick.h"
 #include "game/container.h"
 #include "game/embody.h"
 #include "game/floor_gen.h"
@@ -44,23 +16,20 @@
 #include "game/macro_sim.h"
 #include "game/npc_pool.h"
 #include "game/save.h"
-#include "game/craft.h"   // craft_init, craft_learn (craft pin)
-#include "game/rpg.h"     // max_hp — здоровье строки по листу
-#include "game/combat.h"  // PlayerRanged (SAVMAG pin)
+#include "game/craft.h"
+#include "game/rpg.h"
+#include "game/combat.h"
 #include "sim/physics.h"
-#include "world/destruct.h"     // materialize_sub_page, set_sub_material, kSubMaterialName
-#include "world/floor_awaken.h" // floor_awaken — обход рождения этажа (S16.9)
-#include "world/materials.h"    // kMatRubble, kMatConcrete, kMatWater
+#include "world/destruct.h"
+#include "world/floor_awaken.h"
+#include "world/materials.h"
 #include "world/level_stack.h"
-#include "world/medium.h"       // medium_mobile_data — подвижность по СТРОКЕ
-#include "world/stain.h"        // stain_paint, stain_splat, kStainFieldName
+#include "world/medium.h"
+#include "world/stain.h"
 #include "world/world.h"
 
 namespace saveload_test {
 
-// Patch a little-endian field inside a serialized save, to forge the drift each
-// rejection is supposed to catch. Deliberately writes the same byte order `save.cpp`
-// does, by hand — a shared helper would hide an endianness bug from both sides.
 void poke_u16(std::vector<std::uint8_t>& buf, std::size_t at, std::uint16_t v) {
     buf[at + 0] = static_cast<std::uint8_t>(v & 0xFFu);
     buf[at + 1] = static_cast<std::uint8_t>((v >> 8) & 0xFFu);
@@ -72,10 +41,6 @@ void poke_u32(std::vector<std::uint8_t>& buf, std::size_t at, std::uint32_t v) {
             static_cast<std::uint8_t>((v >> (i * 8)) & 0xFFu);
 }
 
-// CRC-32 again, written independently. Two jobs: it lets a test re-checksum a payload it
-// edited on purpose, and — pinned below against the standard's own check value — it
-// proves the production checksum really is CRC-32 rather than "a hash that agrees with
-// itself", which is all a same-implementation comparison could ever show.
 std::uint32_t crc32_over(const std::uint8_t* p, std::size_t n) {
     std::uint32_t c = 0xFFFFFFFFu;
     for (std::size_t i = 0; i < n; ++i) {
@@ -86,9 +51,6 @@ std::uint32_t crc32_over(const std::uint8_t* p, std::size_t n) {
     return ~c;
 }
 
-// Header field offsets, restated here rather than read from `sizeof`. The point of a
-// wire format is that these numbers are fixed; if the header is reordered, this list is
-// where the test says so.
 constexpr std::size_t kOffMagic = 0;
 constexpr std::size_t kOffVersion = 4;
 constexpr std::size_t kOffTickHz = 8;
@@ -101,19 +63,12 @@ constexpr std::size_t kOffLedgerBytes = 32;
 constexpr std::size_t kOffPayloadBytes = 40;
 constexpr std::size_t kOffPayloadCrc = 44;
 
-// A run with every field set to a different number, so a dropped or duplicated field
-// cannot survive the round-trip. Nothing here is zero except where zero is the value
-// under test.
 SaveState busy_run() {
     SaveState st;
 
     st.ledger.banked = 9'876'543'210LL;       // past int32, on purpose
     st.ledger.deepestFloor = -50;             // THE reason the field is signed
     st.ledger.deepestBand = economy_band(-50);
-
-    // `st.book` (ContractBook: три слота + completed/failed/earned) заполнялся
-    // здесь разными числами. СНЕСЁН 2026-11-08 вместе с системой контрактов —
-    // поля в `SaveState` нет, секции на проводе нет.
 
     // Eight distinct floats, none of them a round number, so a swapped pair of fields
     // shows up as a mismatch rather than as two equal values.
@@ -139,17 +94,11 @@ SaveState busy_run() {
     st.player.cy = 91;
     st.player.cz = 1;
 
-    // Version 7: a mutated craft bank so a dropped field cannot hide behind
-    // craft_init defaults. (Лист снимка снят в v31 — он едет строкой пула,
-    // гейт — test_rpg_sheet_rides_the_row_save в suite_rpg.inl.)
     craft_init(st.craft);
     st.craft.mat[0] = 111u;
     st.craft.mat[3] = 222u;
     st.craft.mat[7] = 333u;
     st.craft.tier = 2u;
-    // Flip one non-default discoverable bit if the table has room past defaults.
-    // craft_learn no-ops on already-known / non-discoverable; the mat/tier pins
-    // still catch a dropped craft section even if learn is a no-op.
     for (ItemId id = 1; id <= kCraftRecipeCount; ++id) {
         if (craft_learn(st.craft, id)) break;
     }
@@ -161,10 +110,6 @@ SaveState busy_run() {
     st.ranged.hand[0].weapon = 1; // any non-zero ItemId; table drift is separate
     st.ranged.hand[1].magCount = 3u;
     st.ranged.hand[1].weapon = 2;
-    // v28 / S22: ЗАНЯТОСТЬ — три окна, и у каждого слота РАЗНЫЕ неокруглые
-    // числа (правило этого файла): поле, оставленное в нуле, своего кодека не
-    // доказывает. Левая рука перезаряжается, правая только что выстрелила,
-    // тело в замахе с уже упавшим контактным кадром.
     st.acting.slot[0] = ActWindowSnap{57u, 23u, 0u, kActReload, 0u, 11u};
     st.acting.slot[1] = ActWindowSnap{9u, 4u, 0u, kActShoot, 0u, 22u};
     st.acting.slot[2] = ActWindowSnap{43u, 11u, 7u, kActSwing, 1u, 33u};
@@ -181,22 +126,8 @@ SaveState busy_run() {
     // (v20: секции контейнеров/трупов/обломков живут в floor_<N>.sav v3 —
     // их round-trip гоняет suite_persist на настоящих сущностях.)
 
-    // Version 6: a matrix that has drifted from base — a grudge the save must
-    // remember. (The pool/macro blobs stay empty here so the wire pins stay
-    // arithmetic; macro_world_round_trips covers them with real objects.)
     st.factions.add_mutual(0, 4, +30);
 
-    // Блок банка (SAVBANK v16) заполнялся здесь семью различимыми неокруглыми
-    // числами и снесён 2026-11-08 вместе с системой. ПРАВИЛО ЭТОГО ФАЙЛА, из-за
-    // которого числа были неокруглыми и РАЗНЫМИ, действует для всех блоков ниже:
-    // поле, оставленное в нуле, не доказывает свой кодек — memcmp пройдёт и
-    // тогда, когда байты не едут вовсе.
-
-    // Version 10 / SAVCLOCK. Every field gets a DISTINCT non-round value, which is
-    // this file's own standing rule and the one §6a.1 of Docs/specs/10 accused it of
-    // breaking: a field left at zero makes the memcmp below pass whether or not the
-    // codec carries it. A samosbor caught mid-Active with three cycles behind it is
-    // also the exact state the old code destroyed on F9.
     st.samosbor.phaseMs = 4123u;
     st.samosbor.phaseTotalMs = 15000u;
     st.samosbor.activeMs = 9876u;
@@ -205,11 +136,6 @@ SaveState busy_run() {
     st.samosbor.variant = 5u;
     st.samosbor.sealed = true;
 
-    // v27 / ЛЕТОПИСЬ (S21): три факта с РАЗНЫМИ числами во всех полях, включая
-    // отрицательный этаж и отсутствующее дополнение (kInvalidNpc), и с seq,
-    // который ВОЗРАСТАЕТ — на этом порядке стоит пересборка цепей. Два факта в
-    // ОДНОМ тике стоят здесь нарочно: это тот самый случай «взял и сдал в одну
-    // единицу времени», который без seq неразличим.
     st.facts.push_back(Fact{100u, 7u, kFactNone, 11u, 12u, -50, 1234u,
                             kVerbKill, {}});
     st.facts.push_back(Fact{100u, 8u, kFactNone, 13u, kInvalidNpc, 3, 1u,
@@ -217,9 +143,6 @@ SaveState busy_run() {
     st.facts.push_back(Fact{9999u, 9u, kFactNone, 14u, 15u, 0, 65534u,
                             kVerbHeal, {}});
 
-    // A discovery set that is neither empty nor full, spanning both signs and both
-    // ends of the label range — the negative floors are the half a naive
-    // floor-as-index bitset gets wrong.
     st.fastTravel.unlock(0);
     st.fastTravel.unlock(-1);
     st.fastTravel.unlock(7);
@@ -233,9 +156,6 @@ void same_run(const SaveState& a, const SaveState& b) {
     CHECK(a.ledger.banked == b.ledger.banked);
     CHECK(a.ledger.deepestFloor == b.ledger.deepestFloor);
     CHECK(a.ledger.deepestBand == b.ledger.deepestBand);
-
-    // Сличение `book` (три контракта поле-за-полем + три счётчика) СНЕСЕНО
-    // 2026-11-08: системы контрактов нет, поля в `SaveState` нет.
 
     // Padding-free structs, so a raw byte compare is exact rather than optimistic.
     static_assert(sizeof(Needs) == 9 * 4 + 1 + 3, "Needs has no implicit padding");
@@ -264,8 +184,6 @@ void same_run(const SaveState& a, const SaveState& b) {
         CHECK(a.ranged.hand[h].magCount == b.ranged.hand[h].magCount);
         CHECK(a.ranged.hand[h].weapon == b.ranged.hand[h].weapon);
     }
-    // v28 / S22: занятость — поле-за-полем. ОСТАТОК, а не тик начала: тик
-    // начала после перезапуска врёт ([game/action.h] acting_snap).
     for (std::size_t i = 0; i < kActSlotCount; ++i) {
         CHECK(a.acting.slot[i].durTicks == b.acting.slot[i].durTicks);
         CHECK(a.acting.slot[i].remainTicks == b.acting.slot[i].remainTicks);
@@ -285,9 +203,6 @@ void same_run(const SaveState& a, const SaveState& b) {
         CHECK(a.status.alt[i] == b.status.alt[i]);
     }
 
-    // v26: сличение счёта банка поле-за-полем снесено вместе с блоком.
-    // Кошелёк (`ledger.banked`) сличается выше и никуда не уходил.
-
     // (v20: секций контейнеров/трупов/обломков в run.sav нет — floor-файл.)
 
     // Version 6: the macro-world sections. The blobs travel verbatim; the matrix
@@ -296,10 +211,6 @@ void same_run(const SaveState& a, const SaveState& b) {
     CHECK(a.macroBlob == b.macroBlob);
     CHECK(std::memcmp(a.factions.v, b.factions.v, sizeof(a.factions.v)) == 0);
 
-    // Version 10 / SAVCLOCK. Field by field rather than a memcmp of the struct: the
-    // three tail padding bytes after `sealed` are NOT written to the file, so a
-    // struct-wide compare would be asserting something about host padding instead of
-    // about the format.
     CHECK(a.samosbor.phaseMs == b.samosbor.phaseMs);
     CHECK(a.samosbor.phaseTotalMs == b.samosbor.phaseTotalMs);
     CHECK(a.samosbor.activeMs == b.samosbor.activeMs);
@@ -307,9 +218,6 @@ void same_run(const SaveState& a, const SaveState& b) {
     CHECK(a.samosbor.phase == b.samosbor.phase);
     CHECK(a.samosbor.variant == b.samosbor.variant);
     CHECK(a.samosbor.sealed == b.samosbor.sealed);
-    // The unlock set is compared over the FLOOR LABELS, not over the raw bytes, so
-    // the check fails if the bit-packing and `slot_of` ever disagree — a raw memcmp
-    // would agree with itself no matter how wrong the mapping was.
     CHECK(a.fastTravel.unlocked_count() == b.fastTravel.unlocked_count());
     for (int f = kMinFloor; f <= kMaxFloor; ++f)
         if (a.fastTravel.unlocked(f) != b.fastTravel.unlocked(f)) {
@@ -317,10 +225,6 @@ void same_run(const SaveState& a, const SaveState& b) {
             break;   // one report, not 255
         }
 
-    // v27 / ЛЕТОПИСЬ (S21). Поле-за-полем, а не memcmp строки: `nextInRoom` на
-    // провод НЕ ЕДЕТ (связь — производная кольца), поэтому struct-сравнение
-    // утверждало бы ровно обратное тому, что формат обещает. `pad_` тоже не
-    // едет, и это вторая причина не сравнивать байтами.
     CHECK(a.facts.size() == b.facts.size());
     for (std::size_t i = 0; i < a.facts.size() && i < b.facts.size(); ++i) {
         CHECK(a.facts[i].tick == b.facts[i].tick);
@@ -334,42 +238,20 @@ void same_run(const SaveState& a, const SaveState& b) {
 }
 
 void wire_layout() {
-    // The format's footprint is arithmetic, not a measurement — a save whose length
-    // depends on the compiler is a save that cannot cross hosts.
-    // Derived from the serializers, not measured from a run: 13 ledger +
-    // 376 player (37 needs + 320 inventory + 19) + 12 rpg + 89 craft +
-    // 29 combat (hasRanged+ranged+kills) + 42 status + 17 samosbor +
-    // 32 fast-travel = 610, plus the fixed 36-byte faction matrix and the
-    // 64-byte header = 710.
-    // v26 (2026-11-08): СНЕСЕНЫ ТРИ СЕКЦИИ — книга контрактов (79 = 3×21+16),
-    // квест-лог (294 = 19×14+28) и счёт банка (45). Итого -418: 1028 -> 610 на
-    // фиксе, 1128 -> 710 на пустом сейве.
-    //
-    // The three numbers this comment used to carry — "= 892", "308 quest log", and
-    // the "992" downstream — were WRONG and had been since v9: the asserts below said
-    // 878 and 978, and asserts are what the build checks. Corrected 2026-08-12 rather
-    // than carried forward, because a comment that disagrees with the assert beside it
-    // teaches the next reader to trust the wrong one.
     static_assert(kSaveHeaderWire == 64);
     static_assert(kCraftingWire == 89);
     static_assert(kRangedWire == 16);  // v28: таймеры рук ушли в снимок окон
-    static_assert(kActingWire == 30);  // три слота по 10 Б (S22 + item v29)
+    static_assert(kActingWire == 30);
     static_assert(kCombatSaveWire == 51);
     static_assert(kStatusWire == 42);
     static_assert(kSamosborWire == 17);
     static_assert(kFastTravelWire == 32);
     // 927 repeats v10's total by coincidence, not compatibility: v10 had nine
     // craft axes and no hpBank, v12 has eight and hpBank. See [save.cpp].
-    static_assert(kSaveFixedWire == 620);  // v31: −12, лист уехал в строку пула
+    static_assert(kSaveFixedWire == 620);
     static_assert(kFactionWire == 36);
-    // v20: инлайновые счётчики трупов/обломков ушли в floor-файл; v25 ужал
-    // леджер на 20 Б (кошелёк+глубина вместо скоровой витрины пада); v26 снял
-    // три секции целиком.
     static_assert(save_bytes_for() == 720); // v31: лист в строке пула
     static_assert(save_bytes_for(100, 50) == 720 + 150);
-    // v27: летопись — третье слагаемое. 25 Б на факт, и это НЕ sizeof(Fact)
-    // (32): связь и паддинг на провод не едут, то есть ширина строки и ширина
-    // записи здесь РАЗНЫЕ числа, и путать их нельзя.
     static_assert(kFactWire == 25);
     static_assert(kFactWire != sizeof(Fact));
     static_assert(save_bytes_for(0, 0, 3) == 720 + 75);
@@ -381,14 +263,6 @@ void wire_layout() {
 
     const SaveState st = busy_run();
     save_write(st, bytes);
-    // v8 was 965; the legacy-content purge re-measured this from 1007; v9 was
-    // 993; v10 adds the samosbor clock (17) and the fast-travel set (32); v11
-    // +hpBank (4); v12 -1 craft axis (4); v13 +Equipped (4); v14 u16 counts
-    // (+64); v16 +289 bank; v19 bank ring cut (-244) = 1148; v20 entity
-    // sections left for the floor files (-8) = 1140; v26 -418 (книга, квест-лог,
-    // банк) = 710; v27 +75 (три факта летописи × 25) = 785; v28 +16
-    // (занятость 24 − таймеры рук 8) = 801; v29 +6 (item в ActWindowSnap) = 807;
-    // v31 −12 (лист уехал в строку пула) = 795.
     CHECK(bytes.size() == save_bytes_for(0, 0, st.facts.size()));
     CHECK(bytes.size() == 795u);
 
@@ -398,10 +272,6 @@ void wire_layout() {
     CHECK(bytes[2] == '2');
     CHECK(bytes[3] == 'S');
 
-    // The checksum really is CRC-32, not merely self-consistent. `crc32_over` is pinned
-    // against the standard's own check value — CRC-32 of "123456789" is 0xCBF43926 — and
-    // then the header must agree with it over the payload. Either half alone would be
-    // circular.
     std::uint8_t probe[9] = {};
     const char* digits = "123456789";
     for (std::size_t d = 0; d < 9; ++d)
@@ -424,21 +294,10 @@ void wire_layout() {
     CHECK(h.containerCount == 0u); // v20: поле живо, секция мертва
     CHECK(h.poolBytes == 0u);
     CHECK(h.macroBytes == 0u);
-    // v27: + секция летописи. Счётчик фактов живёт В ШАПКЕ (бывший резерв на
-    // 48), поэтому арифметика payload по-прежнему сходится ДО чтения тела.
     CHECK(h.factCount == static_cast<std::uint32_t>(st.facts.size()));
     CHECK(h.payloadBytes ==
           kSaveFixedWire + kFactionWire + st.facts.size() * kFactWire);
 
-    // A save written by the 120 Hz build STILL LOADS, and this is deliberate rather
-    // than an oversight. The payload's one tick-derived field is `Fact::tick` (v27),
-    // и его абсолютное значение до первого запроса не доживает:
-    // `Chronicle::load_facts` перебазирует пачку на живые часы ([save.h] о
-    // `tickHz`). Остальное — секундные floats, счётчики и рубли. So
-    // refusing would discard a good save over a number that does not affect it. What
-    // the format owes the caller is the ability to KNOW: the header reports 120, so a
-    // caller that later stores a tick count or a millisecond timer can start rejecting
-    // without a format change.
     std::vector<std::uint8_t> old120 = bytes;
     poke_u32(old120, kOffTickHz, 120u);
     SaveHeader oh{};
@@ -463,10 +322,6 @@ void round_trip() {
     CHECK(err == SaveError::None);
     same_run(src, dst);
 
-    // Byte-for-byte: re-serializing what was read must reproduce the original file
-    // exactly. This is the assertion that catches a field the reader consumed into the
-    // wrong place — the values would still be "present", and the second write would put
-    // them back in a different order.
     std::vector<std::uint8_t> b;
     save_write(dst, b);
     CHECK(a.size() == b.size());
@@ -489,10 +344,6 @@ void round_trip() {
     CHECK(err == SaveError::None);
     same_run(fresh, zback);
 
-    // The signed floor survives, which is the point of storing it at all. `NpcPool`'s
-    // own floor column reads floor -50 back as 65486 when treated unsigned and
-    // cannot recover the label — that truncation is why PlayerSnapshot carries
-    // its own signed number instead of borrowing it.
     static_assert(static_cast<int>(static_cast<std::uint16_t>(-50)) == 65486);
     CHECK(dst.player.floorNumber == -50);
     CHECK(dst.ledger.deepestFloor == -50);
@@ -500,10 +351,6 @@ void round_trip() {
     // бит-в-бит гоняет suite_persist.)
 }
 
-// Version 6: the macro world is a flat table, so it saves flat. A small society
-// with every column exercised round-trips through NpcPool::save_rows/load_rows —
-// including a dead row's generation, the player flag, names, and the rebuilt floor
-// buckets — and the MacroSim clock/journeys through save_state/load_state.
 void macro_world_round_trips() {
     NpcPool pool;
     pool.init();
@@ -561,9 +408,6 @@ void macro_world_round_trips() {
         CHECK(back.rpg(id).attrPoints == pool.rpg(id).attrPoints);
         for (std::size_t a = 0; a < kAttrCount; ++a)
             CHECK(back.rpg(id).attr[a] == pool.rpg(id).attr[a]);
-        // Слот 3 блока перков ездил здесь до v24; колонка снесена 2026-10-12
-        // ([npc_pool.h]), строка провода сузилась 385 -> 377 Б. Пять исполнений
-        // этой проверки (цикл по пяти записям) ушли вместе с предметом.
         CHECK(back.height_mm(id) == pool.height_mm(id));
         CHECK(back.generation(id) == pool.generation(id));
         CHECK(back.needs(id).food == pool.needs(id).food);
@@ -602,17 +446,8 @@ void macro_world_round_trips() {
     CHECK(!ms2.load_state(mblob.data(), mblob.size() - 1));
 }
 
-// The modular save's whole point: a floor FILE is state, stamped back verbatim, so
-// it survives a restart AND un-carves. Carve, write the floor file (the departure /
-// F5), carve AGAIN (the post-save hole), then stamp the file onto a freshly
-// generated twin: the twin must be bit-identical to the moment the file was
-// written, layered sub-materials included. Garbage files are refused whole.
 void floor_file_round_trips() {
     auto genesis = [](giga::World& w) {
-        // An anchored 24x24x2-cell slab: 1152 клетки — больше узлового
-        // бюджета иерархического судьи (kDetachNodeBudget), «сам дом».
-        // Прежние 8x8x2 жили атомным лимитом; под новой аксиомой опоры такой
-        // остров в пустом торе честно рыхлый.
         for (int x = 8; x < 32; ++x)
             for (int y = 8; y < 32; ++y)
                 for (int z = 4; z < 6; ++z)
@@ -622,9 +457,6 @@ void floor_file_round_trips() {
             for (int sy = 0; sy < 8; ++sy)
                 giga::set_sub_material(w, 10, 10, 5, 0, sy, sz,
                                        giga::kMatPlaster);
-        // Вода для этапа «оживление сред» (Автомат-2, 2026-09-02):
-        // страничная лужа 4 кванта + ОДНОРОДНАЯ клетка воды без маски
-        // (закон чтения S16.1: бесстраничная среда = 512 квантов).
         for (int sx = 0; sx < 4; ++sx)
             giga::set_sub_material(w, 11, 10, 5, sx, 0, 0, giga::kMatWater);
         w.grid().set_cell(60, 60, 5, giga::kMatWater); // пустая округа
@@ -663,21 +495,11 @@ void floor_file_round_trips() {
     // The painted coat survived at sub-voxel resolution.
     CHECK(giga::sub_material_at(twin, 10, 10, 5, 0, 3, 3) == giga::kMatPlaster);
     CHECK(giga::sub_material_at(twin, 10, 10, 5, 1, 3, 3) == giga::kMatConcrete);
-    // АГРЕГАТЫ СРЕД — не в снапшоте, они ВЫВОД. Пересчитывает их обход
-    // рождения этажа ([world/floor_awaken.h]), а не сам floor_file_read:
-    // с 2026-09-23 это ОДИН проход на обе ветки (прежде restore считал сам, а
-    // generate — своими писателями, и на этом шве терялся закон). Здесь его
-    // зовём руками, потому что тест читает файл в обход build_world_half.
     giga::floor_awaken(twin);
     // Страничная лужа, однородная клетка, сухая клетка.
     CHECK(giga::medium_level_at(twin, giga::macro_index(11, 10, 5)) == 4u);
     CHECK(giga::medium_level_at(twin, giga::macro_index(60, 60, 5)) == 512u);
     CHECK(giga::medium_level_at(twin, giga::macro_index(10, 10, 5)) == 0u);
-    // And the twin does NOT contain the post-save hole: it matches the save
-    // moment, not the live world's later state. С инкремента 5 карв не
-    // испаряет материю: вырезанный атом с опорой тут же принимает
-    // rubble-обломок, и МАСКИ могут совпасть бит-в-бит — расхождение живёт в
-    // МАТЕРИАЛЕ (rubble против исходного), его и сверяем.
     {
         const giga::CarvedVoxel& hole = res.destroyed.front();
         const int hx = static_cast<int>(hole.cell & 127u);
@@ -738,10 +560,6 @@ void weak_check_vs_strong_check() {
     std::vector<const char*> mobs(kMobNames.begin(), kMobNames.end());
     CHECK(fnv_names(mobs.data(), mobs.size()) == mob_table_fingerprint());
 
-    // THE failure mode. Two adjacent rows swap places in data/items.csv — say a rename
-    // moves one item past its neighbour in the alphabetical sort. The row COUNT is
-    // unchanged, so `kItemCount` sees nothing at all, and every saved ItemId that
-    // pointed at either row now names the other one.
     const std::uint32_t real = item_table_fingerprint();
     // Two rows that actually differ, or the "swap" below would be a no-op and the test
     // would fail for a reason that has nothing to do with the format.
@@ -774,9 +592,6 @@ void weak_check_vs_strong_check() {
     CHECK(err == SaveError::ItemTableChanged);
     CHECK(untouched.ledger.banked == 424242);   // and it did not
 
-    // Та же экспозиция у таблицы монстров: сейв несёт MobKind в записях этажа и
-    // в пуле. (`Contract::subject` — одно u16 под ItemId и под MobKind — был
-    // самым острым её примером; снесён 2026-11-08 вместе с контрактами.)
     save_write(src, bytes);
     poke_u32(bytes, kOffMobFp, mob_table_fingerprint() ^ 0x5A5A5A5Au);
     CHECK(!save_read(bytes.data(), bytes.size(), untouched, &err));
@@ -800,9 +615,6 @@ void rejects_the_rest() {
     std::vector<std::uint8_t> good;
     save_write(src, good);
 
-    // A refused load must leave the destination exactly as it was. Every case below
-    // re-checks the sentinel, because "returns false but half-applied" is the one
-    // failure that would be worse than not loading at all.
     SaveState keep;
     keep.ledger.deepestFloor = 777; // сторож вместо умершего счётчика смертей
     keep.player.hp = 55;
@@ -850,9 +662,6 @@ void rejects_the_rest() {
     poke_u32(ancient, kOffVersion, 0u);
     refused(ancient, SaveError::BadVersion);
 
-    // A struct changed size in this build. Not a wire change on its own — the wire has
-    // no padding — but it means a field was added or widened, and the *Bytes fields are
-    // the alarm that says so before anything is misread.
     std::vector<std::uint8_t> grown = good;
     poke_u16(grown, kOffLedgerBytes, static_cast<std::uint16_t>(sizeof(RunLedger) + 8));
     refused(grown, SaveError::LayoutMismatch);
@@ -862,8 +671,6 @@ void rejects_the_rest() {
     poke_u32(lying, kOffPayloadBytes, static_cast<std::uint32_t>(kSaveFixedWire));
     refused(lying, SaveError::SizeMismatch);
 
-    // An opened-crate count no honest save could carry. Bounded BEFORE it is used to
-    // size anything, so a corrupt header cannot turn into a large allocation.
     std::vector<std::uint8_t> absurd = good;
     poke_u32(absurd, kOffOpenedCount, 0xFFFFFFFFu);
     refused(absurd, SaveError::SizeMismatch);
@@ -875,9 +682,6 @@ void rejects_the_rest() {
         static_cast<std::uint8_t>(bitrot[kSaveHeaderWire + 3] ^ 0x01u);
     refused(bitrot, SaveError::BadChecksum);
 
-    // A CRC is an integrity check, never a signature: edit the payload AND recompute the
-    // checksum and the save loads, because it is now a well-formed save that says
-    // something else. Asserted so nobody reads the checksum as tamper-proofing.
     std::vector<std::uint8_t> forged = good;
     // banked's least-significant byte: it is the first field the payload writes.
     forged[kSaveHeaderWire] = static_cast<std::uint8_t>(forged[kSaveHeaderWire] ^ 0x01u);
@@ -913,12 +717,6 @@ void rejects_the_rest() {
 // не существуют — записи самодостаточны, матчинга нет по построению.)
 
 void floor_records_survive_a_restart() {
-    // The end-to-end claim, v20 edition: этаж с настоящими ящиками уходит в
-    // floor-файл ЦЕЛИКОМ (материя И сущности), рвётся до основания и
-    // возвращается ИЗ ЗАПИСЕЙ — не пересевом: half-taken box stays half-taken,
-    // a deposit is still inside, an emptied one is opened and empty, and a
-    // corpse lies where it fell with its loot — no entity id anywhere. Это
-    // «restore не сеет» (S20.6 закон 2) на настоящем этаже.
     World w;
     const int floorZ = -3;
     const FloorKind kind = FloorKind::Padic;
@@ -933,9 +731,6 @@ void floor_records_survive_a_restart() {
         spawn_floor_containers(reg, w, floorZ, floor_spec(kind), layer, seed, /*cap=*/64u);
     CHECK(made > 4u);
 
-    // Mutate the floor the way a play session would: empty every third crate
-    // (a full loot), and DEPOSIT into every fifth (the search screen's Give) —
-    // the state the old opened-key mechanism could not express at all.
     std::vector<Entity> before;
     int i = 0;
     int emptiedByHand = 0;
@@ -1114,16 +909,9 @@ void floor_records_survive_a_restart() {
 }
 
 void ledger_is_pinned() {
-    // The size assert lives in economy.h (дом леджера после сноса пада,
-    // 2026-11-08), where a field would be added; restated here as the
-    // arithmetic, so the 16 is a derivation rather than a magic number.
     static_assert(sizeof(RunLedger) == 8 + 4 + 1 + 3);
     static_assert(sizeof(RunLedger) == 16);
     static_assert(alignof(RunLedger) == 8);
-    // Signed and exactly 32 bits wide, which is what makes the wire format unambiguous.
-    // A bare `int` would satisfy both of these on every host this game builds on — the
-    // point is that it now says so, so a future edit to a different width fails here
-    // instead of silently changing what a saved floor number means.
     static_assert(std::is_same_v<decltype(RunLedger::deepestFloor), std::int32_t>,
                   "deepestFloor is serialized; its width is part of the save format");
     static_assert(std::is_signed_v<decltype(RunLedger::deepestFloor)>,
@@ -1153,19 +941,8 @@ void ledger_is_pinned() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Placement — the half of "load restores your position" that can soft-lock
-// ---------------------------------------------------------------------------
-
-// The standard embodied player box: 0.4 m half-width, half-height from stature
-// ([embody.cpp] — a 1.75 m adult gives 0.875). Used by every placement test below so the
-// numbers in them are the numbers the game uses.
 const vec3 kBodyHalf{0.4f, 0.4f, body_half_height(static_cast<std::uint16_t>(1750))};
 
-// The module's ground standing storey ([floor_gen.h] floor_ground_z): air over
-// the storey-0 ceiling sandwich. Wall / room-interior probe cells are FOUND in
-// the built grid rather than pinned — the module's BSP walls are seed-derived,
-// not a fixed lattice.
 constexpr std::uint8_t kStandZ = 3;
 // One above the standing cell: room air with air underneath — legitimate mid-air.
 constexpr std::uint8_t kMidAirZ = 4;
@@ -1175,9 +952,6 @@ void gen_residential(World& w, int floorZ) {
     generate_floor(w, floorZ, floor_spec(FloorKind::Padic), 1337u);
 }
 
-// A wall cell at the standing storey with a standable (air over solid) neighbour
-// one ring over — found in the built grid, because the module's BSP walls are
-// seed-derived, not a fixed lattice a constant could name.
 inline bool find_wall_probe(const World& w, int& wx, int& wy) {
     auto freeAt = [&](int x, int y, std::uint8_t z) {
         return !aabb_overlaps_solid(
@@ -1203,10 +977,6 @@ inline bool find_wall_probe(const World& w, int& wx, int& wy) {
 }
 
 void cell_conventions() {
-    // A cell centre round-trips to its own cell. This is the whole contract between the
-    // save side (which writes a cell from a Transform) and the load side (which builds a
-    // Transform from a cell): break it and a restored body is one cell from where it was
-    // saved, forever, silently.
     const std::uint8_t probes[] = {0, 1, 2, 40, 91, 127};
     for (std::uint8_t c : probes) {
         std::uint8_t cx = 0, cy = 0, cz = 0;
@@ -1227,14 +997,6 @@ void cell_conventions() {
 }
 
 void arrival_cell_is_often_a_wall() {
-    // WHY the placement helper exists at all, as a measurement rather than a worry.
-    //
-    // An elevator ride keeps x/y from the floor it left and sets z = kArrivalCoord
-    // ([elevator.cpp]) — the module's ground standing storey. Two floors' BSP
-    // wall plans do not align, so the arrival column is often inside a wall,
-    // and this counts how often: the number that justifies find_standable_cell
-    // existing at all. A wide band, not a formula — the module's wall budget is
-    // its own to tune; what is pinned is "walls are common and not everything".
     World w;
     gen_residential(w, 0);
     int solidAtArrival = 0;
@@ -1246,9 +1008,6 @@ void arrival_cell_is_often_a_wall() {
         }
     CHECK(solidAtArrival > 500);
     CHECK(solidAtArrival < kMacroDim * kMacroDim / 2);
-    // The arrival storey IS the standing storey now (floor_ground_z) — landing
-    // inside the ceiling sandwich and leaning on the resolver every ride was
-    // the old two-number drift.
     static_assert(kArrivalCoord == kStandZ);
 }
 
@@ -1256,10 +1015,6 @@ void solid_cell_resolves_to_a_standable_neighbour() {
     World w;
     gen_residential(w, -26);
 
-    // Probe cells are FOUND in the built grid (the module's BSP walls are
-    // seed-derived, not a fixed lattice). Wanted: a wall cell at the standing
-    // storey with a standable neighbour one ring over, and a clear room cell
-    // whose cell above is also air (the mid-air probe).
     auto freeAt = [&](int x, int y, std::uint8_t z) {
         return !aabb_overlaps_solid(
             w,
@@ -1306,9 +1061,6 @@ void solid_cell_resolves_to_a_standable_neighbour() {
     CHECK(keep.cx == roomX && keep.cy == roomY && keep.cz == kStandZ);
     CHECK(keep.supported);
 
-    // Mid-air is NOT a failure and must not relocate anybody: a player who saved while
-    // flying was legitimately in the air, and physics will simply drop them. The cell
-    // above a standing cell is air with air underneath it.
     const PlacedCell air =
         find_standable_cell(w, kBodyHalf, static_cast<std::uint8_t>(roomX),
                             static_cast<std::uint8_t>(roomY), kMidAirZ);
@@ -1319,9 +1071,6 @@ void solid_cell_resolves_to_a_standable_neighbour() {
 }
 
 void fully_solid_neighbourhood_fails_loudly() {
-    // The failure the brief asks for by name: everything within reach is solid. The
-    // helper must NOT hand back a plausible-looking cell, because a caller would
-    // teleport a body into it and that body would never move again.
     World w;
     const int cx = 60, cy = 60, cz = 60;
     const int radius = 3;
@@ -1338,22 +1087,12 @@ void fully_solid_neighbourhood_fails_loudly() {
     CHECK(!fail.ok);
     CHECK(!fail.moved);
     CHECK(fail.rings == 0);
-    // The cell handed back is the one asked for, UNCHANGED — and it is solid. That is
-    // the point: there is no safe answer to invent, so a caller that ignores `ok` gets
-    // the wall it asked about rather than a wall dressed up as a floor.
     CHECK(fail.cx == static_cast<std::uint8_t>(cx));
     CHECK(fail.cy == static_cast<std::uint8_t>(cy));
     CHECK(fail.cz == static_cast<std::uint8_t>(cz));
     CHECK(aabb_overlaps_solid(
         w, macro_cell_centre(fail.cx, fail.cy, fail.cz), kBodyHalf));
 
-    // A wider search DOES find somewhere, so the refusal above was the radius talking
-    // and not the whole world — and where it lands is worth deriving, because it is the
-    // support preference in action. The block spans +-4 cells, so the nearest free cells
-    // are at ring 5; of those, the only ones with something solid under their feet sit
-    // directly on the block's top face (a cell beside the block has air below it, and one
-    // below the block has air below that). So the pick is straight up: same column, ring
-    // 5, standing on the roof of the obstruction.
     const PlacedCell wider = find_standable_cell(
         w, kBodyHalf, static_cast<std::uint8_t>(cx), static_cast<std::uint8_t>(cy),
         static_cast<std::uint8_t>(cz), radius + 2);
@@ -1375,9 +1114,6 @@ void fully_solid_neighbourhood_fails_loudly() {
 }
 
 void a_body_in_solid_never_moves_again() {
-    // The claim the whole helper rests on, exercised against the real solver rather than
-    // asserted from `door.h`: `physics_step` resolves an overlap by backing out, and a
-    // body already inside solid has nowhere to back out to.
     LevelStack stack;
     const LayerId layer = stack.push_layer();
     gen_residential(stack.layer(layer), -26);
@@ -1398,10 +1134,6 @@ void a_body_in_solid_never_moves_again() {
     const vec3 before = reg.get<Transform>(e).pos;
     for (int i = 0; i < kSimHz; ++i) physics_step(reg, stack, kSimDt);   // one second
     const vec3 after = reg.get<Transform>(e).pos;
-    // Not "barely moved" — did not move at all. 2026-12-01: закон выталкивания
-    // (`unstick_step`, [sim/physics.cpp]) выпускает тело, только если коробка выходит
-    // наружу не дальше своего габарита; тело ГЛУБОКО в стене выхода рядом не
-    // имеет — стоит, скорость гасится каждый тик (не копит падение).
     CHECK(std::fabs(after.x - before.x) < 1e-6f);
     CHECK(std::fabs(after.y - before.y) < 1e-6f);
     CHECK(std::fabs(after.z - before.z) < 1e-6f);
@@ -1432,9 +1164,6 @@ void placement_writes_the_body_or_nothing() {
     World w;
     gen_residential(w, 0);
 
-    // Two room interiors on the stride-8 lattice (x%8 = 4 and 6), so both are air at the
-    // standing storey and neither is a lattice lobby (those cover 13..19 around
-    // 16/48/80/112) or an elevator post (x, y in {14, 18} around each shaft).
     constexpr std::uint8_t kFromX = 20, kFromY = 20;
     constexpr std::uint8_t kSavedX = 30, kSavedY = 30;
 
@@ -1448,9 +1177,6 @@ void placement_writes_the_body_or_nothing() {
     reg.emplace<Velocity>(e, Velocity{vec3{0.0f, 0.0f, -30.0f}});
     reg.emplace<AABB>(e, AABB{kBodyHalf});
 
-    // Restore to a saved cell that is fine: the body lands exactly there, and the fall
-    // is cancelled — a carried-over 30 m/s would drive it through the floor on the next
-    // step, from a position physics had not yet accepted.
     const vec3 want = macro_cell_centre(kSavedX, kSavedY, kStandZ);
     const PlacedCell ok = place_body_at_cell(reg, w, e, kSavedX, kSavedY, kStandZ);
     CHECK(ok.ok);
@@ -1482,9 +1208,6 @@ void placement_writes_the_body_or_nothing() {
     CHECK(!place_body_safely(reg, w, entt::null).ok);
 }
 
-// ОДИН ПРЕДИКАТ СТОЯНИЯ ([sim/physics.h] stand_probe / support_gap_sub) — «тело родилось в воздухе»
-// числом. Судится в ШЕСТИ направлениях гравитации разом: одна зашитая буква
-// оси проходит ровно одно из шести (тот же довод, что у suite_gravity_regimes).
 void support_gap_follows_the_gravity_frame() {
     // Куб, а не тело: у куба полуразмер вдоль любой оси один, и проверка
     // судит ОСЬ ФРЕЙМА, а не то, что рост лежит по Z.
@@ -1502,12 +1225,6 @@ void support_gap_follows_the_gravity_frame() {
         const vec3 down{static_cast<float>(d.x), static_cast<float>(d.y),
                         static_cast<float>(d.z)};
         const vec3 centre = macro_cell_centre(kC, kC, kC);
-        // Куб над плитой с зазором в 5 см — как настоящее тело, у которого
-        // подошва висит на 6–12 см над полом клетки ([save.h] «6.5 cm to
-        // spare»). РОВНО НА ГРАНИЦЕ ставить нельзя: `aabb_overlaps_solid`
-        // на точной границе клетки отвечает по-разному для «+» и «−»
-        // направлений (интервал полуоткрыт), и тест судил бы эту асимметрию,
-        // а не ось фрейма.
         constexpr float kGapM = 0.05f;
         const vec3 resting =
             centre + down * (kCellSize * 0.5f - cube.x - kGapM);
@@ -1602,9 +1319,6 @@ void snapshot_restores_the_row_not_the_body() {
     CHECK(pool.cx(id) == 11);
     CHECK(pool.cy(id) == 22);
     CHECK(pool.cz(id) == 1);
-    // Nor is the floor column: it is the seeding label ([population.cpp] is its only
-    // writer) and the save carries the player's floor separately for exactly that
-    // reason.
     CHECK(pool.floor(id) == 7);
 
     // A save that carries no maximum leaves the row's own alone, rather than pinning the
@@ -1630,10 +1344,6 @@ void snapshot_restores_the_row_not_the_body() {
 }
 
 void travel_drives_the_existing_elevator() {
-    // The load side of floor travel: N labelled floors in one call, through
-    // `FloorStreamer::travel` — the same path `[` and `]` use. Mirrors
-    // test_floor_travel's setup in game_test.cpp deliberately; if that one changes shape
-    // this should too.
     Registry ecs;
     NpcPool pool;
     pool.init();
@@ -1686,7 +1396,7 @@ void travel_drives_the_existing_elevator() {
     CHECK(deep.floor == -26);
     CHECK(deep.player != entt::null);
     CHECK(deep.player == player);       // тело едет, а не пересоздаётся
-    CHECK(ecs.valid(player));           // и уборка двух покинутых этажей его не снесла
+    CHECK(ecs.valid(player));
     player = deep.player;
     // Same record throughout — the run is the record, not the entity.
     CHECK(ecs.get<NpcRef>(player).id == playerId);
@@ -1727,79 +1437,9 @@ void travel_drives_the_existing_elevator() {
     CHECK(pool.count() == 3u * pop);
 }
 
-// ---------------------------------------------------------------------------
-// FloorModule::candidate is a generation-checked handle, not a bare id
-// ---------------------------------------------------------------------------
-// WRONG HOME, STATED OUTRIGHT. This test belongs in game_test.cpp beside
-// `test_floor_stream` and `test_stream_migration_reembodies`, which is where the rest of
-// the streaming behaviour is pinned. It sits here because suite_saveload.inl is the only
-// suite the lane that wrote it owned, and a fresh suite_floorstream.inl would FAIL the
-// `source_rules` gate — which rejects any tests/suite_*.inl that no tests/*.cpp includes —
-// until game_test.cpp picked it up. Move it when that include lands. It is at least not a
-// stranger here: `travel_drives_the_existing_elevator` above already drives FloorStreamer.
-//
-// THE DEFECT. `FloorModule::candidate` is the record a module designates as the player on
-// a first load. It was written once when the crowd was seeded and compared as a BARE
-// NpcId on every later load — a reference held across the whole session, and the sixth of
-// the six bare-id stores [npc_pool.h] lists as blocking `set_recycling(true)`. Armed, the
-// designate can die in a macro sweep, its slot be handed to a newborn, and
-// `id == fm.candidate` then match a DIFFERENT person who reads as perfectly alive. The
-// camera attaches to the wrong creature and nothing logs it.
-//
-// It is worse than a wrong name. A recycled row is a BLANK row (`NpcPool::reset_row`), and
-// hp is NOT copied onto the entity — combat takes `&pool.hp(n->id)` straight from the
-// record (combat.cpp:91) and the HUD reads `pool.hp(...)` (main.cpp:1265) — so the
-// stranger the camera lands on has hp 0 and max_hp 0. The run would start dead.
-//
-// The death that matters here is also the one NOTHING reports: the macro sweep publishes
-// no NpcDied event, so there is no `*_on_designate_died` handler that could be wired.
-// Re-resolving at load time is the only thing that can see it.
-//
-// RECYCLING IS ARMED IN THE SHIPPING BUILD. `src/app/main.cpp` calls
-// `pool.set_recycling(true)` and names this field in its own DONE list of prerequisites,
-// so the ABA below is the live configuration, not a rehearsal for a flag nobody has
-// flipped. That is also why case 3 (a plain death, recycling off) is kept: it is the
-// behaviour the guard must still have if the flag is ever disarmed again.
-//
-// FIVE CASES, all five asserted, because a guard that refused everything would pass the
-// interesting one on its own and a guard that accepted everything would pass case 1:
-//   1. live designate   -> still gets the camera (behaviour unchanged)
-//   2. recycled slot    -> the newborn does NOT; the module re-designates from its roster
-//   3. plain death      -> the same re-designation with recycling OFF
-//   4. migrated away    -> nobody, exactly as before (not this lane's defect to change)
-//   5. only the excluded slot is left -> nobody, the one documented give-up
-//
-// MEASURED ON BOTH SIDES, not reasoned about, and measured by RUNNING THIS FILE rather
-// than a paraphrase of it. This whole suite was compiled out of tree twice from one
-// translation unit and linked against build-win's giga_game.lib / giga_core.lib read-only:
-// once with the real src/game/floor_stream.cpp, once with `git show db26b69` of that same
-// file — the pre-change revision VERBATIM, no hand-editing, which the identical NpcId /
-// NpcHandle width makes compile unchanged against the new header. Residential pop 420,
-// designate id 210, seed 1234:
-//
-//   handle : 793 checks / 0 failures, exit 0. Case 2 camera -> id 209, hp 100, age 24.
-//            Case 3 camera -> id 209. Cases 4 and 5 camera -> none.
-//   bare id: 793 checks / 12 failures, exit 1. Case 2 camera -> id 210, THE NEWBORN,
-//            hp 0, age 0 — the run starts with a dead body. Case 3 camera -> none at all:
-//            the designate died, the compare fell through, and the floor came up with
-//            nobody in it. Case 5 camera -> the blank recycled row.
-//
-// Cases 1 and 4 read IDENTICALLY on both sides, which is the part that matters as much as
-// the failures: the guard discriminates, it does not simply refuse. sizeof(FloorModule)
-// was 48 B either way (module table 12,288 B) — the handle is the same word as the id.
-//
-// COUNT PIN. This function contributes 63 executed CHECKs to game_test, measured the same
-// way: the suite alone prints 730 at db26b69, 779 with the four original cases, 793 with
-// case 5 and the guarded reads. CMakeLists.txt pins game_test to an exact total, so that
-// pin has to be re-OBSERVED from a real run — it cannot be derived while other lanes are
-// also in flight.
 void candidate_slot_recycled() {
     const std::uint32_t pop = floor_spec(FloorKind::Padic).population;
 
-    // `seed_floor_from_spec` designates `first + placed/2` — the middle-ish record, so it
-    // lands in an interior room rather than a corner (population.cpp). Seeded into a fresh
-    // pool `first` is 0, so the designate's id is pop/2 and every assertion below can name
-    // it without reaching into FloorStreamer's private module table.
     const NpcId anchor = pop / 2u;
 
     std::fprintf(stderr,
@@ -1830,27 +1470,11 @@ void candidate_slot_recycled() {
         CHECK(r.player != entt::null);
         CHECK(playerId == anchor);             // the exact record the module designated
         CHECK(pool.is_player(anchor));
-        // Guarded for the same reason as case 2's `havePlayer`: `ecs.get<NpcRef>` on
-        // entt::null is undefined behaviour, so an unguarded read here would crash the
-        // whole binary on the one failure it is here to report.
         CHECK(r.player != entt::null && ecs.get<NpcRef>(r.player).id == anchor);
 
-        // WHY mint_candidate cannot simply call pool.handle() — the arithmetic, asserted
-        // rather than argued. `handle()` packs `id & kNpcIdMask`, so kInvalidNpc masks down
-        // to slot kNpcPoolSize-1 and pairs with that slot's generation: the product is
-        // neither kInvalidHandle nor a handle naming anybody the caller meant, and it is
-        // IN RANGE, so nothing downstream can bounds-check it. That is the entire reason
-        // "no designate" has to stay spelled kInvalidHandle instead of pool.handle() of a
-        // sentinel. floor_stream.cpp's mint_candidate lives in an anonymous namespace, so
-        // this pins the premise it is built on rather than the function.
         CHECK(pool.handle(kInvalidNpc) != kInvalidHandle);
         CHECK(npc_handle_id(pool.handle(kInvalidNpc)) == kNpcPoolSize - 1u);
         CHECK(npc_handle_id(pool.handle(kInvalidNpc)) < pool.capacity()); // legal subscript
-        // Below the high-water mark it reads STALE, which routes into the replacement scan
-        // and would designate the floor's highest-id resident. On the pool that actually
-        // produces kInvalidNpc — reserve exhausted, count_ == kNpcPoolSize — that slot is
-        // in range and alive, so this same expression would read TRUE and designate a
-        // stranger with no scan at all. Both answers are wrong; only kInvalidHandle is not.
         CHECK(!pool.handle_valid(pool.handle(kInvalidNpc)));
         CHECK(kNpcPoolSize - 1u >= pool.count());   // why it is stale HERE and not there
     }
@@ -1859,9 +1483,6 @@ void candidate_slot_recycled() {
         Registry ecs;
         NpcPool pool;
         pool.init();
-        // Armed HERE and not in src/app/main.cpp, deliberately: a test is exactly where an
-        // unshipped policy belongs, and the guard has to be proven against the policy
-        // before the shipping pool turns it on.
         pool.set_recycling(true);
         CHECK(pool.recycling());
         FloorRegistry reg;
@@ -1877,10 +1498,6 @@ void candidate_slot_recycled() {
         CHECK(pool.generation(anchor) == 1);          // every handle minted from it: stale
         CHECK(pool.floor(anchor) == kNoFloorLabel);   // a corpse is in no roster
 
-        // ...and the slot goes to a birth ON THIS FLOOR, which is what makes the ids
-        // collide in the first place: `reset_row` leaves a recycled slot on kNoFloorLabel,
-        // so a newborn is a resident only once something labels it — and a macro birth
-        // labels it with its mother's floor.
         const NpcId newborn = pool.spawn();
         CHECK(newborn == anchor);          // the ABA happened, not hypothetically
         CHECK(pool.recycled() == 1);       // out of the free list, not off the tail
@@ -1898,16 +1515,6 @@ void candidate_slot_recycled() {
         const LoadResult r = stream.ensure_loaded(stack, reg, ecs, pool, 0, playerId);
         CHECK(r.layer != kInvalidLayer);
 
-        // EVERY read of `playerId` below is short-circuited on `havePlayer`, and that is
-        // not defensive noise. On a regression the designation fails and playerId stays
-        // kInvalidNpc == 0xFFFFFFFF, which is a 4,294,967,295th subscript into a 2^20
-        // column: `pool.hp(playerId)` is then an out-of-bounds read, not a failed check.
-        // MEASURED: linking this suite against the pre-change floor_stream.cpp made it
-        // SEGV at case 3's first unguarded read, which killed the process and swallowed
-        // case 4 and every suite after it — a crash instead of seven clean FAILs. A test
-        // that dies on exactly the regression it exists to catch reports less than one
-        // that fails. Folding the id-validity test INTO the assertion keeps it strictly
-        // stronger, never weaker: `havePlayer &&` can only turn a crash into a FAIL.
         const bool havePlayer = playerId != kInvalidNpc;
 
         std::fprintf(stderr,
@@ -1926,9 +1533,6 @@ void candidate_slot_recycled() {
         // THE FINDING: the stranger who inherited the slot is not handed the camera.
         CHECK(playerId != newborn);
         CHECK(!pool.is_player(newborn));
-        // ...and the player is not left unembodied either — the module re-designated from
-        // its live roster. Nearest id to the disqualified slot, ties to the lower id, so
-        // this is anchor-1 rather than "whatever the bucket happened to hold first".
         CHECK(r.player != entt::null);
         CHECK(playerId == anchor - 1u);
         CHECK(havePlayer && pool.is_player(playerId));
@@ -1946,15 +1550,6 @@ void candidate_slot_recycled() {
     }
 
     { // ---- 3. a plain death, with recycling OFF (the shipped configuration) -------
-        // kill() bumps the generation whether or not the slot is ever handed out, so the
-        // handle also catches a designate who simply DIED. With a bare id the compare fell
-        // through and the load produced no player at all: the floor came up with nobody
-        // holding the camera.
-        //
-        // Reachable in src/app/main.cpp only if a macro tick lands between
-        // `seed_all_modules` and the first `ensure_loaded`; today those two lines are
-        // adjacent, so this half is a guard on the contract rather than a fix for a
-        // symptom anyone has seen.
         Registry ecs;
         NpcPool pool;
         pool.init();
@@ -1975,9 +1570,6 @@ void candidate_slot_recycled() {
         const LoadResult r = stream.ensure_loaded(stack, reg, ecs, pool, 0, playerId);
         CHECK(r.player != entt::null);
         CHECK(playerId == anchor - 1u);
-        // Guarded: this is the exact pair of lines the pre-change build SEGV'd on, because
-        // the bare-id compare left playerId == kInvalidNpc and pool.is_player() then
-        // subscripted flags_ at 0xFFFFFFFF. See case 2's `havePlayer` comment.
         const bool havePlayer = playerId != kInvalidNpc;
         CHECK(havePlayer && pool.is_player(playerId));
         CHECK(havePlayer && pool.embodied(playerId));
@@ -1985,11 +1577,6 @@ void candidate_slot_recycled() {
     }
 
     { // ---- 4. a LIVE designate who moved OFF this floor -> nobody, as before -----
-        // Deliberately unchanged. The handle is VALID, so the designate resolves fine; it
-        // simply is not in this floor's roster to embody, and the loop never meets it. The
-        // load returns no player — exactly what the bare-id compare did. "The designate
-        // migrated" is a different question from "the designate is gone", and answering it
-        // here would be a behaviour change this lane did not measure.
         Registry ecs;
         NpcPool pool;
         pool.init();
@@ -2015,19 +1602,6 @@ void candidate_slot_recycled() {
     }
 
     { // ---- 5. the ONE case the slot exclusion gives up on ------------------------
-        // A floor whose only live, non-embodied resident IS the disqualified slot. The
-        // scan skips that slot by construction, finds nothing, and the module designates
-        // NOBODY — the same answer as a kInvalidHandle candidate. floor_stream.cpp states
-        // this as an accepted trade ("a floor with one resident is not the scenario this
-        // guard is for") and it was asserted nowhere, which is how a documented trade
-        // quietly becomes an undocumented regression. Now it is pinned.
-        //
-        // It still DISCRIMINATES — it is not a test that passes either way. The bare-id
-        // compare matches the newborn sitting in the recycled slot and hands it the camera
-        // with hp 0 / max_hp 0, so all four assertions below fail against the old code.
-        // Designating nobody is the correct answer here; handing the camera to a blank row
-        // is not, and "the floor came up with no player" is a state ensure_loaded's
-        // contract already allows (cases 2 and 4 return it).
         Registry ecs;
         NpcPool pool;
         pool.init();
@@ -2061,19 +1635,6 @@ void candidate_slot_recycled() {
     }
 }
 
-// ОБХОД РОЖДЕНИЯ ЭТАЖА — закон CANON S16.9 и вопрос будильника.
-//
-// Пинит ровно то, чего до 2026-09-23 не пинило НИЧТО:
-//   1) подвижность спрашивается по СТРОКЕ материала, а не по фазе — монолит
-//      рыхлого (flow 1.0, фаза Solid) обязан числиться подвижным. Прежний
-//      будильник читал medium_level (фазовый) и такую клетку не видел вовсе:
-//      висящая куча из сейва не просыпалась ничем;
-//   2) однородная страница схлопывается в тип — инвариант «страница
-//      существует ⟺ клетка неоднородна». Страница чистого воздуха, рождённая
-//      фронтиром без изменения содержимого, уезжала в файл этажа навсегда
-//      (604 099 таких в живом сейве владельца, 39% всех страниц);
-//   3) неоднородная страница НЕ трогается, и агрегат уровня считается по фазе
-//      как раньше — схлопывание не смеет терять атомы.
 static void awaken_is_the_one_law() {
     giga::World w;
 
@@ -2121,28 +1682,6 @@ static void awaken_is_the_one_law() {
     CHECK(giga::sub_material_at(w, 30, 20, 20, 3, 3, 3) == giga::kMatRubble);
 }
 
-// ИНВАРИАНТ СТРАНИЦЫ — НА ВСЁМ ОБЪЁМЕ И НА ВСЕХ CPU-ПИСАТЕЛЯХ (S16.9).
-//
-// Чем отличается от awaken_is_the_one_law выше: тот проверяет закон на ЧЕТЫРЁХ
-// клетках, собранных руками, и только через floor_awaken. Этот спрашивает у
-// всех kMacroCells = 2 097 152 клеток и у самого пула, после того как по миру
-// проехали писатели, которые страницы РОЖДАЮТ: set_sub_material, карв, дверь,
-// генераторный fill. Оракул производный, пинов нет — см. вывод в шапке
-// [world/floor_awaken.h] audit_sub_pages.
-//
-// ОБЕ ПОЛЯРНОСТИ ЖИВУТ ВНУТРИ ТЕСТА, подсаживать дефект в исходник не надо:
-// страница-призрак (чистый воздух, как её рождает open_frontier) создаётся
-// здесь же, и аудит ОБЯЗАН её увидеть ДО обхода рождения и не увидеть после.
-// Если audit_sub_pages когда-нибудь начнёт возвращать ноль всегда, красной
-// станет строка CHECK(ghost.uniform_paged >= 1) — то есть гейт стережёт сам
-// себя от ослепления.
-//
-// Зачем этот гейт вообще: течь страниц §76.5 (~1000 страниц/с в живой сессии,
-// монотонно) посадил CPU-код — open_frontier раскрывал округу радиусом 6
-// впереди материи. Значит она ловилась БЕЗ GPU, и этот обход её бы поймал.
-// Обхода не было, и именно поэтому течь жила незамеченной: GPU-сюиты в CI не
-// гоняются нигде, а этот тест живёт в game_test, который гоняется на обеих
-// платформах.
 static void page_invariant_holds_over_the_whole_volume() {
     giga::World w;
     giga::MacroGrid& g = w.grid();
@@ -2152,7 +1691,6 @@ static void page_invariant_holds_over_the_whole_volume() {
     CHECK(giga::materialize_sub_page(w, ghostCi) != nullptr);
 
     const giga::PageAuditStats ghost = giga::audit_sub_pages(w);
-    // ПОЛОЖИТЕЛЬНАЯ ПОЛЯРНОСТЬ: аудит видит нарушение, которое есть.
     CHECK(ghost.paged_cells >= 1);
     CHECK(ghost.uniform_paged >= 1);
     CHECK(ghost.violations() >= 1);
@@ -2160,9 +1698,6 @@ static void page_invariant_holds_over_the_whole_volume() {
     // честно числится за клеткой.
     CHECK(ghost.orphan_slots == 0);
 
-    // Теперь по миру едут настоящие CPU-писатели, каждый из которых рождает
-    // страницы: разнородная лужа (set_sub_material), монолит рыхлого (fill),
-    // бетонная плита под карв, и сам карв.
     for (int sx = 0; sx < 4; ++sx)
         giga::set_sub_material(w, 40, 20, 20, sx, 0, 0, giga::kMatWater);
     g.fill_cell(30, 20, 20, giga::kMatRubble);
@@ -2190,33 +1725,16 @@ static void page_invariant_holds_over_the_whole_volume() {
     CHECK(after.orphan_slots == 0);    // <- упадёт на потерянном слоте
     CHECK(after.violations() == 0);
 
-    // Призрак схлопнут, а разнородная лужа и карв — НЕТ: схлопывание не смеет
-    // забирать страницы, которые несут материю. Без этой строки гейт был бы
-    // зелёным у аллокатора, который просто снёс все страницы подряд.
     CHECK(after.paged_cells >= 2);
     CHECK(after.pages_in_use == after.paged_cells);
-    // КОМПАКТ (лифт-лимб 3): после рождения верхней воды НЕТ — пул плотный,
-    // page_count == pages_in_use. Обе полярности здесь же: строкой выше
-    // призрак ДАЛ дыру (settle отправил его слот во free-список), значит
-    // без compact() page_slots был бы СТРОГО больше — мутация «компакт
-    // снят» красит ровно эту строку.
     CHECK(after.page_slots == after.pages_in_use);
 
-    // И течь второго рода: слот, отданный в свободный список, обязан быть
-    // ПЕРЕИСПОЛЬЗОВАН, а не потерян. Рождаем столько же призраков, сколько
-    // схлопнули, и учёт пула не должен вырасти.
     const std::size_t inUse = after.pages_in_use;
     CHECK(giga::materialize_sub_page(w, giga::macro_index(21, 20, 20)) != nullptr);
     const giga::PageAuditStats reused = giga::audit_sub_pages(w);
     CHECK(reused.pages_in_use == inUse + 1);
     CHECK(reused.orphan_slots == 0);
 
-    // НОРМАЛИЗАЦИЯ ВЫХОДА ([world/floor_awaken.h] settle_uniform_pages,
-    // течь §76.5): свежий призрак строкой выше — ровно «раскрытое без
-    // записи», которым фронтир раздувает файл этажа за минуты жизни.
-    // Выходной settle фонового кодека обязан его сложить (положительная
-    // полярность — settled >= 1 и нарушений ноль), а страницы с материей
-    // (лужа, карв) — НЕ трогать (paged_cells >= 2 после).
     const std::size_t settledOut = giga::settle_uniform_pages(w);
     CHECK(settledOut >= 1);
     const giga::PageAuditStats outAudit = giga::audit_sub_pages(w);
@@ -2226,19 +1744,6 @@ static void page_invariant_holds_over_the_whole_volume() {
     CHECK(outAudit.pages_in_use == inUse); // призрак сложен, материя цела
 }
 
-// ОДНОРОДНА КЛЕТКА ПО ПАРЕ (МАТЕРИАЛ, БИТ) — CANON S16.10 «падающее — не
-// геометрия». Бит маски рыхлого ставит зрелая тишина клетки, а не ход атома,
-// поэтому страница ЦЕЛИКОМ из рыхлого бывает с частичной маской: низ улёгся и
-// несёт бит, верх въехал и ещё нет. Свёртка такой страницы в тип стёрла бы
-// безмасочные атомы в воздух (закон чтения бесстраничной клетки) — и стирала
-// бы на каждом выходе с этажа и на каждом его рождении, то есть как раз там,
-// где обвал застигнут посреди падения.
-//
-// ПОЛЯРНОСТИ: снять `uniform_mask` в settle_sub_page [world/destruct.cpp] —
-// краснеют «страница цела» и счёт атомов (512 -> 256); снять его же в
-// audit_sub_pages [world/floor_awaken.cpp] — краснеет «аудит не считает
-// нарушением». Пустая и полная маски обязаны сворачиваться по-прежнему —
-// иначе гейт был бы зелёным у свёртки, которая просто перестала работать.
 static void unlaid_rubble_page_survives_collapse() {
     giga::World w;
     giga::MacroGrid& g = w.grid();
@@ -2282,10 +1787,6 @@ static void unlaid_rubble_page_survives_collapse() {
     CHECK(rubble_atoms() == giga::kSubVoxels);
 }
 
-// АУДИТ ЗАКОНА МАСКИ ([world/floor_awaken.h] audit_mask_law) — прибор, по
-// которому судится «в каноне нет стен, которых нет». Каждый класс посеян
-// поштучно, счёт обязан сойтись: слепой аудит (всегда нули) краснеет первой же
-// строкой, перепутанные классы — соседними.
 static void mask_law_audit_counts_each_class() {
     giga::World w;
     giga::MacroGrid& g = w.grid();
@@ -2325,18 +1826,6 @@ static void mask_law_audit_counts_each_class() {
     CHECK(z.loose == 0 && z.ghost_bits == 0 && z.static_unmasked == 0);
 }
 
-// ФРОНТИР РОЖДЕНИЯ ЭТАЖА (лифт-лимб, шаг 2; [world/floor_awaken.h]).
-// Страницы вокруг подвижной материи раскрывал писатель на главном потоке в
-// кадре входа (78 893 страницы за 118.5 мс); теперь их раскрывает рождение
-// этажа — тем же законом и по тем же источникам. Тест без GPU держит сам
-// закон; что рождение его ЗОВЁТ — стережёт suite_prebuild (оба пути).
-//
-// ПОЛЯРНОСТИ [world/floor_awaken.cpp]: фильтр источников без
-// `cell_full_static` — краснеет счёт источников (монолит бетона с меткой
-// подвижности); `cell_full_static` без `!material_is_medium` — краснеют
-// «рыхлый монолит — источник» и его страница; куб без заворота тора —
-// краснеет клетка за швом; радиус на единицу больше — краснеет «за радиусом
-// страницы нет».
 static void frontier_is_born_with_the_floor() {
     giga::World w;
     giga::MacroGrid& g = w.grid();
@@ -2361,10 +1850,6 @@ static void frontier_is_born_with_the_floor() {
     giga::medium_mobile_field(w).data()[giga::macro_index(43, 40, 40)] = 1u;
 
     const std::size_t before = giga::audit_sub_pages(w).paged_cells;
-    // Пул после рождения зарезервирован под потолок (страниц не больше, чем
-    // клеток) и больше не переезжает: тысячи страниц фронтира ложатся без
-    // единой реаллокации. ПОЛЯРНОСТЬ: снять reserve_pages в floor_awaken —
-    // вектор растёт удвоением, указатель меняется, строка ниже краснеет.
     const giga::CellType* const poolAt = f.pages_data();
     const giga::FloorFrontierStats born = giga::floor_open_frontier(w);
     CHECK(f.pages_data() == poolAt);
@@ -2400,9 +1885,6 @@ static void frontier_is_born_with_the_floor() {
     CHECK(again.sources == born.sources);
     CHECK(again.pages == 0);
 
-    // Раскрытые страницы воздуха однородны — названная оговорка S16.9, и
-    // живут они до выхода с этажа: нормализация складывает их все, а материя
-    // цела (лужи остаются страницами, рыхлый монолит — своим типом).
     CHECK(giga::audit_sub_pages(w).uniform_paged > 0);
     CHECK(giga::settle_uniform_pages(w) >= born.pages - 1);
     CHECK(giga::audit_sub_pages(w).uniform_paged == 0);
@@ -2410,30 +1892,6 @@ static void frontier_is_born_with_the_floor() {
     CHECK(giga::sub_material_at(w, 90, 90, 90, 3, 3, 3) == giga::kMatRubble);
 }
 
-// ХОД C ([matwej.md] §9.4, решение владельца): ВЫХОД С ЭТАЖА КРАДЁТ ПУЛ.
-//
-// Что мерилось. Кадр поездки печатал `[lift] leave 0: copy 634 ms`: выход
-// КОПИРОВАЛ пул страниц суб-материалов (1.6 ГиБ) ради фонового кодека, тогда
-// как кодеку нужна не копия, а СОБСТВЕННОСТЬ. Лечение — перемещение, и
-// `write_floor_file_async` теперь берёт `World&` именно поэтому.
-//
-// ЗАЧЕМ ГЕЙТ, если «просто std::move». У SubField не было ОБЪЯВЛЕННОГО
-// перемещения, а неявное уносит `pageOf_` целиком и оставляет источник с
-// ПУСТОЙ таблицей. Крадут у ЖИВОГО World — слот покинутого этажа
-// перерабатывается позже, а на пути F5/--shot не перерабатывается вовсе, — и
-// paged()/at()/page() индексируют таблицу БЕЗ проверки размера: закон
-// структуры в том, что таблица всегда kMacroCells. То есть неявный move давал
-// чтение за концом вектора на КАЖДОМ чтении поля, и дефект был бы зелёным во
-// всём дереве: санитайзер в CI не бежит ни на одной платформе.
-//
-// Оракул не производный, пинов нет: спрашивается ВЕСЬ объём таблицы (2 097 152
-// клетки, включая последнюю — ту самую, чьё чтение и уходило за конец), и обе
-// полярности живут внутри теста — пул ЕСТЬ до кражи и его НЕТ после.
-//
-// Мутации поштучно: снять `o.revive_empty()` из move-конструктора — падает
-// блок (2); снять из move-присваивания — падает блок (4); снять
-// `pages_.shrink_to_fit()` из `clear()` — падает последняя строка, потому что
-// bytes() продолжает числить снятый пул вместимостью.
 static void leaving_a_floor_steals_the_pool() {
     giga::World w;
     giga::MacroGrid& g = w.grid();
@@ -2490,11 +1948,6 @@ static void leaving_a_floor_steals_the_pool() {
     CHECK(giga::sub_material_at(w, 40, 20, 20, 0, 0, 0) == giga::kMatWater);
     CHECK(giga::sub_material_at(w, 40, 20, 20, 7, 7, 7) == giga::kCellAir);
 
-    // (4) ВТОРАЯ ПОЛОВИНА ПУТИ — ПРИСВАИВАНИЕ. Фоновая лямбда вселяет пул в
-    // свой World ровно так (`get_or_create<CellType>(...) = std::move(*mats)`
-    // в [src/app/main.cpp]), и источник обязан остаться валидным и здесь:
-    // shared_ptr жив до конца лямбды, то есть ПОСЛЕ присваивания его ещё
-    // может прочитать кто угодно.
     giga::World tmp;
     tmp.subfields().get_or_create<giga::CellType>(giga::kSubMaterialName) =
         std::move(*stolen);
@@ -2503,25 +1956,12 @@ static void leaving_a_floor_steals_the_pool() {
     CHECK(!stolen->paged(giga::kMacroCells - 1));
     CHECK(stolen->pages_in_use() == 0);
 
-    // (5) БЮДЖЕТ НЕ ВРЁТ: снятые страницы уходят из bytes(), а не числятся
-    // вместимостью вечно (§9.4, мелочь к clear()). Таблица остаётся — она и
-    // ЕСТЬ валидное пустое поле, её 8 МиБ законны.
     CHECK(mats.bytes() - table >= onePage); // страница из (3) ещё жива
     mats.clear();
     CHECK(mats.bytes() >= table);
     CHECK(mats.bytes() - table < onePage); // <- упадёт без shrink_to_fit
 }
 
-// Б6.1: ВСЕЛЕНИЕ НЕ БЕРЁТ ОСТАНКИ И НЕ ВЕРИТ ГОЛОМУ СЛОТУ.
-//
-// Репро жалобы владельца «убил себя и навесило на рагдолл». Щуп в живой игре
-// напечатал приговор: `вселение в запись 1287 | gen ref=0 pool=1 | corpse=1
-// rigid=1` — отбор взял ТРУП, чей слот уже переиспользовали. Оба вселения
-// (смерть и добровольное) спрашивали `pool.valid(id) && pool.alive(id)`, то
-// есть голый номер слота, при ВЗВЕДЁННОЙ переработке слотов.
-//
-// Мутации поштучно: убрать проверку поколения — падает последняя строка;
-// убрать исключение останков — падают строки про Corpse и RigidBody.
 static void possession_refuses_remains_and_stale_slots() {
     giga::Registry reg;
     giga::game::NpcPool pool;
@@ -2541,8 +1981,6 @@ static void possession_refuses_remains_and_stale_slots() {
     reg.remove<giga::game::Corpse>(body);
     CHECK(giga::game::possessable(reg, pool, body));
 
-    // ТЕЛО ПОД СОЛВЕРОМ. physics_step такие пропускает, и вселившийся игрок
-    // просто не ходил бы — вторая половина симптома владельца.
     reg.emplace<giga::RigidBody>(body, giga::RigidBody{});
     CHECK(!giga::game::possessable(reg, pool, body));
     reg.remove<giga::RigidBody>(body);
@@ -2554,18 +1992,8 @@ static void possession_refuses_remains_and_stale_slots() {
     CHECK(!giga::game::possessable(reg, pool, body));
 }
 
-// ТРУП-КАРЛИК (враждебное ревью плана тел, 2026-11-25). Мерим то, на что
-// жалуется глаз, — РОСТ пересобранного трупа, а не байты записи: прежний
-// гейт бит-в-бит был зелёным, потому что неподвижная точка у пересборки
-// была, только точкой карлика. Сборка формы переписывает AABB корня
-// габаритом таза, сейв брал AABB — и после первого же перезахода на этаж
-// труп 1.8 м пересобирался ростом 0.36 м. Путь — настоящий: смерть идёт
-// через `finalize_deaths`, а не через заготовку «как будто труп».
-//
-// Мутация (прогнана): вернуть в сбор `rec.half = AABB корня` — красная
-// по росту и по силуэту записи.
 static void corpse_keeps_its_height_across_a_revisit() {
-    LevelStack deathStack; // труп раскладывается в кадре слоя (CANON S28)
+    LevelStack deathStack;
     deathStack.push_layer();
     giga::Registry reg;
     giga::game::NpcPool pool;
@@ -2633,15 +2061,6 @@ static void corpse_keeps_its_height_across_a_revisit() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Инкремент E (matwej.md §17.4, §21 E): дельта этажа вместо 158 МиБ слепка
-// ---------------------------------------------------------------------------
-// Гейт 1: генератор обязан быть бит-в-бит детерминированным по (kind, number,
-// seed), иначе дельта относительно повторной генерации лжёт.
-// Гейт 2: файл нетронутого этажа <= 100 КиБ (против прежних ~158 МиБ).
-// Гейт 3: полный round-trip после карва, среды, покраски и пятен (stain) —
-// побитовая идентичность MacroGrid, SubField<CellType> и SubField<StainRGB>,
-// плюс атомарный отказ при битой дельте или чужой genVersion.
 static void floor_delta_persistence_gates() {
     auto fnv64_mix = [](std::uint64_t h, const void* data, std::size_t bytes) {
         const auto* p = static_cast<const std::uint8_t*>(data);
@@ -2685,7 +2104,6 @@ static void floor_delta_persistence_gates() {
         return out;
     };
 
-    // --- 1. Пин детерминизма генератора (все три геометрии) ---------------
     struct Case {
         FloorKind kind;
         int number;
@@ -2724,7 +2142,6 @@ static void floor_delta_persistence_gates() {
         CHECK(ha.types != hd.types || ha.masks != hd.masks);
     }
 
-    // --- 2. Гейт размера нетронутого этажа (<= 100 КиБ) -------------------
     for (const Case& c : cases) {
         const FloorModuleKey key{static_cast<std::uint8_t>(c.kind), c.seed,
                                  module_gen_version(c.kind)};
@@ -2759,7 +2176,6 @@ static void floor_delta_persistence_gates() {
         }
     }
 
-    // --- 3. Round-trip после карва, среды, покраски и пятен (stain) -------
     const FloorKind rtKind = FloorKind::Padic;
     const int rtFloor = -4;
     const unsigned rtSeed = 0x1337BEEFu;
@@ -2801,7 +2217,6 @@ static void floor_delta_persistence_gates() {
     CHECK(giga::carve_sphere(live, carveOp, scratch, res) > 0);
     CHECK(!res.destroyed.empty());
 
-    // Покраска (на реальной бетонной опоре), лужа воды и однородная вода + unlaid рыхлое (S16.10).
     live.grid().fill_cell(22, 22, 10, giga::kMatConcrete);
     for (int sx = 0; sx < 4; ++sx)
         giga::set_sub_material(live, 22, 22, 10, sx, 1, 2, giga::kMatPlaster);

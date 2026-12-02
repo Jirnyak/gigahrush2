@@ -1,10 +1,3 @@
-// Dice — the conversation table's first game ([dice.h], [conversation.md]).
-//
-// What is pinned: the reference's stake formula and winner matrix, the greedy
-// packet's three exit conditions, the PHYSICAL settle (the loser pays in coins
-// that move between pool rows, clamped to what they hold), surrender's price,
-// idempotent settlement, per-seed determinism, and the conversation row's
-// item gate + worded refusals.
 namespace dice_detail {
 
 inline std::int64_t rub(const Inventory& inv) {
@@ -28,7 +21,6 @@ struct DiceFixture {
 
 } // namespace dice_detail
 
-// --- the stake is a tenth of the PHYSICAL purse ------------------------------
 static void dice_stake_formula() {
     using namespace dice_detail;
     // The reference's own test numbers: 107 -> 10, 9 -> 1, 0 -> 0.
@@ -66,7 +58,6 @@ static void dice_stake_formula() {
     }
 }
 
-// --- one full deterministic game: roll, hold, greedy packet, settle ----------
 static void dice_plays_a_game() {
     using namespace dice_detail;
     DiceFixture f(1000, 1000);
@@ -123,7 +114,6 @@ static void dice_plays_a_game() {
     CHECK(g2.winner == g.winner);
 }
 
-// --- bust ends it on the spot; surrender pays like a loss --------------------
 static void dice_bust_and_surrender() {
     using namespace dice_detail;
     {
@@ -155,13 +145,8 @@ static void dice_bust_and_surrender() {
     }
 }
 
-// --- the loser pays what they physically HOLD --------------------------------
 static void dice_settle_is_physical() {
     using namespace dice_detail;
-    // The stake froze at start; the loser's purse shrank below it mid-game
-    // (here: it was never bigger — stake is theirs, purse is mine). A player
-    // holding 3 at a 10-ruble stake pays 3 and stops at zero, never negative —
-    // the reference's own clamp, in coins.
     DiceFixture f(100, 1000);
     DiceGame g;
     CHECK(dice_start(g, f.pool, f.me, f.them, 5u));

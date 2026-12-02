@@ -1,26 +1,3 @@
-// ЕДИНАЯ СИСТЕМА ДЕЙСТВИЙ (CANON S22, [game/action.h]) — гейты её законов.
-//
-// Что здесь проверяется и почему именно это:
-//
-//   1. ЗАНЯТОСТЬ — ВОПРОС, А НЕ СЧЁТЧИК. Нет состояния, которое можно
-//      уменьшить дважды, и «частный случай 0» (мгновенное действие) выражен
-//      нулевой ДЛИНОЙ, а не особой веткой.
-//   2. МОНОТОННОСТЬ. Шрам донора: привал писал `stateTimer = 0` поверх
-//      суточного крафта, и место производило ВЧЕТВЕРО за сутки. Здесь второй
-//      писатель невозможен: `acting_begin` на занятый слот ОТКАЗЫВАЕТ.
-//   3. КОНТАКТНЫЙ КАДР ОДНОРАЗОВ — и снимается даже тем опросом, который
-//      пропустил свой тик (тело вне слоя, кадр без подшага).
-//   4. ОБРЫВ ТОЛЬКО ПО ПРИЧИНЕ ИЗ СТРОКИ, и «до контакта / после» различимо:
-//      в этом вся разница между возвратом и упавшим эффектом.
-//   5. СЛОТЫ НЕЗАВИСИМЫ: две руки и тело не знают друг о друге (закон
-//      владельца 2026-08-31 про акимбо, перенесённый в занятость).
-//   6. ПЕРЕВОД АВТОРСКИХ МИЛЛИСЕКУНД — ВВЕРХ, и это сверяется с ЭМУЛЯЦИЕЙ
-//      снесённого декремента: свод пяти таймеров обязан быть бит-в-бит, иначе
-//      он не свод, а балансная правка.
-//   7. СНИМОК ЕДЕТ ОСТАТКОМ и перебазируется на живые часы точно.
-//
-// Included from game_test.cpp like every suite; uses its CHECK.
-
 #include "game/action.h"
 
 namespace action_suite {
@@ -28,7 +5,6 @@ namespace action_suite {
 using namespace giga;
 using namespace giga::game;
 
-// ---- 1. Занятость — вопрос ------------------------------------------------
 static void test_action_busy_is_a_question() {
     Acting a{};
     // Свежий носитель свободен всеми слотами.
@@ -65,7 +41,6 @@ static void test_action_busy_is_a_question() {
     CHECK(acting_busy(past, ActSlot::Body, 1u));
 }
 
-// ---- 2. Монотонность ------------------------------------------------------
 static void test_action_is_monotone() {
     Acting a{};
     CHECK(acting_begin(a, ActSlot::HandL, kActReload, 100, 0, 10u));
@@ -80,11 +55,6 @@ static void test_action_is_monotone() {
     // А после окна — законно.
     CHECK(acting_begin(a, ActSlot::HandL, kActShoot, 5, 0, 110u));
 
-    // НЕОПЛАЧЕННЫЙ КОНТАКТ — ТОЖЕ ЗАНЯТОСТЬ (2026-11-14). Окно с контактом В
-    // КОНЦЕ истекло, а контакт никто не снял: оно должно эффект, и ЛЮБОЙ
-    // вызывающий — не только дверь утоления, но и боевой замах на том же слоте
-    // тела — обязан получить отказ, иначе эффект пропал бы молча. Мутация
-    // «`act_open` → `act_busy` в `acting_begin`» красит строку отказа ниже.
     Acting d{};
     CHECK(acting_begin(d, ActSlot::Body, kActSwing, 40, 40, 0u));
     CHECK(act_owes(act_slot(d, ActSlot::Body)));
@@ -100,11 +70,6 @@ static void test_action_is_monotone() {
     CHECK(acting_take_apply(d, ActSlot::Body, 60u));
     CHECK(acting_begin(d, ActSlot::Body, kActSwing, 10, 0, 60u));
 
-    // ОКНО-ПОТОК (2026-11-14): строка с глаголом нужды отдаёт эффект КВАНТАМИ,
-    // `applyTicks` — курсор доставки. Признак выводится из строки (`verb`), а
-    // не хранится. Сколько тиков созрело — столько и отдано; опрос, пропустивший
-    // тики, получает их разом; последний квант ставит `applied`; пока поток не
-    // отдан до конца, окно открыто (`act_owes`), даже истёкшее.
     const ActionId sip = kVerbAction[kVerbDrink];
     CHECK(sip < kActionCount);
     Acting f{};
@@ -123,10 +88,6 @@ static void test_action_is_monotone() {
     CHECK(act_slot(f, ActSlot::Body).applied == 1);
     CHECK(!act_open(act_slot(f, ActSlot::Body), 150u));
     CHECK(acting_take_flow(f, ActSlot::Body, 160u) == 0u);
-    // ДЕЙСТВИЕ РУКАМИ РВЁТ ДЕЯНИЕ ТЕЛА (решение владельца 2026-11-14) — в
-    // ОДНОЙ двери начала: окно руки открылось — поток тела сорван причиной
-    // `leave`. Боевое окно тела (замах) рукой не рвётся: `leave` не в его
-    // маске. Мутация «снять обрыв в acting_begin» красит первую строку.
     {
         Acting h{};
         CHECK(acting_begin(h, ActSlot::Body, sip, 10, 0, 0u));
@@ -166,7 +127,6 @@ static void test_action_is_monotone() {
     CHECK(acting_take_flow(g, ActSlot::Body, 20u) == 0u);
 }
 
-// ---- 3. Контактный кадр ---------------------------------------------------
 static void test_action_apply_frame() {
     Acting a{};
     // Окно 20 тиков, контакт на 8-м (мобий выстрел: виндап внутри окна).
@@ -197,15 +157,12 @@ static void test_action_apply_frame() {
     CHECK(acting_take_apply(clamped, ActSlot::HandR, 5u));
 }
 
-// ---- 4. Обрыв — одна дверь и только по причине из строки ------------------
 static void test_action_break_is_one_door() {
     // `reload` признаёт причину «смена руки» (kBreakHand) и не признаёт «цель
     // ушла» — маска живёт в строке CSV, не в этой проверке.
     CHECK((kActionBreakMask[kActReload] & kBreakHand) != 0);
     CHECK((kActionBreakMask[kActReload] & kBreakTarget) == 0);
     CHECK((kActionBreakMask[kActShot] & kBreakTarget) != 0);
-    // Замах не рвётся ничем, кроме замка действий (`lock`, 2026-12-01: «под
-    // взглядом — ни хода, ни действия» — причина в маске каждой строки).
     CHECK(kActionBreakMask[kActSwing] == kBreakLock);
     for (std::size_t i = 0; i < kActionCount; ++i)
         CHECK((kActionBreakMask[i] & kBreakLock) != 0);
@@ -238,7 +195,6 @@ static void test_action_break_is_one_door() {
     CHECK(after.effectLanded);
 }
 
-// ---- 5. Слоты независимы --------------------------------------------------
 static void test_action_slots_are_independent() {
     Acting a{};
     CHECK(acting_begin(a, ActSlot::HandL, kActReload, 100, 0, 0u));
@@ -262,11 +218,7 @@ static void test_action_slots_are_independent() {
     CHECK(acting_phase_e3(a, ActSlot::HandL, 5u) == 1000);  // свободен
 }
 
-// ---- 6. Перевод миллисекунд сверяется с ЭМУЛЯЦИЕЙ декремента -------------
 static void test_action_ms_matches_the_dead_decrement() {
-    // Прежний код вычитал ровно `kSimStepMs` за тик и считался занятым, пока
-    // остаток больше нуля. Эмулируем его и требуем ТО ЖЕ число тиков — иначе
-    // свод пяти таймеров поменял бы темп каждого оружия и моба.
     const std::uint32_t probes[] = {0u, 1u, 7u, 8u, 9u, 340u, 500u, 520u,
                                     1000u, 1234u, 65535u};
     for (std::uint32_t ms : probes) {
@@ -285,7 +237,6 @@ static void test_action_ms_matches_the_dead_decrement() {
     CHECK(ms_to_ticks(520u) == 65u); // 0.52 с макарова делится ровно
 }
 
-// ---- 7. Снимок едет остатком ----------------------------------------------
 static void test_action_snapshot_rides_the_remainder() {
     Acting a{};
     CHECK(acting_begin(a, ActSlot::HandL, kActReload, 100, 0, 1000u, /*item*/ 42u));
@@ -302,9 +253,6 @@ static void test_action_snapshot_rides_the_remainder() {
     CHECK(s.slot[2].remainTicks == 10);
     CHECK(s.slot[2].applied == 1);
 
-    // ВОССТАНОВЛЕНИЕ НА ДРУГИЕ ЧАСЫ — то, из-за чего остаток и едет: после
-    // перезапуска `simTick` начинается с нуля, и абсолютный тик начала оставил
-    // бы руку занятой навсегда.
     const Acting back = acting_restore(s, /*now*/ 7u);
     CHECK(acting_what(back, ActSlot::HandL, 7u) == kActReload);
     CHECK(act_slot(back, ActSlot::HandL).item == 42u);

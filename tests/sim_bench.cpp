@@ -1,36 +1,3 @@
-// Honest crowd-simulation benchmark — "how many agents can actually walk a real
-// floor inside the sim tick budget?" The rate is kSimHz ([core/tick.h]), never a
-// number retyped here: a benchmark that measures a budget the game does not run at
-// reports headroom nobody has.
-//
-// This is deliberately NOT a synthetic micro-benchmark. It:
-//   1. generates a REAL floor with the shipping generator (generate_floor),
-//   2. spawns 16,384 agents on REAL standable cells (air with a slab beneath),
-//   3. lets them wander freely ("ходят куда хотят") with real gravity, and
-//   4. moves them with the REAL shipping physics (physics_step -> swept AABB vs
-//      the 8^3 sub-voxel masks, the exact collision the player uses).
-//
-// The single-thread headline number is produced by physics_step itself, so
-// there is no "toy loop" to distrust. For the multicore number we run a SoA
-// mirror of physics_step's hot path (identical sweep + the SAME public
-// aabb_overlaps_solid test), first validated single-threaded against the real
-// physics_step (must match within tolerance), then fanned across threads. The
-// multicore figure is therefore MEASURED, not an arithmetic projection.
-//
-// Honest caveats, stated up front so the numbers can't mislead:
-//   * The current engine has NO entity-vs-entity collision — physics tests each
-//     agent against the world grid only. So this measures crowd-vs-world cost,
-//     which is exactly what the tick does today. A future broadphase would add
-//     to this.
-//   * There is NO nav / pathfinding / AI cost here (that system isn't built).
-//     Agents wander; they don't seek. Flow-field following will add a per-agent
-//     field sample on top of this baseline once nav lands.
-//   * Multicore uses per-tick std::thread spawns (no pool), so the parallel
-//     numbers are if anything slightly PESSIMISTIC — a real job system equals
-//     or beats them.
-//
-// Headless: links giga_game + giga_core only, no SDL/Vulkan.
-
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -40,7 +7,7 @@
 #include <thread>
 #include <vector>
 
-#include "core/tick.h"   // kSimDt / kSimHz — the tick lives in one place, not here
+#include "core/tick.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
 #include "game/floor_gen.h"
@@ -68,12 +35,6 @@ inline std::uint32_t xs(std::uint32_t& s) {
     return s;
 }
 
-// ---- SoA mirror of physics_step's hot path --------------------------------
-// This is a line-for-line mirror of sweep_axis + the integrate/collide/wrap
-// core of physics_step (src/sim/physics.cpp), operating on plain arrays so it
-// can be sliced across threads. It calls the SAME public aabb_overlaps_solid,
-// so ~all of the cost (the sub-voxel test) is the real shipping code. The
-// single-thread validation pass below proves the mirror matches physics_step.
 bool sweep(const World& w, vec3& pos, vec3 half, int comp, float delta) {
     float* p = (comp == 0) ? &pos.x : (comp == 1) ? &pos.y : &pos.z;
     float old = *p;
@@ -178,7 +139,6 @@ int main() {
     std::printf("agents=%d  tick=%.4f ms (%d Hz)  warmup=%d measure=%d\n\n",
                 kAgents, kDt * 1000.0f, kSimHz, kWarmup, kMeasure);
 
-    // --- Context: solidity of each floor kind ------------------------------
     std::printf("Floor census (fill of the 128^3 = %zu-cell grid):\n", kMacroCells);
     {
         const char* names[] = {"Residential", "Commercial", "Industrial",
@@ -206,7 +166,6 @@ int main() {
         return 1;
     }
 
-    // --- 1) HEADLINE: the real shipping physics_step, single-threaded ------
     Registry reg;
     std::vector<Entity> ents;
     std::vector<float> ehead(kAgents);
@@ -238,7 +197,6 @@ int main() {
     auto t1 = std::chrono::steady_clock::now();
     const double refMs = ms_per_tick(t1 - t0, kMeasure);
 
-    // --- 2) SoA mirror, single-threaded (validation) ----------------------
     Crowd c;
     c.n = kAgents;
     c.pos.resize(kAgents); c.vel.resize(kAgents, vec3{0, 0, 0});
@@ -253,7 +211,6 @@ int main() {
     t1 = std::chrono::steady_clock::now();
     const double mirrorMs = ms_per_tick(t1 - t0, kMeasure);
 
-    // --- 3) SoA mirror, multi-threaded ------------------------------------
     unsigned hw = std::thread::hardware_concurrency();
     if (hw == 0) hw = 8;
     std::vector<int> tset;
@@ -290,7 +247,6 @@ int main() {
         rows.push_back({nt, ms_per_tick(t1 - t0, kMeasure)});
     }
 
-    // --- Report ------------------------------------------------------------
     const double budget = kDt * 1000.0;  // 8.0 ms at kSimHz = 125, and exactly so
     auto project = [&](double ms) { return static_cast<long>(kAgents * budget / ms); };
 
@@ -328,11 +284,6 @@ int main() {
                 "collision, no pathfinding/AI, no macro fields — those are not built\n"
                 "yet and will add to the per-tick cost on top of this baseline.\n");
 
-    // --- 4) Рагдолл-ядро ([markoaudit/plans/ragdoll.md]): сколько стоят
-    // тысячи твердотел на том же реальном этаже. Три состояния: бодрые
-    // (падают/катятся — пик после взрыва), спящие (установившийся мир) и
-    // цепи (линки × итерации). Спящие ОБЯЗАНЫ стоить ~ноль — сон и есть
-    // механизм масштаба «тысячи пропов».
     {
         std::printf("\n=== rigid-body core (ragdoll) ===\n");
         constexpr int kBodies = 4096;

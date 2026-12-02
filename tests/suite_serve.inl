@@ -1,17 +1,3 @@
-// ДЕЯНИЕ НУЖДЫ (CANON S24) — гейт замкнутого цикла.
-//
-// Что здесь судится и чего НЕ судится. Проводку («проход ведения держит
-// занятое тело, своё деяние себя не рвёт, угроза рвёт») судит `suite_place`:
-// там живёт `place_errand_step`. Здесь — САМА СИСТЕМА: по какому правилу
-// деяние начинается, когда падает эффект, сколько и откуда он берёт, и
-// ВЫЖИВАЕТ ЛИ ТОЛПА. Разделение не косметическое: гейт цикла обязан гоняться
-// БЕЗ нава и физики, иначе «толпа вымерла» было бы неотличимо от «толпа не
-// дошла».
-//
-// ЧИСЛА — ИЗ ЖИВЫХ ТАБЛИЦ. Длины окон берутся из `kActionDurMs`, величина
-// предмета из `kItemVerbs`, строка действия из `kVerbAction`. Рукописное число
-// здесь — мина: скажи `actions.csv` питью длину 0, и «эффект упал в конце
-// окна» проверяло бы совсем другое утверждение (урок suite_content 2026-11-08).
 #pragma once
 
 namespace serve_suite {
@@ -21,9 +7,6 @@ using namespace giga::game;
 
 inline constexpr LayerId kLayer = 3;
 
-// Комната-куб со ОДНИМ объявленным глаголом. Та же форма, что `declare_cube` в
-// suite_place: объявление — чистая функция модуля, и тест говорит с ним через
-// ту же дверь `room_declare`, которой говорят этажи.
 static RoomId declare_room(FloorRooms& fr, std::uint8_t x, std::uint8_t y,
                            std::uint8_t z, std::size_t verb,
                            std::int16_t amount) {
@@ -33,17 +16,11 @@ static RoomId declare_room(FloorRooms& fr, std::uint8_t x, std::uint8_t y,
     return room_declare(fr, &box, 1, /*tags=*/0, /*owner=*/0, declared);
 }
 
-// Центр клетки — ОБРАТНАЯ свёртка к `cell_of_metres@world/types.h`. Своего
-// написания здесь нет: третья копия «центра клетки» в дереве была бы ровно тем
-// вторым ответом, за который этот сьют и судит соседей.
 using place_suite::cell_centre;
 static vec3 cell_mid(int cx, int cy, int cz) {
     return vec3{cell_centre(cx), cell_centre(cy), cell_centre(cz)};
 }
 
-// Тело с просеянной строкой нужд: все бары полны, давления пусты. Дальше тест
-// опускает РОВНО тот бар, который проверяет, — одна нужда за раз, иначе аргмакс
-// выберет не то, что мерят.
 static Entity make_body(Registry& reg, NpcPool& pool, const vec3& pos,
                         NpcId& idOut) {
     const NpcId id = pool.spawn();
@@ -61,12 +38,6 @@ static Entity make_body(Registry& reg, NpcPool& pool, const vec3& pos,
     return e;
 }
 
-// --- 1. МОСТ «НУЖДА → ДЕЙСТВИЕ» --------------------------------------------
-//
-// serve_pick обязан быть ТЕМ ЖЕ произведением, что слагаемые place_interest, и
-// отличаться от него РОВНО одним: глаголы без строки деяния не участвуют.
-// Мутация «убрать фильтр по kVerbAction» краснит вторую половину: сумма
-// назвала бы `store` (её слагаемое больше), а начать деяние «хранить» нечем.
 static void test_serve_pick_is_the_same_sum_filtered() {
     FloorRooms fr;
     rooms_reset(fr);
@@ -112,7 +83,6 @@ static void test_serve_pick_is_the_same_sum_filtered() {
     CHECK(serve_pick(r, wantsMissing).verb >= kVerbCount);
 }
 
-// --- 2. НАЧАЛО: ЧЕТЫРЕ ПОЛЯРНОСТИ ------------------------------------------
 static void test_serve_begins_on_demand_times_offer() {
     Registry reg;
     NpcPool pool;
@@ -129,20 +99,12 @@ static void test_serve_begins_on_demand_times_offer() {
     ServeTick t{};
     const ServeCtx ctx{reg, pool, fr, nullptr, 100u};
 
-    // (а) СЫТОЕ ТЕЛО В ОБЕСПЕЧЕННОЙ КОМНАТЕ НЕ ДЕЛАЕТ НИЧЕГО: предложение
-    // есть, спроса нет. Терпение строки (S13.5) — тот самый фильтр.
     CHECK(!serve_begin(ctx, e, id, inside, t));
     CHECK(t.began == 0);
     CHECK(t.nothing == 1);
     CHECK(!reg.all_of<Acting>(e) || !acting_busy(reg.get<Acting>(e),
                                                  ActSlot::Body, 100u));
 
-    // (б) ЖАЖДА + КРАН = ДЕЯНИЕ. Вода опускается НИЖЕ терпения строки
-    // (`kVerbPatienceE3[kVerbDrink]`), и порог берётся из таблицы, а не из
-    // головы: сдвинь терпение в verbs.csv — стенд поедет за ним.
-    // ПОРОГ НЕ ВЫЧИСЛЯЕТСЯ РУКАМИ — он СПРАШИВАЕТСЯ у живой кривой: шкала
-    // недостатка (72) и форма рампы живут в [game/needs.h], и копия их
-    // арифметики здесь была бы третьим ответом (стояла, снята аудитом).
     const float thirsty = 10.0f;
     CHECK(needs_low_pressure(kVerbDrink, thirsty) > 0.0f);  // ПОСЫЛКА стенда
     CHECK(needs_low_pressure(kVerbDrink, kNeedMax) == 0.0f); // и её отрицание
@@ -156,8 +118,6 @@ static void test_serve_begins_on_demand_times_offer() {
     // ДЛИНА — ИЗ СТРОКИ ДЕЙСТВИЯ, перевод ВВЕРХ одной дверью.
     CHECK(w.action == kVerbAction[kVerbDrink]);
     CHECK(w.durTicks == ms_to_ticks(kActionDurMs[w.action]));
-    // ОКНО-ПОТОК (2026-11-14): контакта нет, `applyTicks` — курсор доставки с
-    // нуля; эффект течёт квантами всё окно.
     CHECK(act_is_flow(w));
     CHECK(w.applyTicks == 0);
     CHECK(w.startTick == 100u);
@@ -167,13 +127,6 @@ static void test_serve_begins_on_demand_times_offer() {
     CHECK(!serve_begin(ctx, e, id, inside, t3));
     CHECK(t3.began == 0);
 
-    // (в-бис) НЕПРОСЕЯННАЯ СТРОКА НУЖД — НЕ ГОЛОД. Нули (`seeded == 0`) кривые
-    // давления читают как «голоден, обезвожен И не спал» ([game/needs.h]),
-    // поэтому решатель подставляет прокатанную строку (`needs_row_for`), и
-    // деяние ОБЯЗАНО спрашивать ТУ ЖЕ дверь: иначе проход ведения вёл бы тело
-    // по одной строке, а деяние кормило бы по другой. Мутация
-    // «`pool.needs` вместо `needs_row_for`» краснит здесь: свежая запись
-    // мгновенно получила бы деяние.
     NpcId raw = 0;
     const Entity eRaw = make_body(reg, pool, inside, raw);
     pool.needs(raw) = Needs{}; // всё по нулям, seeded == 0
@@ -196,7 +149,6 @@ static void test_serve_begins_on_demand_times_offer() {
     CHECK(t4.nothing == 0);
 }
 
-// --- 3. ЭФФЕКТ ПАДАЕТ В КОНЦЕ ОКНА, ОДИН РАЗ -------------------------------
 static void test_serve_effect_lands_at_window_end_once() {
     Registry reg;
     NpcPool pool;
@@ -218,9 +170,6 @@ static void test_serve_effect_lands_at_window_end_once() {
     const std::uint16_t dur = act_slot(reg.get<Acting>(e), ActSlot::Body).durTicks;
     CHECK(dur > 1);
 
-    // ПОТОК (2026-11-14, решение владельца «квантово»): за тик до конца тело
-    // держат, а бар уже вырос на (dur−1)/dur предложения — деяние есть время,
-    // и время ОТДАЁТ, а не копит итог к концу.
     const auto near = [](float a, float b) { return std::fabs(a - b) < 1e-3f; };
     ServeTick mid{};
     CHECK(serve_busy(ServeCtx{reg, pool, fr, nullptr, 1000u + dur - 1}, e, id,
@@ -265,7 +214,6 @@ static void test_serve_effect_lands_at_window_end_once() {
     CHECK(full.pendingPee == 50.0f * kDrinkPeeShare);
 }
 
-// --- 4. ЕДА И СОРТИР: ДВЕ ДРУГИЕ ШКАЛЫ -------------------------------------
 static void test_serve_eat_queues_and_toilet_relieves() {
     Needs n;
     n.food = 10.0f;
@@ -276,11 +224,6 @@ static void test_serve_eat_queues_and_toilet_relieves() {
     CHECK(n.pendingPoo == 20.0f * kFeedPooShare);
     CHECK(n.pendingPee == 20.0f * kFeedPeeShare);
 
-    // СОРТИР — ЕДИНСТВЕННЫЙ ГЛАГОЛ, У КОТОРОГО БАР ПАДАЕТ, и снимает он ОБА
-    // давления: одного полного пузыря достаточно, чтобы тело пошло, значит и
-    // деяние обязано закрывать оба (ср. max двух давлений в demand_from_needs).
-    //
-    // КВАНТ — ТАКОЙ, КАКОЙ ДАЛИ: `amount` снимается с обоих давлений.
     Needs p;
     p.pee = 30.0f;
     p.poo = 5.0f;
@@ -290,9 +233,6 @@ static void test_serve_eat_queues_and_toilet_relieves() {
     CHECK(p.poo == 0.0f);
     CHECK(relief.gained == 25.0f); // 20 снято с мочевого + 5 с кишечника
     CHECK(relief.relievedPee == 20.0f);
-    // ...а ОБЪЁМ ДЕЯНИЯ облегчения называет ТЕЛО, не место (CANON S27.1):
-    // за всё окно — всё давление, где бы ни стоял. До 2026-11-14 пол коридора
-    // под клавишей P давал 100, а унитаз — предложение места (39).
     CHECK(needs_body_total(kVerbToilet) == kNeedMax);
     CHECK(needs_body_total(kVerbDrink) == 0.0f); // у запаса объём — место
     Needs corridor;
@@ -308,11 +248,6 @@ static void test_serve_eat_queues_and_toilet_relieves() {
     CHECK(!needs_satisfy(q, kVerbDrink, 0.0f).served); // ноль — тоже не деяние
 }
 
-// --- 5. РАСХОДУЕМОЕ РАСХОДУЕТСЯ (S12.5) ------------------------------------
-//
-// Ящик с хлебом в комнате: тело ест ХЛЕБ, величину называет СТРОКА ПРЕДМЕТА
-// (а не комната), хлеб исчезает, запас комнаты падает. Это и есть «следующий
-// голодный видит меньшее есть», без которого еда берётся из воздуха.
 static void test_serve_consumes_what_lies_in_the_room() {
     Registry reg;
     NpcPool pool;
@@ -330,10 +265,6 @@ static void test_serve_consumes_what_lies_in_the_room() {
     CHECK(bread != kInvalidItem);
     const std::int16_t breadEat = kItemVerbs[bread - 1][kVerbEat];
     CHECK(breadEat > 0);
-    // РАЗЛИЧИМОСТЬ СТЕНДА: величина хлеба обязана отличаться от объявленного,
-    // иначе тест не отличил бы «взял у предмета» от «взял у места».
-    // (Вторая проверка здесь была ТАВТОЛОГИЕЙ — `breadEat != declaredEat +
-    // breadEat` тождественно `declaredEat != 0`, а это литерал строкой выше.)
     CHECK(breadEat != declaredEat);
 
     Entity box = reg.create();
@@ -357,8 +288,6 @@ static void test_serve_consumes_what_lies_in_the_room() {
     CHECK(serve_begin(ctx, e, id, inside, t));
     CHECK(t.byVerb[kVerbEat] == 1);
     const std::uint16_t dur = act_slot(reg.get<Acting>(e), ActSlot::Body).durTicks;
-    // ДЛИНА — У ПРЕДМЕТА (колонка `use_ms`, решение владельца 2026-11-14), а не
-    // у строки трапезы: хлеб из ящика ешь столько, сколько назвал хлеб.
     CHECK(kItemUseMs[bread - 1] > 0);
     CHECK(dur == ms_to_ticks(kItemUseMs[bread - 1]));
     CHECK(dur != ms_to_ticks(kActionDurMs[kVerbAction[kVerbEat]]));
@@ -383,13 +312,6 @@ static void test_serve_consumes_what_lies_in_the_room() {
                        bus.events()[i].c == bread);
     CHECK(transferred);
 
-    // ВТОРАЯ ПОЛЯРНОСТЬ: ящик пуст — то же деяние берёт у МЕСТА, и величина
-    // становится объявленной. Один глагол, два источника, разный ответ.
-    //
-    // ЧАСЫ ИДУТ ТОЛЬКО ВПЕРЁД, и это стенд проверил на себе: второе начало
-    // стояло на тике 900 при окне [500, 500+dur), то есть ВНУТРИ первого
-    // окна, — и `serve_begin` законно отказал (занятость монотонна). Отсчёт
-    // ведётся от КОНЦА предыдущего окна, а не от круглого числа.
     reg.get<Container>(box).inv.slots[0] = ItemSlot{};
     rooms_supply_rebuild(fr, reg, kLayer);
     pool.needs(id).food = startFood;
@@ -407,13 +329,6 @@ static void test_serve_consumes_what_lies_in_the_room() {
     CHECK(pool.needs(id).food == startFood + static_cast<float>(declaredEat));
 }
 
-// --- 5b. ЧТО ЛЕЖИТ НА ПОЛУ — НЕ ЕДА ДЛЯ ДЕЯНИЯ -----------------------------
-//
-// Пикап даёт комнате очки (S12.5: запас — это то, что ЛЕЖИТ), но изъять его
-// деяние не может: это значило бы уничтожить сущность из живого обхода вида.
-// Поэтому его вклад ВЫЧИТАЕТСЯ из величины деяния — иначе одна брошенная банка
-// кормила бы этаж вечно. Гейт на НАЙДЕННЫЙ АУДИТОМ дефект: до правки деяние
-// выдавало очки пикапа и ни разу его не тратило.
 static void test_serve_ignores_loose_loot() {
     Registry reg;
     NpcPool pool;
@@ -456,11 +371,6 @@ static void test_serve_ignores_loose_loot() {
     CHECK(fr.room_supply(room)[kVerbEat] == breadEat * 3);
 }
 
-// --- 5c. ЦЕНА HP СТАРШЕ ПОДГОНКИ -------------------------------------------
-//
-// В ящике две еды: рискованная КРУПНЕЕ и чистая помельче. Деяние обязано взять
-// ЧИСТУЮ — ключ цены HP первый ([game/needs.h] выписывает довод числами). Без
-// этого ключа аргмакс по величине всегда выбирал бы рискованную.
 static void test_serve_prefers_free_food_over_risky() {
     Registry reg;
     NpcPool pool;
@@ -525,20 +435,6 @@ static void test_serve_prefers_free_food_over_risky() {
                                             kItemVerbs[clean - 1][kVerbEat]));
 }
 
-// --- 6. ТОЛПА НЕ ВЫМИРАЕТ — И ВЫМИРАЕТ БЕЗ ПРЕДЛОЖЕНИЯ ---------------------
-//
-// ГЛАВНЫЙ ГЕЙТ ЗАХОДА, и он двуполярный по построению: та же толпа, тот же
-// клок, та же длина прогона — разница ровно в том, предлагает ли комната
-// что-нибудь. Без второй половины первая не значит ничего (толпа могла бы
-// выживать потому, что клок слишком медленный).
-//
-// ПРОГОН В СЕКУНДАХ, А НЕ В КАДРАХ: шаг 0.08 с = РОВНО 10 тиков (125 Гц), и
-// обе величины двигаются вместе — иначе окна деяний и клок разъехались бы.
-// 1200 с выбраны не на глаз: вода — ПЕРВЫЙ падающий бар (static_assert в
-// [game/needs.h]), и самый ПОЗДНИЙ срок смерти от жажды даёт самый щедрый
-// бросок: 100 / 0.12 = 833 с до нуля плюс 100 HP при 0.5 HP/с = ещё 200 с,
-// то есть 1033 с. Прогон обязан перекрывать этот срок, иначе «никто не умер»
-// означало бы только «мы не дождались».
 static std::uint32_t run_crowd(bool provisioned, std::uint32_t& servedOut) {
     Registry reg;
     NpcPool pool;
@@ -565,9 +461,6 @@ static std::uint32_t run_crowd(bool provisioned, std::uint32_t& servedOut) {
     Entity bodies[kBodies] = {};
     for (int i = 0; i < kBodies; ++i) {
         bodies[i] = make_body(reg, pool, inside, ids[i]);
-        // Разводим толпу по её суткам НАСТОЯЩИМ клоком — тем же приёмом, что
-        // `needs_roll_resident`: состояние тела всегда такое, какое обычный
-        // клок мог бы произвести.
         pool.needs(ids[i]) = needs_roll_resident(static_cast<std::uint32_t>(i + 1));
     }
 
@@ -600,7 +493,6 @@ static void test_serve_crowd_lives_on_offer_and_dies_without_it() {
     std::uint32_t servedRich = 0, servedBare = 0;
     const std::uint32_t deadRich = run_crowd(/*provisioned=*/true, servedRich);
     const std::uint32_t deadBare = run_crowd(/*provisioned=*/false, servedBare);
-    // ЦИКЛ ЗАМКНУТ: в обеспеченной комнате за 1200 с не умирает НИ ОДНО тело.
     CHECK(deadRich == 0);
     CHECK(servedRich > 0);
     // ...и это не потому, что клок медленный: та же толпа без предложения
@@ -609,13 +501,6 @@ static void test_serve_crowd_lives_on_offer_and_dies_without_it() {
     CHECK(servedBare == 0);
 }
 
-// ===========================================================================
-// ОДНА ДВЕРЬ УТОЛЕНИЯ ДЛЯ ЛЮБОГО ТЕЛА (CANON S27.1, 2026-11-14)
-// ===========================================================================
-//
-// «ИГРОК» ЗДЕСЬ — НАСТОЯЩЕЕ ТЕЛО С `CameraTag` (`embody_as_player`), а не
-// голый `embody`: без камеры тело читается жителем (`decider_of`), и мутация
-// «поллер только для жителей» выжила бы (Б3 ревью 2026-11-14).
 static Entity make_human(Registry& reg, NpcPool& pool, const vec3& pos,
                          NpcId& idOut) {
     const NpcId id = pool.spawn();
@@ -641,13 +526,6 @@ static std::uint8_t bag_count(const NpcPool& pool, NpcId id, ItemId item) {
     return n;
 }
 
-// --- 9. ЖИТЕЛЬ И ЧЕЛОВЕК — ОДНА ДВЕРЬ, ОДИН ИСХОД ---------------------------
-//
-// Двое в одной комнате с краном, с одинаковой жаждой. Выбирают по-разному —
-// житель одной суммой (`serve_begin`), человек сам (`serve_place_verb`, что
-// место даст ему сейчас), — а окно открывает ОДНА дверь, опрашивает ОДИН
-// поллер, и исход у них ОДИН: тот же глагол, та же длина окна, тот же прирост
-// бара, та же очередь пищеварения.
 static void test_serve_one_door_resident_and_human() {
     Registry reg;
     NpcPool pool;
@@ -697,9 +575,6 @@ static void test_serve_one_door_resident_and_human() {
     CHECK(pool.needs(rid).water < thirsty + static_cast<float>(offer));
     CHECK(pool.needs(hid).water == pool.needs(rid).water);
 
-    // КОНТАКТ — ОДИН ПОЛЛЕР ДЛЯ ОБОИХ. Мутация «поллер только для жителей»
-    // (`decider_of != Resident → continue` в `serve_step`) красит строки
-    // человека ниже: его окно истекло бы, а эффект не упал никогда.
     ServeTick land{};
     serve_step(ServeCtx{reg, pool, fr, nullptr, kT0 + wr.durTicks}, kLayer,
                land);
@@ -710,11 +585,6 @@ static void test_serve_one_door_resident_and_human() {
     CHECK(pool.needs(hid).pendingPee == pool.needs(rid).pendingPee);
     CHECK(pool.needs(hid).pendingPee > 0.0f);
 
-    // ...А ВЫБИРАЮТ ОНИ ПО-РАЗНОМУ, и это развилка решателя (S13.7a), а не
-    // вторая дверь. Умеренная жажда — ВЫШЕ колена терпения строки: житель её
-    // ещё терпит (сумма отвечает «ничего»), а человек решает сам, и F у крана
-    // обязан напоить его, а не ответить «не хочется» (Б2 ревью 2026-11-14).
-    // Мутация «выбиратель человека по кривой терпения» красит строку человека.
     const float mild = 60.0f;
     CHECK(needs_low_pressure(kVerbDrink, mild) == 0.0f); // посылка: житель терпит
     pool.needs(rid).water = mild;
@@ -729,7 +599,6 @@ static void test_serve_one_door_resident_and_human() {
                       kVerbDrink, kInvalidItem, th) == ServeRefusal::None);
 }
 
-// --- 10. СВОЯ СУМКА: ВЫБРАННЫЙ ПРЕДМЕТ, ВРЕМЯ, ЦЕНА ОДИН РАЗ ---------------
 static void test_serve_bag_item_is_the_chosen_one() {
     Registry reg;
     NpcPool pool;
@@ -746,9 +615,6 @@ static void test_serve_bag_item_is_the_chosen_one() {
     const ItemId risky = item_by_string("experimental_concentrate");
     CHECK(bread != kInvalidItem && ration != kInvalidItem &&
           risky != kInvalidItem);
-    // РАЗЛИЧИМОСТЬ СТЕНДА (Б3 ревью): оба бесплатны, а паёк крупнее хлеба —
-    // значит любое правило «лучшего» (цена, затем аргмакс) выбрало бы ПАЁК, и
-    // съеденный ХЛЕБ доказывает, что окно помнит выбор, а не судит заново.
     CHECK(consumable_hp_cost(bread) == 0 && consumable_hp_cost(ration) == 0);
     CHECK(kItemVerbs[ration - 1][kVerbEat] > kItemVerbs[bread - 1][kVerbEat]);
     CHECK(consumable_hp_cost(risky) > 0);
@@ -789,9 +655,6 @@ static void test_serve_bag_item_is_the_chosen_one() {
           1e-3f);
     CHECK(bus.total_count(EventType::Deed) == 1); // факт деяния — в шину
 
-    // РИСКОВАННАЯ ЕДА: HP списывается РОВНО ОДИН РАЗ — когда предмет взят, в
-    // начале окна, каналом мимо брони; поток цену не дробит и не повторяет.
-    // Второе списание жило в приложении и могло убить.
     const std::int16_t hpBefore = pool.hp(hid);
     const std::uint64_t kT1 = kT0 + w.durTicks + 1u;
     ServeTick tr{};
@@ -820,10 +683,6 @@ static void test_serve_bag_item_is_the_chosen_one() {
     const ItemId bandage = item_by_string("bandage");
     CHECK(bandage != kInvalidItem);
     CHECK(serve_item_verb(bandage) >= kVerbCount);
-    // ...а кулич и энергетик — ЕСТЬ (2026-11-14): до правки `USE_VERB` у них не
-    // было глагола, и с одной дверью они стали несъедобны вовсе — консольный
-    // `eat`, который брал их по `UseEffect`, умер вместе с мгновенным путём.
-    // Мутация «снять FeedPsi/DrinkStim из USE_VERB» красит обе строки.
     CHECK(serve_item_verb(item_by_string("kulich")) == kVerbEat);
     CHECK(serve_item_verb(item_by_string("siren_energy")) == kVerbDrink);
     // ...а питьё в коридоре — «здесь нечем»: место не даёт, тело — тоже.
@@ -831,10 +690,6 @@ static void test_serve_bag_item_is_the_chosen_one() {
     CHECK(serve_start(ServeCtx{reg, pool, fr, &bus, kT2}, hum, hid, corridor,
                       kVerbDrink, kInvalidItem, t) == ServeRefusal::NoPlace);
 
-    // ПРЕДМЕТ БЕРЁТСЯ В НАЧАЛЕ ОКНА (окно-поток, 2026-11-14): откусил —
-    // значит ешь. Паёк уходит из сумки в тик открытия, и «выбросить его посреди
-    // трапезы» нечего — он уже в деле; поток течёт до конца окна. Прежний
-    // случай «предмет ушёл за окно → впустую» с потоком невыразим.
     pool.needs(hid).food = hungry;
     const std::uint64_t kT3 = kT2 + 1u;
     CHECK(serve_start(ServeCtx{reg, pool, fr, &bus, kT3}, hum, hid, corridor,
@@ -848,10 +703,6 @@ static void test_serve_bag_item_is_the_chosen_one() {
           1e-3f);
 }
 
-// --- 11. ТЕЛО УШЛО ОТ ДЕЛА — ОКНО РВЁТСЯ (закон 5) ------------------------
-//
-// Человека уводит его собственная команда движения, жителя — заявка сильнее
-// дела. Одна причина (`leave`), развилка решателя у одного вызывающего.
 static void test_serve_leaving_breaks_the_window() {
     Registry reg;
     NpcPool pool;
@@ -874,9 +725,6 @@ static void test_serve_leaving_breaks_the_window() {
           ServeRefusal::None);
     const std::uint16_t dur = act_slot(reg.get<Acting>(hum), ActSlot::Body).durTicks;
 
-    // ПОРОГ — ТОТ ЖЕ, ЧТО У САМОГО ХОДА (`kWishMinLen`): шорох ниже порога не
-    // рвёт, команда «вперёд» — рвёт. Мутация «убрать ветку человека в
-    // `body_left`» красит `broke == 1` и бар ниже.
     reg.get<Controller>(hum).wishDir = vec3{kWishMinLen * 0.5f, 0.0f, 0.0f};
     ServeTick still{};
     serve_step(ServeCtx{reg, pool, fr, nullptr, kT0 + 1u}, kLayer, still);
@@ -898,11 +746,6 @@ static void test_serve_leaving_breaks_the_window() {
     CHECK(std::fabs(pool.needs(rid).water - (10.0f + 14.0f)) < 1e-3f);
 }
 
-// --- 11а. ЖИТЕЛЬ ЕСТ ИЗ СВОЕЙ СУМКИ (решение владельца 2026-11-14) ---------
-//
-// «Все едят универсально, могут есть из инвентаря». Одна сумма видит сумку как
-// часть места под ногами; источник — место первым (плиту и кран не тратят),
-// сумка — когда место этот глагол не даёт.
 static void test_serve_resident_eats_from_own_bag() {
     Registry reg;
     NpcPool pool;
@@ -923,7 +766,6 @@ static void test_serve_resident_eats_from_own_bag() {
     CHECK(t.corridor == 0);
     CHECK(act_slot(reg.get<Acting>(e), ActSlot::Body).item == bread);
     CHECK(bag_count(pool, id, bread) == 0);
-    // ...а с пустым карманом — по-прежнему «недоступно по месту».
     NpcId id2 = 0;
     const Entity e2 = make_body(reg, pool, corridor, id2);
     pool.needs(id2).food = 10.0f;
@@ -946,12 +788,6 @@ static void test_serve_resident_eats_from_own_bag() {
     CHECK(bag_count(pool, id3, bread) == 1);
 }
 
-// --- 11б. УРОН И УДАР РВУТ ДЕЯНИЕ, ИСТОЩЕНИЕ — НЕТ (решение владельца) -----
-//
-// «Деяние рвут ход, урон и действие руками — у любого тела»: урон рвёт ОДНА
-// дверь урона (`apply_damage`), удар кулаком — замах человека прежде, чем
-// ударить. Голод и жажда платят HP тем же входом, но каналом истощения, и
-// рвать им деяние значило бы — голодный не доест никогда.
 static void test_serve_hurt_and_swing_break_the_deed() {
     Registry reg;
     NpcPool pool;
@@ -976,9 +812,6 @@ static void test_serve_hurt_and_swing_break_the_deed() {
     // УДАР ИЗВНЕ РВЁТ: кинетика по тому же жителю — окно сорвано.
     apply_damage(reg, pool, res, 3, DamageChannel::Kinetic, entt::null);
     CHECK(!serve_holding(reg, res, kT0 + 1u));
-    // АТАКА ЧЕЛОВЕКА РВЁТ ЕГО ДЕЯНИЕ: слот тела освобождён ДО замаха, а не
-    // глотает нажатие. (Окно самого замаха открывается только при цели — его
-    // судят сцены боя.) Мутация «снять обрыв в player_melee_step» красит.
     CHECK(serve_start(ServeCtx{reg, pool, fr, nullptr, kT0}, hum, hid, inside,
                       kVerbDrink, kInvalidItem, t) == ServeRefusal::None);
     CHECK(serve_holding(reg, hum, kT0 + 1u));
@@ -987,13 +820,6 @@ static void test_serve_hurt_and_swing_break_the_deed() {
     CHECK(!serve_holding(reg, hum, kT0 + 1u));
 }
 
-// --- 12. НЕОПЛАЧЕННЫЙ КОНТАКТ — ТОЖЕ ЗАНЯТОСТЬ (Б1/Б6 ревью) ---------------
-//
-// Окно истекло, а его конечный эффект ещё никто не снял (поллер этого тика
-// тело не посетил). Такое окно ОТКРЫТО: держит тело, не даёт себя
-// перезаписать — и рвётся законной причиной, если тело увели. Мутация
-// «`act_open` → `act_busy` в `acting_begin`» красит отказ `Busy` ниже: новое
-// окно перезаписало бы старое, и эффект пропал бы молча.
 static void test_serve_unpaid_contact_is_still_open() {
     Registry reg;
     NpcPool pool;
@@ -1018,10 +844,6 @@ static void test_serve_unpaid_contact_is_still_open() {
     CHECK(!serve_begin(ServeCtx{reg, pool, fr, nullptr, late}, e, id, inside,
                        again));
     CHECK(again.began == 0 && again.nothing == 0 && again.corridor == 0);
-    // ПРИЧИНА — «ЗАНЯТ», даже если и пить уже не хочется: занятость старше
-    // остальных ответов (человеку, жмущему F посреди трапезы, нужна именно
-    // она). Мутация «снять проверку занятости в `serve_start`» отдаёт здесь
-    // `Full` — пробы отвечают раньше, чем откажет `acting_begin`.
     {
         const float keep = pool.needs(id).water;
         pool.needs(id).water = kNeedMax;
@@ -1036,8 +858,6 @@ static void test_serve_unpaid_contact_is_still_open() {
     CHECK(pool.needs(id).water > 10.0f);
     CHECK(!serve_holding(reg, e, late));
 
-    // ТА ЖЕ ФОРМА, НО ТЕЛО УВЕЛИ: обрыв судит одна дверь (`break_action`),
-    // присваивания мимо неё больше нет (S22.7).
     pool.needs(id).water = 10.0f;
     const std::uint64_t kT1 = late + 1u;
     CHECK(serve_begin(ServeCtx{reg, pool, fr, nullptr, kT1}, e, id, inside, t));
@@ -1050,17 +870,6 @@ static void test_serve_unpaid_contact_is_still_open() {
     CHECK(pool.needs(id).water == 10.0f);
 }
 
-// --- 13а. МОЧА — ЖРЕБИЙ НА ТИК ПРОЦЕССА: СРЕДНЕЕ, ОБРЫВ, КАДЕНС ОПРОСА -----
-// Решение владельца 2026-11-14: «процесс писанья делает вероятность, что
-// появится субвоксель мочи, каждый тик, покуда процесс идёт; полный попис в
-// среднем даёт лужицу — порядка 4». Три свойства, каждое своим гейтом:
-//  1) СРЕДНЕЕ за полный попис ≈ `kReliefUrineAtoms` (по 64 окнам);
-//  2) ОБРЫВ не множит мочу: окно, сорванное на середине, роняет только
-//     созревшую часть — сумма сорванных половин не больше полных окон;
-//  3) КАДЕНС ОПРОСА не меняет исход: окно, опрошенное каждый тик, роняет
-//     столько же, сколько опрошенное разом в конце (жребий — тик окна).
-// Мутации: «шанс без деления на длину окна» — красит 1; «атом в начале
-// окна» — 2; «тик опроса вместо тика окна» — 3.
 static void test_serve_urine_rolls_per_tick() {
     World w;
     for (int y = 0; y < 8; ++y)
@@ -1103,9 +912,6 @@ static void test_serve_urine_rolls_per_tick() {
     CHECK(mean < 1.25f * static_cast<float>(kReliefUrineAtoms));
     CHECK(dirty.size() == full);
 
-    // 2) ОБРЫВ: те же 64 тела, но каждое окно сорвано на середине и тут же
-    // начато заново, до конца. Прежняя форма «атом в начале» давала бы по
-    // атому на каждое начало — здесь сумма равна полному окну в среднем.
     World w2;
     for (int y = 0; y < 8; ++y)
         for (int x = 0; x < 8; ++x) w2.grid().fill_cell(x, y, 0, 1);
@@ -1143,11 +949,6 @@ static void test_serve_urine_rolls_per_tick() {
     CHECK(static_cast<float>(broken) <
           1.25f * static_cast<float>(kReliefUrineAtoms) * 64.0f);
 
-    // 3) КАДЕНС: 16 окон, каждое прожито дважды в свежем мире (те же тело и
-    // тик начала): опрошенное каждый тик — и разом, далеко после конца (тики
-    // опроса двух проходов не пересекаются вовсе). Исход обязан совпасть у
-    // КАЖДОГО окна: одно окно — пуассон(4), совпадение двух независимых
-    // жребиев у шестнадцати подряд невозможно.
     int cadenceMismatch = 0;
     std::uint32_t perTickSum = 0;
     for (int k = 0; k < 16; ++k) {
@@ -1192,7 +993,6 @@ static void test_serve_urine_rolls_per_tick() {
     CHECK(perTickSum > 0u);
 }
 
-// --- 13. ОБЛЕГЧЕНИЕ: ВЕЛИЧИНА — ТЕЛО, ЛУЖА — МЕСТО, ФАКТ — ВСЕГДА ---------
 static void test_serve_relief_anywhere_puddle_by_place() {
     // МИР С ПОЛОМ: лужа — стейн на твёрдых атомах, без мира её не проверить.
     World w;
@@ -1234,15 +1034,9 @@ static void test_serve_relief_anywhere_puddle_by_place() {
     CHECK(land.applied == 1);
     CHECK(pool.needs(hid).pee == 0.0f);
     CHECK(pool.needs(hid).poo == 0.0f);
-    // МОЧА — ПОКА ИДЁТ ПРОЦЕСС, не в начале окна (решение владельца
-    // 2026-11-14: прерываниями её множили). Открытие окна не роняет ничего.
     CHECK(t.puddles == 0);
     CHECK(land.puddles > 0);
     CHECK(dirty.size() == land.puddles);
-    // МОЧА — МАТЕРИЯ МИРА, а не пятно: каждая капля — субвоксель материала
-    // `urine` в окрестности 3³ точки тела (атом (4,4,4) клетки (34,34,10)),
-    // дальше её ведёт автомат. Мутация «писать воду вместо мочи» красит
-    // счёт; «не писать» — две строки выше.
     int urineNear = 0;
     for (int dz = -1; dz <= 1; ++dz)
         for (int dy = -1; dy <= 1; ++dy)
@@ -1272,11 +1066,6 @@ static void test_serve_relief_anywhere_puddle_by_place() {
     CHECK(dirty.empty());
     CHECK(bus.total_count(EventType::Deed) == 2);
 
-    // ДЕЯНИЕ У МЕСТА — ТОЛЬКО ПРИЦЕЛОМ НА ВЕЩЬ (плейтест владельца 2026-11-14:
-    // «табличка висит, даже если не смотришь на кровать — так со всеми
-    // интеракциями»). Вещь называет глагол своей строкой; табличка и F — один
-    // вызов. И ДАННЫЕ СВЯЗАНЫ: у вещи есть глагол деяния ⟺ на ней навес
-    // `Serve` — новая койка без навеса (или навес на верстаке) красит обход.
     CHECK(serve_interact_verb(InteractId::BedCot) == kVerbSleep);
     CHECK(serve_interact_verb(InteractId::Sofa) == kVerbSleep);
     CHECK(serve_interact_verb(InteractId::KitchenStove) == kVerbEat);
@@ -1296,13 +1085,6 @@ static void test_serve_relief_anywhere_puddle_by_place() {
     CHECK(serveRows == 6u);
     CHECK(mismatched == 0u);
 
-    // ЛЕЖАЩЕЕ НА ПОЛУ НЕ ОБЕЩАЕТСЯ (ревью готового кода, 2026-11-14). Хлеб,
-    // брошенный в пустой комнате, ПОДНИМАЕТ её запас (место бойни становится
-    // местом, S12.5), но деяние пикапов не берёт — значит и табличка F, и
-    // проба двери обязаны видеть ту же величину, что сядет на контакте, а не
-    // запас с пикапами. Прежде табличка обещала трапезу, окно шло 20 с и
-    // садилось в ноль. Мутация «`place_offer` вместо `place_points` в пробе
-    // двери» красит строку ниже.
     const RoomId pantry = declare_room(fr, 50, 30, 10, kVerbCount, 0);
     const vec3 inPantry = cell_mid(51, 31, 10);
     CHECK(room_at_pos(fr, inPantry) == pantry);

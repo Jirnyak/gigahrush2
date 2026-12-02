@@ -1,50 +1,18 @@
-// НАВ ПО ЗОНАМ, ЯРУС 1 — граф зон и таблица «зона → зона».
-//
-// Включается в game_test.cpp: CHECK-макрос и using-декларации оттуда. Всё,
-// кроме входной точки test_zonenav_all(), живёт в namespace zonenav_test.
-//
-// Этаж НАСТОЯЩИЙ, не игрушка: предмет гейта — смежность зон на реальной
-// геометрии, а на двух кубиках она тождественна.
-//
-// ЧТО ПИНИТСЯ, И ПОЧЕМУ ИМЕННО ЭТО
-//
-//   1. СМЕЖНОСТЬ == НЕЗАВИСИМЫЙ ПЕРЕСЧЁТ. Эталон считается ЗДЕСЬ, своими
-//      циклами, из закона, переписанного независимо от продакшн-кода («есть
-//      пара касающихся клеток разных зон, чью грань тело пролезает»). Сьют,
-//      строящий эталон вызовом кода под тестом, доказал бы лишь согласие кода
-//      с самим собой.
-//   2. СИММЕТРИЧНОСТЬ. Ребро неориентированное; односторонняя запись дала бы
-//      «отсюда туда можно, оттуда сюда нельзя» — и толпа ходила бы в одну
-//      сторону.
-//   3. ГЛУХАЯ КЛАДКА НЕ РЕБРО. Прямая мутация закона: если убрать проверку
-//      клиренса, рёбер становится БОЛЬШЕ. Гейт держит это неравенством, а не
-//      точным числом, — точное число было бы пином геометрии этажа, а не закона.
-//   4. ДВУХУРОВНЕВАЯ ТАБЛИЦА: S = floor((Z²/2)^(1/3)), связность и баланс
-//      секторов (гейт на S² + ΣZ_s² против идеала и потолок <= 2 МиБ на
-//      этаже 0), точность intraDist, метрика sectorDist, порталы, и симметричная
-//      нижняя оценка `dist.at` при sA != sB.
-//   5. zone_next ВЕДЁТ, А НЕ КРУЖИТ: строгий лексикографический спуск по
-//      (sectorDist, intraDist) между сотнями случайных достижимых пар без
-//      единого цикла за конечное число шагов.
 #include <algorithm>
 #include <cmath>
 #include <vector>
 
-#include "game/floor_gen.h"   // generate_floor
-#include "game/floor_spec.h"  // FloorKind, floor_spec
-#include "game/room.h"        // FloorRooms, roomAt, kNoRoom
-#include "game/zone_nav.h"    // предмет
-#include "world/clearance.h"  // face_clearance_at — закон, переписанный независимо
+#include "game/floor_gen.h"
+#include "game/floor_spec.h"
+#include "game/room.h"
+#include "game/zone_nav.h"
+#include "world/clearance.h"
 #include "world/macro_grid.h"
 #include "world/types.h"
 #include "world/world.h"
 
 namespace zonenav_test {
 
-// Эталон смежности, собранный НЕЗАВИСИМО: множество пар (a,b), a<b. Никакой
-// CSR, никакого дедупа через сортировку — наивный set поверх вектора флагов по
-// паре был бы Z², поэтому пары собираются и сортируются, но ЗАКОН переписан
-// здесь своими руками.
 std::vector<std::uint32_t> ref_pairs(const ZonePartition& part,
                                      const ClearanceField& oracle, int size,
                                      bool requireClearance) {
@@ -112,27 +80,11 @@ void graph_equals_independent_recount(const World& w, const ZonePartition& part,
         }
     CHECK(asym == 0);
 
-    // 3. ГЛУХАЯ КЛАДКА НЕ РЕБРО. Тот же обход БЕЗ проверки клиренса обязан дать
-    // пар СТРОГО больше: значит проверка в продакшне не декорация. Это мутация
-    // закона, прогнанная самим гейтом, а не обещание в комментарии.
     const std::vector<std::uint32_t> refTouch =
         ref_pairs(part, oracle, kBodyClearanceSub, /*requireClearance=*/false);
     CHECK(refTouch.size() > ref.size());
 }
 
-// БЛИЗКАЯ ЦЕЛЬ БЕРЁТСЯ ОБХОДОМ, А НЕ ОТБОРОМ — и этот блок есть ГЕЙТ НА ЗАМЕР,
-// опровергнувший первую редакцию обоих ходоков (§88/F.2).
-//
-// Наряд и прогулка брали `kTries` РАВНОМЕРНЫХ кандидатов среди всех зон этажа и
-// отбрасывали тех, что дальше предела. Замер, этаж 0, 13818 зон, секунда сима:
-// 119 попыток, 952 кандидата, выборов НОЛЬ. Утверждение, купленное замером,
-// обязано иметь гейт — иначе следующая редакция купит его снова, и купит той же
-// ценой: прибор показывал бы «не доходят» там, где тела не выбирали цель вовсе.
-//
-// Поэтому гейт НЕ просто проверяет обход. Он считает ДОЛЮ УСПЕХА обоих способов
-// на одном и том же настоящем графе и печатает оба числа: отбор обязан быть
-// почти всегда пустым, обход — почти всегда полным. Это мутация закона,
-// прогнанная самим гейтом, а не обещание в комментарии.
 void near_pick_walks_the_graph(const ZonePartition& part,
                                const ClearanceField& oracle) {
     ZoneNav zn;
@@ -142,10 +94,6 @@ void near_pick_walks_the_graph(const ZonePartition& part,
     CHECK(zn.graph.built());
     CHECK(zn.dist.built());
 
-    // Предел берётся ТОЙ ЖЕ дверью, которой его берёт прод: бюджет в метрах,
-    // прыжки считает бейк. Литерал здесь был бы вторым ответом на вопрос
-    // «сколько прыжков», и разошёлся бы с продом на первом же модуле с другими
-    // зонами — ровно тем, что решение владельца 2026-10-12 и называет нормой.
     const std::uint16_t kLeg = zone_hops_for_metres(part, kWanderLegMetres);
     constexpr std::uint32_t kTriesOld = 8; // сколько пробовала первая редакция
     CHECK(kLeg >= 1);                      // ноль прыжков = цель «сам в себе»
@@ -394,9 +342,6 @@ void table_is_a_metric(const World& w, const ZonePartition& part,
     CHECK(triBad == 0);
     CHECK(reach > 0); // таблица не вся недостижима — иначе всё выше тождественно
 
-    // 4b. СВЯЗНОСТЬ ОСНОВНОЙ ХОДОВОЙ КОМПОНЕНТЫ: полный обход компонент ZoneGraph,
-    //     чтобы найти крупнейшую компоненту (отдельные замкнутые помещения в начале
-    //     индексации не искажают замер) и сверить достижимость с `dist.at`.
     std::uint32_t bestSeed = Z;
     std::size_t bestSize = 0u;
     std::vector<std::uint8_t> compVis(Z, 0u);
@@ -462,9 +407,6 @@ void table_is_a_metric(const World& w, const ZonePartition& part,
     CHECK(compReachMismatch == 0u);
     CHECK(compLeakMismatch == 0u);
 
-    // 5. zone_next ВЕДЁТ, А НЕ КРУЖИТ: строгий спуск лексикографического
-    //    потенциала (sectorDist, intraDist до портала или цели) на 256+
-    //    разнородных достижимых парах, без единого цикла.
     auto lyapunov_pair = [&](std::uint32_t u, std::uint32_t t)
         -> std::pair<std::uint16_t, std::uint16_t> {
         const std::uint16_t sU = dist.sectorOf[u];
@@ -545,10 +487,6 @@ void flow_is_clipped_and_leads_out(const World& w, const ZonePartition& part,
                  flow.planes,
                  static_cast<double>(flow.bytes()) / (1024.0 * 1024.0));
 
-    // 1. ОБРЕЗКА ЗОНОЙ. Значение в плоскости k может стоять только у клетки,
-    // чья зона в самом деле имеет k-ю соседку. Залив, перетёкший в соседку,
-    // ломает это первым же номером — и это главный сторож всей раскладки
-    // плоскостями: без обрезки поля разных зон начали бы драться за клетку.
     std::size_t leaked = 0, covered = 0;
     for (std::uint32_t k = 0; k < flow.planes; ++k)
         for (std::size_t c = 0; c < kMacroCells; c += 7) {
@@ -634,10 +572,6 @@ void weight_prefers_support_and_gravity_is_only_price(const World& w,
     ZoneFlow f0;
     bake_zone_flow(part, g, oracle, kBodyClearanceSub, GravityRegime::Zero, f0);
 
-    // B. ГРАВИТАЦИЯ МЕНЯЕТ ЦЕНУ, А НЕ ЗАКОННОСТЬ. Множество покрытых клеток
-    // обязано СОВПАСТЬ между осевой гравитацией и нулевой: лазать можно всюду,
-    // и вес решает лишь КАК идти, а не КУДА можно. Если это утверждение падает,
-    // значит вес начал запрещать — ровно та ошибка, которой §88 стоил дня.
     CHECK(fg.planes == f0.planes);
     std::size_t coverDiff = 0, coverBoth = 0;
     for (std::uint32_t k = 0; k < fg.planes; ++k)
@@ -650,9 +584,6 @@ void weight_prefers_support_and_gravity_is_only_price(const World& w,
     CHECK(coverDiff == 0);
     CHECK(coverBoth > 0); // покрытие непусто — иначе утверждение тождественно
 
-    // C. ПОЛЕ ЕСТЬ ЛЕКСИКОГРАФИЧЕСКИЙ ОПТИМУМ, и эталон считается ЗДЕСЬ,
-    // независимо: своя слоёная волна от границы, свой счёт лазаний. Спуск по
-    // продакшн-полю обязан дать РОВНО столько лазаний, сколько минимум.
     int judged = 0, worse = 0;
     for (std::uint32_t z = 0; z < g.zones && judged < 24; z += 503) {
         const std::uint32_t deg = g.degree(z);
@@ -781,9 +712,6 @@ void degenerate_inputs_answer(const World& w, const ClearanceField& oracle) {
     CHECK(zone_next(g, dist, 1, 2) == kNoRoom); // и дверь не падает
 }
 
-// Синтетический граф с циклами, хордами и двумя компонентами связности:
-// проверяет отсутствие склейки компонент, баланс секторов и гарантированный
-// ациклический спуск `zone_next` даже через разрезанные границами циклы.
 void synthetic_cycles_and_components() {
     constexpr std::uint32_t kRing = 64u;
     constexpr std::uint32_t kZ = kRing + 2u; // + изолированная пара [64, 65]
@@ -844,9 +772,6 @@ void synthetic_cycles_and_components() {
     CHECK(failed == 0);
 }
 
-// Дыра №7 (кап плоскостей ZoneFlow + overflow-достижимость), Дыра №6 (ступенька на
-// выходе из зоны через границу между этажами) и матрица связности всех FloorKind
-// после PadicTheme 6331faa (matwej.md §4 дыры 5, 6, 7; §11.4.5).
 void overflow_stepup_and_floor_matrix() {
     {
         ZoneNav zn;
@@ -907,11 +832,6 @@ void overflow_stepup_and_floor_matrix() {
         CHECK(zone_walk_dir(zn, 1u, 2u, 20, 20, 10, /*gravityAxis=*/2) == 5u);
     }
 
-    // Падик и хрущи — исходное покрытие матрицы. БЛЕЙМ ВНЕ: порог
-    // `largest >= 500` — абсолютное число под плотные этажи, а у блейма всего
-    // 256 зон (замер 2026-11-29: 83 изолированы, крупнейшая компонента 173 —
-    // находка, записана в эстафету; закона «какая доля зон обязана быть
-    // связной» в каноне нет).
     static constexpr FloorKind kAllKinds[] = {
         FloorKind::Padic,
         FloorKind::Khrushi,
@@ -997,22 +917,10 @@ void overflow_stepup_and_floor_matrix() {
 void test_zonenav_all() {
     World w;
     generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
-    // Зоны объявляются ОТДЕЛЬНО от геометрии и тем же сидом: декларация —
-    // чистая функция (kind, number, seed) и в снимок не едет (S18, шапка
-    // `rooms_declare`). Поэтому сид здесь обязан совпадать с сидом геометрии,
-    // иначе граф лёг бы на чужой этаж — и гейт мерил бы шум.
     FloorRooms fr;
     rooms_declare(fr, 0, floor_spec(FloorKind::Padic), 1337u);
-    // ОРАКУЛ — вход всех четырёх бейков (§88/F): воркеру достаётся он копией по
-    // значению (4 МиБ), а не мир (134), и дренаж карва держит его свежим.
     ClearanceField oracle;
     oracle.build(w.grid());
-    // ТЕХНИЧЕСКИЙ ШАГ, без которого графа зон не существует: объявленные зоны —
-    // интерьеры, между ними ничейные линии плана, и смежности НЕТ. Гейт меряет
-    // это ЧИСЛОМ РЁБЕР до и после — то есть проверяет не «шаг отработал», а
-    // «шаг сделал то, ради чего он есть».
-    //
-    // «До» — разбивка, равная ОБЪЯВЛЕНИЮ как есть, без раздутия.
     ZonePartition raw;
     raw.zones = static_cast<std::uint32_t>(fr.size());
     raw.at = fr.roomAt;
@@ -1025,18 +933,8 @@ void test_zonenav_all() {
     bake_zone_partition(fr, oracle, kBodyClearanceSub, w.gravity().regime, part);
     CHECK(part.built());
 
-    // 1. `roomAt` НЕ ТРОНУТА. Это и есть то, ради чего разбивка живёт своим
-    // массивом: объявление — чистая функция (kind, number, seed) по S18, а
-    // разбивка перепекается на карв. Если это утверждение падает, значит
-    // фоновый бейк начал писать в игровой шов.
     CHECK(fr.roomAt == declaredPaint);
 
-    // 2. Ни одна объявленная клетка не сменила ХОЗЯИНА: раздутие только
-    // добавляет, первый объявивший остаётся владельцем (S12.1). Выпасть из
-    // разбивки объявленная клетка может — но ТОЛЬКО за отсутствие касания
-    // (середина воздуха высокой комнаты: в ней нельзя быть). Это утверждение
-    // нашёл гейт: первая редакция пускала такие клетки в разбивку, то есть
-    // возвращала дефект §88 с другого конца.
     std::size_t stolen = 0, claimed = 0, droppedNoTouch = 0, droppedWrong = 0;
     for (std::size_t i = 0; i < kMacroCells; ++i) {
         if (declaredPaint[i] == kNoRoom) {
@@ -1057,10 +955,6 @@ void test_zonenav_all() {
     CHECK(claimed > 0);           // раздутие в самом деле состоялось
     CHECK(fr.overlapCells == 0);
 
-    // 3. ТОЛЩА ОСТАЛАСЬ НИЧЕЙНОЙ — прямое следствие «раздуваем по проходимому»:
-    // у клетки внутри кладки нет ни одной грани, которую тело пролезает, и
-    // волна её не достигает. Если это падает, значит зона просочилась сквозь
-    // стену, и карта путей соврёт первым же ребром.
     std::size_t solidClaimed = 0;
     for (std::size_t i = 0; i < kMacroCells; ++i) {
         if (declaredPaint[i] != kNoRoom || part.at[i] == kNoRoom) continue;
@@ -1079,15 +973,6 @@ void test_zonenav_all() {
     }
     CHECK(solidClaimed == 0);
 
-    // 4. ГЛАВНОЕ УТВЕРЖДЕНИЕ ШАГА, И ПОРОГ У НЕГО ВЫВЕДЕН, А НЕ ВЫБРАН.
-    //
-    // Первая редакция требовала «рёбер больше в 100 раз» — число, взятое
-    // глазом, и замер его тут же опроверг: 400 -> 17534, то есть 43.8×. Порог,
-    // выбранный на вкус, краснеет на верном коде — это не гейт, а лотерея.
-    //
-    // Выведенный порог: граф, который ОБЯЗАН быть связным (ровно то, что
-    // владелец называет «связность всего мира»), не может иметь меньше Z−1
-    // рёбер — это необходимое условие связности, а не оценка.
     ZoneGraph gAfter;
     bake_zone_graph(part, oracle, kBodyClearanceSub, gAfter);
     const std::size_t edgesAfter = gAfter.nbr.size() / 2u;

@@ -1,63 +1,19 @@
-// ЗВЕНО СПРОС·ПРЕДЛОЖЕНИЕ — гейты ([game/place.h], CANON S12.3/S13.2).
-//
-// Что здесь доказывается, по убыванию цены ошибки:
-//
-//  1. РАЗМЕРНОСТЬ СХОДИТСЯ, и проверяется она примером САМОГО канона S13.3:
-//     своя жилая комната (объявлено 30 + койка 17) в восьми клетках даёт
-//     47 − 8 = 39, а одинокая койка в одной клетке — 17 − 1 = 16. Числа 30 и 17
-//     берутся из ЖИВЫХ данных (`khrushi_gen` объявляет 30, `kPropVerbs[bed_cot]`
-//     даёт 17), а не выписаны в тесте. Несходящаяся размерность — тот дефект,
-//     который у соседнего проекта дал перекос ЗНАКА ×50–100.
-//
-//  2. ОТСЕЧКА БИНАМИ ТОЖДЕСТВЕННА ПЕРЕБОРУ. Оракул: 311 комнат, девять позиций
-//     тела, четыре вектора спроса — и `place_pick` обязан дать ТОТ ЖЕ ответ, что
-//     полный перебор всех комнат. Это единственная проверка, которая отличает
-//     работающую верхнюю грань от объявленной: потолок бина, посчитанный хоть
-//     на единицу ниже истины, молча отрезает честного кандидата.
-//     + ПОЛОЖИТЕЛЬНЫЙ КОНТРОЛЬ: отсечка обязана СУЖАТЬ (суждений меньше, чем
-//     комнат; бинов меньше, чем 4096) — иначе «тождественно перебору» означало
-//     бы, что она просто выключена.
-//
-//  3. ТОЧКА ПОД НОГАМИ — КАНДИДАТ ВСЕГДА, и фолбэка «ничего не нашлось» нет
-//     (S13.9): тело в лучшей комнате не трогается, нулевой спрос никого не
-//     двигает, и обе ответа — kNoRoom, а не «первая по массиву».
-//
-//  4. СКАЛЯРНОЕ ПРОИЗВЕДЕНИЕ, А НЕ ВЕТКА: интерес растёт по ДВУМ глаголам
-//     одновременно и делится на тысячу ОДИН раз, на сумме.
-//
-//  5. ИЗОТРОПИЯ (S1): перестановка осей x↔y↔z не меняет ни счёта, ни выбора.
-//
-//  6. ХОД: тело ЗАЯВЛЯЕТ цель рангом дела и едет К ЦЕЛИ — но скорость ему
-//     пишет ЕДИНСТВЕННЫЙ писатель (`guide_step@game/guide.h`), и ни один
-//     заявитель её не касается; тело, заявленное сильнее (бегство/наряд), не
-//     рассматривается вовсе и уводится ЧУЖОЙ заявкой; пустой бейк — no-op;
-//     носитель камеры не обслуживается ни заявителем, ни писателем.
-//
-//  7. ОДНА ЗАПИСЬ СКОРОСТИ НА ТИК, и это свойство, которого при токене нечем
-//     было проверить: токен держал арбитраж ВМЕСТЕ С ПОРЯДКОМ ВЫЗОВОВ, а
-//     замер прибором `--action vedenie` насчитал 45 двойных записей за 250
-//     тиков ([game/guide.h], шапка). Гейт — в
-//     `test_place_one_velocity_write_per_tick`: четыре прохода подряд, один
-//     сентинель, и ответ числом.
-//
-// Включается из game_test.cpp, пользуется его CHECK.
-
-#include "game/action.h"      // Acting/acting_busy — занятость деянием (S22)
-#include "game/ai.h"          // ai_init/ai_patrol_step/kFleeSpeed — наряд и бегство
-#include "game/embody.h"      // embody
-#include "game/floor_gen.h"   // floor_standable
-#include "game/guide.h"       // Steer/SteerRank/guide_step — ЗАЯВКА и единственный писатель
+#include "game/action.h"
+#include "game/ai.h"
+#include "game/embody.h"
+#include "game/floor_gen.h"
+#include "game/guide.h"
 #include "game/place.h"
-#include "game/serve.h"       // ServeTick/kVerbAction — деяние нужды (S24)
-#include "game/settle.h"      // rooms_bake_anchors, cell_has_exit_clearance
-#include "game/interact_table.h" // kInteractVerbs — «койка 17» из живых данных
+#include "game/serve.h"
+#include "game/settle.h"
+#include "game/interact_table.h"
 #include "game/prop_table.h"
 #include "game/room.h"
-#include "game/room_supply.h"    // supply_add_interact — ОСНАЩЕНИЕ настоящей дверью
-#include "game/wander.h"      // wander_init/wander_step — слабейший заявитель + MacroGrid
-#include "world/anchor.h"     // anchor_alive
-#include "world/surface.h"    // surface_face_at
-#include "world/world.h"      // World
+#include "game/room_supply.h"
+#include "game/wander.h"
+#include "world/anchor.h"
+#include "world/surface.h"
+#include "world/world.h"
 
 namespace place_suite {
 
@@ -66,34 +22,15 @@ using namespace giga::game;
 
 constexpr LayerId kLayer = 0;
 
-// Сентинель скорости: его не пишет НИКТО, кроме единственного писателя
-// (`guide_step@game/guide.h`), поэтому «x всё ещё равен kSentX» есть ТОЧНЫЙ, а
-// не статистический ответ на «кто-то писал это тело?». Приём взят у
-// suite_utilai.inl.
-//
-// С 2026-11-09 У НЕГО ДВЕ РАБОТЫ, И ВТОРАЯ ВАЖНЕЕ. Заявители
-// (`place_errand_step`, `ai_patrol_step`, `wander_step`) скорости не касаются
-// вовсе, значит сентинель обязан стоять ПОСЛЕ них и уезжать ПОСЛЕ ведения.
-// Утверждение о скорости, сделанное сразу после заявителя, проверяло бы
-// значение ДО ВЫЗОВА писателя — ровно тот класс зелёной лжи, которым эта
-// сюита уже болела («доказывала ПРАВИЛО, а не ПРОВОДКУ»).
 constexpr float kSentX = 555.0f;
 constexpr float kSentY = -555.0f;
 
-// Заявка тела ЭТОГО тика, или nullptr. Прямой ответ на «кто владеет телом»,
-// заменивший чтение токена `AiBrain::motion`: тик в заявке и есть срок её
-// жизни, поэтому «заявки нет» и «заявка прошлого тика» здесь ОДИН ответ —
-// ровно так их читает и единственный писатель.
 inline const giga::game::Steer* live_claim(const Registry& reg, Entity e,
                                            std::uint64_t tick) {
     const Steer* s = reg.try_get<Steer>(e);
     return (s != nullptr && steer_claim_live(*s, tick)) ? s : nullptr;
 }
 
-// Сколько записей скорости сделал проход ведения ВСЕГО и сколько — по одному
-// рангу. «Тело получило РОВНО ОДНУ запись» есть ЧИСЛО, а не проза, и считать
-// его обязан прибор самого прохода: сложить `led` с `held` руками значило бы
-// завести второй ответ на тот же вопрос.
 inline std::uint32_t guide_writes(const GuideTick& g) {
     std::uint32_t n = 0;
     for (std::size_t r = 0; r < kSteerRankCount; ++r) n += g.byRank[r];
@@ -144,17 +81,6 @@ inline void set_needs_satisfied(NpcPool& pool, NpcId id) {
     n.seeded = 1;
 }
 
-// ДЕШЁВАЯ АРЕНА НАВА ПО ЗОНАМ — наследница `arm_nav`, которая подделывала
-// решётку (`fine.flow` + нулевой `CoarseGraph`). Общая фикстура
-// `zone_fixture::arm_zones_plus_x` здесь не годится: её граница стоит на x==48,
-// а сцена этого теста — тело на x==40 и спальня на x==48, то есть ОБЕ точки
-// обязаны лежать в РАЗНЫХ зонах с границей МЕЖДУ ними. Поэтому граница
-// параметризована, а всё остальное — тот же приём: два чтения, и подделать надо
-// ровно их ([game/zone_nav.h]).
-//
-// `homeZone` — зона цели, и она обязана численно равняться `RoomId` комнаты:
-// у нава по зонам цель ЕСТЬ зона, и проход индексирует таблицу номером комнаты
-// (`plan.room`). Фикстура, нарушившая это, мерила бы чужую строку таблицы.
 inline void arm_zones_errand(giga::game::ZoneNav& zn, int boundaryX,
                              RoomId bodyZone, RoomId homeZone,
                              std::uint8_t flowByte = 1) {
@@ -194,9 +120,6 @@ inline RoomId declare_cube(FloorRooms& fr, int x, int y, int z, int side,
     return room_declare(fr, &box, 1, /*tags=*/0, /*owner=*/0, declared);
 }
 
-// ПЕРЕБОР — оракул отсечки. Тот же закон ничьей, что у `place_pick`: счёт →
-// издержка → номер. Порядок обхода другой НАМЕРЕННО: если ответы совпадают при
-// разном порядке, значит правило ничьей — полный порядок, а не удача.
 inline PlacePick brute_pick(const FloorRooms& fr, const DemandE3 demand[kVerbCount],
                             int cx, int cy, int cz) {
     PlacePick out;
@@ -229,8 +152,6 @@ inline PlacePick brute_pick(const FloorRooms& fr, const DemandE3 demand[kVerbCou
 
 } // namespace place_suite
 
-// --- 1. СПРОС: четвёртый стол словаря глаголов ------------------------------
-
 static void test_place_demand_from_needs() {
     using namespace place_suite;
 
@@ -246,7 +167,6 @@ static void test_place_demand_from_needs() {
     CHECK(d[kVerbEat] == 0);
     CHECK(d[kVerbDrink] == 0);
     CHECK(d[kVerbToilet] == 0);
-    // ...но «шататься» НИКОГДА не ноль (S13.2: замирающий NPC — дефект).
     CHECK(d[kVerbWander] == kDemandWanderFloor);
     CHECK(d[kVerbWander] > 0);
     // Вектор пишется ЦЕЛИКОМ: ни одного неинициализированного слота.
@@ -262,21 +182,6 @@ static void test_place_demand_from_needs() {
     CHECK(d[kVerbEat] == kDemandFull);
     CHECK(d[kVerbDrink] == kDemandFull);
 
-    // СОРТИР — МАКСИМУМ ДВУХ ДАВЛЕНИЙ, НЕ СУММА: одного полного мочевого
-    // достаточно, и сумма требовала бы обоих сразу.
-    //
-    // ПРОВЕРКА НА КАПЕ ЭТОГО НЕ ЛОВИТ, и выяснилось это мутацией, а не
-    // рассуждением: `clamp01` внутри перевода в тысячные режет и 1.0, и 2.0 в
-    // одну тысячу, поэтому при двух полных давлениях сумма и максимум дают
-    // ОДИН ответ. Прежняя редакция этого комментария утверждала обратное и
-    // была неверна. Различает их только ЧАСТИЧНОЕ давление — ровно СЕРЕДИНА
-    // рампы, где каждое давление даёт 0.5: максимум 500, сумма 1000.
-    //
-    // СЕРЕДИНА ВЫВОДИТСЯ ИЗ СТРОКИ, А НЕ НАЗНАЧЕНА (S13.5): рампа идёт от
-    // терпения глагола до единицы, поэтому её середина есть (p + 1) / 2.
-    // Прежде здесь стояло 62.5 — середина общего колена (0.35 + 0.90) / 2,
-    // которого больше нет: у сортира своё терпение 200, и число следует за
-    // ним без правки теста.
     const float toiletPatience =
         static_cast<float>(kVerbPatienceE3[kVerbToilet]) * 0.001f;
     Needs half{};
@@ -313,8 +218,6 @@ static void test_place_demand_from_needs() {
     demand_from_needs(both, d);
     CHECK(d[kVerbToilet] == onlyPee);
 
-    // ОБРАЗЕЦ РАСШИРЕНИЯ S13.1: «контекст → добавь глаголу». Прибавляет, не
-    // пишет, и клампится — два вызова не дают две тысячи.
     demand_from_needs(full, d);
     CHECK(d[kVerbHeal] == 0);
     demand_add_health(100.0f, 100.0f, d);
@@ -329,9 +232,6 @@ static void test_place_demand_from_needs() {
     demand_add_health(0.0f, 0.0f, z);
     CHECK(z[kVerbHeal] == 0);
 
-    // ТАБЛИЧНЫЙ СПРОС (У1.9): связь «нужда / порог / вес / пол» живёт в CSV
-    // без жёстких веток по именам глаголов. Добавление новой строки (здесь —
-    // синтетический слот kVerbCount) работает тем же циклом без правки C++.
     CHECK(kVerbNeedMask[kVerbSleep] == NeedSleep);
     CHECK(kVerbNeedMask[kVerbEat] == NeedFood);
     CHECK(kVerbNeedMask[kVerbDrink] == NeedWater);
@@ -373,8 +273,6 @@ static void test_place_demand_from_needs() {
     CHECK(extOut[kVerbCount] == 250);
 }
 
-// --- 2. ИНТЕРЕС: скалярное произведение, одно деление ------------------------
-
 static void test_place_interest_is_a_dot_product() {
     using namespace place_suite;
     FloorRooms fr;
@@ -406,9 +304,6 @@ static void test_place_interest_is_a_dot_product() {
     other[kVerbTrade] = kDemandFull;
     CHECK(place_interest(r, other) == 0);
 
-    // ЯРЛЫК ПАРЫ — ИЗ ТОЙ ЖЕ СУММЫ (решение владельца 2026-11-08: «интент =
-    // ярлык выигравшей пары»). Побочным выходом, а не вторым проходом: иначе
-    // счёт и ярлык могли бы разойтись, и это ровно болезнь двух решателей.
     VerbId top = static_cast<VerbId>(kVerbCount);
     d[kVerbSleep] = kDemandFull;
     d[kVerbEat] = kDemandFull;
@@ -424,13 +319,6 @@ static void test_place_interest_is_a_dot_product() {
     CHECK(place_interest(r, zero, &top) == 0);
     CHECK(top == static_cast<VerbId>(kVerbCount));
 }
-
-// --- 2b. ОДНО РЕШЕНИЕ: ПАРА «КОМНАТА × ГЛАГОЛ» ------------------------------
-//
-// Прежде решателей было ДВА и они не знали друг о друге: сумма выбирала
-// комнату и ВЫБРАСЫВАЛА глагол, а `score_intents` в том же тике заново судил те
-// же нужды, чтобы назвать то же самое другим словарём. Гейт на то, что ответ
-// теперь ОДИН и обе его половины приходят вместе.
 
 static void test_place_pick_names_its_verb() {
     using namespace place_suite;
@@ -455,9 +343,6 @@ static void test_place_pick_names_its_verb() {
     hungry.seeded = 1;
     DemandE3 d[kVerbCount];
     demand_from_needs(hungry, d);
-    // Тело стоит В КОРИДОРЕ между ними: место под ногами ничего не предлагает,
-    // поэтому обе комнаты — честные кандидаты (стоя В столовой, тело уже на
-    // месте, и ответ «никуда не идти» был бы верным, но проверял бы не то).
     PlacePick pick = place_pick(fr, d, 23, 21, 21);
     CHECK(pick.room == kid);
     CHECK(pick.verb == kVerbEat);
@@ -486,8 +371,6 @@ static void test_place_pick_names_its_verb() {
     CHECK(pick.verb == static_cast<VerbId>(kVerbCount));
 }
 
-// --- 3. ПРИМЕР КАНОНА S13.3, ЦЕЛИКОМ И НА ЖИВЫХ ДАННЫХ ----------------------
-
 static void test_place_canon_s13_3_example() {
     using namespace place_suite;
     // «Койка 17» — не литерал теста, а строка таблицы интеракторов.
@@ -503,7 +386,6 @@ static void test_place_canon_s13_3_example() {
     const int bx = 40, by = 40, bz = 40;
     const RoomId home = declare_cube(fr, bx + 8, by, bz, 1, kVerbSleep, kDeclaredBed);
     CHECK(home != kNoRoom);
-    // Койка внутри — настоящей дверью оснащения (S12.4), не записью в поле.
     supply_add_interact(fr, home, InteractId::BedCot, +1);
     CHECK(fr.room_supply(home)[kVerbSleep] == cotSleep);
 
@@ -535,8 +417,6 @@ static void test_place_canon_s13_3_example() {
     CHECK(after.score == kDeclaredBed - 8);
 }
 
-// --- 4. ТОЧКА ПОД НОГАМИ И ОТСУТСТВИЕ ФОЛБЭКА -------------------------------
-
 static void test_place_incumbent_is_always_a_candidate() {
     using namespace place_suite;
     FloorRooms fr;
@@ -558,10 +438,6 @@ static void test_place_incumbent_is_always_a_candidate() {
     const PlacePick leave = place_pick(fr, d, 65, 61, 61);
     CHECK(leave.room == here);
 
-    // СВОЯ СУМКА — ЧАСТЬ МЕСТА ПОД НОГАМИ (решение владельца 2026-11-14: «все
-    // едят универсально, могут есть из инвентаря»): то, что тело несёт,
-    // прибавляется к инкумбенту — с тем, что даёт не меньше дальней комнаты,
-    // идти незачем. Мутация «сумку не считать в месте под ногами» красит.
     std::int32_t carried[kVerbCount] = {};
     carried[kVerbSleep] = 40; // не меньше, чем даст богатая спальня
     CHECK(place_pick(fr, d, 65, 61, 61, carried).room == kNoRoom);
@@ -574,9 +450,6 @@ static void test_place_incumbent_is_always_a_candidate() {
     DemandE3 zero[kVerbCount] = {};
     CHECK(place_pick(fr, zero, 65, 61, 61).room == kNoRoom);
 
-    // РАВНЫЕ КОМНАТЫ НА РАВНОМ РАССТОЯНИИ: ничью решает издержка, а при равной
-    // издержке — номер, и ответ НЕ ЗАВИСИТ от порядка в памяти (сверка с
-    // перебором, который идёт с конца списка).
     FloorRooms sym;
     rooms_reset(sym);
     const RoomId left = declare_cube(sym, 30, 40, 40, 1, kVerbEat, 25);
@@ -596,15 +469,10 @@ static void test_place_incumbent_is_always_a_candidate() {
     CHECK(place_pick(bare, hungry, 10, 10, 10).room == kNoRoom);
 }
 
-// --- 5. ОРАКУЛ: БИНЫ ТОЖДЕСТВЕННЫ ПЕРЕБОРУ ----------------------------------
-
 static void test_place_bins_match_brute_force() {
     using namespace place_suite;
     FloorRooms fr;
     rooms_reset(fr);
-    // 311 комнат по всему тору, детерминированно: позиция и предложение из
-    // хеша индекса, два-три глагола на комнату. 311 — простое, чтобы шаг по
-    // тору не ложился в решётку бинов периодом.
     constexpr int kRooms = 311;
     for (int i = 0; i < kRooms; ++i) {
         const std::uint32_t h = giga::hash_u32(static_cast<std::uint32_t>(i) * 2654435761u);
@@ -656,18 +524,6 @@ static void test_place_bins_match_brute_force() {
     CHECK(cutCases >= 30);
 }
 
-// РАЗРЕЖЕННЫЕ СЦЕНЫ — И ЭТО НЕ ПРИДИРКА, А ИСПРАВЛЕНИЕ ГЕЙТА.
-//
-// Первый прогон этого сьюта поймал мутацию «нижняя грань пути завышена на одно
-// ребро бина» НЕ оракулом выше, а побочной проверкой симметричной ничьи. То
-// есть оракул на 311 ПЛОТНЫХ комнатах к той самой ошибке, против которой он
-// написан, оказался слеп: при плотной застройке победитель почти всегда в
-// соседнем бине, и лишние восемь клеток запаса его не отрезают.
-//
-// Отсечка ошибается там, где победитель ДАЛЁК И БОГАТ: именно тогда разница
-// между (r−1) и r рёбрами бина переваливает порог. Поэтому сцены здесь
-// РАЗРЕЖЕННЫЕ — шесть комнат на тор, богатство и расстояние разведены хешем, —
-// и мутация обязана красить уже этот оракул, а не его соседа.
 static void test_place_bins_match_brute_force_sparse() {
     using namespace place_suite;
     constexpr int kScenes = 40;
@@ -683,17 +539,10 @@ static void test_place_bins_match_brute_force_sparse() {
         for (int i = 0; i < 6; ++i) {
             const std::uint32_t h =
                 giga::hash2(static_cast<std::uint32_t>(s), static_cast<std::uint32_t>(i) + 31u);
-            // Расстояние РАСТЁТ с номером, богатство — тоже: так в каждой сцене
-            // есть пара «близко и бедно» против «далеко и богато», и порог
-            // отсечки проходится по-настоящему.
             const int reach = 3 + i * 11;
             const int x = static_cast<int>(giga::wrapi(cx + reach, kMacroDim));
             const int y = static_cast<int>(giga::wrapi(cy + static_cast<int>(h % 7u), kMacroDim));
             const int z = static_cast<int>(giga::wrapi(cz + static_cast<int>((h >> 3) % 7u), kMacroDim));
-            // Богатство растёт БЫСТРЕЕ пути (14 против 11 на шаг) — иначе
-            // ближняя комната побеждала бы всегда, и оракул снова мерил бы
-            // ближний случай; шум ±11 перемешивает соседей, чтобы победитель
-            // не был тождественно последним.
             const std::int16_t rich =
                 static_cast<std::int16_t>(6 + i * 14 + static_cast<int>(h % 11u));
             declare_cube(fr, x, y, z, 1, kVerbSleep, rich);
@@ -712,13 +561,8 @@ static void test_place_bins_match_brute_force_sparse() {
     CHECK(farWins >= kScenes / 2);
 }
 
-// --- 6. ИЗОТРОПИЯ -----------------------------------------------------------
-
 static void test_place_isotropy() {
     using namespace place_suite;
-    // Та же сцена, повёрнутая перестановкой осей, обязана дать ТОТ ЖЕ счёт.
-    // Привилегированная ось в сумме (например, путь по z вдвое дешевле) красит
-    // шесть проверок из шести.
     const int perms[6][3] = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2},
                              {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
     const int body[3] = {40, 50, 60};
@@ -741,24 +585,6 @@ static void test_place_isotropy() {
     CHECK(refScore == 30 - 6);
 }
 
-// --- 7. ХОД: ТЕЛО ДЕЙСТВИТЕЛЬНО ИДЁТ ---------------------------------------
-//
-// ТИКИ ЗДЕСЬ — ЛЕСТНИЦА, И ЭТО НЕ КОСМЕТИКА. Заявка ведения живёт РОВНО ОДИН
-// ТИК ([game/guide.h]), поэтому две сцены на одном тике судили бы одну заявку:
-// вторая читала бы то, что оставила первая. Прежде роль «сброса между сценами»
-// играла строка `brain.motion = MotionOwner::Wander` перед каждой из них — её
-// предмет умер вместе с токеном, и сбрасывать больше нечего: срок жизни заявки
-// и есть номер тика. Поэтому каждая сцена ниже носит СВОЙ тик и называет его.
-//
-// И КАЖДОЕ УТВЕРЖДЕНИЕ О СКОРОСТИ ЗВЁТ `guide_step`. Заявитель скорости не
-// пишет, значит проверка «v.x == ...» сразу после него читала бы значение ДО
-// вызова писателя и осталась бы зелёной при любой мутации проводки.
-
-// ТИК ДЕРЕВА ДЛЯ ДЕЯНИЯ: поллер окон, затем проход дела — ровно порядок
-// main.cpp (CANON S27.1). С 2026-11-14 контактный кадр и обрыв «тело ушло от
-// дела» живут в ОДНОМ поллере `serve_step` для любого тела, а проход дела
-// спрашивает только `serve_holding`; стенд, гоняющий проход дела без поллера,
-// мерил бы не дерево, а половину тика.
 namespace place_suite {
 static PlaceTick serve_then_place(Registry& reg, NpcPool& pool, FloorRooms& fr,
                                   std::uint64_t tick, const ZoneNav& zones,
@@ -792,13 +618,6 @@ static void test_place_errand_walks() {
     set_needs_sleepy(pool, id);
     CHECK(ai_init(reg, kLayer) == 1);
 
-    // НЕПОСТРОЕННЫЙ НАВ — NO-OP, НЕ UB (контракт wander_step/ai_patrol_step).
-    // До 2026-10-12 этой сценой был «пустой решёточный бейк»; теперь — пустые
-    // зоны, и проверка та же: тело не тронуто, счётчики нули.
-    //
-    // «НЕ ТРОНУТО» ТЕПЕРЬ СУДИТСЯ ДО КОНЦА: заявки нет — значит и писателю
-    // писать нечем, и сентинель обязан пережить ОБА прохода. Проверка только
-    // после заявителя была бы тавтологией (он скорости не касается никогда).
     const PlaceTick none =
         place_errand_step(reg, pool, fr, kLayer, 0.0, /*tick=*/0, nullptr, &zones);
     CHECK(none.considered == 0);
@@ -809,11 +628,6 @@ static void test_place_errand_walks() {
     CHECK(reg.get<Velocity>(e).v.x == kSentX);
     CHECK(reg.get<Velocity>(e).v.y == kSentY);
 
-    // ШАГ В ПЛОСКОСТИ ХОДЬБЫ — ЕДИНСТВЕННАЯ ветка хода после сноса решётки.
-    // Байт 1 = kNavDir[1] = +x, целимся в центр соседней клетки. Прежде здесь
-    // было ДВЕ ветки с одним ответом («остаток якоря» слепой прямой и шаг по
-    // потоку); остатка больше нет, и направление проверяемо ровно так же: +x и
-    // ровно ноль по y.
     constexpr std::uint64_t kWalkTick = 1;
     arm_zones_errand(zones, boundary, bodyZone, home);
     const PlaceTick walk =
@@ -833,27 +647,14 @@ static void test_place_errand_walks() {
     CHECK(walk.bins < kRoomBinCount);
     CHECK(reg.get<ErrandPlan>(e).room == home);
     CHECK(reg.get<ErrandPlan>(e).picks == 1);
-    // ВМЕСТО ЗАБОРА ТОКЕНА — ЗАЯВКА, И ОНА СУДИТСЯ ЦЕЛИКОМ. Ход к месту есть
-    // ЦЕЛЬ-ЗОНА (`plan.room`) рангом дела и шагом ходьбы; мутация «дело
-    // заявляет `target_hold`» дала бы прибывшее-на-месте тело посреди коридора,
-    // а «дело заявляет рангом `Walk`» отдала бы его прогулке.
     const Steer* claim = live_claim(reg, e, kWalkTick);
     CHECK(claim != nullptr);
     CHECK(claim->rank == SteerRank::Errand);
     CHECK(claim->target.kind == TargetKind::Zone);
     CHECK(claim->target.zone == home);
     CHECK(std::fabs(claim->target.speed - kErrandSpeed) < 1e-4f);
-    // ЗАЯВИТЕЛЬ СКОРОСТИ НЕ КАСАЕТСЯ — сентинель ЖИВ. Это наследник закона
-    // «один писатель на тело за тик», и прежде его держал токен ПЛЮС порядок
-    // вызовов в кадре; мутация «вернуть `steer_write` в `place.cpp`» красит
-    // ровно эти две строки, и только они.
     CHECK(reg.get<Velocity>(e).v.x == kSentX);
     CHECK(reg.get<Velocity>(e).v.y == kSentY);
-    // «ТОКЕН ЗАБРАН» ЧИТАЕТСЯ РАНГОМ: прогулка и вражда это тело пропустят
-    // (они спрашивают про свой ранг), а САМО ДЕЛО свою же заявку чужой НЕ
-    // ЧИТАЕТ — ровно то третье значение токена (`Errand`), которым ловилась
-    // мутация «деяние рвёт себя само». Сравнение строгое, и это обе полярности
-    // одной строки `steer_claimed_by_stronger`.
     CHECK(steer_claimed_by_stronger(reg, e, SteerRank::Walk, kWalkTick));
     CHECK(!steer_claimed_by_stronger(reg, e, SteerRank::Errand, kWalkTick));
     CHECK(!steer_claimed_by_stronger(reg, e, SteerRank::Flee, kWalkTick));
@@ -893,22 +694,8 @@ static void test_place_errand_walks() {
     CHECK(stepGuide.stale == 0); // заявка ЭТОГО тика, а не прошлого
     CHECK(std::fabs(reg.get<Velocity>(e).v.x - kErrandSpeed) < 1e-4f);
 
-    // СТУПЕНЬКА: дверь зон отдала шаг ВДОЛЬ гравитации (CANON S30, владелец
-    // 2026-11-28 — «лазают все»). До этого дня ветка стояла так: «цель
-    // ОСТАЁТСЯ, заявки нет, тело отдаётся вандеру» — и вандер такое тело не
-    // уводил, оно стояло под ступенькой ВЕЧНО (стенд владельца: ~17 из 60
-    // нарядов на хрущах). Теперь исход решает СПОСОБНОСТЬ тела, одной дверью:
-    //   * лазающее (житель рождается с лазаньем) — шаг ИСПОЛНИМ: заявка
-    //     подаётся, писатель ставит «лезь вверх, пока касаешься», касательной
-    //     скорости нет;
-    //   * без хвата (сила 0 — частный случай закона хода) — шаг неисполним,
-    //     и цель снимается со стаггером, как при «маршрута нет».
     constexpr std::uint64_t kStepUpTick = 3;
     arm_zones_errand(zones, boundary, bodyZone, home, /*flowByte=*/5); // +z
-    // Чтобы дверь зон ОТДАЛА вертикальный шаг, он обязан быть ВЫХОДОМ из зоны:
-    // `zone_walk_dir` щупает вперёд до kSubDim и отказывает, если шаг вдоль
-    // гравитации никуда не выводит (иначе он вёл бы тело в уступ). Поэтому
-    // клетка над телом принадлежит зоне ЦЕЛИ — это и есть ступенька.
     zones.part.at[macro_index(wrap_macro(bx), wrap_macro(by), wrap_macro(bz + 1))] =
         home;
     CHECK(steer_climbs(reg, e)); // житель лезет с рождения
@@ -930,9 +717,6 @@ static void test_place_errand_walks() {
     CHECK(reg.get<Velocity>(e).v.x == 0.0f);     // держаться, а не идти
     CHECK(reg.get<Velocity>(e).v.y == 0.0f);
 
-    // ТА ЖЕ СТУПЕНЬ У НЕЛАЗАЮЩЕГО. Заявка прошлой сцены снята, чтобы «заявки
-    // нет» судило этот вызов, а не её. Цель сохраняется и возвращается после
-    // сцены вместе с учётом занятости (снятие цели вычло тело из комнаты).
     const ErrandPlan keep = reg.get<ErrandPlan>(e);
     const float grip = reg.get<Climb>(e).grip;
     reg.get<Climb>(e).grip = 0.0f;
@@ -951,15 +735,8 @@ static void test_place_errand_walks() {
     room_occupant_add(fr, home, +1);
     reg.get<Climb>(e).grip = grip;
 
-    // ТЕЛО ВНЕ РАЗБИВКИ. Клетка центра тела бывает дыркой в разбивке (замер:
-    // 26 тел на тик) — вести его некуда, отдаём вандеру, цель на месте. Это
-    // наследник сцены «нав не знает клетку, в которую тело шагает»: прежде её
-    // ловила проверка `nearest_node` у слепой прямой, теперь — сама разбивка.
     constexpr std::uint64_t kOffnavTick = 4;
     arm_zones_errand(zones, boundary, bodyZone, home);
-    // Дырка обязана быть и у шести соседей: `zone_of_body` опирается на соседа
-    // (клетка центра тела бывает дыркой при живой зоне вокруг), и фикстура,
-    // занулившая одну клетку, мерила бы ровно этот фолбэк, а не отказ.
     zones.part.at[macro_index(wrap_macro(bx), wrap_macro(by), wrap_macro(bz))] =
         kNoRoom;
     for (int d = 0; d < 6; ++d)
@@ -979,16 +756,6 @@ static void test_place_errand_walks() {
     CHECK(reg.get<Velocity>(e).v.x == kSentX);  // и тело не тронуто
     CHECK(reg.get<Velocity>(e).v.y == kSentY);
 
-    // БЕГСТВО СТАРШЕ ДЕЛА: тело, заявленное СИЛЬНЫМ рангом, проход не
-    // рассматривает вовсе — и ведёт его ЧУЖАЯ заявка, а не дело. Прежде это
-    // выражалось токеном `MotionOwner::Ai`, в котором бегство и наряд были
-    // ОДНИМ значением; ранг их разводит, а набор «кто старше дела» остался тем
-    // же (`Patrol` и `Flee`).
-    //
-    // Заявка подаётся В ТОЧНО ТОЙ ФОРМЕ, в которой её подаёт `ai_step`
-    // ([game/ai.cpp]: `SteerRank::Flee` + `target_dir`). Сам `ai_step` здесь не
-    // зовут, и это не поблажка: ему нужно поле опасности с градиентом, а судится
-    // не он, а СТАРШИНСТВО — его собственный гейт живёт в suite_utilai.
     constexpr std::uint64_t kFleeTick = 5;
     arm_zones_errand(zones, boundary, bodyZone, home);
     reg.get<Velocity>(e).v = vec3{kSentX, kSentY, 0.0f};
@@ -999,10 +766,6 @@ static void test_place_errand_walks() {
     CHECK(owned.considered == 0);
     CHECK(reg.get<ErrandPlan>(e).room == home); // цель дела не потеряна
     CHECK(reg.get<Velocity>(e).v.x == kSentX);  // заявитель не пишет и здесь
-    // ЗАЯВКА ОСТАЛАСЬ ЧУЖОЙ: дело её не перебило (слабая поверх сильной не
-    // ложится), и писатель уводит тело ПО НЕЙ — шагом бегства и в ту сторону,
-    // которую назвало бегство. Мутация «`steer_claim` кладёт заявку всегда»
-    // красит ранг и знак скорости сразу.
     const Steer* fleeClaim = live_claim(reg, e, kFleeTick);
     CHECK(fleeClaim != nullptr);
     CHECK(fleeClaim->rank == SteerRank::Flee);
@@ -1014,9 +777,6 @@ static void test_place_errand_walks() {
     CHECK(std::fabs(reg.get<Velocity>(e).v.x + kFleeSpeed) < 1e-4f); // УВЕЛИ
     CHECK(std::fabs(reg.get<Velocity>(e).v.y) < 1e-6f);
 
-    // МАРШРУТА НЕТ — цель снимается со стаггером, тело отдаётся вандеру.
-    // Сцена переведена с «ни у кого нет якоря» на «таблица зон говорит
-    // НЕДОСТИЖИМО», то есть на тот же отказ у того же места решения.
     constexpr std::uint64_t kLostTick = 6;
     reg.get<Velocity>(e).v = vec3{kSentX, kSentY, 0.0f};
     zones.flow.dir.assign(kMacroCells, kZoneFlowNone);
@@ -1028,25 +788,11 @@ static void test_place_errand_walks() {
     CHECK(live_claim(reg, e, kLostTick) == nullptr);
     const GuideTick lostGuide = guide_step(reg, zones, kLayer, kLostTick, nullptr, nullptr);
     CHECK(guide_writes(lostGuide) == 0);
-    // НЕДОСТИЖИМОЕ НЕ ЗАЯВЛЕНО — а не «заявлено и провалено»: счётчик
-    // `unresolved` обязан быть НУЛЁМ по построению, он и есть прибор на
-    // заявителя, который заявляет то, чего исполнить нельзя.
     CHECK(lostGuide.unresolved == 0);
     CHECK(lostGuide.stale == 1); // прошлая заявка БЕГСТВА тоже не исполняется
     CHECK(reg.get<Velocity>(e).v.x == kSentX);
     CHECK(reg.get<Velocity>(e).v.y == kSentY);
 
-    // ПРИБЫЛ — И ТУТ ЖЕ ДЕЛАЕТ ДЕЛО (S24). ЗАКОН СМЕНИЛСЯ 2026-11-08: прежде
-    // прибывшее тело отпускалось тем же тиком («деяние придёт расходом запаса,
-    // не стоянием»), и это и была разомкнутая половина цикла нужд. Теперь
-    // цель снимается, а тело падает в деяние над предложением места, то есть
-    // ДЕРЖИТСЯ: заявлено СТОЯНИЕ, и скорость в плоскости ходьбы обнулена.
-    //
-    // Сентинель здесь работает В ДВА ТАКТА, и это тот самый порядок, который
-    // прежде был не нужен: ПОСЛЕ заявителя он обязан СТОЯТЬ (держать — не его
-    // работа), а ПОСЛЕ писателя — ИСЧЕЗНУТЬ по обеим тангенциальным осям,
-    // потому что держать значит ПИСАТЬ НОЛЬ, а не «не трогать» (иначе тело
-    // доспало бы на ходу, унося прошлую скорость).
     constexpr std::uint64_t kArriveTick = 7;
     arm_zones_errand(zones, boundary, bodyZone, home);
     reg.get<ErrandPlan>(e).room = home;
@@ -1085,18 +831,7 @@ static void test_place_errand_walks() {
           kVerbAction[kVerbSleep]);
     CHECK(kActionDurMs[kVerbAction[kVerbSleep]] > 0u); // посылка стенда
 
-    // СВОЁ ДЕЯНИЕ СЕБЯ НЕ РВЁТ — и это та мутация, которая нашла третьего
-    // владельца токена (`MotionOwner::Errand`). Теперь её держит СТРОГОЕ
-    // сравнение рангов, и судится оно ДВАЖДЫ, примитивом и проводкой.
-    //
-    // (1) ПРИМИТИВОМ, на живой заявке ЭТОГО ЖЕ тика: на теле стоит заявка
-    // ранга дела, которую подал сам проход, и вопрос «меня перебили?» обязан
-    // ответить НЕТ. Мутация `s->rank >= mine` в `steer_claimed_by_stronger`
-    // красит эту строку.
     CHECK(!steer_claimed_by_stronger(reg, e, SteerRank::Errand, kArriveTick));
-    // (2) ПРОВОДКОЙ: повторный проход ТЕМ ЖЕ ТИКОМ видит свою же заявку —
-    // именно так выглядел бы любой второй читатель заявки дела в кадре, — и
-    // окно обязано остаться открытым, а не быть сорванным «угрозой».
     ServeTick sameTickServe{};
     const PlaceTick sameTick =
         serve_then_place(reg, pool, fr, kArriveTick, zones, sameTickServe);
@@ -1130,9 +865,6 @@ static void test_place_errand_walks() {
     CHECK(reg.get<Velocity>(e).v.x == 0.0f);
     CHECK(reg.get<Velocity>(e).v.y == 0.0f);
 
-    // УГРОЗА СТАРШЕ ДЕЛА: тело заявило бегство — окно рвётся, и рвётся ДО
-    // контактного кадра, значит эффекта не было. Наблюдаемое следствие, которым
-    // заменено чтение токена: тело УВОДЯТ, и уводят по чужому пеленгу.
     constexpr std::uint64_t kThreatTick = 9;
     reg.get<Velocity>(e).v = vec3{kSentX, kSentY, 0.0f};
     CHECK(steer_claim(reg, e, kThreatTick, SteerRank::Flee,
@@ -1141,8 +873,6 @@ static void test_place_errand_walks() {
     serve_then_place(reg, pool, fr, kThreatTick, zones, threatServe);
     CHECK(threatServe.broke == 1);
     CHECK(!acting_busy(reg.get<Acting>(e), ActSlot::Body, kThreatTick));
-    // СОРВАННОЕ ДЕЯНИЕ КОРМИТ РОВНО ТО, ЧТО УСПЕЛО (окно-поток, 2026-11-14):
-    // тик 8 отдал свой квант сна, на тике угрозы обрыв старше кванта.
     const float sleptAtThreat = pool.needs(id).sleep;
     CHECK(sleptAtThreat > 0.0f);
     CHECK(sleptAtThreat < 1.0f); // один квант из ~11 тысяч, а не окно
@@ -1153,16 +883,6 @@ static void test_place_errand_walks() {
     CHECK(guide_writes(threatGuide) == 1);
     CHECK(std::fabs(reg.get<Velocity>(e).v.y - kFleeSpeed) < 1e-4f);
 
-    // УГРОЗА, ПРИШЕДШАЯ НА ПОСЛЕДНЕМ ТИКЕ ОКНА, ТОЖЕ НЕ КОРМИТ — и этот гейт
-    // поставлен на НАЙДЕННЫЙ АУДИТОМ дефект, а не на подтверждённое поведение.
-    // Контактный кадр деяния нужды стоит РОВНО в конце окна, а `break_action`
-    // по построению отказывал на окне, которое уже кончилось, — поэтому
-    // угроза в этот тик оставляла бит `applied` нулём, и эффект падал ПОЗЖЕ, в
-    // той комнате, где тело окажется после бегства. С 2026-11-14 это держит
-    // сама дверь обрыва: окно, ещё должное конечный эффект, открыто
-    // (`act_open`) и рвётся, — а поллер рвёт ДО того, как снять контакт. Прежняя проверка на этом
-    // месте (`threatServe.applied == 0` сразу после обрыва) была ТАВТОЛОГИЕЙ:
-    // в ветке угрозы эффект не падает ни в одной реализации.
     reg.get<ErrandPlan>(e).room = kNoRoom;
     reg.get<ErrandPlan>(e).nextPickAt = 0.0f;
     ServeTick lateBegin{};
@@ -1171,10 +891,6 @@ static void test_place_errand_walks() {
     const std::uint16_t dur =
         act_slot(reg.get<Acting>(e), ActSlot::Body).durTicks;
     CHECK(dur > 1);
-    // Тик конца окна: эффект ещё НЕ снят (опроса не было), и в этот самый тик
-    // тело забирает угроза. Сброса «владельца» после сцены больше нет и быть не
-    // может: заявка бегства кончается вместе со своим тиком, и следующий вызов
-    // читает её как снятую.
     const std::uint64_t kLateThreatTick = 10u + static_cast<std::uint64_t>(dur);
     CHECK(steer_claim(reg, e, kLateThreatTick, SteerRank::Flee,
                       target_dir(vec3{0.0f, 1.0f, 0.0f}, kFleeSpeed)));
@@ -1190,19 +906,8 @@ static void test_place_errand_walks() {
     // Окно, не отданное к угрозе, после неё не отдаётся: бар стоит там же, где
     // его оставила первая угроза (это окно опросов не видело вовсе).
     CHECK(pool.needs(id).sleep == sleptAtThreat);
-    // ...зато НОВОЕ деяние начинается тем же тиком, и это не побочный эффект, а
-    // сам цикл: угроза ушла, тело по-прежнему не спало, место по-прежнему
-    // предлагает — значит делать.
     CHECK(afterThreat.began == 1);
 
-    // СЫТОЕ ТЕЛО НЕ ИДЁТ НИКУДА И НИЧЕГО НЕ ДЕЛАЕТ — стоя в собственной
-    // спальне с полным барахлом оно остаётся на месте, и это шкала, а не
-    // ветка «ничего не нашлось». Вторая полярность деяния: предложение есть,
-    // спроса нет — значит `nothing`, а не `began`.
-    // ЧАСЫ ИДУТ ТОЛЬКО ВПЕРЁД, и сцена мерит НАЧАЛО, а не удержание: открытое
-    // окно прошлой сцены снимается явно. Поймано на себе — тик из прошлого
-    // `act_elapsed` читает как нуль ([game/action.h]), поэтому «сытое тело»
-    // мерило бы удержание чужого деяния.
     reg.remove<Acting>(e);
     set_needs_satisfied(pool, id);
     reg.get<ErrandPlan>(e).nextPickAt = 0.0f;
@@ -1218,20 +923,12 @@ static void test_place_errand_walks() {
     CHECK(calm.idle == 1);
     CHECK(calmServe.began == 0);
     CHECK(calmServe.nothing == 1);
-    // НИ ХОДА, НИ СТОЯНИЯ: тело без решения не заявляет ВООБЩЕ НИЧЕГО и
-    // достаётся прогулке. Владеемого нуля здесь нет СОЗНАТЕЛЬНО — он был бы
-    // остановкой на ровном месте, то есть замиранием (S13.2), и мутация
-    // «на `idle` заявлять `target_hold`» красит обе строки ниже.
     CHECK(live_claim(reg, e, kCalmTick) == nullptr);
     const GuideTick calmGuide = guide_step(reg, zones, kLayer, kCalmTick, nullptr, nullptr);
     CHECK(guide_writes(calmGuide) == 0);
     CHECK(reg.get<Velocity>(e).v.x == kSentX);
     CHECK(reg.get<Velocity>(e).v.y == kSentY);
 
-    // КАДАНС ПО СОБЫТИЮ: до истечения стаггера выбор НЕ пересчитывается — это
-    // половина гейта цены (0.07 мс × 1000 тел × 125 Гц = 8.75 ядра).
-    // Тело при этом стоит в КОРИДОРЕ (x = bx, спальня в bx+8), поэтому и
-    // деяние ему недоступно — по МЕСТУ, и прибор называет это вслух.
     set_needs_sleepy(pool, id);
     reg.get<Transform>(e).pos = vec3{cell_centre(bx), cell_centre(by), cell_centre(bz)};
     reg.get<ErrandPlan>(e).room = kNoRoom;
@@ -1252,10 +949,6 @@ static void test_place_errand_walks() {
     CHECK(guide_writes(earlyGuide) == 0);
     CHECK(reg.get<Velocity>(e).v.x == kSentX);
 
-    // РАЗВИЛКА МОЗГОВ (S13.7a) — И ТЕПЕРЬ ЕЁ ДЕРЖАТ ДВОЕ: заявитель и писатель.
-    // За носителя камеры решает человек, поэтому проход его не обслуживает.
-    // Мутация «убрать decider_of из `place_errand_step`» красит эту проверку —
-    // и это ровно тот баг, которым `ai_patrol_step` перетирал ввод игрока.
     const std::uint64_t kHumanTick = 10u + static_cast<std::uint64_t>(dur) * 5u;
     reg.get<ErrandPlan>(e).nextPickAt = 0.0f;
     reg.emplace<CameraTag>(e);
@@ -1267,15 +960,6 @@ static void test_place_errand_walks() {
     CHECK(live_claim(reg, e, kHumanTick) == nullptr);
     CHECK(reg.get<Velocity>(e).v.x == kSentX);
 
-    // ...А ВТОРОЙ РАЗ ТОТ ЖЕ ВОПРОС ЗАДАЁТ ЕДИНСТВЕННЫЙ ПИСАТЕЛЬ, и спрашивает
-    // он не зря: вселение отдаёт `CameraTag` ЖИВОМУ жителю ПОСЕРЕДИНЕ кадра, и
-    // заявка, поданная до вселения, перетёрла бы ввод человека в том же тике —
-    // дословно дефект Б6.2, которым наряд стоил владельцу управления. Заявку
-    // кладём руками: это ровно та, которую подал бы заявитель тиком раньше, и
-    // другого способа получить её на теле человека нет (все заявители его
-    // пропускают). Мутация «убрать `decider_of` из `guide_step`» красит три
-    // строки ниже; обратная полярность той же развилки — все сцены выше, где
-    // тот же проход тело ЖИТЕЛЯ ведёт.
     CHECK(steer_claim(reg, e, kHumanTick, SteerRank::Errand,
                       target_zone(home, kErrandSpeed)));
     const GuideTick humanGuide = guide_step(reg, zones, kLayer, kHumanTick, nullptr, nullptr);
@@ -1286,33 +970,6 @@ static void test_place_errand_walks() {
     reg.remove<CameraTag>(e);
 }
 
-// --- 8. ОДНА ЗАПИСЬ СКОРОСТИ НА ТИК -----------------------------------------
-//
-// СВОЙСТВО, КОТОРОГО ПРИ ТОКЕНЕ НЕЧЕМ БЫЛО ПРОВЕРИТЬ, И ЭТО НЕ ОЦЕНКА, А
-// ЗАМЕР. Прибор `--action vedenie` насчитал на этаже 6 СОРОК ПЯТЬ двойных
-// записей горизонтальной скорости за 250 тиков ([game/guide.h], шапка): токен
-// читали четыре прохода из шести в четырёх разных формулировках, пятый
-// (`investigate_step`) не читал вовсе, и держался закон «писатель один» не
-// токеном, а тем, что два звена цепочки почти всегда молчат. Сюита этого не
-// ловила, потому что проверить его было нечем: каждый проход писал скорость
-// САМ, и «кто написал последним» выражалось только значением.
-//
-// Теперь это ЧИСЛО. Четыре прохода в порядке кадра ([app/main.cpp]: наряд →
-// дело → прогулка → ведение), один сентинель, и два утверждения:
-//   (а) ДО ведения не написал НИКТО — сентинель цел после трёх заявителей;
-//   (б) ПОСЛЕ ведения запись РОВНО ОДНА, и она принадлежит делу (Σ по рангам).
-//
-// МУТАЦИИ, КОТОРЫЕ ЭТО КРАСИТ (каждая — одна строка прода):
-//   * вернуть `steer_write`/`steer_stop` в любой заявитель → (а) красное;
-//   * снять у `wander_step` вопрос о ранге → слабая заявка легла бы поверх
-//     сильной, и тело ВСТАЛО БЫ (`held`) вместо хода: byRank[Walk] == 1;
-//   * `steer_claim` без проверки ранга → то же самое, с другой стороны;
-//   * `guide_step` без проверки штампа тика → в фазе Б тело поехало бы
-//     заявкой прошлого тика на тиках, где заявителя не было.
-//
-// ВТОРАЯ ПОЛЯРНОСТЬ ОБЯЗАТЕЛЬНА, иначе «прогулка не написала» значило бы
-// «прогулки здесь нет вовсе»: фаза Б снимает у тела дело и показывает, что В
-// ТОЙ ЖЕ АРЕНЕ прогулка его ведёт — ровно раз за период стаггера.
 static void test_place_one_velocity_write_per_tick() {
     using namespace place_suite;
     Registry reg;
@@ -1321,10 +978,6 @@ static void test_place_one_velocity_write_per_tick() {
     FloorRooms fr;
     rooms_reset(fr);
     ZoneNav zones;
-    // Прогулке нужен мир: четыре чтения клеток «стена рядом?» для пяти пород
-    // мобов из 69. Житель до них не доходит, но параметр обязателен, а
-    // `MacroGrid` стоит ~138 МиБ одной аллокацией в конструкторе — поэтому он
-    // ОДИН на весь гейт, тем же приёмом, которым живёт `suite_behaviours`.
     MacroGrid grid;
 
     const int bx = 40, by = 40, bz = 40;
@@ -1337,14 +990,10 @@ static void test_place_one_velocity_write_per_tick() {
     const Entity e = make_body(reg, pool, bx, by, bz, id);
     set_needs_sleepy(pool, id);
     CHECK(ai_init(reg, kLayer) == 1);
-    // ТЕЛО ОБЯЗАНО БЫТЬ ХОДЯЧИМ, иначе прогулка его не видит вовсе и гейт мерил
-    // бы отсутствие компоненты, а не уступку по рангу ([game/wander.h]:
-    // `WanderTarget` и есть ходячесть).
     CHECK(wander_init(reg, kLayer) == 1);
     CHECK(reg.all_of<WanderTarget>(e));
     arm_zones_errand(zones, boundary, bodyZone, home);
 
-    // --- ФАЗА А: ТЕЛО ПОД ДЕЛОМ --------------------------------------------
     constexpr std::uint64_t kTick = 1;
     reg.get<Velocity>(e).v = vec3{kSentX, kSentY, 0.0f};
     const PatrolTick pt = ai_patrol_step(reg, zones, kLayer, nullptr, kTick);
@@ -1352,9 +1001,6 @@ static void test_place_one_velocity_write_per_tick() {
         place_errand_step(reg, pool, fr, kLayer, 0.0, kTick, nullptr, &zones);
     const WanderTick wt =
         wander_step(reg, grid, pool, zones, kLayer, kTick, nullptr);
-    // Наряд тело не берёт: интент не его (`kIntentNone` после `ai_init`), и
-    // старшинство наряда над делом судит suite_utilai — здесь он в цепочке
-    // ровно для того, чтобы доказать, что СКОРОСТИ ОН НЕ ПИШЕТ.
     CHECK(pt.walking == 0);
     CHECK(pt.considered == 0);
     CHECK(et.walking == 1);
@@ -1379,13 +1025,6 @@ static void test_place_one_velocity_write_per_tick() {
     CHECK(std::fabs(reg.get<Velocity>(e).v.x - kErrandSpeed) < 1e-4f);
     CHECK(std::fabs(reg.get<Velocity>(e).v.y) < 1e-6f);
 
-    // --- ФАЗА Б: ТО ЖЕ ТЕЛО БЕЗ ДЕЛА ---------------------------------------
-    //
-    // Сытое тело в коридоре: сумма не даёт цели, место не даёт деяния — дело
-    // заявки не подаёт, и тело достаётся слабейшему заявителю. Прогулка
-    // посещает его РОВНО РАЗ в период стаггера (слот — функция тождества), и
-    // на остальных тиках заявки нет ни у кого: тело обязано стоять на прошлой
-    // скорости, а не ехать прошлым решением.
     set_needs_satisfied(pool, id);
     reg.get<ErrandPlan>(e).room = kNoRoom;
     reg.get<ErrandPlan>(e).nextPickAt = 0.0f;
@@ -1397,7 +1036,6 @@ static void test_place_one_velocity_write_per_tick() {
         reg.get<Velocity>(e).v = vec3{kSentX, kSentY, 0.0f};
         place_errand_step(reg, pool, fr, kLayer, 0.0, tk, nullptr, &zones);
         wander_step(reg, grid, pool, zones, kLayer, tk, nullptr);
-        // Заявители по-прежнему не пишут — ни один, ни на одном тике.
         CHECK(reg.get<Velocity>(e).v.x == kSentX);
         CHECK(reg.get<Velocity>(e).v.y == kSentY);
         const GuideTick gk = guide_step(reg, zones, kLayer, tk, nullptr, nullptr);
@@ -1420,12 +1058,6 @@ static void test_place_one_velocity_write_per_tick() {
     CHECK(quietTicks == kWanderPeriod - 1);
 }
 
-// --- 9. ВМЕСТИМОСТЬ И ЗАНЯТОСТЬ КОМНАТ (У1.7) -------------------------------
-//
-// `Room::cells` задаёт геометрическую вместимость (`cells * kRoomBodiesPerCell`),
-// а `FloorRooms::occupants` отслеживает число тел в комнате и идущих в неё.
-// Когда первая из двух одинаковых комнат переполнена, агент обязан выбрать
-// вторую свободную комнату, а не сходиться толпой в одну точку.
 static void test_place_room_capacity_and_crowd() {
     using namespace place_suite;
     static_assert(sizeof(Room) == 136, "Room layout must stay 136 bytes");
@@ -1576,8 +1208,6 @@ static void test_place_target_anchor_support_and_isotropy() {
     CHECK(floor_standable(w, tx, ty, tz));
     CHECK(cell_has_exit_clearance(w.grid(), GravityRegime::NegZ, tx, ty, tz));
 
-    // 2) Потеря опоры под запечённым якорем: `place_errand_step` чинит якорь на
-    // уцелевшую клетку комнаты, а при полном сносе пола сам снимает цель.
     Registry reg;
     NpcPool pool;
     pool.init();
@@ -1587,9 +1217,6 @@ static void test_place_target_anchor_support_and_isotropy() {
     CHECK(ai_init(reg, kLayer) == 1);
 
     ZoneNav zones;
-    // Зона дома начинается с бокса (x = 30): тело в x = 29 стоит в коридоре.
-    // Граница внутри x = 28 сажала бы его в зону цели, а там оно ПРИБЫЛО по
-    // правилу §88/E (дошёл тот, кто стоит в зоне) — и якорь никто бы не спросил.
     arm_zones_errand(zones, 30, static_cast<RoomId>(2), home);
     w.grid().fill_cell(29, 32, 9, kMatConcrete);
     w.grid().clear_cell(tx, ty, 9); // карв вынес опору прямо под якорем!
@@ -1598,9 +1225,6 @@ static void test_place_target_anchor_support_and_isotropy() {
         nullptr, &w.grid());
     CHECK(pt1.picked == 1u);
     CHECK(reg.get<ErrandPlan>(walker).room == home);
-    // Цель взята на тике 1; якорь цели спрашивается проверкой прибытия на
-    // следующем тике хода (пеленга последней ноги, который спрашивал его в тот
-    // же тик, больше нет — прибытие снова по зоне, §88/E).
     (void)place_errand_step(reg, pool, fr, kLayer, 0.0, /*tick=*/2, &w.gravity(),
                             &zones, nullptr, nullptr, &w.grid());
     CHECK(reg.get<ErrandPlan>(walker).room == home);

@@ -1,13 +1,3 @@
-// Barter — the atomic deal ([barter.h], [conversation.md]).
-//
-// Replaces suite_vendorammo.inl, which tested the pad shop this increment
-// deleted. What it pins instead is the deal's three laws: money moves itself,
-// a party pays only with what it physically holds, and commit is atomic or
-// nothing. All headless, all against two plain Inventory PODs — the same call
-// the search screen's T key makes.
-//
-// Subjects are resolved by PROPERTY, never by hardcoded id (items.csv is
-// alphabetical; an insert renumbers everything — the suite_craft rule).
 namespace barter_detail {
 
 // A goods row with a real price and a stack: barter math is exercised on it.
@@ -26,7 +16,6 @@ inline bool same_inventory(const Inventory& a, const Inventory& b) {
 
 } // namespace barter_detail
 
-// --- money moves itself, and the spread prices both directions ---------------
 static void barter_cash_settles_the_difference() {
     using namespace barter_detail;
     const BarterTerms t = barter_terms_for(Faction::Citizens);
@@ -64,7 +53,6 @@ static void barter_cash_settles_the_difference() {
     CHECK(theirRub == p.takeCost);
 }
 
-// --- the liquidity law: a partner pays with what it HOLDS --------------------
 static void barter_liquidity_is_physical() {
     using namespace barter_detail;
     const BarterTerms t = barter_terms_for(Faction::Citizens);
@@ -101,7 +89,6 @@ static void barter_liquidity_is_physical() {
     CHECK(myRub == pay);            // paid in full, in physical rubles
 }
 
-// --- the ruble is exempt from the spread, in both directions -----------------
 static void barter_money_at_par() {
     const BarterTerms t = barter_terms_for(Faction::Wild);  // worst payer
     Inventory mine, theirs;
@@ -117,7 +104,6 @@ static void barter_money_at_par() {
     CHECK(p.ok);
 }
 
-// --- equipped gear never enters the offer ------------------------------------
 static void barter_worn_gear_is_blocked() {
     using namespace barter_detail;
     const BarterTerms t = barter_terms_for(Faction::Citizens);
@@ -151,7 +137,6 @@ static void barter_worn_gear_is_blocked() {
     CHECK(p.ok);
 }
 
-// --- atomic or nothing: a full bag aborts the whole deal ---------------------
 static void barter_full_bag_aborts_whole() {
     using namespace barter_detail;
     const BarterTerms t = barter_terms_for(Faction::Citizens);
@@ -164,9 +149,6 @@ static void barter_full_bag_aborts_whole() {
         }
     CHECK(goods != kInvalidItem && filler != kInvalidItem);
 
-    // My bag: 63 slots of unstackable filler + the ruble wad. Their two goods
-    // cannot BOTH land, and the deal is the whole offer — any remainder
-    // anywhere must abort everything, or a half-executed trade is theft by bug.
     Inventory mine, theirs;
     for (int i = 0; i < kInvSlots - 1; ++i) mine.slots[i] = ItemSlot{filler, 1};
     mine.slots[kInvSlots - 1] = ItemSlot{kItemRuble, 60000};
@@ -181,7 +163,6 @@ static void barter_full_bag_aborts_whole() {
     CHECK(same_inventory(theirs, theirs0));
 }
 
-// --- wear rides the deal -----------------------------------------------------
 static void barter_condition_travels() {
     using namespace barter_detail;
     const BarterTerms t = barter_terms_for(Faction::Citizens);
@@ -225,10 +206,6 @@ static void barter_crowd_has_pockets() {
             }
             goods = true;
             const ItemDef& d = item_def(sl.item);
-            // ОРУЖИЕ — ДАННЫЕ ПРОФИЛЯ, А НЕ ЗАПРЕТ (закон снаряжения, владелец
-            // 2026-11-30): ствол в кармане законен ровно там, где профиль
-            // фракции даёт оружию вес; носимое не-оружие — где вес носимого.
-            // Прежде здесь стоял запрет для всех («нож вооружит 950 тысяч»).
             const LootProfile* lo = loot_profile_pick(kLootProfiles, kLootProfileCount,
                                                 pool.faction(id), nullptr);
             const bool weapon =

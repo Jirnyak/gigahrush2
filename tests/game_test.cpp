@@ -1,13 +1,11 @@
-// Game-layer unit tests. Same tiny CHECK harness as world_test; links giga_game
-// so it exercises the macro entity systems headless (no SDL/Vulkan).
 #include <cmath>
 #include <cstdio>
 #include <cmath>
 #include <cstring>
 #include <vector>
 
-#include "core/tick.h"   // kSimDt / kSimHz — never a bare 1/120 ([core/tick.h])
-#include "core/prof.h"   // кольцо профиля кадра — математика строк [prof]
+#include "core/tick.h"
+#include "core/prof.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
@@ -17,12 +15,12 @@
 #include "game/vendor.h"
 #include "game/container.h"
 #include "game/combat.h"
-#include "game/look.h"  // look_step — взгляд стрелка в стенде двери выстрела
-#include "game/loot_roll.h"  // закон снаряжения — одна выдача по стоимости
+#include "game/look.h"
+#include "game/loot_roll.h"
 #include "game/embody.h"
 #include "game/settle.h"
 #include "game/elevator.h"
-#include "game/fast_travel.h" // §24 hub unlock + boarding gate
+#include "game/fast_travel.h"
 
 #include "game/event_bus.h"
 #include "game/faction.h"
@@ -30,7 +28,7 @@
 #include "game/floor_registry.h"
 #include "game/faction.h"
 #include "game/faction_relations.h"
-#include "game/prey.h"   // body_row, mob_hostile_to — монстр судит тело
+#include "game/prey.h"
 #include "game/floor_spec.h"
 #include "game/mob_behaviour.h"
 #include "game/mob_table.h"
@@ -48,37 +46,31 @@
 #include "game/mob_table.h"
 #include "game/npc_pool.h"
 #include "game/wander.h"
-// ВЕДЕНИЕ — ЕДИНСТВЕННЫЙ ПИСАТЕЛЬ ГОРИЗОНТАЛЬНОЙ `Velocity` (2026-11-09).
-// Включается ЗДЕСЬ, в преамбуле, а не в каждой сюите: семь `.inl`, обходящих
-// проход прогулки, склеиваются в этот TU ПОСЛЕ преамбулы, и `wander.h` про
-// `guide_step` ничего не знает. Любая из них, утверждающая что-либо о скорости
-// после `wander_step`, обязана позвать проход ведения — иначе она судит
-// значение, записанное ДО вызова.
 #include "game/guide.h"
 #include "game/population.h"
 #include "game/encumbrance.h"
-#include "game/patrol.h"    // PatrolPlan/kPatrolLegMetres — блок наряда в suite_utilai
-#include "game/noise.h"    // blast_noise — a detonation is a severity-5 source
+#include "game/patrol.h"
+#include "game/noise.h"
 #include "game/rpg.h"
-#include "world/destruct.h"  // carve_sphere — the blast's hole, drained for real
-#include "world/los.h"     // los_clear — a wall stops a fragment
-#include "world/stain.h"   // StainRGB, stain_paint
-#include "world/surface.h" // floor_standable — ходовая клетка
-#include "game/witness.h"  // deed_publish, witness_step
-#include "game/xp.h"       // deed_xp_step — дверь опыта (verbs-xp О2)
-#include "game/rumour.h"   // nearest_speaker
+#include "world/destruct.h"
+#include "world/los.h"
+#include "world/stain.h"
+#include "world/surface.h"
+#include "game/witness.h"
+#include "game/xp.h"
+#include "game/rumour.h"
 #include "game/door.h"
-#include "game/door_crowd.h" // door_crowd_step
-#include "game/place.h"    // rooms_occupants_rebuild
+#include "game/door_crowd.h"
+#include "game/place.h"
 
-#include "sim/drag.h"    // drag_q — предсказание замкнутой формы в тесте трения
+#include "sim/drag.h"
 #include "sim/physics.h"
-#include "sim/rigid.h"   // rigid_attach_sphere/rigid_body_step — граната = тело ядра
-#include "world/material_props.h" // kMatHardness — упругость заряда из материала
-#include "world/medium.h" // medium_level_at — гейт этапа «оживление сред»
-#include "world/floor_awaken.h" // агрегаты клетки — суд урона материи S16.4
-#include "game/prop_table.h"      // PropDef/prop_def — заряд читается со строки
-#include "game/prop_light.h"      // PropLight/attach_prop_light — навес света (L5)
+#include "sim/rigid.h"
+#include "world/material_props.h"
+#include "world/medium.h"
+#include "world/floor_awaken.h"
+#include "game/prop_table.h"
+#include "game/prop_light.h"
 #include "world/lattice.h"
 #include "world/materials.h"
 #include "world/gravity.h"
@@ -104,14 +96,8 @@ int g_checks = 0;
         }                                                                      \
     } while (0)
 
-// Фикстура нава по зонам — ОДНА на семь сюит, которые обходят проход прогулки
-// (§88/F.2). Включается до них: `.inl` склеиваются в один TU по порядку.
 #include "zone_fixture.inl"
 
-// СТЕНД ДВЕРИ ВЫСТРЕЛА (план шутера Ш2, 2026-11-30) — то же, что кадр: спуск
-// носителя камеры ложится командой тела `HandTrigger` этого тика, взгляд пишет
-// `look_step` (у носителя камеры — камера), стреляет ОДНА дверь `ranged_step`.
-// Прежде стенды звали `player_ranged_step` с булевыми спусками.
 inline std::uint32_t fire_hands(Registry& reg, NpcPool& pool, LayerId layer,
                                 bool wantL, bool wantR, float dt,
                                 std::uint64_t tick, NoiseField* noise = nullptr) {
@@ -136,7 +122,7 @@ inline std::uint32_t fire_hands(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_persist.inl"
 #include "suite_macrosim.inl"
 #include "suite_behaviours.inl"
-#include "suite_perceive.inl"  // ОДИН ПРОХОД ВОСПРИЯТИЯ: конус, заслонение, взгляд (S25.8)
+#include "suite_perceive.inl"
 #include "suite_samosborhud.inl"
 #include "suite_eventsweb.inl"
 #include "suite_barter.inl"
@@ -144,25 +130,14 @@ inline std::uint32_t fire_hands(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_npcpool.inl"
 #include "suite_samosbor2.inl"
 #include "suite_faction2.inl"
-#include "suite_chronicle.inl"  // ЛЕТОПИСЬ (S21) — память мира
-#include "suite_action.inl"      // ДЕЙСТВИЯ (S22) — одна дверь занятости
-#include "suite_content.inl"  // ПОСТАНОВКА содержимого модулем (хук + три глагола)
-// Wave 5. Each of these carries its own #includes rather than leaning on the prelude
-// above, because they reach for headers this file never needed: sim/diffusion.h,
-// game/ai.h, game/needs.h, world/field.h.
+#include "suite_chronicle.inl"
+#include "suite_action.inl"
+#include "suite_content.inl"
 #include "suite_diffusion.inl"
 #include "suite_loottable.inl"
 #include "suite_utilai.inl"
-// The first budget suite in the project (2026-08-12). Asserts bytes and
-// milliseconds rather than behaviour, and PRINTS every number whether it passes
-// or fails — see the banner in the file for why the printing half matters more
-// than the asserting half.
 #include "suite_budgets.inl"
 #include "suite_lightbake.inl"
-// Wave 6 — ports from the TypeScript original. Same self-contained-includes
-// discipline as the wave-5 block above: each reaches for headers this file never needed
-// (game/craft.h, game/speech.h and the generated tables behind them).
-// `suite_quest.inl` УМЕР вместе с квестами/контрактами (2026-11-08).
 #include "suite_craft.inl"
 #include "suite_speech.inl"
 #include "suite_economy.inl"
@@ -179,16 +154,16 @@ inline std::uint32_t fire_hands(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_verbs.inl"
 #include "suite_shield.inl"
 #include "suite_rooms_object.inl"
-#include "suite_place.inl"  // звено спрос·предложение (S12.3/S13.2)
-#include "suite_serve.inl"  // замкнутый цикл нужд: деяние над местом (S24)
+#include "suite_place.inl"
+#include "suite_serve.inl"
 #include "suite_rebake.inl"
-#include "suite_geomwriter.inl"  // долг писателя геометрии — таблица (S20.4)
-#include "suite_deathcause.inl"  // от чего гибнет толпа — счёт двери смерти
-#include "suite_settle.inl"      // доселение — тело рождается стоящим (CANON S26)
-#include "suite_kray.inl"        // сторож края — тело само не шагает с обрыва
-#include "suite_climb.inl"       // лазанье: дверь по способности, просьбы, дозор хода (S30)
-#include "suite_peleng.inl"      // пеленг: решает зона, дозор бросает цель (S30 п.5)
-#include "suite_shooter.inl"     // шутер: одна дверь выстрела любого тела (S25.11)
+#include "suite_geomwriter.inl"
+#include "suite_deathcause.inl"
+#include "suite_settle.inl"
+#include "suite_kray.inl"
+#include "suite_climb.inl"
+#include "suite_peleng.inl"
+#include "suite_shooter.inl"
 #include "suite_prebuild.inl"
 #include "suite_lightvis.inl"
 #include "suite_shotsub.inl"
@@ -220,11 +195,6 @@ static void test_inventory() {
     CHECK(inv.first_free() == -1);
 }
 
-// §59.1: is_power_cut был квадратом «каждая лампа × скан всех щитков каждый
-// кадр». Теперь брод-фейз — бит на грубую клетку 4 м, узкая фаза — прежний
-// точный скан. Пин — ЭКВИВАЛЕНТНОСТЬ: на сетке проб вокруг щитка ответ
-// обязан совпасть со старой формулой (сфера R=12 м с wrap по всем осям),
-// включая шов тора с обеих сторон; бит не теряет обесточку и не выдумывает.
 static void test_power_cut_broadphase() {
     PowerGridState pg{};
     // Щиток у ВЕРХНЕГО шва (x=254 м): зона перелезает wrap вверх по x.
@@ -243,8 +213,6 @@ static void test_power_cut_broadphase() {
                wrap_dist2(spB, p, kWorldExtent) <=
                    kPowerCutRadius * kPowerCutRadius;
     };
-    // Сетка шагом 2 м до ±16 м вокруг каждого щитка: граница зоны (12 м) и
-    // консервативная кромка штампа (~15.5 м) обе внутри решётки проб.
     for (const vec3& sp : {spA, spB})
         for (int dz = -8; dz <= 8; ++dz)
             for (int dy = -8; dy <= 8; ++dy)
@@ -309,7 +277,7 @@ static void test_pool_death_keeps_slot() {
 
     pool.kill(a);
     CHECK(pool.valid(a));   // id still valid — the dead stay in the table
-    CHECK(!pool.alive(a));  // but no longer alive
+    CHECK(!pool.alive(a));
     CHECK(!pool.embodied(a)); // kill also de-embodies
 
     // The next spawn bumps the tail; it never reuses the dead slot.
@@ -332,10 +300,6 @@ static void test_relationships() {
     CHECK(pool.relations(a)[0].target == 5);
     CHECK(pool.relations(a)[0].affinity == -100);
 }
-
-// #10d-i — the 6×6 inter-faction attitude matrix (faction.h/.cpp). Verifies the
-// ported base values, symmetry, the data-driven hostile/friendly thresholds,
-// out-of-range tolerance, and mutation clamping.
 
 static void test_design_flag() {
     NpcPool pool;
@@ -402,11 +366,6 @@ static void test_event_bus_log() {
     CHECK(bus.log().empty());
 }
 
-// Имя было test_attribute_block, и после 2026-10-12 оно стало ЛОЖЬЮ: блока
-// перков в пуле нет (решение владельца, надгробие в [npc_pool.h]). Восемь
-// проверок round-trip блока ушли вместе с предметом — «тест, переживший свой
-// предмет, есть будущая вторая реализация». Остальные четыре колонки листа
-// персонажа живые, их пин остаётся — поэтому функция переименована, а не удалена.
 static void test_sheet_columns() {
     NpcPool pool;
     pool.init();
@@ -460,11 +419,6 @@ static void test_embody_and_foldback() {
     CHECK(!reg.valid(e));
 }
 
-// E-2 skeleton-anchor (S20.3): NpcRef — ГЕНЕРАЦИОННАЯ ссылка. Переработка
-// слотов взведена (main.cpp set_recycling), и прежняя защита была
-// аргументом «по графу вызовов» — хрупким по собственному признанию. Обе
-// полярности: стейл-ссылка на переработанный слот НЕ текущая и fold_back
-// с ней не пишет строку наследника; свежая ссылка — текущая и пишет.
 static void test_npc_ref_generation() {
     NpcPool pool;
     pool.init();
@@ -474,8 +428,6 @@ static void test_npc_ref_generation() {
     Entity e = embody(reg, pool, id, 0);
     const NpcRef ref = reg.get<NpcRef>(e);
     CHECK(npc_ref_current(pool, ref));
-    // Слот умер и переработан: тот же номер, другое поколение = другой
-    // житель.
     pool.kill(id);
     const NpcId heir = pool.spawn();
     CHECK(heir == id);
@@ -536,9 +488,6 @@ static void test_population_seed() {
         CHECK(pool.floor(id) == 5);
         CHECK(pool.age(id) >= 1 && pool.age(id) <= 100);
         CHECK(pool.height_mm(id) > 0);
-        // The height coordinate is a BLIND draw over the whole axis — no storey
-        // is privileged on the torus; embodiment resolves onto real floors
-        // ([floor_stream.cpp] place_body_safely).
         CHECK(pool.cz(id) < kMacroDim);
     }
     // Seeding alone does not make anyone the player; embodiment does.
@@ -557,17 +506,12 @@ static void test_floor_spec() {
         CHECK(s.minAge >= 1 && s.maxAge >= s.minAge);
     }
 
-    // Закон, а не данные модуля: две ЛОКАЛЬНЫЕ строки правил, тихая и злая.
-    // Что пишет строка каждого модуля — свобода его автора; тест судит только
-    // то, как враждебность строки входит в закон глубины.
     FloorSpec res = floor_spec(FloorKind::Padic);
     res.hostility = 0.05f;
     FloorSpec der = floor_spec(FloorKind::Padic);
     der.hostility = 0.90f;
     CHECK(res.hostility < der.hostility);
 
-    // --- The V-shape spawn math (#13d-i, master_prompt §4) ------------------
-    // depth: 0 at the hub, saturates to 1 at |floor| >= 25, symmetric in sign.
     CHECK(floor_depth01(0) == 0.0f);
     CHECK(floor_depth01(25) == 1.0f);
     CHECK(floor_depth01(-25) == 1.0f);
@@ -632,14 +576,9 @@ static void test_seed_from_spec() {
         CHECK(pool.age(id) >= 20 && pool.age(id) <= 40); // spec age window honored
         CHECK(pool.height_mm(id) > 0);
         CHECK(pool.faction(id) == 0);                    // mix {1,0,0,0}
-        // Решётка посева умерла (rooms-object F): слепые хеш-координаты,
-        // воплощение решает place_body_safely.
         CHECK(pool.cx(id) < kMacroDim && pool.cy(id) < kMacroDim);
     }
 
-    // Плотность — из строки правил: густая строка сеет больше редкой, и каждая
-    // ровно своё население (резерв много больше). Строки локальные — закон
-    // сева судится на числах теста, а не на данных модуля.
     FloorSpec denseSpec = floor_spec(FloorKind::Padic);
     denseSpec.population = 420;
     FloorSpec sparseSpec = floor_spec(FloorKind::Padic);
@@ -655,9 +594,6 @@ static void test_seed_from_spec() {
     CHECK(sparse.count() == sparseSpec.population);
 }
 
-// The floors.md indirection: floor number -> ModuleId -> LayerId, with the label
-// and the residency mutable independently. This is the backbone elevators and
-// streaming both resolve through.
 static void test_floor_registry() {
     FloorRegistry reg;
 
@@ -733,9 +669,6 @@ static std::size_t solid_cells(const World& w) {
     return n;
 }
 
-// The fixed 4x4x4 = 64-node nav / fast-travel lattice (src/world/lattice.h).
-// Pure, seed-independent geometry; it must be a cyclic (Z/4)^3 torus graph (no
-// boundary node) so the nav bake avoids spanning-tree seams on the torus.
 static void test_lattice() {
     // Geometry contract, so a static_assert rather than a CHECK: 4^3 nodes at a
     // 32-cell spacing is what makes the lattice a cyclic (Z/4)^3 torus graph.
@@ -781,15 +714,7 @@ static void test_lattice() {
     }
 }
 
-// The per-floor generator (floors.md: floor = pure fn(seed, number)). It must be
-// deterministic and wipe prior contents. GEOMETRY COMES FROM MODULES: every
-// FloorKind dispatches to the one registered module (padic), kind themes CONTENT
-// only (population, mobs, loot, room mix) — the generic per-kind lattice builder
-// was purged (owner's mandate, 2026-08-02).
 static void test_floor_gen() {
-    // Determinism, including over a recycled slot: build a floor, then build the
-    // SAME floor into a world already dirtied by a different one — the grids must
-    // come out bit-for-bit identical (this is what lets #9 regenerate on return).
     World a;
     World b;
     generate_floor(a, 5, floor_spec(FloorKind::Padic), 1u);
@@ -804,20 +729,10 @@ static void test_floor_gen() {
     generate_floor(c, 6, floor_spec(FloorKind::Padic), 1u);
     CHECK(a.grid().types() != c.grid().types());
 
-    // «Два вида на одном модуле строят одну сетку» — проверка снесена вместе
-    // с видами (2026-11-29): у модуля один вид, сравнивать нечего.
     World res;
     generate_floor(res, 0, floor_spec(FloorKind::Padic), 3u);
     CHECK(solid_cells(res) > 0);
 
-    // Fixed lattice ([torus-nav-baking]): the 16 shaft columns are carved to air
-    // through the FULL height (Z wraps, so this also links top -> 0), the ground
-    // lobby is opened, and the diagonal corner posts are solid hub-pad columns
-    // spanning the whole map. Node-to-node reachability is exercised by the nav
-    // no-seam test (#11). TWO exceptions since elevators-2x2.md: the 4 LIFT
-    // columns carry a cabin floor cell under the entrance storey AND a cabin
-    // ceiling slab above it (владелец 2026-11-08: кабина — замкнутая коробка,
-    // не дно колодца) — the shaft stays air everywhere else.
     {
         auto& g = res.grid();
         for (int ny = 0; ny < kLatticeDim; ++ny)
@@ -841,10 +756,6 @@ static void test_floor_gen() {
                     else
                         CHECK(g.cell(cx, cy, z) == kCellAir); // shaft is air
                 }
-                // МОГИЛА ТЕЛЕПОРТ-ОБВЕСА (решение владельца 2026-08-27):
-                // лобби, hub-pad слои и синие угловые столбы больше НЕ
-                // штампуются — угловая колонна обязана быть тем, что построил
-                // сам модуль, а не kMatHubPad.
                 CHECK(g.cell(cx + 2, cy + 2, 0) != kMatHubPad);
                 CHECK(g.cell(cx + 2, cy + 2, kMacroDim - 1) != kMatHubPad);
             }
@@ -852,10 +763,6 @@ static void test_floor_gen() {
 }
 
 static void test_elevator() {
-    // The elevator is the embodiment seam in motion: fold the player's record
-    // back on the floor it leaves, re-embody it on the destination floor, and
-    // carry the view + movement mode across the body swap. Two floors resident;
-    // embodiment is world-free so no World is needed here.
     Registry reg;
     NpcPool pool;
     pool.init();
@@ -882,10 +789,6 @@ static void test_elevator() {
     reg.get<CameraTag>(p).pitch = -0.321f;
     reg.get<Controller>(p).fly = true;
 
-    // FOR1 / MAG1: firearm + melee live on the BODY, not the pool row. fold_back
-    // destroys the entity; without capture/restore every ride zeroes magCount
-    // (ammo already debited from inventory into the magazine) and drops kills.
-    // embody_as_player must NOT invent these — lazy attach stays lazy.
     CHECK(!reg.all_of<PlayerRanged>(p));
     CHECK(!reg.all_of<PlayerMelee>(p));
     {
@@ -898,10 +801,6 @@ static void test_elevator() {
         reg.emplace<PlayerMelee>(p, PlayerMelee{/*kills=*/99});
     }
 
-    // RPG1: character sheet lives on the BODY. `embody` lays the ROW's sheet
-    // (шаг 3 анкеты), so a body rebuilt from the row instead of carried would
-    // lose mid-run XP / spent attr points / current psi the row never got.
-    // Mutate away from the row's sheet so a silent rebuild cannot pass the pin.
     CHECK(reg.all_of<RpgStats>(p)); // embody_as_player always attaches
     {
         RpgStats& rs = reg.get<RpgStats>(p);
@@ -914,14 +813,6 @@ static void test_elevator() {
         rs.attr[static_cast<std::size_t>(Attr::Int)] = 7;
     }
 
-    // ЗАКОН «ПОЕЗДКА НЕ МЕНЯЕТ ТЕЛО» — агностично к составу тела. Свидетель —
-    // компонент, о котором ride_elevator не знает и знать не может; плюс
-    // снимок ВСЕХ хранилищ, где тело числится, и руки с бронёй — то, что
-    // снималось у владельца («фонарик снялся», 2026-11-12). Прежняя поездка
-    // уничтожала тело и возвращала на новое рукописный список полей; терялось
-    // всё, чего в списке не было. ПОЛЯРНОСТЬ: вернуть в ride_elevator
-    // fold_back + embody_as_player — краснеют «та же сущность», свидетель,
-    // состав хранилищ и руки.
     struct RideWitness { std::uint32_t v; };
     reg.emplace<RideWitness>(p, RideWitness{0xC0FFEEu});
     {
@@ -962,9 +853,6 @@ static void test_elevator() {
     CHECK(pool.cz(id) == kArrivalCoord);
     // View + movement mode preserved across the swap.
     CHECK(reg.get<Controller>(p).fly == true);
-    // Not named `near`: <minwindef.h> defines `near` and `far` as object-like
-    // macros, so that identifier detonates the moment anything in giga_game's
-    // header chain reaches <windows.h>.
     auto approx = [](float a, float b) { return (a - b) * (a - b) < 1e-8f; };
     CHECK(approx(reg.get<CameraTag>(p).yaw, 1.234f));
     CHECK(approx(reg.get<CameraTag>(p).pitch, -0.321f));
@@ -1029,8 +917,6 @@ static void test_elevator() {
     CHECK(reg.get<RpgStats>(p).attr[static_cast<std::size_t>(Attr::Int)] == 7);
 }
 
-// §24 fast-travel: unlock bitset + hub boarding gate + landHub teleport.
-// Adjacent ±1 rides stay hub-free; absolute teleports may land on a lattice hub.
 static void test_fast_travel() {
     // --- Unlock bitset ---
     FastTravelState ft;
@@ -1047,9 +933,6 @@ static void test_fast_travel() {
     ft.unlock(-9999);
     CHECK(!ft.unlocked(-9999));
 
-    // --- Hub cell geometry (лифтовая сетка 2×2, elevators-2x2.md): hub =
-    // ly*kLiftGridDim+lx над ЧЁТНЫМИ латтис-индексами — кабины на {16, 80}².
-    // Out-of-range is a no-op (cx/cy unchanged). ---
     std::uint8_t hx = 1, hy = 1;
     fast_hub_cell(/*hub=*/0, hx, hy);
     CHECK(hx == static_cast<std::uint8_t>(lattice_coord(0)));
@@ -1063,7 +946,6 @@ static void test_fast_travel() {
     CHECK(fbX == 40 && fbY == 50);
     fast_hub_cell(/*hub=*/99, fbX, fbY);
     CHECK(fbX == 40 && fbY == 50);
-    // Прежний хаб 15 (решётка 4×4) мёртв вместе с сеткой — no-op, не кабина.
     fast_hub_cell(/*hub=*/15, fbX, fbY);
     CHECK(fbX == 40 && fbY == 50);
 
@@ -1072,25 +954,12 @@ static void test_fast_travel() {
     CHECK(fast_hub_at(hx, hy) == 0);
     CHECK(!on_fast_hub(static_cast<int>(hx) + 1, hy));
     CHECK(!on_fast_hub(hx, static_cast<int>(hy) + 1));
-    // НЕЧЁТНЫЙ узел решётки — колонна без лифта: и центр, и вся шахта
-    // отказывают. Это и есть смерть 12 хабов из 16 (решение владельца).
     CHECK(!on_fast_hub(lattice_coord(1), lattice_coord(1)));
     CHECK(fast_hub_at(lattice_coord(1), lattice_coord(1)) < 0);
     CHECK(fast_hub_near(lattice_coord(1), lattice_coord(1)) < 0);
     CHECK(!on_fast_hub(lattice_coord(1), lattice_coord(0)));
     CHECK(fast_hub_near(lattice_coord(3), lattice_coord(2)) < 0);
 
-    // --- fast_hub_near: the SHAFT, not the centre cell ------------------------
-    // Two different questions, and conflating them is why this needed a second
-    // function rather than a looser `on_fast_hub`. `on_fast_hub` is where a ride
-    // LANDS you and what `fast_hub_cell` inverts, so it must stay exact — loosen it
-    // and "arrived at hub 5" would name nine cells. `fast_hub_near` is "is the body
-    // standing in the column", and a body is 0.8 m wide in a 6 m shaft, so demanding
-    // the centre cell would make the elevator menu unusable in play.
-    //
-    // The radius is kFastShaftR, and the generator now stamps the air column from
-    // that SAME constant — before 2026-08-12 it was a local in padic_gen.cpp and the
-    // two numbers agreed only by coincidence.
     CHECK(fast_hub_near(hx, hy) == 0);
     for (int dy = -kFastShaftR; dy <= kFastShaftR; ++dy)
         for (int dx = -kFastShaftR; dx <= kFastShaftR; ++dx)
@@ -1099,9 +968,6 @@ static void test_fast_travel() {
     // ...and one cell further out is NOT the shaft, on either axis.
     CHECK(fast_hub_near(static_cast<int>(hx) + kFastShaftR + 1, hy) < 0);
     CHECK(fast_hub_near(hx, static_cast<int>(hy) + kFastShaftR + 1) < 0);
-    // Every one of the 4 lift shafts answers with its own index, and the answer
-    // agrees with `fast_hub_at` at the centre — the two functions must not
-    // disagree about WHICH cabin, only about how close you have to be.
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t cx = 0, cy = 0;
         fast_hub_cell(hub, cx, cy);
@@ -1114,12 +980,6 @@ static void test_fast_travel() {
     CHECK(fast_hub_near(static_cast<int>(hx) + kMacroDim, hy) == 0);
     CHECK(fast_hub_near(static_cast<int>(hx) - kMacroDim, hy) == 0);
 
-    // --- AND THE PILLAR IS REALLY THERE --------------------------------------
-    // Everything above is arithmetic about arithmetic; this asks the GENERATED
-    // GRID whether the closed pillar (elevators-2x2.md: кольцо стен 3×3 через
-    // весь тор, шахта 1 клетка, один проём со стороны из хеша, пол кабины под
-    // storey входа) was really stamped — the structure every consumer (ride,
-    // кнопка, панель) computes from.
     {
         World shaftWorld;
         generate_floor(shaftWorld, 0, floor_spec(FloorKind::Padic), 4242u);
@@ -1132,9 +992,6 @@ static void test_fast_travel() {
             // Кабина: шахта — воздух на storey входа, пол под ней — твердь.
             CHECK(g.cell(cx, cy, e.h) == kCellAir);
             CHECK(g.cell(cx, cy, e.h - 1) != kCellAir);
-            // И ПОТОЛОК (владелец 2026-11-08: «потолок кабины пропал» — а он
-            // никогда не строился, кабина была дном колодца в 256 м). Кабина
-            // — замкнутая коробка: плита над storey входа.
             CHECK(g.cell(cx, cy, wrap_macro(e.h + 1)) != kCellAir);
             // Кольцо на storey входа: ровно один проём, остальные 7 — стены.
             int airRing = 0;
@@ -1163,13 +1020,6 @@ static void test_fast_travel() {
         std::printf("[shaft] %d closed lift pillars probed: cabin+ring+torus\n",
                     kFastHubsPerFloor);
 
-        // --- ШАХТА ИНВАРИАНТНА И ОТ ПРАВИЛ МОДУЛЯ (владелец 2026-11-08) ----
-        // padic_apply_rules наливает воду в ямы латтиса — лифтовые узлы он
-        // обязан пропускать: вода в колодце столба — чужой писатель в
-        // защищённом объёме, а щит штампуется ПОЗЖЕ apply_rules и этого
-        // писателя не видит. Обе полярности одним миром: у 4 лифтовых узлов
-        // воды НОЛЬ, у остальных узлов латтиса она ЕСТЬ (иначе гейт зелен на
-        // этаже, где вода не льётся вовсе).
         floor_apply_rules(shaftWorld, 0, floor_spec(FloorKind::Padic),
                           4242u);
         const SubField<CellType>* shaftMats =
@@ -1202,12 +1052,6 @@ static void test_fast_travel() {
             }
         CHECK(pitWater > 0);
 
-        // --- ЩИТ ([world/mask.h], решение владельца 2026-08-27; S18-группы
-        // и субвоксельность — 2026-08-28) ------------------------------------
-        // Лифт — ключевая механика: весь объём столба защищён областью, а не
-        // материалом. Карв мощью выше любой твёрдости обязан отскочить от
-        // стены столба и при этом честно прогрызть стену В ДВУХ КЛЕТКАХ от
-        // него — щит границей, не глобальным иммунитетом.
         stamp_lift_protection(shaftWorld);
         std::uint8_t pcx = 0, pcy = 0;
         fast_hub_cell(0, pcx, pcy);
@@ -1250,10 +1094,6 @@ static void test_fast_travel() {
             }
         }
         {
-            // СУБВОКСЕЛЬНОСТЬ щита (решение владельца 2026-08-28): маска —
-            // «эти субвоксели мои», не «эта клетка моя». Частичный щит на
-            // нижней половине сплошной клетки: карв в упор сносит верхнюю
-            // половину и не трогает НИ ОДНОГО защищённого атома.
             const int hx2 = wallX + 6, hy2 = wallY, hz2 = wrap_macro(pe.h + 44);
             shaftWorld.grid().fill_cell(hx2, hy2, hz2, kMatConcrete);
             SubMask lowHalf;
@@ -1346,9 +1186,6 @@ static void test_fast_travel() {
     CHECK(pool.cy(id) == wantY);
     CHECK(pool.cz(id) == 2);
 
-    // landHub=-1 keeps the pre-ride planar cell (mirrored x/y).
-    // fold_back reads Transform, not the pool row — move the live body so the
-    // fold writes 40/50, then landHub=-1 must preserve those cells.
     {
         Transform& tr = reg.get<Transform>(p);
         tr.pos.x = (40.0f + 0.5f) * kCellSize;
@@ -1382,12 +1219,6 @@ static int live_on_layer(Registry& ecs, NpcId lo, NpcId hi, LayerId layer) {
 }
 
 static void test_floor_stream() {
-    // The heart of streaming (master_prompt #9): a floor's crowd is seeded into
-    // the cold pool exactly once, embodied on load, folded back on unload, and
-    // re-embodied — same records, no growth — on every later load. Verified with a
-    // pure crowd: a standalone player parked on another layer keeps the streamer
-    // from claiming a candidate here, and proves an already-embodied record is
-    // skipped rather than duplicated.
     Registry ecs;
     NpcPool pool;
     pool.init();
@@ -1402,9 +1233,6 @@ static void test_floor_stream() {
     CHECK(m0 != kInvalidModule);
     const std::uint32_t pop = floor_spec(FloorKind::Padic).population;
 
-    // A player that lives elsewhere: spawned before the crowd (so it is outside
-    // the crowd's id range) and embodied on an unrelated layer. Passing its id as
-    // playerId means ensure_loaded will NOT designate a player from the crowd.
     NpcId dummy = pool.spawn();
     pool.height_mm(dummy) = 1750;
     Entity dummyBody = embody_as_player(ecs, pool, dummy, /*layer=*/999);
@@ -1452,9 +1280,6 @@ static void test_floor_stream() {
 }
 
 static void test_floor_travel() {
-    // A real player riding between streamed floors. The destination loads on
-    // demand, the departed floor folds away (keepRadius 0), the population never
-    // grows on the return trip, and the player is the SAME record throughout.
     Registry ecs;
     NpcPool pool;
     pool.init();
@@ -1481,13 +1306,6 @@ static void test_floor_travel() {
     CHECK(pool.count() == popRes);  // only floor 0 seeded so far
     CHECK(!stream.loaded(reg, 1));  // floor 1 stays cold until entered
 
-    // Ride up 0 -> 1: destination loads on demand, floor 0 unloads.
-    // Свидетель на теле: поездка через стример обязана довезти ТУ ЖЕ сущность
-    // живой. Убийца здесь не сама поездка, а уборка покинутого этажа — она
-    // сворачивает тела по списку модуля отбытия, где уехавший ещё записан.
-    // ПОЛЯРНОСТЬ: снять в FloorStreamer::unload проверку «тело стоит на этом
-    // слое» — краснеют обе строки ниже (и стоят они ДО первого ecs.get: в
-    // Release get на мёртвой сущности — не красный тест, а порча памяти).
     struct TravelWitness { std::uint32_t v; };
     ecs.emplace<TravelWitness>(player, TravelWitness{0xBEEFu});
     RideResult up = stream.travel(stack, reg, ecs, pool, player, /*from=*/0,
@@ -1507,9 +1325,6 @@ static void test_floor_travel() {
     const NpcId afterUp = pool.count();
     CHECK(afterUp == popRes + popCom);           // floor 1 seeded exactly once
 
-    // Ride back down 1 -> 0: floor 0 reloads its SAME range (no growth), and the
-    // player — a member of floor 0's range but currently embodied — is skipped by
-    // the crowd pass and moved across by the elevator, so it is never duplicated.
     RideResult down = stream.travel(stack, reg, ecs, pool, player, /*from=*/1,
                                     /*dir=*/-1, kArrivalCoord, playerId);
     CHECK(down.moved);
@@ -1524,34 +1339,13 @@ static void test_floor_travel() {
     CHECK(live_on_layer(ecs, 0, popRes, down.layer) == (int)popRes); // full crowd
 }
 
-// The nav coarse bake on a REAL carved floor (master_prompt #11 — the "no-seam"
-// test that test_floor_gen defers to). Shafts guarantee vertical links; the bake
-// must find full node-to-node connectivity on a dense floor, stay deterministic
-// on actual geometry, and keep the lattice intact on a decayed floor.
 static void test_nav_realfloor() {
-    // ШАХТА ЛИФТА — ОТКРЫТАЯ ВЕРТИКАЛЬНАЯ КОЛОННА СКВОЗЬ КАЖДУЮ ПЛИТУ, и это
-    // пин ГЕОМЕТРИИ (elevators-2x2.md), переживший решётку.
-    //
-    // До 2026-10-12 он спрашивался через решёточный бейк: ребро узла по ±z
-    // обязано было равняться чистому шагу решётки (32), то есть «прямая
-    // открытая колонна, без объезда». Бейк снесён (§88/F.2 шаг 3), но закон
-    // остался геометрическим, и спрашивается он теперь прямо у оракула
-    // проходимости: КАЖДЫЙ вертикальный переход на оси шахты пролезаем телом.
-    // Проверка СИЛЬНЕЕ прежней — та допускала, чтобы одна плита была глухой, а
-    // геодезия случайно вернула 32 в объезд; эта требует все 32 перехода.
-    //
-    // Исключение то же (elevators-2x2.md): 4 ЛИФТОВЫЕ колонны несут пол кабины
-    // под входным этажом, и он рвёт ровно ЗАВОРОТ тора (iz0 −z / iz3 +z). Эта
-    // пара не пинится — она есть пол, а не дефект.
     auto liftCol = [](int i) {
         return lift_axis_of(i & 3) >= 0 && lift_axis_of((i >> 2) & 3) >= 0;
     };
     auto severedUp = [&](int i) {
         return liftCol(i) && (i >> 4) == kLatticeDim - 1;
     };
-    // Колонна узла проходима телом НА ВСЮ высоту шага решётки. Один CHECK на
-    // узел, а не на клетку: счётчик внутри цикла из 2048 итераций сказал бы о
-    // пине ровно то же, но утопил бы пин world_test своим весом.
     auto shaft_is_open = [&](const World& w, int id) {
         ClearanceField c;
         c.build(w.grid());
@@ -1571,20 +1365,12 @@ static void test_nav_realfloor() {
     for (int i = 0; i < kLatticeCount; ++i)
         if (!severedUp(i)) CHECK(shaft_is_open(res, i));
 
-    // Derelict роняет плиты и стены случайно, но решётка карвится ПОСЛЕДНЕЙ и
-    // независимо от сида, поэтому шахты открыты и на полуобвалившемся этаже —
-    // даже там, где горизонтальные комнаты уже нет.
     World der;
     generate_floor(der, /*number=*/-3, floor_spec(FloorKind::Padic), 42u);
     for (int i = 0; i < kLatticeCount; ++i)
         if (!severedUp(i)) CHECK(shaft_is_open(der, i));
 }
 
-// ---- Global mob table -----------------------------------------------------
-
-// Table integrity. Every assertion here was checked against data/mobs.csv before
-// being written, so a failure means the table drifted from its source — not that
-// the assertion was optimistic.
 static void test_mob_table() {
     CHECK(kMobTable.size() == kMobKindCount);
     CHECK(kMobNames.size() == kMobKindCount);
@@ -1614,8 +1400,6 @@ static void test_mob_table() {
         CHECK(m.packMin >= 1 && m.packMax >= m.packMin && m.packMax <= 16);
         CHECK(m.packSpread <= 10);
 
-        // Every kind has a habitat: an empty mask would make it unspawnable
-        // everywhere, silently. (roomMask умер — rooms-object F.)
         CHECK(m.floorMask != 0);
 
         // Derived flags must agree with the fields they were derived from.
@@ -1636,7 +1420,7 @@ static void test_mob_table() {
     CHECK(immobile == 4);   // IDOL, BORSHCHEVIK, KANTSELYARSKIY_IDOL, BLOOD_PLANT
     CHECK(boss == 3);       // MANCOBUS, HERALD, CREATOR
     CHECK(rare == 33);
-    CHECK(plain == 23);     // + Скульптура (2026-12-01: WeepingAngel растворён в флагах строки)
+    CHECK(plain == 23);
 
     // Spot-check both ends of the catalog against the CSV.
     const MobDef& sborka = mob_def(MobKind::Sborka);
@@ -1649,9 +1433,6 @@ static void test_mob_table() {
           static_cast<std::uint8_t>(MobBehaviour::PackFlank));
 }
 
-// Danger is V-shaped about the hub, NOT monotonic with depth: floor 0 is the safe
-// living hub and hostility rises in BOTH directions. This is the contract most
-// likely to be "simplified" into a monotonic depth curve by a later change.
 static void test_mob_budget_v_shape() {
     // Head-count depends on |floor|, so the two arms are mirror images.
     for (int z = 1; z <= 50; z += 7)
@@ -1684,11 +1465,6 @@ static void test_mob_budget_v_shape() {
     }
     CHECK(mob_level_for_floor(0, 1) < mob_level_for_floor(50, 1));
 
-    // 11, not 12. The floor formula tops out at 1 + 8 + (5-1)*0.55 = 11.2, so the
-    // documented 1..12 range is really 1..11 from floor geometry alone — LEVEL 12
-    // needs the reference's per-zone bonus, which gigahrush2 has no zones for yet.
-    // Pinned deliberately: when zones land, this is the assertion that should
-    // change, and it should change on purpose.
     CHECK(mob_level_for_floor(50, 5) == 11);
     CHECK(mob_level_for_floor(-50, 5) == 11);
 
@@ -1699,8 +1475,6 @@ static void test_mob_budget_v_shape() {
     CHECK(mob_hp_at_level(100, 200) == mob_hp_at_level(100, 12)); // clamped
     CHECK(mob_hp_at_level(8, 1) == 8);
 }
-
-// ---- Mob spawning ---------------------------------------------------------
 
 static void test_spawn_door_gives_legs() {
     Registry kinds;
@@ -1872,25 +1646,12 @@ static void test_mob_spawn_v_shape_in_world() {
     CHECK(nRoof > nHub * 2);
 }
 
-// ---- Palette separation: monsters must not look like people ---------------
-
-// This is a gameplay contract, not a style guide. In a dark corridor the player
-// has to tell a civilian from a monster instantly, so the two palettes occupy
-// different axes: people are green-teal/blue/violet/cyan/amber, monsters own the
-// red/dark axis, and red belongs to danger only (faction.h).
-//
-// The first mob palette violated this — boss yellow (1.00, 0.92, 0.30) sat a
-// squared distance of only 0.023 from faction amber (0.95, 0.80, 0.22). This test
-// exists so that regression cannot happen quietly.
 static void test_palette_separation() {
     // faction.h owns the people side; sample it through the public accessor.
     vec3 people[kFactionCount];
     for (std::uint16_t f = 0; f < kFactionCount; ++f)
         people[f] = faction_color(f, /*jitterKey=*/0u);
 
-    // mob_spawn keeps tier_color internal, so mirror the authored rows here. A
-    // divergence shows up as this test passing while the game looks wrong, which
-    // is why the values are commented with their names in both places.
     const vec3 threats[] = {
         {0.30f, 0.26f, 0.22f}, {0.42f, 0.30f, 0.18f}, {0.56f, 0.26f, 0.15f},
         {0.68f, 0.14f, 0.13f}, {0.90f, 0.31f, 0.36f}, {1.00f, 0.58f, 0.52f},
@@ -1900,16 +1661,6 @@ static void test_palette_separation() {
                       static_cast<std::size_t>(MobTier::Count),
                   "one mirrored tier colour per MobTier");
 
-    // Separation is measured as squared RGB distance MINIMISED OVER THE JITTER,
-    // which is the only honest form: faction_color and tier_color each add a
-    // deterministic per-record offset of the same amount to all three channels
-    // (+/-0.09), so two colours can be pushed toward each other by up to 0.18
-    // along the grey diagonal. Comparing base colours alone would pass a palette
-    // that collides in the crowd.
-    //
-    // For d = a - b and a uniform shift delta applied to one of them, the squared
-    // distance is sum(d_i + delta)^2 = Q + 2*S*delta + 3*delta^2, minimised at
-    // delta = -S/3 (clamped to the jitter range). Closed form, no sampling.
     auto worst_d2 = [](const vec3& a, const vec3& b) {
         const float d0 = a.x - b.x, d1 = a.y - b.y, d2v = a.z - b.z;
         const float S = d0 + d1 + d2v;
@@ -1920,17 +1671,10 @@ static void test_palette_separation() {
         return Q + 2.0f * S * delta + 3.0f * delta * delta;
     };
 
-    // No monster may be confusable with any civilian. Measured worst case for the
-    // current palettes is 0.0533 (Wild amber vs Boss); the threshold keeps
-    // headroom. For scale, the palette this replaced put boss yellow at 0.0283
-    // from faction amber under the same measure — half as far.
     for (std::uint16_t f = 0; f < kFactionCount; ++f)
         for (std::size_t t = 0; t < nThreats; ++t)
             CHECK(worst_d2(people[f], threats[t]) > 0.040f);
 
-    // Factions must also be distinguishable from each other, or a five-way
-    // society reads as one crowd. Worst case is 0.0333 (Liquidators vs
-    // Scientists — blue against cyan, the tightest authored pair).
     for (std::uint16_t a = 0; a < kFactionCount; ++a)
         for (std::uint16_t b = static_cast<std::uint16_t>(a + 1);
              b < kFactionCount; ++b)
@@ -1941,9 +1685,6 @@ static void test_palette_separation() {
         return dr * dr + dg * dg + db * db;
     };
 
-    // Six factions (five societies and «Свои», Ш3), and the index must wrap by
-    // modulo, not fold: the `faction & 3` mask this replaced silently mapped Wild
-    // onto Citizens.
     static_assert(kFactionCount == 6, "five societies and the player's own");
     for (std::uint16_t f = 0; f < kFactionCount; ++f)
         CHECK(d2(faction_color(f, 0u),
@@ -1962,16 +1703,8 @@ static void test_faction_mix_is_five_wide() {
         for (std::size_t f = 0; f < kFactionCount; ++f) total += s.factionMix[f];
         CHECK(total > 0);  // a zero mix would seed one arbitrary faction
     }
-    // «Хаб гражданский, руины культистские» — проверки ВИДОВ, снесены вместе с
-    // видами (2026-11-29): какая фракция где живёт — данные строки модуля.
 }
 
-// ---- Wander locomotion: the crowd actually moves ---------------------------
-
-// The nav bake existed complete, tested, and wired to NOTHING. This is the test
-// that the seam is real: run the sim and assert that bodies are in different
-// places afterwards. Screenshots cannot prove this (a stationary camera and a
-// drifting player confound it); a headless step-and-measure can.
 static void test_wander_moves_the_crowd() {
     World w;
     const FloorSpec& spec = floor_spec(FloorKind::Padic);
@@ -1988,26 +1721,8 @@ static void test_wander_moves_the_crowd() {
     NpcId first = seed_floor_population(pool, /*floor=*/0, /*n=*/120, /*seed=*/9u);
     CHECK(first != kInvalidNpc);
 
-    // НАСТОЯЩИЙ БЕЙК ЗОН, а не синтетика (§88/F.2) — и это единственный тест
-    // прогулки, который его заслуживает. Синтетическая фикстура
-    // (`zone_fixture.inl`) подделывает два чтения шага и годится там, где
-    // проверяется РЕШЕНИЕ тела; здесь же проверяется ровно то, чего синтетика
-    // дать не может: что на НАСТОЯЩЕЙ геометрии этажа толпа действительно
-    // ходит. Это тот самый класс дефекта, которым §88 стоил трёх заходов —
-    // поля печены над оракулом без понятия ОПОРЫ, кратчайший путь шёл ПО
-    // ВОЗДУХУ, и ходок за ним следовать не мог по построению. Замер с
-    // синтетикой этого не поймал бы никогда.
-    //
-    // Зоны объявляются ОТДЕЛЬНО от геометрии и ТЕМ ЖЕ сидом: декларация есть
-    // чистая функция (kind, number, seed) по S18 и в снимок не едет. Сид 21u
-    // обязан совпадать с сидом `generate_floor` выше, иначе граф лёг бы на
-    // чужой этаж — и тест мерил бы шум (дословно правило `suite_zonenav.inl`).
     FloorRooms zoneRooms;
     rooms_declare(zoneRooms, 0, spec, 21u);
-    // ШОВ ВОПЛОЩЕНИЯ — ТОТ ЖЕ, ЧТО У СТРИМЕРА ([game/settle.h]): место телу
-    // даёт доселение по этим же зонам. Здесь стояла своя копия («embody +
-    // разрешитель места»), и когда слепой посев клеток умер, она молча
-    // поставила всю толпу в одну клетку.
     {
         Settlement settle;
         settle_begin(settle, stack.layer(layer), zoneRooms);
@@ -2036,31 +1751,8 @@ static void test_wander_moves_the_crowd() {
     }
     CHECK(agents.size() == wandering);
 
-    // Run a second of sim — kSimHz ticks, by definition of the rate, so this stays one
-    // real second if the rate moves. kWanderPeriod = 8, so every agent gets ~15
-    // steering passes in this window.
     const float dt = kSimDt;
-    // ПРИБОР СУММОЙ, а не только геометрией. «Большинство не прошло» — это
-    // симптом, у которого четыре разных причины (нет зоны, нет цели, нет
-    // маршрута, ступенька), и без счётчиков тест сообщал бы симптом, заставляя
-    // искать причину заново. Ровно та слепота, которой §88 стоил трёх заходов.
     WanderTick sum;
-    // ВЕДЕНИЕ СУММОЙ ТОЖЕ, и это НЕ украшение: с 2026-11-09 прогулка только
-    // ЗАЯВЛЯЕТ цель, а горизонтальную скорость пишет единственный проход
-    // `guide_step` ([game/guide.h]). Без него «большинство прошло» ниже судило
-    // бы скорость, записанную ДО этого цикла, то есть ноль у всех — ровно тот
-    // класс дефекта, на котором дерево уже горело.
-    //
-    // САМОПРОВЕРКА ПРОХОДА СУДИТСЯ ЗДЕСЬ, а не только геометрией. Нулём
-    // обязаны быть ДВА счётчика из четырёх, и это поправка к комментарию
-    // `GuideTick@game/guide.h`, который называет нулём ТРИ: `bogus`
-    // (непонятный байт ранга или вида) и `unresolved` (цель, которую заявитель
-    // объявил исполнимой, а писатель исполнить не смог) — да; `stale` — НЕТ, и
-    // не может быть, пока заявители ходят стаггером. Семь тел из восьми каждый
-    // тик несут заявку прошлого визита, писатель их законно пропускает, и
-    // счётчик это ПОКАЗЫВАЕТ (`Steer@guide.h`: «устаревшая заявка не
-    // исполняется и видна прибору»). Ниже он судится полосой СНИЗУ, а не
-    // нулём.
     GuideTick guided;
     for (std::uint64_t t = 0; t < static_cast<std::uint64_t>(kSimHz); ++t) {
         const WanderTick w = wander_step(reg, stack.layer(layer).grid(), pool,
@@ -2099,41 +1791,16 @@ static void test_wander_moves_the_crowd() {
                  guided.led, guided.held,
                  guided.byRank[static_cast<std::size_t>(SteerRank::Walk)],
                  guided.stale, guided.bogus, guided.unresolved, guided.foreign);
-    // ЗАЯВКА ОДНОГО ПРОХОДА — РОВНО ОДНА ЗАПИСЬ. Ведено столько же тел,
-    // сколько прогулка объявила ходячими (`walking`), и держано столько же,
-    // сколько она остановила владеемым нулём; сумма ведений и остановок равна
-    // числу ПОСЕЩЁННЫХ тел, потому что каждый отказ прогулки кончается
-    // заявкой `Hold`, а каждый успех — заявкой `Zone`.
-    //
-    // ЛОВИТ ДВЕ МУТАЦИИ ПРОДА СРАЗУ: (1) прогулка подаёт заявку ДО того, как
-    // шаг найден (`unresolved` перестаёт быть нулём, а `led` разъезжается с
-    // `walking`) — это ровно тот дефект, из-за которого наряд забирал токен и
-    // не вёл, оставляя тело дрейфовать; (2) непонятный байт ранга или вида
-    // читается как заявка (`bogus`).
     CHECK(guided.bogus == 0u);
     CHECK(guided.unresolved == 0u);
     CHECK(guided.foreign == 0u);   // в толпе ни камеры, ни трупов
     CHECK(guided.led == sum.walking);
     CHECK(guided.led + guided.held == sum.considered);
-    // ...и ведёт ТОЛЬКО прогулка: сильнее её в этом тесте никого нет, поэтому
-    // любая запись чужим рангом означала бы заявителя, которого здесь не
-    // звали.
     CHECK(guided.byRank[static_cast<std::size_t>(SteerRank::Walk)] ==
           guided.led + guided.held);
     CHECK(guided.led > 0u);        // и проход действительно вёл, а не стоял
-    // УСТАРЕВШАЯ ЗАЯВКА ВИДНА И НЕ ИСПОЛНЕНА, и это СВОЙСТВО, а не шум:
-    // прогулка ходит стаггером (`kWanderPeriod` = 8), значит семь тел из
-    // восьми каждый тик несут заявку прошлого визита, и единственный писатель
-    // обязан их ПРОПУСТИТЬ — тело едет на прошлой скорости, ровно как при
-    // токене, когда проход его не посетил. Ноль здесь означал бы снятый гейт
-    // `s.tick != tick` ([game/guide.h]), то есть толпу, которую везёт решение,
-    // принятое до восьми тиков назад.
     CHECK(guided.stale > 0u);
 
-    // Count how many actually travelled. Not all will: тело, запертое в
-    // квартире, тело без зоны (дырка в разбивке — названная неточность гранного
-    // клиренса) и тело, которому дверь отдала ступеньку, законно стоят на месте.
-    // Поэтому утверждение про БОЛЬШИНСТВО, а не про всех.
     std::size_t moved = 0;
     float maxDist = 0.0f;
     for (std::size_t i = 0; i < agents.size(); ++i) {
@@ -2147,24 +1814,10 @@ static void test_wander_moves_the_crowd() {
     CHECK(moved * 2 > agents.size());   // a majority is walking
     CHECK(maxDist > 1.0f);              // and somebody covered real ground
 
-    // Steering must be a pure read of the bake: it may not mutate the nav data,
-    // or a second floor visit would behave differently from the first.
-    //
-    // СРАВНИВАЮТСЯ ТРИ МАССИВА ИЗ ЧЕТЫРЁХ, И ЧЕТВЁРТЫЙ НАЗВАН. `dist` — это Z²
-    // на u16, то есть 434 МиБ на жилом этаже (замер, [game/zone_nav.h]), и
-    // копировать их тестом значило бы заплатить 434 МиБ за утверждение,
-    // которое УЖЕ ДЕРЖИТ ТИП: шаг берёт `const ZoneNav&`, и запись в таблицу
-    // не собралась бы. Закон о том, что внутри структуры, держит компилятор, а
-    // не тест. Три дешёвых массива сверяются потому, что они дешёвые, и ловят
-    // целый класс «забыл const_cast убрать».
     const std::vector<RoomId> partBefore = zn.part.at;
     const std::vector<std::uint8_t> flowBefore = zn.flow.dir;
     const std::vector<RoomId> nbrBefore = zn.graph.nbr;
     wander_step(reg, stack.layer(layer).grid(), pool, zn, layer, 999u);
-    // ВЕДЕНИЕ ТОЖЕ ЧИТАЕТ БЕЙК, И ТЕПЕРЬ ИМЕННО ОНО ЧИТАЕТ ЕГО ДЛЯ ЗАПИСИ.
-    // `steer_to_zone` зовут оба: прогулка — чтобы проверить исполнимость цели,
-    // `guide_step` — чтобы её исполнить. Проверять неизменность только у
-    // заявителя значило бы оставить единственного писателя вне утверждения.
     guide_step(reg, zn, layer, 999u, nullptr, nullptr);
     CHECK(zn.part.at == partBefore);
     CHECK(zn.flow.dir == flowBefore);
@@ -2183,12 +1836,6 @@ static void test_wander_moves_the_crowd() {
     }
 }
 
-// ---- Combat: the three reference defects, asserted impossible ---------------
-
-// Defect 1 — one damage function, and it reports what it APPLIED. In the
-// reference, pre-armour damage leaked into the kill feed and the threat model
-// while HP took the mitigated value, so the number shown was not the number that
-// landed.
 static void test_damage_reports_applied_not_raw() {
     NpcPool pool;
     pool.init();
@@ -2240,7 +1887,7 @@ static void test_damage_reports_applied_not_raw() {
 // Defect 2 — apply_damage never destroys; finalize_deaths is the only place a
 // life ends, and the event is published while the victim can still be read.
 static void test_death_goes_through_one_finalizer() {
-    LevelStack deathStack; // труп раскладывается в кадре слоя (CANON S28)
+    LevelStack deathStack;
     deathStack.push_layer();
     NpcPool pool;
     pool.init();
@@ -2285,13 +1932,7 @@ static void test_death_goes_through_one_finalizer() {
     CHECK(finalize_deaths(reg, deathStack, pool, bus, 8u) == 0);   // idempotent
 }
 
-// Defect 3 — one cooldown decrement, for every mob, whether or not it can attack.
-// The reference decremented attackCd at ~60 sites, several as max() floors, so
-// some monsters out-attacked their own authored rate.
 static void test_melee_cooldown_and_reach() {
-    // An empty grid on purpose: all-air means no cell is wall-adjacent, so the
-    // wall-bias path is inert here and every expectation below is unchanged from
-    // before the grid became an argument.
     World world;
     const MacroGrid& grid = world.grid();
     NpcPool pool;
@@ -2321,9 +1962,6 @@ static void test_melee_cooldown_and_reach() {
     reg.emplace<Transform>(far, ft);
     reg.emplace<MobRef>(far, MobRef{kind, 1, 100, 100});
     {
-        // S22: «моб занят темпом» — ОКНО, открытое на нулевом тике. Прежде
-        // здесь стояло `MobCombat{500}` и проверялось вычитание; вычитать
-        // больше нечего, поэтому проверяется то, что и спрашивает игра.
         Acting a{};
         CHECK(acting_begin_ms(a, ActSlot::Body, kActMaul, 500, 0, 0));
         reg.emplace<Acting>(far, a);
@@ -2331,8 +1969,6 @@ static void test_melee_cooldown_and_reach() {
 
     CHECK(mob_attack_step(reg, grid, pool, bus, 0, dt, 0) == 0);
     CHECK(acting_busy(reg.get<Acting>(far), ActSlot::Body, 1));
-    // Длина окна — авторские миллисекунды, переведённые ВВЕРХ ровно так, как
-    // их отсчитывал прежний декремент ([core/tick.h] ms_to_ticks).
     CHECK(act_slot(reg.get<Acting>(far), ActSlot::Body).durTicks ==
           ms_to_ticks(500));
     CHECK(!acting_busy(reg.get<Acting>(far), ActSlot::Body, ms_to_ticks(500)));
@@ -2364,12 +2000,6 @@ static void test_melee_cooldown_and_reach() {
         CHECK(mob_attack_step(reg, grid, pool, bus, 0, dt, 2u + static_cast<std::uint64_t>(i))
               == 0);
     CHECK(pool.hp(pid) == hpAfterFirst);
-    // ...and then exactly one more, once it has.
-    //
-    // S22: ТИК, А НЕ ЧИСЛО ВЫЗОВОВ. Прежние таймеры вычитались ПО ВЫЗОВУ (на
-    // `dt`), поэтому стенд мог звать проход с любым тиком и всё равно
-    // «состарить» кулдаун; два вызова в один тик старили его ВДВОЕ. Окно живёт
-    // в тиках, и момент берётся из окна, а не назначается: начало + длина.
     const std::uint64_t freeAt =
         1u + act_slot(reg.get<Acting>(adj), ActSlot::Body).durTicks;
     std::uint32_t later = 0;
@@ -2379,12 +2009,7 @@ static void test_melee_cooldown_and_reach() {
     CHECK(later == 1);
 }
 
-// ---- Item table + the greed loop -------------------------------------------
-
 static void test_item_table() {
-    // Число строк — производное CSV (CANON S34, З1): пин числа контента в тесте был
-    // той же стеной, что пин в генераторе, — новая строка роняла сборку тестов.
-
     CHECK(kItemTable.size() == kItemCount);
     CHECK(kItemNames.size() == kItemCount);
 
@@ -2418,10 +2043,6 @@ static void test_item_table() {
     CHECK(weapons == 87);
     CHECK(healers == 12);
     CHECK(armoured == 5);
-    // 356, not 355: data/items.csv gave the `key` row spawn_w_milli 350 (it was 0),
-    // which is what makes the whole KEY category reachable at all. All three KEY rows
-    // used to be unspawnable, unstockable and unbankable — content that cost a table
-    // row and could never appear.
     CHECK(spawnable == 352);
 }
 
@@ -2475,12 +2096,8 @@ static void test_economy_bands_gate_by_depth() {
     CHECK(item_weight_on_floor(kInvalidItem, 0) == 0);
 }
 
-// CORP1: loot stages in the Dead window onto CorpseLootPending, then moves into
-// the persistent Corpse at finalize_deaths. No floor Pickups from the kill —
-// the player loots via loot_corpse_interact. The Dead tag still exists so the
-// entity cannot be culled before the loot hook runs.
 static void test_loot_drops_before_the_corpse_is_gone() {
-    LevelStack deathStack; // труп раскладывается в кадре слоя (CANON S28)
+    LevelStack deathStack;
     deathStack.push_layer();
     World w;
     generate_floor(w, 0, floor_spec(FloorKind::Padic), 5u);
@@ -2496,8 +2113,6 @@ static void test_loot_drops_before_the_corpse_is_gone() {
     Entity player = embody_as_player(reg, pool, pid, 0);
     const vec3 ppos = reg.get<Transform>(player).pos;
 
-    // A Boss dies right next to the player: профиль `mob_boss` (items_min 2) —
-    // трофей не пустеет, если бюджет тела позволяет хоть что-то (S34 п.7).
     Entity boss = reg.create();
     Transform bt;
     bt.pos = ppos;
@@ -2626,9 +2241,6 @@ static void test_heal_picks_the_right_item() {
     CHECK(use_best_heal(reg, pool, bus, 0, 4u) == 0);
 }
 
-// Loot has to MATTER: a found weapon must hit harder than fists, and found armour
-// must actually reduce the damage that lands. That is the whole reason to pick
-// anything up, so it is asserted rather than assumed.
 static void test_loadout_changes_the_numbers() {
     // Every melee row is sane and reachable, and the sparse index is consistent
     // both ways — a rename in the CSV would otherwise silently orphan the stats.
@@ -2787,8 +2399,6 @@ static void test_ranged_windup_and_deadzone() {
     Entity shooter = place(12.0f);
     // The first pass starts the telegraph and fires NOTHING. That is the point.
     CHECK(mob_attack_step(reg, stack.layer(layer).grid(), pool, bus, layer, dt, 0) == 0);
-    // S22: виндап и темп — ОДНО окно. Окно = виндап + кулдаун, контактный
-    // кадр = виндап; «замах идёт» это просто «слот занят выстрелом».
     CHECK(acting_what(reg.get<Acting>(shooter), ActSlot::Body, 0) == kActShot);
     CHECK(act_slot(reg.get<Acting>(shooter), ActSlot::Body).applyTicks ==
           ms_to_ticks(def.windupMs));
@@ -2829,10 +2439,6 @@ static void test_ranged_windup_and_deadzone() {
         projectile_step(reg, pool, bus, stack, layer, dt,
                         600u + static_cast<std::uint64_t>(i));
     CHECK(pool.hp(pid) < before);    // it connected
-    // ДЕЯНИЕ «удар» (S19, продюсер projectile_step 2026-09-05): нелетальная
-    // пуля в ЧЕЛОВЕКА (носитель камеры — обычный NpcRef) публикует
-    // Deed(strike) с жертвой-строкой пула; актёра-моба отсеет witness_step —
-    // продюсер бесстрастен по построению.
     {
         int strikes = 0;
         for (std::size_t i = 0; i < bus.size(); ++i) {
@@ -2878,8 +2484,6 @@ static void test_ranged_windup_and_deadzone() {
     r2.get<Transform>(s2).pos.x = pp2.x + 200.0f;
     mob_attack_step(r2, stack.layer(layer).grid(), p2, bus, layer, dt, 1);
     CHECK(!acting_busy(r2.get<Acting>(s2), ActSlot::Body, 1));
-    // Обрыв ДО контактного кадра = возврат: темпом моб не наказан и может
-    // целиться заново, как только цель вернётся (прежнее поведение `windupMs = 0`).
     CHECK(!acting_applied(r2.get<Acting>(s2), ActSlot::Body));
     std::uint32_t shots = 0;
     for (auto e : r2.view<const Projectile>()) { (void)e; ++shots; }
@@ -2887,10 +2491,6 @@ static void test_ranged_windup_and_deadzone() {
 }
 
 
-// The relations matrix. The load-bearing assertion is the hostile-pair COUNT: every
-// Wild cell sits exactly on the -50 boundary, so a strict `<` instead of `<=` leaves
-// the matrix with zero hostile pairs and the whole system silently does nothing.
-// Counting them is the only check that catches that, and it is why it is first.
 static void test_faction_relations() {
     static_assert(kRelFactionCount == 6, "five factions plus the player row");
     static_assert(sizeof(FactionRelations) == 36);
@@ -2938,8 +2538,6 @@ static void test_faction_relations() {
     CHECK(m.add_mutual(cit, liq, -10000) == -128);   // clamps, does not wrap
     CHECK(m.add_mutual(cit, liq, 100000) == 127);
 
-    // The player's standing is a faction row like any other («Свои», Ш3): the
-    // world bends it and nothing resets it (`reset_player_row_col` снесён).
     m.reset();
     m.add_mutual(cit, liq, -30);          // the world bends
     m.add_mutual(ply, liq, -30);          // and so does the player's standing
@@ -2965,13 +2563,7 @@ static void test_faction_relations() {
     CHECK(mob_hostile_to(pool, b));
 
     pool.set_player(a, true);
-    // Флаг носителя строку вражды НЕ двигает (Ш3, владелец 2026-12-01:
-    // вселился — стал тем, в кого вселился): культист для людей и монстров.
     CHECK(rel_row(pool, a) == cul);
-    // ...but NOT what a monster sees. A monster does not care who is driving, only
-    // what body is in front of it — so a player wearing a cultist body is still
-    // ignored. Going through rel_row here was a live bug: the player row (-100)
-    // shadowed the cultist row (+50) and the mechanic could never fire.
     CHECK(body_row(pool, a) == cul);
     CHECK(!mob_hostile_to(pool, a));
     pool.set_player(a, false);
@@ -2983,15 +2575,6 @@ static void test_faction_relations() {
 }
 
 
-// Extraction. The mechanic is "value is not yours until it is banked", so the tests
-// that matter are the two that keep it from quietly becoming pointless:
-//   1. banking must never take your equipped kit (if it did, never banking would be
-//      optimal and the whole system would be dead on arrival), and
-//   2. a death must be recorded as a LOSS, because an invisible cost is not a cost.
-// Выжившая половина снесённого экстракшн-лупа (владелец 2026-11-08):
-// глубина рана. Кошелёк и deepestFloor живут в [economy.h] — их читают
-// квесты (Descend), контракты и банк; сам пад-банк, bankable-фильтр,
-// авто-депозит и скоровая витрина умерли целиком.
 static void test_run_depth() {
     RunLedger d;
     record_floor(d, -3);
@@ -3006,14 +2589,7 @@ static void test_run_depth() {
 }
 
 
-// Behaviour dispatch, wave 1. Every function under test is pure, which is exactly
-// why this wave was chosen first: no world, no registry, no tick needed to pin any
-// of it, and nothing here can desynchronise from anything.
 static void test_mob_behaviour() {
-    // --- encirclement -----------------------------------------------------
-    // The property that matters is SPREAD: before this, every aggroed monster
-    // steered at the same point and a group converged into one cell. Assert that a
-    // crowd of Помойный Рой takes distinct ring slots, because "it compiles and\n// returns a vector" would pass with a constant.
     bool slotSeen[8] = {false};
     for (std::uint32_t m = 0; m < 512; ++m) {
         const PursuitOffset o =
@@ -3073,7 +2649,6 @@ static void test_mob_behaviour() {
     const PursuitOffset p = pursuit_offset(MobBehaviour::Plain, 3u, 4u, 1, 0);
     CHECK(p.x == 0.0f && p.y == 0.0f);
 
-    // --- detect radius ----------------------------------------------------
     CHECK(behaviour_aggro_radius(MobBehaviour::DeadEcho, 20.0f) == 7.5f);
     CHECK(behaviour_aggro_radius(MobBehaviour::CloseReveal, 20.0f) == 6.0f);
     CHECK(behaviour_aggro_radius(MobBehaviour::Plain, 20.0f) == 20.0f);
@@ -3082,10 +2657,6 @@ static void test_mob_behaviour() {
     CHECK(behaviour_aggro_radius(MobBehaviour::DeadEcho, 20.0f) < 20.0f);
     CHECK(behaviour_aggro_radius(MobBehaviour::CloseReveal, 20.0f) < 20.0f);
 
-    // --- the gaze ---------------------------------------------------------
-    // Looking straight at it, in range: frozen. This is the assertion that matters,
-    // because Sculpture's row is 8.5 cells/s and 1000 damage — with the behaviour
-    // unimplemented it sprinted in and one-shot the player with no counterplay.
     CHECK(gaze_holds(vec3{1.0f,0.0f,0.0f}, 10.0f, 0.0f, 0.0f));
     // Just inside the 45-degree cone edge, and just outside it.
     CHECK(gaze_holds(vec3{1.0f,0.0f,0.0f}, 10.0f, 9.0f, 0.0f));
@@ -3097,8 +2668,6 @@ static void test_mob_behaviour() {
     // Range is a circle, not a square: 20,20 is 28.3 m away and must NOT freeze.
     CHECK(!gaze_holds(vec3{0.7071068f, 0.7071068f, 0.0f}, 20.0f, 20.0f,
                           0.0f));
-    // Замок под взглядом выбирает СТРОКА (два флага), а не поведение: из 68
-    // строк флаги несёт одна — Скульптура, оба (2026-12-01).
     int gazeLocked = 0;
     for (std::size_t k = 0; k < kMobKindCount; ++k)
         if (has_flag(kMobTable[k].aiFlags, AiFlag::GazeLocksMove) ||
@@ -3108,7 +2677,6 @@ static void test_mob_behaviour() {
     CHECK(has_flag(mob_def(MobKind::Sculpture).aiFlags, AiFlag::GazeLocksMove));
     CHECK(has_flag(mob_def(MobKind::Sculpture).aiFlags, AiFlag::GazeLocksAct));
 
-    // --- wall bias --------------------------------------------------------
     const std::uint32_t wb = static_cast<std::uint32_t>(AiFlag::WallBias);
     CHECK(wall_bias_speed(wb, true) > 1.0f);
     CHECK(wall_bias_speed(wb, false) < 1.0f);
@@ -3117,15 +2685,6 @@ static void test_mob_behaviour() {
     CHECK(wall_bias_damage(wb, false) == 1.0f);
     CHECK(wall_bias_damage(0u, true) == 1.0f);
 
-    // --- the dead ones ----------------------------------------------------
-    // (Здесь стоял предикат `behaviour_is_dead`, снесённый 2026-09-30 вместе с
-    // `behaviour_is_dispatched`: ноль вызывающих в `src/`. Утверждение «эти
-    // четыре ничем не отвечены» живёт в suite_behaviours.inl блок 2, где список
-    // выписан рядом с замером, а не в отдельной функции.)
-
-    // Every kind that carries a behaviour this wave dispatches must actually exist
-    // in the table — otherwise the code is dispatching on a value no row uses and
-    // the whole wave is dead on arrival, silently.
     int carriers = 0;
     for (std::size_t k = 0; k < kMobKindCount; ++k) {
         const MobBehaviour b = static_cast<MobBehaviour>(kMobTable[k].behaviour);
@@ -3143,21 +2702,11 @@ static void test_ranged_table() {
     static_assert(sizeof(RangedDef) == 18);
     CHECK(kRangedTable.size() == kRangedCount);
 
-    // 1. THE ONE-BASED INDEX. kRangedByItem stores slot+1, because 0 means "not a\n//    firearm" and slot 0 is makarov — a real gun. A raw index would make the very
-    //    first weapon in the table permanently unreachable, and silently, since the
-    //    lookup would read as "this item is not a weapon". Every row must be findable
-    //    by its own item id.
     int reachable = 0;
     for (ItemId i = 1; i <= kItemCount; ++i)
         if (ranged_for_item(i)) ++reachable;
     CHECK(reachable == static_cast<int>(kRangedCount));
 
-    // Every row's ammo must resolve to a real AMMO item — UNLESS the weapon is its own
-    // ammunition, which is how data/items.csv spells "thrown" (`grenade`'s ammo_id is
-    // `grenade`). Iterated by ITEM id rather than over the table, because that
-    // exemption is a statement about the pair (weapon, its ammo) and the row alone
-    // cannot say which item it belongs to. A weapon pointed at a tin of stew is still
-    // an unloadable gun and the generator would still rather fail the build.
     int thrownRows = 0;
     for (ItemId i = 1; i <= kItemCount; ++i) {
         const RangedDef* d = ranged_for_item(i);
@@ -3170,9 +2719,6 @@ static void test_ranged_table() {
             CHECK(static_cast<ItemCategory>(item_def(d->ammo).category) ==
                   ItemCategory::Ammo);
         }
-        // Метательное несёт dmg=0 намеренно: урон выводится из массы ВВ
-        // его пропа (charge_dmg), и генератор ОТКАЗЫВАЕТ гранатной строке
-        // с ненулевым dmg — вторая цифра разошлась бы с первой.
         if (ranged_is_explosive(*d)) {
             CHECK(d->dmg == 0);
             CHECK(prop_blast_eq_g(
@@ -3187,10 +2733,6 @@ static void test_ranged_table() {
     // own reason rather than by drifting in behind this exemption.
     CHECK(thrownRows == 1);
 
-    // 2. THE SPREAD UNIT. spreadE4 is radians x 1e-4, and the choice is load-bearing:
-    //    ptrs_liquidator is authored at 0.0015 rad, which milliradians would round to
-    //    2 — a 33% error on the game's most precise weapon. Assert both ends of the
-    //    range survive the encoding, which is what pins the unit.
     std::uint16_t minSpread = 0xFFFFu, maxSpread = 0;
     for (const RangedDef& d : kRangedTable) {
         if (d.spreadE4 && d.spreadE4 < minSpread) minSpread = d.spreadE4;
@@ -3199,9 +2741,6 @@ static void test_ranged_table() {
     CHECK(minSpread == 15);     // 0.0015 rad, intact rather than rounded to 2
     CHECK(maxSpread == 4600);   // granit4u's 0.46 rad, which microradians would overflow
 
-    // Shotguns are the pellet weapons and their damage is PER PELLET, so a burst is
-    // dmg x pellets. Pin the extreme so a future CSV pass cannot quietly turn a
-    // 96-damage blast into an 8-damage one.
     const RangedDef* granit = nullptr;
     for (ItemId i = 1; i <= kItemCount; ++i)
         if (const RangedDef* d = ranged_for_item(i))
@@ -3209,9 +2748,6 @@ static void test_ranged_table() {
     CHECK(granit != nullptr);
     CHECK(granit->dmg * granit->pellets == 96);
 
-    // DPS picking: the best gun in an inventory must be chosen by BURST dps, so a
-    // 12-pellet shotgun beats a weapon with higher per-hit damage and a slower cycle.
-    // Picking on `dmg` alone would rate the shotgun eighth-best.
     ItemId shotgunId = kInvalidItem, rifleId = kInvalidItem;
     for (ItemId i = 1; i <= kItemCount; ++i) {
         const RangedDef* d = ranged_for_item(i);
@@ -3230,12 +2766,6 @@ static void test_ranged_table() {
     inv.slots[1] = ItemSlot{shotgunId, 1};
     CHECK(equipped_ranged(inv) == shotgunId);      // higher burst dps wins
 
-    // 3. THE SELF-HIT ARITHMETIC, asserted rather than trusted.
-    //    A shot born at the shooter with only +0.6 z, from a makarov at 22 cells/s,
-    //    advances one kSimHz step and lands INSIDE kProjHitRadius of its own shooter.
-    //    That is why kMuzzleForward exists, and this is the calculation that proves
-    //    the naive placement was fatal — for the player AND for all 13 ranged monster
-    //    kinds, which would each have killed themselves on their first shot.
     {
         const RangedDef* mak = nullptr;
         for (ItemId i = 1; i <= kItemCount; ++i)
@@ -3260,19 +2790,9 @@ static void test_ranged_table() {
     static_assert(kGunGravityPct == 40,
                   "the reference's own 2.4 / 6.0 ratio, not a guess");
 
-    // 4. ПАТРОНЫ ИДУТ ЗА СТВОЛОМ — закон выдачи `loot_roll` (тот же сид, тот же
-    //    бюджет, калибр — строка ствола); его судят suite_shooter (карман жителя)
-    //    и suite_loottable (трофей моба). Отдельный «бандлер» drop_weapon_ammo и
-    //    пины контента (число строк патронов, их нулевой вес) сняты с Л2
-    //    2026-12-02 (CANON S34 п.7).
 }
 
 
-// Правило владельца ([AGENTS.md] «Звук — производная физики, не ввода»):
-// шаги публикует ОДИН закон в encumbrance_step для всех тел, из сим-состояния
-// (grounded + скорость), камера не особенная. Три полярности: идущее по земле
-// тело топает (КАЖДОЕ — старый двойной стаггер молчал у 7/8 толпы), тело в
-// воздухе немо (пойманный плейтестом «топот в прыжке»), стоящее немо.
 static void test_footsteps_from_physics() {
     NpcPool pool;
     pool.init();
@@ -3322,9 +2842,6 @@ static void test_footsteps_from_physics() {
     run(200);
     CHECK(nf.live() == 0);
 
-    // Каденция — физика, не константа ([encumbrance.h] footstep_period_ticks,
-    // чистая функция): частота = скорость / (доля роста). Владелец, 2026-08-17:
-    // «частота шагов зависит от скорости и обратно от роста — невысокие семенят».
     {
         const std::uint32_t walk = footstep_period_ticks(2.0f, 1750, kSimDt);
         CHECK(walk >= 26 && walk <= 30); // калибровка: обкатанные ~224 мс
@@ -3346,11 +2863,6 @@ static void test_footsteps_from_physics() {
     CHECK(steps_of(0) > slowSteps);
 }
 
-// Трение воздуха на снаряде: projectile_step применяет ТОТ ЖЕ закон, что
-// physics_step ([sim/drag.h]), и пин двусторонний — пуля обязана терять скорость
-// (проводка жива), но почти её не терять (полоса приёмки: ~1% на ~100 м полёта).
-// Третий чек прибивает потерю к замкнутой форме v'=v/(1+q|v|h), чтобы «почти не
-// терять» не мог однажды тихо стать «не терять вовсе» или «терять вдвое».
 static void test_projectile_air_drag() {
     LevelStack stack;
     LayerId layer = stack.push_layer(); // весь слой — воздух: трасса без стен
@@ -3378,9 +2890,6 @@ static void test_projectile_air_drag() {
     CHECK(v1 < v0 - 0.1f);   // трение подключено: скорость УПАЛА
     CHECK(v1 > 0.97f * v0);  // и почти ничего не съело — пуля долетает
 
-    // Та же замкнутая форма, прокрученная в тесте на тех же дефолтах, что
-    // ставит спавнер (AABB 0.1, Mass-фолбэк) — расхождение значит, что один из
-    // двух интеграторов сменил формулу или константу в одиночку.
     float vp = v0;
     const float q = drag_q(vec3{0.10f, 0.10f, 0.10f}, Mass{}.kg);
     for (int i = 0; i < kSimHz; ++i)
@@ -3388,11 +2897,6 @@ static void test_projectile_air_drag() {
     CHECK(std::fabs(v1 - vp) <= 0.05f);
 }
 
-// Firing, end to end, through the real systems — because the two bugs this increment
-// prevents are RUNTIME bugs and arithmetic in a comment is not proof they are gone.
-//
-// This is deliberately a stronger check than a screenshot would be: a capture would
-// show a tracer leaving the barrel, which says nothing about who took the damage.
 static void test_player_shoots() {
     LevelStack stack;
     LayerId layer = stack.push_layer();
@@ -3441,9 +2945,6 @@ static void test_player_shoots() {
     // tell "damaged" from "deleted".
     Entity mob = reg.create();
     Transform mt;
-    // Cell 26, which IS inside the cleared span. My first attempt put it at cell 14 —
-    // outside it — so the bullet correctly stopped on the wall in between and the test
-    // measured masonry rather than marksmanship.
     mt.pos = vec3{53.0f, 41.0f, 42.0f};
     mt.layer = layer;
     reg.emplace<Transform>(mob, mt);
@@ -3457,7 +2958,6 @@ static void test_player_shoots() {
     const PlayerRanged* pr = reg.try_get<PlayerRanged>(shooter);
     CHECK(pr != nullptr);
     CHECK(pr->hand[0].magCount == def.magazine);       // a full magazine came out of the pack
-    // S22: «рука перезаряжается» — ОКНО `reload` на её слоте.
     CHECK(acting_what(reg.get<Acting>(shooter), ActSlot::HandL, 0) == kActReload);
     // ...and the rounds LEFT the inventory. A reload that duplicated ammo would be
     // invisible until someone counted.
@@ -3466,26 +2966,14 @@ static void test_player_shoots() {
         if (sl.item == def.ammo) left = static_cast<std::uint16_t>(left + sl.count);
     CHECK(left == 30 - def.magazine);
 
-    // Nothing fires while reloading — and the tick count is computed, not sampled.
-    //
-    // My first version of this loop asserted `while reloadMs > 0` and failed, because
-    // the call that brings the timer to zero ALSO fires in that same call: the
-    // condition is read before the step, the step decrements, and the guard is
-    // already satisfied. Exactly the off-by-one that made the monster windup test
-    // wrong. So the boundary is derived instead: elapsedMs is dt*1000+0.5 = 8, and a
-    // 1000 ms reload therefore clears on step ceil(1000/8) = 125.
     const std::uint16_t stepMs = static_cast<std::uint16_t>(dt * 1000.0f + 0.5f);
     const int clearAt = (def.reloadMs + stepMs - 1) / stepMs;
     const std::uint16_t magBefore = reg.get<PlayerRanged>(shooter).hand[0].magCount;
     for (int i = 1; i < clearAt; ++i)
         CHECK(fire_hands(reg, pool, layer, true, false, dt,
                                  static_cast<std::uint64_t>(i)) == 0);
-    // S22: «ещё не готов» — окно `reload` на слоте руки всё ещё идёт.
     CHECK(acting_what(reg.get<Acting>(shooter), ActSlot::HandL,
                       static_cast<std::uint64_t>(clearAt - 1)) == kActReload);
-    // The step that clears the reload is the step that fires. Длина окна
-    // перезарядки — ровно те же ceil(reload/step) тиков, что отсчитывал
-    // прежний декремент: свод обязан быть бит-в-бит.
     CHECK(act_slot(reg.get<Acting>(shooter), ActSlot::HandL).durTicks ==
           static_cast<std::uint16_t>(clearAt));
     CHECK(fire_hands(reg, pool, layer, true, false, dt,
@@ -3507,9 +2995,6 @@ static void test_player_shoots() {
     }
     CHECK(inFlight == def.pellets);
 
-    // The cooldown gates the next shot rather than the trigger being polled —
-    // и ворота ТЕПЕРЬ ВО ВРЕМЕНИ, а не в числе вызовов: спросить на том же
-    // тике, на котором стреляли, обязано дать отказ.
     CHECK(fire_hands(reg, pool, layer, true, false, dt,
                              static_cast<std::uint64_t>(clearAt)) == 0);
 
@@ -3522,10 +3007,6 @@ static void test_player_shoots() {
                                 600u + static_cast<std::uint64_t>(i));
     CHECK(hits == 1);
     CHECK(reg.get<MobRef>(mob).hp == mobHp0 - static_cast<std::int16_t>(def.dmg));
-    // Self-hit, the whole reason kMuzzleForward exists. Before it, this shot killed
-    // its own shooter on the first integration step. GEOMETRY is all that keeps it
-    // clear now — the source filter that used to share the credit was deleted on
-    // 2026-08-13 and is asserted gone in the block at the end of this function.
     CHECK(pool.hp(sid) == meHp0);
     CHECK(reg.get<PlayerRanged>(shooter).hits == 1);
 
@@ -3540,17 +3021,6 @@ static void test_player_shoots() {
         reg.emplace<MobRef>(gunner, MobRef{0, 1, 400, 400});
         const std::int16_t gunnerHp0 = reg.get<MobRef>(gunner).hp;
 
-        // GEOMETRY DECIDES THIS, NOT OWNERSHIP — the pair below is the whole of the
-        // 2026-08-12 friendly-fire ruling in two cases.
-        //
-        // This block used to assert "a monster shot may not touch a mob at all,
-        // including itself", and it passed because `Projectile::team` made the hit
-        // loop skip its own shooter. That was a rule paying for a geometry defect:
-        // `spawn_projectile` births the shot 0.6 m above the shooter's origin, INSIDE
-        // kProjHitRadius (0.75 m), so without the rule every ranged monster killed
-        // itself on the first step. The muzzle now sits kMuzzleForward (1.7 m) down
-        // the firing line, and the rule is gone.
-
         // (a) A shot fired through the real spawner does NOT hit its shooter —
         //     because it is not born touching it, not because it remembers it.
         spawn_projectile(reg, layer, gt.pos, vec3{gt.pos.x + 20.0f, gt.pos.y, gt.pos.z},
@@ -3561,11 +3031,6 @@ static void test_player_shoots() {
                             900u + static_cast<std::uint64_t>(i));
         CHECK(reg.get<MobRef>(gunner).hp == gunnerHp0);
 
-        // (b) A shot that genuinely occupies the shooter's space DOES hit it. This is
-        //     the manifesto's own example — "осколки бьют и владельца" — and it is
-        //     the case the old exclusion made impossible. Hand-placed at exactly the
-        //     naive position the spawner used to use, so the two cases differ ONLY in
-        //     where the shot is, which is the point being made.
         Entity shot = reg.create();
         Transform pt;
         pt.pos = gt.pos;
@@ -3580,10 +3045,6 @@ static void test_player_shoots() {
                             980u + static_cast<std::uint64_t>(i));
         CHECK(reg.get<MobRef>(gunner).hp < gunnerHp0);   // its own shot bit it
 
-        // (c) A MONSTER'S SHOT HITS ANOTHER MONSTER standing in its path. This is the
-        //     case `team == 0` existed to forbid, and the header called forbidding it
-        //     "keeping monster-on-monster friendly fire from being an accident". The
-        //     manifesto calls it the rule.
         Entity bystander = reg.create();
         Transform bt2;
         bt2.pos = vec3{gt.pos.x + 6.0f, gt.pos.y, gt.pos.z};
@@ -3604,11 +3065,6 @@ static void test_player_shoots() {
                             1100u + static_cast<std::uint64_t>(i));
         CHECK(reg.get<MobRef>(bystander).hp < byHp0);
 
-        // (d) And the mirror: a shot passing a CIVILIAN hits the civilian, whoever
-        //     fired it and whatever faction they are. The old crowd branch ran only
-        //     for `team == 0` AND only for bodies `mob_hostile_to` called prey — two
-        //     exclusions stacked, so a player bullet could not graze a resident and a
-        //     stray monster shot spared a Cultist. Neither survives.
         Entity civ = reg.create();
         Transform ct;
         ct.pos = vec3{gt.pos.x, gt.pos.y + 6.0f, gt.pos.z};
@@ -3616,9 +3072,6 @@ static void test_player_shoots() {
         reg.emplace<Transform>(civ, ct);
         const NpcId civId = pool.spawn();
         reg.emplace<NpcRef>(civ, NpcRef{civId});
-        // A freshly spawned row is blank by design ([npc_pool.h]: an untouched
-        // reserve slot must read as "never rolled", not as a healthy body), so the
-        // health is set here rather than assumed.
         pool.hp(civId) = 100;
         pool.max_hp(civId) = 100;
         const std::int16_t civHp0 = pool.hp(civId);
@@ -3637,30 +3090,11 @@ static void test_player_shoots() {
         CHECK(pool.hp(civId) < civHp0);
     }
 
-    // ---- THE LAST OWNER TEST, and why it is gone (2026-08-13) ----------------
-    //
-    // Until today this function's `victim` branch read `p.source != victim`. §33
-    // deleted `Projectile::team` and left that one exclusion standing, wearing a
-    // geometry argument: "a shot fired straight down still passes through the
-    // shooter on its way to the floor."
-    //
-    // It does not, and the margin is the point. `body_eye_height` is h*0.43 and
-    // `height_for_age` clamps stature at 2200 mm, so the tallest legal body's own
-    // straight-down muzzle sits 0.754 m below its origin against a 0.75 m hit sphere
-    // — 4 mm, spread across three constants in three files that no comment
-    // connected. The rule was dead code that looked load-bearing.
     {
-        // (i) THE COINCIDENCE, computed rather than described. Both ends asserted, so
-        //     a retune of ANY of the three constants lands here instead of in a
-        //     bug report about tall bodies shooting themselves.
         const float eyeClamp = body_eye_height(2200);
         const float naiveClamp = kMuzzleForward - eyeClamp;   // straight down
         CHECK(naiveClamp > kProjHitRadius);          // today's clamp escapes...
         CHECK(naiveClamp - kProjHitRadius < 0.01f);  // ...by under a centimetre
-        // One stature past the clamp and the naive placement is INSIDE the sphere.
-        // Nothing in the types or the pool API forbids that height; only
-        // population.cpp's clamp does, and a geometric guarantee must not depend on
-        // a content table.
         CHECK(kMuzzleForward - body_eye_height(2500) < kProjHitRadius);
         std::fprintf(stderr,
                      "[selfshot] tallest legal body clears its own muzzle by %.3f m "
@@ -3668,12 +3102,6 @@ static void test_player_shoots() {
                      naiveClamp - kProjHitRadius, kProjHitRadius,
                      kProjHitRadius - (kMuzzleForward - body_eye_height(2500)));
 
-        // (ii) THE GUARANTEE. Straight down, over a stature sweep that runs well past
-        //      anything the pool can produce: the muzzle must be outside the sphere
-        //      the hit test measures with, at every one.
-        //
-        //      Reverse polarity: replace `muzzle_point` with the plain
-        //      `from + dir*kMuzzleForward` and this loop goes red from 2.3 m up.
         for (int mm = 1000; mm <= 3000; mm += 100) {
             Registry r;
             NpcPool p;
@@ -3698,16 +3126,6 @@ static void test_player_shoots() {
             CHECK(born == 1);
         }
 
-        // (iii) AND THE DELETION IS LOCKED. A shot that genuinely occupies the camera
-        //       holder's space hits him — the case the removed rule made impossible
-        //       for the player and left possible for everyone else, which is an
-        //       asymmetry in the player's favour and precisely what "the player is
-        //       not special" ([AGENTS.md]) forbids. `test_player_shoots` already
-        //       asserted this for a MONSTER shooting itself; this is the half that
-        //       the exclusion was hiding.
-        //
-        //       Reverse polarity: restore `&& p.source != victim` and this one CHECK
-        //       goes red on its own.
         Registry r;
         NpcPool p;
         p.init();
@@ -3739,20 +3157,6 @@ static void test_player_shoots() {
 }
 
 
-// THE LOB IS SOLVED IN THE LAYER'S FRAME, not in Z.
-//
-// A ballistic launch is one vector equation — `v0 = Δ/T − 0.5·a·T` — and what stood
-// in `spawn_projectile` was that solution written out in a basis where `a` is along
-// −Z: `sqrt(dx²+dy²)` for the horizontal distance, `dz` for the vertical one, and
-// the whole `+0.5·g·T` compensation on Z. Correct while gravity really is −Z.
-//
-// So the test is the same shot under all SIX directional regimes, with the target
-// offset along the regime's own vertical so the lob has real work to do. Passing for
-// −Z alone is what the old code did; passing for all six is the claim.
-//
-// Latent rather than live, and worth stating: `kPadicGravity` is NegZ and padic is
-// the only geometric module, so no shipping floor exercises this today. It is a law
-// about what the engine may be asked to do, not about what one floor asks.
 static void test_lob_isotropy() {
     LevelStack stack;
     LayerId layer = stack.push_layer();
@@ -3781,9 +3185,6 @@ static void test_lob_isotropy() {
         pool.init();
         EventBus bus;
 
-        // Shooter and target 12 m apart along an axis PERPENDICULAR to the regime's
-        // gravity, with the target 2 m higher along the regime's own up. The lob has
-        // to climb, whichever axis climbing is.
         vec3 axisA{1.0f, 0.0f, 0.0f};
         if (std::fabs(dot(axisA, up)) > 0.5f) axisA = vec3{0.0f, 1.0f, 0.0f};
 
@@ -3802,14 +3203,6 @@ static void test_lob_isotropy() {
         reg.emplace<Transform>(target, tt);
         reg.emplace<MobRef>(target, MobRef{0, 1, 4000, 4000});
 
-        // Fired through the real spawner, with the layer's own field — the pointer
-        // `mob_attack_step` forwards.
-        // 14 m/s and not the 60 m/s a fast rifle gives, and this number is the
-        // whole test. My first version fired at 6000 см/с (60 м/с; was 30000 «мм/с × 2 м»): T = 0.17 s over 12 m,
-        // so the ballistic drop is 0.5*g*T^2 = 0.09 m against a 0.75 m hit sphere.
-        // The shot connected whatever frame the lob was solved in — the arc was
-        // smaller than the target. At 1400 см/с (14 м/с) T = 0.75 s and the drop is 1.69 m,
-        // more than twice the hit radius, so aiming in the wrong frame MISSES.
         spawn_projectile(reg, layer, st.pos, tt.pos, 50, 1400u, shooter,
                          static_cast<std::uint8_t>(ProjType::Bullet),
                          &stack.layer(layer).gravity());
@@ -3851,20 +3244,7 @@ static void test_lob_isotropy() {
 }
 
 
-// GRENADES — the one thing `Projectile::team` was deleted for.
-//
-// The deletion landed on 2026-08-12 and the manifesto clause it was made to satisfy
-// ("никаких friendly-fire-исключений; граната скачет по вокселям, осколки бьют и
-// владельца", ARCHITECTURE.md §Манифест п.5) could only be half-checked at the time,
-// because there were no grenades: the strongest case available was a bullet placed
-// on top of its own shooter. A bullet flies AWAY from you. Fragments fly AROUND you,
-// and that is the case that actually loads the rule.
-//
-// Six blocks, and block 1 is the whole reason the file exists. Each was verified by
-// REVERSE POLARITY — the change it guards was broken on purpose and the named CHECK
-// was watched to fail — because a green assertion that cannot go red is a comment.
 static void test_grenade() {
-    // ---- 0. THE ROW: оружие называет ПРОП, урон и радиус — вывод из ВВ --------
     ItemId gren = kInvalidItem;
     for (ItemId i = 1; i <= kItemCount; ++i)
         if (const RangedDef* d = ranged_for_item(i))
@@ -3884,7 +3264,7 @@ static void test_grenade() {
     CHECK(kGrenEqG == 60);                         // Ф-1: 0.06 кг ТНТ = 60 г
     CHECK(prop_fill_atoms(gprop) == 1);            // квант пролива — один атом
     CHECK(static_cast<PropFallMode>(gprop.fallMode) ==
-          PropFallMode::RagdollRoll);              // граната КАТАЕТСЯ (S3)
+          PropFallMode::RagdollRoll);
     // Калибровка вывода держит старый баланс бит-в-бит: 90 в центре, 5.0 м.
     CHECK(charge_dmg(kGrenEqG) == 90);
     const float kBlastR = charge_radius_m(kGrenEqG);
@@ -3910,11 +3290,6 @@ static void test_grenade() {
         CHECK(equipped_ranged(bag) == rifle);          // ...even beside a worse gun
         CHECK(equipped_throwable(bag) == gren);
 
-        // ГРАНАТА В РУКЕ (two-hands.md, закон владельца: «рука несёт и
-        // делает то, чем экипирована»): граната в руке НЕ делает её
-        // стволом — пикер огнестрела видит только настоящие стволы обеих
-        // рук; выбор метательного живёт в player_throw_step (рука бросает
-        // СВОЁ), приоритетов между руками нет по построению.
         Equipped eq{};
         CHECK(equip_hand(bag, eq, 0, /*right=*/true)); // ПКМ = граната
         CHECK(equipped_ranged(bag, &eq) == kInvalidItem); // граната не ствол
@@ -3931,21 +3306,11 @@ static void test_grenade() {
         for (int y = 16; y <= 24; ++y)
             for (int x = 16; x <= 30; ++x)
                 stack.layer(layer).grid().clear_cell(x, y, z);
-    // And a FLOOR under it, built rather than assumed. A thrown grenade that finds no
-    // solid cell below simply keeps falling: three seconds of fuse is 27 m of free
-    // fall, so it detonates 26 m from everything the test placed and every blast
-    // assertion reads as "the blast does nothing" instead of "the room has no floor".
     for (int y = 16; y <= 24; ++y)
         for (int x = 16; x <= 30; ++x)
             stack.layer(layer).grid().fill_cell(x, y, 19, kMatConcrete);
     const float dt = kSimDt;
 
-    // Places an ARMED CHARGE PROP by hand, stationary, fuse at absolute sim
-    // tick `atTick`. Hand-built for the same reason the bullet suite
-    // hand-builds its point-blank shot: the test is about what a detonation
-    // DOES, and a thrown arc would make the position an outcome rather than
-    // an input. The throw itself is block 5. Тело — рагдолл-ядра, тем же
-    // законом, что spawn_grenade.
     auto plant = [&](Registry& r, const vec3& at, Entity src,
                      std::uint64_t atTick) {
         Entity g = r.create();
@@ -3970,15 +3335,6 @@ static void test_grenade() {
         return g;
     };
 
-    // ---- 1. THE FRAGMENTS HIT THE THROWER -------------------------------------
-    //
-    // The one assertion this entire feature exists to make true. The thrower is the
-    // camera holder, he is inside his own blast, and NOTHING in the detonation sweep
-    // asks whose grenade it was.
-    //
-    // Reverse polarity: add `if (c.e == h.source) continue;` to the sweep in
-    // combat.cpp and this CHECK is the one that goes red. Nothing else in the suite
-    // notices, which is exactly why it is checked by itself and first.
     {
         Registry reg;
         NpcPool pool;
@@ -3998,7 +3354,7 @@ static void test_grenade() {
         const std::int16_t hp0 = pool.hp(tid);
         const std::uint32_t booms = charge_step(reg, pool, stack, layer, 10u);
         CHECK(booms == 1);
-        CHECK(pool.hp(tid) < hp0);        // <<< осколки бьют и владельца
+        CHECK(pool.hp(tid) < hp0);
 
         // And the number is the DERIVED falloff, not "some damage":
         // charge_dmg(60 г) = 90, x (1 - 2/5).
@@ -4014,10 +3370,6 @@ static void test_grenade() {
                      hp0 - pool.hp(tid), 2.0f, kBlastR);
     }
 
-    // ---- 2. DAMAGE FALLS WITH DISTANCE ----------------------------------------
-    //
-    // Reverse polarity: drop the `f` factor (pass `h.dmg` straight to apply_damage)
-    // and the three strict `>` comparisons below all go red together.
     {
         Registry reg;
         NpcPool pool;
@@ -4056,15 +3408,6 @@ static void test_grenade() {
                      dist[0], dist[1], dist[2], dist[3]);
     }
 
-    // ---- 3. ОТСКОК — РАГДОЛЛ-ЯДРОМ, И СТЕНА НЕ ДЕТОНИРУЕТ ЗАРЯД --------------
-    //
-    // Прежний grenade_advance (ВТОРОЙ интегратор отскока, макроклеточный —
-    // отскакивал от прокарванной насквозь клетки, улика закона двух масштабов
-    // S2) умер 2026-08-22: гранату катает rigid по субвокселям и материальным
-    // парам, у которого свои тесты изотропии. Здесь пинится ШОВ: тело
-    // отражается от построенной стены на всех трёх осях, остаётся зарядом со
-    // взведённым фитилём, и контакт со стеной НЕ детонирует его — фитиль
-    // единственная смерть заряда.
     {
         const int solid[3][3] = {{31, 20, 21}, {22, 25, 21}, {22, 20, 25}};
         for (int a = 0; a < 3; ++a) {
@@ -4121,15 +3464,6 @@ static void test_grenade() {
                      "[grenade] rigid bounce on all 3 axes, no early blast\n");
     }
 
-    // ---- 4. THE DETONATION DESTROYS GEOMETRY ----------------------------------
-    //
-    // Not "proposes a carve" — the proposal is drained through the real carve_sphere
-    // and voxels are counted. Combat proposes and the app disposes ([destruct.h]), so
-    // the test does both halves rather than trusting the seam.
-    //
-    // Reverse polarity: comment out the `carves->push` in the detonation block and
-    // `removed > 0` goes red; make the push degenerate (radius 0) and `droppedFull`
-    // stays 0 while `droppedDegenerate` climbs, which the counter CHECK catches.
     {
         Registry reg;
         NpcPool pool;
@@ -4150,9 +3484,6 @@ static void test_grenade() {
         CHECK(std::fabs(pr.radius - kBlastR * kBlastCarveScale) < 1e-4f);
         CHECK(pr.power == carve_power_from_dmg(charge_dmg(kGrenEqG)));
         CHECK(pr.power > 256);    // above concrete's hardness: it opens a real hole
-        // Sparks AND debris, two rows of data/particles.csv with two lifetimes —
-        // then the spent grenade goes through the ONE prop-destruction door
-        // (destroy_prop, «всё — материя»): its shell returns as Shard + Dust.
         CHECK(bursts.count == 4);
         int kSpark = 0, kDebris = 0, kShard = 0, kDust = 0;
         for (std::uint16_t bi = 0; bi < bursts.count; ++bi) {
@@ -4182,13 +3513,6 @@ static void test_grenade() {
                      res.dirtyCells.size());
     }
 
-    // ---- 4б. ПУЛЯ ПО ВЗВЕДЁННОМУ ЗАРЯДУ ТОРОПИТ, А НЕ ГАСИТ -------------------
-    //
-    // Граната в полёте — динамический проп с наполнением и ChargeArmed. Пуля по
-    // ней — причина, исход один: взрыв через charge_step («всё — материя»). В
-    // d46af32e попадание уходило в фазу 2, и destroy_prop гасил заряд без взрыва.
-    // Обратная полярность: снять ветку `ChargeArmed* arm` в projectile_step —
-    // граната гибнет первым же шагом без детонации, `reg.valid(g)` краснеет.
     {
         Registry reg;
         NpcPool pool;
@@ -4226,16 +3550,6 @@ static void test_grenade() {
         std::fprintf(stderr, "[grenade] shot armed grenade: fuse hurried, blast\n");
     }
 
-    // ---- 5. THE THROW, AND WHOSE KILL IT IS ([problems.md] §40) ---------------
-    //
-    // §40 was closed on 2026-08-12: a kill counts for a contract only when the killer
-    // is the camera holder. A grenade is the first weapon that can kill without the
-    // thrower being anywhere near the victim, so both directions are checked here.
-    //
-    // Reverse polarity: pass `entt::null` instead of `thrower` to spawn_grenade and
-    // the killer CHECK goes red while every damage assertion above stays green — the
-    // exact shape of the §40 defect, which is why attribution is tested separately
-    // from damage.
     {
         Registry reg;
         NpcPool pool;
@@ -4249,29 +3563,15 @@ static void test_grenade() {
         mt.pos = vec3{44.0f, 41.0f, 42.0f};
         CameraTag& cam = reg.get<CameraTag>(me);
         cam.yaw = 0.0f;
-        // STRAIGHT DOWN — "кидай и прячься" without the second half. Not -1.45: at
-        // that angle the throw keeps 1.9 m/s of horizontal speed and the grenade rolls
-        // ~4 m away over its own fuse, which turned this block into a measurement of
-        // rolling friction rather than of who the kill belongs to.
         cam.pitch = -1.5707f;
 
         Inventory& inv = pool.inventory(tid);
         inv.slots[0] = ItemSlot{gren, 3};
 
-        // One idle melee pass, exactly as the app runs every tick, because that is
-        // what attaches `PlayerMelee` lazily. The kill counter the HUD prints lives
-        // there, and a grenade credits it through the same `try_get` the bullet path
-        // uses — so without the component the credit is silently skipped. Attaching
-        // it by hand would have hidden that dependency instead of exercising it.
         player_melee_step(reg, pool, bus, layer, dt, /*wantsAttack=*/false, 0u);
         CHECK(reg.all_of<PlayerMelee>(me));
         CHECK(reg.get<PlayerMelee>(me).kills == 0);
 
-        // РУКА НЕСЁТ И ДЕЛАЕТ ТО, ЧЕМ ЭКИПИРОВАНА (закон владельца
-        // 2026-08-31): спуск руки бросает предмет ЕЁ ячейки и платит
-        // кулдаун СВОЕЙ руки; вторая рука не задета. Сначала — ПКМ-рука с
-        // экипированной гранатой: wantL ничего не бросает (ЛКМ пуста),
-        // wantR бросает и занимает ПКМ.
         {
             Equipped& teq = reg.get_or_emplace<Equipped>(me);
             CHECK(equip_hand(inv, teq, 0, /*right=*/true));
@@ -4282,9 +3582,6 @@ static void test_grenade() {
             CHECK(act_slot(reg.get<Acting>(me), ActSlot::HandR).durTicks ==
                   ms_to_ticks(gdef.cooldownMs)); // темп ПКМ
             CHECK(!acting_busy(reg.get<Acting>(me), ActSlot::HandL, 40u));
-            // Стенд забирает предмет из ПКМ — та же ОДНА дверь обрыва, что у
-            // смены ствола (`kBreakHand` законен строкой `throw`), а не
-            // присваивание нуля в поле, которого больше нет.
             CHECK(break_action(reg.get<Acting>(me), ActSlot::HandR,
                                kBreakHand, 40u).broken);
             unequip_slot(teq, EquipSlot::Tool);
@@ -4335,7 +3632,7 @@ static void test_grenade() {
             charge_step(reg, pool, stack, layer, t, nullptr, nullptr, &noise);
         }
         CHECK(reg.all_of<Dead>(mob));
-        CHECK(reg.get<Dead>(mob).killer == me);      // §40: it was the player's
+        CHECK(reg.get<Dead>(mob).killer == me);
         CHECK(pool.hp(tid) < myHp0);                 // ...and it cost him too
         CHECK(reg.get<PlayerMelee>(me).kills == 1);  // credited on the one counter
         // The floor HEARD it: severity 5, the loudest source in the game and the
@@ -4366,8 +3663,6 @@ static void test_grenade() {
                      myHp0 - pool.hp(tid));
     }
 
-    // A MONSTER's grenade credits the MONSTER, so it closes nobody's contract. The
-    // mirror of the case above, and the one §40 was actually written about.
     {
         Registry reg;
         NpcPool pool;
@@ -4398,7 +3693,7 @@ static void test_grenade() {
         (void)bus;
         CHECK(reg.all_of<Dead>(victim));
         CHECK(reg.get<Dead>(victim).killer == gunner);
-        CHECK(reg.get<Dead>(victim).killer != me);   // §40: NOT the player's kill
+        CHECK(reg.get<Dead>(victim).killer != me);
         bus.init();
         finalize_deaths(reg, stack, pool, bus, 1000u);
         int monsterKills = 0;
@@ -4411,12 +3706,6 @@ static void test_grenade() {
         CHECK(monsterKills == 1);
     }
 
-    // ---- 6. A REFUSED CARVE IS COUNTED, NOT SWALLOWED -------------------------
-    //
-    // kMaxCarveProposals is a hard 128 and a floor full of grenades can reach it. The
-    // failure mode this guards is not the drop — cosmetics may drop — it is the
-    // SILENT drop, a blast that visibly went off and removed nothing with no number
-    // anywhere saying why. [AGENTS.md] §Measure the thing the owner is looking at.
     {
         Registry reg;
         NpcPool pool;
@@ -4436,17 +3725,6 @@ static void test_grenade() {
                      static_cast<unsigned>(carves.droppedFull));
     }
 
-    // ---- 7. A WALL STOPS A FRAGMENT ------------------------------------------
-    //
-    // Until this landed, a grenade killed through load-bearing concrete: the sweep
-    // asked distance and nothing else. Distance is not the property the complaint
-    // names — "стена не укрывает" is line of sight ([AGENTS.md] §Measure the thing
-    // the owner is looking at).
-    //
-    // The polarity is INSIDE the block rather than described beside it: the same two
-    // bodies, at the same distance, are detonated on twice — once with a wall
-    // between the blast and one of them, once without. The wall is the only thing
-    // that changes.
     {
         const vec3 at{44.0f, 41.0f, 42.0f};       // cell (22, 20, 21)
         const vec3 openSide{48.0f, 41.0f, 42.0f}; // 4 m, clear air
@@ -4458,13 +3736,6 @@ static void test_grenade() {
 
         auto boom = [&](bool withWall, std::int16_t& openTook,
                             std::int16_t& shieldedTook) {
-            // A SLAB, not a single cell — and the first version of this test used
-            // one cell and failed, which was the test being wrong rather than the
-            // code. `plant` puts the grenade at z = 42.0, exactly on a cell
-            // boundary, and one tick of gravity drops it a fraction BELOW: it
-            // detonates in the cell under the one it was placed in, and the ray to a
-            // body at z = 42.0 then legitimately passes beneath a one-cell "wall".
-            // A wall in this game is a column of cells; the fix is to build one.
             for (int wy = 19; wy <= 21; ++wy)
                 for (int wz = 20; wz <= 22; ++wz) {
                     if (withWall)
@@ -4530,12 +3801,6 @@ static void test_grenade() {
                      4.0f, openA, wallB, openA2, wallB2);
     }
 
-    // ---- 8. ВСЁ — МАТЕРИЯ: бочки и сгустки рвутся и льют своё наполнение --
-    //
-    // Модели с наполнением (fuel_barrel, acid_barrel, blood_blob) больше не
-    // несут спец-компонента Charge: взрыв выводится из энергии материала
-    // (кг × `blast_g_per_kg`), а выстрел либо зовёт `destroy_prop`
-    // (кислота/кровь проливаются в мир), либо взводит и детонирует бочку.
     {
         Registry reg;
         NpcPool pool;
@@ -4629,14 +3894,9 @@ static void test_grenade() {
                                             b / (kSubDim * kSubDim)) ==
                             kMatAcid)
                             ++acidCount;
-        // Кислоты — масса наполнения в атомах, вверх: 256 кг / (1280 кг/м³ ×
-        // 0.25³ м) = 12.8 → 13 (владелец 2026-12-01: количество — в кг).
         CHECK(acidCount == static_cast<int>(prop_fill_atoms(prop_def(acidBarrelId))));
         CHECK(prop_fill_atoms(prop_def(acidBarrelId)) == 13);
 
-        // Якорь — под самим сгустком: корзины попаданий ключуются клеткой
-        // ЯКОРЯ (rebuild_anchor_bins), и проп в x=49 (клетка 24) с якорем
-        // клетки 22 пуля не находит — так стояло в d46af32e, тест был красным.
         const vec3 bloodPos{49.0f, 41.0f, 40.5f};
         SubVoxelAnchor bloodAnchor = anchor;
         bloodAnchor.cx = cell_coord(bloodPos.x);
@@ -4657,9 +3917,6 @@ static void test_grenade() {
                      charge_dmg(150), charge_radius_m(150), acidCount,
                      bloodDirty.size());
 
-        // Цепная реакция и удар сосуда: вторая бочка рядом со взрывом взводится
-        // на `tick+1` и детонирует следующим шагом; жёсткий `Impact` по кровавому
-        // сгустку рвёт его через ту же единую дверь `charge_step` -> `destroy_prop`.
         const vec3 chainCenter{44.0f, 41.0f, 40.5f};
         Entity barrelA = spawn_prop_from_id(reg, stack.layer(layer),
                                             chainCenter, anchor, barrelId,
@@ -4682,12 +3939,6 @@ static void test_grenade() {
         Entity crashBlob = spawn_prop_from_id(reg, stack.layer(layer),
                                               vec3{51.0f, 41.0f, 40.5f},
                                               anchor, bloodBlobId, layer);
-        // РАЗБИТИЕ УДАРОМ — закон карва (владелец 2026-12-01, вариант А):
-        // сила = k·½·ρ_оболочки·V_атома·v², исход carve_roll. Сгусток в грунте
-        // (ρ 1600, твёрдость 64): v_мин = √(64/(2·0.05·1600·0.25³)) = 5.06 м/с,
-        // верно — вдвое, 10.12. Ниже предела выносливости не бьётся никогда
-        // (5.0 м/с — прежний литерал 4.5 бил бы), с силы = твёрдости — всегда.
-        // Обратная полярность: вернуть черту 4.5/9.0 — 5.0 м/с взводит.
         CHECK(shell_impact_power(kMatSoil, 5.0f) * 4u < kMatHardness[kMatSoil]);
         CHECK(shell_impact_power(kMatSoil, 10.2f) >= kMatHardness[kMatSoil]);
         CHECK(!shell_breaks_on_impact(static_cast<CellType>(kMatCount), 1000.0f,
@@ -4719,14 +3970,6 @@ static void test_grenade() {
         CHECK(!reg.valid(crashBlob));
         CHECK(!crashDirty.empty());
 
-        // ПРОДУКТ ВЗРЫВА ПОСЛЕ КАРВА (владелец 2026-12-01: строка blast
-        // data/transitions.csv, пролив после карва). В d46af32e огонь/дым
-        // лились ДО карва того же взрыва, и карв, рассеивающий текучее
-        // касанием, стирал их тем же тиком — тест был зелёным только потому,
-        // что звал charge_step без очереди карва. Здесь — очередь и слив той же
-        // функцией, что в игре (apply_carve_proposal).
-        // Обратная полярность: лить в charge_step сразу (до карва) — счёт огня
-        // после слива краснеет; закон «энергия ⟺ строка blast» держит генератор.
         for (CellType t = 0; t < kMatCount; ++t) {
             if (!(material_blast_g_per_kg(t) > 0.0f)) continue;
             const CellType prod = material_blast_product(t);
@@ -4752,14 +3995,6 @@ static void test_grenade() {
             return n;
         };
 
-        // СРЫВ СГУСТКА ПРИ ПОТЕРЕ ОПОРЫ (линия А 2026-12-01, остаток «всё —
-        // материя» п.1а): GpuHandoff-сосуд телом не становится —
-        // anchor_validate_step уводит его ОДНОЙ дверью уничтожения, и кровь
-        // остаётся в мире. До этого срыв звал дверь без мира
-        // (`destroy_prop_at(…, nullptr, …)`) — сгусток исчезал без капли, хотя
-        // пуля и удар по тому же сгустку кровь лили.
-        // Обратная полярность: вернуть nullptr в ветку GpuHandoff
-        // detach_single_prop — прирост крови ноль.
         {
             const vec3 tornPos{36.0f, 35.0f, 40.5f};  // клетка (18,17,20): вдали от воронок
             SubVoxelAnchor tornAnchor = anchor;
@@ -4794,10 +4029,6 @@ static void test_grenade() {
                                                 tornAnchor.cz, kMatConcrete);
         }
 
-        // ПРОЛИВ В ТОЛЩУ (п.1в): дверь не перезаписывает твёрдое — в сердце
-        // бетонного пола 30 атомов кислоты (окно 5³ целиком в клетке пола)
-        // не налить ни одного; недолив печатается `[пролив] нет места`, а не
-        // теряется молча.
         {
             const vec3 deep{35.0f, 47.0f, 39.0f};  // клетка пола (17,23,19), атом (4,4,4)
             std::vector<std::uint32_t> deepDirty;
@@ -4806,7 +4037,7 @@ static void test_grenade() {
             CHECK(deepDirty.empty());
         }
 
-        const vec3 boomPos{56.0f, 41.0f, 40.5f};   // клетка 28, вдали от прежних луж
+        const vec3 boomPos{56.0f, 41.0f, 40.5f};
         SubVoxelAnchor boomAnchor = anchor;
         boomAnchor.cx = cell_coord(boomPos.x);
         Entity boomBarrel = spawn_prop_from_id(reg, stack.layer(layer), boomPos,
@@ -4838,8 +4069,6 @@ static void test_grenade() {
         const int fireAfter = count_near(boomPos, kMatFire);
         CHECK(fireAfter - fireBefore == static_cast<int>(prop_fill_atoms(bd)));
 
-        // Старый порядок (пролив, затем карв того же шара) — карв стирает:
-        // то, что тест d46af32e не видел.
         const vec3 oldPos{60.0f, 41.0f, 40.5f};
         const int oldBefore = count_near(oldPos, kMatFire);
         std::vector<std::uint32_t> oldDirty;
@@ -4857,11 +4086,6 @@ static void test_grenade() {
                      ap.poured, fireAfter - fireBefore, oldAfter - oldBefore);
         CHECK(oldAfter - oldBefore == 0);
 
-        // Статичная бочка, уже взведённая (цепь, удар) с далёким фитилём: пуля
-        // её ТОРОПИТ — тот же закон, что у динамического пропа (до 2026-12-01
-        // этот путь взведённый заряд не трогал, динамический — гасил).
-        // Обратная полярность: вернуть `!reg.all_of<ChargeArmed>` в ветку
-        // burstProp — atTick останется 100000.
         const vec3 lazyPos{52.0f, 41.0f, 40.5f};   // клетка 26: перекрытие цело (воронки 56 и 60 — дальше 4 м)
         SubVoxelAnchor lazyAnchor = anchor;
         lazyAnchor.cx = cell_coord(lazyPos.x);
@@ -4890,14 +4114,6 @@ static void test_grenade() {
     }
 }
 
-// РИКОШЕТ: пуля по касательной от твёрдой грани живёт и летит дальше;
-// пуля в лоб гаснет, как гасла всегда. Нормаль — грань входа в терминальную
-// клетку (плоскостная арифметика grenade_advance), НЕ argmax скорости: у
-// той cos падения ≥ 1/√3 ≈ 0.577 при порогах 0.55/0.40, и рикошет форка был
-// мёртвым кодом — что и есть главная проверка этого теста.
-//
-// Обратная полярность: сузь окно угла до нуля (maxCos = 0 в combat.cpp) — и
-// красными станут ровно проверки блока 1; блок 2 не дрогнет.
 static void test_ricochet() {
     LevelStack stack;
     LayerId layer = stack.push_layer();
@@ -4931,7 +4147,6 @@ static void test_ricochet() {
     pool.init();
     EventBus bus;
 
-    // ---- 1. Касание вскользь: отражение, затухание, жизнь ------------------
     {
         Registry reg;
         // 15 мм над полом (верх бетона на z = 40.0), почти параллельно ему:
@@ -4951,29 +4166,16 @@ static void test_ricochet() {
         CHECK(reg.valid(b));
     }
 
-    // ---- 2. В лоб: гаснет, рикошет не подменяет попадание ------------------
     {
         Registry reg;
         Entity b = shoot(reg, vec3{44.0f, 40.0f, 40.5f},
                          vec3{0.0f, 0.0f, -63.0f}, 100);  // cos падения 1.0
         projectile_step(reg, pool, bus, stack, layer, kSimDt, 1u);
-        CHECK(!reg.valid(b));                      // стена по-прежнему стена
+        CHECK(!reg.valid(b));
     }
 }
 
 
-// The faction matrix, as a LIVE mechanic rather than a table.
-//
-// An audit found FactionRelations had zero readers outside its own tests — 36 bytes
-// maintained for nobody. `kMobVsFaction` puts Cultists at +50, the one society
-// monsters leave alone, and because the player is an embodied record that death
-// replaces, that becomes a real mechanic for free: sometimes you come back wearing a
-// body the floor will not eat.
-//
-// Both branches are asserted here because a lucky respawn is not proof, and the gate
-// exists in TWO places (`mob_attack_step` and `wander_step`) — gating only the attack
-// would give a cultist a floor of monsters that chase forever and never swing, which
-// reads as broken pathfinding rather than as safety.
 static void test_faction_gates_hunting() {
     LevelStack stack;
     LayerId layer = stack.push_layer();
@@ -5023,10 +4225,6 @@ static void test_faction_gates_hunting() {
         return static_cast<std::int16_t>(30000 - p.hp(id));
     };
 
-    // The player bit must not change the answer. This is the regression that a
-    // screenshot found and no test had: the HUD read the body's faction while the
-    // gate read the player's diplomatic row, so a cultist-bodied player was still
-    // hunted and the whole mechanic was inert.
     {
         NpcPool p;
         p.init();
@@ -5057,13 +4255,6 @@ static void test_faction_gates_hunting() {
 }
 
 
-// Containers. The one rule that must not break is the per-KIND cap: the floor's band
-// raises the CEILING and the kind takes a fixed share of it, so a public emergency box
-// on the deepest floor is still a public emergency box.
-//
-// Without that, depth alone turns every waste bin into a jackpot and the five economy
-// bands collapse into a single multiplier — which is the failure the reference's own
-// economics doc warns about and then only half-enforces.
 static void test_containers() {
     auto worth = [](const Container& c) {
         std::int32_t v = 0;
@@ -5112,9 +4303,6 @@ static void test_containers() {
         }
     }
 
-    // A public box is survival support only — never a weapon, never trade goods.
-    // CASH IS survival support: the reference authors "0..120 rub" on this very
-    // kind, so the ruble slot is admitted by name. What stays banned is goods.
     bool boxCash = false;
     for (std::uint32_t s = 0; s < 200; ++s) {
         const Container c = roll_container(ContainerKind::PublicBox, -50, s * 7919u);
@@ -5146,10 +4334,6 @@ static void test_containers() {
     }
     CHECK(crateWeapons > 0);   // and it must actually produce weapons sometimes
 
-    // Placement: containers must land where a body can reach them, on the ground
-    // storey, with something solid underneath. Derelict drops 12% of its slab cells,
-    // so a container spawned over a hole falls out of the world — the failure this
-    // guards is silent and only visible as a missing crate.
     World w;
     generate_floor(w, -50, floor_spec(FloorKind::Padic), 3u);
     Registry reg;
@@ -5158,12 +4342,6 @@ static void test_containers() {
     const std::uint32_t made = spawn_floor_containers(
         reg, w, -50, floor_spec(FloorKind::Padic), 0, /*seed=*/99u, /*cap=*/64);
     CHECK(made > 8);
-    // Every geometry family must produce a usable number of crates, not just the ones
-    // with many rooms. A pillar plate with 16 rooms and as much floor as a 256-room
-    // warren once got THREE reachable crates on a whole floor from scaling on rooms
-    // alone, measured in the running game. Геометрия = модуль: обход по всем.
-    // Хрущи давали 3 ящика из 64 (2026-11-29), пока ящик искал место типовым
-    // `floor_standable`; с двери постановки — как мебель модулей.
     for (int k = 0; k < static_cast<int>(FloorKind::Count); ++k) {
         const FloorKind fk = static_cast<FloorKind>(k);
         CHECK(container_budget(/*roomCount=*/256) >= kContainerFloorMin);
@@ -5176,11 +4354,6 @@ static void test_containers() {
         CHECK(n >= 8);
     }
     int reachable = 0;
-    // «Стоит на настоящем полу» — языком движка, а не клеткой центра: якорь
-    // ящика жив и смотрит ВВЕРХ против гравитации (S20). С 2026-11-29 ящик
-    // ставит глагол `place_prop_standing` спиной к стене, и центр корпуса
-    // законно заходит за границу клетки в клетку стены — прежний судья
-    // `floor_standable(клетка центра)` мерил прокси, а не опору.
     const std::uint8_t upFace = anchor_face_pack(2, +1); // кадр падика — NegZ
     for (auto e : reg.view<const Container, const Transform>()) {
         const SubVoxelAnchor& a = reg.get<const SubVoxelAnchor>(e);
@@ -5201,21 +4374,7 @@ static void test_containers() {
 }
 
 
-// ТЕСТ `test_contracts` СНЕСЁН 2026-11-08 вместе с системой контрактов/квестов
-// (решение владельца: надстройка без мандата в CANON.md, единственный законный
-// путь решения агента — спрос/предложение в place.cpp). Здесь стояли 4 блока:
-// детерминизм оффера, «каждый оффер ВЫПОЛНИМ», Hunt-выплата в banked,
-// Fetch-потребление груза и провал по смерти заказчика.
 
-
-// Barter terms — what survived the vendor window ([conversation.md]).
-//
-// The window, vendor_buy/sell_all/resupply and the per-visit cap are gone:
-// trade is an atomic DEAL between two real inventories now (suite_barter.inl
-// carries the mechanics). What this pins is the authored SPREAD the deal is
-// priced by — sell < buy at every rate, scientist > citizen > wild — because
-// barter_terms_for is built from vendor.h's surviving constants and a retuned
-// constant would silently reprice every deal in the game.
 static void test_barter_terms() {
     const BarterTerms sci = barter_terms_for(Faction::Scientists);
     const BarterTerms cit = barter_terms_for(Faction::Citizens);
@@ -5252,13 +4411,9 @@ static void test_full_loop() {
     EventBus bus;
     pool.init();
 
-    // A deep floor, because that is where the value is: economy_band(-26) is E3, so the
-    // crates there can actually hold something worth banking. On floor 0 the cap is 90
-    // roubles and the whole loop would be exercised over pocket change.
     LayerId layer = stack.push_layer();
     generate_floor(stack.layer(layer), -26, floor_spec(FloorKind::Padic), 11u);
 
-    // --- seam 1: containers put value in rooms -------------------------------
     rooms_declare(reg.ctx().emplace<FloorRooms>(), -26,
                   floor_spec(FloorKind::Padic), 11u);
     const std::uint32_t crates =
@@ -5267,11 +4422,6 @@ static void test_full_loop() {
                                container_budget(/*roomCount=*/1024));
     CHECK(crates > 0);
 
-    // Find a crate with priced loot and stand on it. Прежний фильтр «что
-    // возьмёт банк» (bankable_category + equipSlot) умер со сносом
-    // экстракшн-пада (2026-11-08); шов, который обязан жить, — «контейнеры
-    // кладут ЦЕННОСТЬ в комнаты»: хотя бы один ящик глубокого этажа несёт
-    // предмет с ненулевой ценой.
     Entity crate = entt::null;
     int valuedCrates = 0;
     for (auto e : reg.view<const Container, const Transform>()) {
@@ -5290,11 +4440,6 @@ static void test_full_loop() {
     CHECK(valuedCrates > 0);
     CHECK(crate != entt::null);
 
-    // Забор — ЖИВЫМ путём экрана обыска: слот за слотом одной дверью
-    // `container_take_slot` (с хуком запаса места), крышка пустого ящика —
-    // `container_mark_opened`. Прежний тест-бэкенд `loot_containers_step`
-    // (авто-лут носителя камеры по близости) снесён 2026-12-01: прод-
-    // вызывающих у него не было, и шов судил путь, которого в игре нет.
     NpcId me = pool.spawn();
     Inventory& inv = pool.inventory(me);
     Container& box = reg.get<Container>(crate);
@@ -5319,21 +4464,11 @@ static void test_full_loop() {
     // an infinite money press, and it would be invisible — the number would just rise.
     CHECK(take_all() == 0);
 
-    // --- seam 2: глубина рана пишется леджером -------------------------------
-    // Швы «AT RISK / пад-банк» умерли со сносом экстракшн-лупа (владелец
-    // 2026-11-08): рубли двигают явные глаголы — контракты ниже и платят.
     RunLedger led;
     record_floor(led, -26);
     CHECK(led.deepestFloor == -26);
     CHECK(led.deepestBand == economy_band(-26));
 
-    // --- seam 4: barter turns the haul into survival -------------------------
-    // The vendor window died with the barter increment ([conversation.md]):
-    // trade is an atomic deal against a partner's REAL bag now. The seam that
-    // must survive the rewrite is the same one the pad shop pinned: a round
-    // trip through the spread LOSES value, so trading is a service you pay
-    // for, never a money press. Priced through barter_commit itself — the same
-    // call the search screen's T key makes.
     {
         // A partner with a priced stack and enough cash to be a real buyer.
         const NpcId trader = pool.spawn();
@@ -5375,58 +4510,22 @@ static void test_full_loop() {
               worth0 + item_def(goods).value * 10 + 5000);
     }
 
-    // --- seam 5 СНЕСЁН 2026-11-08 -------------------------------------------
-    // Здесь стоял шов «работа платит в банк»: найти заказчика, взять Hunt,
-    // набить убийства, получить выплату в `led.banked`. Система контрактов и
-    // квестов снесена целиком (надстройка без мандата в CANON.md), и вместе с
-    // ней умер ПОСЛЕДНИЙ источник рублей в этом тесте — пад-банк снесён днём
-    // ранее. Шов «рубли двигает явный глагол» вернётся, когда законный путь
-    // (спрос/предложение в place.cpp) научится платить.
-
     // --- seam 6: the run is now readable ------------------------------------
     // Everything the HUD prints about this run has to agree with what happened.
     CHECK(led.deepestFloor == -26);
 }
 
-// ДИСКОВЫЙ НАВ-КЭШ (C.2b) СНЕСЁН 2026-09-30. Здесь стояли два теста —
-// round-trip файла и «поток читает кэш, а не печёт» с подложенным в файл
-// сентинелом. Оба были ЕДИНСТВЕННЫМИ вызывающими всего модуля
-// (`src/game/nav_cache.*`, 1360 строк + `suite_navcache.inl` 1319): в игре
-// `set_nav_cache_dir` не звался никогда, и ветка чтения кэша не исполнялась в
-// живом прогоне ни разу. Решение владельца — убить. problems.md §83.
-//
-// The "#10 macro tick" section that stood here is gone: its tests moved into
-// tests/suite_macrosim.inl, which carries its own seeding helpers. Its `spawn_aged`
-// helper stayed behind with no caller and was a live C4505 — and its `floor`
-// parameter was std::uint16_t against a std::int16_t label, so it could not have
-// seeded a negative floor correctly anyway.
 
 
 
 
 
-
-// ---- #10b per-floor bucket index -----------------------------------------
-
-// Linear membership probe — the bucket is a set with unspecified order, so tests
-// ask "is id in this floor's roster?" rather than assuming a position.
-// std::int16_t, matching floor_bucket. It was std::uint16_t, which left the probe
-// unable to even ASK about half the range that matters: this stack runs down to -50,
-// and a negative label only survived a uint16_t parameter by modular wraparound.
-// That is the same defect that once wrote the demo stack's negative floors into the
-// pool as garbage (floor -50 stored as 65486), so a probe that could not express a
-// negative floor was the wrong instrument for the one invariant this section calls
-// load-bearing.
 static bool bucket_has(const NpcPool& pool, std::int16_t label, NpcId id) {
     for (NpcId x : pool.floor_bucket(label))
         if (x == id) return true;
     return false;
 }
 
-// The inverted index inside NpcPool: set_floor maintains a live per-label roster
-// with O(1) swap-remove, and kill / leave (kNoFloorLabel) drop a record from its
-// bucket. Streaming enumerates these rosters, so the invariant "id is in
-// floor_bucket(floor(id)) exactly once, and nowhere else" is load-bearing.
 static void test_floor_bucket_index() {
     NpcPool pool;
     pool.init();
@@ -5474,11 +4573,6 @@ static void test_floor_bucket_index() {
     CHECK(pool.floor_bucket(5).empty());
     CHECK(pool.floor(a) == kNoFloorLabel);
 
-    // NEGATIVE FLOORS. Every label above is positive (5, 8, 3, 9), which left this
-    // "load-bearing" invariant untested across the exact half of the range where the
-    // historical corruption lived: the demo stack is {0,1,2,-8,-14,-26,-36,-50,14,30},
-    // so the majority of its floors are negative, and floor -50 was once stored as
-    // 65486. A round trip through the bucket index is what would have caught that.
     NpcPool p3;
     p3.init();
     NpcId d = p3.spawn();
@@ -5489,9 +4583,6 @@ static void test_floor_bucket_index() {
     CHECK(p3.floor_bucket(-50).size() == 2);
     CHECK(bucket_has(p3, -50, d));
     CHECK(bucket_has(p3, -50, e));
-    // -50 and +50 must be DIFFERENT buckets. This is the assertion that fails if any
-    // part of the path still widens a label through uint16_t: under the old cast,
-    // -50 arrived as 65486 and the sign was carried by accident rather than by type.
     CHECK(p3.floor_bucket(50).empty());
     CHECK(!bucket_has(p3, 50, d));
     // Negative -> negative and negative -> positive relabels, which is what a macro
@@ -5524,11 +4615,6 @@ static void test_floor_bucket_index() {
     for (int i = 0; i < kN; i += 2) CHECK(bucket_has(p2, 9, ids[i])); // moved
 }
 
-// Streaming keys on the LIVE floor label, not a frozen seed range: a cold record
-// relabelled ONTO a floor (a macro migration) is embodied when that floor next
-// loads, and one relabelled OFF it is not. This is the whole reason for the
-// bucket index — the reference's fixed [firstId,count) roster could migrate no
-// one (master_prompt #10b).
 static void test_stream_migration_reembodies() {
     Registry ecs;
     NpcPool pool;
@@ -5553,9 +4639,6 @@ static void test_stream_migration_reembodies() {
     CHECK(hi == lo + pop);
     CHECK(pool.floor_bucket(0).size() == pop);   // seeding filled floor 0's roster
 
-    // Fold the crowd cold, then edit LABELS the way the macro sim will: spawn a
-    // newcomer onto floor 0, and move one existing resident off to (cold) floor 1.
-    // Neither call touches embodiment — pure migration.
     stream.unload(stack, reg, ecs, pool, 0);
     for (NpcId id = lo; id < hi; ++id) CHECK(!pool.embodied(id));
 
@@ -5582,59 +4665,6 @@ static void test_stream_migration_reembodies() {
           (int)pool.floor_bucket(0).size());
 }
 
-// ---- #10c budgeted-cursor migration ---------------------------------------
-
-// The macro migration pass: a bounded ring-scan starts multi-tick journeys that
-// relabel cold records between floors (landing via set_floor, the #10b index).
-// Isolate it from demographics (no births, no deaths) so the ONLY motion is
-// migration, then assert its invariants: population conserved, every record stays
-// in the floor band, an embodied record never moves, and journeys conserve
-// (Sum(departures) - Sum(arrivals) == still-in-transit).
-
-// Migration is a deterministic function of (initial pool, params, tick count):
-// two independently built pools evolve bit-identically — same floor labels, same
-// journey stats — after many migration ticks. This locks the stateless-hash stance
-// for the new pass (matches test_macro_determinism for the demographic sweep).
-
-// #10d-ii — the budgeted-cursor macro social pass. A bounded ring-scan lazily
-// forms per-NPC relationship edges toward co-floor peers, each seeded from the
-// faction matrix. Verifies edges form, stay in range / co-floor / self-free /
-// duplicate-free, that faction standing drives the seed SIGN, and that the pass is
-// off by default.
-
-// The social pass is a deterministic function of (initial pool, params, tick
-// count): two independently built pools grow bit-identical relationship graphs.
-// Locks the stateless-hash stance for the new pass (cf. the migration determinism
-// test above).
-
-// ---- #12a Needs: deterministic seed + one-pass decay ----------------------
-
-// #12b — the pure utility scorer. Faithful-port checks: determinism, the 0..100
-// range, need- and threat-driven argmax, the emergency band, and the per-identity
-// jitter that keeps a uniform crowd from acting in lockstep. The coefficient
-// bands below are the reference pre-jitter value +/- the identity jitter
-// amplitude (2.5), so they pin the ported constants without being brittle to the
-// per-agent nudge.
-
-// #12b — argmax + hysteresis (select_intent). Crafted score vectors exercise each
-// branch of the anti-flapping FSM in isolation: fresh argmax, tie-break, the
-// switch margin, and the emergency override (which bypasses the margin).
-
-// #12c — the per-frame steering driver (ai_step). A headless integration over a
-// bare World + embodied entities: the needs + brain ride embodiment, the stagger
-// re-plans on the deadline and ONLY then, flee steers down the baked danger
-// gradient while other intents roam a per-identity heading, and the player (the
-// camera-holder) is never touched. Every assertion is deterministic — the driver
-// is a pure function of the stable id + the world state.
-// NOTE: the branch copy of test_item_table was dropped in the merge --
-// it asserted against the hand-written enum catalog, and main csv-generated
-// table (446 items / 69 mobs + generator + ctest row-count gate) won. The
-// surviving test_item_table above is main version.
-// NOTE: the branch copy of test_mob_table was dropped in the merge --
-// it asserted against the hand-written enum catalog, and main csv-generated
-// table (446 items / 69 mobs + generator + ctest row-count gate) won. The
-// surviving test_mob_table above is main version.
-
 
 static void repro_grate_hang() {
     // ЛОКАЛЬНЫЙ РЕПРО (не коммитить): «решётка отвязана, но висит».
@@ -5643,9 +4673,6 @@ static void repro_grate_hang() {
     const SubField<CellType>* sm =
         w.subfields().find<CellType>(kSubMaterialName);
     CHECK(sm != nullptr);
-    // Найти клетки решётки: строка `tread` («walkway grate»). Прежде
-    // тут стоял kMatElectricGrate — материал снесён вместе с системой
-    // хазарда 2026-09-23, решётчатый пол padic пишется tread.
     int tried = 0, converted = 0, hung = 0, supported = 0;
     {   // разведка: есть ли решётка вообще и в каком виде
         int paged = 0, uniform = 0;
@@ -5994,12 +5021,6 @@ static void test_wave3a_regressions() {
                           static_cast<std::uint8_t>(DamageChannel::Chemistry),
                       "materials.csv toxic_gas dmg_channel must match DamageChannel::Chemistry");
 
-        // ЗАКОН S16.4 (владелец 2026-12-01: урон материи по агрегату клетки).
-        // Тело читает medium_harm клеток своего габарита — доза полного
-        // погружения × доля материала в клетке; агрегат рождает тот же разбор,
-        // что у подъёма этажа и обратного шва (floor_awaken / medium_recount).
-        // Шаг — настоящий тик 125 Гц, не dt=1: импульсы раз в 0.25 с и дробный
-        // долг брони суд видит только так.
         LevelStack st;
         const LayerId lid = st.push_layer();
         World& w = st.layer(lid);
@@ -6067,11 +5088,6 @@ static void test_wave3a_regressions() {
         ecs.emplace<AABB>(mob, AABB{vec3{0.4f, 0.4f, 0.9f}});
         ecs.emplace<MobRef>(mob, MobRef{borsh, 1, borshHp, borshHp});
 
-        // ТРУП в той же кислоте: Dead снят, NpcRef держится — слот пула уже
-        // отдан живому наследнику (переиспользование). Урон материи трупа не
-        // видит, иначе бил бы наследника на любом этаже (сведение 5aa7790a).
-        // Обратная полярность: убрать Corpse из фильтра material_damage_step —
-        // наследник потеряет HP.
         const NpcId heirId = pool.spawn();
         pool.set_floor(heirId, 0);
         pool.hp(heirId) = 100;
@@ -6082,8 +5098,6 @@ static void test_wave3a_regressions() {
         ecs.emplace<NpcRef>(corpse, NpcRef{heirId});
         ecs.emplace<Corpse>(corpse, Corpse{});
 
-        // Секунда — борщевик (62 HP) жив только если минимум уязвимости взят
-        // РАЗ на контакт: на каждом импульсе (прежний закон) 4 × 28 = 112.
         const int kTicks1s = static_cast<int>(kSimHz);
         for (int t = 0; t < kTicks1s; ++t)
             (void)material_damage_step(ecs, pool, st, lid, kSimDt);
@@ -6124,13 +5138,6 @@ static void test_wave3a_regressions() {
 }
 
 int main() {
-    // СТЕНД охоты (владелец 2026-08-28, «решётки не падают»):
-    // GIGA_GRATE_REPRO=1 — только стенд и выход. ЧЕСТНАЯ ОГОВОРКА: его
-    // счётчик HUNG груб — считает «висящим» ЛЮБОЙ оставшийся атом решётки
-    // в клетке, а полосы решётки связны вдоль всего коридора, так что
-    // законно опёртые полосы попадают в тот же счётчик. Стенд полезен
-    // другим: он печатает вердикты свипа ([detach-dbg]) против прямого
-    // судьи на той же клетке — расхождение покрытия сидов видно глазами.
     if (std::getenv("GIGA_GRATE_REPRO") != nullptr) {
         setvbuf(stdout, nullptr, _IONBF, 0);
         repro_grate_hang();
@@ -6161,7 +5168,7 @@ int main() {
     test_lattice();
     test_floor_gen();
     test_elevator();
-    test_fast_travel(); // §24 hub unlock + boarding gate + landHub
+    test_fast_travel();
     test_floor_stream();
 
     test_floor_travel();
@@ -6189,7 +5196,6 @@ int main() {
     test_faction_gates_hunting();
     test_run_depth();
     test_containers();
-//  test_contracts(); СНЕСЁН 2026-11-08 вместе с contract.{h,cpp}
     test_barter_terms();
     test_hunt_all();
     test_full_loop();
@@ -6233,13 +5239,7 @@ int main() {
     test_diffusion_all();
     test_loottable_all();
     test_utilai_all();
-    // suite_rooms УМЕР с эррандами по виду комнаты (rooms-object F):
-    // спуск/сиденья/кухня/мебель/регенерация жили на flow-полях и
-    // kRoomAffordance. Наследник — suite_rooms_object (зоны, supply) и
-    // agent-goals (хождение к целям по скором S13).
     test_budgets_all();
-    // Wave 6: crafting (446 items carried 11 authored craft_* columns and no system)
-    // and NPC speech. `test_quest_all()` СНЕСЁН 2026-11-08 со своим сьютом.
     test_craft_all();
     test_speech_all();
     // Wave 8: economy & banking and per-kind monster traits.
@@ -6281,12 +5281,6 @@ int main() {
 
     std::printf("game_test: %d checks, %d failures\n", g_checks, g_fails);
 
-    // Say what to do when the pin trips, because it WILL trip on every legitimate addition, and a
-    // bare number in CMakeLists.txt with no instructions beside it is a puzzle rather than a gate.
-    // Measured 2026-07-29: this pin was set at 132266 and was stale inside the hour - the craft,
-    // quest and speech suites landed and took the total to 134002. audit_test.cpp:102-109 already
-    // prints its equivalent, and that guidance is the only reason its own stale pin cost thirty
-    // seconds instead of an investigation.
     if (g_fails == 0) {
         std::printf(
             "game_test: all checks passed. If ctest reports this target FAILED, the pinned count\n"

@@ -1,36 +1,3 @@
-// Per-kind monster traits — the armour, the fire counterplay, the wet terrain query,
-// and the two things this lane deliberately did NOT build.
-//
-// Included into game_test.cpp, so it uses that file's CHECK macro and its
-// `using namespace`; it carries its own includes of the systems under test.
-//
-//   tests/game_test.cpp is lead-owned in this lane, so the two-line wire (an #include
-//   beside suite_loottable.inl and a test_monster_all() call beside test_loottable_all())
-//   is handed off rather than applied. Every block below is written to run; the marker
-//   exists so the gate is green in the gap, not because the suite is unfinished.
-//
-// ---------------------------------------------------------------------------
-// WHAT EACH BLOCK IS ALLOWED TO CLAIM
-// ---------------------------------------------------------------------------
-// The distinction this file is built around, because three of the four mechanics are at
-// different distances from the player:
-//
-//   ARMOUR is measured END TO END. `sync_monster_armour` installs the resist vector on a
-//     real entity and the damage is put through `apply_damage` — the single mitigation
-//     point the whole of [combat.h] is shaped around. So block 3 asserts a HIT POINT
-//     TOTAL, not a multiplier, and the number it asserts is what a player would see.
-//   COUNTERPLAY is measured END TO END for the same reason: the floor is computed and
-//     then actually applied, so block 4 asserts that a 5-damage torch kills a 62-HP
-//     plant in three swings and a 60-damage rifle does not kill it in one.
-//   TERRAIN is measured AS FAR AS IT GOES, and that is short. Block 5 drives `pos_wet`
-//     against a real settled fluid field and then MEASURES the blocker: every wet cell
-//     this engine produces today is half-solid, so nothing can stand in one, so the wet
-//     multipliers cannot fire. The block asserts that count is zero rather than
-//     asserting a monster moves faster in water, because the second claim would be
-//     false. When floor_gen grows an open pool the same assertion flips and says so.
-//
-// A suite that measured all three the same way would be lying about one of them.
-
 #include "game/combat.h"
 #include "game/floor_gen.h"
 #include "game/floor_spec.h"
@@ -39,7 +6,7 @@
 #include "game/mob_table.h"
 #include "game/monster_traits.h"
 #include "game/npc_pool.h"
-#include "world/medium.h" // medium_level_data — вода теперь материя автомата
+#include "world/medium.h"
 #include "world/field.h"
 #include "world/world.h"
 
@@ -49,9 +16,6 @@ inline int cell_of(float world1d) {
     return wrap_macro(static_cast<int>(std::floor(world1d / kCellSize)));
 }
 
-// A bare mob entity carrying only what apply_damage needs: a MobRef for the HP and
-// whatever `sync_monster_armour` decides to attach. No Transform, no Velocity — this is
-// a damage fixture, not a body, and giving it more would let a steering pass touch it.
 inline Entity damage_fixture(Registry& reg, MobKind k) {
     const std::uint16_t hp = mob_def(k).hp;
     const Entity e = reg.create();
@@ -66,23 +30,16 @@ inline std::int16_t mob_hp(const Registry& reg, Entity e) {
     return reg.get<const MobRef>(e).hp;
 }
 
-// Does this kind's pace depend on WALL adjacency, per [mob_behaviour.h]? The exact
-// predicate that file exposes, so block 6 compares like with like instead of
-// re-deriving the flag test.
 inline bool wall_paced(std::size_t k) {
     const MobDef& d = kMobTable[k];
     return wall_query_needed(d.aiFlags, static_cast<MobBehaviour>(d.behaviour));
 }
 
-// Does this kind's pace depend on WATER, per the trait table? Читается ИЗ КОЛОНКИ:
-// `trait_move_mult` снесён 2026-09-30 (ноль вызывающих в src/), а колонка осталась.
 inline bool water_paced(std::size_t k) {
     const MonsterTraits& t = kMonsterTraits[k];
     return t.wetMoveX100 != kTraitUnit || t.dryMoveX100 != kTraitUnit;
 }
 
-// Есть ли у вида авторская уязвимость. Условие снесённого `trait_has_vulnerability`,
-// выписанное в одну строку там, где оно нужно.
 inline bool has_vuln(std::size_t k) {
     const MonsterTraits& t = kMonsterTraits[k];
     return t.vulnChannel != kNoVulnChannel && t.vulnFloorPct > 0u;
@@ -97,34 +54,14 @@ inline bool near_eq(float a, float b, float eps = 1e-4f) {
 static void test_monster_all() {
     using namespace monster_detail;
 
-    // -----------------------------------------------------------------------
-    // 1. The table's shape, and that every authored row earns its line
-    // -----------------------------------------------------------------------
-    // The failure this guards is not a crash. It is a CSV row that quietly changes
-    // nothing — it costs a line, it counts against kMonsterTraitRows, and every reader
-    // returns the default for it, so it reads as content and behaves as absence. The
-    // generator rejects that shape at author time; this rejects it in the shipped table,
-    // which is the copy that matters.
     {
-        // Целостность ГЕНЕРИРУЕМОЙ таблицы — два утверждения, выписанные здесь,
-        // рядом с обходом, который их и считает. Раньше это были две функции
-        // (`monster_traits_rows_indexed` в генерируемом .cpp и
-        // `monster_trait_authored_count`), снесённые 2026-09-30: каждая была
-        // ТЕМ ЖЕ циклом по таблице, написанным во второй раз, и ни одну не звал
-        // никто кроме этого сьюта. Ниже блок и так обходит все 68 строк.
         std::size_t misindexed = 0;
         for (std::size_t k = 0; k < kMobKindCount; ++k)
             if (kMonsterTraits[k].kind != static_cast<std::uint8_t>(k)) ++misindexed;
         // Ложный ответ значил бы, что `monster_traits(k)` выдаёт черты ЧУЖОГО
         // монстра — проверяется на данных КАК ПОСТАВЛЕНЫ, не как задуманы.
         CHECK(misindexed == 0u);
-        // Compile-time facts go through static_assert, not CHECK. Putting a constant in
-        // `if (!(cond))` earns MSVC C4127 and the tree is built /W4 with warnings treated
-        // as errors in review (AGENTS.md), so a CHECK on a sizeof is a build failure.
         static_assert(sizeof(MonsterTraits) == 26u, "row size moved");
-        // The resist vector is copied element-wise onto Armour::resist, so the widths must
-        // agree. Pinned from the TEST as well as from monster_traits.cpp because a width
-        // change would compile there and silently truncate here.
         static_assert(sizeof(MonsterTraits::resist) / sizeof(std::int8_t) ==
                           kDamageChannels,
                       "MonsterTraits::resist width must match the damage channels");
@@ -154,23 +91,9 @@ static void test_monster_all() {
         CHECK(inert == 0u);
         CHECK(authored == kMonsterTraitRows);
 
-        // (Блок «каждый неавторский вид обязан назвать ПРИЧИНУ» удалён 2026-09-30
-        // вместе с `monster_traits_unauthored_reason`: он проверял, что функция
-        // возвращает одну из пяти строк, которые она же и содержала. Предмет снесён —
-        // тест уходит с ним, а не остаётся будущей второй реализацией, по тому же
-        // правилу, что блок 8 ниже.)
     }
 
-    // -----------------------------------------------------------------------
-    // 2. An unknown kind answers the DEFAULT ROW, never an out-of-range read
-    // -----------------------------------------------------------------------
-    // `MobKind::Count` is 69 and the id is a raw u8 on the wire (MobRef::kind, save
-    // files, the event bus payload). So 70..255 are all reachable values and every one
-    // of them must resolve, not index.
     {
-        // Дефолтная строка БЕЗ отдельного аксессора: `monster_traits(255)` и ЕСТЬ она
-        // (`monster_traits_default` снесён 2026-09-30 как второй способ спросить одно
-        // и то же). Идентичность ниже — то, что делает эту подмену законной.
         const MonsterTraits& def = monster_traits(static_cast<std::uint8_t>(255));
         CHECK(def.authored == 0u);
         CHECK(def.wetMoveX100 == kTraitUnit && def.dryMoveX100 == kTraitUnit);
@@ -200,22 +123,11 @@ static void test_monster_all() {
         }
     }
 
-    // -----------------------------------------------------------------------
-    // 3. ARMOUR: the authored multiplier, measured as hit points off a real mob
-    // -----------------------------------------------------------------------
-    // Закаленная Арматура is the reference's whole `monster_armor.ts` headline and it
-    // had no answer here at all. The claim is not "the table holds 72": it is that a
-    // 100-point rifle round takes 28 HP off it and a 100-point shotgun blast takes 68,
-    // through `apply_damage`, with no change to `apply_damage`.
     {
         Registry reg;
         NpcPool pool;
 
         const Entity armoured = damage_fixture(reg, MobKind::ZakalennayaArmatura);
-        // Кошмарище (260 hp), NOT Мертвяк (35). `apply_damage` reports the damage HP
-        // actually lost, clamped at zero ([combat.h] defect 1), so a 100-point hit on a
-        // 35-HP control would report 35 and the comparison would silently be measuring
-        // the clamp instead of the armour.
         const Entity control = damage_fixture(reg, MobKind::Nightmare);
         CHECK(reg.all_of<Armour>(armoured));
         // 68 of 69 kinds carry NO component, which is what keeps the miss a miss.
@@ -249,17 +161,11 @@ static void test_monster_all() {
         CHECK(afterHeavy == static_cast<std::int16_t>(base - 28 - 68));
         CHECK(ctlWeak.applied == 100);   // the control takes it all
 
-        // Psi is deliberately NOT resisted: a steel plate does not stop a mind. This is
-        // the assertion that stops "give the armoured one armour everywhere" from
-        // creeping in, because that is what makes a kind unanswerable.
         const Entity psiTarget = damage_fixture(reg, MobKind::ZakalennayaArmatura);
         const DamageResult psi =
             apply_damage(reg, pool, psiTarget, 100, DamageChannel::Psi, entt::null);
         CHECK(psi.applied == 100);
 
-        // Idempotence, and the REMOVAL half. Calling sync twice must not stack, and a
-        // body whose kind changes to an unarmoured one must lose the component — the
-        // same contract [combat.h]'s sync_armour has for an inventory holder.
         CHECK(sync_monster_armour(reg, armoured, static_cast<std::uint8_t>(
                                                     MobKind::ZakalennayaArmatura)));
         CHECK(reg.get<const Armour>(armoured).resist[0] == 72);
@@ -267,9 +173,6 @@ static void test_monster_all() {
                                    static_cast<std::uint8_t>(MobKind::Nightmare)));
         CHECK(!reg.all_of<Armour>(armoured));
 
-        // Exactly ONE kind in the table carries a resist vector. If a second appears,
-        // this line is where the reviewer finds out — and the reason it matters is that
-        // every extra one is 1 more of 69 kinds paying a component lookup per hit.
         std::size_t armouredKinds = 0;
         for (std::size_t k = 0; k < kMobKindCount; ++k) {
             const MonsterTraits& t = kMonsterTraits[k];
@@ -279,13 +182,6 @@ static void test_monster_all() {
         CHECK(armouredKinds == 1u);
     }
 
-    // -----------------------------------------------------------------------
-    // 4. COUNTERPLAY: a small fire beats a big bullet, which is the whole point
-    // -----------------------------------------------------------------------
-    // The inversion is the mechanic. A resist cannot express it — scaling 5 damage by
-    // any multiplier keeps it small — so this is the one number in the file that had to
-    // be a FLOOR. Measured against the real table HP so a CSV rebalance moves the
-    // expectation instead of breaking the test.
     {
         Registry reg;
         NpcPool pool;
@@ -358,10 +254,6 @@ static void test_monster_all() {
         }
         CHECK(vulnKinds == 4u);
         CHECK(nonFire == 0u);
-        // The generator's channel map is a hand-written mirror of the DamageChannel
-        // enum, so its ordering is pinned from C++ — a reordered enum would otherwise
-        // silently make fire counterplay land on buckshot. static_assert, not CHECK: it
-        // is a compile-time constant and C4127 would fail the /W4 build.
         static_assert(static_cast<std::uint8_t>(DamageChannel::Fire) == 3u,
                       "gen_monster_traits.py CHANNEL maps FIRE to 3");
         static_assert(static_cast<std::uint8_t>(DamageChannel::Kinetic) == 0u &&
@@ -373,19 +265,6 @@ static void test_monster_all() {
                       "gen_monster_traits.py CHANNEL mirrors DamageChannel order");
     }
 
-    // -----------------------------------------------------------------------
-    // 5. TERRAIN: the query works, and NOTHING CAN STAND IN THE WATER YET
-    // -----------------------------------------------------------------------
-    // This block exists to keep the wet-terrain columns honest. The multipliers are
-    // ported verbatim and `pos_wet` answers correctly against a real settled field —
-    // and none of it can reach the player, because every wet cell `floor_gen` produces
-    // is half-solid (floor_gen.cpp fills the basin with `geom.slab` and clears the top
-    // four sub-mask words). A monster cannot stand in a non-air cell, so it cannot be
-    // wet, so `trait_move_mult(k, true)` has no way to be selected.
-    //
-    // Asserted as a MEASURED ZERO rather than skipped. The day floor_gen seeds an open
-    // pool — which [floor_gen.h] already anticipates — this count goes positive and the
-    // CHECK below says exactly where to look.
     {
 
         // Лоточник is the only kind whose ARMOUR is conditional on terrain, which is
@@ -419,22 +298,10 @@ static void test_monster_all() {
         CHECK(!pos_wet(nullptr, vec3{10.0f, 10.0f, 10.0f}));
 
         World w;
-        // A floor entry is THREE steps now ([floor_gen.h]): the module's laws,
-        // then geometry (generated here — no snapshot in a unit test), then the
-        // module's rules laid on top. The fluids this test looks for are step 3:
-        // they used to be fused into the generator, and were split out so a
-        // RESTORED floor gets its water back too. Building a floor by hand means
-        // following the same contract the streamer does.
         floor_declare_rules(w, -26, floor_spec(FloorKind::Padic), 4242u);
         generate_floor(w, -26, floor_spec(FloorKind::Padic), 4242u);
         floor_apply_rules(w, -26, floor_spec(FloorKind::Padic), 4242u);
-        // ...и ЧЕТВЁРТЫЙ шаг контракта стримера — обход рождения (`floor_awaken`,
-        // [world/floor_awaken.h]): агрегаты сред считает он, обеими ветками.
-        // С 2026-12-01 модуль пишет материю общим глаголом `put_atom` и агрегат
-        // сам не считает (раньше налив падика считал его в обход этого шага).
         (void)floor_awaken(w);
-        // fluid_step УМЕР (чистка 2026-08-24): вода наливается генератором
-        // МАТЕРИЕЙ по уровню (фикспоинт с рождения) — шагать нечего.
         const std::uint32_t* wet = medium_level_data(w);
         CHECK(wet != nullptr);   // Derelict seeds sumps; if this fails the rest is moot
 
@@ -451,16 +318,7 @@ static void test_monster_all() {
                      "[monster] Derelict -26: %d wet cells, %d of them AIR "
                      "(standable). Wet multipliers are unreachable while that is 0.\n",
                      wetCells, wetAndAir);
-        // Derelict authors 12 basins of 3x3 = 108 wet cells (floor_gen.cpp kGeom), so a
-        // zero here means the sump seeder stopped running, not that the trait table is
-        // wrong.
         CHECK(wetCells > 0);
-        // The module geometry ships OPEN pools (the elevator-pit and stair-sump
-        // water padic seeds), so standable wet AIR cells exist — which is
-        // exactly what makes every wet multiplier in the trait table reachable.
-        // This used to assert == 0 against the old generic generator's sealed
-        // half-solid basins; the flip is the GOOD direction its own note
-        // predicted.
         CHECK(wetAndAir > 0);
 
         // pos_wet agrees with cell_wet on a real cell, including through the wrap. The
@@ -480,12 +338,6 @@ static void test_monster_all() {
                 }
         CHECK(probed == 4);
 
-        // ...and the floor spawner still puts nothing in the water, which is what
-        // tests/suite_fluidrooms.inl block 4 already asserts. Restated here because the
-        // trait table is what would change it: колонка `terrain` не имеет читателя в
-        // src/ вовсе (предикат над ней снесён 2026-09-30), так что это число не
-        // меняется этой полосой и обязано не меняться, пока не отвечена ловушка
-        // запечатанного бассейна.
         Registry reg;
         rooms_declare(reg.ctx().emplace<FloorRooms>(), -26,
                       floor_spec(FloorKind::Padic), 4242u);
@@ -505,14 +357,6 @@ static void test_monster_all() {
         CHECK(inWater == 0);
     }
 
-    // -----------------------------------------------------------------------
-    // 6. PRECEDENCE: two pace multipliers now exist and must never both bite
-    // -----------------------------------------------------------------------
-    // [mob_behaviour.h] keys its pace on WALL adjacency; this table keys its pace on
-    // WATER. A caller that applies both would give a kind carrying both a silent
-    // product — the exact class of bug `MoveMult::claimed` was added to prevent there.
-    // The two are disjoint over the shipped data, and this is the assertion that keeps
-    // them disjoint rather than the comment that hopes so.
     {
         std::size_t bothPaces = 0;
         for (std::size_t k = 0; k < kMobKindCount; ++k)
@@ -522,11 +366,6 @@ static void test_monster_all() {
                      bothPaces);
         CHECK(bothPaces == 0u);
 
-        // The same question for INCOMING damage, and this one is the near-miss.
-        // Панельник's wall brace is already `behaviour_incoming_mult(WallBrace, true)`
-        // = 0.58 in mob_behaviour.h; giving it a trait resist as well would stack
-        // 0.58 x 0.58 = 0.34 and make it 66% resistant to everything. It therefore has
-        // NO row in monster_traits.csv, and this is what keeps it that way.
         std::size_t doubleArmoured = 0;
         for (std::size_t k = 0; k < kMobKindCount; ++k) {
             const MobBehaviour b = static_cast<MobBehaviour>(kMobTable[k].behaviour);
@@ -548,31 +387,4 @@ static void test_monster_all() {
         CHECK(near_eq(behaviour_incoming_mult(MobBehaviour::WallBrace, true), 0.58f));
     }
 
-    // -----------------------------------------------------------------------
-    // 7. BAIT — БЛОК СНЕСЁН 2026-09-30 вместе со своими читателями
-    // -----------------------------------------------------------------------
-    // Здесь измерялось расхождение `AiFlag::FoodBait` (10 видов) с авторской
-    // колонкой `baitMask` (13). Расхождение — настоящее и записано в
-    // [mob_behaviour.h]; но измерялось оно через `trait_takes_bait` /
-    // `trait_takes_bait_any`, у которых не было НИ ОДНОГО вызывающего в `src/`, и
-    // собственная шапка это признавала. Читатели снесены, блок ушёл с ними.
-    //
-    // Колонка ОСТАЛАСЬ в `data/monster_traits.csv`. Долг «write-only колонки
-    // трейтов» назван в problems.md §83; день, когда появится система приманок,
-    // возвращает и это измерение — оно тогда будет про живой механизм, а не про
-    // согласие двух таблиц, которых никто не спрашивает.
-
-    // -----------------------------------------------------------------------
-    // 8. Хазарды клеток — БЛОК СНЕСЁН 2026-09-23 вместе с системой
-    // -----------------------------------------------------------------------
-    // Здесь проверялись `get_cell_hazard` (три материала) и применение урона
-    // наземному/летающему мобу. Система снесена целиком — приговор и вывод в
-    // [combat.h], у места, где она стояла. Блок удалён, а не закомментирован:
-    // тест, переживший свой предмет, — это будущая вторая реализация.
-    //
-    // ЧЕМУ ЭТОТ БЛОК УЧИТ НА БУДУЩЕЕ: он ЗАПИРАЛ дефект. Проверка звала
-    // `wander_step` ОДИН раз и ждала урон — и проходила лишь потому, что
-    // дубль в `wander.cpp` бил каждый тик без стаггера. Канонический
-    // применитель бил раз в 16 тиков и тест бы не прошёл. Зелёный тест
-    // доказывал не корректность, а наличие второго, худшего экземпляра.
 }

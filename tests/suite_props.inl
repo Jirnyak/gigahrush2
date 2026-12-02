@@ -1,5 +1,3 @@
-// suite_props.inl — Unit tests for Procedural Prop Placement System & GPU Instancing.
-
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -119,9 +117,6 @@ static void test_prop_instance_layout() {
     CHECK(std::fabs(r.z) < 1e-6f);
 }
 
-// 3. The cap is the ROOT cap — TOTAL across shapes, not per shape, and the
-// overflow is counted (printed at clear_instances, [light-perf.md] owner
-// decision: PropPass stores everything, GpuCullPass decides visibility).
 static void test_prop_root_cap_total_not_per_shape() {
     static_assert(kRootPropInstances == (1u << 17),
                   "root cap is the owner's 2^17 ([light-perf.md])");
@@ -149,9 +144,6 @@ static void test_prop_root_cap_total_not_per_shape() {
     CHECK(insp.cpuInst_[1].empty());
 }
 
-// 4. Two NAMED articles of one buffer, not one merged cap ([prop_pass.h]
-// MeshSet, «Одна система мешей» step 2): the dynamic set (bodies) carries its
-// own kMaxBodies and its own refusal, and a full static set cannot starve it.
 static void test_prop_two_articles_not_merged() {
     static_assert(mesh_set_cap(MeshSet::Static) == kRootPropInstances &&
                       mesh_set_cap(MeshSet::Dynamic) == kMaxBodies,

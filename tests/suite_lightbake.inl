@@ -1,21 +1,10 @@
-// suite_lightbake.inl — светоматериалы → статические эмиттеры
-// ([game/light_bake.h], [ddalight.md]). Пины: пустой мир молчит; полоса неона
-// = ОДИН кластер с центроидом в середине и радиусом «таблица + полудиагональ»;
-// разрозненные пятна не сливаются; кластер ЧЕРЕЗ ШОВ ТОРА собирается в один и
-// центроид НЕ разъезжается на полмира (класс бага половинного периода);
-// инкрементальный патч поля даёт РОВНО то же поле, что полный скан (§4 плана
-// neon-topology — фриз убит без смены ответа); светит только СУЩЕСТВУЮЩИЙ атом
-// (карв чистит маску, не материал — бейк без маски видел выбитые атомы
-// светящимися); ИДЕНТИЧНОСТЬ ИЗ СВЯЗНОСТИ: похудение хранит id, разделение
-// наследует части с младшим выжившим атомом, слияние берёт младший id.
-
 #include <cmath>
 #include <cstring>
 
 #include "game/light_bake.h"
 #include "world/destruct.h"
 #include "world/material_props.h"
-#include <algorithm>   // is_sorted — порядок листа излучателей
+#include <algorithm>
 #include "world/materials.h"
 #include "world/world.h"
 
@@ -32,10 +21,6 @@ static void test_light_bake_clusters() {
     auto& g = w.grid();
     for (int i = 0; i < 5; ++i) g.fill_cell(10 + i, 20, 30, kMatNeonTube);
     game::rebuild_emitter_field(w, field);
-    // ПОРЯДОК ЛИСТА — свойство, на которое опирается кластеризация: скан стал
-    // двухфазным ради параллели (§78), и фаза сборки обязана остаться серийной
-    // по возрастанию индекса. Мутация «собирать лист прямо в параллельной
-    // фазе» роняет именно это, а не числа ниже.
     CHECK(field.cells.size() == 5);
     CHECK(std::is_sorted(field.cells.begin(), field.cells.end()));
     CHECK(field.emitMask.size() == field.cells.size());
@@ -52,9 +37,6 @@ static void test_light_bake_clusters() {
     const float tableR =
         static_cast<float>(kMatLightRadiusMm[kMatNeonTube]) * 0.001f;
     CHECK(std::fabs(lights[0].radiusM - (tableR + std::sqrt(27.0f))) < 1e-3f);
-    // Яркость выведена из материи и формы спада: I = I_табл · (атомы/512) ·
-    // (R₁/R)³, якорь — полный куб (см. вывод в light_bake.cpp). Полоса из
-    // 5 полных ячеек: 5 · ((R₁)/(R))³.
     const float tableI =
         static_cast<float>(kMatLightIntensityE3[kMatNeonTube]) * 0.001f;
     const float r1 = tableR + std::sqrt(3.0f);
@@ -75,10 +57,7 @@ static void test_light_bake_clusters() {
     const std::uint32_t spotId = lights[1].id;
     CHECK(spotId != stripId);
 
-    // ПАТЧ = ПОЛНЫЙ СКАН. Мутируем мир (снесли хвост полосы, подрастили пятно,
-    // задели непричастную ячейку) и латаем поле только по этим индексам —
-    // поле обязано совпасть со свежим сканом, id — пережить мутацию.
-    g.clear_cell(14, 20, 30);              // хвост полосы умер
+    g.clear_cell(14, 20, 30);
     g.fill_cell(61, 60, 60, kMatNeonTube); // пятно подросло
     const std::uint32_t dirty[] = {
         static_cast<std::uint32_t>(macro_index(14, 20, 30)),
@@ -102,9 +81,6 @@ static void test_light_bake_clusters() {
     // Повторный патч тех же ячеек — мир не менялся, поле молчит.
     CHECK(!game::patch_emitter_field(w, field, dirty, 3));
 
-    // РАЗДЕЛЕНИЕ: вынесли середину полосы (12) — две части; часть с младшим
-    // выжившим атомом (левая, ячейки 10-11) наследует stripId, правая (13)
-    // получает новый id.
     g.clear_cell(12, 20, 30);
     {
         const std::uint32_t d[] = {
@@ -136,12 +112,8 @@ static void test_light_bake_clusters() {
         sawDead = sawDead || l.id == rightId;
     }
     CHECK(sawStrip);
-    CHECK(!sawDead); // id правой части умер в слиянии — надгробие за таблицей
+    CHECK(!sawDead);
 
-    // МАСКА, НЕ МАТЕРИАЛ: карв выбивает атомы из маски присутствия, материал
-    // клетки стоит. Одиночная неоновая ячейка, выбили всё, кроме углового
-    // атома — патч видит перемену, светит ровно выживший атом (центроид — его
-    // центр), id пережил похудение до одного атома.
     {
         g.fill_cell(70, 70, 70, kMatNeonTube);
         const std::uint32_t d[] = {
@@ -156,9 +128,6 @@ static void test_light_bake_clusters() {
         // интенсивностью (N = 512, R = R₁ — оба множителя единичные).
         for (const auto& l : lights)
             if (l.id == soloId) CHECK(std::fabs(l.intensity - tableI) < 1e-4f);
-        // МЕНЬШЕ МАТЕРИИ ПРИ ТОМ ЖЕ ОХВАТЕ — ЯРКОСТЬ ∝ АТОМАМ: две полные
-        // плиты (низ и верх) со связующим столбиком — бокс прежний (R тот
-        // же), одна 6-компонента, 64+64+6 = 134 атома из 512.
         SubMask& m = g.mask(70, 70, 70);
         m.clear_all();
         for (int sy = 0; sy < kSubDim; ++sy)
@@ -188,9 +157,6 @@ static void test_light_bake_clusters() {
         CHECK(found);
     }
 
-    // СВЯЗНОСТЬ АТОМОВ, НЕ КЛЕТОК: два одиночных атома в СОСЕДНИХ ячейках,
-    // между ними зазор в один воксель — ДВА кластера (клеточная связность
-    // склеила бы их в один).
     {
         g.mask(90, 90, 90).set(sub_bit(7, 0, 0));
         set_sub_material(w, 90, 90, 90, 7, 0, 0, kMatNeonTube);

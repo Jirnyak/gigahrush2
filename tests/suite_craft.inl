@@ -1,46 +1,9 @@
-// Crafting — the 4,420 authored numbers (442 rows x 10 craft columns), and whether
-// anything reads them correctly.
-//
-// The premise this suite pins first, because the whole lane rests on it: an item's
-// eight `craft_*` columns are ONE vector read in two directions — what a recipe
-// spends, and what breaking the item down yields. That is not an inference from
-// the column names; it is `craft_recipes.ts`'s `recipeForItem` setting
-// `components = ITEM_COMPOSITIONS[id]` and `crafting.ts`'s
-// `disassembleInventorySlot` rolling over that same array.
-//
-// Every number asserted below was measured off data/items.csv directly (last
-// re-measured 2026-08-14, when the ninth axis was merged into electronics —
-// [craft.h] "The eight axes"), so a green run means the compiled table still
-// agrees with the CSV — which is the one thing a generated table can silently
-// stop doing:
-//
-//   442    recipes, one per item id (kCraftRecipeCount == kItemCount)
-//   5,590  authored material units in total, minimum row 1, maximum row 180
-//   0      rows summing to zero (the generator refuses to emit one)
-//   70     largest single authored axis (gravity_beam_emitter, electronics)
-//   896 / 456 / 1103 / 388 / 794 / 958 / 749 / 245   per-axis sums
-//   228 / 135 / 51 / 17 / 11                         tier histogram
-//   22 / 235 / 90 / 77 / 18                          station histogram
-//   8      recipes known by default, ALL of them tier 0
-//   24     knowledge sources teaching 67 recipes between them
-//
-// **Nothing here is looked up by name or by a hardcoded id.** items.csv is sorted
-// alphabetically, so inserting one row renumbers everything above it — a test that
-// hardcoded "knife is 205" would pass today and silently test a different weapon
-// after the next content edit. Every subject below is resolved by PROPERTY (the
-// unique default-known WEAPON at a lathe costing 3 units *is* the knife) and its
-// resolved id is printed, which is the same discipline suite_vendorammo.inl uses.
-//
-// This is a .inl and not a .cpp for the reason suite_packs.inl states: game_test.cpp
-// owns the CHECK macro, so the include has to land after it, and the suite carries
-// its own includes of the systems under test to keep that diff two lines.
-
 #include <cstdio>
 #include <cstring>
 
-#include "game/combat.h"        // equipped_melee — the PREMISE of the keep-equipped test
+#include "game/combat.h"
 #include "game/craft.h"
-#include "game/weapon_table.h"  // melee_for_item — keeps that premise stable
+#include "game/weapon_table.h"
 
 namespace craft_detail {
 
@@ -51,10 +14,6 @@ inline std::uint32_t vec_total(const CraftRecipe& r) {
     return t;
 }
 
-// The one item matching a predicate, or kInvalidItem if zero or more than one do.
-// Returning kInvalidItem on AMBIGUITY rather than the first hit is the point: a
-// content edit that makes a subject non-unique must fail the test, not quietly
-// re-point it at a different item.
 template <typename Pred>
 inline ItemId only_item(Pred pred) {
     ItemId found = kInvalidItem;
@@ -151,9 +110,6 @@ static void test_craft_all() {
             ++stationHist[r.station];
             if (r.flags & kCraftKnownByDefault) {
                 ++defaults;
-                // The tier gate must not lock a fresh run out of its own starting
-                // set. All eight are tier 0 in the reference's data; this is the
-                // assertion that keeps that true.
                 CHECK(r.tier == 0);
             }
             if (r.flags & kCraftDiscoverable) ++discoverable;
@@ -204,9 +160,6 @@ static void test_craft_all() {
         CHECK(bank_total(st) == 0u);
 
         Inventory inv{};
-        // Empty bank: every known recipe is short, and the reason must be the
-        // MATERIALS rather than knowledge or station — the check order matters
-        // because a player reads the first reason they are given.
         int knownSeen = 0;
         for (ItemId id = 1; id <= kCraftRecipeCount; ++id) {
             if (!craft_known(st, id)) continue;
@@ -356,10 +309,6 @@ static void test_craft_all() {
     }
 
     { // ---- 5. disassembly yields the AUTHORED vector, and only it ------------
-        // The strong claim: over every one of the 442 items and many rolls, the axis
-        // handed back is never an axis the item's own vector left at zero. That is
-        // what "yields its authored craft_* vector" means as a testable property —
-        // a bug that returned a fixed axis, or rolled over all eight, dies here.
         std::uint32_t yieldTotal = 0, compTotal = 0;
         std::uint32_t offVector = 0;
         const std::uint32_t kKeys = 7;
@@ -390,12 +339,6 @@ static void test_craft_all() {
         CHECK(compTotal == 5590u);   // +the ruble's 1 metal
         CHECK(yieldTotal == static_cast<std::uint32_t>(kCraftRecipeCount));
 
-        // THE RATIO, asserted rather than described. Disassembling one of every item
-        // in the catalog returns 442 units against 5,589 authored — a 92.09% loss.
-        // This is the reference's `addCraftMaterial(materialId, 1)` ported exactly,
-        // and it is deliberate: disassembly is a trickle that makes junk worth
-        // carrying, not a refund that makes crafting free. Asserted with integer
-        // maths so it cannot drift on a rounding mode.
         CHECK(yieldTotal * 100u < compTotal * 8u);      // < 8% recovered
         CHECK(yieldTotal * 100u > compTotal * 7u);      // > 7% recovered
         std::fprintf(stderr,
@@ -466,9 +409,6 @@ static void test_craft_all() {
                 if (static_cast<std::size_t>(d.material) == lopAxis) ++hits;
             }
             const std::uint32_t expect = bestNum * kDraws / bestDen;
-            // +-8% of the expected count over 4,000 draws. A tolerance, not a
-            // wall-clock: the same keys give the same answer on every host, so this
-            // is deterministic and it is the DISTRIBUTION that is being measured.
             const std::uint32_t slack = kDraws * 8u / 100u;
             CHECK(hits + slack > expect);
             CHECK(hits < expect + slack);
@@ -509,9 +449,6 @@ static void test_craft_all() {
     }
 
     { // ---- 8. craft -> disassemble is a LOSS, measured on one item ----------
-        // The loop the player actually runs, end to end: build a knife for 3 units,
-        // strip it, get 1 back. If anyone ever "fixes" disassembly into a refund
-        // this is the assertion that says no.
         CraftingState st{};
         craft_init(st);
         fund_exactly(st, knife);
@@ -644,18 +581,6 @@ static void test_craft_all() {
                          "%u, consumed the paper; re-read taught 0 and kept it\n",
                          kCraftSourceIds[si], lr.learned, st.tier);
 
-            // The `learned > 0` half of the consume rule, which the re-read above
-            // CANNOT reach: there, tier was already granted, so the earlier
-            // "nothing new and no new certification" branch short-circuits before
-            // the consume decision is ever taken. Verified by mutation — deleting
-            // `&& learned > 0` from craft_learn_from_carried leaves every assertion
-            // above green.
-            //
-            // The reachable case is certification WITHOUT new knowledge, and it is
-            // a real run: learn all four recipes the way DISASSEMBLY does (knowledge,
-            // no tier), then read the folder. It teaches nothing, raises the tier,
-            // and must NOT be spent — a paper that only re-certified you is not used
-            // up. That is the reference's rule for single-use papers.
             CraftingState cs{};
             craft_init(cs);
             for (std::size_t k = 0; k < s.count; ++k) craft_learn(cs, s.recipe[k]);
@@ -757,34 +682,11 @@ static void test_craft_all() {
         CHECK(scrap != 0);                        // not the weapon
         CHECK(bag.slots[scrap].item == chalk);
 
-        // ...but the pair above does NOT prove the keep-equipped rule, and saying
-        // so is the point of this block. Measured off data/items.csv: the knife is
-        // 15 rub and the chalk 6, so the cheapest-value rule ALONE already picks
-        // the chalk. Verified by mutation — deleting the keep guard (today the
-        // `keep` bit test in craft_scrap_slot, fed by held_slots_mask [combat.h])
-        // leaves every assertion above green.
-        //
-        // So isolate it: a bag holding ONLY the equipped weapon must offer nothing
-        // to strip. Here the weapon is simultaneously the cheapest and the dearest
-        // thing present, so the value rule cannot mask the guard and -1 can only
-        // come from the guard itself.
-        // Its own Inventory, deliberately: `bag` is still read by the diagnostic
-        // print at the end of this block, so refilling it here would make that
-        // message describe a different bag than the `scrap` it reports.
         Inventory solo{};
         solo.slots[0] = ItemSlot{knife, 1};
-        // The premise, asserted rather than assumed: if the knife were not in
-        // kMeleeTable, equipped_melee would return kInvalidItem, the guard would
-        // never fire, and a green -1 below would be meaningless.
         CHECK(equipped_melee(solo) == knife);
         CHECK(craft_scrap_slot(solo, held_slots_mask(solo)) == -1);      // the weapon you are holding is not scrap
 
-        // The other direction, where the value rule actively WANTS the weapon:
-        // beside the knife put the cheapest tool that is DEARER than it, so the
-        // knife is now the lowest-value slot in the bag. `craft_scrap_slot` picks
-        // the cheapest, so without the guard it would hand back slot 0 — the thing
-        // keeping the player alive. Resolved by property, never by id, so a content
-        // edit cannot quietly re-point it.
         ItemId dearTool = kInvalidItem;
         for (ItemId id = 1; id <= kCraftRecipeCount; ++id) {
             if (cat_of(id) != ItemCategory::Tool) continue;
@@ -820,9 +722,6 @@ static void test_craft_all() {
     }
 
     { // ---- 12. the state survives a save ------------------------------------
-        // [save.h] / save.cpp belong to another lane, so the codec is here and the
-        // format change is a handoff. This is the round trip that has to hold before
-        // that handoff is worth taking.
         CraftingState st{};
         craft_init(st);
         st.tier = 3;
@@ -881,9 +780,6 @@ static void test_craft_all() {
     }
 
     { // ---- 13. the state is a byte-copy, which is what makes it save-able ----
-        // POD and trivially copyable is asserted at compile time in craft.h; this is
-        // the runtime half — a memcpy of the struct is indistinguishable from the
-        // original, so it can travel in a pool row or a buffer with no serializer.
         CraftingState a{};
         craft_init(a);
         a.mat[2] = 77; a.tier = 2;
@@ -921,10 +817,6 @@ static void test_craft_all() {
         bag2.slots[5] = ItemSlot{gun, 1};
         bag2.slots[9] = ItemSlot{vest, 1};
 
-        // THE no-auto-equip pin: a bag full of weapons plus an empty decision
-        // is BARE HANDS on the strict read — while the legacy scan (no decider)
-        // still finds the knife. A mutation that re-adds a scan fallback under
-        // a non-null Equipped turns exactly these red.
         Equipped eq{};
         CHECK(equipped_melee(bag2, &eq) == kInvalidItem);
         CHECK(equipped_ranged(bag2, &eq) == kInvalidItem);
@@ -952,9 +844,6 @@ static void test_craft_all() {
         CHECK(unequip_slot(eq, EquipSlot::Armor));
         CHECK(equipped_armour(bag2, &eq) == kInvalidItem);
 
-        // ОДИН СЛОТ — ОДНА РУКА (стенд владельца 2026-11-28: один АК стоял в
-        // обеих руках и стрелял парой). Взять в другую руку = переложить; обе
-        // двери (equip_hand и equip_item) держат закон одним местом.
         Inventory bag3{};
         bag3.slots[0] = ItemSlot{gun, 1};
         Equipped eh{};
@@ -971,9 +860,6 @@ static void test_craft_all() {
     }
 
     { // ---- wear: the durability column IS the lifetime ([equip.h]) ----------
-        // Fixtures by property off the compiled table: one eternal row
-        // (durability 0), one one-use row, one row whose 255/dur has a
-        // fraction, one row larger than the condition byte itself.
         ItemId eternal = kInvalidItem, oneUse = kInvalidItem,
                fracRow = kInvalidItem, bigRow = kInvalidItem;
         for (std::size_t i = 1; i <= kItemCount; ++i) {
@@ -1089,9 +975,6 @@ static void test_craft_all() {
     }
 
     { // ---- repair: the item's OWN recipe pays, halved, axis by axis --------
-        // A wearable item with a nonzero recipe, resolved by property: any
-        // melee weapon (durability authored in weapons_melee.csv) whose recipe
-        // station is not Any — so the station refusal below tests something.
         ItemId rw = kInvalidItem;
         for (ItemId id = 1; id <= kCraftRecipeCount; ++id) {
             if (!item_valid(id)) continue;

@@ -1,23 +1,6 @@
-// Мир-автомат (S16) — headless GPU-тесты. CANON S16.3: headless = «без окна»,
-// НЕ «без GPU» — автомат обязан гоняться в ctest через Vulkan compute без
-// свапчейна. Этот бинарь — тот самый прогон: init_headless() поднимает
-// устройство по одной compute-семье, и вся буферная машинерия (staging через
-// graphicsQueue) работает без правок.
-//
-// Сегодня здесь смоук обратного пути CPU→GPU→CPU (фундамент инкремента 3:
-// осевшие брики текут назад байт-копией). Тесты самого правила автомата
-// (масса сохраняется, вода находит уровень) добавляются в этот же бинарь
-// инкрементом 2.
-//
-// Нет GPU-устройства — тест ПАДАЕТ, не скипается: GPU — осознанная часть
-// ядра мира (решение владельца 2026-08-21), дерево без него не зелёное.
-//
-// Инкремент 2: правило автомата гоняется настоящим SPIR-V (medium_sim.comp)
-// над настоящим зеркалом — вода в бассейне падает, растекается, ЗАСЫПАЕТ;
-// масса (счёт квантов) сохраняется точно; осевшие кванты стоят на опоре.
 #include <algorithm>
 #include <array>
-#include <bit>     // std::popcount — счёт атомов в маске клетки
+#include <bit>
 #include <cstdio>
 #include <string>
 #include <cstdlib>
@@ -31,13 +14,13 @@
 #include "render/vk_buffer.h"
 #include "render/vk_device.h"
 #include "render/voxel_mirror.h"
-#include "world/destruct.h" // kSubMaterialName
-#include "world/floor_awaken.h" // audit_sub_pages, kHoldGridCells (ход B)
+#include "world/destruct.h"
+#include "world/floor_awaken.h"
 #include "world/gravity.h"
 #include "world/macro_grid.h"
-#include "world/materials.h" // kMatWater, kMatConcrete, kMatToxicGas
-#include "world/medium.h"    // агрегаты S16.4 — чек уровней на шве
-#include "world/stain.h"     // kStainFieldName, stain_paint (ход B)
+#include "world/materials.h"
+#include "world/medium.h"
+#include "world/stain.h"
 #include "world/subfield.h"
 #include "world/world.h"
 
@@ -60,8 +43,6 @@ int g_checks = 0;
 
 namespace {
 
-// GPU→CPU ридбек device-local буфера отдельной командой — ровно тот шов,
-// которым осевший брик вернётся в CPU-канон (инкремент 3).
 bool readback(const gpu::VulkanDevice& dev, VkBuffer src, VkDeviceSize bytes,
               void* out) {
     gpu::VulkanBuffer host;
@@ -143,9 +124,6 @@ void test_headless_roundtrip(const gpu::VulkanDevice& dev) {
     devBuf.destroy(dev);
 }
 
-// Один батч кадра глазами автомата: flush зеркала (CPU-писатели легли) +
-// n подтиков + settle, отдельной командой с ожиданием — после queue-idle
-// ActOut честен без оговорок про кадры в полёте.
 bool run_batch(gpu::VulkanDevice& dev, gpu::VoxelMirror& mirror,
                gpu::GpuMediumPass& medium, World& w, std::uint32_t n,
                std::uint64_t base, std::uint32_t frameSlot = 0) {
@@ -197,15 +175,6 @@ void drain_seam(gpu::VulkanDevice& dev, gpu::VoxelMirror& mirror,
     }
 }
 
-// Инкремент 2: вода в бассейне. Инварианты, а не пиксели:
-//   1. МАССА: счёт квантов после осадки == налитому (перестановка Margolus
-//      не рождает и не убивает — мутация правила красная именно здесь);
-//   2. СОН: автомат ДОСТИГАЕТ фикспоинта — live-набор пустеет (без этого
-//      спящая материя не бесплатна и S16.1 нарушен);
-//   3. ОПОРА: каждый осевший квант стоит на маске или на воде — материя не
-//      висит и не утонула в полу;
-//   4. УРОВЕНЬ: перепад соседних столбов <= 1 кванта — лужа нашла уровень с
-//      точностью формата (строго выравнивающая диагональ, см. medium_sim).
 void test_automaton_water(gpu::VulkanDevice& dev) {
     static World w; // 128^3 решётка толще стека — статик, тест один
     // Бассейн: дно 10x10 клеток на z=4, борта высотой 2 клетки.
@@ -217,10 +186,6 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
                 w.grid().fill_cell(x, y, 6, kMatConcrete);
             }
         }
-    // «Завал» генераторной кодировки на дне бассейна: безстраничная клетка
-    // ТИПА rubble (среда: flow 0.1) с частичной маской. Закон чтения обязан
-    // видеть в её дырах ВОЗДУХ — прежняя трактовка «немаскированное читается
-    // типом» рождала из завала полный куб «грязи» (скриншот владельца).
     const std::uint32_t moundCell =
         static_cast<std::uint32_t>(macro_index(63, 63, 5));
     w.grid().set_cell(63, 63, 5, kMatRubble);
@@ -229,12 +194,6 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
             for (int sz = 0; sz < 2; ++sz)
                 w.grid().mask(63, 63, 5).set(sub_bit(sx, sy, sz));
 
-    // РЕПРО РЕГРЕССИИ «вода не растекается вдоль стен» (фидбек владельца
-    // 2026-08-24): внутри бассейна — ЧАСТИЧНАЯ безстраничная стеновая
-    // клетка игрового вида (тип бетона, тонкая стена 2 субвокселя в
-    // центре, БЕЗ страницы — кодировка генератора): вода обязана затечь в
-    // её воздушную часть чисто GPU-путём (пробуждение wake_next + ленивая
-    // материализация по метке pack'а).
     {
         w.grid().set_cell(64, 64, 5, kMatConcrete);
         for (int sy = 0; sy < 8; ++sy)
@@ -244,10 +203,6 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
             }
     }
 
-    // Налив: столб 4x4x8 = 128 квантов ДВУМЯ КЛЕТКАМИ ВЫШЕ дна — вода
-    // обязана пролететь сквозь спящие нераскрытые клетки (пробуждение по
-    // граням раскрывает им страницы) и растечься за границы клеток вбок:
-    // тест покрывает межклеточный wake-протокол, не только правило.
     const std::uint32_t pourCell = static_cast<std::uint32_t>(
         macro_index(65, 65, 7));
     SubField<CellType>& f =
@@ -268,13 +223,7 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
     // приходит швом с лагом кольца — мгновенных чеков здесь больше нет.
     medium.wake_cells(&pourCell, 1, w, mirror);
 
-    // ЧИСТЫЙ МАРКОВ (закон владельца 2026-08-24): открытая лужа диффундирует
-    // вечно и НЕ спит — сон больше не цель прогона. Гоняем фиксированные
-    // 100 батчей (800 подтиков = 25.6 с игрового времени) и меряем ФОРМУ.
     std::uint64_t substep = 0;
-    // 25 батчей (200 подтиков = 6.4 с): растекание и уровень достигнуты, а
-    // усушка тонкого монослоя (закон одиночек ×10, p_воды ~1e-3) ещё не
-    // съела форму — пины ширины меряют растекание, не смертность.
     for (int b = 0; b < 25; ++b) {
         CHECK(run_batch(dev, mirror, medium, w, 8, substep));
         substep += 8;
@@ -311,17 +260,10 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
                (static_cast<std::uint64_t>(gy) << 10) |
                static_cast<std::uint64_t>(gx);
     };
-    // Инвариант закона чтения на ВЕСЬ пул: немаскированного атома ТВЁРДОГО
-    // материала не существует (кубы-призраки = ровно его нарушение: заливка
-    // страниц базой у генераторов/материализации).
     int unmaskedSolid = 0;
     std::size_t mobileQ = 0; // ВСЯ подвижная материя пула (вода + рубл)
     for (std::uint32_t ci = 0; ci < kMacroCells; ++ci) {
         if (idx[ci] == gpu::VoxelMirror::kNoPage || idx[ci] >= pages) {
-            // Бесстраничная клетка по закону чтения: непустая маска ->
-            // маскированное читается ТИПОМ (завал = 128 рублов без страницы),
-            // пустая маска у среды -> весь тип. Иначе масса завала выпадает
-            // из уравнения, пока клетку никто не материализовал.
             const CellType base = w.grid().types()[ci];
             if (base != 0 && material_is_medium(base)) {
                 const SubMask& pm = w.grid().masks()[ci];
@@ -348,28 +290,17 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
             water.insert(key(cx * 8 + sx, cy * 8 + sy, cz * 8 + sz));
         }
     }
-    // МАССА по новому закону (2026-08-25): одиночки истаивают, и счётчик
-    // ОБЩИЙ на все материалы — уравнение пишется по ВСЕЙ подвижной материи:
-    // вода (kPoured) + завал (128 рублов маской) + истаявшие == константа.
-    // (Первая версия чека вешала счётчик на одну воду и ловила «+1» от
-    // истаявшего рубл-одиночки завала — уравнение, не течь.)
     std::printf("[medium_test] mass: mobile %zu + faded %u vs poured %u+128\n",
                 mobileQ, medium.fade_total(), kPoured);
     CHECK(mobileQ + medium.fade_total() == kPoured + 128);
     CHECK(unmaskedSolid == 0); // материи из ниоткуда нет (закон чтения)
 
-    // Класс клетки завала — 2 (частичная твёрдая), НЕ 3: и CPU-classify
-    // (upload/flush), и GPU-settle (клетку будила вода) обязаны читать закон
-    // одинаково.
     {
         std::vector<std::uint8_t> cls(kMacroCells);
         CHECK(readback(dev, mirror.class_buffer(), kMacroCells, cls.data()));
         CHECK(cls[moundCell] == 2);
     }
 
-    // ОБРАТНЫЙ ШОВ (инкремент 3): CPU-канон сошёлся с GPU (лаг фенсовой
-    // дисциплины — kRbRegions кадров) — карв и сейв видят ту же воду,
-    // фантомы стейл-страниц мертвы. Спокойные кадры досылают хвост.
     drain_seam(dev, mirror, medium, w, substep);
     // Независимый счёт по CPU-страницам.
     {
@@ -387,8 +318,6 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
         // сходимость шва меряется равенством двух счётов, не массой.
         CHECK(cpuWater == water.size());
 
-        // АГРЕГАТЫ S16.4 — без редьюс-пасса: шов пересчитал medium_level по
-        // изменённым клеткам; сумма уровней жидкости == всей воде мира.
         std::size_t aggWater = 0;
         for (std::uint32_t ci = 0; ci < kMacroCells; ++ci)
             aggWater += medium_level_at(w, ci) & 0xFFFFu;
@@ -450,9 +379,6 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
     std::printf("[medium_test] water: %zu quanta, %d wet columns, max height "
                 "%d, max neighbour step %d\n",
                 water.size(), wetColumns, maxH, maxStep);
-    // ПЛОСКАЯ ЛУЖА из чистого Маркова: диффузия выравнивает, гравитация
-    // прижимает — 128 квантов почти монослоем; флуктуации живой поверхности
-    // дают редкие транзиенты высоты 2.
     CHECK(maxStep <= 2);
     CHECK(wetColumns >= 90);
     CHECK(maxH <= 2);
@@ -474,10 +400,6 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
     // латеральные соседи лужи.
     CHECK(medium.woken_total() >= 4);
 
-    // ЗАМУРОВАННАЯ вода СПИТ: у полной воды в каменном мешке нет ни одной
-    // пары с воздухом — правило (не зная о сне) не делает ни одного свопа,
-    // и планировщик-наблюдатель усыпляет клетку. Так «спящий брик бесплатен»
-    // (S16.1) уживается с вечно живой поверхностью открытой лужи.
     {
         std::vector<std::uint32_t> box;
         for (int dz = -1; dz <= 1; ++dz)
@@ -510,14 +432,6 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
         CHECK(medium.live_count() == 0); // мешок уснул
     }
 
-    // РУБЛ (инкремент 5): столб обломков, сброшенный в лужу, тонет в воде по
-    // плотности (1800 > 1000 — из строк, не из ветки), оседает и не
-    // левитирует. ЗАКОН МАСКИ (S16.10 «падающее — не геометрия») во всём пуле:
-    // бит стоит только над твёрдой фазой; статика бит несёт всегда; рыхлое —
-    // с момента, когда клетка дозрела в тишине. Безмасочное рыхлое законно
-    // ТОЛЬКО в бодрой клетке: поверхность этой лужи диффундирует вечно, и
-    // утонувший в ней рубл геометрией не становится — нюанс, принятый
-    // владельцем вслух («вечно течёт только там, где тор замкнут»).
     {
         const std::uint32_t rubCell =
             static_cast<std::uint32_t>(macro_index(65, 65, 6));
@@ -600,28 +514,13 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
         std::printf("[medium_test] rubble: %d quanta, floating %d, on-water "
                     "%d, mask mismatches %d, не улеглось (бодрая клетка) %d\n",
                     rubbleQ, floating, onWater, maskMismatch, unlaid);
-        // 8 сброшенных + 128 масочного завала генераторной кодировки (та
-        // клетка выше по сцене; она спит и никуда не делась — тоже
-        // инвариант). Допуск истаиваний −4 → −5 пересдан инкрементом 2
-        // «Автомат-2»: гало правила «+7» честно исполняет клетки, прежде
-        // спавшие ВНЕ списка, и их одиночки получают свой законный ролл
-        // (замер: 131 квант, ровно +1 истаивание; масса сходится
-        // счётчиком fade).
         CHECK(rubbleQ >= 8 + 128 - 5);
         CHECK(floating == 0);      // осел, не левитирует
         CHECK(onWater == 0);       // утонул: вода не под рублом
-        CHECK(maskMismatch == 0);  // закон маски S16.10 (весь пул)
+        CHECK(maskMismatch == 0);
     }
 
-    // ДЕТАЧ = ЗАМЫСЕЛ ВЛАДЕЛЬЦА (2026-08-24): потерявший связность кусок НЕ
-    // исчезает и ничего не рождает — ТЕ ЖЕ атомы на месте становятся рыхлой
-    // строкой и честно падают автоматом, как вода: один механизм. Полка на
-    // столбике; срубаем столбик — полка отрывается, конвертируется и падает.
     {
-        // Пол-опора — плита 26×26 = 676 клеток: больше узлового бюджета
-        // судьи («сам дом»). Прежние две клетки жили атомным лимитом 512 —
-        // под иерархическим судьёй голая пара клеток в пустом торе честно
-        // рыхлая (спящие клетки плиты автомату безразличны — инертны).
         for (int px = 68; px <= 93; ++px)
             for (int py = 68; py <= 93; ++py)
                 w.grid().fill_cell(px, py, 4, kMatConcrete);
@@ -657,8 +556,6 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
         }
         drain_seam(dev, mirror, medium, w, substep);
 
-        // CPU-канон догнал (шов): 6 квантов рубла осели на полу-опоре, ни
-        // один не левитирует; полка не висит на прежней высоте.
         int fell = 0, still = 0, floating = 0;
         for (int sx = 0; sx < 8; ++sx)
             for (int sy = 0; sy < 8; ++sy)
@@ -685,9 +582,6 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
         CHECK(floating == 0); // всё на опоре
     }
 
-    // ГАЗ = МАТЕРИЯ (инкремент 4, слияние gas_sim): toxic_gas тяжелее
-    // табличного воздуха (3 > 0) — облако под потолком камеры ТОНЕТ и
-    // стелется по полу; агрегат клетки считает газ в верхних 16 битах.
     {
         for (int gx = 90; gx < 93; ++gx)
             for (int gy = 90; gy < 93; ++gy) {
@@ -707,9 +601,6 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
         mirror.mark_dirty(&gasCell, 1);
         const std::uint32_t fadeBeforeGas = medium.fade_total();
         medium.wake_cells(&gasCell, 1, w, mirror);
-        // 8 батчей (64 подтика): газу хватает осесть на пол камеры; дольше
-        // нельзя — по закону 2026-08-25 одиночки пуфа истаивают (газ живёт
-        // ~секунду на одиночку), и от облака ничего не останется.
         for (int b = 0; b < 8; ++b) {
             CHECK(run_batch(dev, mirror, medium, w, 8, substep));
             substep += 8;
@@ -731,18 +622,12 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
                     gasAll, gasLow, gasHigh);
         const std::uint32_t gasFaded =
             medium.fade_total() - fadeBeforeGas;
-        // Масса сходится С УЧЁТОМ истаявших (закон 2026-08-25); из ниоткуда
-        // газ не рождается; большинство доживает до пола за 64 подтика.
         CHECK(gasAll + gasFaded >= 32);
         CHECK(gasAll <= 32);
         CHECK(gasAll >= 16);
         CHECK(gasLow > gasHigh);  // тяжёлый газ ОСЕЛ — стелется по полу
     }
 
-    // ИЗОТРОПИЯ ПО ФРЕЙМАМ (порт умершего suite_gravity_regimes §5.1 b/c на
-    // настоящий SPIR-V): материя падает СТРОГО по regime_down каждого из 6
-    // режимов; Zero гравитацией не двигает (живёт только диффузия). Ловит
-    // захардкоженную ось в правиле — класс дефектов из isotropy-law.
     {
         auto pour8 = [&](int cx, int cy, int cz) {
             const std::uint32_t ci =
@@ -775,9 +660,6 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
         for (GravityRegime r : regimes) {
             medium.clear_live();
             w.gravity().regime = r;
-            // Шаг сцен 12 клеток: с фронтиром (страницы впереди материи,
-            // 2026-08-27) масса летит свободно все 32 подтика = 4 клетки, и
-            // прежний шаг 6 позволял ±X-каплям долетать до соседнего пина.
             const int cx = 20 + rgn * 12, cy = 20, cz = 100;
             pour8(cx, cy, cz);
             for (int b = 0; b < 4; ++b) {
@@ -799,8 +681,6 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
             CHECK(against == 0);
             ++rgn;
         }
-        // Zero: гравитации нет — направленного сноса нет (диффузия могла
-        // размазать по соседям, но за 2 клетки по осям — пусто).
         medium.clear_live();
         w.gravity().regime = GravityRegime::Zero;
         const int zx = 20 + rgn * 12, zy = 20, zz = 100;
@@ -822,10 +702,6 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
     mirror.destroy();
 }
 
-// Карв АГНОСТИЧЕН к виду материи (владелец 2026-08-24): вода режется тем же
-// роллом, что бетон, — и наоборот, вырезанный твёрдый атом не уносит воду,
-// делившую с ним клетку (старый remove_key ронял страницу по пустой маске).
-// CPU-тест, GPU не нужен.
 void test_carve_agnostic() {
     static World w;
     const int cx = 30, cy = 30, cz = 30;
@@ -852,9 +728,6 @@ void test_carve_agnostic() {
     CHECK(carve_at(w, cx, cy, cz, 3, 3, 1, 256, 42, scratch, res));
     CHECK(sub_material_at(w, cx, cy, cz, 3, 3, 1) == kCellAir);
     CHECK(w.grid().mask(cx, cy, cz).test(sub_bit(3, 3, 0)));
-    // 2) Вырезанный бетонный бит УДАЛЯЕТСЯ (редакция владельца 2026-08-24:
-    //    никакого рождения субвокселей при разрушении) и НЕ уносит воду
-    //    клетки.
     CHECK(carve_at(w, cx, cy, cz, 0, 0, 0, 60000, 43, scratch, res));
     CHECK(!w.grid().mask(cx, cy, cz).test(sub_bit(0, 0, 0)));
     CHECK(sub_material_at(w, cx, cy, cz, 0, 0, 0) == kCellAir);
@@ -866,8 +739,6 @@ void test_carve_agnostic() {
     CHECK(sub_material_at(w, cx + 1, cy, cz, 0, 0, 0) == kCellAir);
     CHECK(sub_material_at(w, cx + 1, cy, cz, 7, 7, 7) == kMatWater);
 
-    // 4) Материализация ЧЕСТНА (швы у стен, фидбек владельца): у частичной
-    //    клетки без страницы дыры — ВОЗДУХ, не заливка базой.
     const int mx = cx + 3;
     w.grid().fill_cell(mx, cy, cz, kMatConcrete);
     w.grid().mask(mx, cy, cz).clear(sub_bit(1, 1, 1));
@@ -876,9 +747,6 @@ void test_carve_agnostic() {
     CHECK(mp[sub_bit(1, 1, 1)] == kCellAir);
     CHECK(mp[sub_bit(0, 0, 0)] == kMatConcrete);
 
-    // 5) Закон чтения и для ТИПА-СРЕДЫ (rubble-завал генератора, «блок
-    //    грязи»): частичная маска — дыры воздух и в sub_material_at, и в
-    //    материализации; пустая маска (вода после collapse) — весь тип.
     const int rx = cx + 5;
     w.grid().set_cell(rx, cy, cz, kMatRubble);
     w.grid().mask(rx, cy, cz).set(sub_bit(0, 0, 0));
@@ -891,10 +759,6 @@ void test_carve_agnostic() {
     w.grid().set_cell(ux, cy, cz, kMatWater); // пустая маска = вся вода
     CHECK(sub_material_at(w, ux, cy, cz, 3, 3, 3) == kMatWater);
 
-    // 5б) РЕГРЕССИЯ «вода не течёт вдоль стен» (владелец ловил ДВАЖДЫ):
-    //    карв ПОСЛЕДНЕГО масочного атома твёрдой клетки не смеет заливать
-    //    её фантомной базой — вся клетка обязана стать воздухом. Пустая
-    //    маска = «весь тип» ТОЛЬКО у материи сред; у твёрдого — воздух.
     const int lx2 = cx + 10;
     w.grid().fill_cell(lx2, cy, cz - 1, kMatConcrete); // двухклеточный якорь
     w.grid().fill_cell(lx2 + 1, cy, cz - 1, kMatConcrete);
@@ -905,17 +769,11 @@ void test_carve_agnostic() {
     CHECK(sub_material_at(w, lx2, cy, cz, 5, 5, 5) == kCellAir); // НЕ база!
     CHECK(w.grid().cell(lx2, cy, cz) == kCellAir); // схлопнулась в воздух
 
-    // 6) РЫХЛЫЕ ДВОЙНИКИ (решение владельца 2026-08-24): детач и писатели
-    //    конвертируют в двойника ИСХОДНИКА (вид сохраняется), среды и
-    //    небьющееся — сами себя.
     CHECK(kMatRubbleOf[kMatConcrete] == kMatRubbleConcrete);
     CHECK(kMatRubbleOf[kMatWater] == kMatWater);
     CHECK(kMatRubbleOf[kMatDoor] == kMatDoor);
     CHECK(material_is_medium(kMatRubbleConcrete)); // двойник движется строкой
 
-    // 7) ОДИН ЗАКОН СВЯЗНОСТИ НА ПИСАТЕЛЯХ: «шар» бетона в воздухе
-    //    конвертируется detach_scan'ом целиком — дальше его роняет автомат;
-    //    маски стоят (бит погаснет с первым ходом атома, S16.10).
     const int fx = cx + 8;
     CellType* fp = materialize_sub_page(w, macro_index(fx, cy, cz));
     for (int sx2 = 2; sx2 < 5; ++sx2)
@@ -929,14 +787,6 @@ void test_carve_agnostic() {
     CHECK(w.grid().mask(fx, cy, cz).test(sub_bit(2, 2, 2)));
 }
 
-// РЕПРО скрина владельца 2026-08-25: «клетки-квадраты, в которые вода не
-// идёт, хотя там пусто по субвокселям». Обрыв у БЕЗстраничного соседа:
-// клетка W стоит с водой в 3 слоя, сосед D — воздух без страницы. Блоки
-// Марголуса через границу W|D принадлежат W, но писать в D нельзя, пока
-// страница D не приедет швом (лаг kRbRegions кадров). Если за это время
-// у W не было ходов — тишина дорастает до сна, и НИКТО не будит W после
-// приезда страницы: обрыв 3:0 замерзает навсегда. Закон писателя обязывает
-// ленивую материализацию будить клетку И грани — вода обязана перелиться.
 void test_frontier_freeze(gpu::VulkanDevice& dev) {
     static World w;
     // Дно и бокс 2x1 вдоль +x: W=(80,80,5) с водой, D=(81,80,5) — воздух.
@@ -966,17 +816,10 @@ void test_frontier_freeze(gpu::VulkanDevice& dev) {
     CHECK(mirror.upload_all(w));
     static gpu::GpuMediumPass medium;
     CHECK(medium.init(&dev, GIGA_SHADER_DIR, mirror));
-    // Будим ТОЛЬКО столб над водой — его грани не трогают D: страница D
-    // обязана приехать честным GPU-путём (wake_next -> pack -> шов), как
-    // на фронте растекания в игре.
     const auto above = static_cast<std::uint32_t>(macro_index(80, 80, 6));
     medium.wake_cells(&above, 1, w, mirror);
 
     std::uint64_t substep = 0;
-    // ИГРОВОЙ каденс, не тестовый: кадры чередуют слоты (0/1, как
-    // kMaxFramesInFlight в игре) и половина кадров несёт НОЛЬ подтиков
-    // (60 fps против 31.25 подтиков/с) — класс «харнесс не как игра»
-    // дважды прятал баги петли (батчи по 8 и вечный слот 0).
     for (int b = 0; b < 80; ++b) {
         const std::uint32_t n = (b & 1) ? 0u : 4u;
         CHECK(run_batch(dev, mirror, medium, w, n, substep,
@@ -998,46 +841,15 @@ void test_frontier_freeze(gpu::VulkanDevice& dev) {
             if (wp[b2] == kMatWater) ++wq;
     std::printf("[medium_test] frontier: D page %s, water D %d + W %d\n",
                 dp ? "yes" : "NO", dq, wq);
-    // Масса не рождается и не тонет в шве; истаявшие одиночки (закон
-    // 2026-08-25) на счётчике.
     CHECK(dq + wq + int(medium.fade_total()) == kPoured);
     // Уровень: 192 кванта на 2 клетки дна — в D обязан стоять минимум слой
     // с запасом на рябь диффузии (полслоя).
     CHECK(dq >= 32);
-    medium.destroy(); // статики: Vulkan-объекты умирают ДО устройства
+    medium.destroy();
     mirror.destroy();
 }
 
-// РЕПРО скрина владельца 2026-08-25, механизм №2: ХВОСТ СПИСКА ЗА ОКНОМ
-// ПАКА. При live > kRbSlotCap пак покрывал только первые 8192 слота, а
-// порядок списка между подтиками почти стабилен (выжившие перепушиваются
-// раньше новых) — новорожденная клетка фронта вечно сидела в хвосте: не
-// пакуется -> не помечается -> не материализуется -> вода в неё не идёт.
-// Сцена: одеяло газа > kRbSlotCap клеток держит список толстым, потом
-// обрыв воды у безстраничного соседа — сосед обязан получить страницу
-// вращающимся окном пака и принять воду.
-// ДЛИННОЕ СВОБОДНОЕ ПАДЕНИЕ — репро жалобы владельца 2026-09-23: «раблы
-// падают долго в пустоте и просто ВСЕ застывают через несколько секунд;
-// если падают недалеко — не застывают».
-//
-// Почему этого не ловил test_frontier_freeze: там фронт проходит РОВНО ОДНУ
-// клетку вбок (W(80,80,5) -> D(81,80,5)), то есть проверяется первый шаг
-// раскрытия. Здесь материя идёт ДЕСЯТКИ клеток подряд вниз и обязана всю
-// дорогу получать страницы ВПЕРЁД себя. Гонится за ней единственный
-// потребитель — open_frontier(liveCis) ([gpu_medium_pass.cpp]), а узнаёт он
-// о летящем из обратного шва.
-//
-// Сцена: пустая колонна высотой kDrop клеток, дно снизу, рабл сверху.
-// Оракул не «долетело до дна» (это зависит от числа подтиков), а «НЕ ВСТАЛО
-// КОЛОМ»: фронт обязан спускаться, пока есть подтики. Меряем нижнюю занятую
-// клетку колонны на трёх отсечках — она обязана падать монотонно.
 void test_long_fall(gpu::VulkanDevice& dev) {
-    // ОСЬ ПАДЕНИЯ — ОТ ФРЕЙМА, НЕ ЛИТЕРАЛ. Закон изотропии: «вниз» это одно
-    // из восьми значений GravityRegime, ни одна ось не особенная, и этаж
-    // задаёт режим сам. Сцена ниже строится по Z только потому, что её
-    // выбрал ДЕФОЛТНЫЙ режим мира, и это здесь проверяется вслух: если
-    // дефолт однажды сменят, тест обязан покраснеть громко, а не молча
-    // мерить не ту ось.
     {
         const CellStep down = regime_down(World{}.gravity().regime);
         CHECK(down.x == 0 && down.y == 0 && down.z == -1);
@@ -1046,17 +858,6 @@ void test_long_fall(gpu::VulkanDevice& dev) {
     constexpr int kX = 40, kY = 40;
     constexpr int kTop = 100;   // клетка со стартовым раблом
 
-    // ДНА НЕТ ВООБЩЕ — мир пуст по всей колонне. Это и есть «падают долго в
-    // пустоте и через шов тора»: материя уходит вниз, заворачивается по z и
-    // идёт снова. Прошлая версия сцены клала плиту в 48 клетках ниже, рабл
-    // штатно долетал и ЛОЖИЛСЯ — жалоба не воспроизводилась.
-
-    // МАСШТАБ — вторая половина жалобы: падает КУСОК ДОМА, а не клетка.
-    // Одиночная колонна (прошлая версия) пролетала весь тор и не вставала.
-    // Плита kSlab x kSlab кладёт тысячи живых клеток разом — режим, в
-    // котором сосед по файлу test_seam_tail ловил «хвост списка за окном
-    // пака» (live > kRbSlotCap = 8192: пак покрывает первые 8192 слота, а
-    // не попавший в окно фронт не материализуется и материя в него не идёт).
     constexpr int kSlab = 44; // 44^2 = 1936 клеток материи + их округа
     SubField<CellType>& f =
         w.subfields().get_or_create<CellType>(kSubMaterialName);
@@ -1080,10 +881,6 @@ void test_long_fall(gpu::VulkanDevice& dev) {
     CHECK(medium.init(&dev, GIGA_SHADER_DIR, mirror));
     medium.wake_cells(seeds.data(), seeds.size(), w, mirror);
 
-    // ОТПЕЧАТОК КОЛОННЫ: какие z заняты нашей материей и сколько квантов.
-    // На торе «ниже» не абсолютно (z заворачивается), поэтому оракул строим
-    // не на координате, а на ДВИЖЕНИИ: отпечаток обязан меняться, пока есть
-    // подтики. Замерший отпечаток = встала колом, ровно жалоба владельца.
     auto column_print = [&]() {
         std::string out;
         for (int z = 0; z < kMacroDim; ++z) {
@@ -1112,9 +909,6 @@ void test_long_fall(gpu::VulkanDevice& dev) {
         if (b == 199) mark[0] = column_print();
         if (b == 399) mark[1] = column_print();
         if (b % 100 == 0) {
-            // СКОЛЬКО КОЛОНН ЕЩЁ СТОЯТ НА СТАРТЕ. Свободное падение без дна:
-            // через 1200 подтиков на исходной высоте не должно остаться
-            // НИЧЕГО. Всё, что там осталось, — встало колом.
             int stuck = 0, stuckQ = 0;
             for (std::uint32_t ci : seeds) {
                 const CellType* p = f.page(ci);
@@ -1145,24 +939,6 @@ void test_long_fall(gpu::VulkanDevice& dev) {
     CHECK(mark[1] != mark[0]);
     CHECK(mark[2] != mark[1]);
 
-    // ОРАКУЛ СОГЛАСИЯ ДВУХ КОПИЙ МИРА — жалоба владельца 2026-09-23
-    // «твёрдые куски застывают в пустоте, а коснёшься — падают дальше».
-    //
-    // Картинку игрок видит из GPU-зеркала, а ТВЁРДЫЕ ТЕЛА сталкиваются по
-    // CPU-маскам ([sim/rigid.cpp] mask(), [sim/physics.cpp]). CPU-маски
-    // обновляет только обратный шов. Когда его нагрузку резало окно
-    // kRbSlotCap = 8192, что в окно не влезло, на CPU оставалось СТАРЫМ, то
-    // есть твёрдым (с 2026-12-02 нагрузка — снимок целиком, test_seam_snapshot).
-    // Тогда обломок упирался в призрачную клетку в визуально
-    // пустом месте, дрожит на ней (замер владельца: noisy 1292 из 1394
-    // бодрых при quiet-no-touch = 0, то есть контакт ЕСТЬ), а внешний
-    // импульс сдвигает его с призрака, и он падает дальше.
-    //
-    // Эта сцена держит live выше окна НАРОЧНО (плита 44x44 даёт ~10k живых
-    // против 8192 слотов) — режим, где расхождение проявлялось бы, если бы
-    // оно было; теперь в нём же автомат ждёт шов. verify() читает каждый буфер
-    // зеркала назад и сверяет с CPU-правдой побитово; в тестах его до
-    // сегодня не звал никто.
     const bool mirrorAgrees = mirror.verify(w);
     std::printf("[medium_test] long fall: зеркало против CPU — %s\n",
                 mirrorAgrees ? "СОГЛАСНЫ" : "РАСХОДЯТСЯ");
@@ -1172,22 +948,7 @@ void test_long_fall(gpu::VulkanDevice& dev) {
     mirror.destroy();
 }
 
-// РАБЛ СКВОЗЬ ПРОРЕЗАННУЮ ДЫРУ — самый близкий к жалобе владельца сценарий
-// 2026-09-23: «вырезал дырку в хруще, куски упали и на полпути застыли».
-//
-// Чем отличается от test_long_fall выше, и почему это важно: там материя
-// падала в ЧИСТОЙ пустоте и я будил её рукой. Здесь всё как в игре —
-// настоящее перекрытие, настоящий carve_sphere, пробуждение РЕЗУЛЬТАТОМ
-// КАРВА (`wake_cells(dirtyCells)`, ровно как main.cpp), падение сквозь
-// узкую апертуру в твёрдой геометрии и пустота под ней.
-//
-// Оракул тот же и единственный: без дна материя обязана ехать, пока есть
-// подтики. Всё, что осталось на стартовой высоте через 1200 подтиков, —
-// встало колом.
 void test_rubble_through_aperture(gpu::VulkanDevice& dev) {
-    // Та же оговорка про ось, что у test_long_fall выше: сцена по Z законна
-    // ровно пока дефолтный режим мира — NegZ, и это утверждается, а не
-    // подразумевается.
     {
         const CellStep down = regime_down(World{}.gravity().regime);
         CHECK(down.x == 0 && down.y == 0 && down.z == -1);
@@ -1299,9 +1060,6 @@ void test_seam_tail(gpu::VulkanDevice& dev) {
             const auto ci =
                 static_cast<std::uint32_t>(macro_index(x, y, 21));
             CellType* pg = f.ensure_page(ci, w.grid().types()[ci]);
-            // Плита 8x8x2 НЕПРЕРЫВНА через границы клеток: у нутра всегда
-            // есть блокомейт — закон истаивания одиночек (2026-08-25) ест
-            // только кромку, островки 4x4 испарились бы целиком.
             for (int sy = 0; sy < 8; ++sy)
                 for (int sx = 0; sx < 8; ++sx)
                     for (int sz = 0; sz < 2; ++sz)
@@ -1333,9 +1091,6 @@ void test_seam_tail(gpu::VulkanDevice& dev) {
     static gpu::GpuMediumPass medium;
     CHECK(medium.init(&dev, GIGA_SHADER_DIR, mirror));
 
-    // Будим одеяло волнами под кап инжекта, ПОТОМ воду — газ занимает
-    // голову списка, клетки воды достаются хвосту (порядок как в игре:
-    // старожилы впереди).
     std::vector<std::uint32_t> wave;
     std::uint64_t substep = 0;
     for (int y = 16; y < 112; ++y) {
@@ -1352,10 +1107,6 @@ void test_seam_tail(gpu::VulkanDevice& dev) {
     }
     const auto above = static_cast<std::uint32_t>(macro_index(60, 60, 6));
     medium.wake_cells(&above, 1, w, mirror);
-    // Пик списка ловится ПО ХОДУ прогона: с фронтиром (2026-08-27) осевшая
-    // вода честно засыпает, и к концу лист садится ниже окна — прежний пин
-    // «в конце всё ещё > окна» был прокси, живым за счёт замороженных
-    // границ. Свойство теста — «окно вращалось» — меряется пиком.
     std::uint32_t peakList = 0;
     for (int b = 0; b < 60; ++b) {
         CHECK(run_batch(dev, mirror, medium, w, 4, substep));
@@ -1376,16 +1127,10 @@ void test_seam_tail(gpu::VulkanDevice& dev) {
     CHECK(peakList > gpu::GpuMediumPass::kRbSlotCap);
     CHECK(dq >= 32);
     (void)kPoured;
-    medium.destroy(); // статики: Vulkan-объекты умирают ДО устройства
+    medium.destroy();
     mirror.destroy();
 }
 
-// ЗАКОН ИСТАИВАНИЯ ОДИНОЧЕК (владелец 2026-08-25): подвижный атом без
-// единого атома СВОЕГО материала в блоке Марголуса тает роллом с шансом,
-// обратным массе кванта (kMatMedium.z, вывод в кодогене). Одинокий квант
-// газа живёт ~секунду — за 640 подтиков шанс выжить ~1e-9; счётчик
-// истаиваний обязан сойтись с массой РОВНО. Плотная вода (полная клетка)
-// не тает: у каждого атома блокомейт в любой фазе.
 void test_lone_fade(gpu::VulkanDevice& dev) {
     static World w;
     // Камера: пол, одинокий квант газа в воздухе + полная клетка воды.
@@ -1397,10 +1142,6 @@ void test_lone_fade(gpu::VulkanDevice& dev) {
     const auto gCell = static_cast<std::uint32_t>(macro_index(41, 41, 31));
     CellType* gp = f.ensure_page(gCell, w.grid().types()[gCell]);
     gp[sub_bit(4, 4, 0)] = kMatToxicGas; // одиночка — обязан истаять
-    // Полная клетка воды В СКЛЕПЕ (стены+потолок): двигаться некуда, ни
-    // один атом не одинок ни в одной фазе — масса обязана держаться РОВНО.
-    // (Открытая клетка растекается по платформе, крошит одиночек на краях
-    // и честно истаивает по закону — для пина «вечна» нужна плотность.)
     for (int dx = -1; dx <= 1; ++dx)
         for (int dy = -1; dy <= 1; ++dy)
             if (dx != 0 || dy != 0)
@@ -1431,9 +1172,6 @@ void test_lone_fade(gpu::VulkanDevice& dev) {
     for (std::uint32_t ci = 0; ci < kMacroCells; ++ci) {
         const CellType* pg = f.page(ci);
         if (!pg) {
-            // Закон чтения бесстраничной (S16.1): полная однородная материя
-            // среды (вода после collapse_uniform_cursor_step) хранится в
-            // базовом типе при пустой маске.
             if (w.grid().masks()[ci].empty()) {
                 const CellType t = w.grid().types()[ci];
                 if (t == kMatToxicGas) gas += kSubVoxels;
@@ -1451,29 +1189,14 @@ void test_lone_fade(gpu::VulkanDevice& dev) {
     CHECK(gas == 0);                        // одиночка истаяла
     CHECK(water == 512);                    // плотное — вечно, ровно
     CHECK(medium.fade_total() == 1);        // истаяла ровно одиночка
-    medium.destroy(); // статики: Vulkan-объекты умирают ДО устройства
+    medium.destroy();
     mirror.destroy();
 }
 
-// ПЕРЕХОДЫ МАТЕРИИ (CANON S16, владелец 2026-12-01: своя таблица
-// data/transitions.csv, первым шагом — только текучее). Склепы — замкнутые
-// клетки, атомам некуда уйти, поэтому масса атомов сходится РОВНО: всё, что
-// было, — это сейчас какой-то материал или ушло в воздух счётчиком fade.
-//  A  огонь слоем наверху + топливо 448: пожар идёт вниз по топливу и гаснет
-//     сам (дым тяжелее огня и ложится на топливо — склеп задыхается), огня
-//     в конце 0, топлива сгорело — и счёт сходится;
-//  B  топливо 512 без огня: самовозгорания нет — вечно 512;
-//  C  вода 511 + огонь: вода гасит, огня 0, вода не тронута (511);
-//  D  24 склепа «дым 511 + огонь под потолком»: НИЧЕГО не движется (огонь
-//     легче дыма, воздуха нет — ни всплыть, ни расползтись), клетку меняет
-//     только переход. Без НЕПОКОЙНОЙ материи клетка засыпает через
-//     kSleepSubsteps тихих подтиков с живым пламенем (шанс пережить окно
-//     ~0.3 у каждого склепа, у всех 24 — ~1e-4) — догореть обязаны все.
 void test_transitions(gpu::VulkanDevice& dev) {
     static World w;
     SubField<CellType>& f =
         w.subfields().get_or_create<CellType>(kSubMaterialName);
-    // Склепы по решётке шага 2: стены, пол и потолок — бетон.
     constexpr int kX0 = 60, kY0 = 60, kZ = 31, kNX = 7, kNY = 4; // 28 склепов
     for (int x = kX0 - 1; x <= kX0 + 2 * kNX - 1; ++x)
         for (int y = kY0 - 1; y <= kY0 + 2 * kNY - 1; ++y)
@@ -1519,8 +1242,6 @@ void test_transitions(gpu::VulkanDevice& dev) {
     }
     drain_seam(dev, mirror, medium, w, substep);
 
-    // Счёт по материалам в клетке; закон чтения бесстраничной (S16.1):
-    // однородная материя среды — базовый тип при пустой маске.
     auto count = [&](std::uint32_t ci, CellType m) {
         const CellType* pg = f.page(ci);
         if (!pg)
@@ -1557,16 +1278,10 @@ void test_transitions(gpu::VulkanDevice& dev) {
     CHECK(cFire == 0 && cWater == 511); // вода гасит, сама не тратится
     CHECK(dFire == 0);                 // непокойная клетка не уснула с пламенем
     CHECK(all + static_cast<int>(medium.fade_total()) == poured); // масса ровно
-    medium.destroy(); // статики: Vulkan-объекты умирают ДО устройства
+    medium.destroy();
     mirror.destroy();
 }
 
-// БАГ ВЛАДЕЛЬЦА 2026-08-26 «дыра переехала»: карв против шва В ПОЛЁТЕ.
-// Живая клетка пакуется каждый кадр; CPU-карв бьёт её между паком и
-// применением; стейл-регион (запакован ДО карва) применяется ПОСЛЕ и
-// воскрешал выбитые атомы в CPU-каноне — дыра «затягивалась», рядом
-// оставалась свежая: выглядело сдвигом дыры. Гейт свежести: клетка с
-// CPU-записью на/после поколения пака не перезаписывается.
 void test_carve_vs_seam(gpu::VulkanDevice& dev) {
     static World w;
     for (int x = 99; x <= 101; ++x)
@@ -1576,18 +1291,11 @@ void test_carve_vs_seam(gpu::VulkanDevice& dev) {
     w.grid().fill_cell(101, 100, 51, kMatConcrete);
     w.grid().fill_cell(100, 99, 51, kMatConcrete);
     w.grid().fill_cell(100, 101, 51, kMatConcrete);
-    // Потолок: без него вода за 10 батчей выбурливала из клетки поверх
-    // стенок, и к карву воскрешать было нечего (пустой стейл == пустой
-    // свежий — тест не отличал). Диагонали не текут (свопы осевые).
     w.grid().fill_cell(100, 100, 52, kMatConcrete);
     const auto wCell = static_cast<std::uint32_t>(macro_index(100, 100, 51));
     SubField<CellType>& f =
         w.subfields().get_or_create<CellType>(kSubMaterialName);
     CellType* pg = f.ensure_page(wCell, w.grid().types()[wCell]);
-    // НЕРОВНАЯ поверхность (слой + полслоя): полные слои в склепе спят
-    // (плотное вверх нельзя, латералей нет — ходов ноль), а живость клетки
-    // в момент карва — суть гонки: спящую не пакуют. Латеральная диффузия
-    // полуслоя жива вечно (как поверхность бассейна).
     for (int sx = 0; sx < 8; ++sx)
         for (int sy = 0; sy < 8; ++sy) {
             pg[sub_bit(sx, sy, 0)] = kMatWater;
@@ -1624,9 +1332,6 @@ void test_carve_vs_seam(gpu::VulkanDevice& dev) {
     mirror.mark_dirty(&wCell, 1);
     medium.wake_cells(&wCell, 1, w, mirror);
 
-    // Окно гонки — ДВА следующих кадра: они потребляют регионы, записанные
-    // ДО карва (полные воды). Батчи с нулём подтиков: флеш+пак без движения
-    // материи — чистое воспроизведение «стейл-шов против свежего карва».
     for (int b3 = 0; b3 < 2; ++b3) {
         CHECK(run_batch(dev, mirror, medium, w, 0, substep));
         medium.apply_readback(w, mirror);
@@ -1646,12 +1351,6 @@ void test_carve_vs_seam(gpu::VulkanDevice& dev) {
     std::printf("[medium_test] carve vs seam: resurrected %d\n", resurrected);
     CHECK(resurrected == 0); // выбитое НЕ воскресает стейл-швом
 
-    // ФАЗА 2 — ЗАТОР СТЕЙДЖИНГА (вторая половина бага «дыра заросла»):
-    // гейт «от момента записи» ломался, когда окно стейджинга (12 МиБ)
-    // не довозило карв тем же кадром: пак, записанный МЕЖДУ записью и её
-    // доставкой, нёс до-карвную воду. Забиваем очередь ~11.5k страничных
-    // клеток С МЛАДШИМИ ci (флеш сортирует по ci — карв в хвосте окна),
-    // карвим, гоним кадры: вода не смеет вернуться.
     {
         CellType* wp2 = f.page(wCell);
         for (int sx = 0; sx < 8; ++sx)
@@ -1697,32 +1396,11 @@ void test_carve_vs_seam(gpu::VulkanDevice& dev) {
                     carved2, res2);
         CHECK(res2 == 0); // затор не возвращает до-карвную воду
     }
-    medium.destroy(); // статики: Vulkan-объекты умирают ДО устройства
+    medium.destroy();
     mirror.destroy();
 }
 
-// ---------------------------------------------------------------------------
-// ИГРОВОЙ КАДЕНС (остаток п.1 core-stabilization.md, решение владельца
-// 2026-08-27: «тест до правок, не менять вслепую»). Весь этот файл гоняет
-// автомат батчами по 8 подтиков при frameSlot=0; кадр игры (main.cpp,
-// «МИР-АВТОМАТ: подтики, назревшие по сим-часам») дёргает 0..4 подтика с
-// чередованием слота 0/1 и швом каждый кадр. Фаза Марголуса — функция НОМЕРА
-// подтика (base), не нарезки на батчи и не слота кадра, и потому каденсы
-// ОБЯЗАНЫ давать БИТ-ИДЕНТИЧНЫЙ CPU-канон — это закон владельца 2026-08-27
-// («в игре ничего не должно зависеть от кадра»). Первая версия этого теста
-// поймала расхождение (125 против 121 кванта): ленивая материализация ждала
-// КАДРАМИ («кадр-два»), и фронт пересекал границы нераскрытых клеток на
-// разных номерах подтиков — скорость воды зависела от fps. Вылечено
-// фронтиром ([gpu_medium_pass.cpp] apply_readback: страницы соседей живых
-// клеток строятся ВПЕРЕДИ материи, гейт не срабатывает). Дополнительно
-// пинится то, что верно при любом каденсе: масса точна (подвижная +
-// истаявшая == налитой) и форма (вся вода в бассейне). Этот пин обязан
-// стоять ДО правок сна сред (макро-дельта) и будильника налива.
-
 void cadence_build_scene(World& w, std::uint32_t& pourCell) {
-    // Бассейн 10x10 с бортами — вторая копия сцены первого теста в ДРУГОМ
-    // углу тора: статики миров живут до конца процесса, сцены не должны
-    // пересекаться.
     for (int x = 24; x < 34; ++x)
         for (int y = 24; y < 34; ++y) {
             w.grid().fill_cell(x, y, 4, kMatConcrete);
@@ -1831,9 +1509,6 @@ void test_cadence_equivalence(gpu::VulkanDevice& dev) {
         static gpu::GpuMediumPass medium;
         CHECK(medium.init(&dev, GIGA_SHADER_DIR, mirror));
         medium.wake_cells(&pourCell, 1, w, mirror);
-        // Паттерн покрывает весь игровой диапазон: пустые кадры (owed 0 —
-        // шов едет и без подтиков), обычные 1-2, и 3-4 после лага (кап 8
-        // покрыт каденсом А).
         static const std::uint32_t kPat[8] = {1, 0, 2, 1, 0, 4, 3, 1};
         std::uint64_t substep = 0;
         std::uint32_t frame = 0;
@@ -1869,14 +1544,6 @@ void test_cadence_equivalence(gpu::VulkanDevice& dev) {
     CHECK(water[0] == water[1]);  // и кванты сходятся квант в квант
 }
 
-// БЮДЖЕТНЫЙ ДИСПАТЧ (markoaudit/plans/big-judge.md D, закон владельца
-// 2026-08-30): за подтик исполняется ~total/stride слотов, остальные
-// переносятся замороженными. Что запинено: (1) МАССА точна под бюджетом —
-// заморозка не теряет и не плодит атомы; (2) ДЕТЕРМИНИЗМ — два бюджетных
-// прогона бит-в-бит (расписание — чистая функция номера подтика);
-// (3) БЮДЖЕТ КУСАЕТ — тесный бюджет даёт ДРУГУЮ траекторию, чем полный
-// темп (мутация «slot_budgeted всегда true» роняет ровно этот CHECK);
-// (4) вся вода в бассейне — заморозка не телепортирует материю.
 void test_budget_dispatch(gpu::VulkanDevice& dev) {
     constexpr std::uint64_t kSub = 200;
     constexpr std::size_t kPoured = 128;
@@ -1928,13 +1595,6 @@ void test_budget_dispatch(gpu::VulkanDevice& dev) {
     CHECK(dig[0] != dig[1]); // бюджет кусает: тесный темп != полный
 }
 
-// flow РЫХЛОГО = 1.0 (решение владельца 2026-09-01): осыпь ЛАВИННА на
-// масштабе подтика и ДОСТИГАЕТ СНА — прежние 0.1 кодировали угол откоса в
-// вероятность, а угол держит сама геометрия ската Марголуса; вероятность
-// лишь растягивала осадку в «плач» редкими каплями, и куча не могла
-// заснуть (плейтест владельца: «рабл словно плачет субвокселями»).
-// Гейт СКОРОСТИ СНА: столб рыхлого оседает и live пустеет за 10 батчей
-// (80 подтиков = 2.5 с); мутация flow 0.1 оставляет live непустым.
 void test_rubble_settles_fast(gpu::VulkanDevice& dev) {
     static World w;
     for (int x = 40; x < 46; ++x)
@@ -1974,20 +1634,8 @@ void test_rubble_settles_fast(gpu::VulkanDevice& dev) {
                 "fade %u\n",
                 liveEarly, liveTail[0], liveTail[1], liveTail[2],
                 medium.fade_total());
-    // ЗОМБИ-НОЛЬ (плановый гейт «Автомат-2» инкр. 2): лавина осела — live
-    // РОВНО НОЛЬ, не «≤8». Прежний хвост 2 клетки был вечными зомби-
-    // владельцами граничных блоков (их держал face-пуш в списке); правило
-    // «+7» гейта исполняет владельца, пока сосед активен, ДЕРЖАТЬ его
-    // бодрым не нужно — класс умер по построению. И стабильно три батча:
-    // «плач» (редкие капли, будящие клетки) мёртв.
     CHECK(liveTail[2] == 0);
     CHECK(liveTail[0] == liveTail[1] && liveTail[1] == liveTail[2]);
-    // ЛАВИННОСТЬ (пересдано инкрементом 2 «Автомат-2»): в битовом мире
-    // live к 40-му подтику законно несёт дозревающую тишину (клетка активна
-    // 16 тихих подтиков после последнего хода — «финал обязан успеть в
-    // pack»), поэтому мера — ПОЛНЫЙ СОН к подтику 56: последний ход лавины
-    // ~26-й подтик + порог 16 + гало-хвост < 56 (кривая замера: батчи
-    // 0,0,32,32,12,8,0...). Тянущийся скат (flow 0.1) капает и после 56-го.
     CHECK(liveEarly == 0);
     drain_seam(dev, mirror, medium, w, substep);
     // Масса точна: осевшее в CPU-каноне + истаявшие одиночки == налитому.
@@ -2006,15 +1654,6 @@ void test_rubble_settles_fast(gpu::VulkanDevice& dev) {
     mirror.destroy();
 }
 
-// ==== ИНКРЕМЕНТ 2 «АВТОМАТ-2»: исполнение от битсета (medium-bitmask.md) ===
-// Гейт-сверка нервной системы: словный гейт обязан пересобирать список-
-// однодневку РОВНО как дилатацию битсета правилом «бит мой | 7
-// „+"-соседей». Протокол: батч 8 → idle → читаем битсет B → батч 1 (его
-// гейт стартует от B) → список и счёт обязаны равняться CPU-дилатации B.
-// Сцена несёт оба класса материи (вода растекается и спит нутром, рыхлое
-// осыпается и спит целиком) + инжект спящей клетки посреди прогона.
-// (Эволюция сверки инкремента 1 «биты == следующему списку»: список стал
-// ПРОИЗВОДНОЙ битсета, сверяем производство.)
 void test_bitset_execution(gpu::VulkanDevice& dev) {
     constexpr std::uint32_t kCells = static_cast<std::uint32_t>(kMacroCells);
     static World w;
@@ -2108,13 +1747,6 @@ void test_bitset_execution(gpu::VulkanDevice& dev) {
     mirror.destroy();
 }
 
-// ==== ИНКРЕМЕНТ 3 «АВТОМАТ-2»: сон-состояние (medium-bitmask.md) ===========
-// ГЕЙТ «ВИСЯКИ» (план §3.3, корень В1 плейтеста «первый раз идеально, потом
-// висяки»): куча оседает и ЗАСЫПАЕТ (тишина насыщена) → карв нижнего слоя
-// путём игры (страница + mark_dirty + wake_cells) → верх ОБЯЗАН упасть и
-// доспать: ни одного атома без опоры, масса точна, live снова 0. До
-// инкремента 3 разбуженная писателем клетка получала РОВНО ОДИН подтик
-// (settle видел зрелую тишину и усыплял обратно) — нижний слой висел.
 void test_recarve_no_floating(gpu::VulkanDevice& dev) {
     static World w;
     for (int x = 60; x < 66; ++x)
@@ -2146,11 +1778,6 @@ void test_recarve_no_floating(gpu::VulkanDevice& dev) {
     drain_seam(dev, mirror, medium, w, substep);
     CHECK(medium.live_count() == 0); // куча уснула, тишина насыщена
 
-    // СДВИГ НА НЕЧЁТНУЮ ФАЗУ: первый подтик после карва обязан быть
-    // НЕудачным для падения (off_z=1 — пара z (1,2), верхний атом
-    // неподвижен), иначе детерминированное расписание маскирует корень В1
-    // удачной чётностью (атом падает первым же подтиком и сам ставит себе
-    // changed — мутация «инжект не гасит часы» оставалась зелёной).
     CHECK(run_batch(dev, mirror, medium, w, 1, substep));
     substep += 1;
 
@@ -2213,13 +1840,6 @@ void test_recarve_no_floating(gpu::VulkanDevice& dev) {
     mirror.destroy();
 }
 
-// ГЕЙТ «СХОДИМОСТЬ ПОД БЮДЖЕТОМ» (план §3.1, петля К2 — доказана A/B на
-// сейве владельца: с бюджетом live рос без плато, потому что часы тишины
-// замерзали у неисполненных и сток сна делился на страйд). Тесный бюджет 2
-// при live ~30-50: физика честно замедлена в разы, но СТОК СНА работает на
-// полной скорости у тихих — башня рыхлого ОБЯЗАНА доспать до нуля за
-// разумное число подтиков. Расписание бюджета детерминировано (хеш клетки
-// и подтика) — номер батча сна воспроизводим бит-в-бит.
 void test_sleep_under_budget(gpu::VulkanDevice& dev) {
     static World w;
     for (int x = 40; x < 46; ++x)
@@ -2271,15 +1891,6 @@ void test_sleep_under_budget(gpu::VulkanDevice& dev) {
     mirror.destroy();
 }
 
-// ==== ИНКРЕМЕНТ 4 «АВТОМАТ-2»: фильтры будильников (В2) ====================
-// ПОЛНОМАСОЧНАЯ клетка РЫХЛОГО видима будильникам: прежний фильтр «full()
-// = статика» писался до подвижного рабла и делал клетку, целиком забитую
-// рыхлым (маска полна, flow 1.0), невидимой ВСЕМ будильникам — её нельзя
-// было ни разбудить, ни опейджить (вечный монолит, разбиваемый только
-// прямым карвом). Стенд: полнорабловая клетка в воздухе над плитой →
-// wake_cells (путь писателя) → рыхлое ОБЯЗАНО высыпаться и доспать. Три
-// ноги фильтра (wake_cells / touch дренажа / open_frontier) — мутации
-// поштучно, каждая оставляет монолит висеть.
 void test_full_rubble_wakes(gpu::VulkanDevice& dev) {
     static World w;
     for (int x = 70; x < 76; ++x)
@@ -2342,46 +1953,7 @@ void test_full_rubble_wakes(gpu::VulkanDevice& dev) {
     mirror.destroy();
 }
 
-// ==== ХОД E (matwej.md §9.4/§10): КАНАЛ ЗАПРОСА СТРАНИЦЫ ===================
-// РЕЖИМ, КОТОРОГО НЕ ПОКРЫВАЛ НИ ОДИН ТЕСТ (§10 п.9). Сцены пинов наливают
-// 128 клеток (cadence_build_scene) и держат список НИЖЕ окна пака, то есть
-// `chunks == 1` всегда. А живой баг владельца («раблы падают долго в пустоте
-// и ВСЕ застывают») живёт ровно при `chunks > 6`: пак крутит окно по списку
-// (`start = (rbGen % chunks) * kRbSlotCap`), фронтир кормится РОВНО окном,
-// значит клетка получает округу раз в `chunks` кадров; шар фронтира глубиной
-// kFrontierRadius = 6 клеток, а материя идёт клетку за кадр — при chunks > 6
-// фронт упирается в нераскрытую страницу, через kSleepSubsteps = 16 тихих
-// подтиков УСЫПАЕТ, и больше её не будит НИКТО (спящая клетка выходит из
-// списка ⇒ не пакуется ⇒ не материализуется). Соседний test_seam_tail
-// держит список выше ОДНОГО окна и ловит другое: что хвост вообще доезжает.
-//
-// ЧЕМ СЦЕНА ДЕРЖИТ СПИСОК ТОЛСТЫМ ДЁШЕВО: гейт исполняет «бит мой | 7
-// „+"-соседей», поэтому ОДНА активная клетка тянет в список свои восемь —
-// решётка «через клетку» по всем трём осям даёт ×8 слотов на страницу.
-// Балласт из 24x24x18 = 10368 активных клеток даёт ~82944 исполнимых =
-// chunks 11 при окне 8192. Каждая клетка балласта — ЗАПЕРТАЯ вода: полный
-// нижний слой субвокселей (блокомейты — закон истаивания одиночек не ест) и
-// полуслой над ним, который вечно тасуется латеральной диффузией (p = 0.25)
-// ⇒ kActChanged каждый подтик ⇒ клетка НЕ ЗАСЫПАЕТ до конца прогона. Вокруг
-// решётки бетон с запасом 6 клеток: шар фронтира не выходит за полнотвёрдое,
-// и сцена стоит 10368 страниц, а не сотни тысяч.
-//
-// ОБРАТНАЯ ПОЛЯРНОСТЬ — чем прогнать: в
-// `GpuMediumPass::drain_page_requests` ([render/gpu_medium_pass.cpp])
-// закомментировать ОДИН вызов `open_frontier(...)`, оставив счёт и чтение
-// головы. Мутация тогда снимает РОВНО лечение, а не прибор: GPU по-прежнему
-// просит страницы и CPU по-прежнему их считает (чеки «канал звучал»
-// остаются зелёными — иначе красный не отличить от «голода не было»), но
-// страницы не выделяются. Падающая материя упрётся в нераскрытую страницу,
-// через 16 тихих подтиков уснёт и встанет колом — красными станут РОВНО
-// «раскрыто страниц», «не замерла между отсечками» и «дальность».
-// (Снести весь вызов drain_page_requests из apply_readback — мутация
-// грубее: она гасит и прибор, тест краснеет, но уже не показывает, что
-// именно сломано.)
 void test_page_request_channel(gpu::VulkanDevice& dev) {
-    // Ось падения — ОТ ФРЕЙМА, не литерал (та же оговорка, что у
-    // test_long_fall): сцена по Z законна ровно пока дефолтный режим мира —
-    // NegZ, и это утверждается, а не подразумевается.
     {
         const CellStep down = regime_down(World{}.gravity().regime);
         CHECK(down.x == 0 && down.y == 0 && down.z == -1);
@@ -2390,12 +1962,6 @@ void test_page_request_channel(gpu::VulkanDevice& dev) {
     SubField<CellType>& f =
         w.subfields().get_or_create<CellType>(kSubMaterialName);
 
-    // --- БАЛЛАСТ: список исполнимых выше ДВУХ окон пака, и не на миг ------
-    // Клеток балласта МЕНЬШЕ слотов шва (24·24·12 = 6912 < kRbSlotCap): его
-    // вода меняется каждый подтик, и при 24·24·18 = 10 368 меченых за кадр
-    // больше окна — автомат ждёт шов через кадр (test_seam_snapshot),
-    // материя идёт вдвое медленнее, фронтир успевает, и голода, ради
-    // которого сцена, нет. Список (гало «+7») остаётся ~55k = 7 окон.
     constexpr int kLatXY = 24;  // клеток решётки по x и y
     constexpr int kLatZ = 12;   // и по z
     constexpr int kOrg = 8;     // угол решётки
@@ -2428,16 +1994,7 @@ void test_page_request_channel(gpu::VulkanDevice& dev) {
                 ballast.push_back(ci);
             }
 
-    // --- ПАДАЮЩАЯ МАТЕРИЯ, ВДАЛИ ОТ БАЛЛАСТА ------------------------------
-    // ДНА НЕТ (форма test_long_fall): материя обязана ехать, пока есть
-    // подтики. Оракул — самая глубокая клетка с раблом в каноне; канон —
-    // снимок GPU, отстающий на kRbRegions кадров (снимок шва 2026-12-02,
-    // test_seam_snapshot; прежде он отставал на оборот окна и терял/удваивал
-    // кванты), поэтому глубже, чем материя есть, он её не покажет.
     constexpr int kFx = 96, kFy = 96, kTop = 100;
-    // Полоса сканирования: 56 кадров по 8 подтиков двигают материю не больше
-    // чем на 56 клеток (1 субвоксель/подтик), от z=100 это z=44 — шов тора
-    // не задействован, «глубже» читается абсолютно.
     constexpr int kBottom = 40;
     // Ширина: столб 2x2 клетки, рыхлое с flow = 1.0 расползается скатом уже
     // в полёте — берём 6 клеток запаса в каждую сторону.
@@ -2458,14 +2015,6 @@ void test_page_request_channel(gpu::VulkanDevice& dev) {
             fallSeeds.push_back(ci);
         }
 
-    // --- ПЛОЩАДКИ: УЛЁГШЕЕСЯ ДОЕЗЖАЕТ ДО КАНОНА И ПРИ ТОЛСТОМ СПИСКЕ -------
-    // Осевшая куча засыпает через два кадра и выпадает из списка гейта. С
-    // законом S16.10 («падающее — не геометрия») недоставленная маска — это
-    // куча, которую видно и сквозь которую ходят. Доставку держит скан пака
-    // по всему миру (снимок шва 2026-12-02): меченая клетка едет и уснувшей.
-    // Площадок шесть, по z они перемежают слои балласта — их места в списке
-    // попадают в разные окна. ПОЛЯРНОСТЬ: скан пака по окну списка вместо
-    // мира — канон теряет кучи (test_seam_snapshot краснеет тем же).
     constexpr int kPads = 6, kPadX = 100, kPadY = 20;
     constexpr std::uint32_t kPadTower = 2 * 2 * 8;
     std::vector<std::uint32_t> padSeeds;
@@ -2509,9 +2058,6 @@ void test_page_request_channel(gpu::VulkanDevice& dev) {
         return minZ;
     };
 
-    // Будим балласт: очередь будильника режется бюджетом инжекта и честно
-    // ПЕРЕНОСИТСЯ, поэтому кадров ФИКСИРОВАННОЕ число (счёт чеков обязан
-    // быть константой прогона, а не функцией порции).
     std::uint64_t substep = 0;
     medium.wake_cells(ballast.data(), ballast.size(), w, mirror);
     for (int b = 0; b < 12; ++b) {
@@ -2528,18 +2074,11 @@ void test_page_request_channel(gpu::VulkanDevice& dev) {
     std::uint32_t listAt[3] = {0, 0, 0};
     int frontAt[3] = {0, 0, 0};
     std::uint32_t quantaAt[3] = {0, 0, 0};
-    // Кадры по 8 подтиков (кап догона): материя идёт КЛЕТКУ ЗА КАДР — тот
-    // самый темп, против которого вращение окна и проигрывает. 56 кадров =
-    // двойной запас к 20 клеткам с хиккапом в кадр на каждый голодный рубеж.
     for (int b = 0; b < 56; ++b) {
         CHECK(run_batch(dev, mirror, medium, w, 8, substep));
         substep += 8;
         medium.apply_readback(w, mirror);
         if (medium.list_total() > peakList) peakList = medium.list_total();
-        // Отсечки выведены, когда канон отставал на оборот окна (chunks = 11
-        // кадров) + возраст применения региона (kRbRegions = 3) + кадр на
-        // голодный рубеж. Со снимком шва (2026-12-02) канон отстаёт ровно на
-        // kRbRegions — отсечки остались запасом, а не монеткой по фазе окна.
         const int mark = b == 15 ? 0 : (b == 27 ? 1 : (b == 55 ? 2 : -1));
         if (mark >= 0) {
             listAt[mark] = medium.list_total();
@@ -2571,12 +2110,6 @@ void test_page_request_channel(gpu::VulkanDevice& dev) {
                 static_cast<unsigned long long>(medium.page_req_pages()),
                 medium.page_req_frames());
 
-    // Площадки: в каноне каждая куча лежит и несёт биты (закон маски в округе
-    // приёмника: бит ⟺ твёрдая фаза), а в клетке-истоке не осталось призрака
-    // ушедшей материи. ТОЧНОЙ МАССЫ ЗДЕСЬ НЕТ НАМЕРЕННО: одиночка рыхлого
-    // законно истаивает (fade общий на всю сцену — по куче его не разложить;
-    // точную массу держит test_seam_snapshot). Замер до снимка шва: чек
-    // «легло ровно 192» краснел в 4 прогонах из ~50 — один законный fade.
     int padLaid = 0, padLawBreak = 0, padGhosts = 0, padsWithPile = 0;
     for (int k = 0; k < kPads; ++k) {
         const int z = kOrg + 2 + 6 * k;
@@ -2619,10 +2152,6 @@ void test_page_request_channel(gpu::VulkanDevice& dev) {
     CHECK(listAt[0] > 2 * cap);
     CHECK(listAt[1] > 2 * cap);
     CHECK(listAt[2] > 2 * cap);
-    // ФРОНТ ДЕЙСТВИТЕЛЬНО ГОЛОДАЛ: канал звучал. Эти два чека про ПРИБОР и
-    // шейдерную половину — они остаются зелёными при мутации лечения
-    // (см. шапку), и именно поэтому они здесь: без них красная дальность
-    // неотличима от «голода не было, лечить было нечего».
     CHECK(medium.page_req_asked() > 0);
     CHECK(medium.page_req_taken() > 0);
     // А ЭТОТ — про лечение: по адресам канала реально выделены страницы.
@@ -2632,47 +2161,11 @@ void test_page_request_channel(gpu::VulkanDevice& dev) {
     // Отсечки разнесены на 12 кадров > kRbRegions: между ними применены
     // свежие снимки, и при живом падении второй обязан быть глубже СТРОГО.
     CHECK(frontAt[1] < frontAt[0]);
-    // ДАЛЬНОСТЬ. 56 кадров по 8 подтиков = 56 клеток свободного падения;
-    // канал отдаёт страницу за кадр, поэтому хиккап — кадр на каждые 6
-    // клеток шара ⇒ истинный путь ~48 клеток. Канон отстаёт на kRbRegions = 3
-    // кадра ⇒ видимый путь ~45 (замер 2026-12-02: 49). Порог 20 клеток —
-    // почти двойной запас, и он ВНЕ досягаемости бага: без канала фронт
-    // стоит на глубине шара (6 клеток) и засыпает, а единственный его
-    // спасатель — ленивый путь шва, успевающий внутрь 16 подтиков с
-    // вероятностью ~2/11 на рубеж.
     CHECK(frontAt[2] <= kTop - 20);
-    medium.destroy(); // статики: Vulkan-объекты умирают ДО устройства
+    medium.destroy();
     mirror.destroy();
 }
 
-// ==== ХОД A (matwej.md §9.4): ПАК ВОЗИТ ТОЛЬКО ИЗМЕНЁННОЕ ==================
-// ЧТО ПИНИТСЯ. Регион шва делится на СПИСОК (4 Б на живую клетку, едет
-// целиком — его читают фронтир и приборы) и ПОЛЕЗНУЮ НАГРУЗКУ (1088 Б =
-// страница + маска, едет только клеткам с липким битом kActDirty). Прибор
-// med-apply-mix мерил здесь долю полезного: 11% при окне 548-627 и 17-31%
-// при полном окне 8192 — остальные килобайты шли через шину и два memcmp,
-// чтобы быть выброшенными.
-//
-// СЦЕНА ВЫБРАНА ПОД ОДНО ОКНО ВРЕМЕНИ, которого у шва раньше не было видно:
-// башня рыхлого оседает за ~26 подтиков, а тишину дозревает ещё 16 (порог
-// сна). В этом промежутке клетки ЕЩЁ ЖИВЫ — список непустой, гало «+7»
-// исправно тянет соседей, — и байты в них меняются РОВНО ОДИН РАЗ: на зрелой
-// тишине (8-й тихий подтик) улёгшееся получает биты маски (S16.10). До хода A
-// шов возил в такие кадры полное окно килобайтов; после — ноль во всех кадрах,
-// кроме кадра зрелости. Это и есть самый крупный оракул теста, и он не про
-// проценты, а про НОЛЬ. Батч — 4 подтика: зрелость режет окно тишины на две
-// половины по 8, и кадр в 8 подтиков мог бы не поместиться ни в одну.
-//
-// ПОЛЯРНОСТИ (по одной мутации на утверждение; перепрогнаны 2026-12-02 на
-// скане пака по миру):
-//   * снять гашение бита в run_pack_scan (`atomicAnd(uCellAct[ci],
-//     ~kActDirty)`) — бит перестаёт быть одноразовым, меченые едут каждым
-//     паком: краснеет «тихий кадр без нагрузки» (и сцены с толстым списком —
-//     меченые копятся, долг шва не гаснет, автомат стоит);
-//   * снять ПОСТАНОВКУ бита ходом (mark_dirty в run_move -> голый atomicOr
-//     kActChanged) — ход не едет в канон: краснеют согласие зеркала с
-//     каноном и масса (осело 64 из 32 — удвоение), «нагрузка хоть раз была»
-//     держится за счёт бита осадки.
 void test_pack_carries_changed_only(gpu::VulkanDevice& dev) {
     static World w;
     // Плита + БАШНЯ 2x2x8 (форма test_rubble_settles_fast, свой угол тора).
@@ -2707,10 +2200,6 @@ void test_pack_carries_changed_only(gpu::VulkanDevice& dev) {
         substep += 4;
         medium.apply_readback(w, mirror);
         const std::uint32_t scan = medium.apply_window();
-        // Меченые больше НЕ подмножество окна: скан пака обходит весь мир
-        // (снимок шва 2026-12-02), и приёмник «+»-стороны едет, не будучи в
-        // списке. Переполнение площадки — долг шва, его пинит
-        // test_seam_snapshot.
         const std::uint32_t carried = medium.apply_carried();
         sumScan += scan;
         sumCarried += carried;
@@ -2732,11 +2221,6 @@ void test_pack_carries_changed_only(gpu::VulkanDevice& dev) {
                 for (int b2 = 0; b2 < kSubVoxels; ++b2)
                     if (p[b2] == kMatRubble) ++settled;
             }
-    // СОГЛАСИЕ ДВУХ КОПИЙ МИРА — тот же оракул, что у test_long_fall, и
-    // здесь он несёт главное: пак возит ПОДМНОЖЕСТВО, а канон обязан
-    // остаться бит-в-бит таким, каким был бы при полном паке. Зеркало —
-    // это GPU-правда (автомат пишет в него же), и verify сверяет её с
-    // каноном побитово.
     const bool mirrorAgrees = mirror.verify(w);
     std::printf("[medium_test] pack-dirty: окно %u (пик %u), нагрузка %u "
                 "(%.1f%% от окна, макс %u), тихих кадров без нагрузки %u, "
@@ -2751,52 +2235,10 @@ void test_pack_carries_changed_only(gpu::VulkanDevice& dev) {
     CHECK(mirrorAgrees);          // канон бит-в-бит как при полном паке
     CHECK(settled + medium.fade_total() == poured);
     CHECK(medium.live_count() == 0); // и лавина доспала (зомби-ноль)
-    medium.destroy(); // статики: Vulkan-объекты умирают ДО устройства
+    medium.destroy();
     mirror.destroy();
 }
 
-// ==== СНИМОК ШВА (дефект 2026-12-02, решение владельца «материя ждёт шов») ====
-// ЧТО ПИНИТСЯ. CPU-канон подвижной материи — снимок GPU на ОДИН момент: на
-// каждом применении шва масса материи в каноне плюс истаявшие (счёт с того же
-// пака) равна налитому. Квант, ушедший из клетки A в B, приезжает в A и в B
-// одним применением — иначе канон на кадр его теряет или удваивает, и это
-// видят сейв, medium_harm и нав.
-//
-// ЗАМЕР ДО ЛЕЧЕНИЯ (пак брал меченых из окна списка исполнимых), эти же
-// сцены: по +Z и +X канон терял до 256 из 1024 квантов на 9-13 кадрах из 57
-// при списке в сотню клеток — приёмник «+»-стороны в список последнего
-// подтика не попадает (гейт строится ДО хода); по -Z/-X — 1-2 кванта на 3-6
-// кадрах; при списке длиннее окна — потеря И удвоение (0…2493 при 1024).
-//
-// СЦЕНА 1 — шесть гравитаций × {1, 8} подтиков на кадр: 1024 кванта воды
-// падают на плиту и растекаются; рваных кадров ноль.
-// СЦЕНА 2 — ПЕРЕПОЛНЕНИЕ: плоскость тора с вечно живой водой (полслоя
-// шахматкой) меняет за кадр больше клеток, чем слотов шва. Пак увозит часть,
-// автомат стоит, канон получает снимок целиком: масса точна на каждом кадре,
-// простой был, стоявшие подтики отданы вызывающему (доигрыш), после слива
-// канон бит-в-бит равен GPU.
-//
-// ПОЛЯРНОСТИ (прогнаны 2026-12-02):
-//   * нагрузка из окна списка (шов до лечения) — сцена 1 красная по ±X и ±Z
-//     во всех прогонах (до −256 из 1024);
-//   * часть снимка в канон сразу (без копилки) — масса сцены 2 красная: 16
-//     рваных кадров, канон−налито от −7 до +92;
-//   * автомат не стоит на долге (prepare и main без kCntSeamOwe) — снимок
-//     не закрывается, пока материя едет: копилка растёт до 303 104 записей
-//     при 16 384 клетках сцены, канон стоит — краснеют «снимок закрывался»
-//     и простой. Массу эта мутация НЕ ловит: стоящий канон точен;
-//   * пак путает жидкость и газ — вода: 63 клетки агрегатов против закона
-//     CPU (кислота зелена: вредную страницу считает закон CPU, так задумано);
-//   * долг света без отбора — тёмная вода несёт 2572 страницы долга.
-// Одна пара зеркало+автомат на все сцены — путь смены этажа игры
-// (upload_all нового мира + clear_live): сцены не платят видеопамятью за
-// каждую, и сброс автомата между мирами проверяется заодно.
-// АГРЕГАТЫ ШВА == ЗАКОНУ CPU (решение владельца «счёт на GPU»): целые
-// агрегаты страниц, которые возил шов, посчитал пак; после слива каждая
-// страничная клетка рамки обязана нести ровно medium_digest_page своей
-// страницы — жидкость, газ, подвижность и урон. Возвращает число клеток
-// с расхождением; `harmCells` — сколько клеток несут урон (путь «вредное →
-// закон CPU» действительно пройден).
 int seam_aggregate_mismatches(World& w, int lo, int hi, int z0, int z1,
                               int* harmCells) {
     const SubField<CellType>* f =
@@ -2922,15 +2364,11 @@ void test_seam_snapshot(gpu::VulkanDevice& dev) {
         CHECK(mirror.upload_all(*w0));
         CHECK(medium.init(&dev, GIGA_SHADER_DIR, mirror));
     }
-    // --- СЦЕНА 1: изотропия шва ---------------------------------------------
     for (GravityRegime reg :
          {GravityRegime::NegX, GravityRegime::PosX, GravityRegime::NegY,
           GravityRegime::PosY, GravityRegime::NegZ, GravityRegime::PosZ})
         for (std::uint32_t n : {1u, 8u})
             CHECK(seam_mass_run(dev, mirror, medium, reg, n) == 0);
-    // Счёт на GPU: агрегаты шва == закону CPU. Вода — целые агрегаты пака;
-    // кислота (вредная и светящаяся) — путь «вредное → разбор CPU» и долг
-    // света по пометке пака. Вода в тёмном поле долга света не несёт.
     {
         int badW = -1, badA = -1, harmA = 0;
         std::size_t litW = 0, litA = 0;
@@ -2949,11 +2387,6 @@ void test_seam_snapshot(gpu::VulkanDevice& dev) {
         CHECK(litA > 0);   // светящаяся кислота — должна
     }
 
-    // --- СЦЕНА 2: переполнение — автомат ждёт шов ----------------------------
-    // Плоскость тора целиком: края нет, вода не стекает за рамку подсчёта.
-    // Полслоя шахматкой на дне каждой клетки — лужа без глубины, её
-    // поверхность диффундирует вечно (каждая клетка меняется почти каждый
-    // подтик), то есть меченых за кадр ~kMacroDim² = 16384 > kRbSlotCap.
     auto wp = std::make_unique<World>();
     World& w = *wp;
     SubField<CellType>& f =
@@ -3026,10 +2459,6 @@ void test_seam_snapshot(gpu::VulkanDevice& dev) {
                 agrees ? "СОГЛАСНО" : "РАСХОДИТСЯ");
     CHECK(torn == 0);                    // масса точна на каждом кадре
     CHECK(medium.seam_snapshot_max() > gpu::GpuMediumPass::kRbSlotCap);
-    // ...и ЗАКРЫВАЛСЯ: закрытый снимок несёт клетку не больше раза, а вся
-    // материя сцены — в трёх слоях рамки подсчёта. Снимок больше рамки —
-    // это копилка, в которую одни и те же клетки легли много раз: автомат
-    // не ждал, снимок не закрылся, канон стоял.
     CHECK(medium.seam_snapshot_max() <=
           static_cast<std::uint32_t>(3 * kMacroDim * kMacroDim));
     CHECK(medium.seam_wait_frames() > 0);         // автомат ждал шов
@@ -3040,42 +2469,6 @@ void test_seam_snapshot(gpu::VulkanDevice& dev) {
     mirror.destroy();
 }
 
-// ==== ПАДАЮЩЕЕ — НЕ ГЕОМЕТРИЯ (CANON S16.10, закон владельца 2026-11-12) ====
-// Ход атома бит маски только ГАСИТ; ставит его зрелая тишина клетки (полный
-// цикл фаз без единого хода). Оракул — тот самый вектор изменённых масок,
-// который игра отдаёт в geometry_changed(GeomWriter::Medium): по нему платят
-// нав, свет, клиренс и тела.
-//
-// СЦЕНА «ЛЕЧЬ»: башня рыхлого С БИТАМИ (так её оставляет суд опор — статика
-// стала рыхлым двойником, «маска стоит») падает сквозь пустую клетку на плиту.
-//   * клетка-транзит не получает НИ ОДНОЙ записи маски;
-//   * исток теряет биты вместе с ушедшими атомами;
-//   * приёмник становится геометрией, и CPU-канон это знает: в спящей округе
-//     бит ⟺ твёрдая фаза, зеркало согласно с каноном.
-// СЦЕНА «ВЕЧНОЕ ПАДЕНИЕ»: та же башня над колонной, пустой сквозь весь тор.
-// Материя летит, пока идёт прогон, — и после истока масок не пишет никто.
-//
-// ПОЛЯРНОСТИ (по одной мутации на утверждение, [shaders/medium_sim.comp]):
-//   * вернуть в store_atom постановку бита твёрдой фазе — краснеют «транзит
-//     без записей» и «вечное падение без записей»;
-//   * снять в run_settle `kActDirty` у улёгшегося — бит стоит только на GPU:
-//     краснеют закон маски в каноне и согласие зеркала;
-//   * снять в run_settle сам блок `if (lay)` — улёгшееся не геометрия нигде:
-//     краснеет закон маски;
-//   * снять там же условие подвижности (бит «каждому атому твёрдой фазы») —
-//     краснеет свидетель: неподвижный атом без бита получает бит;
-//   * поставить там `kActChanged` вместо `kActDirty` — пак маску не везёт, а
-//     тишина обнуляется: краснеют закон маски в каноне, согласие зеркала и
-//     скорость сна в test_rubble_settles_fast (`liveEarly == 0`);
-//   * `kMatureSubsteps = 16` (ставить бит в подтик СНА, как форма была названа
-//     владельцу) краснел недоставкой маски, пока пак брал меченых из окна
-//     списка; со сканом пака по миру (снимок шва 2026-12-02) маска доезжает
-//     и уснувшей — мутация зелена здесь, порог 8 держит закон полного цикла
-//     фаз, а не доставка;
-//   * `kMatureSubsteps = 2` — бит встаёт посреди полёта и гаснет следующим
-//     ходом: записи клеток между кадрами шва сходятся в ноль, и ловит это
-//     только ЗНАК («ушло» больше битов истока, «легло» больше атомов кучи).
-// Все шесть прогнаны 2026-11-12 после коммита — красные ровно названным.
 void test_falling_is_not_geometry(gpu::VulkanDevice& dev) {
     static World w;
     for (int x = 68; x < 77; ++x)
@@ -3097,12 +2490,6 @@ void test_falling_is_not_geometry(gpu::VulkanDevice& dev) {
                 }
     };
     seed_tower(72, 72, 23);
-    // СВИДЕТЕЛЬ: атом НЕПОДВИЖНОЙ материи без бита в клетке-приёмнике, в углу,
-    // куда осыпь не дотягивается. Бит статики автомату не принадлежит — его
-    // ставят и снимают писатели статики, и материя без бита у них законна
-    // (открытая дверь). Первая форма закона ставила бит «каждому атому
-    // твёрдой фазы» и замуровывала такие атомы во всякой дозревшей клетке:
-    // на живом этаже их 186 216, после двух поездок бит получили 160 тысяч.
     const int kWitnessBit = sub_bit(0, 0, 7);
     materialize_sub_page(w, macro_index(72, 72, 21))[kWitnessBit] =
         kMatConcrete;
@@ -3121,9 +2508,6 @@ void test_falling_is_not_geometry(gpu::VulkanDevice& dev) {
     std::uint32_t recTotal = 0, recOrigin = 0, recTransit = 0, recLand = 0;
     std::uint32_t originNow = 0;
     std::uint32_t bitsLaid = 0, bitsGone = 0; // знак записей (прибор [sreda])
-    // Кадр глазами игры: батч, шов, и ТОТ ЖЕ вектор, что уходит в
-    // geometry_changed. Сон клетки зовём на 4 подтиках: зрелость (8) и сон
-    // (16) тогда оба попадают внутрь прогона, а не на его шов.
     auto frame = [&](std::uint32_t n) {
         CHECK(run_batch(dev, mirror, medium, w, n, substep));
         substep += n;
@@ -3143,7 +2527,6 @@ void test_falling_is_not_geometry(gpu::VulkanDevice& dev) {
             frame(0);
     };
 
-    // --- ЛЕЧЬ ---------------------------------------------------------------
     originNow = originA;
     medium.wake_cells(&originA, 1, w, mirror);
     for (int b = 0; b < 30; ++b) frame(4);
@@ -3196,7 +2579,6 @@ void test_falling_is_not_geometry(gpu::VulkanDevice& dev) {
     CHECK(bitsGone == kTower);
     CHECK(static_cast<int>(bitsLaid) == laid);
 
-    // --- ВЕЧНОЕ ПАДЕНИЕ -----------------------------------------------------
     recTotal = recOrigin = 0;
     bitsLaid = bitsGone = 0;
     originNow = originB;
@@ -3231,23 +2613,9 @@ void test_falling_is_not_geometry(gpu::VulkanDevice& dev) {
     CHECK(maskedCells == 0);          // и геометрии по пути не оставила
     CHECK(bitsGone == kTower && bitsLaid == 0); // ушло всё, не легло ничего
     CHECK(medium.live_count() > 0);   // падает до сих пор
-    medium.destroy(); // статики: Vulkan-объекты умирают ДО устройства
+    medium.destroy();
     mirror.destroy();
 }
-
-// ==== СТЕНД ИНКРЕМЕНТА 0 «АВТОМАТ-2» (markoaudit/plans/medium-bitmask.md) ==
-// Цена битсетной «нервной системы» — замер ДО правок боевого medium_sim.
-// Формы плотного гейта (shaders/bitmask_stand.comp):
-//   А: PREPARE → GATE (2М тредов, atomic-append выживших) → FINALIZE
-//      (count → 2D indirect, лимит оси 65535) → WORK indirect по списку;
-//   Б: плотный WORK 128^3 воркгрупп (воркгруппа = клетка) с ранним выходом.
-// Сценарии битсета — из замеров medium-stability.md: пусто (этаж спит),
-// типичный ~2k активных (live сейва владельца), горб ~24k кластером
-// (§63-горб без бюджета), полный 2М (катастрофа). Тест ПИНИТ КОРРЕКТНОСТЬ
-// (обе формы исполняют ровно множество «бит мой | 7 „+"-соседей», счёт
-// компактации точен — против CPU-эталона), а миллисекунды ПЕЧАТАЕТ: число
-// уходит в план решением «форма А или Б», в CHECK его не заводим — закон
-// дерева: «бенчмарк, роняющий сборку на медленной машине, никто не гоняет».
 
 // Один сабмит с ожиданием — команды пишет вызывающий через рекордер.
 template <typename RecordFn>
@@ -3449,9 +2817,6 @@ void test_bitmask_gate_stand(gpu::VulkanDevice& dev) {
                                  | VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT,
                              0, 1, &mb, 0, nullptr, 0, nullptr);
     };
-    // Один «подтик» форм А/А2: сброс → гейт → укладка indirect → работа.
-    // А судит клетку тредом (2М тредов × 8 бит), А2 — словом (65536
-    // тредов × 8 слов, дилатация сдвигами).
     enum StandForm { kFormA, kFormA2, kFormB };
     auto iter_form_a = [&](VkCommandBuffer cmd, bool wordGate) {
         push_mode(cmd, kStPrepare);
@@ -3542,7 +2907,6 @@ void test_bitmask_gate_stand(gpu::VulkanDevice& dev) {
         if (sc.seeds == ~0u) {
             std::fill(bits.begin(), bits.end(), 0xFFFFFFFFu);
         } else if (sc.hump) {
-            // Кластер обрушения ~24k клеток: куб 29^3 (§63-горб 23.9k).
             for (int z = 40; z < 69; ++z)
                 for (int y = 40; y < 69; ++y)
                     for (int x = 40; x < 69; ++x) {
@@ -3617,19 +2981,7 @@ void test_bitmask_gate_stand(gpu::VulkanDevice& dev) {
     listBuf.destroy(dev);
 }
 
-// ==== ХОД B (matwej.md §9.3–§9.4): КУРСОР СХЛОПЫВАНИЯ ОДНОРОДНЫХ СТРАНИЦ ====
-// Проверяет три инварианта хода B:
-//   1. Быстрое u64-сравнение однородности (128 слов для CellType, 192 для
-//      StainRGB) тождественно побитово на всех смещениях внутри u64-слова.
-//   2. Кольцевой курсор схлопывает однородные страницы воздуха (после сна
-//      фронтира) и все-нулевые страницы пятен, синхронизируя VoxelMirror::
-//      mark_dirty (`mirror.verify(w)` бит-в-бит); НЕ трогает живые блоки
-//      под держ-решёткой 16³ и НЕ трогает ненулевые однородные пятна.
-//   3. Продвижение курсора привязано к числу подтиков (не кадров), поэтому
-//      каденс-эквивалентность (батчи 8 vs игровой 0..4) остаётся бит-в-бит
-//      даже когда курсор активно схлопывает страницы в ходе прогона.
 void test_collapse_cursor(gpu::VulkanDevice& dev) {
-    // --- 1. Быстрая проверка u64 на границах слов --------------------------
     {
         CellType page[kSubVoxels];
         std::fill_n(page, kSubVoxels, kCellAir);
@@ -3652,12 +3004,8 @@ void test_collapse_cursor(gpu::VulkanDevice& dev) {
         }
     }
 
-    // --- 2. Живой фронтир + уснувший очаг + пятна + зеркало -----------------
     {
         static World w;
-        // Зона А: вечно живой бассейн (открытая поверхность диффундирует).
-        // Бассейн в блоке (3,3,0), клетка heldAir (23,29,7) в соседнем блоке
-        // (2,3,0) раскрывается фронтиром R=6 и обязана держаться решёткой 16³.
         std::uint32_t pourCell = 0;
         cadence_build_scene(w, pourCell);
         const auto heldAir =
@@ -3680,10 +3028,6 @@ void test_collapse_cursor(gpu::VulkanDevice& dev) {
                 for (int sz = 0; sz < 8; ++sz)
                     rpg[sub_bit(sx, sy, sz)] = kMatRubble;
 
-        // Зона В: три клетки пятен на плите (50..52, 50, 50):
-        //   sZero    — покрашена и очищена в нули -> курсор схлопывает;
-        //   sPartial — 1 красный атом -> остаётся;
-        //   sFull    — все 512 атомов красные (однородна, но НЕ ноль!) -> цела.
         for (int x = 50; x <= 52; ++x)
             w.grid().fill_cell(x, 50, 50, kMatConcrete);
         const auto sZero = static_cast<std::uint32_t>(macro_index(50, 50, 50));
@@ -3768,7 +3112,6 @@ void test_collapse_cursor(gpu::VulkanDevice& dev) {
         mirror.destroy();
     }
 
-    // --- 3. Каденс-эквивалентность при активном схлопывании ----------------
     {
         constexpr std::uint64_t kTotalSubsteps = 200;
         const std::uint32_t ghosts[16] = {
@@ -3855,16 +3198,6 @@ void test_collapse_cursor(gpu::VulkanDevice& dev) {
     }
 }
 
-// ==== ХОД I (matwej.md §9.4): 4-БАЙТОВЫЙ ФРОНТИР И kModeFill =================
-// Проверяет три инварианта Хода I:
-//   1. mark_page_idx_dirty + kModeFill заполняет 512 субвокселей на GPU
-//      побитово по закону materialize_sub_page для всех 4 случаев (воздух,
-//      однородная среда kMatWater, пустая маска твёрдого kMatConcrete -> воздух,
-//      частичные маски), перевозя 4 Б/клетку вместо 1102 Б и даже при n=0.
-//   2. Полный mark_dirty перекрывает mark_page_idx_dirty (включая поздний
-//      перезаписью страницы после пометки фронтира).
-//   3. Живой open_frontier в ходе симуляции воды использует лёгкий канал
-//      last_fill_cells(), и мир остаётся бит-в-бит согласным (mirror.verify).
 void test_move_i_kmode_fill(gpu::VulkanDevice& dev) {
     {
         static World w;
@@ -3984,14 +3317,6 @@ void test_move_i_kmode_fill(gpu::VulkanDevice& dev) {
     }
 }
 
-// ==== ХОД D (matwej.md §9.2/§9.4): БИТОВАЯ ЗАНЯТОСТЬ 256 KiB + 512 B SUMMARY =
-// Проверяет три инварианта Хода D:
-//   1. Точная раскладка с переплётом по 8³ брикам и 16³ summary при upload_all.
-//   2. GPU-движение (run_move/run_settle + kModeOccSummary) выставляет биты при
-//      входе материи в пустой брик (0 -> 1) и очищает при уходе (1 -> 0).
-//   3. Частичная очистка (одна из двух клеток брика опустела через CPU
-//      mark_dirty + kModeOccPatch) сохраняет summary-бит 1, а очистка
-//      последней клетки сбрасывает summary-бит в 0.
 void test_move_d_brick_occupancy(gpu::VulkanDevice& dev) {
     auto occ_bit = [](const std::vector<std::uint32_t>& occ,
                       std::uint32_t ci) -> bool {
@@ -4125,11 +3450,6 @@ void test_move_d_brick_occupancy(gpu::VulkanDevice& dev) {
 
 } // namespace
 
-// ПУЛ ПО СПРОСУ (2026-11-29, [render/voxel_mirror.cpp] fit_pool_): ёмкость —
-// степень двойки СТРОГО над спросом; рост посреди игры (flush) удваивает её С
-// GPU-КОПИЕЙ старого пула; вход на этаж с меньшим спросом её не сжимает.
-// Побайтная сверка verify() ловит рост без копии: старые страницы в новом
-// буфере — мусор. Спрос ровно 128 отделяет «строго над» от «не меньше».
 void test_pool_by_demand(gpu::VulkanDevice& dev) {
     static World w;
     SubField<CellType>& f =

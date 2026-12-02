@@ -1,13 +1,3 @@
-// The unified particle pool's GAME half ([game/particles.h] +
-// generated particle_table.h): the type table is sane rows, the burst queue is
-// a bounded POD ring, and apply_damage is THE blood writer — a landed hit
-// proposes a burst, a Psi hit and a null queue propose nothing.
-//
-// The GPU half (pool sim, voxel collision, billboards) is render-side and
-// deliberately untestable headless — same split as wires.
-//
-// Included from game_test.cpp like every suite; uses its CHECK.
-
 #include "game/combat.h"
 #include "game/mob_spawn.h"
 #include "game/particle_table.h"
@@ -62,9 +52,6 @@ static void test_particle_queue_ring() {
     CHECK(q.count == 0);
 }
 
-// apply_damage IS the blood writer: a landed physical hit proposes exactly one
-// Blood burst at the victim; Psi proposes nothing; a null queue changes no
-// behaviour (the pre-particle path, bit-for-bit).
 static void test_particle_blood_from_damage() {
     Registry reg;
     NpcPool pool;

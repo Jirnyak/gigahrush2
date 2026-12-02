@@ -1,14 +1,9 @@
-// Antourage — the baked-dressing seam ([game/antourage/antourage.h]): SOLID
-// pipes written into the grid, GHOST wire chains beside it.
-//
-// Included into game_test.cpp after its CHECK macro and `using namespace`.
-
 #include <algorithm>
 #include <chrono>
 #include <functional>
 #include "game/antourage/antourage.h"
-#include "sim/physics.h"     // aabb_overlaps_solid — the rest test
-#include "world/destruct.h"   // carve_sphere — the player's own hole-puncher
+#include "sim/physics.h"
+#include "world/destruct.h"
 #include "world/material_props.h"
 
 // The eight regimes, in the enum's own order.
@@ -18,10 +13,6 @@ static const GravityRegime kAllRegimes[] = {
     GravityRegime::Zero, GravityRegime::Custom,
 };
 
-// Point a world's LIVE gravity at a regime, keeping the vector in agreement
-// (world/gravity.h asks that of anyone who flips either). Custom gets a
-// genuinely mixed vector whose dominant axis is -X, so a consumer that shrugs at
-// Custom instead of reading the vector field dresses nothing.
 static void set_regime(World& w, GravityRegime r) {
     const CellStep d = regime_down(r);
     w.gravity().regime = r;
@@ -76,11 +67,6 @@ static bool same_bake(const AntourageBake& a, const AntourageBake& b) {
     return true;
 }
 
-// How far a chain's point 4 bows off the straight line between its pinned ends.
-// The sag law is about the SHAPE, so measure the shape and not the parameter
-// that produced it. (Point kWirePoints/2 is not the chord's midpoint — its
-// parameter is 4/7 — so the straight reference has to be the lerp, not the
-// average of the ends.)
 static float wire_bow(const WireChain& c) {
     const int i = kWirePoints / 2;
     const float s = static_cast<float>(i) / static_cast<float>(kWirePoints - 1);
@@ -88,9 +74,6 @@ static float wire_bow(const WireChain& c) {
     return length(c.p[i] - want);
 }
 
-// Which face a sheet was hung from, as one of the six directions: its rows drop
-// along the frame's own down axis (the drop is SHAPE, so it survives zero-g),
-// and the top-to-bottom vector names that axis and sign.
 static int cloth_drop_face(const ClothSheet& s) {
     const vec3 d = s.p[(kClothH - 1) * kClothW] - s.p[0];
     const float ax = std::fabs(d.x), ay = std::fabs(d.y), az = std::fabs(d.z);
@@ -99,9 +82,6 @@ static int cloth_drop_face(const ClothSheet& s) {
     return axis * 2 + (c < 0.0f ? 1 : 0);
 }
 
-// The frame is DECLARED, not guessed ([world/gravity.h] GravityFrame). It lives
-// in the core beside regime_down, but its contract is pinned here, in the suite
-// of the consumer that would silently go bare if the declaration drifted.
 static void test_gravity_frames() {
     GravityFrame f[kMaxGravityFrames];
     GravityField g{};
@@ -118,8 +98,6 @@ static void test_gravity_frames() {
         CHECK(f[0].tanA < f[0].tanB);
         CHECK(f[0].pull);
     }
-    // Zero declares NONE — so instead of a decreed axis it gets all six faces,
-    // exactly once each, with the pull off (owner, 2026-08-04).
     g.regime = GravityRegime::Zero;
     g.global = vec3{0.0f, 0.0f, 0.0f};
     CHECK(gravity_frames(g, f) == kMaxGravityFrames);
@@ -142,12 +120,6 @@ static void test_gravity_frames() {
     CHECK(gravity_frames(g, f) == kMaxGravityFrames);
 }
 
-// ISOTROPY, end to end (problems.md §8): the bake dresses EVERY regime. One
-// geometry, eight frames — the padic tower is built in a -Z frame, and the
-// world's regime is RUNTIME state the game may flip mid-run, so pointing gravity
-// sideways asks the walkers to read that same geometry in a frame it was not
-// built for. That is exactly the case the old silent early-out hid: anything but
-// +-Z produced a BARE floor and said nothing.
 static void test_antourage_isotropy() {
     World w;
     generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
@@ -160,15 +132,10 @@ static void test_antourage_isotropy() {
         AntourageBake& b = bakes[i];
         bake_antourage(w, 0, 1337u, b);
 
-        // Dressed at all — the whole point of §8.
         CHECK(!b.instances.empty());
         CHECK(!b.wires.empty());
         CHECK(!b.cloths.empty());
 
-        // THE LAW holds in every frame: no anchor is air, every shape is a real
-        // catalog row, every scale is positive. Counted and asserted ONCE per
-        // regime — three thousand pieces x eight regimes of individual CHECKs
-        // would drown the suite without saying more than the count does.
         std::uint32_t airAnchors = 0, badShape = 0, badScale = 0;
         auto anchors_solid = [&](int x0, int y0, int z0, int x1, int y1, int z1) {
             if (w.grid().cell(x0, y0, z0) == kCellAir ||
@@ -204,9 +171,6 @@ static void test_antourage_isotropy() {
         bake_antourage(w, 0, 1337u, again);
         CHECK(same_bake(b, again));
 
-        // THE PULL LAW ([world/gravity.h] GravityFrame::pull): sag is the one
-        // thing here that is a FORCE. Under an axis regime every chain bows;
-        // with no gravity every chain hangs dead straight.
         std::uint32_t bowed = 0;
         for (const WireChain& c : b.wires)
             if (wire_bow(c) > 0.05f) ++bowed;
@@ -220,30 +184,14 @@ static void test_antourage_isotropy() {
                      bowed, b.cloths.size());
     }
 
-    // Zero picked no axis: its sheets hang off ALL SIX faces, because with no
-    // pull "ceiling" and "floor" are the same word. A frame-blind bake that
-    // decreed one axis would light up exactly one bit here.
     int faces = 0;
     for (const ClothSheet& s : bakes[6].cloths) faces |= 1 << cloth_drop_face(s);
     std::fprintf(stderr, "[antourage] zero-g cloth faces: 0x%02X\n", faces);
     CHECK(faces == 0x3F);
 
-    // ...and it SPREAD the floor's budget over those six faces instead of baking
-    // six floors' worth of dressing: the GPU ceilings ([antourage.md]) do not
-    // move because gravity went away.
     std::fprintf(stderr, "[antourage] budget: zero-g inst=%zu wires=%zu vs +Z inst=%zu wires=%zu\n",
                  bakes[6].instances.size(), bakes[6].wires.size(),
                  bakes[4].instances.size(), bakes[4].wires.size());
-    // Формула утверждения «шесть граней — не шесть этажей обвеса» —
-    // ДОСЛОВНО: невесомость обязана уложиться в сумму ШЕСТИ осевых этажей
-    // этой же геометрии, а не в 6× одного произвольного (история формулы:
-    // < 2× -> < 6×bakes[4] -> сумма). База 6×bakes[4] была измеренной
-    // константой дня (628), и потолок кабины (2026-11-08, плита в столбе
-    // рассекла 128-клеточные колонны поверхностей шахт) пересеял осевые
-    // сети: bakes[4] упал до 429, невесомость до 3138 — отношение к ОДНОЙ
-    // оси выросло артефактом базы, а закон (бюджет размазан, не умножен)
-    // держится: 3138 < Σ осей 3828. Фикстура прежней полярности: бейк
-    // «этаж на грань» дал бы ровно Σ осей и лёг бы красным.
     {
         std::size_t axesSum = 0;
         for (int ai = 0; ai < 6; ++ai) axesSum += bakes[ai].instances.size();
@@ -258,13 +206,6 @@ static void test_antourage_isotropy() {
     CHECK(!same_bake(bakes[0], bakes[4]));
 }
 
-// A PLAYER-SIZED carve at the spot a wire hangs from must drop it. Reported from
-// live play (owner, 2026-08-05): the ceiling around a wire was blown away and the
-// wire kept hanging in the hole. It was not the GPU path — the probe was the
-// wrong SIZE. A cell is 2 m and a carve works in 0.25 m sub-voxels, so
-// "the anchor cell is air" needs all 512 sub-voxels gone; a 1.5 m sphere leaves
-// the cell nominally solid and the pin stayed. The probe now asks the question
-// the bake asked (matter in the attachment column), so the two agree.
 static void test_antourage_carve_drops_the_wire() {
     World w;
     generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
@@ -280,12 +221,6 @@ static void test_antourage_carve_drops_the_wire() {
     const WireChain wire = *pick;
     CHECK(wire_live_pins(w, wire) == wire.pinMask);
 
-    // Blow a hole exactly where point 0 is pinned, with the console/weapon
-    // radius (main.cpp consoleCtx.carveRadius = 1.5 m).
-    // A BULLET-sized hole, not a demolition: 0.6 m, well under the 2 m cell.
-    // Measured on this floor — at 0.35/0.6/1.0 m the anchor CELL stays non-air
-    // and only at 1.5 m does it empty, so this radius is exactly the case the
-    // old cell-level probe got wrong.
     CarveOp op{};
     op.x = wire.p[0].x;
     op.y = wire.p[0].y;
@@ -320,9 +255,6 @@ static void test_antourage_carve_drops_the_wire() {
     CHECK(antourage_alive(w, wire));
 }
 
-// Death is a STATE, not an event ([antourage.h] FallClock): the last anchor
-// letting go starts a countdown instead of deleting the piece, so it falls,
-// lands and only then stops being drawn.
 static void test_antourage_fall_clock() {
     FallClock fc;
     const float dt = 1.0f / 60.0f;
@@ -349,10 +281,6 @@ static void test_antourage_fall_clock() {
     CHECK(fc.left.size() == 10);
 }
 
-// A severed PIPE does not blink out either: it falls, lands on the floor and
-// lies there for the same 8 s a chain does ([antourage.h] DetachedPiece).
-// The collision predicate is the solver's own, so it rests exactly where a body
-// would stand.
 static void test_antourage_detached_pipe_falls_and_lands() {
     World w;
     generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
@@ -400,9 +328,6 @@ static void test_antourage_detached_pipe_falls_and_lands() {
         antourage_detach_step(w, falling, dt);
     CHECK(falling.empty());
 
-    // THE PLAYER'S OWN PATH, end to end (owner asked whether every anchor must
-    // die for a pipe to fall — no: a segment is clamped to ONE column, so
-    // blowing that column drops that segment and leaves its neighbours up).
     {
         World wp;
         generate_floor(wp, 0, floor_spec(FloorKind::Padic), 1337u);
@@ -460,25 +385,10 @@ static void test_antourage_detached_pipe_falls_and_lands() {
     antourage_carve_step(w2, b2, &dirty, 1, q2, 5u);
 }
 
-// TWO THINGS A PIPE MUST BE, measured rather than eyeballed — both were owner
-// bug reports from live play (2026-08-05: "трубы висят в воздухе", "нет сети
-// труб, просто одиночные секции без ветвлений").
-//
-// 1. TOUCHING. Every cylinder is seated on the face it hugs, so a ray from its
-//    axis toward its anchor meets matter within a radius and a bit. Before the
-//    leg was split at surface steps, 531 of 2767 floated 1-2 m under nothing.
-// 2. CONNECTED. The bake lays trunks and then BRANCHES OFF them, welding a
-//    junction at each root, so joints are common rather than accidental: one
-//    per ~1.6 legs, against one per 15 when every walk started somewhere
-//    unrelated.
 static void test_pipes_hug_and_branch() {
     World w;
     generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
     AntourageBake b;
-    // BUDGET, the last line of the owner's spec: measured, not asserted. A wall
-    // clock on a shared machine makes a flaky gate, but an unmeasured budget is
-    // not a budget — so the number is printed every run and written down in
-    // [antourage.md]. The bake is load-path work ([performance.md]).
     const auto t0 = std::chrono::steady_clock::now();
     bake_antourage(w, 0, 1337u, b);
     const auto t1 = std::chrono::steady_clock::now();
@@ -491,11 +401,6 @@ static void test_pipes_hug_and_branch() {
     for (const AntourageInstance& it : b.instances) {
         if (it.shape == kShapeBox) { ++joints; continue; }
         ++legs;
-        // SEATED, measured against the very column the piece names as its
-        // anchor: the distance from the pipe's axis to that column's face must
-        // be the mounting gap, not a metre of air. Ray-marching from the
-        // instance CENTRE looked right but lied both ways — a half-link reaches
-        // into the neighbour's cell, where the ceiling may be higher.
         const int ax = anchor_face_axis(it.a0.face);
         const int dr = anchor_face_dir(it.a0.face);
         const int s = w.grid().mask(it.a0.cx, it.a0.cy, it.a0.cz).face_layer(ax, dr, true);
@@ -510,15 +415,6 @@ static void test_pipes_hug_and_branch() {
         if (gap > kPipeRadius + 0.2f) ++floating;
     }
 
-    // Keyed by the CLAMP COLUMN and the face, which is the network's own node
-    // identity — not by world position: a pipe sits on the real surface, which
-    // for a high lintel is inside the neighbouring cell, so position keys make
-    // consecutive segments look unrelated.
-    // Keyed by the pipe's OWN cell and face — the network's node identity. The
-    // cell is the anchor stepped back toward the pipe (the anchor is the column
-    // on the far side of the face), and it matters: keying by the anchor makes
-    // a bend inside one cell look like two unrelated places, because its two
-    // faces have two different anchors.
     auto key_of = [](std::uint8_t ax, std::uint8_t ay, std::uint8_t az,
                      std::uint8_t face) {
         int c3[3] = {ax, ay, az};
@@ -537,10 +433,6 @@ static void test_pipes_hug_and_branch() {
     auto has = [](const std::vector<std::uint64_t>& v, std::uint64_t k) {
         return std::binary_search(v.begin(), v.end(), k);
     };
-    // CONNECTED COMPONENTS, the owner's own acceptance criterion: a plumbing
-    // system is one graph, not a pile of islands. Union-find over the emitted
-    // pieces, joined the way the network joins them — same face and adjacent
-    // clamp column, or two faces of the same cell.
     std::vector<std::uint64_t> allKeys = runKeys;
     allKeys.insert(allKeys.end(), fitKeys.begin(), fitKeys.end());
     std::sort(allKeys.begin(), allKeys.end());
@@ -625,9 +517,6 @@ static void test_pipes_hug_and_branch() {
         }
         if (!linked) ++orphans;
     }
-    // WHERE on the floor does the network actually live? A tower whose plumbing
-    // all sits on one storey is the recurring "everything on the ground floor"
-    // asymmetry ([problems.md] §11), and only a histogram catches it.
     std::uint32_t byStorey[8] = {0,0,0,0,0,0,0,0};
     for (const AntourageInstance& it : b.instances)
         ++byStorey[(it.a0.cz * 8u) / kMacroDim];
@@ -648,29 +537,14 @@ static void test_pipes_hug_and_branch() {
                  byAxis[0], byAxis[1], byAxis[2], byFace[0], byFace[1],
                  byFace[2], byFace[3], byFace[4], byFace[5]);
     CHECK(legs > 0);
-    // THE OWNER'S ACCEPTANCE CRITERIA, verbatim (2026-08-05):
-    //   "тест печатает число компонент связности (должно быть 1-3) и долю
-    //    висящих в пустоте секций (должно быть 0)".
     CHECK(comps >= 1u && comps <= 3u);
     CHECK(floating == 0u);
     CHECK(orphans == 0u);
-    // ...and it is a network, not a scatter: fittings are common and the graph
-    // really BRANCHES — a node with three or more neighbours every few cells,
-    // not one pipeline across the floor.
     CHECK(joints * 4u > legs);
     std::fprintf(stderr,
                  "[antourage] density: branchPoints=%u cells=%zu | storeys:",
                  branchPoints, allKeys.size());
-    // *25, был *20: перемер после сноса телепорт-обвеса (решение владельца
-    // 2026-08-27) и стратификации источников по оси кадра. Замер (0,1337):
-    // 359 клеток / 17 развилок = развилка каждые ~21 клетку — сеть ветвится,
-    // не магистраль; прежний бар (каждые <=20) промахивается на волос из-за
-    // сменившегося субстрата. Перенастройка обвеса целиком — инкремент 6
-    // лифтового плана.
     CHECK(branchPoints * 25u > static_cast<std::uint32_t>(allKeys.size()));
-    // WHERE: the whole floor, not one storey. No eighth of the tower may hold
-    // more than half the network — the recurring "everything on the ground
-    // floor" asymmetry ([problems.md] §11) is exactly what this catches.
     std::uint32_t total = 0, worst = 0;
     for (int i = 0; i < 8; ++i) { total += byStorey[i]; if (byStorey[i] > worst) worst = byStorey[i]; }
     for (int i = 0; i < 8; ++i) std::fprintf(stderr, " %u", byStorey[i]);
@@ -685,19 +559,12 @@ static void test_antourage_all() {
     AntourageBake bake;
     bake_antourage(w, 0, 1337u, bake);
 
-    // Both modules produced real content on the padic tower — through the
-    // UNIVERSAL primitive contract ([antourage.h]): the core knows instances
-    // and chains, never "pipes".
     CHECK(!bake.instances.empty());
     CHECK(!bake.wires.empty());
     std::fprintf(stderr,
                  "[antourage] %u cells walked, %zu instances; wires: %zu\n",
                  bake.pipeCells, bake.instances.size(), bake.wires.size());
 
-    // THE LAW ([antourage.h]): the bake NEVER writes the grid — antourage is
-    // mesh anchored to real world voxels, and an invisible voxel would be a
-    // contradiction. Every anchor it recorded is real SOLID matter, every
-    // shape ordinal is a real catalog row, every scale is positive.
     for (const AntourageInstance& it : bake.instances) {
         CHECK(w.grid().cell(it.a0.cx, it.a0.cy, it.a0.cz) != kCellAir);
         CHECK(w.grid().cell(it.a1.cx, it.a1.cy, it.a1.cz) != kCellAir);
@@ -729,9 +596,6 @@ static void test_antourage_all() {
         CHECK(c.p[kWirePoints / 2].z < top); // the middle really sags
     }
 
-    // CLOTH — the third primitive ([antourage.h] ClothSheet): sheets hang from
-    // real ceiling anchors, the top row is pinned, every free point sits at or
-    // below its own column's pin, and both rest lengths are usable.
     CHECK(!bake.cloths.empty());
     std::fprintf(stderr, "[antourage] cloths: %zu\n", bake.cloths.size());
     for (const ClothSheet& s : bake.cloths) {
@@ -757,16 +621,7 @@ static void test_antourage_all() {
     CHECK(again.cloths.size() == bake.cloths.size());
     CHECK(w.grid().types() == w2.grid().types());
 
-    // МОГИЛА ДВЕРЕЙ (2026-08-28): проверка door_build умерла с системой.
-
-    // DESTRUCTION reaches the dressing ([antourage.h] antourage_carve_step —
-    // the antourage twin of anchor_validate_step). Empty the first instance's
-    // anchor cell by hand, hand the carve's dirty list over, and the piece must
-    // report itself dead exactly ONCE, with debris to show for it.
     {
-        // Every pipe segment is clamped to ONE column now ([antourage.md] — a
-        // segment belongs to its own cell), so "already dead" is exercised by
-        // carving the same anchor twice rather than one end at a time.
         const AntourageInstance& victim = bake.instances.front();
         CHECK(antourage_alive(w, victim));
         ParticleBurstQueue bursts;
@@ -787,9 +642,6 @@ static void test_antourage_all() {
         CHECK(bursts.count > 0 && bursts.count <= dead);
         std::fprintf(stderr, "[antourage] carve severed %u piece(s)\n", dead);
 
-        // The SECOND carve nearby must not re-kill what is already gone: a
-        // neighbouring cell empties now, and the piece — dead since the first
-        // op — stays silent.
         ParticleBurstQueue again;
         const int nx = wrap_macro(victim.a1.cx + 1);
         w.grid().set_cell(nx, victim.a1.cy, victim.a1.cz, kCellAir);
@@ -804,9 +656,6 @@ static void test_antourage_all() {
         CHECK(again.count == dead2);
     }
 
-    // A verlet chain does NOT die with one anchor: the cut end lets go and it
-    // hangs from the other ([antourage.h] wire_live_pins). Death is "nothing
-    // is pinned any more" — and the sheet's top row splits the same way.
     {
         World w3;
         generate_floor(w3, 0, floor_spec(FloorKind::Padic), 1337u);
@@ -822,9 +671,6 @@ static void test_antourage_all() {
         CHECK((halfPins & 1u) == 0u);                    // that end let go
         CHECK((halfPins >> (kWirePoints - 1)) & 1u);     // this one still holds
         CHECK(antourage_alive(w3, wire));         // still hanging
-        // ...and a carve that only cuts one end sheds NO debris for the chain
-        // (pipes sharing that ceiling cell may still die — check the chain's
-        // own midpoint, not the total).
         ParticleBurstQueue q;
         const vec3 mid = wire.p[kWirePoints / 2];
         const std::uint32_t cut0 = static_cast<std::uint32_t>(

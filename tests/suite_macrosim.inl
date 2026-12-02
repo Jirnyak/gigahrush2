@@ -1,43 +1,3 @@
-// Macro society tick tests ([macro_sim.h]). Included into game_test.cpp, so it uses
-// that file's CHECK macro and its `using namespace giga::game`.
-//
-// Five properties are load-bearing and each gets its own block:
-//
-// 1. THE POPULATION IS STATIONARY. The branch this was ported from had an OPEN-LOOP
-//    birth rate plus a catch-up of 1% of the deficit PER TICK. Modelled from main.cpp's
-//    1,930-record demo stack against kNpcActiveTarget, that spawns 9,481 newborns on
-//    the FIRST tick. The closed loop (births = deaths + gain x deficit, clamped) makes
-//    the target stationary by construction, and `living == pool.alive()` is checked
-//    every single tick because a demographic pass that loses count of its own dead is
-//    the one failure mode that produces plausible-looking garbage.
-//
-// 2. DETERMINISM IS BIT-EXACT. Two pools seeded identically, ticked identically with
-//    migration AND the social graph on, must fold to the same digest. A third run with
-//    a different `MacroParams::seed` must DIVERGE — the branch declared that knob,
-//    documented it as "salts the deterministic hashes", and then never used it in any
-//    hash, so differently-seeded runs were identical.
-//
-// 3. MIGRATION IS BOUNDED. Not "fast" — bounded. Asserted as a work count at two pool
-//    sizes 20x apart, never as a wall clock. The timings are PRINTED so the numbers are
-//    real, and asserted on nothing, because a CI machine's load is not a property of
-//    this code.
-//
-// 4. A NEGATIVE FLOOR LABEL ROUND-TRIPS. The pool's floor column is std::int16_t
-//    precisely because the building descends ([npc_pool.h]); the branch stored it
-//    unsigned, where floor -50 reads back as 65486. Migration is the FIRST writer of
-//    that column outside seeding, so it is the first thing that could reintroduce the
-//    wrap.
-//
-// 5. A RELATIONSHIP EDGE IS A GENERATION-CHECKED REFERENCE. `Relationship::target` is a
-//    bare NpcId held across ticks and this module is its only writer, so with slot
-//    recycling armed an edge outlives the person it names and then resolves to whoever
-//    inherited the slot. Block 8 recycles a target's slot into a newborn and requires the
-//    edge to be DROPPED — including the A/B against the predicate that shipped before it,
-//    which still reads the newborn as alive.
-//
-// Memory note: an NpcPool is 306.0 MiB of EAGER columns after init(), so the
-// determinism block holds ~612 MiB while two are alive. That is deliberate and scoped.
-
 #include <chrono>
 #include <cstdio>
 
@@ -275,10 +235,6 @@ static void test_macrosim_all() {
             // Every label still legal and still in the registered set.
             bool inSet = true;
             for (NpcId id = 0; id < pool.count(); ++id) {
-                // LIVING records only. A corpse is deliberately on no floor: kill()
-                // set_floor()s it to kNoFloorLabel so a floor roster stays a clean list
-                // of the living, which is what streaming enumerates. Mortality runs every
-                // step here, so without this the assertion fails on the first death.
                 if (!pool.alive(id)) continue;
                 const int f = static_cast<int>(pool.floor(id));
                 bool found = false;
@@ -291,9 +247,6 @@ static void test_macrosim_all() {
                         "%u, max arrivals %u, %.3f ms/step\n",
                         pool.count(), maxDep, maxArr, ms);
         }
-        // NOT a CHECK. The sweep is O(n) by design and only the migration pass claims
-        // to be bounded, so wall time IS expected to grow with the population; what
-        // must not grow is the migration work, and that is asserted above as a count.
         std::printf("    macrosim: step cost 2,000 -> 40,000 records: %.3f -> %.3f "
                     "ms/step (20x population; the O(n) sweep, not the bounded pass)\n",
                     msSmall, msLarge);
@@ -332,10 +285,6 @@ static void test_macrosim_all() {
         }
         CHECK(pool.count() == 200u);
         CHECK(pool.alive() == 200u);
-        // Journey conservation: nothing died and nothing was embodied, so every
-        // started journey either landed or is still in flight. A leak here is a
-        // record permanently stuck with traveling_ set, which would silently freeze
-        // it out of all future migration.
         CHECK(dep == arr + sim.in_transit());
         CHECK(dep > 0u);
 
@@ -365,10 +314,6 @@ static void test_macrosim_all() {
 
     { // ---- 5. the social graph is faction-consistent, co-floor and duplicate-free --
         FactionRelations rel = kBaseFactionMatrix;
-        // Two floors: one pure Citizen, one half Citizen / half Wild. The base matrix
-        // makes the first warm (+100 diagonal -> base +50) and the cross pairs on the
-        // second cold (-50 -> base -25), so the SIGN of a fresh edge is decided by
-        // faction standing and by nothing authored here.
         FloorSpec pureCit{};
         pureCit.kind = FloorKind::Padic;
         pureCit.name = "citizens";
@@ -425,10 +370,6 @@ static void test_macrosim_all() {
                 const NpcId tgt = row[si].target;
                 if (tgt == kInvalidNpc) continue;
                 ++total;
-                // Mortality is off and this pool never recycles, so every edge here must
-                // resolve. Counted rather than assumed: it is the false-POSITIVE half of
-                // the generation check (block 8 is the false-negative half), measured
-                // against a four-figure graph instead of one hand-built edge.
                 if (!social_edge_live(pool, row[si])) ++staleEdges;
                 if (tgt == id) wellFormed = false;                       // no self-edge
                 if (tgt >= pool.count()) wellFormed = false;             // no dangling
@@ -447,9 +388,6 @@ static void test_macrosim_all() {
         CHECK(wellFormed);
         CHECK(total > 0);
         CHECK(staleEdges == 0);   // nobody died, so the check must clear all of them
-        // Citizen+Citizen is base +50 with +/-40 of jitter, so the WHOLE range is
-        // positive: a single cold edge on the pure floor means the faction seed is not
-        // being read, which is the one bug this block exists to catch.
         CHECK(coldOnPure == 0);
         CHECK(warmOnPure > 0);
         CHECK(negativeOnMixed > 0);
@@ -459,10 +397,6 @@ static void test_macrosim_all() {
     }
 
     { // ---- 6. the reserve floor stops births, and SAYS it stopped them ----
-        // The pool never reclaims a slot, so births are a one-way draw on the reserve
-        // plast that every runtime spawn also draws from. At the design size that wall
-        // arrives after ~2.9 simulated years (see the macro_sim.h banner); this checks
-        // the guard rail rather than the wall, by setting a floor above the reserve.
         NpcPool pool;
         pool.init();
         seed_floor_population(pool, 0, 2000u, 55u);
@@ -515,21 +449,6 @@ static void test_macrosim_all() {
     }
 
     { // ---- 8. a RECYCLED relationship target is DROPPED, not followed ----
-        // The ABA in the social graph, and the reason Relationship::pad is now the
-        // target's pool generation. `Relationship::target` is a bare NpcId held across
-        // ticks; with `set_recycling(true)` a slot outlives its occupant, so an edge to a
-        // dead man silently becomes an edge to the newborn who inherited his id — a
-        // friendship with a stranger, or hostility toward somebody who has done nothing.
-        // Same shape as `giver_slot_recycled` ([suite_audit.inl] finding 8), on the pass
-        // that writes the graph instead of on the one that pays out.
-        //
-        // Recycling is armed HERE and not in the shipping pool, deliberately: a test is
-        // exactly where an unshipped policy belongs, and the guard has to be proven
-        // against the policy before src/app/main.cpp turns it on.
-        //
-        // TWO RECORDS ON ONE FLOOR, so the probe cannot wander: the only peer either can
-        // draw is the other one. That makes this a witness rather than a sampler — the
-        // edge under test is the only edge the pass can possibly form from `a`.
         static_assert(sizeof(Relationship) == 8,
                       "the generation went into the existing pad, so the widest column "
                       "in the pool did not grow by a byte");
@@ -566,9 +485,6 @@ static void test_macrosim_all() {
         CHECK(pool.free_slots() == 0u);    // ...and the queue is empty, so the kill below
         CHECK(pool.recycled() == 0u);      //    is the next slot spawn() hands out
 
-        // Whichever slot the pass chose for a's edge to b. Taken BY VALUE: relations()
-        // hands out a reference into a lazily-grown column and spawn() may resize it
-        // ([npc_pool.h] reference-lifetime rule).
         int slot = -1;
         for (int s = 0; s < kRelSlots; ++s) {
             if (pool.relations(a)[static_cast<std::size_t>(s)].target == b) slot = s;
@@ -596,10 +512,6 @@ static void test_macrosim_all() {
         CHECK(social_edge_target(pool, edge) == kInvalidNpc);     // reads as ABSENT
         CHECK(pool.generation(newborn) != stampedGen);            // what an id cannot see
         CHECK(edge.target == newborn);          // ...and the raw field DOES still match,
-                                                //    which is exactly why it is not enough
-        // The guard DISCRIMINATES rather than refusing everything: an edge minted from
-        // the newborn — same slot, current generation — is live. Without this the
-        // assertions above would also pass against a predicate that always said "stale".
         Relationship fresh{};
         social_edge_set(fresh, pool, newborn, static_cast<std::int16_t>(7));
         CHECK(social_edge_live(pool, fresh));
@@ -616,11 +528,6 @@ static void test_macrosim_all() {
                     static_cast<unsigned>(pool.generation(newborn)),
                     bareIdWouldFollow ? 1 : 0, static_cast<int>(edge.affinity));
 
-        // ---- and the pass RECLAIMS the stale slot instead of trusting it ----
-        // The newborn rejoins the floor, so it is a legal peer again. Unfixed, a's scan
-        // would find `target == b`, answer "already acquainted", and never form an edge
-        // to the person actually standing there — permanently, since nothing revisits an
-        // existing edge.
         pool.set_floor(newborn, 0);
         std::uint32_t dropped = 0;
         std::uint32_t edges2 = 0;
@@ -629,12 +536,9 @@ static void test_macrosim_all() {
             dropped += st.socialStaleDropped;
             edges2 += st.socialEdges;
         }
-        CHECK(dropped > 0u);   // the stale edge was DROPPED, and the drop is reported
+        CHECK(dropped > 0u);
         CHECK(edges2 > 0u);    // ...and replaced by a real edge to the person there now
 
-        // a's row: exactly ONE slot naming that id, live, at the newborn's generation.
-        // Two would mean the stale edge was left behind as a duplicate target — the
-        // invariant block 5 checks and the one a plain first-empty policy would break.
         int naming = 0;
         int liveToNewborn = 0;
         for (int s = 0; s < kRelSlots; ++s) {

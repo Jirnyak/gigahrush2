@@ -1,30 +1,26 @@
-// suite_props_game.inl — Unit tests for ECS Prop System ([jirnyak.md] §18).
-// Wall-mounted Terminal / ElectricalShield live in ECS Interactable entities
-// tagged by Transform.layer. PropPass is render-only; sim+HUD must not read it.
-
-#include "game/container.h"  // spawn_floor_containers — the clear_layer_props seam test
-#include "game/craft.h"      // interact_craft_station — станция как параметр навеса
-#include "game/floor_gen.h"  // generate_floor — real floor geometry for that seam
+#include "game/container.h"
+#include "game/craft.h"
+#include "game/floor_gen.h"
 #include "game/floors/padic/padic.h"
 #include "game/floor_spec.h"
-#include "game/focus.h"      // focus_pick — прицел живого пути E
-#include "game/prop_light.h" // PropLight, attach_prop_light, light_census — навес света (L5)
-#include "game/equip.h"      // item_lights — свет предмета ссылкой (П4а)
-#include "game/flicker.h"    // FlickerProfile — мерцание строки света
+#include "game/focus.h"
+#include "game/prop_light.h"
+#include "game/equip.h"
+#include "game/flicker.h"
 #include "game/prop_system.h"
-#include "game/floor_dress.h"   // общие сеялки постановки (сборщик)
-#include "game/prop_verb.h"   // serve_interact_verb — глагол интерактора (таблица)
-#include "game/action.h"     // Acting / acting_phase_e3 — поза глаголов И3в
-#include "game/body_pose.h"  // form_part_joint, body_parts_step — поза тела
-#include "game/appearance.h" // appearance_of — вид тела из записи (И5б-2)
-#include "game/body_look.h"   // body_part_mesh/layer — меш и слой части по виду
-#include "game/look_table.h"  // правила «кто что носит» (И5в+г)
-#include "game/body_mesh_table.h" // kSilhouettes — силуэт × сегмент -> меш
-#include "game/look.h"       // Look — перёд живого тела
-#include "sim/rigid.h"    // rigid_body_step — гуманоид складывается ядром
-#include "game/combat.h"  // kProjHitRadius — выстрел-в-проп тем же радиусом
-#include "game/save.h"    // gather_floor_entities, spawn_corpse_records — сейв трупа (И5б-3)
-#include "game/embody.h"  // embody_as_player — тело игрока для лут-пути
+#include "game/floor_dress.h"
+#include "game/prop_verb.h"
+#include "game/action.h"
+#include "game/body_pose.h"
+#include "game/appearance.h"
+#include "game/body_look.h"
+#include "game/look_table.h"
+#include "game/body_mesh_table.h"
+#include "game/look.h"
+#include "sim/rigid.h"
+#include "game/combat.h"
+#include "game/save.h"
+#include "game/embody.h"
 #include "world/world.h"
 #include "world/types.h"
 #include "world/materials.h"
@@ -38,11 +34,6 @@
 
 namespace {
 
-// seed_wall_interactables walks AIR cells with a SOLID cell below (floor) AND
-// at least one solid W/E/N/S neighbor (wall), then rolls spatial_hash for
-// Terminal (wsel 25-34) / ElectricalShield (15-24). Paint a floor slab and
-// alternating wall columns at yFloor+1 so every other cell is air with solid
-// west+east neighbors (~half the band × 20% device rate). No PropPass.
 static void paint_floor_band(World& world, int x0, int x1, int zFloor, int y0, int y1) {
     const int zAir = zFloor + 1;
     for (int y = y0; y < y1; ++y) {
@@ -55,18 +46,12 @@ static void paint_floor_band(World& world, int x0, int x1, int zFloor, int y0, i
     }
 }
 
-// A bare slab, no wall columns — the standable surface a ceiling lamp needs
-// under it. paint_floor_band above also raises walls, which would make every
-// corridor cell a lintel niche and suppress lamps for a different reason.
 static void paint_slab(World& world, int x0, int x1, int z, int y0, int y1) {
     for (int y = y0; y < y1; ++y)
         for (int x = x0; x < x1; ++x)
             world.grid().fill_cell(x, y, z, kMatConcrete);
 }
 
-// Легаси-полосы сеялки (щиток wsel<7, терминал <11) — ровно то, что жило
-// литералами в prop_system.cpp до переноса политики в строку этажа
-// (FloorSpec::wallDevices). Тождество с каталогом проверяется ниже.
 constexpr game::DeviceBand kLegacyWallBands[] = {
     {game::PropId::ElectricalShield, 7, game::kNoLight,
      game::InteractId::ElectricalShield},
@@ -75,20 +60,12 @@ constexpr game::DeviceBand kLegacyWallBands[] = {
 };
 constexpr std::size_t kLegacyWallBandCount = 2;
 
-// Легаси-монетка потолочной сеялки `(score & 1) ? BareBulb : FloodLamp`,
-// выраженная СМЕСЬЮ: Σ = 2 ⇒ sel = score % 2 == (score & 1), нулевой остаток
-// берёт ПЕРВАЯ полоса — значит порядок {FloodLamp, BareBulb} воспроизводит
-// монетку бит-в-бит. Тождество с каталогом проверяется гейтом в
-// test_ceiling_lights_seed_and_collect.
 constexpr game::DeviceBand kLegacyLampMix[] = {
     {game::PropId::FloodLamp, 1, game::LightId::FloodLamp, game::kNoInteract},
     {game::PropId::BareBulb, 1, game::LightId::BareBulb, game::kNoInteract},
 };
 constexpr std::size_t kLegacyLampMixCount = 2;
 
-// Лампы — сценография без Interactable (чистка 2026-11-07): считаем их по
-// СТРОКЕ ТАБЛИЦЫ (PropOf), не по свету — PropLight носит и светящийся
-// терминал (CRT-строка излучает, prop_emits_light), и смешал бы семейства.
 static bool is_lamp_row(game::PropId id) {
     return id == game::PropId::BareBulb || id == game::PropId::FloodLamp ||
            id == game::PropId::PadicStairBulb || id == game::PropId::StreetLamp;
@@ -116,9 +93,6 @@ static int count_kind(const Registry& reg, LayerId layer, game::Interactable::Ki
 }
 
 
-// seed_ceiling_lights walks AIR cells with a SOLID cell above (ceiling) and
-// rolls spatial_hash(kSaltLight) with lightChancePct=25. Paint a ceiling slab
-// over an air band so ~25% of cells spawn LightBulb — no PropPass.
 static void paint_ceiling_band(World& world, int x0, int x1, int zAir, int y0, int y1) {
     const int zCeil = zAir + 1;
     for (int y = y0; y < y1; ++y) {
@@ -140,9 +114,6 @@ static void test_wall_interactables_seed_and_collect() {
     // produce at least one Terminal and one ElectricalShield under this seed.
     paint_floor_band(world, /*x0*/2, /*x1*/80, /*zFloor*/5, /*z0*/2, /*z1*/80);
 
-    // ГЕЙТ ПЕРЕНОСА ПОЛИТИКИ (обе полярности + тождество, 2026-11-07):
-    // пустая полоса обязана давать НОЛЬ устройств — сеялка без политики
-    // ничего не ставит...
     CHECK(game::seed_wall_interactables(reg, world, layer, seed, nullptr, 0) == 0);
     {
         // ...полоса из одних нулевых весов — тоже ноль (слоты пропускаются)...
@@ -175,9 +146,6 @@ static void test_wall_interactables_seed_and_collect() {
     CHECK(terms + shields == static_cast<int>(n));
     CHECK(terms > 0);
     CHECK(shields > 0);
-    // ПАРА ПОЛОСЫ (П4а): экран терминала светит строкой terminal, щиток —
-    // тёмный (полоса называет kNoLight). Без этих проверок сеялка, забывшая
-    // свет полосы, проходила суд (мутация «сеялка без света» была зелёной).
     {
         int litTerms = 0, litShields = 0;
         for (auto e2 : reg.view<const game::Interactable, const Transform>()) {
@@ -260,19 +228,11 @@ static void test_wall_interactables_clear_is_layer_scoped() {
 
 
 static void test_ceiling_lights_seed_and_collect() {
-    // [jirnyak.md] §18 — ceiling lamps are ECS entities; lighting / HUD read
-    // PropLight, never propPass.get_prop_positions(BareBulb|FloodLamp).
-    // Interactable лампы НЕ несут (чистка 2026-11-07: висячий промпт снят).
     Registry reg;
     World world;
     const LayerId layer = 5;
     const unsigned seed = 0xB11B11u;
 
-    // A ROOM, not a floating slab: a lamp needs a surface within its own reach
-    // below it, so the fixture must carry a floor. Painting only the ceiling
-    // used to seed lamps, which is the blame-floor defect in miniature — on the
-    // torus cell(x,y,z+1) wraps, so the open sky over the town read as a ceiling
-    // and came back as a flat sheet of 1538 bulbs at 255 m.
     paint_slab(world, /*x0*/2, /*x1*/80, /*z*/7, /*y0*/2, /*y1*/80);
     paint_ceiling_band(world, /*x0*/2, /*x1*/80, /*zAir*/8, /*z0*/2, /*z1*/80);
 
@@ -307,11 +267,6 @@ static void test_ceiling_lights_seed_and_collect() {
     const int bulbs = count_lamps(reg, layer);
     CHECK(bulbs == static_cast<int>(n));
 
-    // Смесь ЖИВАЯ обеими полосами — перетасовку плафонов не ловил ни один
-    // тест (считалась только сумма), а это ровно то, что переносится.
-    // ПАРА ПОЛОСЫ (П4а): каждый плафон несёт навес СВОЕЙ строки света —
-    // модель света не несёт, и сеялка, забывшая свет полосы, дала бы тёмный
-    // этаж при той же расстановке.
     {
         int nBulb = 0, nFlood = 0, paired = 0;
         for (auto e2 : reg.view<const game::PropOf, const Transform>()) {
@@ -352,12 +307,6 @@ static void test_ceiling_lights_seed_and_collect() {
     CHECK(count_lamps(reg, layer) == 0);
 }
 
-// An overhang is not a ceiling. Same slab as above with the FLOOR removed: on a
-// torus every axis wraps, so any solid mass anywhere in the column reads as
-// "solid above" from the air below it. Blame's town shipped with 1538 bulbs in
-// one flat plane 200 m over the street for exactly this reason — 17% of the
-// floor's lamps at a single z. Delete the headroom test in seed_ceiling_lights
-// and this goes red.
 static void test_ceiling_lights_need_a_floor_under_them() {
     Registry reg;
     World world;
@@ -379,12 +328,6 @@ static void test_ceiling_lights_need_a_floor_under_them() {
                                      kLegacyLampMix, kLegacyLampMixCount) > 0);
 }
 
-// A lamp hangs from the ceiling's REAL under-face, and its anchor must name the
-// sub-layer that face lives in. Padic's storey ceiling is a sandwich: the slab
-// occupies sub-layers 6..7 of the cell and 0..5 are hollow. The seeder measured
-// that face for the bulb's POSITION but anchored at sub-layer 0 regardless, so
-// spawn_prop's solid(cx,cy,cz, 4,4,subZ) gate threw away 123 110 of 123 156
-// lamps and the floor shipped with 84 — "очень темно", owner's report.
 static void test_ceiling_lights_hang_from_a_sandwich_slab() {
     Registry reg;
     World world;
@@ -418,9 +361,6 @@ static void test_ceiling_lights_hang_from_a_sandwich_slab() {
 }
 
 static void test_ceiling_lights_do_not_collide_with_wall_devices() {
-    // Same seed+grid: wall devices need solidBelow+wall; ceiling lamps need
-    // solidAbove. A floor+ceiling sandwich must produce both families without
-    // double-counting kinds.
     Registry reg;
     World world;
     const LayerId layer = 6;
@@ -445,13 +385,6 @@ static void test_ceiling_lights_do_not_collide_with_wall_devices() {
 }
 
 static void test_padic_props_seed_tags_layer() {
-    // [jirnyak.md] section 24 -- padic stair lamps on PlanStair lattice after
-    // generate_padic_floor; solid SubVoxelAnchor (no floating bulbs).
-    //
-    // Сеялка модуля стала РАССТАНОВЩИКОМ (`padic_place`, строка
-    // kContentPlacers): тот же обход лестничной решётки + мебель. Комнаты
-    // здесь ПУСТЫЕ намеренно — проверяются именно лампы, и пустое объявление
-    // даёт мебели ноль мест, то есть сцена остаётся той же, что была.
     Registry reg;
     World world;
     const LayerId layer = 4;
@@ -548,7 +481,6 @@ static void test_spawn_prop_anchor_and_detach_on_air() {
     CHECK(!reg.all_of<game::SubVoxelAnchor>(e));
     CHECK(reg.all_of<game::DynamicBodyTag>(e));
     CHECK(reg.all_of<Velocity>(e));
-    // Инкремент 6 рагдолл-эпика: детач — тело ЯДРА, не AngularVelocity-косметика.
     CHECK(reg.all_of<RigidBody>(e));
     CHECK(reg.all_of<SelfIntegrating>(e));
     {
@@ -557,11 +489,6 @@ static void test_spawn_prop_anchor_and_detach_on_air() {
     }
 }
 
-// Рагдолл-эпик §8 (ragdoll.md, решение владельца 2026-08-21): линк с мировым
-// якорем живёт по ЕДИНОЙ якорной системе — линк-сущность несёт SubVoxelAnchor,
-// и карв опоры рвёт линк в anchor_validate_step: подвешенная цепь падает.
-// Обе полярности: чужой dirty-ключ линк не трогает, смерть опоры — рвёт и
-// будит стороны.
 static void test_world_anchored_link_severed_by_carve() {
     Registry reg;
     World world;
@@ -606,10 +533,6 @@ static void test_world_anchored_link_severed_by_carve() {
     CHECK(!reg.get<RigidBody>(ball).asleep);
 }
 
-// Инкремент 3 якорного эпика (anchor-unify.md): проба живости — КОЛОНКА
-// субвокселей у грани крепления, не один бит. Обе полярности одним тестом
-// (закон run-the-mutation): чужой бит клетки НЕ роняет вещь, смерть колонки
-// под точкой крепления — роняет.
 static void test_anchor_column_probe_both_polarities() {
     Registry reg;
     World world;
@@ -640,9 +563,6 @@ static void test_anchor_column_probe_both_polarities() {
     const std::vector<std::uint32_t> dirty{
         static_cast<std::uint32_t>(macro_index(10, 4, 10))};
 
-    // Полярность 1: выкарван ЧУЖОЙ угол клетки — колонка крепления цела,
-    // вещь обязана висеть (прежний побитовый тест тут не менялся, но колонка
-    // переживает и смерть самого бита (4,4,0), пока над ним есть материя).
     world.grid().mask(10, 4, 10).clear(sub_bit(0, 0, 7));
     world.grid().mask(10, 4, 10).clear(sub_bit(4, 4, 0));
     bus.clear();
@@ -650,9 +570,6 @@ static void test_anchor_column_probe_both_polarities() {
     CHECK(reg.all_of<game::StaticPropTag>(e));
     CHECK(reg.all_of<game::SubVoxelAnchor>(e));
 
-    // Полярность 2: умерла ВСЯ колонка 2×2 у грани крепления (окно {4,5}²
-    // сквозь все 8 слоёв) — клетка ещё на 87% полна, но вещь держаться не на
-    // чем: обязана отвалиться. Ровно кейс владельца с проводами 2026-08-05.
     for (int sz = 0; sz < kSubDim; ++sz)
         for (int sy = 4; sy <= 5; ++sy)
             for (int sx = 4; sx <= 5; ++sx)
@@ -701,13 +618,6 @@ static void test_anchor_validate_skips_solid_support() {
     }
 }
 
-// КАДР ТЕЛА (CANON S28.3, И1а эпика тел): труп раскладывается в кадре тела —
-// верх ПРОТИВ гравитации слоя, перёд по взгляду, — а не по мировым осям. До
-// этого сборка клала голову вдоль мировой +Z при любой гравитации. Мерим то,
-// что увидит глаз: самая «верхняя» часть лежит над корнем на долю роста
-// головы, самая «нижняя» — под ним на долю ног, ВДОЛЬ ОСИ ПРОТИВ ГРАВИТАЦИИ;
-// поперёк кадра ничто не вылезает за силуэт; оси корня — оси кадра.
-// Мутация «кадр = мировые оси» — красная на пяти гравитациях из шести.
 static void test_corpse_lays_out_in_its_frame() {
     const GravityRegime regimes[6] = {
         GravityRegime::NegX, GravityRegime::PosX, GravityRegime::NegY,
@@ -725,9 +635,6 @@ static void test_corpse_lays_out_in_its_frame() {
         w.gravity().regime = r;
         const GravityFrame gf = steer_frame_of(&w.gravity());
         const vec3 up = regime_up(r);
-        // Силуэт высок вдоль оси гравитации — так его положит воплощение в
-        // этом кадре; взгляд — вдоль второй касательной (не та ось, что по
-        // умолчанию).
         vec3 half{0.4f, 0.4f, 0.4f};
         if (gf.axis == 0) half.x = 0.9f;
         else if (gf.axis == 1) half.y = 0.9f;
@@ -770,16 +677,6 @@ static void test_corpse_lays_out_in_its_frame() {
     }
 }
 
-// ЖИВОЕ ТЕЛО РИСУЕТСЯ ЧАСТЯМИ (CANON S28.3, И2 эпика тел). Проход позы
-// `body_parts_step` пишет живому телу с планом позу покоя его формы в кадре
-// тела — верх против гравитации слоя, перёд по `Look`, — а рендер её только
-// читает. Мерим то, что увидит глаз, и то, что обещает канон:
-//   * шесть гравитаций: голова над тазом, ноги под ним на доли роста ВДОЛЬ
-//     оси против гравитации, поперёк — в силуэте, оси корня — оси кадра;
-//   * ОДНА ПОЗА: труп, собранный из этого тела, рождается РОВНО там, где
-//     только что рисовался живой (И4 начнёт отсюда — со скоростями);
-//   * смена водителя снимает живую позу, и проход её мёртвому не вернёт;
-//   * носитель камеры позы не получает (вид от первого лица — И6).
 static void test_living_body_poses_in_parts() {
     const GravityRegime regimes[6] = {
         GravityRegime::NegX, GravityRegime::PosX, GravityRegime::NegY,
@@ -844,9 +741,6 @@ static void test_living_body_poses_in_parts() {
         CHECK(length(quat_rotate(q0, vec3{0.0f, 0.0f, 1.0f}) - up) < 1e-4f);
         CHECK(length(quat_rotate(q0, vec3{1.0f, 0.0f, 0.0f}) - look) < 1e-4f);
 
-        // ОДНА ПОЗА: смерть собирает труп из того же тела — части рождаются
-        // там, где живой рисовался. Порядок сущностей сегментов есть порядок
-        // строк формы (свежий реестр выдаёт возрастающие id).
         const BodyParts living = *bp;
         game::spawn_form_segments(reg, body, game::FormId::Humanoid, half,
                                   70.0f, game::kFleshRestitution,
@@ -871,13 +765,6 @@ static void test_living_body_poses_in_parts() {
     }
 }
 
-// МЕШ ЧАСТИ — ИЗ ВИДА ТЕЛА (И5б-2, bodies.md «Одна система мешей»). Вид —
-// функция записи (`appearance_of`): силуэт выбирает строка
-// data/silhouettes.csv по полу. Проход позы рисует часть мешем силуэта ТОГО
-// ЖЕ плана, а без вида — примитивом строки плана (вечный фолбэк S28.5):
-//   * мужчина и женщина получают РАЗНЫЕ силуэты, каждый — свой подряд мешей;
-//   * незаданный пол — силуэта нет (строки «любой» в таблице нет);
-//   * без `Appearance` части — бокс и сфера головы, как до И5.
 static void test_body_parts_mesh_from_appearance() {
     const std::uint8_t sm = game::silhouette_for_sex(game::SexMale);
     const std::uint8_t sf = game::silhouette_for_sex(game::SexFemale);
@@ -930,11 +817,6 @@ static void test_body_parts_mesh_from_appearance() {
     }
 }
 
-// ВИД — ФУНКЦИЯ ЗАПИСИ, ВЫБОР — СТРОКАМИ (И5в+г, CANON S28.8). Таблица
-// data/look_rules.csv обязана повторять look_of генератора моделей: сверка
-// вне дерева (20 800 записей: пол × 13 возрастов × 2 фракции × 400 id) — 0
-// расхождений; здесь — эталонные записи, снятые с генератора, и хеш
-// hash01(a, b, 0, 4242) бит-в-бит. Житель с id k в игре = превью с id k.
 static void test_appearance_matches_generator() {
     CHECK(static_cast<int>(game::look_hash01(1u, 1u) * 65535.0 + 0.5) == 48908);
     CHECK(static_cast<int>(game::look_hash01(12345u, 20u) * 65535.0 + 0.5) == 8688);
@@ -987,9 +869,6 @@ static void test_appearance_matches_generator() {
             ++same;
     }
     CHECK(same == static_cast<int>(sizeof(golden) / sizeof(golden[0])));
-    // Закон строк, а не одна запись: кудри у женщины — всегда голова с
-    // пучком (`with`), ребёнок-гражданский рабочую форму не носит (возраст),
-    // ликвидатор носит её чаще всех (8 из 9.5 по весу).
     const std::uint8_t sf = game::silhouette_for_sex(game::SexFemale);
     const std::uint8_t sm = game::silhouette_for_sex(game::SexMale);
     const std::uint16_t curlsOnBun = layer_named("hair", sf, "head_bun", "f_curls");
@@ -1012,14 +891,6 @@ static void test_appearance_matches_generator() {
            "рабочем %d из 1000\n", curls, kidWork, liqWork);
 }
 
-// МОСТ МЕША В ЯДРО (И5б-3, владелец 2026-12-01 «полями»): дверь рождения
-// тела пишет номер меша в `Renderable::mesh`, сборщик рисует им:
-//   * сорванный проп и брошенная граната — формой СТРОКИ пропа (бочка —
-//     цилиндр, не куб; граната — цилиндр, не эллипсоид по AABB);
-//   * труп — частями той же модели, что ходила (силуэт `Appearance` корня),
-//     а без вида — формой физики (kMeshNone), как прежде;
-//   * сейв трупа (v13) везёт силуэт: сбор пишет, восстановление возвращает
-//     вид корню до сборки частей.
 static void test_renderable_mesh_bridge() {
     const std::uint8_t sf = game::silhouette_for_sex(game::SexFemale);
     const game::SilhouetteDef& sd = game::kSilhouettes[sf];
@@ -1119,16 +990,6 @@ static void test_renderable_mesh_bridge() {
     }
 }
 
-// ПОХОДКА (CANON S28.3, И3а): поза живого — чистая функция состояния.
-// Меряем то, что увидит глаз, и то, что обещает вывод угла:
-//   * стоящее и летящее тело — РОВНО поза покоя (та же, что у трупа);
-//   * на четверти цикла ноги разведены в противофазе на θmax =
-//     asin(½·kStepStrideOfHeight / длина ноги) — угол выведен, не назначен;
-//     рука машет против ноги своей стороны;
-//   * точки сустава у родителя и у части совпадают — прямая кинематика
-//     по дереву формы не рвёт тело;
-//   * одометр идёт только на опоре и не у трупа.
-// Две гравитации (−Z и боковая +X): ось «лево» и «вверх» — из кадра тела.
 static void test_gait_swings_limbs() {
     const game::FormDef& fd = game::form_def(game::FormId::Humanoid);
     float legLen = 0.0f;
@@ -1241,9 +1102,6 @@ static void test_gait_swings_limbs() {
     }
 }
 
-// ПОЗЫ ГЛАГОЛОВ И ДЕЙСТВИЙ (CANON S28.4, И3в): `acting_phase_e3` (0..1000)
-// ведёт процедурную позу по глаголу/действию без отрыва шарниров, без NaN,
-// с гладкой огибающей на краях окна и возвратом в позу покоя после конца.
 static void test_acting_verb_poses() {
     const game::FormDef& fd = game::form_def(game::FormId::Humanoid);
     int torsoIdx = -1, headIdx = -1, armL = -1, armR = -1;
@@ -1440,10 +1298,6 @@ static void test_acting_verb_poses() {
     }
 }
 
-// ЗАЗОР СУСТАВА — расстояние между ТОЧКАМИ якорей двух частей в мире
-// (CANON S28, И1б). С 2026-11-25 связь трупа — шарнир `restLen 0` в точке
-// сустава, и «связность» значит совпадение этих точек, а не длину между
-// центрами: центр руки законно отстоит от центра торса на полруки.
 static float corpse_joint_gap(const Registry& reg, const JointLink& jl) {
     const vec3 pa = reg.get<Transform>(jl.a).pos +
                     quat_rotate(reg.get<RigidBody>(jl.a).q, jl.anchorA);
@@ -1452,10 +1306,6 @@ static float corpse_joint_gap(const Registry& reg, const JointLink& jl) {
     return length(wrap_delta3(pa, pb, kWorldExtent)) - jl.restLen;
 }
 
-// Инкремент 8 рагдолл-эпика: труп — ГУМАНОИД из тел ядра. Корень = таз
-// (лут/сейв на нём), остальные части формы — сегменты на шарнирах в точках
-// суставов (CANON S28, И1б: торс, голова, две руки, две ноги); тело
-// падает, складывается на пол СВЯЗНЫМ и засыпает; уборка забирает всё.
 static void test_humanoid_segments_fall_and_cleanup() {
     LevelStack stack;
     LayerId g = stack.push_layer();
@@ -1467,7 +1317,6 @@ static void test_humanoid_segments_fall_and_cleanup() {
     Registry reg;
     const float floorTop = 5.0f * kCellSize;
     Entity root = reg.create();
-    // Тело умерло стоя: центр на половине роста над полом.
     reg.emplace<Transform>(
         root, Transform{vec3{10.5f * kCellSize, 10.5f * kCellSize,
                              floorTop + 0.9f},
@@ -1495,18 +1344,6 @@ static void test_humanoid_segments_fall_and_cleanup() {
     CHECK(std::fabs(fracSum - 1.0f) < 0.01f);
     CHECK(reg.all_of<RigidBody>(root)); // корень пересобран в таз
 
-    // СВЯЗНОСТЬ — ЗАЗОРОМ В ТОЧКАХ СУСТАВОВ НА ВСЁМ ПАДЕНИИ, а не в конце:
-    // удар об пол и складывание — то, что рвёт цепь, а уснувший труп
-    // показал бы ноль и при резиновом суставе. Граница 1 см — та же, что
-    // держит маятник шарнира (`world_test`, «сустав держит: ≤ 1 см на
-    // размахе»): здесь тот же сустав, нагруженный цепью.
-    //
-    // ТОЧКИ СУСТАВА — ИЗ ТАБЛИЦЫ ФОРМЫ (`form_part_joint`), а не из якорей,
-    // записанных в саму связь: связь центр-к-центру держала бы свои якоря
-    // идеально и прошла бы гейт, а рука висела бы центром, а не плечом.
-    // Мерим то, что увидит глаз: конец руки у плеча торса. Части рождаются
-    // по строкам формы по порядку, поэтому порядок сущностей и есть номер
-    // строки (свежий реестр выдаёт возрастающие id).
     std::vector<Entity> parts{root};
     for (auto e : reg.view<game::BodySegment, RigidBody>()) parts.push_back(e);
     std::sort(parts.begin() + 1, parts.end(),
@@ -1551,7 +1388,6 @@ static void test_humanoid_segments_fall_and_cleanup() {
     CHECK(allDown);
     CHECK(maxGap < 0.01f);
 
-    // Уборка: сегменты и линки умирают с корнем (ребилд этажа при загрузке).
     std::vector<Entity> roots{root};
     game::destroy_body_segments(reg, roots);
     reg.destroy(root);
@@ -1560,24 +1396,6 @@ static void test_humanoid_segments_fall_and_cleanup() {
     CHECK(left == 0u);
 }
 
-// ТОЛПА ОБЛОМКОВ В СВОБОДНОМ ПАДЕНИИ — репро жалобы владельца 2026-09-23:
-// «твёрдые куски падают долго в пустоте и ВСЕ застывают; коснёшься — падают
-// дальше». Гипотеза владельца, которую этот тест и проверяет: когда падает
-// МНОГО кусков разом, часть уже сдвинулась, но след о старой позиции живёт
-// в широкой фазе, и соседи цепляются за призрак.
-//
-// Почему именно «много»: замер владельца под профилировщиком дал
-// `bodies 1400 awake 1394 | noisy 1292 quiet-no-touch 0`. Расшифровка:
-// тела НЕ спят (сон требует контакта и тишины) и при этом У ВСЕХ есть
-// контакт — то есть они упираются во что-то в визуально пустом месте.
-// Расхождение масок мира исключено отдельно: `mirror.verify()` в
-// medium_test после падения плиты 44x44 (live 10121 > окна 8192) дал
-// побитовое совпадение CPU и GPU.
-//
-// КОНТРОЛЬ В ТОЙ ЖЕ СЦЕНЕ: одно тело в тех же условиях. Если одиночка
-// долетает, а толпа встаёт — виновата не гравитация и не интегратор, а
-// взаимодействие тел (широкая фаза / контакты / линки). Если встают оба —
-// корень в падении как таковом, и это другой адрес.
 static void test_debris_crowd_free_fall() {
     // Пустой слой: НИ ОДНОЙ твёрдой клетки. Падать некуда и не на что —
     // любое торможение в такой сцене нефизично по построению.
@@ -1608,8 +1426,6 @@ static void test_debris_crowd_free_fall() {
         // Десять секунд свободного падения.
         for (int i = 0; i < 10 * kSimHz; ++i) rigid_body_step(reg, stack, kSimDt);
 
-        // Сколько НЕ уехало вниз заметно (полметра за десять секунд — это
-        // стояние: свободное падение даёт сотни метров).
         int stalled = 0, asleep = 0;
         float minDrop = 1e9f, maxDrop = -1e9f;
         for (Entity e : bodies) {
@@ -1634,25 +1450,6 @@ static void test_debris_crowd_free_fall() {
     CHECK(crowdStalled == 0);
 }
 
-// ОДИН труп-гуманоид (боксы-сегменты из prop_forms.csv + жёсткие штанги)
-// обязан ДОСТИЧЬ сна на полу.
-//
-// ЗАЯВЛЕНИЕ О ПОЛЯРНОСТИ ИСПРАВЛЕНО 2026-09-30. Здесь стояло: «мутация
-// kStictionRate = 0 обязана ронять ровно CHECK-и сна». Прогон мутации после
-// закрытия корня §64 показал ЗЕЛЁНЫЙ — весь game_test, world_test,
-// verlet_test и e2e_test проходят при стикции ноль; то же и с люфтом
-// сустава. Значит две из трёх «несущих ног» лечения 0cfd315f были несущими
-// только потому, что лечили СИМПТОМ вечно растянутого сустава; корень был
-// в другом (самоколлизия сегментов одной цепи, §64а). Обе СНЕСЕНЫ в тот же
-// день решением владельца, и снос люфта сон УЛУЧШИЛ: ошибка сустава
-// 0.0119 → 0.0019 м, спящих в плотной куче 147 → 192 из 256.
-//
-// Полярность, которая здесь работает ТЕПЕРЬ: снять закон «тела одной
-// суставной цепи не сталкиваются» (rigid.cpp, resolve_pair) -> красная,
-// спит 1 сегмент из 4. Прогнано.
-//
-// Этот же тест — красная проверка §69 под MSVC. При провале печатает, ЧЕМ
-// тело шумит: цикл отладки через мёртвый CI был 22 минуты за прогон.
 static void test_humanoid_reaches_sleep() {
     LevelStack stack;
     LayerId g = stack.push_layer();
@@ -1677,13 +1474,6 @@ static void test_humanoid_reaches_sleep() {
                               steer_frame_of(&w.gravity()),
                               vec3{1.0f, 0.0f, 0.0f});
 
-    // До 20 секунд с ранним выходом: падение + оседание + порог сна (0.26 с).
-    // С закрытым корнем §64 труп засыпает за 2.0 с — запас на порядок, и
-    // именно поэтому красная проверка §69 под MSVC, скорее всего, тоже
-    // закрыта: до правки тест проходил НА ГРАНИ (спит 1 из 4 на 5.5 с и
-    // 0 из 4 на 12 с — замер стенда), и разница компиляторов решала исход.
-    // Число тел — из таблицы формы: ранний выход по литералу рвал цикл, едва
-    // уснёт столько тел, сколько их было у четырёхчастной формы.
     const std::uint32_t parts =
         game::form_def(game::FormId::Humanoid).count;
     for (int i = 0; i < 20 * kSimHz; ++i) {
@@ -1700,12 +1490,6 @@ static void test_humanoid_reaches_sleep() {
         ++segs;
         if (reg.get<RigidBody>(e).asleep) ++asleep;
     }
-    // ДИАГНОСТИКА §69: эта проверка красная под MSVC с 2026-09-13, а
-    // воспроизведения на маке по построению нет. Цикл отладки через CI был
-    // 22 минуты за прогон — и CI с 2026-09-28 мёртв по биллингу и не
-    // вернётся, значит первый прогон на виндовой машине владельца обязан
-    // сразу сказать, ЧЕМ тело шумит, а не только «asleep != segs». Печать
-    // только при провале: зелёный прогон не обязан шуметь в лог.
     if (asleep != segs) {
         const RigidStats& rs = reg.ctx().get<RigidStats>();
         std::printf("[§69] труп НЕ уснул: спит %u из %u | шумных %u "
@@ -1727,32 +1511,9 @@ static void test_humanoid_reaches_sleep() {
         }
     }
     CHECK(segs == parts);  // таз + сегменты формы — числом таблицы
-    CHECK(asleep == segs); // труп ДОСТИГ тишины — §64 закрыт по классу
+    CHECK(asleep == segs);
 }
 
-// НАСЕЛЕНИЕ ИГРЫ, А НЕ НАСЕЛЕНИЕ НАДЕЖДЫ (§64, гейт заведён 2026-09-30).
-//
-// Предыдущий гейт — один труп на СТАТИКЕ — объявил §64 закрытым 2026-08-31 и
-// полтора месяца был зелёным при живом дефекте: в игре 1318 шумных тел из
-// 1340, `rigid` 93% сим-кадра (§67.1). Разница между стендом и игрой была
-// названа числом стендом `tests/rigid_bench.cpp`: труп в игре лежит рядом с
-// другими трупами, и ТОГДА не засыпает ни один.
-//
-// N и T ВЫВЕДЕНЫ прогоном, а не назначены (S11):
-//   N = 16 трупов = 112 тел + 96 суставов (семь частей с И1б 2026-11-25;
-//       до того 64 + 48). Меньше не годится: дефект живёт на взаимодействии
-//       цепей, а этой кучи уже хватает, чтобы он жил в полную силу.
-//   Шаг решётки 1.5 м при габарите лежащего трупа ~1.8 м — трупы ЛЕЖАТ ДРУГ
-//       НА ДРУГЕ, как в игре, а не стоят рядком.
-//   T = 20 с с ранним выходом. Замер четырёхчастной формы (2026-09-30): с
-//       законом «цепь не сталкивается сама с собой» все 64 тела спят к
-//       10.9 с; без него за 20 с спят 15 из 64 и дальше не сходятся (за 60 с
-//       — 29 из 64, ошибка сустава растёт 0.024 → 0.029 м). Семичастная
-//       (2026-11-25, стенд той же раскладки `rigid_bench 16 30 1.5`): все 112
-//       к 9.9 с.
-//
-// Оракул АБСОЛЮТНЫЙ — «спят ВСЕ», а не доля: доля была бы назначенным
-// порогом. Мутации в обе полярности прогнаны до этой записи (см. §64).
 static void test_corpse_pile_reaches_sleep() {
     LevelStack stack;
     LayerId g = stack.push_layer();
@@ -1791,13 +1552,6 @@ static void test_corpse_pile_reaches_sleep() {
                                   vec3{1.0f, 0.0f, 0.0f});
     }
 
-    // АГЕНТ ОБЯЗАТЕЛЕН, И ЭТО НЕ ДЕКОРАЦИЯ. Ранний выход «мир спит целиком»
-    // (`rigid.cpp`: awakeCount == 0 && agents.empty()) требует, чтобы
-    // агентов-возмутителей НЕ БЫЛО. В игре игрок есть всегда и всегда
-    // движется — значит выход не срабатывает НИКОГДА. Без агента стенд
-    // печатал `solve 0.000 мс` и врал про цену спящих трупов: фаза связей
-    // крутилась по ВСЕМ суставам 16 раз за тик независимо от сна. Агент
-    // стоит далеко от кучи — он нужен как условие, не как возмущение.
     Entity agent = reg.create();
     reg.emplace<Transform>(
         agent, Transform{vec3{2.0f * kCellSize, 2.0f * kCellSize,
@@ -1822,14 +1576,6 @@ static void test_corpse_pile_reaches_sleep() {
         ++bodies;
         if (reg.get<RigidBody>(e).asleep) ++asleep;
     }
-    // Остаточная ошибка суставов уснувшей кучи — ПЕЧАТАЕТСЯ, но не
-    // утверждается, и вот почему. Замер: 0.0115 м с законом против 0.0291 м
-    // без него — разрыв всего 2.5×, любой порог посередине был бы назначен, а
-    // не выведен. Сначала прибор показывал здесь 0.00000, и это было ЛОЖЬЮ
-    // МОЛЧАНИЯ: свип суставов стоял ниже раннего выхода «мир спит целиком» и
-    // при полном сне просто не выполнялся (починено в rigid.cpp тем же
-    // заходом). Утверждение остаётся одно и абсолютное — спят ВСЕ; оно и
-    // ловит накачку, потому что накачивающий сустав не даёт заснуть.
     float maxAbsC = 0.0f;
     std::uint32_t linkCount = 0;
     for (auto le : reg.view<JointLink>()) {
@@ -1845,16 +1591,8 @@ static void test_corpse_pile_reaches_sleep() {
                     static_cast<double>(maxAbsC));
     CHECK(bodies == expectBodies);       // 16 трупов × части формы
     CHECK(linkCount == (parts - 1u) * kCorpses); // сустав на каждую не-корневую часть
-    CHECK(asleep == bodies);             // спят ВСЕ — §64, корень закрыт
+    CHECK(asleep == bodies);
 
-    // СПЯЩАЯ ГОРА ТРУПОВ НЕ ПЛАТИТ ЗА ФАЗУ СВЯЗЕЙ — производный оракул, и он
-    // абсолютный: ещё один тик по уснувшей сцене, и решений сустава должно
-    // быть РОВНО НОЛЬ. Число, а не миллисекунды: время в проверке ненадёжно.
-    // Замер, из которого это выросло (1000 трупов = 4000 тел, 3000 связей,
-    // один движущийся агент, ВСЁ спит): solve **1.467 → 0.088 мс**, в 17
-    // раз. Мутация «решать по всем связям, как было» → (четыре части) 48
-    // связей × 8 итераций × 2 подшага = 768 решений, красный; у семи частей
-    // то же правило даёт 96 × 8 × 2 = 1536.
     rigid_body_step(reg, stack, kSimDt);
     const RigidStats& rs = reg.ctx().get<RigidStats>();
     if (rs.linksSolved != 0u)
@@ -1863,10 +1601,6 @@ static void test_corpse_pile_reaches_sleep() {
     CHECK(rs.linksSolved == 0u);
 }
 
-// Инкремент 9 рагдолл-эпика: ПЕРЕНОСКА. Несомое тело не падает, следует за
-// носителем и наследует его скорость; бросок возвращает в динамику и добавляет
-// скорость поверх. Путь один на всех носителей (S7) — тест гоняет обычную
-// сущность-носителя, не «игрока».
 static void test_carry_follows_and_throw_inherits() {
     LevelStack stack;
     LayerId g = stack.push_layer();
@@ -1930,9 +1664,6 @@ static void test_carry_follows_and_throw_inherits() {
     CHECK(reg.get<Transform>(ball).pos.z < floorTop + 1.0f); // и упало на пол
 }
 
-// Инкремент 6 рагдолл-эпика: сорванный проп — тело ЯДРА (RigidBody +
-// SelfIntegrating, форма и масса выведены из строки пропа), а не косметика
-// AngularVelocity; prop_ragdoll_step умер.
 static void test_detached_prop_is_rigid_body() {
     Registry reg;
     World world;
@@ -1956,9 +1687,6 @@ static void test_detached_prop_is_rigid_body() {
                                     vec3{0.9f, 0.85f, 0.4f},
                                     /*meshKind*/0, layer);
     CHECK(reg.valid(e));
-    // Авторский поворот меша — как у настенного пропа: детач ОБЯЗАН пронести
-    // его в тело (до фикса 2026-08-31 q стартовал identity и проп скакал
-    // ровно на -yaw в кадр отрыва).
     const float testYaw = 1.5707963f;
     reg.get<game::PropMesh>(e).q = quat_about_z(testYaw);
 
@@ -1981,30 +1709,17 @@ static void test_detached_prop_is_rigid_body() {
     CHECK(std::fabs(rb.q.z - std::sin(testYaw * 0.5f)) < 1e-5f);
     CHECK(std::fabs(rb.q.w - std::cos(testYaw * 0.5f)) < 1e-5f);
     CHECK(std::fabs(rb.q.x) < 1e-6f && std::fabs(rb.q.y) < 1e-6f);
-    // Кувырок ВЫВЕДЕН из рычага точки крепления (ω = arm × v / rg²), а не
-    // назначен: точка (4,4,0) смещена от центра — кувырок ненулевой, но
-    // прежняя константа w.z = 1.0 рад/с мертва (v вдоль Z ⇒ ω.z ≡ 0).
     CHECK(dot(rb.w, rb.w) > 0.0f);
     CHECK(std::fabs(rb.w.z) < 1e-6f);
 }
 
 
-// --- [jirnyak.md] section 18: terminal interact must not fake-hit ---------------
-
-// test_find_nearest_terminal_respects_reach СНЕСЁН 2026-11-07 вместе с парой
-// find_nearest_interactable/interaction_step: тест проверял сами символы
-// (критерий [purge-2026-09-30]), прод-вызовов у пары не было (wired §52).
-
-// МОГИЛА ДВЕРЕЙ (2026-08-28): терминальный тумблер замков умер с системой.
 static void test_collect_static_prop_mesh_instances_shapes() {
     Registry reg;
     World world;
     const LayerId layer = 3;
     const std::uint32_t seed = 0xC0FFEEu;
 
-    // Z-up: floor slab + alternating wall columns + ceiling (same contract as
-    // seed_wall_interactables / seed_ceiling_lights). Tiny 8x8 west-wall room
-    // under-seeds wall devices for seed 0xC0FFEE.
     paint_floor_band(world, /*x0*/2, /*x1*/70, /*zFloor*/5, /*y0*/2, /*y1*/70);
     paint_ceiling_band(world, /*x0*/2, /*x1*/70, /*zAir*/6, /*y0*/2, /*y1*/70);
 
@@ -2019,9 +1734,6 @@ static void test_collect_static_prop_mesh_instances_shapes() {
     CHECK(n == nWall + nLamp);
     CHECK(insts.size() == static_cast<std::size_t>(n));
 
-    // The rebuilt catalog (render/prop_mesh.h) shares shapes between prop
-    // kinds (terminal/shield/flood are all Box), so classification goes by the
-    // AUTHORED columns instead: material for the wall pair, emissive for lamps.
     constexpr std::uint8_t kBox  = 0;
     constexpr std::uint8_t kCylZ = 3;
 
@@ -2042,9 +1754,6 @@ static void test_collect_static_prop_mesh_instances_shapes() {
     CHECK(nTerm + nShield == nWall);
     CHECK(nBulb + nFlood == nLamp);
 
-    // Detach drops StaticPropTag -> collect must shrink. Цель — лампа ПО
-    // СТРОКЕ ТАБЛИЦЫ (PropOf): интерактива у ламп нет с чистки 2026-11-07,
-    // а PropLight носит и светящийся терминал — он не годится.
     auto view = reg.view<game::SubVoxelAnchor, game::PropOf, Transform>();
     Entity target = entt::null;
     for (auto e : view) {
@@ -2061,9 +1770,6 @@ static void test_collect_static_prop_mesh_instances_shapes() {
         const std::vector<std::uint32_t> dirty{
             static_cast<std::uint32_t>(macro_index(a.cx, a.cy, a.cz))};
         game::anchor_validate_step(reg, world, layer, bus, dirty);
-        // Лампы — GpuHandoff (data/props.csv, решение 2026-08-18): detach
-        // уносит сущность целиком в GPU-burst, а не переводит в
-        // DynamicBodyTag, как делал прежний RagdollRoll этих строк.
         CHECK(!reg.valid(target));
 
         std::vector<game::PropMeshInstance> after;
@@ -2073,9 +1779,6 @@ static void test_collect_static_prop_mesh_instances_shapes() {
     }
 }
 
-// [jirnyak.md] §18 — corpses and floor loot carry Interactable; выбор цели —
-// закон фокуса ([game/focus.h], прицел + body_reach). An empty searched
-// corpse deactivates; pickup_take стоит на атомности в обе полярности.
 static void test_corpse_and_loot_are_interactable() {
     Registry reg;
     NpcPool pool;
@@ -2089,7 +1792,6 @@ static void test_corpse_and_loot_are_interactable() {
     Entity player = embody_as_player(reg, pool, pid, /*layer=*/0);
     const vec3 ppos = reg.get<Transform>(player).pos;
 
-    // --- Corpse path: same components finalize_deaths writes ------------------
     Entity corpse = reg.create();
     {
         Transform ct;
@@ -2114,11 +1816,7 @@ static void test_corpse_and_loot_are_interactable() {
         const game::Interactable& ia = reg.get<game::Interactable>(corpse);
         CHECK(ia.kind == game::Interactable::Kind::Corpse);
         CHECK(ia.active);
-        // reachM снесён 2026-11-07: досягаемость — вывод из роста смотрящего
-        // (body_reach), компонента цели она больше не касается.
     }
-    // Блоки find_nearest_interactable (hit/kind-filter) снесены вместе с
-    // самим запросом 2026-11-07 — они проверяли мёртвый символ.
 
     // Drain corpse loot → empty searched corpse deactivates Interactable.
     {
@@ -2132,13 +1830,6 @@ static void test_corpse_and_loot_are_interactable() {
     CHECK(reg.all_of<game::Interactable>(corpse));
     CHECK(!reg.get<game::Interactable>(corpse).active);
 
-    // --- Floor loot: НАВЕС «ДАТЬ ПРЕДМЕТ» (владелец 2026-11-07) -------------
-    // Лут — тело с интерактором лута: «[E] PICK UP» исполняется pickup_take
-    // по прицелу; досягаемость — из роста смотрящего (body_reach), не из
-    // таблицы цели. Авто-пылесос по близости умер тем же решением, что
-    // авто-лут трупов. Поиск ближайшего лута ниже — рукой теста: прежний
-    // запрос find_nearest_interactable снесён, а предмет теста —
-    // pickup_take, не поиск.
     const auto nearest_loot = [&reg](const vec3& from, float maxM) {
         Entity best = entt::null;
         float bestD2 = maxM * maxM;
@@ -2160,9 +1851,6 @@ static void test_corpse_and_loot_are_interactable() {
         return best;
     };
     {
-        // Пикапы — единственным писателем `spawn_pickup` (предмет этого теста —
-        // навес и pickup_take, а не выдача; бросок моба на пол снесён Л2: трофей
-        // лежит в теле, CANON S34 п.7).
         std::uint32_t n = 0;
         for (int k = 0; k < 3; ++k)
             n += spawn_pickup(reg, /*layer=*/0,
@@ -2196,7 +1884,7 @@ static void test_corpse_and_loot_are_interactable() {
         const game::PickupTakeResult pr =
             game::pickup_take(reg, pool, bus, hitE, pid, 7u);
         CHECK(pr.placed == before.count);  // маленький стек влезает целиком
-        CHECK(pr.destroyed);               // забран — сущность умерла
+        CHECK(pr.destroyed);
         CHECK(!reg.valid(hitE));
         (void)hadSlots;
     }
@@ -2240,12 +1928,6 @@ static void test_corpse_and_loot_are_interactable() {
 
 
 
-// [jirnyak.md] section 18/19 -- GpuHandoff shatter.
-// The mode's whole promise: ZERO CPU debris entities. The parent is destroyed and
-// the SHOW is a burst pushed into the unified GPU particle pool ([verlet_pass.h]),
-// so a chain collapse costs the tick nothing. The queue is optional — headless sim
-// and tests may pass nullptr and get silence, which the second half of this test pins.
-
 static void test_gpu_handoff_destroys_parent_without_cpu_debris() {
     Registry reg;
     World world;
@@ -2278,9 +1960,6 @@ static void test_gpu_handoff_destroys_parent_without_cpu_debris() {
     const std::vector<std::uint32_t> dirty{
         static_cast<std::uint32_t>(macro_index(14, 6, 14))};
     bus.clear();
-    // The mode's promise is "the GPU shows it" — so it must actually PUSH a
-    // burst into the shared particle queue ([game/particles.h]). Vanishing in
-    // silence was the half of the bug that outlived the CPU-debris half.
     game::ParticleBurstQueue bursts;
     const std::uint32_t detached =
         game::anchor_validate_step(reg, world, layer, bus, dirty, &bursts, 77u);
@@ -2302,9 +1981,6 @@ static void test_gpu_handoff_destroys_parent_without_cpu_debris() {
         CHECK(n > 0u);
     }
 
-    // Zero CPU debris. GPU owns the effect now — a GpuHandoff shatter must
-    // not leave a rigid-core body behind (инкремент 6: CPU-обломок = тело
-    // ядра, старой AngularVelocity-косметики не существует).
     std::uint32_t chips = 0;
     auto view = reg.view<const game::DynamicBodyTag, const RigidBody>();
     for (auto d : view) {
@@ -2316,15 +1992,6 @@ static void test_gpu_handoff_destroys_parent_without_cpu_debris() {
 }
 
 
-// markoaudit-systems.md §1.2 — THE SEAM THE SUITES NEVER RAN. main.cpp calls
-// refresh_floor_containers and then refresh_floor_props, whose first line is
-// clear_layer_props. When that clear keyed on "has a SubVoxelAnchor" it wiped
-// every crate just spawned (38 of 38 measured on floor 0), because a container
-// carries an anchor for gravity/destruction and is NOT part of the prop
-// roster. Both halves were green in isolation — spawn_floor_containers here,
-// clear_layer_props there — and the wipe lived in the ORDER, which no test
-// executed. This test runs the seam: containers, then a roster prop, then the
-// clear. The crate must survive; the roster prop must die.
 static void test_clear_layer_props_spares_containers() {
     World w;
     const int floorZ = -3;
@@ -2359,10 +2026,6 @@ static void test_clear_layer_props_spares_containers() {
     for (auto e : reg.view<const game::Container>()) { (void)e; ++cratesBefore; }
     CHECK(cratesBefore == made);
 
-    // Ящик — ПРОП (S14.1 B1, решение владельца 2026-08-21): клирится со
-    // слоем, как всё со StaticPropTag, и пересеивается генерацией; контент
-    // восстанавливает сейв. Прежний контракт «ящики переживают шов» охранял
-    // до-проповый дизайн.
     const std::uint32_t cleared = game::clear_layer_props(reg, layer);
     CHECK(cleared >= 1u + made); // roster + все ящики
     CHECK(!reg.valid(roster));
@@ -2375,19 +2038,7 @@ static void test_clear_layer_props_spares_containers() {
 }
 
 
-// markoaudit-systems.md §1.3 — furniture rows carried interact=Terminal, so E
-// on a toilet toggled the door locks of every room on the floor. Pins BOTH
-// halves of the fix: furniture carries no FOREIGN interaction, and the spawn
-// path strips the Interactable component for a None row.
-//
-// С 2026-11-14 МЕБЕЛЬ НЕСЁТ СВОЙ НАВЕС — деяние нужды (`Serve`, CANON S27.1:
-// деяние у места — только прицелом на вещь; плейтест владельца). Закон гейта
-// тот же: на унитазе ровно ЕГО интеракция (облегчение), не замки этажа и не
-// ничего. Мутация «вернуть Terminal на плиту» красит строку плиты.
 static void test_furniture_is_not_a_terminal() {
-    // П4б/П4в: смысл (интерактор) отвязан от модели пропа (`props.csv`).
-    // Строка интерактора в interactables.csv несёт вид поведения; голая
-    // модель рождается БЕЗ Interactable, пока сборщик/модуль не повесит навес.
     CHECK(game::interact_def(game::InteractId::KitchenStove).kind ==
           game::InteractKind::Serve);
     CHECK(game::interact_def(game::InteractId::KitchenTable).kind ==
@@ -2435,12 +2086,6 @@ static void test_furniture_is_not_a_terminal() {
 }
 
 
-// Пин данных ([markoaudit/plans/lamp-gpuhandoff.md], решение владельца
-// 2026-08-18): все три лампы — GpuHandoff (разбилась → всплеск осколков в
-// GPU-пул, свет гаснет вместе с сущностью) и neon_tube (mat_id 20,
-// data/materials.csv) — плафон из неон-стекла, осколки тонируются им же.
-// До правки лампы были RagdollRoll с mat_id 0 (air, albedo 0/0/0): падали
-// целиком и крошились бы ЧЁРНЫМ. Данные честнее фолбэка.
 static void test_lamp_rows_are_gpu_handoff_neon() {
     const game::PropId lamps[] = {game::PropId::BareBulb,
                                   game::PropId::FloodLamp,
@@ -2455,12 +2100,6 @@ static void test_lamp_rows_are_gpu_handoff_neon() {
 }
 
 
-// НАВЕС СВЕТА — НЕ МОДЕЛЬ (items-as-props П4а, CANON S32.4–5, 2026-12-01).
-// Проп рождается тёмным: свет в props.csv больше не живёт. Светит только то,
-// на что постановка положила навес строки lights.csv дверью attach_prop_light;
-// числа — строки, подвес — полвысоты МОДЕЛИ носителя, без модели (голый якорь)
-// — ноль; мерцание строки ложится в биты поверхности. Предмет светит строкой
-// той же таблицы (колонка `light` items.csv).
 static void test_light_is_a_hang_not_a_model() {
     Registry reg;
     World world;
@@ -2502,8 +2141,6 @@ static void test_light_is_a_hang_not_a_model() {
     CHECK((reg.get<game::PropMesh>(bulb).flags & 0x07u) ==
           static_cast<std::uint8_t>(game::FlickerProfile::Mains));
 
-    // Голый якорь (S32.4 «свет без лампочки»): носитель без модели светит
-    // той же строкой, подвеса нет.
     const Entity bare = reg.create();
     reg.emplace<Transform>(bare, vec3{pos.x + 4.0f, pos.y, pos.z}, layer);
     CHECK(game::attach_prop_light(reg, bare, game::LightId::StreetLamp) == bare);
@@ -2531,11 +2168,6 @@ static void test_light_is_a_hang_not_a_model() {
 }
 
 
-// Выстрел в лампу ([markoaudit/plans/lamp-gpuhandoff.md] C): снаряд в радиусе
-// kProjHitRadius от якорного пропа рвёт его по fall_mode строки. Для
-// GpuHandoff-лампы это burst осколков в общую очередь, тонированный её
-// материалом, и гибель сущности — вместе с PropLight, так что «свет погас»
-// по построению: коллектор света ходит по view<Transform, PropLight>.
 static void test_projectile_shatters_lamp_and_light_dies() {
     Registry reg;
     World world;
@@ -2543,8 +2175,6 @@ static void test_projectile_shatters_lamp_and_light_dies() {
     bus.init();
     const LayerId layer = 13;
 
-    // Потолочная лампа: якорная клетка твёрдая, спавн — из строки таблицы,
-    // никакого хардкода fall/mat/цвета на месте вызова ([jirnyak.md] §21).
     world.grid().fill_cell(14, 6, 14, kMatConcrete);
     game::SubVoxelAnchor anchor{};
     anchor.cx = 14;
@@ -2607,9 +2237,6 @@ static void test_projectile_shatters_lamp_and_light_dies() {
 }
 
 
-// [jirnyak.md] section 18/20 -- terminals are sim-owned via seed_wall_interactables.
-// PropPass no longer exposes get_terminal_positions; стена сеет НАСТОЯЩИЕ ECS
-// Interactable-сущности, not ghost GPU instances from env_detail.
 static void test_sim_owned_terminals_seed_and_interact() {
     Registry reg;
     World world;
@@ -2632,17 +2259,10 @@ static void test_sim_owned_terminals_seed_and_interact() {
     game::collect_interactable_positions(reg, layer, game::Interactable::Kind::ElectricalShield, shields);
     CHECK(terms.size() + shields.size() > 0u);
 
-    // Блок «подойти и дёрнуть» снесён 2026-11-07 вместе с парой
-    // find_nearest_interactable/interaction_step (тест проверял сами
-    // символы); интеракция в проде идёт законом фокуса ([game/focus.h]).
-
     printf("[props] s20 sim-owned terminals: nWall=%u terms=%zu shields=%zu seed=ok\n",
            nWall, terms.size(), shields.size());
 }
 
-// S20.4: слой — часть ключа dirty-вопроса. Совпадение macro_index между
-// этажами — не совпадение места: карв этажа A не роняет проп этажа B. Обе
-// полярности: чужой слой не трогает даже мёртвую опору, свой — рвёт.
 static void test_anchor_validate_layer_filter() {
     Registry reg;
     World world;
@@ -2661,7 +2281,7 @@ static void test_anchor_validate_layer_filter() {
                                     vec3{0.3f, 0.3f, 0.3f},
                                     /*meshKind*/0, layer);
     CHECK(reg.valid(e));
-    world.grid().clear_cell(12, 5, 12); // опора умерла
+    world.grid().clear_cell(12, 5, 12);
     const std::vector<std::uint32_t> dirty{
         static_cast<std::uint32_t>(macro_index(12, 5, 12))};
     // Писатель ЧУЖОГО слоя: проп стоит, хоть опора и мертва.
@@ -2672,10 +2292,6 @@ static void test_anchor_validate_layer_filter() {
     CHECK(!reg.all_of<game::StaticPropTag>(e));
 }
 
-// S20.4: спящее тело будит ПИСАТЕЛЬ, изменивший опору, — иначе труп над
-// выкарвленной плитой висит в воздухе до первого толчка (единственный
-// прочий путь пробуждения — запись Velocity). Обе полярности: дальняя
-// dirty-клетка не будит, клетка-сосед опоры — будит; чужой слой — нет.
 static void test_writer_wakes_sleeping_bodies() {
     Registry reg;
     const LayerId layer = 2;
@@ -2692,7 +2308,6 @@ static void test_writer_wakes_sleeping_bodies() {
         static_cast<std::uint32_t>(macro_index(50, 50, 50))};
     CHECK(rigid_wake_dirty_cells(reg, layer, far.data(), far.size()) == 0u);
     CHECK(reg.get<RigidBody>(b).asleep);
-    // Опора под телом, но ЧУЖОЙ слой — спит (S20.4: слой в ключе).
     const std::vector<std::uint32_t> under{
         static_cast<std::uint32_t>(macro_index(20, 20, 20))};
     CHECK(rigid_wake_dirty_cells(reg, layer + 1, under.data(),
@@ -2704,11 +2319,6 @@ static void test_writer_wakes_sleeping_bodies() {
     CHECK(!reg.get<RigidBody>(b).asleep);
 }
 
-// S20.3: ЖНЕЦ СВЯЗЕЙ — одно правило смерти носителя (вместо трёх швов) и
-// глагол якорения. Обе полярности: живые стороны — связь стоит; сторона
-// умерла — линк уничтожен, живая разбужена; сегмент без корня прибран;
-// мировой линк жнец не трогает (его рвёт карв), а его точка солвера —
-// производная записи якоря (один писатель — link_attach_world).
 static void test_attachment_reaper_and_verbs() {
     Registry reg;
     Entity a = reg.create(), b = reg.create();
@@ -2760,13 +2370,6 @@ static void test_attachment_reaper_and_verbs() {
     CHECK(!reg.get<RigidBody>(ball).asleep);
 }
 
-// ГЛАГОЛ CRAFT — ИНТЕРАКЦИЯ-НАВЕС (решение владельца 2026-11-07): «верстак —
-// НЕ вид пропа, а интеракция, навешенная на проп данными; с терминалом так
-// же». Гейт идёт ЖИВЫМ ПУТЁМ ИГРОКА, не мёртвой ветвью: прицел (focus_pick)
-// → проба входа E (prop_craft_station — ровно та, что стоит в main.cpp
-// вместо снесённого `if (kind == Terminal)`) → рецепт собирается на станции,
-// взятой С ПРОПА. Плюс закон женитьбы «глагол ⟺ станция» по ВСЕЙ таблице в
-// обе полярности и регресс-свидетель старых глаголов комнаты.
 static void test_craft_hang_live_path() {
     Registry reg;
     World world;
@@ -2786,9 +2389,6 @@ static void test_craft_hang_live_path() {
     CHECK(reg.all_of<game::PropOf>(lathe));
     CHECK(game::attach_prop_interact(reg, lathe, game::InteractId::Lathe) == lathe);
 
-    // 1. ПРИЦЕЛ: глаз в полутора метрах, взгляд на станок — фокус отдаёт
-    // СТРОКУ ТАБЛИЦЫ (InteractKind::Lathe из interactables.csv), табличка
-    // приходит из системы, не из литерала у действия.
     const game::Doors noDoors;
     const vec3 eye{9.0f, 5.25f, 10.5f};
     const vec3 dir{1.0f, 0.0f, 0.0f};
@@ -2799,10 +2399,6 @@ static void test_craft_hang_live_path() {
     CHECK(f.kind == game::InteractKind::Lathe);
     CHECK(game::focus_prompt(f, world, noDoors) != nullptr);
 
-    // 1б. НАВЕС ДЕЯНИЯ НУЖДЫ (CANON S27.1, S32 П4б):
-    // койка под прицелом — фокус отдаёт строку `Serve`, а табличка называет
-    // ДЕЯНИЕ ИНТЕРАКТОРА («сон» — имя строки actions.csv), тем же вызовом
-    // `serve_interact_verb`, которым исполнит F.
     {
         world.grid().fill_cell(10, 8, 10, kMatConcrete);
         game::SubVoxelAnchor bedAnchor{};
@@ -2833,9 +2429,6 @@ static void test_craft_hang_live_path() {
     CHECK(ia->row == game::InteractId::Lathe);
     CHECK(game::interact_craft_station(ia->row) == game::CraftStation::Lathe);
 
-    // 3. РЕЦЕПТ: первый Lathe-рецепт нулевого тира (26 штук на 2026-11-07)
-    // собирается на станции, взятой С ИНТЕРАКТОРА. Знание кладётся битом, как
-    // его кладёт сейв, — учёба здесь не предмет проверки.
     game::ItemId rid = game::kInvalidItem;
     for (std::size_t i = 0; i < game::kCraftRecipeCount; ++i) {
         const game::CraftRecipe& r = game::kCraftTable[i];
@@ -2875,27 +2468,12 @@ static void test_craft_hang_live_path() {
         CHECK(hasVerb == hasStation);
     }
 
-    // РЕГРЕСС-СВИДЕТЕЛЬ КОМНАТ: навес не тронул старые глаголы — терминал
-    // предлагает work:15, как до чистки; craft-вес терминала = 2 (вывод:
-    // ceil(рецептов станции / 12) — NetTerminal 18 → 2, как Lathe 90 → 8,
-    // Lab 77 → 7, Workbench 235 → 20).
     CHECK(game::kInteractVerbs[static_cast<std::size_t>(game::InteractId::Terminal)]
                               [game::kVerbWork] == 15);
     CHECK(game::kInteractVerbs[static_cast<std::size_t>(game::InteractId::Terminal)]
                               [game::kVerbCraft] == 2);
 }
 
-// ЛЕСТНИЦА E — ЗАКОН ФОКУСА ЦЕЛИКОМ (чистка 2026-11-07): последние 4 ветки
-// (труп/ящик/NPC/щиток) переведены с find_nearest_interactable на прицел.
-// Гейт держит ПРИМИТИВ, на который они встали: focus_pick отдаёт каждую
-// цель ПОД прицелом (kind = строка таблицы — ровно то, что лестница
-// сверяет) и НЕ отдаёт её же с того же места при взгляде МИМО — обратная
-// полярность, без которой тест шёл бы мёртвой веткой (дистанционный поиск
-// обе пробы прошёл бы «hit»). Стену/щель держат тесты focus (blocked).
-// Фикстуры зеркалят боевые компоненты: труп — finalize_deaths (Kind::Corpse
-// 2.2 active), ящик — ящик-проп (Container + Kind::Crate), NPC — embody
-// (Kind::Npc), щиток — строка пропа (Kind::ElectricalShield). Цели
-// разнесены по миру, чтобы пробы не светили друг в друга.
 static void test_e_ladder_targets_by_aim() {
     Registry reg;
     World world;
@@ -2929,10 +2507,6 @@ static void test_e_ladder_targets_by_aim() {
         if (t.kind == game::Interactable::Kind::Crate)
             reg.emplace<game::Container>(e, game::Container{});
     }
-    // Досягаемость — СМОТРЯЩЕГО, вывод из роста ([game/embody.h]
-    // body_reach): медианный рост достаёт 1.8 м (2.40), короткий (1200 мм →
-    // 1.64) — НЕТ. Вторая полярность доказывает, что вывод живой для
-    // каждого вида цели, а не константа, случайно большая 1.8.
     for (const Target& t : targets) {
         const vec3 eye{t.pos.x - 1.8f, t.pos.y, t.pos.z};
         // Под прицелом: фокус отдаёт РОВНО эту цель её строкой таблицы.
@@ -2956,12 +2530,6 @@ static void test_e_ladder_targets_by_aim() {
         CHECK(shortArm.what == game::Focus::What::None);
     }
 
-    // СИЛУЭТ ТЕЛА — ИЗ AABB (решение владельца 2026-11-07: труп под ногами
-    // наводим). Геометрия: цель на 1.0 вдоль луча и 0.8 ПОПЕРЁК — труп у
-    // ног при почти горизонтальном взгляде. Допуск литерала-страховки:
-    // 0.45 + 0.21 = 0.66 < 0.8 — молчит; допуск габарита тела (half.z 0.9):
-    // 0.9 + 0.21 = 1.11 >= 0.8 — ловится. Обе полярности на одной
-    // геометрии: тело С габаритом против тела БЕЗ.
     {
         Entity underfoot = reg.create();
         Transform tr;
@@ -2994,12 +2562,6 @@ static void test_e_ladder_targets_by_aim() {
     }
 }
 
-// НАПОЛЬНЫЕ СТАНЦИИ (владелец 2026-11-07: «станки в мир сейчас»): станок
-// СТОИТ на полу спиной к стене — опора обязательна, якорь в ПОЛ, станция
-// достижима прицелом в мире, не только строкой таблицы. Обе полярности:
-// без полосы — ноль, с полосой — станки. Механизм агностичен: проп — любая
-// строка props.csv с интерактором, полосу пишет строка правил модуля
-// (владелец 2026-11-29: «токарный станок — проп + интерактор, произвольный»).
 static void test_floor_stations_stand_on_floor() {
     Registry reg;
     World world;

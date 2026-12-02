@@ -1,36 +1,11 @@
-// ЛЕТОПИСЬ (CANON S21, [game/chronicle.h]) — гейты шести её законов.
-//
-// Что здесь проверяется, и почему именно это:
-//
-//   1. РОДЫ ИЗ ДАННЫХ, А НЕ ИЗ КОДА. Пять родов памяти обязаны совпасть со
-//      строками verbs.csv, у которых ненулевая цена деяния, а остальные
-//      пятнадцать — получить ОТКАЗ подшивки. Мутация: припиши `rep_delta`
-//      любому мирному глаголу — и число родов здесь поедет (это и есть смысл:
-//      новый род памяти = правка CSV).
-//   2. ОКНА ВЫВЕДЕНЫ ИЗ ЦЕНЫ И ЛЕСТНИЦЫ S15. Проверяется ПОВЕДЕНИЕМ, а не
-//      пересказом формулы: удар, которому 5 минут, забыт, а убийство того же
-//      возраста — помнится.
-//   3. SEQ РАЗЛИЧАЕТ ОДИН ТИК («взял и сдал в одну единицу времени»).
-//   4. ТРИ ЗАПРОСА и ровно три: «рядом», «недавно», «рядом этого рода» —
-//      включая отсев чужого этажа и чужой комнаты В ОДНОЙ корзине (коллизия
-//      хеша обязана стоить шагов, а не ответа).
-//   5. САМО-УСЕЧЕНИЕ: кольцо перекрыло звено — цепь кончилась, и ни один
-//      запрос не отвечает по мёртвой памяти. Учёта при этом нет никакого.
-//   6. СВЯЗИ НЕ ЕДУТ В СЕЙВ, А ПЕРЕСОБИРАЮТСЯ: ответы до и после круга через
-//      `save_facts`/`load_facts` совпадают, хотя `nextInRoom` на провод не
-//      попадал ни разу.
-//
-// Included from game_test.cpp like every suite; uses its CHECK.
-
 #include "game/chronicle.h"
-#include "game/save.h"   // круг через run.sav: секция фактов v27
+#include "game/save.h"
 
 namespace chronicle_suite {
 
 using namespace giga;
 using namespace giga::game;
 
-// ---- 1. РОДЫ — ИЗ ДАННЫХ --------------------------------------------------
 static void test_chronicle_kinds_are_data() {
     // Ровно пять родов помнятся, и это те самые пять строк verbs.csv.
     int remembered = 0;
@@ -59,10 +34,7 @@ static void test_chronicle_kinds_are_data() {
     CHECK(ch.live() == 1);
 }
 
-// ---- 2. ОКНА — ПОВЕДЕНИЕМ -------------------------------------------------
 static void test_chronicle_windows_derived() {
-    // Цена вдвое больше — память вдвое длиннее: разрядность цены и есть
-    // ступень лестницы S15. Проверяем ВЫВОД, не числа.
     CHECK(fact_window_ticks(kVerbKill) == 2 * fact_window_ticks(kVerbToilet));
     CHECK(fact_window_ticks(kVerbToilet) == 2 * fact_window_ticks(kVerbStrike));
     CHECK(fact_window_ticks(kVerbToilet) == kWatchTicks);
@@ -92,11 +64,7 @@ static void test_chronicle_windows_derived() {
     CHECK(chronicle_recent(ch, kVerbWander, 1000u) == 0); // род без памяти
 }
 
-// ---- 3. SEQ ОТДЕЛЬНО ОТ ВРЕМЕНИ ------------------------------------------
 static void test_chronicle_seq_orders_one_tick() {
-    // «Взял и сдал в одну единицу времени»: два факта одного тика обязаны
-    // различаться порядком. Без seq это один и тот же момент, и предикат
-    // «сдал ПОСЛЕ того как взял» выразить нечем.
     Chronicle ch;
     ch.init();
     const RoomId room = 7;
@@ -113,15 +81,11 @@ static void test_chronicle_seq_orders_one_tick() {
     CHECK(ch.chain_next(*ch.chain_next(*head)) == nullptr); // цепь кончилась
 }
 
-// ---- 4. ТРИ ЗАПРОСА, И ОТСЕВ ЧУЖОГО --------------------------------------
 static void test_chronicle_three_queries() {
     Chronicle ch;
     ch.init();
     const RoomId roomA = 11;
     const RoomId roomB = 12;
-    // ОДНА КОРЗИНА, ДВЕ КОМНАТЫ: kBuckets — степень двойки, поэтому
-    // roomA и roomA + kBuckets лежат в одной цепи. Это законно (коллизия
-    // стоит шагов), но ответ смешиваться НЕ ИМЕЕТ ПРАВА.
     const RoomId roomCollide =
         static_cast<RoomId>(roomA + Chronicle::kBuckets);
     CHECK(Chronicle::bucket_of(roomA) == Chronicle::bucket_of(roomCollide));
@@ -156,7 +120,6 @@ static void test_chronicle_three_queries() {
     CHECK(chronicle_near(ch, 0, kNoRoom, now) == 1);
 }
 
-// ---- 5. САМО-УСЕЧЕНИЕ -----------------------------------------------------
 static void test_chronicle_self_truncates() {
     Chronicle ch;
     ch.init();
@@ -188,7 +151,6 @@ static void test_chronicle_self_truncates() {
     CHECK(head != nullptr && head->subject == over - 1u);
 }
 
-// ---- 6. СЕЙВ: ЕДУТ ФАКТЫ, ЦЕПИ ПЕРЕСОБИРАЮТСЯ ----------------------------
 static void test_chronicle_save_rebuilds_chains() {
     Chronicle ch;
     ch.init();
@@ -203,10 +165,6 @@ static void test_chronicle_save_rebuilds_chains() {
     ch.save_facts(wire);
     CHECK(wire.size() == 4);
     CHECK(wire[0].tick == 100u && wire[3].tick == 250u); // от старого к свежему
-    // СВЯЗЕЙ НА ПРОВОДЕ НЕТ: портим их в пачке — и ответы всё равно сходятся,
-    // потому что цепи пересобираются, а не читаются. Это и есть мутация,
-    // доказывающая закон 5 (обратная полярность: если бы `load_facts` верил
-    // звену из файла, обход ушёл бы в мусор и счёт поехал).
     for (Fact& f : wire) f.nextInRoom = 123456u;
 
     Chronicle back;
@@ -233,8 +191,6 @@ static void test_chronicle_save_rebuilds_chains() {
     CHECK(back.chain_next(*h) != nullptr);
     CHECK(back.chain_next(*h)->kind == kVerbRob);
 
-    // ОТКАЗ ВМЕСТО ПАМЯТИ, В КОТОРОЙ «РАНЬШЕ» ПОЗЖЕ: номера обязаны идти
-    // подряд — переставленные отвергаются.
     std::vector<Fact> broken = wire;
     const std::uint32_t s0 = broken[0].seq;
     broken[0].seq = broken[1].seq;
@@ -243,10 +199,6 @@ static void test_chronicle_save_rebuilds_chains() {
     refused.init();
     CHECK(!refused.load_facts(broken.data(), broken.size(), nowAfterLoad));
     CHECK(refused.live() == 0);
-    // ...и ДЫРА В НОМЕРАХ тоже: под пропущенным номером лежал бы нетронутый
-    // слот кольца, то есть запрос отвечал бы мусором. Возрастание тут
-    // соблюдено — отвергается именно дыра (обратная полярность той же
-    // проверки: подряд идущая пачка выше загрузилась).
     std::vector<Fact> gapped = wire;
     gapped[2].seq += 100u;
     gapped[3].seq += 100u;
@@ -254,11 +206,6 @@ static void test_chronicle_save_rebuilds_chains() {
     // Пустая пачка — законная загрузка (новый мир), а не отказ.
     CHECK(refused.load_facts(nullptr, 0, nowAfterLoad));
 
-    // ЧАСТИЧНАЯ ПАЧКА С БОЛЬШИМИ НОМЕРАМИ — тот случай, на котором «сколько
-    // мир помнит» и врало бы: сейв длинной сессии несёт десять фактов с
-    // номерами от пяти тысяч, и формула `min(next, kCapacity)` отвечала бы
-    // «4096», пуская обход «недавно» по нетронутым слотам кольца. Окно
-    // [first, next) отвечает «десять».
     std::vector<Fact> late;
     for (std::uint32_t i = 0; i < 10u; ++i)
         late.push_back(Fact{500u + i, 5000u + i, kFactNone, i, kInvalidNpc, 2,
@@ -317,7 +264,6 @@ static void test_chronicle_save_rebuilds_chains() {
     CHECK(bigErr == SaveError::SizeMismatch);
 }
 
-// ---- 7. ВИД: СЛОВА ВЫВОДЯТСЯ, А НЕ ХРАНЯТСЯ ------------------------------
 static void test_chronicle_line_is_a_view() {
     NpcPool pool;
     pool.init();

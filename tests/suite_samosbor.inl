@@ -1,19 +1,3 @@
-// Samosbor tests — the depth-scaled pressure clock. Included into game_test.cpp,
-// so it uses that file's CHECK macro and its `using namespace giga::game`.
-//
-// The load-bearing assertion in here is MONOTONICITY of the duty cycle in |z|.
-// Everything else in samosbor.h is a number that a designer may legitimately
-// retune; monotonicity is the design itself. If a later edit "tidies" the
-// interpolation and makes a deep floor calmer than a shallow one, nothing else in
-// the game notices — the floor still loads, the mobs still spawn, the clock still
-// ticks, and the descent simply stops being frightening. That is the regression
-// this file exists to catch.
-//
-// This is a .inl and not a .cpp on purpose: game_test.cpp owns the CHECK macro
-// and the counters, so the include has to land AFTER that macro rather than up
-// among the ordinary includes. It carries its own `#include` of the system under
-// test so game_test.cpp's diff stays two lines.
-
 #include "game/samosbor.h"
 
 static void test_samosbor_all() {
@@ -51,10 +35,6 @@ static void test_samosbor_all() {
                                    samosbor_variant_def(SamosborVariant::Istotit).weight +
                                    samosbor_variant_def(SamosborVariant::Veretar).weight;
         CHECK(rare == 11u);
-        // Classic is the single heaviest row — and only just short of half the
-        // pool at 60/121 = 49.6%, which is the measured number and NOT "more than
-        // half". Worth pinning as an inequality over the other six rather than as
-        // a majority, because a majority is what it looks like and is not.
         for (std::size_t i = 1; i < kSamosborVariantCount; ++i)
             CHECK(kSamosborVariants[i].weight <
                   kSamosborVariants[static_cast<std::size_t>(SamosborVariant::Classic)]
@@ -88,9 +68,6 @@ static void test_samosbor_all() {
     }
 
     { // ---- test_samosbor_depth_curve_is_monotonic ----
-        // ---- the assertion that protects the design -------------------------
-        // Duty cycle never decreases with depth. Walked past kFloorZSpan so the
-        // saturation clamp is covered too.
         float prev = -1.0f;
         for (int z = 0; z <= kFloorZSpan + 12; ++z) {
             const float duty = samosbor_duty01(z);
@@ -138,10 +115,6 @@ static void test_samosbor_all() {
     }
 
     { // ---- test_samosbor_samplers_realize_the_curve ----
-        // samosbor_duty01() is a closed form. It is only worth anything if the
-        // rng-driven samplers actually land on it — a jitter that was not mean-1
-        // (or a variant multiplier applied twice) would make the analytic curve a
-        // comfortable lie.
         const int zs[] = {0, 10, 25, 40, 50, -50};
         for (int z : zs) {
             SamosborRng rng{0xA5A5u + static_cast<std::uint32_t>(z * 7919)};
@@ -155,10 +128,6 @@ static void test_samosbor_all() {
             CHECK(std::fabs(sampled - samosbor_duty01(z)) < 0.01f);
         }
 
-        // Every draw stays inside the documented bounds, both floors included.
-        // Accumulated into one flag rather than one CHECK per draw: 20000 draws x
-        // 7 variants x 2 bounds is 280k CHECKs for one bit of information, and
-        // game_test is a suite other work waits on.
         SamosborRng rng{77u};
         bool durInBounds = true, cdInBounds = true;
         for (int i = 0; i < 20000; ++i) {
@@ -313,12 +282,6 @@ static void test_samosbor_all() {
     }
 
     { // ---- test_samosbor_duty_cycle_end_to_end ----
-        // The strongest form of the depth claim: run the real state machine for 24
-        // simulated hours and measure the wall-clock fraction actually spent Active.
-        // This goes through variant selection, jitter, the warning carve-out and the
-        // aftermath accounting, so it catches the class of bug the pure-function test
-        // cannot — e.g. an aftermath added on top of the cooldown instead of carved
-        // out of it, which stretches every gap and biases the duty cycle down.
         struct Case { int z; float lo; float hi; };
         const Case cases[] = {
             {  0, 0.010f, 0.030f},   // ~1.6%: 30 s per 30 min
@@ -330,10 +293,6 @@ static void test_samosbor_all() {
             SamosborRng rng{0xC0FFEEu ^ static_cast<std::uint32_t>(c.z * 131071)};
             SamosborState st;
             samosbor_arm(st, samosbor_cooldown_mean_ms(c.z));
-            // 200 ms ticks over 24 simulated hours. Coarser than a frame on
-            // purpose: 24 h is what makes even the 30.5-minute surface cycle
-            // repeat ~47 times, and the granularity error (200 ms on a 30 s active
-            // phase, 0.7%) is an order of magnitude inside the tolerances below.
             constexpr std::uint32_t kDt = 200;
             constexpr std::uint64_t kTicks = 24ull * 60ull * 60ull * 1000ull / kDt;
             std::uint64_t activeTicks = 0;
@@ -354,14 +313,6 @@ static void test_samosbor_all() {
     }
 
     { // ---- test_samosbor_threat_backoff ----
-        // The rule the reference specified in prose (balance.md:510, "должен") and
-        // never shipped: its only spawn gates are a global 4096-actor soft cap and a
-        // one-cell occupancy check, neither of which is a local density budget.
-        //
-        // Why it has to exist: at |z| = 50 a floor is Active ~94% of the time, so the
-        // fog spawn tick effectively never stops. Without a local back-off it fills
-        // the whole 40 m bubble around the player and the frame budget dies — the
-        // failure is a floor that cannot be entered, not a floor that is too hard.
 
         // Normal ceiling: 6 in the outer radius still spawns, 7 backs off.
         CHECK(samosbor_fog_spawn_allowed(ThreatCensus{0, 6, 0}, false));
@@ -382,16 +333,10 @@ static void test_samosbor_all() {
         CHECK(!samosbor_fog_spawn_allowed(ThreatCensus{4, 4, 0}, true));
         CHECK(!samosbor_fog_spawn_allowed(ThreatCensus{4, 9, 0}, true));
 
-        // Line-of-fire gate. Dormant until a caller fills withLos (samosbor_census
-        // cannot — see the header), but the predicate honours it today so the day it
-        // is filled nothing else has to change.
         CHECK(samosbor_fog_spawn_allowed(ThreatCensus{2, 5, 2}, false));
         CHECK(!samosbor_fog_spawn_allowed(ThreatCensus{2, 5, 3}, false));
         CHECK(!samosbor_fog_spawn_allowed(ThreatCensus{2, 5, 3}, true));
 
-        // ---- the failure mode, driven to saturation --------------------------
-        // Spawn while allowed and never re-examine anything else. This is what an
-        // unguarded fog tick does on a deep floor, and the population must bound.
         {
             ThreatCensus c;
             int spawned = 0;
@@ -436,9 +381,6 @@ static void test_samosbor_all() {
             CHECK(ok == (samosbor_threat_headroom(c, true) > 0));
         }
 
-        // ---- the target band -------------------------------------------------
-        // Normal near-player pressure 3..7, rising with depth; the spike band only
-        // on a high-risk floor.
         CHECK(samosbor_threat_target(0, SamosborVariant::Classic, false) == 3);
         CHECK(samosbor_threat_target(50, SamosborVariant::Classic, false) == 7);
         CHECK(samosbor_threat_target(-50, SamosborVariant::Classic, false) == 7);
@@ -456,9 +398,6 @@ static void test_samosbor_all() {
                         z, static_cast<SamosborVariant>(v), hr != 0);
                     CHECK(t >= 1 && t <= kThreatSpikeMax);
                 }
-        // spawnMult separates a loud variant from a quiet one. Istotit (0.52)
-        // deliberately dips below the authored 3 floor — a quiet variant that
-        // "creates, heals and marks shelters" is the design, not a clamp bug.
         CHECK(samosbor_threat_target(50, SamosborVariant::Meat, true) >
               samosbor_threat_target(50, SamosborVariant::Istotit, true));
         CHECK(samosbor_threat_target(0, SamosborVariant::Istotit, false) <
@@ -466,10 +405,6 @@ static void test_samosbor_all() {
     }
 
     { // ---- test_samosbor_census_and_kind_gate ----
-        // The census is what feeds the back-off, and it has to be toroidal: a mob 2 m
-        // away across the wrap seam is 2 m away, not kWorldExtent - 2. Getting that
-        // wrong disables the back-off near a boundary, which is where a corridor
-        // meets the seam.
         Registry reg;
         const LayerId layer = 0;
         const vec3 origin{1.0f, 1.0f, 1.0f};
@@ -502,18 +437,10 @@ static void test_samosbor_all() {
         CHECK(c.withinOuter >= c.withinNear);
         CHECK(c.withLos <= c.withinOuter);
 
-        // Radii are authored in cells and a cell is 2 m, so 12/20 cells are 24/40 m.
-        // static_assert, not CHECK: these are facts about the constants, so they
-        // belong to the build rather than to a test run (same call as
-        // test_inventory's kInvSlots assert).
         static_assert(kThreatNearRadiusM == 24.0f);
         static_assert(kThreatOuterRadiusM == 40.0f);
         static_assert(kSamosborFogRadiusM == 8.0f);
 
-        // ---- the join with the existing mob table ---------------------------
-        // MobDef::minSamosbor is a HARD gate, not a weight nudge: surviving
-        // samosbors is what unlocks the deeper roster, so SamosborState::count is a
-        // progression axis.
         MobDef early{};
         early.minSamosbor = 0;
         MobDef third{};
@@ -529,14 +456,6 @@ static void test_samosbor_all() {
         CHECK(!samosbor_allows_kind(never, 50));
         CHECK(!samosbor_allows_kind(never, 98));
 
-        // The measured shape of the real table, pinned because it is a content
-        // TRAP and not a nice property: exactly ONE of the 69 kinds is spawnable
-        // at count 0. Use this predicate as a floor's only roster filter on a
-        // fresh floor and the roster collapses from 69 kinds to one — which is
-        // why the reference defaults an absent count to 1 instead of 0
-        // (data/monster_ecology.ts:1891). If a future data pass moves these
-        // counts, this check fails and someone reads the note on
-        // samosbor_allows_kind before wiring it into spawn_floor_mobs.
         int fromStart = 0, gated = 0, sentinel = 0;
         for (std::size_t i = 0; i < kMobKindCount; ++i) {
             const MobDef& d = kMobTable[i];
@@ -549,9 +468,6 @@ static void test_samosbor_all() {
         CHECK(sentinel == 1);
         CHECK(fromStart + gated + sentinel == static_cast<int>(kMobKindCount));
 
-        // At an effective count of 1 — the reference's default — the roster opens
-        // up to a usable width, which is the evidence that the workaround above
-        // is the right one rather than a hack.
         int atOne = 0;
         for (std::size_t i = 0; i < kMobKindCount; ++i)
             if (kMobTable[i].minSamosbor != 99 && samosbor_allows_kind(kMobTable[i], 1))
@@ -571,11 +487,6 @@ static void test_samosbor_all() {
         CHECK(p.fogRadiusCells == 4);
         CHECK(p.fogStrength == 155);
         CHECK(p.hpDamage == 4);
-        // PSI is carried, NOT applied: DamageChannel::Psi exists in combat.h as a
-        // mitigation channel but there is no PSI resource in the tree to drain. The
-        // number lives here so it lives in exactly one place the day a pool lands;
-        // routing it through apply_damage as HP would double the HP cost and hide
-        // the hole.
         CHECK(p.psiDamage == 3);
 
         // Same for every variant today, and the header says why the parameter exists
@@ -586,10 +497,6 @@ static void test_samosbor_all() {
             CHECK(q.hpDamage == p.hpDamage && q.psiDamage == p.psiDamage);
         }
 
-        // The structural relationship between the phase constants. Warning plus
-        // aftermath plus a breath of idle must fit inside the shortest cooldown the
-        // curve can ever produce, or the machine would have to overlap phases.
-        // Compile-time facts, so they are asserted at compile time.
         static_assert(kSamosborCooldownFloorMs ==
                       kSamosborWarningMs + kSamosborAftermathMs + kSamosborMinIdleMs);
         static_assert(kSamosborCooldownAtDepthMs >= kSamosborCooldownFloorMs);

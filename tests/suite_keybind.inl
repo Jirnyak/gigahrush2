@@ -1,14 +1,3 @@
-// Key bindings — the data-driven "key -> console line" table ([keybind.h]).
-//
-// The contract: bindings are ROWS (duplicate action refused, first wins — the
-// Console::add rule); dispatch is find_scancode over COMMAND rows only, so one
-// key can be a held axis and a pressed command at once; every default command
-// resolves against the default console registry (a typo'd row is a red test,
-// not a dead key); serialize/parse round-trips through the text format the app
-// writes to gigahrush2.keys.
-//
-// Included from game_test.cpp like every suite; uses its CHECK.
-
 #include "game/console.h"
 #include "game/keybind.h"
 
@@ -31,14 +20,8 @@ static void test_keybind_registry_rules() {
     CHECK(defaults.find("menu") != nullptr);
     CHECK(defaults.find("jump") != nullptr);
     CHECK(defaults.find("interact") != nullptr);
-    // ОБЛЕГЧЕНИЕ на P (решение владельца 2026-08-28: «оба канала + спец
-    // клавиша» — явное исключение из закона чистки).
     CHECK(defaults.find("relief") != nullptr &&
           defaults.find("relief")->scancode == scan::kP);
-    // ЧИСТКА 2026-08-28 (вердикт владельца): дев-строки и разовые действия
-    // с предметами сняты с клавиатуры и живут консольными командами.
-    // Пин обратной полярности: они обязаны ОТСУТСТВОВАТЬ, иначе тихо
-    // вернутся вместе с чужой правкой.
     CHECK(defaults.find("attr_str") == nullptr);
     CHECK(defaults.find("attr_agi") == nullptr);
     CHECK(defaults.find("attr_int") == nullptr);
@@ -58,10 +41,6 @@ static void test_keybind_registry_rules() {
 }
 
 static void test_keybind_defaults_resolve_in_console() {
-    // Every default binding's command must be a registered console row: the
-    // first word of each non-axis command resolves via Console::find. This is
-    // the cross-table weld — rename a console command and forget the binding,
-    // and THIS goes red rather than a key silently dying.
     Console con;
     CHECK(console_register_defaults(con));
     KeybindTable t;
@@ -82,12 +61,6 @@ static void test_keybind_defaults_resolve_in_console() {
 static void test_keybind_scancode_dispatch() {
     KeybindTable t;
     CHECK(keybind_register_defaults(t));
-    // ЕДИНАЯ ИНТЕРАКЦИЯ (решение владельца 2026-08-28): строка "door" (Q)
-    // умерла — двери слушают interact (E), как терминал/ящик. Q остаётся
-    // только полётной осью (axis rows are polled, not dispatched).
-    // ЧИСТКА 2026-08-28: интеракция на F; Q/E остаются ОСЯМИ полёта —
-    // осевые строки поллятся, а не диспатчатся, поэтому find_scancode их
-    // не возвращает.
     CHECK(t.find_scancode(scan::kQ) == nullptr);
     CHECK(t.find_scancode(scan::kE) == nullptr);
     const KeyBind* fKey = t.find_scancode(scan::kF);
@@ -100,9 +73,6 @@ static void test_keybind_scancode_dispatch() {
     // The dual use above is by design, not a conflict; two COMMAND rows on one
     // key would be.
     CHECK(t.conflicts("interact") == 0);
-    // Реальная неоднозначность: две КОМАНДНЫЕ строки на одной клавише
-    // (inventory поверх interact на E — heal-строки больше нет, чистка
-    // 2026-08-28).
     CHECK(t.rebind("inventory", scan::kF));
     CHECK(t.conflicts("interact") == 1);
     CHECK(t.conflicts("inventory") == 1);

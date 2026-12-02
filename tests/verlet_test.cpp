@@ -1,20 +1,3 @@
-// GPU-верле антуража — headless-тесты НАСТОЯЩЕГО SPIR-V (verlet_sim.comp).
-// До 2026-08-31 план честно писал «ctest не исполняет ни одной строки GLSL и
-// не поймает ни одной регрессии слияния» (verlet-merge.md §6) — этот бинарь
-// закрывает ровно эту дыру тем же приёмом, что medium_test: init_headless()
-// без окна и свапчейна, VerletPass в compute-only режиме (renderPass = null),
-// физика читается с host-visible буферов после queue-idle.
-//
-// Инварианты, а не пиксели:
-//   ПОДВЕС  — цепь на двух пинах провисает серединой и ДОСТИГАЕТ покоя;
-//   ПОСАДКА — цепь без пинов падает и ложится НА маску, не проваливаясь;
-//   ИЗОТРОПИЯ — та же посадка при гравитации +X о стену (вектор, не ось Z);
-//   ТКАНЬ   — решётка 8x4 с пиновой верхней строкой висит и держит restY;
-//   ДЕТЕРМИНИЗМ — два одинаковых прогона бит-в-бит (фундамент пин-протокола);
-//   ТЕЛА    — толкатель выдавливает точки из своего радиуса.
-//
-// Нет GPU-устройства — тест ПАДАЕТ, не скипается (закон medium_test:
-// GPU — осознанная часть ядра, дерево без него не зелёное).
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -23,7 +6,7 @@
 #include "render/verlet_pass.h"
 #include "render/vk_device.h"
 #include "render/voxel_mirror.h"
-#include "world/materials.h" // kMatConcrete, kMatWater
+#include "world/materials.h"
 #include "world/world.h"
 
 using namespace giga;
@@ -99,8 +82,6 @@ gpu::GpuWireChain make_chain(const vec3* pts, const bool* pinned,
     return c;
 }
 
-// Метрика покоя (план §6.2): сумма |cur - prev| по свободным точкам — самый
-// чувствительный индикатор демпфирования и итераций.
 float rest_metric(const gpu::GpuWireChain& c) {
     float s = 0.0f;
     for (int i = 0; i < gpu::kWireChainPoints; ++i) {
@@ -174,8 +155,6 @@ void test_severed_lands(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
     CHECK(rest_metric(got) < 1e-2f);
 }
 
-// ИЗОТРОПИЯ: гравитация — ВЕКТОР (+X), опора — стена, перпендикулярная X.
-// Тот же закон посадки, ни одной оси в правиле (S1; канон «NEVER assume -Z»).
 void test_isotropy_landing(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
     vec3 pts[8];
     bool pin[8] = {false, false, false, false, false, false, false, false};
@@ -232,11 +211,6 @@ void test_cloth_hangs(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
     }
 }
 
-// СМЕРТЬ ЭЛЕМЕНТА: write_wire_alive(0) — и цепь ЗАМИРАЕТ (шейдер скипает по
-// elems.alive). Это страховка §59.26 «GPU не симулирует убитые цепи»,
-// которую раньше держал ре-аплоад бейка по dressingSetChanged — он же
-// телепортировал живой сим всего этажа в rest-позы (§28.4, баг владельца
-// 2026-08-31). Ре-аплоад умер; закон держит ЭТОТ гейт.
 void test_dead_element_freezes(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
     vec3 pts[8];
     bool pin[8] = {true, false, false, false, false, false, false, false};
@@ -254,14 +228,12 @@ void test_dead_element_freezes(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
     CHECK(run_sims(dev, pass, 60, vec3{0.0f, 0.0f, -9.81f}));
     gpu::GpuWireChain got{};
     pass.gather_chain(0, &got);
-    for (int i = 0; i < 8; ++i) { // замерла ровно там, где умерла
+    for (int i = 0; i < 8; ++i) {
         CHECK(got.cur[i].x == mid.cur[i].x);
         CHECK(got.cur[i].z == mid.cur[i].z);
     }
 }
 
-// ДЕТЕРМИНИЗМ: одинаковый вход — бит-идентичный выход. Это фундамент всего
-// пин-протокола слияния (§6.2: «побитово, где математика не тронута»).
 void test_determinism(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
     std::uint64_t h[2] = {0, 0};
     for (int run = 0; run < 2; ++run) {
@@ -282,9 +254,6 @@ void test_determinism(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
     CHECK(h[0] != 1469598103934665603ull); // хеш не пустышка
 }
 
-// ТЕЛА: толкатель в точке провиса — успокоившаяся цепь обязана лежать ВНЕ
-// его радиуса (единственный тест байндинга тел; у частиц его не было никогда,
-// и слияние подарит им этот же путь).
 void test_body_pushes(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
     vec3 pts[8];
     bool pin[8] = {true, false, false, false, false, false, false, true};
@@ -308,11 +277,6 @@ void test_body_pushes(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
     CHECK(inside == 0);
 }
 
-// СРЕДА ГЛУШИТ (инкр. 4): γ = kStructuralDamp + dragK·ρ(клетки точки) —
-// две одинаковые цепи, одна в водяных клетках (тип без маски: коллизии
-// нет, среда есть), окно короткое, обе ещё живы. Вода (ρ 1000 против
-// воздуха 1.204) обязана глушить на порядки. Мутация «плотность всегда
-// воздух» разваливает именно эту ногу.
 void test_medium_damps(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
     vec3 air[8], wat[8];
     bool pin[8] = {true, false, false, false, false, false, false, true};
@@ -323,10 +287,6 @@ void test_medium_damps(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
     }
     gpu::GpuWireChain two[2] = {make_chain(air, pin, 0.4f),
                                 make_chain(wat, pin, 0.4f)};
-    // МАЯТНИК: боковой толчок 2 м/с свободным точкам (prev смещён — верле).
-    // Метрика покоя тут слепа: в стационаре она меряет вечный цикл
-    // «g вниз — солвер вверх», одинаковый при любом γ (замерено пробой
-    // γ=1000). Затухание видит АМПЛИТУДА бокового отклонения.
     for (int c = 0; c < 2; ++c)
         for (int i = 1; i < 7; ++i) two[c].prev[i].y -= 2.0f / 60.0f;
     pass.upload_wires(two, 2);
@@ -361,11 +321,6 @@ void test_medium_damps(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
     CHECK(lateWater < lateAir * 0.5f); // вода уже спит, воздух качается
 }
 
-// ЧАСТИЦЫ — третий банк пула (этап 2, 2026-09-01): верле-интегратор
-// (решение владельца — один интегратор навсегда), жизнь в prev.w, отскок
-// зеркалом prev, γ из aux. Ноги: падение и посадка на плиту (не тонет),
-// отскок живёт (bounce > 0 меняет знак вертикальной скорости), жизнь
-// кончается — слот мёртв, детерминизм спавна от сида.
 void test_particles(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
     // Пустые банки антуража: только частицы в этом прогоне.
     pass.upload_wires(nullptr, 0);
@@ -389,9 +344,6 @@ void test_particles(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
     CHECK(run_sims(dev, pass, 90, vec3{0.0f, 0.0f, -9.81f})); // всего 3.5 с
     CHECK(pass.particle_alive_count() == 0); // жизнь вышла — слот мёртв
 
-    // Отскок: bounce=1 (идеальный) — через пару симов после касания
-    // вертикальная скорость направлена ВВЕРХ (prev.z > cur.z невозможен у
-    // лежащей; у отскочившей cur уходит вверх от prev).
     gpu::GpuParticle b = s;
     b.posLife = vec4{12.0f, 12.0f, 10.8f, 30.0f};
     b.velTotal = vec4{0.0f, 0.0f, -6.0f, 30.0f};
@@ -420,8 +372,6 @@ void test_particles(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
           p1.cur.z == p2.cur.z);
 }
 
-// ЧЕРЕПКИ GpuHandoff (инкр. 5): спавн-POD → пара верле-точек с констрейнтом
-// длины; падает, кувыркается, ложится НА плиту, живёт по prev.w и умирает.
 void test_shards(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
     gpu::GpuParticle s{};
     s.posLife = vec4{11.0f, 11.0f, 11.4f, 3.0f};

@@ -1,6 +1,3 @@
-// Engine-core unit tests. No test framework dependency: a tiny CHECK macro that
-// tracks failures and reports at the end. Links only giga_core (no SDL/Vulkan),
-// so it runs headless in CI.
 #include <cstdio>
 #include <cmath>
 #include <cstring>
@@ -9,7 +6,7 @@
 
 #include "core/jobs.h"
 #include "core/math.h"
-#include "core/tick.h"   // kSimDt / kSimHz — never a bare 1/120 ([core/tick.h])
+#include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
@@ -17,7 +14,7 @@
 #include "sim/diffusion.h"
 #include "sim/drag.h"
 #include "sim/physics.h"
-#include "sim/presence.h" // пузырь вокруг наблюдателя — ОДИН на дерево (§23)
+#include "sim/presence.h"
 #include "sim/rigid.h"
 #include "world/destruct.h"
 #include "world/field.h"
@@ -25,8 +22,8 @@
 #include "world/los.h"
 #include "world/macro_grid.h"
 #include "world/medium.h"
-#include "world/floor_awaken.h"   // floor_awaken — обход рождения (агрегаты сред)
-#include "world/matter_stamp.h"  // put_bits / pour_level — глаголы материи генератора // агрегаты S16.4 — тест плавучести
+#include "world/floor_awaken.h"
+#include "world/matter_stamp.h"
 #include "world/stain.h"
 #include "world/subfield.h"
 #include "world/world.h"
@@ -65,11 +62,6 @@ static void test_wrap() {
     CHECK(wrap_delta(127, 0, 128) == 1);
     CHECK(wrap_delta(0, 10, 128) == 10);
 
-    // Vector forms (audit wave 2): the level call sites actually need, added
-    // so "toroidal distance between two entities" is one call, not three
-    // hand-written lines with an axis to forget. Points 2 m apart across all
-    // three seams at once — the case every hand-rolled triple got wrong on
-    // exactly one axis.
     const float p = 256.0f;
     const vec3 a{255.0f, 255.0f, 255.0f};
     const vec3 b{1.0f, 1.0f, 1.0f};
@@ -80,19 +72,11 @@ static void test_wrap() {
     const vec3 w = wrap_pos(vec3{-1.0f, 256.0f, 300.0f}, p);
     CHECK(w.x == 255.0f && w.y == 0.0f && w.z == 44.0f);
 
-    // wrapf stays in [0, size): fmod(-1e-9, 256) + 256 rounds to exactly
-    // 256.0f, the same point as 0 on the torus. One step further below zero
-    // is representable under 256 and must stay there, not snap to 0.
     CHECK(wrapf(-1e-9f, p) == 0.0f);
     const float justUnder = wrapf(-2e-5f, p);
     CHECK(justUnder > 255.9f && justUnder < p);
 }
 
-// The minimal-image rule the renderer draws by. This is a *contract test*: the
-// same expression is reimplemented in shaders/cube.vert (GLSL cannot include
-// core/wrap.h), and it is what keeps the toroidal wrap seam out of view. If the
-// two drift apart, geometry pops across the seam and the world stops reading as
-// endless — easy to introduce, hard to notice.
 static void test_nearest_image() {
     const float p = 256.0f;
 
@@ -108,12 +92,6 @@ static void test_nearest_image() {
             while (want - c > p * 0.5f) want -= p;
             while (c - want > p * 0.5f) want += p;
 
-            // Asserted as a property, not as equality with one arbitrary
-            // tie-break. At an exact half-period tie the two images are
-            // equidistant and both are correct minimal images; the branchless and
-            // branch-based forms resolve it in opposite directions. That is
-            // unobservable — fog is fully black at exactly p/2 — so pinning
-            // equality there would be testing an accident, not the contract.
             const bool tie = std::fabs(std::fabs(got - c) - p * 0.5f) < 1e-3f;
             if (!tie) CHECK_NEAR(got, want, 1e-3f);
 
@@ -236,10 +214,6 @@ static void test_physics_lands_on_floor() {
     reg.emplace<AABB>(e, AABB{{0.2f, 0.2f, 0.4f}});
     reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
 
-    // Simulate 3 seconds; the entity should fall and rest on the slab top. Both the
-    // step and the tick count come from kSimHz, so this stays 3 real seconds if the
-    // rate moves again — 360 ticks of a hardcoded 1/120 was 2.88 s at the shipping
-    // 125 Hz, i.e. a shorter fall than the comment claimed.
     for (int i = 0; i < 3 * kSimHz; ++i) physics_step(reg, stack, kSimDt);
 
     auto& out = reg.get<Transform>(e);
@@ -252,10 +226,6 @@ static void test_physics_lands_on_floor() {
     CHECK(!aabb_overlaps_solid(w, out.pos, vec3{0.2f, 0.2f, 0.4f}));
 }
 
-// АТОМ ПО ИНДЕКСУ = МАТЕРИАЛ СТРОКИ — общий глагол материи (S16.1: маска —
-// производная от материала). Твёрдое ставит бит, жидкость и газ — нет (и
-// снимают его с твёрдого атома), воздух пустит атом. Вызывающий твёрдость не
-// выбирает: её решает столбец `phase` строки.
 static void test_put_atom_verb() {
     World w;
     const std::size_t ci = macro_index(5, 5, 5);
@@ -286,11 +256,6 @@ static void test_put_atom_verb() {
                 static_cast<unsigned>(medium_level_field(w).data()[ci]));
 }
 
-// ВЫТАЛКИВАНИЕ ИЗ ТВЕРДИ (владелец 2026-12-01: «если рядом есть свободный
-// субвоксель — выталкивать через связность; нету — прям жёстко застрял»; O(1):
-// шесть точек коробки тела, по атому каждая).
-// Три случая: вросло в пол — вверх за тик; вросло в стену сбоку — вбок, атом за тик;
-// замуровано в монолит — стоит, скорость погашена (не копит падение).
 static void test_unstick_from_solid() {
     LevelStack stack;
     LayerId g = stack.push_layer();
@@ -350,11 +315,6 @@ static void test_unstick_from_solid() {
                 static_cast<double>(sideAt.x), static_cast<double>(wp.x));
 }
 
-// ПЛАВУЧЕСТЬ (CANON S16.4, инкремент 4): тело читает агрегат СВОЕЙ клетки —
-// один член силы, толчок против гравитации фрейма x погружённость.
-// kBuoyancy = 1000/985 (человек с воздухом в лёгких) — в полной воде тело
-// ВСПЛЫВАЕТ медленно, а не тонет; вязкость гасит скорость. Рядом в сухой
-// клетке — падает как падало (test_physics_lands_on_floor выше).
 static void test_buoyancy() {
     LevelStack stack;
     LayerId g = stack.push_layer();
@@ -380,11 +340,6 @@ static void test_buoyancy() {
     CHECK(std::fabs(reg.get<Velocity>(e).v.z) < 0.2f);
 }
 
-// Рагдолл-ядро ([markoaudit/plans/ragdoll.md] инкремент 1): шар на импульсном
-// твердотеле брошен вбок над плитой — падает, отскакивает (restitution),
-// РАСКРУЧИВАЕТСЯ трением через точку контакта (качение возникает из физики,
-// не из косметики), оседает на своём радиусе и засыпает; спящего будит только
-// внешняя запись Velocity.
 static void test_rigid_ball_settles_and_sleeps() {
     LevelStack stack;
     LayerId g = stack.push_layer();
@@ -396,15 +351,9 @@ static void test_rigid_ball_settles_and_sleeps() {
     Registry reg;
     Entity e = reg.create();
     Transform tr;
-    // 1.15 м над плитой (верх z-клетки 4 = 10 м): удар ~4.8 м/с, пара
-    // отскоков — и в качение; высокий сброс держал бы фазу отскоков дольше
-    // самого теста.
     tr.pos = vec3{10.5f * kCellSize, 10.5f * kCellSize, 5.75f * kCellSize};
     tr.layer = g;
     reg.emplace<Transform>(e, tr);
-    // Вбок медленно (1 м/с): качение тормозит только трение качения, и его
-    // эффективное замедление с поправкой на инерцию сферы Crr·g/(1+2/5) ≈
-    // 0.21 м/с² — метр в секунду выкатывается почти пять секунд.
     reg.emplace<Velocity>(e, Velocity{vec3{1.0f, 0.0f, 0.0f}});
 
     // Те же выводы, что у spawn_ball: сталь, сфера.
@@ -443,10 +392,6 @@ static void test_rigid_ball_settles_and_sleeps() {
     CHECK(!reg.get<RigidBody>(e).asleep);
 }
 
-// Инкремент 2 ([markoaudit/plans/ragdoll.md]): форма из контактных сфер.
-// Бокс (солвер видит 14 сфер: 8 углов + 6 граней) сброшен с подкруткой —
-// кувыркается, гасится трением (у бокса Кулон останавливает, качения нет),
-// ложится ПЛАШМЯ на свою полувысоту и засыпает.
 static void test_rigid_box_lies_flat() {
     LevelStack stack;
     LayerId g = stack.push_layer();
@@ -497,10 +442,6 @@ static void test_rigid_box_lies_flat() {
     CHECK(std::fabs(qn - 1.0f) < 1e-3f);
 }
 
-// Инкремент 3 ([markoaudit/plans/ragdoll.md] §8): связи — линк-СУЩНОСТИ.
-// Цепь из 4 шаров на мировом якоре (JointLink с b=null) висит связно над
-// полом; разрубание (destroy линка подвеса + пробуждение) роняет её на пол,
-// и звенья остаются связанными между собой.
 static void test_rigid_chain_hangs_and_cuts() {
     LevelStack stack;
     LayerId g = stack.push_layer();
@@ -529,9 +470,6 @@ static void test_rigid_chain_hangs_and_cuts() {
         rb.restitution = 0.35f;
         rb.friction = 0.6f;
         Entity ball = reg.create();
-        // 2 см сдвига на звено: идеально вертикальная цепь после разруба
-        // складывается в устойчивую БАШНЮ из шаров (вырожденная симметрия,
-        // с шар-шар контактом это честно) — асимметрия её валит, как в жизни.
         reg.emplace<Transform>(
             ball, Transform{anchor - vec3{-0.02f * static_cast<float>(i), 0.0f,
                                           restLen * static_cast<float>(i + 1)},
@@ -551,9 +489,6 @@ static void test_rigid_chain_hangs_and_cuts() {
             jl.b = prev;
         }
         jl.restLen = restLen;
-        // Верёвочные звенья — как у spawn_chain по умолчанию: жёсткое звено
-        // толкает, и разрубленная цепь стояла бы колонной (честная физика
-        // стержней), а не падала.
         jl.rope = true;
         reg.emplace<JointLink>(link, jl);
         prev = ball;
@@ -595,13 +530,6 @@ static void test_rigid_chain_hangs_and_cuts() {
     CHECK(stillConnected);
 }
 
-// ШАРНИР «ТОЧКА В ТОЧКУ» С РЫЧАГОМ (CANON S28, ревью плана тел 2026-11-25).
-// Сустав тела из частей — связь нулевой длины между точками якорей, и якорь
-// НЕ в центре тела: момент идёт через плечо. До этого теста ветку рычага
-// (`quat_rotate(q, anchorA)` + угловой импульс) не проходил никто — все
-// живые связи цеплялись центрами. Маятник: рука-бокс висит концом на мировой
-// точке и стартует горизонтально. Мерим то, что видно глазу: конец руки не
-// отходит от точки подвеса, длина рычага держится, и рука проходит низ.
 static void test_rigid_point_joint_holds_a_lever() {
     LevelStack stack;
     LayerId g = stack.push_layer();
@@ -678,22 +606,9 @@ static void test_rigid_point_joint_holds_a_lever() {
     std::printf("[sustav] рывок 6 м/с поперёк: зазор сустава после 10 тиков "
                 "макс %.4f м\n",
                 maxGap2);
-    // Первый тик одинаков у любой формы (интегрирование раньше связей:
-    // v·h = 19 мм), разница — в установившемся. Замер 2026-11-25: точка
-    // тремя осями 3.9 мм, связь расстояния нулевой длины (прежний путь)
-    // 8.2 мм — она держит одно направление d/|d| за подшаг, а у совпавших
-    // точек направления нет вовсе. Порог между ними; мутация «ветки точки
-    // нет» — красная, маятник выше её не различает (оба 1.4 мм).
     CHECK(maxGap2 < 0.006f);
 }
 
-// СТИКЦИЯ (§64): линк-цепь, УПАВШАЯ на пол, обязана ДОСТИЧЬ сна. До
-// демпфера трения покоя это было невозможно по построению: суставы
-// впрыскивают микро-энергию 16 раз за тик, стока в контакте не было —
-// осевшая цепь (труп = та же механика: 4 тела + 3 линка) дрожала выше
-// порога сна вечно (noisy 1241/1335 в игре, rigid 15.8 мс/кадр навсегда
-// после обрушения). Мутация «kStictionRate = 0» роняет ровно CHECK-и
-// сна — гейт закрывает класс, а не симптом.
 static void test_rigid_chain_sleeps_on_floor() {
     LevelStack stack;
     LayerId g = stack.push_layer();
@@ -750,16 +665,12 @@ static void test_rigid_chain_sleeps_on_floor() {
 
     for (int i = 0; i < kN; ++i) {
         const auto& rb = reg.get<RigidBody>(balls[i]);
-        CHECK(rb.asleep); // цепь ДОСТИГЛА тишины — §64 закрыт по классу
+        CHECK(rb.asleep);
         const float z = reg.get<Transform>(balls[i]).pos.z;
         CHECK(z < floorTop + 0.5f); // уснула НА полу, а не зависнув
     }
 }
 
-// Инкремент 4 ([markoaudit/plans/ragdoll.md]): шар-шар через клеточный
-// биннинг. Падающий шар БУДИТ спящего касанием (куча оживает), пара
-// разрешается импульсом (не проходят друг сквозь друга): идеально соосная
-// пара встаёт стопкой 2r, и стопка засыпает (touchedTick от пары — опора).
 static void test_rigid_ball_ball_wakes_and_stacks() {
     LevelStack stack;
     LayerId g = stack.push_layer();
@@ -812,10 +723,6 @@ static void test_rigid_ball_ball_wakes_and_stacks() {
     CHECK(reg.get<RigidBody>(top).asleep);
 }
 
-// Инкремент 5 ([markoaudit/plans/ragdoll.md]): проп ↔ агент. S3: RagdollRoll
-// «задевает игрока, может убить»; S7: игрок = NPC. Быстрый шар в стоящего
-// агента — Impact на обоих (в закон урона E=mv²/2) и отскок; идущий агент
-// в спящий шар — шар просыпается и откатывается.
 static void test_rigid_prop_hits_agent_and_agent_kicks() {
     LevelStack stack;
     LayerId g = stack.push_layer();
@@ -896,9 +803,6 @@ static void test_rigid_prop_hits_agent_and_agent_kicks() {
     CHECK(reg2.get<Transform>(ball2).pos.x > ballX0 + 0.1f);
 }
 
-// Инкремент 7 ([markoaudit/plans/ragdoll.md]): МАТЕРИАЛЬНАЯ ПАРА — отскок
-// свойство пары, не тела. Один и тот же стальной шар: на бетоне (256) звенит,
-// на щебне (24) глохнет — без ветки по виду поверхности.
 static void test_rigid_material_pair_bounce() {
     auto rebound_apex = [](std::uint8_t mat) -> float {
         LevelStack stack;
@@ -940,19 +844,12 @@ static void test_rigid_material_pair_bounce() {
         return apex;
     };
 
-    // КОНСТАНТАМИ, не сырыми id: перенумерация словаря (снос extract,
-    // 2026-11-08) сдвинула хвост на единицу и голое 15 стало НЕ щебнем —
-    // ровно класс мины, от которого существуют kMat*-имена.
     const float onConcrete = rebound_apex(kMatConcrete); // hardness 256
     const float onRubble = rebound_apex(kMatRubble);     // щебень, hardness 24
     CHECK(onConcrete > 0.03f);                // на бетоне реально отскочил
     CHECK(onConcrete > onRubble + 0.05f);     // на щебне заметно глуше
 }
 
-// Трение воздуха ([sim/drag.h]): падение в пустой шахте тора КАПИТСЯ на
-// терминальной скорости, а не разгоняется вечно. Полоса 50-60 м/с — приёмка
-// владельца для тела 70 кг; она же и есть проводка-детектор: без трения 20 с
-// свободного падения дают 196 м/с, и полоса рушится.
 static void test_air_drag_terminal_velocity() {
     // Замкнутая форма шага: v' = v/(1 + q*|v|*h), точное решение dv/dt=-q|v|v.
     {
@@ -1046,10 +943,6 @@ static void test_step_up_one_atom() {
     CHECK(!aabb_overlaps_solid(w, stopped, vec3{0.2f, 0.2f, 0.4f}));
 }
 
-// ХОД ПРОТИВ ВЕСА (CANON S30, вторая редакция): подъём = своя скорость ×
-// min(1, F/(m·|g|)), сила — у опоры, что держит вес. Ноги берут ступень (атом),
-// хват — вис на стене. Мгновенной ступеньки у тела с законом нет.
-// Три гравитации — закон изотропен: «вверх» берётся из вектора, не из буквы Z.
 static void test_climb_law() {
     struct Frame {
         GravityRegime regime;
@@ -1137,9 +1030,6 @@ static void test_climb_law() {
                 }
         }
         if (sc.stairs) {
-            // Восемь ступеней по атому с проступью в АТОМ (45°, самая крутая
-            // лестница, какую держит сетка), с клетки 12; за ними площадка
-            // высотой в клетку до конца пола.
             const int start = 12 * kSubDim;
             for (int sa = 0; sa < kSides * kSubDim; ++sa)
                 for (int wa = start; wa < 30 * kSubDim; ++wa) {
@@ -1264,9 +1154,6 @@ static void test_climb_law() {
         sc.grip = 0.0f;
         o = note(run(f, sc));
         CHECK(o.walk < 12.0f && o.maxRate == 0.0f);
-        // Быстрое тело (6 м/с, подъём ногами 3 м/с) за краем ступени не
-        // подлетает: подъём гаснет без баллистики. Площадка — 48 атомов (12 м),
-        // центр стоящего тела — 12.91 м; подлёт был бы 3²/2g ≈ 0.46 м.
         sc = Scene{};
         sc.stairs = true;
         sc.drive = 6.0f;
@@ -1322,14 +1209,6 @@ static void test_stain_layer() {
                       dirty2) == a); // same seed, same bytes
 }
 
-// (test_fluid_conserves_mass УМЕР с fluid.cpp — чистка 2026-08-24: воду
-// двигает мир-автомат, масс-инвариант живёт в medium_test на настоящем
-// SPIR-V.)
-
-// The diffusion danger/scent field (increment D): a source spreads to its open
-// neighbours, wraps across the torus seam, is blocked by walls (no flux), yields
-// a flee gradient, steps deterministically, and decays toward zero without a
-// source. It is stepped like fluid but is NOT mass-conserving (it evaporates).
 static void test_diffusion() {
     auto total = [](const Field<float>& f) {
         double s = 0;
@@ -1366,9 +1245,6 @@ static void test_diffusion() {
         CHECK(f.at(127, 10, 10) > 0.0f); // wrapped -x neighbour received flux
     }
 
-    // 3) Walls block flux (no-flux boundary): a fully-solid neighbour receives
-    //    nothing and holds nothing, while the open neighbours still take their
-    //    share.
     {
         World w;
         w.grid().fill_cell(65, 64, 64, 1); // wall the +x neighbour of the source
@@ -1379,11 +1255,6 @@ static void test_diffusion() {
         CHECK(f.at(63, 64, 64) > 0.0f);  // the open -x side still receives
     }
 
-    // 3б) ЛЕПЛЕНАЯ стена глушит поток (§60/К1-10): стенка в ОДИН субвоксель
-    //     на грани (слой sx=7 соседа +x) — клетка на 7/8 воздух, прежний
-    //     клеточный предикат её не видел, и запах тёк сквозь. Гранный гейт
-    //     обязан держать: за стеной ноль, при этом сама клетка-стенка держит
-    //     поле с открытой стороны (ёмкость и поток — разные вопросы).
     {
         World w;
         w.grid().set_cell(65, 64, 64, 1);
@@ -1392,11 +1263,6 @@ static void test_diffusion() {
                 w.grid().mask(65, 64, 64).set(sub_bit(7, sy, sz));
         auto& f = w.fields().get_or_create<float>("danger", 0.0f);
         f.at(64, 64, 64) = 100.0f;
-        // РОВНО ДВА шага, и оба края вилки испытаны вживую: один шаг слеп
-        // (запах ещё не дошёл до стенки — прошёл бы и клеточный гейт), а с
-        // четырёх запах честно ОБТЕКАЕТ одиночную панель по открытым соседям
-        // (кратчайший обход 64→y±1→…→66 = 4 шага — стена не герметик, и это
-        // правильно). Утечка СКВОЗЬ гейт случилась бы на втором шаге.
         for (int s = 0; s < 2; ++s) diffusion_step(w);
         CHECK(f.at(65, 64, 64) > 0.0f);  // в клетку-стенку запах входит...
         CHECK(f.at(66, 64, 64) == 0.0f); // ...но сквозь слой sx=7 не выходит
@@ -1407,9 +1273,6 @@ static void test_diffusion() {
         CHECK(g2.x == 0.0f && g2.y == 0.0f && g2.z == 0.0f);
     }
 
-    // 4) Flee gradient: after diffusing a spike, danger falls with distance, so at
-    //    a cell on the +x side the gradient points back toward the source (-x) and
-    //    an agent flees along -gradient (+x, away). Symmetric axes read ~0.
     {
         World w;
         auto& f = w.fields().get_or_create<float>("danger", 0.0f);
@@ -1471,9 +1334,6 @@ static void test_camera_component_is_movable() {
     CHECK_NEAR(m.eye.x, 1.0f, 1e-4f);
 }
 
-// The bake-time job system (src/core/jobs.h). Its whole contract is that a
-// parallel run over disjoint indices equals the serial run — deterministic, not
-// merely "eventually the same".
 static void test_parallel_for() {
     const int n = 10000;
     std::vector<int> a(n, -1);
@@ -1492,20 +1352,6 @@ static void test_parallel_for() {
     CHECK(a == b);
 }
 
-// ЛЕПЛЕНАЯ СТЕНА (§60/К1-10, эпик occupancy) — ЗАКОН ПРОХОДИМОСТИ, А НЕ БЕЙК.
-//
-// Плоскость x=32 из стенок толщиной в ОДИН субвоксель (sx=3, середина младшей
-// половины): ни одна клетка не полная, но переходы 31→32 глухие для любого
-// габарита. Прежний поклеточный закон `!mask.full()` эту стену не видел вовсе и
-// вёл толпу сквозь неё — ровно тот дефект, которым эпик occupancy и закрывался.
-//
-// ЭТОТ ПИН ПЕРЕЖИЛ РЕШЁТКУ. До 2026-10-12 он спрашивался ЧЕРЕЗ решёточный бейк
-// (геодезия ребра обязана была дать 96 клеток обхода вместо 32 насквозь, и
-// спуск по полю потока — 111 шагов). Бейк снесён (§88/F.2 шаг 3), а закон —
-// нет: он живёт в `ClearanceField`, которым теперь пекутся зоны, и спрашивать
-// его надо У НЕГО, а не у чужого потребителя. Проверка стала СИЛЬНЕЕ: бейк
-// отвечал о геодезии, то есть мог бы случайно обойти стену по другой причине, а
-// гранный клиренс отвечает о САМОЙ грани.
 static void test_nav_subvoxel_wall() {
     MacroGrid g;
     for (int z = 0; z < kMacroDim; ++z)
@@ -1517,8 +1363,6 @@ static void test_nav_subvoxel_wall() {
                     m.set(sub_bit(3, sy, sz));
         }
 
-    // Ни одна клетка стены НЕ ПОЛНАЯ — то есть прежний клеточный закон держал
-    // бы её проходимой, и именно это делало стену невидимой для нава.
     CHECK(!g.mask(32, 16, 16).full());
 
     ClearanceField c;
@@ -1531,19 +1375,6 @@ static void test_nav_subvoxel_wall() {
 }
 
 
-// mat4_lookAt's basis, and the degenerate case that used to collapse it. The
-// pre-guard code did `normalize(cross(f, up))` unconditionally: when f is
-// parallel or anti-parallel to up the cross vanishes, normalize() returns
-// {0,0,0} (math.h:29-32 substitutes no axis), and s, then u = cross(s,f), then
-// the whole rotation basis went to zeros — a singular view matrix. Under a
-// gravity-derived up, "looking along gravity" is the COMMON case, not an exotic
-// one, so this is asserted as the property that actually broke: the three
-// rotation rows must be unit-length and mutually perpendicular.
-// CANON S28: многочастное тело раскладывается в СВОЁМ кадре (низ — из
-// гравитации, перёд — из взгляда), а не по мировым осям. Поворот из трёх
-// осей обязан вернуть эти оси — на всех четырёх ветвях Шеппарда (след > 0 и
-// по ветви на каждую доминирующую диагональ), иначе часть тела ляжет не туда
-// только при одной из шести гравитаций.
 static void test_quat_from_basis() {
     auto check_frame = [](vec3 x, vec3 y, vec3 z) {
         const quat q = quat_from_basis(x, y, z);
@@ -1595,9 +1426,6 @@ static void test_mat4_lookAt() {
         CHECK_NEAR(dot(u, b), 0.0f, 1e-4f);
     };
 
-    // THE REGRESSION CASES. Straight down and straight up the reference up axis:
-    // cross(f, up) is exactly {0,0,0} both times, so the old code returned a
-    // basis of zeros and length(s) == length(u) == 0 failed here.
     check_orthonormal(mat4_lookAt(vec3{0, 0, 0}, vec3{0, 0, -1}, vec3{0, 0, 1}));
     check_orthonormal(mat4_lookAt(vec3{0, 0, 0}, vec3{0, 0, 1}, vec3{0, 0, 1}));
 
@@ -1607,36 +1435,16 @@ static void test_mat4_lookAt() {
     check_orthonormal(mat4_lookAt(vec3{0, 0, 0}, vec3{0, 1, 0}, vec3{0, 0, 1}));
     check_orthonormal(mat4_lookAt(vec3{1, 2, 3}, vec3{2, 3, 4}, vec3{0, 0, 1}));
 
-    // Near-degenerate, and the reason the old defect was survivable in practice:
-    // src/game/player_command.cpp clamps pitch to +-1.5533 rad (~89 deg), so a
-    // real mouselook frame looking "straight up" is f ~ {0.0175, 0, 0.9998}.
-    // |cross(f, up)| is then ~0.0175 — 3.06e-4 squared, still 306x the 1e-6
-    // threshold — so this takes the ORDINARY path, not the fallback. It is the
-    // boundary the clamp buys, pinned so that widening the clamp or the
-    // threshold without re-reading this cannot go unnoticed.
     check_orthonormal(mat4_lookAt(vec3{0, 0, 0}, vec3{0.0175f, 0, 0.9998f},
                                   vec3{0, 0, 1}));
     check_orthonormal(mat4_lookAt(vec3{0, 0, 0}, vec3{0.0175f, 0, -0.9998f},
                                   vec3{0, 0, 1}));
 
-    // Non-NegZ gravity regimes. The engine runs 8 of them and "up" is not always
-    // Z, so the collapse was reachable on every axis, not just the Z one. Each of
-    // these four is exactly parallel/anti-parallel and so hit the same zero basis.
     check_orthonormal(mat4_lookAt(vec3{0, 0, 0}, vec3{1, 0, 0}, vec3{1, 0, 0}));
     check_orthonormal(mat4_lookAt(vec3{0, 0, 0}, vec3{-1, 0, 0}, vec3{1, 0, 0}));
     check_orthonormal(mat4_lookAt(vec3{0, 0, 0}, vec3{0, 1, 0}, vec3{0, 1, 0}));
     check_orthonormal(mat4_lookAt(vec3{0, 0, 0}, vec3{0, -1, 0}, vec3{0, 1, 0}));
 
-    // NON-UNIT up — the case that pins WHICH quantity the guard measures. up is a
-    // public parameter and is not required to be unit-length, so a guard written
-    // against dot(f, up) would be reading a number scaled by |up| and compare it
-    // to a threshold calibrated for 1.
-    //
-    // Orthonormality alone cannot catch that mistake: a wrongly-taken fallback
-    // still returns an orthonormal basis, just a differently-rolled one. So the
-    // discriminating assertion is that the guard did NOT fire — on the ordinary
-    // path s = normalize(cross(f, up)) is perpendicular to up BY CONSTRUCTION,
-    // whereas the fallback's s = normalize(cross(f, alt)) is not.
     auto check_up_respected = [&](const mat4& m, vec3 up) {
         CHECK_NEAR(dot(row_right(m), normalize(up)), 0.0f, 1e-4f);
     };
@@ -1647,24 +1455,12 @@ static void test_mat4_lookAt() {
     const mat4 perpOff = mat4_lookAt(vec3{5, 5, 5}, vec3{6, 5, 5}, vec3{0, 0, 100});
     check_orthonormal(perpOff);
     check_up_respected(perpOff, vec3{0, 0, 100});
-    // The one that actually separates |cross| from dot: f is 0.8 aligned with the
-    // up AXIS, so dot(f, up) == 8 — far past any unit-calibrated threshold — while
-    // |cross(f, up)| == 6 and the basis is perfectly well-conditioned. A dot-based
-    // guard fires here and rolls the camera; the |cross| guard leaves it alone.
     const mat4 tilted = mat4_lookAt(vec3{0, 0, 0}, vec3{0.6f, 0, 0.8f}, tallUp);
     check_orthonormal(tilted);
     check_up_respected(tilted, tallUp);
 }
 
-// Line of sight — the first LOS primitive in the tree ([world/los.h]).
-//
-// Written against the four things that make a voxel raycast wrong rather than
-// against "does it return true in a room": the endpoint cells, the toroidal seam,
-// the axes, and the diagonal that clips a corner.
 static void test_los() {
-    // Клеточный los_clear/los_blockers СНЕСЁН (§60, 2026-08-26): свойства
-    // (изотропия, шов, старт-в-материи) переезжают на ЖИВОЙ примитив —
-    // sub_march / sub_thickness_cells; консумеры (осколки, звук) ходят ими.
     MacroGrid g;
     const float c = kCellSize;   // 2 m
     auto mid = [&](int cx, int cy, int cz) {
@@ -1677,9 +1473,6 @@ static void test_los() {
     CHECK(!sub_march(g, mid(20, 10, 10), mid(10, 10, 10), hit));
     CHECK(sub_thickness_cells(g, mid(10, 10, 10), mid(20, 10, 10)) == 0);
 
-    // ОДНА клетка стены блокирует — на каждой оси одним и тем же кодом
-    // (изотропия: ни одна буква не особенная, [problems.md] §34); снятие
-    // стены возвращает простреливаемость; толщина полной клетки пути == 1.
     for (int a = 0; a < 3; ++a) {
         MacroGrid w;
         int lo[3] = {10, 10, 10};
@@ -1698,10 +1491,6 @@ static void test_los() {
         CHECK(!sub_march(w, A, B, hit));
     }
 
-    // СТАРТ В МАТЕРИИ: пуля, рождённая в тверди, стопится ею (t=0, грани
-    // входа нет) — противоположно правилу концов покойного los_clear, и
-    // это НЕ случайность (см. шапку los.h): марш отвечает «первое
-    // касание», не «что стоит между».
     {
         MacroGrid w;
         w.fill_cell(10, 10, 10, kMatConcrete);
@@ -1710,10 +1499,6 @@ static void test_los() {
         CHECK(hit.axis == -1);
     }
 
-    // ШОВ ТОРА: потребитель марширует к БЛИЖАЙШЕМУ образу (сегмент даётся
-    // как есть — так ходит снарядный интегратор): стена на КОРОТКОМ пути
-    // блокирует, на длинном — нет. Оси x и z одним кодом (z заворачивает,
-    // [AGENTS.md]).
     for (int a = 0; a < 3; a += 2) {
         int lo[3] = {10, 10, 10};
         lo[a] = 1;
@@ -1739,9 +1524,6 @@ static void test_los() {
         CHECK(!sub_march(w2, A, Bnear, hit));
     }
 
-    // ДИАГОНАЛЬ через угол: сегмент проходит ровно между двумя твёрдыми
-    // клетками — реализация, шагающая по одной оси и не посещающая обе
-    // граничные, проскользнула бы.
     {
         MacroGrid w;
         w.fill_cell(11, 10, 10, kMatConcrete);
@@ -1787,11 +1569,6 @@ int main() {
     test_props_all();
     test_surface_all();
     test_clearance_all();
-    // ПОРЯДОК ЗНАЧИМ: пузырь рагдоллов — ПЕРЕД сюитой присутствия, потому что
-    // та зовёт presence_reset(), а решатель рагдоллов кэширует свой id. Кэш
-    // теперь проверяется поколением таблицы ([sim/presence.h]
-    // presence_generation), так что порядок — страховка, а не единственная
-    // защита: обе половины держат это вместе.
     test_ragdoll_bubble_all();
     test_presence_all();
     std::printf("%d/%d checks passed\n", g_checks - g_fails, g_checks);

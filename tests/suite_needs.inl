@@ -1,21 +1,5 @@
-// Needs — the survival clock. Included into game_test.cpp, so it uses that file's
-// CHECK macro and its `using namespace giga::game`. Everything except the single
-// entry point `test_needs_all()` lives in `namespace needs_test`.
-//
-// The load-bearing test is `survival_window()`. Every constant in needs.h is MEASURED
-// from the TypeScript reference rather than chosen, and that function asserts the
-// minutes-to-damage they produce — at build time where it can, by running the real
-// clock where it cannot. Retune 0.12 and this file goes red with the number it now
-// produces.
-//
-// `use_best()` (выбор из СВОЕЙ сумки носителя камеры, 43 проверки) СНЕСЁН
-// 2026-11-14 вместе с самим `use_best_food/drink`: утоление — одна дверь для
-// любого тела окном `Acting`, предмет своей сумки выбирает человек кнопкой
-// «Использовать», и правила выбора из сумки больше нет (CANON S27.1). Его
-// гейты — в suite_serve (выбранный предмет, цена один раз, отказы). Довод за
-// первый ключ «цена HP» живёт в [needs.h] и держит правило ящика комнаты.
-#include "core/rng.h"    // hash_u32 — тот же сев, что у клока
-#include "core/tick.h"   // kSimDt / kSimHz — never a bare 1/120 ([core/tick.h])
+#include "core/rng.h"
+#include "core/tick.h"
 #include "game/needs.h"
 #include "game/elevator.h"
 #include "game/floor_registry.h"
@@ -54,9 +38,6 @@ struct Rig {
         body = embody_as_player(reg, pool, id, 0);
         reset(hp);
     }
-    // Re-arm the same body for the next case. NpcPool::init() commits 0.49 GiB, so
-    // rigs are reused rather than rebuilt wherever the case does not need a virgin
-    // registry — that is worth ~2 s of the suite's runtime.
     void reset(std::int16_t hp) {
         pool.max_hp(id) = hp;
         pool.hp(id) = hp;
@@ -68,11 +49,6 @@ struct Rig {
 constexpr float kRefPeriod = 0.25f;   // the reference's own needs period
 constexpr float kSimStep = kSimDt;    // the real sim tick itself ([core/tick.h])
 
-// Outer brackets around the measured windows, wide enough that the build-time asserts
-// are brackets rather than coincidences. balance.md rounds the same figures to
-// "9.7..13.9" and "14.6..20.8"; the exact values are 9.722..13.889 and
-// 14.583..20.833, which is why the food floor here is 14.5 and not the rounded 14.6.
-// The tight pins are the `approx` CHECKs, to +/-0.02 min.
 constexpr float kWaterMinLo =  9.5f, kWaterMinHi = 14.0f;
 constexpr float kFoodMinLo  = 14.5f, kFoodMinHi  = 21.0f;
 
@@ -173,11 +149,6 @@ void roll() {
     CHECK(blank.seeded == 0 && blank.food == 0.0f);
 }
 
-// Окно выживания: `v / r` секунд, в минутах. Раньше это был публичный
-// `needs_survival_minutes` ([needs.h]), снесённый 2026-09-30 решением владельца —
-// ноль вызывающих в `src/`, жил ровно в восьми static_assert'ах ниже. Утверждения
-// остались СБОРОЧНЫМИ: ретюн скорости расхода, убивающий за две минуты, валит
-// компиляцию, а не прогон.
 constexpr float needs_survival_minutes(float startValue, float drainPerSec) {
     return startValue / drainPerSec / 60.0f;
 }
@@ -193,9 +164,6 @@ void survival_window() {
                   "the luckiest body must not exceed the documented water window");
     static_assert(needs_survival_minutes(kStartFoodLo, kFoodDrainPerSec) >= kFoodMinLo);
     static_assert(needs_survival_minutes(kStartFoodHi, kFoodDrainPerSec) <= kFoodMinHi);
-    // The floors the original brief asked for ("8..12 min on water, 12..18 on food").
-    // Its ceilings were ~16 % low — see needs.h — but these floors are the guarantee
-    // that matters, and they hold for the worst roll.
     static_assert(needs_survival_minutes(kStartWaterLo, kWaterDrainPerSec) >= 8.0f);
     static_assert(needs_survival_minutes(kStartFoodLo, kFoodDrainPerSec) >= 12.0f);
     // Water is harsher than food by minutes, not by rounding.
@@ -235,18 +203,10 @@ void survival_window() {
     sWorst.sleep = kStartSleepLo;
     CHECK(approx(minutes_until_failed(sWorst, NeedSleep), 20.0f, 0.02f));
 
-    // dt-independence: the same answer at the sim step as at 0.25 s, or the window is
-    // an artefact of whatever dt the loop happens to use. Both loops must cover the
-    // SAME 60 s, so the tick count is kSimHz * 60 rather than a literal that only
-    // meant 60 s while the rate was 120.
     Needs a = full_clock();
     Needs b = full_clock();
     for (int i = 0; i < kSimHz * 60; ++i) needs_advance(a, kSimStep);
     for (int i = 0; i < 4 * 60; ++i) needs_advance(b, kRefPeriod);
-    // 0.05 of a point out of 100, not tighter: 7500 float subtractions of 0.00067 from
-    // ~100 accumulate a rounding bias of up to ulp(100)/2 * steps ~= 0.027. A genuinely
-    // dt-dependent bug (draining per step instead of per second) would be 30x off, so
-    // this bound still catches the thing it is here to catch. Do not tighten it.
     CHECK(approx(a.water, b.water, 0.05f));
     CHECK(approx(a.food, b.food, 0.05f));
     CHECK(approx(a.water, kNeedMax - 60.0f * kWaterDrainPerSec, 0.05f));
@@ -298,7 +258,7 @@ void warning_lead() {
 }
 
 void attrition() {
-    LevelStack deathStack; // труп раскладывается в кадре слоя (CANON S28)
+    LevelStack deathStack;
     deathStack.push_layer();
     // The damage table, as a pure query. Additive, not exclusive.
     Needs n = full_clock();
@@ -309,8 +269,6 @@ void attrition() {
     CHECK(approx(needs_hp_rate(n), 0.8f, 1e-6f));
     n.pee = kNeedMax;
     n.poo = kNeedMax;
-    // Давления к таблице урона больше не относятся (невольный слив,
-    // 2026-08-28): даже рукой поставленный кап не добавляет ни сотой.
     CHECK(approx(needs_hp_rate(n), 0.8f, 1e-6f));
 
     // Sleep at zero adds NOTHING to that rate — the no-death-spiral rule.
@@ -324,10 +282,6 @@ void attrition() {
     Rig rig;
     rig.build(100);
 
-    // Fractional banking. 0.5 HP/s at the 125 Hz step is 0.0040 HP — truncate that to
-    // an int every step and dehydration costs literally nothing, forever. So one
-    // second must cost 0 whole HP with the fraction visibly banked, and 21 s must
-    // cost 10.
     rig.needs().water = 0.0f;
     CHECK(run_step_seconds(rig, 1.0f, kSimStep) == 0);
     CHECK(rig.pool.hp(rig.id) == 100);
@@ -344,9 +298,6 @@ void attrition() {
     rig.needs().food = 0.0f;
     CHECK(run_step_seconds(rig, 61.0f, kSimStep) == 18);
 
-    // ARMOUR MUST NOT SLOW STARVATION. This pins kAttritionChannel: the heaviest vest
-    // in the table resists 80 % kinetic, and it must make no difference at all to
-    // dehydration.
     ItemId vest = kInvalidItem;
     int bestSum = 0;
     for (std::size_t i = 0; i < kItemCount; ++i) {
@@ -365,9 +316,6 @@ void attrition() {
     rig.reset(200);
     rig.needs().water = 0.0f;
     rig.pool.inventory(rig.id).slots[0] = ItemSlot{vest, 1};
-    // The vest must be DECIDED into the armour cell first ([equip.h]) — a vest
-    // in the bag protects nobody, which is precisely the difference this block
-    // measures.
     equip_item(rig.pool.inventory(rig.id), rig.reg.get<Equipped>(rig.body), 0);
     sync_armour(rig.reg, rig.pool, rig.body);
     CHECK(rig.reg.all_of<Armour>(rig.body));   // the vest really is worn
@@ -380,9 +328,6 @@ void attrition() {
     const DamageResult k = apply_damage(rig.reg, rig.pool, rig.body, 100,
                                         DamageChannel::Kinetic, entt::null);
     CHECK(k.blocked > 0 && k.applied < 100);
-    // WEAR: ruin the decided vest by hand and re-sync — the Armour component
-    // must now carry the 20% floor ([equip.h] wear_resist_scale), so the same
-    // hit hurts more than it did on the mint vest.
     rig.pool.inventory(rig.id).slots[0].condition = 0;
     sync_armour(rig.reg, rig.pool, rig.body);
     const DamageResult worn = apply_damage(rig.reg, rig.pool, rig.body, 100,
@@ -446,9 +391,6 @@ void sleep_costs_speed() {
 }
 
 void consumption() {
-    // The food/drink sets key off UseEffect, never ItemCategory — and two rows
-    // disagree: calm_brew is category DRINK, easter_egg is category FOOD, and both are
-    // HealPsi. Category would let you "drink" a brew and stay thirsty.
     int feeds = 0, hydrates = 0, catFood = 0, catDrink = 0, miscategorised = 0;
     int drinkStim = 0, pills = 0;
     for (std::size_t i = 0; i < kItemCount; ++i) {
@@ -474,9 +416,6 @@ void consumption() {
     CHECK(feeds == 21 && hydrates == 8);
     CHECK(catFood == 22 && catDrink == 9);
     CHECK(miscategorised == 2);   // calm_brew, easter_egg — the trap above
-    // needs.h ports siren_energy's sleep bonus and the pill's costs as single
-    // constants, which is exact ONLY while each effect has one row. A second turns
-    // them into approximations and is the signal ItemDef needs `useB`.
     CHECK(drinkStim == 1 && pills == 1);
 
     const ItemId water = first_with_effect(UseEffect::Drink);
@@ -502,10 +441,6 @@ void consumption() {
         Needs n = full_clock();
         n.water = 0.0f;
         CHECK(approx(apply_consumable(n, water, 100).water, waterA, 1e-4f));
-        // Drinking at a FULL bar restores nothing and still bills the full bladder
-        // charge. That is the label-billing rule at its extreme, and the reason
-        // the one door refuses a bottle you do not need (`serve_start` → Full): the waste is
-        // not merely the item, it is a pressure you now have to walk off.
         Needs sated = full_clock();
         const ConsumeResult wasted = apply_consumable(sated, water, 100);
         CHECK(wasted.used && approx(wasted.water, 0.0f, 1e-4f));
@@ -561,10 +496,6 @@ void consumption() {
         CHECK(r.hpCost == kSleepingPillsHpCost);
     }
 
-    // `consumable_hp_cost` is the PRIMARY key of the selection rule, so it has to agree
-    // with what `apply_consumable` actually charges for EVERY row in the table, not for
-    // the three rows the cases above happen to use. Disagreement would be invisible at
-    // runtime: selection would keep calling a row free while eating it took 6 HP.
     int charged = 0;
     for (std::size_t i = 0; i < kItemCount; ++i) {
         const ItemId id = static_cast<ItemId>(i + 1);
@@ -610,9 +541,6 @@ void pressure() {
     CHECK(approx(n.pee, 30.0f, 1e-3f));
     static_assert(kPooDigestPerSec < kPeeDigestPerSec, "food lingers, water does not");
 
-    // НЕВОЛЬНОЕ ОБЛЕГЧЕНИЕ (закон владельца 2026-08-28): кап — не
-    // состояние, а событие. Давление, дошедшее до 100, клок сливает сам:
-    // бар пуст, слитое отдано наружу, урона от давлений НЕ СУЩЕСТВУЕТ.
     Needs over = full_clock();
     over.pee = 99.0f;
     over.pendingPee = 50.0f;
@@ -623,12 +551,6 @@ void pressure() {
     CHECK((needs_failed_mask(over) & NeedPee) == 0);
     CHECK(needs_hp_rate(over) == 0.0f);
 
-    // Relief reports what actually came off, so "you did not need to" is
-    // distinguishable from "that helped". Частичная величина здесь — просто
-    // аргумент примитива: констант «референсного унитаза» 70/65 больше нет
-    // (снесены 2026-11-14 — их не читал никто, кроме этого теста; облегчение
-    // деянием опорожняет ВСЁ, CANON S27.1), а примитив обязан честно снимать
-    // любую часть.
     constexpr float kPartPee = 70.0f, kPartPoo = 65.0f;
     over.pee = kNeedMax - 1.0f; // рукой: осознанный канал до слива
     const ReliefResult r = relieve_needs(over, kPartPee, kPartPoo);
@@ -641,9 +563,6 @@ void pressure() {
     CHECK(over.pee == 0.0f);
     CHECK(relieve_needs(over, 0.0f, 0.0f).pee == 0.0f);
 
-    // End to end: чаггинг больше не стоит HP — он стоит ЛУЖ. Очередь дожита,
-    // всё, что перелилось за кап, слилось невольно, и МАТЕРИЯ СХОДИТСЯ:
-    // стартовое давление + вся очередь = слитое + оставшееся на баре.
     const ItemId water = first_with_effect(UseEffect::Drink);
     Needs chug = full_clock();
     chug.pee = kStartPeeHi;
@@ -664,9 +583,6 @@ void pressure() {
 }
 
 void survives_the_body_swap() {
-    // THE reason the clock is a pool column and not an ECS component: an elevator ride
-    // destroys the player's entity and builds a new one, so a component would go with
-    // it and the clock would restart on every floor change.
     NpcPool pool;
     pool.init();
     Registry reg;
@@ -710,25 +626,6 @@ void survives_the_body_swap() {
     CHECK(t.speedScale == kSleepExhaustedSpeedScale);
 }
 
-// THIS TEST REPLACES `only_the_player_starves`, WHICH WAS GREEN AND IS NOW WRONG.
-// The old one asserted, for each of 63 residents, `seeded == 0`, `food == 0` and
-// `hp == 100 && alive` — i.e. that the survival clock deliberately skipped the crowd.
-// That was the correct invariant while nothing could walk an NPC to a kitchen, and
-// [needs.h] said so in writing, naming the exact condition for widening it: "widen it
-// when the utility AI (#12) can walk an NPC to a kitchen, not before".
-//
-// It can now ([room_zone.h], [ai.h], [problems.md] §27 legs (a)-(c); measured in
-// suite_rooms: 64 of 64 starving bodies standing in a kitchen 40 s later). So the old
-// assertions are not PINNED PAST A FAILURE ([AGENTS.md] "NEVER PIN A FAILING SUITE"),
-// they are retired by their own stated condition, and what replaces them is the pair
-// of facts that make the widening safe rather than lethal:
-//
-//   * without rooms the crowd DIES, and this test measures that rather than assuming
-//     it — the ~14-minute population wipe is a real number, not a worry;
-//   * with rooms it does not.
-//
-// Running both arms is the whole point. An ambient-recovery bug would otherwise turn
-// the building into a morgue silently, over minutes, with every other test green.
 void the_whole_floor_lives_on_one_clock() {
     NpcPool pool;
     pool.init();
@@ -743,8 +640,6 @@ void the_whole_floor_lives_on_one_clock() {
         if (i != playerId) embody(reg, pool, i, 0);
     }
     CHECK(embody_as_player(reg, pool, playerId, 0) != entt::null);
-    // НАЧАЛО ПОЕЗДКИ — шаг НОВОЙ ИГРЫ, а не ветка клока (решение владельца
-    // 2026-11-14): новая игра называет тело началом поездки, и оно сыто.
     needs_new_trip(pool, playerId);
 
     // ONE STEP is enough to see the seeding rule: everybody's clock is now live.
@@ -753,13 +648,6 @@ void the_whole_floor_lives_on_one_clock() {
     CHECK(first.bodies == 64u);     // ...and 64 clocks moved, not 1
     CHECK(first.recovering == 0u);  // no rooms passed: nothing restores
 
-    // THE TRIP STARTS AT THE TOP — `needs_roll`'s 70..100 band, undisturbed: "the
-    // body you wake up in decides how long your first trip can be" is a
-    // player-facing design decision. С 2026-11-14 его держит ШАГ НОВОЙ ИГРЫ
-    // (`needs_new_trip`), а клок к камере слеп: тело С КАМЕРОЙ, но без шага
-    // новой игры, сеется как любое — точкой своих суток (вселение в жителя
-    // наследует его день). Мутация «вернуть ветку камеры в клок» красит
-    // проверку `stranger` ниже.
     CHECK(pool.needs(playerId).seeded == 1);
     CHECK(pool.needs(playerId).water > kStartWaterLo - 1.0f);
     {
@@ -776,9 +664,6 @@ void the_whole_floor_lives_on_one_clock() {
                         (rolled.water - kWaterDrainPerSec * kRefPeriod)) < 1e-3f);
     }
 
-    // A RESIDENT IS BORN PARTWAY THROUGH ITS OWN DAY. Two properties, both of which a
-    // constant phase or a broken hash would fail: the spread is REAL, and nobody is
-    // born already failing (the `kResidentPhaseMaxSec` derivation).
     float lo = kNeedMax, hi = 0.0f;
     int crowd = 0;
     for (NpcId i = 0; i < pool.count(); ++i) {
@@ -795,31 +680,15 @@ void the_whole_floor_lives_on_one_clock() {
                 static_cast<double>(lo), static_cast<double>(hi), crowd);
     CHECK(hi - lo > 30.0f); // a constant phase would make this 30 (the roll band alone)
 
-    // ARM 1 — NO ROOMS. Twenty-five minutes with nothing to drink is a morgue, and
-    // that is exactly the cost [needs.h] refused to pay before legs (a)-(c) existed.
     for (int i = 0; i < 25 * 60 * 4; ++i) needs_step(reg, pool, 0, kRefPeriod);
-    // COUNTED ON hp, NOT ON `alive`. `apply_damage` writes hp and nothing else; the
-    // `Dead` tag and the pool's alive bit are set one pass later by
-    // `finalize_deaths`, which is the single-death-point contract [combat.h]
-    // describes and which this harness deliberately does not run. Asserting on
-    // `alive` here would have read 0 dead out of a building that is entirely dead —
-    // a metric that passes while the thing it grades fails ([AGENTS.md]).
     int deadNoRooms = 0;
     for (NpcId i = 0; i < pool.count(); ++i)
         if (pool.hp(i) <= 0) ++deadNoRooms;
     std::printf("[needs] 25 min WITHOUT rooms: %d of 64 at zero HP\n", deadNoRooms);
     CHECK(deadNoRooms > 32); // most of the building
 
-    // ARM 2 (комнатная регенерация) УМЕРЛА с rooms-object F: вида комнаты
-    // нет (S12.2), «стояние в кухне кормит» заменит РЕАЛЬНОЕ потребление
-    // (S12.5) — NPC возьмёт предмет из контейнера в agent-goals. До него
-    // морг без еды — честное состояние клока, и ARM 1 выше его меряет.
 }
 
-// ДЕЯНИЕ «невольный слив» (S19, шов needs_step 2026-09-05): лопнувшее
-// давление публикует Deed(toilet) с актором и местом — один шов закрывает
-// NPC и игрока; уместность туалета зануляет цену у witness_step, не здесь.
-// Обе полярности: кап публикует ровно одно деяние, спокойный бар — ноль.
 void involuntary_relief_is_a_deed() {
     Rig rig;
     rig.build(100);
@@ -844,12 +713,6 @@ void involuntary_relief_is_a_deed() {
         if (rig.bus.events()[i].type == EventType::Deed) ++deeds;
     CHECK(deeds == 0);
 
-    // ЛУЖА — У ЛЮБОГО ТЕЛА, и рисует её сам клок (2026-11-14, S27.17 п.7
-    // «везде особенного игрока выжечь»). Прежде клок отдавал флажок слива
-    // только про носителя камеры, и лужу рисовало приложение ему одному — толпа
-    // сливалась бесследно. Здесь сливается ЖИТЕЛЬ (тело без камеры), на полу.
-    // Мутация «`camera &&` в условии лужи» красит строки ниже; обратная
-    // полярность — спокойный бар, лужи нет.
     World w;
     for (int y = 0; y < 3; ++y)
         for (int x = 0; x < 3; ++x) w.grid().fill_cell(x, y, 0, 1);
@@ -864,13 +727,8 @@ void involuntary_relief_is_a_deed() {
     std::vector<std::uint32_t> dirty;
     const NeedsTick puddle = needs_step(rig.reg, rig.pool, 0, kSimStep, nullptr,
                                         0.0, &rig.bus, 779u, &w, &dirty);
-    // Слив мгновенный — процесса нет, лужица разом: `kReliefUrineAtoms`
-    // атомов (решение владельца 2026-11-14, «порядка 4»).
     CHECK(puddle.puddles == static_cast<std::uint32_t>(kReliefUrineAtoms));
     CHECK(dirty.size() == puddle.puddles);
-    // ...и это МАТЕРИЯ: атом в точке жителя — моча (клетка (1,1,1), атом
-    // (4,4,1) — центр по касательным, 1.2 клетки по вертикали), остальные —
-    // в окрестности 3³ вокруг неё, лужицей.
     CHECK(sub_material_at(w, 1, 1, 1, 4, 4, 1) == kMatUrine);
     int urineNear = 0;
     for (int dz = -1; dz <= 1; ++dz)

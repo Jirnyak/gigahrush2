@@ -1,117 +1,32 @@
-// ОДИН ПРОХОД ВОСПРИЯТИЯ — СУД НАД ЗАКОНОМ (CANON S25.8).
-//
-// ЧТО ЭТОТ ФАЙЛ ОБЯЗАН ЗАРАБОТАТЬ, одной фразой: **тело не видит сквозь стену,
-// не видит за спиной, и зрение у него старше слуха — причём ни одно из трёх не
-// про игрока.** Всё остальное здесь — оснастка, которая делает эти три
-// утверждения непустыми.
-//
-// ПОЧЕМУ ЭТО НЕ ПОВТОРЕНИЕ `suite_noise.inl`. Тот судит ПОЛЕ ШУМА (кольцо,
-// вытеснение, затухание, слышимость тором) и одного потребителя. Здесь
-// предметом является ВОСПРИЯТИЕ КАК СИСТЕМА: три отсечки перед одной дорогой,
-// строка таблицы вместо ветки в коде и ранг заявки вместо порядка вызовов. До
-// `src/game/perceive.*` ни одного из этих предметов в дереве не было:
-// «замечание» было сферой без геометрии в семи копиях, а каналы `Perception`
-// имели читателей и НИ ОДНОГО производителя.
-//
-// ЗАМЕР, КОТОРЫЙ ЭТОТ ФАЙЛ ОХРАНЯЕТ (прибор `--action zrenie`, до лечения): на
-// этаже 6 СКВОЗЬ СТЕНУ шло **25.7 %** контактов монстров, на падике — **52 %**
-// контактов вражды. Блок 1 — тот самый гейт: он падает ровно от той мутации,
-// которая эти проценты и вернёт.
-//
-// ===========================================================================
-// ЧТО В ЭТОМ ФАЙЛЕ КРАСНОЕ СЕЙЧАС, И ПОЧЕМУ ЭТО НЕ ДЕФЕКТ СТЕНДА
-// ===========================================================================
-// ПЕЛЕНГ В `perceive.cpp` ПЕРЕВЁРНУТ. `wrap_delta_f(a, b, period)` по
-// контракту ([core/wrap.h]) есть «кратчайшая разность ОТ a К b», то есть
-// `b - a`. Проход строит пеленг так:
-//
-//     perceive.cpp:149-151   bx = wrap_delta_f(tt.pos.x, tr.pos.x, …)
-//     perceive.cpp:219-221   hx = wrap_delta_f(n->x,     tr.pos.x, …)
-//
-// где `tr` — САМ наблюдатель, `tt` — ЦЕЛЬ, `n` — шум. Это даёт `сам − цель`,
-// то есть вектор ОТ ЦЕЛИ К НАБЛЮДАТЕЛЮ. Следствий три, и все три
-// катастрофические: конус смотрит НАЗАД (тело воспринимает то, что у него за
-// спиной), заявка погони ведёт ОТ врага, заявка слуха — ОТ звука.
-//
-// ТРИ НЕЗАВИСИМЫХ ЯКОРЯ КОНВЕНЦИИ, по которым это видно без запуска:
-//   * `wander.cpp:298-300` — пеленг погони: `wrap_delta_f(tr.pos, victimPos)`,
-//     то есть «сам → цель»;
-//   * `guide.cpp` `steer_to_zone` — шаг к зоне: `wrap_delta_f(pos, центр)`,
-//     тот же порядок;
-//   * `investigate.h:87` — дословно: «toroidal delta from the mob TO the
-//     noise», а `wander.cpp:345-349` намеренно берёт ОБРАТНЫЙ порядок, потому
-//     что `frozen_by_gaze` задаёт ДРУГОЙ вопрос («на меня смотрят»), и этот
-//     порядок там правильный.
-//
-// ЛЕЧЕНИЕ — ПОМЕНЯТЬ АРГУМЕНТЫ В ШЕСТИ СТРОКАХ (`perceive.cpp` 149-151 и
-// 219-221; седьмая копия тех же трёх строк лежит в `sight_probe.h:265-267` —
-// прибор НЕ может поймать эту ошибку, потому что несёт её дословной копией
-// вместо вызова самого прохода).
-//
-// СОСТОЯНИЕ НА 2026-11-12: проход вылечен до посадки (2026-11-09), и блоки
-// ниже зелёные. Копия в приборе ПЕРЕЖИЛА лечение прохода на три дня — прибор
-// мерил ЗАДНИЙ конус и маршировал пары на шве тора через полмира — и
-// вылечена тем же заходом, что блок 14. Абзац оставлен как запись о том, чем
-// кончается дословная копия закона в приборе.
-//
-// Блок 1a ниже изолирует полярность в четыре утверждения и печатает диагноз
-// ПЕРВОЙ строкой — красно там, значит красно и всё, что ниже, и по одной
-// причине.
-//
-// ===========================================================================
-// ДИСЦИПЛИНА СТЕНДА — ЛОВУШКИ, КАЖДАЯ УЖЕ ЛОВИЛАСЬ КРАСНЫМ В ЭТОМ ДЕРЕВЕ
-// ===========================================================================
-//   1. СТАГГЕР 1/8 по хешу тождества: тело посещается РОВНО В ОДНОМ тике из
-//      `kPerceivePeriod`. Поэтому каждое наблюдение идёт ОКНОМ в целый период
-//      (`Stand::window`), а не одним вызовом. Подбирать «тот самый тик»
-//      формулой стенд НЕ СТАЛ сознательно: это значило бы переписать соль
-//      хеша в тест и молча разъехаться с продом (дословно тот дефект, который
-//      `suite_noise.inl` описывает у своего прежнего `visits == 1`).
-//   2. ЗАЯВКА ЖИВЁТ РОВНО ОДИН ТИК и опознаётся ШТАМПОМ ТИКА. Поэтому слепок
-//      компонента и ранг заявки снимаются ВНУТРИ тика визита, а вторая фаза
-//      каждого блока гоняется на НОВЫХ номерах тиков (`t0 += kPerceivePeriod`):
-//      на тех же номерах заявка первой фазы читалась бы как живая — ровно то,
-//      на чём упал блок заморозки в `suite_behaviours.inl`.
-//   3. `kSimDt`/`kSimHz` НЕ ХАРДКОДЯТСЯ — их здесь нет вовсе: восприятие есть
-//      система ТИКОВ и МЕТРОВ, времени в ней нет. ttl шума взят заведомо
-//      длиннее любого окна, поэтому `noise_step` не зовётся ни разу.
-//   4. ТРУПЫ (`Dead`) из восприятия исключены: ни одна сцена не стоит на
-//      мёртвом теле, а сам факт исключения судится блоком 10.
-//
-// ТРИ БЛОКА ЗДЕСЬ ПИНЯТ ДЕФЕКТ, А НЕ ЗАКОН (3b, 7b, 9b), и каждый говорит об
-// этом вслух. Это та же форма, которой `suite_behaviours.inl` пинит
-// расхождение с референсом: найденное расхождение, записанное УТВЕРЖДЕНИЕМ,
-// падает в день починки и показывает пальцем на причину — в отличие от
-// найденного расхождения, записанного комментарием.
 #include <cmath>
 #include <cstdio>
 #include <vector>
 
-#include "core/rng.h"               // hash_u32 — тот же, которым живёт стаггер
+#include "core/rng.h"
 #include "core/wrap.h"
-#include "game/combat.h"            // Dead — труп вне восприятия
-#include "game/embody.h"            // NpcRef, embody_as_player
+#include "game/combat.h"
+#include "game/embody.h"
 #include "game/faction.h"
-#include "game/faction_relations.h" // kBaseFactionMatrix
-#include "game/prey.h"              // mob_hostile_to
-#include "game/guide.h"             // Steer/SteerRank/guide_step — писатель
-#include "game/investigate.h"       // kInvestigateMinSeverity/Hearing/Arrive
-#include "game/look.h"              // Look, look_step, looking_at, look_birth_dir
-#include "game/mob_behaviour.h"     // kGazeCosHalfAngle, behaviour_aggro_radius
-#include "game/mob_spawn.h"         // MobRef
-#include "game/mob_table.h"         // mob_def
-#include "game/noise.h"             // поле шума — второй канал восприятия
+#include "game/faction_relations.h"
+#include "game/prey.h"
+#include "game/guide.h"
+#include "game/investigate.h"
+#include "game/look.h"
+#include "game/mob_behaviour.h"
+#include "game/mob_spawn.h"
+#include "game/mob_table.h"
+#include "game/noise.h"
 #include "game/npc_pool.h"
-#include "game/perceive.h"          // ПРЕДМЕТ
-#include "game/sight_probe.h"       // ПРИБОР — судится блоком 16
-#include "game/wander.h"            // kAggroRadius, kWanderPeriod
-#include "game/perceive.h"           // kWitnessSightM, kEyeLiftM
+#include "game/perceive.h"
+#include "game/sight_probe.h"
+#include "game/wander.h"
+#include "game/perceive.h"
 #include "game/zone_nav.h"
-#include "sim/camera.h"             // camera_forward — взгляд носителя камеры
+#include "sim/camera.h"
 #include "world/gravity.h"
-#include "world/los.h"              // sub_march — что стоит за дверью заслонения
+#include "world/los.h"
 #include "world/macro_grid.h"
-#include "world/materials.h"        // kMatConcrete
+#include "world/materials.h"
 #include "world/types.h"
 
 namespace perceive_detail {
@@ -120,11 +35,6 @@ inline bool near_eq(float a, float b, float eps = 1e-3f) {
     return std::fabs(a - b) <= eps;
 }
 
-// Скорость тела из ЕГО СТРОКИ, м/с. Копия перевода `speedMmps * 0.001` (таблица
-// в СИ с 2026-12-01) здесь сознательна и ровно того же вида, что `table_speed` в
-// `suite_behaviours.inl`: блоки ниже судят, что писатель исполнил ЗАЯВЛЕННУЮ
-// скорость, а не подставил свою (`kWalkSpeedMps` подошёл бы по порядку
-// величины и прошёл бы проверку «|v| > 0» незамеченным).
 inline float mob_speed_mps(MobKind k) {
     return static_cast<float>(mob_def(k).speedMmps) * 0.001f;
 }
@@ -133,22 +43,10 @@ inline float len3(const vec3& v) {
     return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
 }
 
-// Мировой СУБВОКСЕЛЬНЫЙ индекс точки — тем же полом, которым его считает
-// `sub_march` ([world/los.cpp] `split_sub`). Нужен ровно затем, чтобы
-// геометрия блока 1 была ВЫВЕДЕНА: щель в один субвоксель, найденная наугад,
-// не гейт, а совпадение.
 inline int sub_index_of(float m) {
     return static_cast<int>(std::floor(m / kVoxelSize));
 }
 
-// ---- ГЕОМЕТРИЯ АРЕНЫ -------------------------------------------------------
-//
-// Луч заслонения идёт ОТ ГЛАЗА к глазу цели, а глаз поднят на `kEyeLiftM`
-// ([game/witness.h]) — значит высота ТЕЛА обязана выводиться из высоты ГЛАЗА,
-// а не наоборот. Глаз посажен на 10.125 м = 40.5 субвокселя: это ряд sz = 0
-// клетки z = 5, и ряд один и тот же у обоих тел, поэтому отрезок горизонтален
-// и целиком лежит в одном субвоксельном ряду. Та же арифметика по y. Числа
-// проверяются `sub_index_of` в блоке 1 — не комментарием.
 inline constexpr float kEyeZ = 10.125f;
 // Тела стенда — рост 1.75 м (AABB ниже), глаз — `body_eye` (Ш2б): подъём глаза
 // той же долей роста, что у камеры.
@@ -159,16 +57,8 @@ inline constexpr int kEyeCellZ = 5;
 inline constexpr int kEyeSubZ = 0;
 inline constexpr int kRaySubY = 0;
 
-// Шум публикуется от АНОНИМА. Ноль здесь — не «любой актор», а именно
-// «фильтра нет» ([game/noise.cpp]: отсечка `ignoreActor != 0`), и это важно
-// ровно потому, что ПЕРВАЯ созданная сущность реестра имеет
-// `entt::to_integral == 0`: публикуй шум от «нулевого актора» как от тела, и
-// первое тело стенда перестало бы его слышать как свой собственный.
 inline constexpr std::uint32_t kAnon = 0u;
 
-// Громкий долгий шум, слышный почти всему тору. ttl заведомо длиннее любого
-// окна, поэтому `noise_step` не зовётся и ни одно утверждение не зависит от
-// шага времени (ловушка 3 в шапке).
 inline NoiseProfile loud_noise() {
     NoiseProfile p;
     p.radius = kNoiseRadiusCap;
@@ -178,10 +68,6 @@ inline NoiseProfile loud_noise() {
     return p;
 }
 
-// Винтовочный шум: радиус 24 м, то есть слышимость 24 x 1.12 = 26.88 м. Нужен
-// там, где шум обязан быть слышен ОДНОМУ телу и не слышен другому — иначе
-// счётчики `heard`/`claimNoise` стали бы суммой двух тел и ничего не
-// атрибутировали.
 inline NoiseProfile rifle_noise() {
     NoiseProfile p = loud_noise();
     p.radius = 24.0f;
@@ -225,17 +111,6 @@ struct Watched {
     bool claimed = false;               // заявка в тик визита вообще была
 };
 
-// СТЕНД. Один объект, потому что окно иначе пришлось бы выписать в каждом
-// блоке — а копия оснастки и есть то место, где один блок однажды забудет
-// позвать писателя и начнёт судить скорость, записанную ДО вызова (дословно
-// лечение `steer_tick` в `suite_behaviours.inl`).
-//
-// `zn` ВЫРОЖДЕН (`arm_zones_one`: зона есть, идти некуда) по той же причине,
-// по которой он вырожден у семи других сюит. Заявки восприятия имеют вид
-// `Dir`, то есть нава не спрашивают вовсе, и единственное, что настоящий бейк
-// мог бы тут сделать — подмешать в скорость чужой шаг; прогулка здесь не
-// зовётся, но фикстура стоит, чтобы `guide_step` судился на том же наве, что
-// в игре.
 struct Stand {
     Registry reg;
     NoiseField noise;
@@ -275,10 +150,6 @@ struct Stand {
         return e;
     }
 
-    // Взгляд КЛАДЁТСЯ РУКОЙ, и это не обход `look_step`: блоки конуса обязаны
-    // поставить направление ТОЧНО (равенства с нулём ниже должны быть
-    // свойством конуса, а не остатком тригонометрии), а сам проход взгляда
-    // судится блоком 9 целиком и отдельно.
     void aim(Entity e, const vec3& dir) {
         reg.emplace_or_replace<Look>(e, Look{normalize(dir)});
     }
@@ -296,9 +167,6 @@ struct Stand {
                                             t, gravity));
             const Senses* s =
                 watch == entt::null ? nullptr : reg.try_get<Senses>(watch);
-            // ШТАМП ТИКА — И ЕСТЬ «проход меня посетил». Существование
-            // компоненты этого не говорит: она переживает окно и несёт ответ
-            // ПРОШЛОГО визита.
             if (s != nullptr && s->tick == static_cast<std::uint32_t>(t)) {
                 ++out.visits;
                 out.at = t;
@@ -331,11 +199,6 @@ struct Stand {
     }
 };
 
-// Субвоксельная ПАНЕЛЬ в один атом толщиной у ближней грани клетки, БЕЗ смены
-// типа клетки. Форма взята у `test_wall_probe@suite_behaviours.inl` и ровно по
-// той же причине: по снесённому клеточному закону (`grid.cell != kCellAir`)
-// такой стены не существует вовсе, значит она и отличает субвоксельный ответ
-// от макро-ответа.
 inline void stamp_panel(MacroGrid& g, int cx, int cy, int cz, int sx) {
     for (int sy = 0; sy < kSubDim; ++sy)
         for (int sz = 0; sz < kSubDim; ++sz)
@@ -352,20 +215,9 @@ inline void wipe_cell(MacroGrid& g, int cx, int cy, int cz) {
 static void test_perceive_all() {
     using namespace perceive_detail;
 
-    // ОДНА АРЕНА НА ВЕСЬ ФАЙЛ: `MacroGrid` — это ~138 МиБ типов клеток и
-    // субвоксельных масок, и строить её под каждый блок было бы самым дорогим,
-    // что есть в сюите. Блоки разложены по РАЗНЫМ рядам y, поэтому ни один не
-    // делит с другим ни клетку, ни соседа; каждый, кто штампует материю,
-    // убирает за собой `wipe_cell`.
     MacroGrid grid;
 
-    // ---- 0. СТРОКА ВОСПРИЯТИЯ — ЧИСТАЯ ДАТА --------------------------------
     {
-        // СТРОКА НА СВОЁМ МЕСТЕ. `sense_sight_m` индексирует таблицу кастом
-        // класса, поэтому переставленные (или продублированные) строки отдали
-        // бы монстру дальность жителя — и НИ ОДИН блок ниже этого не заметил
-        // бы: все они мерили бы «какое-то» расстояние. Мутация: поменять две
-        // строки `kSenseRows` местами.
         std::size_t blindRows = 0;
         for (std::size_t i = 0; i < kSenseClassCount; ++i) {
             const SenseRow& row = kSenseRows[i];
@@ -380,10 +232,6 @@ static void test_perceive_all() {
         for (std::size_t i = 0; i < kSteerRankCount; ++i)
             CHECK(kSteerRankRows[i].rank == static_cast<SteerRank>(i));
 
-        // ЧИСЛА — ПЕРЕНОС, А НЕ ВЫБОР. Каждое обязано приезжать из своего
-        // ДОМА, и мутация, которую ловят эти девять строк, — замена ссылки
-        // литералом («20.0f» вместо `kAggroRadius`): дальность поедет от дома
-        // молча, и «вижу» у одного тела станет двумя разными числами.
         const SenseRow& mon = kSenseRows[static_cast<std::size_t>(SenseClass::Monster)];
         const SenseRow& res = kSenseRows[static_cast<std::size_t>(SenseClass::Resident)];
         const SenseRow& hum = kSenseRows[static_cast<std::size_t>(SenseClass::Human)];
@@ -396,18 +244,9 @@ static void test_perceive_all() {
         CHECK(mon.hearingMult == kInvestigateHearing);
         CHECK(res.hearingMult == kInvestigateHearing);
         CHECK(hum.hearingMult == kInvestigateHearing);
-        // «Конус восприятия и конус взгляда суть одна величина» (CANON S25.7):
-        // единственный конус, который в дереве уже был, — конус заморозки
-        // Скульптуры, и теперь он же конус зрения. Мутация: завести у
-        // восприятия СВОЙ косинус. Утверждение о константах, поэтому
-        // `static_assert`, а не CHECK (C4127 под /W4 — довод в блоке 10
-        // `suite_behaviours.inl`).
         static_assert(kGazeCosHalfAngle > 0.0f && kGazeCosHalfAngle < 1.0f,
                       "конус обязан быть конусом, а не полусферой и не лучом");
 
-        // ЗРЕНИЕ СТАРШЕ СЛУХА — РАНГОМ, А НЕ ПОРЯДКОМ ВЫЗОВОВ. Мутация:
-        // переставить энумераторы `SteerRank` — и моб, вцепившийся в жителя,
-        // снова будет бросать его на любой выстрел.
         static_assert(SteerRank::Noise < SteerRank::Chase,
                       "слух обязан быть СЛАБЕЕ зрения: это и есть арбитраж");
         static_assert(SteerRank::Walk < SteerRank::Noise,
@@ -416,22 +255,13 @@ static void test_perceive_all() {
         static_assert(SteerRank::Chase < SteerRank::Flee,
                       "бегство остаётся сильнейшим: увидел врага — не повод "
                       "перестать убегать");
-        // ТОЖДЕСТВО СЛОТОВ СТАГГЕРА с прогулкой — то, чем «зрение старше
-        // слуха» вообще НАБЛЮДАЕМО в одном тике. Разъехались бы периоды —
-        // блок 4 мерил бы два разных тика и прошёл бы при любом арбитраже.
         static_assert(kPerceivePeriod == kWanderPeriod,
                       "период восприятия обязан совпадать с периодом прогулки");
 
-        // ПЕРЕОПРЕДЕЛЕНИЕ СТРОКОЙ МОНСТРА — та же форма «дефолт + поведение»,
-        // которой живёт `behaviour_aggro_radius`. Проверяется в обе стороны:
-        // вид, который видит ДАЛЬШЕ дефолта, и вид, который видит БЛИЖЕ.
         MobRef plain{static_cast<std::uint8_t>(MobKind::Zombie), 1, 10, 10};
         MobRef carpet{static_cast<std::uint8_t>(MobKind::SporeCarpet), 1, 10, 10};
         MobRef lamp{static_cast<std::uint8_t>(MobKind::Lishennyy), 1, 10, 10};
         MobRef deaf{static_cast<std::uint8_t>(MobKind::Bezekhiy), 1, 10, 10};
-        // Мусорный вид: байт за концом таблицы. Мутация, которую ловит эта
-        // пара, — снять проверку `kind >= kMobKindCount` и читать строку за
-        // границей массива.
         MobRef junk{static_cast<std::uint8_t>(kMobKindCount + 7u), 1, 10, 10};
 
         // Блок называет КИНД, а судит ПОВЕДЕНИЕ — иначе уехавшая строка CSV
@@ -454,19 +284,12 @@ static void test_perceive_all() {
               behaviour_aggro_radius(MobBehaviour::LightFollower, kAggroRadius));
         CHECK(sense_sight_m(SenseClass::Monster, &lamp) > kAggroRadius);
         CHECK(sense_sight_m(SenseClass::Monster, &junk) == kAggroRadius);
-        // ...и строка МОНСТРА не переопределяет ЧУЖОЙ класс. Мутация: снять
-        // гейт `cls != SenseClass::Monster` — и житель, у которого рядом
-        // оказалась компонента `MobRef` (вселение, труп, отладочный спавн),
-        // начал бы видеть на 2.15 м.
         CHECK(sense_sight_m(SenseClass::Resident, &carpet) == kWitnessSightM);
         CHECK(sense_sight_m(SenseClass::Human, &carpet) == kWitnessSightM);
 
         CHECK(sense_hearing_mult(SenseClass::Monster, nullptr) == kInvestigateHearing);
         CHECK(sense_hearing_mult(SenseClass::Monster, &plain) == kInvestigateHearing);
         CHECK(sense_hearing_mult(SenseClass::Monster, &junk) == kInvestigateHearing);
-        // ГЛУХОТА — ДАТА: Безэхий получает НОЛЬ множителя. Мутация: вернуть
-        // ветку `if (beh == MobBehaviour::DeadEcho) return out;` в код прохода.
-        // (Исполняется ли этот ноль — предмет блока 3b, и ответ там «нет».)
         CHECK(sense_hearing_mult(SenseClass::Monster, &deaf) == 0.0f);
         CHECK(sense_hearing_mult(SenseClass::Resident, &deaf) == kInvestigateHearing);
 
@@ -480,15 +303,6 @@ static void test_perceive_all() {
                                         3.14159265358979));
     }
 
-    // ---- 1a. ПОЛЯРНОСТЬ ПЕЛЕНГА — ОДНА ТОЧКА, ОДИН ОТВЕТ ------------------
-    //
-    // ЕСЛИ КРАСНО ЗДЕСЬ, ТО КРАСНО И ВСЁ НИЖЕ, И ПО ЭТОЙ ЖЕ ПРИЧИНЕ. Разбор и
-    // лечение — в шапке файла (`perceive.cpp` 149-151 и 219-221).
-    //
-    // КОНВЕНЦИЯ — САМО УТВЕРЖДЕНИЕ, А НЕ ВКУС: `looking_at(fwd, d…)` сравнивает
-    // `dot(d, fwd)` с косинусом, значит `d` обязан идти ОТ НАБЛЮДАТЕЛЯ К ЦЕЛИ.
-    // Тело, смотрящее в +x, видит цель, стоящую в +x, и не видит стоящую в −x —
-    // двух строк хватает, чтобы это было не мнение.
     {
         const vec3 fwd{1.0f, 0.0f, 0.0f};
         CHECK(looking_at(fwd, 10.0f, 0.0f, 0.0f, kGazeCosHalfAngle));
@@ -516,28 +330,9 @@ static void test_perceive_all() {
         CHECK(w.sen.foe == foe);
     }
 
-    // ---- 1. ЗАСЛОНЕНИЕ РАБОТАЕТ — ГЛАВНЫЙ ГЕЙТ ФАЙЛА ----------------------
-    //
-    // Две сцены на ОДНОМ расстоянии, отличающиеся ровно наличием материи между
-    // телами. Расстояние 12 м — внутрь 20 м зрения монстра с запасом, чтобы
-    // отказ нельзя было спутать с дальностью.
-    //
-    // МУТАЦИИ, КОТОРЫЕ ЛОВИТ ЭТОТ БЛОК (все четыре возвращают замеренные
-    // 25.7 % контактов сквозь стену):
-    //   * `sight_blocked` → `return false` (третьей отсечки нет);
-    //   * `sub_march` → клеточный предикат `grid.cell(...) != kCellAir`:
-    //     лепленая панель в «воздушной» клетке перестала бы быть стеной, а
-    //     фаза B штампует ИМЕННО её и тип клетки НЕ ставит;
-    //   * луч от позиции тела вместо глаза (`kEyeLiftM` потерян) — щель в один
-    //     атом фазы C мимо такого луча пройдёт;
-    //   * отсечка переставлена ПЕРЕД конусом (цена: луч за каждую пару —
-    //     §66 заплатил за это 631 мкс/деяние и вылечился x162).
     {
         const float y = 40.125f;                 // клетка 20, ряд sy = 0
         const int cy = cell_of_metres(y);
-        // ГЕОМЕТРИЯ ВЫВЕДЕНА, А НЕ ПОДОБРАНА: глаз обязан сесть в нулевой
-        // субвоксельный ряд клетки, иначе «щель в один атом» ниже —
-        // совпадение, а не гейт.
         CHECK(cy == 20);
         CHECK(cell_of_metres(kEyeZ) == kEyeCellZ);
         CHECK(sub_index_of(kEyeZ) == kEyeCellZ * kSubDim + kEyeSubZ);
@@ -554,14 +349,10 @@ static void test_perceive_all() {
         CHECK(mob_hostile_to(st.pool, st.reg.get<const NpcRef>(foe).id));
         CHECK(want < sense_sight_m(SenseClass::Monster,
                                    st.reg.try_get<MobRef>(obs)));
-        // Цель НЕ смотрит (взгляда нет вовсе), поэтому все лучи окна
-        // принадлежат наблюдателю — без этого счётчики `rays`/`occluded` были
-        // бы суммой двух тел и ничего не атрибутировали.
         CHECK(st.reg.try_get<Look>(foe) == nullptr);
 
         std::uint64_t t0 = 1;
 
-        // --- A. ПРЯМАЯ ВИДИМОСТЬ -------------------------------------------
         const Watched clear = st.window(grid, obs, t0);
         t0 += kPerceivePeriod;
         CHECK(clear.visits == 1u);               // стаггер: ровно один визит
@@ -582,13 +373,10 @@ static void test_perceive_all() {
         CHECK(clear.sum.claimSight == 1u);
         CHECK(clear.sum.claimNoise == 0u);
 
-        // --- B. ТА ЖЕ ПАРА, ЛЕПЛЕНАЯ ПАНЕЛЬ МЕЖДУ -------------------------
         const int wallCx = 18;                   // 36.00..36.25 м — внутри зазора
         CHECK(wallCx > cell_of_metres(obsAt.x));
         CHECK(wallCx < cell_of_metres(foeAt.x));
         stamp_panel(grid, wallCx, cy, kEyeCellZ, 0);
-        // ТИП КЛЕТКИ ОСТАЛСЯ ВОЗДУХОМ: по снесённому клеточному закону стены
-        // здесь нет вовсе, и ровно это отличает субвоксельный ответ от макро.
         CHECK(grid.cell(wallCx, cy, kEyeCellZ) == kCellAir);
         CHECK(grid.solid(wallCx, cy, kEyeCellZ, 0, kRaySubY, kEyeSubZ));
         // Дверь заслонения — ПРЯМО, до всякого прохода: один вопрос, один
@@ -612,18 +400,9 @@ static void test_perceive_all() {
         CHECK(walled.sen.visible == 0u);
         CHECK(walled.sen.foeDist < 0.0f);        // «врага не видно» — не ноль
         CHECK(walled.sum.claimSight == 0u);
-        // ПРОШЛЫЙ ОТВЕТ СТЁРТ, А НЕ ОСТАВЛЕН. Мутация: не чистить `Senses` на
-        // входе — и моб гнался бы за врагом, которого видел минуту назад,
-        // вечно (тот же класс, что «инвентарь пустеет»: состояние без хозяина).
         CHECK(walled.sen.tick == static_cast<std::uint32_t>(walled.at));
         CHECK(walled.sen.tick != clear.sen.tick);
 
-        // --- C. ЩЕЛЬ В ОДИН СУБВОКСЕЛЬ ------------------------------------
-        // Клетка 511/512 всё ещё почти полная, но реальная щель ОБЯЗАНА
-        // пропускать взгляд — тот же закон и тот же приём, которым судится
-        // свет (`solidity_law@suite_lightvis.inl`). Мутация: округлить ответ
-        // заслонения до клетки (хоть «любой солид в клетке», хоть
-        // `sub_thickness_cells > 0`).
         grid.mask(wallCx, cy, kEyeCellZ).clear(sub_bit(0, kRaySubY, kEyeSubZ));
         CHECK(!sight_blocked(grid, eye, at));
         const Watched slit = st.window(grid, obs, t0);
@@ -633,7 +412,6 @@ static void test_perceive_all() {
         CHECK(slit.sen.visible == 1u);
         CHECK(near_eq(slit.sen.foeDist, want));
 
-        // --- D. ПОЛНАЯ КЛЕТКА ---------------------------------------------
         grid.fill_cell(wallCx, cy, kEyeCellZ, kMatConcrete);
         CHECK(grid.cell(wallCx, cy, kEyeCellZ) != kCellAir);
         CHECK(sight_blocked(grid, eye, at));
@@ -651,17 +429,6 @@ static void test_perceive_all() {
                     static_cast<unsigned>(clear.sum.rays));
     }
 
-    // ---- 2. КОНУС РАБОТАЕТ, И ОН АГНОСТИЧЕН -------------------------------
-    //
-    // Наблюдатель — ЖИТЕЛЬ: у него нет ни камеры, ни кватерниона, ни yaw, и до
-    // `[game/look.h]` вопрос «куда он смотрит» был НЕВЫРАЗИМ — поэтому конус
-    // проверяется именно на нём, а не на носителе камеры. Враг стоит ЗА
-    // СПИНОЙ, на расстоянии, которое дистанция пропускает.
-    //
-    // МУТАЦИЯ: снять вторую отсечку (вернуть «сферу без геометрии», как было в
-    // семи копиях скана «ближайшее тело в шаре»), либо спрашивать конус только
-    // у тела с `CameraTag` — ровно то, что владелец назвал «игрок чем-то
-    // особен» и велел снести.
     {
         const float y = 60.125f;
         Stand st;
@@ -676,7 +443,6 @@ static void test_perceive_all() {
 
         std::uint64_t t0 = 1;
 
-        // --- A. СМОТРИТ В ДРУГУЮ СТОРОНУ -----------------------------------
         st.aim(obs, vec3{1.0f, 0.0f, 0.0f});
         const Watched back = st.window(grid, obs, t0);
         t0 += kPerceivePeriod;
@@ -689,7 +455,6 @@ static void test_perceive_all() {
         CHECK(back.sen.foe == entt::null);
         CHECK(back.sum.claimSight == 0u);
 
-        // --- B. ТОТ ЖЕ ВРАГ ПОСЛЕ ПОВОРОТА ВЗГЛЯДА -------------------------
         st.aim(obs, vec3{-1.0f, 0.0f, 0.0f});
         const Watched front = st.window(grid, obs, t0);
         CHECK(front.visits == 1u);
@@ -698,18 +463,10 @@ static void test_perceive_all() {
         CHECK(front.sen.visible == 1u);
         CHECK(front.sen.foe == foe);
         CHECK(near_eq(front.sen.foeDist, gap));
-        // ЖИТЕЛЬ ЗАЯВЛЯЕТ ПОГОНЮ — и это записано здесь, а не обойдено: вид
-        // заявки у зрения ОДИН на все тела, а «бежать, а не идти навстречу» —
-        // дело заявителя сильнейшего ранга (`SteerRank::Flee`), которого в
-        // этой сцене нет. Скорость заявки пешая, потому что строки монстра у
-        // жителя нет — и это тот самый `kWalkSpeedMps`, единственный дом 1.35.
         CHECK(front.claimed);
         CHECK(front.rank == SteerRank::Chase);
         CHECK(near_eq(front.target.speed, kWalkSpeedMps));
 
-        // --- C. КРАЙ КОНУСА, ПРЯМО НА ПРИМИТИВЕ ----------------------------
-        // Порог включающий (`>=`): тело РОВНО на краю видно. Обе стороны,
-        // иначе сдвиг сравнения на один знак невидим под любым другим углом.
         const float half = std::acos(kGazeCosHalfAngle);
         const vec3 fwd{1.0f, 0.0f, 0.0f};
         CHECK(looking_at(fwd, std::cos(half) * 10.0f, std::sin(half) * 10.0f,
@@ -717,9 +474,6 @@ static void test_perceive_all() {
         CHECK(!looking_at(fwd, std::cos(half + 0.02f) * 10.0f,
                           std::sin(half + 0.02f) * 10.0f, 0.0f,
                           kGazeCosHalfAngle));
-        // Конус СИММЕТРИЧЕН по знаку поперечной оси и по ТРЕТЬЕЙ оси тоже —
-        // мутация «считать конус по двум осям x/y» (взгляд в зенит морозил
-        // Скульптуру под ногами) прошла бы всё выше.
         CHECK(looking_at(fwd, std::cos(half) * 10.0f, 0.0f,
                          std::sin(half) * 10.0f, kGazeCosHalfAngle));
         CHECK(looking_at(fwd, std::cos(half) * 10.0f, 0.0f,
@@ -740,19 +494,7 @@ static void test_perceive_all() {
                     static_cast<unsigned>(front.sum.pairsCone));
     }
 
-    // ---- 3. СЛЕПОТА — СТРОКА, А НЕ ВЕТКА ----------------------------------
-    //
-    // ЧЕСТНОЕ ОГРАНИЧЕНИЕ, НАЗВАННОЕ ВСЛУХ: строки со `fovCos > 1` в
-    // `kSenseRows` сегодня НЕТ НИ ОДНОЙ (блок 0 это печатает), а таблица —
-    // `const`, и подделать строку из теста нельзя, не нарушив язык. Поэтому
-    // закон судится там, где он выражен: на ПРИМИТИВЕ, который слепой косинус
-    // и получает, плюс на том случае прода, который `perceive_step` объявляет
-    // ТЕМ ЖЕ («телу без взгляда зрение тоже невыразимо»).
     {
-        // «Конус пуст» означает ПУСТ: 360 румбов x три дальности, и ни одного
-        // «вижу». Мутация: `fovCos > 1.0f` → `>= 1.0f` (слепота перестала бы
-        // выражаться косинусом вообще) либо клампинг косинуса в [−1, 1]
-        // где-то по дороге — тогда слепой стал бы видеть ровно вперёд.
         const float blindCos = 2.0f;
         std::size_t seen = 0, probes = 0;
         for (int deg = 0; deg < 360; ++deg) {
@@ -766,12 +508,6 @@ static void test_perceive_all() {
         }
         CHECK(probes == 1080u);
         CHECK(seen == 0u);
-        // ...И ЕДИНСТВЕННАЯ ДЫРА В СЛЕПОТЕ, названная, а не спрятанная: тело,
-        // стоящее ВНУТРИ наблюдателя (пеленг короче миллиметра), проходит
-        // конус при ЛЮБОМ косинусе — у примитива это ранний `return true` с
-        // доводом «тот же закон, что у заморозки». В проде это значит, что
-        // слепой моб «увидит» врага, забравшегося ему в клетку. Утверждение
-        // пинит текущий ответ: починят — упадёт здесь и покажет причину.
         CHECK(looking_at(vec3{1.0f, 0.0f, 0.0f}, 0.0f, 0.0f, 0.0f, blindCos));
 
         // ...А ТЕПЕРЬ ПРОД: слепое тело слышит и заявляет СЛУХ.
@@ -806,23 +542,6 @@ static void test_perceive_all() {
         CHECK(w.sum.claimSight == 0u);
     }
 
-    // ---- 3b. ГЛУХОТА СТРОКОЙ НЕ РАБОТАЕТ — ДЕФЕКТ, ПРИКОЛОЧЕННЫЙ ГЕЙТОМ ---
-    //
-    // ЭТОТ БЛОК ПИНИТ ДЕФЕКТ, А НЕ ЗАКОН, и говорит об этом вслух.
-    //
-    // ЗАКОН ([game/perceive.h], дословно): «Безэхий получает НОЛЬ, и
-    // `loudest_heard` отсекает ему всё по радиусу ⇒ глухой по построению».
-    // ЗАМЕР: отсечки нет. И `loudest_heard`, и `noise_audible` начинаются со
-    // строки `mult = hearingMult > 0.0f ? hearingMult : 1.0f`
-    // ([game/noise.cpp]), то есть НОЛЬ МНОЖИТЕЛЯ КОЭРСИТСЯ В ЕДИНИЦУ: глухой
-    // слышит ровно как зрячий, только без бонуса 1.12. Данные верны (блок 0
-    // это проверяет), а их читатель их не исполняет — то есть слепой/глухой
-    // моб СТРОКОЙ пока не выражается, хотя строка есть.
-    //
-    // ЛЕЧЕНИЕ — ОДНА СТРОКА У ВЫЗЫВАЮЩЕГО: в `perceive_step` не звать
-    // `loudest_heard` при `mult <= 0`. (Снять коэрсию в `noise.cpp` дороже: она
-    // там защищает ЧУЖИХ вызывающих от нуля-по-умолчанию.) Когда положат — пять
-    // помеченных `ДЕФЕКТ` утверждений ниже упадут и покажут сюда.
     {
         NoiseField f;
         NoiseProfile p = rifle_noise();
@@ -831,9 +550,6 @@ static void test_perceive_all() {
         const vec3 ear{20.0f, 10.0f, 2.0f};     // 10 м — внутри 12 м радиуса
         CHECK(noise_publish(f, 0, src, p, kAnon) != 0u);
         CHECK(f.slot[0].id != 0u);
-        // Defect 3b fixed: zero/negative hearingMult now makes the noise field
-        // itself treat the listener as deaf (false/nullptr) instead of coercing
-        // 0.0f -> 1.0f, while positive hearingMult hears normally inside radius.
         const Noise* deafHeard = loudest_heard(
             f, 0, ear, 0.0f, kInvestigateMinSeverity, kAnon, nullptr);
         CHECK(deafHeard == nullptr);
@@ -860,11 +576,6 @@ static void test_perceive_all() {
         CHECK(st.publish(vec3{10.1f, y, kStandZ}, loud_noise()) != 0u);
         const Watched wd = st.window(grid, deaf, 1);
         CHECK(wd.visits == 1u);
-        // ГЛУХОЙ НЕ СЛЫШИТ И ЗАЯВКИ НЕ ПОДАЁТ — строкой таблицы, не веткой.
-        // Мутация, которую это ловит: отдать нулевой множитель `loudest_heard`
-        // (он коэрсит ноль в единицу, и Безэхий услышит наравне с Зомби).
-        // Сумма по ОКНУ, а в сцене два тела: глухой Безэхий и слышащий Зомби.
-        // Поэтому «услышал ровно один», и `Senses` ГЛУХОГО пуст.
         CHECK(wd.sum.heard == 1u);
         CHECK(wd.sen.heardSev == 0u);
         CHECK(wd.rank != SteerRank::Noise);
@@ -875,20 +586,6 @@ static void test_perceive_all() {
                     static_cast<unsigned>(wd.sum.heard));
     }
 
-    // ---- 4. ЗРЕНИЕ СТАРШЕ СЛУХА — РАНГОМ, А НЕ ПОРЯДКОМ ВЫЗОВОВ -----------
-    //
-    // ОДНО ТЕЛО, ОДИН ТИК, ДВА ВХОДА СРАЗУ: враг виден по +x, выстрел кричит
-    // по −x. Заявка обязана быть ОДНА, рангом `Chase`, и целью — ВРАГ.
-    //
-    // МУТАЦИЯ: поменять ранги местами (или вернуть арбитраж порядком вызовов,
-    // как держалось до 2026-11-09 — замер прибора ведения: слух перебивал
-    // прогулку 45 раз за 250 тиков и побеждал ВСЕГДА). Контроль — фаза B: та
-    // же сцена со стеной перед врагом, и заявка ПЕРЕЕЗЖАЕТ на слух. Без неё
-    // фаза A прошла бы и для тела, которое шума просто не слышит.
-    //
-    // ШУМ ВИНТОВОЧНЫЙ (26.88 м слышимости), а не предельный: он обязан быть
-    // слышен НАБЛЮДАТЕЛЮ (20 м) и НЕ слышен его цели (32 м), иначе
-    // `heard`/`claimNoise` стали бы суммой двух тел.
     {
         const float y = 80.125f;
         const int cy = cell_of_metres(y);
@@ -927,7 +624,6 @@ static void test_perceive_all() {
         CHECK(sight.sen.heardSev == 0u);
         CHECK(sight.sum.heard == 0u);
 
-        // --- B. СТЕНА ПЕРЕД ВРАГОМ — ЗАЯВКА ПЕРЕЕЗЖАЕТ НА СЛУХ ------------
         stamp_panel(grid, 18, cy, kEyeCellZ, 0);
         const Watched sound = st.window(grid, obs, t0);
         wipe_cell(grid, 18, cy, kEyeCellZ);
@@ -947,16 +643,6 @@ static void test_perceive_all() {
                     kSteerRankRows[static_cast<std::size_t>(sound.rank)].name);
     }
 
-    // ---- 5. ВОСПРИЯТИЕ НЕ ПИШЕТ СКОРОСТЬ ----------------------------------
-    //
-    // МУТАЦИЯ: вернуть восприятию прямую запись `Velocity` (ровно то, чем жил
-    // снесённый `investigate_step`, и ровно то, что дало замеренные 45 двойных
-    // записей за 250 тиков). Фаза A ловит её немедленно.
-    //
-    // СЕНТИНЕЛЬ 97 м/с — не «какое-нибудь» число: скорости заявок здесь
-    // табличные (клетки/с x 2 м, единицы метров в секунду) и нормированы на
-    // единицу длины, так что 97 не получается ни по одной оси. «Погасили» от
-    // «не трогали» он тоже отличает — в отличие от нуля.
     {
         const float y = 100.125f;
         Stand st;
@@ -984,26 +670,14 @@ static void test_perceive_all() {
         const vec3 v = st.reg.get<const Velocity>(obs).v;
         CHECK(v.x != kSentinel);
         CHECK(v.y != kSentinel);
-        // Записана РОВНО заявленная скорость по нормированному пеленгу: враг
-        // строго по +x, значит табличная скорость монстра целиком в x. Мутация:
-        // писатель подставляет свою скорость (`kWalkSpeedMps`) вместо
-        // заявленной — порядок величины тот же, а число другое.
         const float sp = mob_speed_mps(MobKind::Zombie);
         CHECK(near_eq(v.x, sp));
         CHECK(near_eq(v.y, 0.0f));
         CHECK(v.z == 0.0f);                         // ось гравитации не его дело
-        // Самопроверки писателя: ровно одна запись, рангом ЗРЕНИЯ, и ни одной
-        // жалобы. `foreign` ненулевой означал бы заявку на теле человека или
-        // трупа, `stale` — что заявка и писатель разъехались по тикам.
         CHECK(led.guide.led == 1u);
         CHECK(led.guide.held == 0u);
         CHECK(led.guide.byRank[static_cast<std::size_t>(SteerRank::Chase)] == 1u);
         CHECK(led.guide.byRank[static_cast<std::size_t>(SteerRank::Noise)] == 0u);
-        // `stale` НУЛЁМ НЕ ОБЯЗАН БЫТЬ, и это закон, а не поблажка: заявители
-        // ходят стаггером, поэтому в тик, когда тело не в своём слоте, на нём
-        // лежит заявка прошлого визита — ровно то, что уже зафиксировано в
-        // `game_test.cpp` поправкой к шапке `GuideTick`. Нулём обязаны быть
-        // `bogus` и `unresolved`.
         CHECK(led.guide.bogus == 0u);
         CHECK(led.guide.unresolved == 0u);
         CHECK(led.guide.foreign == 0u);
@@ -1014,17 +688,6 @@ static void test_perceive_all() {
                     static_cast<double>(v.y), static_cast<double>(sp));
     }
 
-    // ---- 6. ПРОИЗВОДИТЕЛЬ КАНАЛОВ ЕСТЬ ------------------------------------
-    //
-    // `foe`, `foeDist`, `visible`, `heardSev` — четыре канала, у которых до
-    // этого прохода были читатели (`compute_threat_pressure`, `score_intents`)
-    // и НИ ОДНОГО производителя. Здесь судится не «компонента появилась», а
-    // ЧТО В НЕЙ: метры, тождество и счёт.
-    //
-    // ГЛАВНОЕ УТВЕРЖДЕНИЕ БЛОКА — «ближайший ВОСПРИНЯТЫЙ, а не ближайший
-    // вообще»: враг в 4 м за спиной против врага в 12 м перед лицом. Мутация:
-    // выбирать ближайшего ДО отсечек — ровно так работали все семь снесённых
-    // сканов «ближайшее тело в шаре».
     {
         const float y = 120.125f;
         Stand st;
@@ -1059,10 +722,6 @@ static void test_perceive_all() {
         CHECK(two.sen.foeDist < w.sen.foeDist);
         CHECK(near_eq(two.sen.foeDist, std::sqrt(6.0f * 6.0f + 2.0f * 2.0f)));
 
-        // КАНАЛ ЧИСТИТСЯ НА ВХОДЕ. Уведи всех за радиус — и ответ обязан стать
-        // «никого», а не остаться прошлым. Мутация: не трогать `Senses`, если
-        // врага не нашли (состояние без хозяина — тот же класс, что
-        // «инвентарь пустеет»).
         st.reg.get<Transform>(farFoe).pos = vec3{obsAt.x + 100.0f, y, kStandZ};
         st.reg.get<Transform>(diag).pos = vec3{obsAt.x + 100.0f, y + 2.0f, kStandZ};
         const Watched gone = st.window(grid, obs, t0);
@@ -1080,15 +739,6 @@ static void test_perceive_all() {
                     static_cast<double>(farFront.x - obsAt.x));
     }
 
-    // ---- 7. ТОРОИДАЛЬНОСТЬ -------------------------------------------------
-    //
-    // Пара на ШВЕ МИРА: одно тело около нуля, другое около `kWorldExtent`.
-    // Воспринимается как БЛИЗКАЯ — и по дистанции, и по ПЕЛЕНГУ.
-    //
-    // МУТАЦИЯ: убрать `wrap_dist2` (разность по оси даст 252 м, пара отлетит по
-    // дистанции и тело ослепнет на шве) либо `wrap_delta_f` в пеленге
-    // (дистанция пройдёт, а вести тело будет через весь мир — отсюда проверка
-    // знака скорости).
     {
         const float y = 20.125f;
         Stand st;
@@ -1116,24 +766,6 @@ static void test_perceive_all() {
         CHECK(w.guide.led == 1u);
         CHECK(w.guide.unresolved == 0u);
 
-        // ---- 7b. ...А ЛУЧ ЗАСЛОНЕНИЯ ИДЁТ ЧЕРЕЗ ВЕСЬ МИР — ДЕФЕКТ --------
-        //
-        // ЭТОТ ПОДБЛОК ПИНИТ ДЕФЕКТ, А НЕ ЗАКОН.
-        //
-        // `sight_blocked(grid, eye, at)` отдаёт `sub_march` СЫРЫЕ координаты, а
-        // тот «берёт `b` как дан, без поиска ближайшего образа» (его
-        // собственный док-комментарий: контракт писан под снарядный интегратор,
-        // у которого отрезок — шаг за тик). Для пары на шве это значит, что луч
-        // идёт НЕ через шов (4 м), а ВОКРУГ МИРА (252 м) — то есть на
-        // населённом этаже такая пара заслонена практически всегда, хотя
-        // дистанция и конус говорят «рядом». Плюс 1008 субвокселей марша вместо
-        // шестнадцати.
-        //
-        // ВЫЛЕЧЕНО В ТОМ ЖЕ ЗАХОДЕ: восприятие марширует к БЛИЖАЙШЕМУ ОБРАЗУ
-        // цели (конец луча строится из уже свёрнутого пеленга, `perceive.cpp`),
-        // поэтому стена на ДЛИННОЙ дороге вокруг мира эту пару не гасит, а луч
-        // идёт 4 м, не 252. Мутация, которую ловят два CHECK ниже: отдать
-        // `sub_march` сырые координаты цели.
         const int cyS = cell_of_metres(y);
         const int farCx = 64;                    // 128..130 м — середина ДЛИННОЙ дороги
         CHECK(static_cast<float>(farCx) * kCellSize > obsAt.x + want);
@@ -1151,17 +783,6 @@ static void test_perceive_all() {
                     static_cast<double>(w.sen.foeDist));
     }
 
-    // ---- 8. ФРЕЙМ ГРАВИТАЦИИ ----------------------------------------------
-    //
-    // МУТАЦИЯ, КОТОРУЮ ЛОВИТ ТОЛЬКО ЭТОТ БЛОК: вернуть в заявку жёсткие x/y
-    // (дословно то, чем жил снесённый проход слуха — `investigate.cpp` писал
-    // `vel.v.x/vel.v.y` НАПРЯМУЮ). Под NegZ она неотличима от правильной, а под
-    // боковым режимом делает две ошибки сразу: трогает ОСЬ ГРАВИТАЦИИ (её
-    // владелец `physics_step`) и НЕ ведёт по третьей оси, которая под этим
-    // режимом как раз и есть плоскость ходьбы.
-    //
-    // Поэтому враг стоит ПО ДИАГОНАЛИ плоскости (y и z сразу): пара, лежащая на
-    // одной оси, прошла бы и при жёстких x/y.
     {
         const float y = 140.125f;
         Stand st;
@@ -1211,21 +832,6 @@ static void test_perceive_all() {
                     static_cast<double>(v.z));
     }
 
-    // ---- 9. ВЗГЛЯД — ЕДИНСТВЕННЫЙ ПИСАТЕЛЬ НАПРАВЛЕНИЯ -------------------
-    //
-    // Четыре закона `look_step`, и каждый назван мутацией:
-    //   * ИДУЩЕЕ тело смотрит по ходу — мутация: не обновлять взгляд ходом
-    //     вовсе (тогда вся толпа смотрит в румб рождения до конца сессии);
-    //   * ВСТАВШЕЕ держит ПРЕЖНИЙ, а не ноль — мутация: `look->dir = {}` при
-    //     малой скорости. Замер: на этаже 6 СТОЯТ 88 % жителей, на падике —
-    //     100 % мобов, и нулевой взгляд дал бы `dot = 0 < cos45°`, то есть
-    //     ПОЛНУЮ слепоту большинства толпы;
-    //   * НОСИТЕЛЬ КАМЕРЫ берёт взгляд из камеры — мутация: снять ветку
-    //     решателя, и взгляд игрока поедет от его же скорости (а он смотрит,
-    //     не поворачиваясь телом — это и есть шутер);
-    //   * НОВОРОЖДЁННОЕ получает НЕнулевой румб — мутация: `Look{}` по
-    //     умолчанию (слепота) или общий +X (молчаливая анизотропия: вся толпа
-    //     смотрит в одну сторону, и засада со спины работает с одного румба).
     {
         Registry reg;
         const GravityFrame gf = steer_frame_of(nullptr);
@@ -1272,7 +878,6 @@ static void test_perceive_all() {
         reg.get<CameraTag>(human).yaw = 0.0f;     // камера смотрит в +x
         reg.get<CameraTag>(human).pitch = 0.0f;
 
-        // --- A. ПЕРВЫЙ ПРОХОД: РОЖДЕНИЕ ------------------------------------
         const LookTick born = look_step(reg, layer, gf, 0);
         CHECK(born.bodies == 3u);                 // walker, stander, human
         CHECK(born.born == 3u);                   // чужой слой и проп не считаны
@@ -1288,16 +893,12 @@ static void test_perceive_all() {
         CHECK(born.held == 1u);                   // stander
         CHECK(born.human == 1u);                  // носитель камеры
 
-        // --- B. ИДУЩЕЕ СМОТРИТ ПО ХОДУ -------------------------------------
         const vec3 wd = reg.get<const Look>(walker).dir;
         CHECK(near_eq(wd.x, 0.0f));
         CHECK(near_eq(wd.y, -1.0f));
         CHECK(near_eq(wd.z, 0.0f));
         CHECK(near_eq(len3(wd), 1.0f));
 
-        // --- C. ВСТАВШЕЕ ДЕРЖИТ ПРЕЖНИЙ, И ЭТО НЕ НОЛЬ ---------------------
-        // Сентинель — направление, которого ход дать не мог: так «держит
-        // прежний» отличается и от нуля, и от «перезаписал ходом».
         const vec3 kept{0.6f, 0.8f, 0.0f};
         reg.get<Look>(stander).dir = kept;
         const LookTick again = look_step(reg, layer, gf, 0);
@@ -1306,9 +907,6 @@ static void test_perceive_all() {
         CHECK(reg.get<const Look>(stander).dir.x == kept.x);
         CHECK(reg.get<const Look>(stander).dir.y == kept.y);
         CHECK(len3(reg.get<const Look>(stander).dir) > 0.5f);
-        // ПОРОГ «тело идёт» — доля пешей скорости, и он проверяется с двух
-        // сторон: чуть ниже — держит, чуть выше — поехал. Мутация: сравнить с
-        // нулём (дрожь физики начала бы вертеть взглядом всей толпы).
         const float thresh = kWalkSpeedMps * kLookMovingFrac;
         reg.get<Velocity>(stander).v = vec3{thresh * 0.5f, 0.0f, 0.0f};
         look_step(reg, layer, gf, 0);
@@ -1332,9 +930,6 @@ static void test_perceive_all() {
         CHECK(near_eq(reg.get<const Look>(human).dir.y, 1.0f));
         CHECK(near_eq(reg.get<const Look>(human).dir.x, 0.0f));
 
-        // --- E. РУМБ РОЖДЕНИЯ РАЗНЫЙ У РАЗНЫХ ТОЖДЕСТВ ---------------------
-        // Не распределение (это не предмет блока), а ВЫРОЖДЕНИЕ: общий +X
-        // прошёл бы все проверки выше.
         std::size_t sameAsFirst = 0;
         const vec3 first = look_birth_dir(gf, 0u);
         for (std::uint32_t seed = 0; seed < 64u; ++seed) {
@@ -1353,29 +948,10 @@ static void test_perceive_all() {
                     static_cast<unsigned>(born.held),
                     static_cast<unsigned>(born.human), sameAsFirst);
 
-        // ---- 9b. РУМБ РОЖДЕНИЯ ВЫРОЖДАЕТСЯ ПРИ БОКОВОЙ ГРАВИТАЦИИ --------
-        //
-        // ЭТОТ ПОДБЛОК ПИНИТ ДЕФЕКТ, А НЕ ЗАКОН.
-        //
-        // `look_birth_dir` строит румб как `steer_tangent(gf, cos a, sin a, 0)`
-        // — то есть кладёт круг в плоскость x/y и ТОЛЬКО ПОТОМ проецирует на
-        // плоскость ходьбы. Под NegZ это круг (всё выше это и проверяет). Под
-        // PosX ось x гасится, а в z генератор не кладёт НИЧЕГО: остаётся
-        // отрезок `(0, sin a, 0)` длиной |sin a| — не единичный вектор, а при
-        // угле около нуля и вовсе НУЛЕВОЙ, то есть новорождённое тело слепо
-        // (`looking_at` отказывает при |fwd|² < 1e-6).
-        //
-        // ЛЕЧЕНИЕ: строить румб В ОСЯХ ФРЕЙМА (`gf.tanA`/`gf.tanB`,
-        // [world/gravity.h]), а не в x/y с последующей проекцией. Когда
-        // положат — четыре CHECK ниже упадут и покажут сюда.
         GravityField side;
         side.regime = GravityRegime::PosX;
         side.global = vec3{9.81f, 0.0f, 0.0f};
         const GravityFrame sgf = steer_frame_of(&side);
-        // ПОЧЕМУ ЭТО НЕ ДЕЛАЕТСЯ ПРОЕКЦИЕЙ: круг в мировых x/y, спроецированный
-        // на плоскость ходьбы режима PosX, даёт ОТРЕЗОК, а при угле 0 — НОЛЬ,
-        // то есть слепое новорождённое тело. Два CHECK ниже пинят именно это —
-        // мутация «вернуть `steer_tangent(gf, cos a, sin a, 0)`» их красит.
         const vec3 atAngleZero = steer_tangent(sgf, 1.0f, 0.0f, 0.0f);
         CHECK(len3(atAngleZero) == 0.0f);
         CHECK(!looking_at(atAngleZero, 0.0f, 1.0f, 0.0f, kGazeCosHalfAngle));
@@ -1388,9 +964,6 @@ static void test_perceive_all() {
             if (d.z != 0.0f) ++inZ;
             if (l < 1e-3f) ++blindSeeds;
         }
-        // РУМБ ЗАНИМАЕТ ОБЕ ОСИ ПЛОСКОСТИ И ЕДИНИЧЕН ПРИ ЛЮБОМ ТОЖДЕСТВЕ:
-        // под PosX плоскость ходьбы это (y, z), поэтому z обязана быть занята,
-        // а слепых тождеств не должно быть ни одного.
         CHECK(inZ > 200u);
         CHECK(minLen > 0.99f);
         CHECK(blindSeeds == 0u);
@@ -1399,13 +972,6 @@ static void test_perceive_all() {
                     inZ, static_cast<double>(minLen), blindSeeds);
     }
 
-    // ---- 10. ТРУП ВНЕ ВОСПРИЯТИЯ ------------------------------------------
-    //
-    // МУТАЦИЯ: снять любую из двух проверок `Dead`. Цена известна по имени —
-    // «живой каток» 2026-11-07: смерть снимает `MobRef`, труп проваливался в
-    // решатель жителя, и патфайндинг возил рагдоллы по маршрутам (прогон
-    // владельца: own_wander 363 при 107 живых). Моб, гоняющийся за трупом, —
-    // тот же дефект на входе в восприятие.
     {
         const float y = 88.125f;
         Stand st;
@@ -1430,9 +996,6 @@ static void test_perceive_all() {
         CHECK(dead.sen.foe == entt::null);
         CHECK(dead.sum.bodies == 1u);             // труп не посещён и сам
 
-        // ОСЕВШИЙ ТРУП — состояние после `finalize_deaths`: `Dead` снят,
-        // `Corpse` стоит, `NpcRef` остался. Именно его перепись пропускала
-        // (ревизор шутера 2026-11-30): враг-труп и погоня к нему.
         st.reg.remove<Dead>(foe);
         st.reg.emplace<Corpse>(foe);
         const Watched corpse = st.window(grid, obs, t0);
@@ -1450,14 +1013,6 @@ static void test_perceive_all() {
         CHECK(both.sum.claimNoise == 0u);
     }
 
-    // ---- 11. ЧЕЛОВЕК ВОСПРИНИМАЕТ, НО ЗАЯВКИ НЕ ПОЛУЧАЕТ ------------------
-    //
-    // Носитель камеры — не исключение из системы, а её ВЕТКА (S13.7a): каналы
-    // ему пишутся (худ, давление угрозы, летопись — всё это читатели), а цели
-    // ведения он не получает, потому что за это тело решает человек.
-    //
-    // МУТАЦИЯ: снять `!human` у заявки. Это дефект Б6.2 по имени — он однажды
-    // уже стоил владельцу управления, когда проход забрал тело игрока.
     {
         const float y = 160.125f;
         Stand st;
@@ -1473,9 +1028,6 @@ static void test_perceive_all() {
         st.reg.get<Transform>(man).pos = manAt;
         st.reg.get<CameraTag>(man).yaw = 0.0f;              // глядит в +x
         const Entity mob = st.mob(MobKind::Zombie, mobAt);
-        // Взгляд человека приезжает ИЗ КАМЕРЫ через проход взгляда — здесь он
-        // зовётся честно, а не подменяется рукой: это единственное место файла,
-        // где два прохода восприятия стоят подряд, как в кадре игры.
         look_step(st.reg, st.layer, steer_frame_of(nullptr), 0);
         CHECK(near_eq(st.reg.get<const Look>(man).dir.x, 1.0f));
         // ...а мобу взгляд ОТВОДИТСЯ рукой: проход выдал румб рождения и ему
@@ -1500,27 +1052,6 @@ static void test_perceive_all() {
         CHECK(w.guide.byRank[static_cast<std::size_t>(SteerRank::Chase)] == 0u);
     }
 
-    // ---- 12. СТАГГЕР, И ПУЛЫ, РОЖДАЮЩИЕСЯ ВНУТРИ ЖИВОГО ВИДА -------------
-    //
-    // ДВА УТВЕРЖДЕНИЯ, И ОНИ РАЗНЫЕ.
-    //
-    // (1) СТАГГЕР: каждое тело посещено РОВНО РАЗ за период, и слоты не
-    // выродились. Мутация «хеш стал константой» (или `% 1`) посетила бы все 32
-    // тела в ОДНОМ тике, каждое по-прежнему ровно раз — и `visits == 1` прошло
-    // бы, пока цена прохода выросла в восемь раз. Поэтому занятых слотов
-    // считается больше одного, а число печатается.
-    //
-    // (2) ПУЛЫ: `perceive_step` СОЗДАЁТ компоненты (`Senses` — всем, `Steer` —
-    // заявителям) ВНУТРИ обхода живого вида `view<const Transform>`, а в свежем
-    // реестре этих пулов ещё нет. «Рождение ПЕРВОГО элемента нового рода растит
-    // контейнер пулов реестра и дангл'ит указатели живого вида» — named класс в
-    // этом дереве (`steer_pool_warm@game/guide.h`, найден аудитом в
-    // `place.cpp`), и ВСЕ ЧЕТЫРЕ прочих заявителя пулы ПРОГРЕВАЮТ до открытия
-    // вида, а восприятие — НЕТ, ни `Senses`, ни `Steer`. Сцена ниже ставит
-    // проход ровно в это положение: 32 тела, оба пула рождаются на первом же, и
-    // дальше проход обходит ещё 31. Утверждения блока наблюдаемы и без
-    // санитайзера (посещены все 32, компоненту получили все 32), а под
-    // санитайзером этот блок и есть прибор на тот класс.
     {
         const float y = 180.125f;
         Stand st;
@@ -1541,9 +1072,6 @@ static void test_perceive_all() {
         // Один громкий шум: слышат ВСЕ (иначе «не посещён» слилось бы с «не
         // услышал»), и ни одно тело не стоит внутри радиуса прибытия.
         CHECK(st.publish(vec3{40.0f, y, kStandZ}, loud_noise()) != 0u);
-        // Пулов ЕЩЁ НЕТ — спрашивается `try_get`, потому что `storage<T>()` на
-        // неконстантном реестре пул СОЗДАЁТ и тем самым уничтожил бы предмет
-        // наблюдения.
         for (int i = 0; i < kHerd; ++i) {
             CHECK(st.reg.try_get<Senses>(herd[static_cast<std::size_t>(i)]) ==
                   nullptr);
@@ -1598,12 +1126,6 @@ static void test_perceive_all() {
                     kHerd, occupied, static_cast<unsigned>(kPerceivePeriod));
     }
 
-    // ---- 13. НЕПОДВИЖНЫЙ ВИДИТ, НО НЕ ИДЁТ --------------------------------
-    //
-    // МУТАЦИЯ: снять гейт `Immobile` у заявки. «Ковёр спор, идущий на выстрел,
-    // — дефект хуже, чем ковёр, его игнорирующий» (закон `suite_noise.inl`), и
-    // здесь он же для зрения: Борщевик — архитектура, а не охотник. Сентинель
-    // отличает «не заявлял» от «заявил ноль».
     {
         const float y = 200.125f;
         Stand st;
@@ -1632,25 +1154,6 @@ static void test_perceive_all() {
         CHECK(st.reg.get<const Velocity>(obs).v.y == -kSentinel);
     }
 
-    // ---- 14. ПРОХОД ПЛАТИТ ЗА ТЕЛА, А НЕ ЗА СУЩНОСТИ ------------------------
-    //
-    // ЗАМЕРЕННЫЙ ДЕФЕКТ, КОТОРЫЙ ЭТОТ БЛОК ОХРАНЯЕТ (2026-11-12, этаж 0,
-    // Release, `--prof`): первая редакция прохода обходила `view<const
-    // Transform>` дважды вложенно, а `Transform` носит ВСЁ, что стоит в мире,
-    // — ~32 тысячи пропов против ~500 тел. Проход стоил 77.6 мс на кадр из
-    // 98.7 (10 кадров в секунду), при том что маршей в тике было ПЯТЬ. Ни один
-    // блок выше этого не видел: все они судят, ЧТО проход ответил, и ни один —
-    // СКОЛЬКО он перебрал.
-    //
-    // ЧТО СУДИТСЯ: `scanned` — число кандидатов, перебранных внутренним
-    // циклом. Закон: за полный период каждое зрячее тело перебирает РОВНО
-    // (тел на слое − 1) кандидатов, и число сущностей без тождества в это
-    // равенство НЕ ВХОДИТ.
-    //
-    // МУТАЦИИ: (а) собрать перепись из `view<const Transform>` без фильтра
-    // тождества — `scanned` вырастет на число пропов; (б) вернуть во
-    // внутренний цикл обход вида — то же. Обратная полярность: (в) выбросить
-    // из переписи жителей — `scanned` упадёт, и пара перестанет находиться.
     {
         const float y = 228.125f;
         Stand st;
@@ -1684,27 +1187,10 @@ static void test_perceive_all() {
                     kInert, static_cast<unsigned>(w.sum.scanned));
     }
 
-    // ---- 15. РАВНЫЕ РАССТОЯНИЯ РАЗВОДИТ id, А НЕ ПОРЯДОК ОБХОДА -------------
-    //
-    // «Ближайший воспринятый враг» обязан быть свойством МИРА, а не памяти:
-    // при двух врагах на РАВНОМ расстоянии побеждает меньший id — тот же
-    // закон, что у `CellBins::nearest_in_radius`. Без него исход зависел бы от
-    // порядка переписи (сперва монстры, затем жители, каждый пул — с хвоста).
-    //
-    // ДВЕ СЦЕНЫ, ПОТОМУ ЧТО МУТАЦИЙ ДВЕ, и одна сцена ловит ровно одну:
-    //   (а) «побеждает ПОСЛЕДНИЙ в обходе» (`d2 <= best`) — ловит сцена, где
-    //       меньший id стоит в обходе ПЕРВЫМ: враг-монстр, рождённый раньше
-    //       врага-жителя (монстры в переписи впереди);
-    //   (б) «побеждает ПЕРВЫЙ в обходе» (`d2 < best`) — ловит сцена, где
-    //       меньший id стоит в обходе ПОСЛЕДНИМ: два врага-жителя (пул
-    //       обходится с хвоста, старший id идёт первым).
-    // Расстояния равны ТОЧНО: смещения ±1 м по y и 5 м по x представимы во
-    // float без остатка, поэтому равенство d² — свойство сцены, а не удача.
     {
         const float y = 232.125f;
         Stand st;
         const vec3 obsAt{30.0f, y, kStandZ};
-        // Сцена (а): наблюдатель-житель; враг-МОНСТР рождён РАНЬШЕ врага-жителя.
         const Entity foeMob =
             st.mob(MobKind::Zombie, vec3{obsAt.x + 5.0f, y + 1.0f, kStandZ});
         const Entity foeRes = st.resident(
@@ -1739,18 +1225,6 @@ static void test_perceive_all() {
         CHECK(w.sen.foe == foeA);                // МЕНЬШИЙ id, а не первый в обходе
     }
 
-    // ---- 16. ПРИБОР СУДИТСЯ ТЕМ ЖЕ ЗАКОНОМ, ЧТО ПРОХОД ----------------------
-    //
-    // ЗАЧЕМ. `--action zrenie` ([game/sight_probe.h]) три дня мерил ЗАДНИЙ
-    // конус и маршировал пары на шве тора через полмира — ровно два дефекта,
-    // которые блоки 1a и 7 поймали В ПРОХОДЕ до посадки. В приборе они выжили,
-    // потому что прибор не судил НИКТО: он несёт закон копией, а не вызовом.
-    // Число из несуженного прибора — не замер, а мнение.
-    //
-    // МУТАЦИИ: (а) перевернуть пеленг в приборе — `inCone` упадёт до нуля;
-    // (б) вернуть цель «как дана» — пара через шов упрётся в стену посреди
-    // мира, `clear` упадёт до нуля; (в) испортить заливку карманов — счёт
-    // карманов и флаг расщеплённой клетки глаза.
     {
         // Карманы: пустая клетка — один, твёрдая — ноль, стена по центру —
         // два, крест из двух стен — четыре.
@@ -1823,10 +1297,6 @@ static void test_perceive_all() {
         wipe_cell(grid, wallCx, rowCy, kEyeCellZ);
         wipe_cell(grid, splitCx, rowCy, kEyeCellZ);
     }
-    // ---- Ш2б. ВИЖУ — СМОТРЮ НА НЕГО: заявка прицела старше хода --------------
-    // Восприятие кладёт `Aim` на видимого врага — глазом на его глаз, с
-    // вертикалью; `look_step` читает заявку раньше скорости (тело идёт вбок, а
-    // смотрит на врага) и бросает её сама через период восприятия.
     {
         const float y = 252.125f;
         Stand st;

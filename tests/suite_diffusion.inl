@@ -1,48 +1,3 @@
-// Diffusion field tests. Included into game_test.cpp, so it uses that file's CHECK
-// macro and its `using namespace giga` / `using namespace giga::game`. It lives in
-// game_test rather than world_test because the cost measurement runs on a REAL floor,
-// and `generate_floor` is giga_game.
-//
-// The whole point of this suite is that a diffusion field's documented behaviour is
-// checkable EXACTLY, not approximately, so nothing here asserts a vague "it spread a
-// bit". Three exact facts do most of the work:
-//
-//   1. The front advances exactly ONE cell per sweep, so after n sweeps the non-zero
-//      set is exactly the L1 ball of radius n: 7, 25, 63 cells for n = 1, 2, 3 (the
-//      count of integer points with |dx|+|dy|+|dz| = k is 4k^2 + 2 for k >= 1). That is
-//      the strongest possible statement of "this is a local stencil and not a search".
-//   2. The open-neighbour Laplacian is antisymmetric per pair, so total mass is
-//      multiplied by (1 - decay) and by nothing else: 0.98^n, to float precision.
-//   3. A fully solid cell exchanges nothing, which is a no-flux wall. So a sealed cell
-//      ONLY decays and a walled region can be entered only through its doorway.
-//
-// EVERY ASSERTION IS A WORK COUNT OR AN EXACT VALUE. The cost block at the bottom
-// measures and PRINTS milliseconds, and asserts nothing about them: a wall-clock
-// threshold is a test that fails on a loaded CI box and passes on a fast one, which
-// tells you about the box and not about the code. What it does assert is that the work
-// actually happened — that the bitset was built, that the sweep reported exactly as many
-// open cells as the bitset holds, and that the field existed.
-//
-// That block prints TWO figures, and the second one is not decoration. The sweep proves
-// that a 64-cell run of the field whose whole read neighbourhood is bitwise zero
-// computes to zero, and writes 0 over it instead ([sim/diffusion.cpp]) — so its cost
-// depends on how much danger is actually in flight. A sparse floor (the normal state,
-// and the only thing this file used to time) is ~3x cheaper per open cell than a
-// saturated one. Timing only the sparse case would publish a number that quietly
-// assumed the floor was quiet, so the SATURATED case is measured too and pinned with
-// liveCells == openCells, which is the work count that proves nothing was skipped.
-// A separate block above it fires one source at every run / row / plane / seam boundary
-// and checks all six faces exactly, because a wrong neighbourhood in that skip would
-// not corrupt a total — it would silently stop danger crossing one boundary.
-//
-// The toroidal assertions deserve a note. In this engine z DOES wrap: [world.md] says
-// "x/y/z wrap (torus); W does not", and Field::at / MacroGrid::mask apply wrap_macro to
-// all three axes unconditionally, so diffusion could not opt out of the z wrap without
-// contradicting the accessors it reads through. [floor_gen.cpp] depends on that wrap —
-// every storey height divides 128 so "the top storey's ceiling is floor-0's slab". What
-// is genuinely NOT toroidal is W, the layer axis, and that is asserted below:
-// diffusion_step takes one World, so a sweep cannot touch another floor at all.
-
 #include <bit>
 #include <chrono>
 #include <cmath>
@@ -53,17 +8,14 @@
 
 #include "core/rng.h"
 #include "core/tick.h"
-#include "game/floor_gen.h"  // generate_floor — the cost block times REAL geometry
-#include "game/floor_spec.h" // floor_spec / FloorKind
+#include "game/floor_gen.h"
+#include "game/floor_spec.h"
 #include "sim/diffusion.h"
-#include "world/lattice.h"   // lattice_coord — the cells guaranteed to be air
-#include "world/materials.h" // kMatConcrete — a real wall id, not a magic 1
+#include "world/lattice.h"
+#include "world/materials.h"
 
 namespace {
 
-// Count non-zero cells and their total, read straight out of the field rather than out
-// of DiffusionStep — so the step's own bookkeeping is verified against an independent
-// scan instead of being trusted.
 void diffusion_scan(const Field<float>& f, std::uint32_t& nonZero, double& total) {
     nonZero = 0;
     total = 0.0;
@@ -94,10 +46,6 @@ std::size_t diffusion_open_count(const DiffusionScratch& sc) {
 } // namespace
 
 static void test_diffusion_all() {
-    // Load-bearing for every cost and cadence claim in [sim/diffusion.h], so pinned at
-    // build time rather than restated in prose. kSimStepMs == 8 is the 125 Hz fact: at
-    // the old 1/120 the integer-millisecond conversion truncated to 8 anyway and every
-    // authored duration ran 4.17% slow ([core/tick.h]).
     static_assert(kMacroCells == 2097152u, "128^3; the 8.00 MiB float field needs it");
     static_assert(kSimHz == 125, "the sweep cadence below is stated in 125 Hz ticks");
     static_assert(kSimStepMs == 8, "one sim step is exactly 8 ms, not 8.333");
@@ -114,9 +62,6 @@ static void test_diffusion_all() {
         // All air, so the bitset must be entirely set: 2,097,152 open cells.
         CHECK(diffusion_open_count(sc) == kMacroCells);
 
-        // A non-creating step on a layer nobody has wounded must be free and must SAY
-        // it is: no field, no allocation, present == false. This is the regression guard
-        // for the get_or_create-in-the-step mistake [sim/fluid.cpp] documents making.
         const DiffusionStep dry = diffusion_step(w, sc);
         CHECK(!dry.present);
         CHECK(dry.total == 0.0f);
@@ -144,10 +89,6 @@ static void test_diffusion_all() {
             CHECK(nonZero == diffusion_l1_ball_cells(n));
             CHECK(st.liveCells == nonZero); // the step's own count agrees with the scan
 
-            // Mass is multiplied by keep = 1 - decay and by nothing else, because every
-            // open pair exchanges equal and opposite amounts. No cell has fallen under
-            // minLevel yet at n <= 3 (the smallest is rate^3*keep^3 = 0.00318, which is
-            // 31x minLevel), so this is the undamaged figure.
             const double want = std::pow(0.98, static_cast<double>(n));
             CHECK(std::fabs(total - want) < 1e-5);
             CHECK(std::fabs(static_cast<double>(st.total) - want) < 1e-5);
@@ -156,11 +97,6 @@ static void test_diffusion_all() {
         CHECK(diffusion_l1_ball_cells(2) == 25u);
         CHECK(diffusion_l1_ball_cells(3) == 63u);
 
-        // The pulse HOLLOWS OUT: by sweep 3 the peak has left the source cell, because
-        // a cell with six open neighbours loses 6*rate of itself per sweep and only
-        // gains back what the shell has. Hand-computed for these parameters: centre
-        // 0.0391 vs face 0.0519 after three sweeps, a 33% margin — so this is a real
-        // structural property of the stencil and not a float coincidence.
         CHECK(fp->at(64, 64, 64) < fp->at(65, 64, 64));
         CHECK(fp->at(65, 64, 64) == fp->at(63, 64, 64)); // and the shell stays symmetric
     }
@@ -175,9 +111,6 @@ static void test_diffusion_all() {
         CHECK(fp != nullptr);
         if (fp == nullptr) return;
 
-        // One sweep from a unit source puts rate*keep = 0.15*0.98 = 0.147 in each of
-        // the six faces. Three of those faces are at coordinate 127, reachable only by
-        // wrapping — including z.
         const float face = 0.15f * 0.98f;
         CHECK(std::fabs(fp->at(127, 0, 0) - face) < 1e-6f); // -x wrapped
         CHECK(std::fabs(fp->at(0, 127, 0) - face) < 1e-6f); // -y wrapped
@@ -192,10 +125,6 @@ static void test_diffusion_all() {
     }
 
     { // ---- W does not wrap: a sweep cannot reach another layer ----
-        // The real "storeys do not leak" property. Not an arithmetic boundary condition
-        // — a World IS one layer ([world.md]), so diffusion_step's signature is the
-        // isolation. Asserted anyway, because the day someone adds a "sweep the stack"
-        // convenience wrapper this is the check that notices it took a shortcut.
         World a, b;
         DiffusionScratch sa, sb;
         diffusion_refresh_walkable(a.grid(), sa);
@@ -264,9 +193,6 @@ static void test_diffusion_all() {
     }
 
     { // ---- danger enters a walled region ONLY through the doorway ----
-        // Two solid planes at x = 0 and x = 64 cut the torus into two slabs (one plane
-        // would not — the torus wraps, so a single cut leaves one connected region). One
-        // cell of the x = 64 plane is punched open, and that hole is the only way across.
         World w;
         for (int z = 0; z < kMacroDim; ++z)
             for (int y = 0; y < kMacroDim; ++y) {
@@ -311,9 +237,6 @@ static void test_diffusion_all() {
         // Eight sweeps in, the far side of the x = 0 wall is still untouched: the wall
         // is a permanent no-flux boundary, not a delay.
         CHECK(fp->at(127, 64, 64) == 0.0f);
-        // Room A's own far end is 62 cells from the source and the front advances
-        // exactly one cell per sweep, so at 8 sweeps it must still be dark. Diffusion
-        // is a local stencil, not a flood fill of the connected component.
         CHECK(fp->at(1, 64, 64) == 0.0f);
         CHECK(fp->at(65, 64, 64) > 0.0f);
     }
@@ -343,9 +266,6 @@ static void test_diffusion_all() {
         CHECK(std::fabs(g.y) < 1e-7f);
         CHECK(std::fabs(g.z) < 1e-7f);
 
-        // At (65,64,64) the +x side is a wall. The wall carries no flux, so the slope is
-        // one-sided over the open -x side, NOT a central difference against a wall
-        // treated as zero.
         const vec3 gw = diffusion_gradient(*fp, w.grid(), 65, 64, 64);
         const float oneSided = fp->at(64, 64, 64) - fp->at(65, 64, 64);
         CHECK(std::fabs(gw.x - (-oneSided)) < 1e-7f);
@@ -353,9 +273,6 @@ static void test_diffusion_all() {
         const float wrongCentral = 0.5f * (0.0f - fp->at(64, 64, 64));
         CHECK(std::fabs(gw.x - wrongCentral) > 1e-4f);
 
-        // The 256 KiB-bitset overload exists purely to avoid 6 scattered reads into the
-        // 128 MiB mask array per call. It must be the SAME function numerically, or the
-        // crowd path and the debug path disagree.
         for (int d = -2; d <= 2; ++d) {
             const vec3 a = diffusion_gradient(*fp, w.grid(), 64 + d, 64, 64);
             const vec3 b = diffusion_gradient(*fp, sc, 64 + d, 64, 64);
@@ -390,20 +307,12 @@ static void test_diffusion_all() {
         CHECK(std::memcmp(fa->data().data(), fb->data().data(),
                           kMacroCells * sizeof(float)) == 0);
 
-        // Order independence is STRUCTURAL, not asserted here: the sweep reads only the
-        // source buffer and writes only the destination, so no visitation order can
-        // change the result. What is asserted is the consequence a future parallel split
-        // must preserve — rebuilding the walkability bitset mid-run changes nothing,
-        // because the bitset is derived data and not state.
         diffusion_refresh_walkable(a.grid(), sa);
         diffusion_step(a, sa);
         diffusion_step(b, sb);
         CHECK(std::memcmp(fa->data().data(), fb->data().data(),
                           kMacroCells * sizeof(float)) == 0);
 
-        // And the SCRATCHLESS overload is the same function: it builds a scratch,
-        // sweeps, and drops it. This is the compatibility guarantee that lets
-        // world_test.cpp keep calling `diffusion_step(w)` with no scratch at all.
         diffusion_step(a);       // no scratch
         diffusion_step(b, sb);   // reused scratch
         CHECK(std::memcmp(fa->data().data(), fb->data().data(),
@@ -411,9 +320,6 @@ static void test_diffusion_all() {
     }
 
     { // ---- a stale walkability bitset is the one way to get a wrong answer ----
-        // Not a bug being tolerated — a contract being pinned, so
-        // diffusion_refresh_walkable's "call me at every geometry boundary" is a rule
-        // with a test behind it rather than a comment.
         World w;
         DiffusionScratch sc;
         diffusion_refresh_walkable(w.grid(), sc);      // all air
@@ -432,12 +338,6 @@ static void test_diffusion_all() {
     }
 
     { // ---- the two cheap repairs for geometry that moved ON the tick ----
-        // [game/door.cpp] fill_cell/clear_cells a door's column every time one opens or
-        // breaks, which is a geometry mutation on the sim tick — far too often to answer
-        // with a 128 MiB rebuild. So there are two valves, and both are tested because a
-        // caller will reach for whichever one it can afford.
-        //
-        // (a) diffusion_mark_cell: O(1), for a caller that knows the cell.
         World w;
         DiffusionScratch sc;
         diffusion_refresh_walkable(w.grid(), sc);
@@ -460,9 +360,6 @@ static void test_diffusion_all() {
         diffusion_mark_cell(w.grid(), sc, -128, 256, 0);
         CHECK(diffusion_open_count(sc) == kMacroCells - 1u);
 
-        // (b) diffusion_mark_geometry_dirty: the blunt valve, for a caller that only
-        // knows THAT geometry moved. The next sweep rebuilds, once, however many
-        // mutations happened in between.
         World v;
         DiffusionScratch sv;
         diffusion_refresh_walkable(v.grid(), sv);
@@ -485,9 +382,6 @@ static void test_diffusion_all() {
     }
 
     { // ---- world-space sources land in the same cell the rest of the engine uses ----
-        // kCellSize = 2 m, and the conversion is truncate-then-wrap. A producer holding
-        // a Transform must not have to rediscover that, and must not disagree with
-        // [game/door.cpp] / [game/combat.cpp] about which cell a body is standing in.
         World w;
         DiffusionScratch sc;
         diffusion_refresh_walkable(w.grid(), sc);
@@ -505,12 +399,6 @@ static void test_diffusion_all() {
     }
 
     { // ---- a recycled layer must not inherit the previous floor's danger ----
-        // A real bug being closed, not a hypothetical. A LevelStack slot is RECYCLED
-        // ([game/floor_stream.cpp] free_slot / alloc_slot), generate_floor clears the
-        // GRID but not the World's FieldRegistry, and a registry never removes a field
-        // ([world/field.h]) — so floor N's danger is still sitting in floor N+2's cells
-        // unless something zeroes it. With keepRadius 0 the free list holds two slots,
-        // so the SECOND ride hands the same slot straight back.
         World w;
         DiffusionScratch sc;
         const int hx = lattice_coord(0), hy = lattice_coord(0), hz = lattice_coord(0);
@@ -540,11 +428,6 @@ static void test_diffusion_all() {
     }
 
     { // ---- the DRIVER: the cadence, the floor token, and the quiet gate ----
-        // This is the block that stops this file from being a solver nobody calls.
-        // DiffusionDriver is what the app shell's fixed-step loop holds, so what is
-        // asserted here is the wiring itself: how many sweeps happened, on which ticks,
-        // against which floor's walkability, and that the answer is bit-identical to
-        // driving diffusion_step by hand.
         World a;
         DiffusionDriver drv;
         constexpr LayerId kLayerA = 3u;
@@ -556,9 +439,6 @@ static void test_diffusion_all() {
         CHECK(drv.sweeps == 0u);
         CHECK(drv.deposits == 0u);
 
-        // THE GATE, stated as a work count: 200 ticks — eight cadence slots — on a floor
-        // nobody has wounded, and not one sweep. Not "a cheap sweep": zero. This is the
-        // difference between paying 20 ms every 200 ms forever and paying nothing.
         for (std::uint64_t t = 1u; t <= 200u; ++t) CHECK(!diffusion_tick(drv, a, kLayerA, t));
         CHECK(drv.sweeps == 0u);
         CHECK(a.fields().find<float>(kDangerField) == nullptr); // and created nothing
@@ -573,9 +453,6 @@ static void test_diffusion_all() {
         CHECK(drv.sweeps == 0u);
 
         { // A deposit that TOOK arms it, and the driver then adds a cadence and nothing
-          // else: the field it produces is bit-identical to the same number of hand-driven
-          // diffusion_step calls. That identity is the point — the wired path and the
-          // tested path are the same code, not merely similar.
             World b;
             DiffusionScratch sc;
             b.grid().fill_cell(30, 30, 30, kMatConcrete); // same geometry as `a`
@@ -608,17 +485,6 @@ static void test_diffusion_all() {
             CHECK(drv.last.openCells ==
                   static_cast<std::uint32_t>(diffusion_open_count(drv.scratch)));
 
-            // The support after five sweeps, bounded on both sides rather than pinned to
-            // one number, and the bound is the interesting fact. UPPER: the stencil
-            // reaches exactly one cell per sweep, so nothing outside the L1 ball of
-            // radius 5 can be non-zero — 231 cells. LOWER: every cell inside radius 4 is
-            // still above minLevel (the weakest is the axial one at 2.28e-4, 2.3x the
-            // 1e-4 clamp), so at least 129. Radius 5 itself is PARTIALLY dead and that is
-            // why this is a range: an axial cell at distance 5 is reached by exactly one
-            // path and arrives at (rate*keep)^5 = 6.87e-5, UNDER the clamp, while
-            // (2,2,1)-type cells at the same L1 distance have 30 shortest paths and land
-            // at 2.06e-3, well over it. Pinning a single number here would be pinning
-            // float arithmetic against the clamp.
             std::uint32_t nonZero = 0;
             double scanTotal = 0.0;
             diffusion_scan(*fa, nonZero, scanTotal);
@@ -627,19 +493,11 @@ static void test_diffusion_all() {
             CHECK(nonZero <= diffusion_l1_ball_cells(5));
             CHECK(diffusion_l1_ball_cells(4) == 129u);
             CHECK(diffusion_l1_ball_cells(5) == 231u);
-            // Mass is still multiplied by keep and nothing else, minus whatever the
-            // minLevel clamp threw away — so it can only be BELOW 0.98^5, never above.
-            // 1e-5 slack, matching the tolerance the n<=3 block already uses: the field
-            // is float and 2 M float adds accumulate ~1e-6 of drift, so a tighter bound
-            // would be pinning the rounding mode and not the physics.
             CHECK(scanTotal <= std::pow(0.98, 5.0) + 1e-5);
             CHECK(scanTotal > 0.9 * std::pow(0.98, 5.0));
             CHECK(drv.hot); // still live, so it keeps sweeping
         }
 
-        // THE GATE CLOSES on a field that has fully evaporated. Forced with decay = 1
-        // rather than waited out: at the shipping 0.02 an unspread unit source needs 456
-        // sweeps to reach residue ([sim/diffusion.h]), which is 91 s of simulated time.
         DiffusionParams flush;
         flush.decay = 1.0f;
         CHECK(diffusion_tick(drv, a, kLayerA, 400u, flush));
@@ -683,11 +541,6 @@ static void test_diffusion_all() {
         CHECK(diffusion_at(a, 64, 64, 64) > 0.0f);
 
         { // ---- diffusion_arm: the design's ONE footgun, and its documented repair ----
-          // [sim/diffusion.h] names this hazard instead of hiding it: deposit through the
-          // bare diffusion_add and the gate never notices, so the danger sits there
-          // correct and FROZEN — not lost, not spreading — until something arms it. It is
-          // asserted here because nothing else in the tree calls diffusion_arm, and an
-          // escape hatch with no test is a promise, not a mechanism.
             World d;
             DiffusionDriver dd;
             constexpr LayerId kLayerD = 11u;
@@ -716,15 +569,6 @@ static void test_diffusion_all() {
     }
 
     { // ---- the zero-group skip must not blind the stencil at a run boundary ----
-        // The sweep PROVES a 64-cell run of the field is all zero — own run plus the
-        // seven runs any of its cells can read from — and writes 0 over it instead of
-        // computing it ([sim/diffusion.cpp]). That is sound only while the "is anything
-        // near me" test covers every run a cell reads: its own, the two x-adjacent runs
-        // in its row, and the same run index in the +-y and +-z neighbour ROWS. An
-        // off-by-one there would corrupt nothing and shift no total — it would make
-        // danger silently fail to CROSS one boundary, which is exactly the class of bug
-        // a mass-conservation check cannot see. So: one source, six faces, at every
-        // coordinate where a run, a row, a plane or the torus seam changes.
         constexpr int kSkipProbes[][3] = {
             {0, 0, 0},       // all three axes on the wrap seam; run 0, bit 0
             {63, 64, 64},    // last cell of run 0 — +x must reach into run 1
@@ -772,19 +616,8 @@ static void test_diffusion_all() {
         const auto b1 = clock::now();
         const double bakeMs = std::chrono::duration<double, std::milli>(b1 - b0).count();
 
-        // The open fraction, read straight out of the bitset. Worth printing because
-        // every cost claim rests on it: a solid cell takes the one-store branch and an
-        // open cell does the 6-neighbour arithmetic, so "ms per sweep" means nothing
-        // without knowing how much of the grid is open.
         const std::size_t openCells = diffusion_open_count(sc);
 
-        // Seed wounds at LATTICE SHAFT CENTRES, not at random cells. A real floor is
-        // heavily solid, and diffusion_add refuses a source inside rock — so 64 random
-        // cells could all be refused, the field would never be created, and the loop
-        // below would time a non-creating early-out instead of a sweep. floor_gen
-        // punches a 3x3 shaft to air through every slab at every lattice column
-        // ([world/nav.cpp] node_cell depends on the same guarantee), so these cannot be
-        // refused.
         std::uint32_t seeded = 0;
         for (int i = 0; i < kLatticeDim; ++i)
             for (int j = 0; j < kLatticeDim; ++j)
@@ -804,12 +637,6 @@ static void test_diffusion_all() {
         const double perSweepMs =
             std::chrono::duration<double, std::milli>(t1 - t0).count() / kSweeps;
 
-        // WORK COUNTS — these are the assertions. The sweep reported exactly as many
-        // open cells as the bitset holds, on ten consecutive sweeps with no rebuild in
-        // between, so this ran over real geometry and not an early-out. What it does NOT
-        // prove any more is that every one of those cells did the arithmetic: the sweep
-        // proves zero runs are zero. The saturated block further down is where full work
-        // is pinned, by liveCells == openCells.
         CHECK(last.present);
         CHECK(last.openCells == static_cast<std::uint32_t>(openCells));
         CHECK(openCells > 0u && openCells < kMacroCells); // a real floor is part solid
@@ -820,22 +647,8 @@ static void test_diffusion_all() {
         CHECK(sc.back.size() == kMacroCells);             // one 8.00 MiB back buffer
         CHECK(sc.hotGroups.size() == 512u);               // 32,768 run bits = 4 KiB
         CHECK(!sc.geomDirty);
-        // The sparse figure above is the CHEAP case and it must be labelled as one: only
-        // a few thousand of the 1.25 M open cells hold anything, so the sweep proves
-        // most 64-cell runs are zero rather than computing them ([sim/diffusion.cpp]).
-        // Asserted rather than assumed, because it is the premise of the two-figure
-        // print below: a sparse field is one where live is a tiny fraction of open.
         CHECK(last.liveCells * 20u < static_cast<std::uint32_t>(openCells));
 
-        // ---- and the SATURATED worst case, which is the number a budget needs ----
-        // Every open cell above minLevel, so no run is skippable and the sweep does the
-        // full 6-neighbour stencil on all 1.25 M of them. Measuring only the sparse case
-        // would publish a figure that quietly depends on the floor being quiet.
-        //
-        // fill() writes walls too; the untimed sweep below pins them back to 0 and is
-        // also what makes the timed run start from a settled state. keep = 0.98 and 10
-        // sweeps leave every cell at >= 0.98^11 = 0.80, far above minLevel, so nothing
-        // becomes skippable part-way through the measurement.
         fp->fill(1.0f);
         diffusion_step(w, sc);
         const auto s0 = clock::now();
@@ -844,18 +657,10 @@ static void test_diffusion_all() {
         const auto s1 = clock::now();
         const double satSweepMs =
             std::chrono::duration<double, std::milli>(s1 - s0).count() / kSweeps;
-        // THE WORK COUNT that makes the saturated timing meaningful: every open cell is
-        // live, so not one run could be skipped and the figure below is full work. This
-        // is the assertion, not the milliseconds.
         CHECK(sat.liveCells == sat.openCells);
         CHECK(sat.openCells == static_cast<std::uint32_t>(openCells));
         CHECK(sat.total > 0.0f);
 
-        // The affordability claim, printed with the numbers it rests on so it can be
-        // re-derived instead of believed. kDiffusionSweepsPerSec = 5, so the tick cost
-        // is 5 * perSweep milliseconds per wall-clock second, against a 1000 ms budget
-        // of one core. BOTH cases are printed: a single number here would be a claim
-        // about how quiet the floor happened to be.
         const double den = static_cast<double>(openCells ? openCells : 1u);
         const double perSecondMs =
             perSweepMs * static_cast<double>(kDiffusionSweepsPerSec);

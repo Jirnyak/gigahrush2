@@ -1,7 +1,3 @@
-// Запрос поверхностей ([world/surface.h]) — примитив S10: экспонированные
-// субвоксельные грани, из которых сидеры выводят позицию, якорь и пробу.
-// Included into world_test.cpp after its CHECK macro and `using namespace`.
-
 #include "world/surface.h"
 
 static void test_surface_full_wall_face() {
@@ -43,9 +39,6 @@ static void test_surface_recessed_and_sealed() {
     // Запечатать грань второй твёрдой клеткой — грань стала внутренней.
     g.fill_cell(21, 10, 10, 3);
     const SurfaceFace fs = surface_face_at(g, 20, 10, 10, anchor_face_pack(0, 1));
-    // Утопленные колонки ЖИВЫ (перед ними воздух своей клетки), заподлицо —
-    // мертвы; здесь утоплены все 64, значит все экспонированы. Проверяем обе
-    // ветки экспозиции на соседней паре: полная против полной.
     CHECK(fs.columns == 64);
     g.fill_cell(30, 10, 10, 3);
     g.fill_cell(31, 10, 10, 3);

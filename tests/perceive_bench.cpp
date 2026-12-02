@@ -1,35 +1,3 @@
-// СТЕНД МАСШТАБА ВОСПРИЯТИЯ — «сколько стоит проход восприятия на тысячах тел
-// на НАСТОЯЩЕМ этаже, и что в этой цене луч, а что перебор».
-//
-// ЗАЧЕМ ОН ЕСТЬ. Владелец 2026-11-12 задал масштаб, от которого решается форма
-// заслонения («луч или не луч»): порядка 10 тысяч активных объектов на этаже и
-// минимум тысячи мобов/NPC. Живая игра сегодня держит ~500 тел, и замер на ней
-// (5-14 маршей в тик, проход 0.05-0.12 мс) отвечает на вопрос о ДРУГОМ
-// масштабе. Экстраполяция с 500 на 4096 — модель; за последние заходы семь
-// таких моделей подряд опроверг прогон. Поэтому стенд, а не арифметика.
-//
-// ЧТО В НЁМ НАСТОЯЩЕЕ: этаж строит тот же генератор, что в игре
-// (`generate_floor`), проход — тот же `perceive_step`, взгляд — тот же
-// `look_step`, вражда — та же базовая матрица. Своего закона у стенда нет.
-//
-// ЧТО В НЁМ МОДЕЛЬ, И ОНА НАЗВАНА: расстановка тел. Игра ставит население по
-// комнатам модуля; стенд ставит его на клетки «чистый воздух над опорой» двумя
-// способами, и оба числа печатаются рядом:
-//   * РОВНО по всему этажу — так сегодня живёт толпа;
-//   * КУЧНО в шаре радиуса `kFogStartFrac * kWorldExtent` (64 м) — так живут
-//     ВОПЛОЩЁННЫЕ тела вокруг наблюдателя: кап акторов есть кап окрестности
-//     игрока, а не этажа, и плотность там выше.
-// Состав — доли этажа 6 ([game/floor_spec.cpp]): пятая часть монстров, жители
-// 7:1:1:0:1 по фракциям.
-//
-// ЦЕНА МАРША мерится ОТДЕЛЬНО, вторым таймером по выборке настоящих пар в
-// радиусе зрения: часы внутри прохода стоили бы дороже самого марша (§86 —
-// счётчик в горячем цикле недействителен), а разность «проход минус марши»
-// и есть цена перебора.
-//
-// Не ctest — прибор, как `sim_bench` и `rigid_bench`.
-// Запуск: ./build/perceive_bench [этаж=0] [тел=500,1000,2000,4096]
-
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -40,19 +8,19 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
-#include "game/embody.h"            // NpcRef
+#include "game/embody.h"
 #include "game/faction.h"
-#include "game/faction_relations.h" // kBaseFactionMatrix
-#include "game/floor_catalog.h"     // модуль этажа по номеру
+#include "game/faction_relations.h"
+#include "game/floor_catalog.h"
 #include "game/floor_gen.h"
 #include "game/floor_spec.h"
 #include "game/look.h"
-#include "game/mob_spawn.h"         // MobRef
+#include "game/mob_spawn.h"
 #include "game/mob_table.h"
 #include "game/noise.h"
 #include "game/npc_pool.h"
 #include "game/perceive.h"
-#include "game/perceive.h"           // kEyeLiftM
+#include "game/perceive.h"
 #include "world/gravity.h"
 #include "world/level_stack.h"
 #include "world/los.h"
@@ -65,7 +33,7 @@ using namespace giga::game;
 
 namespace {
 
-constexpr int kInertObjects = 10000;  // «активные объекты» масштаба владельца
+constexpr int kInertObjects = 10000;
 constexpr int kPeriods = 12;          // полных периодов восприятия в замере
 constexpr float kBodyHalfHeightM = 0.9f;
 
@@ -73,10 +41,6 @@ struct Spot {
     vec3 pos;
 };
 
-// Клетка «чистый воздух над опорой»: в ней стоит тело, и глаз его (центр +
-// kEyeLiftM = 1.5 м над низом клетки) лежит в той же клетке. Опора — любая
-// материя в клетке ниже по гравитации этажа; все три модуля сегодня NegZ, и
-// стенд это ПРОВЕРЯЕТ, а не предполагает.
 std::vector<Spot> standable_spots(const World& w) {
     const MacroGrid& g = w.grid();
     std::vector<Spot> out;
@@ -110,7 +74,6 @@ Run measure(const World& world, const std::vector<Spot>& spots, int n,
     const FactionRelations rel = kBaseFactionMatrix;
     const LayerId layer = 0;
 
-    // Объекты без тождества — масштаб владельца. Проход обязан их не замечать.
     for (int i = 0; i < kInertObjects; ++i) {
         const Entity p = reg.create();
         const Spot& s = spots[(static_cast<std::size_t>(i) * 7919u) % spots.size()];

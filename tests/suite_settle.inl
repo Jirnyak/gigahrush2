@@ -1,13 +1,3 @@
-// ДОСЕЛЕНИЕ — СУД НАД ЕДИНОЙ СИСТЕМОЙ «ГДЕ ТЕЛУ ВСТАТЬ» ([game/settle.h],
-// CANON S26).
-//
-// ЗАЧЕМ. До неё холодные записи сеялись слепым хешем по всему тору, а шов
-// воплощения принимал клетку, в которую тело ПОМЕЩАЕТСЯ. Замер `[voploshenie]`
-// 2026-11-12: на открытой геометрии 366 тел из 378 рождались в небе и 339
-// разбивались; на плотной 142 из 420 падали с 1–4 м, четверо — в столб без
-// дна. Этот сьют держит закон, которым это вылечено: ТЕЛО РОЖДАЕТСЯ СТОЯЩИМ,
-// на любой геометрии и в любой системе гравитации, — и судит его на
-// настоящих этажах двух противоположных геометрий, а не на фикстуре.
 #include <cstdint>
 #include <vector>
 
@@ -39,7 +29,6 @@ bool stands(const World& w, const vec3& centre, const vec3& half) {
     return p.fits && p.supported && support_gap_sub(w, centre, half) == 0;
 }
 
-// ---- 1. МЕСТО В КЛЕТКЕ: шесть гравитаций, пол на границе и пол ВНУТРИ ------
 void stand_point_is_frame_agnostic() {
     // Куб: полуразмер вдоль любой оси один, судится ось фрейма.
     const vec3 cube{0.4f, 0.4f, 0.4f};
@@ -118,7 +107,6 @@ struct Scene {
     }
 };
 
-// ---- 2. ВЫДАЧА МЕСТА: ключ, занятость, разрушенный дом, предел ------------
 void settle_law() {
     { // тот же ключ на той же геометрии — то же место («на своём слоте»)
         Scene sc;
@@ -246,10 +234,6 @@ Census census_of(Registry& ecs, const World& w, const FloorRooms& zones,
     return c;
 }
 
-// ---- 3. НАСТОЯЩИЕ ЭТАЖИ ДВУХ ГЕОМЕТРИЙ ЧЕРЕЗ СТРИМЕР -----------------------
-// Тот самый шов, которым идёт игра (`ensure_loaded` → `embody_crowd`), на
-// плотной геометрии (падик) и на открытой (хрущи, 97 % тора — небо). Один
-// этаж отвечал бы только за себя ([[no-floor-is-special]]).
 void real_floors_embody_standing() {
     struct Row {
         int number;
@@ -268,8 +252,6 @@ void real_floors_embody_standing() {
         const std::uint32_t seed = 1234u;
         stream.add_module(reg, row.number, row.kind, seed);
         const std::uint32_t pop = stream.seed_all_modules(pool);
-        // Посеяно ровно население строки МОДУЛЯ (2026-11-29: здесь стоял порог
-        // `> 300` — число вида Residential, а не закон шва).
         CHECK(pop == floor_spec(row.kind).population);
         CHECK(pop > 0u);
 
@@ -288,9 +270,6 @@ void real_floors_embody_standing() {
         CHECK(c.bodies == pop);
         CHECK(c.standing == c.bodies);
         CHECK(c.inZone == c.bodies); // и каждое — в объявленной зоне модуля
-        // ТОЛПА РАССЕЛЕНА, А НЕ СВАЛЕНА: ключ у каждого свой, и занятых зон
-        // больше половины числа тел. Один ключ на всех прошёл бы все проверки
-        // выше, поставив этаж в одну комнату и её соседей.
         CHECK(c.zones * 2u > c.bodies);
 
         // «НА СВОЁМ СЛОТЕ»: выгрузили и вошли снова — те же жители на тех же
@@ -300,12 +279,6 @@ void real_floors_embody_standing() {
             first[ecs.get<const NpcRef>(e).id] = ecs.get<const Transform>(e).pos;
         const NpcId camera = playerId;
         stream.unload(stack, reg, ecs, pool, row.number);
-        // ПОРЯДОК БАКЕТА ПЕРЕВЁРНУТ между входами (так его перетасовывают
-        // смерти и миграции — swap-remove): каждая запись уходит на чужую
-        // метку и возвращается, старшие первыми. Спор двух тел за клетку
-        // обязан решаться номером записи, а не тем, кто раньше попался в
-        // бакете, — иначе «свой слот» зависел бы от истории этажа. Эту
-        // проверку привела мутация: без неё снос сортировки проходил.
         {
             const std::int16_t home = static_cast<std::int16_t>(row.number);
             const std::int16_t away = static_cast<std::int16_t>(row.number + 100);

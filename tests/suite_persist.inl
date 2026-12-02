@@ -1,20 +1,6 @@
-// Персистентность этажа (CANON S20.6, инкремент F) — floor file v3.
-//
-// Четыре закона, каждый гейтится обеими полярностями:
-//   1. Стабильный ID: записи самодостаточны, entt-хэндл и позиционный ключ в
-//      провод не едут — гейт здесь round-trip'ом бит-в-бит (мультимножество
-//      записей после восстановления кодируется в ТЕ ЖЕ байты).
-//   2. Restore не сеет — ветка живёт в main; здесь её фундамент:
-//      gather → spawn → gather идемпотентен (ничего не досеялось и не
-//      потерялось).
-//   3. Якорная проба restore: мёртвый якорь = честный детач, живой = статика.
-//   4. Версия генерации модуля: несовпадение ключа = ModuleChanged, мир не
-//      тронут; совпадение = принят.
-//
-// Included into game_test.cpp (its CHECK macro, `using namespace giga::game`).
 #include "game/save.h"
 #include "game/loot.h"
-#include "game/room.h" // FloorRooms — секция roomReps (floor v5)
+#include "game/room.h"
 #include "game/door.h"
 #include "game/event_bus.h"
 #include "game/prop_system.h"
@@ -37,10 +23,6 @@ SubVoxelAnchor top_anchor(int cx, int cy, int cz) {
     return anchor_centre(cx, cy, cz, anchor_face_pack(2, 1));
 }
 
-// Кодировка мультимножества записей: файл целиком (геометрия одинакова по
-// построению), порядок записей нормализуется сортировкой секций по ПОЛЯМ
-// (позиция точна — float копируется как есть). Не memcmp структур: там
-// padding. Так «бит-в-бит» не зависит от порядка обхода view EnTT.
 std::vector<std::uint8_t> canonical_file(const World& w, int floor,
                                          FloorEntityState ents,
                                          const FloorModuleKey& key) {
@@ -94,9 +76,6 @@ void full_round_trip() {
     // «из стены» с поворотом — сейв обязан вернуть поворот бит-в-бит, не рысканье.
     const quat kTilt = prop_orient_on_face(anchor_face_pack(0, +1), 0.3f);
     reg.get<PropMesh>(lamp).q = kTilt;
-    // Выключенный интерактор (kPropRecInactive) — ТЕРМИНАЛ: лампа с чистки
-    // 2026-11-07 сценография и компонента не носит, а экран терминала —
-    // живой будущий писатель active=false («выключили — погас»).
     Entity offTerm = spawn_prop_from_id(
         reg, w, vec3{8.5f * kCellSize, 9.5f * kCellSize, 11.0f * kCellSize},
         top_anchor(8, 9, 10), PropId::Terminal, layer);
@@ -129,10 +108,6 @@ void full_round_trip() {
     CHECK(attach_prop_interact(reg, btn, InteractId::LiftCall) == btn);
     reg.emplace_or_replace<DoorRef>(btn, DoorRef{5});
 
-    // Сорванный проп: детач тем же глаголом — теряет якорь, статику, обретает
-    // тело ядра; запись обязана вернуть его ПРОПОМ (не серым обломком).
-    // Terminal — SimpleFall: GpuHandoff-лампа при детаче честно УМИРАЕТ
-    // частицами и в снимок не попадает (то же, что в живой игре).
     Entity torn = spawn_prop_from_id(
         reg, w, vec3{12.5f * kCellSize, 9.5f * kCellSize, 11.0f * kCellSize},
         top_anchor(12, 9, 10), PropId::Terminal, layer);
@@ -142,9 +117,6 @@ void full_round_trip() {
     CHECK(attach_prop_light(reg, torn, LightId::Terminal) == torn);
     prop_detach(reg, torn, bus);
     CHECK(!reg.all_of<StaticPropTag>(torn));
-    // Лежащая ПОЗА (v4): тело перевёрнуто — 120° вокруг (1,1,1). Сейв обязан
-    // вернуть её бит-в-бит; до v4 restore ставил упавший проп «стоймя»
-    // позой yaw (баг владельца 2026-08-31, «в сейв пишем всё честно»).
     reg.get<RigidBody>(torn).q = quat{0.5f, 0.5f, 0.5f, 0.5f};
 
     // Лут на полу — единственным писателем.
@@ -154,7 +126,6 @@ void full_round_trip() {
                              static_cast<ItemId>(17), 33, 200);
     CHECK(pk != entt::null);
 
-    // Труп (прежняя запись, теперь в floor-файле).
     {
         Entity c = reg.create();
         reg.emplace<Transform>(c, Transform{vec3{14.0f * kCellSize,
@@ -173,7 +144,6 @@ void full_round_trip() {
         reg.emplace<Container>(c, box);
     }
 
-    // Обломок БЕЗ строки (мяч) — прежняя v18-секция.
     {
         Entity b = reg.create();
         reg.emplace<Transform>(b, Transform{vec3{15.0f * kCellSize,
@@ -192,8 +162,6 @@ void full_round_trip() {
     power.destroy_shield(9, 9, 11);
     power.destroy_shield(11, 9, 11);
 
-    // Репутация комнат (S13.6, floor v5): две комнаты, накопленное едет по
-    // индексу объявления — порядок rooms_declare детерминирован и есть ключ.
     FloorRooms rooms1;
     rooms_reset(rooms1);
     const RoomBox rbA{9, 9, 11, 2, 2, 1};
@@ -209,7 +177,7 @@ void full_round_trip() {
     CHECK(ents1.roomDeltas.size() == 2);
     CHECK(ents1.roomDeltas[0].roomId == 1 && ents1.roomDeltas[0].rep == -120);
     CHECK(ents1.roomDeltas[1].roomId == 2 && ents1.roomDeltas[1].rep == 45);
-    CHECK(ents1.props.size() == 5); // + выключенный терминал (чистка 2026-11-07)
+    CHECK(ents1.props.size() == 5);
     CHECK(ents1.corpses.size() == 1);
     CHECK(ents1.pickups.size() == 1);
     CHECK(ents1.debris.size() == 1);
@@ -244,9 +212,6 @@ void full_round_trip() {
     bus2.init();
     spawn_prop_records(reg2, w2, layer, ents2.props.data(), ents2.props.size(),
                        bus2);
-    // Навесы света вернулись ПАРОЙ записи (v10): лампа — строкой bare_bulb
-    // с числами строки и подвесом модели, оба терминала (выключенный и
-    // сорванный) — экраном, ящик без навеса остаётся тёмным.
     {
         int bulbLights = 0, crtLights = 0, darkCrates = 0;
         for (auto le : reg2.view<const PropOf, const Transform>()) {
@@ -287,9 +252,6 @@ void full_round_trip() {
     CHECK(power2.is_shield_destroyed(9, 9, 11));
     CHECK(power2.is_shield_destroyed(11, 9, 11));
 
-    // Репутация: свежая декларация (перештамповка прибытия, S18) +
-    // накопленное из снимка поверх — знак и величина бит-в-бит; отрицательная
-    // репутация переживает u16-провод.
     FloorRooms rooms2;
     rooms_reset(rooms2);
     CHECK(room_declare(rooms2, &rbA, 1, 0, 0) != kNoRoom);
@@ -306,8 +268,6 @@ void full_round_trip() {
     CHECK(fileA.size() == fileB.size());
     CHECK(fileA == fileB);
 
-    // Гейт S18: 0 байт RoomFeature в сейве (геометрия/фичи перештамповываются,
-    // чистый этаж без мутаций репутации и владельца пишет 0 RoomDelta).
     FloorRooms cleanRooms;
     rooms_reset(cleanRooms);
     CHECK(room_declare(cleanRooms, &rbA, 1, 0, 7) != kNoRoom);
@@ -330,9 +290,6 @@ void full_round_trip() {
     CHECK(restoredClean.records[0].rep == 0 &&
           restoredClean.records[0].owner == 7);
 
-    // Точечные проверки восстановленного состояния (не только байты):
-    // ящик бит-в-бит, лампа неактивна, кнопка несёт ссылку, сорванный —
-    // динамика с телом ядра.
     int crates = 0, inactive = 0, doorRefs = 0, dynamicProps = 0;
     for (auto e : reg2.view<const PropOf, const Transform>()) {
         if (reg2.get<const Transform>(e).layer != layer) continue;
@@ -386,7 +343,6 @@ void module_key_gates() {
         CHECK(!floor_file_read(file.data(), file.size(), fresh, nullptr, &err,
                                &expect, nullptr));
         CHECK(err == want);
-        // Мир не тронут: полуслияние запрещено (S20.6 закон 4).
         CHECK(fresh.grid().cell(1, 1, 1) == kMatConcrete);
         CHECK(fresh.grid().cell(9, 9, 10) == kCellAir);
     };
@@ -410,7 +366,6 @@ void module_key_gates() {
         CHECK(fresh.grid().cell(9, 9, 10) == kMatConcrete);
     }
 
-    // Прежняя версия файла (v2) отклоняется целиком — честная инвалидация.
     {
         std::vector<std::uint8_t> old = file;
         old[4] = 2; // version, LE-байт 0
@@ -447,9 +402,6 @@ void restore_anchor_probe() {
     build_slab(w);
     const LayerId layer = 2;
 
-    // Terminal (SimpleFall): детач мёртвого якоря обязан ОСТАВИТЬ тело.
-    // (GpuHandoff-строка при детаче честно умирает — это не потеря записи,
-    // это её судьба, та же, что у живого детача.)
     PropRecord alive{};
     alive.propId = static_cast<std::uint16_t>(PropId::Terminal);
     alive.pos = vec3{9.5f * kCellSize, 9.5f * kCellSize, 11.2f * kCellSize};

@@ -1,34 +1,17 @@
-// Трофей моба — ОДНА выдача по стоимости (CANON S34 п.7, Л2 2026-12-02), и доказательство,
-// что её ДОСТИГАЕТ живой путь: блок 1 гоняет настоящий `loot_dead_mobs` (окно между уроном и
-// finalize_deaths), а не функцию в изоляции. Рукописная таблица редкого дропа по видам и её
-// тесты снесены вместе с ней; закон выдачи (бюджет, ствол с патронами, профиль по имени)
-// судится здесь на теле моба так же, как suite_shooter судит его на кармане жителя.
-//
-// Ниже — масса предметов и закон ноши: к луту они попали исторически (одна сводка «что
-// тело несёт»), их предмет жив, и они остаются.
-//
-// This is a .inl and not a .cpp for the reason suite_packs.inl states: game_test.cpp owns
-// the CHECK macro, so the include has to land after it, and the suite carries its own
-// includes of the systems under test to keep that diff two lines.
-
 #include <cstdio>
 
-#include "game/combat.h"      // Dead — the window loot_dead_mobs walks
-#include "game/container.h"   // Container — canonical staged corpse loot (C)
+#include "game/combat.h"
+#include "game/container.h"
 #include "game/item_table.h"
-#include "game/loot.h"        // loot_dead_mobs, mob_trophy
+#include "game/loot.h"
 #include "game/loot_profile_table.h"
-#include "game/mob_spawn.h"   // MobRef
+#include "game/mob_spawn.h"
 #include "game/mob_table.h"
 #include "game/ranged_table.h"
 
 
 namespace loottable_detail {
 
-// A corpse in the window `loot_dead_mobs` walks: Dead + MobRef + Transform, not yet
-// finalized. Built directly rather than through apply_damage because the loot path reads
-// none of the combat state — and a test that has to kill something to look at its pockets
-// is a test that fails for combat's reasons.
 Entity corpse(Registry& reg, std::uint8_t kind, LayerId layer, const vec3& at) {
     Entity e = reg.create();
     Transform tr;
@@ -119,13 +102,6 @@ static void test_loottable_all() {
                      static_cast<long long>(mean), empty, guns, gunsLoaded);
     }
 
-    // --- EVERY ITEM HAS A MASS, and the rule table is not lying ---------------
-    // `massG` is resolved from data/item_mass.csv by rule, so the risk is not a
-    // missing value — the generator refuses those — but a rule that answers
-    // ABSURDLY for a family nobody re-read. So this asserts the SHAPE of the
-    // result: physical things weigh something, only the psi techniques weigh
-    // nothing, and the spread is a real spread rather than one default wearing
-    // 442 hats.
     {
         std::uint32_t weightless = 0, heaviest = 0, lightest = 0xFFFFFFFFu;
         ItemId heaviestId = kInvalidItem, lightestId = kInvalidItem;
@@ -154,17 +130,11 @@ static void test_loottable_all() {
         // person carries here; both must be REACHED, or the range is decorative.
         CHECK(lightest <= 10u);
         CHECK(heaviest > 20000u);
-        // Spread across at least four decades — 6 g nails, 45 g shells, 400 g food,
-        // 4 kg rifles, 26 kg flamers. One default applied 442 times would collapse
-        // this to one bucket, which is the failure mode a rule table invites.
         int decades = 0;
         for (std::uint32_t n : distinct)
             if (n > 0) ++decades;
         CHECK(decades >= 4);
 
-        // The READER, on a real load-out. Picked by SCAN rather than by string id,
-        // because the item table has no id->ItemId lookup and inventing one for a
-        // test would be a worse trade than losing the readable name.
         CHECK(item_valid(heaviestId) && item_valid(lightestId));
         Inventory inv{};
         inv.slots[0] = ItemSlot{heaviestId, 1};
@@ -175,10 +145,6 @@ static void test_loottable_all() {
         CHECK(carried == item_def(heaviestId).massG +
                              60u * item_def(lightestId).massG);
         CHECK(carried > item_def(heaviestId).massG); // the 60 actually counted
-        // THE BUDGET IS THE BODY'S: 64 kg + 4 kg per Strength ([rpg.h]). Both are
-        // powers of two in kilogrammes, so a capacity is always even — asserted,
-        // because that is the property the owner asked for and a stray odd
-        // constant would break it silently.
         RpgStats weak{};   // Str 0
         RpgStats strong{};
         strong.attr[static_cast<std::size_t>(Attr::Str)] = 8;
@@ -201,15 +167,9 @@ static void test_loottable_all() {
         CHECK(inventory_mass_g(none) == 0u);
     }
 
-    // --- ENCUMBRANCE: what the weight COSTS ------------------------------------
-    // The pure half first ([encumbrance.h] encumbrance_of), because every property
-    // that matters is a property of the curve and needs no registry to state.
     {
         const std::uint32_t cap = 64000;
 
-        // NO CLIFF AT THE THRESHOLD. Exactly at capacity the pace is untouched, and
-        // a gram over must not teleport it downward — a step you can feel at the
-        // edge is what makes an encumbrance rule read as arbitrary.
         const EncumbranceEffect atLimit = encumbrance_of(cap, cap);
         const EncumbranceEffect justOver = encumbrance_of(cap + 1, cap);
         CHECK(atLimit.speedScale == 1.0f);
@@ -249,9 +209,6 @@ static void test_loottable_all() {
         CHECK(!encumbrance_of(load, carry_capacity_g(str8)).overloaded);
     }
 
-    // The DRIVER half: the load must actually reach the `Mass` component, because
-    // that is the whole "no new mechanic" claim — fall damage and knockback read
-    // Mass and nothing else.
     {
         NpcPool pool;
         pool.init();
@@ -280,9 +237,6 @@ static void test_loottable_all() {
                     static_cast<double>(loaded));
         // The two rifles are IN the mass, to the gram.
         CHECK(std::fabs(loaded - (bare + 2.0f * heaviest * 0.001f)) < 0.01f);
-        // And dropping them takes it back off: the sweep recomputes, it does not
-        // accumulate — a system that only ever added would make a looter immortal
-        // in reverse, growing heavier every visit.
         pool.inventory(id).slots[0] = ItemSlot{};
         encumbrance_step(reg, pool, 0, kSimDt, 0);
         CHECK(std::fabs(reg.get<Mass>(e).kg - bare) < 0.01f);

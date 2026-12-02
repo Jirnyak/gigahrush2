@@ -1,9 +1,3 @@
-// tests/suite_soak.inl
-// Детерминированный Level 4.1 Soak-тест (matwej.md §11.4.1):
-// 3000 тиков полного headless-цикла (физика, навигация по зонам, Самосбор,
-// нужды/смерти, карв, пятна StainRGB, раундтрип floor_file + save на 1500-м тике)
-// без единой заглушки. Включается из tests/game_test.cpp.
-
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -54,11 +48,6 @@ static void run_soak_3000_ticks_with_save_cycle() {
     constexpr std::uint64_t kHalfTicks = 1500u;
     constexpr std::uint64_t kTotalTicks = 3000u;
 
-    // НАГРУЗКА СТЕНДА — ЛОКАЛЬНАЯ СТРОКА ПРАВИЛ (2026-11-29): вид Residential
-    // вырезан, его числа держат soak тем же — 420 душ, замес {7,1,1,0,1},
-    // враждебность 0.05, возраст 1..90 — на геометрии падика, которой
-    // Residential и рисовался. С голой строкой падика (10 душ) стресс-стенд
-    // сжался бы в 40 раз.
     FloorSpec spec = floor_spec(FloorKind::Padic);
     spec.population = 420;
     spec.factionMix[0] = 7; spec.factionMix[1] = 1; spec.factionMix[2] = 1;

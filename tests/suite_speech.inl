@@ -1,42 +1,15 @@
-// Speech — the crowd's voice. [speech.h] / data/speech_lines.csv / speech_table.cpp.
-//
-// The system under test carries 9,196 Cyrillic lead bytes; this file carries ZERO —
-// measured, not assumed (its only non-ASCII bytes are the em-dashes in these comments).
-// Every assertion about the content is made on BYTES, with the one pinned line written
-// as `\xNN` escapes, for the reason AGENTS.md records: on this CP1251 host a text-mode
-// search for a Cyrillic class is an unreliable instrument (`grep -P` reported ZERO
-// matches in files measurably holding thousands of lead bytes), and a comparison
-// against a Cyrillic source literal only proves the compiler and the editor agreed
-// with each other. Escapes prove the emitted bytes, and keep the assertions immune to
-// the BOM/codepage failure mode they exist to detect.
-//
-// A .inl and not a .cpp for the reason suite_samosbor.inl states: game_test owns the
-// CHECK macro, so the include has to land after it.
-
 #include "game/speech.h"
 
-#include "game/ai.h"        // IntentId / AiBrain — the situation ladder's inputs
-#include "game/embody.h"    // NpcRef — speech_context's NpcId -> Entity link
-#include "game/needs.h"     // kNeedMax / needs_roll / the warn thresholds it shares
-#include "game/rumour.h"    // kOverhearCooldownTicks — the channel this must NOT match
-#include "game/samosbor.h"  // SamosborPhase — ditto
+#include "game/ai.h"
+#include "game/embody.h"
+#include "game/needs.h"
+#include "game/rumour.h"
+#include "game/samosbor.h"
 
 namespace speech_t {
 
-// Sum of 0xD0/0xD1 lead bytes over every line in the bank. MEASURED, and it moves with
-// every content edit — `tools/gen_speech_table.py` prints the figure it wrote, and
-// AGENTS.md quotes per-file counts the same way for item_table.cpp (6,608) and
-// mob_table.cpp (644). If this fails after a CSV edit, re-measure; if it fails WITHOUT
-// one, the Cyrillic did not survive.
-// 9196 -> 9610 (+414) 2026-08-17: одиннадцать блатных строк WILD из фольклора
-// форка (двенадцатая — анти-торная агитка — в мусор по слову владельца §56).
 constexpr int kExpectedCyrillicLeadBytes = 9610;
 
-// One line pinned byte-for-byte: COMBAT x CULTISTS. Escaped rather than pasted, so the
-// literal is exactly 40 bytes of UTF-8 no matter what the compiler thinks the source
-// encoding is. Every escape here is followed by a backslash, a comma, a space or '!',
-// never by a hex digit — which is what stops MSVC swallowing the next character into
-// the escape.
 const char* const kPinned =
     "\xd0\x98\xd0\xb7\xd1\x8b\xd0\xb4\xd0\xb8, "
     "\xd0\xbd\xd0\xb5\xd0\xb2\xd0\xb5\xd1\x80\xd0\xbd\xd0\xb0\xd1\x8f "
@@ -51,10 +24,6 @@ const SpeechSituation kAllSituations[kSpeechSituationCount] = {
     SpeechSituation::Work,
 };
 
-// Strict UTF-8 structural validation. Returns the number of 0xD0/0xD1 lead bytes, or
-// -1 on any malformed sequence. This is the check that actually catches a truncated
-// multi-byte character — a length cap applied to a byte count, a CP1251 round-trip, or
-// a mangled generator — none of which a strcmp against another Cyrillic literal would.
 int utf8_lead_bytes(const char* s) {
     int cyr = 0;
     const unsigned char* p = reinterpret_cast<const unsigned char*>(s);
@@ -82,9 +51,6 @@ int utf8_lead_bytes(const char* s) {
     return cyr;
 }
 
-// ---------------------------------------------------------------------------
-// 1. The bytes. Does the Cyrillic survive CSV -> generator -> .cpp -> compiler?
-// ---------------------------------------------------------------------------
 void test_bytes() {
     int cyrTotal = 0;
     int malformed = 0;
@@ -113,9 +79,6 @@ void test_bytes() {
 
         for (std::size_t k = 0; k < n; ++k) {
             const unsigned char c = static_cast<unsigned char>(s[k]);
-            // A digit is a checkable claim, and a checkable claim belongs to
-            // [rumour.h]. This is the mechanical half of the firewall that keeps the
-            // two systems from becoming two systems for one job.
             if (c >= '0' && c <= '9') ++withDigit;
             if (c < 0x20u) ++control;  // no stray newline / tab from the CSV
         }
@@ -132,9 +95,6 @@ void test_bytes() {
     CHECK(cyrTotal == kExpectedCyrillicLeadBytes);
     CHECK(pinnedHits == 1);  // one exact byte match, no duplicate
 
-    // The pinned line must be reachable from the situation and faction it was authored
-    // for — a round-trip that survives the strings but scrambles the buckets would
-    // still pass every check above.
     bool reachable = false;
     for (std::uint32_t seed = 0; seed < 512u && !reachable; ++seed) {
         const std::uint16_t idx = speech_line_index(
@@ -147,9 +107,6 @@ void test_bytes() {
     CHECK(reachable);
 }
 
-// ---------------------------------------------------------------------------
-// 2. Nobody is ever mute. Every (situation, faction) cell must answer.
-// ---------------------------------------------------------------------------
 void test_coverage() {
     int cells = 0;
     int thin = 0;
@@ -192,9 +149,6 @@ void test_coverage() {
           speech_line_count(SpeechSituation::Ambient, 0u));
 }
 
-// ---------------------------------------------------------------------------
-// 3. Determinism: same seed, same line. The whole system is one hash.
-// ---------------------------------------------------------------------------
 void test_determinism() {
     int mismatches = 0;
     int outOfRange = 0;
@@ -227,14 +181,7 @@ void test_determinism() {
     CHECK(outOfRange == 0);
 }
 
-// ---------------------------------------------------------------------------
-// 4. The seed is load-bearing. A different seed must move the line.
-// ---------------------------------------------------------------------------
 void test_seed_varies() {
-    // Per cell, over 128 speakers: how many change their line when the seed changes.
-    // With the thinnest cell holding 5 lines, chance alone keeps ~1/5 the same, so a
-    // floor of 64/128 is far above noise and far below the ~102 expected — while a
-    // seed that was simply ignored would score 0.
     int weakCells = 0;
     int cellsWithNoAlternative = 0;
 
@@ -250,9 +197,6 @@ void test_seed_varies() {
             }
             if (changed < 64) ++weakCells;
 
-            // Stronger, per-speaker form: for ONE fixed speaker there must exist some
-            // seed that yields a different line. An aggregate can hide a speaker
-            // pinned to a constant.
             const std::uint16_t base =
                 speech_line_index(3u, kAllSituations[si], f, 0u);
             bool found = false;
@@ -266,9 +210,6 @@ void test_seed_varies() {
     CHECK(cellsWithNoAlternative == 0);
 }
 
-// ---------------------------------------------------------------------------
-// 5. No speaker says the same line twice in a row.
-// ---------------------------------------------------------------------------
 void test_no_repeat() {
     int repeats = 0;
     int nullLines = 0;
@@ -294,9 +235,6 @@ void test_no_repeat() {
     CHECK(repeats == 0);
     CHECK(nullLines == 0);
 
-    // Two speakers sharing one memory slot (ids 64 apart in a 64-slot table) must not
-    // corrupt each other: the slot is tagged with speaker+1, so the second speaker's
-    // first line is its own pure pick, not a re-roll inherited from the first.
     SpeechMemory shared;
     std::uint16_t iA = 0xFFFFu, iB = 0xFFFFu;
     speech_say(shared, 5u, SpeechSituation::Ambient, 0u, 77u, &iA);
@@ -309,13 +247,7 @@ void test_no_repeat() {
     CHECK(shared.owner[5] == 5u + kSpeechMemorySlots + 1u);
 }
 
-// ---------------------------------------------------------------------------
-// 6. The situation ladder. An event in progress outranks a state.
-// ---------------------------------------------------------------------------
 void test_situation_ladder() {
-    // A default context answers Ambient. This is the trap [speech.h] documents: an
-    // all-zero `Needs` means "never rolled", NOT "starving and parched", and reading
-    // it the other way would peg the whole crowd on food lines.
     {
         SpeechContext c;
         CHECK(speech_situation(c) == SpeechSituation::Ambient);
@@ -407,10 +339,6 @@ void test_situation_ladder() {
         CHECK(speech_situation(c) == SpeechSituation::Ambient);
     }
 
-    // ...and the raw reserves are the fallback, because `ai_step` is dormant by
-    // default and a crowd with the brain off should still sound like bodies. The band
-    // edges are needs.h's own constants, so speech and the survival clock cannot
-    // disagree about when a body is hungry.
     {
         SpeechContext c;
         c.needs.seeded = 1;
@@ -442,9 +370,6 @@ void test_situation_ladder() {
         c.needs.poo = kPooWarnAt;  // at the edge, not past it
         CHECK(speech_situation(c) == SpeechSituation::Ambient);
 
-        // Ties break toward the lower situation index, matching `select_intent`'s
-        // argmax rule, so an equally hungry and thirsty body is consistently hungry
-        // rather than flickering.
         c.needs.food = 0.0f;
         c.needs.water = 0.0f;
         CHECK(speech_situation(c) == SpeechSituation::Hunger);
@@ -456,10 +381,6 @@ void test_situation_ladder() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// 7. Faction routing. A faction speaks its own register or the common one, never
-//    another faction's.
-// ---------------------------------------------------------------------------
 void test_faction_routing() {
     int leaks = 0;
     int neverSpecific = 0;
@@ -489,9 +410,6 @@ void test_faction_routing() {
     CHECK(leaks == 0);
     CHECK(neverSpecific == 0);
 
-    // The bank is contiguous and complete: the buckets tile [0, kSpeechLineCount)
-    // exactly, with no gap and no overlap. That is what makes the two-range union a
-    // valid substitute for a materialised index list.
     std::vector<int> hits(kSpeechLineCount, 0);
     for (std::size_t si = 0; si < kSpeechSituationCount; ++si) {
         for (std::uint8_t slot = 0;
@@ -509,9 +427,6 @@ void test_faction_routing() {
     CHECK(notExactlyOnce == 0);
 }
 
-// ---------------------------------------------------------------------------
-// 8. The pool-facing entry point: read the speaker's faction, resolve, speak.
-// ---------------------------------------------------------------------------
 void test_pool_entry() {
     NpcPool pool;
     pool.init();
@@ -549,9 +464,6 @@ void test_pool_entry() {
     CHECK(sb == SpeechSituation::Wounded);
     CHECK(lb != nullptr && lb[0] != 0);
 
-    // ---- speech_context: the live-state gatherer -------------------------------
-    // Components are emplaced directly rather than via `embody`, so the test isolates
-    // the NpcId -> Entity lookup from everything else embodiment does.
     Registry reg;
     Entity ea = reg.create();
     reg.emplace<NpcRef>(ea, NpcRef{a});
@@ -598,13 +510,6 @@ void test_pool_entry() {
     CHECK(named == static_cast<int>(kSpeechSituationCount));
     CHECK(std::strcmp(speech_situation_name(SpeechSituation::Count), "?") == 0);
 
-    // The cooldown is derived from kSimHz, not written out — the literal-240
-    // documented as "2 s at 120 Hz" drift [rumour.h] records is exactly what
-    // [core/tick.h] exists to prevent. 3 s, deliberately not rumour's 2 s: two HUD
-    // lines turning over on the same clock read as one system flickering.
-    //
-    // static_assert rather than CHECK because both are compile-time facts, and a
-    // runtime `if` over a constant is a C4127 under /W4 — the build is zero-warnings.
     static_assert(kSpeechCooldownTicks == 3u * static_cast<std::uint32_t>(kSimHz),
                   "the speech cooldown must stay derived from kSimHz");
     static_assert(kSpeechCooldownTicks != kOverhearCooldownTicks,

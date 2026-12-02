@@ -1,25 +1,3 @@
-// Timed player statuses — the table, the composition rules, and the two traps.
-//
-// **Trap 1: composition must be multiplicative, and it must be measured on the real
-// path.** Two independent slows have to both bite. A test that only checked "move
-// multiplier is 540 while webbed" would pass on an implementation that OVERWRITES
-// instead of composing, and the bug only shows up the first time a player is webbed
-// while carrying zhelemish skin.
-//
-// **Trap 2: the root window is a LEADING window.** Paupsina roots for 0.65 s out of a
-// 4.2 s effect, so `status_is_rooted` must be true at landing and false 700 ms later
-// while the status is still ACTIVE. An off-by-one that inverts the comparison gives a
-// status that roots for its last 0.65 s instead of its first, which reads as working
-// (you do get rooted) and is wrong.
-//
-// Everything here runs the shipped integer path. No formula is re-derived in the test:
-// a formula duplicated into a test is a formula that agrees with itself.
-//
-// ASCII only in every printf, deliberately: the display names in data/status.csv are
-// Cyrillic and this host's console is CP1251, so printing one emits mojibake that reads
-// as corruption. Names are asserted non-empty and their BYTES counted instead, exactly
-// as suite_economy.inl does.
-
 #include <cstdio>
 #include <cstring>
 
@@ -27,9 +5,6 @@
 
 namespace giga::game {
 
-// Строка статуса по её id в CSV: у `StatusId` нет значений (владелец 2026-12-01 —
-// «контент не называется в коде»), и тест, которому конкретная строка законна,
-// ищет её по имени. Неизвестный id — невалидный индекс, судит test_status_tokens.
 static StatusId st(const char* token) { return status_by_token(token); }
 
 // Ids строк и поиск по ним: каждая строка находится своим id, чужой id — нет,
@@ -64,9 +39,6 @@ static void test_status_all() {
             CHECK(d.rootMs <= d.durationMs);
             CHECK(kStatusNames[i] != nullptr);
             CHECK(std::strlen(kStatusNames[i]) > 0);
-            // Cyrillic, so the name is real content and not a placeholder id. Counted
-            // by BYTE and never text-searched: a text-mode grep reports zero Cyrillic
-            // on this host in files that measurably hold thousands of lead bytes.
             std::size_t lead = 0;
             for (const char* p = kStatusNames[i]; *p; ++p)
                 if (static_cast<unsigned char>(*p) == 0xD0u ||
@@ -89,9 +61,6 @@ static void test_status_all() {
         CHECK(haze.altDurationMs == 2200);  // SPORE_HAZE_PROTECTED_DURATION_SEC  2.2
         CHECK(haze.aimMultE3 == 1650);      // SPORE_HAZE_AIM_SPREAD_MULT         1.65
         CHECK(haze.altAimMultE3 == 1180);   // ..._PROTECTED_AIM_SPREAD_MULT      1.18
-        // The gate resolved to a real item at generation time. `ip4_gasmask` — and the
-        // id is worth pinning: the obvious spelling `gasmask_ip4` does not exist in
-        // items.csv, and a wrong gate would read at runtime as "never protected".
         CHECK(haze.gateItem != 0);
         CHECK(item_valid(haze.gateItem));
 
@@ -162,9 +131,6 @@ static void test_status_all() {
         CHECK(status_active(s, st("zhelemish_skin")));
         CHECK(status_active(s, st("web")));
 
-        // 0.82 zhelemish x 0.22 paupsina-root = 0.1804 -> 180 with round-to-nearest.
-        // An implementation that OVERWROTE instead of composing would print 220 here,
-        // and one that only applied the first would print 820.
         CHECK(status_move_mult_e3(s) == 180);
 
         status_step(s, 700);   // web out of its root, zhelemish still running

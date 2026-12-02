@@ -1,33 +1,19 @@
-// ПРИЧИНЫ СМЕРТИ — СУД НАД СЧЁТОМ ([game/combat.h] `DeathCauses`).
-//
-// ЗАЧЕМ. Лог приёмки владельца 2026-11-12: на геометрии хрущей живых жителей
-// 353 -> 60 за двенадцать секунд после входа. Спад жил как минимум с 9 ноября
-// и не был виден ни одному числу в дереве. Счёт причин поставлен на
-// единственную дверь смерти, и первым же прогоном ответил: ВСЕ 340 смертей —
-// «удар о мир» (падение или удар), ни одной от монстра, жителя или нужд.
-// Прибор, по которому будут лечить, обязан быть судим — прибор зрения три дня
-// мерил задний конус ровно потому, что тестов у него не было.
-//
-// ЧТО СУДИТСЯ: вывод причины из `Dead::killer` и `Dead::channel` по всем шести
-// строкам, раздельный счёт по классу жертвы и ПРЕД-ПРОХОД — убийца, умерший
-// в том же пакете, обязан сохранить свой класс. С 2026-11-30 — и МИР-АКТОР:
-// падение убивает от имени мира, а не жертвы (`test_deathcause_world_actor`).
 #include <cstddef>
 #include <cstdint>
 
 #include "ecs/components.h"
 #include "ecs/registry.h"
 #include "game/combat.h"
-#include "game/embody.h"     // NpcRef
+#include "game/embody.h"
 #include "game/event_bus.h"
-#include "game/impact.h"     // impact_damage_step, kImpactFreeSpeed — удар о мир
-#include "game/mob_spawn.h"  // MobRef
+#include "game/impact.h"
+#include "game/mob_spawn.h"
 #include "game/mob_table.h"
-#include "game/needs.h"      // kAttritionChannel — канал истощения
+#include "game/needs.h"
 #include "game/npc_pool.h"
 
 static void test_deathcause_all() {
-    LevelStack deathStack; // труп раскладывается в кадре слоя (CANON S28)
+    LevelStack deathStack;
     deathStack.push_layer();
     using namespace giga;
     using namespace giga::game;
@@ -60,7 +46,6 @@ static void test_deathcause_all() {
         static_cast<std::uint8_t>(DamageChannel::Kinetic);
     const std::uint8_t attrition = static_cast<std::uint8_t>(kAttritionChannel);
 
-    // ---- 1. ВЫВОД ПРИЧИНЫ — шесть строк, по одной жертве на каждую -----------
     const Entity monster = mob(vec3{10, 10, 10});
     const Entity human = resident(vec3{12, 10, 10});
     reg.emplace<CameraTag>(human);
@@ -78,14 +63,7 @@ static void test_deathcause_all() {
 
     CHECK(death_cause(reg, vNeeds, Dead{entt::null, attrition}) ==
           DeathCause::Attrition);
-    // МИР — АКТОР (2026-11-30): убил мир, канал не истощение — причина «мир»
-    // (падение, самосбор, яд еды), а не «нужды». Мутация: отвечать
-    // `Attrition` на любое убийство миром.
     CHECK(death_cause(reg, vFall, Dead{kWorldActor, kinetic}) == DeathCause::World);
-    // Убил себя САМ (своя граната) — это не мир: причина по классу убийцы.
-    // До мира-актора «убийца = жертва» читалось как удар о мир, потому что
-    // удар писал источником саму жертву. Мутация: вернуть `killer == victim`
-    // -> мир.
     CHECK(death_cause(reg, vSelf, Dead{vSelf, kinetic}) == DeathCause::Resident);
     CHECK(death_cause(reg, vMob, Dead{monster, kinetic}) == DeathCause::Monster);
     CHECK(death_cause(reg, vHuman, Dead{human, kinetic}) == DeathCause::Human);
@@ -101,14 +79,6 @@ static void test_deathcause_all() {
         CHECK(kDeathCauseRows[i].name != nullptr);
     }
 
-    // ---- 2. СЧЁТ НА ДВЕРИ СМЕРТИ, раздельно по классу жертвы ------------------
-    //
-    // ПРЕД-ПРОХОД — несущий. Монстр убил жителя и сам убит человеком В ТОМ ЖЕ
-    // пакете; цикл уничтожения снимает с убитого монстра `MobRef`, и, приди
-    // очередь жителя после него, классификация ВНУТРИ цикла увидела бы убийцу
-    // без класса. `Dead` на монстра вешается ПОСЛЕ жертвы: вид обходит пул с
-    // хвоста, значит монстр финализируется ПЕРВЫМ — ровно худший порядок.
-    // Мутация: перенести счёт внутрь цикла.
     reg.emplace<Dead>(vNeeds, Dead{entt::null, attrition});
     reg.emplace<Dead>(vFall, Dead{kWorldActor, kinetic});
     reg.emplace<Dead>(vMob, Dead{monster, kinetic});
@@ -138,13 +108,6 @@ static void test_deathcause_all() {
     CHECK(finalize_deaths(reg, deathStack, pool, bus, 8u) == 0u);
 }
 
-// МИР — АКТОР НА ИГРОВОМ ПУТИ (владелец 2026-11-30: «убит миром, мир убил»).
-// Житель падает со скоростью, которая его убивает; `impact_damage_step` —
-// единственный писатель урона от удара — обязан назвать убийцей МИР. До этого
-// источником писалась сама жертва, и `finalize_deaths` публиковал деяние
-// «житель убил сам себя»: свидетели гнули на нём матрицу фракций, летопись
-// подшивала самоубийство. Мутация «источник удара = жертва» — красная здесь
-// дважды: убийца не мир, и деяние с актором-жертвой в шине есть.
 static void test_deathcause_world_actor() {
     using namespace giga;
     using namespace giga::game;

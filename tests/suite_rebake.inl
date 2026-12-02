@@ -1,48 +1,20 @@
-// rebake — SLA-гейт фонового допекания (план async-rebake §7, фаза D).
-//
-// Включается в game_test.cpp: CHECK-макрос и using-декларации оттуда. Всё,
-// кроме входной точки test_rebake_all(), живёт в namespace rebake_test.
-//
-// Что пинится, и почему только это:
-//
-//   1. SLA: после карва, пробившего стену, свап фонового ребейка происходит
-//      не позже kRebakeCeilTicks (8192 тиков = 65.5 с — «порядка минуты»
-//      владельца). Часы — СИМ-ТИКИ, спроецированные из wall-clock (8 мс = 1
-//      тик): headless-тест и есть тот случай, ради которого SLA выражен в
-//      тиках, а бейк-воркер живёт в реальном времени — проекция честно
-//      связывает обе шкалы.
-//   2. После свапа поле ЗНАЕТ пролом: nearest/flow покрывают срезанную клетку.
-//   3. До свапа stale-чтения живы: старое поле зовёт клетку солидной (не
-//      мусор и не падение), обычные маршруты отвечают по контракту.
-//
-// Бит-идентичность оракула (бейк по битсетам == бейк по гриду) уже запинена
-// suite_walkbits.inl — здесь НЕ дублируется (план §7, прямое указание).
-//
-// threads=2 фиксированно: бит-идентичность от бюджета не зависит (контракт
-// [core/jobs.h]), а фиксация держит машину теста незадушенной и делает
-// длительность прогона воспроизводимой. Это самый долгий сьют game_test —
-// ровно потому, что он меряет НАСТОЯЩИЙ фоновый бейк на настоящем этаже;
-// мок здесь мерил бы только самого себя.
 #include <chrono>
 #include <cstring>
 #include <thread>
 #include <unordered_map>
 #include <vector>
 
-#include "game/floor_gen.h"   // generate_floor — настоящий этаж, не игрушка
-#include "game/floor_spec.h"  // FloorKind, floor_spec
-#include "game/rebake.h"      // RebakeScheduler — предмет теста
-#include "world/macro_grid.h" // clear_cell — «карв» пробивает стену
-#include "game/floor_gen.h"   // rooms_declare — зоны объявляет модуль
-#include "world/nav.h"        // nav::kNavDir — словарь направлений
-#include "world/types.h"      // kMacroDim, kMacroCells, wrap_macro
+#include "game/floor_gen.h"
+#include "game/floor_spec.h"
+#include "game/rebake.h"
+#include "world/macro_grid.h"
+#include "game/floor_gen.h"
+#include "world/nav.h"
+#include "world/types.h"
 #include "world/world.h"
 
 namespace rebake_test {
 
-// Проекция wall-clock -> сим-тики: 1 тик = 8 мс ([core/tick.h] — 125 Гц).
-// Тест гоняет планировщик так, как его гоняет кадровый цикл: часы идут, пока
-// воркер печёт в реальном времени.
 struct TickClock {
     std::chrono::steady_clock::time_point t0 =
         std::chrono::steady_clock::now();
@@ -59,11 +31,6 @@ void sla_holds_on_a_real_floor() {
     World w;
     generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
 
-    // ЗОНЫ ОБЯЗАНЫ ПРИЕХАТЬ В БЕЙК. До сноса решётки (§88/F.2 шаг 3) этот тест
-    // звал `start_fresh` БЕЗ комнат, и ему хватало: готовность нава мерилась
-    // решёточными полями, которые печутся из одной геометрии. Нав ходьбы теперь
-    // ОДИН и это зоны, а их вход — объявление комнат; без него `ready()` не
-    // поднялся бы никогда, и тест мерил бы собственную недоснаряжённость.
     FloorRooms fr;
     rooms_declare(fr, 0, floor_spec(FloorKind::Padic), 1337u);
 
@@ -76,7 +43,6 @@ void sla_holds_on_a_real_floor() {
     // stride=1 и дельта-патчу некуда дописывать (проверяется ниже).
     s.set_light_table(nullptr, 0, 63, 1);
 
-    // --- Fresh: текущая семантика входа на этаж --------------------------
     s.start_fresh(w.grid(), FloorKind::Padic, 0, &fr,
                   w.gravity().regime);
     CHECK(s.baking());
@@ -91,17 +57,8 @@ void sla_holds_on_a_real_floor() {
     }
     CHECK(freshSwap); // ровно кадр Fresh-свапа — сигнал finish_floor_nav
     CHECK(s.ready());
-    // ТЕГ СОСТАВА (находка №2 аудита 2026-08-23): Fresh пёкся с таблицы
-    // тега 1 — ровно он и отражён; свежая смена таблицы (тег 2 ниже, у
-    // лампы) НЕ двигает baked_tag до следующего ПОЛНОГО бейка: переработка
-    // мёртвых слотов обязана ждать списков, которые их забыли.
     CHECK(s.light_table_baked_tag() == 1);
 
-    // --- Выбрать стену: полностью солидная клетка с соседом, КОТОРЫЙ УЖЕ
-    // лежит в разбивке зон (иначе пролом вёл бы в закрытую пустоту и «нав
-    // знает пролом» было бы недоказуемо). До 2026-10-12 «знает» спрашивалось у
-    // поля ближайшего узла решётки; теперь — у разбивки зон, и это тот же
-    // вопрос у единственного оставшегося нава.
     const auto& masks = w.grid().masks();
     int target = -1;
     int nbx = 0, nby = 0, nbz = 0;
@@ -114,9 +71,6 @@ void sla_holds_on_a_real_floor() {
             const int nx = wrap_macro(x + nav::kNavDir[d][0]);
             const int ny = wrap_macro(y + nav::kNavDir[d][1]);
             const int nz = wrap_macro(z + nav::kNavDir[d][2]);
-            // РАЗБИВКА НАПРЯМУЮ, без `zone_of_body`: у того есть фолбэк на
-            // соседа, и сосед «в зоне через фолбэк» мог бы сам быть стеной —
-            // тогда сцена «пролом в стене рядом с живой зоной» была бы не той.
             if (s.zones().part.cell(nx, ny, nz) != kNoRoom) {
                 target = static_cast<int>(i);
                 nbx = nx;
@@ -133,38 +87,16 @@ void sla_holds_on_a_real_floor() {
     // Запечённая разбивка зовёт стену стеной — исходная истина.
     CHECK(s.zones().part.cell(tx, ty, tz) == kNoRoom);
 
-    // --- Карв пробивает стену: клетка в воздух + O(1)-патч битсетов —
-    // ровно то, что делает дренаж dirtyCells в main.
-    //
-    // ПОКОЛЕНИЕ ПОДНИМАЕТ САМ СТОК, И ЭТО ГЕЙТ (2026-11-12). До этого дня
-    // тест делал `++gen` рукой — ровно как app, где поколение поднимали два
-    // хвоста писателя из семи, а дверь и автомат среды сдавали клетки и цикла
-    // не будили. Теперь снаружи поднимать НЕЧЕМ: всё, что ниже (свап, «нав
-    // знает пролом»), обязано случиться от одного вызова `patch_carved_cells`.
-    // МУТАЦИЯ: убрать `++worldGen_` из стока — краснеет строка ниже, а за ней
-    // и «пролом попал в разбивку» (цикл не стартует вовсе).
     w.grid().clear_cell(tx, ty, tz);
     const std::uint32_t dirty[] = {static_cast<std::uint32_t>(target)};
     const std::uint64_t genBefore = s.world_gen();
     CHECK(s.baked_gen() == genBefore);   // Fresh объявил запечённым текущее
 
-    // ЧУЖОЙ ГРИД — НЕ МОЙ МИР. Сток обязан отвергнуть клетки, пришедшие с
-    // грида, для которого он не строился: иначе в кадры пересадки лифта
-    // автомат и дверь этажа ОТПРАВЛЕНИЯ писали клиренс чужой геометрии в
-    // оракул этажа ПРИБЫТИЯ (найдено 2026-11-12). В чужом гриде на месте
-    // стены — воздух, то есть клетка РАСХОДИТСЯ с запечённой тенью: отказ
-    // обязан прийти от тождества грида, а не от «ничего не изменилось».
-    // МУТАЦИЯ: снять сверку `&grid != liveGrid_`.
     {
         const auto foreign = std::make_unique<MacroGrid>();
         s.patch_carved_cells(*foreign, dirty, 1);
         CHECK(s.world_gen() == genBefore);
     }
-    // НЕИЗМЕНЁННАЯ КЛЕТКА НИЧЕГО НЕ СТАРИТ. «Мир изменился» судит мир, а не
-    // вызывающий: клетка, не разошедшаяся с тем, что видел бейк, не создаёт ни
-    // долга, ни поколения — иначе повторный штамп закрытой створки и одевание
-    // порталов на входе кончались бы холостым циклом на каждом этаже.
-    // МУТАЦИЯ: снять сравнение с теневой копией.
     {
         const std::uint32_t untouched[] = {static_cast<std::uint32_t>(
             macro_index(nbx, nby, nbz))};
@@ -178,9 +110,6 @@ void sla_holds_on_a_real_floor() {
     CHECK(s.world_gen() == genBefore + 1);
     const std::uint64_t carveTick = clock.now();
 
-    // --- До свапа: stale-чтения живы (план §7в). Поле СТАРОЕ и честно
-    // старое: пролом для него солиден, маршруты по прежней геометрии отвечают
-    // по контракту, ничего не падает.
     s.step(clock.now());
     CHECK(s.baked_gen() == genBefore);   // запечённое отстаёт от мира
     CHECK(s.zones().part.cell(tx, ty, tz) == kNoRoom);
@@ -191,7 +120,6 @@ void sla_holds_on_a_real_floor() {
     CHECK(zone_walk_dir(s.zones(), staleFrom, kNoRoom, nbx, nby, nbz, 2) ==
           kZoneFlowNone);
 
-    // --- Крутить планировщик тиками до свапа; потолок — SLA (план §7а).
     std::uint64_t swapTick = 0;
     for (;;) {
         const std::uint64_t t = clock.now();
@@ -208,8 +136,6 @@ void sla_holds_on_a_real_floor() {
     CHECK(s.baked_gen() == genBefore + 1); // ...и он отражает ИМЕННО этот карв
     CHECK(swapTick - carveTick <= RebakeScheduler::kRebakeCeilTicks);
 
-    // --- После свапа: нав ЗНАЕТ проём (план §7б). Пролом попал в разбивку, и
-    // из соседа в него есть достижимость по таблице зон.
     const RoomId freshZone = s.zones().part.cell(tx, ty, tz);
     CHECK(freshZone != kNoRoom); // пролом попал в разбивку
     const RoomId freshFrom = s.zones().part.cell(nbx, nby, nbz);
@@ -217,10 +143,7 @@ void sla_holds_on_a_real_floor() {
     CHECK(s.zones().dist.at(static_cast<std::uint32_t>(freshFrom) - 1u,
                             static_cast<std::uint32_t>(freshZone) - 1u) !=
           kZoneUnreachable); // маршрут в проём существует
-    // Секция rooms умерла (rooms-object F); свап нава проверен выше.
 
-    // --- Дельта-патч света (carve-hitch.md §3): дешёвый цикл обгоняет
-    // полный, а полный всё равно приходит. Часы те же — сим-тики.
     {
         // Дренаж возможного патча первой фазы (0 ламп — пустой, но флаг
         // взводился): take одноразовый, начинаем с чистого.
@@ -275,7 +198,6 @@ void sla_holds_on_a_real_floor() {
         CHECK(s.light_gen() == s.world_gen());  // свет актуален патчем...
         CHECK(s.baked_gen() < s.world_gen());   // ...а нав ещё ждёт полного цикла
 
-        // Полный цикл патчем не отменён: bakedGen доводится как раньше.
         for (;;) {
             const std::uint64_t t = clock.now();
             s.step(t);
@@ -284,14 +206,8 @@ void sla_holds_on_a_real_floor() {
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
         CHECK(s.baked_gen() == s.world_gen());
-        // Смена таблицы (тег 2) созрела полным циклом — baked_tag догнал
-        // состав ровно на свапе полного бейка, не раньше.
         CHECK(s.light_table_baked_tag() == 2);
 
-        // --- Гарантия №1 (carve-hitch.md): карв при НЕИЗМЕННОЙ таблице ламп
-        // не запускает полный бейк света — актуальность держат патчи
-        // (одиночный или патч-в-цикле), счётчик полных бейков СТОИТ, при
-        // этом lightGen всё равно доводится до текущего поколения.
         const std::uint32_t fullBakes = s.light_full_bakes();
         int target3 = -1;
         for (int dz = -2; dz <= 2 && target3 < 0; ++dz)
@@ -324,14 +240,6 @@ void sla_holds_on_a_real_floor() {
         CHECK(s.baked_gen() == s.world_gen());    // ...нав доведён...
         CHECK(s.light_full_bakes() == fullBakes); // ...без полного бейка света
 
-        // --- Находка №2 аудита 2026-08-23 (гонка состава): таблица меняется,
-        // ПОКА полный бейк в полёте — свап обязан отразить СНАПШОТНЫЙ тег
-        // (состав, который бейк видел), не текущий: текущий переработал бы
-        // слот лампы, на которую только что легшие списки ещё ссылаются, и
-        // клетки светили бы чужой лампой до следующего полного бейка.
-        // СМЕНА СОСТАВА САМА ПОДНИМАЕТ ПОКОЛЕНИЕ — таблица ламп есть вход
-        // бейка, как клетки. Карв-долга при этом нет, значит патч невозможен
-        // и цикл обязан быть полным. Прежде тест поднимал поколение рукой.
         const std::uint64_t genTable = s.world_gen();
         s.set_light_table(&lamp, 1, 63, 3); // смена состава → цикл будет полным
         CHECK(s.world_gen() == genTable + 1);
@@ -342,9 +250,6 @@ void sla_holds_on_a_real_floor() {
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
         CHECK(s.baking()); // полный цикл в полёте, снапшот тега 3 снят
-        // Поколение, которое этот полёт УВИДЕЛ: смена состава ниже поднимет
-        // следующее, и ждать надо свапа ИМЕННО этого цикла — следующий цикл
-        // отразил бы уже тег 4, и гонку состава гейт перестал бы видеть.
         const std::uint64_t raceGen = s.world_gen();
         s.set_light_table(&lamp, 1, 63, 4); // состав сменился во время полёта
         for (;;) {
@@ -359,15 +264,6 @@ void sla_holds_on_a_real_floor() {
     }
 }
 
-// СВЕТ МАШИННОГО FRESH — В ВОРКЕРЕ (лифт-лимб 3, рамка владельца
-// 2026-11-08: мир живёт, всё печётся фоном; за закрытыми створками грязного
-// света не видит никто). Гейт обеих полярностей:
-//   * lightAsync=true НЕ кладёт свет в кадре входа (take_light_swap молчит,
-//     ready() false) — иначе «в воркере» было бы вывеской над синхронным;
-//   * свет ложится РОВНО на кадре Fresh-свапа — тем же уровнем nav.ready(),
-//     которым створки ждут зоны: третьего сигнала готовности не появилось;
-//   * fnv бит-в-бит с синхронным дев-швом ТОЙ ЖЕ геометрии и таблицы — вход
-//     воркера (теневая копия + лампы по значению) обязан быть неотличим.
 void fresh_light_bakes_in_worker() {
     World w;
     generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
@@ -525,9 +421,6 @@ void light_cache_miss_hit_and_invalidation() {
     CHECK(s2.light_vis().maxPerCell == max1);
     CHECK(s2.light_vis().rMaxM == rMax1);
 
-    // 3. Async worker cache branch (lightAsync=true) with identical data:
-    //    cache HIT inside worker -> store not called, swap delivers bitwise
-    //    identical lightVis_.
     {
         RebakeScheduler sAsync;
         sAsync.set_rebake_threads(2);

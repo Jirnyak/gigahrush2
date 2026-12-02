@@ -1,15 +1,3 @@
-// ШУТЕР — ОДНА ДВЕРЬ НАПАДЕНИЯ (CANON S25.11, план markoaudit/plans/shooter.md).
-//
-// Ш2 (2026-11-30): ОДНА дверь выстрела `ranged_step` для любого тела. Судится
-// свойство, которого прежде не было вовсе: стреляет ЖИТЕЛЬ без камеры, той же
-// дверью, что игрок, —
-//   * патроны честные: магазин набивается только из сумки, пустая сумка — не
-//     стреляет никогда;
-//   * тело со стволом в руке перезаряжает пустой магазин само, без спуска;
-//   * спуск — команда `HandTrigger` ЭТОГО тика: команда прошлого тика не
-//     стреляет (вселённое тело не наследует зажатый спуск);
-//   * глаз — рост тела по оси «вверх» своего фрейма, ствол — взгляд `Look`;
-//   * вражда своих пуль больше не рождает (вторая реализация снесена).
 #include <cstdint>
 
 #include "ecs/components.h"
@@ -137,8 +125,6 @@ void empty_bag_never_fires() {
     CHECK(reg.view<const Projectile>().empty());
 }
 
-// Вооружённый драчун в пределе прежней «дальности ствола» вражды: прежде он
-// стоял и рождал пули без патронов; теперь вражда пуль не рождает вовсе.
 void feud_spawns_no_bullets() {
     const RangedDef* def = nullptr;
     const ItemId gun = pick_rifle(def);
@@ -164,10 +150,6 @@ void feud_spawns_no_bullets() {
         faction_feud_step(reg, pool, base, faction2::kLayer, t);
     CHECK(reg.view<const Projectile>().empty());
 }
-
-// ---------------------------------------------------------------------------
-// ЗАКОН СНАРЯЖЕНИЯ — одна выдача по стоимости (план шутера 5в, Л1)
-// ---------------------------------------------------------------------------
 
 std::int32_t bag_value(const Inventory& inv) {
     std::int32_t v = 0;
@@ -277,9 +259,6 @@ void loadout_module_overrides_faction() {
     CHECK(loot_profile_pick(table, 3, wild, nullptr) == &table[0]);
     CHECK(loot_profile_pick(table, 3, cit, "Blame") == &table[2]);
     CHECK(loot_profile_pick(table, 3, liq, "Blame") == nullptr);
-    // Живые данные: умолчание есть у КАЖДОГО общества (генератор это
-    // требует). «Свои» (Ш3) население не рождает — профиля у них нет, и выдача
-    // зовущего (`population.cpp`, гейт `if (lo)`) это держит.
     for (std::uint16_t f = 0; f < kSocietyCount; ++f)
         CHECK(loot_profile_pick(kLootProfiles, kLootProfileCount, f, nullptr) != nullptr);
     CHECK(loot_profile_pick(kLootProfiles, kLootProfileCount, kFactionOwn, nullptr) == nullptr);
@@ -289,11 +268,6 @@ void loadout_module_overrides_faction() {
     CHECK(q.itemsMax == 4 && q.magsPerGun == 3);
 }
 
-// ВЫКЛЮЧАТЕЛЬ РУКИ (loadout.md §2, репорт владельца 2026-11-30: «фонарик не
-// выключается кнопкой при экипировке»). Судится: фронт кнопки руки со светом
-// гасит и зажигает; зажатие не мигает; кнопка другой руки выключатель не
-// трогает; новый предмет в руке горит, тот же слот повторно — нет. Тело без
-// камеры — той же дверью: игрок не особенный.
 void hand_switch_flips_on_the_press_edge() {
     ItemId lamp = kInvalidItem;
     for (ItemId i = 1; i <= kItemCount; ++i)
@@ -358,12 +332,6 @@ void hand_switch_flips_on_the_press_edge() {
     CHECK(lit() == lamp);
 }
 
-// ПОДОБРАННОЕ ЛОЖИТСЯ В СУМКУ, НЕ В РУКУ (стенд владельца 2026-11-30: «при
-// подборе сразу одевается»). Путь — ровно игровой: фонарь из правой руки
-// бросается на пол (`spawn_pickup` + опустевшая клетка, как кнопка «бросить»
-// окна сумки), тик проходит, тот же фонарь подбирается `pickup_take` и
-// ложится в ПЕРВУЮ свободную клетку — ту самую. Судится: рука пуста, фонарь
-// в сумке. То же у брони. Живое решение проход не трогает.
 void picked_up_item_lands_in_the_bag_not_the_hand() {
     ItemId lamp = kInvalidItem, vest = kInvalidItem;
     for (ItemId i = 1; i <= kItemCount; ++i) {
@@ -404,7 +372,6 @@ void picked_up_item_lands_in_the_bag_not_the_hand() {
     CHECK(equip_forget_step(reg, pool) == 1u);  // тик: одно тело забыло
     CHECK(eq.handR == kEquipNone && eq.armor == kEquipNone);
 
-    // Подбор кладёт находку в первую свободную клетку — ту, что была в руке.
     const PickupTakeResult got = pickup_take(reg, pool, bus, drop, id, 2u);
     CHECK(got.placed == 1u);
     CHECK(inv.slots[0].item == lamp);
@@ -415,11 +382,6 @@ void picked_up_item_lands_in_the_bag_not_the_hand() {
     CHECK(equipped_item(inv, eq, EquipSlot::Armor) == kInvalidItem);
 }
 
-// ПЕРЕПИСЬ ВЕЩЕЙ (items-as-props П0) — прибор, по которому судятся П1 и П2:
-// лежащие телом считаются на СВОЁМ слое с числом предметов, рука — только
-// валидная запись (протухший индекс и мёртвый не держат), пропы в руках — по
-// `CarriedBy`. Мутации прибора: «рука по сырому индексу» (протухшая рука
-// считается) и «мёртвые держат» — обе красят числа ниже.
 void thing_census_counts_floor_and_hands() {
     const RangedDef* def = nullptr;
     const ItemId gun = pick_rifle(def);
