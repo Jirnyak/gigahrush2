@@ -21,7 +21,7 @@ CMake+ctest, ~95k строк). Отвечай и комментируй код �
 история пинов из `CMakeLists.txt` (−2 534), tests 14 015 → 3 281; снесены 8 сюит,
 `e2e_test`, `audit_test`, стерео `world_test`, 15 функций `game_test`; законы из них
 перенесены, порядок рангов ведения — `static_assert` в `src/game/guide.h`. Каждый
-шаг: поток токенов/SPIR-V тот же или ctest 11/11.
+шаг: поток токенов/SPIR-V тот же или ctest 11/11. Потолки опускаются вслед за сносом.
 Очередь (адреса — память `tests-comments-audit-2026-12-02`, на HEAD съехали):
 (1) поблочный снос «СНЕСТИ» в оставшихся сюитах — hunt (десятиминутный прогон с
 пересказанными числами), diffusion, samosborhud, macrosim бл.5/8, monster бл.6,
@@ -34,15 +34,14 @@ status, eventsweb, budgets; (2) свернуть CHECK на экземпляр (
 «vec4[32] 592 B», `status.h` «24 bytes», сообщение static_assert «= 56» в
 `components.h`, висящие «см. выше» (gpu_timer.h, prop_pass.h, prey.h, diffusion.cpp,
 presence.cpp, floor_dress.cpp).
-**Владельцу — код игры, который гнут тесты:** ветка `kIntentNone` в
-`faction_relations.cpp` («совместимость с suite_faction2»); глобальный
-`g_forceInfinite` (`presence.cpp`) читает `rigid.cpp`, взводят только тесты;
-«keep the order» в `prop_pass.h` ради UB-инспектора `suite_props`. **Дефекты игры
-попутно:** `Needs::hpBank` пополнять некому; `door_at` — заглушка `false`
-(`rebake.cpp`); пустой цикл `NpcDied` в `main.cpp`; API без вызывающих в игре
-(diffusion_arm, room_alias, lattice_*, set_design, set_logging,
-seed_floor_population, floor_mob_count, travel_to_saved_floor, int_psi_cost_mult_e3,
-capability_e3).
+**Исполнено по слову владельца «сноси»:** три ветки кода игры, державшиеся ради
+тестов (`09240bd7`: `kIntentNone` в вражде — замер 30/30 ударов до и после на
+хрущах; `rigid.cpp` без знания о тестовом режиме; «keep the order» в
+`prop_pass.h`), мёртвые `Needs::hpBank`, `NeedsTick::recovering`, заглушка `door_at`
+(`8a363b78`, сейв v32), API без вызывающих (`28b99a3f`). **Ждёт хозяев:**
+`status_heal_mult_e3`/`status_water_drain_e3` — колонки `status.csv` без читателя
+(контент: подключить или снести); тестовые швы `seed_floor_population` (мир восьми
+сюит → перевести на `seed_floor_from_spec`) и `GpuMediumPass::set_budget`.
 
 ## БАЗИС ЯДРА — ЗАМЫКАНИЕ ФОРМ (владелец 2026-12-02, CANON S34) — ВЕКТОР ВСЕХ ЛИНИЙ
 
