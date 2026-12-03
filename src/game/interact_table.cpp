@@ -6,43 +6,45 @@ namespace giga::game {
 
 const std::array<InteractDef, kInteractCount> kInteractTable = {{
     // [0] terminal
-    InteractDef{"terminal", "СЕТЕВОЙ ТЕРМИНАЛ", "", InteractKind::Terminal, 4u},
+    InteractDef{"terminal", "СЕТЕВОЙ ТЕРМИНАЛ", "", InteractKind::Terminal, 4u, kNoCond},
     // [1] electrical_shield
-    InteractDef{"electrical_shield", "САБОТАЖ ЭЛЕКТРОЩИТА", "", InteractKind::ElectricalShield, 255u},
+    InteractDef{"electrical_shield", "САБОТАЖ ЭЛЕКТРОЩИТА", "", InteractKind::ElectricalShield, 255u, kNoCond},
     // [2] light_bulb
-    InteractDef{"light_bulb", "ЛАМПОЧКА", "", InteractKind::LightBulb, 255u},
+    InteractDef{"light_bulb", "ЛАМПОЧКА", "", InteractKind::LightBulb, 255u, kNoCond},
     // [3] corpse
-    InteractDef{"corpse", "ОБЫСКАТЬ ТРУП", "", InteractKind::Corpse, 255u},
+    InteractDef{"corpse", "ОБЫСКАТЬ ТРУП", "", InteractKind::Corpse, 255u, kNoCond},
     // [4] loot
-    InteractDef{"loot", "ПОДОБРАТЬ", "", InteractKind::Loot, 255u},
+    InteractDef{"loot", "ПОДОБРАТЬ", "", InteractKind::Loot, 255u, kNoCond},
     // [5] npc
-    InteractDef{"npc", "ПОГОВОРИТЬ", "", InteractKind::Npc, 255u},
+    InteractDef{"npc", "ПОГОВОРИТЬ", "", InteractKind::Npc, 255u, kNoCond},
     // [6] crate
-    InteractDef{"crate", "ОБЫСКАТЬ ЯЩИК", "", InteractKind::Crate, 255u},
+    InteractDef{"crate", "ОБЫСКАТЬ ЯЩИК", "", InteractKind::Crate, 255u, kNoCond},
     // [7] lift_call
-    InteractDef{"lift_call", "ВЫЗВАТЬ ЛИФТ", "", InteractKind::LiftCall, 255u},
+    InteractDef{"lift_call", "ВЫЗВАТЬ ЛИФТ", "", InteractKind::LiftCall, 255u, kNoCond},
     // [8] lift_panel
-    InteractDef{"lift_panel", "ПУЛЬТ ЛИФТА", "", InteractKind::LiftPanel, 255u},
+    InteractDef{"lift_panel", "ПУЛЬТ ЛИФТА", "", InteractKind::LiftPanel, 255u, kNoCond},
     // [9] workbench
-    InteractDef{"workbench", "ВЕРСТАК", "", InteractKind::Workbench, 1u},
+    InteractDef{"workbench", "ВЕРСТАК", "", InteractKind::Workbench, 1u, kNoCond},
     // [10] lathe
-    InteractDef{"lathe", "СТАНОК", "", InteractKind::Lathe, 2u},
+    InteractDef{"lathe", "СТАНОК", "", InteractKind::Lathe, 2u, kNoCond},
     // [11] lab_bench
-    InteractDef{"lab_bench", "ЛАБСТОЛ", "", InteractKind::LabBench, 3u},
+    InteractDef{"lab_bench", "ЛАБСТОЛ", "", InteractKind::LabBench, 3u, kNoCond},
     // [12] serve
-    InteractDef{"serve", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u},
+    InteractDef{"serve", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u, kNoCond},
     // [13] kitchen_stove
-    InteractDef{"kitchen_stove", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u},
+    InteractDef{"kitchen_stove", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u, kNoCond},
     // [14] kitchen_table
-    InteractDef{"kitchen_table", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u},
+    InteractDef{"kitchen_table", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u, kNoCond},
     // [15] toilet_pan
-    InteractDef{"toilet_pan", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u},
+    InteractDef{"toilet_pan", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u, kNoCond},
     // [16] bed_cot
-    InteractDef{"bed_cot", "ИСПОЛЬЗОВАТЬ", "bed", InteractKind::Serve, 255u},
+    InteractDef{"bed_cot", "ИСПОЛЬЗОВАТЬ", "bed", InteractKind::Serve, 255u, kNoCond},
     // [17] sofa
-    InteractDef{"sofa", "ИСПОЛЬЗОВАТЬ", "seat", InteractKind::Serve, 255u},
+    InteractDef{"sofa", "ИСПОЛЬЗОВАТЬ", "seat", InteractKind::Serve, 255u, kNoCond},
     // [18] sink
-    InteractDef{"sink", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u},
+    InteractDef{"sink", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u, kNoCond},
+    // [19] safe
+    InteractDef{"safe", "ОТКРЫТЬ СЕЙФ", "", InteractKind::Crate, 255u, 0},
 }};
 
 const std::array<const char*, kInteractCount> kInteractIds = {{
@@ -65,6 +67,7 @@ const std::array<const char*, kInteractCount> kInteractIds = {{
     "bed_cot",
     "sofa",
     "sink",
+    "safe",
 }};
 
 const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount> kInteractVerbs = {{
@@ -87,6 +90,7 @@ const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount> kInteract
     {{17, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bed_cot
     {{10, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // sofa
     {{0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // sink
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // safe
 }};
 
 const std::array<std::uint8_t, kInteractCount> kInteractCraftStations = {{
@@ -109,6 +113,7 @@ const std::array<std::uint8_t, kInteractCount> kInteractCraftStations = {{
     255u,  // bed_cot
     255u,  // sofa
     255u,  // sink
+    255u,  // safe
 }};
 
 const std::array<std::uint16_t, kInteractKindCount> kInteractKindDefaultRow = {{

@@ -434,7 +434,8 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                     for (auto ce : reg.view<Container, const Transform>()) {
                         if (left == 0) break;
                         const Transform& ct = reg.get<const Transform>(ce);
-                        if (ct.layer != bodyLayer) continue;
+                        if (ct.layer != bodyLayer || container_lock(reg, ce) != kNoCond)
+                            continue;
                         const int cx = wrap_macro(static_cast<int>(std::floor(ct.pos.x / cs)));
                         const int cy = wrap_macro(static_cast<int>(std::floor(ct.pos.y / cs)));
                         const int cz = wrap_macro(static_cast<int>(std::floor(ct.pos.z / cs)));

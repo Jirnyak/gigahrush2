@@ -66,7 +66,7 @@ Lying best_lying(Registry& reg, const FloorRooms& fr, RoomId room, LayerId layer
     Lying out;
     if (verb >= kVerbCount) return out;
     for (auto [e, c, t] : reg.view<Container, const Transform>().each()) {
-        if (t.layer != layer) continue;
+        if (t.layer != layer || container_lock(reg, e) != kNoCond) continue;
         if (room_at_pos(fr, t.pos) != room) continue;
         best_in_slots(c.inv.slots, kInvSlots, verb, e, out);
     }

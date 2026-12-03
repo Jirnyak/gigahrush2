@@ -54,7 +54,7 @@ void rooms_supply_rebuild(FloorRooms& fr, Registry& reg, LayerId layer) {
 
     // ЗАПАС: содержимое контейнеров (ящики и трупы — один Container).
     for (auto [e, c, t] : reg.view<const Container, const Transform>().each()) {
-        if (t.layer != layer) continue;
+        if (t.layer != layer || container_lock(reg, e) != kNoCond) continue;
         const RoomId room = room_at_pos(fr, t.pos);
         for (const ItemSlot& s : c.inv.slots)
             if (s.item != 0 && s.count > 0)

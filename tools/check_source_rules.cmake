@@ -529,6 +529,8 @@ _giga_csv_vs_header("data/effects.csv" "src/game/effect_table.h"
 # Перки (S34 Б8): номер строки — бит листа, едет в сейве строкой пула.
 _giga_csv_vs_header("data/perks.csv" "src/game/perk_table.h"
     "kPerkCount[ \t]*=[ \t]*([0-9]+)" "perk")
+_giga_csv_vs_header("data/conditions.csv" "src/game/condition_table.h"
+    "kCondCount[ \t]*=[ \t]*([0-9]+)" "condition")
 
 # ---- Rule: решёточная таксономия комнат МЕРТВА (rooms-object F) -------------
 # Комнаты — объекты модуля (game/room.h, roomAt-раскраска); хеш «вида» по

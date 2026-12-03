@@ -8,6 +8,7 @@
 #include "game/inventory.h"
 #include "game/container_kind.h"
 #include "game/floor_spec.h"
+#include "game/interact_table.h"
 #include "world/level_stack.h"
 
 namespace giga::game {
@@ -22,6 +23,17 @@ inline constexpr std::uint8_t kContainerCapPct[static_cast<std::size_t>(
     100,  // Safe        — the full band cap; this is what "deep is richer" means
     45,   // WeaponCrate
 };
+
+constexpr InteractId container_interact(ContainerKind kind) {
+    switch (kind) {
+        case ContainerKind::Safe: return InteractId::Safe;
+        case ContainerKind::PublicBox:
+        case ContainerKind::RoomStash:
+        case ContainerKind::WeaponCrate:
+        case ContainerKind::Count: break;
+    }
+    return InteractId::Crate;
+}
 
 inline constexpr int kContainerRollSlots = 4;
 
@@ -46,6 +58,8 @@ std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
                                      std::uint32_t cap);
 
 bool container_mark_opened(Registry& reg, Entity e, Container& c);
+
+CondId container_lock(const Registry& reg, Entity e);
 
 std::uint16_t container_take_slot(Registry& reg, Entity box, Inventory& to,
                                   int slot);

@@ -191,7 +191,7 @@ std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
     std::uint32_t want = container_budget(fr->size());
     if (cap && want > cap) want = cap;
 
-    std::uint32_t made = 0, noSpot = 0, wet = 0, refused = 0;
+    std::uint32_t made = 0, noSpot = 0, wet = 0, refused = 0, locked = 0;
     StandSpot spot;
     for (std::uint32_t i = 0; i < want; ++i) {
         const std::uint32_t h = giga::hash_u32(seed ^ (i * 0x85ebca6bu));
@@ -221,14 +221,16 @@ std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
             ++refused;
             continue;
         }
-        attach_prop_interact(reg, e, InteractId::Crate);
+        const ContainerKind kind = pick_kind(spec, giga::hash_u32(h ^ 0x5bf03635u));
+        attach_prop_interact(reg, e, container_interact(kind));
         reg.emplace<Container>(
-            e, roll_in_room(pick_kind(spec, giga::hash_u32(h ^ 0x5bf03635u)), floorNumber,
-                            giga::hash_u32(h ^ 0xc2b2ae35u)));
+            e, roll_in_room(kind, floorNumber, giga::hash_u32(h ^ 0xc2b2ae35u)));
+        if (container_lock(reg, e) != kNoCond) ++locked;
         ++made;
     }
-    std::printf("[crates] floor %d: %u of %u (no spot %u, wet %u, refused %u)\n",
-                floorNumber, made, want, noSpot, wet, refused);
+    std::printf("[crates] floor %d: %u of %u (no spot %u, wet %u, refused %u), "
+                "под замком %u\n",
+                floorNumber, made, want, noSpot, wet, refused, locked);
     return made;
 }
 
@@ -243,6 +245,12 @@ bool container_mark_opened(Registry& reg, Entity e, Container& c) {
     return true;
 }
 
+CondId container_lock(const Registry& reg, Entity e) {
+    const Interactable* ia = reg.try_get<Interactable>(e);
+    return ia != nullptr && interact_valid(ia->row) ? interact_def(ia->row).need
+                                                    : kNoCond;
+}
+
 std::uint16_t container_take_slot(Registry& reg, Entity box, Inventory& to,
                                   int slot) {
     if (!reg.valid(box) || slot < 0 || slot >= kInvSlots) return 0;
@@ -255,7 +263,8 @@ std::uint16_t container_take_slot(Registry& reg, Entity box, Inventory& to,
         inventory_give(to, sl.item, sl.count, sl.condition);
     const std::uint16_t moved = static_cast<std::uint16_t>(sl.count - unplaced);
     if (moved == 0) return 0; // сумка полна — остаток в ящике
-    supply_item_at(reg, t->pos, sl.item, -static_cast<int>(moved));
+    if (container_lock(reg, box) == kNoCond)
+        supply_item_at(reg, t->pos, sl.item, -static_cast<int>(moved));
     sl.count = unplaced;
     if (sl.count == 0) sl = ItemSlot{};
     return moved;
@@ -268,7 +277,8 @@ bool container_put_one(Registry& reg, Entity box, ItemSlot& from) {
     const Transform* t = reg.try_get<const Transform>(box);
     if (c == nullptr || t == nullptr) return false;
     if (inventory_give(c->inv, from.item, 1, from.condition) != 0) return false;
-    supply_item_at(reg, t->pos, from.item, +1);
+    if (container_lock(reg, box) == kNoCond)
+        supply_item_at(reg, t->pos, from.item, +1);
     if (--from.count == 0) from = ItemSlot{};
     return true;
 }

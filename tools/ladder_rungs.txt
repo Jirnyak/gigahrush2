@@ -112,6 +112,7 @@ xp                  L7
 faction_relations   L8   # СМЕШАННЫЙ: драка по вражде — ступень тел
 witness             L8   # СМЕШАННЫЙ: дверь факта deed_publish зовут снизу
 chronicle           L8
+condition           L8   # оценщик условия: строка conditions.csv в момент вопроса (S34 Б10)
 rumour              L8
 
 # --- T ТАБЛИЦЫ -------------------------------------------------------------------
@@ -119,6 +120,9 @@ action_table        T
 body_look           T    # меш и слой части по виду: функции над таблицей силуэтов (И5в)
 body_mesh_table     T    # кодоген gen_mesh_pack: силуэт × сегмент -> номер меша (И5)
 container_kind      T
+condition_atom      T    # словарь атомов и ролей условия (S34 Б10)
+condition_table     T    # кодоген gen_condition_table: строки conditions.csv
+object_ref          T    # адрес объекта: род + номер (S34 Б3)
 look_table          T    # кодоген gen_look_table: «кто что носит» (И5в+г)
 damage_channel      T    # словарь каналов урона: номер, не закон
 effect_table        T    # кодоген gen_effect_table: строки effects.csv (S34 Б5)

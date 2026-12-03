@@ -155,6 +155,7 @@ set(GIGA_CSV_COVERED
     # `perks.csv` (CANON S34 Б8, З5, 2026-12-03) — тем же коммитом: столбцы читают
     # свёртка величины, законы перка в rpg и консоль.
     "perks.csv"
+    "conditions.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -231,6 +232,9 @@ set(GIGA_CSV_COLUMNS
     "perks.csv:effects:LIVE:body_quantity"
     "perks.csv:weight:LIVE:pick_perk"
     "perks.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
+    "conditions.csv:id:LIVE:kCondIds"
+    "conditions.csv:atoms:LIVE:cond_eval"
+    "conditions.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
     "actions.csv:id:GEN:ключ действия — по нему кодоген делает kAct* и kActionIds"
     "actions.csv:name:LIVE:kActionNames"
     # Два столбца приехали 2026-11-08 ВМЕСТЕ СО СВОИМ ЧИТАТЕЛЕМ (S24, цикл
@@ -342,7 +346,7 @@ set(GIGA_CSV_COLUMNS
     "lights.csv:cone_deg:LIVE:.coneDeg"
     "lights.csv:flicker:LIVE:.flicker"
     "lights.csv:note:GEN:комментарий у строки таблицы lights.csv"
-    # --- data/interactables.csv: 8 столбцов (CANON S32 П4б 2026-12-01) ----
+    # --- data/interactables.csv: 9 столбцов (CANON S32 П4б, S34 Б10) ----
     "interactables.csv:id:GEN:ключ строки смысла interactables.csv"
     "interactables.csv:cpp_name:GEN:имя константы перечисления InteractId"
     "interactables.csv:kind:GEN:вид поведения из закрытого словаря InteractKind"
@@ -350,6 +354,7 @@ set(GIGA_CSV_COLUMNS
     "interactables.csv:verbs:LIVE:kInteractVerbs"
     "interactables.csv:craft_station:LIVE:interact_craft_station"
     "interactables.csv:pose_node:WRITEONLY:.poseNode"
+    "interactables.csv:requires:LIVE:container_lock"
     "interactables.csv:note:GEN:комментарий у строки таблицы interactables.csv"
     # --- data/props.csv: 15 столбцов модели (CANON S32 П4г 2026-12-01) ----
     "props.csv:id:GEN:slug строки props.csv — ключ PropId + kPropIds"

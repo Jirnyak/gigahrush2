@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include "game/condition_table.h"
 #include "game/verb_table.h"  // kVerbCount
 
 namespace giga::game {
@@ -54,10 +55,11 @@ enum class InteractId : std::uint16_t {
     BedCot = 16,
     Sofa = 17,
     Sink = 18,
+    Safe = 19,
     Count
 };
 
-inline constexpr std::uint16_t kInteractCount = 19u;
+inline constexpr std::uint16_t kInteractCount = 20u;
 inline constexpr std::uint16_t kNoInteractId = 0xFFFFu;
 inline constexpr InteractId kNoInteract = static_cast<InteractId>(kNoInteractId);
 inline constexpr std::uint8_t kNoCraftStation = 255u;
@@ -68,6 +70,7 @@ struct InteractDef {
     const char* poseNode;
     InteractKind kind;
     std::uint8_t craftStation;
+    CondId need;
 };
 
 extern const std::array<InteractDef, kInteractCount> kInteractTable;

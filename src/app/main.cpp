@@ -77,6 +77,7 @@
 #include "game/dice.h"
 #include "game/economy.h"
 #include "game/craft.h"
+#include "game/condition.h"
 #include "game/container.h"
 #include "game/combat.h"
 #include "game/effect.h"
@@ -5313,6 +5314,43 @@ int main(int argc, char** argv) {
                                      static_cast<unsigned>(kind),
                                      game::mob_hit_effects(kind).size(), bodies);
                         shotActionConsumed = true;
+                    } else if (!shotActionConsumed && shotAction == "zamok" &&
+                               shotFramesSeen >= 450 && reg.valid(player)) {
+                        std::uint32_t boxes = 0, locked = 0;
+                        Entity safe = entt::null;
+                        for (auto ce : reg.view<const game::Container, const Transform>()) {
+                            if (reg.get<const Transform>(ce).layer != activeLayer) continue;
+                            ++boxes;
+                            if (game::container_lock(reg, ce) == game::kNoCond) continue;
+                            ++locked;
+                            if (safe == entt::null) safe = ce;
+                        }
+                        const auto* nr = reg.try_get<game::NpcRef>(player);
+                        if (safe != entt::null && nr != nullptr && pool.valid(nr->id)) {
+                            const game::CondId lock = game::container_lock(reg, safe);
+                            const game::CondCtx cc{&reg, &pool, player};
+                            game::Inventory& bag = pool.inventory(nr->id);
+                            const game::Inventory saved = bag;
+                            const game::ItemId key = game::item_by_string("key");
+                            for (game::ItemSlot& s : bag.slots)
+                                if (s.item == key) s = game::ItemSlot{};
+                            const bool before = game::cond_eval(cc, lock);
+                            (void)game::inventory_give(bag, key, 1);
+                            const bool after = game::cond_eval(cc, lock);
+                            bag = saved;
+                            std::fprintf(stderr,
+                                         "[замок] ПРИБОР: ящиков %u, под замком %u; "
+                                         "условие %s без ключа %d, с ключом %d; "
+                                         "сумка возвращена, своих ключей %lld\n",
+                                         boxes, locked, game::kCondIds[lock],
+                                         before ? 1 : 0, after ? 1 : 0,
+                                         static_cast<long long>(
+                                             game::inventory_count(bag, key)));
+                        } else {
+                            std::fprintf(stderr, "[замок] ПРИБОР: ящиков %u, под замком %u\n",
+                                         boxes, locked);
+                        }
+                        shotActionConsumed = true;
                     } else if (!shotActionConsumed && shotAction == "nuzhdy" &&
                                shotFramesSeen >= 450) {
                         std::uint32_t roomsWith[game::kVerbCount] = {};
@@ -6556,8 +6594,22 @@ int main(int argc, char** argv) {
                                  reg.all_of<game::Container>(aimed))
                                     ? aimed
                                     : entt::null;
-                            if (bestBox != entt::null) {
+                            const game::CondId lock =
+                                bestBox != entt::null
+                                    ? game::container_lock(reg, bestBox)
+                                    : game::kNoCond;
+                            if (bestBox != entt::null &&
+                                !game::cond_eval({&reg, &pool, player}, lock)) {
                                 handled = true;
+                                std::snprintf(deedNote, sizeof deedNote, "Заперто.");
+                                deedNoteAt = simTick;
+                                std::fprintf(stderr, "[замок] отказ: условие %s ложно\n",
+                                             game::kCondIds[lock]);
+                            } else if (bestBox != entt::null) {
+                                handled = true;
+                                if (lock != game::kNoCond)
+                                    std::fprintf(stderr, "[замок] открыт: условие %s\n",
+                                                 game::kCondIds[lock]);
                                 lootEntity = bestBox;
                                 lootIsCorpse = false;
                                 lootIsBarter = false;
