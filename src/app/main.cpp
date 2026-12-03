@@ -3136,6 +3136,7 @@ int main(int argc, char** argv) {
                      ? game::embody_as_player(reg, pool, pid, nl)
                      : lr.player;
         if (pid != game::kInvalidNpc) {
+            streamer.add_body(registry, savedFloor, player);
             game::apply_player_snapshot(pool, pid, runState.player);
             reg.emplace_or_replace<game::Equipped>(player, runState.player.eq);
             game::sync_armour(reg, pool, player);

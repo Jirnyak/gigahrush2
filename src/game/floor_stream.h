@@ -66,6 +66,8 @@ public:
     void unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
                 NpcPool& pool, int number);
 
+    void add_body(const FloorRegistry& reg, int number, Entity e);
+
     void keep_only(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
                    NpcPool& pool, int activeNumber);
 

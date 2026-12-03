@@ -378,6 +378,11 @@ void FloorStreamer::unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
     (void)stack;
 }
 
+void FloorStreamer::add_body(const FloorRegistry& reg, int number, Entity e) {
+    const ModuleId m = reg.module_at(number);
+    if (m != kInvalidModule && e != entt::null) modules_[m].bodies.push_back(e);
+}
+
 const AntourageBake* FloorStreamer::antourage_at(const FloorRegistry& reg,
                                                  int number) const {
     ModuleId m = reg.module_at(number);
@@ -439,8 +444,7 @@ RideResult FloorStreamer::teleport(LevelStack& stack, FloorRegistry& reg,
     if (!ride.moved) return ride;
 
 
-    ModuleId dm = reg.module_at(toFloor);
-    if (dm != kInvalidModule) modules_[dm].bodies.push_back(ride.player);
+    add_body(reg, toFloor, ride.player);
     keep_only(stack, reg, ecs, pool, toFloor);
     return ride;
 }
