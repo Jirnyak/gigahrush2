@@ -108,7 +108,7 @@ public:
     // --- сейв: едут факты, цепи пересобираются (закон 5) --------------------
     // Выложить живые факты от СТАРОГО к СВЕЖЕМУ (`out` очищается).
     void save_facts(std::vector<Fact>& out) const;
-    bool load_facts(const Fact* facts, std::size_t n, std::uint64_t now);
+    bool load_facts(const Fact* facts, std::size_t n);
 
     static std::uint32_t bucket_of(RoomId room) {
         return static_cast<std::uint32_t>(room) & (kBuckets - 1u);

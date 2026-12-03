@@ -32,6 +32,7 @@
 #include "core/math.h"
 #include "game/mob_table.h"
 #include "core/tick.h"
+#include "core/watch.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
@@ -2221,7 +2222,6 @@ int main(int argc, char** argv) {
     bool running = true;
     float simAccum = 0.0f;
     unsigned long long stuckDroppedTicks = 0;
-    double simNow = 0.0;
     std::uint64_t prevTicks = SDL_GetPerformanceCounter();
     const double freq = static_cast<double>(SDL_GetPerformanceFrequency());
 
@@ -2595,10 +2595,11 @@ int main(int argc, char** argv) {
             runState.ranged = game::PlayerRanged{};
         }
         runState.kills = kills;
+        runState.simTick = simTick;
         if (const auto* act = reg.try_get<game::Acting>(player))
-            runState.acting = game::acting_snap(*act, simTick);
+            runState.acting = *act;
         else
-            runState.acting = game::ActingSnap{};
+            runState.acting = game::Acting{};
         runState.status = playerStatus;
         runState.samosbor = samosbor;
         runState.fastTravel = fastTravel;
@@ -2916,7 +2917,6 @@ int main(int argc, char** argv) {
         runState = game::SaveState{};
         game::record_floor(ledger, currentFloor);
         simTick = 0;
-        simNow = 0.0;
         simAccum = 0.0f;
         sbRng = game::SamosborRng{0x5A303B0Du};
         samosbor = game::samosbor_new_game(sbRng);
@@ -3095,6 +3095,9 @@ int main(int argc, char** argv) {
         clothClockReset = true;
 
         runState = in;
+        mask_churn_report(g_maskChurnFloor);
+        bus.clear();
+        simTick = runState.simTick;
         const int savedFloor = runState.player.floorNumber;
         const std::uint8_t scx = runState.player.cx;
         const std::uint8_t scy = runState.player.cy;
@@ -3148,18 +3151,15 @@ int main(int argc, char** argv) {
             if (runState.kills != 0u)
                 reg.emplace_or_replace<game::PlayerMelee>(
                     player, game::PlayerMelee{runState.kills});
-            const game::Acting restoredAct =
-                game::acting_restore(runState.acting, simTick);
-            if (game::acting_any(restoredAct, simTick))
-                reg.emplace_or_replace<game::Acting>(player, restoredAct);
+            if (game::acting_open(runState.acting, simTick))
+                reg.emplace_or_replace<game::Acting>(player, runState.acting);
             else if (reg.all_of<game::Acting>(player))
                 reg.remove<game::Acting>(player);
         }
         playerStatus = runState.status;
         samosbor = runState.samosbor;
         fastTravel = runState.fastTravel;
-        if (!chron.load_facts(runState.facts.data(), runState.facts.size(),
-                              simTick)) {
+        if (!chron.load_facts(runState.facts.data(), runState.facts.size())) {
             std::fprintf(stderr,
                          "[load] летопись отвергнута (%zu фактов, порядок seq "
                          "не возрастает) — мир начинает помнить заново\n",
@@ -3222,7 +3222,10 @@ int main(int argc, char** argv) {
                           static_cast<unsigned>(pool.alive()));
         }
         saveLineAt = simTick;
-        std::fprintf(stderr, "[load] %s\n", saveLine);
+        std::fprintf(stderr, "[load] %s; тик %llu, вахта %llu, фаза света %d\n",
+                     saveLine, static_cast<unsigned long long>(simTick),
+                     static_cast<unsigned long long>(watch_watch(simTick)),
+                     watch_light_phase(simTick));
         if (shell.screen != AppScreen::Playing) menu_start_playing();
     };
 
@@ -3785,7 +3788,10 @@ int main(int argc, char** argv) {
                               "ОШИБКА СОХРАНЕНИЯ: не удалось записать %s", runPath);
             }
             saveLineAt = simTick;
-            std::fprintf(stderr, "[save] %s\n", saveLine);
+            std::fprintf(stderr, "[save] %s; тик %llu, вахта %llu, фаза света %d\n",
+                         saveLine, static_cast<unsigned long long>(simTick),
+                         static_cast<unsigned long long>(watch_watch(simTick)),
+                         watch_light_phase(simTick));
         } else if (saveWanted && liftRide != LiftRide::Idle) {
             saveWanted = false;
             std::snprintf(deedNote, sizeof(deedNote), "Подождите окончания поездки на лифте");
@@ -4357,6 +4363,8 @@ int main(int argc, char** argv) {
             int guard = 0;
             const auto profTickT0 = prof_now();
             while (simAccum >= kSimDt && guard++ < 8) {
+                const double simNow =
+                    static_cast<double>(simTick) * static_cast<double>(kSimDt);
                 const auto profNoiseT0 = prof_now();
                 game::noise_step(noiseField,
                                  static_cast<std::uint32_t>(kSimDt * 1000.0f + 0.5f));
@@ -7134,7 +7142,6 @@ int main(int argc, char** argv) {
                                  macroStats.departures, macroStats.arrivals,
                                  macroStats.inTransit, macroStats.reserveRemaining);
                 }
-                simNow += kSimDt;
                 simAccum -= kSimDt;
             }
             // Раз за кадр после всех тиков и до сборки тел рендером: решения тика позу не читают
@@ -8661,8 +8668,9 @@ int main(int argc, char** argv) {
         ++g_profSpans;  // см. объявление: сторож однокадровости разбора
         if (renderer.begin_frame_cmd(window)) {
             VkCommandBuffer cmd = renderer.current_cmd();
-            // float: шаг меньше 1 мс до 2^14 с ≈ 4.5 ч непрерывной игры, дальше мерцание грубеет
-            float currentTimeSec = static_cast<float>(simTick) * kSimDt;
+            // по модулю цикла: часы едут в сейв, а float за часы игры теряет миллисекунды и мерцание грубеет
+            float currentTimeSec =
+                static_cast<float>(simTick & (kCycleTicks - 1)) * kSimDt;
 
             renderer.timer.pass_begin(cmd, gpu::GpuPass::LightGrid);
             if (lightGrid.ready() && !skip_pass("lightgrid")) {

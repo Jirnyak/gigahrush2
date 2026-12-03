@@ -709,7 +709,7 @@ if(GIGA_BUILD_TESTS)
     giga_target_flags(game_test OFF)
     add_test(NAME game_test COMMAND game_test)
     set_tests_properties(game_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "game_test: 225757 checks, 0 failures")
+        PASS_REGULAR_EXPRESSION "game_test: 225740 checks, 0 failures")
 
 
 
@@ -875,7 +875,7 @@ if(GIGA_BUILD_TESTS)
         COMMAND ${CMAKE_COMMAND} -DGIGA_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_row_law.cmake)
     set_tests_properties(row_law PROPERTIES
-        PASS_REGULAR_EXPRESSION "GIGA_ROW_LAW=PASS structs=38 contours=38")
+        PASS_REGULAR_EXPRESSION "GIGA_ROW_LAW=PASS structs=36 contours=36")
 
     # АДРЕСА В КАРТЕ КОДА. Правило SKELETON.md — «утверждение без адреса не
     # строка этого файла», и без прибора оно держится памятью агента, то есть не

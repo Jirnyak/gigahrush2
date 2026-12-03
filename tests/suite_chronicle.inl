@@ -169,14 +169,12 @@ static void test_chronicle_save_rebuilds_chains() {
 
     Chronicle back;
     back.init();
-    // Загрузка на ЖИВЫЕ часы: пачка перебазируется, возрасты сохраняются.
-    const std::uint64_t nowAfterLoad = 1'000'000u;
-    CHECK(back.load_facts(wire.data(), wire.size(), nowAfterLoad));
+    const std::uint64_t nowAfterLoad = 250u;
+    CHECK(back.load_facts(wire.data(), wire.size()));
     CHECK(back.live() == 4);
     CHECK(back.filed() == wire.back().seq + 1u);
-    // Возрасты точные: самый свежий лёг на now, остальные — на свою разность.
-    CHECK(back.bucket_head(roomA)->tick == nowAfterLoad);
-    CHECK(back.at(wire[0].seq)->tick == nowAfterLoad - 150u); // 250 − 100
+    CHECK(back.bucket_head(roomA)->tick == 250u);
+    CHECK(back.at(wire[0].seq)->tick == 100u);
     // Ответы совпадают с теми, что давала живая летопись в свой момент.
     CHECK(chronicle_near(back, 0, roomA, nowAfterLoad) ==
           chronicle_near(ch, 0, roomA, 250u));
@@ -197,22 +195,23 @@ static void test_chronicle_save_rebuilds_chains() {
     broken[1].seq = s0;
     Chronicle refused;
     refused.init();
-    CHECK(!refused.load_facts(broken.data(), broken.size(), nowAfterLoad));
+    CHECK(!refused.load_facts(broken.data(), broken.size()));
     CHECK(refused.live() == 0);
     std::vector<Fact> gapped = wire;
     gapped[2].seq += 100u;
     gapped[3].seq += 100u;
-    CHECK(!refused.load_facts(gapped.data(), gapped.size(), nowAfterLoad));
+    CHECK(!refused.load_facts(gapped.data(), gapped.size()));
     // Пустая пачка — законная загрузка (новый мир), а не отказ.
-    CHECK(refused.load_facts(nullptr, 0, nowAfterLoad));
+    CHECK(refused.load_facts(nullptr, 0));
 
     std::vector<Fact> late;
     for (std::uint32_t i = 0; i < 10u; ++i)
         late.push_back(Fact{500u + i, 5000u + i, kFactNone, i, kInvalidNpc, 2,
                             static_cast<RoomId>(30u + i), kVerbKill, {}});
+    const std::uint64_t lateNow = 510u;
     Chronicle resumed;
     resumed.init();
-    CHECK(resumed.load_facts(late.data(), late.size(), nowAfterLoad));
+    CHECK(resumed.load_facts(late.data(), late.size()));
     CHECK(resumed.live() == 10u);
     CHECK(resumed.forgotten() == 5000u);
     CHECK(resumed.filed() == 5010u);
@@ -220,12 +219,12 @@ static void test_chronicle_save_rebuilds_chains() {
     CHECK(resumed.at(4999u) == nullptr);
     CHECK(resumed.alive(5000u));
     // «Недавно» видит РОВНО десять убийств, а не кольцо пустых слотов.
-    CHECK(chronicle_recent(resumed, kVerbKill, nowAfterLoad) == 10u);
-    CHECK(chronicle_near(resumed, 2, 35u, nowAfterLoad) == 1u);
+    CHECK(chronicle_recent(resumed, kVerbKill, lateNow) == 10u);
+    CHECK(chronicle_near(resumed, 2, 35u, lateNow) == 1u);
     // Подшивка продолжает счёт с сохранённого номера, а не с нуля.
-    CHECK(resumed.file(nowAfterLoad, kVerbRob, 7u, kInvalidNpc, 2, 35u));
+    CHECK(resumed.file(lateNow, kVerbRob, 7u, kInvalidNpc, 2, 35u));
     CHECK(resumed.filed() == 5011u);
-    CHECK(chronicle_near(resumed, 2, 35u, nowAfterLoad) == 2u);
+    CHECK(chronicle_near(resumed, 2, 35u, lateNow) == 2u);
 
     // КРУГ ЧЕРЕЗ RUN.SAV (v27): секция фактов едет и возвращается байт в байт
     // по значащим полям — ширина 25 Б на факт, не sizeof(Fact).

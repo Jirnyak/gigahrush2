@@ -10,15 +10,15 @@ static void test_action_busy_is_a_question() {
     // Свежий носитель свободен всеми слотами.
     for (std::size_t i = 0; i < kActSlotCount; ++i)
         CHECK(!act_busy(a.slot[i], 0u));
-    CHECK(!acting_any(a, 0u));
+    CHECK(!acting_open(a, 0u));
 
     CHECK(acting_begin(a, ActSlot::Body, kActSwing, /*dur*/ 10, /*apply*/ 0, 100u));
     CHECK(acting_busy(a, ActSlot::Body, 100u));
     CHECK(acting_busy(a, ActSlot::Body, 109u));
     CHECK(!acting_busy(a, ActSlot::Body, 110u)); // окно кончилось РОВНО тут
     CHECK(!acting_busy(a, ActSlot::Body, 1000u));
-    CHECK(acting_any(a, 100u));
-    CHECK(!acting_any(a, 110u));
+    CHECK(acting_open(a, 100u));
+    CHECK(!acting_open(a, 110u));
     // Чем занят — род из строки; свободный слот отвечает «ничем».
     CHECK(acting_what(a, ActSlot::Body, 100u) == kActSwing);
     CHECK(acting_what(a, ActSlot::Body, 110u) == kActionCount);
@@ -237,44 +237,6 @@ static void test_action_ms_matches_the_dead_decrement() {
     CHECK(ms_to_ticks(520u) == 65u); // 0.52 с макарова делится ровно
 }
 
-static void test_action_snapshot_rides_the_remainder() {
-    Acting a{};
-    CHECK(acting_begin(a, ActSlot::HandL, kActReload, 100, 0, 1000u, /*item*/ 42u));
-    CHECK(acting_begin(a, ActSlot::Body, kActShot, 40, 10, 1000u));
-    CHECK(acting_take_apply(a, ActSlot::Body, 1010u));
-
-    // Снимаем на тике 1030: руке осталось 70, телу 10, контакт у тела снят.
-    const ActingSnap s = acting_snap(a, 1030u);
-    CHECK(s.slot[0].durTicks == 100);
-    CHECK(s.slot[0].remainTicks == 70);
-    CHECK(s.slot[0].action == kActReload);
-    CHECK(s.slot[0].item == 42u);
-    CHECK(s.slot[1].remainTicks == 0);   // свободная рука едет нулями
-    CHECK(s.slot[2].remainTicks == 10);
-    CHECK(s.slot[2].applied == 1);
-
-    const Acting back = acting_restore(s, /*now*/ 7u);
-    CHECK(acting_what(back, ActSlot::HandL, 7u) == kActReload);
-    CHECK(act_slot(back, ActSlot::HandL).item == 42u);
-    CHECK(acting_busy(back, ActSlot::HandL, 76u));
-    CHECK(!acting_busy(back, ActSlot::HandL, 77u));   // 7 + 70 остатка
-    CHECK(!acting_busy(back, ActSlot::HandR, 7u));
-    CHECK(acting_busy(back, ActSlot::Body, 16u));
-    CHECK(!acting_busy(back, ActSlot::Body, 17u));
-    CHECK(acting_applied(back, ActSlot::Body));       // контакт не падает дважды
-    CHECK(!acting_take_apply(const_cast<Acting&>(back), ActSlot::Body, 16u));
-
-    // Пустой снимок — свободный носитель, а не занятый нулями.
-    const Acting empty = acting_restore(ActingSnap{}, 500u);
-    CHECK(!acting_any(empty, 500u));
-    // Битый снимок (остаток больше окна) не делает занятость длиннее окна.
-    ActingSnap bad{};
-    bad.slot[0] = ActWindowSnap{10u, 99u, 0u, kActShoot, 0u};
-    const Acting fixed = acting_restore(bad, 0u);
-    CHECK(act_slot(fixed, ActSlot::HandL).durTicks == 10);
-    CHECK(!acting_busy(fixed, ActSlot::HandL, 10u));
-}
-
 } // namespace action_suite
 
 static void test_action_all() {
@@ -284,5 +246,4 @@ static void test_action_all() {
     action_suite::test_action_break_is_one_door();
     action_suite::test_action_slots_are_independent();
     action_suite::test_action_ms_matches_the_dead_decrement();
-    action_suite::test_action_snapshot_rides_the_remainder();
 }

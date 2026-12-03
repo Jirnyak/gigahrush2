@@ -14,6 +14,7 @@ namespace giga::game {
 inline constexpr std::uint64_t kChurnWindowTicks = 250;
 
 struct MaskChurn {
+    std::uint64_t base = 0;
     std::uint64_t records = 0;          // клетко-записей всего
     std::vector<std::uint8_t> seen;     // kMacroCells: клетка менялась хоть раз
     // На колонну (пару поперечных осей) — 128 бит: какие слои вдоль низа
@@ -24,11 +25,17 @@ struct MaskChurn {
     std::vector<std::uint32_t> gone;    // битов погасло в окне
 };
 
+inline std::size_t mask_churn_window(MaskChurn& c, std::uint64_t tick) {
+    if (c.window.empty() && c.laid.empty())
+        c.base = tick - tick % kChurnWindowTicks;
+    return static_cast<std::size_t>((tick - c.base) / kChurnWindowTicks);
+}
+
 // Учесть знак: сколько битов маски встало и сколько погасло в этом кадре шва.
 inline void mask_churn_bits(MaskChurn& c, std::uint32_t laidBits,
                             std::uint32_t goneBits, std::uint64_t tick) {
     if (laidBits == 0 && goneBits == 0) return;
-    const std::size_t w = static_cast<std::size_t>(tick / kChurnWindowTicks);
+    const std::size_t w = mask_churn_window(c, tick);
     if (c.laid.size() <= w) {
         c.laid.resize(w + 1, 0);
         c.gone.resize(w + 1, 0);
@@ -46,7 +53,7 @@ inline void mask_churn_add(MaskChurn& c, const std::uint32_t* cells,
         c.seen.assign(kMacroCells, 0);
         c.depth.assign(static_cast<std::size_t>(kMacroDim) * kMacroDim * 2, 0);
     }
-    const std::size_t w = static_cast<std::size_t>(tick / kChurnWindowTicks);
+    const std::size_t w = mask_churn_window(c, tick);
     if (c.window.size() <= w) c.window.resize(w + 1, 0);
     c.window[w] += static_cast<std::uint32_t>(n);
     c.records += n;

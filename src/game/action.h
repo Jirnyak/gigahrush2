@@ -38,8 +38,7 @@ inline const ActWindow& act_slot(const Acting& a, ActSlot s) {
     return a.slot[static_cast<std::size_t>(s)];
 }
 
-// Сколько тиков прошло с начала окна. Часы НЕ ИДУТ НАЗАД: тик из прошлого
-// (загрузка, перебазирование) даёт ноль, а не огромное беззнаковое число.
+// тик раньше начала окна даёт ноль, а не огромное беззнаковое число
 inline std::uint64_t act_elapsed(const ActWindow& w, std::uint64_t tick) {
     return tick >= w.startTick ? tick - w.startTick : 0u;
 }
@@ -160,75 +159,13 @@ inline bool acting_applied(const Acting& a, ActSlot s) {
     return act_slot(a, s).applied != 0;
 }
 
-// остаток, а не тик начала: simTick после загрузки идёт с нуля, абсолютное окно повисло бы в будущем
-struct ActWindowSnap {
-    std::uint16_t durTicks = 0;
-    std::uint16_t remainTicks = 0; // 0 = слот был свободен
-    std::uint16_t applyTicks = 0;
-    ActionId action = 0;
-    std::uint8_t applied = 0;
-    std::uint16_t item = 0;
-};
-struct ActingSnap {
-    ActWindowSnap slot[kActSlotCount];
-};
+// Проводная ширина окна в сейве: startTick u64 + dur u16 + apply u16 + action u8 + applied u8 + item u16.
+inline constexpr std::size_t kActingWire = kActSlotCount * (8 + 2 + 2 + 1 + 1 + 2);
 
-// Проводная ширина снимка: 3 слота × (2 + 2 + 2 + 1 + 1 + 2).
-inline constexpr std::size_t kActingWire = kActSlotCount * 10;
-
-inline ActingSnap acting_snap(const Acting& a, std::uint64_t now) {
-    ActingSnap out;
-    for (std::size_t i = 0; i < kActSlotCount; ++i) {
-        const ActWindow& w = a.slot[i];
-        ActWindowSnap& s = out.slot[i];
-        if (!act_busy(w, now)) continue; // свободный слот едет нулями
-        const std::uint64_t el = act_elapsed(w, now);
-        s.durTicks = w.durTicks;
-        s.remainTicks = static_cast<std::uint16_t>(w.durTicks - el);
-        s.applyTicks = w.applyTicks;
-        s.action = w.action;
-        s.applied = w.applied;
-        s.item = w.item;
-    }
-    return out;
-}
-
-inline Acting acting_restore(const ActingSnap& s, std::uint64_t now) {
-    Acting out;
-    for (std::size_t i = 0; i < kActSlotCount; ++i) {
-        const ActWindowSnap& snap = s.slot[i];
-        if (snap.remainTicks == 0 || snap.durTicks == 0) continue;
-        const std::uint16_t remain = snap.remainTicks > snap.durTicks
-                                         ? snap.durTicks
-                                         : snap.remainTicks;
-        const std::uint16_t el =
-            static_cast<std::uint16_t>(snap.durTicks - remain);
-        ActWindow& w = out.slot[i];
-        if (now >= el) {
-            // Обычный случай: окно садится на часы как было — и начало, и
-            // длина подлинные, поэтому фаза клипа анимации тоже подлинная.
-            w.startTick = now - el;
-            w.durTicks = snap.durTicks;
-        } else {
-            w.startTick = 0;
-            const std::uint32_t endAt =
-                static_cast<std::uint32_t>(now) + remain;
-            w.durTicks = static_cast<std::uint16_t>(
-                endAt > 0xFFFFu ? 0xFFFFu : endAt);
-        }
-        w.applyTicks = snap.applyTicks;
-        w.action = snap.action;
-        w.applied = snap.applied;
-        w.item = snap.item;
-    }
-    return out;
-}
-
-// Занят ли носитель хоть чем-нибудь — нужно сейву (пустой снимок не крепят) и
-// худу.
-inline bool acting_any(const Acting& a, std::uint64_t tick) {
+// открыто, а не занято: окно с неоплаченным контактом, кончившееся на тике сейва, иначе теряет эффект
+inline bool acting_open(const Acting& a, std::uint64_t tick) {
     for (std::size_t i = 0; i < kActSlotCount; ++i)
-        if (act_busy(a.slot[i], tick)) return true;
+        if (act_open(a.slot[i], tick)) return true;
     return false;
 }
 
@@ -245,8 +182,5 @@ static_assert(std::is_trivially_copyable_v<Acting>,
 
 GIGA_ROW_BYTES(giga::game::ActWindow, 16);
 GIGA_ROW_BYTES(giga::game::Acting, 48);
-
-GIGA_ROW_BYTES(giga::game::ActWindowSnap, 10);
-GIGA_ROW_BYTES(giga::game::ActingSnap, 30);
 
 GIGA_ROW(giga::game::BreakResult);

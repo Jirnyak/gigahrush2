@@ -66,6 +66,7 @@ constexpr std::size_t kOffPayloadCrc = 44;
 SaveState busy_run() {
     SaveState st;
 
+    st.simTick = 5'000'000'123ull;            // past u32, on purpose
     st.ledger.banked = 9'876'543'210LL;       // past int32, on purpose
     st.ledger.deepestFloor = -50;             // THE reason the field is signed
     st.ledger.deepestBand = economy_band(-50);
@@ -110,9 +111,9 @@ SaveState busy_run() {
     st.ranged.hand[0].weapon = 1; // any non-zero ItemId; table drift is separate
     st.ranged.hand[1].magCount = 3u;
     st.ranged.hand[1].weapon = 2;
-    st.acting.slot[0] = ActWindowSnap{57u, 23u, 0u, kActReload, 0u, 11u};
-    st.acting.slot[1] = ActWindowSnap{9u, 4u, 0u, kActShoot, 0u, 22u};
-    st.acting.slot[2] = ActWindowSnap{43u, 11u, 7u, kActSwing, 1u, 33u};
+    st.acting.slot[0] = ActWindow{5'000'000'089ull, 57u, 0u, kActReload, 0u, 11u};
+    st.acting.slot[1] = ActWindow{5'000'000'118ull, 9u, 0u, kActShoot, 0u, 22u};
+    st.acting.slot[2] = ActWindow{5'000'000'091ull, 43u, 7u, kActSwing, 1u, 33u};
     st.ranged.shots = 42u;
     st.ranged.hits = 11u;
     st.kills = 99u;
@@ -153,6 +154,7 @@ SaveState busy_run() {
 }
 
 void same_run(const SaveState& a, const SaveState& b) {
+    CHECK(a.simTick == b.simTick);
     CHECK(a.ledger.banked == b.ledger.banked);
     CHECK(a.ledger.deepestFloor == b.ledger.deepestFloor);
     CHECK(a.ledger.deepestBand == b.ledger.deepestBand);
@@ -185,8 +187,8 @@ void same_run(const SaveState& a, const SaveState& b) {
         CHECK(a.ranged.hand[h].weapon == b.ranged.hand[h].weapon);
     }
     for (std::size_t i = 0; i < kActSlotCount; ++i) {
+        CHECK(a.acting.slot[i].startTick == b.acting.slot[i].startTick);
         CHECK(a.acting.slot[i].durTicks == b.acting.slot[i].durTicks);
-        CHECK(a.acting.slot[i].remainTicks == b.acting.slot[i].remainTicks);
         CHECK(a.acting.slot[i].applyTicks == b.acting.slot[i].applyTicks);
         CHECK(a.acting.slot[i].action == b.acting.slot[i].action);
         CHECK(a.acting.slot[i].applied == b.acting.slot[i].applied);
@@ -241,18 +243,18 @@ void wire_layout() {
     static_assert(kSaveHeaderWire == 64);
     static_assert(kCraftingWire == 89);
     static_assert(kRangedWire == 16);  // v28: таймеры рук ушли в снимок окон
-    static_assert(kActingWire == 30);
-    static_assert(kCombatSaveWire == 51);
+    static_assert(kActingWire == 48);
+    static_assert(kCombatSaveWire == 69);
     static_assert(kStatusWire == 42);
     static_assert(kSamosborWire == 17);
     static_assert(kFastTravelWire == 32);
-    static_assert(kSaveFixedWire == 616);
+    static_assert(kSaveFixedWire == 642);
     static_assert(kFactionWire == 36);
-    static_assert(save_bytes_for() == 716);
-    static_assert(save_bytes_for(100, 50) == 716 + 150);
+    static_assert(save_bytes_for() == 742);
+    static_assert(save_bytes_for(100, 50) == 742 + 150);
     static_assert(kFactWire == 25);
     static_assert(kFactWire != sizeof(Fact));
-    static_assert(save_bytes_for(0, 0, 3) == 716 + 75);
+    static_assert(save_bytes_for(0, 0, 3) == 742 + 75);
 
     std::vector<std::uint8_t> bytes;
     SaveState empty;
@@ -680,8 +682,9 @@ void rejects_the_rest() {
     refused(bitrot, SaveError::BadChecksum);
 
     std::vector<std::uint8_t> forged = good;
-    // banked's least-significant byte: it is the first field the payload writes.
-    forged[kSaveHeaderWire] = static_cast<std::uint8_t>(forged[kSaveHeaderWire] ^ 0x01u);
+    // banked's least-significant byte: the first field after the clock.
+    forged[kSaveHeaderWire + kClockWire] =
+        static_cast<std::uint8_t>(forged[kSaveHeaderWire + kClockWire] ^ 0x01u);
     SaveState tampered;
     CHECK(!save_read(forged.data(), forged.size(), tampered, &err));
     CHECK(err == SaveError::BadChecksum);

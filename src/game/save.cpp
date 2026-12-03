@@ -244,8 +244,8 @@ void visit_ranged(Ar& ar, R& r) {
 template <class Ar, class A>
 void visit_acting(Ar& ar, A& a) {
     for (std::size_t i = 0; i < kActSlotCount; ++i) {
+        ar.u64(a.slot[i].startTick);
         ar.u16(a.slot[i].durTicks);
-        ar.u16(a.slot[i].remainTicks);
         ar.u16(a.slot[i].applyTicks);
         ar.u8(a.slot[i].action);
         ar.u8(a.slot[i].applied);
@@ -432,8 +432,8 @@ static_assert(kNeedsWire == 8 * 4 + 1);
 static_assert(kInventoryWire == 64 * 5);  // v14: item u16 + count u16 + condition u8
 static_assert(kCraftingWire == 89);
 static_assert(kRangedWire == 16); // v28: таймеры рук ушли в снимок занятости
-static_assert(kCombatSaveWire == 51); // + kActingWire 30 (три окна по 10 Б)
-static_assert(kActingWire == 30);
+static_assert(kCombatSaveWire == 69); // + kActingWire 48 (три окна по 16 Б)
+static_assert(kActingWire == 48);
 static_assert(kStatusWire == 42);
 static_assert(kSamosborWire == 17);
 static_assert(kFastTravelWire == 32);
@@ -441,14 +441,14 @@ static_assert(kFastTravelWire == 32);
 // widening kFloorSlots changes the struct and would silently change the format.
 static_assert(FastTravelState::wire_bytes() == kFastTravelWire);
 static_assert(kSaveFixedWire ==
-              kLedgerWire + kPlayerWire + kCraftingWire +
+              kClockWire + kLedgerWire + kPlayerWire + kCraftingWire +
                   kCombatSaveWire + kStatusWire + kSamosborWire +
                   kFastTravelWire);
-static_assert(kSaveFixedWire == 616);
+static_assert(kSaveFixedWire == 642);
 static_assert(kFactionWire == 36);
 static_assert(save_bytes_for() == kSaveHeaderWire + kSaveFixedWire + kFactionWire);
-static_assert(save_bytes_for() == 716);
-static_assert(save_bytes_for(100, 50) == 716 + 150);
+static_assert(save_bytes_for() == 742);
+static_assert(save_bytes_for(100, 50) == 742 + 150);
 
 static_assert(sizeof(Inventory) == 384, "the 8x8 grid is 64 x 6 B ([inventory.h])");
 
@@ -460,6 +460,7 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
                                 st.facts.size()) -
                  kSaveHeaderWire);
     Writer bw(body);
+    bw.u64(st.simTick);
     visit_ledger(bw, st.ledger);
     visit_player(bw, st.player);
     // Version 7: crafting bank (fixed-size, in kSaveFixedWire). Лист — в строке
@@ -564,6 +565,7 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
 
     SaveState tmp;
     Reader r(bytes + kSaveHeaderWire, h.payloadBytes);
+    r.u64(tmp.simTick);
     visit_ledger(r, tmp.ledger);
     visit_player(r, tmp.player);
     // Version 7: crafting bank (лист — в строке пула с v31).

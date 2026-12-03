@@ -37,7 +37,7 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 32u;
+inline constexpr std::uint32_t kSaveVersion = 33u;
 
 std::uint32_t item_table_fingerprint();
 std::uint32_t mob_table_fingerprint();
@@ -96,7 +96,7 @@ inline constexpr std::size_t kRangedWire =
 static_assert(kRangedWire == 16);
 inline constexpr std::size_t kCombatSaveWire =
     1 + kRangedWire + 4 + kActingWire;  // hasRanged + ranged + kills + занятость
-static_assert(kCombatSaveWire == 51);
+static_assert(kCombatSaveWire == 69);
 // Version 9 / SAVSTAT: StatusSet field-by-field (NOT sizeof — host padding).
 // 6 x u32 remainMs + 6 x u16 intensityE3 + 6 x u8 alt = 24+12+6 = 42.
 inline constexpr std::size_t kStatusWire =
@@ -110,10 +110,11 @@ inline constexpr std::size_t kCorpseRecWire = 2 + 36 + 2 + 7 + 64 * 5; // 367 (v
 // v18: сорванный проп — 2 (floor) + 3 × 12 (pos/half/colour) + 3 × 4 (масса и
 // контактная пара) + 1 (флаг сферы) = 51.
 inline constexpr std::size_t kDebrisRecWire = 2 + 36 + 12 + 1;        // 51
+inline constexpr std::size_t kClockWire = 8; // simTick u64
 inline constexpr std::size_t kSaveFixedWire =
-    kLedgerWire + kPlayerWire + kCraftingWire +
+    kClockWire + kLedgerWire + kPlayerWire + kCraftingWire +
     kCombatSaveWire + kStatusWire + kSamosborWire + kFastTravelWire;
-static_assert(kSaveFixedWire == 616,
+static_assert(kSaveFixedWire == 642,
               "kSaveFixedWire поехал — сверь слагаемые выше и бампни "
               "kSaveVersion в той же правке");
 
@@ -245,13 +246,14 @@ struct PlayerSnapshot {
 };
 
 struct SaveState {
+    std::uint64_t simTick = 0;
     RunLedger ledger{};
     PlayerSnapshot player{};
     CraftingState craft{};
     std::uint8_t hasRanged = 0;
     PlayerRanged ranged{};
     std::uint32_t kills = 0;
-    ActingSnap acting{};
+    Acting acting{};
     // Version 9 / SAVSTAT: live status effects. Local `playerStatus` in main —
     // not an ECS component — so capture/restore is a direct assignment.
     StatusSet status{};

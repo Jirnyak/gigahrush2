@@ -66,23 +66,18 @@ void Chronicle::save_facts(std::vector<Fact>& out) const {
     for (std::uint32_t i = 0; i < n; ++i) out.push_back(*nth(i));
 }
 
-bool Chronicle::load_facts(const Fact* facts, std::size_t n, std::uint64_t now) {
+bool Chronicle::load_facts(const Fact* facts, std::size_t n) {
     if (n > kCapacity) return false;
     for (std::size_t i = 1; i < n; ++i)
         if (facts[i].seq != facts[i - 1].seq + 1) return false;
 
     init();
     if (n == 0) return true;
-    // База перебазирования — тик САМОГО СВЕЖЕГО факта (см. шапку `load_facts`).
-    const std::uint64_t base = facts[n - 1].tick;
     first_ = facts[0].seq;
     next_ = facts[n - 1].seq + 1;
 
     for (std::size_t i = 0; i < n; ++i) {
         Fact f = facts[i];
-        // Возраст относительно самого свежего — он и есть всё, что значимо.
-        const std::uint64_t age = base >= f.tick ? base - f.tick : 0;
-        f.tick = now >= age ? now - age : 0;
         const std::uint32_t b = bucket_of(f.room);
         // ПЕРЕСБОРКА ЦЕПЕЙ тем же проходом, которым они строились: идём от
         // старого к свежему, каждый становится головой своей корзины.
@@ -99,9 +94,7 @@ namespace {
 bool in_window(const Fact& f, std::uint64_t now) {
     const std::uint64_t w = fact_window_ticks(f.kind);
     if (w == 0) return false;
-    // Факт из будущего (сейв, загруженный «назад во времени») окном не
-    // отсекается: он свежайший из возможных, а не просроченный.
-    return f.tick >= now || (now - f.tick) < w;
+    return (now - f.tick) < w;
 }
 
 } // namespace
@@ -112,7 +105,7 @@ std::uint32_t chronicle_near(const Chronicle& ch, std::int16_t floor, RoomId roo
     std::uint32_t n = 0;
     for (const Fact* f = ch.bucket_head(room); f != nullptr;
          f = ch.chain_next(*f)) {
-        if (f->tick < now && (now - f->tick) >= kFactWindowMax) break;
+        if ((now - f->tick) >= kFactWindowMax) break;
         // Корзина — хеш (Chronicle::kBuckets): место сверяется у КАЖДОГО
         // звена, иначе чужая комната или чужой этаж попали бы в ответ.
         if (f->room != room || f->floor != floor) continue;
@@ -135,7 +128,7 @@ std::uint32_t chronicle_recent(const Chronicle& ch, VerbId kind,
     for (std::uint32_t i = live; i-- > 0;) {
         const Fact* f = ch.nth(i);
         if (f == nullptr) break;
-        if (f->tick < now && (now - f->tick) >= w) break;
+        if ((now - f->tick) >= w) break;
         if (f->kind != kind) continue;
         if (newest && *newest == nullptr) *newest = f;
         ++n;
@@ -152,7 +145,7 @@ std::uint32_t chronicle_near_kind(const Chronicle& ch, std::int16_t floor,
     std::uint32_t n = 0;
     for (const Fact* f = ch.bucket_head(room); f != nullptr;
          f = ch.chain_next(*f)) {
-        if (f->tick < now && (now - f->tick) >= w) break; // окно рода закрыто
+        if ((now - f->tick) >= w) break; // окно рода закрыто
         if (f->kind != kind) continue;
         if (f->room != room || f->floor != floor) continue;
         if (newest && *newest == nullptr) *newest = f;
@@ -193,10 +186,8 @@ std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
     char whom[80];
     write_who(pool, f.subject, who, sizeof(who));
     write_who(pool, f.object, whom, sizeof(whom));
-    const double ago = f.tick >= now
-                           ? 0.0
-                           : static_cast<double>(now - f.tick) /
-                                 static_cast<double>(kSimHz);
+    const double ago =
+        static_cast<double>(now - f.tick) / static_cast<double>(kSimHz);
     const char* verb = f.kind < kVerbCount ? kVerbNames[f.kind] : "?";
     int w = 0;
     if (pool.valid(f.object))
