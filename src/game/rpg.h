@@ -41,12 +41,24 @@ inline constexpr std::uint8_t kPerkEveryLevels = 4;
 inline bool has_perk(const RpgStats& r, PerkId p) {
     return p < kPerkCount && ((r.perks[p >> 5] >> (p & 31u)) & 1u) != 0;
 }
+struct PerkMask {
+    std::uint32_t bits[kPerkWords] = {};
+};
+inline bool perk_in(const PerkMask& m, PerkId p) {
+    return p < kPerkCount && ((m.bits[p >> 5] >> (p & 31u)) & 1u) != 0;
+}
+inline void perk_add(PerkMask& m, PerkId p) {
+    if (p < kPerkCount) m.bits[p >> 5] |= 1u << (p & 31u);
+}
+PerkMask perk_free_mask();
+
 std::uint32_t perks_taken(const RpgStats& r);
 std::uint32_t perk_points(const RpgStats& r);
-bool take_perk(RpgStats& r, PerkId p);
-PerkId pick_perk(const RpgStats& r, std::uint32_t seed);
-void npc_spend_points(RpgStats& r, std::uint32_t seed, std::int16_t* hp = nullptr,
-                      std::int16_t* maxHp = nullptr);
+bool take_perk(RpgStats& r, PerkId p, const PerkMask& allowed);
+PerkId pick_perk(const RpgStats& r, std::uint32_t seed, const PerkMask& allowed);
+void npc_spend_attrs(RpgStats& r, std::uint32_t seed, std::int16_t* hp = nullptr,
+                     std::int16_t* maxHp = nullptr);
+void npc_spend_perks(RpgStats& r, std::uint32_t seed, const PerkMask& allowed);
 static_assert(std::is_trivially_copyable_v<RpgStats>);
 
 inline constexpr std::uint32_t kCarryBaseG = 64000;

@@ -4,7 +4,8 @@
 ПЕРК (CANON S34 Б8, владелец 2026-12-02): строка — НОСИТЕЛЬ, она называет по имени
 до трёх стоячих эффектов (`data/effects.csv`, пустой срок — «пока держит
 источник»); ранг — отдельная строка с `prev` (имя более ранней строки); `weight`
-— относительный вес выбора перка телом без игрока (рождение и уровень).
+— относительный вес выбора перка телом без игрока (рождение и уровень);
+`requires` — имя строки data/conditions.csv, без которой перк не взять.
 
 Номер строки = номер бита маски `RpgStats::perks` и едет в сейв строкой пула;
 любую правку строк (вставку, перестановку, дописывание) ловит отпечаток id в шапке
@@ -22,9 +23,10 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "perks.csv")
 EFFECTS_CSV = os.path.join(REPO, "data", "effects.csv")
+CONDITIONS_CSV = os.path.join(REPO, "data", "conditions.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "perk_table.h")
 
-EXPECTED_COLS = ["id", "name", "prev", "effects", "weight", "note"]
+EXPECTED_COLS = ["id", "name", "prev", "effects", "weight", "requires", "note"]
 MASK_BITS = 32 * int(re.search(r"kPerkWords\s*=\s*(\d+)",
                               open(os.path.join(REPO, "src", "game", "rpg.h"),
                                    encoding="utf-8").read()).group(1))
@@ -45,6 +47,8 @@ def main():
         effects = list(csv.DictReader(fh))
     effect_index = {r["id"].strip(): i for i, r in enumerate(effects)}
     standing = {r["id"].strip() for r in effects if not (r["dur_ms"] or "").strip()}
+    with open(CONDITIONS_CSV, encoding="utf-8", newline="") as fh:
+        conds = {(r["id"] or "").strip(): i for i, r in enumerate(csv.DictReader(fh))}
 
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
@@ -87,12 +91,16 @@ def main():
             die("%s: weight %r is not an integer" % (pid, r["weight"]))
         if not (0 <= weight <= 0xFFFF):
             die("%s: weight %d out of u16" % (pid, weight))
+        need_tok = (r["requires"] or "").strip()
+        if need_tok and need_tok not in conds:
+            die("%s: requires %r is not an id in data/conditions.csv" % (pid, need_tok))
+        need = str(conds[need_tok]) if need_tok else "kNoCond"
         index[pid] = i
         slots = [str(effect_index[t]) for t in fx] + ["kNoEffect"] * (EFFECTS_MAX - len(fx))
         note = (r["note"] or "").strip()
-        defs.append("    PerkDef{{%s}, %s, %du},  // %s%s"
+        defs.append("    PerkDef{{%s}, %s, %du, %s},  // %s%s"
                     % (", ".join(slots), str(index[prev]) if prev else "kNoPerk",
-                       weight, pid, (": " + note) if note else ""))
+                       weight, need, pid, (": " + note) if note else ""))
         ids.append("    %s," % cpp_string(pid))
         names.append("    %s," % cpp_string(name))
 
@@ -106,6 +114,7 @@ def main():
             "#include <cstddef>\n"
             "#include <cstdint>\n"
             "\n"
+            "#include \"game/condition_table.h\"\n"
             "#include \"game/effect_table.h\"\n"
             "\n"
             "namespace giga::game {\n"
@@ -119,6 +128,7 @@ def main():
             "    EffectId effects[kPerkEffectsMax];\n"
             "    PerkId prev;\n"
             "    std::uint16_t weight;\n"
+            "    CondId need;\n"
             "};\n"
             "\n"
             "inline constexpr std::array<PerkDef, kPerkCount> kPerkTable = {{\n"

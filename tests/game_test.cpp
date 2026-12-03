@@ -58,6 +58,7 @@
 #include "world/surface.h"
 #include "game/witness.h"
 #include "game/xp.h"
+#include "game/growth.h"
 #include "game/rumour.h"
 #include "game/door.h"
 #include "game/door_crowd.h"

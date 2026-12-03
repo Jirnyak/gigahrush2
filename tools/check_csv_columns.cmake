@@ -231,6 +231,7 @@ set(GIGA_CSV_COLUMNS
     "perks.csv:prev:LIVE:take_perk"
     "perks.csv:effects:LIVE:body_quantity"
     "perks.csv:weight:LIVE:pick_perk"
+    "perks.csv:requires:LIVE:perks_allowed"
     "perks.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
     "conditions.csv:id:LIVE:kCondIds"
     "conditions.csv:atoms:LIVE:cond_eval"

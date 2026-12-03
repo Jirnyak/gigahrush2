@@ -1,4 +1,4 @@
-id,name,prev,effects,weight,note
-fleet_1,Быстрые ноги 1,,fleet,10,
-fleet_2,Быстрые ноги 2,fleet_1,fleet,6,ранг: требует первый
-marksman_1,Меткость 1,,steady_aim,8,
+id,name,prev,effects,weight,requires,note
+fleet_1,Быстрые ноги 1,,fleet,10,,
+fleet_2,Быстрые ноги 2,fleet_1,fleet,6,,ранг: требует первый
+marksman_1,Меткость 1,,steady_aim,8,agile,требует ловкость 2: при рождении не берётся

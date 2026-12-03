@@ -78,6 +78,7 @@
 #include "game/economy.h"
 #include "game/craft.h"
 #include "game/condition.h"
+#include "game/growth.h"
 #include "game/container.h"
 #include "game/combat.h"
 #include "game/effect.h"
@@ -1607,6 +1608,8 @@ int main(int argc, char** argv) {
     std::string shotAction;
     bool shotActionConsumed = false; // one-shot save/load; attack stays held
     bool shotLetopisPrinted = false; // --action letopis: ответ печатается раз
+    Entity shotPerkiBody[2] = {entt::null, entt::null};
+    std::uint8_t shotPerkiLevel[2] = {0, 0};
     bool showHud = false;
     // --no-crt: сырой кадр без пост-обработки (диагностика, пиксель-точные
     // сравнения скриншотов). Сама трубка — vk_renderer.h.
@@ -3759,6 +3762,7 @@ int main(int argc, char** argv) {
         }
 
         (void)game::deed_xp_step(reg, pool, bus);
+        game::growth_step(reg, pool, bus);
 
         // Сброс рана (U2.1 / Menu / RunOver) исполняется ТОЛЬКО здесь, до начала
         // ImGui-кадра, чтобы draw_loading_frame не вложил NewFrame() в открытый кадр.
@@ -5351,6 +5355,78 @@ int main(int argc, char** argv) {
                                          boxes, locked);
                         }
                         shotActionConsumed = true;
+                    } else if (shotAction == "perki" && shotFramesSeen >= 450) {
+                        const game::PerkId mark = [] {
+                            for (game::PerkId p = 0; p < game::kPerkCount; ++p)
+                                if (game::kPerkTable[p].need != game::kNoCond) return p;
+                            return game::kNoPerk;
+                        }();
+                        const auto agi = [&](Entity e) {
+                            return reg.get<game::RpgStats>(e)
+                                .attr[static_cast<std::size_t>(game::Attr::Agi)];
+                        };
+                        if (!shotActionConsumed && mark == game::kNoPerk) {
+                            std::fprintf(stderr, "[перки] ПРИБОР: в perks.csv нет перка с условием\n");
+                            shotActionConsumed = true;
+                            shotLetopisPrinted = true;
+                        } else if (!shotActionConsumed) {
+                            const game::CondId need = game::kPerkTable[mark].need;
+                            for (auto pe : reg.view<game::NpcRef, game::RpgStats, Transform>()) {
+                                if (reg.get<Transform>(pe).layer != activeLayer) continue;
+                                if (reg.any_of<game::Dead, game::Corpse>(pe) || pe == player) continue;
+                                const game::RpgStats& rs = reg.get<game::RpgStats>(pe);
+                                if (game::has_perk(rs, mark) || game::perk_points(rs) != 0 ||
+                                    game::pick_perk(rs, 0u, game::perk_free_mask()) !=
+                                        game::kNoPerk)
+                                    continue;
+                                const int k = game::cond_eval({&reg, &pool, pe}, need) ? 0 : 1;
+                                if (shotPerkiBody[k] == entt::null) shotPerkiBody[k] = pe;
+                            }
+                            for (int k = 0; k < 2; ++k) {
+                                const Entity pe = shotPerkiBody[k];
+                                if (pe == entt::null) continue;
+                                const game::RpgStats& rs = reg.get<game::RpgStats>(pe);
+                                shotPerkiLevel[k] = rs.level;
+                                const int target = (rs.level / game::kPerkEveryLevels + 1) *
+                                                   game::kPerkEveryLevels;
+                                std::uint64_t xp = 0;
+                                for (int lv = rs.level + 1; lv <= target; ++lv)
+                                    xp += game::xp_for_level(static_cast<std::uint8_t>(lv));
+                                xp -= rs.xp;
+                                game::deed_publish(bus, game::kVerbWork, pe, game::kInvalidHandle,
+                                                   reg.get<Transform>(pe).pos, simTick,
+                                                   static_cast<std::uint32_t>(xp));
+                            }
+                            shotActionConsumed = true;
+                        } else if (shotActionConsumed && !shotLetopisPrinted &&
+                                   shotFramesSeen >= 460) {
+                            shotLetopisPrinted = true;
+                            for (int k = 0; k < 2; ++k) {
+                                const Entity pe = shotPerkiBody[k];
+                                if (pe == entt::null || !reg.valid(pe)) {
+                                    std::fprintf(stderr, "[перки] ПРИБОР: тела «условие %s» нет\n",
+                                                 k == 0 ? "истинно" : "ложно");
+                                    continue;
+                                }
+                                const game::RpgStats& rs = reg.get<game::RpgStats>(pe);
+                                const bool holds = game::cond_eval(
+                                    {&reg, &pool, pe}, game::kPerkTable[mark].need);
+                                const bool taken = game::has_perk(rs, mark);
+                                std::fprintf(stderr,
+                                             "[перки] ПРИБОР: до трат условие %s %s; уровень %u → %u, "
+                                             "ловкость после трат %u, условие %s, перк %s %s — %s, "
+                                             "очков не потрачено %u\n",
+                                             game::kCondIds[game::kPerkTable[mark].need],
+                                             k == 0 ? "истинно" : "ложно",
+                                             static_cast<unsigned>(shotPerkiLevel[k]),
+                                             static_cast<unsigned>(rs.level),
+                                             static_cast<unsigned>(agi(pe)),
+                                             holds ? "истинно" : "ложно", game::kPerkIds[mark],
+                                             taken ? "взят" : "не взят",
+                                             taken == holds ? "совпадает" : "РАСХОЖДЕНИЕ",
+                                             game::perk_points(rs));
+                            }
+                        }
                     } else if (!shotActionConsumed && shotAction == "nuzhdy" &&
                                shotFramesSeen >= 450) {
                         std::uint32_t roomsWith[game::kVerbCount] = {};
@@ -5797,7 +5873,7 @@ int main(int argc, char** argv) {
                     runPaidVisits = 0;
                     {
                         std::uint32_t bodies = 0, withPerks = 0, taken = 0, owed = 0,
-                                      attrOwed = 0;
+                                      attrOwed = 0, gated = 0, gatedHolds = 0;
                         double speedSum = 0.0;
                         for (auto pe : reg.view<game::NpcRef, game::RpgStats, Transform>()) {
                             if (reg.get<Transform>(pe).layer != activeLayer) continue;
@@ -5809,16 +5885,24 @@ int main(int argc, char** argv) {
                             taken += n;
                             owed += game::perk_points(rs);
                             attrOwed += rs.attrPoints;
+                            for (game::PerkId p = 0; p < game::kPerkCount; ++p) {
+                                const game::CondId need = game::kPerkTable[p].need;
+                                if (!game::has_perk(rs, p) || need == game::kNoCond) continue;
+                                ++gated;
+                                gatedHolds +=
+                                    game::cond_eval({&reg, &pool, pe}, need) ? 1u : 0u;
+                            }
                             speedSum += game::body_quantity(reg, pe, game::Quantity::Speed,
                                                             simTick);
                         }
                         std::fprintf(stderr,
                                      "[перки] tick=%llu этаж=%d тел %u, с перками %u, "
-                                     "взято %u, очков не потрачено %u (атрибутов %u) | "
+                                     "взято %u, очков не потрачено %u (атрибутов %u), "
+                                     "перков с условием %u, условие истинно у %u | "
                                      "средний множитель скорости %.3f\n",
                                      static_cast<unsigned long long>(simTick), currentFloor,
-                                     bodies, withPerks, taken, owed, attrOwed,
-                                     bodies ? speedSum / bodies : 1.0);
+                                     bodies, withPerks, taken, owed, attrOwed, gated,
+                                     gatedHolds, bodies ? speedSum / bodies : 1.0);
                     }
                     // ВЕЩИ (items-as-props П0): лежащие телом и записи в руке —
                     // цена «лежащее = твердотело» (П1) и «вещь в гнезде» (П2).

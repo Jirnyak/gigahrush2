@@ -11,6 +11,7 @@ namespace giga::game {
 enum class CondAtomKind : std::uint8_t {
     None = 0,
     Bag,
+    Attr,
     Count
 };
 
@@ -23,7 +24,7 @@ struct CondAtom {
     CondAtomKind kind = CondAtomKind::None;
     CondRole role = CondRole::Self;
     bool negate = false;
-    std::uint8_t pad_ = 0;
+    std::uint8_t attr = 0;
     std::int32_t n = 0;
     ObjectRef obj{};
 };

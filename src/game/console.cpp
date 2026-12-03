@@ -12,6 +12,7 @@
 #include "game/fast_travel.h"
 #include "game/floor_registry.h"
 #include "game/floor_spec.h"
+#include "game/growth.h"
 #include "game/mob_spawn.h"
 #include "game/mob_table.h"
 #include "game/npc_pool.h"
@@ -384,18 +385,27 @@ bool cmd_perk(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         std::snprintf(out, cap, "perk: у носителя камеры нет листа");
         return false;
     }
+    const PerkMask allowed = perks_allowed({ctx.ecs, ctx.pool, ctx.player});
     if (argc < 2 || !argv[1] || !argv[1][0]) {
         int at = std::snprintf(out, cap, "очков %u:", perk_points(*rs));
-        for (PerkId p = 0; p < kPerkCount && at > 0 && static_cast<std::size_t>(at) < cap; ++p)
-            at += std::snprintf(out + at, cap - static_cast<std::size_t>(at), " %s%s (%s)",
-                                has_perk(*rs, p) ? "+" : "", kPerkIds[p], kPerkNames[p]);
+        for (PerkId p = 0; p < kPerkCount && at > 0 && static_cast<std::size_t>(at) < cap; ++p) {
+            const bool gate = !has_perk(*rs, p) && !perk_in(allowed, p);
+            at += std::snprintf(out + at, cap - static_cast<std::size_t>(at), " %s%s (%s%s%s)",
+                                has_perk(*rs, p) ? "+" : "", kPerkIds[p], kPerkNames[p],
+                                gate ? "; нужно " : "",
+                                gate ? kCondIds[kPerkTable[p].need] : "");
+        }
         return true;
     }
     for (PerkId p = 0; p < kPerkCount; ++p) {
         if (std::strcmp(argv[1], kPerkIds[p]) != 0) continue;
-        const bool ok = take_perk(*rs, p);
-        std::snprintf(out, cap, "perk %s: %s, очков %u", kPerkIds[p],
-                      ok ? "взят" : "отказ: очков нет, уже взят или нет ранга",
+        const bool gate = !has_perk(*rs, p) && !perk_in(allowed, p);
+        const bool ok = take_perk(*rs, p, allowed);
+        const char* why = ok     ? "взят"
+                          : gate ? "отказ: условие ложно"
+                                 : "отказ: очков нет, уже взят или нет ранга";
+        std::snprintf(out, cap, "perk %s: %s%s%s, очков %u", kPerkIds[p], why,
+                      gate ? " — " : "", gate ? kCondIds[kPerkTable[p].need] : "",
                       perk_points(*rs));
         return ok;
     }

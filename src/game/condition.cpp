@@ -3,6 +3,7 @@
 #include "game/embody.h"
 #include "game/inventory.h"
 #include "game/npc_pool.h"
+#include "game/rpg.h"
 
 namespace giga::game {
 
@@ -26,6 +27,12 @@ bool atom_holds(const CondCtx& c, const CondAtom& a) {
             const Inventory* inv = bag_of(c, who);
             return inv != nullptr && a.obj.kind == ObjectKind::Item &&
                    inventory_count(*inv, static_cast<std::uint16_t>(a.obj.id)) >= a.n;
+        }
+        case CondAtomKind::Attr: {
+            const RpgStats* r = c.reg != nullptr && c.reg->valid(who)
+                                    ? c.reg->try_get<RpgStats>(who)
+                                    : nullptr;
+            return r != nullptr && a.attr < kAttrCount && r->attr[a.attr] >= a.n;
         }
         case CondAtomKind::None:
         case CondAtomKind::Count: break;

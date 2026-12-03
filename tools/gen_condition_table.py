@@ -4,8 +4,8 @@
 УСЛОВИЕ (CANON S34 Б10): строка — до четырёх атомов через И, у каждого флаг НЕ
 (`!`). Атом пишется `вид:роль:объект:n`; вид и роль — перечислители
 `CondAtomKind` и `CondRole` из src/game/condition_atom.h в нижнем регистре,
-объект — имя строки своей таблицы (вид `bag` — `id` строки data/items.csv),
-n — порог «не меньше». Читатель называет условие по `id`; номер строки —
+объект — имя строки своей таблицы (вид `bag` — `id` строки data/items.csv,
+вид `attr` — перечислитель `Attr` из src/game/rpg.h), n — порог «не меньше». Читатель называет условие по `id`; номер строки —
 производное генератора, неизвестное имя — отказ генерации.
 
     python tools/gen_condition_table.py
@@ -20,6 +20,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "conditions.csv")
 ITEMS_CSV = os.path.join(REPO, "data", "items.csv")
 ATOM_H = os.path.join(REPO, "src", "game", "condition_atom.h")
+RPG_H = os.path.join(REPO, "src", "game", "rpg.h")
 OUT_PATH = os.path.join(REPO, "src", "game", "condition_table.h")
 
 EXPECTED_COLS = ["id", "atoms", "note"]
@@ -35,7 +36,7 @@ def enum_members(text, name):
     m = re.search(r"enum\s+class\s+%s\s*:\s*std::uint8_t\s*\{([^}]*)\}" % name,
                   text)
     if not m:
-        die("enum class %s not found in %s" % (name, ATOM_H))
+        die("enum class %s not found" % name)
     members = [t.split("=")[0].strip() for t in m.group(1).split(",") if t.strip()]
     return [t for t in members if t not in ("Count", "None")]
 
@@ -52,6 +53,10 @@ def main():
     kinds = {k.lower(): k for k in enum_members(atext, "CondAtomKind")}
     roles = {r.lower(): r for r in enum_members(atext, "CondRole")}
     max_atoms = atoms_max(atext)
+    rpg_text = open(RPG_H, encoding="utf-8").read()
+    if re.search(r"enum\s+class\s+Attr[^}]*=\s*[1-9]", rpg_text):
+        die("Attr in rpg.h carries an explicit non-zero value — numbering by order breaks")
+    attrs = {a.lower(): i for i, a in enumerate(enum_members(rpg_text, "Attr"))}
 
     with open(ITEMS_CSV, encoding="utf-8", newline="") as fh:
         item_id = {(r["id"] or "").strip(): i + 1
@@ -104,12 +109,24 @@ def main():
                 if nv < 1:
                     die("%s: bag threshold %d < 1 is always true" % (cid, nv))
                 ref = "ObjectRef{ObjectKind::Item, {}, %du}" % item_id[obj]
+                attr = 0
+            elif kind == "attr":
+                if obj not in attrs:
+                    die("%s: attribute %r not in Attr of rpg.h (%s)"
+                        % (cid, obj, ", ".join(sorted(attrs))))
+                if nv < 1:
+                    die("%s: attr threshold %d < 1 is always true" % (cid, nv))
+                if nv > 255:
+                    die("%s: attr threshold %d > 255 (u8 attribute) is always false"
+                        % (cid, nv))
+                ref = "ObjectRef{}"
+                attr = attrs[obj]
             else:
                 die("%s: atom kind %r has no object rule in the generator"
                     % (cid, kind))
-            atoms.append("CondAtom{CondAtomKind::%s, CondRole::%s, %s, 0, %d, %s}"
+            atoms.append("CondAtom{CondAtomKind::%s, CondRole::%s, %s, %d, %d, %s}"
                          % (kinds[kind], roles[role], "true" if neg else "false",
-                            nv, ref))
+                            attr, nv, ref))
         atoms += ["CondAtom{}"] * (max_atoms - len(atoms))
         note = (r["note"] or "").strip()
         defs.append("    CondDef{{%s}},  // %s%s"

@@ -1,6 +1,5 @@
 #include "game/xp.h"
 
-#include "core/rng.h"
 #include "game/combat.h"
 #include "game/embody.h"
 #include "game/event_bus.h"
@@ -29,9 +28,6 @@ XpTick deed_xp_step(Registry& reg, NpcPool& pool, const EventBus& bus) {
         const XpAward a = row ? award_xp(*sheet, ev.d, &pool.hp(ref->id),
                                          &pool.max_hp(ref->id))
                               : award_xp(*sheet, ev.d);
-        if (a.levelsGained != 0 && row && !pool.is_player(ref->id))
-            npc_spend_points(*sheet, hash2(ref->id, sheet->level),
-                             &pool.hp(ref->id), &pool.max_hp(ref->id));
         ++out.awarded;
         out.xp += ev.d;
         out.levels += a.levelsGained;
