@@ -37,10 +37,11 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 34u;
+inline constexpr std::uint32_t kSaveVersion = 35u;
 
 std::uint32_t item_table_fingerprint();
 std::uint32_t mob_table_fingerprint();
+std::uint32_t row_table_fingerprint();
 
 enum class SaveError : std::uint8_t {
     None = 0,
@@ -55,6 +56,7 @@ enum class SaveError : std::uint8_t {
     SizeMismatch,        // declared payload length disagrees with its own contents
     BadChecksum,         // payload corrupt
     ModuleChanged,
+    RowTableChanged,
     Count
 };
 const char* save_error_text(SaveError e);
@@ -69,14 +71,14 @@ struct SaveHeader {
     std::uint32_t mobFingerprint = 0;     // 24  mob name hash     (strong)
     std::uint32_t containerCount = 0;     // 28  ContainerRecord rows that follow (v15)
     std::uint16_t ledgerBytes = 0;        // 32  sizeof(RunLedger) in the writing build
-    std::uint16_t reserved34_ = 0;        // 34  (был bookBytes)
+    std::uint16_t reserved34_ = 0;
     std::uint16_t needsBytes = 0;         // 36  sizeof(Needs)
     std::uint16_t invBytes = 0;           // 38  sizeof(Inventory)
     std::uint32_t payloadBytes = 0;       // 40
     std::uint32_t payloadCrc = 0;         // 44  CRC-32 of every byte after the header
     // Счётчик в шапке, а не в секции: длина payload обязана сойтись до чтения тела
     std::uint32_t factCount = 0;          // 48  (был questCount)
-    std::uint32_t reserved52_ = 0;        // 52  (был questFingerprint)
+    std::uint32_t rowFingerprint = 0;     // 52  effects.csv + perks.csv ids
     // Version 6 additions: byte lengths of the pool and macro-sim blobs that ride
     // between the opened-container list and the faction matrix.
     std::uint32_t poolBytes = 0;          // 56

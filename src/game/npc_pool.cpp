@@ -315,8 +315,8 @@ struct ByteReader {
     }
 };
 
-inline constexpr std::size_t kRpgRowWire = 4 + 2 + 1 + 1 + kAttrCount;
-static_assert(kRpgRowWire == 11);
+inline constexpr std::size_t kRpgRowWire = 4 + 2 + 1 + 1 + kAttrCount + 4 * 4;
+static_assert(kRpgRowWire == 27);
 inline constexpr std::size_t kPoolRowWire = (18 + kRpgRowWire) + (8 * 4 + 1) + 320;
 inline constexpr std::size_t kPoolHeadWire = 4 + 4 + 1 + 1;
 
@@ -351,6 +351,7 @@ void NpcPool::save_rows(std::vector<std::uint8_t>& out) const {
         put_u8(out, rs.level);
         put_u8(out, rs.attrPoints);
         for (std::size_t a = 0; a < kAttrCount; ++a) put_u8(out, rs.attr[a]);
+        for (const std::uint32_t w : rs.perks) put_u32(out, w);
         put_u16(out, id < gen_.size() ? gen_[id] : 0);
         const Needs& nd = needs_[id];
         put_f32(out, nd.food);
@@ -421,6 +422,7 @@ bool NpcPool::load_rows(const std::uint8_t* bytes, std::size_t n) {
         rs.level = r.u8();
         rs.attrPoints = r.u8();
         for (std::size_t a = 0; a < kAttrCount; ++a) rs.attr[a] = r.u8();
+        for (std::uint32_t& w : rs.perks) w = r.u32();
         gen_[id] = r.u16();
         Needs& nd = needs_[id];
         nd.food = r.f32();

@@ -5,6 +5,7 @@
 #include "game/item_table.h"
 
 #include "game/mob_table.h"
+#include "game/perk_table.h"
 
 namespace giga::game {
 
@@ -26,8 +27,23 @@ struct RpgStats {
     std::uint8_t attrPoints = 0;   // 7  unspent
     std::uint8_t attr[kAttrCount] = {0, 0, 0};  // 8  str, agi, int
     std::uint8_t pad_ = 0;         // 11
+    std::uint32_t perks[4] = {};
 };
-static_assert(sizeof(RpgStats) == 12, "RpgStats must stay a tight POD");
+static_assert(sizeof(RpgStats) == 28, "RpgStats must stay a tight POD");
+static_assert(kPerkCount <= 4 * 32);
+
+// очко перка раз в 4 уровня: «десятки перков, до ~100 уровней» (владелец) — 100 / 4 = 25
+inline constexpr std::uint8_t kPerkEveryLevels = 4;
+
+inline bool has_perk(const RpgStats& r, PerkId p) {
+    return p < kPerkCount && ((r.perks[p >> 5] >> (p & 31u)) & 1u) != 0;
+}
+std::uint32_t perks_taken(const RpgStats& r);
+std::uint32_t perk_points(const RpgStats& r);
+bool take_perk(RpgStats& r, PerkId p);
+PerkId pick_perk(const RpgStats& r, std::uint32_t seed);
+void npc_spend_points(RpgStats& r, std::uint32_t seed, std::int16_t* hp = nullptr,
+                      std::int16_t* maxHp = nullptr);
 static_assert(std::is_trivially_copyable_v<RpgStats>);
 
 inline constexpr std::uint32_t kCarryBaseG = 64000;

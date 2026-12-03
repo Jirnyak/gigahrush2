@@ -179,8 +179,7 @@ void visit_header(Ar& ar, H& h) {
     ar.u32(h.payloadBytes);
     ar.u32(h.payloadCrc);
     ar.u32(h.factCount);
-    ar.u32(h.reserved52_);
-    // Version 6 fields: macro-world blob lengths.
+    ar.u32(h.rowFingerprint);
     ar.u32(h.poolBytes);
     ar.u32(h.macroBytes);
 }
@@ -404,6 +403,13 @@ std::uint32_t mob_table_fingerprint() {
     return h;
 }
 
+std::uint32_t row_table_fingerprint() {
+    std::uint32_t h = 0x811C9DC5u;
+    for (std::size_t i = 0; i < kEffectCount; ++i) h = fnv1a_cstr(h, kEffectIds[i]);
+    for (std::size_t i = 0; i < kPerkCount; ++i) h = fnv1a_cstr(h, kPerkIds[i]);
+    return h;
+}
+
 const char* save_error_text(SaveError e) {
     switch (e) {
         case SaveError::None:              return "ok";
@@ -418,6 +424,7 @@ const char* save_error_text(SaveError e) {
         case SaveError::SizeMismatch:      return "save header contradicts its payload";
         case SaveError::BadChecksum:       return "save file is corrupt";
         case SaveError::ModuleChanged:     return "floor module changed since this snapshot";
+        case SaveError::RowTableChanged:   return "data/effects.csv or data/perks.csv rows moved";
         default:                           return "unknown save error";
     }
 }
@@ -466,7 +473,6 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
         body.resize(at + kCraftingWire);
         craft_write(st.craft, body.data() + at);
     }
-    // Version 8 / SAVMAG: firearm chamber + kill tally.
     bw.u8(st.hasRanged);
     visit_ranged(bw, st.ranged);
     bw.u32(st.kills);
@@ -488,6 +494,7 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     h.mobKindCount = static_cast<std::uint32_t>(kMobKindCount);
     h.itemFingerprint = item_table_fingerprint();
     h.mobFingerprint = mob_table_fingerprint();
+    h.rowFingerprint = row_table_fingerprint();
     h.containerCount = 0; // v20: поле шапки осталось, секция мертва
     h.factCount = static_cast<std::uint32_t>(st.facts.size()); // v27
     h.poolBytes = static_cast<std::uint32_t>(st.poolBlob.size());
@@ -534,6 +541,8 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         return fail(SaveError::ItemTableChanged);
     if (h.mobFingerprint != mob_table_fingerprint())
         return fail(SaveError::MobTableChanged);
+    if (h.rowFingerprint != row_table_fingerprint())
+        return fail(SaveError::RowTableChanged);
 
     if (static_cast<std::size_t>(h.ledgerBytes) != sizeof(RunLedger) ||
         static_cast<std::size_t>(h.needsBytes) != sizeof(Needs) ||
@@ -572,13 +581,11 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
             return fail(SaveError::TooShort);
         r.skip(kCraftingWire);
     }
-    // Version 8 / SAVMAG: firearm chamber + kill tally.
     r.u8(tmp.hasRanged);
     visit_ranged(r, tmp.ranged);
     r.u32(tmp.kills);
     visit_acting(r, tmp.acting);
     visit_effects(r, tmp.effects);
-    // Version 10 / SAVCLOCK: mirrors the writer exactly, same order, same position.
     visit_samosbor(r, tmp.samosbor);
     for (std::size_t i = 0; i < kFastTravelWire; ++i) r.u8(tmp.fastTravel.raw()[i]);
     {

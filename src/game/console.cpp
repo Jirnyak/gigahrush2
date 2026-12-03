@@ -17,6 +17,7 @@
 #include "game/npc_pool.h"
 #include "game/prop_system.h"
 #include "game/prop_table.h"
+#include "game/rpg.h"
 #include "sim/camera.h"
 #include "sim/rigid.h"
 #include "core/wrap.h"
@@ -370,6 +371,45 @@ std::uint32_t complete_attr(const ConsoleContext&,
         if (n >= cap) break;
         out[n++] = o;
     }
+    return n;
+}
+
+bool cmd_perk(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
+              std::size_t cap) {
+    if (!out || cap == 0) return false;
+    RpgStats* rs = ctx.ecs != nullptr && ctx.ecs->valid(ctx.player)
+                       ? ctx.ecs->try_get<RpgStats>(ctx.player)
+                       : nullptr;
+    if (rs == nullptr) {
+        std::snprintf(out, cap, "perk: у носителя камеры нет листа");
+        return false;
+    }
+    if (argc < 2 || !argv[1] || !argv[1][0]) {
+        int at = std::snprintf(out, cap, "очков %u:", perk_points(*rs));
+        for (PerkId p = 0; p < kPerkCount && at > 0 && static_cast<std::size_t>(at) < cap; ++p)
+            at += std::snprintf(out + at, cap - static_cast<std::size_t>(at), " %s%s (%s)",
+                                has_perk(*rs, p) ? "+" : "", kPerkIds[p], kPerkNames[p]);
+        return true;
+    }
+    for (PerkId p = 0; p < kPerkCount; ++p) {
+        if (std::strcmp(argv[1], kPerkIds[p]) != 0) continue;
+        const bool ok = take_perk(*rs, p);
+        std::snprintf(out, cap, "perk %s: %s, очков %u", kPerkIds[p],
+                      ok ? "взят" : "отказ: очков нет, уже взят или нет ранга",
+                      perk_points(*rs));
+        return ok;
+    }
+    std::snprintf(out, cap, "perk: в perks.csv нет строки %s", argv[1]);
+    return false;
+}
+
+std::uint32_t complete_perk(const ConsoleContext&, int argIndex, const char* prefix,
+                            const char** out, std::uint32_t cap) {
+    if (argIndex != 1 || !out || cap == 0) return 0;
+    std::uint32_t n = 0;
+    const std::size_t plen = prefix ? std::strlen(prefix) : 0;
+    for (PerkId p = 0; p < kPerkCount && n < cap; ++p)
+        if (!plen || std::strncmp(kPerkIds[p], prefix, plen) == 0) out[n++] = kPerkIds[p];
     return n;
 }
 
@@ -1212,6 +1252,9 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"attr", "attr <str|agi|int>",
                    "spend one unspent attribute point",
                    cmd_attr, complete_attr});
+    ok &= con.add({"perk", "perk [id]",
+                   "list perks and points, or take one for the camera holder",
+                   cmd_perk, complete_perk});
     return ok;
 }
 

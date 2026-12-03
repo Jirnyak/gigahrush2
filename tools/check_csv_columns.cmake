@@ -152,6 +152,9 @@ set(GIGA_CSV_COVERED
     # `effects.csv` (CANON S29, S34 З4, 2026-12-03) разобран тем же коммитом, что
     # родился: каждый столбец читает дверь эффекта ([game/effect.cpp]) или HUD.
     "effects.csv"
+    # `perks.csv` (CANON S34 Б8, З5, 2026-12-03) — тем же коммитом: столбцы читают
+    # свёртка величины, законы перка в rpg и консоль.
+    "perks.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -215,13 +218,19 @@ set(GIGA_CSV_COLUMNS
     "loot_profiles.csv:mags_per_gun:LIVE:.magsPerGun"
     "loot_profiles.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
     # --- data/actions.csv: 6 столбцов (CANON S22 + S24) --------------------
-    "effects.csv:id:GEN:имя строки — по нему её называют hit_effects и aura_effects строки моба"
+    "effects.csv:id:LIVE:kEffectIds"
     "effects.csv:name:LIVE:kEffectNames"
     "effects.csv:quantity:LIVE:.quantity"
     "effects.csv:op:LIVE:.op"
     "effects.csv:value:LIVE:.value"
     "effects.csv:dur_ms:LIVE:.durTicks"
     "effects.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
+    "perks.csv:id:LIVE:kPerkIds"
+    "perks.csv:name:LIVE:kPerkNames"
+    "perks.csv:prev:LIVE:.prev"
+    "perks.csv:effects:LIVE:.effects"
+    "perks.csv:weight:LIVE:.weight"
+    "perks.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
     "actions.csv:id:GEN:ключ действия — по нему кодоген делает kAct* и kActionIds"
     "actions.csv:name:LIVE:kActionNames"
     # Два столбца приехали 2026-11-08 ВМЕСТЕ СО СВОИМ ЧИТАТЕЛЕМ (S24, цикл

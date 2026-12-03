@@ -138,6 +138,7 @@ speech_count        T    # кодоген: число строк speech_lines.cs
 particle_table      T
 prop_form_table     T
 prop_table          T
+perk_table          T    # кодоген gen_perk_table: строки perks.csv (S34 Б8)
 prop_verb           T    # глагол вещи: аргмакс строки пропа по глаголам деяния
 quantity            T    # словарь величин тела и операций эффекта (S34 Б4)
 ranged_table        T

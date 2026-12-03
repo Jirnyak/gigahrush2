@@ -1281,9 +1281,11 @@ static void test_pace_one_door_for_every_body() {
     (void)guide_step(reg, ZoneNav{}, 0, tick, nullptr, nullptr);
     const float va = length(reg.get<Velocity>(a).v);
     const float vb = length(reg.get<Velocity>(b).v);
-    CHECK(std::fabs(va - kWalkSpeedMps * ca.pace) < 1e-4f);
-    CHECK(std::fabs(vb - kWalkSpeedMps) < 1e-4f);
-    CHECK(std::fabs(reg.get<Climb>(a).drive - kWalkSpeedMps * ca.pace) < 1e-4f);
+    const float qa = body_quantity(reg, a, Quantity::Speed, tick);
+    const float qb = body_quantity(reg, b, Quantity::Speed, tick);
+    CHECK(std::fabs(va - kWalkSpeedMps * ca.pace * qa) < 1e-4f);
+    CHECK(std::fabs(vb - kWalkSpeedMps * qb) < 1e-4f);
+    CHECK(std::fabs(reg.get<Climb>(a).drive - kWalkSpeedMps * ca.pace * qa) < 1e-4f);
 
     std::fprintf(stderr,
                  "[темп] житель без камеры: сон 0 × ноша %.2f × ловкость 10 = "

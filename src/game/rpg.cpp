@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+#include <bit>
+
 #include "core/rng.h"
 #include "game/verb_table.h"
 
@@ -131,8 +133,59 @@ RpgStats random_rpg(std::uint8_t level, std::uint32_t seed) {
         const std::size_t slot = x < 0.34f ? 0u : (x < 0.67f ? 1u : 2u);
         if (r.attr[slot] < kRpgAttributeCap) ++r.attr[slot];
     }
+    for (std::uint32_t k = 0; perk_points(r) > 0; ++k)
+        if (!take_perk(r, pick_perk(r, hash2(seed ^ 0x9E3779B9u, k)))) break;
     r.psi = max_psi(r);
     return r;
+}
+
+std::uint32_t perks_taken(const RpgStats& r) {
+    std::uint32_t n = 0;
+    for (const std::uint32_t w : r.perks) n += static_cast<std::uint32_t>(std::popcount(w));
+    return n;
+}
+
+std::uint32_t perk_points(const RpgStats& r) {
+    const std::uint32_t granted = r.level / kPerkEveryLevels;
+    const std::uint32_t taken = perks_taken(r);
+    return granted > taken ? granted - taken : 0u;
+}
+
+bool take_perk(RpgStats& r, PerkId p) {
+    if (p >= kPerkCount || has_perk(r, p) || perk_points(r) == 0) return false;
+    const PerkId prev = kPerkTable[p].prev;
+    if (prev != kNoPerk && !has_perk(r, prev)) return false;
+    r.perks[p >> 5] |= 1u << (p & 31u);
+    return true;
+}
+
+PerkId pick_perk(const RpgStats& r, std::uint32_t seed) {
+    std::uint32_t total = 0;
+    for (PerkId p = 0; p < kPerkCount; ++p) {
+        const PerkId prev = kPerkTable[p].prev;
+        if (has_perk(r, p) || (prev != kNoPerk && !has_perk(r, prev))) continue;
+        total += kPerkTable[p].weight;
+    }
+    if (total == 0) return kNoPerk;
+    std::uint32_t x = hash_u32(seed) % total;
+    for (PerkId p = 0; p < kPerkCount; ++p) {
+        const PerkId prev = kPerkTable[p].prev;
+        if (has_perk(r, p) || (prev != kNoPerk && !has_perk(r, prev))) continue;
+        if (x < kPerkTable[p].weight) return p;
+        x -= kPerkTable[p].weight;
+    }
+    return kNoPerk;
+}
+
+void npc_spend_points(RpgStats& r, std::uint32_t seed, std::int16_t* hp,
+                      std::int16_t* maxHp) {
+    for (std::uint32_t i = 0; r.attrPoints > 0; ++i) {
+        const float x = rand01(hash2(seed, i));
+        const Attr a = x < 0.34f ? Attr::Str : (x < 0.67f ? Attr::Agi : Attr::Int);
+        if (!spend_attr_point(r, a, hp, maxHp)) break;
+    }
+    for (std::uint32_t k = 0; perk_points(r) > 0; ++k)
+        if (!take_perk(r, pick_perk(r, hash2(seed ^ 0x9E3779B9u, k)))) break;
 }
 
 std::uint16_t str_melee_dmg_mult_e3(const RpgStats& r) {

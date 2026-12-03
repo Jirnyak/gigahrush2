@@ -13,7 +13,9 @@ CSV — правда, сгенерированный заголовок комм
 
 Значение — доля (СИ, безразмерно): -0.46 — минус 46 %. Срок — мс в CSV, тики в
 таблице, округление ВВЕРХ (`ms_to_ticks@src/core/tick.h`): эффект не бывает
-короче авторских миллисекунд. Частота тика читается из core/tick.h.
+короче авторских миллисекунд. Частота тика читается из core/tick.h. ПУСТОЙ срок —
+«пока держит источник» (перк, надетое): durTicks 0, в слот тела такая строка не
+кладётся, её читает свёртка у самого носителя.
 
 Номер строки — производное порядка CSV; ссылаются на строку по `id`
 (`hit_effects` в data/mobs.csv). Номер едет в сейв слотами тела носителя
@@ -108,13 +110,20 @@ def main():
             if value == 0.0:
                 die("%s: zero %s changes nothing" % (eid, op_name))
             q_cpp = quantities[q_name]
-        try:
-            dur_ms = int((r["dur_ms"] or "").strip())
-        except ValueError:
-            die("%s: dur_ms %r is not an integer" % (eid, r["dur_ms"]))
-        if dur_ms <= 0:
-            die("%s: dur_ms %d — a timed effect needs a window" % (eid, dur_ms))
-        dur_ticks = (dur_ms + STEP_MS - 1) // STEP_MS
+        dur_text = (r["dur_ms"] or "").strip()
+        if not dur_text:
+            if op_name == "root":
+                die("%s: root needs a window, dur_ms is empty" % eid)
+            dur_ticks = 0
+        else:
+            try:
+                dur_ms = int(dur_text)
+            except ValueError:
+                die("%s: dur_ms %r is not an integer" % (eid, dur_text))
+            if dur_ms <= 0:
+                die("%s: dur_ms %d — empty means 'while the source holds', "
+                    "a window must be positive" % (eid, dur_ms))
+            dur_ticks = (dur_ms + STEP_MS - 1) // STEP_MS
         note = (r["note"] or "").strip()
         defs.append("    EffectDef{Quantity::%s, EffectOp::%s, %rf, %du},  // %s%s"
                     % (q_cpp, ops[op_name], value, dur_ticks, eid,
