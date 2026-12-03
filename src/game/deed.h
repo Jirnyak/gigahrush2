@@ -9,16 +9,14 @@
 
 namespace giga::game {
 
-// Номер записи — тот же псевдоним, что в [npc_pool.h]: шина несёт ЧИСЛО, тип
-// макропопа ей знать незачем (тот же приём, что у [xp.h]).
-using NpcId = std::uint32_t;
+using NpcHandle = std::uint32_t;
 
-// жертва — не человек (моб): свидетель не судит; не kInvalidNpc — «жертвы нет» он судит
-inline constexpr NpcId kDeedNotPerson = 0xFFFFFFFEu;
+// жертва — не человек (моб): свидетель не судит; хэндлом не бывает — поколение 0xFFF зарезервировано
+inline constexpr NpcHandle kDeedNotPerson = 0xFFFFFFFEu;
 
-void deed_publish(EventBus& bus, VerbId verb, Entity actor, NpcId victim,
+void deed_publish(EventBus& bus, VerbId verb, Entity actor, NpcHandle victim,
                   const vec3& pos, std::uint64_t tick, std::uint32_t xp);
-inline void deed_publish(EventBus& bus, VerbId verb, Entity actor, NpcId victim,
+inline void deed_publish(EventBus& bus, VerbId verb, Entity actor, NpcHandle victim,
                          const vec3& pos, std::uint64_t tick) {
     deed_publish(bus, verb, actor, victim, pos, tick, kVerbXp[verb]);
 }

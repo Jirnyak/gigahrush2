@@ -321,6 +321,20 @@ static void test_chronicle_line_is_a_view() {
     CHECK(std::strstr(lineNamed, "Анна Волкова") != nullptr);
     CHECK(std::strstr(lineNamed, faction_name(Faction::Liquidators)) != nullptr);
     CHECK(std::strstr(lineNamed, faction_name(Faction::Cultists)) != nullptr);
+
+    pool.kill(d);
+    char lineDead[256] = {};
+    (void)fact_line(*named, pool, 1100u, lineDead, sizeof(lineDead));
+    CHECK(std::strstr(lineDead, "Анна Волкова") != nullptr);
+    CHECK(std::strstr(lineDead, "†") != nullptr);
+    pool.set_recycling(true);
+    const NpcId reborn = pool.spawn();
+    CHECK(reborn == d);
+    pool.set_name(reborn, "Новенький", "Слот");
+    char lineReborn[256] = {};
+    (void)fact_line(*named, pool, 1100u, lineReborn, sizeof(lineReborn));
+    CHECK(std::strstr(lineReborn, "Новенький") == nullptr);
+    CHECK(std::strstr(lineReborn, "забытый") != nullptr);
 }
 
 } // namespace chronicle_suite

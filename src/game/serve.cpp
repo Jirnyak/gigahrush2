@@ -291,7 +291,7 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
                              ctx.tick);
     }
     if (ctx.bus != nullptr)
-        deed_publish(*ctx.bus, verb, e, kInvalidNpc, pos, ctx.tick);
+        deed_publish(*ctx.bus, verb, e, kInvalidHandle, pos, ctx.tick);
     ++out.began;
     ++out.byVerb[verb];
     return ServeRefusal::None;

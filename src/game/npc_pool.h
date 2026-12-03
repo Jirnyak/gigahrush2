@@ -132,6 +132,17 @@ public:
     // Хранить его, а не голый id, где ссылка переживает запись: ловит и смерть, и переработку
     NpcHandle handle(NpcId id) const { return npc_handle(id, generation(id)); }
 
+    // смерть поднимает поколение: мёртвый держит строку при поколении +1, пока слот не переработан
+    bool handle_owns_row(NpcHandle h) const {
+        if (h == kInvalidHandle) return false;
+        const NpcId id = npc_handle_id(h);
+        if (id >= count_) return false;
+        const std::uint16_t g = generation(id);
+        const std::uint16_t hg = npc_handle_gen(h);
+        if ((flags_[id] & NpcAlive) != 0) return g == hg;
+        return g == static_cast<std::uint16_t>((hg + 1u) & kNpcGenMask);
+    }
+
     bool handle_valid(NpcHandle h) const {
         if (h == kInvalidHandle) return false;
         const NpcId id = npc_handle_id(h);

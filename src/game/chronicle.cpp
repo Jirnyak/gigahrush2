@@ -34,8 +34,8 @@ void Chronicle::init() {
     next_ = 0;
 }
 
-bool Chronicle::file(std::uint64_t tick, VerbId kind, NpcId subject,
-                     NpcId object, std::int16_t floor, RoomId room) {
+bool Chronicle::file(std::uint64_t tick, VerbId kind, NpcHandle subject,
+                     NpcHandle object, std::int16_t floor, RoomId room) {
     // Мир не помнит рода без цены (закон 1). Отказ, а не молчаливый пропуск.
     if (fact_window_ticks(kind) == 0) return false;
     if (ring_.empty()) init();
@@ -117,9 +117,11 @@ std::uint32_t chronicle_near(const Chronicle& ch, std::int16_t floor, RoomId roo
 }
 
 std::uint32_t chronicle_recent(const Chronicle& ch, VerbId kind,
-                               std::uint64_t now, const Fact** newest) {
+                               std::uint64_t now, const Fact** newest,
+                               NpcHandle who) {
     if (newest) *newest = nullptr;
-    const std::uint64_t w = fact_window_ticks(kind);
+    const bool anyKind = kind == kVerbCount;
+    const std::uint64_t w = anyKind ? kFactWindowMax : fact_window_ticks(kind);
     if (w == 0) return 0; // мир этого рода не помнит — запрос честно пуст
     std::uint32_t n = 0;
     // Кольцом от свежего к старому: у рода одно окно, поэтому первый
@@ -129,7 +131,8 @@ std::uint32_t chronicle_recent(const Chronicle& ch, VerbId kind,
         const Fact* f = ch.nth(i);
         if (f == nullptr) break;
         if ((now - f->tick) >= w) break;
-        if (f->kind != kind) continue;
+        if (anyKind ? !in_window(*f, now) : f->kind != kind) continue;
+        if (who != kInvalidHandle && f->subject != who && f->object != who) continue;
         if (newest && *newest == nullptr) *newest = f;
         ++n;
     }
@@ -156,12 +159,18 @@ std::uint32_t chronicle_near_kind(const Chronicle& ch, std::int16_t floor,
 
 namespace {
 
-void write_who(const NpcPool& pool, NpcId id, char* buf, std::size_t cap) {
+void write_who(const NpcPool& pool, NpcHandle h, char* buf, std::size_t cap) {
     if (cap == 0) return;
-    if (!pool.valid(id)) {
+    const NpcId id = npc_handle_id(h);
+    if (h == kInvalidHandle || !pool.valid(id)) {
         std::snprintf(buf, cap, "—");
         return;
     }
+    if (!pool.handle_owns_row(h)) {
+        std::snprintf(buf, cap, "забытый #%u", static_cast<unsigned>(id));
+        return;
+    }
+    const char* dead = pool.alive(id) ? "" : " †";
     const std::uint16_t fx = pool.faction(id);
     const char* fxName =
         fx < kFactionCount ? faction_name(static_cast<Faction>(fx)) : "?";
@@ -169,12 +178,12 @@ void write_who(const NpcPool& pool, NpcId id, char* buf, std::size_t cap) {
     const char* sn = pool.surname(id).data();
     if (nm[0] != '\0') {
         if (sn[0] != '\0')
-            std::snprintf(buf, cap, "%s %s (%s)", nm, sn, fxName);
+            std::snprintf(buf, cap, "%s %s (%s)%s", nm, sn, fxName, dead);
         else
-            std::snprintf(buf, cap, "%s (%s)", nm, fxName);
+            std::snprintf(buf, cap, "%s (%s)%s", nm, fxName, dead);
         return;
     }
-    std::snprintf(buf, cap, "%s #%u", fxName, static_cast<unsigned>(id));
+    std::snprintf(buf, cap, "%s #%u%s", fxName, static_cast<unsigned>(id), dead);
 }
 
 } // namespace
@@ -190,7 +199,7 @@ std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
         static_cast<double>(now - f.tick) / static_cast<double>(kSimHz);
     const char* verb = f.kind < kVerbCount ? kVerbNames[f.kind] : "?";
     int w = 0;
-    if (pool.valid(f.object))
+    if (f.object != kInvalidHandle)
         w = std::snprintf(out, cap, "%s: %s → %s | этаж %d комната %u | %.0f с",
                           verb, who, whom, static_cast<int>(f.floor),
                           static_cast<unsigned>(f.room), ago);

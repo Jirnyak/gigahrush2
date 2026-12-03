@@ -6,7 +6,7 @@
 
 namespace giga::game {
 
-void deed_publish(EventBus& bus, VerbId verb, Entity actor, NpcId victim,
+void deed_publish(EventBus& bus, VerbId verb, Entity actor, NpcHandle victim,
                   const vec3& pos, std::uint64_t tick, std::uint32_t xp) {
     const int cx = wrap_macro(static_cast<int>(std::floor(pos.x / kCellSize)));
     const int cy = wrap_macro(static_cast<int>(std::floor(pos.y / kCellSize)));

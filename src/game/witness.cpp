@@ -76,14 +76,16 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         if (const auto* actorTr = reg.try_get<const Transform>(actor);
             actorTr != nullptr && actorTr->layer != layer)
             continue;
-        const NpcId actorId = reg.get<const NpcRef>(actor).id;
+        const NpcRef& actorRef = reg.get<const NpcRef>(actor);
+        const NpcId actorId = actorRef.id;
         if (!pool.valid(actorId)) continue;
         const std::uint8_t rowA = rel_row(pool, actorId);
 
         // Жертва (опционально) — её строка нужна и гейту «враг свидетеля»,
         // и множителю «своя жертва».
-        const NpcId victim = ev.b;
-        const bool hasVictim = pool.valid(victim);
+        const NpcHandle victimHandle = ev.b;
+        const NpcId victim = npc_handle_id(victimHandle);
+        const bool hasVictim = victimHandle != kInvalidHandle && pool.valid(victim);
         const std::uint8_t rowV = hasVictim ? rel_row(pool, victim) : 0;
 
         const RoomId rid = room_at(rooms, dx, dy, dz);
@@ -165,8 +167,8 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
                     nr < -32000 ? -32000 : (nr > 32000 ? 32000 : nr));
             }
             const std::uint64_t at = ev.tick != 0 ? ev.tick : tick;
-            if (chron.file(at, verb, actorId,
-                           hasVictim ? victim : kInvalidNpc, floor,
+            if (chron.file(at, verb, npc_handle(actorId, actorRef.gen),
+                           hasVictim ? victimHandle : kInvalidHandle, floor,
                            rec != nullptr ? rid : kNoRoom))
                 ++out.filed;
         }

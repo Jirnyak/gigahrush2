@@ -49,8 +49,8 @@ struct Fact {
     // ЗВЕНО ЦЕПИ КОМНАТЫ: seq СЛЕДУЮЩЕГО звена, то есть факта ПОСТАРШЕ
     // (цепь идёт от свежего к старому). ПРОИЗВОДНАЯ — в сейв не едет (закон 5).
     std::uint32_t nextInRoom = kFactNone;
-    NpcId subject = kInvalidNpc; // кто изменил мир
-    NpcId object = kInvalidNpc;  // над кем; kInvalidNpc — жертвы нет
+    NpcHandle subject = kInvalidHandle; // хэндл, не номер: слот пула переиспользуется
+    NpcHandle object = kInvalidHandle;  // kInvalidHandle — жертвы нет
     std::int16_t floor = 0;      // метка этажа (не слой!)
     RoomId room = kNoRoom;       // комната этажа; kNoRoom — коридор/толща
     VerbId kind = 0;             // род = глагол деяния (verbs.csv)
@@ -71,7 +71,7 @@ public:
     // Разложить кольцо и индекс. Идемпотентна; сбрасывает счётчики.
     void init();
 
-    bool file(std::uint64_t tick, VerbId kind, NpcId subject, NpcId object,
+    bool file(std::uint64_t tick, VerbId kind, NpcHandle subject, NpcHandle object,
               std::int16_t floor, RoomId room);
 
     // Следующий seq = сколько фактов мир пережил с `init()`, если летопись не
@@ -128,8 +128,10 @@ std::uint32_t chronicle_near(const Chronicle& ch, std::int16_t floor, RoomId roo
                              std::uint64_t now, const Fact** newest = nullptr);
 
 // «НЕДАВНО»: что помнит МИР об этом роде — любая комната, любой этаж.
+// kind == kVerbCount — любой род; who — участник: субъект или объект факта
 std::uint32_t chronicle_recent(const Chronicle& ch, VerbId kind,
-                               std::uint64_t now, const Fact** newest = nullptr);
+                               std::uint64_t now, const Fact** newest = nullptr,
+                               NpcHandle who = kInvalidHandle);
 
 // «РЯДОМ ЭТОГО РОДА»: пересечение двух предыдущих — цепь комнаты, фильтр рода.
 std::uint32_t chronicle_near_kind(const Chronicle& ch, std::int16_t floor,

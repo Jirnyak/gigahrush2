@@ -5548,7 +5548,7 @@ int main(int argc, char** argv) {
                         const vec3 me = reg.get<Transform>(player).pos;
                         if (!shotActionConsumed && shotFramesSeen >= 30) {
                             Entity actor = entt::null;
-                            game::NpcId victim = game::kInvalidNpc;
+                            game::NpcHandle victim = game::kInvalidHandle;
                             float best = 1e30f;
                             auto view = reg.view<const game::NpcRef,
                                                  const Transform>();
@@ -5566,8 +5566,9 @@ int main(int argc, char** argv) {
                                     if (d2 < best) {
                                         best = d2;
                                         actor = a;
-                                        victim = view.get<const game::NpcRef>(b)
-                                                     .id;
+                                        const game::NpcRef& vr =
+                                            view.get<const game::NpcRef>(b);
+                                        victim = game::npc_handle(vr.id, vr.gen);
                                     }
                                 }
                             }
@@ -7534,6 +7535,17 @@ int main(int argc, char** argv) {
                                 chron.live(), chron.forgotten(), near_,
                                 nearKill, worldKill,
                                 newest != nullptr ? line : "мир пока ничего не помнит");
+                    if (const auto* mref =
+                            reg.valid(player) ? reg.try_get<game::NpcRef>(player) : nullptr) {
+                        const game::Fact* mine = nullptr;
+                        const std::uint32_t myN = game::chronicle_recent(
+                            chron, game::kVerbCount, simTick, &mine,
+                            game::npc_handle(mref->id, mref->gen));
+                        char myLine[160] = "мир не помнит о тебе ничего";
+                        if (mine != nullptr)
+                            game::fact_line(*mine, pool, simTick, myLine, sizeof(myLine));
+                        ImGui::Text("летопись о тебе | %u | %s", myN, myLine);
+                    }
                 }
                 ImGui::Text("ai ON | %u seen / %u replan / %u switch | own ai %u / wander %u"
                             " | mem %u recall / %u filed / %u fled",
@@ -7865,7 +7877,7 @@ int main(int argc, char** argv) {
                         pool.faction(pref->id) + 1u == roomOwner)
                         return;
                     game::deed_publish(bus, game::kVerbRob, player,
-                                       game::kInvalidNpc, pp, simTick);
+                                       game::kInvalidHandle, pp, simTick);
                 };
                 // Пустая цель помечается ПОСЛЕ мутаций: opened — память карты
                 // «здесь уже был» ([container.h]), searched — её труп-близнец.

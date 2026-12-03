@@ -320,10 +320,12 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                               static_cast<std::uint32_t>(entt::to_integral(e)));
 
         std::uint32_t victim = kInvalidNpc;
+        NpcHandle victimHandle = kDeedNotPerson;
         std::uint32_t kind = 0xFFu;
         Inventory spilledInv{};
         if (const NpcRef* n = reg.try_get<NpcRef>(e)) {
             victim = n->id;
+            if (pool.valid(n->id)) victimHandle = npc_handle(n->id, n->gen);
             if (pool.valid(n->id)) {
                 Inventory& live = pool.inventory(n->id);
                 spilledInv = live;
@@ -353,9 +355,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                 : kind != 0xFFu
                     ? xp_for_monster_kill(static_cast<MobKind>(kind), victimLevel)
                     : xp_for_npc_kill(victimLevel);
-            deed_publish(bus, kVerbKill, d.killer,
-                         pool.valid(victim) ? victim : kDeedNotPerson, vt->pos,
-                         tick, price);
+            deed_publish(bus, kVerbKill, d.killer, victimHandle, vt->pos, tick, price);
         }
 
         if (reg.all_of<CameraTag>(e)) {
@@ -1431,7 +1431,8 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                 if (!r.lethal && reg.valid(h.source))
                     if (const auto* vref = reg.try_get<NpcRef>(victim);
                         vref != nullptr && pool.valid(vref->id))
-                        deed_publish(bus, kVerbStrike, h.source, vref->id,
+                        deed_publish(bus, kVerbStrike, h.source,
+                                     npc_handle(vref->id, vref->gen),
                                      h.impactPos, tick);
             }
         } else if (h.other != entt::null && reg.valid(h.other)) {
@@ -1460,7 +1461,8 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                     if (!r.lethal)
                         if (const auto* vref = reg.try_get<NpcRef>(h.other);
                             vref != nullptr && pool.valid(vref->id))
-                            deed_publish(bus, kVerbStrike, h.source, vref->id,
+                            deed_publish(bus, kVerbStrike, h.source,
+                                     npc_handle(vref->id, vref->gen),
                                          h.impactPos, tick);
                 }
             }

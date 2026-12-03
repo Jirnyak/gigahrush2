@@ -521,6 +521,7 @@ static void test_npcpool_all() {
         // which is what makes this useful to a quest that never hears about the death.
         pool.kill(a);
         CHECK(!pool.handle_valid(h0));
+        CHECK(pool.handle_owns_row(h0));
         CHECK(pool.generation(a) == 1u);
 
         // Reuse: same id, different handle. A holder of h0 that indexes by id would read
@@ -532,6 +533,8 @@ static void test_npcpool_all() {
         CHECK(npc_handle_id(h1) == npc_handle_id(h0));   // ...the id really is the same
         CHECK(pool.handle_valid(h1));
         CHECK(!pool.handle_valid(h0));
+        CHECK(pool.handle_owns_row(h1));
+        CHECK(!pool.handle_owns_row(h0));
 
         // Sentinels and out-of-range.
         CHECK(!pool.handle_valid(kInvalidHandle));
