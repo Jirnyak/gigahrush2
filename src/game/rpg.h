@@ -20,6 +20,9 @@ std::uint32_t xp_for_level(std::uint8_t level);
 
 std::uint8_t clamp_rpg_level(int level);
 
+// 128 бит: десятки перков с рангами по 2–3 — 60–120 строк perks.csv
+inline constexpr std::size_t kPerkWords = 4;
+
 struct RpgStats {
     std::uint32_t xp = 0;          // 0  toward the NEXT level, not cumulative
     std::uint16_t psi = 100;       // 4  current; max is derived
@@ -27,12 +30,12 @@ struct RpgStats {
     std::uint8_t attrPoints = 0;   // 7  unspent
     std::uint8_t attr[kAttrCount] = {0, 0, 0};  // 8  str, agi, int
     std::uint8_t pad_ = 0;         // 11
-    std::uint32_t perks[4] = {};
+    std::uint32_t perks[kPerkWords] = {};
 };
 static_assert(sizeof(RpgStats) == 28, "RpgStats must stay a tight POD");
-static_assert(kPerkCount <= 4 * 32);
+static_assert(kPerkCount <= kPerkWords * 32);
 
-// очко перка раз в 4 уровня: «десятки перков, до ~100 уровней» (владелец) — 100 / 4 = 25
+// очко перка раз в 4 уровня: к ~100-му уровню 100 / 4 = 25 перков
 inline constexpr std::uint8_t kPerkEveryLevels = 4;
 
 inline bool has_perk(const RpgStats& r, PerkId p) {
@@ -69,7 +72,6 @@ std::uint16_t level_psi(std::uint8_t level);
 std::uint16_t max_hp(const RpgStats& r);
 std::uint16_t max_psi(const RpgStats& r);
 
-// A level-1 character with no points spent, at full PSI.
 RpgStats fresh_rpg(std::uint8_t level = 1);
 
 std::uint64_t xp_total(const RpgStats& r);

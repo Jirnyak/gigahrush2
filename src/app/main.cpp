@@ -5758,25 +5758,28 @@ int main(int argc, char** argv) {
                                  static_cast<unsigned long long>(runPaidVisits));
                     runPaidVisits = 0;
                     {
-                        std::uint32_t bodies = 0, withPerks = 0, taken = 0, owed = 0;
+                        std::uint32_t bodies = 0, withPerks = 0, taken = 0, owed = 0,
+                                      attrOwed = 0;
                         double speedSum = 0.0;
                         for (auto pe : reg.view<game::NpcRef, game::RpgStats, Transform>()) {
                             if (reg.get<Transform>(pe).layer != activeLayer) continue;
+                            if (reg.any_of<game::Dead, game::Corpse>(pe)) continue;
                             const game::RpgStats& rs = reg.get<game::RpgStats>(pe);
                             ++bodies;
                             const std::uint32_t n = game::perks_taken(rs);
                             if (n != 0) ++withPerks;
                             taken += n;
                             owed += game::perk_points(rs);
+                            attrOwed += rs.attrPoints;
                             speedSum += game::body_quantity(reg, pe, game::Quantity::Speed,
                                                             simTick);
                         }
                         std::fprintf(stderr,
                                      "[перки] tick=%llu этаж=%d тел %u, с перками %u, "
-                                     "взято %u, очков не потрачено %u | средний множитель "
-                                     "скорости %.3f\n",
+                                     "взято %u, очков не потрачено %u (атрибутов %u) | "
+                                     "средний множитель скорости %.3f\n",
                                      static_cast<unsigned long long>(simTick), currentFloor,
-                                     bodies, withPerks, taken, owed,
+                                     bodies, withPerks, taken, owed, attrOwed,
                                      bodies ? speedSum / bodies : 1.0);
                     }
                     // ВЕЩИ (items-as-props П0): лежащие телом и записи в руке —
@@ -7381,6 +7384,8 @@ int main(int argc, char** argv) {
                                 rs->attr[0], rs->attr[1], rs->attr[2],
                                 rs->attrPoints > 0 ? "   [+pts]" : "");
                     ImGui::Text("PSI %u / %u", rs->psi, game::max_psi(*rs));
+                    ImGui::Text("PERKS %u%s", game::perks_taken(*rs),
+                                game::perk_points(*rs) > 0 ? "   [+perk: console perk]" : "");
                 }
             {
                 std::int32_t carried = 0;

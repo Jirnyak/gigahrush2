@@ -38,7 +38,7 @@ float body_quantity(const Registry& reg, Entity e, Quantity q, std::uint64_t tic
         for (std::size_t i = 0; i < kEffectCount; ++i)
             if (tick < s->until[i]) pct += pct_of(static_cast<EffectId>(i), q);
     if (const RpgStats* rs = reg.try_get<const RpgStats>(e))
-        for (std::size_t w = 0; w < 4; ++w)
+        for (std::size_t w = 0; w < kPerkWords; ++w)
             for (std::uint32_t bits = rs->perks[w]; bits != 0; bits &= bits - 1u) {
                 const std::size_t p =
                     w * 32u + static_cast<std::size_t>(std::countr_zero(bits));

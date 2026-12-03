@@ -315,7 +315,7 @@ struct ByteReader {
     }
 };
 
-inline constexpr std::size_t kRpgRowWire = 4 + 2 + 1 + 1 + kAttrCount + 4 * 4;
+inline constexpr std::size_t kRpgRowWire = 4 + 2 + 1 + 1 + kAttrCount + kPerkWords * 4;
 static_assert(kRpgRowWire == 27);
 inline constexpr std::size_t kPoolRowWire = (18 + kRpgRowWire) + (8 * 4 + 1) + 320;
 inline constexpr std::size_t kPoolHeadWire = 4 + 4 + 1 + 1;

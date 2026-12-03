@@ -451,10 +451,15 @@ static void test_rpg_one_door_of_embodiment() {
     const std::uint8_t liveLevel = static_cast<std::uint8_t>(rowLevel + 7);
     if (RpgStats* vs = reg.try_get<RpgStats>(victim)) vs->level = liveLevel;
 
-    // Ожидание — тот же закон опыта на копии листа убийцы.
+    if (RpgStats* ks0 = reg.try_get<RpgStats>(killer)) {
+        ks0->xp = xp_for_level(static_cast<std::uint8_t>(ks0->level + 1)) - 1u;
+        pool.rpg(killerId) = *ks0;
+    }
     RpgStats expect = pool.rpg(killerId);
     std::int16_t hp = pool.hp(killerId), maxHp = pool.max_hp(killerId);
-    award_xp(expect, xp_for_npc_kill(liveLevel), &hp, &maxHp);
+    if (award_xp(expect, xp_for_npc_kill(liveLevel), &hp, &maxHp).levelsGained != 0 &&
+        !pool.is_player(killerId))
+        npc_spend_points(expect, hash2(killerId, expect.level), &hp, &maxHp);
     reg.emplace<Dead>(victim, Dead{killer, 0});
     CHECK(finalize_deaths(reg, deathStack, pool, bus, 1) == 1u);
     // Опыт кладёт дверь деяний (verbs-xp О2), а не сама смерть.
@@ -1236,6 +1241,7 @@ static void test_pace_one_door_for_every_body() {
     RpgStats& sa = reg.get<RpgStats>(a);
     sa.attr[static_cast<std::size_t>(Attr::Agi)] = 10;
     sa.attr[static_cast<std::size_t>(Attr::Str)] = 16;
+    for (std::uint32_t& w : sa.perks) w = 0;
     std::uint32_t heaviest = 0;
     ItemId hid = kInvalidItem;
     for (ItemId i = 1; i <= static_cast<ItemId>(kItemCount); ++i)
@@ -1281,11 +1287,26 @@ static void test_pace_one_door_for_every_body() {
     (void)guide_step(reg, ZoneNav{}, 0, tick, nullptr, nullptr);
     const float va = length(reg.get<Velocity>(a).v);
     const float vb = length(reg.get<Velocity>(b).v);
-    const float qa = body_quantity(reg, a, Quantity::Speed, tick);
-    const float qb = body_quantity(reg, b, Quantity::Speed, tick);
-    CHECK(std::fabs(va - kWalkSpeedMps * ca.pace * qa) < 1e-4f);
-    CHECK(std::fabs(vb - kWalkSpeedMps * qb) < 1e-4f);
-    CHECK(std::fabs(reg.get<Climb>(a).drive - kWalkSpeedMps * ca.pace * qa) < 1e-4f);
+    CHECK(std::fabs(va - kWalkSpeedMps * ca.pace) < 1e-4f);
+    CHECK(std::fabs(vb - kWalkSpeedMps) < 1e-4f);
+    CHECK(std::fabs(reg.get<Climb>(a).drive - kWalkSpeedMps * ca.pace) < 1e-4f);
+
+    PerkId fast = kNoPerk;
+    for (PerkId p = 0; p < kPerkCount && fast == kNoPerk; ++p)
+        for (const EffectId id : kPerkTable[p].effects)
+            if (id < kEffectCount && kEffectTable[id].quantity == Quantity::Speed &&
+                kPerkTable[p].prev == kNoPerk)
+                fast = p;
+    CHECK(fast != kNoPerk);
+    if (fast != kNoPerk) {
+        float want = 1.0f;
+        for (const EffectId id : kPerkTable[fast].effects)
+            if (id < kEffectCount && kEffectTable[id].quantity == Quantity::Speed)
+                want += kEffectTable[id].value;
+        sa.perks[fast >> 5] |= 1u << (fast & 31u);
+        CHECK(std::fabs(body_quantity(reg, a, Quantity::Speed, tick) - want) < 1e-6f);
+        sa.perks[fast >> 5] = 0;
+    }
 
     std::fprintf(stderr,
                  "[темп] житель без камеры: сон 0 × ноша %.2f × ловкость 10 = "

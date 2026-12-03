@@ -366,7 +366,7 @@ void macro_world_round_trips() {
         pool.rpg(id).attrPoints = static_cast<std::uint8_t>(2 + i);
         for (std::size_t a = 0; a < kAttrCount; ++a)
             pool.rpg(id).attr[a] = static_cast<std::uint8_t>(10 * a + i);
-        for (std::size_t w = 0; w < 4; ++w)
+        for (std::size_t w = 0; w < kPerkWords; ++w)
             pool.rpg(id).perks[w] = 0x01000001u * static_cast<std::uint32_t>(w + 1) + i;
         pool.needs(id).food = 10.0f * static_cast<float>(i) + 0.25f;
         pool.needs(id).seeded = 1;
@@ -401,7 +401,7 @@ void macro_world_round_trips() {
         CHECK(back.rpg(id).attrPoints == pool.rpg(id).attrPoints);
         for (std::size_t a = 0; a < kAttrCount; ++a)
             CHECK(back.rpg(id).attr[a] == pool.rpg(id).attr[a]);
-        for (std::size_t w = 0; w < 4; ++w)
+        for (std::size_t w = 0; w < kPerkWords; ++w)
             CHECK(back.rpg(id).perks[w] == pool.rpg(id).perks[w]);
         CHECK(back.height_mm(id) == pool.height_mm(id));
         CHECK(back.generation(id) == pool.generation(id));

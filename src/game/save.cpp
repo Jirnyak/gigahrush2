@@ -424,7 +424,7 @@ const char* save_error_text(SaveError e) {
         case SaveError::SizeMismatch:      return "save header contradicts its payload";
         case SaveError::BadChecksum:       return "save file is corrupt";
         case SaveError::ModuleChanged:     return "floor module changed since this snapshot";
-        case SaveError::RowTableChanged:   return "data/effects.csv or data/perks.csv rows moved";
+        case SaveError::RowTableChanged:   return "data/effects.csv or data/perks.csv rows changed";
         default:                           return "unknown save error";
     }
 }

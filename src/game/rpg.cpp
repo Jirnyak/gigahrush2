@@ -2,8 +2,6 @@
 
 #include <cmath>
 
-#include <bit>
-
 #include "core/rng.h"
 #include "game/verb_table.h"
 
@@ -141,7 +139,7 @@ RpgStats random_rpg(std::uint8_t level, std::uint32_t seed) {
 
 std::uint32_t perks_taken(const RpgStats& r) {
     std::uint32_t n = 0;
-    for (const std::uint32_t w : r.perks) n += static_cast<std::uint32_t>(std::popcount(w));
+    for (PerkId p = 0; p < kPerkCount; ++p) n += has_perk(r, p) ? 1u : 0u;
     return n;
 }
 

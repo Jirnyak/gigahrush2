@@ -140,7 +140,12 @@ Every record — player and NPC alike — carries the character-sheet fields in
   `loot_roll` + `record_wealth` ([src/game/loot_roll.h](src/game/loot_roll.h),
   [data/loot_profiles.csv](data/loot_profiles.csv)).
 
-### Блока перков в пуле НЕТ (решение владельца 2026-10-12)
+### Безымянного блока атрибутов в пуле НЕТ (решение владельца 2026-10-12)
+
+**Перки вернулись 2026-12-03 иначе (CANON S34 Б8):** маска 128 бит `RpgStats::perks` в
+листе (колонка `rpg_`, +16 Б на строку — 16 МиБ на 2²⁰) и строки `data/perks.csv` с
+читателем `body_quantity` ([src/game/effect.h](src/game/effect.h)). Ниже — история
+сноса прежнего безымянного блока.
 
 Здесь стоял **восьмислотовый generic attribute block** — безымянная колонка байтов,
 адресуемая индексом, «fixed-width skeleton, not named columns», под будущие

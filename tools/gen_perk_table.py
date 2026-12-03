@@ -6,9 +6,10 @@
 источник»); ранг — отдельная строка с `prev` (имя более ранней строки); `weight`
 — относительный вес выбора перка телом без игрока (рождение и уровень).
 
-Номер строки = номер бита маски `RpgStats::perks` (128 бит) и едет в сейв строкой
-пула, поэтому строку ДОПИСЫВАЮТ, а отпечаток id сверяет сейв. Больше 128 строк —
-отказ генерации, ширину маски поднимают константой в rpg.h и версией сейва.
+Номер строки = номер бита маски `RpgStats::perks` и едет в сейв строкой пула;
+любую правку строк (вставку, перестановку, дописывание) ловит отпечаток id в шапке
+сейва (`row_table_fingerprint`), старый сейв отказывает. Ширина маски — `kPerkWords`
+в src/game/rpg.h (генератор читает её оттуда), строк больше — отказ генерации.
 
     python tools/gen_perk_table.py
 """
@@ -24,7 +25,9 @@ EFFECTS_CSV = os.path.join(REPO, "data", "effects.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "perk_table.h")
 
 EXPECTED_COLS = ["id", "name", "prev", "effects", "weight", "note"]
-MASK_BITS = 128
+MASK_BITS = 32 * int(re.search(r"kPerkWords\s*=\s*(\d+)",
+                              open(os.path.join(REPO, "src", "game", "rpg.h"),
+                                   encoding="utf-8").read()).group(1))
 EFFECTS_MAX = 3
 
 

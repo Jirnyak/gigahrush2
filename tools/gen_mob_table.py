@@ -157,7 +157,9 @@ def main():
         profile_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
     effects_csv = os.path.join(os.path.dirname(CSV_PATH), "effects.csv")
     with open(effects_csv, encoding="utf-8", newline="") as fh:
-        effect_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
+        effect_rows = list(csv.DictReader(fh))
+    effect_index = {r["id"].strip(): i for i, r in enumerate(effect_rows)}
+    timed = {r["id"].strip() for r in effect_rows if (r["dur_ms"] or "").strip()}
     effect_lists = {"hit_effects": ([0], []), "aura_effects": ([0], [])}
     for col in effect_lists:
         if col not in rows[0]:
@@ -262,6 +264,10 @@ def main():
             for t in names_:
                 if t not in effect_index:
                     die("row %d (%s): %s %r is not an id in data/effects.csv"
+                        % (i, r["id"], col, t))
+                if t not in timed:
+                    die("row %d (%s): %s %r has no window — a hit or an aura lays a "
+                        "timed effect, a standing one is held by its source"
                         % (i, r["id"], col, t))
                 flat.append("    %d,  // %s -> %s" % (effect_index[t], r["id"], t))
             at.append(at[-1] + len(names_))

@@ -221,7 +221,7 @@ static void test_npcpool_all() {
         CHECK(pool.alive() == 1930u);
         const std::size_t live = pool.resident_bytes() - base;
         std::printf("  npcpool: 1930-record demo stack adds %u B of LIVE columns "
-                    "(6 B/row eager would be 6.0 MiB)\n",
+                    "(32 B/row eager would be 32.0 MiB)\n",
                     static_cast<unsigned>(live));
         CHECK(live < 160u * 1024u); // 131,072 B: still inside the first 4096-row chunk
         CHECK(pool.resident_bytes() < 448u * static_cast<std::size_t>(kNpcPoolSize));

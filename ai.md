@@ -102,8 +102,8 @@ hungers slower. **Колонка, из которой этот масштаб ч
 восьмислотовый блок `attrs` в `NpcPool` имел одного писателя (посев) и ноль
 читателей, 8 Б × 2²⁰ = 8 МиБ. Правый столбец таблицы выше — ОПИСАНИЕ
 ЭТАЛОНА, а не этого кода, и был им всегда (абзац «REFERENCE ONLY» ниже говорил
-это ещё до сноса). Когда перки вернутся пострелизом, у них будет СВОЯ колонка и
-сразу читатель. Restoring a need (eating, drinking, using a toilet, sleeping) is an
+это ещё до сноса). Перки вернулись 2026-12-03 маской `RpgStats::perks` в листе
+с читателем `body_quantity` (CANON S34 Б8). Restoring a need (eating, drinking, using a toilet, sleeping) is an
 intent's *effect*, applied when the FSM reaches the target. Cold NPCs carry no
 fine needs — the macro tick models their lives abstractly; needs materialise only
 on embodiment and fold away on de-embodiment, like every other transient
