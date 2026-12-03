@@ -159,6 +159,9 @@ def main():
     with open(effects_csv, encoding="utf-8", newline="") as fh:
         effect_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
     effect_lists = {"hit_effects": ([0], []), "aura_effects": ([0], [])}
+    for col in effect_lists:
+        if col not in rows[0]:
+            die("data/mobs.csv has no %r column — the effect lists would vanish silently" % col)
 
     kinds = mob_kind_names(rows, die)
 

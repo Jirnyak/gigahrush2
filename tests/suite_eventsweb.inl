@@ -142,8 +142,10 @@ static void test_eventsweb_all() {
         CHECK(base > spitter);
         CHECK(slowed < spitter);
 
-        const std::uint64_t end = reg.get<const EffectSlots>(player).until[
-            mob_hit_effects(kWebRow).back()];
+        std::uint64_t end = 0;
+        for (const EffectId id : mob_hit_effects(kWebRow))
+            if (reg.get<const EffectSlots>(player).until[id] > end)
+                end = reg.get<const EffectSlots>(player).until[id];
         CHECK(body_quantity(reg, player, Quantity::Speed, end - 1) < 1.0f);
         CHECK(body_quantity(reg, player, Quantity::Speed, end) == 1.0f);
         CHECK(!locked_now<MoveLock>(reg, player, end));
@@ -199,7 +201,10 @@ static void test_eventsweb_all() {
         pool.max_hp(pid) = 100;
         Entity me = embody_as_player(reg, pool, pid, layer);
         const std::span<const EffectId> web = mob_hit_effects(kWebRow);
-        const EffectId slowRow = web.back();
+        EffectId slowRow = kNoEffect;
+        for (const EffectId id : web)
+            if (kEffectTable[id].op == EffectOp::Pct) slowRow = id;
+        CHECK(slowRow != kNoEffect);
 
         CHECK(!effect_apply(reg, entt::null, slowRow, 10u));
         CHECK(!effect_apply(reg, me, static_cast<EffectId>(kEffectCount), 10u));
@@ -209,12 +214,10 @@ static void test_eventsweb_all() {
         const float once = body_quantity(reg, me, Quantity::Speed, 10u);
         CHECK(once < 1.0f);
         const std::uint64_t until = reg.get<const EffectSlots>(me).until[slowRow];
-        // Повтор той же строки сливается: не глубже и не короче.
         CHECK(effect_apply(reg, me, slowRow, 5u));
         CHECK(body_quantity(reg, me, Quantity::Speed, 10u) == once);
         CHECK(reg.get<const EffectSlots>(me).until[slowRow] == until);
 
-        // Моб и житель — той же строкой, что носитель камеры.
         Entity mob = place_mob(reg, layer, MobKind::Paupsina, vec3{0, 0, 0}, 4.0f);
         for (const EffectId id : web) CHECK(effect_apply(reg, mob, id, 10u));
         CHECK(body_quantity(reg, mob, Quantity::Speed, 10u) == once);

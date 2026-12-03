@@ -177,7 +177,7 @@ struct Projectile {
     std::uint8_t gravityPct = 100;
     std::uint8_t proj = 0;
     std::uint8_t channel = static_cast<std::uint8_t>(DamageChannel::Kinetic);
-    std::uint8_t hitKind = 0xFF; // MobKind стрелка; 0xFF — не моб
+    std::uint8_t hitKind = 0xFF;
 };
 
 // пуля эталона падает ~2.4 м/с² (1.2 клетки/с² при клетке 2 м) против kProjGravity 6.0 — 40 %

@@ -160,8 +160,6 @@ void draw_hands(const HudContext& c) {
     }
 }
 
-// Эффекты + атмосфера клетки: всё, что прямо сейчас искажает тело или воздух.
-// Тихий элемент: в норме не рисует НИ строки — пустой угол и есть «всё ок».
 const game::EffectSlots* hud_effects(const HudContext& c) {
     return c.reg != nullptr && c.reg->valid(c.player)
                ? c.reg->try_get<const game::EffectSlots>(c.player)

@@ -9,7 +9,6 @@
 
 namespace giga::game {
 
-// слот на строку таблицы: повтор той же строки сливается в один срок, ёмкость — производное таблицы
 struct EffectSlots {
     std::uint64_t until[kEffectCount] = {};
 };

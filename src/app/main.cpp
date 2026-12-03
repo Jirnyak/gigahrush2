@@ -510,7 +510,7 @@ enum ProfSlot : unsigned {
     kProfDoors,       // door_crowd_step — житель открывает дверь
     kProfAcoustics,
     kProfCombat,      // player_melee..mob_attack..hazard..projectile..charge
-    kProfPhysics,     // physics_step (агенты)
+    kProfPhysics,
     kProfRigid,       // rigid_body_step (твердотелы/рагдоллы)
     kProfImpact,      // attachment_reaper_step + impact_damage_step
     kProfNeeds,       // encumbrance_step + needs_step
@@ -4952,7 +4952,8 @@ int main(int argc, char** argv) {
                             continue;
                         if (reg.all_of<CameraTag>(fe)) ++fxCam;
                         else if (reg.all_of<game::MobRef>(fe)) ++fxMob;
-                        else ++fxRes;
+                        else if (reg.all_of<game::NpcRef>(fe)) ++fxRes;
+                        else continue;
                         if (rooted) ++fxRoot;
                         const float q = game::body_quantity(reg, fe, game::Quantity::Speed,
                                                             simTick);

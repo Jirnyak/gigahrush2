@@ -1415,7 +1415,8 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         bool propBroken = false;  // попала в сосуд/хрупкий проп — не тело, крови нет
         const bool web = static_cast<ProjType>(h.projType) == ProjType::Web;
         const Entity body = h.onVictim ? victim : h.other;
-        if (body != entt::null && reg.valid(body))
+        if (body != entt::null && reg.valid(body) && reg.any_of<NpcRef, MobRef>(body) &&
+            !reg.any_of<Dead, Corpse>(body))
             for (const EffectId id : mob_hit_effects(h.hitKind))
                 landed = effect_apply(reg, body, id, tick) || landed;
 

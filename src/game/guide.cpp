@@ -225,8 +225,9 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
         // Замок — до свежести заявки: тело без свежей заявки иначе катилось бы на прошлой скорости
+        const Decider lockDec = decider_of(reg, e);
         if (locked_now<MoveLock>(reg, e, tick) &&
-            decider_of(reg, e) != Decider::Human) {
+            (lockDec == Decider::Resident || lockDec == Decider::Monster)) {
             watch_off(e);
             steer_stop(gf, view.get<Velocity>(e));
             ++out.held;
