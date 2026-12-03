@@ -38,7 +38,7 @@
 #include "game/ranged_pick.h"
 #include "game/ranged_table.h"
 #include "game/rpg.h"
-#include "game/status.h"
+#include "game/effect.h"
 #include "game/weapon_table.h"
 #include "sim/camera.h"
 #include "sim/drag.h"
@@ -739,16 +739,11 @@ void sync_armour(Registry& reg, const NpcPool& pool, Entity e) {
     reg.emplace_or_replace<Armour>(e, a);
 }
 
-static_assert(kNoHitStatus == 0xFF,
-              "Projectile::hitStatus по умолчанию 0xFF — это kNoHitStatus");
-
-// Статус, который кладёт снаряд стрелка: строка моба (`kMobHitStatus`), у тела
-// без строки моба — ничего.
-static std::uint8_t shooter_hit_status(const Registry& reg, Entity source) {
-    if (source == entt::null || !reg.valid(source)) return kNoHitStatus;
-    if (const MobRef* m = reg.try_get<MobRef>(source))
-        return m->kind < kMobKindCount ? kMobHitStatus[m->kind] : kNoHitStatus;
-    return kNoHitStatus;
+// вид стрелка едет в снаряде: эффекты его строки ложатся, даже если стрелок умер до попадания
+static std::uint8_t shooter_mob_kind(const Registry& reg, Entity source) {
+    if (source == entt::null || !reg.valid(source)) return 0xFF;
+    if (const MobRef* m = reg.try_get<MobRef>(source)) return m->kind;
+    return 0xFF;
 }
 
 void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
@@ -809,7 +804,7 @@ void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
     // records whose shot it is beyond `source`, which is attribution only.
     reg.emplace<Projectile>(
         e, Projectile{source, dmg, kProjTtlMs, 100, projType});
-    reg.get<Projectile>(e).hitStatus = shooter_hit_status(reg, source);
+    reg.get<Projectile>(e).hitKind = shooter_mob_kind(reg, source);
 }
 
 void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
@@ -843,7 +838,7 @@ void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
     reg.emplace<Projectile>(
         e, Projectile{source, dmg, kProjTtlMs, gravityPct,
                       static_cast<std::uint8_t>(ProjType::Bullet), channel});
-    reg.get<Projectile>(e).hitStatus = shooter_hit_status(reg, source);
+    reg.get<Projectile>(e).hitKind = shooter_mob_kind(reg, source);
 }
 
 Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
@@ -997,81 +992,6 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
     return static_cast<std::uint32_t>(due.size());
 }
 
-namespace {
-float top_speed_of(const Registry& reg, Entity e) {
-    if (const MobRef* m = reg.try_get<MobRef>(e)) {
-        if (static_cast<std::size_t>(m->kind) < kMobKindCount)
-            return static_cast<float>(kMobTable[m->kind].speedMmps) * 0.001f;
-        return 0.0f;
-    }
-    if (reg.all_of<Controller>(e)) return kRunSpeedMps;
-    return 0.0f;
-}
-} // namespace
-
-bool apply_slow(Registry& reg, Entity target, float scale, std::uint16_t ms) {
-    if (!reg.valid(target) || ms == 0) return false;
-    if (scale < 0.0f) scale = 0.0f;
-    if (scale >= 1.0f) return false;   // not a slow
-
-    const float base = top_speed_of(reg, target);
-    if (base <= 0.0f) return false;    // immobile, or nothing to slow
-
-    const float cap = base * scale;
-    if (Slowed* s = reg.try_get<Slowed>(target)) {
-        if (s->ttlMs == 0) {
-            s->maxSpeed = cap;
-            s->ttlMs = ms;
-        } else {
-            if (cap < s->maxSpeed) s->maxSpeed = cap;
-            if (ms > s->ttlMs) s->ttlMs = ms;
-        }
-        return true;
-    }
-    reg.emplace<Slowed>(target, Slowed{cap, ms});
-    return true;
-}
-
-float slow_scale(const Registry& reg, Entity e) {
-    if (!reg.valid(e)) return 1.0f;
-    const Slowed* s = reg.try_get<Slowed>(e);
-    if (!s || s->ttlMs == 0 || s->maxSpeed <= 0.0f) return 1.0f;
-    // Reported against the same authority the cap was derived from, so the number the
-    // HUD prints is the fraction of the body's OWN speed and not of some global.
-    const float base = top_speed_of(reg, e);
-    if (base <= 0.0f) return 1.0f;
-    const float f = s->maxSpeed / base;
-    return f < 1.0f ? f : 1.0f;
-}
-
-std::uint32_t slow_step(Registry& reg, LayerId layer, float dt) {
-    const std::uint16_t elapsedMs =
-        static_cast<std::uint16_t>(dt * 1000.0f + 0.5f);
-
-    std::uint32_t live = 0;
-    for (auto e : reg.view<Slowed, Transform, Velocity>()) {
-        Slowed& s = reg.get<Slowed>(e);
-        if (s.ttlMs == 0) continue;   // expired and inert ([combat.h] Slowed)
-
-        if (s.ttlMs > elapsedMs) s.ttlMs =
-            static_cast<std::uint16_t>(s.ttlMs - elapsedMs);
-        else s.ttlMs = 0;
-        if (s.ttlMs == 0) continue;   // last tick of the effect; let it go
-
-        if (reg.get<Transform>(e).layer != layer) continue;
-        ++live;
-
-        // кламп, а не умножение: скорость, не переписанная за тик, иначе таяла бы к нулю
-        Velocity& v = reg.get<Velocity>(e);
-        const float sp2 = v.v.x * v.v.x + v.v.y * v.v.y;
-        if (sp2 <= s.maxSpeed * s.maxSpeed) continue;
-        const float k = s.maxSpeed / std::sqrt(sp2);
-        v.v.x *= k;
-        v.v.y *= k;
-        // z untouched: a slow is not reduced gravity.
-    }
-    return live;
-}
 
 bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
               const vec3& at, std::int16_t dmg, float radiusM, Entity source,
@@ -1196,8 +1116,7 @@ bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
 
 std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                               LevelStack& stack, LayerId layer, float dt,
-                              std::uint64_t tick, StatusSet* playerStatus,
-                              Entity playerEntity,
+                              std::uint64_t tick,
                               CarveProposalQueue* carves,
                               std::vector<std::uint32_t>* stainDirty,
                               ParticleBurstQueue* particles,
@@ -1229,8 +1148,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         Entity other = entt::null;
         std::uint8_t projType = 0;
         std::uint8_t channel = static_cast<std::uint8_t>(DamageChannel::Kinetic);
-        // Статус строки стрелка (`Projectile::hitStatus`), тем же переносом в фазу 2.
-        std::uint8_t hitStatus = kNoHitStatus;
+        std::uint8_t hitKind = 0xFF;
         bool onWall = false;
         vec3 impactPos{0, 0, 0};
     };
@@ -1356,7 +1274,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             float dummyD2 = 0.0f;
             if (body_hit_test(victimPos, hitPos, dummyD2)) {
                 Hit h{e, p.dmg, p.source, true, entt::null, p.proj, p.channel};
-                h.hitStatus = p.hitStatus;
+                h.hitKind = p.hitKind;
                 h.impactPos = hitPos;
                 resolved.push_back(h);
                 continue;
@@ -1409,7 +1327,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                     }
                 }
                 Hit h{e, p.dmg, p.source, false, best, p.proj, p.channel};
-                h.hitStatus = p.hitStatus;
+                h.hitKind = p.hitKind;
                 h.impactPos = bestImpactPos;
                 resolved.push_back(h);
                 continue;
@@ -1497,14 +1415,9 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         bool propBroken = false;  // попала в сосуд/хрупкий проп — не тело, крови нет
         const bool web = static_cast<ProjType>(h.projType) == ProjType::Web;
         const Entity body = h.onVictim ? victim : h.other;
-        if (web && body != entt::null && reg.valid(body))
-            landed = apply_slow(reg, body, kWebSlowScale, kWebSlowMs);
-        if (h.hitStatus != kNoHitStatus && playerStatus && body == playerEntity &&
-            body != entt::null) {
-            status_apply(*playerStatus, static_cast<StatusId>(h.hitStatus),
-                         /*useAlt=*/false);
-            landed = true;
-        }
+        if (body != entt::null && reg.valid(body))
+            for (const EffectId id : mob_hit_effects(h.hitKind))
+                landed = effect_apply(reg, body, id, tick) || landed;
 
         const DamageChannel ch = static_cast<DamageChannel>(h.channel);
 
@@ -1676,7 +1589,6 @@ std::uint32_t equip_forget_step(Registry& reg, const NpcPool& pool) {
 
 std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                           float dt, std::uint64_t tick, NoiseField* noise,
-                          const StatusSet* humanStatus,
                           const GravityField* gravity) {
     // Фрейм — для глаза тела без камеры: «вверх» берётся у гравитации, не у Z.
     const GravityFrame gf = steer_frame_of(gravity);
@@ -1781,15 +1693,10 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
             }
             const vec3 fwd = look->dir;
 
-            // Spread is a CONE (see the 3D-vs-2.5D note in the git history of
-            // this block); AGI and statuses scale it.
             float spread = static_cast<float>(def->spreadE4) * 1e-4f;
             if (const RpgStats* rs = reg.try_get<RpgStats>(shooter))
                 spread *= static_cast<float>(agi_ranged_spread_mult_e3(*rs)) / 1000.0f;
-            if (humanStatus != nullptr && dec == Decider::Human) {
-                const std::uint16_t am = status_aim_mult_e3(*humanStatus);
-                if (am != 1000u) spread *= static_cast<float>(am) / 1000.0f;
-            }
+            spread *= body_quantity(reg, shooter, Quantity::Spread, tick);
             vec3 up = (fwd.z > 0.9f || fwd.z < -0.9f) ? vec3{1, 0, 0}
                                                       : vec3{0, 0, 1};
             vec3 rt{fwd.y * up.z - fwd.z * up.y, fwd.z * up.x - fwd.x * up.z,
@@ -1934,7 +1841,7 @@ std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
 bool player_melee_step(Registry& reg, NpcPool& pool, EventBus& bus, LayerId layer,
                        float dt, bool wantsAttack, std::uint64_t tick,
                        const MacroGrid* grid, CarveProposalQueue* carves,
-                       const StatusSet* status, ParticleBurstQueue* particles,
+                       ParticleBurstQueue* particles,
                        const GravityField* gravity) {
     Entity self = entt::null;
     for (auto e : reg.view<const CameraTag, const Transform>()) {
@@ -1994,19 +1901,6 @@ bool player_melee_step(Registry& reg, NpcPool& pool, EventBus& bus, LayerId laye
         }
     }
     swingDmg = wear_damage_scale(swingDmg, weaponCond);
-    // STATMELEE: authored status melee mult (Zhelemish 700/1000). Applied after
-    // RPGCMBT so both bite; identity 1000 when status is null or clean.
-    if (status) {
-        const std::uint32_t m = status_melee_mult_e3(*status);
-        if (m != 1000u) {
-            int scaled = static_cast<int>(
-                (static_cast<std::int32_t>(swingDmg) * static_cast<std::int32_t>(m))
-                / 1000);
-            if (scaled < 1 && swingDmg > 0) scaled = 1;
-            if (scaled > 32767) scaled = 32767;
-            swingDmg = static_cast<std::int16_t>(scaled);
-        }
-    }
     const float reach =
         static_cast<float>(wp->reachMm) * 0.001f + kMeleeReachSlack;
 

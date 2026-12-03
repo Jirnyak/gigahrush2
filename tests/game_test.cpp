@@ -143,7 +143,6 @@ inline std::uint32_t fire_hands(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_economy.inl"
 #include "suite_monster.inl"
 
-#include "suite_status.inl"
 #include "suite_rpg.inl"
 #include "suite_floorcatalog.inl"
 #include "suite_keybind.inl"
@@ -3232,8 +3231,7 @@ static void test_grenade() {
         // Счёт попаданий взводящий выстрел не пополняет (Hit без цели — так и
         // до «всё — материя»); суд здесь — пуля погибла, заряд жив и торопится.
         (void)projectile_step(reg, pool, bus, stack, layer, kSimDt, 50u, nullptr,
-                              entt::null, nullptr, nullptr, nullptr, nullptr,
-                              &dirty);
+                              nullptr, nullptr, nullptr, &dirty);
         CHECK(!reg.valid(shot));
         CHECK(reg.valid(g));
         if (reg.valid(g)) {
@@ -3543,8 +3541,8 @@ static void test_grenade() {
 
         std::vector<std::uint32_t> matterDirty;
         CHECK(projectile_step(reg, pool, bus, stack, layer, dt, 960u,
-                              nullptr, entt::null, nullptr, nullptr, nullptr,
-                              nullptr, &matterDirty) == 1u);
+                              nullptr, nullptr, nullptr, nullptr,
+                              &matterDirty) == 1u);
         CHECK(reg.valid(barrel));
         CHECK(reg.all_of<ChargeArmed>(barrel));
         CHECK(reg.get<ChargeArmed>(barrel).source == shooter);
@@ -3803,8 +3801,7 @@ static void test_grenade() {
                                  static_cast<std::uint8_t>(DamageChannel::Kinetic)});
         std::vector<std::uint32_t> lazyDirty;
         (void)projectile_step(reg, pool, bus, stack, layer, dt, 990u, nullptr,
-                              entt::null, nullptr, nullptr, nullptr, nullptr,
-                              &lazyDirty);
+                              nullptr, nullptr, nullptr, &lazyDirty);
         CHECK(reg.valid(lazy));
         CHECK(reg.all_of<ChargeArmed>(lazy) &&
               reg.get<ChargeArmed>(lazy).atTick == 0u);
@@ -4691,8 +4688,6 @@ int main() {
     test_economy_all();
     test_monster_all();
 
-    test_status_tokens();
-    test_status_all();
     test_rpg_all();
     test_floorcatalog_all();
     test_keybind_all();

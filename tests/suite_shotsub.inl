@@ -41,7 +41,7 @@ static void test_shot_carves_updown() {
         float endZ = at.z;
         for (std::uint64_t tick = 1; tick <= 64 && reg.valid(b); ++tick) {
             projectile_step(reg, pool, bus, stack, layer, kSimDt, tick,
-                            nullptr, entt::null, &carves);
+                            &carves);
             for (std::uint8_t i = 0; i < carves.count; ++i) {
                 const CarveProposal& pr = carves.items[i];
                 CarveOp op;

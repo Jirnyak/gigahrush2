@@ -840,76 +840,23 @@ const std::array<const char*, kMobKindCount> kMobTokens = {{
     "gnome",
 }};
 
-const std::array<std::uint8_t, kMobKindCount> kMobHitStatus = {{
-    kNoHitStatus,  // SBORKA
-    kNoHitStatus,  // TVAR
-    kNoHitStatus,  // POLZUN
-    kNoHitStatus,  // BETONNIK
-    kNoHitStatus,  // ZOMBIE
-    kNoHitStatus,  // EYE
-    kNoHitStatus,  // NIGHTMARE
-    kNoHitStatus,  // SHADOW
-    kNoHitStatus,  // REBAR
-    kNoHitStatus,  // MATKA
-    kNoHitStatus,  // IDOL
-    kNoHitStatus,  // MANCOBUS
-    kNoHitStatus,  // HERALD
-    kNoHitStatus,  // CREATOR
-    kNoHitStatus,  // SPIRIT
-    kNoHitStatus,  // ROBOT
-    kNoHitStatus,  // SHOVNIK
-    kNoHitStatus,  // LAMPOVY
-    kNoHitStatus,  // PECHATEED
-    kNoHitStatus,  // PARAGRAPH
-    kNoHitStatus,  // NELYUD
-    kNoHitStatus,  // KRYSNOZHKA
-    kNoHitStatus,  // KOSTOREZ
-    kNoHitStatus,  // SAFEGUARD
-    kNoHitStatus,  // BLACK_LIQUIDATOR
-    kNoHitStatus,  // KHOROVAYA_MATKA
-    kNoHitStatus,  // SLIMEVIK
-    kNoHitStatus,  // SOBRANNYY
-    kNoHitStatus,  // ZHORNAYA_TVAR
-    kNoHitStatus,  // BEZEKHIY
-    kNoHitStatus,  // PSEUDOLIFT
-    kNoHitStatus,  // SLEPOGLAZ
-    kNoHitStatus,  // OLGOY
-    kNoHitStatus,  // VODYANOY_KOSHMAR
-    kNoHitStatus,  // LAMPOGLAZ
-    kNoHitStatus,  // TUMANNIK
-    kNoHitStatus,  // CHERNOSLIZ
-    kNoHitStatus,  // RZHAVNIK
-    kNoHitStatus,  // BETONOED
-    kNoHitStatus,  // PANELNIK
-    1,  // PAUPSINA -> web
-    kNoHitStatus,  // BORSHCHEVIK
-    kNoHitStatus,  // OBZHIVALSHCHIK
-    kNoHitStatus,  // HEAD_SLUG
-    kNoHitStatus,  // PROTOKOLNIK
-    kNoHitStatus,  // DIKIY_MERTVYAK
-    kNoHitStatus,  // KONTORSHCHIK
-    kNoHitStatus,  // TONKAYA_TEN
-    kNoHitStatus,  // KANTSELYARSKIY_IDOL
-    kNoHitStatus,  // LOZHNYY_DUKH
-    kNoHitStatus,  // CHERVIE_AVATAR
-    kNoHitStatus,  // POMOYNY_ROY
-    kNoHitStatus,  // SCULPTURE
-    kNoHitStatus,  // TRUBNYY_AVTOMAT
-    kNoHitStatus,  // LOTOCHNIK
-    kNoHitStatus,  // TRESKOTNIK
-    kNoHitStatus,  // ZAKALENNAYA_ARMATURA
-    kNoHitStatus,  // GLUBINNAYA_TEN
-    kNoHitStatus,  // GREEN_DOG
-    kNoHitStatus,  // SLIME_WOMAN
-    kNoHitStatus,  // GNILUSHKA
-    kNoHitStatus,  // MUKHOZHUK_HOST
-    kNoHitStatus,  // FOG_SHARK
-    kNoHitStatus,  // BLOOD_PLANT
-    kNoHitStatus,  // SWARM
-    2,  // SPORE_CARPET -> spore_haze
-    kNoHitStatus,  // LISHENNYY
-    kNoHitStatus,  // GNOME
+const std::array<std::uint16_t, kMobKindCount + 1> kMobHitEffectAt = {{
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2
 }};
+
+const EffectId kMobHitEffectList[] = {
+    0,  // PAUPSINA -> web_root
+    1,  // PAUPSINA -> web
+};
+
+const std::array<std::uint16_t, kMobKindCount + 1> kMobAuraEffectAt = {{
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2
+}};
+
+const EffectId kMobAuraEffectList[] = {
+    3,  // LAMPOGLAZ -> flash
+    2,  // SPORE_CARPET -> spore_haze
+};
 
 // --- Per-floor budgets: the V-shape --------------------------------------
 // These are the reference's shipped formulas (population_profiles.ts:285-306,

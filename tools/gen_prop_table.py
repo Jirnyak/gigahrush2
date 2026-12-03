@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate src/game/prop_table.h + prop_table.cpp from data/props.csv.
 
-Sibling of gen_status_table.py / gen_weapon_table.py. CSV is the truth; the
+Sibling of gen_effect_table.py / gen_weapon_table.py. CSV is the truth; the
 generated files are committed so the build needs no Python. Unknown tokens are
 hard errors, never silent defaults.
 

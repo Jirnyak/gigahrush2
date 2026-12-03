@@ -11,7 +11,6 @@
 #include "game/charge.h"
 #include "game/damage_channel.h"
 #include "game/event_bus.h"
-#include "game/status.h"
 #include "game/equip.h"
 #include "game/inventory.h"
 #include "game/item_table.h"
@@ -171,11 +170,6 @@ struct Corpse {
 static_assert(std::is_trivially_copyable_v<Corpse>, "Corpse component must stay a pure POD struct");
 
 
-struct Slowed {
-    float maxSpeed = 0.0f;     // horizontal cap, m/s
-    std::uint16_t ttlMs = 0;   // remaining; 0 = expired and inert, never removed
-};
-
 struct Projectile {
     Entity source = entt::null;   // for the kill feed; may already be dead
     std::int16_t dmg = 0;
@@ -183,7 +177,7 @@ struct Projectile {
     std::uint8_t gravityPct = 100;
     std::uint8_t proj = 0;
     std::uint8_t channel = static_cast<std::uint8_t>(DamageChannel::Kinetic);
-    std::uint8_t hitStatus = 0xFF;
+    std::uint8_t hitKind = 0xFF; // MobKind стрелка; 0xFF — не моб
 };
 
 // пуля эталона падает ~2.4 м/с² (1.2 клетки/с² при клетке 2 м) против kProjGravity 6.0 — 40 %
@@ -256,16 +250,6 @@ inline constexpr float kGrenadeRestSpeed   = 0.55f;   // m/s below which it sett
 
 // доля радиуса урона: 0.35 × 5 м (Ф-1) = 1.75 м карва — один проём, а не воронка в комнату
 inline constexpr float kBlastCarveScale = 0.35f;
-
-// бег 4.33 > паупсины 4.0 — уйдёшь; 4.33 × 0.45 = 1.95 < 4.0 — уже нет: в этом весь смысл паутины
-inline constexpr float kWebSlowScale = 0.45f;
-inline constexpr std::uint16_t kWebSlowMs = 2500;
-
-bool apply_slow(Registry& reg, Entity target, float scale, std::uint16_t ms);
-
-float slow_scale(const Registry& reg, Entity e);
-
-std::uint32_t slow_step(Registry& reg, LayerId layer, float dt);
 
 ItemId equipped_melee(const Inventory& inv, const Equipped* eq = nullptr);
 
@@ -443,8 +427,6 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
 std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                               LevelStack& stack, LayerId layer, float dt,
                               std::uint64_t tick,
-                              StatusSet* playerStatus = nullptr,
-                              Entity playerEntity = entt::null,
                               CarveProposalQueue* carves = nullptr,
                               std::vector<std::uint32_t>* stainDirty = nullptr,
                               ParticleBurstQueue* particles = nullptr,
@@ -454,14 +436,12 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
 std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                           float dt, std::uint64_t tick,
                           NoiseField* noise = nullptr,
-                          const StatusSet* humanStatus = nullptr,
                           const GravityField* gravity = nullptr);
 
 bool player_melee_step(Registry& reg, NpcPool& pool, EventBus& bus, LayerId layer,
                        float dt, bool wantsAttack, std::uint64_t tick,
                        const MacroGrid* grid = nullptr,
                        CarveProposalQueue* carves = nullptr,
-                       const StatusSet* status = nullptr,
                        ParticleBurstQueue* particles = nullptr,
                        const GravityField* gravity = nullptr);
 

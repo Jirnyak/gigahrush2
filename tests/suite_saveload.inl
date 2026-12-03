@@ -118,11 +118,8 @@ SaveState busy_run() {
     st.ranged.hits = 11u;
     st.kills = 99u;
 
-    // Version 9 / SAVSTAT: non-default status timers so a dropped StatusSet
-    // section cannot hide behind zero defaults (F5 mid-haze must round-trip).
-    st.status.remainMs[0] = 12345u;
-    st.status.intensityE3[3] = 1500u;
-    st.status.alt[1] = 1u;
+    for (std::size_t i = 0; i < kEffectCount; ++i)
+        st.effects.until[i] = 5'000'000'200ull + i * 7u;
 
     // (v20: секции контейнеров/трупов/обломков живут в floor_<N>.sav v3 —
     // их round-trip гоняет suite_persist на настоящих сущностях.)
@@ -198,12 +195,8 @@ void same_run(const SaveState& a, const SaveState& b) {
     CHECK(a.ranged.hits == b.ranged.hits);
     CHECK(a.kills == b.kills);
 
-    // Version 9 / SAVSTAT: live status effects round-trip field-by-field.
-    for (std::size_t i = 0; i < kStatusCount; ++i) {
-        CHECK(a.status.remainMs[i] == b.status.remainMs[i]);
-        CHECK(a.status.intensityE3[i] == b.status.intensityE3[i]);
-        CHECK(a.status.alt[i] == b.status.alt[i]);
-    }
+    for (std::size_t i = 0; i < kEffectCount; ++i)
+        CHECK(a.effects.until[i] == b.effects.until[i]);
 
     // (v20: секций контейнеров/трупов/обломков в run.sav нет — floor-файл.)
 
@@ -245,16 +238,15 @@ void wire_layout() {
     static_assert(kRangedWire == 16);  // v28: таймеры рук ушли в снимок окон
     static_assert(kActingWire == 48);
     static_assert(kCombatSaveWire == 69);
-    static_assert(kStatusWire == 42);
     static_assert(kSamosborWire == 17);
     static_assert(kFastTravelWire == 32);
-    static_assert(kSaveFixedWire == 642);
+    static_assert(kSaveFixedWire == 600 + kEffectWire);
     static_assert(kFactionWire == 36);
-    static_assert(save_bytes_for() == 742);
-    static_assert(save_bytes_for(100, 50) == 742 + 150);
+    static_assert(save_bytes_for() == 700 + kEffectWire);
+    static_assert(save_bytes_for(100, 50) == 700 + kEffectWire + 150);
     static_assert(kFactWire == 25);
     static_assert(kFactWire != sizeof(Fact));
-    static_assert(save_bytes_for(0, 0, 3) == 742 + 75);
+    static_assert(save_bytes_for(0, 0, 3) == 700 + kEffectWire + 75);
 
     std::vector<std::uint8_t> bytes;
     SaveState empty;

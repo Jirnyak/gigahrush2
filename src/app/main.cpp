@@ -79,7 +79,7 @@
 #include "game/craft.h"
 #include "game/container.h"
 #include "game/combat.h"
-#include "game/status.h"
+#include "game/effect.h"
 #include "game/rpg.h"
 #include "game/save.h"
 #include "game/faction_relations.h"
@@ -510,7 +510,7 @@ enum ProfSlot : unsigned {
     kProfDoors,       // door_crowd_step — житель открывает дверь
     kProfAcoustics,
     kProfCombat,      // player_melee..mob_attack..hazard..projectile..charge
-    kProfPhysics,     // slow_step + physics_step (агенты)
+    kProfPhysics,     // physics_step (агенты)
     kProfRigid,       // rigid_body_step (твердотелы/рагдоллы)
     kProfImpact,      // attachment_reaper_step + impact_damage_step
     kProfNeeds,       // encumbrance_step + needs_step
@@ -2224,6 +2224,7 @@ int main(int argc, char** argv) {
     unsigned long long stuckDroppedTicks = 0;
     std::uint64_t prevTicks = SDL_GetPerformanceCounter();
     const double freq = static_cast<double>(SDL_GetPerformanceFrequency());
+    bool fxCensusLive = false;
 
     float cubeMs = 0.0f;
     float bodyMs = 0.0f;
@@ -2367,8 +2368,6 @@ int main(int argc, char** argv) {
     game::CraftingState crafting{};
     game::craft_init(crafting);
     std::uint32_t crafted = 0, scrapped = 0, recipesLearned = 0;
-    game::StatusSet playerStatus{};
-    std::uint64_t lastStatusLogTick = ~0ull;
     std::int32_t healed = 0;
 
     game::Console console;
@@ -2600,7 +2599,10 @@ int main(int argc, char** argv) {
             runState.acting = *act;
         else
             runState.acting = game::Acting{};
-        runState.status = playerStatus;
+        if (const auto* fx = reg.try_get<game::EffectSlots>(player))
+            runState.effects = *fx;
+        else
+            runState.effects = game::EffectSlots{};
         runState.samosbor = samosbor;
         runState.fastTravel = fastTravel;
         game::sheets_to_rows(reg, pool);
@@ -2925,7 +2927,6 @@ int main(int argc, char** argv) {
         fastTravel = game::FastTravelState{};
         fastTravel.unlock(startFloor);
         game::craft_init(crafting);
-        playerStatus = game::StatusSet{};
         kills = 0;
         deaths = 0;
         playerDeaths = 0;
@@ -3157,7 +3158,8 @@ int main(int argc, char** argv) {
             else if (reg.all_of<game::Acting>(player))
                 reg.remove<game::Acting>(player);
         }
-        playerStatus = runState.status;
+        if (reg.valid(player) && game::effects_any(runState.effects, simTick))
+            reg.emplace_or_replace<game::EffectSlots>(player, runState.effects);
         samosbor = runState.samosbor;
         fastTravel = runState.fastTravel;
         if (!chron.load_facts(runState.facts.data(), runState.facts.size())) {
@@ -4925,13 +4927,12 @@ int main(int argc, char** argv) {
                     }
                 }
                 if (reg.valid(player)) {
-                    const std::uint32_t dtMs =
-                        static_cast<std::uint32_t>(kSimDt * 1000.0f + 0.5f);
-                    game::status_step(playerStatus, dtMs);
                     if (auto* ctl_ = reg.try_get<Controller>(player)) {
-                        float sm = game::status_move_mult_e3(playerStatus) / 1000.0f;
-                        if (game::status_is_rooted(playerStatus))
-                            sm = 0.0f;
+                        const float sm =
+                            locked_now<MoveLock>(reg, player, simTick)
+                                ? 0.0f
+                                : game::body_quantity(reg, player,
+                                                      game::Quantity::Speed, simTick);
                         const Climb* paceOf = reg.try_get<const Climb>(player);
                         const float gait = game::gait_speed(
                             ctl_->run ? game::kRunSpeedMps : game::kWalkSpeedMps,
@@ -4939,33 +4940,44 @@ int main(int argc, char** argv) {
                         ctl_->moveSpeed = gait * sm *
                                           (paceOf != nullptr ? paceOf->pace : 1.0f);
                     }
-                    // Periodic proof trail while anything is up.
-                    if (lastStatusLogTick != simTick && (simTick % 60u) == 0u) {
-                        // Перебором строк, а не по именам: статус — строка
-                        // data/status.csv, код его не называет.
-                        if (game::status_any_active(playerStatus)) {
-                            lastStatusLogTick = simTick;
-                            char held[256];
-                            int at = 0;
-                            held[0] = '\0';
-                            for (std::size_t si = 0; si < game::kStatusCount; ++si) {
-                                if (playerStatus.remainMs[si] == 0) continue;
-                                at += std::snprintf(
-                                    held + at, sizeof(held) - static_cast<std::size_t>(at),
-                                    " %s=%u", game::kStatusIds[si],
-                                    playerStatus.remainMs[si]);
-                                if (at >= static_cast<int>(sizeof(held)) - 1) break;
-                            }
-                            std::fprintf(
-                                stderr,
-                                "[status] tick move_e3=%u aim_e3=%u melee_e3=%u "
-                                "rooted=%d |%s\n",
-                                game::status_move_mult_e3(playerStatus),
-                                game::status_aim_mult_e3(playerStatus),
-                                game::status_melee_mult_e3(playerStatus),
-                                game::status_is_rooted(playerStatus) ? 1 : 0, held);
-                        }
+                }
+                if ((simTick % 60u) == 0u) {
+                    std::uint32_t fxRes = 0, fxMob = 0, fxCam = 0, fxRoot = 0;
+                    float fxMin = 1.0f;
+                    for (auto fe : reg.view<game::EffectSlots, Transform>()) {
+                        if (reg.get<Transform>(fe).layer != activeLayer) continue;
+                        const bool rooted = locked_now<MoveLock>(reg, fe, simTick);
+                        if (!rooted &&
+                            !game::effects_any(reg.get<game::EffectSlots>(fe), simTick))
+                            continue;
+                        if (reg.all_of<CameraTag>(fe)) ++fxCam;
+                        else if (reg.all_of<game::MobRef>(fe)) ++fxMob;
+                        else ++fxRes;
+                        if (rooted) ++fxRoot;
+                        const float q = game::body_quantity(reg, fe, game::Quantity::Speed,
+                                                            simTick);
+                        if (q < fxMin) fxMin = q;
                     }
+                    const bool fxAny = fxRes + fxMob + fxCam != 0;
+                    if (fxAny || fxCensusLive) {
+                        double vSum = 0.0;
+                        std::uint32_t vN = 0;
+                        for (auto re : reg.view<game::NpcRef, Transform, Velocity>()) {
+                            if (reg.get<Transform>(re).layer != activeLayer) continue;
+                            if (reg.all_of<CameraTag>(re)) continue;
+                            const vec3& v = reg.get<Velocity>(re).v;
+                            vSum += std::sqrt(static_cast<double>(v.x * v.x + v.y * v.y));
+                            ++vN;
+                        }
+                        std::fprintf(stderr,
+                                     "[эффект] тик %llu: под эффектом жителей %u, мобов %u, "
+                                     "носитель %u, в корне %u | множитель скорости мин %.2f | "
+                                     "жители слоя: %u, ср. горизонтальная скорость %.2f м/с\n",
+                                     static_cast<unsigned long long>(simTick), fxRes, fxMob,
+                                     fxCam, fxRoot, static_cast<double>(fxMin), vN,
+                                     vN ? vSum / vN : 0.0);
+                    }
+                    fxCensusLive = fxAny;
                 }
                 if (shotPath) {
                     if (shotOrbit && reg.valid(player)) {
@@ -5281,19 +5293,24 @@ int main(int argc, char** argv) {
                         consoleCtx.carveRadius = 1.5f;
                         consoleCtx.carvePower = 0xFFFF;
                         shotActionConsumed = true;
-                    } else if (!shotActionConsumed && shotAction == "status" &&
-
-                               shotFramesSeen >= 30) {
-                        for (std::size_t si = 0; si < game::kStatusCount; ++si)
-                            game::status_apply(playerStatus,
-                                               static_cast<game::StatusId>(si),
-                                               /*useAlt=*/false);
-                        std::fprintf(
-                            stderr,
-                            "[status] APPLY all %zu move_e3=%u rooted=%d\n",
-                            game::kStatusCount,
-                            game::status_move_mult_e3(playerStatus),
-                            game::status_is_rooted(playerStatus) ? 1 : 0);
+                    } else if (!shotActionConsumed && shotAction == "effekt" &&
+                               shotFramesSeen >= 450) {
+                        std::uint8_t kind = 0;
+                        while (kind < game::kMobKindCount &&
+                               game::mob_hit_effects(kind).empty())
+                            ++kind;
+                        std::uint32_t bodies = 0;
+                        for (auto re : reg.view<game::NpcRef, Transform>()) {
+                            if (reg.get<Transform>(re).layer != activeLayer) continue;
+                            for (const game::EffectId id : game::mob_hit_effects(kind))
+                                (void)game::effect_apply(reg, re, id, simTick);
+                            ++bodies;
+                        }
+                        std::fprintf(stderr,
+                                     "[эффект] ПРИБОР: эффекты удара строки моба %u (%zu шт.) "
+                                     "на %u тел слоя, носитель камеры среди них\n",
+                                     static_cast<unsigned>(kind),
+                                     game::mob_hit_effects(kind).size(), bodies);
                         shotActionConsumed = true;
                     } else if (!shotActionConsumed && shotAction == "nuzhdy" &&
                                shotFramesSeen >= 450) {
@@ -5830,7 +5847,9 @@ int main(int argc, char** argv) {
                                 const vec3& ppos = reg.get<Transform>(player).pos;
                                 if (wrap_dist2(tr.pos, ppos, kWorldExtent) <
                                     14.0f * 14.0f) {
-                                    game::apply_slow(reg, player, 0.40f, 1200);
+                                    for (const game::EffectId id :
+                                         game::mob_aura_effects(mr.kind))
+                                        (void)game::effect_apply(reg, player, id, simTick);
                                 }
                             }
                         }
@@ -5845,21 +5864,9 @@ int main(int argc, char** argv) {
                                 if (wrap_dist2(tr.pos, ppos, kWorldExtent) <
                                     2.15f * 2.15f) {
                                     game::apply_damage(reg, pool, player, 4, game::DamageChannel::Fire, me_, &activeGrid);
-                                    const std::uint8_t hs = game::kMobHitStatus[mr.kind];
-                                    if (hs != game::kNoHitStatus) {
-                                        const auto st = static_cast<game::StatusId>(hs);
-                                        bool gated = false;
-                                        if (const auto* nr =
-                                                reg.try_get<game::NpcRef>(player)) {
-                                            const game::ItemId gate =
-                                                game::status_def(st).gateItem;
-                                            if (gate != 0 && pool.valid(nr->id))
-                                                for (const auto& sl :
-                                                     pool.inventory(nr->id).slots)
-                                                    if (sl.item == gate) { gated = true; break; }
-                                        }
-                                        game::status_apply(playerStatus, st, gated);
-                                    }
+                                    for (const game::EffectId id :
+                                         game::mob_aura_effects(mr.kind))
+                                        (void)game::effect_apply(reg, player, id, simTick);
                                 }
                             }
                         }
@@ -5957,9 +5964,7 @@ int main(int argc, char** argv) {
                         std::fprintf(stderr, "[vedenie] писателей на тело:%s\n", hist);
                     }
                 }
-                // Кап Slowed — после всех писателей скорости и до интеграции: иначе писатель перетрёт кап
                 const auto profPhysT0 = prof_now();
-                game::slow_step(reg, activeLayer, kSimDt);
                 physics_step(reg, stack, kSimDt);
                 prof_add(kProfPhysics, profPhysT0);
                 game::gait_step(reg, stack, activeLayer, kSimDt);
@@ -6801,7 +6806,7 @@ int main(int argc, char** argv) {
                         static_cast<std::uint8_t>((handL ? 1u : 0u) |
                                                   (handR ? 2u : 0u)));
                 game::ranged_step(reg, pool, activeLayer, kSimDt, simTick,
-                                  &noiseField, &playerStatus,
+                                  &noiseField,
                                   &stack.layer(activeLayer).gravity());
                 game::hand_switch_step(reg, pool, simTick);
                 game::player_throw_step(reg, pool, activeLayer, throwHandL,
@@ -6814,7 +6819,7 @@ int main(int argc, char** argv) {
                     // руки с гранатой/стволом кулаком не машет.
                     meleeWanted && shell.playing(), simTick,
                     &stack.layer(activeLayer).grid(), &combatCarves,
-                    &playerStatus, &particleBursts,
+                    &particleBursts,
                     &stack.layer(activeLayer).gravity());
                 meleeHits += game::mob_attack_step(reg,
                                    stack.layer(activeLayer).grid(),
@@ -6827,7 +6832,7 @@ int main(int argc, char** argv) {
                     bus.cycle_count(game::EventType::PropDetached);
                 meleeHits += game::projectile_step(
                     reg, pool, bus, stack, activeLayer, kSimDt, simTick,
-                    &playerStatus, player, &combatCarves, &stainDirty,
+                    &combatCarves, &stainDirty,
                     &particleBursts, &noiseField, &excretedCells);
                 // Фитили проп-зарядов: граната и взорвавшиеся сосуды рвут
                 // через единый detonate() и проливают/рушат проп.
@@ -7190,7 +7195,6 @@ int main(int argc, char** argv) {
             hctx.reg = &reg;
             hctx.pool = &pool;
             hctx.player = player;
-            hctx.status = &playerStatus;
             hctx.samosbor = &samosbor;
             hctx.needsTick = &needs;
             hctx.stereo3d = stereoFrame;
@@ -7320,14 +7324,16 @@ int main(int argc, char** argv) {
                     ImGui::SameLine();
                     ImGui::Text("HP %d / %d%s", php, pmax, php <= 0 ? "  DEAD" : "");
                 }
-            {
-                const std::uint16_t mv = game::status_move_mult_e3(playerStatus);
-                const bool rooted = game::status_is_rooted(playerStatus);
-                if (mv != 1000 || rooted || game::status_any_active(playerStatus)) {
-                    ImGui::Text("status move_e3=%u aim_e3=%u rooted=%d",
-                                mv, game::status_aim_mult_e3(playerStatus),
+            if (reg.valid(player)) {
+                const float mv = game::body_quantity(reg, player, game::Quantity::Speed,
+                                                     simTick);
+                const float sp = game::body_quantity(reg, player, game::Quantity::Spread,
+                                                     simTick);
+                const bool rooted = locked_now<MoveLock>(reg, player, simTick);
+                if (mv != 1.0f || sp != 1.0f || rooted)
+                    ImGui::Text("эффекты: скорость x%.2f разброс x%.2f корень=%d",
+                                static_cast<double>(mv), static_cast<double>(sp),
                                 rooted ? 1 : 0);
-                }
             }
             if (reg.valid(player))
                 if (const auto* pm = reg.try_get<game::PlayerMelee>(player))

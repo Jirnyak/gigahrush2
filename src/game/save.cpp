@@ -254,10 +254,8 @@ void visit_acting(Ar& ar, A& a) {
 }
 
 template <class Ar, class S>
-void visit_status(Ar& ar, S& s) {
-    for (std::size_t i = 0; i < kStatusCount; ++i) ar.u32(s.remainMs[i]);
-    for (std::size_t i = 0; i < kStatusCount; ++i) ar.u16(s.intensityE3[i]);
-    for (std::size_t i = 0; i < kStatusCount; ++i) ar.u8(s.alt[i]);
+void visit_effects(Ar& ar, S& s) {
+    for (std::size_t i = 0; i < kEffectCount; ++i) ar.u64(s.until[i]);
 }
 
 template <class Ar, class S>
@@ -434,7 +432,6 @@ static_assert(kCraftingWire == 89);
 static_assert(kRangedWire == 16); // v28: таймеры рук ушли в снимок занятости
 static_assert(kCombatSaveWire == 69); // + kActingWire 48 (три окна по 16 Б)
 static_assert(kActingWire == 48);
-static_assert(kStatusWire == 42);
 static_assert(kSamosborWire == 17);
 static_assert(kFastTravelWire == 32);
 // The wire size and the runtime footprint of the unlock set must not drift apart:
@@ -442,13 +439,12 @@ static_assert(kFastTravelWire == 32);
 static_assert(FastTravelState::wire_bytes() == kFastTravelWire);
 static_assert(kSaveFixedWire ==
               kClockWire + kLedgerWire + kPlayerWire + kCraftingWire +
-                  kCombatSaveWire + kStatusWire + kSamosborWire +
+                  kCombatSaveWire + kEffectWire + kSamosborWire +
                   kFastTravelWire);
-static_assert(kSaveFixedWire == 642);
 static_assert(kFactionWire == 36);
 static_assert(save_bytes_for() == kSaveHeaderWire + kSaveFixedWire + kFactionWire);
-static_assert(save_bytes_for() == 742);
-static_assert(save_bytes_for(100, 50) == 742 + 150);
+static_assert(save_bytes_for() == 700 + kEffectWire);
+static_assert(save_bytes_for(100, 50) == 700 + kEffectWire + 150);
 
 static_assert(sizeof(Inventory) == 384, "the 8x8 grid is 64 x 6 B ([inventory.h])");
 
@@ -475,8 +471,7 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     visit_ranged(bw, st.ranged);
     bw.u32(st.kills);
     visit_acting(bw, st.acting);
-    // Version 9 / SAVSTAT: live status effects.
-    visit_status(bw, st.status);
+    visit_effects(bw, st.effects);
     visit_samosbor(bw, st.samosbor);
     for (std::size_t i = 0; i < kFastTravelWire; ++i) bw.u8(st.fastTravel.raw()[i]);
     body.insert(body.end(), st.poolBlob.begin(), st.poolBlob.end());
@@ -582,8 +577,7 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     visit_ranged(r, tmp.ranged);
     r.u32(tmp.kills);
     visit_acting(r, tmp.acting);
-    // Version 9 / SAVSTAT: live status effects.
-    visit_status(r, tmp.status);
+    visit_effects(r, tmp.effects);
     // Version 10 / SAVCLOCK: mirrors the writer exactly, same order, same position.
     visit_samosbor(r, tmp.samosbor);
     for (std::size_t i = 0; i < kFastTravelWire; ++i) r.u8(tmp.fastTravel.raw()[i]);

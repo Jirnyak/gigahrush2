@@ -76,6 +76,7 @@ conversation        L7
 dice                L7   # строка игры разговора
 economy             L7   # кошелёк рана
 door_crowd          L7   # тело у двери: житель открывает закрытую сам
+effect              L7   # слоты эффектов на теле и чтение величины (S29, S34 Б4–Б6)
 elevator            L7   # переезд тела
 embody              L7   # мост запись ↔ тело
 encumbrance         L7
@@ -103,8 +104,6 @@ settle              L7   # доселение (S26)
 sight_probe         L7
 speech              L7
 speech_table        L7   # кодоген, реализует объявление speech.h
-status              L7
-status_table        L7   # кодоген, реализует объявление status.h
 steer_probe         L7
 wander              L7
 xp                  L7
@@ -122,6 +121,7 @@ body_mesh_table     T    # кодоген gen_mesh_pack: силуэт × сег�
 container_kind      T
 look_table          T    # кодоген gen_look_table: «кто что носит» (И5в+г)
 damage_channel      T    # словарь каналов урона: номер, не закон
+effect_table        T    # кодоген gen_effect_table: строки effects.csv (S34 Б5)
 faction             T    # словарь: номер, имя, цвет — не состояние
 floor_spec          T    # паспорт этажа: неизменяемая строка модуля
 interact_table      T
@@ -139,6 +139,7 @@ particle_table      T
 prop_form_table     T
 prop_table          T
 prop_verb           T    # глагол вещи: аргмакс строки пропа по глаголам деяния
+quantity            T    # словарь величин тела и операций эффекта (S34 Б4)
 ranged_table        T
 vendor              T    # курс по номеру фракции
 verb_table          T

@@ -241,7 +241,7 @@ re-plan **cadence** and the identity **stagger** are the driver's job — see §
 
 - **Писатель горизонтальной `Velocity` агентов ОДИН** — `guide_step`
   ([src/game/guide.h](src/game/guide.h) / [.cpp](src/game/guide.cpp)), в кадре
-  после `wander_step` и перед `slow_step` (слот профайлера `kProfGuide`).
+  после `wander_step` и перед `physics_step` (слот профайлера `kProfGuide`).
 - **Остальные проходы ЗАЯВЛЯЮТ ЦЕЛЬ** компонентой `Steer` (28 байт, живёт РОВНО
   ОДИН тик, помечена тиком): `TargetKind` = `Hold` / `Zone` / `Dir`, ранг
   `SteerRank` = `None < Walk < Noise < Chase < Feud < Errand < Patrol < Flee`.

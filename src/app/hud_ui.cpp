@@ -6,6 +6,7 @@
 #include "core/watch.h"
 #include "game/action.h"
 #include "game/combat.h"
+#include "game/effect.h"
 #include "game/embody.h"
 #include "game/equip.h"
 #include "game/inventory.h"
@@ -15,7 +16,6 @@
 #include "game/ranged_table.h"
 #include "game/rpg.h"
 #include "game/samosbor.h"
-#include "game/status.h"
 
 namespace giga {
 
@@ -160,24 +160,31 @@ void draw_hands(const HudContext& c) {
     }
 }
 
-// Статусы + атмосфера клетки: всё, что прямо сейчас искажает тело или воздух.
+// Эффекты + атмосфера клетки: всё, что прямо сейчас искажает тело или воздух.
 // Тихий элемент: в норме не рисует НИ строки — пустой угол и есть «всё ок».
+const game::EffectSlots* hud_effects(const HudContext& c) {
+    return c.reg != nullptr && c.reg->valid(c.player)
+               ? c.reg->try_get<const game::EffectSlots>(c.player)
+               : nullptr;
+}
+
 bool status_live(const HudContext& c) {
-    if (c.status)
-        for (std::size_t i = 0; i < game::kStatusCount; ++i)
-            if (c.status->remainMs[i] > 0) return true;
+    if (const game::EffectSlots* fx = hud_effects(c);
+        fx != nullptr && game::effects_any(*fx, c.tick))
+        return true;
     // Газ опасен с первого кванта; вода — статус с полуметра (128 квантов =
     // четверть клетки: по колено).
     return c.gas.valid && (c.gas.gas > 0 || c.gas.water >= 128);
 }
 
 void draw_status(const HudContext& c) {
-    if (c.status) {
-        for (std::size_t i = 0; i < game::kStatusCount; ++i) {
-            if (c.status->remainMs[i] == 0) continue;
-            const std::uint32_t sec = (c.status->remainMs[i] + 999u) / 1000u;
-            ImGui::TextColored(kAmber, "%s %uс",
-                               game::kStatusNames[i], sec);
+    if (const game::EffectSlots* fx = hud_effects(c)) {
+        for (std::size_t i = 0; i < game::kEffectCount; ++i) {
+            if (c.tick >= fx->until[i]) continue;
+            const std::uint64_t sec =
+                (fx->until[i] - c.tick + kSimHz - 1) / static_cast<std::uint64_t>(kSimHz);
+            ImGui::TextColored(kAmber, "%s %lluс", game::kEffectNames[i],
+                               static_cast<unsigned long long>(sec));
         }
     }
     if (c.gas.valid) {

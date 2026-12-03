@@ -20,7 +20,7 @@
 #include "game/economy.h"
 #include "game/combat.h"
 #include "game/container.h"
-#include "game/status.h"
+#include "game/effect.h"
 #include "game/samosbor.h"
 #include "game/fast_travel.h"
 #include "world/anchor.h"
@@ -37,7 +37,7 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 33u;
+inline constexpr std::uint32_t kSaveVersion = 34u;
 
 std::uint32_t item_table_fingerprint();
 std::uint32_t mob_table_fingerprint();
@@ -97,11 +97,7 @@ static_assert(kRangedWire == 16);
 inline constexpr std::size_t kCombatSaveWire =
     1 + kRangedWire + 4 + kActingWire;  // hasRanged + ranged + kills + занятость
 static_assert(kCombatSaveWire == 69);
-// Version 9 / SAVSTAT: StatusSet field-by-field (NOT sizeof — host padding).
-// 6 x u32 remainMs + 6 x u16 intensityE3 + 6 x u8 alt = 24+12+6 = 42.
-inline constexpr std::size_t kStatusWire =
-    kStatusCount * 4 + kStatusCount * 2 + kStatusCount * 1;  // 42
-static_assert(kStatusWire == 42);
+inline constexpr std::size_t kEffectWire = kEffectCount * 8; // until u64 на строку
 inline constexpr std::size_t kSamosborWire =
     4 + 4 + 4 + 2 + 1 + 1 + 1;  // phaseMs, phaseTotalMs, activeMs, count, phase, variant, sealed
 static_assert(kSamosborWire == 17);
@@ -113,8 +109,8 @@ inline constexpr std::size_t kDebrisRecWire = 2 + 36 + 12 + 1;        // 51
 inline constexpr std::size_t kClockWire = 8; // simTick u64
 inline constexpr std::size_t kSaveFixedWire =
     kClockWire + kLedgerWire + kPlayerWire + kCraftingWire +
-    kCombatSaveWire + kStatusWire + kSamosborWire + kFastTravelWire;
-static_assert(kSaveFixedWire == 642,
+    kCombatSaveWire + kEffectWire + kSamosborWire + kFastTravelWire;
+static_assert(kSaveFixedWire == 600 + kEffectWire,
               "kSaveFixedWire поехал — сверь слагаемые выше и бампни "
               "kSaveVersion в той же правке");
 
@@ -254,9 +250,7 @@ struct SaveState {
     PlayerRanged ranged{};
     std::uint32_t kills = 0;
     Acting acting{};
-    // Version 9 / SAVSTAT: live status effects. Local `playerStatus` in main —
-    // not an ECS component — so capture/restore is a direct assignment.
-    StatusSet status{};
+    EffectSlots effects{};
     SamosborState samosbor{};
     FastTravelState fastTravel{};
     std::vector<std::uint8_t> poolBlob;

@@ -1,8 +1,10 @@
 #pragma once
 
+#include "game/effect_table.h"
 #include "game/mob_kind.h"
 
 #include <array>
+#include <span>
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
@@ -109,8 +111,21 @@ extern const std::array<MobDef, kMobKindCount> kMobTable;
 // stays pointer-free and trivially serializable.
 extern const std::array<const char*, kMobKindCount> kMobNames;
 
-inline constexpr std::uint8_t kNoHitStatus = 0xFF;
-extern const std::array<std::uint8_t, kMobKindCount> kMobHitStatus;
+extern const std::array<std::uint16_t, kMobKindCount + 1> kMobHitEffectAt;
+extern const EffectId kMobHitEffectList[];
+extern const std::array<std::uint16_t, kMobKindCount + 1> kMobAuraEffectAt;
+extern const EffectId kMobAuraEffectList[];
+
+inline std::span<const EffectId> mob_hit_effects(std::uint8_t kind) {
+    if (kind >= kMobKindCount) return {};
+    return {kMobHitEffectList + kMobHitEffectAt[kind],
+            static_cast<std::size_t>(kMobHitEffectAt[kind + 1u] - kMobHitEffectAt[kind])};
+}
+inline std::span<const EffectId> mob_aura_effects(std::uint8_t kind) {
+    if (kind >= kMobKindCount) return {};
+    return {kMobAuraEffectList + kMobAuraEffectAt[kind],
+            static_cast<std::size_t>(kMobAuraEffectAt[kind + 1u] - kMobAuraEffectAt[kind])};
+}
 
 inline const MobDef& mob_def(MobKind k) {
     return kMobTable[static_cast<std::size_t>(k)];

@@ -279,7 +279,7 @@
 | Экономика | `data/economy.csv` | `tools/gen_economy_table.py` |
 | Квесты | `data/quests.csv` | `tools/gen_quest_table.py` |
 | Реплики НПЦ | `data/speech_lines.csv` | `tools/gen_speech_table.py` |
-| Статусы | `data/status.csv` | `tools/gen_status_table.py` |
+| Эффекты | `data/effects.csv` | `tools/gen_effect_table.py` |
 | Материалы | `data/materials.csv` | `tools/gen_material_table.py` |
 | Текстуры | `data/textures.csv` | `tools/gen_material_table.py` (+ `fetch_textures.py`) |
 | Пропы (интерактивы/декор) | `data/props.csv` | `tools/gen_prop_table.py` |

@@ -5,6 +5,7 @@
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "game/ai.h"
+#include "game/effect.h"
 #include "game/impact.h"
 #include "sim/physics.h"
 #include "world/nav.h"
@@ -253,7 +254,8 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         const Climb* paceOf = reg.try_get<const Climb>(e);
         const float speed =
             gait_speed(s.target.speed, paceOf != nullptr ? paceOf->run : 1.0f) *
-            (paceOf != nullptr ? paceOf->pace : 1.0f);
+            (paceOf != nullptr ? paceOf->pace : 1.0f) *
+            body_quantity(reg, e, Quantity::Speed, tick);
         // Отказ снимает писатель, не читатель: иначе возврат в ту же зону воскресил бы старый отказ
         if (SteerProgress* p = reg.try_get<SteerProgress>(e);
             p != nullptr && p->quitRanks != 0 &&

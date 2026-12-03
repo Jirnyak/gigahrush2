@@ -9,7 +9,6 @@ namespace giga {
 
 namespace game {
 class NpcPool;
-struct StatusSet;
 struct SamosborState;
 struct NeedsTick;
 }
@@ -25,7 +24,6 @@ struct HudContext {
     Registry* reg = nullptr;
     game::NpcPool* pool = nullptr;
     Entity player = entt::null;
-    const game::StatusSet* status = nullptr;
     const game::SamosborState* samosbor = nullptr;
     const game::NeedsTick* needsTick = nullptr;
     HudGas gas;

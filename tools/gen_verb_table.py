@@ -7,7 +7,7 @@ room OFFERS, what an agent WANTS, and what a deed IS (S19). K — the vector
 length every one of them speaks — comes from this CSV's row count and exists
 nowhere in code as a literal; that is the whole point (rooms-object gate A).
 
-Same contract as gen_status_table.py / gen_material_table.py: the CSV is the
+Same contract as gen_effect_table.py / gen_material_table.py: the CSV is the
 truth, the generated header is committed so the build needs no Python, an
 unknown/duplicate token is a hard error, and the `source_rules` ctest compares
 the CSV row count against kVerbCount.
@@ -18,7 +18,7 @@ never inserted (same law as materials.csv).
 
 PATIENCE (CANON S13.5): one number 0..1 per verb, stored x1000 (`_e3`) —
 integer, because this tree pins bit-exact digests and a float chain is not
-identical between MSVC and Clang (same rationale as status_table). From it the
+identical between MSVC and Clang. From it the
 urgency threshold is DERIVED (reference formula: 58 + p*42); no list of
 "emergency intents" exists anywhere.
 

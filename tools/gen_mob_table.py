@@ -146,19 +146,19 @@ def cpp_string(s):
 def main():
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
-    # Статус удара моба — ссылка на строку data/status.csv ПО ИМЕНИ (закон
-    # межтабличных ссылок): номер строки статуса выводит генератор, опечатка —
-    # отказ, а не тихий «без статуса».
+    # Эффекты удара и ауры моба — списки строк data/effects.csv ПО ИМЕНИ через
+    # `|` (закон межтабличных ссылок): номера выводит генератор, опечатка — отказ.
+    # Выход — CSR: смещения на вид + общий список, потолка числа эффектов нет.
     # ПРОФИЛЬ ТРОФЕЯ — строка data/loot_profiles.csv ПО ИМЕНИ (CANON S34 п.7): что
     # тело моба несёт, выдаёт та же loot_roll, что карман жителя; номер строки —
     # производное генератора, опечатка — отказ.
     prof_csv = os.path.join(os.path.dirname(CSV_PATH), "loot_profiles.csv")
     with open(prof_csv, encoding="utf-8", newline="") as fh:
         profile_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
-    status_csv = os.path.join(os.path.dirname(CSV_PATH), "status.csv")
-    with open(status_csv, encoding="utf-8", newline="") as fh:
-        status_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
-    hit_status = []
+    effects_csv = os.path.join(os.path.dirname(CSV_PATH), "effects.csv")
+    with open(effects_csv, encoding="utf-8", newline="") as fh:
+        effect_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
+    effect_lists = {"hit_effects": ([0], []), "aura_effects": ([0], [])}
 
     kinds = mob_kind_names(rows, die)
 
@@ -253,13 +253,15 @@ def main():
         # id column doubles as the enumerator map key), so a console can match it
         # without any Cyrillic input; parallel to kMobTable like kMobNames.
         tokens.append("    %s," % cpp_string(r["id"].lower()))
-        hs = (r.get("hit_status") or "").strip()
-        if hs and hs not in status_index:
-            die("row %d (%s): hit_status %r is not an id in data/status.csv"
-                % (i, r["id"], hs))
-        hit_status.append("    %s,  // %s%s" % (
-            str(status_index[hs]) if hs else "kNoHitStatus", r["id"],
-            (" -> " + hs) if hs else ""))
+        for col, (at, flat) in effect_lists.items():
+            text = (r.get(col) or "").strip()
+            names_ = [t.strip() for t in text.split("|")] if text else []
+            for t in names_:
+                if t not in effect_index:
+                    die("row %d (%s): %s %r is not an id in data/effects.csv"
+                        % (i, r["id"], col, t))
+                flat.append("    %d,  // %s -> %s" % (effect_index[t], r["id"], t))
+            at.append(at[-1] + len(names_))
 
     # An enumerator no row uses is dead weight in a jump table — and far more
     # often a sign the CSV column drifted from the enum than a real gap.
@@ -279,9 +281,14 @@ def main():
         fh.write("const std::array<const char*, kMobKindCount> kMobTokens = {{\n")
         fh.write("\n".join(tokens))
         fh.write("\n}};\n\n")
-        fh.write("const std::array<std::uint8_t, kMobKindCount> kMobHitStatus = {{\n")
-        fh.write("\n".join(hit_status))
-        fh.write("\n}};\n\n")
+        for col, cname in (("hit_effects", "Hit"), ("aura_effects", "Aura")):
+            at, flat = effect_lists[col]
+            fh.write("const std::array<std::uint16_t, kMobKindCount + 1> kMob%sEffectAt = {{\n" % cname)
+            fh.write("    " + ", ".join(str(x) for x in at))
+            fh.write("\n}};\n\n")
+            fh.write("const EffectId kMob%sEffectList[] = {\n" % cname)
+            fh.write("\n".join(flat) if flat else "    kNoEffect,  // пустой список")
+            fh.write("\n};\n\n")
         fh.write(FOOTER)
     write_kind_header(kinds)
 

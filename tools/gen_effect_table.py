@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Generate src/game/effect_table.h from data/effects.csv.
+
+ЭФФЕКТ (CANON S29.1 п.2, S34 Б5): строка — величина из словаря кода
+(`Quantity@src/game/quantity.h`), операция (`EffectOp`), значение со знаком
+(баф и дебаф — одна строка) и срок. Тот же договор, что у остальных генераторов:
+CSV — правда, сгенерированный заголовок коммитится, неизвестное имя — отказ,
+`source_rules` сверяет число строк с kEffectCount.
+
+Величины и операции не копируются сюда списком: генератор читает перечисления
+`Quantity` и `EffectOp` из quantity.h — имя в CSV есть перечислитель в нижнем
+регистре, поэтому словарь кода и таблица разъехаться не могут.
+
+Значение — доля (СИ, безразмерно): -0.46 — минус 46 %. Срок — мс в CSV, тики в
+таблице, округление ВВЕРХ (`ms_to_ticks@src/core/tick.h`): эффект не бывает
+короче авторских миллисекунд. Частота тика читается из core/tick.h.
+
+Номер строки — производное порядка CSV; ссылаются на строку по `id`
+(`hit_effects` в data/mobs.csv). Номер едет в сейв слотами тела носителя
+камеры, поэтому новую строку ДОПИСЫВАЮТ в конец.
+
+    python tools/gen_effect_table.py
+"""
+
+import csv
+import os
+import re
+import sys
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CSV_PATH = os.path.join(REPO, "data", "effects.csv")
+QUANTITY_H = os.path.join(REPO, "src", "game", "quantity.h")
+OUT_PATH = os.path.join(REPO, "src", "game", "effect_table.h")
+
+EXPECTED_COLS = ["id", "name", "quantity", "op", "value", "dur_ms", "note"]
+
+TICK_HZ = int(re.search(r"kSimHz\s*=\s*(\d+)",
+                        open(os.path.join(REPO, "src", "core", "tick.h"),
+                             encoding="utf-8").read()).group(1))
+STEP_MS = 1000 // TICK_HZ
+
+
+def die(msg):
+    sys.stderr.write("gen_effect_table: %s\n" % msg)
+    sys.exit(1)
+
+
+def enum_members(text, name):
+    m = re.search(r"enum\s+class\s+%s\s*:\s*std::uint8_t\s*\{([^}]*)\}" % name,
+                  text)
+    if not m:
+        die("enum class %s not found in %s" % (name, QUANTITY_H))
+    members = [t.strip() for t in m.group(1).split(",") if t.strip()]
+    return [t for t in members if t != "Count"]
+
+
+def cpp_string(s):
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def main():
+    qtext = open(QUANTITY_H, encoding="utf-8").read()
+    quantities = {q.lower(): q for q in enum_members(qtext, "Quantity")}
+    ops = {o.lower(): o for o in enum_members(qtext, "EffectOp")}
+
+    with open(CSV_PATH, encoding="utf-8", newline="") as fh:
+        reader = csv.DictReader(fh)
+        if reader.fieldnames != EXPECTED_COLS:
+            die("columns %r, expected %r" % (reader.fieldnames, EXPECTED_COLS))
+        rows = list(reader)
+    if not rows:
+        die("no rows")
+    if len(rows) > 0xFE:
+        die("%d rows: EffectId is u8 and 0xFF is kNoEffect" % len(rows))
+
+    defs, ids, names, seen = [], [], [], set()
+    for i, r in enumerate(rows):
+        eid = (r["id"] or "").strip()
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", eid):
+            die("row %d: id %r is not snake_case ASCII" % (i, eid))
+        if eid in seen:
+            die("row %d: duplicate id %r" % (i, eid))
+        seen.add(eid)
+        name = (r["name"] or "").strip()
+        if not name:
+            die("%s: empty name" % eid)
+        op_name = (r["op"] or "").strip()
+        if op_name not in ops:
+            die("%s: op %r is not in EffectOp (%s)"
+                % (eid, op_name, ", ".join(sorted(ops))))
+        q_name = (r["quantity"] or "").strip()
+        value_text = (r["value"] or "").strip()
+        try:
+            value = float(value_text)
+        except ValueError:
+            die("%s: value %r is not a number" % (eid, value_text))
+        if op_name == "root":
+            if q_name:
+                die("%s: root locks movement and names no quantity, got %r"
+                    % (eid, q_name))
+            if value != 0.0:
+                die("%s: root carries no value, got %r" % (eid, value_text))
+            q_cpp = "Count"
+        else:
+            if q_name not in quantities:
+                die("%s: quantity %r is not in Quantity (%s)"
+                    % (eid, q_name, ", ".join(sorted(quantities))))
+            if value == 0.0:
+                die("%s: zero %s changes nothing" % (eid, op_name))
+            q_cpp = quantities[q_name]
+        try:
+            dur_ms = int((r["dur_ms"] or "").strip())
+        except ValueError:
+            die("%s: dur_ms %r is not an integer" % (eid, r["dur_ms"]))
+        if dur_ms <= 0:
+            die("%s: dur_ms %d — a timed effect needs a window" % (eid, dur_ms))
+        dur_ticks = (dur_ms + STEP_MS - 1) // STEP_MS
+        note = (r["note"] or "").strip()
+        defs.append("    EffectDef{Quantity::%s, EffectOp::%s, %rf, %du},  // %s%s"
+                    % (q_cpp, ops[op_name], value, dur_ticks, eid,
+                       (": " + note) if note else ""))
+        ids.append("    %s," % cpp_string(eid))
+        names.append("    %s," % cpp_string(name))
+
+    n = len(rows)
+    with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(
+            "// GENERATED by tools/gen_effect_table.py from data/effects.csv — do not\n"
+            "// hand-edit. Edit the CSV and re-run the generator.\n"
+            "#pragma once\n"
+            "\n"
+            "#include <array>\n"
+            "#include <cstddef>\n"
+            "#include <cstdint>\n"
+            "\n"
+            "#include \"game/quantity.h\"\n"
+            "\n"
+            "namespace giga::game {\n"
+            "\n"
+            "using EffectId = std::uint8_t;\n"
+            "inline constexpr EffectId kNoEffect = 0xFF;\n"
+            "inline constexpr std::size_t kEffectCount = %d;\n"
+            "\n"
+            "struct EffectDef {\n"
+            "    Quantity quantity;\n"
+            "    EffectOp op;\n"
+            "    float value;\n"
+            "    std::uint32_t durTicks;\n"
+            "};\n"
+            "\n"
+            "inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{\n"
+            % n)
+        fh.write("\n".join(defs))
+        fh.write("\n}};\n\n")
+        fh.write("inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{\n")
+        fh.write("\n".join(ids))
+        fh.write("\n}};\n\n")
+        fh.write("inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{\n")
+        fh.write("\n".join(names))
+        fh.write("\n}};\n\n")
+        fh.write("} // namespace giga::game\n")
+
+    sys.stderr.write("gen_effect_table: wrote %d effect rows to %s\n" % (n, OUT_PATH))
+
+
+if __name__ == "__main__":
+    main()
