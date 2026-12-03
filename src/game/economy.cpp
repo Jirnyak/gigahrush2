@@ -5,12 +5,9 @@
 namespace giga::game {
 
 std::int32_t teller_deposit_cash(Inventory& inv, RunLedger& led) {
-    std::int64_t moved = 0;
-    for (ItemSlot& s : inv.slots) {
-        if (s.item != kItemRuble || s.count == 0) continue;
-        moved += s.count;
-        s = ItemSlot{};
-    }
+    const std::int64_t moved = inventory_count(inv, kItemRuble);
+    for (ItemSlot& s : inv.slots)
+        if (s.item == kItemRuble) s = ItemSlot{};
     led.banked += moved;
     return static_cast<std::int32_t>(moved);
 }

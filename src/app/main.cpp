@@ -8186,9 +8186,8 @@ int main(int argc, char** argv) {
                 if (const auto* nrb = reg.try_get<game::NpcRef>(player);
                     nrb && pool.valid(nrb->id)) {
                     game::Inventory& binv = pool.inventory(nrb->id);
-                    std::int64_t cash = 0;
-                    for (const auto& bs : binv.slots)
-                        if (bs.item == game::kItemRuble) cash += bs.count;
+                    const std::int64_t cash =
+                        game::inventory_count(binv, game::kItemRuble);
                     char header[128];
                     format_npc_header(convNpc, header, sizeof header);
                     const TellerUiRequest br =

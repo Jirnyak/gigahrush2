@@ -21,18 +21,6 @@ std::int64_t slot_value(const ItemSlot& s, std::uint16_t multE3) {
     return face * multE3 / 1000;
 }
 
-// Rubles an inventory holds OUTSIDE the marked slots — what can settle a debt.
-std::int64_t unmarked_rubles(const Inventory& inv, std::uint64_t marks) {
-    std::int64_t total = 0;
-    for (int i = 0; i < kInvSlots; ++i) {
-        if ((marks >> i) & 1u) continue;
-        const ItemSlot& s = inv.slots[i];
-        if (s.item != kItemRuble || s.count == 0) continue;
-        total += s.count;
-    }
-    return total;
-}
-
 // Is slot `idx` currently one of the wearer's equip decisions?
 bool slot_equipped(const Equipped* eq, int idx) {
     if (!eq) return false;
@@ -123,8 +111,8 @@ BarterPreview barter_preview(const Inventory& own, const Equipped* ownEq,
     p.equippedBlocked = any_marked_equipped(ownEq, ownMarks) ||
                         any_marked_equipped(theirEq, theirMarks);
     // The debtor pays with what it physically holds — outside the offer.
-    p.debtorRub = p.cash > 0 ? unmarked_rubles(own, ownMarks)
-                             : unmarked_rubles(their, theirMarks);
+    p.debtorRub = p.cash > 0 ? inventory_count(own, kItemRuble, ownMarks)
+                             : inventory_count(their, kItemRuble, theirMarks);
     const std::int64_t owed = p.cash > 0 ? p.cash : -p.cash;
     p.covered = p.debtorRub >= owed;
     p.ok = p.anyMarked && p.covered && !p.equippedBlocked;

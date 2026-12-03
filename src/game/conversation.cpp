@@ -66,13 +66,6 @@ struct PartnerProbe {
     UrgentNeed urgent = UrgentNeed::None;
 };
 
-bool inventory_has_item(const Inventory& inv, ItemId id) {
-    if (id == kInvalidItem) return false;
-    for (const ItemSlot& s : inv.slots)
-        if (s.item == id && s.count > 0) return true;
-    return false;
-}
-
 PartnerProbe probe_partner(const ConvContext& ctx) {
     PartnerProbe p;
     if (!ctx.pool || !ctx.pool->valid(ctx.npc) || !ctx.pool->alive(ctx.npc))
@@ -94,7 +87,6 @@ PartnerProbe probe_partner(const ConvContext& ctx) {
         if (ue == UseEffect::Heal || ue == UseEffect::HealPsi) p.hasHeal = true;
         if (item_feeds(s.item)) p.hasFood = true;
         if (item_hydrates(s.item)) p.hasDrink = true;
-        if (s.item == kItemRuble) p.cash += s.count;
         if (item_durability(s.item) > 0 && s.condition < 128)
             p.hasBroken = true;
 
@@ -102,11 +94,12 @@ PartnerProbe probe_partner(const ConvContext& ctx) {
         if (const RangedDef* rd = ranged_for_item(s.item)) {
             p.hasWeapon = true;
             if (!ranged_is_thrown(s.item) && rd->ammo != kInvalidItem &&
-                !inventory_has_item(inv, rd->ammo)) {
+                inventory_count(inv, rd->ammo) == 0) {
                 p.hasRangedNoAmmo = true;
             }
         }
     }
+    p.cash = inventory_count(inv, kItemRuble);
 
     if (p.maxHp > 0 && p.hp > 0 && p.hp * 2 <= p.maxHp && !p.hasHeal)
         p.urgent = UrgentNeed::WoundedNoHeal;
@@ -310,10 +303,7 @@ ConvAction dice_activate(ConvContext& ctx) {
     if (const auto* nr = ctx.reg->try_get<NpcRef>(ctx.player))
         if (ctx.pool->valid(nr->id)) playerId = nr->id;
     if (playerId == kInvalidNpc) return a;
-    std::int64_t myRub = 0;
-    for (const ItemSlot& s : ctx.pool->inventory(playerId).slots)
-        if (s.item == kItemRuble && s.count > 0) myRub += s.count;
-    if (myRub < stake) {
+    if (inventory_count(ctx.pool->inventory(playerId), kItemRuble) < stake) {
         a.kind = ConvActionKind::Line;
         a.line = "Тебе нечем крыть его ставку.";
         return a;

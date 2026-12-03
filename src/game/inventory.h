@@ -47,6 +47,15 @@ struct Inventory {
     }
 };
 
+inline std::int64_t inventory_count(const Inventory& inv, std::uint16_t item,
+                                    std::uint64_t skip = 0) {
+    std::int64_t n = 0;
+    for (int i = 0; i < kInvSlots; ++i)
+        if (((skip >> i) & 1u) == 0 && inv.slots[i].item == item)
+            n += inv.slots[i].count;
+    return n;
+}
+
 } // namespace giga::game
 
 #include "core/po2.h"
@@ -58,6 +67,7 @@ GIGA_ROW_BYTES(giga::game::Inventory, 384);
 GIGA_PO2(giga::game::kInvCols);
 GIGA_PO2(giga::game::kInvRows);
 GIGA_PO2(giga::game::kInvSlots);
+static_assert(giga::game::kInvSlots <= 64, "маска ячеек inventory_count и бартера — u64");
 
 static_assert(sizeof(giga::game::Inventory)
                   == sizeof(giga::game::ItemSlot) * giga::game::kInvSlots,

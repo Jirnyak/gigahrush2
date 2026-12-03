@@ -7,13 +7,6 @@ namespace giga::game {
 
 namespace {
 
-std::int64_t rubles_of(const Inventory& inv) {
-    std::int64_t total = 0;
-    for (const ItemSlot& s : inv.slots)
-        if (s.item == kItemRuble && s.count > 0) total += s.count;
-    return total;
-}
-
 std::int32_t move_rubles(Inventory& from, Inventory& to, std::int32_t amount) {
     std::int32_t moved = 0;
     for (ItemSlot& s : from.slots) {
@@ -65,7 +58,7 @@ DiceWinner winner_for(std::int32_t player, std::int32_t npc) {
 } // namespace
 
 std::int32_t dice_stake_for(const NpcPool& pool, NpcId npc) {
-    const std::int64_t money = rubles_of(pool.inventory(npc));
+    const std::int64_t money = inventory_count(pool.inventory(npc), kItemRuble);
     if (money <= 0) return 0;
     const std::int64_t stake = money / 10;
     return static_cast<std::int32_t>(stake < 1 ? 1 : stake);
@@ -75,7 +68,7 @@ bool dice_start(DiceGame& g, const NpcPool& pool, NpcId player, NpcId npc,
                 std::uint32_t seed) {
     const std::int32_t stake = dice_stake_for(pool, npc);
     if (stake <= 0) return false;                              // partner broke
-    if (rubles_of(pool.inventory(player)) < stake) return false;  // you broke
+    if (inventory_count(pool.inventory(player), kItemRuble) < stake) return false;  // you broke
     g = DiceGame{};
     g.npc = npc;
     g.player = player;
