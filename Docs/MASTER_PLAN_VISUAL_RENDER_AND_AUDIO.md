@@ -680,333 +680,243 @@ vec3 march_spot_dust_cone(
 
 ---
 
-## 4. ЕДИНЫЙ ПРОХОД МЕШЕЙ, БИОМЕХАНИКА ТЕЛ (S28 И3б/И3в/И5/И6/И9/S31) И ВЕЩЬ В РУКЕ (S32 П1/П2)
+## 4. ДОВОДКА ТЕЛ, ВНЕШНОСТИ И ВЕЩЕЙ (И5-ФИНАЛ, П1/П2, И3б/И3в, И6, И9, S31)
 
-> **Ключевые архитектурные границы на HEAD `a68a2492`:**
-> - `BodyPass` и `shaders/body.vert` **СНЕСЕНЫ (`52afa10b`)**. Все меши (статика и динамика) обслуживаются одним `PropPass` + `GpuCullPass`.
-> - Рендер (`src/render/`) видит **ТОЛЬКО ядро (`src/ecs/components.h`)** и **НИКОГДА не включает `src/game/`** (стена Лестницы S33, `ctest ladder`). Поэтому:
->   * **Правка владельца П1 (`bodies.md` решение 2а):** номер меша едет в поле `Renderable::meshId` ядра!
->   * **Правка владельца П2 (`bodies.md` решение 2б):** вещь в руке (`Equipped::handL/handR`) НЕ читается рендером — её кладёт в `BodyParts` игровой проход позы `body_parts_step()` в точке гнезда `grasp`!
+> **От чего стартуем на `HEAD ecedd1e4` (уже в `main` — НЕ переделываем!):**
+> - `BodyPass`, `shaders/body.vert` и `shaders/cube.frag` **снесены**; Шаг 2в завершён — и статика, и динамика идут одним пайплайном `PropPass::pipeline_`.
+> - **И5а–И5в+г уже работают:** плечи в `data/prop_forms.csv` уже `±0.20 м`, `PropVertex` уже 32 Б с `uv`, `src/ecs/mesh_catalog.h` уже содержит 21 меш (5 примитивов + 16 частей моделей `resident_m`/`resident_f`), `Renderable::mesh`/`layer` и `BodyPart::mesh`/`layer` + `Appearance` уже в ядре (`src/ecs/components.h:86-90, 151-175`), а `BodyAtlas` (Set 3, 22 слоя 256²) и сгенерированные `shaders/body_look.glsl` + `shaders/look_palette.glsl` уже перекрашивают толпу по 6 фракциям прямо на GPU.
+> - **Неприкосновенные стены раздела:** `src/render/` не включает `src/game/` (S33); `src/sim/` не читает `Gait`/`Samosbor` (Стена W); `body_parts_step()` — чистая поза без мутаций мира (S28.3, никакого `stain_paint` внутри!); тело не знает про `CameraTag::pitch` (S28.6 — только `Look::dir`); анатомии и `limpSign` в коде нет (S28.7); спец-системы `HandGrasp` не плодим — вещь в руке едет через якорение конечности S20.3 и `BodyParts`.
 
 ---
 
-### 4.1. Шаг 2в (единый шейдер мешей) + S32 П1/П2 (`Renderable::meshId`, `grasp` в `BodyParts`)
+### 4.1. И5-финал: штампы лица («фоторобот» 125 440 лиц), PS1-квантование 5 бит + Байер, пропорции и слои состояния
 
-#### 1. Единая фрагментная стадия (`bodies.md` шаг 2в, `[MODIFY]` `src/render/prop_pass.cpp`, `shaders/prop.frag`, `[DELETE]` `shaders/cube.frag`)
+Толпа в Хрущах уже одета в разные куртки, халаты и шапки, но при встрече лицом к лицу в луче фонарика у всех пока гладкие безликие головы и одинаковые габариты `W = 0.8 м`. Завершаем шаг И5 **поверх уже работающего `BodyAtlas` Set 3** — **без нового SSBO и без CPU-аллокаций на кадр**:
 
-После перевода сценового пасса в линейный HDR (§3.4) расхождение между `prop.frag` (без ACES) и `cube.frag` (ACES) исчезает окончательно:
-- `PropPass::dynPipeline_` удаляется (`prop_pass.h:230`, `prop_pass.cpp:266-272`). Оба набора (`MeshSet::Static` и `MeshSet::Dynamic`) рисуются **одним пайплайном `pipeline_` (`prop.vert` + `prop.frag`)**, с одинаковым линейным HDR-выводом, `surface_light`, `shadow_march.glsl` и ACES в `post_pass.frag`.
-- При `inMat == 0` (тела до И5 или пропы без материала) `surface()` тождественно равна `1.0` и `bumpScale == 0.0`, поэтому тела выглядят бит-в-бит корректно, а оторванный проп (бочка, стул, АК на полу vs в ящике) **больше не меняет яркость и контраст при переходе из статики в динамику**.
+1. **Штампы лица («фоторобот», 125 440 лиц с одного 512² листа — `assets/models/faces/face_stamps.csv`, 38 строк):**
+   - `assets/models/faces/face_stamps_atlas.png` + `face_stamps_mask.png` пакуются генератором (`tools/pack_body_atlas.py` `[MODIFY]`) в одну 512² `R8G8B8A8` текстуру `data/textures/face_atlas.ktx2` (~1 МиБ VRAM, где `RGB` = цвет штампа, `A` = `slot * 16 + alpha`, ровно в том же формате, что и `body_atlas.ktx2`!).
+   - **`BodyAtlas` (`src/render/body_atlas.h/.cpp` `[MODIFY]`):** добавляем `binding = 1` (`sampler2D uFaceAtlas`) в уже существующий Set 3 — ни одного нового `VkDescriptorSet`!
+   - **`shaders/prop.vert` `[MODIFY]`:** пробрасываем `layout(location = 11) out vec3 vLocalPos;` (`= inPos`, до масштаба `inScale` и поворота `inRot`), чтобы фрагментный шейдер знал точную переднюю сторону головы (`vLocalPos.y < -0.03` в координатах модели).
+   - **Кодогенерация (`tools/gen_body_look.py` `[MODIFY]` → `shaders/face_stamps.glsl` `[NEW]`):** 38 строк `face_stamps.csv` (`marks[1..6]`, `eyes[1..8]`, `brows[1..7]`, `mouth[1..7]`, `beard[1..6]`, `glasses[1..4]`) компилируются в компактные `const vec4` таблицы. В `prop.frag` выбор всех 6 черт идёт **детерминированно на GPU прямо из уже переданного `vSeed`, `age` и 1 бита пола в `inFlags`** (`kPropFlagFemale`) — никаких `LookBuffer` SSBO!
+   ```glsl
+   // [NEW] shaders/prop.frag — наложение 6 черт «фоторобота» поверх look_albedo()
+   // Работает только на коже (slot == 1) передней части головы (vFlags & kPropFlagHead).
+   vec3 apply_face_stamps(vec3 base, vec3 localPos, uint seed, uint faction, float age, bool female) {
+       if (localPos.y >= -0.03) return base;
+       // Выбор вариантов по тем же законам look_hash01: борода только у взрослых мужчин,
+       // морщины чаще после 35 лет, очки ~18% населения, шрамы/родинки ~25%.
+       uint picks[6];
+       picks[0] = (look_hash01(seed, 60u) < (age > 35.0 ? 0.55 : 0.22))
+           ? (1u + uint(look_hash01(seed, 61u) * 6.0) % 6u) : 0u; // marks
+       picks[1] = 1u + uint(look_hash01(seed, 62u) * 8.0) % 8u;   // eyes (всегда)
+       picks[2] = 1u + uint(look_hash01(seed, 63u) * 7.0) % 7u;   // brows (всегда)
+       picks[3] = 1u + uint(look_hash01(seed, 64u) * 7.0) % 7u;   // mouth (всегда)
+       picks[4] = (!female && age >= 18.0 && look_hash01(seed, 65u) < 0.42)
+           ? (1u + uint(look_hash01(seed, 66u) * 6.0) % 6u) : 0u; // beard
+       picks[5] = (look_hash01(seed, 67u) < 0.18)
+           ? (1u + uint(look_hash01(seed, 68u) * 4.0) % 4u) : 0u; // glasses
 
-#### 2. Мост меша и гнёзд в ядро (`[MODIFY]` `src/ecs/components.h`, соблюдая `GIGA_ROW` POD!)
+       for (uint f = 0u; f < 6u; ++f) {
+           uint v = picks[f];
+           if (v == 0u) continue;
+           uint si = kFaceStampOffset[f] + (v - 1u);
+           vec4 geom = kFaceStampGeom[si]; // xy = center(cx, cz), zw = half(hx, hz)
+           vec4 uvR  = kFaceStampUv[si];   // xy = uvMin, zw = uvSize
+           float lx = (kFaceStampMirrored[si] != 0u) ? abs(localPos.x) : localPos.x;
+           vec2 rel = (vec2(lx, localPos.z) - geom.xy) / geom.zw;
+           if (abs(rel.x) <= 1.0 && abs(rel.y) <= 1.0) {
+               vec2 suv = uvR.xy + (rel * 0.5 + 0.5) * uvR.zw;
+               vec4 st = texture(uFaceAtlas, suv);
+               uint packedA = uint(st.a * 255.0 + 0.5);
+               uint sSlot = packedA >> 4u;
+               float maskA = float(packedA & 15u) / 15.0;
+               if (maskA > 0.05) {
+                   vec3 scol = st.rgb;
+                   if (sSlot >= 1u && sSlot <= 8u) {
+                       vec3 pal = look_palette(sSlot, seed, faction, age);
+                       float luma = dot(st.rgb, vec3(0.299, 0.587, 0.114));
+                       scol = clamp(pal * (luma / 0.35), 0.0, 1.0);
+                   }
+                   base = mix(base, scol, maskA);
+               }
+           }
+       }
+       return base;
+   }
+   ```
+2. **PS1-квантование 5 бит + упорядоченный Байер 4×4 (`[NEW]` в `shaders/prop.frag`):**
+   - Чтобы живые фигуры в темноте держали фирменную зернистую фактуру советского PS1-хоррора (как на превью `bodies.md`), на текстурированные слои тела (`layer > 0`) накладывается мягкое 5-битное квантование альбедо с матрицей Байера 4×4 в дисплейном пространстве **до** перевода в линейный HDR (`floor(col * 31.0 + bayer4x4(gl_FragCoord.xy)) / 31.0`), управляемое единым параметром качества/пресета.
+3. **Слои состояния на теле (кровь / грязь / гниль без нового буфера):**
+   - Три двухбитных поля (`blood[0..3]`, `dirt[0..3]`, `rot[0..3]`) пакуются в свободные старшие биты `PropInstance::flags` (`bits 8..13`), а читаются в `collect_body_instances()` из `Appearance::wearBits` (обновляется при ранении, ходьбе по жиже/грязи и разложении трупа). В `prop.frag` кровь даёт алые брызги и сбивает шероховатость до `0.15`, грязь приглушает подол одежды, гниль уводит кожу в серо-зеленый тон.
+4. **Индивидуальные пропорции (`bodies.md` И5д):**
+   - Сейчас все люди берут один поперечник `W = 0.8 м`. Завязываем полноту (`widthScale ∈ [0.86..1.18]` от `seed`), пропорцию головы (`headScale`, у детей и подростков голова крупнее относительно роста `heightMm`) и осанку на `BodyScale` в `body_pose.cpp` — толпа перестаёт быть набором клонов одинакового роста и комплекции.
+
+---
+
+### 4.2. П1/П2 без спец-системы `HandGrasp`: вещь в гнезде `grasp` через `BodyParts` и якорение S20.3 + меши оружия
+
+> **Решение владельца (`master-plans-audit-2026-12-01.md:107`):** никакой отдельной спец-системы `HandGrasp`! Вещь в руке (П2) не плодит новый класс сущностей — пока предмет лежит в слоте `Equipped::handL/handR`, его визуальное тело собирает `body_parts_step()` в точке гнезда `grasp` (как обычную часть `BodyParts`!), а когда предмет вырван/выпал или тащится физически, работает единое якорение конечности из S20.3 (`CarriedBy` / `JointLink`).
+
+#### 1. Паковка `ak47.glb` и `makarov.glb` (`[MODIFY]` `tools/gen_mesh_pack.py`)
+
+Оба файла уже лежат в `assets/models/weapons/` вместе с `ak47_atlas.png` и `makarov_atlas.png`:
+- Добавляем их в `tools/gen_mesh_pack.py` (рядом с `resident_m`/`resident_f`), пополняя `src/ecs/mesh_catalog.h` (`kMeshAk47`, `kMeshMakarov`) и добавляя их атласы в `BodyAtlas`.
+- Из `.glb` экспортируем **только реально существующие узлы-сокеты**: **`muzzle`** (точка вылета пули и дульной вспышки) и **`grip2`** (точка опоры второй руки на цевьё двуручного ствола) — никакого выдуманного узла `sight`! (У мебели соответственно `bed`/`seat`.)
+- Прописываем новые меши в `data/props.csv` / `data/items.csv`, чтобы лежащий на полу АК-47 (П1) и АК-47 в руках у ликвидатора (П2) были **одной и той же моделью**.
+
+#### 2. Расширение `BodyPart` (`[MODIFY]` `src/ecs/components.h:150-161`, `src/render/prop_pass.h:31-36`)
+
+Сохраняем уже живущие на `ecedd1e4` имена `mesh` и `layer` (никакого переименования в `meshId`!), поднимаем кап до канонического S28.7 (`32` части) и добавляем флаги/эмиссию/цвет для вещи в руке и 1-го лица:
 
 ```cpp
-// [MODIFY] src/ecs/components.h — ядро НЕ знает src/game/, передаём только POD-индексы!
-inline constexpr std::uint16_t kMeshAuto = 0xFFFFu; // фолбэк: Box при ContactForm, иначе Sphere
+// [MODIFY] src/ecs/components.h:150-161 — совместимо с И5б/И5в и S28.7
+inline constexpr std::uint8_t kMaxBodyParts = 32; // гуманоид (7+2) и мобы И9 (до 32)
 
-struct Renderable {
-    vec3 color{0.80f, 0.80f, 0.82f};
-    // П1 (S32, владелец 2026-12-01): индекс меша в каталоге PropPass (0..4 примитивы
-    // PropShape, 5+ загруженные PS1 .glb меши шага И5). kMeshAuto = фолбэк физики.
-    std::uint16_t meshId = kMeshAuto;
-    // И5 (S28.8): индекс записи вида в LookTable/SSBO (0xFFFF = нет вида, однотонный).
-    std::uint16_t lookSlot = 0xFFFFu;
-};
-
-// CANON S28.7 + S32 П2: кап 32 части на тело (покрывает 7 частей гуманоида + 2 гнёзда
-// рук = 9, а также 12-звенных червей, 10-лапых пауков и 16-дольных Блобов без переделки!).
-inline constexpr std::uint8_t kMaxBodyParts = 32;
-
-inline constexpr std::uint8_t kPartFlagHideFirstPerson = 1u << 0; // сегмент sense (голова) носителя камеры
+inline constexpr std::uint8_t kPartFlagHideFirstPerson = 1u << 0; // сегмент sense (голова) камеры
 inline constexpr std::uint8_t kPartFlagIsSocketItem    = 1u << 1; // предмет в гнезде grasp (П2)
-inline constexpr std::uint8_t kPartFlagCustomColor     = 1u << 2; // брать color части (у вещи в руке свой цвет!)
+inline constexpr std::uint8_t kPartFlagCustomColor     = 1u << 2; // брать color части (у вещи свой цвет)
+inline constexpr std::uint8_t kPartFlagHead            = 1u << 3; // передняя голова: штампы фоторобота
 
 struct BodyPart {
     vec3 pos{0.0f, 0.0f, 0.0f};
     quat q{};
-    vec3 half{0.0f, 0.0f, 0.0f};     // полугабарит в осях части (для примитивов; 0.5 для 1:1 .glb)
-    std::uint16_t meshId = 0;        // заменяет `bool sphere` (0=Box, 4=Sphere, 5+=.glb)
-    std::uint8_t  matId = 0;         // материал поверхности (металл оружия / ткань / плоть)
-    std::uint8_t  flags = 0;         // kPartFlag*
-    std::uint8_t  segIdx = 0;        // индекс сегмента формы (для масок слоёв / головы в И5)
-    std::uint8_t  emissive = 0;      // 0..255 (горящий фонарик в руке, дисплей, споры моба!)
-    std::uint16_t pad_ = 0;
-    vec3 color{1.0f, 1.0f, 1.0f};    // цвет части при kPartFlagCustomColor
-};
-
-struct BodyParts {
-    std::uint8_t count = 0;
-    BodyPart part[kMaxBodyParts]{};
+    vec3 half{0.0f, 0.0f, 0.0f};
+    std::uint16_t mesh = kMeshBox;
+    std::uint16_t layer = 0;        // слой BodyAtlas (И5в), 0 — цвет Renderable / color
+    std::uint8_t  matId = 0;        // материал поверхности (металл / ткань / плоть)
+    std::uint8_t  flags = 0;        // kPartFlag*
+    std::uint8_t  segIdx = 0;       // индекс сегмента формы (для S31 и расчленения S28.4)
+    std::uint8_t  emissive = 0;     // 0..255 (из data/lights.csv для фонарика, НЕ литерал!)
+    vec3 color{1.0f, 1.0f, 1.0f};   // при kPartFlagCustomColor
 };
 ```
 
-> **Проверка капа `PropPass` (`src/render/prop_pass.h:95-106`, расчёт S11):**
-> - При П2 живой гуманоид рисует `7` частей тела + до `2` вещей в руках = **`9` частей**; труп остаётся **`7`** (вещи из гнёзд выпадают при смерти по П2в!).
-> - `(kActorContract=4096 × 9) + (kFrozenCorpseCeiling=7168 × 7) = 36 864 + 50 176 = 87 040`.
-> - **`kMaxBodies = std::bit_ceil(87040) = 131 072 (2^17)` НЕ РАСТЁТ!** Запас под динамические пропы и лежащие вещи: `kPropReserve = 131 072 - 87 040 = 44 032` (обновляем `static_assert` в `prop_pass.h:102` и `kPartsPerBody = 9` в `check_source_rules.cmake`).
+> **Проверка капа `PropPass` (`src/render/prop_pass.h:31-36` + `tools/check_source_rules.cmake:478`):**
+> Живой гуманоид рисует `7` частей тела + до `2` вещей в руках = **`9` частей**; труп остаётся **`7`** (вещи из рук выпадают при смерти). `(4096 × 9) + (7168 × 7) = 87 040`. **`kMaxBodies = std::bit_ceil(87040) = 131 072` НЕ растёт!** Новый `kPropReserve = 44 032` — обновляем `kPartsPerBody = 9` в `prop_pass.h:31`, `static_assert` на `:36` и regex-проверку в `tools/check_source_rules.cmake:478`.
 
-#### 3. Запись вещи в руке из `body_parts_step()` (`[MODIFY]` `src/game/body_pose.cpp`) и чтение в `collect_body_instances()` (`[MODIFY]` `src/render/body_instances.cpp`)
+#### 3. Посадка вещи в гнездо `grasp` и свет фонарика строго из `data/lights.csv`
 
-- **Единая точка гнезда `grasp`:** в `data/prop_forms.csv` сегменты `arm_l` (`socket_id = 0`, ЛКМ) и `arm_r` (`socket_id = 1`, ПКМ) задают точку кисти в локальных осях руки: `graspLocal = {0.0f, 0.0f, -sd.sz * s.H}` (нижний торец сегмента руки — ровно кисть!).
-- В `body_parts_step()`:
-  1. После расчёта поз сегментов тела, если у сущности есть `Equipped` и `NpcRef` (живая сумка `pool.inventory(nr->id)`), для каждого сегмента с водителем `grasp` (`socketId ∈ {0, 1}`):
-     * Читаем предмет в соответствующей руке: `ItemId hi = equipped_hand(inv, *eq, socketId == 1)`.
-     * Если `hi != kInvalidItem`: берём его строку модели `PropId pid = item_def(hi).propId` (П1), её `PropDef` (`shape`/`meshId`, `half`, `color`, `matId`).
-     * Вычисляем мировую позицию и ориентацию гнезда:
-       ```cpp
-       const vec3 handPos = armPose.pos + quat_rotate(armPose.q, graspLocal);
-       // В покое ствол/инструмент направлен вдоль кисти; в прицеле/стрельбе — по Look.dir!
-       const quat itemQ = quat_normalize(quat_mul(armPose.q, graspAlignQuat));
-       ```
-     * Пишем **новую часть `BodyPart`** в `bp.part[bp.count++]` с `flags = kPartFlagIsSocketItem | kPartFlagCustomColor`, `meshId = propDef.meshId`, `half = propDef.half`, `color = propDef.color`, `emissive = (isFlashlightOn ? 220 : propDef.emissive)`.
-     * **Единый источник фонарика (`items-as-props.md` П2):** заодно сохраняем `handPos` и `itemDir` в `HandSocketWorld` (или вычисляем той же чистой функцией `body_grasp_pose()` в `collect_scene_lights`) — **литералы `0.28/0.30/0.10` от камеры в `main.cpp` сносятся навсегда**, а фонарики NPC начинают светить ровно из их рук!
-- В `collect_body_instances()` (`src/render/body_instances.cpp`):
-  * **Снимаем слепой пропуск `CameraTag` (`body_instances.cpp:25`)!** Вместо него проверяем `const bool isCam = reg.all_of<CameraTag>(e);` и для частей `BodyParts` пропускаем **ТОЛЬКО** те, у которых `isCam && (p.flags & kPartFlagHideFirstPerson)` (голова/торс носителя камеры, §4.4)!
-  * Для одиночных тел без `BodyParts` (отцепленная бочка, брошенная граната, лежащий АК-47): если `rend.meshId != kMeshAuto`, рисуем `out.add_dynamic(rend.meshId, inst)`, иначе старый фолбэк физики (`ContactForm ? Box : Sphere`).
+- В `body_parts_step()` (`src/game/body_pose.cpp`) после вычисления поз сегментов тела: для каждого сегмента с водителем `grasp` (`socket_id ∈ {0, 1}`), если в соответствующей руке (`Equipped`) лежит предмет `ItemId hi`:
+  1. Берём форму/меш из таблицы пропа предмета (`PropDef`: `mesh`, `layer`, `half`, `color`, `matId`).
+  2. Считаем мировую позицию и кватернион кисти в точке `graspLocal = {0.0f, 0.0f, -sd.sz * s.H}` и дописываем часть в `bp.part[bp.count++]` с `kPartFlagIsSocketItem | kPartFlagCustomColor`.
+  3. **Ноль литералов света (S32):** если предмет несёт включённый навес света (`flashlight`), его `emissive` и параметры луча (`intensity`, `radius`, `cone`, `color`, `flicker`) читаются **строго из его строки в `data/lights.csv`** (никаких зашитых `emissive = 220`!). А `collect_scene_lights` ставит фонарик игрока и фонарики NPC ровно в `bp.part[k].pos` и ось `bp.part[k].q` — снося старые смещения `0.28/0.30/0.10` от камеры в `main.cpp`!
 
 ---
 
-### 4.2. И3б: точное сведение одометра `Gait` со звуком шагов (ноль дрейфа)
+### 4.3. И3б: точное сведение одометра `Gait` со звуком шагов без дрейфа
 
-**Живой дефект (`bodies.md:74-76`, `encumbrance.cpp:212-224`):** сейчас `gait_step()` интегрирует одометр `Gait::metres` в `body_pose.cpp:408`, а `encumbrance_step()` публикует звук шага через второй независимый таймер `(tick + hash_u32(id)) % footstep_period_ticks(...) < interval`. В результате:
-- визуальный шаг ноги и аудио-щелчок шага **постоянно расходятся**;
-- при резкой смене скорости (`шаг 1.35 → бег 6.0`) модульная арифметика `tick % period` даёт двойные удары или паузы;
-- на 1/8 стаггере толпы NPC публикуют шаг с задержкой до 64 мс от реального касания стопы.
+**Почему сейчас режет слух (`bodies.md:74-76`, `encumbrance.cpp`):** `gait_step()` крутит одометр `Gait::metres`, а звук шага в `encumbrance.cpp` живёт по отдельному модульному таймеру `(tick + hash) % period`. Ноги на экране и стук каблуков постоянно расходятся, а на переходе `шаг → бег` слышны двойные сбои.
 
-**Каноническое исправление И3б (`[MODIFY]` `src/game/body_pose.h`, `src/game/body_pose.cpp`, `src/game/encumbrance.cpp`):**
-
-1. В `struct Gait` (`src/game/body_pose.h:158`) добавляем 1 поле (POD, `GIGA_ROW`!):
+**Фикс (один источник правды — `Gait::metres`):**
+1. В `struct Gait` (`src/game/body_pose.h:108`) добавляем `std::uint32_t lastStepIdx = 0;`.
+2. Удар пятки о пол происходит ровно при переходе целой части:
+   $$\text{stepIdx} = \left\lfloor \frac{\text{metres}}{\text{stride}} + 0.5 \right\rfloor, \quad \text{stride} = \text{kStepStrideOfHeight} \cdot H.$$
+3. В `encumbrance_step()` сносим `footstep_period_ticks()` и публикуем шум ровно на смене `curStep != gt->lastStepIdx`, передавая класс материала пола под стопой (`0` бетон / `1` металл / `2` вода / `3` жижа-кровь) в **`NoiseProfile::detail`** → переименованный пустой байт **`Noise::detail`** (`src/game/noise.h:46`, размер `Noise` остаётся 32 Б — никакого выдуманного `NoiseProfile::surfaceMat`!).
    ```cpp
-   struct Gait {
-       float metres = 0.0f;           // непрерывный путь в плоскости ходьбы, м
-       std::uint32_t lastStepIdx = 0; // индекс последнего озвученного шага: floor(metres / stride + 0.5f)
-   };
-   ```
-2. **Единый момент касания стопы:** в `form_gait_pose()` угол ноги пропорционален `sin(2π · phase)`, где `phase = fract(metres / (2 * stride))`. Максимальный вынос и **удар пятки о пол** происходят ровно при `phase = 0.25` (левая нога) и `phase = 0.75` (правая нога), т.е. при каждом переходе целой части:
-   $$\text{stepIdx} = \left\lfloor \frac{\text{metres}}{\text{stride}} + 0.5 \right\rfloor, \quad \text{где } \text{stride} = \text{kStepStrideOfHeight} \cdot H.$$
-3. В `gait_step()` (или на визите `encumbrance_step()`, читая `Gait` — **один источник правды!**):
-   ```cpp
-   // [MODIFY] src/game/encumbrance.cpp — вместо (tick + hash) % period:
+   // [MODIFY] src/game/encumbrance.cpp — шаг строго по одометру Gait (до 1 тика = 8 мс)
    if (noiseField && grounded && grounded->grounded) {
        if (Gait* gt = reg.try_get<Gait>(e)) {
-           const float hM = static_cast<float>(pool.height_mm(id)) * 0.001f;
-           const float stride = kStepStrideOfHeight * hM;
+           const float stride = kStepStrideOfHeight * (pool.height_mm(id) * 0.001f);
            if (stride > 0.05f) {
-               const auto curStep = static_cast<std::uint32_t>(
-                   std::floor(gt->metres / stride + 0.5f));
-               if (curStep != gt->lastStepIdx) {
-                   gt->lastStepIdx = curStep;
-                   // Бегущий громче (до 1.75x радиуса), перегруженный громче (eff.noiseMult)!
+               const auto cur = static_cast<std::uint32_t>(std::floor(gt->metres / stride + 0.5f));
+               if (cur != gt->lastStepIdx) {
+                   gt->lastStepIdx = cur;
                    const float runBoost = 1.0f + 0.75f * run_load(std::sqrt(vt2), climb ? climb->pace : 1.0f);
-                   // Передаём материал пола под стопой в NoiseProfile::surfaceMat (Раздел 6!)
-                   const std::uint16_t floorMat = sample_foot_material(world, tr.pos, gf);
+                   const std::uint8_t surfClass = classify_foot_surface(world, tr.pos, gf);
                    NoiseProfile np{6.0f * eff.noiseMult * runBoost, 400, 1,
-                                   NoiseSource::Footstep, floorMat,
-                                   static_cast<std::uint8_t>(curStep & 1u)};
+                                   NoiseSource::Footstep, surfClass};
                    noise_publish(*noiseField, layer, tr.pos, np, id);
                }
            }
        }
    }
    ```
-4. **Результат:** функция `footstep_period_ticks()` умирает (удаляем мёртвый дубль, S11!), звук и нога на экране синхронизированы **до одного тика (8 мс)** при любой скорости, росте, замедлении и перегрузе!
 
 ---
 
-### 4.3. И3в + Физика веса, бега и травм: двухфазная биомеханика и полная таблица поз
+### 4.4. И3в: двухфазная походка (1.35 / 6.0 м/с), анатомически-агностичная хромота (S28.7) и позы `actions.csv`
 
-#### 1. Убираем баг «бег = шаг» (`body_pose.cpp:448`) и внедряем живую двухфазную походку
+Сейчас `body_pose.cpp:444` упирает `gs.amp` в `1.0` уже на `1.35 м/с` — спринтер на `6.0 м/с` просто быстрее машет «прогулочными» ногами с прямой спиной.
 
-Сейчас `body_pose.cpp:448` зажимает `gs.amp = min(1.0f, sp / 1.35f)`. Расширяем `GaitState` (`body_pose.h:85`):
+#### 1. Расширяем `GaitState` (`src/game/body_pose.h:50`) БЕЗ нарушения S28.7 (ноль `limpSign`!)
 
 ```cpp
+// [MODIFY] src/game/body_pose.h:50 — строго агностично к анатомии (S28.7)
 struct GaitState {
     float phase = 0.0f;       // [0..1) — цикл из двух шагов
     float walkAmp = 0.0f;     // [0..1] — доля шага (0 -> 1.35 м/с)
     float runBlend = 0.0f;    // [0..1] — переход шаг (1.35) -> спринт (6.0 м/с)
-    float overload = 0.0f;    // [0..1] — доля перегруза (0 при <= capacity, 1 при 2x capacity)
-    float limpSign = 0.0f;    // -1 = травма/нет правой ноги, +1 = левой, 0 = здоров (S29/S28.4)
-    float lookPitch = 0.0f;   // рад — вертикальный наклон взгляда тела (из Look.dir и GravityFrame!)
-    float idleBreath = 0.0f;  // фаза дыхания (simTick * kSimDt * freq + hash(entity))
-    float panicJitter = 0.0f; // [0..1] — тремор рук/головы при панике или Самосборе
+    float overload = 0.0f;    // [0..1] — перегруз (0 при <= capacity, 1 при 2x)
+    float supportBiasY = 0.0f;// [-1..+1] — дисбаланс опоры вдоль оси left (выводится из intactMask и jy опор!)
+    float supportLoss = 0.0f; // [0..1] — доля потерянных/повреждённых опор support
+    float lookPitch = 0.0f;   // рад — вертикальный наклон Look::dir относительно GravityFrame!
+    float idleBreath = 0.0f;  // фаза дыхания от simTick * kSimDt + hash(e)
+    float panicJitter = 0.0f; // [0..1] — тремор при панике/Самосборе
 };
 ```
 
-#### Точные формулы биомеханики для `build_form_pose()` (`[MODIFY]` `src/game/body_pose.cpp`)
+> **Почему `supportBiasY` и `supportLoss` вместо `limpSign`:** по CANON S28.7 код позы не имеет права знать про «левую/правую ногу»! В `body_parts_step()` мы просто суммируем смещение `jy` всех сегментов с водителем `support`: у целого тела (2, 4 или 6 опор) сумма симметрична (`supportBiasY = 0`). Потеряли любую опору (выбит бит в `BodyPlan::intactMask`) или она травмирована — вектор смещения живых опор автоматически даёт ненулевой `supportBiasY` и `supportLoss`, и **одна формула** заставляет хромать и двуногого жителя, и четырёхлапую тварь, и шестиногого паука!
 
-Пусть $\phi \in [0, 1)$ — фаза цикла двух шагов, $a = \text{walkAmp}$, $r = \text{runBlend}$, $H$ — рост тела:
+#### 2. Живые формулы биомеханики для `build_form_pose()` (`[MODIFY]` `src/game/body_pose.cpp`)
 
-1. **Проседание таза (двойная частота $2\phi$, классика двуногой биомеханики):**
-   $$y_{\text{pelvis}}(\phi) = -A_{\text{bob}} \cdot \left|\sin(2\pi\phi)\right| \cdot a, \quad A_{\text{bob}} = H \cdot (0.016 + 0.032 r + 0.014 \cdot \text{overload}).$$
-   *На шаге ($H=1.8\text{м}, r=0$): таз ритмично опускается на $2.9\text{ см}$ в фазе двойной опоры. На спринте ($r=1$): упругий беговой шаг с амплитудой $8.6\text{ см}$!*
-2. **Боковое покачивание (крен таза/корпуса вокруг `fwd`, частота $1\phi$):**
-   $$\theta_{\text{roll}}(\phi) = (0.035 + 0.045 \cdot \text{overload} + 0.14 |\text{limpSign}|) \cdot \sin(2\pi\phi) \cdot a.$$
-   *Перегруженный сталкер заметно переваливается с ноги на ногу; хромой с травмой ноги (S29) резко заваливается в здоровую сторону!*
-3. **Наклон корпуса вперёд и встречное скручивание плеч (вокруг `up`):**
-   $$\theta_{\text{torsoPitch}} = (0.04 a + 0.22 r + 0.18 \cdot \text{overload}) + \text{pa.torsoPitch},$$
-   $$\theta_{\text{torsoYaw}}(\phi) = -(0.07 + 0.11 r) \cdot \sin(2\pi\phi) \cdot a.$$
-   *Плечи закручиваются навстречу бёдрам — исчезает «деревянность манекена»!*
-4. **Асимметрия хромоты (`limpSign != 0`) и увеличенный размах спринта:**
-   - Базовый угол ноги: $\theta_{\text{max}} = \text{gait\_swing\_max}(\text{form}) \cdot (1.0 + 0.95 r)$ (с `17°` на шаге до `33°` на беге!).
-   - Для травмированной ноги (`side * limpSign > 0`): амплитуда режется на `0.45×`, а в момент опоры таз дополнительно проваливается на $-0.055 H$.
-5. **Живое дыхание в покое и вертикальный наклон головы:**
-   - В покое ($a \approx 0$): торс едва заметно дышит (`torsoPitch += 0.014f * sin(idleBreath)`), голова следит за реальным 3D-взглядом (`headPitch = clamp(-lookPitch, -0.75f, 0.75f) + pa.headPitch`).
-6. **Острая физика отдачи выстрела (`PoseMotion::Recoil` `[NEW]`):**
-   В `body_pose.h` добавляем 4-й тип кривой движения `PoseMotion::Recoil`:
-   ```cpp
-   case PoseMotion::Recoil: {
-       // Мгновенный рывок вверх/назад за первые 12% окна (u = 0..0.12),
-       // затем экспоненциальное затухающее возвращение к линии прицела!
-       const float kick = (u < 0.12f)
-           ? (u / 0.12f)
-           : std::exp(-7.5f * (u - 0.12f));
-       const float aimHold = smoothstep01(0.0f, 0.08f, u) * (1.0f - smoothstep01(0.75f, 1.0f, u));
-       s.torso  = def.torsoPitch * (0.4f * aimHold + 0.6f * kick);
-       s.head   = def.headPitch * aimHold - 0.08f * kick;
-       s.arm    = def.armPitch * aimHold - 0.28f * kick; // ствол задирает вверх!
-       s.inward = def.armInward * aimHold;
-       break;
-   }
-   ```
-
-#### Полная матрица поз действий (`data/action_poses.csv` `[NEW]` → замена хардкода `kVerbPoses`/`kCombatActionPoses`)
-
-| Действие / Глагол | `motion` | `torsoPitch` | `armPitch` (ведущая / 2-я) | `armInward` | `headPitch` | Визуальный смысл для игрока (читаемость на расстоянии 20 м) |
-|---|---|---|---|---|---|---|
-| `aim_rifle` (двуручный упор, `grip2`) | `Hold` | `+0.10` | `-1.48 / -1.36` | `+0.24 / +0.42` | `+0.06` | Приклад в правом плече, левая рука вынесена к цевью `grip2` — **угроза читается мгновенно!** |
-| `shoot` (огнестрел) | `Recoil` | `+0.10` | `-1.52` (+рывок `-0.28`) | `+0.18` | `+0.04` | Резкий импульс отдачи ствола + вспышка в дуле `muzzle` |
-| `reload` (перезарядка) | `Cycle` (2.0) | `+0.16` | `-1.18` (±0.22) | `+0.38` | `+0.26` | Опускает взгляд к магазину, вторая рука ритмично передёргивает |
-| `hurl` (бросок гранаты) | `Strike` | `+0.24` | `-1.65` (замах `+0.6 → -1.9`) | `+0.10` | `-0.08` | Чёткий замах из-за плеча — игрок успевает увидеть гранату и отпрыгнуть! |
-| `swing` / `strike` (ближний) | `Strike` | `+0.28` | `-1.55` | `+0.20` | `+0.08` | Широкий рубящий замах корпусом с разворотом плеч |
-| `flashlight_hold` (фонарик вкл.) | `Hold` | `0.00` | `-1.35` (по `lookPitch`) | `+0.08` | `0.00` | Рука с фонариком следит за вертикалью взгляда — конус света ходит естественно! |
-| `eat` / `drink` | `Cycle` (2.5) | `+0.12 / +0.04` | `-1.68 / -1.82` | `+0.35` | `+0.18 / -0.22` | Подносит к лицу; при питье запрокидывает голову вверх (`-0.22`) |
-| `toilet` (облегчение) | `Cycle` (1.5) | `+0.55` | `-0.45` | `+0.22` | `+0.28` | Глубокий полуприсед (`legPitch = -0.45`, таз ниже на `0.18 H`) |
-| `sleep` / `rest` | `Cycle` (0.8) | `+1.42` (лёжа на койке) | `-0.35` | `+0.15` | `+0.20` | Ровное медленное дыхание; на койке — узел позы `bed` (S32 п.7) |
-| `panic_flee` (бегство при Самосборе) | `Cycle` (3.5) | `+0.30` | `-0.85` (хаотичные махи) | `+0.10` | `-0.12` | Высоко поднятые согнутые руки, быстрый рывок вперёд, дрожь головы |
+Пусть $\phi \in [0, 1)$, $a = \text{walkAmp}$, $r = \text{runBlend}$, $H$ — рост формы:
+1. **Проседание таза (удвоенная частота $2\phi$):**
+   $$z_{\text{core}}(\phi) = -H \cdot (0.016 + 0.032 r + 0.014 \cdot \text{overload}) \cdot |\sin(2\pi\phi)| \cdot a.$$
+   На шаге тело ритмично пружинит на `2.9 см`, на спринте — на упругие `8.6 см`.
+2. **Боковой крен корпуса вокруг `fwd` (частота $1\phi$):**
+   $$\theta_{\text{roll}}(\phi) = (0.035 + 0.045 \cdot \text{overload} + 0.14 \cdot |\text{supportBiasY}|) \cdot \sin(2\pi\phi) \cdot a + 0.12 \cdot \text{supportBiasY}.$$
+3. **Наклон корпуса вперёд и встречное скручивание плеч вокруг `up`:**
+   $$\theta_{\text{torsoPitch}} = (0.04 a + 0.22 r + 0.18 \cdot \text{overload}) + \text{pa.torsoPitch}, \qquad \theta_{\text{torsoYaw}}(\phi) = -(0.07 + 0.11 r) \cdot \sin(2\pi\phi) \cdot a.$$
+4. **Размах опор на спринте и ослабление стороны потери:** базовый угол $\theta_{\max} = \text{gait\_swing\_max}(\text{form}) \cdot (1.0 + 0.95 r)$ (`17° → 33°`); опоры со стороны перекоса (`sd.jy * supportBiasY < 0`) берут дополнительный провал таза при опоре, а при `supportLoss >= 1.0` (все опоры выбиты) тело переходит в ползание/рагдолл.
+5. **Дыхание покоя, слежение взглядом и отдача `PoseMotion::Recoil` (`[NEW]`):**
+   - В покое торс мягко дышит (`+0.014 * sin(idleBreath)`), а каждый сегмент `sense` (голова) честно кивает вверх/вниз по **`lookPitch`** (из `Look::dir`, **не** из камеры!).
+   - В `PoseMotion` добавляем `Recoil` (мгновенный рывок ствола и плеча за первые 12% окна выстрела, затем экспоненциальное затухание `exp(-7.5 * (u - 0.12))`), а зашитые таблицы `kVerbPoses`/`kCombatActionPoses` (`body_pose.cpp:32-67`) уводим в колонки **`data/actions.csv` / `data/action_poses.csv`** (включая `aim_rifle` с выносом второй руки к `grip2`, `shoot`, `reload`, `hurl`, `swing`, `flashlight_hold`, `eat`, `drink`, `sleep`, `panic_flee`).
 
 ---
 
-### 4.4. И5 (PS1 `.glb` + слои нарядов/фоторобота) и И6/П2б (честное 1-е лицо из `BodyPlan`)
+### 4.5. И6: честное 1-е лицо из `BodyPlan` по `Look::dir` (S28.6) и косметическая инерция камеры в `src/app/`
 
-#### 1. Интеграция И5 в единый `PropPass` (по существующим ассетам `assets/models/`)
+> **Две жёсткие стены, которые нарушал старый план и которые теперь строго соблюдены:**
+> 1. **CANON S28.6:** тело с камерой — обычное тело! В `body_parts_step()` **ЗАПРЕЩЕНО читать `CameraTag::pitch`**. И руки-фонарик, и оружие в гнезде `grasp`, и голова `sense` читают **единый `Look::dir`** (у игрока оболочка сама пишет вектор взгляда в `Look::dir`, как у любого NPC).
+> 2. **Стена W / Лестница S33:** `src/sim/camera.cpp` живёт в ядре симуляции и **не имеет права включать игровые поля `Gait` или `Samosbor`**! Вся косметическая инерция камеры живёт **в оболочке `src/app/camera_feel.h` (`[NEW]`)** поверх результата `camera_view()` и никогда не мутирует `Transform::pos`.
 
-Ассеты `assets/models/` (`resident_m/*.glb`, `resident_f/*.glb`, `weapons/*.glb`, `looks.csv` на 23 строки, `faces/face_stamps.csv` на 38 штампов) **уже лежат в репозитории**. Шаг И5 требует ровно 4 аккуратных изменения:
-
-1. **`PropVertex` (`src/render/prop_mesh.h:25`, `[MODIFY]`):** добавляем `vec2 uv` (`24 Б → 32 Б`, 16-байтное выравнивание!). У процедурных примитивов (`Box/Cyl/Sphere`) пишем честные UV граней; у загруженных `.glb` (минималистичный парсер glTF 2.0 binary без исключений, ~220 строк в `src/render/gltf_loader.cpp` `[NEW]`) читаем `POSITION`, `NORMAL`, `TEXCOORD_0` и узлы `muzzle` / `grip2` / `bed` / `seat`.
-2. **Плечи `±0.26 → ±0.20 м` (`data/prop_forms.csv` `[MODIFY]`):**
-   - `torso`: `sy = 0.2375 → 0.2125`
-   - `arm_l / arm_r`: `oy, jy = ±0.325 → ±0.25`, `sx, sy = 0.075 → 0.0625`
-   - Регенерация `tools/gen_prop_form_table.py`.
-3. **SSBO-буфер видов толпы `LookBuffer` (`set = 0, binding = 4` в `prop.frag`, `[NEW]`):**
-   - На каждый воплощённый `NpcId` (до 4096 активных) `collect_body_instances()` заполняет 48-байтный `GpuLookEntry`:
-     * `uint32_t palRgb[9]` (упакованные `RGB8` слоты палитры: кожа, волосы, верх, низ, обувь, акцент, глаза, головной убор, грязь/кровь/гниль — `9 × 4 = 36 Б` или 8 слотов = 32 Б)
-     * `uint16_t outfitLayer, hairLayer` (слои `sampler2DArray` 256² nearest `uLookAtlas` + `uLookMask`)
-     * `uint32_t facePacked` (6×4 бита = 24 бита: `marks[0..6]`, `eyes[0..8]`, `brows[0..7]`, `mouth[0..7]`, `beard[0..6]`, `glasses[0..4]` + 8 бит состояния `blood/dirt/rot`!)
-   - `PropInstance::pad0_` (`prop_mesh.h:41` — уже существующие 4 байта выравнивания, **размер `PropInstance` ОСТАЁТСЯ ровно 64 Б!**) передаёт `uint32_t lookIdx` (`0xFFFFFFFFu` = обычный проп без слоя вида).
-4. **Шейдер перекраски PS1 CLUT + Фоторобот лица (`[NEW]` фрагмент для `shaders/prop.frag`):**
-   ```glsl
-   // [NEW] shaders/prop.frag — PS1 CLUT перекраска слоёв + «фоторобот» лица (CANON S28.8)
-   // Эталон формулы: rgb = pal[slot] * luma(atlas) / luma(def[slot]).
-   vec3 eval_look_albedo(uint lookIdx, vec2 uv, vec3 localPos, vec3 localNormal, bool isHead) {
-       GpuLook lk = uLooks[lookIdx];
-       uint layer = isHead ? lk.hairLayer : lk.outfitLayer;
-       vec3 tex = texture(uLookAtlas, vec3(uv, float(layer))).rgb;      // linear (SRGB_UNORM)
-       uint slot = uint(round(texture(uLookMask, vec3(uv, float(layer))).r * 255.0)) >> 4u;
-
-       vec3 base = tex;
-       if (slot >= 1u && slot <= 8u) {
-           vec3 pal = unpack_srgb_to_lin(lk.palRgb[slot]);
-           vec3 def = unpack_srgb_to_lin(uLayerDefCol[layer * 9u + slot]);
-           float lTex = max(dot(tex, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
-           float lDef = max(dot(def, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
-           base = pal * clamp(lTex / lDef, 0.25, 2.2);
-       }
-
-       // Штампы лица («фоторобот», 125 440 лиц с одного 512² листа, bodies.md:236-243):
-       // только на передней стороне головы (localPos.y < -0.03 в осях модели) и только по коже (slot == 1)!
-       if (isHead && slot == 1u && localPos.y < -0.03) {
-           // 6 черт в строгом порядке: marks, eyes, brows, mouth, beard, glasses
-           for (uint f = 0u; f < 6u; ++f) {
-               uint var = (lk.facePacked >> (f * 4u)) & 0xFu;
-               if (var == 0u) continue;
-               FaceStamp st = uFaceStamps[f * 16u + var]; // из faces/face_stamps.csv
-               float lx = st.mirrored != 0u ? abs(localPos.x) : localPos.x;
-               vec2 rel = (vec2(lx, localPos.z) - st.center) / st.halfSize; // [-1..1]
-               if (abs(rel.x) <= 1.0 && abs(rel.y) <= 1.0) {
-                   vec2 suv = st.uvMin + (rel * 0.5 + 0.5) * st.uvSize;
-                   vec4 stampTex = texture(uFaceAtlas, suv);
-                   if (stampTex.a > 0.5) {
-                       uint sSlot = uint(round(texture(uFaceMask, suv).r * 255.0)) >> 4u;
-                       vec3 scol = stampTex.rgb;
-                       if (sSlot >= 1u && sSlot <= 8u) {
-                           scol = unpack_srgb_to_lin(lk.palRgb[sSlot]) *
-                                  clamp(dot(stampTex.rgb, vec3(0.2126, 0.7152, 0.0722)) / 0.25, 0.3, 1.8);
-                       }
-                       base = mix(base, scol, stampTex.a);
-                   }
-               }
-           }
-       }
-
-       // Слои состояния (грязь / кровь / гниль мертвяка — 8 старших бит facePacked):
-       float bloodAmt = float((lk.facePacked >> 24u) & 0xFu) / 15.0;
-       if (bloodAmt > 0.01) {
-           float splatter = smoothstep(1.0 - bloodAmt * 0.85, 1.0, vnoise(uv * 14.0 + float(lookIdx) * 0.37));
-           base = mix(base, vec3(0.22, 0.012, 0.010), splatter * 0.88);
-       }
-       return base;
-   }
-   ```
-
-#### 2. Честное 1-е лицо из `BodyPlan` (И6 / П2б, CANON S28.6) + физическая инерция камеры
-
-**Закон S28.6:** никакого фейкового «второго прохода viewmodel»! Игрок видит **свои настоящие руки `arm_l`/`arm_r`, свои ноги при взгляде вниз и реальную модель АК-47/ПМ/фонарика в гнезде `grasp`** — в тех же мировых тенях и с тем же честным упором ствола в стену:
-
-1. В `body_parts_step()` (`src/game/body_pose.cpp:428`) убираем `CameraTag` из `if (reg.any_of<Corpse, CameraTag>(e)) continue;`.
-2. Для носителя `CameraTag`:
-   - Сегменту с водителем `sense` (голова) ставим флаг `kPartFlagHideFirstPerson`, чтобы камера внутри головы не видела собственный затылок.
-   - Для сегментов `grasp` (руки), если в руке есть активный предмет (оружие, фонарик, инструмент) или идёт замах, ориентируем предплечье с учётом **`CameraTag::pitch`** (рука честно следует вверх/вниз за взглядом!).
-   - **Подавление отсечения ближней плоскостью:** у `mat4_perspective` (`src/sim/camera.cpp`) ближняя плоскость `zn = 0.08 м` (достаточно близко, чтобы не резать кисти и приклад на 0.28–0.45 м перед глазами, и безопасно для точности `D32_SFLOAT` на `zf = 256 м`!).
-3. **Физическая инерция камеры (`src/sim/camera.cpp` `[MODIFY]`, рендер-локальная кожа, не трогает `Transform::pos`):**
-   - **Step bob:** привязан напрямую к `Gait::metres` (`sin(2π·phase) * 0.022` по `left`, `-|sin(2π·phase)| * 0.028` по `up`, масштабируется `walkAmp` и `runBlend` — плавный на шаге, упругий на беге, с тумблером «Покачивание камеры 0..100%» в Settings для защиты от укачивания!).
-   - **Дыхание и паника:** медленный дрейф `0.004 рад` по pitch, учащающийся при `sleep < 20` или `samosborPulse > 0.3`.
-   - **Импульс отдачи (Recoil Kick):** пружинно-демпферный сдвиг `camRecoilPitch` + `camRecoilRoll` при `ranged_step` (быстрый подъём за 25 мс, плавный возврат с лёгким недолётом за 180 мс) + микро-сотрясение камеры при попадании пули рядом или обвале бетона в радиусе 12 м!
-   - **Прицеливание (ADS на ПКМ при двуручном стволе / свободной 2-й руке):** плавная интерполяция `fovY: 1.20 → 0.82 рад` (`~69° → 47°`) и сведение гнезда `grasp` так, чтобы целик/мушка модели (`sight` node `.glb`) вставали на линию взгляда!
+1. **Включение 1-го лица без «второго прохода viewmodel»:**
+   - В `src/game/body_pose.cpp:424` убираем `CameraTag` из `if (reg.any_of<Corpse, CameraTag>(e)) continue;` — тело игрока начинает честно вычислять позы рук, ног и вещей в гнёздах `grasp` наравне со всеми!
+   - Сегменту с водителем `sense` у носителя камеры (определяется на стороне рендера в `collect_body_instances()` по `isCam && (p.flags & kPartFlagHideFirstPerson)`) скрываем только голову — игрок не видит свой затылок изнутри, но видит свои реальные руки, ствол АК/ПМ, фонарик и собственные ноги при взгляде вниз, в тех же мировых тенях и с честным упором ствола в стену.
+   - В `mat4_perspective` ближнюю плоскость ставим `zn = 0.08 м` (безопасно для точности `D32_SFLOAT` при `zf = 256 м` и не режет кисти на `0.28–0.45 м`).
+2. **Косметическая инерция камеры в оболочке (`src/app/camera_feel.h` `[NEW]`):**
+   - **Покачивание шага:** читает `Gait::metres` носителя камеры (`sin(2π·phase) * 0.022` по `left`, `-|sin(2π·phase)| * 0.028` по `up`, масштабируется `walkAmp/runBlend` и ползунком «Покачивание камеры 0..100%» в Settings).
+   - **Дыхание и тревога:** лёгкий дрейф `0.004 рад`, учащающийся при усталости (`EffectSlots`) или `samosborPulse > 0.3`.
+   - **Отдача и удар рядом:** пружинно-демпферный сдвиг `recoilPitch` / `recoilRoll` (рывок за 25 мс, мягкий возврат за 180 мс) + короткая встряска от взрыва/обвала в радиусе 12 м.
+   - **Прицеливание (ADS на ПКМ при оружии в руке):** плавный зум `fovY: 1.20 → 0.82 рад` (`~69° → 47°`) и сдвиг позы руки `aim_rifle` так, чтобы ось ствола (из гнезда `grasp` + `muzzle`, без выдуманного узла `sight`!) выходила на линию `Look::dir`.
 
 ---
 
-### 4.5. И9 и боди-хоррор мобов (до 32 сегментов в `prop_forms.csv`) + Расчленение (S28.4 / S31)
+### 4.6. И9 + S31: боди-хоррор мобов до 32 сегментов, расчленение S28.4 и единая выборка атома у точки части тела
 
-#### 1. Обобщение `data/prop_forms.csv` по CANON S28.7 (анатомии в коде нет!)
+#### 1. Универсальные водители `data/prop_forms.csv` (S28.7) и каталог мобов
 
-Заменяем колонку `role` (`root/torso/head/arm/leg/chain`) на универсальные **функциональные водители S28.7**:
-- `driver`: `core` | `rigid` | `sense` | `support` | `grasp` | `chain`
-- Добавляем колонки: `phase_off` (фазовый сдвиг опоры `0.0..1.0`), `socket_id` (`-1` = нет, `0/1` = рука), `dmg_mult_e2` (множитель урона по сегменту ×100: голова `220`, торс `100`, конечность `65` — прямой вход для S31!), `vital` (`1` = потеря сегмента убивает: голова/торс/ядро).
+Меняем колонку `role` на универсальный `driver` (`core` | `rigid` | `sense` | `support` | `grasp` | `chain`) и добавляем `phase_off`, `socket_id`, `dmg_mult_e2` (голова `220`, торс `100`, конечность `65` — вход для S31), `vital` (`1` = потеря убивает). Кап `kMaxBodyParts = 32` позволяет завести прямо таблицей без веток в C++:
+- **`humanoid` (7):** `core` → `rigid` → `sense`, 2×`grasp`, 2×`support`.
+- **`crawler` (6):** ползун, подтягивается длинными передними `support`, сзади волочатся 3 звена `chain`.
+- **`spider` (10):** 6×`support` с `phase_off = 0.0 / 0.5` дают настоящую треугольную походку насекомого **бесплатно из таблицы**.
+- **`worm` (12):** `core/sense` + 11×`chain` с бегущей синусоидой по номеру звена и перистальтикой масштаба.
+- **`blob` (11):** `core` (`vital=1`) + 10 асимметричных `chain`-долей с пульсацией масштаба и растяжением вдоль скорости. **Строго по S28.3:** кроваво-слизистый след `stain_paint` Блоба рисует отдельный игровой шаг (например, эффект/черта в `src/game/mob_step.cpp`), **никогда** внутри чистой `body_parts_step()`!
+- **`pseudolift` (9):** в покое 2×`rigid` створки сомкнуты под обычную дверь; при атаке `maul` распахиваются на `±75°`, выбрасывая 4 `chain`-щупальца и открывая 2 `sense`-глаза (свет/эмиссия из таблицы, не литерал).
 
-#### 2. Каталог форм мобов боди-хоррора (примеры строк для `data/prop_forms.csv` + `data/mobs.csv`)
+#### 2. Единая дверь расчленения (S28.4)
 
-| Форма (`FormId`) | Сегменты | Топология водителей S28.7 | Процедурная биомеханика и боди-хоррор-хук |
-|---|---|---|---|
-| **`humanoid`** | 7 | `core`(pelvis) → `rigid`(torso) → `sense`(head), 2×`grasp`(arm_l/r, `0/1`); `core` → 2×`support`(leg_l/r, фазы `0.0 / 0.5`) | Плечи `±0.20 м`, двухфазная походка, хромота, отдача, фоторобот |
-| **`crawler` (Ползун / Безногий)** | 6 | `core`(torso) → `sense`(head), 2×`support`(длинные передние руки-опоры, фазы `0.0 / 0.5`), `chain`(таз-огрызок) → 2×`chain`(волочащиеся культи) | Подтягивается длинными передними руками с рывковым циклом, задние звенья `chain` волочатся по полу со сдвигом фазы `-0.25` |
-| **`spider` (Паук / Сколопендра)** | 10 | `core`(thorax) → `sense`(head), `rigid`(abdomen), **6×`support`** (3 слева, 3 справа, фазы `0.0, 0.5, 0.0 / 0.5, 0.0, 0.5`), `chain`(жвалы/хвост) | Треугольная походка насекомого (tripod gait) получается **бесплатно из колонки `phase_off`** без единой ветки `if (spider)`! |
-| **`worm` (Червь-паразит)** | 12 | `core`(head-maw, `sense`) → **11×`chain`** (убывающие по радиусу сферы/сегменты) | Бегущая синусоида по номеру звена `yaw_i = A · sin(2π·phase - 0.55·i)` + перистальтика масштаба `scale_i = 1 + 0.18·sin(4π·phase - 0.7·i)`! |
-| **`blob` (Аморфный Блоб — сцена трейлера С5!)** | 11 | `core`(ядро-масса, `vital=1`) → **10×`chain`** (асимметричные сферы-доли вокруг ядра с разными радиусами `0.15..0.42 м` и фазами) | **Закрывает дыру плана `bodies.md:164`:** для `chain`-долей с `jx=jy=jz=0` (или флагом `amorphous`) в `body_pose.cpp` применяется нелинейная пульсация масштаба `half_i *= (1.0 + 0.28·sin(time*3.2 + i*1.7))` + вытягивание вдоль вектора скорости (`stretch = 1 + 0.35·speed`) + периодический `stain_paint` кроваво-слизистого шлейфа под собой! |
-| **`pseudolift` (Псевдолифт / Мимик-дверь)** | 9 | `core`(корпус-створка) → 2×`rigid`(левая/правая створки-челюсти), 4×`chain`(внутренние щупальца-тросы), 2×`sense`(глаза-лампы внутри шахты, `emissive=220`) | В покое (`amp==0`, без `Acting`) створки сомкнуты и мимикрируют под обычную дверь/стену; при атаке `maul` створки с визгом распахиваются на `±75°`, выбрасывая 4 `chain`-щупальца! |
+- В `BodyPlan` (`src/game/body_pose.h:115`) добавляем `std::uint32_t intactMask = 0xFFFFFFFFu;` (32 бита = 32 сегмента). `body_parts_step()` пропускает любой сегмент и его потомков со снятым битом.
+- Одна функция `detach_body_part(Registry&, World&, Entity target, uint8_t segIdx, vec3 impulse)` (`src/game/combat.cpp` `[NEW]`): снимает биты поддерева, рождает оторванную часть как `RigidBody` с мешем `BodyPart::mesh` и импульсом `impulse / partMass`, брызгает кровью `stain_splat` на соседние стены и запускает естественные последствия: потеря `grasp` роняет предмет из руки, потеря `support` меняет `supportBiasY`/`supportLoss` (тело само начинает хромать или падает!), потеря `vital == 1` убивает через `apply_damage`. В `.glb` крышки суставов уже закрашены тёмным мясом — культя читается без единой строки процедурного мешинга.
 
-#### 3. Единая дверь расчленения (CANON S28.4 + S31)
+#### 3. S31 — единая выборка атома у точки части тела (попадание, урон среды и дыхание)
 
-- В `BodyPlan` добавляем `std::uint32_t intactMask = 0xFFFFFFFFu;` (до 32 бит = 32 сегмента!).
-- `body_parts_step()` пропускает любой сегмент (и его поддерево), чей бит в `intactMask` снят!
-- **Одна функция `detach_body_part(Registry&, World&, Entity target, uint8_t segIdx, vec3 impulse)` (`src/game/combat.cpp` `[NEW]`):**
-  1. Снимает бит `segIdx` и всех его детей в `intactMask`.
-  2. Рождает оторванную конечность как обычное твердотело `RigidBody` (`RagdollRoll`) с позицией, кватернионом и мешем `BodyPart::meshId` момента отрыва + импульс пули/удара `impulse / partMass`.
-  3. Вызывает `stain_splat(world, jointPos, impulseDir, 2.2f, 18, kStainBlood, ...)` — алые брызги на соседнюю стену и пол!
-  4. **Эмерджентные последствия без костылей:**
-     - Отстрелили `grasp`-руку → `spawn_pickup` роняет оружие/фонарик из этого гнезда прямо в пол (П2в)!
-     - Отстрелили `support`-ногу → `limpSign` взводится автоматически (при 0 оставшихся ног тело падает в рагдолл/ползание)!
-     - Отстрелили сегмент с `vital == 1` (голова/торс) → мгновенная смерть через единую дверь `apply_damage`!
-     - **Торцы суставов PS1 (`bodies.md:379`):** в `.glb` скрытые крышки суставов покрашены тёмным мясом — культя при расчленении выглядит жутко **без единой строки процедурного мешинга**!
+> **Закрываем пробел старого плана (`CANON.md` S31, `module-language.md` п.8, `bodies.md`):** тело — это набор реальных мировых точек его частей `BodyParts`, а НЕ абстрактный цилиндр `Capsule` и НЕ OBB/AABB-приближение!
+
+Все три взаимодействия тела с пространством и материей проходят через **один дешёвый примитив — выборку субвоксельного атома (и лучевую проверку) по частям `BodyParts`**:
+1. **Попадание пули и удара (`combat.cpp`):** луч выстрела/взмаха проверяется против сфер/капсул живых частей `BodyParts` (вместо одного общего бокса тела!), сразу находя точный `segIdx` → берёт `dmg_mult_e2` из `prop_forms.csv` (хэдшот `2.2×`, конечность `0.65×`) и при превышении порога отрыва зовёт `detach_body_part()`.
+2. **Урон материи (`medium_harm`):** вместо одной точки центра тела проверяем субвоксель в точках активных частей (ноги в луже `acid` обжигают именно ноги, а не голову; брызг `fire` в торс поджигает корпус).
+3. **Дыхание сегмента `sense` (`module-language.md` п.8):** проверка «задыхается ли в `water` / травится ли `toxic_gas` / `smoke`» читает **атом ровно в точке сегмента `sense` (головы)**! Зашёл по пояс в воду или кислотный пар на полу — можешь дышать; присел или ушёл с головой под воду — сразу пошёл счётчик удушья, и тот же самый закон работает и для игрока, и для всех мобов и жителей!
 
 ---
 
