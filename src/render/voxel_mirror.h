@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "render/vk_buffer.h"
@@ -20,7 +21,6 @@ struct VulkanDevice;
 
 class VoxelMirror {
 public:
-    // Mirrors SubField<T>::kNoPage — asserted equal in the .cpp.
     static constexpr std::uint32_t kNoPage = 0xFFFFFFFFu;
     // Потолок, не размер: страниц не больше, чем клеток; резидентная ёмкость — по спросу (fit_pool_)
     static constexpr std::uint32_t kPageCap =
@@ -186,7 +186,14 @@ private:
     std::vector<std::uint32_t> lastOccPatches_;
     std::vector<std::uint32_t> lastAtomPatches_;
 
-    std::vector<std::uint16_t> base_;
+    // Куски, а не один вектор: рост одного вектора копирует весь слаб — рывок кадра
+    static constexpr std::uint32_t kBaseChunkPages = 4096u;
+    std::vector<std::unique_ptr<std::uint16_t[]>> baseChunks_;
+    std::uint32_t baseTop_ = 0;
+    std::uint16_t* base_page_(std::uint32_t b) {
+        return baseChunks_[b / kBaseChunkPages].get() +
+               static_cast<std::size_t>(b % kBaseChunkPages) * kSubVoxels;
+    }
     std::vector<std::uint32_t> baseOf_;
     std::vector<std::uint32_t> baseFree_;
     std::uint32_t remoteCount_ = 0;

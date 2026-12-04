@@ -270,12 +270,13 @@ void VoxelMirror::remote_begin(World& world, std::uint32_t ci) {
         b = baseFree_.back();
         baseFree_.pop_back();
     } else {
-        b = static_cast<std::uint32_t>(base_.size() / kSubVoxels);
-        base_.resize(base_.size() + kSubVoxels);
+        b = baseTop_++;
+        if (b / kBaseChunkPages >= baseChunks_.size())
+            baseChunks_.emplace_back(new std::uint16_t[static_cast<std::size_t>(
+                kBaseChunkPages) * kSubVoxels]);
     }
     baseOf_[ci] = b;
-    std::memcpy(base_.data() + static_cast<std::size_t>(b) * kSubVoxels, pg,
-                kPageBytes);
+    std::memcpy(base_page_(b), pg, kPageBytes);
     ++remoteCount_;
 }
 
@@ -480,7 +481,7 @@ bool VoxelMirror::upload_wholesale_(World& world, bool darkIdx) {
                      "мира без сбора (pull_remote)\n",
                      remoteCount_);
     std::fill(baseOf_.begin(), baseOf_.end(), kNoPage);
-    base_.clear();
+    baseTop_ = 0;
     baseFree_.clear();
     remoteCount_ = 0;
     if (SubField<CellType>* own =
@@ -766,8 +767,7 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
         if (need + c > kStagingBytes) break;
         if (remote) {
             const CellType* pg = sub->page(ci);
-            std::uint16_t* bp = base_.data() +
-                           static_cast<std::size_t>(baseOf_[ci]) * kSubVoxels;
+            std::uint16_t* bp = base_page_(baseOf_[ci]);
             std::uint32_t n = 0;
             for (int b = 0; b < kSubVoxels; ++b) n += pg[b] != bp[b] ? 1u : 0u;
             if (lastAtomPatches_.size() / 2 + n > kMaxAtomPatchPerFlush) break;
