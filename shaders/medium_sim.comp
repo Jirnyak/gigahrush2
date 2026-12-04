@@ -21,6 +21,7 @@ layout(std430, binding = 13) writeonly buffer PageReq { uint uPageReq[]; };
 layout(std430, binding = 14) readonly buffer FillBuf     { uint uFill[]; };     // [0]=счёт, дальше ci (Ход I)
 layout(std430, binding = 15) buffer OccBuf               { uint uOcc[]; };      // 256 KiB брик-биты + 512 Б summary (Ход D)
 layout(std430, binding = 16) readonly buffer OccPatchBuf { uint uOccPatch[]; }; // [0]=счёт, дальше ci|(nonEmpty<<31) (Ход D)
+layout(std430, binding = 17) readonly buffer AtomPatchBuf { uint uAtomPatch[]; };
 
 layout(push_constant) uniform Push {
     ivec4 downStep; // xyz = regime_down фрейма (ровно одна компонента ±1)
@@ -63,6 +64,7 @@ const uint kActMaskChg = 1u << 30u;
 const uint kActLitShipped = 1u << 28u;
 const uint kActPageStale = 1u << 27u;
 const uint kPageAtDeferred = 0xFFFFFFFEu;
+const uint kPageAtNone = 0xFFFFFFFDu;
 const uint kDigFlagEmits = 4u;
 const bool kPackPagesAlways = true;
 const uint kActQuietShift = 1u;
@@ -554,8 +556,6 @@ void run_inject(uint j) {
 }
 
 void run_pack(uint scan) {
-    // pc.params.w = ИНДЕКС региона кольца; база выводится: регион списка
-    // несёт заголовок kRbHeader + окно сканирования + директорию нагрузки.
     uint listBase = pc.params.w * kRbListStride;
     uint total = uCnt[3]; // список-однодневка последнего гейта
     // pc.params.x = поколение кольца — фаза вращения окна.
@@ -638,7 +638,7 @@ void run_pack_copy(uint slot, uint threadId) {
         bool need = kPackPagesAlways || emits ||
                     (act & (kActMaskChg | kActLitShipped)) != 0u ||
                     ((act & kActPageStale) != 0u && asleep);
-        uint at = kNoPage;
+        uint at = pg == kNoPage ? kPageAtNone : kNoPage;
         if (pg != kNoPage && need) {
             at = atomicAdd(uCnt[kCntPageSlots], 1u);
             if (at >= kRbSlotCap) at = kPageAtDeferred;
@@ -649,7 +649,7 @@ void run_pack_copy(uint slot, uint threadId) {
             atomicAnd(uCellAct[ci],
                       ~(kActMaskChg | kActPageStale | kActLitShipped));
             if (emits) atomicOr(uCellAct[ci], kActLitShipped);
-        } else if (pg != kNoPage) {
+        } else if (at == kNoPage) {
             atomicOr(uCellAct[ci], kActPageStale);
         }
         sPageAt = at;
@@ -765,6 +765,28 @@ void run_occ_summary(uint wg, uint threadId) {
     if (threadId == 0u) uOcc[kOccSummaryOff + wg] = sBrickSum;
 }
 
+void run_atom_patch(uint i) {
+    if (i >= uAtomPatch[0]) return;
+    uint w0 = uAtomPatch[1u + 2u * i];
+    uint w1 = uAtomPatch[2u + 2u * i];
+    uint ci = w0 & 0x1FFFFFu;
+    uint bit = w0 >> 21u;
+    uint expect = w1 & 0xFFFFu;
+    uint nw = w1 >> 16u;
+    uint pg = uPageIdx[ci];
+    if (pg == kNoPage) return;
+    uint cur = page_atom(pg, bit);
+    bool put = !mobile(nw) || cur == expect || (nw != 0u && cur == 0u);
+    if (put && cur != nw) {
+        uint word = pg * 256u + (bit >> 1);
+        uint shift = (bit & 1u) != 0u ? 16u : 0u;
+        atomicAnd(uPagePool[word], ~(0xFFFFu << shift));
+        atomicOr(uPagePool[word], (nw & 0xFFFFu) << shift);
+    }
+    mark_dirty(ci, kActChanged | kActPageStale);
+    wake_next(ci);
+}
+
 uint folded_slot() {
     return gl_WorkGroupID.y * kMaxGroupsX + gl_WorkGroupID.x;
 }
@@ -811,5 +833,7 @@ void main() {
         if (gl_GlobalInvocationID.x == 0u) run_pack_args(pc.params.z);
     } else if (mode == 13u) {
         run_pack_copy(gl_WorkGroupID.x, gl_LocalInvocationID.x);
+    } else if (mode == 14u) {
+        run_atom_patch(gl_GlobalInvocationID.x);
     }
 }

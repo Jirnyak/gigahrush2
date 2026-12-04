@@ -2600,11 +2600,31 @@ int main(int argc, char** argv) {
         runState.desires = g_desires.rows;
         return true;
     };
+    std::vector<std::uint32_t> seamSyncMasks, seamSyncPages;
+    // keep=false — этаж уходит: его клетки чужому этажу кадра не отдаём
+    auto sync_seam = [&](LayerId layer, bool keep) {
+        if (!mediumPass.ready() || layer == kInvalidLayer) return;
+        World& w = stack.layer(layer);
+        if (!voxelMirror.holds(w) || voxelMirror.entry_upload_pending()) return;
+        if (!mediumPass.sync_world(
+                w, voxelMirror, &seamSyncMasks,
+                game::kMatMobileEmitterAny ? &seamSyncPages : nullptr,
+                g_emitterField.mat.size() == kMacroCells
+                    ? g_emitterField.mat.data()
+                    : nullptr))
+            std::fprintf(stderr, "[medium] сбор шва НЕ закрыт — файл этажа "
+                                 "может отстать от автомата\n");
+        if (!keep) {
+            seamSyncMasks.clear();
+            seamSyncPages.clear();
+        }
+    };
     auto save_run_now = [&]() -> bool {
         rideAutosaveArmed = false;
         const auto tFill0 = std::chrono::steady_clock::now();
         if (!fill_run_state()) return false;
         const LayerId pl = reg.get<Transform>(player).layer;
+        sync_seam(pl, true);
         const auto tFill1 = std::chrono::steady_clock::now();
         {
             game::FloorEntityState ents;
@@ -2649,6 +2669,7 @@ int main(int argc, char** argv) {
                 ? reg.get<Transform>(player).layer
                 : (activeLayer != kInvalidLayer ? activeLayer
                                                 : static_cast<LayerId>(0));
+        sync_seam(leaveLayer, false);
         {
             game::FloorEntityState ents;
             game::gather_floor_entities(reg, leaveLayer, currentFloor, ents,
@@ -4320,6 +4341,8 @@ int main(int argc, char** argv) {
             static std::vector<std::uint32_t> mediumPageChanged;
             mediumMaskChanged.clear();
             mediumPageChanged.clear();
+            mediumMaskChanged.swap(seamSyncMasks);
+            mediumPageChanged.swap(seamSyncPages);
             const auto ctMedA = std::chrono::steady_clock::now();
             if (voxelMirror.holds(stack.layer(activeLayer)) &&
                 !voxelMirror.entry_upload_pending()) {
@@ -6846,6 +6869,7 @@ int main(int argc, char** argv) {
                                                firstMat)]
                                          : "");
                         if (simTick == 1000) {
+                            sync_seam(activeLayer, true);
                             const bool ok = voxelMirror.verify(
                                 stack.layer(activeLayer));
                             std::fprintf(stderr,
@@ -9625,6 +9649,7 @@ int main(int argc, char** argv) {
             // just the wholesale uploads) against the CPU truth, ~every 5 s.
             if (mirrorVerify && (++mirrorFrame % 300u) == 0u &&
                 !voxelMirror.entry_upload_pending()) {
+                sync_seam(activeLayer, true);
                 voxelMirror.verify(stack.layer(activeLayer));
                 const MaskAuditStats ma =
                     audit_mask_law(stack.layer(activeLayer));
@@ -9690,6 +9715,7 @@ int main(int argc, char** argv) {
                         const LayerId leaveLayer =
                             reg.valid(player) ? reg.get<Transform>(player).layer
                                               : static_cast<LayerId>(0);
+                        sync_seam(leaveLayer, false);
                         game::FloorEntityState leaveEnts;
                         game::gather_floor_entities(reg, leaveLayer,
                                                     currentFloor, leaveEnts,

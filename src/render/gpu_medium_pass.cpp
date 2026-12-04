@@ -61,6 +61,7 @@ constexpr std::uint32_t kHdrFrozen = 13;  // стоявших подтиков �
 constexpr std::uint32_t kHdrPagesCarried = 14;
 constexpr std::uint32_t kNoPageAt = 0xFFFFFFFFu;
 constexpr std::uint32_t kPageAtDeferred = 0xFFFFFFFEu;
+constexpr std::uint32_t kPageAtNone = 0xFFFFFFFDu;
 // Слово разбора страницы на слот (run_pack_copy): целые агрегаты клетки,
 // посчитанные паком, и пометки для законов CPU.
 constexpr std::uint32_t kDigQuantaMask = 0x3FFu; // 10 бит: 0..512
@@ -83,11 +84,13 @@ constexpr std::uint32_t kModeOccSummary = 10; // Ход D: точная OR-св�
 constexpr std::uint32_t kModePackScan = 11;
 constexpr std::uint32_t kModePackArgs = 12;
 constexpr std::uint32_t kModePackCopy = 13;
+constexpr std::uint32_t kModeAtomPatch = 14;
 
 static_assert(GpuMediumPass::kFillCap == VoxelMirror::kMaxFillPerFlush,
               "kFillCap must match VoxelMirror::kMaxFillPerFlush");
 static_assert(GpuMediumPass::kOccPatchCap == VoxelMirror::kMaxOccPatchPerFlush,
               "kOccPatchCap must match VoxelMirror::kMaxOccPatchPerFlush");
+static_assert(GpuMediumPass::kAtomPatchCap == VoxelMirror::kMaxAtomPatchPerFlush);
 
 static_assert(kFrontierRadius ==
                   static_cast<int>(GpuMediumPass::kRbRegions) + 2 + 1,
@@ -203,6 +206,7 @@ void GpuMediumPass::destroy() noexcept {
     for (auto& b : appendBuf_) b.destroy(*dev_);
     for (auto& b : fillBuf_) b.destroy(*dev_);
     for (auto& b : occPatchBuf_) b.destroy(*dev_);
+    for (auto& b : atomPatchBuf_) b.destroy(*dev_);
     pageDev_.destroy(*dev_);
     maskDev_.destroy(*dev_);
     listDev_.destroy(*dev_);
@@ -251,6 +255,10 @@ bool GpuMediumPass::create_buffers() noexcept {
         if (!occPatchBuf_[i].create_host_visible(
                 *dev_, (1 + kOccPatchCap) * sizeof(std::uint32_t), st,
                 "medium-occ-patch"))
+            return false;
+        if (!atomPatchBuf_[i].create_host_visible(
+                *dev_, (1 + 2 * kAtomPatchCap) * sizeof(std::uint32_t), st,
+                "medium-atom-patch"))
             return false;
     }
     const VkDeviceSize pageBytes =
@@ -302,8 +310,7 @@ bool GpuMediumPass::create_buffers() noexcept {
 
 bool GpuMediumPass::create_descriptors(const VoxelMirror& mirror) noexcept {
     VkDevice d = dev_->device;
-    // 14: канал запроса страницы (E), 15: kModeFill (I), 16: uOcc (D), 17: occPatch (D).
-    constexpr std::uint32_t kBindings = 17;
+    constexpr std::uint32_t kBindings = 18;
 
     VkDescriptorSetLayoutBinding bindings[kBindings]{};
     for (std::uint32_t b = 0; b < kBindings; ++b) {
@@ -358,6 +365,7 @@ bool GpuMediumPass::create_descriptors(const VoxelMirror& mirror) noexcept {
         bufs[14] = {fillBuf_[f].buffer, 0, VK_WHOLE_SIZE};
         bufs[15] = {mirror.occ_buffer(), 0, VK_WHOLE_SIZE};
         bufs[16] = {occPatchBuf_[f].buffer, 0, VK_WHOLE_SIZE};
+        bufs[17] = {atomPatchBuf_[f].buffer, 0, VK_WHOLE_SIZE};
         VkWriteDescriptorSet writes[kBindings]{};
         for (std::uint32_t b = 0; b < kBindings; ++b) {
             writes[b].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
@@ -524,10 +532,63 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
         return;
     drain_page_requests(world, mirror);
     if (rbGen_ < kRbRegions) return;
-    RbRecord& rec = rbRing_[rbGen_ % kRbRegions];
+    apply_region(static_cast<std::uint32_t>(rbGen_ % kRbRegions), world, mirror,
+                 changedMasks, changedPages, litNow);
+}
+
+bool GpuMediumPass::sync_world(World& world, VoxelMirror& mirror,
+                               std::vector<std::uint32_t>* changedMasks,
+                               std::vector<std::uint32_t>* changedPages,
+                               const CellType* litNow) {
+    if (!ready() || !mirror.holds(world) || !pageBack_.mapped ||
+        !maskBack_.mapped || !listBack_.mapped)
+        return false;
+    const auto t0 = std::chrono::steady_clock::now();
+    if (mirror.sync_begin() == VK_NULL_HANDLE || !mirror.sync_submit())
+        return false;
+    const auto drain_ring = [&]() {
+        for (std::uint64_t g = rbGen_ > kRbRegions ? rbGen_ - kRbRegions : 0u;
+             g < rbGen_; ++g)
+            apply_region(static_cast<std::uint32_t>(g % kRbRegions), world,
+                         mirror, changedMasks, changedPages, litNow);
+    };
+    drain_ring();
+    // Кап — вывод: проход увозит окно страниц, а меченых не больше клеток мира
+    constexpr std::uint32_t kPassCap = kMacroCells / kRbSlotCap + 2u;
+    std::uint32_t passes = 0;
+    while (passes < kPassCap) {
+        VkCommandBuffer cmd = mirror.sync_begin();
+        if (cmd == VK_NULL_HANDLE) return false;
+        mirror.flush(cmd, 0u, world);
+        record_substeps(cmd, 0u, lastDown_, 0u, world, 0u, mirror.flush_gen());
+        if (!mirror.sync_submit()) return false;
+        ++passes;
+        drain_ring();
+        if (lastOwe_ == 0u && mirror.dirty_backlog() == 0u &&
+            mirror.idx_dirty_backlog() == 0u)
+            break;
+    }
+    const std::uint32_t remote = mirror.remote_count();
+    const bool ok = mirror.pull_remote(world);
+    std::fprintf(stderr,
+                 "[medium] сбор шва: %u проходов пака, %u страниц у автомата "
+                 "забрано, долг %u, %.1f ms%s\n",
+                 passes, remote, lastOwe_,
+                 std::chrono::duration<double, std::milli>(
+                     std::chrono::steady_clock::now() - t0)
+                     .count(),
+                 passes >= kPassCap ? "  [КАП ПРОХОДОВ]" : "");
+    return ok && lastOwe_ == 0u;
+}
+
+void GpuMediumPass::apply_region(std::uint32_t region, World& world,
+                                 VoxelMirror& mirror,
+                                 std::vector<std::uint32_t>* changedMasks,
+                                 std::vector<std::uint32_t>* changedPages,
+                                 const CellType* litNow) {
+    RbRecord& rec = rbRing_[region];
     if (!rec.valid) return;
     rec.valid = false;
-    const auto region = static_cast<std::uint32_t>(rbGen_ % kRbRegions);
 
     const auto* list = static_cast<const std::uint32_t*>(listBack_.mapped) +
                        static_cast<std::size_t>(region) * kListStride;
@@ -546,6 +607,7 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
     lastQuanta_ = list[1];
     wakeCapHit_ = list[5] != 0;
     const std::uint32_t owe = list[kHdrSeamOwe];
+    lastOwe_ = owe;
     const std::uint32_t frozenNow = list[kHdrFrozen];
     frozenOwed_ += frozenNow - frozenSeen_;
     frozenTotal_ += frozenNow - frozenSeen_;
@@ -650,10 +712,14 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
         d.mobile = (digest & kDigMobile) != 0u;
         d.harm = harm;
         medium_store(mf, ci, d);
-        if (!np) return;
+        if (!np) {
+            mirror.remote_begin(world, ci);
+            return;
+        }
         SubMask& m = world.grid().masks_mut()[ci];
         const bool pageSame = std::memcmp(pg, np, kPageBytesBack) == 0;
         const bool maskSame = std::memcmp(m.words, nm, kMaskBytesBack) == 0;
+        if (f->remote(ci)) mirror.remote_end(world, ci);
         if (pageSame && maskSame) {
             ++applyCmpOnly_;
             return;
@@ -688,8 +754,7 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
         snapFlush_.insert(snapFlush_.end(), carried, rec.flushCount);
         for (std::uint32_t j = 0; j < carried; ++j)
             snapPageAt_.push_back(pageAt[j] < pagesCarried ? pagesBefore + pageAt[j]
-                                  : pageAt[j] == kPageAtDeferred ? kPageAtDeferred
-                                                                 : kNoPageAt);
+                                                           : pageAt[j]);
         // Копия без обнуления: resize заполнял нулями то, что тут же
         // перезаписывала копия (профиль этажа 4: 2% цены шва).
         snapPages_.insert(snapPages_.end(), src,
@@ -710,7 +775,7 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
         fadeTotal_ = list[7];
         for (std::size_t k = 0; k < snapCis_.size(); ++k) {
             const std::uint32_t at = snapPageAt_[k];
-            if (at == kPageAtDeferred) continue;
+            if (at == kPageAtDeferred || at == kPageAtNone) continue;
             apply_payload(snapCis_[k],
                           at == kNoPageAt ? nullptr : snapPages_.data() + std::size_t{at} * kPageBytesBack,
                           at == kNoPageAt ? nullptr : snapMasks_.data() + std::size_t{at} * kMaskBytesBack,
@@ -728,7 +793,7 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
         snapMasks_.clear();
         for (std::uint32_t j = 0; j < carried; ++j) {
             const std::uint32_t at = pageAt[j];
-            if (at == kPageAtDeferred) continue;
+            if (at == kPageAtDeferred || at == kPageAtNone) continue;
             apply_payload(dir[j],
                           at < pagesCarried ? src + std::size_t{at} * kPageBytesBack : nullptr,
                           at < pagesCarried ? msrc + std::size_t{at} * kMaskBytesBack : nullptr,
@@ -1038,6 +1103,19 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
         pp[0] = cnt;
         std::memcpy(pp + 1, op.data(), cnt * sizeof(std::uint32_t));
         dispatch_mode(kModeOccPatch, 0, 0, (cnt + 63u) / 64u);
+        barrier();
+        occDirty = true;
+    }
+
+    if (newMirrorFlush && mirror_ && !mirror_->last_atom_patches().empty() &&
+        atomPatchBuf_[slot].mapped) {
+        const auto& ap = mirror_->last_atom_patches();
+        const auto cnt = static_cast<std::uint32_t>(
+            std::min<std::size_t>(ap.size() / 2, kAtomPatchCap));
+        auto* pp = static_cast<std::uint32_t*>(atomPatchBuf_[slot].mapped);
+        pp[0] = cnt;
+        std::memcpy(pp + 1, ap.data(), 2u * cnt * sizeof(std::uint32_t));
+        dispatch_mode(kModeAtomPatch, 0, 0, (cnt + 63u) / 64u);
         barrier();
         occDirty = true;
     }

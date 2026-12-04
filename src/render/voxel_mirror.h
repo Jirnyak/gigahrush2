@@ -59,6 +59,7 @@ public:
 
     static constexpr std::uint32_t kMaxFillPerFlush = 131072u;
     static constexpr std::uint32_t kMaxOccPatchPerFlush = 131072u;
+    static constexpr std::uint32_t kMaxAtomPatchPerFlush = 131072u;
     static constexpr std::uint32_t kStainPageCap = 16384u; // 32 MiB
     // u32 на атом (RGBA8): шейдер читает слово на атом, CPU-атом StainRGB 3 Б перепаковывается
     static constexpr std::size_t kStainPageBytes = kSubVoxels * 4;
@@ -71,9 +72,9 @@ public:
     void destroy();
     bool ready() const { return ready_; }
 
-    bool upload_all(const World& world);
+    bool upload_all(World& world);
 
-    bool upload_entry_begin(const World& world);
+    bool upload_entry_begin(World& world);
     bool upload_entry_step(const World& world);
     bool entry_upload_pending() const { return entryPending_; }
 
@@ -90,6 +91,18 @@ public:
     void flush(VkCommandBuffer cmd, std::uint32_t frameIndex, const World& world);
 
     bool verify(const World& world);
+
+    void remote_begin(World& world, std::uint32_t ci);
+    void remote_end(World& world, std::uint32_t ci);
+    std::uint32_t remote_count() const { return remoteCount_; }
+    bool pull_remote(World& world);
+    const std::vector<std::uint32_t>& last_atom_patches() const {
+        return lastAtomPatches_;
+    }
+    VkCommandBuffer sync_begin() {
+        return one_shot_begin() ? oneShotCmd_ : VK_NULL_HANDLE;
+    }
+    bool sync_submit() { return one_shot_submit(); }
 
     // HUD stats.
     std::uint32_t last_flush_cells() const { return lastFlushCells_; }
@@ -171,6 +184,13 @@ private:
     std::vector<std::uint32_t> idxDirty_;
     std::vector<std::uint32_t> lastFillCells_;
     std::vector<std::uint32_t> lastOccPatches_;
+    std::vector<std::uint32_t> lastAtomPatches_;
+
+    std::vector<std::uint16_t> base_;
+    std::vector<std::uint32_t> baseOf_;
+    std::vector<std::uint32_t> baseFree_;
+    std::uint32_t remoteCount_ = 0;
+    void base_release_(std::uint32_t ci);
 
     // Reused per-flush region scratch (no per-frame allocation after warmup).
     std::vector<VkBufferCopy> maskCopies_;
@@ -180,7 +200,7 @@ private:
     std::vector<VkBufferCopy> classCopies_;
     std::vector<VkBufferCopy> stainIdxCopies_;
     std::vector<VkBufferCopy> stainPoolCopies_;
-    bool upload_wholesale_(const World& world, bool darkIdx);
+    bool upload_wholesale_(World& world, bool darkIdx);
     // Reused expectation scratch for upload_all/verify's pageIdx image.
     std::vector<std::uint32_t> idxScratch_;
     std::vector<std::uint8_t> classScratch_;

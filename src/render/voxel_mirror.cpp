@@ -245,8 +245,45 @@ bool VoxelMirror::init(VulkanDevice& dev) {
     lastOccPatches_.reserve(4096);
     markGen_.assign(kMacroCells, 0u);
     uploadGen_.assign(kMacroCells, 0u);
+    baseOf_.assign(kMacroCells, kNoPage);
     ready_ = true;
     return true;
+}
+
+void VoxelMirror::base_release_(std::uint32_t ci) {
+    const std::uint32_t b = baseOf_[ci];
+    if (b == kNoPage) return;
+    baseFree_.push_back(b);
+    baseOf_[ci] = kNoPage;
+    --remoteCount_;
+}
+
+void VoxelMirror::remote_begin(World& world, std::uint32_t ci) {
+    SubField<CellType>* sub = world.subfields().find<CellType>(kSubMaterialName);
+    if (!ready_ || !sub || sub->remote(ci)) return;
+    const CellType* pg = sub->page(ci);
+    if (!pg) return;
+    sub->set_remote(ci, true);
+    base_release_(ci);
+    std::uint32_t b = 0;
+    if (!baseFree_.empty()) {
+        b = baseFree_.back();
+        baseFree_.pop_back();
+    } else {
+        b = static_cast<std::uint32_t>(base_.size() / kSubVoxels);
+        base_.resize(base_.size() + kSubVoxels);
+    }
+    baseOf_[ci] = b;
+    std::memcpy(base_.data() + static_cast<std::size_t>(b) * kSubVoxels, pg,
+                kPageBytes);
+    ++remoteCount_;
+}
+
+void VoxelMirror::remote_end(World& world, std::uint32_t ci) {
+    if (SubField<CellType>* sub =
+            world.subfields().find<CellType>(kSubMaterialName))
+        sub->set_remote(ci, false);
+    base_release_(ci);
 }
 
 void VoxelMirror::destroy() {
@@ -424,7 +461,7 @@ bool VoxelMirror::upload_via_staging(VulkanBuffer& dst, const void* src,
     return true;
 }
 
-bool VoxelMirror::upload_wholesale_(const World& world, bool darkIdx) {
+bool VoxelMirror::upload_wholesale_(World& world, bool darkIdx) {
     if (!ready_) return false;
 
     // Everything becomes fresh; the queue and its dedup/gen state reset with it.
@@ -436,6 +473,19 @@ bool VoxelMirror::upload_wholesale_(const World& world, bool darkIdx) {
     std::fill(uploadGen_.begin(), uploadGen_.end(), 0u);
     lastFillCells_.clear();
     lastOccPatches_.clear();
+    lastAtomPatches_.clear();
+    if (remoteCount_ != 0 && held_ != &world)
+        std::fprintf(stderr,
+                     "[mirror] ПОТЕРЯ: %u страниц у автомата ушли со сменой "
+                     "мира без сбора (pull_remote)\n",
+                     remoteCount_);
+    std::fill(baseOf_.begin(), baseOf_.end(), kNoPage);
+    base_.clear();
+    baseFree_.clear();
+    remoteCount_ = 0;
+    if (SubField<CellType>* own =
+            world.subfields().find<CellType>(kSubMaterialName))
+        own->clear_remote();
     // Чей это мир — помнит само зеркало: оптовая заливка есть единственная
     // дверь, через которую оно меняет хозяина ([voxel_mirror.h] holds).
     held_ = &world;
@@ -512,7 +562,7 @@ bool VoxelMirror::upload_wholesale_(const World& world, bool darkIdx) {
     return ok;
 }
 
-bool VoxelMirror::upload_all(const World& world) {
+bool VoxelMirror::upload_all(World& world) {
     if (!ready_) return false;
     const auto tUpload = std::chrono::steady_clock::now();
     // Опт свежее любого машинного хвоста: недолитый пул предыдущего входа
@@ -538,7 +588,7 @@ bool VoxelMirror::upload_all(const World& world) {
     return ok;
 }
 
-bool VoxelMirror::upload_entry_begin(const World& world) {
+bool VoxelMirror::upload_entry_begin(World& world) {
     if (!ready_) return false;
     const auto t0 = std::chrono::steady_clock::now();
     bool ok = upload_wholesale_(world, /*darkIdx=*/true);
@@ -651,6 +701,7 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
     lastFlushBytes_ = 0;
     lastFillCells_.clear();
     lastOccPatches_.clear();
+    lastAtomPatches_.clear();
     // Клок кадров тикает КАЖДЫЙ флеш, включая пустые — поколения доставки
     // сравнимы со счётчиком паков автомата (оба 1/кадр, флеш до пака).
     const std::uint32_t thisFlush = flushGen_++;
@@ -701,14 +752,33 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
     // +3 Б на клетку — потолок выравнивания рана до 4 Б (ранов не больше клеток), иначе выход за staging
     std::size_t take = 0;
     std::size_t need = 0;
+    static_assert(kMacroCells <= (1u << 21) && kSubVoxels <= (1 << 11));
     while (take < dirty_.size() && take < kMaxOccPatchPerFlush) {
         const std::uint32_t ci = dirty_[take];
+        const bool remote =
+            sub && sub->remote(ci) && baseOf_[ci] != kNoPage;
+        if (!remote && baseOf_[ci] != kNoPage) base_release_(ci);
         std::size_t c = kMaskBytesPerCell + sizeof(CellType) +
                         sizeof(std::uint32_t) * 2 + 1 /* class byte */ +
                         3 /* потолок выравнивания рана — вывод выше */;
-        if (pageTab && pageTab[ci] < poolCount) c += kPageBytes;
+        if (!remote && pageTab && pageTab[ci] < poolCount) c += kPageBytes;
         if (stainTab && stainTab[ci] < stainPages) c += kStainPageBytes;
         if (need + c > kStagingBytes) break;
+        if (remote) {
+            const CellType* pg = sub->page(ci);
+            std::uint16_t* bp = base_.data() +
+                           static_cast<std::size_t>(baseOf_[ci]) * kSubVoxels;
+            std::uint32_t n = 0;
+            for (int b = 0; b < kSubVoxels; ++b) n += pg[b] != bp[b] ? 1u : 0u;
+            if (lastAtomPatches_.size() / 2 + n > kMaxAtomPatchPerFlush) break;
+            for (int b = 0; b < kSubVoxels; ++b) {
+                if (pg[b] == bp[b]) continue;
+                lastAtomPatches_.push_back(ci | (static_cast<std::uint32_t>(b) << 21));
+                lastAtomPatches_.push_back(static_cast<std::uint32_t>(bp[b]) |
+                                           (static_cast<std::uint32_t>(pg[b]) << 16));
+                bp[b] = pg[b];
+            }
+        }
         need += c;
         ++take;
     }
@@ -789,7 +859,9 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
         if (poolData)
             for (std::uint32_t k = 0; k < len; ++k) {
                 const std::uint32_t slot = pageTab[c0 + k];
-                if (slot >= poolCount) continue;
+                if (slot >= poolCount ||
+                    (sub->remote(c0 + k) && baseOf_[c0 + k] != kNoPage))
+                    continue;
                 std::memcpy(base + off,
                             poolData + static_cast<std::size_t>(slot) * kSubVoxels,
                             kPageBytes);
@@ -977,8 +1049,85 @@ bool VoxelMirror::readback_compare(VulkanBuffer& src, const void* expected,
     return ok && *mismatches == 0;
 }
 
+bool VoxelMirror::pull_remote(World& world) {
+    if (!ready_ || remoteCount_ == 0) return true;
+    SubField<CellType>* sub = world.subfields().find<CellType>(kSubMaterialName);
+    if (!sub || held_ != &world) return false;
+    const auto t0 = std::chrono::steady_clock::now();
+    const std::uint32_t poolCount =
+        sub->page_count() < poolCap_ ? static_cast<std::uint32_t>(sub->page_count())
+                                     : poolCap_;
+    const std::uint32_t* tab = sub->page_table();
+    std::vector<std::uint32_t> cells;
+    std::vector<VkBufferCopy> regions;
+    const std::vector<std::uint64_t>& bits = sub->remote_bits();
+    for (std::size_t wi = 0; wi < bits.size(); ++wi)
+        for (std::uint64_t w = bits[wi]; w != 0u; w &= w - 1u) {
+            const auto ci = static_cast<std::uint32_t>(
+                wi * 64u + static_cast<std::size_t>(std::countr_zero(w)));
+            cells.push_back(ci);
+            if (tab[ci] >= poolCount) continue;
+            regions.push_back({static_cast<VkDeviceSize>(tab[ci]) * kPageBytes,
+                               static_cast<VkDeviceSize>(regions.size()) * kPageBytes,
+                               kPageBytes});
+        }
+    bool ok = true;
+    if (!regions.empty()) {
+        VulkanBuffer st;
+        ok = st.create_host_readback(*dev_, regions.size() * kPageBytes,
+                                     VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                                     "voxel-mirror pull");
+        ok = ok && one_shot_begin();
+        if (ok) {
+            VkMemoryBarrier mb{};
+            mb.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+            mb.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
+            mb.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+            vkCmdPipelineBarrier(oneShotCmd_, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                 VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &mb, 0,
+                                 nullptr, 0, nullptr);
+            vkCmdCopyBuffer(oneShotCmd_, pagePool_.buffer, st.buffer,
+                            static_cast<std::uint32_t>(regions.size()),
+                            regions.data());
+            VkMemoryBarrier hb{};
+            hb.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+            hb.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+            hb.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+            vkCmdPipelineBarrier(oneShotCmd_, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                 VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &hb, 0,
+                                 nullptr, 0, nullptr);
+            ok = one_shot_submit();
+        }
+        if (ok) {
+            const auto* src = static_cast<const std::uint8_t*>(st.mapped);
+            std::size_t k = 0;
+            for (std::uint32_t ci : cells) {
+                if (tab[ci] >= poolCount) continue;
+                std::memcpy(sub->page(ci), src + k * kPageBytes, kPageBytes);
+                ++k;
+            }
+        }
+        st.destroy(*dev_);
+    }
+    if (!ok) return false;
+    for (std::uint32_t ci : cells) remote_end(world, ci);
+    std::fprintf(stderr, "[mirror] pull: %zu страниц у автомата забраны за %.2f ms\n",
+                 cells.size(),
+                 std::chrono::duration<double, std::milli>(
+                     std::chrono::steady_clock::now() - t0)
+                     .count());
+    return true;
+}
+
 bool VoxelMirror::verify(const World& world) {
     if (!ready_) return false;
+    if (remoteCount_ != 0) {
+        std::fprintf(stderr,
+                     "[mirror] verify: %u страниц у автомата — сверка только "
+                     "после pull_remote\n",
+                     remoteCount_);
+        return false;
+    }
     const MacroGrid& g = world.grid();
     const SubField<CellType>* sub =
         world.subfields().find<CellType>(kSubMaterialName);

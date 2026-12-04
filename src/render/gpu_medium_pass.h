@@ -45,6 +45,7 @@ public:
     // kModeOccPatch): синхронизированы с VoxelMirror::kMax*PerFlush.
     static constexpr std::uint32_t kFillCap = 131072u;
     static constexpr std::uint32_t kOccPatchCap = 131072u;
+    static constexpr std::uint32_t kAtomPatchCap = 131072u;
     // Слоты uCnt — литералы-зеркала kCnt* в shaders/medium_sim.comp — менять парой
     static constexpr std::uint32_t kCntPageReq = 13;   // запросы страниц (E)
     static constexpr std::uint32_t kCntPackSlots = 14; // меченых за кадр (A)
@@ -79,6 +80,11 @@ public:
                         std::vector<std::uint32_t>* changedMasks = nullptr,
                         std::vector<std::uint32_t>* changedPages = nullptr,
                         const CellType* litNow = nullptr);
+
+    bool sync_world(World& world, VoxelMirror& mirror,
+                    std::vector<std::uint32_t>* changedMasks = nullptr,
+                    std::vector<std::uint32_t>* changedPages = nullptr,
+                    const CellType* litNow = nullptr);
 
     // Смена слоя/этажа: GPU-список указывает в старый мир — гасим всё
     // (счётчики и биты обнулит клир на ближайшем record).
@@ -196,6 +202,10 @@ private:
     bool create_descriptors(const VoxelMirror& mirror) noexcept;
     bool create_pipeline(const char* shaderDir) noexcept;
     void drain_page_requests(World& world, VoxelMirror& mirror);
+    void apply_region(std::uint32_t region, World& world, VoxelMirror& mirror,
+                      std::vector<std::uint32_t>* changedMasks,
+                      std::vector<std::uint32_t>* changedPages,
+                      const CellType* litNow);
 
     VulkanDevice* dev_ = nullptr;
     const VoxelMirror* mirror_ = nullptr;
@@ -222,6 +232,7 @@ private:
     VulkanBuffer appendBuf_[kMaxFramesInFlight];
     VulkanBuffer fillBuf_[kMaxFramesInFlight];     // Ход I: список ci для kModeFill
     VulkanBuffer occPatchBuf_[kMaxFramesInFlight]; // Ход D: (ci | nonEmpty<<31) для kModeOccPatch
+    VulkanBuffer atomPatchBuf_[kMaxFramesInFlight];
     std::vector<std::uint32_t> appendPending_;
     std::uint32_t lastPatchFlushGen_ = 0xFFFFFFFFu;
     double frontierMs_ = 0.0;
@@ -332,6 +343,7 @@ private:
     std::vector<std::uint8_t> snapMasks_;
     std::vector<std::uint32_t> snapFlush_;
     std::uint32_t frozenSeen_ = 0;   // последний счёт стоявших из заголовка
+    std::uint32_t lastOwe_ = 0;
     std::uint64_t frozenOwed_ = 0;   // стоявшие, ещё не отданные вызывающему
     std::uint64_t frozenTotal_ = 0;  // стоявших за этаж (прибор)
     std::uint32_t seamWaitFrames_ = 0;

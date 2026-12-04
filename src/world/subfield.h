@@ -26,7 +26,8 @@ public:
     SubField(SubField&& o) noexcept
         : pageOf_(std::move(o.pageOf_)),
           pages_(std::move(o.pages_)),
-          free_(std::move(o.free_)) {
+          free_(std::move(o.free_)),
+          remote_(std::move(o.remote_)) {
         o.revive_empty();
     }
     SubField& operator=(SubField&& o) noexcept {
@@ -34,6 +35,7 @@ public:
         pageOf_ = std::move(o.pageOf_);
         pages_ = std::move(o.pages_);
         free_ = std::move(o.free_);
+        remote_ = std::move(o.remote_);
         o.revive_empty();
         return *this;
     }
@@ -43,6 +45,24 @@ public:
     SubField& operator=(const SubField&) = default;
 
     bool paged(std::size_t ci) const { return pageOf_[ci] != kNoPage; }
+
+    bool remote(std::size_t ci) const {
+        return !remote_.empty() && ((remote_[ci >> 6] >> (ci & 63u)) & 1u) != 0u;
+    }
+    void set_remote(std::size_t ci, bool on) {
+        if (remote_.empty()) {
+            if (!on) return;
+            remote_.assign(kMacroCells / 64, 0u);
+        }
+        const std::uint64_t bit = std::uint64_t{1} << (ci & 63u);
+        if (on) remote_[ci >> 6] |= bit;
+        else remote_[ci >> 6] &= ~bit;
+    }
+    const std::vector<std::uint64_t>& remote_bits() const { return remote_; }
+    void clear_remote() {
+        remote_.clear();
+        remote_.shrink_to_fit();
+    }
 
     // Value of one sub-voxel. `base` is the cell's uniform value, supplied by
     // the caller (see header note); it is returned verbatim for unpaged cells.
@@ -97,6 +117,7 @@ public:
         if (p == kNoPage) return;
         free_.push_back(p);
         pageOf_[ci] = kNoPage;
+        set_remote(ci, false);
     }
 
     static bool is_page_uniform(const T* v) {
@@ -137,7 +158,8 @@ public:
 
     bool collapse_if_uniform(std::size_t ci, T* uniform) {
         const std::uint32_t p = pageOf_[ci];
-        if (p == kNoPage) return false;
+        // remote: атомы отстали от автомата — суд однородности по ним стёр бы его материю
+        if (p == kNoPage || remote(ci)) return false;
         const T* v = pages_[p].v;
         if (!is_page_uniform(v)) return false;
         if (uniform) *uniform = v[0];
@@ -174,13 +196,16 @@ public:
         pages_.shrink_to_fit();
         free_.clear();
         free_.shrink_to_fit();
+        remote_.clear();
+        remote_.shrink_to_fit();
     }
 
     std::size_t pages_in_use() const { return pages_.size() - free_.size(); }
     std::size_t bytes() const {
         return pageOf_.capacity() * sizeof(std::uint32_t) +
                pages_.capacity() * sizeof(Page) +
-               free_.capacity() * sizeof(std::uint32_t);
+               free_.capacity() * sizeof(std::uint32_t) +
+               remote_.capacity() * sizeof(std::uint64_t);
     }
 
 private:
@@ -198,6 +223,7 @@ private:
     std::vector<std::uint32_t> pageOf_;
     std::vector<Page> pages_;
     std::vector<std::uint32_t> free_;
+    std::vector<std::uint64_t> remote_;
 };
 
 class SubFieldRegistry {
