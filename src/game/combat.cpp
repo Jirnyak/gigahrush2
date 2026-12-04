@@ -629,10 +629,10 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                                    victimPos, def.projSpeedCmps, def.projType});
             continue;
         }
-        if (acting_begin(act, ActSlot::Body, kActShot,
-                         ms_to_ticks(def.windupMs) +
-                             ms_to_ticks(def.attackCdMs),
-                         ms_to_ticks(def.windupMs), tick) &&
+        if (act_start(act, kActShot,
+                      ActCarrier{.windupMs = def.windupMs,
+                                 .lenMs = def.attackCdMs},
+                      tick) &&
             acting_take_apply(act, ActSlot::Body, tick))
             queued.push_back(Swing{e, victim, raw, 0, true, tr.pos,
                                    victimPos, def.projSpeedCmps, def.projType});
@@ -659,7 +659,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
             // ТЕМП НАЗНАЧАЕТСЯ ТОЛЬКО ПОПАДАНИЕМ — как и прежде: промах
             // (мёртвая цель, отказ `apply_damage`) занятости не стоит.
             if (Acting* ma = reg.try_get<Acting>(s.mob))
-                acting_begin_ms(*ma, ActSlot::Body, kActMaul, s.cd, 0, tick);
+                act_start(*ma, kActMaul, ActCarrier{.lenMs = s.cd}, tick);
         }
     }
 
@@ -1678,7 +1678,9 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                 }
                 if (got == 0) continue; // out of ammo entirely
                 gh.magCount = got;
-                acting_begin_ms(act, hs, kActReload, def->reloadMs, 0, tick);
+                act_start(act, kActReload,
+                          ActCarrier{.lenMs = def->reloadMs, .right = hIdx == 1},
+                          tick);
                 continue;
             }
 
@@ -1756,7 +1758,8 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                 rcd = static_cast<std::uint16_t>(
                     cd > 65535u ? 65535u : (cd < 1u ? 1u : cd));
             }
-            acting_begin_ms(act, hs, kActShoot, rcd, 0, tick);
+            act_start(act, kActShoot,
+                      ActCarrier{.lenMs = rcd, .right = hIdx == 1}, tick);
             ++pr.shots;
             ++fired;
         }
@@ -1835,7 +1838,8 @@ std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
                       static_cast<std::uint16_t>(def->fuseDs) * 100u, tick,
                       def->channel);
         // Темп СВОЕЙ руки — окно `throw`; заряд ушёл в начале окна.
-        acting_begin_ms(act, hs, kActHurl, def->cooldownMs, 0, tick);
+        act_start(act, kActHurl,
+                  ActCarrier{.lenMs = def->cooldownMs, .right = isR}, tick);
         ++pr.shots;
         ++thrown;
     }
@@ -1956,8 +1960,7 @@ bool player_melee_step(Registry& reg, NpcPool& pool, EventBus& bus, LayerId laye
                 carves->push(hitAt.x, hitAt.y, hitAt.z, kMeleeCarveRadius,
                              carve_power_from_dmg(swingDmg),
                              static_cast<std::uint32_t>(tick));
-                acting_begin_ms(act, ActSlot::Body, kActSwing, swingCd, 0,
-                                tick);
+                act_start(act, kActSwing, ActCarrier{.lenMs = swingCd}, tick);
                 // A swing into a wall is a USE — the same one wear counts on
                 // flesh. Sleeps until the weapon's CSV row carries durability.
                 if (selfEq && selfId != kInvalidNpc)
@@ -1975,7 +1978,7 @@ bool player_melee_step(Registry& reg, NpcPool& pool, EventBus& bus, LayerId laye
     DamageResult r = apply_damage(reg, pool, best, swingDmg,
                                   DamageChannel::Kinetic, self, grid, particles,
                                   gravity);
-    acting_begin_ms(act, ActSlot::Body, kActSwing, swingCd, 0, tick);
+    act_start(act, kActSwing, ActCarrier{.lenMs = swingCd}, tick);
     if (r.lethal) ++pm.kills;
     // WEAR: one landed swing = one use of the decided weapon ([equip.h]).
     // Fists (no decision) and durability-0 rows are no-ops inside.

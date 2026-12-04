@@ -799,6 +799,22 @@ foreach(_giga_shell IN LISTS _giga_shell_src)
     endforeach()
 endforeach()
 
+# ---- Rule: ОКНО ДЕЙСТВИЯ ОТКРЫВАЕТ ОДНА ДВЕРЬ `act_start` (CANON S29.3 п.7, Д1) --
+# Другой функции открытия нет — её не позовёшь. Текст ловит обход руками вне `action.h`:
+# запись времени окна через член (`.durTicks =`, `->startTick +=`, `++`) и сборку `ActWindow{`.
+file(GLOB_RECURSE _giga_act_src RELATIVE "${GIGA_ROOT}"
+     "${GIGA_ROOT}/src/*.cpp" "${GIGA_ROOT}/src/*.h")
+list(REMOVE_ITEM _giga_act_src "src/game/action.h")
+foreach(_giga_act IN LISTS _giga_act_src)
+    file(STRINGS "${GIGA_ROOT}/${_giga_act}" _giga_act_hits ENCODING UTF-8
+         REGEX "^[ \t]*([^/ \t]|/[^/]).*([.>](startTick|durTicks|applyTicks)[ \t]*([-+]?=[^=]|\\+\\+|--)|ActWindow[ \t]*\\{)")
+    foreach(_giga_line IN LISTS _giga_act_hits)
+        string(STRIP "${_giga_line}" _giga_line)
+        list(APPEND GIGA_FAILURES
+            "${_giga_act}: окно действия пишется мимо двери — `${_giga_line}`. Окно открывает одна дверь `act_start` ([game/action.h]): строка `data/actions.csv` + носитель `ActCarrier`.")
+    endforeach()
+endforeach()
+
 # ---- Rule: ДОЛГ ПИСАТЕЛЯ ГЕОМЕТРИИ ПЛАТИТСЯ В ОДНОМ МЕСТЕ (CANON S20.4) ------
 # Всякая запись в мир — карв, дверь, автомат среды, кисть, оба суда, грязь —
 # платит долг перед производными мира ОДНОЙ дверью: `geometry_changed` в

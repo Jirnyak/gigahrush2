@@ -106,32 +106,38 @@ inline BreakResult break_flow(Acting& a, ActSlot s, std::uint8_t reason) {
     return break_action(a, s, reason, w.startTick);
 }
 
+struct ActCarrier {
+    std::uint32_t windupMs = 0;
+    std::uint32_t lenMs = 0;
+    ItemId item = kInvalidItem;
+    bool right = false;
+};
+
+inline ActSlot act_slot_of(ActionId id, bool right) {
+    if (!kActionInHand[id]) return ActSlot::Body;
+    return right ? ActSlot::HandR : ActSlot::HandL;
+}
+
 // отказ по act_open, не act_busy: перезапись окна с неснятым эффектом теряет эффект молча
-inline bool acting_begin(Acting& a, ActSlot s, ActionId id,
-                         std::uint32_t durTicks, std::uint32_t applyTicks,
-                         std::uint64_t tick, ItemId item = kInvalidItem) {
-    if (id >= kActionCount) return false; // глагола без строки не бывает
+inline bool act_start(Acting& a, ActionId id, const ActCarrier& c,
+                      std::uint64_t tick) {
+    if (id >= kActionCount) return false;
+    const ActSlot s = act_slot_of(id, c.right);
     ActWindow& w = act_slot(a, s);
     if (act_open(w, tick)) return false;
     if (s != ActSlot::Body) (void)break_action(a, ActSlot::Body, kBreakLeave, tick);
-    const std::uint32_t dur = durTicks > 0xFFFFu ? 0xFFFFu : durTicks;
-    const std::uint32_t app = applyTicks > dur ? dur : applyTicks;
+    // замах и длина в тики порознь: окно мобьего выстрела мерено как ceil(замах) + ceil(кулдаун)
+    const std::uint32_t windup = ms_to_ticks(c.windupMs);
+    const std::uint32_t len = ms_to_ticks(c.lenMs > 0 ? c.lenMs : kActionDurMs[id]);
+    const std::uint32_t sum = windup + len;
+    const std::uint32_t dur = sum > 0xFFFFu ? 0xFFFFu : sum;
     w.startTick = tick;
     w.durTicks = static_cast<std::uint16_t>(dur);
-    w.applyTicks = static_cast<std::uint16_t>(app);
+    w.applyTicks = static_cast<std::uint16_t>(windup > dur ? dur : windup);
     w.action = id;
     w.applied = 0;
-    w.item = item;
+    w.item = c.item;
     return true;
-}
-
-// Начать действие длиной из авторских МИЛЛИСЕКУНД строки носителя — та же
-// дверь, один перевод ([core/tick.h] ms_to_ticks: вверх, и это замер).
-inline bool acting_begin_ms(Acting& a, ActSlot s, ActionId id,
-                            std::uint32_t durMs, std::uint32_t applyMs,
-                            std::uint64_t tick, ItemId item = kInvalidItem) {
-    return acting_begin(a, s, id, ms_to_ticks(durMs), ms_to_ticks(applyMs),
-                        tick, item);
 }
 
 inline bool acting_take_apply(Acting& a, ActSlot s, std::uint64_t tick) {
@@ -185,3 +191,4 @@ GIGA_ROW_BYTES(giga::game::ActWindow, 24);
 GIGA_ROW_BYTES(giga::game::Acting, 72);
 
 GIGA_ROW(giga::game::BreakResult);
+GIGA_ROW(giga::game::ActCarrier);

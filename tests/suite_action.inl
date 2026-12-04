@@ -5,6 +5,12 @@ namespace action_suite {
 using namespace giga;
 using namespace giga::game;
 
+static ActCarrier carry(std::uint32_t len, std::uint32_t windup = 0,
+                        bool right = false) {
+    const auto ms = static_cast<std::uint32_t>(kSimStepMs);
+    return ActCarrier{.windupMs = windup * ms, .lenMs = len * ms, .right = right};
+}
+
 static void test_action_busy_is_a_question() {
     Acting a{};
     // Свежий носитель свободен всеми слотами.
@@ -12,7 +18,7 @@ static void test_action_busy_is_a_question() {
         CHECK(!act_busy(a.slot[i], 0u));
     CHECK(!acting_open(a, 0u));
 
-    CHECK(acting_begin(a, ActSlot::Body, kActSwing, /*dur*/ 10, /*apply*/ 0, 100u));
+    CHECK(act_start(a, kActSwing, carry(10), 100u));
     CHECK(acting_busy(a, ActSlot::Body, 100u));
     CHECK(acting_busy(a, ActSlot::Body, 109u));
     CHECK(!acting_busy(a, ActSlot::Body, 110u)); // окно кончилось РОВНО тут
@@ -23,57 +29,56 @@ static void test_action_busy_is_a_question() {
     CHECK(acting_what(a, ActSlot::Body, 100u) == kActSwing);
     CHECK(acting_what(a, ActSlot::Body, 110u) == kActionCount);
 
-    // ЧАСТНЫЙ СЛУЧАЙ НОЛЬ: действие законно и мгновенно — занятости нет ни на
-    // один тик. Ноль здесь ЗНАЧЕНИЕ, а не отсутствие.
+    // ЧАСТНЫЙ СЛУЧАЙ НОЛЬ: носитель длины не дал, у строки `maul` её тоже нет —
+    // действие законно и мгновенно, занятости нет ни на один тик.
     Acting z{};
-    CHECK(acting_begin(z, ActSlot::Body, kActMaul, 0, 0, 50u));
+    CHECK(act_start(z, kActMaul, carry(0), 50u));
     CHECK(!acting_busy(z, ActSlot::Body, 50u));
 
     // Глагола без строки не бывает — id вне таблицы отвергается.
-    CHECK(!acting_begin(z, ActSlot::HandL, static_cast<ActionId>(kActionCount),
-                        10, 0, 50u));
+    CHECK(!act_start(z, static_cast<ActionId>(kActionCount), carry(10), 50u));
     CHECK(!acting_busy(z, ActSlot::HandL, 50u));
 
     // Часы НЕ идут назад: вопрос о прошлом тике не даёт огромного беззнакового
     // «прошло» (та же ловушка, что и у перебазированной летописи).
     Acting past{};
-    CHECK(acting_begin(past, ActSlot::Body, kActSwing, 10, 0, 100u));
+    CHECK(act_start(past, kActSwing, carry(10), 100u));
     CHECK(acting_busy(past, ActSlot::Body, 1u));
 }
 
 static void test_action_is_monotone() {
     Acting a{};
-    CHECK(acting_begin(a, ActSlot::HandL, kActReload, 100, 0, 10u));
+    CHECK(act_start(a, kActReload, carry(100), 10u));
     // ВТОРОЙ ПИСАТЕЛЬ НЕВОЗМОЖЕН: пока окно идёт, начать заново нельзя — ни
     // тем же действием, ни другим. Это и есть лечение шрама донора.
-    CHECK(!acting_begin(a, ActSlot::HandL, kActReload, 100, 0, 50u));
-    CHECK(!acting_begin(a, ActSlot::HandL, kActShoot, 5, 0, 50u));
+    CHECK(!act_start(a, kActReload, carry(100), 50u));
+    CHECK(!act_start(a, kActShoot, carry(5), 50u));
     // Окно не удлинилось и не укоротилось от попыток.
     CHECK(act_slot(a, ActSlot::HandL).durTicks == 100);
     CHECK(act_slot(a, ActSlot::HandL).startTick == 10u);
     CHECK(!acting_busy(a, ActSlot::HandL, 110u));
     // А после окна — законно.
-    CHECK(acting_begin(a, ActSlot::HandL, kActShoot, 5, 0, 110u));
+    CHECK(act_start(a, kActShoot, carry(5), 110u));
 
     Acting d{};
-    CHECK(acting_begin(d, ActSlot::Body, kActSwing, 40, 40, 0u));
+    CHECK(act_start(d, kActSwing, carry(0, 40), 0u));
     CHECK(act_owes(act_slot(d, ActSlot::Body)));
     CHECK(!acting_busy(d, ActSlot::Body, 60u));                 // по времени — всё
-    CHECK(!acting_begin(d, ActSlot::Body, kActSwing, 10, 0, 60u)); // по смыслу — нет
+    CHECK(!act_start(d, kActSwing, carry(10), 60u)); // по смыслу — нет
     // ...а окно с контактом ВНУТРИ, истёкшее без опроса, не держит никого:
     // его судьба — дело его системы, и замах не должен стоять вечно.
     Acting m{};
-    CHECK(acting_begin(m, ActSlot::Body, kActSwing, 40, 0, 0u));
+    CHECK(act_start(m, kActSwing, carry(40), 0u));
     CHECK(!act_owes(act_slot(m, ActSlot::Body)));
-    CHECK(acting_begin(m, ActSlot::Body, kActSwing, 10, 0, 60u));
+    CHECK(act_start(m, kActSwing, carry(10), 60u));
     // Долг отдан опросом — и слот свободен.
     CHECK(acting_take_apply(d, ActSlot::Body, 60u));
-    CHECK(acting_begin(d, ActSlot::Body, kActSwing, 10, 0, 60u));
+    CHECK(act_start(d, kActSwing, carry(10), 60u));
 
     const ActionId sip = kVerbAction[kVerbDrink];
     CHECK(sip < kActionCount);
     Acting f{};
-    CHECK(acting_begin(f, ActSlot::Body, sip, 10, 0, 100u));
+    CHECK(act_start(f, sip, carry(10), 100u));
     CHECK(act_is_flow(act_slot(f, ActSlot::Body)));
     CHECK(!act_is_flow(act_slot(d, ActSlot::Body)));         // замах — не поток
     CHECK(!acting_take_apply(f, ActSlot::Body, 200u));        // контакта у потока нет
@@ -83,29 +88,29 @@ static void test_action_is_monotone() {
     CHECK(act_slot(f, ActSlot::Body).applied == 0);
     CHECK(act_owes(act_slot(f, ActSlot::Body)));
     CHECK(act_open(act_slot(f, ActSlot::Body), 150u));        // истекло, но должно
-    CHECK(!acting_begin(f, ActSlot::Body, kActSwing, 5, 0, 150u));
+    CHECK(!act_start(f, kActSwing, carry(5), 150u));
     CHECK(acting_take_flow(f, ActSlot::Body, 150u) == 7u);    // хвост — разом, не больше длины
     CHECK(act_slot(f, ActSlot::Body).applied == 1);
     CHECK(!act_open(act_slot(f, ActSlot::Body), 150u));
     CHECK(acting_take_flow(f, ActSlot::Body, 160u) == 0u);
     {
         Acting h{};
-        CHECK(acting_begin(h, ActSlot::Body, sip, 10, 0, 0u));
-        CHECK(acting_begin(h, ActSlot::HandL, kActReload, 30, 0, 2u));
+        CHECK(act_start(h, sip, carry(10), 0u));
+        CHECK(act_start(h, kActReload, carry(30), 2u));
         CHECK(act_slot(h, ActSlot::Body).durTicks == 0);
         Acting sw{};
-        CHECK(acting_begin(sw, ActSlot::Body, kActSwing, 10, 0, 0u));
-        CHECK(acting_begin(sw, ActSlot::HandR, kActShoot, 5, 0, 2u));
+        CHECK(act_start(sw, kActSwing, carry(10), 0u));
+        CHECK(act_start(sw, kActShoot, carry(5, 0, true), 2u));
         CHECK(acting_busy(sw, ActSlot::Body, 2u)); // замах цел
     }
     // УРОН РВЁТ ПОТОК БЕЗ ЧАСОВ (`break_flow`): открытость потока — курсор, а
     // не тик. Окно, отдавшее всё, урон не трогает.
     {
         Acting u{};
-        CHECK(acting_begin(u, ActSlot::Body, sip, 10, 0, 50u));
+        CHECK(act_start(u, sip, carry(10), 50u));
         CHECK(break_flow(u, ActSlot::Body, kBreakHurt).broken);
         Acting done{};
-        CHECK(acting_begin(done, ActSlot::Body, sip, 10, 0, 0u));
+        CHECK(act_start(done, sip, carry(10), 0u));
         CHECK(acting_take_flow(done, ActSlot::Body, 10u) == 10u);
         CHECK(!break_flow(done, ActSlot::Body, kBreakHurt).broken);
         // Причина «урон» законна ТОЛЬКО у потока (генератор сторожит): ни одна
@@ -121,7 +126,7 @@ static void test_action_is_monotone() {
     }
     // Обрыв посреди потока: отданное остаётся отданным, дальше — ничего.
     Acting g{};
-    CHECK(acting_begin(g, ActSlot::Body, sip, 10, 0, 0u));
+    CHECK(act_start(g, sip, carry(10), 0u));
     CHECK(acting_take_flow(g, ActSlot::Body, 4u) == 4u);
     CHECK(break_action(g, ActSlot::Body, kBreakLeave, 4u).broken);
     CHECK(acting_take_flow(g, ActSlot::Body, 20u) == 0u);
@@ -130,7 +135,7 @@ static void test_action_is_monotone() {
 static void test_action_apply_frame() {
     Acting a{};
     // Окно 20 тиков, контакт на 8-м (мобий выстрел: виндап внутри окна).
-    CHECK(acting_begin(a, ActSlot::Body, kActShot, 20, 8, 1000u));
+    CHECK(act_start(a, kActShot, carry(12, 8), 1000u));
     CHECK(!acting_applied(a, ActSlot::Body));
     CHECK(!acting_take_apply(a, ActSlot::Body, 1000u)); // рано
     CHECK(!acting_take_apply(a, ActSlot::Body, 1007u)); // всё ещё рано
@@ -146,15 +151,15 @@ static void test_action_apply_frame() {
     // ПРОПУЩЕННЫЙ ТИК НЕ ТЕРЯЕТ ЭФФЕКТ — вот почему одноразовость битом, а не
     // сравнением `elapsed == applyTicks`: равенство верно ровно на одном тике.
     Acting late{};
-    CHECK(acting_begin(late, ActSlot::Body, kActShot, 20, 8, 0u));
+    CHECK(act_start(late, kActShot, carry(12, 8), 0u));
     CHECK(acting_take_apply(late, ActSlot::Body, 15u)); // спросили поздно — снято
     CHECK(!acting_take_apply(late, ActSlot::Body, 16u));
 
     // Контакт ЗА пределом окна клампится к окну, а не теряется навсегда.
     Acting clamped{};
-    CHECK(acting_begin(clamped, ActSlot::HandR, kActShoot, 5, 9999, 0u));
-    CHECK(act_slot(clamped, ActSlot::HandR).applyTicks == 5);
-    CHECK(acting_take_apply(clamped, ActSlot::HandR, 5u));
+    CHECK(act_start(clamped, kActShoot, carry(5, 0x10000u, true), 0u));
+    CHECK(act_slot(clamped, ActSlot::HandR).applyTicks == 0xFFFFu);
+    CHECK(acting_take_apply(clamped, ActSlot::HandR, 0xFFFFu));
 }
 
 static void test_action_break_is_one_door() {
@@ -168,7 +173,7 @@ static void test_action_break_is_one_door() {
         CHECK((kActionBreakMask[i] & kBreakLock) != 0);
 
     Acting a{};
-    CHECK(acting_begin(a, ActSlot::HandL, kActReload, 100, 0, 10u));
+    CHECK(act_start(a, kActReload, carry(100), 10u));
     // ПРИЧИНА ВНЕ МАСКИ ДЕЙСТВИЕ НЕ РВЁТ — и это не отказ, а закон.
     BreakResult wrong = break_action(a, ActSlot::HandL, kBreakTarget, 20u);
     CHECK(!wrong.broken);
@@ -178,17 +183,17 @@ static void test_action_break_is_one_door() {
     CHECK(ok.broken);
     CHECK(!ok.effectLanded);          // перезарядка контакта не имеет
     CHECK(!acting_busy(a, ActSlot::HandL, 20u));
-    CHECK(acting_begin(a, ActSlot::HandL, kActShoot, 5, 0, 20u)); // можно сразу
+    CHECK(act_start(a, kActShoot, carry(5), 20u)); // можно сразу
     // Обрыв свободного слота — не падение и не ложная правда.
     CHECK(!break_action(a, ActSlot::Body, kBreakTarget, 20u).broken);
 
     // ДО КОНТАКТА — ВОЗВРАТ, ПОСЛЕ — ЭФФЕКТ УПАЛ. Разница ровно та, из-за
     // которой обрыв вообще сообщает что-то вызывающему.
     Acting b{};
-    CHECK(acting_begin(b, ActSlot::Body, kActShot, 20, 8, 0u));
+    CHECK(act_start(b, kActShot, carry(12, 8), 0u));
     CHECK(!break_action(b, ActSlot::Body, kBreakTarget, 4u).effectLanded);
     Acting c{};
-    CHECK(acting_begin(c, ActSlot::Body, kActShot, 20, 8, 0u));
+    CHECK(act_start(c, kActShot, carry(12, 8), 0u));
     CHECK(acting_take_apply(c, ActSlot::Body, 8u));
     const BreakResult after = break_action(c, ActSlot::Body, kBreakTarget, 9u);
     CHECK(after.broken);
@@ -197,12 +202,12 @@ static void test_action_break_is_one_door() {
 
 static void test_action_slots_are_independent() {
     Acting a{};
-    CHECK(acting_begin(a, ActSlot::HandL, kActReload, 100, 0, 0u));
+    CHECK(act_start(a, kActReload, carry(100), 0u));
     // Правая рука и тело свободны — «один слот не должен знать о втором».
     CHECK(!acting_busy(a, ActSlot::HandR, 0u));
     CHECK(!acting_busy(a, ActSlot::Body, 0u));
-    CHECK(acting_begin(a, ActSlot::HandR, kActShoot, 10, 0, 0u));
-    CHECK(acting_begin(a, ActSlot::Body, kActSwing, 50, 0, 0u));
+    CHECK(act_start(a, kActShoot, carry(10, 0, true), 0u));
+    CHECK(act_start(a, kActSwing, carry(50), 0u));
     // Три разных рода одновременно, и каждый свой.
     CHECK(acting_what(a, ActSlot::HandL, 0u) == kActReload);
     CHECK(acting_what(a, ActSlot::HandR, 0u) == kActShoot);

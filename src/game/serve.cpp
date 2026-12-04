@@ -264,11 +264,9 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
 
     const ActionId a = kVerbAction[verb];
     if (act == nullptr) act = &ctx.reg.emplace<Acting>(e);
-    const std::uint32_t durMs =
-        item != kInvalidItem && item_use_ms(item) > 0 ? item_use_ms(item)
-                                                      : kActionDurMs[a];
-    if (!acting_begin_ms(*act, ActSlot::Body, a, durMs, 0, ctx.tick, item))
-        return ServeRefusal::Busy;
+    const ActCarrier carrier{
+        .lenMs = item != kInvalidItem ? item_use_ms(item) : 0u, .item = item};
+    if (!act_start(*act, a, carrier, ctx.tick)) return ServeRefusal::Busy;
 
     if (item != kInvalidItem) {
         if (lying.slot >= 0) {

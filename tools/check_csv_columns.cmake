@@ -218,7 +218,7 @@ set(GIGA_CSV_COLUMNS
     "loot_profiles.csv:w_wear:LIVE:.wearPct"
     "loot_profiles.csv:mags_per_gun:LIVE:.magsPerGun"
     "loot_profiles.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
-    # --- data/actions.csv: 6 столбцов (CANON S22 + S24) --------------------
+    # --- data/actions.csv: 7 столбцов (CANON S22 + S24, дверь Д1) ----------
     "effects.csv:id:LIVE:kEffectIds"
     "effects.csv:name:LIVE:kEffectNames"
     "effects.csv:quantity:LIVE:pct_of"
@@ -244,6 +244,7 @@ set(GIGA_CSV_COLUMNS
     "quests.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
     "actions.csv:id:GEN:ключ действия — по нему кодоген делает kAct* и kActionIds"
     "actions.csv:name:LIVE:kActionNames"
+    "actions.csv:slot:LIVE:kActionInHand"
     # Два столбца приехали 2026-11-08 ВМЕСТЕ СО СВОИМ ЧИТАТЕЛЕМ (S24, цикл
     # нужд) — ровно так, как обещала шапка генератора: «колонка появится с
     # первым действием, чья длина авторская ИМЕННО ЗДЕСЬ». Деяние нужды

@@ -1241,12 +1241,12 @@ static void test_acting_verb_poses() {
             const Entity eB = spawn_actor(c + frame.left * 3.0f);
             reg.emplace<game::NpcRef>(eB, game::NpcRef{42u, 0u});
 
-            CHECK(game::acting_begin(reg.get<game::Acting>(eA),
-                                     game::ActSlot::Body, game::kActRest,
-                                     100u, 0u, 10u));
-            CHECK(game::acting_begin(reg.get<game::Acting>(eB),
-                                     game::ActSlot::Body, game::kActRest,
-                                     100u, 0u, 10u));
+            CHECK(game::act_start(reg.get<game::Acting>(eA), game::kActRest,
+                                  game::ActCarrier{.lenMs = 100u * kSimStepMs},
+                                  10u));
+            CHECK(game::act_start(reg.get<game::Acting>(eB), game::kActRest,
+                                  game::ActCarrier{.lenMs = 100u * kSimStepMs},
+                                  10u));
 
             // Середина окна (tick=60 -> phaseE3=500): оба тела приняли ту же позу.
             game::body_parts_step(reg, stack, g, 60u);

@@ -179,7 +179,7 @@ Entity emplace_mob(Registry& reg, const World* world, LayerId layer,
                                   static_cast<std::int16_t>(hp), packId});
     Acting act{};
     const std::uint32_t staggerMs = headHash % (def.attackCdMs + 1u);
-    acting_begin_ms(act, ActSlot::Body, kActMaul, staggerMs, 0, tick);
+    act_start(act, kActMaul, ActCarrier{.lenMs = staggerMs}, tick);
     reg.emplace<Acting>(e, act);
     return e;
 }

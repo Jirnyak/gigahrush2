@@ -1675,7 +1675,7 @@ static void test_melee_cooldown_and_reach() {
     reg.emplace<MobRef>(far, MobRef{kind, 1, 100, 100});
     {
         Acting a{};
-        CHECK(acting_begin_ms(a, ActSlot::Body, kActMaul, 500, 0, 0));
+        CHECK(act_start(a, kActMaul, ActCarrier{.lenMs = 500}, 0));
         reg.emplace<Acting>(far, a);
     }
 

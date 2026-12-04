@@ -858,7 +858,7 @@ if(GIGA_BUILD_TESTS)
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_csv_columns.cmake)
     set_tests_properties(csv_columns PROPERTIES
         PASS_REGULAR_EXPRESSION
-        "GIGA_CSV_COLUMNS=PASS covered=14/26 columns=173 live=127 gen=26 writeonly=9 dead=11")
+        "GIGA_CSV_COLUMNS=PASS covered=14/26 columns=174 live=128 gen=26 writeonly=9 dead=11")
 
     # ПОЛНОТА КОНТУРА СТРОКИ МИРА. Разделение труда: ЗАКОН формы типа судит
     # компилятор (`GIGA_ROW@src/core/row_law.h` — vector/string/map/unique_ptr/
@@ -875,7 +875,7 @@ if(GIGA_BUILD_TESTS)
         COMMAND ${CMAKE_COMMAND} -DGIGA_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_row_law.cmake)
     set_tests_properties(row_law PROPERTIES
-        PASS_REGULAR_EXPRESSION "GIGA_ROW_LAW=PASS structs=36 contours=36")
+        PASS_REGULAR_EXPRESSION "GIGA_ROW_LAW=PASS structs=37 contours=37")
 
     # АДРЕСА В КАРТЕ КОДА. Правило SKELETON.md — «утверждение без адреса не
     # строка этого файла», и без прибора оно держится памятью агента, то есть не
