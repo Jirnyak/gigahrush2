@@ -62,8 +62,6 @@ constexpr std::uint32_t kHdrPagesCarried = 14;
 constexpr std::uint32_t kNoPageAt = 0xFFFFFFFFu;
 constexpr std::uint32_t kPageAtDeferred = 0xFFFFFFFEu;
 constexpr std::uint32_t kPageAtNone = 0xFFFFFFFDu;
-// Слово разбора страницы на слот (run_pack_copy): целые агрегаты клетки,
-// посчитанные паком, и пометки для законов CPU.
 constexpr std::uint32_t kDigQuantaMask = 0x3FFu; // 10 бит: 0..512
 constexpr std::uint32_t kDigGasShift = 10;
 constexpr std::uint32_t kDigMobile = 1u << 20;  // kMatDigestFlags бит 0

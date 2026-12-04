@@ -66,7 +66,7 @@ const uint kActPageStale = 1u << 27u;
 const uint kPageAtDeferred = 0xFFFFFFFEu;
 const uint kPageAtNone = 0xFFFFFFFDu;
 const uint kDigFlagEmits = 4u;
-const bool kPackPagesAlways = true;
+const bool kPackPagesAlways = false;
 const uint kActQuietShift = 1u;
 const uint kActQuietMax = 0x7Fu;
 const uint kActQuietMask = kActQuietMax << kActQuietShift;
@@ -765,6 +765,36 @@ void run_occ_summary(uint wg, uint threadId) {
     if (threadId == 0u) uOcc[kOccSummaryOff + wg] = sBrickSum;
 }
 
+bool cas_half(uint word, uint shift, uint want, uint put) {
+    for (;;) {
+        uint w = uPagePool[word];
+        if (((w >> shift) & 0xFFFFu) != want) return false;
+        uint nw = (w & ~(0xFFFFu << shift)) | (put << shift);
+        if (atomicCompSwap(uPagePool[word], w, nw) == w) return true;
+    }
+    return false;
+}
+
+uint swap_half(uint word, uint shift, uint put) {
+    for (;;) {
+        uint w = uPagePool[word];
+        uint nw = (w & ~(0xFFFFu << shift)) | (put << shift);
+        if (atomicCompSwap(uPagePool[word], w, nw) == w)
+            return (w >> shift) & 0xFFFFu;
+    }
+    return 0u;
+}
+
+bool claim_atom(uint pg, uint want, uint put, uint from) {
+    for (uint k = 0u; k < 512u; ++k) {
+        uint bit = (from + k) & 511u;
+        if (cas_half(pg * 256u + (bit >> 1), (bit & 1u) != 0u ? 16u : 0u,
+                     want, put))
+            return true;
+    }
+    return false;
+}
+
 void run_atom_patch(uint i) {
     if (i >= uAtomPatch[0]) return;
     uint w0 = uAtomPatch[1u + 2u * i];
@@ -775,13 +805,14 @@ void run_atom_patch(uint i) {
     uint nw = w1 >> 16u;
     uint pg = uPageIdx[ci];
     if (pg == kNoPage) return;
-    uint cur = page_atom(pg, bit);
-    bool put = !mobile(nw) || cur == expect || (nw != 0u && cur == 0u);
-    if (put && cur != nw) {
-        uint word = pg * 256u + (bit >> 1);
-        uint shift = (bit & 1u) != 0u ? 16u : 0u;
-        atomicAnd(uPagePool[word], ~(0xFFFFu << shift));
-        atomicOr(uPagePool[word], (nw & 0xFFFFu) << shift);
+    uint word = pg * 256u + (bit >> 1);
+    uint shift = (bit & 1u) != 0u ? 16u : 0u;
+    if (!mobile(nw)) {
+        uint old = swap_half(word, shift, nw);
+        if (old != 0u && old != nw && mobile(old)) claim_atom(pg, 0u, old, bit);
+    } else if (!cas_half(word, shift, expect, nw) &&
+               !claim_atom(pg, expect, nw, bit) && expect != 0u && nw != 0u) {
+        claim_atom(pg, 0u, nw, bit);
     }
     mark_dirty(ci, kActChanged | kActPageStale);
     wake_next(ci);

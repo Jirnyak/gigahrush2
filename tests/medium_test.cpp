@@ -173,6 +173,7 @@ void drain_seam(gpu::VulkanDevice& dev, gpu::VoxelMirror& mirror,
         CHECK(run_batch(dev, mirror, medium, w, 0, substep));
         medium.apply_readback(w, mirror);
     }
+    CHECK(medium.sync_world(w, mirror));
 }
 
 void test_automaton_water(gpu::VulkanDevice& dev) {
@@ -906,8 +907,10 @@ void test_long_fall(gpu::VulkanDevice& dev) {
                             gpu::kMaxFramesInFlight));
         substep += n;
         medium.apply_readback(w, mirror);
-        if (b == 199) mark[0] = column_print();
-        if (b == 399) mark[1] = column_print();
+        if (b == 199 || b == 399) {
+            CHECK(medium.sync_world(w, mirror));
+            mark[b == 199 ? 0 : 1] = column_print();
+        }
         if (b % 100 == 0) {
             int stuck = 0, stuckQ = 0;
             for (std::uint32_t ci : seeds) {
@@ -1343,6 +1346,7 @@ void test_carve_vs_seam(gpu::VulkanDevice& dev) {
                     b3, dbg, medium.live_count());
     }
 
+    CHECK(medium.sync_world(w, mirror));
     int resurrected = 0;
     const CellType* rp = f.page(wCell);
     if (rp)
@@ -1386,6 +1390,7 @@ void test_carve_vs_seam(gpu::VulkanDevice& dev) {
             CHECK(run_batch(dev, mirror, medium, w, 0, substep));
             medium.apply_readback(w, mirror);
         }
+        CHECK(medium.sync_world(w, mirror));
         int res2 = 0;
         const CellType* rp2 = f.page(wCell);
         if (rp2)
@@ -2082,6 +2087,7 @@ void test_page_request_channel(gpu::VulkanDevice& dev) {
         const int mark = b == 15 ? 0 : (b == 27 ? 1 : (b == 55 ? 2 : -1));
         if (mark >= 0) {
             listAt[mark] = medium.list_total();
+            CHECK(medium.sync_world(w, mirror));
             frontAt[mark] = front_z();
             quantaAt[mark] = fallQuanta;
         }
@@ -2266,7 +2272,9 @@ int seam_mass_run(gpu::VulkanDevice& dev, gpu::VoxelMirror& mirror,
                   gpu::GpuMediumPass& medium, GravityRegime reg,
                   std::uint32_t subPerFrame, CellType mat = kMatWater,
                   int* aggBad = nullptr, int* harmCells = nullptr,
-                  std::size_t* litPages = nullptr) {
+                  std::size_t* litPages = nullptr,
+                  std::uint32_t* remoteMax = nullptr,
+                  int* remoteLit = nullptr) {
     auto wp = std::make_unique<World>();
     World& w = *wp;
     w.gravity().regime = reg;
@@ -2306,16 +2314,16 @@ int seam_mass_run(gpu::VulkanDevice& dev, gpu::VoxelMirror& mirror,
     medium.clear_live();
     CHECK(mirror.upload_all(w));
     medium.wake_cells(seeds.data(), seeds.size(), w, mirror);
+    const bool gasMat = material_phase(mat) == MatPhase::Gas;
     auto canon_mass = [&]() {
+        const std::uint32_t* lv = medium_level_data(w);
         std::uint32_t n = 0;
         for (int dz = -16; dz <= 16; ++dz)
             for (int dy = -16; dy <= 16; ++dy)
                 for (int dx = -16; dx <= 16; ++dx) {
-                    const CellType* p = f.page(static_cast<std::size_t>(
-                        macro_index(kC + dx, kC + dy, kC + dz)));
-                    if (!p) continue;
-                    for (int b2 = 0; b2 < kSubVoxels; ++b2)
-                        if (p[b2] == mat) ++n;
+                    const std::uint32_t l =
+                        lv[macro_index(kC + dx, kC + dy, kC + dz)];
+                    n += gasMat ? (l >> 16) : (l & 0xFFFFu);
                 }
         return n;
     };
@@ -2332,6 +2340,8 @@ int seam_mass_run(gpu::VulkanDevice& dev, gpu::VoxelMirror& mirror,
         lit.clear();
         medium.apply_readback(w, mirror, nullptr, &lit, dark.data());
         if (litPages) *litPages += lit.size();
+        if (remoteMax && mirror.remote_count() > *remoteMax)
+            *remoteMax = mirror.remote_count();
         // Первые kRbRegions кадров канон честно пуст от автомата (кольцо).
         if (fr < static_cast<int>(gpu::GpuMediumPass::kRbRegions)) continue;
         const int diff = static_cast<int>(canon_mass()) +
@@ -2346,7 +2356,24 @@ int seam_mass_run(gpu::VulkanDevice& dev, gpu::VoxelMirror& mirror,
                 static_cast<int>(reg), subPerFrame, torn, lo, hi,
                 medium.list_total(), poured);
     if (aggBad) {
-        drain_seam(dev, mirror, medium, w, substep);
+        for (std::uint32_t t = 0; t < gpu::GpuMediumPass::kRbRegions + 1; ++t) {
+            CHECK(run_batch(dev, mirror, medium, w, 0, substep));
+            medium.apply_readback(w, mirror);
+        }
+        std::vector<std::size_t> remoteCells;
+        for (int dz = -16; dz <= 16; ++dz)
+            for (int dy = -16; dy <= 16; ++dy)
+                for (int dx = -16; dx <= 16; ++dx) {
+                    const auto ci = static_cast<std::size_t>(
+                        macro_index(kC + dx, kC + dy, kC + dz));
+                    if (f.remote(ci)) remoteCells.push_back(ci);
+                }
+        CHECK(medium.sync_world(w, mirror));
+        if (remoteLit)
+            for (std::size_t ci : remoteCells)
+                if (const CellType* p = f.page(ci))
+                    for (int b2 = 0; b2 < kSubVoxels; ++b2)
+                        if (material_emits_light(p[b2])) ++*remoteLit;
         *aggBad = seam_aggregate_mismatches(w, kC - 16, kC + 16, kC - 16,
                                             kC + 16, harmCells);
     }
@@ -2372,14 +2399,20 @@ void test_seam_snapshot(gpu::VulkanDevice& dev) {
     {
         int badW = -1, badA = -1, harmA = 0;
         std::size_t litW = 0, litA = 0;
+        std::uint32_t remoteW = 0, remoteA = 0;
+        int remoteLitA = 0;
         CHECK(seam_mass_run(dev, mirror, medium, GravityRegime::NegZ, 8,
-                            kMatWater, &badW, nullptr, &litW) == 0);
+                            kMatWater, &badW, nullptr, &litW, &remoteW) == 0);
         CHECK(seam_mass_run(dev, mirror, medium, GravityRegime::NegZ, 8,
-                            kMatAcid, &badA, &harmA, &litA) == 0);
+                            kMatAcid, &badA, &harmA, &litA, &remoteA,
+                            &remoteLitA) == 0);
         std::printf("[medium_test] snapshot: агрегаты шва против закона CPU — "
                     "вода %d расхождений, кислота %d (клеток с уроном %d); "
-                    "долг света: вода %zu, кислота %zu страниц\n",
-                    badW, badA, harmA, litW, litA);
+                    "долг света: вода %zu, кислота %zu страниц; страниц у "
+                    "автомата: вода до %u, кислота до %u, излучателей в них %d\n",
+                    badW, badA, harmA, litW, litA, remoteW, remoteA, remoteLitA);
+        CHECK(remoteW > 0);
+        CHECK(remoteLitA == 0);
         CHECK(badW == 0);
         CHECK(badA == 0);
         CHECK(harmA > 0);  // путь урона пройден
@@ -2403,7 +2436,7 @@ void test_seam_snapshot(gpu::VulkanDevice& dev) {
             for (int sy = 0; sy < 8; ++sy)
                 for (int sx = 0; sx < 8; ++sx)
                     if (((sx ^ sy) & 1) == 0) {
-                        pg[sub_bit(sx, sy, 0)] = kMatWater;
+                        pg[sub_bit(sx, sy, 0)] = kMatAcid;
                         ++poured;
                     }
             wet.push_back(ci);
@@ -2420,7 +2453,7 @@ void test_seam_snapshot(gpu::VulkanDevice& dev) {
                         f.page(static_cast<std::size_t>(macro_index(x, y, z)));
                     if (!p) continue;
                     for (int b2 = 0; b2 < kSubVoxels; ++b2)
-                        if (p[b2] == kMatWater) ++n;
+                        if (p[b2] == kMatAcid) ++n;
                 }
         return n;
     };
@@ -2446,6 +2479,7 @@ void test_seam_snapshot(gpu::VulkanDevice& dev) {
         medium.apply_readback(w, mirror);
         replay += medium.take_frozen_substeps();
     }
+    CHECK(mirror.remote_count() == 0);
     const bool agrees = mirror.verify(w);
     std::printf("[medium_test] snapshot: переполнение — рваных кадров %d "
                 "(канон−налито [%d, %d]), кадров ожидания %u, снимок до %u "
@@ -2525,6 +2559,9 @@ void test_falling_is_not_geometry(gpu::VulkanDevice& dev) {
     auto drain = [&] {
         for (std::uint32_t t = 0; t < gpu::GpuMediumPass::kRbRegions + 1; ++t)
             frame(0);
+        changed.clear();
+        CHECK(medium.sync_world(w, mirror, &changed));
+        CHECK(changed.empty());
     };
 
     originNow = originA;
