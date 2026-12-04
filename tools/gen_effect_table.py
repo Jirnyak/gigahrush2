@@ -110,6 +110,9 @@ def main():
                     % (eid, q_name, ", ".join(sorted(quantities))))
             if value == 0.0:
                 die("%s: zero %s changes nothing" % (eid, op_name))
+            if op_name == "pct" and value <= -1.0:
+                die("%s: pct %r stops the body — a stop is root, a pct factor "
+                    "stays above zero" % (eid, value_text))
             q_cpp = quantities[q_name]
         dur_text = (r["dur_ms"] or "").strip()
         if not dur_text:

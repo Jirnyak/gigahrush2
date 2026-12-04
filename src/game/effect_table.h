@@ -26,7 +26,7 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Speed, EffectOp::Pct, -0.46f, 525u},  // web: бег 4.33 × 0.54 = 2.34 м/с < паупсины 4.0 — не уйдёшь
     EffectDef{Quantity::Spread, EffectOp::Pct, 0.65f, 600u},  // spore_haze
     EffectDef{Quantity::Speed, EffectOp::Pct, -0.6f, 150u},  // flash
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.08f, 0u},  // fleet: перк: ранги складываются
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.08f, 0u},  // fleet: перк: ранги перемножаются
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.15f, 0u},  // steady_aim: перк
 }};
 

@@ -1306,7 +1306,7 @@ static void test_pace_one_door_for_every_body() {
         float want = 1.0f;
         for (const EffectId id : kPerkTable[fast].effects)
             if (id < kEffectCount && kEffectTable[id].quantity == Quantity::Speed)
-                want += kEffectTable[id].value;
+                want *= 1.0f + kEffectTable[id].value;
         sa.perks[fast >> 5] |= 1u << (fast & 31u);
         CHECK(std::fabs(body_quantity(reg, a, Quantity::Speed, tick) - want) < 1e-6f);
         sa.perks[fast >> 5] = 0;
