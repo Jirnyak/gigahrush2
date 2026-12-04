@@ -23,7 +23,6 @@ void AudioMixer::clear_spatial_voices() {
 void AudioMixer::reset() {
     clear_spatial_voices();
     geiger_.reset();
-    siren_.reset();
     ambient_.reset();
     ui_.reset();
 }
@@ -219,7 +218,6 @@ void AudioMixer::mix_frames(float* outStereo, int numFrames,
 
     // 1. Generate sub-synthesizer buffers
     geiger_.generate(geigerBuf_, framesToProcess);
-    siren_.generate(sirenBuf_, framesToProcess);
     ambient_.generate(ambientBuf_, framesToProcess);
     ui_.generate(uiBuf_, framesToProcess);
 
@@ -254,11 +252,6 @@ void AudioMixer::mix_frames(float* outStereo, int numFrames,
         float gSample = geigerBuf_[n] * config_.geigerGain;
         sumL += gSample * 0.707f;
         sumR += gSample * 0.707f;
-
-        // Siren (mono centered ambient alarm)
-        float sSample = sirenBuf_[n] * config_.sirenGain;
-        sumL += sSample * 0.707f;
-        sumR += sSample * 0.707f;
 
         // Ambient Drone (stereo SECAM flyback + grid hum)
         float ambSample = ambientBuf_[n] * config_.ambientGain;

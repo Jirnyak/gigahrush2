@@ -3,7 +3,6 @@
 #include "audio/audio_types.h"
 #include "audio/dsp_math.h"
 #include "audio/synth_geiger.h"
-#include "audio/synth_siren.h"
 #include "audio/synth_ambient.h"
 #include "audio/synth_ui.h"
 
@@ -26,7 +25,6 @@ public:
 
     // Sub-synthesizer access
     GeigerSynth& geiger() { return geiger_; }
-    SirenSynth& siren() { return siren_; }
     AmbientDroneSynth& ambient() { return ambient_; }
     UiSynth& ui() { return ui_; }
     AudioConfig& config() { return config_; }
@@ -48,7 +46,6 @@ private:
     SpatialVoice voices_[kMaxSpatialVoices]{};
 
     GeigerSynth geiger_;
-    SirenSynth siren_;
     AmbientDroneSynth ambient_;
     UiSynth ui_;
 
@@ -56,7 +53,6 @@ private:
 
     // Temporary mono buffers for sub-synthesizer evaluation
     float geigerBuf_[kAudioBlockFrames]{};
-    float sirenBuf_[kAudioBlockFrames]{};
     float ambientBuf_[kAudioBlockFrames]{};
     float uiBuf_[kAudioBlockFrames]{};
 

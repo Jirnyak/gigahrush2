@@ -56,8 +56,6 @@ struct SpatialVoice {
     float currentGainL = 1.0f;
     float currentGainR = 1.0f;
     float currentCutoff = 20000.0f;
-    // (форковские shaftReverb/combBuf/combIdx удалены: 98 КиБ мёртвых членов —
-    // объявлены и не читались нигде; реверберация живёт в synth_siren.)
 };
 
 struct AudioConfig {
@@ -65,7 +63,6 @@ struct AudioConfig {
     float sfxGain = 1.0f;
     float ambientGain = 0.6f;
     float geigerGain = 0.75f;
-    float sirenGain = 0.85f;
     float uiGain = 0.7f;
     bool enabled = true;
 };

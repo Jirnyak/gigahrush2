@@ -6,7 +6,6 @@
 #include "world/macro_grid.h"
 #include "world/field.h"
 #include "world/level_stack.h"
-#include "game/samosbor.h"
 #include "game/noise.h"
 
 struct SDL_AudioStream;
@@ -26,7 +25,6 @@ public:
 
     void update(float dt, const vec3& listenerPos, float listenerYaw, float listenerPitch,
                 const MacroGrid& grid, const Field<float>* dangerField,
-                const game::SamosborState& samosbor,
                 const game::NoiseField& noiseField, float hudBrightness = 1.0f,
                 LayerId activeLayer = 0);
 

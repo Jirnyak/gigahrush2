@@ -9619,7 +9619,6 @@ int main(int argc, char** argv) {
                     !shell.sim_frozen() && activeLayer != kInvalidLayer &&
                     reg.valid(player);
                 if (!worldAudioLive) audioSys.stop_spatial();
-                static const game::SamosborState kSilentSamosbor{};
                 static const game::NoiseField kSilentNoise{};
                 const Field<float>* adanger =
                     worldAudioLive
@@ -9632,7 +9631,7 @@ int main(int argc, char** argv) {
                         .grid();
                 audioSys.update(
                     frameDt, lastAudioPos, lastAudioYaw, lastAudioPitch, agrid,
-                    adanger, worldAudioLive ? samosbor : kSilentSamosbor,
+                    adanger,
                     worldAudioLive ? noiseField : kSilentNoise,
                     worldAudioLive ? 1.0f : 0.0f,
                     activeLayer != kInvalidLayer ? activeLayer : LayerId{0});

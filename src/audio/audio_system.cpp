@@ -119,7 +119,6 @@ void AudioSystem::stop_spatial() {
 
 void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, float listenerPitch,
                          const MacroGrid& grid, const Field<float>* dangerField,
-                         const game::SamosborState& samosbor,
                          const game::NoiseField& noiseField, float hudBrightness,
                          LayerId activeLayer) {
     (void)dt;
@@ -133,16 +132,6 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
         dangerSample = dangerField->at(cx, cy, cz);
     }
     mixer_.geiger().set_radiation(dangerSample, 0.0f);  // radDose придёт со своей системой
-
-    // 2. Update Samosbor emergency siren with blast door and vertical distance attenuation
-    bool sirenActive = (samosbor.phase == static_cast<std::uint8_t>(game::SamosborPhase::Warning) ||
-                        samosbor.phase == static_cast<std::uint8_t>(game::SamosborPhase::Active));
-    float sirenIntensity = 0.0f;
-    if (sirenActive) {
-        sirenIntensity = (samosbor.phase == static_cast<std::uint8_t>(game::SamosborPhase::Active)) ? 1.0f : 0.85f;
-
-    }
-    mixer_.siren().set_active(sirenActive, sirenIntensity);
 
     // 3. Update Ambient CRT whine and grid hum
     mixer_.ambient().set_hud_brightness(hudBrightness);
