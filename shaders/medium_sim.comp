@@ -59,6 +59,12 @@ const uint kMaxGroupsX = 32768u;
 
 const uint kActChanged = 1u;
 const uint kActDirty = 0x80000000u;
+const uint kActMaskChg = 1u << 30u;
+const uint kActLitShipped = 1u << 28u;
+const uint kActPageStale = 1u << 27u;
+const uint kPageAtDeferred = 0xFFFFFFFEu;
+const uint kDigFlagEmits = 4u;
+const bool kPackPagesAlways = true;
 const uint kActQuietShift = 1u;
 const uint kActQuietMax = 0x7Fu;
 const uint kActQuietMask = kActQuietMax << kActQuietShift;
@@ -76,21 +82,22 @@ void wake_next(uint ci) {
     }
 }
 
+void mark_dirty(uint ci, uint bits) {
+    uint old = atomicOr(uCellAct[ci], bits | kActDirty);
+    if ((old & kActDirty) == 0u) atomicAdd(uCnt[kCntDirty], 1u);
+}
+
 void sleep_cell(uint ci) {
     uint m = 1u << (ci & 31u);
     uint old = atomicAnd(uActiveBits[ci >> 5u], ~m);
     if ((old & m) != 0u) {
         atomicAdd(uCnt[11], 1u);
         atomicAdd(uCnt[4], 0xFFFFFFFFu); // −1: переход 1->0
+        if ((uCellAct[ci] & kActPageStale) != 0u) mark_dirty(ci, 0u);
     }
 }
 
 uint gSub = 0u;
-
-void mark_dirty(uint ci, uint bits) {
-    uint old = atomicOr(uCellAct[ci], bits | kActDirty);
-    if ((old & kActDirty) == 0u) atomicAdd(uCnt[kCntDirty], 1u);
-}
 
 // Жребий по хешу (клетка, подтик), не по слоту: слот раздаёт atomicAdd гонкой — недетерминизм
 bool cell_budgeted(uint ci) {
@@ -192,7 +199,9 @@ void store_atom(Sub s, uint mat) {
     uint shift = (s.bit & 1u) != 0u ? 16u : 0u;
     atomicAnd(uPagePool[word], ~(0xFFFFu << shift));
     atomicOr(uPagePool[word], (mat & 0xFFFFu) << shift);
-    atomicAnd(uMasks[s.ci * 16u + (s.bit >> 5)], ~(1u << (s.bit & 31u)));
+    uint mbit = 1u << (s.bit & 31u);
+    uint mold = atomicAnd(uMasks[s.ci * 16u + (s.bit >> 5)], ~mbit);
+    if ((mold & mbit) != 0u) atomicOr(uCellAct[s.ci], kActMaskChg);
 }
 
 // Материал атома страничной клетки (двойник чтения в load_sub).
@@ -484,7 +493,7 @@ void run_settle(uint slot, uint threadId) {
                      : min(((act & kActQuietMask) >> kActQuietShift) + 1u,
                            kActQuietMax);
     atomicAnd(uCellAct[ci], ~(kActChanged | kActQuietMask));
-    if (sLaid != 0u) mark_dirty(ci, quiet << kActQuietShift);
+    if (sLaid != 0u) mark_dirty(ci, (quiet << kActQuietShift) | kActMaskChg);
     else atomicOr(uCellAct[ci], quiet << kActQuietShift);
     if (quiet >= kSleepSubsteps) sleep_cell(ci);
     else if ((act & kActChanged) != 0u) wake_next(ci);
@@ -572,36 +581,25 @@ void run_pack_args(uint sel) {
 }
 
 // Метка гасится при выдаче слота: гашения на CPU GPU не увидит, а в settle смена между паками пропадёт
-bool pack_needs_page(uint ci) {
-    return true;
-}
-
 void run_pack_scan(uint ci) {
     if (ci >= kCells) return;
     if ((uCellAct[ci] & kActDirty) == 0u) return;
-    uint at = kNoPage;
-    if (pack_needs_page(ci)) {
-        at = atomicAdd(uCnt[kCntPageSlots], 1u);
-        if (at >= kRbSlotCap) return;
-    }
     uint slot = atomicAdd(uCnt[kCntPackSlots], 1u);
     if (slot >= kRbSumCap) return;
     uint listBase = pc.params.w * kRbListStride;
     uRbList[listBase + kRbDirOff + slot] = ci;
-    uRbList[listBase + kRbPageAtOff + slot] = at;
     atomicAnd(uCellAct[ci], ~kActDirty);
     atomicAdd(uCnt[kCntDirty], 0xFFFFFFFFu); // −1: переход 1 -> 0
 }
 
 shared uint sDigLiq, sDigGas, sDigFlags;
 shared uint sDigHarm[8];
+shared uint sPageAt;
 
 void run_pack_copy(uint slot, uint threadId) {
     if (slot >= min(uCnt[kCntPackSlots], kRbSumCap)) return;
     uint listBase = pc.params.w * kRbListStride;
     uint ci = uRbList[listBase + kRbDirOff + slot];
-    uint at = uRbList[listBase + kRbPageAtOff + slot];
-    uint pageSlot = pc.params.w * kRbSlotCap + at;
     uint pg = uPageIdx[ci];
     if (threadId == 0u) {
         sDigLiq = 0u;
@@ -610,12 +608,13 @@ void run_pack_copy(uint slot, uint threadId) {
     }
     if (threadId < 8u) sDigHarm[threadId] = 0u;
     barrier();
+    uint wv[4] = uint[4](0u, 0u, 0u, 0u);
     if (pg != kNoPage) {
         const uint kMatN = uint(kMatDigestFlags.length());
         uint liq = 0u, gas = 0u, flags = 0u;
         for (uint k = 0u; k < 4u; ++k) {
             uint w = uPagePool[pg * 256u + threadId * 4u + k];
-            if (at != kNoPage) uRbPages[pageSlot * 256u + threadId * 4u + k] = w;
+            wv[k] = w;
             for (uint h = 0u; h < 2u; ++h) {
                 uint m = (w >> (16u * h)) & 0xFFFFu;
                 if (m == 0u || m >= kMatN) continue; // воздух и чужой id — ноль
@@ -631,10 +630,30 @@ void run_pack_copy(uint slot, uint threadId) {
         if (gas != 0u) atomicAdd(sDigGas, gas);
         if (flags != 0u) atomicOr(sDigFlags, flags);
     }
-    if (at != kNoPage && threadId < 16u)
-        uRbMasks[pageSlot * 16u + threadId] = uMasks[ci * 16u + threadId];
     barrier();
     if (threadId == 0u) {
+        uint act = uCellAct[ci];
+        bool emits = (sDigFlags & kDigFlagEmits) != 0u;
+        bool asleep = (uActiveBits[ci >> 5u] & (1u << (ci & 31u))) == 0u;
+        bool need = kPackPagesAlways || emits ||
+                    (act & (kActMaskChg | kActLitShipped)) != 0u ||
+                    ((act & kActPageStale) != 0u && asleep);
+        uint at = kNoPage;
+        if (pg != kNoPage && need) {
+            at = atomicAdd(uCnt[kCntPageSlots], 1u);
+            if (at >= kRbSlotCap) at = kPageAtDeferred;
+        }
+        if (at == kPageAtDeferred) {
+            mark_dirty(ci, 0u);
+        } else if (at != kNoPage) {
+            atomicAnd(uCellAct[ci],
+                      ~(kActMaskChg | kActPageStale | kActLitShipped));
+            if (emits) atomicOr(uCellAct[ci], kActLitShipped);
+        } else if (pg != kNoPage) {
+            atomicOr(uCellAct[ci], kActPageStale);
+        }
+        sPageAt = at;
+        uRbList[listBase + kRbPageAtOff + slot] = at;
         uRbList[listBase + kRbDigOff + slot] =
             sDigLiq | (sDigGas << 10u) | (sDigFlags << 20u);
         uint best = 8u;
@@ -648,6 +667,14 @@ void run_pack_copy(uint slot, uint threadId) {
         }
         uRbList[listBase + kRbHarmOff + slot] = harm;
     }
+    barrier();
+    uint at = sPageAt;
+    if (at >= kRbSlotCap) return;
+    uint pageSlot = pc.params.w * kRbSlotCap + at;
+    for (uint k = 0u; k < 4u; ++k)
+        uRbPages[pageSlot * 256u + threadId * 4u + k] = wv[k];
+    if (threadId < 16u)
+        uRbMasks[pageSlot * 16u + threadId] = uMasks[ci * 16u + threadId];
 }
 
 // Прямой диспатч после пака: пустой список обязан записать счёт 0, иначе CPU видит старый

@@ -60,6 +60,7 @@ constexpr std::uint32_t kHdrSeamOwe = 12; // меченых, не влезших
 constexpr std::uint32_t kHdrFrozen = 13;  // стоявших подтиков всего
 constexpr std::uint32_t kHdrPagesCarried = 14;
 constexpr std::uint32_t kNoPageAt = 0xFFFFFFFFu;
+constexpr std::uint32_t kPageAtDeferred = 0xFFFFFFFEu;
 // Слово разбора страницы на слот (run_pack_copy): целые агрегаты клетки,
 // посчитанные паком, и пометки для законов CPU.
 constexpr std::uint32_t kDigQuantaMask = 0x3FFu; // 10 бит: 0..512
@@ -687,7 +688,8 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
         snapFlush_.insert(snapFlush_.end(), carried, rec.flushCount);
         for (std::uint32_t j = 0; j < carried; ++j)
             snapPageAt_.push_back(pageAt[j] < pagesCarried ? pagesBefore + pageAt[j]
-                                                           : kNoPageAt);
+                                  : pageAt[j] == kPageAtDeferred ? kPageAtDeferred
+                                                                 : kNoPageAt);
         // Копия без обнуления: resize заполнял нулями то, что тут же
         // перезаписывала копия (профиль этажа 4: 2% цены шва).
         snapPages_.insert(snapPages_.end(), src,
@@ -708,6 +710,7 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
         fadeTotal_ = list[7];
         for (std::size_t k = 0; k < snapCis_.size(); ++k) {
             const std::uint32_t at = snapPageAt_[k];
+            if (at == kPageAtDeferred) continue;
             apply_payload(snapCis_[k],
                           at == kNoPageAt ? nullptr : snapPages_.data() + std::size_t{at} * kPageBytesBack,
                           at == kNoPageAt ? nullptr : snapMasks_.data() + std::size_t{at} * kMaskBytesBack,
@@ -725,6 +728,7 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
         snapMasks_.clear();
         for (std::uint32_t j = 0; j < carried; ++j) {
             const std::uint32_t at = pageAt[j];
+            if (at == kPageAtDeferred) continue;
             apply_payload(dir[j],
                           at < pagesCarried ? src + std::size_t{at} * kPageBytesBack : nullptr,
                           at < pagesCarried ? msrc + std::size_t{at} * kMaskBytesBack : nullptr,
