@@ -1610,6 +1610,19 @@ bool gun_loaded(const Registry& reg, const Inventory& inv, Entity e, ItemId gun)
     return item_valid(def->ammo) && inventory_count(inv, def->ammo) > 0;
 }
 
+ItemId loaded_gun(const Registry& reg, const Inventory& inv, Entity e,
+                  const Equipped* eq) {
+    if (eq == nullptr) {
+        const ItemId gun = equipped_ranged(inv, nullptr);
+        return gun_loaded(reg, inv, e, gun) ? gun : kInvalidItem;
+    }
+    for (int h = 0; h < 2; ++h) {
+        const ItemId gun = equipped_hand(inv, *eq, h == 1);
+        if (gun_loaded(reg, inv, e, gun)) return gun;
+    }
+    return kInvalidItem;
+}
+
 std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                           float dt, std::uint64_t tick, NoiseField* noise,
                           const GravityField* gravity, BoiTally* boi) {

@@ -202,6 +202,9 @@ struct PlayerRanged {
 
 bool gun_loaded(const Registry& reg, const Inventory& inv, Entity e, ItemId gun);
 
+ItemId loaded_gun(const Registry& reg, const Inventory& inv, Entity e,
+                  const Equipped* eq);
+
 struct BoiTally {
     std::uint32_t shots = 0;
     std::uint32_t hits = 0;

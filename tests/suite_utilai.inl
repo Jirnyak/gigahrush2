@@ -1605,6 +1605,7 @@ static void test_utilai_all() {
             Entity liq = make_body(reg, pool, 30, 30, 1, Faction::Liquidators, liqId);
             Entity wld = make_body(reg, pool, 31, 30, 1, Faction::Wild, wldId); // 2 m away
             pool.inventory(liqId).slots[0] = ItemSlot{anyGun, 1};
+            pool.inventory(liqId).slots[1] = ItemSlot{ranged_for_item(anyGun)->ammo, 5};
             CHECK(ai_init(reg, kLayer) == 2u);
             reg.emplace<Senses>(liq, Senses{wld, 2.0f, 1u, 0u, 1u});
 
@@ -1759,6 +1760,7 @@ static void test_utilai_all() {
 
             // Armed foe against unarmed self -> strongerHostile -> IntentFlee.
             pool.inventory(wldId).slots[0] = ItemSlot{anyGun, 1};
+            pool.inventory(wldId).slots[1] = ItemSlot{ranged_for_item(anyGun)->ammo, 5};
             ai_step(reg, pool, &danger, grid, kLayer, 1.0, kSimDt, cfg, nullptr,
                     nullptr, nullptr, nullptr, 2);
             CHECK(reg.get<AiBrain>(liq).currentIntent == IntentFlee);
