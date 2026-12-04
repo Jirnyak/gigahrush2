@@ -7,25 +7,6 @@ namespace giga::game {
 
 namespace {
 
-std::int32_t move_rubles(Inventory& from, Inventory& to, std::int32_t amount) {
-    std::int32_t moved = 0;
-    for (ItemSlot& s : from.slots) {
-        if (moved >= amount) break;
-        if (s.item != kItemRuble || s.count == 0) continue;
-        const std::int32_t want = amount - moved;
-        const std::uint16_t take =
-            static_cast<std::uint16_t>(want < s.count ? want : s.count);
-        const std::uint16_t unplaced = inventory_give(to, kItemRuble, take,
-                                                      s.condition);
-        const std::uint16_t landed = static_cast<std::uint16_t>(take - unplaced);
-        s.count = static_cast<std::uint16_t>(s.count - landed);
-        if (s.count == 0) s = ItemSlot{};
-        moved += landed;
-        if (unplaced != 0) break;   // receiver full: pay what landed, stop
-    }
-    return moved;
-}
-
 // One die: 1..6 off the game's own stream.
 std::uint8_t die(DiceGame& g) {
     g.rng = hash_u32(g.rng ^ 0x9E3779B9u);
@@ -39,10 +20,9 @@ void settle(DiceGame& g, NpcPool& pool) {
     if (g.winner == DiceWinner::Draw || g.winner == DiceWinner::None) return;
     Inventory& pv = pool.inventory(g.player);
     Inventory& nv = pool.inventory(g.npc);
-    if (g.winner == DiceWinner::Player)
-        g.paid = move_rubles(nv, pv, g.stake);
-    else
-        g.paid = move_rubles(pv, nv, g.stake);
+    g.paid = static_cast<std::int32_t>(
+        g.winner == DiceWinner::Player ? inventory_move(nv, pv, kItemRuble, g.stake)
+                                       : inventory_move(pv, nv, kItemRuble, g.stake));
 }
 
 DiceWinner winner_for(std::int32_t player, std::int32_t npc) {

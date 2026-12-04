@@ -56,29 +56,6 @@ bool place_taken(Inventory& to, const ItemSlot* items, int n) {
     return true;
 }
 
-// сдача — из непомеченных слотов, как считало превью: помеченные рубли уже ушли товаром
-bool move_cash(Inventory& from, Inventory& to, std::uint64_t fromMarks,
-               std::int64_t amount) {
-    if (amount <= 0) return true;
-    std::int64_t left = amount;
-    for (int i = 0; i < kInvSlots && left > 0; ++i) {
-        if ((fromMarks >> i) & 1u) continue;
-        ItemSlot& s = from.slots[i];
-        if (s.item != kItemRuble || s.count == 0) continue;
-        const std::uint16_t take =
-            static_cast<std::uint16_t>(left < s.count ? left : s.count);
-        const std::uint16_t unplaced =
-            inventory_give(to, kItemRuble, take, s.condition);
-        const std::uint16_t moved = static_cast<std::uint16_t>(take - unplaced);
-        // Addition law ([inventory.h]): computed in int, stored clamped.
-        s.count = static_cast<std::uint16_t>(s.count - moved);
-        if (s.count == 0) s = ItemSlot{};
-        left -= moved;
-        if (unplaced != 0) return false;   // receiver full mid-payment
-    }
-    return left == 0;
-}
-
 } // namespace
 
 BarterTerms barter_terms_for(Faction who) {
@@ -142,8 +119,10 @@ BarterPreview barter_commit(Inventory& own, const Equipped* ownEq,
     bool good = place_taken(theirStage, ownOffer, nOwn) &&
                 place_taken(ownStage, theirOffer, nTheir);
     if (good) {
-        good = p.cash > 0 ? move_cash(ownStage, theirStage, ownMarks, p.cash)
-                          : move_cash(theirStage, ownStage, theirMarks, -p.cash);
+        // сдача — из непомеченных слотов, как считало превью: помеченные рубли уже ушли товаром
+        good = p.cash > 0
+                   ? inventory_move(ownStage, theirStage, kItemRuble, p.cash, ownMarks) == p.cash
+                   : inventory_move(theirStage, ownStage, kItemRuble, -p.cash, theirMarks) == -p.cash;
     }
     if (!good) {
         p.ok = false;   // a stack did not fit: report, touch nothing

@@ -138,6 +138,9 @@ inline bool item_is_document(ItemId id) {
 std::uint16_t inventory_give(Inventory& inv, ItemId id, std::uint16_t count,
                              std::uint8_t condition = 255);
 
+std::int64_t inventory_move(Inventory& from, Inventory& to, ItemId item,
+                            std::int64_t n, std::uint64_t skip = 0);
+
 inline std::uint32_t inventory_mass_g(const Inventory& inv) {
     std::uint32_t g = 0;
     for (int i = 0; i < kInvSlots; ++i) {
