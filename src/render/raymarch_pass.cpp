@@ -22,10 +22,10 @@ namespace giga::gpu {
 
 namespace {
 
-// Matches MarchUbo in shaders/raymarch.frag (std140: mat4 + vec4[32] + vec4 = 592 B).
+// Зеркало блока MarchUbo в shaders/raymarch.frag (std140): поле здесь без поля там ломает чтение
 struct MarchUbo {
     mat4 invViewProj;
-    vec4 albedo[64]; // 38 материалов с рыхлыми двойниками; 32 обрезало их цвет
+    vec4 albedo[64];
     vec4 timeParams; // x = timeSec, y = samosborPulse
     // Пары u32 (lo,hi), не float: 24 бита мантиссы корёжили 64-битную маску карт материалов
     std::uint32_t texMaskAN[4]; // albedo lo,hi; normal lo,hi
@@ -34,6 +34,9 @@ struct MarchUbo {
 // mat4 64 Б + 64 vec4 альбедо 1024 Б + timeParams 16 Б + 2 uvec4 масок
 // 32 Б = 1136 Б (std140: uvec4 выравнены по 16).
 static_assert(sizeof(MarchUbo) == 1136, "MarchUbo must match the shader block");
+static_assert(kMatCount <= sizeof(MarchUbo::albedo) / sizeof(vec4),
+              "материал без цвета: albedo[64] здесь и в raymarch.frag, маски карт u64 "
+              "(MaterialTextures::texMask_) — расширять вместе");
 
 namespace {
 void write_tex_masks(MarchUbo* u, std::uint64_t a, std::uint64_t n,

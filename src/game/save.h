@@ -23,6 +23,7 @@
 #include "game/effect.h"
 #include "game/samosbor.h"
 #include "game/fast_travel.h"
+#include "game/item_instance.h"
 #include "world/anchor.h"
 #include "world/destruct.h"
 #include "world/level_stack.h"
@@ -37,7 +38,7 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 37u;
+inline constexpr std::uint32_t kSaveVersion = 38u;
 
 std::uint32_t item_table_fingerprint();
 std::uint32_t mob_table_fingerprint();
@@ -83,10 +84,11 @@ struct SaveHeader {
     // between the opened-container list and the faction matrix.
     std::uint32_t poolBytes = 0;          // 56
     std::uint32_t macroBytes = 0;         // 60
+    std::uint32_t instanceCount = 0;
 };
 
 // Проводные ширины, а не sizeof: поля пишутся поштучно LE, паддинг хоста в файл не едет
-inline constexpr std::size_t kSaveHeaderWire = 64;   // 48 v1; +8 v2 quests; +8 v6 pool/macro
+inline constexpr std::size_t kSaveHeaderWire = 68;
 inline constexpr std::size_t kLedgerWire = 13;
 inline constexpr std::size_t kNeedsWire = 33;        // 8 floats + seeded
 // item u32 + count u16 + condition u8 = 7 B per slot; the pad byte stays home.
@@ -128,11 +130,14 @@ inline constexpr std::size_t kFactionWire =
 // 1 ГиБ: битая шапка с гигабайтами отвергается, а сильно разрушенный этаж законно растёт
 inline constexpr std::uint32_t kMaxSnapBytes = 1024u * 1024u * 1024u;
 
+inline constexpr std::size_t kItemInstanceWire = 2 + 1 + 2 + 4; // строка, род, этаж, объект привязки
+
 inline constexpr std::size_t save_bytes_for(std::size_t poolBytes = 0,
                                             std::size_t macroBytes = 0,
-                                            std::size_t factCount = 0) {
+                                            std::size_t factCount = 0,
+                                            std::size_t instanceCount = 0) {
     return kSaveHeaderWire + kSaveFixedWire + kFactionWire + poolBytes +
-           macroBytes + factCount * kFactWire;
+           macroBytes + factCount * kFactWire + instanceCount * kItemInstanceWire;
 }
 
 struct DebrisRecord {
@@ -231,18 +236,6 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
                      const FloorModuleKey* expect = nullptr,
                      FloorEntityState* entsOut = nullptr);
 
-struct ItemInstances;
-
-inline constexpr std::uint32_t kItemsMagic = 0x49324847u; // 'G','H','2','I'
-inline constexpr std::uint32_t kItemsFileVersion = 1u;
-inline constexpr std::size_t kItemsHeaderWire = 12;
-inline constexpr std::size_t kItemInstanceWire = 2 + 1 + 2 + 4; // строка, род, этаж, объект привязки
-
-void items_file_write(const ItemInstances& t, std::vector<std::uint8_t>& out);
-
-bool items_file_read(const std::uint8_t* bytes, std::size_t n, ItemInstances& t,
-                     SaveError* err = nullptr);
-
 struct PlayerSnapshot {
     Needs clock{};              // the survival clock; canonical in the pool row
     Inventory inv{};            // 64 slots, 256 B
@@ -273,6 +266,7 @@ struct SaveState {
     std::vector<std::uint8_t> macroBlob;
     FactionRelations factions = kBaseFactionMatrix;
     std::vector<Fact> facts;
+    std::vector<ItemInstance> instances;
 };
 
 std::size_t snapshot_floor(const World& w, int floorNumber,

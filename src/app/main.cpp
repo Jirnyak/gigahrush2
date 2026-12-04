@@ -28,6 +28,7 @@
 #include "app/craft_ui.h"
 #include "app/crash_log.h"
 #include "app/hud_ui.h"
+#include "app/save_slot.h"
 #include "app/settings_ui.h"
 #include "core/math.h"
 #include "game/mob_table.h"
@@ -835,98 +836,16 @@ void run_save_path(char* out, std::size_t cap) {
     const std::string p = giga::app::app_paths().run_save(g_saveSlot);
     std::snprintf(out, cap, "%s", p.c_str());
 }
-void floor_save_path(int floor, char* out, std::size_t cap) {
-    const std::string p = giga::app::app_paths().floor_save(g_saveSlot, floor);
-    std::snprintf(out, cap, "%s", p.c_str());
-}
-bool slot_occupied(int slot) {
-    const std::string p = giga::app::app_paths().run_save(slot);
-    if (std::FILE* f = giga::app::fopen_utf8(p, "rb")) {
-        std::fclose(f);
-        return true;
-    }
-    return false;
-}
+using giga::app::read_bytes_file;
+using giga::app::slot_occupied;
+using giga::app::write_bytes_file;
 
-// Пишем в path.tmp и rename поверх: "wb" по живому сейву обнулил бы его до первого байта
-bool write_bytes_file(const std::vector<std::uint8_t>& bytes, const char* path) {
-    std::error_code ec; // error_code overloads: the app builds -fno-exceptions
-    const std::filesystem::path finalPath = giga::app::fs_path_from_utf8(path);
-    std::filesystem::create_directories(finalPath.parent_path(), ec);
-
-    const std::string tmpStr = std::string(path) + ".tmp";
-    const std::filesystem::path tmpPath = giga::app::fs_path_from_utf8(tmpStr);
-
-    std::FILE* f = giga::app::fopen_utf8(tmpStr, "wb");
-    if (!f) return false;
-    const std::size_t n = std::fwrite(bytes.data(), 1, bytes.size(), f);
-    const bool wrote = (n == bytes.size()) && (std::fclose(f) == 0);
-    if (!wrote) {
-        std::filesystem::remove(tmpPath, ec); // leave no debris; old save stands
-        return false;
-    }
-
-    std::filesystem::rename(tmpPath, finalPath, ec);
-    if (ec) {
-        std::filesystem::remove(tmpPath, ec);
-        return false;
-    }
-    return true;
-}
-
-bool read_bytes_file(std::vector<std::uint8_t>& bytes, const char* path) {
-    std::FILE* f = giga::app::fopen_utf8(path, "rb");
-    if (!f) return false;
-    bytes.clear();
-    std::uint8_t chunk[4096];
-    for (;;) {
-        const std::size_t got = std::fread(chunk, 1, sizeof(chunk), f);
-        if (got == 0) break;
-        bytes.insert(bytes.end(), chunk, chunk + got);
-    }
-    std::fclose(f);
-    return true;
-}
-
-// таблица экземпляров переживает F9 вместе с файлами этажей: откат счётчика раздал бы чужой ключ тем же номером
 game::ItemInstances g_itemInstances;
 
-void items_save_path(char* out, std::size_t cap) {
-    const std::string p = giga::app::app_paths().items_save(g_saveSlot);
-    std::snprintf(out, cap, "%s", p.c_str());
-}
-
-bool write_items_file() {
-    std::vector<std::uint8_t> bytes;
-    game::items_file_write(g_itemInstances, bytes);
-    char path[1024];
-    items_save_path(path, sizeof path);
-    const bool ok = write_bytes_file(bytes, path);
-    if (!ok) std::fprintf(stderr, "[экземпляр] ОШИБКА записи %s\n", path);
-    return ok;
-}
-
-void load_items_file() {
-    char path[1024];
-    items_save_path(path, sizeof path);
-    std::vector<std::uint8_t> bytes;
-    g_itemInstances.rows.clear();
-    if (!read_bytes_file(bytes, path)) return;
-    game::SaveError err = game::SaveError::None;
-    if (!game::items_file_read(bytes.data(), bytes.size(), g_itemInstances, &err)) {
-        g_itemInstances.rows.clear();
-        std::fprintf(stderr, "[экземпляр] файл отвергнут: %s — таблица пуста\n",
-                     game::save_error_text(err));
-        return;
-    }
-    std::fprintf(stderr, "[экземпляр] загружено %zu\n", g_itemInstances.rows.size());
-}
-
-bool write_run(const game::SaveState& st, const char* path) {
+bool commit_run(const game::SaveState& st) {
     std::vector<std::uint8_t> bytes;
     game::save_write(st, bytes);
-    if (!write_items_file()) return false;
-    return write_bytes_file(bytes, path);
+    return giga::app::slot_commit(g_saveSlot, bytes);
 }
 
 void flush_floor_write(); // 5a, определён ниже — синхронный писатель ждёт хвост
@@ -936,14 +855,12 @@ bool write_floor_file(const World& w, int floor,
                       const game::FloorModuleKey& key) {
     const auto t0 = std::chrono::steady_clock::now();
     flush_floor_write();
-    (void)write_items_file();
     const auto t1 = std::chrono::steady_clock::now();
     std::vector<std::uint8_t> bytes;
     game::floor_file_write(w, floor, bytes, &ents, &key);
     const auto t2 = std::chrono::steady_clock::now();
-    char path[1024];
-    floor_save_path(floor, path, sizeof path);
-    const bool ok = write_bytes_file(bytes, path);
+    const std::string path = giga::app::slot_floor_write(g_saveSlot, floor);
+    const bool ok = !path.empty() && write_bytes_file(bytes, path.c_str());
     const auto t3 = std::chrono::steady_clock::now();
     const auto ms = [](std::chrono::steady_clock::time_point a,
                        std::chrono::steady_clock::time_point b) {
@@ -969,7 +886,12 @@ void write_floor_file_async(World& w, int floor,
                             game::FloorEntityState ents,
                             game::FloorModuleKey key) {
     flush_floor_write();
-    (void)write_items_file();
+    std::string p = giga::app::slot_floor_write(g_saveSlot, floor);
+    if (p.empty()) {
+        std::fprintf(stderr, "[save] ОШИБКА: этаж %d не записан — черновик слота занят "
+                             "недописанным снимком\n", floor);
+        return;
+    }
     // Страницы уводятся перемещением, не копией: после вызова их у World нет; копия пула — хитч
     const auto t0 = std::chrono::steady_clock::now();
     auto types = std::make_shared<std::vector<CellType>>(w.grid().types());
@@ -981,9 +903,6 @@ void write_floor_file_async(World& w, int floor,
     if (SubField<StainRGB>* sf = w.subfields().find<StainRGB>(kStainFieldName))
         stains = std::make_shared<SubField<StainRGB>>(std::move(*sf));
     auto ep = std::make_shared<game::FloorEntityState>(std::move(ents));
-    char path[1024];
-    floor_save_path(floor, path, sizeof path);
-    std::string p(path);
     std::fprintf(stderr, "[lift] leave %d: copy %.0f ms, encode+disk in background\n",
                  floor,
                  std::chrono::duration<float, std::milli>(
@@ -1057,16 +976,15 @@ bool apply_floor_file(World& w, int floor, const game::FloorModuleKey& key) {
         std::lock_guard<std::mutex> lk(g_restoreMx);
         g_pendingRestore.erase(floor);
     }
-    char path[1024];
-    floor_save_path(floor, path, sizeof path);
+    const std::string path = giga::app::slot_floor_read(g_saveSlot, floor);
     std::vector<std::uint8_t> bytes;
-    if (!read_bytes_file(bytes, path)) return false;
+    if (!read_bytes_file(bytes, path.c_str())) return false;
     game::SaveError err = game::SaveError::None;
     game::FloorEntityState ents;
     if (!game::floor_file_read(bytes.data(), bytes.size(), w, nullptr, &err,
                                &key, &ents)) {
         std::fprintf(stderr, "[save] %s refused: %s (floor regenerates pristine)\n",
-                     path, game::save_error_text(err));
+                     path.c_str(), game::save_error_text(err));
         return false;
     }
     {
@@ -2220,7 +2138,7 @@ int main(int argc, char** argv) {
     };
 
     draw_loading_frame("ПОСЕВ НАСЕЛЕНИЯ И ЗАГРУЗКА ЭТАЖА...", 0.45f);
-    load_items_file();
+    if (giga::app::slot_recover(g_saveSlot)) (void)giga::app::slot_new_run(g_saveSlot);
     register_and_seed_modules();
     load_floor_initial(startFloor, /*applyCliPose=*/true);
 
@@ -2654,6 +2572,7 @@ int main(int argc, char** argv) {
         macroSim.save_state(runState.macroBlob);
         runState.factions = factionRel;
         chron.save_facts(runState.facts);
+        runState.instances = g_itemInstances.rows;
         return true;
     };
     auto save_run_now = [&]() -> bool {
@@ -2675,12 +2594,11 @@ int main(int argc, char** argv) {
                          std::chrono::duration<float, std::milli>(tGather -
                                                                   tFill1)
                              .count());
-            write_floor_file(stack.layer(pl), currentFloor, ents,
-                             module_key_for(currentFloor));
+            if (!write_floor_file(stack.layer(pl), currentFloor, ents,
+                                  module_key_for(currentFloor)))
+                return false;
         }
-        char runPath[1024];
-        run_save_path(runPath, sizeof runPath);
-        return write_run(runState, runPath);
+        return commit_run(runState);
     };
     auto schedule_ride_autosave = [&]() {
         if (!fill_run_state()) return;
@@ -2689,19 +2607,18 @@ int main(int argc, char** argv) {
     };
 
     LayerId activeLayer = reg.get<Transform>(player).layer;
+    auto land_armed_autosave = [&]() {
+        // Недолетевший автосейв прошлой поездки ложится до записи этажа: иначе снимок встретит этаж новее себя
+        if (!rideAutosaveArmed) return;
+        rideAutosaveArmed = false;
+        flush_floor_write();
+        if (!commit_run(rideAutosaveSnap))
+            std::fprintf(stderr, "[save] ride autosave at leave FAILED\n");
+    };
     // Половина «покинуть этаж» — общая для синхронной поездки (do_ride) и
     // лифтовой машины (elevators-2x2.md): записи мира, файл этажа, AIMEM.
     auto leave_current_floor = [&]() {
-        // Недолетевший автосейв прошлой поездки ложится здесь: следующий schedule затёр бы его снимок
-        if (rideAutosaveArmed) {
-            rideAutosaveArmed = false;
-            flush_floor_write();
-            char runPath[1024];
-            run_save_path(runPath, sizeof runPath);
-            if (!write_run(rideAutosaveSnap, runPath))
-                std::fprintf(stderr,
-                             "[save] ride autosave at leave FAILED\n");
-        }
+        land_armed_autosave();
         const LayerId leaveLayer =
             reg.valid(player)
                 ? reg.get<Transform>(player).layer
@@ -2941,7 +2858,8 @@ int main(int argc, char** argv) {
             std::error_code ec;
             std::filesystem::remove_all(giga::app::fs_path_from_utf8(dir), ec);
         }
-        load_items_file();
+        if (giga::app::slot_recover(g_saveSlot)) (void)giga::app::slot_new_run(g_saveSlot);
+        g_itemInstances.rows.clear();
         streamer.unload(stack, registry, reg, pool, currentFloor);
         reg.clear();
         pool.init();
@@ -3056,6 +2974,13 @@ int main(int argc, char** argv) {
         flush_floor_write();
         flush_light_vis_store();
         loadWanted = false;
+        if (!giga::app::slot_recover(g_saveSlot)) {
+            std::snprintf(saveLine, sizeof(saveLine),
+                          "загрузка отклонена: снимок слота не дописан (диск)");
+            saveLineAt = simTick;
+            std::fprintf(stderr, "[load] %s\n", saveLine);
+            return;
+        }
 
         char runPath[1024];
         run_save_path(runPath, sizeof runPath);
@@ -3080,8 +3005,6 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "[load] %s\n", saveLine);
             return;
         }
-        load_items_file();
-
         // Останавливаем фоновый бейк/лифт — только после валидации файла.
         nav.cancel();
         while (nav.baking()) {
@@ -3096,6 +3019,8 @@ int main(int argc, char** argv) {
             std::lock_guard<std::mutex> lk(g_restoreMx);
             g_pendingRestore.clear();
         }
+        (void)giga::app::slot_continue(g_saveSlot);
+        g_itemInstances.rows = in.instances;
 
         // Чистка транзиентного UI/мира — только после валидации файла.
         shell.close_window();
@@ -3271,10 +3196,12 @@ int main(int argc, char** argv) {
                           static_cast<unsigned>(pool.alive()));
         }
         saveLineAt = simTick;
-        std::fprintf(stderr, "[load] %s; тик %llu, вахта %llu, фаза света %d\n",
+        std::fprintf(stderr, "[load] %s; тик %llu, вахта %llu, фаза света %d; "
+                             "экземпляров предметов %zu из %u\n",
                      saveLine, static_cast<unsigned long long>(simTick),
                      static_cast<unsigned long long>(watch_watch(simTick)),
-                     watch_light_phase(simTick));
+                     watch_light_phase(simTick), g_itemInstances.rows.size(),
+                     game::kItemInstanceCap);
         if (shell.screen != AppScreen::Playing) menu_start_playing();
     };
 
@@ -4011,15 +3938,13 @@ int main(int argc, char** argv) {
         }
         if (voxelMirror.entry_upload_pending())
             voxelMirror.upload_entry_step(stack.layer(activeLayer));
-        if (rideAutosaveArmed &&
+        if (rideAutosaveArmed && liftRide != LiftRide::Prebuilding &&
             (!g_floorWritePending.valid() ||
              g_floorWritePending.wait_for(std::chrono::seconds(0)) ==
                  std::future_status::ready)) {
             rideAutosaveArmed = false;
             flush_floor_write(); // мгновенно: хвост сел; отказ печатается
-            char runPath[1024];
-            run_save_path(runPath, sizeof runPath);
-            const bool ok = write_run(rideAutosaveSnap, runPath);
+            const bool ok = commit_run(rideAutosaveSnap);
             std::fprintf(stderr,
                          "[save] ride autosave: run.sav %s (deferred, "
                          "departed floor's tail landed)\n",
@@ -9426,6 +9351,7 @@ int main(int argc, char** argv) {
                     game::NpcId pid = reg.valid(player)
                                           ? reg.get<game::NpcRef>(player).id
                                           : game::kInvalidNpc;
+                    land_armed_autosave();
                     {
                         const LayerId leaveLayer =
                             reg.valid(player) ? reg.get<Transform>(player).layer
@@ -9648,13 +9574,8 @@ int main(int argc, char** argv) {
     }
     (void)nav.take_prebuilt();
     streamer.prebuild_cancel();
+    land_armed_autosave();
     flush_floor_write();
-    if (rideAutosaveArmed) {
-        rideAutosaveArmed = false;
-        char runPath[1024];
-        run_save_path(runPath, sizeof runPath);
-        (void)write_run(rideAutosaveSnap, runPath);
-    }
     flush_light_vis_store();
 
     hud.destroy();

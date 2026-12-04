@@ -166,14 +166,28 @@ std::string AppPaths::run_save(int slot) const {
     return join_path(slot_dir(slot), "run.sav");
 }
 
-std::string AppPaths::items_save(int slot) const {
-    return join_path(slot_dir(slot), "items.sav");
+std::string AppPaths::draft_dir(int slot) const {
+    return join_path(slot_dir(slot), "draft");
+}
+
+std::string AppPaths::run_draft(int slot) const {
+    return join_path(draft_dir(slot), "run.sav");
+}
+
+std::string AppPaths::fresh_mark(int slot) const {
+    return join_path(draft_dir(slot), "fresh");
 }
 
 std::string AppPaths::floor_save(int slot, int floor) const {
     char buf[48];
     std::snprintf(buf, sizeof buf, "floor_%d.sav", floor);
     return join_path(slot_dir(slot), buf);
+}
+
+std::string AppPaths::floor_draft(int slot, int floor) const {
+    char buf[48];
+    std::snprintf(buf, sizeof buf, "floor_%d.sav", floor);
+    return join_path(draft_dir(slot), buf);
 }
 
 std::string AppPaths::light_vis_dir() const {

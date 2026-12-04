@@ -190,6 +190,7 @@ void visit_header(Ar& ar, H& h) {
     ar.u32(h.rowFingerprint);
     ar.u32(h.poolBytes);
     ar.u32(h.macroBytes);
+    ar.u32(h.instanceCount);
 }
 
 template <class Ar, class L>
@@ -450,8 +451,8 @@ static_assert(kSaveFixedWire ==
                   kFastTravelWire);
 static_assert(kFactionWire == 36);
 static_assert(save_bytes_for() == kSaveHeaderWire + kSaveFixedWire + kFactionWire);
-static_assert(save_bytes_for() == 838 + kEffectWire);
-static_assert(save_bytes_for(100, 50) == 838 + kEffectWire + 150);
+static_assert(save_bytes_for() == 842 + kEffectWire);
+static_assert(save_bytes_for(100, 50) == 842 + kEffectWire + 150);
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 
@@ -460,7 +461,7 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     // be written until the payload exists.
     std::vector<std::uint8_t> body;
     body.reserve(save_bytes_for(st.poolBlob.size(), st.macroBlob.size(),
-                                st.facts.size()) -
+                                st.facts.size(), st.instances.size()) -
                  kSaveHeaderWire);
     Writer bw(body);
     bw.u64(st.simTick);
@@ -485,6 +486,12 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     for (std::size_t i = 0; i < kFactionWire; ++i)
         bw.u8(static_cast<std::uint8_t>(st.factions.v[i]));
     for (const Fact& f : st.facts) visit_fact(bw, f);
+    for (const ItemInstance& r : st.instances) {
+        bw.u16(r.row);
+        bw.u8(static_cast<std::uint8_t>(r.bound.kind));
+        bw.i16(r.bound.floor);
+        bw.u32(r.bound.id);
+    }
 
     SaveHeader h{};
     h.magic = kSaveMagic;
@@ -499,6 +506,7 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     h.factCount = static_cast<std::uint32_t>(st.facts.size()); // v27
     h.poolBytes = static_cast<std::uint32_t>(st.poolBlob.size());
     h.macroBytes = static_cast<std::uint32_t>(st.macroBlob.size());
+    h.instanceCount = static_cast<std::uint32_t>(st.instances.size());
     h.ledgerBytes = static_cast<std::uint16_t>(sizeof(RunLedger));
     h.needsBytes = static_cast<std::uint16_t>(sizeof(Needs));
     h.invBytes = static_cast<std::uint16_t>(sizeof(Inventory));
@@ -553,13 +561,13 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     if (h.poolBytes > kMaxPoolBytes) return fail(SaveError::SizeMismatch);
     if (h.macroBytes > kMaxMacroBytes) return fail(SaveError::SizeMismatch);
     if (h.factCount > Chronicle::kCapacity) return fail(SaveError::SizeMismatch);
-    // v20: переменных секций сущностей нет — payload обязан сойтись с
-    // арифметикой шапки РОВНО. v27: + летопись, factCount × kFactWire.
+    if (h.instanceCount > kItemInstanceCap) return fail(SaveError::SizeMismatch);
     const std::size_t wantFixed =
         kSaveFixedWire + kFactionWire +
         static_cast<std::size_t>(h.poolBytes) +
         static_cast<std::size_t>(h.macroBytes) +
-        static_cast<std::size_t>(h.factCount) * kFactWire;
+        static_cast<std::size_t>(h.factCount) * kFactWire +
+        static_cast<std::size_t>(h.instanceCount) * kItemInstanceWire;
     if (static_cast<std::size_t>(h.payloadBytes) != wantFixed)
         return fail(SaveError::SizeMismatch);
     if (n - kSaveHeaderWire < static_cast<std::size_t>(h.payloadBytes))
@@ -606,6 +614,18 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     // старого к свежему; связи не читаются, потому что не писались.
     tmp.facts.resize(h.factCount);
     for (std::uint32_t i = 0; i < h.factCount; ++i) visit_fact(r, tmp.facts[i]);
+    tmp.instances.resize(h.instanceCount);
+    for (ItemInstance& row : tmp.instances) {
+        std::uint8_t kind = 0;
+        r.u16(row.row);
+        r.u8(kind);
+        r.i16(row.bound.floor);
+        r.u32(row.bound.id);
+        if (kind >= static_cast<std::uint8_t>(ObjectKind::Count) || row.row == 0 ||
+            row.row > kItemCount)
+            return fail(SaveError::SizeMismatch);
+        row.bound.kind = static_cast<ObjectKind>(kind);
+    }
     if (!r.ok()) return fail(SaveError::TooShort);
     if (r.at() != static_cast<std::size_t>(h.payloadBytes))
         return fail(SaveError::SizeMismatch);
@@ -1729,55 +1749,6 @@ bool apply_floor_snapshot(World& w, const std::uint8_t* bytes, std::size_t n,
     }
     if (!apply_stain_pages(r, w)) return false;
     return r.ok() && r.at() == n;
-}
-
-void items_file_write(const ItemInstances& t, std::vector<std::uint8_t>& out) {
-    out.clear();
-    out.reserve(kItemsHeaderWire + t.rows.size() * kItemInstanceWire);
-    Writer wr(out);
-    wr.u32(kItemsMagic);
-    wr.u32(kItemsFileVersion);
-    wr.u32(static_cast<std::uint32_t>(t.rows.size()));
-    for (const ItemInstance& r : t.rows) {
-        wr.u16(r.row);
-        wr.u8(static_cast<std::uint8_t>(r.bound.kind));
-        wr.i16(r.bound.floor);
-        wr.u32(r.bound.id);
-    }
-}
-
-bool items_file_read(const std::uint8_t* bytes, std::size_t n, ItemInstances& t,
-                     SaveError* err) {
-    auto fail = [&](SaveError e) {
-        if (err != nullptr) *err = e;
-        return false;
-    };
-    if (bytes == nullptr || n < kItemsHeaderWire) return fail(SaveError::TooShort);
-    Reader rd(bytes, n);
-    std::uint32_t magic = 0, version = 0, count = 0;
-    rd.u32(magic);
-    rd.u32(version);
-    rd.u32(count);
-    if (magic != kItemsMagic) return fail(SaveError::BadMagic);
-    if (version != kItemsFileVersion) return fail(SaveError::BadVersion);
-    if (count > kItemInstanceCap ||
-        n != kItemsHeaderWire + static_cast<std::size_t>(count) * kItemInstanceWire)
-        return fail(SaveError::SizeMismatch);
-    ItemInstances in;
-    in.rows.resize(count);
-    for (ItemInstance& r : in.rows) {
-        std::uint8_t kind = 0;
-        rd.u16(r.row);
-        rd.u8(kind);
-        rd.i16(r.bound.floor);
-        rd.u32(r.bound.id);
-        if (kind >= static_cast<std::uint8_t>(ObjectKind::Count) || r.row == 0)
-            return fail(SaveError::SizeMismatch);
-        r.bound.kind = static_cast<ObjectKind>(kind);
-    }
-    t = std::move(in);
-    if (err != nullptr) *err = SaveError::None;
-    return true;
 }
 
 void floor_file_write(const World& w, int floorNumber,
