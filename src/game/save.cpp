@@ -12,6 +12,8 @@
 #include "game/embody.h"
 #include "game/floor_gen.h"
 #include "game/floor_stream.h"
+#include "game/item_instance.h"
+#include "game/item_need.h"
 #include "game/item_table.h"
 #include "world/medium.h"
 #include "game/mob_table.h"
@@ -351,6 +353,7 @@ void visit_prop_rec(Ar& ar, R& rec) {
     ar.u32(rec.doorGroup);
     ar.u16(rec.lightId);
     ar.u16(rec.interactId);
+    ar.item(rec.needItem);
     if (rec.flags & kPropRecHasContainer) {
         ar.u8(rec.box.kind);
         ar.b8(rec.box.opened);
@@ -744,6 +747,7 @@ std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
             rec.flags |= kPropRecHasContainer;
             rec.box = *box;
         }
+        rec.needItem = need_item_of(reg, e);
         if (const DoorRef* dr = reg.try_get<DoorRef>(e))
             rec.doorGroup = dr->group;
         if (const PropLight* pl = reg.try_get<PropLight>(e))
@@ -854,6 +858,8 @@ std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
         if (e == entt::null) continue; // невалидная строка таблицы
         if (interact_valid(static_cast<InteractId>(rec.interactId)))
             attach_prop_interact(reg, e, static_cast<InteractId>(rec.interactId));
+        if (rec.needItem != kInvalidItem)
+            reg.emplace_or_replace<NeedItem>(e, NeedItem{rec.needItem});
         if (light_valid(static_cast<LightId>(rec.lightId)))
             attach_prop_light(reg, e, static_cast<LightId>(rec.lightId));
         if (PropMesh* pm = reg.try_get<PropMesh>(e)) {
@@ -1723,6 +1729,55 @@ bool apply_floor_snapshot(World& w, const std::uint8_t* bytes, std::size_t n,
     }
     if (!apply_stain_pages(r, w)) return false;
     return r.ok() && r.at() == n;
+}
+
+void items_file_write(const ItemInstances& t, std::vector<std::uint8_t>& out) {
+    out.clear();
+    out.reserve(kItemsHeaderWire + t.rows.size() * kItemInstanceWire);
+    Writer wr(out);
+    wr.u32(kItemsMagic);
+    wr.u32(kItemsFileVersion);
+    wr.u32(static_cast<std::uint32_t>(t.rows.size()));
+    for (const ItemInstance& r : t.rows) {
+        wr.u16(r.row);
+        wr.u8(static_cast<std::uint8_t>(r.bound.kind));
+        wr.i16(r.bound.floor);
+        wr.u32(r.bound.id);
+    }
+}
+
+bool items_file_read(const std::uint8_t* bytes, std::size_t n, ItemInstances& t,
+                     SaveError* err) {
+    auto fail = [&](SaveError e) {
+        if (err != nullptr) *err = e;
+        return false;
+    };
+    if (bytes == nullptr || n < kItemsHeaderWire) return fail(SaveError::TooShort);
+    Reader rd(bytes, n);
+    std::uint32_t magic = 0, version = 0, count = 0;
+    rd.u32(magic);
+    rd.u32(version);
+    rd.u32(count);
+    if (magic != kItemsMagic) return fail(SaveError::BadMagic);
+    if (version != kItemsFileVersion) return fail(SaveError::BadVersion);
+    if (count > kItemInstanceCap ||
+        n != kItemsHeaderWire + static_cast<std::size_t>(count) * kItemInstanceWire)
+        return fail(SaveError::SizeMismatch);
+    ItemInstances in;
+    in.rows.resize(count);
+    for (ItemInstance& r : in.rows) {
+        std::uint8_t kind = 0;
+        rd.u16(r.row);
+        rd.u8(kind);
+        rd.i16(r.bound.floor);
+        rd.u32(r.bound.id);
+        if (kind >= static_cast<std::uint8_t>(ObjectKind::Count) || r.row == 0)
+            return fail(SaveError::SizeMismatch);
+        r.bound.kind = static_cast<ObjectKind>(kind);
+    }
+    t = std::move(in);
+    if (err != nullptr) *err = SaveError::None;
+    return true;
 }
 
 void floor_file_write(const World& w, int floorNumber,

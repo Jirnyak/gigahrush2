@@ -347,7 +347,7 @@ set(GIGA_CSV_COLUMNS
     "lights.csv:cone_deg:LIVE:.coneDeg"
     "lights.csv:flicker:LIVE:.flicker"
     "lights.csv:note:GEN:комментарий у строки таблицы lights.csv"
-    # --- data/interactables.csv: 9 столбцов (CANON S32 П4б, S34 Б10) ----
+    # --- data/interactables.csv: 10 столбцов (CANON S32 П4б, S34 Б10, Б20) ----
     "interactables.csv:id:GEN:ключ строки смысла interactables.csv"
     "interactables.csv:cpp_name:GEN:имя константы перечисления InteractId"
     "interactables.csv:kind:GEN:вид поведения из закрытого словаря InteractKind"
@@ -356,6 +356,7 @@ set(GIGA_CSV_COLUMNS
     "interactables.csv:craft_station:LIVE:interact_craft_station"
     "interactables.csv:pose_node:WRITEONLY:.poseNode"
     "interactables.csv:requires:LIVE:container_lock"
+    "interactables.csv:need_item:LIVE:.needItem"
     "interactables.csv:note:GEN:комментарий у строки таблицы interactables.csv"
     # --- data/props.csv: 15 столбцов модели (CANON S32 П4г 2026-12-01) ----
     "props.csv:id:GEN:slug строки props.csv — ключ PropId + kPropIds"

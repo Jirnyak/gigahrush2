@@ -15,12 +15,12 @@ inline constexpr CondId kNoCond = 0xFF;
 inline constexpr std::size_t kCondCount = 2;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
-    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, {}, 202u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_key: ключ в сумке у открывающего
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // agile: ловкость не ниже 2
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
-    "has_key",
+    "own_item",
     "agile",
 }};
 

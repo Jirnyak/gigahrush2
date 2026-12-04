@@ -166,6 +166,10 @@ std::string AppPaths::run_save(int slot) const {
     return join_path(slot_dir(slot), "run.sav");
 }
 
+std::string AppPaths::items_save(int slot) const {
+    return join_path(slot_dir(slot), "items.sav");
+}
+
 std::string AppPaths::floor_save(int slot, int floor) const {
     char buf[48];
     std::snprintf(buf, sizeof buf, "floor_%d.sav", floor);

@@ -4,7 +4,8 @@
 УСЛОВИЕ (CANON S34 Б10): строка — до четырёх атомов через И, у каждого флаг НЕ
 (`!`). Атом пишется `вид:роль:объект:n`; вид и роль — перечислители
 `CondAtomKind` и `CondRole` из src/game/condition_atom.h в нижнем регистре,
-объект — имя строки своей таблицы (вид `bag` — `id` строки data/items.csv,
+объект — имя строки своей таблицы (вид `bag` — `id` строки data/items.csv или
+`@item` — предмет, который называет читатель: нужный предмет навеса,
 вид `attr` — перечислитель `Attr` из src/game/rpg.h), n — порог «не меньше». Читатель называет условие по `id`; номер строки —
 производное генератора, неизвестное имя — отказ генерации.
 
@@ -104,11 +105,15 @@ def main():
             except ValueError:
                 die("%s: threshold %r is not an integer" % (cid, n))
             if kind == "bag":
-                if obj not in item_id:
-                    die("%s: item %r is not an id in data/items.csv" % (cid, obj))
                 if nv < 1:
                     die("%s: bag threshold %d < 1 is always true" % (cid, nv))
-                ref = "ObjectRef{ObjectKind::Item, {}, %du}" % item_id[obj]
+                if obj == "@item":
+                    ref = "ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}"
+                elif obj in item_id:
+                    ref = "ObjectRef{ObjectKind::Item, 0, 0, %du}" % item_id[obj]
+                else:
+                    die("%s: item %r is neither an id in data/items.csv nor @item"
+                        % (cid, obj))
                 attr = 0
             elif kind == "attr":
                 if obj not in attrs:

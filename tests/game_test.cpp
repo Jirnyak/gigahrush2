@@ -1755,7 +1755,7 @@ static void test_item_table() {
     CHECK(weapons == 87);
     CHECK(healers == 12);
     CHECK(armoured == 5);
-    CHECK(spawnable == 352);
+    CHECK(spawnable == 351);
 }
 
 // Depth gating is the greed loop: value rises with depth, and NOT via a hard cut.

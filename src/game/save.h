@@ -175,6 +175,7 @@ struct PropRecord {
     std::uint32_t doorGroup = 0xFFFFFFFFu; // DoorRef (kNoPortal = нет)
     std::uint16_t lightId = kNoLightId;    // строка lights.csv (v10, kNoLightId = нет)
     std::uint16_t interactId = kNoInteractId; // строка interactables.csv (v11, kNoInteractId = нет)
+    ItemId needItem = kInvalidItem;
     Container box{};            // осмыслен только под kPropRecHasContainer
 };
 
@@ -205,7 +206,7 @@ struct FloorEntityState {
 // Проводные ширины записей. Якорь: клетка 3×u8 (макро-координаты — байты по
 // построению) + субвоксель 3×u8 + грань u8 = 7.
 inline constexpr std::size_t kPropRecWire =
-    2 + 1 + 12 + 16 + 1 + 1 + 7 + 4 + 2 + 2;              // 48: +2 lightId (v10), +2 interactId (v11), −4 yaw (v15)
+    2 + 1 + 12 + 16 + 1 + 1 + 7 + 4 + 2 + 2 + 4;          // 52: +4 needItem (v17)
 inline constexpr std::size_t kPropRecContainerWire = 1 + 1 + kInventoryWire; // 450
 inline constexpr std::size_t kPickupRecWire = 4 + 2 + 1 + 12;        // 19
 
@@ -216,7 +217,7 @@ struct FloorModuleKey {
 };
 
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u; // 'G','H','2','F'
-inline constexpr std::uint32_t kFloorFileVersion = 16u;
+inline constexpr std::uint32_t kFloorFileVersion = 17u;
 inline constexpr std::size_t kFloorHeaderWire = 16;
 
 void floor_file_write(const World& w, int floorNumber,
@@ -229,6 +230,18 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
                      std::int32_t* floorOut = nullptr, SaveError* err = nullptr,
                      const FloorModuleKey* expect = nullptr,
                      FloorEntityState* entsOut = nullptr);
+
+struct ItemInstances;
+
+inline constexpr std::uint32_t kItemsMagic = 0x49324847u; // 'G','H','2','I'
+inline constexpr std::uint32_t kItemsFileVersion = 1u;
+inline constexpr std::size_t kItemsHeaderWire = 12;
+inline constexpr std::size_t kItemInstanceWire = 2 + 1 + 2 + 4; // строка, род, этаж, объект привязки
+
+void items_file_write(const ItemInstances& t, std::vector<std::uint8_t>& out);
+
+bool items_file_read(const std::uint8_t* bytes, std::size_t n, ItemInstances& t,
+                     SaveError* err = nullptr);
 
 struct PlayerSnapshot {
     Needs clock{};              // the survival clock; canonical in the pool row

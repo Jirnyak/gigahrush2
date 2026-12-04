@@ -31,6 +31,8 @@
 #include "app/settings_ui.h"
 #include "core/math.h"
 #include "game/mob_table.h"
+#include "game/item_instance.h"
+#include "game/item_need.h"
 #include "core/tick.h"
 #include "core/watch.h"
 #include "core/wrap.h"
@@ -886,9 +888,44 @@ bool read_bytes_file(std::vector<std::uint8_t>& bytes, const char* path) {
     return true;
 }
 
+// таблица экземпляров переживает F9 вместе с файлами этажей: откат счётчика раздал бы чужой ключ тем же номером
+game::ItemInstances g_itemInstances;
+
+void items_save_path(char* out, std::size_t cap) {
+    const std::string p = giga::app::app_paths().items_save(g_saveSlot);
+    std::snprintf(out, cap, "%s", p.c_str());
+}
+
+bool write_items_file() {
+    std::vector<std::uint8_t> bytes;
+    game::items_file_write(g_itemInstances, bytes);
+    char path[1024];
+    items_save_path(path, sizeof path);
+    const bool ok = write_bytes_file(bytes, path);
+    if (!ok) std::fprintf(stderr, "[экземпляр] ОШИБКА записи %s\n", path);
+    return ok;
+}
+
+void load_items_file() {
+    char path[1024];
+    items_save_path(path, sizeof path);
+    std::vector<std::uint8_t> bytes;
+    g_itemInstances.rows.clear();
+    if (!read_bytes_file(bytes, path)) return;
+    game::SaveError err = game::SaveError::None;
+    if (!game::items_file_read(bytes.data(), bytes.size(), g_itemInstances, &err)) {
+        g_itemInstances.rows.clear();
+        std::fprintf(stderr, "[экземпляр] файл отвергнут: %s — таблица пуста\n",
+                     game::save_error_text(err));
+        return;
+    }
+    std::fprintf(stderr, "[экземпляр] загружено %zu\n", g_itemInstances.rows.size());
+}
+
 bool write_run(const game::SaveState& st, const char* path) {
     std::vector<std::uint8_t> bytes;
     game::save_write(st, bytes);
+    if (!write_items_file()) return false;
     return write_bytes_file(bytes, path);
 }
 
@@ -899,6 +936,7 @@ bool write_floor_file(const World& w, int floor,
                       const game::FloorModuleKey& key) {
     const auto t0 = std::chrono::steady_clock::now();
     flush_floor_write();
+    (void)write_items_file();
     const auto t1 = std::chrono::steady_clock::now();
     std::vector<std::uint8_t> bytes;
     game::floor_file_write(w, floor, bytes, &ents, &key);
@@ -931,6 +969,7 @@ void write_floor_file_async(World& w, int floor,
                             game::FloorEntityState ents,
                             game::FloorModuleKey key) {
     flush_floor_write();
+    (void)write_items_file();
     // Страницы уводятся перемещением, не копией: после вызова их у World нет; копия пула — хитч
     const auto t0 = std::chrono::steady_clock::now();
     auto types = std::make_shared<std::vector<CellType>>(w.grid().types());
@@ -1065,7 +1104,7 @@ std::uint32_t refresh_floor_containers(Registry& reg, const World& world,
     return game::spawn_floor_containers(
         reg, world, floorNumber, game::floor_spec(kind_for_floor(floorNumber)), layer,
         /*seed=*/0xC0FFEEu ^ static_cast<std::uint32_t>(floorNumber) * 0x9e3779b9u,
-        /*cap=*/64);
+        /*cap=*/64, &g_itemInstances);
 }
 
 std::uint32_t refresh_floor_mobs(Registry& reg, const World& world, int floorNumber,
@@ -2181,6 +2220,7 @@ int main(int argc, char** argv) {
     };
 
     draw_loading_frame("ПОСЕВ НАСЕЛЕНИЯ И ЗАГРУЗКА ЭТАЖА...", 0.45f);
+    load_items_file();
     register_and_seed_modules();
     load_floor_initial(startFloor, /*applyCliPose=*/true);
 
@@ -2901,6 +2941,7 @@ int main(int argc, char** argv) {
             std::error_code ec;
             std::filesystem::remove_all(giga::app::fs_path_from_utf8(dir), ec);
         }
+        load_items_file();
         streamer.unload(stack, registry, reg, pool, currentFloor);
         reg.clear();
         pool.init();
@@ -3039,6 +3080,7 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "[load] %s\n", saveLine);
             return;
         }
+        load_items_file();
 
         // Останавливаем фоновый бейк/лифт — только после валидации файла.
         nav.cancel();
@@ -3796,10 +3838,12 @@ int main(int argc, char** argv) {
                               "ОШИБКА СОХРАНЕНИЯ: не удалось записать %s", runPath);
             }
             saveLineAt = simTick;
-            std::fprintf(stderr, "[save] %s; тик %llu, вахта %llu, фаза света %d\n",
+            std::fprintf(stderr, "[save] %s; тик %llu, вахта %llu, фаза света %d; "
+                                 "экземпляров предметов %zu из %u\n",
                          saveLine, static_cast<unsigned long long>(simTick),
                          static_cast<unsigned long long>(watch_watch(simTick)),
-                         watch_light_phase(simTick));
+                         watch_light_phase(simTick), g_itemInstances.rows.size(),
+                         game::kItemInstanceCap);
         } else if (saveWanted && liftRide != LiftRide::Idle) {
             saveWanted = false;
             std::snprintf(deedNote, sizeof(deedNote), "Подождите окончания поездки на лифте");
@@ -5321,39 +5365,55 @@ int main(int argc, char** argv) {
                     } else if (!shotActionConsumed && shotAction == "zamok" &&
                                shotFramesSeen >= 450 && reg.valid(player)) {
                         std::uint32_t boxes = 0, locked = 0;
-                        Entity safe = entt::null;
+                        std::vector<Entity> safes;
                         for (auto ce : reg.view<const game::Container, const Transform>()) {
                             if (reg.get<const Transform>(ce).layer != activeLayer) continue;
                             ++boxes;
                             if (game::container_lock(reg, ce) == game::kNoCond) continue;
                             ++locked;
-                            if (safe == entt::null) safe = ce;
+                            safes.push_back(ce);
                         }
+                        std::uint32_t withItem = 0, lyingOnce = 0, openBare = 0,
+                                      openOwn = 0, openForeign = 0;
                         const auto* nr = reg.try_get<game::NpcRef>(player);
-                        if (safe != entt::null && nr != nullptr && pool.valid(nr->id)) {
-                            const game::CondId lock = game::container_lock(reg, safe);
-                            const game::CondCtx cc{&reg, &pool, player};
+                        if (nr != nullptr && pool.valid(nr->id)) {
                             game::Inventory& bag = pool.inventory(nr->id);
                             const game::Inventory saved = bag;
-                            const game::ItemId key = game::item_by_string("key");
-                            for (game::ItemSlot& s : bag.slots)
-                                if (s.item == key) s = game::ItemSlot{};
-                            const bool before = game::cond_eval(cc, lock);
-                            (void)game::inventory_give(bag, key, 1);
-                            const bool after = game::cond_eval(cc, lock);
+                            for (std::size_t k = 0; k < safes.size(); ++k) {
+                                const Entity safe = safes[k];
+                                const game::ItemId own = game::need_item_of(reg, safe);
+                                if (own == game::kInvalidItem) continue;
+                                ++withItem;
+                                std::uint32_t lying = 0;
+                                for (auto ce : reg.view<const game::Container>())
+                                    lying += static_cast<std::uint32_t>(game::inventory_count(
+                                        reg.get<const game::Container>(ce).inv, own));
+                                if (lying == 1) ++lyingOnce;
+                                const game::ItemId foreign =
+                                    safes.size() > 1
+                                        ? game::need_item_of(reg, safes[(k + 1) % safes.size()])
+                                        : game::kInvalidItem;
+                                const game::CondId lock = game::container_lock(reg, safe);
+                                const game::CondCtx cc{&reg, &pool, player, own};
+                                bag.clear();
+                                if (game::cond_eval(cc, lock)) ++openBare;
+                                if (foreign != game::kInvalidItem && foreign != own) {
+                                    (void)game::inventory_give(bag, foreign, 1);
+                                    if (game::cond_eval(cc, lock)) ++openForeign;
+                                    bag.clear();
+                                }
+                                (void)game::inventory_give(bag, own, 1);
+                                if (game::cond_eval(cc, lock)) ++openOwn;
+                            }
                             bag = saved;
-                            std::fprintf(stderr,
-                                         "[замок] ПРИБОР: ящиков %u, под замком %u; "
-                                         "условие %s без ключа %d, с ключом %d; "
-                                         "сумка возвращена, своих ключей %lld\n",
-                                         boxes, locked, game::kCondIds[lock],
-                                         before ? 1 : 0, after ? 1 : 0,
-                                         static_cast<long long>(
-                                             game::inventory_count(bag, key)));
-                        } else {
-                            std::fprintf(stderr, "[замок] ПРИБОР: ящиков %u, под замком %u\n",
-                                         boxes, locked);
                         }
+                        std::fprintf(stderr,
+                                     "[замок] ПРИБОР: ящиков %u, под замком %u, с нужным "
+                                     "предметом %u; предмет лежит ровно в одном ящике у %u; "
+                                     "открыто без него %u, своим %u, чужим %u; экземпляров "
+                                     "в таблице %zu\n",
+                                     boxes, locked, withItem, lyingOnce, openBare, openOwn,
+                                     openForeign, g_itemInstances.rows.size());
                         shotActionConsumed = true;
                     } else if (shotAction == "perki" && shotFramesSeen >= 450) {
                         const game::PerkId mark = [] {
@@ -6680,7 +6740,9 @@ int main(int argc, char** argv) {
                                     ? game::container_lock(reg, bestBox)
                                     : game::kNoCond;
                             if (bestBox != entt::null &&
-                                !game::cond_eval({&reg, &pool, player}, lock)) {
+                                !game::cond_eval({&reg, &pool, player,
+                                                  game::need_item_of(reg, bestBox)},
+                                                 lock)) {
                                 handled = true;
                                 std::snprintf(deedNote, sizeof deedNote, "Заперто.");
                                 deedNoteAt = simTick;
@@ -7363,8 +7425,17 @@ int main(int argc, char** argv) {
                 activeLayer != kInvalidLayer) {
                 if (const char* what = game::focus_prompt(
                         g_focus, stack.layer(activeLayer), doors, &reg)) {
-                    std::snprintf(interactBuf, sizeof interactBuf, "[%s]  %s",
-                                  bind_key("interact"), what);
+                    const game::ItemId need =
+                        g_focus.what == game::Focus::What::Entity
+                            ? game::need_item_of(reg, g_focus.entity)
+                            : game::kInvalidItem;
+                    if (need != game::kInvalidItem)
+                        std::snprintf(interactBuf, sizeof interactBuf, "[%s]  %s № %u",
+                                      bind_key("interact"), what,
+                                      static_cast<unsigned>(game::item_inst(need)));
+                    else
+                        std::snprintf(interactBuf, sizeof interactBuf, "[%s]  %s",
+                                      bind_key("interact"), what);
                     hctx.interactPrompt = interactBuf;
                 }
             }
@@ -7907,6 +7978,7 @@ int main(int argc, char** argv) {
                 game::Equipped& peq =
                     reg.get_or_emplace<game::Equipped>(player);
                 InvUiPolicy policy{};  // self-режим: см. [inventory.md]
+                policy.instances = &g_itemInstances;
                 policy.allowUse = true;
 
                 game::Container* boxC = nullptr;

@@ -24,6 +24,7 @@ struct AppPaths {
     std::string slot_dir(int slot) const;
     std::string run_save(int slot) const;
     std::string floor_save(int slot, int floor) const;
+    std::string items_save(int slot) const;
     std::string light_vis_dir() const;
     std::string light_vis_file(std::uint64_t key) const;
     std::string keybinds_file() const;

@@ -72,6 +72,14 @@ inline std::int64_t inventory_count(const Inventory& inv, ItemId item,
     return n;
 }
 
+// только для вопроса «есть ли такой вообще»: кто потом снимает предмет, считает точно, иначе дюп
+inline std::int64_t inventory_count_of_row(const Inventory& inv, ItemId item) {
+    std::int64_t n = 0;
+    for (const ItemSlot& s : inv.slots)
+        if (s.item != kInvalidItem && item_row(s.item) == item_row(item)) n += s.count;
+    return n;
+}
+
 } // namespace giga::game
 
 #include "core/po2.h"

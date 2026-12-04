@@ -829,7 +829,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              u8(ItemCategory::Food), u8(EquipSlot::None),
              u8(UseEffect::Feed), {0, 0, 0, 0, 0, 0}, 0 },
     // [201] id 202  key  (30 g)
-    ItemDef{ 50, 30, 350, 0, 1, 0, 65535,
+    ItemDef{ 50, 30, 0, 0, 1, 0, 65535,
              u8(ItemCategory::Key), u8(EquipSlot::None),
              u8(UseEffect::None), {0, 0, 0, 0, 0, 0}, 0 },
     // [202] id 203  key_tutorial_apartment  (30 g)

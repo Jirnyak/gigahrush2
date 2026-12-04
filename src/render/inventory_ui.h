@@ -4,6 +4,7 @@
 
 #include "game/equip.h"
 #include "game/inventory.h"
+#include "game/item_instance.h"
 
 namespace giga {
 
@@ -42,6 +43,7 @@ struct InvUiPolicy {
     std::uint64_t otherMarks = 0;  // ...и чужой
     const char* dealLine = nullptr;  // строка баланса; амбер при dealOk
     bool dealOk = false;             // сделка подписуема (красит строку/T)
+    const game::ItemInstances* instances = nullptr;
 };
 
 InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,

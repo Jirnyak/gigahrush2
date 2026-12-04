@@ -1,3 +1,3 @@
 id,atoms,note
-has_key,bag:self:key:1,ключ в сумке у открывающего
+own_item,bag:self:@item:1,предмет этого навеса (ключ своего замка) в сумке у открывающего
 agile,attr:self:agi:2,ловкость не ниже 2

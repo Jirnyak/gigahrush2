@@ -52,10 +52,13 @@ inline constexpr std::uint32_t kContainerFloorMin = 24;
 // Half-extents of the drawn box, metres.
 inline constexpr vec3 kContainerHalf{0.55f, 0.55f, 0.45f};
 
+struct ItemInstances;
+
 std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
                                      int floorNumber, const FloorSpec& spec,
                                      LayerId layer, std::uint32_t seed,
-                                     std::uint32_t cap);
+                                     std::uint32_t cap,
+                                     ItemInstances* inst = nullptr);
 
 bool container_mark_opened(Registry& reg, Entity e, Container& c);
 

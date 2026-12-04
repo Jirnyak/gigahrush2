@@ -347,6 +347,19 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         const game::ItemDef& d = game::item_def(sel.item);
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + cardInnerW);
         ImGui::TextColored(kPhosphor, "%s", game::item_name(sel.item));
+        if (game::item_inst(sel.item) != 0) {
+            const game::ItemInstance* in =
+                policy.instances != nullptr
+                    ? game::item_instance_of(*policy.instances, sel.item)
+                    : nullptr;
+            if (in != nullptr && in->bound.kind == game::ObjectKind::Room)
+                ImGui::TextColored(kAmber, "№ %u · этаж %d",
+                                   static_cast<unsigned>(game::item_inst(sel.item)),
+                                   static_cast<int>(in->bound.floor));
+            else
+                ImGui::TextColored(kAmber, "№ %u",
+                                   static_cast<unsigned>(game::item_inst(sel.item)));
+        }
         ImGui::TextColored(kDim, "%u г | %d руб.%s", d.massG, d.value,
                            d.stackMax > 1 ? " | стек" : "");
         char combat[96];

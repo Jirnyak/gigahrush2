@@ -6,45 +6,45 @@ namespace giga::game {
 
 const std::array<InteractDef, kInteractCount> kInteractTable = {{
     // [0] terminal
-    InteractDef{"terminal", "СЕТЕВОЙ ТЕРМИНАЛ", "", InteractKind::Terminal, 4u, kNoCond},
+    InteractDef{"terminal", "СЕТЕВОЙ ТЕРМИНАЛ", "", InteractKind::Terminal, 4u, kNoCond, 0u},
     // [1] electrical_shield
-    InteractDef{"electrical_shield", "САБОТАЖ ЭЛЕКТРОЩИТА", "", InteractKind::ElectricalShield, 255u, kNoCond},
+    InteractDef{"electrical_shield", "САБОТАЖ ЭЛЕКТРОЩИТА", "", InteractKind::ElectricalShield, 255u, kNoCond, 0u},
     // [2] light_bulb
-    InteractDef{"light_bulb", "ЛАМПОЧКА", "", InteractKind::LightBulb, 255u, kNoCond},
+    InteractDef{"light_bulb", "ЛАМПОЧКА", "", InteractKind::LightBulb, 255u, kNoCond, 0u},
     // [3] corpse
-    InteractDef{"corpse", "ОБЫСКАТЬ ТРУП", "", InteractKind::Corpse, 255u, kNoCond},
+    InteractDef{"corpse", "ОБЫСКАТЬ ТРУП", "", InteractKind::Corpse, 255u, kNoCond, 0u},
     // [4] loot
-    InteractDef{"loot", "ПОДОБРАТЬ", "", InteractKind::Loot, 255u, kNoCond},
+    InteractDef{"loot", "ПОДОБРАТЬ", "", InteractKind::Loot, 255u, kNoCond, 0u},
     // [5] npc
-    InteractDef{"npc", "ПОГОВОРИТЬ", "", InteractKind::Npc, 255u, kNoCond},
+    InteractDef{"npc", "ПОГОВОРИТЬ", "", InteractKind::Npc, 255u, kNoCond, 0u},
     // [6] crate
-    InteractDef{"crate", "ОБЫСКАТЬ ЯЩИК", "", InteractKind::Crate, 255u, kNoCond},
+    InteractDef{"crate", "ОБЫСКАТЬ ЯЩИК", "", InteractKind::Crate, 255u, kNoCond, 0u},
     // [7] lift_call
-    InteractDef{"lift_call", "ВЫЗВАТЬ ЛИФТ", "", InteractKind::LiftCall, 255u, kNoCond},
+    InteractDef{"lift_call", "ВЫЗВАТЬ ЛИФТ", "", InteractKind::LiftCall, 255u, kNoCond, 0u},
     // [8] lift_panel
-    InteractDef{"lift_panel", "ПУЛЬТ ЛИФТА", "", InteractKind::LiftPanel, 255u, kNoCond},
+    InteractDef{"lift_panel", "ПУЛЬТ ЛИФТА", "", InteractKind::LiftPanel, 255u, kNoCond, 0u},
     // [9] workbench
-    InteractDef{"workbench", "ВЕРСТАК", "", InteractKind::Workbench, 1u, kNoCond},
+    InteractDef{"workbench", "ВЕРСТАК", "", InteractKind::Workbench, 1u, kNoCond, 0u},
     // [10] lathe
-    InteractDef{"lathe", "СТАНОК", "", InteractKind::Lathe, 2u, kNoCond},
+    InteractDef{"lathe", "СТАНОК", "", InteractKind::Lathe, 2u, kNoCond, 0u},
     // [11] lab_bench
-    InteractDef{"lab_bench", "ЛАБСТОЛ", "", InteractKind::LabBench, 3u, kNoCond},
+    InteractDef{"lab_bench", "ЛАБСТОЛ", "", InteractKind::LabBench, 3u, kNoCond, 0u},
     // [12] serve
-    InteractDef{"serve", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u, kNoCond},
+    InteractDef{"serve", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u, kNoCond, 0u},
     // [13] kitchen_stove
-    InteractDef{"kitchen_stove", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u, kNoCond},
+    InteractDef{"kitchen_stove", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u, kNoCond, 0u},
     // [14] kitchen_table
-    InteractDef{"kitchen_table", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u, kNoCond},
+    InteractDef{"kitchen_table", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u, kNoCond, 0u},
     // [15] toilet_pan
-    InteractDef{"toilet_pan", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u, kNoCond},
+    InteractDef{"toilet_pan", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u, kNoCond, 0u},
     // [16] bed_cot
-    InteractDef{"bed_cot", "ИСПОЛЬЗОВАТЬ", "bed", InteractKind::Serve, 255u, kNoCond},
+    InteractDef{"bed_cot", "ИСПОЛЬЗОВАТЬ", "bed", InteractKind::Serve, 255u, kNoCond, 0u},
     // [17] sofa
-    InteractDef{"sofa", "ИСПОЛЬЗОВАТЬ", "seat", InteractKind::Serve, 255u, kNoCond},
+    InteractDef{"sofa", "ИСПОЛЬЗОВАТЬ", "seat", InteractKind::Serve, 255u, kNoCond, 0u},
     // [18] sink
-    InteractDef{"sink", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u, kNoCond},
+    InteractDef{"sink", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u, kNoCond, 0u},
     // [19] safe
-    InteractDef{"safe", "ОТКРЫТЬ СЕЙФ", "", InteractKind::Crate, 255u, 0},
+    InteractDef{"safe", "ОТКРЫТЬ СЕЙФ", "", InteractKind::Crate, 255u, 0, 202u},
 }};
 
 const std::array<const char*, kInteractCount> kInteractIds = {{

@@ -19,8 +19,9 @@ VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
 OUT_H = os.path.join(REPO, "src", "game", "interact_table.h")
 OUT_CPP = os.path.join(REPO, "src", "game", "interact_table.cpp")
 CONDITIONS_CSV = os.path.join(REPO, "data", "conditions.csv")
+ITEMS_CSV = os.path.join(REPO, "data", "items.csv")
 EXPECTED_COLS = ["id", "cpp_name", "kind", "prompt", "verbs", "craft_station",
-                 "pose_node", "requires", "note"]
+                 "pose_node", "requires", "need_item", "note"]
 
 # Append-only closed behavior kinds (never reorder 0..12).
 INTERACT_KINDS = (
@@ -93,8 +94,13 @@ def main():
     if not rows:
         die("no rows")
     with open(CONDITIONS_CSV, encoding="utf-8", newline="") as fh:
-        conds = {(r["id"] or "").strip(): i
-                 for i, r in enumerate(csv.DictReader(fh))}
+        cond_rows = list(csv.DictReader(fh))
+    conds = {(r["id"] or "").strip(): i for i, r in enumerate(cond_rows)}
+    cond_wants_item = {(r["id"] or "").strip(): "@item" in (r["atoms"] or "")
+                       for r in cond_rows}
+    with open(ITEMS_CSV, encoding="utf-8", newline="") as fh:
+        item_row = {(r["id"] or "").strip(): i + 1
+                    for i, r in enumerate(csv.DictReader(fh))}
     verbs = load_verbs()
     craft_k = verbs.get("craft")
     if craft_k is None:
@@ -143,6 +149,20 @@ def main():
                 % (sid, need_tok, kind, ", ".join(LOCK_READERS)))
         need = str(conds[need_tok]) if need_tok else "kNoCond"
 
+        # Нужный предмет навеса: строка-родитель экземпляра, который сборщик рождает
+        # каждому навесу этой строки. Без условия его никто не спросит — отказ.
+        item_tok = (r.get("need_item") or "").strip()
+        if item_tok and item_tok not in item_row:
+            die("%r: need_item %r is not an id in data/items.csv" % (sid, item_tok))
+        if bool(item_tok) != bool(need_tok and cond_wants_item[need_tok]):
+            die("%r: need_item %r and requires %r disagree — a lock that asks @item "
+                "needs a born item, and a born item needs a lock that asks @item"
+                % (sid, item_tok, need_tok))
+        if item_tok and kind not in LOCK_READERS:
+            die("%r: need_item %r on kind %s — only %s births the item today"
+                % (sid, item_tok, kind, ", ".join(LOCK_READERS)))
+        need_item = item_row[item_tok] if item_tok else 0
+
         kord = KIND_ORD[kind]
         if kind_default_row[kord] == len(rows):
             kind_default_row[kord] = i
@@ -151,7 +171,7 @@ def main():
         names.append(cname)
         verb_vecs.append(vec)
         craft_stations.append(station)
-        defs.append((sid, prompt, pose_node, kind, station, need))
+        defs.append((sid, prompt, pose_node, kind, station, need, need_item))
 
     for k, row_idx in zip(INTERACT_KINDS, kind_default_row):
         if row_idx >= len(rows):
@@ -205,6 +225,7 @@ struct InteractDef {
     InteractKind kind;
     std::uint8_t craftStation;
     CondId need;
+    std::uint16_t needItem;
 };
 
 extern const std::array<InteractDef, kInteractCount> kInteractTable;
@@ -260,10 +281,11 @@ namespace giga::game {
 
 const std::array<InteractDef, kInteractCount> kInteractTable = {{
 """)
-        for i, (sid, prompt, pose_node, kind, station, need) in enumerate(defs):
+        for i, (sid, prompt, pose_node, kind, station, need, need_item) in enumerate(defs):
             fh.write('    // [%d] %s\n' % (i, sid))
-            fh.write('    InteractDef{"%s", "%s", "%s", InteractKind::%s, %du, %s},\n'
-                     % (esc(sid), esc(prompt), esc(pose_node), kind, station, need))
+            fh.write('    InteractDef{"%s", "%s", "%s", InteractKind::%s, %du, %s, %du},\n'
+                     % (esc(sid), esc(prompt), esc(pose_node), kind, station, need,
+                        need_item))
         fh.write("}};\n\nconst std::array<const char*, kInteractCount> kInteractIds = {{\n")
         for sid in sids:
             fh.write('    "%s",\n' % esc(sid))

@@ -6,6 +6,8 @@
 #include "core/wrap.h"
 #include "core/rng.h"
 #include "ecs/components.h"
+#include "game/item_instance.h"
+#include "game/item_need.h"
 #include "game/room_supply.h"
 #include "game/prop_system.h"
 #include "world/anchor.h"
@@ -178,7 +180,7 @@ Container roll_container(ContainerKind kind, int floorZ, std::uint32_t seed) {
 std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
                                      int floorNumber, const FloorSpec& spec,
                                      LayerId layer, std::uint32_t seed,
-                                     std::uint32_t cap) {
+                                     std::uint32_t cap, ItemInstances* inst) {
     if (!crates_wanted(spec)) return 0;
     // НАСТОЯЩИЕ комнаты этажа (rooms-object F): ящик селится в объявленной
     // модулем комнате — случайная комната, место в ней даёт дверь постановки.
@@ -192,6 +194,8 @@ std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
     if (cap && want > cap) want = cap;
 
     std::uint32_t made = 0, noSpot = 0, wet = 0, refused = 0, locked = 0;
+    std::vector<std::pair<Entity, RoomId>> needy;
+    std::vector<Entity> open;
     StandSpot spot;
     for (std::uint32_t i = 0; i < want; ++i) {
         const std::uint32_t h = giga::hash_u32(seed ^ (i * 0x85ebca6bu));
@@ -226,11 +230,35 @@ std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
         reg.emplace<Container>(
             e, roll_in_room(kind, floorNumber, giga::hash_u32(h ^ 0xc2b2ae35u)));
         if (container_lock(reg, e) != kNoCond) ++locked;
+        else open.push_back(e);
+        if (interact_def(container_interact(kind)).needItem != 0)
+            needy.emplace_back(e, id);
         ++made;
     }
+    std::uint32_t born = 0, homeless = 0;
+    if (inst != nullptr) {
+        for (std::size_t k = 0; k < needy.size(); ++k) {
+            const auto [e, room] = needy[k];
+            const InteractId row = reg.get<const Interactable>(e).row;
+            const ItemId item = item_born(
+                *inst, item_of_row(interact_def(row).needItem),
+                ObjectRef{ObjectKind::Room, 0, static_cast<std::int16_t>(floorNumber),
+                          static_cast<std::uint32_t>(room)});
+            if (item == kInvalidItem) continue;
+            reg.emplace<NeedItem>(e, NeedItem{item});
+            ++born;
+            const std::uint32_t pick = giga::hash_u32(
+                seed ^ 0x6b6579u ^ (static_cast<std::uint32_t>(k) * 0x9e3779b9u));
+            if (open.empty() ||
+                inventory_give(reg.get<Container>(open[pick % open.size()]).inv,
+                               item, 1) != 0)
+                ++homeless;
+        }
+    }
     std::printf("[crates] floor %d: %u of %u (no spot %u, wet %u, refused %u), "
-                "под замком %u\n",
-                floorNumber, made, want, noSpot, wet, refused, locked);
+                "под замком %u, предметов замков рождено %u (без ящика %u)\n",
+                floorNumber, made, want, noSpot, wet, refused, locked, born,
+                homeless);
     return made;
 }
 

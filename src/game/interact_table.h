@@ -71,6 +71,7 @@ struct InteractDef {
     InteractKind kind;
     std::uint8_t craftStation;
     CondId need;
+    std::uint16_t needItem;
 };
 
 extern const std::array<InteractDef, kInteractCount> kInteractTable;
