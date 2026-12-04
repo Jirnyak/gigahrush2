@@ -2,6 +2,7 @@
 
 #include "ecs/registry.h"
 #include "game/interact_table.h"
+#include "game/inventory.h"
 #include "game/room.h"
 #include "world/level_stack.h"
 
@@ -9,7 +10,7 @@ namespace giga::game {
 
 // Вклад предмета в ЗАПАС комнаты: countDelta со знаком (лёг +, взят −).
 // room == kNoRoom (коридор) — законный no-op: у прохода запаса нет.
-void supply_add_item(FloorRooms& fr, RoomId room, std::uint16_t item,
+void supply_add_item(FloorRooms& fr, RoomId room, ItemId item,
                      int countDelta);
 
 void supply_add_interact(FloorRooms& fr, RoomId room, InteractId id, int sign);
@@ -23,7 +24,7 @@ std::uint64_t rooms_supply_print(const FloorRooms& fr, std::uint32_t& rooms);
 
 FloorRooms* rooms_in_ctx(Registry& reg);
 
-void supply_item_at(Registry& reg, const vec3& pos, std::uint16_t item,
+void supply_item_at(Registry& reg, const vec3& pos, ItemId item,
                     int countDelta);
 
 void supply_interact_at(Registry& reg, const vec3& pos, InteractId id, int sign);

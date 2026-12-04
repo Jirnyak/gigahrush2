@@ -2391,7 +2391,7 @@ static void test_craft_hang_live_path() {
     CHECK(rid != game::kInvalidItem);
     game::CraftingState st;
     game::craft_init(st);
-    const std::size_t bit = static_cast<std::size_t>(rid) - 1;
+    const std::size_t bit = static_cast<std::size_t>(game::item_row(rid)) - 1;
     st.known[bit >> 6] |= (1ull << (bit & 63));
     for (std::size_t m = 0; m < game::kCraftMaterials; ++m)
         st.mat[m] = game::craft_recipe(rid).comp[m];

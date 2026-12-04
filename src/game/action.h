@@ -6,6 +6,7 @@
 
 #include "core/tick.h"
 #include "game/action_table.h"
+#include "game/inventory.h"
 
 namespace giga::game {
 
@@ -24,7 +25,7 @@ struct ActWindow {
     std::uint16_t applyTicks = 0; // контактный кадр внутри окна (<= durTicks)
     ActionId action = 0;         // строка actions.csv; осмыслен при durTicks > 0
     std::uint8_t applied = 0;    // контактный кадр уже снят (одноразовость)
-    std::uint16_t item = 0;
+    ItemId item = kInvalidItem;
 };
 
 struct Acting {
@@ -108,7 +109,7 @@ inline BreakResult break_flow(Acting& a, ActSlot s, std::uint8_t reason) {
 // отказ по act_open, не act_busy: перезапись окна с неснятым эффектом теряет эффект молча
 inline bool acting_begin(Acting& a, ActSlot s, ActionId id,
                          std::uint32_t durTicks, std::uint32_t applyTicks,
-                         std::uint64_t tick, std::uint16_t item = 0) {
+                         std::uint64_t tick, ItemId item = kInvalidItem) {
     if (id >= kActionCount) return false; // глагола без строки не бывает
     ActWindow& w = act_slot(a, s);
     if (act_open(w, tick)) return false;
@@ -128,7 +129,7 @@ inline bool acting_begin(Acting& a, ActSlot s, ActionId id,
 // дверь, один перевод ([core/tick.h] ms_to_ticks: вверх, и это замер).
 inline bool acting_begin_ms(Acting& a, ActSlot s, ActionId id,
                             std::uint32_t durMs, std::uint32_t applyMs,
-                            std::uint64_t tick, std::uint16_t item = 0) {
+                            std::uint64_t tick, ItemId item = kInvalidItem) {
     return acting_begin(a, s, id, ms_to_ticks(durMs), ms_to_ticks(applyMs),
                         tick, item);
 }
@@ -160,7 +161,7 @@ inline bool acting_applied(const Acting& a, ActSlot s) {
 }
 
 // Проводная ширина окна в сейве: startTick u64 + dur u16 + apply u16 + action u8 + applied u8 + item u16.
-inline constexpr std::size_t kActingWire = kActSlotCount * (8 + 2 + 2 + 1 + 1 + 2);
+inline constexpr std::size_t kActingWire = kActSlotCount * (8 + 2 + 2 + 1 + 1 + 4);
 
 // открыто, а не занято: окно с неоплаченным контактом, кончившееся на тике сейва, иначе теряет эффект
 inline bool acting_open(const Acting& a, std::uint64_t tick) {
@@ -180,7 +181,7 @@ static_assert(std::is_trivially_copyable_v<Acting>,
 
 #include "core/row_law.h"
 
-GIGA_ROW_BYTES(giga::game::ActWindow, 16);
-GIGA_ROW_BYTES(giga::game::Acting, 48);
+GIGA_ROW_BYTES(giga::game::ActWindow, 24);
+GIGA_ROW_BYTES(giga::game::Acting, 72);
 
 GIGA_ROW(giga::game::BreakResult);

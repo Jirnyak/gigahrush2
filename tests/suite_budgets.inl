@@ -68,10 +68,10 @@ static void pool_cost_per_head() {
     const std::size_t eager = pool.resident_bytes();
     CHECK(eager != 0);   // the 0.0 B/head trap, pinned shut
     check_budget("pool_eager_bytes", static_cast<double>(eager),
-                 512.0 * 1024.0 * 1024.0, "B");
+                 640.0 * 1024.0 * 1024.0, "B");
     check_budget("pool_eager_bytes_per_row",
                  static_cast<double>(eager) / static_cast<double>(kNpcPoolSize),
-                 512.0, "B");
+                 640.0, "B");
 
     constexpr std::uint32_t kHeads = 4096u;
     bool allSpawned = true;

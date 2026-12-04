@@ -100,7 +100,7 @@ SaveState busy_run() {
     st.craft.mat[3] = 222u;
     st.craft.mat[7] = 333u;
     st.craft.tier = 2u;
-    for (ItemId id = 1; id <= kCraftRecipeCount; ++id) {
+    for (const ItemId id : item_rows()) {
         if (craft_learn(st.craft, id)) break;
     }
 
@@ -108,12 +108,12 @@ SaveState busy_run() {
     // section cannot hide behind zero defaults.
     st.hasRanged = 1;
     st.ranged.hand[0].magCount = 7u;   // v21: две руки, обе в раундтрипе
-    st.ranged.hand[0].weapon = 1; // any non-zero ItemId; table drift is separate
+    st.ranged.hand[0].weapon = item_of_row(1); // any non-zero ItemId; table drift is separate
     st.ranged.hand[1].magCount = 3u;
-    st.ranged.hand[1].weapon = 2;
-    st.acting.slot[0] = ActWindow{5'000'000'089ull, 57u, 0u, kActReload, 0u, 11u};
-    st.acting.slot[1] = ActWindow{5'000'000'118ull, 9u, 0u, kActShoot, 0u, 22u};
-    st.acting.slot[2] = ActWindow{5'000'000'091ull, 43u, 7u, kActSwing, 1u, 33u};
+    st.ranged.hand[1].weapon = item_of_row(2);
+    st.acting.slot[0] = ActWindow{5'000'000'089ull, 57u, 0u, kActReload, 0u, item_of_row(11u)};
+    st.acting.slot[1] = ActWindow{5'000'000'118ull, 9u, 0u, kActShoot, 0u, item_of_row(22u)};
+    st.acting.slot[2] = ActWindow{5'000'000'091ull, 43u, 7u, kActSwing, 1u, item_of_row(33u)};
     st.ranged.shots = 42u;
     st.ranged.hits = 11u;
     st.kills = 99u;
@@ -158,8 +158,8 @@ void same_run(const SaveState& a, const SaveState& b) {
 
     // Padding-free structs, so a raw byte compare is exact rather than optimistic.
     static_assert(sizeof(Needs) == 8 * 4 + 1 + 3, "Needs has no implicit padding");
-    static_assert(sizeof(Inventory) == 64 * 6,
-                  "Inventory: 6 B cells since the v14 u16 count; the pad byte is\n"
+    static_assert(sizeof(Inventory) == 64 * 8,
+                  "Inventory: 8 B cells, u32 ItemId; the pad byte is\n"
                   "explicit ([inventory.h]), so a raw compare is still exact");
     CHECK(std::memcmp(&a.player.clock, &b.player.clock, sizeof(Needs)) == 0);
     CHECK(std::memcmp(&a.player.inv, &b.player.inv, sizeof(Inventory)) == 0);
@@ -235,18 +235,18 @@ void same_run(const SaveState& a, const SaveState& b) {
 void wire_layout() {
     static_assert(kSaveHeaderWire == 64);
     static_assert(kCraftingWire == 89);
-    static_assert(kRangedWire == 16);  // v28: таймеры рук ушли в снимок окон
-    static_assert(kActingWire == 48);
-    static_assert(kCombatSaveWire == 69);
+    static_assert(kRangedWire == 20);
+    static_assert(kActingWire == 54);
+    static_assert(kCombatSaveWire == 79);
     static_assert(kSamosborWire == 17);
     static_assert(kFastTravelWire == 32);
-    static_assert(kSaveFixedWire == 600 + kEffectWire);
+    static_assert(kSaveFixedWire == 738 + kEffectWire);
     static_assert(kFactionWire == 36);
-    static_assert(save_bytes_for() == 700 + kEffectWire);
-    static_assert(save_bytes_for(100, 50) == 700 + kEffectWire + 150);
+    static_assert(save_bytes_for() == 838 + kEffectWire);
+    static_assert(save_bytes_for(100, 50) == 838 + kEffectWire + 150);
     static_assert(kFactWire == 25);
     static_assert(kFactWire != sizeof(Fact));
-    static_assert(save_bytes_for(0, 0, 3) == 700 + kEffectWire + 75);
+    static_assert(save_bytes_for(0, 0, 3) == 838 + kEffectWire + 75);
 
     std::vector<std::uint8_t> bytes;
     SaveState empty;
@@ -742,7 +742,7 @@ void floor_records_survive_a_restart() {
             c.opened = true;
             ++emptiedByHand;
         } else if ((i % 5) == 0) {
-            c.inv.slots[0].item = 40;            // a worn bandage stack, deposited
+            c.inv.slots[0].item = item_of_row(40);            // a worn bandage stack, deposited
             c.inv.slots[0].count = 3;
             c.inv.slots[0].condition = 77;
             ++depositedInto;
@@ -768,7 +768,7 @@ void floor_records_survive_a_restart() {
         c.bodyHalf = vec3{0.4f, 0.4f, 0.9f}; // силуэт живого — его несёт запись
         reg.emplace<Corpse>(ce, c);
         Container cb{};
-        cb.inv.slots[0] = ItemSlot{40, 2, 200};
+        cb.inv.slots[0] = ItemSlot{item_of_row(40), 2, 200};
         cb.inv.slots[1] = ItemSlot{kItemRuble, 650, 255};
         reg.emplace<Container>(ce, cb);
     }
@@ -851,7 +851,7 @@ void floor_records_survive_a_restart() {
         } else {
             ++shutNow;
         }
-        if (c.inv.slots[0].item == 40 && c.inv.slots[0].count == 3 && c.inv.slots[0].condition == 77) ++deposits;
+        if (c.inv.slots[0].item == item_of_row(40) && c.inv.slots[0].count == 3 && c.inv.slots[0].condition == 77) ++deposits;
     }
     CHECK(matched == static_cast<std::size_t>(made));
     CHECK(openNow >= static_cast<std::size_t>(emptiedByHand));
@@ -870,7 +870,7 @@ void floor_records_survive_a_restart() {
             CHECK(c.mobKind == 7);
             CHECK(!c.searched);
             const Inventory& ci = reg.get<const Container>(e).inv;
-            CHECK(ci.slots[0].item == 40 && ci.slots[0].count == 2 &&
+            CHECK(ci.slots[0].item == item_of_row(40) && ci.slots[0].count == 2 &&
                   ci.slots[0].condition == 200);
             CHECK(ci.slots[1].item == kItemRuble && ci.slots[1].count == 650);
             CHECK(t.pos.x == corpsePos.x && t.pos.y == corpsePos.y &&

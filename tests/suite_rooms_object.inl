@@ -202,9 +202,9 @@ static void test_rooms_supply_oracle() {
     // ВЫВЕДЕНЫ из use_a и value_rub — не нули и согласованы с items.csv.
     const ItemId bread = item_by_string("bread");
     CHECK(bread != kInvalidItem);
-    CHECK(kItemVerbs[bread - 1][kVerbEat] > 0);
-    CHECK(kItemVerbs[bread - 1][kVerbProfit] ==
-          static_cast<std::int16_t>(kItemTable[bread - 1].value));
+    CHECK(item_verbs(bread)[kVerbEat] > 0);
+    CHECK(item_verbs(bread)[kVerbProfit] ==
+          static_cast<std::int16_t>(item_def(bread).value));
     bool interactProvides = false;
     for (std::size_t i = 0; i < kInteractCount; ++i)
         interactProvides = interactProvides || kInteractVerbs[i][kVerbSleep] > 0;

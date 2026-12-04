@@ -31,7 +31,7 @@ static void test_economy_all() {
         led.banked = 500;
         Inventory full{};
         ItemId one = kInvalidItem;
-        for (ItemId i = 1; i <= kItemCount; ++i)
+        for (const ItemId i : item_rows())
             if (i != kItemRuble && item_def(i).stackMax == 1) { one = i; break; }
         CHECK(one != kInvalidItem);
         for (int i = 0; i < kInvSlots; ++i) full.slots[i] = ItemSlot{one, 1};

@@ -1867,7 +1867,7 @@ bool player_melee_step(Registry& reg, NpcPool& pool, EventBus& bus, LayerId laye
     if (acting_busy(act, ActSlot::Body, tick)) return false;
 
     const MeleeDef* wp = &unarmed_melee();
-    ItemId heldWeapon = 0;  // 0 = bare hands sentinel [item_table.h]
+    ItemId heldWeapon = kInvalidItem;
     NpcId selfId = kInvalidNpc;
     const Equipped* selfEq = reg.try_get<Equipped>(self);
     std::uint8_t weaponCond = 255;  // fists: mint by definition
@@ -1901,7 +1901,7 @@ bool player_melee_step(Registry& reg, NpcPool& pool, EventBus& bus, LayerId laye
                          static_cast<unsigned>(rs->attr[0]),
                          static_cast<unsigned>(rs->attr[1]),
                          static_cast<unsigned>(rs->level),
-                         static_cast<unsigned>(heldWeapon));
+                         static_cast<unsigned>(item_bits(heldWeapon)));
         }
     }
     swingDmg = wear_damage_scale(swingDmg, weaponCond);

@@ -69,7 +69,7 @@ Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
         std::fprintf(stderr,
                      "[loot] spawn_pickup: предмет %u вне таблицы (1..%u) — "
                      "пикап не создан; источник — запись снимка этажа\n",
-                     static_cast<unsigned>(id),
+                     static_cast<unsigned>(item_bits(id)),
                      static_cast<unsigned>(kItemCount));
         return entt::null;
     }
@@ -159,7 +159,7 @@ PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,
     r.gained = item_def(p.item).value * static_cast<std::int32_t>(placed);
 
     // `a` = from (the world, kInvalidNpc), `b` = to, `c` = item id.
-    bus.publish(EventType::ItemTransferred, kInvalidNpc, to, p.item, tick);
+    bus.publish(EventType::ItemTransferred, kInvalidNpc, to, item_bits(p.item), tick);
     if (unplaced == 0) {
         reg.destroy(pickup);
         r.destroyed = true;
@@ -196,7 +196,7 @@ std::int16_t apply_heal_slot(NpcPool& pool, EventBus& bus, NpcId selfId,
 
     const ItemId used = inv.slots[slot].item;
     if (--inv.slots[slot].count == 0) inv.slots[slot] = ItemSlot{};
-    bus.publish(EventType::ItemTransferred, selfId, kInvalidNpc, used, tick);
+    bus.publish(EventType::ItemTransferred, selfId, kInvalidNpc, item_bits(used), tick);
     return healed;
 }
 
@@ -304,7 +304,7 @@ CorpseLootResult loot_corpse_interact(Registry& reg, NpcPool& pool, EventBus& bu
                 item_def(sl.item).value * static_cast<std::int32_t>(moved);
             res.itemsTaken++;
             bus.publish(EventType::ItemTransferred, kInvalidNpc, selfId,
-                        sl.item, tick);
+                        item_bits(sl.item), tick);
             sl.count = unplaced;
             if (sl.count == 0) sl = ItemSlot{};
         }

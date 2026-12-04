@@ -191,7 +191,7 @@ inline constexpr float kMuzzleForward = 1.7f;
 
 struct GunHand {
     std::uint16_t magCount = 0;
-    ItemId weapon = 0;
+    ItemId weapon = kInvalidItem;
 };
 
 struct PlayerRanged {

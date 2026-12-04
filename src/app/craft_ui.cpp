@@ -69,7 +69,7 @@ void draw_crafting_window_ui(bool* p_open,
 
             ImGui::Separator();
             if (ImGui::BeginListBox("##Recipes", ImVec2(-FLT_MIN, -FLT_MIN))) {
-                for (game::ItemId id = 1; id <= game::kCraftRecipeCount; ++id) {
+                for (const game::ItemId id : game::item_rows()) {
                     const bool isKnown = game::craft_known(crafting, id);
                     if (showOnlyKnown && !isKnown) continue;
 
@@ -83,9 +83,9 @@ void draw_crafting_window_ui(bool* p_open,
                                  name, isKnown ? "Изучен" : "Скрыт",
                                  fail == game::CraftFail::None ? " *" : "");
 
-                    bool isSelected = (selectedRecipeId == static_cast<int>(id));
+                    bool isSelected = (selectedRecipeId == static_cast<int>(game::item_row(id)));
                     if (ImGui::Selectable(label, isSelected)) {
-                        selectedRecipeId = static_cast<int>(id);
+                        selectedRecipeId = static_cast<int>(game::item_row(id));
                     }
                     if (isSelected) ImGui::SetItemDefaultFocus();
                 }
@@ -97,7 +97,7 @@ void draw_crafting_window_ui(bool* p_open,
 
             ImGui::BeginChild("RecipeDetailPane", ImVec2(0, 320), true);
             if (selectedRecipeId >= 1 && selectedRecipeId <= static_cast<int>(game::kCraftRecipeCount)) {
-                const auto id = static_cast<game::ItemId>(selectedRecipeId);
+                const game::ItemId id = game::item_of_row(static_cast<std::uint32_t>(selectedRecipeId));
                 const game::CraftRecipe& rec = game::craft_recipe(id);
                 const char* itemName = game::item_name(id);
                 const bool known = game::craft_known(crafting, id);

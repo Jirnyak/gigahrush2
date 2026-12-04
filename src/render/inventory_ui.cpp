@@ -45,7 +45,7 @@ void draw_item_glyph(ImDrawList* dl, ImVec2 a, ImVec2 b, ItemId id,
                      std::uint8_t category, ImU32 col) {
     const float w = b.x - a.x, h = b.y - a.y;
     auto px = [&](float fx, float fy) { return ImVec2(a.x + fx * w, a.y + fy * h); };
-    const std::uint32_t hsh = hash_u32(static_cast<std::uint32_t>(id) * 2654435761u);
+    const std::uint32_t hsh = hash_u32(static_cast<std::uint32_t>(item_row(id)) * 2654435761u);
     const float t = 1.0f + w * 0.02f;  // толщина штриха растёт с клеткой
 
     switch (static_cast<game::ItemCategory>(category)) {

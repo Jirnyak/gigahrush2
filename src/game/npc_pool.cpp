@@ -317,7 +317,7 @@ struct ByteReader {
 
 inline constexpr std::size_t kRpgRowWire = 4 + 2 + 1 + 1 + kAttrCount + kPerkWords * 4;
 static_assert(kRpgRowWire == 27);
-inline constexpr std::size_t kPoolRowWire = (18 + kRpgRowWire) + (8 * 4 + 1) + 320;
+inline constexpr std::size_t kPoolRowWire = (18 + kRpgRowWire) + (8 * 4 + 1) + kInvSlots * (4 + 2 + 1);
 inline constexpr std::size_t kPoolHeadWire = 4 + 4 + 1 + 1;
 
 } // namespace
@@ -364,10 +364,8 @@ void NpcPool::save_rows(std::vector<std::uint8_t>& out) const {
         put_f32(out, nd.hpDebt);
         put_u8(out, nd.seeded);
         const Inventory& inv = inv_[id];
-        // Save v14 cell: u16 count is back beside the u8 condition — 5 B per
-        // slot; the pad byte never travels ([inventory.h], [save.h]).
         for (int s = 0; s < kInvSlots; ++s) {
-            put_u16(out, inv.slots[s].item);
+            put_u32(out, item_bits(inv.slots[s].item));
             put_u16(out, inv.slots[s].count);
             put_u8(out, inv.slots[s].condition);
         }
@@ -436,7 +434,7 @@ bool NpcPool::load_rows(const std::uint8_t* bytes, std::size_t n) {
         nd.seeded = r.u8();
         Inventory& inv = inv_[id];
         for (int s = 0; s < kInvSlots; ++s) {
-            inv.slots[s].item = r.u16();
+            inv.slots[s].item = static_cast<ItemId>(r.u32());
             inv.slots[s].count = r.u16();
             inv.slots[s].condition = r.u8();
         }

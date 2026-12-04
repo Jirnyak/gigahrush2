@@ -1358,76 +1358,76 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
 
 const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     // [0] default_survival_basics  kind Default  teaches 8  grants tier 0
-    CraftSource{ {64, 424, 40, 433, 205, 77, 254, 12, 0},
+    CraftSource{ {ItemId{64u}, ItemId{424u}, ItemId{40u}, ItemId{433u}, ItemId{205u}, ItemId{77u}, ItemId{254u}, ItemId{12u}, kInvalidItem},
                  kInvalidItem, 8, u8(CraftSourceKind::Default), 0, 0 },
     // [1] item_blueprint_t1_folder  kind Item  teaches 4  grants tier 1
-    CraftSource{ {121, 156, 120, 142, 0, 0, 0, 0, 0},
-                 51, 4, u8(CraftSourceKind::Item), 1, 1 },
+    CraftSource{ {ItemId{121u}, ItemId{156u}, ItemId{120u}, ItemId{142u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{51u}, 4, u8(CraftSourceKind::Item), 1, 1 },
     // [2] item_blueprint_t2_folder  kind Item  teaches 4  grants tier 1
-    CraftSource{ {89, 145, 414, 426, 0, 0, 0, 0, 0},
-                 52, 4, u8(CraftSourceKind::Item), 1, 1 },
+    CraftSource{ {ItemId{89u}, ItemId{145u}, ItemId{414u}, ItemId{426u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{52u}, 4, u8(CraftSourceKind::Item), 1, 1 },
     // [3] item_blueprint_t3_folder  kind Item  teaches 4  grants tier 4
-    CraftSource{ {301, 16, 313, 170, 0, 0, 0, 0, 0},
-                 53, 4, u8(CraftSourceKind::Item), 4, 1 },
+    CraftSource{ {ItemId{301u}, ItemId{16u}, ItemId{313u}, ItemId{170u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{53u}, 4, u8(CraftSourceKind::Item), 4, 1 },
     // [4] item_weapon_blueprint_t2  kind Item  teaches 3  grants tier 2
-    CraftSource{ {87, 63, 7, 0, 0, 0, 0, 0, 0},
-                 429, 3, u8(CraftSourceKind::Item), 2, 1 },
+    CraftSource{ {ItemId{87u}, ItemId{63u}, ItemId{7u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{429u}, 3, u8(CraftSourceKind::Item), 2, 1 },
     // [5] item_homemade_ammo_instruction  kind Item  teaches 3  grants tier 1
-    CraftSource{ {186, 12, 188, 0, 0, 0, 0, 0, 0},
-                 187, 3, u8(CraftSourceKind::Item), 1, 0 },
+    CraftSource{ {ItemId{186u}, ItemId{12u}, ItemId{188u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{187u}, 3, u8(CraftSourceKind::Item), 1, 0 },
     // [6] item_track_diagram_scrap  kind Item  teaches 3  grants tier 1
-    CraftSource{ {316, 317, 410, 0, 0, 0, 0, 0, 0},
-                 410, 3, u8(CraftSourceKind::Item), 1, 0 },
+    CraftSource{ {ItemId{316u}, ItemId{317u}, ItemId{410u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{410u}, 3, u8(CraftSourceKind::Item), 1, 0 },
     // [7] item_frozen_item_shard  kind Item  teaches 2  grants tier 4
-    CraftSource{ {154, 294, 0, 0, 0, 0, 0, 0, 0},
-                 153, 2, u8(CraftSourceKind::Item), 4, 1 },
+    CraftSource{ {ItemId{154u}, ItemId{294u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{153u}, 2, u8(CraftSourceKind::Item), 4, 1 },
     // [8] item_junior_tech_case  kind Item  teaches 2  grants tier 1
-    CraftSource{ {389, 314, 0, 0, 0, 0, 0, 0, 0},
-                 199, 2, u8(CraftSourceKind::Item), 1, 0 },
+    CraftSource{ {ItemId{389u}, ItemId{314u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{199u}, 2, u8(CraftSourceKind::Item), 1, 0 },
     // [9] item_relay_diagram  kind Item  teaches 2  grants tier 1
-    CraftSource{ {316, 330, 0, 0, 0, 0, 0, 0, 0},
-                 330, 2, u8(CraftSourceKind::Item), 1, 1 },
+    CraftSource{ {ItemId{316u}, ItemId{330u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
+                 ItemId{330u}, 2, u8(CraftSourceKind::Item), 1, 1 },
     // [10] note_workbench_basics  kind Note  teaches 1  grants tier 0
-    CraftSource{ {121, 0, 0, 0, 0, 0, 0, 0, 0},
+    CraftSource{ {ItemId{121u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  kInvalidItem, 1, u8(CraftSourceKind::Note), 0, 0 },
     // [11] note_medpost_bandage_sheet  kind Note  teaches 2  grants tier 0
-    CraftSource{ {40, 393, 0, 0, 0, 0, 0, 0, 0},
+    CraftSource{ {ItemId{40u}, ItemId{393u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  kInvalidItem, 2, u8(CraftSourceKind::Note), 0, 0 },
     // [12] quest_barni_range_cleanup  kind Quest  teaches 1  grants tier 0
-    CraftSource{ {186, 0, 0, 0, 0, 0, 0, 0, 0},
+    CraftSource{ {ItemId{186u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  kInvalidItem, 1, u8(CraftSourceKind::Quest), 0, 0 },
     // [13] quest_yakov_field_lab  kind Quest  teaches 1  grants tier 1
-    CraftSource{ {301, 0, 0, 0, 0, 0, 0, 0, 0},
+    CraftSource{ {ItemId{301u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  kInvalidItem, 1, u8(CraftSourceKind::Quest), 1, 0 },
     // [14] quest_idol_ministry_registration  kind Quest  teaches 2  grants tier 0
-    CraftSource{ {46, 352, 0, 0, 0, 0, 0, 0, 0},
+    CraftSource{ {ItemId{46u}, ItemId{352u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  kInvalidItem, 2, u8(CraftSourceKind::Quest), 0, 0 },
     // [15] quest_idol_liquidator_field_report  kind Quest  teaches 2  grants tier 1
-    CraftSource{ {12, 159, 0, 0, 0, 0, 0, 0, 0},
+    CraftSource{ {ItemId{12u}, ItemId{159u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  kInvalidItem, 2, u8(CraftSourceKind::Quest), 1, 0 },
     // [16] quest_idol_hell_contact_handoff  kind Quest  teaches 2  grants tier 1
-    CraftSource{ {185, 230, 0, 0, 0, 0, 0, 0, 0},
+    CraftSource{ {ItemId{185u}, ItemId{230u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  kInvalidItem, 2, u8(CraftSourceKind::Quest), 1, 0 },
     // [17] npc_mechanic_tool_lesson  kind Npc  teaches 3  grants tier 1
-    CraftSource{ {434, 156, 120, 0, 0, 0, 0, 0, 0},
+    CraftSource{ {ItemId{434u}, ItemId{156u}, ItemId{120u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  kInvalidItem, 3, u8(CraftSourceKind::Npc), 1, 0 },
     // [18] npc_scientist_lab_lesson  kind Npc  teaches 3  grants tier 1
-    CraftSource{ {128, 394, 301, 0, 0, 0, 0, 0, 0},
+    CraftSource{ {ItemId{128u}, ItemId{394u}, ItemId{301u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  kInvalidItem, 3, u8(CraftSourceKind::Npc), 1, 0 },
     // [19] npc_liquidator_ammo_lesson  kind Npc  teaches 3  grants tier 2
-    CraftSource{ {159, 12, 63, 0, 0, 0, 0, 0, 0},
+    CraftSource{ {ItemId{159u}, ItemId{12u}, ItemId{63u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  kInvalidItem, 3, u8(CraftSourceKind::Npc), 2, 0 },
     // [20] npc_black_market_weapon_lesson  kind Npc  teaches 3  grants tier 1
-    CraftSource{ {186, 314, 188, 0, 0, 0, 0, 0, 0},
+    CraftSource{ {ItemId{186u}, ItemId{314u}, ItemId{188u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  kInvalidItem, 3, u8(CraftSourceKind::Npc), 1, 0 },
     // [21] terminal_floor_archive_scrap_schemes  kind Terminal  teaches 4  grants tier 1
-    CraftSource{ {410, 330, 77, 212, 0, 0, 0, 0, 0},
+    CraftSource{ {ItemId{410u}, ItemId{330u}, ItemId{77u}, ItemId{212u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  kInvalidItem, 4, u8(CraftSourceKind::Terminal), 1, 0 },
     // [22] terminal_dispatch_net_relay  kind Terminal  teaches 3  grants tier 0
-    CraftSource{ {330, 89, 135, 0, 0, 0, 0, 0, 0},
+    CraftSource{ {ItemId{330u}, ItemId{89u}, ItemId{135u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  kInvalidItem, 3, u8(CraftSourceKind::Terminal), 0, 0 },
     // [23] floor_recipe_billboard_basics  kind Floor  teaches 2  grants tier 0
-    CraftSource{ {121, 156, 0, 0, 0, 0, 0, 0, 0},
+    CraftSource{ {ItemId{121u}, ItemId{156u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
                  kInvalidItem, 2, u8(CraftSourceKind::Floor), 0, 0 },
 }};
 

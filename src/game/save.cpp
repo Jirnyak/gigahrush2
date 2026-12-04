@@ -53,6 +53,7 @@ public:
         for (int i = 0; i < 8; ++i)
             out_->push_back(static_cast<std::uint8_t>((v >> (i * 8)) & 0xFFu));
     }
+    void item(const ItemId& v) { u32(item_bits(v)); }
     void i16(const std::int16_t& v) {
         const std::uint16_t u = static_cast<std::uint16_t>(v);
         u16(u);
@@ -110,6 +111,11 @@ public:
             (static_cast<std::uint32_t>(b[1]) << 8) |
             (static_cast<std::uint32_t>(b[2]) << 16) |
             (static_cast<std::uint32_t>(b[3]) << 24);
+    }
+    void item(ItemId& v) {
+        std::uint32_t b = 0;
+        u32(b);
+        v = static_cast<ItemId>(b);
     }
     void u64(std::uint64_t& v) {
         std::uint8_t b[8] = {};
@@ -207,7 +213,7 @@ void visit_needs(Ar& ar, N& n) {
 template <class Ar, class I>
 void visit_inventory(Ar& ar, I& inv) {
     for (int i = 0; i < kInvSlots; ++i) {
-        ar.u16(inv.slots[i].item);
+        ar.item(inv.slots[i].item);
         ar.u16(inv.slots[i].count);
         ar.u8(inv.slots[i].condition);
     }
@@ -229,12 +235,11 @@ void visit_player(Ar& ar, P& p) {
     ar.u8(p.eq.off);
 }
 
-// Version 8 / SAVMAG: PlayerRanged field-by-field. weapon is ItemId = u16.
 template <class Ar, class R>
 void visit_ranged(Ar& ar, R& r) {
     for (int h = 0; h < 2; ++h) {
         ar.u16(r.hand[h].magCount);
-        ar.u16(r.hand[h].weapon);
+        ar.item(r.hand[h].weapon);
     }
     ar.u32(r.shots);
     ar.u32(r.hits);
@@ -248,7 +253,7 @@ void visit_acting(Ar& ar, A& a) {
         ar.u16(a.slot[i].applyTicks);
         ar.u8(a.slot[i].action);
         ar.u8(a.slot[i].applied);
-        ar.u16(a.slot[i].item);
+        ar.item(a.slot[i].item);
     }
 }
 
@@ -302,11 +307,7 @@ void visit_corpse_rec(Ar& ar, R& rec) {
     ar.u8(rec.lookAge);
     ar.u8(rec.lookFaction);
     ar.u32(rec.lookSeed);
-    for (int i = 0; i < kInvSlots; ++i) {
-        ar.u16(rec.inv.slots[i].item);
-        ar.u16(rec.inv.slots[i].count);
-        ar.u8(rec.inv.slots[i].condition);
-    }
+    visit_inventory(ar, rec.inv);
 }
 
 template <class Ar, class R>
@@ -353,17 +354,13 @@ void visit_prop_rec(Ar& ar, R& rec) {
     if (rec.flags & kPropRecHasContainer) {
         ar.u8(rec.box.kind);
         ar.b8(rec.box.opened);
-        for (int i = 0; i < kInvSlots; ++i) {
-            ar.u16(rec.box.inv.slots[i].item);
-            ar.u16(rec.box.inv.slots[i].count);
-            ar.u8(rec.box.inv.slots[i].condition);
-        }
+        visit_inventory(ar, rec.box.inv);
     }
 }
 
 template <class Ar, class R>
 void visit_pickup_rec(Ar& ar, R& rec) {
-    ar.u16(rec.item);
+    ar.item(rec.item);
     ar.u16(rec.count);
     ar.u8(rec.condition);
     visit_vec3(ar, rec.pos);
@@ -434,11 +431,11 @@ static_assert(sizeof(SaveHeader) == kSaveHeaderWire,
               "still 64 and only this assert needs relaxing");
 static_assert(kLedgerWire == 8 + 4 + 1); // v25: banked + deepestFloor + band
 static_assert(kNeedsWire == 8 * 4 + 1);
-static_assert(kInventoryWire == 64 * 5);  // v14: item u16 + count u16 + condition u8
+static_assert(kInventoryWire == 64 * 7);
 static_assert(kCraftingWire == 89);
-static_assert(kRangedWire == 16); // v28: таймеры рук ушли в снимок занятости
-static_assert(kCombatSaveWire == 69); // + kActingWire 48 (три окна по 16 Б)
-static_assert(kActingWire == 48);
+static_assert(kRangedWire == 20);
+static_assert(kCombatSaveWire == 79); // + kActingWire 54 (три окна по 18 Б)
+static_assert(kActingWire == 54);
 static_assert(kSamosborWire == 17);
 static_assert(kFastTravelWire == 32);
 // The wire size and the runtime footprint of the unlock set must not drift apart:
@@ -450,10 +447,10 @@ static_assert(kSaveFixedWire ==
                   kFastTravelWire);
 static_assert(kFactionWire == 36);
 static_assert(save_bytes_for() == kSaveHeaderWire + kSaveFixedWire + kFactionWire);
-static_assert(save_bytes_for() == 700 + kEffectWire);
-static_assert(save_bytes_for(100, 50) == 700 + kEffectWire + 150);
+static_assert(save_bytes_for() == 838 + kEffectWire);
+static_assert(save_bytes_for(100, 50) == 838 + kEffectWire + 150);
 
-static_assert(sizeof(Inventory) == 384, "the 8x8 grid is 64 x 6 B ([inventory.h])");
+static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 
 void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     // Payload first: the header carries the payload's length and checksum, so it cannot
@@ -695,7 +692,7 @@ std::size_t spawn_corpse_records(Registry& reg, LayerId layer, int floorNumber,
                             vec3{0.0f, 0.0f, 0.0f});
         bool hasLoot = false;
         for (int s = 0; s < kInvSlots && !hasLoot; ++s)
-            hasLoot = rec.inv.slots[s].item != 0 && rec.inv.slots[s].count > 0;
+            hasLoot = rec.inv.slots[s].item != kInvalidItem && rec.inv.slots[s].count > 0;
         reg.emplace<Interactable>(
             e, Interactable{Interactable::Kind::Corpse,
                             hasLoot || rec.searched == 0});
@@ -901,7 +898,7 @@ std::size_t spawn_pickup_records(Registry& reg, LayerId layer,
         const PickupRecord& rec = recs[i];
         // Тот же единственный писатель, что у живого дропа ([loot.h]
         // spawn_pickup) — восстановленный лут неотличим по построению.
-        if (spawn_pickup(reg, layer, rec.pos, static_cast<ItemId>(rec.item),
+        if (spawn_pickup(reg, layer, rec.pos, rec.item,
                          rec.count, rec.condition) != entt::null)
             ++made;
     }

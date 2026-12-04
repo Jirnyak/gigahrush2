@@ -6,65 +6,65 @@ namespace giga::game {
 
 const std::array<RangedDef, kRangedCount> kRangedTable = {{
     // [ 0] makarov                  ammo_9mm x1
-    RangedDef{ 22, 520, 4400, 120, 1000, 12, 1, 8, 0, 0, 255, 0 },
+    RangedDef{ ItemId{12u}, 22, 520, 4400, 120, 1000, 1, 8, 0, 0, 255, 0 },
     // [ 1] tt_pistol                ammo_762tt x1
-    RangedDef{ 34, 550, 4600, 500, 1000, 11, 1, 8, 0, 0, 255, 0 },
+    RangedDef{ ItemId{11u}, 34, 550, 4600, 500, 1000, 1, 8, 0, 0, 255, 0 },
     // [ 2] nagant                   ammo_nagant x1
-    RangedDef{ 48, 1250, 4600, 60, 1000, 20, 1, 7, 0, 0, 255, 0 },
+    RangedDef{ ItemId{20u}, 48, 1250, 4600, 60, 1000, 1, 7, 0, 0, 255, 0 },
     // [ 3] homemade_pistol          ammo_9mm x1
-    RangedDef{ 27, 920, 3000, 2000, 1000, 12, 1, 1, 0, 0, 255, 0 },
+    RangedDef{ ItemId{12u}, 27, 920, 3000, 2000, 1000, 1, 1, 0, 0, 255, 0 },
     // [ 4] karkarov_pistol          ammo_9mm x1
-    RangedDef{ 18, 480, 4200, 350, 1000, 12, 1, 8, 0, 0, 255, 0 },
+    RangedDef{ ItemId{12u}, 18, 480, 4200, 350, 1000, 1, 8, 0, 0, 255, 0 },
     // [ 5] zatychkin_pistol         ammo_9mm x1
-    RangedDef{ 17, 180, 4000, 800, 1000, 12, 1, 8, 0, 0, 255, 0 },
+    RangedDef{ ItemId{12u}, 17, 180, 4000, 800, 1000, 1, 8, 0, 0, 255, 0 },
     // [ 6] ppsh                     ammo_9mm x1
-    RangedDef{ 8, 70, 3600, 1500, 1000, 12, 1, 1, 0, 0, 255, 0 },
+    RangedDef{ ItemId{12u}, 8, 70, 3600, 1500, 1000, 1, 1, 0, 0, 255, 0 },
     // [ 7] slyoznev_pps41           ammo_9mm x1
-    RangedDef{ 7, 55, 3600, 1900, 1000, 12, 1, 71, 0, 0, 255, 0 },
+    RangedDef{ ItemId{12u}, 7, 55, 3600, 1900, 1000, 1, 71, 0, 0, 255, 0 },
     // [ 8] ak47                     ammo_762 x1
-    RangedDef{ 26, 140, 5000, 900, 1000, 10, 1, 30, 0, 0, 255, 0 },
+    RangedDef{ ItemId{10u}, 26, 140, 5000, 900, 1000, 1, 30, 0, 0, 255, 0 },
     // [ 9] eralashnikov_auto        ammo_762 x1
-    RangedDef{ 23, 120, 4800, 1100, 1000, 10, 1, 30, 0, 0, 255, 0 },
+    RangedDef{ ItemId{10u}, 23, 120, 4800, 1100, 1000, 1, 30, 0, 0, 255, 0 },
     // [10] machinegun               ammo_belt x1
-    RangedDef{ 13, 50, 4200, 2000, 1000, 13, 1, 1, 0, 0, 255, 0 },
+    RangedDef{ ItemId{13u}, 13, 50, 4200, 2000, 1000, 1, 1, 0, 0, 255, 0 },
     // [11] rpl23_lmg                ammo_belt x1
-    RangedDef{ 14, 60, 4400, 1700, 1000, 13, 1, 100, 0, 0, 255, 0 },
+    RangedDef{ ItemId{13u}, 14, 60, 4400, 1700, 1000, 1, 100, 0, 0, 255, 0 },
     // [12] p41_heavy_mg             ammo_belt x1
-    RangedDef{ 18, 45, 4200, 2400, 1000, 13, 1, 100, 0, 0, 255, 0 },
+    RangedDef{ ItemId{13u}, 18, 45, 4200, 2400, 1000, 1, 100, 0, 0, 255, 0 },
     // [13] nosin_rifle              ammo_762 x1
-    RangedDef{ 55, 1450, 5200, 180, 1000, 10, 1, 5, 0, 0, 255, 0 },
+    RangedDef{ ItemId{10u}, 55, 1450, 5200, 180, 1000, 1, 5, 0, 0, 255, 0 },
     // [14] moskvin_rifle            ammo_762 x1
-    RangedDef{ 76, 1900, 5800, 60, 1000, 10, 1, 5, 0, 0, 255, 0 },
+    RangedDef{ ItemId{10u}, 76, 1900, 5800, 60, 1000, 1, 5, 0, 0, 255, 0 },
     // [15] tanev_svt40              ammo_762 x1
-    RangedDef{ 105, 2550, 6600, 20, 1000, 10, 1, 10, 0, 0, 255, 0 },
+    RangedDef{ ItemId{10u}, 105, 2550, 6600, 20, 1000, 1, 10, 0, 0, 255, 0 },
     // [16] losyash_rifle            rifle_bolt_pack x1
-    RangedDef{ 140, 2850, 6400, 20, 1000, 333, 1, 1, 0, 0, 255, 0 },
+    RangedDef{ ItemId{333u}, 140, 2850, 6400, 20, 1000, 1, 1, 0, 0, 255, 0 },
     // [17] ptrs_liquidator          ammo_harpoon x1
-    RangedDef{ 170, 4250, 6800, 15, 1000, 18, 1, 5, 0, 0, 255, 0 },
+    RangedDef{ ItemId{18u}, 170, 4250, 6800, 15, 1000, 1, 5, 0, 0, 255, 0 },
     // [18] shotgun                  ammo_shells x7
-    RangedDef{ 12, 1200, 3000, 3400, 1000, 23, 7, 1, 0, 0, 255, 0 },
+    RangedDef{ ItemId{23u}, 12, 1200, 3000, 3400, 1000, 7, 1, 0, 0, 255, 0 },
     // [19] toz_shotgun              ammo_shells x8
-    RangedDef{ 11, 1600, 4000, 1300, 1000, 23, 8, 2, 0, 0, 255, 0 },
+    RangedDef{ ItemId{23u}, 11, 1600, 4000, 1300, 1000, 8, 2, 0, 0, 255, 0 },
     // [20] chizh3_shotgun           ammo_shells x8
-    RangedDef{ 13, 1000, 3400, 2400, 1000, 23, 8, 2, 0, 0, 255, 0 },
+    RangedDef{ ItemId{23u}, 13, 1000, 3400, 2400, 1000, 8, 2, 0, 0, 255, 0 },
     // [21] conscripts_doublebarrel  ammo_shells x7
-    RangedDef{ 10, 1450, 3000, 2800, 1000, 23, 7, 2, 0, 0, 255, 0 },
+    RangedDef{ ItemId{23u}, 10, 1450, 3000, 2800, 1000, 7, 2, 0, 0, 255, 0 },
     // [22] rb91_auto_shotgun        ammo_shells x9
-    RangedDef{ 11, 650, 3200, 3000, 1000, 23, 9, 10, 0, 0, 255, 0 },
+    RangedDef{ ItemId{23u}, 11, 650, 3200, 3000, 1000, 9, 10, 0, 0, 255, 0 },
     // [23] granit4u_belt_shotgun    ammo_shells x12
-    RangedDef{ 8, 2350, 2800, 4600, 1000, 23, 12, 20, 0, 0, 255, 0 },
+    RangedDef{ ItemId{23u}, 8, 2350, 2800, 4600, 1000, 12, 20, 0, 0, 255, 0 },
     // [24] pushkin_shotgun          ammo_shells x6
-    RangedDef{ 14, 820, 3800, 1200, 1000, 23, 6, 6, 0, 0, 255, 0 },
+    RangedDef{ ItemId{23u}, 14, 820, 3800, 1200, 1000, 6, 6, 0, 0, 255, 0 },
     // [25] nailgun                  ammo_nails x1
-    RangedDef{ 14, 330, 4000, 140, 1000, 21, 1, 1, 0, 0, 255, 0 },
+    RangedDef{ ItemId{21u}, 14, 330, 4000, 140, 1000, 1, 1, 0, 0, 255, 0 },
     // [26] harpoon_gun              ammo_harpoon x1
-    RangedDef{ 88, 2350, 3600, 30, 1000, 18, 1, 1, 0, 0, 255, 0 },
+    RangedDef{ ItemId{18u}, 88, 2350, 3600, 30, 1000, 1, 1, 0, 0, 255, 0 },
     // [27] gauss                    ammo_energy x1
-    RangedDef{ 180, 2600, 8800, 0, 1000, 16, 1, 1, 0, 0, 255, 0 },
+    RangedDef{ ItemId{16u}, 180, 2600, 8800, 0, 1000, 1, 1, 0, 0, 255, 0 },
     // [28] plasma                   ammo_energy x1
-    RangedDef{ 26, 160, 2800, 1800, 1000, 16, 1, 1, 0, 0, 255, 0 },
+    RangedDef{ ItemId{16u}, 26, 160, 2800, 1800, 1000, 1, 1, 0, 0, 255, 0 },
     // [29] grenade                  grenade x1 prop grenade fuse 3.0 s
-    RangedDef{ 0, 1200, 1600, 300, 0, 172, 1, 1, 0, 2, 10, 30 },
+    RangedDef{ ItemId{172u}, 0, 1200, 1600, 300, 0, 1, 1, 0, 2, 10, 30 },
 }};
 
 // Index by ItemId, ONE-BASED: 0 means "not a ranged weapon" and N

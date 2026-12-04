@@ -1582,7 +1582,7 @@ static void test_utilai_all() {
     {
         ItemId anyGun = kInvalidItem;
         ItemId anyMelee = kInvalidItem;
-        for (ItemId it = 1; it <= kItemCount; ++it) {
+        for (const ItemId it : item_rows()) {
             if (anyGun == kInvalidItem && ranged_for_item(it) != nullptr &&
                 !ranged_is_thrown(it))
                 anyGun = it;
@@ -1723,7 +1723,7 @@ static void test_utilai_all() {
     {
         ItemId anyGun = kInvalidItem;
         ItemId anyMelee = kInvalidItem;
-        for (ItemId it = 1; it <= kItemCount; ++it) {
+        for (const ItemId it : item_rows()) {
             if (anyGun == kInvalidItem && ranged_for_item(it) != nullptr &&
                 !ranged_is_thrown(it))
                 anyGun = it;

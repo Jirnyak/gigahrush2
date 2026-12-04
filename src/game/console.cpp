@@ -1052,7 +1052,7 @@ bool cmd_give(ConsoleContext& ctx, int argc, const char* const* argv,
         const long v = std::strtol(argv[1], &end, 10);
         if (end != argv[1] && end && !*end && v >= 1 &&
             v <= static_cast<long>(kItemCount))
-            item = static_cast<ItemId>(v);
+            item = item_of_row(static_cast<std::uint32_t>(v));
     }
     if (item == kInvalidItem) {
         if (out && cap)

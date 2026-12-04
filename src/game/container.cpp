@@ -46,7 +46,7 @@ std::uint32_t build_pool(ContainerKind kind, int floorZ, std::int32_t cap,
                          std::vector<ItemId>& pool,
                          std::vector<std::uint32_t>& cum) {
     std::uint32_t total = 0;
-    for (ItemId id = 1; id <= kItemCount; ++id) {
+    for (const ItemId id : item_rows()) {
         const std::uint32_t w = item_weight_on_floor(id, floorZ);
         if (w == 0) continue;
         const ItemDef& d = item_def(id);
@@ -123,7 +123,7 @@ Container roll_in_room(ContainerKind kind, int floorZ, std::uint32_t seed) {
     if (kind == ContainerKind::WeaponCrate) {
         ItemId ammo = kInvalidItem;
         std::int32_t cheapest = 0;
-        for (ItemId id = 1; id <= kItemCount; ++id) {
+        for (const ItemId id : item_rows()) {
             const ItemDef& d = item_def(id);
             if (static_cast<ItemCategory>(d.category) != ItemCategory::Ammo) continue;
             if (d.value <= 0 || d.value > cap) continue;

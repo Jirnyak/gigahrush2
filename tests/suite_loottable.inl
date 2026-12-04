@@ -106,7 +106,7 @@ static void test_loottable_all() {
         std::uint32_t weightless = 0, heaviest = 0, lightest = 0xFFFFFFFFu;
         ItemId heaviestId = kInvalidItem, lightestId = kInvalidItem;
         std::uint32_t distinct[16] = {};
-        for (ItemId id = 1; id <= static_cast<ItemId>(kItemCount); ++id) {
+        for (const ItemId id : item_rows()) {
             const std::uint32_t g = item_def(id).massG;
             if (g == 0) {
                 ++weightless;
@@ -226,7 +226,7 @@ static void test_loottable_all() {
         // Load 40 kg of the heaviest thing in the catalogue.
         std::uint32_t heaviest = 0;
         ItemId hid = kInvalidItem;
-        for (ItemId i = 1; i <= static_cast<ItemId>(kItemCount); ++i)
+        for (const ItemId i : item_rows())
             if (item_def(i).massG > heaviest) { heaviest = item_def(i).massG; hid = i; }
         pool.inventory(id).slots[0] = ItemSlot{hid, 2};
         const EncumbranceTick t = encumbrance_step(reg, pool, 0, kSimDt, 0);

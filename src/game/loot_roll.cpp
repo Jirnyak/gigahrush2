@@ -47,13 +47,13 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
     for (std::uint32_t k = 0; k < n; ++k) {
         const std::uint32_t h = hash_u32(pr ^ ((k + 1u) * 0x9E3779B9u));
         std::uint64_t total = 0;
-        for (ItemId id = 1; id <= kItemCount; ++id) total += roll_weight(q, id, left);
+        for (const ItemId id : item_rows()) total += roll_weight(q, id, left);
         if (total == 0) break;  // в остаток не влезает ничего
         const std::uint64_t pick =
             ((static_cast<std::uint64_t>(h) << 32) | hash_u32(h ^ 0x5EEDu)) % total;
         std::uint64_t acc = 0;
         ItemId it = kInvalidItem;
-        for (ItemId id = 1; id <= kItemCount; ++id) {
+        for (const ItemId id : item_rows()) {
             acc += roll_weight(q, id, left);
             if (pick < acc) {
                 it = id;

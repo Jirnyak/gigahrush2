@@ -622,7 +622,8 @@ static void test_noise_moves_a_monster_that_cannot_see_you() {
         Inventory& inv = r.pool.inventory(pid);
         ItemId gun = kInvalidItem;
         const RangedDef* def = nullptr;
-        for (ItemId id = 1; id <= kItemCount && !def; ++id) {
+        for (const ItemId id : item_rows()) {
+            if (def) break;
             const RangedDef* d = ranged_for_item(id);
             // The loudest class in the table: a heavy round, single pellet.
             if (d && d->dmg >= 100) { gun = id; def = d; }

@@ -41,7 +41,7 @@ void best_in_slots(const ItemSlot* slots, int n, VerbId verb, Entity holder,
         const ItemSlot& s = slots[i];
         if (s.item == kInvalidItem || s.count == 0) continue;
         if (!item_valid(s.item)) continue;
-        const std::int16_t amt = kItemVerbs[s.item - 1][verb];
+        const std::int16_t amt = item_verbs(s.item)[verb];
         if (amt <= 0) continue;
         const bool noCost = consumable_hp_cost(s.item) == 0;
         if (out.slot >= 0) {
@@ -82,7 +82,7 @@ std::int32_t pickup_offer(Registry& reg, const FloorRooms& fr, RoomId room,
         if (t.layer != layer) continue;
         if (p.item == kInvalidItem || !item_valid(p.item)) continue;
         if (room_at_pos(fr, t.pos) != room) continue;
-        sum += static_cast<std::int32_t>(kItemVerbs[p.item - 1][verb]) *
+        sum += static_cast<std::int32_t>(item_verbs(p.item)[verb]) *
                static_cast<std::int32_t>(p.count);
     }
     return sum;
@@ -214,7 +214,7 @@ VerbId serve_item_verb(ItemId item) {
     std::int16_t top = 0;
     for (std::size_t v = 0; v < kVerbCount; ++v) {
         if (kVerbAction[v] >= kActionCount) continue; // утолить деянием нельзя
-        const std::int16_t amt = kItemVerbs[item - 1][v];
+        const std::int16_t amt = item_verbs(item)[v];
         if (amt <= top) continue; // ничья — младшему глаголу
         top = amt;
         best = static_cast<VerbId>(v);
@@ -265,8 +265,8 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
     const ActionId a = kVerbAction[verb];
     if (act == nullptr) act = &ctx.reg.emplace<Acting>(e);
     const std::uint32_t durMs =
-        item != kInvalidItem && kItemUseMs[item - 1] > 0 ? kItemUseMs[item - 1]
-                                                        : kActionDurMs[a];
+        item != kInvalidItem && item_use_ms(item) > 0 ? item_use_ms(item)
+                                                      : kActionDurMs[a];
     if (!acting_begin_ms(*act, ActSlot::Body, a, durMs, 0, ctx.tick, item))
         return ServeRefusal::Busy;
 
@@ -287,7 +287,7 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
             apply_damage(ctx.reg, ctx.pool, e, price.hpCost, kAttritionChannel,
                          kWorldActor);
         if (ctx.bus != nullptr)
-            ctx.bus->publish(EventType::ItemTransferred, id, kInvalidNpc, item,
+            ctx.bus->publish(EventType::ItemTransferred, id, kInvalidNpc, item_bits(item),
                              ctx.tick);
     }
     if (ctx.bus != nullptr)

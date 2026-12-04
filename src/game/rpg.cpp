@@ -233,7 +233,7 @@ std::int16_t melee_damage(const RpgStats& r, ItemId weaponId,
                           std::int16_t weaponDamage) {
     const int levelBonus = static_cast<int>(r.level) - 1;
     int base;
-    if (weaponId != 0) {
+    if (weaponId != kInvalidItem) {
         const int wd = weaponDamage > 0 ? static_cast<int>(weaponDamage) : 0;
         base = wd + levelBonus;
     } else {

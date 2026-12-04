@@ -116,21 +116,21 @@ static void test_rpg_derived() {
 
 static void test_rpg_melee_and_psi() {
     RpgStats r = fresh_rpg(1);
-    CHECK(melee_damage(r, 0, 999) == 1);      // bare hands at level 1: 1, not 999
-    CHECK(melee_damage(r, 1, 25) == 25);      // armed at level 1: no level bonus
+    CHECK(melee_damage(r, kInvalidItem, 999) == 1);      // bare hands at level 1: 1, not 999
+    CHECK(melee_damage(r, item_of_row(1), 25) == 25);      // armed at level 1: no level bonus
 
     r = fresh_rpg(10);
-    CHECK(melee_damage(r, 0, 999) == 10);     // bare hands: the level
-    CHECK(melee_damage(r, 1, 25) == 34);      // 25 + 9
+    CHECK(melee_damage(r, kInvalidItem, 999) == 10);     // bare hands: the level
+    CHECK(melee_damage(r, item_of_row(1), 25) == 34);      // 25 + 9
 
     // STR then multiplies whichever branch produced the base.
     r.attr[static_cast<std::size_t>(Attr::Str)] = 20;   // x1.20
-    CHECK(melee_damage(r, 1, 25) == 41);      // round(34 * 1.20) = 40.8 -> 41
-    CHECK(melee_damage(r, 0, 0) == 12);       // round(10 * 1.20)
+    CHECK(melee_damage(r, item_of_row(1), 25) == 41);      // round(34 * 1.20) = 40.8 -> 41
+    CHECK(melee_damage(r, kInvalidItem, 0) == 12);       // round(10 * 1.20)
 
     // A zero-damage weapon still gets the level bonus, and never goes negative.
     r = fresh_rpg(5);
-    CHECK(melee_damage(r, 1, 0) == 4);
+    CHECK(melee_damage(r, item_of_row(1), 0) == 4);
 
 }
 
@@ -725,7 +725,7 @@ static void test_rpg_combat_wire() {
         const MeleeDef& fist = unarmed_melee();
         // weaponId 0 = bare hands sentinel — same as combat.cpp heldWeapon default.
         const std::int16_t expectDmg =
-            melee_damage(rs, /*weaponId=*/0, static_cast<std::int16_t>(fist.dmg));
+            melee_damage(rs, kInvalidItem, static_cast<std::int16_t>(fist.dmg));
         // Fists CD is 340 < kHeavyWeaponCooldownMs (650) → STR heavy mult = 1000.
         // Only AGI shortens the swing.
         const std::uint32_t agiE3 = agi_attack_speed_mult_e3(rs);
@@ -759,7 +759,7 @@ static void test_rpg_combat_wire() {
 
         ItemId gun = kInvalidItem;
         const RangedDef* def = nullptr;
-        for (ItemId i = 1; i <= kItemCount; ++i) {
+        for (const ItemId i : item_rows()) {
             if (const RangedDef* d = ranged_for_item(i)) {
                 if (d->pellets == 1 && d->magazine >= 8 && d->dmg >= 20) {
                     gun = i;
@@ -807,7 +807,7 @@ static void test_rpg_combat_wire() {
 
         ItemId gun = kInvalidItem;
         const RangedDef* def = nullptr;
-        for (ItemId i = 1; i <= kItemCount; ++i) {
+        for (const ItemId i : item_rows()) {
             if (const RangedDef* d = ranged_for_item(i)) {
                 if (d->pellets == 1 && d->magazine >= 8 && d->dmg >= 20) {
                     gun = i;
@@ -1248,7 +1248,7 @@ static void test_pace_one_door_for_every_body() {
     for (std::uint32_t& w : sa.perks) w = 0;
     std::uint32_t heaviest = 0;
     ItemId hid = kInvalidItem;
-    for (ItemId i = 1; i <= static_cast<ItemId>(kItemCount); ++i)
+    for (const ItemId i : item_rows())
         if (item_def(i).massG > heaviest) { heaviest = item_def(i).massG; hid = i; }
     pool.inventory(ta).clear();
     const std::uint32_t cap = carry_capacity_g(sa);
@@ -1349,7 +1349,7 @@ static void test_rank_census_xp_plus_value() {
     pool.rpg(vet).level = 6;
     ItemId dear = kInvalidItem;
     std::int32_t dearRub = 0;
-    for (ItemId i = 1; i <= static_cast<ItemId>(kItemCount); ++i)
+    for (const ItemId i : item_rows())
         if (item_def(i).value > dearRub) { dearRub = item_def(i).value; dear = i; }
     pool.inventory(rich).slots[0] = ItemSlot{dear, 1};
     const Entity e = reg.create();

@@ -709,7 +709,7 @@ static void test_faction2_all() {
     {
         ItemId strongMelee = kInvalidItem;
         std::uint16_t strongDmg = 0;
-        for (ItemId it = 1; it <= kItemCount; ++it) {
+        for (const ItemId it : item_rows()) {
             const MeleeDef* md = melee_for_item(it);
             if (md && md->dmg > unarmed_melee().dmg && md->dmg > strongDmg) {
                 strongDmg = md->dmg;

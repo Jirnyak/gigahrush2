@@ -2,7 +2,7 @@ namespace barter_detail {
 
 // A goods row with a real price and a stack: barter math is exercised on it.
 inline ItemId priced_goods(std::int32_t minValue, std::uint16_t minStack) {
-    for (ItemId i = 1; i <= kItemCount; ++i) {
+    for (const ItemId i : item_rows()) {
         if (i == kItemRuble) continue;
         const ItemDef& d = item_def(i);
         if (d.value >= minValue && d.stackMax >= minStack) return i;
@@ -108,7 +108,7 @@ static void barter_worn_gear_is_blocked() {
     using namespace barter_detail;
     const BarterTerms t = barter_terms_for(Faction::Citizens);
     ItemId wpn = kInvalidItem;
-    for (ItemId i = 1; i <= kItemCount; ++i)
+    for (const ItemId i : item_rows())
         if (static_cast<EquipSlot>(item_def(i).equipSlot) == EquipSlot::Weapon) {
             wpn = i;
             break;
@@ -142,7 +142,7 @@ static void barter_full_bag_aborts_whole() {
     const BarterTerms t = barter_terms_for(Faction::Citizens);
     const ItemId goods = priced_goods(30, 1);
     ItemId filler = kInvalidItem;
-    for (ItemId i = 1; i <= kItemCount; ++i)
+    for (const ItemId i : item_rows())
         if (i != goods && i != kItemRuble && item_def(i).stackMax == 1) {
             filler = i;
             break;
@@ -244,7 +244,7 @@ static void barter_crowd_has_pockets() {
 static void barter_round_trip_conserves_value() {
     Inventory ti;
     ItemId goods = kInvalidItem;
-    for (ItemId i = 1; i <= kItemCount; ++i)
+    for (const ItemId i : item_rows())
         if (i != kItemRuble && item_def(i).value >= 20 && item_def(i).stackMax >= 10) {
             goods = i;
             break;

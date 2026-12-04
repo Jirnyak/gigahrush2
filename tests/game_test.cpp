@@ -178,20 +178,20 @@ static void test_inventory() {
     CHECK(inv.empty());
     CHECK(inv.first_free() == 0);
 
-    inv.at(3, 2).item = 7;
+    inv.at(3, 2).item = item_of_row(7);
     inv.at(3, 2).count = 5;
     CHECK(!inv.empty());
-    CHECK(inv.slots[2 * kInvCols + 3].item == 7);
+    CHECK(inv.slots[2 * kInvCols + 3].item == item_of_row(7));
     CHECK(inv.first_free() == 0); // slot 0 still empty
 
-    inv.slots[0].item = 1;
+    inv.slots[0].item = item_of_row(1);
     CHECK(inv.first_free() == 1);
 
     inv.clear();
     CHECK(inv.empty());
 
     // Full inventory has no free slot.
-    for (auto& s : inv.slots) s.item = 99;
+    for (auto& s : inv.slots) s.item = item_of_row(99);
     CHECK(inv.first_free() == -1);
 }
 
@@ -1317,7 +1317,7 @@ static void test_pickup_respects_stack_max() {
     EventBus bus;
     bus.init();
     ItemId stacky = kInvalidItem;
-    for (ItemId id = 1; id <= kItemCount; ++id)
+    for (const ItemId id : item_rows())
         if (item_def(id).stackMax >= 4 && item_def(id).stackMax <= 64) {
             stacky = id;
             break;
@@ -1727,7 +1727,7 @@ static void test_item_table() {
 
     // Ids are 1-based because ItemSlot::item == 0 already means "empty slot".
     CHECK(!item_valid(kInvalidItem));
-    CHECK(item_valid(1));
+    CHECK(item_valid(item_of_row(1)));
     CHECK(item_valid(static_cast<ItemId>(kItemCount)));
     CHECK(!item_valid(static_cast<ItemId>(kItemCount + 1)));
 
@@ -2398,16 +2398,16 @@ static void test_mob_behaviour() {
 // Player firearms. Three of these assertions guard failures that would have shipped
 // silently, and they are first for that reason.
 static void test_ranged_table() {
-    static_assert(sizeof(RangedDef) == 18);
+    static_assert(sizeof(RangedDef) == 20);
     CHECK(kRangedTable.size() == kRangedCount);
 
     int reachable = 0;
-    for (ItemId i = 1; i <= kItemCount; ++i)
+    for (const ItemId i : item_rows())
         if (ranged_for_item(i)) ++reachable;
     CHECK(reachable == static_cast<int>(kRangedCount));
 
     int thrownRows = 0;
-    for (ItemId i = 1; i <= kItemCount; ++i) {
+    for (const ItemId i : item_rows()) {
         const RangedDef* d = ranged_for_item(i);
         if (!d) continue;
         CHECK(item_valid(d->ammo));
@@ -2441,20 +2441,20 @@ static void test_ranged_table() {
     CHECK(maxSpread == 4600);   // granit4u's 0.46 rad, which microradians would overflow
 
     const RangedDef* granit = nullptr;
-    for (ItemId i = 1; i <= kItemCount; ++i)
+    for (const ItemId i : item_rows())
         if (const RangedDef* d = ranged_for_item(i))
             if (d->pellets == 12) granit = d;
     CHECK(granit != nullptr);
     CHECK(granit->dmg * granit->pellets == 96);
 
     ItemId shotgunId = kInvalidItem, rifleId = kInvalidItem;
-    for (ItemId i = 1; i <= kItemCount; ++i) {
+    for (const ItemId i : item_rows()) {
         const RangedDef* d = ranged_for_item(i);
         if (!d) continue;
         if (d->pellets == 12) shotgunId = i;
         if (d->dmg == 170) rifleId = i;   // ptrs_liquidator
     }
-    CHECK(shotgunId && rifleId);
+    CHECK(shotgunId != kInvalidItem && rifleId != kInvalidItem);
     CHECK(ranged_dps(*ranged_for_item(shotgunId)) >
           ranged_dps(*ranged_for_item(rifleId)));
 
@@ -2467,7 +2467,7 @@ static void test_ranged_table() {
 
     {
         const RangedDef* mak = nullptr;
-        for (ItemId i = 1; i <= kItemCount; ++i)
+        for (const ItemId i : item_rows())
             if (const RangedDef* d = ranged_for_item(i))
                 if (d->dmg == 22 && d->magazine == 8) mak = d;
         CHECK(mak != nullptr);
@@ -2619,7 +2619,7 @@ static void test_player_shoots() {
     pool.max_hp(sid) = 100;
 
     ItemId gun = kInvalidItem;
-    for (ItemId i = 1; i <= kItemCount; ++i)
+    for (const ItemId i : item_rows())
         if (const RangedDef* d = ranged_for_item(i))
             if (d->pellets == 1 && d->magazine >= 8 && d->dmg >= 20) { gun = i; break; }
     CHECK(gun != kInvalidItem);
@@ -2945,7 +2945,7 @@ static void test_lob_isotropy() {
 
 static void test_grenade() {
     ItemId gren = kInvalidItem;
-    for (ItemId i = 1; i <= kItemCount; ++i)
+    for (const ItemId i : item_rows())
         if (const RangedDef* d = ranged_for_item(i))
             if (ranged_is_explosive(*d)) { gren = i; break; }
     CHECK(gren != kInvalidItem);
@@ -2976,7 +2976,7 @@ static void test_grenade() {
     // Пикеры — комплементы: never both, never neither.
     {
         ItemId rifle = kInvalidItem;
-        for (ItemId i = 1; i <= kItemCount; ++i)
+        for (const ItemId i : item_rows())
             if (const RangedDef* d = ranged_for_item(i))
                 if (d->dmg == 170) rifle = i;      // ptrs_liquidator
         CHECK(rifle != kInvalidItem);
@@ -4409,7 +4409,7 @@ static void test_wave3a_regressions() {
         pool.max_hp(pid) = 40;
         const Entity pEnt = embody_as_player(ecs, pool, pid, 0);
         CHECK(ecs.all_of<CameraTag>(pEnt));
-        CHECK(inventory_give(pool.inventory(pid), 1, 2) == 0);
+        CHECK(inventory_give(pool.inventory(pid), item_of_row(1), 2) == 0);
         EventBus bus;
         apply_damage(ecs, pool, pEnt, 10000, DamageChannel::Kinetic, entt::null);
         CHECK(ecs.all_of<Dead>(pEnt));
@@ -4420,7 +4420,7 @@ static void test_wave3a_regressions() {
         CHECK(ecs.all_of<Container>(pEnt));
         int totalItem1 = 0;
         for (const ItemSlot& sl : ecs.get<Container>(pEnt).inv.slots)
-            if (sl.item == 1) totalItem1 += sl.count;
+            if (sl.item == item_of_row(1)) totalItem1 += sl.count;
         CHECK(totalItem1 == 2);
     }
 

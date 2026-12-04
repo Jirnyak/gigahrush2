@@ -34,7 +34,7 @@ inline const MeleeDef& unarmed_melee() { return kMeleeTable[0]; }
 // Melee stats for an item, or nullptr if it is not a melee weapon.
 inline const MeleeDef* melee_for_item(ItemId id) {
     if (!item_valid(id)) return nullptr;
-    const std::uint8_t i = kMeleeByItem[id];
+    const std::uint8_t i = kMeleeByItem[item_row(id)];
     return i == 0 ? nullptr : &kMeleeTable[i];
 }
 

@@ -18,7 +18,7 @@ template <typename Pred>
 inline ItemId only_item(Pred pred) {
     ItemId found = kInvalidItem;
     int n = 0;
-    for (ItemId id = 1; id <= kCraftRecipeCount; ++id) {
+    for (const ItemId id : item_rows()) {
         if (!pred(id)) continue;
         ++n;
         found = id;
@@ -93,7 +93,7 @@ static void test_craft_all() {
         int tierHist[kCraftMaxTier + 1] = {};
         int stationHist[static_cast<std::size_t>(CraftStation::Count)] = {};
 
-        for (ItemId id = 1; id <= kCraftRecipeCount; ++id) {
+        for (const ItemId id : item_rows()) {
             const CraftRecipe& r = craft_recipe(id);
             const std::uint32_t t = vec_total(r);
             total += t;
@@ -161,7 +161,7 @@ static void test_craft_all() {
 
         Inventory inv{};
         int knownSeen = 0;
-        for (ItemId id = 1; id <= kCraftRecipeCount; ++id) {
+        for (const ItemId id : item_rows()) {
             if (!craft_known(st, id)) continue;
             ++knownSeen;
             const CraftStation at = station_of(id);
@@ -257,7 +257,7 @@ static void test_craft_all() {
         // The reference treats tier as display metadata. Here it gates, and this is
         // the block that proves the gate is live rather than decorative.
         ItemId deep = kInvalidItem;
-        for (ItemId id = 1; id <= kCraftRecipeCount; ++id)
+        for (const ItemId id : item_rows())
             if (craft_recipe(id).tier == kCraftMaxTier) { deep = id; break; }
         CHECK(deep != kInvalidItem);
 
@@ -312,7 +312,7 @@ static void test_craft_all() {
         std::uint32_t yieldTotal = 0, compTotal = 0;
         std::uint32_t offVector = 0;
         const std::uint32_t kKeys = 7;
-        for (ItemId id = 1; id <= kCraftRecipeCount; ++id) {
+        for (const ItemId id : item_rows()) {
             const CraftRecipe& r = craft_recipe(id);
             compTotal += vec_total(r);
             for (std::uint32_t k = 0; k < kKeys; ++k) {
@@ -321,7 +321,7 @@ static void test_craft_all() {
                 Inventory inv{};
                 inv.slots[0] = ItemSlot{id, 1};
                 const DisassembleResult d = craft_disassemble(
-                    st, inv, 0, CraftStation::Workbench, k * 2654435761u + id);
+                    st, inv, 0, CraftStation::Workbench, k * 2654435761u + item_bits(id));
                 ++disassembliesRun;
                 CHECK(d.fail == CraftFail::None);
                 CHECK(d.item == id);
@@ -382,7 +382,7 @@ static void test_craft_all() {
         ItemId lop = kInvalidItem;
         std::size_t lopAxis = 0;
         std::uint32_t bestNum = 0, bestDen = 1;
-        for (ItemId id = 1; id <= kCraftRecipeCount; ++id) {
+        for (const ItemId id : item_rows()) {
             const CraftRecipe& r = craft_recipe(id);
             const std::uint32_t t = vec_total(r);
             if (t < 20u) continue;                 // enough mass to have a shape
@@ -477,7 +477,7 @@ static void test_craft_all() {
         // Fill all 64 slots with something that will not stack with a knife, and
         // whose own stack is full, so no partial stack can absorb the output.
         ItemId filler = kInvalidItem;
-        for (ItemId id = 1; id <= kCraftRecipeCount; ++id)
+        for (const ItemId id : item_rows())
             if (id != knife && item_def(id).stackMax == 1) { filler = id; break; }
         CHECK(filler != kInvalidItem);
         for (int i = 0; i < kInvSlots; ++i) inv.slots[i] = ItemSlot{filler, 1};
@@ -660,7 +660,7 @@ static void test_craft_all() {
         CHECK(craft_check(st, inv, first, CraftStation::Lathe) == CraftFail::None);
         ++checksRun;
         // It is the most valuable of the affordable set, not merely an affordable one.
-        for (ItemId id = 1; id <= kCraftRecipeCount; ++id)
+        for (const ItemId id : item_rows())
             if (craft_check(st, inv, id, CraftStation::Lathe) == CraftFail::None)
                 CHECK(item_def(id).value <= item_def(first).value);
 
@@ -688,7 +688,7 @@ static void test_craft_all() {
         CHECK(craft_scrap_slot(solo, held_slots_mask(solo)) == -1);      // the weapon you are holding is not scrap
 
         ItemId dearTool = kInvalidItem;
-        for (ItemId id = 1; id <= kCraftRecipeCount; ++id) {
+        for (const ItemId id : item_rows()) {
             if (cat_of(id) != ItemCategory::Tool) continue;
             if (melee_for_item(id)) continue;   // must not out-damage the knife
             if (item_def(id).value <= item_def(knife).value) continue;
@@ -727,7 +727,7 @@ static void test_craft_all() {
         st.tier = 3;
         st.mat[0] = 1; st.mat[4] = 4321; st.mat[7] = 999999u;
         CHECK(craft_learn(st, static_cast<ItemId>(kCraftRecipeCount)));  // the LAST bit
-        CHECK(craft_learn(st, 1));                                       // and the first
+        CHECK(craft_learn(st, item_of_row(1)));                                       // and the first
         const std::uint32_t knownBefore = craft_known_count(st);
 
         std::uint8_t buf[kCraftingWire + 4];
@@ -740,7 +740,7 @@ static void test_craft_all() {
         CHECK(craft_read(buf, kCraftingWire, back));
         CHECK(back.tier == st.tier);
         CHECK(craft_known_count(back) == knownBefore);
-        CHECK(craft_known(back, 1));
+        CHECK(craft_known(back, item_of_row(1)));
         CHECK(craft_known(back, static_cast<ItemId>(kCraftRecipeCount)));
         for (std::size_t i = 0; i < kCraftMaterials; ++i) CHECK(back.mat[i] == st.mat[i]);
         for (std::size_t w = 0; w < kCraftKnownWords; ++w)
@@ -771,7 +771,7 @@ static void test_craft_all() {
             CHECK(wild.mat[i] == kCraftMaterialMax);
         // 448 bits all set, minus the 6 that name nothing.
         CHECK(craft_known_count(wild) == static_cast<std::uint32_t>(kCraftRecipeCount));
-        for (ItemId id = 1; id <= kCraftRecipeCount; ++id) CHECK(craft_known(wild, id));
+        for (const ItemId id : item_rows()) CHECK(craft_known(wild, id));
         std::fprintf(stderr,
                      "[craft] save: %zu wire bytes round-trip %u known recipes and "
                      "%u banked units; all-0xFF sanitizes to %u known / tier %u\n",
@@ -894,7 +894,7 @@ static void test_craft_all() {
             CHECK(equip_item(b, e, 0));
             const EquipSlot sl = static_cast<EquipSlot>(item_def(id).equipSlot);
             for (int u = 1; u <= 4000; ++u) {
-                if (!wear_equipped(b, e, sl, hash3(7u, id, static_cast<std::uint32_t>(u))))
+                if (!wear_equipped(b, e, sl, hash3(7u, item_bits(id), static_cast<std::uint32_t>(u))))
                     return -1;                       // refused: eternal row
                 if (b.slots[0].condition == 0) return u;
             }
@@ -976,7 +976,7 @@ static void test_craft_all() {
 
     { // ---- repair: the item's OWN recipe pays, halved, axis by axis --------
         ItemId rw = kInvalidItem;
-        for (ItemId id = 1; id <= kCraftRecipeCount; ++id) {
+        for (const ItemId id : item_rows()) {
             if (!item_valid(id)) continue;
             if (item_durability(id) == 0) continue;
             if (item_def(id).equipSlot ==
@@ -1036,7 +1036,7 @@ static void test_craft_all() {
         ri.slots[0].condition = 255;
         CHECK(craft_repair_item(rb, ri, 0, stn).ok);
         ItemId eternal2 = kInvalidItem;
-        for (ItemId id = 1; id <= kCraftRecipeCount; ++id)
+        for (const ItemId id : item_rows())
             if (item_valid(id) && item_durability(id) == 0) { eternal2 = id; break; }
         CHECK(eternal2 != kInvalidItem);
         ri.slots[1] = ItemSlot{eternal2, 1};

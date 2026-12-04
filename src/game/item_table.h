@@ -13,11 +13,6 @@
 
 namespace giga::game {
 
-// Item handle. **1-based**, because `ItemSlot::item == 0` already means "empty
-// slot" ([inventory.h]) — so id N is table row N-1 and 0 can never be an item.
-using ItemId = std::uint16_t;
-inline constexpr ItemId kInvalidItem = 0;
-
 extern const ItemId kItemRuble;
 
 extern const ItemId kItemDiceBone;
@@ -72,6 +67,7 @@ static_assert(std::is_trivially_copyable_v<ItemDef>);
 
 // Generated from data/items.csv by tools/gen_item_table.py. Row N is item id N+1.
 extern const std::array<ItemDef, kItemCount> kItemTable;
+static_assert(kItemCount <= 0xFFFFu);
 
 // Russian display names, parallel to kItemTable. Kept out of ItemDef so the row
 // stays pointer-free and trivially serializable.
@@ -85,13 +81,34 @@ extern const std::array<std::uint32_t, kItemCount> kItemUseMs;
 
 // Item ids are 1-based; these are the only sanctioned way to index the table.
 inline bool item_valid(ItemId id) {
-    return id != kInvalidItem && id <= kItemCount;
+    return item_row(id) != 0 && item_row(id) <= kItemCount;
 }
 inline const ItemDef& item_def(ItemId id) {
-    return kItemTable[static_cast<std::size_t>(id) - 1];
+    return kItemTable[static_cast<std::size_t>(item_row(id)) - 1];
 }
 inline const char* item_name(ItemId id) {
-    return kItemNames[static_cast<std::size_t>(id) - 1];
+    return kItemNames[static_cast<std::size_t>(item_row(id)) - 1];
+}
+struct ItemRowRange {
+    struct It {
+        std::uint32_t r;
+        ItemId operator*() const { return item_of_row(r); }
+        It& operator++() {
+            ++r;
+            return *this;
+        }
+        bool operator!=(const It& o) const { return r != o.r; }
+    };
+    It begin() const { return It{1}; }
+    It end() const { return It{static_cast<std::uint32_t>(kItemCount) + 1}; }
+};
+inline constexpr ItemRowRange item_rows() { return {}; }
+
+inline const std::array<std::int16_t, kVerbCount>& item_verbs(ItemId id) {
+    return kItemVerbs[static_cast<std::size_t>(item_row(id)) - 1];
+}
+inline std::uint32_t item_use_ms(ItemId id) {
+    return kItemUseMs[static_cast<std::size_t>(item_row(id)) - 1];
 }
 // O(n) поиск по CSV-строке id (для консоли `give`) — не для горячего тика.
 // kInvalidItem, если такого id нет.
@@ -99,7 +116,7 @@ inline ItemId item_by_string(const char* id) {
     if (!id || !*id) return kInvalidItem;
     for (std::size_t i = 0; i < kItemCount; ++i) {
         if (std::strcmp(kItemIdStrs[i], id) == 0)
-            return static_cast<ItemId>(i + 1);
+            return item_of_row(static_cast<std::uint32_t>(i + 1));
     }
     return kInvalidItem;
 }
@@ -108,14 +125,14 @@ inline ItemId item_by_string(const char* id) {
 // inventory card's line ([inventory.md]); nothing in the sim reads it.
 extern const std::array<const char*, kItemCount> kItemDescs;
 inline const char* item_desc(ItemId id) {
-    return kItemDescs[static_cast<std::size_t>(id) - 1];
+    return kItemDescs[static_cast<std::size_t>(item_row(id)) - 1];
 }
 
 // Документ — тег `document` столбца tags_all (генерируется). Карточка инвентаря
 // рисует такой предмет архивной рамкой; признак из данных, не из формы текста.
 extern const std::array<std::uint8_t, kItemCount> kItemIsDocument;
 inline bool item_is_document(ItemId id) {
-    return kItemIsDocument[static_cast<std::size_t>(id) - 1] != 0;
+    return kItemIsDocument[static_cast<std::size_t>(item_row(id)) - 1] != 0;
 }
 
 std::uint16_t inventory_give(Inventory& inv, ItemId id, std::uint16_t count,

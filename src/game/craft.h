@@ -74,7 +74,7 @@ inline constexpr std::size_t kCraftRecipeCount = kItemCount;   // 442
 extern const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable;
 
 inline const CraftRecipe& craft_recipe(ItemId id) {
-    return kCraftTable[static_cast<std::size_t>(id) - 1];
+    return kCraftTable[static_cast<std::size_t>(item_row(id)) - 1];
 }
 
 // Total material units a recipe costs — which is also what one unit of the item
@@ -97,14 +97,14 @@ inline constexpr std::size_t kCraftSourceMaxRecipes = 9;  // the default row is 
 // One knowledge source. Fixed-width recipe list, zero-padded — `count` says how
 // much of it is real, so there is no vector and no allocation.
 struct CraftSource {
-    ItemId recipe[kCraftSourceMaxRecipes];  //  0..17
-    ItemId unlock;             // 18  the item that carries it, or kInvalidItem
-    std::uint8_t count;        // 20  live entries in `recipe`
-    std::uint8_t kind;         // 21  CraftSourceKind
-    std::uint8_t grantsTier;   // 22  max tier among `recipe` — see the header note
-    std::uint8_t consume;      // 23  spend the carrier, but only if something was learned
+    ItemId recipe[kCraftSourceMaxRecipes];  //  0..35
+    ItemId unlock;             // 36  the item that carries it, or kInvalidItem
+    std::uint8_t count;        // 40  live entries in `recipe`
+    std::uint8_t kind;         // 41  CraftSourceKind
+    std::uint8_t grantsTier;   // 42  max tier among `recipe` — see the header note
+    std::uint8_t consume;      // 43  spend the carrier, but only if something was learned
 };
-static_assert(sizeof(CraftSource) == 24);
+static_assert(sizeof(CraftSource) == 44);
 static_assert(std::is_trivially_copyable_v<CraftSource>);
 
 extern const std::array<CraftSource, kCraftSourceCount> kCraftSources;

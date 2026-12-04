@@ -266,15 +266,15 @@ def main():
         # docstring — this is the invariant that makes a taught recipe craftable.
         grants = max(tier_of[t] for t in ids)
 
-        padded = [str(item_id[t]) for t in ids]
-        padded += ["0"] * (MAX_SOURCE_RECIPES - len(padded))
+        padded = ["ItemId{%du}" % item_id[t] for t in ids]
+        padded += ["kInvalidItem"] * (MAX_SOURCE_RECIPES - len(padded))
         src_rows.append(
             "    // [%d] %s  kind %s  teaches %d  grants tier %d\n"
             "    CraftSource{ {%s},\n"
             "                 %s, %d, u8(CraftSourceKind::%s), %d, %s },"
             % (i, sid, kind, len(ids), grants,
                ", ".join(padded),
-               ("%d" % item_id[unlock]) if unlock else "kInvalidItem",
+               ("ItemId{%du}" % item_id[unlock]) if unlock else "kInvalidItem",
                len(ids), kind, grants, consume))
         id_rows.append("    %s," % cpp_string(sid))
         text_rows.append("    %s," % cpp_string((r.get("text_ru") or "").strip()))

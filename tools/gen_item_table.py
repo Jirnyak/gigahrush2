@@ -328,8 +328,8 @@ def main():
 
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(HEADER)
-        fh.write("const ItemId kItemRuble = %d;\n" % named["ruble"])
-        fh.write("const ItemId kItemDiceBone = %d;\n\n" % named["dice_bone"])
+        fh.write("const ItemId kItemRuble = ItemId{%du};\n" % named["ruble"])
+        fh.write("const ItemId kItemDiceBone = ItemId{%du};\n\n" % named["dice_bone"])
         fh.write("const std::array<ItemDef, kItemCount> kItemTable = {{\n")
         fh.write("\n".join(out))
         fh.write("\n}};\n\n")

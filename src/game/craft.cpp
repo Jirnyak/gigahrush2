@@ -60,16 +60,16 @@ std::uint32_t craft_cost_total(ItemId id) {
 
 void craft_init(CraftingState& st) {
     st = CraftingState{};
-    for (ItemId id = 1; id <= kCraftRecipeCount; ++id) {
+    for (const ItemId id : item_rows()) {
         if ((craft_recipe(id).flags & kCraftKnownByDefault) == 0) continue;
-        const std::size_t bit = static_cast<std::size_t>(id) - 1;
+        const std::size_t bit = static_cast<std::size_t>(item_row(id)) - 1;
         st.known[bit >> 6] |= (1ull << (bit & 63));
     }
 }
 
 bool craft_known(const CraftingState& st, ItemId id) {
     if (!item_valid(id)) return false;
-    const std::size_t bit = static_cast<std::size_t>(id) - 1;
+    const std::size_t bit = static_cast<std::size_t>(item_row(id)) - 1;
     return (st.known[bit >> 6] & (1ull << (bit & 63))) != 0;
 }
 
@@ -158,7 +158,7 @@ DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
     // Weighted pick over the composition: the axes are the buckets and their counts
     // are the weights, so a 30-metal 1-bio item hands back metal 30 times as often.
     const std::uint32_t roll =
-        rand_below(hash2(rollKey, kMaterialSalt ^ id), total);
+        rand_below(hash2(rollKey, kMaterialSalt ^ item_bits(id)), total);
     std::uint32_t acc = 0;
     std::size_t pick = kCraftMaterials - 1;
     for (std::size_t i = 0; i < kCraftMaterials; ++i) {
@@ -183,7 +183,7 @@ DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
 
     // The reference's 50% schematic roll. Teaches, never certifies — so a tier-3
     // recipe learned this way answers TierTooHigh until a source raises the tier.
-    if (rand_below(hash2(rollKey, kLearnSalt ^ id), 1000u) < kCraftLearnPerMille)
+    if (rand_below(hash2(rollKey, kLearnSalt ^ item_bits(id)), 1000u) < kCraftLearnPerMille)
         out.learned = craft_learn(st, id);
     return out;
 }
@@ -192,7 +192,7 @@ bool craft_learn(CraftingState& st, ItemId id) {
     if (!item_valid(id)) return false;
     if ((craft_recipe(id).flags & kCraftDiscoverable) == 0) return false;
     if (craft_known(st, id)) return false;
-    const std::size_t bit = static_cast<std::size_t>(id) - 1;
+    const std::size_t bit = static_cast<std::size_t>(item_row(id)) - 1;
     st.known[bit >> 6] |= (1ull << (bit & 63));
     return true;
 }
@@ -250,7 +250,7 @@ ItemId craft_best_available(const CraftingState& st, const Inventory& inv,
                             CraftStation at) {
     ItemId best = kInvalidItem;
     std::int32_t bestValue = -1;
-    for (ItemId id = 1; id <= kCraftRecipeCount; ++id) {
+    for (const ItemId id : item_rows()) {
         if (craft_check(st, inv, id, at) != CraftFail::None) continue;
         const std::int32_t v = item_def(id).value;
         // Strictly greater, so the first (lowest) id wins a tie and the pick is

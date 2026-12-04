@@ -190,7 +190,7 @@ macOS/Clang и на MSVC, что важно отдельно, пока винд�
 | сторона мира | 128 = 2^7 | `GIGA_PO2(giga::kMacroDim)` в блоке контура `src/world/types.h` + `po2_log2(kMacroDim) == 7` | **ПРАВДА** (2026-10-01) |
 | сторона субблока | 8 = 2^3 | там же, плюс `kSubMaskWords * 64 == kSubVoxels` | **ПРАВДА** |
 | население | 2^20 = 1 048 576 | `src/game/npc_pool.h:15 «inline constexpr std::uint32_t kNpcPoolSize = 1u << kNpcPoolBits; // 1,048,576»`; плюс `kNpcIdMask + 1 == kNpcPoolSize` | **ПРАВДА** |
-| инвентарь | 8×8 = 64, ячейка 6 Б → 384 Б | `src/game/inventory.h:10 «inline constexpr int kInvSlots = kInvCols * kInvRows; // 64»`; `GIGA_ROW_BYTES(giga::game::Inventory, 384)` + равенство `sizeof(Inventory) == sizeof(ItemSlot) * kInvSlots` | **ПРАВДА** |
+| инвентарь | 8×8 = 64, ячейка 8 Б → 512 Б | `src/game/inventory.h:10 «inline constexpr int kInvSlots = kInvCols * kInvRows; // 64»`; `GIGA_ROW_BYTES(giga::game::Inventory, 512)` + равенство `sizeof(Inventory) == sizeof(ItemSlot) * kInvSlots` | **ПРАВДА** |
 | свет (корневой, CANON S11) | 131072 | `src/render/gpu_light_grid.h:24 «static constexpr uint32_t kRootLights = 131072;»` | **ПРАВДА** |
 | пропы (корневой) | 2^17 = 131072 | `src/render/prop_pass.h:18 «static constexpr uint32_t kRootPropInstances = 1u << 17; // 131072»` | **ПРАВДА** |
 | антураж (корневой) | 2^20 точек | `src/render/verlet_pass.h:37 «inline constexpr std::uint32_t kRootAntouragePoints = 1u << 20;»` | **ПРАВДА** |
@@ -261,7 +261,7 @@ accessors above», то есть 6 сырых доступов — ЗАЯВЛЕ�
 | реестр полей по клетке | `FieldRegistry@src/world/field.h`, `Field@src/world/field.h` | плотный 128³ массив на поле; идентичность типа без RTTI через `type_tag@src/world/field.h`; промах типа → `abort()` |
 | реестр полей по субвокселю | `SubFieldRegistry@src/world/subfield.h`, `SubField@src/world/subfield.h` | СТРАНИЧНЫЙ, не плотный: `kNoPage@src/world/subfield.h` + таблица страниц на клетку |
 | пул населения | `NpcPool@src/game/npc_pool.h` | SoA, колонки аллоцируются по спросу (eager/lazy), `kNpcLazyChunk@src/game/npc_pool.h` |
-| инвентарь | `Inventory@src/game/inventory.h` | 384 Б, POD, один прямоугольник на строке пула, на ECS-сущности и на игроке |
+| инвентарь | `Inventory@src/game/inventory.h` | 512 Б, POD, один прямоугольник на строке пула, на ECS-сущности и на игроке |
 
 ## I.5 — ЯКОРЬ: ЕДИНЫЙ КОНТАКТ С МИРОМ
 
@@ -500,8 +500,9 @@ GPU-мира в этом файле нет.
 
 | что | адрес | статус |
 |---|---|---|
-| один прямоугольник 8×8 на ВСЁМ, что держит вещи | `Inventory@src/game/inventory.h`; 384 Б, POD, контур `GIGA_ROW_BYTES` | **ПРАВДА** — «the same 64-slot rectangle everywhere» |
-| ячейка 6 Б, и это ЗАКОН сетки | `ItemSlot@src/game/inventory.h` + `static_assert(sizeof(ItemSlot) == 6` рядом со структурой | **ПРАВДА** |
+| один прямоугольник 8×8 на ВСЁМ, что держит вещи | `Inventory@src/game/inventory.h`; 512 Б, POD, контур `GIGA_ROW_BYTES` | **ПРАВДА** — «the same 64-slot rectangle everywhere» |
+| ячейка 8 Б, и это ЗАКОН сетки | `ItemSlot@src/game/inventory.h` + `static_assert(sizeof(ItemSlot) == 8` рядом со структурой | **ПРАВДА** |
+| номер предмета = строка `data/items.csv` (низ 16 бит) + номер экземпляра (верх 16); `enum class` — стена против обрезания до u16 и сырого индекса массива номером | `ItemId@src/game/inventory.h`, `item_row@src/game/inventory.h`; обход строк каталога — `item_rows@src/game/item_table.h` | **ПРАВДА** (2026-12-04, З6г-1); экземпляров пока не рождает никто — таблица и дверь рождения в З6г-2 |
 | `count` — u16 ПО ЗАКОНУ, а не из экономии | шапка `ItemSlot@src/game/inventory.h` объясняет: `stackMax` — u16-столбец таблицы | **ПРАВДА** — образец выведенной ширины |
 | руки (левая/правая), оружие/инструмент/пси — агностично: ЧТО делает кнопка руки — один ответ таблиц | `HandVerb@src/game/equip.h`, `hand_verb@src/game/equip.cpp` (строка стрельбы — стрелять/бросить, ссылка на строку света — выключатель, прочее — удар); команда руки любого тела — `HandTrigger@src/game/combat.h` с фронтом `held` | **ПРАВДА** (2026-11-30) для ВЫБОРА верба: веток по видам предметов у вызывающих нет. Пси-верба нет — нет и пси-предмета |
 | решение руки/брони хранит ИНДЕКС клетки и умирает вместе с ней: протухшая ячейка забывается в начале каждого сим-тика у любого тела, поэтому подобранное ложится в сумку, а не в руку | `equip_forget_stale@src/game/equip.cpp`, проход `equip_forget_step@src/game/combat.h` (зовётся первым делом сим-тика, до подбора); гейт `picked_up_item_lands_in_the_bag_not_the_hand@tests/suite_shooter.inl` | **ПРАВДА** (2026-11-30). До того ячейка помнила номер опустевшей клетки, `inventory_give` клал находку в первую свободную — ту самую, — и решение воскресало: стенд владельца «при подборе сразу одевается». Обратная полярность: без забывания гейт красный (3 проверки) |

@@ -26,7 +26,7 @@ bool atom_holds(const CondCtx& c, const CondAtom& a) {
         case CondAtomKind::Bag: {
             const Inventory* inv = bag_of(c, who);
             return inv != nullptr && a.obj.kind == ObjectKind::Item &&
-                   inventory_count(*inv, static_cast<std::uint16_t>(a.obj.id)) >= a.n;
+                   inventory_count(*inv, item_of_row(a.obj.id)) >= a.n;
         }
         case CondAtomKind::Attr: {
             const RpgStats* r = c.reg != nullptr && c.reg->valid(who)

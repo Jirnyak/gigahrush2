@@ -263,7 +263,7 @@ static void test_serve_consumes_what_lies_in_the_room() {
 
     const ItemId bread = item_by_string("bread");
     CHECK(bread != kInvalidItem);
-    const std::int16_t breadEat = kItemVerbs[bread - 1][kVerbEat];
+    const std::int16_t breadEat = item_verbs(bread)[kVerbEat];
     CHECK(breadEat > 0);
     CHECK(breadEat != declaredEat);
 
@@ -288,8 +288,8 @@ static void test_serve_consumes_what_lies_in_the_room() {
     CHECK(serve_begin(ctx, e, id, inside, t));
     CHECK(t.byVerb[kVerbEat] == 1);
     const std::uint16_t dur = act_slot(reg.get<Acting>(e), ActSlot::Body).durTicks;
-    CHECK(kItemUseMs[bread - 1] > 0);
-    CHECK(dur == ms_to_ticks(kItemUseMs[bread - 1]));
+    CHECK(item_use_ms(bread) > 0);
+    CHECK(dur == ms_to_ticks(item_use_ms(bread)));
     CHECK(dur != ms_to_ticks(kActionDurMs[kVerbAction[kVerbEat]]));
 
     ServeTick land{};
@@ -309,7 +309,7 @@ static void test_serve_consumes_what_lies_in_the_room() {
     for (std::size_t i = 0; i < bus.size(); ++i)
         transferred = transferred ||
                       (bus.events()[i].type == EventType::ItemTransferred &&
-                       bus.events()[i].c == bread);
+                       bus.events()[i].c == item_bits(bread));
     CHECK(transferred);
 
     reg.get<Container>(box).inv.slots[0] = ItemSlot{};
@@ -341,7 +341,7 @@ static void test_serve_ignores_loose_loot() {
     CHECK(room_at_pos(fr, inside) == room);
 
     const ItemId bread = item_by_string("bread");
-    const std::int16_t breadEat = kItemVerbs[bread - 1][kVerbEat];
+    const std::int16_t breadEat = item_verbs(bread)[kVerbEat];
     CHECK(breadEat > 0);
     Entity loose = reg.create();
     reg.emplace<Transform>(loose, inside, kLayer);
@@ -384,27 +384,27 @@ static void test_serve_prefers_free_food_over_risky() {
     // Пара берётся ИЗ ЖИВОЙ ТАБЛИЦЫ: ищем платную еду и чистую, которая
     // СЛАБЕЕ её. Рукописные id были бы миной — строка items.csv может уехать.
     ItemId risky = kInvalidItem, clean = kInvalidItem;
-    for (ItemId i = 1; i <= kItemCount; ++i) {
-        if (kItemVerbs[i - 1][kVerbEat] <= 0) continue;
+    for (const ItemId i : item_rows()) {
+        if (item_verbs(i)[kVerbEat] <= 0) continue;
         if (consumable_hp_cost(i) > 0) {
             if (risky == kInvalidItem ||
-                kItemVerbs[i - 1][kVerbEat] > kItemVerbs[risky - 1][kVerbEat])
+                item_verbs(i)[kVerbEat] > item_verbs(risky)[kVerbEat])
                 risky = i;
         }
     }
     CHECK(risky != kInvalidItem);
-    for (ItemId i = 1; i <= kItemCount; ++i) {
-        if (kItemVerbs[i - 1][kVerbEat] <= 0) continue;
+    for (const ItemId i : item_rows()) {
+        if (item_verbs(i)[kVerbEat] <= 0) continue;
         if (consumable_hp_cost(i) != 0) continue;
-        if (kItemVerbs[i - 1][kVerbEat] >= kItemVerbs[risky - 1][kVerbEat]) continue;
+        if (item_verbs(i)[kVerbEat] >= item_verbs(risky)[kVerbEat]) continue;
         if (clean == kInvalidItem ||
-            kItemVerbs[i - 1][kVerbEat] > kItemVerbs[clean - 1][kVerbEat])
+            item_verbs(i)[kVerbEat] > item_verbs(clean)[kVerbEat])
             clean = i;
     }
     CHECK(clean != kInvalidItem);
     // ПОСЫЛКА СТЕНДА: платная еда действительно КРУПНЕЕ — иначе ключ величины
     // выбрал бы чистую и сам, и гейт проверял бы тавтологию.
-    CHECK(kItemVerbs[risky - 1][kVerbEat] > kItemVerbs[clean - 1][kVerbEat]);
+    CHECK(item_verbs(risky)[kVerbEat] > item_verbs(clean)[kVerbEat]);
 
     Entity box = reg.create();
     reg.emplace<Transform>(box, inside, kLayer);
@@ -432,7 +432,7 @@ static void test_serve_prefers_free_food_over_risky() {
     CHECK(reg.get<Container>(box).inv.slots[0].item == risky);
     CHECK(pool.hp(id) == hpBefore);
     CHECK(pool.needs(id).food == 1.0f + static_cast<float>(
-                                            kItemVerbs[clean - 1][kVerbEat]));
+                                            item_verbs(clean)[kVerbEat]));
 }
 
 static std::uint32_t run_crowd(bool provisioned, std::uint32_t& servedOut) {
@@ -616,7 +616,7 @@ static void test_serve_bag_item_is_the_chosen_one() {
     CHECK(bread != kInvalidItem && ration != kInvalidItem &&
           risky != kInvalidItem);
     CHECK(consumable_hp_cost(bread) == 0 && consumable_hp_cost(ration) == 0);
-    CHECK(kItemVerbs[ration - 1][kVerbEat] > kItemVerbs[bread - 1][kVerbEat]);
+    CHECK(item_verbs(ration)[kVerbEat] > item_verbs(bread)[kVerbEat]);
     CHECK(consumable_hp_cost(risky) > 0);
     CHECK(serve_item_verb(bread) == kVerbEat);
 
@@ -646,12 +646,12 @@ static void test_serve_bag_item_is_the_chosen_one() {
     serve_step(ServeCtx{reg, pool, fr, &bus, kT0 + w.durTicks / 2}, kLayer, mid);
     CHECK(pool.needs(hid).food > hungry); // течёт по кванту
     CHECK(pool.needs(hid).food <
-          hungry + static_cast<float>(kItemVerbs[bread - 1][kVerbEat]));
+          hungry + static_cast<float>(item_verbs(bread)[kVerbEat]));
     ServeTick land{};
     serve_step(ServeCtx{reg, pool, fr, &bus, kT0 + w.durTicks}, kLayer, land);
     CHECK(land.applied == 1);
     CHECK(std::fabs(pool.needs(hid).food -
-                    (hungry + static_cast<float>(kItemVerbs[bread - 1][kVerbEat]))) <
+                    (hungry + static_cast<float>(item_verbs(bread)[kVerbEat]))) <
           1e-3f);
     CHECK(bus.total_count(EventType::Deed) == 1); // факт деяния — в шину
 
@@ -699,7 +699,7 @@ static void test_serve_bag_item_is_the_chosen_one() {
     serve_step(ServeCtx{reg, pool, fr, &bus, kT3 + w.durTicks}, kLayer, whole);
     CHECK(whole.applied == 1);
     CHECK(std::fabs(pool.needs(hid).food -
-                    (hungry + static_cast<float>(kItemVerbs[ration - 1][kVerbEat]))) <
+                    (hungry + static_cast<float>(item_verbs(ration)[kVerbEat]))) <
           1e-3f);
 }
 

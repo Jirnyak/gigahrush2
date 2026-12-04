@@ -5031,7 +5031,7 @@ int main(int argc, char** argv) {
                         static game::ItemId magGun = game::kInvalidItem;
                         if (!magForced) {
                             game::ItemId gun = game::kInvalidItem;
-                            for (game::ItemId i = 1; i <= game::kItemCount; ++i) {
+                            for (const game::ItemId i : game::item_rows()) {
                                 if (const game::RangedDef* d =
                                         game::ranged_for_item(i)) {
                                     if (d->pellets == 1 && d->magazine >= 8 &&
@@ -5064,7 +5064,7 @@ int main(int argc, char** argv) {
                                     std::fprintf(stderr,
                                                  "[mag] FORCE gun=%u name=%s "
                                                  "mag=%u/%u shots=%u hits=%u\n",
-                                                 static_cast<unsigned>(gun),
+                                                 static_cast<unsigned>(game::item_bits(gun)),
                                                  game::item_name(gun),
                                                  static_cast<unsigned>(pr.hand[0].magCount),
                                                  static_cast<unsigned>(def.magazine),
@@ -5081,7 +5081,7 @@ int main(int argc, char** argv) {
                                 pr ? static_cast<unsigned>(pr->hand[0].magCount)
                                    : 0u;
                             const unsigned wpn =
-                                pr ? static_cast<unsigned>(pr->hand[0].weapon)
+                                pr ? static_cast<unsigned>(game::item_bits(pr->hand[0].weapon))
                                    : 0u;
                             const unsigned sh = pr ? pr->shots : 0u;
                             const unsigned hi = pr ? pr->hits : 0u;
@@ -5109,7 +5109,7 @@ int main(int argc, char** argv) {
                         static std::int16_t grenHpBefore = 0;
                         if (!grenForced) {
                             game::ItemId gid = game::kInvalidItem;
-                            for (game::ItemId i = 1; i <= game::kItemCount; ++i)
+                            for (const game::ItemId i : game::item_rows())
                                 if (const game::RangedDef* d =
                                         game::ranged_for_item(i))
                                     if (game::ranged_is_explosive(*d) &&
@@ -5134,7 +5134,7 @@ int main(int argc, char** argv) {
                                         stderr,
                                         "[gren] FORCE item=%u name=%s dmg=%d "
                                         "blast=%.1f m fuse=%.1f s (ВВ %u г)\n",
-                                        static_cast<unsigned>(gid),
+                                        static_cast<unsigned>(game::item_bits(gid)),
                                         game::item_name(gid),
                                         static_cast<int>(
                                             game::charge_dmg(gpEqG)),
@@ -5562,13 +5562,10 @@ int main(int argc, char** argv) {
                                 game::serve_holding(reg, player, simTick);
                             if (utolStage == 0) {
                                 game::ItemId drink = game::kInvalidItem;
-                                for (std::size_t i = 0;
-                                     i < game::kItemCount && drink == game::kInvalidItem;
-                                     ++i)
-                                    if (game::serve_item_verb(
-                                            static_cast<game::ItemId>(i + 1)) ==
-                                        game::kVerbDrink)
-                                        drink = static_cast<game::ItemId>(i + 1);
+                                for (const game::ItemId i : game::item_rows())
+                                    if (drink == game::kInvalidItem &&
+                                        game::serve_item_verb(i) == game::kVerbDrink)
+                                        drink = i;
                                 for (int k = 0; k < game::kInvSlots; ++k)
                                     if (hb.slots[k].item == game::kInvalidItem) {
                                         hb.slots[k] = game::ItemSlot{drink, 1, 255, 0};
@@ -7533,7 +7530,7 @@ int main(int argc, char** argv) {
                     const game::Inventory& inv = pool.inventory(nr->id);
                     carried = game::inventory_value(inv);
                     for (const auto& sl : inv.slots)
-                        if (sl.item != 0) ++slots;
+                        if (sl.item != game::kInvalidItem) ++slots;
 
                     // The player's HUD shows the player's DECISION, not a scan:
                     // fists until `equip` says otherwise. [equip.h]
@@ -7543,7 +7540,8 @@ int main(int argc, char** argv) {
                     const game::ItemId arm = game::equipped_armour(inv, peq);
                     const game::MeleeDef* md = game::melee_for_item(wpn);
                     if (!md) md = &game::unarmed_melee();
-                    if (const game::ItemId g_ = game::equipped_ranged(inv, peq)) {
+                    if (const game::ItemId g_ = game::equipped_ranged(inv, peq);
+                        g_ != game::kInvalidItem) {
                         const game::RangedDef* rd = game::ranged_for_item(g_);
                         const auto* prs = reg.try_get<game::PlayerRanged>(player);
                         if (rd)
@@ -9507,8 +9505,8 @@ int main(int argc, char** argv) {
                                      pr ? static_cast<unsigned>(
                                               pr->hand[0].magCount)
                                         : 0u,
-                                     pr ? static_cast<unsigned>(
-                                              pr->hand[0].weapon)
+                                     pr ? static_cast<unsigned>(game::item_bits(
+                                              pr->hand[0].weapon))
                                         : 0u,
                                      pr ? pr->shots : 0u, pr ? pr->hits : 0u,
                                      shotRideDone);

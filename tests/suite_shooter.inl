@@ -20,7 +20,7 @@ using namespace giga::game;
 
 // Первый ствол таблицы с одной пулей и обычным магазином (как у АК).
 ItemId pick_rifle(const RangedDef*& def) {
-    for (ItemId i = 1; i <= kItemCount; ++i) {
+    for (const ItemId i : item_rows()) {
         const RangedDef* d = ranged_for_item(i);
         if (d != nullptr && !ranged_is_thrown(i) && d->pellets == 1 &&
             d->magazine >= 8 && item_valid(d->ammo)) {
@@ -270,7 +270,7 @@ void loadout_module_overrides_faction() {
 
 void hand_switch_flips_on_the_press_edge() {
     ItemId lamp = kInvalidItem;
-    for (ItemId i = 1; i <= kItemCount; ++i)
+    for (const ItemId i : item_rows())
         if (item_lights(i)) {
             lamp = i;
             break;
@@ -285,7 +285,7 @@ void hand_switch_flips_on_the_press_edge() {
     const ItemId rifle = pick_rifle(rdef);
     CHECK(rifle == kInvalidItem || hand_verb(rifle) == HandVerb::Shoot);
     std::uint32_t verbs[4] = {};
-    for (ItemId i = 1; i <= kItemCount; ++i)
+    for (const ItemId i : item_rows())
         ++verbs[static_cast<int>(hand_verb(i))];
     CHECK(verbs[static_cast<int>(HandVerb::Shoot)] > 0u);
     CHECK(verbs[static_cast<int>(HandVerb::Throw)] > 0u);
@@ -334,7 +334,7 @@ void hand_switch_flips_on_the_press_edge() {
 
 void picked_up_item_lands_in_the_bag_not_the_hand() {
     ItemId lamp = kInvalidItem, vest = kInvalidItem;
-    for (ItemId i = 1; i <= kItemCount; ++i) {
+    for (const ItemId i : item_rows()) {
         if (lamp == kInvalidItem && item_lights(i)) lamp = i;
         if (vest == kInvalidItem &&
             item_def(i).equipSlot == static_cast<std::uint8_t>(EquipSlot::Armor))

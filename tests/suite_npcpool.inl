@@ -180,8 +180,8 @@ static void test_npcpool_all() {
         // The capacity is exactly 2^20, so 1 B of row width == 1.0 MiB of table and
         // every figure here is just a row width.
         constexpr std::size_t kRow = static_cast<std::size_t>(kNpcPoolSize);
-        constexpr std::size_t kOldTable = 612u * kRow;   // all 16 columns assign()ed
-        constexpr std::size_t kEagerTable = 434u * kRow; // what init() still writes
+        constexpr std::size_t kOldTable = 740u * kRow;   // all 16 columns assign()ed
+        constexpr std::size_t kEagerTable = 562u * kRow; // what init() still writes
 
         NpcPool pool;
         pool.init();
@@ -224,7 +224,7 @@ static void test_npcpool_all() {
                     "(32 B/row eager would be 32.0 MiB)\n",
                     static_cast<unsigned>(live));
         CHECK(live < 160u * 1024u); // 131,072 B: still inside the first 4096-row chunk
-        CHECK(pool.resident_bytes() < 448u * static_cast<std::size_t>(kNpcPoolSize));
+        CHECK(pool.resident_bytes() < 576u * static_cast<std::size_t>(kNpcPoolSize));
     }
 
     { // ---- kill() IS IDEMPOTENT: alive() cannot be double-decremented ----
@@ -432,7 +432,7 @@ static void test_npcpool_all() {
         pool.set_player(a, true);
         pool.set_embodied(a, true);
         pool.set_floor(a, -50);
-        pool.inventory(a).at(0, 0).item = 42;
+        pool.inventory(a).at(0, 0).item = item_of_row(42);
         pool.inventory(a).at(7, 7).count = 3;
         pool.needs(a).food = 12.5f;
         pool.needs(a).pendingPoo = 9.0f;
@@ -684,7 +684,7 @@ static void test_npcpool_all() {
                 fold(p.sex(id));
                 fold(p.level(id));
                 for (int s = 0; s < kInvSlots; ++s) {
-                    fold(p.inventory(id).slots[static_cast<std::size_t>(s)].item);
+                    fold(item_bits(p.inventory(id).slots[static_cast<std::size_t>(s)].item));
                     fold(p.inventory(id).slots[static_cast<std::size_t>(s)].count);
                 }
                 fold(p.needs(id).seeded);
@@ -710,7 +710,7 @@ static void test_npcpool_all() {
                 p.hp(id) = static_cast<std::int16_t>(id % 100u);
                 p.level(id) = static_cast<std::uint8_t>(id % 30u);
                 p.age(id) = static_cast<std::uint8_t>(1u + id % 90u);
-                p.inventory(id).at(0, 0).item = static_cast<std::uint16_t>(id % 33u);
+                p.inventory(id).at(0, 0).item = item_of_row(id % 33u);
                 p.relations(id)[0].target = id ^ 1u;
                 p.set_floor(id, static_cast<std::int16_t>(id % 7u));
             }

@@ -12,14 +12,14 @@ RoomId room_at_pos(const FloorRooms& fr, const vec3& pos) {
                    cell_of_metres(pos.z));
 }
 
-void supply_add_item(FloorRooms& fr, RoomId room, std::uint16_t item,
+void supply_add_item(FloorRooms& fr, RoomId room, ItemId item,
                      int countDelta) {
     if (room == kNoRoom || room > fr.features.size() || !item_valid(item) ||
         countDelta == 0)
         return;
     auto& sup = room_ensure_supply(fr, room);
     const auto decl = fr.room_declared(room);
-    const auto& vec = kItemVerbs[item - 1]; // item ids 1-based ([item_table.h])
+    const auto& vec = item_verbs(item);
     for (std::size_t v = 0; v < kVerbCount; ++v) {
         sup[v] += static_cast<std::int32_t>(vec[v]) * countDelta;
         const std::int32_t bound = static_cast<std::int32_t>(decl[v]) + sup[v];
@@ -57,7 +57,7 @@ void rooms_supply_rebuild(FloorRooms& fr, Registry& reg, LayerId layer) {
         if (t.layer != layer || container_lock(reg, e) != kNoCond) continue;
         const RoomId room = room_at_pos(fr, t.pos);
         for (const ItemSlot& s : c.inv.slots)
-            if (s.item != 0 && s.count > 0)
+            if (s.item != kInvalidItem && s.count > 0)
                 supply_add_item(fr, room, s.item, static_cast<int>(s.count));
     }
 
@@ -92,7 +92,7 @@ FloorRooms* rooms_in_ctx(Registry& reg) {
     return reg.ctx().find<FloorRooms>();
 }
 
-void supply_item_at(Registry& reg, const vec3& pos, std::uint16_t item,
+void supply_item_at(Registry& reg, const vec3& pos, ItemId item,
                     int countDelta) {
     if (FloorRooms* fr = rooms_in_ctx(reg))
         supply_add_item(*fr, room_at_pos(*fr, pos), item, countDelta);
