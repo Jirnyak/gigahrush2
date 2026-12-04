@@ -1,0 +1,83 @@
+# ЯЗЫК МОДУЛЯ ЭТАЖА — ЗАКРЫТЫЙ СПИСОК СЛОВ ОКНА (гейт source_rules, правило (е2)).
+#
+# Слово — имя, объявленное с нулевого отступа (функция, тип, константа) в игровом
+# заголовке, видимом модулю через src/game/floor_window.h (транзитивно), которым
+# пользуется хоть один модуль src/game/floors/*. Список ЗАКРЫТ и снят с употребления
+# 2026-12-04 (метод timaert R39): новое слово в модуле — красный «НОВОЕ СЛОВО ЯЗЫКА»,
+# расширение языка есть решение — впиши строку тем же коммитом и поправь таблицу
+# markoaudit/plans/module-language.md; слово, которым не пользуется ни один модуль, —
+# красный «УСТАРЕЛО», вычеркни. Субстрат (world/, core/, sim/, ecs/) списком не судится.
+#
+# Формат: слово, после `#` — какие модули пользуются (на дату снятия).
+
+# --- game/antourage/antourage.h
+AntourageBake                # khrushi
+WireChain                    # khrushi
+kWirePoints                  # khrushi
+
+# --- game/container_kind.h
+ContainerKind                # blame,khrushi,padic
+
+# --- game/fast_travel.h
+fast_hub_near                # padic
+kFastLobbyR                  # blame,khrushi
+kFastShaftR                  # blame,padic
+
+# --- game/floor_seam.h
+FloorPlaceCtx                # blame,khrushi,padic
+floor_room_owner             # khrushi,padic
+
+# --- game/floor_spec.h
+FloorKind                    # blame,khrushi,padic
+FloorSpec                    # blame,khrushi,padic
+floor_mob_tier               # khrushi
+
+# --- game/interact_table.h
+InteractId                   # blame,khrushi,padic
+kNoInteract                  # blame,khrushi,padic
+
+# --- game/light_table.h
+LightId                      # blame,khrushi,padic
+kNoLight                     # blame,khrushi,padic
+
+# --- game/mob_kind.h
+MobKind                      # khrushi
+
+# --- game/mob_spawn.h
+spawn_mob_at                 # khrushi
+
+# --- game/prop_light.h
+attach_prop_light            # khrushi,padic
+
+# --- game/prop_system.h
+StandSpot                    # khrushi,padic
+anchor_from_surface          # khrushi
+attach_prop_interact         # khrushi,padic
+interact_fits_room           # khrushi,padic
+kMaxStandSpots               # khrushi,padic
+place_prop_hanging           # khrushi,padic
+place_prop_standing          # khrushi,padic
+room_stand_spots             # khrushi,padic
+spawn_prop_from_id           # khrushi
+
+# --- game/prop_table.h
+PropId                       # blame,khrushi,padic
+
+# --- game/room.h
+Doorway                      # blame,khrushi,padic
+FloorRooms                   # blame,khrushi,padic
+RoomBox                      # blame,khrushi,padic
+RoomId                       # khrushi,padic
+kNoRoom                      # blame,khrushi,padic
+kRoomTagHermetic             # blame
+room_declare                 # blame,khrushi,padic
+
+# --- game/verb_table.h
+kVerbCount                   # blame,khrushi,padic
+kVerbDrink                   # khrushi,padic
+kVerbEat                     # khrushi,padic
+kVerbShelter                 # blame
+kVerbSleep                   # khrushi,padic
+kVerbSocial                  # khrushi
+kVerbStore                   # khrushi,padic
+kVerbToilet                  # khrushi,padic
