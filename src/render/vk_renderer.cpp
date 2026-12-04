@@ -1,5 +1,6 @@
 #include "render/vk_renderer.h"
 
+#include "render/mem_tally.h"
 #include "render/vk_buffer.h"
 
 #include "render/render_io.h"

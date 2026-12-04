@@ -6,7 +6,7 @@
 # нижняя о верхней НЕ ЗНАЕТ. Исключения режутся; пока не срезаны — заморожены
 # ведомостью, которая только тает.
 #
-# ЧТО СУДИТ (четыре правила, у каждого свой род строки):
+# ЧТО СУДИТ (шесть правил; у четырёх первых свой род строки, две стены — на нуле):
 #   W  СТЕНА КАТАЛОГОВ, пин 0. core < world < ecs < sim < game <
 #      {audio | input | render} < app; соседи audio/input/render друг друга не знают.
 #      Включение в каталог выше или в соседний — красный. Ведомости нет.
@@ -17,6 +17,9 @@
 #      цикла; члены — закрытый список ведомости.
 #   faction СОСТОЯНИЕ ФРАКЦИЙ СНИЗУ. Строки с токенами матрицы отношений в файлах
 #      ступеней ниже фракций (и в таблицах, шине, анкете, макропопе) — счёт по файлу.
+#   hcycle ЦИКЛЫ ЗАГОЛОВКОВ во всём src/, стена на нуле (метод timaert R41).
+#   scycle ЦИКЛЫ МОДУЛЕЙ ВНЕ src/game (модуль — пара .h/.cpp одного имени), стена
+#      на нуле: внутри src/game циклы судит род cycle, вне его ведомости нет.
 #
 # «ЗНАНИЕ» В C++ НАЧИНАЕТСЯ С ВКЛЮЧЕНИЯ: назвать тип, позвать функцию, прочесть
 # поле верхней ступени нельзя, не включив её заголовок прямо или через цепочку.
@@ -218,12 +221,21 @@ list(LENGTH _src _files)
 
 set(_found_up "")
 set(_mods "")
+set(_hdrs "")
+set(_stems "")
 set(_wall 0)
 foreach(_f IN LISTS _src)
     if(NOT _f MATCHES "^src/([^/]+)/")
         continue()
     endif()
     set(_top "${CMAKE_MATCH_1}")
+    if(_f MATCHES "\\.h$")
+        list(APPEND _hdrs "${_f}")
+    endif()
+    string(REGEX REPLACE "\\.(h|cpp|inl|inc)$" "" _fstem "${_f}")
+    if(NOT _top STREQUAL "game")
+        list(APPEND _stems "${_fstem}")
+    endif()
     if(NOT DEFINED _dir_${_top})
         list(APPEND LADDER_FAILURES "${_f}:1: каталог src/${_top} не стоит на лестнице каталогов — впиши его в check_ladder.cmake с местом")
         continue()
@@ -267,6 +279,19 @@ foreach(_f IN LISTS _src)
                 list(APPEND LADDER_FAILURES "${_f}:1: СТЕНА КАТАЛОГОВ: src/${_top} включает `${_target}` — каталог выше или соседний (S33 п.7)")
             endif()
         endif()
+        if(EXISTS "${GIGA_ROOT}/src/${_target}")
+            if(_f MATCHES "\\.h$" AND _target MATCHES "\\.h$")
+                string(MAKE_C_IDENTIFIER "${_f}" _hk)
+                list(APPEND _hadj_${_hk} "src/${_target}")
+            endif()
+            if(NOT _top STREQUAL "game" AND NOT _tdir STREQUAL "game")
+                string(REGEX REPLACE "\\.(h|cpp|inl|inc)$" "" _tstem "src/${_target}")
+                if(NOT _tstem STREQUAL _fstem)
+                    string(MAKE_C_IDENTIFIER "${_fstem}" _sk)
+                    list(APPEND _sadj_${_sk} "${_tstem}")
+                endif()
+            endif()
+        endif()
         if(_game_mod STREQUAL "" OR NOT _target MATCHES "^game/(.+)\\.(h|cpp|inl|inc)$")
             continue()
         endif()
@@ -301,6 +326,12 @@ if(_files LESS 250)
 endif()
 if(_mod_count LESS 90)
     list(APPEND LADDER_FAILURES "tools/check_ladder.cmake:1: модулей src/game всего ${_mod_count} — обход ослеп")
+endif()
+list(REMOVE_DUPLICATES _stems)
+list(LENGTH _hdrs _hdr_count)
+list(LENGTH _stems _stem_count)
+if(_hdr_count LESS 100 OR _stem_count LESS 50)
+    list(APPEND LADDER_FAILURES "tools/check_ladder.cmake:1: заголовков ${_hdr_count}, модулей вне src/game ${_stem_count} — обход ослеп")
 endif()
 
 # манифест без модуля — устарел
@@ -348,6 +379,18 @@ foreach(_m IN LISTS _ledger_cycle)
     endif()
 endforeach()
 list(LENGTH _cyc _cycle_count)
+
+# ---- hcycle / scycle: стены на нуле --------------------------------------------------
+ladder_cycle_members("_hadj_" "${_hdrs}" _hcyc)
+list(LENGTH _hcyc _hcycle_count)
+foreach(_m IN LISTS _hcyc)
+    list(APPEND LADDER_FAILURES "${_m}:1: ЦИКЛ ЗАГОЛОВКОВ — заголовок достижим из себя по включениям — стена на нуле, ведомости нет")
+endforeach()
+ladder_cycle_members("_sadj_" "${_stems}" _scyc)
+list(LENGTH _scyc _scycle_count)
+foreach(_m IN LISTS _scyc)
+    list(APPEND LADDER_FAILURES "${_m}:1: ЦИКЛ МОДУЛЕЙ ВНЕ src/game — модуль (.h/.cpp) достижим из себя — режь по шву (S33 п.2), стена на нуле")
+endforeach()
 
 # ---- faction: состояние ступени фракций снизу ------------------------------------
 # Токены СОСТОЯНИЯ ступени фракций — матрица отношений и её двери. Номер фракции
@@ -419,4 +462,4 @@ if(_fail_count GREATER 0)
 endif()
 
 # Одна строка: вердикт и числа живого долга рядом (см. ГРАНИЦА В ВЕРДИКТЕ).
-message("GIGA_LADDER=PASS files=${_files} modules=${_mod_count} wall=${_wall} up=${_up_count} cycle=${_cycle_count} faction=${_faction_lines}")
+message("GIGA_LADDER=PASS files=${_files} modules=${_mod_count} wall=${_wall} up=${_up_count} cycle=${_cycle_count} faction=${_faction_lines} hcycle=${_hcycle_count} scycle=${_scycle_count}")

@@ -1,5 +1,6 @@
 #include "render/raymarch_pass.h"
 
+#include "render/mem_tally.h"
 #include "render/vk_buffer.h"
 
 #include <cstdlib>

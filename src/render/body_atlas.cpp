@@ -1,5 +1,6 @@
 #include "render/body_atlas.h"
 
+#include "render/mem_tally.h"
 #include "render/vk_buffer.h"
 #include "render/vk_common.h"
 #include "render/vk_device.h"

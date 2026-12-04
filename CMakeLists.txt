@@ -653,7 +653,7 @@ enable_testing()
 
 if(GIGA_BUILD_TESTS)
     # Пин — число исполненных CHECK, а не код возврата: иначе молча выпавшая проверка не видна.
-    add_executable(world_test tests/world_test.cpp src/render/prop_pass.cpp src/render/prop_mesh.cpp src/render/vk_buffer.cpp src/render/vk_common.cpp)
+    add_executable(world_test tests/world_test.cpp src/render/prop_pass.cpp src/render/prop_mesh.cpp src/render/vk_buffer.cpp src/render/mem_tally.cpp src/render/vk_common.cpp)
     target_link_libraries(world_test PRIVATE giga_core Vulkan::Vulkan)
 
 
@@ -669,7 +669,7 @@ if(GIGA_BUILD_TESTS)
     # ради одного теста — вторая система). SDL3 нужен vk_device.cpp как
     # заголовок (ensure_moltenvk_icd/SDL_setenv), окно не создаётся.
     add_executable(medium_test tests/medium_test.cpp
-        src/render/vk_device.cpp src/render/vk_buffer.cpp
+        src/render/vk_device.cpp src/render/vk_buffer.cpp src/render/mem_tally.cpp
         src/render/vk_common.cpp src/render/voxel_mirror.cpp
         src/render/gpu_medium_pass.cpp)
     target_link_libraries(medium_test PRIVATE giga_core SDL3::SDL3
@@ -691,7 +691,7 @@ if(GIGA_BUILD_TESTS)
     # гоняются тем же законом, что medium_test: без окна, без свапчейна,
     # compute-only VerletPass (renderPass = null). Без GPU — НЕ зелёное дерево.
     add_executable(verlet_test tests/verlet_test.cpp
-        src/render/vk_device.cpp src/render/vk_buffer.cpp
+        src/render/vk_device.cpp src/render/vk_buffer.cpp src/render/mem_tally.cpp
         src/render/vk_common.cpp src/render/voxel_mirror.cpp
         src/render/verlet_pass.cpp)
     target_link_libraries(verlet_test PRIVATE giga_core SDL3::SDL3
@@ -924,7 +924,7 @@ if(GIGA_BUILD_TESTS)
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_ladder.cmake)
     set_tests_properties(ladder PROPERTIES
         PASS_REGULAR_EXPRESSION
-        "GIGA_LADDER=PASS files=[0-9][0-9][0-9]+ modules=[0-9][0-9]+ wall=0 up=[0-9]+ cycle=[0-9]+ faction=[0-9]+")
+        "GIGA_LADDER=PASS files=[0-9][0-9][0-9]+ modules=[0-9][0-9]+ wall=0 up=[0-9]+ cycle=[0-9]+ faction=[0-9]+ hcycle=0 scycle=0")
 
     # ПРАВЯЩАЯ ДВЕРЬ того же ядра разбора. Отдельный таргет-исполнитель, а не
     # часть сборки: сборка, молча правящая файлы дерева, отбирает смысл у

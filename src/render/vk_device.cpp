@@ -1,7 +1,7 @@
 #include "render/vk_device.h"
 
+#include "render/mem_tally.h"
 #include "render/render_io.h"
-#include "render/vk_buffer.h"
 #include "render/vk_common.h"
 
 #include <SDL3/SDL.h>

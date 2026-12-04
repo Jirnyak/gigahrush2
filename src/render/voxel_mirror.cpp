@@ -8,6 +8,7 @@
 #include <thread>
 #include <vector>
 
+#include "render/mem_tally.h"
 #include "render/vk_device.h"
 #include "world/destruct.h"
 #include "world/macro_grid.h"
