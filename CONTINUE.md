@@ -97,7 +97,7 @@ cmake -P tools/check_source_rules.cmake   # печатает GIGA_SOURCE_RULES=P
 `tables_fresh` (`generators=[0-9]{2} files_compared=[0-9]{3}`),
 `csv_columns` (`covered=5/17 columns=102 live=73 gen=11 writeonly=7 dead=11`),
 `row_law` (`structs=35 contours=35`),
-`doc_refs` (`form1=[0-9]{2}+ form2=[0-9]{2}+ plain=[0-9]{2}+`),
+~~`doc_refs`~~ (снят вместе со SKELETON.md 2026-12-04 — карта кода стала выводом `tools/code_map.py`),
 `ladder` (`wall=0`; ведомость `tools/ladder_ledger.txt` после f79c9069: `up=9 cycle=25 faction=14`).
 
 *Историческая справка (2026-09-23 / 2026-09-30, когда тестов было десять):*

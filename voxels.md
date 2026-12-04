@@ -8,7 +8,7 @@ typed cells, each subdivided into an **8³ sub-voxel** blocker mask.
   [src/world/types.h](src/world/types.h)
 - **Renderer:** [src/render/raymarch_pass.h](src/render/raymarch_pass.h) /
   [voxel_mirror.h](src/render/voxel_mirror.h)
-- **Architecture:** [SKELETON.md](SKELETON.md)
+- **Architecture:** карта кода `python3 tools/code_map.py` (архив прозы — [history/SKELETON.md](history/SKELETON.md))
 
 ## Model
 

@@ -282,7 +282,7 @@ window + input + timing only — **never** the graphics API.
 
 Consumes `CameraMatrices` from [camera.md](camera.md) and reads the grid
 ([voxels.md](voxels.md)) + sub-material/stain fields ([fields.md](fields.md)).
-Driven by the app loop ([SKELETON.md](SKELETON.md)). Draws the ECS props of
+Driven by the app loop (`python3 tools/code_map.py app`). Draws the ECS props of
 [props.md](props.md), the living/ragdoll bodies of [ecs.md](ecs.md), and the
 baked dressing of [antourage.md](antourage.md) — draw passes hand over pure
 data and mutate no sim state. (`GpuMediumPass` executes S16 medium simulation on

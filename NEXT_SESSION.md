@@ -16,7 +16,7 @@ CMake+ctest, ~95k строк). Отвечай и комментируй код �
 однострочных; тесты минимизируются, новый — только после обсуждения с владельцем.
 Держат храповики в `tools/check_source_rules.cmake`: `GIGA_COMMENTS` (src+shaders
 3 695 строк / 3 089 хвостов, tests 3 241 / 2 075 — только вниз; нужна строка —
-сними лишнюю) и `GIGA_TESTS` (72 файла `tests/`, 11 `add_test` — закрытый список).
+сними лишнюю) и `GIGA_TESTS` (72 файла `tests/`, 10 `add_test` — закрытый список; `doc_refs` снят со SKELETON 2026-12-04).
 Сделано: срез src+shaders 35 345 → 3 275 строк (+420 проверенных однострочников),
 история пинов из `CMakeLists.txt` (−2 534), tests 14 015 → 3 281; снесены 8 сюит,
 `e2e_test`, `audit_test`, стерео `world_test`, 15 функций `game_test`; законы из них
@@ -514,7 +514,7 @@ NSFW, без слова владельца не брать). Не сделано
 `data/{weapons_melee,weapons_ranged,loadouts,prop_forms,mobs}.csv`.
 **Общие горячие файлы** (правка — маленькими коммитами, rebase часто): `src/app/main.cpp`,
 `src/ecs/components.h`, `CMakeLists.txt` (пины), `tools/ladder_ledger.txt`,
-`tools/ladder_rungs.txt`, `SKELETON.md`, этот файл (каждая линия пишет СВОЙ блок).
+`tools/ladder_rungs.txt`, `markoaudit/plans/code-revision.md`, этот файл (каждая линия пишет СВОЙ блок).
 
 ## ВХОД: ВСЕ ЖИВЫЕ ЧЕРТЕЖИ И ОЧЕРЕДЬ (сведено 2026-12-01, актуально на HEAD `799597b5`)
 
@@ -2300,7 +2300,8 @@ x.png --frames 200 --no-crt --pitch -0.9` — тот же ком на тике 2
   добавленных в список, перевернули чек, стоявший на 11-м кадре при обороте 11
   и возрасте региона 3. Срок выводить: оборот + возраст + запас.
 - Константа выводится; столбец без читателя не заводится; CANON — старший.
-- `cmake --build build --target docs_sync` перед коммитом.
+- Карта кода — `python3 tools/code_map.py` (SKELETON.md и `docs_sync` — в архиве с 2026-12-04);
+  долг без ряда — строкой в `markoaudit/plans/code-revision.md` тем же коммитом.
 
 ## СУБАГЕНТЫ
 

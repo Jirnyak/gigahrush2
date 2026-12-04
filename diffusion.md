@@ -11,7 +11,7 @@ a **gradient to flee up or seek down** with *no pathfinding*.
   [.cpp](src/sim/diffusion.cpp)
 - **Tests:** [tests/world_test.cpp](tests/world_test.cpp) (`test_diffusion`),
   [tests/suite_diffusion.inl](tests/suite_diffusion.inl) (`test_diffusion_all`)
-- **Architecture:** [SKELETON.md](SKELETON.md)
+- **Architecture:** карта кода `python3 tools/code_map.py` (архив прозы — [history/SKELETON.md](history/SKELETON.md))
 
 While liquids, gases, and loose rubble moved to the GPU cellular medium
 automaton ([fluid.md](fluid.md), CANON S16), `"danger"` scent diffusion keeps

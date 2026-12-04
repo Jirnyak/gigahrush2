@@ -15,7 +15,7 @@ slide along walls and land flush on sub-voxel surfaces.
   [physics.cpp](src/sim/physics.cpp),
   [src/sim/rigid.h](src/sim/rigid.h) / [rigid.cpp](src/sim/rigid.cpp)
 - **Test:** `tests/world_test.cpp` (`test_physics_lands_on_floor`)
-- **Architecture:** [SKELETON.md](SKELETON.md)
+- **Architecture:** карта кода `python3 tools/code_map.py` (архив прозы — [history/SKELETON.md](history/SKELETON.md))
 
 ## Model
 

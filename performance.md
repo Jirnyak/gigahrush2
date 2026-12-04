@@ -16,7 +16,7 @@ The single most important framing for every design decision in gigahrush2. It is
 a **native C++/Vulkan desktop game** — not a web/wasm build, not a mobile port.
 That changes what "optimize" means, and the whole engine leans into it.
 
-- **Architecture:** [SKELETON.md](SKELETON.md)
+- **Architecture:** карта кода `python3 tools/code_map.py` (архив прозы — [history/SKELETON.md](history/SKELETON.md))
 - **Rules:** [AGENTS.md](AGENTS.md) §Performance first
 
 ## The resource budget

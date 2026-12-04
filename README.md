@@ -11,7 +11,7 @@
 > **Universal 3D Voxel Core Engine & Emerging Society Simulation Engine**
 > Authored by **Graf Irnyak (Klaus Schwab)** & **Adolf Petushkov** (2026).
 
-[🌐 Live Showcase](https://Jirnyak.github.io/gigahrush2/) &nbsp;·&nbsp; [🦴 Карта кода (SKELETON)](SKELETON.md) &nbsp;·&nbsp; [📜 Agent Mandates](AGENTS.md)
+[🌐 Live Showcase](https://Jirnyak.github.io/gigahrush2/) &nbsp;·&nbsp; [🦴 Карта кода (`python3 tools/code_map.py`)](tools/code_map.py) &nbsp;·&nbsp; [📜 Agent Mandates](AGENTS.md)
 
 </div>
 
@@ -110,7 +110,7 @@ per-system docs; until 2026-08-09 no such index existed here. This is it.
 
 **Authority, in order.** [AGENTS.md](AGENTS.md) (hard rules, working method) →
 [CANON.md](CANON.md) (**эталон замысла, S1–S33** — всё судится относительно него, включая **S33 Лестница**: ациклический граф ступеней ядра и `src/game/` от каркаса `L0` к фракциям `L8` под гейтом `ctest ladder`)
-→ [SKELETON.md](SKELETON.md) (code as it IS, every line addressed) → the
+→ the code map `python3 tools/code_map.py` (code as it IS, derived from the include graph, never stored) → the
 per-system files below. "What's next" lives in
 [markoaudit/plans/INDEX.md](markoaudit/plans/INDEX.md),
 [NEXT_SESSION.md](NEXT_SESSION.md) and [CONTINUE.md](CONTINUE.md);

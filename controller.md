@@ -12,7 +12,7 @@ exclusively by `guide_step` ([src/game/guide.h](src/game/guide.h)), which skips
 - **Code:** [src/sim/controller.h](src/sim/controller.h) /
   [controller.cpp](src/sim/controller.cpp),
   [src/game/player_command.cpp](src/game/player_command.cpp)
-- **Architecture:** [SKELETON.md](SKELETON.md)
+- **Architecture:** карта кода `python3 tools/code_map.py` (архив прозы — [history/SKELETON.md](history/SKELETON.md))
 
 ## Model
 
