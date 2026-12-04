@@ -2320,8 +2320,6 @@ int main(int argc, char** argv) {
         deedNoteAt = simTick;
         std::fprintf(stderr, "[deed] отказ: %s — %s\n", what, deedNote);
     };
-    bool craftWanted = false;     // C, consumed by one sim step
-    bool scrapWanted = false;     // X, consumed by one sim step
     game::AiConfig aiCfg;
     aiCfg.enabled = true;   // utility AI live; brains attached in finish_floor_nav
     aiCfg.memory = true;    // second axis: needs a real AiMemory* at ai_step
@@ -2983,8 +2981,6 @@ int main(int argc, char** argv) {
         healWanted = false;
         reliefWanted = false;
         useItemWanted = game::kInvalidItem;
-        craftWanted = false;
-        scrapWanted = false;
         possessWanted = false;
         throwWanted = false;
         saveWanted = false;
@@ -3087,8 +3083,6 @@ int main(int argc, char** argv) {
         healWanted = false;
         reliefWanted = false;
         useItemWanted = game::kInvalidItem;
-        craftWanted = false;
-        scrapWanted = false;
         possessWanted = false;
         throwWanted = false;
         saveWanted = false;
@@ -4206,7 +4200,6 @@ int main(int argc, char** argv) {
             if (has(ConsoleRequest::Possess)) possessWanted = true;
             if (has(ConsoleRequest::Save)) saveWanted = true;
             if (has(ConsoleRequest::Load)) loadWanted = true;
-            if (has(ConsoleRequest::Scrap)) scrapWanted = true;
             if (has(ConsoleRequest::Elevator)) {
                 shell.toggle(UiWindow::Elevator);
                 sync_mouse_capture(shell.playing() &&
@@ -7506,47 +7499,6 @@ int main(int argc, char** argv) {
                                  feudPairsBase);
                     boiWindow = game::BoiTally{};
                 }
-                if ((craftWanted || scrapWanted) && reg.valid(player)) {
-                    const game::CraftStation bench = craft_station_under_aim();
-                    bool invChanged = false;
-                    if (const auto* nrk = reg.try_get<game::NpcRef>(player))
-                        if (pool.valid(nrk->id)) {
-                            game::Inventory& ci = pool.inventory(nrk->id);
-                            if (craftWanted) {
-
-                                const game::LearnResult lr =
-                                    game::craft_learn_from_carried(crafting, ci);
-                                recipesLearned += lr.learned;
-                                if (lr.consumed) invChanged = true;
-                                if (lr.learned == 0) {
-                                    // kInvalidItem is a safe argument here: craft_item
-                                    // answers UnknownItem rather than indexing on it.
-                                    const game::ItemId pick =
-                                        game::craft_best_available(crafting, ci, bench);
-                                    if (game::craft_item(crafting, ci, pick, bench).fail ==
-                                        game::CraftFail::None) {
-                                        ++crafted;
-                                        invChanged = true;
-                                    }
-                                }
-                            }
-                            if (scrapWanted) {
-                                const int slot = game::craft_scrap_slot(
-                                    ci, game::held_slots_mask(
-                                            ci, reg.try_get<game::Equipped>(player)));
-                                if (game::craft_disassemble(
-                                        crafting, ci, slot, bench,
-                                        static_cast<std::uint32_t>(simTick))
-                                        .fail == game::CraftFail::None) {
-                                    ++scrapped;
-                                    invChanged = true;
-                                }
-                            }
-                        }
-                    if (invChanged) game::sync_armour(reg, pool, player);
-                    craftWanted = false;
-                    scrapWanted = false;
-                }
                 if (healWanted) {
                     healed += game::use_best_heal(reg, pool, bus, activeLayer,
                                                   simTick);
@@ -7942,7 +7894,7 @@ int main(int argc, char** argv) {
                 for (std::size_t mi = 0; mi < game::kCraftMaterials; ++mi)
                     bankTotal += crafting.mat[mi];
                 ImGui::Text("craft T%u | %u made / %u stripped / %u learned | %u units "
-                            "banked  (C build, X strip)",
+                            "banked",
                             static_cast<unsigned>(crafting.tier), crafted, scrapped,
                             recipesLearned, bankTotal);
                 ImGui::Text("society %u alive | +%u births / -%u deaths | %u in transit"

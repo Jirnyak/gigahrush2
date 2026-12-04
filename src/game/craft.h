@@ -208,13 +208,6 @@ struct LearnResult {
 };
 LearnResult craft_learn_from_carried(CraftingState& st, Inventory& inv);
 
-// The most valuable thing craftable right now at `at`, or kInvalidItem. Ties
-// break on the lower item id, so two runs of the same state craft the same thing.
-ItemId craft_best_available(const CraftingState& st, const Inventory& inv,
-                            CraftStation at);
-
-int craft_scrap_slot(const Inventory& inv, std::uint64_t keep);
-
 inline constexpr std::size_t kCraftingWire =
     kCraftKnownWords * 8 + kCraftMaterials * 4 + 1;   // 89
 static_assert(kCraftingWire == 89);

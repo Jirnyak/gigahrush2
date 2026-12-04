@@ -18,13 +18,6 @@ int slot_for_one(const Inventory& inv, ItemId id) {
     return inv.first_free();
 }
 
-constexpr std::uint16_t kKeepAlive = 2;
-
-bool survival_category(ItemCategory cat) {
-    return cat == ItemCategory::Food || cat == ItemCategory::Drink ||
-           cat == ItemCategory::Medicine;
-}
-
 // две соли на один rollKey: иначе выбор материала и выучка рецепта коррелировали бы
 constexpr std::uint32_t kMaterialSalt = 0x0C7AF7u;
 constexpr std::uint32_t kLearnSalt    = 0x1EA711u;
@@ -244,45 +237,6 @@ LearnResult craft_learn_from_carried(CraftingState& st, Inventory& inv) {
         return out;
     }
     return out;
-}
-
-ItemId craft_best_available(const CraftingState& st, const Inventory& inv,
-                            CraftStation at) {
-    ItemId best = kInvalidItem;
-    std::int32_t bestValue = -1;
-    for (const ItemId id : item_rows()) {
-        if (craft_check(st, inv, id, at) != CraftFail::None) continue;
-        const std::int32_t v = item_def(id).value;
-        // Strictly greater, so the first (lowest) id wins a tie and the pick is
-        // reproducible across runs.
-        if (v > bestValue) { bestValue = v; best = id; }
-    }
-    return best;
-}
-
-int craft_scrap_slot(const Inventory& inv, std::uint64_t keep) {
-    std::uint16_t have[static_cast<std::size_t>(ItemCategory::Count)] = {};
-    for (const ItemSlot& s : inv.slots) {
-        if (!item_valid(s.item) || s.count == 0) continue;
-        const auto cat = static_cast<ItemCategory>(item_def(s.item).category);
-        have[static_cast<std::size_t>(cat)] =
-            static_cast<std::uint16_t>(have[static_cast<std::size_t>(cat)] + s.count);
-    }
-
-    int best = -1;
-    std::int32_t bestValue = 0;
-    for (int i = 0; i < kInvSlots; ++i) {
-        const ItemSlot& s = inv.slots[i];
-        if (!item_valid(s.item) || s.count == 0) continue;
-        if (s.item == kItemRuble) continue;
-        if ((keep >> i) & 1ull) continue;   // держит тело — не лом
-        const auto cat = static_cast<ItemCategory>(item_def(s.item).category);
-        if (survival_category(cat) &&
-            have[static_cast<std::size_t>(cat)] <= kKeepAlive) continue;
-        const std::int32_t v = item_def(s.item).value;
-        if (best < 0 || v < bestValue) { best = i; bestValue = v; }
-    }
-    return best;
 }
 
 namespace {

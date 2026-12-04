@@ -666,23 +666,6 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
     return swings;
 }
 
-std::uint64_t held_slots_mask(const Inventory& inv, const Equipped* eq) {
-    std::uint64_t keep = 0;
-    if (eq) {
-        for (const std::uint8_t i : {eq->handL, eq->armor, eq->handR})
-            if (i < kInvSlots) keep |= 1ull << i;
-    }
-    const ItemId held[3] = {equipped_melee(inv), equipped_armour(inv),
-                            equipped_ranged(inv)};
-    for (int i = 0; i < kInvSlots; ++i) {
-        const ItemId it = inv.slots[i].item;
-        if (!item_valid(it)) continue;
-        for (const ItemId h : held)
-            if (it == h) keep |= 1ull << i;
-    }
-    return keep;
-}
-
 ItemId equipped_melee(const Inventory& inv, const Equipped* eq) {
     if (eq) {
         const ItemId chosen = equipped_item(inv, *eq, EquipSlot::Weapon);

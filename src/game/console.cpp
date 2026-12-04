@@ -328,7 +328,6 @@ constexpr RequestRow kRequestRows[] = {
     {"elevator", "toggle the elevator menu (stand in a shaft)",
      ConsoleRequest::Elevator},
     {"craft", "toggle the crafting window", ConsoleRequest::Craft},
-    {"scrap", "scrap the cheapest junk carried", ConsoleRequest::Scrap},
     {"journal", "toggle the desire journal", ConsoleRequest::Journal},
     {"inventory", "toggle the inventory grid", ConsoleRequest::Inventory},
     {"sbs", "toggle Side-by-Side 3D (two images, NO head tracking)",

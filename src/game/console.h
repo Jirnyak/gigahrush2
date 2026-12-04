@@ -35,7 +35,7 @@ enum class ConsoleRequest : std::uint32_t {
     Elevator,  // toggle the shaft menu: the three KINDS of transition the manifesto
                // asks for (fast-travel / procedural down / procedural up) offered by
                // ONE set of 16 columns rather than three sets of 16 ([fast_travel.h])
-    Craft, Scrap,            // crafting window / scrap cheapest junk
+    Craft,
     AttrStr, AttrAgi, AttrInt, // ATTR1: spend one unspent point on STR/AGI/INT
     Journal,
     Inventory, // toggle the inventory grid

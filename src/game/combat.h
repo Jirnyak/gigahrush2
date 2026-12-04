@@ -269,8 +269,6 @@ ItemId equipped_melee(const Inventory& inv, const Equipped* eq = nullptr);
 // kInvalidItem for none. Same `eq` strictness rule as equipped_melee.
 ItemId equipped_armour(const Inventory& inv, const Equipped* eq = nullptr);
 
-std::uint64_t held_slots_mask(const Inventory& inv, const Equipped* eq = nullptr);
-
 void sync_armour(Registry& reg, const NpcPool& pool, Entity e);
 
 struct DamageResult {
