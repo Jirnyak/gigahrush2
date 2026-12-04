@@ -26,7 +26,9 @@ inline constexpr FloorSpec kBlameRules{
     FloorKind::Blame, "Blame", 24, {1, 1, 2, 1, 5}, 0.80f, 16, 70,
     {{PropId::ElectricalShield, 7, kNoLight, InteractId::ElectricalShield},
      {PropId::Terminal, 4, LightId::Terminal, InteractId::Terminal}},
-    {},
+    {{PropId::Workbench, 1, kNoLight, InteractId::Workbench},
+     {PropId::Lathe, 1, kNoLight, InteractId::Lathe},
+     {PropId::LabBench, 1, kNoLight, InteractId::LabBench}},
     {{PropId::FloodLamp, 1, LightId::FloodLamp, kNoInteract},
      {PropId::BareBulb, 1, LightId::BareBulb, kNoInteract}},
     {{ContainerKind::PublicBox, 30}, {ContainerKind::RoomStash, 55},
@@ -34,7 +36,7 @@ inline constexpr FloorSpec kBlameRules{
 };
 
 // поднимать рукой при правке выхода генератора или каркаса: иначе снимок ляжет на чужую геометрию
-inline constexpr std::uint32_t kBlameGenVersion = 2;
+inline constexpr std::uint32_t kBlameGenVersion = 3;
 
 // The module's LAWS, before any geometry: gravity frame + sub-material
 // registry. Runs on every floor entry, generated or restored. Idempotent.
