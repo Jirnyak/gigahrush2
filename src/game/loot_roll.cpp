@@ -20,7 +20,6 @@ std::int64_t bundle_cost(const LootQuery& q, ItemId id) {
 }
 
 std::uint64_t roll_weight(const LootQuery& q, ItemId id, std::int32_t left) {
-    if (id == kItemRuble) return 0;  // деньги — кошелёк, не вещь выдачи
     const ItemDef& d = item_def(id);
     if (bundle_cost(q, id) > left) return 0;
     const std::size_t cat = d.category < static_cast<std::uint8_t>(ItemCategory::Count)

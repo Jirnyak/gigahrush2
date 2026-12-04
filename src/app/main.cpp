@@ -92,6 +92,7 @@
 #include "game/prey.h"
 #include "game/witness.h"
 #include "game/loot.h"
+#include "game/loot_probe.h"
 #include "game/ranged_pick.h"
 #include "game/weapon_table.h"
 #include "game/event_bus.h"
@@ -5316,6 +5317,9 @@ int main(int argc, char** argv) {
                                 currentFloor,
                                 nav.baking() ? 1 : 0, fly ? 1 : 0);
                         }
+                    } else if (!shotActionConsumed && shotAction == "lut") {
+                        game::loot_probe_print(4000);
+                        shotActionConsumed = true;
                     } else if (!shotActionConsumed && shotAction == "carve" &&
 
                                shotFramesSeen >= 30 && nav.ready()) {

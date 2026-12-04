@@ -175,6 +175,7 @@ floor_gen           M
 floor_catalog       M
 floor_seam          M    # контракт шва модуля: FloorPlaceCtx, floor_room_owner
 floor_dress         M    # общие сеялки постановки: пары «проп + навесы» по полосам модуля
+loot_probe          M    # прибор [лут]: выдача ящика, профиля и кармана по этажам
 floor_window        M
 floor_stream        M
 rebake              M

@@ -109,7 +109,7 @@ def main():
         imax = num(r, "items_max", 0, 16)
         if imin > imax:
             die("row %s: items_min %d > items_max %d" % (rid, imin, imax))
-        out.append((f, m, num(r, "budget_pct", 0, 10000),
+        out.append((rid, f, m, num(r, "budget_pct", 0, 10000),
                     imin, imax, w, num(r, "w_wear", 0, 10000),
                     num(r, "mags_per_gun", 0, 16), note))
 
@@ -134,6 +134,7 @@ namespace giga::game {
 inline constexpr std::uint8_t kLootProfileCount = %du;
 
 struct LootProfile {
+    const char* id;
     Faction faction;             // Count — строка по имени (моб, ящик)
     const char* module;          // "" — умолчание фракции
     std::uint16_t budgetPct;     // проценты капа денежной полосы этажа
@@ -148,10 +149,10 @@ static_assert(static_cast<std::size_t>(ItemCategory::Count) == %d,
 
 inline constexpr LootProfile kLootProfiles[kLootProfileCount] = {
 """ % (len(out), len(CATS)))
-        for (f, m, b, nmin, n, w, wear, mags, note) in out:
+        for (rid, f, m, b, nmin, n, w, wear, mags, note) in out:
             fh.write("    // %s\n" % note)
-            fh.write("    {Faction::%s, \"%s\", %d, %d, %d, %d, {%s}, %d},\n"
-                     % (f, m, b, nmin, n, mags, ", ".join(str(x) for x in w), wear))
+            fh.write("    {\"%s\", Faction::%s, \"%s\", %d, %d, %d, %d, {%s}, %d},\n"
+                     % (rid, f, m, b, nmin, n, mags, ", ".join(str(x) for x in w), wear))
         fh.write("""};
 
 } // namespace giga::game
