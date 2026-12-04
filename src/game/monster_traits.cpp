@@ -2,7 +2,6 @@
 
 #include <cmath>
 
-#include "core/wrap.h"
 #include "game/combat.h"
 #include "world/medium.h"
 #include "world/types.h"

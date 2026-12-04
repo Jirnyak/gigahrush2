@@ -15,7 +15,6 @@
 #include "game/hunt.h"
 #include "game/inventory.h"
 #include "game/look.h"
-#include "game/loot.h"
 #include "game/mob_spawn.h"
 #include "game/prop_system.h"
 #include "game/prop_table.h"

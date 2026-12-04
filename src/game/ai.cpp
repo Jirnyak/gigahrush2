@@ -1,5 +1,4 @@
 #include "game/ai.h"
-#include "world/nav.h"
 #include <algorithm>
 
 #include <cmath>

@@ -7,7 +7,6 @@
 #include "ecs/components.h"
 #include "game/combat.h"
 #include "game/embody.h"
-#include "game/faction_relations.h"
 #include "game/prey.h"
 #include "game/mob_spawn.h"
 #include "game/samosbor.h"

@@ -8,10 +8,8 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/flicker.h"
-#include "game/interact_table.h"
 #include "game/room.h"
 #include "game/verb_table.h"
-#include "sim/cell_bins.h"
 #include "world/types.h"
 
 namespace giga::game {

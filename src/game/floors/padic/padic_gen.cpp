@@ -1,8 +1,6 @@
 #include "core/rng.h"
 #include "game/floors/padic/padic.h"
 
-#include "game/floor_window.h"
-#include "world/medium.h"
 #include "world/destruct.h"
 #include "world/lattice.h"
 #include "world/materials.h"

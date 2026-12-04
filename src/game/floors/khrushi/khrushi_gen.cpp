@@ -1,7 +1,6 @@
 #include "core/rng.h"
 #include "game/floors/khrushi/khrushi.h"
 
-#include "game/floor_window.h"
 #include "world/anchor.h"
 #include "world/destruct.h"
 #include "world/lattice.h"

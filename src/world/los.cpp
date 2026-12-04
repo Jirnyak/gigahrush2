@@ -2,7 +2,6 @@
 
 #include <cmath>
 
-#include "core/wrap.h"
 #include "world/macro_grid.h"
 #include "world/types.h"
 

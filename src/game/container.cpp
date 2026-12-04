@@ -3,7 +3,6 @@
 #include <cstdio>
 #include <vector>
 
-#include "core/wrap.h"
 #include "core/rng.h"
 #include "ecs/components.h"
 #include "game/item_instance.h"
@@ -13,7 +12,6 @@
 #include "world/anchor.h"
 #include "world/surface.h"
 #include "world/medium.h"
-#include "world/materials.h"
 #include "world/types.h"
 #include "world/world.h"
 

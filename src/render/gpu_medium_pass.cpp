@@ -15,7 +15,6 @@
 #include "world/destruct.h"
 #include "world/floor_awaken.h"
 #include "world/macro_grid.h"
-#include "world/material_props.h"
 #include "world/medium.h"
 #include "world/subfield.h"
 #include "world/world.h"

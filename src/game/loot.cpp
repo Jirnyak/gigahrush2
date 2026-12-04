@@ -1,4 +1,3 @@
-#include "core/rng.h"
 #include "game/loot.h"
 #include "game/container.h"
 

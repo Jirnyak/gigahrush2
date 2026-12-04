@@ -1,7 +1,6 @@
 #include "core/rng.h"
 #include "game/mob_spawn.h"
 
-#include "game/combat.h"
 
 #include <algorithm>
 #include <vector>
@@ -17,7 +16,6 @@
 #include "world/anchor.h"
 #include "world/gravity.h"
 #include "world/medium.h"
-#include "world/macro_grid.h"
 #include "world/surface.h"
 #include "world/world.h"
 

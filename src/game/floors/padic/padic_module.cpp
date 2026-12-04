@@ -1,11 +1,7 @@
 #include "game/floors/padic/padic.h"
-#include "game/floor_window.h"
-#include "ecs/components.h"
-#include "core/wrap.h"
 #include "world/anchor.h"
 #include "world/lattice.h"
 #include "world/surface.h"
-#include "world/types.h"
 #include "world/world.h"
 
 #include <cstddef>

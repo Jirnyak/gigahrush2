@@ -1,8 +1,6 @@
 #include "game/floors/khrushi/khrushi.h"
 
 #include "core/rng.h"
-#include "core/wrap.h"
-#include "game/floor_window.h"
 #include "world/anchor.h"
 #include "world/surface.h"
 #include "world/types.h"

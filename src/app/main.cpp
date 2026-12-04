@@ -100,7 +100,6 @@
 #include "game/interactor.h"
 #include "game/prop_system.h"
 #include "game/floor_dress.h"
-#include "game/investigate.h"
 #include "game/geom_writer.h"
 #include "game/mask_churn.h"
 #include "game/body_pose.h"

@@ -5,7 +5,6 @@
 #include "game/body_mesh_table.h"
 #include "game/look_table.h"
 #include "game/npc_pool.h"
-#include "game/prop_form_table.h"
 
 namespace giga::game {
 

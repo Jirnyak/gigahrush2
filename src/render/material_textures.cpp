@@ -1,7 +1,6 @@
 #include "render/material_textures.h"
 
 #include "render/render_io.h"
-#include "render/vk_common.h"
 #include "render/vk_device.h"
 
 #include <SDL3/SDL_filesystem.h>

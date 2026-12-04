@@ -5,17 +5,14 @@
 #include <utility>
 
 #include "core/tick.h"
-#include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/container.h"
 #include "game/appearance.h"
 #include "game/embody.h"
 #include "game/floor_gen.h"
-#include "game/floor_stream.h"
 #include "game/item_instance.h"
 #include "game/item_need.h"
 #include "game/item_table.h"
-#include "world/medium.h"
 #include "game/mob_table.h"
 #include "game/room.h"
 #include "game/craft.h"

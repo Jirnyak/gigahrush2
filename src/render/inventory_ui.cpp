@@ -12,7 +12,6 @@
 #include "game/ranged_table.h"
 #include "game/serve.h"
 #include "game/weapon_table.h"
-#include "world/types.h"
 
 namespace giga {
 

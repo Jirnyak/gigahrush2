@@ -1,5 +1,4 @@
 #include "game/floors/blame/blame.h"
-#include "game/floor_window.h"
 
 namespace giga::game {
 

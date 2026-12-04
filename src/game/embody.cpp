@@ -16,7 +16,6 @@
 // NOTE: #include "game/ai.h" (AiBrain) goes back here when the utility AI is
 // adapted to main mob_table -- see tools/branch_port_pending/README.md
 
-#include "core/wrap.h"
 
 namespace giga::game {
 

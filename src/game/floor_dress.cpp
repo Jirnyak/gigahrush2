@@ -4,13 +4,11 @@
 #include <cstdio>
 
 #include "core/rng.h"
-#include "core/wrap.h"
 #include "game/light_table.h"
 #include "game/prop_light.h"
 #include "game/prop_system.h"
 #include "game/prop_table.h"
 #include "world/anchor.h"
-#include "world/gravity.h"
 #include "world/macro_grid.h"
 #include "world/surface.h"
 #include "world/types.h"

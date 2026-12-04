@@ -34,7 +34,6 @@ up src/game/room_supply.cpp loot            # Pickup объявлен у тел 
 
 # --- соседний столбец (P -> L8 / M) ---
 up src/game/macro_sim.cpp faction_relations # faction_affinity читает матрицу (спит) → эпик макросима
-up src/game/population.cpp floor_gen        # floor_ground_z — посев по плану этажа → эпик макросима
 
 # === cycle: МОДУЛИ В ЦИКЛЕ ВКЛЮЧЕНИЙ (перепись: 42 из 104) ====================================
 cycle ai

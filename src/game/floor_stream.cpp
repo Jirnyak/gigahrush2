@@ -10,7 +10,6 @@
 #include "ecs/components.h"
 #include "game/embody.h"
 #include "game/floor_gen.h"
-#include "world/clearance.h"
 #include "world/floor_awaken.h"
 #include "game/population.h"
 #include "game/settle.h"

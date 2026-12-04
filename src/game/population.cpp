@@ -5,7 +5,6 @@
 
 #include "game/loot_roll.h"
 
-#include "game/floor_gen.h"
 #include "game/item_table.h"
 
 namespace giga::game {

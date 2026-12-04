@@ -1,8 +1,6 @@
 #include "core/rng.h"
 #include "game/floors/blame/blame.h"
 
-#include "game/floor_window.h"
-#include "world/medium.h"
 #include "world/destruct.h"
 #include "world/stain.h"
 #include "world/lattice.h"

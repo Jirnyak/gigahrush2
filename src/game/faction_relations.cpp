@@ -11,7 +11,6 @@
 #include "game/embody.h"
 #include "game/hunt.h"
 #include "game/weapon_table.h"
-#include "game/noise.h"
 #include "world/types.h"
 
 namespace giga::game {

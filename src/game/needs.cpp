@@ -2,14 +2,12 @@
 
 #include <cmath>
 
-#include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/embody.h"
 #include "game/inventory.h"
 #include "game/deed.h"
 #include "world/destruct.h"
 #include "world/materials.h"
-#include "world/types.h"
 #include "world/world.h"
 
 namespace giga::game {

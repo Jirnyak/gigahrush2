@@ -7,7 +7,6 @@
 #include <thread>
 
 #include "core/jobs.h"
-#include "core/wrap.h"
 #include "world/los.h"
 
 namespace giga::game {

@@ -5,7 +5,6 @@
 
 #include <cmath>
 
-#include "core/wrap.h"
 #include "world/subfield.h"
 #include "world/world.h"
 
