@@ -791,6 +791,58 @@ inline float material_damage_hps(CellType t) {
     return t < kMatCount ? kMatDamageHps[t] : 0.0f;
 }
 
+inline constexpr std::uint32_t kMatDamageMhps[kMatCount] = {
+    0u    ,  //  0 air
+    0u    ,  //  1 concrete
+    0u    ,  //  2 soil
+    0u    ,  //  3 water
+    0u    ,  //  4 slab_tan
+    0u    ,  //  5 door
+    0u    ,  //  6 hub_pad
+    0u    ,  //  7 plaster
+    0u    ,  //  8 parquet
+    0u    ,  //  9 shop_shutter
+    0u    ,  // 10 lino
+    0u    ,  // 11 factory_wall
+    0u    ,  // 12 tread
+    0u    ,  // 13 rust
+    0u    ,  // 14 rubble
+    0u    ,  // 15 pipe_metal
+    0u    ,  // 16 neon_tube
+    0u    ,  // 17 glass
+    8000u ,  // 18 toxic_gas
+    0u    ,  // 19 asphalt
+    0u    ,  // 20 door_steel
+    0u    ,  // 21 door_hermetic
+    0u    ,  // 22 urine
+    20000u,  // 23 acid
+    0u    ,  // 24 smoke
+    0u    ,  // 25 blood
+    24000u,  // 26 fire
+    0u    ,  // 27 fuel
+    0u    ,  // 28 tnt
+    0u    ,  // 29 rubble_concrete
+    0u    ,  // 30 rubble_soil
+    0u    ,  // 31 rubble_slab_tan
+    0u    ,  // 32 rubble_plaster
+    0u    ,  // 33 rubble_parquet
+    0u    ,  // 34 rubble_shop_shutter
+    0u    ,  // 35 rubble_lino
+    0u    ,  // 36 rubble_factory_wall
+    0u    ,  // 37 rubble_tread
+    0u    ,  // 38 rubble_rust
+    0u    ,  // 39 rubble_pipe_metal
+    0u    ,  // 40 rubble_neon_tube
+    0u    ,  // 41 rubble_glass
+    0u    ,  // 42 rubble_asphalt
+    0u    ,  // 43 rubble_door_steel
+    0u       // 44 rubble_tnt
+};
+
+inline std::uint32_t material_damage_mhps(CellType t) {
+    return t < kMatCount ? kMatDamageMhps[t] : 0u;
+}
+
 // ЭНЕРГИЯ ВЗРЫВА МАТЕРИАЛА (CANON S16, «всё — материя»): граммы тротилового
 // эквивалента на КИЛОГРАММ (`blast_g_per_kg` data/materials.csv; тротил — 1000
 // по определению, прочие — баланс). Количество — свойство модели в кг

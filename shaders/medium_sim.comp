@@ -48,6 +48,7 @@ const uint kCntDirty = 17u;
 const uint kCntScanArgs = 20u; // indirect-команда скана пака (x, y, z)
 const uint kCntCopyArgs = 24u; // indirect-команда копии пака (x, y, z)
 const uint kRbHeader = 16u;
+const uint kRbListStride = kRbHeader + 4u * kRbSlotCap;
 const uint kMaxGroupsX = 32768u;
 
 const uint kActChanged = 1u;
@@ -540,7 +541,7 @@ void run_inject(uint j) {
 void run_pack(uint scan) {
     // pc.params.w = ИНДЕКС региона кольца; база выводится: регион списка
     // несёт заголовок kRbHeader + окно сканирования + директорию нагрузки.
-    uint listBase = pc.params.w * (3u * kRbSlotCap + kRbHeader);
+    uint listBase = pc.params.w * kRbListStride;
     uint total = uCnt[3]; // список-однодневка последнего гейта
     // pc.params.x = поколение кольца — фаза вращения окна.
     uint chunks = (total + kRbSlotCap - 1u) / kRbSlotCap;
@@ -570,17 +571,18 @@ void run_pack_scan(uint ci) {
     if ((uCellAct[ci] & kActDirty) == 0u) return;
     uint slot = atomicAdd(uCnt[kCntPackSlots], 1u);
     if (slot >= kRbSlotCap) return;
-    uint listBase = pc.params.w * (3u * kRbSlotCap + kRbHeader);
+    uint listBase = pc.params.w * kRbListStride;
     uRbList[listBase + kRbHeader + kRbSlotCap + slot] = ci; // директория
     atomicAnd(uCellAct[ci], ~kActDirty);
     atomicAdd(uCnt[kCntDirty], 0xFFFFFFFFu); // −1: переход 1 -> 0
 }
 
 shared uint sDigLiq, sDigGas, sDigFlags;
+shared uint sDigHarm[8];
 
 void run_pack_copy(uint slot, uint threadId) {
     if (slot >= min(uCnt[kCntPackSlots], kRbSlotCap)) return;
-    uint listBase = pc.params.w * (3u * kRbSlotCap + kRbHeader);
+    uint listBase = pc.params.w * kRbListStride;
     uint slotBase = pc.params.w * kRbSlotCap;
     uint ci = uRbList[listBase + kRbHeader + kRbSlotCap + slot];
     uint pg = uPageIdx[ci];
@@ -589,6 +591,7 @@ void run_pack_copy(uint slot, uint threadId) {
         sDigGas = 0u;
         sDigFlags = 0u;
     }
+    if (threadId < 8u) sDigHarm[threadId] = 0u;
     barrier();
     if (pg != kNoPage) {
         const uint kMatN = uint(kMatDigestFlags.length());
@@ -603,6 +606,8 @@ void run_pack_copy(uint slot, uint threadId) {
                 if (ph == 1u) ++liq;
                 else if (ph == 2u) ++gas;
                 flags |= kMatDigestFlags[m];
+                uint hw = kMatHarm[m];
+                if (hw != 0u) atomicAdd(sDigHarm[(hw & 0xFFu) - 1u], hw >> 8u);
             }
         }
         if (liq != 0u) atomicAdd(sDigLiq, liq);
@@ -613,14 +618,25 @@ void run_pack_copy(uint slot, uint threadId) {
         uRbMasks[(slotBase + slot) * 16u + threadId] =
             uMasks[ci * 16u + threadId];
     barrier();
-    if (threadId == 0u)
+    if (threadId == 0u) {
         uRbList[listBase + kRbHeader + 2u * kRbSlotCap + slot] =
             sDigLiq | (sDigGas << 10u) | (sDigFlags << 20u);
+        uint best = 8u;
+        for (uint c = 0u; c < 8u; ++c)
+            if (sDigHarm[c] > 0u && (best == 8u || sDigHarm[c] > sDigHarm[best]))
+                best = c;
+        uint harm = 0u;
+        if (best != 8u) {
+            uint q = min((sDigHarm[best] + 256u) / 512u, 0xFFFFFFu);
+            if (q != 0u) harm = (q << 8u) | (best + 1u);
+        }
+        uRbList[listBase + kRbHeader + 3u * kRbSlotCap + slot] = harm;
+    }
 }
 
 // Прямой диспатч после пака: пустой список обязан записать счёт 0, иначе CPU видит старый
 void run_pack_header() {
-    uint listBase = pc.params.w * (3u * kRbSlotCap + kRbHeader);
+    uint listBase = pc.params.w * kRbListStride;
     uint total = uCnt[3];
     uint chunks = (total + kRbSlotCap - 1u) / kRbSlotCap;
     uint start = chunks <= 1u ? 0u : (pc.params.x % chunks) * kRbSlotCap;

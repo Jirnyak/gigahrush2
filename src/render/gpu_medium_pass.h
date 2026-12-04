@@ -106,6 +106,7 @@ public:
         // стоявших подтиков GPU начнёт с нуля вместе с клиром счётчиков.
         snapCis_.clear();
         snapDigest_.clear();
+        snapHarm_.clear();
         snapPages_.clear();
         snapMasks_.clear();
         snapFlush_.clear();
@@ -320,6 +321,7 @@ private:
     bool overflow_ = false;      // очередь пробуждений несёт остаток (см. drain_wakes)
     std::vector<std::uint32_t> snapCis_;
     std::vector<std::uint32_t> snapDigest_; // слово разбора страницы на часть
+    std::vector<std::uint32_t> snapHarm_;
     std::vector<std::uint8_t> snapPages_;
     std::vector<std::uint8_t> snapMasks_;
     std::vector<std::uint32_t> snapFlush_;

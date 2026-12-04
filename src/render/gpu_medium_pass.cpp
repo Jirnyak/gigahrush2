@@ -50,7 +50,7 @@ constexpr VkDeviceSize kMaskBytesBack = 64;
 // Зеркало литерала kRbHeader = 16u в shaders/medium_sim.comp — менять оба
 constexpr std::uint32_t kListHeader = 16;
 constexpr std::uint32_t kListStride =
-    kListHeader + 3 * GpuMediumPass::kRbSlotCap;
+    kListHeader + 4 * GpuMediumPass::kRbSlotCap;
 // Слоты заголовка, которые читаются по имени (run_pack_header).
 constexpr std::uint32_t kHdrPackGen = 8;  // подпись пака
 constexpr std::uint32_t kHdrSeamOwe = 12; // меченых, не влезших в этот пак
@@ -60,7 +60,6 @@ constexpr std::uint32_t kHdrFrozen = 13;  // стоявших подтиков �
 constexpr std::uint32_t kDigQuantaMask = 0x3FFu; // 10 бит: 0..512
 constexpr std::uint32_t kDigGasShift = 10;
 constexpr std::uint32_t kDigMobile = 1u << 20;  // kMatDigestFlags бит 0
-constexpr std::uint32_t kDigHarm = 1u << 21;    // бит 1 — несёт урон
 constexpr std::uint32_t kDigEmits = 1u << 22;   // бит 2 — излучает свет
 
 // Режимы шейдера ([shaders/medium_sim.comp] pc.params.y).
@@ -573,6 +572,7 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
     const std::uint32_t carried = std::min(list[10], kRbSlotCap);
     const std::uint32_t* dir = list + kListHeader + kRbSlotCap;
     const std::uint32_t* dig = list + kListHeader + 2 * kRbSlotCap;
+    const std::uint32_t* harmw = list + kListHeader + 3 * kRbSlotCap;
     // Агрегаты клетки кладутся через поля, разрешённые ОДИН раз на применение
     // (прежде — три поиска по имени на страницу, 5% цены шва).
     const MediumFields mf = medium_fields(world);
@@ -605,7 +605,7 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
     }
     auto apply_payload = [&](std::uint32_t ci, const std::uint8_t* np,
                              const std::uint8_t* nm, std::uint32_t digest,
-                             std::uint32_t flushCount) {
+                             std::uint32_t harm, std::uint32_t flushCount) {
         if (ci >= kMacroCells) return;
         static const char* dbgEnv = std::getenv("GIGA_SEAM_DBG");
         static const std::uint32_t dbgCell =
@@ -643,15 +643,12 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
         if (!pageSame) {
             ++applyCopied_;
             std::memcpy(pg, np, kPageBytesBack);
-            if ((digest & kDigHarm) != 0u) {
-                medium_store(mf, ci, medium_digest_page(pg));
-            } else {
-                MediumDigest d;
-                d.liq = digest & kDigQuantaMask;
-                d.gas = (digest >> kDigGasShift) & kDigQuantaMask;
-                d.mobile = (digest & kDigMobile) != 0u;
-                medium_store(mf, ci, d);
-            }
+            MediumDigest d;
+            d.liq = digest & kDigQuantaMask;
+            d.gas = (digest >> kDigGasShift) & kDigQuantaMask;
+            d.mobile = (digest & kDigMobile) != 0u;
+            d.harm = harm;
+            medium_store(mf, ci, d);
             if (changedPages &&
                 (litNow == nullptr || (digest & kDigEmits) != 0u ||
                  litNow[ci] != 0))
@@ -673,6 +670,7 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
     if (owe != 0u) {
         snapCis_.insert(snapCis_.end(), dir, dir + carried);
         snapDigest_.insert(snapDigest_.end(), dig, dig + carried);
+        snapHarm_.insert(snapHarm_.end(), harmw, harmw + carried);
         snapFlush_.insert(snapFlush_.end(), carried, rec.flushCount);
         // Копия без обнуления: resize заполнял нулями то, что тут же
         // перезаписывала копия (профиль этажа 4: 2% цены шва).
@@ -695,19 +693,20 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
         for (std::size_t k = 0; k < snapCis_.size(); ++k)
             apply_payload(snapCis_[k], snapPages_.data() + k * kPageBytesBack,
                           snapMasks_.data() + k * kMaskBytesBack,
-                          snapDigest_[k], snapFlush_[k]);
+                          snapDigest_[k], snapHarm_[k], snapFlush_[k]);
         const auto snapCells =
             static_cast<std::uint32_t>(snapCis_.size()) + carried;
         if (snapCells > seamSnapMax_) seamSnapMax_ = snapCells;
         snapCis_.clear();
         snapDigest_.clear();
+        snapHarm_.clear();
         snapFlush_.clear();
         snapPages_.clear();
         snapMasks_.clear();
         for (std::uint32_t j = 0; j < carried; ++j)
             apply_payload(dir[j], src + static_cast<std::size_t>(j) * kPageBytesBack,
                           msrc + static_cast<std::size_t>(j) * kMaskBytesBack,
-                          dig[j], rec.flushCount);
+                          dig[j], harmw[j], rec.flushCount);
     }
     applyLoopMs_ = std::chrono::duration<float, std::milli>(
                        std::chrono::steady_clock::now() - applyLoopT0)

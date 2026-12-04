@@ -88,6 +88,10 @@ def fnum(row, col, i, lo=None, hi=None):
     return v
 
 
+def dmg_mhps(m):
+    return int(round(float("%.3f" % m["dmg_hps"]) * 1000.0))
+
+
 def elements(out, values, names):
     """One array element per line, comma BEFORE the trailing comment.
 
@@ -206,6 +210,9 @@ def main():
                 % (i, r["name"]))
         mats[-1]["dmg_channel"] = dmgCh
         mats[-1]["dmg_hps"] = dmgHps
+        if dmg_mhps(mats[-1]) * 512 > 0xFFFFFFFF:
+            die("row %d (%s): dmg_hps %s overflows the u32 page sum (512 atoms x mHP/s)"
+                % (i, r["name"], dmgHps))
         # ЭНЕРГИЯ ВЗРЫВА — граммы тротилового эквивалента на КИЛОГРАММ материала
         # (владелец 2026-12-01: количество наполнения — в кг, атомы — лишь квант
         # пролива). Тротил — 1000 по определению; у прочих — баланс.
@@ -553,6 +560,13 @@ inline float material_damage_hps(CellType t) {
     return t < kMatCount ? kMatDamageHps[t] : 0.0f;
 }
 
+inline constexpr std::uint32_t kMatDamageMhps[kMatCount] = {
+%(dmg_mhps)s};
+
+inline std::uint32_t material_damage_mhps(CellType t) {
+    return t < kMatCount ? kMatDamageMhps[t] : 0u;
+}
+
 // ЭНЕРГИЯ ВЗРЫВА МАТЕРИАЛА (CANON S16, «всё — материя»): граммы тротилового
 // эквивалента на КИЛОГРАММ (`blast_g_per_kg` data/materials.csv; тротил — 1000
 // по определению, прочие — баланс). Количество — свойство модели в кг
@@ -586,6 +600,7 @@ inline CellType material_blast_product(CellType t) {
             "light_pass": elements(mats, ["%d" % m["light_pass"] for m in mats], names),
             "dmg_channel": elements(mats, ["%d" % m["dmg_channel"] for m in mats], names),
             "dmg_hps": elements(mats, ["%.3ff" % m["dmg_hps"] for m in mats], names),
+            "dmg_mhps": elements(mats, ["%du" % dmg_mhps(m) for m in mats], names),
             "blast_g_per_kg": elements(mats, ["%.4ff" % m["blast_g_per_kg"] for m in mats], names),
             "blast_product": elements(mats, ["%d" % blastTo[m["id"]] for m in mats], names),
             "albedo_r": elements(mats, ["%.3ff" % m["albedo"][0] for m in mats], names),
@@ -863,9 +878,10 @@ const uint kMaterialCsvRows = %du;
         # Подвижность — ровно material_is_medium [world/material_props.h]: он
         # сравнивает с нулём литерал kMatFlow/kMatDiffusion, напечатанный %.3f,
         # поэтому флаг судит ТОТ ЖЕ округлённый литерал, а не сырое число
-        # (иначе текучесть < 0.0005 разошлась бы с CPU). Вредное и излучатель
-        # — только ПОМЕТКИ: по помеченной странице CPU считает урон и поле
-        # излучателей своим законом, по непомеченной их вклад ровно ноль.
+        # (иначе текучесть < 0.0005 разошлась бы с CPU). Дозу урона пак тоже
+        # считает сам (kMatHarm ниже, целый закон medium_digest_page);
+        # излучатель — ПОМЕТКА: по помеченной странице CPU считает поле
+        # излучателей своим законом.
         def lit3(v):
             return float("%.3f" % v)
         def digest_flags(m):
@@ -873,16 +889,26 @@ const uint kMaterialCsvRows = %du;
             if m["id"] != 0 and (lit3(m["flow"]) > 0.0 or
                                  lit3(m["diffusion"]) > 0.0):
                 f |= 1
-            if m["dmg_channel"] != NO_CHANNEL:
-                f |= 2
             if m["light_radius_mm"] != 0 and m["light_intensity_e3"] != 0:
                 f |= 4
             return f
         fh.write("// Флаги разбора страницы для пака шва: бит 0 — подвижное\n"
-                 "// (material_is_medium), бит 1 — несёт урон (канал строки),\n"
-                 "// бит 2 — излучает свет (material_emits_light).\n")
+                 "// (material_is_medium), бит 2 — излучает свет\n"
+                 "// (material_emits_light).\n")
         fh.write("const uint kMatDigestFlags[%d] = uint[%d](\n" % (n, n))
         fh.write(elements(mats, ["%du" % digest_flags(m) for m in mats], names))
+        fh.write(");\n\n")
+
+        def harm_word(m):
+            q = dmg_mhps(m)
+            if m["dmg_channel"] == NO_CHANNEL or q == 0:
+                return 0
+            if m["dmg_channel"] >= 8:
+                die("%s: dmg_channel %d exceeds the 8 cell-aggregate channels"
+                    % (m["name"], m["dmg_channel"]))
+            return (q << 8) | (m["dmg_channel"] + 1)
+        fh.write("const uint kMatHarm[%d] = uint[%d](\n" % (n, n))
+        fh.write(elements(mats, ["%du" % harm_word(m) for m in mats], names))
         fh.write(");\n\n")
 
         fh.write("// Плотность кг/м³ — третий параметр движения материи\n"

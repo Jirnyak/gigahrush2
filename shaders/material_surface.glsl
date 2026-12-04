@@ -823,8 +823,8 @@ const uint kMatPhase[45] = uint[45](
 );
 
 // Флаги разбора страницы для пака шва: бит 0 — подвижное
-// (material_is_medium), бит 1 — несёт урон (канал строки),
-// бит 2 — излучает свет (material_emits_light).
+// (material_is_medium), бит 2 — излучает свет
+// (material_emits_light).
 const uint kMatDigestFlags[45] = uint[45](
     0u,  //  0 air
     0u,  //  1 concrete
@@ -844,15 +844,15 @@ const uint kMatDigestFlags[45] = uint[45](
     0u,  // 15 pipe_metal
     4u,  // 16 neon_tube
     0u,  // 17 glass
-    3u,  // 18 toxic_gas
+    1u,  // 18 toxic_gas
     0u,  // 19 asphalt
     0u,  // 20 door_steel
     0u,  // 21 door_hermetic
     1u,  // 22 urine
-    7u,  // 23 acid
+    5u,  // 23 acid
     1u,  // 24 smoke
     1u,  // 25 blood
-    7u,  // 26 fire
+    5u,  // 26 fire
     1u,  // 27 fuel
     0u,  // 28 tnt
     1u,  // 29 rubble_concrete
@@ -871,6 +871,54 @@ const uint kMatDigestFlags[45] = uint[45](
     1u,  // 42 rubble_asphalt
     1u,  // 43 rubble_door_steel
     1u   // 44 rubble_tnt
+);
+
+const uint kMatHarm[45] = uint[45](
+    0u      ,  //  0 air
+    0u      ,  //  1 concrete
+    0u      ,  //  2 soil
+    0u      ,  //  3 water
+    0u      ,  //  4 slab_tan
+    0u      ,  //  5 door
+    0u      ,  //  6 hub_pad
+    0u      ,  //  7 plaster
+    0u      ,  //  8 parquet
+    0u      ,  //  9 shop_shutter
+    0u      ,  // 10 lino
+    0u      ,  // 11 factory_wall
+    0u      ,  // 12 tread
+    0u      ,  // 13 rust
+    0u      ,  // 14 rubble
+    0u      ,  // 15 pipe_metal
+    0u      ,  // 16 neon_tube
+    0u      ,  // 17 glass
+    2048006u,  // 18 toxic_gas
+    0u      ,  // 19 asphalt
+    0u      ,  // 20 door_steel
+    0u      ,  // 21 door_hermetic
+    0u      ,  // 22 urine
+    5120006u,  // 23 acid
+    0u      ,  // 24 smoke
+    0u      ,  // 25 blood
+    6144004u,  // 26 fire
+    0u      ,  // 27 fuel
+    0u      ,  // 28 tnt
+    0u      ,  // 29 rubble_concrete
+    0u      ,  // 30 rubble_soil
+    0u      ,  // 31 rubble_slab_tan
+    0u      ,  // 32 rubble_plaster
+    0u      ,  // 33 rubble_parquet
+    0u      ,  // 34 rubble_shop_shutter
+    0u      ,  // 35 rubble_lino
+    0u      ,  // 36 rubble_factory_wall
+    0u      ,  // 37 rubble_tread
+    0u      ,  // 38 rubble_rust
+    0u      ,  // 39 rubble_pipe_metal
+    0u      ,  // 40 rubble_neon_tube
+    0u      ,  // 41 rubble_glass
+    0u      ,  // 42 rubble_asphalt
+    0u      ,  // 43 rubble_door_steel
+    0u         // 44 rubble_tnt
 );
 
 // Плотность кг/м³ — третий параметр движения материи

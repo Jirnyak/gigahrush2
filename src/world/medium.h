@@ -19,12 +19,10 @@ inline constexpr const char* kMediumMobileField = "medium_mobile";
 inline constexpr const char* kMediumHarmField = "medium_harm";
 inline constexpr int kMediumHarmChannels = 8; // сырые каналы строк материалов
 
-inline std::uint32_t medium_harm_pack(float doseHps, std::uint8_t ch) {
-    if (!(doseHps > 0.0f) || ch >= kMediumHarmChannels) return 0u;
-    float mhps = doseHps * 1000.0f + 0.5f;
-    if (mhps > 16777215.0f) mhps = 16777215.0f;
-    const std::uint32_t q = static_cast<std::uint32_t>(mhps);
-    return q == 0u ? 0u : (q << 8) | static_cast<std::uint32_t>(ch + 1u);
+inline std::uint32_t medium_harm_pack(std::uint32_t mhps, std::uint8_t ch) {
+    if (mhps == 0u || ch >= kMediumHarmChannels) return 0u;
+    if (mhps > 0xFFFFFFu) mhps = 0xFFFFFFu;
+    return (mhps << 8) | static_cast<std::uint32_t>(ch + 1u);
 }
 inline float medium_harm_dose(std::uint32_t h) {
     return static_cast<float>(h >> 8) * 0.001f;
@@ -82,7 +80,7 @@ struct MediumDigest {
 // Страничная клетка: правда — атомы страницы.
 inline MediumDigest medium_digest_page(const CellType* page) {
     MediumDigest d;
-    float harm[kMediumHarmChannels] = {};
+    std::uint32_t harm[kMediumHarmChannels] = {};
     for (int b = 0; b < kSubVoxels; ++b) {
         const CellType m = page[b];
         if (m == kCellAir) continue; // воздух подвижен, но не ИСТОЧНИК хода
@@ -91,14 +89,16 @@ inline MediumDigest medium_digest_page(const CellType* page) {
         else if (ph == MatPhase::Gas) ++d.gas;
         if (material_is_medium(m)) d.mobile = true;
         const std::uint8_t ch = material_damage_channel(m);
-        if (ch < kMediumHarmChannels) harm[ch] += material_damage_hps(m);
+        if (ch < kMediumHarmChannels) harm[ch] += material_damage_mhps(m);
     }
     int best = -1;
     for (int c = 0; c < kMediumHarmChannels; ++c)
-        if (harm[c] > 0.0f && (best < 0 || harm[c] > harm[best])) best = c;
+        if (harm[c] > 0u && (best < 0 || harm[c] > harm[best])) best = c;
     if (best >= 0)
-        d.harm = medium_harm_pack(harm[best] / static_cast<float>(kSubVoxels),
-                                  static_cast<std::uint8_t>(best));
+        d.harm = medium_harm_pack(
+            (harm[best] + static_cast<std::uint32_t>(kSubVoxels) / 2u) /
+                static_cast<std::uint32_t>(kSubVoxels),
+            static_cast<std::uint8_t>(best));
     return d;
 }
 
@@ -109,7 +109,7 @@ inline MediumDigest medium_digest_uniform(CellType t, const SubMask& m) {
         const MatPhase ph = material_phase(t);
         if (ph == MatPhase::Liquid) d.liq = static_cast<std::uint32_t>(kSubVoxels);
         else if (ph == MatPhase::Gas) d.gas = static_cast<std::uint32_t>(kSubVoxels);
-        d.harm = medium_harm_pack(material_damage_hps(t),
+        d.harm = medium_harm_pack(material_damage_mhps(t),
                                   material_damage_channel(t));
     }
     d.mobile = material_is_medium(t);
