@@ -3573,7 +3573,7 @@ int main(int argc, char** argv) {
                             stderr,
                             "[prof] gpu lgrid %.2f vflush %.2f cull %.2f "
                             "simphys %.2f world %.2f bodies %.2f props %.2f "
-                            "drawphys %.2f hud %.2f light %.2f raster %.2f | "
+                            "drawphys %.2f hud %.2f light %.2f raster %.2f medium %.2f | "
                             "frame %.2f peak %.2f (dropped %u)\n",
                             static_cast<double>(
                                 gt.pass_ms(gpu::GpuPass::LightGrid)),
@@ -3592,6 +3592,7 @@ int main(int argc, char** argv) {
                             static_cast<double>(gt.pass_ms(gpu::GpuPass::Light)),
                             static_cast<double>(
                                 gt.pass_ms(gpu::GpuPass::Raster)),
+                            static_cast<double>(gt.pass_ms(gpu::GpuPass::Medium)),
                             static_cast<double>(gt.frame_ms()),
                             static_cast<double>(gt.frame_ms_max()),
                             gt.dropped());
@@ -9329,6 +9330,7 @@ int main(int argc, char** argv) {
             g_carveT.flushMs = carve_ms_since(ctVf);
             renderer.timer.pass_end(cmd, gpu::GpuPass::VoxelFlush);
 
+            renderer.timer.pass_begin(cmd, gpu::GpuPass::Medium);
             if (mediumPass.ready() && !mirrorCurrent) {
                 // Материя за закрытыми створками стоит: подтики свопа не
                 // копятся в долг и не догоняются рывком после него.
@@ -9388,6 +9390,7 @@ int main(int argc, char** argv) {
                         mediumPass.overflowed() ? " [WAKE CARRY]" : "");
                 }
             }
+            renderer.timer.pass_end(cmd, gpu::GpuPass::Medium);
 
             if (g_carveT.carved) {
                 const float compSum = g_carveT.sphereMs + g_carveT.lightMatMs +
@@ -9728,7 +9731,7 @@ int main(int argc, char** argv) {
                         static const char* kPassName[] = {
                             "lightgrid", "voxelflush", "cull", "sim",
                             "world",     "bodies",     "props", "drawphys",
-                            "hud",       "light",      "raster"};
+                            "hud",       "light",      "raster", "medium"};
                         static_assert(sizeof(kPassName) / sizeof(kPassName[0]) ==
                                           gpu::kGpuPassCount,
                                       "имена пассов == enum");

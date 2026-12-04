@@ -16,7 +16,7 @@ enum class GpuPass : std::uint32_t {
     LightGrid = 0,
     VoxelFlush,
     Cull,
-    SimPhysics, // wire/cloth/particle sim
+    SimPhysics,
     World,      // Raymarch
     Bodies,     // prop_pass, dynamic set (bodies)
     Props,      // prop_pass
@@ -25,6 +25,7 @@ enum class GpuPass : std::uint32_t {
     // Тайлер (MoltenVK) исполняет фрагменты на vkCmdEndRenderPass: честна лишь скобка целого пасса
     Light,  // световой полупасс (полразрешения, свой рендер-пасс целиком)
     Raster, // главный мировой рендер-пасс целиком (begin_pass..end)
+    Medium, // автомат материи вложен в SimPhysics: сумма скобок считала бы его дважды
     kCount
 };
 inline constexpr std::uint32_t kGpuPassCount =
@@ -34,13 +35,15 @@ inline constexpr bool kPassInsideRenderPass[kGpuPassCount] = {
     false, false, false, false, // lightgrid, voxelflush, cull, sim — компьют
     true,  true,  true,  true,  // world, bodies, props, drawphys — в raster
     false,                      // hud — в ПОСТ-пассе, см. поправку выше
-    false, false};              // light, raster — целые пассы, честны везде
+    false, false,               // light, raster — целые пассы, честны везде
+    false};
 inline constexpr const char* kPassSkipName[kGpuPassCount] = {
     "lightgrid", nullptr,  nullptr, nullptr,
     "world",     "bodies", "props", "physdraw",
     nullptr,
     "world", // световой полупасс гасится ТЕМ ЖЕ тумблером, что марш: шейдер
              // один, и раздельного выключения у него нет
+    nullptr,
     nullptr};
 
 static_assert([] {
