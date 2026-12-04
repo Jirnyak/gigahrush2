@@ -474,6 +474,16 @@ void ai_panic_publish_step(Registry& reg, const NpcPool& pool,
 void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,
                    std::uint64_t tick);
 
+struct BoiCensus {
+    std::uint32_t bodies = 0;
+    std::uint32_t seeFoe = 0;
+    std::uint32_t fight = 0;
+    std::uint32_t gunLoaded = 0;
+    std::uint32_t gunEmpty = 0;
+    std::uint32_t blade = 0;
+};
+BoiCensus boi_census(const Registry& reg, const NpcPool& pool, LayerId layer);
+
 bool ai_remember_cell(AiMemory& mem, NpcId id, std::uint8_t kind, int cx, int cy,
                       int cz, float strength01, double now);
 

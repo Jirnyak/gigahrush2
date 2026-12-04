@@ -1925,6 +1925,7 @@ int main(int argc, char** argv) {
     game::FactionRelations factionRel = game::kBaseFactionMatrix;
     game::RelationTick relTick{};   // last drain's tallies, for the HUD
     std::uint32_t feudHits = 0;     // running total of NPC-vs-NPC hits that landed
+    game::BoiTally boiWindow{};
     game::EventBus bus;
     bus.init();
     game::Chronicle chron;
@@ -2894,6 +2895,7 @@ int main(int argc, char** argv) {
         factionRel = game::kBaseFactionMatrix;
         relTick = game::RelationTick{};
         feudHits = 0;
+        boiWindow = game::BoiTally{};
         bus.init();
         chron.init();
         game::noise_clear(noiseField);
@@ -6043,9 +6045,13 @@ int main(int argc, char** argv) {
                     game::steer_probe_after(reg, game::SteerLink::Walk, steerProbe);
 
                 // До guide_step: заявку Feud исполняет писатель этого тика; до физики: досягаемость до шага
-                feudHits += game::faction_feud_step(reg, pool, factionRel, activeLayer,
-                                                    simTick, &activeWorld.gravity(),
-                                                    &nav.zones(), &activeWorld.grid());
+                {
+                    const std::uint32_t feudLanded = game::faction_feud_step(
+                        reg, pool, factionRel, activeLayer, simTick,
+                        &activeWorld.gravity(), &nav.zones(), &activeWorld.grid());
+                    feudHits += feudLanded;
+                    boiWindow.swings += feudLanded;
+                }
 
                 const auto profGuideT0 = prof_now();
                 guideTick = game::guide_step(reg, nav.zones(), activeLayer,
@@ -7214,7 +7220,8 @@ int main(int argc, char** argv) {
                                                   (handR ? 2u : 0u)));
                 game::ranged_step(reg, pool, activeLayer, kSimDt, simTick,
                                   &noiseField,
-                                  &stack.layer(activeLayer).gravity());
+                                  &stack.layer(activeLayer).gravity(),
+                                  &boiWindow);
                 game::hand_switch_step(reg, pool, simTick);
                 game::player_throw_step(reg, pool, activeLayer, throwHandL,
                                         throwHandR, throwWanted, simTick);
@@ -7240,7 +7247,7 @@ int main(int argc, char** argv) {
                 meleeHits += game::projectile_step(
                     reg, pool, bus, stack, activeLayer, kSimDt, simTick,
                     &combatCarves, &stainDirty,
-                    &particleBursts, &noiseField, &excretedCells);
+                    &particleBursts, &noiseField, &excretedCells, &boiWindow);
                 // Фитили проп-зарядов: граната и взорвавшиеся сосуды рвут
                 // через единый detonate() и проливают/рушат проп.
                 meleeHits += game::charge_step(reg, pool, stack, activeLayer,
@@ -7451,6 +7458,19 @@ int main(int argc, char** argv) {
                                          g_deathCauses.mob[i]);
                         std::fprintf(stderr, "\n");
                     }
+                    const game::BoiCensus bc =
+                        game::boi_census(reg, pool, activeLayer);
+                    std::fprintf(stderr,
+                                 "[boi] tick=%llu этаж=%d жителей %u | видят врага "
+                                 "%u, решили бой %u | ствол с патронами %u, пустой "
+                                 "%u, клинок %u | за окно: выстрелов %u, попаданий "
+                                 "%u, ударов %u\n",
+                                 static_cast<unsigned long long>(simTick),
+                                 currentFloor, bc.bodies, bc.seeFoe, bc.fight,
+                                 bc.gunLoaded, bc.gunEmpty, bc.blade,
+                                 boiWindow.shots, boiWindow.hits,
+                                 boiWindow.swings);
+                    boiWindow = game::BoiTally{};
                 }
                 if ((craftWanted || scrapWanted) && reg.valid(player)) {
                     const game::CraftStation bench = craft_station_under_aim();

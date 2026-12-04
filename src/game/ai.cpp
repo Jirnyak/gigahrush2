@@ -834,4 +834,32 @@ void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,
     }
 }
 
+BoiCensus boi_census(const Registry& reg, const NpcPool& pool, LayerId layer) {
+    BoiCensus out;
+    auto view = reg.view<const NpcRef, const Transform>();
+    for (auto e : view) {
+        if (view.get<const Transform>(e).layer != layer) continue;
+        if (decider_of(reg, e) != Decider::Resident || reg.all_of<Dead>(e)) continue;
+        const NpcId id = view.get<const NpcRef>(e).id;
+        if (!pool.valid(id) || !pool.alive(id)) continue;
+        ++out.bodies;
+        if (const Senses* s = reg.try_get<Senses>(e);
+            s != nullptr && s->foe != entt::null && reg.valid(s->foe) &&
+            !reg.any_of<Dead, Corpse>(s->foe))
+            ++out.seeFoe;
+        if (const AiBrain* b = reg.try_get<AiBrain>(e);
+            b != nullptr && b->currentIntent == IntentCombat)
+            ++out.fight;
+        const Inventory& inv = pool.inventory(id);
+        const Equipped* eq = reg.try_get<Equipped>(e);
+        if (const ItemId gun = equipped_ranged(inv, eq); gun != kInvalidItem) {
+            if (gun_loaded(reg, inv, e, gun)) ++out.gunLoaded;
+            else ++out.gunEmpty;
+        } else if (equipped_melee(inv, eq) != kInvalidItem) {
+            ++out.blade;
+        }
+    }
+    return out;
+}
+
 } // namespace giga::game

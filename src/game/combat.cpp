@@ -1122,9 +1122,15 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                               std::vector<std::uint32_t>* stainDirty,
                               ParticleBurstQueue* particles,
                               NoiseField* noise,
-                              std::vector<std::uint32_t>* dirtyCells) {
+                              std::vector<std::uint32_t>* dirtyCells,
+                              BoiTally* boi) {
     if (!stack.valid(layer)) return 0;
     const MacroGrid& grid = stack.layer(layer).grid();
+    auto boi_hit = [&](Entity src) {
+        if (boi != nullptr && reg.valid(src) &&
+            decider_of(reg, src) == Decider::Resident)
+            ++boi->hits;
+    };
 
     Entity victim = entt::null;
     vec3 victimPos{0, 0, 0};
@@ -1429,6 +1435,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                                           &stack.layer(layer).gravity());
             if (r.hit) {
                 landed = true;
+                boi_hit(h.source);
                 if (!r.lethal && reg.valid(h.source))
                     if (const auto* vref = reg.try_get<NpcRef>(victim);
                         vref != nullptr && pool.valid(vref->id))
@@ -1455,6 +1462,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                                               &stack.layer(layer).gravity());
             if (r.hit) {
                 landed = true;
+                boi_hit(h.source);
                 if (reg.valid(h.source)) {
                     if (auto* pr = reg.try_get<PlayerRanged>(h.source)) ++pr->hits;
                     if (r.lethal)
@@ -1591,9 +1599,18 @@ std::uint32_t equip_forget_step(Registry& reg, const NpcPool& pool) {
     return bodies;
 }
 
+bool gun_loaded(const Registry& reg, const Inventory& inv, Entity e, ItemId gun) {
+    const RangedDef* def = ranged_for_item(gun);
+    if (def == nullptr || ranged_is_thrown(gun)) return false;
+    if (const PlayerRanged* pr = reg.try_get<PlayerRanged>(e))
+        for (const GunHand& gh : pr->hand)
+            if (gh.weapon == gun && gh.magCount > 0) return true;
+    return item_valid(def->ammo) && inventory_count(inv, def->ammo) > 0;
+}
+
 std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                           float dt, std::uint64_t tick, NoiseField* noise,
-                          const GravityField* gravity) {
+                          const GravityField* gravity, BoiTally* boi) {
     // Фрейм — для глаза тела без камеры: «вверх» берётся у гравитации, не у Z.
     const GravityFrame gf = steer_frame_of(gravity);
     struct Shot {
@@ -1762,6 +1779,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                       ActCarrier{.lenMs = rcd, .right = hIdx == 1}, tick);
             ++pr.shots;
             ++fired;
+            if (boi != nullptr && dec == Decider::Resident) ++boi->shots;
         }
     }
     // Фаза 2 — вид закрыт, рождать можно.

@@ -200,6 +200,14 @@ struct PlayerRanged {
     std::uint32_t hits = 0;
 };
 
+bool gun_loaded(const Registry& reg, const Inventory& inv, Entity e, ItemId gun);
+
+struct BoiTally {
+    std::uint32_t shots = 0;
+    std::uint32_t hits = 0;
+    std::uint32_t swings = 0;
+};
+
 // тик полем: команда чужого тика не исполняется — вселённое тело не наследует зажатый спуск
 struct HandTrigger {
     std::uint32_t tick = 0;
@@ -431,12 +439,14 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                               std::vector<std::uint32_t>* stainDirty = nullptr,
                               ParticleBurstQueue* particles = nullptr,
                               NoiseField* noise = nullptr,
-                              std::vector<std::uint32_t>* dirtyCells = nullptr);
+                              std::vector<std::uint32_t>* dirtyCells = nullptr,
+                              BoiTally* boi = nullptr);
 
 std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                           float dt, std::uint64_t tick,
                           NoiseField* noise = nullptr,
-                          const GravityField* gravity = nullptr);
+                          const GravityField* gravity = nullptr,
+                          BoiTally* boi = nullptr);
 
 bool player_melee_step(Registry& reg, NpcPool& pool, EventBus& bus, LayerId layer,
                        float dt, bool wantsAttack, std::uint64_t tick,
