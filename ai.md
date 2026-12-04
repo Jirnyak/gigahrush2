@@ -244,7 +244,7 @@ re-plan **cadence** and the identity **stagger** are the driver's job — see §
   после `wander_step` и перед `physics_step` (слот профайлера `kProfGuide`).
 - **Остальные проходы ЗАЯВЛЯЮТ ЦЕЛЬ** компонентой `Steer` (28 байт, живёт РОВНО
   ОДИН тик, помечена тиком): `TargetKind` = `Hold` / `Zone` / `Dir`, ранг
-  `SteerRank` = `None < Walk < Noise < Chase < Feud < Errand < Patrol < Flee`.
+  `SteerRank` = `None < Walk < Noise < Chase < Errand < Patrol < Fight < Flee`.
   Сильный ранг перебивает слабый одним сравнением, и **порядок вызовов в кадре
   на исход не влияет** — это и есть главное отличие от токена. Закон походки
   (S30, [guide.h](src/game/guide.h)): `kWalkSpeedMps` (закон Фруда, опорное тело ≈ 2.16 м/с) и
@@ -373,7 +373,7 @@ re-plan **cadence** and the identity **stagger** are the driver's job — see §
      `SteerRank::Chase` / `SteerRank::Noise` через `steer_pursue`;
   2. `faction_feud_step` ([src/game/faction_relations.h](src/game/faction_relations.h))
      больше не пишет `Velocity` напрямую — при боевом интенте
-     (`AiBrain::currentIntent == IntentCombat`) она подаёт `SteerRank::Feud`
+     (`AiBrain::currentIntent == IntentCombat`) она подаёт `SteerRank::Fight`
      через `target_hold()` или `steer_pursue` (`kFeudSpeed = kRunSpeedMps`).
   Единственным писателем горизонтальной скорости агентов остаётся `guide_step`.
 - **Ось гравитации не трогается НИКОГДА** — её владелец `physics_step`

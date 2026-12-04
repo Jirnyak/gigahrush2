@@ -1126,10 +1126,12 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                               BoiTally* boi) {
     if (!stack.valid(layer)) return 0;
     const MacroGrid& grid = stack.layer(layer).grid();
-    auto boi_hit = [&](Entity src) {
-        if (boi != nullptr && reg.valid(src) &&
-            decider_of(reg, src) == Decider::Resident)
-            ++boi->hits;
+    auto boi_hit = [&](Entity src, Entity target) {
+        if (boi == nullptr || !reg.valid(src) ||
+            decider_of(reg, src) != Decider::Resident)
+            return;
+        ++boi->hits;
+        if (reg.valid(target) && reg.all_of<MobRef>(target)) ++boi->hitsMob;
     };
 
     Entity victim = entt::null;
@@ -1435,7 +1437,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                                           &stack.layer(layer).gravity());
             if (r.hit) {
                 landed = true;
-                boi_hit(h.source);
+                boi_hit(h.source, victim);
                 if (!r.lethal && reg.valid(h.source))
                     if (const auto* vref = reg.try_get<NpcRef>(victim);
                         vref != nullptr && pool.valid(vref->id))
@@ -1462,7 +1464,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                                               &stack.layer(layer).gravity());
             if (r.hit) {
                 landed = true;
-                boi_hit(h.source);
+                boi_hit(h.source, h.other);
                 if (reg.valid(h.source)) {
                     if (auto* pr = reg.try_get<PlayerRanged>(h.source)) ++pr->hits;
                     if (r.lethal)
@@ -1632,7 +1634,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
         const Transform& tr = view.get<const Transform>(shooter);
         if (tr.layer != layer) continue;
         const Decider dec = decider_of(reg, shooter);
-        if (dec == Decider::None) continue;
+        if (dec == Decider::None || reg.all_of<Dead>(shooter)) continue;
         const NpcRef& nr = view.get<const NpcRef>(shooter);
         if (!pool.valid(nr.id)) continue;
         Inventory& inv = pool.inventory(nr.id);

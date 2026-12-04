@@ -295,10 +295,10 @@ static void test_faction2_all() {
         const std::uint64_t open = first_licensed_window(key);
         CHECK(open != 0);
         steer_pool_warm(reg);
-        static_assert(SteerRank::Errand > SteerRank::Feud,
-                      "дело сильнее вражды — иначе половина (a) судит не то");
-        static_assert(SteerRank::Chase < SteerRank::Feud,
-                      "погоня слабее вражды — иначе контроль (b) судит не то");
+        static_assert(SteerRank::Errand > SteerRank::Chase,
+                      "драка уступает всему, что сильнее погони — иначе половина (a) судит не то");
+        static_assert(SteerRank::Chase < SteerRank::Fight,
+                      "погоня слабее боя — иначе контроль (b) судит не то");
 
         reg.get<Velocity>(wld).v = vec3{0.25f, 0.0f, 0.0f};
         std::uint32_t blockedHits = 0;
@@ -318,7 +318,7 @@ static void test_faction2_all() {
         for (std::uint64_t t = open; t < open + 400u; ++t) {
             CHECK(steer_claim(reg, wld, t, SteerRank::Chase, target_hold()));
             freeHits += faction_feud_step(reg, pool, base, kLayer, t);
-            if (reg.get<Steer>(wld).rank == SteerRank::Feud) ++feudClaims;
+            if (reg.get<Steer>(wld).rank == SteerRank::Fight) ++feudClaims;
             (void)guide_step(reg, ZoneNav{}, kLayer, t, nullptr, nullptr);
         }
         CHECK(freeHits > 0u);

@@ -509,7 +509,7 @@ GPU-мира в этом файле нет.
 | `count` — u16 ПО ЗАКОНУ, а не из экономии | шапка `ItemSlot@src/game/inventory.h` объясняет: `stackMax` — u16-столбец таблицы | **ПРАВДА** — образец выведенной ширины |
 | руки (левая/правая), оружие/инструмент/пси — агностично: ЧТО делает кнопка руки — один ответ таблиц | `HandVerb@src/game/equip.h`, `hand_verb@src/game/equip.cpp` (строка стрельбы — стрелять/бросить, ссылка на строку света — выключатель, прочее — удар); команда руки любого тела — `HandTrigger@src/game/combat.h` с фронтом `held` | **ПРАВДА** (2026-11-30) для ВЫБОРА верба: веток по видам предметов у вызывающих нет. Пси-верба нет — нет и пси-предмета |
 | решение руки/брони хранит ИНДЕКС клетки и умирает вместе с ней: протухшая ячейка забывается в начале каждого сим-тика у любого тела, поэтому подобранное ложится в сумку, а не в руку | `equip_forget_stale@src/game/equip.cpp`, проход `equip_forget_step@src/game/combat.h` (зовётся первым делом сим-тика, до подбора); гейт `picked_up_item_lands_in_the_bag_not_the_hand@tests/suite_shooter.inl` | **ПРАВДА** (2026-11-30). До того ячейка помнила номер опустевшей клетки, `inventory_give` клал находку в первую свободную — ту самую, — и решение воскресало: стенд владельца «при подборе сразу одевается». Обратная полярность: без забывания гейт красный (3 проверки) |
-| дверь каждого верба — одна для любого тела | стрелять — `ranged_step@src/game/combat.h` (выбор оружия — `equipped_ranged@src/game/ranged_pick.h`, метаемого — `equipped_throwable@src/game/ranged_pick.h`); выключатель — `hand_switch_step@src/game/combat.h` (бит руки `Equipped::off`, излучатель спрашивает `hand_lit@src/game/equip.h`); прибор боя жителей — строка `[boi]` раз в 250 тиков (`boi_census@src/game/ai.h`, счёт окна `BoiTally@src/game/combat.h`, «ствол с патронами» — `gun_loaded@src/game/combat.h`) | **РАСХОЖДЕНИЕ**: бросок `player_throw_step@src/game/combat.h` и удар `player_melee_step@src/game/combat.h` берут булевы аргументы из приложения и судят только носителя камеры — их перевод на `HandTrigger` есть шаг Ш3/Ш6 плана шутера. Курок жителю не пишет никто: `[boi]` 2026-12-04 на этажах 6/4/5 — выстрелов жителей 0 (шаг Д2в) |
+| дверь каждого верба — одна для любого тела | стрелять — `ranged_step@src/game/combat.h` (выбор оружия — `equipped_ranged@src/game/ranged_pick.h`, метаемого — `equipped_throwable@src/game/ranged_pick.h`); выключатель — `hand_switch_step@src/game/combat.h` (бит руки `Equipped::off`, излучатель спрашивает `hand_lit@src/game/equip.h`); прибор боя жителей — строка `[boi]` раз в 250 тиков (`boi_census@src/game/ai.h`, счёт окна `BoiTally@src/game/combat.h`, «ствол с патронами» — `gun_loaded@src/game/combat.h`) | **РАСХОЖДЕНИЕ**: бросок `player_throw_step@src/game/combat.h` и удар `player_melee_step@src/game/combat.h` берут булевы аргументы из приложения и судят только носителя камеры — их перевод на `HandTrigger` есть шаг Ш3/Ш6 плана шутера. Курок жителю пишет решатель боя `ai_fight_step@src/game/ai.h` (шаг Д2в 2026-12-04; до него `[boi]` на этажах 6/4/5 — выстрелов жителей 0) |
 | начало действия — ОДНА дверь для любого тела и носителя (CANON S29.3 п.7, шаг Д1): строка `data/actions.csv` + носитель → окно `Acting`; слот — колонка `slot` (рука носителя или тело), длина — носителя, а если он её не дал — `dur_ms` строки; контакт — конец замаха носителя, окно = замах + длина | `act_start@src/game/action.h`, носитель `ActCarrier@src/game/action.h`, слот `kActionInHand@src/game/action_table.h`; стартёры — `ranged_step@src/game/combat.h`, `player_throw_step@src/game/combat.h`, `player_melee_step@src/game/combat.h`, `mob_attack_step@src/game/combat.h`, рождение моба `src/game/mob_spawn.cpp`, `serve_start@src/game/serve.h` | **ПРАВДА** (2026-12-04, Д1а). Другой функции открытия окна нет; обход руками вне `src/game/action.h` — запись времени окна через член (`.durTicks =`, `+=`, `++`) и сборку `ActWindow{` — ловит правило `source_rules` (`tools/check_source_rules.cmake`; мутации `+=` и «окно агрегатом» — красные, локальная `durTicks` — нет); запись прочих полей (`.applied`, `.action`, `.item`) и копию окна целиком текст не ловит, законный писатель окна вне двери — загрузка сейва (`visit_acting` в `src/game/save.cpp`). Живой бит-в-бит: `--shot` этажа 6 на 3200 кадров — 1885 общих строк с тиком, 0 расхождений (со смертью жителя от монстра); этаж 4, `--action mag`, `--action attack` — 0 расхождений. **РАСХОЖДЕНИЯ:** цену (патрон магазина, сам носитель, наполнение магазина, предмет деяния) платит стартёр, а не дверь — шаг Д1б; длину носителя считает стартёр (темп × анкета); эффект выбирает функция, в которой стоишь, а не строка — Д4; бросок и замах по-прежнему только у носителя камеры — Д2 |
 
 ## VI.1 — КРАФТ ИЗ 8 БАЗОВЫХ БИТ
@@ -771,18 +771,24 @@ grep -rn 'supply_prop_at' src/ | grep -v room_supply  → 3   (prop_system.cpp �
 
 ### ЗАЯВИТЕЛИ И ИХ РАНГИ — ПО АДРЕСУ ЗАЯВКИ, А НЕ ПО ПОРЯДКУ ВЫЗОВОВ
 
-`SteerRank@src/game/guide.h`: `None < Walk < Noise < Chase < Feud < Errand <
-Patrol < Flee`, сильнее — больше, ноль есть «заявки нет».
+`SteerRank@src/game/guide.h`: `None < Walk < Noise < Chase < Errand < Patrol <
+Fight < Flee`, сильнее — больше, ноль есть «заявки нет». Бой выше дел и наряда
+(владелец 2026-12-02, шаг Д2в 2026-12-04): решатель боя стоит в кадре ДО
+`serve_step@src/game/serve.h`, иначе деяние не видит заявку своего тика и тело
+ест и дерётся разом. **РАСХОЖДЕНИЕ до шага Д2г:** драка `faction_feud_step` ещё
+заявляет раз в свой тик фазы, поэтому уступает всему, что сильнее погони (дело и
+наряд её глушат). Иначе каждый её тик рвал бы деяние, а дело открывало бы его заново,
+и окно каждый раз списывало бы цену (ревью Д2в).
 
 | ранг | кто заявляет | вид цели | адрес заявки |
 |---|---|---|---|
-| `Flee` | бегство (−∇danger, затем след памяти); пеленг брошен дозором — выход из зоны (`steer_exit_toward@src/game/guide.h`, CANON S30 п.5) | `Dir` / `Zone` | `src/game/ai.cpp:630 «        steer_claim(reg, e, tick, SteerRank::Flee,»` |
-| `Patrol` | наряд | `Zone`; `Hold` только при `NoBearing`. На `NoRoute` и `StepUp` заявки НЕТ ВОВСЕ — тело достаётся прогулке, цель остаётся | `src/game/ai.cpp:723 «        steer_claim(reg, e, tick, SteerRank::Patrol,»` |
+| `Flee` | бегство (−∇danger, затем след памяти); пеленг брошен дозором — выход из зоны (`steer_exit_toward@src/game/guide.h`, CANON S30 п.5) | `Dir` / `Zone` | `src/game/ai.cpp:631 «        steer_claim(reg, e, tick, SteerRank::Flee,»` |
+| `Patrol` | наряд | `Zone`; `Hold` только при `NoBearing`. На `NoRoute` и `StepUp` заявки НЕТ ВОВСЕ — тело достаётся прогулке, цель остаётся | `src/game/ai.cpp:724 «        steer_claim(reg, e, tick, SteerRank::Patrol,»` |
 | `Errand` | дело: ход к месту И деяние нужды на месте | `Zone` / `Hold` | `src/game/place.cpp:651 «                    target_zone(plan.room, kErrandSpeed));»` и `src/game/place.cpp:495 «        steer_claim(reg, e, tick, SteerRank::Errand, target_hold());»` |
 | `Chase` | погоня: восприятие (зрение) и погоня моба за жертвой — ОДНОЙ дверью пеленга `steer_pursue@src/game/guide.h` (CANON S30 п.5: жертва в другой зоне — нав в её зону) | `Zone` / `Dir` / `Hold` ближе меры хода | `src/game/perceive.cpp:240 «                    steer_claim(reg, e, tick, SteerRank::Chase, chase))»` и `src/game/wander.cpp:222 «                        steer_claim(reg, e, tick, SteerRank::Chase, chase);»` |
 | `Noise` | слух (восприятие) — та же дверь пеленга, к точке | `Zone` / `Dir` / `Hold` | `src/game/perceive.cpp:274 «            steer_claim(reg, e, tick, SteerRank::Noise, heard))»` |
 | `Walk` | прогулка + заморозка взглядом | `Zone` / `Hold` | `src/game/wander.cpp:306 «                    target_zone(wt.zone, speed));»` и `src/game/wander.cpp:238 «            steer_claim(reg, e, tick, SteerRank::Walk, target_hold());»` |
-| `Feud` | вражда (с 2026-11-30 — заявитель, скорости не пишет; стоит в кадре ДО писателя): стоять у выстрела и в замахе, к врагу — дверью пеленга `steer_pursue@src/game/guide.h` | `Hold` / `Zone` / `Dir` | `src/game/faction_relations.cpp:193 «            // Стоит и бьёт: владеемый ноль заявкой.»` и `src/game/faction_relations.cpp:200 «                steer_claim(reg, e, tick, SteerRank::Feud, walk);»` |
+| `Fight` | бой: стрелок (`ai_fight_step@src/game/ai.h` — решение «бой», видимый враг, свежий прицел, ствол с патронами → курок и «стоять») и драка `faction_feud_step@src/game/faction_relations.h` (до Д2г уступает всему сильнее погони, в том числе стрелку): стоять у выстрела и в замахе, к врагу — дверью пеленга `steer_pursue@src/game/guide.h` | `Hold` / `Zone` / `Dir` | `src/game/ai.cpp:865 «        if (!steer_claim(reg, e, tick, SteerRank::Fight, target_hold())) continue;»`, `src/game/faction_relations.cpp:193 «            // Стоит и бьёт: владеемый ноль заявкой.»` и `src/game/faction_relations.cpp:200 «                steer_claim(reg, e, tick, SteerRank::Fight, walk);»` |
 
 «Кто-то сильнее уже заявил» — один вопрос, `steer_claimed_by_stronger@src/game/guide.h`,
 и он стоит ДО всей работы заявителя, а не перед записью скорости: у вражды и
@@ -794,7 +800,7 @@ Patrol < Flee`, сильнее — больше, ноль есть «заявк�
 Здесь стояли два рулевых мимо заявки — слух мобов (`investigate_step`, писал
 `Velocity` сам и заявку не читал: 48 двойных записей за 250 тиков, этаж 6,
 CANON S25.6) и вражда. Слух переехал в восприятие рангом `Noise` 2026-11-09
-(`perceive_step@src/game/perceive.h`), вражда стала заявителем рангом `Feud`
+(`perceive_step@src/game/perceive.h`), вражда стала заявителем рангом `Feud` (с 2026-12-04 — `Fight`)
 2026-11-30 (`faction_feud_step@src/game/faction_relations.h`, вида без
 `Velocity` — второй писатель невыразим). Звенья прибора `Noise` и `Feud`
 (`SteerLink@src/game/steer_probe.h`) остались на местах и обязаны показывать
@@ -837,9 +843,11 @@ CANON S25.6) и вражда. Слух переехал в восприятие 
 (rooms-object F). Интент-арбитр свёлся к тому, в чём он силён, — реакция на
 угрозу (`IntentFlee` — единственный интент, который заявляет `Flee`).
 
-**Названное следствие:** идущее по делу тело не драчливо — вражда уступает
-рангу `Errand` (`src/game/faction_relations.cpp:157 «        if (steer_claimed_by_stronger(reg, e, SteerRank::Feud, tick)) continue;»`),
-и теперь это свойство выражено сравнением, а не порядком вызовов.
+**Названное следствие (владелец 2026-12-02 перевернул его для боя, шаг Д2в):** стрелок
+сильнее дела — заявка `ai_fight_step@src/game/ai.h` отнимает тело у дела и рвёт окно
+деяния. Драка до Д2г по-прежнему не трогает идущее по делу тело и уступает всему, что
+сильнее погони (`src/game/faction_relations.cpp:157 «        if (steer_claimed_by_stronger(reg, e, SteerRank::Chase, tick)) continue;»`).
+Это свойство выражено сравнением, а не порядком вызовов.
 
 **Чего это НЕ закрыло:** интент и место решаются двумя разными функциями над
 ОДНИМИ входами (те же кривые давления), поэтому второго порядка расхождение
@@ -860,8 +868,8 @@ CANON S25.6) и вражда. Слух переехал в восприятие 
 
 | что | мера | следствие |
 |---|---|---|
-| `rhythm` в восьми формулах | `src/game/ai.cpp:147 «    const float rhythm = 0.0f;»`; `grep -rn minuteOfDay src/` → **1**, объявление в `Perception` | суточного ритма в общем решателе НЕТ по закону: часы читает МОДУЛЬ своими данными поверх одного времени (CANON S15.4, владелец 2026-11-28); распорядок литералами волны Матвея (`rhythm_bias`) снят |
-| ~~`p.armed`~~ | **ПИСАТЕЛЬ ЕСТЬ** (сверка 2026-11-30): `src/game/ai.cpp:512 «            p.armed = selfRanged || selfMelee;»` — из `Equipped` | строка карты устарела; оставлена зачёркнутой как след |
+| `rhythm` в восьми формулах | `src/game/ai.cpp:148 «    const float rhythm = 0.0f;»`; `grep -rn minuteOfDay src/` → **1**, объявление в `Perception` | суточного ритма в общем решателе НЕТ по закону: часы читает МОДУЛЬ своими данными поверх одного времени (CANON S15.4, владелец 2026-11-28); распорядок литералами волны Матвея (`rhythm_bias`) снят |
+| ~~`p.armed`~~ | **ПИСАТЕЛЬ ЕСТЬ** (сверка 2026-11-30): `src/game/ai.cpp:513 «            p.armed = selfRanged || selfMelee;»` — из `Equipped` | строка карты устарела; оставлена зачёркнутой как след |
 | `p.factionAssaultTarget` | писателя нет | `IntentFactionAssault` не может выиграть argmax **никогда** |
 
 Всего в контексте агента `Perception@src/game/ai.h` — **27 полей** (сверка
@@ -977,7 +985,7 @@ S12.3». **Решение владельца 2026-10-01: склейка есть
 |---|---|---|
 | дверь O(1)-запроса навигации | `zone_walk_dir@src/game/zone_nav.h` — два чтения: таблица даёт соседку, плоскость соседки даёт направление | **ПРАВДА** |
 | вызовов `zone_walk_dir` в проде | **1 с 2026-11-09**: `src/game/guide.cpp:67 «        zone_walk_dir(zones, from, target, cx, cy, cz, gf.pull ? gf.axis : -1);»` — внутри `steer_to_zone@src/game/guide.h`. ~~**3, и все три — проходы ходьбы**: дело, наряд, прогулка~~ Три ПОБАЙТОВО одинаковых копии «куда шагнуть к зоне» по 30 строк слиты в эту одну дверь (CANON S25) | — |
-| вызывающих `steer_to_zone` | **6, и роли у них РАЗНЫЕ**: пишет скорость только `guide_step@src/game/guide.h`; дверь пеленга `steer_pursue@src/game/guide.h` и выход бегства `steer_exit_toward@src/game/guide.h` (с 2026-11-30, CANON S30 п.5) спрашивают её за заявителей пеленга; дело (`src/game/place.cpp:619 «        const SteerStep st = steer_to_zone(»`), наряд (`src/game/ai.cpp:700 «        const SteerStep st = steer_to_zone(»`) и прогулка (`src/game/wander.cpp:262 «        const SteerStep st = steer_to_zone(»`) зовут ТУ ЖЕ дверь только чтобы спросить «исполнимо ли», и на отказе заявки не подают (CANON S25.5); с 2026-11-12 дверь несёт и сторожа края — землю `SteerGround@src/game/guide.h` и габарит тела берут все шестеро | **ПРАВДА** — «заявлять только исполнимое» |
+| вызывающих `steer_to_zone` | **6, и роли у них РАЗНЫЕ**: пишет скорость только `guide_step@src/game/guide.h`; дверь пеленга `steer_pursue@src/game/guide.h` и выход бегства `steer_exit_toward@src/game/guide.h` (с 2026-11-30, CANON S30 п.5) спрашивают её за заявителей пеленга; дело (`src/game/place.cpp:619 «        const SteerStep st = steer_to_zone(»`), наряд (`src/game/ai.cpp:701 «        const SteerStep st = steer_to_zone(»`) и прогулка (`src/game/wander.cpp:262 «        const SteerStep st = steer_to_zone(»`) зовут ТУ ЖЕ дверь только чтобы спросить «исполнимо ли», и на отказе заявки не подают (CANON S25.5); с 2026-11-12 дверь несёт и сторожа края — землю `SteerGround@src/game/guide.h` и габарит тела берут все шестеро | **ПРАВДА** — «заявлять только исполнимое» |
 | второй и третьей двери НЕТ | `route_step` снесён вместе с `CoarseGraph`/`FineNav` и ручной композицией двух ярусов в `src/game/ai.cpp`/`src/game/wander.cpp`; реализация решёточного бейка (nav-cpp в src/world) УДАЛЕНА целиком, в `src/world/nav.h` остался только словарь шести направлений `kNavDir@src/world/nav.h` | — |
 
 **ЧЕМ ЭТО КОНЧИЛОСЬ, ЧИСЛОМ.** Прежняя дверь отвечала «шаг к ближайшему ЯКОРЮ
@@ -1481,7 +1489,7 @@ contract.h/.cpp, каталог quests.csv и сьют suite_quest.inl — **319
 | 7 | ~~**ДВЕРЕЙ К ВОПРОСУ «КУДА ШАГНУТЬ» СТАЛО ТРИ**~~ **ЗАКРЫТО 2026-10-12**: дверь одна (`zone_walk_dir@src/game/zone_nav.h`) и ни одного конкурента — см. VIII.5. **Уточнение 2026-11-09:** прод-вызывающих у неё стало ОДИН (`steer_to_zone@src/game/guide.h` внутри прохода ведения) — три копии у дела, наряда и прогулки были ПОБАЙТОВО одинаковы и слиты (CANON S25). Было: **ДВЕРЕЙ СТАЛО ТРИ, И ЭТО ХУЖЕ, ЧЕМ БЫЛО** — названо вслух 2026-10-06. К объявленной `route_step` (снесён) и к ручной композиции в `src/game/ai.cpp` (4 строки) и `src/game/wander.cpp` (2) добавилась третья: `zone_walk_dir@src/game/zone_nav.h`, по которой с 2026-10-06 ходит ДЕЛО. Третья и есть правильная (два чтения, без решётки, без слепого остатка якоря), и две первых обязаны умереть инкрементом F — но пока живы все три, и выбор между ними для читателя кода стал ещё менее очевиден. Долг НЕ закрыт, он ВЫРОС, и держать это неназванным было бы ровно той ложью карты, за которую тут уже платили | VIII.5 | инкремент F плана [zone-nav](markoaudit/plans/zone-nav.md) |
 | 8 | **O(n²) в тике**: ~~скан медика~~ **СНЕСЁН 2026-11-08** (role.h); охота (`nearest_prey@src/game/hunt.h`) больше не O(n²) — ищет по 8-метровым корзинам; остаются лучи зрения `perceive_step@src/game/perceive.h` (`kPerceivePeriod@src/game/perceive.h` = 8) | VIII.2 | нет |
 | 9 | статического трения нет как закона: порог съезда не зависит от µ | IV.0 | §64в |
-| 10 | **два слагаемых скорера тождественно мертвы**: `rhythm` = 0 в восьми формулах (суточный ритм отдан модулю, CANON S15.4); `factionAssaultTarget` без писателя ⇒ интент не может выиграть argmax никогда (`p.armed` получил писателя: `src/game/ai.cpp:512 «            p.armed = selfRanged || selfMelee;»`). Живых полей контекста **18 из 27** (после сноса `samosborActive`/`samosborWarning`) | VIII.2 | нет |
+| 10 | **два слагаемых скорера тождественно мертвы**: `rhythm` = 0 в восьми формулах (суточный ритм отдан модулю, CANON S15.4); `factionAssaultTarget` без писателя ⇒ интент не может выиграть argmax никогда (`p.armed` получил писателя: `src/game/ai.cpp:513 «            p.armed = selfRanged || selfMelee;»`). Живых полей контекста **18 из 27** (после сноса `samosborActive`/`samosborWarning`) | VIII.2 | нет |
 | 11 | **предложение комнаты — 3 слагаемых из 6.** ~~и в ДВУХ векторах: ОСНАЩЕНИЕ и ЗАПАС склеены~~ **ВТОРАЯ ПОЛОВИНА СНЯТА КАК ПЕРЕОЦЕНЁННАЯ 2026-10-01** (решение владельца): склейка есть КАНОН, а не нарушение — S12.4 задаёт предложение одним вектором как сумму шести слагаемых, а S12.3 прямо пишет, что голодный «получает оба, не зная, из чего оно сложилось». Различие «расходуется?» живёт у ПИСАТЕЛЕЙ, и они раздельны (`supply_add_interact@src/game/room_supply.h` против `supply_add_item@src/game/room_supply.h`). Открытым остаётся только счёт: СРЕДА/ФОРМА/НАРОД не построены | VIII.3 | нет |
 | 12 | степень двойки объявлена, но не обналичена: `wrapi@src/core/wrap.h` сворачивает мир через `%` | I.0 | нет (решение владельца — не трогать) |
 | 13 | пятый корневой кап (`kMaxBodies@src/render/prop_pass.h`) живёт в рендере (динамический набор `PropPass@src/render/prop_pass.h`, прежний проход тел снесён в `52afa10b`) | I.3 | нет |

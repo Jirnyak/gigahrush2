@@ -474,6 +474,9 @@ void ai_panic_publish_step(Registry& reg, const NpcPool& pool,
 void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,
                    std::uint64_t tick);
 
+std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
+                            std::uint64_t tick);
+
 struct BoiCensus {
     std::uint32_t bodies = 0;
     std::uint32_t seeFoe = 0;

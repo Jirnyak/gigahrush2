@@ -271,7 +271,7 @@ void feud_walks_by_zone() {
                               nav != 0 ? &zn : nullptr, nullptr);
             const Steer* s = reg.try_get<Steer>(wld);
             if (s == nullptr || !steer_claim_live(*s, t) ||
-                s->rank != SteerRank::Feud)
+                s->rank != SteerRank::Fight)
                 continue;
             if (s->target.kind == TargetKind::Zone && s->target.zone == kFar)
                 ++byZone;

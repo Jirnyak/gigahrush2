@@ -205,6 +205,7 @@ bool gun_loaded(const Registry& reg, const Inventory& inv, Entity e, ItemId gun)
 struct BoiTally {
     std::uint32_t shots = 0;
     std::uint32_t hits = 0;
+    std::uint32_t hitsMob = 0;
     std::uint32_t swings = 0;
 };
 

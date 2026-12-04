@@ -10,6 +10,7 @@
 #include "ecs/components.h"
 #include "game/embody.h"
 #include "game/guide.h"
+#include "game/look.h"
 #include "game/mob_spawn.h"
 #include "game/mob_table.h"
 #include "game/needs.h"
@@ -832,6 +833,40 @@ void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,
 
         sync_armour(reg, pool, e);
     }
+}
+
+std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
+                            std::uint64_t tick) {
+    const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
+    steer_pool_warm(reg);
+    (void)reg.storage<HandTrigger>();
+    std::uint32_t triggered = 0;
+    auto view = reg.view<const AiBrain, const NpcRef, const Transform,
+                         const Senses, const Aim, const Equipped>();
+    for (auto e : view) {
+        if (view.get<const Transform>(e).layer != layer) continue;
+        if (decider_of(reg, e) != Decider::Resident) continue;
+        if (view.get<const AiBrain>(e).currentIntent != IntentCombat) continue;
+        const Entity foe = view.get<const Senses>(e).foe;
+        if (foe == entt::null || !reg.valid(foe) || reg.any_of<Dead, Corpse>(foe))
+            continue;
+        if (stamp - view.get<const Aim>(e).tick >= kAimFreshTicks) continue;
+        const NpcId id = view.get<const NpcRef>(e).id;
+        if (!pool.valid(id) || !pool.alive(id)) continue;
+        const Inventory& inv = pool.inventory(id);
+        const Equipped& eq = view.get<const Equipped>(e);
+        std::uint8_t sockets = 0;
+        for (int h = 0; h < 2; ++h) {
+            const ItemId it = equipped_hand(inv, eq, h == 1);
+            if (hand_verb(it) == HandVerb::Shoot && gun_loaded(reg, inv, e, it))
+                sockets = static_cast<std::uint8_t>(sockets | (1u << h));
+        }
+        if (sockets == 0) continue;
+        if (!steer_claim(reg, e, tick, SteerRank::Fight, target_hold())) continue;
+        hand_trigger(reg, e, tick, sockets);
+        ++triggered;
+    }
+    return triggered;
 }
 
 BoiCensus boi_census(const Registry& reg, const NpcPool& pool, LayerId layer) {

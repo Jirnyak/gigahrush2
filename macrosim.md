@@ -217,7 +217,7 @@ Standalone and headless-verified by `test_faction2_all`. Its live consumers:
   `RelationChanged` + `Chronicle` facts.
 - **`faction_feud_step`** (`src/game/faction_relations.cpp`) — checks
   `bodies_hostile` and `AiBrain::currentIntent == IntentCombat`, submitting
-  `SteerRank::Feud` claims (`steer_pursue` / `target_hold()`).
+  `SteerRank::Fight` claims (`steer_pursue` / `target_hold()`).
 - **The #10d-ii social pass** (`macro_sim.cpp` `faction_affinity` reads
   `rel_row` — sleeping when `socialFormRatePerYear == 0`, tracked in S33 ledger).
 

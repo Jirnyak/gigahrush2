@@ -154,7 +154,7 @@ std::uint32_t faction_feud_step(Registry& reg, NpcPool& pool,
         // носитель камеры не нападает сам, но целью остаётся — для того у игрока строка матрицы
         if (reg.all_of<CameraTag>(e)) continue;
         if (reg.all_of<Dead>(e)) continue;
-        if (steer_claimed_by_stronger(reg, e, SteerRank::Feud, tick)) continue;
+        if (steer_claimed_by_stronger(reg, e, SteerRank::Chase, tick)) continue;
         if (const AiBrain* b = reg.try_get<AiBrain>(e))
             if (b->currentIntent != IntentCombat) continue;
 
@@ -191,13 +191,13 @@ std::uint32_t faction_feud_step(Registry& reg, NpcPool& pool,
 
         if (inReach) {
             // Стоит и бьёт: владеемый ноль заявкой.
-            steer_claim(reg, e, tick, SteerRank::Feud, target_hold());
+            steer_claim(reg, e, tick, SteerRank::Fight, target_hold());
         } else {
             const vec3 toFoe{dx, dy, dz};
             Target walk;
             if (steer_pursue(reg, e, zones, gf, ground, tr.pos, toFoe, toFoe,
-                             kFeudSpeed, SteerRank::Feud, walk))
-                steer_claim(reg, e, tick, SteerRank::Feud, walk);
+                             kFeudSpeed, SteerRank::Fight, walk))
+                steer_claim(reg, e, tick, SteerRank::Fight, walk);
             continue;   // out of reach
         }
 

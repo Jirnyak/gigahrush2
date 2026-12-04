@@ -128,9 +128,9 @@ enum class SteerRank : std::uint8_t {
     Walk,      // прогулка: слабейший заявитель, за ним никого
     Noise,     // СЛУХ: идти на услышанное — слабее зрения ПО ПОСТРОЕНИЮ
     Chase,     // погоня моба за жертвой (зрение)
-    Feud,      // вражда фракций
     Errand,
     Patrol,    // наряд
+    Fight,
     Flee,      // бегство от опасности: сильнейший
     Count
 };
@@ -144,8 +144,8 @@ struct SteerRankRow {
 inline constexpr SteerRankRow kSteerRankRows[] = {
     {SteerRank::None, "нет"},     {SteerRank::Walk, "прогулка"},
     {SteerRank::Noise, "слух"},   {SteerRank::Chase, "погоня"},
-    {SteerRank::Feud, "вражда"},  {SteerRank::Errand, "дело"},
-    {SteerRank::Patrol, "наряд"}, {SteerRank::Flee, "бегство"}};
+    {SteerRank::Errand, "дело"},  {SteerRank::Patrol, "наряд"},
+    {SteerRank::Fight, "бой"},    {SteerRank::Flee, "бегство"}};
 GIGA_TABLE_BY_ENUM(kSteerRankRows, &SteerRankRow::rank, kSteerRankCount);
 
 struct Target {
@@ -197,7 +197,7 @@ GIGA_ROW(giga::game::SteerProgress);
 // Маска отказов — байт: рангов восемь, вместе с «заявки нет».
 static_assert(kSteerRankCount <= 8, "маска отказов дозора — один байт");
 static_assert(SteerRank::Walk < SteerRank::Errand && SteerRank::Errand < SteerRank::Patrol &&
-                  SteerRank::Patrol < SteerRank::Flee,
+                  SteerRank::Patrol < SteerRank::Fight && SteerRank::Fight < SteerRank::Flee,
               "ранги от слабого к сильному: арбитраж сравнивает их числом");
 inline constexpr std::uint8_t steer_rank_bit(SteerRank r) {
     return static_cast<std::uint8_t>(1u << static_cast<unsigned>(r));

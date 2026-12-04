@@ -5992,6 +5992,8 @@ int main(int argc, char** argv) {
                         }
                     }
                 }
+                // до serve_step: заявку боя деяние обязано увидеть в том же тике, иначе тело ест и дерётся разом
+                game::ai_fight_step(reg, pool, activeLayer, simTick);
                 const auto profPatrolT0 = prof_now();
                 patrolTick = game::ai_patrol_step(
                     reg, nav.zones(), activeLayer, &activeWorld.gravity(),
@@ -6044,7 +6046,7 @@ int main(int argc, char** argv) {
                 if (steerProbeOn)
                     game::steer_probe_after(reg, game::SteerLink::Walk, steerProbe);
 
-                // До guide_step: заявку Feud исполняет писатель этого тика; до физики: досягаемость до шага
+                // До guide_step: заявку драки исполняет писатель этого тика; до физики: досягаемость до шага
                 {
                     const std::uint32_t feudLanded = game::faction_feud_step(
                         reg, pool, factionRel, activeLayer, simTick,
@@ -7460,16 +7462,25 @@ int main(int argc, char** argv) {
                     }
                     const game::BoiCensus bc =
                         game::boi_census(reg, pool, activeLayer);
+                    std::uint32_t feudPairs = 0, feudPairsBase = 0;
+                    for (std::uint8_t a = 0; a < game::kRelFactionCount; ++a)
+                        for (std::uint8_t b = a + 1; b < game::kRelFactionCount; ++b) {
+                            feudPairs += factionRel.hostile(a, b) ? 1u : 0u;
+                            feudPairsBase +=
+                                game::kBaseFactionMatrix.hostile(a, b) ? 1u : 0u;
+                        }
                     std::fprintf(stderr,
                                  "[boi] tick=%llu этаж=%d жителей %u | видят врага "
                                  "%u, решили бой %u | ствол с патронами %u, пустой "
                                  "%u, клинок %u | за окно: выстрелов %u, попаданий "
-                                 "%u, ударов %u\n",
+                                 "%u (по монстрам %u), ударов %u | враждуют пар "
+                                 "фракций %u (исходно %u)\n",
                                  static_cast<unsigned long long>(simTick),
                                  currentFloor, bc.bodies, bc.seeFoe, bc.fight,
                                  bc.gunLoaded, bc.gunEmpty, bc.blade,
                                  boiWindow.shots, boiWindow.hits,
-                                 boiWindow.swings);
+                                 boiWindow.hitsMob, boiWindow.swings, feudPairs,
+                                 feudPairsBase);
                     boiWindow = game::BoiTally{};
                 }
                 if ((craftWanted || scrapWanted) && reg.valid(player)) {
