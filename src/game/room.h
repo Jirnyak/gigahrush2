@@ -52,7 +52,7 @@ struct RoomRecord {
     std::uint16_t occupants = 0;  // текущая занятость (живых тел внутри + в пути)
 };
 
-// Композитный фасад для тестов и легаси-вызовов (строго 136 Б).
+// Композитный фасад для тестов и легаси-вызовов (строго 144 Б).
 struct Room {
     std::uint16_t tags = 0;
     std::uint16_t owner = 0;
@@ -210,7 +210,7 @@ inline bool room_offers(const FloorRooms& fr, RoomId id, VerbId v) noexcept {
 GIGA_ROW_BYTES(giga::game::RoomBox, 6);
 GIGA_ROW_BYTES(giga::game::RoomFeature, 16);
 GIGA_ROW_BYTES(giga::game::RoomRecord, 8);
-GIGA_ROW_BYTES(giga::game::Room, 136);
+GIGA_ROW_BYTES(giga::game::Room, 144);
 
 GIGA_PO2(giga::game::kRoomBinDim);
 GIGA_PO2(giga::game::kRoomBinCount);

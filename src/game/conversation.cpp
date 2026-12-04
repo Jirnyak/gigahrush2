@@ -1,9 +1,11 @@
 #include "game/conversation.h"
 
+#include <cstdio>
 #include <cstring>
 #include <iterator>
 
 #include "core/rng.h"
+#include "game/desire.h"
 #include "game/dice.h"
 #include "game/embody.h"
 #include "game/faction.h"
@@ -40,15 +42,6 @@ ConvAction talk_activate(ConvContext& ctx) {
     return a;
 }
 
-enum class UrgentNeed : std::uint8_t {
-    None = 0,
-    WoundedNoHeal,
-    ThirstyNoDrink,
-    HungryNoFood,
-    GunNoAmmo,
-    BrokenGear,
-};
-
 struct PartnerProbe {
     bool validAlive = false;
     Faction faction = Faction::Citizens;
@@ -56,14 +49,8 @@ struct PartnerProbe {
     std::int16_t maxHp = 0;
     std::int16_t floor = kNoFloorLabel;
     Needs needs{};
-    bool hasHeal = false;
-    bool hasFood = false;
-    bool hasDrink = false;
     bool hasWeapon = false;
-    bool hasRangedNoAmmo = false;
-    bool hasBroken = false;
     std::int64_t cash = 0;
-    UrgentNeed urgent = UrgentNeed::None;
 };
 
 PartnerProbe probe_partner(const ConvContext& ctx) {
@@ -82,93 +69,67 @@ PartnerProbe probe_partner(const ConvContext& ctx) {
     for (const ItemSlot& s : inv.slots) {
         if (s.item == kInvalidItem || s.count == 0 || !item_valid(s.item))
             continue;
-        const ItemDef& d = item_def(s.item);
-        const auto ue = static_cast<UseEffect>(d.useEffect);
-        if (ue == UseEffect::Heal || ue == UseEffect::HealPsi) p.hasHeal = true;
-        if (item_feeds(s.item)) p.hasFood = true;
-        if (item_hydrates(s.item)) p.hasDrink = true;
-        if (item_durability(s.item) > 0 && s.condition < 128)
-            p.hasBroken = true;
-
-        if (melee_for_item(s.item) != nullptr) p.hasWeapon = true;
-        if (const RangedDef* rd = ranged_for_item(s.item)) {
+        if (melee_for_item(s.item) != nullptr || ranged_for_item(s.item) != nullptr)
             p.hasWeapon = true;
-            if (!ranged_is_thrown(s.item) && rd->ammo != kInvalidItem &&
-                inventory_count(inv, rd->ammo) == 0) {
-                p.hasRangedNoAmmo = true;
-            }
-        }
     }
     p.cash = inventory_count(inv, kItemRuble);
-
-    if (p.maxHp > 0 && p.hp > 0 && p.hp * 2 <= p.maxHp && !p.hasHeal)
-        p.urgent = UrgentNeed::WoundedNoHeal;
-    else if (p.needs.seeded != 0 && p.needs.water <= kWaterWarnAt && !p.hasDrink)
-        p.urgent = UrgentNeed::ThirstyNoDrink;
-    else if (p.needs.seeded != 0 && p.needs.food <= kFoodWarnAt && !p.hasFood)
-        p.urgent = UrgentNeed::HungryNoFood;
-    else if (p.hasRangedNoAmmo)
-        p.urgent = UrgentNeed::GunNoAmmo;
-    else if (p.hasBroken)
-        p.urgent = UrgentNeed::BrokenGear;
-
     return p;
 }
 
-const char* faction_urgent_line(Faction f, UrgentNeed u) {
+const char* faction_urgent_line(Faction f, Urgent u) {
     // Реплики авторские у пяти обществ; «Свои» говорят веткой по умолчанию —
     // жильцами (как их строка черт ИИ, [ai.h] kFactionTraits).
     const std::size_t fi = static_cast<std::size_t>(f) < kSocietyCount
                                ? static_cast<std::size_t>(f)
                                : static_cast<std::size_t>(Faction::Citizens);
     switch (u) {
-        case UrgentNeed::WoundedNoHeal: {
+        case Urgent::Wounded: {
             static constexpr const char* kLines[kSocietyCount] = {
-                "Задело сильно, бинта в сумке нет. Если есть медицина — выручай через торг.",
-                "Ранен, перевязки нет. Есть бинт или коагулянт — отдай в торге, сочтёмся.",
-                "Плоть сечёт, а повязки нет. Подай бинт через торг — и дверь тебя запомнит.",
-                "Кровопотеря, а медпакет пуст. Принесёшь бинт или аптечку в торг — оплачу.",
-                "Зацепило, перевязаться нечем. Кидай бинт в торг, не тяни.",
+                "Задело сильно, бинта в сумке нет. Если есть медицина — выручай.",
+                "Ранен, перевязки нет. Принесёшь — сочтёмся.",
+                "Плоть сечёт, а повязки нет. Подай — и дверь тебя запомнит.",
+                "Кровопотеря, а медпакет пуст. Принесёшь — сочтёмся.",
+                "Зацепило, перевязаться нечем. Неси, не тяни.",
             };
             return kLines[fi];
         }
-        case UrgentNeed::ThirstyNoDrink: {
+        case Urgent::Thirsty: {
             static constexpr const char* kLines[kSocietyCount] = {
-                "Вода на нуле, а краны сухие. Если есть бутылка — неси в торг.",
-                "Фляга сухая, смена длинная. Есть вода — заберу по торгу.",
-                "Горло пересохло, воды нет. Поделишься флягой через торг — зачтётся.",
-                "Обезвоживание срывает работу. Принесёшь чистой воды в торг — сменяемся.",
-                "Воды ни капли. Есть что пить — выкладывай в торг.",
+                "Вода на нуле, а краны сухие. Если есть бутылка — неси.",
+                "Фляга сухая, смена длинная. Есть вода — выручай.",
+                "Горло пересохло, воды нет. Поделишься флягой — зачтётся.",
+                "Обезвоживание срывает работу. Принесёшь чистой воды — сочтёмся.",
+                "Воды ни капли. Есть что пить — неси.",
             };
             return kLines[fi];
         }
-        case UrgentNeed::HungryNoFood: {
+        case Urgent::Hungry: {
             static constexpr const char* kLines[kSocietyCount] = {
-                "Пайка кончилась, в сумке шаром покати. Подкинешь еды через торг?",
-                "Паёк вышел, а впереди сектор. Скинешь еды в торге — заберу.",
-                "Живот пуст, а хлеба у нас не осталось. Принесёшь еды в торг — отблагодарим.",
-                "Голод портит расчёт, а провизии нет. Нужна еда через торг.",
-                "Жрать нечего. Есть паёк — давай в торг, пока говорю спокойно.",
+                "Пайка кончилась, в сумке шаром покати. Подкинешь еды?",
+                "Паёк вышел, а впереди сектор. Скинешь еды — выручишь.",
+                "Живот пуст, а хлеба у нас не осталось. Принесёшь еды — отблагодарим.",
+                "Голод портит расчёт, а провизии нет. Нужна еда.",
+                "Жрать нечего. Есть паёк — неси, пока говорю спокойно.",
             };
             return kLines[fi];
         }
-        case UrgentNeed::GunNoAmmo: {
+        case Urgent::NoAmmo: {
             static constexpr const char* kLines[kSocietyCount] = {
-                "Оружие есть, а зарядить нечем. Попадутся патроны — неси в торг.",
-                "Ствол при мне, да патрон вышел. Найдёшь боеприпас под калибр — в торг.",
-                "Оружие без патронов молчит. Принесёшь патроны в торг — пойдёт дело.",
-                "Оружие разряжено — без патронов это труба. Есть боекомплект в торг?",
-                "Ствол сухой, маслин нет. Есть патроны — в торг, разговор короткий.",
+                "Оружие есть, а зарядить нечем. Попадутся патроны — неси.",
+                "Ствол при мне, да патрон вышел. Найдёшь боеприпас под калибр — неси.",
+                "Оружие без патронов молчит. Принесёшь патроны — пойдёт дело.",
+                "Оружие разряжено — без патронов это труба. Добудешь боекомплект?",
+                "Ствол сухой, маслин нет. Есть патроны — неси, разговор короткий.",
             };
             return kLines[fi];
         }
-        case UrgentNeed::BrokenGear: {
+        case Urgent::Broken: {
             static constexpr const char* kLines[kSocietyCount] = {
-                "Вещи изношены вхлам, до верстака не дошёл. Нужна замена через торг.",
-                "Снаряжение битое, держится на честном слове. Нужна замена или починка.",
-                "Вещь износилась, трещит по швам. Нужен целый инструмент в торг.",
-                "Инструмент изношен сверх допуска. Принесёшь замену в торг — возьму.",
-                "Снаряга в труху. Есть что посвежее — давай в торг.",
+                "Вещи изношены вхлам, до верстака не дошёл. Нужна замена.",
+                "Снаряжение битое, держится на честном слове. Нужна замена.",
+                "Вещь износилась, трещит по швам. Нужен целый инструмент.",
+                "Инструмент изношен сверх допуска. Принесёшь замену — возьму.",
+                "Снаряга в труху. Есть что посвежее — неси.",
             };
             return kLines[fi];
         }
@@ -177,9 +138,50 @@ const char* faction_urgent_line(Faction f, UrgentNeed u) {
     }
 }
 
+DesireCtx desire_ctx(const ConvContext& ctx) {
+    DesireCtx d;
+    d.reg = ctx.reg;
+    d.pool = ctx.pool;
+    d.desires = ctx.desires;
+    d.bus = ctx.bus;
+    d.executor = ctx.player;
+    d.customer = ctx.npc;
+    d.tick = ctx.tick;
+    return d;
+}
+
+const char* desire_line(const ConvContext& ctx, Faction f, const DesireTalk& t) {
+    if (ctx.line == nullptr || ctx.lineCap == 0) return nullptr;
+    const char* item = item_valid(t.target) ? item_name(t.target) : "";
+    const unsigned n = t.amount;
+    switch (t.outcome) {
+        case DesireOutcome::Asked: {
+            const char* voice = faction_urgent_line(f, t.need);
+            std::snprintf(ctx.line, ctx.lineCap, "%s Нужно: %s ×%u.", voice ? voice : "", item, n);
+            return ctx.line;
+        }
+        case DesireOutcome::Waiting:
+            std::snprintf(ctx.line, ctx.lineCap, "Жду: %s ×%u.", item, n);
+            return ctx.line;
+        case DesireOutcome::Busy:
+            std::snprintf(ctx.line, ctx.lineCap, "Об этом я уже договорился с другим.");
+            return ctx.line;
+        case DesireOutcome::Done:
+            std::snprintf(ctx.line, ctx.lineCap, "Выручил — %s ×%u. Не забуду.", item, n);
+            return ctx.line;
+        case DesireOutcome::NotGiven:
+            std::snprintf(ctx.line, ctx.lineCap,
+                          "Не передать: %s на тебе, или мне некуда взять.", item);
+            return ctx.line;
+        case DesireOutcome::Silent:
+        case DesireOutcome::NoNeed:
+            break;
+    }
+    return nullptr;
+}
+
 const char* quest_label(const ConvContext& ctx) {
-    return probe_partner(ctx).urgent != UrgentNeed::None ? "ЗАДАНИЕ !"
-                                                         : "ЗАДАНИЕ";
+    return desire_marked(desire_ctx(ctx)) ? "ЗАДАНИЕ !" : "ЗАДАНИЕ";
 }
 
 ConvAction quest_activate(ConvContext& ctx) {
@@ -192,13 +194,11 @@ ConvAction quest_activate(ConvContext& ctx) {
         return a;
     }
 
-    if (const char* req = faction_urgent_line(p.faction, p.urgent)) {
-        a.line = req;
+    if (const char* said = desire_line(ctx, p.faction, desire_talk(desire_ctx(ctx)))) {
+        a.line = said;
         return a;
     }
 
-    // Если тело прямо сейчас в бою или спасается от опасности — ему не до
-    // раздачи поручений: отдаём живую реплику по ситуации.
     if (ctx.speech && ctx.reg && ctx.npcBody != entt::null &&
         ctx.reg->valid(ctx.npcBody)) {
         const SpeechContext sc =

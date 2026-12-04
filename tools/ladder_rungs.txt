@@ -73,7 +73,6 @@ barter              L7
 body_pose           L7
 combat              L7
 prey                L7   # добыча: монстр судит тело по фракции записи
-conversation        L7
 dice                L7   # строка игры разговора
 economy             L7   # кошелёк рана
 door_crowd          L7   # тело у двери: житель открывает закрытую сам
@@ -115,6 +114,8 @@ witness             L8   # СМЕШАННЫЙ: дверь факта deed_publis
 chronicle           L8
 condition           L8   # оценщик условия: строка conditions.csv в момент вопроса (S34 Б10)
 growth              L8   # трата очков тела без камеры: атрибуты и перки по условию строки
+desire              L8   # таблица желаний мира: заказчик, цель, исполнитель; сдача судит условие (S34 Б11)
+conversation        L8   # вход разговора: желание заказчика — его ступень (S34 Б11, Б13)
 rumour              L8
 
 # --- T ТАБЛИЦЫ -------------------------------------------------------------------
@@ -145,6 +146,7 @@ particle_table      T
 prop_form_table     T
 prop_table          T
 perk_table          T    # кодоген gen_perk_table: строки perks.csv (S34 Б8)
+quest_table         T    # кодоген gen_quest_table: строки quests.csv (S34 Б11)
 prop_verb           T    # глагол вещи: аргмакс строки пропа по глаголам деяния
 quantity            T    # словарь величин тела и операций эффекта (S34 Б4)
 ranged_table        T

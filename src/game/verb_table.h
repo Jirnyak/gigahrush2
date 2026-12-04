@@ -40,8 +40,9 @@ inline constexpr VerbId kVerbStrike = 16;  // деяние S19; rel = kill/5 (п
 inline constexpr VerbId kVerbKill = 17;  // деяние S19; rel = прежний kKillRelationDelta — матрица гнётся как раньше но ТОЛЬКО при свидетеле; xp = прежний литерал xp_for_npc_kill — цена убийства человека (у монстра цена — его строка mobs.csv)
 inline constexpr VerbId kVerbRob = 18;  // деяние S19; rel = kill/2; продюсер — сделка без согласия (S14.2 при посадке)
 inline constexpr VerbId kVerbCraft = 19;  // интеракция-навес (2026-11-07): предоставляют станки/терминал; станция — craft_station пропа; плановое дело — терпение как у work
+inline constexpr VerbId kVerbFulfil = 20;  // деяние: желание заказчика исполнено; цена опыта — строка quests.csv (как у убийства моба — его строка); patience не читается — деяние не хотят
 
-inline constexpr std::size_t kVerbCount = 20;
+inline constexpr std::size_t kVerbCount = 21;
 
 // Patience x1000 (S13.5), CSV column patience_e3.
 inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
@@ -65,6 +66,7 @@ inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
     1000,  // kill
     1000,  // rob
     900,  // craft
+    1000,  // fulfil
 };
 
 // СПРОС ОТ НУЖД (У1.9): какая нужда, вес и пол питают глагол в data/verbs.csv.
@@ -96,6 +98,7 @@ inline constexpr std::uint8_t kVerbNeedMask[kVerbCount] = {
     0x00u,  // kill (none)
     0x00u,  // rob (none)
     0x00u,  // craft (none)
+    0x00u,  // fulfil (none)
 };
 
 inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {
@@ -119,6 +122,7 @@ inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {
     0,  // kill
     0,  // rob
     0,  // craft
+    0,  // fulfil
 };
 
 inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {
@@ -142,6 +146,7 @@ inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {
     0,  // kill
     0,  // rob
     0,  // craft
+    0,  // fulfil
 };
 
 // ЦЕНЫ ДЕЯНИЙ (CANON S19.2) — колонки CSV, кодоген как materials.csv:
@@ -171,6 +176,7 @@ inline constexpr std::int8_t kVerbRelDelta[kVerbCount] = {
     -10,  // kill
     -5,  // rob
     0,  // craft
+    0,  // fulfil
 };
 
 inline constexpr std::int16_t kVerbRepDelta[kVerbCount] = {
@@ -194,6 +200,7 @@ inline constexpr std::int16_t kVerbRepDelta[kVerbCount] = {
     -30,  // kill
     -12,  // rob
     0,  // craft
+    0,  // fulfil
 };
 
 inline constexpr std::uint16_t kVerbTurfMultE3[kVerbCount] = {
@@ -217,6 +224,7 @@ inline constexpr std::uint16_t kVerbTurfMultE3[kVerbCount] = {
     1500,  // kill
     1500,  // rob
     1000,  // craft
+    1000,  // fulfil
 };
 
 inline constexpr std::uint16_t kVerbVictimMultE3[kVerbCount] = {
@@ -240,6 +248,7 @@ inline constexpr std::uint16_t kVerbVictimMultE3[kVerbCount] = {
     1500,  // kill
     1500,  // rob
     1000,  // craft
+    1000,  // fulfil
 };
 
 inline constexpr std::uint8_t kVerbHearM[kVerbCount] = {
@@ -263,6 +272,7 @@ inline constexpr std::uint8_t kVerbHearM[kVerbCount] = {
     12,  // kill
     4,  // rob
     0,  // craft
+    0,  // fulfil
 };
 
 // ЦЕНА ОПЫТА деяния (markoaudit/plans/verbs-xp.md О1) — колонка xp. База до
@@ -289,6 +299,7 @@ inline constexpr std::uint16_t kVerbXp[kVerbCount] = {
     10,  // kill
     0,  // rob
     0,  // craft
+    0,  // fulfil
 };
 
 // CSV tokens — for sibling generators' column names and debug output.
@@ -313,6 +324,7 @@ inline constexpr const char* kVerbIds[kVerbCount] = {
     "kill",
     "rob",
     "craft",
+    "fulfil",
 };
 
 // Display names — text for the player, never a lookup key (S13.9).
@@ -337,6 +349,7 @@ inline constexpr const char* kVerbNames[kVerbCount] = {
     "убить",
     "обобрать",
     "мастерить",
+    "исполнить желание",
 };
 
 } // namespace giga::game

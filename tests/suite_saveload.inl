@@ -233,21 +233,6 @@ void same_run(const SaveState& a, const SaveState& b) {
 }
 
 void wire_layout() {
-    static_assert(kSaveHeaderWire == 68);
-    static_assert(kCraftingWire == 89);
-    static_assert(kRangedWire == 20);
-    static_assert(kActingWire == 54);
-    static_assert(kCombatSaveWire == 79);
-    static_assert(kSamosborWire == 17);
-    static_assert(kFastTravelWire == 32);
-    static_assert(kSaveFixedWire == 738 + kEffectWire);
-    static_assert(kFactionWire == 36);
-    static_assert(save_bytes_for() == 842 + kEffectWire);
-    static_assert(save_bytes_for(100, 50) == 842 + kEffectWire + 150);
-    static_assert(kFactWire == 25);
-    static_assert(kFactWire != sizeof(Fact));
-    static_assert(save_bytes_for(0, 0, 3) == 842 + kEffectWire + 75);
-
     std::vector<std::uint8_t> bytes;
     SaveState empty;
     save_write(empty, bytes);

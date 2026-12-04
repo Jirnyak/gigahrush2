@@ -749,7 +749,7 @@ grep -rn 'supply_prop_at' src/ | grep -v room_supply  → 3   (prop_system.cpp �
 
 | что | мера | наряд |
 |---|---|---|
-| `sizeof(Room)` = **132**, `sizeof(RoomBox)` = 6 — гвоздя НЕТ ни у одного | `grep -rn 'sizeof(Room)\|sizeof(RoomBox)' src/ tests/` → **0**. Замер исполнением | закрыт: прибиты `GIGA_ROW_BYTES@src/core/row_law.h` в `src/game/room.h`; после SoA-раскладки `FloorRooms@src/game/room.h` хранит `RoomFeature@src/game/room.h` (**16 Б**) и `RoomRecord@src/game/room.h` (**8 Б**), а `Room@src/game/room.h` (**136 Б**, K 19→20) остался композитным фасадом |
+| `sizeof(Room)` = **132**, `sizeof(RoomBox)` = 6 — гвоздя НЕТ ни у одного | `grep -rn 'sizeof(Room)\|sizeof(RoomBox)' src/ tests/` → **0**. Замер исполнением | закрыт: прибиты `GIGA_ROW_BYTES@src/core/row_law.h` в `src/game/room.h`; после SoA-раскладки `FloorRooms@src/game/room.h` хранит `RoomFeature@src/game/room.h` (**16 Б**) и `RoomRecord@src/game/room.h` (**8 Б**), а `Room@src/game/room.h` (**144 Б**, K 19→21) остался композитным фасадом |
 | комментарий у `kRoomBinDim` говорил `// 32` при фактическом 16 | замер исполнением 2026-10-01; **ИСПРАВЛЕНО** в тот же час | закрыт |
 | `GoalsScratch` — тип, которого нет | `grep -rn GoalsScratch src/ tests/ tools/` → **1**, и это сам комментарий `src/game/room.h` | нет |
 | владельца комнаты не назначает НИКТО | изначально все модули передавали `0` | **ЧАСТИЧНО ЗАКРЫТО**: `floor_room_owner@src/game/floor_seam.h` назначает владельцев в `src/game/floors/padic/padic_gen.cpp` и `src/game/floors/khrushi/khrushi_gen.cpp`; `src/game/floors/blame/blame_gen.cpp` по-прежнему передаёт `0` |
@@ -939,7 +939,7 @@ S12.3». **Решение владельца 2026-10-01: склейка есть
 | цена опыта — ДАННЫЕ: у вида — колонка `xp` mobs.csv, у глагола — колонка `xp` verbs.csv (`kill` — цена человека); одна кривая уровня жертвы | `killXp@src/game/mob_table.h`, `kVerbXp@src/game/verb_table.h`; `xp_for_monster_kill@src/game/rpg.h` и `xp_for_npc_kill@src/game/rpg.h` зовёт `finalize_deaths@src/game/combat.h`, цену по умолчанию — `deed_publish@src/game/deed.h` | **ПРАВДА** (2026-11-30, verbs-xp О1: switch на 35 видов и литерал 10 снесены, отпечаток всех цен на уровнях 0..12 = прежнему, `[xp] … сумма 403107`). Гейт — `test_rpg_xp_sources@tests/suite_rpg.inl`, мутация «читатель вернул литерал 10» — красная |
 | БОГАТСТВО ЗАПИСИ — вторая ось прогресса: при посеве у записи своё случайное число (равномерно на [0, 2·среднее], среднее — профиль фракция × модуль), независимое от уровня; выдача снаряжения тратит его (бюджет = богатство) | `record_wealth@src/game/loot_roll.h`; зовёт дверь кармана `seed_pocket@src/game/population.h` | **ПРАВДА** (2026-12-01, verbs-xp О4). Гейт — `test_record_wealth_own_axis@tests/suite_rpg.inl`: корреляция с уровнем 0.016; 512 посевов ликвидатора хрущей — снаряжение не дороже богатства у всех, со стволом 88 (17%, как до шага); мутации «бюджет = среднее профиля» (1), «богатство = уровню» (3) — красные |
 | ранг — ПЕРЕПИСЬ, не механика: счёт записи = нажитый опыт (кумулятив, выведенный из уровня листа) + стоимость сумки в рублях, по всему пулу; воплощённого судит живой лист; эффектов нет | `rank_census@src/game/xp.h`, `xp_total@src/game/rpg.h`; строка `[rank]` раз в 10 с сима (`src/app/main.cpp`, рядом с `[rpg]`) — топ-5 и место игрока | **ПРАВДА** (2026-11-30, verbs-xp О5). Гейт — `test_rank_census_xp_plus_value@tests/suite_rpg.inl`; мутации «кумулятив без порога», «воплощённого судит строка», «воплощённый дважды» — красные. Живой прогон, этаж 6: записей 414, топ-5 — 10-й уровень, опыт 4200, сумки ₽350–1295; игрок 342-й. Перекос шкал — только у редких дорогих вещей (до 500 000 ₽) |
-| опыт начисляет ОДНА дверь — читатель деяний: деяние везёт свою цену (её считает производитель в момент акта), читатель раз в кадр до очистки шины и до F5/поездки кладёт её актору с листом; смерть сама опыта не кладёт | `deed_xp_step@src/game/xp.h`, вызов в топе кадра `src/app/main.cpp`; цена в `Event::d` (`src/game/event_bus.h`); деяние «убить» — у каждой смерти (`finalize_deaths@src/game/combat.h`), над мобом — `kDeedNotPerson@src/game/deed.h` | **ПРАВДА** (2026-11-30, verbs-xp О2). Гейт — `test_xp_one_door_of_deeds@tests/suite_rpg.inl`: три подшага, один проход — 119 опыта, ур. 2, рост здоровья в строке; мутации «читатель молчит» (15), «деяние без цены» (17) — красные. **РАСХОЖДЕНИЕ** с «опытом за всё»: цена есть только у `kill`, у остальных глаголов 0; подбор, бартер, крафт, аптечка деяний не публикуют; фона макросима нет (О3) |
+| опыт начисляет ОДНА дверь — читатель деяний: деяние везёт свою цену (её считает производитель в момент акта), читатель раз в кадр до очистки шины и до F5/поездки кладёт её актору с листом; смерть сама опыта не кладёт | `deed_xp_step@src/game/xp.h`, вызов в топе кадра `src/app/main.cpp`; цена в `Event::d` (`src/game/event_bus.h`); деяние «убить» — у каждой смерти (`finalize_deaths@src/game/combat.h`), над мобом — `kDeedNotPerson@src/game/deed.h` | **ПРАВДА** (2026-11-30, verbs-xp О2). Гейт — `test_xp_one_door_of_deeds@tests/suite_rpg.inl`: три подшага, один проход — 119 опыта, ур. 2, рост здоровья в строке; мутации «читатель молчит» (15), «деяние без цены» (17) — красные. **РАСХОЖДЕНИЕ** с «опытом за всё»: цена есть у `kill` и у `fulfil` (её несёт строка `data/quests.csv`, сдача желания — `desire_talk@src/game/desire.h`), у остальных глаголов 0; подбор, бартер, крафт, аптечка деяний не публикуют; фона макросима нет (О3) |
 
 ## VIII.4 — ПОТРЕБНОСТИ
 
@@ -1094,7 +1094,7 @@ BFS проходим, и кратчайший путь к якорю решёт�
 | цена убийства ВЫВЕДЕНА из прежней константы, а не переписана | `static_assert` в `src/game/witness.cpp` пинит `kVerbRelDelta[kVerbKill]` к `kKillRelationDelta` | **ПРАВДА** — образец S19.3 |
 | уместность комнаты ЗАНУЛЯЕТ цену, и таксономия не вторая | `witness_step@src/game/witness.h` читает те же `declared`/`supply`, которыми живёт предложение | **ПРАВДА** — одна система |
 
-**РАСХОЖДЕНИЕ ЗАКРЫТО НА `799597b5`:** в `data/verbs.csv` **20** глаголов (`kVerbCount = 20`) и **12** рабочих столбцов (плюс `note`), и **все 12 из 12 живы в `src/`**: пять колонок цены свидетеля читает `witness_step@src/game/witness.h`, `kVerbPatienceE3@src/game/verb_table.h` — `src/game/needs.h`, `kVerbNeedMask@src/game/verb_table.h` / `kVerbDemandWeightE3@src/game/verb_table.h` / `kVerbDemandFloorE3@src/game/verb_table.h` — `src/game/place.h` и `src/game/place.cpp`, `kVerbXp@src/game/verb_table.h` — `deed_publish@src/game/deed.h` / `src/game/rpg.cpp`, `kVerbIds@src/game/verb_table.h` — `src/app/main.cpp`, `kVerbNames@src/game/verb_table.h` — `src/game/chronicle.cpp` и `src/app/main.cpp`.
+**РАСХОЖДЕНИЕ ЗАКРЫТО НА `799597b5`:** в `data/verbs.csv` **21** глагол (`kVerbCount = 21`; 21-й — деяние `fulfil`, 2026-12-04) и **12** рабочих столбцов (плюс `note`), и **все 12 из 12 живы в `src/`**: пять колонок цены свидетеля читает `witness_step@src/game/witness.h`, `kVerbPatienceE3@src/game/verb_table.h` — `src/game/needs.h`, `kVerbNeedMask@src/game/verb_table.h` / `kVerbDemandWeightE3@src/game/verb_table.h` / `kVerbDemandFloorE3@src/game/verb_table.h` — `src/game/place.h` и `src/game/place.cpp`, `kVerbXp@src/game/verb_table.h` — `deed_publish@src/game/deed.h` / `src/game/rpg.cpp`, `kVerbIds@src/game/verb_table.h` — `src/app/main.cpp`, `kVerbNames@src/game/verb_table.h` — `src/game/chronicle.cpp` и `src/app/main.cpp`.
 
 ## IX.1 — ЧЕТЫРЕ СТУПЕНИ СВИДЕТЕЛЬСТВА ПОСТРОЕНЫ
 
@@ -1193,7 +1193,7 @@ BFS и проза про «посещённый этаж» как существ
 | тип | писателей | читателей |
 |---|---|---|
 | `NpcDied` | 1 | 1 |
-| `Deed` | 7 | **2** (`witness_step@src/game/witness.h` + `deed_xp_step@src/game/xp.h`) |
+| `Deed` | 8 (восьмой — `fulfil` из `desire_talk@src/game/desire.h`) | **2** (`witness_step@src/game/witness.h` + `deed_xp_step@src/game/xp.h`) |
 | `PropDetached` | 1 | счётчик (`cycle_count` в `src/app/main.cpp`) |
 | `ItemTransferred` | **4** | **0** |
 | `RelationChanged` | **1** | **0** |
@@ -1237,6 +1237,22 @@ contract.h/.cpp, каталог quests.csv и сьют suite_quest.inl — **319
 чтобы карта не описывала несуществующее. Реестр расхождений заданий ушёл с ней:
 все девять его строк относились к снесённому коду.
 
+## IX.3а — ЖЕЛАНИЯ (З7, 2026-12-04): ЧТО ИСПОЛНЯЕТСЯ
+
+Форма — `markoaudit/plans/core-closure.md` §Б11. Своего прогресса у желания нет:
+хранится договорённость, успех судит условие в момент сдачи.
+
+| что | где | статус |
+|---|---|---|
+| таблица желаний мира: строка 32 Б (тик выдачи, хэндлы заказчика и исполнителя, цель `ObjectRef`, сколько, строка `data/quests.csv`), у заказчика одно желание — ёмкость `kDesireCap@src/game/desire.h` = пул | `Desires@src/game/desire.h`; хранит оболочка (`g_desires` в `src/app/main.cpp`); секция `run.sav` — `kDesireWire@src/game/save.h` (v39) | **ПРАВДА** |
+| строка правила: источник слотов, условие успеха по имени, цена опыта | `data/quests.csv` → `kQuestTable@src/game/quest_table.h` (`tools/gen_quest_table.py`); строка нужды — `kQuestFromNeed@src/game/quest_table.h` | **ПРАВДА** |
+| вход — пункт «ЗАДАНИЕ» разговора: выдача, ожидание, сдача; метка «!» | `desire_talk@src/game/desire.h`, `desire_marked@src/game/desire.h`; разговор на ступени L8 (`tools/ladder_rungs.txt`) | **ПРАВДА** |
+| цель и «сколько» называет острая нужда заказчика точной строкой каталога (лечение, вода, еда — по весу появления на этаже; патроны — магазин ствола; сломанная вещь — та же строка) | `desire_need@src/game/desire.h` | **ПРАВДА**; нюанс: при рождении нужды нет ни у кого — жажда не раньше ~8 мин игры, рана — после драки |
+| сдача: условие `has_wanted` (`bag:self:@item:@n`) на исполнителе; ровно N штук мимо надетого; деяние `fulfil` с ценой строки | `cond_eval@src/game/condition.h` (порог `kCondNFromCtx@src/game/condition_atom.h`), `inventory_move@src/game/item_table.h`, `kVerbFulfil@src/game/verb_table.h` → `deed_xp_step@src/game/xp.h` | **ПРАВДА**; добытое заказчиком самим желание не закрывает |
+| смерть участника: заказчик — строка снята без сдачи, исполнитель — поле очищено | `desire_sweep@src/game/desire.h` (при разговоре и сейве) | **ПРАВДА** |
+| окно → сим | `conv_activate@src/game/conversation.h` зовёт оболочка из окна UI, мимо сим-тика — как бартер и крафт | **РАСХОЖДЕНИЕ** (заявка окна — с З8) |
+| журнал J, награда-долг, исполнение жителями | — | **РАСХОЖДЕНИЕ**: не построено (З7 следующие шаги; жители — за чертой) |
+
 
 
 ## IX.4 — ЧЕГО НЕ ХВАТАЕТ ДО ТРЕБОВАНИЯ ВЛАДЕЛЬЦА
@@ -1245,7 +1261,7 @@ contract.h/.cpp, каталог quests.csv и сьют suite_quest.inl — **319
 
 | нужно | есть | зазор |
 |---|---|---|
-| **ПРЕДИКАТ** — общий словарь | **ЕСТЬ и единственный**: **20** глаголов (`kVerbCount@src/game/verb_table.h`), три стола + деяние | **12 из 12** рабочих столбцов живы (плюс `note`) |
+| **ПРЕДИКАТ** — общий словарь | **ЕСТЬ и единственный**: **21** глагол (`kVerbCount@src/game/verb_table.h`), три стола + деяние | **12 из 12** рабочих столбцов живы (плюс `note`) |
 | **МЕСТО** — один тип | **ТРИ несовместимых кодировки**: макро-клетка u8×3 в деянии, мировые float-метры в шуме, индекс комнаты в репутации | нет одного типа «место» и **ни одного индекса по месту** |
 | **ЦЕЛЬ / АКТОР** — один тип | **ДВА пространства имён в одном событии** (`entt`-хэндл и `NpcId`); `actor` в шуме их уже СМЕШИВАЕТ по ошибке — топот публикует `NpcId`, а сравнивается оно с хэндлами | нет одного типа «кто». Следствие: моб, чей хэндл совпал с чьей-то строкой пула, глух к топоту этого тела |
 | **ФАКТ** — запись о прошлом | такой сущности нет. Четыре носителя (IX.2), ни один не отвечает «что здесь произошло» | **это и есть расхождение №2** |

@@ -32,6 +32,9 @@ static_assert(sizeof(CondAtom) == 16);
 
 inline constexpr std::size_t kCondAtomsMax = 4;
 
+// порог `@n` — «сколько» читателя (желания); литерал 0 у bag генератор отказывает, путаницы нет
+inline constexpr std::int32_t kCondNFromCtx = 0;
+
 struct CondDef {
     CondAtom atoms[kCondAtomsMax];
 };

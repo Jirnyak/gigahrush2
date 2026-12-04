@@ -10,6 +10,9 @@
 
 namespace giga::game {
 
+class EventBus;
+struct Desires;
+
 struct ConvContext {
     Registry* reg = nullptr;
     NpcPool* pool = nullptr;
@@ -18,6 +21,11 @@ struct ConvContext {
     NpcId npc = kInvalidNpc;
     SpeechMemory* speech = nullptr;      // talk option: no-repeat memory
     std::uint32_t seed = 0;              // deterministic line pick
+    Desires* desires = nullptr;
+    EventBus* bus = nullptr;
+    std::uint64_t tick = 0;
+    char* line = nullptr;
+    std::size_t lineCap = 0;
 };
 
 // What the app should do about an activated option.

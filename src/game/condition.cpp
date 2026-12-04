@@ -25,11 +25,12 @@ bool atom_holds(const CondCtx& c, const CondAtom& a) {
     switch (a.kind) {
         case CondAtomKind::Bag: {
             const Inventory* inv = bag_of(c, who);
-            if (inv == nullptr) return false;
+            const std::int32_t n = a.n == kCondNFromCtx ? c.amount : a.n;
+            if (inv == nullptr || n < 1) return false;
             if (a.obj.kind == ObjectKind::Item)
-                return inventory_count_of_row(*inv, item_of_row(a.obj.id)) >= a.n;
+                return inventory_count_of_row(*inv, item_of_row(a.obj.id)) >= n;
             return a.obj.kind == ObjectKind::CtxItem && c.item != kInvalidItem &&
-                   inventory_count(*inv, c.item) >= a.n;
+                   inventory_count(*inv, c.item) >= n;
         }
         case CondAtomKind::Attr: {
             const RpgStats* r = c.reg != nullptr && c.reg->valid(who)

@@ -23,6 +23,7 @@
 #include "game/effect.h"
 #include "game/samosbor.h"
 #include "game/fast_travel.h"
+#include "game/desire.h"
 #include "game/item_instance.h"
 #include "world/anchor.h"
 #include "world/destruct.h"
@@ -38,7 +39,7 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 38u;
+inline constexpr std::uint32_t kSaveVersion = 39u;
 
 std::uint32_t item_table_fingerprint();
 std::uint32_t mob_table_fingerprint();
@@ -79,16 +80,17 @@ struct SaveHeader {
     std::uint32_t payloadCrc = 0;         // 44  CRC-32 of every byte after the header
     // Счётчик в шапке, а не в секции: длина payload обязана сойтись до чтения тела
     std::uint32_t factCount = 0;          // 48  (был questCount)
-    std::uint32_t rowFingerprint = 0;     // 52  effects.csv + perks.csv ids
+    std::uint32_t rowFingerprint = 0;     // 52  effects.csv + perks.csv + quests.csv ids
     // Version 6 additions: byte lengths of the pool and macro-sim blobs that ride
     // between the opened-container list and the faction matrix.
     std::uint32_t poolBytes = 0;          // 56
     std::uint32_t macroBytes = 0;         // 60
     std::uint32_t instanceCount = 0;
+    std::uint32_t desireCount = 0;
 };
 
 // Проводные ширины, а не sizeof: поля пишутся поштучно LE, паддинг хоста в файл не едет
-inline constexpr std::size_t kSaveHeaderWire = 68;
+inline constexpr std::size_t kSaveHeaderWire = 72;
 inline constexpr std::size_t kLedgerWire = 13;
 inline constexpr std::size_t kNeedsWire = 33;        // 8 floats + seeded
 // item u32 + count u16 + condition u8 = 7 B per slot; the pad byte stays home.
@@ -131,13 +133,16 @@ inline constexpr std::size_t kFactionWire =
 inline constexpr std::uint32_t kMaxSnapBytes = 1024u * 1024u * 1024u;
 
 inline constexpr std::size_t kItemInstanceWire = 2 + 1 + 2 + 4; // строка, род, этаж, объект привязки
+inline constexpr std::size_t kDesireWire = 8 + 4 + 4 + (1 + 2 + 4) + 2 + 1; // тик, заказчик, исполнитель, цель, сколько, квест
 
 inline constexpr std::size_t save_bytes_for(std::size_t poolBytes = 0,
                                             std::size_t macroBytes = 0,
                                             std::size_t factCount = 0,
-                                            std::size_t instanceCount = 0) {
+                                            std::size_t instanceCount = 0,
+                                            std::size_t desireCount = 0) {
     return kSaveHeaderWire + kSaveFixedWire + kFactionWire + poolBytes +
-           macroBytes + factCount * kFactWire + instanceCount * kItemInstanceWire;
+           macroBytes + factCount * kFactWire + instanceCount * kItemInstanceWire +
+           desireCount * kDesireWire;
 }
 
 struct DebrisRecord {
@@ -267,6 +272,7 @@ struct SaveState {
     FactionRelations factions = kBaseFactionMatrix;
     std::vector<Fact> facts;
     std::vector<ItemInstance> instances;
+    std::vector<Desire> desires;
 };
 
 std::size_t snapshot_floor(const World& w, int floorNumber,

@@ -51,7 +51,7 @@ def main():
         cond_rows = list(csv.DictReader(fh))
     conds = {(r["id"] or "").strip(): i for i, r in enumerate(cond_rows)}
     cond_wants_item = {(r["id"] or "").strip(): "@item" in (r["atoms"] or "")
-                       for r in cond_rows}
+                       or "@n" in (r["atoms"] or "") for r in cond_rows}
 
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
@@ -98,8 +98,8 @@ def main():
         if need_tok and need_tok not in conds:
             die("%s: requires %r is not an id in data/conditions.csv" % (pid, need_tok))
         if need_tok and cond_wants_item[need_tok]:
-            die("%s: requires %r asks @item — a perk names no item, the condition "
-                "would never hold" % (pid, need_tok))
+            die("%s: requires %r asks @item or @n — a perk names neither, the "
+                "condition would never hold" % (pid, need_tok))
         need = str(conds[need_tok]) if need_tok else "kNoCond"
         index[pid] = i
         slots = [str(effect_index[t]) for t in fx] + ["kNoEffect"] * (EFFECTS_MAX - len(fx))

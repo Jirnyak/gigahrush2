@@ -98,6 +98,8 @@ def main():
     conds = {(r["id"] or "").strip(): i for i, r in enumerate(cond_rows)}
     cond_wants_item = {(r["id"] or "").strip(): "@item" in (r["atoms"] or "")
                        for r in cond_rows}
+    cond_wants_amount = {(r["id"] or "").strip(): "@n" in (r["atoms"] or "")
+                         for r in cond_rows}
     with open(ITEMS_CSV, encoding="utf-8", newline="") as fh:
         item_row = {(r["id"] or "").strip(): i + 1
                     for i, r in enumerate(csv.DictReader(fh))}
@@ -154,6 +156,9 @@ def main():
         item_tok = (r.get("need_item") or "").strip()
         if item_tok and item_tok not in item_row:
             die("%r: need_item %r is not an id in data/items.csv" % (sid, item_tok))
+        if need_tok and cond_wants_amount[need_tok]:
+            die("%r: requires %r asks @n — a lock names no amount, the condition "
+                "would never hold" % (sid, need_tok))
         if bool(item_tok) != bool(need_tok and cond_wants_item[need_tok]):
             die("%r: need_item %r and requires %r disagree — a lock that asks @item "
                 "needs a born item, and a born item needs a lock that asks @item"

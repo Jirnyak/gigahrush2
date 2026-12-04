@@ -191,6 +191,7 @@ void visit_header(Ar& ar, H& h) {
     ar.u32(h.poolBytes);
     ar.u32(h.macroBytes);
     ar.u32(h.instanceCount);
+    ar.u32(h.desireCount);
 }
 
 template <class Ar, class L>
@@ -408,6 +409,7 @@ std::uint32_t row_table_fingerprint() {
     std::uint32_t h = 0x811C9DC5u;
     for (std::size_t i = 0; i < kEffectCount; ++i) h = fnv1a_cstr(h, kEffectIds[i]);
     for (std::size_t i = 0; i < kPerkCount; ++i) h = fnv1a_cstr(h, kPerkIds[i]);
+    for (std::size_t i = 0; i < kQuestCount; ++i) h = fnv1a_cstr(h, kQuestIds[i]);
     return h;
 }
 
@@ -425,14 +427,14 @@ const char* save_error_text(SaveError e) {
         case SaveError::SizeMismatch:      return "save header contradicts its payload";
         case SaveError::BadChecksum:       return "save file is corrupt";
         case SaveError::ModuleChanged:     return "floor module changed since this snapshot";
-        case SaveError::RowTableChanged:   return "data/effects.csv or data/perks.csv rows changed";
+        case SaveError::RowTableChanged:   return "data/effects.csv, data/perks.csv or data/quests.csv rows changed";
         default:                           return "unknown save error";
     }
 }
 
 static_assert(sizeof(SaveHeader) == kSaveHeaderWire,
-              "SaveHeader happens to have no padding; if that changes, the wire size is "
-              "still 64 and only this assert needs relaxing");
+              "SaveHeader happens to have no padding; if that changes, the wire size "
+              "stays kSaveHeaderWire and only this assert needs relaxing");
 static_assert(kLedgerWire == 8 + 4 + 1); // v25: banked + deepestFloor + band
 static_assert(kNeedsWire == 8 * 4 + 1);
 static_assert(kInventoryWire == 64 * 7);
@@ -451,8 +453,8 @@ static_assert(kSaveFixedWire ==
                   kFastTravelWire);
 static_assert(kFactionWire == 36);
 static_assert(save_bytes_for() == kSaveHeaderWire + kSaveFixedWire + kFactionWire);
-static_assert(save_bytes_for() == 842 + kEffectWire);
-static_assert(save_bytes_for(100, 50) == 842 + kEffectWire + 150);
+static_assert(save_bytes_for() == 846 + kEffectWire);
+static_assert(save_bytes_for(100, 50) == 846 + kEffectWire + 150);
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 
@@ -461,7 +463,8 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     // be written until the payload exists.
     std::vector<std::uint8_t> body;
     body.reserve(save_bytes_for(st.poolBlob.size(), st.macroBlob.size(),
-                                st.facts.size(), st.instances.size()) -
+                                st.facts.size(), st.instances.size(),
+                                st.desires.size()) -
                  kSaveHeaderWire);
     Writer bw(body);
     bw.u64(st.simTick);
@@ -492,6 +495,16 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
         bw.i16(r.bound.floor);
         bw.u32(r.bound.id);
     }
+    for (const Desire& d : st.desires) {
+        bw.u64(d.issued);
+        bw.u32(d.customer);
+        bw.u32(d.executor);
+        bw.u8(static_cast<std::uint8_t>(d.target.kind));
+        bw.i16(d.target.floor);
+        bw.u32(d.target.id);
+        bw.u16(d.amount);
+        bw.u8(d.quest);
+    }
 
     SaveHeader h{};
     h.magic = kSaveMagic;
@@ -507,6 +520,7 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     h.poolBytes = static_cast<std::uint32_t>(st.poolBlob.size());
     h.macroBytes = static_cast<std::uint32_t>(st.macroBlob.size());
     h.instanceCount = static_cast<std::uint32_t>(st.instances.size());
+    h.desireCount = static_cast<std::uint32_t>(st.desires.size());
     h.ledgerBytes = static_cast<std::uint16_t>(sizeof(RunLedger));
     h.needsBytes = static_cast<std::uint16_t>(sizeof(Needs));
     h.invBytes = static_cast<std::uint16_t>(sizeof(Inventory));
@@ -562,12 +576,14 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     if (h.macroBytes > kMaxMacroBytes) return fail(SaveError::SizeMismatch);
     if (h.factCount > Chronicle::kCapacity) return fail(SaveError::SizeMismatch);
     if (h.instanceCount > kItemInstanceCap) return fail(SaveError::SizeMismatch);
+    if (h.desireCount > kDesireCap) return fail(SaveError::SizeMismatch);
     const std::size_t wantFixed =
         kSaveFixedWire + kFactionWire +
         static_cast<std::size_t>(h.poolBytes) +
         static_cast<std::size_t>(h.macroBytes) +
         static_cast<std::size_t>(h.factCount) * kFactWire +
-        static_cast<std::size_t>(h.instanceCount) * kItemInstanceWire;
+        static_cast<std::size_t>(h.instanceCount) * kItemInstanceWire +
+        static_cast<std::size_t>(h.desireCount) * kDesireWire;
     if (static_cast<std::size_t>(h.payloadBytes) != wantFixed)
         return fail(SaveError::SizeMismatch);
     if (n - kSaveHeaderWire < static_cast<std::size_t>(h.payloadBytes))
@@ -625,6 +641,22 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
             row.row > kItemCount)
             return fail(SaveError::SizeMismatch);
         row.bound.kind = static_cast<ObjectKind>(kind);
+    }
+    tmp.desires.resize(h.desireCount);
+    for (Desire& d : tmp.desires) {
+        std::uint8_t kind = 0;
+        r.u64(d.issued);
+        r.u32(d.customer);
+        r.u32(d.executor);
+        r.u8(kind);
+        r.i16(d.target.floor);
+        r.u32(d.target.id);
+        r.u16(d.amount);
+        r.u8(d.quest);
+        if (kind != static_cast<std::uint8_t>(ObjectKind::Item) || d.target.id == 0 ||
+            d.target.id > kItemCount || d.amount == 0 || d.quest >= kQuestCount)
+            return fail(SaveError::SizeMismatch);
+        d.target.kind = ObjectKind::Item;
     }
     if (!r.ok()) return fail(SaveError::TooShort);
     if (r.at() != static_cast<std::size_t>(h.payloadBytes))

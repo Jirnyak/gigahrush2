@@ -6,7 +6,8 @@
 `CondAtomKind` и `CondRole` из src/game/condition_atom.h в нижнем регистре,
 объект — имя строки своей таблицы (вид `bag` — `id` строки data/items.csv или
 `@item` — предмет, который называет читатель: нужный предмет навеса,
-вид `attr` — перечислитель `Attr` из src/game/rpg.h), n — порог «не меньше». Читатель называет условие по `id`; номер строки —
+вид `attr` — перечислитель `Attr` из src/game/rpg.h), n — порог «не меньше»
+(у `bag` — ещё `@n`: «сколько» читателя, у желания — сколько оно просит). Читатель называет условие по `id`; номер строки —
 производное генератора, неизвестное имя — отказ генерации.
 
     python tools/gen_condition_table.py
@@ -100,12 +101,19 @@ def main():
             if role not in roles:
                 die("%s: role %r not in CondRole (%s)"
                     % (cid, role, ", ".join(sorted(roles))))
-            try:
-                nv = int(n)
-            except ValueError:
-                die("%s: threshold %r is not an integer" % (cid, n))
+            if n == "@n":
+                if kind != "bag":
+                    die("%s: @n is a bag threshold only, not %r" % (cid, kind))
+                nv = None
+            else:
+                try:
+                    nv = int(n)
+                except ValueError:
+                    die("%s: threshold %r is neither an integer nor @n" % (cid, n))
             if kind == "bag":
-                if nv < 1:
+                if nv is None:
+                    pass
+                elif nv < 1:
                     die("%s: bag threshold %d < 1 is always true" % (cid, nv))
                 if obj == "@item":
                     ref = "ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}"
@@ -129,9 +137,9 @@ def main():
             else:
                 die("%s: atom kind %r has no object rule in the generator"
                     % (cid, kind))
-            atoms.append("CondAtom{CondAtomKind::%s, CondRole::%s, %s, %d, %d, %s}"
+            atoms.append("CondAtom{CondAtomKind::%s, CondRole::%s, %s, %d, %s, %s}"
                          % (kinds[kind], roles[role], "true" if neg else "false",
-                            attr, nv, ref))
+                            attr, "kCondNFromCtx" if nv is None else str(nv), ref))
         atoms += ["CondAtom{}"] * (max_atoms - len(atoms))
         note = (r["note"] or "").strip()
         defs.append("    CondDef{{%s}},  // %s%s"

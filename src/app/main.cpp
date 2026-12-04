@@ -77,6 +77,7 @@
 #include "game/samosbor.h"
 #include "game/barter.h"
 #include "game/conversation.h"
+#include "game/desire.h"
 #include "game/dice.h"
 #include "game/economy.h"
 #include "game/craft.h"
@@ -841,6 +842,7 @@ using giga::app::slot_occupied;
 using giga::app::write_bytes_file;
 
 game::ItemInstances g_itemInstances;
+game::Desires g_desires;
 
 bool commit_run(const game::SaveState& st) {
     std::vector<std::uint8_t> bytes;
@@ -1567,6 +1569,9 @@ int main(int argc, char** argv) {
     bool shotLetopisPrinted = false; // --action letopis: ответ печатается раз
     Entity shotPerkiBody[2] = {entt::null, entt::null};
     std::uint8_t shotPerkiLevel[2] = {0, 0};
+    std::uint64_t shotZhelanieXp0 = 0;
+    std::uint32_t shotZhelanieXpWant = 0;
+    bool shotZhelaniePending = false;
     bool showHud = false;
     // --no-crt: сырой кадр без пост-обработки (диагностика, пиксель-точные
     // сравнения скриншотов). Сама трубка — vk_renderer.h.
@@ -2573,6 +2578,8 @@ int main(int argc, char** argv) {
         runState.factions = factionRel;
         chron.save_facts(runState.facts);
         runState.instances = g_itemInstances.rows;
+        game::desire_sweep(g_desires, pool);
+        runState.desires = g_desires.rows;
         return true;
     };
     auto save_run_now = [&]() -> bool {
@@ -2860,6 +2867,7 @@ int main(int argc, char** argv) {
         }
         if (giga::app::slot_recover(g_saveSlot)) (void)giga::app::slot_new_run(g_saveSlot);
         g_itemInstances.rows.clear();
+        g_desires.rows.clear();
         streamer.unload(stack, registry, reg, pool, currentFloor);
         reg.clear();
         pool.init();
@@ -3021,6 +3029,7 @@ int main(int argc, char** argv) {
         }
         (void)giga::app::slot_continue(g_saveSlot);
         g_itemInstances.rows = in.instances;
+        g_desires.rows = in.desires;
 
         // Чистка транзиентного UI/мира — только после валидации файла.
         shell.close_window();
@@ -3197,11 +3206,14 @@ int main(int argc, char** argv) {
         }
         saveLineAt = simTick;
         std::fprintf(stderr, "[load] %s; тик %llu, вахта %llu, фаза света %d; "
-                             "экземпляров предметов %zu из %u\n",
+                             "экземпляров предметов %zu из %u; желаний %zu (заказчик жив у %zu)\n",
                      saveLine, static_cast<unsigned long long>(simTick),
                      static_cast<unsigned long long>(watch_watch(simTick)),
                      watch_light_phase(simTick), g_itemInstances.rows.size(),
-                     game::kItemInstanceCap);
+                     game::kItemInstanceCap, g_desires.rows.size(),
+                     static_cast<std::size_t>(std::count_if(
+                         g_desires.rows.begin(), g_desires.rows.end(),
+                         [&](const game::Desire& d) { return pool.handle_valid(d.customer); })));
         if (shell.screen != AppScreen::Playing) menu_start_playing();
     };
 
@@ -3766,11 +3778,11 @@ int main(int argc, char** argv) {
             }
             saveLineAt = simTick;
             std::fprintf(stderr, "[save] %s; тик %llu, вахта %llu, фаза света %d; "
-                                 "экземпляров предметов %zu из %u\n",
+                                 "экземпляров предметов %zu из %u; желаний %zu\n",
                          saveLine, static_cast<unsigned long long>(simTick),
                          static_cast<unsigned long long>(watch_watch(simTick)),
                          watch_light_phase(simTick), g_itemInstances.rows.size(),
-                         game::kItemInstanceCap);
+                         game::kItemInstanceCap, g_desires.rows.size());
         } else if (saveWanted && liftRide != LiftRide::Idle) {
             saveWanted = false;
             std::snprintf(deedNote, sizeof(deedNote), "Подождите окончания поездки на лифте");
@@ -5340,6 +5352,141 @@ int main(int argc, char** argv) {
                                      boxes, locked, withItem, lyingOnce, openBare, openOwn,
                                      openForeign, g_itemInstances.rows.size());
                         shotActionConsumed = true;
+                    } else if (!shotActionConsumed && shotAction == "zhelanie" &&
+                               shotFramesSeen >= 450 && reg.valid(player) &&
+                               reg.all_of<game::NpcRef, game::RpgStats>(player)) {
+                        const char* kNeedName[] = {"нет", "ранен", "жажда", "голод",
+                                                   "без патронов", "сломано"};
+                        std::uint32_t bodies = 0;
+                        std::uint32_t byNeed[6] = {};
+                        std::vector<std::pair<Entity, game::NpcId>> customers;
+                        for (auto e : reg.view<const game::NpcRef, const Transform>()) {
+                            if (e == player || reg.get<const Transform>(e).layer != activeLayer)
+                                continue;
+                            if (reg.any_of<game::Dead, game::Corpse>(e)) continue;
+                            const game::NpcRef& r = reg.get<const game::NpcRef>(e);
+                            if (!game::npc_ref_current(pool, r) || !pool.alive(r.id)) continue;
+                            ++bodies;
+                            const game::NeedAsk ask = game::desire_need(pool, r.id, 0);
+                            ++byNeed[static_cast<int>(ask.need)];
+                            if (ask.need != game::Urgent::None) customers.push_back({e, r.id});
+                        }
+                        std::fprintf(stderr,
+                                     "[желание] ПРИБОР: жителей слоя %u; нужда: нет %u, ранен %u, "
+                                     "жажда %u, голод %u, без патронов %u, сломано %u\n",
+                                     bodies, byNeed[0], byNeed[1], byNeed[2], byNeed[3],
+                                     byNeed[4], byNeed[5]);
+                        if (customers.size() < 2) {
+                            std::uint32_t induced = 0;
+                            for (auto e : reg.view<const game::NpcRef, const Transform>()) {
+                                if (customers.size() >= 2) break;
+                                if (e == player ||
+                                    reg.get<const Transform>(e).layer != activeLayer ||
+                                    reg.any_of<game::Dead, game::Corpse>(e))
+                                    continue;
+                                const game::NpcRef& r = reg.get<const game::NpcRef>(e);
+                                if (!game::npc_ref_current(pool, r) || !pool.alive(r.id)) continue;
+                                if (game::desire_need(pool, r.id, 0).need != game::Urgent::None)
+                                    continue;
+                                const float keep = pool.needs(r.id).water;
+                                pool.needs(r.id).water = game::kWaterWarnAt - 1.0f;
+                                if (game::desire_need(pool, r.id, 0).need == game::Urgent::None) {
+                                    pool.needs(r.id).water = keep;
+                                    continue;
+                                }
+                                customers.push_back({e, r.id});
+                                ++induced;
+                            }
+                            std::fprintf(stderr,
+                                         "[желание] ПРИБОР: своей нужды мало — наведена жажда у %u\n",
+                                         induced);
+                        }
+                        const game::NpcId me = reg.get<game::NpcRef>(player).id;
+                        auto talk = [&](Entity body, game::NpcId id) {
+                            game::ConvContext cc;
+                            cc.reg = &reg;
+                            cc.pool = &pool;
+                            cc.player = player;
+                            cc.npcBody = body;
+                            cc.npc = id;
+                            cc.speech = &speechMem;
+                            cc.desires = &g_desires;
+                            cc.bus = &bus;
+                            cc.tick = simTick;
+                            char said[256];
+                            cc.line = said;
+                            cc.lineCap = sizeof said;
+                            const game::ConvAction a = game::conv_activate(cc, "quest");
+                            std::fprintf(stderr, "[желание] ПРИБОР:   «%s» (желаний %zu)\n",
+                                         a.line ? a.line : "", g_desires.rows.size());
+                        };
+                        auto row_of = [&](game::NpcId id) -> const game::Desire* {
+                            for (const game::Desire& d : g_desires.rows)
+                                if (d.customer == pool.handle(id)) return &d;
+                            return nullptr;
+                        };
+                        if (!customers.empty()) {
+                            const auto [aBody, aId] = customers[0];
+                            shotZhelanieXp0 = game::xp_total(reg.get<game::RpgStats>(player));
+                            std::fprintf(stderr, "[желание] ПРИБОР: заказчик %u, нужда %s\n",
+                                         aId, kNeedName[static_cast<int>(
+                                                  game::desire_need(pool, aId, 0).need)]);
+                            talk(aBody, aId);
+                            const game::Desire* d = row_of(aId);
+                            if (d != nullptr) {
+                                const game::ItemId want = game::item_of_row(d->target.id);
+                                const std::uint16_t n = d->amount;
+                                shotZhelanieXpWant = game::kQuestTable[d->quest].xp;
+                                talk(aBody, aId);
+                                (void)game::inventory_give(pool.inventory(me), want, n);
+                                const std::int64_t custBefore =
+                                    game::inventory_count(pool.inventory(aId), want);
+                                const std::int64_t mineBefore =
+                                    game::inventory_count(pool.inventory(me), want);
+                                talk(aBody, aId);
+                                std::fprintf(stderr,
+                                             "[желание] ПРИБОР: сдача %s ×%u — у заказчика %lld → "
+                                             "%lld, у исполнителя %lld → %lld, строка %s\n",
+                                             game::item_name(want), static_cast<unsigned>(n),
+                                             static_cast<long long>(custBefore),
+                                             static_cast<long long>(game::inventory_count(
+                                                 pool.inventory(aId), want)),
+                                             static_cast<long long>(mineBefore),
+                                             static_cast<long long>(game::inventory_count(
+                                                 pool.inventory(me), want)),
+                                             row_of(aId) == nullptr ? "снята" : "ОСТАЛАСЬ");
+                                shotZhelaniePending = true;
+                            }
+                        }
+                        if (customers.size() >= 2) {
+                            const auto [bBody, bId] = customers[1];
+                            talk(bBody, bId);
+                            if (const game::Desire* d = row_of(bId)) {
+                                const game::ItemId want = game::item_of_row(d->target.id);
+                                (void)game::inventory_give(pool.inventory(bId), want, d->amount);
+                                std::fprintf(stderr,
+                                             "[желание] ПРИБОР: заказчик %u добыл %s ×%u сам\n",
+                                             bId, game::item_name(want),
+                                             static_cast<unsigned>(d->amount));
+                                talk(bBody, bId);
+                                std::fprintf(stderr, "[желание] ПРИБОР: его желание %s\n",
+                                             row_of(bId) != nullptr ? "открыто (верно)"
+                                                                    : "ЗАКРЫТО САМО");
+                            }
+                        }
+                        saveWanted = true;
+                        shotActionConsumed = true;
+                    } else if (shotAction == "zhelanie" && shotZhelaniePending &&
+                               shotFramesSeen >= 460 && reg.valid(player)) {
+                        shotZhelaniePending = false;
+                        const std::uint64_t xp1 = game::xp_total(reg.get<game::RpgStats>(player));
+                        std::fprintf(stderr,
+                                     "[желание] ПРИБОР: опыт исполнителя %llu → %llu (+%llu, цена "
+                                     "строки %u)\n",
+                                     static_cast<unsigned long long>(shotZhelanieXp0),
+                                     static_cast<unsigned long long>(xp1),
+                                     static_cast<unsigned long long>(xp1 - shotZhelanieXp0),
+                                     shotZhelanieXpWant);
                     } else if (shotAction == "perki" && shotFramesSeen >= 450) {
                         const game::PerkId mark = [] {
                             for (game::PerkId p = 0; p < game::kPerkCount; ++p)
@@ -8382,6 +8529,12 @@ int main(int argc, char** argv) {
                 cctx.speech = &speechMem;
                 cctx.seed = giga::hash2(convNpc, static_cast<std::uint32_t>(
                                                      simTick / kSimHz));
+                cctx.desires = &g_desires;
+                cctx.bus = &bus;
+                cctx.tick = simTick;
+                char convSaid[sizeof convLine];
+                cctx.line = convSaid;
+                cctx.lineCap = sizeof convSaid;
                 game::ConvOption opts[game::kConvMaxOptions];
                 const std::size_t nOpts =
                     game::conv_options(cctx, opts, game::kConvMaxOptions);

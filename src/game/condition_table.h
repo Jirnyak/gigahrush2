@@ -12,16 +12,18 @@ namespace giga::game {
 
 using CondId = std::uint8_t;
 inline constexpr CondId kNoCond = 0xFF;
-inline constexpr std::size_t kCondCount = 2;
+inline constexpr std::size_t kCondCount = 3;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // agile: ловкость не ниже 2
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, kCondNFromCtx, ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_wanted: у исполнителя в сумке столько штук цели желания сколько оно просит
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "own_item",
     "agile",
+    "has_wanted",
 }};
 
 } // namespace giga::game

@@ -156,14 +156,14 @@ set(GIGA_CSV_COVERED
     # свёртка величины, законы перка в rpg и консоль.
     "perks.csv"
     "conditions.csv"
+    "quests.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
-    # `economy.csv` (ставки вклада и кредита по бандам) и `quests.csv` СНЕСЕНЫ
-    # 2026-11-08 вместе с пад-банком и системой квестов/контрактов — «легаси,
-    # ядро должно быть чистым» (решение владельца). Обе строки умирают ТЕМ ЖЕ
-    # коммитом, что и файлы: иначе сработает «ФАНТОМ CSV» ниже — файл объявлен в
-    # покрытии, а его нет. Тот же порядок правки, что у `sounds.csv` ниже.
+    # `economy.csv` (ставки вклада и кредита по бандам) СНЕСЁН 2026-11-08 вместе
+    # с пад-банком — «легаси, ядро должно быть чистым» (решение владельца). Строка
+    # умирает ТЕМ ЖЕ коммитом, что и файл: иначе сработает «ФАНТОМ CSV» ниже —
+    # файл объявлен в покрытии, а его нет. Тот же порядок правки, что у `sounds.csv` ниже.
     "materials.csv"
     "mobs.csv"
     "particles.csv"
@@ -236,6 +236,11 @@ set(GIGA_CSV_COLUMNS
     "conditions.csv:id:LIVE:kCondIds"
     "conditions.csv:atoms:LIVE:cond_eval"
     "conditions.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
+    "quests.csv:id:LIVE:kQuestIds"
+    "quests.csv:source:LIVE:kQuestFromNeed"
+    "quests.csv:success:LIVE:can_hand_over"
+    "quests.csv:xp:LIVE:kVerbFulfil"
+    "quests.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
     "actions.csv:id:GEN:ключ действия — по нему кодоген делает kAct* и kActionIds"
     "actions.csv:name:LIVE:kActionNames"
     # Два столбца приехали 2026-11-08 ВМЕСТЕ СО СВОИМ ЧИТАТЕЛЕМ (S24, цикл

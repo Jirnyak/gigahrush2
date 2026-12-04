@@ -1060,7 +1060,6 @@ static void test_place_one_velocity_write_per_tick() {
 
 static void test_place_room_capacity_and_crowd() {
     using namespace place_suite;
-    static_assert(sizeof(Room) == 136, "Room layout must stay 136 bytes");
     CHECK(kRoomBodiesPerCell ==
           (kSubDim / kBodyClearanceSub) * (kSubDim / kBodyClearanceSub));
 
