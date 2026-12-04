@@ -175,6 +175,35 @@ NPC/мобы, фракции (макропоп — отдельный разго
     loot/prop_system`. Ноль требует ВНУТРЕННЕГО порядка ступени тел (подступени: тело и
     смерть < ведение < восприятие < решение < бой?) — решение формы, к владельцу, ДО
     резки.
+    **Порядок решён владельцем 2026-12-01 (сессия стенда), записан в CANON S33 п.1
+    2026-12-04:** тело → восприятие → решение → действие (включая ведение) → вид; рождение
+    и свёртка — над видом (решение исполнителя). **Контрфакт 2026-12-04** (HEAD `bcb071dd`,
+    скрипт вне дерева: граф включений `tools/code_map.py`, у каждого ребра «файл → заголовок»
+    — имена, объявленные в заголовке и встреченные во включающем файле; перенос имени
+    переставляет ребро). Раскладка: ТЕЛО — `body`/`health`/`claim` (новые), `action`,
+    `effect`, `encumbrance`, `needs`, `equip`, `ranged_pick`, `prey`, `inventory_give`,
+    `economy`, `monster_traits`, `mob_behaviour`, `impact`, `player_command`, `samosbor`;
+    ВОСПРИЯТИЕ — `perceive`, `hunt`, `investigate`, `look`; РЕШЕНИЕ — `ai`, `place`, `wander`,
+    `patrol`; ДЕЙСТВИЕ — `guide`, `combat`, `serve`, `loot`, `barter`, `dice`, `door_crowd`,
+    `elevator`; ВИД — `body_pose`, `appearance`, `speech`; РОЖДЕНИЕ — `embody`, `mob_spawn`,
+    `settle`, `xp`, приборы `sight_probe`/`steer_probe`. База: цикл 25, рёбер вверх между
+    подступенями 46. Шаги нарастающим итогом (цикл / вверх по подступеням):
+    | шаг | что | цикл | вверх |
+    |---|---|---|---|
+    | Л1 | мёртвые включения `needs.h → combat.h`, `place.h → ai.h` | 25 | 45 |
+    | Л2 | модуль `body`: `NpcRef`, `MobRef`, геометрия тела из `embody.h`, константы походки из `guide.h`, `steer_tangent`, `Decider`/`decider_of`, `BodyPlan`, `Dead`/`Corpse`/`GodMode`/`Armour`/`kWorldActor` | 13 | 10 |
+    | Л3 | модуль `health`: `apply_damage`, `entity_health`, `armour_keep`, `death_cause` | 10 | 9 |
+    | Л4 | запросы руки из `combat` — в `equip` (`gun_loaded`, `loaded_gun`, `equipped_*`, `sync_armour`) | 10 | 9 |
+    | Л5 | модуль `claim`: носители `Look`, `Aim`, `HandTrigger`, заявка ведения и её прогресс (`Steer*`, `Target`, `steer_claim`…), `kAggroRadius` — в `mob_behaviour` | 10 | 2 |
+    | Л6 | вопросы опоры `settle` (`cell_standable_on_grid`…) — вниз | 10 | 1 |
+    | Л7 | `place` не зовёт `serve_begin` — заявка утоления (смысл! ловушка порядка Д2г: заявитель до `serve_step`) | 8 | 0 |
+    | Л8 | Д2д маска врагов (линия Б) | 4 | 0 |
+    | Л9 | хуки запаса фактами (п.10) | 2 | 0 |
+    | Л10 | `Pickup` — навес вещи (П1, п.11) | 0 | 0 |
+    Л1–Л6 — перенос типов без смены поведения, Л7 — смена смысла, Л8–Л10 — строки ведомости
+    со своими хозяевами. Подступени в манифест — когда «вверх» на нуле (стена над нулём, без
+    роста ведомости). Файлы Л2–Л5 — линии Б (`combat`, `embody`, `guide`, `look`, `ai`,
+    `body_pose`): резать при молчащей линии Б или сообщением.
 17. ~~`focus → serve`~~ — СРЕЗАНО 2026-12-01 (вне первой очереди, дёшево): глагол вещи
     `serve_prop_verb` — чистый аргмакс `kPropVerbs` × `kVerbAction`, рукописный модуль
     таблиц `prop_verb` (T). PASS `modules=109 up=12 cycle=30`. `sight_probe →
