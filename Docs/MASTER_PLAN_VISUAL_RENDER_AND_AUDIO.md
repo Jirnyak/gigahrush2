@@ -920,39 +920,37 @@ struct GaitState {
 
 ---
 
-## 5. DIEGETIC UI — СОВЕТСКАЯ СЛУЖЕБНАЯ АППАРАТУРА КИПиА И ПОСТПРОЦЕСС ЭЛТ
+## 5. DIEGETIC UI — СОВЕТСКАЯ СЛУЖЕБНАЯ АППАРАТУРА КИПиА, НОВЫЕ ЭКРАНЫ S34 (Б5/Б8/Б11/Б12/Б13/Б16/Б20) И HDR ЭЛТ
 
-> **Эстетический мандат (`AGENTS.md`, `README.md`, `taste.md`):** никаких плоских «современных» UI-полосок 2020-х и скруглённых кнопок! Игрок смотрит на мир сквозь **индивидуальный прибор контроля жизнеобеспечения и дозиметрии образца 1982 года (ПКЖД-82)**, выполненный по ГОСТ 26.008-85: бакелитовые корпуса, тёмная молотковая эмаль, фосфор P1 (`525 нм`, `#59F266`), тёплое янтарное свечение газоразрядных ламп ИН-14 (`#FF781F`) и аналоговые стрелочные микроамперметры М42300 с реальной механической инерцией.
-
----
-
-### 5.1. Стандарт КИПиА × ГОСТ 26.008-85 + снос двойного CRT + встроенный шрифт (фикс D12)
-
-1. **Немедленный снос `ImGuiLayer::draw_crt_overlay()` (`[DELETE]` `imgui_layer.cpp:199-258`, `main.cpp:2800, 11641`):**
-   - Устраняет двойной CRT-муар, двойную виньетку, баг игнорирования `--no-crt` и ~960 лишних CPU `AddLine` на кадр!
-   - Весь ЭЛТ-эффект живёт строго в одном месте — `shaders/post_pass.frag` (§5.4).
-2. **Фикс релизного блокера D12 (`[MODIFY]` `src/render/imgui_layer.cpp:131-167`):**
-   - Вместо слепого поиска системных шрифтов Windows/macOS пакуем в `assets/fonts/gost_mono.ttf` (лицензия SIL OFL — например, `PT Mono` или `JetBrains Mono` / `IBM Plex Mono` / `GOST type A` с полным диапазоном кириллицы, `—–«»№…•→←↑↓` и псевдографики) и встраиваем либо в `dist/data/fonts/` (через `SDL_GetBasePath()`), либо напрямую в C++-массив `src/render/font_gost_compressed.inl` (`AddFontFromMemoryCompressedTTF`), чтобы русский интерфейс **гарантированно работал на 100% машин Windows / macOS / Linux / Steam Deck без единого системного файла**!
-3. **Материальная палитра корпусов КИПиА (`src/app/kipia_widgets.h` `[NEW]`):**
-   - Корпус прибора (чёрный бакелит): `IM_COL32(14, 17, 15, 228)`
-   - Фаска молотковой эмали (верх/лево — светлее, низ/право — тень, жёсткие углы `0.0f`): `IM_COL32(52, 68, 56, 255)` / `IM_COL32(6, 9, 7, 255)`
-   - Заклёпки/винты со шлицем по углам приборов (4 пикселя, шлиц под 45° — мгновенная тактильность советского прибора!)
-   - Стекло шкалы: тёмный фосфорно-зелёный фильтр `IM_COL32(7, 16, 9, 235)` с тонким диагональным бликом стекла `IM_COL32(180, 255, 195, 16)`.
+> **Эстетический мандат (`AGENTS.md`, `taste.md`):** никакой плоской «современной» бутафории 2020-х, никаких скруглённых кнопок — и **никакого лишнего декора вроде рисованных винтиков или фальшивых бликов стекла**! Служебная аппаратура КИПиА образца 1982 года красива своей **суровой функциональностью**: строгий тёмный корпус (`WindowRounding = 0.0f`), чёткая 1–2 px окантовка, фосфор P1 (`525 нм`, `#59F266`), тёплый янтарь ИН-14 (`#FF781F`), красный набат (`#E63E44`) и 100% читаемость кириллицы без единого лишнего пикселя в норме.
 
 ---
 
-### 5.2. Физические приборы на C++23 (`src/app/kipia_widgets.h` / `.cpp` `[NEW]`)
+### 5.1. Чистая служебная аппаратура по `taste.md` + снос двойного/тройного CRT + встроенный шрифт (D12)
 
-Все виджеты рисуются напрямую через `ImDrawList` (`0` аллокаций на кадр, `0` исключений, `noexcept`), читают только `HudContext` (**Закон 2 `hud.md`: худ только читает!**) и хранят только визуальное состояние демпфера (угол/скорость стрелки, фаза барабана, кольцевой буфер осциллографа).
+1. **Немедленный снос двойного и тройного CRT (`V-11`, `[DELETE]`):**
+   - Удаляем `ImGuiLayer::draw_crt_overlay()` целиком ([`src/render/imgui_layer.cpp:181-230`](../src/render/imgui_layer.cpp#L181-L230)) и оба его вызова в [`src/app/main.cpp:1967, 8836`](../src/app/main.cpp). Сразу пропадают двойной муар, двойная виньетка, 960 лишних CPU `AddLine` на кадр и баг игнорирования `--no-crt`.
+   - Заодно сносим **третий** слой ручных скан-линий на экране смерти `AppScreen::RunOver` (`src/app/main.cpp:8758-8761`). Весь ЭЛТ-эффект живёт строго в одном месте — GPU-шейдере `shaders/post_pass.frag` (§5.4).
+2. **Фикс релизного блокера D12 (`[MODIFY]` [`src/render/imgui_layer.cpp:132-148`](../src/render/imgui_layer.cpp#L132-L148)):**
+   - Сейчас игра ищет кириллические шрифты по жёстким системным путям ОС — на Linux и Steam Deck русский текст легко превращается в `????`.
+   - Кладём в репозиторий моноширинный кириллический шрифт под свободной лицензией SIL OFL (`assets/fonts/gost_mono.ttf`, например `PT Mono` / `IBM Plex Mono` / `JetBrains Mono` с полным набором `А–Я, ё, —–«»№…•†→←↑↓`) и грузим его либо из `dist/data/fonts/` (через `SDL_GetBasePath()`), либо прямо из сжатого C++-массива (`AddFontFromMemoryCompressedTTF`). Кириллица работает из коробки на 100% систем.
+3. **Строгая палитра корпусов КИПиА (`src/app/kipia_widgets.h` `[NEW]`):**
+   - Подложка корпуса: `IM_COL32(13, 17, 14, 224)` · поле шкалы: `IM_COL32(6, 15, 8, 238)`.
+   - Чёткая двухцветная рамка-фаска (`0.0f` скругления, `1–2 px`), переключающаяся на тревожный красный `#E63E44` только при критическом состоянии. **Никаких рисованных головок винтов, заклёпок или фальшивых бликов поверх шкалы** — ничего, что спорит с цифрами и стрелкой!
 
-#### 1. Стрелочный микроамперметр М42300 (Здоровье / Пульс / Выносливость) с диффуром 2-го порядка
+---
 
-Физическая модель движения стрелки магнитоэлектрического прибора:
-$$\ddot{\theta} + 2\zeta\omega_0 \dot{\theta} + \omega_0^2 (\theta - \theta_{\text{target}}) = F_{\text{kick}} + F_{\text{tremor}}(t)$$
-где $\omega_0 = 22.0\text{ рад/с}$ (собственная частота подвижной рамки М42300), $\zeta = 0.42$ (лёгкое недодемпфирование → характерный живой «перелёт и угасающее колебание» стрелки при ударе, испуге или лечении!).
+### 5.2. Физические приборы на C++23 (`src/app/kipia_widgets.h` `[NEW]`)
+
+Все приборы рисуются через `ImDrawList` (`0` аллокаций на кадр, `0` исключений, `noexcept`), читают только `HudContext` (**Закон 2 `hud.md`: худ только читает**) и держат только визуальную физику демпфера (угол стрелки, прокрут барабана, кольцевой буфер луча).
+
+#### 1. Микроамперметр М42300 (Здоровье / Пульс) с механической инерцией 2-го порядка
+
+Живой прибор отличается от мёртвой полоски тем, что при попадании пули или уколе стимулятора стрелка не телепортируется — её бьёт реальный импульс, она проскакивает цель, ударяется в резиновый упор и затухает за пару колебаний:
+$$\ddot{\theta} + 2\zeta\omega_0 \dot{\theta} + \omega_0^2 (\theta - \theta_{\text{target}}) = F_{\text{kick}} + F_{\text{tremor}}(t), \quad \omega_0 = 22.0\text{ рад/с},\; \zeta = 0.42.$$
 
 ```cpp
-// [NEW] src/app/kipia_widgets.h — Физические приборы советской аппаратуры КИПиА
+// [NEW] src/app/kipia_widgets.h — функциональные приборы КИПиА без бутафорского декора
 #pragma once
 
 #include <cmath>
@@ -961,73 +959,51 @@ $$\ddot{\theta} + 2\zeta\omega_0 \dot{\theta} + \omega_0^2 (\theta - \theta_{\te
 
 namespace giga::ui {
 
-inline constexpr ImU32 kBakeliteBg   = IM_COL32(13, 17, 14, 224);
-inline constexpr ImU32 kEnamelHi     = IM_COL32(58, 78, 62, 240);
-inline constexpr ImU32 kEnamelLo     = IM_COL32(5, 8, 6, 255);
-inline constexpr ImU32 kGlassBg      = IM_COL32(6, 15, 8, 238);
-inline constexpr ImU32 kPhosphorP1   = IM_COL32(89, 242, 102, 255);  // 525 нм P1
-inline constexpr ImU32 kPhosphorDim  = IM_COL32(42, 118, 50, 220);
-inline constexpr ImU32 kAmberGlow    = IM_COL32(242, 199, 64, 255);
-inline constexpr ImU32 kDangerRed    = IM_COL32(230, 62, 68, 255);
-inline constexpr ImU32 kNixieCore    = IM_COL32(255, 212, 138, 255); // ядро катода ИН-14
-inline constexpr ImU32 kNixieHalo    = IM_COL32(255, 98, 24, 110);   // неоновый ореол ИН-14
-inline constexpr ImU32 kNixieGhost   = IM_COL32(90, 42, 18, 55);     // сетка неактивных катодов
+inline constexpr ImU32 kBakeliteBg  = IM_COL32(13, 17, 14, 224);
+inline constexpr ImU32 kEnamelHi    = IM_COL32(58, 78, 62, 240);
+inline constexpr ImU32 kEnamelLo    = IM_COL32(5, 8, 6, 255);
+inline constexpr ImU32 kGlassBg     = IM_COL32(6, 15, 8, 238);
+inline constexpr ImU32 kPhosphorP1  = IM_COL32(89, 242, 102, 255);  // 525 нм P1
+inline constexpr ImU32 kPhosphorDim = IM_COL32(42, 118, 50, 220);
+inline constexpr ImU32 kAmberGlow   = IM_COL32(242, 199, 64, 255);
+inline constexpr ImU32 kDangerRed   = IM_COL32(230, 62, 68, 255);
+inline constexpr ImU32 kNixieCore   = IM_COL32(255, 212, 138, 255); // катод ИН-14
+inline constexpr ImU32 kNixieHalo   = IM_COL32(255, 98, 24, 110);   // разряд ИН-14
+inline constexpr ImU32 kNixieGhost  = IM_COL32(90, 42, 18, 55);     // сетка катодов
 
-// Вспомогательная бакелитовая рамка с винтами (0 скруглений, стиль taste.md)
-inline void draw_kipia_bezel(ImDrawList* dl, ImVec2 p0, ImVec2 p1, bool alertRed = false) noexcept {
+// Строгая служебная рамка прибора (0 скруглений, 0 бутафории — канон taste.md)
+inline void draw_kipia_frame(ImDrawList* dl, ImVec2 p0, ImVec2 p1, bool alertRed = false) noexcept {
     dl->AddRectFilled(p0, p1, kBakeliteBg);
-    // Внутренний экран стекла
-    dl->AddRectFilled({p0.x + 3.0f, p0.y + 3.0f}, {p1.x - 3.0f, p1.y - 3.0f}, kGlassBg);
-    // Двухцветная индустриальная фаска
+    dl->AddRectFilled({p0.x + 2.0f, p0.y + 2.0f}, {p1.x - 2.0f, p1.y - 2.0f}, kGlassBg);
     const ImU32 hi = alertRed ? kDangerRed : kEnamelHi;
     dl->AddLine(p0, {p1.x, p0.y}, hi, 1.5f);
     dl->AddLine(p0, {p0.x, p1.y}, hi, 1.5f);
-    dl->AddLine({p0.x, p1.y}, p1, kEnamelLo, 2.0f);
-    dl->AddLine({p1.x, p0.y}, p1, kEnamelLo, 2.0f);
-    // 4 винта со шлицем по углам
-    const ImVec2 screws[4] = {
-        {p0.x + 5.0f, p0.y + 5.0f}, {p1.x - 5.0f, p0.y + 5.0f},
-        {p0.x + 5.0f, p1.y - 5.0f}, {p1.x - 5.0f, p1.y - 5.0f}
-    };
-    for (ImVec2 sc : screws) {
-        dl->AddCircleFilled(sc, 2.2f, IM_COL32(36, 44, 38, 255), 8);
-        dl->AddLine({sc.x - 1.5f, sc.y - 1.5f}, {sc.x + 1.5f, sc.y + 1.5f}, kEnamelLo, 1.0f);
-    }
+    dl->AddLine({p0.x, p1.y}, p1, kEnamelLo, 1.5f);
+    dl->AddLine({p1.x, p0.y}, p1, kEnamelLo, 1.5f);
 }
 
-// -----------------------------------------------------------------------------
-// 1. МИКРОАМПЕРМЕТР М42300 (диффур 2-го порядка с инерцией и дрожанием)
-// -----------------------------------------------------------------------------
+// 1. МИКРОАМПЕРМЕТР М42300 (диффур 2-го порядка с упорами и тремором)
 struct MeterM42300State {
-    float val = 1.0f;       // текущее положение стрелки [0..1]
-    float vel = 0.0f;       // угловая скорость стрелки
+    float val = 1.0f;
+    float vel = 0.0f;
     float prevTarget = 1.0f;
 
-    // Интегрируется на кадре фиксированными подшагами (устойчиво при любом fps!)
     void step(float target01, float dt, float tremorAmp, float timeSec) noexcept {
-        if (target01 < 0.0f) target01 = 0.0f;
-        if (target01 > 1.0f) target01 = 1.0f;
-        // Импульсный удар по стрелке при резкой потере здоровья/уроне!
+        target01 = target01 < 0.0f ? 0.0f : (target01 > 1.0f ? 1.0f : target01);
         const float delta = target01 - prevTarget;
-        if (delta < -0.02f) vel += delta * 18.0f;
+        if (delta < -0.02f) vel += delta * 18.0f; // удар по рамке при уроне
         prevTarget = target01;
 
-        constexpr float kOmega = 22.0f; // рад/с — живой отклик рамки М42300
-        constexpr float kZeta  = 0.42f; // недодемпфирование -> реалистичный перелёт!
-        const float clampedDt = dt > 0.05f ? 0.05f : (dt < 0.0001f ? 0.0001f : dt);
-        const int sub = 4;
-        const float h = clampedDt / static_cast<float>(sub);
-
-        // Высокочастотный тремор от страха/Самосбора/критического состояния
+        constexpr float kOmega = 22.0f; // рад/с, собственная частота М42300
+        constexpr float kZeta  = 0.42f; // недодемпфирование -> живой перелёт
+        const float h = (dt > 0.05f ? 0.05f : (dt < 0.0001f ? 0.0001f : dt)) * 0.25f;
         const float jitter = tremorAmp * (
             std::sin(timeSec * 47.0f) * 0.55f + std::sin(timeSec * 83.0f) * 0.45f);
 
-        for (int i = 0; i < sub; ++i) {
-            const float err = (target01 + jitter) - val;
-            const float acc = kOmega * kOmega * err - 2.0f * kZeta * kOmega * vel;
+        for (int i = 0; i < 4; ++i) {
+            const float acc = kOmega * kOmega * ((target01 + jitter) - val) - 2.0f * kZeta * kOmega * vel;
             vel += acc * h;
             val += vel * h;
-            // Механические резиновые упоры шкалы (отскок с гашением!)
             if (val < -0.03f) { val = -0.03f; vel = -vel * 0.25f; }
             if (val >  1.03f) { val =  1.03f; vel = -vel * 0.25f; }
         }
@@ -1040,134 +1016,96 @@ inline void draw_meter_m42300(
 ) noexcept {
     const ImVec2 p1{pos.x + size.x, pos.y + size.y};
     const bool crit = st.prevTarget <= redBelow01;
-    draw_kipia_bezel(dl, pos, p1, crit);
+    draw_kipia_frame(dl, pos, p1, crit);
 
-    // Ось вращения стрелки — ниже нижнего края окна (как у настоящего М42300!)
     const ImVec2 pivot{pos.x + size.x * 0.5f, p1.y + size.y * 0.26f};
     const float rad = size.y * 0.98f;
-    constexpr float kAngMin = -2.22f; // левый упор (-127° от +X)
-    constexpr float kAngMax = -0.92f; // правый упор (-53° от +X)
+    constexpr float kAngMin = -2.22f; // -127°
+    constexpr float kAngMax = -0.92f; // -53°
 
-    // Шкала: 21 деление (красная опасная зона слева, зелёный фосфор справа)
     for (int i = 0; i <= 20; ++i) {
         const float f = static_cast<float>(i) / 20.0f;
         const float a = kAngMin + (kAngMax - kAngMin) * f;
         const bool major = (i % 5 == 0);
         const float rIn = rad - (major ? 10.0f : 5.5f);
-        const ImVec2 q0{pivot.x + std::cos(a) * rIn, pivot.y + std::sin(a) * rIn};
-        const ImVec2 q1{pivot.x + std::cos(a) * rad, pivot.y + std::sin(a) * rad};
         const ImU32 col = (f <= redBelow01) ? kDangerRed : (major ? kPhosphorP1 : kPhosphorDim);
-        dl->AddLine(q0, q1, col, major ? 1.8f : 1.0f);
+        dl->AddLine({pivot.x + std::cos(a) * rIn, pivot.y + std::sin(a) * rIn},
+                    {pivot.x + std::cos(a) * rad, pivot.y + std::sin(a) * rad},
+                    col, major ? 1.8f : 1.0f);
     }
-    // Дуга красной зоны опасности
     dl->PathArcTo(pivot, rad - 1.5f, kAngMin, kAngMin + (kAngMax - kAngMin) * redBelow01, 12);
     dl->PathStroke(kDangerRed, 0, 2.5f);
 
-    // Подпись марки прибора и единиц
-    dl->AddText({pos.x + 10.0f, p1.y - 18.0f}, kPhosphorDim, label);
+    dl->AddText({pos.x + 8.0f, p1.y - 17.0f}, kPhosphorDim, label);
     const ImVec2 uSz = ImGui::CalcTextSize(unit);
-    dl->AddText({p1.x - uSz.x - 10.0f, p1.y - 18.0f}, crit ? kDangerRed : kPhosphorP1, unit);
+    dl->AddText({p1.x - uSz.x - 8.0f, p1.y - 17.0f}, crit ? kDangerRed : kPhosphorP1, unit);
 
-    // Стрелка с тенью на подложке и красным кончиком
     const float ang = kAngMin + (kAngMax - kAngMin) * st.val;
     const ImVec2 tip{pivot.x + std::cos(ang) * (rad + 2.0f), pivot.y + std::sin(ang) * (rad + 2.0f)};
     const ImVec2 base{pivot.x + std::cos(ang) * (rad * 0.30f), pivot.y + std::sin(ang) * (rad * 0.30f)};
-    dl->PushClipRect({pos.x + 3.0f, pos.y + 3.0f}, {p1.x - 3.0f, p1.y - 3.0f}, true);
-    dl->AddLine({base.x + 2.0f, base.y + 2.0f}, {tip.x + 2.0f, tip.y + 2.0f}, IM_COL32(0, 0, 0, 140), 2.5f);
+    dl->PushClipRect({pos.x + 2.0f, pos.y + 2.0f}, {p1.x - 2.0f, p1.y - 2.0f}, true);
+    dl->AddLine({base.x + 1.5f, base.y + 1.5f}, {tip.x + 1.5f, tip.y + 1.5f}, IM_COL32(0, 0, 0, 140), 2.2f);
     dl->AddLine(base, tip, crit ? kDangerRed : kAmberGlow, 1.8f);
-    // Диагональный блик стекла прибора
-    dl->AddQuadFilled({pos.x + 4, pos.y + 4}, {pos.x + 26, pos.y + 4},
-                      {pos.x + 12, p1.y - 4}, {pos.x + 4, p1.y - 4}, IM_COL32(180, 255, 195, 14));
     dl->PopClipRect();
 }
 
-// -----------------------------------------------------------------------------
-// 2. ГАЗОРАЗРЯДНЫЕ ЛАМПЫ ИН-14 (патроны, номер этажа в лифте)
-// -----------------------------------------------------------------------------
-inline void draw_nixie_in14(
-    ImDrawList* dl, ImVec2 pos, int value, int digits, bool dimEmpty = false
-) noexcept {
-    constexpr float kTubeW = 22.0f;
-    constexpr float kTubeH = 34.0f;
-    constexpr float kGap = 4.0f;
-    const float totalW = digits * kTubeW + (digits - 1) * kGap + 12.0f;
-    draw_kipia_bezel(dl, pos, {pos.x + totalW, pos.y + kTubeH + 10.0f}, false);
+// 2. ГАЗОРАЗРЯДНЫЕ ЛАМПЫ ИН-14 (патроны, этаж в кабине лифта)
+inline void draw_nixie_in14(ImDrawList* dl, ImVec2 pos, int value, int digits, bool dimEmpty = false) noexcept {
+    constexpr float kTubeW = 22.0f, kTubeH = 34.0f, kGap = 4.0f;
+    const float totalW = digits * kTubeW + (digits - 1) * kGap + 10.0f;
+    draw_kipia_frame(dl, pos, {pos.x + totalW, pos.y + kTubeH + 8.0f}, false);
 
-    // Разбираем разряды справа налево (без аллокаций и sprintf)
     int dBuf[8]{};
     int v = value < 0 ? -value : value;
-    for (int i = digits - 1; i >= 0; --i) {
-        dBuf[i] = v % 10;
-        v /= 10;
-    }
+    for (int i = digits - 1; i >= 0; --i) { dBuf[i] = v % 10; v /= 10; }
 
     for (int i = 0; i < digits; ++i) {
-        const ImVec2 t0{pos.x + 6.0f + i * (kTubeW + kGap), pos.y + 5.0f};
+        const ImVec2 t0{pos.x + 5.0f + i * (kTubeW + kGap), pos.y + 4.0f};
         const ImVec2 t1{t0.x + kTubeW, t0.y + kTubeH};
-        // Стеклянная колба ИН-14
         dl->AddRectFilled(t0, t1, IM_COL32(18, 10, 6, 240));
-        // Шестиугольная анодная сетка поверх катодов
-        for (float y = t0.y + 3.0f; y < t1.y; y += 4.0f)
-            dl->AddLine({t0.x + 1, y}, {t1.x - 1, y}, IM_COL32(45, 28, 18, 70), 1.0f);
-
-        // Призраки неактивных катодов «8» и «0» на заднем плане
         const ImVec2 cPos{t0.x + 6.0f, t0.y + 8.0f};
         dl->AddText(cPos, kNixieGhost, "8");
-
         if (!dimEmpty) {
             char ch[2] = {static_cast<char>('0' + dBuf[i]), '\0'};
-            // Трёхслойный тёплый неоновый ореол ИН-14
             const ImVec2 center{(t0.x + t1.x) * 0.5f, (t0.y + t1.y) * 0.5f};
-            dl->AddCircleFilled(center, 11.0f, IM_COL32(255, 84, 16, 48), 16);
-            dl->AddCircleFilled(center, 6.5f, kNixieHalo, 12);
-            dl->AddText({cPos.x - 1.0f, cPos.y}, IM_COL32(255, 110, 28, 160), ch);
-            dl->AddText({cPos.x + 1.0f, cPos.y}, IM_COL32(255, 110, 28, 160), ch);
+            dl->AddCircleFilled(center, 10.5f, IM_COL32(255, 84, 16, 44), 16);
+            dl->AddCircleFilled(center, 6.0f, kNixieHalo, 12);
             dl->AddText(cPos, kNixieCore, ch);
         }
         dl->AddRect(t0, t1, IM_COL32(62, 46, 36, 200), 0.0f, 0, 1.0f);
     }
 }
 
-// -----------------------------------------------------------------------------
 // 3. МЕХАНИЧЕСКИЙ РОЛИКОВЫЙ СЧЁТЧИК СИ-206 (время вахты S15: цикл.вахта.такт)
-// -----------------------------------------------------------------------------
 struct DrumCounterState {
-    float smoothTact = 0.0f; // плавный прокрут младшего барабана при смене такта
+    float smoothTact = 0.0f;
     void draw(ImDrawList* dl, ImVec2 pos, uint64_t cycle, int watchDigit, int tactDigit, float dt) noexcept {
-        const float target = static_cast<float>(tactDigit);
-        float diff = target - smoothTact;
-        if (diff < -4.0f) diff += 8.0f; // переход 7 -> 0 крутится вперёд!
+        float diff = static_cast<float>(tactDigit) - smoothTact;
+        if (diff < -4.0f) diff += 8.0f;
         smoothTact += diff * (1.0f - std::exp(-12.0f * (dt > 0.05f ? 0.05f : dt)));
         if (smoothTact >= 8.0f) smoothTact -= 8.0f;
 
-        const ImVec2 p1{pos.x + 154.0f, pos.y + 34.0f};
-        draw_kipia_bezel(dl, pos, p1, false);
-        dl->AddText({pos.x + 10.0f, pos.y + 9.0f}, kPhosphorDim, "СИ-206");
+        draw_kipia_frame(dl, pos, {pos.x + 150.0f, pos.y + 32.0f}, false);
+        dl->AddText({pos.x + 8.0f, pos.y + 8.0f}, kPhosphorDim, "СИ-206");
 
         const int vals[4] = {
-            static_cast<int>((cycle / 10) % 10),
-            static_cast<int>(cycle % 10),
-            watchDigit & 7,
-            tactDigit & 7
+            static_cast<int>((cycle / 10) % 10), static_cast<int>(cycle % 10),
+            watchDigit & 7, tactDigit & 7
         };
         for (int i = 0; i < 4; ++i) {
-            const float x = pos.x + 62.0f + i * 21.0f + (i >= 2 ? 4.0f : 0.0f);
-            const ImVec2 r0{x, pos.y + 6.0f};
-            const ImVec2 r1{x + 18.0f, pos.y + 28.0f};
-            // Барабан с затенением сверху и снизу (иллюзия цилиндра!)
+            const float x = pos.x + 58.0f + i * 21.0f + (i >= 2 ? 4.0f : 0.0f);
+            const ImVec2 r0{x, pos.y + 5.0f}, r1{x + 18.0f, pos.y + 27.0f};
             dl->AddRectFilled(r0, r1, IM_COL32(22, 24, 21, 255));
-            dl->AddRectFilledMultiColor(r0, {r1.x, r0.y + 6.0f},
-                IM_COL32(0,0,0,180), IM_COL32(0,0,0,180), IM_COL32(0,0,0,0), IM_COL32(0,0,0,0));
-            dl->AddRectFilledMultiColor({r0.x, r1.y - 6.0f}, r1,
-                IM_COL32(0,0,0,0), IM_COL32(0,0,0,0), IM_COL32(0,0,0,180), IM_COL32(0,0,0,180));
-
+            dl->AddRectFilledMultiColor(r0, {r1.x, r0.y + 5.0f},
+                IM_COL32(0,0,0,170), IM_COL32(0,0,0,170), IM_COL32(0,0,0,0), IM_COL32(0,0,0,0));
+            dl->AddRectFilledMultiColor({r0.x, r1.y - 5.0f}, r1,
+                IM_COL32(0,0,0,0), IM_COL32(0,0,0,0), IM_COL32(0,0,0,170), IM_COL32(0,0,0,170));
             dl->PushClipRect(r0, r1, true);
             if (i == 3) {
                 const int d0 = static_cast<int>(std::floor(smoothTact)) & 7;
-                const int d1 = (d0 + 1) & 7;
                 const float frac = smoothTact - std::floor(smoothTact);
                 char c0[2] = {static_cast<char>('0' + d0), 0};
-                char c1[2] = {static_cast<char>('0' + d1), 0};
+                char c1[2] = {static_cast<char>('0' + ((d0 + 1) & 7)), 0};
                 dl->AddText({r0.x + 5.0f, r0.y + 3.0f - frac * 18.0f}, kAmberGlow, c0);
                 dl->AddText({r0.x + 5.0f, r0.y + 21.0f - frac * 18.0f}, kAmberGlow, c1);
             } else {
@@ -1180,9 +1118,7 @@ struct DrumCounterState {
     }
 };
 
-// -----------------------------------------------------------------------------
-// 4. ЭЛТ-ОСЦИЛЛОГРАФ 8ЛО29И (детектор шума, Гейгера и пси-волн Самосбора)
-// -----------------------------------------------------------------------------
+// 4. ЭЛТ-ОСЦИЛЛОГРАФ 8ЛО29И (шум / Гейгер / волна Самосбора)
 struct Scope8LO29IState {
     static constexpr int kSamples = 64;
     float ring[kSamples]{};
@@ -1191,53 +1127,39 @@ struct Scope8LO29IState {
 
     void push_sample(float dt, float noiseLevel, float geigerRate, float samosborPulse, float timeSec) noexcept {
         accumDt += dt;
-        constexpr float kStep = 1.0f / 45.0f; // 45 Гц развёртка луча
+        constexpr float kStep = 1.0f / 45.0f; // 45 Гц развёртка
         while (accumDt >= kStep) {
             accumDt -= kStep;
-            // Комбинируем реальный сигнал шума, щелчки радиации и несущую Самосбора
             float carrier = std::sin(timeSec * (18.0f + samosborPulse * 42.0f)) * (0.08f + 0.55f * samosborPulse);
             float spike = (std::sin(timeSec * 191.3f) > (0.98f - 0.18f * geigerRate)) ? (0.75f * geigerRate) : 0.0f;
             float v = carrier + noiseLevel * 0.45f * std::sin(timeSec * 61.0f) + spike;
-            if (v >  1.0f) v =  1.0f;
-            if (v < -1.0f) v = -1.0f;
-            ring[head] = v;
+            ring[head] = v > 1.0f ? 1.0f : (v < -1.0f ? -1.0f : v);
             head = (head + 1) % kSamples;
         }
     }
 
     void draw(ImDrawList* dl, ImVec2 pos, ImVec2 size, float samosborPulse) const noexcept {
         const ImVec2 p1{pos.x + size.x, pos.y + size.y};
-        draw_kipia_bezel(dl, pos, p1, samosborPulse > 0.25f);
+        draw_kipia_frame(dl, pos, p1, samosborPulse > 0.25f);
 
-        const ImVec2 s0{pos.x + 6.0f, pos.y + 6.0f};
-        const ImVec2 s1{p1.x - 6.0f, p1.y - 6.0f};
-        const float sw = s1.x - s0.x, sh = s1.y - s0.y;
-        const float midY = (s0.y + s1.y) * 0.5f;
-
-        // Координатная сетка осциллографа
+        const ImVec2 s0{pos.x + 4.0f, pos.y + 4.0f}, s1{p1.x - 4.0f, p1.y - 4.0f};
+        const float sw = s1.x - s0.x, sh = s1.y - s0.y, midY = (s0.y + s1.y) * 0.5f;
         for (int i = 1; i < 4; ++i) {
             const float gx = s0.x + sw * (static_cast<float>(i) / 4.0f);
             dl->AddLine({gx, s0.y}, {gx, s1.y}, IM_COL32(24, 64, 28, 120), 1.0f);
         }
         dl->AddLine({s0.x, midY}, {s1.x, midY}, IM_COL32(34, 92, 40, 160), 1.0f);
 
-        // Луч с послесвечением фосфора P1 (свежие точки ярче, хвост гаснет!)
         for (int i = 1; i < kSamples; ++i) {
-            const int i0 = (head + i - 1) % kSamples;
-            const int i1 = (head + i) % kSamples;
+            const int i0 = (head + i - 1) % kSamples, i1 = (head + i) % kSamples;
             const float f0 = static_cast<float>(i - 1) / static_cast<float>(kSamples - 1);
             const float f1 = static_cast<float>(i) / static_cast<float>(kSamples - 1);
             const ImVec2 a{s0.x + f0 * sw, midY - ring[i0] * (sh * 0.44f)};
             const ImVec2 b{s0.x + f1 * sw, midY - ring[i1] * (sh * 0.44f)};
-            const std::uint8_t alpha = static_cast<std::uint8_t>(45.0f + 210.0f * f1 * f1);
-            const ImU32 traceCol = (samosborPulse > 0.35f)
-                ? IM_COL32(242, 82, 92, alpha)
-                : IM_COL32(89, 242, 102, alpha);
-            const ImU32 haloCol = (samosborPulse > 0.35f)
-                ? IM_COL32(242, 60, 72, alpha / 4)
-                : IM_COL32(89, 242, 102, alpha / 4);
-            dl->AddLine(a, b, haloCol, 4.0f);
-            dl->AddLine(a, b, traceCol, 1.5f);
+            const std::uint8_t al = static_cast<std::uint8_t>(45.0f + 210.0f * f1 * f1);
+            const bool red = samosborPulse > 0.35f;
+            dl->AddLine(a, b, red ? IM_COL32(242, 60, 72, al / 4) : IM_COL32(89, 242, 102, al / 4), 4.0f);
+            dl->AddLine(a, b, red ? IM_COL32(242, 82, 92, al)     : IM_COL32(89, 242, 102, al), 1.5f);
         }
     }
 };
@@ -1245,40 +1167,104 @@ struct Scope8LO29IState {
 } // namespace giga::ui
 ```
 
-#### Компоновка HUD на экране (`src/app/hud_ui.cpp` `[MODIFY]`)
+#### Компоновка HUD (`[MODIFY]` `src/app/hud_ui.cpp`)
 
-Сохраняем **все 12 тумблеров `g_elements[]`** (обратная совместимость с `gigahrush2.ui` и `settings_ui.cpp`!), но переводим отрисовку на КИПиА-приборы:
-- **Левый верхний угол (`TopLeft`):** механический счётчик **СИ-206** (`time`) + компактные сигнальные лампы статусов и среды (`status`: лампы «ГАЗ», «ВОДА», «КРОВОТЕЧ.» горят только при тревоге — **0px шума в норме!**).
-- **Левый нижний угол (`BottomLeft`):** спаренный блок **М42300 (HP)** + **ЭЛТ-осциллограф 8ЛО29И (шум/Гейгер/Самосбор)** + 4 компактных индикатора нужд (тусклые в норме, янтарь/красный при пороге) + шкала **PSI**.
-- **Правый нижний угол (`BottomRight`):** **ИН-14 (патроны в магазине активного оружия)** + плашки двух рук `[ЛКМ] / [ПКМ]` с индикатором состояния фонарика (`ВКЛ`/`ВЫКЛ`) и прогрессом перезарядки.
-- **Центр (`Center`):** динамический фосфорный прицел (раздвигается от отдачи и движения, сужается в прицеле) + табличка интеракции `[E]/[F]` + багровая лампа-табло Самосбора.
+Сохраняем все 12 тумблеров `g_elements[]` (`hud_ui.cpp:288-301`) для полной совместимости с `gigahrush2.ui`:
+- **Левый верх (`TopLeft`):** роликовый **СИ-206** (`time`) + компактные сигнальные плашки активных эффектов `EffectSlots` (`status`: в норме — **0 px шума**, загораются только реальные эффекты с обратным отсчётом в секундах!).
+- **Левый низ (`BottomLeft`):** спаренный блок **М42300 (HP)** + **8ЛО29И (шум / Гейгер / Самосбор)** + 4 лаконичных индикатора нужд (тусклые в норме, янтарь/красный при просадке) + шкала **PSI**.
+- **Правый низ (`BottomRight`):** **ИН-14 (патроны активного ствола)** + плашки двух рук `[ЛКМ] / [ПКМ]` с индикацией заряда батареи/фонарика (`ItemSlot::pad_`) и перезарядки.
+- **Центр (`Center`):** динамический фосфорный прицел + подсказка навеса `[E]/[F]` (включая уже живущее на `ecedd1e4` «ОТКРЫТЬ СЕЙФ № N»!) + аварийное табло Самосбора.
 
 ---
 
-### 5.3. Планшет «Опись вещевого довольствия» (`src/render/inventory_ui.*` `[MODIFY]`)
+### 5.3. Новые и доработанные экраны Базиса S34 (`core-closure.md` Б5, Б8, Б11, Б12, Б13, Б16, Б20)
 
-1. **Закрытие бага частичного бартера стопок (`NEXT_SESSION.md:287-291`):**
-   - В `InvUiPolicy` (`src/render/inventory_ui.h:70-71`) заменяем `uint64_t ownMarks / otherMarks` на `const std::uint16_t* ownOfferQty` / `const std::uint16_t* otherOfferQty` (64 элемента, `0` = не в сделке, `1..count` = точное число штук в оффере!).
-   - В `InvUiRequest` добавляем `std::uint16_t qty = 0` (`Kind::SetOwnOfferQty`, `Kind::SetOtherOfferQty`).
-   - **UX без боли:** клик / `Enter` по стопке ставит всю стопку (1 действие!), **колёсико мыши или `[+]/[-]`** меняет количество поштучно, `Shift+Click` ставит **ровно половину стопки** (`count / 2`). В правом нижнем углу помеченной клетки янтарным цветом пишется `15/60`!
-2. **Явная маркировка рук `ЛКМ` / `ПКМ` / `БРН`:** вместо одинаковых уголков (`inventory_ui.cpp:206-211`) рисуем в верхнем левом углу ячейки чёткий бейдж `[Л]`, `[П]` или `[Б]` (фосфор/янтарь), чтобы за доли секунды видеть раскладку рук.
-3. **Диегетическое чтение дневников и протоколов (`isNote || isDoc`):** карточка документа (`inventory_ui.cpp:383-418`) оформляется как **архивный бланк КГБ/ЖЭК** с шапкой «СОВ. СЕКРЕТНО // БЛОК-АРХИВ», пунктирной перфорацией и чистой прокруткой без обрезания слов.
+> **Единый принцип всех S34-экранов (`src/app/ui_shell.h`):** строго одно окно за раз (`UiShell::toggle`), `0` скруглений, `0` дублирования состояния мира (окна только читают живые таблицы мира и возвращают простой `Request`), клавиши-тумблеры задаются через `KeybindTable` (никакого хардкода). Расширяем `enum class UiWindow` двумя значениями: **`Journal`** (Б11, по умолчанию `J`) и **`Character`** (Б8+Б5, по умолчанию `C`).
+
+#### 5.3.1. Б12 + Б20: частичный бартер стопок, карточки экземпляров и заряд (`[MODIFY]` `src/render/inventory_ui.h/.cpp`)
+
+1. **Закрытие Б12 (торг частью стопки без ломки политики `InvUiPolicy`):**
+   - В `InvUiPolicy` (`src/render/inventory_ui.h:42-43`) заменяем битовые маски `uint64_t ownMarks / otherMarks` на массивы количества в оффере `const std::uint16_t* ownOfferQty` / `const std::uint16_t* otherOfferQty` (`64` слота; `0` = не в сделке, `1..slot.count` = точное число штук).
+   - В `InvUiRequest` добавляем `std::uint16_t qty = 0;` и два вида запроса `SetOwnOfferQty`, `SetOtherOfferQty`.
+   - **Живой тактильный UX (0 бюрократии):**
+     * Обычный клик / `Enter` — кладёт в сделку всю стопку (или снимает, если уже в сделке).
+     * `Shift + клик` — ровно **половина** стопки (`max(1, count / 2)`).
+     * Колёсико мыши или клавиши `[-]` / `[+]` на выделенной клетке — крутят количество по `1` (с `Shift` — по `10`), плюс кнопка `[1] [½] [ВСЕ]` в нижней полосе сделки для тех, кто играет с тачпада.
+     * В правом нижнем углу помеченной клетки янтарём выводится `15/60` (вместо сухой рамки).
+2. **Доводка Б20 и читаемости сетки (`inventory_ui.cpp:192-200, 350-414`):**
+   - Карточки процедурных экземпляров (`№ N · этаж F`) **уже работают** на `inventory_ui.cpp:350-362`! Дополняем карточку предмета отображением **заряда / остатка ресурса из `ItemSlot::pad_`** (батарейка фонарика, ёмкость фляги, прочность инструмента) компактной шкалой `ЗАРЯД 74%` без создания новых полей в сейве.
+   - Вместо одинаковых уголков на экипированных клетках (`:192-200`) ставим чёткий 1-буквенный бейдж в левом верхнем углу: **`[Л]`** (левая рука), **`[П]`** (правая), **`[Б]`** (броня).
+   - Архивные записки (`:374-414`) оформляем как лаконичный служебный бланк с заголовком, тонкой горизонтальной отбивкой и честным переносом слов без обрезания.
+
+#### 5.3.2. Б13: окно диалога по узлам (`dialogues.csv`) с портретами из ГигаХруща 1 (`[MODIFY]` `src/render/conversation_ui.h/.cpp`)
+
+> **Прямое решение владельца (`core-closure.md §Б13`):** для портретов собеседников в диалоге используем **готовые спрайты художника из ГигаХруща 1** (13 открытых лиц, **без `WORKER69`** — его без отдельного слова владельца не трогаем). Строка в `dialogues.csv` / таблице диалогов хранит имя портрета строкой; в C++ не должно быть ни одного зашитого имени файла или персонажа!
+
+- **Загрузчик портретов (`[NEW]` `src/render/portrait_cache.h/.cpp`):** переносим 13 PNG-портретов в `assets/portraits/` (`dist/data/portraits/`), грузим лениво по строковому ключу из таблицы в `ImTextureID` (nearest-фильтрация, чёткий пиксель-арт, обязательный `mem_tally`/`mem_untally`!). Если строка не задала портрет — рисуем строгий служебный плейсхолдер «СИГНАЛ НЕТ» в том же квадрате `128×128 px`, без креша.
+- **Компоновка окна «КАНАЛ СВЯЗИ // ДИАЛОГ» (чёткая служебная сетка 0 скруглений):**
+  - **Верхняя полоса:** слева **портрет `128×128 px`** в тонкой рамке `draw_kipia_frame`; справа — имя, фракция, отношение (`СВОЙ / НЕЙТРАЛ / ВРАЖДЕБЕН` цветом) и **текст текущего узла** (крупный разборчивый моноширинный шрифт, перенос по словам).
+  - **Нижняя полоса (1–4 пронумерованных ответа `[1]..[4]`):**
+    * Ответ, прошедший `cond_eval` — яркий фосфор P1, кликабелен мышью и цифрами `1..4`.
+    * Ответ, у которого условие не выполнено (например, мало ловкости `agile` или нет ключа `own_item`) — **виден приглушённым** с короткой янтарной пометкой условия справа (`[ТРЕБ: ЛОВ >= 2]` / `[НЕТ ПРЕДМЕТА]`), чтобы игрок понимал мир, а не тыкался вслепую!
+    * Переходы в **«Торг» (Б12)**, **принятие/сдача желания (Б11)** и **«Закончить» (`Esc`)** срабатывают мгновенно за 1 нажатие, без промежуточных окон-матрёшек.
+
+#### 5.3.3. Б11: журнал желаний (`J`, `UiWindow::Journal`, `[NEW]` `src/render/journal_ui.h/.cpp`)
+
+> **Закон `core-closure.md §Б11`:** журнал — это **чистый read-only вид поверх таблицы желаний мира**, отфильтрованный по `executor == playerHandle`! **Ноль собственного хранилища**, ноль копий текста и ноль флагов «квест выполнен» отдельно от `cond_eval`.
+
+- **Двухколоночная служебная таблица «ЖУРНАЛ ПОРУЧЕНИЙ [J]»:**
+  - **Левая колонка (список активных желаний):** короткое название поручения + маркер статуса в 1 символ (`[•]` в работе, `[✓]` условие `cond_eval` уже выполнено — можно нести сдавать!, `[!]` просрочено/заказчик мёртв).
+  - **Правая колонка (карточка выбранного желания):**
+    * **Заказчик:** имя из `NpcPool` по `NpcHandle` + этаж/комната; если `NpcHandle` уже недействителен или владелец погиб — явная пометка **`† ПОГИБ`** красным (игрок не тратит полчаса на поиски мёртвого NPC!).
+    * **Цель (`ObjectRef`):** расшифровка цели по её реальному типу — предмет или конкретный экземпляр Б20 (`ключ № 14 · этаж 6`), комната/сектор или персона по `NpcHandle`.
+    * **Условие и награда:** живое значение `cond_eval` прямо на текущем тике + обещанная награда (предмет/патроны/услуга).
+  - Если активных желаний нет — одна спокойная строка `АКТИВНЫХ ПОРУЧЕНИЙ НЕТ`, без пустых рамко-скелетов.
+
+#### 5.3.4. Б8 + Б5: бланк перков и панель эффектов (`C`, `UiWindow::Character`, `[NEW]` `src/render/character_ui.h/.cpp`)
+
+> **Жёсткая граница `core-closure.md §6`:** **НИКАКОГО дерева перков, стрелок-связей и графов прокачки!** Перки З5 (`data/perks.csv`, 128-битная маска `RpgStats::perks`) — это **плоский служебный бланк выбора**, который читает `perk_points(rpg)`, `has_perk(rpg, p)` и маску доступности `perks_allowed` (`PerkMask`, выводимую из `cond_eval`).
+
+- **Левая половина бланка («ЛИЧНОЕ ДЕЛО // ХАРАКТЕРИСТИКИ»):**
+  - Уровень, шкала XP (`rpg.xp / xp_for_level(rpg.level)`), грузоподъёмность (`carry_capacity_g`), `HP / max_hp`, `PSI / max_psi`.
+  - Три строки атрибутов **`СИЛ` / `ЛОВ` / `ИНТ`** с кнопками `[+]` (активны только при `rpg.attrPoints > 0`) и расшифровкой реального эффекта (`+4 кг`, `+1% HP`, разброс, скорость, множитель XP).
+  - **Блок активных и стоячих эффектов (Б5):** список всех тикающих слотов `EffectSlots` (имя из `effects.csv` + оставшееся время `мм:сс`) и стоячих эффектов (голод, перегруз, укрытие зоны З9) + компактная сводка итоговых свёрнутых величин `body_quantity` (скорость, шум, урон, защита) — игрок видит **почему** он сейчас бежит медленнее или стреляет точнее!
+- **Правая половина («НАВЫКИ И ПЕРКИ»):**
+  - Заголовок со счётчиком доступных очков: `ДОСТУПНО ОЧКОВ: N` (горит янтарём при `N > 0`, и на HUD в этот момент загорается тихая метка `[C] +ПЕРК`).
+  - Плоский прокручиваемый список строк из `data/perks.csv` с тремя визуальными состояниями:
+    1. **Взят (`has_perk`)** — отмечен `[✓]` спокойным зелёным фосфором.
+    2. **Доступен (`perk_in(allowed, p) && points > 0`)** — подсвечен янтарём, выбирается кликом + `[ВЗЯТЬ]` (вызывает единственную дверь `take_perk(rpg, p, allowed)`).
+    3. **Недоступен** — приглушённый серый с короткой строкой условия из `perks.csv`, без всяких «замков с цепочками» и без визуального мусора.
+
+#### 5.3.5. Б16: цикл забега — экран смерти → главное меню → продолжить (`[MODIFY]` `src/app/main.cpp:8702-8833`)
+
+Проверено по живому `src/app/main.cpp:8702-8833` и `core-closure.md §Б16`:
+1. **В `AppScreen::Pause` (`main.cpp:8702-8750`):** добавляем кнопку **«В главное меню»** — перед выходом в `AppScreen::Menu` она пишет автосейв на диск (то же самое делаем при выходе из игры по крестику/команде `quit`, чтобы прогресс никогда не терялся).
+2. **4 честные точки автосейва (Б16):** (1) старт нового забега, (2) приезд лифта на этаж, (3) окончание волны Самосбора, (4) выход в меню / закрытие окна. **При смерти автосейв НЕ пишется** — иначе «Продолжить» загружало бы мёртвое тело!
+3. **Честный экран смерти `AppScreen::RunOver` (`main.cpp:8753-8833`):**
+   - Снимаем тихое автоматическое вселение камеры в случайного жителя при гибели игрока (режим «наблюдателя/переселения» остаётся опцией/консолью, но по умолчанию смерть тела ведёт прямо на экран смерти!).
+   - **Сносим 3-й слой ручных скан-линий** (`main.cpp:8758-8761`).
+   - Показываем лаконичный протокол гибели по `RunLedger` + `simTick` (прожито циклов/вахт, пройдено этажей, убито, причина смерти) и ровно три чётких действия:
+     * **«ПРОДОЛЖИТЬ С АВТОСЕЙВА»** (Primary CTA янтарём, если автосейв существует на диске)
+     * **«НОВЫЙ ЗАБЕГ»**
+     * **«В ГЛАВНОЕ МЕНЮ»**
 
 ---
 
 ### 5.4. Настраиваемый HDR-постпроцесс `shaders/post_pass.frag` (`[MODIFY]`)
 
-Теперь `sSceneColor` несёт **честный линейный HDR `[0 .. 16+]`** (§3.4)! Расширяем `PostPush` (`vk_renderer.cpp:21-25`, 48 Б → **64 Б**, запас до 128 Б ещё 64 Б):
-- `params0`: `x = simTimeSec`, `y = samosborPulse`, `z = crtPreset (0..3)`, `w = chromaticAberration`
-- `params1`: `x = curvature`, `y = scanlineIntensity`, `z = vignettePower`, `w = phosphorWash`
-- `params2` (`[NEW]`): `x = bloomStrength`, `y = hitStun [0..1]`, `z = shelterFactor (1=снаружи, 0.25=в гермо)`, `w = ditherScale`
-- `resolution`: `xy = w, h`, `zw = 1/w, 1/h`
+После унификации цветового тракта (§3.4) `sSceneColor` несёт **честный линейный HDR `[0 .. 16+]`**.
+- **Исправляем настенные часы:** в [`src/render/vk_renderer.cpp:648`](../src/render/vk_renderer.cpp#L648) заменяем `SDL_GetTicks() / 1000.0f` на детерминированное сим-время `simTick * kSimDt` — два запуска `--shot` на одном тике дают бит-в-бит одинаковый кадр!
+- Расширяем `PostPush` (`vk_renderer.cpp:21-25`, `48 Б → 64 Б`, до пола 128 Б остаётся ещё 64 Б):
+  - `params0`: `x = simTimeSec`, `y = samosborPulse`, `z = crtPreset (0..3)`, `w = chromaticAberration`
+  - `params1`: `x = curvature`, `y = scanlineIntensity`, `z = vignettePower`, `w = phosphorWash`
+  - `params2` (`[NEW]`): `x = bloomStrength`, `y = hitStun [0..1]`, `z = shelterScale (1.0 снаружи, 0.25 внутри гермы З9)`, `w = ditherScale`
+  - `resolution`: `xy = w, h`, `zw = 1/w, 1/h`
 
-**4 пресета ЭЛТ в Settings → Графика (чтобы глаза не уставали при долгих сессиях):**
+**4 пресета ЭЛТ в Settings → Графика (чтобы не уставали глаза при долгих забегах):**
 - **0 — «Чёткий (без ЭЛТ)»:** кривизна 0, скан-линии 0, ХА 0 — только мягкий HDR-блум, ACES, sRGB и треугольный R2-дизеринг (идеально для чувствительных глаз и чистых промо-скринов).
-- **1 — «КИПиА (рекомендуемый дефолт)»:** микрокривизна `0.015`, деликатные скан-линии `0.14`, ХА `0.0012`, фосфор `0.018`, виньетка `0.22` — **атмосфера советского монитора без усталости глаз!**
-- **2 — «Старый кинескоп»:** кривизна `0.042`, скан-линии `0.32`, триада RGB, ХА `0.0035`, фосфор `0.045`, сильное гало.
-- **3 — «Плёнка VHS»:** мягкий горизонтальный сдвиг цветности + зерно плёнки (отлично для трейлера!).
+- **1 — «КИПиА (дефолт)»:** микрокривизна `0.015`, деликатные скан-линии `0.14`, ХА `0.0012`, фосфор `0.018`, виньетка `0.22`.
+- **2 — «Старый кинескоп»:** кривизна `0.042`, скан-линии `0.32`, RGB-триада, ХА `0.0035`, фосфор `0.045`.
+- **3 — «Плёнка VHS»:** мягкий сдвиг цветности + зерно плёнки (для трейлерных врезок).
 
 ```glsl
 // [MODIFY] shaders/post_pass.frag — Единый линейный HDR -> Soft Bloom -> ACES -> CRT -> sRGB -> R2 Dither
@@ -1288,7 +1274,7 @@ layout(location = 0) in vec2 vNdc;
 layout(location = 1) in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
-layout(binding = 0) uniform sampler2D sSceneColor; // ЛИНЕЙНЫЙ HDR R16G16B16A16_SFLOAT!
+layout(binding = 0) uniform sampler2D sSceneColor; // линейный HDR R16G16B16A16_SFLOAT
 
 layout(push_constant) uniform PostPush {
     vec4 params0;    // x = simTimeSec, y = samosborPulse, z = crtPreset (0..3), w = chromAberr
@@ -1306,9 +1292,8 @@ float hash11(float p) {
     return fract(p);
 }
 
-// 13-точечный изотропный мягкий HDR-блум (заменяет старый 8-тап «крестовой ореол» V-01!)
+// 12-точечный изотропный линейный HDR-блум (заменяет старый крест по sRGB в V-01)
 vec3 sample_soft_hdr_bloom(vec2 uv, vec2 invRes) {
-    // 2 кольца (радиусы 1.5 px и 3.8 px) в линейном HDR: блумит только > 1.05 (лампы, неон, вспышки)!
     const vec2 offs[12] = vec2[](
         vec2( 1.5,  0.0), vec2(-1.5,  0.0), vec2( 0.0,  1.5), vec2( 0.0, -1.5),
         vec2( 1.2,  1.2), vec2(-1.2,  1.2), vec2( 1.2, -1.2), vec2(-1.2, -1.2),
@@ -1323,7 +1308,6 @@ vec3 sample_soft_hdr_bloom(vec2 uv, vec2 invRes) {
     for (int i = 0; i < 12; ++i) {
         vec3 s = texture(sSceneColor, clamp(uv + offs[i] * invRes, vec2(0.001), vec2(0.999))).rgb;
         float lum = dot(s, vec3(0.2126, 0.7152, 0.0722));
-        // Мягкое колено выше 0.95 linear HDR (никакого ореола вокруг белых стен!)
         float soft = max(lum - 0.95, 0.0);
         float w = soft / (lum + 1e-4) * clamp(soft * 0.85, 0.0, 2.5);
         acc += s * (w * wts[i]);
@@ -1346,10 +1330,9 @@ vec3 dither_triangular_8bit(vec2 fragCoord, float timeSec) {
 void main() {
     vec2 uv = vUv;
     float timeSec = pc.params0.x;
-    float samosbor = clamp(pc.params0.y, 0.0, 1.0) * pc.params2.z; // в гермокомнате 0.25x!
+    float samosbor = clamp(pc.params0.y, 0.0, 1.0) * pc.params2.z;
     bool crtOn = (pc.params0.z > 0.5);
 
-    // 1. Кривизна кинескопа (только при crtPreset >= 1 и curvature > 0)
     if (crtOn && pc.params1.x > 0.0001) {
         vec2 cc = uv * 2.0 - 1.0;
         float dist = dot(cc, cc);
@@ -1361,7 +1344,6 @@ void main() {
         }
     }
 
-    // 2. Горизонтальный срыв синхронизации (VHS tear) во время Самосбора / пси-удара
     float tearPower = samosbor * 0.8 + pc.params2.y * 0.6;
     if (tearPower > 0.05) {
         float band = floor(uv.y * 36.0 + timeSec * 14.0);
@@ -1371,7 +1353,6 @@ void main() {
         }
     }
 
-    // 3. Линейная HDR-выборка + радиальная ХА (усиливается от оглушения и Самосбора)
     float caStr = (crtOn ? pc.params0.w : 0.0) + samosbor * 0.0045 + pc.params2.y * 0.006;
     vec3 hdr;
     if (caStr > 0.0001) {
@@ -1384,27 +1365,21 @@ void main() {
         hdr = texture(sSceneColor, uv).rgb;
     }
 
-    // 4. Честный линейный HDR-блум (до тонмаппинга!)
-    vec2 invRes = pc.resolution.zw;
     if (pc.params2.x > 0.001) {
-        hdr += sample_soft_hdr_bloom(uv, invRes) * pc.params2.x;
+        hdr += sample_soft_hdr_bloom(uv, pc.resolution.zw) * pc.params2.x;
     }
 
-    // 5. Единый ACES Filmic Tonemap -> sRGB (ОДНО место на весь рендер! Гейт Spec 04 §5.4)
-    vec3 mapped = aces_filmic(hdr);
-    vec3 col = pow(mapped, vec3(1.0 / kGamma));
+    vec3 col = pow(aces_filmic(hdr), vec3(1.0 / kGamma));
 
-    // 6. Эффекты советского ЭЛТ (скан-линии, триада, виньетка, фосфор P1)
     if (crtOn) {
         float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
         float scanDepth = pc.params1.y * clamp(1.0 - lum * 0.70, 0.04, 0.40);
         col *= (1.0 - scanDepth * (0.5 + 0.5 * sin(gl_FragCoord.y * 3.14159265)));
 
-        if (pc.params0.z >= 1.5) { // триада только на пресетах 2 («Старый кинескоп») и 3
+        if (pc.params0.z >= 1.5) {
             float tx = mod(gl_FragCoord.x, 3.0);
-            vec3 triad = (tx < 1.0) ? vec3(1.03, 0.98, 0.98)
-                       : ((tx < 2.0) ? vec3(0.98, 1.03, 0.98) : vec3(0.98, 0.98, 1.03));
-            col *= triad;
+            col *= (tx < 1.0) ? vec3(1.03, 0.98, 0.98)
+                 : ((tx < 2.0) ? vec3(0.98, 1.03, 0.98) : vec3(0.98, 0.98, 1.03));
         }
 
         vec2 vigUv = uv * (1.0 - uv);
@@ -1412,7 +1387,6 @@ void main() {
         col += vec3(0.349, 0.949, 0.400) * (pc.params1.w * pow(clamp(lum, 0.0, 1.0), 0.85) * 0.45);
     }
 
-    // 7. Финальный треугольный R2-дизеринг (убивает 8-битный бандинг в чёрном тумане!)
     col += dither_triangular_8bit(gl_FragCoord.xy, timeSec) * pc.params2.w;
     outColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
@@ -1425,71 +1399,61 @@ void main() {
 ## 6. 100% ПРОЦЕДУРНАЯ АУДИО-ФИЗИКА И АКУСТИКА ТОРА (DSP 48 КГЦ БЕЗ СЭМПЛОВ)
 
 > **Неприкосновенные законы аудио-архитектуры GigaHrush 2:**
-> 1. **Ноль внешних аудиофайлов (0 `.wav`/`.ogg`, 0 `new`/`std::vector` в DSP, 0 исключений):** вся звуковая картина рождается математикой 48 кГц в `giga_audio` поверх существующих примитивов [`src/audio/dsp_math.h`](../src/audio/dsp_math.h).
-> 2. **Строго «звук из физики, никогда из ввода» (`CANON.md` S11, `audio.md`):** единственная дверь из геймплея в пространственный звук — [`NoiseField`](../src/game/noise.h) + физические поля мира (`dangerField`, `SamosborState`, габариты `Room`, статус гермоукрытия, скорость кабины лифта).
-> 3. **Тороидальная честность (`wrap_delta_f`):** расстояние, панорама и субвоксельный луч окклюзии `sub_thickness_cells` всегда берутся по кратчайшему торовому образу на 256 м.
+> 1. **Ноль внешних аудиофайлов (0 `.wav`/`.ogg`, 0 `new`/`std::vector` в DSP, 0 исключений):** вся звуковая картина рождается математикой 48 кГц в `giga_audio` поверх уже существующих примитивов [`src/audio/dsp_math.h`](../src/audio/dsp_math.h).
+> 2. **Строго «звук из физики, никогда из ввода» (`CANON.md` S11, `audio.md`):** единственная дверь из геймплея в пространственный звук — [`NoiseField`](../src/game/noise.h) + физические поля мира (`dangerField`, `SamosborState`, габариты `Room`, эффект укрытия зоны З9, состояние щитков, скорость кабины лифта).
+> 3. **Тороидальная честность (`wrap_delta_f`):** расстояние, панорама и субвоксельный луч материальной окклюзии всегда берутся по кратчайшему торовому образу на 256 м.
 
 ---
 
-### 6.1. Интеграция с 32-голосым стерео `AudioMixer` и `NoiseField` (без роста памяти!)
+### 6.1. Интеграция с `AudioMixer` и `NoiseField` + починка 4 мёртвых голосов и write-only дистанций
 
-Используем **уже существующий пустой байт 31** в 32-байтной структуре `Noise` (`src/game/noise.h:123`) и **уже существующее поле `customParam`** в `SpatialVoice` (`src/audio/audio_types.h:55`):
+На `HEAD ecedd1e4` в аудио-слое висят три конкретных бага, которые слышно прямо сейчас — и все три чинятся хирургически, без роста памяти:
 
-1. **`src/game/noise.h` `[MODIFY]`:**
-   - Переименовываем `std::uint8_t pad_ = 0;` → `std::uint8_t detail = 0;` (`sizeof(Noise)` **остаётся ровно 32 байта**, `static_assert` зелёный!).
-   - В `NoiseProfile` добавляем `std::uint8_t detail = 0;` (передаётся в `Noise::detail`).
-   - Расширяем `enum class NoiseSource` (append-only!) четырьмя недостающими физическими событиями:
-     * `CarveCrack` — скол/обвал бетона (`detail`: 0 = бетон/плита, 1 = стекло, 2 = металл, 3 = осыпь рубла)
-     * `Ricochet` — удар ниже порога прочности S16.5 / рикошет пули (`detail`: 0 = бетон-цок, 1 = сталь-дзинь, 2 = дерево/глухой)
-     * `LiftMove` — механический удар/стоп/трос лифта (`detail`: 0 = пуск лебёдки, 1 = лязг стопа, 2 = скрежет троса)
-     * `ShiftHorn` — гудок смены вахты от пропа-ревуна S15.3
-2. **`src/audio/audio_types.h` `[MODIFY]`:**
-   - Добавляем соответствующие `SoundId`: `CarveCrack`, `Ricochet`, `LiftMachinery`, `ShiftHorn`.
-   - В `SpatialVoice` добавляем два компактных внутренних состояния фильтра (`StateVariableFilter svf;` — 28 Б POD, `float envState = 0.0f;` — 4 Б), чтобы сложные генераторы (шаги в воде, клац затвора, металлический рикошет, обвал бетона) строили **настоящую резонансную полосовую фильтрацию без единой аллокации**! (32 голоса × 32 Б = всего **1 КиБ**!)
-3. **`src/audio/audio_system.cpp` `[MODIFY]`:**
-   - В `process_noise_events()` прокидываем `static_cast<float>(n.detail)` в `mixer_.play_spatial_sound(..., customParam)`.
-   - Поднимаем буфер `kTargetQueuedBytes` с `2048` (~42 мс) до `3072` сэмплов (~64 мс) для иммунитета к единичным хитчам кадра.
+1. **Оживляем 4 недостижимых голоса (`[MODIFY]` [`src/audio/audio_system.cpp:79-105`](../src/audio/audio_system.cpp#L79-L105), `src/game/combat.cpp`):**
+   - В `AudioMixer::synthesize_spatial_voice_sample()` (`audio_mixer.cpp:114-215`) уже написан DSP для `MonsterGrowl`, `ElectricSpark`, `ItemPickup` и `MeleeHit` — но три первых вообще забыли добавить в `switch` `process_noise_events()`, а `NoiseSource::Melee` никто в игре не публикует!
+   - Подключаем все 3 ветки в `process_noise_events()` (добавив `NoiseSource::MonsterGrowl`, `ElectricSpark`, `ItemPickup`), а в `melee_step` (`combat.cpp`) публикуем `NoiseSource::Melee` с реальным радиусом замаха/попадания.
+2. **Чиним write-only `refDist`, `maxDist` и `rolloff` (`[MODIFY]` [`src/audio/spatial_audio.cpp:39-49, 93`](../src/audio/spatial_audio.cpp#L39-L49)):**
+   - Сейчас `play_spatial_sound()` (`audio_mixer.cpp:41-64`) честно записывает разные `refDist`/`maxDist`/`rolloff` на каждый тип звука, но `spatial_evaluate_geom()` их **игнорирует**, подставляя жёсткие константы `1.5 м / 48.0 м / 1.0`. Из-за этого тихий шаг и грохот взрыва затухают по одной линейке!
+   - Передаём `v.refDist`, `v.maxDist`, `v.rolloff` напрямую в `spatial_evaluate_geom()`: шаги мягко уходят на 8–14 м, а выстрел АК и взрыв TNT раскатываются на 60–90 м с реалистичным спадом.
+3. **Задействуем пустой байт `Noise::pad_` (`src/game/noise.h:46`) и `SpatialVoice::customParam` (`src/audio/audio_types.h:53`):**
+   - В [`src/game/noise.h:46, 74`](../src/game/noise.h#L46) переименовываем `pad_` → **`std::uint8_t detail = 0;`** (`sizeof(Noise)` остаётся ровно 32 Б!) и добавляем `detail` в `NoiseProfile`.
+   - Append-only расширяем `NoiseSource` / `SoundId` на 4 события: `CarveCrack` (`detail`: 0 бетон, 1 стекло, 2 металл, 3 осыпь рубла), `Ricochet` (`detail`: 0 бетон-цок S16.5, 1 сталь-дзинь, 2 глухой), `LiftMove` (`detail`: 0 пуск, 1 стоп, 2 трос), `ShiftHorn` (гудок смены вахты S15.3).
+   - В `SpatialVoice` добавляем компактный POD-фильтр `StateVariableFilter svf;` (28 Б) + `float envState = 0.0f;` (4 Б; итого `32 × 32 Б = 1 КиБ` на весь микшер — 0 аллокаций!).
+   - В [`src/audio/audio_system.cpp:155`](../src/audio/audio_system.cpp#L155) поднимаем целевую очередь `kTargetQueuedBytes` с `2048` (~42 мс) до `3072` сэмплов (~64 мс), чтобы одиночный хитч кадра не давал треск буфера.
 
 ---
 
 ### 6.2. Готовые C++23 DSP-генераторы (48 кГц, 0 аллокаций, совместимы с `audio_mixer.cpp`)
 
-Ниже — готовые замены и дополнения для `AudioMixer::synthesize_spatial_voice_sample(SpatialVoice& v, float& outMono)` в [`src/audio/audio_mixer.cpp`](../src/audio/audio_mixer.cpp). Все функции используют уже имеющиеся `splitmix32_fsym`, `fast_tanh`, `StateVariableFilter`, `kTwoPi`, `kAudioSampleRate`.
+Ниже — готовые генераторы для `AudioMixer::synthesize_spatial_voice_sample()` в [`src/audio/audio_mixer.cpp:114`](../src/audio/audio_mixer.cpp#L114) на уже живущих примитивах `splitmix32_fsym`, `fast_tanh`, `StateVariableFilter`, `kTwoPi`, `kAudioSampleRate`.
 
 #### 1. Четыре физических класса шагов по материалу пола (`SoundId::Footstep`, `detail = 0..3`)
 
-Материал под стопой классифицируется в `encumbrance_step()` (§4.2) чистой функцией от `kMatFamily[floorMat]` и наличия жидкости/пятна (S16):
-- `0` = **Бетон / камень / асфальт / щебень** (`concrete`, `plaster`, `asphalt`, `rubble`)
+Материал под стопой классифицируется в `encumbrance_step()` (§4.3) чистой функцией от `kMatFamily[floorMat]`, `kMatPhase[floorMat]` и пятна `StainRGB`:
+- `0` = **Бетон / камень / асфальт / щебень** (`concrete`, `plaster`, `asphalt`, `rubble_*`)
 - `1` = **Рифлёный металл / решётка / сталь** (`tread`, `factory_wall`, `pipe_metal`, `rust`, `door_steel`)
-- `2` = **Вода / лужа / моча** (в клетке `kMatPhase == 1u`, `water`/`urine`)
-- `3` = **Кровавая жижа / биослой / слизь** (`stainAmt > 0.35` или `meat_wall`/`black_rot`)
+- `2` = **Жидкость / лужа** (`kMatPhase == 1u`: `water` #3, `urine` #22, `acid` #23, `fuel` #27)
+- `3` = **Кровавая жижа / биослой** (`blood` #25, `stainAmt > 0.35`, будущий `kFamBio`)
 
 ```cpp
 // [NEW] src/audio/audio_mixer.cpp — 4 класса процедурных шагов по физическому материалу
-// В play_spatial_sound при инициализации Footstep:
-//   totalSamples: concrete=0.065s, metal=0.110s, water=0.140s, viscera=0.120s
-//   v.svf.reset() и первичная настройка полосового фильтра под материал!
 inline float synth_footstep(SpatialVoice& v, float t, float progress) noexcept {
     const int surf = static_cast<int>(v.customParam + 0.5f) & 3;
-    // Небольшой детерминированный разброс тона между левой/правой ногой и шагами
     const float pitchVar = 0.90f + 0.20f * (static_cast<float>(v.seed & 0xFFu) / 255.0f);
     const float white = splitmix32_fsym(v.seed);
 
     switch (surf) {
-    case 0: { // БЕТОН / ЩЕБЕНЬ: глухой каблук (85 Гц) + хруст мелкого песка (2.4 кГц)
+    case 0: { // БЕТОН / ЩЕБЕНЬ: глухой каблук (88 Гц) + перекат носка + хруст песка (2.4 кГц)
         const float heel = std::exp(-t / 0.009f) * std::sin(kTwoPi * (88.0f * pitchVar) * t);
-        // Повторный микро-перекат носка через 14 мс
         const float toeT = t - 0.014f;
         const float toe = (toeT > 0.0f)
             ? std::exp(-toeT / 0.007f) * std::sin(kTwoPi * (145.0f * pitchVar) * toeT) * 0.45f
             : 0.0f;
-        // Песок/крошка: модулированный гранулярный шум
         const float gritGate = (splitmix32_f01(v.seed) > 0.65f) ? 1.0f : 0.25f;
         const float grit = v.svf.process_bp(white * gritGate) * std::exp(-t / 0.022f);
         return 0.58f * heel + 0.32f * toe + 0.42f * grit;
     }
-    case 1: { // РИФЛЁНЫЙ МЕТАЛЛ / РЕШЁТКА (Блейм, техэтажи): звонкий модальный clang!
-        // Негармонические моды стальной пластины: f0, 1.58*f0, 2.31*f0, 3.47*f0
+    case 1: { // РИФЛЁНЫЙ МЕТАЛЛ / РЕШЁТКА (Блейм, техэтажи): звонкие моды стальной плиты
         const float f0 = 310.0f * pitchVar;
         const float modes =
             0.45f * std::sin(kTwoPi * f0 * t) * std::exp(-t / 0.042f) +
@@ -1499,18 +1463,16 @@ inline float synth_footstep(SpatialVoice& v, float t, float progress) noexcept {
         const float impact = std::exp(-t / 0.003f) * white;
         return fast_tanh(0.85f * modes + 0.45f * impact);
     }
-    case 2: { // ВОДА / ЛУЖА / МОЧА: всплеск + восходящие пузырьки резонанса Миннарта!
+    case 2: { // ЖИДКОСТЬ / ЛУЖА: всплеск + восходящий резонанс пузырьков Миннарта
         const float splashEnv = std::exp(-t / 0.048f) * (1.0f - std::exp(-t / 0.004f));
-        // Скользящая вверх частота всплеска (характерный «члюп-брызг»)
         const float fSweep = (520.0f + 1650.0f * progress) * pitchVar;
         const float bubble = std::sin(kTwoPi * fSweep * t) * std::exp(-t / 0.032f) * 0.28f;
-        const float spray = v.svf.process_bp(white) * splashEnv; // svf на 1800 Гц, Q=1.4
+        const float spray = v.svf.process_bp(white) * splashEnv; // svf 1800 Гц, Q=1.4
         const float sub = std::exp(-t / 0.012f) * std::sin(kTwoPi * 110.0f * t) * 0.30f;
         return 0.65f * spray + bubble + sub;
     }
     case 3:
-    default: { // КРОВАВАЯ ЖИЖА / БИОСЛОЙ: вязкий чмок + влажное отлипание подошвы!
-        // Сначала мягкий удар, затем через 35 мс — вязкий «чмок» отлипания (спад частоты)
+    default: { // КРОВАВАЯ ЖИЖА / БИОСЛОЙ: вязкий шлёпок + отлипание подошвы через 36 мс
         const float squish = v.svf.process_bp(white) * std::exp(-t / 0.028f) * 0.55f; // svf 650 Гц, Q=3.2
         const float peelT = t - 0.036f;
         float peel = 0.0f;
@@ -1525,33 +1487,28 @@ inline float synth_footstep(SpatialVoice& v, float t, float progress) noexcept {
 }
 ```
 
-#### 2. Выстрелы разных калибров + клац затвора + рикошет и «бесполезный цок» (S16.5) + обвал бетона
+#### 2. Выстрелы по калибрам + клац затвора + рикошет / «бесполезный цок» (S16.5) + обвал бетона
 
-`Noise::detail` для `WeaponFire` кодирует калибр из `RangedDef` (`0` = пистолет 9×18 ПМ, `1` = автомат 7.62×39 АК-47, `2` = дробовик 12к, `3` = энерго/пси-разряд):
+`Noise::detail` для `WeaponFire` берётся из `RangedDef` (`0` = 9×18 ПМ, `1` = 7.62×39 АК-47, `2` = 12к дробовик, `3` = пси/энерго):
 
 ```cpp
-// [NEW] src/audio/audio_mixer.cpp — Выстрелы по калибрам с ударным пиком и клацем затвора!
+// [NEW] src/audio/audio_mixer.cpp — выстрелы разных калибров с N-волной и затвором
 inline float synth_gunshot(SpatialVoice& v, float t) noexcept {
     const int cal = static_cast<int>(v.customParam + 0.5f) & 3;
     const float white = splitmix32_fsym(v.seed);
 
-    // Параметры по калибру: {fCrack, fPunch, tauNoise, boltDelaySec, fBolt}
     constexpr float kCrackF[4] = { 260.0f, 195.0f, 130.0f, 820.0f };
     constexpr float kPunchF[4] = { 120.0f,  85.0f,  58.0f, 160.0f };
     constexpr float kNoiseT[4] = { 0.032f, 0.058f, 0.095f, 0.075f };
-    constexpr float kBoltT[4]  = { 0.038f, 0.052f, 0.145f, 0.000f }; // у дробовика задержка цевья!
+    constexpr float kBoltT[4]  = { 0.038f, 0.052f, 0.145f, 0.000f }; // дробовик: задержка цевья
     constexpr float kBoltF[4]  = { 3200.f, 2450.f, 1650.f, 0.0f   };
 
-    // 1. Сверхзвуковая ударная волна (N-волна, 0..3 мс — мгновенный щелчок!)
     const float crack = std::exp(-t / 0.0022f) *
         fast_tanh(3.5f * std::sin(kTwoPi * kCrackF[cal] * t) + 1.8f * white);
-
-    // 2. Пороховой выхлоп (отфильтрованный шум с тяжёлым низом в грудь)
     const float bodyF = kPunchF[cal] * std::exp(-t / 0.045f) + 32.0f;
     const float punch = std::exp(-t / (kNoiseT[cal] * 1.15f)) * std::sin(kTwoPi * bodyF * t);
     const float blast = v.svf.process_lp(white) * std::exp(-t / kNoiseT[cal]);
 
-    // 3. Металлический клац затворной рамы (узнаваемая советская механика АК/ПМ!)
     float bolt = 0.0f;
     if (kBoltT[cal] > 0.0f) {
         const float bt = t - kBoltT[cal];
@@ -1564,19 +1521,17 @@ inline float synth_gunshot(SpatialVoice& v, float t) noexcept {
     return fast_tanh(0.85f * crack + 0.65f * blast + 0.55f * punch + bolt);
 }
 
-// [NEW] Рикошет пули и «бесполезный цок» при ударе ниже порога прочности S16.5!
+// [NEW] Рикошет пули и «бесполезный цок» при ударе ниже порога прочности S16.5
 inline float synth_ricochet(SpatialVoice& v, float t) noexcept {
     const int matClass = static_cast<int>(v.customParam + 0.5f) & 3;
     const float white = splitmix32_fsym(v.seed);
     const float pVar = 0.85f + 0.30f * (static_cast<float>(v.seed & 0xFFu) / 255.0f);
 
-    if (matClass == 0) {
-        // «Бесполезный цок» по бетону/камню: короткий сухой щелчок + каменный писк
+    if (matClass == 0) { // сухой каменный «цок»
         const float chip = std::exp(-t / 0.0035f) * white;
         const float ping = std::exp(-t / 0.018f) * std::sin(kTwoPi * (2350.0f * pVar) * t);
         return 0.65f * chip + 0.38f * ping;
     }
-    // Стальной рикошет (гермодверь / арматура): культовый нисходящий свист «вззз-ииу!»
     const float fWhine = (3800.0f * std::exp(-t / 0.095f) + 620.0f) * pVar;
     const float ring = std::sin(kTwoPi * fWhine * t) * std::exp(-t / 0.14f) *
                        (1.0f + 0.35f * std::sin(kTwoPi * 68.0f * t));
@@ -1588,17 +1543,14 @@ inline float synth_ricochet(SpatialVoice& v, float t) noexcept {
 inline float synth_carve_crack(SpatialVoice& v, float t) noexcept {
     const int sub = static_cast<int>(v.customParam + 0.5f) & 3;
     const float white = splitmix32_fsym(v.seed);
-    if (sub == 1) {
-        // Осколки стекла: серия звонких случайных высокочастотных импульсов (3.5..7.5 кГц)
+    if (sub == 1) { // стекло: высокочастотный звон осколков
         const float burst = (splitmix32_f01(v.seed) > 0.92f) ? 1.0f : 0.0f;
         v.envState = std::max(v.envState * 0.996f, burst * std::exp(-t / 0.18f));
         const float chime = std::sin(kTwoPi * (4200.0f + 2800.0f * splitmix32_f01(v.seed)) * t);
         return v.envState * (0.6f * chime + 0.4f * white);
     }
-    // Бетонный пролом и камнепад: низкий треск раскола + каскад падающих кусков рубла
     const float snap = std::exp(-t / 0.015f) * fast_tanh(2.5f * white);
     const float subBreak = std::exp(-t / 0.085f) * std::sin(kTwoPi * (74.0f - 32.0f * t) * t);
-    // Гранулярный каскад обломков (0.04 .. 0.38 с)
     const float grainHit = (splitmix32_f01(v.seed) > 0.985f) ? 0.9f : 0.0f;
     v.envState = std::max(v.envState * 0.994f, grainHit * std::exp(-t / 0.22f));
     const float rubble = v.svf.process_bp(white) * (0.25f * std::exp(-t / 0.16f) + 0.75f * v.envState);
@@ -1608,41 +1560,32 @@ inline float synth_carve_crack(SpatialVoice& v, float t) noexcept {
 
 ---
 
-### 6.3. Инфраструктура и хоррор: лифт, гермодверь, 50/100 Гц сеть, ревун вахты и нарастающий Самосбор
+### 6.3. Инфраструктура и хоррор: лифт, 50/100 Гц гул дросселей (`set_grid_intensity`), ревун вахты S15.3 и сирена С-40 с укрытием
 
 1. **Синтезатор кабины и шахты лифта (`LiftSynth` `[NEW]` в `src/audio/synth_lift.h/.cpp`):**
-   - Питается напрямую физическим состоянием поездки (`liftActive`, `liftSpeed01`, `liftArrivalBump` — строго `sim → audio`, 0 звуков из нажатий кнопок UI!):
-   - **Электродвигатель лебёдки:** пилообразно-треугольный тон `48 Гц → 118 Гц` пропорционально скорости кабины `liftSpeed01`, пропущенный через резонансный SVF (`380 Гц, Q=3.0`).
-   - **Натяжение стальных тросов:** медленный металлический стон (FM-модуляция `210 Гц ± 14 Гц` + периодический стук стыков направляющих рельсов каждые `0.42 с` при движении!).
-   - **Грохот стопа и открывания створок:** `NoiseSource::LiftMove` публикует тяжёлый гидравлический удар `55 Гц` + скрежет стальных роликов.
-2. **Усиление `AmbientDroneSynth` (`src/audio/synth_ambient.cpp` `[MODIFY]`):**
-   - Добавляем вход `set_samosbor_pressure(float pulse01, bool sheltered)`:
-     * При `pulse01 > 0` подключаем **нарастающий инфразвук давления (18.5 Гц + 27.3 Гц биения)** и **резонансную дрожь арматуры**, которые чувствуются физически на сабвуфере/наушниках ещё за 30 секунд до сирены!
-     * `gridIntensity_` перестаёт быть константой `0.8f` — читает реальную долю горящих ламп ближайшего щитка (`ShieldProgram`: в фазе «тьма» сетевой гул 100 Гц падает до `0.15`, а в фазе «пред-Самосбор» дроссели ЛБ-40 трещат в 4× чаще!).
-3. **Усиление `SirenSynth` (`src/audio/synth_siren.cpp` `[MODIFY]`):**
-   - Добавляем выходной 2-полюсный SVF-фильтр укрытия `shelterFilter_`:
-     * Снаружи (`sheltered == false`): срез `18 000 Гц`, уровень `1.0` — пронзительный рёв рупора С-40.
-     * Внутри закрытой гермокомнаты (`sheltered == true`): плавный переезд среза на **`240 Гц`**, уровень `0.38` — сквозь 20 см сталь гермодвери доносится **глухой утробный вой и вибрация переборок**!
-4. **Гудок смены вахты (`SoundId::ShiftHorn`, CANON S15.3):**
-   - При переходе `watch_watch_digit(tick) != prevWatchDigit` проп-ревун публикует `NoiseSource::ShiftHorn` (`radius = 48 м`). DSP синтезирует советский заводской тифон-ревун (два расстроенных медных рожка `146.8 Гц` и `185.0 Гц` + реверб шахты, длительность `2.8 с`).
+   - Читает только физическое состояние поездки (`liftActive`, `liftSpeed01`, `liftArrivalBump` — строго `sim → audio`, 0 звуков из кликов по кнопкам UI):
+   - Лебёдка (`48 Гц → 118 Гц` через резонансный SVF `380 Гц, Q=3.0`), металлический стон натянутых тросов (`210 Гц ± 14 Гц` FM + ритмичный стук стыков направляющих каждые `0.42 с`), и гидравлический удар стопа через `NoiseSource::LiftMove`.
+2. **Подключаем `AmbientDroneSynth::set_grid_intensity()` (`[MODIFY]` [`src/audio/audio_system.cpp:148`](../src/audio/audio_system.cpp#L148), `src/audio/synth_ambient.cpp`):**
+   - Сейчас метод `set_grid_intensity()` мёртвый — сетевой гул дросселей ЛБ-40 застыл на `0.8f`. Скармливаем ему реальную долю горящих ламп ближайшего щитка (`ShieldProgram`): когда щиток обесточен, 100 Гц гул проваливается до `0.15`, а в фазе пред-Самосбора дроссели трещат вчетверо чаще.
+   - Добавляем вход `set_samosbor_pressure(float pulse01, bool sheltered)`: ещё за 30 секунд до сирены в сабвуфере/наушниках начинает нарастать тревожный инфразвук (`18.5 Гц + 27.3 Гц` биения) и тихая дрожь арматуры.
+3. **Укрытие на сирене С-40 (`[MODIFY]` [`src/audio/audio_system.cpp:138-145`](../src/audio/audio_system.cpp#L138-L145), `src/audio/synth_siren.cpp`):**
+   - Сейчас сирена орёт одинаково и на улице, и за закрытой гермодверью. Вешаем на выход `SirenSynth` 2-полюсный SVF-фильтр `shelterFilter_`, управляемый единым **эффектом укрытия зоны (З9)** (`sheltered` из `EffectSlots` / зоны): снаружи срез `18 000 Гц` (пронзительный рёв рупора), внутри закрытого укрытия плавно падает к **`240 Гц`**, уровень `0.38` — через толщу стали доносится глухой утробный вой.
+4. **Гудок смены вахты S15.3 (`SoundId::ShiftHorn`):** при смене `watch_digit(tick)` проп-ревун публикует `NoiseSource::ShiftHorn` (`48 м`) — два расстроенных медных рожка советского заводского тифона (`146.8 Гц` + `185.0 Гц`, `2.8 с`).
 
 ---
 
-### 6.4. Акустика комнат и тора: ранние отражения от `Room` + жёсткий LPF за гермодверью
+### 6.4. Акустика комнат и тора: ранние отражения от `Room` + единая материальная окклюзия субвокселей
 
-#### 1. Единая стерео-шина ранних отражений от реальных габаритов `Room` (`RoomReverbBus` `[NEW]` в `src/audio/audio_mixer.h/.cpp`)
+#### 1. Единая стерео-шина ранних отражений от габаритов `Room` (`RoomReverbBus` `[NEW]` в `src/audio/room_reverb.h`)
 
-Вместо 98 КиБ мёртвых буферов на каждый голос (`audio_types.h:61`) ставим **ОДНУ общую стерео-шину ранних отражений + диффузии (4 Comb + 2 Allpass, всего 48 КиБ статического POD в `AudioMixer`!)**, параметры которой каждый кадр читаются из **фактических габаритов комнаты `Room`**, в которой стоит слушатель (или из расстояния до ближайших стен по 6 лучам `sub_march`, если слушатель в коридоре/на мосту Блейма!):
-
-- Пусть $(L_x, L_y, L_z)$ — размеры свободного пространства вокруг слушателя (м), скорость звука $c = 343\text{ м/с}$:
-  - Задержки 4 линий Comb (в сэмплах при 48 кГц) выводятся **прямо из физики отражения**:
-    $$D_x = \text{clamp}\!\left(\frac{2 L_x}{343} \cdot 48000,\; 180,\; 3800\right), \quad D_y = \frac{2 L_y}{343} \cdot 48000, \quad D_z = \frac{2 L_z}{343} \cdot 48000, \quad D_{\text{diag}} = \frac{\sqrt{L_x^2 + L_y^2}}{343} \cdot 48000.$$
-  - **Тесный туалет/кухня ($3\times 3\times 2.5\text{ м}$):** короткий жёсткий бетонный slap-back (`8..14 мс`, `feedback = 0.42`, яркий срез `4500 Гц`).
-  - **Подъезд / Падик ($4\times 6\times 24\text{ м}$):** звенящее вертикальное эхо лестничной шахты (`16..140 мс`, `feedback = 0.66`).
-  - **Бездна Блейма ($60\times 60\times 80\text{ м}$):** гигантское катакомбное затухание (`75..180 мс`, `feedback = 0.74`, тёмный срез `1800 Гц` — выстрел катится эхом через всю пропасть!).
+Вместо раздутых буферов на каждый голос ставим **одну общую стерео-шину ранних отражений (4 Comb + 2 Allpass, ~68 КиБ статического POD в `AudioMixer`, 0 аллокаций)**, чьи задержки каждый кадр пересчитываются из фактических размеров пространства $(L_x, L_y, L_z)$ вокруг слушателя (`Room` или 6 лучей `sub_march` в коридоре/на мосту Блейма, $c = 343\text{ м/с}$):
+$$D_x = \text{clamp}\!\left(\frac{2 L_x}{343} \cdot 48000,\; 149,\; 4095\right), \quad D_y = \frac{2 L_y}{343} \cdot 48000, \quad D_z = \frac{2 L_z}{343} \cdot 48000, \quad D_{\text{diag}} = \frac{\sqrt{L_x^2 + L_y^2}}{343} \cdot 48000.$$
+- **Тесная кухня/санузел ($3\times 3\times 2.5\text{ м}$):** короткий сухой бетонный slap-back (`8..14 мс`, `decay = 0.42`, яркий срез `4500 Гц`).
+- **Лестничная шахта Падика ($4\times 6\times 24\text{ м}$):** звенящее вертикальное эхо колодца (`decay = 0.66`).
+- **Бездна Блейма ($60\times 60\times 80\text{ м}$):** тяжёлое катакомбное затухание (`decay = 0.74`, срез `1800 Гц` — очередь из АК катится эхом через всю пропасть!).
 
 ```cpp
-// [NEW] src/audio/room_reverb.h — Компактный стерео FDN/Schroeder от габаритов Room (0 аллокаций!)
+// [NEW] src/audio/room_reverb.h — стерео FDN/Schroeder от габаритов Room (0 аллокаций)
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -1652,18 +1595,16 @@ inline float synth_carve_crack(SpatialVoice& v, float t) noexcept {
 namespace giga::audio {
 
 struct RoomAcousticParams {
-    float sizeX = 6.0f;    // ширина пространства вокруг слушателя, м
-    float sizeY = 6.0f;    // длина, м
-    float sizeZ = 3.0f;    // высота потолка, м
-    float wetGain = 0.28f; // 0.18 в мягкой/тесной комнате, до 0.55 в бетонной бездне
-    float decay   = 0.52f; // обратная связь [0.30 .. 0.76]
+    float sizeX = 6.0f, sizeY = 6.0f, sizeZ = 3.0f;
+    float wetGain = 0.28f;
+    float decay   = 0.52f;
     float dampHz  = 3400.0f;
 };
 
 class RoomReverbBus {
 public:
-    static constexpr int kMaxDelay = 4096; // до ~85 мс на 48 кГц (~14.5 м до стены)
-    static constexpr int kApDelay0 = 241;  // взаимно простые длины Allpass (диффузия)
+    static constexpr int kMaxDelay = 4096; // 85 мс при 48 кГц (~14.5 м до стены)
+    static constexpr int kApDelay0 = 241;  // взаимно простые длины диффузоров
     static constexpr int kApDelay1 = 557;
 
     void reset() noexcept {
@@ -1682,7 +1623,6 @@ public:
             int s = static_cast<int>((2.0f * meters / 343.0f) * kAudioSampleRate);
             return std::clamp(s, 149, kMaxDelay - 1);
         };
-        // Слегка взаимно-простые сдвиги предотвращают металлический «звон» гребёнки
         delay_[0] = to_samples(p.sizeX) | 1;
         delay_[1] = std::clamp(to_samples(p.sizeY) + 37, 173, kMaxDelay - 1);
         delay_[2] = std::clamp(to_samples(p.sizeZ) + 71, 197, kMaxDelay - 1);
@@ -1694,7 +1634,6 @@ public:
         for (int c = 0; c < 4; ++c) combLp_[c].set_cutoff(p.dampHz, kAudioSampleRate);
     }
 
-    // Обработка 1 стерео-сэмпла шины spatial voices (4 Comb + 2 Allpass, ~25 FLOPs!)
     void process_stereo(float inL, float inR, float& outL, float& outR) noexcept {
         const float mono = 0.5f * (inL + inR);
         float cOut[4];
@@ -1703,24 +1642,20 @@ public:
             if (readIdx < 0) readIdx += kMaxDelay;
             const float y = comb_[c][readIdx];
             const float filt = combLp_[c].process(y);
-            // Чётные линии кормятся от L, нечётные от R -> естественное стерео-расширение!
             const float feed = (c & 1) ? inR : inL;
             comb_[c][combIdx_[c]] = (0.65f * feed + 0.35f * mono) + feedback_ * filt;
             combIdx_[c] = (combIdx_[c] + 1) & (kMaxDelay - 1);
             cOut[c] = y;
         }
-        // Кросс-микс L/R и проход через 2 диффузора Allpass
         float wetL = 0.5f * (cOut[0] + cOut[2] - 0.35f * cOut[1]);
         float wetR = 0.5f * (cOut[1] + cOut[3] - 0.35f * cOut[0]);
 
-        // Allpass 0 (L)
         const float z0 = ap0_[apIdx0_];
         const float v0 = wetL + 0.5f * z0;
         ap0_[apIdx0_] = v0;
         wetL = z0 - 0.5f * v0;
         if (++apIdx0_ >= kApDelay0) apIdx0_ = 0;
 
-        // Allpass 1 (R)
         const float z1 = ap1_[apIdx1_];
         const float v1 = wetR + 0.5f * z1;
         ap1_[apIdx1_] = v1;
@@ -1736,7 +1671,6 @@ private:
     int   combIdx_[4]{};
     int   delay_[4]{ 419, 613, 827, 1153 };
     OnePoleLp combLp_[4]{};
-
     float ap0_[kApDelay0]{};
     float ap1_[kApDelay1]{};
     int   apIdx0_ = 0, apIdx1_ = 0;
@@ -1747,13 +1681,14 @@ private:
 } // namespace giga::audio
 ```
 
-#### 2. Жёсткий 2-полюсный LPF-фильтр окклюзии за закрытой гермодверью (`spatial_audio.cpp` `[MODIFY]`)
+#### 2. Единая материальная окклюзия субвокселей (никакой «отдельной ветки для гермодвери»!)
 
-В [`src/audio/spatial_audio.cpp:114-119`](../src/audio/spatial_audio.cpp):
-- Расширяем луч окклюзии `sub_thickness_cells`: если на пути от источника к слушателю встретилась клетка с материалом `kMatDoorHermetic` (21) или `kMatDoorSteel` (20) (`sub_material_at`), добавляем **герметический штраф**:
-  * Обычная бетонная стена (`1 клетка`): `fc = 423 Гц`, `-5.6 дБ`.
-  * **Закрытая гермодверь (`door_hermetic`):** `fc` падает до **`185 Гц`** (2-полюсный спад `-12 дБ/октава` через `v.svf`!), а затухание = **`-11 дБ`**, но при этом **пропускается узкий резонансный пик 90–140 Гц** — благодаря чему выстрелы, крики монстров и удары снаружи звучат как **леденящий душу глухой стук и скрежет по ту сторону толстой стали**!
-  * Открыл гермодверь (субвоксели полотна исчезли по S17!) → в **тот же тик** `fc` прыгает `185 Гц → 20 000 Гц` и обрушивается вся стена звука коридора!
+> **Принцип S11 + S17 (подтверждено владельцем 2026-12-02):** закрытая дверь в `door.cpp` буквально заполняет проём субвокселями материала (`door_hermetic` #21, `door_steel` #20 и т.д.). Поэтому нам **не нужна никакая отдельная «гермодверная ветка»** — приглушение звука рождается одной общей физикой плотности на луче!
+
+В [`src/audio/spatial_audio.cpp:105`](../src/audio/spatial_audio.cpp#L105) расширяем `sub_thickness_cells` в единый интегратор поверхностной массы по лучу (в кг/м² через уже существующую таблицу плотностей `kMatDensity[mid]`):
+- **Деревянная перегородка / стекло** (`dens ~ 600–1200`): мягкое затухание, `fc ≈ 900–1400 Гц`.
+- **Бетонная стена 0.25 м** (`dens = 2400`): `fc ≈ 420 Гц`, `-5.6 дБ`.
+- **Толстая сталь / закрытая гермодверь** (`dens ≥ 7500` в `materials.csv`): та же самая формула массы автоматически роняет срез 2-полюсного SVF (`-12 дБ/октава`) до **`~185 Гц`** и `-11 дБ`, оставляя узкий пропуск низких `90–140 Гц` — удары и выстрелы снаружи звучат как леденящий глухой стук по ту сторону стали. Открыл дверь (субвоксели исчезли по S17) — в тот же тик масса на луче стала `0`, и вся стена звука коридора обрушилась на игрока без единого `if (isHermeticDoor)`!
 
 ---
 
@@ -1761,35 +1696,36 @@ private:
 
 ## 7. РЕЖИССУРА ВИРУСНОГО ТРЕЙЛЕРА (90 СЕКУНД, 9 СЦЕН) И ОПЕРАТОРСКИЕ ИНСТРУМЕНТЫ
 
-> **Цель трейлера (`problems.md` §90.3, `release-roadmap.md`):** конверсия страницы Steam (8–10k+ вишлистов к Early Access) + виральный разлёт клипов по Reddit (`r/gamedev`, `r/indiegaming`, `r/voxel`, `r/stalker`), YouTube Shorts и TikTok.
+> **Цель трейлера (`problems.md` §90.3):** конверсия страницы Steam (8–10k+ вишлистов к Early Access) и виральный разлёт клипов по Reddit (`r/gamedev`, `r/indiegaming`, `r/voxel`, `r/stalker`), Shorts и TikTok.
 >
-> **Главное правило монтажа 2026 года:** **ни одного логотипа и чёрного экрана в первые 3 секунды!** Зритель в ленте Steam/Reddit даёт трейлеру ровно **2.5 секунды** на решение «смотреть дальше или пролистать». Наш хук с первых кадров: **мрачный советский подъезд, луч пыльного фонарика → очередь из АК вышибает стену, за ней осыпается настоящий бетонный завал и проливается свет из соседней комнаты**.
+> **Главное правило монтажа 2026 года:** **ни одного логотипа и чёрного экрана в первые 3 секунды!** Зритель в ленте даёт ровно 2.5 секунды: **мрачный советский подъезд, луч пыльного фонарика → очередь из АК вышибает стену, за ней осыпается живой бетонный завал и в тот же кадр хлынул свет из соседней комнаты**.
 
 ---
 
-### 7.1. Посекундная раскадровка (0:00–1:30, 9 сцен, формат 16:9 1920×1080 @ 60 fps)
+### 7.1. Посекундная раскадровка (0:00–1:30, 9 сцен, 1920×1080 @ 60 fps)
 
-| Сцена | Таймкод | Локация и триггер движка | Видеоряд, камера и свет | Аудио-дизайн (100% DSP из Раздела 6!) | Эмоциональный хук / Титр (фосфор P1, 0.8 с) |
+| Сцена | Таймкод | Локация и триггер движка | Видеоряд, камера и свет | Аудио-дизайн (100% DSP из Раздела 6) | Хук / Титр (фосфор P1, 0.8 с) |
 |---|---|---|---|---|---|
-| **С1. Вход в Панель** | `0:00 – 0:08` | Этаж #6 (`khrushi`), коридор 1-464, `crtPreset = 1` («КИПиА») | **0:00** — мгновенный кадр от 1-го лица (И6/П2б): рука с фонариком ведёт **объёмным конусом пыли** (§3.4) по облупленной зелёно-голубой масляной эмали с подтёками сырости. В левом углу дёргается стрелка М42300. **0:04** — взгляд опускается вниз: видны собственные ноги, шаг по бетону с микро-покачиванием, в правой руке матовый АК-47. | Тихий 100 Гц гул дросселя ЛБ-40 + редкие 2 щелчка Гейгера + сухие бетонные шаги с эхом тесного коридора (`RoomReverbBus`). **Нет музыки** — чистая звенящая тишина советского подъезда. | *«ЭТАЖ НЕИЗВЕСТЕН»* (миг на 0:06, без затемнения) |
-| **С2. Разрушение и Свет в реальном времени** | `0:08 – 0:18` | Этаж #6, перегородка между тёмным коридором и ярко освещённой квартирой | **0:08** — короткая очередь из АК-47 в упор по стене (`ranged_step` + `carve`): **HDR-вспышки дула** озаряют руки, летят горячие искры рикошета, бетон крошится на 0.25 м атомы с **аналитическими фасками 3.5 см** и торчащей ржавой арматурой! **0:12** — граната (`hurl`) проламывает проход: **лавина `rubble_concrete` на GPU-автомате S16** осыпается вниз и ложится в геометрию, а **резкий DDA-свет из соседней комнаты мгновенно хлынул сквозь дыру в тот же кадр!** | Оглушительные хлёсткие выстрелы АК с клацем затвора → звонкий рикошет → грохот взрыва и каскад падающего бетона (`synth_carve_crack`) в `0.45x` слоу-мо на 2 секунды! | *«РАЗРУШАЙ СТЕНЫ»* (кадр без титра сам продаёт движок!) |
-| **С3. Живой муравейник** | `0:18 – 0:28` | Этаж #6, двор-колодец и торговый ряд; `CamRig` плавный сплайн-облёт (4 точки) | Камера вылетает из пролома во внутреннюю улицу Хрущей: **десятки жителей с уникальными лицами-фотороботами И5**, разными пропорциями, советскими халатами/ватниками/клетчатыми рубашками. Кто-то ест у стола (`Acting::eat`), кто-то несёт ящик, ликвидатор с АК в двуручном упоре патрулирует арку, двое ведут торг. Ноль клонов! | Многоголосый ритм шагов по асфальту, приглушённый гул подземного мегасооружения (22.5 Гц), лязг открываемого ящика, гудок смены вахты (`ShiftHorn`) вдалеке. | *«МИЛЛИОН ЖИТЕЛЕЙ. ЖИВАЯ ЭКОСИСТЕМА.»* |
-| **С4. Бездна Блейма** | `0:28 – 0:39` | Этаж #5 (`blame`), выход из лифта на 60м мост над бездной | **0:28** — створки лифта с лязгом открываются, гаснут оранжевые лампы ИН-14. Игрок шагает на решётчатый мост над **чёрной бездной тора**. **0:31** — через 40-метровую пропасть мелькает силуэт дикого с АК (Ш3/Ш5): трассеры прошивают воздух, пуля выбивает искры из стальной балки рядом с камерой (`Ricochet`). Ответная очередь — враг срывается с карниза и **летит в чёрную бездну 7-частным рэгдоллом**! | Натяжение тросов лифта → звонкие шаги по рифлёному металлу (`surf=1`) → раскатистое катакомбное эхо выстрелов (`RoomReverbBus`, `size=60 м`) → стальной свист рикошета «вззз-ииу!». | *«НИКАКИХ СКРИПТОВ»* |
-| **С5. Физика жидкостей, газа и боди-хоррор** | `0:39 – 0:50` | Этаж #4 (`padic`), затопленный нижний пролёт, прорыв `water` + `toxic_gas` | **0:39** — пролом в стене спускает реальный **3D-поток воды S16** по ступеням вниз (мокрый блеск пола, Beer-Lambert толща). **0:43** — луч фонарика выхватывает из зеленоватого хлорного тумана **аморфного пульсирующего Блоба** (И9) с кровавым шлейфом и **пауков**, бегущих по стене. Выстрел дробовика отрывает конечность тварюге (S28.4) — **брызги мокрой алой крови `StainRGB`** вспыхивают глянцевым бликом под фонариком! | Всплески шагов в воде (`surf=2`) и чавканье в кровавой жиже (`surf=3`), утробный рык (`MonsterGrowl`), низкий выстрел дробовика 12к с передергиванием цевья, нарастающий треск Гейгера. | *«ОДИН ЗАКОН ФИЗИКИ ДЛЯ ВСЕГО»* |
-| **С6. Невозможный Тор и Векторная Гравитация** | `0:50 – 0:59` | Этаж #5 / тестовый сектор со сменой фрейма гравитации S1 | **0:50** — прыжок в шахту бездны: камера падает вниз 4 секунды, пролетает мимо проносящихся мостов — и **бесшовно вылетает сверху в ту же самую шахту (3D-тор 256 м!)**. Резкая склейка: поворот гравитации на стену — провода `VerletPass`, вода и падающие обломки летят вбок вдоль коридора! | Свист падения, нарастающий саб-бас `AmbientDroneSynth`, резкий удар приземления (`BodyFall`). | *«БЕСШОВНЫЙ 3D-ТОР»* |
-| **С7. НАБАТ САМОСБОРА** | `0:59 – 1:13` | Этаж #6 → бегство в гермокомнату (`samosbor trigger` + `crtPreset = 2`) | **0:59** — лампы ЛБ-40 судорожно мигают (`mains`-сбой) и гаснут! Загораются **багровые аварийные плафоны**! На ЭЛТ пробегают полосы разрыва синхронизации (VHS tear), осциллограф 8ЛО29И бьётся в красной зоне. **1:03** — толпа в панике бежит по коридору (спринт 6.0 м/с, `panic_flee`) к гермодвери, пурпурная мгла сжимает мир. **1:08** — игрок влетает в гермокомнату и дёргает затвор: **тяжёлое стальное полотно S17 зарастает проёмом — и в ту же секунду весь внешний ад глохнет за 20 см сталью!** | **0:59** — нарастающий инфразвук 22 Гц → **1:01** — взвывает советская сирена **С-40** (`SirenSynth`)! Топот десятков ног. **1:09** — пневмошипение и лязг засова гермодвери → **МГНОВЕННЫЙ LPF 220 Гц**! Остаётся лишь глухой утробный вой сирены и тяжёлые удары в сталь снаружи! *(Главный мурашечный момент трейлера!)* | *«САМОСБОР НАЧАЛСЯ. УКРОЙСЯ.»* |
-| **С8. Шрам и Псевдолифт** | `1:13 – 1:22` | Выход из гермокомнаты после волны (`Active → Clear`) | **1:13** — сирена С-40 затихает на выбеге ротора. Гермодверь открывается: **мир снаружи неузнаваемо перестроен** — вместо знакомого коридора наплывы пульсирующей плоти `meat_wall`, завалы рубла, выбитые лампы. **1:18** — игрок подходит к лифту, створки открываются... но внутри не кабина, а **раскрывающаяся пасть Псевдолифта (`pseudolift`) с щупальцами и горящими глазами-лампами**, бросающаяся прямо в объектив! **1:21.5 — ХЛОПОК В ЧЁРНЫЙ ЭКРАН!** | Выбег сирены → тишина с редкими каплями → скрежет металла → **оглушающий визг-рёв Псевдолифта**, резко обрываемый в абсолютную тишину! | *(ноль текста — чистый шок!)* |
-| **С9. Пэкшот КИПиА** | `1:22 – 1:30` | Чёрный экран ЭЛТ-осциллографа с лёгким фосфорным гало | На стекле прибора загораются 4 газоразрядные лампы **ИН-14** (`0002`), под ними строка зелёного фосфора ГОСТ: **`ГИГАХРУЩ 2 / GIGAHRUSH 2`**, ниже янтарная сигнальная лампа: **`ДОБАВЬ В ЖЕЛАЕМОЕ В STEAM / WISHLIST ON STEAM`**. | Один-единственный тихий щелчок счётчика Гейгера на `1:25` и далёкий выдох 50 Гц сети. | Логотип + Steam Call-to-Action |
+| **С1. Вход в Панель** | `0:00 – 0:08` | Этаж #6 (`khrushi`), коридор 1-464, `crtPreset = 1` («КИПиА») | **0:00** — мгновенный кадр от 1-го лица (И6/П2): рука с фонариком ведёт **объёмным конусом пыли** (§3.4) по облупленной зелёно-голубой масляной эмали с подтёками сырости. В левом углу дёргается стрелка М42300. **0:04** — взгляд вниз: свои ноги, упругий шаг по бетону (`CameraFeel`), в правой руке матовый АК-47. | Тихий 100 Гц гул дросселя ЛБ-40 (`set_grid_intensity`) + редкие щелчки Гейгера + бетонные шаги с эхом тесного коридора (`RoomReverbBus`). **Без музыки** — чистая тишина подъезда. | *«ЭТАЖ НЕИЗВЕСТЕН»* |
+| **С2. Разрушение и Свет в реальном времени** | `0:08 – 0:18` | Этаж #6, перегородка между тёмным коридором и освещённой квартирой | **0:08** — короткая очередь из АК-47 по стене (`ranged_step` + `carve`): **HDR-вспышки дула** озаряют руки, летят горячие искры рикошета, бетон крошится на 0.25 м атомы с **фасками 3.5 см** и торчащей ржавой арматурой! **0:12** — граната (`hurl`) или заряд `tnt` (#28) проламывает стену: **лавина `rubble_concrete` на GPU-автомате S16** осыпается на пол, а **резкий DDA-свет из соседней комнаты мгновенно проливается сквозь пролом!** | Хлёсткие выстрелы АК с клацем затвора → звонкий рикошет → грохот взрыва и каскад падающего бетона (`synth_carve_crack`) в `0.45×` слоу-мо на 2 секунды. | *«РАЗРУШАЙ СТЕНЫ»* |
+| **С3. Живой муравейник** | `0:18 – 0:28` | Этаж #6, двор-колодец; `CamRig` сплайн-облёт (4 узла) | Камера вылетает из пролома во двор Хрущей: **десятки жителей с уникальными лицами-фотороботами И5**, разными пропорциями и одеждой из `BodyAtlas` (6 фракций). Кто-то ест у стола, кто-то несёт груз, ликвидатор с АК в двуручном упоре (`grip2`) патрулирует арку, двое ведут торг. Ноль клонов! | Многоголосый ритм шагов по асфальту, приглушённый гул мегаструктуры, лязг ящика, гудок смены вахты (`ShiftHorn`) вдалеке. | *«МИЛЛИОН ЖИТЕЛЕЙ. ЖИВАЯ ЭКОСИСТЕМА.»* |
+| **С4. Бездна Блейма** | `0:28 – 0:39` | Этаж #5 (`blame`), выход из лифта на 60м мост над бездной | **0:28** — створки лифта с лязгом открываются, гаснут янтарные ИН-14. Игрок шагает на решётчатый мост над **чёрной бездной тора**. **0:31** — через 40м пропасть мелькает силуэт дикого с АК: трассеры режут пыль, пуля выбивает искры из стальной балки рядом с камерой (`Ricochet`). Ответная очередь — враг срывается с карниза и **летит в бездну 7-частным рэгдоллом**! | Натяжение тросов `LiftSynth` → звонкие шаги по рифлёнке (`surf=1`) → раскатистое катакомбное эхо выстрелов (`RoomReverbBus`, 60 м) → стальной свист рикошета. | *«НИКАКИХ СКРИПТОВ»* |
+| **С5. Жидкости, кислота, огонь и боди-хоррор** | `0:39 – 0:50` | Этаж #4 (`padic`), затопленный нижний пролёт (`water`, `acid`, `blood`, `fire`) | **0:39** — пролом спускает 3D-поток воды и светящейся кислоты `acid` (#23, `gMediaGlow`) по ступеням вниз. **0:43** — луч фонарика выхватывает из хлорного тумана **аморфного пульсирующего Блоба** (И9) и **пауков**. Выстрел дробовика отрывает конечность (S28.4/S31) — **мокрые брызги крови `StainRGB` и `blood` (#25)** вспыхивают глянцевым бликом! | Всплески шагов в воде (`surf=2`) и чавканье в крови (`surf=3`), рык `MonsterGrowl`, тяжёлый выстрел дробовика 12к с задержкой цевья, нарастающий Гейгер. | *«ОДИН ЗАКОН ФИЗИКИ ДЛЯ ВСЕГО»* |
+| **С6. Невозможный Тор и Векторная Гравитация** | `0:50 – 0:59` | Этаж #5 / сектор со сменой гравитации S1 | **0:50** — прыжок в шахту бездны: 4 секунды падения мимо мостов — и **бесшовный вылет сверху в ту же самую шахту (3D-тор 256 м)**. Склейка: поворот гравитации на стену — провода `VerletPass`, вода и щебень летят вбок вдоль коридора! | Свист падения, нарастающий саб-бас `AmbientDroneSynth`, тяжёлый удар приземления (`BodyFall`). | *«БЕСШОВНЫЙ 3D-ТОР»* |
+| **С7. НАБАТ САМОСБОРА** | `0:59 – 1:13` | Этаж #6 → бегство в гермокомнату (`samosbor trigger` + `crtPreset = 2`) | **0:59** — ЛБ-40 судорожно мигают стартером и гаснут; вспыхивают **багровые аварийные плафоны**! По ЭЛТ бегут полосы срыва синхры, 8ЛО29И бьётся в красной зоне. **1:03** — толпа на спринте `6.0 м/с` бежит к гермодвери сквозь пурпурную мглу. **1:08** — игрок влетает внутрь и дёргает затвор: **стальные субвоксели полотна S17 зарастают проёмом — и в тот же тик внешний ад глохнет за сталью!** | **0:59** инфразвук 22 Гц → **1:01** сирена **С-40** (`SirenSynth`) → топот десятков ног → **1:09** лязг гермодвери и мгновенный спад среза по массе стали + укрытие З9 (~200 Гц): остаётся лишь утробный вой и удары в сталь снаружи! | *«САМОСБОР НАЧАЛСЯ. УКРОЙСЯ.»* |
+| **С8. Шрам и Псевдолифт** | `1:13 – 1:22` | Выход из укрытия после волны (`Active → Clear`) | **1:13** — сирена С-40 затихает на выбеге ротора. Створка открывается: **коридор неузнаваемо перестроен** — завалы, проломы, лужи `acid`/`blood`, выбитые лампы. **1:18** — игрок подходит к лифту, двери раздвигаются... внутри **пасть Псевдолифта (`pseudolift`) с щупальцами**, бросающаяся прямо в объектив! **1:21.5 — ХЛОПОК В ЧЁРНЫЙ ЭКРАН!** | Выбег сирены → тишина с каплями → скрежет металла → **резкий рёв Псевдолифта**, обрываемый в абсолютную тишину. | *(ноль текста — чистый шок)* |
+| **С9. Пэкшот КИПиА** | `1:22 – 1:30` | Чёрный экран ЭЛТ с лёгким фосфорным свечением | Загораются 4 газоразрядные лампы **ИН-14** (`0002`), под ними строка ГОСТ фосфором P1: **`ГИГАХРУЩ 2 / GIGAHRUSH 2`**, ниже янтарём: **`ДОБАВЬ В ЖЕЛАЕМОЕ В STEAM / WISHLIST ON STEAM`**. | Один тихий щелчок Гейгера на `1:25` и далёкий выдох 50 Гц сети. | Логотип + Steam CTA |
 
 ---
 
-### 7.2. Минималистичный операторский режим (`src/app/cam_rig.h` / `.cpp` `[NEW]`, < 250 строк)
+### 7.2. Минималистичный операторский риг (`src/app/cam_rig.h` / `.cpp` `[NEW]`, < 250 строк)
 
-> **Принцип S7 / S33:** операторский риг живёт **исключительно в `src/app/`** (оболочка!). Он не добавляет ни одного поля в `src/world/` или `src/sim/` и не нарушает детерминизм игры.
+> **Принцип S7 / S33 и запрет хардкода клавиш:** операторский риг живёт **исключительно в оболочке `src/app/`**, не трогает `src/world/` и `src/sim/`, использует реальные функции [`src/core/wrap.h:13, 29, 56`](../src/core/wrap.h#L13) (`wrap_delta_f`, `wrap_pos`), а переключение чистого экрана (`clean_shot`) заводится строкой в **`KeybindTable`** (плюс консольная команда `clean_shot <0|1>` и CLI `--clean-shot`) — **никаких зашитых горячих клавиш в обход `KeybindTable`!**
 
 ```cpp
-// [NEW] src/app/cam_rig.h — Минималистичный операторский риг для трейлера и промо-скриншотов
+// [NEW] src/app/cam_rig.h — операторский риг для трейлера и промо-скриншотов (оболочка src/app/)
 #pragma once
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include "core/math.h"
@@ -1803,7 +1739,7 @@ struct CamKeyframe {
     float yaw = 0.0f;
     float pitch = 0.0f;
     float fovY = 1.2f;
-    float timeSec = 0.0f; // время узла от начала пролёта
+    float timeSec = 0.0f;
 };
 
 struct CamRig {
@@ -1812,11 +1748,10 @@ struct CamRig {
     CamKeyframe keys[kMaxKeys]{};
     int   keyCount = 0;
     bool  playing = false;
-    bool  cleanShot = false;     // F10 / --clean-shot: прячет ВЕСЬ HUD без правки gigahrush2.ui!
+    bool  cleanShot = false;     // переключается через KeybindTable("clean_shot"), консоль или --clean-shot
     float playTime = 0.0f;
-    float timescale = 1.0f;      // 0.05..2.0 — плавное слоу-мо для трейлера (масштабирует simAccum)
+    float timescale = 1.0f;      // 0.05..2.0 — плавное слоу-мо (масштабирует simAccum)
 
-    // Детерминированный покадровый рендер секвенции PNG (--record-dir / --record-fps / --record-frames)
     bool          recording = false;
     std::string   recordDir;
     std::uint32_t recordFps = 60;
@@ -1829,14 +1764,14 @@ struct CamRig {
         keys[keyCount++] = {pos, yaw, pitch, fovY, t};
     }
 
-    // Бесшовная сплайн-интерполяция Катмулла-Рома НА ТОРЕ 256 м (никогда не рвёт путь на шве!)
+    // Бесшовный Катмулл-Ром на 256 м торе (wrap_delta_f + wrap_pos из core/wrap.h)
     bool sample(float tSec, vec3& outPos, float& outYaw, float& outPitch, float& outFov) const noexcept {
         if (keyCount < 2) return false;
         const float tEnd = keys[keyCount - 1].timeSec;
         if (tSec >= tEnd) {
             const auto& last = keys[keyCount - 1];
             outPos = last.pos; outYaw = last.yaw; outPitch = last.pitch; outFov = last.fovY;
-            return false; // пролёт завершён
+            return false;
         }
         int seg = 0;
         while (seg + 1 < keyCount - 1 && keys[seg + 1].timeSec <= tSec) ++seg;
@@ -1847,7 +1782,6 @@ struct CamRig {
         const float span = std::max(k2.timeSec - k1.timeSec, 1e-4f);
         const float u = std::clamp((tSec - k1.timeSec) / span, 0.0f, 1.0f);
 
-        // Разворачиваем 4 узла в локальную окрестность k1 через wrap_delta_f (тор 256 м!)
         auto unwrap = [&](vec3 p) -> vec3 {
             return {
                 k1.pos.x + wrap_delta_f(k1.pos.x, p.x, kWorldExtent),
@@ -1862,12 +1796,12 @@ struct CamRig {
                            (2.0f * a - 5.0f * b + 4.0f * c - d) * u2 +
                            (-a + 3.0f * b - 3.0f * c + d) * u3);
         };
-        outPos = {
-            wrap_coord_f(catmull(p0.x, p1.x, p2.x, p3.x), kWorldExtent),
-            wrap_coord_f(catmull(p0.y, p1.y, p2.y, p3.y), kWorldExtent),
-            wrap_coord_f(catmull(p0.z, p1.z, p2.z, p3.z), kWorldExtent)
-        };
-        // Кратчайший угловой путь по yaw (без оборота на 360°)
+        outPos = wrap_pos({
+            catmull(p0.x, p1.x, p2.x, p3.x),
+            catmull(p0.y, p1.y, p2.y, p3.y),
+            catmull(p0.z, p1.z, p2.z, p3.z)
+        }, kWorldExtent);
+
         auto unwrap_ang = [](float ref, float a) {
             float d = a - ref;
             while (d >  3.14159265f) d -= 6.28318530f;
@@ -1887,11 +1821,99 @@ struct CamRig {
 } // namespace giga::app
 ```
 
-**Интеграция в `src/app/main.cpp` (всего 3 точки входа):**
+**Интеграция в `src/app/main.cpp` (3 чистых точки входа):**
 1. Консольные команды (`console.cpp`): `cam_key add [dt]`, `cam_key clear`, `cam_play`, `cam_stop`, `cam_timescale <f>`, `clean_shot <0|1>`.
-2. Горячая клавиша `F10` — мгновенный `clean_shot` (обходит рисование `hud_ui_draw` и F1-дебага).
-3. При `--record-dir out/ --record-fps 60 --record-frames 600`: цикл использует фиксированный `frameDt = 1.0f / recordFps`, после каждого `end_frame` вызывает уже существующий `screenshot.cpp` (`frame_%05u.png`), обеспечивая **кинематографическое качество 60 fps 1080p** без артефактов OBS и просадок битрейта!
+2. Действие **`clean_shot`** в **`KeybindTable`** (переназначается в `Settings → Управление`, по умолчанию не конфликтует с игровыми клавишами) + CLI `--clean-shot`: временно прячет `hud_ui_draw` и F1-дебаг без порчи `gigahrush2.ui`.
+3. CLI `--record-dir out/ --record-fps 60 --record-frames 600`: фиксированный шаг `frameDt = 1.0f / recordFps`, после `end_frame` зовёт существующий `screenshot.cpp` (`frame_%05u.png`) — честные 1080p @ 60 fps без мыла OBS и дропов битрейта.
 
 ---
 
-*(Раздел 8 — 36 атомарных нарядов для рабочих агентов — дописывается финальным шагом.)*
+---
+
+## 8. ПОШАГОВЫЙ МАСТЕР-ПЛАН НАРЯДОВ (36 АТОМАРНЫХ ТИКЕТОВ ДЛЯ РАБОЧИХ АГЕНТОВ ЛИНИИ Б И S34 UI)
+
+> **Протокол работы агента и живого обновления этого документа (обязательно на КАЖДЫЙ коммит):**
+> 1. **Один тикет = один зелёный коммит в `main`.** Внутри коммита зелёный `ctest` (`11/11`, включая `source_rules`, `ladder`, `doc_refs`, `tables_fresh`, `csv_columns`). Если тронул CSV/таблицы — прогони кодогенератор; если тронул `SKELETON.md` — позови `docs_sync`.
+> 2. **Жёсткие храповики (`AGENTS.md`, 2026-12-02):**
+>    - **`GIGA_COMMENTS` (`≤ 3 632` строк / `≤ 3 055` хвостов в `src+shaders`):** в реальном коде разрешены только три однострочных комментария (вывод константы, ширина/знак типа, ловушка). Никаких шапок файлов, дат, номеров `§/S`, блоков `≥ 3` строк и хвостов у `#include`.
+>    - **`GIGA_TESTS` (закрытый список `11` `add_test` / `72` файла):** не добавляй новые файлы в `tests/` и новые `add_test` без слова владельца! Проверку раскладок и капов ставь `static_assert` прямо в коде игры.
+> 3. **Довод — только живой прогон и число (`problems.md` §90.1):** каждый визуальный/GPU-тикет прикладывает в отчёт `--shot` PNG до/после (закреплённые ракурсы этажей 4, 5, 6), медиану `gpu_timer` (`Light`, `Raster`, контрольный `Cull` для ловли падения частоты GPU!) и строку `[vk-mem]`.
+> 4. **Живое обновление плана в том же коммите:** закрыл тикет `T-XX` → поменяй `[ ]` на `[x]` с коротким хешем коммита и фактическим замером прямо в этом разделе, а закрытый дефект перенеси в шапку «Уже закрыто в `main`» (§1.3), чтобы следующий агент видел правду с первой строки.
+
+---
+
+### Волна 0 — Быстрые победы, зачистка двойного CRT, −624 МиБ VRAM и мёртвые голоса (6 тикетов)
+
+| Статус | ID | Наряд, S34 / Линия Б, точные файлы и суть правки | Бюджет и живая приёмка (§90.1) |
+|---|---|---|---|
+| `[ ]` | **T-01** | **Снос двойного/тройного CRT + сим-время в `PostPush`** (`V-11`)<br>**Файлы:** `[MODIFY]` `src/render/imgui_layer.h/.cpp:181-230`, `src/app/main.cpp:1967, 8758-8761, 8836`, `src/render/vk_renderer.cpp:648`.<br>**Суть:** удалить `ImGuiLayer::draw_crt_overlay()` и оба его вызова; убрать 3-й слой ручных скан-линий на экране `RunOver`; заменить настенные `SDL_GetTicks()` в `PostPush.params0[0]` на `simTick * kSimDt`. | **Выигрыш CPU:** −960 `AddLine`/кадр.<br>**Приёмка:** `--no-crt` даёт 100% чистую картинку без скан-линий и двойной виньетки; два запуска `--shot` на одном тике идентичны. |
+| `[ ]` | **T-02** | **Упаковка `MaterialTextures` (−624 МиБ VRAM) + страховка `kMatCount <= 64`** (`V-06`, Ц4)<br>**Файлы:** `[MODIFY]` `src/render/material_textures.h/.cpp:112-137`, `src/render/raymarch_pass.h/.cpp:26-36`, `shaders/raymarch.frag`.<br>**Суть:** дедуплицировать KTX2-наборы (`45 → uniqueCount = 6` слоёв в 3 массивах 2048²), добавить `uvec4 matLayer[4]` (+64 Б, `sizeof(MarchUbo) == 1200`) и `mat_tex_layer(mid)`, поставить `static_assert(kMatCount <= 64)` в `raymarch_pass.cpp:28`. | **Выигрыш VRAM:** **−624 МиБ** (~720 → ~96 МиБ).<br>**Приёмка:** строка `[vk-mem]` на этажах 4/5/6 подтверждает падение VRAM; `--shot` текстурированных стен и рубла бит-в-бит без съехавших слоёв. |
+| `[ ]` | **T-03** | **Починка утечек `mem_tally`/`mem_untally` и 2× пика `fit_pool_`** (`V-06`, Ц4)<br>**Файлы:** `[MODIFY]` `src/render/vk_renderer.cpp:225, 281`, `src/render/raymarch_pass.cpp:603`, `src/render/vk_texture.cpp:271, 378`, `src/render/body_atlas.cpp:60`, `src/render/voxel_mirror.cpp:322`.<br>**Суть:** поставить парный `mem_untally(...)` в деструкторы/пересоздание HDR, глубины, полуреза, текстур и `BodyAtlas`; в `fit_pool_` освобождать старый буфер пула до аллокации нового после `vkDeviceWaitIdle`. | **Бюджет:** 0 мс.<br>**Приёмка:** 10 ресайзов окна подряд не увеличивают `[vk-mem] used`; вход на этаж #4 не создаёт двойной пик VRAM. |
+| `[ ]` | **T-04** | **Встроенный кириллический шрифт SIL OFL (блокер D12)**<br>**Файлы:** `[NEW]` `assets/fonts/gost_mono.ttf` (или `src/render/font_gost_compressed.inl`), `[MODIFY]` `src/render/imgui_layer.cpp:132-148`, `CMakeLists.txt`.<br>**Суть:** убрать хрупкую зависимость от системных шрифтов ОС; грузить встроенный моноширинный шрифт с полной кириллицей и символами `—–«»№…•†→←↑↓`. | **Бюджет:** ≤ 250 КиБ в бинарнике/дистрибутиве.<br>**Приёмка:** 100% кириллица без `????` при пустом системном каталоге шрифтов (проверка на Linux/Steam Deck / изолированном запуске). |
+| `[ ]` | **T-05** | **Починка 4 мёртвых аудио-голосов, write-only дистанций, `set_grid_intensity` и буфера 64 мс** (Ц9)<br>**Файлы:** `[MODIFY]` `src/audio/audio_system.cpp:79-105, 148, 155`, `src/audio/spatial_audio.cpp:39-49, 93`, `src/game/combat.cpp`, `src/game/noise.h`.<br>**Суть:** завести `MonsterGrowl`, `ElectricSpark`, `ItemPickup` в `process_noise_events()`, публиковать `NoiseSource::Melee` в `combat.cpp`; читать `v.refDist`/`v.maxDist`/`v.rolloff` в `spatial_evaluate_geom()`; кормить `set_grid_intensity()` долей живых ламп щитка; поднять `kTargetQueuedBytes` до `3072` сэмплов. | **Бюджет:** 0 аллокаций, CPU < 0.1 мс.<br>**Приёмка:** в живой игре слышны рык, искра, подбор, удар в ближнем бою; шаг гаснет за 12 м, выстрел гремит на 70 м; при обесточке гул 100 Гц стихает. |
+| `[ ]` | **T-06** | **Централизация сброса `StainRGB`, `verify()` пятен и треугольный R2-дизеринг** (`V-02`, `V-10`)<br>**Файлы:** `[MODIFY]` `src/game/floor_gen.cpp`, `khrushi_gen.cpp`, `padic_gen.cpp`, `blame_gen.cpp`, `src/render/voxel_mirror.cpp`, `shaders/post_pass.frag:100`.<br>**Суть:** один вызов `st->clear()` в `floor_gen.cpp` вместо дублей в модулях этажей; проверка `stainIdx_`/`stainPool_` в `VoxelMirror::verify()`; добавить `dither_triangular_8bit` перед выводом в 8-битный свапчейн. | **Бюджет:** ≤ +0.02 мс GPU.<br>**Приёмка:** на `--shot` тёмных коридоров Хрущей пропали 8-битные ступеньки тумана; смена этажа не оставляет старых пятен. |
+
+---
+
+### Волна 1 — Единый линейный HDR-тракт, оптимизация марша и фактура мира (7 тикетов)
+
+| Статус | ID | Наряд, S34 / Линия Б, точные файлы и суть правки | Бюджет и живая приёмка (§90.1) |
+|---|---|---|---|
+| `[ ]` | **T-07** | **Единый линейный HDR-тракт + Soft HDR Bloom + 4 пресета ЭЛТ** (`V-01`, Ц3)<br>**Файлы:** `[MODIFY]` `shaders/raymarch.frag:929-930`, `shaders/prop.frag:290-291`, `shaders/{wire,cloth,shard,particle}.frag`, `shaders/post_pass.frag`, `src/render/vk_renderer.h/.cpp:21-25`, `src/app/settings_ui.cpp`.<br>**Суть:** убрать локальные `aces_filmic` и `pow(1/kGamma)` из `raymarch.frag` и `prop.frag` (пишут линейный HDR в `RGBA16F`, как `VerletPass`); расширить `PostPush` `48 → 64 Б`; заменить 8-тап sRGB-крест на 12-тап линейный Soft HDR Bloom + ACES + sRGB + 4 пресета ЭЛТ («Чёткий», «КИПиА», «Старый кинескоп», «VHS») и `shelterScale`. | **Бюджет:** `Hud` ≤ 0.35 мс GPU.<br>**Приёмка:** `--shot` с неоном, огнём `fire`, кислотой `acid`, проводами и белой стеной: крестового мыла нет, огонь/неон мягко сияют, провода и меши в одном тоне с миром. |
+| `[ ]` | **T-08** | **Пакетный слим регистров `march()`** (§3.6, `problems.md` §86)<br>**Файлы:** `[MODIFY]` `shaders/raymarch.frag:196-203, 272-381`.<br>**Суть:** срезать `struct Hit` до 16 Б (выкинуть `h.n`, `h.sub`, `h.ok` из тела цикла, восстанавливая после марша); убрать `ivec3 stp` и `vec3 tDelta` из живых переменных; вынести чтение `sub_mat()` для `cls == 1u` (без `kClassLightPass`) за пределы цикла. | **Цель:** перепрыгнуть ступеньку VGPR occupancy (замер на `World` и `Light`).<br>**Приёмка:** `--shot` 1:1 по геометрии + `gpu_timer` до/после на этажах 4, 5, 6 при стабильном `Cull`. |
+| `[ ]` | **T-09** | **Sub-voxel Normal Beveling 3.5 см** (`V-03`, §3.1)<br>**Файлы:** `[MODIFY]` `shaders/raymarch.frag`.<br>**Суть:** добавить `sub_solid_near()` (fast-path внутри `h.ci`) и `compute_subvoxel_bevel_normal()` строго **после** `march()` на дистанции `< 28 м`, с двойной проверкой пустого бокового и диагонально-воздушного соседа. | **Бюджет:** ≤ +0.25 мс GPU.<br>**Приёмка:** на плоских стенах 0 швов-артефактов; на проломах, дверных откосах и ступенях Падика фаска ловит блик фонарика. |
+| `[ ]` | **T-10** | **Micro-Contact AO (`voxel_mcao`)** (`V-03`, §3.2)<br>**Файлы:** `[MODIFY]` `shaders/raymarch.frag:383-405`.<br>**Суть:** заменить 3-таповый `voxel_ao()` на `voxel_mcao()` поверх `sub_solid_near()` по всем 4 ортогональным кромкам + диагонали + 2-му кольцу до 20 м. | **Бюджет:** не медленнее старого `voxel_ao()` (за счёт fast-path `h.ci`).<br>**Приёмка:** пропал перелом яркости посередине 0.25 м щелей; углы комнат и подступенки читаются объёмно. |
+| `[ ]` | **T-11** | **`evaluate_world_surface`: советский покрас, калиброванная шероховатость, фикс `uAlbedo * vColor`, арматура скола и мокрая кровь** (`V-04`, `V-05`, §3.3)<br>**Файлы:** `[MODIFY]` `shaders/raymarch.frag:520-635, 751, 783-786, 855, 867`.<br>**Суть:** вернуть к жизни `wallColorMult` (эмаль ПФ-115 + облупление + отбивка + побелка с подтёками); заменить `roughness = 0.50` на `compute_world_roughness()` (включая `GIGA_LIGHT_HALF`); не умножать линейный `uAlbedo` на `vColor`; добавить арматуру на `(isCarveEdge \|\| mid >= kMaterialCsvRows)` для бетона; перевести `stain` в линейный RGB с мокрым `roughness = 0.14` и намоканием у `gLiquidEntered`. | **Бюджет:** ≤ +0.12 мс GPU.<br>**Приёмка:** `--shot` коридора Хрущей (видна зелёно-голубая панель, подтёки, облупление), пролома (торчит ржавая арматура) и брызг крови под фонариком (мокрый блик). |
+| `[ ]` | **T-12** | **Хирургический Volumetric Dust Cone фонарика и прожекторов** (`V-07`, §3.4)<br>**Файлы:** `[MODIFY]` `shaders/volumetric_fog.glsl`, `shaders/raymarch.frag`, `src/render/raymarch_pass.h/.cpp`.<br>**Суть:** добавить `dust_3d_toroidal` и 10-шаговый `march_spot_dust_cone` в `GIGA_LIGHT_HALF` (только `lt.dirCone.w > -1.5`, до 3 прожекторов/клетку + 1 `giga_shadow` на шаг); писать в 3-й `RGBA16F` аттачмент `halfPass_` (`+3.6 МиБ` с `mem_tally`/`mem_untally`) и подмешивать в полнорезный проход. | **Бюджет:** `Light` ≤ +0.25 мс (суммарно ≤ 1.40 мс), +3.6 МиБ VRAM.<br>**Приёмка:** в тёмном подъезде и на мосту Блейма фонарик и прожекторы режут пыль конусом с живыми тенями от колонн. |
+| `[ ]` | **T-13** | **Вспышки выстрелов `TransientLights`, искры рикошета S16.5, стартер ЛБ-40 и контактные тени тел** (`V-08`, §3.4)<br>**Файлы:** `[NEW]` `src/game/transient_lights.h`, `[MODIFY]` `src/game/combat.cpp`, `src/app/main.cpp`, `src/game/flicker.h`, `shaders/flicker.glsl`, `src/render/verlet_pass.cpp`, `shaders/raymarch.frag`.<br>**Суть:** 64-слотовый POD-кольцевик дульных вспышек в точке `muzzle`; 6–14 горячих искр в `VerletPass` при `carve_roll == 0` по S16.5; синхронное «залипание стартера» для профилей `mains`/`arc`; лёгкое контактное затенение под ближайшими телами. | **Бюджет:** `LightGrid` ≤ +0.02 мс, `DrawPhysics` ≤ +0.05 мс.<br>**Приёмка:** выстрел в темноте на 45 мс озаряет стены и руки; пуля по стали высекает искры; фигуры не «парят» в луче фонарика. |
+
+---
+
+### Волна 2 — Доводка тел (И5-финал), вещь в руке (П1/П2), биомеханика (И3б/И3в/И6/И9) и S31 (8 тикетов)
+
+| Статус | ID | Наряд, S34 / Линия Б, точные файлы и суть правки | Бюджет и живая приёмка (§90.1) |
+|---|---|---|---|
+| `[ ]` | **T-14** | **И5-финал: «Фоторобот» 125 440 лиц поверх `BodyAtlas` Set 3** (§4.1, `bodies.md`)<br>**Файлы:** `[MODIFY]` `tools/pack_body_atlas.py`, `tools/gen_body_look.py`, `src/render/body_atlas.h/.cpp`, `shaders/prop.vert`, `shaders/prop.frag`, `[NEW]` `data/textures/face_atlas.ktx2`, `shaders/face_stamps.glsl`.<br>**Суть:** упаковать `assets/models/faces/face_stamps_{atlas,mask}.png` в 512² `face_atlas.ktx2` (`binding = 1` в Set 3 `BodyAtlas` с `mem_tally`/`mem_untally`); пробросить `vLocalPos` из `prop.vert`; сгенерировать 38 штампов из `face_stamps.csv` и выводить 6 черт лица детерминированно из `vSeed`/`age`/`kPropFlagFemale` (0 новых SSBO!). | **Бюджет:** +1 МиБ VRAM, `Bodies+Props` ≤ +0.18 мс.<br>**Приёмка:** `--shot` 20 жителей крупным планом: у всех разные глаза, брови, рот, бороды/очки/морщины, 0 артефактов на затылке. |
+| `[ ]` | **T-15** | **И5-финал+: PS1 5-бит + Байер 4×4, слои крови/грязи/гнили и индивидуальные пропорции** (§4.1)<br>**Файлы:** `[MODIFY]` `shaders/prop.frag`, `src/ecs/components.h:164-175`, `src/render/body_instances.cpp`, `src/game/body_pose.cpp`.<br>**Суть:** добавить PS1 5-бит + Байер 4×4 на текстурированные слои; упаковать `blood/dirt/rot` (`Appearance::wearBits`, 6 бит) в старшие биты `PropInstance::flags` (`PropInstance` остаётся 64 Б!); вывести полноту `widthScale` и пропорцию головы (включая детей) в `BodyScale`. | **Бюджет:** `Bodies+Props` ≤ +0.08 мс, `sizeof(PropInstance) == 64`.<br>**Приёмка:** раненый житель и труп визуально покрываются кровью/гнилью; в толпе различаются комплекция и возраст. |
+| `[ ]` | **T-16** | **П1/П2: паковка `ak47.glb`/`makarov.glb` и расширение `BodyPart` до 32 частей** (§4.2, `bodies.md`)<br>**Файлы:** `[MODIFY]` `tools/gen_mesh_pack.py`, `src/ecs/mesh_catalog.h`, `src/render/mesh_pack_data.cpp`, `src/ecs/components.h:150-161`, `src/render/prop_pass.h:31-36`, `tools/check_source_rules.cmake:478`, `data/props.csv`.<br>**Суть:** запаковать `ak47.glb`/`makarov.glb` с реальными сокетами **`muzzle` и `grip2`** (без выдуманного `sight`!); расширить `BodyPart` (`matId`, `flags`, `segIdx`, `emissive`, `color`, оставив `mesh`/`layer`), `kMaxBodyParts = 32`, `kPartsPerBody = 9` (`kMaxBodies = 131 072`, `kPropReserve = 44 032`). | **Бюджет:** `kMaxBodies` не растёт; `ctest source_rules` и `tables_fresh` зелёные.<br>**Приёмка:** АК-47 и ПМ на полу (П1) рисуются реальными `.glb`-мешами с текстурой, а не кубиками. |
+| `[ ]` | **T-17** | **П2 без `HandGrasp`: вещь в гнезде `grasp` через `BodyParts` и S20.3 + фонарик из `lights.csv`** (§4.2)<br>**Файлы:** `[MODIFY]` `src/game/body_pose.cpp`, `src/render/body_instances.cpp`, `src/app/main.cpp`.<br>**Суть:** `body_parts_step()` кладёт предмет из `Equipped::handL/handR` в гнездо `grasp` как `BodyPart` с `kPartFlagIsSocketItem`; при выпадении работает якорение S20.3; `collect_scene_lights` ставит фонарики игрока и NPC ровно в `grasp`, читая параметры и `emissive` строго из `data/lights.csv` (удалить смещения `0.28/0.30/0.10` и любые литералы!). | **Бюджет:** 0 новых сущностей.<br>**Приёмка:** NPC с фонариком светят реально из руки; игрок и ликвидаторы держат АК/ПМ/фонарик в кистях. |
+| `[ ]` | **T-18** | **И3б: сведение одометра `Gait::metres` со звуком шагов** (§4.3)<br>**Файлы:** `[MODIFY]` `src/game/body_pose.h:108`, `src/game/encumbrance.cpp`.<br>**Суть:** добавить `Gait::lastStepIdx`; снести `footstep_period_ticks()`; публиковать `NoiseSource::Footstep` ровно на смене `floor(metres / stride + 0.5f)` с передачей класса поверхности пола в `NoiseProfile::detail` (`0..3`). | **Бюджет:** 0 мс (убирает дубль таймера).<br>**Приёмка:** визуальное касание ноги и щелчок шага синхронны до 1 тика (8 мс) на шаге, спринте и перегрузе. |
+| `[ ]` | **T-19** | **И3в: двухфазная биомеханика, агностичная хромота (S28.7) и `data/action_poses.csv`** (§4.4)<br>**Файлы:** `[MODIFY]` `src/game/body_pose.h:50`, `src/game/body_pose.cpp`, `[NEW]` `data/action_poses.csv` (или колонки `actions.csv`) + генератор.<br>**Суть:** развести `walkAmp` (`1.35 м/с`) и `runBlend` (`6.0 м/с`), добавить проседание таза $2\phi$, крен $1\phi$, скручивание плеч, `PoseMotion::Recoil`, кивок `sense` по `Look::dir` и **анатомически-агностичную хромоту** (`supportBiasY`/`supportLoss` от `intactMask` и `jy` опор — **0 `limpSign`!**); вынести `kVerbPoses`/`kCombatActionPoses` в CSV (вкл. двуручный хват `grip2`). | **Бюджет:** CPU `body_parts_step` ≤ +0.15 мс на 4096 тел.<br>**Приёмка:** спринт, перегруз, стрельба с отдачей и хромота читаются за 20 м; `ctest ladder` и `tables_fresh` зелёные. |
+| `[ ]` | **T-20** | **И6: честное 1-е лицо по `Look::dir` (S28.6) + `CameraFeel` строго в оболочке `src/app/`** (§4.5)<br>**Файлы:** `[MODIFY]` `src/game/body_pose.cpp:424`, `src/render/body_instances.cpp:37`, `src/sim/camera.cpp` (только `zn = 0.08 м`), `[NEW]` `src/app/camera_feel.h`, `[MODIFY]` `src/app/main.cpp`, `src/app/settings_ui.cpp`.<br>**Суть:** убрать пропуск `CameraTag` в `body_parts_step()` и `body_instances.cpp`; прятать только `sense`-голову камеры; руки и ствол следуют за `Look::dir` (**0 чтения `CameraTag::pitch`!**); в `src/app/camera_feel.h` реализовать step bob по `Gait::metres` (с ползунком 0..100%), дыхание, отдачу и ADS FOV `1.20 → 0.82 рад` (**0 инклудов `src/game/` в `src/sim/`!**). | **Бюджет:** 0 мс GPU; `ctest ladder` (стена W) зелёный!<br>**Приёмка:** видны свои руки с АК/фонариком и ноги при взгляде вниз; при выстреле есть живая отдача; при ПКМ плавный ADS. |
+| `[ ]` | **T-21** | **И9 + S28.4 + S31: мобы до 32 сегментов, расчленение и единая выборка атома у точки части** (§4.6)<br>**Файлы:** `[MODIFY]` `data/prop_forms.csv`, `data/mobs.csv`, `src/game/body_pose.h/.cpp`, `src/game/combat.cpp`, `src/game/mob_step.cpp` (след Блоба строго вне `body_pose.cpp`!).<br>**Суть:** перевести `prop_forms.csv` на водителей S28.7 (`core/rigid/sense/support/grasp/chain`, `phase_off`, `socket_id`, `dmg_mult_e2`, `vital`); завести `crawler`, `spider`, `worm`, `blob`, `pseudolift`; добавить `BodyPlan::intactMask` и `detach_body_part()`; перевести попадания, `medium_harm` и дыхание головы `sense` на **единую выборку атома S31**. | **Бюджет:** `ctest ladder/tables_fresh/csv_columns` зелёные.<br>**Приёмка:** паук бежит треугольной походкой без `if (spider)`; выстрел в конечность отрывает её с брызгами крови; стоя по пояс в воде/газе тело дышит, присев с головой — задыхается. |
+
+---
+
+### Волна 3 — Чистая служебная аппаратура КИПиА и экраны Базиса S34 (7 тикетов)
+
+| Статус | ID | Наряд, S34 / Линия Б, точные файлы и суть правки | Бюджет и живая приёмка (§90.1) |
+|---|---|---|---|
+| `[ ]` | **T-22** | **КИПиА-приборы без бутафории на HUD** (`Б5`, §5.1–§5.2)<br>**Файлы:** `[NEW]` `src/app/kipia_widgets.h`, `[MODIFY]` `src/app/hud_ui.cpp`.<br>**Суть:** реализовать `draw_kipia_frame` (0 скруглений, 0 винтиков, 0 фальшивых бликов стекла!), М42300 (диффур 2-го порядка), ИН-14, СИ-206 и 8ЛО29И поверх `ImDrawList` (`0` аллокаций); перевести `hud_ui.cpp` на приборы с сохранением всех 12 тумблеров `g_elements[]` и отображением `EffectSlots` с обратным отсчётом (0 px шума в норме). | **Бюджет:** CPU HUD ≤ 0.25 мс, 0 аллокаций.<br>**Приёмка:** `--shot` в покое, при ранении (стрелка М42300 дёргается) и при Самосборе (8ЛО29И красный); все 12 чекбоксов HUD в Settings работают. |
+| `[ ]` | **T-23** | **Б12 + Б20: частичный бартер стопок, бейджи рук и заряд `ItemSlot::pad_`** (§5.3.1)<br>**Файлы:** `[MODIFY]` `src/render/inventory_ui.h/.cpp`, `src/app/main.cpp` (обработка `SetOwnOfferQty`/`SetOtherOfferQty` и списание доли стопки).<br>**Суть:** заменить `uint64_t ownMarks/otherMarks` на `uint16_t ownOfferQty[64]/otherOfferQty[64]`; поддержать клик (все), `Shift+клик` (½), колесо/`±` и кнопки `[1][½][ВСЕ]`, подпись `15/60`; бейджи `[Л]`/`[П]`/`[Б]` вместо одинаковых уголков; вывести заряд `ItemSlot::pad_` и бланк записок рядом с уже живущими карточками Б20 (`№ N · этаж F`). | **Бюджет:** 0 изменений формата сейва (`pad_` уже есть!).<br>**Приёмка:** в живой сделке можно отсыпать ровно 15 патронов из 60 и закрыть бартер; у ключа виден `№ N · этаж F`, у фонарика — заряд. |
+| `[ ]` | **T-24** | **Б13-ассеты: перенос портретов ГигаХруща 1 и `PortraitCache`** (§5.3.2)<br>**Файлы:** `[NEW]` `assets/portraits/*.png` (13 открытых лиц из ГХ1, **без `WORKER69`!**), `src/render/portrait_cache.h/.cpp`, `[MODIFY]` `CMakeLists.txt`.<br>**Суть:** перенести одобренные владельцем 13 спрайтов в `assets/portraits/` (`dist/data/portraits/`); сделать ленивый загрузчик по строковому ключу из таблицы в `ImTextureID` (nearest-фильтрация, `mem_tally`/`mem_untally`, чистый плейсхолдер «СИГНАЛ НЕТ» при пустом ключе, **0 имён файлов в C++**). | **Бюджет:** ~0.8 МиБ VRAM на 13 портретов.<br>**Приёмка:** загрузка по имени работает на Windows/macOS/Linux; при неизвестном ключе не падает; `[vk-mem]` сходится при выходе. |
+| `[ ]` | **T-25** | **Б13: узловое окно диалога (`dialogues.csv`) с портретами и условиями `cond_eval`** (§5.3.2)<br>**Файлы:** `[MODIFY]` `src/render/conversation_ui.h/.cpp`, `src/app/main.cpp` (мост к узлам Б13).<br>**Суть:** перестроить окно «КАНАЛ СВЯЗИ // ДИАЛОГ» под портрет `128×128` слева, карточку фракции/отношения + текст узла справа и 1–4 реплики `[1..4]` снизу; непройденные `cond_eval` показывать приглушёнными с причиной условия; 1-кликовый переход в торг (Б12) и поручения (Б11). | **Бюджет:** 0 скруглений, 100% клавиатура + мышь.<br>**Приёмка:** `--shot` диалога с портретом ГХ1, активным и заблокированным ответом `cond_eval` и мгновенным переходом в бартер. |
+| `[ ]` | **T-26** | **Б11: Журнал желаний (`J`) — чистый read-only вид** (§5.3.3)<br>**Файлы:** `[NEW]` `src/render/journal_ui.h/.cpp`, `[MODIFY]` `src/app/ui_shell.h` (`UiWindow::Journal`), `src/app/main.cpp`, `KeybindTable` (клавиша `J`).<br>**Суть:** двухколоночная служебная таблица желаний мира с фильтром `executor == playerHandle` (**0 своего хранилища!**); вывод заказчика по `NpcHandle` (с красным `† ПОГИБ`, если мёртв), цели по `ObjectRef` (вкл. экземпляр Б20), живого `cond_eval` (`[•]/[✓]/[!]`) и награды. | **Бюджет:** 0 мутаций мира из UI.<br>**Приёмка:** взятое в диалоге поручение появляется в `J`; смерть заказчика сразу ставит `†`; выполнение условия сразу меняет статус на `[✓]`. |
+| `[ ]` | **T-27** | **Б8 + Б5: Лист персонажа (`C`) — плоский бланк перков (БЕЗ дерева!) и сводка эффектов** (§5.3.4)<br>**Файлы:** `[NEW]` `src/render/character_ui.h/.cpp`, `[MODIFY]` `src/app/ui_shell.h` (`UiWindow::Character`), `src/app/main.cpp`, `src/app/hud_ui.cpp` (тихий бейдж `[C] +ПЕРК`), `KeybindTable` (`C`).<br>**Суть:** слева — уровень/XP, `СИЛ/ЛОВ/ИНТ` с `[+]`, список активных `EffectSlots` + стоячих эффектов и итоговых величин `body_quantity`; справа — плоский список `data/perks.csv` с состояниями `[✓]` / доступен / недоступен и кнопкой `[ВЗЯТЬ]` через `take_perk(rpg, p, allowed)`. **Строго без дерева перков (§6 `core-closure.md`)!** | **Бюджет:** 0 аллокаций.<br>**Приёмка:** при достижении 4-го уровня игрок берёт перк кликом из бланка без консоли `perk`; `body_quantity` на экране совпадает с поведением тела. |
+| `[ ]` | **T-28** | **Б16: Цикл забега — честный экран смерти, «В главное меню» с автосейвом и 4 точки автосейва** (§5.3.5)<br>**Файлы:** `[MODIFY]` `src/app/main.cpp:8702-8833` (+ точки старта/лифта/отлива Самосбора/выхода).<br>**Суть:** добавить «В главное меню» (с автосейвом) в `AppScreen::Pause` и автосейв на `quit`; подключить 4 точки автосейва (старт, лифт, отлив Самосбора, выход — **никогда на смерти**); на гибели тела открывать `AppScreen::RunOver` (вместо тихого авто-вселения) со сводкой `RunLedger` + «Продолжить с автосейва» / «Новый забег» / «В главное меню». | **Бюджет:** 0 новых версий сейва.<br>**Приёмка:** полный живой цикл «старт → лифт → смерть → Продолжить с автосейва → Пауза → В главное меню → Продолжить» без потери прогресса и без воскрешения мёртвого тела. |
+
+---
+
+### Волна 4 — 100% Процедурный DSP 48 кГц и акустика тора (5 тикетов)
+
+| Статус | ID | Наряд, S34 / Линия Б, точные файлы и суть правки | Бюджет и живая приёмка (§90.1) |
+|---|---|---|---|
+| `[ ]` | **T-29** | **Фундамент `Noise::detail` и `StateVariableFilter` в `SpatialVoice`** (§6.1)<br>**Файлы:** `[MODIFY]` `src/game/noise.h:46, 74`, `src/audio/audio_types.h:53`, `src/audio/audio_system.cpp`.<br>**Суть:** переименовать `Noise::pad_` → `detail` (`static_assert(sizeof(Noise) == 32)`!), добавить `detail` в `NoiseProfile`, append-only 4 события (`CarveCrack`, `Ricochet`, `LiftMove`, `ShiftHorn`), добавить POD `StateVariableFilter svf` + `envState` в `SpatialVoice` (+1 КиБ) и прокинуть `n.detail → customParam`. | **Бюджет:** +1 КиБ статического POD, 0 аллокаций.<br>**Приёмка:** `ctest` зелёный, `sizeof(Noise) == 32`. |
+| `[ ]` | **T-30** | **4 класса шагов (`synth_footstep`) и калибры выстрелов (`synth_gunshot`)** (§6.2)<br>**Файлы:** `[MODIFY]` `src/audio/audio_mixer.cpp:41, 114`, `src/game/combat.cpp` (передача калибра в `NoiseProfile::detail`).<br>**Суть:** заменить монотонный «тук» и единый выстрел на 4 физических материала пола (бетон, рифлёнка, жидкость, кровавая жижа) и 4 калибра выстрела (ПМ 9×18, АК 7.62×39, дробовик 12к с задержкой цевья, пси) с N-волной и клацем затвора. | **Бюджет:** ~45 FLOPs/сэмпл, 0 аллокаций.<br>**Приёмка:** на слух мгновенно различаются бетон Хрущей, решётка Блейма, лужа воды и кровавая жижа, а также ПМ, АК и дробовик. |
+| `[ ]` | **T-31** | **Рикошет / «бесполезный цок» (S16.5) и обвал бетона/стекла (`synth_carve_crack`)** (§6.2)<br>**Файлы:** `[MODIFY]` `src/audio/audio_mixer.cpp`, `src/game/combat.cpp`, `src/game/carve.cpp`.<br>**Суть:** реализовать `synth_ricochet` (сухой каменный «цок» vs стальной свист «вззз-ииу!») и `synth_carve_crack` (звон стекла, раскол бетона, гранулярный камнепад рубла); публиковать `Ricochet` при `carve_roll == 0` и `CarveCrack` при проломе. | **Бюджет:** 0 аллокаций.<br>**Приёмка:** выстрел по гермодвери даёт стальной рикошет; очередь по стене и взрыв TNT звучат с каскадом падающего бетона. |
+| `[ ]` | **T-32** | **Лифт (`LiftSynth`), гудок вахты S15.3, инфразвук и фильтр укрытия З9 на С-40** (§6.3)<br>**Файлы:** `[NEW]` `src/audio/synth_lift.h/.cpp`, `[MODIFY]` `src/audio/synth_ambient.cpp`, `src/audio/synth_siren.cpp`, `src/audio/audio_system.cpp:138-145`, `src/app/main.cpp`.<br>**Суть:** добавить `LiftSynth` от физического состояния кабины (лебёдка, тросы, стыки рельсов); гудок `ShiftHorn` при смене `watch_digit`; инфразвук 18.5/27.3 Гц перед Самосбором; 2-полюсный `shelterFilter_` на `SirenSynth` (18 кГц → 240 Гц), читающий единый эффект укрытия зоны З9. | **Бюджет:** CPU аудио-потока < 1.5% 1 ядра.<br>**Приёмка:** поездка в лифте «оживает» гулом тросов; закрытие гермы во время Самосбора мягко душит сирену С-40. |
+| `[ ]` | **T-33** | **`RoomReverbBus` от габаритов `Room` + единая материальная окклюзия субвокселей** (§6.4)<br>**Файлы:** `[NEW]` `src/audio/room_reverb.h`, `[MODIFY]` `src/audio/audio_mixer.h/.cpp`, `src/audio/spatial_audio.cpp:105`, `src/audio/audio_system.cpp`.<br>**Суть:** подключить единую стерео-шину 4 Comb + 2 Allpass (~68 КиБ POD), запитанную размерами текущей `Room` (или 6 лучами в коридоре/Блейме); расширить `sub_thickness_cells` в единый интегратор поверхностной массы по `kMatDensity[mid]` (дерево → бетон → сталь закрытой двери S17 роняет срез 2-полюсного SVF до ~185 Гц, без спец-ветки гермодвери!). | **Бюджет:** +68 КиБ POD, ~25 FLOPs/сэмпл, 0 аллокаций.<br>**Приёмка:** выстрел на кухне даёт короткий slap-back, на мосту Блейма — эхо пропасти; закрытая стальная дверь глушит выстрелы снаружи, открытие мгновенно возвращает полный спектр. |
+
+---
+
+### Волна 5 — Операторский риг, промо-банк Steam и 90-секундный трейлер (3 тикета)
+
+| Статус | ID | Наряд, S34 / Линия Б, точные файлы и суть правки | Бюджет и живая приёмка (§90.1) |
+|---|---|---|---|
+| `[ ]` | **T-34** | **Операторский риг `CamRig` в оболочке `src/app/` без хардкода клавиш** (§7.2)<br>**Файлы:** `[NEW]` `src/app/cam_rig.h/.cpp`, `[MODIFY]` `src/app/main.cpp`, `src/app/console.cpp`, `KeybindTable` (`clean_shot`).<br>**Суть:** реализовать Катмулл-Ром на 256 м торе через реальные `wrap_delta_f` и `wrap_pos` (`core/wrap.h`); команды `cam_key`/`cam_play`/`cam_timescale`/`clean_shot`; действие `clean_shot` в `KeybindTable` (0 хардкода `F10`!); режим `--record-dir` / `--record-fps 60` / `--record-frames` через `screenshot.cpp`. | **Бюджет:** < 250 строк, 0 касаний `src/world/` и `src/sim/`.<br>**Приёмка:** плавный облёт через шов тора `255 → 1 м` не рвёт кадр; `--record-dir` пишет чистую 60 fps PNG-секвенцию. |
+| `[ ]` | **T-35** | **Финальный регресс-паспорт производительности и промо-скриншоты для Steam** (§3.6, §5.4)<br>**Файлы:** только артефакты/отчёт (код не трогаем, кроме финальных констант пресетов при необходимости).<br>**Суть:** прогнать стенд `--shot` на этажах 4, 5, 6 (в т.ч. с диалогом Б13, инвентарём Б12+Б20, журналом Б11, бланком перков Б8, 1-м лицом И6 и Самосбором); свести таблицу `gpu_timer` (`≤ 10.5 мс` M2 Pro 720p) и `[vk-mem]` (экономия ≥ 600 МиБ) и отобрать 8–10 чистых скриншотов 1080p на страницу Steam. | **Жёсткий порог:** GPU ≤ 10.5 мс на M2 Pro 720p, 0 визуальных регрессий.<br>**Приёмка:** одобрение визуального набора и чисел владельцем. |
+| `[ ]` | **T-36** | **Съёмка и монтаж 90-секундного вирусного трейлера (С1–С9)** (§7.1)<br>**Файлы:** сценарии/команды пролётов вне дерева репо (помни `YOUR SCRATCH IS NOT PROJECT STATE`).<br>**Суть:** отснять все 9 сцен С1–С9 через `CamRig` (`--record-dir`, 1080p @ 60 fps) и живой стерео-захват 48 кГц DSP (с ключевым мурашечным переходом С7: сирена С-40 → закрытие гермодвери → глухой 200 Гц вой), смонтировать 90с ролик + 3 вертикальные 20с нарезки под Reddit/Shorts/TikTok. | **Приёмка:** готовый 90с мастер-ролик на страницу Steam, 100% живой движок и живой DSP без пререндера. |
