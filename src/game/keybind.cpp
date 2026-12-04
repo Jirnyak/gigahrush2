@@ -98,6 +98,7 @@ bool keybind_register_defaults(KeybindTable& t) {
     ok &= t.add({"hud", "hud", scan::kF1, kBindAlways});
     ok &= t.add({"inventory", "inventory", scan::kI,
                  static_cast<std::uint8_t>(kBindTyping)});
+    ok &= t.add({"journal", "journal", scan::kJ, 0});
     ok &= t.add({"mouselook", "mouselook", scan::kTab, 0});
     ok &= t.add({"fly", "fly", 0, 0});
     ok &= t.add({"interact", "interact", scan::kF, 0});

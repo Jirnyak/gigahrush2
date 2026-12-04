@@ -163,8 +163,8 @@ const char* desire_line(const ConvContext& ctx, Faction f, const DesireTalk& t) 
         case DesireOutcome::Waiting:
             std::snprintf(ctx.line, ctx.lineCap, "Жду: %s ×%u.", item, n);
             return ctx.line;
-        case DesireOutcome::Busy:
-            std::snprintf(ctx.line, ctx.lineCap, "Об этом я уже договорился с другим.");
+        case DesireOutcome::Resting:
+            std::snprintf(ctx.line, ctx.lineCap, "Выручил уже — пока ничего не нужно.");
             return ctx.line;
         case DesireOutcome::Done:
             std::snprintf(ctx.line, ctx.lineCap, "Выручил — %s ×%u. Не забуду.", item, n);
@@ -194,10 +194,11 @@ ConvAction quest_activate(ConvContext& ctx) {
         return a;
     }
 
-    if (const char* said = desire_line(ctx, p.faction, desire_talk(desire_ctx(ctx)))) {
-        a.line = said;
-        return a;
-    }
+    if (ctx.line != nullptr && ctx.lineCap != 0)
+        if (const char* said = desire_line(ctx, p.faction, desire_talk(desire_ctx(ctx)))) {
+            a.line = said;
+            return a;
+        }
 
     if (ctx.speech && ctx.reg && ctx.npcBody != entt::null &&
         ctx.reg->valid(ctx.npcBody)) {

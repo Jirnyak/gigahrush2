@@ -9,7 +9,6 @@
 #include "game/embody.h"
 #include "game/equip.h"
 #include "game/item_table.h"
-#include "game/needs.h"
 #include "game/ranged_table.h"
 #include "game/verb_table.h"
 #include "game/weapon_table.h"
@@ -19,6 +18,13 @@ namespace giga::game {
 namespace {
 
 using RowTest = bool (*)(ItemId);
+
+// половина нового (255): износ больше половины — вещь сломана
+constexpr std::uint8_t kBrokenBelow = 128;
+
+bool slot_broken(const ItemSlot& s) {
+    return item_durability(s.item) > 0 && s.condition < kBrokenBelow;
+}
 
 bool heals(ItemId id) {
     return static_cast<UseEffect>(item_def(id).useEffect) == UseEffect::Heal;
@@ -49,11 +55,13 @@ ItemId pick_anywhere(RowTest test, std::int16_t floor, std::uint32_t seed) {
     return id != kInvalidItem ? id : pick_row(test, kNoFloorLabel, seed);
 }
 
-std::uint64_t worn_mask(const Equipped* eq) {
-    if (eq == nullptr) return 0;
+std::uint64_t hand_over_skip(const Inventory& inv, const Equipped* eq, ItemId item) {
     std::uint64_t m = 0;
-    for (const std::uint8_t i : {eq->handL, eq->armor, eq->handR})
-        if (i < kInvSlots) m |= 1ull << i;
+    if (eq != nullptr)
+        for (const std::uint8_t i : {eq->handL, eq->armor, eq->handR})
+            if (i < kInvSlots) m |= 1ull << i;
+    for (int i = 0; i < kInvSlots; ++i)
+        if (inv.slots[i].item == item && slot_broken(inv.slots[i])) m |= 1ull << i;
     return m;
 }
 
@@ -75,21 +83,24 @@ bool customer_live(const DesireCtx& c) {
     return c.pool != nullptr && c.pool->valid(c.customer) && c.pool->alive(c.customer);
 }
 
-bool can_hand_over(const DesireCtx& c, const Desire& d) {
+bool can_hand_over(const DesireCtx& c, const Desire& d, NpcHandle me) {
+    const ItemId item = item_of_row(d.target.id);
     CondCtx cc;
     cc.reg = c.reg;
     cc.pool = c.pool;
     cc.self = c.executor;
-    cc.item = item_of_row(d.target.id);
+    cc.item = item;
     cc.amount = d.amount;
-    return cond_eval(cc, kQuestTable[d.quest].success);
+    if (!cond_eval(cc, kQuestTable[d.quest].success)) return false;
+    const Inventory& inv = c.pool->inventory(npc_handle_id(me));
+    return inventory_count(inv, item, hand_over_skip(inv, c.reg->try_get<Equipped>(c.executor),
+                                                     item)) >= d.amount;
 }
 
 }
 
 NeedAsk desire_need(const NpcPool& pool, NpcId id, std::uint32_t seed) {
-    NeedAsk a;
-    if (!pool.valid(id) || !pool.alive(id)) return a;
+    if (!pool.valid(id) || !pool.alive(id)) return {};
     const Inventory& inv = pool.inventory(id);
     bool heal = false;
     bool food = false;
@@ -102,8 +113,13 @@ NeedAsk desire_need(const NpcPool& pool, NpcId id, std::uint32_t seed) {
         if (ue == UseEffect::Heal || ue == UseEffect::HealPsi) heal = true;
         if (item_feeds(s.item)) food = true;
         if (item_hydrates(s.item)) drink = true;
-        if (broken == kInvalidItem && item_durability(s.item) > 0 && s.condition < 128)
-            broken = s.item;
+        if (broken == kInvalidItem && slot_broken(s)) {
+            bool whole = false;
+            for (const ItemSlot& o : inv.slots)
+                if (o.count != 0 && item_row(o.item) == item_row(s.item) && !slot_broken(o))
+                    whole = true;
+            if (!whole) broken = s.item;
+        }
         const RangedDef* rd = ranged_for_item(s.item);
         if (dryGun == nullptr && rd != nullptr && !ranged_is_thrown(s.item) &&
             rd->ammo != kInvalidItem && inventory_count(inv, rd->ammo) == 0)
@@ -113,31 +129,28 @@ NeedAsk desire_need(const NpcPool& pool, NpcId id, std::uint32_t seed) {
     const std::int16_t maxHp = pool.max_hp(id);
     const Needs& n = pool.needs(id);
     const std::int16_t floor = pool.floor(id);
-    a.amount = 1;
-    if (maxHp > 0 && hp > 0 && hp * 2 <= maxHp && !heal) {
-        a.need = Urgent::Wounded;
-        a.target = pick_anywhere(heals, floor, seed);
-    } else if (n.seeded != 0 && n.water <= kWaterWarnAt && !drink) {
-        a.need = Urgent::Thirsty;
-        a.target = pick_anywhere(item_hydrates, floor, seed);
-    } else if (n.seeded != 0 && n.food <= kFoodWarnAt && !food) {
-        a.need = Urgent::Hungry;
-        a.target = pick_anywhere(item_feeds, floor, seed);
-    } else if (dryGun != nullptr) {
-        a.need = Urgent::NoAmmo;
-        a.target = dryGun->ammo;
-        a.amount = dryGun->magazine;
-    } else if (broken != kInvalidItem) {
-        a.need = Urgent::Broken;
-        a.target = item_of_row(item_row(broken));
-    }
-    return a.target != kInvalidItem ? a : NeedAsk{};
+    const auto ask = [](Urgent need, ItemId target, std::uint16_t amount) {
+        return target != kInvalidItem ? NeedAsk{need, target, amount} : NeedAsk{};
+    };
+    NeedAsk a;
+    if (maxHp > 0 && hp > 0 && hp * 2 <= maxHp && !heal)
+        a = ask(Urgent::Wounded, pick_anywhere(heals, floor, seed), 1);
+    if (a.need == Urgent::None && n.seeded != 0 && n.water <= kWaterWarnAt && !drink)
+        a = ask(Urgent::Thirsty, pick_anywhere(item_hydrates, floor, seed), 1);
+    if (a.need == Urgent::None && n.seeded != 0 && n.food <= kFoodWarnAt && !food)
+        a = ask(Urgent::Hungry, pick_anywhere(item_feeds, floor, seed), 1);
+    if (a.need == Urgent::None && dryGun != nullptr)
+        a = ask(Urgent::NoAmmo, dryGun->ammo, dryGun->magazine);
+    if (a.need == Urgent::None && broken != kInvalidItem)
+        a = ask(Urgent::Broken, item_of_row(item_row(broken)), 1);
+    return a;
 }
 
-void desire_sweep(Desires& t, const NpcPool& pool) {
+void desire_sweep(Desires& t, const NpcPool& pool, std::uint64_t tick) {
     std::size_t w = 0;
     for (Desire d : t.rows) {
         if (!pool.handle_valid(d.customer)) continue;
+        if (d.amount == 0 && tick - d.since >= kDesireRestTicks) continue;
         if (!pool.handle_valid(d.executor)) d.executor = kInvalidHandle;
         t.rows[w++] = d;
     }
@@ -151,7 +164,7 @@ DesireTalk desire_talk(const DesireCtx& c) {
     const NpcHandle me = body_handle(c);
     const NpcHandle customer = pool.handle(c.customer);
     if (me == kInvalidHandle || me == customer) return out;
-    desire_sweep(*c.desires, pool);
+    desire_sweep(*c.desires, pool, c.tick);
 
     Desire* d = desire_row(*c.desires, customer);
     if (d == nullptr) {
@@ -165,7 +178,7 @@ DesireTalk desire_talk(const DesireCtx& c) {
             return out;
         }
         Desire row;
-        row.issued = c.tick;
+        row.since = c.tick;
         row.customer = customer;
         row.executor = me;
         row.target = ObjectRef{ObjectKind::Item, 0, 0, item_row(ask.target)};
@@ -176,27 +189,28 @@ DesireTalk desire_talk(const DesireCtx& c) {
         out.need = ask.need;
         out.target = ask.target;
         out.amount = ask.amount;
-        out.xp = kQuestTable[row.quest].xp;
+        out.xp = kQuestTable[row.quest].fulfilXp;
         return out;
     }
 
     out.target = item_of_row(d->target.id);
     out.amount = d->amount;
-    out.xp = kQuestTable[d->quest].xp;
-    if (d->executor != kInvalidHandle && d->executor != me) {
-        out.outcome = DesireOutcome::Busy;
+    out.xp = kQuestTable[d->quest].fulfilXp;
+    if (d->amount == 0) {
+        out.outcome = DesireOutcome::Resting;
         return out;
     }
     d->executor = me;
-    if (!can_hand_over(c, *d)) {
+    if (!can_hand_over(c, *d, me)) {
         out.outcome = DesireOutcome::Waiting;
         return out;
     }
     const NpcId mine = npc_handle_id(me);
     Inventory from = pool.inventory(mine);
     Inventory to = pool.inventory(c.customer);
-    if (inventory_move(from, to, out.target, d->amount,
-                       worn_mask(c.reg->try_get<Equipped>(c.executor))) != d->amount) {
+    const std::uint64_t skip =
+        hand_over_skip(from, c.reg->try_get<Equipped>(c.executor), out.target);
+    if (inventory_move(from, to, out.target, d->amount, skip) != d->amount) {
         out.outcome = DesireOutcome::NotGiven;
         return out;
     }
@@ -205,8 +219,8 @@ DesireTalk desire_talk(const DesireCtx& c) {
     const Transform* tf = c.reg->try_get<Transform>(c.executor);
     deed_publish(*c.bus, kVerbFulfil, c.executor, customer, tf != nullptr ? tf->pos : vec3{},
                  c.tick, out.xp);
-    *d = c.desires->rows.back();
-    c.desires->rows.pop_back();
+    d->amount = 0;
+    d->since = c.tick;
     out.outcome = DesireOutcome::Done;
     return out;
 }
@@ -218,8 +232,9 @@ bool desire_marked(const DesireCtx& c) {
     if (me == kInvalidHandle || me == customer) return false;
     for (const Desire& d : c.desires->rows) {
         if (d.customer != customer) continue;
-        if (d.executor != me && c.pool->handle_valid(d.executor)) return false;
-        return can_hand_over(c, d);
+        if (d.amount == 0) return c.tick - d.since >= kDesireRestTicks &&
+                                  desire_need(*c.pool, c.customer, 0).need != Urgent::None;
+        return can_hand_over(c, d, me);
     }
     return desire_need(*c.pool, c.customer, 0).need != Urgent::None;
 }

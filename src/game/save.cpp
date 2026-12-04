@@ -496,7 +496,7 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
         bw.u32(r.bound.id);
     }
     for (const Desire& d : st.desires) {
-        bw.u64(d.issued);
+        bw.u64(d.since);
         bw.u32(d.customer);
         bw.u32(d.executor);
         bw.u8(static_cast<std::uint8_t>(d.target.kind));
@@ -645,7 +645,7 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     tmp.desires.resize(h.desireCount);
     for (Desire& d : tmp.desires) {
         std::uint8_t kind = 0;
-        r.u64(d.issued);
+        r.u64(d.since);
         r.u32(d.customer);
         r.u32(d.executor);
         r.u8(kind);
@@ -654,7 +654,7 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         r.u16(d.amount);
         r.u8(d.quest);
         if (kind != static_cast<std::uint8_t>(ObjectKind::Item) || d.target.id == 0 ||
-            d.target.id > kItemCount || d.amount == 0 || d.quest >= kQuestCount)
+            d.target.id > kItemCount || d.quest >= kQuestCount)
             return fail(SaveError::SizeMismatch);
         d.target.kind = ObjectKind::Item;
     }

@@ -19,6 +19,7 @@ enum class UiWindow : std::uint8_t {
                    // окно Vendor: торговец больше не окно, а опция «Торг»
     Craft,         // верстак — то же
     Elevator,      // меню кабины лифта
+    Journal,
 };
 
 struct UiShell {

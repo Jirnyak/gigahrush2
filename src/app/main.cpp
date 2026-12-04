@@ -133,6 +133,7 @@
 #include "render/imgui_layer.h"
 #include "render/intro_ui.h"
 #include "render/conversation_ui.h"
+#include "render/journal_ui.h"
 #include "render/inventory_ui.h"
 #include "render/vk_device.h"
 #include "render/vk_renderer.h"
@@ -843,6 +844,21 @@ using giga::app::write_bytes_file;
 
 game::ItemInstances g_itemInstances;
 game::Desires g_desires;
+
+void npc_title(const game::NpcPool& pool, game::NpcId id, char* out, std::size_t cap) {
+    const char* fac = game::faction_name(
+        static_cast<game::Faction>(pool.faction(id) % game::kFactionCount));
+    const char* first = pool.name(id).data();
+    const char* last = pool.surname(id).data();
+    const bool hasFirst = first && first[0] != '\0';
+    const bool hasLast = last && last[0] != '\0';
+    if (hasFirst && hasLast)
+        std::snprintf(out, cap, "%s %s · %s", first, last, fac);
+    else if (hasFirst || hasLast)
+        std::snprintf(out, cap, "%s · %s", hasFirst ? first : last, fac);
+    else
+        std::snprintf(out, cap, "%s", fac);
+}
 
 bool commit_run(const game::SaveState& st) {
     std::vector<std::uint8_t> bytes;
@@ -2361,7 +2377,8 @@ int main(int argc, char** argv) {
     bool lootIsBarter = false;
     game::NpcId convNpc = game::kInvalidNpc;   // собеседник (и партнёр сделки)
     Entity convEntity = entt::null;
-    char convLine[256] = {};                   // последняя реплика в меню
+    char convLine[256] = {};
+    std::vector<JournalRow> journalRows;                   // последняя реплика в меню
     ConvUiState convUi{};
     std::uint64_t barterOwnMarks = 0, barterOtherMarks = 0;
     char dealLine[160] = {};
@@ -2578,7 +2595,7 @@ int main(int argc, char** argv) {
         runState.factions = factionRel;
         chron.save_facts(runState.facts);
         runState.instances = g_itemInstances.rows;
-        game::desire_sweep(g_desires, pool);
+        game::desire_sweep(g_desires, pool, simTick);
         runState.desires = g_desires.rows;
         return true;
     };
@@ -3099,6 +3116,7 @@ int main(int argc, char** argv) {
             std::fprintf(stderr,
                          "[load] pool blob refused; reseeding society\n");
             streamer.seed_all_modules(pool);
+            g_desires.rows.clear();
         }
         game::NpcId pid = game::kInvalidNpc;
         for (game::NpcId i = 0; i < pool.count(); ++i)
@@ -4174,6 +4192,12 @@ int main(int argc, char** argv) {
             }
             if (has(ConsoleRequest::Craft)) {
                 shell.toggle(UiWindow::Craft);
+                sync_mouse_capture(shell.playing() &&
+                                   shell.window == UiWindow::None &&
+                                   !showConsole);
+            }
+            if (has(ConsoleRequest::Journal)) {
+                shell.toggle(UiWindow::Journal);
                 sync_mouse_capture(shell.playing() &&
                                    shell.window == UiWindow::None &&
                                    !showConsole);
@@ -5436,7 +5460,7 @@ int main(int argc, char** argv) {
                             if (d != nullptr) {
                                 const game::ItemId want = game::item_of_row(d->target.id);
                                 const std::uint16_t n = d->amount;
-                                shotZhelanieXpWant = game::kQuestTable[d->quest].xp;
+                                shotZhelanieXpWant = game::kQuestTable[d->quest].fulfilXp;
                                 talk(aBody, aId);
                                 (void)game::inventory_give(pool.inventory(me), want, n);
                                 const std::int64_t custBefore =
@@ -5454,7 +5478,10 @@ int main(int argc, char** argv) {
                                              static_cast<long long>(mineBefore),
                                              static_cast<long long>(game::inventory_count(
                                                  pool.inventory(me), want)),
-                                             row_of(aId) == nullptr ? "снята" : "ОСТАЛАСЬ");
+                                             row_of(aId) == nullptr        ? "ПРОПАЛА"
+                                             : row_of(aId)->amount == 0    ? "исполнена, отдыхает"
+                                                                           : "ОТКРЫТА");
+                                talk(aBody, aId);
                                 shotZhelaniePending = true;
                             }
                         }
@@ -5474,11 +5501,50 @@ int main(int argc, char** argv) {
                                                                     : "ЗАКРЫТО САМО");
                             }
                         }
+                        game::ItemId tool = game::kInvalidItem;
+                        for (const game::ItemId id : game::item_rows())
+                            if (tool == game::kInvalidItem && game::item_durability(id) > 0 &&
+                                game::item_def(id).spawnWeight > 0)
+                                tool = id;
+                        Entity cBody = entt::null;
+                        game::NpcId cId = game::kInvalidNpc;
+                        for (auto e : reg.view<const game::NpcRef, const Transform>()) {
+                            if (e == player || reg.get<const Transform>(e).layer != activeLayer ||
+                                reg.any_of<game::Dead, game::Corpse>(e))
+                                continue;
+                            const game::NpcRef& r = reg.get<const game::NpcRef>(e);
+                            if (!game::npc_ref_current(pool, r) || !pool.alive(r.id) ||
+                                row_of(r.id) != nullptr ||
+                                game::desire_need(pool, r.id, 0).need != game::Urgent::None)
+                                continue;
+                            cBody = e;
+                            cId = r.id;
+                            break;
+                        }
+                        if (tool != game::kInvalidItem && cId != game::kInvalidNpc) {
+                            constexpr std::uint8_t kWorn = 50;
+                            (void)game::inventory_give(pool.inventory(cId), tool, 1, kWorn);
+                            std::fprintf(stderr,
+                                         "[желание] ПРИБОР: заказчику %u дан сломанный %s, нужда %s\n",
+                                         cId, game::item_name(tool),
+                                         kNeedName[static_cast<int>(
+                                             game::desire_need(pool, cId, 0).need)]);
+                            talk(cBody, cId);
+                            (void)game::inventory_give(pool.inventory(me), tool, 1, kWorn);
+                            talk(cBody, cId);
+                            (void)game::inventory_give(pool.inventory(me), tool, 1);
+                            talk(cBody, cId);
+                            std::fprintf(stderr,
+                                         "[желание] ПРИБОР: после целой замены нужда заказчика %s\n",
+                                         kNeedName[static_cast<int>(
+                                             game::desire_need(pool, cId, 0).need)]);
+                        }
                         saveWanted = true;
                         shotActionConsumed = true;
                     } else if (shotAction == "zhelanie" && shotZhelaniePending &&
                                shotFramesSeen >= 460 && reg.valid(player)) {
                         shotZhelaniePending = false;
+                        shell.window = UiWindow::Journal;
                         const std::uint64_t xp1 = game::xp_total(reg.get<game::RpgStats>(player));
                         std::fprintf(stderr,
                                      "[желание] ПРИБОР: опыт исполнителя %llu → %llu (+%llu, цена "
@@ -8333,6 +8399,33 @@ int main(int argc, char** argv) {
             }
         }
 
+        if (shell.window == UiWindow::Journal && reg.valid(player)) {
+            journalRows.clear();
+            const auto* nrj = reg.try_get<game::NpcRef>(player);
+            if (nrj != nullptr && game::npc_ref_current(pool, *nrj)) {
+                const game::NpcHandle me = game::npc_handle(nrj->id, nrj->gen);
+                for (const game::Desire& d : g_desires.rows) {
+                    if (d.executor != me || d.amount == 0 || !pool.handle_valid(d.customer))
+                        continue;
+                    const game::NpcId cid = game::npc_handle_id(d.customer);
+                    const game::ItemId want = game::item_of_row(d.target.id);
+                    JournalRow r;
+                    npc_title(pool, cid, r.who, sizeof r.who);
+                    r.want = game::item_name(want);
+                    r.floor = pool.floor(cid);
+                    r.ageMin = static_cast<std::uint32_t>(
+                        (simTick - d.since) / (static_cast<std::uint64_t>(kSimHz) * 60u));
+                    r.have = game::inventory_count(pool.inventory(nrj->id), want);
+                    r.amount = d.amount;
+                    journalRows.push_back(r);
+                }
+            }
+            if (!journal_ui_draw(journalRows.data(), journalRows.size())) {
+                shell.close_window();
+                if (shell.playing() && !showConsole) sync_mouse_capture(true);
+            }
+        }
+
         if ((shell.window == UiWindow::Elevator) && reg.valid(player)) {
             const Transform& et = reg.get<Transform>(player);
             const int ecx = wrap_macro(static_cast<int>(et.pos.x / kCellSize));
@@ -8437,22 +8530,6 @@ int main(int argc, char** argv) {
                     1.0f;
                 convValid = dx * dx + dy * dy + dz * dz <= reach * reach;
             }
-            auto format_npc_header = [&](game::NpcId id, char* out,
-                                         std::size_t cap) {
-                const char* fac = game::faction_name(static_cast<game::Faction>(
-                    pool.faction(id) % game::kFactionCount));
-                const char* first = pool.name(id).data();
-                const char* last = pool.surname(id).data();
-                const bool hasFirst = first && first[0] != '\0';
-                const bool hasLast = last && last[0] != '\0';
-                if (hasFirst && hasLast)
-                    std::snprintf(out, cap, "%s %s · %s", first, last, fac);
-                else if (hasFirst || hasLast)
-                    std::snprintf(out, cap, "%s · %s",
-                                  hasFirst ? first : last, fac);
-                else
-                    std::snprintf(out, cap, "%s", fac);
-            };
             if (!convValid) {
                 diceGame = game::DiceGame{};   // собеседник пропал — стол пуст
                 bankCounterOpen = false;
@@ -8467,7 +8544,7 @@ int main(int argc, char** argv) {
                     const std::int64_t cash =
                         game::inventory_count(binv, game::kItemRuble);
                     char header[128];
-                    format_npc_header(convNpc, header, sizeof header);
+                    npc_title(pool, convNpc, header, sizeof header);
                     const TellerUiRequest br =
                         teller_ui_draw(ledger.banked, cash, header);
                     if (br.depositAll) {
@@ -8494,7 +8571,7 @@ int main(int argc, char** argv) {
             } else if (diceGame.active) {
                 // Стол занят: панель партии ВМЕСТО меню, один читатель клавиш.
                 char header[128];
-                format_npc_header(convNpc, header, sizeof header);
+                npc_title(pool, convNpc, header, sizeof header);
                 const DiceUiRequest dr = dice_ui_draw(diceGame, header);
                 if (dr.roll) game::dice_roll(diceGame, pool);
                 if (dr.hold) game::dice_hold(diceGame, pool);
@@ -8539,7 +8616,7 @@ int main(int argc, char** argv) {
                 const std::size_t nOpts =
                     game::conv_options(cctx, opts, game::kConvMaxOptions);
                 char header[128];
-                format_npc_header(convNpc, header, sizeof header);
+                npc_title(pool, convNpc, header, sizeof header);
                 const ConvUiRequest cr = conversation_ui_draw(
                     convUi, header, convLine[0] ? convLine : nullptr, opts,
                     nOpts);

@@ -28,7 +28,6 @@ struct ConvContext {
     std::size_t lineCap = 0;
 };
 
-// What the app should do about an activated option.
 enum class ConvActionKind : std::uint8_t {
     None = 0,   // nothing (option refused itself at the last moment)
     Line,       // show `line` in the conversation panel, stay open
@@ -43,7 +42,6 @@ struct ConvAction {
     const char* line = nullptr;   // Line: static/table-owned text, never freed
 };
 
-// One menu row, resolved for display.
 struct ConvOption {
     const char* id = "";      // stable slug, what conv_activate takes back
     const char* label = "";   // display text (may carry the quest marker)
@@ -54,8 +52,6 @@ struct ConvOption {
 // and a future games row still fits. A cap, not an allocation.
 inline constexpr std::size_t kConvMaxOptions = 16;
 
-// The visible menu for this context, sorted by (order, id). Returns how many
-// were written into `out` (at most `cap`).
 std::size_t conv_options(const ConvContext& ctx, ConvOption* out,
                          std::size_t cap);
 

@@ -16,7 +16,7 @@ inline constexpr std::size_t kQuestCount = 1;
 
 struct QuestDef {
     CondId success;
-    std::uint16_t xp;
+    std::uint16_t fulfilXp;
 };
 
 inline constexpr std::array<QuestDef, kQuestCount> kQuestTable = {{

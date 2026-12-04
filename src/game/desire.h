@@ -3,8 +3,10 @@
 #include <cstdint>
 #include <vector>
 
+#include "core/tick.h"
 #include "ecs/registry.h"
 #include "game/inventory.h"
+#include "game/needs.h"
 #include "game/npc_pool.h"
 #include "game/object_ref.h"
 #include "game/quest_table.h"
@@ -14,7 +16,7 @@ namespace giga::game {
 class EventBus;
 
 struct Desire {
-    std::uint64_t issued = 0;
+    std::uint64_t since = 0;
     NpcHandle customer = kInvalidHandle;
     NpcHandle executor = kInvalidHandle;
     ObjectRef target{};
@@ -26,6 +28,10 @@ static_assert(sizeof(Desire) == 32);
 
 // у заказчика одно желание за раз — строк не больше, чем записей пула
 inline constexpr std::uint32_t kDesireCap = kNpcPoolSize;
+
+// исполненное (amount 0) лежит окно предупреждения нужды — время утолить принесённым; раньше — ферма опыта
+inline constexpr std::uint64_t kDesireRestTicks =
+    static_cast<std::uint64_t>(kNeedWarnLeadSec) * static_cast<std::uint64_t>(kSimHz);
 
 struct Desires {
     std::vector<Desire> rows;
@@ -53,8 +59,8 @@ enum class DesireOutcome : std::uint8_t {
     NoNeed,
     Asked,
     Waiting,
-    Busy,
     Done,
+    Resting,
     NotGiven,
 };
 
@@ -80,6 +86,6 @@ DesireTalk desire_talk(const DesireCtx& c);
 
 bool desire_marked(const DesireCtx& c);
 
-void desire_sweep(Desires& t, const NpcPool& pool);
+void desire_sweep(Desires& t, const NpcPool& pool, std::uint64_t tick);
 
 }

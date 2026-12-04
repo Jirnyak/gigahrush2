@@ -37,6 +37,7 @@ enum class ConsoleRequest : std::uint32_t {
                // ONE set of 16 columns rather than three sets of 16 ([fast_travel.h])
     Craft, Scrap,            // crafting window / scrap cheapest junk
     AttrStr, AttrAgi, AttrInt, // ATTR1: spend one unspent point on STR/AGI/INT
+    Journal,
     Inventory, // toggle the inventory grid
                // widget; торговля уже сложилась в него deal-политикой)
     Stereo3d,  // 3D-режим Side-by-Side — две картинки рядом. НЕ VR: трекинга

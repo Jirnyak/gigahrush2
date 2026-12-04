@@ -102,7 +102,7 @@ def main():
             "\n"
             "struct QuestDef {\n"
             "    CondId success;\n"
-            "    std::uint16_t xp;\n"
+            "    std::uint16_t fulfilXp;\n"
             "};\n"
             "\n"
             "inline constexpr std::array<QuestDef, kQuestCount> kQuestTable = {{\n"

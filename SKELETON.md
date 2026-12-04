@@ -1248,10 +1248,11 @@ contract.h/.cpp, каталог quests.csv и сьют suite_quest.inl — **319
 | строка правила: источник слотов, условие успеха по имени, цена опыта | `data/quests.csv` → `kQuestTable@src/game/quest_table.h` (`tools/gen_quest_table.py`); строка нужды — `kQuestFromNeed@src/game/quest_table.h` | **ПРАВДА** |
 | вход — пункт «ЗАДАНИЕ» разговора: выдача, ожидание, сдача; метка «!» | `desire_talk@src/game/desire.h`, `desire_marked@src/game/desire.h`; разговор на ступени L8 (`tools/ladder_rungs.txt`) | **ПРАВДА** |
 | цель и «сколько» называет острая нужда заказчика точной строкой каталога (лечение, вода, еда — по весу появления на этаже; патроны — магазин ствола; сломанная вещь — та же строка) | `desire_need@src/game/desire.h` | **ПРАВДА**; нюанс: при рождении нужды нет ни у кого — жажда не раньше ~8 мин игры, рана — после драки |
-| сдача: условие `has_wanted` (`bag:self:@item:@n`) на исполнителе; ровно N штук мимо надетого; деяние `fulfil` с ценой строки | `cond_eval@src/game/condition.h` (порог `kCondNFromCtx@src/game/condition_atom.h`), `inventory_move@src/game/item_table.h`, `kVerbFulfil@src/game/verb_table.h` → `deed_xp_step@src/game/xp.h` | **ПРАВДА**; добытое заказчиком самим желание не закрывает |
-| смерть участника: заказчик — строка снята без сдачи, исполнитель — поле очищено | `desire_sweep@src/game/desire.h` (при разговоре и сейве) | **ПРАВДА** |
+| сдача: условие `has_wanted` (`bag:self:@item:@n`) на исполнителе и столько же штук, которые можно отдать (не надетых, не сломанных); ровно N штук переходят заказчику; деяние `fulfil` с ценой строки | `cond_eval@src/game/condition.h` (порог `kCondNFromCtx@src/game/condition_atom.h`), `inventory_move@src/game/item_table.h`, `kVerbFulfil@src/game/verb_table.h` → `deed_xp_step@src/game/xp.h` | **ПРАВДА**; добытое заказчиком самим желание не закрывает |
+| смерть участника: заказчик — строка снята без сдачи, исполнитель — поле очищено; исполненное (сколько 0) отдыхает окно предупреждения нужды и снимается — повтор «сдал — выкупил — сдал» опыта не множит; говорит с заказчиком — тот и исполнитель (перехват разговором: желания исполняет только носитель камеры) | `desire_sweep@src/game/desire.h` (при разговоре и сейве), `kDesireRestTicks@src/game/desire.h` | **ПРАВДА** |
 | окно → сим | `conv_activate@src/game/conversation.h` зовёт оболочка из окна UI, мимо сим-тика — как бартер и крафт | **РАСХОЖДЕНИЕ** (заявка окна — с З8) |
-| журнал J, награда-долг, исполнение жителями | — | **РАСХОЖДЕНИЕ**: не построено (З7 следующие шаги; жители — за чертой) |
+| журнал J — вид: строки, где исполнитель — носитель камеры и желание не исполнено; своего хранилища нет | `journal_ui_draw@src/render/journal_ui.h`, клавиша `journal` в `keybind_register_defaults@src/game/keybind.h`, окно `UiWindow::Journal` (`src/app/ui_shell.h`) | **ПРАВДА** |
+| награда-долг, исполнение жителями | — | **РАСХОЖДЕНИЕ**: не построено (З7в; жители — за чертой) |
 
 
 
