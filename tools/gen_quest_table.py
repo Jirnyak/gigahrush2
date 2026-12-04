@@ -5,7 +5,9 @@
 заполняет пустые слоты строки (цель и «сколько»): `need` — острая нужда заказчика
 (src/game/desire.cpp). `success` — имя строки data/conditions.csv, её судят на
 исполнителе в момент сдачи; цель желания — `@item`, «сколько» — `@n`. `xp` — цена
-опыта деяния `fulfil` (data/verbs.csv), которое сдача публикует.
+опыта деяния `fulfil` (data/verbs.csv), которое сдача публикует. `bonus` — надбавка
+к долгу заказчика сверх стоимости принесённого (value_rub × сколько): долг исполнитель
+выбирает товаром заказчика в торге.
 
 Читатель называет строку не по имени, а по источнику: строка с `source=need` одна,
 её номер — `kQuestFromNeed`. Вторая строка того же источника потребует селектора
@@ -24,7 +26,7 @@ CSV_PATH = os.path.join(REPO, "data", "quests.csv")
 CONDITIONS_CSV = os.path.join(REPO, "data", "conditions.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "quest_table.h")
 
-EXPECTED_COLS = ["id", "source", "success", "xp", "note"]
+EXPECTED_COLS = ["id", "source", "success", "xp", "bonus", "note"]
 SOURCES = {"need": "kQuestFromNeed"}
 NO_QUEST = 0xFF
 
@@ -74,9 +76,15 @@ def main():
             die("%s: xp %r is not an integer" % (qid, r["xp"]))
         if not (0 <= xp <= 0xFFFF):
             die("%s: xp %d out of u16" % (qid, xp))
+        try:
+            bonus = int((r["bonus"] or "").strip())
+        except ValueError:
+            die("%s: bonus %r is not an integer" % (qid, r["bonus"]))
+        if not (0 <= bonus <= 0xFFFF):
+            die("%s: bonus %d out of u16" % (qid, bonus))
         note = (r["note"] or "").strip()
-        defs.append("    QuestDef{%d, %du},  // %s%s"
-                    % (conds[ok], xp, qid, (": " + note) if note else ""))
+        defs.append("    QuestDef{%d, %du, %du},  // %s%s"
+                    % (conds[ok], xp, bonus, qid, (": " + note) if note else ""))
         ids.append('    "%s",' % qid)
     for src, sym in SOURCES.items():
         if src not in by_source:
@@ -103,6 +111,7 @@ def main():
             "struct QuestDef {\n"
             "    CondId success;\n"
             "    std::uint16_t fulfilXp;\n"
+            "    std::uint16_t bonusValue;\n"
             "};\n"
             "\n"
             "inline constexpr std::array<QuestDef, kQuestCount> kQuestTable = {{\n"

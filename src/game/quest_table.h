@@ -17,10 +17,11 @@ inline constexpr std::size_t kQuestCount = 1;
 struct QuestDef {
     CondId success;
     std::uint16_t fulfilXp;
+    std::uint16_t bonusValue;
 };
 
 inline constexpr std::array<QuestDef, kQuestCount> kQuestTable = {{
-    QuestDef{2, 10u},  // fetch_need: принеси то чего заказчику остро не хватает; цель и сколько называет его нужда; опыт — цена убийства человека (verbs.csv kill): помощь весит столько же сколько вражда
+    QuestDef{2, 10u, 10u},  // fetch_need: принеси то чего заказчику остро не хватает; цель и сколько называет его нужда; опыт — цена убийства человека (verbs.csv kill): помощь весит столько же сколько вражда; долг заказчика — стоимость принесённого и bonus сверху («спасибо» — порядок цены воды и еды 2–14 ₽)
 }};
 
 inline constexpr std::array<const char*, kQuestCount> kQuestIds = {{

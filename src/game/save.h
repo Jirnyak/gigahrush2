@@ -39,7 +39,7 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 39u;
+inline constexpr std::uint32_t kSaveVersion = 40u;
 
 std::uint32_t item_table_fingerprint();
 std::uint32_t mob_table_fingerprint();
@@ -133,7 +133,7 @@ inline constexpr std::size_t kFactionWire =
 inline constexpr std::uint32_t kMaxSnapBytes = 1024u * 1024u * 1024u;
 
 inline constexpr std::size_t kItemInstanceWire = 2 + 1 + 2 + 4; // строка, род, этаж, объект привязки
-inline constexpr std::size_t kDesireWire = 8 + 4 + 4 + (1 + 2 + 4) + 2 + 1; // тик, заказчик, исполнитель, цель, сколько, квест
+inline constexpr std::size_t kDesireWire = 8 + 4 + 4 + (1 + 2 + 4) + 2 + 1 + 4; // тик, заказчик, исполнитель, цель, сколько, квест, долг
 
 inline constexpr std::size_t save_bytes_for(std::size_t poolBytes = 0,
                                             std::size_t macroBytes = 0,

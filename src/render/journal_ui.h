@@ -12,6 +12,7 @@ struct JournalRow {
     std::uint32_t ageMin = 0;
     std::int64_t have = 0;
     std::uint16_t amount = 0;
+    std::uint32_t debt = 0;
 };
 
 bool journal_ui_draw(const JournalRow* rows, std::size_t n);

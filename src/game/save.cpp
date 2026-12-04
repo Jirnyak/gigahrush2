@@ -504,6 +504,7 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
         bw.u32(d.target.id);
         bw.u16(d.amount);
         bw.u8(d.quest);
+        bw.u32(d.debt);
     }
 
     SaveHeader h{};
@@ -653,6 +654,7 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         r.u32(d.target.id);
         r.u16(d.amount);
         r.u8(d.quest);
+        r.u32(d.debt);
         if (kind != static_cast<std::uint8_t>(ObjectKind::Item) || d.target.id == 0 ||
             d.target.id > kItemCount || d.quest >= kQuestCount)
             return fail(SaveError::SizeMismatch);

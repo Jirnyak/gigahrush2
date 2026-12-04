@@ -240,6 +240,7 @@ set(GIGA_CSV_COLUMNS
     "quests.csv:source:LIVE:kQuestFromNeed"
     "quests.csv:success:LIVE:can_hand_over"
     "quests.csv:xp:LIVE:fulfilXp"
+    "quests.csv:bonus:LIVE:bonusValue"
     "quests.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
     "actions.csv:id:GEN:ключ действия — по нему кодоген делает kAct* и kActionIds"
     "actions.csv:name:LIVE:kActionNames"

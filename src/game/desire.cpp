@@ -150,11 +150,26 @@ void desire_sweep(Desires& t, const NpcPool& pool, std::uint64_t tick) {
     std::size_t w = 0;
     for (Desire d : t.rows) {
         if (!pool.handle_valid(d.customer)) continue;
-        if (d.amount == 0 && tick - d.since >= kDesireRestTicks) continue;
-        if (!pool.handle_valid(d.executor)) d.executor = kInvalidHandle;
+        if (!pool.handle_valid(d.executor)) {
+            d.executor = kInvalidHandle;
+            d.debt = 0;
+        }
+        if (d.amount == 0 && d.debt == 0 && tick - d.since >= kDesireRestTicks) continue;
         t.rows[w++] = d;
     }
     t.rows.resize(w);
+}
+
+std::int64_t desire_debt(const Desires& t, NpcHandle customer, NpcHandle executor) {
+    for (const Desire& d : t.rows)
+        if (d.customer == customer && d.executor == executor && d.amount == 0) return d.debt;
+    return 0;
+}
+
+void desire_settle(Desires& t, NpcHandle customer, NpcHandle executor, std::int64_t paid) {
+    for (Desire& d : t.rows)
+        if (d.customer == customer && d.executor == executor && d.amount == 0)
+            d.debt = paid >= d.debt ? 0u : d.debt - static_cast<std::uint32_t>(paid);
 }
 
 DesireTalk desire_talk(const DesireCtx& c) {
@@ -197,7 +212,8 @@ DesireTalk desire_talk(const DesireCtx& c) {
     out.amount = d->amount;
     out.xp = kQuestTable[d->quest].fulfilXp;
     if (d->amount == 0) {
-        out.outcome = DesireOutcome::Resting;
+        out.debt = d->executor == me ? d->debt : 0u;
+        out.outcome = out.debt > 0 ? DesireOutcome::Owed : DesireOutcome::Resting;
         return out;
     }
     d->executor = me;
@@ -219,8 +235,11 @@ DesireTalk desire_talk(const DesireCtx& c) {
     const Transform* tf = c.reg->try_get<Transform>(c.executor);
     deed_publish(*c.bus, kVerbFulfil, c.executor, customer, tf != nullptr ? tf->pos : vec3{},
                  c.tick, out.xp);
+    d->debt = static_cast<std::uint32_t>(item_def(out.target).value) * d->amount +
+              kQuestTable[d->quest].bonusValue;
     d->amount = 0;
     d->since = c.tick;
+    out.debt = d->debt;
     out.outcome = DesireOutcome::Done;
     return out;
 }
@@ -232,8 +251,10 @@ bool desire_marked(const DesireCtx& c) {
     if (me == kInvalidHandle || me == customer) return false;
     for (const Desire& d : c.desires->rows) {
         if (d.customer != customer) continue;
-        if (d.amount == 0) return c.tick - d.since >= kDesireRestTicks &&
-                                  desire_need(*c.pool, c.customer, 0).need != Urgent::None;
+        if (d.amount == 0)
+            return (d.executor == me && d.debt > 0) ||
+                   (d.debt == 0 && c.tick - d.since >= kDesireRestTicks &&
+                    desire_need(*c.pool, c.customer, 0).need != Urgent::None);
         return can_hand_over(c, d, me);
     }
     return desire_need(*c.pool, c.customer, 0).need != Urgent::None;

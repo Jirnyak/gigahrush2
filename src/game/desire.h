@@ -23,6 +23,7 @@ struct Desire {
     std::uint16_t amount = 0;
     QuestId quest = kNoQuest;
     std::uint8_t pad_ = 0;
+    std::uint32_t debt = 0;
 };
 static_assert(sizeof(Desire) == 32);
 
@@ -60,6 +61,7 @@ enum class DesireOutcome : std::uint8_t {
     Asked,
     Waiting,
     Done,
+    Owed,
     Resting,
     NotGiven,
 };
@@ -70,6 +72,7 @@ struct DesireTalk {
     ItemId target = kInvalidItem;
     std::uint16_t amount = 0;
     std::uint16_t xp = 0;
+    std::uint32_t debt = 0;
 };
 
 struct DesireCtx {
@@ -87,5 +90,9 @@ DesireTalk desire_talk(const DesireCtx& c);
 bool desire_marked(const DesireCtx& c);
 
 void desire_sweep(Desires& t, const NpcPool& pool, std::uint64_t tick);
+
+std::int64_t desire_debt(const Desires& t, NpcHandle customer, NpcHandle executor);
+
+void desire_settle(Desires& t, NpcHandle customer, NpcHandle executor, std::int64_t paid);
 
 }

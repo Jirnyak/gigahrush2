@@ -69,7 +69,7 @@ BarterTerms barter_terms_for(Faction who) {
 BarterPreview barter_preview(const Inventory& own, const Equipped* ownEq,
                              const Inventory& their, const Equipped* theirEq,
                              std::uint64_t ownMarks, std::uint64_t theirMarks,
-                             const BarterTerms& terms) {
+                             const BarterTerms& terms, std::int64_t credit) {
     BarterPreview p;
     auto occupied = [](const ItemSlot& s) {
         return item_valid(s.item) && s.count > 0;
@@ -85,6 +85,10 @@ BarterPreview barter_preview(const Inventory& own, const Equipped* ownEq,
         }
     }
     p.cash = p.takeCost - p.givePay;
+    if (p.cash > 0 && credit > 0) {
+        p.creditUsed = p.cash < credit ? p.cash : credit;
+        p.cash -= p.creditUsed;
+    }
     p.equippedBlocked = any_marked_equipped(ownEq, ownMarks) ||
                         any_marked_equipped(theirEq, theirMarks);
     // The debtor pays with what it physically holds — outside the offer.
@@ -99,11 +103,11 @@ BarterPreview barter_preview(const Inventory& own, const Equipped* ownEq,
 BarterPreview barter_commit(Inventory& own, const Equipped* ownEq,
                             Inventory& their, const Equipped* theirEq,
                             std::uint64_t ownMarks, std::uint64_t theirMarks,
-                            const BarterTerms& terms) {
+                            const BarterTerms& terms, std::int64_t credit) {
     // The masks ARE the deal: price them here, so a caller cannot commit a
     // preview that drifted from what the screen showed.
     BarterPreview p = barter_preview(own, ownEq, their, theirEq, ownMarks,
-                                     theirMarks, terms);
+                                     theirMarks, terms, credit);
     if (!p.ok) return p;
 
     // Stage on copies. 384 B each ([inventory.h]) — atomicity for a memcpy.

@@ -5482,6 +5482,52 @@ int main(int argc, char** argv) {
                                              : row_of(aId)->amount == 0    ? "исполнена, отдыхает"
                                                                            : "ОТКРЫТА");
                                 talk(aBody, aId);
+                                const game::NpcHandle meH = pool.handle(me);
+                                const game::NpcHandle aH = pool.handle(aId);
+                                const std::int64_t debt0 = game::desire_debt(g_desires, aH, meH);
+                                game::Inventory& aInv = pool.inventory(aId);
+                                const game::BarterTerms terms = game::barter_terms_for(
+                                    static_cast<game::Faction>(pool.faction(aId)));
+                                const game::Equipped* aEq = reg.try_get<game::Equipped>(aBody);
+                                int pickSlot = -1;
+                                for (int i = 0; i < game::kInvSlots; ++i) {
+                                    const game::ItemSlot& sl = aInv.slots[i];
+                                    if (sl.count == 0 || !game::item_valid(sl.item) ||
+                                        sl.item == game::kItemRuble)
+                                        continue;
+                                    if (aEq != nullptr && (aEq->handL == i || aEq->handR == i ||
+                                                           aEq->armor == i))
+                                        continue;
+                                    const auto price = [&](int k) {
+                                        return game::item_def(aInv.slots[k].item).value *
+                                               static_cast<std::int64_t>(aInv.slots[k].count);
+                                    };
+                                    if (pickSlot < 0 || price(i) < price(pickSlot)) pickSlot = i;
+                                }
+                                if (pickSlot >= 0) {
+                                    const game::ItemId took = aInv.slots[pickSlot].item;
+                                    game::Inventory& mInv = pool.inventory(me);
+                                    const std::int64_t rub0 = game::inventory_count(mInv, game::kItemRuble);
+                                    const game::BarterPreview bp = game::barter_commit(
+                                        mInv, reg.try_get<game::Equipped>(player), aInv, aEq, 0,
+                                        1ull << pickSlot, terms, debt0);
+                                    if (bp.ok)
+                                        game::desire_settle(g_desires, aH, meH, bp.creditUsed);
+                                    std::fprintf(stderr,
+                                                 "[желание] ПРИБОР: торг в счёт долга — взял %s "
+                                                 "(цена %lld): сделка %s, долг %lld → %lld, рублей у "
+                                                 "исполнителя %lld → %lld\n",
+                                                 game::item_name(took),
+                                                 static_cast<long long>(bp.takeCost),
+                                                 bp.ok ? "прошла" : "НЕ ПРОШЛА",
+                                                 static_cast<long long>(debt0),
+                                                 static_cast<long long>(
+                                                     game::desire_debt(g_desires, aH, meH)),
+                                                 static_cast<long long>(rub0),
+                                                 static_cast<long long>(game::inventory_count(
+                                                     mInv, game::kItemRuble)));
+                                }
+                                talk(aBody, aId);
                                 shotZhelaniePending = true;
                             }
                         }
@@ -8125,6 +8171,8 @@ int main(int argc, char** argv) {
                 InvUiSide side{};
                 game::BarterPreview bpv{};
                 game::BarterTerms bterms{};
+                std::int64_t barterCredit = 0;
+                game::NpcHandle barterMe = game::kInvalidHandle;
                 const game::Equipped* npcEq = nullptr;
                 if (lootEntity != entt::null && lootIsBarter) {
                     // Сделка ([conversation.md]): вторая сетка — ПУЛ-СТРОКА
@@ -8136,10 +8184,18 @@ int main(int argc, char** argv) {
                     side.count = game::kInvSlots;
                     bterms = game::barter_terms_for(
                         static_cast<game::Faction>(pool.faction(convNpc)));
+                    if (const auto* nrb = reg.try_get<game::NpcRef>(player);
+                        nrb != nullptr && game::npc_ref_current(pool, *nrb))
+                        barterMe = game::npc_handle(nrb->id, nrb->gen);
+                    barterCredit = game::desire_debt(g_desires, pool.handle(convNpc), barterMe);
                     bpv = game::barter_preview(pinv, &peq, *npcInv, npcEq,
                                                barterOwnMarks, barterOtherMarks,
-                                               bterms);
-                    if (!bpv.anyMarked) {
+                                               bterms, barterCredit);
+                    if (!bpv.anyMarked && barterCredit > 0) {
+                        std::snprintf(dealLine, sizeof dealLine,
+                                      "должен тебе %lld руб — отметь, что берёшь в счёт долга",
+                                      static_cast<long long>(barterCredit));
+                    } else if (!bpv.anyMarked) {
                         std::snprintf(dealLine, sizeof dealLine,
                                       "отметь, что берёшь и что даёшь");
                     } else if (bpv.equippedBlocked) {
@@ -8155,6 +8211,16 @@ int main(int argc, char** argv) {
                             static_cast<long long>(
                                 (bpv.cash > 0 ? bpv.cash : -bpv.cash) -
                                 bpv.debtorRub));
+                    } else if (bpv.creditUsed > 0) {
+                        std::snprintf(
+                            dealLine, sizeof dealLine,
+                            "ВЗЯТЬ %lld | ДАТЬ %lld | в счёт долга %lld из %lld | "
+                            "доплата %lld руб с тебя — T подписать",
+                            static_cast<long long>(bpv.takeCost),
+                            static_cast<long long>(bpv.givePay),
+                            static_cast<long long>(bpv.creditUsed),
+                            static_cast<long long>(barterCredit),
+                            static_cast<long long>(bpv.cash));
                     } else {
                         std::snprintf(
                             dealLine, sizeof dealLine,
@@ -8262,8 +8328,10 @@ int main(int argc, char** argv) {
                         // маски и двигает обе сумки только целиком.
                         const game::BarterPreview done = game::barter_commit(
                             pinv, &peq, *npcInv, npcEq, barterOwnMarks,
-                            barterOtherMarks, bterms);
+                            barterOtherMarks, bterms, barterCredit);
                         if (done.ok) {
+                            game::desire_settle(g_desires, pool.handle(convNpc), barterMe,
+                                                done.creditUsed);
                             barterOwnMarks = 0;
                             barterOtherMarks = 0;
                             game::sync_armour(reg, pool, player);
@@ -8405,7 +8473,8 @@ int main(int argc, char** argv) {
             if (nrj != nullptr && game::npc_ref_current(pool, *nrj)) {
                 const game::NpcHandle me = game::npc_handle(nrj->id, nrj->gen);
                 for (const game::Desire& d : g_desires.rows) {
-                    if (d.executor != me || d.amount == 0 || !pool.handle_valid(d.customer))
+                    if (d.executor != me || (d.amount == 0 && d.debt == 0) ||
+                        !pool.handle_valid(d.customer))
                         continue;
                     const game::NpcId cid = game::npc_handle_id(d.customer);
                     const game::ItemId want = game::item_of_row(d.target.id);
@@ -8417,6 +8486,7 @@ int main(int argc, char** argv) {
                         (simTick - d.since) / (static_cast<std::uint64_t>(kSimHz) * 60u));
                     r.have = game::inventory_count(pool.inventory(nrj->id), want);
                     r.amount = d.amount;
+                    r.debt = d.debt;
                     journalRows.push_back(r);
                 }
             }

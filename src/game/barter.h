@@ -26,16 +26,17 @@ struct BarterPreview {
     bool equippedBlocked = false;  // a marked slot is currently worn
     bool anyMarked = false;      // at least one slot marked on either side
     bool ok = false;             // anyMarked && covered && !equippedBlocked
+    std::int64_t creditUsed = 0;
 };
 
 BarterPreview barter_preview(const Inventory& own, const Equipped* ownEq,
                              const Inventory& their, const Equipped* theirEq,
                              std::uint64_t ownMarks, std::uint64_t theirMarks,
-                             const BarterTerms& terms);
+                             const BarterTerms& terms, std::int64_t credit = 0);
 
 BarterPreview barter_commit(Inventory& own, const Equipped* ownEq,
                             Inventory& their, const Equipped* theirEq,
                             std::uint64_t ownMarks, std::uint64_t theirMarks,
-                            const BarterTerms& terms);
+                            const BarterTerms& terms, std::int64_t credit = 0);
 
 } // namespace giga::game

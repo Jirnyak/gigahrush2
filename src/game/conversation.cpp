@@ -167,7 +167,13 @@ const char* desire_line(const ConvContext& ctx, Faction f, const DesireTalk& t) 
             std::snprintf(ctx.line, ctx.lineCap, "Выручил уже — пока ничего не нужно.");
             return ctx.line;
         case DesireOutcome::Done:
-            std::snprintf(ctx.line, ctx.lineCap, "Выручил — %s ×%u. Не забуду.", item, n);
+            std::snprintf(ctx.line, ctx.lineCap,
+                          "Выручил — %s ×%u. Должен тебе %u ₽ — выбирай в торге.", item, n,
+                          static_cast<unsigned>(t.debt));
+            return ctx.line;
+        case DesireOutcome::Owed:
+            std::snprintf(ctx.line, ctx.lineCap, "Должен тебе %u ₽ — выбирай в торге.",
+                          static_cast<unsigned>(t.debt));
             return ctx.line;
         case DesireOutcome::NotGiven:
             std::snprintf(ctx.line, ctx.lineCap,
