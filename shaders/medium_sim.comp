@@ -40,6 +40,7 @@ const uint kPageReqCap = kRbSlotCap / 2u;
 // перечислены у объявления Counters выше.
 const uint kCntPageReq = 13u;   // запросы страниц (ход E)
 const uint kCntPackSlots = 14u; // меченых клеток, найденных сканом пака за кадр
+const uint kCntPageSlots = 18u;
 // Долг шва: пока не ноль, автомат стоит — иначе канон по кадрам теряет или удваивает атом
 const uint kCntSeamOwe = 6u;
 const uint kCntSubNo = 7u;
@@ -48,7 +49,12 @@ const uint kCntDirty = 17u;
 const uint kCntScanArgs = 20u; // indirect-команда скана пака (x, y, z)
 const uint kCntCopyArgs = 24u; // indirect-команда копии пака (x, y, z)
 const uint kRbHeader = 16u;
-const uint kRbListStride = kRbHeader + 4u * kRbSlotCap;
+const uint kRbSumCap = GIGA_MEDIUM_RB_SUMS;
+const uint kRbDirOff = kRbHeader + kRbSlotCap;
+const uint kRbDigOff = kRbDirOff + kRbSumCap;
+const uint kRbHarmOff = kRbDigOff + kRbSumCap;
+const uint kRbPageAtOff = kRbHarmOff + kRbSumCap;
+const uint kRbListStride = kRbPageAtOff + kRbSumCap;
 const uint kMaxGroupsX = 32768u;
 
 const uint kActChanged = 1u;
@@ -559,20 +565,30 @@ void run_pack_args(uint sel) {
         uCnt[kCntScanArgs + 1u] = 1u;
         uCnt[kCntScanArgs + 2u] = 1u;
     } else {
-        uCnt[kCntCopyArgs] = min(uCnt[kCntPackSlots], kRbSlotCap);
+        uCnt[kCntCopyArgs] = min(uCnt[kCntPackSlots], kRbSumCap);
         uCnt[kCntCopyArgs + 1u] = 1u;
         uCnt[kCntCopyArgs + 2u] = 1u;
     }
 }
 
 // Метка гасится при выдаче слота: гашения на CPU GPU не увидит, а в settle смена между паками пропадёт
+bool pack_needs_page(uint ci) {
+    return true;
+}
+
 void run_pack_scan(uint ci) {
     if (ci >= kCells) return;
     if ((uCellAct[ci] & kActDirty) == 0u) return;
+    uint at = kNoPage;
+    if (pack_needs_page(ci)) {
+        at = atomicAdd(uCnt[kCntPageSlots], 1u);
+        if (at >= kRbSlotCap) return;
+    }
     uint slot = atomicAdd(uCnt[kCntPackSlots], 1u);
-    if (slot >= kRbSlotCap) return;
+    if (slot >= kRbSumCap) return;
     uint listBase = pc.params.w * kRbListStride;
-    uRbList[listBase + kRbHeader + kRbSlotCap + slot] = ci; // директория
+    uRbList[listBase + kRbDirOff + slot] = ci;
+    uRbList[listBase + kRbPageAtOff + slot] = at;
     atomicAnd(uCellAct[ci], ~kActDirty);
     atomicAdd(uCnt[kCntDirty], 0xFFFFFFFFu); // −1: переход 1 -> 0
 }
@@ -581,10 +597,11 @@ shared uint sDigLiq, sDigGas, sDigFlags;
 shared uint sDigHarm[8];
 
 void run_pack_copy(uint slot, uint threadId) {
-    if (slot >= min(uCnt[kCntPackSlots], kRbSlotCap)) return;
+    if (slot >= min(uCnt[kCntPackSlots], kRbSumCap)) return;
     uint listBase = pc.params.w * kRbListStride;
-    uint slotBase = pc.params.w * kRbSlotCap;
-    uint ci = uRbList[listBase + kRbHeader + kRbSlotCap + slot];
+    uint ci = uRbList[listBase + kRbDirOff + slot];
+    uint at = uRbList[listBase + kRbPageAtOff + slot];
+    uint pageSlot = pc.params.w * kRbSlotCap + at;
     uint pg = uPageIdx[ci];
     if (threadId == 0u) {
         sDigLiq = 0u;
@@ -598,7 +615,7 @@ void run_pack_copy(uint slot, uint threadId) {
         uint liq = 0u, gas = 0u, flags = 0u;
         for (uint k = 0u; k < 4u; ++k) {
             uint w = uPagePool[pg * 256u + threadId * 4u + k];
-            uRbPages[(slotBase + slot) * 256u + threadId * 4u + k] = w;
+            if (at != kNoPage) uRbPages[pageSlot * 256u + threadId * 4u + k] = w;
             for (uint h = 0u; h < 2u; ++h) {
                 uint m = (w >> (16u * h)) & 0xFFFFu;
                 if (m == 0u || m >= kMatN) continue; // воздух и чужой id — ноль
@@ -614,12 +631,11 @@ void run_pack_copy(uint slot, uint threadId) {
         if (gas != 0u) atomicAdd(sDigGas, gas);
         if (flags != 0u) atomicOr(sDigFlags, flags);
     }
-    if (threadId < 16u)
-        uRbMasks[(slotBase + slot) * 16u + threadId] =
-            uMasks[ci * 16u + threadId];
+    if (at != kNoPage && threadId < 16u)
+        uRbMasks[pageSlot * 16u + threadId] = uMasks[ci * 16u + threadId];
     barrier();
     if (threadId == 0u) {
-        uRbList[listBase + kRbHeader + 2u * kRbSlotCap + slot] =
+        uRbList[listBase + kRbDigOff + slot] =
             sDigLiq | (sDigGas << 10u) | (sDigFlags << 20u);
         uint best = 8u;
         for (uint c = 0u; c < 8u; ++c)
@@ -630,7 +646,7 @@ void run_pack_copy(uint slot, uint threadId) {
             uint q = min((sDigHarm[best] + 256u) / 512u, 0xFFFFFFu);
             if (q != 0u) harm = (q << 8u) | (best + 1u);
         }
-        uRbList[listBase + kRbHeader + 3u * kRbSlotCap + slot] = harm;
+        uRbList[listBase + kRbHarmOff + slot] = harm;
     }
 }
 
@@ -654,14 +670,16 @@ void run_pack_header() {
     // (live), их отношение = цена гало и честный знаменатель p.
     uRbList[listBase + 9u] = uCnt[4];
     uint found = uCnt[kCntPackSlots];
-    uint carried = min(found, kRbSlotCap);
+    uint carried = min(found, kRbSumCap);
+    uint pagesFound = uCnt[kCntPageSlots];
+    uint pagesCarried = min(pagesFound, kRbSlotCap);
     uRbList[listBase + 10u] = carried;
     uRbList[listBase + 11u] = uCnt[15]; // живые с нулём квантов, голосов
-    uint owe = found - carried;
+    uint owe = (found - carried) + (pagesFound - pagesCarried);
     uCnt[kCntSeamOwe] = owe;
     uRbList[listBase + 12u] = owe;
     uRbList[listBase + 13u] = uCnt[kCntFrozen];
-    uRbList[listBase + 14u] = 0u; // резерв
+    uRbList[listBase + 14u] = pagesCarried;
     uRbList[listBase + 15u] = 0u; // резерв
 }
 

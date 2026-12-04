@@ -49,12 +49,17 @@ constexpr VkDeviceSize kPageBytesBack = kSubVoxels * sizeof(std::uint16_t);
 constexpr VkDeviceSize kMaskBytesBack = 64;
 // Зеркало литерала kRbHeader = 16u в shaders/medium_sim.comp — менять оба
 constexpr std::uint32_t kListHeader = 16;
-constexpr std::uint32_t kListStride =
-    kListHeader + 4 * GpuMediumPass::kRbSlotCap;
+constexpr std::uint32_t kListDirOff = kListHeader + GpuMediumPass::kRbSlotCap;
+constexpr std::uint32_t kListDigOff = kListDirOff + GpuMediumPass::kRbSumCap;
+constexpr std::uint32_t kListHarmOff = kListDigOff + GpuMediumPass::kRbSumCap;
+constexpr std::uint32_t kListPageAtOff = kListHarmOff + GpuMediumPass::kRbSumCap;
+constexpr std::uint32_t kListStride = kListPageAtOff + GpuMediumPass::kRbSumCap;
 // Слоты заголовка, которые читаются по имени (run_pack_header).
 constexpr std::uint32_t kHdrPackGen = 8;  // подпись пака
 constexpr std::uint32_t kHdrSeamOwe = 12; // меченых, не влезших в этот пак
 constexpr std::uint32_t kHdrFrozen = 13;  // стоявших подтиков всего
+constexpr std::uint32_t kHdrPagesCarried = 14;
+constexpr std::uint32_t kNoPageAt = 0xFFFFFFFFu;
 // Слово разбора страницы на слот (run_pack_copy): целые агрегаты клетки,
 // посчитанные паком, и пометки для законов CPU.
 constexpr std::uint32_t kDigQuantaMask = 0x3FFu; // 10 бит: 0..512
@@ -569,10 +574,12 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
     applyLiveCis_.reserve(count);
     auto& liveCis = applyLiveCis_;
     const bool probeDiag = std::getenv("GIGA_POUR") != nullptr;
-    const std::uint32_t carried = std::min(list[10], kRbSlotCap);
-    const std::uint32_t* dir = list + kListHeader + kRbSlotCap;
-    const std::uint32_t* dig = list + kListHeader + 2 * kRbSlotCap;
-    const std::uint32_t* harmw = list + kListHeader + 3 * kRbSlotCap;
+    const std::uint32_t carried = std::min(list[10], kRbSumCap);
+    const std::uint32_t pagesCarried = std::min(list[kHdrPagesCarried], kRbSlotCap);
+    const std::uint32_t* dir = list + kListDirOff;
+    const std::uint32_t* dig = list + kListDigOff;
+    const std::uint32_t* harmw = list + kListHarmOff;
+    const std::uint32_t* pageAt = list + kListPageAtOff;
     // Агрегаты клетки кладутся через поля, разрешённые ОДИН раз на применение
     // (прежде — три поиска по имени на страницу, 5% цены шва).
     const MediumFields mf = medium_fields(world);
@@ -613,9 +620,12 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
                    : 0xFFFFFFFFu;
         if (ci == dbgCell) {
             const auto* rpg = reinterpret_cast<const std::uint16_t*>(np);
-            int packSolid = 0;
-            for (int b2 = 0; b2 < static_cast<int>(kSubVoxels); ++b2)
-                if (rpg[b2] != 0) ++packSolid;
+            int packSolid = -1;
+            if (rpg) {
+                packSolid = 0;
+                for (int b2 = 0; b2 < static_cast<int>(kSubVoxels); ++b2)
+                    if (rpg[b2] != 0) ++packSolid;
+            }
             int cpuSolid = 0;
             if (const CellType* cpg = f->page(ci))
                 for (int b2 = 0; b2 < static_cast<int>(kSubVoxels); ++b2)
@@ -633,6 +643,13 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
         }
         CellType* pg = f->page(ci);
         if (!pg) return; // CPU-писатель схлопнул — его решение свежее
+        MediumDigest d;
+        d.liq = digest & kDigQuantaMask;
+        d.gas = (digest >> kDigGasShift) & kDigQuantaMask;
+        d.mobile = (digest & kDigMobile) != 0u;
+        d.harm = harm;
+        medium_store(mf, ci, d);
+        if (!np) return;
         SubMask& m = world.grid().masks_mut()[ci];
         const bool pageSame = std::memcmp(pg, np, kPageBytesBack) == 0;
         const bool maskSame = std::memcmp(m.words, nm, kMaskBytesBack) == 0;
@@ -643,12 +660,6 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
         if (!pageSame) {
             ++applyCopied_;
             std::memcpy(pg, np, kPageBytesBack);
-            MediumDigest d;
-            d.liq = digest & kDigQuantaMask;
-            d.gas = (digest >> kDigGasShift) & kDigQuantaMask;
-            d.mobile = (digest & kDigMobile) != 0u;
-            d.harm = harm;
-            medium_store(mf, ci, d);
             if (changedPages &&
                 (litNow == nullptr || (digest & kDigEmits) != 0u ||
                  litNow[ci] != 0))
@@ -668,45 +679,57 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
         }
     };
     if (owe != 0u) {
+        const auto pagesBefore =
+            static_cast<std::uint32_t>(snapPages_.size() / kPageBytesBack);
         snapCis_.insert(snapCis_.end(), dir, dir + carried);
         snapDigest_.insert(snapDigest_.end(), dig, dig + carried);
         snapHarm_.insert(snapHarm_.end(), harmw, harmw + carried);
         snapFlush_.insert(snapFlush_.end(), carried, rec.flushCount);
+        for (std::uint32_t j = 0; j < carried; ++j)
+            snapPageAt_.push_back(pageAt[j] < pagesCarried ? pagesBefore + pageAt[j]
+                                                           : kNoPageAt);
         // Копия без обнуления: resize заполнял нулями то, что тут же
         // перезаписывала копия (профиль этажа 4: 2% цены шва).
         snapPages_.insert(snapPages_.end(), src,
-                          src + static_cast<std::size_t>(carried) * kPageBytesBack);
+                          src + static_cast<std::size_t>(pagesCarried) * kPageBytesBack);
         snapMasks_.insert(snapMasks_.end(), msrc,
-                          msrc + static_cast<std::size_t>(carried) * kMaskBytesBack);
+                          msrc + static_cast<std::size_t>(pagesCarried) * kMaskBytesBack);
         ++seamWaitFrames_;
         if (!seamWaitWarned_) {
             seamWaitWarned_ = true;
             std::fprintf(stderr,
-                         "[medium] снимок шва: меченых больше окна %u — "
-                         "автомат ждёт, пока уедет остаток %u (печать раз "
-                         "за этаж; счёт — в строке [medium] под "
-                         "GIGA_MEDIUM_DBG)\n",
-                         kRbSlotCap, owe);
+                         "[medium] снимок шва: меченых больше окна (сводок "
+                         "%u, страниц %u) — автомат ждёт, пока уедет "
+                         "остаток %u (печать раз за этаж; счёт — в строке "
+                         "[medium] под GIGA_MEDIUM_DBG)\n",
+                         kRbSumCap, kRbSlotCap, owe);
         }
     } else {
         fadeTotal_ = list[7];
-        for (std::size_t k = 0; k < snapCis_.size(); ++k)
-            apply_payload(snapCis_[k], snapPages_.data() + k * kPageBytesBack,
-                          snapMasks_.data() + k * kMaskBytesBack,
+        for (std::size_t k = 0; k < snapCis_.size(); ++k) {
+            const std::uint32_t at = snapPageAt_[k];
+            apply_payload(snapCis_[k],
+                          at == kNoPageAt ? nullptr : snapPages_.data() + std::size_t{at} * kPageBytesBack,
+                          at == kNoPageAt ? nullptr : snapMasks_.data() + std::size_t{at} * kMaskBytesBack,
                           snapDigest_[k], snapHarm_[k], snapFlush_[k]);
+        }
         const auto snapCells =
             static_cast<std::uint32_t>(snapCis_.size()) + carried;
         if (snapCells > seamSnapMax_) seamSnapMax_ = snapCells;
         snapCis_.clear();
         snapDigest_.clear();
         snapHarm_.clear();
+        snapPageAt_.clear();
         snapFlush_.clear();
         snapPages_.clear();
         snapMasks_.clear();
-        for (std::uint32_t j = 0; j < carried; ++j)
-            apply_payload(dir[j], src + static_cast<std::size_t>(j) * kPageBytesBack,
-                          msrc + static_cast<std::size_t>(j) * kMaskBytesBack,
+        for (std::uint32_t j = 0; j < carried; ++j) {
+            const std::uint32_t at = pageAt[j];
+            apply_payload(dir[j],
+                          at < pagesCarried ? src + std::size_t{at} * kPageBytesBack : nullptr,
+                          at < pagesCarried ? msrc + std::size_t{at} * kMaskBytesBack : nullptr,
                           dig[j], harmw[j], rec.flushCount);
+        }
     }
     applyLoopMs_ = std::chrono::duration<float, std::milli>(
                        std::chrono::steady_clock::now() - applyLoopT0)
@@ -906,10 +929,14 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
     static_assert(kCntPackSlots == kCntPageReq + 1,
                   "кадровые счётчики обязаны быть соседями: их обнуляет один "
                   "vkCmdFillBuffer на 8 байт");
-    if (!fullClear)
+    if (!fullClear) {
         vkCmdFillBuffer(cmd, counters_.buffer,
                         kCntPageReq * sizeof(std::uint32_t),
                         2 * sizeof(std::uint32_t), 0u);
+        vkCmdFillBuffer(cmd, counters_.buffer,
+                        kCntPageSlots * sizeof(std::uint32_t),
+                        sizeof(std::uint32_t), 0u);
+    }
 
     // Вход: flush зеркала (трансфер) и прошлые читатели — до компьюта.
     VkMemoryBarrier inBar{};

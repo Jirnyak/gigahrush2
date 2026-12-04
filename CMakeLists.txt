@@ -405,6 +405,10 @@ if(NOT _giga_medium_h MATCHES "kRbSlotCap = ([0-9]+)")
     message(FATAL_ERROR "cannot parse kRbSlotCap out of src/render/gpu_medium_pass.h.")
 endif()
 set(_giga_medium_rb_slots ${CMAKE_MATCH_1})
+if(NOT _giga_medium_h MATCHES "kRbSumCap = ([0-9]+)u")
+    message(FATAL_ERROR "cannot parse kRbSumCap out of src/render/gpu_medium_pass.h.")
+endif()
+set(_giga_medium_rb_sums ${CMAKE_MATCH_1})
 # Порог сна тем же законом (инкр. 3 «Автомат-2»: прежде жил ДВУМЯ
 # независимыми литералами 16 в хедере и шейдере — разъехались бы молча).
 if(NOT _giga_medium_h MATCHES "kSleepSubsteps = ([0-9]+)u")
@@ -413,6 +417,7 @@ endif()
 set(_giga_medium_sleep ${CMAKE_MATCH_1})
 set(_giga_shader_defs
     -DGIGA_MEDIUM_RB_SLOTS=${_giga_medium_rb_slots}
+    -DGIGA_MEDIUM_RB_SUMS=${_giga_medium_rb_sums}u
     -DGIGA_MEDIUM_SLEEP=${_giga_medium_sleep}u
     -DGIGA_MACRO_DIM=${_giga_macro_dim}
     -DGIGA_SUB_DIM=${_giga_sub_dim}

@@ -36,6 +36,8 @@ public:
     // +1: apply_readback идёт до ожидания фенса кадра, в полёте ещё kMaxFramesInFlight паков
     static constexpr std::uint32_t kRbRegions = kMaxFramesInFlight + 1;
     static constexpr std::uint32_t kRbSlotCap = 8192;
+    // = kBudgetDefault: сводки всех клеток, исполненных подтиком, ложатся одним паком
+    static constexpr std::uint32_t kRbSumCap = 131072u;
 
     // Та же формула kRbSlotCap / 2u в shaders/medium_sim.comp — делитель менять в обоих местах
     static constexpr std::uint32_t kPageReqCap = kRbSlotCap / 2;
@@ -46,6 +48,7 @@ public:
     // Слоты uCnt — литералы-зеркала kCnt* в shaders/medium_sim.comp — менять парой
     static constexpr std::uint32_t kCntPageReq = 13;   // запросы страниц (E)
     static constexpr std::uint32_t kCntPackSlots = 14; // меченых за кадр (A)
+    static constexpr std::uint32_t kCntPageSlots = 18;
     static constexpr std::uint32_t kCntSubNo = 7;
     static constexpr std::uint32_t kCntScanArgs = 20; // indirect скана пака
     static constexpr std::uint32_t kCntCopyArgs = 24; // indirect копии пака
@@ -107,6 +110,7 @@ public:
         snapCis_.clear();
         snapDigest_.clear();
         snapHarm_.clear();
+        snapPageAt_.clear();
         snapPages_.clear();
         snapMasks_.clear();
         snapFlush_.clear();
@@ -167,6 +171,7 @@ public:
     std::uint32_t live_quanta() const noexcept { return lastQuanta_; }
 
     static constexpr std::uint32_t kBudgetDefault = 131072u;
+    static_assert(kRbSumCap == kBudgetDefault && kRbSumCap >= kRbSlotCap);
     void set_budget(std::uint32_t b) noexcept { budget_ = b; }
     std::uint32_t budget() const noexcept { return budget_; }
     std::uint32_t woken_total() const noexcept { return wokenTotal_; }
@@ -322,6 +327,7 @@ private:
     std::vector<std::uint32_t> snapCis_;
     std::vector<std::uint32_t> snapDigest_; // слово разбора страницы на часть
     std::vector<std::uint32_t> snapHarm_;
+    std::vector<std::uint32_t> snapPageAt_;
     std::vector<std::uint8_t> snapPages_;
     std::vector<std::uint8_t> snapMasks_;
     std::vector<std::uint32_t> snapFlush_;
