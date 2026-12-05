@@ -1497,14 +1497,16 @@ bool cmd_goto(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     }
     Registry& reg = *ctx.ecs;
     const LayerId layer = reg.get<Transform>(ctx.player).layer;
+    const World& w = ctx.stack->layer(layer);
     int cell[3] = {0, 0, 0};
     char what[64] = "";
+    Entity target = entt::null;
     if (argc >= 4) {
         for (int i = 0; i < 3; ++i)
             cell[i] = wrap_macro(static_cast<int>(std::strtol(argv[1 + i], nullptr, 10)));
     } else {
         float dist = 0.0f;
-        const Entity target = nearest_body(ctx, argv[1], dist);
+        target = nearest_body(ctx, argv[1], dist);
         if (target == entt::null) {
             if (out && cap)
                 std::snprintf(out, cap, "goto: на слое нет живого тела '%s'", argv[1]);
@@ -1519,19 +1521,63 @@ bool cmd_goto(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         describe_body(ctx, target, who, sizeof who);
         std::snprintf(what, sizeof what, " к %s за %.0f м", who, static_cast<double>(dist));
     }
-    const PlacedCell placed = place_body_at_cell(
-        reg, ctx.stack->layer(layer), ctx.player, static_cast<std::uint8_t>(cell[0]),
-        static_cast<std::uint8_t>(cell[1]), static_cast<std::uint8_t>(cell[2]), 4);
+    PlacedCell placed{};
+    if (target != entt::null) {
+        const vec3 at = reg.get<Transform>(target).pos;
+        const GravityFrame gf = steer_frame_of(&w.gravity());
+        struct Side {
+            int c[3];
+            float d2;
+        };
+        Side sides[4];
+        for (int k = 0; k < 4; ++k) {
+            Side& s = sides[k];
+            for (int a = 0; a < 3; ++a) s.c[a] = cell[a];
+            const int axis = k < 2 ? gf.tanA : gf.tanB;
+            s.c[axis] = wrap_macro(s.c[axis] + ((k & 1) ? -1 : 1));
+            const vec3 c = macro_cell_centre(static_cast<std::uint8_t>(s.c[0]),
+                                             static_cast<std::uint8_t>(s.c[1]),
+                                             static_cast<std::uint8_t>(s.c[2]));
+            s.d2 = wrap_dist2(c, at, kWorldExtent);
+        }
+        std::stable_sort(sides, sides + 4,
+                         [](const Side& a, const Side& b) { return a.d2 < b.d2; });
+        for (const Side& s : sides) {
+            const vec3 c = macro_cell_centre(static_cast<std::uint8_t>(s.c[0]),
+                                             static_cast<std::uint8_t>(s.c[1]),
+                                             static_cast<std::uint8_t>(s.c[2]));
+            SubRayHit wall;
+            if (sub_march(w.grid(), c, at, wall)) continue;
+            placed = place_body_at_cell(reg, w, ctx.player, static_cast<std::uint8_t>(s.c[0]),
+                                        static_cast<std::uint8_t>(s.c[1]),
+                                        static_cast<std::uint8_t>(s.c[2]), 0);
+            if (placed.ok && placed.supported) break;
+            placed.ok = false;
+        }
+    }
+    const bool beside = placed.ok;
+    if (!beside)
+        placed = place_body_at_cell(reg, w, ctx.player, static_cast<std::uint8_t>(cell[0]),
+                                    static_cast<std::uint8_t>(cell[1]),
+                                    static_cast<std::uint8_t>(cell[2]), 4);
     if (!placed.ok) {
         if (out && cap)
             std::snprintf(out, cap, "goto: в клетке %d %d %d и вокруг негде стоять", cell[0],
                           cell[1], cell[2]);
         return false;
     }
+    char gap[64] = "";
+    if (target != entt::null)
+        std::snprintf(gap, sizeof gap, " | до цели %.1f м%s",
+                      static_cast<double>(wrap_dist(reg.get<Transform>(ctx.player).pos,
+                                                    reg.get<Transform>(target).pos,
+                                                    kWorldExtent)),
+                      beside ? ", рядом" : ", рядом нет места на виду — в её клетке");
     if (out && cap)
-        std::snprintf(out, cap, "goto%s → клетка %u %u %u%s", what,
+        std::snprintf(out, cap, "goto%s → клетка %u %u %u%s%s", what,
                       static_cast<unsigned>(placed.cx), static_cast<unsigned>(placed.cy),
-                      static_cast<unsigned>(placed.cz), placed.moved ? " (сдвинут к опоре)" : "");
+                      static_cast<unsigned>(placed.cz), placed.moved ? " (сдвинут к опоре)" : "",
+                      gap);
     return true;
 }
 
