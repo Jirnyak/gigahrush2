@@ -1891,7 +1891,7 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                          CarveProposalQueue* carves,
                          ParticleBurstQueue* particles,
                          const GravityField* gravity, BoiTally* boi,
-                         const StainSink* stain) {
+                         const StainSink* stain, SwingLog* log) {
     const GravityFrame gf = steer_frame_of(gravity);
     (void)reg.storage<Acting>();
     (void)reg.storage<Dead>();
@@ -1961,6 +1961,7 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
             Entity best = entt::null;
             vec3 bestPos{0.0f, 0.0f, 0.0f};
             float bestD2 = reach * reach;
+            std::uint16_t blocked = 0;
             auto consider = [&](Entity e, const Transform& tr) {
                 if (e == self || tr.layer != layer) return;
                 const float dx = wrap_delta_f(me.pos.x, tr.pos.x, kWorldExtent);
@@ -1982,7 +1983,10 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                                   eye.y + wrap_delta_f(eye.y, tr.pos.y, kWorldExtent),
                                   eye.z + wrap_delta_f(eye.z, tr.pos.z, kWorldExtent)};
                     SubRayHit block;
-                    if (sub_march(*grid, eye, to, block)) return;
+                    if (sub_march(*grid, eye, to, block)) {
+                        ++blocked;
+                        return;
+                    }
                 }
                 bestD2 = d2;
                 best = e;
@@ -2014,6 +2018,15 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                                  static_cast<unsigned>(item_bits(heldWeapon)), right ? 'R' : 'L');
             }
             act_start(act, kActSwing, ActCarrier{.lenMs = swingCd, .right = right}, tick);
+            SwingRecord* note = nullptr;
+            if (log != nullptr) {
+                if (log->count < std::size(log->rec)) {
+                    note = &log->rec[log->count++];
+                    *note = SwingRecord{self, best, heldWeapon, swingDmg, right, false, blocked};
+                } else {
+                    ++log->dropped;
+                }
+            }
 
             if (best == entt::null) {
                 carves->push(
@@ -2031,6 +2044,10 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                                                 particles, gravity, 0u, stain);
             if (r.lethal)
                 if (PlayerMelee* pm = reg.try_get<PlayerMelee>(self)) ++pm->kills;
+            if (note != nullptr) {
+                note->dmg = r.applied;
+                note->lethal = r.lethal;
+            }
             if (!r.hit) continue;
             ++landed;
             if (boi != nullptr && decider_of(reg, self) == Decider::Resident) ++boi->swings;
