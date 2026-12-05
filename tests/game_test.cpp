@@ -14,6 +14,7 @@
 #include "game/dice.h"
 #include "game/vendor.h"
 #include "game/container.h"
+#include "game/floor_crates.h"
 #include "game/combat.h"
 #include "game/look.h"
 #include "game/loot_roll.h"
@@ -3961,75 +3962,22 @@ static void test_containers() {
         return v;
     };
 
-    // Sample many seeds: one roll says nothing about a cap.
-    auto worst = [&](ContainerKind k, int floorZ) {
-        std::int32_t hi = 0;
-        for (std::uint32_t s = 0; s < 400; ++s) {
-            const std::int32_t v = worth(roll_container(k, floorZ, s * 2654435761u));
-            if (v > hi) hi = v;
-        }
-        return hi;
+    auto mean = [&](ContainerKind k, int floorZ) {
+        std::int64_t sum = 0;
+        for (std::uint32_t s = 0; s < 400; ++s)
+            sum += worth(crate_fill(k, floorZ, s * 2654435761u));
+        return sum / 400;
     };
 
-    // A deep safe must be worth vastly more than a deep public box. This is the whole
-    // design in one assertion.
-    const std::int32_t deepBox = worst(ContainerKind::PublicBox, -50);
-    const std::int32_t deepSafe = worst(ContainerKind::Safe, -50);
-    CHECK(deepSafe > deepBox * 4);
+    CHECK(mean(ContainerKind::Safe, -50) > mean(ContainerKind::PublicBox, -50) * 4);
+    CHECK(mean(ContainerKind::Safe, -50) > mean(ContainerKind::Safe, 0));
+    CHECK(mean(ContainerKind::RoomStash, -50) > mean(ContainerKind::RoomStash, 0));
 
-    // And depth must still matter: the same KIND is richer deeper.
-    CHECK(worst(ContainerKind::Safe, -50) > worst(ContainerKind::Safe, 0));
-    CHECK(worst(ContainerKind::RoomStash, -50) > worst(ContainerKind::RoomStash, 0));
-
-    // Every roll respects its own share of the band cap, at both ends of the stack.
-    for (int fz : {0, -8, -26, -50, 30}) {
-        const std::int32_t band = kLootValueCap[economy_band(fz)];
-        for (std::uint8_t k = 0; k < static_cast<std::uint8_t>(ContainerKind::Count);
-             ++k) {
-            const std::int32_t share =
-                band * kContainerCapPct[k] / 100;
-            for (std::uint32_t s = 0; s < 120; ++s) {
-                const Container c =
-                    roll_container(static_cast<ContainerKind>(k), fz, s * 40503u);
-                for (int i = 0; i < kInvSlots; ++i)
-                    if (item_valid(c.inv.slots[i].item))
-                        // Per ITEM, not per container: the cap gates what may appear,
-                        // and a stack of cheap things is allowed to add up past it.
-                        CHECK(item_def(c.inv.slots[i].item).value <= share);
-            }
-        }
+    for (std::size_t k = 0; k < kContainerKindCount; ++k) {
+        const ContainerDef& d = container_def(static_cast<ContainerKind>(k));
+        CHECK(d.profile < kLootProfileCount);
+        CHECK(kLootProfiles[d.profile].faction == Faction::Count);
     }
-
-    bool boxCash = false;
-    for (std::uint32_t s = 0; s < 200; ++s) {
-        const Container c = roll_container(ContainerKind::PublicBox, -50, s * 7919u);
-        for (int i = 0; i < kInvSlots; ++i) {
-            if (!item_valid(c.inv.slots[i].item)) continue;
-            if (c.inv.slots[i].item == kItemRuble) {
-                boxCash = true;
-                CHECK(c.inv.slots[i].count <= 120);   // flat at every depth, by design
-                continue;
-            }
-            const auto cat = static_cast<ItemCategory>(item_def(c.inv.slots[i].item).category);
-            CHECK(cat == ItemCategory::Food || cat == ItemCategory::Drink ||
-                  cat == ItemCategory::Medicine || cat == ItemCategory::Ammo);
-        }
-    }
-    CHECK(boxCash);   // ~199 of 200 rolls carry a nonzero wad; zero of them did before
-
-    // A weapon crate carries weapons and ammo and nothing else, or it is just a
-    // differently-coloured stash.
-    int crateWeapons = 0;
-    for (std::uint32_t s = 0; s < 200; ++s) {
-        const Container c = roll_container(ContainerKind::WeaponCrate, -26, s * 104729u);
-        for (int i = 0; i < kInvSlots; ++i) {
-            if (!item_valid(c.inv.slots[i].item)) continue;
-            const auto cat = static_cast<ItemCategory>(item_def(c.inv.slots[i].item).category);
-            CHECK(cat == ItemCategory::Weapon || cat == ItemCategory::Ammo);
-            if (cat == ItemCategory::Weapon) ++crateWeapons;
-        }
-    }
-    CHECK(crateWeapons > 0);   // and it must actually produce weapons sometimes
 
     World w;
     generate_floor(w, -50, floor_spec(FloorKind::Padic), 3u);

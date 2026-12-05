@@ -37,6 +37,22 @@ std::uint64_t roll_weight(const LootQuery& q, ItemId id, std::int32_t left) {
 LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
     LootOut out;
     std::int32_t left = q.budget;
+    if (q.cashPct != 0 && item_valid(q.cashItem) && item_def(q.cashItem).value > 0) {
+        const std::int32_t unit = item_def(q.cashItem).value;
+        std::int64_t want =
+            static_cast<std::int64_t>(q.budget) * q.cashPct / 100 / unit;
+        while (want > 0) {
+            const std::uint16_t chunk =
+                static_cast<std::uint16_t>(want > 0xFFFF ? 0xFFFF : want);
+            const std::uint16_t got = static_cast<std::uint16_t>(
+                chunk - inventory_give(into, q.cashItem, chunk));
+            if (got == 0) break;
+            left -= unit * got;
+            out.cash += unit * got;
+            out.spent += unit * got;
+            want -= got;
+        }
+    }
     const std::uint32_t pr = hash_u32(seed ^ 0xB0CCA700u);
     const std::uint32_t lo = q.itemsMin <= q.itemsMax ? q.itemsMin : q.itemsMax;
     const std::uint32_t n =
@@ -133,7 +149,17 @@ LootQuery loot_query_of(const LootProfile& def, int floor) {
     for (std::size_t c = 0; c < static_cast<std::size_t>(ItemCategory::Count); ++c)
         q.catPct[c] = def.catPct[c];
     q.wearPct = def.wearPct;
+    q.cashPct = def.cashPct;
+    q.cashItem = def.cashItem;
     return q;
+}
+
+LootOut loot_by_profile(std::uint8_t profile, int floor, std::uint32_t seed,
+                        Inventory& into) {
+    if (profile >= kLootProfileCount) return {};
+    LootQuery q = loot_query_of(kLootProfiles[profile], floor);
+    q.budget = record_wealth(q.budget, seed);
+    return loot_roll(q, seed, into);
 }
 
 } // namespace giga::game

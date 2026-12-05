@@ -93,6 +93,7 @@
 #include "game/witness.h"
 #include "game/loot.h"
 #include "game/loot_probe.h"
+#include "game/floor_crates.h"
 #include "game/ranged_pick.h"
 #include "game/weapon_table.h"
 #include "game/event_bus.h"
@@ -8260,16 +8261,8 @@ int main(int argc, char** argv) {
                     } else {
                         boxC = reg.try_get<game::Container>(lootEntity);
                         if (boxC) {
-                            switch (static_cast<game::ContainerKind>(
-                                boxC->kind)) {
-                                case game::ContainerKind::Safe:
-                                    side.title = "СЕЙФ"; break;
-                                case game::ContainerKind::WeaponCrate:
-                                    side.title = "АРСЕНАЛ"; break;
-                                case game::ContainerKind::RoomStash:
-                                    side.title = "ТАЙНИК"; break;
-                                default: side.title = "ЯЩИК"; break;
-                            }
+                            side.title = game::container_def(
+                                static_cast<game::ContainerKind>(boxC->kind)).title;
                             side.slots = boxC->inv.slots;
                             side.count = game::kInvSlots;
                         }

@@ -3,7 +3,7 @@
 #include <cstdio>
 
 #include "core/rng.h"
-#include "game/container.h"
+#include "game/floor_crates.h"
 #include "game/loot.h"
 #include "game/loot_roll.h"
 #include "game/population.h"
@@ -58,16 +58,13 @@ std::uint32_t probe_seed(std::uint32_t s, std::uint32_t salt) {
 
 void loot_probe_print(std::uint32_t rolls) {
     constexpr int kFloors[] = {6, 0, -26, -50};
-    char name[8];
     for (const int f : kFloors) {
-        for (std::size_t k = 0; k < static_cast<std::size_t>(ContainerKind::Count); ++k) {
+        for (std::size_t k = 0; k < kContainerKindCount; ++k) {
+            const auto kind = static_cast<ContainerKind>(k);
             LootTally t;
             for (std::uint32_t s = 0; s < rolls; ++s)
-                tally(t, roll_container(static_cast<ContainerKind>(k), f,
-                                        probe_seed(s, 0xC0FFEEu))
-                             .inv);
-            std::snprintf(name, sizeof name, "%zu", k);
-            print(f, "ящик", name, t);
+                tally(t, crate_fill(kind, f, probe_seed(s, 0xC0FFEEu)).inv);
+            print(f, "ящик", container_def(kind).id, t);
         }
         for (std::size_t p = 0; p < kLootProfileCount; ++p) {
             LootTally t;

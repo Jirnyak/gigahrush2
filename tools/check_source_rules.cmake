@@ -436,6 +436,8 @@ _giga_csv_vs_header("data/weapons_ranged.csv" "src/game/ranged_count.h"
 # что эта сверка есть; её не было. Заведена с генерируемым счётом (CANON S34, З1).
 _giga_csv_vs_header("data/craft_recipes.csv" "src/game/craft_count.h"
     "kCraftSourceCount[ \t]*=[ \t]*([0-9]+)" "craft source")
+_giga_csv_vs_header("data/containers.csv" "src/game/container_kind.h"
+    "kContainerKindCount[ \t]*=[ \t]*([0-9]+)" "container kind")
 # Materials — tools/gen_material_table.py, ONE ROW PER CellType in
 # data/materials.csv driving four generated artifacts (materials.h,
 # material_props.h, material_table.h, material_surface.glsl). The GLSL carries

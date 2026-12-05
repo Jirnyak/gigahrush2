@@ -157,6 +157,7 @@ set(GIGA_CSV_COVERED
     "perks.csv"
     "conditions.csv"
     "quests.csv"
+    "containers.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -217,7 +218,14 @@ set(GIGA_CSV_COLUMNS
     "loot_profiles.csv:w_note:LIVE:.catPct"
     "loot_profiles.csv:w_wear:LIVE:.wearPct"
     "loot_profiles.csv:mags_per_gun:LIVE:.magsPerGun"
+    "loot_profiles.csv:cash_pct:LIVE:.cashPct"
+    "loot_profiles.csv:cash_item:LIVE:.cashItem"
     "loot_profiles.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
+    "containers.csv:id:GEN:имя вида — перечень ContainerKind (номер вида в файле этажа)"
+    "containers.csv:interact:LIVE:.interact"
+    "containers.csv:profile:LIVE:.profile"
+    "containers.csv:title_ru:LIVE:.title"
+    "containers.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
     # --- data/actions.csv: 7 столбцов (CANON S22 + S24, дверь Д1) ----------
     "effects.csv:id:LIVE:kEffectIds"
     "effects.csv:name:LIVE:kEffectNames"

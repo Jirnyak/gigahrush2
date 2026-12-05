@@ -94,11 +94,7 @@ Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
 LootOut mob_trophy(std::uint8_t mobKind, int floorNumber, std::uint32_t seed,
                    Inventory& into) {
     if (static_cast<std::size_t>(mobKind) >= kMobKindCount) return {};
-    const std::uint8_t pi = kMobTable[mobKind].lootProfile;
-    if (pi >= kLootProfileCount) return {};
-    LootQuery q = loot_query_of(kLootProfiles[pi], floorNumber);
-    q.budget = record_wealth(q.budget, seed);
-    return loot_roll(q, seed, into);
+    return loot_by_profile(kMobTable[mobKind].lootProfile, floorNumber, seed, into);
 }
 
 std::uint32_t loot_dead_mobs(Registry& reg, LayerId layer, int floorNumber,
