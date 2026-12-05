@@ -8,7 +8,7 @@
 // ITEM_COMPOSITIONS export (minus the ninth axis, merged into electronics
 // 2026-08-14), and a second derivation would be a second thing to drift.
 //
-// 24 knowledge sources teaching 67 recipes between them.
+// 10 knowledge sources teaching 35 recipes between them.
 //
 // This file carries Cyrillic string literals (the source flavour text), which is
 // what makes /utf-8 load-bearing on MSVC rather than merely defensive — the same
@@ -16,10 +16,6 @@
 #include "game/craft.h"
 
 namespace giga::game {
-
-namespace {
-constexpr std::uint8_t u8(CraftSourceKind v) { return static_cast<std::uint8_t>(v); }
-} // namespace
 
 const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     // [0] id 1  acid_bottle  total 5
@@ -1356,76 +1352,34 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
 const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{
     // [0] default_survival_basics  kind Default  teaches 8
     CraftSource{ {ItemId{64u}, ItemId{424u}, ItemId{40u}, ItemId{433u}, ItemId{205u}, ItemId{77u}, ItemId{254u}, ItemId{12u}, kInvalidItem},
-                 kInvalidItem, 8, u8(CraftSourceKind::Default), 0 },
+                 kInvalidItem, 8, 0 },
     // [1] item_blueprint_t1_folder  kind Item  teaches 4
     CraftSource{ {ItemId{121u}, ItemId{156u}, ItemId{120u}, ItemId{142u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{51u}, 4, u8(CraftSourceKind::Item), 1 },
+                 ItemId{51u}, 4, 1 },
     // [2] item_blueprint_t2_folder  kind Item  teaches 4
     CraftSource{ {ItemId{89u}, ItemId{145u}, ItemId{414u}, ItemId{426u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{52u}, 4, u8(CraftSourceKind::Item), 1 },
+                 ItemId{52u}, 4, 1 },
     // [3] item_blueprint_t3_folder  kind Item  teaches 4
     CraftSource{ {ItemId{301u}, ItemId{16u}, ItemId{313u}, ItemId{170u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{53u}, 4, u8(CraftSourceKind::Item), 1 },
+                 ItemId{53u}, 4, 1 },
     // [4] item_weapon_blueprint_t2  kind Item  teaches 3
     CraftSource{ {ItemId{87u}, ItemId{63u}, ItemId{7u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{429u}, 3, u8(CraftSourceKind::Item), 1 },
+                 ItemId{429u}, 3, 1 },
     // [5] item_homemade_ammo_instruction  kind Item  teaches 3
     CraftSource{ {ItemId{186u}, ItemId{12u}, ItemId{188u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{187u}, 3, u8(CraftSourceKind::Item), 0 },
+                 ItemId{187u}, 3, 0 },
     // [6] item_track_diagram_scrap  kind Item  teaches 3
     CraftSource{ {ItemId{316u}, ItemId{317u}, ItemId{410u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{410u}, 3, u8(CraftSourceKind::Item), 0 },
+                 ItemId{410u}, 3, 0 },
     // [7] item_frozen_item_shard  kind Item  teaches 2
     CraftSource{ {ItemId{154u}, ItemId{294u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{153u}, 2, u8(CraftSourceKind::Item), 1 },
+                 ItemId{153u}, 2, 1 },
     // [8] item_junior_tech_case  kind Item  teaches 2
     CraftSource{ {ItemId{389u}, ItemId{314u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{199u}, 2, u8(CraftSourceKind::Item), 0 },
+                 ItemId{199u}, 2, 0 },
     // [9] item_relay_diagram  kind Item  teaches 2
     CraftSource{ {ItemId{316u}, ItemId{330u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 ItemId{330u}, 2, u8(CraftSourceKind::Item), 1 },
-    // [10] note_workbench_basics  kind Note  teaches 1
-    CraftSource{ {ItemId{121u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 kInvalidItem, 1, u8(CraftSourceKind::Note), 0 },
-    // [11] note_medpost_bandage_sheet  kind Note  teaches 2
-    CraftSource{ {ItemId{40u}, ItemId{393u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 kInvalidItem, 2, u8(CraftSourceKind::Note), 0 },
-    // [12] quest_barni_range_cleanup  kind Quest  teaches 1
-    CraftSource{ {ItemId{186u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 kInvalidItem, 1, u8(CraftSourceKind::Quest), 0 },
-    // [13] quest_yakov_field_lab  kind Quest  teaches 1
-    CraftSource{ {ItemId{301u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 kInvalidItem, 1, u8(CraftSourceKind::Quest), 0 },
-    // [14] quest_idol_ministry_registration  kind Quest  teaches 2
-    CraftSource{ {ItemId{46u}, ItemId{352u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 kInvalidItem, 2, u8(CraftSourceKind::Quest), 0 },
-    // [15] quest_idol_liquidator_field_report  kind Quest  teaches 2
-    CraftSource{ {ItemId{12u}, ItemId{159u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 kInvalidItem, 2, u8(CraftSourceKind::Quest), 0 },
-    // [16] quest_idol_hell_contact_handoff  kind Quest  teaches 2
-    CraftSource{ {ItemId{185u}, ItemId{230u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 kInvalidItem, 2, u8(CraftSourceKind::Quest), 0 },
-    // [17] npc_mechanic_tool_lesson  kind Npc  teaches 3
-    CraftSource{ {ItemId{434u}, ItemId{156u}, ItemId{120u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 kInvalidItem, 3, u8(CraftSourceKind::Npc), 0 },
-    // [18] npc_scientist_lab_lesson  kind Npc  teaches 3
-    CraftSource{ {ItemId{128u}, ItemId{394u}, ItemId{301u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 kInvalidItem, 3, u8(CraftSourceKind::Npc), 0 },
-    // [19] npc_liquidator_ammo_lesson  kind Npc  teaches 3
-    CraftSource{ {ItemId{159u}, ItemId{12u}, ItemId{63u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 kInvalidItem, 3, u8(CraftSourceKind::Npc), 0 },
-    // [20] npc_black_market_weapon_lesson  kind Npc  teaches 3
-    CraftSource{ {ItemId{186u}, ItemId{314u}, ItemId{188u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 kInvalidItem, 3, u8(CraftSourceKind::Npc), 0 },
-    // [21] terminal_floor_archive_scrap_schemes  kind Terminal  teaches 4
-    CraftSource{ {ItemId{410u}, ItemId{330u}, ItemId{77u}, ItemId{212u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 kInvalidItem, 4, u8(CraftSourceKind::Terminal), 0 },
-    // [22] terminal_dispatch_net_relay  kind Terminal  teaches 3
-    CraftSource{ {ItemId{330u}, ItemId{89u}, ItemId{135u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 kInvalidItem, 3, u8(CraftSourceKind::Terminal), 0 },
-    // [23] floor_recipe_billboard_basics  kind Floor  teaches 2
-    CraftSource{ {ItemId{121u}, ItemId{156u}, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem, kInvalidItem},
-                 kInvalidItem, 2, u8(CraftSourceKind::Floor), 0 },
+                 ItemId{330u}, 2, 1 },
 }};
 
 const std::array<const char*, kCraftSourceCount> kCraftSourceIds = {{
@@ -1439,20 +1393,6 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceIds = {{
     "item_frozen_item_shard",
     "item_junior_tech_case",
     "item_relay_diagram",
-    "note_workbench_basics",
-    "note_medpost_bandage_sheet",
-    "quest_barni_range_cleanup",
-    "quest_yakov_field_lab",
-    "quest_idol_ministry_registration",
-    "quest_idol_liquidator_field_report",
-    "quest_idol_hell_contact_handoff",
-    "npc_mechanic_tool_lesson",
-    "npc_scientist_lab_lesson",
-    "npc_liquidator_ammo_lesson",
-    "npc_black_market_weapon_lesson",
-    "terminal_floor_archive_scrap_schemes",
-    "terminal_dispatch_net_relay",
-    "floor_recipe_billboard_basics",
 }};
 
 const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
@@ -1466,20 +1406,6 @@ const std::array<const char*, kCraftSourceCount> kCraftSourceText = {{
     "Осколок оттаял в схему: холодная проба и фазовый след.",
     "Корпус показывает куда ставить пищалку и глушилку.",
     "Схема реле: провод сигнальная лампа и порядок контактов.",
-    "Памятка ЖЭК у верстака: лентой мотай с натягом в два оборота, край режь ровно — иначе на шве сразу свистит.",
-    "Листок санпоста: сначала зажми рану чистой марлей, фильтры меняй сухими руками, споры соскочи после.",
-    "Сержант Баринов показал как перебрать кустарный 9мм без лишней гордости.",
-    "Яков оставил сухую лабораторную схему стабилизатора.",
-    "Министерское окно показало как не испортить бланк и сургуч.",
-    "Ликвидаторы показали полевой порядок: патрон отдельно фильтр сухим.",
-    "Никанор объяснил где вода а где мясная руна.",
-    "Слесарь показал без лишних слов, как не сорвать резьбу гайкой и где ставить временную заслонку.",
-    "Лаборант продиктовал порядок варки стабилизатора и велел не дышать над тёплой банкой.",
-    "Сержант звена расписал полевой расчёт: фильтры держать в сухом мешке, патроны в подсумке не путать.",
-    "Старый кладовщик черкнул схему гильзоплавки и глушилки на обороте старой накладной.",
-    "Терминал картотеки отдал по запросу обрывки схем рельсового депо, реле и разметки шага.",
-    "Диспетчерский буфер выдал распайку релейного пульта и питание к переносной радиолинии.",
-    "Доска смены у входа: изолента на шов, целый предохранитель в щиток — остальное подождёт отбоя.",
 }};
 
 } // namespace giga::game

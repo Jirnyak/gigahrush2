@@ -70,17 +70,6 @@ inline const CraftRecipe& craft_recipe(ItemId id) {
 // is worth in raw material, since it is one vector read twice.
 std::uint32_t craft_cost_total(ItemId id);
 
-enum class CraftSourceKind : std::uint8_t {
-    Default = 0,  // known from the first frame
-    Item,         // a blueprint / instruction the player is carrying
-    Note,         // note data
-    Quest,        // quest completion
-    Terminal,     // a generated computer
-    Npc,          // an NPC lesson
-    Floor,        // a floor interactable
-    Count
-};
-
 inline constexpr std::size_t kCraftSourceMaxRecipes = 9;  // the default row is the widest
 
 // One knowledge source. Fixed-width recipe list, zero-padded — `count` says how
@@ -89,8 +78,7 @@ struct CraftSource {
     ItemId recipe[kCraftSourceMaxRecipes];  //  0..35
     ItemId unlock;             // 36  the item that carries it, or kInvalidItem
     std::uint8_t count;        // 40  live entries in `recipe`
-    std::uint8_t kind;         // 41  CraftSourceKind
-    std::uint8_t consume;      // 42  spend the carrier, but only if something was learned
+    std::uint8_t consume;      // 41  spend the carrier, but only if something was learned
 };
 static_assert(sizeof(CraftSource) == 44);
 static_assert(std::is_trivially_copyable_v<CraftSource>);

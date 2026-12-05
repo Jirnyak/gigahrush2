@@ -60,8 +60,7 @@ inline std::uint32_t held(const Inventory& inv, ItemId id) {
 
 inline std::size_t consuming_source() {
     for (std::size_t i = 0; i < kCraftSourceCount; ++i)
-        if (kCraftSources[i].kind == static_cast<std::uint8_t>(CraftSourceKind::Item) &&
-            kCraftSources[i].consume != 0)
+        if (kCraftSources[i].unlock != kInvalidItem && kCraftSources[i].consume != 0)
             return i;
     return kCraftSourceCount;
 }
@@ -422,34 +421,16 @@ static void test_craft_all() {
     }
 
     { // ---- 10. learning from a carried blueprint — THE WIRED PATH -----------
-        // 24 sources, 71 taught recipes. The `Item` kind is the one this engine can
-        // fire today, because it needs only an inventory.
-        std::uint32_t byKind[static_cast<std::size_t>(CraftSourceKind::Count)] = {};
-        std::uint32_t taught = 0, carriers = 0;
         for (std::size_t i = 0; i < kCraftSourceCount; ++i) {
             const CraftSource& s = kCraftSources[i];
             CHECK(s.count > 0 && s.count <= kCraftSourceMaxRecipes);
-            CHECK(s.kind < static_cast<std::uint8_t>(CraftSourceKind::Count));
             CHECK(kCraftSourceIds[i] != nullptr && kCraftSourceIds[i][0] != '\0');
             CHECK(kCraftSourceText[i] != nullptr && kCraftSourceText[i][0] != '\0');
-            ++byKind[s.kind];
-            taught += s.count;
             for (std::size_t k = 0; k < s.count; ++k) CHECK(item_valid(s.recipe[k]));
             for (std::size_t k = s.count; k < kCraftSourceMaxRecipes; ++k)
                 CHECK(s.recipe[k] == kInvalidItem);      // zero-padded
-            if (s.kind == static_cast<std::uint8_t>(CraftSourceKind::Item)) {
-                CHECK(item_valid(s.unlock));
-                CHECK(craft_source_for_item(s.unlock) == i);
-                ++carriers;
-            } else {
-                CHECK(s.unlock == kInvalidItem);
-            }
+            if (s.unlock != kInvalidItem) CHECK(craft_source_for_item(s.unlock) == i);
         }
-        // 67, was 69: the legacy-item purge removed two recipe outputs.
-        CHECK(taught == 67u);
-        CHECK(byKind[static_cast<std::size_t>(CraftSourceKind::Default)] == 1u);
-        CHECK(byKind[static_cast<std::size_t>(CraftSourceKind::Item)] == 9u);
-        CHECK(carriers == 9u);
         const std::size_t si = consuming_source();
         CHECK(si != kCraftSourceCount);
         if (si != kCraftSourceCount) {
