@@ -237,10 +237,9 @@ DeathCause death_cause(const Registry& reg, Entity victim, const Dead& d);
 
 std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              NpcPool& pool, EventBus& bus,
-                             LayerId layer, float dt, std::uint64_t tick,
+                             LayerId layer, std::uint64_t tick,
                              ParticleBurstQueue* particles = nullptr,
                              const GravityField* gravity = nullptr,
-                             bool samosborFrenzy = false,
                              const StainSink* stain = nullptr);
 
 void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,

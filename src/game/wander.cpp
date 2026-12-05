@@ -9,9 +9,7 @@
 #include "ecs/components.h"
 #include "game/ai.h"
 #include "game/embody.h"
-#include "game/prey.h"
 #include "game/guide.h"
-#include "game/hunt.h"
 #include "game/mob_table.h"
 #include "game/mob_spawn.h"
 #include "world/gravity.h"
@@ -25,9 +23,6 @@ namespace {
 // Visits to wait before choosing a new destination after arriving or failing.
 // Staggered visits, not ticks: with kWanderPeriod = 8 at 120 Hz this is ~1.1 s.
 constexpr std::uint8_t kRepathCooldown = 16;
-
-// kAggroRadius moved to wander.h — [investigate.h] needs the same number to decide
-// whether a mob is already hunting by sight or is free to investigate a sound.
 
 // Cell the agent currently occupies.
 void agent_cell(const vec3& pos, int& cx, int& cy, int& cz) {
@@ -108,22 +103,7 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
 
     const std::uint32_t phase = static_cast<std::uint32_t>(tick % kWanderPeriod);
 
-    bool haveVictim = false;
-    vec3 victimPos{0, 0, 0};
-    for (auto e : reg.view<const CameraTag, const Transform>()) {
-        const Transform& t = reg.get<const Transform>(e);
-        if (t.layer != layer) continue;
-        // Тот же гейт добычи, что у атаки моба: иначе моб гнался бы за тем, кого не бьёт
-        if (const NpcRef* nr = reg.try_get<NpcRef>(e))
-            if (!mob_hostile_to(pool, nr->id)) continue;
-        victimPos = t.pos;
-        haveVictim = true;
-        break;
-    }
-
     steer_pool_warm(reg);
-    static thread_local CellBins preyBins8m;
-    bool preyBinsBuilt = false;
     // СКОРОСТИ В ВИДЕ БОЛЬШЕ НЕТ: прогулка заявляет цель, а пишет
     // `guide_step`. Вид сузился до того, что проход читает и правит сам.
     auto view = reg.view<Transform, WanderTarget>();
@@ -153,55 +133,6 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
         if (wt.pack != 0) {
             wt.zone = pack_target_zone(wt.pack, tick, zones.dist.zones);
             ++out.packed;
-        }
-
-        if (mr) {
-            const MobDef& md = kMobTable[mr->kind];
-            const float radius = kAggroRadius;
-
-            // Скан добычи внутри живого вида безопасен: nearest_prey и бины читают const Registry
-            bool chasing = false;
-            float ax = 0.0f, ay = 0.0f, az = 0.0f;
-            if (haveVictim) {
-                ax = wrap_delta_f(tr.pos.x, victimPos.x, kWorldExtent);
-                ay = wrap_delta_f(tr.pos.y, victimPos.y, kWorldExtent);
-                az = wrap_delta_f(tr.pos.z, victimPos.z, kWorldExtent);
-                if (ax * ax + ay * ay + az * az < radius * radius) chasing = true;
-            }
-            if (!chasing && mob_hunts_npcs(id, tick)) {
-                // Свой радиус моба: с обзором уже kHuntRadius он ел бы жителя, не видя игрока ближе
-                const float preyRadius = radius < kHuntRadius ? radius : kHuntRadius;
-                if (!preyBinsBuilt) {
-                    fill_npc_bins_8m(reg, layer, preyBins8m);
-                    preyBinsBuilt = true;
-                }
-                const Prey pr = nearest_prey(reg, pool, layer, tr.pos,
-                                             preyRadius, &preyBins8m);
-                if (pr.e != entt::null) {
-                    ax = wrap_delta_f(tr.pos.x, pr.pos.x, kWorldExtent);
-                    ay = wrap_delta_f(tr.pos.y, pr.pos.y, kWorldExtent);
-                    az = wrap_delta_f(tr.pos.z, pr.pos.z, kWorldExtent);
-                    chasing = true;
-                }
-            }
-            if (chasing) {
-                const float len = std::sqrt(ax * ax + ay * ay);
-                if (len > 0.05f) {
-                    const float sp = static_cast<float>(md.speedMmps) * 0.001f;  // мм/с → м/с
-                    Target chase;
-                    if (!steer_pursue(reg, e, &zones, gf, ground, tr.pos,
-                                      vec3{ax, ay, az}, vec3{ax, ay, 0.0f}, sp,
-                                      SteerRank::Chase, chase)) {
-                        chasing = false;
-                    } else {
-                        steer_claim(reg, e, tick, SteerRank::Chase, chase);
-                    }
-                }
-                if (chasing) {
-                    ++out.chasing;
-                    continue;  // no repath, no flow read — it has a target
-                }
-            }
         }
 
         int cx, cy, cz;

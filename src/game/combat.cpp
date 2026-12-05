@@ -12,9 +12,9 @@
 #include "game/container.h"
 #include "game/room_supply.h"
 #include "game/embody.h"
-#include "game/hunt.h"
 #include "game/inventory.h"
 #include "game/look.h"
+#include "game/perceive.h"
 #include "game/mob_spawn.h"
 #include "game/prop_system.h"
 #include "game/prop_table.h"
@@ -460,35 +460,12 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
 
 std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              NpcPool& pool, EventBus& bus,
-                             LayerId layer, float dt, std::uint64_t tick,
+                             LayerId layer, std::uint64_t tick,
                              ParticleBurstQueue* particles,
                              const GravityField* gravity,
-                             bool samosborFrenzy, const StainSink* stain) {
-    Entity player = entt::null;
-    vec3 playerPos{0, 0, 0};
-    for (auto e : reg.view<const CameraTag, const Transform>()) {
-        const Transform& tr = reg.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        if (const NpcRef* nr = reg.try_get<NpcRef>(e))
-            if (!mob_hostile_to(pool, nr->id)) continue;
-        player = e;
-        playerPos = tr.pos;
-        break;
-    }
-
-    std::uint16_t elapsedMs =
-        static_cast<std::uint16_t>(dt * 1000.0f + 0.5f);
-    if (elapsedMs == 0) elapsedMs = 1;
-    if (samosborFrenzy) {
-        // Active Samosbor blood frenzy: monsters swing ~15% faster (the rounded
-        // integer step lands at +12.5% for the 125 Hz 8 ms tick).
-        elapsedMs = static_cast<std::uint16_t>(elapsedMs + (elapsedMs * 15u + 50u) / 100u);
-    }
-
+                             const StainSink* stain) {
     struct Swing {
         Entity mob;
-        // Per-swing now, not one shared victim: a monster may be hunting a resident
-        // while its neighbour is hunting the player ([hunt.h]).
         Entity target;
         std::int16_t raw;
         std::uint16_t cd;
@@ -500,8 +477,6 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
     };
     static thread_local std::vector<Swing> queued;
     queued.clear();
-    static thread_local CellBins preyBins8m;
-    bool preyBinsBuilt = false;
 
     for (auto e : reg.view<const MobRef, const Transform, Acting>()) {
         Acting& act = reg.get<Acting>(e);
@@ -528,32 +503,14 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
             def.shotRangeMm != 0;
         if (def.dmg == 0 && !control) continue;
 
-        // поиск добычи внутри живого view законен: nearest_prey читает const Registry и хранилищ не создаёт
-        Entity victim = player;
-        vec3 victimPos = playerPos;
-        if (mob_hunts_npcs(static_cast<std::uint32_t>(entt::to_integral(e)), tick)) {
-            bool playerClose = false;
-            if (player != entt::null) {
-                const float px = wrap_delta_f(tr.pos.x, playerPos.x, kWorldExtent);
-                const float py = wrap_delta_f(tr.pos.y, playerPos.y, kWorldExtent);
-                const float pz = wrap_delta_f(tr.pos.z, playerPos.z, kWorldExtent);
-                playerClose =
-                    px * px + py * py + pz * pz <= kHuntRadius * kHuntRadius;
-            }
-            if (!playerClose) {
-                if (!preyBinsBuilt) {
-                    fill_npc_bins_8m(reg, layer, preyBins8m);
-                    preyBinsBuilt = true;
-                }
-                const Prey pr = nearest_prey(reg, pool, layer, tr.pos,
-                                             kHuntRadius, &preyBins8m);
-                if (pr.e != entt::null) {
-                    victim = pr.e;
-                    victimPos = pr.pos;
-                }
-            }
-        }
-        if (victim == entt::null) continue;
+        const Senses* sen = reg.try_get<const Senses>(e);
+        if (sen == nullptr) continue;
+        const Entity victim = sen->foe;
+        if (victim == entt::null || !reg.valid(victim) || reg.any_of<Dead, Corpse>(victim))
+            continue;
+        const Transform* vt = reg.try_get<const Transform>(victim);
+        if (vt == nullptr || vt->layer != layer) continue;
+        const vec3 victimPos = vt->pos;
 
         // Distances are toroidal.
         const float dx = wrap_delta_f(tr.pos.x, victimPos.x, kWorldExtent);

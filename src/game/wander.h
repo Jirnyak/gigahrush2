@@ -57,7 +57,6 @@ struct WanderTick {
     std::uint32_t offnav = 0;      // тело вне проходимого множества (нет зоны)
     std::uint32_t stepup = 0;
     std::uint32_t edge = 0;
-    std::uint32_t chasing = 0;     // тел на прямой погоне (нав не спрашивался)
     std::uint32_t packed = 0;
     std::uint32_t zoneDistSum = 0;
     std::uint32_t zoneDistBodies = 0;

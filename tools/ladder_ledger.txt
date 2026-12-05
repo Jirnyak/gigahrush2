@@ -39,7 +39,6 @@ cycle container
 cycle embody
 cycle encumbrance
 cycle guide
-cycle hunt
 cycle impact
 cycle look
 cycle loot

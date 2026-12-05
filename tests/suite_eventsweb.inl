@@ -2,7 +2,6 @@
 #include "game/combat.h"
 #include "game/effect.h"
 #include "game/event_bus.h"
-#include "game/hunt.h"
 
 namespace eventsweb {
 
@@ -10,13 +9,14 @@ namespace eventsweb {
 constexpr std::size_t kWebRow = static_cast<std::size_t>(MobKind::Paupsina);
 
 Entity place_mob(Registry& reg, LayerId layer, MobKind kind, const vec3& at,
-                 float metres) {
+                 float metres, Entity foe) {
     Entity e = reg.create();
     Transform t;
     t.pos = vec3{at.x + metres, at.y, at.z};
     t.layer = layer;
     reg.emplace<Transform>(e, t);
     reg.emplace<MobRef>(e, MobRef{static_cast<std::uint8_t>(kind), 1, 500, 500});
+    reg.emplace<Senses>(e, Senses{.foe = foe});
     reg.emplace<Acting>(e, Acting{});
     return e;
 }
@@ -25,8 +25,7 @@ Entity place_mob(Registry& reg, LayerId layer, MobKind kind, const vec3& at,
 Entity fire_once(Registry& reg, const MacroGrid& grid, NpcPool& pool, EventBus& bus,
                  LayerId layer, int maxPasses) {
     for (int i = 0; i < maxPasses; ++i) {
-        mob_attack_step(reg, grid, pool, bus, layer, kSimDt,
-                        static_cast<std::uint64_t>(i));
+        mob_attack_step(reg, grid, pool, bus, layer, static_cast<std::uint64_t>(i));
         for (auto e : reg.view<const Projectile>()) return e;
     }
     return entt::null;
@@ -88,10 +87,6 @@ static void test_eventsweb_all() {
         CHECK(kMobTable[kWebRow].dmg == 0);
         CHECK(kMobTable[kWebRow].shotRangeMm > 0);
         CHECK(has_flag(kMobTable[kWebRow].aiFlags, AiFlag::Ranged));
-
-        const float minR =
-            static_cast<float>(kMobTable[kWebRow].minRangeMm) * 0.001f;  // СИ
-        CHECK(minR > kHuntRadius);
     }
 
     {
@@ -110,7 +105,7 @@ static void test_eventsweb_all() {
         const vec3 ppos = reg.get<Transform>(player).pos;
         const float base = kRunSpeedMps;
 
-        place_mob(reg, layer, MobKind::Paupsina, ppos, 10.0f);
+        place_mob(reg, layer, MobKind::Paupsina, ppos, 10.0f, player);
         Entity shot = fire_once(reg, stack.layer(layer).grid(), pool, bus, layer, 400);
         CHECK(shot != entt::null);
         if (shot != entt::null) {
@@ -172,7 +167,7 @@ static void test_eventsweb_all() {
         CHECK(static_cast<ProjType>(
                   kMobTable[static_cast<std::size_t>(MobKind::Eye)].projType) ==
               ProjType::Bullet);
-        place_mob(reg, layer, MobKind::Eye, ppos, 12.0f);
+        place_mob(reg, layer, MobKind::Eye, ppos, 12.0f, player);
         Entity shot = fire_once(reg, stack.layer(layer).grid(), pool, bus, layer, 400);
         CHECK(shot != entt::null);
         if (shot != entt::null)
@@ -218,7 +213,7 @@ static void test_eventsweb_all() {
         CHECK(body_quantity(reg, me, Quantity::Speed, 10u) == once);
         CHECK(reg.get<const EffectSlots>(me).until[slowRow] == until);
 
-        Entity mob = place_mob(reg, layer, MobKind::Paupsina, vec3{0, 0, 0}, 4.0f);
+        Entity mob = place_mob(reg, layer, MobKind::Paupsina, vec3{0, 0, 0}, 4.0f, me);
         for (const EffectId id : web) CHECK(effect_apply(reg, mob, id, 10u));
         CHECK(body_quantity(reg, mob, Quantity::Speed, 10u) == once);
         CHECK(locked_now<MoveLock>(reg, mob, 10u));

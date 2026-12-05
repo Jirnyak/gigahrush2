@@ -4844,13 +4844,12 @@ int main(int argc, char** argv) {
                     std::fprintf(stderr,
                                  "[wander] STEP tick=%llu seen=%u walk=%u "
                                  "arrive=%u repick=%u unreach=%u offnav=%u "
-                                 "stepup=%u chase=%u packed=%u zdist=%u/%u\n",
+                                 "stepup=%u packed=%u zdist=%u/%u\n",
                                  static_cast<unsigned long long>(simTick),
                                  wanderTick.considered, wanderTick.walking,
                                  wanderTick.arrived, wanderTick.repicked,
                                  wanderTick.unreachable, wanderTick.offnav,
-                                 wanderTick.stepup, wanderTick.chasing,
-                                 wanderTick.packed, wanderTick.zoneDistSum,
+                                 wanderTick.stepup, wanderTick.packed, wanderTick.zoneDistSum,
                                  wanderTick.zoneDistBodies);
                     std::fprintf(stderr,
                                  "[aimem] STEP tick=%llu layer=%u seen=%u replan=%u "
@@ -7352,11 +7351,10 @@ int main(int argc, char** argv) {
                 }
                 meleeHits += game::mob_attack_step(reg,
                                    stack.layer(activeLayer).grid(),
-                                   pool, bus, activeLayer,
-                                                   kSimDt, simTick,
-                                                   &particleBursts,
+                                   pool, bus, activeLayer, simTick,
+                                   &particleBursts,
                                    &stack.layer(activeLayer).gravity(),
-                                   game::samosbor_active(samosbor), &woundStain);
+                                   &woundStain);
                 const std::uint32_t propDetachedBeforeShots =
                     bus.cycle_count(game::EventType::PropDetached);
                 meleeHits += game::projectile_step(

@@ -63,6 +63,7 @@
 #include "game/door_crowd.h"
 #include "game/place.h"
 
+#include "sim/cell_bins.h"
 #include "sim/drag.h"
 #include "sim/physics.h"
 #include "sim/rigid.h"
@@ -124,7 +125,6 @@ inline std::uint32_t swing_hand(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_needs.inl"
 #include "suite_noise.inl"
 #include "suite_packs.inl"
-#include "suite_hunt.inl"
 #include "suite_samosbor.inl"
 #include "suite_antourage.inl"
 #include "suite_saveload.inl"
@@ -1631,13 +1631,14 @@ static void test_melee_cooldown_and_reach() {
     ft.layer = 0;
     reg.emplace<Transform>(far, ft);
     reg.emplace<MobRef>(far, MobRef{kind, 1, 100, 100});
+    reg.emplace<Senses>(far, Senses{.foe = player});
     {
         Acting a{};
         CHECK(act_start(a, kActMaul, ActCarrier{.lenMs = 500}, 0));
         reg.emplace<Acting>(far, a);
     }
 
-    CHECK(mob_attack_step(reg, grid, pool, bus, 0, dt, 0) == 0);
+    CHECK(mob_attack_step(reg, grid, pool, bus, 0, 0) == 0);
     CHECK(acting_busy(reg.get<Acting>(far), ActSlot::Body, 1));
     CHECK(act_slot(reg.get<Acting>(far), ActSlot::Body).durTicks ==
           ms_to_ticks(500));
@@ -1651,9 +1652,10 @@ static void test_melee_cooldown_and_reach() {
     nt.layer = 0;
     reg.emplace<Transform>(adj, nt);
     reg.emplace<MobRef>(adj, MobRef{kind, 1, 100, 100});
+    reg.emplace<Senses>(adj, Senses{.foe = player});
     reg.emplace<Acting>(adj, Acting{});
 
-    CHECK(mob_attack_step(reg, grid, pool, bus, 0, dt, 1) == 1);
+    CHECK(mob_attack_step(reg, grid, pool, bus, 0, 1) == 1);
     const std::int16_t expect = static_cast<std::int16_t>(
         mob_hp_at_level(def.dmg, 1));
     CHECK(pool.hp(pid) == 30000 - expect);
@@ -1667,14 +1669,14 @@ static void test_melee_cooldown_and_reach() {
     const std::int16_t hpAfterFirst = pool.hp(pid);
     const int passes = static_cast<int>(def.attackCdMs / step);
     for (int i = 0; i < passes - 1; ++i)
-        CHECK(mob_attack_step(reg, grid, pool, bus, 0, dt, 2u + static_cast<std::uint64_t>(i))
+        CHECK(mob_attack_step(reg, grid, pool, bus, 0, 2u + static_cast<std::uint64_t>(i))
               == 0);
     CHECK(pool.hp(pid) == hpAfterFirst);
     const std::uint64_t freeAt =
         1u + act_slot(reg.get<Acting>(adj), ActSlot::Body).durTicks;
     std::uint32_t later = 0;
     for (int i = 0; i < 3; ++i)
-        later += mob_attack_step(reg, grid, pool, bus, 0, dt,
+        later += mob_attack_step(reg, grid, pool, bus, 0,
                                  freeAt + static_cast<std::uint64_t>(i));
     CHECK(later == 1);
 }
@@ -2044,6 +2046,7 @@ static void test_ranged_windup_and_deadzone() {
         t.layer = layer;
         reg.emplace<Transform>(e, t);
         reg.emplace<MobRef>(e, MobRef{kind, 1, 500, 500});
+        reg.emplace<Senses>(e, Senses{.foe = player});
         reg.emplace<Acting>(e, Acting{});
         return e;
     };
@@ -2054,7 +2057,7 @@ static void test_ranged_windup_and_deadzone() {
     // Inside the band. The first pass must NOT fire — it starts the telegraph.
     Entity shooter = place(12.0f);
     // The first pass starts the telegraph and fires NOTHING. That is the point.
-    CHECK(mob_attack_step(reg, stack.layer(layer).grid(), pool, bus, layer, dt, 0) == 0);
+    CHECK(mob_attack_step(reg, stack.layer(layer).grid(), pool, bus, layer, 0) == 0);
     CHECK(acting_what(reg.get<Acting>(shooter), ActSlot::Body, 0) == kActShot);
     CHECK(act_slot(reg.get<Acting>(shooter), ActSlot::Body).applyTicks ==
           ms_to_ticks(def.windupMs));
@@ -2069,7 +2072,7 @@ static void test_ranged_windup_and_deadzone() {
     // is the whole guarantee, so it is checked on every pass rather than at the end.
     const int passes = static_cast<int>(def.windupMs / step);
     for (int i = 0; i < passes; ++i) {
-        mob_attack_step(reg, stack.layer(layer).grid(), pool, bus, layer, dt,
+        mob_attack_step(reg, stack.layer(layer).grid(), pool, bus, layer,
                         1u + static_cast<std::uint64_t>(i));
         std::uint32_t f = 0;
         for (auto e : reg.view<const Projectile>()) { (void)e; ++f; }
@@ -2081,8 +2084,7 @@ static void test_ranged_windup_and_deadzone() {
     // контактного кадра, взятый из самого окна, а не круглое число.
     const std::uint64_t fireAt =
         act_slot(reg.get<Acting>(shooter), ActSlot::Body).applyTicks;
-    mob_attack_step(reg, stack.layer(layer).grid(), pool, bus, layer, dt,
-                    fireAt);
+    mob_attack_step(reg, stack.layer(layer).grid(), pool, bus, layer, fireAt);
     CHECK(acting_applied(reg.get<Acting>(shooter), ActSlot::Body));
     inFlight = 0;
     for (auto e : reg.view<const Projectile>()) { (void)e; ++inFlight; }
@@ -2131,14 +2133,15 @@ static void test_ranged_windup_and_deadzone() {
     t2.layer = layer;
     r2.emplace<Transform>(s2, t2);
     r2.emplace<MobRef>(s2, MobRef{kind, 1, 500, 500});
+    r2.emplace<Senses>(s2, Senses{.foe = pl2});
     r2.emplace<Acting>(s2, Acting{});
 
-    mob_attack_step(r2, stack.layer(layer).grid(), p2, bus, layer, dt, 0);
+    mob_attack_step(r2, stack.layer(layer).grid(), p2, bus, layer, 0);
     CHECK(acting_what(r2.get<Acting>(s2), ActSlot::Body, 0) == kActShot);
     // Walk it far out of range; the next pass must BREAK the aim — и сорвать
     // его ОДНОЙ ДВЕРЬЮ по причине `target`, законной строкой `shot`.
     r2.get<Transform>(s2).pos.x = pp2.x + 200.0f;
-    mob_attack_step(r2, stack.layer(layer).grid(), p2, bus, layer, dt, 1);
+    mob_attack_step(r2, stack.layer(layer).grid(), p2, bus, layer, 1);
     CHECK(!acting_busy(r2.get<Acting>(s2), ActSlot::Body, 1));
     CHECK(!acting_applied(r2.get<Acting>(s2), ActSlot::Body));
     std::uint32_t shots = 0;
@@ -3710,81 +3713,23 @@ static void test_ricochet() {
 
 
 static void test_faction_gates_hunting() {
-    LevelStack stack;
-    LayerId layer = stack.push_layer();
-    Registry reg;
-    NpcPool pool;
-    pool.init();
-    EventBus bus;
-
-    // A monster kind that actually hits, standing right on top of the victim.
-    std::uint8_t kind = 0;
-    for (std::size_t k = 0; k < kMobKindCount; ++k)
-        if (kMobTable[k].dmg > 0 && kMobTable[k].meleeReachMm > 0) {
-            kind = static_cast<std::uint8_t>(k);
-            break;
-        }
-    const MobDef& md = kMobTable[kind];
-    CHECK(md.dmg > 0);
-
-    const float dt = kSimDt;
-
-    auto trial = [&](Faction f) -> std::int16_t {
-        Registry r;
-        NpcPool p;
-        p.init();
-        NpcId id = p.spawn();
-        p.hp(id) = 30000;
-        p.max_hp(id) = 30000;
+    NpcPool p;
+    p.init();
+    NpcId id = p.spawn();
+    auto hostile = [&](Faction f) {
         p.faction(id) = static_cast<std::uint16_t>(f);
-
-        Entity body = r.create();
-        Transform bt;
-        bt.pos = vec3{40.0f, 40.0f, 4.0f};
-        bt.layer = layer;
-        r.emplace<Transform>(body, bt);
-        r.emplace<NpcRef>(body, NpcRef{id});
-        r.emplace<CameraTag>(body, CameraTag{});
-
-        Entity mob = r.create();
-        Transform mt = bt;                 // same cell: unmissable
-        r.emplace<Transform>(mob, mt);
-        r.emplace<MobRef>(mob, MobRef{kind, 1, 100, 100});
-        r.emplace<Acting>(mob, Acting{});
-
-        for (int i = 0; i < 4; ++i)
-            mob_attack_step(r, stack.layer(layer).grid(), p, bus, layer, dt,
-                            static_cast<std::uint64_t>(i));
-        return static_cast<std::int16_t>(30000 - p.hp(id));
+        return mob_hostile_to(p, id);
     };
+    CHECK(hostile(Faction::Citizens));
+    CHECK(!hostile(Faction::Cultists));
+    CHECK(hostile(Faction::Wild));
+    CHECK(hostile(Faction::Liquidators));
+    CHECK(hostile(Faction::Scientists));
 
-    {
-        NpcPool p;
-        p.init();
-        NpcId id = p.spawn();
-        p.faction(id) = static_cast<std::uint16_t>(Faction::Cultists);
-        CHECK(!mob_hostile_to(p, id));
-        p.set_player(id, true);
-        CHECK(!mob_hostile_to(p, id));   // still ignored while BEING the player
-        // Вражда — тоже по телу (Ш3): флаг носителя о строке ничего не говорит.
-        CHECK(rel_row(p, id) == static_cast<std::uint8_t>(Faction::Cultists));
-    }
-
-    // A citizen is prey and loses HP.
-    const std::int16_t citizenLost = trial(Faction::Citizens);
-    CHECK(citizenLost > 0);
-    // A cultist is not, and loses NONE. Same monster, same cell, same ticks — the only
-    // difference is the faction byte on the body.
-    CHECK(trial(Faction::Cultists) == 0);
-    // Wild is hunted too (kMobVsFaction is -60, past the -50 boundary), so "not\n// Citizens" is not what grants safety — being a cultist specifically is.
-    CHECK(trial(Faction::Wild) > 0);
-    CHECK(trial(Faction::Liquidators) > 0);
-    CHECK(trial(Faction::Scientists) > 0);
-
-    // And the wander gate agrees with the attack gate. A cultist must not even be
-    // pursued: build a nav bake and check a mob beside a cultist does not steer at it.
-    (void)reg;
-    (void)pool;
+    p.faction(id) = static_cast<std::uint16_t>(Faction::Cultists);
+    p.set_player(id, true);
+    CHECK(!mob_hostile_to(p, id));
+    CHECK(rel_row(p, id) == static_cast<std::uint8_t>(Faction::Cultists));
 }
 
 
@@ -4420,7 +4365,6 @@ int main() {
     test_faction_relations();
     test_faction_gates_hunting();
     test_containers();
-    test_hunt_all();
     test_ranged_table();
     test_footsteps_from_physics();
     test_projectile_air_drag();

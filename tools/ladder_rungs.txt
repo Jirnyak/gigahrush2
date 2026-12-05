@@ -87,7 +87,6 @@ embody              L7   # мост запись ↔ тело
 encumbrance         L7
 equip               L7
 guide               L7
-hunt                L7
 impact              L7   # потребитель факта Impact
 inventory_give      L7
 investigate         L7
