@@ -13,6 +13,12 @@ std::uint8_t body_row(const NpcPool& pool, NpcId id) {
     return static_cast<std::uint8_t>(p.faction(id) % kFactionCount);
 }
 
+bool bodies_foes(const FoeMasks& foes, const NpcPool& pool, NpcId a, NpcId b) {
+    if (a == b) return false;
+    if (!pool.valid(a) || !pool.valid(b)) return false;
+    return ((foes.of[body_row(pool, a)] >> body_row(pool, b)) & 1u) != 0;
+}
+
 bool mob_hostile_to(const NpcPool& pool, NpcId id) {
     return kMobVsFaction[body_row(pool, id)] <= kHostileRelation;
 }

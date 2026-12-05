@@ -7,7 +7,6 @@
 #include "core/wrap.h"
 #include "game/combat.h"
 #include "game/embody.h"
-#include "game/faction_relations.h"
 #include "game/prey.h"
 #include "game/guide.h"
 #include "game/investigate.h"
@@ -61,7 +60,7 @@ float sense_hearing_mult(SenseClass cls, const MobRef* mr) {
 
 namespace {
 
-bool hostile_pair(const NpcPool& pool, const FactionRelations& rel,
+bool foe_pair(const NpcPool& pool, const FoeMasks& foes,
                   bool selfIsMob, NpcId selfId, bool otherIsMob, NpcId otherId) {
     if (selfIsMob) {
         // Монстр и монстр не враждуют — у монстра нет строки алайфа вовсе,
@@ -70,7 +69,7 @@ bool hostile_pair(const NpcPool& pool, const FactionRelations& rel,
         return mob_hostile_to(pool, otherId);
     }
     if (otherIsMob) return true;  // монстр враждебен любому телу с тождеством
-    return bodies_hostile(rel, pool, selfId, otherId);
+    return bodies_foes(foes, pool, selfId, otherId);
 }
 
 struct Body {
@@ -118,7 +117,7 @@ static_assert(kAimFreshTicks == kPerceivePeriod,
 
 PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                            const NoiseField& noise, NpcPool& pool,
-                           const FactionRelations& rel, LayerId layer,
+                           const FoeMasks& foes, LayerId layer,
                            std::uint64_t tick, const GravityField* gravity,
                            const ZoneNav* zones) {
     PerceiveTick out{};
@@ -181,7 +180,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                 // ОТСЕЧКА 1 — дистанция, тороидальная.
                 const float d2 = wrap_dist2(pos, other.pos, kWorldExtent);
                 if (d2 > sight2) continue;
-                if (!hostile_pair(pool, rel, mr != nullptr,
+                if (!foe_pair(pool, foes, mr != nullptr,
                                   nr != nullptr ? nr->id : kInvalidNpc,
                                   tmr != nullptr,
                                   tnr != nullptr ? tnr->id : kInvalidNpc))

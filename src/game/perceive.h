@@ -17,7 +17,7 @@ namespace game {
 // NpcPool живёт в giga::game: объявление в giga сделало бы имя неоднозначным при обоих using
 class NpcPool;
 struct NoiseField;
-struct FactionRelations;
+struct FoeMasks;
 struct MobRef;
 struct ZoneNav;
 
@@ -71,7 +71,7 @@ struct PerceiveTick {
 
 PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                            const NoiseField& noise, NpcPool& pool,
-                           const FactionRelations& rel, LayerId layer,
+                           const FoeMasks& foes, LayerId layer,
                            std::uint64_t tick, const GravityField* gravity,
                            const ZoneNav* zones = nullptr);
 

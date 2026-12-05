@@ -18,9 +18,6 @@
 
 # === up: ВКЛЮЧЕНИЯ ВВЕРХ =========================================================
 
-# --- ступень тел → ступень фракций (L7 -> L8) ---
-up src/game/perceive.cpp faction_relations  # «враг ли» прямым чтением матрицы — срез с Ш3
-
 # --- навесы и пропы → тела, зоны (L4/L5 -> L6/L7) ---
 up src/game/container.cpp room_supply       # хук запаса supply_item_at → факт в шину
 up src/game/prop_system.cpp body_pose       # тело из частей и переноска в файле пропа → к телам
@@ -63,5 +60,3 @@ cycle wander
 # === faction: СОСТОЯНИЕ СТУПЕНИ ФРАКЦИЙ СНИЗУ (матрица отношений) ====================
 faction src/game/macro_sim.cpp 6   # faction_affinity по матрице — спит (socialFormRatePerYear = 0)
 faction src/game/macro_sim.h 2     # то же, сигнатуры
-faction src/game/perceive.cpp 4    # bodies_hostile — «враг ли» по матрице, срез с Ш3
-faction src/game/perceive.h 2      # FactionRelations в сигнатуре восприятия

@@ -51,26 +51,27 @@ static void test_faction2_all() {
         pool.faction(cul) = static_cast<std::uint16_t>(Faction::Cultists);
         pool.faction(wld) = static_cast<std::uint16_t>(Faction::Wild);
 
+        const FoeMasks foes = foe_masks(base);
         // Wild is at exactly -50 with everyone, and the boundary is inclusive.
-        CHECK(bodies_hostile(base, pool, wld, cit));
-        CHECK(bodies_hostile(base, pool, wld, cul));
+        CHECK(bodies_foes(foes, pool, wld, cit));
+        CHECK(bodies_foes(foes, pool, wld, cul));
         // The civil bloc walks past each other.
-        CHECK(!bodies_hostile(base, pool, cit, liq));
+        CHECK(!bodies_foes(foes, pool, cit, liq));
         // The cultists' police-only grudge, ported from the reference.
-        CHECK(bodies_hostile(base, pool, cul, liq));
-        CHECK(!bodies_hostile(base, pool, cul, cit));
+        CHECK(bodies_foes(foes, pool, cul, liq));
+        CHECK(!bodies_foes(foes, pool, cul, cit));
 
-        CHECK(!bodies_hostile(base, pool, cit, cit));
-        CHECK(!bodies_hostile(base, pool, kInvalidNpc, wld));
-        CHECK(!bodies_hostile(base, pool, pool.count() + 7u, wld));
+        CHECK(!bodies_foes(foes, pool, cit, cit));
+        CHECK(!bodies_foes(foes, pool, kInvalidNpc, wld));
+        CHECK(!bodies_foes(foes, pool, pool.count() + 7u, wld));
 
         pool.set_player(cul, true);
         CHECK(rel_row(pool, cul) == kCul);
         CHECK(body_row(pool, cul) == kCul);
-        CHECK(bodies_hostile(base, pool, cul, liq));    // полиция видит культиста
+        CHECK(bodies_foes(foes, pool, cul, liq));    // полиция видит культиста
         CHECK(!mob_hostile_to(pool, cul));              // still ignored by monsters
         pool.set_player(cul, false);
-        CHECK(bodies_hostile(base, pool, cul, liq));    // флаг ничего не менял
+        CHECK(bodies_foes(foes, pool, cul, liq));    // флаг ничего не менял
     }
 
     {
@@ -101,7 +102,7 @@ static void test_faction2_all() {
         NpcId bystander = 0;
         make_body(reg, pool, Faction::Citizens,
                   vec3{home.x + 2.0f, home.y, home.z}, 100, bystander);
-        CHECK(!bodies_hostile(rel, pool, pid, bystander));
+        CHECK(!bodies_foes(foe_masks(rel), pool, pid, bystander));
 
         // ЗАМЕЧЕННОЕ убийство горожанина при горожанине: жертва из фракции
         // свидетеля → цена = rel_delta(kill) × victim_mult = −10 × 1.5 = −15.

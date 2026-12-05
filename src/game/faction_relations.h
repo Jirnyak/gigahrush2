@@ -5,6 +5,7 @@
 
 #include "game/faction.h"
 #include "game/npc_pool.h"
+#include "game/prey.h"
 
 namespace giga::game {
 
@@ -40,8 +41,7 @@ std::uint8_t rel_row(const NpcPool& pool, NpcId id);
 // Строка ТЕЛА (`body_row`) и «добыча ли тело для монстра» (`mob_hostile_to`) —
 // [prey.h], ступень тел: монстр судит тело, не зная ступени фракций.
 
-bool bodies_hostile(const FactionRelations& rel, const NpcPool& pool, NpcId a,
-                    NpcId b);
+FoeMasks foe_masks(const FactionRelations& rel);
 
 // «Свои» к жильцам +50: десятое убийство кладёт пару ровно на −50 — враждебно, граница включительна
 inline constexpr int kKillRelationDelta = -10;

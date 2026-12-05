@@ -4819,7 +4819,7 @@ int main(int argc, char** argv) {
                 (void)game::gaze_lock_step(reg, pool, activeLayer, simTick);
                 const auto profPerceiveT0 = prof_now();
                 perceiveTick = game::perceive_step(
-                    reg, activeGrid, noiseField, pool, factionRel, activeLayer,
+                    reg, activeGrid, noiseField, pool, game::foe_masks(factionRel), activeLayer,
                     simTick, &activeWorld.gravity(), &nav.zones());
                 prof_add(kProfAcoustics, profPerceiveT0);
                 heardMobs = perceiveTick.heard;

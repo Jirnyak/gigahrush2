@@ -51,12 +51,12 @@ std::uint8_t rel_row(const NpcPool& pool, NpcId id) {
     return static_cast<std::uint8_t>(f % kFactionCount);
 }
 
-bool bodies_hostile(const FactionRelations& rel, const NpcPool& pool, NpcId a,
-                    NpcId b) {
-    if (a == b) return false;
-    // без проверки rel_row сложил бы висячий id в строку жильцов
-    if (!pool.valid(a) || !pool.valid(b)) return false;
-    return rel.hostile(rel_row(pool, a), rel_row(pool, b));
+FoeMasks foe_masks(const FactionRelations& rel) {
+    FoeMasks m;
+    for (std::uint8_t a = 0; a < kRelFactionCount; ++a)
+        for (std::uint8_t b = 0; b < kRelFactionCount; ++b)
+            if (rel.hostile(a, b)) m.of[a] = static_cast<std::uint8_t>(m.of[a] | (1u << b));
+    return m;
 }
 
 } // namespace giga::game

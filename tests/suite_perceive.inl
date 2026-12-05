@@ -163,7 +163,7 @@ struct Stand {
                    Fn&& after) {
         Watched out{};
         for (std::uint64_t t = from; t < from + kPerceivePeriod; ++t) {
-            tick_add(out.sum, perceive_step(reg, grid, noise, pool, rel, layer,
+            tick_add(out.sum, perceive_step(reg, grid, noise, pool, foe_masks(rel), layer,
                                             t, gravity));
             const Senses* s =
                 watch == entt::null ? nullptr : reg.try_get<Senses>(watch);
@@ -1084,7 +1084,7 @@ static void test_perceive_all() {
         PerceiveTick sum{};
         for (std::uint64_t t = 1; t <= kPerceivePeriod; ++t) {
             const PerceiveTick pt = perceive_step(st.reg, grid, st.noise, st.pool,
-                                                  st.rel, st.layer, t, nullptr);
+                                                  foe_masks(st.rel), st.layer, t, nullptr);
             tick_add(sum, pt);
             std::size_t here = 0;
             for (int i = 0; i < kHerd; ++i) {

@@ -266,7 +266,7 @@ inline PerceiveTick sense_tick(Registry& reg, const MacroGrid& grid,
                                const FactionRelations& rel, const ZoneNav& zn,
                                LayerId layer, std::uint64_t t) {
     const PerceiveTick pt =
-        perceive_step(reg, grid, noise, pool, rel, layer, t, nullptr);
+        perceive_step(reg, grid, noise, pool, foe_masks(rel), layer, t, nullptr);
     check_cutoff_order(pt);
     const GuideTick gt = guide_step(reg, zn, layer, t, nullptr, nullptr);
     CHECK(gt.bogus == 0u);
@@ -348,7 +348,7 @@ static void test_noise_stagger_matches_wander(MacroGrid& grid) {
     std::size_t occupiedSlots = 0;
     for (std::uint64_t t = 0; t < kPerceivePeriod; ++t) {
         const PerceiveTick pt =
-            perceive_step(reg, grid, silentField, pool, rel, 0, t, nullptr);
+            perceive_step(reg, grid, silentField, pool, foe_masks(rel), 0, t, nullptr);
         check_cutoff_order(pt);
         CHECK(pt.blind == 0u);
         CHECK(pt.pairsNear == 0u);
@@ -436,7 +436,7 @@ static void test_noise_reaches_velocity_through_the_writer(MacroGrid& grid) {
     const std::uint64_t t0 = 4u * kPerceivePeriod;
     for (std::uint64_t t = t0; t < t0 + 4u * kPerceivePeriod; ++t) {
         const PerceiveTick pt =
-            perceive_step(reg, grid, f, pool, rel, 0, t, nullptr);
+            perceive_step(reg, grid, f, pool, foe_masks(rel), 0, t, nullptr);
         check_cutoff_order(pt);
         sum.add(pt);
         const vec3 v = reg.get<const Velocity>(m).v;
@@ -673,7 +673,7 @@ static void test_noise_moves_a_monster_that_cannot_see_you() {
             const bool audible = (r == &loud);
             noise_step(r->noise, dtMs);
             const PerceiveTick pt = perceive_step(
-                r->reg, stack.layer(0).grid(), r->noise, r->pool, rel, 0, t,
+                r->reg, stack.layer(0).grid(), r->noise, r->pool, foe_masks(rel), 0, t,
                 nullptr);
             check_cutoff_order(pt);
             r->claimNoise += pt.claimNoise;
@@ -734,7 +734,7 @@ static void test_noise_moves_a_monster_that_cannot_see_you() {
     PerceiveSum after;
     for (std::uint64_t t = 400; t < 400 + kPerceivePeriod; ++t)
         after.add(perceive_step(loud.reg, stack.layer(0).grid(), loud.noise,
-                                loud.pool, rel, 0, t, nullptr));
+                                loud.pool, foe_masks(rel), 0, t, nullptr));
     CHECK(after.bodies > 0u);        // проход тела посещал — отказ не в стаггере
     CHECK(after.heard == 0u);
     CHECK(after.claimNoise == 0u);
@@ -773,7 +773,7 @@ static void test_noise_pass_cost(MacroGrid& grid) {
     const std::clock_t q0 = std::clock();
     for (int t = 0; t < kTicks; ++t) {
         noise_step(f, kSimStepMs);
-        quietSum.add(perceive_step(reg, grid, f, pool, rel, 0,
+        quietSum.add(perceive_step(reg, grid, f, pool, foe_masks(rel), 0,
                                    static_cast<std::uint64_t>(t), nullptr));
     }
     const std::clock_t q1 = std::clock();
@@ -794,7 +794,7 @@ static void test_noise_pass_cost(MacroGrid& grid) {
     const std::clock_t l0 = std::clock();
     for (int t = 0; t < kTicks; ++t) {
         noise_step(f, 0);   // 0 ms so nothing expires and the load stays constant
-        loudSum.add(perceive_step(reg, grid, f, pool, rel, 0,
+        loudSum.add(perceive_step(reg, grid, f, pool, foe_masks(rel), 0,
                                   static_cast<std::uint64_t>(t), nullptr));
     }
     const std::clock_t l1 = std::clock();

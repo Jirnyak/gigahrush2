@@ -123,12 +123,12 @@ Run measure(const World& world, const std::vector<Spot>& spots, int n,
     const int ticks = kPeriods * static_cast<int>(kPerceivePeriod);
     // Прогрев: первый период рождает `Senses`/`Steer` и не мерится.
     for (std::uint64_t t = 0; t < kPerceivePeriod; ++t)
-        (void)perceive_step(reg, world.grid(), noise, pool, rel, layer, t,
+        (void)perceive_step(reg, world.grid(), noise, pool, foe_masks(rel), layer, t,
                             &world.gravity());
     const auto t0 = std::chrono::steady_clock::now();
     for (int t = 0; t < ticks; ++t) {
         const PerceiveTick pt =
-            perceive_step(reg, world.grid(), noise, pool, rel, layer,
+            perceive_step(reg, world.grid(), noise, pool, foe_masks(rel), layer,
                           kPerceivePeriod + static_cast<std::uint64_t>(t),
                           &world.gravity());
         sum.scanned += pt.scanned;
