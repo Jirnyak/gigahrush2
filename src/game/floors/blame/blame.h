@@ -25,7 +25,8 @@ inline constexpr int kBlameGroundCoord = 3;
 inline constexpr FloorSpec kBlameRules{
     FloorKind::Blame, "Blame", 24, {1, 1, 2, 1, 5}, 0.80f, 16, 70,
     {{PropId::ElectricalShield, 7, kNoLight, InteractId::ElectricalShield},
-     {PropId::Terminal, 4, LightId::Terminal, InteractId::Terminal}},
+     {PropId::Terminal, 4, LightId::Terminal, InteractId::Terminal},
+     {PropId::Terminal, 1, LightId::Terminal, InteractId::CashDesk}},
     {{PropId::Workbench, 1, kNoLight, InteractId::Workbench},
      {PropId::Lathe, 1, kNoLight, InteractId::Lathe},
      {PropId::LabBench, 1, kNoLight, InteractId::LabBench}},

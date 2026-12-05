@@ -33,7 +33,6 @@ enum class ConvActionKind : std::uint8_t {
     Line,       // show `line` in the conversation panel, stay open
     Barter,     // switch to the barter-mode search screen ([barter.h])
     Dice,       // put the dice on the table ([dice.h]) — the app starts the game
-    Teller,     // открыть КАССУ ([economy.h] teller_deposit_cash/withdraw_cash)
     Close,      // close the conversation
 };
 

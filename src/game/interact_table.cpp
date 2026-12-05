@@ -45,6 +45,8 @@ const std::array<InteractDef, kInteractCount> kInteractTable = {{
     InteractDef{"sink", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 255u, kNoCond, 0u},
     // [19] safe
     InteractDef{"safe", "ОТКРЫТЬ СЕЙФ", "", InteractKind::Crate, 255u, 0, 202u},
+    // [20] cash_desk
+    InteractDef{"cash_desk", "КАССА", "", InteractKind::Teller, 255u, kNoCond, 0u},
 }};
 
 const std::array<const char*, kInteractCount> kInteractIds = {{
@@ -68,6 +70,7 @@ const std::array<const char*, kInteractCount> kInteractIds = {{
     "sofa",
     "sink",
     "safe",
+    "cash_desk",
 }};
 
 const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount> kInteractVerbs = {{
@@ -91,6 +94,7 @@ const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount> kInteract
     {{10, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // sofa
     {{0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // sink
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // safe
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // cash_desk
 }};
 
 const std::array<std::uint8_t, kInteractCount> kInteractCraftStations = {{
@@ -114,6 +118,7 @@ const std::array<std::uint8_t, kInteractCount> kInteractCraftStations = {{
     255u,  // sofa
     255u,  // sink
     255u,  // safe
+    255u,  // cash_desk
 }};
 
 const std::array<std::uint16_t, kInteractKindCount> kInteractKindDefaultRow = {{
@@ -130,6 +135,7 @@ const std::array<std::uint16_t, kInteractKindCount> kInteractKindDefaultRow = {{
     10u,  // Lathe
     11u,  // LabBench
     12u,  // Serve
+    20u,  // Teller
 }};
 
 } // namespace giga::game

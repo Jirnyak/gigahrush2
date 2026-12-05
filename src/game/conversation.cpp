@@ -283,14 +283,6 @@ ConvAction trade_activate(ConvContext&) {
     return a;
 }
 
-const char* teller_label(const ConvContext&) { return "КАССА"; }
-
-ConvAction teller_activate(ConvContext&) {
-    ConvAction a;
-    a.kind = ConvActionKind::Teller;
-    return a;
-}
-
 bool dice_visible(const ConvContext& ctx) {
     return conv_party_holds(ctx, kItemDiceBone);
 }
@@ -331,7 +323,6 @@ constexpr ConvOptionDef kConvOptions[] = {
     {"talk", 0, talk_label, nullptr, talk_activate},
     {"quest", 10, quest_label, nullptr, quest_activate},
     {"trade", 20, trade_label, nullptr, trade_activate},
-    {"teller", 30, teller_label, nullptr, teller_activate},
     // The games band starts at 100, per the reference's spacing: dice first,
     // durak/domino/checkers land as siblings without renumbering anything.
     {"dice", 100, dice_label, dice_visible, dice_activate},

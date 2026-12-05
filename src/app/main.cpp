@@ -2388,7 +2388,7 @@ int main(int argc, char** argv) {
     char dealLine[160] = {};
     // Партия в кости ([dice.h]) — одна за раз, за столом разговора.
     game::DiceGame diceGame{};
-    bool bankCounterOpen = false;   // стойка кассы ([economy.h] teller)
+    Entity tellerEntity = entt::null;
     char consoleInput[256] = {};
     std::vector<std::string> consoleLog;
     std::vector<std::string> consoleHistory;
@@ -2973,7 +2973,7 @@ int main(int argc, char** argv) {
         deedBody = entt::null;
         shell.close_window();
         showConsole = false;
-        bankCounterOpen = false;
+        tellerEntity = entt::null;
         diceGame = game::DiceGame{};
         lootEntity = entt::null;
         lootIsCorpse = false;
@@ -3075,7 +3075,7 @@ int main(int argc, char** argv) {
         // Чистка транзиентного UI/мира — только после валидации файла.
         shell.close_window();
         showConsole = false;
-        bankCounterOpen = false;
+        tellerEntity = entt::null;
         diceGame = game::DiceGame{};
         lootEntity = entt::null;
         lootIsCorpse = false;
@@ -4156,7 +4156,6 @@ int main(int argc, char** argv) {
                             game::dice_surrender(diceGame, pool);
                             diceGame = game::DiceGame{};
                         }
-                        bankCounterOpen = false;
                     }
                     shell.close_window();
                     sync_mouse_capture(!showConsole);
@@ -6993,7 +6992,6 @@ int main(int argc, char** argv) {
                                 if (pool.valid(cid) && pool.alive(cid)) {
                                     handled = true;
                                     diceGame = game::DiceGame{};
-                                    bankCounterOpen = false;
                                     convEntity = aimed;
                                     convNpc = cid;
                                     convLine[0] = 0;
@@ -7031,6 +7029,13 @@ int main(int argc, char** argv) {
                                 sync_mouse_capture(false);
                                 handled = true;
                             }
+                        }
+                        if (!handled && aimedEnt &&
+                            g_focus.kind == game::InteractKind::Teller) {
+                            tellerEntity = aimed;
+                            shell.window = UiWindow::Teller;
+                            sync_mouse_capture(false);
+                            handled = true;
                         }
                         if (!handled && aimedEnt &&
                             g_focus.kind == game::InteractKind::LiftPanel) {
@@ -8591,6 +8596,59 @@ int main(int argc, char** argv) {
             }
         }
 
+        if (shell.window == UiWindow::Teller) {
+            const auto* nrb = reg.valid(player) ? reg.try_get<game::NpcRef>(player)
+                                                : nullptr;
+            bool tellerValid = reg.valid(tellerEntity) && nrb != nullptr &&
+                               pool.valid(nrb->id) &&
+                               reg.all_of<Transform>(tellerEntity);
+            if (tellerValid) {
+                const vec3 pp = reg.get<Transform>(player).pos;
+                const vec3 tp = reg.get<Transform>(tellerEntity).pos;
+                const float dx = wrap_delta_f(pp.x, tp.x, kWorldExtent);
+                const float dy = wrap_delta_f(pp.y, tp.y, kWorldExtent);
+                const float dz = wrap_delta_f(pp.z, tp.z, kWorldExtent);
+                const float reach = game::body_reach(pool.height_mm(nrb->id)) + 1.0f;
+                tellerValid = dx * dx + dy * dy + dz * dz <= reach * reach;
+            }
+            if (!tellerValid) {
+                tellerEntity = entt::null;
+                shell.close_window();
+                sync_mouse_capture(shell.playing() && !showConsole);
+            } else {
+                game::Inventory& binv = pool.inventory(nrb->id);
+                std::int32_t& account = pool.account(nrb->id);
+                const std::int64_t cash = game::inventory_count(binv, game::kItemRuble);
+                const auto* ia = reg.try_get<game::Interactable>(tellerEntity);
+                const TellerUiRequest br = teller_ui_draw(
+                    account, cash,
+                    ia != nullptr ? game::interact_def(ia->row).prompt : "");
+                if (br.depositAll) {
+                    const std::int32_t in = game::teller_deposit_cash(binv, account);
+                    if (in > 0)
+                        std::snprintf(deedNote, sizeof deedNote,
+                                      "Принято на счёт: %d руб.", in);
+                    deedNoteAt = simTick;
+                }
+                if (br.withdraw) {
+                    const std::int32_t out =
+                        game::teller_withdraw_cash(binv, account, br.withdrawAmount);
+                    if (out > 0)
+                        std::snprintf(deedNote, sizeof deedNote,
+                                      "Выдано наличкой: %d руб.", out);
+                    else
+                        std::snprintf(deedNote, sizeof deedNote,
+                                      "Выдавать нечего либо некуда.");
+                    deedNoteAt = simTick;
+                }
+                if (br.close) {
+                    tellerEntity = entt::null;
+                    shell.close_window();
+                    sync_mouse_capture(shell.playing() && !showConsole);
+                }
+            }
+        }
+
         if (shell.window == UiWindow::Conversation) {
             // Собеседник обязан быть жив, телесен и в досягаемости — каждый
             // кадр, не только при открытии: он может умереть или уйти.
@@ -8610,42 +8668,8 @@ int main(int argc, char** argv) {
             }
             if (!convValid) {
                 diceGame = game::DiceGame{};   // собеседник пропал — стол пуст
-                bankCounterOpen = false;
                 shell.close_window();
                 sync_mouse_capture(shell.playing() && !showConsole);
-            } else if (bankCounterOpen) {
-                // Стойка кассы вместо меню ([economy.h] teller): два числа,
-                // три клавиши; глаголы клампят сами (сумка/счёт), UI слеп.
-                if (const auto* nrb = reg.try_get<game::NpcRef>(player);
-                    nrb && pool.valid(nrb->id)) {
-                    game::Inventory& binv = pool.inventory(nrb->id);
-                    const std::int64_t cash =
-                        game::inventory_count(binv, game::kItemRuble);
-                    char header[128];
-                    npc_title(pool, convNpc, header, sizeof header);
-                    const TellerUiRequest br =
-                        teller_ui_draw(pool.account(nrb->id), cash, header);
-                    if (br.depositAll) {
-                        const std::int32_t in =
-                            game::teller_deposit_cash(binv, pool.account(nrb->id));
-                        if (in > 0)
-                            std::snprintf(convLine, sizeof convLine,
-                                          "Принято на счёт: %d руб.", in);
-                    }
-                    if (br.withdraw) {
-                        const std::int32_t out = game::teller_withdraw_cash(
-                            binv, pool.account(nrb->id), br.withdrawAmount);
-                        if (out > 0)
-                            std::snprintf(convLine, sizeof convLine,
-                                          "Выдано наличкой: %d руб.", out);
-                        else
-                            std::snprintf(convLine, sizeof convLine,
-                                          "Выдавать нечего либо некуда.");
-                    }
-                    if (br.close) bankCounterOpen = false;
-                } else {
-                    bankCounterOpen = false;
-                }
             } else if (diceGame.active) {
                 // Стол занят: панель партии ВМЕСТО меню, один читатель клавиш.
                 char header[128];
@@ -8705,9 +8729,6 @@ int main(int argc, char** argv) {
                         case game::ConvActionKind::Line:
                             std::snprintf(convLine, sizeof convLine, "%s",
                                           act.line ? act.line : "");
-                            break;
-                        case game::ConvActionKind::Teller:
-                            bankCounterOpen = true;
                             break;
                         case game::ConvActionKind::Dice: {
                             game::NpcId pidDice = game::kInvalidNpc;

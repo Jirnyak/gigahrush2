@@ -133,8 +133,6 @@ static void test_wall_interactables_seed_and_collect() {
             CHECK(spec.wallDevices[b].light == kLegacyWallBands[b].light);
             CHECK(spec.wallDevices[b].interact == kLegacyWallBands[b].interact);
         }
-        for (std::size_t b = kLegacyWallBandCount; b < game::kMaxDeviceBands; ++b)
-            CHECK(spec.wallDevices[b].per2000 == 0);
     }
 
     const std::uint32_t n = game::seed_wall_interactables(

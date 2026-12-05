@@ -20,6 +20,7 @@ enum class UiWindow : std::uint8_t {
     Craft,         // верстак — то же
     Elevator,      // меню кабины лифта
     Journal,
+    Teller,
 };
 
 struct UiShell {

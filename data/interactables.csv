@@ -4,7 +4,7 @@ electrical_shield,ElectricalShield,ElectricalShield,САБОТАЖ ЭЛЕКТР�
 light_bulb,LightBulb,LightBulb,ЛАМПОЧКА,,,,,,МОГИЛА ОРДИНАЛА (2026-11-07): висячий промпт снят — ветки исполнения E не было никогда; лампы стали чистым сценографическим светом. Строка держит ординал 2 (append-only ABI)
 corpse,Corpse,Corpse,ОБЫСКАТЬ ТРУП,,,,,,searchable body: loot transfer UI
 loot,Loot,Loot,ПОДОБРАТЬ,,,,,,лут = навес «дать предмет» (владелец 2026-11-07): E забирает сфокусированный пикап (pickup_take); авто-пылесос по близости умер
-npc,Npc,Npc,ПОГОВОРИТЬ,,,,,,living body: conversation menu (talk / barter / teller / dice)
+npc,Npc,Npc,ПОГОВОРИТЬ,,,,,,living body: conversation menu (talk / barter / dice)
 crate,Crate,Crate,ОБЫСКАТЬ ЯЩИК,store:20,,,,,supply crate: two-sided search screen (S14.1 B2)
 lift_call,LiftCall,LiftCall,ВЫЗВАТЬ ЛИФТ,,,,,,кнопка вызова снаружи столба (5c): E открывает створку — «лифт приехал»
 lift_panel,LiftPanel,LiftPanel,ПУЛЬТ ЛИФТА,,,,,,панель в кабине (5c): E открывает меню этажей
@@ -19,3 +19,4 @@ bed_cot,BedCot,Serve,ИСПОЛЬЗОВАТЬ,sleep:17,,bed,,,койка: сон
 sofa,Sofa,Serve,ИСПОЛЬЗОВАТЬ,sleep:10|social:8,,seat,,,диван: сон вполсилы и общение
 sink,Sink,Serve,ИСПОЛЬЗОВАТЬ,drink:10,,,,,раковина: питьё у места
 safe,Safe,Crate,ОТКРЫТЬ СЕЙФ,,,,own_item,key,сейф: ящик под замком своего ключа; глаголов нет — житель без камеры условие не судит и сейф не откроет
+cash_desk,CashDesk,Teller,КАССА,,,,,,касса: E открывает счёт записи у навеса — положить наличные и снять (любое тело у терминала)

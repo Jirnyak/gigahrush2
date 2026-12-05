@@ -29,10 +29,11 @@ enum class InteractKind : std::uint8_t {
     Lathe = 10,
     LabBench = 11,
     Serve = 12,
+    Teller = 13,
     Count
 };
 
-inline constexpr std::uint8_t kInteractKindCount = 13u;
+inline constexpr std::uint8_t kInteractKindCount = 14u;
 
 // Meaning rows — GENERATED in CSV order (append-only for saves).
 enum class InteractId : std::uint16_t {
@@ -56,10 +57,11 @@ enum class InteractId : std::uint16_t {
     Sofa = 17,
     Sink = 18,
     Safe = 19,
+    CashDesk = 20,
     Count
 };
 
-inline constexpr std::uint16_t kInteractCount = 20u;
+inline constexpr std::uint16_t kInteractCount = 21u;
 inline constexpr std::uint16_t kNoInteractId = 0xFFFFu;
 inline constexpr InteractId kNoInteract = static_cast<InteractId>(kNoInteractId);
 inline constexpr std::uint8_t kNoCraftStation = 255u;

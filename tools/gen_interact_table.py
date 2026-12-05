@@ -38,6 +38,7 @@ INTERACT_KINDS = (
     "Lathe",
     "LabBench",
     "Serve",
+    "Teller",
 )
 KIND_ORD = {name: i for i, name in enumerate(INTERACT_KINDS)}
 LOCK_READERS = ("Crate",)
