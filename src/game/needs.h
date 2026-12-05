@@ -6,6 +6,7 @@
 #include "core/math.h"
 #include "ecs/registry.h"
 #include "game/combat.h"
+#include "game/demand.h"
 #include "game/event_bus.h"
 #include "game/item_table.h"
 #include "game/npc_pool.h"
@@ -17,8 +18,6 @@ class World;
 }
 
 namespace giga::game {
-
-inline constexpr float kNeedMax = 100.0f;
 
 // Drain per REAL second (`needs.ts:22-27`).
 inline constexpr float kFoodDrainPerSec  = 0.08f;
@@ -85,29 +84,6 @@ inline constexpr float kResidentPhaseMaxSec =
     kStartWaterLo / kWaterDrainPerSec * 0.8f;
 static_assert(kStartWaterLo - kWaterDrainPerSec * kResidentPhaseMaxSec > 0.0f,
               "a resident must never be born already dehydrating");
-
-inline float verb_pressure(VerbId verb, float shortage01) {
-    const float x = clamp01(shortage01);
-    const float p = verb < kVerbCount
-                        ? static_cast<float>(kVerbPatienceE3[verb]) * 0.001f
-                        : 1.0f;
-    if (p >= 1.0f) return x >= 1.0f ? 1.0f : 0.0f;
-    return smoothstep01(p, 1.0f, x);
-}
-
-// Запас к нулю -> к единице. Шкала недостатка — та же 72 из референса: бар
-// считается «пустым» на 72 единицах убыли, дальше кривая уже на полке.
-inline float needs_low_pressure(VerbId verb, float v) {
-    return verb_pressure(verb, clamp01((72.0f - v) / 72.0f));
-}
-// Давление к капу -> к единице (сортир: бар РАСТЁТ, а не убывает).
-inline float needs_high_pressure(VerbId verb, float v) {
-    return verb_pressure(verb, clamp01(v / kNeedMax));
-}
-inline float needs_health_pressure(float hp, float maxHp) { // 0 на полном HP
-    const float lost = maxHp > 0.0f ? clamp01(1.0f - hp / maxHp) : 0.0f;
-    return verb_pressure(kVerbHeal, lost);
-}
 
 // One byte answers the HUD, the warning line and the damage sum at once.
 enum NeedBit : std::uint8_t {

@@ -333,9 +333,8 @@ bool serve_begin(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
     // СТРОКА НУЖД — ОДНА НА ВСЕХ РЕШАТЕЛЕЙ (`needs_row_for`, [game/needs.h]).
     const Needs row = needs_row_for(ctx.pool, id);
     DemandE3 demand[kVerbCount];
-    demand_from_needs(row, demand);
-    demand_add_health(static_cast<float>(ctx.pool.hp(id)),
-                      static_cast<float>(ctx.pool.max_hp(id)), demand);
+    body_demand(row, static_cast<float>(ctx.pool.hp(id)),
+                static_cast<float>(ctx.pool.max_hp(id)), demand);
 
     std::int32_t offer[kVerbCount];
     const auto decl = ctx.fr.room_declared(room);

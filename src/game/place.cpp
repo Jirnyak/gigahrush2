@@ -162,65 +162,6 @@ int errand_target_cell(FloorRooms& fr, RoomId roomId,
 
 } // namespace
 
-void demand_from_needs_table(const Needs& n, std::size_t verbCount,
-                             const std::uint8_t* needMask,
-                             const std::uint16_t* weightE3,
-                             const std::int16_t* floorE3,
-                             const VerbId* patienceSource, DemandE3* out) {
-    if (out == nullptr || verbCount == 0) return;
-    for (std::size_t v = 0; v < verbCount; ++v) {
-        const std::uint8_t mask = needMask != nullptr ? needMask[v] : 0u;
-        float p = 0.0f;
-        if (mask != 0u) {
-            const VerbId pvid = patienceSource != nullptr
-                                    ? patienceSource[v]
-                                    : static_cast<VerbId>(v);
-            if (mask & NeedFood) {
-                const float f = needs_low_pressure(pvid, n.food);
-                if (f > p) p = f;
-            }
-            if (mask & NeedWater) {
-                const float w = needs_low_pressure(pvid, n.water);
-                if (w > p) p = w;
-            }
-            if (mask & NeedSleep) {
-                const float s = needs_low_pressure(pvid, n.sleep);
-                if (s > p) p = s;
-            }
-            if (mask & NeedPee) {
-                const float u = needs_high_pressure(pvid, n.pee);
-                if (u > p) p = u;
-            }
-            if (mask & NeedPoo) {
-                const float o = needs_high_pressure(pvid, n.poo);
-                if (o > p) p = o;
-            }
-        }
-        const float wScale = weightE3 != nullptr
-                                 ? static_cast<float>(weightE3[v]) * 0.001f
-                                 : 0.0f;
-        const DemandE3 byNeed = static_cast<DemandE3>(std::lround(
-            giga::clamp01(p * wScale) * static_cast<float>(kDemandFull)));
-        const DemandE3 base = floorE3 != nullptr ? floorE3[v] : DemandE3{0};
-        out[v] = byNeed > base ? byNeed : base;
-    }
-}
-
-void demand_from_needs(const Needs& n, DemandE3 out[kVerbCount]) {
-    demand_from_needs_table(n, kVerbCount, kVerbNeedMask, kVerbDemandWeightE3,
-                            kVerbDemandFloorE3, nullptr, out);
-}
-
-void demand_add_health(float hp, float maxHp, DemandE3 out[kVerbCount]) {
-    const float wScale =
-        static_cast<float>(kVerbDemandWeightE3[kVerbHeal]) * 0.001f;
-    const float p = needs_health_pressure(hp, maxHp) * wScale;
-    const std::int32_t add = static_cast<std::int32_t>(
-        std::lround(giga::clamp01(p) * static_cast<float>(kDemandFull)));
-    const std::int32_t sum = static_cast<std::int32_t>(out[kVerbHeal]) + add;
-    out[kVerbHeal] = static_cast<DemandE3>(sum > kDemandFull ? kDemandFull : sum);
-}
-
 std::int32_t place_interest(const FloorRooms& fr, RoomId id,
                             const DemandE3 demand[kVerbCount],
                             VerbId* topVerb) {
@@ -568,9 +509,8 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
             if (now >= static_cast<double>(plan.nextPickAt)) {
                 const Needs row = needs_row_for(pool, id);
                 DemandE3 demand[kVerbCount];
-                demand_from_needs(row, demand);
-                demand_add_health(static_cast<float>(pool.hp(id)),
-                                  static_cast<float>(pool.max_hp(id)), demand);
+                body_demand(row, static_cast<float>(pool.hp(id)),
+                            static_cast<float>(pool.max_hp(id)), demand);
                 std::int32_t carried[kVerbCount];
                 carried_offer(pool.inventory(id), carried);
                 const PlacePick pick = place_pick_impl(fr, demand, cx, cy, cz, carried);

@@ -4,6 +4,7 @@
 
 #include "ecs/registry.h"
 #include "game/ai.h"
+#include "game/demand.h"
 #include "game/inventory.h"
 #include "game/npc_pool.h"
 #include "game/room.h"
@@ -20,24 +21,6 @@ struct GravityField;
 } // namespace giga
 
 namespace giga::game {
-
-using DemandE3 = std::int16_t;
-
-inline constexpr DemandE3 kDemandFull = 1000; // «хочу на всё»
-
-inline constexpr DemandE3 kDemandWanderFloor = kVerbDemandFloorE3[kVerbWander];
-
-void demand_from_needs_table(const Needs& n, std::size_t verbCount,
-                             const std::uint8_t* needMask,
-                             const std::uint16_t* weightE3,
-                             const std::int16_t* floorE3,
-                             const VerbId* patienceSource, DemandE3* out);
-
-// Спрос ИЗ НУЖД: пишет весь вектор целиком (включая нули), чтобы у вызывающего
-// не было способа передать недоинициализированный массив.
-void demand_from_needs(const Needs& n, DemandE3 out[kVerbCount]);
-
-void demand_add_health(float hp, float maxHp, DemandE3 out[kVerbCount]);
 
 inline constexpr std::int32_t kPlacePathCostPerCell = 1;
 

@@ -5784,10 +5784,9 @@ int main(int argc, char** argv) {
                             barPee += row.pee;
                             barPoo += row.poo;
                             game::DemandE3 demand[game::kVerbCount];
-                            game::demand_from_needs(row, demand);
-                            game::demand_add_health(
-                                static_cast<float>(pool.hp(nr.id)),
-                                static_cast<float>(pool.max_hp(nr.id)), demand);
+                            game::body_demand(row, static_cast<float>(pool.hp(nr.id)),
+                                              static_cast<float>(pool.max_hp(nr.id)),
+                                              demand);
                             bool any = false;
                             for (std::size_t v = 0; v < game::kVerbCount; ++v) {
                                 if (demand[v] <= 0) continue;

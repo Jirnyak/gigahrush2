@@ -80,6 +80,7 @@ program_modules     L7   # кодоген gen_program_table: модули про
 programs/dice       L7   # модуль программы: кости до 21
 economy             L7   # кошелёк рана
 door_crowd          L7   # тело у двери: житель открывает закрытую сам
+demand              L7
 effect              L7   # слоты эффектов на теле и чтение величины (S29, S34 Б4–Б6)
 elevator            L7   # переезд тела
 embody              L7   # мост запись ↔ тело
