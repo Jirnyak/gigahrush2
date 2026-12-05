@@ -4,7 +4,7 @@
 Row-of-meaning INTERACTABLES table (CANON S32 П4б):
   - `InteractKind` is the closed append-only behavior vocabulary (0..12),
   - `InteractId` is the CSV row meaning (`terminal`, `bed_cot`, `kitchen_stove`...),
-    carrying behavior kind, [E] prompt, room verbs vector, craft station, and
+    carrying behavior kind, [E] prompt, room verbs vector, disassembly flag, and
     optional pose anchor node (`pose_node`).
 
     python tools/gen_interact_table.py
@@ -20,7 +20,7 @@ OUT_H = os.path.join(REPO, "src", "game", "interact_table.h")
 OUT_CPP = os.path.join(REPO, "src", "game", "interact_table.cpp")
 CONDITIONS_CSV = os.path.join(REPO, "data", "conditions.csv")
 ITEMS_CSV = os.path.join(REPO, "data", "items.csv")
-EXPECTED_COLS = ["id", "cpp_name", "kind", "prompt", "verbs", "craft_station",
+EXPECTED_COLS = ["id", "cpp_name", "kind", "prompt", "verbs", "disassemble",
                  "pose_node", "requires", "need_item", "note"]
 
 # Append-only closed behavior kinds (never reorder 0..12).
@@ -42,12 +42,6 @@ INTERACT_KINDS = (
 )
 KIND_ORD = {name: i for i, name in enumerate(INTERACT_KINDS)}
 LOCK_READERS = ("Crate",)
-
-CRAFT_STATIONS = {
-    "": 255, "none": 255,
-    "any": 0, "workbench": 1, "lathe": 2, "lab": 3, "net_terminal": 4,
-}
-
 
 def die(msg):
     sys.stderr.write("gen_interact_table: %s\n" % msg)
@@ -113,7 +107,6 @@ def main():
     names = []
     defs = []
     verb_vecs = []
-    craft_stations = []
     kind_default_row = [len(rows)] * len(INTERACT_KINDS)
 
     seen_ids = set()
@@ -135,13 +128,13 @@ def main():
                 % (sid, kind, ", ".join(INTERACT_KINDS)))
 
         vec = parse_verbs(sid, r.get("verbs"), verbs)
-        station_tok = (r.get("craft_station") or "").strip()
-        if station_tok not in CRAFT_STATIONS:
-            die("%r: unknown craft_station %r" % (sid, station_tok))
-        station = CRAFT_STATIONS[station_tok]
-        if (vec[craft_k] > 0) != (station != 255):
-            die("%r: craft verb weight %d vs craft_station %r — hang must carry "
-                "BOTH or NEITHER" % (sid, vec[craft_k], station_tok or "<empty>"))
+        dis_tok = (r.get("disassemble") or "").strip()
+        if dis_tok not in ("", "1"):
+            die("%r: disassemble %r — want 1 or empty" % (sid, dis_tok))
+        disassemble = 1 if dis_tok else 0
+        if disassemble and vec[craft_k] <= 0:
+            die("%r: disassemble without the craft verb — the station window never "
+                "opens on a hang that is not a station" % sid)
 
         need_tok = (r.get("requires") or "").strip()
         if need_tok and need_tok not in conds:
@@ -176,8 +169,7 @@ def main():
         sids.append(sid)
         names.append(cname)
         verb_vecs.append(vec)
-        craft_stations.append(station)
-        defs.append((sid, prompt, pose_node, kind, station, need, need_item))
+        defs.append((sid, prompt, pose_node, kind, disassemble, need, need_item))
 
     for k, row_idx in zip(INTERACT_KINDS, kind_default_row):
         if row_idx >= len(rows):
@@ -201,7 +193,7 @@ def main():
 namespace giga::game {
 
 // Closed append-only behavior kinds. Meaning rows in data/interactables.csv
-// pick one kind from this vocabulary and carry prompt/verbs/station/poseNode.
+// pick one kind from this vocabulary and carry prompt/verbs/poseNode.
 enum class InteractKind : std::uint8_t {
 """)
         for i, k in enumerate(INTERACT_KINDS):
@@ -222,14 +214,13 @@ enum class InteractId : std::uint16_t {
 inline constexpr std::uint16_t kInteractCount = %du;
 inline constexpr std::uint16_t kNoInteractId = 0xFFFFu;
 inline constexpr InteractId kNoInteract = static_cast<InteractId>(kNoInteractId);
-inline constexpr std::uint8_t kNoCraftStation = 255u;
 
 struct InteractDef {
     const char* id;
     const char* prompt;
     const char* poseNode;
     InteractKind kind;
-    std::uint8_t craftStation;
+    std::uint8_t disassemble;
     CondId need;
     std::uint16_t needItem;
 };
@@ -238,7 +229,6 @@ extern const std::array<InteractDef, kInteractCount> kInteractTable;
 extern const std::array<const char*, kInteractCount> kInteractIds;
 extern const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount>
     kInteractVerbs;
-extern const std::array<std::uint8_t, kInteractCount> kInteractCraftStations;
 extern const std::array<std::uint16_t, kInteractKindCount> kInteractKindDefaultRow;
 
 inline bool interact_valid(InteractId id) {
@@ -287,10 +277,10 @@ namespace giga::game {
 
 const std::array<InteractDef, kInteractCount> kInteractTable = {{
 """)
-        for i, (sid, prompt, pose_node, kind, station, need, need_item) in enumerate(defs):
+        for i, (sid, prompt, pose_node, kind, disassemble, need, need_item) in enumerate(defs):
             fh.write('    // [%d] %s\n' % (i, sid))
             fh.write('    InteractDef{"%s", "%s", "%s", InteractKind::%s, %du, %s, %du},\n'
-                     % (esc(sid), esc(prompt), esc(pose_node), kind, station, need,
+                     % (esc(sid), esc(prompt), esc(pose_node), kind, disassemble, need,
                         need_item))
         fh.write("}};\n\nconst std::array<const char*, kInteractCount> kInteractIds = {{\n")
         for sid in sids:
@@ -299,10 +289,6 @@ const std::array<InteractDef, kInteractCount> kInteractTable = {{
                  "kInteractCount> kInteractVerbs = {{\n")
         for sid, vec in zip(sids, verb_vecs):
             fh.write("    {{%s}},  // %s\n" % (", ".join(str(v) for v in vec), sid))
-        fh.write("}};\n\nconst std::array<std::uint8_t, kInteractCount> "
-                 "kInteractCraftStations = {{\n")
-        for sid, st in zip(sids, craft_stations):
-            fh.write("    %du,  // %s\n" % (st, sid))
         fh.write("}};\n\nconst std::array<std::uint16_t, kInteractKindCount> "
                  "kInteractKindDefaultRow = {{\n")
         for k, row_idx in zip(INTERACT_KINDS, kind_default_row):

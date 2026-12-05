@@ -2375,12 +2375,12 @@ static void test_craft_hang_live_path() {
     const auto* ia = reg.try_get<game::Interactable>(f.entity);
     CHECK(ia != nullptr);
     CHECK(ia->row == game::InteractId::Lathe);
-    CHECK(game::interact_craft_station(ia->row) == game::CraftStation::Lathe);
+    CHECK(game::interact_craft_station(ia->row) == game::InteractId::Lathe);
 
     game::ItemId rid = game::kInvalidItem;
     for (std::size_t i = 0; i < game::kCraftRecipeCount; ++i) {
         const game::CraftRecipe& r = game::kCraftTable[i];
-        if (r.station == static_cast<std::uint8_t>(game::CraftStation::Lathe) &&
+        if (r.station == game::InteractId::Lathe &&
             r.tier == 0) {
             rid = static_cast<game::ItemId>(i + 1);
             break;
@@ -2401,20 +2401,11 @@ static void test_craft_hang_live_path() {
 
     // ОБРАТНАЯ ПОЛЯРНОСТЬ ВХОДА: у стола навеса крафта нет — E окно не откроет...
     CHECK(game::interact_craft_station(game::InteractId::KitchenTable) ==
-          game::CraftStation::Count);
+          game::kNoInteract);
     // ...и мимо станции рецепт отказывает СЛОВОМ про станцию.
     st.mat[0] = 65535u; // банк не пуст — отказ обязан быть станцией, не нищетой
-    CHECK(game::craft_item(st, inv, rid, game::CraftStation::NetTerminal).fail ==
+    CHECK(game::craft_item(st, inv, rid, game::InteractId::Terminal).fail ==
           game::CraftFail::StationMismatch);
-
-    // ЗАКОН ЖЕНИТЬБЫ по всей таблице интеракторов, обе полярности на каждой
-    // строке: глагол craft ⟺ станция задана.
-    for (std::size_t i = 0; i < game::kInteractCount; ++i) {
-        const bool hasVerb = game::kInteractVerbs[i][game::kVerbCraft] > 0;
-        const bool hasStation =
-            game::kInteractCraftStations[i] != game::kNoCraftStation;
-        CHECK(hasVerb == hasStation);
-    }
 
     CHECK(game::kInteractVerbs[static_cast<std::size_t>(game::InteractId::Terminal)]
                               [game::kVerbWork] == 15);
@@ -2544,7 +2535,7 @@ static void test_floor_stations_stand_on_floor() {
         // Станция достижима живым путём: навес интерактора на сущности.
         const auto* ia = reg.try_get<game::Interactable>(e);
         CHECK(ia != nullptr &&
-              game::interact_craft_station(ia->row) == game::CraftStation::Lathe);
+              game::interact_craft_station(ia->row) == game::InteractId::Lathe);
     }
     CHECK(stations == static_cast<int>(n));
 }

@@ -370,7 +370,7 @@ set(GIGA_CSV_COLUMNS
     "interactables.csv:kind:GEN:вид поведения из закрытого словаря InteractKind"
     "interactables.csv:prompt:LIVE:.prompt"
     "interactables.csv:verbs:LIVE:kInteractVerbs"
-    "interactables.csv:craft_station:LIVE:interact_craft_station"
+    "interactables.csv:disassemble:LIVE:interact_disassembles"
     "interactables.csv:pose_node:WRITEONLY:.poseNode"
     "interactables.csv:requires:LIVE:container_lock"
     "interactables.csv:need_item:LIVE:.needItem"

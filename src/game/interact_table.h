@@ -14,7 +14,7 @@
 namespace giga::game {
 
 // Closed append-only behavior kinds. Meaning rows in data/interactables.csv
-// pick one kind from this vocabulary and carry prompt/verbs/station/poseNode.
+// pick one kind from this vocabulary and carry prompt/verbs/poseNode.
 enum class InteractKind : std::uint8_t {
     Terminal = 0,
     ElectricalShield = 1,
@@ -64,14 +64,13 @@ enum class InteractId : std::uint16_t {
 inline constexpr std::uint16_t kInteractCount = 21u;
 inline constexpr std::uint16_t kNoInteractId = 0xFFFFu;
 inline constexpr InteractId kNoInteract = static_cast<InteractId>(kNoInteractId);
-inline constexpr std::uint8_t kNoCraftStation = 255u;
 
 struct InteractDef {
     const char* id;
     const char* prompt;
     const char* poseNode;
     InteractKind kind;
-    std::uint8_t craftStation;
+    std::uint8_t disassemble;
     CondId need;
     std::uint16_t needItem;
 };
@@ -80,7 +79,6 @@ extern const std::array<InteractDef, kInteractCount> kInteractTable;
 extern const std::array<const char*, kInteractCount> kInteractIds;
 extern const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount>
     kInteractVerbs;
-extern const std::array<std::uint8_t, kInteractCount> kInteractCraftStations;
 extern const std::array<std::uint16_t, kInteractKindCount> kInteractKindDefaultRow;
 
 inline bool interact_valid(InteractId id) {

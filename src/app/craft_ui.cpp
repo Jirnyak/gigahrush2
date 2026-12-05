@@ -21,10 +21,14 @@ static bool contains_icase(const char* haystack, const char* needle) {
     return false;
 }
 
+static const char* station_name(game::InteractId st) {
+    return st == game::kNoInteract ? "Голыми руками" : game::interact_def(st).prompt;
+}
+
 void draw_crafting_window_ui(bool* p_open,
                              game::CraftingState& crafting, 
                              game::Inventory& inv,
-                             game::CraftStation currentStation, 
+                             game::InteractId currentStation, 
                              std::uint64_t simTick,
                              Registry& reg,
                              Entity player,
@@ -46,11 +50,10 @@ void draw_crafting_window_ui(bool* p_open,
     static char recipeFilter[64] = "";
     static bool showOnlyKnown = false;
 
-    const char* stationNames[] = { "Голыми руками", "Верстак", "Токарный станок", "Лабстол", "НЕТ-терминал" };
     const char* matNames[] = { "Мех", "Элект", "Расх", "Био", "Хим", "Металл", "Пси", "Мета" };
 
     ImGui::TextColored(ImVec4(0.949f, 0.780f, 0.251f, 1.0f), "Станция: %s | Допуск: T%u",
-                       stationNames[static_cast<std::size_t>(currentStation)], crafting.tier);
+                       station_name(currentStation), crafting.tier);
     ImGui::Separator();
 
     ImGui::Text("Запас узлов:");
@@ -104,7 +107,7 @@ void draw_crafting_window_ui(bool* p_open,
                 const game::CraftFail checkResult = game::craft_check(crafting, inv, id, currentStation);
 
                 ImGui::TextColored(ImVec4(0.949f, 0.780f, 0.251f, 1.0f), "%s", itemName);
-                ImGui::Text("Допуск: T%u | Станция: %s", rec.tier, stationNames[rec.station]);
+                ImGui::Text("Допуск: T%u | Станция: %s", rec.tier, station_name(rec.station));
                 ImGui::Text("Схема: %s", known ? "Изучена" : "Не изучена");
                 ImGui::Separator();
 
@@ -165,9 +168,9 @@ void draw_crafting_window_ui(bool* p_open,
         }
 
         if (ImGui::BeginTabItem("Разбор")) {
-            ImGui::Text("Разбор предметов из сумки на базовые узлы (нужен верстак).");
-            if (currentStation != game::CraftStation::Workbench) {
-                ImGui::TextColored(ImVec4(1.0f, 0.3f, 0.3f, 1.0f), "ОТКАЗ: подойдите к верстаку");
+            ImGui::Text("Разбор предметов из сумки на базовые узлы.");
+            if (!game::interact_disassembles(currentStation)) {
+                ImGui::TextColored(ImVec4(1.0f, 0.3f, 0.3f, 1.0f), "ОТКАЗ: эта станция не разбирает");
             }
             ImGui::Separator();
 
@@ -204,7 +207,7 @@ void draw_crafting_window_ui(bool* p_open,
                     std::snprintf(btnId, sizeof(btnId), "Разобрать##%d", slot);
 
                     const bool canDis =
-                        (currentStation == game::CraftStation::Workbench) &&
+                        game::interact_disassembles(currentStation) &&
                         !isEquipped;
                     if (!canDis) ImGui::BeginDisabled();
 

@@ -39,7 +39,7 @@ inline constexpr VerbId kVerbProfit = 15;  // ценность — глагол 
 inline constexpr VerbId kVerbStrike = 16;  // деяние S19; rel = kill/5 (пять ударов = цена убийства); patience не читается — деяние не хотят
 inline constexpr VerbId kVerbKill = 17;  // деяние S19; rel = прежний kKillRelationDelta — матрица гнётся как раньше но ТОЛЬКО при свидетеле; xp = прежний литерал xp_for_npc_kill — цена убийства человека (у монстра цена — его строка mobs.csv)
 inline constexpr VerbId kVerbRob = 18;  // деяние S19; rel = kill/2; продюсер — сделка без согласия (S14.2 при посадке)
-inline constexpr VerbId kVerbCraft = 19;  // интеракция-навес (2026-11-07): предоставляют станки/терминал; станция — craft_station пропа; плановое дело — терпение как у work
+inline constexpr VerbId kVerbCraft = 19;  // интеракция-навес (2026-11-07): предоставляют станки/терминал; станция — сам навес с этим глаголом, рецепт называет его id; плановое дело — терпение как у work
 inline constexpr VerbId kVerbFulfil = 20;  // деяние: желание заказчика исполнено; цена опыта — строка quests.csv (как у убийства моба — его строка); patience не читается — деяние не хотят
 
 inline constexpr std::size_t kVerbCount = 21;

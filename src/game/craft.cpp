@@ -26,7 +26,7 @@ const char* craft_fail_text(CraftFail e) {
         case CraftFail::InsufficientMaterials: return "not enough material";
         case CraftFail::InventoryFull:         return "no room in the bag";
         case CraftFail::EmptySlot:             return "nothing in that slot";
-        case CraftFail::DisassemblyStation:    return "need a workbench";
+        case CraftFail::DisassemblyStation:    return "station does not disassemble";
         case CraftFail::NoComposition:         return "item has no composition";
         case CraftFail::NotRepairable:         return "item does not wear";
         case CraftFail::Count:                 break;
@@ -66,9 +66,8 @@ std::uint32_t craft_known_count(const CraftingState& st) {
     return n;
 }
 
-bool craft_station_ok(CraftStation want, CraftStation at) {
-    if (want >= CraftStation::Count || at >= CraftStation::Count) return false;
-    return want == CraftStation::Any || want == at;
+bool craft_station_ok(InteractId want, InteractId at) {
+    return want == kNoInteract || (interact_valid(want) && want == at);
 }
 
 void craft_missing(const CraftingState& st, ItemId id, std::uint32_t* out) {
@@ -81,14 +80,13 @@ void craft_missing(const CraftingState& st, ItemId id, std::uint32_t* out) {
 }
 
 CraftFail craft_check(const CraftingState& st, const Inventory& inv, ItemId id,
-                      CraftStation at) {
+                      InteractId at) {
     if (!item_valid(id)) return CraftFail::UnknownItem;
     const CraftRecipe& r = craft_recipe(id);
     if (!craft_known(st, id))
         return (r.flags & kCraftDiscoverable) ? CraftFail::NotLearned
                                               : CraftFail::NotDiscoverable;
-    if (!craft_station_ok(static_cast<CraftStation>(r.station), at))
-        return CraftFail::StationMismatch;
+    if (!craft_station_ok(r.station, at)) return CraftFail::StationMismatch;
     if (r.tier > st.tier) return CraftFail::TierTooHigh;
     for (std::size_t i = 0; i < kCraftMaterials; ++i)
         if (st.mat[i] < r.comp[i]) return CraftFail::InsufficientMaterials;
@@ -98,7 +96,7 @@ CraftFail craft_check(const CraftingState& st, const Inventory& inv, ItemId id,
 }
 
 CraftResult craft_item(CraftingState& st, Inventory& inv, ItemId id,
-                       CraftStation at) {
+                       InteractId at) {
     CraftResult out{};
     out.fail = craft_check(st, inv, id, at);
     if (out.fail != CraftFail::None) return out;
@@ -115,10 +113,10 @@ CraftResult craft_item(CraftingState& st, Inventory& inv, ItemId id,
 }
 
 DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
-                                    CraftStation at, std::uint32_t rollKey) {
+                                    InteractId at, std::uint32_t rollKey) {
     DisassembleResult out{};
     if (slot < 0 || slot >= kInvSlots) { out.fail = CraftFail::EmptySlot; return out; }
-    if (at != CraftStation::Workbench) {
+    if (!interact_disassembles(at)) {
         out.fail = CraftFail::DisassemblyStation;
         return out;
     }
@@ -280,7 +278,7 @@ bool craft_read(const std::uint8_t* in, std::size_t n, CraftingState& st) {
 }
 
 RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
-                               CraftStation at) {
+                               InteractId at) {
     RepairResult out{};
     if (slot < 0 || slot >= kInvSlots) {
         out.fail = CraftFail::EmptySlot;
@@ -302,7 +300,7 @@ RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
     }
 
     const CraftRecipe& r = craft_recipe(s.item);
-    if (!craft_station_ok(static_cast<CraftStation>(r.station), at)) {
+    if (!craft_station_ok(r.station, at)) {
         out.fail = CraftFail::StationMismatch;
         return out;
     }

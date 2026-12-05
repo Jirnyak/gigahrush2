@@ -1973,14 +1973,11 @@ int main(int argc, char** argv) {
     LayerId doorDirtyBuiltLayer = kInvalidLayer;
     game::FloorRooms& floorRooms = reg.ctx().emplace<game::FloorRooms>();
     game::Focus g_focus;            // цель под прицелом этого кадра ([focus.h])
-    auto craft_station_under_aim = [&]() -> game::CraftStation {
-        if (g_focus.what == game::Focus::What::Entity) {
-            if (const auto* ia = reg.try_get<game::Interactable>(g_focus.entity)) {
-                const game::CraftStation st = game::interact_craft_station(ia->row);
-                if (st != game::CraftStation::Count) return st;
-            }
-        }
-        return game::CraftStation::Any;
+    auto craft_station_under_aim = [&]() -> game::InteractId {
+        if (g_focus.what == game::Focus::What::Entity)
+            if (const auto* ia = reg.try_get<game::Interactable>(g_focus.entity))
+                return game::interact_craft_station(ia->row);
+        return game::kNoInteract;
     };
     auto dress_lift_portals = [&](LayerId nl) {
         const game::FloorSpec* sp = spec_for_floor(currentFloor);
@@ -7012,7 +7009,7 @@ int main(int argc, char** argv) {
                             const auto* ia = reg.try_get<game::Interactable>(aimed);
                             if (ia != nullptr &&
                                 game::interact_craft_station(ia->row) !=
-                                    game::CraftStation::Count) {
+                                    game::kNoInteract) {
                                 shell.window = UiWindow::Craft;
                                 sync_mouse_capture(false);
                                 handled = true;
@@ -8444,7 +8441,7 @@ int main(int argc, char** argv) {
         }
 
         if ((shell.window == UiWindow::Craft) && reg.valid(player)) {
-            const game::CraftStation bench = craft_station_under_aim();
+            const game::InteractId bench = craft_station_under_aim();
 
             if (const auto* nrk = reg.try_get<game::NpcRef>(player)) {
                 if (pool.valid(nrk->id)) {

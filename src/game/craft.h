@@ -30,35 +30,28 @@ enum class CraftMaterial : std::uint8_t {
 static_assert(static_cast<std::size_t>(CraftMaterial::Count) == kCraftMaterials,
               "the enum and the column count are one fact");
 
-enum class CraftStation : std::uint8_t {
-    Any = 0,      //  22 recipes: trivial survival / document work
-    Workbench,    // 235, and the only station disassembly works at
-    Lathe,        //  90: mechanical, weapon, ammo, metal, tools
-    Lab,          //  77: medical, PSI, samples, reagents
-    NetTerminal,  //  18: NET, high-energy electronics, metamatter
-    Count
-};
-
 // Tiers run 0..4 (228 / 135 / 51 / 17 / 11 recipes). A fresh run is tier 0.
 inline constexpr std::uint8_t kCraftMaxTier = 4;
 
-inline CraftStation interact_craft_station(InteractId id) {
-    const std::uint8_t v = interact_valid(id)
-        ? kInteractCraftStations[static_cast<std::size_t>(id)]
-        : kNoCraftStation;
-    return v < static_cast<std::uint8_t>(CraftStation::Count)
-        ? static_cast<CraftStation>(v)
-        : CraftStation::Count;
+inline InteractId interact_craft_station(InteractId id) {
+    return interact_valid(id) &&
+                   kInteractVerbs[static_cast<std::size_t>(id)][kVerbCraft] > 0
+               ? id
+               : kNoInteract;
+}
+
+inline bool interact_disassembles(InteractId id) {
+    return interact_valid(id) && interact_def(id).disassemble != 0;
 }
 
 // u8 на ось: наибольшая авторская ось в items.csv — 70, запас почти вчетверо
 struct CraftRecipe {
     std::uint8_t comp[kCraftMaterials];  //  0..7  cost AND disassembly yield vector
-    std::uint8_t station;                //  8     CraftStation
-    std::uint8_t tier;                   //  9     0..kCraftMaxTier
-    std::uint8_t flags;                  // 10     kCraftKnownByDefault etc.
+    InteractId station;                  //  8..9  строка навеса; kNoInteract — голыми руками
+    std::uint8_t tier;                   // 10     0..kCraftMaxTier
+    std::uint8_t flags;                  // 11     kCraftKnownByDefault etc.
 };
-static_assert(sizeof(CraftRecipe) == 11, "CraftRecipe must stay a tight 11-byte row");
+static_assert(sizeof(CraftRecipe) == 12, "CraftRecipe must stay a tight 12-byte row");
 static_assert(std::is_trivially_copyable_v<CraftRecipe>);
 
 // `flags` bits.
@@ -138,7 +131,7 @@ enum class CraftFail : std::uint8_t {
     InsufficientMaterials,  // the bank is short on at least one axis
     InventoryFull,          // no slot and no stack with room
     EmptySlot,              // disassembly: nothing in that slot
-    DisassemblyStation,     // disassembly: not at a workbench
+    DisassemblyStation,     // disassembly: this station does not take things apart
     NoComposition,          // an all-zero vector; see craft_disassemble
     NotRepairable,          // repair: the item does not wear (durability 0)
     Count
@@ -152,7 +145,7 @@ struct RepairResult {
     std::uint32_t costTotal = 0;  // units debited across all axes
 };
 RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
-                               CraftStation at);
+                               InteractId at);
 
 // A fresh run: empty bank, tier 0, the eight `kCraftKnownByDefault` recipes known.
 void craft_init(CraftingState& st);
@@ -160,10 +153,10 @@ void craft_init(CraftingState& st);
 bool craft_known(const CraftingState& st, ItemId id);
 std::uint32_t craft_known_count(const CraftingState& st);
 
-bool craft_station_ok(CraftStation want, CraftStation at);
+bool craft_station_ok(InteractId want, InteractId at);
 
 CraftFail craft_check(const CraftingState& st, const Inventory& inv, ItemId id,
-                      CraftStation at);
+                      InteractId at);
 
 // Per-axis shortfall for a recipe, into `out[kCraftMaterials]`. Zero where the
 // bank covers the cost. What a craft menu draws in red.
@@ -174,7 +167,7 @@ struct CraftResult {
     ItemId item = kInvalidItem;   // what was built
     std::uint32_t spent = 0;      // total material units debited
 };
-CraftResult craft_item(CraftingState& st, Inventory& inv, ItemId id, CraftStation at);
+CraftResult craft_item(CraftingState& st, Inventory& inv, ItemId id, InteractId at);
 
 struct DisassembleResult {
     CraftFail fail = CraftFail::None;
@@ -184,7 +177,7 @@ struct DisassembleResult {
     bool learned = false;                           // the 50% schematic roll hit
 };
 DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
-                                    CraftStation at, std::uint32_t rollKey);
+                                    InteractId at, std::uint32_t rollKey);
 
 // The reference's 50% chance that stripping something teaches its recipe.
 inline constexpr std::uint32_t kCraftLearnPerMille = 500u;

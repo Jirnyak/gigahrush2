@@ -11,7 +11,7 @@ namespace giga {
 void draw_crafting_window_ui(bool* p_open,
                              game::CraftingState& crafting, 
                              game::Inventory& inv,
-                             game::CraftStation currentStation, 
+                             game::InteractId currentStation, 
                              std::uint64_t simTick,
                              Registry& reg,
                              Entity player,
