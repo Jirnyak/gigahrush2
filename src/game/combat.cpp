@@ -573,6 +573,18 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                                       particles, gravity, 0u, stain, tick);
         if (r.hit) {
             ++swings;
+            if (const MobRef* smr = reg.try_get<const MobRef>(s.mob)) {
+                const NpcRef* tnr = reg.try_get<const NpcRef>(s.target);
+                std::fprintf(stderr, "[mob] t=%llu %s #%u → %s #%u, урон %d, %.1f м\n",
+                             static_cast<unsigned long long>(tick),
+                             mob_name(static_cast<MobKind>(smr->kind)),
+                             static_cast<unsigned>(entt::to_integral(s.mob)),
+                             tnr != nullptr ? "житель" : "тело",
+                             tnr != nullptr ? static_cast<unsigned>(tnr->id)
+                                            : static_cast<unsigned>(entt::to_integral(s.target)),
+                             static_cast<int>(s.raw),
+                             std::sqrt(wrap_dist2(s.from, s.to, kWorldExtent)));
+            }
             // ТЕМП НАЗНАЧАЕТСЯ ТОЛЬКО ПОПАДАНИЕМ — как и прежде: промах
             // (мёртвая цель, отказ `apply_damage`) занятости не стоит.
             if (Acting* ma = reg.try_get<Acting>(s.mob))
