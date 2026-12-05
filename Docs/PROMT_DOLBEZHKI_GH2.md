@@ -54,32 +54,52 @@ GigaHrush 2 (`C:\gigahrush2`) — это универсальный воксел
 
 === ЧАСТЬ 2. КАРТА ВСЕХ ЖИВЫХ ПЛАНОВ И ПРОТОКОЛ CO-EVOLUTION ===
 
-[2.1. Иерархия источников истины (SSOT)]
-Чтобы не плодить противоречивые трекеры, в GigaHrush 2 действует строгая иерархия:
-1. Конституция и Закон: `AGENTS.md` + `CANON.md` (S1–S34).
-2. Аттрактор ядра (главный трекер статуса): `markoaudit/plans/core-closure.md` (§1 — сводная таблица Базиса Б1–Б20) + `NEXT_SESSION.md`.
-3. Реестр долгов без своего ряда: `markoaudit/plans/code-revision.md` (Р1–Р7: ложь в коде, мёртвые поля, два кода одного закона, изотропия, приборы, дыры из сверки 2026-12-05).
-4. Профильные живые чертежи ядра (`markoaudit/plans/`):
-   - `ladder.md` — перепись и очередь срезов Ацикличной Лестницы S33;
-   - `module-language.md` — язык модуля этажа (Б1, Б14);
-   - `effects.md` — линия Б, шаги Д1–Д6 (Б7);
-   - `items-as-props.md` — вещь как проп, П1→П2в (линия А);
-   - `shooter.md` — стрельба и баллистика, Ш3/Ш6 = Д2/Д4;
-   - `sound-field.md` — единый судья слышимости;
-   - `powergrid.md` — сеть связности на навесах (без Ватт/Ампер).
-5. Свежие сверки с кодом: `markoaudit/master-plans-audit-2026-12-04.md` и `markoaudit/master-plans-audit-2026-12-05.md` (решения владельца №1–16, подтверждённые дыры Б-1..Б-20, А-1..А-17, С-1..С-5, М-1..М-5, И-1..И-2).
-6. Горизонтные и мастер-планы (`Docs/MASTER_PLAN_*.md`, `Docs/FUTURE_PLAN_*.md`):
-   - `MASTER_PLAN_*` (`AI_MODULES_COMPANIONS_AND_BESTIARY`, `DIALOGUES_SAMOSBOR_AND_CODE_REVISION`, `GAS_VOLUMETRICS_AND_GPU_NEXT`, `INDEX_AND_WORKFLOW`) — содержат глубокие аудиты и идеи, но не являются вторым трекером (очереди G-/DSR-/AI- не заменяют `core-closure.md` и `code-revision.md`).
-   - `FUTURE_PLAN_*` (`COOP_LISTEN_SERVER_AND_NETCODE`, `MODDING_WORKSHOP_LOCALE_AND_1_0`, `LIVING_SPEECH_HISTORY_AND_MACROSIM`, `ACOUSTIC_WORLD_SOUND_FIELD`, `GRAVITY_TORUS_ANOMALIES_AND_BLAME`, `INFRASTRUCTURE_POWER_AND_SHELTER`, `BIOMECHANICS_TRAUMA_HANDS_AND_COMBAT`) — планы на этап после замыкания ядра (в запас, с отбором подтверждённых дыр и идей).
+[2.1. Полный реестр всех планов и иерархия источников истины (SSOT)]
+В проекте действует чёткое разделение ролей между планами, чтобы каждый из 6 агентов знал, где искать идеи, где архитектурный чертёж, а где обновлять статус этапиков:
 
-[2.2. Протокол Co-Evolution (Динамическое чтение и обновление планов)]
-Планы в `markoaudit/plans/` — это не архив, а живой контракт всего роя.
-1. Перед стартом задачи: Проверь `core-closure.md` §1, `code-revision.md`, `master-plans-audit-2026-12-05.md` и живой код через `batch_search`/`read_file`. Если пункт в плане помечен открытым, но в `HEAD` уже закрыт — немедленно обнови план на `✅ VERIFIED IN HEAD (<hash>)`, чтобы следующий агент не пошёл по кругу (Anti-Loop).
-2. Фикс по ходу (Мандат 8az): Если при чтении кода или планов найден реальный баг/ложь вне стоп-зон пиров — не проходи мимо с отпиской «не в моём тикете». Доизучи цепочку (`read_file 1..EOF`), почини в бою, проверь `ctest`/прибором и обнови `code-revision.md` / `core-closure.md` тем же коммитом.
-3. Атомарное закрытие: Шаг считается сделанным только тогда, когда:
-   - в теле коммита есть доказательство (замер, `ctest`, прибор);
-   - статус в `core-closure.md` §1 или строка в `code-revision.md` / `ladder_ledger.txt` обновлены тем же коммитом.
-   Коммит без синхронного апдейта плана = БРАК.
+1. Высшая Конституция и Закон: `AGENTS.md` + `CANON.md` (S1–S34).
+2. Главный трекер статуса ядра: `markoaudit/plans/core-closure.md` (§1 — таблица Базиса `Б1–Б20` и шагов `З1–З12`, `Д1–Д2`) + `NEXT_SESSION.md` (вход смены и текущие стоп-листы партнёра).
+3. Живой реестр долгов без своего ряда: `markoaudit/plans/code-revision.md` (Р1–Р7) + ведомости `tools/ladder_ledger.txt` и `tools/content_ledger.txt`.
+4. Профильные рабочие планы ядра (`markoaudit/plans/`, актуальный каталог в `markoaudit/plans/INDEX.md` — перед работой по домену читай нужный файл!):
+   - Архитектура, аудит и Лестница: `core-closure.md`, `code-revision.md`, `ladder.md`, `big-judge.md`, `core-stabilization.md`, `module-language.md`, `floor-module-editor.md`, `purge-dead-weight.md`, `release-roadmap.md`, `steam-readiness.md`, `game-vision.md`.
+   - Физика, мир, пропы и навесы: `medium-system.md`, `medium-bitmask.md`, `medium-stability.md`, `masks-s18.md`, `anchor-unify.md`, `relief-law.md`, `carve-hitch.md`, `rooms-object.md`, `one-container.md`, `items-as-props.md`, `doors-as-props.md`, `elevators-2x2.md`, `powergrid.md`, `time-watch.md`, `sound-field.md`.
+   - Тела, ИИ, бой, рендер, таблицы: `bodies.md`, `effects.md`, `shooter.md`, `agent-goals.md`, `two-hands.md`, `ragdoll.md`, `skeleton-anchor.md`, `witness-system.md`, `plot-spine.md`, `stand-console.md`, `verbs-table.md`, `verbs-xp.md`, `dead-csv-columns.md`, `light-cluster.md`, `light-perf.md`, `light-visibility-bake.md`, `lamp-gpuhandoff.md`, `async-rebake.md`, `zone-nav.md`.
+5. Свежие аудиты и вердикты владельца: `markoaudit/master-plans-audit-2026-12-04.md`, `markoaudit/master-plans-audit-2026-12-05.md` (и любые новые `master-plans-audit-*.md` — проверять по дате, что одобрено «Взять», а что «Отвернуть»).
+6. Все 11 Мастер-планов ближнего горизонта (`Docs/MASTER_PLAN_*.md`):
+   - `MASTER_PLAN_INDEX_AND_WORKFLOW.md`
+   - `MASTER_PLAN_BACKEND_AND_SYSTEMS.md`
+   - `MASTER_PLAN_3D_NOITA_GAMEFEEL_AND_DEVILS_ADVOCATE.md`
+   - `MASTER_PLAN_AI_MODULES_COMPANIONS_AND_BESTIARY.md`
+   - `MASTER_PLAN_DIALOGUES_SAMOSBOR_AND_CODE_REVISION.md`
+   - `MASTER_PLAN_ECONOMY_CRAFTING_AND_BALANCE.md`
+   - `MASTER_PLAN_FLOOR_SDK_AND_PROCEDURAL_ARCH.md`
+   - `MASTER_PLAN_GAS_VOLUMETRICS_AND_GPU_NEXT.md`
+   - `MASTER_PLAN_LORE_QUESTS_AND_FLOORS.md`
+   - `MASTER_PLAN_PERF_OPTIMIZATION_AND_RELEASE.md`
+   - `MASTER_PLAN_VISUAL_RENDER_AND_AUDIO.md`
+7. Все 7 Горизонтных планов пост-ядрового будущего (`Docs/FUTURE_PLAN_*.md` — `0.2–1.0+`):
+   - `FUTURE_PLAN_ACOUSTIC_WORLD_SOUND_FIELD_AND_HORROR_AUDIO.md`
+   - `FUTURE_PLAN_BIOMECHANICS_TRAUMA_HANDS_AND_TACTICAL_COMBAT.md`
+   - `FUTURE_PLAN_COOP_LISTEN_SERVER_AND_NETCODE.md`
+   - `FUTURE_PLAN_GRAVITY_TORUS_ANOMALIES_AND_BLAME_ARCHITECTURE.md`
+   - `FUTURE_PLAN_INFRASTRUCTURE_POWER_ENGINEERING_AND_SHELTER.md`
+   - `FUTURE_PLAN_LIVING_SPEECH_HISTORY_AND_MACROSIM_WORLD.md`
+   - `FUTURE_PLAN_MODDING_WORKSHOP_LOCALE_AND_1_0.md`
+
+[2.2. Работа по планам: Добыча идей + Актуализация + Обновление статуса каждого этапика]
+Планы в `markoaudit/plans/` и `Docs/` — это живой мозг и топливо всего роя, а не мёртвый архив «написали и забыли».
+
+1. Выдёргивание идей перед стартом задачи (Обязательный ритуал):
+   - Заходя в любую подсистему (звук, бой, ИИ, диалоги, свет, газ, сейв, UI, контент CSV), агент обязан открыть соответствующий `Docs/MASTER_PLAN_*.md`, `Docs/FUTURE_PLAN_*.md` и профильный `markoaudit/plans/*.md`.
+   - Задача агента: вытащить оттуда сильные инженерные идеи, найденные дыры, формулы, физические законы, краевые случаи и готовые решения — сверить их с `markoaudit/master-plans-audit-*.md` и `CANON.md` S33/S34 (отбросить то, что владелец завернул, взять то, что одобрено или решает корень проблемы), и воплощать уже на качественно высшем уровне!
+2. Обновление статуса КАЖДОГО этапика каждым агентом (Строго без «бумажных закрытий»):
+   - Каждый этапик / шаг / подпункт в рабочих планах (`core-closure.md`, `code-revision.md`, `effects.md`, `shooter.md`, `ladder.md`, `items-as-props.md`, `sound-field.md` и др., а также `tools/ladder_ledger.txt`) должен отражать правду по коду.
+   - Если агент (Scout, Fixer или Architect) реализовал этапик или обнаружил при разведке, что этапик из плана уже реально сделан/снесён в `HEAD` — он ОБЯЗАН обновить статус этого этапика с точным хешем коммита, `[ФАЙЛ:СТРОКА]` и доказательством (замер, `--action`, `ctest`), чтобы ни один агент не пошёл по кругу.
+   - В общем 6-слотовом конвейере: если план входит в твой эксклюзивный скоуп — правишь статус сам; если общий файл плана сейчас держит другой слот/L1 — обязательно прикладываешь в конце отчёта точную дельту статуса этапика (`[Файл плана] -> [Этапик] -> ДО → ПОСЛЕ`), и L1 вносит её в том же коммите! Коммит без обновления затронутого статуса этапика = БРАК.
+3. Поддержание актуальности самих планов (`Docs/MASTER_PLAN_*.md` и `Docs/FUTURE_PLAN_*.md`):
+   - По правилу владельца глобальные очереди ядра не дублируются в `Docs/` (единый трекер ядра — `core-closure.md`), НО сами документы в `Docs/` обязаны оставаться живыми и честными:
+   - Если код `HEAD` изменил имена файлов/структур, добавил новые двери/таблицы или владелец принял новое архитектурное решение — агент при работе в этом домене актуализирует профильный `MASTER_PLAN_*` / `FUTURE_PLAN_*` (убирает протухшие ссылки на снесённые символы, дописывает новые подтверждённые идеи и уточняет стыки с ядром).
+4. Фикс по ходу (Мандат 8az): Если при чтении кода или планов найден реальный баг/ложь вне стоп-зон пиров и партнёра — не проходи мимо с отпиской «не в моём тикете». Доизучи цепочку (`read_file 1..EOF`), почини в бою, проверь сборкой/прибором и обнови план/реестр тем же коммитом.
 
 [2.3. Восстановление после компактизации (`<CONTEXT_SUMMARY>`)]
 Если агент обнаружил себя после сброса контекста:
