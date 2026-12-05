@@ -103,12 +103,17 @@ bool Console::exec(ConsoleContext& ctx, const char* line, char* out,
     }
 
     const ConsoleCommand* cmd = find(argv[0]);
+    bool ok = false;
     if (!cmd) {
         if (out && cap)
             std::snprintf(out, cap, "unknown command '%s' — see `help`", argv[0]);
-        return false;
+    } else {
+        ok = cmd->run(ctx, argc, argv, out, cap);
     }
-    return cmd->run(ctx, argc, argv, out, cap);
+    std::fprintf(stderr, "[konsol] t=%llu %s > %s | %s\n",
+                 static_cast<unsigned long long>(ctx.tick), ok ? "ok" : "ERR", line,
+                 out && cap ? out : "");
+    return ok;
 }
 
 std::uint32_t Console::complete(const ConsoleContext& ctx, const char* line,
