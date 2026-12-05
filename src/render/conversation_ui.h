@@ -4,7 +4,6 @@
 #include <cstdint>
 
 #include "game/conversation.h"
-#include "game/dice.h"
 
 namespace giga {
 
@@ -24,15 +23,6 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
                                    const char* line,
                                    const game::ConvOption* options,
                                    std::size_t n);
-
-struct DiceUiRequest {
-    bool roll = false;       // Enter в ходе игрока
-    bool hold = false;       // T — стоп, ход партнёра
-    bool surrender = false;  // Esc в живой партии — сдача (платная!)
-    bool close = false;      // Enter/Esc по окончании
-};
-
-DiceUiRequest dice_ui_draw(const game::DiceGame& g, const char* header);
 
 struct TellerUiRequest {
     bool depositAll = false;            // Enter / кнопка — вся наличка на счёт

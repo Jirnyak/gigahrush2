@@ -4,15 +4,20 @@
 #include <cstring>
 #include <iterator>
 
+#include "core/rng.h"
+
 #include "game/condition.h"
 #include "game/desire.h"
-#include "game/dice.h"
 #include "game/embody.h"
 #include "game/item_table.h"
+#include "game/session.h"
+#include "game/session_types.h"
 
 namespace giga::game {
 
 namespace {
+
+constexpr std::uint8_t kConvSeat = 0;
 
 constexpr bool menus_fit() {
     for (const DialogueNode& n : kDialogueNodes)
@@ -103,6 +108,12 @@ void say_node(const ConvContext& ctx, const ConvState& st) {
                 std::strncmp(kDialogueSlotNames[slot], p + 1, len) != 0))
             ++slot;
         char num[16] = "";
+        std::int32_t value = 0;
+        if (slot == std::size(kDialogueSlotNames) && ctx.reg != nullptr &&
+            session_slot(*ctx.reg, st.session, kConvSeat, p + 1, len, value)) {
+            std::snprintf(num, sizeof num, "%d", static_cast<int>(value));
+            put(num);
+        }
         switch (static_cast<DialogueSlot>(slot)) {
             case DialogueSlot::Item:
                 put(item_valid(st.item) ? item_name(st.item) : "");
@@ -146,16 +157,25 @@ DesireSaid desire_said(const DesireTalk& t) {
     return DesireSaid::Silent;
 }
 
-DiceSaid dice_said(const ConvContext& ctx) {
-    const std::int32_t stake = dice_stake_for(*ctx.pool, ctx.npc);
-    if (stake <= 0) return DiceSaid::PartnerBroke;
-    const NpcRef* me = ctx.reg != nullptr && ctx.reg->valid(ctx.player)
-                           ? ctx.reg->try_get<NpcRef>(ctx.player)
-                           : nullptr;
-    if (me == nullptr || !ctx.pool->valid(me->id) ||
-        inventory_money(ctx.pool->inventory(me->id)) < stake)
-        return DiceSaid::SelfBroke;
-    return DiceSaid::Ready;
+std::uint8_t program_step(ConvContext& ctx, ConvState& st, ProgramId program,
+                          std::uint8_t move) {
+    if (ctx.reg == nullptr || ctx.pool == nullptr) return kProgramNoSaid;
+    if (move != kProgramStartMove)
+        return session_move(*ctx.reg, *ctx.pool, st.session, kConvSeat, move);
+    session_end(*ctx.reg, st.session);
+    const Entity seats[] = {ctx.player, ctx.npcBody};
+    const SessionStart s = session_start(
+        *ctx.reg, *ctx.pool, program, seats, static_cast<std::uint8_t>(std::size(seats)),
+        hash2(static_cast<std::uint32_t>(ctx.tick), ctx.npc));
+    st.session = s.session;
+    return s.said;
+}
+
+void close_over(ConvContext& ctx, ConvState& st) {
+    if (ctx.reg != nullptr && !session_live(*ctx.reg, st.session)) {
+        session_end(*ctx.reg, st.session);
+        st.session = entt::null;
+    }
 }
 
 }
@@ -218,10 +238,10 @@ ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option) {
             step.said = static_cast<std::uint8_t>(desire_said(t));
             break;
         }
-        case ConvDoor::Dice:
-            step.said = static_cast<std::uint8_t>(dice_said(ctx));
-            if (step.said == static_cast<std::uint8_t>(DiceSaid::Ready))
-                step.shell = ConvShell::Dice;
+        case ConvDoor::Program:
+            step.program = picked->program;
+            step.move = picked->move;
+            step.said = program_step(ctx, st, picked->program, picked->move);
             break;
         case ConvDoor::Barter:
             step.shell = ConvShell::Barter;
@@ -231,6 +251,22 @@ ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option) {
     }
     st.node = settle(ctx, picked->next, step.said);
     say_node(ctx, st);
+    close_over(ctx, st);
+    return step;
+}
+
+ConvStep conv_leave(ConvContext& ctx, ConvState& st) {
+    ConvStep step;
+    if (ctx.reg == nullptr || ctx.pool == nullptr || !ctx.reg->valid(st.session)) return step;
+    if (session_live(*ctx.reg, st.session)) {
+        step.chosen = true;
+        step.door = ConvDoor::Program;
+        step.program = ctx.reg->get<Session>(st.session).program;
+        step.move = kProgramLeave[kProgramModule[step.program]];
+        step.said = session_leave(*ctx.reg, *ctx.pool, st.session, kConvSeat);
+    }
+    session_end(*ctx.reg, st.session);
+    st.session = entt::null;
     return step;
 }
 

@@ -1,23 +1,34 @@
-node,ru,cond,on,door,next,note
-meeting,РАЗГОВОР,,,,chat,
-meeting,ЗАДАНИЕ,,,desire,quest,выдать или сдать желание собеседника
-meeting,ТОРГ,,,barter,,стол бартера; разговор закрыт
-meeting,КОСТИ,has_dice|partner_has_dice,,dice,dice,кость есть у любого из двоих
-meeting,УЙТИ,,,,,
-quest,,,silent,,q_silent,
-quest,,,no_need,,q_idle,
-quest,,,asked_wounded,,q_ask_heal,
-quest,,,asked_thirsty,,q_ask_water,
-quest,,,asked_hungry,,q_ask_food,
-quest,,,asked_no_ammo,,q_ask_ammo,
-quest,,,asked_broken,,q_ask_gear,
-quest,,,waiting,,q_wait,
-quest,,,done,,q_done,
-quest,,,owed,,q_owed,
-quest,,,resting,,q_rest,
-quest,,,not_given,,q_notgiven,
-q_idle,,partner_broke,,,q_broke,
-q_idle,,,,,q_nowork,
-dice,,,ready,,meeting,стол костей открывает оболочка
-dice,,,partner_broke,,d_partner,
-dice,,,self_broke,,d_self,
+node,ru,cond,on,door,move,next,note
+meeting,РАЗГОВОР,,,,,chat,
+meeting,ЗАДАНИЕ,,,desire,,quest,выдать или сдать желание собеседника
+meeting,ТОРГ,,,barter,,,стол бартера; разговор закрыт
+meeting,КОСТИ,has_dice|partner_has_dice,,dice,start,dice,кость есть у любого из двоих
+meeting,УЙТИ,,,,,,
+quest,,,silent,,,q_silent,
+quest,,,no_need,,,q_idle,
+quest,,,asked_wounded,,,q_ask_heal,
+quest,,,asked_thirsty,,,q_ask_water,
+quest,,,asked_hungry,,,q_ask_food,
+quest,,,asked_no_ammo,,,q_ask_ammo,
+quest,,,asked_broken,,,q_ask_gear,
+quest,,,waiting,,,q_wait,
+quest,,,done,,,q_done,
+quest,,,owed,,,q_owed,
+quest,,,resting,,,q_rest,
+quest,,,not_given,,,q_notgiven,
+q_idle,,partner_broke,,,,q_broke,
+q_idle,,,,,,q_nowork,
+dice,,,ready,,,d_turn,кон назван: игрок бросает первым
+dice,,,partner_broke,,,d_partner,
+dice,,,self_broke,,,d_self,
+d_turn,БРОСИТЬ,,,dice,roll,d_roll,
+d_turn,СДАТЬСЯ,,,dice,leave,d_leave,ставка уходит банкомёту
+d_roll,,,rolled,,,d_rolled,
+d_roll,,,bust,,,d_bust,
+d_rolled,БРОСИТЬ,,,dice,roll,d_roll,
+d_rolled,ХВАТИТ,,,dice,hold,d_hold,банкомёт добирает по правилу строки program_dice.csv
+d_rolled,СДАТЬСЯ,,,dice,leave,d_leave,
+d_hold,,,win,,,d_win,
+d_hold,,,lose,,,d_lose,
+d_hold,,,draw,,,d_draw,
+d_leave,,,lost,,,d_lost,

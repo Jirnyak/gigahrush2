@@ -11,7 +11,6 @@
 #include "ecs/registry.h"
 #include "game/barter.h"
 #include "game/conversation.h"
-#include "game/dice.h"
 #include "game/vendor.h"
 #include "game/container.h"
 #include "game/floor_crates.h"
@@ -137,7 +136,6 @@ inline std::uint32_t swing_hand(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_samosborhud.inl"
 #include "suite_eventsweb.inl"
 #include "suite_barter.inl"
-#include "suite_dice.inl"
 #include "suite_npcpool.inl"
 #include "suite_samosbor2.inl"
 #include "suite_faction2.inl"
@@ -4573,7 +4571,6 @@ int main() {
     test_samosborhud_all();
     test_eventsweb_all();
     test_barter_all();
-    test_dice_all();
     test_npcpool_all();
     test_samosbor2_all();
     test_faction2_all();

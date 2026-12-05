@@ -4,12 +4,12 @@
 
 namespace giga::game {
 
-// dialogue_answers.csv называет дверь и её итог перечислителем в snake_case: переименование — отказ генератора
+// dialogue_answers.csv называет дверь перечислителем в snake_case, Program — именем строки programs.csv: переименование — отказ генератора
 enum class ConvDoor : std::uint8_t {
     None = 0,
     Desire,
     Barter,
-    Dice,
+    Program,
     Count
 };
 
@@ -27,13 +27,6 @@ enum class DesireSaid : std::uint8_t {
     Owed,
     Resting,
     NotGiven,
-    Count
-};
-
-enum class DiceSaid : std::uint8_t {
-    Ready = 0,
-    PartnerBroke,
-    SelfBroke,
     Count
 };
 

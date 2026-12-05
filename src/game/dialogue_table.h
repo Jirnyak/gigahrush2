@@ -10,15 +10,16 @@
 #include "game/condition_table.h"
 #include "game/dialogue_door.h"
 #include "game/faction.h"
+#include "game/program_table.h"
 #include "game/verb_table.h"
 
 namespace giga::game {
 
 using DialogueId = std::uint8_t;
 inline constexpr DialogueId kNoDialogue = 0xFF;
-inline constexpr std::size_t kDialogueCount = 20;
-inline constexpr std::size_t kDialogueNodeRows = 46;
-inline constexpr std::size_t kDialogueAnswerCount = 22;
+inline constexpr std::size_t kDialogueCount = 30;
+inline constexpr std::size_t kDialogueNodeRows = 56;
+inline constexpr std::size_t kDialogueAnswerCount = 33;
 inline constexpr std::size_t kDialogueEntryCount = 1;
 inline constexpr std::size_t kDialogueAnyOf = 2;
 
@@ -35,6 +36,8 @@ struct DialogueAnswer {
     CondId anyOf[kDialogueAnyOf];
     std::uint8_t on;
     ConvDoor door;
+    ProgramId program;
+    std::uint8_t move;
     DialogueId next;
 };
 
@@ -66,6 +69,16 @@ inline constexpr std::array<DialogueNode, kDialogueCount> kDialogueNodes = {{
     DialogueNode{19, 3, DialogueShow::Fork},  // dice
     DialogueNode{0, 5, DialogueShow::Text},  // d_partner
     DialogueNode{0, 5, DialogueShow::Text},  // d_self
+    DialogueNode{22, 2, DialogueShow::Text},  // d_turn
+    DialogueNode{24, 2, DialogueShow::Fork},  // d_roll
+    DialogueNode{26, 3, DialogueShow::Text},  // d_rolled
+    DialogueNode{0, 5, DialogueShow::Text},  // d_bust
+    DialogueNode{29, 3, DialogueShow::Fork},  // d_hold
+    DialogueNode{0, 5, DialogueShow::Text},  // d_win
+    DialogueNode{0, 5, DialogueShow::Text},  // d_lose
+    DialogueNode{0, 5, DialogueShow::Text},  // d_draw
+    DialogueNode{32, 1, DialogueShow::Fork},  // d_leave
+    DialogueNode{0, 5, DialogueShow::Text},  // d_lost
 }};
 
 inline constexpr std::array<const char*, kDialogueCount> kDialogueIds = {{
@@ -89,6 +102,16 @@ inline constexpr std::array<const char*, kDialogueCount> kDialogueIds = {{
     "dice",
     "d_partner",
     "d_self",
+    "d_turn",
+    "d_roll",
+    "d_rolled",
+    "d_bust",
+    "d_hold",
+    "d_win",
+    "d_lose",
+    "d_draw",
+    "d_leave",
+    "d_lost",
 }};
 
 inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = {
@@ -112,31 +135,52 @@ inline constexpr const char* kDialogueText[kDialogueCount][kSocietyCount + 1] = 
     {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // dice
     {nullptr, nullptr, nullptr, nullptr, nullptr, "Ставить ему нечего — карман пуст."},  // d_partner
     {nullptr, nullptr, nullptr, nullptr, nullptr, "Тебе нечем крыть его ставку."},  // d_self
+    {nullptr, nullptr, nullptr, nullptr, nullptr, "Ставка {stake} ₽. До двадцати одного — бросай."},  // d_turn
+    {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // d_roll
+    {nullptr, nullptr, nullptr, nullptr, nullptr, "Выпало {a}+{b}. У тебя {my}."},  // d_rolled
+    {nullptr, nullptr, nullptr, nullptr, nullptr, "Выпало {a}+{b} — {my}: перебор. Продул {paid} ₽."},  // d_bust
+    {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // d_hold
+    {nullptr, nullptr, nullptr, nullptr, nullptr, "У него {their}, у тебя {my}. Кости легли за тебя: +{paid} ₽."},  // d_win
+    {nullptr, nullptr, nullptr, nullptr, nullptr, "У него {their}, у тебя {my}. Продул {paid} ₽. Кости помнят."},  // d_lose
+    {nullptr, nullptr, nullptr, nullptr, nullptr, "{my} на {their} — ничья. Деньги по карманам."},  // d_draw
+    {nullptr, nullptr, nullptr, nullptr, nullptr, ""},  // d_leave
+    {nullptr, nullptr, nullptr, nullptr, nullptr, "Встал из-за стола. Ставка {paid} ₽ ушла ему."},  // d_lost
 };
 
 inline constexpr std::array<DialogueAnswer, kDialogueAnswerCount> kDialogueAnswers = {{
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, 1},  // meeting
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::Desire, 2},  // meeting
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::Barter, kNoDialogue},  // meeting
-    DialogueAnswer{{3, 4}, kDialogueAnyResult, ConvDoor::Dice, 17},  // meeting
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoDialogue},  // meeting
-    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::Silent), ConvDoor::None, 3},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::NoNeed), ConvDoor::None, 4},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::AskedWounded), ConvDoor::None, 7},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::AskedThirsty), ConvDoor::None, 8},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::AskedHungry), ConvDoor::None, 9},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::AskedNoAmmo), ConvDoor::None, 10},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::AskedBroken), ConvDoor::None, 11},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::Waiting), ConvDoor::None, 12},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::Done), ConvDoor::None, 13},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::Owed), ConvDoor::None, 14},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::Resting), ConvDoor::None, 15},  // quest
-    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::NotGiven), ConvDoor::None, 16},  // quest
-    DialogueAnswer{{5, kNoCond}, kDialogueAnyResult, ConvDoor::None, 6},  // q_idle
-    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, 5},  // q_idle
-    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DiceSaid::Ready), ConvDoor::None, 0},  // dice
-    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DiceSaid::PartnerBroke), ConvDoor::None, 18},  // dice
-    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DiceSaid::SelfBroke), ConvDoor::None, 19},  // dice
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 1},  // meeting
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::Desire, kNoProgram, 0, 2},  // meeting
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::Barter, kNoProgram, 0, kNoDialogue},  // meeting
+    DialogueAnswer{{3, 4}, kDialogueAnyResult, ConvDoor::Program, 0, 0, 17},  // meeting
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, kNoDialogue},  // meeting
+    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::Silent), ConvDoor::None, kNoProgram, 0, 3},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::NoNeed), ConvDoor::None, kNoProgram, 0, 4},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::AskedWounded), ConvDoor::None, kNoProgram, 0, 7},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::AskedThirsty), ConvDoor::None, kNoProgram, 0, 8},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::AskedHungry), ConvDoor::None, kNoProgram, 0, 9},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::AskedNoAmmo), ConvDoor::None, kNoProgram, 0, 10},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::AskedBroken), ConvDoor::None, kNoProgram, 0, 11},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::Waiting), ConvDoor::None, kNoProgram, 0, 12},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::Done), ConvDoor::None, kNoProgram, 0, 13},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::Owed), ConvDoor::None, kNoProgram, 0, 14},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::Resting), ConvDoor::None, kNoProgram, 0, 15},  // quest
+    DialogueAnswer{{kNoCond, kNoCond}, static_cast<std::uint8_t>(DesireSaid::NotGiven), ConvDoor::None, kNoProgram, 0, 16},  // quest
+    DialogueAnswer{{5, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 6},  // q_idle
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::None, kNoProgram, 0, 5},  // q_idle
+    DialogueAnswer{{kNoCond, kNoCond}, 0, ConvDoor::None, kNoProgram, 0, 20},  // dice
+    DialogueAnswer{{kNoCond, kNoCond}, 1, ConvDoor::None, kNoProgram, 0, 18},  // dice
+    DialogueAnswer{{kNoCond, kNoCond}, 2, ConvDoor::None, kNoProgram, 0, 19},  // dice
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::Program, 0, 1, 21},  // d_turn
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::Program, 0, 3, 28},  // d_turn
+    DialogueAnswer{{kNoCond, kNoCond}, 0, ConvDoor::None, kNoProgram, 0, 22},  // d_roll
+    DialogueAnswer{{kNoCond, kNoCond}, 1, ConvDoor::None, kNoProgram, 0, 23},  // d_roll
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::Program, 0, 1, 21},  // d_rolled
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::Program, 0, 2, 24},  // d_rolled
+    DialogueAnswer{{kNoCond, kNoCond}, kDialogueAnyResult, ConvDoor::Program, 0, 3, 28},  // d_rolled
+    DialogueAnswer{{kNoCond, kNoCond}, 0, ConvDoor::None, kNoProgram, 0, 25},  // d_hold
+    DialogueAnswer{{kNoCond, kNoCond}, 1, ConvDoor::None, kNoProgram, 0, 26},  // d_hold
+    DialogueAnswer{{kNoCond, kNoCond}, 2, ConvDoor::None, kNoProgram, 0, 27},  // d_hold
+    DialogueAnswer{{kNoCond, kNoCond}, 0, ConvDoor::None, kNoProgram, 0, 29},  // d_leave
 }};
 
 inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerText = {{
@@ -162,6 +206,17 @@ inline constexpr std::array<const char*, kDialogueAnswerCount> kDialogueAnswerTe
     "",
     "",
     "",
+    "БРОСИТЬ",
+    "СДАТЬСЯ",
+    "",
+    "",
+    "БРОСИТЬ",
+    "ХВАТИТ",
+    "СДАТЬСЯ",
+    "",
+    "",
+    "",
+    "",
 }};
 
 inline constexpr std::array<DialogueEntry, kDialogueEntryCount> kDialogueEntries = {{
@@ -179,18 +234,15 @@ inline constexpr const char* kConvDoorNames[] = {
     "none",
     "desire",
     "barter",
-    "dice",
+    "program",
 };
 
-inline const char* dialogue_said_name(ConvDoor door, std::uint8_t said) {
+inline const char* dialogue_said_name(ConvDoor door, ProgramId program, std::uint8_t move, std::uint8_t said) {
     switch (door) {
+        case ConvDoor::Program: return program_said_name(program, move, said);
         case ConvDoor::Desire: {
             constexpr const char* kNames[] = {"silent", "no_need", "asked_wounded", "asked_thirsty", "asked_hungry", "asked_no_ammo", "asked_broken", "waiting", "done", "owed", "resting", "not_given"};
             return said < 12 ? kNames[said] : "";
-        }
-        case ConvDoor::Dice: {
-            constexpr const char* kNames[] = {"ready", "partner_broke", "self_broke"};
-            return said < 3 ? kNames[said] : "";
         }
         default: break;
     }

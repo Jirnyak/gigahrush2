@@ -77,7 +77,6 @@
 #include "game/barter.h"
 #include "game/conversation.h"
 #include "game/desire.h"
-#include "game/dice.h"
 #include "game/economy.h"
 #include "game/craft.h"
 #include "game/condition.h"
@@ -107,6 +106,7 @@
 #include "game/look.h"
 #include "game/perceive.h"
 #include "game/item_table.h"
+#include "game/session.h"
 #include "game/noise.h"
 #include "game/wander.h"
 #include "game/npc_pool.h"
@@ -2334,8 +2334,6 @@ int main(int argc, char** argv) {
     ConvUiState convUi{};
     game::BarterOffer barterOffer{};
     char dealLine[160] = {};
-    // Партия в кости ([dice.h]) — одна за раз, за столом разговора.
-    game::DiceGame diceGame{};
     Entity tellerEntity = entt::null;
     char consoleInput[256] = {};
     std::vector<std::string> consoleLog;
@@ -2529,6 +2527,24 @@ int main(int argc, char** argv) {
                          ? game::kDialogueIds[convState.node]
                          : "конец",
                      convLine, n != 0 ? answers : " нет");
+    };
+    auto conv_door_label = [&](const game::ConvStep& step, char* out, std::size_t cap) {
+        if (step.door == game::ConvDoor::Program && step.program < game::kProgramCount)
+            std::snprintf(out, cap, "%s.%s", game::kProgramIds[step.program],
+                          game::program_move_name(step.program, step.move));
+        else
+            std::snprintf(out, cap, "%s",
+                          game::kConvDoorNames[static_cast<std::size_t>(step.door)]);
+    };
+    auto conv_leave_table = [&]() {
+        game::ConvContext c = conv_ctx();
+        const game::ConvStep step = game::conv_leave(c, convState);
+        if (!step.chosen) return;
+        char door[64];
+        conv_door_label(step, door, sizeof door);
+        std::fprintf(stderr, "[разговор] t=%llu ушёл из-за стола: дверь %s, итог %s\n",
+                     static_cast<unsigned long long>(simTick), door,
+                     game::dialogue_said_name(step.door, step.program, step.move, step.said));
     };
     auto project_god_onto_body = [&]() {
         if (godWanted && reg.valid(player) && !reg.all_of<game::GodMode>(player))
@@ -2960,7 +2976,7 @@ int main(int argc, char** argv) {
         shell.close_window();
         showConsole = false;
         tellerEntity = entt::null;
-        diceGame = game::DiceGame{};
+        game::session_end(reg, convState.session);
         lootEntity = entt::null;
         lootIsCorpse = false;
         lootIsBarter = false;
@@ -3063,7 +3079,7 @@ int main(int argc, char** argv) {
         shell.close_window();
         showConsole = false;
         tellerEntity = entt::null;
-        diceGame = game::DiceGame{};
+        game::session_end(reg, convState.session);
         lootEntity = entt::null;
         lootIsCorpse = false;
         lootIsBarter = false;
@@ -4167,12 +4183,6 @@ int main(int argc, char** argv) {
                     showConsole = false;
                     sync_mouse_capture(shell.window == UiWindow::None);
                 } else if (shell.playing() && shell.window != UiWindow::None) {
-                    if (shell.window == UiWindow::Conversation) {
-                        if (diceGame.active) {
-                            game::dice_surrender(diceGame, pool);
-                            diceGame = game::DiceGame{};
-                        }
-                    }
                     shell.close_window();
                     sync_mouse_capture(!showConsole);
                 } else {
@@ -5497,7 +5507,8 @@ int main(int argc, char** argv) {
                             const game::ConvStep step = game::conv_choose(cc, st, pick);
                             std::fprintf(stderr,
                                          "[желание] ПРИБОР:   «%s» (итог %s, желаний %zu)\n", said,
-                                         game::dialogue_said_name(step.door, step.said),
+                                         game::dialogue_said_name(step.door, step.program,
+                                                                  step.move, step.said),
                                          g_desires.rows.size());
                         };
                         auto row_of = [&](game::NpcId id) -> const game::Desire* {
@@ -7005,7 +7016,7 @@ int main(int argc, char** argv) {
                                     reg.get<game::NpcRef>(aimed).id;
                                 if (pool.valid(cid) && pool.alive(cid)) {
                                     handled = true;
-                                    diceGame = game::DiceGame{};
+                                    conv_leave_table();
                                     convEntity = aimed;
                                     convNpc = cid;
                                     convUi.sel = 0;
@@ -7105,10 +7116,12 @@ int main(int argc, char** argv) {
                         }
                     }
                 }
+                if (shell.window != UiWindow::Conversation && reg.valid(convState.session))
+                    conv_leave_table();
                 if (convAnswerWanted >= 0) {
                     const int pick = convAnswerWanted;
                     convAnswerWanted = -1;
-                    if (shell.window == UiWindow::Conversation && !diceGame.active &&
+                    if (shell.window == UiWindow::Conversation &&
                         reg.valid(player) && reg.valid(convEntity)) {
                         game::ConvContext cc = conv_ctx();
                         game::ConvOption opts[game::kConvMaxOptions];
@@ -7118,25 +7131,18 @@ int main(int argc, char** argv) {
                             static_cast<std::size_t>(pick) < n ? opts[pick].label : "?";
                         const game::ConvStep step =
                             game::conv_choose(cc, convState, static_cast<std::size_t>(pick));
-                        const char* said = game::dialogue_said_name(step.door, step.said);
+                        const char* said = game::dialogue_said_name(step.door, step.program,
+                                                                    step.move, step.said);
+                        char door[64];
+                        conv_door_label(step, door, sizeof door);
                         std::fprintf(stderr,
                                      "[разговор] t=%llu ответ %d «%s»: %s, дверь %s%s%s\n",
                                      static_cast<unsigned long long>(simTick), pick + 1, label,
                                      step.chosen ? "исполнен" : "ОТКАЗ — такого ответа в меню нет",
-                                     game::kConvDoorNames[static_cast<std::size_t>(step.door)],
-                                     said[0] ? ", итог " : "", said);
+                                     door, said[0] ? ", итог " : "", said);
                         if (step.chosen) {
                             convUi.sel = 0;
-                            if (step.shell == game::ConvShell::Dice) {
-                                const auto* nrd = reg.try_get<game::NpcRef>(player);
-                                if (nrd == nullptr ||
-                                    !game::dice_start(
-                                        diceGame, pool, nrd->id, convNpc,
-                                        giga::hash2(static_cast<std::uint32_t>(simTick),
-                                                    convNpc)))
-                                    std::snprintf(convLine, sizeof convLine,
-                                                  "Кости не легли на стол.");
-                            } else if (step.shell == game::ConvShell::Barter) {
+                            if (step.shell == game::ConvShell::Barter) {
                                 lootEntity = convEntity;
                                 lootIsCorpse = false;
                                 lootIsBarter = true;
@@ -8828,37 +8834,8 @@ int main(int argc, char** argv) {
                 convValid = dx * dx + dy * dy + dz * dz <= reach * reach;
             }
             if (!convValid) {
-                diceGame = game::DiceGame{};   // собеседник пропал — стол пуст
                 shell.close_window();
                 sync_mouse_capture(shell.playing() && !showConsole);
-            } else if (diceGame.active) {
-                // Стол занят: панель партии ВМЕСТО меню, один читатель клавиш.
-                char header[128];
-                npc_title(pool, convNpc, header, sizeof header);
-                const DiceUiRequest dr = dice_ui_draw(diceGame, header);
-                if (dr.roll) game::dice_roll(diceGame, pool);
-                if (dr.hold) game::dice_hold(diceGame, pool);
-                if (dr.surrender) game::dice_surrender(diceGame, pool);
-                if (dr.close) {
-                    // Итог — репликой в меню, стол освобождается.
-                    switch (diceGame.winner) {
-                        case game::DiceWinner::Player:
-                            std::snprintf(convLine, sizeof convLine,
-                                          "Кости легли за тебя: +%d руб.",
-                                          diceGame.paid);
-                            break;
-                        case game::DiceWinner::Npc:
-                            std::snprintf(convLine, sizeof convLine,
-                                          "Продул %d руб. Кости помнят.",
-                                          diceGame.paid);
-                            break;
-                        default:
-                            std::snprintf(convLine, sizeof convLine,
-                                          "Ничья — деньги по карманам.");
-                            break;
-                    }
-                    diceGame = game::DiceGame{};
-                }
             } else {
                 const game::ConvContext cctx = conv_ctx();
                 game::ConvOption opts[game::kConvMaxOptions];

@@ -1,0 +1,2 @@
+id,dice,faces,target,hold,guard,stake_div,note
+dice,2,6,21,16,8,10,"банкомёт добирает до hold и до счёта игрока, не больше guard бросков; ставка — доля 1/stake_div денег банкомёта, не меньше рубля"

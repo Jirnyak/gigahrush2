@@ -73,7 +73,11 @@ barter              L7
 body_pose           L7
 combat              L7
 prey                L7   # добыча: монстр судит тело по фракции записи
-dice                L7   # строка игры разговора
+session             L7   # сеанс: партия программы, места — любые тела (S34 Б13 «Сеанс и плеер»)
+session_types       L7   # строка сеанса — компонент партии
+program_window      L7   # окно модуля программы: что ему видно
+program_modules     L7   # кодоген gen_program_table: модули программ по строкам programs.csv
+programs/dice       L7   # модуль программы: кости до 21
 economy             L7   # кошелёк рана
 door_crowd          L7   # тело у двери: житель открывает закрытую сам
 effect              L7   # слоты эффектов на теле и чтение величины (S29, S34 Б4–Б6)
@@ -125,6 +129,7 @@ condition_atom      T    # словарь атомов и ролей услов�
 condition_table     T    # кодоген gen_condition_table: строки conditions.csv
 dialogue_door       T    # словарь дверей ответа, их итогов и слотов текста (S34 Б13)
 dialogue_table      T    # кодоген gen_dialogue_table: узлы, ответы, входы (S34 Б13)
+program_table       T    # кодоген gen_program_table: программы, числа модулей, имена ходов и итогов
 object_ref          T    # адрес объекта: род + номер (S34 Б3)
 look_table          T    # кодоген gen_look_table: «кто что носит» (И5в+г)
 damage_channel      T    # словарь каналов урона: номер, не закон
