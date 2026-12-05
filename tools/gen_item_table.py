@@ -319,17 +319,9 @@ def main():
     # касса выдаёт самую мелкую вещь с номиналом 100, без неё каталог негоден.
     if not any((r.get("par_pct") or "").strip() == "100" for r in rows):
         die("no row with par_pct 100 — the teller has no money unit to pay out")
-    # Named ids the code addresses directly (dice for the conversation game row) —
-    # refuse a catalog without them rather than emitting a table it cannot index.
-    named = {}
-    for key in ("dice_bone",):
-        if key not in ids:
-            die("no '%s' row — a named-id consumer depends on it" % key)
-        named[key] = ids.index(key) + 1   # ids are 1-based row indices
 
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(HEADER)
-        fh.write("const ItemId kItemDiceBone = ItemId{%du};\n\n" % named["dice_bone"])
         fh.write("const std::array<ItemDef, kItemCount> kItemTable = {{\n")
         fh.write("\n".join(out))
         fh.write("\n}};\n\n")

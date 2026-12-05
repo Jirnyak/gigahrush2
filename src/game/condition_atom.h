@@ -17,6 +17,7 @@ enum class CondAtomKind : std::uint8_t {
 
 enum class CondRole : std::uint8_t {
     Self = 0,
+    Partner,
     Count
 };
 

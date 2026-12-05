@@ -2385,7 +2385,9 @@ int main(int argc, char** argv) {
     bool lootIsBarter = false;
     game::NpcId convNpc = game::kInvalidNpc;   // собеседник (и партнёр сделки)
     Entity convEntity = entt::null;
-    char convLine[256] = {};
+    char convLine[512] = {};
+    game::ConvState convState;
+    int convAnswerWanted = -1;
     std::vector<JournalRow> journalRows;                   // последняя реплика в меню
     ConvUiState convUi{};
     std::uint64_t barterOwnMarks = 0, barterOtherMarks = 0;
@@ -2544,6 +2546,47 @@ int main(int argc, char** argv) {
         consoleCtx.godWanted = &godWanted;   // Б4: неуязвимость переживает тело
         consoleCtx.instances = &g_itemInstances;
         consoleCtx.streamer = &streamer;
+    };
+    auto conv_ctx = [&]() {
+        game::ConvContext c;
+        c.reg = &reg;
+        c.pool = &pool;
+        c.player = player;
+        c.npcBody = convEntity;
+        c.npc = convNpc;
+        c.speech = &speechMem;
+        c.seed = giga::hash2(convNpc, static_cast<std::uint32_t>(simTick / kSimHz));
+        c.desires = &g_desires;
+        c.bus = &bus;
+        c.tick = simTick;
+        c.line = convLine;
+        c.lineCap = sizeof convLine;
+        return c;
+    };
+    auto conv_log = [&](const char* what) {
+        char answers[512] = "";
+        int at = 0;
+        game::ConvOption opts[game::kConvMaxOptions];
+        const game::ConvContext c = conv_ctx();
+        const std::size_t n =
+            game::conv_options(c, convState, opts, game::kConvMaxOptions);
+        for (std::size_t i = 0;
+             i < n && at >= 0 && static_cast<std::size_t>(at) < sizeof answers; ++i)
+            at += std::snprintf(answers + at, sizeof answers - static_cast<std::size_t>(at),
+                                " %zu) %s%s", i + 1, opts[i].label,
+                                opts[i].marked ? " !" : "");
+        std::fprintf(stderr,
+                     "[разговор] t=%llu %s: собеседник #%u (%s), узел %s | «%s» | ответы:%s\n",
+                     static_cast<unsigned long long>(simTick), what,
+                     static_cast<unsigned>(convNpc),
+                     pool.valid(convNpc)
+                         ? game::faction_token(static_cast<game::Faction>(
+                               pool.faction(convNpc) % game::kFactionCount))
+                         : "?",
+                     convState.node < game::kDialogueCount
+                         ? game::kDialogueIds[convState.node]
+                         : "конец",
+                     convLine, n != 0 ? answers : " нет");
     };
     auto project_god_onto_body = [&]() {
         if (godWanted && reg.valid(player) && !reg.all_of<game::GodMode>(player))
@@ -2984,6 +3027,8 @@ int main(int argc, char** argv) {
         lootIsCorpse = false;
         lootIsBarter = false;
         convNpc = game::kInvalidNpc;
+        convState = game::ConvState{};
+        convAnswerWanted = -1;
         convEntity = entt::null;
         barterOwnMarks = 0;
         barterOtherMarks = 0;
@@ -3086,6 +3131,8 @@ int main(int argc, char** argv) {
         lootIsCorpse = false;
         lootIsBarter = false;
         convNpc = game::kInvalidNpc;
+        convState = game::ConvState{};
+        convAnswerWanted = -1;
         convEntity = entt::null;
         barterOwnMarks = 0;
         barterOtherMarks = 0;
@@ -4161,6 +4208,10 @@ int main(int argc, char** argv) {
         if (consoleCtx.useItem != game::kInvalidItem) {
             useItemWanted = consoleCtx.useItem;
             consoleCtx.useItem = game::kInvalidItem;
+        }
+        if (consoleCtx.convAnswer >= 0) {
+            convAnswerWanted = consoleCtx.convAnswer;
+            consoleCtx.convAnswer = -1;
         }
 
         {
@@ -5494,12 +5545,25 @@ int main(int argc, char** argv) {
                             cc.desires = &g_desires;
                             cc.bus = &bus;
                             cc.tick = simTick;
-                            char said[256];
+                            char said[512];
                             cc.line = said;
                             cc.lineCap = sizeof said;
-                            const game::ConvAction a = game::conv_activate(cc, "quest");
-                            std::fprintf(stderr, "[желание] ПРИБОР:   «%s» (желаний %zu)\n",
-                                         a.line ? a.line : "", g_desires.rows.size());
+                            game::ConvState st;
+                            game::ConvOption opts[game::kConvMaxOptions];
+                            std::size_t n = 0, pick = 0;
+                            if (game::conv_enter(cc, game::kVerbSocial, st))
+                                n = game::conv_options(cc, st, opts, game::kConvMaxOptions);
+                            while (pick < n && opts[pick].door != game::ConvDoor::Desire) ++pick;
+                            if (pick == n) {
+                                std::fprintf(stderr,
+                                             "[желание] ПРИБОР:   ответа с дверью желания нет\n");
+                                return;
+                            }
+                            const game::ConvStep step = game::conv_choose(cc, st, pick);
+                            std::fprintf(stderr,
+                                         "[желание] ПРИБОР:   «%s» (итог %s, желаний %zu)\n", said,
+                                         game::dialogue_said_name(step.door, step.said),
+                                         g_desires.rows.size());
                         };
                         auto row_of = [&](game::NpcId id) -> const game::Desire* {
                             for (const game::Desire& d : g_desires.rows)
@@ -7079,10 +7143,14 @@ int main(int argc, char** argv) {
                                     diceGame = game::DiceGame{};
                                     convEntity = aimed;
                                     convNpc = cid;
-                                    convLine[0] = 0;
                                     convUi.sel = 0;
-                                    shell.window = UiWindow::Conversation;
-                                    sync_mouse_capture(false);
+                                    convAnswerWanted = -1;
+                                    game::ConvContext cc = conv_ctx();
+                                    if (game::conv_enter(cc, game::kVerbSocial, convState)) {
+                                        shell.window = UiWindow::Conversation;
+                                        sync_mouse_capture(false);
+                                    }
+                                    conv_log("вход");
                                 }
                             }
                         }
@@ -7196,6 +7264,56 @@ int main(int argc, char** argv) {
                                          v);
                             }
                         }
+                    }
+                }
+                if (convAnswerWanted >= 0) {
+                    const int pick = convAnswerWanted;
+                    convAnswerWanted = -1;
+                    if (shell.window == UiWindow::Conversation && !diceGame.active &&
+                        reg.valid(player) && reg.valid(convEntity)) {
+                        game::ConvContext cc = conv_ctx();
+                        game::ConvOption opts[game::kConvMaxOptions];
+                        const std::size_t n =
+                            game::conv_options(cc, convState, opts, game::kConvMaxOptions);
+                        const char* label =
+                            static_cast<std::size_t>(pick) < n ? opts[pick].label : "?";
+                        const game::ConvStep step =
+                            game::conv_choose(cc, convState, static_cast<std::size_t>(pick));
+                        const char* said = game::dialogue_said_name(step.door, step.said);
+                        std::fprintf(stderr,
+                                     "[разговор] t=%llu ответ %d «%s»: %s, дверь %s%s%s\n",
+                                     static_cast<unsigned long long>(simTick), pick + 1, label,
+                                     step.chosen ? "исполнен" : "ОТКАЗ — такого ответа в меню нет",
+                                     game::kConvDoorNames[static_cast<std::size_t>(step.door)],
+                                     said[0] ? ", итог " : "", said);
+                        if (step.chosen) {
+                            convUi.sel = 0;
+                            if (step.shell == game::ConvShell::Dice) {
+                                const auto* nrd = reg.try_get<game::NpcRef>(player);
+                                if (nrd == nullptr ||
+                                    !game::dice_start(
+                                        diceGame, pool, nrd->id, convNpc,
+                                        giga::hash2(static_cast<std::uint32_t>(simTick),
+                                                    convNpc)))
+                                    std::snprintf(convLine, sizeof convLine,
+                                                  "Кости не легли на стол.");
+                            } else if (step.shell == game::ConvShell::Barter) {
+                                lootEntity = convEntity;
+                                lootIsCorpse = false;
+                                lootIsBarter = true;
+                                barterOwnMarks = 0;
+                                barterOtherMarks = 0;
+                                shell.window = UiWindow::Inventory;
+                            } else if (convState.node == game::kNoDialogue) {
+                                shell.close_window();
+                                sync_mouse_capture(shell.playing() && !showConsole);
+                            }
+                            conv_log("узел");
+                        }
+                    } else {
+                        std::fprintf(stderr,
+                                     "[разговор] t=%llu ответ %d: разговор не открыт\n",
+                                     static_cast<unsigned long long>(simTick), pick + 1);
                     }
                 }
                 if (reliefWanted || useItemWanted != game::kInvalidItem) {
@@ -8799,70 +8917,16 @@ int main(int argc, char** argv) {
                     diceGame = game::DiceGame{};
                 }
             } else {
-                game::ConvContext cctx;
-                cctx.reg = &reg;
-                cctx.pool = &pool;
-                cctx.player = player;
-                cctx.npcBody = convEntity;
-                cctx.npc = convNpc;
-                cctx.speech = &speechMem;
-                cctx.seed = giga::hash2(convNpc, static_cast<std::uint32_t>(
-                                                     simTick / kSimHz));
-                cctx.desires = &g_desires;
-                cctx.bus = &bus;
-                cctx.tick = simTick;
-                char convSaid[sizeof convLine];
-                cctx.line = convSaid;
-                cctx.lineCap = sizeof convSaid;
+                const game::ConvContext cctx = conv_ctx();
                 game::ConvOption opts[game::kConvMaxOptions];
                 const std::size_t nOpts =
-                    game::conv_options(cctx, opts, game::kConvMaxOptions);
+                    game::conv_options(cctx, convState, opts, game::kConvMaxOptions);
                 char header[128];
                 npc_title(pool, convNpc, header, sizeof header);
                 const ConvUiRequest cr = conversation_ui_draw(
                     convUi, header, convLine[0] ? convLine : nullptr, opts,
                     nOpts);
-                if (cr.optionId) {
-                    const game::ConvAction act =
-                        game::conv_activate(cctx, cr.optionId);
-                    switch (act.kind) {
-                        case game::ConvActionKind::Line:
-                            std::snprintf(convLine, sizeof convLine, "%s",
-                                          act.line ? act.line : "");
-                            break;
-                        case game::ConvActionKind::Dice: {
-                            game::NpcId pidDice = game::kInvalidNpc;
-                            if (const auto* nrd =
-                                    reg.try_get<game::NpcRef>(player))
-                                pidDice = nrd->id;
-                            if (pidDice != game::kInvalidNpc &&
-                                !game::dice_start(
-                                    diceGame, pool, pidDice, convNpc,
-                                    giga::hash2(
-                                        static_cast<std::uint32_t>(simTick),
-                                        convNpc)))
-                                std::snprintf(convLine, sizeof convLine,
-                                              "Кости не легли на стол.");
-                            break;
-                        }
-                        case game::ConvActionKind::Barter:
-                            // Тот же экран обыска, политика — сделка: вторая
-                            // сетка = пул-строка собеседника, метки с нуля.
-                            lootEntity = convEntity;
-                            lootIsCorpse = false;
-                            lootIsBarter = true;
-                            barterOwnMarks = 0;
-                            barterOtherMarks = 0;
-                            shell.window = UiWindow::Inventory;
-                            break;
-                        case game::ConvActionKind::Close:
-                            shell.close_window();
-                            sync_mouse_capture(shell.playing() && !showConsole);
-                            break;
-                        default:
-                            break;
-                    }
-                }
+                if (cr.option >= 0) convAnswerWanted = cr.option;
                 if (cr.wantClose) {
                     shell.close_window();
                     sync_mouse_capture(shell.playing() && !showConsole);

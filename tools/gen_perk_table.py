@@ -52,6 +52,8 @@ def main():
     conds = {(r["id"] or "").strip(): i for i, r in enumerate(cond_rows)}
     cond_wants_item = {(r["id"] or "").strip(): "@item" in (r["atoms"] or "")
                        or "@n" in (r["atoms"] or "") for r in cond_rows}
+    cond_wants_partner = {(r["id"] or "").strip(): ":partner:" in (r["atoms"] or "")
+                          for r in cond_rows}
 
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
@@ -99,6 +101,9 @@ def main():
             die("%s: requires %r is not an id in data/conditions.csv" % (pid, need_tok))
         if need_tok and cond_wants_item[need_tok]:
             die("%s: requires %r asks @item or @n — a perk names neither, the "
+                "condition would never hold" % (pid, need_tok))
+        if need_tok and cond_wants_partner[need_tok]:
+            die("%s: requires %r asks the partner role — a perk has no partner, the "
                 "condition would never hold" % (pid, need_tok))
         need = str(conds[need_tok]) if need_tok else "kNoCond"
         index[pid] = i

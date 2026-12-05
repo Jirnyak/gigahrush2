@@ -1354,6 +1354,19 @@ bool cmd_use(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     return true;
 }
 
+bool cmd_answer(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
+                std::size_t cap) {
+    char* end = nullptr;
+    const long n = argc >= 2 ? std::strtol(argv[1], &end, 10) : 0;
+    if (argc < 2 || end == argv[1] || (end && *end) || n < 1 || n > 64) {
+        put(out, cap, "usage: answer <n> — номер ответа открытого разговора, с 1");
+        return false;
+    }
+    ctx.convAnswer = static_cast<int>(n - 1);
+    if (out && cap) std::snprintf(out, cap, "answer: %ld — requested", n);
+    return true;
+}
+
 bool cmd_wait(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
               std::size_t cap) {
     char* end = nullptr;
@@ -1542,6 +1555,115 @@ bool cmd_goto(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
 std::uint32_t complete_goto(const ConsoleContext&, int argIndex, const char* prefix,
                             const char** out, std::uint32_t cap) {
     return argIndex == 1 ? complete_body(argIndex, prefix, out, cap) : 0;
+}
+
+bool cmd_look(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
+              std::size_t cap) {
+    if (argc < 2) {
+        put(out, cap, "usage: look <yaw> <pitch> (радианы) | look npc|mob|<mob>");
+        return false;
+    }
+    if (!has_player(ctx) || !ctx.ecs->all_of<CameraTag>(ctx.player)) {
+        put(out, cap, "look: no live camera body");
+        return false;
+    }
+    Registry& reg = *ctx.ecs;
+    CameraTag& cam = reg.get<CameraTag>(ctx.player);
+    if (argc >= 3) {
+        cam.yaw = std::strtof(argv[1], nullptr);
+        cam.pitch = std::strtof(argv[2], nullptr);
+        if (out && cap)
+            std::snprintf(out, cap, "look: yaw %.2f pitch %.2f", static_cast<double>(cam.yaw),
+                          static_cast<double>(cam.pitch));
+        return true;
+    }
+    float dist = 0.0f;
+    const Entity target = nearest_body(ctx, argv[1], dist);
+    if (target == entt::null) {
+        if (out && cap)
+            std::snprintf(out, cap, "look: на слое нет живого тела '%s'", argv[1]);
+        return false;
+    }
+    const Transform& me = reg.get<Transform>(ctx.player);
+    const Transform& it = reg.get<Transform>(target);
+    const vec3 d{wrap_delta_f(me.pos.x + cam.eyeOffset.x, it.pos.x, kWorldExtent),
+                 wrap_delta_f(me.pos.y + cam.eyeOffset.y, it.pos.y, kWorldExtent),
+                 wrap_delta_f(me.pos.z + cam.eyeOffset.z, it.pos.z, kWorldExtent)};
+    cam.yaw = std::atan2(d.y, d.x);
+    cam.pitch = std::atan2(d.z, std::sqrt(d.x * d.x + d.y * d.y));
+    char who[48];
+    describe_body(ctx, target, who, sizeof who);
+    if (out && cap)
+        std::snprintf(out, cap, "look: на %s за %.1f м (yaw %.2f pitch %.2f)", who,
+                      static_cast<double>(dist), static_cast<double>(cam.yaw),
+                      static_cast<double>(cam.pitch));
+    return true;
+}
+
+bool cmd_need(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
+              std::size_t cap) {
+    struct Band {
+        const char* name;
+        float Needs::* field;
+    };
+    static constexpr Band kBands[] = {{"food", &Needs::food},   {"water", &Needs::water},
+                                      {"sleep", &Needs::sleep}, {"pee", &Needs::pee},
+                                      {"poo", &Needs::poo}};
+    const Band* band = nullptr;
+    for (const Band& b : kBands)
+        if (argc >= 2 && ieq(argv[1], b.name)) band = &b;
+    char* end = nullptr;
+    const float value = argc >= 3 ? std::strtof(argv[2], &end) : 0.0f;
+    if (band == nullptr || argc < 3 || end == argv[2] || value < 0.0f || value > kNeedMax) {
+        put(out, cap, "usage: need <food|water|sleep|pee|poo> <0..100> [self|npc]");
+        return false;
+    }
+    if (!has_player(ctx) || ctx.pool == nullptr) {
+        put(out, cap, "need: no live player");
+        return false;
+    }
+    Entity target = ctx.player;
+    if (argc >= 4 && !ieq(argv[3], "self")) {
+        float dist = 0.0f;
+        target = ieq(argv[3], "npc") ? nearest_body(ctx, "npc", dist) : entt::null;
+    }
+    const NpcRef* ref = target != entt::null ? ctx.ecs->try_get<NpcRef>(target) : nullptr;
+    if (ref == nullptr || !ctx.pool->valid(ref->id)) {
+        put(out, cap, "need: у цели нет записи с нуждами (цель — self или npc)");
+        return false;
+    }
+    float& slot = ctx.pool->needs(ref->id).*(band->field);
+    const float was = slot;
+    slot = value;
+    char who[48];
+    describe_body(ctx, target, who, sizeof who);
+    if (out && cap)
+        std::snprintf(out, cap, "need: %s — %s %.1f → %.1f", who, band->name,
+                      static_cast<double>(was), static_cast<double>(value));
+    return true;
+}
+
+bool cmd_find(ConsoleContext&, int argc, const char* const* argv, char* out,
+              std::size_t cap) {
+    if (argc < 2) {
+        put(out, cap, "usage: find <часть названия или id> — строки data/items.csv");
+        return false;
+    }
+    int at = 0;
+    std::uint32_t hits = 0;
+    for (std::size_t i = 0; i < kItemCount; ++i) {
+        if (std::strstr(kItemNames[i], argv[1]) == nullptr &&
+            std::strstr(kItemIdStrs[i], argv[1]) == nullptr)
+            continue;
+        ++hits;
+        if (out && cap && at >= 0 && static_cast<std::size_t>(at) + 96 < cap)
+            at += std::snprintf(out + at, cap - static_cast<std::size_t>(at), "%s%s — %s",
+                                at ? "; " : "", kItemIdStrs[i], kItemNames[i]);
+    }
+    if (hits == 0 && out && cap)
+        std::snprintf(out, cap, "find: «%s» нет ни в названиях, ни в id (регистр важен)",
+                      argv[1]);
+    return hits != 0;
 }
 
 bool cmd_effect(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
@@ -1733,6 +1855,9 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"use", "use <item>",
                    "use an item from the pack (same door as the inventory key)",
                    cmd_use, complete_item});
+    ok &= con.add({"answer", "answer <n>",
+                   "pick answer n of the open conversation (same request as a click)",
+                   cmd_answer, nullptr});
     ok &= con.add({"wait", "wait <ticks>", "pause an --exec script for sim ticks",
                    cmd_wait, nullptr});
     ok &= con.add({"gear", "gear",
@@ -1763,6 +1888,15 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"goto", "goto <cx> <cy> <cz> | goto npc|mob|<mob>",
                    "move the camera body to a cell, or beside the nearest live body",
                    cmd_goto, complete_goto});
+    ok &= con.add({"need", "need <band> <0..100> [self|npc]",
+                   "set a need of the camera body or the nearest resident",
+                   cmd_need, nullptr});
+    ok &= con.add({"find", "find <text>",
+                   "list data/items.csv rows whose name or id contains the text",
+                   cmd_find, nullptr});
+    ok &= con.add({"look", "look <yaw> <pitch> | look npc|mob|<mob>",
+                   "turn the camera body, or aim it at the nearest live body",
+                   cmd_look, complete_goto});
     ok &= con.add({"effect", "effect <id> [self|npc|mob|<mob>]",
                    "apply an effects.csv row to yourself or the nearest body",
                    cmd_effect, complete_effect});

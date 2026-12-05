@@ -89,6 +89,8 @@ struct ConsoleContext {
 
     ItemId useItem = kInvalidItem;
 
+    int convAnswer = -1;
+
     std::uint32_t waitTicks = 0;
 
     // Out: one-shot action requests (ConsoleRequest bits). The app drains them

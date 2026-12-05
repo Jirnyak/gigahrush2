@@ -38,8 +38,10 @@ def die(msg):
 
 def main():
     with open(CONDITIONS_CSV, encoding="utf-8", newline="") as fh:
-        conds = {(r["id"] or "").strip(): i
-                 for i, r in enumerate(csv.DictReader(fh))}
+        cond_rows = list(csv.DictReader(fh))
+    conds = {(r["id"] or "").strip(): i for i, r in enumerate(cond_rows)}
+    cond_wants_partner = {(r["id"] or "").strip(): ":partner:" in (r["atoms"] or "")
+                          for r in cond_rows}
 
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
@@ -70,6 +72,9 @@ def main():
         ok = (r["success"] or "").strip()
         if ok not in conds:
             die("%s: success %r is not an id in data/conditions.csv" % (qid, ok))
+        if cond_wants_partner[ok]:
+            die("%s: success %r asks the partner role — the hand-over judges the "
+                "executor alone, the condition would never hold" % (qid, ok))
         try:
             xp = int((r["xp"] or "").strip())
         except ValueError:

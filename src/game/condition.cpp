@@ -17,7 +17,12 @@ const Inventory* bag_of(const CondCtx& c, Entity e) {
 }
 
 Entity role_body(const CondCtx& c, CondRole role) {
-    return role == CondRole::Self ? c.self : entt::null;
+    switch (role) {
+        case CondRole::Self:    return c.self;
+        case CondRole::Partner: return c.partner;
+        case CondRole::Count:   break;
+    }
+    return entt::null;
 }
 
 bool atom_holds(const CondCtx& c, const CondAtom& a) {

@@ -44,7 +44,10 @@
 | `goto <cx> <cy> <cz>`, `goto npc\|mob\|<моб>` | `place_body_at_cell` (опора рядом), цель — ближайшее живое тело слоя | `mobs.csv` | есть (2026-12-05) |
 | `effect <строка> [self\|npc\|mob\|<моб>]` | `effect_apply` | `effects.csv` | есть (2026-12-05) |
 | `npc <фракция>` | `seed_floor_from_spec` (запись по модулю этажа) → `embody` → `place_body_at_cell` → `FloorStreamer::add_body` | фракции по `faction_token` (`citizens` … `own`) | есть (2026-12-05); тело — клеткой перед камерой |
-| `answer <n>` | заявка выбора ответа разговора | `dialogue_answers.csv` | с З8 |
+| `answer <n>` | заявка выбора ответа открытого разговора (та же, что клик) → `conv_choose` в сим-тике | `dialogue_answers.csv` | есть (2026-12-05, З8) |
+| `need <food\|water\|sleep\|pee\|poo> <0..100> [self\|npc]` | запись полосы нужды записи пула (`NpcPool::needs`) | — (полосы — поля `Needs`) | есть (2026-12-05); наводит жажду заказчику — без неё «ЗАДАНИЕ» ждать минуты |
+| `find <текст>` | перебор названий и id `items.csv` | `items.csv` | есть (2026-12-05); по названию из реплики даёт id для `give` |
+| `look <yaw> <pitch>`, `look npc\|mob\|<моб>` | запись взгляда тела с камерой; цель — ближайшее живое тело слоя | `mobs.csv` | есть (2026-12-05); нужен перед `interact` — фокус берёт цель только под прицелом |
 
 Tab дополняет имена строк у `prop`, `crate`, `give`, `drop`, `use`, `spawn`, `perk`, `goto`,
 `effect`, `npc`.

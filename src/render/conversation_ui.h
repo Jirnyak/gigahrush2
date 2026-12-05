@@ -8,9 +8,8 @@
 
 namespace giga {
 
-// Заявка окна: пустой id — ничего; wantClose — Esc/«уйти» мышью.
 struct ConvUiRequest {
-    const char* optionId = nullptr;
+    int option = -1;
     bool wantClose = false;
 };
 

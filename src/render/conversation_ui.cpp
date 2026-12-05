@@ -61,24 +61,23 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
     }
     ImGui::Separator();
 
-    // Опции: стрелки + Enter, мышь — клик. Маркер «!» красится амбером —
-    // он уже в ярлыке (game-слой решил), тут только цвет.
     if (ImGui::IsKeyPressed(ImGuiKey_UpArrow) && st.sel > 0) --st.sel;
     if (ImGui::IsKeyPressed(ImGuiKey_DownArrow) &&
         st.sel + 1 < static_cast<int>(n))
         ++st.sel;
     for (std::size_t i = 0; i < n; ++i) {
         const bool selected = static_cast<int>(i) == st.sel;
-        const bool marked = std::strchr(options[i].label, '!') != nullptr;
-        ImGui::PushStyleColor(ImGuiCol_Text, marked ? kAmber : kPhosphor);
-        if (ImGui::Selectable(options[i].label, selected)) {
+        char label[160];
+        std::snprintf(label, sizeof label, "%s%s##answer%zu", options[i].label,
+                      options[i].marked ? " !" : "", i);
+        ImGui::PushStyleColor(ImGuiCol_Text, options[i].marked ? kAmber : kPhosphor);
+        if (ImGui::Selectable(label, selected)) {
             st.sel = static_cast<int>(i);
-            req.optionId = options[i].id;
+            req.option = static_cast<int>(i);
         }
         ImGui::PopStyleColor();
     }
-    if (ImGui::IsKeyPressed(ImGuiKey_Enter, false))
-        req.optionId = options[st.sel].id;
+    if (ImGui::IsKeyPressed(ImGuiKey_Enter, false)) req.option = st.sel;
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) req.wantClose = true;
 
     ImGui::TextColored(kDim, "стрелки | Enter | Esc");

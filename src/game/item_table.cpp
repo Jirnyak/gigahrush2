@@ -20,8 +20,6 @@ constexpr std::uint8_t u8(EquipSlot v) { return static_cast<std::uint8_t>(v); }
 constexpr std::uint8_t u8(UseEffect v) { return static_cast<std::uint8_t>(v); }
 } // namespace
 
-const ItemId kItemDiceBone = ItemId{117u};
-
 const std::array<ItemDef, kItemCount> kItemTable = {{
     // [0] id 1  acid_bottle  (700 g)
     ItemDef{ 40, 700, 1000, 0, 1, 0, 65535,

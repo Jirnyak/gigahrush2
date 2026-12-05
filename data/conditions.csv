@@ -2,3 +2,6 @@ id,atoms,note
 own_item,bag:self:@item:1,предмет этого навеса (ключ своего замка) в сумке у открывающего
 agile,attr:self:agi:2,ловкость не ниже 2
 has_wanted,bag:self:@item:@n,у исполнителя в сумке столько штук цели желания сколько оно просит
+has_dice,bag:self:dice_bone:1,игральная кость в сумке у говорящего
+partner_has_dice,bag:partner:dice_bone:1,игральная кость в сумке у собеседника
+partner_broke,!bag:partner:ruble:1,у собеседника нет ни рубля

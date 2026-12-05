@@ -13,8 +13,6 @@
 
 namespace giga::game {
 
-extern const ItemId kItemDiceBone;
-
 enum class ItemCategory : std::uint8_t {
     Misc = 0,   // 268
     Weapon,     //  88

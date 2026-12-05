@@ -12,18 +12,24 @@ namespace giga::game {
 
 using CondId = std::uint8_t;
 inline constexpr CondId kNoCond = 0xFF;
-inline constexpr std::size_t kCondCount = 3;
+inline constexpr std::size_t kCondCount = 6;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // agile: ловкость не ниже 2
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, kCondNFromCtx, ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_wanted: у исполнителя в сумке столько штук цели желания сколько оно просит
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 117u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_dice: игральная кость в сумке у говорящего
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Partner, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 117u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_has_dice: игральная кость в сумке у собеседника
+    CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Partner, true, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 342u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_broke: у собеседника нет ни рубля
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "own_item",
     "agile",
     "has_wanted",
+    "has_dice",
+    "partner_has_dice",
+    "partner_broke",
 }};
 
 } // namespace giga::game

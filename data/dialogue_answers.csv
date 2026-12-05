@@ -1,0 +1,23 @@
+node,ru,cond,on,door,next,note
+meeting,РАЗГОВОР,,,,chat,
+meeting,ЗАДАНИЕ,,,desire,quest,выдать или сдать желание собеседника
+meeting,ТОРГ,,,barter,,стол бартера; разговор закрыт
+meeting,КОСТИ,has_dice|partner_has_dice,,dice,dice,кость есть у любого из двоих
+meeting,УЙТИ,,,,,
+quest,,,silent,,q_silent,
+quest,,,no_need,,q_idle,
+quest,,,asked_wounded,,q_ask_heal,
+quest,,,asked_thirsty,,q_ask_water,
+quest,,,asked_hungry,,q_ask_food,
+quest,,,asked_no_ammo,,q_ask_ammo,
+quest,,,asked_broken,,q_ask_gear,
+quest,,,waiting,,q_wait,
+quest,,,done,,q_done,
+quest,,,owed,,q_owed,
+quest,,,resting,,q_rest,
+quest,,,not_given,,q_notgiven,
+q_idle,,partner_broke,,,q_broke,
+q_idle,,,,,q_nowork,
+dice,,,ready,,meeting,стол костей открывает оболочка
+dice,,,partner_broke,,d_partner,
+dice,,,self_broke,,d_self,

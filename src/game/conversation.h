@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "ecs/registry.h"
+#include "game/dialogue_table.h"
 #include "game/item_table.h"
 #include "game/npc_pool.h"
 #include "game/speech.h"
@@ -19,8 +20,8 @@ struct ConvContext {
     Entity player = entt::null;
     Entity npcBody = entt::null;
     NpcId npc = kInvalidNpc;
-    SpeechMemory* speech = nullptr;      // talk option: no-repeat memory
-    std::uint32_t seed = 0;              // deterministic line pick
+    SpeechMemory* speech = nullptr;
+    std::uint32_t seed = 0;
     Desires* desires = nullptr;
     EventBus* bus = nullptr;
     std::uint64_t tick = 0;
@@ -28,36 +29,36 @@ struct ConvContext {
     std::size_t lineCap = 0;
 };
 
-enum class ConvActionKind : std::uint8_t {
-    None = 0,   // nothing (option refused itself at the last moment)
-    Line,       // show `line` in the conversation panel, stay open
-    Barter,     // switch to the barter-mode search screen ([barter.h])
-    Dice,       // put the dice on the table ([dice.h]) — the app starts the game
-    Close,      // close the conversation
+struct ConvState {
+    DialogueId node = kNoDialogue;
+    ItemId item = kInvalidItem;
+    std::uint16_t n = 0;
+    std::uint32_t debt = 0;
 };
 
-struct ConvAction {
-    ConvActionKind kind = ConvActionKind::None;
-    const char* line = nullptr;   // Line: static/table-owned text, never freed
+enum class ConvShell : std::uint8_t { None = 0, Barter, Dice };
+
+struct ConvStep {
+    bool chosen = false;
+    ConvDoor door = ConvDoor::None;
+    std::uint8_t said = kDialogueAnyResult;
+    ConvShell shell = ConvShell::None;
 };
 
 struct ConvOption {
-    const char* id = "";      // stable slug, what conv_activate takes back
-    const char* label = "";   // display text (may carry the quest marker)
-    std::uint16_t order = 0;
+    const char* label = "";
+    bool marked = false;
+    ConvDoor door = ConvDoor::None;
 };
 
-// The most options a menu can show at once; the fixed table is far under it
-// and a future games row still fits. A cap, not an allocation.
 inline constexpr std::size_t kConvMaxOptions = 16;
 
-std::size_t conv_options(const ConvContext& ctx, ConvOption* out,
+// текст узла пишется в ctx.line ОДИН раз, на входе в узел: слот реплики тянет память речи и повторный вызов сменил бы фразу
+bool conv_enter(ConvContext& ctx, VerbId verb, ConvState& st);
+
+std::size_t conv_options(const ConvContext& ctx, const ConvState& st, ConvOption* out,
                          std::size_t cap);
 
-// Activate option `id`. Unknown or currently-invisible ids return None — the
-// menu the player saw is the only contract, and a stale id must not act.
-ConvAction conv_activate(ConvContext& ctx, const char* id);
-
-bool conv_party_holds(const ConvContext& ctx, ItemId item);
+ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option);
 
 } // namespace giga::game

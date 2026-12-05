@@ -536,6 +536,12 @@ _giga_csv_vs_header("data/conditions.csv" "src/game/condition_table.h"
 # Желания (S34 Б11): номер строки едет в сейве строкой таблицы желаний.
 _giga_csv_vs_header("data/quests.csv" "src/game/quest_table.h"
     "kQuestCount[ \t]*=[ \t]*([0-9]+)" "quest")
+_giga_csv_vs_header("data/dialogue_nodes.csv" "src/game/dialogue_table.h"
+    "kDialogueNodeRows[ \t]*=[ \t]*([0-9]+)" "dialogue node")
+_giga_csv_vs_header("data/dialogue_answers.csv" "src/game/dialogue_table.h"
+    "kDialogueAnswerCount[ \t]*=[ \t]*([0-9]+)" "dialogue answer")
+_giga_csv_vs_header("data/dialogue_entries.csv" "src/game/dialogue_table.h"
+    "kDialogueEntryCount[ \t]*=[ \t]*([0-9]+)" "dialogue entry")
 
 # ---- Rule: решёточная таксономия комнат МЕРТВА (rooms-object F) -------------
 # Комнаты — объекты модуля (game/room.h, roomAt-раскраска); хеш «вида» по

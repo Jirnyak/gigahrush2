@@ -125,6 +125,8 @@ body_mesh_table     T    # кодоген gen_mesh_pack: силуэт × сег�
 container_kind      T
 condition_atom      T    # словарь атомов и ролей условия (S34 Б10)
 condition_table     T    # кодоген gen_condition_table: строки conditions.csv
+dialogue_door       T    # словарь дверей ответа, их итогов и слотов текста (S34 Б13)
+dialogue_table      T    # кодоген gen_dialogue_table: узлы, ответы, входы (S34 Б13)
 object_ref          T    # адрес объекта: род + номер (S34 Б3)
 look_table          T    # кодоген gen_look_table: «кто что носит» (И5в+г)
 damage_channel      T    # словарь каналов урона: номер, не закон
