@@ -123,3 +123,33 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
     ссылается на «Д1», в `effects.md` Д1–Д6 строки нет.
 45. Окно разговора зовёт `conv_activate` мимо сим-тика — вписать в З8.
 46. Деяние подбора (опыт за всё: цена есть только у `kill` и `fulfil`).
+
+## Р7. Сверка планов marko 2026-12-05 — слово владельца «вырезать» и долги без шага
+
+Источник — `markoaudit/master-plans-audit-2026-12-05.md` (решения №1–16); пункты с шагом
+(замах, сумма боя, З8, З9, Д2д) живут в своих планах и сюда не перенесены.
+
+47. `CameraTag` — признак «игрок» в симуляции: 17 файлов `src/game`, 36 мест (добыча моба
+    `mob_attack_step@src/game/combat.cpp`, `src/game/wander.cpp`, лут `src/game/loot.cpp`,
+    слухи `src/game/rumour.cpp`, такт `src/game/encumbrance.cpp`, граната, туман-мобы
+    `src/game/mob_spawn.cpp`); второй признак — флаг пула `NpcPlayer`. Владелец: вырезать
+    нещадно, шов сервера не строить (№9).
+48. `PowerGridState@src/game/combat.h` — щиток вне навесов: саботаж веткой `src/app/main.cpp` по
+    фокусу камеры с литералом «Щиток обесточен», лампы берут ближайший щиток
+    (`src/game/prop_light.cpp`), взрыв щитка свет не гасит. Владелец: вырезать целиком, и весь
+    класс «хардкод мимо навесов» (ветки лампоглаза и ковра в `main.cpp`) (№13).
+49. `item_table_fingerprint`/`mob_table_fingerprint@src/game/save.cpp` хешируют `name_ru`; любая
+    новая строка — отказ загрузки. До EA — имена строк (`id`) в сейве и перенумерация (№6).
+50. `kProjGravity`, `kGunGravityPct@src/game/combat.h` — свой закон тяжести снаряда; `proj_speed`
+    в `data/weapons_ranged.csv` не в СИ (28–88 м/с). Поле g(pos) + скорости в СИ (№15).
+51. Три закона слуха: `sub_thickness_cells` шагами в `src/audio/spatial_audio.cpp`, прямая без
+    стен в `src/game/noise.cpp`, свой sqrt в `src/game/witness.cpp`; `refDist/maxDist` без
+    читателя; ложные источники (вспышка, саботаж, вселение как `Door`, карв как `WeaponFire`).
+    Один судья слышимости (№4); №19, №20 и №42 сводятся туда же.
+52. `NoiseSource@src/game/noise.h`: «Footstep — nothing publishes», «there are no doors yet» —
+    ложь (шаги публикует `encumbrance.cpp`, двери — `main.cpp`).
+53. `henyey_greenstein_phase@shaders/volumetric_fog.glsl` — ноль вызовов.
+54. `giga_game` линкует `giga_audio` (`CMakeLists.txt`) — мёртвое ребро.
+55. Текст стены изотропии в `src/game/floor_gen.cpp` называет единственным блокером лифт; X/Y-этаж
+    сломает ещё AABB по Z, покраску стен, туман `pos.xy`, yaw антуража, глаз камеры.
+56. Глифа ₽ нет в диапазонах шрифта `src/render/imgui_layer.cpp` (знак в коде 7 раз).
