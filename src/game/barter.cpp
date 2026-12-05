@@ -25,11 +25,11 @@ bool slot_equipped(const Equipped* eq, int idx) {
     return eq->handL == idx || eq->armor == idx || eq->handR == idx;
 }
 
-int take_offered(Inventory& from, const BarterOffer& o, BarterSide side,
+int take_offered(Inventory& from, const Equipped* eq, const BarterOffer& o, BarterSide side,
                  ItemSlot (&out)[kInvSlots]) {
     int k = 0;
     for (int i = 0; i < kInvSlots; ++i) {
-        const std::uint16_t n = barter_offered(o, side, from, i);
+        const std::uint16_t n = barter_offered(o, side, from, eq, i);
         if (n == 0) continue;
         ItemSlot& s = from.slots[i];
         out[k++] = ItemSlot{s.item, n, s.condition};
@@ -58,17 +58,25 @@ BarterTerms barter_terms_for(Faction who) {
     return t;
 }
 
+std::uint16_t barter_cap(const Inventory& inv, const Equipped* eq, int slot) {
+    if (slot < 0 || slot >= kInvSlots) return 0;
+    const ItemSlot& s = inv.slots[slot];
+    if (!item_valid(s.item) || s.count == 0) return 0;
+    return static_cast<std::uint16_t>(s.count - (slot_equipped(eq, slot) ? 1 : 0));
+}
+
 std::uint16_t barter_offered(const BarterOffer& o, BarterSide side, const Inventory& inv,
-                             int slot) {
+                             const Equipped* eq, int slot) {
     if (slot < 0 || slot >= kInvSlots || side == BarterSide::Count) return 0;
     const BarterLine& l = o.line[side_ix(side)][slot];
     const ItemSlot& s = inv.slots[slot];
     if (l.n == 0 || l.item != s.item || !item_valid(s.item)) return 0;
-    return l.n < s.count ? l.n : s.count;
+    const std::uint16_t cap = barter_cap(inv, eq, slot);
+    return l.n < cap ? l.n : cap;
 }
 
 std::uint16_t barter_offer_step(BarterOffer& o, BarterSide side, const Inventory& inv,
-                                int slot, std::int32_t delta) {
+                                const Equipped* eq, int slot, std::int32_t delta) {
     if (slot < 0 || slot >= kInvSlots || side == BarterSide::Count) return 0;
     BarterLine& l = o.line[side_ix(side)][slot];
     const ItemSlot& s = inv.slots[slot];
@@ -76,9 +84,10 @@ std::uint16_t barter_offer_step(BarterOffer& o, BarterSide side, const Inventory
         l = BarterLine{};
         return 0;
     }
-    std::int32_t n = static_cast<std::int32_t>(barter_offered(o, side, inv, slot)) + delta;
+    const std::int32_t cap = barter_cap(inv, eq, slot);
+    std::int32_t n = static_cast<std::int32_t>(barter_offered(o, side, inv, eq, slot)) + delta;
     if (n < 0) n = 0;
-    if (n > s.count) n = s.count;
+    if (n > cap) n = cap;
     l = n > 0 ? BarterLine{s.item, static_cast<std::uint16_t>(n)} : BarterLine{};
     return static_cast<std::uint16_t>(n);
 }
@@ -89,15 +98,13 @@ BarterPreview barter_preview(const Inventory& own, const Equipped* ownEq,
                              std::int64_t credit) {
     BarterPreview p;
     for (int i = 0; i < kInvSlots; ++i) {
-        if (const std::uint16_t n = barter_offered(offer, BarterSide::Their, their, i)) {
+        if (const std::uint16_t n = barter_offered(offer, BarterSide::Their, their, theirEq, i)) {
             p.anyMarked = true;
             p.takeCost += lot_value(their.slots[i].item, n, terms.chargeMultE3);
-            if (n == their.slots[i].count && slot_equipped(theirEq, i)) p.equippedBlocked = true;
         }
-        if (const std::uint16_t n = barter_offered(offer, BarterSide::Own, own, i)) {
+        if (const std::uint16_t n = barter_offered(offer, BarterSide::Own, own, ownEq, i)) {
             p.anyMarked = true;
             p.givePay += lot_value(own.slots[i].item, n, terms.payMultE3);
-            if (n == own.slots[i].count && slot_equipped(ownEq, i)) p.equippedBlocked = true;
         }
     }
     p.cash = p.takeCost - p.givePay;
@@ -106,7 +113,7 @@ BarterPreview barter_preview(const Inventory& own, const Equipped* ownEq,
         p.cash -= p.creditUsed;
     }
     p.covered = p.cash <= 0;
-    p.ok = p.anyMarked && p.covered && !p.equippedBlocked;
+    p.ok = p.anyMarked && p.covered;
     return p;
 }
 
@@ -123,8 +130,8 @@ BarterPreview barter_commit(Inventory& own, const Equipped* ownEq,
     // обе стороны сперва вынимаются, потом кладутся: на полной сумке 64/64 обмен освобождает место встречному
     ItemSlot ownOffer[kInvSlots]{};
     ItemSlot theirOffer[kInvSlots]{};
-    const int nOwn = take_offered(ownStage, offer, BarterSide::Own, ownOffer);
-    const int nTheir = take_offered(theirStage, offer, BarterSide::Their, theirOffer);
+    const int nOwn = take_offered(ownStage, ownEq, offer, BarterSide::Own, ownOffer);
+    const int nTheir = take_offered(theirStage, theirEq, offer, BarterSide::Their, theirOffer);
     const bool good = place_taken(theirStage, ownOffer, nOwn) &&
                       place_taken(ownStage, theirOffer, nTheir);
     if (!good) {

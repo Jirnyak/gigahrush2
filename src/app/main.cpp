@@ -5576,7 +5576,7 @@ int main(int argc, char** argv) {
                                     const std::int64_t rub0 = game::inventory_money(mInv);
                                     game::BarterOffer whole{};
                                     game::barter_offer_step(whole, game::BarterSide::Their, aInv,
-                                                            pickSlot, kWholeStack);
+                                                            aEq, pickSlot, kWholeStack);
                                     const game::BarterPreview bp = game::barter_commit(
                                         mInv, reg.try_get<game::Equipped>(player), aInv, aEq,
                                         whole, terms, debt0);
@@ -8280,6 +8280,8 @@ int main(int argc, char** argv) {
                 game::BarterPreview bpv{};
                 std::uint16_t ownQty[game::kInvSlots]{};
                 std::uint16_t otherQty[game::kInvSlots]{};
+                std::uint16_t ownCap[game::kInvSlots]{};
+                std::uint16_t otherCap[game::kInvSlots]{};
                 game::BarterTerms bterms{};
                 std::int64_t barterCredit = 0;
                 game::NpcHandle barterMe = game::kInvalidHandle;
@@ -8302,9 +8304,11 @@ int main(int argc, char** argv) {
                                                bterms, barterCredit);
                     for (int i = 0; i < game::kInvSlots; ++i) {
                         ownQty[i] = game::barter_offered(barterOffer, game::BarterSide::Own,
-                                                         pinv, i);
-                        otherQty[i] = game::barter_offered(barterOffer,
-                                                           game::BarterSide::Their, *npcInv, i);
+                                                         pinv, &peq, i);
+                        otherQty[i] = game::barter_offered(barterOffer, game::BarterSide::Their,
+                                                           *npcInv, npcEq, i);
+                        ownCap[i] = game::barter_cap(pinv, &peq, i);
+                        otherCap[i] = game::barter_cap(*npcInv, npcEq, i);
                     }
                     if (!bpv.anyMarked && barterCredit > 0) {
                         std::snprintf(dealLine, sizeof dealLine,
@@ -8313,9 +8317,6 @@ int main(int argc, char** argv) {
                     } else if (!bpv.anyMarked) {
                         std::snprintf(dealLine, sizeof dealLine,
                                       "отметь, что берёшь и что даёшь");
-                    } else if (bpv.equippedBlocked) {
-                        std::snprintf(dealLine, sizeof dealLine,
-                                      "надетое в сделку не идёт");
                     } else if (!bpv.covered) {
                         std::snprintf(
                             dealLine, sizeof dealLine,
@@ -8350,6 +8351,8 @@ int main(int argc, char** argv) {
                     policy.deal = true;
                     policy.ownQty = ownQty;
                     policy.otherQty = otherQty;
+                    policy.ownCap = ownCap;
+                    policy.otherCap = otherCap;
                     policy.dealLine = dealLine;
                     policy.dealOk = bpv.ok;
                 } else if (lootEntity != entt::null) {
@@ -8431,6 +8434,7 @@ int main(int argc, char** argv) {
                         const game::BarterSide sd =
                             their ? game::BarterSide::Their : game::BarterSide::Own;
                         const game::Inventory& from = their ? *npcInv : pinv;
+                        const game::Equipped* fromEq = their ? npcEq : &peq;
                         std::int32_t left = consoleCtx.dealN;
                         for (int k = 0; k < game::kInvSlots && left != 0; ++k) {
                             const int i = left > 0 ? k : game::kInvSlots - 1 - k;
@@ -8439,8 +8443,10 @@ int main(int argc, char** argv) {
                                     game::item_row(consoleCtx.dealItem))
                                 continue;
                             const std::int32_t was =
-                                game::barter_offered(barterOffer, sd, from, i);
-                            left -= game::barter_offer_step(barterOffer, sd, from, i, left) - was;
+                                game::barter_offered(barterOffer, sd, from, fromEq, i);
+                            left -= game::barter_offer_step(barterOffer, sd, from, fromEq, i,
+                                                            left) -
+                                    was;
                         }
                         std::fprintf(stderr, "[торг] t=%llu весы консолью: %s %s %+d, сдвинуто %+d\n",
                                      static_cast<unsigned long long>(simTick),
@@ -8455,15 +8461,18 @@ int main(int argc, char** argv) {
                         const game::BarterSide sd =
                             r.other ? game::BarterSide::Their : game::BarterSide::Own;
                         const game::Inventory& from = r.other ? *npcInv : pinv;
+                        const game::Equipped* fromEq = r.other ? npcEq : &peq;
                         const std::uint16_t n =
-                            game::barter_offer_step(barterOffer, sd, from, r.slot, r.n);
-                        std::fprintf(stderr, "[торг] t=%llu весы: %s %s %u/%u\n",
+                            game::barter_offer_step(barterOffer, sd, from, fromEq, r.slot, r.n);
+                        const std::uint16_t cap = game::barter_cap(from, fromEq, r.slot);
+                        std::fprintf(stderr, "[торг] t=%llu весы: %s %s %u/%u%s\n",
                                      static_cast<unsigned long long>(simTick),
                                      r.other ? "его" : "своё",
                                      game::item_valid(from.slots[r.slot].item)
                                          ? game::item_name(from.slots[r.slot].item)
                                          : "пусто",
-                                     n, from.slots[r.slot].count);
+                                     n, cap,
+                                     cap < from.slots[r.slot].count ? ", надетое не идёт" : "");
                         break;
                     }
                     case InvUiRequest::Kind::Commit: {
@@ -8472,10 +8481,11 @@ int main(int argc, char** argv) {
                         for (int sdi = 0; sdi < 2; ++sdi) {
                             const game::BarterSide sd = static_cast<game::BarterSide>(sdi);
                             const game::Inventory& inv = sdi == 0 ? pinv : *npcInv;
+                            const game::Equipped* invEq = sdi == 0 ? &peq : npcEq;
                             int at = 0;
                             for (int i = 0; i < game::kInvSlots; ++i) {
                                 const std::uint16_t n =
-                                    game::barter_offered(barterOffer, sd, inv, i);
+                                    game::barter_offered(barterOffer, sd, inv, invEq, i);
                                 if (n == 0 || at < 0 || at >= 200) continue;
                                 at += std::snprintf(lots[sdi] + at, sizeof lots[sdi] - at,
                                                     "%s%s×%u", at ? ", " : "",
@@ -8498,7 +8508,6 @@ int main(int argc, char** argv) {
                             static_cast<long long>(barterCredit),
                             done.ok                 ? "подписана"
                             : !done.anyMarked       ? "отказ: весы пусты"
-                            : done.equippedBlocked  ? "отказ: надетое целиком"
                             : bpv.ok                ? "отказ: нет места в сумке"
                                                     : "отказ: не хватает");
                         if (done.ok) {

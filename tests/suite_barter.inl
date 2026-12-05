@@ -14,8 +14,8 @@ inline BarterOffer whole(const Inventory& own, std::uint64_t ownMask, const Inve
                          std::uint64_t theirMask) {
     BarterOffer o{};
     for (int i = 0; i < kInvSlots; ++i) {
-        if ((ownMask >> i) & 1u) barter_offer_step(o, BarterSide::Own, own, i, 0xFFFF);
-        if ((theirMask >> i) & 1u) barter_offer_step(o, BarterSide::Their, their, i, 0xFFFF);
+        if ((ownMask >> i) & 1u) barter_offer_step(o, BarterSide::Own, own, nullptr, i, 0xFFFF);
+        if ((theirMask >> i) & 1u) barter_offer_step(o, BarterSide::Their, their, nullptr, i, 0xFFFF);
     }
     return o;
 }
@@ -122,7 +122,7 @@ static void barter_worn_gear_is_blocked() {
 
     const Inventory mine0 = mine, theirs0 = theirs;
     BarterPreview p = barter_preview(mine, &eq, theirs, nullptr, barter_detail::whole(mine, 1ull << 3, theirs, 0ull), t);
-    CHECK(p.equippedBlocked);
+    CHECK(!p.anyMarked);
     CHECK(!p.ok);
     p = barter_commit(mine, &eq, theirs, nullptr, barter_detail::whole(mine, 1ull << 3, theirs, 0ull), t);
     CHECK(!p.ok);

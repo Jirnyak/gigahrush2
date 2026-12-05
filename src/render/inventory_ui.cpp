@@ -431,13 +431,16 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         const bool stack = sel.count > 1;
         if (policy.deal) {
             const std::uint16_t* q = st.focusOther ? policy.otherQty : policy.ownQty;
+            const std::uint16_t* c = st.focusOther ? policy.otherCap : policy.ownCap;
             const std::uint16_t onScales = q != nullptr ? q[at8] : 0;
+            const std::uint16_t cap = c != nullptr ? c[at8] : sel.count;
             ImGui::TextColored(onScales > 0 ? kAmber : kDim, "на весах %u из %u",
-                               onScales, sel.count);
+                               onScales, cap);
+            if (cap < sel.count) ImGui::TextColored(kDim, "надетое в сделку не идёт");
             auto offer = [&](std::int32_t n) {
                 req = {InvUiRequest::Kind::Offer, at8, EquipSlot::None, st.focusOther, n};
             };
-            if (onScales < sel.count) {
+            if (onScales < cap) {
                 if (place_btn(stack ? "+1 [Enter]" : "В сделку [Enter]")) offer(1);
                 if (stack && place_btn("Весь стек [Shift+Enter]")) offer(kWholeStack);
             }

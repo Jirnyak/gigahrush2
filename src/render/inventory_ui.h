@@ -46,6 +46,8 @@ struct InvUiPolicy {
     bool deal = false;
     const std::uint16_t* ownQty = nullptr;
     const std::uint16_t* otherQty = nullptr;
+    const std::uint16_t* ownCap = nullptr;
+    const std::uint16_t* otherCap = nullptr;
     const char* dealLine = nullptr;  // строка баланса; амбер при dealOk
     bool dealOk = false;             // сделка подписуема (красит строку/T)
     const game::ItemInstances* instances = nullptr;

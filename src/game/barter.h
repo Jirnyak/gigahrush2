@@ -29,21 +29,22 @@ struct BarterOffer {
     BarterLine line[static_cast<std::size_t>(BarterSide::Count)][kInvSlots]{};
 };
 
+std::uint16_t barter_cap(const Inventory& inv, const Equipped* eq, int slot);
+
 // строка весов помнит предмет, а не только клетку: клетку могли перезанять, пока окно открыто — тогда на весах ноль
 std::uint16_t barter_offered(const BarterOffer& o, BarterSide side, const Inventory& inv,
-                             int slot);
+                             const Equipped* eq, int slot);
 
 std::uint16_t barter_offer_step(BarterOffer& o, BarterSide side, const Inventory& inv,
-                                int slot, std::int32_t delta);
+                                const Equipped* eq, int slot, std::int32_t delta);
 
 struct BarterPreview {
     std::int64_t takeCost = 0;   // partner lots on the scales, at charge rate
     std::int64_t givePay = 0;    // own lots on the scales, at pay rate
     std::int64_t cash = 0;       // takeCost - givePay - creditUsed: >0 не хватает, <0 переплата
     bool covered = false;        // cash <= 0: отдано (с кредитом) не меньше взятого
-    bool equippedBlocked = false;  // a worn slot is on the scales whole
     bool anyMarked = false;      // at least one lot on either side
-    bool ok = false;             // anyMarked && covered && !equippedBlocked
+    bool ok = false;             // anyMarked && covered
     std::int64_t creditUsed = 0;
 };
 
