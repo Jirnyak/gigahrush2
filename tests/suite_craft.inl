@@ -226,7 +226,6 @@ static void test_craft_all() {
         ++craftsRun;
         CHECK(res.fail == CraftFail::None);
         CHECK(res.item == knife);
-        CHECK(res.slot >= 0);
         CHECK(res.spent == cost);
         CHECK(held(inv, knife) == 1u);
         CHECK(bank_total(st) == 0u);         // spent to the last unit
@@ -486,7 +485,6 @@ static void test_craft_all() {
         const std::uint32_t funded = bank_total(st);
         const CraftResult res = craft_item(st, inv, knife, CraftStation::Lathe);
         CHECK(res.fail == CraftFail::InventoryFull);
-        CHECK(res.slot == -1);
         CHECK(res.spent == 0u);
         CHECK(bank_total(st) == funded);     // NOT debited
         CHECK(held(inv, knife) == 0u);
@@ -497,7 +495,7 @@ static void test_craft_all() {
         const CraftResult ok = craft_item(st, inv, knife, CraftStation::Lathe);
         ++craftsRun;
         CHECK(ok.fail == CraftFail::None);
-        CHECK(ok.slot == 7);
+        CHECK(inv.slots[7].item == knife);
         CHECK(bank_total(st) == 0u);
     }
 

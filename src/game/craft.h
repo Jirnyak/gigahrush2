@@ -172,7 +172,6 @@ void craft_missing(const CraftingState& st, ItemId id, std::uint32_t* out);
 struct CraftResult {
     CraftFail fail = CraftFail::None;
     ItemId item = kInvalidItem;   // what was built
-    int slot = -1;                // where it landed, -1 on failure
     std::uint32_t spent = 0;      // total material units debited
 };
 CraftResult craft_item(CraftingState& st, Inventory& inv, ItemId id, CraftStation at);

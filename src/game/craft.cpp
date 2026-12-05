@@ -9,15 +9,6 @@ namespace giga::game {
 
 namespace {
 
-int slot_for_one(const Inventory& inv, ItemId id) {
-    const std::uint16_t cap = item_def(id).stackMax;
-    if (cap > 1) {
-        for (int i = 0; i < kInvSlots; ++i)
-            if (inv.slots[i].item == id && inv.slots[i].count < cap) return i;
-    }
-    return inv.first_free();
-}
-
 // две соли на один rollKey: иначе выбор материала и выучка рецепта коррелировали бы
 constexpr std::uint32_t kMaterialSalt = 0x0C7AF7u;
 constexpr std::uint32_t kLearnSalt    = 0x1EA711u;
@@ -101,7 +92,8 @@ CraftFail craft_check(const CraftingState& st, const Inventory& inv, ItemId id,
     if (r.tier > st.tier) return CraftFail::TierTooHigh;
     for (std::size_t i = 0; i < kCraftMaterials; ++i)
         if (st.mat[i] < r.comp[i]) return CraftFail::InsufficientMaterials;
-    if (slot_for_one(inv, id) < 0) return CraftFail::InventoryFull;
+    Inventory probe = inv;
+    if (inventory_give(probe, id, 1) != 0) return CraftFail::InventoryFull;
     return CraftFail::None;
 }
 
@@ -111,15 +103,7 @@ CraftResult craft_item(CraftingState& st, Inventory& inv, ItemId id,
     out.fail = craft_check(st, inv, id, at);
     if (out.fail != CraftFail::None) return out;
 
-    const int slot = slot_for_one(inv, id);
-    if (slot < 0) {                       // unreachable: craft_check just tested it
-        out.fail = CraftFail::InventoryFull;
-        return out;
-    }
-    if (inv.slots[slot].item == id)
-        inv.slots[slot].count = static_cast<std::uint16_t>(inv.slots[slot].count + 1);
-    else
-        inv.slots[slot] = ItemSlot{id, 1};
+    (void)inventory_give(inv, id, 1);
 
     const CraftRecipe& r = craft_recipe(id);
     for (std::size_t i = 0; i < kCraftMaterials; ++i) {
@@ -127,7 +111,6 @@ CraftResult craft_item(CraftingState& st, Inventory& inv, ItemId id,
         out.spent += r.comp[i];
     }
     out.item = id;
-    out.slot = slot;
     return out;
 }
 
