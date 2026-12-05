@@ -1439,7 +1439,7 @@ static void test_record_wealth_own_axis() {
         std::int32_t gear = 0;
         bool gun = false;
         for (const ItemSlot& s : pool.inventory(id).slots) {
-            if (s.item == kInvalidItem || s.item == kItemRuble || !item_valid(s.item))
+            if (s.item == kInvalidItem || !item_valid(s.item) || item_def(s.item).parPct != 0)
                 continue;
             gear += item_def(s.item).value * static_cast<std::int32_t>(s.count);
             if (ranged_for_item(s.item) && !ranged_is_thrown(s.item)) gun = true;

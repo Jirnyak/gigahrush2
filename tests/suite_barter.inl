@@ -3,8 +3,8 @@ namespace barter_detail {
 // A goods row with a real price and a stack: barter math is exercised on it.
 inline ItemId priced_goods(std::int32_t minValue, std::uint16_t minStack) {
     for (const ItemId i : item_rows()) {
-        if (i == kItemRuble) continue;
         const ItemDef& d = item_def(i);
+        if (d.parPct != 0) continue;
         if (d.value >= minValue && d.stackMax >= minStack) return i;
     }
     return kInvalidItem;
@@ -16,77 +16,66 @@ inline bool same_inventory(const Inventory& a, const Inventory& b) {
 
 } // namespace barter_detail
 
-static void barter_cash_settles_the_difference() {
+static void barter_marked_money_covers() {
     using namespace barter_detail;
     const BarterTerms t = barter_terms_for(Faction::Citizens);
     const ItemId goods = priced_goods(100, 4);
-    CHECK(goods != kInvalidItem);
+    const ItemId rub = money_unit();
+    CHECK(goods != kInvalidItem && rub != kInvalidItem);
     const std::int64_t face = item_def(goods).value;
+    const std::int64_t cost = face * 4 * 1150 / 1000;
 
-    // The partner offers 4 of the goods; the player marks them and nothing else.
     Inventory mine, theirs;
-    CHECK(inventory_give(mine, kItemRuble, 65535) == 0);
+    mine.slots[0] = ItemSlot{rub, static_cast<std::uint16_t>(cost)};
+    mine.slots[1] = ItemSlot{rub, 1000};
     theirs.slots[0] = ItemSlot{goods, 4};
 
-    const BarterPreview p =
-        barter_preview(mine, nullptr, theirs, nullptr, 0ull, 1ull, t);
-    CHECK(p.anyMarked);
-    CHECK(p.takeCost == face * 4 * 1150 / 1000);   // charge rate, truncated
-    CHECK(p.givePay == 0);
-    CHECK(p.cash == p.takeCost);                    // the player owes it all
-    CHECK(p.covered);                               // ...and can pay
+    BarterPreview p = barter_preview(mine, nullptr, theirs, nullptr, 0ull, 1ull, t);
+    CHECK(p.takeCost == cost);
+    CHECK(p.cash == cost);
+    CHECK(!p.covered);
+    CHECK(!p.ok);
+
+    p = barter_preview(mine, nullptr, theirs, nullptr, 1ull, 1ull, t);
+    CHECK(p.givePay == cost);
+    CHECK(p.cash == 0);
     CHECK(p.ok);
 
-    const BarterPreview done =
-        barter_commit(mine, nullptr, theirs, nullptr, 0ull, 1ull, t);
+    const BarterPreview done = barter_commit(mine, nullptr, theirs, nullptr, 1ull, 1ull, t);
     CHECK(done.ok);
-    // The goods arrived, the exact cash left, the partner holds it now.
-    std::int64_t myGoods = 0, myRub = 0, theirRub = 0;
-    for (const ItemSlot& s : mine.slots) {
-        if (s.item == goods) myGoods += s.count;
-        if (s.item == kItemRuble) myRub += s.count;
-    }
-    for (const ItemSlot& s : theirs.slots)
-        if (s.item == kItemRuble) theirRub += s.count;
+    std::int64_t myGoods = 0;
+    for (const ItemSlot& sl : mine.slots)
+        if (sl.item == goods) myGoods += sl.count;
     CHECK(myGoods == 4);
-    CHECK(myRub == 65535 - p.takeCost);
-    CHECK(theirRub == p.takeCost);
+    CHECK(inventory_money(mine) == 1000);
+    CHECK(inventory_money(theirs) == cost);
 }
 
-static void barter_liquidity_is_physical() {
+static void barter_no_change() {
     using namespace barter_detail;
     const BarterTerms t = barter_terms_for(Faction::Citizens);
     const ItemId goods = priced_goods(1000, 1);
-    CHECK(goods != kInvalidItem);
+    const ItemId rub = money_unit();
+    CHECK(goods != kInvalidItem && rub != kInvalidItem);
     const std::int64_t pay = item_def(goods).value * 850 / 1000;
 
-    // The player offers the valuable; the partner holds LESS cash than it pays.
     Inventory mine, theirs;
     mine.slots[0] = ItemSlot{goods, 1};
-    CHECK(inventory_give(theirs, kItemRuble,
-                         static_cast<std::uint16_t>(pay - 1)) == 0);
-
+    theirs.slots[0] = ItemSlot{rub, static_cast<std::uint16_t>(pay + 1)};
     const Inventory mine0 = mine, theirs0 = theirs;
-    BarterPreview p = barter_preview(mine, nullptr, theirs, nullptr, 1ull, 0ull, t);
-    CHECK(p.cash == -pay);          // the partner owes
-    CHECK(p.debtorRub == pay - 1);  // ...and is one ruble short
-    CHECK(!p.covered);
-    CHECK(!p.ok);
-    // Commit refuses and moves NOTHING — the reference's P0 (a rich buyer
-    // without a liquidity cap) closed by physics: this buyer is simply poor.
-    p = barter_commit(mine, nullptr, theirs, nullptr, 1ull, 0ull, t);
+
+    BarterPreview p = barter_commit(mine, nullptr, theirs, nullptr, 1ull, 1ull, t);
+    CHECK(p.cash == 1);
     CHECK(!p.ok);
     CHECK(same_inventory(mine, mine0));
     CHECK(same_inventory(theirs, theirs0));
 
-    // Hand the partner one more ruble and the same deal signs.
-    CHECK(inventory_give(theirs, kItemRuble, 1) == 0);
-    p = barter_commit(mine, nullptr, theirs, nullptr, 1ull, 0ull, t);
+    theirs.slots[0] = ItemSlot{rub, static_cast<std::uint16_t>(pay - 1)};
+    p = barter_commit(mine, nullptr, theirs, nullptr, 1ull, 1ull, t);
     CHECK(p.ok);
-    std::int64_t myRub = 0;
-    for (const ItemSlot& s : mine.slots)
-        if (s.item == kItemRuble) myRub += s.count;
-    CHECK(myRub == pay);            // paid in full, in physical rubles
+    CHECK(p.cash == -1);
+    CHECK(inventory_money(mine) == pay - 1);
+    CHECK(inventory_money(theirs) == 0);
 }
 
 static void barter_money_at_par() {
@@ -94,8 +83,8 @@ static void barter_money_at_par() {
     Inventory mine, theirs;
     // Marking a ruble stack IS legal and counts at par — otherwise making
     // change would tax itself and two marked rubles would buy one of goods.
-    mine.slots[0] = ItemSlot{kItemRuble, 100};
-    theirs.slots[0] = ItemSlot{kItemRuble, 100};
+    mine.slots[0] = ItemSlot{money_unit(), 100};
+    theirs.slots[0] = ItemSlot{money_unit(), 100};
     const BarterPreview p =
         barter_preview(mine, nullptr, theirs, nullptr, 1ull, 1ull, t);
     CHECK(p.takeCost == 100);   // not 115
@@ -117,7 +106,7 @@ static void barter_worn_gear_is_blocked() {
 
     Inventory mine, theirs;
     mine.slots[3] = ItemSlot{wpn, 1};
-    CHECK(inventory_give(theirs, kItemRuble, 60000) == 0);
+    CHECK(inventory_give(theirs, money_unit(), 60000) == 0);
     Equipped eq{};
     CHECK(equip_item(mine, eq, 3));
 
@@ -143,7 +132,7 @@ static void barter_full_bag_aborts_whole() {
     const ItemId goods = priced_goods(30, 1);
     ItemId filler = kInvalidItem;
     for (const ItemId i : item_rows())
-        if (i != goods && i != kItemRuble && item_def(i).stackMax == 1) {
+        if (i != goods && item_def(i).parPct == 0 && item_def(i).stackMax == 1) {
             filler = i;
             break;
         }
@@ -151,13 +140,13 @@ static void barter_full_bag_aborts_whole() {
 
     Inventory mine, theirs;
     for (int i = 0; i < kInvSlots - 1; ++i) mine.slots[i] = ItemSlot{filler, 1};
-    mine.slots[kInvSlots - 1] = ItemSlot{kItemRuble, 60000};
+    mine.slots[kInvSlots - 1] = ItemSlot{money_unit(), 60000};
     theirs.slots[0] = ItemSlot{goods, 1};
     theirs.slots[1] = ItemSlot{goods, 1};
 
     const Inventory mine0 = mine, theirs0 = theirs;
     const BarterPreview p =
-        barter_commit(mine, nullptr, theirs, nullptr, 0ull, 3ull, t);
+        barter_commit(mine, nullptr, theirs, nullptr, 1ull << (kInvSlots - 1), 3ull, t);
     CHECK(!p.ok);
     CHECK(same_inventory(mine, mine0));
     CHECK(same_inventory(theirs, theirs0));
@@ -170,10 +159,10 @@ static void barter_condition_travels() {
     CHECK(goods != kInvalidItem);
     Inventory mine, theirs;
     theirs.slots[0] = ItemSlot{goods, 1, 77};   // a worn instance
-    CHECK(inventory_give(mine, kItemRuble, 60000) == 0);
+    CHECK(inventory_give(mine, money_unit(), 60000) == 0);
 
     const BarterPreview p =
-        barter_commit(mine, nullptr, theirs, nullptr, 0ull, 1ull, t);
+        barter_commit(mine, nullptr, theirs, nullptr, 1ull, 1ull, t);
     CHECK(p.ok);
     bool found = false;
     for (const ItemSlot& s : mine.slots)
@@ -197,7 +186,7 @@ static void barter_crowd_has_pockets() {
         bool goods = false;
         for (const ItemSlot& sl : inv.slots) {
             if (!item_valid(sl.item) || sl.count == 0) continue;
-            if (sl.item == kItemRuble) {
+            if (item_def(sl.item).parPct != 0) {
                 ++withCash;
                 cashTotal += sl.count;
                 continue;
@@ -244,21 +233,21 @@ static void barter_round_trip_conserves_value() {
     Inventory ti;
     ItemId goods = kInvalidItem;
     for (const ItemId i : item_rows())
-        if (i != kItemRuble && item_def(i).value >= 20 && item_def(i).stackMax >= 10) {
+        if (item_def(i).parPct == 0 && item_def(i).value >= 20 && item_def(i).stackMax >= 10) {
             goods = i;
             break;
         }
     CHECK(goods != kInvalidItem);
     if (goods == kInvalidItem) return;
     ti.slots[0] = ItemSlot{goods, 10};
-    CHECK(inventory_give(ti, kItemRuble, 5000) == 0);
+    CHECK(inventory_give(ti, money_unit(), 5000) == 0);
     Inventory mine;
-    CHECK(inventory_give(mine, kItemRuble, 5000) == 0);
+    CHECK(inventory_give(mine, money_unit(), 5000) == 0);
     const std::int32_t worth0 = inventory_value(mine);
     const BarterTerms terms = barter_terms_for(Faction::Citizens);
-    const BarterPreview buy = barter_commit(mine, nullptr, ti, nullptr, 0ull, 1ull, terms);
+    const BarterPreview buy = barter_commit(mine, nullptr, ti, nullptr, 1ull, 1ull, terms);
     CHECK(buy.ok);
-    CHECK(buy.cash > 0);
+    CHECK(buy.cash < 0);
     std::uint64_t sellMark = 0;
     for (int i = 0; i < kInvSlots; ++i)
         if (mine.slots[i].item == goods) {
@@ -275,13 +264,13 @@ static void barter_round_trip_conserves_value() {
 static void test_barter_all() {
     barter_round_trip_conserves_value();
     barter_crowd_has_pockets();
-    barter_cash_settles_the_difference();
-    barter_liquidity_is_physical();
+    barter_marked_money_covers();
+    barter_no_change();
     barter_money_at_par();
     barter_worn_gear_is_blocked();
     barter_full_bag_aborts_whole();
     barter_condition_travels();
     std::fprintf(stderr,
-                 "[barter] deal laws hold: auto-cash, physical liquidity, "
+                 "[barter] deal laws hold: marked money covers, no change, "
                  "par money, worn-gear block, atomicity, wear rides\n");
 }

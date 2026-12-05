@@ -754,7 +754,7 @@ void floor_records_survive_a_restart() {
         reg.emplace<Corpse>(ce, c);
         Container cb{};
         cb.inv.slots[0] = ItemSlot{item_of_row(40), 2, 200};
-        cb.inv.slots[1] = ItemSlot{kItemRuble, 650, 255};
+        cb.inv.slots[1] = ItemSlot{money_unit(), 650, 255};
         reg.emplace<Container>(ce, cb);
     }
 
@@ -857,7 +857,7 @@ void floor_records_survive_a_restart() {
             const Inventory& ci = reg.get<const Container>(e).inv;
             CHECK(ci.slots[0].item == item_of_row(40) && ci.slots[0].count == 2 &&
                   ci.slots[0].condition == 200);
-            CHECK(ci.slots[1].item == kItemRuble && ci.slots[1].count == 650);
+            CHECK(ci.slots[1].item == money_unit() && ci.slots[1].count == 650);
             CHECK(t.pos.x == corpsePos.x && t.pos.y == corpsePos.y &&
                   t.pos.z == corpsePos.z);
         }

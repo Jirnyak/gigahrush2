@@ -72,7 +72,7 @@ PartnerProbe probe_partner(const ConvContext& ctx) {
         if (melee_for_item(s.item) != nullptr || ranged_for_item(s.item) != nullptr)
             p.hasWeapon = true;
     }
-    p.cash = inventory_count(inv, kItemRuble);
+    p.cash = inventory_money(inv);
     return p;
 }
 
@@ -302,7 +302,7 @@ ConvAction dice_activate(ConvContext& ctx) {
     if (const auto* nr = ctx.reg->try_get<NpcRef>(ctx.player))
         if (ctx.pool->valid(nr->id)) playerId = nr->id;
     if (playerId == kInvalidNpc) return a;
-    if (inventory_count(ctx.pool->inventory(playerId), kItemRuble) < stake) {
+    if (inventory_money(ctx.pool->inventory(playerId)) < stake) {
         a.kind = ConvActionKind::Line;
         a.line = "Тебе нечем крыть его ставку.";
         return a;

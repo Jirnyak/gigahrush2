@@ -154,7 +154,7 @@ void feud_spawns_no_bullets() {
 std::int32_t bag_value(const Inventory& inv) {
     std::int32_t v = 0;
     for (const ItemSlot& sl : inv.slots)
-        if (item_valid(sl.item) && sl.count > 0 && sl.item != kItemRuble)
+        if (item_valid(sl.item) && sl.count > 0 && item_def(sl.item).parPct == 0)
             v += item_def(sl.item).value * sl.count;
     return v;
 }

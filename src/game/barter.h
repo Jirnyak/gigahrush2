@@ -20,9 +20,8 @@ BarterTerms barter_terms_for(Faction who);
 struct BarterPreview {
     std::int64_t takeCost = 0;   // marked partner slots, at charge rate
     std::int64_t givePay = 0;    // marked own slots, at pay rate
-    std::int64_t cash = 0;       // takeCost - givePay: >0 player owes, <0 partner owes
-    std::int64_t debtorRub = 0;  // rubles the debtor actually holds (unmarked)
-    bool covered = false;        // the debtor can pay `|cash|` in physical rubles
+    std::int64_t cash = 0;       // takeCost - givePay - creditUsed: >0 не хватает, <0 переплата
+    bool covered = false;        // cash <= 0: отдано (с кредитом) не меньше взятого
     bool equippedBlocked = false;  // a marked slot is currently worn
     bool anyMarked = false;      // at least one slot marked on either side
     bool ok = false;             // anyMarked && covered && !equippedBlocked

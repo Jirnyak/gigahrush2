@@ -12,13 +12,13 @@ constexpr std::uint16_t e3(float mult) {
     return static_cast<std::uint16_t>(mult * 1000.0f + 0.5f);
 }
 
-// Value of one marked slot under a multiplier — rubles at par, goods at rate.
 std::int64_t slot_value(const ItemSlot& s, std::uint16_t multE3) {
     if (!item_valid(s.item) || s.count == 0) return 0;
-    const std::int64_t face = static_cast<std::int64_t>(item_def(s.item).value) *
+    const ItemDef& d = item_def(s.item);
+    const std::int64_t face = static_cast<std::int64_t>(d.value) *
                               static_cast<std::int64_t>(s.count);
-    if (s.item == kItemRuble) return face;   // money is exempt from the spread
-    return face * multE3 / 1000;
+    const std::int64_t par = d.parPct;
+    return face * (par * 1000 + (100 - par) * multE3) / 100000;
 }
 
 // Is slot `idx` currently one of the wearer's equip decisions?
@@ -91,11 +91,7 @@ BarterPreview barter_preview(const Inventory& own, const Equipped* ownEq,
     }
     p.equippedBlocked = any_marked_equipped(ownEq, ownMarks) ||
                         any_marked_equipped(theirEq, theirMarks);
-    // The debtor pays with what it physically holds — outside the offer.
-    p.debtorRub = p.cash > 0 ? inventory_count(own, kItemRuble, ownMarks)
-                             : inventory_count(their, kItemRuble, theirMarks);
-    const std::int64_t owed = p.cash > 0 ? p.cash : -p.cash;
-    p.covered = p.debtorRub >= owed;
+    p.covered = p.cash <= 0;
     p.ok = p.anyMarked && p.covered && !p.equippedBlocked;
     return p;
 }
@@ -115,19 +111,13 @@ BarterPreview barter_commit(Inventory& own, const Equipped* ownEq,
     Inventory theirStage = their;
 
     // Goods first: extract both sides before inserting, so swapped slots vacate
-    // room for the counter-offer and for change even on 64/64 full bags.
+    // room for the counter-offer even on 64/64 full bags.
     ItemSlot ownOffer[kInvSlots]{};
     ItemSlot theirOffer[kInvSlots]{};
     const int nOwn = take_marked(ownStage, ownMarks, ownOffer);
     const int nTheir = take_marked(theirStage, theirMarks, theirOffer);
-    bool good = place_taken(theirStage, ownOffer, nOwn) &&
-                place_taken(ownStage, theirOffer, nTheir);
-    if (good) {
-        // сдача — из непомеченных слотов, как считало превью: помеченные рубли уже ушли товаром
-        good = p.cash > 0
-                   ? inventory_move(ownStage, theirStage, kItemRuble, p.cash, ownMarks) == p.cash
-                   : inventory_move(theirStage, ownStage, kItemRuble, -p.cash, theirMarks) == -p.cash;
-    }
+    const bool good = place_taken(theirStage, ownOffer, nOwn) &&
+                      place_taken(ownStage, theirOffer, nTheir);
     if (!good) {
         p.ok = false;   // a stack did not fit: report, touch nothing
         p.covered = false;

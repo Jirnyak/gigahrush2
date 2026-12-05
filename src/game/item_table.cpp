@@ -20,7 +20,6 @@ constexpr std::uint8_t u8(EquipSlot v) { return static_cast<std::uint8_t>(v); }
 constexpr std::uint8_t u8(UseEffect v) { return static_cast<std::uint8_t>(v); }
 } // namespace
 
-const ItemId kItemRuble = ItemId{342u};
 const ItemId kItemDiceBone = ItemId{117u};
 
 const std::array<ItemDef, kItemCount> kItemTable = {{
@@ -1391,7 +1390,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     // [341] id 342  ruble  (1 g)
     ItemDef{ 1, 1, 0, 0, 65535, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             u8(UseEffect::None), {0, 0, 0, 0, 0, 0}, 0 },
+             u8(UseEffect::None), {0, 0, 0, 0, 0, 0}, 100 },
     // [342] id 343  rusty_rake  (2200 g)
     ItemDef{ 18, 2200, 450, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),

@@ -27,8 +27,7 @@ void tally(LootTally& t, const Inventory& inv) {
     ++t.rolls;
     const std::int32_t v = inventory_value(inv);
     t.rub += v;
-    t.cash += static_cast<double>(inventory_count(inv, kItemRuble)) *
-              item_def(kItemRuble).value;
+    t.cash += static_cast<double>(inventory_money(inv));
     if (v == 0) ++t.empty;
     bool gun = false, ammo = false;
     for (const ItemSlot& s : inv.slots) {

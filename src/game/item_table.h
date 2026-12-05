@@ -13,8 +13,6 @@
 
 namespace giga::game {
 
-extern const ItemId kItemRuble;
-
 extern const ItemId kItemDiceBone;
 
 enum class ItemCategory : std::uint8_t {
@@ -59,7 +57,7 @@ struct ItemDef {
     std::uint8_t equipSlot;     // 19  EquipSlot
     std::uint8_t useEffect;     // 20  UseEffect
     std::int8_t resist[kItemResistChannels];  // 21..26, armour
-    std::uint8_t pad_;          // 27  align-4 tail padding (explicit)
+    std::uint8_t parPct;        // 27  доля наценки торговца, которую вещь снимает (100 — деньги)
 };
 static_assert(sizeof(ItemDef) == 28, "ItemDef is a tight 28-byte row");
 static_assert(alignof(ItemDef) == 4);
@@ -140,6 +138,22 @@ std::uint16_t inventory_give(Inventory& inv, ItemId id, std::uint16_t count,
 
 std::int64_t inventory_move(Inventory& from, Inventory& to, ItemId item,
                             std::int64_t n, std::uint64_t skip = 0);
+
+inline std::int64_t inventory_money(const Inventory& inv, std::uint64_t skip = 0) {
+    std::int64_t v = 0;
+    for (int i = 0; i < kInvSlots; ++i) {
+        const ItemSlot& s = inv.slots[i];
+        if ((skip >> i) & 1u || s.count == 0 || !item_valid(s.item)) continue;
+        const ItemDef& d = item_def(s.item);
+        v += static_cast<std::int64_t>(d.value) * s.count * d.parPct / 100;
+    }
+    return v;
+}
+
+ItemId money_unit();
+
+std::int64_t money_move(Inventory& from, Inventory& to, std::int64_t value,
+                        std::uint64_t skip = 0);
 
 inline std::uint32_t inventory_mass_g(const Inventory& inv) {
     std::uint32_t g = 0;

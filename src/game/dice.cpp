@@ -21,8 +21,8 @@ void settle(DiceGame& g, NpcPool& pool) {
     Inventory& pv = pool.inventory(g.player);
     Inventory& nv = pool.inventory(g.npc);
     g.paid = static_cast<std::int32_t>(
-        g.winner == DiceWinner::Player ? inventory_move(nv, pv, kItemRuble, g.stake)
-                                       : inventory_move(pv, nv, kItemRuble, g.stake));
+        g.winner == DiceWinner::Player ? money_move(nv, pv, g.stake)
+                                       : money_move(pv, nv, g.stake));
 }
 
 DiceWinner winner_for(std::int32_t player, std::int32_t npc) {
@@ -38,7 +38,7 @@ DiceWinner winner_for(std::int32_t player, std::int32_t npc) {
 } // namespace
 
 std::int32_t dice_stake_for(const NpcPool& pool, NpcId npc) {
-    const std::int64_t money = inventory_count(pool.inventory(npc), kItemRuble);
+    const std::int64_t money = inventory_money(pool.inventory(npc));
     if (money <= 0) return 0;
     const std::int64_t stake = money / 10;
     return static_cast<std::int32_t>(stake < 1 ? 1 : stake);
@@ -48,7 +48,7 @@ bool dice_start(DiceGame& g, const NpcPool& pool, NpcId player, NpcId npc,
                 std::uint32_t seed) {
     const std::int32_t stake = dice_stake_for(pool, npc);
     if (stake <= 0) return false;                              // partner broke
-    if (inventory_count(pool.inventory(player), kItemRuble) < stake) return false;  // you broke
+    if (inventory_money(pool.inventory(player)) < stake) return false;  // you broke
     g = DiceGame{};
     g.npc = npc;
     g.player = player;

@@ -5519,7 +5519,7 @@ int main(int argc, char** argv) {
                                 for (int i = 0; i < game::kInvSlots; ++i) {
                                     const game::ItemSlot& sl = aInv.slots[i];
                                     if (sl.count == 0 || !game::item_valid(sl.item) ||
-                                        sl.item == game::kItemRuble)
+                                        game::item_def(sl.item).parPct != 0)
                                         continue;
                                     if (aEq != nullptr && (aEq->handL == i || aEq->handR == i ||
                                                            aEq->armor == i))
@@ -5533,7 +5533,7 @@ int main(int argc, char** argv) {
                                 if (pickSlot >= 0) {
                                     const game::ItemId took = aInv.slots[pickSlot].item;
                                     game::Inventory& mInv = pool.inventory(me);
-                                    const std::int64_t rub0 = game::inventory_count(mInv, game::kItemRuble);
+                                    const std::int64_t rub0 = game::inventory_money(mInv);
                                     const game::BarterPreview bp = game::barter_commit(
                                         mInv, reg.try_get<game::Equipped>(player), aInv, aEq, 0,
                                         1ull << pickSlot, terms, debt0);
@@ -5550,8 +5550,7 @@ int main(int argc, char** argv) {
                                                  static_cast<long long>(
                                                      game::desire_debt(g_desires, aH, meH)),
                                                  static_cast<long long>(rub0),
-                                                 static_cast<long long>(game::inventory_count(
-                                                     mInv, game::kItemRuble)));
+                                                 static_cast<long long>(game::inventory_money(mInv)));
                                 }
                                 talk(aBody, aId);
                                 shotZhelaniePending = true;
@@ -8225,33 +8224,33 @@ int main(int argc, char** argv) {
                     } else if (!bpv.covered) {
                         std::snprintf(
                             dealLine, sizeof dealLine,
-                            "ВЗЯТЬ %lld | ДАТЬ %lld | %s не хватает %lld руб",
+                            "ВЗЯТЬ %lld | ДАТЬ %lld | не хватает %lld руб — добавь на весы",
                             static_cast<long long>(bpv.takeCost),
                             static_cast<long long>(bpv.givePay),
-                            bpv.cash > 0 ? "тебе" : "ему",
-                            static_cast<long long>(
-                                (bpv.cash > 0 ? bpv.cash : -bpv.cash) -
-                                bpv.debtorRub));
+                            static_cast<long long>(bpv.cash));
                     } else if (bpv.creditUsed > 0) {
                         std::snprintf(
                             dealLine, sizeof dealLine,
-                            "ВЗЯТЬ %lld | ДАТЬ %lld | в счёт долга %lld из %lld | "
-                            "доплата %lld руб с тебя — T подписать",
-                            static_cast<long long>(bpv.takeCost),
-                            static_cast<long long>(bpv.givePay),
-                            static_cast<long long>(bpv.creditUsed),
-                            static_cast<long long>(barterCredit),
-                            static_cast<long long>(bpv.cash));
-                    } else {
-                        std::snprintf(
-                            dealLine, sizeof dealLine,
-                            "ВЗЯТЬ %lld | ДАТЬ %lld | доплата %lld руб %s — "
+                            "ВЗЯТЬ %lld | ДАТЬ %lld | в счёт долга %lld из %lld — "
                             "T подписать",
                             static_cast<long long>(bpv.takeCost),
                             static_cast<long long>(bpv.givePay),
-                            static_cast<long long>(bpv.cash > 0 ? bpv.cash
-                                                                : -bpv.cash),
-                            bpv.cash >= 0 ? "с тебя" : "тебе");
+                            static_cast<long long>(bpv.creditUsed),
+                            static_cast<long long>(barterCredit));
+                    } else if (bpv.cash < 0) {
+                        std::snprintf(
+                            dealLine, sizeof dealLine,
+                            "ВЗЯТЬ %lld | ДАТЬ %lld | переплата %lld руб, сдачи нет — "
+                            "T подписать",
+                            static_cast<long long>(bpv.takeCost),
+                            static_cast<long long>(bpv.givePay),
+                            static_cast<long long>(-bpv.cash));
+                    } else {
+                        std::snprintf(
+                            dealLine, sizeof dealLine,
+                            "ВЗЯТЬ %lld | ДАТЬ %lld — T подписать",
+                            static_cast<long long>(bpv.takeCost),
+                            static_cast<long long>(bpv.givePay));
                     }
                     policy.deal = true;
                     policy.ownMarks = barterOwnMarks;
@@ -8618,7 +8617,7 @@ int main(int argc, char** argv) {
             } else {
                 game::Inventory& binv = pool.inventory(nrb->id);
                 std::int32_t& account = pool.account(nrb->id);
-                const std::int64_t cash = game::inventory_count(binv, game::kItemRuble);
+                const std::int64_t cash = game::inventory_money(binv);
                 const auto* ia = reg.try_get<game::Interactable>(tellerEntity);
                 const TellerUiRequest br = teller_ui_draw(
                     account, cash,

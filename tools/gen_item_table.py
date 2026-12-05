@@ -236,7 +236,7 @@ def main():
             "    // [%d] id %d  %s  (%d g)\n"
             "    ItemDef{ %d, %d, %d, %d, %d, %d, %d,\n"
             "             u8(ItemCategory::%s), u8(EquipSlot::%s),\n"
-            "             u8(UseEffect::%s), {%s}, 0 },"
+            "             u8(UseEffect::%s), {%s}, %d },"
             % (i, i + 1, r["id"], massG,
                num(r, "value_rub", i, 0, 2000000000),
                massG,
@@ -251,7 +251,8 @@ def main():
                light_id,
                cat, eq,
                ue,
-               ", ".join(str(x) for x in resists)))
+               ", ".join(str(x) for x in resists),
+               num(r, "par_pct", i, 0, 100) if (r.get("par_pct") or "").strip() else 0))
         vec = [0] * len(verbs)
         vec[verbs["profit"]] = min(num(r, "value_rub", i, 0, 2000000000), 32767)
         if ue in USE_VERB:
@@ -313,22 +314,21 @@ def main():
             sys.stderr.write("gen_item_table: NOTE %s values unused by any row: %s\n"
                              % (name, ", ".join(unused)))
 
-    # The money row is load-bearing for the barter economy ([item_table.h]
-    # kItemRuble): refuse a catalog without it rather than emitting a table the
-    # cash-roll paths cannot index.
     ids = [r["id"] for r in rows]
-    # Named ids the code addresses directly. Each is load-bearing for a system
-    # (money for barter, dice for the conversation game row) — refuse a catalog
-    # without them rather than emitting a table those systems cannot index.
+    # Деньги — не имя, а столбец par_pct (рубль не особенный, core-closure §Б12):
+    # касса выдаёт самую мелкую вещь с номиналом 100, без неё каталог негоден.
+    if not any((r.get("par_pct") or "").strip() == "100" for r in rows):
+        die("no row with par_pct 100 — the teller has no money unit to pay out")
+    # Named ids the code addresses directly (dice for the conversation game row) —
+    # refuse a catalog without them rather than emitting a table it cannot index.
     named = {}
-    for key in ("ruble", "dice_bone"):
+    for key in ("dice_bone",):
         if key not in ids:
             die("no '%s' row — a named-id consumer depends on it" % key)
         named[key] = ids.index(key) + 1   # ids are 1-based row indices
 
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(HEADER)
-        fh.write("const ItemId kItemRuble = ItemId{%du};\n" % named["ruble"])
         fh.write("const ItemId kItemDiceBone = ItemId{%du};\n\n" % named["dice_bone"])
         fh.write("const std::array<ItemDef, kItemCount> kItemTable = {{\n")
         fh.write("\n".join(out))

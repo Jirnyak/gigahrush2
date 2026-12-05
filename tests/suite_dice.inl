@@ -1,11 +1,6 @@
 namespace dice_detail {
 
-inline std::int64_t rub(const Inventory& inv) {
-    std::int64_t t = 0;
-    for (const ItemSlot& s : inv.slots)
-        if (s.item == kItemRuble && s.count > 0) t += s.count;
-    return t;
-}
+inline std::int64_t rub(const Inventory& inv) { return inventory_money(inv); }
 
 struct DiceFixture {
     NpcPool pool;
@@ -14,8 +9,8 @@ struct DiceFixture {
         pool.init();
         me = pool.spawn();
         them = pool.spawn();
-        if (myRub) inventory_give(pool.inventory(me), kItemRuble, myRub);
-        if (theirRub) inventory_give(pool.inventory(them), kItemRuble, theirRub);
+        if (myRub) inventory_give(pool.inventory(me), money_unit(), myRub);
+        if (theirRub) inventory_give(pool.inventory(them), money_unit(), theirRub);
     }
 };
 
@@ -153,7 +148,7 @@ static void dice_settle_is_physical() {
     CHECK(g.stake == 100);
     // Drain my purse mid-game (spent at the table next door, say).
     f.pool.inventory(f.me).clear();
-    inventory_give(f.pool.inventory(f.me), kItemRuble, 3);
+    inventory_give(f.pool.inventory(f.me), money_unit(), 3);
     dice_roll(g, f.pool);
     dice_surrender(g, f.pool);
     CHECK(g.winner == DiceWinner::Npc);
