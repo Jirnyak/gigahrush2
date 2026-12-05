@@ -51,6 +51,8 @@ constexpr std::uint32_t request_bit(ConsoleRequest r) {
     return 1u << static_cast<std::uint32_t>(r);
 }
 
+enum class DealVerb : std::uint8_t { None = 0, Give, Take, Sign };
+
 struct ConsoleContext {
     static constexpr int kNoRequest = 0x7fffffff;
 
@@ -90,6 +92,10 @@ struct ConsoleContext {
     ItemId useItem = kInvalidItem;
 
     int convAnswer = -1;
+
+    DealVerb dealVerb = DealVerb::None;
+    ItemId dealItem = kInvalidItem;
+    std::int32_t dealN = 0;
 
     std::uint32_t waitTicks = 0;
 

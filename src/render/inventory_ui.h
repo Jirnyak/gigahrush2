@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <limits>
 
 #include "game/equip.h"
 #include "game/inventory.h"
@@ -8,14 +9,18 @@
 
 namespace giga {
 
+inline constexpr std::int32_t kWholeStack = std::numeric_limits<std::uint16_t>::max();
+
 struct InvUiRequest {
     enum class Kind : std::uint8_t {
         None, Equip, Unequip, Use, Drop, Repair, Take, Give, TakeAll,
-        MarkOwn, MarkOther, Commit
+        Offer, Commit
     };
     Kind kind = Kind::None;
     std::uint8_t slot = 0;               // индекс клетки 0..63
     game::EquipSlot eqSlot = game::EquipSlot::None;  // для Unequip
+    bool other = false;
+    std::int32_t n = 0;
 };
 
 struct InvUiState {
@@ -39,8 +44,8 @@ struct InvUiPolicy {
     bool allowDrop = true;
     bool allowRepair = true;  // починка у станции рецепта ([craft.h])
     bool deal = false;
-    std::uint64_t ownMarks = 0;    // бит k — клетка k своей сетки в оффере
-    std::uint64_t otherMarks = 0;  // ...и чужой
+    const std::uint16_t* ownQty = nullptr;
+    const std::uint16_t* otherQty = nullptr;
     const char* dealLine = nullptr;  // строка баланса; амбер при dealOk
     bool dealOk = false;             // сделка подписуема (красит строку/T)
     const game::ItemInstances* instances = nullptr;

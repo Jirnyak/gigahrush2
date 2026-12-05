@@ -6,45 +6,37 @@ namespace giga::game {
 
 namespace {
 
-// E3 int of a float multiplier authored in vendor.h. Truncation is the same
-// coarseness vendor.h documented for integer roubles; sell < buy survives it.
 constexpr std::uint16_t e3(float mult) {
     return static_cast<std::uint16_t>(mult * 1000.0f + 0.5f);
 }
 
-std::int64_t slot_value(const ItemSlot& s, std::uint16_t multE3) {
-    if (!item_valid(s.item) || s.count == 0) return 0;
-    const ItemDef& d = item_def(s.item);
-    const std::int64_t face = static_cast<std::int64_t>(d.value) *
-                              static_cast<std::int64_t>(s.count);
+constexpr std::size_t side_ix(BarterSide s) { return static_cast<std::size_t>(s); }
+
+std::int64_t lot_value(ItemId item, std::uint16_t n, std::uint16_t multE3) {
+    if (!item_valid(item) || n == 0) return 0;
+    const ItemDef& d = item_def(item);
+    const std::int64_t face = static_cast<std::int64_t>(d.value) * static_cast<std::int64_t>(n);
     const std::int64_t par = d.parPct;
     return face * (par * 1000 + (100 - par) * multE3) / 100000;
 }
 
-// Is slot `idx` currently one of the wearer's equip decisions?
 bool slot_equipped(const Equipped* eq, int idx) {
     if (!eq) return false;
     return eq->handL == idx || eq->armor == idx || eq->handR == idx;
 }
 
-bool any_marked_equipped(const Equipped* eq, std::uint64_t marks) {
-    if (!eq) return false;
-    for (int i = 0; i < kInvSlots; ++i)
-        if (((marks >> i) & 1u) && slot_equipped(eq, i)) return true;
-    return false;
-}
-
-int take_marked(Inventory& from, std::uint64_t marks,
-                ItemSlot (&out)[kInvSlots]) {
-    int n = 0;
+int take_offered(Inventory& from, const BarterOffer& o, BarterSide side,
+                 ItemSlot (&out)[kInvSlots]) {
+    int k = 0;
     for (int i = 0; i < kInvSlots; ++i) {
-        if (!((marks >> i) & 1u)) continue;
+        const std::uint16_t n = barter_offered(o, side, from, i);
+        if (n == 0) continue;
         ItemSlot& s = from.slots[i];
-        if (!item_valid(s.item) || s.count == 0) continue;   // stale mark: skip
-        out[n++] = s;
-        s = ItemSlot{};
+        out[k++] = ItemSlot{s.item, n, s.condition};
+        s.count = static_cast<std::uint16_t>(s.count - n);
+        if (s.count == 0) s = ItemSlot{};
     }
-    return n;
+    return k;
 }
 
 bool place_taken(Inventory& to, const ItemSlot* items, int n) {
@@ -66,22 +58,46 @@ BarterTerms barter_terms_for(Faction who) {
     return t;
 }
 
+std::uint16_t barter_offered(const BarterOffer& o, BarterSide side, const Inventory& inv,
+                             int slot) {
+    if (slot < 0 || slot >= kInvSlots || side == BarterSide::Count) return 0;
+    const BarterLine& l = o.line[side_ix(side)][slot];
+    const ItemSlot& s = inv.slots[slot];
+    if (l.n == 0 || l.item != s.item || !item_valid(s.item)) return 0;
+    return l.n < s.count ? l.n : s.count;
+}
+
+std::uint16_t barter_offer_step(BarterOffer& o, BarterSide side, const Inventory& inv,
+                                int slot, std::int32_t delta) {
+    if (slot < 0 || slot >= kInvSlots || side == BarterSide::Count) return 0;
+    BarterLine& l = o.line[side_ix(side)][slot];
+    const ItemSlot& s = inv.slots[slot];
+    if (!item_valid(s.item) || s.count == 0) {
+        l = BarterLine{};
+        return 0;
+    }
+    std::int32_t n = static_cast<std::int32_t>(barter_offered(o, side, inv, slot)) + delta;
+    if (n < 0) n = 0;
+    if (n > s.count) n = s.count;
+    l = n > 0 ? BarterLine{s.item, static_cast<std::uint16_t>(n)} : BarterLine{};
+    return static_cast<std::uint16_t>(n);
+}
+
 BarterPreview barter_preview(const Inventory& own, const Equipped* ownEq,
                              const Inventory& their, const Equipped* theirEq,
-                             std::uint64_t ownMarks, std::uint64_t theirMarks,
-                             const BarterTerms& terms, std::int64_t credit) {
+                             const BarterOffer& offer, const BarterTerms& terms,
+                             std::int64_t credit) {
     BarterPreview p;
-    auto occupied = [](const ItemSlot& s) {
-        return item_valid(s.item) && s.count > 0;
-    };
     for (int i = 0; i < kInvSlots; ++i) {
-        if ((theirMarks >> i) & 1u) {
-            if (occupied(their.slots[i])) p.anyMarked = true;
-            p.takeCost += slot_value(their.slots[i], terms.chargeMultE3);
+        if (const std::uint16_t n = barter_offered(offer, BarterSide::Their, their, i)) {
+            p.anyMarked = true;
+            p.takeCost += lot_value(their.slots[i].item, n, terms.chargeMultE3);
+            if (n == their.slots[i].count && slot_equipped(theirEq, i)) p.equippedBlocked = true;
         }
-        if ((ownMarks >> i) & 1u) {
-            if (occupied(own.slots[i])) p.anyMarked = true;
-            p.givePay += slot_value(own.slots[i], terms.payMultE3);
+        if (const std::uint16_t n = barter_offered(offer, BarterSide::Own, own, i)) {
+            p.anyMarked = true;
+            p.givePay += lot_value(own.slots[i].item, n, terms.payMultE3);
+            if (n == own.slots[i].count && slot_equipped(ownEq, i)) p.equippedBlocked = true;
         }
     }
     p.cash = p.takeCost - p.givePay;
@@ -89,8 +105,6 @@ BarterPreview barter_preview(const Inventory& own, const Equipped* ownEq,
         p.creditUsed = p.cash < credit ? p.cash : credit;
         p.cash -= p.creditUsed;
     }
-    p.equippedBlocked = any_marked_equipped(ownEq, ownMarks) ||
-                        any_marked_equipped(theirEq, theirMarks);
     p.covered = p.cash <= 0;
     p.ok = p.anyMarked && p.covered && !p.equippedBlocked;
     return p;
@@ -98,28 +112,23 @@ BarterPreview barter_preview(const Inventory& own, const Equipped* ownEq,
 
 BarterPreview barter_commit(Inventory& own, const Equipped* ownEq,
                             Inventory& their, const Equipped* theirEq,
-                            std::uint64_t ownMarks, std::uint64_t theirMarks,
-                            const BarterTerms& terms, std::int64_t credit) {
-    // The masks ARE the deal: price them here, so a caller cannot commit a
-    // preview that drifted from what the screen showed.
-    BarterPreview p = barter_preview(own, ownEq, their, theirEq, ownMarks,
-                                     theirMarks, terms, credit);
+                            const BarterOffer& offer, const BarterTerms& terms,
+                            std::int64_t credit) {
+    BarterPreview p = barter_preview(own, ownEq, their, theirEq, offer, terms, credit);
     if (!p.ok) return p;
 
-    // Stage on copies. 384 B each ([inventory.h]) — atomicity for a memcpy.
     Inventory ownStage = own;
     Inventory theirStage = their;
 
-    // Goods first: extract both sides before inserting, so swapped slots vacate
-    // room for the counter-offer even on 64/64 full bags.
+    // обе стороны сперва вынимаются, потом кладутся: на полной сумке 64/64 обмен освобождает место встречному
     ItemSlot ownOffer[kInvSlots]{};
     ItemSlot theirOffer[kInvSlots]{};
-    const int nOwn = take_marked(ownStage, ownMarks, ownOffer);
-    const int nTheir = take_marked(theirStage, theirMarks, theirOffer);
+    const int nOwn = take_offered(ownStage, offer, BarterSide::Own, ownOffer);
+    const int nTheir = take_offered(theirStage, offer, BarterSide::Their, theirOffer);
     const bool good = place_taken(theirStage, ownOffer, nOwn) &&
                       place_taken(ownStage, theirOffer, nTheir);
     if (!good) {
-        p.ok = false;   // a stack did not fit: report, touch nothing
+        p.ok = false;
         p.covered = false;
         return p;
     }

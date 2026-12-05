@@ -1337,6 +1337,47 @@ bool cmd_use(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     return true;
 }
 
+bool cmd_deal(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
+              std::size_t cap) {
+    if (argc >= 2 && text_eq(argv[1], "sign")) {
+        ctx.dealVerb = DealVerb::Sign;
+        put(out, cap, "deal sign — requested");
+        return true;
+    }
+    const bool give = argc >= 3 && text_eq(argv[1], "give");
+    const bool take = argc >= 3 && text_eq(argv[1], "take");
+    const ItemId item = give || take ? item_from_arg(argv[2]) : kInvalidItem;
+    long n = 1;
+    if (argc >= 4) {
+        char* end = nullptr;
+        n = std::strtol(argv[3], &end, 10);
+        if (end == argv[3] || (end && *end)) n = 0;
+    }
+    if (item == kInvalidItem || n == 0 || n < -65535 || n > 65535) {
+        put(out, cap,
+            "usage: deal give|take <item id> [n, минус — снять с весов] | deal sign");
+        return false;
+    }
+    ctx.dealVerb = give ? DealVerb::Give : DealVerb::Take;
+    ctx.dealItem = item;
+    ctx.dealN = static_cast<std::int32_t>(n);
+    if (out && cap)
+        std::snprintf(out, cap, "deal %s %s %+ld — requested", give ? "give" : "take",
+                      item_name(item), n);
+    return true;
+}
+
+std::uint32_t complete_deal(const ConsoleContext& ctx, int argIndex, const char* prefix,
+                            const char** out, std::uint32_t cap) {
+    if (argIndex == 2) return complete_item(ctx, 1, prefix, out, cap);
+    if (argIndex != 1 || !out) return 0;
+    static constexpr const char* kVerbs[] = {"give", "take", "sign"};
+    std::uint32_t n = 0;
+    for (const char* v : kVerbs)
+        if (n < cap && text_starts(v, prefix)) out[n++] = v;
+    return n;
+}
+
 bool cmd_answer(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
                 std::size_t cap) {
     char* end = nullptr;
@@ -1883,6 +1924,10 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"use", "use <item>",
                    "use an item from the pack (same door as the inventory key)",
                    cmd_use, complete_item});
+    ok &= con.add({"deal", "deal give|take <item> [n] | deal sign",
+                   "move n of an item onto the open deal's scales (minus takes back), "
+                   "or sign it (same requests as the deal window)",
+                   cmd_deal, complete_deal});
     ok &= con.add({"answer", "answer <n>",
                    "pick answer n of the open conversation (same request as a click)",
                    cmd_answer, nullptr});

@@ -29,9 +29,7 @@ bool container_mark_opened(Registry& reg, Entity e, Container& c);
 CondId container_lock(const Registry& reg, Entity e);
 
 std::uint16_t container_take_slot(Registry& reg, Entity box, Inventory& to,
-                                  int slot);
-// Положить ОДИН предмет из слота сумки в держатель; true — лёг (слот сумки
-// уменьшен на один).
-bool container_put_one(Registry& reg, Entity box, ItemSlot& from);
+                                  int slot, std::uint16_t want);
+std::uint16_t container_put(Registry& reg, Entity box, ItemSlot& from, std::uint16_t want);
 
 } // namespace giga::game

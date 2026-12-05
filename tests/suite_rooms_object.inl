@@ -343,13 +343,13 @@ static void test_rooms_supply_follows_every_transfer() {
     CHECK(fr.room_supply(room)[kVerbEat] > 0); // посылка
 
     Inventory bag;
-    CHECK(container_take_slot(reg, crate, bag, 0) == 3);
+    CHECK(container_take_slot(reg, crate, bag, 0, 3) == 3);
     CHECK(in_step());                                   // (1) взять слот
     int slot = -1;
     for (int i = 0; i < kInvSlots; ++i)
         if (bag.slots[i].item == bread) slot = i;
     CHECK(slot >= 0);
-    CHECK(container_put_one(reg, crate, bag.slots[slot]));
+    CHECK(container_put(reg, crate, bag.slots[slot], 1) == 1);
     CHECK(in_step());                                   // (2) положить один
     CHECK(spawn_pickup(reg, layer, inRoom, bread, 1, 255) != entt::null);
     CHECK(in_step());                                   // (3) бросить на пол

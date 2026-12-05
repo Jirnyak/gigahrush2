@@ -10,6 +10,16 @@ inline ItemId priced_goods(std::int32_t minValue, std::uint16_t minStack) {
     return kInvalidItem;
 }
 
+inline BarterOffer whole(const Inventory& own, std::uint64_t ownMask, const Inventory& their,
+                         std::uint64_t theirMask) {
+    BarterOffer o{};
+    for (int i = 0; i < kInvSlots; ++i) {
+        if ((ownMask >> i) & 1u) barter_offer_step(o, BarterSide::Own, own, i, 0xFFFF);
+        if ((theirMask >> i) & 1u) barter_offer_step(o, BarterSide::Their, their, i, 0xFFFF);
+    }
+    return o;
+}
+
 inline bool same_inventory(const Inventory& a, const Inventory& b) {
     return std::memcmp(&a, &b, sizeof(Inventory)) == 0;
 }
@@ -30,18 +40,18 @@ static void barter_marked_money_covers() {
     mine.slots[1] = ItemSlot{rub, 1000};
     theirs.slots[0] = ItemSlot{goods, 4};
 
-    BarterPreview p = barter_preview(mine, nullptr, theirs, nullptr, 0ull, 1ull, t);
+    BarterPreview p = barter_preview(mine, nullptr, theirs, nullptr, barter_detail::whole(mine, 0ull, theirs, 1ull), t);
     CHECK(p.takeCost == cost);
     CHECK(p.cash == cost);
     CHECK(!p.covered);
     CHECK(!p.ok);
 
-    p = barter_preview(mine, nullptr, theirs, nullptr, 1ull, 1ull, t);
+    p = barter_preview(mine, nullptr, theirs, nullptr, barter_detail::whole(mine, 1ull, theirs, 1ull), t);
     CHECK(p.givePay == cost);
     CHECK(p.cash == 0);
     CHECK(p.ok);
 
-    const BarterPreview done = barter_commit(mine, nullptr, theirs, nullptr, 1ull, 1ull, t);
+    const BarterPreview done = barter_commit(mine, nullptr, theirs, nullptr, barter_detail::whole(mine, 1ull, theirs, 1ull), t);
     CHECK(done.ok);
     std::int64_t myGoods = 0;
     for (const ItemSlot& sl : mine.slots)
@@ -64,14 +74,14 @@ static void barter_no_change() {
     theirs.slots[0] = ItemSlot{rub, static_cast<std::uint16_t>(pay + 1)};
     const Inventory mine0 = mine, theirs0 = theirs;
 
-    BarterPreview p = barter_commit(mine, nullptr, theirs, nullptr, 1ull, 1ull, t);
+    BarterPreview p = barter_commit(mine, nullptr, theirs, nullptr, barter_detail::whole(mine, 1ull, theirs, 1ull), t);
     CHECK(p.cash == 1);
     CHECK(!p.ok);
     CHECK(same_inventory(mine, mine0));
     CHECK(same_inventory(theirs, theirs0));
 
     theirs.slots[0] = ItemSlot{rub, static_cast<std::uint16_t>(pay - 1)};
-    p = barter_commit(mine, nullptr, theirs, nullptr, 1ull, 1ull, t);
+    p = barter_commit(mine, nullptr, theirs, nullptr, barter_detail::whole(mine, 1ull, theirs, 1ull), t);
     CHECK(p.ok);
     CHECK(p.cash == -1);
     CHECK(inventory_money(mine) == pay - 1);
@@ -86,7 +96,7 @@ static void barter_money_at_par() {
     mine.slots[0] = ItemSlot{money_unit(), 100};
     theirs.slots[0] = ItemSlot{money_unit(), 100};
     const BarterPreview p =
-        barter_preview(mine, nullptr, theirs, nullptr, 1ull, 1ull, t);
+        barter_preview(mine, nullptr, theirs, nullptr, barter_detail::whole(mine, 1ull, theirs, 1ull), t);
     CHECK(p.takeCost == 100);   // not 115
     CHECK(p.givePay == 100);    // not 72
     CHECK(p.cash == 0);
@@ -111,10 +121,10 @@ static void barter_worn_gear_is_blocked() {
     CHECK(equip_item(mine, eq, 3));
 
     const Inventory mine0 = mine, theirs0 = theirs;
-    BarterPreview p = barter_preview(mine, &eq, theirs, nullptr, 1ull << 3, 0ull, t);
+    BarterPreview p = barter_preview(mine, &eq, theirs, nullptr, barter_detail::whole(mine, 1ull << 3, theirs, 0ull), t);
     CHECK(p.equippedBlocked);
     CHECK(!p.ok);
-    p = barter_commit(mine, &eq, theirs, nullptr, 1ull << 3, 0ull, t);
+    p = barter_commit(mine, &eq, theirs, nullptr, barter_detail::whole(mine, 1ull << 3, theirs, 0ull), t);
     CHECK(!p.ok);
     CHECK(same_inventory(mine, mine0));
     CHECK(same_inventory(theirs, theirs0));
@@ -122,7 +132,7 @@ static void barter_worn_gear_is_blocked() {
     // Take it off and the same slot trades. Selling your weapon is a choice,
     // never a trap — the block is on the DECISION, not the item.
     CHECK(unequip_slot(eq, EquipSlot::Weapon));
-    p = barter_commit(mine, &eq, theirs, nullptr, 1ull << 3, 0ull, t);
+    p = barter_commit(mine, &eq, theirs, nullptr, barter_detail::whole(mine, 1ull << 3, theirs, 0ull), t);
     CHECK(p.ok);
 }
 
@@ -146,7 +156,8 @@ static void barter_full_bag_aborts_whole() {
 
     const Inventory mine0 = mine, theirs0 = theirs;
     const BarterPreview p =
-        barter_commit(mine, nullptr, theirs, nullptr, 1ull << (kInvSlots - 1), 3ull, t);
+        barter_commit(mine, nullptr, theirs, nullptr,
+                      barter_detail::whole(mine, 1ull << (kInvSlots - 1), theirs, 3ull), t);
     CHECK(!p.ok);
     CHECK(same_inventory(mine, mine0));
     CHECK(same_inventory(theirs, theirs0));
@@ -162,7 +173,7 @@ static void barter_condition_travels() {
     CHECK(inventory_give(mine, money_unit(), 60000) == 0);
 
     const BarterPreview p =
-        barter_commit(mine, nullptr, theirs, nullptr, 1ull, 1ull, t);
+        barter_commit(mine, nullptr, theirs, nullptr, barter_detail::whole(mine, 1ull, theirs, 1ull), t);
     CHECK(p.ok);
     bool found = false;
     for (const ItemSlot& s : mine.slots)
@@ -245,7 +256,7 @@ static void barter_round_trip_conserves_value() {
     CHECK(inventory_give(mine, money_unit(), 5000) == 0);
     const std::int32_t worth0 = inventory_value(mine);
     const BarterTerms terms = barter_terms_for(Faction::Citizens);
-    const BarterPreview buy = barter_commit(mine, nullptr, ti, nullptr, 1ull, 1ull, terms);
+    const BarterPreview buy = barter_commit(mine, nullptr, ti, nullptr, barter_detail::whole(mine, 1ull, ti, 1ull), terms);
     CHECK(buy.ok);
     CHECK(buy.cash < 0);
     std::uint64_t sellMark = 0;
@@ -255,7 +266,7 @@ static void barter_round_trip_conserves_value() {
             break;
         }
     CHECK(sellMark != 0);
-    const BarterPreview sell = barter_commit(mine, nullptr, ti, nullptr, sellMark, 0ull, terms);
+    const BarterPreview sell = barter_commit(mine, nullptr, ti, nullptr, barter_detail::whole(mine, sellMark, ti, 0ull), terms);
     CHECK(sell.ok);
     CHECK(inventory_value(mine) < worth0);
     CHECK(inventory_value(mine) + inventory_value(ti) == worth0 + item_def(goods).value * 10 + 5000);

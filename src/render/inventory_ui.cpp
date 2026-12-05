@@ -135,7 +135,7 @@ namespace {
 void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
                 int count, int* sel, bool focused, bool* clickedFocus,
                 const game::Equipped* eq, const char* idPrefix,
-                std::uint64_t marks = 0, int* rmbCell = nullptr) {
+                const std::uint16_t* qty = nullptr, int* rmbCell = nullptr) {
     for (int i = 0; i < count; ++i) {
         const int col = i % kInvCols, row = i / kInvCols;
         const ImVec2 a(g0.x + col * cell, g0.y + row * cell);
@@ -151,9 +151,8 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
             dl->AddRectFilled(ImVec2(a.x, y), ImVec2(b.x, y + 1.0f), kScanline);
         dl->AddRect(a, b, selected ? kPhosphorU32 : kCellEdge, 0.0f, 0,
                     selected ? 2.0f : 1.0f);
-        // Метка оффера (deal-режим): амбер-рамка — «это уходит в сделку».
-        // Поверх рамки выбора, чтобы читались обе: снаружи метка, внутри курсор.
-        if (i < 64 && ((marks >> i) & 1u))
+        const std::uint16_t onScales = qty != nullptr ? qty[i] : 0;
+        if (onScales > 0)
             dl->AddRect(ImVec2(a.x - 1, a.y - 1), ImVec2(b.x + 1, b.y + 1),
                         kAmberU32, 0.0f, 0, 2.0f);
 
@@ -175,13 +174,16 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
         const game::ItemDef& d = game::item_def(s.item);
         draw_item_glyph(dl, ImVec2(a.x + 4, a.y + 4), ImVec2(b.x - 4, b.y - 8),
                         s.item, d.category, selected ? kPhosphorU32 : kPhosphorDimU32);
-        if (s.count > 1) {
-            char cnt[12];
-            std::snprintf(cnt, sizeof cnt, "x%u", s.count);
+        if (s.count > 1 || onScales > 0) {
+            char cnt[16];
+            if (onScales > 0)
+                std::snprintf(cnt, sizeof cnt, "%u/%u", onScales, s.count);
+            else
+                std::snprintf(cnt, sizeof cnt, "x%u", s.count);
             const ImVec2 sz = ImGui::CalcTextSize(cnt);
             const float tx = std::max(a.x + 2.0f, b.x - sz.x - 2.0f);
             const float ty = b.y - sz.y - 3.0f;
-            dl->AddText(ImVec2(tx, ty), kPhosphorU32, cnt);
+            dl->AddText(ImVec2(tx, ty), onScales > 0 ? kAmberU32 : kPhosphorU32, cnt);
         }
         if (game::item_durability(s.item) > 0 && s.condition < 255) {
             const float fx = static_cast<float>(s.condition) / 255.0f;
@@ -289,7 +291,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                     other->title);
         draw_cells(dl, ImVec2(top.x, top.y + 18.0f), cell, other->slots,
                    other->count, &st.selOther, st.focusOther, &clickOther,
-                   nullptr, "oc", policy.otherMarks);
+                   nullptr, "oc", policy.otherQty);
     }
     const ImVec2 g0(top.x + otherW, top.y + (twoSided ? 18.0f : 0.0f));
     if (twoSided)
@@ -298,7 +300,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     // ПКМ-клик по своей клетке = решение ПКМ-руки (зеркало рук, ниже).
     int rmbCell = -1;
     draw_cells(dl, g0, cell, inv.slots, kInvSlots, &st.sel, !st.focusOther,
-               &clickOwn, eq, "cell", policy.ownMarks,
+               &clickOwn, eq, "cell", policy.ownQty,
                policy.allowEquip ? &rmbCell : nullptr);
     if (clickOther) st.focusOther = true;
     if (clickOwn) st.focusOther = false;
@@ -317,21 +319,17 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     }
 
     if (twoSided) {
-        if (ImGui::IsKeyPressed(ImGuiKey_Enter, false)) {
-            if (policy.deal)
-                req = {st.focusOther ? InvUiRequest::Kind::MarkOther
-                                     : InvUiRequest::Kind::MarkOwn,
-                       static_cast<std::uint8_t>(st.focusOther ? st.selOther
-                                                               : st.sel),
-                       EquipSlot::None};
-            else if (st.focusOther)
-                req = {InvUiRequest::Kind::Take,
-                       static_cast<std::uint8_t>(st.selOther),
-                       EquipSlot::None};
-            else
-                req = {InvUiRequest::Kind::Give,
-                       static_cast<std::uint8_t>(st.sel), EquipSlot::None};
+        const std::uint8_t at8 =
+            static_cast<std::uint8_t>(st.focusOther ? st.selOther : st.sel);
+        const std::int32_t lot = ImGui::GetIO().KeyShift ? kWholeStack : 1;
+        if (ImGui::IsKeyPressed(ImGuiKey_Enter, true)) {
+            const InvUiRequest::Kind k = policy.deal      ? InvUiRequest::Kind::Offer
+                                         : st.focusOther ? InvUiRequest::Kind::Take
+                                                         : InvUiRequest::Kind::Give;
+            req = {k, at8, EquipSlot::None, st.focusOther, lot};
         }
+        if (policy.deal && ImGui::IsKeyPressed(ImGuiKey_Backspace, true))
+            req = {InvUiRequest::Kind::Offer, at8, EquipSlot::None, st.focusOther, -lot};
         if (ImGui::IsKeyPressed(ImGuiKey_T, false))
             req = {policy.deal ? InvUiRequest::Kind::Commit
                                : InvUiRequest::Kind::TakeAll,
@@ -428,21 +426,31 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
             return ImGui::Button(label);
         };
 
+        const std::uint8_t at8 =
+            static_cast<std::uint8_t>(st.focusOther ? st.selOther : st.sel);
+        const bool stack = sel.count > 1;
         if (policy.deal) {
-            // Одна кнопка на обе стороны: слот либо в оффере, либо нет.
-            const bool marked = st.focusOther
-                                    ? ((policy.otherMarks >> st.selOther) & 1u)
-                                    : ((policy.ownMarks >> st.sel) & 1u);
-            if (place_btn(marked ? "Снять метку [Enter]" : "В сделку [Enter]"))
-                req = {st.focusOther ? InvUiRequest::Kind::MarkOther
-                                     : InvUiRequest::Kind::MarkOwn,
-                       static_cast<std::uint8_t>(st.focusOther ? st.selOther
-                                                               : st.sel),
-                       EquipSlot::None};
+            const std::uint16_t* q = st.focusOther ? policy.otherQty : policy.ownQty;
+            const std::uint16_t onScales = q != nullptr ? q[at8] : 0;
+            ImGui::TextColored(onScales > 0 ? kAmber : kDim, "на весах %u из %u",
+                               onScales, sel.count);
+            auto offer = [&](std::int32_t n) {
+                req = {InvUiRequest::Kind::Offer, at8, EquipSlot::None, st.focusOther, n};
+            };
+            if (onScales < sel.count) {
+                if (place_btn(stack ? "+1 [Enter]" : "В сделку [Enter]")) offer(1);
+                if (stack && place_btn("Весь стек [Shift+Enter]")) offer(kWholeStack);
+            }
+            if (onScales > 0) {
+                if (place_btn(stack ? "-1 [Backspace]" : "Снять [Backspace]")) offer(-1);
+                if (onScales > 1 && place_btn("Снять всё [Shift+Backspace]"))
+                    offer(-kWholeStack);
+            }
         } else if (st.focusOther) {
-            if (place_btn("Взять [Enter]"))
-                req = {InvUiRequest::Kind::Take,
-                       static_cast<std::uint8_t>(st.selOther), EquipSlot::None};
+            if (place_btn(stack ? "Взять 1 [Enter]" : "Взять [Enter]"))
+                req = {InvUiRequest::Kind::Take, at8, EquipSlot::None, true, 1};
+            if (stack && place_btn("Взять стек [Shift+Enter]"))
+                req = {InvUiRequest::Kind::Take, at8, EquipSlot::None, true, kWholeStack};
         } else {
             const std::uint8_t slot8 = static_cast<std::uint8_t>(st.sel);
             const EquipSlot es = static_cast<EquipSlot>(d.equipSlot);
@@ -511,8 +519,11 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
             }
             // Двухсторонний экран: своё можно ПОЛОЖИТЬ на ту сторону.
             if (twoSided) {
-                if (place_btn("Положить [Enter]"))
-                    req = {InvUiRequest::Kind::Give, slot8, EquipSlot::None};
+                if (place_btn(stack ? "Положить 1 [Enter]" : "Положить [Enter]"))
+                    req = {InvUiRequest::Kind::Give, slot8, EquipSlot::None, false, 1};
+                if (stack && place_btn("Положить стек [Shift+Enter]"))
+                    req = {InvUiRequest::Kind::Give, slot8, EquipSlot::None, false,
+                           kWholeStack};
             }
         }
     } else {
@@ -527,11 +538,11 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
             ImGui::TextColored(policy.dealOk ? kAmber : kDim, "%s",
                                policy.dealLine);
         }
-        ImGui::TextColored(
-            kDim, "Enter метка | Tab сторона | T СДЕЛКА | Esc закрыть");
+        ImGui::TextColored(kDim, "Enter +1 | Backspace -1 | Shift — весь стек | Tab "
+                                 "сторона | T СДЕЛКА | Esc закрыть");
     } else if (twoSided)
-        ImGui::TextColored(
-            kDim, "Enter взять/положить | Tab сторона | T всё | I/Esc закрыть");
+        ImGui::TextColored(kDim, "Enter 1 | Shift+Enter стек | Tab сторона | T всё | "
+                                 "I/Esc закрыть");
     else
         ImGui::TextColored(kDim, "I/Esc закрыть");
 
