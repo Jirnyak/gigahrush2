@@ -1,25 +1,12 @@
 #include "app/craft_ui.h"
+#include "core/text.h"
 #include "game/combat.h"
 #include "game/item_table.h"
 #include <imgui.h>
 #include <cfloat>
-#include <cctype>
 #include <cstdio>
 
 namespace giga {
-
-static bool contains_icase(const char* haystack, const char* needle) {
-    if (!haystack || !needle || !*needle) return true;
-    for (; *haystack; ++haystack) {
-        const char* h = haystack;
-        const char* n = needle;
-        while (*h && *n && (std::tolower(static_cast<unsigned char>(*h)) == std::tolower(static_cast<unsigned char>(*n)))) {
-            ++h; ++n;
-        }
-        if (!*n) return true;
-    }
-    return false;
-}
 
 static const char* station_name(game::InteractId st) {
     return st == game::kNoInteract ? "Голыми руками" : game::interact_def(st).prompt;
@@ -75,7 +62,7 @@ void draw_crafting_window_ui(bool* p_open,
                     if (showOnlyKnown && !isKnown) continue;
 
                     const char* name = game::item_name(id);
-                    if (recipeFilter[0] != '\0' && !contains_icase(name, recipeFilter)) continue;
+                    if (recipeFilter[0] != '\0' && !text_contains(name, recipeFilter)) continue;
 
                     const game::CraftFail fail = game::craft_check(crafting, inv, id, currentStation);
 

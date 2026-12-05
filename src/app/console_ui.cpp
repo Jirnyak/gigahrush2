@@ -1,8 +1,8 @@
 #include "app/console_ui.h"
+#include "core/text.h"
 #include <imgui.h>
 #include <cfloat>
 #include <cstdio>
-#include <cstring>
 
 namespace giga {
 
@@ -109,7 +109,7 @@ void draw_console_ui(bool* p_open,
             char outMsg[256];
             con.exec(ctx, inputBuf, outMsg, sizeof outMsg);
             if (outMsg[0]) log.push_back(outMsg);
-            if (std::strcmp(inputBuf, "help") == 0) {
+            if (text_eq(inputBuf, "help")) {
                 for (std::size_t i = 0; i < con.count(); ++i) {
                     const game::ConsoleCommand& c = con.at(i);
                     log.push_back(std::string("  ") + c.usage + " — " + c.help);

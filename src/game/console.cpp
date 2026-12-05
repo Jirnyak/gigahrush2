@@ -30,6 +30,7 @@
 #include "sim/camera.h"
 #include "sim/rigid.h"
 #include "core/rng.h"
+#include "core/text.h"
 #include "core/wrap.h"
 #include "world/anchor.h"
 #include "world/los.h"
@@ -43,20 +44,6 @@ namespace giga::game {
 
 namespace {
 
-char ascii_lower(char c) { return (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : c; }
-
-bool ieq(const char* a, const char* b) {
-    for (; *a && *b; ++a, ++b)
-        if (ascii_lower(*a) != ascii_lower(*b)) return false;
-    return *a == *b;
-}
-
-bool iprefix(const char* prefix, const char* s) {
-    for (; *prefix; ++prefix, ++s)
-        if (!*s || ascii_lower(*prefix) != ascii_lower(*s)) return false;
-    return true;
-}
-
 void put(char* out, std::size_t cap, const char* msg) {
     if (!out || cap == 0) return;
     std::snprintf(out, cap, "%s", msg);
@@ -69,7 +56,7 @@ void put(char* out, std::size_t cap, const char* msg) {
 MobKind mob_kind_from_token(const char* token) {
     if (!token || !*token) return MobKind::Count;
     for (std::size_t i = 0; i < kMobKindCount; ++i)
-        if (ieq(token, kMobTokens[i])) return static_cast<MobKind>(i);
+        if (text_eq(token, kMobTokens[i])) return static_cast<MobKind>(i);
     return MobKind::Count;
 }
 
@@ -84,7 +71,7 @@ bool Console::add(const ConsoleCommand& cmd) {
 const ConsoleCommand* Console::find(const char* name) const {
     if (!name) return nullptr;
     for (std::size_t i = 0; i < count_; ++i)
-        if (std::strcmp(commands_[i].name, name) == 0) return &commands_[i];
+        if (text_eq(commands_[i].name, name)) return &commands_[i];
     return nullptr;
 }
 
@@ -149,7 +136,7 @@ std::uint32_t Console::complete(const ConsoleContext& ctx, const char* line,
     if (wordsBefore == 0) { // completing the command name itself
         std::uint32_t n = 0;
         for (std::size_t i = 0; i < count_ && n < cap; ++i)
-            if (iprefix(wordStart, commands_[i].name)) out[n++] = commands_[i].name;
+            if (text_starts(commands_[i].name, wordStart)) out[n++] = commands_[i].name;
         return n;
     }
 
@@ -223,7 +210,7 @@ std::uint32_t complete_spawn(const ConsoleContext&, int argIndex,
     if (argIndex != 1) return 0; // count completes to nothing
     std::uint32_t n = 0;
     for (std::size_t i = 0; i < kMobKindCount && n < cap; ++i)
-        if (iprefix(prefix, kMobTokens[i])) out[n++] = kMobTokens[i];
+        if (text_starts(kMobTokens[i], prefix)) out[n++] = kMobTokens[i];
     return n;
 }
 
@@ -311,7 +298,7 @@ std::uint32_t complete_teleport(const ConsoleContext& ctx, int argIndex,
     for (int f = kMinFloor; f <= kMaxFloor && n < cap; ++f) {
         if (ctx.floors->module_at(f) == kInvalidModule) continue;
         std::snprintf(scratch[n], sizeof scratch[n], "%d", f);
-        if (!iprefix(prefix, scratch[n])) continue;
+        if (!text_starts(scratch[n], prefix)) continue;
         out[n] = scratch[n];
         ++n;
     }
@@ -360,11 +347,11 @@ bool cmd_attr(ConsoleContext& ctx, int argc, const char* const* argv,
     }
     ConsoleRequest bit = ConsoleRequest::Count;
     const char* a = argv[1];
-    if (std::strcmp(a, "str") == 0 || std::strcmp(a, "STR") == 0)
+    if (text_eq(a, "str"))
         bit = ConsoleRequest::AttrStr;
-    else if (std::strcmp(a, "agi") == 0 || std::strcmp(a, "AGI") == 0)
+    else if (text_eq(a, "agi"))
         bit = ConsoleRequest::AttrAgi;
-    else if (std::strcmp(a, "int") == 0 || std::strcmp(a, "INT") == 0)
+    else if (text_eq(a, "int"))
         bit = ConsoleRequest::AttrInt;
     else {
         if (out && cap) std::snprintf(out, cap, "attr: want str|agi|int, got %s", a);
@@ -381,9 +368,8 @@ std::uint32_t complete_attr(const ConsoleContext&,
     if (argIndex != 1 || !out || cap == 0) return 0;
     static constexpr const char* kOpts[] = {"str", "agi", "int"};
     std::uint32_t n = 0;
-    const std::size_t plen = prefix ? std::strlen(prefix) : 0;
     for (const char* o : kOpts) {
-        if (plen && std::strncmp(o, prefix, plen) != 0) continue;
+        if (!text_starts(o, prefix)) continue;
         if (n >= cap) break;
         out[n++] = o;
     }
@@ -413,7 +399,7 @@ bool cmd_perk(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         return true;
     }
     for (PerkId p = 0; p < kPerkCount; ++p) {
-        if (std::strcmp(argv[1], kPerkIds[p]) != 0) continue;
+        if (!text_eq(argv[1], kPerkIds[p])) continue;
         const bool gate = !has_perk(*rs, p) && !perk_in(allowed, p);
         const bool ok = take_perk(*rs, p, allowed);
         const char* why = ok     ? "взят"
@@ -432,16 +418,15 @@ std::uint32_t complete_perk(const ConsoleContext&, int argIndex, const char* pre
                             const char** out, std::uint32_t cap) {
     if (argIndex != 1 || !out || cap == 0) return 0;
     std::uint32_t n = 0;
-    const std::size_t plen = prefix ? std::strlen(prefix) : 0;
     for (PerkId p = 0; p < kPerkCount && n < cap; ++p)
-        if (!plen || std::strncmp(kPerkIds[p], prefix, plen) == 0) out[n++] = kPerkIds[p];
+        if (text_starts(kPerkIds[p], prefix)) out[n++] = kPerkIds[p];
     return n;
 }
 
 bool cmd_request(ConsoleContext& ctx, int, const char* const* argv, char* out,
                  std::size_t cap) {
     for (const RequestRow& row : kRequestRows) {
-        if (!ieq(argv[0], row.name)) continue;
+        if (!text_eq(argv[0], row.name)) continue;
         ctx.requestBits |= request_bit(row.req);
         if (out && cap) std::snprintf(out, cap, "%s: requested", row.name);
         return true;
@@ -535,7 +520,7 @@ std::uint32_t complete_fasttravel(const ConsoleContext& ctx, int argIndex,
         if (ctx.floors->module_at(f) == kInvalidModule) continue;
         if (!ctx.fastTravel->unlocked(f)) continue;
         std::snprintf(scratch[n], sizeof scratch[n], "%d", f);
-        if (!iprefix(prefix, scratch[n])) continue;
+        if (!text_starts(scratch[n], prefix)) continue;
         out[n] = scratch[n];
         ++n;
     }
@@ -751,8 +736,8 @@ bool cmd_spawn_chain(ConsoleContext& ctx, int argc, const char* const* argv,
     bool anchored = true;
     bool rope = true;
     if (argc >= 3) {
-        if (ieq(argv[2], "free")) anchored = false;
-        else if (ieq(argv[2], "rod")) rope = false;
+        if (text_eq(argv[2], "free")) anchored = false;
+        else if (text_eq(argv[2], "rod")) rope = false;
     }
 
     vec3 fwd{1.0f, 0.0f, 0.0f};
@@ -1007,7 +992,7 @@ bool cmd_equip(ConsoleContext& ctx, int argc, const char* const* argv,
     Equipped& eq = ctx.ecs->get_or_emplace<Equipped>(ctx.player);
     // `equip <слот|имя> [rmb]` — рука адресуется словом (two-hands.md);
     // без слова hand-предмет идёт в ЛКМ (маршрут equip_item по def).
-    const bool toR = argc >= 3 && std::strcmp(argv[2], "rmb") == 0;
+    const bool toR = argc >= 3 && text_eq(argv[2], "rmb");
     const bool okEq =
         toR ? equip_hand(inv, eq, static_cast<std::uint8_t>(idx), true)
             : equip_item(inv, eq, static_cast<std::uint8_t>(idx));
@@ -1034,12 +1019,10 @@ bool cmd_unequip(ConsoleContext& ctx, int argc, const char* const* argv,
     if (argc >= 2) {
         // lmb/rmb — имена рук (two-hands.md); weapon/tool — легаси-алиасы
         // тех же адресов (Tool-СЛОТ убит, байт стал ПКМ-рукой).
-        if (std::strcmp(argv[1], "weapon") == 0 ||
-            std::strcmp(argv[1], "lmb") == 0)
+        if (text_eq(argv[1], "weapon") || text_eq(argv[1], "lmb"))
             slot = EquipSlot::Weapon;
-        else if (std::strcmp(argv[1], "armor") == 0) slot = EquipSlot::Armor;
-        else if (std::strcmp(argv[1], "tool") == 0 ||
-                 std::strcmp(argv[1], "rmb") == 0)
+        else if (text_eq(argv[1], "armor")) slot = EquipSlot::Armor;
+        else if (text_eq(argv[1], "tool") || text_eq(argv[1], "rmb"))
             slot = EquipSlot::Tool;
     }
     if (slot == EquipSlot::None) {
@@ -1095,7 +1078,7 @@ std::uint32_t complete_item(const ConsoleContext&, int argIndex, const char* pre
     if (argIndex != 1) return 0;
     std::uint32_t n = 0;
     for (std::size_t i = 0; i < kItemCount && n < cap; ++i)
-        if (iprefix(prefix, kItemIdStrs[i])) out[n++] = kItemIdStrs[i];
+        if (text_starts(kItemIdStrs[i], prefix)) out[n++] = kItemIdStrs[i];
     return n;
 }
 
@@ -1226,7 +1209,7 @@ std::uint32_t complete_prop(const ConsoleContext&, int argIndex, const char* pre
     if (argIndex != 1) return 0;
     std::uint32_t n = 0;
     for (std::size_t i = 0; i < kPropCount && n < cap; ++i)
-        if (iprefix(prefix, kPropIds[i])) out[n++] = kPropIds[i];
+        if (text_starts(kPropIds[i], prefix)) out[n++] = kPropIds[i];
     return n;
 }
 
@@ -1274,7 +1257,7 @@ std::uint32_t complete_crate(const ConsoleContext&, int argIndex, const char* pr
     if (argIndex != 1) return 0;
     std::uint32_t n = 0;
     for (std::size_t i = 0; i < kContainerKindCount && n < cap; ++i)
-        if (iprefix(prefix, kContainerDefs[i].id)) out[n++] = kContainerDefs[i].id;
+        if (text_starts(kContainerDefs[i].id, prefix)) out[n++] = kContainerDefs[i].id;
     return n;
 }
 
@@ -1282,7 +1265,7 @@ bool cmd_crate(ConsoleContext& ctx, int argc, const char* const* argv, char* out
                std::size_t cap) {
     std::size_t kind = kContainerKindCount;
     for (std::size_t i = 0; argc >= 2 && i < kContainerKindCount; ++i)
-        if (ieq(argv[1], kContainerDefs[i].id)) kind = i;
+        if (text_eq(argv[1], kContainerDefs[i].id)) kind = i;
     if (kind == kContainerKindCount) {
         put(out, cap, "usage: crate <kind> (data/containers.csv) — Tab lists kinds");
         return false;
@@ -1419,8 +1402,8 @@ bool has_player(const ConsoleContext& ctx) {
 Entity nearest_body(const ConsoleContext& ctx, const char* sel, float& dist) {
     const Registry& reg = *ctx.ecs;
     const Transform& me = reg.get<Transform>(ctx.player);
-    const bool anyNpc = ieq(sel, "npc");
-    const bool anyMob = ieq(sel, "mob");
+    const bool anyNpc = text_eq(sel, "npc");
+    const bool anyMob = text_eq(sel, "mob");
     const MobKind kind = anyNpc || anyMob ? MobKind::Count : mob_kind_from_token(sel);
     if (!anyNpc && !anyMob && kind == MobKind::Count) return entt::null;
     Entity best = entt::null;
@@ -1465,9 +1448,9 @@ std::uint32_t complete_body(int argIndex, const char* prefix, const char** out,
     static const char* const kSel[] = {"self", "npc", "mob"};
     std::uint32_t n = 0;
     for (const char* s : kSel)
-        if (n < cap && iprefix(prefix, s)) out[n++] = s;
+        if (n < cap && text_starts(s, prefix)) out[n++] = s;
     for (std::size_t i = 0; i < kMobKindCount && n < cap; ++i)
-        if (iprefix(prefix, kMobTokens[i])) out[n++] = kMobTokens[i];
+        if (text_starts(kMobTokens[i], prefix)) out[n++] = kMobTokens[i];
     return n;
 }
 
@@ -1611,7 +1594,7 @@ bool cmd_need(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
                                       {"poo", &Needs::poo}};
     const Band* band = nullptr;
     for (const Band& b : kBands)
-        if (argc >= 2 && ieq(argv[1], b.name)) band = &b;
+        if (argc >= 2 && text_eq(argv[1], b.name)) band = &b;
     char* end = nullptr;
     const float value = argc >= 3 ? std::strtof(argv[2], &end) : 0.0f;
     if (band == nullptr || argc < 3 || end == argv[2] || value < 0.0f || value > kNeedMax) {
@@ -1623,9 +1606,9 @@ bool cmd_need(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         return false;
     }
     Entity target = ctx.player;
-    if (argc >= 4 && !ieq(argv[3], "self")) {
+    if (argc >= 4 && !text_eq(argv[3], "self")) {
         float dist = 0.0f;
-        target = ieq(argv[3], "npc") ? nearest_body(ctx, "npc", dist) : entt::null;
+        target = text_eq(argv[3], "npc") ? nearest_body(ctx, "npc", dist) : entt::null;
     }
     const NpcRef* ref = target != entt::null ? ctx.ecs->try_get<NpcRef>(target) : nullptr;
     if (ref == nullptr || !ctx.pool->valid(ref->id)) {
@@ -1652,8 +1635,7 @@ bool cmd_find(ConsoleContext&, int argc, const char* const* argv, char* out,
     int at = 0;
     std::uint32_t hits = 0;
     for (std::size_t i = 0; i < kItemCount; ++i) {
-        if (std::strstr(kItemNames[i], argv[1]) == nullptr &&
-            std::strstr(kItemIdStrs[i], argv[1]) == nullptr)
+        if (!text_contains(kItemNames[i], argv[1]) && !text_contains(kItemIdStrs[i], argv[1]))
             continue;
         ++hits;
         if (out && cap && at >= 0 && static_cast<std::size_t>(at) + 96 < cap)
@@ -1661,7 +1643,7 @@ bool cmd_find(ConsoleContext&, int argc, const char* const* argv, char* out,
                                 at ? "; " : "", kItemIdStrs[i], kItemNames[i]);
     }
     if (hits == 0 && out && cap)
-        std::snprintf(out, cap, "find: «%s» нет ни в названиях, ни в id (регистр важен)",
+        std::snprintf(out, cap, "find: «%s» нет ни в названиях, ни в id",
                       argv[1]);
     return hits != 0;
 }
@@ -1678,14 +1660,14 @@ bool cmd_effect(ConsoleContext& ctx, int argc, const char* const* argv, char* ou
     }
     EffectId id = kNoEffect;
     for (std::size_t i = 0; i < kEffectCount; ++i)
-        if (ieq(argv[1], kEffectIds[i])) id = static_cast<EffectId>(i);
+        if (text_eq(argv[1], kEffectIds[i])) id = static_cast<EffectId>(i);
     if (id == kNoEffect) {
         if (out && cap) std::snprintf(out, cap, "effect: нет строки '%s' в effects.csv", argv[1]);
         return false;
     }
     Entity target = ctx.player;
     float dist = 0.0f;
-    if (argc >= 3 && !ieq(argv[2], "self")) {
+    if (argc >= 3 && !text_eq(argv[2], "self")) {
         target = nearest_body(ctx, argv[2], dist);
         if (target == entt::null) {
             if (out && cap)
@@ -1711,7 +1693,7 @@ std::uint32_t complete_effect(const ConsoleContext&, int argIndex, const char* p
     if (argIndex != 1) return 0;
     std::uint32_t n = 0;
     for (std::size_t i = 0; i < kEffectCount && n < cap; ++i)
-        if (iprefix(prefix, kEffectIds[i])) out[n++] = kEffectIds[i];
+        if (text_starts(kEffectIds[i], prefix)) out[n++] = kEffectIds[i];
     return n;
 }
 
@@ -1728,7 +1710,7 @@ bool cmd_npc(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     }
     std::size_t f = kFactionCount;
     for (std::size_t i = 0; i < kFactionCount; ++i)
-        if (ieq(argv[1], faction_token(static_cast<Faction>(i)))) f = i;
+        if (text_eq(argv[1], faction_token(static_cast<Faction>(i)))) f = i;
     if (f == kFactionCount) {
         if (out && cap) std::snprintf(out, cap, "npc: нет фракции '%s'", argv[1]);
         return false;
@@ -1791,7 +1773,7 @@ std::uint32_t complete_npc(const ConsoleContext&, int argIndex, const char* pref
     std::uint32_t n = 0;
     for (std::size_t i = 0; i < kFactionCount && n < cap; ++i) {
         const char* t = faction_token(static_cast<Faction>(i));
-        if (iprefix(prefix, t)) out[n++] = t;
+        if (text_starts(t, prefix)) out[n++] = t;
     }
     return n;
 }
