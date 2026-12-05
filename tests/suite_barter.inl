@@ -200,8 +200,6 @@ static void barter_crowd_has_pockets() {
             if (sl.item == kItemRuble) {
                 ++withCash;
                 cashTotal += sl.count;
-                // Weight-capped: nobody spawns buried under their own wad.
-                CHECK(sl.count <= 5000);
                 continue;
             }
             goods = true;
@@ -218,6 +216,7 @@ static void barter_crowd_has_pockets() {
                 ++armedOrWearable;
         }
         if (goods) ++withGoods;
+        CHECK(inventory_mass_g(inv) <= carry_capacity_g(pool.rpg(id)));
     }
     // A market, not a jackpot: most people carry SOMETHING; arms only where the
     // faction's profile puts them.

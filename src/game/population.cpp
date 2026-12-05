@@ -76,32 +76,19 @@ static_assert(sizeof(kSurnamesFemale) / sizeof(kSurnamesFemale[0]) == kSurnameCo
 
 } // namespace
 
-void pocket_fill(std::uint16_t faction, std::uint8_t age, int floor,
-                 const char* module, std::uint32_t r, Inventory& inv) {
-    const std::uint32_t pr = hash_u32(r ^ 0xB0CCA700u);
-
+void pocket_fill(std::uint16_t faction, int floor, const char* module,
+                 std::uint32_t r, Inventory& inv) {
     if (const LootProfile* lo = loot_profile_pick(kLootProfiles, kLootProfileCount,
                                             faction, module)) {
         LootQuery q = loot_query_of(*lo, floor);
         q.budget = record_wealth(q.budget, r);
         (void)loot_roll(q, r, inv);
     }
-
-    // Pocket cash: an eighth of the band cap plus walking-around money, capped
-    // by what a person can physically lug ([inventory.h] — the coin is 1 g).
-    std::int32_t cashCap = kLootValueCap[economy_band(floor)] / 8 + 15;
-    if (cashCap > 5000) cashCap = 5000;
-    std::uint32_t cash =
-        hash_u32(pr ^ 0xCA5Bu) % static_cast<std::uint32_t>(cashCap + 1);
-    if (age < 14) cash /= 4;
-    if (cash != 0)
-        (void)inventory_give(inv, kItemRuble, static_cast<std::uint16_t>(cash));
 }
 
 void seed_pocket(NpcPool& pool, NpcId id, int floor, const FloorSpec& spec,
                  std::uint32_t r) {
-    pocket_fill(pool.faction(id), pool.age(id), floor, spec.name, r,
-                pool.inventory(id));
+    pocket_fill(pool.faction(id), floor, spec.name, r, pool.inventory(id));
 }
 
 std::uint16_t height_for_age(std::uint8_t age, std::uint32_t jitter) {

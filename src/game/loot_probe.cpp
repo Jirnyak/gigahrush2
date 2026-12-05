@@ -76,9 +76,8 @@ void loot_probe_print(std::uint32_t rolls) {
                     q.budget = record_wealth(q.budget, seed);
                     (void)loot_roll(q, seed, inv);
                 } else {
-                    pocket_fill(static_cast<std::uint16_t>(kLootProfiles[p].faction),
-                                30, f, kLootProfiles[p].module, probe_seed(s, 0x90C4E7u),
-                                inv);
+                    pocket_fill(static_cast<std::uint16_t>(kLootProfiles[p].faction), f,
+                                kLootProfiles[p].module, probe_seed(s, 0x90C4E7u), inv);
                 }
                 tally(t, inv);
             }
