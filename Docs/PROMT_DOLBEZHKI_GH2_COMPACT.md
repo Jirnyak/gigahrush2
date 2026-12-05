@@ -26,6 +26,7 @@ Jirnyak (партнёр 50/50) постоянно пушит в `main`. Чтоб
 ### 3. Как мы ищем задачи (Системная разведка и приоритеты P0–P3)
 Запрещено выдумывать задачи «из головы». Перед нарезкой волны L1 собирает реальную картину `main`:
 - **Источники правды:** `NEXT_SESSION.md`, `markoaudit/plans/core-closure.md` (S34), `markoaudit/master-plans-audit-2026-12-04.md` / `05.md` (прямые решения владельца), `markoaudit/plans/code-revision.md` (долги кода), `tools/ladder_ledger.txt` (исключения Лестницы S33), `tools/content_ledger.txt`.
+- **Динамическое чтение и обновление планов (Co-Evolution):** `Docs/MASTER_PLAN_*.md`, `Docs/FUTURE_PLAN_*.md` и `markoaudit/plans/code-revision.md` — живые документы, не архив. Перед работой читай профильный план; по ходу и при сдаче — **обновляй** его, если вскрыл новое расхождение с `main`, закрыл долг (`code-revision.md` с `[ФАЙЛ:СТРОКА]`) или уточнил архитектуру. Статус ядра пишется **только** в `core-closure.md` и `NEXT_SESSION.md` (не дублировать статусы в `Docs/`).
 - **Приборы разведки:** `python3 tools/code_map.py <модуль>` (циклы, включения вверх, двери) + `codebase-memory` (`C-gigahrush2`: `search_graph(max_degree=0)` для мёртвого кода, `trace_path` для цепочек вызовов).
 - **Приоритеты:**
   - **P0 (Блокеры):** зелёные гейты (`source_rules`, `ladder`, `csv_columns`), чистая сборка `build-win/` и `ctest`.
