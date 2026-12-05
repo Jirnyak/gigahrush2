@@ -2380,8 +2380,7 @@ static void test_craft_hang_live_path() {
     game::ItemId rid = game::kInvalidItem;
     for (std::size_t i = 0; i < game::kCraftRecipeCount; ++i) {
         const game::CraftRecipe& r = game::kCraftTable[i];
-        if (r.station == game::InteractId::Lathe &&
-            r.tier == 0) {
+        if (r.station == game::InteractId::Lathe) {
             rid = static_cast<game::ItemId>(i + 1);
             break;
         }

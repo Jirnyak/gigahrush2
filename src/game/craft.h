@@ -30,9 +30,6 @@ enum class CraftMaterial : std::uint8_t {
 static_assert(static_cast<std::size_t>(CraftMaterial::Count) == kCraftMaterials,
               "the enum and the column count are one fact");
 
-// Tiers run 0..4 (228 / 135 / 51 / 17 / 11 recipes). A fresh run is tier 0.
-inline constexpr std::uint8_t kCraftMaxTier = 4;
-
 inline InteractId interact_craft_station(InteractId id) {
     return interact_valid(id) &&
                    kInteractVerbs[static_cast<std::size_t>(id)][kVerbCraft] > 0
@@ -48,8 +45,7 @@ inline bool interact_disassembles(InteractId id) {
 struct CraftRecipe {
     std::uint8_t comp[kCraftMaterials];  //  0..7  cost AND disassembly yield vector
     InteractId station;                  //  8..9  строка навеса; kNoInteract — голыми руками
-    std::uint8_t tier;                   // 10     0..kCraftMaxTier
-    std::uint8_t flags;                  // 11     kCraftKnownByDefault etc.
+    std::uint8_t flags;                  // 10     kCraftKnownByDefault etc.
 };
 static_assert(sizeof(CraftRecipe) == 12, "CraftRecipe must stay a tight 12-byte row");
 static_assert(std::is_trivially_copyable_v<CraftRecipe>);
@@ -60,7 +56,7 @@ inline constexpr std::uint8_t kCraftDiscoverable   = 1u << 1;  // learnable at a
 
 // One recipe per item, and that equality is the anti-drift invariant: adding an
 // item row adds its recipe, and there is no second count to forget to update.
-inline constexpr std::size_t kCraftRecipeCount = kItemCount;   // 442
+inline constexpr std::size_t kCraftRecipeCount = kItemCount;
 
 // Generated from data/items.csv + data/craft_recipes.csv by
 // tools/gen_craft_table.py. Row N is item id N+1.
@@ -94,8 +90,7 @@ struct CraftSource {
     ItemId unlock;             // 36  the item that carries it, or kInvalidItem
     std::uint8_t count;        // 40  live entries in `recipe`
     std::uint8_t kind;         // 41  CraftSourceKind
-    std::uint8_t grantsTier;   // 42  max tier among `recipe` — see the header note
-    std::uint8_t consume;      // 43  spend the carrier, but only if something was learned
+    std::uint8_t consume;      // 42  spend the carrier, but only if something was learned
 };
 static_assert(sizeof(CraftSource) == 44);
 static_assert(std::is_trivially_copyable_v<CraftSource>);
@@ -107,18 +102,15 @@ extern const std::array<const char*, kCraftSourceCount> kCraftSourceIds;
 // this file's generated sibling as well ([AGENTS.md] §Build).
 extern const std::array<const char*, kCraftSourceCount> kCraftSourceText;
 
-inline constexpr std::size_t kCraftKnownWords = (kCraftRecipeCount + 63) / 64;  // 7
+inline constexpr std::size_t kCraftKnownWords = (kCraftRecipeCount + 63) / 64;
 inline constexpr std::uint32_t kCraftMaterialMax = 999999u;
 
-// Field order is chosen so there is no interior padding on either host: the
-// 8-byte-aligned bitset first, then the material bank, then the byte fields.
 struct CraftingState {
-    std::uint64_t known[kCraftKnownWords]{};  //  0..55  one bit per item id
-    std::uint32_t mat[kCraftMaterials]{};     // 56..87  the bank, 0..kCraftMaterialMax
-    std::uint8_t tier = 0;                    // 88      highest craftable tier
-    std::uint8_t pad_[7]{};                   // 89..95
+    std::uint64_t known[kCraftKnownWords]{};  // one bit per item id
+    std::uint32_t mat[kCraftMaterials]{};     // the bank, 0..kCraftMaterialMax
 };
-static_assert(sizeof(CraftingState) == 96, "CraftingState must stay a 96-byte POD");
+static_assert(sizeof(CraftingState) == kCraftKnownWords * 8 + kCraftMaterials * 4,
+              "без внутренней набивки: memcmp двух равных состояний не врёт");
 static_assert(std::is_trivially_copyable_v<CraftingState>);
 
 enum class CraftFail : std::uint8_t {
@@ -127,7 +119,6 @@ enum class CraftFail : std::uint8_t {
     NotLearned,             // the recipe exists and you do not know it
     NotDiscoverable,        // ...and you never can (nothing sets this today)
     StationMismatch,        // right recipe, wrong bench
-    TierTooHigh,            // known but not certified — the disassembly path
     InsufficientMaterials,  // the bank is short on at least one axis
     InventoryFull,          // no slot and no stack with room
     EmptySlot,              // disassembly: nothing in that slot
@@ -147,7 +138,7 @@ struct RepairResult {
 RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
                                InteractId at);
 
-// A fresh run: empty bank, tier 0, the eight `kCraftKnownByDefault` recipes known.
+// A fresh run: empty bank, the eight `kCraftKnownByDefault` recipes known.
 void craft_init(CraftingState& st);
 
 bool craft_known(const CraftingState& st, ItemId id);
@@ -183,7 +174,7 @@ DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
 inline constexpr std::uint32_t kCraftLearnPerMille = 500u;
 
 // Learn one recipe. Returns false when it was already known or is not
-// discoverable. Grants no tier — see the header note.
+// discoverable.
 bool craft_learn(CraftingState& st, ItemId id);
 
 std::uint32_t craft_learn_from_source(CraftingState& st, std::size_t index);
@@ -196,13 +187,10 @@ struct LearnResult {
     ItemId from = kInvalidItem;        // the carrier that taught them
     std::size_t source = kCraftSourceCount;
     bool consumed = false;
-    std::uint8_t tier = 0;             // the tier afterwards
 };
 LearnResult craft_learn_from_carried(CraftingState& st, Inventory& inv);
 
-inline constexpr std::size_t kCraftingWire =
-    kCraftKnownWords * 8 + kCraftMaterials * 4 + 1;   // 89
-static_assert(kCraftingWire == 89);
+inline constexpr std::size_t kCraftingWire = kCraftKnownWords * 8 + kCraftMaterials * 4;
 
 // Writes exactly kCraftingWire bytes. Cannot fail.
 void craft_write(const CraftingState& st, std::uint8_t* out);

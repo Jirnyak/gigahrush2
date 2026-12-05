@@ -52,8 +52,8 @@ void draw_crafting_window_ui(bool* p_open,
 
     const char* matNames[] = { "Мех", "Элект", "Расх", "Био", "Хим", "Металл", "Пси", "Мета" };
 
-    ImGui::TextColored(ImVec4(0.949f, 0.780f, 0.251f, 1.0f), "Станция: %s | Допуск: T%u",
-                       station_name(currentStation), crafting.tier);
+    ImGui::TextColored(ImVec4(0.949f, 0.780f, 0.251f, 1.0f), "Станция: %s",
+                       station_name(currentStation));
     ImGui::Separator();
 
     ImGui::Text("Запас узлов:");
@@ -107,7 +107,7 @@ void draw_crafting_window_ui(bool* p_open,
                 const game::CraftFail checkResult = game::craft_check(crafting, inv, id, currentStation);
 
                 ImGui::TextColored(ImVec4(0.949f, 0.780f, 0.251f, 1.0f), "%s", itemName);
-                ImGui::Text("Допуск: T%u | Станция: %s", rec.tier, station_name(rec.station));
+                ImGui::Text("Станция: %s", station_name(rec.station));
                 ImGui::Text("Схема: %s", known ? "Изучена" : "Не изучена");
                 ImGui::Separator();
 

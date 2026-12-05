@@ -434,7 +434,6 @@ static_assert(sizeof(SaveHeader) == kSaveHeaderWire,
 static_assert(kLedgerWire == 4 + 1);
 static_assert(kNeedsWire == 8 * 4 + 1);
 static_assert(kInventoryWire == 64 * 7);
-static_assert(kCraftingWire == 89);
 static_assert(kRangedWire == 20);
 static_assert(kCombatSaveWire == 79); // + kActingWire 54 (три окна по 18 Б)
 static_assert(kActingWire == 54);
@@ -449,8 +448,8 @@ static_assert(kSaveFixedWire ==
                   kFastTravelWire);
 static_assert(kFactionWire == 36);
 static_assert(save_bytes_for() == kSaveHeaderWire + kSaveFixedWire + kFactionWire);
-static_assert(save_bytes_for() == 838 + kEffectWire);
-static_assert(save_bytes_for(100, 50) == 838 + kEffectWire + 150);
+static_assert(save_bytes_for() == 749 + kCraftingWire + kEffectWire);
+static_assert(save_bytes_for(100, 50) == 749 + kCraftingWire + kEffectWire + 150);
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 

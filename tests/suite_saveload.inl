@@ -98,7 +98,6 @@ SaveState busy_run() {
     st.craft.mat[0] = 111u;
     st.craft.mat[3] = 222u;
     st.craft.mat[7] = 333u;
-    st.craft.tier = 2u;
     for (const ItemId id : item_rows()) {
         if (craft_learn(st.craft, id)) break;
     }
@@ -169,7 +168,6 @@ void same_run(const SaveState& a, const SaveState& b) {
     CHECK(a.player.cz == b.player.cz);
 
     // Version 7: craft bank (лист — строкой пула с v31).
-    CHECK(a.craft.tier == b.craft.tier);
     for (std::size_t w = 0; w < kCraftKnownWords; ++w)
         CHECK(a.craft.known[w] == b.craft.known[w]);
     for (std::size_t i = 0; i < kCraftMaterials; ++i)

@@ -58,11 +58,10 @@ inline std::uint32_t held(const Inventory& inv, ItemId id) {
     return n;
 }
 
-// Every ItemId that carries an `Item`-kind source, i.e. the blueprints.
-inline std::size_t source_of_kind(CraftSourceKind kind, std::uint8_t wantTier) {
+inline std::size_t consuming_source() {
     for (std::size_t i = 0; i < kCraftSourceCount; ++i)
-        if (kCraftSources[i].kind == static_cast<std::uint8_t>(kind) &&
-            kCraftSources[i].grantsTier == wantTier)
+        if (kCraftSources[i].kind == static_cast<std::uint8_t>(CraftSourceKind::Item) &&
+            kCraftSources[i].consume != 0)
             return i;
     return kCraftSourceCount;
 }
@@ -87,7 +86,6 @@ static void test_craft_all() {
         std::uint32_t total = 0, maxRow = 0, maxAxis = 0;
         std::uint32_t minRow = 0xffffffffu;
         int zeroRows = 0, defaults = 0, discoverable = 0;
-        int tierHist[kCraftMaxTier + 1] = {};
 
         for (const ItemId id : item_rows()) {
             const CraftRecipe& r = craft_recipe(id);
@@ -100,13 +98,8 @@ static void test_craft_all() {
                 axis[i] += r.comp[i];
                 if (r.comp[i] > maxAxis) maxAxis = r.comp[i];
             }
-            CHECK(r.tier <= kCraftMaxTier);
             CHECK(r.station == kNoInteract || interact_craft_station(r.station) == r.station);
-            ++tierHist[r.tier];
-            if (r.flags & kCraftKnownByDefault) {
-                ++defaults;
-                CHECK(r.tier == 0);
-            }
+            if (r.flags & kCraftKnownByDefault) ++defaults;
             if (r.flags & kCraftDiscoverable) ++discoverable;
         }
 
@@ -123,27 +116,19 @@ static void test_craft_all() {
         CHECK(axis[5] == 959u);   // metal: 958 + the ruble's melt unit
         CHECK(axis[6] == 749u);   // psimatter
         CHECK(axis[7] == 245u);   // metamatter
-        CHECK(tierHist[0] == 229);   // +ruble, tier 0
-        CHECK(tierHist[1] == 135);
-        CHECK(tierHist[2] == 51);
-        CHECK(tierHist[3] == 17);
-        CHECK(tierHist[4] == 11);
         CHECK(defaults == 8);
         CHECK(discoverable == static_cast<int>(kCraftRecipeCount));
 
         std::fprintf(stderr,
                      "[craft] %zu recipes, %u material units (min %u / max %u / "
-                     "max axis %u), tiers %d/%d/%d/%d/%d, %d known by default\n",
-                     kCraftRecipeCount, total, minRow, maxRow, maxAxis,
-                     tierHist[0], tierHist[1], tierHist[2], tierHist[3],
-                     tierHist[4], defaults);
+                     "max axis %u), %d known by default\n",
+                     kCraftRecipeCount, total, minRow, maxRow, maxAxis, defaults);
     }
 
     { // ---- 2. a fresh run knows eight recipes and can afford none of them ----
         CraftingState st{};
         craft_init(st);
         CHECK(craft_known_count(st) == 8u);
-        CHECK(st.tier == 0);
         CHECK(bank_total(st) == 0u);
 
         Inventory inv{};
@@ -235,53 +220,7 @@ static void test_craft_all() {
         CHECK(!craft_station_ok(InteractId::LabBench, InteractId::Workbench));
     }
 
-    { // ---- 4. tier gates, and the two learning paths differ in kind ----------
-        // The reference treats tier as display metadata. Here it gates, and this is
-        // the block that proves the gate is live rather than decorative.
-        ItemId deep = kInvalidItem;
-        for (const ItemId id : item_rows())
-            if (craft_recipe(id).tier == kCraftMaxTier) { deep = id; break; }
-        CHECK(deep != kInvalidItem);
-
-        CraftingState st{};
-        craft_init(st);
-        CHECK(st.tier == 0);
-        // Learn it the way disassembly does: knowledge without certification.
-        CHECK(craft_learn(st, deep));
-        CHECK(craft_known(st, deep));
-        CHECK(!craft_learn(st, deep));          // idempotent
-        CHECK(craft_known_count(st) == 9u);
-        CHECK(st.tier == 0);                    // learning granted nothing
-
-        Inventory inv{};
-        fund_exactly(st, deep);                 // money is not the obstacle
-        const InteractId at = station_of(deep);
-        CHECK(craft_check(st, inv, deep, at) == CraftFail::TierTooHigh);
-        ++checksRun;
-        CHECK(craft_item(st, inv, deep, at).fail == CraftFail::TierTooHigh);
-        CHECK(held(inv, deep) == 0u);
-        CHECK(bank_total(st) == craft_cost_total(deep));   // refused, not charged
-
-        // Certify to exactly one tier below and it still refuses — an off-by-one
-        // here would make the whole gate a no-op on the deepest content.
-        st.tier = kCraftMaxTier - 1;
-        CHECK(craft_check(st, inv, deep, at) == CraftFail::TierTooHigh);
-        ++checksRun;
-        st.tier = kCraftMaxTier;
-        CHECK(craft_check(st, inv, deep, at) == CraftFail::None);
-        ++checksRun;
-        const CraftResult res = craft_item(st, inv, deep, at);
-        ++craftsRun;
-        CHECK(res.fail == CraftFail::None);
-        CHECK(res.spent == craft_cost_total(deep));
-        std::fprintf(stderr,
-                     "[craft] tier gate: id %u is tier %u costing %u units; "
-                     "refused at tier %d, built at tier %d\n",
-                     static_cast<unsigned>(deep), craft_recipe(deep).tier,
-                     res.spent, kCraftMaxTier - 1, kCraftMaxTier);
-
-        // Every distinct failure reason has its own text — a switch that fell
-        // through would give two reasons the same words.
+    { // ---- 4. every failure reason has its own text -------------------------
         for (std::uint8_t a = 0; a < static_cast<std::uint8_t>(CraftFail::Count); ++a) {
             const char* ta = craft_fail_text(static_cast<CraftFail>(a));
             CHECK(ta != nullptr && ta[0] != '\0');
@@ -491,22 +430,11 @@ static void test_craft_all() {
             const CraftSource& s = kCraftSources[i];
             CHECK(s.count > 0 && s.count <= kCraftSourceMaxRecipes);
             CHECK(s.kind < static_cast<std::uint8_t>(CraftSourceKind::Count));
-            CHECK(s.grantsTier <= kCraftMaxTier);
             CHECK(kCraftSourceIds[i] != nullptr && kCraftSourceIds[i][0] != '\0');
             CHECK(kCraftSourceText[i] != nullptr && kCraftSourceText[i][0] != '\0');
             ++byKind[s.kind];
             taught += s.count;
-            std::uint8_t maxTier = 0;
-            for (std::size_t k = 0; k < s.count; ++k) {
-                // Every taught id is a real item — a recipe naming an item that
-                // does not exist is exactly the mockup this suite exists to refuse.
-                CHECK(item_valid(s.recipe[k]));
-                if (craft_recipe(s.recipe[k]).tier > maxTier)
-                    maxTier = craft_recipe(s.recipe[k]).tier;
-            }
-            // THE INVARIANT the generator derives: a source certifies what it
-            // teaches, so nothing learned from a source is un-craftable.
-            CHECK(s.grantsTier == maxTier);
+            for (std::size_t k = 0; k < s.count; ++k) CHECK(item_valid(s.recipe[k]));
             for (std::size_t k = s.count; k < kCraftSourceMaxRecipes; ++k)
                 CHECK(s.recipe[k] == kInvalidItem);      // zero-padded
             if (s.kind == static_cast<std::uint8_t>(CraftSourceKind::Item)) {
@@ -522,15 +450,7 @@ static void test_craft_all() {
         CHECK(byKind[static_cast<std::size_t>(CraftSourceKind::Default)] == 1u);
         CHECK(byKind[static_cast<std::size_t>(CraftSourceKind::Item)] == 9u);
         CHECK(carriers == 9u);
-        // Tier 4 has to be reachable through content, or 11 recipes are dead.
-        std::uint8_t topGrant = 0;
-        for (std::size_t i = 0; i < kCraftSourceCount; ++i)
-            if (kCraftSources[i].grantsTier > topGrant)
-                topGrant = kCraftSources[i].grantsTier;
-        CHECK(topGrant == kCraftMaxTier);
-
-        // A consuming carrier: learn, spend the paper, keep the tier.
-        const std::size_t si = source_of_kind(CraftSourceKind::Item, 1);
+        const std::size_t si = consuming_source();
         CHECK(si != kCraftSourceCount);
         if (si != kCraftSourceCount) {
             const CraftSource& s = kCraftSources[si];
@@ -545,8 +465,6 @@ static void test_craft_all() {
             CHECK(lr.from == s.unlock);
             CHECK(lr.source == si);
             CHECK(lr.consumed);
-            CHECK(lr.tier == s.grantsTier);
-            CHECK(st.tier == s.grantsTier);
             CHECK(craft_known_count(st) == before + s.count);
             CHECK(held(inv, s.unlock) == 1u);          // one of two spent
 
@@ -558,43 +476,10 @@ static void test_craft_all() {
             CHECK(held(inv, s.unlock) == 1u);
             CHECK(craft_known_count(st) == before + s.count);
             std::fprintf(stderr,
-                         "[craft] source %s: taught %u recipes, certified to tier "
-                         "%u, consumed the paper; re-read taught 0 and kept it\n",
-                         kCraftSourceIds[si], lr.learned, st.tier);
+                         "[craft] source %s: taught %u recipes, consumed the paper; "
+                         "re-read taught 0 and kept it\n",
+                         kCraftSourceIds[si], lr.learned);
 
-            CraftingState cs{};
-            craft_init(cs);
-            for (std::size_t k = 0; k < s.count; ++k) craft_learn(cs, s.recipe[k]);
-            CHECK(cs.tier == 0);                       // learning certified nothing
-            const std::uint32_t knownAll = craft_known_count(cs);
-            Inventory cbag{};
-            cbag.slots[0] = ItemSlot{s.unlock, 1};
-            const LearnResult cert = craft_learn_from_carried(cs, cbag);
-            CHECK(cert.learned == 0u);                 // nothing was new...
-            CHECK(cert.source == si);                  // ...but the source DID fire
-            CHECK(cert.from == s.unlock);
-            CHECK(cert.tier == s.grantsTier);
-            CHECK(cs.tier == s.grantsTier);            // certified
-            CHECK(!cert.consumed);
-            CHECK(held(cbag, s.unlock) == 1u);         // the paper survives
-            CHECK(craft_known_count(cs) == knownAll);
-            // And the recipes it certified are now buildable, which is the whole
-            // point of separating knowledge from certification.
-            for (std::size_t k = 0; k < s.count; ++k) {
-                CraftingState fs = cs;
-                fund_exactly(fs, s.recipe[k]);
-                Inventory fb{};
-                CHECK(craft_item(fs, fb, s.recipe[k], station_of(s.recipe[k])).fail ==
-                      CraftFail::None);
-                ++craftsRun;
-            }
-            std::fprintf(stderr,
-                         "[craft] certification without knowledge: %s taught 0, "
-                         "raised tier 0 -> %u, and was NOT consumed\n",
-                         kCraftSourceIds[si], cs.tier);
-
-            // And what it taught is now actually buildable — knowledge plus
-            // certification, which is the whole point of deriving grantsTier.
             std::uint32_t buildable = 0;
             for (std::size_t k = 0; k < s.count; ++k) {
                 const ItemId id = s.recipe[k];
@@ -624,7 +509,6 @@ static void test_craft_all() {
     { // ---- 12. the state survives a save ------------------------------------
         CraftingState st{};
         craft_init(st);
-        st.tier = 3;
         st.mat[0] = 1; st.mat[4] = 4321; st.mat[7] = 999999u;
         CHECK(craft_learn(st, static_cast<ItemId>(kCraftRecipeCount)));  // the LAST bit
         CHECK(craft_learn(st, item_of_row(1)));                                       // and the first
@@ -638,7 +522,6 @@ static void test_craft_all() {
 
         CraftingState back{};
         CHECK(craft_read(buf, kCraftingWire, back));
-        CHECK(back.tier == st.tier);
         CHECK(craft_known_count(back) == knownBefore);
         CHECK(craft_known(back, item_of_row(1)));
         CHECK(craft_known(back, static_cast<ItemId>(kCraftRecipeCount)));
@@ -660,13 +543,11 @@ static void test_craft_all() {
         CHECK(!craft_read(nullptr, kCraftingWire, guard));
         CHECK(std::memcmp(&guard, &pristine, sizeof guard) == 0);
 
-        // Garbage on the wire is SANITIZED rather than rejected: counts clamp, the
-        // tier clamps, and bits above the table are dropped.
+        // мусор на проводе чистится, а не отвергается: счёт клампится, биты сверх таблицы падают
         std::uint8_t junk[kCraftingWire];
         std::memset(junk, 0xFF, sizeof junk);
         CraftingState wild{};
         CHECK(craft_read(junk, sizeof junk, wild));
-        CHECK(wild.tier == kCraftMaxTier);
         for (std::size_t i = 0; i < kCraftMaterials; ++i)
             CHECK(wild.mat[i] == kCraftMaterialMax);
         // 448 bits all set, minus the 6 that name nothing.
@@ -674,25 +555,21 @@ static void test_craft_all() {
         for (const ItemId id : item_rows()) CHECK(craft_known(wild, id));
         std::fprintf(stderr,
                      "[craft] save: %zu wire bytes round-trip %u known recipes and "
-                     "%u banked units; all-0xFF sanitizes to %u known / tier %u\n",
+                     "%u banked units; all-0xFF sanitizes to %u known\n",
                      kCraftingWire, knownBefore, bank_total(st),
-                     craft_known_count(wild), wild.tier);
+                     craft_known_count(wild));
     }
 
     { // ---- 13. the state is a byte-copy, which is what makes it save-able ----
         CraftingState a{};
         craft_init(a);
-        a.mat[2] = 77; a.tier = 2;
+        a.mat[2] = 77;
         CHECK(craft_learn(a, knife) == false);        // already default-known
         CHECK(craft_learn(a, static_cast<ItemId>(kCraftRecipeCount)));
         CraftingState b{};
         std::memcpy(&b, &a, sizeof a);
         CHECK(std::memcmp(&a, &b, sizeof a) == 0);
         CHECK(craft_known_count(b) == craft_known_count(a));
-        CHECK(b.tier == a.tier);
-        // pad_ really is dead weight and stays zero, so a memcmp of two logically
-        // equal states can never differ on padding.
-        for (std::size_t i = 0; i < sizeof a.pad_; ++i) CHECK(a.pad_[i] == 0);
     }
 
     { // ---- equip is a DECISION, and no one decides for you ([equip.h]) ------

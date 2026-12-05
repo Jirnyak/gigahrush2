@@ -7885,10 +7885,9 @@ int main(int argc, char** argv) {
                 std::uint32_t bankTotal = 0;
                 for (std::size_t mi = 0; mi < game::kCraftMaterials; ++mi)
                     bankTotal += crafting.mat[mi];
-                ImGui::Text("craft T%u | %u made / %u stripped / %u learned | %u units "
+                ImGui::Text("craft %u made / %u stripped / %u learned | %u units "
                             "banked",
-                            static_cast<unsigned>(crafting.tier), crafted, scrapped,
-                            recipesLearned, bankTotal);
+                            crafted, scrapped, recipesLearned, bankTotal);
                 ImGui::Text("society %u alive | +%u births / -%u deaths | %u in transit"
                             "%s",
                             macroStats.living, macroStats.births, macroStats.deaths,

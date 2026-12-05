@@ -22,7 +22,6 @@ const char* craft_fail_text(CraftFail e) {
         case CraftFail::NotLearned:            return "recipe not learned";
         case CraftFail::NotDiscoverable:       return "recipe cannot be learned";
         case CraftFail::StationMismatch:       return "wrong station";
-        case CraftFail::TierTooHigh:           return "not certified for this tier";
         case CraftFail::InsufficientMaterials: return "not enough material";
         case CraftFail::InventoryFull:         return "no room in the bag";
         case CraftFail::EmptySlot:             return "nothing in that slot";
@@ -87,7 +86,6 @@ CraftFail craft_check(const CraftingState& st, const Inventory& inv, ItemId id,
         return (r.flags & kCraftDiscoverable) ? CraftFail::NotLearned
                                               : CraftFail::NotDiscoverable;
     if (!craft_station_ok(r.station, at)) return CraftFail::StationMismatch;
-    if (r.tier > st.tier) return CraftFail::TierTooHigh;
     for (std::size_t i = 0; i < kCraftMaterials; ++i)
         if (st.mat[i] < r.comp[i]) return CraftFail::InsufficientMaterials;
     Inventory probe = inv;
@@ -155,8 +153,6 @@ DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
     out.material = static_cast<CraftMaterial>(pick);
     out.yield = 1;
 
-    // The reference's 50% schematic roll. Teaches, never certifies — so a tier-3
-    // recipe learned this way answers TierTooHigh until a source raises the tier.
     if (rand_below(hash2(rollKey, kLearnSalt ^ item_bits(id)), 1000u) < kCraftLearnPerMille)
         out.learned = craft_learn(st, id);
     return out;
@@ -177,10 +173,6 @@ std::uint32_t craft_learn_from_source(CraftingState& st, std::size_t index) {
     std::uint32_t learned = 0;
     for (std::size_t i = 0; i < src.count && i < kCraftSourceMaxRecipes; ++i)
         if (craft_learn(st, src.recipe[i])) ++learned;
-    // Raised even when nothing was new: certification is not knowledge, and a
-    // player who disassembled their way to a recipe still needs the paper.
-    if (src.grantsTier > st.tier)
-        st.tier = src.grantsTier > kCraftMaxTier ? kCraftMaxTier : src.grantsTier;
     return learned;
 }
 
@@ -193,24 +185,20 @@ std::size_t craft_source_for_item(ItemId id) {
 
 LearnResult craft_learn_from_carried(CraftingState& st, Inventory& inv) {
     LearnResult out{};
-    out.tier = st.tier;
     for (int i = 0; i < kInvSlots; ++i) {
         ItemSlot& s = inv.slots[i];
         if (!item_valid(s.item) || s.count == 0) continue;
         const std::size_t src = craft_source_for_item(s.item);
         if (src == kCraftSourceCount) continue;
 
-        const std::uint8_t tierBefore = st.tier;
         const std::uint32_t learned = craft_learn_from_source(st, src);
-        // Nothing new AND no new certification: leave the paper alone and keep
-        // looking, so one exhausted folder does not mask a second unread one.
-        if (learned == 0 && st.tier == tierBefore) continue;
+        // исчерпанная папка не должна заслонять вторую, непрочитанную
+        if (learned == 0) continue;
 
         out.learned = learned;
         out.from = s.item;
         out.source = src;
-        out.tier = st.tier;
-        if (kCraftSources[src].consume != 0 && learned > 0) {
+        if (kCraftSources[src].consume != 0) {
             s.count = static_cast<std::uint16_t>(s.count - 1);
             if (s.count == 0) s = ItemSlot{};
             out.consumed = true;
@@ -248,7 +236,6 @@ void craft_write(const CraftingState& st, std::uint8_t* out) {
         put_u32(p, static_cast<std::uint32_t>(st.known[w] >> 32));
     }
     for (std::size_t i = 0; i < kCraftMaterials; ++i) put_u32(p, st.mat[i]);
-    *p++ = st.tier;
 }
 
 bool craft_read(const std::uint8_t* in, std::size_t n, CraftingState& st) {
@@ -265,8 +252,6 @@ bool craft_read(const std::uint8_t* in, std::size_t n, CraftingState& st) {
         const std::uint32_t v = get_u32(p);
         tmp.mat[i] = v > kCraftMaterialMax ? kCraftMaterialMax : v;
     }
-    const std::uint8_t tier = *p++;
-    tmp.tier = tier > kCraftMaxTier ? kCraftMaxTier : tier;
 
     // if constexpr: обычный if над константой — C4127 под MSVC /W4, а предупреждений ноль
     constexpr std::size_t kSpareBits = kCraftKnownWords * 64 - kCraftRecipeCount;

@@ -13,12 +13,9 @@ how a content table rots.
 TWO INPUTS, and the split is the whole design decision:
 
   * data/items.csv columns 27..36 are the RECIPES. One recipe per item id, its
-    cost vector being the item's own eight authored craft_* counts, its station
-    `craft_station` and its tier `craft_tier`. This generator does not compute any
-    of those — it copies them — because the reference already derived them and the
-    columns are a faithful export of that derivation (replaying its
-    `tierForComponents` over items.csv reproduced craft_tier for every row at
-    export time). Re-typing those 3,536 integers into a second CSV would make
+    cost vector being the item's own eight authored craft_* counts and its station
+    `craft_station` (the id of an interactables.csv row carrying the craft verb,
+    empty for bare hands). Re-typing those integers into a second CSV would make
     "CSV edited, generator not re-run" an *authorable* failure rather than merely
     a possible one, so there is no second copy.
 
@@ -26,12 +23,6 @@ TWO INPUTS, and the split is the whole design decision:
     craft_recipe_sources.ts plus the default-known set, ported row for row. That
     is the content items.csv cannot hold, because knowing a recipe is a property
     of a run and not of an item.
-
-`grantsTier` is DERIVED here rather than authored, and that is what makes the tier
-gate safe: it is the maximum tier among the source's own recipes, so a source can
-never teach a recipe the learner is not certified to build. Author a folder that
-teaches a tier-4 emitter and it certifies to tier 4, by construction. The only
-path that teaches without certifying is disassembly, which is code and not data.
 """
 
 import csv
@@ -53,7 +44,6 @@ OUT_PATH = os.path.join(REPO, "src", "game", "craft_table.cpp")
 OUT_COUNT_H = os.path.join(REPO, "src", "game", "craft_count.h")
 # Must equal kCraftSourceMaxRecipes in craft.h.
 MAX_SOURCE_RECIPES = 9
-MAX_TIER = 4
 
 # The eight axes, in the order kraft.md calls "an API, a save and a UI contract".
 # Reordering this list silently re-prices all 442 items and invalidates every save.
@@ -97,7 +87,7 @@ def read_items():
         # dead axis coming back from the grave. DictReader would silently ignore
         # it and every one of its authored numbers would reach nothing — the
         # exact "authored and paid for, no reader" failure [craft.h] opens with.
-        known = set(MATERIAL_COLS) | {"craft_station", "craft_tier"}
+        known = set(MATERIAL_COLS) | {"craft_station"}
         ghosts = [c for c in (reader.fieldnames or [])
                   if c.startswith("craft_") and c not in known]
         if ghosts:
@@ -158,10 +148,8 @@ def main():
 
     # --- recipes: one per item, copied from items.csv ------------------------
     recipes, used_station = [], set()
-    tier_of = {}
     zero_rows = 0
     total_units = 0
-    tier_hist = [0] * (MAX_TIER + 1)
     for i, r in enumerate(items):
         who = r["id"]
         comp = []
@@ -192,14 +180,6 @@ def main():
         station = stations[tok]
         used_station.add(station)
 
-        text = (r.get("craft_tier") or "").strip()
-        tier = 0 if not text else int(round(float(text)))
-        if not (0 <= tier <= MAX_TIER):
-            die("row %d (%s): craft_tier = %r is outside 0..%d — widen "
-                "kCraftMaxTier in craft.h first" % (i, who, text, MAX_TIER))
-        tier_hist[tier] += 1
-        tier_of[who] = tier
-
         # Every recipe is discoverable: the reference sets `discoverable: true`
         # unconditionally and ships an empty CRAFT_RECIPE_EXCEPTIONS. The flag
         # exists so a future authored exception is a data change, not a code one.
@@ -208,11 +188,11 @@ def main():
             flags.append("kCraftKnownByDefault")
 
         recipes.append(
-            "    // [%d] id %d  %s  tier %d  total %d\n"
-            "    CraftRecipe{ {%s}, %s, %d,\n"
+            "    // [%d] id %d  %s  total %d\n"
+            "    CraftRecipe{ {%s}, %s,\n"
             "                 static_cast<std::uint8_t>(%s) },"
-            % (i, i + 1, who, tier, total,
-               ", ".join(str(x) for x in comp), station, tier,
+            % (i, i + 1, who, total,
+               ", ".join(str(x) for x in comp), station,
                " | ".join(flags)))
 
     # A default-known id that named nothing would have been caught above; a
@@ -277,20 +257,16 @@ def main():
             die("source %r is kind=%s with consume=1, but only a carried item can "
                 "be spent" % (sid, kind.lower()))
 
-        # DERIVED, never authored: certify exactly what you teach. See the module
-        # docstring — this is the invariant that makes a taught recipe craftable.
-        grants = max(tier_of[t] for t in ids)
-
         padded = ["ItemId{%du}" % item_id[t] for t in ids]
         padded += ["kInvalidItem"] * (MAX_SOURCE_RECIPES - len(padded))
         src_rows.append(
-            "    // [%d] %s  kind %s  teaches %d  grants tier %d\n"
+            "    // [%d] %s  kind %s  teaches %d\n"
             "    CraftSource{ {%s},\n"
-            "                 %s, %d, u8(CraftSourceKind::%s), %d, %s },"
-            % (i, sid, kind, len(ids), grants,
+            "                 %s, %d, u8(CraftSourceKind::%s), %s },"
+            % (i, sid, kind, len(ids),
                ", ".join(padded),
                ("ItemId{%du}" % item_id[unlock]) if unlock else "kInvalidItem",
-               len(ids), kind, grants, consume))
+               len(ids), kind, consume))
         id_rows.append("    %s," % cpp_string(sid))
         text_rows.append("    %s," % cpp_string((r.get("text_ru") or "").strip()))
 
@@ -304,8 +280,7 @@ def main():
                              "%s\n" % (name, ", ".join(unused)))
 
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(HEADER % (len(items), total_units, tier_hist[0],
-                           tier_hist[1], tier_hist[2], tier_hist[3], tier_hist[4],
+        fh.write(HEADER % (len(items), total_units,
                            len(sources), learn_total))
         fh.write("const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{\n")
         fh.write("\n".join(recipes))
@@ -324,9 +299,9 @@ def main():
     write_count_header(OUT_COUNT_H, "gen_craft_table.py", "craft_recipes.csv",
                        "kCraftSourceCount", len(sources), "Число источников рецептов")
     sys.stderr.write(
-        "gen_craft_table: wrote %d recipes (%d material units, tiers %s) and %d "
+        "gen_craft_table: wrote %d recipes (%d material units) and %d "
         "sources (%d taught recipes, %d zero-composition rows) to %s\n"
-        % (len(recipes), total_units, "/".join(str(x) for x in tier_hist),
+        % (len(recipes), total_units,
            len(src_rows), learn_total, zero_rows, OUT_PATH))
 
 
@@ -334,15 +309,13 @@ HEADER = """// GENERATED by tools/gen_craft_table.py from data/items.csv +
 // data/craft_recipes.csv — do not hand-edit. Edit the CSVs and re-run the
 // generator; see [craft.h].
 //
-// %d recipes, one per item id, carrying %d authored material units in total
-// (tier histogram %d/%d/%d/%d/%d). The cost vectors are COPIED from items.csv
-// columns 27..36, not computed here: they are the reference's own
+// %d recipes, one per item id, carrying %d authored material units in total.
+// The cost vectors are COPIED from items.csv craft_* columns, not computed here:
+// they are the reference's own
 // ITEM_COMPOSITIONS export (minus the ninth axis, merged into electronics
 // 2026-08-14), and a second derivation would be a second thing to drift.
 //
-// %d knowledge sources teaching %d recipes between them. `grantsTier` on each is
-// DERIVED as the maximum tier it teaches, so a source always certifies what it
-// hands over.
+// %d knowledge sources teaching %d recipes between them.
 //
 // This file carries Cyrillic string literals (the source flavour text), which is
 // what makes /utf-8 load-bearing on MSVC rather than merely defensive — the same

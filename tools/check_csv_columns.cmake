@@ -345,7 +345,6 @@ set(GIGA_CSV_COLUMNS
     "items.csv:craft_psimatter:LIVE:.comp"
     "items.csv:craft_metamatter:LIVE:.comp"
     "items.csv:craft_station:LIVE:craft_station_ok"
-    "items.csv:craft_tier:LIVE:.tier"
     "items.csv:tag_count:DEAD:тегового крафта нет — spec 03 проектирует его, не зная, что данные уже размечены"
     "items.csv:tags_hot:DEAD:тегового крафта нет"
     # 2026-11-28: тег `document` — архивная рамка карточки инвентаря.
