@@ -39,7 +39,7 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 42u;
+inline constexpr std::uint32_t kSaveVersion = 43u;
 
 std::uint32_t item_table_fingerprint();
 std::uint32_t mob_table_fingerprint();
@@ -122,7 +122,7 @@ static_assert(kSaveFixedWire == 641 + kCraftingWire + kEffectWire,
               "kSaveVersion в той же правке");
 
 inline constexpr std::uint32_t kMaxFloorRecords = 65536u;
-// 2^20 строк × 578 Б (kPoolRowWire 530 + имена 48) = 578 МиБ: 640 МиБ — с запасом
+// 2^20 строк × 583 Б (kPoolRowWire 535 + имена 48) = 583 МиБ: 640 МиБ — с запасом
 inline constexpr std::uint32_t kMaxPoolBytes = 640u * 1024u * 1024u;
 inline constexpr std::uint32_t kMaxMacroBytes = 64u * 1024u * 1024u;
 // The faction matrix rides fixed-size: 36 signed bytes ([faction_relations.h]).

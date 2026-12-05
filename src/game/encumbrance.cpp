@@ -40,7 +40,7 @@ float body_pace(const Needs& needs, const EncumbranceEffect& load,
                 const RpgStats& sheet, float walkScale) {
     const float hunger = needs.seeded != 0 ? needs_speed_scale(needs) : 1.0f;
     return hunger * load.speedScale *
-           (static_cast<float>(agi_move_speed_mult_e3(sheet)) / 1000.0f) *
+           (static_cast<float>(spd_move_speed_mult_e3(sheet)) / 1000.0f) *
            walkScale;
 }
 

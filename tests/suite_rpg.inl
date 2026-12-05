@@ -44,34 +44,35 @@ static void test_rpg_derived() {
     CHECK(r.level == 1);
     CHECK(r.xp == 0);
     CHECK(r.attrPoints == 0);
-    CHECK(r.attr[0] == 0 && r.attr[1] == 0 && r.attr[2] == 0);
-    // A fresh character starts at full PSI, and with no INT that is exactly base.
+    CHECK(r.attr[0] == 0 && r.attr[1] == 0 && r.attr[2] == 0 && r.attr[3] == 0 &&
+          r.attr[4] == 0 && r.attr[5] == 0 && r.attr[6] == 0 && r.attr[7] == 0);
+    // A fresh character starts at full PSI, and with no WIL that is exactly base.
     CHECK(r.psi == 100);
     CHECK(max_psi(r) == 100);
     CHECK(max_hp(r) == 100);
 
     CHECK(str_melee_dmg_mult_e3(r) == 1000);
-    CHECK(agi_move_speed_mult_e3(r) == 1000);
+    CHECK(spd_move_speed_mult_e3(r) == 1000);
     CHECK(agi_attack_speed_mult_e3(r) == 1000);
     CHECK(agi_ranged_spread_mult_e3(r) == 1000);
     CHECK(int_xp_mult_e3(r) == 1000);
 
-    // LINEAR: STR at +1%/point. 10 points = x1.10 HP and x1.10 melee.
+    // LINEAR: STR melee and VIT HP at +1%/point each; STR no longer feeds HP.
     r = fresh_rpg(1);
     r.attr[static_cast<std::size_t>(Attr::Str)] = 10;
     CHECK(str_melee_dmg_mult_e3(r) == 1100);
-    CHECK(max_hp(r) == 110);              // round(100 * 1.10)
-    r.attr[static_cast<std::size_t>(Attr::Str)] = 50;
-    CHECK(str_melee_dmg_mult_e3(r) == 1500);
+    CHECK(max_hp(r) == 100);
+    r.attr[static_cast<std::size_t>(Attr::Vit)] = 50;
+    CHECK(str_melee_dmg_mult_e3(r) == 1100);
     CHECK(max_hp(r) == 150);
 
     r = fresh_rpg(1);
-    r.attr[static_cast<std::size_t>(Attr::Agi)] = 25;
-    CHECK(agi_move_speed_mult_e3(r) == 1750);
+    r.attr[static_cast<std::size_t>(Attr::Spd)] = 25;
+    CHECK(spd_move_speed_mult_e3(r) == 1750);
 
-    // LINEAR: INT feeds max PSI at +1%/point.
+    // LINEAR: WIL feeds max PSI at +1%/point.
     r = fresh_rpg(1);
-    r.attr[static_cast<std::size_t>(Attr::Int)] = 20;
+    r.attr[static_cast<std::size_t>(Attr::Wil)] = 20;
     CHECK(max_psi(r) == 120);
 
     r = fresh_rpg(1);
@@ -279,34 +280,34 @@ static void test_rpg_award_and_spend() {
     CHECK(!spend_attr_point(r, Attr::Str));
     CHECK(r.attr[static_cast<std::size_t>(Attr::Str)] == 0);
 
-    // STR spend re-derives max HP and credits the gain.
+    // VIT spend re-derives max HP and credits the gain.
     r = fresh_rpg(1);
     r.attrPoints = 3;
     hp = 50;
     maxHp = 100;
-    CHECK(spend_attr_point(r, Attr::Str, &hp, &maxHp));
+    CHECK(spend_attr_point(r, Attr::Vit, &hp, &maxHp));
     CHECK(r.attrPoints == 2);
-    CHECK(r.attr[static_cast<std::size_t>(Attr::Str)] == 1);
+    CHECK(r.attr[static_cast<std::size_t>(Attr::Vit)] == 1);
     CHECK(maxHp == static_cast<std::int16_t>(max_hp(r)));
     CHECK(hp >= 50);                      // credited, never reduced
 
-    // INT spend raises max PSI and credits the gain to current PSI.
+    // WIL spend raises max PSI and credits the gain to current PSI.
     r = fresh_rpg(50);                    // level 50 -> base psi 149
     r.attrPoints = 1;
     r.psi = 10;
     const std::uint16_t psiMaxBefore = max_psi(r);
-    CHECK(spend_attr_point(r, Attr::Int));
+    CHECK(spend_attr_point(r, Attr::Wil));
     CHECK(max_psi(r) > psiMaxBefore);
     CHECK(r.psi == 10 + (max_psi(r) - psiMaxBefore));
 
-    // AGI spend touches neither HP nor PSI.
+    // STR spend touches neither HP nor PSI.
     r = fresh_rpg(10);
     r.attrPoints = 1;
     r.psi = 7;
     hp = 60;
     maxHp = static_cast<std::int16_t>(max_hp(r));
     const std::int16_t maxHpBefore = maxHp;
-    CHECK(spend_attr_point(r, Attr::Agi, &hp, &maxHp));
+    CHECK(spend_attr_point(r, Attr::Str, &hp, &maxHp));
     CHECK(maxHp == maxHpBefore);
     CHECK(hp == 60);
     CHECK(r.psi == 7);
@@ -340,7 +341,8 @@ static void test_rpg_random_build() {
     // random_rpg spends exactly (level-1) points and nothing else.
     for (int lv = 1; lv <= 40; ++lv) {
         const RpgStats r = random_rpg(static_cast<std::uint8_t>(lv), 0xC0FFEEu);
-        const int spent = static_cast<int>(r.attr[0]) + r.attr[1] + r.attr[2];
+        int spent = 0;
+        for (const std::uint8_t v : r.attr) spent += v;
         CHECK(r.level == lv);
         CHECK(spent == lv - 1);
         CHECK(r.attrPoints == 0);         // rolled builds have nothing unspent
@@ -352,9 +354,9 @@ static void test_rpg_random_build() {
     // reference's stateful rng(), so an NPC re-embodied later rolls the same build.
     const RpgStats a1 = random_rpg(20, 12345u);
     const RpgStats a2 = random_rpg(20, 12345u);
+    CHECK(std::memcmp(a1.attr, a2.attr, sizeof a1.attr) == 0);
     CHECK(a1.attr[0] == a2.attr[0]);
-    CHECK(a1.attr[1] == a2.attr[1]);
-    CHECK(a1.attr[2] == a2.attr[2]);
+    CHECK(a1.attr[7] == a2.attr[7]);
 
     // Different seeds give different builds (not a constant function). Over 64
     // seeds at level 30 at least two distinct str values must appear.
@@ -364,17 +366,21 @@ static void test_rpg_random_build() {
         if (random_rpg(30, s).attr[0] != firstStr) { ++distinct; }
     CHECK(distinct > 0);
 
-    // The 34/33/33 split should put every attribute in play over a long roll rather
-    // than starving one — a bucketing bug (e.g. `<` vs `<=`) usually zeroes one.
+    // The 1/8 mask split should put every attribute in play over a long roll rather
+    // than starving one — a bucketing bug usually zeroes one.
     const RpgStats big = random_rpg(200, 0xABCDEFu);
+    std::uint8_t least = 255;
+    for (const std::uint8_t v : big.attr) least = v < least ? v : least;
+    CHECK(least > 0);
     CHECK(big.attr[0] > 0);
-    CHECK(big.attr[1] > 0);
-    CHECK(big.attr[2] > 0);
+    CHECK(big.attr[7] > 0);
 
     // At the level cap the 254 points cannot overflow a single u8 attribute.
     const RpgStats capped = random_rpg(kRpgLevelCap, 7u);
     CHECK(capped.level == kRpgLevelCap);
-    CHECK(static_cast<int>(capped.attr[0]) + capped.attr[1] + capped.attr[2] == 254);
+    int cappedSum = 0;
+    for (const std::uint8_t v : capped.attr) cappedSum += v;
+    CHECK(cappedSum == 254);
 }
 
 static void test_rpg_born_with_the_row() {
@@ -390,7 +396,8 @@ static void test_rpg_born_with_the_row() {
         if (!pool.alive(id)) continue;
         ++rows;
         const RpgStats& r = pool.rpg(id);
-        const int spent = r.attr[0] + r.attr[1] + r.attr[2];
+        int spent = 0;
+        for (const std::uint8_t v : r.attr) spent += v;
         if (r.level >= 1 && r.level <= 10 && spent == r.level - 1 &&
             r.attrPoints == 0 && r.xp == 0 && r.psi == max_psi(r))
             ++full;
@@ -1234,14 +1241,14 @@ static void test_pace_one_door_for_every_body() {
     if (a == entt::null || b == entt::null) return;
     CHECK(!reg.all_of<CameraTag>(a) && !reg.all_of<CameraTag>(b));
 
-    // A: изнеможён (сон 0), сыт и напоен; перегружен; ловкость 10, сила 16.
+    // A: изнеможён (сон 0), сыт и напоен; перегружен; скорость 10, сила 16.
     Needs& na = pool.needs(ta);
     na.seeded = 1;
     na.food = kNeedMax;
     na.water = kNeedMax;
     na.sleep = 0.0f;
     RpgStats& sa = reg.get<RpgStats>(a);
-    sa.attr[static_cast<std::size_t>(Attr::Agi)] = 10;
+    sa.attr[static_cast<std::size_t>(Attr::Spd)] = 10;
     sa.attr[static_cast<std::size_t>(Attr::Str)] = 16;
     for (std::uint32_t& w : sa.perks) w = 0;
     std::uint32_t heaviest = 0;
@@ -1263,7 +1270,7 @@ static void test_pace_one_door_for_every_body() {
     const float loadScale =
         encumbrance_of(inventory_mass_g(pool.inventory(ta)), cap).speedScale;
     const float wantA = needs_speed_scale(na) * loadScale *
-                        (static_cast<float>(agi_move_speed_mult_e3(sa)) / 1000.0f) *
+                        (static_cast<float>(spd_move_speed_mult_e3(sa)) / 1000.0f) *
                         body_walk_scale(pool.height_mm(ta),
                                         length(GravityField{}.global));
     const Climb& ca = reg.get<Climb>(a);
@@ -1272,7 +1279,7 @@ static void test_pace_one_door_for_every_body() {
     CHECK(std::fabs(ca.pace - wantA) < 1e-5f);
     CHECK(ca.pace < 0.5f);                         // сон ×0.5 × ноша × 1.10
     CHECK(cb.pace == 1.0f);                        // незасеянная строка — норма
-    // Сила 16 = вдвое больше ноши — и вдвое сильнее ноги и хват (на кг тела).
+    // Сила 16 — вдвое сильнее ноги и хват (на кг тела); ношу несёт выносливость.
     const float g0 = length(GravityField{}.global);
     const float perKgA = ca.legs / (body_mass_kg(pool.height_mm(ta)) * g0);
     const float perKgB = cb.legs / (body_mass_kg(pool.height_mm(tb)) * g0);

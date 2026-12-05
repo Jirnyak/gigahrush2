@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <type_traits>
+#include "core/po2.h"
 #include "game/item_table.h"
 
 #include "game/mob_table.h"
@@ -13,8 +14,11 @@ namespace giga::game {
 inline constexpr std::uint8_t kRpgLevelCap = 255;
 inline constexpr std::uint8_t kRpgAttributeCap = 255;
 
-enum class Attr : std::uint8_t { Str = 0, Agi, Int, Count };
+enum class Attr : std::uint8_t { Str = 0, Agi, Int, Cha, Wil, End, Vit, Spd, Count };
 inline constexpr std::size_t kAttrCount = static_cast<std::size_t>(Attr::Count);
+GIGA_PO2(kAttrCount);
+inline constexpr const char* kAttrTag[kAttrCount] = {"str", "agi", "int", "cha",
+                                                     "wil", "end", "vit", "spd"};
 
 std::uint32_t xp_for_level(std::uint8_t level);
 
@@ -28,11 +32,11 @@ struct RpgStats {
     std::uint16_t psi = 100;       // 4  current; max is derived
     std::uint8_t level = 1;        // 6
     std::uint8_t attrPoints = 0;   // 7  unspent
-    std::uint8_t attr[kAttrCount] = {0, 0, 0};  // 8  str, agi, int
-    std::uint8_t pad_ = 0;         // 11
+    std::uint8_t attr[kAttrCount] = {};  // 8  восемь байт со смещения 8 — одно слово u64
     std::uint32_t perks[kPerkWords] = {};
 };
-static_assert(sizeof(RpgStats) == 28, "RpgStats must stay a tight POD");
+static_assert(sizeof(RpgStats) == 32, "RpgStats must stay a tight POD");
+GIGA_PO2(sizeof(RpgStats));
 static_assert(kPerkCount <= kPerkWords * 32);
 
 // очко перка раз в 4 уровня: к ~100-му уровню 100 / 4 = 25 перков
@@ -62,11 +66,11 @@ void npc_spend_perks(RpgStats& r, std::uint32_t seed, const PerkMask& allowed);
 static_assert(std::is_trivially_copyable_v<RpgStats>);
 
 inline constexpr std::uint32_t kCarryBaseG = 64000;
-inline constexpr std::uint32_t kCarryPerStrG = 4000;
+inline constexpr std::uint32_t kCarryPerEndG = 4000;
 
 inline constexpr std::uint32_t carry_capacity_g(const RpgStats& r) {
     return kCarryBaseG +
-           kCarryPerStrG * static_cast<std::uint32_t>(r.attr[static_cast<std::size_t>(Attr::Str)]);
+           kCarryPerEndG * static_cast<std::uint32_t>(r.attr[static_cast<std::size_t>(Attr::End)]);
 }
 
 // Base + per-level linear growth, straight from the reference constants.
@@ -79,8 +83,6 @@ inline constexpr std::uint16_t kPsiPerLevel = 1;
 std::uint16_t level_hp(std::uint8_t level);
 std::uint16_t level_psi(std::uint8_t level);
 
-// Level base times the attribute multiplier, rounded. STR feeds HP at +1%/point,
-// INT feeds PSI at +1%/point.
 std::uint16_t max_hp(const RpgStats& r);
 std::uint16_t max_psi(const RpgStats& r);
 
@@ -91,7 +93,7 @@ std::uint64_t xp_total(const RpgStats& r);
 RpgStats random_rpg(std::uint8_t level, std::uint32_t seed);
 
 std::uint16_t str_melee_dmg_mult_e3(const RpgStats& r);
-std::uint16_t agi_move_speed_mult_e3(const RpgStats& r);
+std::uint16_t spd_move_speed_mult_e3(const RpgStats& r);
 std::uint16_t agi_attack_speed_mult_e3(const RpgStats& r);   // <1000 = faster
 std::uint16_t agi_ranged_spread_mult_e3(const RpgStats& r);  // <1000 = tighter
 std::uint16_t int_xp_mult_e3(const RpgStats& r);

@@ -334,41 +334,49 @@ constexpr RequestRow kRequestRows[] = {
     {"inventory", "toggle the inventory grid", ConsoleRequest::Inventory},
     {"sbs", "toggle Side-by-Side 3D (two images, NO head tracking)",
      ConsoleRequest::Stereo3d},
-    // ATTR1 bits are set by cmd_attr (multi-word), not bare request rows.
 };
 
-// ATTR1: `attr str|agi|int` — spend one unspent point. The app drains the
-// matching ConsoleRequest bit and calls spend_attr_point with pool HP ptrs.
 bool cmd_attr(ConsoleContext& ctx, int argc, const char* const* argv,
               char* out, std::size_t cap) {
-    if (argc < 2 || !argv[1] || !argv[1][0]) {
-        if (out && cap) std::snprintf(out, cap, "usage: attr <str|agi|int>");
+    if (!out || cap == 0) return false;
+    RpgStats* rs = ctx.ecs != nullptr && ctx.ecs->valid(ctx.player)
+                       ? ctx.ecs->try_get<RpgStats>(ctx.player)
+                       : nullptr;
+    if (rs == nullptr) {
+        std::snprintf(out, cap, "attr: у носителя камеры нет листа");
         return false;
     }
-    ConsoleRequest bit = ConsoleRequest::Count;
-    const char* a = argv[1];
-    if (text_eq(a, "str"))
-        bit = ConsoleRequest::AttrStr;
-    else if (text_eq(a, "agi"))
-        bit = ConsoleRequest::AttrAgi;
-    else if (text_eq(a, "int"))
-        bit = ConsoleRequest::AttrInt;
-    else {
-        if (out && cap) std::snprintf(out, cap, "attr: want str|agi|int, got %s", a);
-        return false;
+    std::size_t a = kAttrCount;
+    if (argc >= 2 && argv[1] != nullptr)
+        for (std::size_t i = 0; i < kAttrCount; ++i)
+            if (text_eq(argv[1], kAttrTag[i])) a = i;
+    if (a == kAttrCount) {
+        int at = std::snprintf(out, cap, "очков %u:", rs->attrPoints);
+        for (std::size_t i = 0; i < kAttrCount && at > 0 && static_cast<std::size_t>(at) < cap; ++i)
+            at += std::snprintf(out + at, cap - static_cast<std::size_t>(at), " %s %u",
+                                kAttrTag[i], rs->attr[i]);
+        return argc < 2;
     }
-    ctx.requestBits |= request_bit(bit);
-    if (out && cap) std::snprintf(out, cap, "attr %s: requested", a);
-    return true;
+    std::int16_t* hp = nullptr;
+    std::int16_t* maxHp = nullptr;
+    if (const auto* nr = ctx.ecs->try_get<NpcRef>(ctx.player);
+        nr != nullptr && ctx.pool != nullptr && ctx.pool->valid(nr->id)) {
+        hp = &ctx.pool->hp(nr->id);
+        maxHp = &ctx.pool->max_hp(nr->id);
+    }
+    const bool ok = spend_attr_point(*rs, static_cast<Attr>(a), hp, maxHp);
+    std::snprintf(out, cap, "attr %s: %s, теперь %u, очков %u, HP %u, пси %u/%u", kAttrTag[a],
+                  ok ? "+1" : "отказ: очков нет или потолок", rs->attr[a], rs->attrPoints,
+                  maxHp != nullptr ? static_cast<unsigned>(*maxHp) : 0u, rs->psi, max_psi(*rs));
+    return ok;
 }
 
 std::uint32_t complete_attr(const ConsoleContext&,
                             int argIndex, const char* prefix,
                             const char** out, std::uint32_t cap) {
     if (argIndex != 1 || !out || cap == 0) return 0;
-    static constexpr const char* kOpts[] = {"str", "agi", "int"};
     std::uint32_t n = 0;
-    for (const char* o : kOpts) {
+    for (const char* o : kAttrTag) {
         if (!text_starts(o, prefix)) continue;
         if (n >= cap) break;
         out[n++] = o;
@@ -1948,9 +1956,8 @@ bool console_register_defaults(Console& con) {
     // Every request row shares one handler — argv[0] selects the bit.
     for (const RequestRow& row : kRequestRows)
         ok &= con.add({row.name, row.name, row.help, cmd_request, nullptr});
-    // ATTR1 multi-word spender (keybind emits `attr str` etc.).
-    ok &= con.add({"attr", "attr <str|agi|int>",
-                   "spend one unspent attribute point",
+    ok &= con.add({"attr", "attr [str|agi|int|cha|wil|end|vit|spd]",
+                   "list the sheet, or spend one unspent attribute point",
                    cmd_attr, complete_attr});
     ok &= con.add({"perk", "perk [id]",
                    "list perks and points, or take one for the camera holder",

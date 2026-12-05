@@ -4249,38 +4249,6 @@ int main(int argc, char** argv) {
                                    shell.window == UiWindow::None &&
                                    !showConsole);
             }
-            // ATTR1: spend one unspent point. HP ptrs from the pool row so
-            // STR immediately credits max-HP the same way award_xp does.
-            if ((has(ConsoleRequest::AttrStr) || has(ConsoleRequest::AttrAgi) ||
-                 has(ConsoleRequest::AttrInt)) &&
-                reg.valid(player)) {
-                if (auto* rs = reg.try_get<game::RpgStats>(player)) {
-                    std::int16_t* hp = nullptr;
-                    std::int16_t* maxHp = nullptr;
-                    if (const game::NpcRef* nr =
-                            reg.try_get<game::NpcRef>(player)) {
-                        if (pool.valid(nr->id)) {
-                            hp = &pool.hp(nr->id);
-                            maxHp = &pool.max_hp(nr->id);
-                        }
-                    }
-                    game::Attr which = game::Attr::Str;
-                    const char* tag = "str";
-                    if (has(ConsoleRequest::AttrAgi)) {
-                        which = game::Attr::Agi;
-                        tag = "agi";
-                    } else if (has(ConsoleRequest::AttrInt)) {
-                        which = game::Attr::Int;
-                        tag = "int";
-                    }
-                    const bool ok = game::spend_attr_point(*rs, which, hp, maxHp);
-                    std::fprintf(stderr,
-                                 "[attr] spend %s ok=%d pts_left=%u "
-                                 "str=%u agi=%u int=%u\n",
-                                 tag, ok ? 1 : 0, rs->attrPoints,
-                                 rs->attr[0], rs->attr[1], rs->attr[2]);
-                }
-            }
             // Z: pull the pin. One-shot like Interact — a held key would empty the
             // bag at the weapon's own cooldown, and a grenade is not an automatic.
             if (has(ConsoleRequest::Throw)) throwWanted = true;
@@ -5057,7 +5025,6 @@ int main(int argc, char** argv) {
                             sheet.psi = game::max_psi(sheet);
                             reg.emplace_or_replace<game::RpgStats>(player,
                                                                    sheet);
-                            // Credit STR max-HP onto the pool row.
                             if (const game::NpcRef* nr =
                                     reg.try_get<game::NpcRef>(player)) {
                                 if (pool.valid(nr->id)) {
@@ -6209,6 +6176,37 @@ int main(int argc, char** argv) {
                                      static_cast<unsigned long long>(simTick), currentFloor,
                                      bodies, withPerks, taken, owed, attrOwed, gated,
                                      gatedHolds, bodies ? speedSum / bodies : 1.0);
+                    }
+                    {
+                        std::uint32_t bodies = 0;
+                        double attrSum[game::kAttrCount] = {};
+                        double hpSum = 0.0, psiSum = 0.0, carrySum = 0.0, forceSum = 0.0;
+                        for (auto pe : reg.view<game::NpcRef, game::RpgStats, Transform>()) {
+                            if (reg.get<Transform>(pe).layer != activeLayer) continue;
+                            if (reg.any_of<game::Dead, game::Corpse>(pe)) continue;
+                            const game::RpgStats& rs = reg.get<game::RpgStats>(pe);
+                            ++bodies;
+                            for (std::size_t a = 0; a < game::kAttrCount; ++a)
+                                attrSum[a] += rs.attr[a];
+                            hpSum += game::max_hp(rs);
+                            psiSum += game::max_psi(rs);
+                            carrySum += game::carry_capacity_g(rs) / 1000.0;
+                            forceSum += game::body_strength(rs);
+                        }
+                        const double n = bodies ? static_cast<double>(bodies) : 1.0;
+                        char attrRow[160];
+                        int at = 0;
+                        for (std::size_t a = 0; a < game::kAttrCount && at >= 0 &&
+                                                at < static_cast<int>(sizeof(attrRow));
+                             ++a)
+                            at += std::snprintf(attrRow + at, sizeof(attrRow) - static_cast<std::size_t>(at),
+                                                " %s %.2f", game::kAttrTag[a], attrSum[a] / n);
+                        std::fprintf(stderr,
+                                     "[лист] tick=%llu этаж=%d тел %u |%s | HP %.1f пси %.1f "
+                                     "ноша %.1f кг сила тела %.3f\n",
+                                     static_cast<unsigned long long>(simTick), currentFloor,
+                                     bodies, attrRow, hpSum / n, psiSum / n, carrySum / n,
+                                     forceSum / n);
                     }
                     // ВЕЩИ (items-as-props П0): лежащие телом и записи в руке —
                     // цена «лежащее = твердотело» (П1) и «вещь в гнезде» (П2).
@@ -7876,9 +7874,17 @@ int main(int argc, char** argv) {
                         ImGui::Text("LVL %u  XP %u / %u", rs->level, rs->xp, need);
                     else
                         ImGui::Text("LVL %u  (MAX)", rs->level);
-                    ImGui::Text("STR %u  AGI %u  INT %u%s",
-                                rs->attr[0], rs->attr[1], rs->attr[2],
-                                rs->attrPoints > 0 ? "   [+pts]" : "");
+                    char sheetRow[96];
+                    int at = 0;
+                    for (std::size_t a = 0; a < game::kAttrCount && at >= 0 &&
+                                            at < static_cast<int>(sizeof(sheetRow));
+                         ++a)
+                        at += std::snprintf(sheetRow + at,
+                                            sizeof(sheetRow) - static_cast<std::size_t>(at),
+                                            "%s%s %u", a ? "  " : "", game::kAttrTag[a],
+                                            rs->attr[a]);
+                    ImGui::Text("%s%s", sheetRow,
+                                rs->attrPoints > 0 ? "   [+pts: console attr]" : "");
                     ImGui::Text("PSI %u / %u", rs->psi, game::max_psi(*rs));
                     ImGui::Text("PERKS %u%s", game::perks_taken(*rs),
                                 game::perk_points(*rs) > 0 ? "   [+perk: console perk]" : "");
@@ -7979,12 +7985,12 @@ int main(int argc, char** argv) {
                             const game::EncumbranceEffect& ee =
                                 encumbrance.playerEffect;
                             ImGui::Text(
-                                "weight %.1f / %.0f kg (64 + 4 x STR %u) | "
+                                "weight %.1f / %.0f kg (64 + 4 x END %u) | "
                                 "pace x%.2f | noise x%.2f%s",
                                 static_cast<double>(heldG) / 1000.0,
                                 static_cast<double>(capG) / 1000.0,
                                 static_cast<unsigned>(
-                                    rs.attr[static_cast<std::size_t>(game::Attr::Str)]),
+                                    rs.attr[static_cast<std::size_t>(game::Attr::End)]),
                                 static_cast<double>(ee.speedScale),
                                 static_cast<double>(ee.noiseMult),
                                 ee.overloaded ? "  OVERLOADED" : "");

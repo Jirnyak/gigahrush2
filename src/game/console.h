@@ -39,7 +39,6 @@ enum class ConsoleRequest : std::uint32_t {
                // asks for (fast-travel / procedural down / procedural up) offered by
                // ONE set of 16 columns rather than three sets of 16 ([fast_travel.h])
     Craft,
-    AttrStr, AttrAgi, AttrInt, // ATTR1: spend one unspent point on STR/AGI/INT
     Journal,
     Inventory, // toggle the inventory grid
                // widget; торговля уже сложилась в него deal-политикой)

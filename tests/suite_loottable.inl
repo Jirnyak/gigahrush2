@@ -145,16 +145,16 @@ static void test_loottable_all() {
         CHECK(carried == item_def(heaviestId).massG +
                              60u * item_def(lightestId).massG);
         CHECK(carried > item_def(heaviestId).massG); // the 60 actually counted
-        RpgStats weak{};   // Str 0
+        RpgStats weak{};   // End 0
         RpgStats strong{};
-        strong.attr[static_cast<std::size_t>(Attr::Str)] = 8;
+        strong.attr[static_cast<std::size_t>(Attr::End)] = 8;
         CHECK(carry_capacity_g(weak) == 64000u);
         CHECK(carry_capacity_g(strong) == 64000u + 8u * 4000u); // 96 kg
         CHECK(carry_capacity_g(weak) % 2000u == 0u);
         CHECK(carry_capacity_g(strong) % 2000u == 0u);
         CHECK(carry_capacity_g(strong) > carry_capacity_g(weak));
-        std::printf("[items] %s + 60 x %s = %.2f kg | budget %.0f kg at STR 0, "
-                    "%.0f kg at STR 8\n",
+        std::printf("[items] %s + 60 x %s = %.2f kg | budget %.0f kg at END 0, "
+                    "%.0f kg at END 8\n",
                     item_name(heaviestId), item_name(lightestId),
                     static_cast<double>(carried) / 1000.0,
                     static_cast<double>(carry_capacity_g(weak)) / 1000.0,
@@ -200,10 +200,10 @@ static void test_loottable_all() {
         CHECK(encumbrance_of(50000, 0).speedScale == 1.0f);
         CHECK(!encumbrance_of(50000, 0).overloaded);
 
-        // STRENGTH IS THE THRESHOLD. The same load that overloads a weak body is
-        // inside a strong one's band — which is the point of spending the points.
+        // ENDURANCE IS THE THRESHOLD. The same load that overloads a weak body is
+        // inside a hardy one's band — which is the point of spending the points.
         RpgStats str8{};
-        str8.attr[static_cast<std::size_t>(Attr::Str)] = 8;
+        str8.attr[static_cast<std::size_t>(Attr::End)] = 8;
         const std::uint32_t load = 80000; // 80 kg
         CHECK(encumbrance_of(load, carry_capacity_g(RpgStats{})).overloaded);
         CHECK(!encumbrance_of(load, carry_capacity_g(str8)).overloaded);

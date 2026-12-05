@@ -80,15 +80,15 @@
 ### 5. RPG & 8-Attribute System ($2^3$ Power-of-Two Storage)
 - **Baseline (Level 0):** 8 attribute points, 1 perk point. Base HP = 100, Base Psi = 100 (`kBaseHp`/`kBasePsi`, [src/game/rpg.h](src/game/rpg.h) — the pool is symmetric with HP).
 - **Leveling:** Each level grants +1 Attribute Point. Every 2nd level grants +1 Perk Point.
-- **8 Attributes** — *TARGET; 3 of 8 built today.* `enum class Attr { Str, Agi, Int }` and `RpgStats.attr[3]` ([src/game/rpg.h](src/game/rpg.h)), stored in `NpcPool::rpg_` since save v30 (the old unnamed `attr_` block was removed in save v24, perks are deferred). Slots 4..8 (`Charisma`..`Speed`) are target design not yet in `Attr`. See the historical conflict table at the end of [history/ARCHITECTURE.md](history/ARCHITECTURE.md) (archived 2026-10-01).
-  1. **Strength (Сила):** Melee damage multiplier (+1%).
-  2. **Agility (Ловкость):** Weapon reload / attack speed (+1%).
-  3. **Intelligence (Интеллект):** Psi damage (+1%).
-  4. **Charisma (Харизма):** Trading discount & relationship bonus (+1).
-  5. **Willpower (Сила воли):** Psi capacity (+1 flat).
-  6. **Endurance (Выносливость):** Carry weight (+1 kg). *Today carry weight is on **Strength** instead (+4 kg/point) — there is no Endurance attribute to read, and wiring the budget to one that exists beat leaving it unbuilt. One line moves when slot 5 lands.*
-  7. **Vitality (Живучесть):** Max HP (+1%).
-  8. **Speed (Скорость):** Movement speed (+1%).
+- **8 Attributes** — built 2026-12-05: `enum class Attr { Str, Agi, Int, Cha, Wil, End, Vit, Spd }`, `RpgStats.attr[8]` (one u64 word; the sheet is 32 B, both held by `GIGA_PO2` in [src/game/rpg.h](src/game/rpg.h)), stored in `NpcPool::rpg_`; console `attr [name]`. Laws live in [src/game/rpg.cpp](src/game/rpg.cpp):
+  1. **Strength (Сила):** melee damage +1%, heavy-weapon speed, body force (legs/grip, 1 + str/16).
+  2. **Agility (Ловкость):** attack cooldown, ranged spread.
+  3. **Intelligence (Интеллект):** XP bonus (asymptotic); psi damage when psi damage exists.
+  4. **Charisma (Харизма):** trading, relationships, stakes — no reader yet (first: dice stake).
+  5. **Willpower (Сила воли):** max psi +1%.
+  6. **Endurance (Выносливость):** carry weight +4 kg.
+  7. **Vitality (Живучесть):** max HP +1%.
+  8. **Speed (Скорость):** movement pace +3%.
 - **Needs & Survival:** HP, Psi (mana), Food, Water, Toilet, Sleep. High food passively restores HP.
 
 ### 6. Ballistics, Voxel Destruction & Armor

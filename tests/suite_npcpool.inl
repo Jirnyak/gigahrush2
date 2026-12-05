@@ -198,7 +198,7 @@ static void test_npcpool_all() {
         const NpcId id = pool.spawn();
         const std::size_t afterSpawn = pool.resident_bytes();
         CHECK(afterSpawn - afterInit >= 16u * 1024u);
-        CHECK(afterSpawn - afterInit < 160u * 1024u); // 131,072 B = 32 B x 4096
+        CHECK(afterSpawn - afterInit < 192u * 1024u); // 163,840 B = 40 B x 4096
 
         using RelRow = std::array<Relationship, kRelSlots>;
         static_assert(sizeof(RelRow) == 128, "16 x 8 B; the 128 MiB figure needs it");
@@ -221,9 +221,9 @@ static void test_npcpool_all() {
         CHECK(pool.alive() == 1930u);
         const std::size_t live = pool.resident_bytes() - base;
         std::printf("  npcpool: 1930-record demo stack adds %u B of LIVE columns "
-                    "(32 B/row eager would be 32.0 MiB)\n",
+                    "(40 B/row eager would be 40.0 MiB)\n",
                     static_cast<unsigned>(live));
-        CHECK(live < 160u * 1024u); // 131,072 B: still inside the first 4096-row chunk
+        CHECK(live < 192u * 1024u); // 163,840 B: still inside the first 4096-row chunk
         CHECK(pool.resident_bytes() < 576u * static_cast<std::size_t>(kNpcPoolSize));
     }
 

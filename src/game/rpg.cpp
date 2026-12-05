@@ -10,14 +10,14 @@ namespace {
 
 // Reference constants, `systems/rpg.ts:33-56`. Named exactly as there so a diff
 // against the reference is mechanical.
-constexpr float kStrHpPerPoint = 0.01f;
+constexpr float kVitHpPerPoint = 0.01f;
 constexpr float kStrMeleeDamagePerPoint = 0.01f;
 constexpr float kStrHeavyWeaponSpeedPerPoint = 0.05f;
-// 0.03: при 0.01 ловкость в походке не видна; 9 очков к 10-му уровню дают +27 %
-constexpr float kAgiMoveSpeedPerPoint = 0.03f;
+// 0.03: при 0.01 скорость в походке не видна; 9 очков к 10-му уровню дают +27 %
+constexpr float kSpdMoveSpeedPerPoint = 0.03f;
 constexpr float kAgiAttackCooldownPerPoint = 0.02f;
 constexpr float kAgiSpreadPerPoint = 0.12f;
-constexpr float kIntPsiPerPoint = 0.01f;
+constexpr float kWilPsiPerPoint = 0.01f;
 constexpr float kIntXpBonusPerPoint = 0.08f;
 constexpr float kIntXpBonusAsymptote = 1.0f;
 
@@ -107,12 +107,12 @@ std::uint16_t level_psi(std::uint8_t level) {
 
 std::uint16_t max_hp(const RpgStats& r) {
     return round_u16(static_cast<float>(level_hp(r.level)) *
-                     linear_mult(attr_of(r, Attr::Str), kStrHpPerPoint));
+                     linear_mult(attr_of(r, Attr::Vit), kVitHpPerPoint));
 }
 
 std::uint16_t max_psi(const RpgStats& r) {
     return round_u16(static_cast<float>(level_psi(r.level)) *
-                     linear_mult(attr_of(r, Attr::Int), kIntPsiPerPoint));
+                     linear_mult(attr_of(r, Attr::Wil), kWilPsiPerPoint));
 }
 
 RpgStats fresh_rpg(std::uint8_t level) {
@@ -127,8 +127,7 @@ RpgStats random_rpg(std::uint8_t level, std::uint32_t seed) {
     r.level = clamp_rpg_level(level);
     const std::uint32_t points = static_cast<std::uint32_t>(r.level) - 1u;
     for (std::uint32_t i = 0; i < points; ++i) {
-        const float x = rand01(hash2(seed, i));
-        const std::size_t slot = x < 0.34f ? 0u : (x < 0.67f ? 1u : 2u);
+        const std::size_t slot = hash2(seed, i) & (kAttrCount - 1u);
         if (r.attr[slot] < kRpgAttributeCap) ++r.attr[slot];
     }
     npc_spend_perks(r, seed, perk_free_mask());
@@ -188,8 +187,7 @@ PerkId pick_perk(const RpgStats& r, std::uint32_t seed, const PerkMask& allowed)
 void npc_spend_attrs(RpgStats& r, std::uint32_t seed, std::int16_t* hp,
                      std::int16_t* maxHp) {
     for (std::uint32_t i = 0; r.attrPoints > 0; ++i) {
-        const float x = rand01(hash2(seed, i));
-        const Attr a = x < 0.34f ? Attr::Str : (x < 0.67f ? Attr::Agi : Attr::Int);
+        const Attr a = static_cast<Attr>(hash2(seed, i) & (kAttrCount - 1u));
         if (!spend_attr_point(r, a, hp, maxHp)) break;
     }
 }
@@ -204,8 +202,8 @@ std::uint16_t str_melee_dmg_mult_e3(const RpgStats& r) {
     return to_e3(linear_mult(attr_of(r, Attr::Str), kStrMeleeDamagePerPoint));
 }
 
-std::uint16_t agi_move_speed_mult_e3(const RpgStats& r) {
-    return to_e3(linear_mult(attr_of(r, Attr::Agi), kAgiMoveSpeedPerPoint));
+std::uint16_t spd_move_speed_mult_e3(const RpgStats& r) {
+    return to_e3(linear_mult(attr_of(r, Attr::Spd), kSpdMoveSpeedPerPoint));
 }
 
 std::uint16_t agi_attack_speed_mult_e3(const RpgStats& r) {
@@ -316,8 +314,8 @@ bool spend_attr_point(RpgStats& r, Attr a, std::int16_t* hp, std::int16_t* maxHp
     --r.attrPoints;
     ++r.attr[slot];
 
-    if (a == Attr::Str) credit_max_hp_gain(r, hp, maxHp);
-    if (a == Attr::Int) {
+    if (a == Attr::Vit) credit_max_hp_gain(r, hp, maxHp);
+    if (a == Attr::Wil) {
         const std::uint16_t newMax = max_psi(r);
         const int gain = static_cast<int>(newMax) - static_cast<int>(oldPsiMax);
         const int raised = static_cast<int>(r.psi) + (gain > 0 ? gain : 0);
