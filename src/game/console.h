@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "ecs/registry.h"
+#include "game/inventory.h"
 
 namespace giga {
 class LevelStack;
@@ -16,6 +17,7 @@ class FloorCatalog;
 class NpcPool;
 class EventBus;
 struct FastTravelState;
+struct ItemInstances;
 
 enum class ConsoleRequest : std::uint32_t {
     Menu,      // toggle the pause menu
@@ -68,6 +70,8 @@ struct ConsoleContext {
 
     bool* godWanted = nullptr;
 
+    ItemInstances* instances = nullptr;
+
     // Out: a cross-floor move the APP must perform (see header note). Reset to
     // kNoRequest by the app once handled.
     int requestFloor = kNoRequest;
@@ -81,6 +85,10 @@ struct ConsoleContext {
 
     float paintRadius = 0.0f;
     std::uint16_t paintMat = 0;
+
+    ItemId useItem = kInvalidItem;
+
+    std::uint32_t waitTicks = 0;
 
     // Out: one-shot action requests (ConsoleRequest bits). The app drains them
     // once per frame with take_requests() at its safe point.

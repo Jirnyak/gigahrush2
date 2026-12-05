@@ -20,6 +20,12 @@ struct ItemInstances;
 
 Container crate_fill(ContainerKind kind, int floor, std::uint32_t seed);
 
+Container& attach_crate(Registry& reg, Entity prop, ContainerKind kind, int floor,
+                        std::uint32_t seed);
+
+ItemId crate_key(Registry& reg, ItemInstances& inst, Entity crate, int floor,
+                 std::uint32_t room);
+
 std::uint32_t container_budget(std::size_t roomCount);
 
 std::uint32_t spawn_floor_containers(Registry& reg, const World& world,

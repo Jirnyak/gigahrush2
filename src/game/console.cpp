@@ -10,9 +10,11 @@
 #include "game/combat.h"
 #include "game/embody.h"
 #include "game/fast_travel.h"
+#include "game/floor_crates.h"
 #include "game/floor_registry.h"
 #include "game/floor_spec.h"
 #include "game/growth.h"
+#include "game/loot.h"
 #include "game/mob_spawn.h"
 #include "game/mob_table.h"
 #include "game/npc_pool.h"
@@ -21,8 +23,10 @@
 #include "game/rpg.h"
 #include "sim/camera.h"
 #include "sim/rigid.h"
+#include "core/rng.h"
 #include "core/wrap.h"
 #include "world/anchor.h"
+#include "world/los.h"
 #include "world/material_props.h"
 #include "world/surface.h"
 #include "world/materials.h"
@@ -1043,36 +1047,59 @@ bool cmd_unequip(ConsoleContext& ctx, int argc, const char* const* argv,
     return true;
 }
 
+ItemId item_from_arg(const char* arg) {
+    const ItemId named = item_by_string(arg);
+    if (named != kInvalidItem) return named;
+    char* end = nullptr;
+    const long v = std::strtol(arg, &end, 10);
+    if (end != arg && end && !*end && v >= 1 && v <= static_cast<long>(kItemCount))
+        return item_of_row(static_cast<std::uint32_t>(v));
+    return kInvalidItem;
+}
+
+bool item_args(const char* who, int argc, const char* const* argv, char* out,
+               std::size_t cap, ItemId* item, long* count) {
+    if (argc < 2) {
+        if (out && cap)
+            std::snprintf(out, cap, "usage: %s <item id|row#> [count] (data/items.csv)",
+                          who);
+        return false;
+    }
+    *item = item_from_arg(argv[1]);
+    if (*item == kInvalidItem) {
+        if (out && cap)
+            std::snprintf(out, cap, "%s: unknown item '%s' — Tab lists ids", who,
+                          argv[1]);
+        return false;
+    }
+    *count = 1;
+    if (argc >= 3) {
+        char* end = nullptr;
+        *count = std::strtol(argv[2], &end, 10);
+        if (end == argv[2] || (end && *end) || *count < 1 || *count > 65535) {
+            if (out && cap) std::snprintf(out, cap, "%s: count must be 1..65535", who);
+            return false;
+        }
+    }
+    return true;
+}
+
+std::uint32_t complete_item(const ConsoleContext&, int argIndex, const char* prefix,
+                            const char** out, std::uint32_t cap) {
+    if (argIndex != 1) return 0;
+    std::uint32_t n = 0;
+    for (std::size_t i = 0; i < kItemCount && n < cap; ++i)
+        if (iprefix(prefix, kItemIdStrs[i])) out[n++] = kItemIdStrs[i];
+    return n;
+}
+
 bool cmd_give(ConsoleContext& ctx, int argc, const char* const* argv,
               char* out, std::size_t cap) {
     NpcId id{};
     if (!equip_ctx(ctx, "give", out, cap, &id)) return false;
-    if (argc < 2) {
-        put(out, cap, "usage: give <item id|row#> [count] (data/items.csv)");
-        return false;
-    }
-    ItemId item = item_by_string(argv[1]);
-    if (item == kInvalidItem) {
-        char* end = nullptr;
-        const long v = std::strtol(argv[1], &end, 10);
-        if (end != argv[1] && end && !*end && v >= 1 &&
-            v <= static_cast<long>(kItemCount))
-            item = item_of_row(static_cast<std::uint32_t>(v));
-    }
-    if (item == kInvalidItem) {
-        if (out && cap)
-            std::snprintf(out, cap, "give: unknown item '%s'", argv[1]);
-        return false;
-    }
+    ItemId item = kInvalidItem;
     long count = 1;
-    if (argc >= 3) {
-        char* end = nullptr;
-        count = std::strtol(argv[2], &end, 10);
-        if (end == argv[2] || (end && *end) || count < 1 || count > 65535) {
-            put(out, cap, "give: count must be 1..65535");
-            return false;
-        }
-    }
+    if (!item_args("give", argc, argv, out, cap, &item, &count)) return false;
     Inventory& inv = ctx.pool->inventory(id);
     const std::uint16_t rest =
         inventory_give(inv, item, static_cast<std::uint16_t>(count));
@@ -1082,15 +1109,125 @@ bool cmd_give(ConsoleContext& ctx, int argc, const char* const* argv,
     return rest < count;
 }
 
-bool cmd_prop(ConsoleContext& ctx, int argc, const char* const* argv,
-              char* out, std::size_t cap) {
+vec3 mesh_half(const PropMesh& m) {
+    const vec3 ex = quat_rotate(m.q, vec3{1.0f, 0.0f, 0.0f});
+    const vec3 ey = quat_rotate(m.q, vec3{0.0f, 1.0f, 0.0f});
+    const vec3 ez = quat_rotate(m.q, vec3{0.0f, 0.0f, 1.0f});
+    const vec3 h{0.5f * m.scale.x, 0.5f * m.scale.y, 0.5f * m.scale.z};
+    return vec3{std::fabs(ex.x) * h.x + std::fabs(ey.x) * h.y + std::fabs(ez.x) * h.z,
+                std::fabs(ex.y) * h.x + std::fabs(ey.y) * h.y + std::fabs(ez.y) * h.z,
+                std::fabs(ex.z) * h.x + std::fabs(ey.z) * h.y + std::fabs(ez.z) * h.z};
+}
+
+bool mesh_overlaps_other(const Registry& reg, Entity e) {
+    const Transform& tr = reg.get<const Transform>(e);
+    const vec3 half = mesh_half(reg.get<const PropMesh>(e));
+    for (const auto [other, om, otr] : reg.view<const PropMesh, const Transform>().each()) {
+        if (other == e || otr.layer != tr.layer) continue;
+        const vec3 oh = mesh_half(om);
+        if (std::fabs(wrap_delta_f(tr.pos.x, otr.pos.x, kWorldExtent)) < half.x + oh.x &&
+            std::fabs(wrap_delta_f(tr.pos.y, otr.pos.y, kWorldExtent)) < half.y + oh.y &&
+            std::fabs(wrap_delta_f(tr.pos.z, otr.pos.z, kWorldExtent)) < half.z + oh.z)
+            return true;
+    }
+    return false;
+}
+
+Entity place_ahead(ConsoleContext& ctx, PropId id, const char* who, char* out,
+                   std::size_t cap, vec3* placed) {
     if (!ctx.ecs || !ctx.stack || ctx.player == entt::null ||
         !ctx.ecs->valid(ctx.player) || !ctx.ecs->all_of<Transform>(ctx.player)) {
-        put(out, cap, "prop: no embodied player");
-        return false;
+        if (out && cap) std::snprintf(out, cap, "%s: no embodied player", who);
+        return entt::null;
     }
+    const Transform& tr = ctx.ecs->get<Transform>(ctx.player);
+    const CameraTag* cam = ctx.ecs->try_get<CameraTag>(ctx.player);
+    const World& w = ctx.stack->layer(tr.layer);
+    const GravityFrame gf = steer_frame_of(&w.gravity());
+    const std::uint8_t face = anchor_face_pack(gf.axis, gf.upSign);
+    float look[3] = {1.0f, 0.0f, 0.0f};
+    if (cam != nullptr) {
+        const vec3 f = camera_forward(cam->yaw, 0.0f);
+        look[0] = f.x;
+        look[1] = f.y;
+        look[2] = f.z;
+    }
+    look[gf.axis] = 0.0f;
+    const float len = std::sqrt(look[0] * look[0] + look[1] * look[1] + look[2] * look[2]);
+    if (len < 1e-3f) {
+        look[gf.tanA] = 1.0f;
+        look[gf.tanB] = 0.0f;
+    } else {
+        for (float& c : look) c /= len;
+    }
+    const float from[3] = {tr.pos.x, tr.pos.y, tr.pos.z};
+    float side[3] = {0.0f, 0.0f, 0.0f};
+    side[gf.tanA] = look[gf.tanB];
+    side[gf.tanB] = -look[gf.tanA];
+    // ближнее к «2 м прямо» первым: вещь должна встать в досягаемости взаимодействия и в кадре
+    constexpr float kAheadM[] = {2.0f, 2.5f, 1.5f, 3.0f, 3.5f};
+    constexpr int kSideSteps[] = {0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5};
+    constexpr float kSideStepM = 2.0f * kVoxelSize;
+    constexpr float kQuarterTurn = 1.5707963267948966f;
+    constexpr int kDownCells = 8;
+    for (const float d : kAheadM)
+    for (const int k : kSideSteps)
+    for (const float spin : {0.0f, kQuarterTurn}) {
+        float spot[3];
+        for (int a = 0; a < 3; ++a)
+            spot[a] = from[a] + look[a] * d + side[a] * kSideStepM * static_cast<float>(k);
+        SubRayHit wall;
+        if (sub_march(w.grid(), tr.pos, vec3{spot[0], spot[1], spot[2]}, wall)) continue;
+        int vox[3];
+        for (int a = 0; a < 3; ++a)
+            vox[a] = static_cast<int>(std::floor(spot[a] / kVoxelSize));
+        PropPlace at;
+        at.face = face;
+        at.su = static_cast<std::uint8_t>(wrapi(vox[gf.tanA], kSubDim));
+        at.sv = static_cast<std::uint8_t>(wrapi(vox[gf.tanB], kSubDim));
+        at.q = prop_orient_on_face(face, spin);
+        int sup[3];
+        for (int a = 0; a < 3; ++a)
+            sup[a] = static_cast<int>(std::floor(static_cast<float>(vox[a]) /
+                                                 static_cast<float>(kSubDim)));
+        for (int down = 0; down < kDownCells; ++down) {
+            at.cx = sup[0];
+            at.cy = sup[1];
+            at.cz = sup[2];
+            const Entity e = place_prop_at(*ctx.ecs, w, tr.layer, at, id);
+            if (e != entt::null) {
+                if (mesh_overlaps_other(*ctx.ecs, e)) {
+                    ctx.ecs->destroy(e);
+                    break;
+                }
+                ctx.propsChanged = true;
+                *placed = ctx.ecs->get<Transform>(e).pos;
+                return e;
+            }
+            sup[gf.axis] -= gf.upSign;
+        }
+    }
+    if (out && cap)
+        std::snprintf(out, cap,
+                      "%s: нет места перед камерой (1.5–3.5 м: нет открытого пола, "
+                      "габарит в стене или место занято) — повернись или отойди",
+                      who);
+    return entt::null;
+}
+
+std::uint32_t complete_prop(const ConsoleContext&, int argIndex, const char* prefix,
+                            const char** out, std::uint32_t cap) {
+    if (argIndex != 1) return 0;
+    std::uint32_t n = 0;
+    for (std::size_t i = 0; i < kPropCount && n < cap; ++i)
+        if (iprefix(prefix, kPropIds[i])) out[n++] = kPropIds[i];
+    return n;
+}
+
+bool cmd_prop(ConsoleContext& ctx, int argc, const char* const* argv,
+              char* out, std::size_t cap) {
     if (argc < 2) {
-        put(out, cap, "usage: prop <prop id|row#> (data/props.csv)");
+        put(out, cap, "usage: prop <prop id|row#> (data/props.csv) — Tab lists ids");
         return false;
     }
     PropId id = prop_id_by_string(argv[1]);
@@ -1103,71 +1240,124 @@ bool cmd_prop(ConsoleContext& ctx, int argc, const char* const* argv,
     }
     if (!prop_valid(id)) {
         if (out && cap)
-            std::snprintf(out, cap, "prop: unknown prop '%s'", argv[1]);
+            std::snprintf(out, cap, "prop: unknown prop '%s' — Tab lists ids", argv[1]);
         return false;
     }
-    const Transform& tr = ctx.ecs->get<Transform>(ctx.player);
-    const CameraTag* cam = ctx.ecs->try_get<CameraTag>(ctx.player);
-    // Горизонтальная проекция взгляда — проп ставится на пол, не в потолок.
-    vec3 fwd = cam ? camera_forward(cam->yaw, 0.0f) : vec3{1.0f, 0.0f, 0.0f};
-    const vec3 at{tr.pos.x + fwd.x * 2.0f, tr.pos.y + fwd.y * 2.0f, tr.pos.z};
-
-    const World& w = ctx.stack->layer(tr.layer);
-    const int cx = wrap_macro(static_cast<int>(std::floor(at.x / kCellSize)));
-    const int cy = wrap_macro(static_cast<int>(std::floor(at.y / kCellSize)));
-    const int cz0 = static_cast<int>(std::floor(at.z / kCellSize));
-    int ground = -1;
-    for (int dz = 0; dz < 8; ++dz) {
-        const int czq = wrap_macro(cz0 - dz);
-        if (w.grid().cell(cx, cy, czq) != kCellAir) {
-            ground = czq;
-            break;
-        }
-    }
-    if (ground < 0) {
-        put(out, cap, "prop: no floor below the aim point");
-        return false;
-    }
-    const std::uint8_t face = anchor_face_pack(2, 1);
-    const SurfaceFace sf = surface_face_at(w.grid(), cx, cy, ground, face);
-    if (sf.columns == 0) {
-        put(out, cap, "prop: floor has no exposed top face");
-        return false;
-    }
-    SubVoxelAnchor sva{};
-    sva.cx = sf.cx;
-    sva.cy = sf.cy;
-    sva.cz = sf.cz;
-    sva.subX = sf.su;
-    sva.subY = sf.sv;
-    sva.subZ = sf.layer;
-    sva.face = face;
+    vec3 at{};
+    const Entity e = place_ahead(ctx, id, "prop", out, cap, &at);
+    if (e == entt::null) return false;
     const PropDef& d = prop_def(id);
-    const vec3 pos{(static_cast<float>(cx) + 0.5f) * kCellSize,
-                   (static_cast<float>(cy) + 0.5f) * kCellSize,
-                   static_cast<float>(wrap_macro(ground + 1)) * kCellSize +
-                       static_cast<float>(d.sizeZMm) * 0.0005f};
-    Entity e = spawn_prop_from_id(*ctx.ecs, w, pos, sva, id, tr.layer);
-    if (e == entt::null) {
-        put(out, cap, "prop: spawn refused");
-        return false;
-    }
-    // Консоль ставит модель и (если в interactables.csv есть одноимённая
-    // строка смысла или crate) вешает интерактор поверх — П4в.
-    InteractId iid = interact_id_by_string(prop_id_str(id));
-    if (!interact_valid(iid) && id == PropId::SupplyCrate)
-        iid = InteractId::Crate;
+    const InteractId iid = interact_id_by_string(prop_id_str(id));
     if (interact_valid(iid)) attach_prop_interact(*ctx.ecs, e, iid);
     if (static_cast<PropFallMode>(d.fallMode) == PropFallMode::RagdollRoll &&
         ctx.bus != nullptr)
         prop_make_dynamic(*ctx.ecs, e, *ctx.bus);
-    ctx.propsChanged = true; // статичная шкура PropPass обязана перестроиться
     if (out && cap)
-        std::snprintf(out, cap, "prop: %s at cell (%d,%d,%d)%s",
-                      prop_id_str(id), cx, cy, ground + 1,
+        std::snprintf(out, cap, "prop: %s at (%.1f, %.1f, %.1f)%s%s",
+                      prop_id_str(id), static_cast<double>(at.x),
+                      static_cast<double>(at.y), static_cast<double>(at.z),
+                      interact_valid(iid) ? " [навес]" : "",
                       prop_blast_eq_g(d) > 0
                           ? " [CHARGE]"
                           : (prop_has_filling(d) ? " [VESSEL]" : ""));
+    return true;
+}
+
+std::uint32_t complete_crate(const ConsoleContext&, int argIndex, const char* prefix,
+                             const char** out, std::uint32_t cap) {
+    if (argIndex != 1) return 0;
+    std::uint32_t n = 0;
+    for (std::size_t i = 0; i < kContainerKindCount && n < cap; ++i)
+        if (iprefix(prefix, kContainerDefs[i].id)) out[n++] = kContainerDefs[i].id;
+    return n;
+}
+
+bool cmd_crate(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
+               std::size_t cap) {
+    std::size_t kind = kContainerKindCount;
+    for (std::size_t i = 0; argc >= 2 && i < kContainerKindCount; ++i)
+        if (ieq(argv[1], kContainerDefs[i].id)) kind = i;
+    if (kind == kContainerKindCount) {
+        put(out, cap, "usage: crate <kind> (data/containers.csv) — Tab lists kinds");
+        return false;
+    }
+    vec3 at{};
+    const Entity e = place_ahead(ctx, PropId::SupplyCrate, "crate", out, cap, &at);
+    if (e == entt::null) return false;
+    const std::uint32_t seed = giga::hash_u32(
+        static_cast<std::uint32_t>(ctx.tick) ^
+        (static_cast<std::uint32_t>(entt::to_integral(e)) * 0x9e3779b9u));
+    const Container& c = attach_crate(*ctx.ecs, e, static_cast<ContainerKind>(kind),
+                                      ctx.currentFloor, seed);
+    std::uint32_t items = 0;
+    for (const ItemSlot& sl : c.inv.slots)
+        if (item_valid(sl.item)) items += sl.count;
+    ItemId key = kInvalidItem;
+    NpcId holder{};
+    if (ctx.instances != nullptr && equip_ctx(ctx, "crate", nullptr, 0, &holder)) {
+        key = crate_key(*ctx.ecs, *ctx.instances, e, ctx.currentFloor, 0);
+        if (key != kInvalidItem) inventory_give(ctx.pool->inventory(holder), key, 1);
+    }
+    if (out && cap)
+        std::snprintf(out, cap, "crate: %s at (%.1f, %.1f, %.1f): предметов %u, ₽ %d%s",
+                      kContainerDefs[kind].title, static_cast<double>(at.x),
+                      static_cast<double>(at.y), static_cast<double>(at.z), items,
+                      inventory_value(c.inv),
+                      key != kInvalidItem ? ", предмет замка — в сумке" : "");
+    return true;
+}
+
+bool cmd_drop(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
+              std::size_t cap) {
+    if (!ctx.ecs || ctx.player == entt::null || !ctx.ecs->valid(ctx.player) ||
+        !ctx.ecs->all_of<Transform>(ctx.player)) {
+        put(out, cap, "drop: no embodied player");
+        return false;
+    }
+    ItemId item = kInvalidItem;
+    long count = 1;
+    if (!item_args("drop", argc, argv, out, cap, &item, &count)) return false;
+    const Transform& tr = ctx.ecs->get<Transform>(ctx.player);
+    const CameraTag* cam = ctx.ecs->try_get<CameraTag>(ctx.player);
+    const vec3 fwd = cam ? camera_forward(cam->yaw, 0.0f) : vec3{1.0f, 0.0f, 0.0f};
+    const vec3 at{wrapf(tr.pos.x + fwd.x * 1.5f, kWorldExtent),
+                  wrapf(tr.pos.y + fwd.y * 1.5f, kWorldExtent), tr.pos.z};
+    const Entity e = spawn_pickup(*ctx.ecs, tr.layer, at, item,
+                                  static_cast<std::uint16_t>(count));
+    if (out && cap)
+        std::snprintf(out, cap, "drop: %s x%ld at (%.1f, %.1f, %.1f)", item_name(item),
+                      count, static_cast<double>(at.x), static_cast<double>(at.y),
+                      static_cast<double>(at.z));
+    return e != entt::null;
+}
+
+bool cmd_use(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
+             std::size_t cap) {
+    NpcId id{};
+    if (!equip_ctx(ctx, "use", out, cap, &id)) return false;
+    ItemId item = kInvalidItem;
+    long count = 1;
+    if (!item_args("use", argc, argv, out, cap, &item, &count)) return false;
+    if (inventory_count(ctx.pool->inventory(id), item) == 0) {
+        if (out && cap)
+            std::snprintf(out, cap, "use: в сумке нет %s", item_name(item));
+        return false;
+    }
+    ctx.useItem = item;
+    if (out && cap) std::snprintf(out, cap, "use: %s — requested", item_name(item));
+    return true;
+}
+
+bool cmd_wait(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
+              std::size_t cap) {
+    char* end = nullptr;
+    const long n = argc >= 2 ? std::strtol(argv[1], &end, 10) : 0;
+    if (argc < 2 || end == argv[1] || (end && *end) || n < 1 || n > 1000000) {
+        put(out, cap, "usage: wait <ticks 1..1000000> — пауза сценария --exec");
+        return false;
+    }
+    ctx.waitTicks = static_cast<std::uint32_t>(n);
+    if (out && cap) std::snprintf(out, cap, "wait: %ld тиков", n);
     return true;
 }
 
@@ -1244,10 +1434,21 @@ bool console_register_defaults(Console& con) {
                    cmd_carry, nullptr});
     ok &= con.add({"prop", "prop <id|row#>",
                    "spawn a props.csv prop on the floor ahead (charge rows too)",
-                   cmd_prop, nullptr});
+                   cmd_prop, complete_prop});
+    ok &= con.add({"crate", "crate <kind>",
+                   "place a filled data/containers.csv container on the floor ahead",
+                   cmd_crate, complete_crate});
     ok &= con.add({"give", "give <item> [count]",
                    "spawn an item from data/items.csv into the pack",
-                   cmd_give, nullptr});
+                   cmd_give, complete_item});
+    ok &= con.add({"drop", "drop <item> [count]",
+                   "lay an item from data/items.csv on the floor ahead",
+                   cmd_drop, complete_item});
+    ok &= con.add({"use", "use <item>",
+                   "use an item from the pack (same door as the inventory key)",
+                   cmd_use, complete_item});
+    ok &= con.add({"wait", "wait <ticks>", "pause an --exec script for sim ticks",
+                   cmd_wait, nullptr});
     ok &= con.add({"gear", "gear",
                    "show equipped decisions and wearable inventory slots",
                    cmd_gear, nullptr});

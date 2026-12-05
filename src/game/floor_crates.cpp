@@ -57,6 +57,25 @@ Container crate_fill(ContainerKind kind, int floor, std::uint32_t seed) {
     return c;
 }
 
+Container& attach_crate(Registry& reg, Entity prop, ContainerKind kind, int floor,
+                        std::uint32_t seed) {
+    attach_prop_interact(reg, prop, container_def(kind).interact);
+    return reg.emplace_or_replace<Container>(prop, crate_fill(kind, floor, seed));
+}
+
+ItemId crate_key(Registry& reg, ItemInstances& inst, Entity crate, int floor,
+                 std::uint32_t room) {
+    const Interactable* ia = reg.try_get<Interactable>(crate);
+    if (ia == nullptr || !interact_valid(ia->row) ||
+        interact_def(ia->row).needItem == 0)
+        return kInvalidItem;
+    const ItemId item =
+        item_born(inst, item_of_row(interact_def(ia->row).needItem),
+                  ObjectRef{ObjectKind::Room, 0, static_cast<std::int16_t>(floor), room});
+    if (item != kInvalidItem) reg.emplace_or_replace<NeedItem>(crate, NeedItem{item});
+    return item;
+}
+
 std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
                                      int floorNumber, const FloorSpec& spec,
                                      LayerId layer, std::uint32_t seed,
@@ -107,10 +126,8 @@ std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
             continue;
         }
         const ContainerKind kind = pick_kind(spec, giga::hash_u32(h ^ 0x5bf03635u));
-        attach_prop_interact(reg, e, container_def(kind).interact);
         rub += inventory_value(
-            reg.emplace<Container>(
-                   e, crate_fill(kind, floorNumber, giga::hash_u32(h ^ 0xc2b2ae35u)))
+            attach_crate(reg, e, kind, floorNumber, giga::hash_u32(h ^ 0xc2b2ae35u))
                 .inv);
         if (container_lock(reg, e) != kNoCond) ++locked;
         else open.push_back(e);
@@ -122,13 +139,9 @@ std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
     if (inst != nullptr) {
         for (std::size_t k = 0; k < needy.size(); ++k) {
             const auto [e, room] = needy[k];
-            const InteractId row = reg.get<const Interactable>(e).row;
-            const ItemId item = item_born(
-                *inst, item_of_row(interact_def(row).needItem),
-                ObjectRef{ObjectKind::Room, 0, static_cast<std::int16_t>(floorNumber),
-                          static_cast<std::uint32_t>(room)});
+            const ItemId item = crate_key(reg, *inst, e, floorNumber,
+                                          static_cast<std::uint32_t>(room));
             if (item == kInvalidItem) continue;
-            reg.emplace<NeedItem>(e, NeedItem{item});
             ++born;
             const std::uint32_t pick = giga::hash_u32(
                 seed ^ 0x6b6579u ^ (static_cast<std::uint32_t>(k) * 0x9e3779b9u));

@@ -147,6 +147,9 @@ void draw_crafting_window_ui(bool* p_open,
                 if (ImGui::Button("Собрать", ImVec2(160, 32))) {
                     for (int q = 0; q < craftQty; ++q) {
                         game::CraftResult res = game::craft_item(crafting, inv, id, currentStation);
+                        std::fprintf(stderr, "[крафт] сборка %s у «%s»: %s, списано %u\n",
+                                     itemName, station_name(currentStation),
+                                     game::craft_fail_text(res.fail), res.spent);
                         if (res.fail == game::CraftFail::None) {
                             outCrafted++;
                             game::sync_armour(reg, pool, player);
@@ -212,8 +215,20 @@ void draw_crafting_window_ui(bool* p_open,
                     if (!canDis) ImGui::BeginDisabled();
 
                     if (ImGui::Button(btnId)) {
+                        const game::ItemId scrapItem = s.item;
                         game::DisassembleResult dres = game::craft_disassemble(
                             crafting, inv, slot, currentStation, static_cast<std::uint32_t>(simTick));
+                        char axes[160] = "";
+                        int at = 0;
+                        for (std::size_t i = 0; i < game::kCraftMaterials; ++i)
+                            if (dres.yield[i] != 0 && at >= 0 &&
+                                static_cast<std::size_t>(at) < sizeof axes)
+                                at += std::snprintf(axes + at, sizeof axes - static_cast<std::size_t>(at),
+                                                    " %s+%u", game::kCraftAxisIds[i], dres.yield[i]);
+                        std::fprintf(stderr, "[крафт] разбор %s (%d ₽) у «%s»: %s, выход %u:%s\n",
+                                     game::item_name(scrapItem), game::item_def(scrapItem).value,
+                                     station_name(currentStation),
+                                     game::craft_fail_text(dres.fail), dres.total, axes);
                         if (dres.fail == game::CraftFail::None) {
                             outScrapped++;
                             game::sync_armour(reg, pool, player);

@@ -1583,6 +1583,8 @@ int main(int argc, char** argv) {
     bool shotOrbit = false;
     std::string shotAction;
     bool shotActionConsumed = false; // one-shot save/load; attack stays held
+    const char* execScript = nullptr;
+    std::uint64_t execResumeTick = 0;
     bool shotLetopisPrinted = false; // --action letopis: ответ печатается раз
     Entity shotPerkiBody[2] = {entt::null, entt::null};
     std::uint8_t shotPerkiLevel[2] = {0, 0};
@@ -1647,6 +1649,7 @@ int main(int argc, char** argv) {
         else if (a == "--pitch" && i + 1 < argc) { customPitch = static_cast<float>(std::atof(argv[++i])); hasCustomAng = true; }
         else if (a == "--orbit") { shotOrbit = true; }
         else if (a == "--action" && i + 1 < argc) { shotAction = argv[++i]; }
+        else if (a == "--exec" && i + 1 < argc) { execScript = argv[++i]; }
         else if ((a == "--save-dir" || a == "--pref-dir") && i + 1 < argc) {
             saveDirCli = argv[++i];
         }
@@ -2534,6 +2537,7 @@ int main(int argc, char** argv) {
         consoleCtx.tick = simTick;
         consoleCtx.fastTravel = &fastTravel;
         consoleCtx.godWanted = &godWanted;   // Б4: неуязвимость переживает тело
+        consoleCtx.instances = &g_itemInstances;
     };
     auto project_god_onto_body = [&]() {
         if (godWanted && reg.valid(player) && !reg.all_of<game::GodMode>(player))
@@ -4125,6 +4129,32 @@ int main(int argc, char** argv) {
                 if (input.mouselook() || !ImGui::GetIO().WantCaptureMouse)
                     input.handle_event(e);
             }
+        }
+
+        if (execScript != nullptr && *execScript && shell.playing() &&
+            reg.valid(player) && simTick >= execResumeTick) {
+            char line[256];
+            std::size_t n = 0;
+            bool blank = true;
+            while (*execScript && *execScript != ';') {
+                if (*execScript != ' ' && *execScript != '\t') blank = false;
+                if (!blank && n + 1 < sizeof line) line[n++] = *execScript;
+                ++execScript;
+            }
+            if (*execScript == ';') ++execScript;
+            line[n] = '\0';
+            if (!blank) {
+                char msg[256];
+                console.exec(consoleCtx, line, msg, sizeof msg);
+                consoleLog.push_back(std::string("> ") + line);
+                if (msg[0]) consoleLog.push_back(msg);
+                execResumeTick = simTick + consoleCtx.waitTicks;
+            }
+        }
+        consoleCtx.waitTicks = 0;
+        if (consoleCtx.useItem != game::kInvalidItem) {
+            useItemWanted = consoleCtx.useItem;
+            consoleCtx.useItem = game::kInvalidItem;
         }
 
         {
@@ -7145,6 +7175,15 @@ int main(int argc, char** argv) {
                                 const game::LearnResult lr = game::craft_learn_from_item(
                                     crafting, pool.inventory(nrU->id), useItem);
                                 recipesLearned += lr.learned;
+                                std::fprintf(stderr,
+                                             "[крафт] чертёж %s: источник %s, выучено %u, израсходован %d, известно %u\n",
+                                             game::item_name(useItem),
+                                             lr.source < game::kCraftSourceCount
+                                                 ? game::kCraftSourceIds[lr.source]
+                                                 : "нет",
+                                             static_cast<unsigned>(lr.learned),
+                                             lr.consumed ? 1 : 0,
+                                             game::craft_known_count(crafting));
                                 if (lr.source < game::kCraftSourceCount) {
                                     std::snprintf(deedNote, sizeof deedNote, "%s +%u",
                                                   game::kCraftSourceText[lr.source],
@@ -8427,6 +8466,7 @@ int main(int argc, char** argv) {
                         }
                         deedNoteAt = simTick;
                         consoleLog.push_back(line);
+                        std::fprintf(stderr, "[крафт] %s\n", line);
                         // Починенная решённая броня держит больше — резисты
                         // масштабируются состоянием ([combat.cpp] sync_armour).
                         if (rr.ok) game::sync_armour(reg, pool, player);
