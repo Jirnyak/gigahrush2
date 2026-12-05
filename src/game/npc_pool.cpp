@@ -47,6 +47,7 @@ void NpcPool::init() {
     drop_column(age_);
     drop_column(sex_);
     drop_column(rpg_);
+    drop_column(account_);
     drop_column(name_);
     drop_column(surname_);
     drop_column(rel_);
@@ -70,6 +71,7 @@ void NpcPool::grow_live_columns(std::uint32_t rows) {
     grow_column(age_, rows);
     grow_column(sex_, rows);
     grow_column(rpg_, rows);
+    grow_column(account_, rows);
     grow_column(gen_, rows);
     if (!name_.empty()) grow_column(name_, rows);
     if (!surname_.empty()) grow_column(surname_, rows);
@@ -146,6 +148,7 @@ void NpcPool::reset_row(NpcId id) {
     // Чистый лист — уровень 1, пси 100 (NSDMI): тот же, что даёт рост колонки,
     // так что хвостовая и переработанная строки читаются одинаково.
     if (id < rpg_.size()) rpg_[id] = RpgStats{};
+    if (id < account_.size()) account_[id] = 0;
 
     // DEMAND columns: only if something materialized them.
     if (id < name_.size()) name_[id].fill('\0');
@@ -262,7 +265,7 @@ std::size_t NpcPool::resident_bytes() const {
            column_bytes(maxHp_) + column_bytes(floor_) + column_bytes(cx_) +
            column_bytes(cy_) + column_bytes(cz_) + column_bytes(heightMm_) +
            column_bytes(inv_) + column_bytes(needs_) + column_bytes(age_) +
-           column_bytes(sex_) + column_bytes(rpg_) +
+           column_bytes(sex_) + column_bytes(rpg_) + column_bytes(account_) +
            column_bytes(name_) + column_bytes(surname_) + column_bytes(rel_) +
            column_bytes(gen_) + column_bytes(nextFree_);
 }
@@ -317,7 +320,7 @@ struct ByteReader {
 
 inline constexpr std::size_t kRpgRowWire = 4 + 2 + 1 + 1 + kAttrCount + kPerkWords * 4;
 static_assert(kRpgRowWire == 27);
-inline constexpr std::size_t kPoolRowWire = (18 + kRpgRowWire) + (8 * 4 + 1) + kInvSlots * (4 + 2 + 1);
+inline constexpr std::size_t kPoolRowWire = (18 + kRpgRowWire + 4) + (8 * 4 + 1) + kInvSlots * (4 + 2 + 1);
 inline constexpr std::size_t kPoolHeadWire = 4 + 4 + 1 + 1;
 
 } // namespace
@@ -353,6 +356,7 @@ void NpcPool::save_rows(std::vector<std::uint8_t>& out) const {
         for (std::size_t a = 0; a < kAttrCount; ++a) put_u8(out, rs.attr[a]);
         for (const std::uint32_t w : rs.perks) put_u32(out, w);
         put_u16(out, id < gen_.size() ? gen_[id] : 0);
+        put_u32(out, static_cast<std::uint32_t>(id < account_.size() ? account_[id] : 0));
         const Needs& nd = needs_[id];
         put_f32(out, nd.food);
         put_f32(out, nd.water);
@@ -422,6 +426,7 @@ bool NpcPool::load_rows(const std::uint8_t* bytes, std::size_t n) {
         for (std::size_t a = 0; a < kAttrCount; ++a) rs.attr[a] = r.u8();
         for (std::uint32_t& w : rs.perks) w = r.u32();
         gen_[id] = r.u16();
+        account_[id] = static_cast<std::int32_t>(r.u32());
         Needs& nd = needs_[id];
         nd.food = r.f32();
         nd.water = r.f32();

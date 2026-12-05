@@ -220,6 +220,7 @@ set(GIGA_CSV_COLUMNS
     "loot_profiles.csv:mags_per_gun:LIVE:.magsPerGun"
     "loot_profiles.csv:cash_pct:LIVE:.cashPct"
     "loot_profiles.csv:cash_item:LIVE:.cashItem"
+    "loot_profiles.csv:bank_pct:LIVE:.bankPct"
     "loot_profiles.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
     "containers.csv:id:GEN:имя вида — перечень ContainerKind (номер вида в файле этажа)"
     "containers.csv:interact:LIVE:.interact"

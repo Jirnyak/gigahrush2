@@ -863,7 +863,7 @@ if(GIGA_BUILD_TESTS)
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_csv_columns.cmake)
     set_tests_properties(csv_columns PROPERTIES
         PASS_REGULAR_EXPRESSION
-        "GIGA_CSV_COLUMNS=PASS covered=15/27 columns=181 live=133 gen=28 writeonly=9 dead=11")
+        "GIGA_CSV_COLUMNS=PASS covered=15/27 columns=182 live=134 gen=28 writeonly=9 dead=11")
 
     # ПОЛНОТА КОНТУРА СТРОКИ МИРА. Разделение труда: ЗАКОН формы типа судит
     # компилятор (`GIGA_ROW@src/core/row_law.h` — vector/string/map/unique_ptr/

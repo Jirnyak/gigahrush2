@@ -197,6 +197,8 @@ public:
     RpgStats&       rpg(NpcId id)       { return rpg_[id]; }
     const RpgStats& rpg(NpcId id) const { return rpg_[id]; }
     std::uint8_t&  level(NpcId id)   { return rpg_[id].level; }
+    std::int32_t&  account(NpcId id)       { return account_[id]; }
+    std::int32_t   account(NpcId id) const { return account_[id]; }
 
     Inventory&     inventory(NpcId id) { return inv_[id]; }
     // Const read side, same rule as faction() above: the equip decider scores
@@ -242,6 +244,7 @@ private:
     std::vector<std::uint8_t>  sex_;    // LIVE — NpcSex code (0 = unset)
     std::vector<std::uint16_t> heightMm_; // stature in mm; drives embodied AABB
     std::vector<RpgStats>      rpg_;
+    std::vector<std::int32_t>  account_;
     std::vector<std::array<char, kNameLen>> name_;      // DEMAND
     std::vector<std::array<char, kNameLen>> surname_;   // DEMAND
     std::vector<std::array<Relationship, kRelSlots>> rel_; // DEMAND — 128 B/row

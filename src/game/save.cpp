@@ -193,7 +193,6 @@ void visit_header(Ar& ar, H& h) {
 
 template <class Ar, class L>
 void visit_ledger(Ar& ar, L& led) {
-    ar.i64(led.banked);
     ar.i32(led.deepestFloor);
     ar.u8(led.deepestBand);
 }
@@ -432,7 +431,7 @@ const char* save_error_text(SaveError e) {
 static_assert(sizeof(SaveHeader) == kSaveHeaderWire,
               "SaveHeader happens to have no padding; if that changes, the wire size "
               "stays kSaveHeaderWire and only this assert needs relaxing");
-static_assert(kLedgerWire == 8 + 4 + 1); // v25: banked + deepestFloor + band
+static_assert(kLedgerWire == 4 + 1);
 static_assert(kNeedsWire == 8 * 4 + 1);
 static_assert(kInventoryWire == 64 * 7);
 static_assert(kCraftingWire == 89);
@@ -450,8 +449,8 @@ static_assert(kSaveFixedWire ==
                   kFastTravelWire);
 static_assert(kFactionWire == 36);
 static_assert(save_bytes_for() == kSaveHeaderWire + kSaveFixedWire + kFactionWire);
-static_assert(save_bytes_for() == 846 + kEffectWire);
-static_assert(save_bytes_for(100, 50) == 846 + kEffectWire + 150);
+static_assert(save_bytes_for() == 838 + kEffectWire);
+static_assert(save_bytes_for(100, 50) == 838 + kEffectWire + 150);
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 

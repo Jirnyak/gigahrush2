@@ -67,7 +67,6 @@ SaveState busy_run() {
     SaveState st;
 
     st.simTick = 5'000'000'123ull;            // past u32, on purpose
-    st.ledger.banked = 9'876'543'210LL;       // past int32, on purpose
     st.ledger.deepestFloor = -50;             // THE reason the field is signed
     st.ledger.deepestBand = economy_band(-50);
 
@@ -152,7 +151,6 @@ SaveState busy_run() {
 
 void same_run(const SaveState& a, const SaveState& b) {
     CHECK(a.simTick == b.simTick);
-    CHECK(a.ledger.banked == b.ledger.banked);
     CHECK(a.ledger.deepestFloor == b.ledger.deepestFloor);
     CHECK(a.ledger.deepestBand == b.ledger.deepestBand);
 
@@ -353,6 +351,7 @@ void macro_world_round_trips() {
             pool.rpg(id).attr[a] = static_cast<std::uint8_t>(10 * a + i);
         for (std::size_t w = 0; w < kPerkWords; ++w)
             pool.rpg(id).perks[w] = 0x01000001u * static_cast<std::uint32_t>(w + 1) + i;
+        pool.account(id) = 70000 * static_cast<std::int32_t>(i) - 3;
         pool.needs(id).food = 10.0f * static_cast<float>(i) + 0.25f;
         pool.needs(id).seeded = 1;
         pool.inventory(id).slots[0] =
@@ -390,6 +389,7 @@ void macro_world_round_trips() {
             CHECK(back.rpg(id).perks[w] == pool.rpg(id).perks[w]);
         CHECK(back.height_mm(id) == pool.height_mm(id));
         CHECK(back.generation(id) == pool.generation(id));
+        CHECK(back.account(id) == pool.account(id));
         CHECK(back.needs(id).food == pool.needs(id).food);
         CHECK(back.needs(id).seeded == pool.needs(id).seeded);
         CHECK(std::memcmp(&back.inventory(id), &pool.inventory(id),
@@ -564,13 +564,13 @@ void weak_check_vs_strong_check() {
     save_write(src, bytes);
 
     SaveState untouched;
-    untouched.ledger.banked = 424242;   // a sentinel: a refused load must not write here
+    untouched.ledger.deepestFloor = 4242;   // a sentinel: a refused load must not write here
 
     poke_u32(bytes, kOffItemFp, reordered);
     SaveError err = SaveError::None;
     CHECK(!save_read(bytes.data(), bytes.size(), untouched, &err));
     CHECK(err == SaveError::ItemTableChanged);
-    CHECK(untouched.ledger.banked == 424242);   // and it did not
+    CHECK(untouched.ledger.deepestFloor == 4242);   // and it did not
 
     save_write(src, bytes);
     poke_u32(bytes, kOffMobFp, mob_table_fingerprint() ^ 0x5A5A5A5Au);
@@ -663,7 +663,7 @@ void rejects_the_rest() {
     refused(bitrot, SaveError::BadChecksum);
 
     std::vector<std::uint8_t> forged = good;
-    // banked's least-significant byte: the first field after the clock.
+    // deepestFloor's least-significant byte: the first field after the clock.
     forged[kSaveHeaderWire + kClockWire] =
         static_cast<std::uint8_t>(forged[kSaveHeaderWire + kClockWire] ^ 0x01u);
     SaveState tampered;
@@ -673,7 +673,7 @@ void rejects_the_rest() {
              crc32_over(forged.data() + kSaveHeaderWire, forged.size() - kSaveHeaderWire));
     CHECK(save_read(forged.data(), forged.size(), tampered, &err));
     CHECK(err == SaveError::None);
-    CHECK(tampered.ledger.banked == (src.ledger.banked ^ 0x01LL));
+    CHECK(tampered.ledger.deepestFloor == (src.ledger.deepestFloor ^ 0x01));
 
     // Every rejection has words for the player, and no two share a string.
     CHECK(std::strcmp(save_error_text(SaveError::None), "ok") == 0);
@@ -890,9 +890,8 @@ void floor_records_survive_a_restart() {
 }
 
 void ledger_is_pinned() {
-    static_assert(sizeof(RunLedger) == 8 + 4 + 1 + 3);
-    static_assert(sizeof(RunLedger) == 16);
-    static_assert(alignof(RunLedger) == 8);
+    static_assert(sizeof(RunLedger) == 4 + 1 + 3);
+    static_assert(alignof(RunLedger) == 4);
     static_assert(std::is_same_v<decltype(RunLedger::deepestFloor), std::int32_t>,
                   "deepestFloor is serialized; its width is part of the save format");
     static_assert(std::is_signed_v<decltype(RunLedger::deepestFloor)>,

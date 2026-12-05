@@ -16,6 +16,7 @@ namespace {
 struct LootTally {
     double rub = 0.0;
     double cash = 0.0;
+    double bank = 0.0;
     std::uint32_t rolls = 0;
     std::uint32_t empty = 0;
     std::uint32_t guns = 0;
@@ -44,10 +45,10 @@ void tally(LootTally& t, const Inventory& inv) {
 void print(int floor, const char* what, const char* name, const LootTally& t) {
     const double n = t.rolls != 0 ? static_cast<double>(t.rolls) : 1.0;
     std::fprintf(stderr,
-                 "[лут] этаж %d %s %s: ₽ ср %.0f, наличные ср %.0f, пусто %.1f%%, "
-                 "ствол %.1f%%, с патронами %.1f%%\n",
-                 floor, what, name, t.rub / n, t.cash / n, 100.0 * t.empty / n,
-                 100.0 * t.guns / n, 100.0 * t.loaded / n);
+                 "[лут] этаж %d %s %s: ₽ ср %.0f, наличные ср %.0f, счёт ср %.0f, "
+                 "пусто %.1f%%, ствол %.1f%%, с патронами %.1f%%\n",
+                 floor, what, name, t.rub / n, t.cash / n, t.bank / n,
+                 100.0 * t.empty / n, 100.0 * t.guns / n, 100.0 * t.loaded / n);
 }
 
 std::uint32_t probe_seed(std::uint32_t s, std::uint32_t salt) {
@@ -76,8 +77,9 @@ void loot_probe_print(std::uint32_t rolls) {
                     q.budget = record_wealth(q.budget, seed);
                     (void)loot_roll(q, seed, inv);
                 } else {
-                    pocket_fill(static_cast<std::uint16_t>(kLootProfiles[p].faction), f,
-                                kLootProfiles[p].module, probe_seed(s, 0x90C4E7u), inv);
+                    t.bank += pocket_fill(static_cast<std::uint16_t>(kLootProfiles[p].faction),
+                                          f, kLootProfiles[p].module,
+                                          probe_seed(s, 0x90C4E7u), inv);
                 }
                 tally(t, inv);
             }

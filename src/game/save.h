@@ -39,7 +39,7 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 40u;
+inline constexpr std::uint32_t kSaveVersion = 41u;
 
 std::uint32_t item_table_fingerprint();
 std::uint32_t mob_table_fingerprint();
@@ -91,7 +91,7 @@ struct SaveHeader {
 
 // Проводные ширины, а не sizeof: поля пишутся поштучно LE, паддинг хоста в файл не едет
 inline constexpr std::size_t kSaveHeaderWire = 72;
-inline constexpr std::size_t kLedgerWire = 13;
+inline constexpr std::size_t kLedgerWire = 5;
 inline constexpr std::size_t kNeedsWire = 33;        // 8 floats + seeded
 // item u32 + count u16 + condition u8 = 7 B per slot; the pad byte stays home.
 inline constexpr std::size_t kItemSlotWire = 4 + 2 + 1;
@@ -117,12 +117,12 @@ inline constexpr std::size_t kClockWire = 8; // simTick u64
 inline constexpr std::size_t kSaveFixedWire =
     kClockWire + kLedgerWire + kPlayerWire + kCraftingWire +
     kCombatSaveWire + kEffectWire + kSamosborWire + kFastTravelWire;
-static_assert(kSaveFixedWire == 738 + kEffectWire,
+static_assert(kSaveFixedWire == 730 + kEffectWire,
               "kSaveFixedWire поехал — сверь слагаемые выше и бампни "
               "kSaveVersion в той же правке");
 
 inline constexpr std::uint32_t kMaxFloorRecords = 65536u;
-// 2^20 строк × 574 Б (kPoolRowWire 526 + имена 48) = 574 МиБ: 640 МиБ — с запасом
+// 2^20 строк × 578 Б (kPoolRowWire 530 + имена 48) = 578 МиБ: 640 МиБ — с запасом
 inline constexpr std::uint32_t kMaxPoolBytes = 640u * 1024u * 1024u;
 inline constexpr std::uint32_t kMaxMacroBytes = 64u * 1024u * 1024u;
 // The faction matrix rides fixed-size: 36 signed bytes ([faction_relations.h]).

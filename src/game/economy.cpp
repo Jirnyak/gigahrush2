@@ -1,34 +1,37 @@
 #include "game/economy.h"
 
+#include <cstdint>
+
 #include "game/item_table.h"
 
 namespace giga::game {
 
-std::int32_t teller_deposit_cash(Inventory& inv, RunLedger& led) {
-    const std::int64_t moved = inventory_count(inv, kItemRuble);
-    for (ItemSlot& s : inv.slots)
-        if (s.item == kItemRuble) s = ItemSlot{};
-    led.banked += moved;
-    return static_cast<std::int32_t>(moved);
+std::int32_t teller_deposit_cash(Inventory& inv, std::int32_t& account) {
+    std::int32_t moved = 0;
+    for (ItemSlot& s : inv.slots) {
+        if (s.item != kItemRuble || s.count == 0) continue;
+        if (account > INT32_MAX - static_cast<std::int32_t>(s.count)) break;
+        account += s.count;
+        moved += s.count;
+        s = ItemSlot{};
+    }
+    return moved;
 }
 
-std::int32_t teller_withdraw_cash(Inventory& inv, RunLedger& led,
+std::int32_t teller_withdraw_cash(Inventory& inv, std::int32_t& account,
                                   std::int32_t amount) {
-    if (amount <= 0 || led.banked <= 0) return 0;
-    std::int64_t want = amount;
-    if (want > led.banked) want = led.banked;
+    if (amount <= 0 || account <= 0) return 0;
+    std::int32_t want = amount < account ? amount : account;
     std::int32_t landed = 0;
-    // In stack-sized instalments: a withdrawal past 65,535 cannot ride one
-    // give, and the remainder of a FULL bag must stay in the account.
     while (want > 0) {
         const std::uint16_t chunk =
             static_cast<std::uint16_t>(want > 65535 ? 65535 : want);
         const std::uint16_t unplaced = inventory_give(inv, kItemRuble, chunk);
         landed += chunk - unplaced;
         want -= chunk;
-        if (unplaced != 0) break;   // bag full: the rest stays banked
+        if (unplaced != 0) break;
     }
-    led.banked -= landed;
+    account -= landed;
     return landed;
 }
 

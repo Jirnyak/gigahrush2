@@ -2247,6 +2247,10 @@ int main(int argc, char** argv) {
     int needsHpLost = 0;       // running total, so the HUD is not one tick
     game::RunLedger& ledger = runState.ledger;
     game::record_floor(ledger, currentFloor);
+    auto camera_account = [&]() -> std::int32_t {
+        const auto* nr = reg.valid(player) ? reg.try_get<game::NpcRef>(player) : nullptr;
+        return nr != nullptr && pool.valid(nr->id) ? pool.account(nr->id) : 0;
+    };
     bool saveWanted = false;
     bool loadWanted = false;
     bool newRunWanted = false;
@@ -3228,16 +3232,16 @@ int main(int argc, char** argv) {
         }
         if (!placed.ok) {
             std::snprintf(saveLine, sizeof(saveLine),
-                          "загружено %u руб., этаж %d; размещение не удалось%s",
-                          static_cast<unsigned>(ledger.banked), currentFloor,
+                          "загружено, этаж %d; размещение не удалось%s",
+                          currentFloor,
                           arrivedRestored ? " (этаж восстановлен)" : "");
         } else {
             std::snprintf(saveLine, sizeof(saveLine),
-                          "загружено: этаж %d @%u,%u,%u, %u руб., %u живых",
+                          "загружено: этаж %d @%u,%u,%u, %d руб. на счёте, %u живых",
                           currentFloor, static_cast<unsigned>(scx),
                           static_cast<unsigned>(scy),
                           static_cast<unsigned>(scz),
-                          static_cast<unsigned>(ledger.banked),
+                          camera_account(),
                           static_cast<unsigned>(pool.alive()));
         }
         saveLineAt = simTick;
@@ -3805,8 +3809,8 @@ int main(int argc, char** argv) {
             saveWanted = false;
             if (save_run_now())
                 std::snprintf(saveLine, sizeof(saveLine),
-                              "сохранено: этаж %d, %u руб.", currentFloor,
-                              static_cast<unsigned>(ledger.banked));
+                              "сохранено: этаж %d, %d руб. на счёте", currentFloor,
+                              camera_account());
             else {
                 char runPath[1024];
                 run_save_path(runPath, sizeof runPath);
@@ -7842,8 +7846,8 @@ int main(int argc, char** argv) {
                                                           : game::item_name(arm));
                     }
                 }
-                ImGui::Text("BANKED %lld rub | deepest %d (E%u)",
-                            static_cast<long long>(ledger.banked),
+                ImGui::Text("ACCOUNT %d rub | deepest %d (E%u)",
+                            camera_account(),
                             ledger.deepestFloor, ledger.deepestBand);
                 if (nr && pool.valid(nr->id)) {
                     const auto f = static_cast<game::Faction>(
@@ -8620,17 +8624,17 @@ int main(int argc, char** argv) {
                     char header[128];
                     npc_title(pool, convNpc, header, sizeof header);
                     const TellerUiRequest br =
-                        teller_ui_draw(ledger.banked, cash, header);
+                        teller_ui_draw(pool.account(nrb->id), cash, header);
                     if (br.depositAll) {
                         const std::int32_t in =
-                            game::teller_deposit_cash(binv, ledger);
+                            game::teller_deposit_cash(binv, pool.account(nrb->id));
                         if (in > 0)
                             std::snprintf(convLine, sizeof convLine,
                                           "Принято на счёт: %d руб.", in);
                     }
                     if (br.withdraw) {
                         const std::int32_t out = game::teller_withdraw_cash(
-                            binv, ledger, br.withdrawAmount);
+                            binv, pool.account(nrb->id), br.withdrawAmount);
                         if (out > 0)
                             std::snprintf(convLine, sizeof convLine,
                                           "Выдано наличкой: %d руб.", out);
@@ -9018,9 +9022,8 @@ int main(int argc, char** argv) {
                         ImVec4(0.349f, 0.949f, 0.400f, 1.0f), "%s", v);
                 };
                 char valBuf[64];
-                std::snprintf(valBuf, sizeof valBuf, "%lld руб",
-                              static_cast<long long>(ledger.banked));
-                row_str("Счёт (RunLedger)", valBuf);
+                std::snprintf(valBuf, sizeof valBuf, "%d руб", camera_account());
+                row_str("Счёт", valBuf);
                 std::snprintf(valBuf, sizeof valBuf, "этаж %d (E%u)",
                               ledger.deepestFloor, ledger.deepestBand);
                 row_str("Макс. глубина", valBuf);

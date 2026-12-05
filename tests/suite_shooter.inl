@@ -247,9 +247,9 @@ void loot_law_is_deterministic() {
 
 void loadout_module_overrides_faction() {
     const LootProfile table[] = {
-        {"a", Faction::Wild, "", 300, 0, 3, 2, {}, 0, 0, kInvalidItem},
-        {"b", Faction::Wild, "Blame", 900, 0, 4, 3, {}, 0, 0, kInvalidItem},
-        {"c", Faction::Citizens, "", 90, 0, 3, 0, {}, 0, 0, kInvalidItem},
+        {"a", Faction::Wild, "", 300, 0, 3, 2, {}, 0, 0, kInvalidItem, 0},
+        {"b", Faction::Wild, "Blame", 900, 0, 4, 3, {}, 0, 0, kInvalidItem, 0},
+        {"c", Faction::Citizens, "", 90, 0, 3, 0, {}, 0, 0, kInvalidItem, 0},
     };
     const std::uint16_t wild = static_cast<std::uint16_t>(Faction::Wild);
     const std::uint16_t cit = static_cast<std::uint16_t>(Faction::Citizens);

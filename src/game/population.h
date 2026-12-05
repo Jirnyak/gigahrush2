@@ -13,8 +13,8 @@ NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
 
 void seed_pocket(NpcPool& pool, NpcId id, int floor, const FloorSpec& spec,
                  std::uint32_t r);
-void pocket_fill(std::uint16_t faction, int floor, const char* module,
-                 std::uint32_t r, Inventory& inv);
+std::int32_t pocket_fill(std::uint16_t faction, int floor, const char* module,
+                         std::uint32_t r, Inventory& inv);
 
 NpcId seed_floor_population(NpcPool& pool, int floor, std::uint32_t n,
                             std::uint32_t seed);

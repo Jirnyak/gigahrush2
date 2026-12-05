@@ -115,6 +115,9 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
             }
         }
     }
+    if (q.bankPct != 0 && left > 0)
+        out.bank = static_cast<std::int32_t>(static_cast<std::int64_t>(left) *
+                                             q.bankPct / 100);
     return out;
 }
 
@@ -151,6 +154,7 @@ LootQuery loot_query_of(const LootProfile& def, int floor) {
     q.wearPct = def.wearPct;
     q.cashPct = def.cashPct;
     q.cashItem = def.cashItem;
+    q.bankPct = def.bankPct;
     return q;
 }
 

@@ -18,6 +18,7 @@ struct LootQuery {
     std::uint16_t wearPct = 0;    // носимое не-оружие (слот брони/инструмента)
     std::uint8_t cashPct = 0;
     ItemId cashItem = kInvalidItem;
+    std::uint8_t bankPct = 0;
 };
 
 // Что выдача положила — для прибора и стендов.
@@ -27,6 +28,7 @@ struct LootOut {
     ItemId gun = kInvalidItem;  // выпавший ствол, если был
     std::uint16_t ammo = 0;   // патронов к нему
     std::int32_t cash = 0;
+    std::int32_t bank = 0;
 };
 
 LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into);
