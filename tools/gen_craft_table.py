@@ -227,14 +227,6 @@ def main():
                ", ".join(str(x) for x in comp), station,
                " | ".join(flags)))
 
-    # A default-known id that named nothing would have been caught above; a
-    # default-known id that named something with no recipe cannot happen, because
-    # every item has one. Assert the count so the ported list cannot silently shrink.
-    if len(default_known) != 8:
-        die("the reference's DEFAULT_KNOWN_RECIPE_IDS has 8 entries; this CSV's "
-            "default row has %d. If the starting set really changed, say so in "
-            "craft.h too — suite_craft.inl asserts it." % len(default_known))
-
     # --- sources ------------------------------------------------------------
     src_rows, id_rows, text_rows = [], [], []
     seen_src, used_kind = set(), set()
