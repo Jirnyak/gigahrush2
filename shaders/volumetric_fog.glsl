@@ -34,12 +34,6 @@ layout(set = 1, binding = 1, std430) readonly buffer LightGridBuffer {
 };
 #endif
 
-float henyey_greenstein_phase(float cosTheta, float g) {
-    float g2 = g * g;
-    float t = max(1.0 + g2 - 2.0 * g * cosTheta, 1e-4);
-    return (1.0 - g2) / (12.566370614 * t * sqrt(t));
-}
-
 // Interleaved Gradient Noise for screen-space ray jittering (prevents banding with 8-16 steps).
 float ign_jitter(vec2 fragCoord) {
     return fract(52.9829189 * fract(dot(fragCoord, vec2(0.06711056, 0.00583715))));

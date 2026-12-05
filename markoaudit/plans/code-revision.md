@@ -147,10 +147,10 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
     стен в `src/game/noise.cpp`, свой sqrt в `src/game/witness.cpp`; `refDist/maxDist` без
     читателя; ложные источники (вспышка, саботаж, вселение как `Door`, карв как `WeaponFire`).
     Один судья слышимости (№4); №19, №20 и №42 сводятся туда же.
-52. `NoiseSource@src/game/noise.h`: «Footstep — nothing publishes», «there are no doors yet» —
-    ложь (шаги публикует `encumbrance.cpp`, двери — `main.cpp`).
-53. `henyey_greenstein_phase@shaders/volumetric_fog.glsl` — ноль вызовов.
-54. `giga_game` линкует `giga_audio` (`CMakeLists.txt`) — мёртвое ребро.
+52. ~~`NoiseSource@src/game/noise.h` — ложные хвосты~~ — сняты 2026-12-05 (сносом мёртвого после щитка).
+53. ~~`henyey_greenstein_phase@shaders/volumetric_fog.glsl` — ноль вызовов~~ — снят 2026-12-05.
+54. ~~`giga_game` линкует `giga_audio`~~ — ребро перенесено в приложение 2026-12-05 (DSP зависит
+    только от ядра; причина «тестируется game_test'ом» умерла со сносом сюиты звука).
 55. Текст стены изотропии в `src/game/floor_gen.cpp` называет единственным блокером лифт; X/Y-этаж
     сломает ещё AABB по Z, покраску стен, туман `pos.xy`, yaw антуража, глаз камеры.
 56. Глифа ₽ нет в диапазонах шрифта `src/render/imgui_layer.cpp` (знак в коде 7 раз).

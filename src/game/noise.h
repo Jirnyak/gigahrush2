@@ -14,16 +14,15 @@ struct RangedDef;
 
 enum class NoiseSource : std::uint8_t {
     None = 0,
-    WeaponFire,   // a gun going off — the loudest thing in the game
-    Melee,        // a heavy or metal swing connecting
-    Footstep,     // reserved; nothing publishes this yet
-    Door,         // reserved; there are no doors yet
-    Container,    // a crate/safe being opened
-    Body,         // something hitting the floor dead
-    Siren,        // samosbor warning; reserved
-    Explosion,    // a grenade going off — louder than any gun, and the only
-                  // severity-5 source in the tree ([combat.cpp] projectile_step)
-    Decoy,        // a thrown noisemaker; reserved
+    WeaponFire,
+    Melee,
+    Footstep,
+    Door,
+    Container,
+    Body,
+    Siren,
+    Explosion,
+    Decoy,
     Count
 };
 

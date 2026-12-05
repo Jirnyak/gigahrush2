@@ -292,8 +292,8 @@ giga_target_flags(giga_core OFF)
 # top of the game-agnostic core. Kept as its own lib so headless tests can link
 # and exercise it without SDL/Vulkan, and so the engine core stays pure.
 file(GLOB_RECURSE GIGA_GAME_SOURCES CONFIGURE_DEPENDS src/game/*.cpp)
-# Аудио: DSP-слой платформы не знает (тестируется game_test'ом), SDL-мост
-# audio_system.cpp живёт в исполняемом файле — SDL не протекает в тесты.
+# Аудио: DSP-слой платформы не знает, SDL-мост audio_system.cpp живёт в
+# исполняемом файле — SDL не протекает в тесты.
 file(GLOB GIGA_AUDIO_DSP CONFIGURE_DEPENDS
     src/audio/audio_mixer.cpp src/audio/spatial_audio.cpp
     src/audio/synth_ambient.cpp src/audio/synth_geiger.cpp
@@ -305,7 +305,7 @@ giga_target_flags(giga_audio OFF)
 
 add_library(giga_game STATIC ${GIGA_GAME_SOURCES})
 target_include_directories(giga_game PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(giga_game PUBLIC giga_core giga_audio)
+target_link_libraries(giga_game PUBLIC giga_core)
 giga_target_flags(giga_game OFF)
 
 # ---- Стена модулей этажей ([floors.md] §Module folders, CANON S10/S11) -----
@@ -600,7 +600,7 @@ target_compile_definitions(gigahrush2 PRIVATE
 # exports it unnamespaced when built as a subproject.
 # giga_core приезжает транзитивно из giga_game (PUBLIC) — явный повтор
 # давал ld-варнинг «ignoring duplicate libraries» каждым линком.
-target_link_libraries(gigahrush2 PRIVATE giga_game giga_imgui
+target_link_libraries(gigahrush2 PRIVATE giga_game giga_audio giga_imgui
     SDL3::SDL3 Vulkan::Vulkan ktx)
 target_include_directories(gigahrush2 PRIVATE ${ktx_SOURCE_DIR}/include)
 # RTTI is permitted in the app shell (ON) — only the core/game libs forbid it.
