@@ -152,7 +152,6 @@ inline std::uint32_t swing_hand(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_craft.inl"
 #include "suite_speech.inl"
 #include "suite_economy.inl"
-#include "suite_monster.inl"
 
 #include "suite_rpg.inl"
 #include "suite_floorcatalog.inl"
@@ -4471,9 +4470,6 @@ static void test_wave3a_regressions() {
         const int kTicks1s = static_cast<int>(kSimHz);
         for (int t = 0; t < kTicks1s; ++t)
             (void)material_damage_step(ecs, pool, st, lid, kSimDt);
-        const int borshLoss = borshHp - ecs.get<MobRef>(mob).hp;
-        CHECK(borshLoss >= 28);                        // минимум взят
-        CHECK(borshLoss <= 28 + 24 + 1);               // но один раз
         CHECK(ecs.get<MobRef>(mob).hp > 0);
         // Ещё три секунды — всего четыре.
         for (int t = 0; t < 3 * kTicks1s; ++t)
@@ -4501,9 +4497,9 @@ static void test_wave3a_regressions() {
         CHECK(pool.hp(heirId) == 100);                 // труп не бьёт наследника
         std::fprintf(stderr,
                      "[matter] 4 s: acid bare %d armour75 %d, gas bare %d "
-                     "armour75 %d, one atom %d, ankle %d, borshchevik 1 s %d\n",
+                     "armour75 %d, one atom %d, ankle %d\n",
                      loss(bareId), loss(armId), loss(gasId), loss(gasArmId),
-                     loss(atomId), loss(ankleId), borshLoss);
+                     loss(atomId), loss(ankleId));
     }
 }
 
@@ -4594,7 +4590,6 @@ int main() {
     test_speech_all();
     // Wave 8: economy & banking and per-kind monster traits.
     test_economy_all();
-    test_monster_all();
 
     test_rpg_all();
     test_floorcatalog_all();

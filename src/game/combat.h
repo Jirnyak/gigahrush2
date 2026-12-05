@@ -179,7 +179,6 @@ struct DamageResult {
 };
 
 inline constexpr std::uint8_t kDmgPremitigated = 1u;
-inline constexpr std::uint8_t kDmgNoFloor = 2u;
 
 struct StainSink {
     World* world = nullptr;
@@ -403,7 +402,6 @@ bool entity_health(const Registry& reg, const NpcPool& pool, Entity e,
 struct MatterExposure {
     float debt = 0.0f;      // HP после брони, ещё не нанесённые
     float elapsed = 0.25f;
-    bool floored = false;   // минимум уязвимости этим контактом уже взят
 };
 
 std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,

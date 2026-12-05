@@ -45,7 +45,6 @@ cycle look
 cycle loot
 cycle mob_behaviour
 cycle mob_spawn
-cycle monster_traits
 cycle needs
 cycle patrol
 cycle perceive

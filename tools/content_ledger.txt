@@ -11,8 +11,3 @@
 # (`EffectId` — номер строки effects.csv), эффекты удара и ауры — колонки `hit_effects`
 # и `aura_effects` строки моба. Шаг 3 — ветки оболочки по видам (свет, «аура»,
 # маскировка — колонками mobs.csv).
-src/app/main.cpp MobKind::Lampovy
-src/app/main.cpp MobKind::Lampoglaz
-src/app/main.cpp MobKind::SporeCarpet
-src/app/main.cpp MobKind::TonkayaTen
-src/app/main.cpp MobKind::GlubinnayaTen

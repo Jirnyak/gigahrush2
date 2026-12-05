@@ -24,9 +24,9 @@ struct PerkDef {
 };
 
 inline constexpr std::array<PerkDef, kPerkCount> kPerkTable = {{
-    PerkDef{{4, kNoEffect, kNoEffect}, kNoPerk, 10u, kNoCond},  // fleet_1
-    PerkDef{{4, kNoEffect, kNoEffect}, 0, 6u, kNoCond},  // fleet_2: ранг: требует первый
-    PerkDef{{5, kNoEffect, kNoEffect}, kNoPerk, 8u, 1},  // marksman_1: требует ловкость 2: при рождении не берётся
+    PerkDef{{2, kNoEffect, kNoEffect}, kNoPerk, 10u, kNoCond},  // fleet_1
+    PerkDef{{2, kNoEffect, kNoEffect}, 0, 6u, kNoCond},  // fleet_2: ранг: требует первый
+    PerkDef{{3, kNoEffect, kNoEffect}, kNoPerk, 8u, 1},  // marksman_1: требует ловкость 2: при рождении не берётся
 }};
 
 inline constexpr std::array<const char*, kPerkCount> kPerkIds = {{

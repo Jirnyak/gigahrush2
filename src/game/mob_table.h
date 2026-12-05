@@ -113,18 +113,11 @@ extern const std::array<const char*, kMobKindCount> kMobNames;
 
 extern const std::array<std::uint16_t, kMobKindCount + 1> kMobHitEffectAt;
 extern const EffectId kMobHitEffectList[];
-extern const std::array<std::uint16_t, kMobKindCount + 1> kMobAuraEffectAt;
-extern const EffectId kMobAuraEffectList[];
 
 inline std::span<const EffectId> mob_hit_effects(std::uint8_t kind) {
     if (kind >= kMobKindCount) return {};
     return {kMobHitEffectList + kMobHitEffectAt[kind],
             static_cast<std::size_t>(kMobHitEffectAt[kind + 1u] - kMobHitEffectAt[kind])};
-}
-inline std::span<const EffectId> mob_aura_effects(std::uint8_t kind) {
-    if (kind >= kMobKindCount) return {};
-    return {kMobAuraEffectList + kMobAuraEffectAt[kind],
-            static_cast<std::size_t>(kMobAuraEffectAt[kind + 1u] - kMobAuraEffectAt[kind])};
 }
 
 inline const MobDef& mob_def(MobKind k) {

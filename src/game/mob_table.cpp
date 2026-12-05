@@ -849,15 +849,6 @@ const EffectId kMobHitEffectList[] = {
     1,  // PAUPSINA -> web
 };
 
-const std::array<std::uint16_t, kMobKindCount + 1> kMobAuraEffectAt = {{
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2
-}};
-
-const EffectId kMobAuraEffectList[] = {
-    3,  // LAMPOGLAZ -> flash
-    2,  // SPORE_CARPET -> spore_haze
-};
-
 // --- Per-floor budgets: the V-shape --------------------------------------
 // These are the reference's shipped formulas (population_profiles.ts:285-306,
 // design_floor_population.ts:2067-2071), not a reinvention.

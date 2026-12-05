@@ -160,7 +160,7 @@ def main():
         effect_rows = list(csv.DictReader(fh))
     effect_index = {r["id"].strip(): i for i, r in enumerate(effect_rows)}
     timed = {r["id"].strip() for r in effect_rows if (r["dur_ms"] or "").strip()}
-    effect_lists = {"hit_effects": ([0], []), "aura_effects": ([0], [])}
+    effect_lists = {"hit_effects": ([0], [])}
     for col in effect_lists:
         if col not in rows[0]:
             die("data/mobs.csv has no %r column — the effect lists would vanish silently" % col)
@@ -290,7 +290,7 @@ def main():
         fh.write("const std::array<const char*, kMobKindCount> kMobTokens = {{\n")
         fh.write("\n".join(tokens))
         fh.write("\n}};\n\n")
-        for col, cname in (("hit_effects", "Hit"), ("aura_effects", "Aura")):
+        for col, cname in (("hit_effects", "Hit"),):
             at, flat = effect_lists[col]
             fh.write("const std::array<std::uint16_t, kMobKindCount + 1> kMob%sEffectAt = {{\n" % cname)
             fh.write("    " + ", ".join(str(x) for x in at))
@@ -309,8 +309,8 @@ def mob_kind_names(rows, die):
     """Имя перечисления `MobKind` каждой строки — производное колонки `id`.
 
     SNAKE_CASE -> CamelCase (BLACK_LIQUIDATOR -> BlackLiquidator), номер — порядок
-    строки. Единственное место вывода: gen_monster_traits.py импортирует эту же
-    функцию, третьей копии списка имён нет (была — `CPP_KIND`). Переименовать id —
+    строки. Единственное место вывода, второй копии списка имён нет (была —
+    `CPP_KIND`). Переименовать id —
     значит переименовать вид в коде, и компилятор назовёт каждое место; переставить
     строки — значит сменить номера (сейвы не щадим), имена в коде не двигаются.
     """

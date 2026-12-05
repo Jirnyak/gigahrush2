@@ -33,7 +33,6 @@
 #include "game/patrol.h"
 #include "game/wander.h"
 #include "game/mob_table.h"
-#include "game/monster_traits.h"
 #include "game/ranged_pick.h"
 #include "game/ranged_table.h"
 #include "game/rpg.h"
@@ -138,12 +137,6 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
 
     // Mitigation happens exactly once, here. Nothing downstream sees `raw`.
     std::int16_t dmg = raw;
-
-    // Counterplay Vulnerability Floor (e.g. Fire vs Plant/Shark/Swarm monsters)
-    if ((flags & kDmgNoFloor) == 0u)
-        if (const MobRef* m = reg.try_get<MobRef>(target)) {
-            dmg = trait_counterplay_damage(m->kind, static_cast<std::uint8_t>(ch), dmg, m->maxHp);
-        }
 
     if ((flags & kDmgPremitigated) == 0u)
         if (const Armour* a = reg.try_get<Armour>(target)) {
@@ -2183,12 +2176,9 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
         const std::int16_t dmg = static_cast<std::int16_t>(whole);
         if (dmg <= 0) continue;
 
-        std::uint8_t flags = kDmgPremitigated;
-        if (exp.floored) flags |= kDmgNoFloor;
-        exp.floored = true;
         const DamageResult r = apply_damage(
             reg, pool, h.e, dmg, ch, kWorldActor, &w.grid(), particles,
-            &w.gravity(), flags);
+            &w.gravity(), kDmgPremitigated);
         if (r.applied > 0) ++hurt;
     }
     return hurt;

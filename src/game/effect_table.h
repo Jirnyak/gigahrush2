@@ -12,7 +12,7 @@ namespace giga::game {
 
 using EffectId = std::uint8_t;
 inline constexpr EffectId kNoEffect = 0xFF;
-inline constexpr std::size_t kEffectCount = 6;
+inline constexpr std::size_t kEffectCount = 4;
 
 struct EffectDef {
     Quantity quantity;
@@ -24,8 +24,6 @@ struct EffectDef {
 inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Count, EffectOp::Root, 0.0f, 82u},  // web_root: первые 0.65 с тело в паутине не ходит
     EffectDef{Quantity::Speed, EffectOp::Pct, -0.46f, 525u},  // web: бег 6.12 × 0.54 = 3.30 м/с < паупсины 4.0 — не уйдёшь
-    EffectDef{Quantity::Spread, EffectOp::Pct, 0.65f, 600u},  // spore_haze
-    EffectDef{Quantity::Speed, EffectOp::Pct, -0.6f, 150u},  // flash
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.08f, 0u},  // fleet: перк: ранги перемножаются
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.15f, 0u},  // steady_aim: перк
 }};
@@ -33,8 +31,6 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
 inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
     "web_root",
     "web",
-    "spore_haze",
-    "flash",
     "fleet",
     "steady_aim",
 }};
@@ -42,8 +38,6 @@ inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
 inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Паутина: корень",
     "Паутина",
-    "Споровая мгла",
-    "Вспышка лампоглаза",
     "Быстрые ноги",
     "Твёрдая рука",
 }};

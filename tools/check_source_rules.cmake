@@ -511,10 +511,6 @@ endif()
 # law as interactables (ParticleBurst stores the row index), same drift hazard.
 _giga_csv_vs_header("data/particles.csv" "src/game/particle_table.h"
     "kParticleKindCount[ \t]*=[ \t]*([0-9]+)" "particle")
-# Monster traits — число авторских строк пишет генератор в .cpp (CANON S34, З1);
-# правка CSV без перегенерации расходится с ним и краснеет здесь.
-_giga_csv_vs_header("data/monster_traits.csv" "src/game/monster_traits_table.cpp"
-    "kMonsterTraitRows[ \t]*=[ \t]*([0-9]+)" "monster traits")
 # Verb vocabulary (CANON S12.2-S12.3, rooms-object gate A) — K = kVerbCount is
 # the length of EVERY verb-indexed vector (prop offer, item satisfy, room
 # declared/supply, agent demand, deed price); a row added without a re-run
@@ -1768,7 +1764,7 @@ set(GIGA_TEST_FILES
     suite_economy.inl suite_eventsweb.inl suite_faction2.inl suite_floorcatalog.inl
     suite_geomwriter.inl suite_gravity_regimes.inl suite_hunt.inl suite_keybind.inl
     suite_kray.inl suite_lightbake.inl suite_lightvis.inl suite_loottable.inl
-    suite_macrosim.inl suite_monster.inl suite_needs.inl suite_noise.inl
+    suite_macrosim.inl suite_needs.inl suite_noise.inl
     suite_npcpool.inl suite_packs.inl suite_particles.inl suite_peleng.inl
     suite_perceive.inl suite_persist.inl suite_place.inl suite_prebuild.inl
     suite_presence.inl suite_props.inl suite_props_game.inl suite_ragdoll_bubble.inl

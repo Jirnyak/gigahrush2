@@ -70,7 +70,6 @@
 #include "game/floor_stream.h"
 #include "game/macro_sim.h"
 #include "game/mob_spawn.h"
-#include "game/monster_traits.h"
 #include "game/needs.h"
 #include "game/rumour.h"
 #include "game/speech.h"
@@ -638,20 +637,6 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
         return in;
     };
 
-    // 3. Mob Emitters (Lampovy & Lampoglaz)
-    for (auto e : reg.view<const game::MobRef, const Transform>()) {
-        const Transform& tr = reg.get<const Transform>(e);
-        if (tr.layer != activeLayer) continue;
-        const game::MobRef& m = reg.get<const game::MobRef>(e);
-        const auto kind = static_cast<game::MobKind>(m.kind);
-
-        if (kind == game::MobKind::Lampovy && light_reaches_view(tr.pos, 12.0f)) {
-            grid.add_light(tr.pos + vec3{0.0f, 0.0f, 1.2f}, 12.0f, vec3{1.0f, 0.88f, 0.65f}, 2.0f);
-        } else if (kind == game::MobKind::Lampoglaz && light_reaches_view(tr.pos, 16.0f)) {
-            grid.add_light(tr.pos + vec3{0.0f, 0.0f, 1.5f}, 16.0f, vec3{0.70f, 0.95f, 1.0f}, 2.8f);
-        }
-    }
-
     // 5. Flying Tracer & Plasma Projectile Light Emitters
     for (auto e : reg.view<const game::Projectile, const Transform>()) {
         const Transform& tr = reg.get<const Transform>(e);
@@ -1039,13 +1024,6 @@ std::uint32_t refresh_floor_mobs(Registry& reg, const World& world, int floorNum
         /*seed=*/0xB0B5EEDu ^ static_cast<std::uint32_t>(floorNumber) * 0x9e3779b9u,
         tick, kMobSpawnCap);
 
-    // Sync Armour components for all spawned mobs according to monster_traits
-    for (auto e : reg.view<const game::MobRef, const Transform>()) {
-        if (reg.get<const Transform>(e).layer == layer) {
-            const game::MobRef& m = reg.get<const game::MobRef>(e);
-            game::sync_monster_armour(reg, e, m.kind);
-        }
-    }
     {
         std::uint32_t heads = 0, standing = 0, inSolid = 0, inAir = 0;
         for (auto e : reg.view<const game::MobRef, const Transform, const AABB>()) {
@@ -6287,79 +6265,6 @@ int main(int argc, char** argv) {
                 if (steerProbeOn)
                     game::steer_probe_after(reg, game::SteerLink::Noise, steerProbe);
 
-                // --- PER-TICK SPECIAL MONSTER TRAITS & ABILITIES ---
-                for (auto me_ : reg.view<game::MobRef, Transform, Velocity>()) {
-                    Transform& tr = reg.get<Transform>(me_);
-                    if (tr.layer != activeLayer) continue;
-                    game::MobRef& mr = reg.get<game::MobRef>(me_);
-                    const auto kind = static_cast<game::MobKind>(mr.kind);
-
-                    // 1. Wet Regeneration (Lotochnik, etc.)
-                    const float regenRate = game::trait_wet_regen_hps(mr.kind);
-                    if (regenRate > 0.0f && (simTick % 16 == 0)) {
-                        const std::uint32_t* mediumData =
-                            giga::medium_level_data(stack.layer(activeLayer));
-                        if (game::pos_wet(mediumData, tr.pos)) {
-                            mr.hp = std::min<std::int16_t>(mr.maxHp, mr.hp + static_cast<std::int16_t>(regenRate * 0.13f + 0.5f));
-
-                        }
-                    }
-
-                    // 2. Lampoglaz Flash Blinding Ability
-                    if (kind == game::MobKind::Lampoglaz) {
-                        if ((simTick + entt::to_integral(me_)) % 250 == 0) {
-
-                            game::NoiseProfile flashNoise{14.0f, 1800, 2, game::NoiseSource::Door};
-                            game::noise_publish(noiseField, activeLayer, tr.pos, flashNoise, static_cast<std::uint32_t>(entt::to_integral(me_)));
-                            if (reg.valid(player)) {
-                                const vec3& ppos = reg.get<Transform>(player).pos;
-                                if (wrap_dist2(tr.pos, ppos, kWorldExtent) <
-                                    14.0f * 14.0f) {
-                                    for (const game::EffectId id :
-                                         game::mob_aura_effects(mr.kind))
-                                        (void)game::effect_apply(reg, player, id, simTick);
-                                }
-                            }
-                        }
-                    }
-
-                    // 3. SporeCarpet / Meat-Spore Acid Cloud Hazard Pass
-                    if (kind == game::MobKind::SporeCarpet) {
-                        if ((simTick + entt::to_integral(me_)) % 40 == 0) {
-
-                            if (reg.valid(player)) {
-                                const vec3& ppos = reg.get<Transform>(player).pos;
-                                if (wrap_dist2(tr.pos, ppos, kWorldExtent) <
-                                    2.15f * 2.15f) {
-                                    game::apply_damage(reg, pool, player, 4, game::DamageChannel::Fire, me_, &activeGrid);
-                                    for (const game::EffectId id :
-                                         game::mob_aura_effects(mr.kind))
-                                        (void)game::effect_apply(reg, player, id, simTick);
-                                }
-                            }
-                        }
-                    }
-
-                    if (kind == game::MobKind::TonkayaTen || kind == game::MobKind::GlubinnayaTen) {
-                        if (Renderable* rend = reg.try_get<Renderable>(me_)) {
-                            const Velocity& vel = reg.get<Velocity>(me_);
-                            const vec3 tg =
-                                stack.layer(activeLayer).gravity().at(reg.get<Transform>(me_).pos);
-                            const float tgLen = length(tg);
-                            vec3 tlat = vel.v;
-                            if (tgLen > 1e-6f) {
-                                const vec3 tup = tg * (-1.0f / tgLen);
-                                tlat = tlat - tup * dot(tlat, tup);
-                            }
-                            const float spd = std::sqrt(dot(tlat, tlat));
-                            const float alpha = (spd > 0.5f) ? 0.85f : 0.15f;
-                            rend->color = vec3{0.20f * alpha, 0.30f * alpha, 0.40f * alpha};
-
-                        }
-                    }
-
-
-                }
                 if (steerProbeOn) {
                     game::steer_probe_end(reg, steerProbe);
                     if (steerProbe.ticks - steerProbeLastPrint >= 250) {

@@ -7,7 +7,7 @@
 # ---------------------------------------------------------------------------
 # ЗАЧЕМ. ОПАСНО НЕ ТО, ЧТО СТОЛБЕЦ ЛЕЖИТ — ОПАСНО, ЧТО ОН ВЫГЛЯДИТ ЖИВЫМ
 # ---------------------------------------------------------------------------
-# `data/items.csv` несёт 44 столбца, `data/monster_traits.csv` — 18. Часть из них
+# `data/items.csv` несёт 44 столбца (`data/monster_traits.csv` снесён 2026-12-05). Часть из них
 # доходит до игры, часть не читается никем, и до этого дня разница была видна
 # ТОЛЬКО грепом по потребителям. Цена такой невидимости названа дважды числом:
 #
@@ -119,7 +119,6 @@ endif()
 # тем документом, которому можно соврать, — от него этот гейт и отказывается.
 set(GIGA_CSV_COVERED
     "items.csv"
-    "monster_traits.csv"
     # `actions.csv` (CANON S22) разобран ритуалом СРАЗУ, тем же коммитом, что
     # родился, и это дешевле, чем потом: у таблицы четыре столбца, и каждый
     # заведён под уже существующего читателя. Именно этот гейт и решил, какими
@@ -416,25 +415,6 @@ set(GIGA_CSV_COLUMNS
     "props.csv:size_z_m:LIVE:.sizeZMm"
     "props.csv:fill_mat:LIVE:.fillMatId"
     "props.csv:fill_kg:LIVE:prop_fill_atoms"
-    # --- data/monster_traits.csv: 18 столбцов ------------------------------
-    "monster_traits.csv:id:GEN:ключ вида — резолвится в MobKind при генерации"
-    "monster_traits.csv:resist_kinetic:LIVE:sync_monster_armour"
-    "monster_traits.csv:resist_buckshot:LIVE:sync_monster_armour"
-    "monster_traits.csv:resist_energy:LIVE:sync_monster_armour"
-    "monster_traits.csv:resist_fire:LIVE:sync_monster_armour"
-    "monster_traits.csv:resist_psi:LIVE:sync_monster_armour"
-    "monster_traits.csv:resist_chemistry:LIVE:sync_monster_armour"
-    "monster_traits.csv:terrain:WRITEONLY:.terrain"
-    "monster_traits.csv:wet_move:WRITEONLY:wetMoveX100"
-    "monster_traits.csv:dry_move:WRITEONLY:dryMoveX100"
-    "monster_traits.csv:wet_dmg:WRITEONLY:wetDmgX100"
-    "monster_traits.csv:dry_dmg:WRITEONLY:dryDmgX100"
-    "monster_traits.csv:wet_incoming:WRITEONLY:wetIncomingX100"
-    "monster_traits.csv:wet_regen_hps:LIVE:trait_wet_regen_hps"
-    "monster_traits.csv:vuln_channel:LIVE:trait_counterplay_damage"
-    "monster_traits.csv:vuln_floor_pct:LIVE:trait_counterplay_damage"
-    "monster_traits.csv:bait:WRITEONLY:baitMask"
-    "monster_traits.csv:ref:GEN:провенанс — файл и строка референса, откуда взято число"
 )
 
 # Разбиение строк, переживающее `;` И `[ ]`. Перенесено из check_source_rules.cmake,
