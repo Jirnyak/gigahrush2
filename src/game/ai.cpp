@@ -909,10 +909,14 @@ BoiCensus boi_census(const Registry& reg, const NpcPool& pool, LayerId layer) {
         const NpcId id = view.get<const NpcRef>(e).id;
         if (!pool.valid(id) || !pool.alive(id)) continue;
         ++out.bodies;
+        const Offence* off = reg.try_get<Offence>(e);
+        if (off != nullptr) ++out.offended;
         if (const Senses* s = reg.try_get<Senses>(e);
             s != nullptr && s->foe != entt::null && reg.valid(s->foe) &&
-            !reg.any_of<Dead, Corpse>(s->foe))
+            !reg.any_of<Dead, Corpse>(s->foe)) {
             ++out.seeFoe;
+            if (off != nullptr && off->who == s->foe) ++out.foeIsOffender;
+        }
         if (const AiBrain* b = reg.try_get<AiBrain>(e);
             b != nullptr && b->currentIntent == IntentCombat)
             ++out.fight;

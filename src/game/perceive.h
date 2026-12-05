@@ -67,6 +67,8 @@ struct PerceiveTick {
     std::uint32_t claimSight = 0; // заявок рангом Chase
     std::uint32_t claimAim = 0;   // заявок прицела на видимого врага (Ш2б)
     std::uint32_t claimNoise = 0; // заявок рангом Noise
+    std::uint32_t offended = 0;
+    std::uint32_t turned = 0;
 };
 
 PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,

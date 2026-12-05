@@ -129,6 +129,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
     const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
 
     (void)reg.storage<Senses>();
+    (void)reg.storage<Offence>();
     (void)reg.storage<Aim>(); // заявка прицела рождается внутри обхода (Ш2б)
     steer_pool_warm(reg);
     // Буфер переживает проходы — аллокаций в тике нет (тот же приём, что у
@@ -166,6 +167,19 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         sen.heardSev = 0;
         sen.tick = stamp;
 
+        Entity offender = entt::null;
+        const Offence* off = reg.try_get<Offence>(e);
+        if (off != nullptr) {
+            const Transform* ot = reg.valid(off->who) ? reg.try_get<Transform>(off->who) : nullptr;
+            if (ot == nullptr || ot->layer != layer || reg.any_of<Dead, Corpse>(off->who)) {
+                reg.remove<Offence>(e);
+                off = nullptr;
+            } else {
+                offender = off->who;
+                ++out.offended;
+            }
+        }
+
         const vec3 eye = self.eye;
         float bestDist2 = sight2;
         vec3 bestBearing{0.0f, 0.0f, 0.0f};
@@ -180,10 +194,11 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                 // ОТСЕЧКА 1 — дистанция, тороидальная.
                 const float d2 = wrap_dist2(pos, other.pos, kWorldExtent);
                 if (d2 > sight2) continue;
-                if (!foe_pair(pool, foes, mr != nullptr,
-                                  nr != nullptr ? nr->id : kInvalidNpc,
-                                  tmr != nullptr,
-                                  tnr != nullptr ? tnr->id : kInvalidNpc))
+                if (t != offender &&
+                    !foe_pair(pool, foes, mr != nullptr,
+                              nr != nullptr ? nr->id : kInvalidNpc,
+                              tmr != nullptr,
+                              tnr != nullptr ? tnr->id : kInvalidNpc))
                     continue;
                 ++out.pairsNear;
                 const float bx = wrap_delta_f(eye.x, other.eye.x, kWorldExtent);
@@ -240,6 +255,11 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                     ++out.claimSight;
             }
             continue;  // ЗРЕНИЕ СТАРШЕ СЛУХА — услышанное уже не нужно
+        }
+        if (off != nullptr && !blind && !human && tick - off->tick <= kPerceivePeriod) {
+            ++out.turned;
+            reg.emplace_or_replace<Aim>(e, Aim{off->from, stamp});
+            continue;
         }
 
         const float hearMult = sense_hearing_mult(cls, mr);

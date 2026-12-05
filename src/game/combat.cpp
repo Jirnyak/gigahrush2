@@ -130,7 +130,7 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                           std::int16_t raw, DamageChannel ch, Entity source,
                           const MacroGrid* grid, ParticleBurstQueue* particles,
                           const GravityField* gravity, std::uint8_t flags,
-                          const StainSink* stain) {
+                          const StainSink* stain, std::uint64_t tick) {
     DamageResult out;
     if (!reg.valid(target) || raw <= 0) return out;
     if (reg.all_of<Dead>(target)) return out;  // already scheduled to die
@@ -236,6 +236,11 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
         }
     }
     out.lethal = (after == 0 && before > 0);
+
+    if (tick != kNoTick && out.applied > 0 && source != target && reg.valid(source) &&
+        reg.any_of<NpcRef, MobRef>(source))
+        if (const Transform* st = reg.try_get<Transform>(source))
+            reg.emplace_or_replace<Offence>(target, Offence{source, st->pos, tick});
 
     const bool bleeds = stain != nullptr && stain->world != nullptr && stain->dirty != nullptr;
     if ((particles || bleeds) && out.applied > 0 && ch != DamageChannel::Psi) {
@@ -663,7 +668,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         // без break на смертельном: в очереди удары по разным целям, мёртвую цель apply_damage отвергнет сам
         DamageResult r = apply_damage(reg, pool, s.target, s.raw,
                                       DamageChannel::Kinetic, s.mob, &grid,
-                                      particles, gravity, 0u, stain);
+                                      particles, gravity, 0u, stain, tick);
         if (r.hit) {
             ++swings;
             // ТЕМП НАЗНАЧАЕТСЯ ТОЛЬКО ПОПАДАНИЕМ — как и прежде: промах
@@ -1083,7 +1088,7 @@ bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
         if (dmgHere < 1) dmgHere = 1;
         DamageResult r =
             apply_damage(reg, pool, c.e, dmgHere, channel, source, &grid,
-                         particles, &stack.layer(layer).gravity());
+                         particles, &stack.layer(layer).gravity(), 0u, nullptr, tick);
         if (!r.hit) continue;
         landed = true;
         if (reg.valid(source)) {
@@ -1437,7 +1442,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         if (h.onVictim && victim != entt::null) {
             DamageResult r = apply_damage(reg, pool, victim, h.dmg, ch, h.source,
                                           &grid, particles,
-                                          &stack.layer(layer).gravity(), 0u, stainOf);
+                                          &stack.layer(layer).gravity(), 0u, stainOf, tick);
             if (r.hit) {
                 landed = true;
                 boi_hit(h.source, victim);
@@ -1463,7 +1468,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             } else {
                 DamageResult r = apply_damage(reg, pool, h.other, h.dmg, ch, h.source,
                                               &grid, particles,
-                                              &stack.layer(layer).gravity(), 0u, stainOf);
+                                              &stack.layer(layer).gravity(), 0u, stainOf, tick);
             if (r.hit) {
                 landed = true;
                 boi_hit(h.source, h.other);
@@ -2041,7 +2046,7 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
 
             const DamageResult r = apply_damage(reg, pool, best, swingDmg,
                                                 DamageChannel::Kinetic, self, grid,
-                                                particles, gravity, 0u, stain);
+                                                particles, gravity, 0u, stain, tick);
             if (r.lethal)
                 if (PlayerMelee* pm = reg.try_get<PlayerMelee>(self)) ++pm->kills;
             if (note != nullptr) {

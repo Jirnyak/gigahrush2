@@ -485,6 +485,8 @@ struct BoiCensus {
     std::uint32_t gunLoaded = 0;
     std::uint32_t gunEmpty = 0;
     std::uint32_t blade = 0;
+    std::uint32_t offended = 0;
+    std::uint32_t foeIsOffender = 0;
 };
 BoiCensus boi_census(const Registry& reg, const NpcPool& pool, LayerId layer);
 

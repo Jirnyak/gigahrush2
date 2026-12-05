@@ -106,6 +106,7 @@ struct BoiTally {
     std::uint32_t hits = 0;
     std::uint32_t hitsMob = 0;
     std::uint32_t swings = 0;
+    std::uint32_t turned = 0;
 };
 
 // тик полем: команда чужого тика не исполняется — вселённое тело не наследует зажатый спуск
@@ -185,13 +186,22 @@ struct StainSink {
     std::vector<std::uint32_t>* dirty = nullptr;
 };
 
+struct Offence {
+    Entity who = entt::null;
+    vec3 from{0.0f, 0.0f, 0.0f};
+    std::uint64_t tick = 0;
+};
+
+inline constexpr std::uint64_t kNoTick = ~std::uint64_t{0};
+
 DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                           std::int16_t raw, DamageChannel ch, Entity source,
                           const MacroGrid* grid = nullptr,
                           ParticleBurstQueue* particles = nullptr,
                           const GravityField* gravity = nullptr,
                           std::uint8_t flags = 0u,
-                          const StainSink* stain = nullptr);
+                          const StainSink* stain = nullptr,
+                          std::uint64_t tick = kNoTick);
 
 float armour_keep(const Registry& reg, Entity target, DamageChannel ch);
 
