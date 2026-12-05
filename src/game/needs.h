@@ -49,7 +49,7 @@ inline constexpr float kStartPooLo   =  0.0f, kStartPooHi   =  20.0f;
 inline constexpr float kNeedWarnLeadSec = 120.0f;
 inline constexpr float kFoodWarnAt  = kFoodDrainPerSec  * kNeedWarnLeadSec;  //  9.6
 inline constexpr float kWaterWarnAt = kWaterDrainPerSec * kNeedWarnLeadSec;  // 14.4
-inline constexpr float kSleepWarnAt = kSleepDrainPerSec * kNeedWarnLeadSec;  //  6.0
+inline constexpr float kSleepWarnAt = kSleepExhaustedAt + kSleepDrainPerSec * kNeedWarnLeadSec;  // 16.0: первое последствие сна — темп ×0.5 у порога 10, не ноль
 // Pressures warn by headroom, and their lead is a WORST case: it only elapses while
 // the pending queue still has something to meter out.
 inline constexpr float kPeeWarnAt = kNeedMax - kPeeDigestPerSec * kNeedWarnLeadSec; // 88.0
