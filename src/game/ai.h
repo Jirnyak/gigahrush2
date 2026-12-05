@@ -347,24 +347,15 @@ struct Perception {
     // -- per-body state from AiBrain, set by the driver --
     std::uint8_t currentIntent = kIntentNone;
     float stickinessAmount = 0.0f; // 0 when hysteresis is disabled
-    float minuteOfDay = -1.0f;     // <0 == no clock -> every rhythm term is 0
 
-    // -- stubbed: 0/false/-1 => the term contributes 0 --
     float visibleHostiles = 0.0f;
     float threatDistance = -1.0f; // metres; -1 == reference `undefined`
     float hostilePower = 0.0f;
     float allyPower = 0.0f;
     bool strongerHostile = false;
-    bool cornered = false;
     bool armed = false;
-    bool orderedCombat = false;
-    bool inShelter = false;
-    bool isTraveler = false;
-    bool factionAssaultTarget = false;
     float monster = 0.0f;
     float gunfire = 0.0f;
-    float fire = 0.0f;
-    float fog = 0.0f;
 
     float rememberedThreat = 0.0f; // 0..1
     float grudge = 0.0f;

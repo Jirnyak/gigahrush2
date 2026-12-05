@@ -56,15 +56,12 @@ inline float compute_threat_pressure(const Perception& p) {
     float m = unitish(p.danger);
     m = std::max(m, unitish(p.monster));
     m = std::max(m, unitish(p.gunfire) * 0.75f);
-    m = std::max(m, unitish(p.fire));
-    m = std::max(m, unitish(p.fog) * 0.6f);
     m = std::max(m, unitish(p.rememberedThreat) * kMemThreatWeight);
     m = std::max(m, giga::clamp01(p.visibleHostiles / 3.0f) * 0.85f);
     m = std::max(m, p.threatDistance < 0.0f
                     ? 0.0f
                     : giga::clamp01((16.0f - p.threatDistance) / 16.0f));
-    const float s = m + (p.cornered ? 0.15f : 0.0f) + (p.inShelter ? -0.18f : 0.0f);
-    return giga::clamp01(s);
+    return giga::clamp01(m);
 }
 
 struct SiteIntent {
@@ -144,48 +141,46 @@ void score_intents(const Perception& p, const Needs& needs,
     const auto tpen = [&](std::uint8_t intent) -> float {
         return p.targetPenalty[intent];
     };
-    const float rhythm = 0.0f;
     const auto stick = [&](std::uint8_t intent) -> float {
         return p.currentIntent == intent ? p.stickinessAmount : 0.0f;
     };
 
     out[IntentSafety] = clamp_score(
-        threat * 44.0f + unitish(p.fire) * 26.0f + unitish(p.fog) * 16.0f +
+        threat * 44.0f +
         local(IntentSafety) + stick(IntentSafety) - tpen(IntentSafety));
 
     out[IntentCombat] = clamp_score(
         vhp * 34.0f + ctp * 12.0f + (p.armed ? 18.0f : -16.0f) +
-        (p.orderedCombat ? 28.0f : 0.0f) + (p.cornered ? 18.0f : 0.0f) +
         tr.risk * 22.0f + tr.duty * 10.0f - hpP * 30.0f - tr.panic * 12.0f -
         (stronger ? 14.0f : 0.0f) + local(IntentCombat) + stick(IntentCombat) -
         tpen(IntentCombat));
 
     out[IntentFlee] = clamp_score(
         vhp * 24.0f + threat * 42.0f + unitish(p.monster) * 24.0f +
-        unitish(p.fire) * 25.0f + hpP * 32.0f + (stronger ? 18.0f : 0.0f) +
+        hpP * 32.0f + (stronger ? 18.0f : 0.0f) +
         (1.0f - tr.risk) * 15.0f + tr.panic * 18.0f +
         -(p.armed ? 5.0f : 0.0f) +
         local(IntentFlee) + stick(IntentFlee) - tpen(IntentFlee));
 
     out[IntentToilet] =
-        clamp_score(toiletP * 92.0f + rhythm + local(IntentToilet) +
+        clamp_score(toiletP * 92.0f + local(IntentToilet) +
                     stick(IntentToilet) - threat * 18.0f - tpen(IntentToilet));
 
     out[IntentDrink] =
-        clamp_score(drinkP * 88.0f + rhythm + local(IntentDrink) +
+        clamp_score(drinkP * 88.0f + local(IntentDrink) +
                     stick(IntentDrink) - threat * 16.0f - tpen(IntentDrink));
 
-    out[IntentEat] = clamp_score(eatP * 86.0f + rhythm + local(IntentEat) +
+    out[IntentEat] = clamp_score(eatP * 86.0f + local(IntentEat) +
                                  stick(IntentEat) - threat * 16.0f -
                                  tpen(IntentEat));
 
     out[IntentSleep] = clamp_score(
-        sleepP * 76.0f + rhythm /* + occupation sleep bonus (0: no occupations) */ +
+        sleepP * 76.0f +
         local(IntentSleep) + stick(IntentSleep) - threat * 30.0f -
         tpen(IntentSleep));
 
     out[IntentWork] = clamp_score(
-        tr.duty * 34.0f + tr.workDrive * 18.0f + rhythm + local(IntentWork) +
+        tr.duty * 34.0f + tr.workDrive * 18.0f + local(IntentWork) +
         stick(IntentWork) - urgent * 30.0f - threat * 42.0f -
         tpen(IntentWork));
 
@@ -194,25 +189,23 @@ void score_intents(const Perception& p, const Needs& needs,
         local(IntentHeal) + stick(IntentHeal) - threat * 10.0f - tpen(IntentHeal));
 
     out[IntentSocial] = clamp_score(
-        tr.sociability * 29.0f + rhythm + local(IntentSocial) +
+        tr.sociability * 29.0f + local(IntentSocial) +
         stick(IntentSocial) - urgent * 15.0f - threat * 34.0f -
         tpen(IntentSocial));
 
     out[IntentPatrol] = clamp_score(
-        tr.patrolDrive * 36.0f + tr.duty * 18.0f + rhythm + threat * 10.0f +
+        tr.patrolDrive * 36.0f + tr.duty * 18.0f + threat * 10.0f +
         local(IntentPatrol) + stick(IntentPatrol) - urgent * 18.0f -
         tpen(IntentPatrol));
 
-    // faction_assault: a flat 50 when a faction "attack" goal names this body,
-    // else 0. No local/stickiness/target terms — only the identity jitter below.
-    out[IntentFactionAssault] = clamp_score(p.factionAssaultTarget ? 50.0f : 0.0f);
+    out[IntentFactionAssault] = 0.0f;
 
     // wander carries its own internal signed jitter (channel "wander_score",
     // amp 3) on top of the shared body.
     const float wanderJitter =
         jitter_signed(channel_seed(p.idSeed, "wander_score"), 3.0f);
     out[IntentWander] = clamp_score(
-        9.0f + rhythm + wanderJitter + (p.isTraveler ? 19.0f : 0.0f) +
+        9.0f + wanderJitter +
         local(IntentWander) + stick(IntentWander) - urgent * 12.0f -
         threat * 22.0f - tpen(IntentWander));
 
