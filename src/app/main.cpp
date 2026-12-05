@@ -7343,10 +7343,12 @@ int main(int argc, char** argv) {
                                         throwHandR, throwWanted, simTick);
                 throwWanted = false;
                 const auto profCombatT0 = prof_now();
+                const game::StainSink woundStain{&stack.layer(activeLayer), &stainDirty};
                 game::swing_step(reg, pool, &bus, activeLayer, simTick,
                                  &stack.layer(activeLayer).grid(), &combatCarves,
                                  &particleBursts,
-                                 &stack.layer(activeLayer).gravity(), &boiWindow);
+                                 &stack.layer(activeLayer).gravity(), &boiWindow,
+                                 &woundStain);
                 // сброс пропа — после замаха: клик, выпустивший ношу, той же рукой не бьёт
                 {
                     static bool prevAtk = false, prevRmb = false;
@@ -7371,7 +7373,7 @@ int main(int argc, char** argv) {
                                                    kSimDt, simTick,
                                                    &particleBursts,
                                    &stack.layer(activeLayer).gravity(),
-                                   game::samosbor_active(samosbor));
+                                   game::samosbor_active(samosbor), &woundStain);
                 const std::uint32_t propDetachedBeforeShots =
                     bus.cycle_count(game::EventType::PropDetached);
                 meleeHits += game::projectile_step(

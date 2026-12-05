@@ -283,12 +283,19 @@ struct DamageResult {
 
 inline constexpr std::uint8_t kDmgPremitigated = 1u;
 inline constexpr std::uint8_t kDmgNoFloor = 2u;
+
+struct StainSink {
+    World* world = nullptr;
+    std::vector<std::uint32_t>* dirty = nullptr;
+};
+
 DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                           std::int16_t raw, DamageChannel ch, Entity source,
                           const MacroGrid* grid = nullptr,
                           ParticleBurstQueue* particles = nullptr,
                           const GravityField* gravity = nullptr,
-                          std::uint8_t flags = 0u);
+                          std::uint8_t flags = 0u,
+                          const StainSink* stain = nullptr);
 
 float armour_keep(const Registry& reg, Entity target, DamageChannel ch);
 
@@ -328,7 +335,8 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              LayerId layer, float dt, std::uint64_t tick,
                              ParticleBurstQueue* particles = nullptr,
                              const GravityField* gravity = nullptr,
-                             bool samosborFrenzy = false);
+                             bool samosborFrenzy = false,
+                             const StainSink* stain = nullptr);
 
 void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
                       const vec3& to, std::int16_t dmg,
@@ -461,7 +469,8 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                          CarveProposalQueue* carves = nullptr,
                          ParticleBurstQueue* particles = nullptr,
                          const GravityField* gravity = nullptr,
-                         BoiTally* boi = nullptr);
+                         BoiTally* boi = nullptr,
+                         const StainSink* stain = nullptr);
 
 // Current/maximum HP of an entity, wherever its HP lives. Returns false if it
 // holds none. For HUD and tests.

@@ -129,7 +129,8 @@ float armour_keep(const Registry& reg, Entity target, DamageChannel ch) {
 DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                           std::int16_t raw, DamageChannel ch, Entity source,
                           const MacroGrid* grid, ParticleBurstQueue* particles,
-                          const GravityField* gravity, std::uint8_t flags) {
+                          const GravityField* gravity, std::uint8_t flags,
+                          const StainSink* stain) {
     DamageResult out;
     if (!reg.valid(target) || raw <= 0) return out;
     if (reg.all_of<Dead>(target)) return out;  // already scheduled to die
@@ -236,7 +237,8 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
     }
     out.lethal = (after == 0 && before > 0);
 
-    if (particles && out.applied > 0 && ch != DamageChannel::Psi) {
+    const bool bleeds = stain != nullptr && stain->world != nullptr && stain->dirty != nullptr;
+    if ((particles || bleeds) && out.applied > 0 && ch != DamageChannel::Psi) {
         if (const Transform* tt = reg.try_get<Transform>(target)) {
             vec3 up{0.0f, 0.0f, 1.0f};
             if (gravity) {
@@ -256,13 +258,22 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                 }
             }
             const int n = 2 + out.applied / 3;
-            particles->push(
-                tt->pos + up * 0.9f, dir,
-                ParticleKind::Blood,
-                static_cast<std::uint8_t>(n > 18 ? 18 : n), 0,
+            const int drops = n > 18 ? 18 : n;
+            const std::uint32_t seed =
                 static_cast<std::uint32_t>(entt::to_integral(target)) ^
-                    (static_cast<std::uint32_t>(before) << 16) ^
-                    static_cast<std::uint32_t>(out.applied));
+                (static_cast<std::uint32_t>(before) << 16) ^
+                static_cast<std::uint32_t>(out.applied);
+            if (particles)
+                particles->push(tt->pos + up * 0.9f, dir, ParticleKind::Blood,
+                                static_cast<std::uint8_t>(drops), 0, seed);
+            if (bleeds) {
+                const CellStep down = regime_down(resolve_regime(stain->world->gravity()));
+                const vec3 bias{static_cast<float>(down.x) * 0.35f,
+                                static_cast<float>(down.y) * 0.35f,
+                                static_cast<float>(down.z) * 0.35f};
+                stain_splat(*stain->world, tt->pos, bias, 1.6f, drops, kStainBlood, seed,
+                            *stain->dirty);
+            }
         }
     }
 
@@ -476,7 +487,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              LayerId layer, float dt, std::uint64_t tick,
                              ParticleBurstQueue* particles,
                              const GravityField* gravity,
-                             bool samosborFrenzy) {
+                             bool samosborFrenzy, const StainSink* stain) {
     Entity player = entt::null;
     vec3 playerPos{0, 0, 0};
     for (auto e : reg.view<const CameraTag, const Transform>()) {
@@ -652,7 +663,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         // без break на смертельном: в очереди удары по разным целям, мёртвую цель apply_damage отвергнет сам
         DamageResult r = apply_damage(reg, pool, s.target, s.raw,
                                       DamageChannel::Kinetic, s.mob, &grid,
-                                      particles, gravity);
+                                      particles, gravity, 0u, stain);
         if (r.hit) {
             ++swings;
             // ТЕМП НАЗНАЧАЕТСЯ ТОЛЬКО ПОПАДАНИЕМ — как и прежде: промах
@@ -1108,6 +1119,8 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                               BoiTally* boi) {
     if (!stack.valid(layer)) return 0;
     const MacroGrid& grid = stack.layer(layer).grid();
+    StainSink stainSink{&stack.layer(layer), stainDirty};
+    const StainSink* stainOf = stainDirty != nullptr ? &stainSink : nullptr;
     auto boi_hit = [&](Entity src, Entity target) {
         if (boi == nullptr || !reg.valid(src) ||
             decider_of(reg, src) != Decider::Resident)
@@ -1403,7 +1416,6 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
     std::uint32_t hits = 0;
     for (const Hit& h : resolved) {
         bool landed = false;
-        bool propBroken = false;  // попала в сосуд/хрупкий проп — не тело, крови нет
         const bool web = static_cast<ProjType>(h.projType) == ProjType::Web;
         const Entity body = h.onVictim ? victim : h.other;
         if (body != entt::null && reg.valid(body) && reg.any_of<NpcRef, MobRef>(body) &&
@@ -1416,7 +1428,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         if (h.onVictim && victim != entt::null) {
             DamageResult r = apply_damage(reg, pool, victim, h.dmg, ch, h.source,
                                           &grid, particles,
-                                          &stack.layer(layer).gravity());
+                                          &stack.layer(layer).gravity(), 0u, stainOf);
             if (r.hit) {
                 landed = true;
                 boi_hit(h.source, victim);
@@ -1431,7 +1443,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             if (const PropOf* po = reg.try_get<PropOf>(h.other);
                 po && prop_valid(po->id) && !reg.any_of<MobRef, NpcRef>(h.other)) {
                 // Черепки — против гравитации слоя, не по своей оси ([AGENTS.md]:
-                // never assume −Z); сосуд не тело — крови нет (propBroken).
+                // never assume −Z); сосуд не тело — крови нет.
                 destroy_prop(reg, &stack.layer(layer), h.other,
                              stack.layer(layer).gravity().at(h.impactPos) * -1.0f,
                              bus, particles, dirtyCells,
@@ -1439,11 +1451,10 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                                  static_cast<std::uint32_t>(
                                      entt::to_integral(h.proj)));
                 landed = true;
-                propBroken = true;
             } else {
                 DamageResult r = apply_damage(reg, pool, h.other, h.dmg, ch, h.source,
                                               &grid, particles,
-                                              &stack.layer(layer).gravity());
+                                              &stack.layer(layer).gravity(), 0u, stainOf);
             if (r.hit) {
                 landed = true;
                 boi_hit(h.source, h.other);
@@ -1487,19 +1498,6 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             }
         }
         if (landed) ++hits;
-        if (landed && stainDirty && !h.onWall && !web && !propBroken &&
-            h.dmg > 0) {
-            const CellStep down =
-                regime_down(resolve_regime(stack.layer(layer).gravity()));
-            const vec3 stainBias{static_cast<float>(down.x) * 0.35f,
-                                 static_cast<float>(down.y) * 0.35f,
-                                 static_cast<float>(down.z) * 0.35f};
-            stain_splat(stack.layer(layer), h.impactPos, stainBias, 1.6f,
-                        /*rays=*/10, kStainBlood,
-                        static_cast<std::uint32_t>(tick) ^
-                            entt::to_integral(h.proj),
-                        *stainDirty);
-        }
         if (reg.valid(h.proj)) reg.destroy(h.proj);
     }
 
@@ -1883,7 +1881,8 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                          LayerId layer, std::uint64_t tick, const MacroGrid* grid,
                          CarveProposalQueue* carves,
                          ParticleBurstQueue* particles,
-                         const GravityField* gravity, BoiTally* boi) {
+                         const GravityField* gravity, BoiTally* boi,
+                         const StainSink* stain) {
     const GravityFrame gf = steer_frame_of(gravity);
     (void)reg.storage<Acting>();
     (void)reg.storage<Dead>();
@@ -2007,7 +2006,7 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
 
         const DamageResult r = apply_damage(reg, pool, best, swingDmg,
                                             DamageChannel::Kinetic, self, grid,
-                                            particles, gravity);
+                                            particles, gravity, 0u, stain);
         if (r.lethal)
             if (PlayerMelee* pm = reg.try_get<PlayerMelee>(self)) ++pm->kills;
         if (!r.hit) continue;
