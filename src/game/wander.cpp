@@ -12,7 +12,6 @@
 #include "game/prey.h"
 #include "game/guide.h"
 #include "game/hunt.h"
-#include "game/mob_behaviour.h"
 #include "game/mob_table.h"
 #include "game/mob_spawn.h"
 #include "world/gravity.h"
@@ -111,7 +110,6 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
 
     bool haveVictim = false;
     vec3 victimPos{0, 0, 0};
-    std::uint32_t victimId = 0;
     for (auto e : reg.view<const CameraTag, const Transform>()) {
         const Transform& t = reg.get<const Transform>(e);
         if (t.layer != layer) continue;
@@ -119,7 +117,6 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
         if (const NpcRef* nr = reg.try_get<NpcRef>(e))
             if (!mob_hostile_to(pool, nr->id)) continue;
         victimPos = t.pos;
-        victimId = static_cast<std::uint32_t>(entt::to_integral(e));
         haveVictim = true;
         break;
     }
@@ -160,13 +157,11 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
 
         if (mr) {
             const MobDef& md = kMobTable[mr->kind];
-            const MobBehaviour beh = static_cast<MobBehaviour>(md.behaviour);
-            const float radius = behaviour_aggro_radius(beh, kAggroRadius);
+            const float radius = kAggroRadius;
 
             // Скан добычи внутри живого вида безопасен: nearest_prey и бины читают const Registry
             bool chasing = false;
             float ax = 0.0f, ay = 0.0f, az = 0.0f;
-            std::uint32_t chaseId = victimId;
             if (haveVictim) {
                 ax = wrap_delta_f(tr.pos.x, victimPos.x, kWorldExtent);
                 ay = wrap_delta_f(tr.pos.y, victimPos.y, kWorldExtent);
@@ -186,34 +181,16 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
                     ax = wrap_delta_f(tr.pos.x, pr.pos.x, kWorldExtent);
                     ay = wrap_delta_f(tr.pos.y, pr.pos.y, kWorldExtent);
                     az = wrap_delta_f(tr.pos.z, pr.pos.z, kWorldExtent);
-                    chaseId = static_cast<std::uint32_t>(entt::to_integral(pr.e));
                     chasing = true;
                 }
             }
             if (chasing) {
                 const float len = std::sqrt(ax * ax + ay * ay);
                 if (len > 0.05f) {
-                    const PursuitOffset off =
-                        pursuit_offset(beh, id, chaseId, ax / len, ay / len);
-                    float tx = ax + off.x;
-                    float ty = ay + off.y;
-                    float tl = std::sqrt(tx * tx + ty * ty);
-                    // Standing exactly on the slot must not divide by zero, and
-                    // must not stop the chase either: fall back to the direct line.
-                    if (tl < 0.05f) { tx = ax; ty = ay; tl = len; }
-                    float sp = static_cast<float>(md.speedMmps) * 0.001f;  // мм/с → м/с
-                    if (wall_query_needed(md.aiFlags, beh)) {
-                        const bool wall = body_wall_adjacent(grid, tr.pos);
-                        const MoveMult bm = behaviour_move_mult(beh, wall);
-                        sp *= bm.claimed ? bm.mult
-                                         : wall_bias_speed(md.aiFlags, wall);
-                    }
-                    const game::BurstPhase bp = game::burst_phase(beh, id, tick, len);
-                    sp *= game::burst_speed_mult(bp);
-                    sp *= game::behaviour_hurt_move_mult(beh, mr->hp, mr->maxHp);
+                    const float sp = static_cast<float>(md.speedMmps) * 0.001f;  // мм/с → м/с
                     Target chase;
                     if (!steer_pursue(reg, e, &zones, gf, ground, tr.pos,
-                                      vec3{ax, ay, az}, vec3{tx, ty, 0.0f}, sp,
+                                      vec3{ax, ay, az}, vec3{ax, ay, 0.0f}, sp,
                                       SteerRank::Chase, chase)) {
                         chasing = false;
                     } else {

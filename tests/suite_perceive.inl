@@ -12,7 +12,6 @@
 #include "game/guide.h"
 #include "game/investigate.h"
 #include "game/look.h"
-#include "game/mob_behaviour.h"
 #include "game/mob_spawn.h"
 #include "game/mob_table.h"
 #include "game/noise.h"
@@ -30,6 +29,10 @@
 #include "world/types.h"
 
 namespace perceive_detail {
+
+inline const SenseRow& sense_row(SenseClass c) {
+    return kSenseRows[static_cast<std::size_t>(c)];
+}
 
 inline bool near_eq(float a, float b, float eps = 1e-3f) {
     return std::fabs(a - b) <= eps;
@@ -258,40 +261,6 @@ static void test_perceive_all() {
         static_assert(kPerceivePeriod == kWanderPeriod,
                       "период восприятия обязан совпадать с периодом прогулки");
 
-        MobRef plain{static_cast<std::uint8_t>(MobKind::Zombie), 1, 10, 10};
-        MobRef carpet{static_cast<std::uint8_t>(MobKind::SporeCarpet), 1, 10, 10};
-        MobRef lamp{static_cast<std::uint8_t>(MobKind::Lishennyy), 1, 10, 10};
-        MobRef deaf{static_cast<std::uint8_t>(MobKind::Bezekhiy), 1, 10, 10};
-        MobRef junk{static_cast<std::uint8_t>(kMobKindCount + 7u), 1, 10, 10};
-
-        // Блок называет КИНД, а судит ПОВЕДЕНИЕ — иначе уехавшая строка CSV
-        // оставила бы всё ниже зелёным и мерящим не то.
-        CHECK(mob_def(MobKind::SporeCarpet).behaviour ==
-              static_cast<std::uint8_t>(MobBehaviour::LurkingFurniture));
-        CHECK(mob_def(MobKind::Lishennyy).behaviour ==
-              static_cast<std::uint8_t>(MobBehaviour::LightFollower));
-        CHECK(mob_def(MobKind::Bezekhiy).behaviour ==
-              static_cast<std::uint8_t>(MobBehaviour::DeadEcho));
-        CHECK(mob_def(MobKind::Zombie).behaviour ==
-              static_cast<std::uint8_t>(MobBehaviour::Plain));
-
-        CHECK(sense_sight_m(SenseClass::Monster, nullptr) == kAggroRadius);
-        CHECK(sense_sight_m(SenseClass::Monster, &plain) == kAggroRadius);
-        CHECK(sense_sight_m(SenseClass::Monster, &carpet) ==
-              behaviour_aggro_radius(MobBehaviour::LurkingFurniture, kAggroRadius));
-        CHECK(sense_sight_m(SenseClass::Monster, &carpet) < kAggroRadius);
-        CHECK(sense_sight_m(SenseClass::Monster, &lamp) ==
-              behaviour_aggro_radius(MobBehaviour::LightFollower, kAggroRadius));
-        CHECK(sense_sight_m(SenseClass::Monster, &lamp) > kAggroRadius);
-        CHECK(sense_sight_m(SenseClass::Monster, &junk) == kAggroRadius);
-        CHECK(sense_sight_m(SenseClass::Resident, &carpet) == kWitnessSightM);
-        CHECK(sense_sight_m(SenseClass::Human, &carpet) == kWitnessSightM);
-
-        CHECK(sense_hearing_mult(SenseClass::Monster, nullptr) == kInvestigateHearing);
-        CHECK(sense_hearing_mult(SenseClass::Monster, &plain) == kInvestigateHearing);
-        CHECK(sense_hearing_mult(SenseClass::Monster, &junk) == kInvestigateHearing);
-        CHECK(sense_hearing_mult(SenseClass::Monster, &deaf) == 0.0f);
-        CHECK(sense_hearing_mult(SenseClass::Resident, &deaf) == kInvestigateHearing);
 
         std::printf("[восприятие] таблица: %zu строк, слепых по строке "
                     "(fovCos > 1) сегодня %zu; зрение монстра %.1f м, жителя "
@@ -347,8 +316,7 @@ static void test_perceive_all() {
         st.aim(obs, vec3{1.0f, 0.0f, 0.0f});     // смотрит ПРЯМО на цель
         // Предпосылки, без которых блок прошёл бы вакуумно.
         CHECK(mob_hostile_to(st.pool, st.reg.get<const NpcRef>(foe).id));
-        CHECK(want < sense_sight_m(SenseClass::Monster,
-                                   st.reg.try_get<MobRef>(obs)));
+        CHECK(want < perceive_detail::sense_row(SenseClass::Monster).sightM);
         CHECK(st.reg.try_get<Look>(foe) == nullptr);
 
         std::uint64_t t0 = 1;
@@ -439,7 +407,7 @@ static void test_perceive_all() {
         CHECK(st.reg.try_get<CameraTag>(obs) == nullptr);  // НЕ носитель камеры
         CHECK(st.reg.try_get<Look>(foe) == nullptr);       // враг не смотрит
         const float gap = obsAt.x - behindAt.x;
-        CHECK(gap < sense_sight_m(SenseClass::Resident, nullptr));
+        CHECK(gap < perceive_detail::sense_row(SenseClass::Resident).sightM);
 
         std::uint64_t t0 = 1;
 
@@ -563,27 +531,6 @@ static void test_perceive_all() {
         CHECK(normalHeard != nullptr);
         CHECK(noise_audible(f.slot[0], ear, 1.0f));
 
-        // ...и то же в проде: Безэхий заявляет слух наравне с Зомби.
-        const float y = 220.125f;
-        Stand st;
-        const Entity deaf = st.mob(MobKind::Bezekhiy, vec3{30.1f, y, kStandZ});
-        const Entity hears = st.mob(MobKind::Zombie, vec3{33.1f, y, kStandZ});
-        (void)hears;
-        CHECK(sense_hearing_mult(SenseClass::Monster,
-                                 st.reg.try_get<MobRef>(deaf)) == 0.0f);
-        CHECK(!has_flag(mob_def(MobKind::Bezekhiy).aiFlags, AiFlag::Immobile));
-        CHECK(mob_def(MobKind::Bezekhiy).speedMmps > 0u);
-        CHECK(st.publish(vec3{10.1f, y, kStandZ}, loud_noise()) != 0u);
-        const Watched wd = st.window(grid, deaf, 1);
-        CHECK(wd.visits == 1u);
-        CHECK(wd.sum.heard == 1u);
-        CHECK(wd.sen.heardSev == 0u);
-        CHECK(wd.rank != SteerRank::Noise);
-        std::printf("[восприятие] глухота строкой: множитель слуха Безэхого "
-                    "%.2f, услышали %u тел из 2\n",
-                    static_cast<double>(sense_hearing_mult(
-                        SenseClass::Monster, st.reg.try_get<MobRef>(deaf))),
-                    static_cast<unsigned>(wd.sum.heard));
     }
 
     {
@@ -598,15 +545,14 @@ static void test_perceive_all() {
         st.aim(obs, vec3{1.0f, 0.0f, 0.0f});
         CHECK(st.publish(noiseAt, rifle_noise()) != 0u);
         // Предпосылки: шум СЛЫШЕН наблюдателю и НЕ слышен цели.
-        const float mult = sense_hearing_mult(SenseClass::Monster,
-                                              st.reg.try_get<MobRef>(obs));
+        const float mult = perceive_detail::sense_row(SenseClass::Monster).hearingMult;
         float heardAt = 0.0f;
         CHECK(loudest_heard(st.noise, st.layer, obsAt, mult,
                             kInvestigateMinSeverity, kAnon,
                             &heardAt) != nullptr);
         CHECK(heardAt > kInvestigateArriveRadius);
         CHECK(loudest_heard(st.noise, st.layer, foeAt,
-                            sense_hearing_mult(SenseClass::Resident, nullptr),
+                            perceive_detail::sense_row(SenseClass::Resident).hearingMult,
                             kInvestigateMinSeverity, kAnon,
                             nullptr) == nullptr);
 
@@ -731,8 +677,7 @@ static void test_perceive_all() {
         CHECK(gone.sen.foeDist < 0.0f);
         CHECK(gone.sen.tick > two.sen.tick);
         // ...а дальность — именно ДАЛЬНОСТЬ СТРОКИ: 100 м мимо, 12 м внутри.
-        CHECK(100.0f > sense_sight_m(SenseClass::Monster,
-                                     st.reg.try_get<MobRef>(obs)));
+        CHECK(100.0f > perceive_detail::sense_row(SenseClass::Monster).sightM);
         std::printf("[восприятие] каналы: враг в %.0f м за спиной проигрывает "
                     "врагу в %.0f м в лицо; visible 1 → 2 → 0\n",
                     static_cast<double>(obsAt.x - nearBehind.x),
@@ -1135,10 +1080,8 @@ static void test_perceive_all() {
                                        vec3{obsAt.x + 5.0f, y, kStandZ});
         st.aim(obs, vec3{1.0f, 0.0f, 0.0f});
         CHECK(has_flag(mob_def(MobKind::Borshchevik).aiFlags, AiFlag::Immobile));
-        // Предпосылка: 5 м внутри ЕГО дальности (7.5 м у RootedPlant), иначе
-        // блок прошёл бы «потому что не увидел».
-        CHECK(sense_sight_m(SenseClass::Monster, st.reg.try_get<MobRef>(obs)) >
-              5.0f);
+        // Предпосылка: 5 м внутри дальности строки, иначе блок прошёл бы «потому что не увидел».
+        CHECK(perceive_detail::sense_row(SenseClass::Monster).sightM > 5.0f);
         constexpr float kSentinel = 97.0f;
         st.reg.get<Velocity>(obs).v = vec3{kSentinel, -kSentinel, 0.0f};
 

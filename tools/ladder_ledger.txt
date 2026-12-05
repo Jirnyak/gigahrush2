@@ -43,7 +43,6 @@ cycle hunt
 cycle impact
 cycle look
 cycle loot
-cycle mob_behaviour
 cycle mob_spawn
 cycle needs
 cycle patrol

@@ -30,7 +30,6 @@
 #include "game/faction_relations.h"
 #include "game/prey.h"
 #include "game/floor_spec.h"
-#include "game/mob_behaviour.h"
 #include "game/mob_table.h"
 #include "game/item_table.h"
 #include "game/loot.h"
@@ -131,7 +130,6 @@ inline std::uint32_t swing_hand(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_saveload.inl"
 #include "suite_persist.inl"
 #include "suite_macrosim.inl"
-#include "suite_behaviours.inl"
 #include "suite_perceive.inl"
 #include "suite_samosborhud.inl"
 #include "suite_eventsweb.inl"
@@ -1158,7 +1156,7 @@ static void test_mob_table() {
     CHECK(kMobTable.size() == kMobKindCount);
     CHECK(kMobNames.size() == kMobKindCount);
 
-    int ranged = 0, immobile = 0, boss = 0, rare = 0, plain = 0;
+    int ranged = 0, immobile = 0;
     for (std::size_t i = 0; i < kMobKindCount; ++i) {
         const MobDef& m = kMobTable[i];
 
@@ -1168,7 +1166,6 @@ static void test_mob_table() {
 
         // Every enum-valued byte must be in range, or a jump table walks off.
         CHECK(m.tier < static_cast<std::uint8_t>(MobTier::Count));
-        CHECK(m.behaviour < static_cast<std::uint8_t>(MobBehaviour::Count));
         CHECK(m.projType < static_cast<std::uint8_t>(ProjType::Count));
         CHECK(m.packMode < static_cast<std::uint8_t>(MobPackMode::Count));
 
@@ -1192,28 +1189,16 @@ static void test_mob_table() {
             CHECK(m.projSpeedCmps > 0);  // a ranged kind with no projectile speed
         }                                // could never actually shoot
         if (has_flag(m.aiFlags, AiFlag::Immobile)) ++immobile;
-        if (has_flag(m.aiFlags, AiFlag::Boss)) ++boss;
-        if (has_flag(m.aiFlags, AiFlag::Rare)) ++rare;
-        if (m.behaviour == static_cast<std::uint8_t>(MobBehaviour::Plain)) ++plain;
     }
 
     // Population counts, pinned to the reference. These catch a truncated or
     // duplicated regenerate that per-row checks would pass.
     CHECK(ranged == 13);
     CHECK(immobile == 4);   // IDOL, BORSHCHEVIK, KANTSELYARSKIY_IDOL, BLOOD_PLANT
-    CHECK(boss == 3);       // MANCOBUS, HERALD, CREATOR
-    CHECK(rare == 33);
-    CHECK(plain == 23);
 
     // Spot-check both ends of the catalog against the CSV.
     const MobDef& sborka = mob_def(MobKind::Sborka);
     CHECK(sborka.hp == 8 && sborka.dmg == 3 && sborka.speedMmps == 6300);
-    CHECK(has_flag(sborka.aiFlags, AiFlag::FoodBait));
-    CHECK(mob_def(MobKind::Gnome).behaviour ==
-          static_cast<std::uint8_t>(MobBehaviour::Melee));
-    // GREEN_DOG is the only kind whose two singleton flags were merged.
-    CHECK(mob_def(MobKind::GreenDog).behaviour ==
-          static_cast<std::uint8_t>(MobBehaviour::PackFlank));
 }
 
 static void test_mob_budget_v_shape() {
@@ -2245,113 +2230,6 @@ static void test_faction_relations() {
     CHECK(rel_row(pool, b) < kFactionCount);
 }
 
-
-
-static void test_mob_behaviour() {
-    bool slotSeen[8] = {false};
-    for (std::uint32_t m = 0; m < 512; ++m) {
-        const PursuitOffset o =
-            pursuit_offset(MobBehaviour::GarbageSurround, m, 7u, 1.0f, 0.0f);
-        const float r = std::sqrt(o.x * o.x + o.y * o.y);
-        CHECK(r > 1.6f && r < 1.7f);          // on the 1.65 m ring
-        // Recover the slot from the angle and mark it.
-        int best = 0;
-        float bestDot = -2.0f;
-        const float ring[8][2] = {{1,0},{0.7071068f,0.7071068f},{0,1},
-                                  {-0.7071068f,0.7071068f},{-1,0},
-                                  {-0.7071068f,-0.7071068f},{0,-1},
-                                  {0.7071068f,-0.7071068f}};
-        for (int i = 0; i < 8; ++i) {
-            const float d = (o.x / r) * ring[i][0] + (o.y / r) * ring[i][1];
-            if (d > bestDot) { bestDot = d; best = i; }
-        }
-        slotSeen[best] = true;
-    }
-    for (int i = 0; i < 8; ++i) CHECK(slotSeen[i]);   // all 8 slots used
-
-    // Stable: the same pair must always produce the same slot, or the ring would
-    // shimmer every frame and read as jitter rather than as encirclement.
-    const PursuitOffset a1 = pursuit_offset(MobBehaviour::GarbageSurround, 42u, 7u, 1, 0);
-    const PursuitOffset a2 = pursuit_offset(MobBehaviour::GarbageSurround, 42u, 7u, 1, 0);
-    CHECK(a1.x == a2.x && a1.y == a2.y);
-    // ...and different targets must pull a different slot, so a rat pack that
-    // switches victim re-forms rather than keeping its old shape.
-    int differing = 0;
-    for (std::uint32_t v = 0; v < 64; ++v) {
-        const PursuitOffset o = pursuit_offset(MobBehaviour::GarbageSurround, 42u, v, 1, 0);
-        if (o.x != a1.x || o.y != a1.y) ++differing;
-    }
-    CHECK(differing > 32);
-
-    // Green dogs: the flank must be PERPENDICULAR to the approach, and both sides
-    // must occur. A pack that all flanked the same way would just be an offset line.
-    int left = 0, right = 0, behind = 0;
-    for (std::uint32_t m = 0; m < 256; ++m) {
-        const PursuitOffset o =
-            pursuit_offset(MobBehaviour::PackFlank, m, 1u, 1.0f, 0.0f);
-        if ((m & 3u) == 0u) {
-            CHECK(o.x < 0.0f);                       // cuts in behind
-            ++behind;
-        } else {
-            CHECK(std::fabs(o.x) < 1e-5f);           // no along-track component
-            if (o.y > 0.0f) ++left; else ++right;
-        }
-    }
-    CHECK(behind == 64);                             // exactly one in four
-    CHECK(left > 40 && right > 40);                  // both flanks used
-    // Degenerate direction must not divide by zero.
-    const PursuitOffset z = pursuit_offset(MobBehaviour::PackFlank, 5u, 1u, 0, 0);
-    CHECK(z.x == 0.0f && z.y == 0.0f);
-    // Plain monsters are unaffected — this wave must not change 60-odd kinds by
-    // accident.
-    const PursuitOffset p = pursuit_offset(MobBehaviour::Plain, 3u, 4u, 1, 0);
-    CHECK(p.x == 0.0f && p.y == 0.0f);
-
-    CHECK(behaviour_aggro_radius(MobBehaviour::DeadEcho, 20.0f) == 7.5f);
-    CHECK(behaviour_aggro_radius(MobBehaviour::CloseReveal, 20.0f) == 6.0f);
-    CHECK(behaviour_aggro_radius(MobBehaviour::Plain, 20.0f) == 20.0f);
-    // Both overrides must SHRINK the radius. An override that grew it would make a
-    // kind harder rather than sneakable, which is the opposite of the intent.
-    CHECK(behaviour_aggro_radius(MobBehaviour::DeadEcho, 20.0f) < 20.0f);
-    CHECK(behaviour_aggro_radius(MobBehaviour::CloseReveal, 20.0f) < 20.0f);
-
-    CHECK(gaze_holds(vec3{1.0f,0.0f,0.0f}, 10.0f, 0.0f, 0.0f));
-    // Just inside the 45-degree cone edge, and just outside it.
-    CHECK(gaze_holds(vec3{1.0f,0.0f,0.0f}, 10.0f, 9.0f, 0.0f));
-    CHECK(!gaze_holds(vec3{1.0f,0.0f,0.0f}, 10.0f, 11.0f, 0.0f));
-    // Behind you: free to move. That is the entire mechanic.
-    CHECK(!gaze_holds(vec3{1.0f,0.0f,0.0f}, -10.0f, 0.0f, 0.0f));
-    // Beyond 25 m it does not care whether you are looking.
-    CHECK(!gaze_holds(vec3{1.0f,0.0f,0.0f}, 30.0f, 0.0f, 0.0f));
-    // Range is a circle, not a square: 20,20 is 28.3 m away and must NOT freeze.
-    CHECK(!gaze_holds(vec3{0.7071068f, 0.7071068f, 0.0f}, 20.0f, 20.0f,
-                          0.0f));
-    int gazeLocked = 0;
-    for (std::size_t k = 0; k < kMobKindCount; ++k)
-        if (has_flag(kMobTable[k].aiFlags, AiFlag::GazeLocksMove) ||
-            has_flag(kMobTable[k].aiFlags, AiFlag::GazeLocksAct))
-            ++gazeLocked;
-    CHECK(gazeLocked == 1);
-    CHECK(has_flag(mob_def(MobKind::Sculpture).aiFlags, AiFlag::GazeLocksMove));
-    CHECK(has_flag(mob_def(MobKind::Sculpture).aiFlags, AiFlag::GazeLocksAct));
-
-    const std::uint32_t wb = static_cast<std::uint32_t>(AiFlag::WallBias);
-    CHECK(wall_bias_speed(wb, true) > 1.0f);
-    CHECK(wall_bias_speed(wb, false) < 1.0f);
-    CHECK(wall_bias_speed(0u, true) == 1.0f);      // non-carriers untouched
-    CHECK(wall_bias_damage(wb, true) > 1.0f);
-    CHECK(wall_bias_damage(wb, false) == 1.0f);
-    CHECK(wall_bias_damage(0u, true) == 1.0f);
-
-    int carriers = 0;
-    for (std::size_t k = 0; k < kMobKindCount; ++k) {
-        const MobBehaviour b = static_cast<MobBehaviour>(kMobTable[k].behaviour);
-        if (b == MobBehaviour::GarbageSurround || b == MobBehaviour::PackFlank ||
-            b == MobBehaviour::DeadEcho || b == MobBehaviour::CloseReveal)
-            ++carriers;
-    }
-    CHECK(carriers == 4);   // one kind each (WeepingAngel растворён в флагах строки)
-}
 
 
 // Player firearms. Three of these assertions guard failures that would have shipped
@@ -4543,7 +4421,6 @@ int main() {
     test_faction_gates_hunting();
     test_containers();
     test_hunt_all();
-    test_mob_behaviour();
     test_ranged_table();
     test_footsteps_from_physics();
     test_projectile_air_drag();
@@ -4566,7 +4443,6 @@ int main() {
     test_saveload_all();
     test_persist_all();
     test_macrosim_all();
-    test_behaviours_all();
     test_perceive_all();
     test_samosborhud_all();
     test_eventsweb_all();

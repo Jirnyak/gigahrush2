@@ -7,8 +7,6 @@
 #include "game/equip.h"
 #include "game/guide.h"
 #include "world/gravity.h"
-#include "world/clearance.h"
-#include "world/macro_grid.h"
 #include "game/faction.h"
 #include "game/prop_system.h"
 #include "game/rpg.h"
@@ -28,16 +26,6 @@ std::uint16_t resolved_height_mm(std::uint16_t stored) {
 }
 
 } // namespace
-
-bool body_wall_adjacent(const MacroGrid& grid, const vec3& pos) {
-    const int cx = wrap_macro(static_cast<int>(pos.x / kCellSize));
-    const int cy = wrap_macro(static_cast<int>(pos.y / kCellSize));
-    const int cz = wrap_macro(static_cast<int>(pos.z / kCellSize));
-    return face_clearance_at(grid, cx, cy, cz, 0) < kBodyClearanceSub ||
-           face_clearance_at(grid, cx - 1, cy, cz, 0) < kBodyClearanceSub ||
-           face_clearance_at(grid, cx, cy, cz, 1) < kBodyClearanceSub ||
-           face_clearance_at(grid, cx, cy - 1, cz, 1) < kBodyClearanceSub;
-}
 
 float body_half_height(std::uint16_t height_mm) {
     return resolved_height_mm(height_mm) * 0.001f * 0.5f;

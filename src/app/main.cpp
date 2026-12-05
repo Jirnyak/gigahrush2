@@ -4760,7 +4760,6 @@ int main(int argc, char** argv) {
                     game::steer_probe_begin(reg, activeLayer,
                                             steer_frame_of(&activeWorld.gravity()),
                                             steerProbe);
-                (void)game::gaze_lock_step(reg, pool, activeLayer, simTick);
                 const auto profPerceiveT0 = prof_now();
                 perceiveTick = game::perceive_step(
                     reg, activeGrid, noiseField, pool, game::foe_masks(factionRel), activeLayer,

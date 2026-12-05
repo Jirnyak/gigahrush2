@@ -8,10 +8,6 @@
 #include "world/gravity.h"
 #include "world/types.h"
 
-namespace giga {
-class MacroGrid; // world/macro_grid.h — body_wall_adjacent читает маски законом клиренса
-}
-
 namespace giga::game {
 
 struct NpcRef {
@@ -54,8 +50,6 @@ inline constexpr int kBodyClearanceSub =
     (static_cast<float>(static_cast<int>(kBodyWidthSub)) < kBodyWidthSub ? 1
                                                                          : 0);
 static_assert(kBodyClearanceSub == 4, "derivation: ceil(0.8 m / 0.25 m) = 4");
-
-bool body_wall_adjacent(const MacroGrid& grid, const vec3& pos);
 
 // Convert a record's stature to the collider half-height (world units). Half of
 // the height, since the AABB is expressed as half-extents around Transform::pos.

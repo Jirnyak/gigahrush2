@@ -11,7 +11,6 @@
 #include "game/guide.h"
 #include "game/investigate.h"
 #include "game/look.h"
-#include "game/mob_behaviour.h"
 #include "game/mob_spawn.h"
 #include "game/mob_table.h"
 #include "game/noise.h"
@@ -21,9 +20,6 @@
 #include "world/types.h"
 
 namespace giga::game {
-
-static_assert(kWitnessSightM == kGazeRange,
-              "дальность глаза жителя (perceive.h) обязана равняться kGazeRange");
 
 // ЕДИНСТВЕННЫЙ ЧИТАТЕЛЬ ЗАСЛОНЕНИЯ В ВОСПРИЯТИИ. Довод за дверь — в заголовке.
 bool sight_blocked(const MacroGrid& grid, const vec3& eye, const vec3& at) {
@@ -39,24 +35,6 @@ const SenseRow kSenseRows[kSenseClassCount] = {
     {SenseClass::Human, "человек", kWitnessSightM, kGazeCosHalfAngle,
      kInvestigateHearing},
 };
-
-float sense_sight_m(SenseClass cls, const MobRef* mr) {
-    const SenseRow& row = kSenseRows[static_cast<std::size_t>(cls)];
-    if (cls != SenseClass::Monster || mr == nullptr) return row.sightM;
-    if (static_cast<std::size_t>(mr->kind) >= kMobKindCount) return row.sightM;
-    return behaviour_aggro_radius(
-        static_cast<MobBehaviour>(mob_def(static_cast<MobKind>(mr->kind)).behaviour),
-        row.sightM);
-}
-
-float sense_hearing_mult(SenseClass cls, const MobRef* mr) {
-    const SenseRow& row = kSenseRows[static_cast<std::size_t>(cls)];
-    if (cls != SenseClass::Monster || mr == nullptr) return row.hearingMult;
-    if (static_cast<std::size_t>(mr->kind) >= kMobKindCount) return row.hearingMult;
-    const MobBehaviour beh = static_cast<MobBehaviour>(
-        mob_def(static_cast<MobKind>(mr->kind)).behaviour);
-    return beh == MobBehaviour::DeadEcho ? 0.0f : row.hearingMult;
-}
 
 namespace {
 
@@ -152,7 +130,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                                : mr != nullptr ? SenseClass::Monster
                                                : SenseClass::Resident;
         const SenseRow& row = kSenseRows[static_cast<std::size_t>(cls)];
-        const float sightM = sense_sight_m(cls, mr);
+        const float sightM = row.sightM;
         const float sight2 = sightM * sightM;
         const Look* look = reg.try_get<Look>(e);
         // СЛЕПОТА — СТРОКА, А НЕ ВЕТКА: `fovCos > 1` значит «конус пуст».
@@ -262,7 +240,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
             continue;
         }
 
-        const float hearMult = sense_hearing_mult(cls, mr);
+        const float hearMult = row.hearingMult;
         if (hearMult <= 0.0f) continue;
         float dist = 0.0f;
         const Noise* n = loudest_heard(

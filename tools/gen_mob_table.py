@@ -30,7 +30,7 @@ OUT_PATH = os.path.join(REPO, "src", "game", "mob_table.cpp")
 OUT_KIND_H = os.path.join(REPO, "src", "game", "mob_kind.h")
 
 # CSV token -> C++ enumerator. Any token missing from these maps is a hard error:
-# silently mapping an unknown behaviour to Plain is exactly how content rots.
+# silently mapping an unknown token to a default is exactly how content rots.
 TIER = {
     "TRASH": "Trash", "LIGHT": "Light", "MEDIUM": "Medium",
     "HEAVY": "Heavy", "ELITE": "Elite", "BOSS": "Boss",
@@ -40,33 +40,6 @@ PACK = {"loner": "Loner", "crowd": "Crowd", "territorial": "Territorial",
 PROJ = {"": "Bullet", "WEB": "Web"}
 FLOOR = {"-50": "ZMinus50", "-36": "ZMinus36", "-26": "ZMinus26",
          "0": "Z0", "14": "ZPlus14", "30": "ZPlus30"}
-SHARED = {"foodBait": "FoodBait", "wallBias": "WallBias",
-          "flying": "Flying", "waterStrider": "WaterStrider",
-          "gazeLocksMove": "GazeLocksMove", "gazeLocksAct": "GazeLocksAct"}
-
-# MobBehaviour enumerators, in declaration order — must match mob_table.h exactly.
-# Checked both ways at the end of main(): an unmapped CSV value is an error, and
-# so is an enumerator the data never uses.
-BEHAVIOURS = [
-    "Plain",
-    "WeakWallBreach", "DebrisLurker", "LampPowered", "LightLock",
-    "DocumentHunter", "DocumentScent", "DrainArmor", "WaterPressureLine",
-    "RangedClause", "CloseReveal", "WallBrace", "FogOffset", "ScentOvercommit",
-    "GarbageSurround", "SourceSwarm", "SlimeScavenger", "SlimeStrider",
-    "MeatGrowth", "BlackWaterWake", "RootedPlant",
-    "RoomBoundAberration", "LastSoundBeam", "MeatWorm", "ScrapWake", "BaitLine",
-    "SecondBeat", "OfficeField", "HostParasite", "ProtocolPressure",
-    "CrowdShove", "NetPossessor", "DeadEcho", "FalsePatrol", "DefensiveNeutral",
-    "WebSpitter", "FalsePhase", "WetLineShot", "PackFlank", "FogSwimmer",
-    "ParasiteLeader", "RootHive", "FractureSprint", "LurkingFurniture",
-    "LightFollower", "Melee",
-]
-
-# CSV behaviour token -> enumerator, identity. Поведение — СИСТЕМА, а не моб:
-# имя говорит, что оно делает (PackFlank — фланг стаи), и любой строке его можно
-# выбрать (владелец 2026-12-01: контент не называется в коде).
-BEHAVIOUR = {name: name for name in BEHAVIOURS}
-BEHAVIOUR[""] = "Plain"
 
 
 def die(msg):
@@ -92,11 +65,8 @@ def fixed_nonzero(value, scale, field, row_idx, lo=0, hi=65535):
     can express is 0.1. SCULPTURE was authored at 0.05 — deliberately the rarest row
     in the catalog, below BETONOED's 0.12 — and 0.05 * 10 = 0.5, which Python 3
     rounds half-to-EVEN, i.e. to 0. mob_spawn.cpp:162 skips any row with
-    `spawnWeightX10 == 0`, so the row cost a table slot, a name, a behaviour
-    enumerator and 36 bytes, and no floor could ever roll it. Its WeepingAngel
-    behaviour is the only one `frozen_by_gaze` (mob_behaviour.cpp:69) answers for and
-    is dispatched live in wander.cpp:256, so the quantization also took an
-    implemented, unit-tested mechanic offline.
+    `spawnWeightX10 == 0`, so the row cost a table slot and a name, and no floor
+    could ever roll it.
 
     Zero stays legal: `spawn_weight == 0` is an authored opt-out of random spawning
     (CREATOR, PSEUDOLIFT), and the generator must not second-guess it. What is
@@ -167,30 +137,14 @@ def main():
 
     kinds = mob_kind_names(rows, die)
 
-    out, names, tokens, used_behaviours = [], [], [], set()
+    out, names, tokens = [], [], []
     for i, r in enumerate(rows):
         flags = []
-        for tok in (r["shared_flags"] or "").split("|"):
-            tok = tok.strip()
-            if tok:
-                if tok not in SHARED:
-                    die("row %d: unknown shared flag %r" % (i, tok))
-                flags.append("f(AiFlag::%s)" % SHARED[tok])
         if r["is_ranged"] == "1":
             flags.append("f(AiFlag::Ranged)")
-        if r["is_boss"] == "1":
-            flags.append("f(AiFlag::Boss)")
-        if r["rare"] == "1":
-            flags.append("f(AiFlag::Rare)")
         # Immobile is derived, not authored: speed 0 means turret/plant/carpet.
         if float(r["speed_mps"] or 0) == 0.0:
             flags.append("f(AiFlag::Immobile)")
-
-        beh = (r["behaviour"] or "").strip()
-        if beh not in BEHAVIOUR:
-            die("row %d (%s): unknown behaviour %r — add it to BEHAVIOURS here "
-                "and to MobBehaviour in mob_table.h" % (i, r["id"], beh))
-        used_behaviours.add(BEHAVIOUR[beh])
 
         tier = (r["tier_derived"] or "").strip()
         if tier not in TIER:
@@ -208,7 +162,7 @@ def main():
              {pspd}, {sw},
              {shot}, {minr}, {wind},
              u8(MobKind::{kind}), u8(MobTier::{tier}),
-             u8(MobBehaviour::{beh}), u8(ProjType::{proj}),
+             u8(ProjType::{proj}),
              {samo}, static_cast<std::uint8_t>({floors}),
              u8(MobPackMode::{pack}), {pmin}, {pmax}, {pspread},
              {xp}, {massx10}, {loot} }},"""
@@ -227,7 +181,7 @@ def main():
                 minr=fixed(r["min_range_m"], 1000, "min_range_m", i),
                 wind=fixed(r["windup_s"], 1000, "windup_s", i),
                 kind=kinds[i],
-                tier=TIER[tier], beh=BEHAVIOUR[beh], proj=PROJ[proj],
+                tier=TIER[tier], proj=PROJ[proj],
                 samo=fixed(r["min_samosbor"], 1, "min_samosbor", i, 0, 99),
                 floors=mask(r["floors_z"], FLOOR, "FloorBit", "floors_z", i),
                 pack=PACK[pack],
@@ -271,13 +225,6 @@ def main():
                         % (i, r["id"], col, t))
                 flat.append("    %d,  // %s -> %s" % (effect_index[t], r["id"], t))
             at.append(at[-1] + len(names_))
-
-    # An enumerator no row uses is dead weight in a jump table — and far more
-    # often a sign the CSV column drifted from the enum than a real gap.
-    unused = [b for b in BEHAVIOURS if b not in used_behaviours]
-    if unused:
-        die("MobBehaviour values used by no row: %s — remove them from the enum "
-            "or fix the CSV" % ", ".join(unused))
 
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(HEADER)
@@ -371,7 +318,6 @@ namespace giga::game {
 namespace {
 constexpr std::uint8_t u8(MobKind v) { return static_cast<std::uint8_t>(v); }
 constexpr std::uint8_t u8(MobTier v) { return static_cast<std::uint8_t>(v); }
-constexpr std::uint8_t u8(MobBehaviour v) { return static_cast<std::uint8_t>(v); }
 constexpr std::uint8_t u8(ProjType v) { return static_cast<std::uint8_t>(v); }
 constexpr std::uint8_t u8(MobPackMode v) { return static_cast<std::uint8_t>(v); }
 constexpr std::uint8_t u8(FloorBit v) { return static_cast<std::uint8_t>(v); }

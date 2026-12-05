@@ -14,23 +14,10 @@ namespace giga::game {
 // HP-banded, DERIVED — the reference authors no tier field anywhere.
 enum class MobTier : std::uint8_t { Trash, Light, Medium, Heavy, Elite, Boss, Count };
 
-// Лишь флаги, общие нескольким видам; повадка одного вида — значение MobBehaviour, не бит
 enum class AiFlag : std::uint32_t {
-    None         = 0u,
-    // Shared by more than one kind in the reference.
-    FoodBait     = 1u << 0,  // 10 kinds — drawn to food/bait
-    WallBias     = 1u << 1,  //  4 kinds — prefers/benefits from wall-adjacency
-    Flying       = 1u << 2,  //  2 kinds — ignores fine floor blockers
-    WaterStrider = 1u << 3,  //  2 kinds — no speed penalty in liquid
-    // Structural bits promoted out of the reference's optional fields, so the hot
-    // path can test them generically instead of comparing kinds.
-    Ranged       = 1u << 4,  // has a projectile attack
-    Boss         = 1u << 5,  // carries a readability/telegraph block
-    Rare         = 1u << 6,  // ecology.rare — gated spawn
-    Immobile     = 1u << 7,  // speed == 0 (turret/plant/carpet)
-    GazeLocksMove = 1u << 8,
-    GazeLocksAct  = 1u << 9,
-    // 10..31 reserved for future shared bits.
+    None     = 0u,
+    Ranged   = 1u << 0,
+    Immobile = 1u << 1,
 };
 
 constexpr AiFlag operator|(AiFlag a, AiFlag b) noexcept {
@@ -40,21 +27,6 @@ constexpr AiFlag operator|(AiFlag a, AiFlag b) noexcept {
 constexpr bool has_flag(std::uint32_t set, AiFlag bit) noexcept {
     return (set & static_cast<std::uint32_t>(bit)) != 0u;
 }
-
-enum class MobBehaviour : std::uint8_t {
-    Plain = 0,
-    WeakWallBreach, DebrisLurker, LampPowered, LightLock, DocumentHunter,
-    DocumentScent, DrainArmor, WaterPressureLine, RangedClause, CloseReveal,
-    WallBrace, FogOffset, ScentOvercommit, GarbageSurround, SourceSwarm,
-    SlimeScavenger, SlimeStrider, MeatGrowth, BlackWaterWake,
-    RootedPlant, RoomBoundAberration, LastSoundBeam, MeatWorm, ScrapWake,
-    BaitLine, SecondBeat, OfficeField, HostParasite, ProtocolPressure,
-    CrowdShove, NetPossessor, DeadEcho, FalsePatrol, DefensiveNeutral,
-    WebSpitter, FalsePhase, WetLineShot, PackFlank, FogSwimmer,
-    ParasiteLeader, RootHive, FractureSprint, LurkingFurniture, LightFollower,
-    Melee,
-    Count
-};
 
 enum class MobPackMode : std::uint8_t { Loner = 0, Crowd, Territorial, Roamer, Count };
 
@@ -83,14 +55,13 @@ struct MobDef {
     std::uint16_t windupMs;        // 22  telegraph before the shot leaves
     std::uint8_t kind;             // 24  MobKind; must equal the row index
     std::uint8_t tier;             // 25  MobTier, derived
-    std::uint8_t behaviour;        // 26  MobBehaviour
-    std::uint8_t projType;         // 27  ProjType
-    std::uint8_t minSamosbor;      // 28  ecology.minSamosborCount; 99 = never
-    std::uint8_t floorMask;        // 29  FloorBit bitmask
-    std::uint8_t packMode;         // 30  MobPackMode
-    std::uint8_t packMin;          // 31  1..8
-    std::uint8_t packMax;          // 32  1..16
-    std::uint8_t packSpread;       // 33  клетки сетки (2 м), 0..10
+    std::uint8_t projType;         // 26  ProjType
+    std::uint8_t minSamosbor;      // 27  ecology.minSamosborCount; 99 = never
+    std::uint8_t floorMask;        // 28  FloorBit bitmask
+    std::uint8_t packMode;         // 29  MobPackMode
+    std::uint8_t packMin;          // 30  1..8
+    std::uint8_t packMax;          // 31  1..16
+    std::uint8_t packSpread;       // 32  клетки сетки (2 м), 0..10
     std::uint16_t killXp;          // 34
     // Граммы, как у пропов и предметов: u32 вмещает от патрона до кабины лифта
     std::uint32_t massG;           // 36

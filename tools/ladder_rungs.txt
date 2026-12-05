@@ -92,7 +92,6 @@ inventory_give      L7
 investigate         L7
 look                L7
 loot                L7
-mob_behaviour       L7
 mob_spawn           L7
 needs               L7
 patrol              L7

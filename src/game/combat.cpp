@@ -28,7 +28,6 @@
 
 #include "game/ai.h"
 #include "game/prey.h"
-#include "game/mob_behaviour.h"
 #include "game/place.h"
 #include "game/patrol.h"
 #include "game/wander.h"
@@ -143,27 +142,6 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
             std::size_t i = static_cast<std::size_t>(ch);
             if (i < kDamageChannels) dmg = mitigate(dmg, a->resist[i]);
         }
-
-    // Defender behaviour incoming damage multiplier (e.g. WallBrace armour against walls)
-    if (grid && reg.all_of<MobRef>(target)) {
-        if (const MobRef* m = reg.try_get<MobRef>(target)) {
-            if (static_cast<std::size_t>(m->kind) < kMobKindCount) {
-                const MobDef& def = kMobTable[m->kind];
-                const auto beh = static_cast<MobBehaviour>(def.behaviour);
-                if (wall_query_needed(def.aiFlags, beh)) {
-                    if (const Transform* tr = reg.try_get<Transform>(target)) {
-                        const bool nearWall = body_wall_adjacent(*grid, tr->pos);
-                        const float incMult = behaviour_incoming_mult(beh, nearWall);
-                        if (incMult != 1.0f) {
-                            int mitigated = static_cast<int>(static_cast<float>(dmg) * incMult + 0.5f);
-                            if (mitigated < 1 && dmg > 0) mitigated = 1;
-                            dmg = static_cast<std::int16_t>(mitigated);
-                        }
-                    }
-                }
-            }
-        }
-    }
 
     out.blocked = static_cast<std::int16_t>(raw - dmg);
 
@@ -583,38 +561,12 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         const float dz = wrap_delta_f(tr.pos.z, victimPos.z, kWorldExtent);
         const float d2 = dx * dx + dy * dy + dz * dz;
 
-        float dmg = def.dmg == 0
-                        ? 0.0f
-                        : static_cast<float>(mob_hp_at_level(def.dmg, mr.level));
-        const auto beh = static_cast<MobBehaviour>(def.behaviour);
-        const bool nearWall = wall_query_needed(def.aiFlags, beh)
-                                  ? body_wall_adjacent(grid, tr.pos)
-                                  : false;
-        if (behaviour_claims_damage(beh)) {
-            dmg *= behaviour_damage_mult(beh, nearWall);
-        } else if (has_flag(def.aiFlags, AiFlag::WallBias)) {
-            dmg *= wall_bias_damage(def.aiFlags, nearWall);
-        }
-
-        if (const Look* vl = reg.try_get<Look>(victim)) {
-            if (const Transform* vt = reg.try_get<Transform>(victim)) {
-                const float pdx = wrap_delta_f(vt->pos.x, tr.pos.x, kWorldExtent);
-                const float pdy = wrap_delta_f(vt->pos.y, tr.pos.y, kWorldExtent);
-                const float pdz = wrap_delta_f(vt->pos.z, tr.pos.z, kWorldExtent);
-                dmg *= facing_damage_mult(beh, vl->dir, pdx, pdy, pdz);
-            }
-        }
-
-        // Burst damage multiplier for FractureSprint (sprint phase)
-        const float dist = std::sqrt(d2);
-        const BurstPhase bp = burst_phase(
-            beh, static_cast<std::uint32_t>(entt::to_integral(e)), tick, dist);
-        dmg *= burst_damage_mult(bp);
-
-        const std::int16_t raw = static_cast<std::int16_t>(dmg);
+        const std::int16_t raw =
+            def.dmg == 0 ? std::int16_t{0}
+                         : static_cast<std::int16_t>(mob_hp_at_level(def.dmg, mr.level));
 
         // raw > 0 стережёт ветку: удар в 0 apply_damage отвергнет, темп не встанет — очередь каждый тик
-        const float reach = behaviour_melee_reach(beh, def.meleeReachMm, nearWall);
+        const float reach = static_cast<float>(def.meleeReachMm) * 0.001f;
         if (raw > 0 && d2 <= reach * reach) {
             if (aiming) break_action(act, ActSlot::Body, kBreakTarget, tick);
             queued.push_back(Swing{e, victim, raw, def.attackCdMs, false, tr.pos,

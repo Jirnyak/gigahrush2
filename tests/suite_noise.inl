@@ -339,9 +339,6 @@ static void test_noise_stagger_matches_wander(MacroGrid& grid) {
             vec3{40.0f + 0.5f * static_cast<float>(i), 40.0f, 2.0f},
             vec3{1.0f, 0.0f, 0.0f}));
     }
-    CHECK(!wall_query_needed(mob_def(MobKind::Zombie).aiFlags,
-                             static_cast<MobBehaviour>(
-                                 mob_def(MobKind::Zombie).behaviour)));
     CHECK(wander_init(reg, 0) == static_cast<std::uint32_t>(kHerd));
 
     std::vector<int> seenVisits(kHerd, 0), walkVisits(kHerd, 0);

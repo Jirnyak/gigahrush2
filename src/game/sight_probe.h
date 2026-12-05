@@ -15,7 +15,6 @@
 #include "game/guide.h"
 #include "game/investigate.h"
 #include "game/light_vis_bake.h"
-#include "game/mob_behaviour.h"
 #include "game/mob_spawn.h"
 #include "game/mob_table.h"
 #include "game/noise.h"
@@ -49,14 +48,8 @@ GIGA_TABLE_BY_ENUM(kSightWhoRows, &SightWhoRow::who, kSightWhoCount);
 
 inline constexpr float kSightMovingMps = kWalkSpeedMps * 0.01f;
 
-inline float sight_radius_today(SightWho who, const MobRef* mr) {
-    if (who == SightWho::Monster && mr != nullptr &&
-        static_cast<std::size_t>(mr->kind) < kMobKindCount)
-        return behaviour_aggro_radius(
-            static_cast<MobBehaviour>(
-                mob_def(static_cast<MobKind>(mr->kind)).behaviour),
-            kAggroRadius);
-    return kWitnessSightM;
+inline float sight_radius_today(SightWho who) {
+    return who == SightWho::Monster ? kAggroRadius : kWitnessSightM;
 }
 
 inline int cell_air_pockets(const SubMask& m) {
@@ -270,7 +263,7 @@ inline void sight_probe_pass(Registry& reg, const MacroGrid& grid,
         }
         if (!haveDir) ++p.standing[wi];
 
-        const float radius = sight_radius_today(who, mr);
+        const float radius = sight_radius_today(who);
         const float r2 = radius * radius;
         const vec3 eye = self.eye;
 

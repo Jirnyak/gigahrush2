@@ -22,6 +22,7 @@ struct MobRef;
 struct ZoneNav;
 
 inline constexpr float kWitnessSightM = 25.0f;
+inline constexpr float kGazeCosHalfAngle = 0.7071068f;  // cos 45°
 
 bool sight_blocked(const MacroGrid& grid, const vec3& eye, const vec3& at);
 
@@ -38,11 +39,6 @@ struct SenseRow {
 };
 
 extern const SenseRow kSenseRows[kSenseClassCount];
-
-// Дальность зрения тела: строка класса, переопределённая поведением монстра.
-float sense_sight_m(SenseClass cls, const MobRef* mr);
-
-float sense_hearing_mult(SenseClass cls, const MobRef* mr);
 
 struct Senses {
     Entity foe = entt::null;     // ближайший ВОСПРИНЯТЫЙ враг (не ближайший вообще)

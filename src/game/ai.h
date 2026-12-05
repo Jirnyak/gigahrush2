@@ -74,7 +74,7 @@ static_assert(sizeof(AiBrain) == 16, "the whole brain is 16 bytes per body");
 enum class Decider : std::uint8_t {
     Human,    // носитель камеры: решает человек; автомату делать нечего
     Resident,
-    Monster,  // моб: собственное поведение (wander/investigate/mob_behaviour)
+    Monster,  // моб: собственное поведение (wander/investigate)
     None,     // труп ИЛИ ВЕЩЬ: решателя НЕТ — занятию тут нечего
 };
 
