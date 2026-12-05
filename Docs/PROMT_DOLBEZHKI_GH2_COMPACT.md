@@ -29,7 +29,7 @@
    - Разбор `non-fast-forward` без `git stash`: при активных слотах `git stash`, `git stash --autostash` и `git reset` в общем `worktree` ЗАПРЕЩЕНЫ (уничтожают/прячут правки соседних слотов!). Если `git push` или `git pull --ff-only` отклонён из-за новых коммитов Жирняка:
      1) Сделай `git fetch origin main`.
      2) Проверь пересечения через `git diff --name-only HEAD..origin/main` против `git status --short` и активных скоупов 6 слотов.
-     3) Если пересечений нет и дерево чистое в своих коммитах — интегрируй через `git rebase origin/main` (или `git merge --no-ff` только если rebase конфликтует, но предпочтителен чистый линейный `rebase` после `git commit --only`). Если в `worktree` есть незакоммиченные правки пиров — сначала докоммить готовые слоты или дождись сдачи, не трогая чужие файлы.
+     3) Если пересечений с твоим коммитом нет, но в `worktree` лежат незакоммиченные `M`-файлы других слотов/ветки (`rebase`/`merge` не пускают): создай чистый временный worktree `git worktree add --detach C:\_gh2_sync origin/main`, сделай в нём `git cherry-pick <commit>`, прогони при необходимости гейты, запушь `git push origin HEAD:main` и удали `git worktree remove C:\_gh2_sync` — чужие `M`-файлы в основном `worktree` останутся на 100% целыми! Если `worktree` чист — обычный `git rebase origin/main` + повторный `ctest`.
 5. Синхронизация с Жирняком (50/50 партнёрство):
    - Правки в активной зоне партнёра согласовываются с её хозяином. Перед стартом волны проверяй последние коммиты (`git log -n 10 --oneline`) и `NEXT_SESSION.md` / `core-closure.md`, чтобы не дублировать и не ломать то, что Жирняк или его агенты только что залили в `main`.
 
@@ -42,13 +42,14 @@
    - `C:\gigahrush2\markoaudit\master-plans-audit-2026-12-04.md` и `2026-12-05.md` — вердикты владельца («Взять» / «Отвернуть» / «Спросить» по планам marko1olo).
    - `python3 tools/code_map.py` — живой прибор графа включений `src/` по ступеням Лестницы (`L0..L8`), циклов и мёртвых дверей (`✗`). Нигде не хранится прозой, поэтому не гниёт.
    - Граф `codebase-memory` (`project: "C-gigahrush2"`) — для поиска `max_degree: 0` (мёртвый код), `trace_path` (цепочки вызовов) и `detect_changes` (blast radius).
-2. Вечные приоритеты ядра (P0–P3):
-   - P0 (Блокеры и чистота контура): зелёная сборка `build-win/` и `ctest`, отсутствие красных гейтов (`source_rules`, `ladder`, `row_law`, `csv_columns`), чистый `git status` после сдачи волны, актуальная синхронизация с `origin/main`.
-   - P1 (Замыкание Базиса Ядра и выжигание дыр): закрытие открытых форм Б1–Б20 в `core-closure.md`, ликвидация дыр Линии А/Б/С/М/И из `master-plans-audit-2026-12-05.md` (особенно `CameraTag` в симе, три закона слуха, `action` через сим-тик, контекст эффектов, `id` вместо `name_ru` в сейве, снос хардкода мимо навесов), сокращение `tools/ladder_ledger.txt` (срез включений вверх и смешанных модулей).
-   - P2 (Долг `code-revision.md` и храповики): выжигание лжи в коде (Р1), снос мёртвых полей/шин/веток (Р2) по 2FP, сведение двойных законов (Р3), чистка изотропии/GravityFrame (Р4), снижение счётчиков храповика (`push_back`, `= -1`, голый `unsigned`, heap-члены, `map`/`string`, `GIGA_COMMENTS`).
-   - P3 (Контент на языке ядра и горизонт): добавление строк в `data/*.csv` (материалы, эффекты, перки, квесты, диалоги, рецепты), модулей этажей строго в рамках `tools/module_words.txt`, подготовка к трейлеру (декабрь 2026) и Early Access (зима/весна 2027).
-3. Фильтр неконфликтности с Жирняком:
-   - Перед выдачей скоупа воркеру проверь `git log -n 5 --stat` и `core-closure.md`. Если файл/подсистема сейчас в активной переделке у партнёра (например, конкретный модуль этажа или незавершённый шаг линии А/Б) — либо согласуй, либо бери ортогональный узел.
+2. Вечные приоритеты отбора задач (P0–P3, без выдумывания очередей с потолка):
+   - P0 (Блокеры и чистота контура): грязный `worktree` с осиротевшими файлами после рестарта, красная сборка в `build-win/`, красный `ctest` (`source_rules`, `ladder`, `row_law`, `csv_columns`, `wired`), `hcycle > 0` или `scycle > 0`, отставание от `origin/main`. Пока база красная — новые фичи не спавнятся!
+   - P1 (Замыкание ядра и прямая воля владельца): открытые формы в `markoaudit/plans/core-closure.md`, актуальные задачи из `NEXT_SESSION.md` и последних `markoaudit/master-plans-audit-*.md`, вырез привилегий «особенного игрока» (`CameraTag` в логике симуляции), объединение двойных законов в одну дверь ядра, заявки из UI через сим-тик.
+   - P2 (Срез долгов, Лестница и храповики): срез верхних включений `up`, циклов `cycle` и `faction` из живого `tools/ladder_ledger.txt`, закрытие пунктов живого `markoaudit/plans/code-revision.md` (ложь в коде, мёртвые поля, неизотропность `+Z`, дыры сейвов), 2FP-снос подтверждённого мёртвого кода (`search_graph(max_degree=0)` + `batch_search`), снижение счётчиков храповика (`push_back`, `= -1`, голый `unsigned`, `GIGA_COMMENTS`).
+   - P3 (Контент на языке движка и дальнобойные планы): наполнение `data/*.csv` (строки, рецепты, эффекты, реплики `ru`), модули этажей строго по `tools/module_words.txt`, обновление/углубление `Docs/MASTER_PLAN_*.md` и `Docs/FUTURE_PLAN_*.md` (не конфликтуют с кодом ядра).
+3. Фильтр неконфликтности с партнёром (50/50 в общем `main`):
+   - Перед каждой раздачей 6 слотов проверь `git log -n 10 --stat`, `git status --short` и `NEXT_SESSION.md`.
+   - Если файл сейчас активно правит партнёр или он уже помечен `M` в `worktree` незавершённой задачей — **не отдавай этот файл новому слоту**. Бери ортогональный фронт (`data/*.csv`, другие модули `src/game/`, `src/render/`, `shaders/`, `markoaudit/plans/`, `Docs/`).
 
 === ЧАСТЬ 2. ДИНАМИЧЕСКОЕ ЧТЕНИЕ И ОБНОВЛЕНИЕ ПЛАНОВ (CO-EVOLUTION) И КОМПАКТИЗАЦИЯ ===
 1. Живой контракт роя (Co-Evolution, Мандат 8az):
@@ -228,40 +229,40 @@
 
 === ЧАСТЬ 15. НАВИГАТОР ПО `MASTER_PLAN_*.md` И `FUTURE_PLAN_*.md` ===
 
-Железное правило трекера: единственный живой статус задач ядра — `markoaudit/plans/core-closure.md` §1 и `NEXT_SESSION.md`. Очереди `G-*`, `DSR-*`, `AI-*`, `LIFE-*`, `SND-*`, `NET-*`, `MOD-*`, `GRAV-*`, `INFRA-*`, `BIO-*` внутри планов НЕ являются вторым трекером — бери только утверждённые дыры и контент из `markoaudit/master-plans-audit-2026-12-05.md`.
+Железное правило трекера: единственный живой статус задач ядра — `markoaudit/plans/core-closure.md` §1 и `NEXT_SESSION.md` (плюс долги в `markoaudit/plans/code-revision.md`). Очереди `G-*`, `DSR-*`, `AI-*`, `LIFE-*`, `SND-*`, `NET-*`, `MOD-*`, `GRAV-*`, `INFRA-*`, `BIO-*` внутри планов НЕ являются вторым трекером. Для понимания, что одобрено в ядро, а что отложено на пост-ядро, сверяйся со свежим `markoaudit/master-plans-audit-*.md`.
 
-[15.1. 11 Мастер-планов (`Docs/MASTER_PLAN_*.md`)]
+[15.1. 11 Мастер-планов (`Docs/MASTER_PLAN_*.md` — ближний горизонт)]
 
-| Файл | Домен и фокус | Что брать сейчас / статус |
+| Файл | Домен и архитектурный фокус | Назначение при разведке |
 |---|---|---|
-| `MASTER_PLAN_INDEX_AND_WORKFLOW.md` | Сводная карта планов, правила работы | Не копировать числа дашборда вручную; ссылаться на `core-closure.md` |
-| `MASTER_PLAN_BACKEND_AND_SYSTEMS.md` | Ядро, шина, сейвы, `CameraTag`, двери | Дыры ядра (линия А/Б), срез `CameraTag` (17 файлов `src/game`) |
-| `MASTER_PLAN_3D_NOITA_GAMEFEEL_AND_DEVILS_ADVOCATE.md` | Физика, отброс, пули по `g(pos)`, замах | Дыры Б-1..Б-15: `proj_speed` в СИ, замах обеими руками |
-| `MASTER_PLAN_AI_MODULES_COMPANIONS_AND_BESTIARY.md` | ИИ жителей/мобов, S13, бестиарий | Единая сумма S13 (`place`/`serve`), восприятие, обидчик |
-| `MASTER_PLAN_DIALOGUES_SAMOSBOR_AND_CODE_REVISION.md` | Диалоги, самосбор, ревизия кода | З8–З9: `condition_table` > 254, гермозоны `MaskGroup`, `matter_op` |
-| `MASTER_PLAN_ECONOMY_CRAFTING_AND_BALANCE.md` | Экономика, крафт, `items.csv`, лут | Заявки из ImGui -> `act_start`, баланс `actions.csv` |
-| `MASTER_PLAN_FLOOR_SDK_AND_PROCEDURAL_ARCH.md` | Модули этажей (`floors/*`), `floor_window.h` | Контент на словаре `tools/module_words.txt` (44 слова) |
-| `MASTER_PLAN_GAS_VOLUMETRICS_AND_GPU_NEXT.md` | Газ, волюметрика, GPU-проходы | Сначала `[prof] gpu` (G-02), затем раздельная занятость |
-| `MASTER_PLAN_LORE_QUESTS_AND_FLOORS.md` | Лор, квесты, этажи, портреты | Портреты ГХ1, квесты через `quests.csv` + `desire` |
-| `MASTER_PLAN_PERF_OPTIMIZATION_AND_RELEASE.md` | Оптимизация, упаковка релиза | `WIN32`, иконка, шрифт OFL, крашлогер, `PrefPath`, масштаб рендера |
-| `MASTER_PLAN_VISUAL_RENDER_AND_AUDIO.md` | Рендер, CRT, свет, звук | Один судья слуха, динамический свет от подвижной материи, двойной CRT |
+| `MASTER_PLAN_INDEX_AND_WORKFLOW.md` | Сводная карта планов, правила работы | Точка входа в планы `Docs/`; актуальные статусы всегда в `core-closure.md` |
+| `MASTER_PLAN_BACKEND_AND_SYSTEMS.md` | Ядро, шина, сейвы, изотропия, двери | Архитектура серверного/игрового ядра, сейв по `id`, срез `CameraTag` |
+| `MASTER_PLAN_3D_NOITA_GAMEFEEL_AND_DEVILS_ADVOCATE.md` | Физика, баллистика в СИ, отброс, замах | Механика боя/физики и критический разбор игровых ощущений |
+| `MASTER_PLAN_AI_MODULES_COMPANIONS_AND_BESTIARY.md` | ИИ жителей/мобов, S13, бестиарий | Единая сумма S13 (`demand`/`place`/`serve`), восприятие, архетипы мобов |
+| `MASTER_PLAN_DIALOGUES_SAMOSBOR_AND_CODE_REVISION.md` | Диалоги, самосбор, ревизия кода | Граф диалогов в CSV, фазы самосбора, гермозоны `MaskGroup`, разбор долгов |
+| `MASTER_PLAN_ECONOMY_CRAFTING_AND_BALANCE.md` | Экономика, крафт, лут, `items.csv` | Заявки UI через сим-тик, единый `loot_roll`, баланс цен и длительностей |
+| `MASTER_PLAN_FLOOR_SDK_AND_PROCEDURAL_ARCH.md` | Модули этажей (`floors/*`), `floor_window.h` | Стандарты генерации этажей и работы в закрытом словаре `module_words.txt` |
+| `MASTER_PLAN_GAS_VOLUMETRICS_AND_GPU_NEXT.md` | Газ, волюметрика, GPU-проходы | Методика замера `[prof] gpu` и оптимизация GPU без урезания качества |
+| `MASTER_PLAN_LORE_QUESTS_AND_FLOORS.md` | Лор, квесты, этажи, портреты | Контентные структуры: квесты, реплики, портреты ГХ1, лорные таблицы |
+| `MASTER_PLAN_PERF_OPTIMIZATION_AND_RELEASE.md` | Оптимизация 125 Гц и упаковка релиза | Профилирование горячих путей и чеклист релизного билда Steam |
+| `MASTER_PLAN_VISUAL_RENDER_AND_AUDIO.md` | Рендер, CRT, освещение, звук | Свет от подвижной материи, эстетика CRT, архитектура аудио-поля |
 
-[15.2. 7 Горизонтных планов (`Docs/FUTURE_PLAN_*.md` — в запас после ядра)]
+[15.2. 7 Горизонтных планов (`Docs/FUTURE_PLAN_*.md` — пост-ядро / `0.2–1.0+`)]
 
-| Файл | Домен | Что уже взято в ядро (по решению 2026-12-05) |
+| Файл | Домен будущего | Какой принцип ядра из него нужно уважать уже сейчас |
 |---|---|---|
-| `FUTURE_PLAN_ACOUSTIC_WORLD_SOUND_FIELD_AND_HORROR_AUDIO.md` | Акустика и хоррор-звук | Один судья слышимости (ступень восприятия): `max(воздух, масса)` |
-| `FUTURE_PLAN_BIOMECHANICS_TRAUMA_HANDS_AND_TACTICAL_COMBAT.md` | Биомеханика, травмы, руки | Равноправные ЛКМ/ПКМ, слоты эффектов с источником/величиной |
-| `FUTURE_PLAN_COOP_LISTEN_SERVER_AND_NETCODE.md` | Кооп и неткод | Срез `CameraTag` из сима (без преждевременного `GameServer`) |
-| `FUTURE_PLAN_GRAVITY_TORUS_ANOMALIES_AND_BLAME_ARCHITECTURE.md` | Гравитация, тор, BLAME | Изотропия `body_eye`, пули по `g(pos)` без литералов |
-| `FUTURE_PLAN_INFRASTRUCTURE_POWER_ENGINEERING_AND_SHELTER.md` | Энергосеть и укрытия | Снос `PowerGridState`; гермозоны = `MaskGroup + kMaskShield` |
-| `FUTURE_PLAN_LIVING_SPEECH_HISTORY_AND_MACROSIM_WORLD.md` | Живая речь и макросим | Снос спящего соцпрохода в `macro_sim.cpp`; история из разности пула |
-| `FUTURE_PLAN_MODDING_WORKSHOP_LOCALE_AND_1_0.md` | Моды, воркшоп, локализация | Сейв по `id` (не `name_ru`), языки столбцами (`ru`, `en`, ...) |
+| `FUTURE_PLAN_ACOUSTIC_WORLD_SOUND_FIELD_AND_HORROR_AUDIO.md` | Физический звук, реверб, HRTF | Один судья слышимости `max(воздух, масса)` для всех, без флагов укрытия |
+| `FUTURE_PLAN_BIOMECHANICS_TRAUMA_HANDS_AND_TACTICAL_COMBAT.md` | Две руки, травмы, тактический бой | Равноправные ЛКМ/ПКМ слоты, эффекты с источником/величиной и ценой |
+| `FUTURE_PLAN_COOP_LISTEN_SERVER_AND_NETCODE.md` | Кооп Listen-Server 2–4 и VOIP | Де-синглтонизация `CameraTag` (любое тело равноправно) и стриминг мира |
+| `FUTURE_PLAN_GRAVITY_TORUS_ANOMALIES_AND_BLAME_ARCHITECTURE.md` | Векторная гравитация, тор, BLAME! | Полная изотропия (`GravityFrame`), 0 хардкода `+Z` и правильный `wrap` 256 м |
+| `FUTURE_PLAN_INFRASTRUCTURE_POWER_ENGINEERING_AND_SHELTER.md` | Энергосвязность, трубы, сквот-отсек | Навесы вместо хардкодных щитков, физика гермы на `MaskGroup`, без блупринтов |
+| `FUTURE_PLAN_LIVING_SPEECH_HISTORY_AND_MACROSIM_WORLD.md` | Живая речь, слухи, 1M макросим | Единая летопись S21, отпечатки пула и речь поверх реальных фактов |
+| `FUTURE_PLAN_MODDING_WORKSHOP_LOCALE_AND_1_0.md` | Моды, Workshop, локализация, EA→1.0 | Сейв только по ASCII `id`, тексты колонками в CSV (`CANON S27.4`), чистый ABI |
 
 [15.3. Правило Co-Evolution при обновлении планов]
-1. Нашёл реальную дыру в коде -> проверь по `markoaudit/master-plans-audit-2026-12-05.md`, не заведена ли уже.
-2. Починил задачу ядра -> обнови статус в `markoaudit/plans/core-closure.md` и `NEXT_SESSION.md` тем же коммитом.
-3. Не плоди новые `MASTER_PLAN_*.md` и не дублируй числа из `ctest` руками в прозу.
+1. Перед работой по узлу — открой профильный план и `markoaudit/plans/code-revision.md`, чтобы видеть уже найденные ловушки и не идти по кругу.
+2. Починил задачу ядра или закрыл долг — обнови статус в `markoaudit/plans/core-closure.md` / `code-revision.md` / `NEXT_SESSION.md` тем же коммитом (с хешем/доказательством).
+3. Если заметил, что `MASTER_PLAN_*` или `FUTURE_PLAN_*` содержит устаревшую ссылку на код — поправь или отметь при правке плана, но не плоди второй трекер статусов внутри `Docs/`.
 
 
 === ЧАСТЬ 16. ЛЕСТНИЦА S33 (`tools/ladder_rungs.txt`) И СРЕЗ НАРУШЕНИЙ ===
@@ -279,7 +280,7 @@
 | `L4` | ПРОПЫ | `prop_system` (смешанный), `antourage/antourage` | `L0..L4`, `T`, `B`, `K` |
 | `L5` | НАВЕСЫ | `container`, `charge`, `door`, `focus`, `craft`, `craft_table`, `prop_light`, `item_need`, `interactor` | `L0..L5`, `T`, `B`, `K` |
 | `L6` | ЗОНЫ | `room_supply`, `zone_nav` | `L0..L6`, `T`, `B`, `K` |
-| `L7` | ТЕЛА | `action`, `ai`, `appearance`, `barter`, `body_pose`, `combat`, `prey`, `session`, `program_window`, `economy`, `door_crowd`, `effect`, `elevator`, `embody`, `encumbrance`, `equip`, `guide`, `hunt`, `impact`, `inventory_give`, `investigate`, `look`, `loot`, `mob_spawn`, `needs`, `patrol`, `perceive`, `place`, `player_command`, `ranged_pick`, `samosbor`, `serve`, `settle`, `sight_probe`, `speech`, `steer_probe`, `wander`, `xp` | `L0..L7`, `T`, `B`, `K`, `P` |
+| `L7` | ТЕЛА | `action`, `ai`, `appearance`, `barter`, `body_pose`, `combat`, `demand`, `prey`, `session`, `program_window`, `economy`, `door_crowd`, `effect`, `elevator`, `embody`, `encumbrance`, `equip`, `guide`, `hunt`, `impact`, `inventory_give`, `investigate`, `look`, `loot`, `mob_spawn`, `needs`, `patrol`, `perceive`, `place`, `player_command`, `ranged_pick`, `samosbor`, `serve`, `settle`, `sight_probe`, `speech`, `steer_probe`, `wander`, `xp` | `L0..L7`, `T`, `B`, `K`, `P` |
 | `L8` | ФРАКЦИИ | `faction_relations`, `witness` (смешанный), `chronicle`, `condition`, `growth`, `desire`, `conversation`, `rumour` | `L0..L8`, `T`, `B`, `K`, `P` |
 | `T` | ТАБЛИЦА | `*_table`, `*_count`, `faction`, `floor_spec`, `quantity`, `vendor`, `object_ref` | Никого из `L*` |
 | `B` | ШИНА | `event_bus`, `noise`, `deed` | Никого из `L*` |
@@ -288,62 +289,44 @@
 | `M` | СБОРЩИК | `floor_gen`, `floor_catalog`, `floor_seam`, `floor_dress`, `floor_crates`, `floor_window`, `floor_stream`, `rebake`, `floors/*` | Всех |
 | `S` | ОБОЛОЧКА | `save`, `console`, `keybind`, `gamepad`, `mask_churn`, `src/app/*` | Всех |
 
-[16.2. Живые нарушения в `tools/ladder_ledger.txt` (тающая ведомость, сверять вживую)]
+[16.2. Протокол работы с `tools/ladder_ledger.txt` (ведомость только тает)]
 
-1. `up` (включения вверх — проверяй актуальный файл `tools/ladder_ledger.txt`!):
-   - `container.cpp -> room_supply` (L5 -> L6): заменить прямой вызов `supply_item_at` на факт в шину `B`.
-   - `prop_system.cpp -> body_pose` (L4 -> L7): перенести логику переноски/тела из пропа на ступень тел `L7`.
-   - `prop_system.cpp -> room_supply` (L4 -> L6): использовать существующий факт `PropDetached` вместо `supply_prop_at`.
-   - `room_supply.cpp -> loot` (L6 -> L7): перенести `Pickup` к навесам (`L5`).
-   (Примечание: `macro_sim.cpp -> faction_relations` и блок `faction` из `ladder_ledger.txt` уже срезаны на `HEAD 1334a1f5`.)
-2. `cycle` (циклы включений в `src/game` — 22 модуля на `1334a1f5`): `ai`, `body_pose`, `combat`, `container`, `embody`, `encumbrance`, `guide`, `hunt`, `impact`, `look`, `loot`, `mob_spawn`, `needs`, `patrol`, `perceive`, `place`, `prop_system`, `room_supply`, `samosbor`, `serve`, `settle`, `wander`.
-3. `faction` (чтение матрицы фракций снизу): в `ladder_ledger.txt` пусто (0 строк); актуальные цифры всегда сверяй через `cmake -P tools/check_ladder.cmake`.
-
-Алгоритм среза нарушения:
-1. Запусти `python3 tools/code_map.py <модуль>` — посмотри конус включений.
-2. Разрежь по шву: вызов вверх замени на публикацию факта в `event_bus` (`B`) или вынеси тип в `K`/`T`.
-3. Вычеркни строку из `tools/ladder_ledger.txt` в том же коммите, прогони `ctest -R ladder`.
+1. Запрет на рост ведомости: `tools/ladder_ledger.txt` хранит замороженные старые исключения (`up`, `cycle`, `faction`). Добавлять туда новые строки без прямого слова владельца запрещено — гейт `check_ladder.cmake` упадёт с «НОВОЕ НАРУШЕНИЕ».
+2. Вечный алгоритм среза любого нарушения:
+   - Открой актуальный `tools/ladder_ledger.txt` (не опирайся на память — список постоянно сокращается!) и выбери строку `up` / `cycle` / `faction`.
+   - Запусти `python3 tools/code_map.py <модуль>` — прибор покажет точный конус включений, цикл и причины ребра вверх.
+   - Разрежь по шву:
+     * `up` (вызов/include на верхнюю ступень) → замени на публикацию факта в шину `B` (`event_bus` / `noise` / `deed`), либо передай дверь/интерфейс сверху вниз, либо вынеси общий POD-тип в `T`/`K`;
+     * `cycle` (взаимное включение модулей) → выдели общий листовой интерфейс/данные ниже по Лестнице или разорви обратный `#include`;
+     * `faction` (чтение матрицы отношений снизу) → перенеси чтение на уровень `L8` и передавай итог вниз параметром.
+   - Вычеркни убранную строку из `tools/ladder_ledger.txt` тем же коммитом (иначе гейт упадёт с «УСТАРЕЛА») и прогони `ctest -R ladder`.
 
 
-=== ЧАСТЬ 17. ЗАКРЫТЫЙ СЛОВАРЬ МОДУЛЯ ЭТАЖА (`tools/module_words.txt`) ===
+=== ЧАСТЬ 17. ЯЗЫК МОДУЛЯ ЭТАЖА (`tools/module_words.txt`) ===
 
-Гейт `source_rules` правило (е2): модуль в `src/game/floors/*` видит только `src/game/floor_window.h`. Использование любого нового имени (не из 44 слов ниже) даёт красный «НОВОЕ СЛОВО ЯДРА». Неиспользуемое слово даёт «УСТАРЕЛО».
+Гейт `source_rules` правило (е2): модуль в `src/game/floors/*` видит только `src/game/floor_window.h` и субстрат (`world/`, `core/`, `sim/`, `ecs/`). Использование любого нового игрового имени вне `tools/module_words.txt` даёт красный «НОВОЕ СЛОВО ЯЗЫКА»; неиспользуемое слово из файла даёт красный «УСТАРЕЛО».
 
-[17.1. Все 44 разрешённых слова (по заголовкам)]
-
-- `game/antourage/antourage.h`: `AntourageBake`, `WireChain`, `kWirePoints`
-- `game/container_kind.h`: `ContainerKind`
-- `game/fast_travel.h`: `fast_hub_near`, `kFastLobbyR`, `kFastShaftR`
-- `game/floor_seam.h`: `FloorPlaceCtx`, `floor_room_owner`
-- `game/floor_spec.h`: `FloorKind`, `FloorSpec`, `floor_mob_tier`
-- `game/interact_table.h`: `InteractId`, `kNoInteract`
-- `game/light_table.h`: `LightId`, `kNoLight`
-- `game/mob_kind.h`: `MobKind`
-- `game/mob_spawn.h`: `spawn_mob_at`
-- `game/prop_light.h`: `attach_prop_light`
-- `game/prop_system.h`: `StandSpot`, `anchor_from_surface`, `attach_prop_interact`, `interact_fits_room`, `kMaxStandSpots`, `place_prop_hanging`, `place_prop_standing`, `room_stand_spots`, `spawn_prop_from_id`
-- `game/prop_table.h`: `PropId`
-- `game/room.h`: `Doorway`, `FloorRooms`, `RoomBox`, `RoomId`, `kNoRoom`, `kRoomTagHermetic`, `room_declare`
-- `game/verb_table.h`: `kVerbCount`, `kVerbDrink`, `kVerbEat`, `kVerbShelter`, `kVerbSleep`, `kVerbSocial`, `kVerbStore`, `kVerbToilet`
-
-[17.2. Правила написания модуля этажа]
-1. Никаких `#include` мимо `floor_window.h` и субстрата (`world/`, `core/`, `sim/`, `ecs/`).
-2. Тексты игрока (записки, вывески, диалоги) — только ключами CSV с колонкой `ru`, 0 кириллических литералов в C++.
-3. Если механика не выражается 44 словами и таблицами `data/*.csv` — это вопрос владельцу «какого слова не хватает ядру», а не костыль в обход `floor_window.h`.
+[17.1. Как работать со словарём в любой день (без заучивания устаревших списков)]
+1. Актуальный закрытый словарь ВСЕГДА читай прямо из файла `tools/module_words.txt` перед правкой любого модуля этажа.
+2. Закон контента (2026-12-04): всё, что можно выразить существующими словами `module_words.txt` и строками `data/*.csv` (комнаты, пропы, интерактор, свет, заряд, контейнер, дверь, спавн мобов, глаголы нужд), — делается напрямую без изменения C++-ядра.
+3. Тексты игрока (записки, вывески, диалоги) — только ключами CSV со столбцом `ru`, 0 кириллических литералов в C++.
+4. Если идеи не выразить словами `tools/module_words.txt` — не протаскивай костыль в обход `floor_window.h`, а сформулируй чёткий вопрос владельцу: какого слова не хватает ядру.
 
 
-=== ЧАСТЬ 18. МАТРИЦА НЕКОНФЛИКТНЫХ ЗАДАЧ ДЛЯ 6-СЛОТОВОГО КОНВЕЙЕРА ===
+=== ЧАСТЬ 18. ВЕЧНАЯ МАТРИЦА НАРЕЗКИ 6-СЛОТОВОГО КОНВЕЙЕРА (`DISJOINT FILE SCOPES`) ===
 
-Готовые параллельные слоты с непересекающимися файлами (`Disjoint File Scopes`), подтверждённые аудитом `2026-12-05`:
+Чтобы 6 субагентов постоянно пахали параллельно днями напролёт и не наступали друг другу на ноги в общем `worktree`, L1 нарезает задачи по 6 непересекающимся доменам. Конкретные тикеты на сегодня L1 каждый раз забирает вживую из `NEXT_SESSION.md`, `core-closure.md`, `code-revision.md`, `ladder_ledger.txt` и `master-plans-audit-*.md` (после `git status --short`, исключая грязные `M`-файлы):
 
-| Слот | Задача | Целевые файлы | Суть и критерий готовности (по `master-plans-audit-2026-12-05.md`) |
+| Слот | Домен конвейера | Типовой непересекающийся скоуп | Чем обычно занят в конвейере |
 |---|---|---|---|
-| S1 | Материалы `props.csv` + `actions.csv` | `data/props.csv`, `data/actions.csv`, `tools/gen_prop_table.py` | Поправить оболочки мебели/ламп/бочек, окна сна/еды (без поломки C++) |
-| S2 | Динамический свет материи (А-13) | `src/app/main.cpp` (~3306 `bake_material_lights`), `src/game/geom_writer.h` | Живая материя (`kMatMobileEmitterAny`) -> динамический свет, не перепечка всего этажа |
-| S3 | Единый судья слышимости (С-1) | `src/audio/spatial_audio.*`, `src/game/noise.*`, `src/game/witness.cpp` | Один закон `max(воздух, масса)` для ушей, мобов, жителей и свидетеля; вырез легаси |
-| S4 | Срез `CameraTag` (Б-16) | `src/game/*.cpp` (вне активной зоны партнёра, 17 файлов) | Заменить чтение `CameraTag` в симе на параметры тела/наблюдателя (решение №9) |
-| S5 | Срез `up` Лестницы S33 + заявки ImGui (А-1) | `src/game/container.cpp`, `prop_system.cpp`, `room_supply.cpp`, `tools/ladder_ledger.txt` | Вырезать оставшиеся `up`-включения через шину `B`, перевести окна ImGui в заявки сим-тика |
-| S6 | Отпечаток сейва (М-1) + упаковка релиза | `src/game/save.cpp`, `src/app/app_paths.*`, `src/app/crash_log.*`, `CMakeLists.txt` | Отпечаток таблиц по `id` вместо `name_ru`, `WIN32`/иконка/шрифт OFL/`PrefPath`/масштаб рендера |
+| S1 | Данные и Контент | `data/*.csv`, `tools/gen_*.py` | Новые строки контента, физические параметры, `ru`-тексты, чистка мёртвых колонок |
+| S2 | Симуляция и Физика | `src/sim/**`, `src/world/**` | Физика `125 Гц`, изотропия `GravityFrame`, тор `wrap`, 0 аллокаций в тике |
+| S3 | Рендер и Шейдеры | `src/render/**`, `shaders/**` | Максимум красоты, объёмный свет/туман, субвоксели `8³`, CRT-оболочка, GPU-бюджет |
+| S4 | Игровая логика и Лестница | Конкретные пары `.h/.cpp` в `src/game/` + `tools/ladder_ledger.txt` | Срез `CameraTag` в симе, срез `up`/циклов Лестницы, единые двери ядра, фиксы ИИ/боя |
+| S5 | Оболочка, Сейвы и Аудио | `src/app/**`, `src/audio/**`, `src/game/save.*`, `CMakeLists.txt` (по очереди с L1) | Заявки UI через сим-тик, устойчивость `run.sav` по `id`, единый судья звука, релиз-упаковка |
+| S6 | Разведка, 2FP и Планы | Read-only аудит `src/`, `markoaudit/plans/*.md`, `Docs/*.md` | Глубокий рентген новых швов, поиск мёртвого кода (`max_degree: 0`), обновление планов |
+
+Правило ротации: сдал любой слот → L1 принял дифф, прогнал сборку/гейты, закоммитил `--only`, запушил в `origin/main`, сделал `kill` сдавшего (и `git pull --ff-only` каждые 2–3 сдачи) → тут же зарядил новый слот следующей живой задачей из реестров. Никакой слот не ждёт остальных 5!
 
 
 === ЧАСТЬ 19. КАТАЛОГ ТИПИЧНЫХ БАГОВ И АНТИ-ПАТТЕРНОВ (C++23 / EnTT / Vulkan / GLSL / CSV) ===
@@ -401,6 +384,8 @@
 | `ctest --test-dir build-win -C Release --output-on-failure` | Полный набор тестов и гейтов | Чинить причину в коде; никогда не пинить `K > 0` failures в `CMakeLists.txt` |
 | `ctest --test-dir build-win -C Release -R ladder` | Лестница S33 (`tools/ladder_rungs.txt`, `tools/ladder_ledger.txt`) | Новое включение вверх, цикл или `src/game` без строки в `ladder_rungs.txt` |
 | `ctest --test-dir build-win -C Release -R source_rules` | Правила исходников: `GIGA_COMMENTS`, `(е2)` словарь модулей этажей | Комментарий-шапка/история/дата, либо новое имя вне `tools/module_words.txt` |
+| `ctest --test-dir build-win -C Release -R csv_columns` | Нет мёртвых колонок CSV без живого читателя в C++/кодогенах | Убрать мёртвую колонку или подключить читателя (`tools/check_csv_columns.cmake`) |
+| `ctest --test-dir build-win -C Release -R row_law` | Контракты POD-строк и размеров (`GIGA_ROW_BYTES`) | Несовпадение размера/выравнивания структуры таблицы |
 | `python3 tools/code_map.py` | Живой граф включений `src/` по ступеням Лестницы | Используй `python3 tools/code_map.py <модуль>` перед срезом цикла |
 | `python3 tools/code_map.py --doors` | Все двери из `CANON.md` и живых планов | Проверка, какие двери живы, а какие мертвы |
 | `cmake --build build-win --config Release` | Сборка движка и шейдеров (`glslc`) | Один владелец сборки в момент времени; не запускать два билда параллельно |
