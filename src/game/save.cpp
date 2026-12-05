@@ -406,6 +406,7 @@ std::uint32_t row_table_fingerprint() {
     for (std::size_t i = 0; i < kEffectCount; ++i) h = fnv1a_cstr(h, kEffectIds[i]);
     for (std::size_t i = 0; i < kPerkCount; ++i) h = fnv1a_cstr(h, kPerkIds[i]);
     for (std::size_t i = 0; i < kQuestCount; ++i) h = fnv1a_cstr(h, kQuestIds[i]);
+    for (std::size_t i = 0; i < kCraftMaterials; ++i) h = fnv1a_cstr(h, kCraftAxisIds[i]);
     return h;
 }
 

@@ -49,7 +49,6 @@ void draw_crafting_window_ui(bool* p_open,
     static char recipeFilter[64] = "";
     static bool showOnlyKnown = false;
 
-    const char* matNames[] = { "Мех", "Элект", "Расх", "Био", "Хим", "Металл", "Пси", "Мета" };
 
     ImGui::TextColored(ImVec4(0.949f, 0.780f, 0.251f, 1.0f), "Станция: %s",
                        station_name(currentStation));
@@ -58,7 +57,7 @@ void draw_crafting_window_ui(bool* p_open,
     ImGui::Text("Запас узлов:");
     ImGui::SameLine();
     for (std::size_t i = 0; i < game::kCraftMaterials; ++i) {
-        ImGui::Text("%s: %u", matNames[i], crafting.mat[i]);
+        ImGui::Text("%s: %u", game::kCraftAxisNames[i], crafting.mat[i]);
         if (i < game::kCraftMaterials - 1) ImGui::SameLine();
     }
     ImGui::Separator();
@@ -112,6 +111,8 @@ void draw_crafting_window_ui(bool* p_open,
 
                 std::uint32_t missing[game::kCraftMaterials] = {};
                 game::craft_missing(crafting, id, missing);
+                std::uint32_t cost[game::kCraftMaterials] = {};
+                game::craft_cost(id, cost);
 
                 ImGui::Text("Требуемые материалы:");
                 if (ImGui::BeginTable("CompTable", 4, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_RowBg)) {
@@ -122,10 +123,10 @@ void draw_crafting_window_ui(bool* p_open,
                     ImGui::TableHeadersRow();
 
                     for (std::size_t i = 0; i < game::kCraftMaterials; ++i) {
-                        if (rec.comp[i] == 0) continue;
+                        if (cost[i] == 0) continue;
                         ImGui::TableNextRow();
-                        ImGui::TableSetColumnIndex(0); ImGui::Text("%s", matNames[i]);
-                        ImGui::TableSetColumnIndex(1); ImGui::Text("%u", rec.comp[i]);
+                        ImGui::TableSetColumnIndex(0); ImGui::Text("%s", game::kCraftAxisNames[i]);
+                        ImGui::TableSetColumnIndex(1); ImGui::Text("%u", cost[i]);
                         ImGui::TableSetColumnIndex(2); ImGui::Text("%u", crafting.mat[i]);
                         ImGui::TableSetColumnIndex(3);
                         if (missing[i] > 0) {

@@ -1,0 +1,9 @@
+id,name_ru,price_rub,note
+mechanics,Мех,390,цена единицы оси в рублях; вывод 2026-12-05 — средняя по items.csv стоимость авторской единицы оси: Σ value·comp_i/Σcomp ÷ Σ comp_i по строкам с этой осью
+electronics,Элект,1026,вывод — как у mechanics
+consumables,Расх,19,вывод — как у mechanics
+bio,Био,267,вывод — как у mechanics
+chemical,Хим,329,вывод — как у mechanics
+metal,Металл,513,вывод — как у mechanics
+psimatter,Пси,522,вывод — как у mechanics
+metamatter,Мета,875,вывод — как у mechanics

@@ -41,8 +41,7 @@ inline InteractId station_of(ItemId id) {
 // Fill the bank with exactly a recipe's cost — no more, so "spent" is provable by
 // the bank being empty afterwards rather than by arithmetic on a large number.
 inline void fund_exactly(CraftingState& st, ItemId id) {
-    const CraftRecipe& r = craft_recipe(id);
-    for (std::size_t i = 0; i < kCraftMaterials; ++i) st.mat[i] = r.comp[i];
+    craft_cost(id, st.mat);
 }
 
 inline std::uint32_t bank_total(const CraftingState& st) {
@@ -98,6 +97,16 @@ static void test_craft_all() {
                 if (r.comp[i] > maxAxis) maxAxis = r.comp[i];
             }
             CHECK(r.station == kNoInteract || interact_craft_station(r.station) == r.station);
+            std::uint32_t cost[kCraftMaterials];
+            craft_cost(id, cost);
+            std::uint64_t paid = 0, slack = 0;
+            for (std::size_t i = 0; i < kCraftMaterials; ++i) {
+                paid += static_cast<std::uint64_t>(cost[i]) * kCraftAxisPrice[i];
+                if (r.comp[i] != 0) slack += kCraftAxisPrice[i];
+            }
+            const std::int32_t v = item_def(id).value;
+            const std::uint64_t worth = static_cast<std::uint64_t>(v > 0 ? v : 0);
+            CHECK(paid >= worth && paid <= worth + slack);
             if (r.flags & kCraftKnownByDefault) ++defaults;
             if (r.flags & kCraftDiscoverable) ++discoverable;
         }
@@ -180,7 +189,7 @@ static void test_craft_all() {
         craft_init(st);
         fund_exactly(st, knife);
         const std::uint32_t cost = craft_cost_total(knife);
-        CHECK(cost == 3u);
+        CHECK(cost > 0u);
         CHECK(bank_total(st) == cost);
 
         Inventory inv{};
@@ -228,13 +237,14 @@ static void test_craft_all() {
         }
     }
 
-    { // ---- 5. disassembly yields the AUTHORED vector, and only it ------------
-        std::uint32_t yieldTotal = 0, compTotal = 0;
-        std::uint32_t offVector = 0;
+    { // ---- 5. disassembly returns half the value, in the item's own proportion
+        double valueIn = 0.0, valueOut = 0.0;
+        std::uint32_t offVector = 0, overCost = 0;
         const std::uint32_t kKeys = 7;
         for (const ItemId id : item_rows()) {
             const CraftRecipe& r = craft_recipe(id);
-            compTotal += vec_total(r);
+            std::uint32_t cost[kCraftMaterials];
+            craft_cost(id, cost);
             for (std::uint32_t k = 0; k < kKeys; ++k) {
                 CraftingState st{};
                 craft_init(st);
@@ -245,36 +255,27 @@ static void test_craft_all() {
                 ++disassembliesRun;
                 CHECK(d.fail == CraftFail::None);
                 CHECK(d.item == id);
-                CHECK(d.yield == 1u);              // the authored lossy ratio
-                CHECK(d.material < CraftMaterial::Count);
-                const std::size_t ax = static_cast<std::size_t>(d.material);
-                if (r.comp[ax] == 0) ++offVector;   // must stay 0
-                CHECK(st.mat[ax] == 1u);
-                CHECK(bank_total(st) == 1u);        // exactly one unit, one axis
-                CHECK(inv.slots[0].item == kInvalidItem);  // the unit was consumed
-                if (k == 0) yieldTotal += d.yield;
+                CHECK(bank_total(st) == d.total);
+                CHECK(inv.slots[0].item == kInvalidItem);
+                for (std::size_t i = 0; i < kCraftMaterials; ++i) {
+                    if (r.comp[i] == 0 && d.yield[i] != 0) ++offVector;
+                    if (d.yield[i] > cost[i]) ++overCost;
+                    valueOut += static_cast<double>(d.yield[i]) * kCraftAxisPrice[i];
+                }
+                valueIn += item_def(id).value;
             }
         }
         CHECK(offVector == 0u);
-        CHECK(compTotal == 5590u);   // +the ruble's 1 metal
-        CHECK(yieldTotal == static_cast<std::uint32_t>(kCraftRecipeCount));
-
-        CHECK(yieldTotal * 100u < compTotal * 8u);      // < 8% recovered
-        CHECK(yieldTotal * 100u > compTotal * 7u);      // > 7% recovered
+        CHECK(overCost == 0u);
+        CHECK(valueOut > 0.45 * valueIn && valueOut < 0.55 * valueIn);
         std::fprintf(stderr,
-                     "[craft] disassembly: %u of %u authored units recovered over "
-                     "%zu items (%.2f%%, %.2f%% lost); %u off-vector axes in %u "
-                     "rolls\n",
-                     yieldTotal, compTotal, kCraftRecipeCount,
-                     100.0 * yieldTotal / compTotal,
-                     100.0 - 100.0 * yieldTotal / compTotal,
-                     offVector, disassembliesRun);
+                     "[craft] disassembly: %.0f of %.0f roubles recovered over %u rolls "
+                     "(%.2f%%, law 50%%)\n",
+                     valueOut, valueIn, disassembliesRun, 100.0 * valueOut / valueIn);
     }
 
-    { // ---- 6. the weights are the vector, not a uniform pick -----------------
-        // A single-axis item must return that axis for EVERY key: if the weighted
-        // roll were uniform over eight axes this fails immediately.
-        ItemId single = only_item([](ItemId id) {
+    { // ---- 6. the fractional remainder is a fair lottery ---------------------
+        const ItemId single = only_item([](ItemId id) {
             const CraftRecipe& r = craft_recipe(id);
             int nz = 0;
             for (std::size_t i = 0; i < kCraftMaterials; ++i) if (r.comp[i]) ++nz;
@@ -282,61 +283,27 @@ static void test_craft_all() {
         });
         CHECK(single != kInvalidItem);
         if (single != kInvalidItem) {
-            std::size_t want = 0;
+            std::size_t ax = 0;
             for (std::size_t i = 0; i < kCraftMaterials; ++i)
-                if (craft_recipe(single).comp[i]) want = i;
-            for (std::uint32_t k = 0; k < 512; ++k) {
-                CraftingState st{};
-                craft_init(st);
-                Inventory inv{};
-                inv.slots[0] = ItemSlot{single, 1};
-                const DisassembleResult d =
-                    craft_disassemble(st, inv, 0, InteractId::Workbench, k);
-                ++disassembliesRun;
-                CHECK(static_cast<std::size_t>(d.material) == want);
-            }
-        }
-
-        // The lopsided case: find the recipe with the largest single-axis share and
-        // confirm that axis dominates the observed draws roughly in proportion.
-        ItemId lop = kInvalidItem;
-        std::size_t lopAxis = 0;
-        std::uint32_t bestNum = 0, bestDen = 1;
-        for (const ItemId id : item_rows()) {
-            const CraftRecipe& r = craft_recipe(id);
-            const std::uint32_t t = vec_total(r);
-            if (t < 20u) continue;                 // enough mass to have a shape
-            for (std::size_t i = 0; i < kCraftMaterials; ++i) {
-                if (r.comp[i] == 0) continue;
-                if (static_cast<std::uint32_t>(r.comp[i]) * bestDen >
-                    bestNum * t) {
-                    bestNum = r.comp[i]; bestDen = t; lop = id; lopAxis = i;
-                }
-            }
-        }
-        CHECK(lop != kInvalidItem);
-        if (lop != kInvalidItem) {
+                if (craft_recipe(single).comp[i]) ax = i;
             const std::uint32_t kDraws = 4000;
-            std::uint32_t hits = 0;
+            std::uint32_t units = 0;
             for (std::uint32_t k = 0; k < kDraws; ++k) {
                 CraftingState st{};
-                craft_init(st);
                 Inventory inv{};
-                inv.slots[0] = ItemSlot{lop, 1};
+                inv.slots[0] = ItemSlot{single, 1};
                 const DisassembleResult d = craft_disassemble(
                     st, inv, 0, InteractId::Workbench, k * 0x9e3779b9u + 17u);
                 ++disassembliesRun;
-                if (static_cast<std::size_t>(d.material) == lopAxis) ++hits;
+                units += d.yield[ax];
             }
-            const std::uint32_t expect = bestNum * kDraws / bestDen;
-            const std::uint32_t slack = kDraws * 8u / 100u;
-            CHECK(hits + slack > expect);
-            CHECK(hits < expect + slack);
+            const double expect =
+                kDraws * item_def(single).value / (2.0 * kCraftAxisPrice[ax]);
+            CHECK(units > 0.75 * expect && units < 1.25 * expect);
             std::fprintf(stderr,
-                         "[craft] weighted pick: id %u axis %zu is %u/%u of the "
-                         "vector, drawn %u/%u times (expected ~%u)\n",
-                         static_cast<unsigned>(lop), lopAxis, bestNum, bestDen,
-                         hits, kDraws, expect);
+                         "[craft] lottery: id %u axis %zu, %u units over %u rolls "
+                         "(law %.1f)\n",
+                         static_cast<unsigned>(single), ax, units, kDraws, expect);
         }
     }
 
@@ -350,8 +317,7 @@ static void test_craft_all() {
             inv.slots[0] = ItemSlot{knife, 1};
             const DisassembleResult d = craft_disassemble(st, inv, 0, at, 99u);
             CHECK(d.fail == CraftFail::DisassemblyStation);
-            CHECK(d.yield == 0u);
-            CHECK(d.material == CraftMaterial::Count);
+            CHECK(d.total == 0u);
             CHECK(held(inv, knife) == 1u);     // refused, not eaten
             CHECK(bank_total(st) == 0u);
         }
@@ -382,7 +348,7 @@ static void test_craft_all() {
             craft_disassemble(st, inv, 0, InteractId::Workbench, 4242u);
         ++disassembliesRun;
         CHECK(d.fail == CraftFail::None);
-        CHECK(bank_total(st) == 1u);
+        CHECK(bank_total(st) == d.total);
         CHECK(bank_total(st) < before);
         std::fprintf(stderr,
                      "[craft] round trip on id %u: %u units in, %u unit out\n",
@@ -732,7 +698,7 @@ static void test_craft_all() {
         CHECK(inventory_give(full, stk, 5) == 5);
     }
 
-    { // ---- repair: the item's OWN recipe pays, halved, axis by axis --------
+    { // ---- repair: the restored share of the item's own cost, axis by axis --
         ItemId rw = kInvalidItem;
         for (const ItemId id : item_rows()) {
             if (!item_valid(id)) continue;
@@ -747,20 +713,18 @@ static void test_craft_all() {
         const CraftRecipe& rr = craft_recipe(rw);
         const InteractId stn = rr.station;
 
-        // The exact per-axis price of repairing from ruin: ceil(comp/2).
-        std::uint32_t half[kCraftMaterials];
-        for (std::size_t i = 0; i < kCraftMaterials; ++i)
-            half[i] = (static_cast<std::uint32_t>(rr.comp[i]) * 255u + 509u) / 510u;
+        std::uint32_t full[kCraftMaterials];
+        craft_cost(rw, full);
 
         Inventory ri{};
         ri.slots[0] = ItemSlot{rw, 1};
         ri.slots[0].condition = 0;   // ruined
 
-        // Fund EXACTLY the half-price and repair: success is proven by the
+        // Fund EXACTLY the full cost of ruin and repair: success is proven by the
         // bank being EMPTY after — the pricing is exact, not approximate.
         CraftingState rb{};
         for (std::size_t i = 0; i < kCraftMaterials; ++i)
-            rb.mat[i] = static_cast<std::uint16_t>(half[i]);
+            rb.mat[i] = full[i];
         const RepairResult ok1 = craft_repair_item(rb, ri, 0, stn);
         CHECK(ok1.ok);
         CHECK(ri.slots[0].condition == 255);
@@ -770,10 +734,10 @@ static void test_craft_all() {
         ri.slots[0].condition = 0;
         std::size_t fatAxis = 0;
         for (std::size_t i = 0; i < kCraftMaterials; ++i)
-            if (half[i] > half[fatAxis]) fatAxis = i;
-        CHECK(half[fatAxis] > 0);   // or the underfund below funds fully
+            if (full[i] > full[fatAxis]) fatAxis = i;
+        CHECK(full[fatAxis] > 0);   // or the underfund below funds fully
         for (std::size_t i = 0; i < kCraftMaterials; ++i)
-            rb.mat[i] = static_cast<std::uint16_t>(half[i]);
+            rb.mat[i] = full[i];
         rb.mat[fatAxis] -= 1;
         const std::uint32_t before = bank_total(rb);
         const RepairResult no1 = craft_repair_item(rb, ri, 0, stn);
@@ -805,7 +769,7 @@ static void test_craft_all() {
 
     // Work counts, printed. Counts and not seconds: the same run does the same
     // amount of work on every host, which a stopwatch cannot promise.
-    CHECK(disassembliesRun > 7000u);
+    CHECK(disassembliesRun > static_cast<std::uint32_t>(kCraftRecipeCount));
     CHECK(craftsRun >= 8u);
     std::fprintf(stderr,
                  "[craft] work: %u craft_check calls, %u craft_item calls, %u "

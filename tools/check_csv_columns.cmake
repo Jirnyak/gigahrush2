@@ -158,6 +158,7 @@ set(GIGA_CSV_COVERED
     "conditions.csv"
     "quests.csv"
     "containers.csv"
+    "craft_axes.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -227,6 +228,10 @@ set(GIGA_CSV_COLUMNS
     "containers.csv:profile:LIVE:.profile"
     "containers.csv:title_ru:LIVE:.title"
     "containers.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
+    "craft_axes.csv:id:LIVE:kCraftAxisIds"
+    "craft_axes.csv:name_ru:LIVE:kCraftAxisNames"
+    "craft_axes.csv:price_rub:LIVE:kCraftAxisPrice"
+    "craft_axes.csv:note:GEN:вывод цены оси — комментарий строки, в код не идёт"
     # --- data/actions.csv: 7 столбцов (CANON S22 + S24, дверь Д1) ----------
     "effects.csv:id:LIVE:kEffectIds"
     "effects.csv:name:LIVE:kEffectNames"

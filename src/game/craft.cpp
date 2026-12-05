@@ -11,6 +11,24 @@ namespace {
 
 constexpr std::uint32_t kMaterialSalt = 0x0C7AF7u;
 
+std::uint32_t comp_sum(const CraftRecipe& r) {
+    std::uint32_t t = 0;
+    for (std::size_t i = 0; i < kCraftMaterials; ++i) t += r.comp[i];
+    return t;
+}
+
+struct AxisShare {
+    std::uint64_t num;
+    std::uint64_t den;
+};
+
+// стоимость · comp_i доходит до 500 000 · 255 — шире u32
+AxisShare axis_share(ItemId id, const CraftRecipe& r, std::uint32_t sum, std::size_t i) {
+    const std::int32_t v = item_def(id).value;
+    return {static_cast<std::uint64_t>(v > 0 ? v : 0) * r.comp[i],
+            static_cast<std::uint64_t>(sum) * kCraftAxisPrice[i]};
+}
+
 } // namespace
 
 const char* craft_fail_text(CraftFail e) {
@@ -31,11 +49,26 @@ const char* craft_fail_text(CraftFail e) {
     return "unknown";
 }
 
-std::uint32_t craft_cost_total(ItemId id) {
-    if (!item_valid(id)) return 0;
+void craft_cost(ItemId id, std::uint32_t* out) {
+    if (!out) return;
+    for (std::size_t i = 0; i < kCraftMaterials; ++i) out[i] = 0;
+    if (!item_valid(id)) return;
     const CraftRecipe& r = craft_recipe(id);
+    const std::uint32_t sum = comp_sum(r);
+    if (sum == 0) return;
+    for (std::size_t i = 0; i < kCraftMaterials; ++i) {
+        if (r.comp[i] == 0) continue;
+        const AxisShare a = axis_share(id, r, sum, i);
+        const std::uint64_t c = (a.num + a.den - 1) / a.den;
+        out[i] = c < 1 ? 1u : static_cast<std::uint32_t>(c);
+    }
+}
+
+std::uint32_t craft_cost_total(ItemId id) {
+    std::uint32_t cost[kCraftMaterials];
+    craft_cost(id, cost);
     std::uint32_t t = 0;
-    for (std::size_t i = 0; i < kCraftMaterials; ++i) t += r.comp[i];
+    for (std::size_t i = 0; i < kCraftMaterials; ++i) t += cost[i];
     return t;
 }
 
@@ -55,8 +88,6 @@ bool craft_known(const CraftingState& st, ItemId id) {
 }
 
 std::uint32_t craft_known_count(const CraftingState& st) {
-    // The 448-bit set covers 446 recipes, so the top 2 bits are structurally 0 and
-    // there is nothing to mask off before counting.
     std::uint32_t n = 0;
     for (std::size_t w = 0; w < kCraftKnownWords; ++w)
         n += static_cast<std::uint32_t>(std::popcount(st.known[w]));
@@ -70,10 +101,10 @@ bool craft_station_ok(InteractId want, InteractId at) {
 void craft_missing(const CraftingState& st, ItemId id, std::uint32_t* out) {
     if (!out) return;
     for (std::size_t i = 0; i < kCraftMaterials; ++i) out[i] = 0;
-    if (!item_valid(id)) return;
-    const CraftRecipe& r = craft_recipe(id);
+    std::uint32_t cost[kCraftMaterials];
+    craft_cost(id, cost);
     for (std::size_t i = 0; i < kCraftMaterials; ++i)
-        if (st.mat[i] < r.comp[i]) out[i] = r.comp[i] - st.mat[i];
+        if (st.mat[i] < cost[i]) out[i] = cost[i] - st.mat[i];
 }
 
 CraftFail craft_check(const CraftingState& st, const Inventory& inv, ItemId id,
@@ -84,8 +115,10 @@ CraftFail craft_check(const CraftingState& st, const Inventory& inv, ItemId id,
         return (r.flags & kCraftDiscoverable) ? CraftFail::NotLearned
                                               : CraftFail::NotDiscoverable;
     if (!craft_station_ok(r.station, at)) return CraftFail::StationMismatch;
+    std::uint32_t cost[kCraftMaterials];
+    craft_cost(id, cost);
     for (std::size_t i = 0; i < kCraftMaterials; ++i)
-        if (st.mat[i] < r.comp[i]) return CraftFail::InsufficientMaterials;
+        if (st.mat[i] < cost[i]) return CraftFail::InsufficientMaterials;
     Inventory probe = inv;
     if (inventory_give(probe, id, 1) != 0) return CraftFail::InventoryFull;
     return CraftFail::None;
@@ -99,10 +132,11 @@ CraftResult craft_item(CraftingState& st, Inventory& inv, ItemId id,
 
     (void)inventory_give(inv, id, 1);
 
-    const CraftRecipe& r = craft_recipe(id);
+    std::uint32_t cost[kCraftMaterials];
+    craft_cost(id, cost);
     for (std::size_t i = 0; i < kCraftMaterials; ++i) {
-        st.mat[i] -= r.comp[i];
-        out.spent += r.comp[i];
+        st.mat[i] -= cost[i];
+        out.spent += cost[i];
     }
     out.item = id;
     return out;
@@ -121,35 +155,31 @@ DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
 
     const ItemId id = s.item;
     const CraftRecipe& r = craft_recipe(id);
-    std::uint32_t total = 0;
-    for (std::size_t i = 0; i < kCraftMaterials; ++i) total += r.comp[i];
-    if (total == 0) { out.fail = CraftFail::NoComposition; return out; }
+    const std::uint32_t sum = comp_sum(r);
+    if (sum == 0) { out.fail = CraftFail::NoComposition; return out; }
 
-    // Weighted pick over the composition: the axes are the buckets and their counts
-    // are the weights, so a 30-metal 1-bio item hands back metal 30 times as often.
-    const std::uint32_t roll =
-        rand_below(hash2(rollKey, kMaterialSalt ^ item_bits(id)), total);
-    std::uint32_t acc = 0;
-    std::size_t pick = kCraftMaterials - 1;
-    for (std::size_t i = 0; i < kCraftMaterials; ++i) {
-        acc += r.comp[i];
-        if (roll < acc) { pick = i; break; }
-    }
-
-    // Consume the unit only now that the yield is decided, so no path removes an
-    // item and then fails.
     ItemSlot& live = inv.slots[slot];
     live.count = static_cast<std::uint16_t>(live.count - 1);
     if (live.count == 0) live = ItemSlot{};
 
-    // ONE unit, whatever the vector totals. See the ratio note in craft.h.
-    st.mat[pick] = st.mat[pick] + 1u;
-    if (st.mat[pick] > kCraftMaterialMax) st.mat[pick] = kCraftMaterialMax;
-
+    for (std::size_t i = 0; i < kCraftMaterials; ++i) {
+        if (r.comp[i] == 0) continue;
+        const AxisShare a = axis_share(id, r, sum, i);
+        const std::uint64_t den = 2u * a.den;
+        std::uint64_t y = a.num / den;
+        const std::uint64_t rem = a.num % den;
+        const std::uint32_t h =
+            hash3(rollKey, kMaterialSalt ^ item_bits(id), static_cast<std::uint32_t>(i));
+        // h · den < rem · 2^32 — жребий rem/den без смещения модуля: den доходит до 4·10^9
+        if (static_cast<std::uint64_t>(h) * den < (rem << 32)) ++y;
+        const std::uint64_t banked = static_cast<std::uint64_t>(st.mat[i]) + y;
+        st.mat[i] = banked > kCraftMaterialMax ? kCraftMaterialMax
+                                               : static_cast<std::uint32_t>(banked);
+        out.yield[i] = static_cast<std::uint32_t>(y);
+        out.total += static_cast<std::uint32_t>(y);
+    }
     out.fail = CraftFail::None;
     out.item = id;
-    out.material = static_cast<CraftMaterial>(pick);
-    out.yield = 1;
     return out;
 }
 
@@ -279,8 +309,9 @@ RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
 
     const std::uint32_t damage = 255u - s.condition;
     std::uint32_t need[kCraftMaterials];
+    craft_cost(s.item, need);
     for (std::size_t i = 0; i < kCraftMaterials; ++i) {
-        need[i] = (static_cast<std::uint32_t>(r.comp[i]) * damage + 509u) / 510u;
+        need[i] = (need[i] * damage + 254u) / 255u;
         if (need[i] > st.mat[i]) {
             out.fail = CraftFail::InsufficientMaterials;
             return out;

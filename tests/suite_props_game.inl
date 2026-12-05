@@ -2390,8 +2390,7 @@ static void test_craft_hang_live_path() {
     game::craft_init(st);
     const std::size_t bit = static_cast<std::size_t>(game::item_row(rid)) - 1;
     st.known[bit >> 6] |= (1ull << (bit & 63));
-    for (std::size_t m = 0; m < game::kCraftMaterials; ++m)
-        st.mat[m] = game::craft_recipe(rid).comp[m];
+    game::craft_cost(rid, st.mat);
     game::Inventory inv{};
     const game::CraftResult built =
         game::craft_item(st, inv, rid, game::interact_craft_station(ia->row));

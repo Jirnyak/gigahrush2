@@ -10,10 +10,14 @@ how a content table rots.
 
     python tools/gen_craft_table.py
 
-TWO INPUTS, and the split is the whole design decision:
+THREE INPUTS:
 
-  * data/items.csv columns 27..36 are the RECIPES. One recipe per item id, its
-    cost vector being the item's own eight authored craft_* counts and its station
+  * data/craft_axes.csv — the eight axes of the bank: id (items.csv column
+    craft_<id>), label and the price of one unit in roubles.
+
+  * data/items.csv craft_* columns are the RECIPES. One recipe per item id, its
+    composition being the item's own eight authored craft_* counts — a PROPORTION;
+    the quantity is the item's value over the axis price (craft_cost) — and its station
     `craft_station` (the id of an interactables.csv row carrying the craft verb,
     empty for bare hands). Re-typing those integers into a second CSV would make
     "CSV edited, generator not re-run" an *authorable* failure rather than merely
@@ -38,6 +42,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ITEMS_PATH = os.path.join(REPO, "data", "items.csv")
 SOURCES_PATH = os.path.join(REPO, "data", "craft_recipes.csv")
 INTERACT_PATH = os.path.join(REPO, "data", "interactables.csv")
+AXES_PATH = os.path.join(REPO, "data", "craft_axes.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "craft_table.cpp")
 
 # Числа строк — производные (CANON S34, З1): рецептов столько же, сколько предметов
@@ -47,16 +52,12 @@ OUT_COUNT_H = os.path.join(REPO, "src", "game", "craft_count.h")
 # Must equal kCraftSourceMaxRecipes in craft.h.
 MAX_SOURCE_RECIPES = 9
 
-# The eight axes, in the order kraft.md calls "an API, a save and a UI contract".
-# Reordering this list silently re-prices all 442 items and invalidates every save.
-# The ninth axis was merged into craft_electronics on 2026-08-14 ([craft.h] "The
-# eight axes"); read_items() below refuses a craft_* column this list does not
-# name, so a resurrected ghost column dies here instead of being silently ignored
-# by the DictReader.
-MATERIAL_COLS = [
-    "craft_mechanics", "craft_electronics", "craft_consumables", "craft_bio",
-    "craft_chemical", "craft_metal", "craft_psimatter", "craft_metamatter",
-]
+# Must equal kCraftMaterials in craft.h: eight axes, a power of two (the bank and
+# the save carry one u32 per axis). The axis index is the row of craft_axes.csv;
+# save.cpp folds the axis ids into row_table_fingerprint, so a reordered table
+# refuses an old save instead of silently swapping its bank.
+AXIS_COUNT = 8
+MAX_AXIS_PRICE = 1000000
 
 KIND = {"default": "Default", "item": "Item"}
 
@@ -78,7 +79,34 @@ def pick(table, row, col, i, what, who):
     return table[tok]
 
 
-def read_items():
+def read_axes():
+    with open(AXES_PATH, encoding="utf-8", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    if len(rows) != AXIS_COUNT:
+        die("craft_axes.csv has %d rows, the bank holds exactly %d axes"
+            % (len(rows), AXIS_COUNT))
+    axes, seen = [], set()
+    for i, r in enumerate(rows):
+        aid = (r.get("id") or "").strip()
+        name = (r.get("name_ru") or "").strip()
+        if not aid or not name:
+            die("craft_axes.csv row %d has no id or name_ru" % i)
+        if aid in seen:
+            die("craft_axes.csv: duplicate axis %r" % aid)
+        seen.add(aid)
+        try:
+            price = int((r.get("price_rub") or "").strip())
+        except ValueError:
+            die("craft_axes.csv %r: price_rub is not an integer" % aid)
+        # 2 · Σcomp (≤ 2040) · цена — граница жребия разбора в u32
+        if not (1 <= price <= MAX_AXIS_PRICE):
+            die("craft_axes.csv %r: price_rub %d outside 1..%d"
+                % (aid, price, MAX_AXIS_PRICE))
+        axes.append((aid, name, price))
+    return axes
+
+
+def read_items(material_cols):
     with open(ITEMS_PATH, encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
         rows = list(reader)
@@ -86,13 +114,16 @@ def read_items():
         # dead axis coming back from the grave. DictReader would silently ignore
         # it and every one of its authored numbers would reach nothing — the
         # exact "authored and paid for, no reader" failure [craft.h] opens with.
-        known = set(MATERIAL_COLS) | {"craft_station"}
+        known = set(material_cols) | {"craft_station"}
         ghosts = [c for c in (reader.fieldnames or [])
                   if c.startswith("craft_") and c not in known]
         if ghosts:
             die("items.csv carries craft column(s) nothing reads: %s — the axes "
-                "are MATERIAL_COLS here and CraftMaterial in craft.h, one fact in "
-                "two places" % ", ".join(ghosts))
+                "are the rows of craft_axes.csv" % ", ".join(ghosts))
+        lost = [c for c in material_cols if c not in (reader.fieldnames or [])]
+        if lost:
+            die("craft_axes.csv names axis column(s) items.csv lacks: %s"
+                % ", ".join(lost))
     return rows
 
 
@@ -115,7 +146,9 @@ def read_sources():
 
 
 def main():
-    items = read_items()
+    axes = read_axes()
+    material_cols = ["craft_" + a[0] for a in axes]
+    items = read_items(material_cols)
     sources = read_sources()
     stations = read_stations()
 
@@ -152,7 +185,7 @@ def main():
     for i, r in enumerate(items):
         who = r["id"]
         comp = []
-        for col in MATERIAL_COLS:
+        for col in material_cols:
             text = (r.get(col) or "").strip()
             v = 0 if not text else int(round(float(text)))
             if not (0 <= v <= 255):
@@ -281,6 +314,15 @@ def main():
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(HEADER % (len(items), total_units,
                            len(sources), learn_total))
+        fh.write("const std::array<const char*, kCraftMaterials> kCraftAxisIds = {{\n")
+        fh.write("\n".join("    %s," % cpp_string(a[0]) for a in axes))
+        fh.write("\n}};\n\n")
+        fh.write("const std::array<const char*, kCraftMaterials> kCraftAxisNames = {{\n")
+        fh.write("\n".join("    %s," % cpp_string(a[1]) for a in axes))
+        fh.write("\n}};\n\n")
+        fh.write("const std::array<std::uint32_t, kCraftMaterials> kCraftAxisPrice = {{\n")
+        fh.write("\n".join("    %du,  // %s" % (a[2], a[0]) for a in axes))
+        fh.write("\n}};\n\n")
         fh.write("const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{\n")
         fh.write("\n".join(recipes))
         fh.write("\n}};\n\n")
@@ -304,15 +346,11 @@ def main():
            len(src_rows), learn_total, zero_rows, OUT_PATH))
 
 
-HEADER = """// GENERATED by tools/gen_craft_table.py from data/items.csv +
-// data/craft_recipes.csv — do not hand-edit. Edit the CSVs and re-run the
-// generator; see [craft.h].
+HEADER = """// GENERATED by tools/gen_craft_table.py from data/craft_axes.csv +
+// data/items.csv + data/craft_recipes.csv — do not hand-edit. Edit the CSVs and
+// re-run the generator; see [craft.h].
 //
-// %d recipes, one per item id, carrying %d authored material units in total.
-// The cost vectors are COPIED from items.csv craft_* columns, not computed here:
-// they are the reference's own
-// ITEM_COMPOSITIONS export (minus the ninth axis, merged into electronics
-// 2026-08-14), and a second derivation would be a second thing to drift.
+// %d recipes, one per item id, carrying %d authored composition units in total.
 //
 // %d knowledge sources teaching %d recipes between them.
 //

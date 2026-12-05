@@ -13,22 +13,12 @@
 
 namespace giga::game {
 
-// порядок осей ниже — контракт сейва и столбцов craft_* items.csv: перестановка молча переоценит всё
+// ось — строка data/craft_axes.csv; генератор отказывает таблице не из 8 строк
 inline constexpr std::size_t kCraftMaterials = 8;
 
-enum class CraftMaterial : std::uint8_t {
-    Mechanics = 0,   // tools, repair, moving parts        896 units over 191 rows
-    Electronics,     // wiring, boards, batteries, NET      456 over  66
-    Consumables,     // paper, fabric, tape, packaging     1103 over 315
-    Bio,             // tissue, slime, fungi, samples       388 over 112
-    Chemical,        // medicine, fuel, reagents            794 over 196
-    Metal,           // metal, ammo bodies, weapons         958 over 132
-    PsiMatter,       // PSI clots, cult / void matter       749 over  32
-    MetaMatter,      // endgame anomaly / VOID material     245 over  10
-    Count
-};
-static_assert(static_cast<std::size_t>(CraftMaterial::Count) == kCraftMaterials,
-              "the enum and the column count are one fact");
+extern const std::array<const char*, kCraftMaterials> kCraftAxisIds;
+extern const std::array<const char*, kCraftMaterials> kCraftAxisNames;
+extern const std::array<std::uint32_t, kCraftMaterials> kCraftAxisPrice;
 
 inline InteractId interact_craft_station(InteractId id) {
     return interact_valid(id) &&
@@ -43,7 +33,7 @@ inline bool interact_disassembles(InteractId id) {
 
 // u8 на ось: наибольшая авторская ось в items.csv — 70, запас почти вчетверо
 struct CraftRecipe {
-    std::uint8_t comp[kCraftMaterials];  //  0..7  cost AND disassembly yield vector
+    std::uint8_t comp[kCraftMaterials];  //  0..7  пропорция осей; количество — craft_cost
     InteractId station;                  //  8..9  строка навеса; kNoInteract — голыми руками
     std::uint8_t flags;                  // 10     kCraftKnownByDefault etc.
 };
@@ -66,8 +56,8 @@ inline const CraftRecipe& craft_recipe(ItemId id) {
     return kCraftTable[static_cast<std::size_t>(item_row(id)) - 1];
 }
 
-// Total material units a recipe costs — which is also what one unit of the item
-// is worth in raw material, since it is one vector read twice.
+// Сборка по оси i — ⌈стоимость · comp_i / Σcomp / цена_i⌉, не меньше 1 у ненулевой оси
+void craft_cost(ItemId id, std::uint32_t* out);
 std::uint32_t craft_cost_total(ItemId id);
 
 inline constexpr std::size_t kCraftSourceMaxRecipes = 9;  // the default row is the widest
@@ -148,11 +138,12 @@ struct CraftResult {
 };
 CraftResult craft_item(CraftingState& st, Inventory& inv, ItemId id, InteractId at);
 
+// Разбор по оси i — половина стоимости той же пропорцией, дробный остаток — жребием
 struct DisassembleResult {
     CraftFail fail = CraftFail::None;
     ItemId item = kInvalidItem;
-    CraftMaterial material = CraftMaterial::Count;  // Count on failure
-    std::uint32_t yield = 0;                        // 1 on success — see above
+    std::uint32_t yield[kCraftMaterials]{};
+    std::uint32_t total = 0;
 };
 DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
                                     InteractId at, std::uint32_t rollKey);
