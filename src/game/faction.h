@@ -45,6 +45,19 @@ inline vec3 faction_color(std::uint16_t faction, std::uint32_t jitterKey) {
     return vec3{clamp01(c.x + j), clamp01(c.y + j), clamp01(c.z + j)};
 }
 
+inline const char* faction_token(Faction f) {
+    switch (f) {
+        case Faction::Citizens:    return "citizens";
+        case Faction::Liquidators: return "liquidators";
+        case Faction::Cultists:    return "cultists";
+        case Faction::Scientists:  return "scientists";
+        case Faction::Wild:        return "wild";
+        case Faction::Own:         return "own";
+        case Faction::Count:       break;
+    }
+    return "?";
+}
+
 inline const char* faction_name(Faction f) {
     switch (f) {
         case Faction::Citizens:    return "\xd0\x96\xd0\xb8\xd0\xbb\xd1\x8c\xd1\x86\xd1\x8b";

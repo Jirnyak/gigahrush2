@@ -8,6 +8,12 @@
 
 #include "ecs/components.h"
 #include "game/combat.h"
+#include "game/effect.h"
+#include "game/faction.h"
+#include "game/floor_catalog.h"
+#include "game/floor_stream.h"
+#include "game/population.h"
+#include "game/save.h"
 #include "game/embody.h"
 #include "game/fast_travel.h"
 #include "game/floor_crates.h"
@@ -1390,6 +1396,286 @@ bool cmd_gear(ConsoleContext& ctx, int, const char* const*, char* out,
 
 } // namespace
 
+namespace {
+
+bool has_player(const ConsoleContext& ctx) {
+    return ctx.ecs != nullptr && ctx.player != entt::null && ctx.ecs->valid(ctx.player) &&
+           ctx.ecs->all_of<Transform>(ctx.player);
+}
+
+Entity nearest_body(const ConsoleContext& ctx, const char* sel, float& dist) {
+    const Registry& reg = *ctx.ecs;
+    const Transform& me = reg.get<Transform>(ctx.player);
+    const bool anyNpc = ieq(sel, "npc");
+    const bool anyMob = ieq(sel, "mob");
+    const MobKind kind = anyNpc || anyMob ? MobKind::Count : mob_kind_from_token(sel);
+    if (!anyNpc && !anyMob && kind == MobKind::Count) return entt::null;
+    Entity best = entt::null;
+    float bestD2 = 0.0f;
+    auto consider = [&](Entity e, const Transform& tr) {
+        if (e == ctx.player || tr.layer != me.layer || reg.any_of<Dead, Corpse>(e)) return;
+        const vec3 d{wrap_delta_f(me.pos.x, tr.pos.x, kWorldExtent),
+                     wrap_delta_f(me.pos.y, tr.pos.y, kWorldExtent),
+                     wrap_delta_f(me.pos.z, tr.pos.z, kWorldExtent)};
+        const float d2 = dot(d, d);
+        if (best == entt::null || d2 < bestD2) {
+            best = e;
+            bestD2 = d2;
+        }
+    };
+    if (anyNpc) {
+        for (auto [e, nr, tr] : reg.view<const NpcRef, const Transform>().each()) consider(e, tr);
+    } else {
+        for (auto [e, mr, tr] : reg.view<const MobRef, const Transform>().each())
+            if (anyMob || mr.kind == static_cast<std::uint8_t>(kind)) consider(e, tr);
+    }
+    dist = std::sqrt(bestD2);
+    return best;
+}
+
+void describe_body(const ConsoleContext& ctx, Entity e, char* buf, std::size_t cap) {
+    const Registry& reg = *ctx.ecs;
+    if (const MobRef* mr = reg.try_get<MobRef>(e)) {
+        std::snprintf(buf, cap, "%s", mob_token(static_cast<MobKind>(mr->kind)));
+    } else if (const NpcRef* nr = reg.try_get<NpcRef>(e);
+               nr != nullptr && ctx.pool != nullptr && ctx.pool->valid(nr->id)) {
+        std::snprintf(buf, cap, "житель #%u (%s)", static_cast<unsigned>(nr->id),
+                      faction_name(static_cast<Faction>(ctx.pool->faction(nr->id) %
+                                                        kFactionCount)));
+    } else {
+        std::snprintf(buf, cap, "тело");
+    }
+}
+
+std::uint32_t complete_body(int argIndex, const char* prefix, const char** out,
+                            std::uint32_t cap) {
+    static const char* const kSel[] = {"self", "npc", "mob"};
+    std::uint32_t n = 0;
+    for (const char* s : kSel)
+        if (n < cap && iprefix(prefix, s)) out[n++] = s;
+    for (std::size_t i = 0; i < kMobKindCount && n < cap; ++i)
+        if (iprefix(prefix, kMobTokens[i])) out[n++] = kMobTokens[i];
+    return n;
+}
+
+bool cmd_pos(ConsoleContext& ctx, int, const char* const*, char* out, std::size_t cap) {
+    if (!has_player(ctx)) {
+        put(out, cap, "pos: no live player");
+        return false;
+    }
+    const Registry& reg = *ctx.ecs;
+    const Transform& tr = reg.get<Transform>(ctx.player);
+    std::uint8_t cx = 0, cy = 0, cz = 0;
+    macro_cell_of(tr.pos, cx, cy, cz);
+    const vec3 g = ctx.stack != nullptr ? ctx.stack->layer(tr.layer).gravity().at(tr.pos)
+                                        : GravityField{}.global;
+    float vt = 0.0f;
+    if (const Velocity* v = reg.try_get<Velocity>(ctx.player)) {
+        const float gl2 = dot(g, g);
+        vt = length(gl2 > 0.0f ? v->v - g * (dot(v->v, g) / gl2) : v->v);
+    }
+    const Controller* c = reg.try_get<Controller>(ctx.player);
+    const GravityAffected* ga = reg.try_get<GravityAffected>(ctx.player);
+    std::snprintf(out, cap,
+                  "pos: этаж %d слой %u | %.2f %.2f %.2f м | клетка %u %u %u | v %.2f м/с "
+                  "(замысел %.2f) | %s",
+                  ctx.currentFloor, static_cast<unsigned>(tr.layer),
+                  static_cast<double>(tr.pos.x), static_cast<double>(tr.pos.y),
+                  static_cast<double>(tr.pos.z), static_cast<unsigned>(cx),
+                  static_cast<unsigned>(cy), static_cast<unsigned>(cz),
+                  static_cast<double>(vt),
+                  static_cast<double>(c != nullptr ? c->moveSpeed : 0.0f),
+                  ga != nullptr && ga->grounded ? "на опоре" : "в воздухе");
+    return true;
+}
+
+bool cmd_goto(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
+              std::size_t cap) {
+    if (argc < 2) {
+        put(out, cap, "usage: goto <cx> <cy> <cz> | goto npc|mob|<mob>");
+        return false;
+    }
+    if (!has_player(ctx) || ctx.stack == nullptr) {
+        put(out, cap, "goto: no live player");
+        return false;
+    }
+    Registry& reg = *ctx.ecs;
+    const LayerId layer = reg.get<Transform>(ctx.player).layer;
+    int cell[3] = {0, 0, 0};
+    char what[64] = "";
+    if (argc >= 4) {
+        for (int i = 0; i < 3; ++i)
+            cell[i] = wrap_macro(static_cast<int>(std::strtol(argv[1 + i], nullptr, 10)));
+    } else {
+        float dist = 0.0f;
+        const Entity target = nearest_body(ctx, argv[1], dist);
+        if (target == entt::null) {
+            if (out && cap)
+                std::snprintf(out, cap, "goto: на слое нет живого тела '%s'", argv[1]);
+            return false;
+        }
+        std::uint8_t tx = 0, ty = 0, tz = 0;
+        macro_cell_of(reg.get<Transform>(target).pos, tx, ty, tz);
+        cell[0] = tx;
+        cell[1] = ty;
+        cell[2] = tz;
+        char who[48];
+        describe_body(ctx, target, who, sizeof who);
+        std::snprintf(what, sizeof what, " к %s за %.0f м", who, static_cast<double>(dist));
+    }
+    const PlacedCell placed = place_body_at_cell(
+        reg, ctx.stack->layer(layer), ctx.player, static_cast<std::uint8_t>(cell[0]),
+        static_cast<std::uint8_t>(cell[1]), static_cast<std::uint8_t>(cell[2]), 4);
+    if (!placed.ok) {
+        if (out && cap)
+            std::snprintf(out, cap, "goto: в клетке %d %d %d и вокруг негде стоять", cell[0],
+                          cell[1], cell[2]);
+        return false;
+    }
+    if (out && cap)
+        std::snprintf(out, cap, "goto%s → клетка %u %u %u%s", what,
+                      static_cast<unsigned>(placed.cx), static_cast<unsigned>(placed.cy),
+                      static_cast<unsigned>(placed.cz), placed.moved ? " (сдвинут к опоре)" : "");
+    return true;
+}
+
+std::uint32_t complete_goto(const ConsoleContext&, int argIndex, const char* prefix,
+                            const char** out, std::uint32_t cap) {
+    return argIndex == 1 ? complete_body(argIndex, prefix, out, cap) : 0;
+}
+
+bool cmd_effect(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
+                std::size_t cap) {
+    if (argc < 2) {
+        put(out, cap, "usage: effect <effects.csv id> [self|npc|mob|<mob>]");
+        return false;
+    }
+    if (!has_player(ctx)) {
+        put(out, cap, "effect: no live player");
+        return false;
+    }
+    EffectId id = kNoEffect;
+    for (std::size_t i = 0; i < kEffectCount; ++i)
+        if (ieq(argv[1], kEffectIds[i])) id = static_cast<EffectId>(i);
+    if (id == kNoEffect) {
+        if (out && cap) std::snprintf(out, cap, "effect: нет строки '%s' в effects.csv", argv[1]);
+        return false;
+    }
+    Entity target = ctx.player;
+    float dist = 0.0f;
+    if (argc >= 3 && !ieq(argv[2], "self")) {
+        target = nearest_body(ctx, argv[2], dist);
+        if (target == entt::null) {
+            if (out && cap)
+                std::snprintf(out, cap, "effect: на слое нет живого тела '%s'", argv[2]);
+            return false;
+        }
+    }
+    char who[48] = "себя";
+    if (target != ctx.player) describe_body(ctx, target, who, sizeof who);
+    if (!effect_apply(*ctx.ecs, target, id, ctx.tick)) {
+        if (out && cap) std::snprintf(out, cap, "effect: %s не принял %s", who, kEffectIds[id]);
+        return false;
+    }
+    if (out && cap)
+        std::snprintf(out, cap, "effect %s (%s) → %s, %u мс", kEffectIds[id], kEffectNames[id],
+                      who, static_cast<unsigned>(kEffectTable[id].durTicks * kSimStepMs));
+    return true;
+}
+
+std::uint32_t complete_effect(const ConsoleContext&, int argIndex, const char* prefix,
+                              const char** out, std::uint32_t cap) {
+    if (argIndex == 2) return complete_body(argIndex, prefix, out, cap);
+    if (argIndex != 1) return 0;
+    std::uint32_t n = 0;
+    for (std::size_t i = 0; i < kEffectCount && n < cap; ++i)
+        if (iprefix(prefix, kEffectIds[i])) out[n++] = kEffectIds[i];
+    return n;
+}
+
+bool cmd_npc(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
+             std::size_t cap) {
+    if (argc < 2) {
+        put(out, cap, "usage: npc <faction> — Tab lists factions");
+        return false;
+    }
+    if (!has_player(ctx) || ctx.pool == nullptr || ctx.stack == nullptr ||
+        ctx.catalog == nullptr || ctx.floors == nullptr || ctx.streamer == nullptr) {
+        put(out, cap, "npc: no live player or floor wiring");
+        return false;
+    }
+    std::size_t f = kFactionCount;
+    for (std::size_t i = 0; i < kFactionCount; ++i)
+        if (ieq(argv[1], faction_token(static_cast<Faction>(i)))) f = i;
+    if (f == kFactionCount) {
+        if (out && cap) std::snprintf(out, cap, "npc: нет фракции '%s'", argv[1]);
+        return false;
+    }
+    const FloorDef* def = ctx.catalog->claimed(ctx.currentFloor);
+    if (def == nullptr || def->kind == FloorKind::Count) {
+        put(out, cap, "npc: у этажа нет модуля");
+        return false;
+    }
+    FloorSpec spec = floor_spec(def->kind);
+    spec.population = 1;
+    for (std::uint8_t& m : spec.factionMix) m = 0;
+    spec.factionMix[f < kSocietyCount ? f : 0] = 1;
+    NpcPool& pool = *ctx.pool;
+    const NpcId id = seed_floor_from_spec(
+        pool, ctx.currentFloor, spec,
+        static_cast<std::uint32_t>(ctx.tick) * 0x9e3779b9u ^ 0x6e7063u);
+    if (id == kInvalidNpc) {
+        put(out, cap, "npc: пул записей полон");
+        return false;
+    }
+    if (f == kFactionOwn) pool.faction(id) = kFactionOwn;
+
+    Registry& reg = *ctx.ecs;
+    const Transform& me = reg.get<Transform>(ctx.player);
+    const LayerId layer = me.layer;
+    const CameraTag* cam = reg.try_get<CameraTag>(ctx.player);
+    const vec3 fwd = cam != nullptr ? camera_forward(cam->yaw, 0.0f) : vec3{1.0f, 0.0f, 0.0f};
+    std::uint8_t cx = 0, cy = 0, cz = 0;
+    macro_cell_of(me.pos + fwd * kCellSize, cx, cy, cz);
+    pool.cx(id) = cx;
+    pool.cy(id) = cy;
+    pool.cz(id) = cz;
+    const Entity e = embody(reg, pool, id, layer);
+    const PlacedCell placed =
+        e != entt::null ? place_body_at_cell(reg, ctx.stack->layer(layer), e, cx, cy, cz, 3)
+                        : PlacedCell{};
+    if (!placed.ok) {
+        if (e != entt::null) reg.destroy(e);
+        pool.set_embodied(id, false);
+        put(out, cap, "npc: перед камерой негде стоять — запись осталась без тела");
+        return false;
+    }
+    pool.cx(id) = placed.cx;
+    pool.cy(id) = placed.cy;
+    pool.cz(id) = placed.cz;
+    ctx.streamer->add_body(*ctx.floors, ctx.currentFloor, e);
+    char who[48];
+    describe_body(ctx, e, who, sizeof who);
+    if (out && cap)
+        std::snprintf(out, cap, "npc: %s → клетка %u %u %u", who,
+                      static_cast<unsigned>(placed.cx), static_cast<unsigned>(placed.cy),
+                      static_cast<unsigned>(placed.cz));
+    return true;
+}
+
+std::uint32_t complete_npc(const ConsoleContext&, int argIndex, const char* prefix,
+                           const char** out, std::uint32_t cap) {
+    if (argIndex != 1) return 0;
+    std::uint32_t n = 0;
+    for (std::size_t i = 0; i < kFactionCount && n < cap; ++i) {
+        const char* t = faction_token(static_cast<Faction>(i));
+        if (iprefix(prefix, t)) out[n++] = t;
+    }
+    return n;
+}
+
+} // namespace
+
 bool console_register_defaults(Console& con) {
     bool ok = true;
     ok &= con.add({"help", "help", "list every command", cmd_help, nullptr});
@@ -1471,6 +1757,18 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"perk", "perk [id]",
                    "list perks and points, or take one for the camera holder",
                    cmd_perk, complete_perk});
+    ok &= con.add({"pos", "pos",
+                   "print the camera body's floor, position, cell and speed",
+                   cmd_pos, nullptr});
+    ok &= con.add({"goto", "goto <cx> <cy> <cz> | goto npc|mob|<mob>",
+                   "move the camera body to a cell, or beside the nearest live body",
+                   cmd_goto, complete_goto});
+    ok &= con.add({"effect", "effect <id> [self|npc|mob|<mob>]",
+                   "apply an effects.csv row to yourself or the nearest body",
+                   cmd_effect, complete_effect});
+    ok &= con.add({"npc", "npc <faction>",
+                   "seed one resident of a faction on this floor, a cell ahead",
+                   cmd_npc, complete_npc});
     return ok;
 }
 

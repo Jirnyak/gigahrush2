@@ -40,10 +40,14 @@
 | `perk [id]`, `attr <имя>` | `take_perk`, `spend_attr_point` | `perks.csv` | есть |
 | `sphere <материал> [r]`, `carve [r] [p]` | цикл оболочки / `carve_sphere` | `materials.csv` | есть; `sphere` — без двери ядра |
 | `wait <тики>` | счётчик сценария | — | есть (2026-12-05) |
-| `pos`, `goto …`, `effect <строка>`, `npc <фракция>` | линия Б | `effects.csv`, фракции | линия Б, в работе |
+| `pos` | печать тела с камерой: этаж, место, клетка, скорость (факт и замысел), опора | — | есть (2026-12-05) |
+| `goto <cx> <cy> <cz>`, `goto npc\|mob\|<моб>` | `place_body_at_cell` (опора рядом), цель — ближайшее живое тело слоя | `mobs.csv` | есть (2026-12-05) |
+| `effect <строка> [self\|npc\|mob\|<моб>]` | `effect_apply` | `effects.csv` | есть (2026-12-05) |
+| `npc <фракция>` | `seed_floor_from_spec` (запись по модулю этажа) → `embody` → `place_body_at_cell` → `FloorStreamer::add_body` | фракции по `faction_token` (`citizens` … `own`) | есть (2026-12-05); тело — клеткой перед камерой |
 | `answer <n>` | заявка выбора ответа разговора | `dialogue_answers.csv` | с З8 |
 
-Tab дополняет имена строк у `prop`, `crate`, `give`, `drop`, `use`, `spawn`, `perk`.
+Tab дополняет имена строк у `prop`, `crate`, `give`, `drop`, `use`, `spawn`, `perk`, `goto`,
+`effect`, `npc`.
 
 ## 3. Очередь (по тому, что блокирует стенды)
 

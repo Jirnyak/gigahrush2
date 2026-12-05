@@ -16,6 +16,7 @@ class FloorRegistry;
 class FloorCatalog;
 class NpcPool;
 class EventBus;
+class FloorStreamer;
 struct FastTravelState;
 struct ItemInstances;
 
@@ -93,6 +94,8 @@ struct ConsoleContext {
     // Out: one-shot action requests (ConsoleRequest bits). The app drains them
     // once per frame with take_requests() at its safe point.
     std::uint32_t requestBits = 0;
+
+    FloorStreamer* streamer = nullptr;
 
     std::uint32_t take_requests() {
         const std::uint32_t bits = requestBits;

@@ -2543,6 +2543,7 @@ int main(int argc, char** argv) {
         consoleCtx.fastTravel = &fastTravel;
         consoleCtx.godWanted = &godWanted;   // Б4: неуязвимость переживает тело
         consoleCtx.instances = &g_itemInstances;
+        consoleCtx.streamer = &streamer;
     };
     auto project_god_onto_body = [&]() {
         if (godWanted && reg.valid(player) && !reg.all_of<game::GodMode>(player))
