@@ -679,8 +679,7 @@ static void test_rpg_combat_wire() {
         CHECK(fist.cooldownMs >= 1);
 
         const std::int16_t hp0 = reg.get<MobRef>(mob).hp;
-        CHECK(player_melee_step(reg, pool, bus, layer, dt, /*wantsAttack=*/true,
-                                /*tick=*/1u) == true);
+        CHECK(swing_hand(reg, pool, layer, /*tick=*/1u) == 1u);
         CHECK(reg.get<MobRef>(mob).hp ==
               hp0 - static_cast<std::int16_t>(fist.dmg));
         CHECK(acting_what(reg.get<Acting>(self), ActSlot::Body, 1u) == kActSwing);
@@ -740,8 +739,7 @@ static void test_rpg_combat_wire() {
         CHECK(expectCd >= 1u);
 
         const std::int16_t hp0 = reg.get<MobRef>(mob).hp;
-        CHECK(player_melee_step(reg, pool, bus, layer, dt, /*wantsAttack=*/true,
-                                /*tick=*/1u) == true);
+        CHECK(swing_hand(reg, pool, layer, /*tick=*/1u) == 1u);
         CHECK(reg.get<MobRef>(mob).hp == hp0 - expectDmg);
         CHECK(act_slot(reg.get<Acting>(self), ActSlot::Body).durTicks ==
               ms_to_ticks(static_cast<std::uint32_t>(expectCd)));
@@ -877,7 +875,7 @@ static void test_rpg_possess_transfer() {
     CHECK(to != entt::null);
     CHECK(reg.all_of<RpgStats>(from));
     CHECK(reg.all_of<RpgStats>(to));
-    CHECK(!reg.all_of<PlayerMelee>(from));
+    CHECK(reg.all_of<PlayerMelee>(from) && reg.get<PlayerMelee>(from).kills == 0);
     CHECK(!reg.all_of<PlayerRanged>(from));
 
     {
@@ -890,7 +888,7 @@ static void test_rpg_possess_transfer() {
         rs.attr[static_cast<std::size_t>(Attr::Agi)] = 9;
         rs.attr[static_cast<std::size_t>(Attr::Int)] = 7;
     }
-    reg.emplace<PlayerMelee>(from, PlayerMelee{/*kills=*/99});
+    reg.get<PlayerMelee>(from).kills = 99;
     {
         PlayerRanged pr{};
         pr.hand[0].magCount = 12;

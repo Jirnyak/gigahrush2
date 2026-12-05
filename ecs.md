@@ -69,13 +69,13 @@ entity; `camera` reads the view off it; `controller` and `physics` move it.
   1. `input.apply` (when active controller exists)
   2. AI & controller: `ai_panic_publish_step` → `perceive_step` →
      `ai_step` → `ai_equip_step` → `controller_step` → `samosbor_step` →
-     `ai_patrol_step` → `serve_step` → `place_errand_step` →
-     `wander_step` → `faction_feud_step` → `guide_step` → `look_step` →
+     `ai_fight_step` → `ai_patrol_step` → `serve_step` → `place_errand_step` →
+     `wander_step` → `guide_step` → `look_step` →
      `door_crowd_step`
   3. Physics, bodies & impacts: `physics_step` → `gait_step` →
      `rigid_body_step` → `attachment_reaper_step` → `impact_damage_step`
   4. Combat, actions, charges & world mutations: `ranged_step` →
-     `hand_switch_step` → `player_throw_step` → `player_melee_step` →
+     `hand_switch_step` → `player_throw_step` → `swing_step` →
      `mob_attack_step` → `projectile_step` → `charge_step`. Every geometry
      writer (carve, door, medium, brush, judges — not only charges) pays its
      debt through the one door `geometry_changed`: `patch_emitter_field` first,

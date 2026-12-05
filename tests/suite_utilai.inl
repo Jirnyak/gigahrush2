@@ -1594,9 +1594,8 @@ static void test_utilai_all() {
 
         MacroGrid grid;
         Field<float> danger(0.0f);
-        const FactionRelations base = kBaseFactionMatrix;
 
-        // 16a: Armed Liquidator sees a hostile Wild within kFeudRadius -> IntentCombat.
+        // 16a: Armed Liquidator sees a hostile Wild -> IntentCombat.
         {
             Registry reg;
             NpcPool pool;
@@ -1670,8 +1669,7 @@ static void test_utilai_all() {
             CHECK(reg.get<AiBrain>(liq).currentIntent == IntentCombat);
         }
 
-        // 16d: End-to-end IntentCombat <-> faction_feud_step: non-combat AiBrain suppresses feud;
-        // IntentCombat allows feud to land hits.
+        // 16d: решение «бой» без ствола — замах дверью любого тела; тело при деле не дерётся
         {
             Registry reg;
             NpcPool pool;
@@ -1682,41 +1680,34 @@ static void test_utilai_all() {
             reg.get<Transform>(wld).pos.x += 1.0f; // inside unarmed/melee reach
             pool.inventory(liqId).slots[0] = ItemSlot{anyMelee, 1};
             CHECK(ai_init(reg, kLayer) == 2u);
+            CHECK(equip_item(pool.inventory(liqId), reg.get_or_emplace<Equipped>(liq), 0));
+            reg.emplace<Senses>(liq, Senses{wld, 1.0f, 1u, 0u, 1u});
+            auto brawl = [&](std::uint64_t from, std::uint64_t n) {
+                std::uint32_t hits = 0;
+                for (std::uint64_t t = from; t < from + n; ++t) {
+                    reg.emplace_or_replace<Aim>(
+                        liq, Aim{reg.get<Transform>(wld).pos,
+                                 static_cast<std::uint32_t>(t)});
+                    (void)ai_fight_step(reg, pool, kLayer, t, nullptr, nullptr, nullptr);
+                    (void)look_step(reg, kLayer, steer_frame_of(nullptr), t);
+                    hits += swing_step(reg, pool, nullptr, kLayer, t);
+                }
+                return hits;
+            };
 
-            // Find an active fight-licence window for `liq`.
-            const std::uint32_t key = static_cast<std::uint32_t>(entt::to_integral(liq));
-            std::uint64_t open = 0;
-            bool prev = npc_seeks_fight(key, 0);
-            for (std::uint64_t t = 1; t < kFeudEpochTicks * 4096u; ++t) {
-                const bool cur = npc_seeks_fight(key, t);
-                if (cur && !prev) { open = t; break; }
-                prev = cur;
-            }
-            CHECK(open != 0u);
-
-            // With AiBrain committed to IntentWork, liq refuses to brawl (and wld is also
-            // suppressed when set to IntentWork).
             reg.get<AiBrain>(liq).currentIntent = IntentWork;
             reg.get<AiBrain>(wld).currentIntent = IntentWork;
-            std::uint32_t suppressedHits = 0;
-            for (std::uint64_t t = open; t < open + 200u; ++t)
-                suppressedHits += faction_feud_step(reg, pool, base, kLayer, t);
-            CHECK(suppressedHits == 0u);
+            CHECK(brawl(1u, 200u) == 0u);
             CHECK(pool.hp(wldId) == 100);
 
-            // Now run ai_step: liq perceives wld (Senses) and picks IntentCombat.
-            reg.emplace<Senses>(liq, Senses{wld, 1.0f, 1u, 0u, 1u});
             AiConfig cfg;
             cfg.enabled = true;
             cfg.rethinkBaseSec = 0.0f;
             cfg.rethinkSpreadSec = 0.0f;
             ai_step(reg, pool, &danger, grid, kLayer, 0.0, kSimDt, cfg, nullptr,
-                    nullptr, nullptr, nullptr, open);
+                    nullptr, nullptr, nullptr, 300u);
             CHECK(reg.get<AiBrain>(liq).currentIntent == IntentCombat);
-            std::uint32_t combatHits = 0;
-            for (std::uint64_t t = open; t < open + 400u; ++t)
-                combatHits += faction_feud_step(reg, pool, base, kLayer, t);
-            CHECK(combatHits > 0u);
+            CHECK(brawl(300u, 400u) > 0u);
             CHECK(pool.hp(wldId) < 100);
         }
     }

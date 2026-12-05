@@ -147,6 +147,7 @@ void take_camera(Registry& reg, NpcPool& pool, Entity e, NpcId id) {
     reg.emplace_or_replace<CameraTag>(e, cam);
     reg.emplace_or_replace<Controller>(e,
                                        Controller{kWalkSpeedMps, {0, 0, 0}, false});
+    (void)reg.get_or_emplace<PlayerMelee>(e);
     pool.set_player(id, true);
 }
 

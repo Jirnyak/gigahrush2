@@ -252,6 +252,9 @@ inline constexpr float kMeleeFacingDot = 0.35f;
 // надбавка на габарит тела, не баф оружия: без неё метровый кулак не дотянулся бы до крупного тела
 inline constexpr float kMeleeReachSlack = 0.9f;   // metres
 
+struct MeleeDef;
+float melee_reach(const MeleeDef& w);
+
 inline constexpr float kProjGravity = 6.0f;        // m/s^2
 inline constexpr std::uint16_t kProjTtlMs = 4000;
 inline constexpr float kProjHitRadius = 0.75f;     // metres
@@ -450,12 +453,15 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                           const GravityField* gravity = nullptr,
                           BoiTally* boi = nullptr);
 
-bool player_melee_step(Registry& reg, NpcPool& pool, EventBus& bus, LayerId layer,
-                       float dt, bool wantsAttack, std::uint64_t tick,
-                       const MacroGrid* grid = nullptr,
-                       CarveProposalQueue* carves = nullptr,
-                       ParticleBurstQueue* particles = nullptr,
-                       const GravityField* gravity = nullptr);
+const MeleeDef& held_melee(const Inventory* inv, const Equipped* eq);
+
+std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
+                         LayerId layer, std::uint64_t tick,
+                         const MacroGrid* grid = nullptr,
+                         CarveProposalQueue* carves = nullptr,
+                         ParticleBurstQueue* particles = nullptr,
+                         const GravityField* gravity = nullptr,
+                         BoiTally* boi = nullptr);
 
 // Current/maximum HP of an entity, wherever its HP lives. Returns false if it
 // holds none. For HUD and tests.

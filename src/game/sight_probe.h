@@ -12,7 +12,6 @@
 #include "ecs/registry.h"
 #include "game/combat.h"
 #include "game/embody.h"
-#include "game/faction_relations.h"
 #include "game/guide.h"
 #include "game/investigate.h"
 #include "game/light_vis_bake.h"
@@ -33,7 +32,7 @@ namespace giga::game {
 
 enum class SightWho : std::uint8_t {
     Monster = 0,  // MobRef: радиус из поведения
-    Resident,     // NpcRef без камеры: радиус вражды
+    Resident,     // NpcRef без камеры: радиус зрения строки восприятия
     Human,        // носитель камеры: радиус свидетеля
     Count
 };
@@ -50,8 +49,6 @@ GIGA_TABLE_BY_ENUM(kSightWhoRows, &SightWhoRow::who, kSightWhoCount);
 
 inline constexpr float kSightMovingMps = kWalkSpeedMps * 0.01f;
 
-// Сегодняшний радиус обнаружения наблюдателя — ТРИ разных закона, по одному на
-// класс, и это перепись дерева, а не выбор прибора.
 inline float sight_radius_today(SightWho who, const MobRef* mr) {
     if (who == SightWho::Monster && mr != nullptr &&
         static_cast<std::size_t>(mr->kind) < kMobKindCount)
@@ -59,7 +56,6 @@ inline float sight_radius_today(SightWho who, const MobRef* mr) {
             static_cast<MobBehaviour>(
                 mob_def(static_cast<MobKind>(mr->kind)).behaviour),
             kAggroRadius);
-    if (who == SightWho::Resident) return kFeudRadius;
     return kWitnessSightM;
 }
 

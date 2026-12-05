@@ -235,7 +235,7 @@ growing per visit.
   moves).** On the live floor each embodied NPC runs a **utility-AI**: 0..100 needs
   decay (`40 B` `Needs`), `perceive_step` fills `Senses`, a pure scorer ranks 13
   intents, argmax + hysteresis picks one, and per-frame steering passes (`ai_step`,
-  `ai_patrol_step`, `place_errand_step`, `faction_feud_step`, `perceive_step`,
+  `ai_patrol_step`, `place_errand_step`, `ai_fight_step`, `perceive_step`,
   `wander_step`) submit ranked `Steer` claims to the single horizontal `Velocity`
   writer `guide_step` ([src/game/guide.h](src/game/guide.h)). Re-plan cadence
   is an identity-hash stagger, so the crowd spreads across frames with no

@@ -371,10 +371,14 @@ re-plan **cadence** and the identity **stagger** are the driver's job — see §
   1. `perceive_step` ([src/game/perceive.h](src/game/perceive.h), заменивший
      снесённый `investigate_step`) заполняет `Senses` и подаёт заявки
      `SteerRank::Chase` / `SteerRank::Noise` через `steer_pursue`;
-  2. `faction_feud_step` ([src/game/faction_relations.h](src/game/faction_relations.h))
-     больше не пишет `Velocity` напрямую — при боевом интенте
-     (`AiBrain::currentIntent == IntentCombat`) она подаёт `SteerRank::Fight`
-     через `target_hold()` или `steer_pursue` (`kFeudSpeed = kRunSpeedMps`).
+  2. `ai_fight_step` ([src/game/ai.h](src/game/ai.h)) — при боевом интенте
+     (`AiBrain::currentIntent == IntentCombat`), видимом враге (`Senses.foe`) и
+     свежем `Aim` подаёт `SteerRank::Fight` КАЖДЫЙ тик: заряженный ствол —
+     `target_hold()` + курок его руки; без ствола, но с рукой «ударить» —
+     `steer_pursue` бегом (`kRunSpeedMps`) до досягаемости оружия (упёрся
+     пеленг — `target_hold()`, бросил дозор — заявки нет), там `target_hold()` +
+     курок рук «ударить». Удар исполняет дверь замаха любого тела `swing_step`
+     ([src/game/combat.h](src/game/combat.h)) — та же, что у игрока.
   Единственным писателем горизонтальной скорости агентов остаётся `guide_step`.
 - **Ось гравитации не трогается НИКОГДА** — её владелец `physics_step`
   ([gravity.md](gravity.md)), какой бы осью она ни была. Это выражено

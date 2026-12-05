@@ -113,6 +113,15 @@ inline std::uint32_t fire_hands(Registry& reg, NpcPool& pool, LayerId layer,
     return ranged_step(reg, pool, layer, dt, tick, noise);
 }
 
+inline std::uint32_t swing_hand(Registry& reg, NpcPool& pool, LayerId layer,
+                                std::uint64_t tick, const MacroGrid* grid = nullptr,
+                                CarveProposalQueue* carves = nullptr) {
+    for (auto e : reg.view<const CameraTag, const Transform>())
+        if (reg.get<const Transform>(e).layer == layer) hand_trigger(reg, e, tick, 1u);
+    (void)look_step(reg, layer, steer_frame_of(nullptr), 0);
+    return swing_step(reg, pool, nullptr, layer, tick, grid, carves);
+}
+
 #include "suite_props_game.inl"
 #include "suite_needs.inl"
 #include "suite_noise.inl"
@@ -601,7 +610,7 @@ static void test_elevator() {
     reg.get<Controller>(p).fly = true;
 
     CHECK(!reg.all_of<PlayerRanged>(p));
-    CHECK(!reg.all_of<PlayerMelee>(p));
+    CHECK(reg.all_of<PlayerMelee>(p) && reg.get<PlayerMelee>(p).kills == 0);
     {
         PlayerRanged pr{};
         pr.hand[0].magCount = 12;
@@ -609,7 +618,7 @@ static void test_elevator() {
         pr.shots = 7;
         pr.hits = 3;
         reg.emplace<PlayerRanged>(p, pr);
-        reg.emplace<PlayerMelee>(p, PlayerMelee{/*kills=*/99});
+        reg.get<PlayerMelee>(p).kills = 99;
     }
 
     CHECK(reg.all_of<RpgStats>(p)); // embody_as_player always attaches
@@ -3267,7 +3276,6 @@ static void test_grenade() {
         Inventory& inv = pool.inventory(tid);
         inv.slots[0] = ItemSlot{gren, 3};
 
-        player_melee_step(reg, pool, bus, layer, dt, /*wantsAttack=*/false, 0u);
         CHECK(reg.all_of<PlayerMelee>(me));
         CHECK(reg.get<PlayerMelee>(me).kills == 0);
 

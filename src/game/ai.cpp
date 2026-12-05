@@ -836,8 +836,11 @@ void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,
 }
 
 std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
-                            std::uint64_t tick) {
+                            std::uint64_t tick, const ZoneNav* zones,
+                            const GravityField* gravity, const MacroGrid* grid) {
     const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
+    const GravityFrame gf = steer_frame_of(gravity);
+    const SteerGround ground = steer_ground_of(grid, gravity);
     steer_pool_warm(reg);
     (void)reg.storage<HandTrigger>();
     std::uint32_t triggered = 0;
@@ -861,7 +864,33 @@ std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
             if (hand_verb(it) == HandVerb::Shoot && gun_loaded(reg, inv, e, it))
                 sockets = static_cast<std::uint8_t>(sockets | (1u << h));
         }
-        if (sockets == 0) continue;
+        if (sockets == 0) {
+            const Transform* ft = reg.try_get<const Transform>(foe);
+            if (ft == nullptr || ft->layer != layer) continue;
+            for (int h = 0; h < 2; ++h)
+                if (hand_verb(equipped_hand(inv, eq, h == 1)) == HandVerb::Swing)
+                    sockets = static_cast<std::uint8_t>(sockets | (1u << h));
+            if (sockets == 0) continue;
+            const vec3 pos = view.get<const Transform>(e).pos;
+            const vec3 toFoe = wrap_delta3(pos, ft->pos, kWorldExtent);
+            const float reach = melee_reach(held_melee(&inv, &eq));
+            if (toFoe.x * toFoe.x + toFoe.y * toFoe.y + toFoe.z * toFoe.z >
+                reach * reach) {
+                Target walk = target_hold();
+                if (!steer_pursue(reg, e, zones, gf, ground, pos, toFoe, toFoe,
+                                  kRunSpeedMps, SteerRank::Fight, walk)) {
+                    const RoomId here =
+                        zones != nullptr
+                            ? zone_of_body(*zones, cell_of_metres(pos.x),
+                                           cell_of_metres(pos.y), cell_of_metres(pos.z))
+                            : kNoRoom;
+                    if (steer_quit(reg, e, SteerRank::Fight, here)) continue;
+                }
+                // пеленг упёрся без отказа дозора — держать место: заявка, пропущенная на тик, рвёт деяние и списывает цену заново
+                steer_claim(reg, e, tick, SteerRank::Fight, walk);
+                continue;
+            }
+        }
         if (!steer_claim(reg, e, tick, SteerRank::Fight, target_hold())) continue;
         hand_trigger(reg, e, tick, sockets);
         ++triggered;

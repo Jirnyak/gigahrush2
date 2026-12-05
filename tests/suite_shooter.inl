@@ -125,32 +125,6 @@ void empty_bag_never_fires() {
     CHECK(reg.view<const Projectile>().empty());
 }
 
-void feud_spawns_no_bullets() {
-    const RangedDef* def = nullptr;
-    const ItemId gun = pick_rifle(def);
-    if (def == nullptr) return;
-    Registry reg;
-    NpcPool pool;
-    pool.init();
-    const FactionRelations base = kBaseFactionMatrix;
-    NpcId a = 0, b = 0;
-    const vec3 home{40.0f, 40.0f, 4.0f};
-    const Entity wld = faction2::make_body(reg, pool, Faction::Wild, home, 100, a);
-    faction2::make_body(reg, pool, Faction::Citizens,
-                        vec3{home.x + 5.0f, home.y, home.z}, 100, b);
-    Inventory& inv = pool.inventory(a);
-    inv.slots[0] = ItemSlot{gun, 1};
-    Equipped eq;
-    CHECK(equip_hand(inv, eq, 0u, /*right=*/false));
-    reg.emplace_or_replace<Equipped>(wld, eq);
-    const std::uint64_t open = faction2::first_licensed_window(
-        static_cast<std::uint32_t>(entt::to_integral(wld)));
-    CHECK(open != 0);
-    for (std::uint64_t t = open; t < open + 400u; ++t)
-        faction_feud_step(reg, pool, base, faction2::kLayer, t);
-    CHECK(reg.view<const Projectile>().empty());
-}
-
 std::int32_t bag_value(const Inventory& inv) {
     std::int32_t v = 0;
     for (const ItemSlot& sl : inv.slots)
@@ -474,7 +448,6 @@ static void test_shooter_all() {
     test_projectile_one_integrator();
     shooter_test::resident_fires_through_the_one_door();
     shooter_test::empty_bag_never_fires();
-    shooter_test::feud_spawns_no_bullets();
     shooter_test::loot_law_spends_honestly();
     shooter_test::loot_law_zero_means_never();
     shooter_test::loot_law_is_deterministic();

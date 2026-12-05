@@ -20,7 +20,6 @@
 
 # --- ступень тел → ступень фракций (L7 -> L8) ---
 up src/game/perceive.cpp faction_relations  # «враг ли» прямым чтением матрицы — срез с Ш3
-up src/game/sight_probe.h faction_relations # kFeudRadius — радиус вражды, прибор
 
 # --- навесы и пропы → тела, зоны (L4/L5 -> L6/L7) ---
 up src/game/container.cpp room_supply       # хук запаса supply_item_at → факт в шину
@@ -42,7 +41,6 @@ cycle combat
 cycle container
 cycle embody
 cycle encumbrance
-cycle faction_relations
 cycle guide
 cycle hunt
 cycle impact

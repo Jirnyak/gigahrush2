@@ -1925,7 +1925,6 @@ int main(int argc, char** argv) {
     macroSim.init();
     game::FactionRelations factionRel = game::kBaseFactionMatrix;
     game::RelationTick relTick{};   // last drain's tallies, for the HUD
-    std::uint32_t feudHits = 0;     // running total of NPC-vs-NPC hits that landed
     game::BoiTally boiWindow{};
     game::EventBus bus;
     bus.init();
@@ -2918,7 +2917,6 @@ int main(int argc, char** argv) {
         macroStats = game::MacroStats{};
         factionRel = game::kBaseFactionMatrix;
         relTick = game::RelationTick{};
-        feudHits = 0;
         boiWindow = game::BoiTally{};
         bus.init();
         chron.init();
@@ -6015,7 +6013,8 @@ int main(int argc, char** argv) {
                     }
                 }
                 // до serve_step: заявку боя деяние обязано увидеть в том же тике, иначе тело ест и дерётся разом
-                game::ai_fight_step(reg, pool, activeLayer, simTick);
+                game::ai_fight_step(reg, pool, activeLayer, simTick, &nav.zones(),
+                                    &activeWorld.gravity(), &activeWorld.grid());
                 const auto profPatrolT0 = prof_now();
                 patrolTick = game::ai_patrol_step(
                     reg, nav.zones(), activeLayer, &activeWorld.gravity(),
@@ -6067,15 +6066,6 @@ int main(int argc, char** argv) {
                 prof_add(kProfWander, profWanderT0);
                 if (steerProbeOn)
                     game::steer_probe_after(reg, game::SteerLink::Walk, steerProbe);
-
-                // До guide_step: заявку драки исполняет писатель этого тика; до физики: досягаемость до шага
-                {
-                    const std::uint32_t feudLanded = game::faction_feud_step(
-                        reg, pool, factionRel, activeLayer, simTick,
-                        &activeWorld.gravity(), &nav.zones(), &activeWorld.grid());
-                    feudHits += feudLanded;
-                    boiWindow.swings += feudLanded;
-                }
 
                 const auto profGuideT0 = prof_now();
                 guideTick = game::guide_step(reg, nav.zones(), activeLayer,
@@ -6314,7 +6304,6 @@ int main(int argc, char** argv) {
 
                 }
                 if (steerProbeOn) {
-                    game::steer_probe_after(reg, game::SteerLink::Feud, steerProbe);
                     game::steer_probe_end(reg, steerProbe);
                     if (steerProbe.ticks - steerProbeLastPrint >= 250) {
                         steerProbeLastPrint = steerProbe.ticks;
@@ -7222,6 +7211,26 @@ int main(int argc, char** argv) {
                     if (cb.carrier != player) continue;
                     (cb.hand != 0 ? carriedR : carriedL) = true;
                 }
+                combatCarves.clear();
+                if (reg.valid(player) && shell.playing() && (handL || handR))
+                    game::hand_trigger(
+                        reg, player, simTick,
+                        static_cast<std::uint8_t>((handL ? 1u : 0u) |
+                                                  (handR ? 2u : 0u)));
+                game::ranged_step(reg, pool, activeLayer, kSimDt, simTick,
+                                  &noiseField,
+                                  &stack.layer(activeLayer).gravity(),
+                                  &boiWindow);
+                game::hand_switch_step(reg, pool, simTick);
+                game::player_throw_step(reg, pool, activeLayer, throwHandL,
+                                        throwHandR, throwWanted, simTick);
+                throwWanted = false;
+                const auto profCombatT0 = prof_now();
+                game::swing_step(reg, pool, &bus, activeLayer, simTick,
+                                 &stack.layer(activeLayer).grid(), &combatCarves,
+                                 &particleBursts,
+                                 &stack.layer(activeLayer).gravity(), &boiWindow);
+                // сброс пропа — после замаха: клик, выпустивший ношу, той же рукой не бьёт
                 {
                     static bool prevAtk = false, prevRmb = false;
                     const bool atkEdge = handL && !prevAtk;
@@ -7239,33 +7248,6 @@ int main(int argc, char** argv) {
                             game::drop_carried(reg, player, pfwd, 6.0f, 1);
                     }
                 }
-                // Бьёт рука с вербом «ударить» и без пропа.
-                const bool meleeWanted =
-                    (handL && verbL == game::HandVerb::Swing && !carriedL) ||
-                    (handR && verbR == game::HandVerb::Swing && !carriedR);
-                combatCarves.clear();
-                if (reg.valid(player) && shell.playing() && (handL || handR))
-                    game::hand_trigger(
-                        reg, player, simTick,
-                        static_cast<std::uint8_t>((handL ? 1u : 0u) |
-                                                  (handR ? 2u : 0u)));
-                game::ranged_step(reg, pool, activeLayer, kSimDt, simTick,
-                                  &noiseField,
-                                  &stack.layer(activeLayer).gravity(),
-                                  &boiWindow);
-                game::hand_switch_step(reg, pool, simTick);
-                game::player_throw_step(reg, pool, activeLayer, throwHandL,
-                                        throwHandR, throwWanted, simTick);
-                throwWanted = false;
-                const auto profCombatT0 = prof_now();
-                game::player_melee_step(
-                    reg, pool, bus, activeLayer, kSimDt,
-                    // Бьёт рука без верб-предмета (two-hands.md): кнопка
-                    // руки с гранатой/стволом кулаком не машет.
-                    meleeWanted && shell.playing(), simTick,
-                    &stack.layer(activeLayer).grid(), &combatCarves,
-                    &particleBursts,
-                    &stack.layer(activeLayer).gravity());
                 meleeHits += game::mob_attack_step(reg,
                                    stack.layer(activeLayer).grid(),
                                    pool, bus, activeLayer,
@@ -7917,10 +7899,10 @@ int main(int argc, char** argv) {
                             macroStats.birthsBlocked != 0
                                 ? "  (RESERVE FLOOR: births refused)"
                                 : "");
-                ImGui::Text("day %.1f | macro tick %llu | feud hits %u | "
+                ImGui::Text("day %.1f | macro tick %llu | "
                             "relations %u kills / %u shifts",
                             macroSim.day(),
-                            static_cast<unsigned long long>(macroStats.tick), feudHits,
+                            static_cast<unsigned long long>(macroStats.tick),
                             relTick.kills, relTick.changes);
                 {
                     game::RoomId prid = game::kNoRoom;

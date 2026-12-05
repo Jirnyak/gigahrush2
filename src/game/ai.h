@@ -475,7 +475,8 @@ void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,
                    std::uint64_t tick);
 
 std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
-                            std::uint64_t tick);
+                            std::uint64_t tick, const ZoneNav* zones,
+                            const GravityField* gravity, const MacroGrid* grid);
 
 struct BoiCensus {
     std::uint32_t bodies = 0;

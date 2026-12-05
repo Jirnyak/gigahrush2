@@ -92,7 +92,7 @@
 
 `guide_step` — единственный писатель горизонтальной `Velocity` агентов
 (пропускает `Decider::Human` и `Decider::None`, отбирая заявки по рангу
-`SteerRank`: `None < Walk < Noise < Chase < Feud < Errand < Patrol < Flee` со
+`SteerRank`: `None < Walk < Noise < Chase < Errand < Patrol < Fight < Flee` со
 срок-тиком в `Steer`):
 
 - **`steer_to_zone`:** единая дверь шага к зоне — зовёт `zone_walk_dir`,

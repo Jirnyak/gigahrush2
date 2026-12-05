@@ -1588,7 +1588,6 @@ static void test_behaviours_all() {
     }
 
     {
-        EventBus bus18;
         const MeleeDef& fist = unarmed_melee();
         CHECK(fist.dmg >= 1);
 
@@ -1607,9 +1606,7 @@ static void test_behaviours_all() {
             regB.get<MobRef>(pan).hp = 500;
             regB.get<MobRef>(pan).maxHp = 500;
             const std::int16_t hp0 = regB.get<MobRef>(pan).hp;
-            CHECK(player_melee_step(regB, poolB, bus18, layer, 0.016f,
-                                    /*wantsAttack=*/true, /*tick=*/1u,
-                                    &grid, /*carves=*/nullptr) == true);
+            CHECK(swing_hand(regB, poolB, layer, /*tick=*/1u, &grid) == 1u);
             const std::int16_t applied =
                 static_cast<std::int16_t>(hp0 - regB.get<MobRef>(pan).hp);
             const int expect = static_cast<int>(
@@ -1637,9 +1634,7 @@ static void test_behaviours_all() {
             regO.get<MobRef>(pan).hp = 500;
             regO.get<MobRef>(pan).maxHp = 500;
             const std::int16_t hp0 = regO.get<MobRef>(pan).hp;
-            CHECK(player_melee_step(regO, poolO, bus18, layer, 0.016f,
-                                    /*wantsAttack=*/true, /*tick=*/1u,
-                                    &grid, /*carves=*/nullptr) == true);
+            CHECK(swing_hand(regO, poolO, layer, /*tick=*/1u, &grid) == 1u);
             const std::int16_t applied =
                 static_cast<std::int16_t>(hp0 - regO.get<MobRef>(pan).hp);
             CHECK(applied == static_cast<std::int16_t>(fist.dmg));

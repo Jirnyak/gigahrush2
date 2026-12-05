@@ -201,7 +201,7 @@ the base values (`kBaseFactionMatrix`) are **ported verbatim from the reference*
 (`../gigahrush`, `src/data/relations.ts` base seed) — symmetric, diagonal 100
 (own faction), span -50..100. This formalises what the seeder already assigns
 (`FloorSpec::factionMix`) and rounds it out with `Wild` and the player row, so
-**combat targeting (`bodies_hostile`, `faction_feud_step`) and witness shifts
+**the foe in perception (`bodies_hostile`) and witness shifts
 resolve through the one table** — never a code branch.
 
 A tiny data primitive (`FactionRelations` in `src/game/faction_relations.{h,cpp}`):
@@ -215,9 +215,8 @@ Standalone and headless-verified by `test_faction2_all`. Its live consumers:
 - **`witness_step`** ([src/game/witness.h](src/game/witness.h)) — drains
   `EventType::Deed`, updates `FactionRelations` and `RoomRecord::rep`, and emits
   `RelationChanged` + `Chronicle` facts.
-- **`faction_feud_step`** (`src/game/faction_relations.cpp`) — checks
-  `bodies_hostile` and `AiBrain::currentIntent == IntentCombat`, submitting
-  `SteerRank::Fight` claims (`steer_pursue` / `target_hold()`).
+- **`perceive_step`** (`src/game/perceive.cpp`) — `bodies_hostile` decides who
+  lands in `Senses.foe` (a read from below, ladder ledger, cut by Д2д).
 - **The #10d-ii social pass** (`macro_sim.cpp` `faction_affinity` reads
   `rel_row` — sleeping when `socialFormRatePerYear == 0`, tracked in S33 ledger).
 

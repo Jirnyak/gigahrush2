@@ -815,8 +815,7 @@ static void test_serve_hurt_and_swing_break_the_deed() {
     CHECK(serve_start(ServeCtx{reg, pool, fr, nullptr, kT0}, hum, hid, inside,
                       kVerbDrink, kInvalidItem, t) == ServeRefusal::None);
     CHECK(serve_holding(reg, hum, kT0 + 1u));
-    player_melee_step(reg, pool, bus, kLayer, kSimDt, /*wantsAttack=*/true,
-                      kT0 + 1u);
+    (void)swing_hand(reg, pool, kLayer, kT0 + 1u);
     CHECK(!serve_holding(reg, hum, kT0 + 1u));
 }
 

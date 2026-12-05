@@ -24,7 +24,6 @@ enum class SteerLink : std::uint8_t {
     Walk,      // wander_step (прогулка + погоня + заморозка взглядом)
     Guide,     // guide_step — ОДИН проход ведения (единственный писатель)
     Noise,     // investigate_step
-    Feud,      // faction_feud_step
     Count
 };
 constexpr std::size_t kSteerLinkCount = static_cast<std::size_t>(SteerLink::Count);
@@ -37,7 +36,7 @@ inline constexpr SteerLinkRow kSteerLinkRows[] = {
     {SteerLink::Flee, "бегство"},  {SteerLink::Player, "игрок"},
     {SteerLink::Patrol, "наряд"},  {SteerLink::Errand, "дело"},
     {SteerLink::Walk, "прогулка"}, {SteerLink::Guide, "ВЕДЕНИЕ"},
-    {SteerLink::Noise, "слух"},    {SteerLink::Feud, "вражда"}};
+    {SteerLink::Noise, "слух"}};
 GIGA_TABLE_BY_ENUM(kSteerLinkRows, &SteerLinkRow::link, kSteerLinkCount);
 
 constexpr float steer_sentinel_a(std::size_t link) {

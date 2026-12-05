@@ -395,7 +395,7 @@ endforeach()
 # ---- faction: состояние ступени фракций снизу ------------------------------------
 # Токены СОСТОЯНИЯ ступени фракций — матрица отношений и её двери. Номер фракции
 # в записи и словарь faction.h — числа и таблица, не состояние (S33 п.5).
-set(_faction_re "(^|[^A-Za-z0-9_])(FactionRelations|bodies_hostile|hostile_pair|rel_row|nearest_faction_foe|faction_affinity|add_mutual|reset_player_row_col)([^A-Za-z0-9_]|$)")
+set(_faction_re "(^|[^A-Za-z0-9_])(FactionRelations|bodies_hostile|hostile_pair|rel_row|faction_affinity|add_mutual|reset_player_row_col)([^A-Za-z0-9_]|$)")
 set(_found_faction "")
 set(_faction_lines 0)
 foreach(_f IN LISTS _src)

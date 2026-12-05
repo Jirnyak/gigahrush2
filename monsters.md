@@ -119,8 +119,8 @@ architecture, not bodies in it.
 
 - **The crowd fights back and ticks needs.** Residents are no longer passive prey:
   `perceive_step` (`perceive.h`) feeds `Senses` and `Perception`, `ai_step`
-  (`ai.h`) picks `IntentCombat` or `IntentFlee`, `faction_feud_step` steers
-  combat (`SteerRank::Fight`; the shooter is `ai_fight_step`), `ranged_step` (`combat.cpp`) fires for any body
+  (`ai.h`) picks `IntentCombat` or `IntentFlee`, `ai_fight_step` claims
+  `SteerRank::Fight` and pulls the trigger of a loaded gun or of a swing hand (`swing_step`), `ranged_step` (`combat.cpp`) fires for any body
   with a gun and `HandTrigger`, and `needs_step` ticks every embodied body's
   `Needs` (`40 B`). Ambient recovery by room kind is dead (`needs.cpp`); needs are
   satisfied by the separate `serve_step` pass (`serve_start`/`serve_step`, `serve.h`).

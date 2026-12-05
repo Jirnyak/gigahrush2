@@ -30,7 +30,7 @@ using ActionId = std::uint8_t;
 inline constexpr ActionId kActShoot = 0;  // темп СВОЕЙ руки из weapons_ranged.csv × анкета (AGI); контакт в начале окна — пуля уходит сразу
 inline constexpr ActionId kActReload = 1;  // длина из reload_s строки оружия; магазин набит в начале окна, эффекта в конце нет
 inline constexpr ActionId kActHurl = 2;  // темп руки из cooldown_s строки метательного; заряд уходит сразу. Id НЕ `throw`: строковый литерал id попадает в сгенерированный заголовок, а текстовый гейт source_rules справедливо видит там запрещённое ключевое слово
-inline constexpr ActionId kActSwing = 3;  // рукопашная игрока — длина из cooldown_s weapons_melee.csv × анкета (AGI/STR)
+inline constexpr ActionId kActSwing = 3;  // рукопашная любого тела — длина из cooldown_s weapons_melee.csv × анкета (AGI/STR)
 inline constexpr ActionId kActMaul = 4;  // мобий контакт — длина из attack_cd_s строки моба
 inline constexpr ActionId kActShot = 5;  // мобий выстрел — ОКНО = виндап+кулдаун, КОНТАКТНЫЙ КАДР = виндап (windup_s); уход цели из полосы рвёт замах до контакта
 inline constexpr ActionId kActRest = 6;  // деяние нужды над предложением места (S24) — длина АВТОРСКАЯ здесь: носителя-оружия у неё нет. Порядок четырёх длин — из прозы: сон длиннее трапезы, трапеза длиннее питья

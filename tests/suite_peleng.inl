@@ -248,44 +248,6 @@ void flee_quit_claims_an_exit() {
     }
 }
 
-void feud_walks_by_zone() {
-    ZoneNav zn;
-    arm_row(zn);
-    for (int nav = 0; nav <= 1; ++nav) {
-        Registry reg;
-        NpcPool pool;
-        pool.init();
-        const FactionRelations base = kBaseFactionMatrix;
-        NpcId a = 0, b = 0;
-        const Entity wld = faction2::make_body(reg, pool, Faction::Wild,
-                                               centre(19), 100, a);
-        faction2::make_body(reg, pool, Faction::Citizens, centre(22), 100, b);
-        const std::uint64_t open = faction2::first_licensed_window(
-            static_cast<std::uint32_t>(entt::to_integral(wld)));
-        CHECK(open != 0);
-        const vec3 v0 = vec3{0.25f, 0.0f, 0.0f};
-        reg.get<Velocity>(wld).v = v0;
-        std::uint32_t byZone = 0, byDir = 0;
-        for (std::uint64_t t = open; t < open + kFeudPeriod * 2u; ++t) {
-            faction_feud_step(reg, pool, base, faction2::kLayer, t, nullptr,
-                              nav != 0 ? &zn : nullptr, nullptr);
-            const Steer* s = reg.try_get<Steer>(wld);
-            if (s == nullptr || !steer_claim_live(*s, t) ||
-                s->rank != SteerRank::Fight)
-                continue;
-            if (s->target.kind == TargetKind::Zone && s->target.zone == kFar)
-                ++byZone;
-            if (s->target.kind == TargetKind::Dir) ++byDir;
-        }
-        CHECK(reg.get<Velocity>(wld).v.x == v0.x);  // писатель не она
-        if (nav != 0) {
-            CHECK(byZone > 0u && byDir == 0u);
-        } else {
-            CHECK(byDir > 0u && byZone == 0u);
-        }
-    }
-}
-
 } // namespace peleng_test
 
 static void test_peleng_all() {
@@ -294,5 +256,4 @@ static void test_peleng_all() {
     peleng_test::watch_quits_and_zone_lifts();
     peleng_test::flee_takes_the_exit_away();
     peleng_test::flee_quit_claims_an_exit();
-    peleng_test::feud_walks_by_zone();
 }
