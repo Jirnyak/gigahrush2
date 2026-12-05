@@ -4,7 +4,7 @@
 > `pool.set_recycling(true)` (`src/app/main.cpp`). В `NpcPool` больше нет `level_`,
 > `role_` и `attrs_` — у каждой записи теперь живая анкета `rpg_` (`RpgStats`,
 > 12 Б, единая для игрока и толпы; `give_sheet`, `deed_xp_step`, `rank_census`,
-> сейв `v31`). Игрок и NPC делят походку (закон Фруда: ≈`2.16` / `4.33` м/с у опорного тела, своё — по росту и тяжести, `guide_step`),
+> сейв `v31`). Игрок и NPC делят походку (закон Фруда: ≈`3.06` / `6.12` м/с у опорного тела, своё — по росту и тяжести, `guide_step`),
 > выстрел (`ranged_step`), утоление нужд (`serve_start`/`serve_step`) и путь
 > смерти (S7; труп — `RagdollRoll`-проп с `Container`).
 
@@ -184,7 +184,7 @@ rather than blind cold `cx/cy/cz`). `Look` is not attached here: `look_step`
 
 `embody_as_player(...)` does the above **and** attaches a `CameraTag` — whose
 `eyeOffset.z` is derived from the same `height_mm` — plus a `Controller`
-(initialized with `kWalkSpeedMps` ≈ 2.16, unified gait with AI), and sets
+(initialized with `kWalkSpeedMps` ≈ 3.06, unified gait with AI), and sets
 the `NpcPlayer` bit. This is the *only* thing that makes a record the player.
 Because eye height tracks stature, embodying a shorter or taller record views the
 world from that character's height, and **body-swaps / respawns pick up the new
@@ -228,7 +228,7 @@ growing per visit.
   same `ranged_step` (`src/game/combat.cpp`), `Equipped` (`handL`/`handR`/
   `armor`), and `HandTrigger` path as a camera-holder — **spawning a projectile
   entity** that flies under [physics.md](physics.md) and can hit *anyone* —
-  including the shooter itself. Combat, gait (`gait_speed`: ≈`2.16` walk / `4.33`
+  including the shooter itself. Combat, gait (`gait_speed`: ≈`3.06` walk / `6.12`
   run, Froude law, `guide_step`), and XP (`deed_xp_step`) are identical for every body; the
   player is not privileged ([ecs.md](ecs.md)).
 - **Embodied brain (#12 — [ai.md](ai.md); #12a/#12b/#12c BUILT — the crowd

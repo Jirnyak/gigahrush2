@@ -2243,6 +2243,11 @@ int main(int argc, char** argv) {
     game::EncumbranceTick encumbrance{};
     // Прибор закона походки: визитов, оплаченных бегом, за окно строки `[темп]`.
     std::uint64_t runPaidVisits = 0;
+    struct ShagWindow {
+        std::uint32_t wish = 0, rising = 0, hit = 0;
+        double vSum = 0.0, wantSum = 0.0;
+        float vMin = 1e9f;
+    } shag;
     int needsHpLost = 0;       // running total, so the HUD is not one tick
     game::RunLedger& ledger = runState.ledger;
     game::record_floor(ledger, currentFloor);
@@ -6405,6 +6410,70 @@ int main(int argc, char** argv) {
                 physics_step(reg, stack, kSimDt);
                 prof_add(kProfPhysics, profPhysT0);
                 game::gait_step(reg, stack, activeLayer, kSimDt);
+                if (reg.valid(player)) {
+                    const Controller* sc = reg.try_get<const Controller>(player);
+                    const Velocity* sv = reg.try_get<const Velocity>(player);
+                    if (sc != nullptr && sv != nullptr && !sc->fly &&
+                        (sc->wishDir.x != 0.0f || sc->wishDir.y != 0.0f)) {
+                        const vec3 g = activeWorld.gravity().at(
+                            reg.get<Transform>(player).pos);
+                        const float gl2 = dot(g, g);
+                        const vec3 vt =
+                            gl2 > 0.0f ? sv->v - g * (dot(sv->v, g) / gl2) : sv->v;
+                        const float v = length(vt);
+                        ++shag.wish;
+                        shag.vSum += static_cast<double>(v);
+                        shag.wantSum += static_cast<double>(sc->moveSpeed);
+                        if (v < shag.vMin) shag.vMin = v;
+                        if (const Climb* scl = reg.try_get<const Climb>(player)) {
+                            shag.rising += scl->rising ? 1u : 0u;
+                            shag.hit += scl->hit ? 1u : 0u;
+                        }
+                    }
+                }
+                if (simTick % static_cast<std::uint64_t>(kSimHz) == 0u && shag.wish > 0u) {
+                    const game::NpcRef* snr = reg.try_get<game::NpcRef>(player);
+                    const Climb* scl = reg.try_get<const Climb>(player);
+                    const Controller* sc = reg.try_get<const Controller>(player);
+                    float sleep = -1.0f, water = -1.0f, food = -1.0f;
+                    float needsX = 1.0f, loadX = 1.0f, carriedKg = 0.0f, capKg = 0.0f;
+                    if (snr != nullptr && pool.valid(snr->id)) {
+                        const game::Needs& nd = pool.needs(snr->id);
+                        if (nd.seeded != 0) needsX = game::needs_speed_scale(nd);
+                        sleep = nd.sleep;
+                        water = nd.water;
+                        food = nd.food;
+                        const game::RpgStats* rs = reg.try_get<game::RpgStats>(player);
+                        const std::uint32_t carriedG =
+                            game::inventory_mass_g(pool.inventory(snr->id));
+                        const std::uint32_t capG =
+                            game::carry_capacity_g(rs != nullptr ? *rs : game::RpgStats{});
+                        loadX = game::encumbrance_of(carriedG, capG).speedScale;
+                        carriedKg = static_cast<float>(carriedG) * 0.001f;
+                        capKg = static_cast<float>(capG) * 0.001f;
+                    }
+                    const float pace = scl != nullptr ? scl->pace : 1.0f;
+                    const float rest = needsX * loadX > 0.0f ? pace / (needsX * loadX) : 0.0f;
+                    const double n = static_cast<double>(shag.wish);
+                    std::fprintf(
+                        stderr,
+                        "[shag] t=%llu хотел %u/%d тиков %s | v факт %.2f (мин %.2f) / "
+                        "замысел %.2f м/с | подъём %u, удар %u тиков | темп %.2f = "
+                        "нужды×%.2f · ноша×%.2f · рост·ловкость×%.2f | эфф×%.2f, доля "
+                        "бега %.2f | сон %.0f вода %.0f еда %.0f | груз %.1f/%.1f кг\n",
+                        static_cast<unsigned long long>(simTick), shag.wish, kSimHz,
+                        sc != nullptr && sc->run ? "бег" : "шаг", shag.vSum / n,
+                        static_cast<double>(shag.vMin), shag.wantSum / n, shag.rising,
+                        shag.hit, static_cast<double>(pace), static_cast<double>(needsX),
+                        static_cast<double>(loadX), static_cast<double>(rest),
+                        static_cast<double>(game::body_quantity(
+                            reg, player, game::Quantity::Speed, simTick)),
+                        static_cast<double>(scl != nullptr ? scl->run : 1.0f),
+                        static_cast<double>(sleep), static_cast<double>(water),
+                        static_cast<double>(food), static_cast<double>(carriedKg),
+                        static_cast<double>(capKg));
+                    shag = {};
+                }
                 const auto profRigidT0 = prof_now();
                 rigid_body_step(reg, stack, kSimDt);
                 prof_add(kProfRigid, profRigidT0);

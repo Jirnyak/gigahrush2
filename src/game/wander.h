@@ -36,7 +36,7 @@ inline constexpr float kAggroRadius = 20.0f;
 inline constexpr std::uint64_t kPackEpochTicks = 15u * static_cast<std::uint64_t>(kSimHz);
 
 inline constexpr float kWanderLegMetres =
-    15.0f * kWalkSpeedMps; // kPackEpochTicks / kSimHz × шаг ≈ 32.4 м
+    15.0f * kWalkSpeedMps; // kPackEpochTicks / kSimHz × шаг ≈ 45.9 м
 
 // Нога моба по его скорости, а не по шагу жителя: 15 с × 2.7 = 40.5 м длиннее kAggroRadius
 inline constexpr float kMobMedianSpeedMps = 2.7f;  // медиана speed_mps, mobs.csv (СИ)

@@ -23,7 +23,7 @@ struct EffectDef {
 
 inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Count, EffectOp::Root, 0.0f, 82u},  // web_root: первые 0.65 с тело в паутине не ходит
-    EffectDef{Quantity::Speed, EffectOp::Pct, -0.46f, 525u},  // web: бег 4.33 × 0.54 = 2.34 м/с < паупсины 4.0 — не уйдёшь
+    EffectDef{Quantity::Speed, EffectOp::Pct, -0.46f, 525u},  // web: бег 6.12 × 0.54 = 3.30 м/с < паупсины 4.0 — не уйдёшь
     EffectDef{Quantity::Spread, EffectOp::Pct, 0.65f, 600u},  // spore_haze
     EffectDef{Quantity::Speed, EffectOp::Pct, -0.6f, 150u},  // flash
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.08f, 0u},  // fleet: перк: ранги перемножаются

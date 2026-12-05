@@ -15,7 +15,7 @@
 
 namespace giga::game {
 
-inline constexpr float kWalkFroude = 0.5f;   // переход шаг → бег
+inline constexpr float kWalkFroude = 1.0f;   // предел перевёрнутого маятника: выше нога отрывается от земли
 inline constexpr float kLegOfHeight = 0.53f; // длина ноги / рост
 
 // √ на этапе компиляции: `std::sqrt` станет constexpr только в C++26. Ньютон в
@@ -33,8 +33,8 @@ inline constexpr float kStdGravityMps2 =
 inline constexpr float kWalkSpeedMps =
     ce_sqrt(kWalkFroude * kStdGravityMps2 * kLegOfHeight *
             static_cast<float>(kDefaultHeightMm) * 0.001f);
-static_assert(kWalkSpeedMps > 2.16f && kWalkSpeedMps < 2.17f,
-              "вывод: √(0.5 · 9.81 · 0.53 · 1.8) ≈ 2.163 м/с");
+static_assert(kWalkSpeedMps > 3.05f && kWalkSpeedMps < 3.07f,
+              "вывод: √(1 · 9.81 · 0.53 · 1.8) ≈ 3.059 м/с");
 
 // Доли своего веса без ноши при 1g: подъём = скорость × min(1, F / (m·|g|))
 inline constexpr float kHumanLegsOfWeight = 0.5f;
