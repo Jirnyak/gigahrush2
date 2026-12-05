@@ -7140,6 +7140,17 @@ int main(int argc, char** argv) {
                                                   "Лечение не требуется");
                                 }
                                 deedNoteAt = simTick;
+                            } else if (game::craft_source_for_item(useItem) !=
+                                       game::kCraftSourceCount) {
+                                const game::LearnResult lr = game::craft_learn_from_item(
+                                    crafting, pool.inventory(nrU->id), useItem);
+                                recipesLearned += lr.learned;
+                                if (lr.source < game::kCraftSourceCount) {
+                                    std::snprintf(deedNote, sizeof deedNote, "%s +%u",
+                                                  game::kCraftSourceText[lr.source],
+                                                  static_cast<unsigned>(lr.learned));
+                                    deedNoteAt = simTick;
+                                }
                             }
                         }
                     }
@@ -8447,7 +8458,7 @@ int main(int argc, char** argv) {
                     bool craftOpen = true;  // мост к bool* закрывашки окна
                     draw_crafting_window_ui(&craftOpen, crafting, pool.inventory(nrk->id), 
                                             bench, simTick, reg, player, pool, 
-                                            crafted, scrapped, recipesLearned);
+                                            crafted, scrapped);
                     if (!craftOpen) {
                         shell.close_window();
                         if (shell.playing() && !showConsole)

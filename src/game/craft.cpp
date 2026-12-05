@@ -9,9 +9,7 @@ namespace giga::game {
 
 namespace {
 
-// две соли на один rollKey: иначе выбор материала и выучка рецепта коррелировали бы
 constexpr std::uint32_t kMaterialSalt = 0x0C7AF7u;
-constexpr std::uint32_t kLearnSalt    = 0x1EA711u;
 
 } // namespace
 
@@ -152,9 +150,6 @@ DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
     out.item = id;
     out.material = static_cast<CraftMaterial>(pick);
     out.yield = 1;
-
-    if (rand_below(hash2(rollKey, kLearnSalt ^ item_bits(id)), 1000u) < kCraftLearnPerMille)
-        out.learned = craft_learn(st, id);
     return out;
 }
 
@@ -179,30 +174,22 @@ std::uint32_t craft_learn_from_source(CraftingState& st, std::size_t index) {
 std::size_t craft_source_for_item(ItemId id) {
     if (!item_valid(id)) return kCraftSourceCount;
     for (std::size_t i = 0; i < kCraftSourceCount; ++i)
-        if (kCraftSources[i].unlock == id) return i;
+        if (item_row(kCraftSources[i].unlock) == item_row(id)) return i;
     return kCraftSourceCount;
 }
 
-LearnResult craft_learn_from_carried(CraftingState& st, Inventory& inv) {
+LearnResult craft_learn_from_item(CraftingState& st, Inventory& inv, ItemId item) {
     LearnResult out{};
-    for (int i = 0; i < kInvSlots; ++i) {
-        ItemSlot& s = inv.slots[i];
-        if (!item_valid(s.item) || s.count == 0) continue;
-        const std::size_t src = craft_source_for_item(s.item);
-        if (src == kCraftSourceCount) continue;
-
-        const std::uint32_t learned = craft_learn_from_source(st, src);
-        // исчерпанная папка не должна заслонять вторую, непрочитанную
-        if (learned == 0) continue;
-
-        out.learned = learned;
-        out.from = s.item;
+    const std::size_t src = craft_source_for_item(item);
+    if (src == kCraftSourceCount) return out;
+    for (ItemSlot& s : inv.slots) {
+        if (s.item != item || s.count == 0) continue;
         out.source = src;
-        if (kCraftSources[src].consume != 0) {
-            s.count = static_cast<std::uint16_t>(s.count - 1);
-            if (s.count == 0) s = ItemSlot{};
-            out.consumed = true;
-        }
+        out.learned = craft_learn_from_source(st, src);
+        if (out.learned == 0 || kCraftSources[src].consume == 0) return out;
+        s.count = static_cast<std::uint16_t>(s.count - 1);
+        if (s.count == 0) s = ItemSlot{};
+        out.consumed = true;
         return out;
     }
     return out;

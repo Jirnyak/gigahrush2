@@ -34,8 +34,7 @@ void draw_crafting_window_ui(bool* p_open,
                              Entity player,
                              game::NpcPool& pool,
                              std::uint32_t& outCrafted, 
-                             std::uint32_t& outScrapped,
-                             std::uint32_t& outLearned) 
+                             std::uint32_t& outScrapped) 
 {
     if (!p_open || !*p_open) return;
 
@@ -216,7 +215,6 @@ void draw_crafting_window_ui(bool* p_open,
                             crafting, inv, slot, currentStation, static_cast<std::uint32_t>(simTick));
                         if (dres.fail == game::CraftFail::None) {
                             outScrapped++;
-                            if (dres.learned) outLearned++;
                             game::sync_armour(reg, pool, player);
                         }
                     }

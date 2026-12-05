@@ -460,9 +460,9 @@ static void test_craft_all() {
             Inventory inv{};
             inv.slots[3] = ItemSlot{s.unlock, 2};
             const std::uint32_t before = craft_known_count(st);
-            const LearnResult lr = craft_learn_from_carried(st, inv);
+            const LearnResult lr = craft_learn_from_item(st, inv, s.unlock);
             CHECK(lr.learned == s.count);
-            CHECK(lr.from == s.unlock);
+            CHECK(craft_known(st, s.recipe[0]));
             CHECK(lr.source == si);
             CHECK(lr.consumed);
             CHECK(craft_known_count(st) == before + s.count);
@@ -470,7 +470,7 @@ static void test_craft_all() {
 
             // Reading it again teaches nothing new and therefore does NOT spend the
             // second copy — the reference's rule for single-use papers, ported.
-            const LearnResult again = craft_learn_from_carried(st, inv);
+            const LearnResult again = craft_learn_from_item(st, inv, s.unlock);
             CHECK(again.learned == 0u);
             CHECK(!again.consumed);
             CHECK(held(inv, s.unlock) == 1u);
@@ -493,13 +493,13 @@ static void test_craft_all() {
             CHECK(buildable == s.count);
         }
 
-        // An empty bag teaches nothing and reports so without touching state.
+        // чертёж не в сумке — не учит: «Использовать» приходит со слотом, но дверь не верит вызывающему
         CraftingState st{};
         craft_init(st);
         Inventory inv{};
-        const LearnResult none = craft_learn_from_carried(st, inv);
+        const LearnResult none = craft_learn_from_item(
+            st, inv, si < kCraftSourceCount ? kCraftSources[si].unlock : kInvalidItem);
         CHECK(none.learned == 0u);
-        CHECK(none.from == kInvalidItem);
         CHECK(none.source == kCraftSourceCount);
         CHECK(!none.consumed);
         CHECK(craft_known_count(st) == 8u);

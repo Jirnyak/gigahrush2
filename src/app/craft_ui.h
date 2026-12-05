@@ -17,7 +17,6 @@ void draw_crafting_window_ui(bool* p_open,
                              Entity player,
                              game::NpcPool& pool,
                              std::uint32_t& outCrafted, 
-                             std::uint32_t& outScrapped,
-                             std::uint32_t& outLearned);
+                             std::uint32_t& outScrapped);
 
 } // namespace giga

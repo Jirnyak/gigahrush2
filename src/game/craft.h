@@ -165,13 +165,9 @@ struct DisassembleResult {
     ItemId item = kInvalidItem;
     CraftMaterial material = CraftMaterial::Count;  // Count on failure
     std::uint32_t yield = 0;                        // 1 on success — see above
-    bool learned = false;                           // the 50% schematic roll hit
 };
 DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
                                     InteractId at, std::uint32_t rollKey);
-
-// The reference's 50% chance that stripping something teaches its recipe.
-inline constexpr std::uint32_t kCraftLearnPerMille = 500u;
 
 // Learn one recipe. Returns false when it was already known or is not
 // discoverable.
@@ -184,11 +180,10 @@ std::size_t craft_source_for_item(ItemId id);
 
 struct LearnResult {
     std::uint32_t learned = 0;         // recipes newly known
-    ItemId from = kInvalidItem;        // the carrier that taught them
     std::size_t source = kCraftSourceCount;
     bool consumed = false;
 };
-LearnResult craft_learn_from_carried(CraftingState& st, Inventory& inv);
+LearnResult craft_learn_from_item(CraftingState& st, Inventory& inv, ItemId item);
 
 inline constexpr std::size_t kCraftingWire = kCraftKnownWords * 8 + kCraftMaterials * 4;
 
