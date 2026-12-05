@@ -759,7 +759,7 @@ void floor_records_survive_a_restart() {
     // Сбор + floor-файл v3 — то, что реальный выход с этажа и зовёт (v20).
     game::FloorEntityState ents;
     const std::size_t gathered =
-        gather_floor_entities(reg, layer, floorZ, ents, nullptr);
+        gather_floor_entities(reg, layer, floorZ, ents);
     // Каждый ящик (все — пропы) + труп; сидер стенных устройств тут не бежал,
     // так что пропы == ящики.
     CHECK(ents.props.size() == static_cast<std::size_t>(made));

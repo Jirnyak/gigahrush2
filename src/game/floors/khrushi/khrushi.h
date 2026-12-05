@@ -26,7 +26,7 @@ inline constexpr int kKhrushiGroundCoord = 3;
 
 inline constexpr FloorSpec kKhrushiRules{
     FloorKind::Khrushi, "Khrushi", 380, {7, 1, 1, 0, 1}, 0.10f, 1, 90,
-    {{PropId::ElectricalShield, 7, kNoLight, InteractId::ElectricalShield},
+    {{PropId::ElectricalShield, 7, kNoLight, kNoInteract},
      {PropId::Terminal, 4, LightId::Terminal, InteractId::Terminal},
      {PropId::Terminal, 1, LightId::Terminal, InteractId::CashDesk}},
     {{PropId::Workbench, 2, kNoLight, InteractId::Workbench},

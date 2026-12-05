@@ -53,8 +53,7 @@ static void paint_slab(World& world, int x0, int x1, int z, int y0, int y1) {
 }
 
 constexpr game::DeviceBand kLegacyWallBands[] = {
-    {game::PropId::ElectricalShield, 7, game::kNoLight,
-     game::InteractId::ElectricalShield},
+    {game::PropId::ElectricalShield, 7, game::kNoLight, game::kNoInteract},
     {game::PropId::Terminal, 4, game::LightId::Terminal,
      game::InteractId::Terminal},
 };
@@ -77,6 +76,19 @@ static int count_lamps(const Registry& reg, LayerId layer) {
         if (view.get<const Transform>(e).layer == layer &&
             is_lamp_row(view.get<const game::PropOf>(e).id))
             ++n;
+    return n;
+}
+
+static int count_prop(const Registry& reg, LayerId layer, game::PropId id,
+                      bool litOnly = false) {
+    int n = 0;
+    auto view = reg.view<const game::PropOf, const Transform>();
+    for (auto e : view) {
+        if (view.get<const game::PropOf>(e).id != id) continue;
+        if (view.get<const Transform>(e).layer != layer) continue;
+        if (litOnly && !reg.all_of<game::PropLight>(e)) continue;
+        ++n;
+    }
     return n;
 }
 
@@ -111,7 +123,7 @@ static void test_wall_interactables_seed_and_collect() {
     const unsigned seed = 0xC0FFEEu;
 
     // Dense floor band: enough air-above-solid candidates that 2%/1% rolls
-    // produce at least one Terminal and one ElectricalShield under this seed.
+    // produce at least one Terminal and one wall panel under this seed.
     paint_floor_band(world, /*x0*/2, /*x1*/80, /*zFloor*/5, /*z0*/2, /*z1*/80);
 
     CHECK(game::seed_wall_interactables(reg, world, layer, seed, nullptr, 0) == 0);
@@ -140,12 +152,12 @@ static void test_wall_interactables_seed_and_collect() {
     CHECK(n > 0);
 
     const int terms = count_kind(reg, layer, game::Interactable::Kind::Terminal);
-    const int shields = count_kind(reg, layer, game::Interactable::Kind::ElectricalShield);
+    const int shields = count_prop(reg, layer, game::PropId::ElectricalShield);
     CHECK(terms + shields == static_cast<int>(n));
     CHECK(terms > 0);
     CHECK(shields > 0);
     {
-        int litTerms = 0, litShields = 0;
+        int litTerms = 0;
         for (auto e2 : reg.view<const game::Interactable, const Transform>()) {
             if (reg.get<const Transform>(e2).layer != layer) continue;
             const game::PropLight* pl = reg.try_get<const game::PropLight>(e2);
@@ -154,10 +166,9 @@ static void test_wall_interactables_seed_and_collect() {
             if (k == game::Interactable::Kind::Terminal &&
                 pl->lightId == static_cast<std::uint16_t>(game::LightId::Terminal))
                 ++litTerms;
-            if (k == game::Interactable::Kind::ElectricalShield) ++litShields;
         }
         CHECK(litTerms == terms);
-        CHECK(litShields == 0);
+        CHECK(count_prop(reg, layer, game::PropId::ElectricalShield, true) == 0);
     }
 
 
@@ -166,8 +177,7 @@ static void test_wall_interactables_seed_and_collect() {
     for (auto e : view) {
         const auto& t = view.get<const Transform>(e);
         const auto& i = view.get<const game::Interactable>(e);
-        if (i.kind == game::Interactable::Kind::Terminal ||
-            i.kind == game::Interactable::Kind::ElectricalShield) {
+        if (i.kind == game::Interactable::Kind::Terminal) {
             CHECK(t.layer == layer);
         }
     }
@@ -193,9 +203,9 @@ static void test_wall_interactables_clear_is_layer_scoped() {
     const std::uint32_t cleared = game::clear_layer_props(reg, layerA);
     CHECK(cleared == nA);
     CHECK(count_kind(reg, layerA, game::Interactable::Kind::Terminal) == 0);
-    CHECK(count_kind(reg, layerA, game::Interactable::Kind::ElectricalShield) == 0);
+    CHECK(count_prop(reg, layerA, game::PropId::ElectricalShield) == 0);
     CHECK(count_kind(reg, layerB, game::Interactable::Kind::Terminal) +
-              count_kind(reg, layerB, game::Interactable::Kind::ElectricalShield) ==
+              count_prop(reg, layerB, game::PropId::ElectricalShield) ==
           static_cast<int>(nB));
 
 }
@@ -353,7 +363,7 @@ static void test_ceiling_lights_do_not_collide_with_wall_devices() {
     CHECK(nLamp > 0);
 
     CHECK(count_kind(reg, layer, game::Interactable::Kind::Terminal) +
-              count_kind(reg, layer, game::Interactable::Kind::ElectricalShield) ==
+              count_prop(reg, layer, game::PropId::ElectricalShield) ==
           static_cast<int>(nWall));
     CHECK(count_lamps(reg, layer) == static_cast<int>(nLamp));
 }
@@ -1704,7 +1714,7 @@ static void test_collect_static_prop_mesh_instances_shapes() {
     CHECK(nWall + nLamp > 0u);
 
     std::vector<game::PropMeshInstance> insts;
-    const std::uint32_t n = game::collect_static_prop_mesh_instances(reg, layer, 0, insts);
+    const std::uint32_t n = game::collect_static_prop_mesh_instances(reg, layer, insts);
     CHECK(n == nWall + nLamp);
     CHECK(insts.size() == static_cast<std::size_t>(n));
 
@@ -1748,7 +1758,7 @@ static void test_collect_static_prop_mesh_instances_shapes() {
 
         std::vector<game::PropMeshInstance> after;
         const std::uint32_t n2 =
-            game::collect_static_prop_mesh_instances(reg, layer, 0, after);
+            game::collect_static_prop_mesh_instances(reg, layer, after);
         CHECK(n2 == n - 1u);
     }
 }
@@ -2426,7 +2436,7 @@ static void test_e_ladder_targets_by_aim() {
         {game::Interactable::Kind::Corpse, 2.2f, vec3{20.0f, 20.0f, 20.0f}},
         {game::Interactable::Kind::Crate, 2.4f, vec3{60.0f, 60.0f, 20.0f}},
         {game::Interactable::Kind::Npc, 2.2f, vec3{100.0f, 100.0f, 20.0f}},
-        {game::Interactable::Kind::ElectricalShield, 2.5f,
+        {game::Interactable::Kind::Terminal, 2.5f,
          vec3{140.0f, 140.0f, 20.0f}},
     };
     for (const Target& t : targets) {

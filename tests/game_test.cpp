@@ -162,7 +162,6 @@ inline std::uint32_t swing_hand(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_zonenav.inl"
 #include "suite_doors.inl"
 #include "suite_verbs.inl"
-#include "suite_shield.inl"
 #include "suite_rooms_object.inl"
 #include "suite_place.inl"
 #include "suite_serve.inl"
@@ -203,39 +202,6 @@ static void test_inventory() {
     // Full inventory has no free slot.
     for (auto& s : inv.slots) s.item = item_of_row(99);
     CHECK(inv.first_free() == -1);
-}
-
-static void test_power_cut_broadphase() {
-    PowerGridState pg{};
-    // Щиток у ВЕРХНЕГО шва (x=254 м): зона перелезает wrap вверх по x.
-    pg.destroy_shield(127, 32, 63);
-    // Щиток у НИЖНЕГО края (x=0, z=0): штамп уходит в отрицательные грубые
-    // координаты — маска заворачивания работает и снизу.
-    pg.destroy_shield(0, 96, 0);
-    CHECK(pg.count == 2);
-
-    const vec3 spA = PowerGridState::shield_pos(pg.destroyedShieldKeys[0]);
-    const vec3 spB = PowerGridState::shield_pos(pg.destroyedShieldKeys[1]);
-    // Референс — старый точный скан, в одну строку на щиток.
-    auto exact = [&](const vec3& p) {
-        return wrap_dist2(spA, p, kWorldExtent) <=
-                   kPowerCutRadius * kPowerCutRadius ||
-               wrap_dist2(spB, p, kWorldExtent) <=
-                   kPowerCutRadius * kPowerCutRadius;
-    };
-    for (const vec3& sp : {spA, spB})
-        for (int dz = -8; dz <= 8; ++dz)
-            for (int dy = -8; dy <= 8; ++dy)
-                for (int dx = -8; dx <= 8; ++dx) {
-                    const vec3 p{wrapf(sp.x + dx * 2.0f, kWorldExtent),
-                                 wrapf(sp.y + dy * 2.0f, kWorldExtent),
-                                 wrapf(sp.z + dz * 2.0f, kWorldExtent)};
-                    CHECK(pg.is_power_cut(p) == exact(p));
-                }
-    // Другой конец тора: бита нет — мгновенное «нет» без узкой фазы.
-    CHECK(!pg.is_power_cut(vec3{wrapf(spA.x + 128.0f, kWorldExtent),
-                                wrapf(spA.y + 128.0f, kWorldExtent),
-                                wrapf(spA.z + 128.0f, kWorldExtent)}));
 }
 
 static void test_event_bus_transient() {
@@ -4547,7 +4513,6 @@ int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
     setvbuf(stderr, nullptr, _IONBF, 0);
     test_inventory();
-    test_power_cut_broadphase();
     test_event_bus_transient();
     test_event_bus_overflow();
     test_height_maps_to_body();
@@ -4639,7 +4604,6 @@ int main() {
     test_zonenav_all();
     test_doors_all();
     test_verbs_all();
-    test_shield_all();
     test_rooms_object_all();
     test_place_all();
     test_serve_all();

@@ -49,7 +49,6 @@ std::vector<std::uint8_t> canonical_file(const World& w, int floor,
               [&](const DebrisRecord& a, const DebrisRecord& b) {
                   return posLess(a.pos, b.pos);
               });
-    std::sort(ents.powerKeys.begin(), ents.powerKeys.end());
     std::vector<std::uint8_t> out;
     floor_file_write(w, floor, out, &ents, &key);
     return out;
@@ -157,11 +156,6 @@ void full_round_trip() {
         reg.emplace<AABB>(b, AABB{vec3{0.35f, 0.35f, 0.35f}});
     }
 
-    // Обесточка: два ключа.
-    PowerGridState power{};
-    power.destroy_shield(9, 9, 11);
-    power.destroy_shield(11, 9, 11);
-
     FloorRooms rooms1;
     rooms_reset(rooms1);
     const RoomBox rbA{9, 9, 11, 2, 2, 1};
@@ -173,7 +167,7 @@ void full_round_trip() {
 
     const int floorNo = -7;
     FloorEntityState ents1;
-    gather_floor_entities(reg, layer, floorNo, ents1, &power, &rooms1);
+    gather_floor_entities(reg, layer, floorNo, ents1, &rooms1);
     CHECK(ents1.roomDeltas.size() == 2);
     CHECK(ents1.roomDeltas[0].roomId == 1 && ents1.roomDeltas[0].rep == -120);
     CHECK(ents1.roomDeltas[1].roomId == 2 && ents1.roomDeltas[1].rep == 45);
@@ -181,7 +175,6 @@ void full_round_trip() {
     CHECK(ents1.corpses.size() == 1);
     CHECK(ents1.pickups.size() == 1);
     CHECK(ents1.debris.size() == 1);
-    CHECK(ents1.powerKeys.size() == 2);
     // Сорванный проп — именно ПРОП с флагом, а не обломок.
     int detachedRecs = 0;
     for (const PropRecord& r : ents1.props)
@@ -246,11 +239,6 @@ void full_round_trip() {
                          ents2.pickups.size());
     spawn_debris_records(reg2, layer, floorNo, ents2.debris.data(),
                          ents2.debris.size());
-    PowerGridState power2{};
-    restore_power_keys(power2, ents2.powerKeys.data(), ents2.powerKeys.size());
-    CHECK(power2.count == 2);
-    CHECK(power2.is_shield_destroyed(9, 9, 11));
-    CHECK(power2.is_shield_destroyed(11, 9, 11));
 
     FloorRooms rooms2;
     rooms_reset(rooms2);
@@ -263,7 +251,7 @@ void full_round_trip() {
 
     // Идемпотентность: gather после восстановления = ТЕ ЖЕ байты файла.
     FloorEntityState ents3;
-    gather_floor_entities(reg2, layer, floorNo, ents3, &power2, &rooms2);
+    gather_floor_entities(reg2, layer, floorNo, ents3, &rooms2);
     std::vector<std::uint8_t> fileB = canonical_file(w2, floorNo, ents3, key);
     CHECK(fileA.size() == fileB.size());
     CHECK(fileA == fileB);
@@ -273,7 +261,7 @@ void full_round_trip() {
     CHECK(room_declare(cleanRooms, &rbA, 1, 0, 7) != kNoRoom);
     CHECK(room_declare(cleanRooms, &rbB, 1, 0, 0) != kNoRoom);
     FloorEntityState cleanEnts;
-    gather_floor_entities(reg, layer, floorNo, cleanEnts, &power, &cleanRooms);
+    gather_floor_entities(reg, layer, floorNo, cleanEnts, &cleanRooms);
     CHECK(cleanEnts.roomDeltas.empty());
     std::vector<std::uint8_t> cleanFile =
         canonical_file(w, floorNo, cleanEnts, key);

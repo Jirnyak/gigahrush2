@@ -2,7 +2,7 @@
 """Generate src/game/interact_table.h + interact_table.cpp from data/interactables.csv.
 
 Row-of-meaning INTERACTABLES table (CANON S32 П4б):
-  - `InteractKind` is the closed append-only behavior vocabulary (0..12),
+  - `InteractKind` is the closed behavior vocabulary,
   - `InteractId` is the CSV row meaning (`terminal`, `bed_cot`, `kitchen_stove`...),
     carrying behavior kind, [E] prompt, room verbs vector, disassembly flag, and
     optional pose anchor node (`pose_node`).
@@ -23,10 +23,8 @@ ITEMS_CSV = os.path.join(REPO, "data", "items.csv")
 EXPECTED_COLS = ["id", "cpp_name", "kind", "prompt", "verbs", "disassemble",
                  "pose_node", "requires", "need_item", "note"]
 
-# Append-only closed behavior kinds (never reorder 0..12).
 INTERACT_KINDS = (
     "Terminal",
-    "ElectricalShield",
     "LightBulb",
     "Corpse",
     "Loot",
@@ -197,7 +195,7 @@ def main():
 
 namespace giga::game {
 
-// Closed append-only behavior kinds. Meaning rows in data/interactables.csv
+// Closed behavior kinds. Meaning rows in data/interactables.csv
 // pick one kind from this vocabulary and carry prompt/verbs/poseNode.
 enum class InteractKind : std::uint8_t {
 """)
@@ -208,7 +206,7 @@ enum class InteractKind : std::uint8_t {
 
 inline constexpr std::uint8_t kInteractKindCount = %du;
 
-// Meaning rows — GENERATED in CSV order (append-only for saves).
+// Meaning rows — GENERATED in CSV order.
 enum class InteractId : std::uint16_t {
 """ % len(INTERACT_KINDS))
         for i, cname in enumerate(names):

@@ -756,7 +756,6 @@ std::size_t spawn_corpse_records(Registry& reg, LayerId layer, int floorNumber,
 
 std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
                                   FloorEntityState& out,
-                                  const PowerGridState* power,
                                   const FloorRooms* rooms) {
     out = FloorEntityState{};
     // floor в записях трупов/обломков — этикетка спавнеров (они фильтруют по
@@ -861,11 +860,6 @@ std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
         rec.sphere = reg.all_of<ContactForm>(e) ? 0 : 1;
         out.debris.push_back(rec);
     }
-    // ОБЕСТОЧКА: все ключи текущего состояния — они принадлежат ЭТОМУ этажу
-    // по построению (PowerGridState чистится на каждом прибытии).
-    if (power)
-        for (std::uint32_t i = 0; i < power->count; ++i)
-            out.powerKeys.push_back(power->destroyedShieldKeys[i]);
     if (rooms != nullptr) {
         const std::size_t nRooms = rooms->records.size();
         for (std::size_t i = 0; i < nRooms; ++i) {
@@ -882,7 +876,7 @@ std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
         }
     }
     return out.props.size() + out.corpses.size() + out.pickups.size() +
-           out.debris.size() + out.powerKeys.size();
+           out.debris.size();
 }
 
 std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
@@ -976,15 +970,6 @@ void restore_room_deltas(FloorRooms& rooms, std::span<const RoomDelta> deltas) {
         RoomRecord& rec = rooms.records[d.roomId - 1];
         rec.rep = d.rep;
         rec.owner = d.owner;
-    }
-}
-
-void restore_power_keys(PowerGridState& power, const std::uint64_t* keys,
-                        std::size_t n) {
-    for (std::size_t i = 0; i < n; ++i) {
-        if (power.count >= kMaxDestroyedShields) break;
-        power.destroyedShieldKeys[power.count++] = keys[i];
-        power.stamp_power_cut(PowerGridState::shield_pos(keys[i]));
     }
 }
 
@@ -1825,8 +1810,6 @@ void floor_file_write(const World& w, int floorNumber,
             DebrisRecord tmp = rec;
             visit_debris_rec(bw, tmp);
         }
-        bw.u32(static_cast<std::uint32_t>(e.powerKeys.size()));
-        for (std::uint64_t kkey : e.powerKeys) bw.u64(kkey);
         bw.u32(static_cast<std::uint32_t>(e.roomDeltas.size()));
         for (const RoomDelta& d : e.roomDeltas) {
             bw.u16(d.roomId);
@@ -1854,9 +1837,8 @@ void floor_file_write(const World& w, int floorNumber,
     }
 
     if (ents) {
-        const std::size_t counts[6] = {ents->props.size(), ents->corpses.size(),
+        const std::size_t counts[5] = {ents->props.size(), ents->corpses.size(),
                                        ents->pickups.size(), ents->debris.size(),
-                                       ents->powerKeys.size(),
                                        ents->roomDeltas.size()};
         for (std::size_t c : counts)
             if (c > static_cast<std::size_t>(kMaxFloorRecords))
@@ -1961,12 +1943,6 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
         return fail(SaveError::SizeMismatch);
     ents.debris.resize(cnt);
     for (DebrisRecord& rec : ents.debris) visit_debris_rec(br, rec);
-    if (!take(4)) return fail(SaveError::SizeMismatch);
-    br.u32(cnt);
-    if (cnt > kMaxFloorRecords) return fail(SaveError::SizeMismatch);
-    if (!take(static_cast<std::size_t>(cnt) * 8)) return fail(SaveError::SizeMismatch);
-    ents.powerKeys.resize(cnt);
-    for (std::uint64_t& kkey : ents.powerKeys) br.u64(kkey);
     if (!take(4)) return fail(SaveError::SizeMismatch);
     br.u32(cnt);
     if (cnt > kMaxFloorRecords) return fail(SaveError::SizeMismatch);

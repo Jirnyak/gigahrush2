@@ -57,7 +57,7 @@ door                L5   # маска полотна, тоггл; драйвер
 focus               L5
 craft               L5   # станция крафта
 craft_table         L5   # кодоген, реализует объявление craft.h
-prop_light          L5   # навес света: PropLight, ShieldProgram (CANON S32 П4а)
+prop_light          L5   # навес света: PropLight (CANON S32 П4а)
 item_need           L5   # навес требует предмет: номер экземпляра на сущности навеса (S34 Б20)
 interactor          L5   # навес интерактора: вид + строка interactors.csv, перепись
 

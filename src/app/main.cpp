@@ -596,10 +596,9 @@ static void mark_diffusion_dirty(DiffusionDriver& driver, const MacroGrid& grid,
 }
 
 static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
-                                 float timeSec, std::uint64_t simTick,
+                                 float timeSec,
                                  const Registry& reg, LayerId activeLayer,
                                  const game::NoiseField* noiseField = nullptr,
-                                 const game::PowerGridState* powerGrid = nullptr,
                                  const vec3& camForward = vec3{1.0f, 0.0f, 0.0f},
                                  const vec3& camUp = vec3{0.0f, 0.0f, 1.0f},
                                  const game::NpcPool* pool = nullptr,
@@ -666,8 +665,7 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
         }
     }
 
-    std::uint32_t dbgTotal = 0, dbgLit = 0, dbgUnpowered = 0, dbgInactive = 0,
-                  dbgCulled = 0, dbgPhaseDark = 0;
+    std::uint32_t dbgTotal = 0, dbgLit = 0, dbgInactive = 0, dbgCulled = 0;
     {
         auto lampView = reg.view<const Transform, const game::PropLight>();
         for (auto e : lampView) {
@@ -683,21 +681,7 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
 
             const vec3 pos = tr.pos + vec3{0.0f, 0.0f, -pl.dropM};
             const auto profile = static_cast<game::FlickerProfile>(pl.flicker);
-            float phaseMul = 1.0f;
-            if (profile == game::FlickerProfile::Mains) {
-                if (powerGrid && powerGrid->is_power_cut(pos)) {
-                    ++dbgUnpowered;
-                    continue;
-                }
-                phaseMul = game::shield_phase_level(pl.phaseLevels,
-                                                    pl.phaseOffset, simTick);
-                if (phaseMul <= 0.001f) {
-                    ++dbgPhaseDark;
-                    continue;
-                }
-            }
-
-            const float intensity = pl.intensity * phaseMul *
+            const float intensity = pl.intensity *
                                     game::flicker_factor(profile, pos, timeSec);
 
             if (reg.all_of<game::StaticPropTag>(e)) {
@@ -766,9 +750,9 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
         static std::uint32_t frame = 0;
         if ((frame++ % 120u) == 0u) {
             std::fprintf(stderr,
-                         "[light-dbg] props total=%u lit=%u inactive=%u unpowered=%u phase-dark=%u culled=%u"
+                         "[light-dbg] props total=%u lit=%u inactive=%u culled=%u"
                          " | static=%u total=%u dropped=%u\n",
-                         dbgTotal, dbgLit, dbgInactive, dbgUnpowered, dbgPhaseDark, dbgCulled,
+                         dbgTotal, dbgLit, dbgInactive, dbgCulled,
                          grid.static_count(), grid.active_light_count(),
                          grid.overflow_dropped());
         }
@@ -1101,18 +1085,6 @@ std::uint32_t seed_floor_props(Registry& reg, const World& world,
         game::kMaxDeviceBands);
     count += nStations;
     std::fprintf(stderr, "[props] floor stations seeded: %u\n", nStations);
-    if (std::getenv("GIGA_ANTOURAGE_DEBUG") != nullptr) {
-        int shown = 0;
-        for (auto e : reg.view<const game::Interactable, const Transform>()) {
-            if (reg.get<const game::Interactable>(e).kind !=
-                game::InteractKind::ElectricalShield)
-                continue;
-            const vec3& p = reg.get<const Transform>(e).pos;
-            std::fprintf(stderr, "[props] shield at (%.1f %.1f %.1f)\n", p.x,
-                         p.y, p.z);
-            if (++shown == 4) break;
-        }
-    }
 
     const std::uint32_t nLamps = game::seed_ceiling_lights(
         reg, world, layer, wallSeed, spec->ceilingLights,
@@ -1353,7 +1325,6 @@ static void merge_ecs_prop_meshes(const Registry& reg, LayerId layer,
                                   gpu::PropPass& propPass,
                                   const game::AntourageBake* ab,
                                   const World& world,
-                                  std::uint64_t simTick,
                                   std::vector<vec3>* dripEmitters = nullptr,
                                   const std::vector<game::DetachedPiece>* falling =
                                       nullptr) {
@@ -1363,7 +1334,7 @@ static void merge_ecs_prop_meshes(const Registry& reg, LayerId layer,
     };
     static std::vector<game::PropMeshInstance> insts;
     insts.clear();
-    game::collect_static_prop_mesh_instances(reg, layer, simTick, insts);
+    game::collect_static_prop_mesh_instances(reg, layer, insts);
     for (const auto& m : insts) {
         if (m.shape >= static_cast<std::uint8_t>(gpu::kPropShapeCount)) continue;
         gpu::PropInstance pi{};
@@ -1997,7 +1968,6 @@ int main(int argc, char** argv) {
     bool throwWanted = false;       // Z, consumed by one sim step (player_throw_step)
     char elevDiagLine[160] = {};
     std::uint64_t elevDiagAt = 0;
-    game::PowerGridState powerGrid{};
     auto module_key_for = [&](int floorNo) {
         const game::FloorKind k = kind_for_floor(floorNo);
         return game::FloorModuleKey{
@@ -2009,7 +1979,6 @@ int main(int argc, char** argv) {
                                  std::uint64_t tick) -> bool {
         game::FloorEntityState ents;
         const bool restored = take_pending_restore(floorNo, ents);
-        powerGrid = game::PowerGridState{};
         game::clear_layer_props(reg, nl);
         if (restored) {
             const std::size_t np = game::spawn_prop_records(
@@ -2022,16 +1991,14 @@ int main(int argc, char** argv) {
                                        ents.pickups.size());
             game::spawn_debris_records(reg, nl, floorNo, ents.debris.data(),
                                        ents.debris.size());
-            game::restore_power_keys(powerGrid, ents.powerKeys.data(),
-                                     ents.powerKeys.size());
             game::restore_room_deltas(floorRooms, ents.roomDeltas);
             std::fprintf(stderr,
                          "[persist] floor %d entities RESTORED: %zu props, "
-                         "%zu corpses, %zu pickups, %zu debris, %zu power "
-                         "keys, %zu room deltas\n",
+                         "%zu corpses, %zu pickups, %zu debris, "
+                         "%zu room deltas\n",
                          floorNo, np, ents.corpses.size(),
                          ents.pickups.size(), ents.debris.size(),
-                         ents.powerKeys.size(), ents.roomDeltas.size());
+                         ents.roomDeltas.size());
         } else {
             refresh_floor_containers(reg, stack.layer(nl), floorNo, nl);
             seed_floor_props(reg, stack.layer(nl), floorNo, nl,
@@ -2140,8 +2107,6 @@ int main(int argc, char** argv) {
             arrivedRestored = floor_entity_half(l0, currentFloor, /*tick*/ 0);
             game::rooms_supply_rebuild(floorRooms, reg, l0);
             report_floor_places(reg, floorRooms, l0, currentFloor);
-            game::stamp_shield_programs(reg, &floorRooms, l0);
-            game::assign_lamp_shields(reg, l0);
             game::floor_declare_doors(doors, floorRooms, currentFloor,
                                *spec_for_floor(currentFloor),
                                streamer.floor_seed_of(registry, currentFloor));
@@ -2151,8 +2116,7 @@ int main(int argc, char** argv) {
             if (propPass.ready()) {
                 merge_ecs_prop_meshes(reg, l0, propPass,
                                       streamer.antourage_at_layer(registry, l0),
-                                      stack.layer(l0), /*simTick*/ 0,
-                                      &dripEmitters);
+                                      stack.layer(l0), &dripEmitters);
                 upload_wires(verletPass, streamer.antourage_at_layer(registry, l0));
                 upload_cloths(verletPass, streamer.antourage_at_layer(registry, l0));
             }
@@ -2681,7 +2645,7 @@ int main(int argc, char** argv) {
         {
             game::FloorEntityState ents;
             game::gather_floor_entities(reg, pl, currentFloor, ents,
-                                        &powerGrid, &floorRooms);
+                                        &floorRooms);
             const auto tGather = std::chrono::steady_clock::now();
             std::fprintf(stderr,
                          "[save] run: fill %.0f | gather %.0f ms\n",
@@ -2725,7 +2689,7 @@ int main(int argc, char** argv) {
         {
             game::FloorEntityState ents;
             game::gather_floor_entities(reg, leaveLayer, currentFloor, ents,
-                                        &powerGrid, &floorRooms);
+                                        &floorRooms);
             write_floor_file_async(stack.layer(leaveLayer), currentFloor,
                                    std::move(ents),
                                    module_key_for(currentFloor));
@@ -2779,27 +2743,23 @@ int main(int argc, char** argv) {
         game::rooms_supply_rebuild(floorRooms, reg, nl);
         report_floor_places(reg, floorRooms, nl, currentFloor);
         const auto tD1 = std::chrono::steady_clock::now();
-        game::stamp_shield_programs(reg, &floorRooms, nl);
-        game::assign_lamp_shields(reg, nl);
-        const auto tD2 = std::chrono::steady_clock::now();
         game::floor_declare_doors(doors, floorRooms, currentFloor,
                            *spec_for_floor(currentFloor),
                            streamer.floor_seed_of(registry, currentFloor));
-        const auto tD3 = std::chrono::steady_clock::now();
+        const auto tD2 = std::chrono::steady_clock::now();
         if (!arrivedRestored) dress_lift_portals(nl);
-        const auto tD4 = std::chrono::steady_clock::now();
+        const auto tD3 = std::chrono::steady_clock::now();
         begin_floor_nav(stack.layer(nl), currentFloor, nav, &floorRooms,
                         /*lightAsync=*/machine);
-        const auto tD5 = std::chrono::steady_clock::now();
+        const auto tD4 = std::chrono::steady_clock::now();
         const auto ms = [](std::chrono::steady_clock::time_point a,
                            std::chrono::steady_clock::time_point b) {
             return std::chrono::duration<float, std::milli>(b - a).count();
         };
         std::fprintf(stderr,
-                     "[entry] doors+nav: supply %.0f | shields %.0f | "
-                     "doors %.0f | dress %.0f | nav-begin %.0f ms\n",
-                     ms(tD0, tD1), ms(tD1, tD2), ms(tD2, tD3), ms(tD3, tD4),
-                     ms(tD4, tD5));
+                     "[entry] doors+nav: supply %.0f | doors %.0f | "
+                     "dress %.0f | nav-begin %.0f ms\n",
+                     ms(tD0, tD1), ms(tD1, tD2), ms(tD2, tD3), ms(tD3, tD4));
     };
     auto arrive_upload = [&](LayerId nl, bool chunked = false) {
         const auto tU0 = std::chrono::steady_clock::now();
@@ -2812,7 +2772,7 @@ int main(int argc, char** argv) {
         if (propPass.ready()) {
             merge_ecs_prop_meshes(reg, nl, propPass,
                                   streamer.antourage_at_layer(registry, nl),
-                                  stack.layer(nl), simTick, &dripEmitters);
+                                  stack.layer(nl), &dripEmitters);
                 upload_wires(verletPass, streamer.antourage_at_layer(registry, nl));
                 upload_cloths(verletPass, streamer.antourage_at_layer(registry, nl));
         }
@@ -3254,8 +3214,6 @@ int main(int argc, char** argv) {
         diffusion_driver_on_floor_built(diffusionDriver, stack.layer(nl), nl);
         game::rooms_supply_rebuild(floorRooms, reg, nl);
         report_floor_places(reg, floorRooms, nl, currentFloor);
-        game::stamp_shield_programs(reg, &floorRooms, nl);
-        game::assign_lamp_shields(reg, nl);
         game::floor_declare_doors(doors, floorRooms, currentFloor,
                            *spec_for_floor(currentFloor),
                            streamer.floor_seed_of(registry, currentFloor));
@@ -3266,7 +3224,7 @@ int main(int argc, char** argv) {
         if (propPass.ready()) {
             merge_ecs_prop_meshes(reg, nl, propPass,
                                   streamer.antourage_at_layer(registry, nl),
-                                  stack.layer(nl), simTick, &dripEmitters);
+                                  stack.layer(nl), &dripEmitters);
             upload_wires(verletPass, streamer.antourage_at_layer(registry, nl));
             upload_cloths(verletPass,
                           streamer.antourage_at_layer(registry, nl));
@@ -7218,32 +7176,6 @@ int main(int argc, char** argv) {
 
                         }
 
-                        if (!handled && activeLayer != kInvalidLayer) {
-                            if (aimedEnt &&
-                                g_focus.kind ==
-                                    game::InteractKind::ElectricalShield) {
-                                const vec3& sp = g_focus.pos;
-                                int scx = static_cast<int>(sp.x / kCellSize);
-                                int scy = static_cast<int>(sp.y / kCellSize);
-                                int scz = static_cast<int>(sp.z / kCellSize);
-                                if (!powerGrid.is_shield_destroyed(scx, scy, scz)) {
-                                    handled = true;
-                                    powerGrid.destroy_shield(scx, scy, scz);
-                                    if (auto* ia = reg.try_get<game::Interactable>(aimed))
-                                        ia->active = false;
-                                    std::snprintf(deedNote, sizeof deedNote,
-                                                  "Щиток обесточен");
-                                    deedNoteAt = simTick;
-                                    std::fprintf(stderr,
-                                                 "[powergrid] shield sabotaged "
-                                                 "at (%.1f, %.1f, %.1f)\n",
-                                                 sp.x, sp.y, sp.z);
-
-                                    game::NoiseProfile np{16.0f, 2500, 3, game::NoiseSource::Door};
-                                    game::noise_publish(noiseField, activeLayer, sp, np, 0);
-                                }
-                            }
-                        }
 
                         if (!handled && aimedEnt &&
                             g_focus.kind == game::InteractKind::Serve &&
@@ -9403,7 +9335,7 @@ int main(int argc, char** argv) {
                     }
                 }
                 const auto ctLg = std::chrono::steady_clock::now();
-                collect_scene_lights(lightGrid, camMat.eye, currentTimeSec, simTick, reg, activeLayer, &noiseField, &powerGrid, camMat.forward, worldUp, &pool, player);
+                collect_scene_lights(lightGrid, camMat.eye, currentTimeSec, reg, activeLayer, &noiseField, camMat.forward, worldUp, &pool, player);
                 {
                     static const bool kPresenceDbg =
                         std::getenv("GIGA_PRESENCE_DBG") != nullptr;
@@ -9426,7 +9358,7 @@ int main(int argc, char** argv) {
                     const auto ctPs = std::chrono::steady_clock::now();
                     merge_ecs_prop_meshes(reg, activeLayer, propPass,
                                           streamer.antourage_at_layer(registry, activeLayer),
-                                          stack.layer(activeLayer), simTick,
+                                          stack.layer(activeLayer),
                                           &dripEmitters, &antourageFalling);
                     const float psMs = carve_ms_since(ctPs);
                     g_carveT.propSkinMs += psMs;
@@ -9879,7 +9811,7 @@ int main(int argc, char** argv) {
                         game::FloorEntityState leaveEnts;
                         game::gather_floor_entities(reg, leaveLayer,
                                                     currentFloor, leaveEnts,
-                                                    &powerGrid, &floorRooms);
+                                                    &floorRooms);
                         write_floor_file_async(stack.layer(leaveLayer),
                                                currentFloor,
                                                std::move(leaveEnts),
@@ -9909,8 +9841,6 @@ int main(int argc, char** argv) {
                         arrivedRestored = floor_entity_half(nl, currentFloor, simTick);
                         game::rooms_supply_rebuild(floorRooms, reg, nl);
                         report_floor_places(reg, floorRooms, nl, currentFloor);
-                        game::stamp_shield_programs(reg, &floorRooms, nl);
-                        game::assign_lamp_shields(reg, nl);
                         game::floor_declare_doors(doors, floorRooms, currentFloor,
                            *spec_for_floor(currentFloor),
                            streamer.floor_seed_of(registry, currentFloor));
@@ -9924,7 +9854,7 @@ int main(int argc, char** argv) {
                         if (propPass.ready()) {
                             merge_ecs_prop_meshes(reg, nl, propPass,
                                   streamer.antourage_at_layer(registry, nl),
-                                  stack.layer(nl), simTick, &dripEmitters);
+                                  stack.layer(nl), &dripEmitters);
                 upload_wires(verletPass, streamer.antourage_at_layer(registry, nl));
                 upload_cloths(verletPass, streamer.antourage_at_layer(registry, nl));
                         }

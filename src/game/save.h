@@ -209,7 +209,6 @@ struct FloorEntityState {
     std::vector<CorpseRecord> corpses;
     std::vector<PickupRecord> pickups;
     std::vector<DebrisRecord> debris; // тела БЕЗ PropOf (мяч стенда и т.п.)
-    std::vector<std::uint64_t> powerKeys;
     std::vector<RoomDelta> roomDeltas;
 };
 
@@ -227,7 +226,7 @@ struct FloorModuleKey {
 };
 
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u; // 'G','H','2','F'
-inline constexpr std::uint32_t kFloorFileVersion = 17u;
+inline constexpr std::uint32_t kFloorFileVersion = 18u;
 inline constexpr std::size_t kFloorHeaderWire = 16;
 
 void floor_file_write(const World& w, int floorNumber,
@@ -300,7 +299,6 @@ std::size_t spawn_debris_records(Registry& reg, LayerId layer, int floorNumber,
 struct FloorRooms; // game/room.h — репутация комнат едет секцией снимка
 std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
                                   FloorEntityState& out,
-                                  const PowerGridState* power = nullptr,
                                   const FloorRooms* rooms = nullptr);
 
 std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
@@ -310,9 +308,6 @@ std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
 // Пересоздать лут на полу. Destroy-first по Pickup на слое.
 std::size_t spawn_pickup_records(Registry& reg, LayerId layer,
                                  const PickupRecord* recs, std::size_t n);
-
-void restore_power_keys(PowerGridState& power, const std::uint64_t* keys,
-                        std::size_t n);
 
 void restore_room_reps(FloorRooms& rooms, const std::int16_t* reps,
                        std::size_t n);

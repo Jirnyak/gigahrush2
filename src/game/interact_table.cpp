@@ -7,51 +7,48 @@ namespace giga::game {
 const std::array<InteractDef, kInteractCount> kInteractTable = {{
     // [0] terminal
     InteractDef{"terminal", "СЕТЕВОЙ ТЕРМИНАЛ", "", InteractKind::Terminal, 0u, kNoCond, 0u},
-    // [1] electrical_shield
-    InteractDef{"electrical_shield", "САБОТАЖ ЭЛЕКТРОЩИТА", "", InteractKind::ElectricalShield, 0u, kNoCond, 0u},
-    // [2] light_bulb
+    // [1] light_bulb
     InteractDef{"light_bulb", "ЛАМПОЧКА", "", InteractKind::LightBulb, 0u, kNoCond, 0u},
-    // [3] corpse
+    // [2] corpse
     InteractDef{"corpse", "ОБЫСКАТЬ ТРУП", "", InteractKind::Corpse, 0u, kNoCond, 0u},
-    // [4] loot
+    // [3] loot
     InteractDef{"loot", "ПОДОБРАТЬ", "", InteractKind::Loot, 0u, kNoCond, 0u},
-    // [5] npc
+    // [4] npc
     InteractDef{"npc", "ПОГОВОРИТЬ", "", InteractKind::Npc, 0u, kNoCond, 0u},
-    // [6] crate
+    // [5] crate
     InteractDef{"crate", "ОБЫСКАТЬ ЯЩИК", "", InteractKind::Crate, 0u, kNoCond, 0u},
-    // [7] lift_call
+    // [6] lift_call
     InteractDef{"lift_call", "ВЫЗВАТЬ ЛИФТ", "", InteractKind::LiftCall, 0u, kNoCond, 0u},
-    // [8] lift_panel
+    // [7] lift_panel
     InteractDef{"lift_panel", "ПУЛЬТ ЛИФТА", "", InteractKind::LiftPanel, 0u, kNoCond, 0u},
-    // [9] workbench
+    // [8] workbench
     InteractDef{"workbench", "ВЕРСТАК", "", InteractKind::Workbench, 1u, kNoCond, 0u},
-    // [10] lathe
+    // [9] lathe
     InteractDef{"lathe", "СТАНОК", "", InteractKind::Lathe, 0u, kNoCond, 0u},
-    // [11] lab_bench
+    // [10] lab_bench
     InteractDef{"lab_bench", "ЛАБСТОЛ", "", InteractKind::LabBench, 0u, kNoCond, 0u},
-    // [12] serve
+    // [11] serve
     InteractDef{"serve", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
-    // [13] kitchen_stove
+    // [12] kitchen_stove
     InteractDef{"kitchen_stove", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
-    // [14] kitchen_table
+    // [13] kitchen_table
     InteractDef{"kitchen_table", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
-    // [15] toilet_pan
+    // [14] toilet_pan
     InteractDef{"toilet_pan", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
-    // [16] bed_cot
+    // [15] bed_cot
     InteractDef{"bed_cot", "ИСПОЛЬЗОВАТЬ", "bed", InteractKind::Serve, 0u, kNoCond, 0u},
-    // [17] sofa
+    // [16] sofa
     InteractDef{"sofa", "ИСПОЛЬЗОВАТЬ", "seat", InteractKind::Serve, 0u, kNoCond, 0u},
-    // [18] sink
+    // [17] sink
     InteractDef{"sink", "ИСПОЛЬЗОВАТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
-    // [19] safe
+    // [18] safe
     InteractDef{"safe", "ОТКРЫТЬ СЕЙФ", "", InteractKind::Crate, 0u, 0, 202u},
-    // [20] cash_desk
+    // [19] cash_desk
     InteractDef{"cash_desk", "КАССА", "", InteractKind::Teller, 0u, kNoCond, 0u},
 }};
 
 const std::array<const char*, kInteractCount> kInteractIds = {{
     "terminal",
-    "electrical_shield",
     "light_bulb",
     "corpse",
     "loot",
@@ -75,7 +72,6 @@ const std::array<const char*, kInteractCount> kInteractIds = {{
 
 const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount> kInteractVerbs = {{
     {{0, 0, 0, 0, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0}},  // terminal
-    {{0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // electrical_shield
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // light_bulb
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // corpse
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // loot
@@ -99,19 +95,18 @@ const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount> kInteract
 
 const std::array<std::uint16_t, kInteractKindCount> kInteractKindDefaultRow = {{
     0u,  // Terminal
-    1u,  // ElectricalShield
-    2u,  // LightBulb
-    3u,  // Corpse
-    4u,  // Loot
-    5u,  // Npc
-    6u,  // Crate
-    7u,  // LiftCall
-    8u,  // LiftPanel
-    9u,  // Workbench
-    10u,  // Lathe
-    11u,  // LabBench
-    12u,  // Serve
-    20u,  // Teller
+    1u,  // LightBulb
+    2u,  // Corpse
+    3u,  // Loot
+    4u,  // Npc
+    5u,  // Crate
+    6u,  // LiftCall
+    7u,  // LiftPanel
+    8u,  // Workbench
+    9u,  // Lathe
+    10u,  // LabBench
+    11u,  // Serve
+    19u,  // Teller
 }};
 
 } // namespace giga::game

@@ -25,7 +25,7 @@ inline constexpr int kPadicGroundCoord = 3;
 
 inline constexpr FloorSpec kPadicRules{
     FloorKind::Padic, "Padic", 10, {0, 0, 1, 0, 9}, 1.00f, 20, 80,
-    {{PropId::ElectricalShield, 7, kNoLight, InteractId::ElectricalShield},
+    {{PropId::ElectricalShield, 7, kNoLight, kNoInteract},
      {PropId::Terminal, 4, LightId::Terminal, InteractId::Terminal},
      {PropId::Terminal, 1, LightId::Terminal, InteractId::CashDesk}},
     {},

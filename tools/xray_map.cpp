@@ -1028,10 +1028,6 @@ void render_mode_props(Image& img, WorldContext& ctx, const ToolOptions& opt) {
                 img.fill_rect(px - 3, py - 3, 7, 7, 0, 230, 118, 0.9f);
                 img.draw_rect(px - 3, py - 3, 7, 7, 255, 255, 255);
                 break;
-            case InteractKind::ElectricalShield:
-                // Orange Shield
-                img.fill_rect(px - 3, py - 3, 7, 7, 255, 109, 0, 0.9f);
-                break;
             case InteractKind::Loot:
             case InteractKind::Corpse:
                 // Loot Crate

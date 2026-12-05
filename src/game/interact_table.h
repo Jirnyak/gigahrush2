@@ -13,55 +13,53 @@
 
 namespace giga::game {
 
-// Closed append-only behavior kinds. Meaning rows in data/interactables.csv
+// Closed behavior kinds. Meaning rows in data/interactables.csv
 // pick one kind from this vocabulary and carry prompt/verbs/poseNode.
 enum class InteractKind : std::uint8_t {
     Terminal = 0,
-    ElectricalShield = 1,
-    LightBulb = 2,
-    Corpse = 3,
-    Loot = 4,
-    Npc = 5,
-    Crate = 6,
-    LiftCall = 7,
-    LiftPanel = 8,
-    Workbench = 9,
-    Lathe = 10,
-    LabBench = 11,
-    Serve = 12,
-    Teller = 13,
+    LightBulb = 1,
+    Corpse = 2,
+    Loot = 3,
+    Npc = 4,
+    Crate = 5,
+    LiftCall = 6,
+    LiftPanel = 7,
+    Workbench = 8,
+    Lathe = 9,
+    LabBench = 10,
+    Serve = 11,
+    Teller = 12,
     Count
 };
 
-inline constexpr std::uint8_t kInteractKindCount = 14u;
+inline constexpr std::uint8_t kInteractKindCount = 13u;
 
-// Meaning rows — GENERATED in CSV order (append-only for saves).
+// Meaning rows — GENERATED in CSV order.
 enum class InteractId : std::uint16_t {
     Terminal = 0,
-    ElectricalShield = 1,
-    LightBulb = 2,
-    Corpse = 3,
-    Loot = 4,
-    Npc = 5,
-    Crate = 6,
-    LiftCall = 7,
-    LiftPanel = 8,
-    Workbench = 9,
-    Lathe = 10,
-    LabBench = 11,
-    Serve = 12,
-    KitchenStove = 13,
-    KitchenTable = 14,
-    ToiletPan = 15,
-    BedCot = 16,
-    Sofa = 17,
-    Sink = 18,
-    Safe = 19,
-    CashDesk = 20,
+    LightBulb = 1,
+    Corpse = 2,
+    Loot = 3,
+    Npc = 4,
+    Crate = 5,
+    LiftCall = 6,
+    LiftPanel = 7,
+    Workbench = 8,
+    Lathe = 9,
+    LabBench = 10,
+    Serve = 11,
+    KitchenStove = 12,
+    KitchenTable = 13,
+    ToiletPan = 14,
+    BedCot = 15,
+    Sofa = 16,
+    Sink = 17,
+    Safe = 18,
+    CashDesk = 19,
     Count
 };
 
-inline constexpr std::uint16_t kInteractCount = 21u;
+inline constexpr std::uint16_t kInteractCount = 20u;
 inline constexpr std::uint16_t kNoInteractId = 0xFFFFu;
 inline constexpr InteractId kNoInteract = static_cast<InteractId>(kNoInteractId);
 
