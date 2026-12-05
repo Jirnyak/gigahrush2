@@ -78,8 +78,7 @@ bool equip_hand(const Inventory& inv, Equipped& eq, std::uint8_t slotIdx,
 }
 
 ItemId equipped_hand(const Inventory& inv, const Equipped& eq, bool right) {
-    return equipped_item(inv, eq,
-                         right ? EquipSlot::Tool : EquipSlot::Weapon);
+    return equipped_item(inv, eq, hand_slot(right));
 }
 
 HandVerb hand_verb(ItemId id) {

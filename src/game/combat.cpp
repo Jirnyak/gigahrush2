@@ -679,8 +679,17 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
 
 ItemId equipped_melee(const Inventory& inv, const Equipped* eq) {
     if (eq) {
-        const ItemId chosen = equipped_item(inv, *eq, EquipSlot::Weapon);
-        return melee_for_item(chosen) ? chosen : kInvalidItem;
+        ItemId best = kInvalidItem;
+        std::uint16_t bestDmg = 0;
+        for (int h = 0; h < 2; ++h) {
+            const ItemId it = equipped_hand(inv, *eq, h == 1);
+            const MeleeDef* m = melee_for_item(it);
+            if (m != nullptr && (best == kInvalidItem || m->dmg > bestDmg)) {
+                best = it;
+                bestDmg = m->dmg;
+            }
+        }
+        return best;
     }
     ItemId best = kInvalidItem;
     std::uint16_t bestDmg = 0;
@@ -1863,9 +1872,9 @@ float melee_reach(const MeleeDef& w) {
     return static_cast<float>(w.reachMm) * 0.001f + kMeleeReachSlack;
 }
 
-const MeleeDef& held_melee(const Inventory* inv, const Equipped* eq) {
-    if (inv != nullptr)
-        if (const MeleeDef* m = melee_for_item(equipped_melee(*inv, eq))) return *m;
+const MeleeDef& hand_melee(const Inventory* inv, const Equipped* eq, bool right) {
+    if (inv != nullptr && eq != nullptr)
+        if (const MeleeDef* m = melee_for_item(equipped_hand(*inv, *eq, right))) return *m;
     return unarmed_melee();
 }
 
@@ -1917,109 +1926,121 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
             (void)break_action(act, ActSlot::Body, kBreakLeave, tick);
         if (acting_busy(act, ActSlot::Body, tick)) continue;
 
-        const MeleeDef* wp = &held_melee(inv, selfEq);
-        const ItemId heldWeapon = inv ? equipped_melee(*inv, selfEq) : kInvalidItem;
-        std::uint8_t weaponCond = 255;  // fists: mint by definition
-        if (inv && selfEq && heldWeapon != kInvalidItem) {
-            const int wi = equipped_index(*inv, *selfEq, EquipSlot::Weapon);
-            if (wi >= 0) weaponCond = inv->slots[wi].condition;
-        }
-        std::int16_t swingDmg = static_cast<std::int16_t>(wp->dmg);
-        std::uint16_t swingCd = wp->cooldownMs;
         const RpgStats* rs = reg.try_get<RpgStats>(self);
-        if (rs != nullptr) {
-            swingDmg = melee_damage(*rs, heldWeapon, static_cast<std::int16_t>(wp->dmg));
-            const std::uint32_t agiE3 = agi_attack_speed_mult_e3(*rs);
-            const std::uint32_t strE3 = str_heavy_weapon_speed_mult_e3(*rs, wp->cooldownMs);
-            const std::uint32_t cd =
-                (static_cast<std::uint32_t>(wp->cooldownMs) * agiE3 * strE3) / 1000000u;
-            swingCd = static_cast<std::uint16_t>(cd > 65535u ? 65535u : (cd < 1u ? 1u : cd));
-        }
-        swingDmg = wear_damage_scale(swingDmg, weaponCond);
-        const float reach = melee_reach(*wp);
+        const AABB* box = reg.try_get<const AABB>(self);
+        const vec3 eye = box != nullptr ? body_eye(me.pos, box->half, gf) : me.pos;
         const vec3 fwd = view.get<const Look>(self).dir;
-
-        Entity best = entt::null;
-        vec3 bestPos{0.0f, 0.0f, 0.0f};
-        float bestD2 = reach * reach;
-        auto consider = [&](Entity e, const Transform& tr) {
-            if (e == self || tr.layer != layer) return;
-            const float dx = wrap_delta_f(me.pos.x, tr.pos.x, kWorldExtent);
-            const float dy = wrap_delta_f(me.pos.y, tr.pos.y, kWorldExtent);
-            const float dz = wrap_delta_f(me.pos.z, tr.pos.z, kWorldExtent);
-            const float d2 = dx * dx + dy * dy + dz * dz;
-            if (d2 > bestD2) return;
-            if (reg.any_of<Dead, Corpse>(e)) return;
-            if (const NpcRef* n = reg.try_get<NpcRef>(e);
-                n != nullptr && (!pool.valid(n->id) || !pool.alive(n->id)))
-                return;
-            const float len = std::sqrt(d2);
-            if (len > 1e-3f) {
-                const float dot = (dx * fwd.x + dy * fwd.y + dz * fwd.z) / len;
-                if (dot < kMeleeFacingDot) return;
+        for (int h = 0; h < 2; ++h) {
+            if ((hands & (1u << h)) == 0) continue;
+            const bool right = h == 1;
+            const MeleeDef* wp = &hand_melee(inv, selfEq, right);
+            const ItemId heldWeapon =
+                (inv && selfEq && melee_for_item(equipped_hand(*inv, *selfEq, right)) != nullptr)
+                    ? equipped_hand(*inv, *selfEq, right)
+                    : kInvalidItem;
+            std::uint8_t weaponCond = 255;  // fists: mint by definition
+            if (inv && selfEq && heldWeapon != kInvalidItem) {
+                const int wi = equipped_index(*inv, *selfEq, hand_slot(right));
+                if (wi >= 0) weaponCond = inv->slots[wi].condition;
             }
-            bestD2 = d2;
-            best = e;
-            bestPos = tr.pos;
-        };
-        for (auto e : reg.view<const MobRef, const Transform>())
-            consider(e, reg.get<const Transform>(e));
-        for (auto e : reg.view<const NpcRef, const Transform>(entt::exclude<MobRef>))
-            consider(e, reg.get<const Transform>(e));
+            std::int16_t swingDmg = static_cast<std::int16_t>(wp->dmg);
+            std::uint16_t swingCd = wp->cooldownMs;
+            if (rs != nullptr) {
+                swingDmg = melee_damage(*rs, heldWeapon, static_cast<std::int16_t>(wp->dmg));
+                const std::uint32_t agiE3 = agi_attack_speed_mult_e3(*rs);
+                const std::uint32_t strE3 = str_heavy_weapon_speed_mult_e3(*rs, wp->cooldownMs);
+                const std::uint32_t cd =
+                    (static_cast<std::uint32_t>(wp->cooldownMs) * agiE3 * strE3) / 1000000u;
+                swingCd = static_cast<std::uint16_t>(cd > 65535u ? 65535u : (cd < 1u ? 1u : cd));
+            }
+            swingDmg = wear_damage_scale(swingDmg, weaponCond);
+            const float reach = melee_reach(*wp);
+            const std::uint32_t wearSeed =
+                hash3(static_cast<std::uint32_t>(tick), selfId, 0x57EA9u + static_cast<std::uint32_t>(h));
 
-        SubRayHit wall;
-        if (best == entt::null) {
-            if (grid == nullptr || carves == nullptr) continue;
-            const AABB* box = reg.try_get<const AABB>(self);
-            const vec3 eye = box != nullptr ? body_eye(me.pos, box->half, gf) : me.pos;
-            const vec3 to{eye.x + fwd.x * reach, eye.y + fwd.y * reach,
-                          eye.z + fwd.z * reach};
-            if (!sub_march(*grid, eye, to, wall)) continue;
+            Entity best = entt::null;
+            vec3 bestPos{0.0f, 0.0f, 0.0f};
+            float bestD2 = reach * reach;
+            auto consider = [&](Entity e, const Transform& tr) {
+                if (e == self || tr.layer != layer) return;
+                const float dx = wrap_delta_f(me.pos.x, tr.pos.x, kWorldExtent);
+                const float dy = wrap_delta_f(me.pos.y, tr.pos.y, kWorldExtent);
+                const float dz = wrap_delta_f(me.pos.z, tr.pos.z, kWorldExtent);
+                const float d2 = dx * dx + dy * dy + dz * dz;
+                if (d2 > bestD2) return;
+                if (reg.any_of<Dead, Corpse>(e)) return;
+                if (const NpcRef* n = reg.try_get<NpcRef>(e);
+                    n != nullptr && (!pool.valid(n->id) || !pool.alive(n->id)))
+                    return;
+                const float len = std::sqrt(d2);
+                if (len > 1e-3f) {
+                    const float dot = (dx * fwd.x + dy * fwd.y + dz * fwd.z) / len;
+                    if (dot < kMeleeFacingDot) return;
+                }
+                if (grid != nullptr) {
+                    const vec3 to{eye.x + wrap_delta_f(eye.x, tr.pos.x, kWorldExtent),
+                                  eye.y + wrap_delta_f(eye.y, tr.pos.y, kWorldExtent),
+                                  eye.z + wrap_delta_f(eye.z, tr.pos.z, kWorldExtent)};
+                    SubRayHit block;
+                    if (sub_march(*grid, eye, to, block)) return;
+                }
+                bestD2 = d2;
+                best = e;
+                bestPos = tr.pos;
+            };
+            for (auto e : reg.view<const MobRef, const Transform>())
+                consider(e, reg.get<const Transform>(e));
+            for (auto e : reg.view<const NpcRef, const Transform>(entt::exclude<MobRef>))
+                consider(e, reg.get<const Transform>(e));
+
+            SubRayHit wall;
+            if (best == entt::null) {
+                if (grid == nullptr || carves == nullptr) continue;
+                const vec3 to{eye.x + fwd.x * reach, eye.y + fwd.y * reach,
+                              eye.z + fwd.z * reach};
+                if (!sub_march(*grid, eye, to, wall)) continue;
+            }
+
+            if (rs != nullptr) {
+                static int rpgcmbtLog = 0;
+                if ((rpgcmbtLog++ % 30) == 0)
+                    std::fprintf(stderr,
+                                 "[rpgcmbt] melee dmg=%d cd=%u str=%u agi=%u "
+                                 "lvl=%u weapon=%u hand=%c\n",
+                                 static_cast<int>(swingDmg), swingCd,
+                                 static_cast<unsigned>(rs->attr[0]),
+                                 static_cast<unsigned>(rs->attr[1]),
+                                 static_cast<unsigned>(rs->level),
+                                 static_cast<unsigned>(item_bits(heldWeapon)), right ? 'R' : 'L');
+            }
+            act_start(act, kActSwing, ActCarrier{.lenMs = swingCd, .right = right}, tick);
+
+            if (best == entt::null) {
+                carves->push(
+                    (static_cast<float>(wall.cx * kSubDim + wall.sx) + 0.5f) * kVoxelSize,
+                    (static_cast<float>(wall.cy * kSubDim + wall.sy) + 0.5f) * kVoxelSize,
+                    (static_cast<float>(wall.cz * kSubDim + wall.sz) + 0.5f) * kVoxelSize,
+                    kMeleeCarveRadius, carve_power_from_dmg(swingDmg),
+                    static_cast<std::uint32_t>(tick));
+                if (inv && selfEq) wear_equipped(*inv, *selfEq, hand_slot(right), wearSeed);
+                continue;
+            }
+
+            const DamageResult r = apply_damage(reg, pool, best, swingDmg,
+                                                DamageChannel::Kinetic, self, grid,
+                                                particles, gravity, 0u, stain);
+            if (r.lethal)
+                if (PlayerMelee* pm = reg.try_get<PlayerMelee>(self)) ++pm->kills;
+            if (!r.hit) continue;
+            ++landed;
+            if (boi != nullptr && decider_of(reg, self) == Decider::Resident) ++boi->swings;
+            if (!r.lethal && bus != nullptr)
+                if (const NpcRef* vref = reg.try_get<NpcRef>(best);
+                    vref != nullptr && pool.valid(vref->id))
+                    deed_publish(*bus, kVerbStrike, self, npc_handle(vref->id, vref->gen),
+                                 bestPos, tick);
+            if (inv && selfEq) wear_equipped(*inv, *selfEq, hand_slot(right), wearSeed);
         }
-
-        if (rs != nullptr) {
-            static int rpgcmbtLog = 0;
-            if ((rpgcmbtLog++ % 30) == 0)
-                std::fprintf(stderr,
-                             "[rpgcmbt] melee dmg=%d cd=%u str=%u agi=%u "
-                             "lvl=%u weapon=%u\n",
-                             static_cast<int>(swingDmg), swingCd,
-                             static_cast<unsigned>(rs->attr[0]),
-                             static_cast<unsigned>(rs->attr[1]),
-                             static_cast<unsigned>(rs->level),
-                             static_cast<unsigned>(item_bits(heldWeapon)));
-        }
-        act_start(act, kActSwing, ActCarrier{.lenMs = swingCd}, tick);
-
-        if (best == entt::null) {
-            carves->push(
-                (static_cast<float>(wall.cx * kSubDim + wall.sx) + 0.5f) * kVoxelSize,
-                (static_cast<float>(wall.cy * kSubDim + wall.sy) + 0.5f) * kVoxelSize,
-                (static_cast<float>(wall.cz * kSubDim + wall.sz) + 0.5f) * kVoxelSize,
-                kMeleeCarveRadius, carve_power_from_dmg(swingDmg),
-                static_cast<std::uint32_t>(tick));
-            if (inv && selfEq)
-                wear_equipped(*inv, *selfEq, EquipSlot::Weapon,
-                              hash3(static_cast<std::uint32_t>(tick), selfId, 0x57EA9u));
-            continue;
-        }
-
-        const DamageResult r = apply_damage(reg, pool, best, swingDmg,
-                                            DamageChannel::Kinetic, self, grid,
-                                            particles, gravity, 0u, stain);
-        if (r.lethal)
-            if (PlayerMelee* pm = reg.try_get<PlayerMelee>(self)) ++pm->kills;
-        if (!r.hit) continue;
-        ++landed;
-        if (boi != nullptr && decider_of(reg, self) == Decider::Resident) ++boi->swings;
-        if (!r.lethal && bus != nullptr)
-            if (const NpcRef* vref = reg.try_get<NpcRef>(best);
-                vref != nullptr && pool.valid(vref->id))
-                deed_publish(*bus, kVerbStrike, self, npc_handle(vref->id, vref->gen),
-                             bestPos, tick);
-        if (inv && selfEq)
-            wear_equipped(*inv, *selfEq, EquipSlot::Weapon,
-                          hash3(static_cast<std::uint32_t>(tick), selfId, 0x57EA9u));
     }
     return landed;
 }

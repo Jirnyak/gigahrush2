@@ -58,7 +58,7 @@ inline constexpr std::uint8_t kActionBreakMask[kActionCount] = {
     0x11,  // shoot
     0x11,  // reload
     0x11,  // hurl
-    0x10,  // swing
+    0x11,  // swing
     0x10,  // maul
     0x12,  // shot
     0x1C,  // rest
@@ -117,7 +117,7 @@ inline constexpr bool kActionInHand[kActionCount] = {
     true,  // shoot
     true,  // reload
     true,  // hurl
-    false,  // swing
+    true,  // swing
     false,  // maul
     false,  // shot
     false,  // rest

@@ -682,8 +682,8 @@ static void test_rpg_combat_wire() {
         CHECK(swing_hand(reg, pool, layer, /*tick=*/1u) == 1u);
         CHECK(reg.get<MobRef>(mob).hp ==
               hp0 - static_cast<std::int16_t>(fist.dmg));
-        CHECK(acting_what(reg.get<Acting>(self), ActSlot::Body, 1u) == kActSwing);
-        CHECK(act_slot(reg.get<Acting>(self), ActSlot::Body).durTicks ==
+        CHECK(acting_what(reg.get<Acting>(self), ActSlot::HandL, 1u) == kActSwing);
+        CHECK(act_slot(reg.get<Acting>(self), ActSlot::HandL).durTicks ==
               ms_to_ticks(fist.cooldownMs));
     }
 
@@ -741,7 +741,7 @@ static void test_rpg_combat_wire() {
         const std::int16_t hp0 = reg.get<MobRef>(mob).hp;
         CHECK(swing_hand(reg, pool, layer, /*tick=*/1u) == 1u);
         CHECK(reg.get<MobRef>(mob).hp == hp0 - expectDmg);
-        CHECK(act_slot(reg.get<Acting>(self), ActSlot::Body).durTicks ==
+        CHECK(act_slot(reg.get<Acting>(self), ActSlot::HandL).durTicks ==
               ms_to_ticks(static_cast<std::uint32_t>(expectCd)));
     }
 

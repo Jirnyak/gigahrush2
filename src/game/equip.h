@@ -21,6 +21,10 @@ static_assert(sizeof(Equipped) == 4, "Equipped must stay 4 bytes POD");
 
 inline constexpr std::uint8_t hand_bit(bool right) { return right ? 2u : 1u; }
 
+inline constexpr EquipSlot hand_slot(bool right) {
+    return right ? EquipSlot::Tool : EquipSlot::Weapon;
+}
+
 // Категория предмета принимается РУКОЙ? (адресация руки — выбор игрока,
 // не def: пистолет кладётся в любую из двух).
 inline bool hand_accepts(EquipSlot s) {

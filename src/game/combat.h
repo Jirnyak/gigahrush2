@@ -461,7 +461,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                           const GravityField* gravity = nullptr,
                           BoiTally* boi = nullptr);
 
-const MeleeDef& held_melee(const Inventory* inv, const Equipped* eq);
+const MeleeDef& hand_melee(const Inventory* inv, const Equipped* eq, bool right);
 
 std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                          LayerId layer, std::uint64_t tick,

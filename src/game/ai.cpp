@@ -867,13 +867,15 @@ std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
         if (sockets == 0) {
             const Transform* ft = reg.try_get<const Transform>(foe);
             if (ft == nullptr || ft->layer != layer) continue;
+            float reach = 0.0f;
             for (int h = 0; h < 2; ++h)
-                if (hand_verb(equipped_hand(inv, eq, h == 1)) == HandVerb::Swing)
+                if (hand_verb(equipped_hand(inv, eq, h == 1)) == HandVerb::Swing) {
                     sockets = static_cast<std::uint8_t>(sockets | (1u << h));
+                    reach = std::max(reach, melee_reach(hand_melee(&inv, &eq, h == 1)));
+                }
             if (sockets == 0) continue;
             const vec3 pos = view.get<const Transform>(e).pos;
             const vec3 toFoe = wrap_delta3(pos, ft->pos, kWorldExtent);
-            const float reach = melee_reach(held_melee(&inv, &eq));
             if (toFoe.x * toFoe.x + toFoe.y * toFoe.y + toFoe.z * toFoe.z >
                 reach * reach) {
                 Target walk = target_hold();
