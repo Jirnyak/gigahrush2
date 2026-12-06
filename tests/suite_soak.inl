@@ -30,16 +30,18 @@ using namespace giga::game;
 
 static void check_bodies_finite_and_toroidal(Registry& reg, LayerId layer) {
     auto view = reg.view<const Transform>();
+    int badPos = 0;
     for (auto e : view) {
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
-        CHECK(std::isfinite(tr.pos.x));
-        CHECK(std::isfinite(tr.pos.y));
-        CHECK(std::isfinite(tr.pos.z));
-        CHECK(tr.pos.x >= 0.0f && tr.pos.x < kWorldExtent);
-        CHECK(tr.pos.y >= 0.0f && tr.pos.y < kWorldExtent);
-        CHECK(tr.pos.z >= 0.0f && tr.pos.z < kWorldExtent);
+        CHECK_LOOP(badPos, std::isfinite(tr.pos.x));
+        CHECK_LOOP(badPos, std::isfinite(tr.pos.y));
+        CHECK_LOOP(badPos, std::isfinite(tr.pos.z));
+        CHECK_LOOP(badPos, tr.pos.x >= 0.0f && tr.pos.x < kWorldExtent);
+        CHECK_LOOP(badPos, tr.pos.y >= 0.0f && tr.pos.y < kWorldExtent);
+        CHECK_LOOP(badPos, tr.pos.z >= 0.0f && tr.pos.z < kWorldExtent);
     }
+    CHECK(badPos == 0);
 }
 
 static void run_soak_3000_ticks_with_save_cycle() {

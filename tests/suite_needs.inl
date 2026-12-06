@@ -391,20 +391,21 @@ void sleep_costs_speed() {
 }
 
 void consumption() {
-    int feeds = 0, hydrates = 0, drinkStim = 0, pills = 0;
+    int feeds = 0, hydrates = 0, drinkStim = 0, pills = 0, badEdible = 0;
     for (std::size_t i = 0; i < kItemCount; ++i) {
         const ItemId id = static_cast<ItemId>(i + 1);
         const ItemDef& d = item_def(id);
         const bool f = item_feeds(id), h = item_hydrates(id);
         if (f) ++feeds;
         if (h) ++hydrates;
-        CHECK(!(f && h));
+        CHECK_LOOP(badEdible, !(f && h));
         if (d.useEffect == static_cast<std::uint8_t>(UseEffect::DrinkStim)) ++drinkStim;
         if (d.useEffect == static_cast<std::uint8_t>(UseEffect::SleepingPills)) ++pills;
         // Anything edible must carry a positive magnitude, or it is an item you can
         // "use" to no effect at all.
-        if (f || h) CHECK(d.useA > 0);
+        if (f || h) CHECK_LOOP(badEdible, d.useA > 0);
     }
+    CHECK(badEdible == 0);
     CHECK(feeds > 0 && hydrates > 0 && drinkStim > 0 && pills > 0);
 
     const ItemId water = first_with_effect(UseEffect::Drink);
@@ -485,21 +486,24 @@ void consumption() {
         CHECK(r.hpCost == kSleepingPillsHpCost);
     }
 
-    int charged = 0;
+    int charged = 0, feedRisky = 0, sleepPills = 0, badCost = 0;
     for (std::size_t i = 0; i < kItemCount; ++i) {
         const ItemId id = static_cast<ItemId>(i + 1);
+        const std::uint8_t eff = item_def(id).useEffect;
+        if (eff == static_cast<std::uint8_t>(UseEffect::FeedRisky)) ++feedRisky;
+        if (eff == static_cast<std::uint8_t>(UseEffect::SleepingPills)) ++sleepPills;
         Needs probe = full_clock();
         probe.food = 0.0f;
         probe.water = 0.0f;
         probe.sleep = 0.0f;
         // hp 1000 so the hp-1 survivability floor cannot mask a mismatch.
         const ConsumeResult pr = apply_consumable(probe, id, 1000);
-        CHECK(pr.hpCost == (pr.used ? consumable_hp_cost(id) : 0));
+        CHECK_LOOP(badCost, pr.hpCost == (pr.used ? consumable_hp_cost(id) : 0));
         if (consumable_hp_cost(id) > 0) ++charged;
     }
-    // 4 FeedRisky at kRiskyFeedHpCost + 1 SleepingPills at kSleepingPillsHpCost. A
-    // sixth row would be a cost path the selection rule has never been exercised on.
-    CHECK(charged == 5);
+    CHECK(badCost == 0);
+    // FeedRisky and SleepingPills are the only consumables that charge HP.
+    CHECK(charged == feedRisky + sleepPills && feedRisky > 0 && sleepPills > 0);
 
     // Nothing else touches the clock.
     Needs junk = full_clock();

@@ -29,8 +29,10 @@ static void test_loottable_all() {
     using namespace loottable_detail;
 
     { // ---- 0. каждая строка моба называет живой профиль (ссылка по имени) -----
+        int badProf = 0;
         for (std::size_t k = 0; k < kMobKindCount; ++k)
-            CHECK(kMobTable[k].lootProfile < kLootProfileCount);
+            CHECK_LOOP(badProf, kMobTable[k].lootProfile < kLootProfileCount);
+        CHECK(badProf == 0);
     }
 
     { // ---- 1. ЖИВОЙ ПУТЬ: каждый мёртвый моб получает контейнер, на полу пусто ----

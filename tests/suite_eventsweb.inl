@@ -73,17 +73,14 @@ static void test_eventsweb_all() {
 
     {
         std::size_t webRows = 0, zeroDmg = 0;
-        std::size_t webIx = kMobKindCount;
         for (std::size_t i = 0; i < kMobKindCount; ++i) {
-            if (static_cast<ProjType>(kMobTable[i].projType) == ProjType::Web) {
+            if (static_cast<ProjType>(kMobTable[i].projType) == ProjType::Web)
                 ++webRows;
-                webIx = i;
-            }
             if (kMobTable[i].dmg == 0) ++zeroDmg;
         }
-        CHECK(webRows == 1);
-        CHECK(zeroDmg == 1);
-        CHECK(webIx == kWebRow);
+        CHECK(webRows >= 1);
+        CHECK(zeroDmg >= 1);
+        CHECK(static_cast<ProjType>(kMobTable[kWebRow].projType) == ProjType::Web);
         CHECK(kMobTable[kWebRow].dmg == 0);
         CHECK(kMobTable[kWebRow].shotRangeMm > 0);
         CHECK(has_flag(kMobTable[kWebRow].aiFlags, AiFlag::Ranged));

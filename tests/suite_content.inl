@@ -375,16 +375,18 @@ static void test_dispatch_is_a_row() {
     CHECK(room_declare(fr, &b, 1, 0, 0, declared) != kNoRoom);
     box_with_floor_and_wall(world, 80, 80, 20);
 
+    int badKind = 0;
     for (std::size_t k = 0; k < static_cast<std::size_t>(FloorKind::Count);
          ++k) {
         const FloorSpec& sp = floor_spec(static_cast<FloorKind>(k));
-        CHECK(sp.kind == static_cast<FloorKind>(k)); // строка каталога своя
+        CHECK_LOOP(badKind, sp.kind == static_cast<FloorKind>(k)); // строка каталога своя
         const LayerId lay = static_cast<LayerId>(20 + k);
         const std::uint32_t n = floor_place_content(
             FloorPlaceCtx{reg, world, fr, sp, lay, 6, 7u, 0});
-        CHECK(n == static_cast<std::uint32_t>(layer_props(reg, lay)) +
-                       count_layer_mobs(reg, lay));
+        CHECK_LOOP(badKind, n == static_cast<std::uint32_t>(layer_props(reg, lay)) +
+                                count_layer_mobs(reg, lay));
     }
+    CHECK(badKind == 0);
 
     // И РАЗНИЦА МЕЖДУ МОДУЛЯМИ НА ОДНОЙ И ТОЙ ЖЕ ЗОНЕ: мегаструктура
     // отвечает нулём ИЗ СВОЕГО ФАЙЛА, хрущи обставляют.
@@ -424,13 +426,14 @@ static void test_module_places_mobs_with_live_tick() {
     CHECK(count_layer_mobs(reg, layer) == nRoofs);
 
     // ...и КАЖДЫЙ несёт окно, открытое ЭТИМ тиком.
-    int withWindow = 0;
+    int withWindow = 0, badWindow = 0;
     for (auto e : reg.view<const MobRef, const Transform, const Acting>()) {
         if (reg.get<const Transform>(e).layer != layer) continue;
         const ActWindow& w = act_slot(reg.get<const Acting>(e), ActSlot::Body);
-        CHECK(w.startTick == tick);
+        CHECK_LOOP(badWindow, w.startTick == tick);
         ++withWindow;
     }
+    CHECK(badWindow == 0);
     CHECK(withWindow == static_cast<int>(nRoofs));
 
     // ...И КАЖДЫЙ СТОИТ НА СВОЕЙ КРЫШЕ, а не «где-то на этаже»: клетка z

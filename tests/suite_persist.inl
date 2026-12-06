@@ -421,8 +421,10 @@ void restore_anchor_probe() {
 
 // Версии генерации объявлены для каждого kind и не нулевые (0 = «до-F»).
 void gen_versions_declared() {
+    int badGen = 0;
     for (int k = 0; k < static_cast<int>(FloorKind::Count); ++k)
-        CHECK(module_gen_version(static_cast<FloorKind>(k)) >= 1u);
+        CHECK_LOOP(badGen, module_gen_version(static_cast<FloorKind>(k)) >= 1u);
+    CHECK(badGen == 0);
 }
 
 } // namespace persist_test

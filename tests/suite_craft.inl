@@ -76,7 +76,7 @@ static void test_craft_all() {
     { // ---- 1. the premise, measured off the compiled table -------------------
         std::uint32_t total = 0, maxRow = 0, maxAxis = 0;
         std::uint32_t minRow = 0xffffffffu;
-        int zeroRows = 0, defaults = 0, discoverable = 0;
+        int zeroRows = 0, defaults = 0, discoverable = 0, badRow = 0;
 
         for (const ItemId id : item_rows()) {
             const CraftRecipe& r = craft_recipe(id);
@@ -87,7 +87,7 @@ static void test_craft_all() {
             if (t < minRow) minRow = t;
             for (std::size_t i = 0; i < kCraftMaterials; ++i)
                 if (r.comp[i] > maxAxis) maxAxis = r.comp[i];
-            CHECK(r.station == kNoInteract || interact_craft_station(r.station) == r.station);
+            CHECK_LOOP(badRow, r.station == kNoInteract || interact_craft_station(r.station) == r.station);
             std::uint32_t cost[kCraftMaterials];
             craft_cost(id, cost);
             std::uint64_t paid = 0, slack = 0;
@@ -97,10 +97,11 @@ static void test_craft_all() {
             }
             const std::int32_t v = item_def(id).value;
             const std::uint64_t worth = static_cast<std::uint64_t>(v > 0 ? v : 0);
-            CHECK(paid >= worth && paid <= worth + slack);
+            CHECK_LOOP(badRow, paid >= worth && paid <= worth + slack);
             if (r.flags & kCraftKnownByDefault) ++defaults;
             if (r.flags & kCraftDiscoverable) ++discoverable;
         }
+        CHECK(badRow == 0);
 
         CHECK(zeroRows == 0);           // craft_disassemble's modulo depends on this
         CHECK(defaults > 0);
@@ -119,15 +120,16 @@ static void test_craft_all() {
         CHECK(bank_total(st) == 0u);
 
         Inventory inv{};
-        int knownSeen = 0;
+        int knownSeen = 0, badKnown = 0;
         for (const ItemId id : item_rows()) {
             if (!craft_known(st, id)) continue;
             ++knownSeen;
             const InteractId at = station_of(id);
             const CraftFail f = craft_check(st, inv, id, at);
             ++checksRun;
-            CHECK(f == CraftFail::InsufficientMaterials);
+            CHECK_LOOP(badKnown, f == CraftFail::InsufficientMaterials);
         }
+        CHECK(badKnown == 0);
         CHECK(knownSeen == static_cast<int>(craft_known_count(st)));
         // Nothing unknown reports anything but "not learned" at its own station.
         CHECK(craft_check(st, inv, kInvalidItem, kNoInteract) ==
@@ -217,7 +219,7 @@ static void test_craft_all() {
 
     { // ---- 5. disassembly returns half the value, in the item's own proportion
         double valueIn = 0.0, valueOut = 0.0;
-        std::uint32_t offVector = 0, overCost = 0;
+        std::uint32_t offVector = 0, overCost = 0, badDisassemble = 0;
         const std::uint32_t kKeys = 7;
         for (const ItemId id : item_rows()) {
             const CraftRecipe& r = craft_recipe(id);
@@ -231,10 +233,10 @@ static void test_craft_all() {
                 const DisassembleResult d = craft_disassemble(
                     st, inv, 0, InteractId::Workbench, k * 2654435761u + item_bits(id));
                 ++disassembliesRun;
-                CHECK(d.fail == CraftFail::None);
-                CHECK(d.item == id);
-                CHECK(bank_total(st) == d.total);
-                CHECK(inv.slots[0].item == kInvalidItem);
+                CHECK_LOOP(badDisassemble, d.fail == CraftFail::None);
+                CHECK_LOOP(badDisassemble, d.item == id);
+                CHECK_LOOP(badDisassemble, bank_total(st) == d.total);
+                CHECK_LOOP(badDisassemble, inv.slots[0].item == kInvalidItem);
                 for (std::size_t i = 0; i < kCraftMaterials; ++i) {
                     if (r.comp[i] == 0 && d.yield[i] != 0) ++offVector;
                     if (d.yield[i] > cost[i]) ++overCost;
@@ -243,6 +245,7 @@ static void test_craft_all() {
                 valueIn += item_def(id).value;
             }
         }
+        CHECK(badDisassemble == 0u);
         CHECK(offVector == 0u);
         CHECK(overCost == 0u);
         CHECK(valueOut > 0.45 * valueIn && valueOut < 0.55 * valueIn);
@@ -286,6 +289,7 @@ static void test_craft_all() {
     }
 
     { // ---- 7. disassembly refuses on every hang without the disassemble column
+        int badRefuse = 0;
         for (std::uint16_t a = 0; a <= kInteractCount; ++a) {
             const InteractId at = a < kInteractCount ? static_cast<InteractId>(a) : kNoInteract;
             if (a < kInteractCount && interact_def(at).disassemble != 0) continue;
@@ -294,11 +298,12 @@ static void test_craft_all() {
             Inventory inv{};
             inv.slots[0] = ItemSlot{knife, 1};
             const DisassembleResult d = craft_disassemble(st, inv, 0, at, 99u);
-            CHECK(d.fail == CraftFail::DisassemblyStation);
-            CHECK(d.total == 0u);
-            CHECK(held(inv, knife) == 1u);     // refused, not eaten
-            CHECK(bank_total(st) == 0u);
+            CHECK_LOOP(badRefuse, d.fail == CraftFail::DisassemblyStation);
+            CHECK_LOOP(badRefuse, d.total == 0u);
+            CHECK_LOOP(badRefuse, held(inv, knife) == 1u);     // refused, not eaten
+            CHECK_LOOP(badRefuse, bank_total(st) == 0u);
         }
+        CHECK(badRefuse == 0);
         // An empty slot and an out-of-range slot both say so, at a workbench, so
         // the station check cannot mask a bad index or vice versa.
         CraftingState st{};
@@ -365,16 +370,18 @@ static void test_craft_all() {
     }
 
     { // ---- 10. learning from a carried blueprint — THE WIRED PATH -----------
+        int badSource = 0;
         for (std::size_t i = 0; i < kCraftSourceCount; ++i) {
             const CraftSource& s = kCraftSources[i];
-            CHECK(s.count > 0 && s.count <= kCraftSourceMaxRecipes);
-            CHECK(kCraftSourceIds[i] != nullptr && kCraftSourceIds[i][0] != '\0');
-            CHECK(kCraftSourceText[i] != nullptr && kCraftSourceText[i][0] != '\0');
-            for (std::size_t k = 0; k < s.count; ++k) CHECK(item_valid(s.recipe[k]));
+            CHECK_LOOP(badSource, s.count > 0 && s.count <= kCraftSourceMaxRecipes);
+            CHECK_LOOP(badSource, kCraftSourceIds[i] != nullptr && kCraftSourceIds[i][0] != '\0');
+            CHECK_LOOP(badSource, kCraftSourceText[i] != nullptr && kCraftSourceText[i][0] != '\0');
+            for (std::size_t k = 0; k < s.count; ++k) CHECK_LOOP(badSource, item_valid(s.recipe[k]));
             for (std::size_t k = s.count; k < kCraftSourceMaxRecipes; ++k)
-                CHECK(s.recipe[k] == kInvalidItem);      // zero-padded
-            if (s.unlock != kInvalidItem) CHECK(craft_source_for_item(s.unlock) == i);
+                CHECK_LOOP(badSource, s.recipe[k] == kInvalidItem);      // zero-padded
+            if (s.unlock != kInvalidItem) CHECK_LOOP(badSource, craft_source_for_item(s.unlock) == i);
         }
+        CHECK(badSource == 0);
         const std::size_t si = consuming_source();
         CHECK(si != kCraftSourceCount);
         if (si != kCraftSourceCount) {
@@ -453,8 +460,10 @@ static void test_craft_all() {
         CHECK(craft_known(back, item_of_row(1)));
         CHECK(craft_known(back, static_cast<ItemId>(kCraftRecipeCount)));
         for (std::size_t i = 0; i < kCraftMaterials; ++i) CHECK(back.mat[i] == st.mat[i]);
+        int badKnownWords = 0;
         for (std::size_t w = 0; w < kCraftKnownWords; ++w)
-            CHECK(back.known[w] == st.known[w]);
+            CHECK_LOOP(badKnownWords, back.known[w] == st.known[w]);
+        CHECK(badKnownWords == 0);
         // Byte-identical re-write, which is the property a checksummed save needs.
         std::uint8_t buf2[kCraftingWire];
         craft_write(back, buf2);
@@ -479,7 +488,9 @@ static void test_craft_all() {
             CHECK(wild.mat[i] == kCraftMaterialMax);
         // Spare bits past kCraftRecipeCount are cleared.
         CHECK(craft_known_count(wild) == static_cast<std::uint32_t>(kCraftRecipeCount));
-        for (const ItemId id : item_rows()) CHECK(craft_known(wild, id));
+        int badWild = 0;
+        for (const ItemId id : item_rows()) CHECK_LOOP(badWild, craft_known(wild, id));
+        CHECK(badWild == 0);
         std::fprintf(stderr,
                      "[craft] save: %zu wire bytes round-trip %u known recipes and "
                      "%u banked units; all-0xFF sanitizes to %u known\n",

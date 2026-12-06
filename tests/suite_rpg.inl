@@ -158,9 +158,10 @@ static void test_rpg_xp_sources() {
 
     std::uint32_t authored = 0;
     std::uint64_t sum = 0, fnv = 1469598103934665603ull;
+    int badMobXp = 0;
     for (std::size_t k = 0; k < kMobKindCount; ++k) {
-        CHECK(kMobTable[k].killXp >= 1);
-        CHECK(xp_for_monster_kill(static_cast<MobKind>(k), 1) == kMobTable[k].killXp);
+        CHECK_LOOP(badMobXp, kMobTable[k].killXp >= 1);
+        CHECK_LOOP(badMobXp, xp_for_monster_kill(static_cast<MobKind>(k), 1) == kMobTable[k].killXp);
         if (kMobTable[k].killXp != 10) ++authored;
         for (int lv = 0; lv <= 12; ++lv) {
             const std::uint32_t v = xp_for_monster_kill(static_cast<MobKind>(k),
@@ -169,6 +170,7 @@ static void test_rpg_xp_sources() {
             fnv = (fnv ^ v) * 1099511628211ull;
         }
     }
+    CHECK(badMobXp == 0);
 
     // Убийство человека — цена глагола `kill` (verbs.csv), та же кривая.
     CHECK(xp_for_npc_kill(1) == kVerbXp[kVerbKill]);

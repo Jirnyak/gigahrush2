@@ -612,27 +612,28 @@ static void test_noise_hearing_geometry() {
 }
 
 static void test_noise_weapon_profiles() {
-    int loudEnoughToBeatSight = 0;
+    int loudEnoughToBeatSight = 0, badNoise = 0;
     float minR = 1e9f, maxR = -1e9f;
     for (std::size_t i = 0; i < kRangedCount; ++i) {
         const NoiseProfile p = weapon_fire_noise(kRangedTable[i]);
-        CHECK(p.source == NoiseSource::WeaponFire);
-        CHECK(p.ttlMs == 2800);
-        CHECK(p.radius >= 9.0f && p.radius <= 24.0f);
-        CHECK(p.severity >= 2 && p.severity <= 4);
+        CHECK_LOOP(badNoise, p.source == NoiseSource::WeaponFire);
+        CHECK_LOOP(badNoise, p.ttlMs == 2800);
+        CHECK_LOOP(badNoise, p.radius >= 9.0f && p.radius <= 24.0f);
+        CHECK_LOOP(badNoise, p.severity >= 2 && p.severity <= 4);
         // The banding must agree with the radius it was derived from.
-        if (p.radius >= 21.0f) CHECK(p.severity == 4);
-        else if (p.radius >= 13.0f) CHECK(p.severity == 3);
-        else CHECK(p.severity == 2);
+        if (p.radius >= 21.0f) CHECK_LOOP(badNoise, p.severity == 4);
+        else if (p.radius >= 13.0f) CHECK_LOOP(badNoise, p.severity == 3);
+        else CHECK_LOOP(badNoise, p.severity == 2);
         if (p.radius < minR) minR = p.radius;
         if (p.radius > maxR) maxR = p.radius;
         // Audible beyond the 20 m sight radius once the investigation bonus applies:
         // that band is the ONLY place "heard but not seen" can happen.
         if (p.radius * kInvestigateHearing > kAggroRadius) ++loudEnoughToBeatSight;
     }
-    std::printf("noise: 29 guns, radius %.1f..%.1f m, %d of 29 audible past the "
-                "%.0f m sight radius\n", minR, maxR, loudEnoughToBeatSight,
-                kAggroRadius);
+    CHECK(badNoise == 0);
+    std::printf("noise: %zu guns, radius %.1f..%.1f m, %d of %zu audible past the "
+                "%.0f m sight radius\n", kRangedCount, minR, maxR,
+                loudEnoughToBeatSight, kRangedCount, kAggroRadius);
     // At least the heavy rifles must clear it, or the primitive cannot be shown to do
     // anything sight does not already do.
     CHECK(loudEnoughToBeatSight > 0);

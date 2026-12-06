@@ -29,10 +29,12 @@ static void test_catalog_floor_exists_only_by_claim() {
     FloorCatalog cat;
     CHECK(build_default_floor_catalog(cat));
     CHECK(cat.claim_count() == static_cast<int>(kFloorClaimCount));
+    int badClaim = 0;
     for (const FloorClaimRow& r : kFloorClaims) {
-        CHECK(cat.claimed(r.number) != nullptr);
-        CHECK(cat.claimed(r.number)->kind == r.kind);
+        CHECK_LOOP(badClaim, cat.claimed(r.number) != nullptr);
+        CHECK_LOOP(badClaim, cat.claimed(r.number)->kind == r.kind);
     }
+    CHECK(badClaim == 0);
     // Стартовый этаж шва — заявленный этаж.
     CHECK(cat.claimed(start_floor_number()) != nullptr);
     int unclaimed = 0;

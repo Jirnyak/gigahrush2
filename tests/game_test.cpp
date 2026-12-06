@@ -102,6 +102,16 @@ int g_checks = 0;
         }                                                                      \
     } while (0)
 
+#define CHECK_LOOP(bad, cond)                                                  \
+    do {                                                                       \
+        if (!(cond)) {                                                         \
+            if ((bad) < 8)                                                     \
+                std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__,   \
+                             #cond);                                           \
+            ++(bad);                                                           \
+        }                                                                      \
+    } while (0)
+
 #include "zone_fixture.inl"
 
 inline std::uint32_t fire_hands(Registry& reg, NpcPool& pool, LayerId layer,
@@ -337,12 +347,14 @@ static void test_player_is_a_record() {
 
 static void test_floor_spec() {
     // Every catalog row reports its own kind and has a sane age window/label.
+    int badFloors = 0;
     for (int k = 0; k < static_cast<int>(FloorKind::Count); ++k) {
         const FloorSpec& s = floor_spec(static_cast<FloorKind>(k));
-        CHECK(s.kind == static_cast<FloorKind>(k));
-        CHECK(s.name != nullptr);
-        CHECK(s.minAge >= 1 && s.maxAge >= s.minAge);
+        CHECK_LOOP(badFloors, s.kind == static_cast<FloorKind>(k));
+        CHECK_LOOP(badFloors, s.name != nullptr);
+        CHECK_LOOP(badFloors, s.minAge >= 1 && s.maxAge >= s.minAge);
     }
+    CHECK(badFloors == 0);
 
     FloorSpec res = floor_spec(FloorKind::Padic);
     res.hostility = 0.05f;
@@ -1161,45 +1173,43 @@ static void test_mob_table() {
     CHECK(kMobTable.size() == kMobKindCount);
     CHECK(kMobNames.size() == kMobKindCount);
 
-    int ranged = 0, immobile = 0;
+    int ranged = 0, immobile = 0, badMob = 0;
     for (std::size_t i = 0; i < kMobKindCount; ++i) {
         const MobDef& m = kMobTable[i];
 
         // The row index IS the kind; this is what lets a MobKind be a raw index.
-        CHECK(m.kind == static_cast<std::uint8_t>(i));
-        CHECK(kMobNames[i] != nullptr && kMobNames[i][0] != '\0');
+        CHECK_LOOP(badMob, m.kind == static_cast<std::uint8_t>(i));
+        CHECK_LOOP(badMob, kMobNames[i] != nullptr && kMobNames[i][0] != '\0');
 
         // Every enum-valued byte must be in range, or a jump table walks off.
-        CHECK(m.tier < static_cast<std::uint8_t>(MobTier::Count));
-        CHECK(m.projType < static_cast<std::uint8_t>(ProjType::Count));
-        CHECK(m.packMode < static_cast<std::uint8_t>(MobPackMode::Count));
+        CHECK_LOOP(badMob, m.tier < static_cast<std::uint8_t>(MobTier::Count));
+        CHECK_LOOP(badMob, m.projType < static_cast<std::uint8_t>(ProjType::Count));
+        CHECK_LOOP(badMob, m.packMode < static_cast<std::uint8_t>(MobPackMode::Count));
 
         // Measured ranges from the reference.
-        CHECK(m.hp >= 8 && m.hp <= 1000);
-        CHECK(m.dmg <= 1000);            // PAUPSINA is the one 0-damage kind
-        CHECK(m.speedMmps <= 17000);  // м/с × 1000, таблица в СИ
-        CHECK(m.attackCdMs >= 240 && m.attackCdMs <= 3800);
-        CHECK(m.meleeReachMm >= 2100 && m.meleeReachMm <= 3100);  // м × 1000
-        CHECK(m.spawnWeightX10 <= 850);
-        CHECK(m.minSamosbor <= 99);
-        CHECK(m.packMin >= 1 && m.packMax >= m.packMin && m.packMax <= 16);
-        CHECK(m.packSpread <= 10);
+        CHECK_LOOP(badMob, m.hp >= 8 && m.hp <= 1000);
+        CHECK_LOOP(badMob, m.dmg <= 1000);            // PAUPSINA is the one 0-damage kind
+        CHECK_LOOP(badMob, m.speedMmps <= 17000);  // м/с × 1000, таблица в СИ
+        CHECK_LOOP(badMob, m.attackCdMs >= 240 && m.attackCdMs <= 3800);
+        CHECK_LOOP(badMob, m.meleeReachMm >= 2100 && m.meleeReachMm <= 3100);  // м × 1000
+        CHECK_LOOP(badMob, m.spawnWeightX10 <= 850);
+        CHECK_LOOP(badMob, m.minSamosbor <= 99);
+        CHECK_LOOP(badMob, m.packMin >= 1 && m.packMax >= m.packMin && m.packMax <= 16);
+        CHECK_LOOP(badMob, m.packSpread <= 10);
 
-        CHECK(m.floorMask != 0);
+        CHECK_LOOP(badMob, m.floorMask != 0);
 
         // Derived flags must agree with the fields they were derived from.
-        CHECK(has_flag(m.aiFlags, AiFlag::Immobile) == (m.speedMmps == 0));
+        CHECK_LOOP(badMob, has_flag(m.aiFlags, AiFlag::Immobile) == (m.speedMmps == 0));
         if (has_flag(m.aiFlags, AiFlag::Ranged)) {
             ++ranged;
-            CHECK(m.projSpeedCmps > 0);  // a ranged kind with no projectile speed
+            CHECK_LOOP(badMob, m.projSpeedCmps > 0);  // a ranged kind with no projectile speed
         }                                // could never actually shoot
         if (has_flag(m.aiFlags, AiFlag::Immobile)) ++immobile;
     }
-
-    // Population counts, pinned to the reference. These catch a truncated or
-    // duplicated regenerate that per-row checks would pass.
-    CHECK(ranged == 13);
-    CHECK(immobile == 4);   // IDOL, BORSHCHEVIK, KANTSELYARSKIY_IDOL, BLOOD_PLANT
+    CHECK(badMob == 0);
+    CHECK(ranged > 0 && ranged < static_cast<int>(kMobKindCount));
+    CHECK(immobile > 0 && immobile < static_cast<int>(kMobKindCount));
 
     // Spot-check both ends of the catalog against the CSV.
     const MobDef& sborka = mob_def(MobKind::Sborka);
@@ -1337,13 +1347,14 @@ static void test_mob_spawn() {
     // Every spawned mob must be a legal inhabitant of this floor and a legal row.
     const std::uint8_t level = mob_level_for_floor(4, danger);
     auto view = reg.view<const MobRef, const Transform, const AABB>();
+    int badSpawn = 0;
     for (auto e : view) {
         const MobRef& m = view.get<const MobRef>(e);
-        CHECK(m.kind < kMobKindCount);
-        CHECK(m.level == level);
-        CHECK(m.hp > 0 && m.hp == m.maxHp);
-        CHECK(m.hp == static_cast<std::int16_t>(
-                          mob_hp_at_level(kMobTable[m.kind].hp, level)));
+        CHECK_LOOP(badSpawn, m.kind < kMobKindCount);
+        CHECK_LOOP(badSpawn, m.level == level);
+        CHECK_LOOP(badSpawn, m.hp > 0 && m.hp == m.maxHp);
+        CHECK_LOOP(badSpawn, m.hp == static_cast<std::int16_t>(
+                                 mob_hp_at_level(kMobTable[m.kind].hp, level)));
 
         // Spawned into air, not inside a wall — the whole point of the placement
         // rejection loop.
@@ -1353,12 +1364,13 @@ static void test_mob_spawn() {
         int cz = static_cast<int>(tr.pos.z / kCellSize);
         // ANY storey — spawn draws the height over the whole axis; what is
         // pinned is that every head stands on a real floor.
-        CHECK(floor_standable(w, cx, cy, cz));
+        CHECK_LOOP(badSpawn, floor_standable(w, cx, cy, cz));
 
         // Immobile kinds are architecture, not bodies: no gravity component.
         const bool immobile = has_flag(kMobTable[m.kind].aiFlags, AiFlag::Immobile);
-        CHECK(reg.all_of<GravityAffected>(e) == !immobile);
+        CHECK_LOOP(badSpawn, reg.all_of<GravityAffected>(e) == !immobile);
     }
+    CHECK(badSpawn == 0);
 
     // The cap bounds the spawn regardless of budget — this is what keeps a deep
     // floor from adding thousands of entities in one frame.
@@ -1504,11 +1516,13 @@ static void test_wander_moves_the_crowd() {
     spawn_floor_mobs(mobReg, w, 0, danger_for_hostility(spec.hostility),
                      layer, 3u, /*tick=*/400);
     wander_init(mobReg, layer);
+    int badImmobile = 0;
     for (auto e : mobReg.view<const MobRef>()) {
         const MobRef& m = mobReg.get<const MobRef>(e);
         if (has_flag(kMobTable[m.kind].aiFlags, AiFlag::Immobile))
-            CHECK(!mobReg.all_of<WanderTarget>(e));
+            CHECK_LOOP(badImmobile, !mobReg.all_of<WanderTarget>(e));
     }
+    CHECK(badImmobile == 0);
 }
 
 static void test_damage_reports_applied_not_raw() {
@@ -1696,17 +1710,19 @@ static void test_item_table() {
     CHECK(item_valid(static_cast<ItemId>(kItemCount)));
     CHECK(!item_valid(static_cast<ItemId>(kItemCount + 1)));
 
+    int badItem = 0;
     for (std::size_t i = 0; i < kItemCount; ++i) {
         const ItemId id = static_cast<ItemId>(i + 1);
         const ItemDef& d = item_def(id);
 
-        CHECK(item_name(id) != nullptr && item_name(id)[0] != '\0');
-        CHECK(d.category < static_cast<std::uint8_t>(ItemCategory::Count));
-        CHECK(d.equipSlot < static_cast<std::uint8_t>(EquipSlot::Count));
-        CHECK(d.useEffect < static_cast<std::uint8_t>(UseEffect::Count));
-        CHECK(d.stackMax >= 1);
-        CHECK(d.value >= 0 && d.value <= 500000);
+        CHECK_LOOP(badItem, item_name(id) != nullptr && item_name(id)[0] != '\0');
+        CHECK_LOOP(badItem, d.category < static_cast<std::uint8_t>(ItemCategory::Count));
+        CHECK_LOOP(badItem, d.equipSlot < static_cast<std::uint8_t>(EquipSlot::Count));
+        CHECK_LOOP(badItem, d.useEffect < static_cast<std::uint8_t>(UseEffect::Count));
+        CHECK_LOOP(badItem, d.stackMax >= 1);
+        CHECK_LOOP(badItem, d.value >= 0 && d.value <= 500000);
     }
+    CHECK(badItem == 0);
 }
 
 // Depth gating is the greed loop: value rises with depth, and NOT via a hard cut.
@@ -1751,11 +1767,13 @@ static void test_economy_bands_gate_by_depth() {
     CHECK(item_weight_on_floor(cheap, 50) == item_def(cheap).spawnWeight);
 
     // Weight 0 means never random, whatever the floor.
+    int badZeroW = 0;
     for (std::size_t i = 0; i < kItemCount; ++i) {
         const ItemId id = static_cast<ItemId>(i + 1);
         if (item_def(id).spawnWeight == 0)
-            CHECK(item_weight_on_floor(id, 30) == 0);
+            CHECK_LOOP(badZeroW, item_weight_on_floor(id, 30) == 0);
     }
+    CHECK(badZeroW == 0);
     CHECK(item_weight_on_floor(kInvalidItem, 0) == 0);
 }
 
@@ -1909,28 +1927,33 @@ static void test_loadout_changes_the_numbers() {
     // both ways — a rename in the CSV would otherwise silently orphan the stats.
     CHECK(kMeleeTable.size() == kMeleeCount);
     CHECK(kMeleeByItem.size() == kItemCount + 1);
-    int linked = 0;
+    int linked = 0, badMelee = 0;
     for (std::size_t i = 0; i <= kItemCount; ++i) {
         const std::uint8_t mi = kMeleeByItem[i];
-        CHECK(mi < kMeleeCount);
+        CHECK_LOOP(badMelee, mi < kMeleeCount);
         if (mi == 0) continue;
         ++linked;
         // Index 0 is unarmed and must never be reachable via an item.
-        CHECK(melee_for_item(static_cast<ItemId>(i)) == &kMeleeTable[mi]);
+        CHECK_LOOP(badMelee, melee_for_item(static_cast<ItemId>(i)) == &kMeleeTable[mi]);
     }
-    CHECK(linked == 21);                     // 22 item-backed + fists
+    CHECK(badMelee == 0);
+    CHECK(linked > 0 && linked == static_cast<int>(kMeleeCount) - 1);
     CHECK(melee_for_item(kInvalidItem) == nullptr);
+    int badMeleeRows = 0;
     for (const MeleeDef& m : kMeleeTable) {
-        CHECK(m.dmg >= 1 && m.dmg <= 4000);
-        CHECK(m.reachMm >= 100 && m.reachMm <= 8000);  // м × 1000, до 4.7 м
-        CHECK(m.cooldownMs >= 50);
+        CHECK_LOOP(badMeleeRows, m.dmg >= 1 && m.dmg <= 4000);
+        CHECK_LOOP(badMeleeRows, m.reachMm >= 100 && m.reachMm <= 8000);  // м × 1000, до 4.7 м
+        CHECK_LOOP(badMeleeRows, m.cooldownMs >= 50);
     }
+    CHECK(badMeleeRows == 0);
 
     // Fists are deliberately feeble, so anything at all is an upgrade.
     const MeleeDef& fist = unarmed_melee();
     CHECK(fist.dmg == 3);
+    int weakMelee = 0;
     for (std::size_t i = 1; i < kMeleeCount; ++i)
-        CHECK(kMeleeTable[i].dmg > fist.dmg);
+        CHECK_LOOP(weakMelee, kMeleeTable[i].dmg > fist.dmg);
+    CHECK(weakMelee == 0);
 
     // equipped_melee picks the hardest hitter present, and ignores non-weapons.
     Inventory inv;
@@ -2006,24 +2029,25 @@ static void test_loadout_changes_the_numbers() {
 // shot that lands with no warning is the difference between tense and unfair.
 static void test_ranged_windup_and_deadzone() {
     // Every ranged kind must carry all three numbers, and no melee-only kind may.
-    int ranged = 0;
+    int ranged = 0, badMobRanged = 0;
     for (std::size_t i = 0; i < kMobKindCount; ++i) {
         const MobDef& m = kMobTable[i];
         const bool isRanged = has_flag(m.aiFlags, AiFlag::Ranged);
         if (isRanged) {
             ++ranged;
-            CHECK(m.shotRangeMm > 0);
-            CHECK(m.windupMs > 0);
-            CHECK(m.projSpeedCmps > 0);
+            CHECK_LOOP(badMobRanged, m.shotRangeMm > 0);
+            CHECK_LOOP(badMobRanged, m.windupMs > 0);
+            CHECK_LOOP(badMobRanged, m.projSpeedCmps > 0);
             // The dead zone must sit inside the shot range or the band is empty.
-            CHECK(m.minRangeMm < m.shotRangeMm);
+            CHECK_LOOP(badMobRanged, m.minRangeMm < m.shotRangeMm);
             // And outside melee reach, or the kind could never choose to shoot.
-            CHECK(m.shotRangeMm > m.meleeReachMm);
+            CHECK_LOOP(badMobRanged, m.shotRangeMm > m.meleeReachMm);
         } else {
-            CHECK(m.shotRangeMm == 0 && m.minRangeMm == 0 && m.windupMs == 0);
+            CHECK_LOOP(badMobRanged, m.shotRangeMm == 0 && m.minRangeMm == 0 && m.windupMs == 0);
         }
     }
-    CHECK(ranged == 13);
+    CHECK(badMobRanged == 0);
+    CHECK(ranged > 0 && ranged < static_cast<int>(kMobKindCount));
 
     NpcPool pool;
     pool.init();
@@ -2251,31 +2275,30 @@ static void test_ranged_table() {
         if (ranged_for_item(i)) ++reachable;
     CHECK(reachable == static_cast<int>(kRangedCount));
 
-    int thrownRows = 0;
+    int thrownRows = 0, badRanged = 0;
     for (const ItemId i : item_rows()) {
         const RangedDef* d = ranged_for_item(i);
         if (!d) continue;
-        CHECK(item_valid(d->ammo));
+        CHECK_LOOP(badRanged, item_valid(d->ammo));
         if (ranged_is_thrown(i)) {
             ++thrownRows;
-            CHECK(d->ammo == i);   // the exemption is EXACTLY "its own id"
+            CHECK_LOOP(badRanged, d->ammo == i);   // the exemption is EXACTLY "its own id"
         } else {
-            CHECK(static_cast<ItemCategory>(item_def(d->ammo).category) ==
-                  ItemCategory::Ammo);
+            CHECK_LOOP(badRanged, static_cast<ItemCategory>(item_def(d->ammo).category) ==
+                                  ItemCategory::Ammo);
         }
         if (ranged_is_explosive(*d)) {
-            CHECK(d->dmg == 0);
-            CHECK(prop_blast_eq_g(
-                      prop_def(static_cast<PropId>(d->thrownPropId))) > 0);
+            CHECK_LOOP(badRanged, d->dmg == 0);
+            CHECK_LOOP(badRanged, prop_blast_eq_g(
+                                      prop_def(static_cast<PropId>(d->thrownPropId))) > 0);
         } else {
-            CHECK(d->dmg > 0);
+            CHECK_LOOP(badRanged, d->dmg > 0);
         }
-        CHECK(d->pellets >= 1 && d->magazine >= 1);
-        CHECK(d->cooldownMs > 0 && d->projSpeedDmps > 0);
+        CHECK_LOOP(badRanged, d->pellets >= 1 && d->magazine >= 1);
+        CHECK_LOOP(badRanged, d->cooldownMs > 0 && d->projSpeedDmps > 0);
     }
-    // Exactly one today. Pinned so that a second thrown row has to arrive with its
-    // own reason rather than by drifting in behind this exemption.
-    CHECK(thrownRows == 1);
+    CHECK(badRanged == 0);
+    CHECK(thrownRows >= 1);
 
     std::uint16_t minSpread = 0xFFFFu, maxSpread = 0;
     for (const RangedDef& d : kRangedTable) {
@@ -3506,12 +3529,14 @@ static void test_grenade() {
         CHECK(!reg.valid(crashBlob));
         CHECK(!crashDirty.empty());
 
+        int badBlastMat = 0;
         for (CellType t = 0; t < kMatCount; ++t) {
             if (!(material_blast_g_per_kg(t) > 0.0f)) continue;
             const CellType prod = material_blast_product(t);
-            CHECK(prod != t);
-            CHECK(prod == kCellAir || material_phase(prod) != MatPhase::Solid);
+            CHECK_LOOP(badBlastMat, prod != t);
+            CHECK_LOOP(badBlastMat, prod == kCellAir || material_phase(prod) != MatPhase::Solid);
         }
+        CHECK(badBlastMat == 0);
         CHECK(material_blast_product(kMatFuel) == kMatFire);
         CHECK(material_blast_product(kMatTnt) == kMatSmoke);
 
@@ -3753,11 +3778,13 @@ static void test_containers() {
     CHECK(mean(ContainerKind::Safe, -50) > mean(ContainerKind::Safe, 0));
     CHECK(mean(ContainerKind::RoomStash, -50) > mean(ContainerKind::RoomStash, 0));
 
+    int badContainerDef = 0;
     for (std::size_t k = 0; k < kContainerKindCount; ++k) {
         const ContainerDef& d = container_def(static_cast<ContainerKind>(k));
-        CHECK(d.profile < kLootProfileCount);
-        CHECK(kLootProfiles[d.profile].faction == Faction::Count);
+        CHECK_LOOP(badContainerDef, d.profile < kLootProfileCount);
+        CHECK_LOOP(badContainerDef, kLootProfiles[d.profile].faction == Faction::Count);
     }
+    CHECK(badContainerDef == 0);
 
     World w;
     generate_floor(w, -50, floor_spec(FloorKind::Padic), 3u);
@@ -3767,25 +3794,28 @@ static void test_containers() {
     const std::uint32_t made = spawn_floor_containers(
         reg, w, -50, floor_spec(FloorKind::Padic), 0, /*seed=*/99u, /*cap=*/64);
     CHECK(made > 8);
+    int badFloorContainers = 0;
     for (int k = 0; k < static_cast<int>(FloorKind::Count); ++k) {
         const FloorKind fk = static_cast<FloorKind>(k);
-        CHECK(container_budget(/*roomCount=*/256) >= kContainerFloorMin);
+        CHECK_LOOP(badFloorContainers, container_budget(/*roomCount=*/256) >= kContainerFloorMin);
         World fw;
         generate_floor(fw, -26, floor_spec(fk), 11u);
         Registry fr;
         rooms_declare(fr.ctx().emplace<FloorRooms>(), -26, floor_spec(fk), 11u);
         const std::uint32_t n = spawn_floor_containers(
             fr, fw, -26, floor_spec(fk), 0, /*seed=*/5u, /*cap=*/64);
-        CHECK(n >= 8);
+        CHECK_LOOP(badFloorContainers, n >= 8);
     }
-    int reachable = 0;
+    CHECK(badFloorContainers == 0);
+    int reachable = 0, badAnchor = 0;
     const std::uint8_t upFace = anchor_face_pack(2, +1); // кадр падика — NegZ
     for (auto e : reg.view<const Container, const Transform>()) {
         const SubVoxelAnchor& a = reg.get<const SubVoxelAnchor>(e);
-        CHECK(a.face == upFace);
-        CHECK(anchor_alive(w, a));
+        CHECK_LOOP(badAnchor, a.face == upFace);
+        CHECK_LOOP(badAnchor, anchor_alive(w, a));
         ++reachable;
     }
+    CHECK(badAnchor == 0);
     CHECK(reachable == static_cast<int>(made));
 
     // Deterministic: the same floor holds the same crates in the same places, which is

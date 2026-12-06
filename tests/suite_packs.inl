@@ -79,6 +79,7 @@ static void test_packs_all() {
         std::vector<std::uint8_t> kindOf, packOf;
         std::vector<std::uint8_t> roomTaken(fr.size() + 1, 0u);
         std::size_t occupied = 0;
+        int badMobSpawn = 0;
         for (auto e : reg.view<const MobRef, const Transform>()) {
             const MobRef& m = reg.get<const MobRef>(e);
             const vec3& p = reg.get<const Transform>(e).pos;
@@ -86,24 +87,27 @@ static void test_packs_all() {
             kindOf.push_back(m.kind);
             packOf.push_back(m.pack);
             const RoomId room = room_at_pos(fr, p);
-            CHECK(room != kNoRoom);
+            CHECK_LOOP(badMobSpawn, room != kNoRoom);
             if (!roomTaken[room]++) ++occupied;
             // Every head belongs to a pack; 0 is reserved for "never grouped".
-            CHECK(m.pack != 0);
+            CHECK_LOOP(badMobSpawn, m.pack != 0);
         }
+        CHECK(badMobSpawn == 0);
         CHECK(at.size() == n);
 
         std::size_t massless = 0;
         float kgMin = 1e9f, kgMax = 0.0f;
+        int badMass = 0;
         for (auto e : reg.view<const MobRef>()) {
             const Mass* m = reg.try_get<const Mass>(e);
             if (m == nullptr) { ++massless; continue; }
             const MobDef& d = mob_def(static_cast<MobKind>(reg.get<const MobRef>(e).kind));
-            CHECK(m->kg == static_cast<float>(d.massG) * 0.001f);
-            CHECK(m->kg > 0.0f);   // a massless body drops out of E = mv^2/2 silently
+            CHECK_LOOP(badMass, m->kg == static_cast<float>(d.massG) * 0.001f);
+            CHECK_LOOP(badMass, m->kg > 0.0f);   // a massless body drops out of E = mv^2/2 silently
             if (m->kg < kgMin) kgMin = m->kg;
             if (m->kg > kgMax) kgMax = m->kg;
         }
+        CHECK(badMass == 0);
         std::fprintf(stderr, "[packs] mass: massless=%zu kg_min=%.1f kg_max=%.1f\n",
                      massless, static_cast<double>(kgMin), static_cast<double>(kgMax));
         CHECK(massless == 0);
@@ -119,13 +123,16 @@ static void test_packs_all() {
 
         // One kind per pack. This is the room contract — a room's roster is rolled
         // once — and it is what makes a group read as a swarm rather than a queue.
+        int badPackKind = 0;
         for (std::size_t i = 0; i < at.size(); ++i)
             for (std::size_t j = i + 1; j < at.size(); ++j)
-                if (packOf[i] == packOf[j]) CHECK(kindOf[i] == kindOf[j]);
+                if (packOf[i] == packOf[j]) CHECK_LOOP(badPackKind, kindOf[i] == kindOf[j]);
+        CHECK(badPackKind == 0);
 
         const std::vector<int> sizes = group_sizes(at, kGroupRadiusCells * kCellSize);
         std::size_t crowdHeads = 0, crowdGrouped = 0, crowdKindsChecked = 0;
         std::size_t lonerHeads = 0, lonerGrouped = 0;
+        int badCrowdKind = 0;
         for (std::size_t k = 0; k < kMobKindCount; ++k) {
             const MobPackMode mode = static_cast<MobPackMode>(kMobTable[k].packMode);
             std::size_t heads = 0, grouped = 0;
@@ -142,7 +149,7 @@ static void test_packs_all() {
                              mob_name(static_cast<MobKind>(k)), heads, grouped);
                 if (heads >= 20) {
                     ++crowdKindsChecked;
-                    CHECK(grouped * 100 >= heads * 80);
+                    CHECK_LOOP(badCrowdKind, grouped * 100 >= heads * 80);
                 }
             }
             if (mode == MobPackMode::Loner) {
@@ -154,6 +161,7 @@ static void test_packs_all() {
                                  mob_name(static_cast<MobKind>(k)), heads, grouped);
             }
         }
+        CHECK(badCrowdKind == 0);
         std::fprintf(stderr,
                      "[packs] crowd heads=%zu grouped=%zu | loner heads=%zu "
                      "grouped=%zu\n",
@@ -171,6 +179,7 @@ static void test_packs_all() {
             kindPerPack[packOf[i]] = kindOf[i];
         }
         std::size_t packs = 0, biggestPack = 0;
+        int badPackSize = 0;
         for (std::size_t p = 1; p < 256; ++p) {
             if (perPack[p] == 0) continue;
             ++packs;
@@ -178,10 +187,11 @@ static void test_packs_all() {
                 biggestPack = static_cast<std::size_t>(perPack[p]);
             const MobDef& d = kMobTable[static_cast<std::size_t>(kindPerPack[p])];
             if (static_cast<MobPackMode>(d.packMode) == MobPackMode::Loner)
-                CHECK(perPack[p] == 1);
+                CHECK_LOOP(badPackSize, perPack[p] == 1);
             else
-                CHECK(perPack[p] <= static_cast<int>(d.packMax));
+                CHECK_LOOP(badPackSize, perPack[p] <= static_cast<int>(d.packMax));
         }
+        CHECK(badPackSize == 0);
         std::fprintf(stderr, "[packs] packs=%zu biggest=%zu occupied=%zu\n", packs,
                      biggestPack, occupied);
         CHECK(packs < 255);          // no pack-id wrap on this floor
@@ -257,17 +267,19 @@ static void test_packs_all() {
 
         // The pack id reached WanderTarget AT BIRTH, and immobile kinds still get
         // no target.
+        int badBirthPack = 0;
         for (auto e : reg.view<const MobRef>()) {
             const MobRef& m = reg.get<const MobRef>(e);
             const bool immobile =
                 has_flag(kMobTable[m.kind].aiFlags, AiFlag::Immobile);
             if (immobile) {
-                CHECK(!reg.all_of<WanderTarget>(e));
+                CHECK_LOOP(badBirthPack, !reg.all_of<WanderTarget>(e));
                 continue;
             }
-            CHECK(reg.all_of<WanderTarget>(e));
-            CHECK(reg.get<const WanderTarget>(e).pack == m.pack);
+            CHECK_LOOP(badBirthPack, reg.all_of<WanderTarget>(e));
+            CHECK_LOOP(badBirthPack, reg.get<const WanderTarget>(e).pack == m.pack);
         }
+        CHECK(badBirthPack == 0);
 
         auto snapshot = [&reg, layer]() {
             std::vector<std::vector<vec3>> byPack(256);
@@ -382,6 +394,7 @@ static void test_packs_all() {
             const std::uint64_t lastTick = kTicks - 1u;
             std::vector<int> held(256, -1);
             std::size_t packedSeen = 0;
+            int badPackTarget = 0;
             for (auto e : reg.view<const MobRef, const WanderTarget>()) {
                 const std::uint8_t p = reg.get<const MobRef>(e).pack;
                 if (p == 0) continue;  // unpacked agents own private zones by design
@@ -389,10 +402,11 @@ static void test_packs_all() {
                 ++packedSeen;
                 if (held[p] < 0) held[p] = zone;
                 // Members of the same pack agree with each other...
-                CHECK(held[p] == zone);
-                CHECK(zone == static_cast<int>(pack_target_zone(
-                                  p, lastTick, packZones.dist.zones)));
+                CHECK_LOOP(badPackTarget, held[p] == zone);
+                CHECK_LOOP(badPackTarget, zone == static_cast<int>(pack_target_zone(
+                                                     p, lastTick, packZones.dist.zones)));
             }
+            CHECK(badPackTarget == 0);
             // An empty view would make both CHECKs above vacuous, which is the other
             // way this block could quietly stop testing anything.
             CHECK(packedSeen > 0);

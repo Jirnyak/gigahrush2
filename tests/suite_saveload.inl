@@ -177,8 +177,10 @@ void same_run(const SaveState& a, const SaveState& b) {
     CHECK(a.player.cz == b.player.cz);
 
     // Version 7: craft bank (лист — строкой пула с v31).
+    int badCraftKnown = 0;
     for (std::size_t w = 0; w < kCraftKnownWords; ++w)
-        CHECK(a.craft.known[w] == b.craft.known[w]);
+        CHECK_LOOP(badCraftKnown, a.craft.known[w] == b.craft.known[w]);
+    CHECK(badCraftKnown == 0);
     for (std::size_t i = 0; i < kCraftMaterials; ++i)
         CHECK(a.craft.mat[i] == b.craft.mat[i]);
 
@@ -200,8 +202,10 @@ void same_run(const SaveState& a, const SaveState& b) {
     CHECK(a.ranged.hits == b.ranged.hits);
     CHECK(a.kills == b.kills);
 
+    int badEffects = 0;
     for (std::size_t i = 0; i < kEffectCount; ++i)
-        CHECK(a.effects.until[i] == b.effects.until[i]);
+        CHECK_LOOP(badEffects, a.effects.until[i] == b.effects.until[i]);
+    CHECK(badEffects == 0);
 
     // (v20: секций контейнеров/трупов/обломков в run.sav нет — floor-файл.)
 
@@ -392,8 +396,10 @@ void macro_world_round_trips() {
         CHECK(back.rpg(id).attrPoints == pool.rpg(id).attrPoints);
         for (std::size_t a = 0; a < kAttrCount; ++a)
             CHECK(back.rpg(id).attr[a] == pool.rpg(id).attr[a]);
+        int badPoolPerks = 0;
         for (std::size_t w = 0; w < kPerkWords; ++w)
-            CHECK(back.rpg(id).perks[w] == pool.rpg(id).perks[w]);
+            CHECK_LOOP(badPoolPerks, back.rpg(id).perks[w] == pool.rpg(id).perks[w]);
+        CHECK(badPoolPerks == 0);
         CHECK(back.height_mm(id) == pool.height_mm(id));
         CHECK(back.generation(id) == pool.generation(id));
         CHECK(back.account(id) == pool.account(id));
