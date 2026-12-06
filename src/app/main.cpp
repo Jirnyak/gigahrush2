@@ -96,6 +96,7 @@
 #include "game/weapon_table.h"
 #include "game/event_bus.h"
 #include "game/flicker.h"
+#include "game/hand_light.h"
 #include "game/light_bake.h"
 #include "game/interactor.h"
 #include "game/prop_system.h"
@@ -288,6 +289,7 @@ static void rebuild_static_light_table(Registry& reg, LayerId layer,
     if (reset) {
         g_lampTable.lamps.clear();
         g_lampTable.base.clear();
+        g_lampTable.hands.clear();
         g_staticLightBase.clear();
         g_bakedSlotById.clear();
         g_slotDeadGen.clear();
@@ -601,10 +603,7 @@ static void mark_diffusion_dirty(DiffusionDriver& driver, const MacroGrid& grid,
 
 static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
                                  float timeSec,
-                                 const Registry& reg, LayerId activeLayer,
-                                 const game::NoiseField* /*noiseField*/ = nullptr,
-                                 const game::NpcPool* pool = nullptr,
-                                 const World* world = nullptr) {
+                                 const Registry& reg, LayerId activeLayer) {
     // Перестроенная статик-таблица (вход этажа, карв светоматериала) — залить
     // один раз; кадр дальше пишет только интенсивности и динамический хвост.
     if (g_lightTableUploadedGen != g_staticTableGen) {
@@ -698,69 +697,15 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
         }
     }
 
-    if (pool) {
-        const GravityFrame gf =
-            world ? steer_frame_of(&world->gravity()) : GravityFrame{};
-        const float upS = static_cast<float>(gf.upSign);
-        const vec3 up =
-            gf.axis == 0 ? vec3{upS, 0.0f, 0.0f}
-                         : (gf.axis == 1 ? vec3{0.0f, upS, 0.0f}
-                                         : vec3{0.0f, 0.0f, upS});
-        const vec3 tanAxis =
-            gf.tanA == 0 ? vec3{1.0f, 0.0f, 0.0f}
-                         : (gf.tanA == 1 ? vec3{0.0f, 1.0f, 0.0f}
-                                         : vec3{0.0f, 0.0f, 1.0f});
-
-        auto eqView = reg.view<const Transform, const game::NpcRef,
-                               const game::Equipped>();
-        for (auto e : eqView) {
-            const Transform& tr = eqView.get<const Transform>(e);
-            if (tr.layer != activeLayer) continue;
-            if (reg.any_of<game::Corpse, game::Dead>(e)) continue;
-            const game::NpcRef& nr = eqView.get<const game::NpcRef>(e);
-            if (!game::npc_ref_current(*pool, nr) || !pool->alive(nr.id))
-                continue;
-            const game::Equipped& eq = eqView.get<const game::Equipped>(e);
-            const AABB* box = reg.try_get<const AABB>(e);
-            const vec3 eye =
-                box ? game::body_eye(tr.pos, box->half, gf) : tr.pos;
-            const game::Look* lk = reg.try_get<const game::Look>(e);
-            const vec3 fwd =
-                (lk && length(lk->dir) > 1e-4f) ? normalize(lk->dir) : tanAxis;
-            const vec3 cr = cross(fwd, up);
-            const vec3 right = length(cr) > 1e-4f ? normalize(cr) : tanAxis;
-
-            for (int hIdx = 0; hIdx < 2; ++hIdx) {
-                const game::ItemId tool =
-                    game::hand_lit(pool->inventory(nr.id), eq, hIdx == 1);
-                if (tool == game::kInvalidItem) continue;
-                const game::ItemDef& d = game::item_def(tool);
-                // ПКМ-рука справа (+0.28), ЛКМ — слева (−0.28).
-                const float side = hIdx == 1 ? 0.28f : -0.28f;
-                const vec3 handPos =
-                    eye + right * side - up * 0.30f + fwd * 0.10f;
-                const game::LightDef& ld =
-                    game::light_def(static_cast<game::LightId>(d.light));
-                const float radius =
-                    static_cast<float>(ld.radiusMm) * 0.001f;
-                if (!light_reaches_view(handPos, radius)) continue;
-                const float intensity =
-                    static_cast<float>(ld.intensityE3) * 0.001f *
-                    game::flicker_factor(
-                        static_cast<game::FlickerProfile>(ld.flicker),
-                        handPos, timeSec);
-                const vec3 col = game::light_color(ld);
-                if (ld.coneDeg != 0) {
-                    const float cosOuter = std::cos(
-                        static_cast<float>(ld.coneDeg) *
-                        (3.14159265f / 180.0f));
-                    grid.add_light(handPos, radius, col, intensity, fwd,
-                                   cosOuter);
-                } else {
-                    grid.add_light(handPos, radius, col, intensity);
-                }
-            }
-        }
+    for (const game::HandLamp& h : g_lampTable.hands) {
+        if (!light_reaches_view(h.pos, h.radiusM)) continue;
+        const float intensity =
+            h.level * game::flicker_factor(static_cast<game::FlickerProfile>(h.flicker),
+                                           h.pos, timeSec);
+        if (h.cosOuter > -1.5f)
+            grid.add_light(h.pos, h.radiusM, h.color, intensity, h.dir, h.cosOuter);
+        else
+            grid.add_light(h.pos, h.radiusM, h.color, intensity);
     }
 
     giga::presence_note(kLightPresence, lrvTested, lrvPassed);
@@ -5867,7 +5812,9 @@ int main(int argc, char** argv) {
                         game::CondAtom la;
                         la.kind = CondAtomKind::Light;
                         std::uint32_t lightBin[4] = {}, lightBodies = 0, oracleSame = 0,
-                                      oracleBrighter = 0, oracleDarker = 0, litLamps = 0;
+                                      oracleBrighter = 0, oracleDarker = 0, litLamps = 0,
+                                      handLitBodies = 0;
+                        float handSum = 0.0f;
                         std::int64_t lightSum = 0;
                         std::int32_t lightMax = 0;
                         double lightAskUs = 0.0, lightAskMaxUs = 0.0;
@@ -5913,6 +5860,17 @@ int main(int argc, char** argv) {
                                                            from + wrap_delta3(from, at, kWorldExtent)))
                                     ray += part;
                             }
+                            float hand = 0.0f;
+                            for (const game::HandLamp& h : g_lampTable.hands) {
+                                const float part = game::hand_lamp_light_at(h, at);
+                                if (part > 0.0f &&
+                                    game::light_ray_passes(activeWorld.grid(), h.pos,
+                                                           h.pos + wrap_delta3(h.pos, at, kWorldExtent)))
+                                    hand += part;
+                            }
+                            if (hand * 100.0f >= 0.5f) ++handLitBodies;
+                            handSum += hand;
+                            ray += hand;
                             const std::int32_t rv = static_cast<std::int32_t>(std::lround(ray * 100.0f));
                             if (std::abs(rv - v) <= 1) ++oracleSame;
                             else if (v > rv) ++oracleBrighter;
@@ -5928,6 +5886,11 @@ int main(int argc, char** argv) {
                                      lightMax, litLamps, g_lampTable.lamps.size(),
                                      lightBodies ? lightAskUs / lightBodies : 0.0, lightAskMaxUs, oracleSame,
                                      oracleBrighter, oracleDarker);
+                        std::fprintf(stderr,
+                                     "[атомы] фонари в руках: горит %zu; тел, которым светит чужой или свой "
+                                     "фонарь, %u из %u, сумма их доли %.0f сотых\n",
+                                     g_lampTable.hands.size(), handLitBodies, lightBodies,
+                                     static_cast<double>(handSum * 100.0f));
                         std::size_t near = g_lampTable.lamps.size();
                         float nearD = kWorldExtent;
                         const vec3 me = reg.get<Transform>(player).pos;
@@ -5964,6 +5927,75 @@ int main(int argc, char** argv) {
                                          static_cast<double>(g_lampTable.lamps[near].radiusM),
                                          static_cast<double>(nearD), lit, dark, static_cast<double>(share),
                                          back);
+                        }
+                        game::ItemId torch = game::kInvalidItem;
+                        for (const game::ItemId id : game::item_rows())
+                            if (game::item_lights(id)) { torch = id; break; }
+                        Entity mate = entt::null;
+                        for (auto pe : reg.view<game::NpcRef, Transform>())
+                            if (pe != player && reg.get<Transform>(pe).layer == activeLayer) { mate = pe; break; }
+                        const game::NpcRef* pref = reg.try_get<game::NpcRef>(player);
+                        if (torch != game::kInvalidItem && mate != entt::null && pref != nullptr &&
+                            reg.all_of<game::Equipped, game::Look>(player)) {
+                            const GravityFrame gfH = steer_frame_of(&activeWorld.gravity());
+                            game::Inventory& inv = pool.inventory(pref->id);
+                            game::Equipped& eq = reg.get<game::Equipped>(player);
+                            game::Look& look = reg.get<game::Look>(player);
+                            Transform& mtr = reg.get<Transform>(mate);
+                            const game::Inventory keepInv = inv;
+                            const game::Equipped keepEq = eq;
+                            const vec3 keepLook = look.dir, keepMate = mtr.pos;
+                            const vec3 me = reg.get<Transform>(player).pos;
+                            const AABB* pbox = reg.try_get<const AABB>(player);
+                            const vec3 eye = pbox ? game::body_eye(me, pbox->half, gfH) : me;
+                            const int tanAxes[2] = {gfH.tanA, gfH.tanB};
+                            vec3 dir{0.0f, 0.0f, 0.0f};
+                            for (int k = 0; k < 4 && dir.x == 0.0f && dir.y == 0.0f && dir.z == 0.0f; ++k) {
+                                vec3 d{0.0f, 0.0f, 0.0f};
+                                float* c[3] = {&d.x, &d.y, &d.z};
+                                *c[tanAxes[k / 2]] = (k % 2) ? -1.0f : 1.0f;
+                                if (game::light_ray_passes(activeWorld.grid(), eye, eye + d * 3.5f)) dir = d;
+                            }
+                            int slot = -1;
+                            for (int i = 0; i < game::kInvSlots && slot < 0; ++i)
+                                if (inv.slots[i].item == game::kInvalidItem) slot = i;
+                            if (slot >= 0 && length(dir) > 0.5f) {
+                                inv.slots[slot] = game::ItemSlot{torch, 1};
+                                const bool held = game::equip_hand(inv, eq, static_cast<std::uint8_t>(slot), true);
+                                eq.off = 0;
+                                mtr.pos = wrap_pos(me + dir * 3.0f, kWorldExtent);
+                                look.dir = dir;
+                                std::int32_t dark = 0, lit = 0, off = 0, away = 0, self = 0;
+                                const std::size_t handsBefore = g_lampTable.hands.size();
+                                g_lampTable.hands.clear();
+                                (void)game::body_answer(condView.body, la, mate, game::kInvalidItem, dark);
+                                game::hand_lamps_step(reg, pool, activeLayer, gfH, g_lampTable.hands);
+                                float share = 0.0f;
+                                for (const game::HandLamp& h : g_lampTable.hands)
+                                    share += game::hand_lamp_light_at(h, mtr.pos);
+                                const std::size_t handsOn = g_lampTable.hands.size();
+                                (void)game::body_answer(condView.body, la, mate, game::kInvalidItem, lit);
+                                (void)game::body_answer(condView.body, la, player, game::kInvalidItem, self);
+                                eq.off = game::hand_bit(true);
+                                game::hand_lamps_step(reg, pool, activeLayer, gfH, g_lampTable.hands);
+                                (void)game::body_answer(condView.body, la, mate, game::kInvalidItem, off);
+                                eq.off = 0;
+                                look.dir = dir * -1.0f;
+                                game::hand_lamps_step(reg, pool, activeLayer, gfH, g_lampTable.hands);
+                                (void)game::body_answer(condView.body, la, mate, game::kInvalidItem, away);
+                                std::fprintf(stderr,
+                                             "[атомы] СТЕНД фонарь: тело в 3 м перед носителем (в руке %d, "
+                                             "фонарей было %zu, стало %zu): без фонарей %d; фонарь горит — %d "
+                                             "(доля фонаря %.0f); выключен — %d; носитель отвернулся — %d; "
+                                             "свет самого носителя %d\n",
+                                             held ? 1 : 0, handsBefore, handsOn, dark, lit,
+                                             static_cast<double>(share * 100.0f), off, away, self);
+                            }
+                            inv = keepInv;
+                            eq = keepEq;
+                            look.dir = keepLook;
+                            mtr.pos = keepMate;
+                            game::hand_lamps_step(reg, pool, activeLayer, gfH, g_lampTable.hands);
                         }
                     } else if (shotAction == "perki" && shotFramesSeen >= 450) {
                         const game::PerkId mark = [] {
@@ -8108,6 +8140,10 @@ int main(int argc, char** argv) {
             }
             prof_add(kProfTick, profTickT0);
         }
+        if (activeLayer != kInvalidLayer)
+            game::hand_lamps_step(reg, pool, activeLayer,
+                                  steer_frame_of(&stack.layer(activeLayer).gravity()),
+                                  g_lampTable.hands);
 
         int fbw = 0, fbh = 0;
         SDL_GetWindowSizeInPixels(window, &fbw, &fbh);
@@ -9746,7 +9782,7 @@ int main(int argc, char** argv) {
                     }
                 }
                 const auto ctLg = std::chrono::steady_clock::now();
-                collect_scene_lights(lightGrid, camMat.eye, currentTimeSec, reg, activeLayer, &noiseField, &pool, &stack.layer(activeLayer));
+                collect_scene_lights(lightGrid, camMat.eye, currentTimeSec, reg, activeLayer);
                 {
                     static const bool kPresenceDbg =
                         std::getenv("GIGA_PRESENCE_DBG") != nullptr;

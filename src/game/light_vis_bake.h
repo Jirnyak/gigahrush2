@@ -35,11 +35,25 @@ struct LightVisLamp {
     vec3 color{1.0f, 1.0f, 1.0f};
 };
 
+// тот же сентинель «омни», что w = -2 у dirCone шейдера: косинус конуса не бывает меньше -1
+inline constexpr float kLampOmni = -2.0f;
+
+struct HandLamp {
+    vec3 pos{0.0f, 0.0f, 0.0f};
+    vec3 dir{1.0f, 0.0f, 0.0f};
+    vec3 color{1.0f, 1.0f, 1.0f};
+    float radiusM = 0.0f;
+    float level = 0.0f;
+    float cosOuter = kLampOmni;
+    std::uint8_t flicker = 0;
+};
+
 struct LampTable {
     std::vector<LightVisLamp> lamps;
     std::vector<float> base;
     // мерцание сюда не входит: оно функция времени рендера, тело судится без него
     std::vector<float> level;
+    std::vector<HandLamp> hands;
 };
 
 // CMake вычитывает эту строку в GIGA_LAMP_DILATED_BIT шейдера — имя и форму не менять
@@ -73,6 +87,7 @@ float light_cell_score(const vec3& lampPos, float radiusM, int cx, int cy,
                        int cz);
 
 float lamp_light_at(const LightVisLamp& l, float level, const vec3& p);
+float hand_lamp_light_at(const HandLamp& h, const vec3& p);
 float light_at(const LightVisBake& vis, const LampTable& t, const MacroGrid& grid,
                const vec3& p);
 

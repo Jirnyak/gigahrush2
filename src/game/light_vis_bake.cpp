@@ -174,23 +174,54 @@ float light_cell_score(const vec3& lampPos, float radiusM, int cx, int cy,
     return d2 / (radiusM * radiusM);
 }
 
-float lamp_light_at(const LightVisLamp& l, float level, const vec3& p) {
+namespace {
+
+float point_light_at(const vec3& pos, float R, const vec3& color, float level,
+                     const vec3& p, vec3& toL, float& d) {
     // Rec.709 — та же яркость цвета, что в post_pass.frag
     constexpr float kLumaR = 0.2126f, kLumaG = 0.7152f, kLumaB = 0.0722f;
-    const float R = l.radiusM;
     if (!(R > 0.0f)) return 0.0f;
-    const float dx = shader_wrap_delta(p.x, l.pos.x, kWorldExtent);
-    const float dy = shader_wrap_delta(p.y, l.pos.y, kWorldExtent);
-    const float dz = shader_wrap_delta(p.z, l.pos.z, kWorldExtent);
-    const float dSq = dx * dx + dy * dy + dz * dz;
+    toL = vec3{shader_wrap_delta(p.x, pos.x, kWorldExtent),
+               shader_wrap_delta(p.y, pos.y, kWorldExtent),
+               shader_wrap_delta(p.z, pos.z, kWorldExtent)};
+    const float dSq = toL.x * toL.x + toL.y * toL.y + toL.z * toL.z;
     if (dSq >= R * R) return 0.0f;
-    const float a = 1.0f - std::sqrt(dSq) / R;
-    return level * a * a * (kLumaR * l.color.x + kLumaG * l.color.y + kLumaB * l.color.z);
+    d = std::sqrt(dSq);
+    const float a = 1.0f - d / R;
+    return level * a * a * (kLumaR * color.x + kLumaG * color.y + kLumaB * color.z);
+}
+
+} // namespace
+
+float lamp_light_at(const LightVisLamp& l, float level, const vec3& p) {
+    vec3 toL;
+    float d = 0.0f;
+    return point_light_at(l.pos, l.radiusM, l.color, level, p, toL, d);
+}
+
+float hand_lamp_light_at(const HandLamp& h, const vec3& p) {
+    vec3 toL;
+    float d = 0.0f;
+    const float part = point_light_at(h.pos, h.radiusM, h.color, h.level, p, toL, d);
+    if (!(part > 0.0f) || h.cosOuter <= -1.5f) return part;
+    // spot_factor шейдера: внутренний конус на 0,4 пути от внешнего к оси, между ними smoothstep
+    const float inv = 1.0f / std::max(d, 1e-3f);
+    const float cosA = -(h.dir.x * toL.x + h.dir.y * toL.y + h.dir.z * toL.z) * inv;
+    const float cosInner = h.cosOuter + 0.4f * (1.0f - h.cosOuter);
+    if (cosInner <= h.cosOuter) return cosA >= h.cosOuter ? part : 0.0f;
+    const float t = std::clamp((cosA - h.cosOuter) / (cosInner - h.cosOuter), 0.0f, 1.0f);
+    return part * t * t * (3.0f - 2.0f * t);
 }
 
 float light_at(const LightVisBake& vis, const LampTable& t, const MacroGrid& grid,
                const vec3& p) {
-    if (!vis.valid()) return 0.0f;
+    float sum = 0.0f;
+    for (const HandLamp& h : t.hands) {
+        const float part = hand_lamp_light_at(h, p);
+        if (part > 0.0f && light_ray_passes(grid, h.pos, h.pos + wrap_delta3(h.pos, p, kWorldExtent)))
+            sum += part;
+    }
+    if (!vis.valid()) return sum;
     const std::size_t stride = 1 + vis.slots;
     const std::uint32_t* c =
         vis.cells.data() +
@@ -200,7 +231,6 @@ float light_at(const LightVisBake& vis, const LampTable& t, const MacroGrid& gri
             stride;
     const std::uint32_t n = std::min(c[0], vis.slots);
     const std::size_t lamps = std::min(t.lamps.size(), t.level.size());
-    float sum = 0.0f;
     for (std::uint32_t k = 0; k < n; ++k) {
         const std::uint32_t id = c[1 + k] & kLampIdMask;
         if (id >= lamps) continue;

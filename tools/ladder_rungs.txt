@@ -89,6 +89,7 @@ elevator            L7   # переезд тела
 embody              L7   # мост запись ↔ тело
 encumbrance         L7
 equip               L7
+hand_light          L7   # лампа в руке тела: строка света предмета в руке → лампа таблицы
 guide               L7
 impact              L7   # потребитель факта Impact
 inventory_give      L7
