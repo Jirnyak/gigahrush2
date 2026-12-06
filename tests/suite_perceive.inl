@@ -861,7 +861,7 @@ static void test_perceive_all() {
         // Тело едет в −y, камера глядит в +x: взгляд обязан быть камерным.
         const vec3 hd = reg.get<const Look>(human).dir;
         const vec3 cam = camera_forward(reg.get<const CameraTag>(human).yaw,
-                                        reg.get<const CameraTag>(human).pitch);
+                                        reg.get<const CameraTag>(human).pitch, gf);
         CHECK(near_eq(hd.x, cam.x));
         CHECK(near_eq(hd.y, cam.y));
         CHECK(near_eq(hd.z, cam.z));

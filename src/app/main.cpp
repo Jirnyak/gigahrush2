@@ -4096,7 +4096,9 @@ int main(int argc, char** argv) {
         }
         if (reg.valid(player) && activeLayer != kInvalidLayer) {
             const auto& camF = reg.get<CameraTag>(player);
-            const vec3 aimF = camera_forward(camF.yaw, camF.pitch);
+            const vec3 aimF = camera_forward(
+                camF.yaw, camF.pitch,
+                steer_frame_of(&stack.layer(reg.get<Transform>(player).layer).gravity()));
             vec3 eyeF = reg.get<Transform>(player).pos;
             float reachF = game::body_reach(0); // 0 → медианный рост
             if (const auto* nrF = reg.try_get<game::NpcRef>(player))
@@ -7021,7 +7023,10 @@ int main(int argc, char** argv) {
                     consoleCtx.paintRadius = 0.0f;
                     const vec3 ppos = reg.get<Transform>(player).pos;
                     const auto& camTag = reg.get<CameraTag>(player);
-                    const vec3 fwd = camera_forward(camTag.yaw, camTag.pitch);
+                    const vec3 fwd = camera_forward(
+                        camTag.yaw, camTag.pitch,
+                        steer_frame_of(&stack.layer(reg.get<Transform>(player).layer)
+                                            .gravity()));
                     const float reach = 1.0f + r;
                     const vec3 c{ppos.x + fwd.x * reach, ppos.y + fwd.y * reach,
                                  ppos.z + fwd.z * reach};
@@ -7239,7 +7244,10 @@ int main(int argc, char** argv) {
                 if (consoleCtx.carveRadius > 0.0f && reg.valid(player)) {
                     const vec3 ppos = reg.get<Transform>(player).pos;
                     const auto& camTag = reg.get<CameraTag>(player);
-                    const vec3 fwd = camera_forward(camTag.yaw, camTag.pitch);
+                    const vec3 fwd = camera_forward(
+                        camTag.yaw, camTag.pitch,
+                        steer_frame_of(&stack.layer(reg.get<Transform>(player).layer)
+                                            .gravity()));
                     const float reach = 1.0f + consoleCtx.carveRadius;
                     CarveOp op;
                     op.x = ppos.x + fwd.x * reach;
@@ -7747,8 +7755,11 @@ int main(int argc, char** argv) {
                     if (shell.playing() && (carriedL || carriedR) &&
                         reg.valid(player)) {
                         const auto& pcam = reg.get<CameraTag>(player);
-                        const vec3 pfwd =
-                            camera_forward(pcam.yaw, pcam.pitch);
+                        const vec3 pfwd = camera_forward(
+                            pcam.yaw, pcam.pitch,
+                            steer_frame_of(
+                                &stack.layer(reg.get<Transform>(player).layer)
+                                     .gravity()));
                         if (carriedL && atkEdge)
                             game::drop_carried(reg, player, pfwd, 6.0f, 0);
                         if (carriedR && rmbEdge)
@@ -7847,7 +7858,10 @@ int main(int argc, char** argv) {
                     if (dk < 0 || dk >= game::kParticleKindCount)
                         dk = static_cast<int>(game::ParticleKind::Spark);
                     const auto& camT = reg.get<CameraTag>(player);
-                    const vec3 fw = camera_forward(camT.yaw, camT.pitch);
+                    const vec3 fw = camera_forward(
+                        camT.yaw, camT.pitch,
+                        steer_frame_of(&stack.layer(reg.get<Transform>(player).layer)
+                                            .gravity()));
                     const vec3 pp = reg.get<Transform>(player).pos;
                     particleBursts.push(
                         vec3{pp.x + fw.x * 3.0f, pp.y + fw.y * 3.0f,

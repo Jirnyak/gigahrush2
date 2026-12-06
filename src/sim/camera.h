@@ -47,13 +47,9 @@ inline constexpr float kMaxIpd = 0.078f;
 StereoCameraMatrices compute_stereo_camera(Registry& reg, float eyeAspect,
                                            float ipd = kDefaultIpd,
                                            vec3 up = vec3{0.0f, 0.0f, 1.0f});
-StereoCameraMatrices compute_stereo_camera(Registry& reg, float eyeAspect,
-                                           float ipd,
-                                           const GravityFrame& frame);
 
 // Forward direction from yaw/pitch in the given GravityFrame (right-handed).
 vec3 camera_forward(float yaw, float pitch, const GravityFrame& frame);
-vec3 camera_forward(float yaw, float pitch);
 vec3 camera_right(float yaw, const GravityFrame& frame);
 CameraBasis camera_basis(float yaw, float pitch, const GravityFrame& frame);
 

@@ -162,10 +162,6 @@ vec3 camera_forward(float yaw, float pitch, const GravityFrame& rawFrame) {
     return normalize(d);
 }
 
-vec3 camera_forward(float yaw, float pitch) {
-    return camera_forward(yaw, pitch, regime_frame(GravityRegime::NegZ));
-}
-
 vec3 camera_right(float yaw, const GravityFrame& rawFrame) {
     const GravityFrame frame = sanitize_frame(rawFrame);
     const float syaw = std::isfinite(yaw) ? yaw : 0.0f;
@@ -212,13 +208,6 @@ std::uint32_t camera_eyes(const Registry& reg, vec3* out, std::uint32_t cap) {
 StereoCameraMatrices compute_stereo_camera(Registry& reg, float eyeAspect,
                                            float ipd, vec3 up) {
     return compute_stereo_with(reg, eyeAspect, ipd, frame_from_up(up), up);
-}
-
-StereoCameraMatrices compute_stereo_camera(Registry& reg, float eyeAspect,
-                                           float ipd,
-                                           const GravityFrame& rawFrame) {
-    const GravityFrame frame = sanitize_frame(rawFrame);
-    return compute_stereo_with(reg, eyeAspect, ipd, frame, frame_up(frame));
 }
 
 } // namespace giga

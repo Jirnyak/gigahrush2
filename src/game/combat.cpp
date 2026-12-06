@@ -1746,6 +1746,8 @@ std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
     }
     if (thrower == entt::null) return 0;
     if (!wantL && !wantR && !wantBag) return 0;
+    const Look* look = reg.try_get<const Look>(thrower);
+    if (look == nullptr) return 0;
 
     PlayerRanged& pr = reg.get_or_emplace<PlayerRanged>(thrower);
     Acting& act = reg.get_or_emplace<Acting>(thrower);
@@ -1793,7 +1795,7 @@ std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
         const Transform& tr = reg.get<const Transform>(thrower);
         const vec3 eye{tr.pos.x + cam.eyeOffset.x, tr.pos.y + cam.eyeOffset.y,
                        tr.pos.z + cam.eyeOffset.z};
-        const vec3 dir = camera_forward(cam.yaw, cam.pitch);
+        const vec3 dir = look->dir;
         // Заряд-проп рагдолл-ядра, авторский фитиль; атрибуция броска.
         // Тихо: этаж слышит детонацию (charge_step), не бросок.
         spawn_grenade(reg, layer, eye, dir,

@@ -1145,7 +1145,7 @@ Entity place_ahead(ConsoleContext& ctx, PropId id, const char* who, char* out,
     const std::uint8_t face = anchor_face_pack(gf.axis, gf.upSign);
     float look[3] = {1.0f, 0.0f, 0.0f};
     if (cam != nullptr) {
-        const vec3 f = camera_forward(cam->yaw, 0.0f);
+        const vec3 f = camera_forward(cam->yaw, 0.0f, gf);
         look[0] = f.x;
         look[1] = f.y;
         look[2] = f.z;
@@ -1317,7 +1317,10 @@ bool cmd_drop(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     if (!item_args("drop", argc, argv, out, cap, &item, &count)) return false;
     const Transform& tr = ctx.ecs->get<Transform>(ctx.player);
     const CameraTag* cam = ctx.ecs->try_get<CameraTag>(ctx.player);
-    const vec3 fwd = cam ? camera_forward(cam->yaw, 0.0f) : vec3{1.0f, 0.0f, 0.0f};
+    const vec3 fwd =
+        cam ? camera_forward(cam->yaw, 0.0f,
+                             steer_frame_of(&ctx.stack->layer(tr.layer).gravity()))
+            : vec3{1.0f, 0.0f, 0.0f};
     const vec3 at{wrapf(tr.pos.x + fwd.x * 1.5f, kWorldExtent),
                   wrapf(tr.pos.y + fwd.y * 1.5f, kWorldExtent), tr.pos.z};
     const Entity e = spawn_pickup(*ctx.ecs, tr.layer, at, item,
@@ -1834,7 +1837,11 @@ bool cmd_npc(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     const Transform& me = reg.get<Transform>(ctx.player);
     const LayerId layer = me.layer;
     const CameraTag* cam = reg.try_get<CameraTag>(ctx.player);
-    const vec3 fwd = cam != nullptr ? camera_forward(cam->yaw, 0.0f) : vec3{1.0f, 0.0f, 0.0f};
+    const vec3 fwd =
+        cam != nullptr
+            ? camera_forward(cam->yaw, 0.0f,
+                             steer_frame_of(&ctx.stack->layer(layer).gravity()))
+            : vec3{1.0f, 0.0f, 0.0f};
     std::uint8_t cx = 0, cy = 0, cz = 0;
     macro_cell_of(me.pos + fwd * kCellSize, cx, cy, cz);
     pool.cx(id) = cx;

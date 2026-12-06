@@ -3123,6 +3123,7 @@ static void test_grenade() {
         CameraTag& cam = reg.get<CameraTag>(me);
         cam.yaw = 0.0f;
         cam.pitch = -1.5707f;
+        (void)look_step(reg, layer, steer_frame_of(&stack.layer(layer).gravity()), 40u);
 
         Inventory& inv = pool.inventory(tid);
         inv.slots[0] = ItemSlot{gren, 3};
