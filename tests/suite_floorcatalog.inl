@@ -28,26 +28,23 @@ static void test_catalog_default_is_collision_free() {
 static void test_catalog_floor_exists_only_by_claim() {
     FloorCatalog cat;
     CHECK(build_default_floor_catalog(cat));
-    // Ровно три заявки — по одной на папку модуля.
-    CHECK(cat.claim_count() == 3);
-    CHECK(cat.claimed(kPadicFloorNumber) != nullptr);
-    CHECK(cat.claimed(kPadicFloorNumber)->kind == FloorKind::Padic);
-    CHECK(cat.claimed(kBlameFloorNumber) != nullptr);
-    CHECK(cat.claimed(kBlameFloorNumber)->kind == FloorKind::Blame);
-    CHECK(cat.claimed(kKhrushiFloorNumber) != nullptr);
-    CHECK(cat.claimed(kKhrushiFloorNumber)->kind == FloorKind::Khrushi);
+    CHECK(cat.claim_count() == static_cast<int>(kFloorClaimCount));
+    for (const FloorClaimRow& r : kFloorClaims) {
+        CHECK(cat.claimed(r.number) != nullptr);
+        CHECK(cat.claimed(r.number)->kind == r.kind);
+    }
     // Стартовый этаж шва — заявленный этаж.
     CHECK(cat.claimed(start_floor_number()) != nullptr);
     int unclaimed = 0;
     int phantom = 0;
     for (int f = kMinFloor; f <= kMaxFloor; ++f) {
-        if (f == kPadicFloorNumber || f == kBlameFloorNumber ||
-            f == kKhrushiFloorNumber)
-            continue;
+        bool rowFloor = false;
+        for (const FloorClaimRow& r : kFloorClaims) rowFloor = rowFloor || r.number == f;
+        if (rowFloor) continue;
         ++unclaimed;
         if (cat.claimed(f) != nullptr) ++phantom;
     }
-    CHECK(unclaimed == kFloorSlots - 3); // обход действительно прошёл весь ряд
+    CHECK(unclaimed == kFloorSlots - static_cast<int>(kFloorClaimCount)); // обход действительно прошёл весь ряд
     CHECK(phantom == 0);
     CHECK(cat.claimed(0) == nullptr);
     CHECK(cat.claimed(10) == nullptr);

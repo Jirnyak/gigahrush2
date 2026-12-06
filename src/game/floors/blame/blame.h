@@ -16,8 +16,6 @@ class World;
 
 namespace giga::game {
 
-inline constexpr int kBlameFloorNumber = 5;
-
 inline constexpr GravityRegime kBlameGravity = GravityRegime::NegZ;
 
 inline constexpr int kBlameGroundCoord = 3;

@@ -240,7 +240,7 @@ void real_floors_embody_standing() {
         FloorKind kind;
     };
     const Row rows[] = {{0, FloorKind::Padic},
-                        {kKhrushiFloorNumber, FloorKind::Khrushi}};
+                        {kStartFloorNumber, FloorKind::Khrushi}};
     for (const Row& row : rows) {
         Registry ecs;
         NpcPool pool;
@@ -321,7 +321,7 @@ void faction_owner_and_support_across_floor_kinds() {
         {2, FloorKind::Padic, true},
         {4, FloorKind::Padic, true},
         {6, FloorKind::Padic, true},
-        {kKhrushiFloorNumber, FloorKind::Khrushi, false},
+        {kStartFloorNumber, FloorKind::Khrushi, false},
     };
     for (const Row& row : rows) {
         Registry ecs;

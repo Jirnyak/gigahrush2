@@ -5,18 +5,12 @@
 
 #include "game/container_kind.h"
 #include "game/faction.h"
+#include "game/floor_kind.h"
 #include "game/interact_table.h"
 #include "game/light_table.h"
 #include "game/prop_table.h"
 
 namespace giga::game {
-
-enum class FloorKind : std::uint8_t {
-    Padic,   // src/game/floors/padic/   — общага, 4D-фрактал ярусов
-    Blame,   // src/game/floors/blame/   — мегаструктура, пустота
-    Khrushi, // src/game/floors/khrushi/ — открытый микрорайон
-    Count,
-};
 
 struct CrateBand {
     ContainerKind kind;

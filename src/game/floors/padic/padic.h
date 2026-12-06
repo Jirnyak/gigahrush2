@@ -16,8 +16,6 @@ class World;
 
 namespace giga::game {
 
-inline constexpr int kPadicFloorNumber = 4;
-
 inline constexpr GravityRegime kPadicGravity = GravityRegime::NegZ;
 
 // этаж — 3 клетки (воздух b, b+1, сэндвич b+2): первая клетка с опорой — 3, над сэндвичем этажа 0

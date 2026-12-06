@@ -163,6 +163,7 @@ set(GIGA_CSV_COVERED
     "dialogue_entries.csv"
     "programs.csv"
     "program_dice.csv"
+    "floors.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -284,6 +285,10 @@ set(GIGA_CSV_COLUMNS
     "program_dice.csv:guard:LIVE:.guard"
     "program_dice.csv:stake_div:LIVE:.stake_div"
     "program_dice.csv:note:GEN:довод строки — остаётся в таблице"
+    "floors.csv:number:LIVE:kFloorClaims"
+    "floors.csv:module:LIVE:kFloorKindNames"
+    "floors.csv:start:LIVE:start_floor_number"
+    "floors.csv:note:GEN:довод строки — остаётся в таблице"
     "dialogue_answers.csv:next:LIVE:settle"
     "dialogue_answers.csv:note:GEN:довод строки — остаётся в таблице"
     "dialogue_entries.csv:verb:LIVE:conv_enter"

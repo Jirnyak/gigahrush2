@@ -18,8 +18,6 @@ class World;
 
 namespace giga::game {
 
-inline constexpr int kKhrushiFloorNumber = 6;
-
 inline constexpr GravityRegime kKhrushiGravity = GravityRegime::NegZ;
 
 inline constexpr int kKhrushiGroundCoord = 3;

@@ -135,6 +135,7 @@ damage_channel      T    # словарь каналов урона: номер,
 effect_table        T    # кодоген gen_effect_table: строки effects.csv (S34 Б5)
 faction             T    # словарь: номер, имя, цвет — не состояние
 floor_spec          T    # паспорт этажа: неизменяемая строка модуля
+floor_kind          T    # кодоген gen_floor_table: виды модулей и заявки этажей по строкам floors.csv
 interact_table      T
 item_table          T
 light_table         T    # таблица источников света (lights.csv, П4а)
@@ -177,6 +178,7 @@ loot_roll           P    # богатство и выдача записи
 # --- M СБОРЩИК -------------------------------------------------------------------
 floor_gen           M
 floor_catalog       M
+floor_modules       M    # кодоген gen_floor_table: строка диспетча на модуль этажа (шов)
 floor_seam          M    # контракт шва модуля: FloorPlaceCtx, floor_room_owner
 floor_dress         M    # общие сеялки постановки: пары «проп + навесы» по полосам модуля
 loot_probe          M    # прибор [лут]: выдача ящика, профиля и кармана по этажам

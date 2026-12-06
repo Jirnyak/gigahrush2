@@ -1,8 +1,6 @@
 #include "game/floor_catalog.h"
 
-#include "game/floors/blame/blame.h"
-#include "game/floors/khrushi/khrushi.h"
-#include "game/floors/padic/padic.h"
+#include "game/floor_kind.h"
 
 namespace giga::game {
 
@@ -27,13 +25,12 @@ const FloorDef* FloorCatalog::claimed(int number) const {
 bool build_default_floor_catalog(FloorCatalog& cat) {
     bool ok = true;
 
-    ok &= cat.claim(kPadicFloorNumber, {"padic", FloorKind::Padic});
-    ok &= cat.claim(kBlameFloorNumber, {"blame", FloorKind::Blame});
-    ok &= cat.claim(kKhrushiFloorNumber, {"khrushi", FloorKind::Khrushi});
+    for (const FloorClaimRow& r : kFloorClaims)
+        ok &= cat.claim(r.number, {kFloorKindNames[static_cast<std::size_t>(r.kind)], r.kind});
 
     return ok;
 }
 
-int start_floor_number() { return kKhrushiFloorNumber; }
+int start_floor_number() { return kStartFloorNumber; }
 
 } // namespace giga::game

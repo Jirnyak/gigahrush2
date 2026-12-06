@@ -897,8 +897,7 @@ endif()
 #       макросы, floor_spec.cpp), а в CMakeLists.txt пропуск стоит только в
 #       закреплённых строках;
 #   (в) в корне floors/ нет файлов, и каждая папка — модуль: манифест <имя>.h и
-#       заявка register_<имя>_floor в шве. «Общая папка утилит этажей» и есть
-#       слой тем;
+#       строка реестра data/floors.csv. «Общая папка утилит этажей» и есть слой тем;
 #   (г) заголовок, который включает модуль, включает и общий код вне папок
 #       модулей (не тесты и не своя .cpp): заголовок, нужный ТОЛЬКО модулям, —
 #       тот же слой тем, вынесенный из floors/. Исключение одно — само окно;
@@ -912,7 +911,7 @@ endif()
 # движке (меньше всех у world/lattice.h — fast_travel.h); правило молчит.
 set(_floors_root "${GIGA_ROOT}/src/game/floors")
 file(GLOB _floor_entries LIST_DIRECTORIES true "${_floors_root}/*")
-file(READ "${GIGA_ROOT}/src/game/floor_catalog.cpp" _floor_seam_text)
+file(STRINGS "${GIGA_ROOT}/data/floors.csv" _floor_reg_rows ENCODING UTF-8)
 set(_floor_module_files "")
 foreach(_fe IN LISTS _floor_entries)
     file(RELATIVE_PATH _fe_rel "${GIGA_ROOT}" "${_fe}")
@@ -926,16 +925,15 @@ foreach(_fe IN LISTS _floor_entries)
         list(APPEND GIGA_FAILURES
             "${_fe_rel}:1: папка без манифеста ${_fname}.h — каждая папка в src/game/floors/ есть модуль этажа (манифест + заявка номера), а «общая папка этажей» есть слой тем (floors.md §Module folders).")
     endif()
-    # Заявку номера делает ШОВ по константе манифеста k<Имя>FloorNumber
-    # (2026-11-29: каталога в окне модуля нет).
-    string(SUBSTRING "${_fname}" 0 1 _fcap0)
-    string(SUBSTRING "${_fname}" 1 -1 _fcapRest)
-    string(TOUPPER "${_fcap0}" _fcap0)
-    set(_fcap "${_fcap0}${_fcapRest}")
-    string(FIND "${_floor_seam_text}" "cat.claim(k${_fcap}FloorNumber" _floor_reg_at)
+    set(_floor_reg_at -1)
+    foreach(_frr IN LISTS _floor_reg_rows)
+        if(_frr MATCHES "^-?[0-9]+,${_fname},")
+            set(_floor_reg_at 0)
+        endif()
+    endforeach()
     if(_floor_reg_at LESS 0)
         list(APPEND GIGA_FAILURES
-            "${_fe_rel}:1: модуль `${_fname}` не заявлен в шве — в src/game/floor_catalog.cpp нет `cat.claim(k${_fcap}FloorNumber, ...)`. Папка, которую никто не заявляет, — не этаж, а склад общего кода.")
+            "${_fe_rel}:1: модуль `${_fname}` не поставлен ни на один этаж — в data/floors.csv нет строки `<номер>,${_fname},…`. Папка, которую реестр не ставит на этаж, — не этаж (core-closure Э1).")
     endif()
     _giga_cxx_candidates(_fm_files "src/game/floors/${_fname}")
     foreach(_fm IN LISTS _fm_files)
@@ -1155,7 +1153,7 @@ message("GIGA_MODULE_WORDS headers=${_mw_hdr_n} declared=${_mw_decl_n} used=${_m
 # папки (Residential/Commercial/Industrial/Derelict) — все рисовались падиком
 # под разными правилами, и это была щель для тем. Значение без папки или папка
 # без значения — красный.
-file(READ "${GIGA_ROOT}/src/game/floor_spec.h" _fk_text)
+file(READ "${GIGA_ROOT}/src/game/floor_kind.h" _fk_text)
 string(REGEX MATCH "enum class FloorKind[^{]*\\{([^}]*)\\}" _fk_enum "${_fk_text}")
 set(_fk_body "${CMAKE_MATCH_1}")
 string(REGEX REPLACE "//[^\n]*" "" _fk_body "${_fk_body}")
@@ -1171,14 +1169,14 @@ endforeach()
 list(LENGTH _fk_names _fk_n)
 if(_fk_n EQUAL 0)
     list(APPEND GIGA_FAILURES
-        "src/game/floor_spec.h:1: не нашёл значений enum class FloorKind — прибор слеп, правило «вид = папка модуля» не проверено.")
+        "src/game/floor_kind.h:1: не нашёл значений enum class FloorKind — прибор слеп, правило «вид = папка модуля» не проверено.")
 endif()
 foreach(_fk IN LISTS _fk_names)
     string(TOLOWER "${_fk}" _fk_low)
     list(FIND _fk_folders "${_fk_low}" _fk_at)
     if(_fk_at LESS 0)
         list(APPEND GIGA_FAILURES
-            "src/game/floor_spec.h:1: FloorKind::${_fk} без папки src/game/floors/${_fk_low}/ — вид этажа без своего модуля есть тема (владелец 2026-11-29: каждый этаж — свой модуль). Новый облик — новая папка с манифестом и заявкой, а не значение энума.")
+            "src/game/floor_kind.h:1: FloorKind::${_fk} без папки src/game/floors/${_fk_low}/ — вид этажа без своего модуля есть тема (владелец 2026-11-29: каждый этаж — свой модуль). Новый облик — новая папка с манифестом и заявкой, а не значение энума.")
     endif()
 endforeach()
 foreach(_fname IN LISTS _fk_folders)

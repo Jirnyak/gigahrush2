@@ -406,7 +406,7 @@ static void test_module_places_mobs_with_live_tick() {
     rooms_reset(fr);
     const FloorSpec& spec = floor_spec(FloorKind::Khrushi);
     const unsigned seed = 0x4242u;
-    const int number = kKhrushiFloorNumber;
+    const int number = kStartFloorNumber;
     generate_khrushi_floor(world, number, spec, seed);
     khrushi_rooms(number, seed, fr);
 
