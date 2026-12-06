@@ -177,7 +177,7 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
                 }
             }
             if (!usedNoise) {
-                ev = game::sound_eval_point(sf, grid, subMat, v.pos, listenerPos,
+                ev = game::sound_eval_point(&sf, grid, subMat, v.pos, listenerPos,
                                             v.maxDist, 1.0f);
             }
             v.acoustic.apparentPos = ev.apparentPos;

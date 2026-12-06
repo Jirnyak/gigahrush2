@@ -348,6 +348,11 @@ static void test_faction2_all() {
             for (int y = 19; y <= 21; ++y)           // заслон 3x3 клетки на луче
                 for (int z = 65; z <= 67; ++z)
                     w.grid().fill_cell(12, y, z, kMatConcrete);
+            ClearanceField clear;
+            clear.build(w.grid());
+            SoundField sf;
+            bake_sound_field(rooms, clear, w.grid(), nullptr, 0, sf);
+            CHECK(sf.built());
             NpcId ear = 0;
             make_body(reg, pool, Faction::Citizens, wit2, 100, ear);
             NpcId victim = 0;
@@ -356,8 +361,8 @@ static void test_faction2_all() {
             reg.destroy(v);
             pool.kill(victim);
             deed_publish(bus, kVerbKill, actor, victim, deed2, 41u);
-            const WitnessTick wt =
-                witness_step(reg, pool, rel, bus, rooms, chron, w, kLayer, 0, 41u);
+            const WitnessTick wt = witness_step(reg, pool, rel, bus, rooms, chron, w,
+                                                kLayer, 0, 41u, &sf);
             CHECK(wt.witnessed == 1);
             CHECK(wt.changes == 1);
             bus.clear();

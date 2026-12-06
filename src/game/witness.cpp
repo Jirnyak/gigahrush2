@@ -102,7 +102,6 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         const float hearCap = hearM < kNoiseRadiusCap ? hearM : kNoiseRadiusCap;
         const float hearR2 = hearCap * hearCap;
         const float sightR2 = kWitnessSightM * kWitnessSightM;
-        const bool useSoundField = sound != nullptr && sound->built();
         auto view = reg.view<const NpcRef, const Transform>();
         for (auto w : view) {
             if (w == actor) continue;
@@ -120,15 +119,10 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             if (dist2 > hearR2 && dist2 > sightR2) continue;
 
             bool perceived = false;
-            if (hearCap > 0.0f && dist2 <= hearR2) {
-                if (useSoundField) {
-                    perceived = sound_eval_point(*sound, world.grid(), subMat,
-                                                 deedPos, tr.pos, hearCap, 1.0f)
-                                    .audible;
-                } else {
-                    perceived = true;
-                }
-            }
+            if (hearCap > 0.0f && dist2 <= hearR2)
+                perceived = sound_eval_point(sound, world.grid(), subMat, deedPos,
+                                             tr.pos, hearCap, 1.0f)
+                                .audible;
             if (!perceived && dist2 <= sightR2) {
                 // Глаз свидетеля — один на движок (`body_eye`, Ш2б).
                 const AABB* box = reg.try_get<const AABB>(w);

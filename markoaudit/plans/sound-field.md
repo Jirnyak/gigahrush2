@@ -151,7 +151,7 @@ stale-секунды, канон S9 (ttl шумов 1.6–4 с — сопост�
 событие шума, слушатели — из корзин в радиусе.
 Под нож (сверка по живому дереву 2026-12-06):
 - ~~закон толщины шагами `sub_thickness_cells@src/audio/spatial_audio.cpp`~~ — **СНЕСЁН** в `spatial_audio.cpp`; остаётся только в приборе `src/game/sight_probe.h:356`;
-- прямая без стен в `src/game/noise.cpp:214-259` (`noise_distance`/`loudest_heard`) — выведена из основного тракта (`perceive.cpp:252`, `witness.cpp:125`, `audio_system.cpp:173,180`), остаётся fallback при `sound == nullptr` (`perceive.cpp:261`, `sight_probe.h:342`, HUD `main.cpp:8244`);
+- ~~прямая без стен `noise_distance`/`loudest_heard`/`noise_audible` (`src/game/noise.cpp`)~~ — **СНЕСЕНА** 2026-12-06 (линия Б): один судья `sound_loudest_heard`/`sound_eval_point` берёт `const SoundField*`, поле не запечено или его нет — путь массой на прямой (сперва отсечка по прямой дальности); witness больше не «слышит всех в радиусе», HUD и прибор `zrenie` — тот же судья;
 - ~~свой `std::sqrt` свидетеля (`src/game/witness.cpp`)~~ — **СНЕСЁН** (`witness.cpp:125` → `sound_eval_point`);
 - ~~`refDist/maxDist` без читателя (`src/audio/audio_mixer.cpp`, `src/audio/audio_types.h`)~~ — **ПОДКЛЮЧЕНЫ** (`audio_mixer.cpp:63-64,236-237`, `audio_system.cpp:180-181`);
 - ~~`UiSynth` (`src/audio/synth_ui.*`, `audio_mixer.h`, `CMakeLists.txt`)~~ — **СНЕСЁН** (0 вхождений в `src/` и `CMakeLists.txt`);

@@ -518,18 +518,15 @@ static void test_perceive_all() {
         const vec3 ear{20.0f, 10.0f, 2.0f};     // 10 м — внутри 12 м радиуса
         CHECK(noise_publish(f, 0, src, p, kAnon) != 0u);
         CHECK(f.slot[0].id != 0u);
-        const Noise* deafHeard = loudest_heard(
-            f, 0, ear, 0.0f, kInvestigateMinSeverity, kAnon, nullptr);
+        const Noise* deafHeard = sound_loudest_heard(
+            nullptr, grid, nullptr, f, 0, ear, 0.0f, kInvestigateMinSeverity, kAnon);
         CHECK(deafHeard == nullptr);
-        const Noise* negHeard = loudest_heard(
-            f, 0, ear, -1.0f, kInvestigateMinSeverity, kAnon, nullptr);
+        const Noise* negHeard = sound_loudest_heard(
+            nullptr, grid, nullptr, f, 0, ear, -1.0f, kInvestigateMinSeverity, kAnon);
         CHECK(negHeard == nullptr);
-        const bool audibleDeaf = noise_audible(f.slot[0], ear, 0.0f);
-        CHECK(audibleDeaf == false);
-        const Noise* normalHeard = loudest_heard(
-            f, 0, ear, 1.0f, kInvestigateMinSeverity, kAnon, nullptr);
+        const Noise* normalHeard = sound_loudest_heard(
+            nullptr, grid, nullptr, f, 0, ear, 1.0f, kInvestigateMinSeverity, kAnon);
         CHECK(normalHeard != nullptr);
-        CHECK(noise_audible(f.slot[0], ear, 1.0f));
 
     }
 
@@ -546,15 +543,15 @@ static void test_perceive_all() {
         CHECK(st.publish(noiseAt, rifle_noise()) != 0u);
         // Предпосылки: шум СЛЫШЕН наблюдателю и НЕ слышен цели.
         const float mult = perceive_detail::sense_row(SenseClass::Monster).hearingMult;
-        float heardAt = 0.0f;
-        CHECK(loudest_heard(st.noise, st.layer, obsAt, mult,
-                            kInvestigateMinSeverity, kAnon,
-                            &heardAt) != nullptr);
-        CHECK(heardAt > kInvestigateArriveRadius);
-        CHECK(loudest_heard(st.noise, st.layer, foeAt,
-                            perceive_detail::sense_row(SenseClass::Resident).hearingMult,
-                            kInvestigateMinSeverity, kAnon,
-                            nullptr) == nullptr);
+        SoundEval heardAt{};
+        CHECK(sound_loudest_heard(nullptr, grid, nullptr, st.noise, st.layer, obsAt,
+                                  mult, kInvestigateMinSeverity, kAnon,
+                                  &heardAt) != nullptr);
+        CHECK(heardAt.effectiveDistM > kInvestigateArriveRadius);
+        CHECK(sound_loudest_heard(
+                  nullptr, grid, nullptr, st.noise, st.layer, foeAt,
+                  perceive_detail::sense_row(SenseClass::Resident).hearingMult,
+                  kInvestigateMinSeverity, kAnon) == nullptr);
 
         std::uint64_t t0 = 1;
         const Watched sight = st.window(grid, obs, t0);
@@ -1227,7 +1224,7 @@ static void test_perceive_all() {
 
         SightProbe p;
         sight_probe_pass(st.reg, grid, st.noise, st.layer,
-                         steer_frame_of(nullptr), p);
+                         steer_frame_of(nullptr), p, nullptr, nullptr);
         const std::size_t mon = static_cast<std::size_t>(SightWho::Monster);
         CHECK(p.observers[mon] == 2u);
         CHECK(p.seen[mon] == 2u);       // обе цели в радиусе — ЧЕРЕЗ ШОВ

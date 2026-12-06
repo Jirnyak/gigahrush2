@@ -104,14 +104,6 @@ NoiseProfile container_open_noise();
 float noise_score(const Noise& n, float effectiveDistM,
                   float audibleRadiusM) noexcept;
 
-float noise_distance(const Noise& n, const vec3& pos);
-
-bool noise_audible(const Noise& n, const vec3& pos, float hearingMult);
-
-const Noise* loudest_heard(const NoiseField& field, LayerId layer, const vec3& pos,
-                           float hearingMult, std::uint8_t minSeverity,
-                           std::uint32_t ignoreActor, float* outDist);
-
 const char* noise_source_name(NoiseSource s);
 
 } // namespace giga::game

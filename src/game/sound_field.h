@@ -166,14 +166,14 @@ SoundEval sound_eval_noise(const SoundField& sf, const MacroGrid& grid,
                            const SubField<CellType>* subMat, const Noise& n,
                            const vec3& listenerPos, float hearingMult);
 
-SoundEval sound_eval_point(const SoundField& sf, const MacroGrid& grid,
+SoundEval sound_eval_point(const SoundField* sf, const MacroGrid& grid,
                            const SubField<CellType>* subMat,
                            const vec3& srcPos, const vec3& listenerPos,
                            float radiusM, float hearingMult);
 
 SoundFieldStats sound_field_stats_take(const SoundField& sf);
 
-const Noise* sound_loudest_heard(const SoundField& sf, const MacroGrid& grid,
+const Noise* sound_loudest_heard(const SoundField* sf, const MacroGrid& grid,
                                  const SubField<CellType>* subMat,
                                  const NoiseField& field, LayerId layer,
                                  const vec3& pos, float hearingMult,

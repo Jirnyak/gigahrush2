@@ -249,20 +249,15 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         const Noise* n = nullptr;
         const std::uint32_t listenerActor =
             noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e)));
-        if (sound != nullptr && sound->built()) {
+        {
             SoundEval se;
             n = sound_loudest_heard(
-                *sound, grid, subMat, noise, layer, pos, hearMult,
+                sound, grid, subMat, noise, layer, pos, hearMult,
                 kInvestigateMinSeverity, listenerActor, &se);
             if (n != nullptr) {
                 dist = se.effectiveDistM;
                 apparentPos = se.apparentPos;
             }
-        } else {
-            n = loudest_heard(
-                noise, layer, pos, hearMult, kInvestigateMinSeverity,
-                listenerActor, &dist);
-            if (n != nullptr) apparentPos = vec3{n->x, n->y, n->z};
         }
         if (n == nullptr) continue;
         ++out.heard;

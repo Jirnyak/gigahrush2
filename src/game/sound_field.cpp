@@ -1437,28 +1437,31 @@ void note_eval(const SoundField& sf,
             .count());
 }
 
-SoundEval eval_point_impl(const SoundField& sf, const MacroGrid& grid,
+SoundEval eval_point_impl(const SoundField* sf, const MacroGrid& grid,
                           const SubField<CellType>* subMat,
                           const vec3& srcPos, const vec3& listenerPos,
                           float radiusM, float hearingMult) {
     if (!(hearingMult > 0.0f) || !(radiusM > 0.0f)) return SoundEval{};
-    if (sf.built() && sf.cache) {
+    if (sf != nullptr && sf->built() && sf->cache) {
         const SoundPointSlot& slot =
-            ensure_point_spread(sf, srcPos, radiusM, hearingMult);
-        return eval_with_spread(sf, grid, subMat, srcPos, listenerPos, radiusM,
+            ensure_point_spread(*sf, srcPos, radiusM, hearingMult);
+        return eval_with_spread(*sf, grid, subMat, srcPos, listenerPos, radiusM,
                                 hearingMult, slot.srcNode, slot.table);
     }
 
     SoundEval out{};
     const float rListen = radiusM * hearingMult;
-    const SoundMassRay ray = sound_trace_mass(grid, subMat, srcPos, listenerPos);
-    out.directDistM = ray.directDistM;
-    out.surfaceMassKgM2 = ray.surfaceMassKgM2;
     out.apparentPos = srcPos;
-    if (ray.directDistM > rListen) {
+    const vec3 d = wrap_delta3(srcPos, listenerPos, kWorldExtent);
+    const float direct = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+    if (!(direct <= rListen)) {
+        out.directDistM = direct;
         out.effectiveDistM = kUnreachableDistM;
         return out;
     }
+    const SoundMassRay ray = sound_trace_mass(grid, subMat, srcPos, listenerPos);
+    out.directDistM = ray.directDistM;
+    out.surfaceMassKgM2 = ray.surfaceMassKgM2;
     const float trans = sound_mass_transmission(ray.surfaceMassKgM2);
     out.effectiveDistM = ray.directDistM / (trans > 1.0e-4f ? trans : 1.0e-4f);
     out.cutoffHz = sound_mass_cutoff_hz(ray.surfaceMassKgM2);
@@ -1481,7 +1484,7 @@ SoundEval sound_eval_noise(const SoundField& sf, const MacroGrid& grid,
     const vec3 srcPos{n.x, n.y, n.z};
     SoundEval out{};
     if (!sf.built() || !sf.cache) {
-        out = eval_point_impl(sf, grid, subMat, srcPos, listenerPos, n.radius,
+        out = eval_point_impl(&sf, grid, subMat, srcPos, listenerPos, n.radius,
                               hearingMult);
     } else {
         const SoundSpreadSlot& slot = ensure_noise_spread(sf, n, hearingMult);
@@ -1492,14 +1495,14 @@ SoundEval sound_eval_noise(const SoundField& sf, const MacroGrid& grid,
     return out;
 }
 
-SoundEval sound_eval_point(const SoundField& sf, const MacroGrid& grid,
+SoundEval sound_eval_point(const SoundField* sf, const MacroGrid& grid,
                            const SubField<CellType>* subMat,
                            const vec3& srcPos, const vec3& listenerPos,
                            float radiusM, float hearingMult) {
     const auto t0 = std::chrono::steady_clock::now();
     const SoundEval out =
         eval_point_impl(sf, grid, subMat, srcPos, listenerPos, radiusM, hearingMult);
-    note_eval(sf, t0);
+    if (sf != nullptr) note_eval(*sf, t0);
     return out;
 }
 
@@ -1509,7 +1512,7 @@ SoundFieldStats sound_field_stats_take(const SoundField& sf) {
     return out;
 }
 
-const Noise* sound_loudest_heard(const SoundField& sf, const MacroGrid& grid,
+const Noise* sound_loudest_heard(const SoundField* sf, const MacroGrid& grid,
                                  const SubField<CellType>* subMat,
                                  const NoiseField& field, LayerId layer,
                                  const vec3& pos, float hearingMult,
@@ -1532,7 +1535,10 @@ const Noise* sound_loudest_heard(const SoundField& sf, const MacroGrid& grid,
 
         const float r = s.radius * hearingMult;
         const SoundEval ev =
-            sound_eval_noise(sf, grid, subMat, s, pos, hearingMult);
+            sf != nullptr
+                ? sound_eval_noise(*sf, grid, subMat, s, pos, hearingMult)
+                : eval_point_impl(nullptr, grid, subMat, vec3{s.x, s.y, s.z}, pos,
+                                  s.radius, hearingMult);
         if (!ev.audible) continue;
 
         const float score = noise_score(s, ev.effectiveDistM, r);

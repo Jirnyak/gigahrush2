@@ -19,6 +19,7 @@
 #include "game/noise.h"
 #include "game/wander.h"
 #include "game/perceive.h"
+#include "game/sound_field.h"
 #include "sim/camera.h"
 #include "world/gravity.h"
 #include "world/level_stack.h"
@@ -156,7 +157,9 @@ struct SightProbe {
 
 inline void sight_probe_pass(Registry& reg, const MacroGrid& grid,
                              const NoiseField& noise, LayerId layer,
-                             const GravityFrame& gf, SightProbe& p) {
+                             const GravityFrame& gf, SightProbe& p,
+                             const SoundField* sound,
+                             const SubField<CellType>* subMat) {
     ++p.passes;
     p.cand.clear();
     p.ears.clear();
@@ -338,12 +341,10 @@ inline void sight_probe_pass(Registry& reg, const MacroGrid& grid,
         const Transform& tr = reg.get<const Transform>(e);
         if (tr.layer != layer) continue;
         ++p.earsTotal;
-        float dist = 0.0f;
-        const Noise* n = loudest_heard(noise, layer, tr.pos, kInvestigateHearing,
-                                       kInvestigateMinSeverity,
-                                       noise_actor_token(static_cast<std::uint32_t>(
-                                           entt::to_integral(e))),
-                                       &dist);
+        const Noise* n = sound_loudest_heard(
+            sound, grid, subMat, noise, layer, tr.pos, kInvestigateHearing,
+            kInvestigateMinSeverity,
+            noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e))));
         if (n == nullptr) continue;
         ++p.heard;
         const AABB* box = reg.try_get<const AABB>(e);

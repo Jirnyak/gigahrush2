@@ -4647,9 +4647,11 @@ int main(int argc, char** argv) {
                     (shotAction == "vedenie" && shotFramesSeen >= 450);
                 if (shotAction == "zrenie" && shotFramesSeen >= 450 &&
                     (simTick % game::kWanderPeriod) == 0) {
-                    game::sight_probe_pass(reg, activeGrid, noiseField, activeLayer,
-                                           steer_frame_of(&activeWorld.gravity()),
-                                           sightProbe);
+                    game::sight_probe_pass(
+                        reg, activeGrid, noiseField, activeLayer,
+                        steer_frame_of(&activeWorld.gravity()), sightProbe,
+                        &nav.sound_field(),
+                        activeWorld.subfields().find<CellType>(kSubMaterialName));
                     if (sightProbe.passes - sightProbeLastPrint >= 32) {
                         sightProbeLastPrint = sightProbe.passes;
                         const double pz = static_cast<double>(sightProbe.passes);
@@ -8533,13 +8535,17 @@ int main(int argc, char** argv) {
                     ImGui::TextUnformatted("nearest: -");
             }
             {
-                float nd = 0.0f;
-                const game::Noise* ln = reg.valid(player)
-                    ? game::loudest_heard(noiseField, activeLayer,
-                                          reg.get<Transform>(player).pos,
-                                          /*hearingMult=*/1.0f, /*minSeverity=*/0,
-                                          /*ignoreActor=*/0, &nd)
-                    : nullptr;
+                game::SoundEval hudEar{};
+                const game::Noise* ln =
+                    reg.valid(player) && stack.valid(activeLayer)
+                        ? game::sound_loudest_heard(
+                              &nav.sound_field(), stack.layer(activeLayer).grid(),
+                              stack.layer(activeLayer).subfields().find<CellType>(
+                                  kSubMaterialName),
+                              noiseField, activeLayer, reg.get<Transform>(player).pos,
+                              1.0f, 0, game::kNoiseAnonActor, &hudEar)
+                        : nullptr;
+                const float nd = hudEar.effectiveDistM;
                 if (ln)
                     ImGui::TextColored(ImVec4(0.98f, 0.79f, 0.55f, 1.0f),
                                        "NOISE %s sev%u  %.1f m of %.0f  %.2f s left"
