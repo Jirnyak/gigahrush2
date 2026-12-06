@@ -535,19 +535,6 @@ void write_win_report(const char* buf, std::size_t len) {
         hFile = CreateFileW(slot.fallbackWide, GENERIC_WRITE, FILE_SHARE_READ,
                             nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     }
-    if (hFile == INVALID_HANDLE_VALUE) {
-        wchar_t tempLog[512]{};
-        static constexpr wchar_t kLeafW[] = L"gigahrush2_crash.log";
-        constexpr std::size_t kLeafLen = (sizeof kLeafW / sizeof kLeafW[0]) - 1;
-        const DWORD tlen = GetTempPathW(
-            static_cast<DWORD>(sizeof tempLog / sizeof tempLog[0]), tempLog);
-        if (tlen > 0 && static_cast<std::size_t>(tlen) + kLeafLen + 1 <
-                            (sizeof tempLog / sizeof tempLog[0])) {
-            std::memcpy(tempLog + tlen, kLeafW, (kLeafLen + 1) * sizeof(wchar_t));
-            hFile = CreateFileW(tempLog, GENERIC_WRITE, FILE_SHARE_READ, nullptr,
-                                CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-        }
-    }
     if (hFile != INVALID_HANDLE_VALUE) {
         write_all_win(hFile, buf, len);
         FlushFileBuffers(hFile);

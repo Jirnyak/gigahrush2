@@ -83,12 +83,6 @@ std::string get_env_utf8(const wchar_t* wname, const char* /*name*/) {
     return wide_to_utf8(buf);
 }
 
-std::string win_temp_dir_utf8() {
-    wchar_t buf[MAX_PATH + 2]{};
-    const DWORD got = GetTempPathW(static_cast<DWORD>(sizeof buf / sizeof buf[0]), buf);
-    if (got == 0 || got >= static_cast<DWORD>(sizeof buf / sizeof buf[0])) return {};
-    return wide_to_utf8(std::wstring(buf, got));
-}
 #else
 std::string get_env_utf8(const wchar_t* /*wname*/, const char* name) {
     const char* v = name ? std::getenv(name) : nullptr;
@@ -202,7 +196,7 @@ bool try_configure(AppPaths& out, const std::string& prefCandidate,
 }
 
 bool try_os_user_fallbacks(AppPaths& out, const std::string& envSave) {
-    std::string candidates[3];
+    std::string candidates[2];
     std::size_t count = 0;
 
 #ifdef _WIN32
@@ -212,9 +206,6 @@ bool try_os_user_fallbacks(AppPaths& out, const std::string& envSave) {
     const std::string localAppData = normalize_dir(get_env_utf8(L"LOCALAPPDATA", nullptr));
     if (!localAppData.empty())
         candidates[count++] = join_path(join_path(localAppData, "TenevikGames"), "gigahrush2");
-    const std::string tmp = normalize_dir(win_temp_dir_utf8());
-    if (!tmp.empty())
-        candidates[count++] = join_path(tmp, "gigahrush2");
 #elif defined(__APPLE__)
     const std::string home = normalize_dir(get_env_utf8(nullptr, "HOME"));
     if (!home.empty()) {
@@ -222,8 +213,6 @@ bool try_os_user_fallbacks(AppPaths& out, const std::string& envSave) {
             join_path(join_path(home, "Library"), "Application Support"),
             "TenevikGames/gigahrush2");
     }
-    const std::string tmpDir = normalize_dir(get_env_utf8(nullptr, "TMPDIR"));
-    candidates[count++] = join_path(tmpDir.empty() ? std::string("/tmp") : tmpDir, "gigahrush2");
 #else
     const std::string xdg = normalize_dir(get_env_utf8(nullptr, "XDG_DATA_HOME"));
     if (!xdg.empty())
@@ -231,8 +220,6 @@ bool try_os_user_fallbacks(AppPaths& out, const std::string& envSave) {
     const std::string home = normalize_dir(get_env_utf8(nullptr, "HOME"));
     if (!home.empty())
         candidates[count++] = join_path(home, ".local/share/TenevikGames/gigahrush2");
-    const std::string tmpDir = normalize_dir(get_env_utf8(nullptr, "TMPDIR"));
-    candidates[count++] = join_path(tmpDir.empty() ? std::string("/tmp") : tmpDir, "gigahrush2");
 #endif
 
     for (std::size_t i = 0; i < count; ++i) {

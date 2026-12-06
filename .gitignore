@@ -93,4 +93,5 @@ run_stderr.txt
 /medium_log.txt
 medium.log
 *.log
+*.dmp
 run_ninja.bat
