@@ -112,15 +112,17 @@ public:
     std::uint32_t recycled() const { return recycled_; }
 
     bool valid(NpcId id) const { return id < count_; }
-    bool alive(NpcId id) const { return flags_[id] & NpcAlive; }
-    bool embodied(NpcId id) const { return flags_[id] & NpcEmbodied; }
-    bool is_player(NpcId id) const { return flags_[id] & NpcPlayer; }
+    bool alive(NpcId id) const { return valid(id) && (flags_[id] & NpcAlive) != 0; }
+    bool embodied(NpcId id) const { return valid(id) && (flags_[id] & NpcEmbodied) != 0; }
+    bool is_player(NpcId id) const { return valid(id) && (flags_[id] & NpcPlayer) != 0; }
 
     void set_embodied(NpcId id, bool on) {
+        if (!valid(id)) return;
         if (on) flags_[id] |= NpcEmbodied;
         else    flags_[id] &= static_cast<std::uint8_t>(~NpcEmbodied);
     }
     void set_player(NpcId id, bool on) {
+        if (!valid(id)) return;
         if (on) flags_[id] |= NpcPlayer;
         else    flags_[id] &= static_cast<std::uint8_t>(~NpcPlayer);
     }
@@ -232,8 +234,7 @@ private:
 
     std::uint32_t count_ = 0;  // bump pointer / high-water mark
 
-    // Parallel SoA arrays. EAGER: kNpcPoolSize long after init(). LIVE/DEMAND: see
-    // "Column allocation policy" above — sized to count_, or empty until first touch.
+    // Parallel SoA arrays: EAGER sized to kNpcPoolSize, LIVE to count_, DEMAND on touch.
     std::vector<std::uint8_t>  flags_;
     std::vector<std::uint16_t> faction_;
     std::vector<std::int16_t>  hp_;
@@ -260,17 +261,18 @@ private:
     NpcId freeTail_ = kInvalidNpc;
     std::uint32_t freeCount_ = 0;   // queued right now
     std::uint32_t recycled_ = 0;    // cumulative reuses
-    bool recycle_ = false;          // off by default; see "Slot recycling"
+    bool recycle_ = false;
 
 
     std::vector<std::vector<NpcId>> floorBuckets_;
     std::vector<std::uint32_t> slotInBucket_;
 
-    // label -> bucket slot, or -1 for the sentinel / out of range.
-    static int bucket_slot(std::int16_t label) {
-        if (label == kNoFloorLabel) return -1;
+    static constexpr std::size_t kInvalidBucketSlot = static_cast<std::size_t>(kFloorSlots);
+
+    static std::size_t bucket_slot(std::int16_t label) {
+        if (label == kNoFloorLabel) return kInvalidBucketSlot;
         const int i = static_cast<int>(label) - kMinFloor;
-        return (i >= 0 && i < kFloorSlots) ? i : -1;
+        return (i >= 0 && i < kFloorSlots) ? static_cast<std::size_t>(i) : kInvalidBucketSlot;
     }
 
 };

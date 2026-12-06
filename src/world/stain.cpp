@@ -3,8 +3,10 @@
 
 #include "world/los.h"
 
+#include <algorithm>
 #include <cmath>
 
+#include "core/wrap.h"
 #include "world/subfield.h"
 #include "world/world.h"
 
@@ -48,26 +50,33 @@ std::uint32_t stain_paint(World& w, int gx, int gy, int gz, StainRGB add) {
 std::int32_t stain_splat(World& w, vec3 origin, vec3 bias, float reach,
                          int rays, StainRGB colour, std::uint32_t seed,
                          std::vector<std::uint32_t>& dirty) {
-    if (rays <= 0 || reach <= 0.0f) return 0;
+    if (rays <= 0 || !(reach > 0.0f) || !std::isfinite(reach)) return 0;
+    if (!std::isfinite(origin.x) || !std::isfinite(origin.y) ||
+        !std::isfinite(origin.z) || !std::isfinite(bias.x) ||
+        !std::isfinite(bias.y) || !std::isfinite(bias.z))
+        return 0;
+    if (colour.r == 0 && colour.g == 0 && colour.b == 0) return 0;
+    origin = wrap_pos(origin, kWorldExtent);
+    reach = std::min(reach, kWorldExtent);
     std::int32_t painted = 0;
 
     for (int i = 0; i < rays; ++i) {
         // Uniform direction from two hashes, pulled toward `bias`.
-        const std::uint32_t h = hash_u32(seed ^ (0x9e3779b9u * (i + 1)));
+        const std::uint32_t h =
+            hash_u32(seed ^ (0x9e3779b9u * static_cast<std::uint32_t>(i + 1)));
         const float z = u01(h) * 2.0f - 1.0f;
         const float a = u01(hash_u32(h)) * 6.2831853f;
         const float rxy = std::sqrt(std::max(0.0f, 1.0f - z * z));
         vec3 dir{rxy * std::cos(a), rxy * std::sin(a), z};
         dir += bias;
         const float len = std::sqrt(dot(dir, dir));
-        if (len < 1e-4f) continue;
+        if (!(len > 1e-4f) || !std::isfinite(len)) continue;
         dir = dir * (1.0f / len);
 
         SubRayHit hit;
         if (!sub_march(w.grid(), origin, origin + dir * reach, hit)) continue;
-        const float t = hit.t * reach;
         // Falloff: full colour up close, fading toward the reach edge.
-        const float k = 1.0f - 0.75f * (t / reach);
+        const float k = 1.0f - 0.75f * std::clamp(hit.t, 0.0f, 1.0f);
         const StainRGB scaled{
             static_cast<std::uint8_t>(static_cast<float>(colour.r) * k),
             static_cast<std::uint8_t>(static_cast<float>(colour.g) * k),

@@ -28,6 +28,11 @@ bool aabb_overlaps_solid(const World& world, vec3 pos, vec3 half) {
 }
 
 bool aabb_overlaps_solid(const MacroGrid& grid, vec3 pos, vec3 half) {
+    if (!std::isfinite(pos.x) || !std::isfinite(pos.y) ||
+        !std::isfinite(pos.z) || !std::isfinite(half.x) ||
+        !std::isfinite(half.y) || !std::isfinite(half.z) ||
+        half.x < 0.0f || half.y < 0.0f || half.z < 0.0f)
+        return false;
     // Voxel range the box covers on each axis.
     const int x0 = floor_div(pos.x - half.x, kVoxelSize);
     const int x1 = floor_div(pos.x + half.x, kVoxelSize);
@@ -97,20 +102,27 @@ bool foot_slab_solid(const MacroGrid& grid, vec3 centre, vec3 half, CellStep d,
 
 bool frame_has_down(CellStep d) { return d.x != 0 || d.y != 0 || d.z != 0; }
 
+CellStep world_down(const World& world, vec3 pos) {
+    GravityRegime r = world.gravity().regime;
+    if (r == GravityRegime::Custom)
+        r = regime_from_vector(world.gravity().at(pos));
+    return regime_down(r);
+}
+
 } // namespace
 
 StandProbe stand_probe(const World& world, vec3 centre, vec3 half) {
     StandProbe out;
     out.fits = !aabb_overlaps_solid(world, centre, half);
     if (!out.fits) return out;
-    const CellStep d = regime_down(world.gravity().regime);
+    const CellStep d = world_down(world, centre);
     out.supported =
         !frame_has_down(d) || foot_slab_solid(world.grid(), centre, half, d, 0);
     return out;
 }
 
 vec3 stand_centre(const World& world, vec3 foot, vec3 half) {
-    const CellStep d = regime_down(world.gravity().regime);
+    const CellStep d = world_down(world, foot);
     if (!frame_has_down(d)) return foot;
     const float along = d.x != 0 ? half.x : d.y != 0 ? half.y : half.z;
     const vec3 up{static_cast<float>(-d.x), static_cast<float>(-d.y),
@@ -128,14 +140,14 @@ int support_gap_sub(const MacroGrid& grid, CellStep down, vec3 centre,
 
 int support_gap_sub(const World& world, vec3 centre, vec3 half) {
     constexpr int kAxisSub = kMacroDim * kSubDim; // вся ось тора в субвокселях
-    return support_gap_sub(world.grid(), regime_down(world.gravity().regime),
+    return support_gap_sub(world.grid(), world_down(world, centre),
                            centre, half, kAxisSub - 1);
 }
 
 namespace {
 
 bool sweep_axis(const World& w, vec3& pos, vec3 half, int comp, float delta) {
-    if (delta == 0.0f) return false;
+    if (delta == 0.0f || !std::isfinite(delta)) return false;
     float* p = (comp == 0) ? &pos.x : (comp == 1) ? &pos.y : &pos.z;
     const float old = *p;
     const float dist = std::fabs(delta);
@@ -302,9 +314,14 @@ Unstick unstick_step(const World& w, vec3& pos, const vec3& half,
 
 void physics_step(Registry& reg, LevelStack& stack, float dt,
                   const PhysicsParams& params) {
-    if (dt <= 0.0f) return;
+    if (!(dt > 0.0f) || !std::isfinite(dt)) return;
+    const float maxStep =
+        (params.maxStep > 0.0f && std::isfinite(params.maxStep))
+            ? params.maxStep
+            : kSimDt;
+    const int maxSubsteps = std::max(1, params.maxSubsteps);
     int steps = std::clamp(
-        static_cast<int>(std::ceil(dt / params.maxStep)), 1, params.maxSubsteps);
+        static_cast<int>(std::ceil(dt / maxStep)), 1, maxSubsteps);
     float h = dt / static_cast<float>(steps);
 
     auto view = reg.view<Transform, Velocity>(entt::exclude<SelfIntegrating>);
@@ -337,6 +354,7 @@ void physics_step(Registry& reg, LevelStack& stack, float dt,
                 // Пока тело в тверди, ход и падение не копятся: выскальзывает
                 // на атом за тик или стоит (застряло), sweep этого тика не нужен.
                 (void)unstick_step(w, tr.pos, half, upHere);
+                tr.pos = wrap_pos(tr.pos, kWorldExtent);
                 vel.v = vec3{0.0f, 0.0f, 0.0f};
                 continue;
             }

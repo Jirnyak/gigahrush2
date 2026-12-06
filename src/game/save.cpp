@@ -1,13 +1,17 @@
 #include "game/save.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <utility>
 
 #include "core/tick.h"
 #include "ecs/components.h"
-#include "game/container.h"
+#include "game/action_table.h"
 #include "game/appearance.h"
+#include "game/body_pose.h"
+#include "game/container.h"
+#include "game/container_kind.h"
 #include "game/embody.h"
 #include "game/floor_gen.h"
 #include "game/item_instance.h"
@@ -21,10 +25,12 @@
 #include "game/loot.h"
 #include "game/prop_light.h"
 #include "game/prop_system.h"
+#include "game/verb_table.h"
 #include "sim/physics.h"
 #include "sim/rigid.h"
 #include "world/floor_awaken.h"
 #include "world/material_props.h"
+#include "world/materials.h"
 #include "world/stain.h"
 #include "world/types.h"
 #include "world/world.h"
@@ -273,8 +279,6 @@ void visit_samosbor(Ar& ar, S& s) {
     ar.b8(s.sealed);
 }
 
-// visit_key/visit_container_rec МЕРТВЫ (v20/F): ящик — PropRecord с
-// инвентарём внутри floor-файла, позиционного ключа не существует.
 
 template <class Ar, class F>
 void visit_fact(Ar& ar, F& f) {
@@ -387,17 +391,86 @@ std::uint32_t fnv1a_cstr(std::uint32_t h, const char* s) {
     return h;
 }
 
+bool finite_vec3(const vec3& v) {
+    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
+
+bool finite_quat(const quat& q) {
+    return std::isfinite(q.x) && std::isfinite(q.y) && std::isfinite(q.z) &&
+           std::isfinite(q.w);
+}
+
+bool valid_anchor_bounds(const SubVoxelAnchor& a) {
+    return a.subX < kSubDim && a.subY < kSubDim && a.subZ < kSubDim &&
+           a.face < 6u;
+}
+
+void sanitize_inventory(Inventory& inv, const char* owner) {
+    for (int i = 0; i < kInvSlots; ++i) {
+        ItemSlot& s = inv.slots[i];
+        if (s.item == kInvalidItem) {
+            if (s.count != 0u) s = ItemSlot{};
+            continue;
+        }
+        if (!item_valid(s.item)) {
+            std::fprintf(stderr,
+                         "[save] %s: invalid item id %u in slot %d — cleared\n",
+                         owner, static_cast<unsigned>(item_bits(s.item)), i);
+            s = ItemSlot{};
+            continue;
+        }
+        if (s.count == 0u) s = ItemSlot{};
+    }
+}
+
+void sanitize_equipped(Equipped& eq, const Inventory& inv) {
+    auto fix = [&](std::uint8_t& idx, const char* slotName) {
+        if (idx == kEquipNone) return;
+        if (idx >= static_cast<std::uint8_t>(kInvSlots)) {
+            std::fprintf(stderr,
+                         "[save] player.eq.%s out of range (%u) — reset\n",
+                         slotName, static_cast<unsigned>(idx));
+            idx = kEquipNone;
+            return;
+        }
+        if (inv.slots[idx].item == kInvalidItem || inv.slots[idx].count == 0u)
+            idx = kEquipNone;
+    };
+    fix(eq.handL, "handL");
+    fix(eq.armor, "armor");
+    fix(eq.handR, "handR");
+    eq.off &= 0x3u;
+}
+
+void sanitize_needs(Needs& n) {
+    auto check = [](float& v, const char* field) {
+        if (!std::isfinite(v)) {
+            std::fprintf(stderr, "[save] player.clock.%s non-finite — reset\n",
+                         field);
+            v = 0.0f;
+        }
+    };
+    check(n.food, "food");
+    check(n.water, "water");
+    check(n.sleep, "sleep");
+    check(n.pee, "pee");
+    check(n.poo, "poo");
+    check(n.pendingPee, "pendingPee");
+    check(n.pendingPoo, "pendingPoo");
+    check(n.hpDebt, "hpDebt");
+}
+
 } // namespace
 
 std::uint32_t item_table_fingerprint() {
     std::uint32_t h = 0x811C9DC5u;
-    for (std::size_t i = 0; i < kItemCount; ++i) h = fnv1a_cstr(h, kItemNames[i]);
+    for (std::size_t i = 0; i < kItemCount; ++i) h = fnv1a_cstr(h, kItemIdStrs[i]);
     return h;
 }
 
 std::uint32_t mob_table_fingerprint() {
     std::uint32_t h = 0x811C9DC5u;
-    for (std::size_t i = 0; i < kMobKindCount; ++i) h = fnv1a_cstr(h, kMobNames[i]);
+    for (std::size_t i = 0; i < kMobKindCount; ++i) h = fnv1a_cstr(h, kMobTokens[i]);
     return h;
 }
 
@@ -407,6 +480,8 @@ std::uint32_t row_table_fingerprint() {
     for (std::size_t i = 0; i < kPerkCount; ++i) h = fnv1a_cstr(h, kPerkIds[i]);
     for (std::size_t i = 0; i < kQuestCount; ++i) h = fnv1a_cstr(h, kQuestIds[i]);
     for (std::size_t i = 0; i < kCraftMaterials; ++i) h = fnv1a_cstr(h, kCraftAxisIds[i]);
+    for (std::size_t i = 0; i < kActionCount; ++i) h = fnv1a_cstr(h, kActionIds[i]);
+    for (std::size_t i = 0; i < kVerbCount; ++i) h = fnv1a_cstr(h, kVerbIds[i]);
     return h;
 }
 
@@ -424,7 +499,7 @@ const char* save_error_text(SaveError e) {
         case SaveError::SizeMismatch:      return "save header contradicts its payload";
         case SaveError::BadChecksum:       return "save file is corrupt";
         case SaveError::ModuleChanged:     return "floor module changed since this snapshot";
-        case SaveError::RowTableChanged:   return "data/effects.csv, data/perks.csv or data/quests.csv rows changed";
+        case SaveError::RowTableChanged:   return "data/{effects,perks,quests,craft_axes,actions,verbs}.csv rows changed";
         default:                           return "unknown save error";
     }
 }
@@ -512,8 +587,8 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     h.itemFingerprint = item_table_fingerprint();
     h.mobFingerprint = mob_table_fingerprint();
     h.rowFingerprint = row_table_fingerprint();
-    h.containerCount = 0; // v20: поле шапки осталось, секция мертва
-    h.factCount = static_cast<std::uint32_t>(st.facts.size()); // v27
+    h.containerCount = 0;
+    h.factCount = static_cast<std::uint32_t>(st.facts.size());
     h.poolBytes = static_cast<std::uint32_t>(st.poolBlob.size());
     h.macroBytes = static_cast<std::uint32_t>(st.macroBlob.size());
     h.instanceCount = static_cast<std::uint32_t>(st.instances.size());
@@ -568,7 +643,7 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         static_cast<std::size_t>(h.invBytes) != sizeof(Inventory))
         return fail(SaveError::LayoutMismatch);
 
-    if (h.containerCount != 0) return fail(SaveError::SizeMismatch); // v20
+    if (h.containerCount != 0) return fail(SaveError::SizeMismatch);
     if (h.poolBytes > kMaxPoolBytes) return fail(SaveError::SizeMismatch);
     if (h.macroBytes > kMaxMacroBytes) return fail(SaveError::SizeMismatch);
     if (h.factCount > Chronicle::kCapacity) return fail(SaveError::SizeMismatch);
@@ -585,6 +660,8 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         return fail(SaveError::SizeMismatch);
     if (n - kSaveHeaderWire < static_cast<std::size_t>(h.payloadBytes))
         return fail(SaveError::TooShort);
+    if (n - kSaveHeaderWire != static_cast<std::size_t>(h.payloadBytes))
+        return fail(SaveError::SizeMismatch);
     if (crc32(bytes + kSaveHeaderWire, h.payloadBytes) != h.payloadCrc)
         return fail(SaveError::BadChecksum);
 
@@ -593,7 +670,6 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     r.u64(tmp.simTick);
     visit_ledger(r, tmp.ledger);
     visit_player(r, tmp.player);
-    // Version 7: crafting bank (лист — в строке пула с v31).
     {
         const std::size_t pos = r.at();
         if (static_cast<std::size_t>(h.payloadBytes) < pos + kCraftingWire)
@@ -623,10 +699,17 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
             tmp.factions.v[i] = static_cast<std::int8_t>(b);
         }
     }
-    // v27: ЛЕТОПИСЬ. Читается тем же визитором и в том же порядке — от
-    // старого к свежему; связи не читаются, потому что не писались.
     tmp.facts.resize(h.factCount);
-    for (std::uint32_t i = 0; i < h.factCount; ++i) visit_fact(r, tmp.facts[i]);
+    for (std::uint32_t i = 0; i < h.factCount; ++i) {
+        visit_fact(r, tmp.facts[i]);
+        if (tmp.facts[i].kind >= kVerbCount) {
+            std::fprintf(stderr,
+                         "[save] fact %u has invalid verb kind %u (max %zu)\n",
+                         i, static_cast<unsigned>(tmp.facts[i].kind),
+                         kVerbCount);
+            return fail(SaveError::SizeMismatch);
+        }
+    }
     tmp.instances.resize(h.instanceCount);
     for (ItemInstance& row : tmp.instances) {
         std::uint8_t kind = 0;
@@ -635,8 +718,13 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         r.i16(row.bound.floor);
         r.u32(row.bound.id);
         if (kind >= static_cast<std::uint8_t>(ObjectKind::Count) || row.row == 0 ||
-            row.row > kItemCount)
+            row.row > kItemCount) {
+            std::fprintf(stderr,
+                         "[save] invalid item instance (kind=%u row=%u)\n",
+                         static_cast<unsigned>(kind),
+                         static_cast<unsigned>(row.row));
             return fail(SaveError::SizeMismatch);
+        }
         row.bound.kind = static_cast<ObjectKind>(kind);
     }
     tmp.desires.resize(h.desireCount);
@@ -652,13 +740,74 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         r.u8(d.quest);
         r.u32(d.debt);
         if (kind != static_cast<std::uint8_t>(ObjectKind::Item) || d.target.id == 0 ||
-            d.target.id > kItemCount || d.quest >= kQuestCount)
+            d.target.id > kItemCount || d.quest >= kQuestCount) {
+            std::fprintf(stderr,
+                         "[save] invalid desire (kind=%u target=%u quest=%u)\n",
+                         static_cast<unsigned>(kind),
+                         static_cast<unsigned>(d.target.id),
+                         static_cast<unsigned>(d.quest));
             return fail(SaveError::SizeMismatch);
+        }
         d.target.kind = ObjectKind::Item;
     }
     if (!r.ok()) return fail(SaveError::TooShort);
     if (r.at() != static_cast<std::size_t>(h.payloadBytes))
         return fail(SaveError::SizeMismatch);
+
+    sanitize_needs(tmp.player.clock);
+    sanitize_inventory(tmp.player.inv, "player.inv");
+    sanitize_equipped(tmp.player.eq, tmp.player.inv);
+    if (tmp.player.cx >= kMacroDim || tmp.player.cy >= kMacroDim ||
+        tmp.player.cz >= kMacroDim) {
+        std::fprintf(stderr,
+                     "[save] player cell (%u,%u,%u) out of grid — wrapped\n",
+                     static_cast<unsigned>(tmp.player.cx),
+                     static_cast<unsigned>(tmp.player.cy),
+                     static_cast<unsigned>(tmp.player.cz));
+        tmp.player.cx = static_cast<std::uint8_t>(wrap_macro(tmp.player.cx));
+        tmp.player.cy = static_cast<std::uint8_t>(wrap_macro(tmp.player.cy));
+        tmp.player.cz = static_cast<std::uint8_t>(wrap_macro(tmp.player.cz));
+    }
+    for (int hIdx = 0; hIdx < 2; ++hIdx) {
+        GunHand& gh = tmp.ranged.hand[hIdx];
+        if (gh.weapon != kInvalidItem && !item_valid(gh.weapon)) {
+            std::fprintf(stderr,
+                         "[save] ranged.hand[%d]: invalid item id %u — cleared\n",
+                         hIdx, static_cast<unsigned>(item_bits(gh.weapon)));
+            gh = GunHand{};
+        }
+    }
+    for (std::size_t i = 0; i < kActSlotCount; ++i) {
+        ActWindow& w = tmp.acting.slot[i];
+        if (w.durTicks != 0u && w.action >= kActionCount) {
+            std::fprintf(stderr,
+                         "[save] acting.slot[%zu]: invalid action %u — cleared\n",
+                         i, static_cast<unsigned>(w.action));
+            w = {};
+            continue;
+        }
+        if (w.item != kInvalidItem && !item_valid(w.item)) {
+            std::fprintf(stderr,
+                         "[save] acting.slot[%zu]: invalid item id %u — cleared\n",
+                         i, static_cast<unsigned>(item_bits(w.item)));
+            w.item = kInvalidItem;
+        }
+    }
+    if (tmp.samosbor.phase >= static_cast<std::uint8_t>(SamosborPhase::Count)) {
+        std::fprintf(stderr,
+                     "[save] samosbor.phase %u out of range — reset to Idle\n",
+                     static_cast<unsigned>(tmp.samosbor.phase));
+        tmp.samosbor.phase = static_cast<std::uint8_t>(SamosborPhase::Idle);
+        tmp.samosbor.phaseMs = 0u;
+        tmp.samosbor.phaseTotalMs = 0u;
+        tmp.samosbor.sealed = false;
+    }
+    if (tmp.samosbor.variant >= kSamosborVariantCount) {
+        std::fprintf(stderr,
+                     "[save] samosbor.variant %u out of range — reset to Classic\n",
+                     static_cast<unsigned>(tmp.samosbor.variant));
+        tmp.samosbor.variant = 0u;
+    }
 
     st = std::move(tmp);
     return true;
@@ -682,19 +831,32 @@ std::size_t spawn_debris_records(Registry& reg, LayerId layer, int floorNumber,
     for (std::size_t i = 0; i < n; ++i) {
         const DebrisRecord& rec = recs[i];
         if (rec.floor != f) continue;
+        if (!finite_vec3(rec.pos) || !finite_vec3(rec.half) ||
+            !finite_vec3(rec.colour) || !std::isfinite(rec.massKg) ||
+            !std::isfinite(rec.restitution) || !std::isfinite(rec.friction) ||
+            rec.half.x <= 0.0f || rec.half.y <= 0.0f || rec.half.z <= 0.0f ||
+            rec.massKg <= 0.0f) {
+            std::fprintf(stderr,
+                         "[save] spawn_debris_records[%zu]: invalid geometry/mass — skipped\n",
+                         i);
+            continue;
+        }
+        const float rest = rec.restitution < 0.0f
+                               ? 0.0f
+                               : (rec.restitution > 1.0f ? 1.0f : rec.restitution);
+        const float fric = rec.friction < 0.0f
+                               ? 0.0f
+                               : (rec.friction > 2.0f ? 2.0f : rec.friction);
         Entity e = reg.create();
         reg.emplace<Transform>(e, Transform{rec.pos, layer});
         reg.emplace<AABB>(e, AABB{rec.half});
         reg.emplace<Renderable>(e, Renderable{rec.colour});
         reg.emplace<Velocity>(e);
         reg.emplace<DynamicBodyTag>(e);
-        // Поза не восстанавливается — тело ложится заново (как труп).
         if (rec.sphere)
-            rigid_attach_sphere(reg, e, rec.half.x, rec.massKg,
-                                rec.restitution, rec.friction);
+            rigid_attach_sphere(reg, e, rec.half.x, rec.massKg, rest, fric);
         else
-            rigid_attach_box(reg, e, rec.half, rec.massKg, rec.restitution,
-                             rec.friction);
+            rigid_attach_box(reg, e, rec.half, rec.massKg, rest, fric);
         ++made;
     }
     return made;
@@ -716,6 +878,21 @@ std::size_t spawn_corpse_records(Registry& reg, LayerId layer, int floorNumber,
     for (std::size_t i = 0; i < n; ++i) {
         const CorpseRecord& rec = recs[i];
         if (rec.floor != f) continue;
+        if (!finite_vec3(rec.pos) || !finite_vec3(rec.half) ||
+            !finite_vec3(rec.colour) || rec.half.x <= 0.0f ||
+            rec.half.y <= 0.0f || rec.half.z <= 0.0f) {
+            std::fprintf(stderr,
+                         "[save] spawn_corpse_records[%zu]: invalid pos/half — skipped\n",
+                         i);
+            continue;
+        }
+        std::uint8_t mobKind = rec.mobKind;
+        if (mobKind != 0xFFu && static_cast<std::size_t>(mobKind) >= kMobKindCount) {
+            std::fprintf(stderr,
+                         "[save] spawn_corpse_records[%zu]: unknown mobKind %u (max %zu) — reset to NPC\n",
+                         i, static_cast<unsigned>(mobKind), kMobKindCount);
+            mobKind = 0xFFu;
+        }
         Entity e = reg.create();
         Transform tr;
         tr.pos = rec.pos;
@@ -724,18 +901,17 @@ std::size_t spawn_corpse_records(Registry& reg, LayerId layer, int floorNumber,
         reg.emplace<AABB>(e, AABB{rec.half});
         reg.emplace<Renderable>(e, Renderable{rec.colour});
         Corpse c;
-        c.mobKind = rec.mobKind;
+        c.mobKind = mobKind;
         c.searched = rec.searched != 0;
         c.bodyHalf = rec.half;
         reg.emplace<Corpse>(e, c);
         Container box{};
         box.inv = rec.inv;
+        sanitize_inventory(box.inv, "corpse.inv");
         reg.emplace<Container>(e, box);
         reg.emplace<Velocity>(e);
         reg.emplace<PropFallMode>(e, PropFallMode::RagdollRoll);
         reg.emplace<DynamicBodyTag>(e);
-        // Вид тела (v14): пересчёт из входов — до сборки, её читает сборка
-        // частей (меши и слои атласа каждого сегмента).
         if (rec.lookSex != 0)
             reg.emplace<Appearance>(e, appearance_of(rec.lookSex, rec.lookAge,
                                                      rec.lookFaction,
@@ -745,7 +921,7 @@ std::size_t spawn_corpse_records(Registry& reg, LayerId layer, int floorNumber,
                             vec3{0.0f, 0.0f, 0.0f});
         bool hasLoot = false;
         for (int s = 0; s < kInvSlots && !hasLoot; ++s)
-            hasLoot = rec.inv.slots[s].item != kInvalidItem && rec.inv.slots[s].count > 0;
+            hasLoot = box.inv.slots[s].item != kInvalidItem && box.inv.slots[s].count > 0;
         reg.emplace<Interactable>(
             e, Interactable{Interactable::Kind::Corpse,
                             hasLoot || rec.searched == 0});
@@ -893,43 +1069,101 @@ std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
     std::size_t made = 0;
     for (std::size_t i = 0; i < n; ++i) {
         const PropRecord& rec = recs[i];
-        // Гейт якоря ВЫКЛЮЧЕН (единственный законный обход, [prop_system.h]):
-        // судьбу записи решает проба ниже, потеря вещи молчанием запрещена.
-        Entity e = spawn_prop_from_id(reg, world, rec.pos, rec.anchor,
-                                      static_cast<PropId>(rec.propId), layer,
+        if (!finite_vec3(rec.pos)) {
+            std::fprintf(stderr,
+                         "[save] spawn_prop_records[%zu]: non-finite pos — skipped\n",
+                         i);
+            continue;
+        }
+        const PropId pid = static_cast<PropId>(rec.propId);
+        if (!prop_valid(pid)) {
+            std::fprintf(stderr,
+                         "[save] spawn_prop_records[%zu]: unknown propId %u (max %zu) — skipped\n",
+                         i, static_cast<unsigned>(rec.propId), kPropCount);
+            continue;
+        }
+        const bool anchorValid = valid_anchor_bounds(rec.anchor);
+        SubVoxelAnchor anchor = rec.anchor;
+        if (!anchorValid) {
+            std::fprintf(stderr,
+                         "[save] spawn_prop_records[%zu]: invalid anchor (%u,%u,%u face=%u) — detaching\n",
+                         i, static_cast<unsigned>(rec.anchor.subX),
+                         static_cast<unsigned>(rec.anchor.subY),
+                         static_cast<unsigned>(rec.anchor.subZ),
+                         static_cast<unsigned>(rec.anchor.face));
+            anchor = SubVoxelAnchor{};
+        }
+        // Гейт якоря выключен: судьбу записи решает проба ниже, потеря вещи молчанием запрещена
+        Entity e = spawn_prop_from_id(reg, world, rec.pos, anchor, pid, layer,
                                       0.0f, rec.animPhase, /*flags*/ 0,
                                       /*gateAnchor=*/false);
-        if (e == entt::null) continue; // невалидная строка таблицы
-        if (interact_valid(static_cast<InteractId>(rec.interactId)))
-            attach_prop_interact(reg, e, static_cast<InteractId>(rec.interactId));
-        if (rec.needItem != kInvalidItem)
-            reg.emplace_or_replace<NeedItem>(e, NeedItem{rec.needItem});
-        if (light_valid(static_cast<LightId>(rec.lightId)))
-            attach_prop_light(reg, e, static_cast<LightId>(rec.lightId));
+        if (e == entt::null) {
+            std::fprintf(stderr,
+                         "[save] spawn_prop_records[%zu]: failed to spawn propId %u\n",
+                         i, static_cast<unsigned>(rec.propId));
+            continue;
+        }
+        if (rec.interactId != kNoInteractId) {
+            const InteractId iid = static_cast<InteractId>(rec.interactId);
+            if (interact_valid(iid)) {
+                attach_prop_interact(reg, e, iid);
+            } else {
+                std::fprintf(stderr,
+                             "[save] spawn_prop_records[%zu]: unknown interactId %u (max %u) — skipped\n",
+                             i, static_cast<unsigned>(rec.interactId),
+                             static_cast<unsigned>(kInteractCount));
+            }
+        }
+        if (rec.needItem != kInvalidItem) {
+            if (item_valid(rec.needItem)) {
+                reg.emplace_or_replace<NeedItem>(e, NeedItem{rec.needItem});
+            } else {
+                std::fprintf(stderr,
+                             "[save] spawn_prop_records[%zu]: invalid needItem %u — cleared\n",
+                             i, static_cast<unsigned>(item_bits(rec.needItem)));
+            }
+        }
+        if (rec.lightId != kNoLightId) {
+            const LightId lid = static_cast<LightId>(rec.lightId);
+            if (light_valid(lid)) {
+                attach_prop_light(reg, e, lid);
+            } else {
+                std::fprintf(stderr,
+                             "[save] spawn_prop_records[%zu]: unknown lightId %u (max %u) — skipped\n",
+                             i, static_cast<unsigned>(rec.lightId),
+                             static_cast<unsigned>(kLightCount));
+            }
+        }
+        const float qLen2 = rec.q.x * rec.q.x + rec.q.y * rec.q.y +
+                            rec.q.z * rec.q.z + rec.q.w * rec.q.w;
+        const bool qValid = finite_quat(rec.q) && qLen2 > 0.5f;
         if (PropMesh* pm = reg.try_get<PropMesh>(e)) {
-            // Верните флаги как были: attach_prop_light уже вклеил мерцание
-            // из таблицы, запись хранит точное поле (яблоко от яблока — бит в бит).
+            // attach_prop_light вклеил мерцание из таблицы, но запись хранит точное поле
             pm->flags = rec.meshFlags;
-            // Ориентация вещи (v15) — до детача: тот сеет тело из `PropMesh::q`.
-            const float ql2 = rec.q.x * rec.q.x + rec.q.y * rec.q.y +
-                              rec.q.z * rec.q.z + rec.q.w * rec.q.w;
-            if (ql2 > 0.5f) pm->q = rec.q;
+            if (qValid) pm->q = rec.q;
         }
         if (rec.flags & kPropRecInactive)
             if (Interactable* ia = reg.try_get<Interactable>(e))
                 ia->active = false;
         if (rec.flags & kPropRecHasContainer) {
-            Container& box = reg.emplace_or_replace<Container>(e, rec.box);
+            Container sanitized = rec.box;
+            if (sanitized.kind >= kContainerKindCount) {
+                std::fprintf(stderr,
+                             "[save] spawn_prop_records[%zu]: invalid container kind %u — reset\n",
+                             i, static_cast<unsigned>(sanitized.kind));
+                sanitized.kind = 0u;
+            }
+            sanitize_inventory(sanitized.inv, "prop.box.inv");
+            Container& box = reg.emplace_or_replace<Container>(e, sanitized);
             if (box.opened) (void)container_mark_opened(reg, e, box);
         }
         if (rec.doorGroup != 0xFFFFFFFFu)
             reg.emplace_or_replace<DoorRef>(e, DoorRef{rec.doorGroup});
         ++made;
-        if ((rec.flags & kPropRecDetached) || !anchor_alive(world, rec.anchor))
-            prop_detach(reg, e, bus);
-        const float qLen2 = rec.q.x * rec.q.x + rec.q.y * rec.q.y +
-                            rec.q.z * rec.q.z + rec.q.w * rec.q.w;
-        if ((rec.flags & kPropRecDetached) && qLen2 > 0.5f)
+        const bool shouldDetach = (rec.flags & kPropRecDetached) ||
+                                  !anchorValid || !anchor_alive(world, anchor);
+        if (shouldDetach) prop_detach(reg, e, bus);
+        if ((rec.flags & kPropRecDetached) && qValid)
             if (RigidBody* rb = reg.try_get<RigidBody>(e)) rb->q = rec.q;
     }
     return made;
@@ -946,8 +1180,12 @@ std::size_t spawn_pickup_records(Registry& reg, LayerId layer,
     std::size_t made = 0;
     for (std::size_t i = 0; i < n; ++i) {
         const PickupRecord& rec = recs[i];
-        // Тот же единственный писатель, что у живого дропа ([loot.h]
-        // spawn_pickup) — восстановленный лут неотличим по построению.
+        if (!finite_vec3(rec.pos) || rec.count == 0u) {
+            std::fprintf(stderr,
+                         "[save] spawn_pickup_records[%zu]: invalid pos or zero count — skipped\n",
+                         i);
+            continue;
+        }
         if (spawn_pickup(reg, layer, rec.pos, rec.item,
                          rec.count, rec.condition) != entt::null)
             ++made;
@@ -966,7 +1204,12 @@ void restore_room_reps(FloorRooms& rooms, const std::int16_t* reps,
 
 void restore_room_deltas(FloorRooms& rooms, std::span<const RoomDelta> deltas) {
     for (const RoomDelta& d : deltas) {
-        if (d.roomId == kNoRoom || d.roomId > rooms.records.size()) continue;
+        if (d.roomId == kNoRoom || d.roomId > rooms.records.size()) {
+            std::fprintf(stderr,
+                         "[save] restore_room_deltas: roomId %u out of range (max %zu) — skipped\n",
+                         static_cast<unsigned>(d.roomId), rooms.records.size());
+            continue;
+        }
         RoomRecord& rec = rooms.records[d.roomId - 1];
         rec.rep = d.rep;
         rec.owner = d.owner;
@@ -1209,7 +1452,13 @@ bool validate_sub_page_rle(Reader& r) {
         std::uint16_t v = 0, len = 0;
         r.u16(v);
         r.u16(len);
-        (void)v;
+        if (v >= kMatCount) {
+            std::fprintf(stderr,
+                         "[save] floor sub-page: unknown material %u (max %u)\n",
+                         static_cast<unsigned>(v),
+                         static_cast<unsigned>(kMatCount));
+            return false;
+        }
         if (len == 0 || len > static_cast<std::uint16_t>(kSubVoxels - at))
             return false;
         at += static_cast<int>(len);
@@ -1366,7 +1615,13 @@ bool validate_snapshot_blob(const std::uint8_t* bytes, std::size_t n,
             std::uint32_t len = 0;
             r.u16(v);
             r.u32(len);
-            (void)v;
+            if (v >= kMatCount) {
+                std::fprintf(stderr,
+                             "[save] floor full snapshot: unknown cell material %u (max %u)\n",
+                             static_cast<unsigned>(v),
+                             static_cast<unsigned>(kMatCount));
+                return false;
+            }
             if (len > kMacroCells - at) return false;
             at += len;
         }
@@ -1400,10 +1655,13 @@ bool validate_snapshot_blob(const std::uint8_t* bytes, std::size_t n,
         std::uint32_t pageCount = 0;
         r.u32(pageCount);
         if (!r.ok() || pageCount > kMacroCells) return false;
+        std::uint32_t prevPageCi = 0;
         for (std::uint32_t p = 0; p < pageCount && r.ok(); ++p) {
             std::uint32_t cell = 0;
             r.u32(cell);
-            if (cell >= kMacroCells) return false;
+            if (cell >= kMacroCells || (p > 0u && cell <= prevPageCi))
+                return false;
+            prevPageCi = cell;
             if (!validate_sub_page_rle(r)) return false;
         }
         if (!r.ok()) return false;
@@ -1436,7 +1694,13 @@ bool validate_snapshot_blob(const std::uint8_t* bytes, std::size_t n,
             if (flags & kDeltaTypeBit) {
                 std::uint16_t t = 0;
                 r.u16(t);
-                (void)t;
+                if (t >= kMatCount) {
+                    std::fprintf(stderr,
+                                 "[save] floor delta snapshot: unknown cell material %u (max %u)\n",
+                                 static_cast<unsigned>(t),
+                                 static_cast<unsigned>(kMatCount));
+                    return false;
+                }
             }
             if (maskMode == kDeltaMaskMixed) {
                 SubMask mk{};
@@ -1772,6 +2036,20 @@ void floor_file_write(const World& w, int floorNumber,
                       const FloorModuleKey* key,
                       const World* baseline) {
     std::vector<std::uint8_t> blob;
+    if (ents) {
+        const std::size_t counts[5] = {ents->props.size(), ents->corpses.size(),
+                                       ents->pickups.size(), ents->debris.size(),
+                                       ents->roomDeltas.size()};
+        for (std::size_t c : counts)
+            if (c > static_cast<std::size_t>(kMaxFloorRecords)) {
+                std::fprintf(stderr,
+                             "[save] floor %d entity section holds %zu rows, "
+                             "past the %u read cap — this file will be "
+                             "REFUSED on load\n",
+                             floorNumber, c, kMaxFloorRecords);
+                break;
+            }
+    }
     {
         Writer bw(blob);
         const FloorModuleKey k = key ? *key : FloorModuleKey{};
@@ -1780,16 +2058,6 @@ void floor_file_write(const World& w, int floorNumber,
         bw.u32(k.genVersion);
         static const FloorEntityState kEmpty{};
         const FloorEntityState& e = ents ? *ents : kEmpty;
-        if (e.props.size() > kMaxFloorRecords ||
-            e.corpses.size() > kMaxFloorRecords ||
-            e.pickups.size() > kMaxFloorRecords ||
-            e.debris.size() > kMaxFloorRecords)
-            std::fprintf(stderr,
-                         "[persist] WARN floor %d: записей больше потолка "
-                         "%u (props %zu, corpses %zu, pickups %zu, debris "
-                         "%zu) — файл этажа не прочитается обратно\n",
-                         floorNumber, kMaxFloorRecords, e.props.size(),
-                         e.corpses.size(), e.pickups.size(), e.debris.size());
         bw.u32(static_cast<std::uint32_t>(e.props.size()));
         for (const PropRecord& rec : e.props) {
             PropRecord tmp = rec;
@@ -1836,18 +2104,6 @@ void floor_file_write(const World& w, int floorNumber,
         blob.insert(blob.end(), geo.begin(), geo.end());
     }
 
-    if (ents) {
-        const std::size_t counts[5] = {ents->props.size(), ents->corpses.size(),
-                                       ents->pickups.size(), ents->debris.size(),
-                                       ents->roomDeltas.size()};
-        for (std::size_t c : counts)
-            if (c > static_cast<std::size_t>(kMaxFloorRecords))
-                std::fprintf(stderr,
-                             "[save] floor %d entity section holds %zu rows, "
-                             "past the %u read cap — this file will be "
-                             "REFUSED on load\n",
-                             floorNumber, c, kMaxFloorRecords);
-    }
     if (blob.size() > static_cast<std::size_t>(kMaxSnapBytes)) {
         std::fprintf(stderr,
                      "[save] floor %d snapshot is %zu B, past the %u B read cap "
@@ -1902,6 +2158,12 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
     if (expect && (kind != expect->kind || seed != expect->seed ||
                    genVersion != expect->genVersion))
         return fail(SaveError::ModuleChanged);
+    if (kind >= static_cast<std::uint8_t>(FloorKind::Count)) {
+        std::fprintf(stderr,
+                     "[save] floor_file_read: invalid floor kind %u\n",
+                     static_cast<unsigned>(kind));
+        return fail(SaveError::ModuleChanged);
+    }
 
     FloorEntityState ents;
     auto take = [&left](std::size_t bytesNeeded) {
@@ -1912,15 +2174,19 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
     std::uint32_t cnt = 0;
     if (!take(4)) return fail(SaveError::SizeMismatch);
     br.u32(cnt);
-    if (cnt > kMaxFloorRecords) return fail(SaveError::SizeMismatch);
-    ents.props.resize(cnt);
-    for (PropRecord& rec : ents.props) {
+    if (cnt > kMaxFloorRecords ||
+        static_cast<std::size_t>(cnt) * kPropRecWire > left)
+        return fail(SaveError::SizeMismatch);
+    ents.props.reserve(cnt);
+    for (std::uint32_t i = 0; i < cnt; ++i) {
         if (!take(kPropRecWire)) return fail(SaveError::SizeMismatch);
         const std::uint8_t fl = br.peek(2);
         if ((fl & kPropRecHasContainer) &&
             !take(kPropRecContainerWire))
             return fail(SaveError::SizeMismatch);
+        PropRecord rec{};
         visit_prop_rec(br, rec);
+        ents.props.push_back(rec);
     }
     if (!take(4)) return fail(SaveError::SizeMismatch);
     br.u32(cnt);
@@ -1957,8 +2223,7 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
         d.rep = static_cast<std::int16_t>(repU);
     }
 
-    // Геометрия — остаток blob. Валидируем ВЕСЬ поток ДО касания `w`
-    // (атомарность отказа).
+    // Геометрия — остаток blob. Валидируем весь поток до касания w (атомарность отказа)
     const std::size_t geoOff = blobBytes - left;
     std::int32_t snapFloor = 0;
     std::uint8_t mode = 0;

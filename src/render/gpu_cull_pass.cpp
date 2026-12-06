@@ -16,7 +16,7 @@ namespace giga::gpu {
 namespace {
 
 std::string path_join(const char* dir, const char* file) {
-    std::string s = dir;
+    std::string s = dir ? dir : "";
     if (!s.empty() && s.back() != '/' && s.back() != '\\') s += '/';
     s += file;
     return s;
@@ -51,22 +51,32 @@ bool make_shader(VkDevice dev, const std::vector<char>& spv, VkShaderModule* m) 
 
 bool GpuCullPass::init(VulkanDevice* dev, const char* shaderDir) noexcept {
     dev_ = dev;
+    if (!dev_ || dev_->device == VK_NULL_HANDLE || !shaderDir) {
+        dev_ = nullptr;
+        return false;
+    }
 
-    if (!create_descriptor_set_layout()) return false;
-    if (!create_compute_pipeline(shaderDir)) return false;
+    if (!create_descriptor_set_layout() || !create_compute_pipeline(shaderDir)) {
+        destroy();
+        return false;
+    }
 
     std::fprintf(stderr, "[cull] pass ready (frustum & distance culling pipeline ok)\n");
     return true;
 }
 
 void GpuCullPass::destroy() noexcept {
-    if (!dev_ || dev_->device == VK_NULL_HANDLE) return;
+    if (!dev_) return;
     VkDevice d = dev_->device;
-
-    if (pipeline_)       { vkDestroyPipeline(d, pipeline_, nullptr); pipeline_ = VK_NULL_HANDLE; }
-    if (pipelineLayout_) { vkDestroyPipelineLayout(d, pipelineLayout_, nullptr); pipelineLayout_ = VK_NULL_HANDLE; }
-    if (descPool_)       { vkDestroyDescriptorPool(d, descPool_, nullptr); descPool_ = VK_NULL_HANDLE; }
-    if (descSetLayout_)  { vkDestroyDescriptorSetLayout(d, descSetLayout_, nullptr); descSetLayout_ = VK_NULL_HANDLE; }
+    if (d != VK_NULL_HANDLE) {
+        if (pipeline_)       { vkDestroyPipeline(d, pipeline_, nullptr); pipeline_ = VK_NULL_HANDLE; }
+        if (pipelineLayout_) { vkDestroyPipelineLayout(d, pipelineLayout_, nullptr); pipelineLayout_ = VK_NULL_HANDLE; }
+        if (descPool_)       { vkDestroyDescriptorPool(d, descPool_, nullptr); descPool_ = VK_NULL_HANDLE; }
+        if (descSetLayout_)  { vkDestroyDescriptorSetLayout(d, descSetLayout_, nullptr); descSetLayout_ = VK_NULL_HANDLE; }
+    }
+    descSets_.clear();
+    setHead_ = 0;
+    dev_ = nullptr;
 }
 
 bool GpuCullPass::create_descriptor_set_layout() noexcept {

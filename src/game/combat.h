@@ -70,14 +70,10 @@ struct Projectile {
     Entity source = entt::null;   // for the kill feed; may already be dead
     std::int16_t dmg = 0;
     std::uint16_t ttlMs = 0;      // hard bound, so a stray shot cannot live forever
-    std::uint8_t gravityPct = 100;
     std::uint8_t proj = 0;
     std::uint8_t channel = static_cast<std::uint8_t>(DamageChannel::Kinetic);
     std::uint8_t hitKind = 0xFF;
 };
-
-// пуля эталона падает ~2.4 м/с² (1.2 клетки/с² при клетке 2 м) против kProjGravity 6.0 — 40 %
-inline constexpr std::uint8_t kGunGravityPct = 40;
 
 // body_mass_kg взрослого 1.75 м: 22 · 1.75² = 67.4 кг
 inline constexpr float kKnockbackRefMassKg = 67.4f;
@@ -152,7 +148,6 @@ inline constexpr float kMeleeReachSlack = 0.9f;   // metres
 struct MeleeDef;
 float melee_reach(const MeleeDef& w);
 
-inline constexpr float kProjGravity = 6.0f;        // m/s^2
 inline constexpr std::uint16_t kProjTtlMs = 4000;
 inline constexpr float kProjHitRadius = 0.75f;     // metres
 
@@ -244,19 +239,18 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
 
 void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
                       const vec3& to, std::int16_t dmg,
-                      std::uint16_t projSpeedCmps, Entity source,
+                      float speedMps, Entity source,
                       std::uint8_t projType,
                       const GravityField* gravity = nullptr);
 
 void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
                           const vec3& dir, std::int16_t dmg,
-                          std::uint16_t projSpeedCmps, Entity source,
-                          std::uint8_t gravityPct = 100,
+                          float speedMps, Entity source,
                           std::uint8_t channel = 0);
 
 Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
                      const vec3& dir, PropId prop,
-                     std::uint16_t projSpeedCmps, Entity source,
+                     float speedMps, Entity source,
                      std::uint16_t fuseMs, std::uint64_t tick,
                      std::uint8_t channel = 0);
 

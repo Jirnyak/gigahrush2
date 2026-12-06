@@ -76,8 +76,108 @@ static void test_surface_off_centre_representative_and_z() {
     CHECK(found == 1);
 }
 
+static void test_surface_world_and_floor() {
+    World w;
+    MacroGrid& g = w.grid();
+
+    CHECK(!cell_has_solid(w, 10, 10, 10));
+    CHECK(!cell_full_solid(w, 10, 10, 10));
+
+    g.fill_cell(11, 10, 10, kMatWater);
+    g.fill_cell(12, 10, 10, kMatToxicGas);
+    CHECK(!cell_has_solid(w, 11, 10, 10));
+    CHECK(!cell_full_solid(w, 11, 10, 10));
+    CHECK(!cell_has_solid(w, 12, 10, 10));
+    CHECK(!cell_full_solid(w, 12, 10, 10));
+
+    g.mask(13, 10, 10).set(sub_bit(0, 0, 0));
+    g.set_cell(13, 10, 10, kMatConcrete);
+    CHECK(cell_has_solid(w, 13, 10, 10));
+    CHECK(!cell_full_solid(w, 13, 10, 10));
+
+    g.fill_cell(kMacroDim - 1, 10, 10, kMatConcrete);
+    CHECK(cell_has_solid(w, -1, 10, 10));
+    CHECK(cell_full_solid(w, -1, 10, 10));
+
+    g.fill_cell(14, 10, 10, kMatWater);
+    set_sub_material(w, 14, 10, 10, 0, 0, 0, kMatConcrete);
+    CHECK(cell_has_solid(w, 14, 10, 10));
+    CHECK(!cell_full_solid(w, 14, 10, 10));
+
+    g.fill_cell(15, 10, 10, kMatConcrete);
+    CHECK(cell_full_solid(w, 15, 10, 10));
+    set_sub_material(w, 15, 10, 10, 0, 0, 0, kMatWater);
+    CHECK(cell_has_solid(w, 15, 10, 10));
+    CHECK(!cell_full_solid(w, 15, 10, 10));
+
+    g.fill_cell(20, 20, 20, kMatConcrete);
+    g.fill_cell(20, 20, 21, kMatWater);
+    const std::uint8_t upFace = anchor_face_pack(2, 1);
+    CHECK(surface_face_at(g, 20, 20, 20, upFace).columns == 0);
+    const SurfaceFace fw = surface_face_at(w, 20, 20, 20, upFace);
+    CHECK(fw.columns == 64);
+    CHECK(fw.layer == 7);
+    CHECK(surface_face_at(w, 20, 20, 21, upFace).columns == 0);
+    g.fill_cell(20, 20, 23, kMatToxicGas);
+    CHECK(surface_face_at(w, 20, 20, 23, upFace).columns == 0);
+
+    g.fill_cell(21, 20, 20, kMatConcrete);
+    set_sub_material(w, 21, 20, 20, 3, 3, 7, kMatWater);
+    const SurfaceFace fm = surface_face_at(w, 21, 20, 20, upFace);
+    CHECK(fm.columns == 64);
+    CHECK(fm.su == 3 && fm.sv == 3);
+    CHECK(fm.layer == 6);
+    g.fill_cell(21, 20, 21, kMatConcrete);
+    const SurfaceFace fms = surface_face_at(w, 21, 20, 20, upFace);
+    CHECK(fms.columns == 1);
+    CHECK(fms.su == 3 && fms.sv == 3);
+    CHECK(fms.layer == 6);
+
+    CHECK(!floor_standable(w, 30, 30, 31));
+    g.fill_cell(31, 30, 30, kMatWater);
+    CHECK(!floor_standable(w, 31, 30, 31));
+    g.fill_cell(32, 30, 30, kMatToxicGas);
+    CHECK(!floor_standable(w, 32, 30, 31));
+
+    g.fill_cell(33, 30, 30, kMatConcrete);
+    g.fill_cell(33, 30, 31, kMatWater);
+    CHECK(floor_standable(w, 33, 30, 31));
+
+    g.fill_cell(34, 30, 30, kMatConcrete);
+    g.fill_cell(34, 30, 31, kMatConcrete);
+    CHECK(!floor_standable(w, 34, 30, 31));
+
+    for (int sx = 0; sx < 5; ++sx)
+        for (int sy = 0; sy < 3; ++sy)
+            g.mask(35, 30, 30).set(sub_bit(sx, sy, 7));
+    g.set_cell(35, 30, 30, kMatConcrete);
+    CHECK(!floor_standable(w, 35, 30, 31));
+    g.mask(35, 30, 30).set(sub_bit(0, 3, 7));
+    CHECK(floor_standable(w, 35, 30, 31));
+
+    g.mask(35, 30, 31).set(sub_bit(0, 0, 0));
+    g.set_cell(35, 30, 31, kMatConcrete);
+    CHECK(!floor_standable(w, 35, 30, 31));
+    set_sub_material(w, 35, 30, 31, 0, 0, 0, kMatWater);
+    CHECK(floor_standable(w, 35, 30, 31));
+
+    for (int sx = 0; sx < kSubDim; ++sx)
+        for (int sy = 0; sy < kSubDim; ++sy)
+            g.mask(36, 30, 30).set(sub_bit(sx, sy, 6));
+    g.set_cell(36, 30, 30, kMatConcrete);
+    CHECK(!floor_standable(w, 36, 30, 31));
+
+    w.gravity().regime = GravityRegime::Zero;
+    CHECK(floor_standable(w, 40, 40, 40));
+    CHECK(floor_standable(w, 31, 30, 30));
+    CHECK(floor_standable(w, 32, 30, 30));
+    CHECK(!floor_standable(w, 35, 30, 30));
+    CHECK(!floor_standable(w, 34, 30, 30));
+}
+
 static void test_surface_all() {
     test_surface_full_wall_face();
     test_surface_recessed_and_sealed();
     test_surface_off_centre_representative_and_z();
+    test_surface_world_and_floor();
 }

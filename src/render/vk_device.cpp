@@ -64,9 +64,12 @@ void ensure_moltenvk_icd() {
 
 bool instance_has_layer(const char* name) {
     std::uint32_t n = 0;
-    vkEnumerateInstanceLayerProperties(&n, nullptr);
+    if (vkEnumerateInstanceLayerProperties(&n, nullptr) != VK_SUCCESS || n == 0)
+        return false;
     std::vector<VkLayerProperties> layers(n);
-    vkEnumerateInstanceLayerProperties(&n, layers.data());
+    const VkResult r = vkEnumerateInstanceLayerProperties(&n, layers.data());
+    if (r != VK_SUCCESS && r != VK_INCOMPLETE) return false;
+    layers.resize(n);
     for (const auto& l : layers)
         if (std::strcmp(l.layerName, name) == 0) return true;
     return false;
@@ -74,9 +77,15 @@ bool instance_has_layer(const char* name) {
 
 bool device_has_ext(VkPhysicalDevice dev, const char* name) {
     std::uint32_t n = 0;
-    vkEnumerateDeviceExtensionProperties(dev, nullptr, &n, nullptr);
+    if (vkEnumerateDeviceExtensionProperties(dev, nullptr, &n, nullptr)
+            != VK_SUCCESS
+        || n == 0)
+        return false;
     std::vector<VkExtensionProperties> exts(n);
-    vkEnumerateDeviceExtensionProperties(dev, nullptr, &n, exts.data());
+    const VkResult r =
+        vkEnumerateDeviceExtensionProperties(dev, nullptr, &n, exts.data());
+    if (r != VK_SUCCESS && r != VK_INCOMPLETE) return false;
+    exts.resize(n);
     for (const auto& e : exts)
         if (std::strcmp(e.extensionName, name) == 0) return true;
     return false;
@@ -95,16 +104,22 @@ QueueFamilies find_queues(VkPhysicalDevice dev, VkSurfaceKHR surface) {
     QueueFamilies q;
     std::uint32_t n = 0;
     vkGetPhysicalDeviceQueueFamilyProperties(dev, &n, nullptr);
+    if (n == 0) return q;
     std::vector<VkQueueFamilyProperties> fams(n);
     vkGetPhysicalDeviceQueueFamilyProperties(dev, &n, fams.data());
     for (std::uint32_t i = 0; i < n; ++i) {
-        if ((fams[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)
-            && q.graphics == UINT32_MAX)
-            q.graphics = i;
+        const bool gfx = (fams[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) != 0;
         VkBool32 present = VK_FALSE;
-        vkGetPhysicalDeviceSurfaceSupportKHR(dev, i, surface, &present);
+        const VkResult sr =
+            vkGetPhysicalDeviceSurfaceSupportKHR(dev, i, surface, &present);
+        if (sr != VK_SUCCESS) present = VK_FALSE;
+        if (gfx && present) {
+            q.graphics = i;
+            q.present = i;
+            return q;
+        }
+        if (gfx && q.graphics == UINT32_MAX) q.graphics = i;
         if (present && q.present == UINT32_MAX) q.present = i;
-        if (q.complete()) break;
     }
     return q;
 }
@@ -120,6 +135,7 @@ int score_device(const VkPhysicalDeviceProperties& p) {
 } // namespace
 
 bool VulkanDevice::init(SDL_Window* window, bool enableValidation) {
+    if (instance != VK_NULL_HANDLE) destroy();
 #ifdef __APPLE__
     ensure_moltenvk_icd();
 #endif
@@ -196,7 +212,13 @@ bool VulkanDevice::init(SDL_Window* window, bool enableValidation) {
                 | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT
                 | VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
             dci.pfnUserCallback = debug_cb;
-            create(instance, &dci, nullptr, &debug);
+            const VkResult dr = create(instance, &dci, nullptr, &debug);
+            if (dr != VK_SUCCESS) {
+                std::fprintf(stderr,
+                             "[vk] vkCreateDebugUtilsMessengerEXT failed: %s\n",
+                             vk_result_str(dr));
+                debug = VK_NULL_HANDLE;
+            }
         }
     }
 
@@ -205,17 +227,27 @@ bool VulkanDevice::init(SDL_Window* window, bool enableValidation) {
     if (!SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface)) {
         std::fprintf(stderr, "[vk] SDL_Vulkan_CreateSurface: %s\n",
                      SDL_GetError());
+        destroy();
         return false;
     }
 
     std::uint32_t devN = 0;
-    vkEnumeratePhysicalDevices(instance, &devN, nullptr);
-    if (devN == 0) {
-        std::fprintf(stderr, "[vk] no Vulkan physical devices\n");
+    VkResult er = vkEnumeratePhysicalDevices(instance, &devN, nullptr);
+    if ((er != VK_SUCCESS && er != VK_INCOMPLETE) || devN == 0) {
+        std::fprintf(stderr, "[vk] no Vulkan physical devices (%s)\n",
+                     vk_result_str(er));
+        destroy();
         return false;
     }
     std::vector<VkPhysicalDevice> devs(devN);
-    vkEnumeratePhysicalDevices(instance, &devN, devs.data());
+    er = vkEnumeratePhysicalDevices(instance, &devN, devs.data());
+    if (er != VK_SUCCESS && er != VK_INCOMPLETE) {
+        std::fprintf(stderr, "[vk] vkEnumeratePhysicalDevices failed: %s\n",
+                     vk_result_str(er));
+        destroy();
+        return false;
+    }
+    devs.resize(devN);
 
     int best = -1;
     for (auto d : devs) {
@@ -235,6 +267,7 @@ bool VulkanDevice::init(SDL_Window* window, bool enableValidation) {
     if (physical == VK_NULL_HANDLE) {
         std::fprintf(stderr,
                      "[vk] no suitable GPU (need graphics+present+swapchain)\n");
+        destroy();
         return false;
     }
 
@@ -282,7 +315,13 @@ bool VulkanDevice::init(SDL_Window* window, bool enableValidation) {
     dci.enabledExtensionCount = static_cast<std::uint32_t>(devExts.size());
     dci.ppEnabledExtensionNames = devExts.data();
     dci.pEnabledFeatures = &feats;
-    VK_TRY(vkCreateDevice(physical, &dci, nullptr, &device));
+    const VkResult cdr = vkCreateDevice(physical, &dci, nullptr, &device);
+    if (cdr != VK_SUCCESS) {
+        std::fprintf(stderr, "[vk] vkCreateDevice failed: %s (%d)\n",
+                     vk_result_str(cdr), static_cast<std::int32_t>(cdr));
+        destroy();
+        return false;
+    }
 
     vkGetDeviceQueue(device, families.graphics, 0, &graphicsQueue);
     vkGetDeviceQueue(device, families.present, 0, &presentQueue);
@@ -298,6 +337,7 @@ bool VulkanDevice::init(SDL_Window* window, bool enableValidation) {
 }
 
 bool VulkanDevice::init_headless(bool enableValidation) {
+    if (instance != VK_NULL_HANDLE) destroy();
 #ifdef __APPLE__
     ensure_moltenvk_icd();
 #endif
@@ -351,13 +391,22 @@ bool VulkanDevice::init_headless(bool enableValidation) {
     }
 
     std::uint32_t devN = 0;
-    vkEnumeratePhysicalDevices(instance, &devN, nullptr);
-    if (devN == 0) {
-        std::fprintf(stderr, "[vk] no Vulkan physical devices\n");
+    VkResult er = vkEnumeratePhysicalDevices(instance, &devN, nullptr);
+    if ((er != VK_SUCCESS && er != VK_INCOMPLETE) || devN == 0) {
+        std::fprintf(stderr, "[vk] no Vulkan physical devices (%s)\n",
+                     vk_result_str(er));
+        destroy();
         return false;
     }
     std::vector<VkPhysicalDevice> devs(devN);
-    vkEnumeratePhysicalDevices(instance, &devN, devs.data());
+    er = vkEnumeratePhysicalDevices(instance, &devN, devs.data());
+    if (er != VK_SUCCESS && er != VK_INCOMPLETE) {
+        std::fprintf(stderr, "[vk] vkEnumeratePhysicalDevices failed: %s\n",
+                     vk_result_str(er));
+        destroy();
+        return false;
+    }
+    devs.resize(devN);
 
     int best = -1;
     for (auto d : devs) {
@@ -383,6 +432,7 @@ bool VulkanDevice::init_headless(bool enableValidation) {
     }
     if (physical == VK_NULL_HANDLE) {
         std::fprintf(stderr, "[vk] no compute-capable GPU\n");
+        destroy();
         return false;
     }
 
@@ -406,6 +456,10 @@ bool VulkanDevice::init_headless(bool enableValidation) {
     std::vector<const char*> devExts;
     if (device_has_ext(physical, "VK_KHR_portability_subset"))
         devExts.push_back("VK_KHR_portability_subset");
+    if (device_has_ext(physical, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME)) {
+        devExts.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
+        memoryBudget = true;
+    }
 
     VkPhysicalDeviceFeatures feats{};
     feats.robustBufferAccess = VK_TRUE;
@@ -417,7 +471,13 @@ bool VulkanDevice::init_headless(bool enableValidation) {
     dci.enabledExtensionCount = static_cast<std::uint32_t>(devExts.size());
     dci.ppEnabledExtensionNames = devExts.data();
     dci.pEnabledFeatures = &feats;
-    VK_TRY(vkCreateDevice(physical, &dci, nullptr, &device));
+    const VkResult cdr = vkCreateDevice(physical, &dci, nullptr, &device);
+    if (cdr != VK_SUCCESS) {
+        std::fprintf(stderr, "[vk] vkCreateDevice (headless) failed: %s (%d)\n",
+                     vk_result_str(cdr), static_cast<std::int32_t>(cdr));
+        destroy();
+        return false;
+    }
 
     vkGetDeviceQueue(device, families.graphics, 0, &graphicsQueue);
     presentQueue = graphicsQueue;
@@ -451,9 +511,18 @@ void VulkanDevice::destroy() {
         vkDestroyInstance(instance, nullptr);
         instance = VK_NULL_HANDLE;
     }
+    physical = VK_NULL_HANDLE;
+    graphicsQueue = VK_NULL_HANDLE;
+    presentQueue = VK_NULL_HANDLE;
+    families = {};
+    props = {};
+    graphicsTimestampValidBits = 0;
+    validation = false;
+    memoryBudget = false;
 }
 
 DeviceLocalBudget device_local_budget(const VulkanDevice& dev) {
+    if (dev.physical == VK_NULL_HANDLE) return {};
     VkPhysicalDeviceMemoryBudgetPropertiesEXT budget{};
     budget.sType =
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
@@ -496,8 +565,8 @@ void write_device_report(const VulkanDevice& dev, const char* when) {
                  "0x%08X | vendor 0x%04X\n",
                  p.deviceName, kind, VK_VERSION_MAJOR(p.apiVersion),
                  VK_VERSION_MINOR(p.apiVersion), VK_VERSION_PATCH(p.apiVersion),
-                 static_cast<unsigned>(p.driverVersion),
-                 static_cast<unsigned>(p.vendorID));
+                 static_cast<std::uint32_t>(p.driverVersion),
+                 static_cast<std::uint32_t>(p.vendorID));
 
     VkPhysicalDeviceMemoryBudgetPropertiesEXT budget{};
     budget.sType =

@@ -31,6 +31,9 @@ struct SphereContact {
 
 SphereContact sphere_deepest_contact(const World& world, vec3 pos, float r) {
     SphereContact best;
+    if (!(r > 0.0f) || !std::isfinite(r) || !std::isfinite(pos.x) ||
+        !std::isfinite(pos.y) || !std::isfinite(pos.z))
+        return best;
     int bestCx = 0, bestCy = 0, bestCz = 0;
     int bestSx = 0, bestSy = 0, bestSz = 0;
 
@@ -158,7 +161,7 @@ AgentForm agent_form(vec3 half) {
 } // namespace
 
 void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
-    if (dt <= 0.0f) return;
+    if (!(dt > 0.0f) || !std::isfinite(dt)) return;
 
     // На терминальных 55.5 м/с не пролететь атом 0.25 м: 0.25/55.5 = 4.5 мс → 4 мс, два подшага
     constexpr float kMaxStep = 0.004f;
@@ -383,10 +386,11 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         if (vtLen > 1e-5f) {
             const vec3 t = vt * (1.0f / vtLen);
             const float kt = k_of(t);
-            float jt = -vtLen / kt;
             const float jtMax = mu * jn;
-            jt = std::clamp(jt, -jtMax, jtMax);
-            push(t, jt);
+            if (kt > 1e-9f && jtMax > 0.0f) {
+                const float jt = std::clamp(-vtLen / kt, -jtMax, jtMax);
+                push(t, jt);
+            }
         }
     };
 
@@ -505,6 +509,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                                     e_);
             }
         }
+        if (!rbA.asleep) trA.pos = wrap_pos(trA.pos, kWorldExtent);
+        if (!rbB.asleep) trB.pos = wrap_pos(trB.pos, kWorldExtent);
     };
 
     auto resolve_agent = [&](Entity ep, Entity eg) {
@@ -517,11 +523,14 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         const vec3 dPG = wrap_delta3(trP.pos, trG.pos, kWorldExtent);
         const float bound = rb.radius + ag.bound;
         if (dot(dPG, dPG) >= bound * bound) return;
-        const float agMass =
+        const float agMassRaw =
             reg.all_of<Mass>(eg) ? reg.get<Mass>(eg).kg : Mass{}.kg;
-        const float invMassG = 1.0f / std::max(agMass, 1.0f);
+        const float agMass =
+            (std::isfinite(agMassRaw) && agMassRaw > 1.0f) ? agMassRaw : 1.0f;
+        const float invMassG = 1.0f / agMass;
         const ContactForm* form = reg.try_get<ContactForm>(ep);
         const int nSph = (form && form->count) ? form->count : 1;
+        bool moved = false;
         for (int i = 0; i < nSph; ++i) {
             vec3 offP{0.0f, 0.0f, 0.0f};
             float rP = rb.radius;
@@ -546,8 +555,11 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 }
                 rb.touchedTick = true;
                 const float invSum = rb.invMass + invMassG;
-                trP.pos += n * (-depth * (rb.invMass / invSum));
-                trG.pos += n * (depth * (invMassG / invSum));
+                if (invSum > 1e-9f) {
+                    trP.pos += n * (-depth * (rb.invMass / invSum));
+                    trG.pos += n * (depth * (invMassG / invSum));
+                    moved = true;
+                }
                 const vec3 rcP = offP + n * rP;
                 const vec3 vpP = vP.v + cross(rb.w, rcP);
                 const float vn = dot(vG.v - vpP, n);
@@ -572,6 +584,10 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 rb.w += cross(rcP, n * (-jn)) * rb.invInertia;
                 vG.v += n * (jn * invMassG);
             }
+        }
+        if (moved) {
+            trP.pos = wrap_pos(trP.pos, kWorldExtent);
+            trG.pos = wrap_pos(trG.pos, kWorldExtent);
         }
     };
 
@@ -1402,11 +1418,14 @@ float form_from_box(vec3 half, ContactForm& out) {
 
 void rigid_attach_sphere(Registry& reg, Entity e, float radius, float massKg,
                          float restitution, float friction) {
-    const float m = std::max(massKg, 0.001f);
+    const float m =
+        (std::isfinite(massKg) && massKg > 0.001f) ? massKg : 0.001f;
+    const float r =
+        (std::isfinite(radius) && radius > 1e-4f) ? radius : 1e-4f;
     RigidBody rb;
-    rb.radius = radius;
+    rb.radius = r;
     rb.invMass = 1.0f / m;
-    rb.invInertia = 1.0f / (0.4f * m * radius * radius); // сфера: 2/5 m r²
+    rb.invInertia = 1.0f / (0.4f * m * r * r); // сфера: 2/5 m r²
     rb.restitution = restitution;
     rb.friction = friction;
     reg.emplace_or_replace<RigidBody>(e, rb);
@@ -1416,14 +1435,22 @@ void rigid_attach_sphere(Registry& reg, Entity e, float radius, float massKg,
 
 void rigid_attach_box(Registry& reg, Entity e, vec3 half, float massKg,
                       float restitution, float friction) {
-    const float m = std::max(massKg, 0.001f);
+    const float m =
+        (std::isfinite(massKg) && massKg > 0.001f) ? massKg : 0.001f;
+    const vec3 safeHalf{
+        (std::isfinite(half.x) && half.x > 1e-4f) ? half.x : 1e-4f,
+        (std::isfinite(half.y) && half.y > 1e-4f) ? half.y : 1e-4f,
+        (std::isfinite(half.z) && half.z > 1e-4f) ? half.z : 1e-4f};
     ContactForm form;
-    const float bound = form_from_box(half, form);
-    const float dx = half.x * 2.0f, dy = half.y * 2.0f, dz = half.z * 2.0f;
+    const float bound = form_from_box(safeHalf, form);
+    const float dx = safeHalf.x * 2.0f;
+    const float dy = safeHalf.y * 2.0f;
+    const float dz = safeHalf.z * 2.0f;
     RigidBody rb;
     rb.radius = bound; // ограничивающая сфера — брод-фаза
     rb.invMass = 1.0f / m;
-    rb.invInertia = 18.0f / (m * (dx * dx + dy * dy + dz * dz));
+    rb.invInertia =
+        18.0f / std::max(m * (dx * dx + dy * dy + dz * dz), 1e-8f);
     rb.restitution = restitution;
     rb.friction = friction;
     reg.emplace_or_replace<RigidBody>(e, rb);

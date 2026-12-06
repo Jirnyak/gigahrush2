@@ -28,8 +28,9 @@ constexpr BindLabelRow kBindLabels[] = {
     {"console",         "Консоль"},
     {"hud",             "Отладочная панель"},
     {"inventory",       "Инвентарь"},
+    {"journal",         "Журнал желаний"},
     {"mouselook",       "Захват мыши"},
-    {"fly",             "Полёт (noclip)"},
+    {"fly",             "Полёт сквозь стены"},
     {"interact",        "Взаимодействие"},
     {"relief",          "Облегчение"},
     {"save",            "Быстрое сохранение"},
@@ -42,6 +43,7 @@ constexpr BindLabelRow kBindLabels[] = {
     {"fly_descend",     "Полёт: вниз"},
     {"fly_descend_alt", "Полёт: вниз (доп.)"},
     {"jump",            "Прыжок"},
+    {"run",             "Бег"},
 };
 
 const char* bind_action_label(const char* action) {
@@ -53,10 +55,10 @@ const char* bind_action_label(const char* action) {
 
 void tab_controls(SettingsCtx& c, SettingsRequest& req) {
     if (!c.binds || !c.rebindCapture) {
-        ImGui::TextUnformatted("(бинды не подключены)");
+        ImGui::TextUnformatted("(управление не подключено)");
         return;
     }
-    ImGui::BeginChild("##bind_rows", ImVec2(430.0f, 300.0f), true);
+    ImGui::BeginChild("##bind_rows", ImVec2(520.0f, 300.0f), true);
     if (ImGui::BeginTable("##binds", 3,
                           ImGuiTableFlags_RowBg |
                               ImGuiTableFlags_SizingStretchProp)) {
@@ -90,7 +92,7 @@ void tab_controls(SettingsCtx& c, SettingsRequest& req) {
         ImGui::EndTable();
     }
     ImGui::EndChild();
-    if (ImGui::Button("Сбросить бинды", ImVec2(220.0f, 0.0f)))
+    if (ImGui::Button("Сбросить управление", ImVec2(220.0f, 0.0f)))
         req.bindsReset = true;
 }
 

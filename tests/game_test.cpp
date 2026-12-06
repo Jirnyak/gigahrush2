@@ -50,9 +50,14 @@
 #include "game/encumbrance.h"
 #include "game/patrol.h"
 #include "game/noise.h"
+#include "game/room.h"
 #include "game/rpg.h"
+#include "game/sound_field.h"
+#include "game/zone_nav.h"
+#include "world/clearance.h"
 #include "world/destruct.h"
 #include "world/los.h"
+#include "world/material_props.h"
 #include "world/stain.h"
 #include "world/surface.h"
 #include "game/witness.h"
@@ -202,21 +207,21 @@ static void test_inventory() {
 static void test_event_bus_transient() {
     EventBus bus;
     bus.init();
-    CHECK(bus.empty());
+    CHECK(bus.size() == 0);
     CHECK(bus.dropped() == 0);
 
-    CHECK(bus.publish(EventType::NpcSpawned, 7));
+    CHECK(bus.publish(EventType::RelationChanged, 7));
     CHECK(bus.publish(EventType::NpcDied, 7, 0, 0, 42));
     CHECK(bus.size() == 2);
-    CHECK(bus.events()[0].type == EventType::NpcSpawned);
+    CHECK(bus.events()[0].type == EventType::RelationChanged);
     CHECK(bus.events()[0].a == 7);
     CHECK(bus.events()[1].type == EventType::NpcDied);
     CHECK(bus.events()[1].tick == 42);
 
     // Events are transient: clear wipes the batch but keeps the ring allocated.
     bus.clear();
-    CHECK(bus.empty());
-    CHECK(bus.publish(EventType::FloorEntered, 3));
+    CHECK(bus.size() == 0);
+    CHECK(bus.publish(EventType::ItemTransferred, 3));
     CHECK(bus.size() == 1); // fresh cycle, no leftovers
 }
 
@@ -224,12 +229,12 @@ static void test_event_bus_overflow() {
     EventBus bus;
     bus.init();
     for (std::size_t i = 0; i < EventBus::kCapacity; ++i)
-        CHECK(bus.publish(EventType::NpcMigrated, static_cast<std::uint32_t>(i)));
+        CHECK(bus.publish(EventType::ItemTransferred, static_cast<std::uint32_t>(i)));
     CHECK(bus.size() == EventBus::kCapacity);
 
     // Ring is full: further publishes are dropped and counted, never grown.
-    CHECK(!bus.publish(EventType::NpcMigrated, 9999));
-    CHECK(!bus.publish(EventType::NpcMigrated, 10000));
+    CHECK(!bus.publish(EventType::ItemTransferred, 9999));
+    CHECK(!bus.publish(EventType::ItemTransferred, 10000));
     CHECK(bus.size() == EventBus::kCapacity);
     CHECK(bus.dropped() == 2);
 }
@@ -1826,7 +1831,7 @@ static void test_loot_drops_before_the_corpse_is_gone() {
     // Interact drains Corpse slots into the pool-row inventory (canonical).
     CHECK(inventory_value(pool.inventory(pid)) == 0);
     const CorpseLootResult lr =
-        loot_corpse_interact(reg, pool, bus, 0, ppos, /*maxReach=*/3.0f, 2u);
+        loot_corpse_interact(reg, pool, bus, pid, 0, ppos, /*maxReach=*/3.0f, 2u);
     CHECK(lr.foundCorpse);
     CHECK(lr.itemsTaken > 0);
     CHECK(lr.itemsTaken == staged);
@@ -1875,13 +1880,13 @@ static void test_heal_picks_the_right_item() {
     Inventory& inv = pool.inventory(pid);
     inv.slots[0] = ItemSlot{small, 1};
     inv.slots[1] = ItemSlot{large, 1};
-    CHECK(use_best_heal(reg, pool, bus, 0, 1u) == 0);
+    CHECK(use_best_heal(pool, bus, pid, 1u) == 0);
     CHECK(inv.slots[0].item == small && inv.slots[1].item == large);
 
     // A small wound spends the small item, and the return value is what LANDED,
     // clamped to the wound rather than the item's label.
     pool.hp(pid) = static_cast<std::int16_t>(100 - smallAmt);
-    const std::int16_t got = use_best_heal(reg, pool, bus, 0, 2u);
+    const std::int16_t got = use_best_heal(pool, bus, pid, 2u);
     CHECK(got == smallAmt);
     CHECK(pool.hp(pid) == 100);
     CHECK(inv.slots[0].item == kInvalidItem);   // consumed
@@ -1889,14 +1894,14 @@ static void test_heal_picks_the_right_item() {
 
     // Overheal is clamped and reported honestly.
     pool.hp(pid) = 99;
-    const std::int16_t over = use_best_heal(reg, pool, bus, 0, 3u);
+    const std::int16_t over = use_best_heal(pool, bus, pid, 3u);
     CHECK(over == 1);                 // not largeAmt
     CHECK(pool.hp(pid) == 100);
     CHECK(pool.hp(pid) <= pool.max_hp(pid));
 
     // Nothing left to heal with.
     pool.hp(pid) = 50;
-    CHECK(use_best_heal(reg, pool, bus, 0, 4u) == 0);
+    CHECK(use_best_heal(pool, bus, pid, 4u) == 0);
 }
 
 static void test_loadout_changes_the_numbers() {
@@ -2266,7 +2271,7 @@ static void test_ranged_table() {
             CHECK(d->dmg > 0);
         }
         CHECK(d->pellets >= 1 && d->magazine >= 1);
-        CHECK(d->cooldownMs > 0 && d->projSpeedCmps > 0);
+        CHECK(d->cooldownMs > 0 && d->projSpeedDmps > 0);
     }
     // Exactly one today. Pinned so that a second thrown row has to arrive with its
     // own reason rather than by drifting in behind this exemption.
@@ -2312,22 +2317,12 @@ static void test_ranged_table() {
                 if (d->dmg == 22 && d->magazine == 8) mak = d;
         CHECK(mak != nullptr);
         const float speed =
-            static_cast<float>(mak->projSpeedCmps) * 0.01f;  // 44 м/с
-        const float step = speed * kSimDt;                                // 0.352 m
-        const float naive = step * step + 0.6f * 0.6f;
-        CHECK(naive < kProjHitRadius * kProjHitRadius);   // the bug, quantified
-        // And with the muzzle offset it is clear of the shooter immediately.
+            static_cast<float>(mak->projSpeedDmps) * 0.1f;
+        CHECK(speed >= 300.0f);
+        const float step = speed * kSimDt;
         const float fixed_ = (kMuzzleForward + step) * (kMuzzleForward + step);
         CHECK(fixed_ > kProjHitRadius * kProjHitRadius);
     }
-
-    // Gravity: a player bullet must fly FLATTER than a monster's lob, because a
-    // camera-aimed shot cannot be gravity-compensated without being an aimbot.
-    static_assert(kGunGravityPct < 100,
-                  "a camera-aimed shot cannot be gravity-compensated, so it must fly "
-                  "flatter than a monster's lob");
-    static_assert(kGunGravityPct == 40,
-                  "the reference's own 2.4 / 6.0 ratio, not a guess");
 
 }
 
@@ -2364,7 +2359,10 @@ static void test_footsteps_from_physics() {
     };
 
     run(0);
-    for (std::uint32_t i = 0; i < 4; ++i) CHECK(steps_of(i) >= 1);
+    for (std::uint32_t i = 0; i < 4; ++i)
+        CHECK(steps_of(game::noise_actor_token(
+                  static_cast<std::uint32_t>(entt::to_integral(bodies[i])))) >=
+              1);
 
     // В воздухе — немота, у всех: прыжок и полёт не топают.
     noise_clear(nf);
@@ -2394,28 +2392,30 @@ static void test_footsteps_from_physics() {
     pool.height_mm(0) = 1700;
     reg.emplace_or_replace<Velocity>(bodies[0], Velocity{vec3{2.0f, 0.0f, 0.0f}});
     run(300);
-    const int slowSteps = steps_of(0);
+    const std::uint32_t body0Actor = game::noise_actor_token(
+        static_cast<std::uint32_t>(entt::to_integral(bodies[0])));
+    const int slowSteps = steps_of(body0Actor);
     CHECK(slowSteps >= 1);
     noise_clear(nf);
     reg.emplace_or_replace<Velocity>(bodies[0], Velocity{vec3{6.0f, 0.0f, 0.0f}});
     run(400);
-    CHECK(steps_of(0) > slowSteps);
+    CHECK(steps_of(body0Actor) > slowSteps);
 }
 
 static void test_projectile_air_drag() {
     LevelStack stack;
     LayerId layer = stack.push_layer(); // весь слой — воздух: трасса без стен
+    stack.layer(layer).gravity().regime = GravityRegime::Zero;
+    stack.layer(layer).gravity().global = vec3{};
     Registry reg;
     NpcPool pool;
     pool.init();
     EventBus bus;
     bus.init();
 
-    // 10000 см/с * 0.01 = 100 м/с (таблицы в СИ); gravityPct 0 — дуга выключена,
-    // чтобы измерять одно трение, а не тригонометрию баллистики.
     const float v0 = 100.0f;
     spawn_projectile_dir(reg, layer, vec3{40.0f, 40.0f, 40.0f},
-                         vec3{1.0f, 0.0f, 0.0f}, 10, 10000, entt::null, 0);
+                         vec3{1.0f, 0.0f, 0.0f}, 10, v0, entt::null);
     Entity p = entt::null;
     for (auto e : reg.view<const Projectile>()) p = e;
     CHECK(reg.valid(p));
@@ -2528,7 +2528,6 @@ static void test_player_shoots() {
     int inFlight = 0;
     for (auto e : reg.view<const Projectile>()) {
         const Projectile& p = reg.get<const Projectile>(e);
-        CHECK(p.gravityPct == kGunGravityPct);
         CHECK(p.source == shooter);
         ++inFlight;
     }
@@ -2563,7 +2562,7 @@ static void test_player_shoots() {
         // (a) A shot fired through the real spawner does NOT hit its shooter —
         //     because it is not born touching it, not because it remembers it.
         spawn_projectile(reg, layer, gt.pos, vec3{gt.pos.x + 20.0f, gt.pos.y, gt.pos.z},
-                         50, 6000u, gunner,
+                         50, 60.0f, gunner,
                          static_cast<std::uint8_t>(ProjType::Bullet));
         for (int i = 0; i < 30; ++i)
             projectile_step(reg, pool, bus, stack, layer, dt,
@@ -2578,7 +2577,7 @@ static void test_player_shoots() {
         reg.emplace<Transform>(shot, pt);
         reg.emplace<Velocity>(shot, Velocity{vec3{0.0f, 0.0f, 0.0f}});
         reg.emplace<AABB>(shot, AABB{vec3{0.1f, 0.1f, 0.1f}});
-        reg.emplace<Projectile>(shot, Projectile{gunner, 50, kProjTtlMs, 100});
+        reg.emplace<Projectile>(shot, Projectile{gunner, 50, kProjTtlMs});
         for (int i = 0; i < 4 && reg.valid(shot); ++i)
             projectile_step(reg, pool, bus, stack, layer, dt,
                             980u + static_cast<std::uint64_t>(i));
@@ -2598,7 +2597,7 @@ static void test_player_shoots() {
         reg.emplace<Transform>(mShot, mp);
         reg.emplace<Velocity>(mShot, Velocity{vec3{0.0f, 0.0f, 0.0f}});
         reg.emplace<AABB>(mShot, AABB{vec3{0.1f, 0.1f, 0.1f}});
-        reg.emplace<Projectile>(mShot, Projectile{gunner, 50, kProjTtlMs, 100});
+        reg.emplace<Projectile>(mShot, Projectile{gunner, 50, kProjTtlMs});
         for (int i = 0; i < 4 && reg.valid(mShot); ++i)
             projectile_step(reg, pool, bus, stack, layer, dt,
                             1100u + static_cast<std::uint64_t>(i));
@@ -2622,7 +2621,7 @@ static void test_player_shoots() {
         reg.emplace<Transform>(pShot, pp);
         reg.emplace<Velocity>(pShot, Velocity{vec3{0.0f, 0.0f, 0.0f}});
         reg.emplace<AABB>(pShot, AABB{vec3{0.1f, 0.1f, 0.1f}});
-        reg.emplace<Projectile>(pShot, Projectile{gunner, 20, kProjTtlMs, 100});
+        reg.emplace<Projectile>(pShot, Projectile{gunner, 20, kProjTtlMs});
         for (int i = 0; i < 4 && reg.valid(pShot); ++i)
             projectile_step(reg, pool, bus, stack, layer, dt,
                             1200u + static_cast<std::uint64_t>(i));
@@ -2654,7 +2653,7 @@ static void test_player_shoots() {
             const CameraTag& wc = r.get<CameraTag>(who);
             const vec3 eye = wt.pos + wc.eyeOffset;
             spawn_projectile_dir(r, layer, eye, vec3{0.0f, 0.0f, -1.0f}, 20,
-                                 4400u, who, kGunGravityPct, 0);
+                                 315.0f, who, 0);
             int born = 0;
             for (auto pe : r.view<const Projectile, const Transform>()) {
                 const vec3& q = r.get<const Transform>(pe).pos;
@@ -2682,7 +2681,7 @@ static void test_player_shoots() {
         r.emplace<Transform>(own, ot);
         r.emplace<Velocity>(own, Velocity{vec3{0.0f, 0.0f, 0.0f}});
         r.emplace<AABB>(own, AABB{vec3{0.1f, 0.1f, 0.1f}});
-        r.emplace<Projectile>(own, Projectile{me, 40, kProjTtlMs, 100});
+        r.emplace<Projectile>(own, Projectile{me, 40, kProjTtlMs});
         const std::int16_t hp0 = p.hp(id);
         for (int i = 0; i < 4 && r.valid(own); ++i)
             projectile_step(r, p, bus, stack, layer, dt,
@@ -2742,7 +2741,7 @@ static void test_lob_isotropy() {
         reg.emplace<Transform>(target, tt);
         reg.emplace<MobRef>(target, MobRef{0, 1, 4000, 4000});
 
-        spawn_projectile(reg, layer, st.pos, tt.pos, 50, 1400u, shooter,
+        spawn_projectile(reg, layer, st.pos, tt.pos, 50, 14.0f, shooter,
                          static_cast<std::uint8_t>(ProjType::Bullet),
                          &stack.layer(layer).gravity());
 
@@ -2764,8 +2763,8 @@ static void test_lob_isotropy() {
         Registry a, b;
         const vec3 from{44.0f, 44.0f, 44.0f};
         const vec3 to{56.0f, 44.0f, 46.0f};
-        spawn_projectile(a, layer, from, to, 50, 6000u, entt::null, 0, nullptr);
-        spawn_projectile(b, layer, from, to, 50, 6000u, entt::null, 0,
+        spawn_projectile(a, layer, from, to, 50, 60.0f, entt::null, 0, nullptr);
+        spawn_projectile(b, layer, from, to, 50, 60.0f, entt::null, 0,
                          &stack.layer(layer).gravity());
         vec3 va{0, 0, 0}, vb{0, 0, 0}, pa{0, 0, 0}, pb{0, 0, 0};
         for (auto e : a.view<const Velocity, const Transform>()) {
@@ -3066,7 +3065,7 @@ static void test_grenade() {
         reg.emplace<Velocity>(shot, Velocity{vec3{0.0f, 0.0f, -40.0f}});
         reg.emplace<SelfIntegrating>(shot);
         reg.emplace<Projectile>(
-            shot, Projectile{shooter, 500, 10, 0, 0,
+            shot, Projectile{shooter, 500, 10, 0,
                              static_cast<std::uint8_t>(DamageChannel::Kinetic)});
         std::vector<std::uint32_t> dirty;
         // Счёт попаданий взводящий выстрел не пополняет (Hit без цели — так и
@@ -3376,7 +3375,7 @@ static void test_grenade() {
         reg.emplace<Velocity>(shot, Velocity{vec3{0.0f, 0.0f, -40.0f}});
         reg.emplace<SelfIntegrating>(shot);
         reg.emplace<Projectile>(
-            shot, Projectile{shooter, 500, 10, 0, 0,
+            shot, Projectile{shooter, 500, 10, 0,
                              static_cast<std::uint8_t>(DamageChannel::Kinetic)});
 
         std::vector<std::uint32_t> matterDirty;
@@ -3637,7 +3636,7 @@ static void test_grenade() {
         reg.emplace<Velocity>(lazyShot, Velocity{vec3{0.0f, 0.0f, -40.0f}});
         reg.emplace<SelfIntegrating>(lazyShot);
         reg.emplace<Projectile>(
-            lazyShot, Projectile{shooter, 500, 10, 0, 0,
+            lazyShot, Projectile{shooter, 500, 10, 0,
                                  static_cast<std::uint8_t>(DamageChannel::Kinetic)});
         std::vector<std::uint32_t> lazyDirty;
         (void)projectile_step(reg, pool, bus, stack, layer, dt, 990u, nullptr,
@@ -3654,6 +3653,8 @@ static void test_ricochet() {
     LevelStack stack;
     LayerId layer = stack.push_layer();
     generate_floor(stack.layer(layer), 1, floor_spec(FloorKind::Padic), 5u);
+    stack.layer(layer).gravity().regime = GravityRegime::Zero;
+    stack.layer(layer).gravity().global = vec3{};
     // Полая комната + бетонный пол под ней — та же геометрия, что у гранаты.
     for (int z = 20; z <= 24; ++z)
         for (int y = 16; y <= 24; ++y)
@@ -3672,9 +3673,8 @@ static void test_ricochet() {
         r.emplace<Transform>(b, t);
         r.emplace<Velocity>(b, Velocity{vel});
         r.emplace<AABB>(b, AABB{vec3{0.05f, 0.05f, 0.05f}});
-        // gravityPct 0: тест про геометрию отражения, не про баллистику.
         r.emplace<Projectile>(
-            b, Projectile{entt::null, dmg, 5000, 0,
+            b, Projectile{entt::null, dmg, 5000,
                           static_cast<std::uint8_t>(ProjType::Bullet), 0});
         return b;
     };
@@ -4057,12 +4057,8 @@ static void test_wave3a_regressions() {
 
         // nearest_speaker ignores Corpse.
         {
-            const Entity cam = reg.create();
-            reg.emplace<Transform>(cam, Transform{vec3{-0.5f, -0.5f, 7.0f}, 0});
-            reg.emplace<CameraTag>(cam);
             reg.get<Transform>(actor).pos = vec3{128.0f, 128.0f, 7.0f};
-            CHECK(nearest_speaker(reg, 0) == kInvalidNpc);
-            reg.destroy(cam);
+            CHECK(nearest_speaker(reg, 0, vec3{-0.5f, -0.5f, 7.0f}) == kInvalidNpc);
         }
 
         // door_crowd_step ignores Corpse across all stagger ticks.
@@ -4375,6 +4371,7 @@ int main() {
     test_shot_carves_updown();
     test_needs_all();
     test_noise_all();
+    test_sound_field_all();
     test_packs_all();
     test_samosbor_all();
     test_pipes_hug_and_branch();

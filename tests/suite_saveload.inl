@@ -1,24 +1,32 @@
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
 #include "core/tick.h"
+#include "game/action_table.h"
+#include "game/body_pose.h"
 #include "game/container.h"
+#include "game/container_kind.h"
 #include "game/embody.h"
 #include "game/floor_gen.h"
 #include "game/floor_spec.h"
 #include "game/floor_stream.h"
+#include "game/item_need.h"
 #include "game/macro_sim.h"
 #include "game/npc_pool.h"
+#include "game/prop_system.h"
 #include "game/save.h"
 #include "game/craft.h"
 #include "game/rpg.h"
 #include "game/combat.h"
+#include "game/verb_table.h"
 #include "sim/physics.h"
 #include "world/destruct.h"
 #include "world/floor_awaken.h"
@@ -62,6 +70,7 @@ constexpr std::size_t kOffOpenedCount = 28;
 constexpr std::size_t kOffLedgerBytes = 32;
 constexpr std::size_t kOffPayloadBytes = 40;
 constexpr std::size_t kOffPayloadCrc = 44;
+constexpr std::size_t kOffRowFp = 52;
 
 SaveState busy_run() {
     SaveState st;
@@ -531,17 +540,30 @@ std::uint32_t fnv_names(const char* const* names, std::size_t n) {
 void weak_check_vs_strong_check() {
     // The two checks agree with an independent derivation. Without this the rest of the
     // test would only be proving that a hash equals itself.
-    std::vector<const char*> names(kItemNames.begin(), kItemNames.end());
+    std::vector<const char*> names(kItemIdStrs.begin(), kItemIdStrs.end());
     CHECK(names.size() == kItemCount);
     CHECK(fnv_names(names.data(), names.size()) == item_table_fingerprint());
 
-    std::vector<const char*> mobs(kMobNames.begin(), kMobNames.end());
+    std::vector<const char*> mobs(kMobTokens.begin(), kMobTokens.end());
     CHECK(fnv_names(mobs.data(), mobs.size()) == mob_table_fingerprint());
+
+    std::vector<const char*> rowNames;
+    for (std::size_t i = 0; i < kEffectCount; ++i) rowNames.push_back(kEffectIds[i]);
+    for (std::size_t i = 0; i < kPerkCount; ++i) rowNames.push_back(kPerkIds[i]);
+    for (std::size_t i = 0; i < kQuestCount; ++i) rowNames.push_back(kQuestIds[i]);
+    for (std::size_t i = 0; i < kCraftMaterials; ++i) rowNames.push_back(kCraftAxisIds[i]);
+    for (std::size_t i = 0; i < kActionCount; ++i) rowNames.push_back(kActionIds[i]);
+    for (std::size_t i = 0; i < kVerbCount; ++i) rowNames.push_back(kVerbIds[i]);
+    const std::uint32_t rowFp = row_table_fingerprint();
+    CHECK(fnv_names(rowNames.data(), rowNames.size()) == rowFp);
+    std::vector<const char*> rowVerbShifted = rowNames;
+    rowVerbShifted.back() = "renamed_verb";
+    CHECK(fnv_names(rowVerbShifted.data(), rowVerbShifted.size()) != rowFp);
 
     const std::uint32_t real = item_table_fingerprint();
     // Two rows that actually differ, or the "swap" below would be a no-op and the test
     // would fail for a reason that has nothing to do with the format.
-    CHECK(std::strcmp(kItemNames[10], kItemNames[11]) != 0);
+    CHECK(std::strcmp(kItemIdStrs[10], kItemIdStrs[11]) != 0);
     const char* held = names[10];
     names[10] = names[11];
     names[11] = held;
@@ -550,7 +572,7 @@ void weak_check_vs_strong_check() {
     CHECK(reordered != real);            // <-- the strong check is not
 
     // A rename at constant count and constant order: the other case a row count misses.
-    std::vector<const char*> renamed(kItemNames.begin(), kItemNames.end());
+    std::vector<const char*> renamed(kItemIdStrs.begin(), kItemIdStrs.end());
     renamed[300] = "not the item that used to be here";
     CHECK(renamed.size() == kItemCount);
     CHECK(fnv_names(renamed.data(), renamed.size()) != real);
@@ -574,6 +596,12 @@ void weak_check_vs_strong_check() {
     poke_u32(bytes, kOffMobFp, mob_table_fingerprint() ^ 0x5A5A5A5Au);
     CHECK(!save_read(bytes.data(), bytes.size(), untouched, &err));
     CHECK(err == SaveError::MobTableChanged);
+
+    save_write(src, bytes);
+    poke_u32(bytes, kOffRowFp, rowFp ^ 0xA5A5A5A5u);
+    CHECK(!save_read(bytes.data(), bytes.size(), untouched, &err));
+    CHECK(err == SaveError::RowTableChanged);
+    CHECK(untouched.ledger.deepestFloor == 4242);
 
     // The weak checks still earn their place: they name WHICH table moved, which a hash
     // mismatch cannot, and they fire first.
@@ -652,6 +680,10 @@ void rejects_the_rest() {
     std::vector<std::uint8_t> absurd = good;
     poke_u32(absurd, kOffOpenedCount, 0xFFFFFFFFu);
     refused(absurd, SaveError::SizeMismatch);
+
+    std::vector<std::uint8_t> trailing = good;
+    trailing.push_back(0xAAu);
+    refused(trailing, SaveError::SizeMismatch);
 
     // One flipped payload byte. The checksum covers the payload only, which is why every
     // header case above reports its own reason instead of collapsing to "corrupt".
@@ -2276,6 +2308,212 @@ static void floor_delta_persistence_gates() {
     }
 }
 
+void hardening_rejects_and_fallbacks() {
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const ItemId badItem = static_cast<ItemId>(kItemCount + 5u);
+
+    {
+        SaveState dirty = busy_run();
+        dirty.player.clock.food = nan;
+        dirty.player.inv.slots[1] = ItemSlot{badItem, 2u, 100u};
+        dirty.player.eq.handL = 1u;
+        dirty.player.eq.armor = 200u;
+        dirty.player.eq.off = 0xFFu;
+        dirty.player.cx = 200u;
+        dirty.ranged.hand[0] = GunHand{5u, badItem};
+        dirty.acting.slot[0] = ActWindow{
+            dirty.simTick, 10u, 0u, static_cast<ActionId>(kActionCount + 2u), 0u,
+            item_of_row(1u)};
+        dirty.acting.slot[1] = ActWindow{
+            dirty.simTick, 10u, 0u, kActReload, 0u, badItem};
+        dirty.samosbor.phase = static_cast<std::uint8_t>(SamosborPhase::Count) + 1u;
+        dirty.samosbor.phaseMs = 999u;
+        dirty.samosbor.phaseTotalMs = 1000u;
+        dirty.samosbor.sealed = true;
+        dirty.samosbor.variant = static_cast<std::uint8_t>(kSamosborVariantCount + 3u);
+        dirty.effects.until[0] = dirty.simTick + 50u;
+
+        std::vector<std::uint8_t> raw;
+        save_write(dirty, raw);
+
+        SaveState cleaned;
+        SaveError err = SaveError::Count;
+        CHECK(save_read(raw.data(), raw.size(), cleaned, &err));
+        CHECK(err == SaveError::None);
+        CHECK(std::isfinite(cleaned.player.clock.food));
+        CHECK(cleaned.player.clock.food == 0.0f);
+        CHECK(cleaned.player.inv.slots[1].item == kInvalidItem);
+        CHECK(cleaned.player.inv.slots[1].count == 0u);
+        CHECK(cleaned.player.eq.handL == kEquipNone);
+        CHECK(cleaned.player.eq.armor == kEquipNone);
+        CHECK(cleaned.player.eq.off == 0x3u);
+        CHECK(cleaned.player.cx < giga::kMacroDim);
+        CHECK(cleaned.ranged.hand[0].weapon == kInvalidItem);
+        CHECK(cleaned.ranged.hand[0].magCount == 0u);
+        CHECK(cleaned.acting.slot[0].durTicks == 0u);
+        CHECK(cleaned.acting.slot[0].action == 0u);
+        CHECK(cleaned.acting.slot[1].durTicks == 10u);
+        CHECK(cleaned.acting.slot[1].action == kActReload);
+        CHECK(cleaned.acting.slot[1].item == kInvalidItem);
+        CHECK(cleaned.samosbor.phase == static_cast<std::uint8_t>(SamosborPhase::Idle));
+        CHECK(cleaned.samosbor.phaseMs == 0u);
+        CHECK(cleaned.samosbor.phaseTotalMs == 0u);
+        CHECK(!cleaned.samosbor.sealed);
+        CHECK(cleaned.samosbor.variant == 0u);
+
+        Registry reg;
+        Entity pe = reg.create();
+        CHECK(effects_any(cleaned.effects, cleaned.simTick));
+        effect_restore(reg, pe, cleaned.effects, cleaned.simTick);
+        CHECK(giga::locked_now<giga::MoveLock>(reg, pe, cleaned.simTick));
+        CHECK(!giga::locked_now<giga::MoveLock>(reg, pe, cleaned.effects.until[0]));
+
+        Entity expired = reg.create();
+        effect_restore(reg, expired, cleaned.effects, cleaned.effects.until[0] + 10u);
+        CHECK(!giga::locked_now<giga::MoveLock>(reg, expired,
+                                                cleaned.effects.until[0] + 10u));
+    }
+
+    {
+        SaveState badFact;
+        Fact f{};
+        f.kind = static_cast<VerbId>(kVerbCount);
+        badFact.facts.push_back(f);
+        std::vector<std::uint8_t> raw;
+        save_write(badFact, raw);
+        SaveState sink;
+        sink.player.hp = 88;
+        SaveError ferr = SaveError::None;
+        CHECK(!save_read(raw.data(), raw.size(), sink, &ferr));
+        CHECK(ferr == SaveError::SizeMismatch);
+        CHECK(sink.player.hp == 88);
+    }
+
+    {
+        giga::World live;
+        live.grid().fill_cell(4, 4, 4, giga::kMatConcrete);
+        std::vector<std::uint8_t> flFile;
+        floor_file_write(live, -5, flFile);
+
+        giga::World guard;
+        guard.grid().fill_cell(1, 1, 1, giga::kMatConcrete);
+        SaveError rerr = SaveError::None;
+
+        std::vector<std::uint8_t> badKind = flFile;
+        badKind[kFloorHeaderWire] = static_cast<std::uint8_t>(FloorKind::Count) + 1u;
+        poke_u32(badKind, 12u,
+                 crc32_over(badKind.data() + kFloorHeaderWire,
+                            badKind.size() - kFloorHeaderWire));
+        CHECK(!floor_file_read(badKind.data(), badKind.size(), guard, nullptr,
+                               &rerr));
+        CHECK(rerr == SaveError::ModuleChanged);
+        CHECK(guard.grid().cell(1, 1, 1) == giga::kMatConcrete);
+
+        std::vector<std::uint8_t> hugeProps = flFile;
+        poke_u32(hugeProps, kFloorHeaderWire + 9u, kMaxFloorRecords);
+        poke_u32(hugeProps, 12u,
+                 crc32_over(hugeProps.data() + kFloorHeaderWire,
+                            hugeProps.size() - kFloorHeaderWire));
+        rerr = SaveError::None;
+        CHECK(!floor_file_read(hugeProps.data(), hugeProps.size(), guard, nullptr,
+                               &rerr));
+        CHECK(rerr == SaveError::SizeMismatch);
+
+        const std::size_t geoStart = kFloorHeaderWire + 9u + 20u;
+        CHECK(flFile[geoStart + 4u] == 0u);
+        std::vector<std::uint8_t> badMat = flFile;
+        poke_u16(badMat, geoStart + 9u,
+                 static_cast<std::uint16_t>(giga::kMatCount + 3u));
+        poke_u32(badMat, 12u,
+                 crc32_over(badMat.data() + kFloorHeaderWire,
+                            badMat.size() - kFloorHeaderWire));
+        rerr = SaveError::None;
+        CHECK(!floor_file_read(badMat.data(), badMat.size(), guard, nullptr,
+                               &rerr));
+        CHECK(rerr == SaveError::SizeMismatch);
+        CHECK(guard.grid().cell(1, 1, 1) == giga::kMatConcrete);
+    }
+
+    {
+        giga::World w;
+        w.grid().fill_cell(10, 10, 10, giga::kMatConcrete);
+        Registry reg;
+        EventBus bus;
+
+        PropRecord recs[3]{};
+        recs[0].propId = static_cast<std::uint16_t>(PropId::Terminal);
+        recs[0].pos = vec3{nan, 1.0f, 1.0f};
+        recs[1].propId = static_cast<std::uint16_t>(kPropCount + 5u);
+        recs[1].pos = vec3{5.0f, 5.0f, 5.0f};
+
+        recs[2].propId = static_cast<std::uint16_t>(PropId::SupplyCrate);
+        recs[2].pos = vec3{21.0f, 21.0f, 21.0f};
+        recs[2].anchor = giga::SubVoxelAnchor{10, 10, 10, 0, 0, 0, 9};
+        recs[2].interactId = static_cast<std::uint16_t>(kInteractCount + 5u);
+        recs[2].lightId = static_cast<std::uint16_t>(kLightCount + 5u);
+        recs[2].needItem = badItem;
+        recs[2].flags = kPropRecHasContainer;
+        recs[2].box.kind = 200u;
+        recs[2].box.inv.slots[0] = ItemSlot{badItem, 1u, 255u};
+        recs[2].box.inv.slots[1] = ItemSlot{item_of_row(1u), 2u, 255u};
+
+        CHECK(spawn_prop_records(reg, w, 0, recs, 3u, bus) == 1u);
+        auto pv = reg.view<const PropOf>();
+        CHECK(pv.size() == 1u);
+        const Entity pe = *pv.begin();
+        CHECK(!reg.all_of<StaticPropTag>(pe));
+        CHECK(!reg.all_of<NeedItem>(pe));
+        CHECK(!reg.all_of<PropLight>(pe));
+        CHECK(reg.get<Container>(pe).kind == 0u);
+        CHECK(reg.get<Container>(pe).inv.slots[0].item == kInvalidItem);
+        CHECK(reg.get<Container>(pe).inv.slots[1].item == item_of_row(1u));
+
+        CorpseRecord crecs[2]{};
+        crecs[0].floor = -1;
+        crecs[0].pos = vec3{nan, 2.0f, 2.0f};
+        crecs[0].half = vec3{0.4f, 0.4f, 0.9f};
+        crecs[1].floor = -1;
+        crecs[1].pos = vec3{3.0f, 3.0f, 3.0f};
+        crecs[1].half = vec3{0.4f, 0.4f, 0.9f};
+        crecs[1].mobKind = 200u;
+        crecs[1].inv.slots[0] = ItemSlot{badItem, 1u, 255u};
+        CHECK(spawn_corpse_records(reg, 0, -1, crecs, 2u, giga::GravityFrame{}) == 1u);
+        auto cv = reg.view<const Corpse, const Container>();
+        CHECK(cv.size_hint() == 1u);
+        for (auto ce : cv) {
+            CHECK(cv.get<const Corpse>(ce).mobKind == 0xFFu);
+            CHECK(cv.get<const Container>(ce).inv.slots[0].item == kInvalidItem);
+        }
+
+        PickupRecord precs[3]{};
+        precs[0] = PickupRecord{item_of_row(1u), 0u, 255u, vec3{1.0f, 1.0f, 1.0f}};
+        precs[1] = PickupRecord{item_of_row(1u), 1u, 255u, vec3{1.0f, nan, 1.0f}};
+        precs[2] = PickupRecord{item_of_row(1u), 2u, 255u, vec3{2.0f, 2.0f, 2.0f}};
+        CHECK(spawn_pickup_records(reg, 0, precs, 3u) == 1u);
+
+        DebrisRecord drecs[3]{};
+        drecs[0].floor = -1;
+        drecs[0].massKg = -1.0f;
+        drecs[1].floor = -1;
+        drecs[1].pos = vec3{1.0f, 1.0f, nan};
+        drecs[2].floor = -1;
+        drecs[2].pos = vec3{4.0f, 4.0f, 4.0f};
+        drecs[2].half = vec3{0.2f, 0.2f, 0.2f};
+        drecs[2].massKg = 2.0f;
+        drecs[2].restitution = 5.0f;
+        drecs[2].friction = -3.0f;
+        CHECK(spawn_debris_records(reg, 0, -1, drecs, 3u) == 1u);
+
+        FloorRooms fr;
+        fr.records.resize(2u);
+        const RoomDelta ds[3] = {{0u, 10, 1u}, {3u, 20, 2u}, {2u, -5, 4u}};
+        restore_room_deltas(fr, ds);
+        CHECK(fr.records[0].rep == 0);
+        CHECK(fr.records[1].rep == -5);
+        CHECK(fr.records[1].owner == 4u);
+    }
+}
+
 } // namespace saveload_test
 
 static void test_saveload_all() {
@@ -2293,6 +2531,7 @@ static void test_saveload_all() {
     saveload_test::floor_delta_persistence_gates();
     saveload_test::weak_check_vs_strong_check();
     saveload_test::rejects_the_rest();
+    saveload_test::hardening_rejects_and_fallbacks();
     saveload_test::floor_records_survive_a_restart();
     saveload_test::corpse_keeps_its_height_across_a_revisit();
     saveload_test::ledger_is_pinned();

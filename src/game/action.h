@@ -49,6 +49,7 @@ inline bool act_busy(const ActWindow& w, std::uint64_t tick) {
     return w.durTicks != 0 && act_elapsed(w, tick) < w.durTicks;
 }
 inline bool acting_busy(const Acting& a, ActSlot s, std::uint64_t tick) {
+    if (static_cast<std::size_t>(s) >= kActSlotCount) return false;
     return act_busy(act_slot(a, s), tick);
 }
 
@@ -67,17 +68,27 @@ inline bool act_open(const ActWindow& w, std::uint64_t tick) {
 
 // Чем занят (kActionCount = «ничем», то есть слот свободен).
 inline ActionId acting_what(const Acting& a, ActSlot s, std::uint64_t tick) {
+    if (static_cast<std::size_t>(s) >= kActSlotCount)
+        return static_cast<ActionId>(kActionCount);
     const ActWindow& w = act_slot(a, s);
-    return act_busy(w, tick) ? w.action : static_cast<ActionId>(kActionCount);
+    return act_busy(w, tick) && w.action < kActionCount
+               ? w.action
+               : static_cast<ActionId>(kActionCount);
 }
 
 // Нормированная фаза окна 0..1000 — время клипа анимации, даром.
 inline std::uint16_t acting_phase_e3(const Acting& a, ActSlot s,
                                      std::uint64_t tick) {
+    if (static_cast<std::size_t>(s) >= kActSlotCount) return 1000u;
     const ActWindow& w = act_slot(a, s);
     if (!act_busy(w, tick)) return 1000u;
     return static_cast<std::uint16_t>(act_elapsed(w, tick) * 1000u /
                                       w.durTicks);
+}
+
+inline void clear_action(Acting& a, ActSlot s) {
+    if (static_cast<std::size_t>(s) >= kActSlotCount) return;
+    a.slot[static_cast<std::size_t>(s)] = ActWindow{};
 }
 
 struct BreakResult {
@@ -88,9 +99,14 @@ struct BreakResult {
 inline BreakResult break_action(Acting& a, ActSlot s, std::uint8_t reason,
                                 std::uint64_t tick) {
     BreakResult out;
+    if (static_cast<std::size_t>(s) >= kActSlotCount) return out;
     ActWindow& w = act_slot(a, s);
     if (!act_open(w, tick)) return out;
-    if (w.action >= kActionCount) return out;
+    if (w.action >= kActionCount) {
+        clear_action(a, s);
+        out.broken = true;
+        return out;
+    }
     if ((kActionBreakMask[w.action] & reason) == 0) return out;
     out.broken = true;
     out.effectLanded = w.applied != 0;
@@ -101,6 +117,7 @@ inline BreakResult break_action(Acting& a, ActSlot s, std::uint8_t reason,
 }
 
 inline BreakResult break_flow(Acting& a, ActSlot s, std::uint8_t reason) {
+    if (static_cast<std::size_t>(s) >= kActSlotCount) return BreakResult{};
     ActWindow& w = act_slot(a, s);
     if (!act_is_flow(w) || !act_owes(w)) return BreakResult{};
     return break_action(a, s, reason, w.startTick);
@@ -114,7 +131,7 @@ struct ActCarrier {
 };
 
 inline ActSlot act_slot_of(ActionId id, bool right) {
-    if (!kActionInHand[id]) return ActSlot::Body;
+    if (id >= kActionCount || !kActionInHand[id]) return ActSlot::Body;
     return right ? ActSlot::HandR : ActSlot::HandL;
 }
 
@@ -127,8 +144,13 @@ inline bool act_start(Acting& a, ActionId id, const ActCarrier& c,
     if (act_open(w, tick)) return false;
     if (s != ActSlot::Body) (void)break_action(a, ActSlot::Body, kBreakLeave, tick);
     // замах и длина в тики порознь: окно мобьего выстрела мерено как ceil(замах) + ceil(кулдаун)
-    const std::uint32_t windup = ms_to_ticks(c.windupMs);
-    const std::uint32_t len = ms_to_ticks(c.lenMs > 0 ? c.lenMs : kActionDurMs[id]);
+    constexpr std::uint32_t kMaxWindowMs =
+        0xFFFFu * static_cast<std::uint32_t>(kSimStepMs);
+    const std::uint32_t rawLenMs = c.lenMs > 0 ? c.lenMs : kActionDurMs[id];
+    const std::uint32_t windup =
+        c.windupMs >= kMaxWindowMs ? 0xFFFFu : ms_to_ticks(c.windupMs);
+    const std::uint32_t len =
+        rawLenMs >= kMaxWindowMs ? 0xFFFFu : ms_to_ticks(rawLenMs);
     const std::uint32_t sum = windup + len;
     const std::uint32_t dur = sum > 0xFFFFu ? 0xFFFFu : sum;
     w.startTick = tick;
@@ -141,6 +163,7 @@ inline bool act_start(Acting& a, ActionId id, const ActCarrier& c,
 }
 
 inline bool acting_take_apply(Acting& a, ActSlot s, std::uint64_t tick) {
+    if (static_cast<std::size_t>(s) >= kActSlotCount) return false;
     ActWindow& w = act_slot(a, s);
     if (w.durTicks == 0 || w.applied != 0) return false;
     if (act_is_flow(w)) return false; // у потока контакта нет — см. ниже
@@ -150,8 +173,14 @@ inline bool acting_take_apply(Acting& a, ActSlot s, std::uint64_t tick) {
 }
 
 inline std::uint32_t acting_take_flow(Acting& a, ActSlot s, std::uint64_t tick) {
+    if (static_cast<std::size_t>(s) >= kActSlotCount) return 0;
     ActWindow& w = act_slot(a, s);
     if (w.durTicks == 0 || w.applied != 0 || !act_is_flow(w)) return 0;
+    if (w.applyTicks >= w.durTicks) {
+        w.applyTicks = w.durTicks;
+        w.applied = 1;
+        return 0;
+    }
     std::uint64_t due = act_elapsed(w, tick);
     if (due > w.durTicks) due = w.durTicks;
     if (due <= w.applyTicks) return 0;
@@ -163,6 +192,7 @@ inline std::uint32_t acting_take_flow(Acting& a, ActSlot s, std::uint64_t tick) 
 
 // Упал ли уже эффект этого окна (для решения «обрыв = возврат или нет»).
 inline bool acting_applied(const Acting& a, ActSlot s) {
+    if (static_cast<std::size_t>(s) >= kActSlotCount) return false;
     return act_slot(a, s).applied != 0;
 }
 

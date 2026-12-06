@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "render/mem_tally.h"
 #include "render/render_io.h"
 #include "render/vk_common.h"
 #include "render/vk_device.h"
@@ -22,6 +23,16 @@
 namespace giga::gpu {
 
 namespace {
+
+void destroy_tallied_buffer(const VulkanDevice& dev, VulkanBuffer& buf,
+                            const char* label) {
+    if (buf.buffer != VK_NULL_HANDLE && buf.memory != VK_NULL_HANDLE) {
+        VkMemoryRequirements req{};
+        vkGetBufferMemoryRequirements(dev.device, buf.buffer, &req);
+        mem_untally(label, req.size);
+    }
+    buf.destroy(dev);
+}
 
 std::string path_join(const char* dir, const char* file) {
     std::string s = dir ? dir : "";
@@ -178,9 +189,11 @@ bool GpuMediumPass::init(VulkanDevice* dev, const char* shaderDir,
     // kRbSlotCap уже стоит в поле.
     if (const char* e = std::getenv("GIGA_MEDIUM_BUDGET"))
         budget_ = static_cast<std::uint32_t>(std::atol(e));
-    if (!create_buffers()) return false;
-    if (!create_descriptors(mirror)) return false;
-    if (!create_pipeline(shaderDir)) return false;
+    if (!create_buffers() || !create_descriptors(mirror) ||
+        !create_pipeline(shaderDir)) {
+        destroy();
+        return false;
+    }
     appendPending_.reserve(kAppendCap);
     return true;
 }
@@ -188,30 +201,34 @@ bool GpuMediumPass::init(VulkanDevice* dev, const char* shaderDir,
 void GpuMediumPass::destroy() noexcept {
     if (!dev_) return;
     VkDevice d = dev_->device;
-    if (pipeline_) vkDestroyPipeline(d, pipeline_, nullptr);
-    if (pipeLayout_) vkDestroyPipelineLayout(d, pipeLayout_, nullptr);
-    if (pool_) vkDestroyDescriptorPool(d, pool_, nullptr);
-    if (setLayout_) vkDestroyDescriptorSetLayout(d, setLayout_, nullptr);
+    if (d != VK_NULL_HANDLE) {
+        if (pipeline_) vkDestroyPipeline(d, pipeline_, nullptr);
+        if (pipeLayout_) vkDestroyPipelineLayout(d, pipeLayout_, nullptr);
+        if (pool_) vkDestroyDescriptorPool(d, pool_, nullptr);
+        if (setLayout_) vkDestroyDescriptorSetLayout(d, setLayout_, nullptr);
+        destroy_tallied_buffer(*dev_, listA_, "medium-exec-list");
+        destroy_tallied_buffer(*dev_, counters_, "medium-counters");
+        destroy_tallied_buffer(*dev_, shadowBits_, "medium-shadow-bits");
+        destroy_tallied_buffer(*dev_, cellAct_, "medium-cell-act");
+        for (auto& b : appendBuf_) destroy_tallied_buffer(*dev_, b, "medium-append");
+        for (auto& b : fillBuf_) destroy_tallied_buffer(*dev_, b, "medium-fill");
+        for (auto& b : occPatchBuf_) destroy_tallied_buffer(*dev_, b, "medium-occ-patch");
+        for (auto& b : atomPatchBuf_) destroy_tallied_buffer(*dev_, b, "medium-atom-patch");
+        destroy_tallied_buffer(*dev_, pageDev_, "medium-page-dev");
+        destroy_tallied_buffer(*dev_, maskDev_, "medium-mask-dev");
+        destroy_tallied_buffer(*dev_, listDev_, "medium-list-dev");
+        destroy_tallied_buffer(*dev_, pageBack_, "medium-page-back");
+        destroy_tallied_buffer(*dev_, maskBack_, "medium-mask-back");
+        destroy_tallied_buffer(*dev_, listBack_, "medium-list-back");
+        destroy_tallied_buffer(*dev_, pageReqDev_, "medium-pagereq-dev");
+        destroy_tallied_buffer(*dev_, pageReqBack_, "medium-pagereq-back");
+    }
     pipeline_ = VK_NULL_HANDLE;
     pipeLayout_ = VK_NULL_HANDLE;
     pool_ = VK_NULL_HANDLE;
     setLayout_ = VK_NULL_HANDLE;
-    listA_.destroy(*dev_);
-    counters_.destroy(*dev_);
-    cellAct_.destroy(*dev_);
-    shadowBits_.destroy(*dev_);
-    for (auto& b : appendBuf_) b.destroy(*dev_);
-    for (auto& b : fillBuf_) b.destroy(*dev_);
-    for (auto& b : occPatchBuf_) b.destroy(*dev_);
-    for (auto& b : atomPatchBuf_) b.destroy(*dev_);
-    pageDev_.destroy(*dev_);
-    maskDev_.destroy(*dev_);
-    listDev_.destroy(*dev_);
-    pageBack_.destroy(*dev_);
-    maskBack_.destroy(*dev_);
-    listBack_.destroy(*dev_);
-    pageReqDev_.destroy(*dev_);
-    pageReqBack_.destroy(*dev_);
+    mirrorMasks_ = VK_NULL_HANDLE;
+    poolGen_ = 0;
     mirror_ = nullptr;
     dev_ = nullptr;
 }
@@ -633,7 +650,7 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
     applyLiveCis_.clear();
     applyLiveCis_.reserve(count);
     auto& liveCis = applyLiveCis_;
-    const bool probeDiag = std::getenv("GIGA_POUR") != nullptr;
+    static const bool probeDiag = std::getenv("GIGA_POUR") != nullptr;
     const std::uint32_t carried = std::min(list[10], kRbSumCap);
     const std::uint32_t pagesCarried = std::min(list[kHdrPagesCarried], kRbSlotCap);
     const std::uint32_t* dir = list + kListDirOff;
@@ -869,7 +886,8 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
     }
     // (level 0 — щебень/маски без материи сред) против жидкости/газа/смеси;
     // плюс топ z-этажей — водопады шахт видны столбами. Только под флагом.
-    if (std::getenv("GIGA_MEDIUM_DBG") != nullptr && !liveCis.empty()) {
+    static const bool mediumDbg = std::getenv("GIGA_MEDIUM_DBG") != nullptr;
+    if (mediumDbg && !liveCis.empty()) {
         static std::uint32_t applies = 0;
         if (++applies % 128u == 0u) {
             std::uint32_t dry = 0, liq = 0, gas = 0, mixed = 0;
@@ -1120,8 +1138,8 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
     // ИНЖЕКТ писателей: просто биты в битсет активности (Автомат-2).
     if (!appendPending_.empty() && appendBuf_[slot].mapped) {
         auto* ap = static_cast<std::uint32_t*>(appendBuf_[slot].mapped);
-        const auto cnt =
-            static_cast<std::uint32_t>(appendPending_.size());
+        const auto cnt = static_cast<std::uint32_t>(
+            std::min<std::size_t>(appendPending_.size(), kAppendCap));
         ap[0] = cnt;
         std::memcpy(ap + 1, appendPending_.data(),
                     cnt * sizeof(std::uint32_t));

@@ -1,10 +1,6 @@
 #include "game/prop_system.h"
 #include "ecs/components.h"
-#include "game/body_look.h"
-#include "game/body_mesh_table.h"
-#include "game/body_pose.h"
 #include "game/room.h"
-#include "game/room_supply.h"
 #include "game/verb_table.h"
 #include "sim/cell_bins.h"
 #include "sim/rigid.h"
@@ -21,16 +17,12 @@
 #include <algorithm>
 #include <cmath>
 #include <vector>
-#include <unordered_set>
-#include <cstdio>
 #include "core/wrap.h"
 #include "core/rng.h"
 
 namespace giga::game {
 
 
-// Map table ordinals (data/props.csv) onto the live enums. Unknown values
-// fall back to safe defaults so a bad CSV row cannot crash the seeder.
 static PropFallMode fall_mode_from_u8(std::uint8_t v) {
     switch (v) {
     case 1:  return PropFallMode::RagdollRoll;
@@ -39,14 +31,37 @@ static PropFallMode fall_mode_from_u8(std::uint8_t v) {
     }
 }
 
-static void mark_dynamic(Registry& reg, Entity prop) {
+static bool vec3_finite(vec3 v) {
+    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
+
+static vec3 gravity_up_or_z(const World* world) {
+    if (world == nullptr) return vec3{0.0f, 0.0f, 1.0f};
+    const GravityFrame gf = steer_frame_of(&world->gravity());
+    const float s = static_cast<float>(gf.upSign);
+    return vec3{gf.axis == 0 ? s : 0.0f,
+                gf.axis == 1 ? s : 0.0f,
+                gf.axis == 2 ? s : 0.0f};
+}
+
+static void publish_prop_detached(const Registry& reg, Entity prop,
+                                  const vec3& pos, EventBus& bus) {
+    Event ev;
+    ev.type = EventType::PropDetached;
+    ev.d = kNoInteractId;
     if (reg.all_of<StaticPropTag>(prop)) {
-        reg.remove<StaticPropTag>(prop);
         if (const auto* ia = reg.try_get<Interactable>(prop))
             if (interact_valid(ia->row))
-                if (const auto* t = reg.try_get<Transform>(prop))
-                    supply_interact_at(reg, t->pos, ia->row, -1);
+                ev.d = static_cast<std::uint16_t>(ia->row);
     }
+    ev.a = static_cast<std::uint32_t>(wrapf(pos.x, kWorldExtent));
+    ev.b = static_cast<std::uint32_t>(wrapf(pos.y, kWorldExtent));
+    ev.c = static_cast<std::uint32_t>(wrapf(pos.z, kWorldExtent));
+    bus.publish(ev);
+}
+
+static void mark_dynamic(Registry& reg, Entity prop) {
+    reg.remove<StaticPropTag>(prop);
     reg.emplace_or_replace<DynamicBodyTag>(prop);
 }
 
@@ -55,13 +70,8 @@ static void destroy_prop_at(Registry& reg, World* world, Entity prop,
                             EventBus& bus, ParticleBurstQueue* bursts,
                             std::vector<std::uint32_t>* dirtyCells,
                             std::uint32_t seed) {
-    bus.publish(EventType::PropDetached,
-                static_cast<std::uint32_t>(pos.x),
-                static_cast<std::uint32_t>(pos.y),
-                static_cast<std::uint32_t>(pos.z));
+    publish_prop_detached(reg, prop, pos, bus);
     if (bursts != nullptr) {
-        // Оболочка — из меша, а у тела без PropMesh (граната — RagdollRoll
-        // с Renderable) из строки модели: иначе черепки красились строкой air.
         std::uint16_t matId = 0;
         if (reg.all_of<PropMesh>(prop))
             matId = reg.get<PropMesh>(prop).matId;
@@ -69,9 +79,9 @@ static void destroy_prop_at(Registry& reg, World* world, Entity prop,
                  po && prop_valid(po->id))
             matId = prop_def(po->id).matId;
         const float iLen = length(impulse);
-        const vec3 dir = iLen > 1e-6f ? impulse * (0.35f / iLen)
-                                      : vec3{0.0f, 0.0f, 0.35f};
-        // ЧЕРЕПКИ ОБОЛОЧКИ — пары верле-точек с материалом пропа + пыль.
+        const vec3 dir = (std::isfinite(iLen) && iLen > 1e-6f)
+                             ? impulse * (0.35f / iLen)
+                             : gravity_up_or_z(world) * 0.35f;
         bursts->push(pos, dir, ParticleKind::Shard, 5,
                      matId, seed ^ 0xD3B15u);
         bursts->push(pos, dir, ParticleKind::Dust, 3,
@@ -87,11 +97,6 @@ static void destroy_prop_at(Registry& reg, World* world, Entity prop,
                                   *dirtyCells);
             }
         }
-    }
-    if (reg.all_of<StaticPropTag>(prop)) {
-        if (const auto* ia = reg.try_get<Interactable>(prop))
-            if (interact_valid(ia->row))
-                supply_interact_at(reg, pos, ia->row, -1);
     }
     reg.destroy(prop);
 }
@@ -110,23 +115,12 @@ void destroy_prop(Registry& reg, World* world, Entity prop,
 }
 
 static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
-                               const vec3& impulse, const vec3& pos, const vec3& color,
-                               std::uint32_t meshKind, EventBus& bus,
-                               ParticleBurstQueue* bursts, std::uint32_t seed,
-                               World* world,
+                               const vec3& impulse, const vec3& pos,
+                               EventBus& bus, ParticleBurstQueue* bursts,
+                               std::uint32_t seed, World* world,
                                std::vector<std::uint32_t>* matterDirty)
 {
     constexpr float kSimpleFallPush = 0.5f;
-    // Resolve skin payload from the live entity when the caller left zeros
-    // (anchor_validate / projectile hit historically passed meshKind=0).
-    vec3 col = color;
-    if ((col.x == 0.0f && col.y == 0.0f && col.z == 0.0f) &&
-        reg.all_of<Renderable>(prop)) {
-        col = reg.get<Renderable>(prop).color;
-    }
-    std::uint32_t mk = meshKind;
-    if (mk == 0u && reg.all_of<PropMesh>(prop))
-        mk = static_cast<std::uint32_t>(reg.get<PropMesh>(prop).shape);
 
     if (mode == PropFallMode::GpuHandoff) {
         destroy_prop_at(reg, world, prop, impulse, pos, bus, bursts,
@@ -134,26 +128,18 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
         return;
     }
 
-    // Always announce detach so render/GPU handoff and tests can observe it
-    // ([jirnyak.md] section 18 PropDetached -- a/b/c = packed world pos).
-    bus.publish(EventType::PropDetached,
-                static_cast<std::uint32_t>(pos.x),
-                static_cast<std::uint32_t>(pos.y),
-                static_cast<std::uint32_t>(pos.z));
+    publish_prop_detached(reg, prop, pos, bus);
 
     vec3 detachArm{};
-    if (const auto* an = reg.try_get<SubVoxelAnchor>(prop)) {
+    if (const auto* an = reg.try_get<SubVoxelAnchor>(prop);
+        an != nullptr && vec3_finite(pos)) {
         const vec3 ap{
             (static_cast<float>(an->cx) * 8.0f + an->subX + 0.5f) * 0.25f,
             (static_cast<float>(an->cy) * 8.0f + an->subY + 0.5f) * 0.25f,
             (static_cast<float>(an->cz) * 8.0f + an->subZ + 0.5f) * 0.25f};
-        detachArm = ap - pos;
-        detachArm.x -= kWorldExtent * std::floor(detachArm.x / kWorldExtent + 0.5f);
-        detachArm.y -= kWorldExtent * std::floor(detachArm.y / kWorldExtent + 0.5f);
-        detachArm.z -= kWorldExtent * std::floor(detachArm.z / kWorldExtent + 0.5f);
+        detachArm = wrap_delta3(pos, ap, kWorldExtent);
     }
 
-    // Keep entity identity; drop anchor and flip the static/dynamic tag pair.
     if (reg.all_of<SubVoxelAnchor>(prop))
         reg.remove<SubVoxelAnchor>(prop);
     mark_dynamic(reg, prop);
@@ -162,11 +148,11 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
     std::uint8_t matId = 0;
     quat meshQ{};
     if (const auto* pm = reg.try_get<PropMesh>(prop)) {
-        half = pm->scale * 0.5f;
+        half = vec3_finite(pm->scale) ? pm->scale * 0.5f : half;
         matId = pm->matId;
         meshQ = pm->q;
     } else if (const auto* box = reg.try_get<AABB>(prop)) {
-        half = box->half;
+        half = vec3_finite(box->half) ? box->half : half;
     }
     // Пол 200 кг/м³: бытовой предмет полый, а воздух (matId 0, 1.2 кг/м³) дал бы огромную обратную массу
     const float density =
@@ -176,11 +162,12 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
     const float e_ = restitution_from_hardness(hardness);
     const float mu = friction_from_hardness(hardness);
 
+    const vec3 safeImpulse = vec3_finite(impulse) ? impulse : vec3{};
     if (mode == PropFallMode::RagdollRoll) {
         // Аспект ≤ 1.25 — сфера, вытянутое — бокс: иначе стул катился бы вместо кувырка
         const float hMin = std::min({half.x, half.y, half.z});
         const float hMax = std::max({half.x, half.y, half.z});
-        reg.emplace_or_replace<Velocity>(prop, Velocity{impulse});
+        reg.emplace_or_replace<Velocity>(prop, Velocity{safeImpulse});
         if (hMax <= hMin * 1.25f) {
             const float r = hMin;
             const float mass =
@@ -192,10 +179,11 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
             rigid_attach_box(reg, prop, half, mass, e_, mu);
         }
     } else {
-        const float iLen = length(impulse);
+        const float iLen = length(safeImpulse);
         const vec3 down =
-            iLen > 1e-6f ? impulse * (kSimpleFallPush / iLen)
-                         : vec3{0.0f, 0.0f, -kSimpleFallPush};
+            (std::isfinite(iLen) && iLen > 1e-6f)
+                ? safeImpulse * (kSimpleFallPush / iLen)
+                : gravity_up_or_z(world) * (-kSimpleFallPush);
         reg.emplace_or_replace<Velocity>(prop, Velocity{down});
         const float mass = density * 8.0f * half.x * half.y * half.z;
         rigid_attach_box(reg, prop, half, mass, e_, mu);
@@ -207,10 +195,10 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
         const float rg2 = std::max(
             (half.x * half.x + half.y * half.y + half.z * half.z) / 3.0f,
             1e-4f);
-        rb.w = cross(detachArm, impulse) * (1.0f / rg2);
+        rb.w = cross(detachArm, safeImpulse) * (1.0f / rg2);
     }
 
-    // The body collector needs AABB -- without it a detached prop is invisible.
+    // Без AABB сборщик тел не увидит сорванный проп.
     reg.emplace_or_replace<AABB>(prop, AABB{half});
 }
 
@@ -225,7 +213,7 @@ void prop_detach(Registry& reg, Entity prop, EventBus& bus,
                          : vec3{};
     // Нулевой импульс: детач без удара (restore, закон 3) — тело просто
     // ложится физикой; ветки внутри честно берут свой запасной вектор.
-    detach_single_prop(reg, prop, mode, vec3{}, pos, vec3{}, 0u, bus, bursts,
+    detach_single_prop(reg, prop, mode, vec3{}, pos, bus, bursts,
                        seed, nullptr, nullptr);
 }
 
@@ -272,6 +260,9 @@ bool check_projectile_prop_hits(Registry& reg, LayerId layer, const vec3& projPo
                                 Entity* outBurstProp)
 {
     (void)source;
+    if (!vec3_finite(projPos) || !std::isfinite(projHitRadius) ||
+        projHitRadius < 0.0f)
+        return false;
     const float radiusSq = projHitRadius * projHitRadius;
     const int pcx = cell_coord(projPos.x);
     const int pcy = cell_coord(projPos.y);
@@ -283,7 +274,6 @@ bool check_projectile_prop_hits(Registry& reg, LayerId layer, const vec3& projPo
     Entity hitEntity = entt::null;
     PropFallMode hitMode = PropFallMode::SimpleFall;
     vec3 hitPos{0.0f, 0.0f, 0.0f};
-    vec3 hitColor{0.8f, 0.8f, 0.8f};
 
     auto view = reg.view<Transform, SubVoxelAnchor, PropFallMode>();
     ab.bins.for_each_near(layer, pcx, pcy, pcz, [&](Entity entity) {
@@ -301,14 +291,15 @@ bool check_projectile_prop_hits(Registry& reg, LayerId layer, const vec3& projPo
             hitEntity = entity;
             hitMode = view.get<PropFallMode>(entity);
             hitPos = tr.pos;
-            hitColor = reg.all_of<Renderable>(entity)
-                           ? reg.get<Renderable>(entity).color
-                           : vec3{0.8f, 0.8f, 0.8f};
         }
     });
 
     if (hitEntity != entt::null) {
-        vec3 impulse = normalize(projVel) * 3.0f + vec3{0.0f, 0.0f, 1.0f};
+        const vec3 velDir =
+            (vec3_finite(projVel) && std::isfinite(length(projVel)))
+                ? normalize(projVel)
+                : vec3{};
+        vec3 impulse = velDir * 3.0f + gravity_up_or_z(world);
         if (const PropOf* po = reg.try_get<PropOf>(hitEntity);
             po && prop_valid(po->id)) {
             const PropDef& d = prop_def(po->id);
@@ -323,7 +314,7 @@ bool check_projectile_prop_hits(Registry& reg, LayerId layer, const vec3& projPo
                 return true;
             }
         }
-        detach_single_prop(reg, hitEntity, hitMode, impulse, hitPos, hitColor, 0,
+        detach_single_prop(reg, hitEntity, hitMode, impulse, hitPos,
                            bus, bursts, seed, world, dirtyCells);
         return true;
     }
@@ -332,7 +323,10 @@ bool check_projectile_prop_hits(Registry& reg, LayerId layer, const vec3& projPo
 
 Entity link_attach_world(Registry& reg, Entity body, const vec3& anchorA,
                          const SubVoxelAnchor& a, float restLen, bool rope) {
-    if (!reg.valid(body)) return entt::null;
+    if (!reg.valid(body) || a.face >= 6 || a.subX >= kSubDim ||
+        a.subY >= kSubDim || a.subZ >= kSubDim || !vec3_finite(anchorA) ||
+        !std::isfinite(restLen))
+        return entt::null;
     Entity link = reg.create();
     JointLink jl;
     jl.a = body;
@@ -365,7 +359,9 @@ Entity link_attach_world(Registry& reg, Entity body, const vec3& anchorA,
 
 Entity link_attach(Registry& reg, Entity a, Entity b, const vec3& anchorA,
                    const vec3& anchorB, float restLen, bool rope) {
-    if (!reg.valid(a) || !reg.valid(b)) return entt::null;
+    if (!reg.valid(a) || !reg.valid(b) || !vec3_finite(anchorA) ||
+        !vec3_finite(anchorB) || !std::isfinite(restLen))
+        return entt::null;
     Entity link = reg.create();
     JointLink jl;
     jl.a = a;
@@ -386,40 +382,11 @@ void link_detach(Registry& reg, Entity link) {
     reg.destroy(link);
 }
 
-std::uint32_t attachment_reaper_step(Registry& reg) {
-    static thread_local std::vector<Entity> doomed;
-    doomed.clear();
-    auto links = reg.view<JointLink>();
-    for (auto le : links) {
-        const JointLink& jl = links.get<JointLink>(le);
-        const bool aDead = jl.a != entt::null && !reg.valid(jl.a);
-        const bool bDead = jl.b != entt::null && !reg.valid(jl.b);
-        const bool empty = jl.a == entt::null && jl.b == entt::null;
-        if (aDead || bDead || empty) doomed.push_back(le);
-    }
-    for (Entity le : doomed) link_detach(reg, le);
-    const std::uint32_t linksReaped =
-        static_cast<std::uint32_t>(doomed.size());
-    doomed.clear();
-    auto segs = reg.view<BodySegment>();
-    for (auto se : segs) {
-        const Entity root = segs.get<BodySegment>(se).root;
-        if (root == entt::null || !reg.valid(root)) doomed.push_back(se);
-    }
-    for (Entity se : doomed) {
-        if (reg.valid(se)) reg.destroy(se);
-    }
-    return linksReaped + static_cast<std::uint32_t>(doomed.size());
-}
-
 void prop_make_dynamic(Registry& reg, Entity prop, EventBus& bus) {
     if (!reg.valid(prop) || !reg.all_of<Transform, PropFallMode>(prop)) return;
     const vec3 pos = reg.get<Transform>(prop).pos;
-    const vec3 color = reg.all_of<Renderable>(prop)
-                           ? reg.get<Renderable>(prop).color
-                           : vec3{0.8f, 0.8f, 0.8f};
     detach_single_prop(reg, prop, reg.get<PropFallMode>(prop),
-                       vec3{0.0f, 0.0f, -0.1f}, pos, color, 0, bus, nullptr, 1u,
+                       vec3{}, pos, bus, nullptr, 1u,
                        nullptr, nullptr);
 }
 
@@ -431,10 +398,11 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
 {
     if (dirtyCells.empty()) return 0;
 
-    // dirtyCells are flat macro_index keys (CarveResult / DoorSet contract).
-    static thread_local std::unordered_set<std::uint32_t> dirtySet;
-    dirtySet.clear();
-    dirtySet.insert(dirtyCells.begin(), dirtyCells.end());
+    static thread_local std::vector<std::uint32_t> dirtyKeys;
+    dirtyKeys.assign(dirtyCells.begin(), dirtyCells.end());
+    std::sort(dirtyKeys.begin(), dirtyKeys.end());
+    dirtyKeys.erase(std::unique(dirtyKeys.begin(), dirtyKeys.end()),
+                    dirtyKeys.end());
 
     static thread_local std::vector<PendingDetachedProp> detached;
     detached.clear();
@@ -442,7 +410,7 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
     AnchorBins& ab = anchor_bins(reg);
     if (ab.dirty) rebuild_anchor_bins(reg, ab);
     auto view = reg.view<Transform, SubVoxelAnchor, PropFallMode>();
-    for (const std::uint32_t key : dirtySet) {
+    for (const std::uint32_t key : dirtyKeys) {
         if (key >= kMacroCells) continue;
         const int cx = static_cast<int>(key & 127u);
         const int cy = static_cast<int>((key >> 7) & 127u);
@@ -458,13 +426,6 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                 if (anchor_alive(world, cx, cy, cz, anchor.face, uv.u, uv.v))
                     return;
                 const auto& tr = view.get<Transform>(entity);
-                vec3 col = reg.all_of<Renderable>(entity)
-                               ? reg.get<Renderable>(entity).color
-                               : vec3{0.8f, 0.8f, 0.8f};
-                std::uint32_t mk = 0;
-                if (reg.all_of<PropMesh>(entity))
-                    mk = static_cast<std::uint32_t>(
-                        reg.get<PropMesh>(entity).shape);
                 const int fAxis = anchor_face_axis(anchor.face);
                 const float fDir =
                     static_cast<float>(anchor_face_dir(anchor.face));
@@ -472,14 +433,14 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                              fAxis == 1 ? fDir : 0.0f,
                              fAxis == 2 ? fDir : 0.0f};
                 detached.push_back({entity, view.get<PropFallMode>(entity),
-                                    tr.pos, n, col, mk});
+                                    tr.pos, n, vec3{}, 0u});
             });
     }
 
     for (std::size_t i = 0; i < detached.size(); ++i) {
         const auto& item = detached[i];
         detach_single_prop(reg, item.entity, item.mode, item.impulse, item.pos,
-                           item.color, item.meshKind, bus, bursts,
+                           bus, bursts,
                            seed ^ static_cast<std::uint32_t>(i) * 0x9E3779B9u,
                            &world, matterDirty);
     }
@@ -494,7 +455,8 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
         const int cz = wrap_macro(anchor.cz);
         const std::uint32_t key =
             static_cast<std::uint32_t>(macro_index(cx, cy, cz));
-        if (!dirtySet.contains(key)) continue;
+        if (!std::binary_search(dirtyKeys.begin(), dirtyKeys.end(), key))
+            continue;
         {
             const auto& jl0 = linkView.get<JointLink>(le);
             LayerId linkLayer = layer;
@@ -528,6 +490,10 @@ Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
                   std::uint8_t matId, std::uint8_t animPhase, std::uint8_t flags,
                   bool gateAnchor)
 {
+    if (!vec3_finite(worldPos) || !std::isfinite(yaw) || anchor.face >= 6 ||
+        anchor.subX >= kSubDim || anchor.subY >= kSubDim ||
+        anchor.subZ >= kSubDim)
+        return entt::null;
     int cx = wrap_macro(anchor.cx);
     int cy = wrap_macro(anchor.cy);
     int cz = wrap_macro(anchor.cz);
@@ -560,7 +526,8 @@ Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
     reg.emplace<PropMeshTag>(prop);
     // PropMesh carries PropShape ordinal + instance payload for PropPass skin.
     PropMesh mesh{};
-    mesh.shape     = static_cast<std::uint8_t>(meshKind);
+    mesh.shape     = meshKind < 256u ? static_cast<std::uint8_t>(meshKind)
+                                     : std::uint8_t{0};
     mesh.q         = quat_about_z(yaw);
     mesh.matId     = matId;
     mesh.emissive  = emissive;
@@ -588,10 +555,7 @@ Entity spawn_prop_from_id(Registry& reg, const World& world, const vec3& worldPo
                           gateAnchor);
     if (e == entt::null) return entt::null;
     reg.emplace<PropOf>(e, PropOf{id});
-    // Universal mass from the table ([ecs/components.h] Mass): a falling or
-    // thrown prop hits with E = m*v^2/2 like everything else in the game.
     reg.emplace_or_replace<Mass>(e, Mass{static_cast<float>(d.massG) * 0.001f});
-    // Authored size: the unit shape is scaled to the table's exact metres.
     if (auto* pm = reg.try_get<PropMesh>(e))
         pm->scale = vec3{static_cast<float>(d.sizeXMm) * 0.001f,
                          static_cast<float>(d.sizeYMm) * 0.001f,
@@ -603,6 +567,10 @@ Entity spawn_anchor_carrier(Registry& reg, const World& world,
                             const vec3& worldPos, const SubVoxelAnchor& anchor,
                             LayerId layer, bool gateAnchor)
 {
+    if (!vec3_finite(worldPos) || anchor.face >= 6 ||
+        anchor.subX >= kSubDim || anchor.subY >= kSubDim ||
+        anchor.subZ >= kSubDim)
+        return entt::null;
     const int cx = wrap_macro(anchor.cx);
     const int cy = wrap_macro(anchor.cy);
     const int cz = wrap_macro(anchor.cz);
@@ -623,28 +591,19 @@ Entity spawn_anchor_carrier(Registry& reg, const World& world,
 Entity attach_prop_interact(Registry& reg, Entity prop, InteractId id)
 {
     if (prop == entt::null || !reg.valid(prop)) return entt::null;
-    const Transform* tr = reg.try_get<Transform>(prop);
-    const bool isStatic = reg.all_of<StaticPropTag>(prop) ||
-                          !reg.all_of<DynamicBodyTag>(prop);
-    if (const auto* prev = reg.try_get<Interactable>(prop)) {
-        if (interact_valid(prev->row) && isStatic && tr != nullptr)
-            supply_interact_at(reg, tr->pos, prev->row, -1);
-    }
     if (!interact_valid(id)) {
         reg.remove<Interactable>(prop);
         return prop;
     }
     const InteractDef& d = interact_def(id);
     reg.emplace_or_replace<Interactable>(prop, Interactable{d.kind, true, id});
-    if (isStatic && tr != nullptr)
-        supply_interact_at(reg, tr->pos, id, +1);
     return prop;
 }
 
 
 std::uint32_t clear_layer_props(Registry& reg, LayerId layer) {
-
-    std::vector<Entity> old_;
+    static thread_local std::vector<Entity> old_;
+    old_.clear();
     auto view = reg.view<const StaticPropTag, const SubVoxelAnchor, const Transform>();
     for (auto e : view) {
         if (view.get<const Transform>(e).layer == layer)
@@ -653,9 +612,6 @@ std::uint32_t clear_layer_props(Registry& reg, LayerId layer) {
     for (Entity e : old_) reg.destroy(e);
     return static_cast<std::uint32_t>(old_.size());
 }
-
-// Грань-кандидат: ось + знак шага ОТ клетки вещи К опоре (та же полярность,
-// что `dir` у якоря, только с противоположного конца — см. anchor_face_pack).
 
 static inline GravityFrame seed_axis_frame(int axis) {
     return axis_frame(axis, 1, /*pull*/false);
@@ -695,6 +651,7 @@ static inline float surface_plane_m(const SurfaceFace& sf, int cellAxisCoord) {
 }
 
 SubVoxelAnchor anchor_from_surface(const SurfaceFace& sf) {
+    if (sf.face >= 6) return SubVoxelAnchor{};
     const GravityFrame t = seed_axis_frame(anchor_face_axis(sf.face));
     std::uint8_t sub[3] = {0, 0, 0};
     sub[t.axis] = sf.layer;
@@ -717,10 +674,22 @@ static inline SeedCell face_step_from(int cx, int cy, int cz,
     return seed_step(cx, cy, cz, anchor_face_axis(face), anchor_face_dir(face));
 }
 
+static quat orient_wall_basis(const World& world, int wallAxis) {
+    const GravityFrame gf = steer_frame_of(&world.gravity());
+    const int upAx = gf.axis != wallAxis ? gf.axis : (wallAxis == 2 ? 1 : 2);
+    const float upSg = gf.axis != wallAxis ? static_cast<float>(gf.upSign) : 1.0f;
+    vec3 bz{};
+    seed_vec_set(bz, upAx, upSg);
+    vec3 by{};
+    seed_vec_set(by, wallAxis, wallAxis == 0 ? -1.0f : 1.0f);
+    return quat_from_basis(cross(by, bz), by, bz);
+}
+
 Entity place_prop_on_wall(Registry& reg, const World& world, LayerId layer,
                           int wallCx, int wallCy, int wallCz,
                           std::uint8_t wallFace, PropId id,
                           std::uint8_t animPhase) {
+    if (!prop_valid(id) || wallFace >= 6) return entt::null;
     const MacroGrid& grid = world.grid();
     const SurfaceFace sf =
         surface_face_at(grid, wallCx, wallCy, wallCz, wallFace);
@@ -737,27 +706,37 @@ Entity place_prop_on_wall(Registry& reg, const World& world, LayerId layer,
     vec3 pos = seed_cell_centre(at.x, at.y, at.z);
     seed_vec_add(pos, axis,
                  static_cast<float>(-dir) * (slide + surface_recess_m(sf)));
-    return spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf), id, layer,
-                              prop_wall_yaw(wallFace), animPhase, /*flags*/ 0);
+    const Entity e = spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf),
+                                        id, layer, prop_wall_yaw(wallFace),
+                                        animPhase, /*flags*/ 0);
+    if (e != entt::null) {
+        const GravityFrame gf = steer_frame_of(&world.gravity());
+        if (axis == 2 || gf.axis != 2 || gf.upSign != 1)
+            if (PropMesh* pm = reg.try_get<PropMesh>(e))
+                pm->q = orient_wall_basis(world, axis);
+    }
+    return e;
 }
 
 Entity place_prop_standing(Registry& reg, const World& world, LayerId layer,
                            int floorCx, int floorCy, int floorCz,
                            std::uint8_t floorFace, std::uint8_t backFace,
                            PropId id, std::uint8_t animPhase) {
+    if (!prop_valid(id) || floorFace >= 6 || backFace >= 6) return entt::null;
+    const int upAxis = anchor_face_axis(floorFace);
+    const int upSign = anchor_face_dir(floorFace);
+    const int backAxis = anchor_face_axis(backFace);
+    const int backDir = anchor_face_dir(backFace);
+    if (upAxis == backAxis) return entt::null;
     const MacroGrid& grid = world.grid();
     // ПОЛ: реальная грань опоры, смотрящая «вверх» фрейма.
     const SurfaceFace sff =
         surface_face_at(grid, floorCx, floorCy, floorCz, floorFace);
     if (sff.columns == 0) return entt::null;
-    const int upAxis = anchor_face_axis(floorFace);
-    const int upSign = anchor_face_dir(floorFace);
     const SeedCell at = face_step_from(floorCx, floorCy, floorCz, floorFace);
 
     // СТЕНА ЗА СПИНОЙ: её клетка — шаг ПРОТИВ нормали `backFace` из клетки
     // вещи (нормаль смотрит на вещь, значит стена с другой стороны).
-    const int backAxis = anchor_face_axis(backFace);
-    const int backDir = anchor_face_dir(backFace);
     const SeedCell wc = seed_step(at.x, at.y, at.z, backAxis, -backDir);
     const SurfaceFace sfw = surface_face_at(grid, wc.x, wc.y, wc.z, backFace);
     if (sfw.columns == 0) return entt::null;
@@ -772,22 +751,33 @@ Entity place_prop_standing(Registry& reg, const World& world, LayerId layer,
     vec3 pos = seed_cell_centre(at.x, at.y, at.z);
     seed_vec_add(pos, backAxis,
                  static_cast<float>(-backDir) * (slide + surface_recess_m(sfw)));
-    // Высота корпуса — авторский размер Z строки: меш крутится ТОЛЬКО по yaw,
-    // второй «высоты» у него нет (см. prop_wall_yaw).
     seed_vec_set(pos, upAxis,
                  standM + static_cast<float>(upSign) *
                               (0.5f * static_cast<float>(d.sizeZMm) * 0.001f +
                                0.01f));
     // Якорь — В ПОЛ, не в стену (вырезали пол — вещь падает).
-    return spawn_prop_from_id(reg, world, pos, anchor_from_surface(sff), id,
-                              layer, prop_wall_yaw(backFace), animPhase,
-                              /*flags*/ 0);
+    const Entity e = spawn_prop_from_id(reg, world, pos, anchor_from_surface(sff),
+                                        id, layer, prop_wall_yaw(backFace),
+                                        animPhase, /*flags*/ 0);
+    if (e != entt::null && floorFace != anchor_face_pack(2, +1)) {
+        if (PropMesh* pm = reg.try_get<PropMesh>(e)) {
+            vec3 bz{};
+            seed_vec_set(bz, upAxis, static_cast<float>(upSign));
+            vec3 by{};
+            seed_vec_set(by, backAxis, backAxis == 0 ? -1.0f : 1.0f);
+            pm->q = quat_from_basis(cross(by, bz), by, bz);
+        }
+    }
+    return e;
 }
 
 Entity place_prop_hanging(Registry& reg, const World& world, LayerId layer,
                           int supCx, int supCy, int supCz,
                           std::uint8_t hangFace, PropId id, float dropM,
                           float yaw, std::uint8_t animPhase) {
+    if (!prop_valid(id) || hangFace >= 6 || !std::isfinite(dropM) ||
+        !std::isfinite(yaw))
+        return entt::null;
     const MacroGrid& grid = world.grid();
     const SurfaceFace sf = surface_face_at(grid, supCx, supCy, supCz, hangFace);
     if (sf.columns == 0) return entt::null; // нет честной опоры — не вешаем
@@ -805,6 +795,10 @@ Entity place_prop_hanging(Registry& reg, const World& world, LayerId layer,
 
 Entity place_prop_at(Registry& reg, const World& world, LayerId layer,
                      const PropPlace& at, PropId id, std::uint8_t animPhase) {
+    if (!prop_valid(id) || at.face >= 6 || !std::isfinite(at.q.x) ||
+        !std::isfinite(at.q.y) || !std::isfinite(at.q.z) ||
+        !std::isfinite(at.q.w))
+        return entt::null;
     const MacroGrid& grid = world.grid();
     const SurfaceFace sf =
         surface_column_at(grid, at.cx, at.cy, at.cz, at.face, at.su, at.sv);
@@ -816,10 +810,11 @@ Entity place_prop_at(Registry& reg, const World& world, LayerId layer,
     const float hx0 = 0.5f * static_cast<float>(d.sizeXMm) * 0.001f;
     const float hy0 = 0.5f * static_cast<float>(d.sizeYMm) * 0.001f;
     const float hz0 = 0.5f * static_cast<float>(d.sizeZMm) * 0.001f;
+    const quat q = quat_normalize(at.q);
     // Габарит ПОВЁРНУТОЙ коробки по осям мира: |R| · h.
-    const vec3 ex = quat_rotate(at.q, vec3{1.0f, 0.0f, 0.0f});
-    const vec3 ey = quat_rotate(at.q, vec3{0.0f, 1.0f, 0.0f});
-    const vec3 ez = quat_rotate(at.q, vec3{0.0f, 0.0f, 1.0f});
+    const vec3 ex = quat_rotate(q, vec3{1.0f, 0.0f, 0.0f});
+    const vec3 ey = quat_rotate(q, vec3{0.0f, 1.0f, 0.0f});
+    const vec3 ez = quat_rotate(q, vec3{0.0f, 0.0f, 1.0f});
     const vec3 half{std::fabs(ex.x) * hx0 + std::fabs(ey.x) * hy0 + std::fabs(ez.x) * hz0,
                     std::fabs(ex.y) * hx0 + std::fabs(ey.y) * hy0 + std::fabs(ez.y) * hz0,
                     std::fabs(ex.z) * hx0 + std::fabs(ey.z) * hy0 + std::fabs(ez.z) * hz0};
@@ -851,11 +846,12 @@ Entity place_prop_at(Registry& reg, const World& world, LayerId layer,
     const Entity e = spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf),
                                         id, layer, 0.0f, animPhase, /*flags*/ 0);
     if (e != entt::null)
-        if (PropMesh* pm = reg.try_get<PropMesh>(e)) pm->q = at.q;
+        if (PropMesh* pm = reg.try_get<PropMesh>(e)) pm->q = q;
     return e;
 }
 
 quat prop_orient_on_face(std::uint8_t face, float spin) {
+    if (face >= 6 || !std::isfinite(spin)) return quat{};
     const int axis = anchor_face_axis(face);
     const float dir = static_cast<float>(anchor_face_dir(face));
     // Наклон, переводящий +Z модели в нормаль грани, затем поворот вокруг неё.
@@ -973,186 +969,6 @@ int room_stand_spots(const World& world, const FloorRooms& rooms,
                 }
     }
     return n;
-}
-
-
-std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
-                                  vec3 bodyHalf, float totalKg,
-                                  float restitution, float friction,
-                                  const GravityFrame& gf, vec3 look) {
-    if (!reg.valid(root) || !reg.all_of<Transform>(root)) return 0;
-    const FormDef& def = form_def(form);
-    if (def.count == 0) return 0;
-    reg.remove<BodyParts>(root);
-
-    const Transform& rootTr = reg.get<Transform>(root);
-    const vec3 basePos = rootTr.pos;
-    const LayerId layer = rootTr.layer;
-    const vec3 vel0 = reg.all_of<Velocity>(root)
-                          ? reg.get<Velocity>(root).v
-                          : vec3{0.0f, 0.0f, 0.0f};
-    const vec3 tint = reg.all_of<Renderable>(root)
-                          ? reg.get<Renderable>(root).color
-                          : vec3{0.5f, 0.5f, 0.5f};
-    std::uint16_t silFirst = kMeshNone;
-    if (const Appearance* ap = reg.try_get<const Appearance>(root);
-        ap != nullptr && ap->silhouette < kSilhouetteCount &&
-        kSilhouettes[ap->silhouette].planForm == form &&
-        kSilhouettes[ap->silhouette].segCount == def.count)
-        silFirst = kSilhouettes[ap->silhouette].firstMesh;
-    const Appearance bodyLook = silFirst != kMeshNone
-                                    ? reg.get<const Appearance>(root)
-                                    : Appearance{};
-    auto seg_mesh = [&](std::uint16_t i) {
-        return silFirst != kMeshNone ? body_part_mesh(bodyLook, i) : kMeshNone;
-    };
-    auto seg_layer = [&](std::uint16_t i) {
-        return silFirst != kMeshNone ? body_part_layer(bodyLook, i)
-                                     : static_cast<std::uint16_t>(0);
-    };
-    if (Renderable* rr = reg.try_get<Renderable>(root)) {
-        rr->mesh = seg_mesh(0);
-        rr->layer = seg_layer(0);
-    }
-
-    PartPose pose[kMaxFormSegs];
-    const BodyScale scale = body_scale(gf, bodyHalf);
-    form_rest_pose(form, scale, body_frame(gf, look), basePos, pose);
-    auto attach = [&](Entity e, const FormSegDef& sd, const PartPose& pp,
-                      float kg) {
-        reg.emplace_or_replace<AABB>(e, AABB{pp.half});
-        if (sd.prim == FormPrim::Sphere)
-            rigid_attach_sphere(reg, e, pp.half.x, kg, restitution, friction);
-        else
-            rigid_attach_box(reg, e, pp.half, kg, restitution, friction);
-        reg.get<RigidBody>(e).q = pp.q;
-    };
-
-    // Сегмент 0 — САМ корень: на нём лут, интеракция и сейв-идентичность.
-    // Корень остаётся на месте живого тела (поза кладёт его в rootPos).
-    Entity made[kMaxFormSegs];
-    attach(root, kFormSegs[def.first], pose[0],
-           totalKg * kFormSegs[def.first].massFrac);
-    made[0] = root;
-
-    std::uint32_t n = 0;
-    for (std::uint16_t i = 1; i < def.count; ++i) {
-        const FormSegDef& sd = kFormSegs[def.first + i];
-        Entity seg = reg.create();
-        reg.emplace<Transform>(seg, Transform{pose[i].pos, layer});
-        reg.emplace<Velocity>(seg, Velocity{vel0});
-        reg.emplace<Renderable>(seg, Renderable{tint, seg_mesh(i), seg_layer(i)});
-        // Вид корня — каждой части: сборщик тел берёт из него зерно, фракцию
-        // и возраст палитры (рендер связи сегмента с корнем не видит).
-        if (silFirst != kMeshNone) reg.emplace<Appearance>(seg, bodyLook);
-        reg.emplace<DynamicBodyTag>(seg);
-        reg.emplace<BodySegment>(seg, BodySegment{root});
-        attach(seg, sd, pose[i], totalKg * sd.massFrac);
-        made[i] = seg;
-        ++n;
-
-        const Entity parent =
-            (sd.parent == kFormNoParent) ? root : made[sd.parent];
-        const PartJoint pj = form_part_joint(form, scale, i);
-        Entity link = reg.create();
-        JointLink jl;
-        jl.a = seg;
-        jl.b = parent;
-        jl.anchorA = pj.inPart;
-        jl.anchorB = pj.inParent;
-        jl.restLen = 0.0f;
-        jl.rope = sd.rope != 0;
-        reg.emplace<JointLink>(link, jl);
-        reg.emplace<BodySegment>(link, BodySegment{root});
-        ++n;
-    }
-    return n;
-}
-
-
-Entity carry_nearest_body(Registry& reg, Entity carrier, const vec3& forward,
-                          float reachM, std::uint8_t freeHands) {
-    if ((freeHands & 0x3u) == 0) return entt::null; // обе руки заняты
-    if (!reg.valid(carrier) || !reg.all_of<Transform>(carrier))
-        return entt::null;
-    const Transform& ctr = reg.get<Transform>(carrier);
-    const float reachSq = reachM * reachM;
-
-    Entity best = entt::null;
-    float bestD2 = reachSq;
-    auto view = reg.view<RigidBody, Transform>();
-    for (auto e : view) {
-        if (e == carrier) continue;
-        if (reg.all_of<CarriedBy>(e)) continue; // уже в чьих-то руках
-        // Сегмент чужого тела не берётся сам — берётся его КОРЕНЬ, иначе
-        // игрок таскал бы труп за голову, а таз оставался на полу.
-        if (reg.all_of<BodySegment>(e)) continue;
-        const Transform& tr = view.get<Transform>(e);
-        if (tr.layer != ctr.layer) continue;
-        const float d2 = wrap_dist2(ctr.pos, tr.pos, kWorldExtent);
-        if (d2 < bestD2) {
-            bestD2 = d2;
-            best = e;
-        }
-    }
-    if (best == entt::null) return entt::null;
-
-    // Держим перед собой: вперёд на радиус тела плюс полшага, чуть выше
-    // центра носителя — вывод из габаритов, не подобранное число.
-    const float bodyR = reg.get<RigidBody>(best).radius;
-    const float carrierR = reg.all_of<AABB>(carrier)
-                               ? std::max(reg.get<AABB>(carrier).half.x,
-                                          reg.get<AABB>(carrier).half.y)
-                               : 0.4f;
-    const vec3 fwd = normalize(forward);
-    CarriedBy cb;
-    cb.carrier = carrier;
-    cb.offset = fwd * (carrierR + bodyR + 0.1f) + vec3{0.0f, 0.0f, 0.2f};
-    cb.hand = (freeHands & 0x1u) != 0 ? 0u : 1u; // младшая свободная рука
-    reg.emplace_or_replace<CarriedBy>(best, cb);
-    return best;
-}
-
-std::uint32_t drop_carried(Registry& reg, Entity carrier, const vec3& forward,
-                           float throwSpeed, int hand) {
-    static thread_local std::vector<Entity> dropped;
-    dropped.clear();
-    auto view = reg.view<CarriedBy>();
-    for (auto e : view) {
-        const CarriedBy& cb = view.get<CarriedBy>(e);
-        if (cb.carrier != carrier) continue;
-        if (hand >= 0 && cb.hand != static_cast<std::uint8_t>(hand)) continue;
-        dropped.push_back(e);
-    }
-    const vec3 fwd = normalize(forward);
-    for (Entity e : dropped) {
-        reg.remove<CarriedBy>(e);
-        // Скорость носителя уже в теле (кинематический follow её зеркалит) —
-        // бросок добавляется поверх, поэтому на бегу летит дальше.
-        if (auto* vel = reg.try_get<Velocity>(e)) vel->v += fwd * throwSpeed;
-        if (auto* rb = reg.try_get<RigidBody>(e)) {
-            rb->asleep = false;
-            rb->sleepTicks = 0;
-        }
-    }
-    return static_cast<std::uint32_t>(dropped.size());
-}
-
-void destroy_body_segments(Registry& reg, const std::vector<Entity>& roots) {
-    if (roots.empty()) return;
-    static thread_local std::vector<Entity> doomed;
-    doomed.clear();
-    auto view = reg.view<BodySegment>();
-    for (auto e : view) {
-        const Entity root = view.get<BodySegment>(e).root;
-        for (Entity r : roots) {
-            if (r == root) {
-                doomed.push_back(e);
-                break;
-            }
-        }
-    }
-    for (Entity e : doomed) reg.destroy(e);
 }
 
 } // namespace giga::game

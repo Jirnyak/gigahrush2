@@ -122,7 +122,7 @@ static void test_faction2_all() {
             const Event& last = bus.events()[bus.size() - 1];
             CHECK(last.type == EventType::RelationChanged);
             CHECK(last.a == kPly && last.b == kCit);
-            CHECK(event_relation(last.c) == 35);
+            CHECK(static_cast<std::int8_t>(static_cast<std::int32_t>(last.c)) == 35);
             CHECK(wt.filed == 1);
             CHECK(chron.live() == 1);
             CHECK(chron.nth(0)->kind == kVerbKill);
@@ -365,31 +365,29 @@ static void test_faction2_all() {
     }
 
     {
-        CHECK(event_relation(pack_relation(std::int8_t{-128})) == -128);
-        CHECK(event_relation(pack_relation(kHostileRelation)) == kHostileRelation);
-        CHECK(event_relation(pack_relation(std::int8_t{127})) == 127);
+        CHECK(static_cast<std::int8_t>(static_cast<std::int32_t>(pack_relation(std::int8_t{-128}))) == -128);
+        CHECK(static_cast<std::int8_t>(static_cast<std::int32_t>(pack_relation(kHostileRelation))) == kHostileRelation);
+        CHECK(static_cast<std::int8_t>(static_cast<std::int32_t>(pack_relation(std::int8_t{127}))) == 127);
 
         EventBus bus;
         bus.init();
-        CHECK(bus.total_count(EventType::FloorEntered) == 0);
+        CHECK(bus.cycle_count(EventType::Deed) == 0);
 
         const std::uint32_t deep = static_cast<std::uint32_t>(-50);
-        CHECK(bus.publish(EventType::FloorEntered, deep, 7u, 1234u, 8u));
-        CHECK(bus.publish(EventType::NpcMigrated, 1234u, 0u, deep, 8u));
-        CHECK(bus.publish(EventType::NpcSpawned, 900u, 40u, deep, 8u));
+        CHECK(bus.publish(EventType::Deed, deep, 7u, 1234u, 8u));
+        CHECK(bus.publish(EventType::RelationChanged, 1234u, 0u, deep, 8u));
+        CHECK(bus.publish(EventType::NpcDied, 900u, 40u, deep, 8u));
         CHECK(bus.size() == 3);
         CHECK(static_cast<std::int32_t>(bus.events()[0].a) == -50);
         CHECK(bus.events()[0].b == 7u);               // the LayerId, NOT the label
         CHECK(bus.events()[0].c == 1234u);
         CHECK(bus.events()[2].a == 900u && bus.events()[2].b == 40u);
 
-        CHECK(bus.cycle_count(EventType::FloorEntered) == 1);
+        CHECK(bus.cycle_count(EventType::Deed) == 1);
         CHECK(bus.cycle_count(EventType::ItemTransferred) == 0);
         bus.clear();
-        CHECK(bus.cycle_count(EventType::FloorEntered) == 0);
-        CHECK(bus.total_count(EventType::FloorEntered) == 1);
-        CHECK(bus.total_count(EventType::NpcMigrated) == 1);
-        CHECK(bus.total_count(EventType::NpcSpawned) == 1);
+        CHECK(bus.cycle_count(EventType::Deed) == 0);
+        CHECK(bus.size() == 0);
 
         bool allFit = true;
         for (std::size_t i = 0; i < EventBus::kCapacity; ++i)
@@ -399,7 +397,6 @@ static void test_faction2_all() {
         CHECK(!bus.publish(EventType::ItemTransferred, 1u, 2u, 3u));
         CHECK(!bus.publish(EventType::ItemTransferred, 1u, 2u, 3u));
         CHECK(bus.dropped() == 2);
-        CHECK(bus.total_count(EventType::ItemTransferred) == EventBus::kCapacity);
         CHECK(bus.cycle_count(EventType::ItemTransferred) == EventBus::kCapacity);
         bus.clear();
         CHECK(bus.dropped() == 2);                    // since-init, on purpose

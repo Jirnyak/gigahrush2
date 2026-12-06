@@ -1,5 +1,6 @@
 #include "render/prop_pass.h"
 
+#include "render/mem_tally.h"
 #include "render/render_io.h"
 #include "render/vk_common.h"
 #include "render/vk_device.h"
@@ -17,6 +18,16 @@
 namespace giga::gpu {
 
 namespace {
+
+void destroy_tallied_buffer(const VulkanDevice& dev, VulkanBuffer& buf,
+                            const char* label) {
+    if (buf.buffer != VK_NULL_HANDLE && buf.memory != VK_NULL_HANDLE) {
+        VkMemoryRequirements req{};
+        vkGetBufferMemoryRequirements(dev.device, buf.buffer, &req);
+        mem_untally(label, req.size);
+    }
+    buf.destroy(dev);
+}
 
 std::string join(const char* dir, const char* file) {
     std::string s = dir;
@@ -241,14 +252,32 @@ bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
 
 void PropPass::destroy() {
     if (!dev_) return;
-    for (int s = 0; s < kPropShapeCount; ++s)
+    for (int s = 0; s < kMeshCount; ++s) {
+        if (meshes_[s].vertexBuffer != VK_NULL_HANDLE &&
+            meshes_[s].vertexMem != VK_NULL_HANDLE) {
+            VkMemoryRequirements req{};
+            vkGetBufferMemoryRequirements(dev_->device, meshes_[s].vertexBuffer, &req);
+            mem_untally("prop-vertex", req.size);
+        }
+        if (meshes_[s].indexBuffer != VK_NULL_HANDLE &&
+            meshes_[s].indexMem != VK_NULL_HANDLE) {
+            VkMemoryRequirements req{};
+            vkGetBufferMemoryRequirements(dev_->device, meshes_[s].indexBuffer, &req);
+            mem_untally("prop-index", req.size);
+        }
         meshes_[s].destroy(dev_->device);
+    }
+    char label[64];
     for (int r = 0; r < kMeshRangeCount; ++r)
-        for (int f = 0; f < kMaxFramesInFlight; ++f)
-            indirectCmdBufs_[r][f].destroy(*dev_);
+        for (int f = 0; f < kMaxFramesInFlight; ++f) {
+            std::snprintf(label, sizeof(label), "prop-cmd-r%d-f%d", r, f);
+            destroy_tallied_buffer(*dev_, indirectCmdBufs_[r][f], label);
+        }
     for (int f = 0; f < kMaxFramesInFlight; ++f) {
-        instBuf_[f].destroy(*dev_);
-        culledInstBuf_[f].destroy(*dev_);
+        std::snprintf(label, sizeof(label), "prop-inst-f%d", f);
+        destroy_tallied_buffer(*dev_, instBuf_[f], label);
+        std::snprintf(label, sizeof(label), "prop-cull-f%d", f);
+        destroy_tallied_buffer(*dev_, culledInstBuf_[f], label);
     }
     if (pipeline_) {
         vkDestroyPipeline(dev_->device, pipeline_, nullptr);
@@ -351,6 +380,7 @@ void PropPass::compute_ranges() {
 }
 
 void PropPass::upload_instances(uint32_t frameIndex) {
+    if (frameIndex >= kMaxFramesInFlight) return;
     lastCulled_ = {};
     for (int r = 0; r < kMeshRangeCount; ++r) {
         if (cutCount_[frameIndex][r] == 0u) continue;
@@ -379,7 +409,7 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
                       const CubePush& push, MeshSet set,
                       VkDescriptorSet lightGridSet, VkDescriptorSet shadowSet,
                       VkDescriptorSet lookSet) {
-    if (!pipeline_) return;
+    if (!pipeline_ || frameIndex >= kMaxFramesInFlight) return;
     const int r0 = mesh_range(set, 0);
     const auto& lists = set == MeshSet::Static ? cpuInst_ : dynInst_;
 
@@ -412,7 +442,7 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
     if (useGpuCulling_) {
         for (int s = 0; s < kMeshCount; ++s) {
             const int r = r0 + s;
-            if (rangeCount_[r] == 0) continue;
+            if (rangeCount_[r] == 0 || !meshes_[s].valid()) continue;
             VkBuffer     bufs[2] = {meshes_[s].vertexBuffer,
                                     culledInstBuf_[frameIndex].buffer};
             VkDeviceSize offs[2] = {0, range_offset_bytes(r)};
@@ -433,7 +463,7 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
     for (int s = 0; s < kMeshCount; ++s) {
         const int r = r0 + s;
         const auto& src = lists[s];
-        if (rangeCount_[r] == 0) continue;
+        if (rangeCount_[r] == 0 || !meshes_[s].valid()) continue;
         const vec3 bc = (meshes_[s].lo + meshes_[s].hi) * 0.5f;
         const vec3 bh = (meshes_[s].hi - meshes_[s].lo) * 0.5f;
 
@@ -449,16 +479,18 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
             float dz = inst.origin.z + cOff.z - camPos.z;
 
             // Wrap each component to nearest image
-            dx -= period * std::floor(dx / period + 0.5f);
-            dy -= period * std::floor(dy / period + 0.5f);
-            dz -= period * std::floor(dz / period + 0.5f);
+            if (period > 0.0f) {
+                dx -= period * std::floor(dx / period + 0.5f);
+                dy -= period * std::floor(dy / period + 0.5f);
+                dz -= period * std::floor(dz / period + 0.5f);
+            }
             // Nearest point of the instance bounds, mirroring cull.comp — a
             // centre-only test culled long legs whose near end was in view.
             const vec3 sh{inst.scale.x * bh.x, inst.scale.y * bh.y,
                           inst.scale.z * bh.z};
             const float boundR = length(sh) + 0.1f;
             const float dist = std::sqrt(dx * dx + dy * dy + dz * dz) - boundR;
-            if (dist > fogEnd) continue; // entirely fogged to black
+            if (fogEnd > 0.0f && dist > fogEnd) continue; // entirely fogged to black
 
             dst[count++] = inst;
             if (count >= rangeCount_[r]) break;

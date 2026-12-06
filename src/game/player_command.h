@@ -45,7 +45,7 @@ struct PlayerCommand {
     std::uint32_t clientTick = 0;     // client's tick number, for ordering/acks
 
     vec3 wishDir{0, 0, 0}; // camera-local move intent (fwd, right, up), each [-1,1]
-    float yaw = 0.0f;      // absolute look yaw   (radians, world +Z up)
+    float yaw = 0.0f;      // absolute look yaw   (radians, around GravityFrame up)
     float pitch = 0.0f;    // absolute look pitch (radians; server clamps to ~±89°)
 };
 

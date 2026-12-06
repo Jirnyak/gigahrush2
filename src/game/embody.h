@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vector>
+#include <cstdint>
 
 #include "ecs/components.h"
 #include "ecs/registry.h"
@@ -20,17 +20,12 @@ inline bool npc_ref_current(const NpcPool& pool, const NpcRef& ref) {
     return pool.valid(ref.id) && pool.generation(ref.id) == ref.gen;
 }
 
-// World units per macro cell (2 m cells; see worldgen). Kept here so embodiment
-// can place a record's macro cell into world-space without pulling in app code.
-inline constexpr float kEmbodyCellSize = 2.0f;
+inline constexpr float kEmbodyCellSize = kCellSize;
 
 // Клетка записи <-> положение тела. Один дом на воплощение, свёртку и поездку
 // на лифте (та переносит живое тело и обязана звать те же две формулы).
 inline std::uint8_t cell_of_body(float metres) {
-    float c = metres / kEmbodyCellSize;
-    if (c < 0.0f) c = 0.0f;
-    if (c > 255.0f) c = 255.0f;
-    return static_cast<std::uint8_t>(c);
+    return static_cast<std::uint8_t>(cell_of_metres(metres));
 }
 inline vec3 embody_cell_centre(NpcPool& pool, NpcId id) {
     return vec3{(static_cast<float>(pool.cx(id)) + 0.5f) * kEmbodyCellSize,

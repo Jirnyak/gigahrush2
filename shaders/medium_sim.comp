@@ -213,7 +213,9 @@ uint page_atom(uint pg, uint bit) {
 }
 
 bool mobile(uint mat) {
-    return mat == 0u || kMatMedium[mat].x > 0.0 || kMatMedium[mat].y > 0.0;
+    return mat == 0u ||
+           (mat < kMatSurfaceCount &&
+            (kMatMedium[mat].x > 0.0 || kMatMedium[mat].y > 0.0));
 }
 
 bool can_swap(Sub a, Sub b) {
@@ -274,7 +276,8 @@ void run_move(uint slot, uint threadId) {
         int a = i, b = i + axBit;
         int up = downPos ? a : b;   // «выше» = дальше от направления вниз
         int dn = downPos ? b : a;
-        if (kMatDensity[mats[up]] <= kMatDensity[mats[dn]]) continue;
+        if (mats[up] >= kMatSurfaceCount || mats[dn] >= kMatSurfaceCount ||
+            kMatDensity[mats[up]] <= kMatDensity[mats[dn]]) continue;
         if (can_swap(sv[up], sv[dn])) {
             uint t = mats[up]; mats[up] = mats[dn]; mats[dn] = t;
         } else {
@@ -325,7 +328,7 @@ void run_move(uint slot, uint threadId) {
             uint mv = 0u; int dst = -1;
             if (mats[a] != 0u && mats[b] == 0u) { mv = mats[a]; dst = b; }
             else if (mats[b] != 0u && mats[a] == 0u) { mv = mats[b]; dst = a; }
-            if (mv == 0u) continue;
+            if (mv == 0u || mv >= kMatSurfaceCount) continue;
             if (hasGrav && ax == downAxis) {
                 // Ход «вверх» (против гравитации; a < b всегда): плотное над
                 // лёгким не поднимаем — то же следствие закона плотности.
@@ -348,7 +351,7 @@ void run_move(uint slot, uint threadId) {
     for (int i = 0; i < 8; ++i) m0[i] = mats[i];
     for (int i = 0; i < 8; ++i) {
         uint mv = m0[i];
-        if (mv == 0u || !sv[i].writable) continue;
+        if (mv == 0u || mv >= kMatSurfaceCount || !sv[i].writable) continue;
         uint r0 = kTrFirst[mv];
         uint rn = kTrCount[mv];
         for (uint k = 0u; k < rn; ++k) {
@@ -431,7 +434,7 @@ void run_settle(uint slot, uint threadId) {
         uint add = 0u;
         for (uint k = 0u; k < 8u; ++k) {
             uint mat = page_atom(pg, threadId * 8u + k);
-            if (mat != 0u && kMatPhase[mat] == 0u &&
+            if (mat != 0u && mat < kMatSurfaceCount && kMatPhase[mat] == 0u &&
                 (kMatMedium[mat].x > 0.0 || kMatMedium[mat].y > 0.0))
                 add |= 1u << k;
         }
@@ -451,15 +454,16 @@ void run_settle(uint slot, uint threadId) {
         uint bit = threadId * 8u + k;
         bool m = ((mbyte >> k) & 1u) != 0u;
         uint mat;
-        if (pg == kNoPage) mat = maskEmpty ? cell_type(ci) : 0u;
+        if (pg == kNoPage) mat = (maskEmpty || m) ? cell_type(ci) : 0u;
         else mat = page_atom(pg, bit);
-        if (m && mat != 0u && kMatLightPass[mat] != 0u)
-            lightPass = 1u;
-        if (mat != 0u && kMatRestless[mat] != 0u) restless = 1u;
-        if (mat != 0u &&
-            (kMatMedium[mat].x > 0.0 || kMatMedium[mat].y > 0.0)) {
-            quanta += 1u;
-            if (!m) freeQ += 1u;
+        if (mat != 0u && mat < kMatSurfaceCount) {
+            if (m && kMatLightPass[mat] != 0u)
+                lightPass = 1u;
+            if (kMatRestless[mat] != 0u) restless = 1u;
+            if (kMatMedium[mat].x > 0.0 || kMatMedium[mat].y > 0.0) {
+                quanta += 1u;
+                if (!m) freeQ += 1u;
+            }
         }
     }
     atomicAdd(sQuanta, quanta);
@@ -551,6 +555,7 @@ void run_finalize() {
 void run_inject(uint j) {
     if (j >= uAppend[0]) return;
     uint ci = uAppend[1u + j];
+    if (ci >= kCells) return;
     atomicAnd(uCellAct[ci], ~kActQuietMask);
     wake_next(ci);
 }
@@ -623,7 +628,9 @@ void run_pack_copy(uint slot, uint threadId) {
                 else if (ph == 2u) ++gas;
                 flags |= kMatDigestFlags[m];
                 uint hw = kMatHarm[m];
-                if (hw != 0u) atomicAdd(sDigHarm[(hw & 0xFFu) - 1u], hw >> 8u);
+                uint chan = hw & 0xFFu;
+                if (hw != 0u && chan >= 1u && chan <= 8u)
+                    atomicAdd(sDigHarm[chan - 1u], hw >> 8u);
             }
         }
         if (liq != 0u) atomicAdd(sDigLiq, liq);
@@ -715,6 +722,7 @@ shared uint sMaskNonZero;
 void run_fill(uint slot, uint threadId) {
     if (slot >= uFill[0]) return;
     uint ci = uFill[1u + slot];
+    if (ci >= kCells) return;
     uint pg = uPageIdx[ci];
     if (pg == kNoPage) return;
     if (threadId == 0u) sMaskNonZero = 0u;
@@ -743,6 +751,7 @@ void run_occ_patch(uint i) {
     if (i >= uOccPatch[0]) return;
     uint packed = uOccPatch[1u + i];
     uint ci = packed & 0x7FFFFFFFu;
+    if (ci >= kCells) return;
     if ((packed & 0x80000000u) != 0u) occ_set(ci);
     else occ_clear(ci);
 }
@@ -801,6 +810,7 @@ void run_atom_patch(uint i) {
     uint w1 = uAtomPatch[2u + 2u * i];
     uint ci = w0 & 0x1FFFFFu;
     uint bit = w0 >> 21u;
+    if (ci >= kCells || bit >= 512u) return;
     uint expect = w1 & 0xFFFFu;
     uint nw = w1 >> 16u;
     uint pg = uPageIdx[ci];

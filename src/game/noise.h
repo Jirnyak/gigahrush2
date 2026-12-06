@@ -77,6 +77,13 @@ struct NoiseProfile {
     NoiseSource source = NoiseSource::None;
 };
 
+inline constexpr std::uint32_t kNoiseAnonActor = 0u;
+
+inline constexpr std::uint32_t noise_actor_token(std::uint32_t rawEntityId) noexcept {
+    return rawEntityId == 0xFFFFFFFFu ? kNoiseAnonActor
+                                      : static_cast<std::uint32_t>(rawEntityId + 1u);
+}
+
 std::uint32_t noise_publish(NoiseField& field, LayerId layer, const vec3& pos,
                             const NoiseProfile& p, std::uint32_t actor);
 
@@ -93,6 +100,9 @@ NoiseProfile blast_noise(float blastRadiusM);
 NoiseProfile body_fall_noise();
 
 NoiseProfile container_open_noise();
+
+float noise_score(const Noise& n, float effectiveDistM,
+                  float audibleRadiusM) noexcept;
 
 float noise_distance(const Noise& n, const vec3& pos);
 

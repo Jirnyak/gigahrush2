@@ -25,16 +25,10 @@ layout(set = 0, binding = 3, std430) readonly buffer PoolBuf { uint uPagePool[];
 layout(set = 0, binding = 4, std430) readonly buffer ClassBuf { uint uClass[]; };    // 4 cells/uint
 layout(set = 0, binding = 5) uniform MarchUbo {
     mat4 invViewProj;   // rays; inverse of pc.viewProj, CPU-inverted per frame
-    vec4 albedo[64];    // display-referred material albedo (38 строк + запас)
+    vec4 albedo[64];    // display-referred material albedo (48 строк + запас)
     vec4 timeParams;    // x = timeSec, y = samosborPulse, z = reserved, w = reserved
-    uvec4 texMaskAN;    // albedo lo,hi; normal lo,hi — 64-битные маски карт
-    uvec4 texMaskR;     // roughness lo,hi (К1-2: float-путь корёжил маску)
+    uvec4 texLayer[64]; // x=albedo, y=normal, z=roughness (0xFF = нет карты)
 } ub;
-
-// 64-битная маска парой u32: id материалов доходят до 37 (двойники).
-bool mat_has_map(uint lo, uint hi, uint mid) {
-    return ((mid < 32u ? (lo >> mid) : (hi >> (mid - 32u))) & 1u) != 0u;
-}
 layout(set = 0, binding = 6, std430) readonly buffer OccBuf { uint uOcc[]; };
 layout(set = 0, binding = 7, std430) readonly buffer StainIdxBuf { uint uStainIdx[]; }; // 1/cell
 layout(set = 0, binding = 8, std430) readonly buffer StainPool { uint uStainPool[]; };  // 512 u32/page (RGBA8)
@@ -824,11 +818,9 @@ void main() {
     }
 
 #ifdef GIGA_ALBEDO_ARRAY
-    // Маски карт — из UBO, 64-битно (К1-2): пуш-упаковка 16+16 молча
-    // отрезала карты с id >= 16, а float(torus.z) округлял маску целиком.
-
-    if (mat_has_map(ub.texMaskAN.z, ub.texMaskAN.w, mid)) {
-        vec3 mapN = texture(uNormal, vec3(uv * kTexRepeat, float(mid))).xyz * 2.0 - 1.0;
+    const uvec4 texL = ub.texLayer[mid];
+    if (texL.y != 0xFFu) {
+        vec3 mapN = texture(uNormal, vec3(uv * kTexRepeat, float(texL.y))).xyz * 2.0 - 1.0;
         vec3 dp1 = dFdx(vWorldPos);
         vec3 dp2 = dFdy(vWorldPos);
         vec2 duv1 = dFdx(uv * kTexRepeat);
@@ -851,8 +843,8 @@ void main() {
 
 #ifdef GIGA_ALBEDO_ARRAY
     vec3 albedo;
-    if (mat_has_map(ub.texMaskAN.x, ub.texMaskAN.y, mid)) {
-        albedo = texture(uAlbedo, vec3(uv * kTexRepeat, float(mid))).rgb * vColor;
+    if (texL.x != 0xFFu) {
+        albedo = texture(uAlbedo, vec3(uv * kTexRepeat, float(texL.x))).rgb * vColor;
     } else {
         albedo = pow(vColor, vec3(kGamma));
         albedo *= surface(vMat, uv, aw, px, g);
@@ -871,8 +863,8 @@ void main() {
     vec3 V = toCam / max(d, 1e-4);
 
 #ifdef GIGA_ALBEDO_ARRAY
-    if (mat_has_map(ub.texMaskR.x, ub.texMaskR.y, mid)) {
-        roughness = texture(uRoughness, vec3(uv * kTexRepeat, float(mid))).r;
+    if (texL.z != 0xFFu) {
+        roughness = texture(uRoughness, vec3(uv * kTexRepeat, float(texL.z))).r;
     }
 #endif
 

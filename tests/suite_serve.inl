@@ -653,7 +653,7 @@ static void test_serve_bag_item_is_the_chosen_one() {
     CHECK(std::fabs(pool.needs(hid).food -
                     (hungry + static_cast<float>(item_verbs(bread)[kVerbEat]))) <
           1e-3f);
-    CHECK(bus.total_count(EventType::Deed) == 1); // факт деяния — в шину
+    CHECK(bus.cycle_count(EventType::Deed) == 1); // факт деяния — в шину
 
     const std::int16_t hpBefore = pool.hp(hid);
     const std::uint64_t kT1 = kT0 + w.durTicks + 1u;
@@ -1044,7 +1044,7 @@ static void test_serve_relief_anywhere_puddle_by_place() {
                                              4 + dz) == kMatUrine;
     CHECK(urineNear == static_cast<int>(land.puddles));
     CHECK(material_phase(kMatUrine) == MatPhase::Liquid);
-    CHECK(bus.total_count(EventType::Deed) == 1);
+    CHECK(bus.cycle_count(EventType::Deed) == 1);
 
     // В САНУЗЛЕ — то же опорожнение, но лужи НЕТ: место даёт сортир (тот же
     // предикат `room_offers`, которым свидетель зануляет цену).
@@ -1063,7 +1063,7 @@ static void test_serve_relief_anywhere_puddle_by_place() {
     CHECK(tw.puddles == 0);
     CHECK(land2.puddles == 0);
     CHECK(dirty.empty());
-    CHECK(bus.total_count(EventType::Deed) == 2);
+    CHECK(bus.cycle_count(EventType::Deed) == 2);
 
     CHECK(serve_interact_verb(InteractId::BedCot) == kVerbSleep);
     CHECK(serve_interact_verb(InteractId::Sofa) == kVerbSleep);

@@ -269,9 +269,9 @@ bool VulkanTextureArray::create_image() {
     ai.allocationSize = req.size;
     ai.memoryTypeIndex = type;
     VK_TRY(vkAllocateMemory(dev_->device, &ai, nullptr, &memory_));
-    mem_tally("текстуры материалов (KTX2)", req.size);
-    VK_TRY(vkBindImageMemory(dev_->device, image_, memory_, 0));
     deviceBytes_ = req.size;
+    mem_tally("текстуры материалов (KTX2)", deviceBytes_);
+    VK_TRY(vkBindImageMemory(dev_->device, image_, memory_, 0));
 
     std::fprintf(stderr,
                  "[vk-mem] albedo array: %.2f MiB -> type %u heap %u (%.0f MiB) "
@@ -376,7 +376,8 @@ bool VulkanTextureArray::create_staging() {
     ai.allocationSize = req.size;
     ai.memoryTypeIndex = type;
     VK_TRY(vkAllocateMemory(dev_->device, &ai, nullptr, &stagingMem_));
-    mem_tally("staging текстур", req.size);
+    stagingTalliedBytes_ = req.size;
+    mem_tally("staging текстур", stagingTalliedBytes_);
     VK_TRY(vkBindBufferMemory(dev_->device, staging_, stagingMem_, 0));
     VK_TRY(vkMapMemory(dev_->device, stagingMem_, 0, stagingBytes_, 0,
                        &stagingMap_));
@@ -594,9 +595,14 @@ bool VulkanTextureArray::finish() {
         staging_ = VK_NULL_HANDLE;
     }
     if (stagingMem_) {
+        if (stagingTalliedBytes_ != 0) {
+            mem_untally("staging текстур", stagingTalliedBytes_);
+            stagingTalliedBytes_ = 0;
+        }
         vkFreeMemory(dev_->device, stagingMem_, nullptr);
         stagingMem_ = VK_NULL_HANDLE;
     }
+    stagingBytes_ = 0;
     ready_ = true;
     return true;
 }
@@ -605,7 +611,15 @@ void VulkanTextureArray::destroy() {
     if (!dev_) return;
     if (stagingMap_) { vkUnmapMemory(dev_->device, stagingMem_); stagingMap_ = nullptr; }
     if (staging_) { vkDestroyBuffer(dev_->device, staging_, nullptr); staging_ = VK_NULL_HANDLE; }
-    if (stagingMem_) { vkFreeMemory(dev_->device, stagingMem_, nullptr); stagingMem_ = VK_NULL_HANDLE; }
+    if (stagingMem_) {
+        if (stagingTalliedBytes_ != 0) {
+            mem_untally("staging текстур", stagingTalliedBytes_);
+            stagingTalliedBytes_ = 0;
+        }
+        vkFreeMemory(dev_->device, stagingMem_, nullptr);
+        stagingMem_ = VK_NULL_HANDLE;
+    }
+    stagingBytes_ = 0;
     if (cmdPool_) { vkDestroyCommandPool(dev_->device, cmdPool_, nullptr); cmdPool_ = VK_NULL_HANDLE; }
     // The pool owns the set; freeing the set separately would be redundant.
     if (pool_) { vkDestroyDescriptorPool(dev_->device, pool_, nullptr); pool_ = VK_NULL_HANDLE; set_ = VK_NULL_HANDLE; }
@@ -613,10 +627,18 @@ void VulkanTextureArray::destroy() {
     if (sampler_) { vkDestroySampler(dev_->device, sampler_, nullptr); sampler_ = VK_NULL_HANDLE; }
     if (view_) { vkDestroyImageView(dev_->device, view_, nullptr); view_ = VK_NULL_HANDLE; }
     if (image_) { vkDestroyImage(dev_->device, image_, nullptr); image_ = VK_NULL_HANDLE; }
-    if (memory_) { vkFreeMemory(dev_->device, memory_, nullptr); memory_ = VK_NULL_HANDLE; }
+    if (memory_) {
+        if (deviceBytes_ != 0) {
+            mem_untally("текстуры материалов (KTX2)", deviceBytes_);
+            deviceBytes_ = 0;
+        }
+        vkFreeMemory(dev_->device, memory_, nullptr);
+        memory_ = VK_NULL_HANDLE;
+    }
     ready_ = false;
     sealed_ = false;
     loaded_ = 0;
+    dev_ = nullptr;
 }
 
 } // namespace giga::gpu

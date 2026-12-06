@@ -34,9 +34,9 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
    `origin/main` в `[src/game/combat.cpp:1307-1352]` (`cosInc`, `eRest`/`fFric`, искры и карв); реальный
    долг там же — зашитые списки `isSteel`/`isConcrete` и литералы `0.55f`/`0.40f`/`0.85f`/`0.70f`/`65`/`50`
    (`master-plans-audit-2026-12-04.md:141`).
-6. Справка оболочки — живо на `origin/main`: `src/app/main.cpp:8246` всё ещё перечисляет
-   снесённый `ride` в консольной подсказке (`console.cpp` команды `ride` нет); `src/game/console.cpp:317`
-   говорит `"toggle the HUD overlay"`, а переключает `showHud` отладочной панели (`src/app/main.cpp:4200,7757`).
+6. ~~Справка оболочки~~ — **ЗАКРЫТО** (сверено 2026-12-06): в `src/game/console.cpp:318`
+   подсказка `{"hud", "toggle the debug panel", ConsoleRequest::Hud}`, а снесённый `ride` в
+   подсказках `src/app/main.cpp:8366,9175` заменён на существующую команду `ft` (`fasttravel`).
 
 ## Р2. Мёртвое: пишется — не читается, объявлено — не зовётся
 
@@ -62,15 +62,16 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
 
 19. Слух свидетеля и поле шума считают расстояние двумя кодами — живо на `origin/main`:
     `src/game/witness.cpp:117-121` против `noise_distance@src/game/noise.cpp`.
-20. Скрытый дефект — живо на `origin/main`: топот публикует `NpcId` (`src/game/encumbrance.cpp:182-183`), слушатели
-    фильтруют по entt-целому (`src/game/perceive.cpp:249`, `src/game/sight_probe.h:338-339`). Немо
-    только потому, что тяжесть топота `1` (`encumbrance.cpp:180`) ниже порога `kInvestigateMinSeverity = 2` (`src/game/investigate.h:14`).
+20. ~~Скрытый дефект: топот публикует `NpcId`, слушатели фильтруют по entt-целому~~ — **ЗАКРЫТО**
+    (сверено 2026-12-06): `src/game/encumbrance.cpp:180` теперь публикует `entt::to_integral(e)`
+    в согласии с `src/game/perceive.cpp:255` и `src/game/sight_probe.h:345`.
 21. Контракт 4096 акторов — два несвязанных дома на `origin/main`: `kActorContract@src/render/prop_pass.h:29`
     и `kMobBudgetCap@src/game/mob_table.h:110`; симуляция кап рендера не знает
     (`src/game/mob_spawn.cpp:351` «bounded by the 4096» без проверки).
-22. Корень (`MoveLock`) не едет в сейв и не виден в углу эффектов HUD — живо на `origin/main`:
-    `effect_apply@src/game/effect.cpp:16-19` на `EffectOp::Root` пишет только `MoveLock`; `save.h:266` и
-    `draw_status@src/app/hud_ui.cpp:178-187` видят только `EffectSlots`.
+22. ~~Корень (`MoveLock`) не едет в сейв и не виден в углу эффектов HUD~~ — **ЗАКРЫТО**
+    (сверено 2026-12-06): `effect_restore@src/game/effect.cpp:22-30` (`src/app/main.cpp:3233`)
+    восстанавливает `MoveLock` из `EffectSlots` при загрузке для слотов `EffectOp::Root`, а
+    `draw_status@src/app/hud_ui.cpp:178-187` показывает все живые слоты `EffectSlots`.
 23. Нога наряда не закрывается (`ai_patrol_step@src/game/ai.h:457`, `src/game/ai.cpp:630-722`), прибытия после
     сноса токена не перемерены — нужен прогон.
 24. Члены СРЕДА, ФОРМА, НАРОД предложения комнаты (CANON S12.4) не построены — живо на `origin/main`:
@@ -111,11 +112,17 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
 
 ## Р6. Держались только хроникой `NEXT_SESSION.md` — поднять в живой план
 
-36. Кап `kZoneFlowMaxPlanes@src/game/zone_nav.h:144` = 16 и переполнение (`src/game/zone_nav.cpp:830-836`) вопреки §89.4 — живо на `origin/main`.
+36. ~~Кап `kZoneFlowMaxPlanes` = 16 и переполнение (`overflow*`) вопреки §89.4~~ — **ЗАКРЫТО**
+    (сверено 2026-12-06): `kZoneFlowMaxPlanes` и 7 векторов `overflow*` снесены в `src/game/zone_nav.{h,cpp}`;
+    `ZoneFlow::planes@src/game/zone_nav.h:155-157` и `bake_zone_flow@src/game/zone_nav.cpp:964-970` выделяют плоскости по максимальной степени зоны графа.
 37. Силы мобам (`Climb` ставится только в `src/game/embody.cpp:105-107`, в `src/game/mob_spawn.cpp` отсутствует; у мобов мгновенная ступенька на атом) и
     нав, судящий вертикаль не временем (S30 п.6) — живо на `origin/main`.
-38. Цена обрыва в графе зон (`src/game/zone_nav.cpp`) — живо на `origin/main`.
-39. Скан трёх сеялок `src/game/floor_dress.cpp:63,129,241` и `floor_standable@src/world/surface.cpp:10` спрашивают ТИП клетки — живо на `origin/main`.
+38. ~~Цена обрыва в графе зон (`src/game/zone_nav.cpp`)~~ — **ЗАКРЫТО** (сверено 2026-12-06):
+    `kZoneCliffFreeCells = 1`, `kZoneCliffBaseCost = 64u@src/game/zone_nav.h:137-138`,
+    `cell_drop_depth`/`face_transition_cost@src/game/zone_nav.cpp:15,36-64,548` и кратчайшие пути
+    Дейкстрой в `bake_zone_dist@src/game/zone_nav.cpp:669-819` (`zone_next@src/game/zone_nav.cpp:855,885`).
+39. ~~Скан трёх сеялок `src/game/floor_dress.cpp` и `floor_standable@src/world/surface.cpp` спрашивают ТИП клетки~~ — **ЗАКРЫТО**
+    (сверено 2026-12-06): `src/world/surface.{h,cpp}` (`is_solid_mat`, `sub_is_solid`, `cell_has_solid`, `cell_full_solid`, `surface_face_at@src/world/surface.cpp:15-133`, `floor_standable@src/world/surface.cpp:135-181`) и три сеялки `src/game/floor_dress.cpp:62,70,130,141,150,242,252,267,277` переведены на субвоксельные маски и твёрдую фазу (`MatPhase::Solid`).
 40. Смерть 13-интентного словаря (`IntentId@src/game/ai.h:29-44`) — одна сумма S13 (шаги 1–2 линии Б `aeedf7d8`, `0ce6d1ac` посажены; шаги 3–5 в работе, `e15e99ce`).
 41. Копия прибытия харнесса `--ride` в `src/app/main.cpp:9775-9844` мимо `arrive_after_ride@src/app/main.cpp:2799` — живо на `origin/main`.
 42. И3б: звук шагов из одометра (`gt->metres@src/game/body_pose.cpp:433-435`), а не своим периодом (`footstep_period_ticks@src/game/encumbrance.h:33`) — живо на `origin/main`.
@@ -132,22 +139,25 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
 Источник — `markoaudit/master-plans-audit-2026-12-05.md` (решения №1–16); пункты с шагом
 (замах, сумма боя, З8, З9, Д2д) живут в своих планах и сюда не перенесены.
 
-47. `CameraTag` — признак «игрок» в симуляции: на `origin/main` 17 файлов `src/game/`, 39 вхождений (в т.ч. добыча моба
-    `mob_attack_step@src/game/combat.cpp:469,1093,1663,1750,1800`, `src/game/wander.cpp:113`, лут `src/game/loot.cpp:171,273`,
-    слухи `src/game/rumour.cpp:53`, такт `src/game/encumbrance.cpp:101`, граната, `floor_stream.cpp:367`); второй признак — флаг пула `NpcPlayer@src/game/npc_pool.h:87,117`. Владелец: вырезать
-    нещадно, шов сервера не строить (№9).
+47. `CameraTag` — признак «игрок» в симуляции: сокращён с 17 файлов / 39 вхождений до 13 файлов / 34 вхождения в `src/game/`
+    (сверено 2026-12-06; снят в `body_pose`, `loot`, `rumour`, `floor_stream`, `wander`, стамина/шаг `encumbrance.cpp`; осталась только телеметрия `out.sawPlayer` в `encumbrance.cpp:106` и `cameraDamage` в `samosbor.cpp`);
+    второй признак — флаг пула `NpcPlayer@src/game/npc_pool.h:87,117`. Владелец: вырезать нещадно, шов сервера не строить (№9).
 48. ~~`PowerGridState@src/game/combat.h` — щиток вне навесов~~ — вырезан `6e359f3c` (2026-12-05: заглушка, саботаж, ключи в файле этажа, `ShieldProgram`). ~~Остаток пункта — класс «хардкод мимо навесов»: ветки лампоглаза и ковра в `src/app/main.cpp` (№13)~~ — **вырезаны `57f2eec9` (2026-12-05)**: ветки вспышки лампоглаза, ковра-споровика, камуфляжа и мокрой регенерации в `main.cpp` плюс `monster_traits.*` снесены полностью (0 вхождений `PowerGridState`/`lampoglaz`/`kovrik` в `src/app/main.cpp`).
-49. `item_table_fingerprint@src/game/save.cpp:392-396` / `mob_table_fingerprint@src/game/save.cpp:398-402` хешируют `kItemNames`/`kMobNames` (`name_ru`); любая
-    новая строка — отказ загрузки. До EA — имена строк (`id`) в сейве и перенумерация (№6). Живо на `origin/main`.
-50. `kProjGravity@src/game/combat.h:155` (`6.0f`), `kGunGravityPct@src/game/combat.h:80` (`40`) — свой закон тяжести снаряда; `proj_speed_mps`
-    в `data/weapons_ranged.csv:2-30` не в СИ (28–88 м/с). Поле `g(pos)` + скорости в СИ (№15). Живо на `origin/main`.
-51. Три закона слуха — живо на `origin/main`: `sub_thickness_cells@src/audio/spatial_audio.cpp:105` (`src/game/sight_probe.h:350`), прямая без
-    стен в `src/game/noise.cpp`, свой `std::sqrt` в `src/game/witness.cpp:117`; `refDist/maxDist` без
-    читателя (`src/audio/audio_mixer.cpp:61-62`, `src/audio/audio_types.h:45-46`); `UiSynth@src/audio/synth_ui.h:9` (`CMakeLists.txt:300`); ложные источники (`NoiseSource::Door@src/app/main.cpp:6444,7243`, `WeaponFire@src/app/main.cpp:6928`, `Body@src/app/main.cpp:6963`, немой `src/game/door_crowd.cpp`).
-    Один судья слышимости (№4); №19, №20 и №42 сводятся туда же.
+49. `item_table_fingerprint@src/game/save.cpp:465-469` / `mob_table_fingerprint@src/game/save.cpp:471-475` / `row_table_fingerprint@src/game/save.cpp:477-486`
+    уже хешируют строковые id (`kItemIdStrs`, `kMobTokens`, id эффектов/перков/квестов/осей крафта/действий/глаголов) вместо `name_ru`, но `save_read@src/game/save.cpp:630-639`
+    всё равно отказывает при любой добавленной или переставленной строке, а в блобе пула `src/game/npc_pool.cpp:442` (`inv.slots[s].item = static_cast<ItemId>(r.u32())`)
+    и в сейве хранятся сырые числовые индексы `ItemId` без перенумерации по `id` (№6). Остаток открыт.
+50. ~~`kProjGravity@src/game/combat.h` (`6.0f`), `kGunGravityPct@src/game/combat.h` (`40`)~~ — **ЗАКРЫТО (№15)**: снесены, снаряд падает по `gravity().at(tr.pos)` (`src/game/combat.cpp:1176`), `proj_speed_mps` в СИ (`data/weapons_ranged.csv:2-31`).
+51. Три закона слуха — **ЧАСТИЧНО ЗАКРЫТО** (сверено 2026-12-06, см. `sound-field.md`): `SoundField@src/game/sound_field.{h,cpp}`
+    подключён к `perceive.cpp:252`, `witness.cpp:125`, `audio_system.cpp:173,180`, `door_crowd.cpp:30-34`; снесены
+    `sub_thickness_cells` в `spatial_audio.cpp`, `std::sqrt` в `witness.cpp`, `UiSynth` (`synth_ui.*`, `CMakeLists.txt`), немые двери в `door_crowd.cpp`;
+    `refDist/maxDist` читаются (`audio_mixer.cpp:236-237`, `audio_system.cpp:181`); №20 (`encumbrance.cpp:180` → `entt::to_integral`) закрыт.
+    **Остаток:** `sub_thickness_cells@src/game/sight_probe.h:356`, fallback `noise_distance`/`loudest_heard@src/game/noise.cpp:214-259`,
+    прямые `noise_publish` в `src/app/main.cpp:6489,6976,7011,7359`.
 52. ~~`NoiseSource@src/game/noise.h:15-27` — ложные хвосты~~ — сняты `24955e7f` (2026-12-05, сносом мёртвого после щитка).
 53. ~~`henyey_greenstein_phase@shaders/volumetric_fog.glsl` — ноль вызовов~~ — снят `24955e7f` (2026-12-05, 0 вхождений в `shaders/`).
 54. ~~`giga_game` линкует `giga_audio`~~ — ребро перенесено в приложение `24955e7f` (2026-12-05; `CMakeLists.txt:301-309,603`: `giga_game` линкует только `giga_core`, `gigahrush2` линкует `giga_game` и `giga_audio`).
-55. Текст стены изотропии в `src/game/floor_gen.cpp:88-92` называет единственным блокером лифт; X/Y-этаж
-    сломает ещё AABB по Z, покраску стен, туман `pos.xy`, yaw антуража, глаз камеры. Живо на `origin/main`.
-56. Глифа ₽ нет в диапазонах шрифта `src/render/imgui_layer.cpp:117-128` (`kExtraRanges` без `0x20BD`, `AddText` без `₽`; знак в коде 7 раз). Живо на `origin/main`.
+55. Текст стены изотропии в `src/game/floor_gen.cpp:87-92` уже перечисляет все реальные блокеры X/Y-этажа
+    (`stamp_lift_pillars`, `stamp_lift_protection`, `kFloorArrivalCoord` по Z, AABB тел по Z, покраска стен, туман `pos.xy`, yaw антуража, `CameraTag::eyeOffset`). Ложь в тексте снята; неготовность X/Y-этажей открыта.
+56. ~~Глифа ₽ нет в диапазонах шрифта `src/render/imgui_layer.cpp:117-128`~~ — **ЗАКРЫТО** (сверено 2026-12-06): в `kExtraRanges@src/render/imgui_layer.cpp:125` добавлен диапазон `0x20A0, 0x20CF` (включает `₽` `U+20BD`).
+57. ~~D3 / V-11: двойной CRT `ImGuiLayer::draw_crt_overlay`~~ — **СНЕСЕНО** (сверено 2026-12-06: 0 вхождений `draw_crt_overlay` в `src/`).

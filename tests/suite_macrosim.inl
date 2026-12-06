@@ -3,7 +3,6 @@
 
 #include "core/tick.h"
 #include "game/faction.h"
-#include "game/faction_relations.h"
 #include "game/floor_registry.h"
 #include "game/floor_spec.h"
 #include "game/macro_sim.h"
@@ -18,9 +17,7 @@ static void test_macrosim_all() {
     static_assert(kMacroPeriodTicks * static_cast<std::uint32_t>(kSimStepMs) == 2000u,
                   "and it is EXACT, because kSimStepMs is exactly 8 ms at 125 Hz");
 
-    // Fold a whole pool plus the macro clock into one word. FNV-1a: order-sensitive,
-    // and every column that a tick can touch goes in, so a divergence anywhere shows.
-    auto digest = [](NpcPool& p, const MacroSim& s, bool withRel) -> std::uint64_t {
+    auto digest = [](NpcPool& p, const MacroSim& s) -> std::uint64_t {
         std::uint64_t h = 1469598103934665603ull;
         auto fold = [&h](std::uint64_t v) {
             h ^= v;
@@ -36,7 +33,6 @@ static void test_macrosim_all() {
             fold(p.age(id));
             fold(p.sex(id));
             fold(p.level(id));
-            // Through uint16_t so a negative label folds as its exact bit pattern.
             fold(static_cast<std::uint16_t>(p.floor(id)));
             fold(p.faction(id));
             fold(static_cast<std::uint16_t>(p.hp(id)));
@@ -44,15 +40,6 @@ static void test_macrosim_all() {
             fold(p.cx(id));
             fold(p.cy(id));
             fold(p.cz(id));
-            if (!withRel) continue;
-            // Only when the social pass ran: relations() is a DEMAND column and the
-            // first call materializes 128 B/row ([npc_pool.h]).
-            const std::array<Relationship, kRelSlots>& row = p.relations(id);
-            for (int sl = 0; sl < kRelSlots; ++sl) {
-                const std::size_t si = static_cast<std::size_t>(sl);
-                fold(row[si].target);
-                fold(static_cast<std::uint16_t>(row[si].affinity));
-            }
         }
         return h;
     };
@@ -120,17 +107,13 @@ static void test_macrosim_all() {
     }
 
     { // ---- 2. determinism, and the seed knob is actually live ----
-        FactionRelations rel = kBaseFactionMatrix;
         MacroParams p{};
-        p.migrateRatePerYear = 4.0f;        // heavy, so journeys start every tick
+        p.migrateRatePerYear = 4.0f;
         p.migrateRecordsPerTick = 256;
-        p.socialFormRatePerYear = 8.0f;     // heavy, so the graph really grows
-        p.socialRecordsPerTick = 256;
 
         std::uint64_t dA = 0;
         std::uint64_t dB = 0;
-        std::uint32_t edgesA = 0;
-        { // two pools, independently built, ticked in lockstep
+        {
             NpcPool a;
             NpcPool b;
             a.init();
@@ -150,25 +133,21 @@ static void test_macrosim_all() {
             CHECK(sa.floor_count() == 5u);
 
             for (int t = 0; t < 40; ++t) {
-                const MacroStats x = sa.step(a, p, &rel);
-                const MacroStats y = sb.step(b, p, &rel);
-                edgesA += x.socialEdges;
-                // Every published tally must agree, not just the final state.
+                const MacroStats x = sa.step(a, p);
+                const MacroStats y = sb.step(b, p);
                 if (x.living != y.living || x.deaths != y.deaths ||
                     x.births != y.births || x.departures != y.departures ||
-                    x.arrivals != y.arrivals || x.inTransit != y.inTransit ||
-                    x.socialEdges != y.socialEdges) {
+                    x.arrivals != y.arrivals || x.inTransit != y.inTransit) {
                     CHECK(false);
                     break;
                 }
             }
-            dA = digest(a, sa, /*withRel=*/true);
-            dB = digest(b, sb, /*withRel=*/true);
+            dA = digest(a, sa);
+            dB = digest(b, sb);
         }
         CHECK(dA == dB);
-        CHECK(edgesA > 0u);   // the run has to have DONE something to be worth pinning
 
-        { // a different seed must produce a different society
+        {
             NpcPool c;
             c.init();
             for (int i = 0; i < 5; ++i) {
@@ -179,12 +158,11 @@ static void test_macrosim_all() {
             sc.set_floors(kStack, 5u);
             MacroParams q = p;
             q.seed = p.seed ^ 0x5bd1e995u;
-            for (int t = 0; t < 40; ++t) (void)sc.step(c, q, &rel);
-            CHECK(digest(c, sc, /*withRel=*/true) != dA);
+            for (int t = 0; t < 40; ++t) (void)sc.step(c, q);
+            CHECK(digest(c, sc) != dA);
         }
-        std::printf("    macrosim: 40 ticks x 2000 records, %u edges formed, "
-                    "digest 0x%016llx reproduced exactly\n",
-                    edgesA, static_cast<unsigned long long>(dA));
+        std::printf("    macrosim: 40 ticks x 2000 records, digest 0x%016llx reproduced exactly\n",
+                    static_cast<unsigned long long>(dA));
     }
 
     { // ---- 3. migration is BOUNDED: the same work at 20x the population ----
@@ -312,89 +290,6 @@ static void test_macrosim_all() {
                     dep, arr, negatives, positives, offOrigin);
     }
 
-    { // ---- 5. the social graph is faction-consistent, co-floor and duplicate-free --
-        FactionRelations rel = kBaseFactionMatrix;
-        FloorSpec pureCit{};
-        pureCit.kind = FloorKind::Padic;
-        pureCit.name = "citizens";
-        pureCit.population = 400;
-        pureCit.factionMix[0] = 1;
-        pureCit.hostility = 0.0f;
-        pureCit.minAge = 20;
-        pureCit.maxAge = 40;
-
-        FloorSpec mixed = pureCit;
-        mixed.name = "citizens+wild";
-        mixed.factionMix[static_cast<std::size_t>(Faction::Wild)] = 1;
-
-        NpcPool pool;
-        pool.init();
-        (void)seed_floor_from_spec(pool, 0, pureCit, 4001u);
-        const NpcId mixedFirst = pool.count();
-        (void)seed_floor_from_spec(pool, -14, mixed, 4002u);
-        CHECK(pool.count() == 800u);
-
-        MacroSim sim;
-        sim.init();
-        MacroParams p{};
-        p.maxAge = 255;
-        p.mortalityPeak = 0.0f;
-        p.socialRecordsPerTick = 256;
-        p.socialFormRatePerYear = 20.0f;
-
-        { // off unless BOTH the rate and a matrix are supplied
-            MacroSim probe;
-            probe.init();
-            const MacroStats noMatrix = probe.step(pool, p, nullptr);
-            CHECK(noMatrix.socialEdges == 0u);
-            MacroParams zero = p;
-            zero.socialFormRatePerYear = 0.0f;
-            const MacroStats noRate = probe.step(pool, zero, &rel);
-            CHECK(noRate.socialEdges == 0u);
-        }
-
-        std::uint32_t edges = 0;
-        for (int t = 0; t < 40; ++t) edges += sim.step(pool, p, &rel).socialEdges;
-        CHECK(edges > 100u);   // enough of a graph for the checks below to mean anything
-
-        int warmOnPure = 0;
-        int coldOnPure = 0;
-        int negativeOnMixed = 0;
-        int total = 0;
-        int staleEdges = 0;
-        bool wellFormed = true;
-        for (NpcId id = 0; id < pool.count(); ++id) {
-            const std::array<Relationship, kRelSlots>& row = pool.relations(id);
-            for (int s = 0; s < kRelSlots; ++s) {
-                const std::size_t si = static_cast<std::size_t>(s);
-                const NpcId tgt = row[si].target;
-                if (tgt == kInvalidNpc) continue;
-                ++total;
-                if (!social_edge_live(pool, row[si])) ++staleEdges;
-                if (tgt == id) wellFormed = false;                       // no self-edge
-                if (tgt >= pool.count()) wellFormed = false;             // no dangling
-                if (pool.floor(tgt) != pool.floor(id)) wellFormed = false; // co-floor
-                if (row[si].affinity < kSocialAffinityMin ||
-                    row[si].affinity > kSocialAffinityMax) wellFormed = false;
-                for (int o = 0; o < s; ++o)                              // no duplicate
-                    if (row[static_cast<std::size_t>(o)].target == tgt) wellFormed = false;
-                if (id < mixedFirst) {
-                    if (row[si].affinity > 0) ++warmOnPure; else ++coldOnPure;
-                } else if (row[si].affinity < 0) {
-                    ++negativeOnMixed;
-                }
-            }
-        }
-        CHECK(wellFormed);
-        CHECK(total > 0);
-        CHECK(staleEdges == 0);   // nobody died, so the check must clear all of them
-        CHECK(coldOnPure == 0);
-        CHECK(warmOnPure > 0);
-        CHECK(negativeOnMixed > 0);
-        std::printf("    macrosim: %d edges (%d stale) — pure-Citizen floor %d warm / "
-                    "%d cold, Citizen+Wild floor %d hostile-leaning\n",
-                    total, staleEdges, warmOnPure, coldOnPure, negativeOnMixed);
-    }
 
     { // ---- 6. the reserve floor stops births, and SAYS it stopped them ----
         NpcPool pool;
@@ -448,138 +343,5 @@ static void test_macrosim_all() {
         CHECK(sim.floor_count() == 0u);     // and migration is off again
     }
 
-    { // ---- 8. a RECYCLED relationship target is DROPPED, not followed ----
-        static_assert(sizeof(Relationship) == 8,
-                      "the generation went into the existing pad, so the widest column "
-                      "in the pool did not grow by a byte");
 
-        FactionRelations rel = kBaseFactionMatrix;
-        NpcPool pool;
-        pool.init();
-        pool.set_recycling(true);
-        CHECK(pool.recycling());
-        CHECK(seed_floor_population(pool, 0, 2u, 8801u) != kInvalidNpc);
-        CHECK(pool.count() == 2u);
-        const NpcId a = 0;
-        const NpcId b = 1;
-        CHECK(pool.floor(a) == 0 && pool.floor(b) == 0);
-
-        MacroSim sim;
-        sim.init();
-        MacroParams p{};
-        p.maxAge = 255;                   // nobody reaches the ceiling
-        p.mortalityPeak = 0.0f;           // and no curve death either, so the ONLY thing
-                                          //   that ever enters the free list is my kill
-        p.socialRecordsPerTick = 8;       // > count(), so both records are visited
-        p.socialFormRatePerYear = 60.0f;  // 60*7/365 = 1.15 -> every visit attempts
-
-        std::uint32_t edges = 0;
-        for (int t = 0; t < 8; ++t) {
-            const MacroStats st = sim.step(pool, p, &rel);
-            CHECK(st.deaths == 0u);
-            CHECK(st.births == 0u);
-            CHECK(st.socialStaleDropped == 0u);   // nothing is stale yet
-            edges += st.socialEdges;
-        }
-        CHECK(edges > 0u);                 // the pass really wrote the graph
-        CHECK(pool.free_slots() == 0u);    // ...and the queue is empty, so the kill below
-        CHECK(pool.recycled() == 0u);      //    is the next slot spawn() hands out
-
-        int slot = -1;
-        for (int s = 0; s < kRelSlots; ++s) {
-            if (pool.relations(a)[static_cast<std::size_t>(s)].target == b) slot = s;
-        }
-        CHECK(slot >= 0);
-        const Relationship edge = pool.relations(a)[static_cast<std::size_t>(slot)];
-        CHECK(social_edge_live(pool, edge));
-        CHECK(social_edge_target(pool, edge) == b);
-        const std::uint16_t stampedGen = npc_handle_gen(social_edge_handle(edge));
-        CHECK(stampedGen == pool.generation(b));
-
-        // ---- b dies the way NOTHING reports: in a sweep, with no event published ----
-        pool.kill(b);
-        CHECK(!social_edge_live(pool, edge));   // death alone already invalidates it
-        const NpcId newborn = pool.spawn();
-        CHECK(newborn == b);                    // the ABA happened, not hypothetically
-        CHECK(pool.recycled() == 1u);           // out of the free list, not off the tail
-        CHECK(pool.alive(newborn));             // and the stored id reads as LIVING again
-
-        // THE A/B, on one state instead of two builds: the predicate this code used
-        // before the stamp says FOLLOW, the generation-checked one says DROP.
-        const bool bareIdWouldFollow = pool.valid(edge.target) && pool.alive(edge.target);
-        CHECK(bareIdWouldFollow);                                // the bug, reproduced
-        CHECK(!social_edge_live(pool, edge));                    // the fix
-        CHECK(social_edge_target(pool, edge) == kInvalidNpc);     // reads as ABSENT
-        CHECK(pool.generation(newborn) != stampedGen);            // what an id cannot see
-        CHECK(edge.target == newborn);          // ...and the raw field DOES still match,
-        Relationship fresh{};
-        social_edge_set(fresh, pool, newborn, static_cast<std::int16_t>(7));
-        CHECK(social_edge_live(pool, fresh));
-        CHECK(social_edge_target(pool, fresh) == newborn);
-        social_edge_clear(fresh);
-        CHECK(fresh.target == kInvalidNpc);     // a blank edge, not eight zero bytes
-        CHECK(social_edge_target(pool, fresh) == kInvalidNpc);
-
-        std::printf("    macrosim: edge %u->%u formed at gen %u; the slot was recycled "
-                    "into a newborn at gen %u — a bare id still reads alive=%d "
-                    "(affinity %d would have been followed), the stamp drops it\n",
-                    static_cast<unsigned>(a), static_cast<unsigned>(b),
-                    static_cast<unsigned>(stampedGen),
-                    static_cast<unsigned>(pool.generation(newborn)),
-                    bareIdWouldFollow ? 1 : 0, static_cast<int>(edge.affinity));
-
-        pool.set_floor(newborn, 0);
-        std::uint32_t dropped = 0;
-        std::uint32_t edges2 = 0;
-        for (int t = 0; t < 8; ++t) {
-            const MacroStats st = sim.step(pool, p, &rel);
-            dropped += st.socialStaleDropped;
-            edges2 += st.socialEdges;
-        }
-        CHECK(dropped > 0u);
-        CHECK(edges2 > 0u);    // ...and replaced by a real edge to the person there now
-
-        int naming = 0;
-        int liveToNewborn = 0;
-        for (int s = 0; s < kRelSlots; ++s) {
-            const Relationship& e = pool.relations(a)[static_cast<std::size_t>(s)];
-            if (e.target != newborn) continue;
-            ++naming;
-            if (!social_edge_live(pool, e)) continue;
-            ++liveToNewborn;
-            CHECK(npc_handle_gen(social_edge_handle(e)) == pool.generation(newborn));
-        }
-        CHECK(naming == 1);
-        CHECK(liveToNewborn == 1);
-
-        // Nothing anywhere in the pool is left resolving to a stranger.
-        int total = 0;
-        int stale = 0;
-        bool allSound = true;
-        for (NpcId id = 0; id < pool.count(); ++id) {
-            for (int s = 0; s < kRelSlots; ++s) {
-                const Relationship& e = pool.relations(id)[static_cast<std::size_t>(s)];
-                if (e.target == kInvalidNpc) continue;
-                ++total;
-                const NpcId tgt = social_edge_target(pool, e);
-                if (tgt == kInvalidNpc) { ++stale; continue; }  // correctly absent
-                if (tgt == id) allSound = false;                // no self-edge
-                if (!pool.alive(tgt)) allSound = false;
-                if (pool.generation(tgt) != npc_handle_gen(social_edge_handle(e)))
-                    allSound = false;
-            }
-        }
-        CHECK(allSound);
-        CHECK(total > 0);
-        std::printf("    macrosim: %u stale edge(s) reclaimed, %u re-formed; %d edge(s) "
-                    "held, %d still stale, every live one generation-matched; "
-                    "Relationship %u B (%u B id + %u B affinity + %u B gen), rel_ %u B/row"
-                    " unchanged\n",
-                    dropped, edges2, total, stale,
-                    static_cast<unsigned>(sizeof(Relationship)),
-                    static_cast<unsigned>(sizeof(NpcId)),
-                    static_cast<unsigned>(sizeof(std::int16_t)),
-                    static_cast<unsigned>(sizeof(std::uint16_t)),
-                    static_cast<unsigned>(sizeof(Relationship) * kRelSlots));
-    }
 }

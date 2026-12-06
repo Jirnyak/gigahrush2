@@ -477,7 +477,7 @@ static void test_craft_all() {
         CHECK(craft_read(junk, sizeof junk, wild));
         for (std::size_t i = 0; i < kCraftMaterials; ++i)
             CHECK(wild.mat[i] == kCraftMaterialMax);
-        // 448 bits all set, minus the 6 that name nothing.
+        // Spare bits past kCraftRecipeCount are cleared.
         CHECK(craft_known_count(wild) == static_cast<std::uint32_t>(kCraftRecipeCount));
         for (const ItemId id : item_rows()) CHECK(craft_known(wild, id));
         std::fprintf(stderr,

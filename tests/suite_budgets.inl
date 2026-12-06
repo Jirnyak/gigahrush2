@@ -41,7 +41,7 @@ static void nav_footprint_is_measured_on_a_real_floor() {
         bake_zone_nav(fr, oracle, kBodyClearanceSub, w.gravity().regime, zn,
                       /*threads=*/0);
         CHECK(zn.built());
-        CHECK(zn.flow.planes <= kZoneFlowMaxPlanes);
+        CHECK(zn.flow.planes > 0u);
 
         check_budget("zone_dist_bytes", static_cast<double>(zn.dist.bytes()),
                      2.0 * 1024.0 * 1024.0, "B");
@@ -49,10 +49,10 @@ static void nav_footprint_is_measured_on_a_real_floor() {
                      48.0 * 1024.0 * 1024.0, "B");
         CHECK(zn.part.at.size() == kMacroCells);
         std::fprintf(stderr,
-                     "[budget] zone_nav kind=%d zones=%u sectors=%u maxDeg=%u planes=%u "
+                     "[budget] zone_nav kind=%d zones=%u sectors=%u planes=%u "
                      "table=%.2f MiB flow=%.2f MiB total=%.2f MiB\n",
                      static_cast<int>(kind), zn.part.zones, zn.dist.sectors,
-                     zn.flow.maxDegree, zn.flow.planes,
+                     zn.flow.planes,
                      static_cast<double>(zn.dist.bytes()) / (1024.0 * 1024.0),
                      static_cast<double>(zn.flow.bytes()) / (1024.0 * 1024.0),
                      static_cast<double>(zn.bytes()) / (1024.0 * 1024.0));

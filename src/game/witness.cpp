@@ -1,14 +1,12 @@
 #include "game/witness.h"
 
-#include <cmath>
-#include <cstdio>
-
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/combat.h"
 #include "game/embody.h"
 #include "game/noise.h"
+#include "game/sound_field.h"
 #include "world/los.h"
 #include "world/types.h"
 #include "world/world.h"
@@ -32,12 +30,12 @@ constexpr int kRepDecayShift = 8;
 WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
                          EventBus& bus, FloorRooms& rooms, Chronicle& chron,
                          const World& world, LayerId layer, std::int16_t floor,
-                         std::uint64_t tick) {
+                         std::uint64_t tick, const SoundField* sound,
+                         const SubField<CellType>* subMat) {
     WitnessTick out;
     // «Верх» глаза свидетеля — кадр гравитации слоя (Ш2б: глаз один).
     const GravityFrame gf = steer_frame_of(&world.gravity());
 
-    // Выцветание — секундный каданс, независимо от деяний.
     if (tick % static_cast<std::uint64_t>(kSimHz) == 0) {
         for (RoomRecord& rec : rooms.records) {
             if (rec.rep == 0) continue;
@@ -101,6 +99,10 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         bool rowSeen[kRelFactionCount] = {};
         bool anyWitness = false;
         const float hearM = static_cast<float>(kVerbHearM[verb]);
+        const float hearCap = hearM < kNoiseRadiusCap ? hearM : kNoiseRadiusCap;
+        const float hearR2 = hearCap * hearCap;
+        const float sightR2 = kWitnessSightM * kWitnessSightM;
+        const bool useSoundField = sound != nullptr && sound->built();
         auto view = reg.view<const NpcRef, const Transform>();
         for (auto w : view) {
             if (w == actor) continue;
@@ -114,12 +116,20 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             // Режем лишь при anyWitness: деяние при одних своих всё равно замечено — репутация места
             if (anyWitness && (rowW == rowA || rowSeen[rowW])) continue;
 
-            const float dist = std::sqrt(wrap_dist2(tr.pos, deedPos,
-                                                    kWorldExtent));
-            bool perceived = hearM > 0.0f &&
-                             dist <= (hearM < kNoiseRadiusCap ? hearM
-                                                              : kNoiseRadiusCap);
-            if (!perceived && dist <= kWitnessSightM) {
+            const float dist2 = wrap_dist2(tr.pos, deedPos, kWorldExtent);
+            if (dist2 > hearR2 && dist2 > sightR2) continue;
+
+            bool perceived = false;
+            if (hearCap > 0.0f && dist2 <= hearR2) {
+                if (useSoundField) {
+                    perceived = sound_eval_point(*sound, world.grid(), subMat,
+                                                 deedPos, tr.pos, hearCap, 1.0f)
+                                    .audible;
+                } else {
+                    perceived = true;
+                }
+            }
+            if (!perceived && dist2 <= sightR2) {
                 // Глаз свидетеля — один на движок (`body_eye`, Ш2б).
                 const AABB* box = reg.try_get<const AABB>(w);
                 const vec3 eye = box != nullptr
@@ -143,12 +153,10 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             if (hasVictim && rel.at(rowW, rowV) < 0) continue;
 
             int delta = kVerbRelDelta[verb];
-            // Своя территория: свидетель из фракции собственника комнаты.
             if (rec != nullptr && rec->owner >= 1 &&
                 rec->owner <= kSocietyCount &&
                 static_cast<std::uint8_t>(rec->owner - 1) == rowW)
                 delta = delta * kVerbTurfMultE3[verb] / 1000;
-            // Своя жертва: жертва из фракции свидетеля.
             if (hasVictim && rowV == rowW)
                 delta = delta * kVerbVictimMultE3[verb] / 1000;
             if (delta == 0) continue;

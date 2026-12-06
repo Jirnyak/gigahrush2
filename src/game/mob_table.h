@@ -92,16 +92,19 @@ inline std::span<const EffectId> mob_hit_effects(std::uint8_t kind) {
 }
 
 inline const MobDef& mob_def(MobKind k) {
-    return kMobTable[static_cast<std::size_t>(k)];
+    const std::size_t i = static_cast<std::size_t>(k);
+    return kMobTable[i < kMobKindCount ? i : 0u];
 }
 inline const char* mob_name(MobKind k) {
-    return kMobNames[static_cast<std::size_t>(k)];
+    const std::size_t i = static_cast<std::size_t>(k);
+    return i < kMobKindCount ? kMobNames[i] : "?";
 }
 
 extern const std::array<const char*, kMobKindCount> kMobTokens;
 
 inline const char* mob_token(MobKind k) {
-    return kMobTokens[static_cast<std::size_t>(k)];
+    const std::size_t i = static_cast<std::size_t>(k);
+    return i < kMobKindCount ? kMobTokens[i] : "?";
 }
 
 MobKind mob_kind_from_token(const char* token);

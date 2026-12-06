@@ -5,7 +5,428 @@
 #include "game/look.h"
 #include "game/noise.h"
 #include "game/perceive.h"
-#include "game/perceive.h"
+
+namespace sound_field_detail {
+
+inline bool near_eq(float a, float b, float eps = 1e-3f) {
+    return std::fabs(a - b) <= eps;
+}
+
+struct TwoRoomScene {
+    World w;
+    FloorRooms fr;
+    MaskGroup door;
+    ClearanceField clear;
+    SoundField sf;
+    const SubField<CellType>* subMat = nullptr;
+    vec3 srcPos{47.0f, 43.0f, 20.9f};
+    vec3 dstPos{55.0f, 43.0f, 20.9f};
+    vec3 doorCentre{51.0f, 47.0f, 21.0f};
+};
+
+inline void build_two_room_scene(TwoRoomScene& s) {
+    rooms_reset(s.fr);
+    for (int z = 9; z <= 12; ++z)
+        for (int y = 19; y <= 25; ++y)
+            for (int x = 21; x <= 29; ++x)
+                s.w.grid().fill_cell(x, y, z, kMatConcrete);
+
+    for (int z = 10; z <= 11; ++z)
+        for (int y = 20; y <= 24; ++y) {
+            for (int x = 22; x <= 24; ++x) s.w.grid().clear_cell(x, y, z);
+            for (int x = 26; x <= 28; ++x) s.w.grid().clear_cell(x, y, z);
+        }
+    s.w.grid().clear_cell(25, 23, 10);
+
+    const RoomBox r1{22, 20, 10, 3, 5, 2};
+    const RoomBox r2{26, 20, 10, 3, 5, 2};
+    CHECK(room_declare(s.fr, &r1, 1, 0u, 0u) == 1);
+    CHECK(room_declare(s.fr, &r2, 1, 0u, 0u) == 2);
+
+    SubMask leaf;
+    for (int sz = 0; sz < kSubDim; ++sz)
+        for (int sy = 0; sy < kSubDim; ++sy) {
+            leaf.set(sub_bit(3, sy, sz));
+            leaf.set(sub_bit(4, sy, sz));
+        }
+    s.door.props = kMaskDoor;
+    s.door.mat = kMatDoorSteel;
+    s.door.cells.push_back(
+        MaskCell{static_cast<std::uint32_t>(macro_index(25, 23, 10)), leaf});
+    s.door.centre = s.doorCentre;
+
+    Registry doorReg;
+    std::vector<std::uint32_t> dirty;
+    CHECK(door_close(s.w, s.door, doorReg, 0, dirty));
+    CHECK(door_closed(s.w, s.door));
+
+    s.clear.build(s.w.grid());
+    CHECK(s.clear.built());
+    s.subMat = s.w.subfields().find<CellType>(kSubMaterialName);
+    CHECK(s.subMat != nullptr);
+    bake_sound_field(s.fr, s.clear, s.w.grid(), &s.door, 1, s.sf, s.subMat);
+    CHECK(s.sf.built());
+}
+
+} // namespace sound_field_detail
+
+static void test_sound_mass_law_and_materials() {
+    using namespace sound_field_detail;
+
+    World w;
+    SoundField emptySf;
+    const vec3 src{23.0f, 21.0f, 3.0f};
+    const vec3 dst{27.0f, 21.0f, 3.0f};
+
+    w.grid().fill_cell(12, 10, 1, kMatConcrete);
+    const SoundMassRay rayConcrete =
+        sound_trace_mass(w.grid(), nullptr, src, dst);
+    CHECK(near_eq(rayConcrete.directDistM, 4.0f, 1e-2f));
+    CHECK(near_eq(rayConcrete.solidMetres, 2.0f, 1e-2f));
+    CHECK(rayConcrete.surfaceMassKgM2 > 4700.0f &&
+          rayConcrete.surfaceMassKgM2 <= kAcousticMassCapKgM2);
+    CHECK(rayConcrete.hitLiquidBoundary == 0u);
+
+    const SoundEval evConcrete =
+        sound_eval_point(emptySf, w.grid(), nullptr, src, dst, 24.0f, 1.0f);
+    CHECK(!evConcrete.audible);
+    CHECK(!evConcrete.viaAir);
+    CHECK(evConcrete.gain01 == 0.0f);
+    CHECK(evConcrete.effectiveDistM > 24.0f);
+
+    w.grid().clear_cell(12, 10, 1);
+    for (int sz = 0; sz < kSubDim; ++sz)
+        for (int sy = 0; sy < kSubDim; ++sy) {
+            w.grid().mask(12, 10, 1).set(sub_bit(3, sy, sz));
+            set_sub_material(w, 12, 10, 1, 3, sy, sz, kMatGlass);
+        }
+    const SubField<CellType>* subMat =
+        w.subfields().find<CellType>(kSubMaterialName);
+    CHECK(subMat != nullptr);
+    CHECK(kMatLightPass[kMatGlass] != 0);
+
+    const SoundMassRay rayGlass =
+        sound_trace_mass(w.grid(), subMat, src, dst);
+    CHECK(near_eq(rayGlass.solidMetres, 0.25f, 1e-2f));
+    CHECK(rayGlass.surfaceMassKgM2 > 210.0f &&
+          rayGlass.surfaceMassKgM2 < 230.0f);
+    CHECK(rayGlass.surfaceMassKgM2 < rayConcrete.surfaceMassKgM2);
+
+    const SoundEval evGlass =
+        sound_eval_point(emptySf, w.grid(), subMat, src, dst, 24.0f, 1.0f);
+    CHECK(evGlass.audible);
+    CHECK(evGlass.gain01 > 0.0f);
+    CHECK(evGlass.cutoffHz < 20000.0f);
+    CHECK(evGlass.cutoffHz > evConcrete.cutoffHz);
+
+    w.grid().set_cell(20, 10, 1, kMatWater);
+    const vec3 airA{39.0f, 21.0f, 3.0f};
+    const vec3 watB{40.1f, 21.0f, 3.0f};
+    const vec3 watC{41.9f, 21.0f, 3.0f};
+    const vec3 airD{43.0f, 21.0f, 3.0f};
+
+    const SoundMassRay airToWater =
+        sound_trace_mass(w.grid(), subMat, airA, watB);
+    CHECK(airToWater.hitLiquidBoundary == 1u);
+    CHECK(airToWater.surfaceMassKgM2 >= kAcousticLiquidIfaceKgM2);
+    CHECK(airToWater.surfaceMassKgM2 < kAcousticLiquidIfaceKgM2 + 150.0f);
+
+    const SoundMassRay waterToAir =
+        sound_trace_mass(w.grid(), subMat, watC, airD);
+    CHECK(waterToAir.hitLiquidBoundary == 1u);
+    CHECK(waterToAir.surfaceMassKgM2 >= kAcousticLiquidIfaceKgM2);
+    CHECK(waterToAir.surfaceMassKgM2 < kAcousticLiquidIfaceKgM2 + 50.0f);
+
+    const SoundMassRay inWater = sound_trace_mass(
+        w.grid(), subMat, vec3{40.25f, 21.0f, 3.0f}, vec3{41.25f, 21.0f, 3.0f});
+    CHECK(inWater.hitLiquidBoundary == 0u);
+    CHECK(inWater.surfaceMassKgM2 > 45.0f && inWater.surfaceMassKgM2 < 55.0f);
+}
+
+static void test_sound_door_and_breach_portal() {
+    using namespace sound_field_detail;
+
+    TwoRoomScene s;
+    build_two_room_scene(s);
+
+    const SoundEval evClosed = sound_eval_point(
+        s.sf, s.w.grid(), s.subMat, s.srcPos, s.dstPos, 24.0f, 1.0f);
+    CHECK(!evClosed.viaAir);
+    CHECK(!evClosed.audible);
+
+    std::vector<std::uint32_t> dirty;
+    door_open(s.w, s.door, dirty);
+    CHECK(!door_closed(s.w, s.door));
+    CHECK(sound_field_sync_doors(s.sf, s.w.grid(), s.subMat, &s.door, 1) > 0u);
+
+    const SoundEval evOpen = sound_eval_point(
+        s.sf, s.w.grid(), s.subMat, s.srcPos, s.dstPos, 24.0f, 1.0f);
+    CHECK(evOpen.audible);
+    CHECK(evOpen.viaAir);
+    CHECK(near_eq(evOpen.apparentPos.x, s.doorCentre.x, 1e-3f));
+    CHECK(near_eq(evOpen.apparentPos.y, s.doorCentre.y, 1e-3f));
+    CHECK(near_eq(evOpen.apparentPos.z, s.doorCentre.z, 1e-3f));
+
+    s.w.grid().clear_cell(25, 21, 10);
+    s.clear.patch(s.w.grid(), 25, 21, 10);
+    const std::uint32_t breachCi =
+        static_cast<std::uint32_t>(macro_index(25, 21, 10));
+    CHECK(sound_field_patch_cells(s.sf, s.w.grid(), s.clear, &breachCi, 1,
+                                  &s.door, 1, s.subMat) > 0u);
+    CHECK(s.sf.dynamicCount > 0u);
+
+    const SoundEval evBreach = sound_eval_point(
+        s.sf, s.w.grid(), s.subMat, s.srcPos, s.dstPos, 24.0f, 1.0f);
+    CHECK(evBreach.audible);
+    CHECK(evBreach.viaAir);
+    CHECK(evBreach.effectiveDistM < evOpen.effectiveDistM);
+    CHECK(evBreach.effectiveDistM < 9.0f);
+}
+
+static void test_sound_perceive_steers_to_portal() {
+    using namespace sound_field_detail;
+
+    TwoRoomScene s;
+    build_two_room_scene(s);
+
+    Registry reg;
+    NpcPool pool;
+    pool.init();
+    FactionRelations rel = kBaseFactionMatrix;
+    NoiseField nf;
+    ZoneNav zn;
+    zone_fixture::arm_zones_one(zn);
+
+    const NpcId pid = pool.spawn();
+    pool.height_mm(pid) = 1750;
+    const Entity shooter = embody_as_player(reg, pool, pid, 0);
+    CHECK(shooter != entt::null);
+    reg.get<Transform>(shooter).pos = s.srcPos;
+
+    Inventory& inv = pool.inventory(pid);
+    ItemId gun = kInvalidItem;
+    const RangedDef* def = nullptr;
+    for (const ItemId id : item_rows()) {
+        if (def) break;
+        const RangedDef* d = ranged_for_item(id);
+        if (d && d->dmg >= 100) {
+            gun = id;
+            def = d;
+        }
+    }
+    CHECK(def != nullptr);
+    if (def == nullptr) return;
+    inv.slots[0] = ItemSlot{gun, 1};
+    inv.slots[1] = ItemSlot{def->ammo, 40};
+    equip_item(inv, reg.get<Equipped>(shooter), 0);
+    reg.emplace_or_replace<PlayerRanged>(
+        shooter, PlayerRanged{{GunHand{def->magazine, gun}, GunHand{}}, 0, 0});
+
+    const Entity mob = reg.create();
+    reg.emplace<Transform>(mob, Transform{s.dstPos, 0});
+    reg.emplace<Velocity>(mob, Velocity{});
+    reg.emplace<MobRef>(
+        mob, MobRef{static_cast<std::uint8_t>(MobKind::Zombie), 1, 40, 40});
+    reg.emplace<Look>(mob, Look{vec3{1.0f, 0.0f, 0.0f}});
+    reg.emplace<AABB>(mob, AABB{vec3{0.4f, 0.4f, 0.9f}});
+
+    CHECK(fire_hands(reg, pool, 0, true, false, giga::kSimDt, 0, &nf) == 1u);
+    CHECK(nf.live() == 1u);
+
+    for (std::uint64_t t = 0; t < kPerceivePeriod; ++t) {
+        const PerceiveTick pt =
+            perceive_step(reg, s.w.grid(), nf, pool, foe_masks(rel), 0, t,
+                          nullptr, &zn, &s.sf, s.subMat);
+        CHECK(pt.sawFoe == 0u);
+        CHECK(pt.heard == 0u);
+        CHECK(pt.claimNoise == 0u);
+        CHECK(reg.try_get<Steer>(mob) == nullptr);
+    }
+
+    std::vector<std::uint32_t> dirty;
+    door_open(s.w, s.door, dirty);
+    CHECK(sound_field_sync_doors(s.sf, s.w.grid(), s.subMat, &s.door, 1) > 0u);
+
+    const vec3 toDoor = wrap_delta3(s.dstPos, s.doorCentre, kWorldExtent);
+    const GravityFrame gf = steer_frame_of(nullptr);
+    std::uint32_t steered = 0u;
+    for (std::uint64_t t = kPerceivePeriod; t < 2u * kPerceivePeriod; ++t) {
+        noise_step(nf, kSimStepMs);
+        const PerceiveTick pt =
+            perceive_step(reg, s.w.grid(), nf, pool, foe_masks(rel), 0, t,
+                          nullptr, &zn, &s.sf, s.subMat);
+        const GuideTick gt =
+            guide_step(reg, zn, 0, t, nullptr, &s.w.grid());
+        look_step(reg, 0, gf, t);
+        CHECK(pt.sawFoe == 0u);
+        CHECK(gt.bogus == 0u);
+        CHECK(gt.unresolved == 0u);
+        CHECK(gt.foreign == 0u);
+        if (pt.claimNoise != 0u) {
+            ++steered;
+            const Senses* sen = reg.try_get<Senses>(mob);
+            CHECK(sen != nullptr);
+            if (sen != nullptr) {
+                CHECK(sen->foe == entt::null);
+                CHECK(sen->heardSev >= kInvestigateMinSeverity);
+            }
+            const Steer* st = reg.try_get<Steer>(mob);
+            CHECK(st != nullptr);
+            if (st != nullptr) {
+                CHECK(st->rank == SteerRank::Noise);
+                CHECK(st->target.kind == TargetKind::Dir);
+                CHECK(near_eq(st->target.dir.x, toDoor.x, 1e-3f));
+                CHECK(near_eq(st->target.dir.y, toDoor.y, 1e-3f));
+            }
+            const vec3 vel = reg.get<const Velocity>(mob).v;
+            CHECK(vel.y > 0.0f);
+            CHECK(vel.x < 0.0f);
+            const vec3 lk = reg.get<const Look>(mob).dir;
+            CHECK(lk.y > 0.0f);
+        }
+    }
+    CHECK(steered == 1u);
+}
+
+static void test_sound_witness_hearing() {
+    using namespace sound_field_detail;
+
+    TwoRoomScene s;
+    build_two_room_scene(s);
+
+    Registry reg;
+    NpcPool pool;
+    pool.init();
+    EventBus bus;
+    bus.init();
+    Chronicle chron;
+    chron.init();
+    FactionRelations rel = kBaseFactionMatrix;
+
+    const std::uint8_t kOwn = kFactionOwn;
+    const std::uint8_t kCit = static_cast<std::uint8_t>(Faction::Citizens);
+    const std::int8_t startRel = rel.at(kOwn, kCit);
+
+    const vec3 deedPos{49.0f, 45.0f, 20.9f};
+    const vec3 deedCenter{49.0f, 45.0f, 21.0f};
+    const vec3 witPos{53.0f, 45.0f, 20.9f};
+
+    const NpcId actorId = pool.spawn();
+    pool.faction(actorId) = static_cast<std::uint16_t>(Faction::Own);
+    pool.height_mm(actorId) = 1750;
+    const Entity actor = embody(reg, pool, actorId, 0);
+    CHECK(actor != entt::null);
+    reg.get<Transform>(actor).pos = deedPos;
+
+    const NpcId witId = pool.spawn();
+    pool.faction(witId) = static_cast<std::uint16_t>(Faction::Citizens);
+    pool.height_mm(witId) = 1750;
+    const Entity witness = embody(reg, pool, witId, 0);
+    CHECK(witness != entt::null);
+    reg.get<Transform>(witness).pos = witPos;
+
+    const NpcId vicId = pool.spawn();
+    pool.faction(vicId) = static_cast<std::uint16_t>(Faction::Citizens);
+    const Entity victimEnt = embody(reg, pool, vicId, 0);
+    CHECK(victimEnt != entt::null);
+    const NpcHandle victimHandle = npc_handle(vicId, pool.generation(vicId));
+    reg.destroy(victimEnt);
+    pool.kill(vicId);
+
+    const GravityFrame gf = steer_frame_of(nullptr);
+    const AABB* witBox = reg.try_get<const AABB>(witness);
+    CHECK(witBox != nullptr);
+    if (witBox == nullptr) return;
+    const vec3 eye = body_eye(witPos, witBox->half, gf);
+    CHECK(sight_blocked(s.w.grid(), eye, deedCenter));
+
+    deed_publish(bus, kVerbKill, actor, victimHandle, deedPos, 1u);
+    const WitnessTick wtClosed =
+        witness_step(reg, pool, rel, bus, s.fr, chron, s.w, 0, 0, 1u,
+                     &s.sf, s.subMat);
+    CHECK(wtClosed.deeds == 1u);
+    CHECK(wtClosed.witnessed == 0u);
+    CHECK(wtClosed.changes == 0u);
+    CHECK(wtClosed.filed == 0u);
+    CHECK(rel.at(kOwn, kCit) == startRel);
+    CHECK(s.fr.room_rep(1) == 0);
+    CHECK(chron.live() == 0u);
+    bus.clear();
+
+    std::vector<std::uint32_t> dirty;
+    door_open(s.w, s.door, dirty);
+    CHECK(!door_closed(s.w, s.door));
+    CHECK(sound_field_sync_doors(s.sf, s.w.grid(), s.subMat, &s.door, 1) > 0u);
+    CHECK(sight_blocked(s.w.grid(), eye, deedCenter));
+
+    deed_publish(bus, kVerbKill, actor, victimHandle, deedPos, 2u);
+    const WitnessTick wtOpen =
+        witness_step(reg, pool, rel, bus, s.fr, chron, s.w, 0, 0, 2u,
+                     &s.sf, s.subMat);
+    const int killDelta =
+        static_cast<int>(kVerbRelDelta[kVerbKill]) *
+        static_cast<int>(kVerbVictimMultE3[kVerbKill]) / 1000;
+    CHECK(wtOpen.deeds == 1u);
+    CHECK(wtOpen.witnessed == 1u);
+    CHECK(wtOpen.changes == 1u);
+    CHECK(wtOpen.filed == 1u);
+    CHECK(rel.at(kOwn, kCit) == static_cast<std::int8_t>(startRel + killDelta));
+    CHECK(s.fr.room_rep(1) == kVerbRepDelta[kVerbKill]);
+    CHECK(chron.live() == 1u);
+    CHECK(chron.nth(0) != nullptr && chron.nth(0)->kind == kVerbKill);
+    bus.clear();
+
+    deed_publish(bus, kVerbToilet, actor, kInvalidHandle, deedPos, 3u);
+    const WitnessTick wtSilent =
+        witness_step(reg, pool, rel, bus, s.fr, chron, s.w, 0, 0, 3u,
+                     &s.sf, s.subMat);
+    CHECK(wtSilent.deeds == 1u);
+    CHECK(wtSilent.witnessed == 0u);
+    CHECK(wtSilent.changes == 0u);
+    CHECK(chron.live() == 1u);
+    bus.clear();
+
+    Registry doorReg;
+    CHECK(door_close(s.w, s.door, doorReg, 0, dirty));
+    CHECK(door_closed(s.w, s.door));
+    CHECK(sound_field_sync_doors(s.sf, s.w.grid(), s.subMat, &s.door, 1) > 0u);
+    deed_publish(bus, kVerbKill, actor, victimHandle, deedPos, 4u);
+    const WitnessTick wtReclosed =
+        witness_step(reg, pool, rel, bus, s.fr, chron, s.w, 0, 0, 4u,
+                     &s.sf, s.subMat);
+    CHECK(wtReclosed.witnessed == 0u);
+    CHECK(wtReclosed.changes == 0u);
+    CHECK(chron.live() == 1u);
+    bus.clear();
+
+    s.w.grid().clear_cell(25, 21, 10);
+    s.clear.patch(s.w.grid(), 25, 21, 10);
+    const std::uint32_t breachCi =
+        static_cast<std::uint32_t>(macro_index(25, 21, 10));
+    CHECK(sound_field_patch_cells(s.sf, s.w.grid(), s.clear, &breachCi, 1,
+                                  &s.door, 1, s.subMat) > 0u);
+    CHECK(sight_blocked(s.w.grid(), eye, deedCenter));
+
+    deed_publish(bus, kVerbKill, actor, victimHandle, deedPos, 5u);
+    const WitnessTick wtBreach =
+        witness_step(reg, pool, rel, bus, s.fr, chron, s.w, 0, 0, 5u,
+                     &s.sf, s.subMat);
+    CHECK(wtBreach.deeds == 1u);
+    CHECK(wtBreach.witnessed == 1u);
+    CHECK(wtBreach.changes == 1u);
+    CHECK(wtBreach.filed == 1u);
+    CHECK(rel.at(kOwn, kCit) ==
+          static_cast<std::int8_t>(startRel + 2 * killDelta));
+    CHECK(chron.live() == 2u);
+    bus.clear();
+}
+
+static void test_sound_field_all() {
+    test_sound_mass_law_and_materials();
+    test_sound_door_and_breach_portal();
+    test_sound_perceive_steers_to_portal();
+    test_sound_witness_hearing();
+}
 
 static void test_noise_field_bounds() {
     NoiseField f;

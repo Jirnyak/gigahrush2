@@ -1,4 +1,12 @@
 #include "audio/audio_system.h"
+#include "core/wrap.h"
+#include "game/noise.h"
+#include "game/sound_field.h"
+#include "sim/camera.h"
+#include "world/field.h"
+#include "world/gravity.h"
+#include "world/macro_grid.h"
+#include "world/subfield.h"
 #include <SDL3/SDL.h>
 #include <cstdio>
 #include <algorithm>
@@ -53,7 +61,9 @@ void AudioSystem::shutdown() {
     mixer_.reset();
 }
 
-void AudioSystem::process_noise_events(const game::NoiseField& noiseField, LayerId activeLayer) {
+void AudioSystem::process_noise_events(const game::NoiseField& noiseField,
+                                       const vec3& listenerPos,
+                                       LayerId activeLayer) {
     if (noiseField.quiet()) return;
 
     if (noiseField.nextId <= lastProcessedNoiseId_) {
@@ -61,7 +71,7 @@ void AudioSystem::process_noise_events(const game::NoiseField& noiseField, Layer
         lastProcessedNoiseId_ = 0;
     }
 
-    uint32_t maxIdThisFrame = lastProcessedNoiseId_;
+    std::uint32_t maxIdThisFrame = lastProcessedNoiseId_;
 
     for (std::size_t i = 0; i < game::kNoiseCap; ++i) {
         const game::Noise& n = noiseField.slot[i];
@@ -74,7 +84,12 @@ void AudioSystem::process_noise_events(const game::NoiseField& noiseField, Layer
         // NoiseField lives on the active layer only; LayerId is a slot index,
         // never a logical floor number, so drop anything not matching it.
         if (n.layer != activeLayer) continue;
-        constexpr float layerGainMult = 1.0f;
+
+        const vec3 srcPos{n.x, n.y, n.z};
+        const float maxRange = n.radius + 4.0f;
+        if (wrap_dist2(listenerPos, srcPos, kWorldExtent) > maxRange * maxRange) {
+            continue;
+        }
 
         SoundId mappedSound = SoundId::None;
         switch (static_cast<game::NoiseSource>(n.source)) {
@@ -105,8 +120,9 @@ void AudioSystem::process_noise_events(const game::NoiseField& noiseField, Layer
         }
 
         if (mappedSound != SoundId::None) {
-            float gain = std::clamp(static_cast<float>(n.severity) / 5.0f, 0.2f, 1.0f) * layerGainMult;
-            mixer_.play_spatial_sound(mappedSound, vec3{n.x, n.y, n.z}, gain, kRefDistanceM, n.radius);
+            float gain = std::clamp(static_cast<float>(n.severity) / 5.0f, 0.2f, 1.0f);
+            mixer_.play_spatial_sound(mappedSound, srcPos, gain, kRefDistanceM,
+                                      n.radius, n.id);
         }
     }
 
@@ -120,7 +136,10 @@ void AudioSystem::stop_spatial() {
 void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, float listenerPitch,
                          const MacroGrid& grid, const Field<float>* dangerField,
                          const game::NoiseField& noiseField, float hudBrightness,
-                         LayerId activeLayer) {
+                         LayerId activeLayer,
+                         const game::SoundField* soundField,
+                         const SubField<CellType>* subMat,
+                         const GravityFrame* gravityFrame) {
     (void)dt;
 
     // 1. Update Geiger counter danger and radiation dose level
@@ -133,19 +152,49 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
     }
     mixer_.geiger().set_radiation(dangerSample, 0.0f);  // radDose придёт со своей системой
 
-    // 3. Update Ambient CRT whine and grid hum
+    // 2. Update Ambient CRT whine and grid hum
     mixer_.ambient().set_hud_brightness(hudBrightness);
 
-    // 4. Ingest semantic noise events into 3D spatial voices (with voxel wall attenuation)
-    process_noise_events(noiseField, activeLayer);
+    // 3. Ingest semantic noise events and evaluate through the unified SoundField judge
+    process_noise_events(noiseField, listenerPos, activeLayer);
 
-    // 5. Hardware audio streaming pump
     if (stream_ && deviceOpen_) {
+        static const game::SoundField kEmptySoundField{};
+        const game::SoundField& sf = soundField ? *soundField : kEmptySoundField;
+        for (int i = 0; i < kMaxSpatialVoices; ++i) {
+            SpatialVoice& v = mixer_.voice(i);
+            if (!v.active) continue;
+
+            game::SoundEval ev{};
+            bool usedNoise = false;
+            if (v.noiseId != 0u && !noiseField.quiet()) {
+                for (const game::Noise& n : noiseField.slot) {
+                    if (n.id == v.noiseId && n.layer == activeLayer) {
+                        ev = game::sound_eval_noise(sf, grid, subMat, n, listenerPos, 1.0f);
+                        usedNoise = true;
+                        break;
+                    }
+                }
+            }
+            if (!usedNoise) {
+                ev = game::sound_eval_point(sf, grid, subMat, v.pos, listenerPos,
+                                            v.maxDist, 1.0f);
+            }
+            v.acoustic.apparentPos = ev.apparentPos;
+            v.acoustic.gain01 = ev.audible ? ev.gain01 : 0.0f;
+            v.acoustic.cutoffHz = ev.cutoffHz;
+            v.acoustic.valid = true;
+        }
+
+        const GravityFrame gf =
+            gravityFrame ? *gravityFrame : regime_frame(GravityRegime::NegZ);
+        const CameraBasis basis = camera_basis(listenerYaw, listenerPitch, gf);
+
         constexpr int kTargetQueuedBytes = 2048 * sizeof(float) * kAudioChannels; // ~42 ms buffer
         int currentQueued = SDL_GetAudioStreamQueued(stream_);
 
         while (currentQueued < kTargetQueuedBytes) {
-            mixer_.mix_frames(renderBuffer_, kAudioBlockFrames, listenerPos, listenerYaw, listenerPitch, &grid);
+            mixer_.mix_frames(renderBuffer_, kAudioBlockFrames, listenerPos, basis);
             int pushBytes = kAudioBlockFrames * kAudioChannels * static_cast<int>(sizeof(float));
             if (!SDL_PutAudioStreamData(stream_, renderBuffer_, pushBytes)) {
                 break;

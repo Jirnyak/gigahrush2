@@ -13,16 +13,6 @@
 
 namespace giga::game {
 
-// A dropped item lying on the floor. Carries Transform + AABB + Renderable too, so
-// it renders through the existing body pass with no new render code.
-struct Pickup {
-    ItemId item = kInvalidItem;
-    // u16 like every other count ([inventory.h]): a dropped ruble stack is a
-    // pickup too, and money outgrew the byte.
-    std::uint16_t count = 1;
-    std::uint8_t condition = 255;
-};
-
 std::uint32_t loot_dead_mobs(Registry& reg, LayerId layer, int floorNumber,
                              std::uint32_t seed);
 
@@ -40,13 +30,11 @@ struct PickupTakeResult {
 PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,
                              Entity pickup, NpcId to, std::uint64_t tick);
 
-std::int16_t use_best_heal(Registry& reg, NpcPool& pool, EventBus& bus,
-                           LayerId layer, std::uint64_t tick);
+std::int16_t use_best_heal(NpcPool& pool, EventBus& bus, NpcId selfId,
+                           std::uint64_t tick);
 
-// Consume one unit of `item` (must be UseEffect::Heal with useA > 0) from the
-// camera holder's bag when injured. Returns HP restored, 0 if full or absent.
-std::int16_t use_heal_item(Registry& reg, NpcPool& pool, EventBus& bus,
-                           LayerId layer, ItemId item, std::uint64_t tick);
+std::int16_t use_heal_item(NpcPool& pool, EventBus& bus, NpcId selfId,
+                           ItemId item, std::uint64_t tick);
 
 Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
                     std::uint16_t count, std::uint8_t condition = 255);
@@ -72,7 +60,8 @@ struct CorpseLootResult {
 };
 
 CorpseLootResult loot_corpse_interact(Registry& reg, NpcPool& pool, EventBus& bus,
-                                       LayerId layer, const vec3& playerPos,
-                                       float maxReach, std::uint64_t tick);
+                                       NpcId to, LayerId layer,
+                                       const vec3& fromPos, float maxReach,
+                                       std::uint64_t tick);
 
 } // namespace giga::game

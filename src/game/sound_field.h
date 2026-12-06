@@ -1,0 +1,172 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+#include "core/math.h"
+#include "game/noise.h"
+#include "game/room.h"
+#include "world/level_stack.h"
+#include "world/macro_grid.h"
+#include "world/subfield.h"
+
+namespace giga {
+struct ClearanceField;
+struct MaskGroup;
+}
+
+namespace giga::game {
+
+inline constexpr std::uint16_t kNoSoundNode = 0xFFFFu;
+inline constexpr std::uint16_t kNoSoundPortal = 0xFFFFu;
+inline constexpr std::uint32_t kNoSoundDoor = 0xFFFFFFFFu;
+inline constexpr std::uint16_t kMaxSoundNodes = 0xFFFEu;
+
+// 1 subvoxel = 0.25 m opening passes airborne sound; body nav requires 4
+inline constexpr std::uint8_t kAcousticClearanceSub = 1u;
+
+// 0.78 (~ -2.1 dB) per 90-degree diffraction corner
+inline constexpr float kAcousticBendAtten = 0.78f;
+inline constexpr float kAcousticMassCapKgM2 = 5000.0f;
+inline constexpr float kAcousticRefMassKgM2 = 120.0f;
+inline constexpr float kAcousticFcRefKgM2 = 35.0f;
+inline constexpr float kAcousticLiquidIfaceKgM2 = 650.0f;
+inline constexpr float kAcousticMaxSpreadM = 64.0f;
+
+inline constexpr std::size_t kSoundSpreadNodesCap = 512u;
+inline constexpr std::size_t kSoundSpreadTableCap = 1024u;
+inline constexpr std::size_t kSoundPointSlots = 8u;
+inline constexpr std::size_t kSoundDynamicPortalCap = 256u;
+
+struct SoundMassRay {
+    float surfaceMassKgM2 = 0.0f;
+    float directDistM = 0.0f;
+    float solidMetres = 0.0f;
+    std::uint8_t hitLiquidBoundary = 0;
+};
+
+struct SoundEval {
+    bool audible = false;
+    bool viaAir = false;
+    float effectiveDistM = 0.0f;
+    float directDistM = 0.0f;
+    float airDistM = 0.0f;
+    float surfaceMassKgM2 = 0.0f;
+    float bends = 0.0f;
+    float cutoffHz = 20000.0f;
+    float gain01 = 0.0f;
+    vec3 apparentPos{0.0f, 0.0f, 0.0f};
+};
+
+struct SoundPortal {
+    std::uint16_t nodeA = kNoSoundNode;
+    std::uint16_t nodeB = kNoSoundNode;
+    vec3 centre{0.0f, 0.0f, 0.0f};
+    vec3 halfExtent{0.0f, 0.0f, 0.0f};
+    float areaM2 = 0.0f;
+    float openRatio = 1.0f;
+    std::uint32_t doorIdx = kNoSoundDoor;
+    std::uint32_t cellA = 0;
+    std::uint32_t cellB = 0;
+    std::uint8_t axis = 0;
+    std::uint8_t pad_[3] = {};
+};
+
+struct SoundEdge {
+    std::uint16_t toNode = kNoSoundNode;
+    std::uint16_t portalIdx = kNoSoundPortal;
+};
+
+struct SoundNode {
+    vec3 centroid{0.0f, 0.0f, 0.0f};
+    std::uint16_t roomId = kNoRoom;
+    std::uint16_t pad_ = 0;
+};
+
+struct SoundSpreadCache;
+
+struct SoundField {
+    std::vector<std::uint16_t> cellNode;
+    std::vector<SoundNode> nodes;
+    std::vector<SoundPortal> portals;
+    std::vector<std::uint32_t> edgeOffset;
+    std::vector<SoundEdge> edges;
+    std::vector<std::uint32_t> doorPortalOffset;
+    std::vector<std::uint16_t> doorPortalIndices;
+    std::vector<std::uint32_t> binPortalOffset;
+    std::vector<std::uint16_t> binPortalIndices;
+
+    std::vector<SoundPortal> dynamicPortals;
+    std::vector<std::uint16_t> dynamicHead;
+    std::vector<std::uint16_t> dynamicTo;
+    std::vector<std::uint16_t> dynamicPortalIdx;
+    std::vector<std::uint16_t> dynamicNext;
+    std::uint32_t dynamicCount = 0;
+    std::uint32_t dynamicOverflow = 0;
+
+    std::uint64_t epoch = 1;
+    mutable std::unique_ptr<SoundSpreadCache> cache;
+
+    SoundField();
+    ~SoundField();
+    SoundField(SoundField&&) noexcept;
+    SoundField& operator=(SoundField&&) noexcept;
+    SoundField(const SoundField&) = delete;
+    SoundField& operator=(const SoundField&) = delete;
+
+    bool built() const noexcept {
+        return !nodes.empty() && cellNode.size() == kMacroCells;
+    }
+
+    std::size_t bytes() const noexcept;
+};
+
+float sound_mass_transmission(float sigmaKgM2) noexcept;
+float sound_mass_cutoff_hz(float sigmaKgM2) noexcept;
+float sound_air_cutoff_hz(float bends) noexcept;
+float sound_material_density(CellType mat, bool sameLiquid) noexcept;
+
+SoundMassRay sound_trace_mass(const MacroGrid& grid,
+                              const SubField<CellType>* subMat,
+                              const vec3& from, const vec3& to) noexcept;
+
+void bake_sound_field(const FloorRooms& fr, const ClearanceField& clear,
+                      const MacroGrid& grid, const MaskGroup* doors,
+                      std::size_t doorCount, SoundField& out,
+                      const SubField<CellType>* subMat = nullptr);
+
+std::size_t sound_field_sync_doors(SoundField& sf, const MacroGrid& grid,
+                                   const SubField<CellType>* subMat,
+                                   const MaskGroup* doors,
+                                   std::size_t doorCount);
+
+std::size_t sound_field_patch_cells(SoundField& sf, const MacroGrid& grid,
+                                    const ClearanceField& clear,
+                                    const std::uint32_t* cells, std::size_t n,
+                                    const MaskGroup* doors = nullptr,
+                                    std::size_t doorCount = 0,
+                                    const SubField<CellType>* subMat = nullptr);
+
+std::uint16_t sound_field_node_at(const SoundField& sf, const vec3& pos);
+
+SoundEval sound_eval_noise(const SoundField& sf, const MacroGrid& grid,
+                           const SubField<CellType>* subMat, const Noise& n,
+                           const vec3& listenerPos, float hearingMult);
+
+SoundEval sound_eval_point(const SoundField& sf, const MacroGrid& grid,
+                           const SubField<CellType>* subMat,
+                           const vec3& srcPos, const vec3& listenerPos,
+                           float radiusM, float hearingMult);
+
+const Noise* sound_loudest_heard(const SoundField& sf, const MacroGrid& grid,
+                                 const SubField<CellType>* subMat,
+                                 const NoiseField& field, LayerId layer,
+                                 const vec3& pos, float hearingMult,
+                                 std::uint8_t minSeverity,
+                                 std::uint32_t ignoreActor,
+                                 SoundEval* outEval = nullptr);
+
+} // namespace giga::game

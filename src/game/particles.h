@@ -1,10 +1,14 @@
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <type_traits>
 
 #include "core/math.h"
+#include "core/wrap.h"
 #include "game/particle_table.h"
+#include "world/materials.h"
+#include "world/types.h"
 
 namespace giga::game {
 
@@ -32,12 +36,16 @@ struct ParticleBurstQueue {
         if (count >= kMaxParticleBursts) return false;
         if (n == 0) return false;
         if (static_cast<std::uint8_t>(kind) >= kParticleKindCount) return false;
+        if (!std::isfinite(pos.x) || !std::isfinite(pos.y) ||
+            !std::isfinite(pos.z) || !std::isfinite(dir.x) ||
+            !std::isfinite(dir.y) || !std::isfinite(dir.z))
+            return false;
         ParticleBurst& b = items[count++];
-        b.pos = pos;
+        b.pos = wrap_pos(pos, kWorldExtent);
         b.dir = dir;
         b.kind = static_cast<std::uint8_t>(kind);
         b.count = n;
-        b.matId = matId;
+        b.matId = matId < kMatCount ? matId : 0;
         b.seed = seed;
         return true;
     }

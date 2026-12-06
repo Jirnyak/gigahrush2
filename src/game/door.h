@@ -18,11 +18,18 @@ class World;
 namespace giga::game {
 
 inline constexpr std::uint32_t kNoPortal = 0xFFFFFFFFu;
+inline constexpr int kDoorBinShift = 2; // 4 клетки = 8 м (> дальности открытия)
+inline constexpr int kDoorBinDim = kMacroDim >> kDoorBinShift;
+inline constexpr std::size_t kDoorBinCount =
+    static_cast<std::size_t>(kDoorBinDim) * kDoorBinDim * kDoorBinDim;
 
 struct Doors {
     std::vector<MaskGroup> list; // props=kMaskDoor; ГДЕ (cells) и ЧЕМ (mat)
     // Лифтовые створки по хабам [0, kFastHubsPerFloor) — индексы в list.
     std::uint32_t lift[4] = {kNoPortal, kNoPortal, kNoPortal, kNoPortal};
+    std::vector<std::uint32_t> binOffsets; // kDoorBinCount + 1, пуст до door_declare
+    std::vector<std::uint32_t> binIds;
+    std::size_t indexedCount = 0; // list.size() на момент build; при дрейфе — откат на скан
 };
 
 struct DoorRef {
@@ -38,7 +45,12 @@ bool door_closed(const World& w, const MaskGroup& g);
 
 // Ближайшая НЕ-механизм группа в досягаемости (для промпта), или kNoPortal.
 std::uint32_t door_query_near(const Doors& doors, const vec3& pos);
+std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
+                                     const vec3& pos);
 
+bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
+                    const Registry& reg, LayerId layer,
+                    std::vector<std::uint32_t>& dirty);
 std::uint32_t door_toggle_near(World& w, Doors& doors, const Registry& reg,
                                LayerId layer, const vec3& pos,
                                std::vector<std::uint32_t>& dirty);

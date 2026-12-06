@@ -178,16 +178,18 @@ def main():
                 % (name, projTok, fuseDs))
 
         pellets = fixed(r, "pellets", 1, 1, 255)
+        note = (r.get("note") or "").strip().replace("\n", " ")
         out.append(
-            "    // [%2d] %-24s %s x%d%s\n"
+            "    // [%2d] %-24s %s x%d%s%s\n"
             "    RangedDef{ ItemId{%du}, %d, %d, %d, %d, %d, %d, %d, 0, %d, %d, %d }," % (
                 i, name, ammo, pellets,
                 (" prop %s fuse %.1f s" % (name, fuseDs * 0.1))
                 if explosive else "",
+                (" | " + note) if note else "",
                 ammoId,
                 fixed(r, "dmg", 1, 0 if explosive else 1, 4000),
                 fixed(r, "cooldown_s", 1000, 20, 20000),
-                fixed(r, "proj_speed_mps", 100, 100, 65000),  # см/с, u16 до 650 м/с
+                fixed(r, "proj_speed_mps", 10, 10, 65000),  # дм/с (м/с * 10), u16 до 6500 м/с
                 # 1e-4 rad, NOT milliradians: ptrs_liquidator is 0.0015 rad, which
                 # milliradians would round to 2 (a 33% error). Microradians would
                 # overflow uint16 at 0.0655 rad and granit4u needs 0.46.

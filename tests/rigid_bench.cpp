@@ -6,6 +6,7 @@
 #include "core/tick.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
+#include "game/body_pose.h"
 #include "game/prop_form_table.h"
 #include "game/prop_system.h"
 #include "sim/rigid.h"

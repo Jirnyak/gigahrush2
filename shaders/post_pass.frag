@@ -47,12 +47,13 @@ void main() {
     } else {
         color = texture(sSceneColor, uv).rgb;
     }
+    color = max(color, vec3(0.0));
 
     // 3. High-Energy Phosphor Bloom / Halation on Lamps & Hot Highlights
     vec3 bloom = vec3(0.0);
     if (crtOn) {
         vec2 invRes = pc.resolution.zw;
-        if (invRes.x <= 0.0) invRes = vec2(1.0 / 1920.0, 1.0 / 1080.0);
+        if (invRes.x <= 0.0 || invRes.y <= 0.0) invRes = vec2(1.0 / 1920.0, 1.0 / 1080.0);
 
         vec2 bOffsets[8] = vec2[](
             vec2(-2.0, -2.0), vec2(2.0, -2.0), vec2(-2.0, 2.0), vec2(2.0, 2.0),
@@ -64,7 +65,7 @@ void main() {
         );
 
         for (int i = 0; i < 8; ++i) {
-            vec3 s = texture(sSceneColor, uv + bOffsets[i] * invRes).rgb;
+            vec3 s = max(texture(sSceneColor, uv + bOffsets[i] * invRes).rgb, vec3(0.0));
             float sLum = dot(s, vec3(0.2126, 0.7152, 0.0722));
             float sBright = max(sLum - 0.45, 0.0) * 1.5;
             bloom += s * sBright * bWeights[i];
@@ -89,12 +90,17 @@ void main() {
 
         // Radial Tube Vignette
         vec2 vigUv = uv * (1.0 - uv);
-        float vig = clamp(pow(16.0 * vigUv.x * vigUv.y, pc.params1.z), 0.0, 1.0);
+        float vigBase = max(16.0 * vigUv.x * vigUv.y, 0.0);
+        float vig = (pc.params1.z > 0.0)
+                        ? ((vigBase > 1e-6) ? clamp(pow(vigBase, pc.params1.z), 0.0, 1.0) : 0.0)
+                        : 1.0;
         col *= vig;
 
         // Luminance-Modulated Phosphor Green Wash (preserves pitch black in shadows)
         vec3 phosphorTint = vec3(0.349, 0.949, 0.400);
-        col += phosphorTint * (pc.params1.w * pow(clamp(lum, 0.0, 1.0), 0.8) * 0.5);
+        float washLum = clamp(lum, 0.0, 1.0);
+        float washFactor = (washLum > 1e-6) ? pow(washLum, 0.8) : 0.0;
+        col += phosphorTint * (pc.params1.w * washFactor * 0.5);
     }
 
     outColor = vec4(clamp(col, 0.0, 1.0), 1.0);

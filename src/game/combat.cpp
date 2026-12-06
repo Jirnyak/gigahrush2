@@ -1,6 +1,7 @@
 #include "game/combat.h"
 #include <cstdio>
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -303,7 +304,8 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
         if (noise)
             if (const Transform* tr = reg.try_get<Transform>(e))
                 noise_publish(*noise, tr->layer, tr->pos, body_fall_noise(),
-                              static_cast<std::uint32_t>(entt::to_integral(e)));
+                              noise_actor_token(
+                                  static_cast<std::uint32_t>(entt::to_integral(e))));
 
         std::uint32_t victim = kInvalidNpc;
         NpcHandle victimHandle = kDeedNotPerson;
@@ -472,7 +474,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         bool ranged;         // launch a projectile instead of touching the victim
         vec3 from;           // launch origin, captured while the view was alive
         vec3 to;             // aim point, captured with it
-        std::uint16_t projSpeedCmps;
+        float projSpeedMps;
         std::uint8_t proj;   // ProjType, copied off the row so the launch can read it
     };
     static thread_local std::vector<Swing> queued;
@@ -543,7 +545,9 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         if (aiming) {
             if (!acting_take_apply(act, ActSlot::Body, tick)) continue; // ещё замах
             queued.push_back(Swing{e, victim, raw, 0, true, tr.pos,
-                                   victimPos, def.projSpeedCmps, def.projType});
+                                   victimPos,
+                                   static_cast<float>(def.projSpeedCmps) * 0.01f,
+                                   def.projType});
             continue;
         }
         if (act_start(act, kActShot,
@@ -552,7 +556,9 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                       tick) &&
             acting_take_apply(act, ActSlot::Body, tick))
             queued.push_back(Swing{e, victim, raw, 0, true, tr.pos,
-                                   victimPos, def.projSpeedCmps, def.projType});
+                                   victimPos,
+                                   static_cast<float>(def.projSpeedCmps) * 0.01f,
+                                   def.projType});
     }
 
     std::uint32_t swings = 0;
@@ -561,7 +567,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
             // `gravity` forwarded, the same pointer this pass already hands
             // apply_damage: the lob is solved in the layer's frame, not in Z.
             spawn_projectile(reg, layer, s.from, s.to, s.raw,
-                             s.projSpeedCmps, s.mob, s.proj, gravity);
+                             s.projSpeedMps, s.mob, s.proj, gravity);
             ++swings;
             // Темпа здесь больше НЕ НАЗНАЧАЮТ: окно выстрела открылось на
             // замахе и держит виндап + кулдаун целиком (`s.cd` у выстрела 0).
@@ -670,19 +676,19 @@ static std::uint8_t shooter_mob_kind(const Registry& reg, Entity source) {
 
 void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
                       const vec3& to, std::int16_t dmg,
-                      std::uint16_t projSpeedCmps, Entity source,
+                      float speedMps, Entity source,
                       std::uint8_t projType, const GravityField* gravity) {
-    // Table speed is cells/s in fixed point; a cell is kCellSize metres.
-    float speed = static_cast<float>(projSpeedCmps) * 0.01f;  // см/с → м/с
-    if (speed < 1.0f) speed = 12.0f;   // a ranged kind with no authored speed
+    float speed = speedMps >= 1.0f ? speedMps : 12.0f;
 
     vec3 up{0.0f, 0.0f, 1.0f};
-    float gMag = kProjGravity;
+    // Дефолт для null-поля совпадает с NegZ из GravityField{}: 9.81 м/с^2
+    float gMag = 9.81f;
     if (gravity) {
         const vec3 g = gravity->at(from);
         const float gLen = length(g);
         if (gLen > 1e-6f) {
             up = g * (-1.0f / gLen);
+            gMag = gLen;
         } else {
             gMag = 0.0f;
         }
@@ -722,19 +728,16 @@ void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
     const bool web = static_cast<ProjType>(projType) == ProjType::Web;
     reg.emplace<Renderable>(e, Renderable{web ? vec3{0.72f, 0.86f, 0.74f}
                                               : vec3{1.00f, 0.95f, 0.70f}});
-    // gravityPct 100: a monster's lob is fully gravity-compensated. Nothing here
-    // records whose shot it is beyond `source`, which is attribution only.
     reg.emplace<Projectile>(
-        e, Projectile{source, dmg, kProjTtlMs, 100, projType});
+        e, Projectile{source, dmg, kProjTtlMs, projType});
     reg.get<Projectile>(e).hitKind = shooter_mob_kind(reg, source);
 }
 
 void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
                           const vec3& dir, std::int16_t dmg,
-                          std::uint16_t projSpeedCmps, Entity source,
-                          std::uint8_t gravityPct, std::uint8_t channel) {
-    float speed = static_cast<float>(projSpeedCmps) * 0.01f;  // см/с → м/с
-    if (speed < 1.0f) speed = 12.0f;
+                          float speedMps, Entity source,
+                          std::uint8_t channel) {
+    float speed = speedMps >= 1.0f ? speedMps : 12.0f;
     const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
     if (len < 1e-4f) return;
     const float inv = 1.0f / len;
@@ -758,20 +761,19 @@ void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
     reg.emplace<SelfIntegrating>(e);
     reg.emplace<Renderable>(e, Renderable{vec3{1.00f, 0.95f, 0.70f}});
     reg.emplace<Projectile>(
-        e, Projectile{source, dmg, kProjTtlMs, gravityPct,
+        e, Projectile{source, dmg, kProjTtlMs,
                       static_cast<std::uint8_t>(ProjType::Bullet), channel});
     reg.get<Projectile>(e).hitKind = shooter_mob_kind(reg, source);
 }
 
 Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
                      const vec3& dir, PropId prop,
-                     std::uint16_t projSpeedCmps, Entity source,
+                     float speedMps, Entity source,
                      std::uint16_t fuseMs, std::uint64_t tick,
                      std::uint8_t channel) {
     if (!prop_valid(prop)) return entt::null;
     const PropDef& def = prop_def(prop);
-    float speed = static_cast<float>(projSpeedCmps) * 0.01f;  // см/с → м/с
-    if (speed < 1.0f) speed = 12.0f;
+    float speed = speedMps >= 1.0f ? speedMps : 12.0f;
     const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
     if (len < 1e-4f) return entt::null;
     const float inv = 1.0f / len;
@@ -926,7 +928,8 @@ bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
     bool landed = false;
 
     struct Caught { Entity e; float d; };
-    std::vector<Caught> caught;
+    static thread_local std::vector<Caught> caught;
+    caught.clear();
     auto sweep = [&](Entity cand, const vec3& cp) {
         const float dx = wrap_delta_f(at.x, cp.x, kWorldExtent);
         const float dy = wrap_delta_f(at.y, cp.y, kWorldExtent);
@@ -1022,7 +1025,8 @@ bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
     }
     if (noise)
         noise_publish(*noise, layer, at, blast_noise(R),
-                      static_cast<std::uint32_t>(entt::to_integral(source)));
+                      noise_actor_token(
+                          static_cast<std::uint32_t>(entt::to_integral(source))));
     if (particles) {
         const std::uint32_t pseed =
             static_cast<std::uint32_t>(tick) ^ seedSalt;
@@ -1084,7 +1088,11 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         bool onWall = false;
         vec3 impactPos{0, 0, 0};
     };
-    std::vector<Hit> resolved;
+    static thread_local std::vector<Hit> resolved;
+    resolved.clear();
+    struct PropShot { Entity e; vec3 from; vec3 to; vec3 vel; Entity src; };
+    static thread_local std::vector<PropShot> flying;
+    flying.clear();
 
     static thread_local CellBins bodyBins;
     bool bodyBinsBuilt = false;
@@ -1136,13 +1144,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         else
             p.ttlMs = 0;
 
-        const vec3 projG = stack.layer(layer).gravity().at(tr.pos);
-        const float projGLen = length(projG);
-        if (projGLen > 1e-6f) {
-            const float mag =
-                kProjGravity * (static_cast<float>(p.gravityPct) * 0.01f) * dt;
-            v.v = v.v + projG * (mag / projGLen);
-        }
+        v.v = v.v + stack.layer(layer).gravity().at(tr.pos) * dt;
         {
             const Mass* pm = reg.try_get<Mass>(e);
             const AABB* bb = reg.try_get<AABB>(e);
@@ -1230,13 +1232,22 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                 }
             };
             if (!bodyBinsBuilt) build_body_bins();
-            const vec3 midPos{
-                wrapf(prevPos.x + seg.x * (0.5f * tWall), kWorldExtent),
-                wrapf(prevPos.y + seg.y * (0.5f * tWall), kWorldExtent),
-                wrapf(prevPos.z + seg.z * (0.5f * tWall), kWorldExtent)};
-            bodyBins.for_each_near(layer, cell_coord(midPos.x),
-                                   cell_coord(midPos.y), cell_coord(midPos.z),
-                                   consider);
+            const vec3 endPos = prevPos + seg * tWall;
+            const int cx0 = cell_coord(std::min(prevPos.x, endPos.x) - kProjHitRadius);
+            const int cx1 = cell_coord(std::max(prevPos.x, endPos.x) + kProjHitRadius);
+            const int cy0 = cell_coord(std::min(prevPos.y, endPos.y) - kProjHitRadius);
+            const int cy1 = cell_coord(std::max(prevPos.y, endPos.y) + kProjHitRadius);
+            const int cz0 = cell_coord(std::min(prevPos.z, endPos.z) - kProjHitRadius);
+            const int cz1 = cell_coord(std::max(prevPos.z, endPos.z) + kProjHitRadius);
+            // Ограничиваем охват периодом тора, чтобы на сверхшаге не обходить бины дважды.
+            const int xEnd = (cx1 - cx0 >= kMacroDim) ? cx0 + kMacroDim - 1 : cx1;
+            const int yEnd = (cy1 - cy0 >= kMacroDim) ? cy0 + kMacroDim - 1 : cy1;
+            const int zEnd = (cz1 - cz0 >= kMacroDim) ? cz0 + kMacroDim - 1 : cz1;
+            for (int cz = cz0; cz <= zEnd; ++cz)
+                for (int cy = cy0; cy <= yEnd; ++cy)
+                    for (int cx = cx0; cx <= xEnd; ++cx)
+                        bodyBins.for_each_in(cell_bin_key(layer, cx, cy, cz),
+                                             consider);
             if (best != entt::null) {
                 if (const PropOf* po = reg.try_get<PropOf>(best);
                     po && prop_valid(po->id)) {
@@ -1316,6 +1327,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                         particles->push(tr.pos, n * 0.5f - dir * 0.5f,
                                         ParticleKind::Spark,
                                         isSteel ? 12 : 6, mat, rseed);
+                    flying.push_back(PropShot{e, prevPos, hitP, v.v, p.source});
                     continue; // пуля жива и летит дальше
                 }
             }
@@ -1337,7 +1349,9 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             h.projType = p.proj;
             h.channel = p.channel;
             resolved.push_back(h);
+            continue;
         }
+        flying.push_back(PropShot{e, prevPos, to, v.v, p.source});
     }
 
 
@@ -1430,24 +1444,32 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
     }
 
     {
-        struct PropShot { Entity e; vec3 pos; vec3 vel; Entity src; };
-        std::vector<PropShot> flying;
-        for (auto e : reg.view<Projectile, Transform, Velocity>()) {
-            const Transform& tr = reg.get<Transform>(e);
-            if (tr.layer != layer) continue;
-            flying.push_back(PropShot{e, tr.pos, reg.get<Velocity>(e).v,
-                                      reg.get<Projectile>(e).source});
-        }
         for (const PropShot& s : flying) {
+            if (!reg.valid(s.e)) continue;
             static_assert(kProjHitRadius <= kCellSize,
                           "27-соседство брод-фейза покрывает радиус ≤ клетки");
+            const vec3 delta = s.to - s.from;
+            const float dist = length(delta);
+            const int steps = dist > kProjHitRadius
+                ? static_cast<int>(std::ceil(dist / kProjHitRadius))
+                : 1;
+            bool propHit = false;
             Entity burstProp = entt::null;
-            if (!check_projectile_prop_hits(
-                    reg, layer, s.pos, s.vel, kProjHitRadius, bus, particles,
-                    static_cast<std::uint32_t>(tick) ^
-                        static_cast<std::uint32_t>(entt::to_integral(s.e)),
-                    s.src, &stack.layer(layer), dirtyCells, &burstProp))
-                continue;
+            for (int st = 1; st <= steps; ++st) {
+                const float frac = static_cast<float>(st) / static_cast<float>(steps);
+                const vec3 probe{wrapf(s.from.x + delta.x * frac, kWorldExtent),
+                                 wrapf(s.from.y + delta.y * frac, kWorldExtent),
+                                 wrapf(s.from.z + delta.z * frac, kWorldExtent)};
+                if (check_projectile_prop_hits(
+                        reg, layer, probe, s.vel, kProjHitRadius, bus, particles,
+                        static_cast<std::uint32_t>(tick) ^
+                            static_cast<std::uint32_t>(entt::to_integral(s.e)),
+                        s.src, &stack.layer(layer), dirtyCells, &burstProp)) {
+                    propHit = true;
+                    break;
+                }
+            }
+            if (!propHit) continue;
             // Тот же закон, что у динамического пропа выше: пуля взводит, а
             // уже взведённый торопит (atTick = 0), исход один — charge_step.
             if (burstProp != entt::null) {
@@ -1541,7 +1563,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
         vec3 eye;
         vec3 dir;
         std::int16_t dmg;
-        std::uint16_t speedCmps;
+        float speedMps;
         std::uint8_t channel;  // DamageChannel, как в строке `RangedDef`
     };
     static thread_local std::vector<Shot> shots;
@@ -1673,14 +1695,15 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                                fwd.z + rt.z * ox + ud.z * oy};
                 shots.push_back(Shot{shooter, eye, dir,
                                      static_cast<std::int16_t>(def->dmg),
-                                     def->projSpeedCmps, def->channel});
+                                     static_cast<float>(def->projSpeedDmps) * 0.1f,
+                                     def->channel});
             }
 
             // ONE noise per trigger pull, not per pellet. [noise.h]
             if (noise)
                 noise_publish(*noise, layer, tr.pos, weapon_fire_noise(*def),
-                              static_cast<std::uint32_t>(
-                                  entt::to_integral(shooter)));
+                              noise_actor_token(static_cast<std::uint32_t>(
+                                  entt::to_integral(shooter))));
 
             // ONE round per shot regardless of pellet count.
             --gh.magCount;
@@ -1707,8 +1730,8 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
     }
     // Фаза 2 — вид закрыт, рождать можно.
     for (const Shot& sh : shots)
-        spawn_projectile_dir(reg, layer, sh.eye, sh.dir, sh.dmg, sh.speedCmps,
-                             sh.shooter, kGunGravityPct, sh.channel);
+        spawn_projectile_dir(reg, layer, sh.eye, sh.dir, sh.dmg, sh.speedMps,
+                             sh.shooter, sh.channel);
     return fired;
 }
 
@@ -1775,7 +1798,7 @@ std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
         // Тихо: этаж слышит детонацию (charge_step), не бросок.
         spawn_grenade(reg, layer, eye, dir,
                       static_cast<PropId>(def->thrownPropId),
-                      def->projSpeedCmps, thrower,
+                      static_cast<float>(def->projSpeedDmps) * 0.1f, thrower,
                       static_cast<std::uint16_t>(def->fuseDs) * 100u, tick,
                       def->channel);
         // Темп СВОЕЙ руки — окно `throw`; заряд ушёл в начале окна.

@@ -11,39 +11,38 @@
 namespace giga::game {
 
 inline constexpr int kLiftGridDim = kLatticeDim / 2; // 2
-// Выводится из лифтовой сетки, не из всей грани решётки (план, §Дизайн).
+// Площадь 2×2-сетки лифтовых шахт этажа.
 inline constexpr int kFastHubsPerFloor = kLiftGridDim * kLiftGridDim; // 4
 
 struct LiftEntrance {
-    int h;    // walkable storey клетки входа (и пола кабины под ней)
-    int side; // 0..3 = +x, -x, +y, -y — сторона проёма в кольце
+    int h = 0;    // walkable storey клетки входа (и пола кабины под ней)
+    int side = 0; // 0..3 = +x, -x, +y, -y — сторона проёма в кольце
 };
 using LiftEntrances = std::array<LiftEntrance, kFastHubsPerFloor>;
 
 // Латтис-индекс оси -> лифтовый индекс [0, kLiftGridDim), или -1: нечётный
 // узел — лифта нет.
 inline constexpr int lift_axis_of(int latticeIx) {
+    if (latticeIx < 0 || latticeIx >= kLatticeDim) return -1;
     return (latticeIx & 1) == 0 ? latticeIx / 2 : -1;
-}
-
-// True when (cx,cy) is exactly a LIFT node centre — the cabin cell. Z is the
-// walkable storey (arrival z / slab), not a lattice iz, so boarding is XY-only.
-inline bool on_fast_hub(int cx, int cy) {
-    const int wx = wrapi(cx, kMacroDim);
-    const int wy = wrapi(cy, kMacroDim);
-    const int ix = lattice_axis_of(wx);
-    const int iy = lattice_axis_of(wy);
-    if (lift_axis_of(ix) < 0 || lift_axis_of(iy) < 0) return false;
-    return lattice_coord(ix) == wx && lattice_coord(iy) == wy;
 }
 
 // Hub index in [0, kFastHubsPerFloor), or -1 when not standing on a cabin.
 inline int fast_hub_at(int cx, int cy) {
-    if (!on_fast_hub(cx, cy)) return -1;
-    const int lx = lift_axis_of(lattice_axis_of(wrapi(cx, kMacroDim)));
-    const int ly = lift_axis_of(lattice_axis_of(wrapi(cy, kMacroDim)));
+    const int wx = wrapi(cx, kMacroDim);
+    const int wy = wrapi(cy, kMacroDim);
+    const int ix = lattice_axis_of(wx);
+    const int iy = lattice_axis_of(wy);
+    const int lx = lift_axis_of(ix);
+    const int ly = lift_axis_of(iy);
+    if (lx < 0 || ly < 0) return -1;
+    if (lattice_coord(ix) != wx || lattice_coord(iy) != wy) return -1;
     return ly * kLiftGridDim + lx;
 }
+
+// True when (cx,cy) is exactly a LIFT node centre — the cabin cell. Z is the
+// walkable storey (arrival z / slab), not a lattice iz, so boarding is XY-only.
+inline bool on_fast_hub(int cx, int cy) { return fast_hub_at(cx, cy) >= 0; }
 
 // радиусы штампа здесь, а не в генераторах: штамп и проба «у шахты» обязаны читать одно число
 inline constexpr int kFastShaftR = 1;   // 3x3 air column, full height

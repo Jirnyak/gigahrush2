@@ -4,6 +4,7 @@
 
 #include "core/math.h"
 #include "ecs/registry.h"
+#include "world/gravity.h"
 
 namespace giga {
 
@@ -15,9 +16,17 @@ struct CameraMatrices {
     bool valid = false;
 };
 
+struct CameraBasis {
+    vec3 forward{1.0f, 0.0f, 0.0f};
+    vec3 right{0.0f, -1.0f, 0.0f};
+    vec3 up{0.0f, 0.0f, 1.0f};
+};
+
 // aspect = drawable width / height. up = world up vector (defaults to +Z).
 CameraMatrices compute_camera(Registry& reg, float aspect,
                               vec3 up = vec3{0.0f, 0.0f, 1.0f});
+CameraMatrices compute_camera(Registry& reg, float aspect,
+                              const GravityFrame& frame);
 
 std::uint32_t camera_eyes(const Registry& reg, vec3* out, std::uint32_t cap);
 
@@ -38,9 +47,14 @@ inline constexpr float kMaxIpd = 0.078f;
 StereoCameraMatrices compute_stereo_camera(Registry& reg, float eyeAspect,
                                            float ipd = kDefaultIpd,
                                            vec3 up = vec3{0.0f, 0.0f, 1.0f});
+StereoCameraMatrices compute_stereo_camera(Registry& reg, float eyeAspect,
+                                           float ipd,
+                                           const GravityFrame& frame);
 
-// Forward direction from yaw/pitch, shared by camera + input so mouselook and
-// movement agree on where "forward" points.
+// Forward direction from yaw/pitch in the given GravityFrame (right-handed).
+vec3 camera_forward(float yaw, float pitch, const GravityFrame& frame);
 vec3 camera_forward(float yaw, float pitch);
+vec3 camera_right(float yaw, const GravityFrame& frame);
+CameraBasis camera_basis(float yaw, float pitch, const GravityFrame& frame);
 
 } // namespace giga

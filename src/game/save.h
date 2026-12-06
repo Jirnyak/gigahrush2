@@ -39,7 +39,7 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 43u;
+inline constexpr std::uint32_t kSaveVersion = 44u;
 
 std::uint32_t item_table_fingerprint();
 std::uint32_t mob_table_fingerprint();
@@ -69,9 +69,9 @@ struct SaveHeader {
     std::uint32_t tickHz = 0;             //  8  giga::kSimHz at write time; advisory
     std::uint32_t itemCount = 0;          // 12  kItemCount        (weak)
     std::uint32_t mobKindCount = 0;       // 16  kMobKindCount     (weak)
-    std::uint32_t itemFingerprint = 0;    // 20  item name hash    (strong)
-    std::uint32_t mobFingerprint = 0;     // 24  mob name hash     (strong)
-    std::uint32_t containerCount = 0;     // 28  ContainerRecord rows that follow (v15)
+    std::uint32_t itemFingerprint = 0;    // 20  item id hash      (strong)
+    std::uint32_t mobFingerprint = 0;     // 24  mob id hash       (strong)
+    std::uint32_t containerCount = 0;     // 28  reserved 0 (legacy slot)
     std::uint16_t ledgerBytes = 0;        // 32  sizeof(RunLedger) in the writing build
     std::uint16_t reserved34_ = 0;
     std::uint16_t needsBytes = 0;         // 36  sizeof(Needs)
@@ -79,14 +79,12 @@ struct SaveHeader {
     std::uint32_t payloadBytes = 0;       // 40
     std::uint32_t payloadCrc = 0;         // 44  CRC-32 of every byte after the header
     // Счётчик в шапке, а не в секции: длина payload обязана сойтись до чтения тела
-    std::uint32_t factCount = 0;          // 48  (был questCount)
-    std::uint32_t rowFingerprint = 0;     // 52  effects.csv + perks.csv + quests.csv ids
-    // Version 6 additions: byte lengths of the pool and macro-sim blobs that ride
-    // between the opened-container list and the faction matrix.
+    std::uint32_t factCount = 0;          // 48
+    std::uint32_t rowFingerprint = 0;     // 52  effects/perks/quests/craft_axes/actions/verbs ids
     std::uint32_t poolBytes = 0;          // 56
     std::uint32_t macroBytes = 0;         // 60
-    std::uint32_t instanceCount = 0;
-    std::uint32_t desireCount = 0;
+    std::uint32_t instanceCount = 0;      // 64
+    std::uint32_t desireCount = 0;        // 68
 };
 
 // Проводные ширины, а не sizeof: поля пишутся поштучно LE, паддинг хоста в файл не едет
@@ -110,8 +108,7 @@ inline constexpr std::size_t kSamosborWire =
 static_assert(kSamosborWire == 17);
 inline constexpr std::size_t kFastTravelWire = 32;
 inline constexpr std::size_t kCorpseRecWire = 2 + 36 + 2 + 7 + kInventoryWire; // 495
-// v18: сорванный проп — 2 (floor) + 3 × 12 (pos/half/colour) + 3 × 4 (масса и
-// контактная пара) + 1 (флаг сферы) = 51.
+// 2 (floor) + 3 * 12 (pos/half/colour) + 3 * 4 (масса и контакт) + 1 (сфера) = 51
 inline constexpr std::size_t kDebrisRecWire = 2 + 36 + 12 + 1;        // 51
 inline constexpr std::size_t kClockWire = 8; // simTick u64
 inline constexpr std::size_t kSaveFixedWire =
@@ -282,8 +279,6 @@ bool apply_floor_snapshot(World& w, const std::uint8_t* bytes, std::size_t n,
                           std::int32_t* floorOut = nullptr,
                           const World* baseline = nullptr);
 
-// Serialize. `out` is cleared first and ends up exactly `save_bytes_for(opened.size())`
-// long. Cannot fail: there is no allocation to check and nothing to validate.
 void save_write(const SaveState& st, std::vector<std::uint8_t>& out);
 
 bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st,

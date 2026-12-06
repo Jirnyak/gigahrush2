@@ -296,8 +296,7 @@ file(GLOB_RECURSE GIGA_GAME_SOURCES CONFIGURE_DEPENDS src/game/*.cpp)
 # исполняемом файле — SDL не протекает в тесты.
 file(GLOB GIGA_AUDIO_DSP CONFIGURE_DEPENDS
     src/audio/audio_mixer.cpp src/audio/spatial_audio.cpp
-    src/audio/synth_ambient.cpp src/audio/synth_geiger.cpp
-    src/audio/synth_ui.cpp)
+    src/audio/synth_ambient.cpp src/audio/synth_geiger.cpp)
 add_library(giga_audio STATIC ${GIGA_AUDIO_DSP})
 target_include_directories(giga_audio PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(giga_audio PUBLIC giga_core)
@@ -653,7 +652,7 @@ enable_testing()
 
 if(GIGA_BUILD_TESTS)
     # Пин — число исполненных CHECK, а не код возврата: иначе молча выпавшая проверка не видна.
-    add_executable(world_test tests/world_test.cpp src/render/prop_pass.cpp src/render/prop_mesh.cpp src/render/vk_buffer.cpp src/render/mem_tally.cpp src/render/vk_common.cpp)
+    add_executable(world_test tests/world_test.cpp src/render/prop_pass.cpp src/render/prop_mesh.cpp src/render/mesh_pack_data.cpp src/render/vk_buffer.cpp src/render/mem_tally.cpp src/render/vk_common.cpp)
     target_link_libraries(world_test PRIVATE giga_core Vulkan::Vulkan)
 
 
@@ -704,7 +703,7 @@ if(GIGA_BUILD_TESTS)
     set_tests_properties(verlet_test PROPERTIES
         PASS_REGULAR_EXPRESSION "125/125 checks passed")
     set_tests_properties(world_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "16086/16086 checks passed"
+        PASS_REGULAR_EXPRESSION "16127/16127 checks passed"
     )
     # Пин запекается при конфигурации: после его правки — cmake -S . -B build, иначе ctest судит старым.
     add_executable(game_test tests/game_test.cpp)
@@ -714,7 +713,7 @@ if(GIGA_BUILD_TESTS)
     giga_target_flags(game_test OFF)
     add_test(NAME game_test COMMAND game_test)
     set_tests_properties(game_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "game_test: 193080 checks, 0 failures")
+        PASS_REGULAR_EXPRESSION "game_test: 193453 checks, 0 failures")
 
 
 

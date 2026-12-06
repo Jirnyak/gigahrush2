@@ -629,15 +629,17 @@ void set_sub_material(World& w, int cx, int cy, int cz, int sx, int sy, int sz,
     cy = wrap_macro(cy);
     cz = wrap_macro(cz);
     const std::size_t ci = macro_index(cx, cy, cz);
+    const int bit = sub_bit(sx, sy, sz);
+    if (w.masks().shielded(ci, bit)) return;
     const CellType base = w.grid().types()[ci];
     SubField<CellType>& f =
         w.subfields().get_or_create<CellType>(kSubMaterialName);
     if (!f.paged(ci) && mat == base &&
-        w.grid().masks()[ci].test(sub_bit(sx, sy, sz)))
-        return; // масочный атом базы — истина уже такая, страница не нужна
+        w.grid().masks()[ci].test(bit))
+        return;
     CellType* pg = materialize_sub_page(w, ci);
-    pg[sub_bit(sx, sy, sz)] = mat;
-    ++g_supportGen; // писатель статики — см. support_gen()
+    pg[bit] = mat;
+    ++g_supportGen;
     settle_sub_page(w, ci);
 }
 
@@ -647,6 +649,9 @@ static std::uint64_t g_pourLostAtoms = 0;
 int pour_matter(World& w, const vec3& pos, CellType mat, int count,
                 std::vector<std::uint32_t>& dirtyCells) {
     if (count <= 0 || mat == kCellAir || mat >= kMatCount) return 0;
+    if (!std::isfinite(pos.x) || !std::isfinite(pos.y) ||
+        !std::isfinite(pos.z))
+        return 0;
     const float sv = kVoxelSize;
     const int gx = static_cast<int>(std::floor(pos.x / sv));
     const int gy = static_cast<int>(std::floor(pos.y / sv));
@@ -667,13 +672,15 @@ int pour_matter(World& w, const vec3& pos, CellType mat, int count,
                     const int ax = gx + dx, ay = gy + dy, az = gz + dz;
                     const int cx = cell(ax), cy = cell(ay), cz = cell(az);
                     const int sx = atom(ax), sy = atom(ay), sz = atom(az);
-                    if (w.grid().mask(cx, cy, cz).test(sub_bit(sx, sy, sz)))
+                    const int bit = sub_bit(sx, sy, sz);
+                    const std::size_t ci = macro_index(cx, cy, cz);
+                    if (w.masks().shielded(ci, bit)) continue;
+                    if (w.grid().mask(cx, cy, cz).test(bit))
                         continue;
                     if (sub_material_at(w, cx, cy, cz, sx, sy, sz) != kCellAir)
                         continue;
                     set_sub_material(w, cx, cy, cz, sx, sy, sz, mat);
-                    dirtyCells.push_back(
-                        static_cast<std::uint32_t>(macro_index(cx, cy, cz)));
+                    dirtyCells.push_back(static_cast<std::uint32_t>(ci));
                     ++written;
                 }
             }
@@ -697,7 +704,10 @@ int pour_matter(World& w, const vec3& pos, CellType mat, int count,
 std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
                           CarveResult& out) {
     out.clear();
-    if (op.radius <= 0.0f || op.power == 0) return 0;
+    if (!(op.radius > 0.0f) || !std::isfinite(op.radius) ||
+        !std::isfinite(op.x) || !std::isfinite(op.y) ||
+        !std::isfinite(op.z) || op.power == 0)
+        return 0;
     SubField<CellType>* mats = w.subfields().find<CellType>(kSubMaterialName);
     SubField<StainRGB>* stains =
         w.subfields().find<StainRGB>(kStainFieldName);

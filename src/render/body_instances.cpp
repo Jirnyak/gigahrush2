@@ -1,5 +1,8 @@
 #include "render/body_instances.h"
 
+#include <algorithm>
+#include <cmath>
+
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "render/prop_pass.h"
@@ -27,7 +30,6 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
                                      const vec3& camPos, float fogEnd,
                                      PropPass& out) {
     out.clear_dynamic();
-    const float fogEndSq = fogEnd * fogEnd;
     const float period = kWorldExtent;
     std::uint32_t bodies = 0;
 
@@ -45,7 +47,13 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
                      nearest_image(tr.pos.y, camPos.y, period),
                      nearest_image(tr.pos.z, camPos.z, period)};
         const float dx = c.x - camPos.x, dy = c.y - camPos.y, dz = c.z - camPos.z;
-        if (dx * dx + dy * dy + dz * dz > fogEndSq) continue; // fogged to black
+        const float distSq = dx * dx + dy * dy + dz * dz;
+        if (!std::isfinite(distSq)) continue;
+        if (fogEnd > 0.0f) {
+            const vec3& half = view.get<const AABB>(e).half;
+            const float lim = fogEnd + std::fabs(half.x) + std::fabs(half.y) + std::fabs(half.z) + 0.1f;
+            if (!(distSq <= lim * lim)) continue;
+        }
         ++bodies;
 
         PropInstance inst{};
@@ -55,7 +63,8 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
             bp != nullptr && bp->count != 0) {
             const vec3 shift = c - tr.pos;
             const Appearance* ap = reg.try_get<Appearance>(e);
-            for (std::uint8_t i = 0; i < bp->count; ++i) {
+            const std::uint8_t partCount = std::min(bp->count, kMaxBodyParts);
+            for (std::uint8_t i = 0; i < partCount; ++i) {
                 const BodyPart& p = bp->part[i];
                 stamp_look(inst, ap, p.layer);
                 inst.origin = p.pos + shift;

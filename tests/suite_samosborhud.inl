@@ -98,14 +98,14 @@ inline DriveResult drive_two_cycles(const giga::World& w, int floorZ,
         reg.emplace<MobRef>(e, MobRef{0, 1, 10, 10});
     }
 
-    SamosborRng rng{0x5A303B0Du};
+    constexpr std::uint32_t kSeed = 0x5A303B0Du;
     SamosborState st;
-    samosbor_arm(st, kSamosborArmFloorMs);
+    samosbor_sync_floor(st, kSeed, floorZ, 0ull);
     vec3 anchor = anchorA;
 
     for (std::uint64_t t = 0; t < 600000u && out.cycles < 2u; ++t) {
         const SamosborTransition tr =
-            samosbor_step(st, static_cast<std::uint32_t>(kSimStepMs), floorZ, rng);
+            samosbor_step_floor(st, kSeed, floorZ, t, t + 1ull);
         if (tr.sealed) ++out.seals;
 
         FogTickReport rep;
@@ -140,11 +140,14 @@ static void test_samosborhud_all() {
     using namespace samosborhud_detail;
 
     { // ---- test_samosborhud_beat_is_a_level_not_an_edge ---------------------
-        SamosborRng rng{0x5A303B0Du};
+        constexpr std::uint32_t kSeed = 0x5A303B0Du;
+        const SamosborScheduleSample slot0 = samosbor_sample_at(kSeed, 0, 0ull);
+        const std::uint64_t startTick =
+            slot0.waveStartTick - ms_to_ticks(kSamosborMinIdleMs);
         SamosborState st;
-        samosbor_arm(st, kSamosborArmFloorMs);
+        samosbor_sync_floor(st, kSeed, 0, startTick);
         CHECK(st.phase == static_cast<std::uint8_t>(SamosborPhase::Idle));
-        CHECK(st.phaseMs == kSamosborArmFloorMs - kSamosborWarningMs);
+        CHECK(st.phaseMs == kSamosborMinIdleMs);
         CHECK(st.phaseMs == 3000u);
 
         std::uint32_t nIdleNone = 0, nWarning = 0, nImpact = 0, nSeal = 0;
@@ -155,9 +158,10 @@ static void test_samosborhud_all() {
         bool warningNeverSilent = true;
         std::uint32_t activeTotalMs = 0;
 
-        for (int i = 0; i < 200000 && cycles == 0; ++i) {
+        for (std::uint64_t i = 0; i < 200000ull && cycles == 0; ++i) {
+            const std::uint64_t t = startTick + i;
             const SamosborTransition tr =
-                samosbor_step(st, static_cast<std::uint32_t>(kSimStepMs), 0, rng);
+                samosbor_step_floor(st, kSeed, 0, t, t + 1ull);
             if (tr.sealed) ++seals;
             if (tr.activeBegan) activeTotalMs = st.phaseTotalMs;
             if (tr.cycleEnded) ++cycles;
@@ -438,7 +442,7 @@ static void test_samosborhud_all() {
             reg.emplace<Transform>(b, at);
             reg.emplace<NpcRef>(b, NpcRef{crowd[i]});
         }
-        CHECK(nearest_speaker(reg, layer) != kInvalidNpc);
+        CHECK(nearest_speaker(reg, layer, at.pos, player) != kInvalidNpc);
 
         bool shimMute = true;
         std::uint32_t shimFogBand = 0;

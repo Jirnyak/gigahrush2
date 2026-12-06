@@ -1178,7 +1178,7 @@ static void test_gait_one_law_for_every_body() {
         reg.get<GravityAffected>(es[i]).grounded = true;
     }
 
-    // Один период визитов: толпа — по разу, носитель камеры — каждый тик.
+    // Один период визитов: и житель, и носитель камеры — по разу.
     for (std::uint64_t t = 0; t < kEncumbrancePeriod; ++t)
         (void)encumbrance_step(reg, pool, 0, kSimDt, t);
     CHECK(reg.get<Climb>(a).run == 1.0f);
@@ -1213,7 +1213,7 @@ static void test_gait_one_law_for_every_body() {
     CHECK(std::fabs(lostD - want) < 1e-4f);         // одна цена: игрок = житель
     CHECK(lostC == 0.0f);                           // шаг бесплатен
     CHECK(pool.needs(rb).water == water0[1]);       // стоящий не платит
-    CHECK(running == 1u + static_cast<std::uint32_t>(kEncumbrancePeriod));
+    CHECK(running == 2u);
 
     std::fprintf(stderr,
                  "[походка] шаг %.2f / бег %.2f м/с; жажда 25%% — бег %.2f; "

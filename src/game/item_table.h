@@ -163,6 +163,16 @@ inline std::uint32_t inventory_mass_g(const Inventory& inv) {
     return g;
 }
 
+// A dropped item lying on the floor. Carries Transform + AABB + Renderable too, so
+// it renders through the existing body pass with no new render code.
+struct Pickup {
+    ItemId item = kInvalidItem;
+    // u16 like every other count ([inventory.h]): a dropped ruble stack is a
+    // pickup too, and money outgrew the byte.
+    std::uint16_t count = 1;
+    std::uint8_t condition = 255;
+};
+
 inline constexpr std::size_t kEconomyBands = 5;   // E0..E4
 inline constexpr std::int32_t kLootValueCap[kEconomyBands] = {
     90, 450, 4000, 80000, 250000

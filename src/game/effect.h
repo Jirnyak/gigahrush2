@@ -16,6 +16,9 @@ static_assert(std::is_trivially_copyable_v<EffectSlots>);
 
 bool effect_apply(Registry& reg, Entity e, EffectId id, std::uint64_t tick);
 
+void effect_restore(Registry& reg, Entity e, const EffectSlots& slots,
+                    std::uint64_t tick);
+
 float body_quantity(const Registry& reg, Entity e, Quantity q, std::uint64_t tick);
 
 bool effects_any(const EffectSlots& s, std::uint64_t tick);

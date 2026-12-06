@@ -25,28 +25,39 @@ Entity role_body(const CondCtx& c, CondRole role) {
     return entt::null;
 }
 
-bool atom_holds(const CondCtx& c, const CondAtom& a) {
+bool atom_eval(const CondCtx& c, const CondAtom& a) {
     const Entity who = role_body(c, a.role);
     switch (a.kind) {
         case CondAtomKind::Bag: {
             const Inventory* inv = bag_of(c, who);
             const std::int32_t n = a.n == kCondNFromCtx ? c.amount : a.n;
             if (inv == nullptr || n < 1) return false;
-            if (a.obj.kind == ObjectKind::Item)
-                return inventory_count_of_row(*inv, item_of_row(a.obj.id)) >= n;
-            return a.obj.kind == ObjectKind::CtxItem && c.item != kInvalidItem &&
-                   inventory_count(*inv, c.item) >= n;
+            bool has = false;
+            if (a.obj.kind == ObjectKind::Item) {
+                const ItemId row = item_of_row(a.obj.id);
+                if (!item_valid(row)) return false;
+                has = inventory_count_of_row(*inv, row) >= n;
+            } else if (a.obj.kind == ObjectKind::CtxItem) {
+                if (!item_valid(c.item)) return false;
+                has = inventory_count(*inv, c.item) >= n;
+            } else {
+                return false;
+            }
+            return has != a.negate;
         }
         case CondAtomKind::Attr: {
-            const RpgStats* r = c.reg != nullptr && c.reg->valid(who)
-                                    ? c.reg->try_get<RpgStats>(who)
-                                    : nullptr;
-            return r != nullptr && a.attr < kAttrCount && r->attr[a.attr] >= a.n;
+            if (c.reg == nullptr || !c.reg->valid(who) || a.attr >= kAttrCount)
+                return false;
+            const RpgStats* r = c.reg->try_get<RpgStats>(who);
+            if (r == nullptr) return false;
+            return (r->attr[a.attr] >= a.n) != a.negate;
         }
         case CondAtomKind::None:
-        case CondAtomKind::Count: break;
+            return true;
+        case CondAtomKind::Count:
+            return false;
     }
-    return true;
+    return false;
 }
 
 }
@@ -56,7 +67,7 @@ bool cond_eval(const CondCtx& c, CondId id) {
     if (id >= kCondCount) return false;
     for (const CondAtom& a : kCondTable[id].atoms) {
         if (a.kind == CondAtomKind::None) break;
-        if (atom_holds(c, a) == a.negate) return false;
+        if (!atom_eval(c, a)) return false;
     }
     return true;
 }

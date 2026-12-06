@@ -12,8 +12,7 @@ inline constexpr int kMacroDim = 128;
 inline constexpr std::size_t kMacroCells =
     static_cast<std::size_t>(kMacroDim) * kMacroDim * kMacroDim;
 
-// Sub-voxel block: 8 voxels per axis inside each macro cell => 512 voxels,
-// which packs exactly into 8 x uint64_t. Change to 16 for 4096-voxel blocks.
+// Sub-voxel block: 8 voxels per axis inside each macro cell => 512 voxels (8 x uint64_t).
 inline constexpr int kSubDim = 8;
 inline constexpr int kSubVoxels = kSubDim * kSubDim * kSubDim;
 inline constexpr std::size_t kSubMaskWords = (kSubVoxels + 63) / 64;

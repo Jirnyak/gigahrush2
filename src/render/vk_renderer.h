@@ -102,6 +102,8 @@ private:
     VkDescriptorSet postSet_ = VK_NULL_HANDLE;
     VkPipelineLayout postLayout_ = VK_NULL_HANDLE;
     VkPipeline postPipeline_ = VK_NULL_HANDLE;
+    VkDeviceSize hdrTalliedBytes_ = 0;
+    VkDeviceSize depthTalliedBytes_ = 0;
 
     bool create_render_pass();
     bool create_post_render_pass();

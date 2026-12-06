@@ -54,6 +54,7 @@ layout(push_constant) uniform GridPush {
 
 float wrap_delta(float a, float b, float L) {
     float d = b - a;
+    if (L <= 0.0) return d;
     return d - L * floor((d + L * 0.5) / L);
 }
 
@@ -101,9 +102,8 @@ void consider(uint id, float score) {
 void main() {
     uvec3 cellIdx = gl_GlobalInvocationID;
     uvec3 gridDim = uvec3(uint(pc.gridExt.x), uint(pc.gridExt.y), uint(pc.gridExt.z));
+    if (any(greaterThanEqual(cellIdx, gridDim))) return;
 
-    // Диспатч всегда кратен воркгруппе (64/8, 64/4, 64/8) — потоков вне сетки
-    // не существует; ранний return здесь запрещён барьерами тайла.
     uint flatCellIndex = cellIdx.x + cellIdx.y * gridDim.x + cellIdx.z * (gridDim.x * gridDim.y);
 
     vec3 cellSize = vec3(pc.gridMin.w, pc.gridExt.w, pc.gridMin.w);
@@ -122,20 +122,21 @@ void main() {
             if (uPointLights[id].colorIntensity.w <= kTombstone) continue;
             vec4 pr = uPointLights[id].posRadius;
             float radius = pr.w;
+            float r2 = radius * radius;
             float dSq = dist_sq_point_aabb_toroidal(pr.xyz, cellMin, cellMax, pc.params.y);
-            if (dSq > radius * radius) continue;
+            if (!(r2 > 0.0) || !(dSq <= r2)) continue;
             float pen = (raw & uint(GIGA_LAMP_DILATED_BIT)) != 0u ? 1.0 : 0.0;
-            consider(id, dSq / (radius * radius) + pen);
+            consider(id, dSq / r2 + pen);
         }
     }
 
-    if (activeCount > staticCount) {
+    if (activeCount > staticCount && pc.dynBucketDim > 0u && pc.params.y > 0.0) {
         vec3 cc = (cellMin + cellMax) * 0.5;
         float bucketM = pc.params.y / float(pc.dynBucketDim);
         uint mask = pc.dynBucketDim - 1u;
-        uint bx = uint(floor(cc.x / bucketM)) & mask;
-        uint by = uint(floor(cc.y / bucketM)) & mask;
-        uint bz = uint(floor(cc.z / bucketM)) & mask;
+        uint bx = uint(int(floor(cc.x / bucketM))) & mask;
+        uint by = uint(int(floor(cc.y / bucketM))) & mask;
+        uint bz = uint(int(floor(cc.z / bucketM))) & mask;
         uint base = (bx + by * pc.dynBucketDim +
                      bz * pc.dynBucketDim * pc.dynBucketDim) *
                     (1u + pc.dynBucketSlots);
@@ -144,19 +145,22 @@ void main() {
             for (uint i = staticCount; i < activeCount; ++i) {
                 vec4 pr = uPointLights[i].posRadius;
                 float radius = pr.w;
-                // CPU add_light уже отверг radius<=0 и intensity<=0.001.
+                float r2 = radius * radius;
                 float dSq = dist_sq_point_aabb_toroidal(pr.xyz, cellMin, cellMax, pc.params.y);
-                if (dSq > radius * radius) continue;
-                consider(i, dSq / (radius * radius));
+                if (!(r2 > 0.0) || !(dSq <= r2)) continue;
+                consider(i, dSq / r2);
             }
         } else {
-            for (uint k = 0u; k < cnt; ++k) {
+            uint capCnt = min(cnt, pc.dynBucketSlots);
+            for (uint k = 0u; k < capCnt; ++k) {
                 uint i = uDynBuckets[base + 1u + k];
+                if (i >= activeCount) continue;
                 vec4 pr = uPointLights[i].posRadius;
                 float radius = pr.w;
+                float r2 = radius * radius;
                 float dSq = dist_sq_point_aabb_toroidal(pr.xyz, cellMin, cellMax, pc.params.y);
-                if (dSq > radius * radius) continue;
-                consider(i, dSq / (radius * radius));
+                if (!(r2 > 0.0) || !(dSq <= r2)) continue;
+                consider(i, dSq / r2);
             }
         }
     }

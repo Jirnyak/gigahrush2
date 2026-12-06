@@ -7,11 +7,17 @@
 #include <memory>
 #include <thread>
 
+#include "game/door.h"
 #include "game/floor_spec.h"
+#include "game/sound_field.h"
 #include "game/zone_nav.h"
 #include "game/light_vis_bake.h"
 #include "world/macro_grid.h"
 #include "world/clearance.h"
+
+namespace giga {
+class World;
+}
 
 namespace giga::game {
 
@@ -53,7 +59,8 @@ public:
     void start_fresh(const MacroGrid& grid, FloorKind kind, int floorNumber,
                      const FloorRooms* rooms = nullptr,
                      GravityRegime gravity = GravityRegime::Zero,
-                     bool lightAsync = false);
+                     bool lightAsync = false,
+                     const Doors* doors = nullptr);
 
     // Отменить бейк в полёте (флаг; воркер бросает узлы и выходит, step()
     // выбрасывает мусор). Дешёвая и идемпотентная; start_fresh делает это сам.
@@ -71,15 +78,27 @@ public:
     void patch_carved_cells(const MacroGrid& grid, const std::uint32_t* cells,
                             std::size_t n);
 
+    void sync_sound_doors(const World& world, const Doors& doors,
+                          const std::uint32_t* dirtyCells = nullptr,
+                          std::size_t n = 0);
+
     void set_rebake_threads(int t) { rebakeThreads_ = t; }
     int rebake_threads() const { return rebakeThreads_; }
 
     bool baking() const { return running_; }
     bool ready() const { return zones_.built(); }
+    bool sound_ready() const { return soundField_.built(); }
 
-    void forget_live_graph() { zones_ = ZoneNav{}; }
+    void forget_live_graph() {
+        if (running_ && mode_ != Mode::Prebuild) cancel();
+        zones_ = ZoneNav{};
+        soundField_ = SoundField{};
+        liveDoors_ = nullptr;
+        liveSubMat_ = nullptr;
+    }
 
     const game::ZoneNav& zones() const { return zones_; }
+    const game::SoundField& sound_field() const { return soundField_; }
 
     const LightVisBake& light_vis() const { return lightVis_; }
     std::uint64_t light_gen() const { return lightGen_; }
@@ -104,9 +123,11 @@ public:
     std::uint32_t light_full_bakes() const { return lightFullBakes_; }
 
     float last_zones_ms() const { return zonesMs_; }
+    float last_sound_ms() const { return soundMs_; }
 
     std::size_t resident_bytes() const {
         return zones_.bytes() + zonesPending_.bytes() +
+               soundField_.bytes() + soundFieldPending_.bytes() +
                (navClear_.vals.capacity() + snapClear_.vals.capacity()) *
                    sizeof(std::uint16_t) +
                (shadowGrid_ ? shadowGrid_->masks().capacity() * sizeof(SubMask) +
@@ -140,6 +161,7 @@ private:
     std::function<bool(std::uint64_t, LightVisBake&)> lightCacheLoad_;
     std::function<void(std::uint64_t, const LightVisBake&)> lightCacheStore_;
     std::uint32_t lightSlots_ = 0;
+    std::uint32_t lightSlotsSnap_ = 0;
     std::uint64_t lightGen_ = 0;
     bool lightSwapPending_ = false;
     bool lightPatchPending_ = false;
@@ -161,6 +183,11 @@ private:
     // НАВ ПО ЗОНАМ: живой + свежепечёный, и снапшот его входа по значению.
     game::ZoneNav zones_;
     game::ZoneNav zonesPending_;
+    game::SoundField soundField_;
+    game::SoundField soundFieldPending_;
+    Doors doorsSnap_;
+    const Doors* liveDoors_ = nullptr;
+    const SubField<CellType>* liveSubMat_ = nullptr;
     FloorRooms snapRooms_;  // только `roomAt` и `list.size()` — остальное бейку не нужно
     GravityRegime snapGravity_ = GravityRegime::Zero;
     bool haveZones_ = false;
@@ -196,6 +223,9 @@ private:
     int rebakeThreads_;
 
     float zonesMs_ = 0.0f;
+    float soundMs_ = 0.0f;
+    float pendingZonesMs_ = 0.0f;
+    float pendingSoundMs_ = 0.0f;
     float snapCopyMs_ = 0.0f; // O(1)-долив тени на главном потоке (59.21)
 };
 

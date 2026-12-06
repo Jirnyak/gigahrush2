@@ -4,7 +4,9 @@
 #include "render/vk_device.h"
 
 #include <SDL3/SDL.h>
+#include <cstdio>
 #include <filesystem>
+#include <system_error>
 
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
@@ -113,42 +115,63 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
     io.IniFilename = nullptr; // no imgui.ini side effects for a debug HUD
 
     {
-        // Не голый GetGlyphRangesCyrillic: в нём нет General Punctuation, и «—» рисовался «?»
+        // Не голый GetGlyphRangesCyrillic: в нём нет знаков препинания, ₽, Latin-Ext и рамок.
         ImFontGlyphRangesBuilder builder;
         builder.AddRanges(io.Fonts->GetGlyphRangesDefault());
         builder.AddRanges(io.Fonts->GetGlyphRangesCyrillic());
         static const ImWchar kExtraRanges[] = {
-            0x2000, 0x206F, // General Punctuation (— – «» … •)
-            0x2100, 0x214F, // Letterlike Symbols (№)
-            0x2DE0, 0x2DFF, // Cyrillic Extended-A
-            0xA640, 0xA69F, // Cyrillic Extended-B
+            0x0100, 0x024F,
+            0x2000, 0x206F,
+            0x20A0, 0x20CF,
+            0x2100, 0x214F,
+            0x2190, 0x2194,
+            0x2212, 0x2212,
+            0x2500, 0x257F,
             0
         };
         builder.AddRanges(kExtraRanges);
-        builder.AddText("—–«»„“”№…•→←↑↓");
         static ImVector<ImWchar> glyphRanges;
         glyphRanges.clear();
         builder.BuildRanges(&glyphRanges);
         const char* candidates[] = {
-            "C:/Windows/Fonts/consola.ttf",  // monospace suits a debug readout
+            "C:/Windows/Fonts/consola.ttf",
             "C:/Windows/Fonts/tahoma.ttf",
             "C:/Windows/Fonts/segoeui.ttf",
-            "/System/Library/Fonts/Menlo.ttc",          // macOS
+            "/System/Library/Fonts/Menlo.ttc",
             "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-                    "C:/Windows/Fonts/arial.ttf",
+            "C:/Windows/Fonts/arial.ttf",
             "/Library/Fonts/Arial Unicode.ttf",
             "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
             "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
             "/usr/share/fonts/liberation/LiberationMono-Regular.ttf",
-};
+        };
+        bool fontLoaded = false;
         for (const char* path : candidates) {
-            if (std::filesystem::exists(path)) {
-                if (io.Fonts->AddFontFromFileTTF(path, 15.0f, nullptr, glyphRanges.Data)) break;
+            std::error_code ec;
+            if (std::filesystem::exists(path, ec)) {
+                if (io.Fonts->AddFontFromFileTTF(path, 15.0f, nullptr, glyphRanges.Data)) {
+                    fontLoaded = true;
+                    break;
+                }
             }
+        }
+        if (!fontLoaded) {
+            std::fprintf(stderr, "[imgui] no TTF font loaded; Cyrillic/₽ glyphs will be missing\n");
         }
     }
 
-    if (!ImGui_ImplSDL3_InitForVulkan(window)) return false;
+    auto fail_init = [&](bool shutdownSdl) {
+        if (shutdownSdl) ImGui_ImplSDL3_Shutdown();
+        ImGui::DestroyContext();
+        if (pool_ != VK_NULL_HANDLE) {
+            vkDestroyDescriptorPool(dev.device, pool_, nullptr);
+            pool_ = VK_NULL_HANDLE;
+        }
+        dev_ = nullptr;
+        return false;
+    };
+
+    if (!ImGui_ImplSDL3_InitForVulkan(window)) return fail_init(false);
 
     ImGui_ImplVulkan_InitInfo info{};
     info.Instance = dev.instance;
@@ -161,7 +184,7 @@ bool ImGuiLayer::init(VulkanDevice& dev, SDL_Window* window,
     info.MinImageCount = imageCount < 2 ? 2 : imageCount;
     info.ImageCount = imageCount < 2 ? 2 : imageCount;
     info.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
-    if (!ImGui_ImplVulkan_Init(&info)) return false;
+    if (!ImGui_ImplVulkan_Init(&info)) return fail_init(true);
 
     ready_ = true;
     return true;
@@ -176,57 +199,6 @@ void ImGuiLayer::begin_frame() {
     ImGui_ImplVulkan_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
-}
-
-void ImGuiLayer::draw_crt_overlay() {
-    if (!ready_) return;
-    static const bool kDisableCrt = (std::getenv("GIGA_NO_CRT") != nullptr);
-    if (kDisableCrt) return;
-    ImGuiIO& io = ImGui::GetIO();
-    const float w = io.DisplaySize.x;
-    const float h = io.DisplaySize.y;
-    if (w <= 0.0f || h <= 0.0f) return;
-
-    ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
-    ImGui::SetNextWindowSize(ImVec2(w, h));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-    ImGui::Begin("CRT_Overlay", nullptr,
-                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs |
-                 ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoFocusOnAppearing |
-                 ImGuiWindowFlags_NoBringToFrontOnFocus);
-
-    ImDrawList* draw = ImGui::GetWindowDrawList();
-
-    draw->AddRectFilled(ImVec2(0.0f, 0.0f), ImVec2(w, h),
-                        IM_COL32(89, 242, 102, 10));
-
-    for (float y = 0.0f; y < h; y += 3.0f) {
-        // Primary scanline: the "blanking" row of the raster.
-        draw->AddLine(ImVec2(0.0f, y), ImVec2(w, y), IM_COL32(0, 0, 0, 110));
-        // Secondary row: half-intensity, half-pixel offset below the primary,
-        // giving the raster its vertical texture instead of isolated lines.
-        if (y + 1.0f < h)
-            draw->AddLine(ImVec2(0.0f, y + 1.0f), ImVec2(w, y + 1.0f),
-                          IM_COL32(0, 0, 0, 45));
-    }
-
-    constexpr std::uint32_t kVig = 60u;
-    draw->AddRectFilledMultiColor(ImVec2(0.0f, 0.0f), ImVec2(w * 0.5f, h * 0.5f),
-                                  IM_COL32(0, 0, 0, kVig), IM_COL32(0, 0, 0, 0),
-                                  IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, kVig));
-    draw->AddRectFilledMultiColor(ImVec2(w * 0.5f, 0.0f), ImVec2(w, h * 0.5f),
-                                  IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, kVig),
-                                  IM_COL32(0, 0, 0, kVig), IM_COL32(0, 0, 0, 0));
-    draw->AddRectFilledMultiColor(ImVec2(0.0f, h * 0.5f), ImVec2(w * 0.5f, h),
-                                  IM_COL32(0, 0, 0, kVig), IM_COL32(0, 0, 0, 0),
-                                  IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, kVig));
-    draw->AddRectFilledMultiColor(ImVec2(w * 0.5f, h * 0.5f), ImVec2(w, h),
-                                  IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, kVig),
-                                  IM_COL32(0, 0, 0, kVig), IM_COL32(0, 0, 0, 0));
-
-    ImGui::End();
-    ImGui::PopStyleVar(2);
 }
 
 void ImGuiLayer::render(VkCommandBuffer cmd) {
@@ -248,6 +220,7 @@ void ImGuiLayer::destroy() {
         vkDestroyDescriptorPool(dev_->device, pool_, nullptr);
         pool_ = VK_NULL_HANDLE;
     }
+    dev_ = nullptr;
 }
 
-} // namespace giga::gpu
+}

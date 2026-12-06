@@ -55,10 +55,7 @@ NPC/мобы, фракции (макропоп — отдельный разго
 ## 2. Что перепись нашла, но ведомость включений не видит (к срезам по шву)
 
 **Смешанные модули (S33 п.4):**
-- `prop_system` — пропы (L4) + навесы (L5: проп сам вешает `Interactable`, `Charge`,
-  `PropLight` из СВОЕЙ строки — колонки смысла в `props.csv`, S32.1/П4) + жизнь зоны
-  (L6: хуки запаса `supply_prop_at`, хотя факт `PropDetached` уже публикуется) + тела
-  (L7: `BodySegment`, `spawn_form_segments`, `carry_nearest_body`/`drop_carried`).
+- ~~`prop_system` — пропы (L4) + навесы + жизнь зоны (`supply_prop_at`) + тела (`BodySegment`, `spawn_form_segments`, `carry_nearest_body`/`drop_carried`)~~ — **СРЕЗАНО 2026-12-06:** `supply_prop_at` снят (`prop_system.cpp` без `room_supply.h`), `BodySegment`/`spawn_form_segments`/`carry_nearest_body`/`drop_carried` перенесены в `src/game/body_pose.h:134-150` / `src/game/body_pose.cpp:547-725` (L7); `prop_system` (L4) вышел из цикла и имеет `up=0`.
 - `door` — маска (S17/S18) + портал фокуса + драйвер толпы `door_crowd_step` (L7:
   `view<Transform,NpcRef>`, ветка по `Controller`).
 - ~~`faction_relations` — матрица (L8) + механика драки тел `faction_feud_step` (L7) +
@@ -150,9 +147,8 @@ NPC/мобы, фракции (макропоп — отдельный разго
    (сетка, живой режим, опорная грань) — в `world/surface.h`/`surface.cpp` (ядро).
    `floor_cell` умер ещё 2026-11-08 — у `container` оставалось мёртвое включение;
    у `mob_spawn` причина была та же. PASS `up=13 cycle=30` (−3).
-10. Хуки запаса — фактами в шину (`PropDetached` есть, факта «проп поставлен» нет): −2
-    up (`prop_system`, `container` → `room_supply`).
-11. `Pickup` — навес вещи (items-as-props П1): −1 up (`room_supply → loot`).
+10. ~~Хуки запаса — фактами в шину~~ — **СРЕЗАНО 2026-12-06:** `supply_prop_at` в `prop_system` отсутствует, `prop_system` и `container` больше не включают `room_supply` (`up` сняты).
+11. ~~`Pickup` — ребро `room_supply → loot`~~ — **СРЕЗАНО (по лестнице) 2026-12-06:** `struct Pickup@src/game/item_table.h:168` перенесён в таблицу (`T`), сняв `up` (`room_supply → loot`); сам перевод `Pickup` на проп (П1) остаётся в [items-as-props.md](items-as-props.md).
 12. ~~`door_crowd_step` — в ведение тел~~ — СРЕЗАНО 2026-12-01: модуль `door_crowd` (L7);
     дверь отдаёт `door_query_near`/`door_closed`/`door_toggle_near`, трупов и записей
     не знает. PASS `modules=110 up=10 cycle=30`.
@@ -219,7 +215,8 @@ NPC/мобы, фракции (макропоп — отдельный разго
     сборщика (закреплённый список окна в `check_source_rules` правлен тем же коммитом).
     PASS `modules=112 up=9 cycle=25` — осталась только ступень тел.
     *(Поправка 2026-12-02, HEAD `2e74f407`: после `d46af32e` снята строка `prop_system → charge` —
-    текущий остаток ведомости `tools/ladder_ledger.txt`: **`wall=0 up=8 cycle=25 faction=14`**.)*
+    остаток `wall=0 up=8 cycle=25 faction=14`.)*
+    *(Сверка по живому дереву 2026-12-06: **`GIGA_LADDER=PASS files=366 modules=142 wall=0 up=0 cycle=19 faction=0 hcycle=0 scycle=0`** — ведомость `tools/ladder_ledger.txt:19-50`: `up=0`, `faction=0`, цикл сократился `25 → 19` модулей L7; `tools/ladder_rungs.txt:66` добавил `sound_field L6`, `Pickup` переехал в `item_table.h:168`, `BodySegment`/`carry_nearest_body`/`drop_carried` — в `body_pose.{h,cpp}`.)*
 
 ## 4. Метод timaert — отчёт целиком (для обоих проектов)
 

@@ -40,6 +40,7 @@ float ign_jitter(vec2 fragCoord) {
 }
 
 float distance_fog(float dist, float fogStart, float fogEnd) {
+    if (fogEnd <= fogStart) return dist >= fogEnd ? 1.0 : 0.0;
     return smoothstep(fogStart, fogEnd, dist);
 }
 
@@ -49,12 +50,14 @@ float samosbor_fog_flicker(float fog, float pulse, float timeSec, vec3 worldPos)
 }
 
 vec3 wrap_nearest(vec3 d, float period) {
+    if (period <= 0.0) return d;
     return d - period * floor((d + 0.5 * period) / period);
 }
 
 // Затухание по радиусу: квадратичный спад, тот же для дымки и поверхностей —
 // один источник обязан выглядеть одинаково в воздухе и на стене.
 float light_attenuation(float dist, float radius) {
+    if (radius <= 0.0) return 0.0;
     float a = clamp(1.0 - dist / radius, 0.0, 1.0);
     return a * a;
 }
@@ -66,6 +69,7 @@ float spot_factor(vec4 dirCone, vec3 toPoint) {
     float cosA = dot(dirCone.xyz, toPoint);
     float cosOuter = dirCone.w;
     float cosInner = mix(cosOuter, 1.0, 0.4);
+    if (cosInner <= cosOuter) return cosA >= cosOuter ? 1.0 : 0.0;
     return smoothstep(cosOuter, cosInner, cosA);
 }
 
@@ -101,12 +105,14 @@ void surface_light(vec3 P, vec3 N, vec3 viewDir, float specPow,
     uint kEnd = cellCount;
 #endif
     for (uint k = kBegin; k < kEnd && budget > 0u; ++k) {
-        PointLight lt = uPointLights[uGridCells[cellIdx].lightIndices[k]];
+        uint lightIdx = uGridCells[cellIdx].lightIndices[k];
+        if (lightIdx >= uPointLightCount) continue;
+        PointLight lt = uPointLights[lightIdx];
 
         vec3 toL = wrap_nearest(lt.posRadius.xyz - P, wrapPeriod);
         float dSq = dot(toL, toL);
         float radius = lt.posRadius.w;
-        if (dSq >= radius * radius) continue;
+        if (radius <= 0.0 || dSq >= radius * radius) continue;
 
         float d = sqrt(max(dSq, 1e-6));
         vec3 L = toL / max(d, 1e-3);
@@ -127,9 +133,13 @@ void surface_light(vec3 P, vec3 N, vec3 viewDir, float specPow,
         vec3 lightCol = lt.colorIntensity.rgb * (power * vis);
         outDiffuse += lightCol * ndotl;
 
-        vec3 H = normalize(L + viewDir);
-        float ndoth = max(dot(N, H), 0.0);
-        outSpecular += lightCol * (pow(ndoth, specPow) * specIntensity);
+        vec3 hv = L + viewDir;
+        float hvLenSq = dot(hv, hv);
+        if (hvLenSq > 1e-8) {
+            vec3 H = hv * inversesqrt(hvLenSq);
+            float ndoth = max(dot(N, H), 0.0);
+            outSpecular += lightCol * (pow(ndoth, specPow) * specIntensity);
+        }
     }
 }
 
@@ -138,11 +148,13 @@ vec3 dressing_light(vec3 P, vec3 N, float nWeight, float wrapPeriod) {
     uint n = min(uGridCells[cellIdx].count, kLightCellSlots);
     vec3 sum = vec3(0.0);
     for (uint k = 0u; k < n; ++k) {
-        PointLight lt = uPointLights[uGridCells[cellIdx].lightIndices[k]];
+        uint lightIdx = uGridCells[cellIdx].lightIndices[k];
+        if (lightIdx >= uPointLightCount) continue;
+        PointLight lt = uPointLights[lightIdx];
         vec3 toL = wrap_nearest(lt.posRadius.xyz - P, wrapPeriod);
         float dSq = dot(toL, toL);
         float radius = lt.posRadius.w;
-        if (dSq >= radius * radius) continue;
+        if (radius <= 0.0 || dSq >= radius * radius) continue;
         float d = sqrt(max(dSq, 1e-6));
         vec3 L = toL / max(d, 1e-3);
         float att = light_attenuation(d, radius) * spot_factor(lt.dirCone, -L);
@@ -180,6 +192,7 @@ float march_volumetric_fog(
     vec2 fragCoord,
     float samosborPulse
 ) {
+    if (maxDist <= 0.0) return 1.0;
     const int kNumSteps = 12;
     float jitter = ign_jitter(fragCoord);
     float stepSize = maxDist / float(kNumSteps);

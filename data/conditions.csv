@@ -5,3 +5,16 @@ has_wanted,bag:self:@item:@n,у исполнителя в сумке столь�
 has_dice,bag:self:dice_bone:1,игральная кость в сумке у говорящего
 partner_has_dice,bag:partner:dice_bone:1,игральная кость в сумке у собеседника
 partner_broke,!bag:partner:ruble:1,у собеседника нет ни рубля
+agile_4,attr:self:agi:4,ловкость не ниже 4
+agile_6,attr:self:agi:6,ловкость не ниже 6
+strong_2,attr:self:str:2,сила не ниже 2
+strong_4,attr:self:str:4,сила не ниже 4
+strong_6,attr:self:str:6,сила не ниже 6
+smart_2,attr:self:int:2,интеллект не ниже 2
+smart_4,attr:self:int:4,интеллект не ниже 4
+smart_6,attr:self:int:6,интеллект не ниже 6
+str_agi_2,attr:self:str:2|attr:self:agi:2,сила и ловкость не ниже 2
+str_agi_4,attr:self:str:4|attr:self:agi:4,сила и ловкость не ниже 4
+agi_int_2,attr:self:agi:2|attr:self:int:2,ловкость и интеллект не ниже 2
+agi_int_4,attr:self:agi:4|attr:self:int:4,ловкость и интеллект не ниже 4
+str_int_3,attr:self:str:3|attr:self:int:3,сила и интеллект не ниже 3

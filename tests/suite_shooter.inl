@@ -399,6 +399,115 @@ void thing_census_counts_floor_and_hands() {
     CHECK(c.carried == 1u);
 }
 
+std::uint32_t count_projectiles(const Registry& reg) {
+    std::uint32_t n = 0u;
+    for (auto p : reg.view<const Projectile>()) {
+        (void)p;
+        ++n;
+    }
+    return n;
+}
+
+void ranged_multi_round_magazines() {
+    struct Expect {
+        const char* id;
+        std::uint8_t mag;
+        std::uint8_t pellets;
+    };
+    const Expect want[4] = {
+        {"ppsh", 35u, 1u},
+        {"machinegun", 50u, 1u},
+        {"shotgun", 2u, 7u},
+        {"nailgun", 16u, 1u},
+    };
+    for (const Expect& w : want) {
+        const ItemId item = item_by_string(w.id);
+        const RangedDef* rd = ranged_for_item(item);
+        CHECK(rd != nullptr);
+        if (rd == nullptr) continue;
+        CHECK(rd->magazine == w.mag);
+        CHECK(rd->pellets == w.pellets);
+        CHECK(item_valid(rd->ammo));
+    }
+
+    const ItemId sg = item_by_string("shotgun");
+    const RangedDef* sgDef = ranged_for_item(sg);
+    if (sgDef != nullptr) {
+        Registry reg;
+        NpcPool pool;
+        pool.init();
+        const Entity e = armed_resident(
+            reg, pool, sg, *sgDef,
+            static_cast<std::uint16_t>(sgDef->magazine + 1u));
+        const NpcId id = reg.get<NpcRef>(e).id;
+        std::uint64_t t = 1u;
+        CHECK(ranged_step(reg, pool, 0u, kSimDt, t) == 0u);
+        CHECK(reg.get<PlayerRanged>(e).hand[0].magCount == sgDef->magazine);
+        CHECK(bag_ammo(pool, id, sgDef->ammo) == 1u);
+        CHECK(acting_what(reg.get<Acting>(e), ActSlot::HandL, t) == kActReload);
+
+        t += ms_to_ticks(sgDef->reloadMs);
+        hand_trigger(reg, e, t, 1u);
+        CHECK(ranged_step(reg, pool, 0u, kSimDt, t) == 1u);
+        CHECK(reg.get<PlayerRanged>(e).hand[0].magCount == 1u);
+        CHECK(count_projectiles(reg) == sgDef->pellets);
+        CHECK(acting_what(reg.get<Acting>(e), ActSlot::HandL, t) == kActShoot);
+
+        hand_trigger(reg, e, t + 1u, 1u);
+        CHECK(ranged_step(reg, pool, 0u, kSimDt, t + 1u) == 0u);
+
+        t += ms_to_ticks(sgDef->cooldownMs);
+        hand_trigger(reg, e, t, 1u);
+        CHECK(ranged_step(reg, pool, 0u, kSimDt, t) == 1u);
+        CHECK(reg.get<PlayerRanged>(e).hand[0].magCount == 0u);
+        CHECK(count_projectiles(reg) == 2u * sgDef->pellets);
+        CHECK(acting_what(reg.get<Acting>(e), ActSlot::HandL, t) == kActShoot);
+
+        t += ms_to_ticks(sgDef->cooldownMs);
+        hand_trigger(reg, e, t, 1u);
+        CHECK(ranged_step(reg, pool, 0u, kSimDt, t) == 0u);
+        CHECK(reg.get<PlayerRanged>(e).hand[0].magCount == 1u);
+        CHECK(bag_ammo(pool, id, sgDef->ammo) == 0u);
+        CHECK(acting_what(reg.get<Acting>(e), ActSlot::HandL, t) == kActReload);
+
+        t += ms_to_ticks(sgDef->reloadMs);
+        hand_trigger(reg, e, t, 1u);
+        CHECK(ranged_step(reg, pool, 0u, kSimDt, t) == 1u);
+        CHECK(reg.get<PlayerRanged>(e).hand[0].magCount == 0u);
+        CHECK(count_projectiles(reg) == 3u * sgDef->pellets);
+
+        t += ms_to_ticks(sgDef->cooldownMs);
+        hand_trigger(reg, e, t, 1u);
+        CHECK(ranged_step(reg, pool, 0u, kSimDt, t) == 0u);
+        CHECK(reg.get<PlayerRanged>(e).shots == 3u);
+    }
+
+    const ItemId ppsh = item_by_string("ppsh");
+    const RangedDef* ppshDef = ranged_for_item(ppsh);
+    if (ppshDef != nullptr) {
+        Registry reg;
+        NpcPool pool;
+        pool.init();
+        const Entity e = armed_resident(reg, pool, ppsh, *ppshDef, ppshDef->magazine);
+        const NpcId id = reg.get<NpcRef>(e).id;
+        std::uint64_t t = 1u;
+        CHECK(ranged_step(reg, pool, 0u, kSimDt, t) == 0u);
+        CHECK(reg.get<PlayerRanged>(e).hand[0].magCount == ppshDef->magazine);
+        CHECK(bag_ammo(pool, id, ppshDef->ammo) == 0u);
+
+        t += ms_to_ticks(ppshDef->reloadMs);
+        for (std::uint32_t s = 0u; s < 5u; ++s) {
+            hand_trigger(reg, e, t, 1u);
+            CHECK(ranged_step(reg, pool, 0u, kSimDt, t) == 1u);
+            CHECK(acting_what(reg.get<Acting>(e), ActSlot::HandL, t) == kActShoot);
+            t += ms_to_ticks(ppshDef->cooldownMs);
+        }
+        CHECK(reg.get<PlayerRanged>(e).hand[0].magCount == ppshDef->magazine - 5u);
+        CHECK(reg.get<PlayerRanged>(e).shots == 5u);
+        CHECK(count_projectiles(reg) == 5u);
+    }
+}
+
 } // namespace shooter_test
 
 static void test_projectile_one_integrator() {
@@ -414,7 +523,7 @@ static void test_projectile_one_integrator() {
     const float want = speed * static_cast<float>(ticks) * kSimDt;
     auto shoot = [&]() {
         spawn_projectile_dir(reg, layer, vec3{40.0f, 40.0f, 40.0f}, vec3{1.0f, 0.0f, 0.0f},
-                             10, static_cast<std::uint16_t>(speed * 100.0f), entt::null, 0);
+                             10, speed, entt::null);
         Entity p = entt::null;
         for (const Entity e : reg.view<Projectile>()) p = e;
         return p;
@@ -455,4 +564,5 @@ static void test_shooter_all() {
     shooter_test::hand_switch_flips_on_the_press_edge();
     shooter_test::picked_up_item_lands_in_the_bag_not_the_hand();
     shooter_test::thing_census_counts_floor_and_hands();
+    shooter_test::ranged_multi_round_magazines();
 }

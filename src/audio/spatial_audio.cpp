@@ -1,113 +1,64 @@
 #include "audio/spatial_audio.h"
 #include "audio/dsp_math.h"
 #include "core/wrap.h"
-#include "world/los.h"
-#include "world/macro_grid.h"
+#include "sim/camera.h"
 #include "world/types.h"
 #include <algorithm>
 #include <cmath>
 
 namespace giga::audio {
 
-float compute_occlusion_cutoff(int numBlockerWalls) {
-    if (numBlockerWalls <= 0) {
-        return 20000.0f;
+void spatial_pan_gain(const vec3& listenerPos, const CameraBasis& basis,
+                      const vec3& emitterPos, float gain01,
+                      float& outGainL, float& outGainR) {
+    if (gain01 <= 0.0f) {
+        outGainL = 0.0f;
+        outGainR = 0.0f;
+        return;
     }
-    // fc(N) = max(100 Hz, 1100 / (1 + 1.6 * N))
-    float fc = 1100.0f / (1.0f + 1.6f * static_cast<float>(numBlockerWalls));
-    return std::max(100.0f, fc);
+
+    const vec3 delta = wrap_delta3(listenerPos, emitterPos, kWorldExtent);
+    const float dist2 = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
+    if (dist2 <= 1.0e-8f) {
+        constexpr float kCenterGain = 0.70710678f;
+        outGainL = gain01 * kCenterGain;
+        outGainR = gain01 * kCenterGain;
+        return;
+    }
+
+    const float invDist = 1.0f / std::sqrt(dist2);
+    const vec3 dir{delta.x * invDist, delta.y * invDist, delta.z * invDist};
+    const float dotRight = std::clamp(dot(basis.right, dir), -1.0f, 1.0f);
+    // asin(dotRight) keeps front/back symmetry and avoids a L/R snap behind the head
+    const float pan = std::clamp(std::asin(dotRight) / kHalfPi, -1.0f, 1.0f);
+    const float angle = (pan + 1.0f) * (kPi * 0.25f);
+    outGainL = std::cos(angle) * gain01;
+    outGainR = std::sin(angle) * gain01;
 }
 
-float compute_wall_attenuation(int numBlockerWalls) {
-    if (numBlockerWalls <= 0) {
-        return 1.0f;
-    }
-    // g_wall(N) = exp(-0.65 * N) (~ -5.6 dB per solid concrete wall)
-    return std::exp(-0.65f * static_cast<float>(numBlockerWalls));
-}
-
-void spatial_evaluate_geom(const vec3& listenerPos, float listenerYaw, float listenerPitch,
-                           const vec3& emitterPos, float& outGainL, float& outGainR, float& outDist) {
-    float dx = wrap_delta_f(listenerPos.x, emitterPos.x, kWorldExtent);
-    float dy = wrap_delta_f(listenerPos.y, emitterPos.y, kWorldExtent);
-    float dz = wrap_delta_f(listenerPos.z, emitterPos.z, kWorldExtent);
-    float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+void spatial_evaluate_geom(const vec3& listenerPos, const CameraBasis& basis,
+                           const vec3& emitterPos, float refDist, float maxDist,
+                           float& outGainL, float& outGainR, float& outDist) {
+    const vec3 delta = wrap_delta3(listenerPos, emitterPos, kWorldExtent);
+    const float dist = std::sqrt(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
     outDist = dist;
 
-    // 2. Distance Attenuation
+    const float ref = std::max(refDist, 0.1f);
+    const float maxD = std::max(maxDist, ref + 0.1f);
+    const float fadeStart = maxD * (38.0f / 48.0f);
+
     float gDist = 0.0f;
-    if (dist <= kRefDistanceM) {
+    if (dist <= ref) {
         gDist = 1.0f;
-    } else if (dist < kMaxAudibleDistM) {
-        gDist = kRefDistanceM / (kRefDistanceM + 1.0f * (dist - kRefDistanceM));
-        if (dist > kFadeDistanceM) {
-            float t = (dist - kFadeDistanceM) / (kMaxAudibleDistM - kFadeDistanceM);
-            t = std::clamp(t, 0.0f, 1.0f);
-            float fade = 1.0f - (t * t * (3.0f - 2.0f * t));
-            gDist *= fade;
+    } else if (dist < maxD) {
+        gDist = ref / (ref + (dist - ref));
+        if (dist > fadeStart) {
+            const float t = std::clamp((dist - fadeStart) / (maxD - fadeStart), 0.0f, 1.0f);
+            gDist *= 1.0f - (t * t * (3.0f - 2.0f * t));
         }
     }
 
-    if (gDist <= 0.0f) {
-        outGainL = 0.0f;
-        outGainR = 0.0f;
-        return;
-    }
-
-    // 3. Constant-Power Azimuth Stereo Panning
-    // Camera forward unit vector
-    float cosPitch = std::cos(listenerPitch);
-    vec3 forward{
-        std::cos(listenerYaw) * cosPitch,
-        std::sin(listenerYaw) * cosPitch,
-        std::sin(listenerPitch)
-    };
-    // Camera right unit vector (in horizontal plane)
-    vec3 right{
-        std::sin(listenerYaw),
-        -std::cos(listenerYaw),
-        0.0f
-    };
-
-    float invDist = 1.0f / std::max(dist, 1e-4f);
-    vec3 dir{dx * invDist, dy * invDist, dz * invDist};
-
-    float dotFwd = forward.x * dir.x + forward.y * dir.y + forward.z * dir.z;
-    float dotRight = right.x * dir.x + right.y * dir.y + right.z * dir.z;
-
-    float azimuth = std::atan2(dotRight, dotFwd);
-    float pan = std::clamp(azimuth / kHalfPi, -1.0f, 1.0f);
-
-    // Constant-power gains: cos((pan + 1) * pi/4), sin((pan + 1) * pi/4)
-    float angle = (pan + 1.0f) * (kPi * 0.25f);
-    outGainL = std::cos(angle) * gDist;
-    outGainR = std::sin(angle) * gDist;
-}
-
-void spatial_evaluate(const vec3& listenerPos, float listenerYaw, float listenerPitch,
-                      const vec3& emitterPos, const MacroGrid& grid,
-                      float& outGainL, float& outGainR, float& outCutoffHz, float& outWallAtten) {
-    float dist = 0.0f;
-    spatial_evaluate_geom(listenerPos, listenerYaw, listenerPitch, emitterPos, outGainL, outGainR, dist);
-
-    if (dist >= kMaxAudibleDistM) {
-        outGainL = 0.0f;
-        outGainR = 0.0f;
-        outCutoffHz = 100.0f;
-        outWallAtten = 0.0f;
-        return;
-    }
-
-    const vec3 nearestEmitter{
-        listenerPos.x + wrap_delta_f(listenerPos.x, emitterPos.x, kWorldExtent),
-        listenerPos.y + wrap_delta_f(listenerPos.y, emitterPos.y, kWorldExtent),
-        listenerPos.z + wrap_delta_f(listenerPos.z, emitterPos.z, kWorldExtent)};
-    int blockers = sub_thickness_cells(grid, listenerPos, nearestEmitter);
-    outCutoffHz = compute_occlusion_cutoff(blockers);
-    outWallAtten = compute_wall_attenuation(blockers);
-
-    outGainL *= outWallAtten;
-    outGainR *= outWallAtten;
+    spatial_pan_gain(listenerPos, basis, emitterPos, gDist, outGainL, outGainR);
 }
 
 } // namespace giga::audio

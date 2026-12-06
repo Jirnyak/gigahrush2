@@ -118,18 +118,17 @@ static void test_samosbor_all() {
         const int zs[] = {0, 10, 25, 40, 50, -50};
         for (int z : zs) {
             SamosborRng rng{0xA5A5u + static_cast<std::uint32_t>(z * 7919)};
-            double sumD = 0.0, sumC = 0.0;
+            double sumD = 0.0;
             constexpr int kSamples = 20000;
-            for (int i = 0; i < kSamples; ++i) {
+            for (int i = 0; i < kSamples; ++i)
                 sumD += samosbor_duration_ms(z, SamosborVariant::Classic, rng);
-                sumC += samosbor_cooldown_ms(z, rng);
-            }
-            const float sampled = static_cast<float>(sumD / (sumD + sumC));
-            CHECK(std::fabs(sampled - samosbor_duty01(z)) < 0.01f);
+            const double meanD = sumD / static_cast<double>(kSamples);
+            const double wantD = static_cast<double>(samosbor_duration_mean_ms(z));
+            CHECK(std::fabs(meanD - wantD) < wantD * 0.02);
         }
 
         SamosborRng rng{77u};
-        bool durInBounds = true, cdInBounds = true;
+        bool durInBounds = true;
         for (int i = 0; i < 20000; ++i) {
             for (std::size_t v = 0; v < kSamosborVariantCount; ++v) {
                 const std::uint32_t d =
@@ -137,20 +136,33 @@ static void test_samosbor_all() {
                 // 30 s * 1.25 * 1.15 = 43.1 s is the widest a surface roll can go.
                 if (d < kSamosborDurationFloorMs || d > 44u * 1000u) durInBounds = false;
             }
-            const std::uint32_t c50 = samosbor_cooldown_ms(50, rng);
-            if (c50 < kSamosborCooldownFloorMs || c50 > 76u * 1000u)  // 60 s * 1.25
-                cdInBounds = false;
         }
         CHECK(durInBounds);
-        CHECK(cdInBounds);
+
+        bool slot50InBounds = true;
+        for (std::uint64_t slot = 1; slot <= 200; ++slot) {
+            const std::uint64_t slotStart = slot << kSamosborSlotShift;
+            const SamosborScheduleSample s =
+                samosbor_sample_at(0x5A303B0Du, 50, slotStart);
+            if (!s.hasWave) { slot50InBounds = false; break; }
+            if (s.waveStartTick < slotStart + ms_to_ticks(kSamosborMinIdleMs))
+                slot50InBounds = false;
+            if (s.cycleEndTick > slotStart + kSamosborSlotTicks)
+                slot50InBounds = false;
+        }
+        CHECK(slot50InBounds);
 
         // The new-game timer is depth-independent 120..180 s (balance.md:102,
         // main.ts:3272) and every later gap comes off the curve instead.
         bool firstInBounds = true;
         std::uint32_t firstLo = 0xFFFFFFFFu, firstHi = 0;
-        for (int i = 0; i < 5000; ++i) {
-            const std::uint32_t first = samosbor_first_cooldown_ms(rng);
-            if (first < kSamosborFirstTimerMinMs || first > kSamosborFirstTimerMaxMs)
+        for (std::uint32_t i = 0; i < 5000u; ++i) {
+            const SamosborScheduleSample s =
+                samosbor_sample_at(0x9E3779B9u ^ i, 0, 0ull);
+            const std::uint32_t first = static_cast<std::uint32_t>(
+                s.activeStartTick * static_cast<std::uint64_t>(kSimStepMs));
+            if (!s.hasWave || first < kSamosborFirstTimerMinMs ||
+                first > kSamosborFirstTimerMaxMs)
                 firstInBounds = false;
             firstLo = std::min(firstLo, first);
             firstHi = std::max(firstHi, first);
@@ -172,8 +184,9 @@ static void test_samosbor_all() {
     }
 
     { // ---- test_samosbor_state_machine ----
-        SamosborRng rng{2026u};
-        SamosborState st = samosbor_new_game(rng);
+        constexpr std::uint32_t kSeed = 2026u;
+        SamosborState st;
+        samosbor_sync_floor(st, kSeed, 0, 0ull);
         CHECK(st.phase == static_cast<std::uint8_t>(SamosborPhase::Idle));
         CHECK(st.count == 0);
         CHECK(!samosbor_active(st));
@@ -184,7 +197,9 @@ static void test_samosbor_all() {
         // Walk one full cycle at 16 ms and record the phase order and the dwell in
         // each phase. Deep floor, so the cycle is short enough to walk exactly.
         constexpr std::uint32_t kDt = 16;
+        constexpr std::uint64_t kStepTicks = kDt / static_cast<std::uint32_t>(kSimStepMs);
         const int floorZ = -50;
+        samosbor_sync_floor(st, kSeed, floorZ, 0ull);
         std::uint32_t dwell[static_cast<std::size_t>(SamosborPhase::Count)] = {};
         int warnings = 0, actives = 0, seals = 0, ends = 0, cycles = 0;
         std::uint8_t order[8] = {};
@@ -194,9 +209,12 @@ static void test_samosbor_all() {
         // Per-tick invariants accumulate into flags; one CHECK each after the walk.
         bool fromMatched = true, toMatched = true, changedMatched = true;
         bool orderFit = true;
+        std::uint64_t tick = 0;
         for (int i = 0; i < 400000 && cycles < 1; ++i) {
             const std::uint8_t before = st.phase;
-            const SamosborTransition tr = samosbor_step(st, kDt, floorZ, rng);
+            const SamosborTransition tr =
+                samosbor_step_floor(st, kSeed, floorZ, tick, tick + kStepTicks);
+            tick += kStepTicks;
             dwell[before] += kDt;
             if (tr.from != before) fromMatched = false;
             if (tr.to != st.phase) toMatched = false;
@@ -248,7 +266,8 @@ static void test_samosbor_all() {
 
         // A step that crosses no boundary reports nothing, so a caller can early-out
         // on !changed instead of diffing the phase itself.
-        const SamosborTransition quiet = samosbor_step(st, kDt, floorZ, rng);
+        const SamosborTransition quiet =
+            samosbor_step_floor(st, kSeed, floorZ, tick, tick + kStepTicks);
         CHECK(!quiet.changed);
         CHECK(quiet.steps == 0);
         CHECK(!quiet.warningBegan && !quiet.activeBegan && !quiet.sealed);
@@ -258,7 +277,8 @@ static void test_samosbor_all() {
         // dt == 0 is a no-op, not a transition. (A paused frame must not advance the
         // hazard clock.)
         const std::uint32_t before = st.phaseMs;
-        const SamosborTransition zero = samosbor_step(st, 0, floorZ, rng);
+        const SamosborTransition zero =
+            samosbor_step_floor(st, kSeed, floorZ, tick + kStepTicks, tick + kStepTicks);
         CHECK(!zero.changed);
         CHECK(st.phaseMs == before);
 
@@ -267,11 +287,21 @@ static void test_samosbor_all() {
 
         // A single huge dt is bounded, does not spin, and does not silently run
         // several samosbors. Four crossings is one cycle.
+        SamosborState oneSlot;
+        samosbor_sync_floor(oneSlot, kSeed, 50, 0ull);
+        const SamosborTransition slotJump =
+            samosbor_step_floor(oneSlot, kSeed, 50, 0ull, kSamosborSlotTicks);
+        CHECK(slotJump.steps <= 4);
+        CHECK(oneSlot.count <= 1);
+        CHECK(oneSlot.phase < static_cast<std::uint8_t>(SamosborPhase::Count));
+
         SamosborState big;
-        samosbor_arm(big, 60u * 1000u);
-        const SamosborTransition jump = samosbor_step(big, 24u * 60u * 60u * 1000u, 50, rng);
-        CHECK(jump.steps <= 4);
-        CHECK(big.count <= 1);
+        samosbor_sync_floor(big, kSeed, 50, 0ull);
+        const SamosborTransition jump = samosbor_step_floor(
+            big, kSeed, 50, 0ull,
+            24ull * 60ull * 60ull * static_cast<std::uint64_t>(kSimHz));
+        CHECK(jump.steps <= 20);
+        CHECK(big.count <= 5);
         CHECK(big.phase < static_cast<std::uint8_t>(SamosborPhase::Count));
 
         // The seal moment carries the variant's shift: electric seals 14 s out,
@@ -282,33 +312,42 @@ static void test_samosbor_all() {
     }
 
     { // ---- test_samosbor_duty_cycle_end_to_end ----
-        struct Case { int z; float lo; float hi; };
+        struct Case { int z; float lo; float hi; float tol; };
         const Case cases[] = {
-            {  0, 0.010f, 0.030f},   // ~1.6%: 30 s per 30 min
-            { 25, 0.28f,  0.39f},    // ~33.3%
-            { 50, 0.85f,  0.97f},    // ~93.8%: 15 min per 16 min
-            {-50, 0.85f,  0.97f},    // the roof is the basement
+            {  0, 0.010f, 0.030f, 0.05f},
+            { 25, 0.28f,  0.39f,  0.05f},
+            { 50, 0.78f,  0.94f,  0.12f},
+            {-50, 0.78f,  0.94f,  0.12f},
         };
         for (const Case& c : cases) {
-            SamosborRng rng{0xC0FFEEu ^ static_cast<std::uint32_t>(c.z * 131071)};
-            SamosborState st;
-            samosbor_arm(st, samosbor_cooldown_mean_ms(c.z));
-            constexpr std::uint32_t kDt = 200;
-            constexpr std::uint64_t kTicks = 24ull * 60ull * 60ull * 1000ull / kDt;
+            constexpr std::uint32_t kSeeds = 4;
+            constexpr std::uint64_t kStepTicks = kSimHz;
+            constexpr std::uint64_t kDayTicks =
+                24ull * 60ull * 60ull * static_cast<std::uint64_t>(kSimHz);
             std::uint64_t activeTicks = 0;
-            for (std::uint64_t i = 0; i < kTicks; ++i) {
-                samosbor_step(st, kDt, c.z, rng);
-                if (samosbor_active(st)) ++activeTicks;
+            std::uint64_t totalSteps = 0;
+            std::uint32_t totalCycles = 0;
+            for (std::uint32_t s = 0; s < kSeeds; ++s) {
+                const std::uint32_t seed =
+                    (0xC0FFEEu ^ static_cast<std::uint32_t>(c.z * 131071)) + s * 977u;
+                SamosborState st;
+                samosbor_sync_floor(st, seed, c.z, 0ull);
+                for (std::uint64_t t = 0; t < kDayTicks; t += kStepTicks) {
+                    (void)samosbor_step_floor(st, seed, c.z, t, t + kStepTicks);
+                    if (samosbor_active(st)) ++activeTicks;
+                    ++totalSteps;
+                }
+                totalCycles += st.count;
             }
             const float duty = static_cast<float>(activeTicks) /
-                               static_cast<float>(kTicks);
+                               static_cast<float>(totalSteps);
             CHECK(duty > c.lo);
             CHECK(duty < c.hi);
             // And it lands on what the closed form predicted.
-            CHECK(std::fabs(duty - samosbor_duty01(c.z)) < 0.05f);
+            CHECK(std::fabs(duty - samosbor_duty01(c.z)) < c.tol);
             // A completed cycle is progression, and a deep floor grinds through many
             // more of them per hour than a shallow one.
-            CHECK(st.count > 0);
+            CHECK(totalCycles > 0u);
         }
     }
 

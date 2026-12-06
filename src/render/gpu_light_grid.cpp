@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "render/mem_tally.h"
 #include "render/render_io.h"
 #include "render/vk_common.h"
 #include "render/vk_device.h"
@@ -16,6 +17,16 @@
 namespace giga::gpu {
 
 namespace {
+
+void destroy_tallied_buffer(const VulkanDevice& dev, VulkanBuffer& buf,
+                            const char* label) {
+    if (buf.buffer != VK_NULL_HANDLE && buf.memory != VK_NULL_HANDLE) {
+        VkMemoryRequirements req{};
+        vkGetBufferMemoryRequirements(dev.device, buf.buffer, &req);
+        mem_untally(label, req.size);
+    }
+    buf.destroy(dev);
+}
 
 std::string path_join(const char* dir, const char* file) {
     std::string s = dir;
@@ -211,7 +222,10 @@ bool GpuLightGrid::create_compute_pipeline(const char* shaderDir) noexcept {
     layoutci.pSetLayouts = &descriptorSetLayout_;
     layoutci.pushConstantRangeCount = 1;
     layoutci.pPushConstantRanges = &pcRange;
-    VK_TRY(vkCreatePipelineLayout(d, &layoutci, nullptr, &pipelineLayout_));
+    if (vkCreatePipelineLayout(d, &layoutci, nullptr, &pipelineLayout_) != VK_SUCCESS) {
+        vkDestroyShaderModule(d, compModule, nullptr);
+        return false;
+    }
 
     VkComputePipelineCreateInfo pipeci{};
     pipeci.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
@@ -248,7 +262,9 @@ void GpuLightGrid::set_static_intensity(uint32_t slot, float intensity) noexcept
 }
 
 float GpuLightGrid::staged_intensity(uint32_t slot) const noexcept {
-    return slot < kRootLights ? stagingLights_[slot].colorIntensity.w : 0.0f;
+    return (slot < staticCount_ && slot < stagingLights_.size())
+               ? stagingLights_[slot].colorIntensity.w
+               : 0.0f;
 }
 
 void GpuLightGrid::clear_lights() noexcept {
@@ -260,7 +276,7 @@ void GpuLightGrid::clear_lights() noexcept {
 }
 
 void GpuLightGrid::add_light(const vec3& pos, float radius, const vec3& color, float intensity) noexcept {
-    if (radius <= 0.0f || intensity <= kTombstoneIntensity) return;
+    if (!(radius > 0.0f) || !(intensity > kTombstoneIntensity)) return;
     if (staticCount_ + dynamicCount_ >= kRootLights) {
         ++overflowDropped_; // считаем, не молчим — GIGA_LIGHT_DBG покажет
         return;
@@ -275,7 +291,7 @@ void GpuLightGrid::add_light(const vec3& pos, float radius, const vec3& color, f
 
 void GpuLightGrid::add_light(const vec3& pos, float radius, const vec3& color, float intensity,
                              const vec3& dir, float cosOuter) noexcept {
-    if (radius <= 0.0f || intensity <= kTombstoneIntensity) return;
+    if (!(radius > 0.0f) || !(intensity > kTombstoneIntensity)) return;
     if (staticCount_ + dynamicCount_ >= kRootLights) {
         ++overflowDropped_;
         return;
@@ -421,7 +437,9 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
         uint32_t overflowed = 0;
         for (uint32_t i = staticCount_; i < uploadCount; ++i) {
             const vec4 pr = stagingLights_[i].posRadius;
-            if (pr.w <= 0.0f) continue;
+            if (!(pr.w > 0.0f) || !std::isfinite(pr.x) ||
+                !std::isfinite(pr.y) || !std::isfinite(pr.z))
+                continue;
             const float p[3] = {pr.x, pr.y, pr.z};
             int lo[3], span[3];
             for (int a = 0; a < 3; ++a) {
@@ -517,11 +535,11 @@ void GpuLightGrid::destroy() noexcept {
     if (descPool_)        { vkDestroyDescriptorPool(d, descPool_, nullptr); descPool_ = VK_NULL_HANDLE; }
     if (descriptorSetLayout_) { vkDestroyDescriptorSetLayout(d, descriptorSetLayout_, nullptr); descriptorSetLayout_ = VK_NULL_HANDLE; }
 
-    lightBuf_.destroy(*dev_);
-    gridSSBO_.destroy(*dev_);
-    bakedGrid_.destroy(*dev_);
-    bakedStaging_.destroy(*dev_);
-    dynBuckets_.destroy(*dev_);
+    destroy_tallied_buffer(*dev_, lightBuf_, "light-point-buf");
+    destroy_tallied_buffer(*dev_, gridSSBO_, "light-grid-ssbo");
+    destroy_tallied_buffer(*dev_, bakedGrid_, "light-baked-grid");
+    destroy_tallied_buffer(*dev_, bakedStaging_, "light-baked-staging");
+    destroy_tallied_buffer(*dev_, dynBuckets_, "light-dyn-buckets");
     dynBucketsMapped_ = nullptr;
     lightMapped_ = nullptr;
     bakedMapped_ = nullptr;

@@ -12,7 +12,6 @@ inline constexpr int kAudioBlockFrames = 512;
 inline constexpr int kMaxSpatialVoices = 32;
 inline constexpr float kMaxAudibleDistM = 48.0f;
 inline constexpr float kRefDistanceM = 1.5f;
-inline constexpr float kFadeDistanceM = 38.0f;
 
 enum class SoundId : std::uint8_t {
     None = 0,
@@ -29,28 +28,25 @@ enum class SoundId : std::uint8_t {
     Count
 };
 
-enum class UiSound : std::uint8_t {
-    None = 0,
-    KeyClick,
-    ErrorChirp,
-    InventoryRustle,
-    Count
+struct AcousticEval {
+    vec3 apparentPos{0.0f, 0.0f, 0.0f};
+    float gain01 = 1.0f;
+    float cutoffHz = 20000.0f;
+    bool valid = false;
 };
-
-inline constexpr int kCombDelaySamples = 768; // ~16 ms reflection delay at 48 kHz
 
 struct SpatialVoice {
     vec3 pos{0.0f, 0.0f, 0.0f};
     float gain = 1.0f;
     float refDist = kRefDistanceM;
     float maxDist = kMaxAudibleDistM;
-    float rolloff = 1.0f;
+    AcousticEval acoustic{};
+    std::uint32_t noiseId = 0;
     SoundId sound = SoundId::None;
     bool active = false;
     std::uint32_t ageSamples = 0;
     std::uint32_t totalSamples = 0;
     std::uint32_t seed = 0;
-    float customParam = 0.0f;
     float lpStateL = 0.0f;
     float lpStateR = 0.0f;
     float currentGainL = 1.0f;
@@ -63,7 +59,6 @@ struct AudioConfig {
     float sfxGain = 1.0f;
     float ambientGain = 0.6f;
     float geigerGain = 0.75f;
-    float uiGain = 0.7f;
     bool enabled = true;
 };
 

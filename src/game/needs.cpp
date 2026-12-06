@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "core/rng.h"
 #include "ecs/components.h"
 #include "game/embody.h"
 #include "game/inventory.h"
@@ -14,10 +15,9 @@ namespace giga::game {
 
 namespace {
 
-#include "core/rng.h"
+inline constexpr std::uint32_t kSaltNeedsSubstitute = 0x0a1eed5u;
 
-// Uniform [0, 1) from a hash, using the top 24 bits — exactly a float's mantissa,
-// so every representable step is reachable and none is reachable twice.
+// Top 24 bits match float's mantissa so every representable step is reachable once.
 float u01(std::uint32_t h) {
     return static_cast<float>(h >> 8) * (1.0f / 16777216.0f);
 }
@@ -59,8 +59,6 @@ Needs needs_roll(std::uint32_t seed) {
     return n;
 }
 
-inline constexpr std::uint32_t kSaltNeedsSubstitute = 0x0a1eed5u;
-
 void needs_new_trip(NpcPool& pool, NpcId id) {
     if (!pool.valid(id)) return;
     pool.needs(id) = needs_roll(giga::hash_u32(id + 1u));
@@ -101,7 +99,7 @@ std::uint8_t needs_failed_mask(const Needs& n) {
     std::uint8_t m = 0;
     if (n.food  <= 0.0f)     m |= NeedFood;
     if (n.water <= 0.0f)     m |= NeedWater;
-    if (n.sleep <= 0.0f)     m |= NeedSleep;   // reported, but costs 0 HP/s
+    if (n.sleep <= 0.0f)     m |= NeedSleep;
     if (n.pee   >= kNeedMax) m |= NeedPee;
     if (n.poo   >= kNeedMax) m |= NeedPoo;
     return m;
@@ -139,9 +137,9 @@ float needs_seconds_to_damage(const Needs& n) {
 
 float needs_speed_scale(const Needs& n) {
     float scale = 1.0f;
-    if (n.sleep < kSleepExhaustedAt) scale *= kSleepExhaustedSpeedScale; // 0.5f exhaustion penalty
-    if (n.food <= 0.0f)              scale *= 0.75f; // 25% starvation penalty
-    if (n.water <= 0.0f)             scale *= 0.65f; // 35% dehydration penalty
+    if (n.sleep < kSleepExhaustedAt) scale *= kSleepExhaustedSpeedScale;
+    if (n.food <= 0.0f)              scale *= 0.75f;
+    if (n.water <= 0.0f)             scale *= 0.65f;
     return scale;
 }
 
@@ -250,7 +248,7 @@ ConsumeResult apply_consumable(Needs& n, ItemId item, std::int16_t hp,
 
     const UseEffect eff = static_cast<UseEffect>(item_def(item).useEffect);
     const float a = static_cast<float>(item_def(item).useA) * share;
-    if (a <= 0.0f) return out;   // nothing to give; `used` stays false
+    if (a <= 0.0f) return out;
 
     float pooShare = 0.0f;
     float peeShare = 0.0f;
@@ -293,7 +291,7 @@ ConsumeResult apply_consumable(Needs& n, ItemId item, std::int16_t hp,
             break;
 
         default:
-            return out;   // not a needs consumable at all
+            return out;
     }
 
     // Pressure is queued from the LABEL, not from what fitted — see the header.
@@ -372,7 +370,7 @@ SatisfyResult needs_satisfy(Needs& n, VerbId verb, float amount) {
             break;
         }
         default:
-            break; // глагол не про клок нужд — served остаётся false
+            break;
     }
     return out;
 }

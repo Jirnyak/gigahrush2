@@ -1,14 +1,22 @@
 #include "game/body_pose.h"
 
+#include <algorithm>
 #include <cmath>
 
+#include "core/table_guard.h"
+#include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/action_table.h"
 #include "game/body_look.h"
 #include "game/body_mesh_table.h"
 #include "game/combat.h"
 #include "game/encumbrance.h"
 #include "game/guide.h"
 #include "game/look.h"
+#include "game/prop_system.h"
+#include "game/verb_table.h"
+#include "sim/rigid.h"
+#include "world/types.h"
 
 namespace giga::game {
 
@@ -29,42 +37,73 @@ float axis_of(vec3 v, int axis) {
     return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
 
-inline constexpr ActionPoseDef kVerbPoses[kVerbCount] = {
-    /* sleep  */ {0.42f, 0.28f, -0.55f, 0.15f, 0.12f, 0.04f, 2.0f, PoseMotion::Cycle, 1},
-    /* eat    */ {0.16f, 0.18f, -1.60f, 0.32f, 0.00f, 0.22f, 2.0f, PoseMotion::Cycle, 1},
-    /* drink  */ {0.08f, -0.18f, -1.75f, 0.35f, 0.00f, 0.18f, 2.0f, PoseMotion::Cycle, 1},
-    /* toilet */ {0.52f, 0.25f, -0.45f, 0.20f, -0.35f, 0.05f, 2.0f, PoseMotion::Cycle, 1},
-    /* work   */ {0.22f, 0.20f, -1.15f, 0.22f, 0.00f, 0.24f, 2.5f, PoseMotion::Cycle, 1},
-    /* heal   */ {0.38f, 0.30f, -1.35f, 0.38f, 0.00f, 0.20f, 2.5f, PoseMotion::Cycle, 1},
-    /* trade  */ {0.08f, 0.05f, -0.85f, 0.25f, 0.00f, 0.12f, 2.0f, PoseMotion::Cycle, 1},
-    /* store  */ {0.22f, 0.15f, -0.95f, 0.25f, 0.00f, 0.15f, 2.0f, PoseMotion::Cycle, 1},
-    /* social */ {0.04f, -0.05f, -0.65f, 0.18f, 0.00f, 0.18f, 2.0f, PoseMotion::Cycle, 1},
-    /* shelter*/ {0.45f, 0.25f, -0.90f, 0.30f, -0.25f, 0.00f, 0.0f, PoseMotion::Hold, 1},
-    /* patrol */ {0.00f, 0.00f, -0.25f, 0.00f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1},
-    /* wander */ {0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1},
-    /* nest   */ {0.30f, 0.20f, -0.45f, 0.15f, -0.20f, 0.00f, 0.0f, PoseMotion::Hold, 1},
-    /* hunt   */ {0.28f, -0.10f, -0.85f, 0.10f, 0.00f, 0.15f, 2.5f, PoseMotion::Cycle, 1},
-    /* haul   */ {0.20f, 0.10f, -1.05f, 0.28f, 0.00f, 0.06f, 2.0f, PoseMotion::Cycle, 1},
-    /* profit */ {0.15f, 0.15f, -0.95f, 0.25f, 0.00f, 0.15f, 2.0f, PoseMotion::Cycle, 1},
-    /* strike */ {0.22f, 0.08f, -1.45f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0},
-    /* kill   */ {0.25f, 0.10f, -1.50f, 0.15f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0},
-    /* rob    */ {0.30f, 0.20f, -1.10f, 0.30f, 0.00f, 0.20f, 2.5f, PoseMotion::Cycle, 1},
-    /* craft  */ {0.25f, 0.24f, -1.25f, 0.32f, 0.00f, 0.22f, 2.5f, PoseMotion::Cycle, 1},
+template <class Id>
+struct PoseRow {
+    Id key;
+    const char* id;
+    ActionPoseDef def;
 };
 
-// Боевые действия без глагола нужды (`kActionVerb[id] >= kVerbCount`).
-inline constexpr ActionPoseDef kCombatActionPoses[kActionCount] = {
-    /* shoot  */ {0.08f, 0.05f, -1.55f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0},
-    /* reload */ {0.15f, 0.22f, -1.20f, 0.35f, 0.00f, 0.22f, 2.0f, PoseMotion::Cycle, 0},
-    /* hurl   */ {0.18f, 0.05f, -1.45f, 0.10f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0},
-    /* swing  */ {0.22f, 0.08f, -1.45f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0},
-    /* maul   */ {0.24f, 0.08f, -1.45f, 0.16f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 1},
-    /* shot   */ {0.10f, 0.05f, -1.50f, 0.20f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1},
-    /* rest   */ {},
-    /* meal   */ {},
-    /* sip    */ {},
-    /* relief */ {},
+constexpr bool pose_id_eq(const char* a, const char* b) {
+    while (*a != '\0' && *a == *b) {
+        ++a;
+        ++b;
+    }
+    return *a == *b;
+}
+
+template <class Id, std::size_t N, std::size_t M>
+constexpr bool rows_match_ids(const PoseRow<Id> (&rows)[N],
+                              const char* const (&ids)[M]) {
+    if (N != M) return false;
+    for (std::size_t i = 0; i < N; ++i)
+        if (!pose_id_eq(rows[i].id, ids[i])) return false;
+    return true;
+}
+
+inline constexpr PoseRow<VerbId> kVerbPoses[] = {
+    {kVerbSleep,  "sleep",  {0.42f, 0.28f, -0.55f, 0.15f, 0.12f, 0.04f, 2.0f, PoseMotion::Cycle, 1}},
+    {kVerbEat,    "eat",    {0.16f, 0.18f, -1.60f, 0.32f, 0.00f, 0.22f, 2.0f, PoseMotion::Cycle, 1}},
+    {kVerbDrink,  "drink",  {0.08f, -0.18f, -1.75f, 0.35f, 0.00f, 0.18f, 2.0f, PoseMotion::Cycle, 1}},
+    {kVerbToilet, "toilet", {0.52f, 0.25f, -0.45f, 0.20f, -0.35f, 0.05f, 2.0f, PoseMotion::Cycle, 1}},
+    {kVerbWork,   "work",   {0.22f, 0.20f, -1.15f, 0.22f, 0.00f, 0.24f, 2.5f, PoseMotion::Cycle, 1}},
+    {kVerbHeal,   "heal",   {0.38f, 0.30f, -1.35f, 0.38f, 0.00f, 0.20f, 2.5f, PoseMotion::Cycle, 1}},
+    {kVerbTrade,  "trade",  {0.08f, 0.05f, -0.85f, 0.25f, 0.00f, 0.12f, 2.0f, PoseMotion::Cycle, 1}},
+    {kVerbStore,  "store",  {0.22f, 0.15f, -0.95f, 0.25f, 0.00f, 0.15f, 2.0f, PoseMotion::Cycle, 1}},
+    {kVerbSocial, "social", {0.04f, -0.05f, -0.65f, 0.18f, 0.00f, 0.18f, 2.0f, PoseMotion::Cycle, 1}},
+    {kVerbShelter,"shelter",{0.45f, 0.25f, -0.90f, 0.30f, -0.25f, 0.00f, 0.0f, PoseMotion::Hold, 1}},
+    {kVerbPatrol, "patrol", {0.00f, 0.00f, -0.25f, 0.00f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1}},
+    {kVerbWander, "wander", {0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1}},
+    {kVerbNest,   "nest",   {0.30f, 0.20f, -0.45f, 0.15f, -0.20f, 0.00f, 0.0f, PoseMotion::Hold, 1}},
+    {kVerbHunt,   "hunt",   {0.28f, -0.10f, -0.85f, 0.10f, 0.00f, 0.15f, 2.5f, PoseMotion::Cycle, 1}},
+    {kVerbHaul,   "haul",   {0.20f, 0.10f, -1.05f, 0.28f, 0.00f, 0.06f, 2.0f, PoseMotion::Cycle, 1}},
+    {kVerbProfit, "profit", {0.15f, 0.15f, -0.95f, 0.25f, 0.00f, 0.15f, 2.0f, PoseMotion::Cycle, 1}},
+    {kVerbStrike, "strike", {0.22f, 0.08f, -1.45f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0}},
+    {kVerbKill,   "kill",   {0.25f, 0.10f, -1.50f, 0.15f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0}},
+    {kVerbRob,    "rob",    {0.30f, 0.20f, -1.10f, 0.30f, 0.00f, 0.20f, 2.5f, PoseMotion::Cycle, 1}},
+    {kVerbCraft,  "craft",  {0.25f, 0.24f, -1.25f, 0.32f, 0.00f, 0.22f, 2.5f, PoseMotion::Cycle, 1}},
+    {kVerbFulfil, "fulfil", {0.08f, 0.05f, -0.75f, 0.22f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1}},
 };
+GIGA_TABLE_BY_ENUM(kVerbPoses, &PoseRow<VerbId>::key, kVerbCount);
+static_assert(rows_match_ids(kVerbPoses, kVerbIds),
+              "kVerbPoses: имена или порядок строк разъехались с data/verbs.csv");
+
+// Боевые действия без глагола нужды (`kActionVerb[id] >= kVerbCount`).
+inline constexpr PoseRow<ActionId> kCombatActionPoses[] = {
+    {kActShoot,  "shoot",  {0.08f, 0.05f, -1.55f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0}},
+    {kActReload, "reload", {0.15f, 0.22f, -1.20f, 0.35f, 0.00f, 0.22f, 2.0f, PoseMotion::Cycle, 0}},
+    {kActHurl,   "hurl",   {0.18f, 0.05f, -1.45f, 0.10f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0}},
+    {kActSwing,  "swing",  {0.22f, 0.08f, -1.45f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0}},
+    {kActMaul,   "maul",   {0.24f, 0.08f, -1.45f, 0.16f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 1}},
+    {kActShot,   "shot",   {0.10f, 0.05f, -1.50f, 0.20f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1}},
+    {kActRest,   "rest",   {}},
+    {kActMeal,   "meal",   {}},
+    {kActSip,    "sip",    {}},
+    {kActRelief, "relief", {}},
+};
+GIGA_TABLE_BY_ENUM(kCombatActionPoses, &PoseRow<ActionId>::key, kActionCount);
+static_assert(rows_match_ids(kCombatActionPoses, kActionIds),
+              "kCombatActionPoses: имена или порядок строк разъехались с data/actions.csv");
 
 inline constexpr ActionPoseDef kEmptyPose{};
 
@@ -338,14 +377,14 @@ float gait_swing_max(FormId form) {
 }
 
 const ActionPoseDef& verb_pose_def(VerbId v) {
-    return v < kVerbCount ? kVerbPoses[v] : kEmptyPose;
+    return v < kVerbCount ? kVerbPoses[v].def : kEmptyPose;
 }
 
 const ActionPoseDef& action_pose_def(ActionId id) {
     if (id >= kActionCount) return kEmptyPose;
     const VerbId v = kActionVerb[id];
-    if (v < kVerbCount) return kVerbPoses[v];
-    return kCombatActionPoses[id];
+    if (v < kVerbCount) return kVerbPoses[v].def;
+    return kCombatActionPoses[id].def;
 }
 
 std::uint16_t form_action_pose(FormId form, BodyScale s, const BodyFrame& f,
@@ -421,7 +460,7 @@ BodyPoseTick body_parts_step(Registry& reg, const LevelStack& stack,
     for (auto e : view) {
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
-        if (reg.any_of<Corpse, CameraTag>(e)) continue;
+        if (reg.all_of<Corpse>(e)) continue;
         const Look* lk = reg.try_get<const Look>(e);
         PartPose pose[kMaxFormSegs];
         const FormId form = view.get<const BodyPlan>(e).form;
@@ -488,6 +527,210 @@ BodyPoseTick body_parts_step(Registry& reg, const LevelStack& stack,
         out.parts += n;
     }
     return out;
+}
+
+std::uint32_t attachment_reaper_step(Registry& reg) {
+    static thread_local std::vector<Entity> doomed;
+    doomed.clear();
+    auto links = reg.view<JointLink>();
+    for (auto le : links) {
+        const JointLink& jl = links.get<JointLink>(le);
+        const bool aDead = jl.a != entt::null && !reg.valid(jl.a);
+        const bool bDead = jl.b != entt::null && !reg.valid(jl.b);
+        const bool empty = jl.a == entt::null && jl.b == entt::null;
+        if (aDead || bDead || empty) doomed.push_back(le);
+    }
+    for (Entity le : doomed) link_detach(reg, le);
+    const std::uint32_t linksReaped =
+        static_cast<std::uint32_t>(doomed.size());
+    doomed.clear();
+    auto segs = reg.view<BodySegment>();
+    for (auto se : segs) {
+        const Entity root = segs.get<BodySegment>(se).root;
+        if (root == entt::null || !reg.valid(root)) doomed.push_back(se);
+    }
+    for (Entity se : doomed) {
+        if (reg.valid(se)) reg.destroy(se);
+    }
+    return linksReaped + static_cast<std::uint32_t>(doomed.size());
+}
+
+std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
+                                  vec3 bodyHalf, float totalKg,
+                                  float restitution, float friction,
+                                  const GravityFrame& gf, vec3 look) {
+    if (!reg.valid(root) || !reg.all_of<Transform>(root)) return 0;
+    const FormDef& def = form_def(form);
+    if (def.count == 0) return 0;
+    reg.remove<BodyParts>(root);
+
+    const Transform& rootTr = reg.get<Transform>(root);
+    const vec3 basePos = rootTr.pos;
+    const LayerId layer = rootTr.layer;
+    const vec3 vel0 = reg.all_of<Velocity>(root)
+                          ? reg.get<Velocity>(root).v
+                          : vec3{0.0f, 0.0f, 0.0f};
+    const vec3 tint = reg.all_of<Renderable>(root)
+                          ? reg.get<Renderable>(root).color
+                          : vec3{0.5f, 0.5f, 0.5f};
+    std::uint16_t silFirst = kMeshNone;
+    if (const Appearance* ap = reg.try_get<const Appearance>(root);
+        ap != nullptr && ap->silhouette < kSilhouetteCount &&
+        kSilhouettes[ap->silhouette].planForm == form &&
+        kSilhouettes[ap->silhouette].segCount == def.count)
+        silFirst = kSilhouettes[ap->silhouette].firstMesh;
+    const Appearance bodyLook = silFirst != kMeshNone
+                                    ? reg.get<const Appearance>(root)
+                                    : Appearance{};
+    auto seg_mesh = [&](std::uint16_t i) {
+        return silFirst != kMeshNone ? body_part_mesh(bodyLook, i) : kMeshNone;
+    };
+    auto seg_layer = [&](std::uint16_t i) {
+        return silFirst != kMeshNone ? body_part_layer(bodyLook, i)
+                                     : static_cast<std::uint16_t>(0);
+    };
+    if (Renderable* rr = reg.try_get<Renderable>(root)) {
+        rr->mesh = seg_mesh(0);
+        rr->layer = seg_layer(0);
+    }
+
+    PartPose pose[kMaxFormSegs];
+    const BodyScale scale = body_scale(gf, bodyHalf);
+    form_rest_pose(form, scale, body_frame(gf, look), basePos, pose);
+    auto attach = [&](Entity e, const FormSegDef& sd, const PartPose& pp,
+                      float kg) {
+        reg.emplace_or_replace<AABB>(e, AABB{pp.half});
+        if (sd.prim == FormPrim::Sphere)
+            rigid_attach_sphere(reg, e, pp.half.x, kg, restitution, friction);
+        else
+            rigid_attach_box(reg, e, pp.half, kg, restitution, friction);
+        reg.get<RigidBody>(e).q = pp.q;
+    };
+
+    // Сегмент 0 — САМ корень: на нём лут, интеракция и сейв-идентичность.
+    // Корень остаётся на месте живого тела (поза кладёт его в rootPos).
+    Entity made[kMaxFormSegs];
+    attach(root, kFormSegs[def.first], pose[0],
+           totalKg * kFormSegs[def.first].massFrac);
+    made[0] = root;
+
+    std::uint32_t n = 0;
+    for (std::uint16_t i = 1; i < def.count; ++i) {
+        const FormSegDef& sd = kFormSegs[def.first + i];
+        Entity seg = reg.create();
+        reg.emplace<Transform>(seg, Transform{pose[i].pos, layer});
+        reg.emplace<Velocity>(seg, Velocity{vel0});
+        reg.emplace<Renderable>(seg, Renderable{tint, seg_mesh(i), seg_layer(i)});
+        // Вид корня — каждой части: сборщик тел берёт из него зерно, фракцию
+        // и возраст палитры (рендер связи сегмента с корнем не видит).
+        if (silFirst != kMeshNone) reg.emplace<Appearance>(seg, bodyLook);
+        reg.emplace<DynamicBodyTag>(seg);
+        reg.emplace<BodySegment>(seg, BodySegment{root});
+        attach(seg, sd, pose[i], totalKg * sd.massFrac);
+        made[i] = seg;
+        ++n;
+
+        const Entity parent =
+            (sd.parent == kFormNoParent) ? root : made[sd.parent];
+        const PartJoint pj = form_part_joint(form, scale, i);
+        Entity link = reg.create();
+        JointLink jl;
+        jl.a = seg;
+        jl.b = parent;
+        jl.anchorA = pj.inPart;
+        jl.anchorB = pj.inParent;
+        jl.restLen = 0.0f;
+        jl.rope = sd.rope != 0;
+        reg.emplace<JointLink>(link, jl);
+        reg.emplace<BodySegment>(link, BodySegment{root});
+        ++n;
+    }
+    return n;
+}
+
+Entity carry_nearest_body(Registry& reg, Entity carrier, const vec3& forward,
+                          float reachM, std::uint8_t freeHands) {
+    if ((freeHands & 0x3u) == 0) return entt::null; // обе руки заняты
+    if (!reg.valid(carrier) || !reg.all_of<Transform>(carrier))
+        return entt::null;
+    const Transform& ctr = reg.get<Transform>(carrier);
+    const float reachSq = reachM * reachM;
+
+    Entity best = entt::null;
+    float bestD2 = reachSq;
+    auto view = reg.view<RigidBody, Transform>();
+    for (auto e : view) {
+        if (e == carrier) continue;
+        if (reg.all_of<CarriedBy>(e)) continue; // уже в чьих-то руках
+        // Сегмент чужого тела не берётся сам — берётся его КОРЕНЬ, иначе
+        // игрок таскал бы труп за голову, а таз оставался на полу.
+        if (reg.all_of<BodySegment>(e)) continue;
+        const Transform& tr = view.get<Transform>(e);
+        if (tr.layer != ctr.layer) continue;
+        const float d2 = wrap_dist2(ctr.pos, tr.pos, kWorldExtent);
+        if (d2 < bestD2) {
+            bestD2 = d2;
+            best = e;
+        }
+    }
+    if (best == entt::null) return entt::null;
+
+    // Держим перед собой: вперёд на радиус тела плюс полшага, чуть выше
+    // центра носителя — вывод из габаритов, не подобранное число.
+    const float bodyR = reg.get<RigidBody>(best).radius;
+    const float carrierR = reg.all_of<AABB>(carrier)
+                               ? std::max(reg.get<AABB>(carrier).half.x,
+                                          reg.get<AABB>(carrier).half.y)
+                               : 0.4f;
+    const vec3 fwd = normalize(forward);
+    CarriedBy cb;
+    cb.carrier = carrier;
+    cb.offset = fwd * (carrierR + bodyR + 0.1f) + vec3{0.0f, 0.0f, 0.2f};
+    cb.hand = (freeHands & 0x1u) != 0 ? 0u : 1u; // младшая свободная рука
+    reg.emplace_or_replace<CarriedBy>(best, cb);
+    return best;
+}
+
+std::uint32_t drop_carried(Registry& reg, Entity carrier, const vec3& forward,
+                           float throwSpeed, int hand) {
+    static thread_local std::vector<Entity> dropped;
+    dropped.clear();
+    auto view = reg.view<CarriedBy>();
+    for (auto e : view) {
+        const CarriedBy& cb = view.get<CarriedBy>(e);
+        if (cb.carrier != carrier) continue;
+        if (hand >= 0 && cb.hand != static_cast<std::uint8_t>(hand)) continue;
+        dropped.push_back(e);
+    }
+    const vec3 fwd = normalize(forward);
+    for (Entity e : dropped) {
+        reg.remove<CarriedBy>(e);
+        // Скорость носителя уже в теле (кинематический follow её зеркалит) —
+        // бросок добавляется поверх, поэтому на бегу летит дальше.
+        if (auto* vel = reg.try_get<Velocity>(e)) vel->v += fwd * throwSpeed;
+        if (auto* rb = reg.try_get<RigidBody>(e)) {
+            rb->asleep = false;
+            rb->sleepTicks = 0;
+        }
+    }
+    return static_cast<std::uint32_t>(dropped.size());
+}
+
+void destroy_body_segments(Registry& reg, const std::vector<Entity>& roots) {
+    if (roots.empty()) return;
+    static thread_local std::vector<Entity> doomed;
+    doomed.clear();
+    auto view = reg.view<BodySegment>();
+    for (auto e : view) {
+        const Entity root = view.get<BodySegment>(e).root;
+        for (Entity r : roots) {
+            if (r == root) {
+                doomed.push_back(e);
+                break;
+            }
+        }
+    }
+    for (Entity e : doomed) reg.destroy(e);
 }
 
 } // namespace giga::game

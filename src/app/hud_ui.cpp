@@ -111,7 +111,7 @@ void draw_psi(const HudContext& c) {
     if (!c.reg || c.player == entt::null || !c.reg->valid(c.player)) return;
     const auto* rs = c.reg->try_get<game::RpgStats>(c.player);
     if (!rs) return;
-    ImGui::TextColored(kDim, "PSI %u/%u", rs->psi, game::max_psi(*rs));
+    ImGui::TextColored(kDim, "ПСИ %u/%u", rs->psi, game::max_psi(*rs));
 }
 
 void draw_hands(const HudContext& c) {
@@ -229,7 +229,7 @@ void draw_deed(const HudContext& c) {
         ImGui::PopStyleColor();
         ImGui::SameLine();
         ImGui::TextColored(
-            kAmber, "%s %.0fс", game::kActionNames[w->action],
+            kAmber, "%s %.1fс", game::kActionNames[w->action],
             static_cast<double>(w->durTicks - el) *
                 static_cast<double>(giga::kSimStepMs) * 0.001);
     }
@@ -286,18 +286,18 @@ void draw_speech(const HudContext& c) {
 }
 
 HudElement g_elements[] = {
-    {"crosshair", "Прицел",      HudSlot::Center,      true, draw_crosshair},
-    {"rumour",    "Слухи",       HudSlot::BottomLeft,  true, draw_rumour, rumour_live},
-    {"speech",    "Речь рядом",  HudSlot::BottomLeft,  true, draw_speech, speech_live},
-    {"health",    "Здоровье",    HudSlot::BottomLeft,  true, draw_health},
-    {"needs",     "Потребности", HudSlot::BottomLeft,  true, draw_needs},
-    {"psi",       "PSI",         HudSlot::BottomLeft,  true, draw_psi},
-    {"hands",     "Рука",        HudSlot::BottomRight, true, draw_hands},
-    {"time",      "Время",       HudSlot::TopLeft,     true, draw_time},
-    {"status",    "Статусы",     HudSlot::TopLeft,     true, draw_status, status_live},
-    {"interact",  "Интеракция",  HudSlot::Center,      true, draw_interact, interact_live},
-    {"deed",      "Деяние",      HudSlot::Center,      true, draw_deed, deed_live},
-    {"alerts",    "Алерты",      HudSlot::Center,      true, draw_alerts, alerts_live},
+    {"crosshair", "Прицел",             HudSlot::Center,      true, draw_crosshair},
+    {"rumour",    "Слухи",              HudSlot::BottomLeft,  true, draw_rumour, rumour_live},
+    {"speech",    "Речь рядом",         HudSlot::BottomLeft,  true, draw_speech, speech_live},
+    {"health",    "Здоровье",           HudSlot::BottomLeft,  true, draw_health},
+    {"needs",     "Потребности",        HudSlot::BottomLeft,  true, draw_needs},
+    {"psi",       "ПСИ",                HudSlot::BottomLeft,  true, draw_psi},
+    {"hands",     "Руки",               HudSlot::BottomRight, true, draw_hands},
+    {"time",      "Время",              HudSlot::TopLeft,     true, draw_time},
+    {"status",    "Состояние",          HudSlot::TopLeft,     true, draw_status, status_live},
+    {"interact",  "Подсказка действия", HudSlot::Center,      true, draw_interact, interact_live},
+    {"deed",      "Деяние",             HudSlot::Center,      true, draw_deed, deed_live},
+    {"alerts",    "Тревоги",            HudSlot::Center,      true, draw_alerts, alerts_live},
 };
 
 void begin_slot_window(HudSlot slot) {

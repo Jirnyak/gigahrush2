@@ -1,4 +1,5 @@
 #pragma once
+#include <cmath>
 #include <cstdint>
 
 #include "core/math.h"
@@ -67,8 +68,10 @@ inline vec3 regime_up(GravityRegime r) {
 // Every frame Zero can declare: three axes x two faces.
 inline constexpr int kMaxGravityFrames = 6;
 
-// Classify a vector into the regime its dominant axis names; near-zero is Zero.
+// Classify a vector into the regime its dominant axis names; near-zero or non-finite is Zero.
 inline GravityRegime regime_from_vector(vec3 g) {
+    if (!std::isfinite(g.x) || !std::isfinite(g.y) || !std::isfinite(g.z))
+        return GravityRegime::Zero;
     const float ax = g.x < 0 ? -g.x : g.x;
     const float ay = g.y < 0 ? -g.y : g.y;
     const float az = g.z < 0 ? -g.z : g.z;
@@ -85,7 +88,9 @@ struct GravityField {
 
     // Upward unit vector derived from the active gravity regime.
     vec3 up_vector() const {
-        return regime_up(regime);
+        const GravityRegime r =
+            regime == GravityRegime::Custom ? regime_from_vector(global) : regime;
+        return regime_up(r);
     }
 
     GravityRegime regime = GravityRegime::NegZ;
@@ -104,6 +109,7 @@ inline GravityFrame steer_frame_of(const GravityField* g) {
 
 // Под Zero кадров шесть: бюджет на кадр потребитель делит на их число, а не умножает вшестеро
 inline int gravity_frames(const GravityField& g, GravityFrame* out) {
+    if (!out) return 0;
     GravityRegime r = g.regime;
     if (r == GravityRegime::Custom) r = regime_from_vector(g.global);
     if (r != GravityRegime::Zero) {

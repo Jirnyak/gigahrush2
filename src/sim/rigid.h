@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 
 #include "core/math.h"
@@ -68,7 +69,11 @@ inline float friction_from_hardness(float h) {
     return mu < 0.2f ? 0.2f : (mu > 0.9f ? 0.9f : mu);
 }
 
-inline float pair_restitution(float a, float b) { return std::sqrt(a * b); }
-inline float pair_friction(float a, float b) { return std::sqrt(a * b); }
+inline float pair_restitution(float a, float b) {
+    return std::sqrt(std::max(0.0f, a) * std::max(0.0f, b));
+}
+inline float pair_friction(float a, float b) {
+    return std::sqrt(std::max(0.0f, a) * std::max(0.0f, b));
+}
 
 } // namespace giga

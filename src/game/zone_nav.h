@@ -1,6 +1,5 @@
 #pragma once
 
-#include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -36,6 +35,7 @@ struct ZoneGraph {
     std::uint32_t zones = 0;            // Z
     std::vector<std::uint32_t> offset;  // Z + 1, offset[0] == 0
     std::vector<RoomId> nbr;            // offset[Z] элементов, RoomId как есть
+    std::vector<std::uint16_t> cost;    // offset[Z] весов ребра (>= 1); пуст -> 1
 
     bool built() const { return zones != 0 && offset.size() == zones + 1u; }
 
@@ -47,6 +47,10 @@ struct ZoneGraph {
     std::uint32_t degree(std::uint32_t z) const {
         return offset[z + 1] - offset[z];
     }
+    std::uint16_t edge_cost(std::uint32_t z, std::uint32_t slot) const {
+        const std::size_t idx = static_cast<std::size_t>(offset[z]) + slot;
+        return idx < cost.size() ? cost[idx] : 1u;
+    }
 };
 
 struct ZoneDist {
@@ -56,17 +60,18 @@ struct ZoneDist {
 
     std::vector<std::uint16_t> sectorOf;     // Z: индекс сектора [0..S-1]
     std::vector<std::uint16_t> localIdx;     // Z: локальный индекс [0..Z_s-1]
-    std::vector<std::uint16_t> borderDist;   // Z: хопов внутри сектора до ближайшей границы сектора
+    std::vector<std::uint16_t> borderDist;   // Z: вес пути внутри сектора до границы
 
     std::vector<std::uint16_t> sectorSize;   // S: Z_s (число зон в секторе s)
     std::vector<std::uint16_t> sectorDistId; // S: индекс в [0..D-1] или kZoneUnreachable (изолир.)
     std::vector<std::uint32_t> intraOffset;  // S + 1: смещения квадратов Z_s² в intraDist
     std::vector<std::uint16_t> intraDist;    // сумма Z_s²: точные расстояния внутри сектора
 
-    std::vector<std::uint16_t> sectorDist;   // D²: расстояния на графе связных секторов
-    std::vector<std::uint32_t> sectorOffset; // S + 1: CSR смещений соседей сектора
-    std::vector<std::uint16_t> sectorNbr;    // отсортированные соседние секторы
-    std::vector<RoomId> sectorPortal;        // каноническая зона сектора sA, смежная с sectorNbr
+    std::vector<std::uint16_t> sectorDist;     // D²: расстояния на графе связных секторов
+    std::vector<std::uint32_t> sectorOffset;   // S + 1: CSR смещений соседей сектора
+    std::vector<std::uint16_t> sectorNbr;      // отсортированные соседние секторы
+    std::vector<std::uint16_t> sectorEdgeCost; // мин. цена межсекторного перехода
+    std::vector<RoomId> sectorPortal;          // каноническая зона сектора sA, смежная с sectorNbr
 
     bool built() const {
         return zones != 0 && sectors != 0 &&
@@ -80,6 +85,7 @@ struct ZoneDist {
                sectorDist.size() == static_cast<std::size_t>(distSectors) * distSectors &&
                sectorOffset.size() == static_cast<std::size_t>(sectors) + 1u &&
                sectorNbr.size() == sectorOffset[sectors] &&
+               sectorEdgeCost.size() == sectorOffset[sectors] &&
                sectorPortal.size() == sectorOffset[sectors];
     }
     std::uint16_t sector_dist(std::uint16_t sA, std::uint16_t sB) const {
@@ -122,12 +128,18 @@ struct ZoneDist {
                sectorDist.size() * sizeof(std::uint16_t) +
                sectorOffset.size() * sizeof(std::uint32_t) +
                sectorNbr.size() * sizeof(std::uint16_t) +
+               sectorEdgeCost.size() * sizeof(std::uint16_t) +
                sectorPortal.size() * sizeof(RoomId);
     }
 };
 
+// Пролёт > 1 клетки (2 м <= 2.15 м = h дарового падения при 1g) — обрыв, штраф перекрывает обход
+inline constexpr int kZoneCliffFreeCells = 1;
+inline constexpr std::uint16_t kZoneCliffBaseCost = 64u;
+
 void bake_zone_graph(const ZonePartition& part, const ClearanceField& oracle,
-                     int size, ZoneGraph& out);
+                     int size, ZoneGraph& out,
+                     GravityRegime gravity = GravityRegime::Zero);
 
 void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads = 0,
                     const std::atomic<bool>* cancel = nullptr);
@@ -140,53 +152,18 @@ int zone_nbr_slot(const ZoneGraph& g, RoomId zone, RoomId nbr);
 
 inline constexpr std::uint8_t kZoneFlowNone = 0xFFu; // не моя зона / не достигнута
 
-// 16 плоскостей × 2 МиБ (байт на клетку) = 32 МиБ; зоны большей степени уходят в overflow
-inline constexpr std::uint32_t kZoneFlowMaxPlanes = 16u;
-
 struct ZoneFlow {
-    std::uint32_t planes = 0;      // min(maxDegree, kZoneFlowMaxPlanes)
-    std::uint32_t maxDegree = 0;   // истинная максимальная степень зоны в графе
+    std::uint32_t planes = 0;      // = максимальная степень зоны в графе
     std::vector<std::uint8_t> dir; // planes × kMacroCells
-
-    // Компактный overflow для слотов >= planes (пуст, если maxDegree <= kZoneFlowMaxPlanes).
-    // Отсортированный индекс клеток хаб-зон -> (индекс overflow-зоны, локальный индекс в ней).
-    std::vector<std::uint32_t> overflowCellCi;
-    std::vector<std::uint32_t> overflowCellZoneIdx;
-    std::vector<std::uint32_t> overflowCellLocal;
-    std::vector<std::uint32_t> overflowZoneDirBase;
-    std::vector<std::uint32_t> overflowZoneCells;
-    std::vector<std::uint32_t> overflowZoneExtra;
-    std::vector<std::uint8_t> overflowDir;
 
     bool built() const { return planes != 0 && !dir.empty(); }
     std::uint8_t at(int slot, std::size_t cell) const {
-        if (slot < 0 || cell >= kMacroCells) return kZoneFlowNone;
-        const std::uint32_t uslot = static_cast<std::uint32_t>(slot);
-        if (uslot < planes)
-            return dir[static_cast<std::size_t>(uslot) * kMacroCells + cell];
-        if (overflowCellCi.empty()) return kZoneFlowNone;
-        const std::uint32_t ci = static_cast<std::uint32_t>(cell);
-        auto it = std::lower_bound(overflowCellCi.begin(), overflowCellCi.end(), ci);
-        if (it == overflowCellCi.end() || *it != ci) return kZoneFlowNone;
-        const std::size_t idx = static_cast<std::size_t>(it - overflowCellCi.begin());
-        const std::uint32_t zIdx = overflowCellZoneIdx[idx];
-        const std::uint32_t extra = uslot - planes;
-        if (extra >= overflowZoneExtra[zIdx]) return kZoneFlowNone;
-        const std::size_t base = overflowZoneDirBase[zIdx];
-        const std::size_t stride = overflowZoneCells[zIdx];
-        return overflowDir[base + static_cast<std::size_t>(extra) * stride +
-                           overflowCellLocal[idx]];
+        if (slot < 0 || static_cast<std::uint32_t>(slot) >= planes ||
+            cell >= kMacroCells)
+            return kZoneFlowNone;
+        return dir[static_cast<std::size_t>(slot) * kMacroCells + cell];
     }
-    std::size_t bytes() const {
-        return dir.size() +
-               overflowCellCi.size() * sizeof(std::uint32_t) +
-               overflowCellZoneIdx.size() * sizeof(std::uint32_t) +
-               overflowCellLocal.size() * sizeof(std::uint32_t) +
-               overflowZoneDirBase.size() * sizeof(std::uint32_t) +
-               overflowZoneCells.size() * sizeof(std::uint32_t) +
-               overflowZoneExtra.size() * sizeof(std::uint32_t) +
-               overflowDir.size();
-    }
+    std::size_t bytes() const { return dir.size(); }
 };
 
 void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g,
@@ -205,6 +182,7 @@ struct ZoneNav {
     std::size_t bytes() const {
         return part.at.size() * sizeof(RoomId) + dist.bytes() + flow.bytes() +
                graph.nbr.size() * sizeof(RoomId) +
+               graph.cost.size() * sizeof(std::uint16_t) +
                graph.offset.size() * sizeof(std::uint32_t);
     }
 };

@@ -1,7 +1,9 @@
 #include "game/door.h"
 
+#include <cmath>
 #include <cstdio>
 
+#include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/fast_travel.h"
 #include "game/prop_system.h"
@@ -16,6 +18,65 @@ namespace giga::game {
 namespace {
 
 constexpr float kDoorReachM = 2.6f;
+constexpr float kDoorBinMetres =
+    static_cast<float>(1 << kDoorBinShift) * kCellSize;
+static_assert((kDoorBinDim & (kDoorBinDim - 1)) == 0,
+              "число дверных корзин на ось обязано быть степенью двойки");
+static_assert(kDoorReachM <= kDoorBinMetres,
+              "ребро корзины меньше радиуса досягаемости — 27 корзин не покроют поиск");
+
+std::size_t door_bin_index(int bx, int by, int bz) {
+    constexpr int m = kDoorBinDim - 1;
+    return (static_cast<std::size_t>(bz & m) * kDoorBinDim +
+            static_cast<std::size_t>(by & m)) *
+               kDoorBinDim +
+           static_cast<std::size_t>(bx & m);
+}
+
+void rebuild_door_bins(Doors& doors) {
+    doors.binOffsets.assign(kDoorBinCount + 1u, 0u);
+    for (const MaskGroup& g : doors.list) {
+        const int bx = static_cast<int>(std::floor(g.centre.x / kDoorBinMetres));
+        const int by = static_cast<int>(std::floor(g.centre.y / kDoorBinMetres));
+        const int bz = static_cast<int>(std::floor(g.centre.z / kDoorBinMetres));
+        ++doors.binOffsets[door_bin_index(bx, by, bz) + 1u];
+    }
+    for (std::size_t i = 1; i <= kDoorBinCount; ++i)
+        doors.binOffsets[i] += doors.binOffsets[i - 1u];
+    doors.binIds.resize(doors.list.size());
+    std::vector<std::uint32_t> writePos = doors.binOffsets;
+    for (std::uint32_t i = 0; i < doors.list.size(); ++i) {
+        const MaskGroup& g = doors.list[i];
+        const int bx = static_cast<int>(std::floor(g.centre.x / kDoorBinMetres));
+        const int by = static_cast<int>(std::floor(g.centre.y / kDoorBinMetres));
+        const int bz = static_cast<int>(std::floor(g.centre.z / kDoorBinMetres));
+        const std::size_t b = door_bin_index(bx, by, bz);
+        doors.binIds[writePos[b]++] = i;
+    }
+    doors.indexedCount = doors.list.size();
+}
+
+template <class Fn>
+void for_each_door_candidate(const Doors& doors, const vec3& pos, Fn&& fn) {
+    if (doors.indexedCount == doors.list.size() &&
+        doors.binOffsets.size() == kDoorBinCount + 1u) {
+        const int bx0 = static_cast<int>(std::floor(pos.x / kDoorBinMetres));
+        const int by0 = static_cast<int>(std::floor(pos.y / kDoorBinMetres));
+        const int bz0 = static_cast<int>(std::floor(pos.z / kDoorBinMetres));
+        for (int dz = -1; dz <= 1; ++dz)
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const std::size_t b =
+                        door_bin_index(bx0 + dx, by0 + dy, bz0 + dz);
+                    const std::uint32_t begin = doors.binOffsets[b];
+                    const std::uint32_t end = doors.binOffsets[b + 1u];
+                    for (std::uint32_t k = begin; k < end; ++k)
+                        fn(doors.binIds[k]);
+                }
+        return;
+    }
+    for (std::uint32_t i = 0; i < doors.list.size(); ++i) fn(i);
+}
 
 MaskGroup column_group(std::uint8_t cx, std::uint8_t cy, std::uint8_t cz,
                        std::uint8_t h, CellType mat, std::uint8_t mechanism,
@@ -24,15 +85,19 @@ MaskGroup column_group(std::uint8_t cx, std::uint8_t cy, std::uint8_t cz,
     g.props = kMaskDoor;
     g.mat = mat;
     g.mechanism = mechanism;
+    const int wx = wrap_macro(cx);
+    const int wy = wrap_macro(cy);
     for (int z = cz; z < cz + h; ++z)
         g.cells.push_back(MaskCell{
             static_cast<std::uint32_t>(
-                macro_index(cx, cy, wrap_macro(z))),
+                macro_index(wx, wy, wrap_macro(z))),
             leaf});
-    g.centre = vec3{(static_cast<float>(cx) + 0.5f) * kCellSize,
-                    (static_cast<float>(cy) + 0.5f) * kCellSize,
-                    (static_cast<float>(cz) + static_cast<float>(h) * 0.5f) *
-                        kCellSize};
+    g.centre = wrap_pos(
+        vec3{(static_cast<float>(wx) + 0.5f) * kCellSize,
+             (static_cast<float>(wy) + 0.5f) * kCellSize,
+             (static_cast<float>(cz) + static_cast<float>(h) * 0.5f) *
+                 kCellSize},
+        kWorldExtent);
     return g;
 }
 
@@ -52,6 +117,7 @@ bool body_in_portal(const MaskGroup& g, const Registry& reg, LayerId layer) {
         const float p[3] = {tr.pos.x, tr.pos.y, tr.pos.z};
         const float h[3] = {half.x, half.y, half.z};
         for (const MaskCell& mc : g.cells) {
+            if (mc.ci >= kMacroCells) continue;
             int c[3] = {0, 0, 0};
             cell_coords(mc.ci, c[0], c[1], c[2]);
             int s0[3] = {0, 0, 0}, s1[3] = {0, 0, 0};
@@ -100,7 +166,7 @@ void door_declare(Doors& doors, const FloorRooms& rooms,
 
     std::uint32_t shapeless = 0;
     for (const Doorway& w : ways) {
-        if (w.leaf.empty()) {
+        if (w.leaf.empty() || w.h == 0) {
             ++shapeless;
             continue;
         }
@@ -125,7 +191,7 @@ void door_declare(Doors& doors, const FloorRooms& rooms,
         int byCz[8] = {0};
         for (const MaskGroup& q : doors.list) {
             const int cz = static_cast<int>(q.centre.z / kCellSize);
-            if (cz < 64) ++byCz[cz % 8];
+            if (cz >= 0 && cz < 64) ++byCz[cz % 8];
         }
         std::fprintf(stderr,
                      "[door] declared %zu portals; cz%%8 histogram: "
@@ -138,6 +204,7 @@ void door_declare(Doors& doors, const FloorRooms& rooms,
         std::uint8_t hcx = 0, hcy = 0;
         fast_hub_cell(hub, hcx, hcy);
         const LiftEntrance& e = lifts[static_cast<std::size_t>(hub)];
+        if (e.side < 0 || e.side > 3) continue;
         const int dx = e.side == 0 ? 1 : e.side == 1 ? -1 : 0;
         const int dy = e.side == 2 ? 1 : e.side == 3 ? -1 : 0;
         doors.lift[hub] = static_cast<std::uint32_t>(doors.list.size());
@@ -146,15 +213,17 @@ void door_declare(Doors& doors, const FloorRooms& rooms,
         doors.list.push_back(column_group(
             static_cast<std::uint8_t>(wrap_macro(hcx + dx)),
             static_cast<std::uint8_t>(wrap_macro(hcy + dy)),
-            static_cast<std::uint8_t>(e.h), /*h=*/1, kMatDoorSteel,
+            static_cast<std::uint8_t>(wrap_macro(e.h)), /*h=*/1, kMatDoorSteel,
             /*mechanism=*/1, shaftWall));
     }
+    rebuild_door_bins(doors);
 }
 
 bool door_closed(const World& w, const MaskGroup& g) {
     const SubField<CellType>* f =
         w.subfields().find<CellType>(kSubMaterialName);
     for (const MaskCell& mc : g.cells) {
+        if (mc.ci >= kMacroCells) continue;
         const SubMask& m = w.grid().masks()[mc.ci];
         if (m.empty()) continue;
         // Однородная клетка без страницы: тип и есть материал всей маски.
@@ -178,6 +247,7 @@ namespace {
 void stamp_group(World& w, const MaskGroup& g,
                  std::vector<std::uint32_t>& dirty) {
     for (const MaskCell& mc : g.cells) {
+        if (mc.ci >= kMacroCells) continue;
         int cx = 0, cy = 0, cz = 0;
         cell_coords(mc.ci, cx, cy, cz);
         SubMask& m = w.grid().mask(cx, cy, cz);
@@ -207,6 +277,7 @@ void clear_group(World& w, const MaskGroup& g,
     const SubField<CellType>* f =
         w.subfields().find<CellType>(kSubMaterialName);
     for (const MaskCell& mc : g.cells) {
+        if (mc.ci >= kMacroCells) continue;
         int cx = 0, cy = 0, cz = 0;
         cell_coords(mc.ci, cx, cy, cz);
         SubMask& m = w.grid().mask(cx, cy, cz);
@@ -240,31 +311,54 @@ void clear_group(World& w, const MaskGroup& g,
 std::uint32_t door_query_near(const Doors& doors, const vec3& pos) {
     std::uint32_t best = kNoPortal;
     float bestD2 = kDoorReachM * kDoorReachM;
-    for (std::uint32_t i = 0; i < doors.list.size(); ++i) {
+    for_each_door_candidate(doors, pos, [&](std::uint32_t i) {
         const MaskGroup& g = doors.list[i];
-        if (g.mechanism) continue; // створкой владеет машина, не актор
+        if (g.mechanism) return; // створкой владеет машина, не актор
         const float d2 = group_dist2(g, pos);
         if (d2 < bestD2) {
             bestD2 = d2;
             best = i;
         }
-    }
+    });
     return best;
+}
+
+std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
+                                     const vec3& pos) {
+    std::uint32_t best = kNoPortal;
+    float bestD2 = kDoorReachM * kDoorReachM;
+    for_each_door_candidate(doors, pos, [&](std::uint32_t i) {
+        const MaskGroup& g = doors.list[i];
+        if (g.mechanism) return;
+        const float d2 = group_dist2(g, pos);
+        if (d2 < bestD2 && door_closed(w, g)) {
+            bestD2 = d2;
+            best = i;
+        }
+    });
+    return best;
+}
+
+bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
+                    const Registry& reg, LayerId layer,
+                    std::vector<std::uint32_t>& dirty) {
+    if (id >= doors.list.size()) return false;
+    const MaskGroup& g = doors.list[id];
+    if (g.mechanism) return false;
+    if (door_closed(w, g)) {
+        clear_group(w, g, dirty);
+        return true;
+    }
+    if (body_in_portal(g, reg, layer)) return false; // не замуровываем
+    stamp_group(w, g, dirty);
+    return true;
 }
 
 std::uint32_t door_toggle_near(World& w, Doors& doors, const Registry& reg,
                                LayerId layer, const vec3& pos,
                                std::vector<std::uint32_t>& dirty) {
     const std::uint32_t id = door_query_near(doors, pos);
-    if (id == kNoPortal) return kNoPortal;
-    const MaskGroup& g = doors.list[id];
-    if (door_closed(w, g)) {
-        clear_group(w, g, dirty);
-    } else {
-        if (body_in_portal(g, reg, layer)) return kNoPortal; // не замуровываем
-        stamp_group(w, g, dirty);
-    }
-    return id;
+    return door_toggle_at(w, doors, id, reg, layer, dirty) ? id : kNoPortal;
 }
 
 bool door_close(World& w, const MaskGroup& g, const Registry& reg,
@@ -283,12 +377,16 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                         const LiftEntrances& lifts, LayerId layer,
                         std::vector<std::uint32_t>& dirty) {
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
-        if (doors.lift[hub] == kNoPortal) continue;
+        if (doors.lift[hub] == kNoPortal ||
+            doors.lift[hub] >= doors.list.size())
+            continue;
         const MaskGroup& p = doors.list[doors.lift[hub]];
+        if (p.cells.empty()) continue;
         // Створка лифта — группа из одной клетки; координаты — из ci.
         int pcx = 0, pcy = 0, pcz = 0;
         cell_coords(p.cells.front().ci, pcx, pcy, pcz);
         const LiftEntrance& le = lifts[static_cast<std::size_t>(hub)];
+        if (le.side < 0 || le.side > 3) continue;
         const int ox = le.side == 0 ? 1 : le.side == 1 ? -1 : 0;
         const int oy = le.side == 2 ? 1 : le.side == 3 ? -1 : 0;
         const int jx = oy != 0 ? 1 : 0; // вдоль стены кольца
@@ -300,14 +398,7 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
             const SurfaceFace sf =
                 surface_face_at(w.grid(), cx, cy, cz, face);
             if (sf.columns == 0) return false; // опора без открытой грани
-            const int axis = anchor_face_axis(face);
-            out.cx = sf.cx;
-            out.cy = sf.cy;
-            out.cz = sf.cz;
-            out.subX = axis == 0 ? sf.layer : sf.su;
-            out.subY = axis == 1 ? sf.layer : (axis == 0 ? sf.su : sf.sv);
-            out.subZ = axis == 2 ? sf.layer : sf.sv;
-            out.face = face;
+            out = anchor_from_surface(sf);
             return true;
         };
         // Кнопка: наружная грань косяка рядом с проёмом.
@@ -315,12 +406,15 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
             SubVoxelAnchor a{};
             if (anchor_on(wrap_macro(pcx + jx), wrap_macro(pcy + jy), pcz,
                           ox, oy, a)) {
-                const vec3 bp{
-                    (static_cast<float>(wrap_macro(pcx + jx)) + 0.5f +
-                     static_cast<float>(ox) * 0.62f) * kCellSize,
-                    (static_cast<float>(wrap_macro(pcy + jy)) + 0.5f +
-                     static_cast<float>(oy) * 0.62f) * kCellSize,
-                    (static_cast<float>(pcz) + 0.6f) * kCellSize};
+                const vec3 bp = wrap_pos(
+                    vec3{(static_cast<float>(wrap_macro(pcx + jx)) + 0.5f +
+                          static_cast<float>(ox) * 0.62f) *
+                             kCellSize,
+                         (static_cast<float>(wrap_macro(pcy + jy)) + 0.5f +
+                          static_cast<float>(oy) * 0.62f) *
+                             kCellSize,
+                         (static_cast<float>(pcz) + 0.6f) * kCellSize},
+                    kWorldExtent);
                 const Entity btn = spawn_prop_from_id(
                     reg, w, bp, a, PropId::LiftButton, layer,
                     prop_wall_yaw(a.face));
@@ -343,12 +437,15 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
             SubVoxelAnchor a{};
             if (anchor_on(wrap_macro(hcx - ox), wrap_macro(hcy - oy), pcz,
                           ox, oy, a)) {
-                const vec3 pp{
-                    (static_cast<float>(hcx) + 0.5f -
-                     static_cast<float>(ox) * 0.42f) * kCellSize,
-                    (static_cast<float>(hcy) + 0.5f -
-                     static_cast<float>(oy) * 0.42f) * kCellSize,
-                    (static_cast<float>(pcz) + 0.65f) * kCellSize};
+                const vec3 pp = wrap_pos(
+                    vec3{(static_cast<float>(hcx) + 0.5f -
+                          static_cast<float>(ox) * 0.42f) *
+                             kCellSize,
+                         (static_cast<float>(hcy) + 0.5f -
+                          static_cast<float>(oy) * 0.42f) *
+                             kCellSize,
+                         (static_cast<float>(pcz) + 0.65f) * kCellSize},
+                    kWorldExtent);
                 const Entity pnl = spawn_prop_from_id(
                     reg, w, pp, a, PropId::LiftPanel, layer,
                     prop_wall_yaw(a.face));
