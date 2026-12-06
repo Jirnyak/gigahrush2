@@ -17,8 +17,7 @@ namespace {
 constexpr ImVec4 kAmber{0.949f, 0.780f, 0.251f, 1.0f};
 constexpr ImVec4 kDanger{0.902f, 0.310f, 0.361f, 1.0f};
 
-// Отображаемые названия экшенов биндов — только для меню; в конфиге и
-// KeybindTable сохраняется стабильный ASCII-ключ `b.action`.
+// Только для показа; в конфиге и KeybindTable сохраняется ASCII-ключ b.action.
 struct BindLabelRow {
     const char* action;
     const char* label;
@@ -110,13 +109,28 @@ void tab_interface(SettingsCtx&, SettingsRequest& req) {
 }
 
 void tab_video(SettingsCtx& c, SettingsRequest& req) {
+    if (!c.crtEnabled && !c.fullscreen && !c.vrMode && !c.renderScale) {
+        ImGui::TextUnformatted("(видео не подключено)");
+        return;
+    }
     if (c.crtEnabled &&
         ImGui::Checkbox("CRT-трубка (скан-линии, виньетка)", c.crtEnabled))
         req.uiChanged = true;
     if (c.fullscreen && ImGui::Checkbox("Во весь экран", c.fullscreen))
         req.uiChanged = true;
-    // 3D-режим. Назван ровно тем, что он есть: две картинки рядом. Слово «VR»
-    // в ярлыке было бы обещанием трекинга головы, которого нет.
+    if (c.renderScale) {
+        ImGui::PushItemWidth(260.0f);
+        if (ImGui::SliderFloat("Масштаб рендера", c.renderScale,
+                               kMinRenderScale, kMaxRenderScale, "%.2f")) {
+            if (*c.renderScale < kMinRenderScale)
+                *c.renderScale = kMinRenderScale;
+            else if (*c.renderScale > kMaxRenderScale)
+                *c.renderScale = kMaxRenderScale;
+            req.uiChanged = true;
+        }
+        ImGui::PopItemWidth();
+    }
+    // Названо SBS, а не VR, чтобы не обещать отсутствующий трекинг головы.
     if (c.vrMode &&
         ImGui::Checkbox("3D Side-by-Side (две картинки рядом)", c.vrMode))
         req.uiChanged = true;
@@ -135,6 +149,7 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
     if (ImGui::Button("Сбросить графику", ImVec2(220.0f, 0.0f))) {
         if (c.crtEnabled) *c.crtEnabled = true;
         if (c.fullscreen) *c.fullscreen = false;
+        if (c.renderScale) *c.renderScale = kDefaultRenderScale;
         if (c.vrMode) *c.vrMode = false;
         if (c.vrIpd) *c.vrIpd = kDefaultIpd;
         req.uiChanged = true;
@@ -178,7 +193,7 @@ constexpr SettingsTab kTabs[] = {
     {"audio",     "Звук",       tab_audio},
 };
 
-} // namespace
+}
 
 SettingsRequest settings_ui_draw(SettingsCtx& ctx, const char* selectTab) {
     SettingsRequest req;
@@ -199,4 +214,4 @@ SettingsRequest settings_ui_draw(SettingsCtx& ctx, const char* selectTab) {
     return req;
 }
 
-} // namespace giga
+}

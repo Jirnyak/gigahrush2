@@ -4,7 +4,11 @@
 #include <csignal>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
+#include <exception>
+
+#include "app/app_paths.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -17,6 +21,7 @@
 #else
 #include <errno.h>
 #include <fcntl.h>
+#include <pthread.h>
 #include <time.h>
 #include <unistd.h>
 #if defined(__APPLE__) || defined(__linux__)
@@ -28,16 +33,23 @@ namespace giga::app {
 
 namespace {
 
-constexpr std::size_t kPathCap = 1024;
-constexpr const char* kDefaultCrashPath = "gigahrush2_crash.log";
+constexpr std::size_t kPathCap = 2048;
+constexpr const char* kDefaultCrashPath = "logs/crash.log";
 
-// Double-buffered path storage so crash_log_set_path() is lock-free with
-// respect to a faulting thread reading the active slot.
+// Double-buffered so crash_log_set_path stays lock-free for a faulting thread.
 struct CrashPathSlot {
     char utf8[kPathCap]{};
 #ifdef _WIN32
     wchar_t wide[kPathCap]{};
+    wchar_t fallbackWide[kPathCap]{};
+    wchar_t dumpWide[kPathCap]{};
+    wchar_t fallbackDumpWide[kPathCap]{};
     bool hasWide = false;
+    bool hasFallbackWide = false;
+    bool hasDumpWide = false;
+    bool hasFallbackDumpWide = false;
+#else
+    char fallbackUtf8[kPathCap]{};
 #endif
 };
 
@@ -45,16 +57,39 @@ CrashPathSlot g_pathSlots[2]{};
 std::atomic<int> g_activePathSlot{0};
 std::atomic_flag g_pathWriteLock = ATOMIC_FLAG_INIT;
 
+// Static BSS buffer avoids an 8 KB stack frame inside stack-overflow handlers.
+char g_reportBuf[8192]{};
+
 CrashBuildInfo g_buildInfo{};
 std::atomic<int> g_ctxFloor{0};
 std::atomic<std::uint64_t> g_ctxTick{0};
 std::atomic<int> g_ctxSlot{1};
 std::atomic<const char*> g_ctxPhase{"startup"};
 
+char g_gpuName[128]{};
+std::uint32_t g_gpuDriverVer = 0;
+std::uint32_t g_gpuApiVer = 0;
+std::atomic<bool> g_hasGpu{false};
+
 std::atomic<int> g_inCrash{0};
+std::atomic<std::uint64_t> g_crashTid{0};
+std::atomic<bool> g_crashDone{false};
 std::atomic<bool> g_installed{false};
+std::terminate_handler g_prevTerminate = nullptr;
 
 #ifdef _WIN32
+// pshpack4 layout matches Windows SDK dbghelp.h MINIDUMP_EXCEPTION_INFORMATION without importing C4091.
+#pragma pack(push, 4)
+struct MiniDumpExceptionInfo {
+    DWORD ThreadId;
+    PEXCEPTION_POINTERS ExceptionPointers;
+    BOOL ClientPointers;
+};
+#pragma pack(pop)
+using MiniDumpWriteDumpFn = BOOL(WINAPI*)(HANDLE, DWORD, HANDLE, ULONG,
+                                          MiniDumpExceptionInfo*, void*, void*);
+HMODULE g_dbgHelp = nullptr;
+MiniDumpWriteDumpFn g_miniDumpWriteDump = nullptr;
 LPTOP_LEVEL_EXCEPTION_FILTER g_prevFilter = nullptr;
 using WinSigHandler = void (*)(int);
 WinSigHandler g_prevAbrt = nullptr;
@@ -175,9 +210,101 @@ void copy_cstr_bounded(char* dst, std::size_t cap, const char* src) {
     dst[i] = '\0';
 }
 
+std::uint64_t current_tid_safe() {
+#ifdef _WIN32
+    return static_cast<std::uint64_t>(GetCurrentThreadId());
+#else
+    return static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(pthread_self()));
+#endif
+}
+
+void sleep_ms_safe(unsigned ms) {
+#ifdef _WIN32
+    Sleep(static_cast<DWORD>(ms));
+#else
+    struct timespec req{};
+    req.tv_sec = static_cast<time_t>(ms / 1000u);
+    req.tv_nsec = static_cast<long>((ms % 1000u) * 1000000u);
+    nanosleep(&req, nullptr);
+#endif
+}
+
+bool begin_crash_report() {
+    const std::uint64_t self = current_tid_safe();
+    if (g_inCrash.exchange(1, std::memory_order_acq_rel) == 0) {
+        g_crashDone.store(false, std::memory_order_release);
+        g_crashTid.store(self, std::memory_order_release);
+        return true;
+    }
+    for (int spin = 0; spin < 1000; ++spin) {
+        const std::uint64_t owner = g_crashTid.load(std::memory_order_acquire);
+        if (owner != 0) {
+            if (owner == self) return false;
+            break;
+        }
+        if (g_crashDone.load(std::memory_order_acquire)) return false;
+    }
+    for (int wait = 0; wait < 200; ++wait) {
+        if (g_crashDone.load(std::memory_order_acquire)) break;
+        sleep_ms_safe(10);
+    }
+    return false;
+}
+
+void end_crash_report() {
+    g_crashDone.store(true, std::memory_order_release);
+}
+
+std::string parent_dir_utf8(const char* path) {
+    if (!path) return {};
+    const char* lastSep = nullptr;
+    for (const char* p = path; *p != '\0'; ++p) {
+        if (*p == '/' || *p == '\\') lastSep = p;
+    }
+    if (!lastSep || lastSep == path) return {};
+#ifdef _WIN32
+    if (lastSep - path == 2 && path[1] == ':')
+        return std::string(path, 3);
+#endif
+    return std::string(path, static_cast<std::size_t>(lastSep - path));
+}
+
+#ifdef _WIN32
+bool make_dump_path_w(const wchar_t* logPath, wchar_t* out, std::size_t cap) {
+    if (!logPath || logPath[0] == L'\0' || cap < 6) return false;
+    std::size_t len = 0;
+    while (logPath[len] != L'\0' && len + 1 < cap) {
+        out[len] = logPath[len];
+        ++len;
+    }
+    if (logPath[len] != L'\0') return false;
+    auto eq_ci = [](wchar_t a, wchar_t b) {
+        return a == b || (a >= L'A' && a <= L'Z' && (a + 32) == b);
+    };
+    if (len >= 4 && out[len - 4] == L'.' && eq_ci(out[len - 3], L'l') &&
+        eq_ci(out[len - 2], L'o') && eq_ci(out[len - 1], L'g')) {
+        out[len - 3] = L'd';
+        out[len - 2] = L'm';
+        out[len - 1] = L'p';
+        out[len] = L'\0';
+        return true;
+    }
+    if (len + 4 >= cap) return false;
+    out[len++] = L'.';
+    out[len++] = L'd';
+    out[len++] = L'm';
+    out[len++] = L'p';
+    out[len] = L'\0';
+    return true;
+}
+#endif
+
 void store_crash_path(const char* pathUtf8) {
     const char* src =
         (pathUtf8 != nullptr && *pathUtf8 != '\0') ? pathUtf8 : kDefaultCrashPath;
+    const std::string parent = parent_dir_utf8(src);
+    if (!parent.empty()) (void)ensure_directory(parent);
+
     while (g_pathWriteLock.test_and_set(std::memory_order_acquire)) {
     }
     const int cur = g_activePathSlot.load(std::memory_order_relaxed);
@@ -186,9 +313,43 @@ void store_crash_path(const char* pathUtf8) {
     copy_cstr_bounded(dst.utf8, kPathCap, src);
 #ifdef _WIN32
     dst.hasWide = false;
-    const int wlen = MultiByteToWideChar(
-        CP_UTF8, 0, dst.utf8, -1, dst.wide, static_cast<int>(kPathCap));
-    if (wlen > 0) dst.hasWide = true;
+    dst.hasDumpWide = false;
+    int wlen = MultiByteToWideChar(
+        CP_UTF8, MB_ERR_INVALID_CHARS, dst.utf8, -1, dst.wide,
+        static_cast<int>(kPathCap));
+    if (wlen <= 0) {
+        wlen = MultiByteToWideChar(
+            CP_ACP, 0, dst.utf8, -1, dst.wide, static_cast<int>(kPathCap));
+    }
+    if (wlen > 0) {
+        dst.hasWide = true;
+        dst.hasDumpWide = make_dump_path_w(dst.wide, dst.dumpWide, kPathCap);
+    }
+
+    dst.hasFallbackWide = false;
+    dst.hasFallbackDumpWide = false;
+    static constexpr wchar_t kLeafW[] = L"gigahrush2_crash.log";
+    constexpr std::size_t kLeafLen = (sizeof kLeafW / sizeof kLeafW[0]) - 1;
+    const DWORD tlen = GetTempPathW(static_cast<DWORD>(kPathCap), dst.fallbackWide);
+    if (tlen > 0 && static_cast<std::size_t>(tlen) + kLeafLen + 1 < kPathCap) {
+        std::memcpy(dst.fallbackWide + tlen, kLeafW,
+                    (kLeafLen + 1) * sizeof(wchar_t));
+        dst.hasFallbackWide = true;
+        dst.hasFallbackDumpWide =
+            make_dump_path_w(dst.fallbackWide, dst.fallbackDumpWide, kPathCap);
+    }
+#else
+    const char* tmpDir = std::getenv("TMPDIR");
+    if (!tmpDir || *tmpDir == '\0') tmpDir = "/tmp";
+    copy_cstr_bounded(dst.fallbackUtf8, kPathCap, tmpDir);
+    const std::size_t tlen = std::strlen(dst.fallbackUtf8);
+    if (tlen > 0 && dst.fallbackUtf8[tlen - 1] != '/' && tlen + 1 < kPathCap) {
+        dst.fallbackUtf8[tlen] = '/';
+        dst.fallbackUtf8[tlen + 1] = '\0';
+    }
+    const std::size_t curLen = std::strlen(dst.fallbackUtf8);
+    copy_cstr_bounded(dst.fallbackUtf8 + curLen, kPathCap - curLen,
+                      "gigahrush2_crash.log");
 #endif
     g_activePathSlot.store(next, std::memory_order_release);
     g_pathWriteLock.clear(std::memory_order_release);
@@ -204,6 +365,10 @@ void write_common_header(SafeBuf& b) {
     b.str(g_buildInfo.buildDate ? g_buildInfo.buildDate : "?");
     b.put(' ');
     b.str(g_buildInfo.buildTime ? g_buildInfo.buildTime : "?");
+    if (g_buildInfo.gitHash && g_buildInfo.gitHash[0] != '\0') {
+        b.str(" git=");
+        b.str(g_buildInfo.gitHash);
+    }
 #ifdef _WIN32
 #if defined(_M_X64)
     b.str(" [Windows x64]\n");
@@ -234,6 +399,15 @@ void write_common_header(SafeBuf& b) {
     b.str(" save_slot=");
     b.i64(g_ctxSlot.load(std::memory_order_relaxed));
     b.put('\n');
+    if (g_hasGpu.load(std::memory_order_acquire)) {
+        b.str("gpu: ");
+        b.str(g_gpuName);
+        b.str(" driver=");
+        b.hex32(g_gpuDriverVer);
+        b.str(" api=");
+        b.hex32(g_gpuApiVer);
+        b.put('\n');
+    }
 }
 
 #ifdef _WIN32
@@ -338,6 +512,17 @@ void append_win_backtrace(SafeBuf& b, ULONG skipFrames) {
     }
 }
 
+void write_all_win(HANDLE h, const char* buf, std::size_t len) {
+    std::size_t off = 0;
+    while (off < len) {
+        const DWORD chunk = static_cast<DWORD>(len - off);
+        DWORD written = 0;
+        if (!WriteFile(h, buf + off, chunk, &written, nullptr) || written == 0)
+            break;
+        off += static_cast<std::size_t>(written);
+    }
+}
+
 void write_win_report(const char* buf, std::size_t len) {
     const CrashPathSlot& slot =
         g_pathSlots[g_activePathSlot.load(std::memory_order_acquire)];
@@ -346,37 +531,78 @@ void write_win_report(const char* buf, std::size_t len) {
         hFile = CreateFileW(slot.wide, GENERIC_WRITE, FILE_SHARE_READ, nullptr,
                             CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     }
-    if (hFile == INVALID_HANDLE_VALUE && slot.utf8[0] != '\0') {
-        hFile = CreateFileA(slot.utf8, GENERIC_WRITE, FILE_SHARE_READ, nullptr,
-                            CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hFile == INVALID_HANDLE_VALUE && slot.hasFallbackWide) {
+        hFile = CreateFileW(slot.fallbackWide, GENERIC_WRITE, FILE_SHARE_READ,
+                            nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    }
+    if (hFile == INVALID_HANDLE_VALUE) {
+        wchar_t tempLog[512]{};
+        static constexpr wchar_t kLeafW[] = L"gigahrush2_crash.log";
+        constexpr std::size_t kLeafLen = (sizeof kLeafW / sizeof kLeafW[0]) - 1;
+        const DWORD tlen = GetTempPathW(
+            static_cast<DWORD>(sizeof tempLog / sizeof tempLog[0]), tempLog);
+        if (tlen > 0 && static_cast<std::size_t>(tlen) + kLeafLen + 1 <
+                            (sizeof tempLog / sizeof tempLog[0])) {
+            std::memcpy(tempLog + tlen, kLeafW, (kLeafLen + 1) * sizeof(wchar_t));
+            hFile = CreateFileW(tempLog, GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                                CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        }
     }
     if (hFile != INVALID_HANDLE_VALUE) {
-        DWORD written = 0;
-        WriteFile(hFile, buf, static_cast<DWORD>(len), &written, nullptr);
+        write_all_win(hFile, buf, len);
         FlushFileBuffers(hFile);
         CloseHandle(hFile);
     }
 
     HANDLE hErr = GetStdHandle(STD_ERROR_HANDLE);
     if (hErr != INVALID_HANDLE_VALUE && hErr != nullptr) {
-        DWORD written = 0;
-        WriteFile(hErr, buf, static_cast<DWORD>(len), &written, nullptr);
+        write_all_win(hErr, buf, len);
     }
 }
 
+void write_win_minidump(EXCEPTION_POINTERS* ep) {
+    if (!g_miniDumpWriteDump) return;
+    const CrashPathSlot& slot =
+        g_pathSlots[g_activePathSlot.load(std::memory_order_acquire)];
+    const wchar_t* target = nullptr;
+    HANDLE hDump = INVALID_HANDLE_VALUE;
+    if (slot.hasDumpWide) {
+        target = slot.dumpWide;
+        hDump = CreateFileW(target, GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                            CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    }
+    if (hDump == INVALID_HANDLE_VALUE && slot.hasFallbackDumpWide) {
+        target = slot.fallbackDumpWide;
+        hDump = CreateFileW(target, GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                            CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    }
+    if (hDump == INVALID_HANDLE_VALUE) return;
+
+    MiniDumpExceptionInfo mei{};
+    mei.ThreadId = GetCurrentThreadId();
+    mei.ExceptionPointers = ep;
+    mei.ClientPointers = FALSE;
+    // MiniDumpWithThreadInfo (0x1000) keeps dumps compact without touching potentially corrupt heap pointers.
+    const BOOL ok = g_miniDumpWriteDump(
+        GetCurrentProcess(), GetCurrentProcessId(), hDump, 0x00001000u,
+        ep ? &mei : nullptr, nullptr, nullptr);
+    if (ok) FlushFileBuffers(hDump);
+    CloseHandle(hDump);
+    if (!ok && target) DeleteFileW(target);
+}
+
 LONG WINAPI win_exception_filter(EXCEPTION_POINTERS* ep) {
-    if (g_inCrash.exchange(1, std::memory_order_acq_rel) != 0)
+    if (!begin_crash_report())
         return EXCEPTION_EXECUTE_HANDLER;
 
-    char report[8192];
-    SafeBuf b{report, sizeof report, 0};
+    SafeBuf b{g_reportBuf, sizeof g_reportBuf, 0};
     write_common_header(b);
     append_win_time(b);
 
+    std::uintptr_t faultAddr = 0;
     if (ep && ep->ExceptionRecord) {
         const EXCEPTION_RECORD* er = ep->ExceptionRecord;
-        const std::uintptr_t faultAddr =
-            reinterpret_cast<std::uintptr_t>(er->ExceptionAddress);
+        faultAddr = reinterpret_cast<std::uintptr_t>(er->ExceptionAddress);
         b.str("exception: ");
         b.str(win_exception_name(er->ExceptionCode));
         b.str(" (code=");
@@ -384,7 +610,6 @@ LONG WINAPI win_exception_filter(EXCEPTION_POINTERS* ep) {
         b.str(")\n");
         b.str("address: ");
         b.hex64(static_cast<std::uint64_t>(faultAddr));
-        append_win_module_offset(b, faultAddr);
         b.put('\n');
 
         if ((er->ExceptionCode == EXCEPTION_ACCESS_VIOLATION ||
@@ -428,22 +653,30 @@ LONG WINAPI win_exception_filter(EXCEPTION_POINTERS* ep) {
 #endif
     }
 
+    if (faultAddr != 0) {
+        b.str("fault_module:");
+        append_win_module_offset(b, faultAddr);
+        b.put('\n');
+    }
+
     append_win_backtrace(b, 0);
     write_win_report(b.data, b.len);
+    write_win_minidump(ep);
+    end_crash_report();
 
     if (g_prevFilter) return g_prevFilter(ep);
     return EXCEPTION_EXECUTE_HANDLER;
 }
 
 void win_abort_handler(int sig) {
-    if (g_inCrash.exchange(1, std::memory_order_acq_rel) != 0) {
+    if (!begin_crash_report()) {
+        _set_abort_behavior(0, _WRITE_ABORT_MSG);
         std::signal(sig, SIG_DFL);
         std::raise(sig);
         return;
     }
 
-    char report[8192];
-    SafeBuf b{report, sizeof report, 0};
+    SafeBuf b{g_reportBuf, sizeof g_reportBuf, 0};
     write_common_header(b);
     append_win_time(b);
     b.str("signal: SIGABRT (");
@@ -451,7 +684,10 @@ void win_abort_handler(int sig) {
     b.str(")\n");
     append_win_backtrace(b, 1);
     write_win_report(b.data, b.len);
+    write_win_minidump(nullptr);
+    end_crash_report();
 
+    _set_abort_behavior(0, _WRITE_ABORT_MSG);
     std::signal(sig, SIG_DFL);
     std::raise(sig);
 }
@@ -492,10 +728,41 @@ void append_posix_time(SafeBuf& b) {
     }
 }
 
+void write_posix_report(const char* buf, std::size_t len,
+                        void* const* frames, int nFrames, int skipFrames) {
+    const CrashPathSlot& slot =
+        g_pathSlots[g_activePathSlot.load(std::memory_order_acquire)];
+    const char* path = (slot.utf8[0] != '\0') ? slot.utf8 : kDefaultCrashPath;
+    int fd = ::open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0) {
+        const char* fb = (slot.fallbackUtf8[0] != '\0')
+                             ? slot.fallbackUtf8
+                             : "/tmp/gigahrush2_crash.log";
+        fd = ::open(fb, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    }
+    if (fd >= 0) {
+        write_all_fd(fd, buf, len);
+#if defined(__APPLE__) || defined(__linux__)
+        if (frames && nFrames > skipFrames) {
+            static constexpr char kSymHdr[] = "--- symbols ---\n";
+            write_all_fd(fd, kSymHdr, sizeof(kSymHdr) - 1);
+            backtrace_symbols_fd(frames + skipFrames, nFrames - skipFrames, fd);
+        }
+#endif
+        ::close(fd);
+    }
+
+    write_all_fd(STDERR_FILENO, buf, len);
+#if defined(__APPLE__) || defined(__linux__)
+    if (frames && nFrames > skipFrames) {
+        backtrace_symbols_fd(frames + skipFrames, nFrames - skipFrames, STDERR_FILENO);
+    }
+#endif
+}
+
 void posix_signal_handler(int sig, siginfo_t* info, void* /*uctx*/) {
-    if (g_inCrash.exchange(1, std::memory_order_acq_rel) == 0) {
-        char report[8192];
-        SafeBuf b{report, sizeof report, 0};
+    if (begin_crash_report()) {
+        SafeBuf b{g_reportBuf, sizeof g_reportBuf, 0};
         write_common_header(b);
         append_posix_time(b);
 
@@ -529,44 +796,77 @@ void posix_signal_handler(int sig, siginfo_t* info, void* /*uctx*/) {
             b.hex64(static_cast<std::uint64_t>(addr));
             b.put('\n');
         }
+        write_posix_report(b.data, b.len, frames, nFrames, 0);
+#else
+        write_posix_report(b.data, b.len, nullptr, 0, 0);
 #endif
-
-        const CrashPathSlot& slot =
-            g_pathSlots[g_activePathSlot.load(std::memory_order_acquire)];
-        const char* path =
-            (slot.utf8[0] != '\0') ? slot.utf8 : kDefaultCrashPath;
-        const int fd =
-            ::open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-        if (fd >= 0) {
-            write_all_fd(fd, b.data, b.len);
-#if defined(__APPLE__) || defined(__linux__)
-            if (nFrames > 0) {
-                static constexpr char kSymHdr[] = "--- symbols ---\n";
-                write_all_fd(fd, kSymHdr, sizeof(kSymHdr) - 1);
-                backtrace_symbols_fd(frames, nFrames, fd);
-            }
-#endif
-            ::close(fd);
-        }
-
-        write_all_fd(STDERR_FILENO, b.data, b.len);
-#if defined(__APPLE__) || defined(__linux__)
-        if (nFrames > 0) {
-            backtrace_symbols_fd(frames, nFrames, STDERR_FILENO);
-        }
-#endif
+        end_crash_report();
     }
 
     struct sigaction dfl{};
     dfl.sa_handler = SIG_DFL;
     sigemptyset(&dfl.sa_mask);
     sigaction(sig, &dfl, nullptr);
+    sigset_t unblk;
+    sigemptyset(&unblk);
+    sigaddset(&unblk, sig);
+    sigprocmask(SIG_UNBLOCK, &unblk, nullptr);
     raise(sig);
 }
 
 #endif
 
-} // namespace
+void write_reason_report(const char* kind, const char* reason, int skipFrames) {
+    SafeBuf b{g_reportBuf, sizeof g_reportBuf, 0};
+    write_common_header(b);
+#ifdef _WIN32
+    append_win_time(b);
+#else
+    append_posix_time(b);
+#endif
+    b.str(kind ? kind : "fatal: ");
+    b.str(reason ? reason : "unknown");
+    b.put('\n');
+#ifdef _WIN32
+    append_win_backtrace(b, static_cast<ULONG>(skipFrames));
+    write_win_report(b.data, b.len);
+    write_win_minidump(nullptr);
+#else
+#if defined(__APPLE__) || defined(__linux__)
+    void* frames[48]{};
+    const int nFrames = backtrace(
+        frames, static_cast<int>(sizeof frames / sizeof frames[0]));
+    b.str("stack_frames: ");
+    b.i64(nFrames > skipFrames ? nFrames - skipFrames : 0);
+    b.put('\n');
+    for (int i = skipFrames; i < nFrames; ++i) {
+        const std::uintptr_t addr = reinterpret_cast<std::uintptr_t>(frames[i]);
+        b.str("  #");
+        b.dec2(static_cast<unsigned>(i - skipFrames));
+        b.put(' ');
+        b.hex64(static_cast<std::uint64_t>(addr));
+        b.put('\n');
+    }
+    write_posix_report(b.data, b.len, frames, nFrames, skipFrames);
+#else
+    write_posix_report(b.data, b.len, nullptr, 0, skipFrames);
+#endif
+#endif
+}
+
+[[noreturn]] void crash_terminate_handler() {
+    if (begin_crash_report()) {
+        write_reason_report("terminate: ", "std::terminate (unhandled exception)", 1);
+        end_crash_report();
+    }
+#ifdef _WIN32
+    _set_abort_behavior(0, _WRITE_ABORT_MSG);
+#endif
+    std::signal(SIGABRT, SIG_DFL);
+    std::abort();
+}
+
+}
 
 void crash_log_install(const char* crashLogPathUtf8,
                        const CrashBuildInfo& build) {
@@ -575,8 +875,19 @@ void crash_log_install(const char* crashLogPathUtf8,
 
     if (g_installed.exchange(true, std::memory_order_acq_rel)) return;
     g_inCrash.store(0, std::memory_order_release);
+    g_crashTid.store(0, std::memory_order_release);
+    g_crashDone.store(false, std::memory_order_release);
+    g_prevTerminate = std::set_terminate(&crash_terminate_handler);
 
 #ifdef _WIN32
+    if (!g_dbgHelp) {
+        g_dbgHelp = LoadLibraryW(L"dbghelp.dll");
+        if (g_dbgHelp) {
+            g_miniDumpWriteDump = reinterpret_cast<MiniDumpWriteDumpFn>(
+                reinterpret_cast<void*>(
+                    GetProcAddress(g_dbgHelp, "MiniDumpWriteDump")));
+        }
+    }
     ULONG guarantee = 32768;
     SetThreadStackGuarantee(&guarantee);
     g_prevFilter = SetUnhandledExceptionFilter(&win_exception_filter);
@@ -624,6 +935,25 @@ void crash_log_set_context(int floorNumber,
                      std::memory_order_relaxed);
 }
 
+void crash_log_set_gpu(const char* deviceName,
+                       std::uint32_t driverVersion,
+                       std::uint32_t apiVersion) {
+    g_hasGpu.store(false, std::memory_order_release);
+    copy_cstr_bounded(g_gpuName, sizeof g_gpuName,
+                      deviceName ? deviceName : "unknown");
+    g_gpuDriverVer = driverVersion;
+    g_gpuApiVer = apiVersion;
+    g_hasGpu.store(true, std::memory_order_release);
+}
+
+void crash_log_write_fatal(const char* reason) {
+    if (!begin_crash_report()) return;
+    write_reason_report("fatal: ", reason, 1);
+    end_crash_report();
+    g_crashTid.store(0, std::memory_order_release);
+    g_inCrash.store(0, std::memory_order_release);
+}
+
 const char* crash_log_path() {
     const CrashPathSlot& slot =
         g_pathSlots[g_activePathSlot.load(std::memory_order_acquire)];
@@ -632,12 +962,19 @@ const char* crash_log_path() {
 
 void crash_log_uninstall() {
     if (!g_installed.exchange(false, std::memory_order_acq_rel)) return;
+    std::set_terminate(g_prevTerminate);
+    g_prevTerminate = nullptr;
 #ifdef _WIN32
     SetUnhandledExceptionFilter(g_prevFilter);
     g_prevFilter = nullptr;
     if (g_prevAbrt != SIG_ERR) {
         std::signal(SIGABRT, g_prevAbrt);
         g_prevAbrt = nullptr;
+    }
+    g_miniDumpWriteDump = nullptr;
+    if (g_dbgHelp) {
+        FreeLibrary(g_dbgHelp);
+        g_dbgHelp = nullptr;
     }
 #else
     for (SavedSig& s : g_savedSigs) {
@@ -651,7 +988,9 @@ void crash_log_uninstall() {
         g_altStackInstalled = false;
     }
 #endif
+    g_crashTid.store(0, std::memory_order_release);
+    g_crashDone.store(false, std::memory_order_release);
     g_inCrash.store(0, std::memory_order_release);
 }
 
-} // namespace giga::app
+}

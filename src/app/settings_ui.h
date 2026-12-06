@@ -6,28 +6,30 @@ namespace giga {
 
 namespace audio { struct AudioConfig; }
 
-// Живые объекты, которые вкладки показывают и правят. nullptr законен —
-// вкладка честно пишет «нет» вместо фальшивых ручек.
+// 0.70 — порог экономии марша (-46% цены кадра); ниже дивергенция лучей ломает выигрыш.
+inline constexpr float kMinRenderScale = 0.70f;
+inline constexpr float kMaxRenderScale = 1.00f;
+inline constexpr float kDefaultRenderScale = 1.00f;
+
 struct SettingsCtx {
     game::KeybindTable* binds = nullptr;
-    // Индекс строки биндов, ждущей клавишу; -1 покоя. Захват клавиши делает
-    // event-loop app'а — виджет только просит его, выставляя индекс.
+    // Индекс ждущей клавиши (-1 покой): захват выполняет event-loop, чтобы не ломать порядок ввода.
     int* rebindCapture = nullptr;
-    bool* crtEnabled = nullptr;   // трубка ([vk_renderer.h] crtEnabled)
-    // 3D-режим Side-by-Side и база стерео ([sim/camera.h]). НЕ VR: трекинга
-    // головы нет — две картинки рядом для 3D-монитора или SBS-просмотрщика.
+    bool* crtEnabled = nullptr;
+    // Без трекинга головы — две картинки рядом для SBS-мониторов.
     bool* vrMode = nullptr;
-    float* vrIpd = nullptr;       // метры, [kMinIpd, kMaxIpd]
-    bool* fullscreen = nullptr;   // применяет app (SDL_SetWindowFullscreen)
-    audio::AudioConfig* audio = nullptr;  // живой конфиг микшера
+    float* vrIpd = nullptr;
+    bool* fullscreen = nullptr;
+    float* renderScale = nullptr;
+    audio::AudioConfig* audio = nullptr;
 };
 
 struct SettingsRequest {
-    bool bindsReset = false;  // «сбросить бинды» -> defaults + save
-    bool uiChanged = false;   // тумблер худа / видео / звук -> save_ui_cfg
+    bool bindsReset = false;
+    bool uiChanged = false;
 };
 
 SettingsRequest settings_ui_draw(SettingsCtx& ctx,
                                    const char* selectTab = nullptr);
 
-} // namespace giga
+}

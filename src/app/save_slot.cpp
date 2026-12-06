@@ -6,6 +6,13 @@
 
 #include "app/app_paths.h"
 
+#ifdef _WIN32
+#include <io.h>
+#else
+#include <cerrno>
+#include <unistd.h>
+#endif
+
 namespace giga::app {
 
 namespace {
@@ -24,41 +31,65 @@ bool drop_draft(int slot, std::uintmax_t& files) {
     const std::uintmax_t n = fs::remove_all(draft, ec);
     files = ec || n == 0 ? 0 : n - 1;
     std::error_code xec;
-    if (!ec && !fs::exists(draft, xec)) return true;
+    if (!ec && !fs::exists(draft, xec) && !xec) return true;
     std::fprintf(stderr, "[save] ОШИБКА: черновик слота %d не удалён: %s\n", slot,
                  p.draft_dir(slot).c_str());
     return false;
 }
 
-} // namespace
+}
 
 // Пишем в path.tmp и rename поверх: "wb" по живому сейву обнулил бы его до первого байта
 bool write_bytes_file(const std::vector<std::uint8_t>& bytes, const char* path) {
+    if (!path || *path == '\0') return false;
     std::error_code ec;
     const fs::path finalPath = fs_path_from_utf8(path);
-    fs::create_directories(finalPath.parent_path(), ec);
+    const fs::path parent = finalPath.parent_path();
+    if (!parent.empty() && !fs::is_directory(parent, ec)) {
+        ec.clear();
+        if (!fs::create_directories(parent, ec) && !fs::is_directory(parent, ec))
+            return false;
+    }
 
     const std::string tmpStr = std::string(path) + ".tmp";
     const fs::path tmpPath = fs_path_from_utf8(tmpStr);
 
     std::FILE* f = fopen_utf8(tmpStr, "wb");
     if (!f) return false;
-    const std::size_t n = std::fwrite(bytes.data(), 1, bytes.size(), f);
-    const bool wrote = (n == bytes.size()) && (std::fclose(f) == 0);
-    if (!wrote) {
+    const std::size_t n =
+        bytes.empty() ? 0 : std::fwrite(bytes.data(), 1, bytes.size(), f);
+    bool writeOk =
+        (n == bytes.size()) && (std::fflush(f) == 0) && (std::ferror(f) == 0);
+    if (writeOk) {
+#ifdef _WIN32
+        writeOk = (_commit(_fileno(f)) == 0);
+#else
+        while (::fsync(fileno(f)) < 0) {
+            if (errno == EINTR) continue;
+            if (errno == EINVAL || errno == ENOTSUP) break;
+            writeOk = false;
+            break;
+        }
+#endif
+    }
+    const bool closeOk = (std::fclose(f) == 0);
+    if (!writeOk || !closeOk) {
         fs::remove(tmpPath, ec);
         return false;
     }
 
+    ec.clear();
     fs::rename(tmpPath, finalPath, ec);
     if (ec) {
-        fs::remove(tmpPath, ec);
+        std::error_code rmEc;
+        fs::remove(tmpPath, rmEc);
         return false;
     }
     return true;
 }
 
 bool read_bytes_file(std::vector<std::uint8_t>& bytes, const char* path) {
+    if (!path || *path == '\0') return false;
     std::FILE* f = fopen_utf8(path, "rb");
     if (!f) return false;
     bytes.clear();
@@ -68,7 +99,12 @@ bool read_bytes_file(std::vector<std::uint8_t>& bytes, const char* path) {
         if (got == 0) break;
         bytes.insert(bytes.end(), chunk, chunk + got);
     }
+    const bool ioErr = (std::ferror(f) != 0);
     std::fclose(f);
+    if (ioErr) {
+        bytes.clear();
+        return false;
+    }
     return true;
 }
 
@@ -114,6 +150,7 @@ bool slot_recover(int slot) {
         for (fs::directory_iterator it(slotDir, ec), end; !ec && it != end; it.increment(ec)) {
             std::error_code rec;
             if (it->is_regular_file(rec)) old.push_back(it->path());
+            if (rec) ok = false;
         }
         if (ec) ok = false;
         for (std::size_t i = 0; ok && i < old.size(); ++i) {
@@ -127,18 +164,26 @@ bool slot_recover(int slot) {
         if (rec || is_file(fresh)) ok = false;
     }
     std::vector<fs::path> floors;
-    for (fs::directory_iterator it(draft, ec), end; ok && !ec && it != end; it.increment(ec)) {
-        const fs::path& f = it->path();
-        if (f.extension() == ".sav" && f.filename() != marker.filename())
-            floors.push_back(f);
+    if (ok) {
+        ec.clear();
+        for (fs::directory_iterator it(draft, ec), end; !ec && it != end; it.increment(ec)) {
+            std::error_code rec;
+            const fs::path& f = it->path();
+            if (it->is_regular_file(rec) && f.extension() == ".sav" &&
+                f.filename() != marker.filename()) {
+                floors.push_back(f);
+            }
+            if (rec) ok = false;
+        }
+        if (ec) ok = false;
     }
-    if (ec) ok = false;
     for (std::size_t i = 0; ok && i < floors.size(); ++i) {
         std::error_code rec;
         fs::rename(floors[i], slotDir / floors[i].filename(), rec);
         if (rec) ok = false;
     }
     if (ok) {
+        ec.clear();
         fs::rename(marker, fs_path_from_utf8(p.run_save(slot)), ec);
         ok = !ec;
     }
@@ -149,7 +194,13 @@ bool slot_recover(int slot) {
                      slot, p.draft_dir(slot).c_str());
         return false;
     }
+    ec.clear();
     fs::remove_all(draft, ec);
+    if (ec) {
+        std::fprintf(stderr,
+                     "[save] ПРЕДУПРЕЖДЕНИЕ: черновик слота %d не очищен после фиксации (%s): %s\n",
+                     slot, p.draft_dir(slot).c_str(), ec.message().c_str());
+    }
     std::fprintf(stderr,
                  "[save] слот %d: снимок зафиксирован, этажей из черновика %zu, "
                  "файлов прошлого забега снято %zu\n",
@@ -175,4 +226,4 @@ bool slot_new_run(int slot) {
     return false;
 }
 
-} // namespace giga::app
+}
