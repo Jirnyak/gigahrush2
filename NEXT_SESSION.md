@@ -48,8 +48,8 @@
    судья (`loudest_heard` снесён, см. `sound-field.md`) и ухо 1/r (`gain01` снесён, один закон
    дальности `spatial_distance_gain` по `effectiveDistM`; на слух проверяет владелец). Гейт цены
    «300 шумов/с < 1 мс/с» — новый тест, только со словом владельца.
-4. Скорость снаряда — одна единица у `weapons_ranged.csv` (дм/с) и `mobs.csv` (см/с): одна
-   функция перевода, 4 пересчёта в `combat.cpp`, ложь в `gen_mob_table.py:177`.
+4. ~~Скорость снаряда — одна единица~~ — сделано: дм/с у стволов и мобов, перевод один —
+   `proj_speed_mps@src/game/proj_speed.h`.
 5. Камера: все `camera_forward(yaw, pitch)` без рамки гравитации (бросок в `combat.cpp`,
    `main.cpp`, `console.cpp`) → в рамке; старая перегрузка и VR-перегрузка
    `compute_stereo_camera(…, GravityFrame)` — снос.

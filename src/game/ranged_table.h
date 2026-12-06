@@ -7,6 +7,7 @@
 #include <type_traits>
 
 #include "game/item_table.h"
+#include "game/proj_speed.h"
 
 namespace giga::game {
 
@@ -14,7 +15,7 @@ struct RangedDef {
     ItemId ammo;                  //  0  1-based ItemId, resolved at generation time
     std::uint16_t dmg;            //  4  7..180, PER PELLET
     std::uint16_t cooldownMs;     //  6  45..4250
-    std::uint16_t projSpeedDmps;  //  8  м/с * 10 (дм/с); до 6553.5 м/с — см/с переполняют u16 на винтовках
+    std::uint16_t projSpeedDmps;  //  8  дм/с, proj_speed_mps
     // Радианы × 1e-4: мрад округлили бы 0.0015 до 0.002, мкрад переполнили бы u16 уже на 0.0655
     std::uint16_t spreadE4;       // 10  0..4600
     std::uint16_t reloadMs;       // 12  1000 on all 29; see the header note

@@ -1203,7 +1203,7 @@ static void test_mob_table() {
         CHECK_LOOP(badMob, has_flag(m.aiFlags, AiFlag::Immobile) == (m.speedMmps == 0));
         if (has_flag(m.aiFlags, AiFlag::Ranged)) {
             ++ranged;
-            CHECK_LOOP(badMob, m.projSpeedCmps > 0);  // a ranged kind with no projectile speed
+            CHECK_LOOP(badMob, m.projSpeedDmps > 0);  // a ranged kind with no projectile speed
         }                                // could never actually shoot
         if (has_flag(m.aiFlags, AiFlag::Immobile)) ++immobile;
     }
@@ -2037,7 +2037,7 @@ static void test_ranged_windup_and_deadzone() {
             ++ranged;
             CHECK_LOOP(badMobRanged, m.shotRangeMm > 0);
             CHECK_LOOP(badMobRanged, m.windupMs > 0);
-            CHECK_LOOP(badMobRanged, m.projSpeedCmps > 0);
+            CHECK_LOOP(badMobRanged, m.projSpeedDmps > 0);
             // The dead zone must sit inside the shot range or the band is empty.
             CHECK_LOOP(badMobRanged, m.minRangeMm < m.shotRangeMm);
             // And outside melee reach, or the kind could never choose to shoot.
@@ -2339,8 +2339,7 @@ static void test_ranged_table() {
             if (const RangedDef* d = ranged_for_item(i))
                 if (d->dmg == 22 && d->magazine == 8) mak = d;
         CHECK(mak != nullptr);
-        const float speed =
-            static_cast<float>(mak->projSpeedDmps) * 0.1f;
+        const float speed = proj_speed_mps(mak->projSpeedDmps);
         CHECK(speed >= 300.0f);
         const float step = speed * kSimDt;
         const float fixed_ = (kMuzzleForward + step) * (kMuzzleForward + step);

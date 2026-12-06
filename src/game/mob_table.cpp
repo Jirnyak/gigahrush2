@@ -68,7 +68,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
     // [5] EYE
     MobDef{ f(AiFlag::Ranged),
              20, 14, 4400, 2500, 2400,
-             1600, 31,
+             160, 31,
              30000, 3000, 850,
              u8(MobKind::Eye), u8(MobTier::Light),
              u8(ProjType::Bullet),
@@ -118,7 +118,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
     // [10] IDOL
     MobDef{ f(AiFlag::Ranged) | f(AiFlag::Immobile),
              100, 30, 0, 2000, 2400,
-             2400, 9,
+             240, 9,
              30000, 2500, 1050,
              u8(MobKind::Idol), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
@@ -128,7 +128,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
     // [11] MANCOBUS
     MobDef{ f(AiFlag::Ranged),
              400, 40, 1400, 3000, 2400,
-             1200, 3,
+             120, 3,
              28000, 4400, 1050,
              u8(MobKind::Mancobus), u8(MobTier::Boss),
              u8(ProjType::Bullet),
@@ -138,7 +138,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
     // [12] HERALD
     MobDef{ f(AiFlag::Ranged),
              250, 30, 2800, 2000, 2400,
-             1400, 3,
+             140, 3,
              32000, 3600, 900,
              u8(MobKind::Herald), u8(MobTier::Boss),
              u8(ProjType::Bullet),
@@ -148,7 +148,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
     // [13] CREATOR
     MobDef{ f(AiFlag::Ranged),
              520, 44, 2100, 2350, 2400,
-             1500, 0,
+             150, 0,
              36000, 4800, 1250,
              u8(MobKind::Creator), u8(MobTier::Boss),
              u8(ProjType::Bullet),
@@ -168,7 +168,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
     // [15] ROBOT
     MobDef{ f(AiFlag::Ranged),
              65, 18, 3600, 1800, 2400,
-             1800, 14,
+             180, 14,
              30000, 3000, 620,
              u8(MobKind::Robot), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
@@ -208,7 +208,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
     // [19] PARAGRAPH
     MobDef{ f(AiFlag::Ranged),
              46, 15, 2100, 2350, 2400,
-             1300, 15,
+             130, 15,
              30000, 3000, 800,
              u8(MobKind::Paragraph), u8(MobTier::Medium),
              u8(ProjType::Bullet),
@@ -358,7 +358,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
     // [34] LAMPOGLAZ
     MobDef{ f(AiFlag::Ranged),
              44, 10, 560, 1900, 2400,
-             2600, 22,
+             260, 22,
              34000, 1800, 950,
              u8(MobKind::Lampoglaz), u8(MobTier::Medium),
              u8(ProjType::Bullet),
@@ -378,7 +378,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
     // [36] CHERNOSLIZ
     MobDef{ f(AiFlag::Ranged),
              18, 18, 1000, 3100, 2400,
-             1800, 14,
+             180, 14,
              30000, 1500, 550,
              u8(MobKind::Chernosliz), u8(MobTier::Light),
              u8(ProjType::Bullet),
@@ -418,7 +418,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
     // [40] PAUPSINA
     MobDef{ f(AiFlag::Ranged),
              32, 0, 4000, 2650, 2400,
-             1900, 12,
+             190, 12,
              23000, 6800, 480,
              u8(MobKind::Paupsina), u8(MobTier::Medium),
              u8(ProjType::Web),
@@ -498,7 +498,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
     // [48] KANTSELYARSKIY_IDOL
     MobDef{ f(AiFlag::Ranged) | f(AiFlag::Immobile),
              72, 18, 0, 2900, 2400,
-             1440, 7,
+             144, 7,
              29000, 4700, 1120,
              u8(MobKind::KantselyarskiyIdol), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
@@ -518,7 +518,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
     // [50] CHERVIE_AVATAR
     MobDef{ f(AiFlag::Ranged),
              118, 17, 2900, 2150, 2400,
-             1160, 4,
+             116, 4,
              30000, 3000, 700,
              u8(MobKind::ChervieAvatar), u8(MobTier::Heavy),
              u8(ProjType::Bullet),
@@ -548,7 +548,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
     // [53] TRUBNYY_AVTOMAT
     MobDef{ f(AiFlag::Ranged),
              150, 25, 1640, 2750, 2400,
-             2600, 12,
+             260, 12,
              36000, 4500, 1050,
              u8(MobKind::TrubnyyAvtomat), u8(MobTier::Elite),
              u8(ProjType::Bullet),

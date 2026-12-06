@@ -174,8 +174,8 @@ def main():
                 spd=fixed(r["speed_mps"], 1000, "speed_mps", i),
                 cd=fixed(r["attack_cd_s"], 1000, "attack_cd_s", i),
                 reach=fixed(r["melee_reach_m"], 1000, "melee_reach_m", i),
-                # см/с: одна единица со стволами ([ranged_table.h]) — u16 до 655 м/с.
-                pspd=fixed(r["proj_speed_mps"], 100, "proj_speed_mps", i),
+                # дм/с — единица proj_speed.h, общая со стволами (ranged_table.h)
+                pspd=fixed(r["proj_speed_mps"], 10, "proj_speed_mps", i),
                 sw=fixed_nonzero(r["spawn_weight"], 10, "spawn_weight", i),
                 shot=fixed(r["shot_range_m"], 1000, "shot_range_m", i),
                 minr=fixed(r["min_range_m"], 1000, "min_range_m", i),

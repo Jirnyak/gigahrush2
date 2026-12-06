@@ -127,6 +127,7 @@ action_table        T
 body_look           T    # меш и слой части по виду: функции над таблицей силуэтов (И5в)
 body_mesh_table     T    # кодоген gen_mesh_pack: силуэт × сегмент -> номер меша (И5)
 container_kind      T
+proj_speed          T    # единица скорости снаряда стволов и мобов
 condition_atom      T    # словарь атомов и ролей условия (S34 Б10)
 condition_table     T    # кодоген gen_condition_table: строки conditions.csv
 dialogue_door       T    # словарь дверей ответа, их итогов и слотов текста (S34 Б13)

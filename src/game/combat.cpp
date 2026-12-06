@@ -546,7 +546,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
             if (!acting_take_apply(act, ActSlot::Body, tick)) continue; // ещё замах
             queued.push_back(Swing{e, victim, raw, 0, true, tr.pos,
                                    victimPos,
-                                   static_cast<float>(def.projSpeedCmps) * 0.01f,
+                                   proj_speed_mps(def.projSpeedDmps),
                                    def.projType});
             continue;
         }
@@ -557,7 +557,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
             acting_take_apply(act, ActSlot::Body, tick))
             queued.push_back(Swing{e, victim, raw, 0, true, tr.pos,
                                    victimPos,
-                                   static_cast<float>(def.projSpeedCmps) * 0.01f,
+                                   proj_speed_mps(def.projSpeedDmps),
                                    def.projType});
     }
 
@@ -1695,7 +1695,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                                fwd.z + rt.z * ox + ud.z * oy};
                 shots.push_back(Shot{shooter, eye, dir,
                                      static_cast<std::int16_t>(def->dmg),
-                                     static_cast<float>(def->projSpeedDmps) * 0.1f,
+                                     proj_speed_mps(def->projSpeedDmps),
                                      def->channel});
             }
 
@@ -1798,7 +1798,7 @@ std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
         // Тихо: этаж слышит детонацию (charge_step), не бросок.
         spawn_grenade(reg, layer, eye, dir,
                       static_cast<PropId>(def->thrownPropId),
-                      static_cast<float>(def->projSpeedDmps) * 0.1f, thrower,
+                      proj_speed_mps(def->projSpeedDmps), thrower,
                       static_cast<std::uint16_t>(def->fuseDs) * 100u, tick,
                       def->channel);
         // Темп СВОЕЙ руки — окно `throw`; заряд ушёл в начале окна.

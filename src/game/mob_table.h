@@ -2,6 +2,7 @@
 
 #include "game/effect_table.h"
 #include "game/mob_kind.h"
+#include "game/proj_speed.h"
 
 #include <array>
 #include <span>
@@ -48,7 +49,7 @@ struct MobDef {
     std::uint16_t speedMmps;       //  8  м/с * 1000 (мм/с), 0..17000
     std::uint16_t attackCdMs;      // 10  seconds * 1000, 240..3800
     std::uint16_t meleeReachMm;    // 12  м * 1000 (мм), 2100..3100
-    std::uint16_t projSpeedCmps;   // 14  м/с * 100 (см/с), 0 = melee only
+    std::uint16_t projSpeedDmps;   // 14  дм/с, proj_speed_mps; 0 = melee only
     std::uint16_t spawnWeightX10;  // 16  ecology.spawnWeight * 10, 0..85
     std::uint16_t shotRangeMm;     // 18  м * 1000 (мм), 0 = melee only
     std::uint16_t minRangeMm;      // 20  dead zone; inside it a ranged kind closes
@@ -72,7 +73,7 @@ static_assert(offsetof(MobDef, massG) == 36 && offsetof(MobDef, lootProfile) == 
               "смещения в комментариях — правда");
 static_assert(alignof(MobDef) == 4);
 static_assert(std::is_trivially_copyable_v<MobDef>);
-static_assert(offsetof(MobDef, projSpeedCmps) == 14, "hot prefix boundary moved");
+static_assert(offsetof(MobDef, projSpeedDmps) == 14, "hot prefix boundary moved");
 
 // Generated from data/mobs.csv by tools/gen_mob_table.py. Do not hand-edit the
 // rows; edit the CSV and regenerate.
