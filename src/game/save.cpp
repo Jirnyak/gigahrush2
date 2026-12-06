@@ -485,6 +485,17 @@ std::uint32_t row_table_fingerprint() {
     return h;
 }
 
+std::uint32_t floor_table_fingerprint() {
+    std::uint32_t h = 0x811C9DC5u;
+    for (std::size_t i = 0; i < kMatCount; ++i) h = fnv1a_cstr(h, kMatNames[i]);
+    for (std::size_t i = 0; i < kPropCount; ++i) h = fnv1a_cstr(h, kPropIds[i]);
+    for (std::size_t i = 0; i < kInteractCount; ++i) h = fnv1a_cstr(h, kInteractIds[i]);
+    for (std::size_t i = 0; i < kLightCount; ++i) h = fnv1a_cstr(h, kLightIds[i]);
+    for (std::size_t i = 0; i < kContainerKindCount; ++i) h = fnv1a_cstr(h, kContainerDefs[i].id);
+    for (std::size_t i = 0; i < kFloorKindCount; ++i) h = fnv1a_cstr(h, kFloorKindNames[i]);
+    return h ^ item_table_fingerprint() ^ (mob_table_fingerprint() * 0x01000193u);
+}
+
 const char* save_error_text(SaveError e) {
     switch (e) {
         case SaveError::None:              return "ok";
@@ -500,6 +511,7 @@ const char* save_error_text(SaveError e) {
         case SaveError::BadChecksum:       return "save file is corrupt";
         case SaveError::ModuleChanged:     return "floor module changed since this snapshot";
         case SaveError::RowTableChanged:   return "data/{effects,perks,quests,craft_axes,actions,verbs}.csv rows changed";
+        case SaveError::FloorTableChanged: return "data/{materials,props,interactables,lights,containers,floors,items,mobs}.csv rows changed";
         default:                           return "unknown save error";
     }
 }
@@ -2118,6 +2130,7 @@ void floor_file_write(const World& w, int floorNumber,
     wr.u32(kFloorFileVersion);
     wr.u32(static_cast<std::uint32_t>(blob.size()));
     wr.u32(crc32(blob.data(), blob.size()));
+    wr.u32(floor_table_fingerprint());
     out.insert(out.end(), blob.begin(), blob.end());
 }
 
@@ -2132,13 +2145,15 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
     };
     if (!bytes || n < kFloorHeaderWire) return fail(SaveError::TooShort);
     Reader r(bytes, kFloorHeaderWire);
-    std::uint32_t magic = 0, version = 0, blobBytes = 0, crc = 0;
+    std::uint32_t magic = 0, version = 0, blobBytes = 0, crc = 0, tables = 0;
     r.u32(magic);
     r.u32(version);
     r.u32(blobBytes);
     r.u32(crc);
+    r.u32(tables);
     if (magic != kFloorMagic) return fail(SaveError::BadMagic);
     if (version != kFloorFileVersion) return fail(SaveError::BadVersion);
+    if (tables != floor_table_fingerprint()) return fail(SaveError::FloorTableChanged);
     if (blobBytes > kMaxSnapBytes) return fail(SaveError::SizeMismatch);
     if (n - kFloorHeaderWire != static_cast<std::size_t>(blobBytes))
         return fail(SaveError::SizeMismatch);

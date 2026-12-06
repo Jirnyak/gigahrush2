@@ -44,6 +44,7 @@ inline constexpr std::uint32_t kSaveVersion = 44u;
 std::uint32_t item_table_fingerprint();
 std::uint32_t mob_table_fingerprint();
 std::uint32_t row_table_fingerprint();
+std::uint32_t floor_table_fingerprint();
 
 enum class SaveError : std::uint8_t {
     None = 0,
@@ -59,6 +60,7 @@ enum class SaveError : std::uint8_t {
     BadChecksum,         // payload corrupt
     ModuleChanged,
     RowTableChanged,
+    FloorTableChanged,
     Count
 };
 const char* save_error_text(SaveError e);
@@ -223,8 +225,9 @@ struct FloorModuleKey {
 };
 
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u; // 'G','H','2','F'
-inline constexpr std::uint32_t kFloorFileVersion = 19u;
-inline constexpr std::size_t kFloorHeaderWire = 16;
+inline constexpr std::uint32_t kFloorFileVersion = 20u;
+// magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
+inline constexpr std::size_t kFloorHeaderWire = 20;
 
 void floor_file_write(const World& w, int floorNumber,
                       std::vector<std::uint8_t>& out,
