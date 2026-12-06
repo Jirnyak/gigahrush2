@@ -30,12 +30,14 @@ import os
 import re
 import sys
 
+import cond_rows
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "effects.csv")
 QUANTITY_H = os.path.join(REPO, "src", "game", "quantity.h")
 OUT_PATH = os.path.join(REPO, "src", "game", "effect_table.h")
 
-EXPECTED_COLS = ["id", "name", "quantity", "op", "value", "dur_ms", "note"]
+EXPECTED_COLS = ["id", "name", "quantity", "op", "value", "dur_ms", "when", "note"]
 
 TICK_HZ = int(re.search(r"kSimHz\s*=\s*(\d+)",
                         open(os.path.join(REPO, "src", "core", "tick.h"),
@@ -65,6 +67,11 @@ def main():
     qtext = open(QUANTITY_H, encoding="utf-8").read()
     quantities = {q.lower(): q for q in enum_members(qtext, "Quantity")}
     ops = {o.lower(): o for o in enum_members(qtext, "EffectOp")}
+
+    try:
+        conds, _, _ = cond_rows.load()
+    except cond_rows.CondError as e:
+        die("conditions: %s" % e)
 
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
@@ -128,9 +135,17 @@ def main():
                 die("%s: dur_ms %d — empty means 'while the source holds', "
                     "a window must be positive" % (eid, dur_ms))
             dur_ticks = (dur_ms + STEP_MS - 1) // STEP_MS
+        when = (r["when"] or "").strip()
+        if when and op_name == "root":
+            die("%s: root is laid once by effect_apply and is not folded, a when-condition "
+                "would never be read" % eid)
+        why = cond_rows.check(conds, when, cond_rows.EFFECT) if when else None
+        if why:
+            die("%s: when %s" % (eid, why))
+        when_cpp = str(conds[when].index) if when else "kNoCond"
         note = (r["note"] or "").strip()
-        defs.append("    EffectDef{Quantity::%s, EffectOp::%s, %rf, %du},  // %s%s"
-                    % (q_cpp, ops[op_name], value, dur_ticks, eid,
+        defs.append("    EffectDef{Quantity::%s, EffectOp::%s, %rf, %du, %s},  // %s%s"
+                    % (q_cpp, ops[op_name], value, dur_ticks, when_cpp, eid,
                        (": " + note) if note else ""))
         ids.append("    %s," % cpp_string(eid))
         names.append("    %s," % cpp_string(name))
@@ -146,6 +161,7 @@ def main():
             "#include <cstddef>\n"
             "#include <cstdint>\n"
             "\n"
+            "#include \"game/condition_table.h\"\n"
             "#include \"game/quantity.h\"\n"
             "\n"
             "namespace giga::game {\n"
@@ -159,6 +175,7 @@ def main():
             "    EffectOp op;\n"
             "    float value;\n"
             "    std::uint32_t durTicks;\n"
+            "    CondId when;\n"
             "};\n"
             "\n"
             "inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{\n"

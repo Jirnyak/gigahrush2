@@ -13,7 +13,7 @@ namespace giga::game {
 
 using PerkId = std::uint8_t;
 inline constexpr PerkId kNoPerk = 0xFF;
-inline constexpr std::size_t kPerkCount = 26;
+inline constexpr std::size_t kPerkCount = 27;
 inline constexpr std::size_t kPerkEffectsMax = 3;
 
 struct PerkDef {
@@ -50,6 +50,7 @@ inline constexpr std::array<PerkDef, kPerkCount> kPerkTable = {{
     PerkDef{{2, 3, kNoEffect}, kNoPerk, 5u, 16},  // stalker_1: быстрая смена позиции и контроль прицела (скорость +8% и разброс -15%): требует ловкость 2 и интеллект 2
     PerkDef{{2, 3, kNoEffect}, 23, 2u, 17},  // stalker_2: второй ранг выверенной зачистки (скорость +8% и разброс -15%): требует ловкость 4 и интеллект 4
     PerkDef{{3, 2, kNoEffect}, kNoPerk, 3u, 18},  // guard_veteran_1: опыт караульной службы (разброс -15% и скорость +8%): требует силу 3 и интеллект 3
+    PerkDef{{8, kNoEffect, kNoEffect}, kNoPerk, 4u, kNoCond},  // swimmer_1: первый перк с контекстом эффекта: бонус читается только по пояс в воде
 }};
 
 inline constexpr std::array<const char*, kPerkCount> kPerkIds = {{
@@ -79,6 +80,7 @@ inline constexpr std::array<const char*, kPerkCount> kPerkIds = {{
     "stalker_1",
     "stalker_2",
     "guard_veteran_1",
+    "swimmer_1",
 }};
 
 inline constexpr std::array<const char*, kPerkCount> kPerkNames = {{
@@ -108,6 +110,7 @@ inline constexpr std::array<const char*, kPerkCount> kPerkNames = {{
     "Разведчик ярусов 1",
     "Разведчик ярусов 2",
     "Ветеран секции 1",
+    "Пловец 1",
 }};
 
 } // namespace giga::game

@@ -244,6 +244,7 @@ set(GIGA_CSV_COLUMNS
     "effects.csv:op:LIVE:pct_of"
     "effects.csv:value:LIVE:pct_of"
     "effects.csv:dur_ms:LIVE:effect_apply"
+    "effects.csv:when:LIVE:cond_holds_body"
     "effects.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
     "perks.csv:id:LIVE:kPerkIds"
     "perks.csv:name:LIVE:kPerkNames"

@@ -2208,9 +2208,10 @@ int main(int argc, char** argv) {
     std::uint32_t samosborCycles = 0;
     std::int16_t samosborDamage = 0;
     game::CondView condView;
-    condView.body = {&reg, &pool, &simTick, nullptr, &samosbor};
+    condView.body = {&reg, &pool, &simTick, nullptr, &samosbor.phase, &stack};
     condView.chron = &chron;
     condView.rel = &factionRel;
+    reg.ctx().emplace<const game::BodyView*>(&condView.body);
     game::SaveState runState;
     char rumourLine[160] = {};
     std::uint64_t rumourAt = 0;
@@ -5787,6 +5788,63 @@ int main(int argc, char** argv) {
                             std::fprintf(stderr, " %s %u/%u", game::kVerbIds[kDeedVerbs[d]],
                                          deedBodies[d], deedSum[d]);
                         std::fprintf(stderr, " (мир помнит %u фактов)\n", chron.live());
+                        constexpr CellType kMediumMats[] = {kMatWater, kMatUrine, kMatBlood,
+                                                            kMatAcid, kMatSmoke, kMatToxicGas};
+                        std::uint32_t touch[6] = {}, whole[6] = {};
+                        for (auto pe : reg.view<game::NpcRef, Transform>()) {
+                            if (reg.get<Transform>(pe).layer != activeLayer) continue;
+                            for (int m = 0; m < 6; ++m) {
+                                std::int32_t v = 0;
+                                game::CondAtom a;
+                                a.kind = CondAtomKind::Medium;
+                                a.arg = static_cast<std::uint8_t>(kMediumMats[m]);
+                                if (!game::body_answer(condView.body, a, pe, game::kInvalidItem, v)) continue;
+                                if (v >= 1) ++touch[m];
+                                if (v >= 3) ++whole[m];
+                            }
+                        }
+                        std::fprintf(stderr,
+                                     "[атомы] среда у тел (касается/целиком): вода %u/%u, моча %u/%u, "
+                                     "кровь %u/%u, кислота %u/%u, дым %u/%u, газ %u/%u\n",
+                                     touch[0], whole[0], touch[1], whole[1], touch[2], whole[2],
+                                     touch[3], whole[3], touch[4], whole[4], touch[5], whole[5]);
+                        game::PerkId swim = game::kNoPerk;
+                        for (game::PerkId p = 0; p < game::kPerkCount; ++p)
+                            if (std::strcmp(game::kPerkIds[p], "swimmer_1") == 0) swim = p;
+                        game::RpgStats* prs = reg.try_get<game::RpgStats>(player);
+                        if (swim != game::kNoPerk && prs != nullptr) {
+                            game::CondAtom wa;
+                            wa.kind = CondAtomKind::Medium;
+                            wa.arg = static_cast<std::uint8_t>(kMatWater);
+                            const game::RpgStats keep = *prs;
+                            prs->perks[swim >> 5] |= 1u << (swim & 31u);
+                            std::int32_t dry = 0, wet = 0;
+                            (void)game::body_answer(condView.body, wa, player, game::kInvalidItem, dry);
+                            const float vDry = game::body_quantity(reg, player, game::Quantity::Speed, simTick);
+                            std::vector<std::uint32_t> dirty;
+                            const vec3 at = reg.get<Transform>(player).pos;
+                            const GravityFrame gfUp = steer_frame_of(&activeWorld.gravity());
+                            int poured = 0;
+                            for (int lift = 0; lift < 4; ++lift) {
+                                vec3 p = at;
+                                const float d = 0.5f * static_cast<float>(lift * gfUp.upSign);
+                                if (gfUp.axis == 0) p.x += d;
+                                else if (gfUp.axis == 1) p.y += d;
+                                else p.z += d;
+                                poured += giga::pour_matter(activeWorld, p, kMatWater, 512, dirty);
+                            }
+                            (void)game::body_answer(condView.body, wa, player, game::kInvalidItem, wet);
+                            const float vWet = game::body_quantity(reg, player, game::Quantity::Speed, simTick);
+                            *prs = keep;
+                            const float vWetNoPerk =
+                                game::body_quantity(reg, player, game::Quantity::Speed, simTick);
+                            std::fprintf(stderr,
+                                         "[атомы] СТЕНД вода к носителю: налито %d атомов; выборок в воде "
+                                         "%d → %d; множитель скорости с перком swimmer_1 %.3f → %.3f, без "
+                                         "перка в воде %.3f\n",
+                                         poured, dry, wet, static_cast<double>(vDry),
+                                         static_cast<double>(vWet), static_cast<double>(vWetNoPerk));
+                        }
                     } else if (shotAction == "perki" && shotFramesSeen >= 450) {
                         const game::PerkId mark = [] {
                             for (game::PerkId p = 0; p < game::kPerkCount; ++p)

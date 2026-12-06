@@ -18,3 +18,4 @@ str_agi_4,attr:self:str:4|attr:self:agi:4,сила и ловкость не ни
 agi_int_2,attr:self:agi:2|attr:self:int:2,ловкость и интеллект не ниже 2
 agi_int_4,attr:self:agi:4|attr:self:int:4,ловкость и интеллект не ниже 4
 str_int_3,attr:self:str:3|attr:self:int:3,сила и интеллект не ниже 3
+in_water,medium:self:water:2,по пояс в воде: из трёх выборок тела (ноги середина глаза) в воде не меньше двух

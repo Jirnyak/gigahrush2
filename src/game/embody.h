@@ -4,21 +4,13 @@
 
 #include "ecs/components.h"
 #include "ecs/registry.h"
+#include "game/body_frame.h"
 #include "game/npc_pool.h"
+#include "game/npc_ref.h"
 #include "world/gravity.h"
 #include "world/types.h"
 
 namespace giga::game {
-
-struct NpcRef {
-    NpcId id = kInvalidNpc;
-    // поколение слота при воплощении: слоты записей переиспользуются, голый id указал бы на наследника
-    std::uint16_t gen = 0;
-};
-
-inline bool npc_ref_current(const NpcPool& pool, const NpcRef& ref) {
-    return pool.valid(ref.id) && pool.generation(ref.id) == ref.gen;
-}
 
 inline constexpr float kEmbodyCellSize = kCellSize;
 
@@ -61,9 +53,6 @@ void body_forces(Climb& c, float bodyKg, const RpgStats& sheet);
 // The eye height for a body of this stature (world units above Transform::pos).
 // Eyes sit a little below the crown; whoever holds the camera sees from here.
 float body_eye_height(std::uint16_t height_mm);
-
-float eye_lift_of_height(float heightM);
-vec3 body_eye(const vec3& pos, const vec3& half, const GravityFrame& gf);
 
 float body_reach(std::uint16_t height_mm);
 

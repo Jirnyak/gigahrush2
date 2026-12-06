@@ -24,6 +24,7 @@ VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
 FACTION_H = os.path.join(REPO, "src", "game", "faction.h")
 ROOM_H = os.path.join(REPO, "src", "game", "room.h")
 SAMOSBOR_H = os.path.join(REPO, "src", "game", "samosbor.h")
+MATERIALS_CSV = os.path.join(REPO, "data", "materials.csv")
 
 EXPECTED_COLS = ["id", "atoms", "note"]
 NO_COND = 0xFF
@@ -83,6 +84,9 @@ def load():
         r"kRoomTag(\w+)\s*=\s*1u\s*<<\s*(\d+)", open(ROOM_H, encoding="utf-8").read())}
     phases = {p.lower(): i for i, p in enumerate(
         enum_members(open(SAMOSBOR_H, encoding="utf-8").read(), "SamosborPhase"))}
+    with open(MATERIALS_CSV, encoding="utf-8", newline="") as fh:
+        materials = {(r["name"] or "").strip(): int((r["id"] or "").strip())
+                     for r in csv.DictReader(fh)}
     if not room_tags or not phases or not factions:
         raise CondError("room tags, samosbor phases or factions not found in the headers")
 
@@ -165,7 +169,7 @@ def load():
                     raise CondError("%s: atom kind %r has no object rule in the generator"
                                     % (cid, kind))
                 names, n_lo, n_hi, what = rule(item_id, perk_id, verb_id, remembered,
-                                               factions, room_tags, phases)
+                                               factions, room_tags, phases, materials)
                 if names is None:
                     if obj:
                         raise CondError("%s: %s takes no object, got %r" % (cid, kind, obj))
@@ -200,15 +204,17 @@ def load():
 
 
 NAMED = {
-    "level": lambda it, pk, vb, rm, fa, rt, ph: (None, 1, 255, ""),
-    "perk": lambda it, pk, vb, rm, fa, rt, ph: (pk, 1, 1, "an id in data/perks.csv"),
-    "worn": lambda it, pk, vb, rm, fa, rt, ph: (it, 1, 3, "an id in data/items.csv"),
-    "faction": lambda it, pk, vb, rm, fa, rt, ph: (fa, 1, 1, "a Faction of faction.h"),
-    "room": lambda it, pk, vb, rm, fa, rt, ph: (rt, 1, 1, "a kRoomTag of room.h"),
-    "offers": lambda it, pk, vb, rm, fa, rt, ph: (vb, 1, 1, "an id in data/verbs.csv"),
-    "samosbor": lambda it, pk, vb, rm, fa, rt, ph: (ph, 1, 1, "a SamosborPhase"),
-    "relation": lambda it, pk, vb, rm, fa, rt, ph: (None, -128, 127, ""),
-    "deed": lambda it, pk, vb, rm, fa, rt, ph: (
+    "level": lambda it, pk, vb, rm, fa, rt, ph, mt: (None, 1, 255, ""),
+    "perk": lambda it, pk, vb, rm, fa, rt, ph, mt: (pk, 1, 1, "an id in data/perks.csv"),
+    "worn": lambda it, pk, vb, rm, fa, rt, ph, mt: (it, 1, 3, "an id in data/items.csv"),
+    "faction": lambda it, pk, vb, rm, fa, rt, ph, mt: (fa, 1, 1, "a Faction of faction.h"),
+    "room": lambda it, pk, vb, rm, fa, rt, ph, mt: (rt, 1, 1, "a kRoomTag of room.h"),
+    "offers": lambda it, pk, vb, rm, fa, rt, ph, mt: (vb, 1, 1, "an id in data/verbs.csv"),
+    "samosbor": lambda it, pk, vb, rm, fa, rt, ph, mt: (ph, 1, 1, "a SamosborPhase"),
+    "medium": lambda it, pk, vb, rm, fa, rt, ph, mt: (
+        mt, 1, 3, "a name in data/materials.csv"),
+    "relation": lambda it, pk, vb, rm, fa, rt, ph, mt: (None, -128, 127, ""),
+    "deed": lambda it, pk, vb, rm, fa, rt, ph, mt: (
         {v: vb[v] for v in rm}, 1, 4096,
         "a verb the chronicle remembers (rep_delta != 0 in data/verbs.csv)"),
 }
@@ -224,6 +230,7 @@ PERK = Reader("a perk")
 LOCK = Reader("a lock", item=True)
 DIALOGUE = Reader("dialogue", roles=("Self", "Partner"))
 HAND_OVER = Reader("the hand-over", item=True, amount=True)
+EFFECT = Reader("an effect", body=True)
 
 
 def check(conds, cid, reader):

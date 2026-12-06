@@ -5,6 +5,7 @@
 #include <limits>
 
 #include "ecs/components.h"
+#include "game/condition_body.h"
 #include "game/perk_table.h"
 #include "game/rpg.h"
 
@@ -45,8 +46,12 @@ float pct_of(EffectId id, Quantity q) {
     return d.value;
 }
 
-float step_mult(EffectId id, Quantity q) {
-    const float f = 1.0f + pct_of(id, q);
+float step_mult(EffectId id, Quantity q, const BodyView* view, Entity e) {
+    const float pct = pct_of(id, q);
+    if (pct == 0.0f) return 1.0f;
+    const CondId when = kEffectTable[id].when;
+    if (when != kNoCond && (view == nullptr || !cond_holds_body(*view, when, e))) return 1.0f;
+    const float f = 1.0f + pct;
     return f > 0.0f ? f : 0.0f;
 }
 
@@ -55,16 +60,17 @@ float step_mult(EffectId id, Quantity q) {
 float body_quantity(const Registry& reg, Entity e, Quantity q, std::uint64_t tick) {
     if (q >= Quantity::Count || !reg.valid(e)) return 1.0f;
     float k = 1.0f;
+    const BodyView* view = body_view_of(reg);
     if (const EffectSlots* s = reg.try_get<const EffectSlots>(e))
         for (std::size_t i = 0; i < kEffectCount; ++i)
-            if (tick < s->until[i]) k *= step_mult(static_cast<EffectId>(i), q);
+            if (tick < s->until[i]) k *= step_mult(static_cast<EffectId>(i), q, view, e);
     if (const RpgStats* rs = reg.try_get<const RpgStats>(e))
         for (std::size_t w = 0; w < kPerkWords; ++w)
             for (std::uint32_t bits = rs->perks[w]; bits != 0; bits &= bits - 1u) {
                 const std::size_t p =
                     w * 32u + static_cast<std::size_t>(std::countr_zero(bits));
                 if (p >= kPerkCount) break;
-                for (const EffectId id : kPerkTable[p].effects) k *= step_mult(id, q);
+                for (const EffectId id : kPerkTable[p].effects) k *= step_mult(id, q, view, e);
             }
     return std::isfinite(k) && k >= 0.0f ? k : 1.0f;
 }

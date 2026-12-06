@@ -1,16 +1,19 @@
 #include "game/condition_body.h"
 
+#include <cmath>
 #include <type_traits>
 
 #include "ecs/components.h"
-#include "game/embody.h"
+#include "game/body_frame.h"
 #include "game/equip.h"
 #include "game/npc_pool.h"
+#include "game/npc_ref.h"
 #include "game/prey.h"
 #include "game/room.h"
 #include "game/room_supply.h"
 #include "game/rpg.h"
-#include "game/samosbor.h"
+#include "world/destruct.h"
+#include "world/gravity.h"
 #include "world/level_stack.h"
 
 namespace giga::game {
@@ -40,6 +43,30 @@ bool on_live_layer(const BodyView& v, Entity who) {
 
 const FloorRooms* live_rooms(const BodyView& v, Entity who) {
     return on_live_layer(v, who) ? v.reg->ctx().find<FloorRooms>() : nullptr;
+}
+
+int sub_of_metres(float m) {
+    return static_cast<int>(std::floor(m / kVoxelSize)) & (kSubDim - 1);
+}
+
+CellType atom_at(const World& w, const vec3& p) {
+    return sub_material_at(w, cell_of_metres(p.x), cell_of_metres(p.y), cell_of_metres(p.z),
+                           sub_of_metres(p.x), sub_of_metres(p.y), sub_of_metres(p.z));
+}
+
+std::int32_t medium_points(const World& w, const vec3& pos, const vec3& half, CellType mat) {
+    const GravityFrame gf = steer_frame_of(&w.gravity());
+    const float h = gf.axis == 0 ? half.x : gf.axis == 1 ? half.y : half.z;
+    vec3 feet = pos;
+    const float down = -static_cast<float>(gf.upSign) * (h - 0.5f * kVoxelSize);
+    if (gf.axis == 0) feet.x += down;
+    else if (gf.axis == 1) feet.y += down;
+    else feet.z += down;
+    const vec3 pts[3] = {feet, pos, body_eye(pos, half, gf)};
+    std::int32_t n = 0;
+    for (const vec3& p : pts)
+        if (atom_at(w, p) == mat) ++n;
+    return n;
 }
 
 }
@@ -108,8 +135,17 @@ bool body_answer(const BodyView& v, const CondAtom& a, Entity who, ItemId ctxIte
             return true;
         }
         case CondAtomKind::Samosbor: {
-            if (v.samosbor == nullptr || !on_live_layer(v, who)) return false;
-            out = v.samosbor->phase == a.arg ? 1 : 0;
+            if (v.samosborPhase == nullptr || !on_live_layer(v, who)) return false;
+            out = *v.samosborPhase == a.arg ? 1 : 0;
+            return true;
+        }
+        case CondAtomKind::Medium: {
+            const Transform* tr = v.reg->try_get<Transform>(who);
+            if (v.stack == nullptr || tr == nullptr || !v.stack->valid(tr->layer)) return false;
+            const AABB* box = v.reg->try_get<AABB>(who);
+            out = medium_points(v.stack->layer(tr->layer), tr->pos,
+                                box != nullptr ? box->half : AABB{}.half,
+                                static_cast<CellType>(a.arg));
             return true;
         }
         case CondAtomKind::None:
@@ -122,4 +158,23 @@ bool body_answer(const BodyView& v, const CondAtom& a, Entity who, ItemId ctxIte
     return false;
 }
 
+bool cond_holds_body(const BodyView& v, CondId cond, Entity self) {
+    if (cond == kNoCond) return true;
+    if (cond >= kCondCount) return false;
+    for (const CondAtom& a : kCondTable[cond].atoms) {
+        if (a.kind == CondAtomKind::None) break;
+        std::int32_t n = 0;
+        if (!cond_atom_on_body_rung(a.kind) || a.role != CondRole::Self || a.n == kCondNFromCtx ||
+            !body_answer(v, a, self, kInvalidItem, n) || (n >= a.n) == a.negate)
+            return false;
+    }
+    return true;
 }
+
+const BodyView* body_view_of(const Registry& reg) {
+    const BodyView* const* p = reg.ctx().find<const BodyView*>();
+    return p != nullptr ? *p : nullptr;
+}
+
+}
+

@@ -12,7 +12,7 @@ namespace giga::game {
 
 using CondId = std::uint8_t;
 inline constexpr CondId kNoCond = 0xFF;
-inline constexpr std::size_t kCondCount = 19;
+inline constexpr std::size_t kCondCount = 20;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
@@ -34,6 +34,7 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 2, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 2, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // agi_int_2: ловкость и интеллект не ниже 2
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 4, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 4, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // agi_int_4: ловкость и интеллект не ниже 4
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 3, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // str_int_3: сила и интеллект не ниже 3
+    CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 3, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_water: по пояс в воде: из трёх выборок тела (ноги середина глаза) в воде не меньше двух
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
@@ -56,6 +57,7 @@ inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "agi_int_2",
     "agi_int_4",
     "str_int_3",
+    "in_water",
 }};
 
 } // namespace giga::game

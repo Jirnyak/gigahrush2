@@ -19,6 +19,7 @@ enum class CondAtomKind : std::uint8_t {
     Room,
     Offers,
     Samosbor,
+    Medium,
     // граница ярусов: ниже — вопросы ступени тел, выше — ступени фракций; генератор режет по ней
     BodyRungEnd,
     Relation,
