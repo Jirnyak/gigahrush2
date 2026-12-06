@@ -798,6 +798,16 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
             w = {};
             continue;
         }
+        if (w.durTicks != 0u && w.applied == 0u && act_is_flow(w) &&
+            w.applyTicks >= w.durTicks) {
+            std::fprintf(stderr,
+                         "[save] acting.slot[%zu]: flow without room (apply %u >= dur %u) — "
+                         "cleared\n",
+                         i, static_cast<unsigned>(w.applyTicks),
+                         static_cast<unsigned>(w.durTicks));
+            w = {};
+            continue;
+        }
         if (w.item != kInvalidItem && !item_valid(w.item)) {
             std::fprintf(stderr,
                          "[save] acting.slot[%zu]: invalid item id %u — cleared\n",
