@@ -13,6 +13,8 @@ class LevelStack;
 namespace giga::game {
 
 class NpcPool;
+struct LightVisBake;
+struct LampTable;
 
 struct BodyView {
     const Registry* reg = nullptr;
@@ -21,6 +23,8 @@ struct BodyView {
     const std::uint32_t* liveLayer = nullptr;
     const std::uint8_t* samosborPhase = nullptr;
     const LevelStack* stack = nullptr;
+    const LightVisBake* lightVis = nullptr;
+    const LampTable* lamps = nullptr;
 };
 
 bool body_answer(const BodyView& v, const CondAtom& a, Entity who, ItemId ctxItem,

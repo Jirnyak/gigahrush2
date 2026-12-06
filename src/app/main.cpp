@@ -215,7 +215,7 @@ static void soak_log(const char* fmt, ...) {
 constexpr double kSoakPeriodSec = 5.0;
 constexpr float kSoakBigFrameMs = 120.0f;
 
-static std::vector<game::LightVisLamp> g_staticLamps;
+static game::LampTable g_lampTable;
 static std::vector<gpu::GpuPointLight> g_staticLightBase;
 static std::vector<std::uint32_t> g_bakedLightSlots; // слот на кластер бейка
 static std::vector<std::pair<std::uint32_t, std::uint32_t>> g_bakedSlotById;
@@ -286,18 +286,19 @@ static void rebuild_static_light_table(Registry& reg, LayerId layer,
                    : gpu::kRootLights;
     }();
     if (reset) {
-        g_staticLamps.clear();
+        g_lampTable.lamps.clear();
+        g_lampTable.base.clear();
         g_staticLightBase.clear();
         g_bakedSlotById.clear();
         g_slotDeadGen.clear();
     }
-    g_slotDeadGen.resize(g_staticLamps.size(), kSlotAlive);
+    g_slotDeadGen.resize(g_lampTable.lamps.size(), kSlotAlive);
     g_bakedLightSlots.clear();
-    std::vector<std::uint8_t> confirmed(g_staticLamps.size(), 0);
+    std::vector<std::uint8_t> confirmed(g_lampTable.lamps.size(), 0);
     std::uint32_t budgetDropped = 0;
     std::uint32_t recycleCursor = 0;
     const auto take_dead_slot = [&]() -> std::uint32_t {
-        for (; recycleCursor < g_staticLamps.size(); ++recycleCursor) {
+        for (; recycleCursor < g_lampTable.lamps.size(); ++recycleCursor) {
             const std::uint32_t i = recycleCursor;
             if (confirmed[i] || g_slotDeadGen[i] == kSlotAlive) continue;
             if (g_slotDeadGen[i] >= g_lightVisTableGen) continue; // списки живы
@@ -306,21 +307,23 @@ static void rebuild_static_light_table(Registry& reg, LayerId layer,
         }
         return game::kNoLightSlot;
     };
-    const auto put_lamp = [&](std::uint32_t slot, const vec3& pos,
-                              float radiusM, const vec3& color) -> std::uint32_t {
-        if (slot >= g_staticLamps.size()) slot = take_dead_slot();
-        if (slot >= g_staticLamps.size()) {
-            if (g_staticLamps.size() >= kBudget) {
+    const auto put_lamp = [&](std::uint32_t slot, const vec3& pos, float radiusM,
+                              const vec3& color, float baseLevel) -> std::uint32_t {
+        if (slot >= g_lampTable.lamps.size()) slot = take_dead_slot();
+        if (slot >= g_lampTable.lamps.size()) {
+            if (g_lampTable.lamps.size() >= kBudget) {
                 ++budgetDropped;
                 return game::kNoLightSlot;
             }
-            slot = static_cast<std::uint32_t>(g_staticLamps.size());
-            g_staticLamps.emplace_back();
+            slot = static_cast<std::uint32_t>(g_lampTable.lamps.size());
+            g_lampTable.lamps.emplace_back();
+            g_lampTable.base.push_back(0.0f);
             g_staticLightBase.emplace_back();
             g_slotDeadGen.push_back(kSlotAlive);
             confirmed.push_back(0);
         }
-        g_staticLamps[slot] = {pos, radiusM, color};
+        g_lampTable.lamps[slot] = {pos, radiusM, color};
+        g_lampTable.base[slot] = baseLevel;
         gpu::GpuPointLight& base = g_staticLightBase[slot];
         base.posRadius = vec4{pos.x, pos.y, pos.z, radiusM};
         base.colorIntensity = vec4{color.x, color.y, color.z, 0.0f};
@@ -341,7 +344,7 @@ static void rebuild_static_light_table(Registry& reg, LayerId layer,
         }
         // Проп помнит свой слот сам — он и есть стабильная идентичность.
         pl.slot = put_lamp(pl.slot, tr.pos + vec3{0.0f, 0.0f, -pl.dropM},
-                           pl.radiusM, pl.color);
+                           pl.radiusM, pl.color, 0.0f);
     }
     std::vector<std::pair<std::uint32_t, std::uint32_t>> byId =
         std::move(g_bakedSlotById);
@@ -353,15 +356,16 @@ static void rebuild_static_light_table(Registry& reg, LayerId layer,
             byId.begin(), byId.end(),
             std::pair<std::uint32_t, std::uint32_t>{bl.id, 0u});
         if (it != byId.end() && it->first == bl.id) slot = it->second;
-        slot = put_lamp(slot, bl.pos, bl.radiusM, bl.color);
+        slot = put_lamp(slot, bl.pos, bl.radiusM, bl.color, bl.intensity);
         g_bakedLightSlots.push_back(slot);
         if (slot != game::kNoLightSlot) g_bakedSlotById.emplace_back(bl.id, slot);
     }
     std::uint32_t tombstoned = 0;
-    for (std::size_t i = 0; i < g_staticLamps.size(); ++i) {
+    for (std::size_t i = 0; i < g_lampTable.lamps.size(); ++i) {
         if (confirmed[i]) continue;
-        if (g_staticLamps[i].radiusM == 0.0f) continue;
-        g_staticLamps[i].radiusM = 0.0f;
+        if (g_lampTable.lamps[i].radiusM == 0.0f) continue;
+        g_lampTable.lamps[i].radiusM = 0.0f;
+        g_lampTable.base[i] = 0.0f;
         g_staticLightBase[i].posRadius.w = 0.0f;
         g_staticLightBase[i].colorIntensity.w = 0.0f;
         g_slotDeadGen[i] = g_staticTableGen; // переработается после полного бейка
@@ -369,7 +373,7 @@ static void rebuild_static_light_table(Registry& reg, LayerId layer,
     }
     if (tombstoned > 0)
         light_log("[slots] %u lamps died -> tombstones; table %zu slots\n",
-                  tombstoned, g_staticLamps.size());
+                  tombstoned, g_lampTable.lamps.size());
     if (tombstoned > 0)
         std::fprintf(stderr,
                      "[light-grid] %u lamps died -> tombstones (slots stay, ids "
@@ -382,9 +386,10 @@ static void rebuild_static_light_table(Registry& reg, LayerId layer,
                      kBudget, budgetDropped);
     light_log("[slots] table rebuilt: %zu slots, %zu baked clusters, gen %u "
               "(recycle allowed below gen %u)\n",
-              g_staticLamps.size(), g_bakedLightSlots.size(),
+              g_lampTable.lamps.size(), g_bakedLightSlots.size(),
               g_staticTableGen + 1, g_lightVisTableGen);
     ++g_staticTableGen;
+    game::lamp_levels_step(reg, layer, g_lampTable);
 }
 
 // Кольцо wall-clock кадров для перф-свода --shot (пишется в топе кадра).
@@ -663,27 +668,25 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
             }
 
             const vec3 pos = tr.pos + vec3{0.0f, 0.0f, -pl.dropM};
-            const auto profile = static_cast<game::FlickerProfile>(pl.flicker);
-            const float intensity = pl.intensity *
-                                    game::flicker_factor(profile, pos, timeSec);
+            const float flicker = game::flicker_factor(
+                static_cast<game::FlickerProfile>(pl.flicker), pos, timeSec);
 
             if (reg.all_of<game::StaticPropTag>(e)) {
-                grid.set_static_intensity(pl.slot, intensity);
+                if (pl.slot < g_lampTable.level.size())
+                    grid.set_static_intensity(pl.slot, g_lampTable.level[pl.slot] * flicker);
             } else {
                 if (!light_reaches_view(pos, pl.radiusM)) {
                     ++dbgCulled;
                     continue;
                 }
-                grid.add_light(pos, pl.radiusM, pl.color, intensity);
+                grid.add_light(pos, pl.radiusM, pl.color, pl.intensity * flicker);
             }
             ++dbgLit;
         }
     }
 
-    for (std::size_t i = 0; i < g_bakedFloorLights.size(); ++i) {
-        grid.set_static_intensity(g_bakedLightSlots[i],
-                                  g_bakedFloorLights[i].intensity);
-    }
+    for (const std::uint32_t s : g_bakedLightSlots)
+        if (s < g_lampTable.level.size()) grid.set_static_intensity(s, g_lampTable.level[s]);
 
     if (game::kMatMobileEmitterAny) {
         static std::vector<game::BakedLight> mobileLights;
@@ -1399,7 +1402,7 @@ void begin_floor_nav(const World& world, int floorNumber,
                      bool lightAsync = false) {
     const game::FloorKind kind = kind_for_floor(floorNumber);
     g_frameMark.floorEntry = true;
-    bake.set_light_table(g_staticLamps.data(), g_staticLamps.size(),
+    bake.set_light_table(g_lampTable.lamps.data(), g_lampTable.lamps.size(),
                          gpu::kGridCellSlots, g_staticTableGen);
     bake.start_fresh(world.grid(), kind, floorNumber, rooms,
                      world.gravity().regime, lightAsync, doors);
@@ -2209,7 +2212,8 @@ int main(int argc, char** argv) {
     std::uint32_t samosborCycles = 0;
     std::int16_t samosborDamage = 0;
     game::CondView condView;
-    condView.body = {&reg, &pool, &simTick, nullptr, &samosbor.phase, &stack};
+    condView.body = {&reg, &pool, &simTick, nullptr, &samosbor.phase, &stack,
+                     &nav.light_vis(), &g_lampTable};
     condView.chron = &chron;
     condView.rel = &factionRel;
     reg.ctx().emplace<const game::BodyView*>(&condView.body);
@@ -3368,7 +3372,7 @@ int main(int argc, char** argv) {
                 g_bakedFloorLights = game::bake_material_lights(
                     w, g_emitterField, g_emitterClusters);
                 rebuild_static_light_table(reg, layer, /*reset=*/false);
-                nav.set_light_table(g_staticLamps.data(), g_staticLamps.size(),
+                nav.set_light_table(g_lampTable.lamps.data(), g_lampTable.lamps.size(),
                                     gpu::kGridCellSlots, g_staticTableGen);
             }
             if (live && game::kMatMobileEmitterAny &&
@@ -4460,6 +4464,7 @@ int main(int argc, char** argv) {
                     giga::camera_eyes(reg, eyes, giga::kMaxPresenceCenters);
                 giga::presence_set_centers(eyes, nEyes);
             }
+            game::lamp_levels_step(reg, activeLayer, g_lampTable);
             int guard = 0;
             const auto profTickT0 = prof_now();
             while (simAccum >= kSimDt && guard++ < 8) {
@@ -5847,6 +5852,107 @@ int main(int argc, char** argv) {
                                          poured, dry, wet, static_cast<double>(vDry),
                                          static_cast<double>(vWet), static_cast<double>(vWetNoPerk));
                         }
+                        game::CondAtom la;
+                        la.kind = CondAtomKind::Light;
+                        std::uint32_t lightBin[4] = {}, lightBodies = 0, oracleSame = 0,
+                                      oracleBrighter = 0, oracleDarker = 0, litLamps = 0;
+                        std::int64_t lightSum = 0;
+                        std::int32_t lightMax = 0;
+                        double lightAskUs = 0.0, lightAskMaxUs = 0.0;
+                        for (std::size_t i = 0; i < g_lampTable.lamps.size(); ++i)
+                            if (g_lampTable.lamps[i].radiusM > 0.0f && g_lampTable.level[i] > 0.0f) ++litLamps;
+                        std::uint32_t propSlots = 0, propSame = 0, clusterSame = 0;
+                        for (auto le : reg.view<const Transform, const game::PropLight, const game::StaticPropTag>()) {
+                            const game::PropLight& pl = reg.get<const game::PropLight>(le);
+                            if (reg.get<const Transform>(le).layer != activeLayer || pl.slot >= g_lampTable.level.size())
+                                continue;
+                            ++propSlots;
+                            if (g_lampTable.level[pl.slot] == pl.intensity) ++propSame;
+                        }
+                        for (std::size_t i = 0; i < g_bakedLightSlots.size(); ++i)
+                            if (g_bakedLightSlots[i] < g_lampTable.level.size() &&
+                                g_lampTable.level[g_bakedLightSlots[i]] == g_bakedFloorLights[i].intensity)
+                                ++clusterSame;
+                        std::fprintf(stderr,
+                                     "[атомы] яркость слота = яркости источника (рендер видит то же): "
+                                     "навесов %u из %u, кластеров материала %u из %zu\n",
+                                     propSame, propSlots, clusterSame, g_bakedLightSlots.size());
+                        for (auto pe : reg.view<game::NpcRef, Transform>()) {
+                            const vec3 at = reg.get<Transform>(pe).pos;
+                            std::int32_t v = 0;
+                            const auto askT0 = std::chrono::steady_clock::now();
+                            const bool answered = game::body_answer(condView.body, la, pe, game::kInvalidItem, v);
+                            const double askUs = std::chrono::duration<double, std::micro>(
+                                                     std::chrono::steady_clock::now() - askT0).count();
+                            lightAskUs += askUs;
+                            lightAskMaxUs = std::max(lightAskMaxUs, askUs);
+                            if (!answered) continue;
+                            ++lightBodies;
+                            ++lightBin[v == 0 ? 0 : v < 25 ? 1 : v < 100 ? 2 : 3];
+                            lightSum += v;
+                            lightMax = std::max(lightMax, v);
+                            float ray = 0.0f;
+                            for (std::size_t i = 0; i < g_lampTable.lamps.size(); ++i) {
+                                const float part =
+                                    game::lamp_light_at(g_lampTable.lamps[i], g_lampTable.level[i], at);
+                                const vec3 from = g_lampTable.lamps[i].pos;
+                                if (part > 0.0f &&
+                                    game::light_ray_passes(activeWorld.grid(), from,
+                                                           from + wrap_delta3(from, at, kWorldExtent)))
+                                    ray += part;
+                            }
+                            const std::int32_t rv = static_cast<std::int32_t>(std::lround(ray * 100.0f));
+                            if (std::abs(rv - v) <= 1) ++oracleSame;
+                            else if (v > rv) ++oracleBrighter;
+                            else ++oracleDarker;
+                        }
+                        std::fprintf(stderr,
+                                     "[атомы] свет у тел (сотые): тел %u, во тьме %u, 1–24 %u, 25–99 %u, "
+                                     "≥100 %u; среднее %.1f, макс %d; ламп горит %u из %zu слотов; "
+                                     "ответ сред %.1f макс %.1f мкс; оракул (все лампы лучом): совпало %u, "
+                                     "светлее оракула %u, темнее %u\n",
+                                     lightBodies, lightBin[0], lightBin[1], lightBin[2], lightBin[3],
+                                     lightBodies ? static_cast<double>(lightSum) / lightBodies : 0.0,
+                                     lightMax, litLamps, g_lampTable.lamps.size(),
+                                     lightBodies ? lightAskUs / lightBodies : 0.0, lightAskMaxUs, oracleSame,
+                                     oracleBrighter, oracleDarker);
+                        std::size_t near = g_lampTable.lamps.size();
+                        float nearD = kWorldExtent;
+                        const vec3 me = reg.get<Transform>(player).pos;
+                        for (std::size_t i = 0; i < g_lampTable.lamps.size(); ++i) {
+                            if (!(g_lampTable.lamps[i].radiusM > 0.0f) || g_lampTable.level[i] <= 0.0f) continue;
+                            const float d = length(wrap_delta3(me, g_lampTable.lamps[i].pos, kWorldExtent));
+                            if (d < nearD) nearD = d, near = i;
+                        }
+                        if (near < g_lampTable.lamps.size()) {
+                            const GravityFrame gfL = steer_frame_of(&activeWorld.gravity());
+                            vec3 under = g_lampTable.lamps[near].pos;
+                            const float drop = -1.5f * static_cast<float>(gfL.upSign);
+                            if (gfL.axis == 0) under.x += drop;
+                            else if (gfL.axis == 1) under.y += drop;
+                            else under.z += drop;
+                            Transform& ptr = reg.get<Transform>(player);
+                            const vec3 keepPos = ptr.pos;
+                            ptr.pos = under;
+                            std::int32_t lit = 0, dark = 0, back = 0;
+                            (void)game::body_answer(condView.body, la, player, game::kInvalidItem, lit);
+                            const float keepLevel = g_lampTable.level[near];
+                            const float share =
+                                game::lamp_light_at(g_lampTable.lamps[near], keepLevel, under) * 100.0f;
+                            g_lampTable.level[near] = 0.0f;
+                            (void)game::body_answer(condView.body, la, player, game::kInvalidItem, dark);
+                            game::lamp_levels_step(reg, activeLayer, g_lampTable);
+                            (void)game::body_answer(condView.body, la, player, game::kInvalidItem, back);
+                            ptr.pos = keepPos;
+                            std::fprintf(stderr,
+                                         "[атомы] СТЕНД свет: носитель в 1,5 м под ближней лампой (слот %zu, "
+                                         "яркость %.2f, R %.1f м, была в %.1f м): свет %d; лампа погашена — %d "
+                                         "(доля лампы %.0f); проход яркости вернул — %d\n",
+                                         near, static_cast<double>(keepLevel),
+                                         static_cast<double>(g_lampTable.lamps[near].radiusM),
+                                         static_cast<double>(nearD), lit, dark, static_cast<double>(share),
+                                         back);
+                        }
                     } else if (shotAction == "perki" && shotFramesSeen >= 450) {
                         const game::PerkId mark = [] {
                             for (game::PerkId p = 0; p < game::kPerkCount; ++p)
@@ -6980,7 +7086,7 @@ int main(int argc, char** argv) {
                                   painted.size(), static_cast<double>(c.x),
                                   static_cast<double>(c.y),
                                   static_cast<double>(c.z),
-                                  g_staticLamps.size());
+                                  g_lampTable.lamps.size());
                     }
                 }
                 {

@@ -4,8 +4,9 @@
 `CondRole` из src/game/condition_atom.h в нижнем регистре. Виды до `BodyRungEnd` —
 вопросы ступени тел (их судит и читатель L7), после — ступени фракций. Читатель
 (перк, замок, разговор, сдача желания, контекст эффекта) объявляет, что он даёт
-условию: роли, предмет `@item`, «сколько» `@n`, ярус — и `check` отказывает строке,
-которую он не сможет судить. Второй копии разбора нет: читатели не ищут подстрок.
+условию: роли, предмет `@item`, «сколько» `@n`, ярус, суд каждый тик — и `check`
+отказывает строке, которую он не сможет судить или не по карману тику. Второй копии
+разбора нет: читатели не ищут подстрок.
 
 Не генератор: глоб `tools/gen_*.py` его не берёт; tables_fresh копирует весь tools/.
 """
@@ -49,7 +50,7 @@ class Atom:
 
 
 class Cond:
-    __slots__ = ("id", "index", "atoms", "note", "roles", "item", "amount", "body")
+    __slots__ = ("id", "index", "atoms", "note", "roles", "item", "amount", "body", "rays")
 
 
 def load():
@@ -198,6 +199,7 @@ def load():
         c.item = any(a.ref.startswith("ObjectRef{ObjectKind::CtxItem") for a in c.atoms)
         c.amount = any(a.n is None for a in c.atoms)
         c.body = all(a.body for a in c.atoms)
+        c.rays = any(a.kind == kinds["light"][0] for a in c.atoms)
         out[cid] = c
         order.append(c)
     return out, order, max_atoms
@@ -213,6 +215,7 @@ NAMED = {
     "samosbor": lambda it, pk, vb, rm, fa, rt, ph, mt: (ph, 1, 1, "a SamosborPhase"),
     "medium": lambda it, pk, vb, rm, fa, rt, ph, mt: (
         mt, 1, 3, "a name in data/materials.csv"),
+    "light": lambda it, pk, vb, rm, fa, rt, ph, mt: (None, 1, 2**31 - 2, ""),
     "relation": lambda it, pk, vb, rm, fa, rt, ph, mt: (None, -128, 127, ""),
     "deed": lambda it, pk, vb, rm, fa, rt, ph, mt: (
         {v: vb[v] for v in rm}, 1, 4096,
@@ -221,16 +224,17 @@ NAMED = {
 
 
 class Reader:
-    def __init__(self, name, roles=("Self",), item=False, amount=False, body=False):
+    def __init__(self, name, roles=("Self",), item=False, amount=False, body=False,
+                 tick=False):
         self.name, self.roles = name, frozenset(roles)
-        self.item, self.amount, self.body = item, amount, body
+        self.item, self.amount, self.body, self.tick = item, amount, body, tick
 
 
 PERK = Reader("a perk")
 LOCK = Reader("a lock", item=True)
 DIALOGUE = Reader("dialogue", roles=("Self", "Partner"))
 HAND_OVER = Reader("the hand-over", item=True, amount=True)
-EFFECT = Reader("an effect", body=True)
+EFFECT = Reader("an effect", body=True, tick=True)
 
 
 def check(conds, cid, reader):
@@ -251,4 +255,7 @@ def check(conds, cid, reader):
     if reader.body and not c.body:
         return ("%r asks a question of the faction rung — %s is judged on the body rung"
                 % (cid, reader.name))
+    if reader.tick and c.rays:
+        return ("%r asks light — a ray from every lamp of the body's light cell; %s is "
+                "judged every tick, and the tick is sacred" % (cid, reader.name))
     return None

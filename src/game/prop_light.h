@@ -6,6 +6,7 @@
 #include "core/math.h"
 #include "ecs/registry.h"
 #include "game/light_table.h"
+#include "game/light_vis_bake.h"
 #include "game/prop_system.h"
 #include "world/level_stack.h"
 
@@ -34,6 +35,8 @@ struct LightCensus {
 LightCensus light_census(const Registry& reg, LayerId layer);
 
 Entity attach_prop_light(Registry& reg, Entity prop, LightId id);
+
+void lamp_levels_step(const Registry& reg, LayerId layer, LampTable& t);
 
 std::uint32_t collect_static_prop_mesh_instances(const Registry& reg, LayerId layer,
                                                  std::vector<PropMeshInstance>& out);

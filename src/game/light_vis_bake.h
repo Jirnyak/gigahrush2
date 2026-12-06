@@ -35,6 +35,13 @@ struct LightVisLamp {
     vec3 color{1.0f, 1.0f, 1.0f};
 };
 
+struct LampTable {
+    std::vector<LightVisLamp> lamps;
+    std::vector<float> base;
+    // мерцание сюда не входит: оно функция времени рендера, тело судится без него
+    std::vector<float> level;
+};
+
 // CMake вычитывает эту строку в GIGA_LAMP_DILATED_BIT шейдера — имя и форму не менять
 inline constexpr std::uint32_t kLampDilatedBit = 0x80000000u;
 inline constexpr std::uint32_t kLampIdMask = kLampDilatedBit - 1u;
@@ -64,6 +71,10 @@ bool light_ray_passes(const MacroGrid& grid, const vec3& from, const vec3& to,
 
 float light_cell_score(const vec3& lampPos, float radiusM, int cx, int cy,
                        int cz);
+
+float lamp_light_at(const LightVisLamp& l, float level, const vec3& p);
+float light_at(const LightVisBake& vis, const LampTable& t, const MacroGrid& grid,
+               const vec3& p);
 
 void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
                            std::size_t lampCount, std::uint32_t slots,

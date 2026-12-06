@@ -174,6 +174,44 @@ float light_cell_score(const vec3& lampPos, float radiusM, int cx, int cy,
     return d2 / (radiusM * radiusM);
 }
 
+float lamp_light_at(const LightVisLamp& l, float level, const vec3& p) {
+    // Rec.709 — та же яркость цвета, что в post_pass.frag
+    constexpr float kLumaR = 0.2126f, kLumaG = 0.7152f, kLumaB = 0.0722f;
+    const float R = l.radiusM;
+    if (!(R > 0.0f)) return 0.0f;
+    const float dx = shader_wrap_delta(p.x, l.pos.x, kWorldExtent);
+    const float dy = shader_wrap_delta(p.y, l.pos.y, kWorldExtent);
+    const float dz = shader_wrap_delta(p.z, l.pos.z, kWorldExtent);
+    const float dSq = dx * dx + dy * dy + dz * dz;
+    if (dSq >= R * R) return 0.0f;
+    const float a = 1.0f - std::sqrt(dSq) / R;
+    return level * a * a * (kLumaR * l.color.x + kLumaG * l.color.y + kLumaB * l.color.z);
+}
+
+float light_at(const LightVisBake& vis, const LampTable& t, const MacroGrid& grid,
+               const vec3& p) {
+    if (!vis.valid()) return 0.0f;
+    const std::size_t stride = 1 + vis.slots;
+    const std::uint32_t* c =
+        vis.cells.data() +
+        light_vis_index(static_cast<int>(std::floor(p.x / kLightVisCellM)),
+                        static_cast<int>(std::floor(p.y / kLightVisCellM)),
+                        static_cast<int>(std::floor(p.z / kLightVisCellM))) *
+            stride;
+    const std::uint32_t n = std::min(c[0], vis.slots);
+    const std::size_t lamps = std::min(t.lamps.size(), t.level.size());
+    float sum = 0.0f;
+    for (std::uint32_t k = 0; k < n; ++k) {
+        const std::uint32_t id = c[1 + k] & kLampIdMask;
+        if (id >= lamps) continue;
+        const LightVisLamp& l = t.lamps[id];
+        const float part = lamp_light_at(l, t.level[id], p);
+        if (part > 0.0f && light_ray_passes(grid, l.pos, l.pos + wrap_delta3(l.pos, p, kWorldExtent)))
+            sum += part;
+    }
+    return sum;
+}
+
 void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
                            std::size_t lampCount, std::uint32_t slots,
                            LightVisBake& out, int threads,

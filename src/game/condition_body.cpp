@@ -6,6 +6,7 @@
 #include "ecs/components.h"
 #include "game/body_frame.h"
 #include "game/equip.h"
+#include "game/light_vis_bake.h"
 #include "game/npc_pool.h"
 #include "game/npc_ref.h"
 #include "game/prey.h"
@@ -146,6 +147,18 @@ bool body_answer(const BodyView& v, const CondAtom& a, Entity who, ItemId ctxIte
             out = medium_points(v.stack->layer(tr->layer), tr->pos,
                                 box != nullptr ? box->half : AABB{}.half,
                                 static_cast<CellType>(a.arg));
+            return true;
+        }
+        case CondAtomKind::Light: {
+            if (v.lightVis == nullptr || v.lamps == nullptr || v.stack == nullptr ||
+                !on_live_layer(v, who) || !v.lightVis->valid())
+                return false;
+            const Transform& tr = v.reg->get<Transform>(who);
+            // сотые: лампочка Ильича (яркость 1,8, R 12 м, тёплый цвет) в 3 м от тела — 81
+            constexpr float kLightHundredths = 100.0f;
+            out = static_cast<std::int32_t>(std::lround(
+                light_at(*v.lightVis, *v.lamps, v.stack->layer(tr.layer).grid(), tr.pos) *
+                kLightHundredths));
             return true;
         }
         case CondAtomKind::None:

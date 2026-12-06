@@ -77,6 +77,18 @@ Entity attach_prop_light(Registry& reg, Entity prop, LightId id) {
     return prop;
 }
 
+void lamp_levels_step(const Registry& reg, LayerId layer, LampTable& t) {
+    t.level.assign(t.base.begin(), t.base.end());
+    t.level.resize(t.lamps.size(), 0.0f);
+    auto view = reg.view<const Transform, const PropLight, const StaticPropTag>();
+    for (auto e : view) {
+        const PropLight& pl = view.get<const PropLight>(e);
+        if (view.get<const Transform>(e).layer != layer || pl.slot >= t.level.size()) continue;
+        const Interactable* ia = reg.try_get<const Interactable>(e);
+        t.level[pl.slot] = ia != nullptr && !ia->active ? 0.0f : pl.intensity;
+    }
+}
+
 std::uint32_t collect_static_prop_mesh_instances(const Registry& reg, LayerId layer,
                                                  std::vector<PropMeshInstance>& out) {
     std::uint32_t n = 0;
