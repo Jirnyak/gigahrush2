@@ -840,12 +840,16 @@ const std::array<const char*, kMobKindCount> kMobTokens = {{
 }};
 
 const std::array<std::uint16_t, kMobKindCount + 1> kMobHitEffectAt = {{
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 4, 4, 4, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6
 }};
 
 const EffectId kMobHitEffectList[] = {
+    5,  // PARAGRAPH -> clause_scatter
+    4,  // CHERNOSLIZ -> black_slime
     0,  // PAUPSINA -> web_root
     1,  // PAUPSINA -> web
+    6,  // KANTSELYARSKIY_IDOL -> idol_burden
+    7,  // KANTSELYARSKIY_IDOL -> idol_tremor
 };
 
 // --- Per-floor budgets: the V-shape --------------------------------------

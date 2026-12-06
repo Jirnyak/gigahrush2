@@ -12,7 +12,7 @@ namespace giga::game {
 
 using EffectId = std::uint8_t;
 inline constexpr EffectId kNoEffect = 0xFF;
-inline constexpr std::size_t kEffectCount = 4;
+inline constexpr std::size_t kEffectCount = 8;
 
 struct EffectDef {
     Quantity quantity;
@@ -26,6 +26,10 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Speed, EffectOp::Pct, -0.46f, 525u},  // web: бег 6.12 × 0.54 = 3.30 м/с < паупсины 4.0 — не уйдёшь
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.08f, 0u},  // fleet: перк: ранги перемножаются
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.15f, 0u},  // steady_aim: перк
+    EffectDef{Quantity::Speed, EffectOp::Pct, -0.35f, 325u},  // black_slime: бег 6.12 × 0.65 = 3.98 м/с > слизня 1.0 (шаг 3.06 → 1.99 м/с); 2.6 с < цикла 3.1+0.55 с
+    EffectDef{Quantity::Spread, EffectOp::Pct, 0.55f, 350u},  // clause_scatter: разброс ×1.55 (АК 0.090 → 0.140 ≈ ППШ 0.150); 2.8 с < цикла 2.35+0.80 с
+    EffectDef{Quantity::Speed, EffectOp::Pct, -0.25f, 375u},  // idol_burden: бег 6.12 × 0.75 = 4.59 м/с (рывок в мёртвую зону < 4.7 м режется на четверть); 3.0 с < 2.9+1.12 с
+    EffectDef{Quantity::Spread, EffectOp::Pct, 0.8f, 375u},  // idol_tremor: разброс ×1.80 (АК 0.090 → 0.162 > ППШ 0.150) при замахе 1.12 с; 3.0 с < цикла 4.02 с
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
@@ -33,6 +37,10 @@ inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
     "web",
     "fleet",
     "steady_aim",
+    "black_slime",
+    "clause_scatter",
+    "idol_burden",
+    "idol_tremor",
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
@@ -40,6 +48,10 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Паутина",
     "Быстрые ноги",
     "Твёрдая рука",
+    "Вязкая слизь",
+    "Сбой параграфа",
+    "Казённое оцепенение",
+    "Канцелярский сбой",
 }};
 
 } // namespace giga::game
