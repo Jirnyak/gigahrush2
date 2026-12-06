@@ -77,6 +77,7 @@ void rooms_supply_rebuild(FloorRooms& fr, Registry& reg, LayerId layer) {
     }
     supply_cells_book(reg, layer);
     supply_count(fr, reg, layer);
+    fr.supplyCounted = true;
 }
 
 std::uint64_t rooms_supply_print(const FloorRooms& fr, std::uint32_t& rooms) {

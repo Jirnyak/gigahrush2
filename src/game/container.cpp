@@ -63,6 +63,7 @@ void publish_item_supply(Registry& reg, Entity holder, ItemId item,
         cell = supply_cell_of(t->pos);
         reg.emplace<SupplyCell>(holder, SupplyCell{cell});
     }
+    if (!supply_open(reg.ctx().find<FloorRooms>())) return;
     EventBus* out = bus != nullptr ? bus : reg.ctx().find<EventBus>();
     if (out == nullptr) return;
     out->publish(EventType::ContainerSupply, cell, item_bits(item),

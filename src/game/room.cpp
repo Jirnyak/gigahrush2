@@ -15,6 +15,7 @@ void rooms_reset(FloorRooms& fr) {
     fr.declaredArchetypes.push_back({}); // слот 0: нулевой профиль декларации
     fr.supplies.clear();
     fr.supplies.push_back({});           // слот 0: нулевой запас комнаты
+    fr.supplyCounted = false;
     fr.overlapCells = 0;
     fr.refused = 0;
     fr.roomAt.assign(

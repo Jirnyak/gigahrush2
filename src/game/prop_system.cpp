@@ -604,7 +604,8 @@ Entity attach_prop_interact(Registry& reg, Entity prop, InteractId id)
 {
     if (prop == entt::null || !reg.valid(prop)) return entt::null;
     const Transform* tr = reg.try_get<Transform>(prop);
-    EventBus* bus = reg.all_of<DynamicBodyTag>(prop) && !reg.all_of<StaticPropTag>(prop)
+    EventBus* bus = (reg.all_of<DynamicBodyTag>(prop) && !reg.all_of<StaticPropTag>(prop)) ||
+                            !supply_open(reg.ctx().find<FloorRooms>())
                         ? nullptr
                         : reg.ctx().find<EventBus>();
     if (const auto* prev = reg.try_get<Interactable>(prop))

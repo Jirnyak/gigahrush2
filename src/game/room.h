@@ -125,6 +125,7 @@ struct FloorRooms {
     // события шины до пересчёта запаса уже в нём: без отметки они учлись бы дважды
     std::uint32_t supplyBusEpoch = 0;
     std::uint32_t supplyBusFrom = 0;
+    bool supplyCounted = false;
 
     [[nodiscard]] std::size_t size() const noexcept { return features.size(); }
     [[nodiscard]] bool empty() const noexcept { return features.empty(); }
@@ -171,6 +172,11 @@ struct FloorRooms {
 
 // Очистить и подготовить к объявлениям нового этажа (аллоцирует roomAt).
 void rooms_reset(FloorRooms& fr);
+
+// до первого пересчёта факт запаса не нужен: пересчёт прочтёт мир сам, а рождение этажа переполнило бы кольцо шины
+[[nodiscard]] inline bool supply_open(const FloorRooms* fr) noexcept {
+    return fr == nullptr || fr->supplyCounted;
+}
 
 RoomId room_declare(FloorRooms& fr, const RoomBox* boxes, int boxCount,
                     std::uint16_t tags, std::uint16_t owner,
