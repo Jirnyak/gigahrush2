@@ -338,13 +338,13 @@ static void test_rpg_award_and_spend() {
 }
 
 static void test_rpg_random_build() {
-    // random_rpg spends exactly (level-1) points and nothing else.
+    // random_rpg spends exactly (8 + level-1) points and nothing else.
     for (int lv = 1; lv <= 40; ++lv) {
         const RpgStats r = random_rpg(static_cast<std::uint8_t>(lv), 0xC0FFEEu);
         int spent = 0;
         for (const std::uint8_t v : r.attr) spent += v;
         CHECK(r.level == lv);
-        CHECK(spent == lv - 1);
+        CHECK(spent == static_cast<int>(kStartAttrPoints) + lv - 1);
         CHECK(r.attrPoints == 0);         // rolled builds have nothing unspent
         CHECK(r.xp == 0);
         CHECK(r.psi == max_psi(r));
@@ -375,12 +375,12 @@ static void test_rpg_random_build() {
     CHECK(big.attr[0] > 0);
     CHECK(big.attr[7] > 0);
 
-    // At the level cap the 254 points cannot overflow a single u8 attribute.
+    // At the level cap the 8 + 254 points cannot overflow a single u8 attribute.
     const RpgStats capped = random_rpg(kRpgLevelCap, 7u);
     CHECK(capped.level == kRpgLevelCap);
     int cappedSum = 0;
     for (const std::uint8_t v : capped.attr) cappedSum += v;
-    CHECK(cappedSum == 254);
+    CHECK(cappedSum == static_cast<int>(kStartAttrPoints) + 254);
 }
 
 static void test_rpg_born_with_the_row() {
@@ -398,7 +398,8 @@ static void test_rpg_born_with_the_row() {
         const RpgStats& r = pool.rpg(id);
         int spent = 0;
         for (const std::uint8_t v : r.attr) spent += v;
-        if (r.level >= 1 && r.level <= 10 && spent == r.level - 1 &&
+        if (r.level >= 1 && r.level <= 10 &&
+            spent == static_cast<int>(kStartAttrPoints) + r.level - 1 &&
             r.attrPoints == 0 && r.xp == 0 && r.psi == max_psi(r))
             ++full;
         if (r.level > 1) ++veterans;

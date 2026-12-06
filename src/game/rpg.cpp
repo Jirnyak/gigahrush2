@@ -125,7 +125,7 @@ RpgStats fresh_rpg(std::uint8_t level) {
 RpgStats random_rpg(std::uint8_t level, std::uint32_t seed) {
     RpgStats r;
     r.level = clamp_rpg_level(level);
-    const std::uint32_t points = static_cast<std::uint32_t>(r.level) - 1u;
+    const std::uint32_t points = kStartAttrPoints + static_cast<std::uint32_t>(r.level) - 1u;
     for (std::uint32_t i = 0; i < points; ++i) {
         const std::size_t slot = hash2(seed, i) & (kAttrCount - 1u);
         if (r.attr[slot] < kRpgAttributeCap) ++r.attr[slot];

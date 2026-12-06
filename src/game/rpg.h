@@ -19,6 +19,7 @@ inline constexpr std::size_t kAttrCount = static_cast<std::size_t>(Attr::Count);
 GIGA_PO2(kAttrCount);
 inline constexpr const char* kAttrTag[kAttrCount] = {"str", "agi", "int", "cha",
                                                      "wil", "end", "vit", "spd"};
+inline constexpr std::uint32_t kStartAttrPoints = kAttrCount;
 
 std::uint32_t xp_for_level(std::uint8_t level);
 
@@ -39,8 +40,8 @@ static_assert(sizeof(RpgStats) == 32, "RpgStats must stay a tight POD");
 GIGA_PO2(sizeof(RpgStats));
 static_assert(kPerkCount <= kPerkWords * 32);
 
-// очко перка раз в 4 уровня: к ~100-му уровню 100 / 4 = 25 перков
-inline constexpr std::uint8_t kPerkEveryLevels = 4;
+// перк каждый 2-й уровень (манифест, схема Fallout/Underrail): к 100-му — 50 перков
+inline constexpr std::uint8_t kPerkEveryLevels = 2;
 
 inline bool has_perk(const RpgStats& r, PerkId p) {
     return p < kPerkCount && ((r.perks[p >> 5] >> (p & 31u)) & 1u) != 0;
