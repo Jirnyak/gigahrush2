@@ -60,7 +60,12 @@ Container crate_fill(ContainerKind kind, int floor, std::uint32_t seed) {
 Container& attach_crate(Registry& reg, Entity prop, ContainerKind kind, int floor,
                         std::uint32_t seed) {
     attach_prop_interact(reg, prop, container_def(kind).interact);
-    return reg.emplace_or_replace<Container>(prop, crate_fill(kind, floor, seed));
+    Container& c = reg.emplace_or_replace<Container>(prop, crate_fill(kind, floor, seed));
+    if (container_lock(reg, prop) == kNoCond)
+        for (const ItemSlot& s : c.inv.slots)
+            if (item_valid(s.item) && s.count > 0)
+                publish_item_supply(reg, prop, s.item, s.count);
+    return c;
 }
 
 ItemId crate_key(Registry& reg, ItemInstances& inst, Entity crate, int floor,

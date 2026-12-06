@@ -1,4 +1,5 @@
 #include "audio/audio_system.h"
+#include "audio/spatial_audio.h"
 #include "core/wrap.h"
 #include "game/noise.h"
 #include "game/sound_field.h"
@@ -13,6 +14,14 @@
 #include <cmath>
 
 namespace giga::audio {
+
+namespace {
+
+constexpr const char* kSoundName[] = {"—",     "выстрел", "взрыв",  "удар",  "шаг",   "дверь",
+                                      "ящик",  "падение", "рык",    "искра", "подбор"};
+static_assert(std::size(kSoundName) == static_cast<std::size_t>(SoundId::Count));
+
+}
 
 AudioSystem::AudioSystem() {
 }
@@ -182,6 +191,18 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
                 ev = game::sound_eval_point(&sf, grid, subMat, v.pos, listenerPos,
                                             v.maxDist, 1.0f);
             }
+            if (!v.acoustic.valid && ev.audible && v.sound != SoundId::Footstep)
+                std::fprintf(stderr,
+                             "[ухо] %s: прямо %.1f м, путь поля %.1f м, дальность %.0f м, "
+                             "громкость %.3f (сила %.2f)\n",
+                             kSoundName[static_cast<std::size_t>(v.sound)],
+                             static_cast<double>(wrap_dist(listenerPos, v.pos, kWorldExtent)),
+                             static_cast<double>(ev.effectiveDistM),
+                             static_cast<double>(rangeM),
+                             static_cast<double>(
+                                 spatial_distance_gain(ev.effectiveDistM, v.refDist, rangeM) *
+                                 v.gain),
+                             static_cast<double>(v.gain));
             v.acoustic.apparentPos = ev.apparentPos;
             v.acoustic.distM = ev.effectiveDistM;
             v.acoustic.rangeM = rangeM;
