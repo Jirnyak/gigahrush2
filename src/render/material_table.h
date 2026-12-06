@@ -3,10 +3,11 @@
 // `source_rules` ctest fails on drift.
 //
 // The RENDER side of the material vocabulary: mean albedo per id (display-
-// referred — the shading linearises once with pow(2.2)), and which KTX2 texture
-// set skins an id. Albedos bound to a texture are MEASURED off the real
-// photograph (data/textures.csv carries the linear mean and provenance);
-// unbound rows are authored. Consumed by render/material_textures.cpp only.
+// referred — the shading linearises once with pow(2.2)) and the texture
+// catalog data/textures.csv, one array layer per catalog row in file order.
+// A photograph is DETAIL around its row's albedo: the shaders divide it by its
+// measured linear mean (kTexMeanLin, shaders/material_surface.glsl), so a
+// material is as bright with its file as without it.
 #pragma once
 
 #include "core/math.h"
@@ -15,91 +16,83 @@
 namespace giga {
 
 inline constexpr vec3 kMaterial[kMatCount] = {
-    {0.00f, 0.00f, 0.00f},  //  0 air
-    {0.30f, 0.30f, 0.28f},  //  1 concrete
-    {0.24f, 0.36f, 0.18f},  //  2 soil
-    {0.18f, 0.28f, 0.55f},  //  3 water
-    {0.36f, 0.30f, 0.22f},  //  4 slab_tan
-    {0.16f, 0.24f, 0.42f},  //  5 door
-    {0.00f, 0.80f, 0.95f},  //  6 hub_pad
-    {0.48f, 0.44f, 0.38f},  //  7 plaster
-    {0.32f, 0.20f, 0.10f},  //  8 parquet
-    {0.38f, 0.40f, 0.42f},  //  9 shop_shutter
-    {0.26f, 0.16f, 0.12f},  // 10 lino
-    {0.22f, 0.30f, 0.22f},  // 11 factory_wall
-    {0.38f, 0.24f, 0.15f},  // 12 tread
-    {0.40f, 0.20f, 0.08f},  // 13 rust
-    {0.22f, 0.18f, 0.14f},  // 14 rubble
-    {0.13f, 0.16f, 0.14f},  // 15 pipe_metal
-    {0.25f, 0.95f, 0.85f},  // 16 neon_tube
-    {0.62f, 0.70f, 0.72f},  // 17 glass
-    {0.35f, 0.55f, 0.25f},  // 18 toxic_gas
-    {0.09f, 0.09f, 0.10f},  // 19 asphalt
-    {0.34f, 0.36f, 0.38f},  // 20 door_steel
-    {0.30f, 0.33f, 0.31f},  // 21 door_hermetic
-    {0.62f, 0.55f, 0.18f},  // 22 urine
-    {0.45f, 0.90f, 0.15f},  // 23 acid
-    {0.20f, 0.20f, 0.20f},  // 24 smoke
-    {0.42f, 0.03f, 0.03f},  // 25 blood
-    {1.00f, 0.55f, 0.15f},  // 26 fire
-    {0.35f, 0.28f, 0.12f},  // 27 fuel
-    {0.28f, 0.30f, 0.16f},  // 28 tnt
-    {0.36f, 0.24f, 0.14f},  // 29 wood
-    {0.34f, 0.30f, 0.26f},  // 30 fabric
-    {0.82f, 0.82f, 0.78f},  // 31 ceramic
-    {0.46f, 0.44f, 0.38f},  // 32 plastic
-    {0.40f, 0.42f, 0.42f},  // 33 tin
-    {0.42f, 0.52f, 0.58f},  // 34 methane
-    {0.62f, 0.70f, 0.75f},  // 35 alcohol
-    {0.70f, 0.32f, 0.08f},  // 36 napalm
-    {0.26f, 0.26f, 0.24f},  // 37 rubble_concrete
-    {0.20f, 0.31f, 0.15f},  // 38 rubble_soil
-    {0.31f, 0.26f, 0.19f},  // 39 rubble_slab_tan
-    {0.41f, 0.37f, 0.32f},  // 40 rubble_plaster
-    {0.27f, 0.17f, 0.09f},  // 41 rubble_parquet
-    {0.32f, 0.34f, 0.36f},  // 42 rubble_shop_shutter
-    {0.22f, 0.14f, 0.10f},  // 43 rubble_lino
-    {0.19f, 0.26f, 0.19f},  // 44 rubble_factory_wall
-    {0.32f, 0.20f, 0.13f},  // 45 rubble_tread
-    {0.34f, 0.17f, 0.07f},  // 46 rubble_rust
-    {0.11f, 0.14f, 0.12f},  // 47 rubble_pipe_metal
-    {0.21f, 0.81f, 0.72f},  // 48 rubble_neon_tube
-    {0.53f, 0.59f, 0.61f},  // 49 rubble_glass
-    {0.08f, 0.08f, 0.09f},  // 50 rubble_asphalt
-    {0.29f, 0.31f, 0.32f},  // 51 rubble_door_steel
-    {0.24f, 0.26f, 0.14f},  // 52 rubble_tnt
-    {0.31f, 0.20f, 0.12f},  // 53 rubble_wood
-    {0.29f, 0.26f, 0.22f},  // 54 rubble_fabric
-    {0.70f, 0.70f, 0.66f},  // 55 rubble_ceramic
-    {0.39f, 0.37f, 0.32f},  // 56 rubble_plastic
-    {0.34f, 0.36f, 0.36f}   // 57 rubble_tin
+    {0.000f, 0.000f, 0.000f},  //  0 air
+    {0.300f, 0.300f, 0.280f},  //  1 concrete
+    {0.240f, 0.360f, 0.180f},  //  2 soil
+    {0.180f, 0.280f, 0.550f},  //  3 water
+    {0.360f, 0.300f, 0.220f},  //  4 slab_tan
+    {0.160f, 0.240f, 0.420f},  //  5 door
+    {0.000f, 0.800f, 0.950f},  //  6 hub_pad
+    {0.480f, 0.440f, 0.380f},  //  7 plaster
+    {0.320f, 0.200f, 0.100f},  //  8 parquet
+    {0.321f, 0.338f, 0.352f},  //  9 shop_shutter
+    {0.079f, 0.065f, 0.062f},  // 10 lino
+    {0.194f, 0.268f, 0.155f},  // 11 factory_wall
+    {0.328f, 0.173f, 0.089f},  // 12 tread
+    {0.343f, 0.166f, 0.035f},  // 13 rust
+    {0.175f, 0.084f, 0.050f},  // 14 rubble
+    {0.130f, 0.160f, 0.140f},  // 15 pipe_metal
+    {0.250f, 0.950f, 0.850f},  // 16 neon_tube
+    {0.620f, 0.700f, 0.720f},  // 17 glass
+    {0.350f, 0.550f, 0.250f},  // 18 toxic_gas
+    {0.090f, 0.090f, 0.100f},  // 19 asphalt
+    {0.340f, 0.360f, 0.380f},  // 20 door_steel
+    {0.300f, 0.330f, 0.310f},  // 21 door_hermetic
+    {0.620f, 0.550f, 0.180f},  // 22 urine
+    {0.450f, 0.900f, 0.150f},  // 23 acid
+    {0.200f, 0.200f, 0.200f},  // 24 smoke
+    {0.420f, 0.030f, 0.030f},  // 25 blood
+    {1.000f, 0.550f, 0.150f},  // 26 fire
+    {0.350f, 0.280f, 0.120f},  // 27 fuel
+    {0.280f, 0.300f, 0.160f},  // 28 tnt
+    {0.360f, 0.240f, 0.140f},  // 29 wood
+    {0.340f, 0.300f, 0.260f},  // 30 fabric
+    {0.820f, 0.820f, 0.780f},  // 31 ceramic
+    {0.460f, 0.440f, 0.380f},  // 32 plastic
+    {0.400f, 0.420f, 0.420f},  // 33 tin
+    {0.420f, 0.520f, 0.580f},  // 34 methane
+    {0.620f, 0.700f, 0.750f},  // 35 alcohol
+    {0.700f, 0.320f, 0.080f},  // 36 napalm
+    {0.255f, 0.255f, 0.238f},  // 37 rubble_concrete
+    {0.204f, 0.306f, 0.153f},  // 38 rubble_soil
+    {0.306f, 0.255f, 0.187f},  // 39 rubble_slab_tan
+    {0.408f, 0.374f, 0.323f},  // 40 rubble_plaster
+    {0.272f, 0.170f, 0.085f},  // 41 rubble_parquet
+    {0.273f, 0.287f, 0.299f},  // 42 rubble_shop_shutter
+    {0.067f, 0.055f, 0.053f},  // 43 rubble_lino
+    {0.165f, 0.228f, 0.132f},  // 44 rubble_factory_wall
+    {0.279f, 0.147f, 0.076f},  // 45 rubble_tread
+    {0.292f, 0.141f, 0.030f},  // 46 rubble_rust
+    {0.111f, 0.136f, 0.119f},  // 47 rubble_pipe_metal
+    {0.212f, 0.807f, 0.722f},  // 48 rubble_neon_tube
+    {0.527f, 0.595f, 0.612f},  // 49 rubble_glass
+    {0.076f, 0.076f, 0.085f},  // 50 rubble_asphalt
+    {0.289f, 0.306f, 0.323f},  // 51 rubble_door_steel
+    {0.238f, 0.255f, 0.136f},  // 52 rubble_tnt
+    {0.306f, 0.204f, 0.119f},  // 53 rubble_wood
+    {0.289f, 0.255f, 0.221f},  // 54 rubble_fabric
+    {0.697f, 0.697f, 0.663f},  // 55 rubble_ceramic
+    {0.391f, 0.374f, 0.323f},  // 56 rubble_plastic
+    {0.340f, 0.357f, 0.357f}   // 57 rubble_tin
 };
 static_assert(sizeof(kMaterial) / sizeof(kMaterial[0]) == kMatCount,
               "one albedo row per material id");
 
-// Texture bindings: ids skinned by a KTX2 set. File names are the asset
-// catalog's (data/textures.csv), joined onto the texture directory by the pass.
-struct MaterialMap {
-    CellType id;
-    const char* albedo;     // never null for a row in this table
-    const char* normal;     // "" when the set carries no normal map
-    const char* roughness;  // "" when the set carries no roughness map
-    float tileScale;        // world-space tiling multiplier
+// The texture catalog, row k = array layer k. File names are joined onto the
+// texture directory by the pass; "" — the set carries no such map.
+struct TextureSet {
+    const char* albedo;
+    const char* normal;
+    const char* roughness;
 };
-inline constexpr MaterialMap kMaterialMaps[] = {
-    {kMatShopShutter, "painted_metal_shutter.ktx2", "painted_metal_shutter_normal.ktx2", "painted_metal_shutter_roughness.ktx2", 0.5f}      ,  //  0 shop_shutter
-    {kMatLino, "rubber_tiles.ktx2", "rubber_tiles_normal.ktx2", "rubber_tiles_roughness.ktx2", 0.5f}                                        ,  //  1 lino
-    {kMatFactoryWall, "factory_wall.ktx2", "factory_wall_normal.ktx2", "factory_wall_roughness.ktx2", 0.5f}                                 ,  //  2 factory_wall
-    {kMatTread, "metal_grate_rusty.ktx2", "metal_grate_rusty_normal.ktx2", "metal_grate_rusty_roughness.ktx2", 0.5f}                        ,  //  3 tread
-    {kMatRust, "rusty_metal_03.ktx2", "rusty_metal_03_normal.ktx2", "rusty_metal_03_roughness.ktx2", 0.5f}                                  ,  //  4 rust
-    {kMatRubble, "rusty_corrugated_iron.ktx2", "rusty_corrugated_iron_normal.ktx2", "rusty_corrugated_iron_roughness.ktx2", 0.5f}           ,  //  5 rubble
-    {kMatRubbleShopShutter, "painted_metal_shutter.ktx2", "painted_metal_shutter_normal.ktx2", "painted_metal_shutter_roughness.ktx2", 0.5f},  //  6 rubble_shop_shutter
-    {kMatRubbleLino, "rubber_tiles.ktx2", "rubber_tiles_normal.ktx2", "rubber_tiles_roughness.ktx2", 0.5f}                                  ,  //  7 rubble_lino
-    {kMatRubbleFactoryWall, "factory_wall.ktx2", "factory_wall_normal.ktx2", "factory_wall_roughness.ktx2", 0.5f}                           ,  //  8 rubble_factory_wall
-    {kMatRubbleTread, "metal_grate_rusty.ktx2", "metal_grate_rusty_normal.ktx2", "metal_grate_rusty_roughness.ktx2", 0.5f}                  ,  //  9 rubble_tread
-    {kMatRubbleRust, "rusty_metal_03.ktx2", "rusty_metal_03_normal.ktx2", "rusty_metal_03_roughness.ktx2", 0.5f}                               // 10 rubble_rust
+inline constexpr TextureSet kTextureSets[] = {
+    {"factory_wall.ktx2", "factory_wall_normal.ktx2", "factory_wall_roughness.ktx2"}                           ,  //  0 factory_wall
+    {"metal_grate_rusty.ktx2", "metal_grate_rusty_normal.ktx2", "metal_grate_rusty_roughness.ktx2"}            ,  //  1 metal_grate_rusty
+    {"painted_metal_shutter.ktx2", "painted_metal_shutter_normal.ktx2", "painted_metal_shutter_roughness.ktx2"},  //  2 painted_metal_shutter
+    {"rubber_tiles.ktx2", "rubber_tiles_normal.ktx2", "rubber_tiles_roughness.ktx2"}                           ,  //  3 rubber_tiles
+    {"rusty_corrugated_iron.ktx2", "rusty_corrugated_iron_normal.ktx2", "rusty_corrugated_iron_roughness.ktx2"},  //  4 rusty_corrugated_iron
+    {"rusty_metal_03.ktx2", "rusty_metal_03_normal.ktx2", "rusty_metal_03_roughness.ktx2"}                        //  5 rusty_metal_03
 };
-inline constexpr int kMaterialMapCount =
-    static_cast<int>(sizeof(kMaterialMaps) / sizeof(kMaterialMaps[0]));
+inline constexpr int kTextureSetCount = 6;
 
 } // namespace giga

@@ -79,7 +79,7 @@ risk: the shader is downstream of truth, never the source of it.
 | `vk_renderer` | Two render passes: offscreen HDR scene target (`R16G16B16A16_SFLOAT` + `D32_SFLOAT`, `begin_pass`) and swapchain CRT post-pass (`post_pass.frag` + sharp ImGui overlay on top, `begin_post_pass`), per-frame sync, acquire/submit/present, and `request_capture` |
 | `vk_buffer` | Device-local and persistently-mapped host-visible buffers with `mem_tally` tracking |
 | `vk_texture` | `VulkanTextureArray`: loads KTX2 UASTC+Zstd and BC7 UNORM 2D mip chains via `libktx`, transcodes to `BC7` or `ASTC_4x4` |
-| `material_textures` | Replaces `CubePass`: owns the albedo/normal/roughness `VulkanTextureArray`s (`kMaterialMaps`), `material_albedo_table`, and the shared 3-set `VkPipelineLayout` with 112-byte `CubePush` |
+| `material_textures` | Owns the albedo/normal/roughness `VulkanTextureArray`s (layer = row of `kTextureSets`, the catalog `data/textures.csv`) and the shared `VkPipelineLayout` with 112-byte `CubePush` |
 | `voxel_mirror` | GPU mirror of the active floor (`masks`, `types`, `pageIdx`, on-demand `pagePool` via `fit_pool_`, `classes`, `occ` 8³ brick bitmask + 16³ summary, `stainIdx`, `stainPool`), incremental `flush()`, elevator-entry chunked upload (`upload_entry_begin`/`step`), `shadow_set()` for raster shadows, `--mirror-verify` |
 | `gpu_light_grid` | World-toroidal 64³ light grid (4 m cells, 256 B / 63 slots), `kRootLights = 131072` light buffer, `bakedGrid` visibility mirror, 16³ `dynBuckets` (`light_grid.comp`) |
 | `gpu_medium_pass` | CANON S16 cellular-automaton compute pass (`medium_sim.comp`) over `VoxelMirror::pagePool` with CPU live-cell wake/sleep and fenced readback (`kRbRegions = kMaxFramesInFlight + 1`) |
@@ -156,27 +156,26 @@ per-material surface generator** (`shaders/material_surface.glsl` +
 `shaders/surface_lib.glsl`, generated from `data/materials.csv` by
 `tools/gen_material_table.py`).
 
-- **KTX2 texture arrays (`data/textures.csv`):** 6 texture sets (`factory_wall`,
-  `metal_grate_rusty`, `painted_metal_shutter`, `rubber_tiles`,
-  `rusty_corrugated_iron`, `rusty_metal_03`), bound by `kMaterialMaps`
-  ([src/render/material_table.h](src/render/material_table.h)) to 11 material
-  ids (`shop_shutter`, `lino`, `factory_wall`, `tread`, `rust`, `rubble` plus
-  five loose `rubble_*` twins), load albedo (UASTC+Zstd -> BC7_SRGB
-  or ASTC_4x4_SRGB), normal (`*_normal.ktx2`, BC7_UNORM), and roughness
-  (`*_roughness.ktx2`, BC7_UNORM) 2048×2048×12 mip chains into `uAlbedo`,
-  `uNormal`, `uRoughness` (`set 2` in `raymarch.frag` under `GIGA_ALBEDO_ARRAY`,
-  gated by 64-bit `texMaskAN` / `texMaskR` in `MarchUbo`). Missing textures fall
-  back cleanly per material to the procedural path without failing boot.
-- **Procedural surfaces:** For authored materials without KTX2 maps (`plaster`,
-  `parquet`, `concrete`, `pipe_metal`, `asphalt`, `door_steel`, etc.) — and
-  everywhere if textures are absent — `raymarch.frag` (and `prop.frag` for props)
-  evaluates procedural `surface()` + `compute_grad_uv()` bump mapping using
-  triplanar world UVs (continuous across 2 m cell seams, no UV vertex attribute
-  needed on world voxels). Nine families — `generic`, `plaster`, `plank`, `tile`,
-  `ribbed`, `tread`, `rust`, `rubble`, `smooth` — are driven by measured `cv` and
-  authored `pitch` / `chroma_sigma` / `bump_scale` in `data/materials.csv`
-  (currently 23 rows, ids `0..22`, checked against `kMaterialCsvRows` by
-  `source_rules`).
+- **One law of a surface (`shaders/material_look.glsl`, `material_look()`):** the
+  world pass and the mesh pass call the same function — mean albedo of the row
+  (`kMatAlbedo`, display-referred, linearised once) × detail of mean 1, plus the
+  normal and the roughness (`roughness` column ± grain). A material is equally
+  bright with or without its photograph.
+- **Photographs are detail (`data/textures.csv`):** catalog row k = array layer k
+  of `uAlbedo`/`uNormal`/`uRoughness` (`kTextureSets` in
+  [src/render/material_table.h](src/render/material_table.h)); a row is three
+  maps (2048×2048×12, albedo UASTC+Zstd -> BC7_SRGB or ASTC_4x4_SRGB, normal and
+  roughness BC7_UNORM). A material row names its set by `texture_id` (`kMatTex`);
+  the photo is divided by its measured linear mean (`kTexMeanLin`) and tiled by
+  `tile_scale` (`kTexTile`). The catalog loads whole or not at all; without it the
+  world renders the procedural detail at the same mean brightness. Only the world
+  pass binds the arrays today (`raymarch_tex.frag`, `set 2`); no prop uses a
+  photographed material yet.
+- **Procedural detail:** nine families — `generic`, `plaster`, `plank`, `tile`,
+  `ribbed`, `tread`, `rust`, `rubble`, `smooth` — `surface()` for colour and
+  `surface_height()` for relief over triplanar world UVs (continuous across 2 m
+  cell seams), driven by measured `cv` and authored `pitch` / `chroma_sigma` /
+  `bump_scale` in `data/materials.csv`; the `kFam*` constants are generated.
 - **Bodies & planned PS1 model pipeline:** Today `collect_body_instances` leaves
   `matId = 0` (`air`) on dynamic body instances, shaded via `prop.vert` +
   `prop.frag` like every mesh (material 0: surface ≡ 1, no bump, no emissive). Offline Blender PS1 `.glb`

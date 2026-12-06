@@ -50,7 +50,7 @@ UNBREAKABLE = 65535
 # выведенных шансов на подтик (истаивание одиночек, таблица переходов).
 SUBSTEP_HZ = 125.0 / 4.0
 
-# Structure families. Must match the kFam* constants in shaders/cube.frag.
+# Structure families: emitted as the kFam* constants of shaders/material_surface.glsl.
 FAM = {
     "generic": 0, "plaster": 1, "plank": 2, "tile": 3, "ribbed": 4,
     "tread": 5, "rust": 6, "rubble": 7, "smooth": 8,
@@ -133,6 +133,14 @@ def main():
     tex = {r["id"]: r for r in texRows}
     if len(tex) != len(texRows):
         die("duplicate id in %s" % TEX_CSV)
+    for k, t in enumerate(texRows):
+        for c in ("lin_r", "lin_g", "lin_b"):
+            fnum(t, c, k, 1e-4, 1.0)
+        fnum(t, "tile_scale", k, 1e-3)
+        for c in ("albedo_file", "normal_file", "roughness_file"):
+            if not t[c].strip():
+                die("%s row %d (%s): blank %s — a catalog row is three maps"
+                    % (TEX_CSV, k, t["id"], c))
 
     with open(MAT_CSV, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
@@ -185,6 +193,7 @@ def main():
             "chroma_axis": (fnum(r, "chroma_r", i), fnum(r, "chroma_g", i),
                             fnum(r, "chroma_b", i)),
             "bump": fnum(r, "bump_scale", i, 0),
+            "roughness": fnum(r, "roughness", i, 0.05, 0.98),
             "density": fnum(r, "density_kg_m3", i, 0),
             "emissive_e3": int(fnum(r, "emissive_e3", i, 0, 4000)),
             "light_radius_mm": int(fnum(r, "light_radius_mm", i, 0, 65535)),
@@ -611,14 +620,16 @@ inline CellType material_blast_product(CellType t) {
 
     # --- src/render/material_table.h ---------------------------------------
     textured = [m for m in mats if m["tex"]]
+    texLayer = {r["id"]: k for k, r in enumerate(texRows)}
     with open(OUT_RENDER_H, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(gen_header("render"))
         fh.write("""//
 // The RENDER side of the material vocabulary: mean albedo per id (display-
-// referred — the shading linearises once with pow(2.2)), and which KTX2 texture
-// set skins an id. Albedos bound to a texture are MEASURED off the real
-// photograph (data/textures.csv carries the linear mean and provenance);
-// unbound rows are authored. Consumed by render/material_textures.cpp only.
+// referred — the shading linearises once with pow(2.2)) and the texture
+// catalog data/textures.csv, one array layer per catalog row in file order.
+// A photograph is DETAIL around its row's albedo: the shaders divide it by its
+// measured linear mean (kTexMeanLin, shaders/material_surface.glsl), so a
+// material is as bright with its file as without it.
 #pragma once
 
 #include "core/math.h"
@@ -628,36 +639,30 @@ namespace giga {
 
 inline constexpr vec3 kMaterial[kMatCount] = {
 """)
-        vals = ["{%.2ff, %.2ff, %.2ff}" % m["albedo"] for m in mats]
+        vals = ["{%.3ff, %.3ff, %.3ff}" % m["albedo"] for m in mats]
         fh.write(elements(mats, vals, names))
         fh.write("""};
 static_assert(sizeof(kMaterial) / sizeof(kMaterial[0]) == kMatCount,
               "one albedo row per material id");
 
-// Texture bindings: ids skinned by a KTX2 set. File names are the asset
-// catalog's (data/textures.csv), joined onto the texture directory by the pass.
-struct MaterialMap {
-    CellType id;
-    const char* albedo;     // never null for a row in this table
-    const char* normal;     // "" when the set carries no normal map
-    const char* roughness;  // "" when the set carries no roughness map
-    float tileScale;        // world-space tiling multiplier
+// The texture catalog, row k = array layer k. File names are joined onto the
+// texture directory by the pass; "" — the set carries no such map.
+struct TextureSet {
+    const char* albedo;
+    const char* normal;
+    const char* roughness;
 };
-inline constexpr MaterialMap kMaterialMaps[] = {
+inline constexpr TextureSet kTextureSets[] = {
 """)
-        tvals = []
-        for m in textured:
-            t = tex[m["tex"]]
-            tvals.append("{kMat%s, \"%s\", \"%s\", \"%s\", %sf}"
-                         % (m["cpp"], t["albedo_file"], t["normal_file"],
-                            t["roughness_file"], t["tile_scale"]))
-        fh.write(elements(textured, tvals, [m["name"] for m in textured]))
+        tvals = ["{\"%s\", \"%s\", \"%s\"}"
+                 % (t["albedo_file"], t["normal_file"], t["roughness_file"])
+                 for t in texRows] or ["{\"\", \"\", \"\"}"]
+        fh.write(elements(tvals, tvals, [t["id"] for t in texRows] or ["none"]))
         fh.write("""};
-inline constexpr int kMaterialMapCount =
-    static_cast<int>(sizeof(kMaterialMaps) / sizeof(kMaterialMaps[0]));
+inline constexpr int kTextureSetCount = %d;
 
 } // namespace giga
-""")
+""" % len(texRows))
 
     # --- shaders/material_surface.glsl --------------------------------------
     measured = sum(1 for m in mats if m["src"] != "authored")
@@ -665,15 +670,15 @@ inline constexpr int kMaterialMapCount =
         fh.write("""// GENERATED by tools/gen_material_table.py from data/materials.csv — do not
 // hand-edit. Edit the CSV and re-run it; the `source_rules` ctest fails on drift.
 //
-// Included by shaders/cube.frag, which is shared by the world pass and the body
-// pass. Nothing on the CPU reads this table.
+// Included by shaders/material_look.glsl — the one law of a material surface,
+// shared by the world pass and the mesh pass.
 //
 // sigma is the lognormal width that reproduces each material's MEASURED luminance
 // coefficient of variation (lum_std / mean luminance, both linear) through
 // exp(sigma*n - sigma*sigma/2) — strictly positive, mean-preserving, and calibrated
 // rather than tuned. Amplitudes derive from data/textures.csv's measured stats when
 // a material binds a texture and leaves `cv` blank; the seam/groove DEPTHS are
-// authored per family in cube.frag (the CSV measured colour, not depth).
+// authored per family in material_look.glsl (the CSV measured colour, not depth).
 
 // Rows read from data/materials.csv. The `source_rules` ctest compares it
 // against the CSV's data-row count; derived rubble twins live PAST this count
@@ -681,16 +686,53 @@ inline constexpr int kMaterialMapCount =
 const uint kMaterialCsvRows = %du;
 
 """ % csvN)
-        fh.write("// Family per material id — see the kFam* constants in cube.frag.\n")
+        fh.write("// Family per material id — the kFam* constants below.\n")
         for m in mats:
             fh.write("//  %2d %-20s %-8s %-24s CV %.4f\n"
                      % (m["id"], m["name"], m["fam"], m["src"], m["cv"]))
             for line in wrap_note(m["note"]):
                 fh.write("//     %s\n" % line)
-        fh.write("// Table length. cube.frag clamps the incoming material id against\n"
-                 "// this, so an id the CPU should never emit cannot index past the\n"
-                 "// arrays — an out-of-range const-array read is undefined in GLSL.\n")
+        fh.write("// Table length. material_look.glsl clamps the incoming material id\n"
+                 "// against this, so an id the CPU should never emit cannot index past\n"
+                 "// the arrays — an out-of-range const-array read is undefined in GLSL.\n")
         fh.write("const uint kMatSurfaceCount = %du;\n\n" % n)
+
+        for f, v in sorted(FAM.items(), key=lambda kv: kv[1]):
+            fh.write("const uint kFam%s = %du;\n" % (f.capitalize(), v))
+        fh.write("\n")
+
+        fh.write("// Mean albedo per id, display-referred (the law linearises once);\n"
+                 "// the same numbers as kMaterial in render/material_table.h.\n")
+        fh.write("const vec3 kMatAlbedo[%d] = vec3[%d](\n" % (n, n))
+        fh.write(elements(mats, ["vec3(%.3f, %.3f, %.3f)" % m["albedo"]
+                                 for m in mats], names))
+        fh.write(");\n\n")
+
+        fh.write("const float kMatRoughness[%d] = float[%d](\n" % (n, n))
+        fh.write(elements(mats, ["%.2f" % m["roughness"] for m in mats], names))
+        fh.write(");\n\n")
+
+        texN = len(texRows)
+        texArr = max(1, texN)
+        fh.write("// Texture catalog data/textures.csv: row = array layer.\n")
+        fh.write("const uint kTexNone = 0xFFFFu;\n")
+        fh.write("const uint kTexCount = %du;\n" % texN)
+        fh.write("const uint kMatTex[%d] = uint[%d](\n" % (n, n))
+        fh.write(elements(mats, [("%du" % texLayer[m["tex"]]) if m["tex"]
+                                 else "kTexNone" for m in mats], names))
+        fh.write(");\n\n")
+        texNames = [t["id"] for t in texRows] or ["none"]
+        fh.write("// Measured linear mean of each photograph: the photo divided by\n"
+                 "// it is detail of mean 1 around the material's own albedo.\n")
+        fh.write("const vec3 kTexMeanLin[%d] = vec3[%d](\n" % (texArr, texArr))
+        fh.write(elements(texNames,
+                          ["vec3(%s, %s, %s)" % (t["lin_r"], t["lin_g"], t["lin_b"])
+                           for t in texRows] or ["vec3(1.0)"], texNames))
+        fh.write(");\n\n")
+        fh.write("const float kTexTile[%d] = float[%d](\n" % (texArr, texArr))
+        fh.write(elements(texNames, ["%s" % t["tile_scale"] for t in texRows]
+                          or ["1.0"], texNames))
+        fh.write(");\n\n")
 
         fh.write("const uint kMatFamily[%d] = uint[%d](\n" % (n, n))
         fh.write(elements(mats, ["%du" % FAM[m["fam"]] for m in mats], names))

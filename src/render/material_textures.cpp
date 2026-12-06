@@ -9,11 +9,8 @@
 #include <filesystem>
 #include <string>
 #include <system_error>
-#include <vector>
 
 #include "render/material_table.h"
-#include "world/material_props.h"
-#include "world/materials.h"
 
 namespace giga::gpu {
 
@@ -55,21 +52,6 @@ static std::string resolve_texture_dir() {
     return GIGA_TEXTURE_DIR;
 }
 
-} // namespace
-
-const vec3* material_albedo_table(std::uint32_t* count) {
-    *count = kMatCount;
-    return kMaterial;
-}
-
-namespace {
-
-// kMaterialMaps (id -> KTX2 set) is GENERATED — render/material_table.h,
-// from data/materials.csv texture_id bindings against data/textures.csv.
-
-static_assert(kMatCount <= MaterialTextures::kLayerTableCap,
-              "MaterialTextures::layers_ overflow");
-
 inline constexpr std::uint32_t kAlbedoDim = 2048;
 constexpr std::uint32_t mip_count(std::uint32_t dim) {
     std::uint32_t n = 1;
@@ -90,47 +72,6 @@ std::string join(const std::string& a, const char* b) {
     return a + "/" + b;
 }
 
-struct UniqueLayerList {
-    std::vector<std::string> files;
-    std::uint8_t mapMat[kMatCount];
-};
-
-template <typename FieldFn>
-UniqueLayerList collect_unique_layers(const std::string& dirStr, FieldFn field) {
-    UniqueLayerList out{};
-    for (std::uint8_t& slot : out.mapMat) slot = MaterialTextures::kNoTexLayer;
-    std::error_code ec;
-    for (const MaterialMap& m : kMaterialMaps) {
-        const char* fname = field(m);
-        if (!fname || fname[0] == '\0' || m.id >= kMatCount) continue;
-        std::uint8_t idx = MaterialTextures::kNoTexLayer;
-        for (std::size_t i = 0; i < out.files.size(); ++i) {
-            if (out.files[i] == fname) {
-                idx = static_cast<std::uint8_t>(i);
-                break;
-            }
-        }
-        if (idx == MaterialTextures::kNoTexLayer) {
-            const std::string full = join(dirStr, fname);
-            if (!std::filesystem::is_regular_file(fs_path_from_utf8(full.c_str()), ec))
-                continue;
-            if (out.files.size() >= MaterialTextures::kNoTexLayer) continue;
-            idx = static_cast<std::uint8_t>(out.files.size());
-            out.files.emplace_back(fname);
-        }
-        out.mapMat[m.id] = idx;
-    }
-    for (CellType b = 0; b < kMatCount; ++b) {
-        const CellType r = kMatRubbleOf[b];
-        if (r < kMatCount && r != b &&
-            out.mapMat[b] != MaterialTextures::kNoTexLayer &&
-            out.mapMat[r] == MaterialTextures::kNoTexLayer) {
-            out.mapMat[r] = out.mapMat[b];
-        }
-    }
-    return out;
-}
-
 } // namespace
 
 bool MaterialTextures::init(VulkanDevice& dev, VkDescriptorSetLayout lightGridSetLayout,
@@ -139,110 +80,44 @@ bool MaterialTextures::init(VulkanDevice& dev, VkDescriptorSetLayout lightGridSe
     lightGridSetLayout_ = lightGridSetLayout;
     shadowSetLayout_ = shadowSetLayout;
     load_material_textures();
-    // Атлас вида тел (И5в) — тот же каталог текстур; без файла — заглушка из
-    // одного слоя, отказом инициализации это не становится.
     if (!bodyAtlas_.init(dev, join(resolve_texture_dir(), "body_atlas.ktx2")))
         return false;
     return create_layout();
 }
 
+void MaterialTextures::drop_arrays() {
+    albedo_.destroy();
+    normal_.destroy();
+    roughness_.destroy();
+}
+
 void MaterialTextures::load_material_textures() {
-    for (MatTexLayers& l : layers_) l = MatTexLayers{};
-    texMask_ = normalMask_ = roughnessMask_ = 0;
-
     const std::string dirStr = resolve_texture_dir();
-    const char* dir = dirStr.c_str();
+    const std::uint32_t rows = static_cast<std::uint32_t>(kTextureSetCount);
+    if (rows == 0) return;
 
-    const UniqueLayerList albedoList =
-        collect_unique_layers(dirStr, [](const MaterialMap& m) { return m.albedo; });
-    const UniqueLayerList normalList =
-        collect_unique_layers(dirStr, [](const MaterialMap& m) { return m.normal; });
-    const UniqueLayerList roughList =
-        collect_unique_layers(dirStr, [](const MaterialMap& m) { return m.roughness; });
+    if (!albedo_.init(*dev_, rows, kAlbedoDim, kAlbedoDim, kAlbedoMips, false) ||
+        !normal_.init(*dev_, rows, kAlbedoDim, kAlbedoDim, kAlbedoMips, true) ||
+        !roughness_.init(*dev_, rows, kAlbedoDim, kAlbedoDim, kAlbedoMips, true)) {
+        std::fprintf(stderr, "[cube] ERROR: texture arrays could not be created — "
+                             "the world renders without photographs\n");
+        drop_arrays();
+        return;
+    }
 
-    if (albedoList.files.empty()) {
+    std::uint32_t missing = 0;
+    for (std::uint32_t i = 0; i < rows; ++i) {
+        const TextureSet& t = kTextureSets[i];
+        missing += albedo_.load_layer(i, join(dirStr, t.albedo).c_str()) ? 0u : 1u;
+        missing += normal_.load_layer(i, join(dirStr, t.normal).c_str()) ? 0u : 1u;
+        missing += roughness_.load_layer(i, join(dirStr, t.roughness).c_str()) ? 0u : 1u;
+    }
+    if (missing != 0 || !albedo_.finish() || !normal_.finish() || !roughness_.finish()) {
         std::fprintf(stderr,
-                     "[cube] ERROR: 0 of %d albedo maps found in '%s'. The "
-                     "world renders with the procedural surface only.\n",
-                     kMaterialMapCount, dir);
-        return;
-    }
-
-    const std::uint32_t albedoLayers = static_cast<std::uint32_t>(albedoList.files.size());
-    const std::uint32_t normalLayers =
-        normalList.files.empty() ? 1u : static_cast<std::uint32_t>(normalList.files.size());
-    const std::uint32_t roughLayers =
-        roughList.files.empty() ? 1u : static_cast<std::uint32_t>(roughList.files.size());
-
-    if (!albedo_.init(*dev_, albedoLayers, kAlbedoDim, kAlbedoDim, kAlbedoMips, false)) {
-        std::fprintf(stderr,
-                     "[cube] albedo array could not be created — every material "
-                     "renders with the procedural surface\n");
-        albedo_.destroy();
-        return;
-    }
-    if (!normal_.init(*dev_, normalLayers, kAlbedoDim, kAlbedoDim, kAlbedoMips, true)) {
-        std::fprintf(stderr, "[cube] normal map array could not be created\n");
-        albedo_.destroy();
-        normal_.destroy();
-        return;
-    }
-    if (!roughness_.init(*dev_, roughLayers, kAlbedoDim, kAlbedoDim, kAlbedoMips, true)) {
-        std::fprintf(stderr, "[cube] roughness map array could not be created\n");
-        albedo_.destroy();
-        normal_.destroy();
-        roughness_.destroy();
-        return;
-    }
-
-    bool albedoOk[kLayerTableCap] = {};
-    bool normalOk[kLayerTableCap] = {};
-    bool roughOk[kLayerTableCap] = {};
-    for (std::uint32_t i = 0; i < albedoLayers; ++i)
-        albedoOk[i] = albedo_.load_layer(i, join(dirStr, albedoList.files[i].c_str()).c_str());
-    for (std::uint32_t i = 0; i < normalList.files.size(); ++i)
-        normalOk[i] = normal_.load_layer(i, join(dirStr, normalList.files[i].c_str()).c_str());
-    for (std::uint32_t i = 0; i < roughList.files.size(); ++i)
-        roughOk[i] = roughness_.load_layer(i, join(dirStr, roughList.files[i].c_str()).c_str());
-
-    for (CellType id = 0; id < kMatCount; ++id) {
-        const std::uint8_t a = albedoList.mapMat[id];
-        if (a != kNoTexLayer && albedoOk[a]) {
-            layers_[id].albedo = a;
-            texMask_ |= std::uint64_t{1} << id;
-        }
-        const std::uint8_t n = normalList.mapMat[id];
-        if (n != kNoTexLayer && normalOk[n]) {
-            layers_[id].normal = n;
-            normalMask_ |= std::uint64_t{1} << id;
-        }
-        const std::uint8_t r = roughList.mapMat[id];
-        if (r != kNoTexLayer && roughOk[r]) {
-            layers_[id].roughness = r;
-            roughnessMask_ |= std::uint64_t{1} << id;
-        }
-    }
-
-    if (texMask_ == 0) {
-        std::fprintf(stderr,
-                     "[cube] ERROR: 0 of %d albedo maps loaded from '%s'. The "
-                     "world renders with the procedural surface only.\n",
-                     kMaterialMapCount, dir);
-        for (MatTexLayers& l : layers_) l = MatTexLayers{};
-        normalMask_ = roughnessMask_ = 0;
-        albedo_.destroy();
-        normal_.destroy();
-        roughness_.destroy();
-        return;
-    }
-
-    if (!albedo_.finish() || !normal_.finish() || !roughness_.finish()) {
-        std::fprintf(stderr, "[cube] ERROR: texture array finish failed\n");
-        for (MatTexLayers& l : layers_) l = MatTexLayers{};
-        texMask_ = normalMask_ = roughnessMask_ = 0;
-        albedo_.destroy();
-        normal_.destroy();
-        roughness_.destroy();
+                     "[cube] ERROR: %u of %u catalog maps did not load from '%s' — "
+                     "the world renders without photographs\n",
+                     missing, 3u * rows, dirStr.c_str());
+        drop_arrays();
         return;
     }
 
@@ -303,15 +178,10 @@ void MaterialTextures::load_material_textures() {
     vkUpdateDescriptorSets(dev_->device, 3, writes, 0, nullptr);
 
     textured_ = albedo_.ready();
-    std::fprintf(stderr,
-                 "[cube] albedo: %u unique layers (mask 0x%llx), normal: %u unique "
-                 "(mask 0x%llx), roughness: %u unique (mask 0x%llx)\n",
-                 albedo_.layers_loaded(),
-                 static_cast<unsigned long long>(texMask_),
-                 normal_.layers_loaded(),
-                 static_cast<unsigned long long>(normalMask_),
-                 roughness_.layers_loaded(),
-                 static_cast<unsigned long long>(roughnessMask_));
+    std::fprintf(stderr, "[cube] texture catalog: %u rows, %u/%u/%u layers "
+                         "albedo/normal/roughness\n",
+                 rows, albedo_.layers_loaded(), normal_.layers_loaded(),
+                 roughness_.layers_loaded());
 }
 
 bool MaterialTextures::create_layout() {
@@ -376,8 +246,6 @@ void MaterialTextures::destroy() {
     normal_.destroy();
     bodyAtlas_.destroy();
     roughness_.destroy();
-    texMask_ = normalMask_ = roughnessMask_ = 0;
-    for (MatTexLayers& l : layers_) l = MatTexLayers{};
     textured_ = false;
     dev_ = nullptr;
 }

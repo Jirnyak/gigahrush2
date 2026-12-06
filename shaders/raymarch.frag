@@ -9,9 +9,8 @@ layout(location = 1) out vec4 outLightSpec;    // rgb = спекуляр (окр
 layout(location = 0) out vec4 outColor;
 #endif
 
-// Per-material family + measured amplitude, GENERATED from data/materials.csv.
-#include "material_surface.glsl"
-#include "surface_lib.glsl"
+#define GIGA_TEX_SET 2
+#include "material_look.glsl"
 
 #define GIGA_VOLUMETRIC_GRID_BINDINGS
 #include "volumetric_fog.glsl"
@@ -25,28 +24,18 @@ layout(set = 0, binding = 3, std430) readonly buffer PoolBuf { uint uPagePool[];
 layout(set = 0, binding = 4, std430) readonly buffer ClassBuf { uint uClass[]; };    // 4 cells/uint
 layout(set = 0, binding = 5) uniform MarchUbo {
     mat4 invViewProj;   // rays; inverse of pc.viewProj, CPU-inverted per frame
-    vec4 albedo[64];    // display-referred material albedo (48 строк + запас)
     vec4 timeParams;    // x = timeSec, y = samosborPulse, z = reserved, w = reserved
-    uvec4 texLayer[64]; // x=albedo, y=normal, z=roughness (0xFF = нет карты)
 } ub;
 layout(set = 0, binding = 6, std430) readonly buffer OccBuf { uint uOcc[]; };
 layout(set = 0, binding = 7, std430) readonly buffer StainIdxBuf { uint uStainIdx[]; }; // 1/cell
 layout(set = 0, binding = 8, std430) readonly buffer StainPool { uint uStainPool[]; };  // 512 u32/page (RGBA8)
-
-#ifdef GIGA_ALBEDO_ARRAY
-// set 2: the photographic albedo/normal/roughness arrays CubePass loaded.
-layout(set = 2, binding = 0) uniform sampler2DArray uAlbedo;
-layout(set = 2, binding = 1) uniform sampler2DArray uNormal;
-layout(set = 2, binding = 2) uniform sampler2DArray uRoughness;
-const float kTexRepeat = 0.5;
-#endif
 
 layout(push_constant) uniform Push {
     mat4 viewProj;
     vec4 camPos;   // xyz = camera world position, w = МЁРТВАЯ ЛЕЙНА (нуль)
     vec4 fog;      // x = fog start, y = fog end, z = МЁРТВАЯ ЛЕЙНА, w = ambient
     vec4 torus;    // x = wrap period; y = AO direct share
-                   // w = packed normal|roughness masks (textured) / uTime
+                   // w = uTime
 } pc;
 
 #ifdef GIGA_LIGHT_SAMPLED
@@ -91,12 +80,8 @@ void sample_half_light(float d, out vec3 outDiff, out vec3 outSpec) {
 }
 #endif
 
-// cube.frag's varyings, filled by the marcher before the ported shading runs.
-vec3 vNormal;
-vec3 vColor;
 vec3 vWorldPos;
 float vAo;
-uint vMat;
 
 const float kAbsorbLiquid = 0.55;
 const float kAbsorbGas = 0.35;
@@ -107,8 +92,6 @@ float gMediaDepth = 0.0;
 vec3 gMediaTint = vec3(0.0);
 vec3 gMediaGlow = vec3(0.0);
 bool gLiquidEntered = false;
-
-const float kGamma = 2.2;
 
 const int kMacroDim = GIGA_MACRO_DIM;         // -D из CMakeLists <- world/types.h
 const uint kMacroDimU = uint(kMacroDim);
@@ -223,9 +206,9 @@ bool march_cell(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp, vec3 cellLo,
                     wgt += kLiquidSurface; // плёнка границы фаз
                 }
                 gMediaDepth += wgt;
-                gMediaTint += ub.albedo[min(mm, 63u)].rgb * wgt;
-                gMediaGlow += ub.albedo[min(mm, 63u)].rgb *
-                              kMatEmissive[min(mm, kMatSurfaceCount - 1u)] * wgt;
+                uint mmi = min(mm, kMatSurfaceCount - 1u);
+                gMediaTint += kMatAlbedo[mmi] * wgt;
+                gMediaGlow += kMatAlbedo[mmi] * kMatEmissive[mmi] * wgt;
             }
         }
         if (solid) {
@@ -236,7 +219,7 @@ bool march_cell(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp, vec3 cellLo,
                 float tNext = min(min(min(sMax.x, sMax.y), sMax.z), t1);
                 float wgt = kAbsorbGlass * max(tNext - t, 0.0);
                 gMediaDepth += wgt;
-                gMediaTint += ub.albedo[min(sm, 63u)].rgb * wgt;
+                gMediaTint += kMatAlbedo[smi] * wgt;
             } else {
                 h.t = t;
                 h.n = vec3(0.0);
@@ -485,244 +468,6 @@ float giga_shadow(vec3 p, vec3 dirToLight, float dist) {
     return 1.0;
 }
 
-float seam(vec2 uv) {
-    vec2 e = abs(fract(uv) - 0.5);
-    float m = max(e.x, e.y);
-    return smoothstep(0.44, 0.5, m);
-}
-
-const uint kFamGeneric = 0u;
-const uint kFamPlaster = 1u;
-const uint kFamPlank   = 2u;
-const uint kFamTile    = 3u;
-const uint kFamRibbed  = 4u;
-const uint kFamTread   = 5u;
-const uint kFamRust    = 6u;
-const uint kFamRubble  = 7u;
-const uint kFamSmooth  = 8u;
-
-const float kNormGrain = 6.413;
-const float kNormNoise = 4.665;
-const float kNormHash  = 3.465;
-const float kNormMask  = 2.293;
-const float kMeanMask  = 0.4497;
-const float kNormRib   = 1.4145;
-const float kNormStud  = 2.518;
-const float kMeanStud  = 0.2331;
-const float kNormShade = 2.448;
-
-float surface(uint mat, vec2 uv, vec3 aw, float px, float g) {
-    uint id = min(mat, kMatSurfaceCount - 1u);
-    uint fam = kMatFamily[id];
-    float sigma = kMatSurface[id].x;
-    float pitch = kMatSurface[id].y;
-
-    // Z-up world: floors/ceilings have |n.z| ~ 1. Testing Y here shaded
-    // ceilings with the wall band logic and walls with the floor path.
-    bool isHorizontal = (abs(aw.z) > 0.7);
-
-    if (fam == kFamGeneric) {
-        if (!isHorizontal) {
-            float h_in_room = fract(vWorldPos.z * 0.5);
-            vec3 wallColorMult;
-            float wallGloss = 1.0;
-            if (h_in_room < 0.58) {
-                wallColorMult = vec3(0.42, 0.65, 0.85);
-                wallGloss = 1.25;
-            } else if (h_in_room < 0.61) {
-                wallColorMult = vec3(0.22, 0.25, 0.28);
-                wallGloss = 0.80;
-            } else {
-                wallColorMult = vec3(1.05, 0.98, 0.88);
-                wallGloss = 0.90;
-            }
-            float stain = vnoise(uv * 3.5) * 0.25 + vnoise(uv * 12.0) * 0.15;
-            float s = seam(uv);
-            return ((1.0 - 0.22 * 0.5) + 0.22 * g) * (1.0 - 0.35 * s) * wallGloss;
-        } else {
-            float amount = 0.26;
-            return ((1.0 - amount * 0.5) + amount * g);
-        }
-    }
-
-    if (fam == kFamSmooth) {
-        return mottle(sigma, (g - 0.5) * kNormGrain);
-    }
-
-    if (fam == kFamPlaster) {
-        if (!isHorizontal) {
-            float h_in_room = fract(vWorldPos.z * 0.5);
-            float wallGloss = (h_in_room < 0.58) ? 1.20 : 0.90;
-            float stain = vnoise(uv * pitch);
-            float n = (g - 0.5) * kNormGrain * 0.78 + (stain - 0.5) * kNormNoise * 0.62;
-            float s = seam(uv);
-            return mottle(sigma, n) * (1.0 - 0.32 * s) * wallGloss;
-        } else {
-            float stain = vnoise(uv * pitch);
-            float n = (g - 0.5) * kNormGrain * 0.78 + (stain - 0.5) * kNormNoise * 0.62;
-            return mottle(sigma, n);
-        }
-    }
-
-    if (fam == kFamPlank) {
-        float row = floor(uv.y * pitch);
-        float along = uv.x * 5.0 + hash21(vec2(row, 7.0)) * 3.0;
-        float tone = hash21(vec2(floor(along), row)) - 0.5;
-        float streak = vnoise(vec2(uv.x * 40.0, uv.y * pitch * 8.0)) - 0.5;
-        float n = tone * kNormHash * 0.85 + streak * kNormNoise * 0.53;
-        float jAcross = smoothstep(0.42, 0.5, abs(fract(uv.y * pitch) - 0.5))
-                      * resolved(px, pitch);
-        float jAlong = smoothstep(0.46, 0.5, abs(fract(along) - 0.5))
-                     * resolved(px, 5.0);
-        return mottle(sigma, n) * (1.0 - 0.34 * jAcross - 0.20 * jAlong);
-    }
-
-    if (fam == kFamTile) {
-        vec2 q = uv * pitch;
-        float tone = hash21(floor(q)) - 0.5;
-        vec2 e = abs(fract(q) - 0.5);
-        float grout = smoothstep(0.42, 0.5, max(e.x, e.y)) * resolved(px, pitch);
-        float n = tone * kNormHash * 0.88 + (g - 0.5) * kNormGrain * 0.47;
-        return mottle(sigma, n) * (1.0 - 0.30 * grout);
-    }
-
-    if (fam == kFamRibbed) {
-        float d = resolved(px, pitch);
-        float rib = cos(uv.x * pitch * 6.2831853);
-        float n = rib * kNormRib * 0.90 * d + (g - 0.5) * kNormGrain * 0.44;
-        float trough = smoothstep(-0.2, -0.95, rib) * d;
-        return mottle(sigma, n) * (1.0 - 0.16 * trough);
-    }
-
-    if (fam == kFamTread) {
-        float d = resolved(px, pitch);
-        vec2 q = uv * pitch;
-        q.x += 0.5 * floor(q.y);
-        vec2 f = fract(q) - 0.5;
-        float stud = 1.0 - smoothstep(0.28, 0.40, abs(f.x) + abs(f.y));
-        float n = (stud - kMeanStud) * kNormStud * 0.826 * d
-                + (f.x + f.y) * stud * kNormShade * 0.574 * d
-                + (g - 0.5) * kNormGrain * 0.550;
-        return mottle(sigma, n) * (1.0 - 0.28 * (1.0 - stud) * d);
-    }
-
-    if (fam == kFamRust) {
-        float lo = vnoise(uv * pitch);
-        float hi = vnoise(uv * pitch * 2.85);
-        float mask = smoothstep(0.42, 0.62, lo * 0.65 + hi * 0.35);
-        float n = -(mask - kMeanMask) * kNormMask * 0.92
-                + (g - 0.5) * kNormGrain * 0.55 * (0.45 + 0.85 * mask);
-        return mottle(sigma, n);
-    }
-
-    if (fam == kFamRubble) {
-        float warp = vnoise(uv * 2.3);
-        vec2 q = uv * pitch + warp * 2.5;
-        float chunk = hash21(floor(q)) - 0.5;
-        vec2 e = abs(fract(q) - 0.5);
-        float crack = smoothstep(0.36, 0.5, max(e.x, e.y)) * resolved(px, pitch);
-        float n = chunk * kNormHash * 0.90 + (g - 0.5) * kNormGrain * 0.44;
-        return mottle(sigma, n) * (1.0 - 0.32 * crack);
-    }
-
-    return 1.0;
-}
-
-float surface_height(uint fam, vec2 uv, float pitch, float g, bool isHorizontal) {
-    if (fam == kFamRibbed) {
-        float rib = cos(uv.x * pitch * 6.2831853);
-        float trough = smoothstep(-0.2, -0.95, rib);
-        return rib - 0.5 * trough;
-    }
-    if (fam == kFamTread) {
-        vec2 q = uv * pitch;
-        q.x += 0.5 * floor(q.y);
-        vec2 f = fract(q) - 0.5;
-        float stud = 1.0 - smoothstep(0.28, 0.40, abs(f.x) + abs(f.y));
-        return stud * (1.0 + 0.3 * (f.x + f.y));
-    }
-    if (fam == kFamTile) {
-        vec2 q = uv * pitch;
-        vec2 e = abs(fract(q) - 0.5);
-        float grout = smoothstep(0.42, 0.5, max(e.x, e.y));
-        return -grout;
-    }
-    if (fam == kFamPlank) {
-        float row = floor(uv.y * pitch);
-        float along = uv.x * 5.0 + hash21(vec2(row, 7.0)) * 3.0;
-        float jAcross = smoothstep(0.42, 0.5, abs(fract(uv.y * pitch) - 0.5));
-        float jAlong = smoothstep(0.46, 0.5, abs(fract(along) - 0.5));
-        float streak = vnoise(vec2(uv.x * 40.0, uv.y * pitch * 8.0));
-        return -0.6 * jAcross - 0.4 * jAlong + 0.2 * streak;
-    }
-    if (fam == kFamPlaster) {
-        float stain = vnoise(uv * pitch);
-        if (isHorizontal) {
-            // Плиты пола/потолка: швы по 2-метровой сетке клеток.
-            vec2 slabDist = abs(fract(vWorldPos.xy * 0.5) - 0.5);
-            float slabSeam = smoothstep(0.46, 0.50, max(slabDist.x, slabDist.y));
-            return stain * 0.5 + g * 0.25 - 0.5 * slabSeam;
-        }
-        float s = seam(uv);
-        float h_in_room = fract(vWorldPos.z * 0.5);
-        if (h_in_room < 0.58) {
-            // Нижняя панель: масляная эмаль, облупленная пятнами износа —
-            // скол приподнят кромкой и просажен теллом.
-            float wearArea = smoothstep(0.42, 0.65, vnoise(uv * 1.5));
-            float chipNoise = vnoise(uv * 14.0) * 0.70 + vnoise(uv * 42.0) * 0.30;
-            float peeled = wearArea * smoothstep(0.55, 0.62, chipNoise);
-            return peeled * 0.28 - 0.15 * peeled + (g - 0.5) * 0.16 - 0.28 * s;
-        } else if (h_in_room < 0.66) {
-            // Бортик-отбивка между эмалью и побелкой.
-            float trimRidge = sin((h_in_room - 0.58) / 0.08 * 3.14159265) * 0.35;
-            return trimRidge - 0.20 * s;
-        }
-        // Побелка: мелкое зерно и волосяные трещины.
-        float fineGrit = (g - 0.5) * 0.20 + vnoise(uv * 48.0) * 0.10;
-        float cracks = -0.22 * smoothstep(0.46, 0.52, abs(vnoise(uv * 18.0) - 0.5));
-        return fineGrit + cracks - 0.28 * s;
-    }
-    if (fam == kFamRust) {
-        float lo = vnoise(uv * pitch);
-        float hi = vnoise(uv * pitch * 2.85);
-        float mask = smoothstep(0.42, 0.62, lo * 0.65 + hi * 0.35);
-        return -mask + 0.3 * (g - 0.5) * mask;
-    }
-    if (fam == kFamRubble) {
-        float warp = vnoise(uv * 2.3);
-        vec2 q = uv * pitch + warp * 2.5;
-        float chunk = hash21(floor(q)) - 0.5;
-        vec2 e = abs(fract(q) - 0.5);
-        float crack = smoothstep(0.36, 0.5, max(e.x, e.y));
-        return chunk * (1.0 - crack) - 0.8 * crack;
-    }
-    if (fam == kFamGeneric) {
-        float s = isHorizontal ? 0.0 : seam(uv);
-        return -0.3 * s + 0.1 * g;
-    }
-    return 0.0;
-}
-
-vec2 compute_grad_uv(uint fam, vec2 uv, float pitch, float g, bool isHorizontal) {
-    float eps = 0.005;
-    float h0 = surface_height(fam, uv, pitch, g, isHorizontal);
-    float hu = surface_height(fam, uv + vec2(eps, 0.0), pitch, g, isHorizontal);
-    float hv = surface_height(fam, uv + vec2(0.0, eps), pitch, g, isHorizontal);
-    return vec2(hu - h0, hv - h0) / eps;
-}
-
-vec3 apply_chroma(vec3 albedo, uint id, vec2 uv, float pitch) {
-    float chroma_sig = kMatSurface[id].z;
-    if (chroma_sig > 0.001) {
-        vec3 chroma_axis = kMatChromaAxis[id];
-        float n_chroma = vnoise(uv * pitch * 0.7 + vec2(17.3, 31.7));
-        float z_chroma = (n_chroma - 0.5) * kNormNoise;
-        vec3 chroma_mod = exp(z_chroma * chroma_sig * chroma_axis - 0.5 * chroma_sig * chroma_sig * chroma_axis * chroma_axis);
-        return albedo * chroma_mod;
-    }
-    return albedo;
-}
-
 void main() {
     vec4 p0 = ub.invViewProj * vec4(vNdc, 0.0, 1.0);
     vec4 p1 = ub.invViewProj * vec4(vNdc, 1.0, 1.0);
@@ -771,105 +516,28 @@ void main() {
     }
 
     vWorldPos = ro + rd * h.t;
-    vNormal = h.n;
-    vMat = min(h.mat, 63u);
-    vColor = ub.albedo[vMat].rgb;
+    uint mid = min(h.mat, kMatSurfaceCount - 1u);
+    vec3 baseColor = h.mat < kMatSurfaceCount ? kMatAlbedo[mid] : vec3(1.0, 0.0, 1.0);
     vec3 stain = sub_stain(h.ci, h.sub);
     float stainAmt = max(stain.r, max(stain.g, stain.b));
     if (stainAmt > 0.0)
-        vColor = mix(vColor, stain * 0.85, clamp(stainAmt * 1.2, 0.0, 0.92));
+        baseColor = mix(baseColor, stain * 0.85, clamp(stainAmt * 1.2, 0.0, 0.92));
     vAo = voxel_ao(vWorldPos, h.n);
 
     // Honest depth through the same matrix the raster passes push.
     vec4 clip = pc.viewProj * vec4(vWorldPos, 1.0);
     gl_FragDepth = clamp(clip.z / clip.w, 0.0, 1.0);
 
-    vec3 n_geom = normalize(vNormal);
-
-    vec3 aw = abs(n_geom);
-    vec2 uv = aw.z > 0.5 ? vWorldPos.xy
-            : (aw.x > 0.5 ? vWorldPos.yz : vWorldPos.xz);
-    uv /= 2.0;
-
-    float g = grain(uv);
-    float px = max(fwidth(uv.x), fwidth(uv.y));
-
-    uint mid = min(vMat, kMatSurfaceCount - 1u);
-    uint fam = kMatFamily[mid];
-    float bump = kMatSurface[mid].w;
-
-    bool isHorizontal = (aw.z > 0.7);
-
-    vec3 n = n_geom;
-    if (bump > 0.001) {
-        vec2 grad_uv = compute_grad_uv(fam, uv, kMatSurface[mid].y, g, isHorizontal);
-        vec3 grad_world;
-        if (aw.z > 0.5) {
-            grad_world = vec3(-grad_uv.x * sign(n_geom.z), -grad_uv.y * sign(n_geom.z), 0.0);
-        } else if (aw.x > 0.5) {
-            grad_world = vec3(0.0, -grad_uv.x * sign(n_geom.x), -grad_uv.y * sign(n_geom.x));
-        } else {
-            grad_world = vec3(-grad_uv.x * sign(n_geom.y), 0.0, -grad_uv.y * sign(n_geom.y));
-        }
-        vec3 tilt = bump * grad_world;
-        float tl = length(tilt);
-        if (tl > 0.58) tilt *= 0.58 / tl;
-        n = normalize(n_geom + tilt);
-    }
-
-#ifdef GIGA_ALBEDO_ARRAY
-    const uvec4 texL = ub.texLayer[mid];
-    if (texL.y != 0xFFu) {
-        vec3 mapN = texture(uNormal, vec3(uv * kTexRepeat, float(texL.y))).xyz * 2.0 - 1.0;
-        vec3 dp1 = dFdx(vWorldPos);
-        vec3 dp2 = dFdy(vWorldPos);
-        vec2 duv1 = dFdx(uv * kTexRepeat);
-        vec2 duv2 = dFdy(uv * kTexRepeat);
-
-        vec3 N = normalize(n_geom);
-        vec3 dp2perp = cross(dp2, N);
-        vec3 dp1perp = cross(N, dp1);
-
-        vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
-        vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
-
-        float invmax = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-8));
-        mat3 TBN = mat3(T * invmax, B * invmax, N);
-
-        vec3 n_surf = normalize(TBN * mapN);
-        n = n_surf;
-    }
-#endif
-
-#ifdef GIGA_ALBEDO_ARRAY
-    vec3 albedo;
-    if (texL.x != 0xFFu) {
-        albedo = texture(uAlbedo, vec3(uv * kTexRepeat, float(texL.x))).rgb * vColor;
-    } else {
-        albedo = pow(vColor, vec3(kGamma));
-        albedo *= surface(vMat, uv, aw, px, g);
-        albedo = apply_chroma(albedo, mid, uv, kMatSurface[mid].y);
-    }
-#else
-    vec3 albedo = pow(vColor, vec3(kGamma));
-    albedo *= surface(vMat, uv, aw, px, g);
-    albedo = apply_chroma(albedo, mid, uv, kMatSurface[mid].y);
-#endif
-
-    float roughness = 0.50;
+    MatLook look = material_look(mid, baseColor, vWorldPos, normalize(h.n));
+    vec3 albedo = look.albedo;
+    vec3 n = look.n;
 
     vec3 toCam = pc.camPos.xyz - vWorldPos;
     float d = length(toCam);
     vec3 V = toCam / max(d, 1e-4);
 
-#ifdef GIGA_ALBEDO_ARRAY
-    if (texL.z != 0xFFu) {
-        roughness = texture(uRoughness, vec3(uv * kTexRepeat, float(texL.z))).r;
-    }
-#endif
-
-    float specPow = max(2.0 / (roughness * roughness * roughness * roughness + 1e-4) - 2.0, 1.0);
-    float specIntensity = (1.0 - roughness) * 0.25;
+    float specPow, specIntensity;
+    spec_terms(look.roughness, specPow, specIntensity);
 
     vec3 directDiffuse, directSpec;
 #ifdef GIGA_LIGHT_SAMPLED

@@ -590,12 +590,12 @@ inline constexpr float kMatAlbedoR[kMatCount] = {
     0.000f,  //  6 hub_pad
     0.480f,  //  7 plaster
     0.320f,  //  8 parquet
-    0.380f,  //  9 shop_shutter
-    0.260f,  // 10 lino
-    0.220f,  // 11 factory_wall
-    0.380f,  // 12 tread
-    0.400f,  // 13 rust
-    0.220f,  // 14 rubble
+    0.321f,  //  9 shop_shutter
+    0.079f,  // 10 lino
+    0.194f,  // 11 factory_wall
+    0.328f,  // 12 tread
+    0.343f,  // 13 rust
+    0.175f,  // 14 rubble
     0.130f,  // 15 pipe_metal
     0.250f,  // 16 neon_tube
     0.620f,  // 17 glass
@@ -623,11 +623,11 @@ inline constexpr float kMatAlbedoR[kMatCount] = {
     0.306f,  // 39 rubble_slab_tan
     0.408f,  // 40 rubble_plaster
     0.272f,  // 41 rubble_parquet
-    0.323f,  // 42 rubble_shop_shutter
-    0.221f,  // 43 rubble_lino
-    0.187f,  // 44 rubble_factory_wall
-    0.323f,  // 45 rubble_tread
-    0.340f,  // 46 rubble_rust
+    0.273f,  // 42 rubble_shop_shutter
+    0.067f,  // 43 rubble_lino
+    0.165f,  // 44 rubble_factory_wall
+    0.279f,  // 45 rubble_tread
+    0.292f,  // 46 rubble_rust
     0.111f,  // 47 rubble_pipe_metal
     0.212f,  // 48 rubble_neon_tube
     0.527f,  // 49 rubble_glass
@@ -650,12 +650,12 @@ inline constexpr float kMatAlbedoG[kMatCount] = {
     0.800f,  //  6 hub_pad
     0.440f,  //  7 plaster
     0.200f,  //  8 parquet
-    0.400f,  //  9 shop_shutter
-    0.160f,  // 10 lino
-    0.300f,  // 11 factory_wall
-    0.240f,  // 12 tread
-    0.200f,  // 13 rust
-    0.180f,  // 14 rubble
+    0.338f,  //  9 shop_shutter
+    0.065f,  // 10 lino
+    0.268f,  // 11 factory_wall
+    0.173f,  // 12 tread
+    0.166f,  // 13 rust
+    0.084f,  // 14 rubble
     0.160f,  // 15 pipe_metal
     0.950f,  // 16 neon_tube
     0.700f,  // 17 glass
@@ -683,11 +683,11 @@ inline constexpr float kMatAlbedoG[kMatCount] = {
     0.255f,  // 39 rubble_slab_tan
     0.374f,  // 40 rubble_plaster
     0.170f,  // 41 rubble_parquet
-    0.340f,  // 42 rubble_shop_shutter
-    0.136f,  // 43 rubble_lino
-    0.255f,  // 44 rubble_factory_wall
-    0.204f,  // 45 rubble_tread
-    0.170f,  // 46 rubble_rust
+    0.287f,  // 42 rubble_shop_shutter
+    0.055f,  // 43 rubble_lino
+    0.228f,  // 44 rubble_factory_wall
+    0.147f,  // 45 rubble_tread
+    0.141f,  // 46 rubble_rust
     0.136f,  // 47 rubble_pipe_metal
     0.807f,  // 48 rubble_neon_tube
     0.595f,  // 49 rubble_glass
@@ -710,12 +710,12 @@ inline constexpr float kMatAlbedoB[kMatCount] = {
     0.950f,  //  6 hub_pad
     0.380f,  //  7 plaster
     0.100f,  //  8 parquet
-    0.420f,  //  9 shop_shutter
-    0.120f,  // 10 lino
-    0.220f,  // 11 factory_wall
-    0.150f,  // 12 tread
-    0.080f,  // 13 rust
-    0.140f,  // 14 rubble
+    0.352f,  //  9 shop_shutter
+    0.062f,  // 10 lino
+    0.155f,  // 11 factory_wall
+    0.089f,  // 12 tread
+    0.035f,  // 13 rust
+    0.050f,  // 14 rubble
     0.140f,  // 15 pipe_metal
     0.850f,  // 16 neon_tube
     0.720f,  // 17 glass
@@ -743,11 +743,11 @@ inline constexpr float kMatAlbedoB[kMatCount] = {
     0.187f,  // 39 rubble_slab_tan
     0.323f,  // 40 rubble_plaster
     0.085f,  // 41 rubble_parquet
-    0.357f,  // 42 rubble_shop_shutter
-    0.102f,  // 43 rubble_lino
-    0.187f,  // 44 rubble_factory_wall
-    0.128f,  // 45 rubble_tread
-    0.068f,  // 46 rubble_rust
+    0.299f,  // 42 rubble_shop_shutter
+    0.053f,  // 43 rubble_lino
+    0.132f,  // 44 rubble_factory_wall
+    0.076f,  // 45 rubble_tread
+    0.030f,  // 46 rubble_rust
     0.119f,  // 47 rubble_pipe_metal
     0.722f,  // 48 rubble_neon_tube
     0.612f,  // 49 rubble_glass

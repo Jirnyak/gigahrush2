@@ -3,13 +3,7 @@
 #include "render/mem_tally.h"
 #include "render/vk_buffer.h"
 
-#include <cstdlib>
-#include <cstring>
-
-#include "world/materials.h"
-
 #include <cstdio>
-#include <cstring>
 #include <string>
 #include <vector>
 
@@ -26,15 +20,10 @@ namespace {
 // Зеркало блока MarchUbo в shaders/raymarch.frag (std140): поле здесь без поля там ломает чтение
 struct MarchUbo {
     mat4 invViewProj;
-    vec4 albedo[64];
     vec4 timeParams; // x = timeSec, y = samosborPulse
-    std::uint32_t texLayer[64][4]; // x=albedo, y=normal, z=roughness (0xFF = none)
 };
-// mat4 64 Б + 64 vec4 1024 Б + timeParams 16 Б + 64 uvec4 1024 Б = 2128 Б.
-static_assert(sizeof(MarchUbo) == 2128, "MarchUbo must match the shader block");
-static_assert(kMatCount <= 64, "MarchUbo::albedo[64] overflow");
-static_assert(kMatCount <= sizeof(MarchUbo::albedo) / sizeof(vec4),
-              "материал без цвета: albedo[64] и texLayer[64] — расширять вместе");
+// mat4 64 Б + timeParams 16 Б = 80 Б.
+static_assert(sizeof(MarchUbo) == 80, "MarchUbo must match the shader block");
 
 mat4 mat4_inverse(const mat4& m) {
     const float* a = m.m;
@@ -144,23 +133,8 @@ bool RaymarchPass::init(VulkanDevice& dev, VkRenderPass renderPass,
     texSet_ = materials.texture_descriptor_set();
     textured_ = materials.textured() && texSetLayout_ != VK_NULL_HANDLE &&
                 texSet_ != VK_NULL_HANDLE;
-    texMask_ = materials.textured_materials();
-    normalMask_ = materials.normal_materials();
-    roughnessMask_ = materials.roughness_materials();
 
     if (!create_descriptors(mirror)) return false;
-    for (int f = 0; f < kMaxFramesInFlight; ++f) {
-        for (int eye = 0; eye < kStereoEyes; ++eye) {
-            MarchUbo* u = static_cast<MarchUbo*>(ubo_[f][eye].mapped);
-            for (std::uint32_t i = 0; i < 64; ++i) {
-                const MatTexLayers l = materials.layers_for(i);
-                u->texLayer[i][0] = l.albedo;
-                u->texLayer[i][1] = l.normal;
-                u->texLayer[i][2] = l.roughness;
-                u->texLayer[i][3] = 0u;
-            }
-        }
-    }
     poolGen_ = mirror.pool_generation(); // сеты записаны текущим пулом
     if (!create_half_pass()) return false;
     if (!create_pipeline(renderPass, shaderDir)) return false;
@@ -235,11 +209,6 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
         VK_TRY(vkAllocateDescriptorSets(dev_->device, &hai, &halfSets_[f]));
     }
 
-    // The albedo table is boot-time constant; write it into both UBO slots now
-    // so record() only ever rewrites the matrix.
-    std::uint32_t matCount = 0;
-    const vec3* albedo = material_albedo_table(&matCount);
-
     for (int f = 0; f < kMaxFramesInFlight; ++f) {
       for (int eye = 0; eye < kStereoEyes; ++eye) {
         if (!ubo_[f][eye].create_host_visible(*dev_, sizeof(MarchUbo),
@@ -248,17 +217,6 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
             return false;
         MarchUbo* u = static_cast<MarchUbo*>(ubo_[f][eye].mapped);
         u->invViewProj = mat4_identity();
-        static const bool rubbleDbg =
-            std::getenv("GIGA_RUBBLE_DBG") != nullptr;
-        for (std::uint32_t i = 0; i < 64; ++i) {
-            // Out-of-range material ids must SCREAM, not blend in: a near-white
-            // fallback rendered as believable "dead pixels" in a dark world.
-            vec3 c = i < matCount ? albedo[i] : vec3{1.0f, 0.0f, 1.0f};
-            if (rubbleDbg && i < matCount &&
-                std::strncmp(kMatNames[i], "rubble", 6) == 0)
-                c = vec3{1.0f, 0.0f, 0.8f};
-            u->albedo[i] = vec4{c.x, c.y, c.z, 0.0f};
-        }
 
         VkDescriptorSetAllocateInfo ai{};
         ai.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;

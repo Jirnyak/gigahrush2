@@ -13,8 +13,7 @@ layout(location = 8) in vec2  vUv;   // атлас части модели (И5�
 layout(location = 9) flat in uint vSeed; // вид: зерно палитры (id записи)
 layout(location = 10) flat in uint vLook; // вид: слой атласа | фракция | возраст
 
-#include "material_surface.glsl"
-#include "surface_lib.glsl"
+#include "material_look.glsl"
 
 #define GIGA_VOLUMETRIC_GRID_BINDINGS
 #include "volumetric_fog.glsl"
@@ -37,103 +36,6 @@ layout(push_constant) uniform Push {
 } pc;
 
 layout(location = 0) out vec4 outColor;
-
-const float kGamma = 2.2;
-
-const uint kFamGeneric = 0u;
-const uint kFamPlaster = 1u;
-const uint kFamPlank   = 2u;
-const uint kFamTile    = 3u;
-const uint kFamRibbed  = 4u;
-const uint kFamTread   = 5u;
-const uint kFamRust    = 6u;
-const uint kFamRubble  = 7u;
-const uint kFamSmooth  = 8u;
-
-const float kNormGrain = 6.413;
-const float kNormMask  = 2.293;
-const float kMeanMask  = 0.4497;
-const float kNormRib   = 1.4145;
-
-float surface(uint id, vec2 uv, vec3 aw, float px, float g) {
-    uint fam   = kMatFamily[min(id, kMatSurfaceCount - 1u)];
-    float amp  = kMatSurface[min(id, kMatSurfaceCount - 1u)].x;
-    float pitch= kMatSurface[min(id, kMatSurfaceCount - 1u)].y;
-
-    if (fam == kFamSmooth || id >= 3u) {
-        float n = (g - 0.5) * kNormGrain;
-        return mottle(amp * 0.5, n);
-    }
-    if (fam == kFamRibbed) {
-        float freq = pitch;
-        float rib  = cos(uv.x * freq * 6.2831853) * resolved(px, freq);
-        float z    = rib * kNormRib;
-        return mottle(amp, z);
-    }
-    if (fam == kFamRust) {
-        float lo = vnoise(uv * pitch);
-        float hi = vnoise(uv * pitch * 2.85);
-        float raw = lo * 0.65 + hi * 0.35;
-        float mask = smoothstep(0.42, 0.62, raw);
-        float z = (mask - kMeanMask) * kNormMask;
-        return mottle(amp, z);
-    }
-    float n = (g - 0.5) * kNormGrain;
-    return mottle(amp, n);
-}
-
-// Derivative Normal Perturbation & Bump Mapping
-vec3 construct_perturbed_normal(vec3 n_geom, uint mat_id, vec2 uv, vec3 aw, float px, float g_center) {
-    uint mid = min(mat_id, kMatSurfaceCount - 1u);
-    float bumpScale = kMatSurface[mid].w;
-
-    if (bumpScale < 0.001) {
-        return n_geom;
-    }
-
-    vec3 up = abs(n_geom.y) < 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-    vec3 T = normalize(cross(up, n_geom));
-    vec3 B = cross(n_geom, T);
-
-    const float eps = 0.002;
-    float g0 = grain(uv);
-    float s_right = surface(mat_id, uv + vec2(eps, 0.0), aw, px, g0);
-    float s_left  = surface(mat_id, uv - vec2(eps, 0.0), aw, px, g0);
-    float s_top   = surface(mat_id, uv + vec2(0.0, eps), aw, px, g0);
-    float s_bot   = surface(mat_id, uv - vec2(0.0, eps), aw, px, g0);
-
-    float dSdu = (s_right - s_left) / (2.0 * eps);
-    float dSdv = (s_top - s_bot)   / (2.0 * eps);
-
-    // Residual step discontinuities (floor/fract families in surface()) still
-    // divide by 0.004; cap the tilt so no tap can flip the normal past ~30 deg.
-    vec3 tilt = bumpScale * (dSdu * T + dSdv * B);
-    float tl = length(tilt);
-    if (tl > 0.58) tilt *= 0.58 / tl;
-    vec3 n_perturbed = n_geom - tilt;
-    return normalize(n_perturbed);
-}
-
-// Material-Driven Roughness & Specular Variation
-float compute_prop_roughness(uint mat_id, float g_noise) {
-    uint mid = min(mat_id, kMatSurfaceCount - 1u);
-    uint fam = kMatFamily[mid];
-    float sigma = kMatSurface[mid].x;
-
-    float baseRoughness = 0.50;
-    if (fam == kFamSmooth) {
-        baseRoughness = 0.22 + sigma * 1.5;
-    } else if (fam == kFamRibbed) {
-        baseRoughness = 0.42 + sigma;
-    } else if (fam == kFamRust || fam == kFamRubble) {
-        baseRoughness = 0.82 + sigma * 0.3;
-    } else if (fam == kFamPlaster || fam == kFamPlank) {
-        baseRoughness = 0.65;
-    }
-
-    float microVariation = (g_noise - 0.5) * 0.18;
-    return clamp(baseRoughness + microVariation, 0.05, 0.98);
-}
 
 float compute_animated_emissive(float baseEmissive, uint flickerProfile, vec3 worldPos, float phaseRad, float timeSec, float samosborPulse) {
     if (baseEmissive < 0.001) return 0.0;
@@ -208,40 +110,20 @@ vec3 look_albedo(uint layer) {
 }
 
 void main() {
-    vec3 n_geom = normalize(vNormal);
-
-    // Triplanar UV from world position
-    vec3 aw = abs(n_geom);
-    vec2 uv = aw.z > 0.5 ? vWorldPos.xy
-            : (aw.x > 0.5 ? vWorldPos.yz : vWorldPos.xz);
-    uv /= 2.0;
-
-    float g  = grain(uv);
-    float px = max(fwidth(uv.x), fwidth(uv.y));
-    uint  mid = min(vMat, kMatSurfaceCount - 1u);
-
-    // Apply procedural derivative normal perturbation
-    vec3 n_shading = construct_perturbed_normal(n_geom, vMat, uv, aw, px, g);
-
-    // Procedural albedo
-    vec3 albedo;
+    MatLook look = material_look(vMat, vColor, vWorldPos, normalize(vNormal));
+    vec3 n_shading = look.n;
+    vec3 albedo = look.albedo;
     uint lookLayer = vLook & 0xFFFFu;
-    if (lookLayer != 0u && lookLayer <= kBodyAtlasLayers) {
-        albedo = pow(look_albedo(lookLayer), vec3(kGamma)); // вид тела (И5в+г)
-    } else {
-        albedo = pow(vColor, vec3(kGamma));
-        albedo *= surface(vMat, uv, aw, px, g);
-    }
+    if (lookLayer != 0u && lookLayer <= kBodyAtlasLayers)
+        albedo = pow(look_albedo(lookLayer), vec3(kGamma));
 
     // Lighting vectors
     vec3 toCam = pc.camPos.xyz - vWorldPos;
     float d = length(toCam);
     vec3 V = toCam / max(d, 1e-4);
 
-    // Calibrated material roughness & Blinn-Phong specular
-    float roughness = compute_prop_roughness(vMat, g);
     float specPow, specIntensity;
-    spec_terms(roughness, specPow, specIntensity);
+    spec_terms(look.roughness, specPow, specIntensity);
 
     // Прямой свет — ЕДИНЫЙ цикл по light grid: лампы этажа, фонарик в руке (свет
     // сетки), мобы, трассеры, конусы. [volumetric_fog.glsl]

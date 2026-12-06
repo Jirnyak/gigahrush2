@@ -58,9 +58,6 @@ private:
     VkDescriptorSetLayout texSetLayout_ = VK_NULL_HANDLE; // borrowed, not owned
     VkDescriptorSet texSet_ = VK_NULL_HANDLE;             // borrowed, not owned
     bool textured_ = false;
-    std::uint64_t texMask_ = 0;      // 64 бита: id двойников до 37 (К1-2)
-    std::uint64_t normalMask_ = 0;
-    std::uint64_t roughnessMask_ = 0;
 
     VkRenderPass halfPass_ = VK_NULL_HANDLE;
     VkPipeline halfPipeline_ = VK_NULL_HANDLE;

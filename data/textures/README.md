@@ -15,7 +15,7 @@ unanswerable two years later.**
 >
 > **On disk right now:** **18 `.ktx2` files** — 3 maps (`<id>.ktx2` albedo,
 > `<id>_normal.ktx2`, `<id>_roughness.ktx2`) for the **6 texture sets** listed in
-> [`../textures.csv`](../textures.csv); `kMaterialMaps` binds them to 11 material ids
+> [`../textures.csv`](../textures.csv); material rows name them by `texture_id` — 11 material ids
 > (6 rows of [`../materials.csv`](../materials.csv) plus their 5 loose `rubble_*` twins). Albedo maps use **UASTC LDR 4x4 + Zstandard**
 > (`vkFormat = VK_FORMAT_UNDEFINED`, `supercompressionScheme = 2`); normal and
 > roughness maps are pre-encoded **BC7 UNORM** (`5,592,928` B per file). The 10
@@ -357,14 +357,14 @@ maps**:
 
 Fetched via `python tools/fetch_textures.py --map all`. The engine consumes them via
 `MaterialTextures` (`src/render/material_textures.{h,cpp}`) and `raymarch.frag` (`set 2`,
-guarded by `#ifdef GIGA_ALBEDO_ARRAY`, with 64-bit `texMaskAN` / `texMaskR` bitmasks).
+guarded by `#ifdef GIGA_ALBEDO_ARRAY`): catalog row k is array layer k of every map.
 
 ## Which cell materials these actually cover
 
 `data/materials.csv` now has **26 rows** (`0..25`), plus the loose `rubble_*` twins the
 generator derives after them; mapped via `tools/gen_material_table.py` and
 `data/textures.csv`. The **6 texture sets** in `data/textures.csv` are bound by
-`kMaterialMaps` (generated `src/render/material_table.h`) to the 6 rows below and to
+`texture_id` (generated `kMatTex` in `shaders/material_surface.glsl`) to the 6 rows below and to
 five of their `rubble_*` twins — 11 ids in total:
 
 | `CellType` id | `data/materials.csv` name | bound pack stem |
@@ -379,8 +379,9 @@ five of their `rubble_*` twins — 11 ids in total:
 The other rows in `data/materials.csv` (`0..8` and `15..25`) and the remaining twins
 stay procedural (generated tables of `tools/gen_material_table.py`); the
 10 extra Poly Haven equipment/casing ids from the original 2026-07-29 16-file pack
-are no longer kept in `data/textures/`. `raymarch.frag` checks the 64-bit `texMaskAN`
-and `texMaskR` bitmasks so only bound material IDs sample the texture arrays.
+are no longer kept in `data/textures/`. `material_look()` samples the arrays only for
+ids whose generated `kMatTex` names a catalog row, and divides the photo by its measured
+mean (`kTexMeanLin`), so the row's `albedo_*` stays its mean colour.
 
 Note also what `tools/gen_material_table.py` consumes: `materials.csv` and `textures.csv`
 surface statistics (`lin_r`/`lin_g`/`lin_b`/`lum_std`), while the `.ktx2` files supply
