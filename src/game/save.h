@@ -226,7 +226,7 @@ struct FloorModuleKey {
 };
 
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u; // 'G','H','2','F'
-inline constexpr std::uint32_t kFloorFileVersion = 18u;
+inline constexpr std::uint32_t kFloorFileVersion = 19u;
 inline constexpr std::size_t kFloorHeaderWire = 16;
 
 void floor_file_write(const World& w, int floorNumber,

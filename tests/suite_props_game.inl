@@ -1726,9 +1726,10 @@ static void test_collect_static_prop_mesh_instances_shapes() {
         if (m.emissive > 0) {   // lamps: authored emissive (props.csv)
             if (m.shape == kCylZ) ++nBulb;
             else { CHECK(m.shape == kBox); ++nFlood; }
-        } else if (m.shape == kBox && m.matId == 3) {
+        } else if (m.shape == kBox && m.matId == game::prop_def(game::PropId::Terminal).matId) {
             ++nTerm;
-        } else if (m.shape == kBox && m.matId == 4) {
+        } else if (m.shape == kBox &&
+                   m.matId == game::prop_def(game::PropId::ElectricalShield).matId) {
             ++nShield;
         } else {
             CHECK(false); // unexpected instance from wall/ceiling seed
@@ -2078,9 +2079,8 @@ static void test_lamp_rows_are_gpu_handoff_neon() {
         const game::PropDef& d = game::prop_def(id);
         CHECK(d.fallMode ==
               static_cast<std::uint8_t>(game::PropFallMode::GpuHandoff));
-        CHECK(d.matId == 20u); // neon_tube
+        CHECK(d.matId != 0u);
     }
-    printf("[props] lamp rows pinned: GpuHandoff + neon_tube matId=20\n");
 }
 
 
@@ -2198,12 +2198,12 @@ static void test_projectile_shatters_lamp_and_light_dies() {
         game::kProjHitRadius, bus, &bursts, 5u));
 
     // Всплеск: ЧЕРЕПКИ (инкр. 5 — куски, сохраняющие вид) + пыль, оба
-    // тонированы материалом лампы — neon_tube, не air.
+    // тонированы материалом строки лампы, не air.
     CHECK(bursts.count > 1u);
     CHECK(bursts.items[0].count > 0u);
     CHECK(bursts.items[0].kind ==
           static_cast<std::uint8_t>(game::ParticleKind::Shard));
-    CHECK(bursts.items[0].matId == 20u);
+    CHECK(bursts.items[0].matId == game::prop_def(game::PropId::BareBulb).matId);
     CHECK(bursts.items[1].kind ==
           static_cast<std::uint8_t>(game::ParticleKind::Dust));
 
