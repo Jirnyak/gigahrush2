@@ -2743,7 +2743,6 @@ int main(int argc, char** argv) {
         if (landHub >= 0)
             fastTravel.unlock(currentFloor);
         game::record_floor(ledger, currentFloor);
-        samosbor = game::SamosborState{};
         game::samosbor_sync_floor(
             samosbor, streamer.floor_seed_of(registry, currentFloor),
             currentFloor, simTick);
