@@ -11,16 +11,6 @@ namespace {
 
 constexpr vec3 kOpenColour{0.16f, 0.18f, 0.15f};
 
-void emit_supply_delta(Registry& reg, EventBus* bus, const vec3& pos,
-                       ItemId item, std::int32_t delta) {
-    EventBus* out = bus != nullptr ? bus : reg.ctx().find<EventBus>();
-    if (out == nullptr || delta == 0) return;
-    out->publish(EventType::ContainerSupply,
-                 pack_event_cell(cell_of_metres(pos.x), cell_of_metres(pos.y),
-                                 cell_of_metres(pos.z)),
-                 item_bits(item), static_cast<std::uint32_t>(delta));
-}
-
 std::uint16_t transfer_slot(Registry& reg, Entity box, ItemSlot& src,
                             Inventory& dst, std::uint16_t want,
                             std::int32_t sign, EventBus* bus,
@@ -31,14 +21,24 @@ std::uint16_t transfer_slot(Registry& reg, Entity box, ItemSlot& src,
         n - inventory_give(dst, src.item, n, src.condition));
     if (moved == 0) return 0;
     if (container_lock(reg, box) == kNoCond)
-        emit_supply_delta(reg, bus, pos, src.item,
-                          sign * static_cast<std::int32_t>(moved));
+        publish_item_supply(reg, pos, src.item,
+                            sign * static_cast<std::int32_t>(moved), bus);
     src.count = static_cast<std::uint16_t>(src.count - moved);
     if (src.count == 0) src = ItemSlot{};
     return moved;
 }
 
 } // namespace
+
+void publish_item_supply(Registry& reg, const vec3& pos, ItemId item,
+                         std::int32_t delta, EventBus* bus) {
+    EventBus* out = bus != nullptr ? bus : reg.ctx().find<EventBus>();
+    if (out == nullptr || delta == 0) return;
+    out->publish(EventType::ContainerSupply,
+                 pack_event_cell(cell_of_metres(pos.x), cell_of_metres(pos.y),
+                                 cell_of_metres(pos.z)),
+                 item_bits(item), static_cast<std::uint32_t>(delta));
+}
 
 bool container_mark_opened(Registry& reg, Entity e, Container& c) {
     c.opened = true;

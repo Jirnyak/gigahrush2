@@ -54,8 +54,11 @@ public:
 
     void clear() {
         size_ = 0;
+        ++epoch_;
         for (std::size_t i = 0; i < kEventTypeCount; ++i) cycle_[i] = 0;
     }
+
+    std::uint32_t epoch() const { return epoch_; }
 
     // Events dropped since init() because the ring was full (a tuning signal).
     std::uint64_t dropped() const { return dropped_; }
@@ -71,6 +74,7 @@ private:
     std::size_t size_ = 0;     // live events in the ring this cycle
     std::uint64_t dropped_ = 0;
     std::uint32_t cycle_[kEventTypeCount] = {};
+    std::uint32_t epoch_ = 0;
 };
 
 inline std::uint32_t pack_relation(std::int8_t v) {

@@ -1908,8 +1908,9 @@ int main(int argc, char** argv) {
     game::FactionRelations factionRel = game::kBaseFactionMatrix;
     game::RelationTick relTick{};   // last drain's tallies, for the HUD
     game::BoiTally boiWindow{};
-    game::EventBus bus;
+    game::EventBus& bus = reg.ctx().emplace<game::EventBus>();
     bus.init();
+    std::uint64_t supplyAuditAt = 0;
     game::Chronicle chron;
     chron.init();
     game::NoiseField noiseField;
@@ -3949,6 +3950,15 @@ int main(int argc, char** argv) {
         }
         game::rooms_supply_step(floorRooms, bus);
         bus.clear();
+        // 10 с сима: копия FloorRooms (~4 МиБ) и пересчёт — не каждый тик
+        if (simTick >= supplyAuditAt) {
+            supplyAuditAt = simTick + 10u * static_cast<std::uint64_t>(kSimHz);
+            std::fprintf(stderr,
+                         "[запас] t=%llu сверка: комнат, где события разошлись "
+                         "с пересчётом, %u\n",
+                         static_cast<unsigned long long>(simTick),
+                         game::rooms_supply_drift(floorRooms, reg, activeLayer));
+        }
 
         const auto profNavT0 = prof_now();
         if (nav.step(simTick)) {

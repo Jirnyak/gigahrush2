@@ -588,15 +588,34 @@ Entity spawn_anchor_carrier(Registry& reg, const World& world,
     return carrier;
 }
 
+static void publish_interact_supply(EventBus* bus, const Transform* tr,
+                                    InteractId id, std::int32_t sign) {
+    if (bus == nullptr || tr == nullptr || !interact_valid(id)) return;
+    Event ev;
+    ev.type = EventType::InteractSupply;
+    ev.a = pack_event_cell(cell_of_metres(tr->pos.x), cell_of_metres(tr->pos.y),
+                           cell_of_metres(tr->pos.z));
+    ev.b = static_cast<std::uint32_t>(sign);
+    ev.d = static_cast<std::uint16_t>(id);
+    bus->publish(ev);
+}
+
 Entity attach_prop_interact(Registry& reg, Entity prop, InteractId id)
 {
     if (prop == entt::null || !reg.valid(prop)) return entt::null;
+    const Transform* tr = reg.try_get<Transform>(prop);
+    EventBus* bus = reg.all_of<DynamicBodyTag>(prop) && !reg.all_of<StaticPropTag>(prop)
+                        ? nullptr
+                        : reg.ctx().find<EventBus>();
+    if (const auto* prev = reg.try_get<Interactable>(prop))
+        publish_interact_supply(bus, tr, prev->row, -1);
     if (!interact_valid(id)) {
         reg.remove<Interactable>(prop);
         return prop;
     }
     const InteractDef& d = interact_def(id);
     reg.emplace_or_replace<Interactable>(prop, Interactable{d.kind, true, id});
+    publish_interact_supply(bus, tr, id, +1);
     return prop;
 }
 

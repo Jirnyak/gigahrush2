@@ -309,7 +309,7 @@ static void test_rooms_supply_follows_every_transfer() {
     Registry reg;
     NpcPool pool;
     pool.init();
-    EventBus bus;
+    EventBus& bus = reg.ctx().emplace<EventBus>();
     bus.init();
     FloorRooms& fr = reg.ctx().emplace<FloorRooms>();
     rooms_reset(fr);
@@ -322,6 +322,8 @@ static void test_rooms_supply_follows_every_transfer() {
 
     // Совпадает ли живой запас с полным пересчётом — по всем глаголам.
     const auto in_step = [&]() {
+        rooms_supply_step(fr, bus);
+        bus.clear();
         std::int32_t live[kVerbCount];
         for (std::size_t v = 0; v < kVerbCount; ++v)
             live[v] = fr.room_supply(room)[v];

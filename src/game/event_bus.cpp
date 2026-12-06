@@ -7,6 +7,7 @@ void EventBus::init() {
     // valid so publish() never reallocates. size_ is the live-count high mark.
     ring_.assign(kCapacity, Event{});
     size_ = 0;
+    ++epoch_;
     dropped_ = 0;
     for (std::size_t i = 0; i < kEventTypeCount; ++i) {
         cycle_[i] = 0;

@@ -26,10 +26,8 @@ std::uint64_t rooms_supply_print(const FloorRooms& fr, std::uint32_t& rooms);
 
 FloorRooms* rooms_in_ctx(Registry& reg);
 
-void supply_item_at(Registry& reg, const vec3& pos, ItemId item,
-                    int countDelta);
-
-void supply_interact_at(Registry& reg, const vec3& pos, InteractId id, int sign);
+std::uint32_t rooms_supply_drift(const FloorRooms& fr, Registry& reg,
+                                 LayerId layer);
 
 void rooms_supply_step(FloorRooms& fr, const EventBus& bus);
 

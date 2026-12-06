@@ -122,6 +122,9 @@ struct FloorRooms {
     std::uint32_t overlapCells = 0;
     // Отказы room_declare (пустая композиция, нулевой размер). Гейт: 0.
     std::uint32_t refused = 0;
+    // события шины до пересчёта запаса уже в нём: без отметки они учлись бы дважды
+    std::uint32_t supplyBusEpoch = 0;
+    std::uint32_t supplyBusFrom = 0;
 
     [[nodiscard]] std::size_t size() const noexcept { return features.size(); }
     [[nodiscard]] bool empty() const noexcept { return features.empty(); }

@@ -1,5 +1,7 @@
 #include "game/room_supply.h"
 
+#include <algorithm>
+
 #include "game/container.h"
 #include "game/event_bus.h"
 #include "game/item_table.h"
@@ -45,6 +47,10 @@ void supply_add_interact(FloorRooms& fr, RoomId room, InteractId id, int sign) {
 }
 
 void rooms_supply_rebuild(FloorRooms& fr, Registry& reg, LayerId layer) {
+    if (const EventBus* bus = reg.ctx().find<EventBus>()) {
+        fr.supplyBusEpoch = bus->epoch();
+        fr.supplyBusFrom = static_cast<std::uint32_t>(bus->size());
+    }
     fr.supplies.assign(1, {}); // слот 0: дефолтное нулевое предложение
     for (auto& rec : fr.records) rec.supplyIdx = 0;
 
@@ -93,21 +99,27 @@ FloorRooms* rooms_in_ctx(Registry& reg) {
     return reg.ctx().find<FloorRooms>();
 }
 
-void supply_item_at(Registry& reg, const vec3& pos, ItemId item,
-                    int countDelta) {
-    if (FloorRooms* fr = rooms_in_ctx(reg))
-        supply_add_item(*fr, room_at_pos(*fr, pos), item, countDelta);
-}
-
-void supply_interact_at(Registry& reg, const vec3& pos, InteractId id, int sign) {
-    if (FloorRooms* fr = rooms_in_ctx(reg))
-        supply_add_interact(*fr, room_at_pos(*fr, pos), id, sign);
+std::uint32_t rooms_supply_drift(const FloorRooms& fr, Registry& reg,
+                                 LayerId layer) {
+    FloorRooms truth = fr;
+    rooms_supply_rebuild(truth, reg, layer);
+    std::uint32_t rooms = 0;
+    for (std::size_t i = 0; i < fr.records.size(); ++i) {
+        const RoomId id = static_cast<RoomId>(i + 1);
+        const auto a = fr.room_supply(id);
+        const auto b = truth.room_supply(id);
+        if (!std::equal(a.begin(), a.end(), b.begin())) ++rooms;
+    }
+    return rooms;
 }
 
 void rooms_supply_step(FloorRooms& fr, const EventBus& bus) {
     const std::size_t n = bus.size();
     const Event* batch = bus.events();
-    for (std::size_t i = 0; i < n; ++i) {
+    const std::size_t from =
+        fr.supplyBusEpoch == bus.epoch() ? fr.supplyBusFrom : 0u;
+    fr.supplyBusFrom = 0;
+    for (std::size_t i = from; i < n; ++i) {
         const Event& ev = batch[i];
         switch (ev.type) {
             case EventType::PropDetached: {

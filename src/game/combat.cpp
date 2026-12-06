@@ -411,8 +411,8 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                     const std::uint16_t left =
                         inventory_give(lootBox.inv, id, count, cond);
                     if (bodyTr != nullptr && left < count)
-                        supply_item_at(reg, bodyPos, id,
-                                       static_cast<int>(count - left));
+                        publish_item_supply(reg, bodyPos, id,
+                                            static_cast<int>(count - left));
                     return left;
                 };
                 auto push_cell_containers = [&](ItemId id, std::uint16_t count,
@@ -432,8 +432,8 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                         const std::uint16_t before = left;
                         left = inventory_give(c.inv, id, left, cond);
                         if (left < before)
-                            supply_item_at(reg, ct.pos, id,
-                                           static_cast<int>(before - left));
+                            publish_item_supply(reg, ct.pos, id,
+                                                static_cast<int>(before - left));
                     }
                     return left;
                 };
