@@ -20,8 +20,8 @@
 #include <unordered_map>
 #include <vector>
 
-#include "imgui.h"
-#include "imgui_impl_sdl3.h"
+#include <imgui.h>
+#include <imgui_impl_sdl3.h>
 
 #include "app/app_paths.h"
 #include "app/console_ui.h"

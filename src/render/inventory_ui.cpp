@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <cstring>
 
-#include "imgui.h"
+#include <imgui.h>
 
 #include "core/rng.h"
 #include "game/craft.h"

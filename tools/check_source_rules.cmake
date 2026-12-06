@@ -1281,6 +1281,45 @@ foreach(_fm IN LISTS _floor_module_files)
     endforeach()
 endforeach()
 
+# ---- Rule: ОДНА ФОРМА ВКЛЮЧЕНИЯ (S35 п.9, гайка Г5) ---------------------------
+# Кавычки — только проект и только «"<каталог>/…"»; угловые скобки — только чужое и
+# не вправе назвать проектный каталог; «..» запрещено. Иначе `<game/x.h>`, `"../game/x.h"`
+# и голое `"x.h"` пробивают и лестницу, и окна модулей: их гейты читают каталог из пути.
+# В tests/ кавычками законно и имя соседнего `.inl` — сюита собирается включением.
+set(_inc_dirs "core|world|ecs|sim|game|app|render|input|audio")
+file(GLOB_RECURSE _inc_files
+    "${GIGA_ROOT}/src/*.cpp" "${GIGA_ROOT}/src/*.h" "${GIGA_ROOT}/src/*.inl"
+    "${GIGA_ROOT}/tests/*.cpp" "${GIGA_ROOT}/tests/*.h" "${GIGA_ROOT}/tests/*.inl"
+    "${GIGA_ROOT}/tools/*.cpp")
+set(_inc_seen 0)
+foreach(_file IN LISTS _inc_files)
+    file(RELATIVE_PATH _rel "${GIGA_ROOT}" "${_file}")
+    file(STRINGS "${_file}" _incs REGEX "^[ \t]*#[ \t]*include" ENCODING UTF-8)
+    foreach(_l IN LISTS _incs)
+        math(EXPR _inc_seen "${_inc_seen} + 1")
+        set(_bad "")
+        if(_l MATCHES "\\.\\.")
+            set(_bad "«..» в пути включения")
+        elseif(_l MATCHES "^[ \t]*#[ \t]*include[ \t]*<(${_inc_dirs})/")
+            set(_bad "проектный каталог в угловых скобках — пиши \"<каталог>/…\"")
+        elseif(_l MATCHES "^[ \t]*#[ \t]*include[ \t]*\"")
+            if(NOT _l MATCHES "^[ \t]*#[ \t]*include[ \t]*\"(${_inc_dirs})/[A-Za-z0-9_/]+\\.(h|inl)\"")
+                if(NOT (_rel MATCHES "^tests/" AND _l MATCHES "^[ \t]*#[ \t]*include[ \t]*\"[A-Za-z0-9_]+\\.inl\""))
+                    set(_bad "кавычки — только проект в форме \"<каталог>/…\", чужое — в угловых скобках")
+                endif()
+            endif()
+        endif()
+        if(NOT _bad STREQUAL "")
+            string(STRIP "${_l}" _ls)
+            list(APPEND GIGA_FAILURES "${_rel}: ${_bad}: ${_ls}")
+        endif()
+    endforeach()
+endforeach()
+if(_inc_seen LESS 500)
+    list(APPEND GIGA_FAILURES "правило формы включения: строк #include ${_inc_seen} — разбор ослеп")
+endif()
+message("GIGA_INCLUDE_FORM lines=${_inc_seen}")
+
 # ---- Rule 8: incomplete toroidal triple (AGENTS.md: x/y/z wrap) -------------
 # The world wraps on all three axes, and the failure mode this rule exists for
 # is PARTIAL wrapping: a distance computed with wrap_delta_f on two axes and a

@@ -1,6 +1,6 @@
 #include "render/journal_ui.h"
 
-#include "imgui.h"
+#include <imgui.h>
 
 namespace giga {
 
