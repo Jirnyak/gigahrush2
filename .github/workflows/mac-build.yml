@@ -39,7 +39,7 @@ jobs:
         id: ctest
         continue-on-error: true
         run: |
-          ctest --test-dir build --output-on-failure -E "medium_test|verlet_test"
+          ctest --test-dir build --output-on-failure --no-tests=error -E "medium_test|verlet_test"
 
       - name: Package
         run: |

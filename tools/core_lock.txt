@@ -1,0 +1,26 @@
+# ЗАМОК ЯДРА (CANON S35 п.9; гейт ctest core_lock). Строка — «путь отпечаток» (sha256).
+# Целиком запирается файл класса core, чья система стоит; у таблицы запирается ШАПКА
+# («путь.csv#header» — отпечаток первой строки): форма заперта, строки открыты.
+# Строку печатает правящая дверь:
+#   cmake -DGIGA_ROOT=. -DGIGA_LOCK_PRINT=<путь или путь.csv#header> -P tools/check_core_lock.cmake
+# Запереть новый файл может любой шаг. Снять или переписать строку — только отдельный шаг,
+# трогающий один этот файл, со словом владельца в теле коммита; тем же шагом, что и правка
+# запертого файла, — красный.
+
+data/conditions.csv#header bd0ee4560b6709297129f249671863060e312038c171b3d91adde2690545ad34
+data/containers.csv#header b542723eb7c035fdf9d9b5eebabd24fad0b7c29ae59d5d74226e3204dcafebe9
+data/craft_axes.csv#header f8af474752ee617321d2936629f72c9e9486878a834c708c5bd4ef2a12f03e98
+data/craft_recipes.csv#header fbf4755fba8f1bf973e46892cd5eaab54cc645f5f4555635dbb4e84f635b8a35
+data/dialogue_answers.csv#header c073e18e97b1715d4a96dcf4ab2697116a5688bcf42825425dd7a54ad4cfeaa1
+data/dialogue_entries.csv#header cf75dd69a02b7e6e828a4f4b07509df7d75b634c9ce4b992fc320cba0aad427f
+data/lights.csv#header 4ec6e6bb8002a6c00b3512f5b1d3cc52ea3743797ce7908625be5e585cd9d11d
+data/loot_profiles.csv#header c63145d4603a62bd120a0a8f1eb0c19a543e622feab8c11757ecb1462f55fc6e
+data/quests.csv#header 0f9d539f4ee599e37fe7f0d1daf3db323aaa0d85a0a824fc3ecb41834c14716e
+data/speech_lines.csv#header 8e97fe25a7cfb7376cc6d06c01f3ca7cd6b2ff9f5f8319d986f19fd9cf03b2bc
+data/transitions.csv#header 4c1d9b21a3a8d8a078848726e0e075e8194077018bc27ee6ea174c1c359fe8fb
+src/core/po2.h 090b1a35a7eb352a81938bb0f403b1417bf3357be24bea8a3d01a80ac327e6b7
+src/core/rng.h 87200e82eda4f4cf68dfcf45f87771939b711eac922b92b0e843150d101a9165
+src/core/row_law.h 422ca8c6021d1307bda9e31ffa0d0643725e6340a0052106b2caf115e77741ab
+src/core/table_guard.h e13ed85bf94dfd938f887e2053f87f799623c8556fe1a248b3f7939740ada8e2
+src/core/tick.h b176d540ead014d40baf198ccc3484667f8be047f8e0b60e46938009b550ad31
+src/core/wrap.h 6b1dac528e0579f2f5e51ea46f776798b3a25747a2513a805e77a608a540ba34

@@ -897,6 +897,16 @@ if(GIGA_BUILD_TESTS)
         PASS_REGULAR_EXPRESSION
         "GIGA_LADDER=PASS files=[0-9][0-9][0-9]+ modules=[0-9][0-9]+ wall=0 up=[0-9]+ cycle=[0-9]+ faction=[0-9]+ hcycle=0 scycle=0")
 
+    # Класс каждого файла, отпечатки запертых файлов ядра и шапок таблиц, потолки против HEAD.
+    # Числа пинятся диапазоном: точный счёт краснел бы на каждом новом файле и замке;
+    # регексп сторожит, что прибор не ослеп (файлов сотни, замков не ноль, git на месте).
+    add_test(NAME core_lock
+        COMMAND ${CMAKE_COMMAND} -DGIGA_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_core_lock.cmake)
+    set_tests_properties(core_lock PROPERTIES
+        PASS_REGULAR_EXPRESSION
+        "GIGA_CORE_LOCK=PASS files=[0-9][0-9][0-9]+ rules=[0-9][0-9]+ core=[0-9][0-9]+ open=[0-9][0-9]+ shell=[0-9][0-9]+ gen=[0-9][0-9]+ locked=[1-9][0-9]* ratchets=[0-9]+ writers=[0-9]+ git=(on|merge|shallow)")
+
     # Honest crowd benchmark: real floor + 16k wandering agents + real physics.
     # An executable, not a ctest (it measures, it doesn't pass/fail). Runs at the
     # global Release -O3 so the numbers reflect an optimized build. Threads come

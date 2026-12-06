@@ -116,7 +116,7 @@ jobs:
         id: ctest
         continue-on-error: true
         shell: cmd
-        run: ctest --test-dir build-win --output-on-failure -E "medium_test|verlet_test"
+        run: ctest --test-dir build-win --output-on-failure --no-tests=error -E "medium_test|verlet_test"
 
       - name: Package
         shell: pwsh

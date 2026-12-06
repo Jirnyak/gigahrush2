@@ -60,7 +60,7 @@ cmake --build "%BUILD%" --parallel || (
 
 if /i "%OPT2%"=="notest" goto :done
 echo [giga] Testing
-ctest --test-dir "%BUILD%" --output-on-failure || (
+ctest --test-dir "%BUILD%" --output-on-failure --no-tests=error || (
     echo [giga] TESTS FAILED & goto :fail
 )
 
