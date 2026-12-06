@@ -1,6 +1,7 @@
 #include "game/sound_field.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <limits>
 
@@ -137,11 +138,6 @@ inline vec3 cell_center(int x, int y, int z) noexcept {
     return vec3{(static_cast<float>(x) + 0.5f) * kCellSize,
                 (static_cast<float>(y) + 0.5f) * kCellSize,
                 (static_cast<float>(z) + 0.5f) * kCellSize};
-}
-
-inline float torus_dist(const vec3& a, const vec3& b) noexcept {
-    const vec3 d = wrap_delta3(a, b, kWorldExtent);
-    return std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
 }
 
 inline std::uint64_t byte_nonzero_msb(std::uint64_t t) noexcept {
@@ -449,8 +445,10 @@ const SoundSpreadSlot& ensure_noise_spread(const SoundField& sf,
         n.radius * std::max(hearingMult, 1.5f), kAcousticMaxSpreadM);
     if (slot.noiseId == n.id && slot.graphEpoch == sf.epoch &&
         slot.maxBudgetM >= budget) {
+        ++sf.stats.noiseHits;
         return slot;
     }
+    ++sf.stats.noiseRuns;
     const vec3 srcPos{n.x, n.y, n.z};
     slot.noiseId = n.id;
     slot.graphEpoch = sf.epoch;
@@ -477,9 +475,11 @@ const SoundPointSlot& ensure_point_spread(const SoundField& sf,
         if (s.graphEpoch == sf.epoch && s.cellIdx == ci &&
             s.radiusCm >= radCm &&
             wrap_dist2(s.srcPos, srcW, kWorldExtent) <= 0.0625f) {
+            ++sf.stats.pointHits;
             return s;
         }
     }
+    ++sf.stats.pointRuns;
 
     SoundPointSlot& slot = sc.pointSlots[sc.pointCursor];
     sc.pointCursor = (sc.pointCursor + 1u) % kSoundPointSlots;
@@ -1426,24 +1426,21 @@ std::uint16_t sound_field_node_at(const SoundField& sf, const vec3& pos) {
     return best;
 }
 
-SoundEval sound_eval_noise(const SoundField& sf, const MacroGrid& grid,
-                           const SubField<CellType>* subMat, const Noise& n,
-                           const vec3& listenerPos, float hearingMult) {
-    if (n.id == 0u || !(hearingMult > 0.0f) || !(n.radius > 0.0f))
-        return SoundEval{};
-    const vec3 srcPos{n.x, n.y, n.z};
-    if (!sf.built() || !sf.cache)
-        return sound_eval_point(sf, grid, subMat, srcPos, listenerPos, n.radius,
-                                hearingMult);
-    const SoundSpreadSlot& slot = ensure_noise_spread(sf, n, hearingMult);
-    return eval_with_spread(sf, grid, subMat, srcPos, listenerPos, n.radius,
-                            hearingMult, slot.srcNode, slot.table);
+namespace {
+
+void note_eval(const SoundField& sf,
+               std::chrono::steady_clock::time_point t0) noexcept {
+    ++sf.stats.evals;
+    sf.stats.evalNs += static_cast<std::uint64_t>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now() - t0)
+            .count());
 }
 
-SoundEval sound_eval_point(const SoundField& sf, const MacroGrid& grid,
-                           const SubField<CellType>* subMat,
-                           const vec3& srcPos, const vec3& listenerPos,
-                           float radiusM, float hearingMult) {
+SoundEval eval_point_impl(const SoundField& sf, const MacroGrid& grid,
+                          const SubField<CellType>* subMat,
+                          const vec3& srcPos, const vec3& listenerPos,
+                          float radiusM, float hearingMult) {
     if (!(hearingMult > 0.0f) || !(radiusM > 0.0f)) return SoundEval{};
     if (sf.built() && sf.cache) {
         const SoundPointSlot& slot =
@@ -1470,6 +1467,45 @@ SoundEval sound_eval_point(const SoundField& sf, const MacroGrid& grid,
         const float denom = rListen > 0.1f ? rListen : 0.1f;
         out.gain01 = std::clamp(1.0f - out.effectiveDistM / denom, 0.0f, 1.0f);
     }
+    return out;
+}
+
+} // namespace
+
+SoundEval sound_eval_noise(const SoundField& sf, const MacroGrid& grid,
+                           const SubField<CellType>* subMat, const Noise& n,
+                           const vec3& listenerPos, float hearingMult) {
+    if (n.id == 0u || !(hearingMult > 0.0f) || !(n.radius > 0.0f))
+        return SoundEval{};
+    const auto t0 = std::chrono::steady_clock::now();
+    const vec3 srcPos{n.x, n.y, n.z};
+    SoundEval out{};
+    if (!sf.built() || !sf.cache) {
+        out = eval_point_impl(sf, grid, subMat, srcPos, listenerPos, n.radius,
+                              hearingMult);
+    } else {
+        const SoundSpreadSlot& slot = ensure_noise_spread(sf, n, hearingMult);
+        out = eval_with_spread(sf, grid, subMat, srcPos, listenerPos, n.radius,
+                               hearingMult, slot.srcNode, slot.table);
+    }
+    note_eval(sf, t0);
+    return out;
+}
+
+SoundEval sound_eval_point(const SoundField& sf, const MacroGrid& grid,
+                           const SubField<CellType>* subMat,
+                           const vec3& srcPos, const vec3& listenerPos,
+                           float radiusM, float hearingMult) {
+    const auto t0 = std::chrono::steady_clock::now();
+    const SoundEval out =
+        eval_point_impl(sf, grid, subMat, srcPos, listenerPos, radiusM, hearingMult);
+    note_eval(sf, t0);
+    return out;
+}
+
+SoundFieldStats sound_field_stats_take(const SoundField& sf) {
+    const SoundFieldStats out = sf.stats;
+    sf.stats = SoundFieldStats{};
     return out;
 }
 

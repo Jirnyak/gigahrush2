@@ -3965,6 +3965,14 @@ int main(int argc, char** argv) {
                          static_cast<unsigned long long>(simTick),
                          game::rooms_supply_drift(floorRooms, reg, activeLayer),
                          supplyMoved);
+            const game::SoundFieldStats ss =
+                game::sound_field_stats_take(nav.sound_field());
+            std::fprintf(stderr,
+                         "[звук] t=%llu за 10 с: оценок слуха %u, %.2f мс; "
+                         "Дейкстра шумов %u (из кеша %u), точек %u (из кеша %u)\n",
+                         static_cast<unsigned long long>(simTick), ss.evals,
+                         static_cast<double>(ss.evalNs) * 1.0e-6, ss.noiseRuns,
+                         ss.noiseHits, ss.pointRuns, ss.pointHits);
         }
 
         const auto profNavT0 = prof_now();

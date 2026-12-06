@@ -88,6 +88,15 @@ struct SoundNode {
 
 struct SoundSpreadCache;
 
+struct SoundFieldStats {
+    std::uint32_t evals = 0;
+    std::uint32_t noiseRuns = 0;
+    std::uint32_t noiseHits = 0;
+    std::uint32_t pointRuns = 0;
+    std::uint32_t pointHits = 0;
+    std::uint64_t evalNs = 0;
+};
+
 struct SoundField {
     std::vector<std::uint16_t> cellNode;
     std::vector<SoundNode> nodes;
@@ -109,6 +118,7 @@ struct SoundField {
 
     std::uint64_t epoch = 1;
     mutable std::unique_ptr<SoundSpreadCache> cache;
+    mutable SoundFieldStats stats{};
 
     SoundField();
     ~SoundField();
@@ -160,6 +170,8 @@ SoundEval sound_eval_point(const SoundField& sf, const MacroGrid& grid,
                            const SubField<CellType>* subMat,
                            const vec3& srcPos, const vec3& listenerPos,
                            float radiusM, float hearingMult);
+
+SoundFieldStats sound_field_stats_take(const SoundField& sf);
 
 const Noise* sound_loudest_heard(const SoundField& sf, const MacroGrid& grid,
                                  const SubField<CellType>* subMat,
