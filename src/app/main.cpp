@@ -6710,7 +6710,11 @@ int main(int argc, char** argv) {
                     }
                 }
                 const auto profPhysT0 = prof_now();
-                physics_step(reg, stack, kSimDt);
+                if (const std::uint32_t bad = physics_step(reg, stack, kSimDt))
+                    std::fprintf(stderr,
+                                 "[физика] t=%llu тел с не конечной позицией или "
+                                 "скоростью: %u — обнулены\n",
+                                 static_cast<unsigned long long>(simTick), bad);
                 prof_add(kProfPhysics, profPhysT0);
                 game::gait_step(reg, stack, activeLayer, kSimDt);
                 if (reg.valid(player)) {

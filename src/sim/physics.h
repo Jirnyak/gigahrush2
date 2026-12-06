@@ -14,8 +14,8 @@ struct PhysicsParams {
 };
 
 // Advance all dynamic entities by dt seconds against their layers.
-void physics_step(Registry& reg, LevelStack& stack, float dt,
-                  const PhysicsParams& params = {});
+std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
+                           const PhysicsParams& params = {});
 
 // True if the AABB centered at `pos` overlaps any solid sub-voxel in `world`.
 // Exposed for tests and for gameplay queries (line-of-fire, placement checks).

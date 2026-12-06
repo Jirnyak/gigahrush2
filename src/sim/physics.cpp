@@ -28,11 +28,6 @@ bool aabb_overlaps_solid(const World& world, vec3 pos, vec3 half) {
 }
 
 bool aabb_overlaps_solid(const MacroGrid& grid, vec3 pos, vec3 half) {
-    if (!std::isfinite(pos.x) || !std::isfinite(pos.y) ||
-        !std::isfinite(pos.z) || !std::isfinite(half.x) ||
-        !std::isfinite(half.y) || !std::isfinite(half.z) ||
-        half.x < 0.0f || half.y < 0.0f || half.z < 0.0f)
-        return false;
     // Voxel range the box covers on each axis.
     const int x0 = floor_div(pos.x - half.x, kVoxelSize);
     const int x1 = floor_div(pos.x + half.x, kVoxelSize);
@@ -147,7 +142,7 @@ int support_gap_sub(const World& world, vec3 centre, vec3 half) {
 namespace {
 
 bool sweep_axis(const World& w, vec3& pos, vec3 half, int comp, float delta) {
-    if (delta == 0.0f || !std::isfinite(delta)) return false;
+    if (delta == 0.0f) return false;
     float* p = (comp == 0) ? &pos.x : (comp == 1) ? &pos.y : &pos.z;
     const float old = *p;
     const float dist = std::fabs(delta);
@@ -312,16 +307,12 @@ Unstick unstick_step(const World& w, vec3& pos, const vec3& half,
 
 } // namespace
 
-void physics_step(Registry& reg, LevelStack& stack, float dt,
-                  const PhysicsParams& params) {
-    if (!(dt > 0.0f) || !std::isfinite(dt)) return;
-    const float maxStep =
-        (params.maxStep > 0.0f && std::isfinite(params.maxStep))
-            ? params.maxStep
-            : kSimDt;
-    const int maxSubsteps = std::max(1, params.maxSubsteps);
+std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
+                           const PhysicsParams& params) {
+    std::uint32_t nonFinite = 0;
+    if (dt <= 0.0f) return nonFinite;
     int steps = std::clamp(
-        static_cast<int>(std::ceil(dt / maxStep)), 1, maxSubsteps);
+        static_cast<int>(std::ceil(dt / params.maxStep)), 1, params.maxSubsteps);
     float h = dt / static_cast<float>(steps);
 
     auto view = reg.view<Transform, Velocity>(entt::exclude<SelfIntegrating>);
@@ -330,6 +321,14 @@ void physics_step(Registry& reg, LevelStack& stack, float dt,
             auto& tr = view.get<Transform>(e);
             auto& vel = view.get<Velocity>(e);
             if (!stack.valid(tr.layer)) continue;
+            // NaN, пропущенный сюда, кастуется во float→int вокселя (UB) и тихо застревает в свипе
+            if (s == 0 && !(std::isfinite(tr.pos.x) && std::isfinite(tr.pos.y) &&
+                            std::isfinite(tr.pos.z) && std::isfinite(vel.v.x) &&
+                            std::isfinite(vel.v.y) && std::isfinite(vel.v.z))) {
+                ++nonFinite;
+                tr.pos = wrap_pos(tr.pos, kWorldExtent);
+                vel.v = vec3{0.0f, 0.0f, 0.0f};
+            }
             World& w = stack.layer(tr.layer);
 
             if (reg.all_of<NoClip>(e)) {
@@ -511,6 +510,7 @@ void physics_step(Registry& reg, LevelStack& stack, float dt,
 
         }
     }
+    return nonFinite;
 }
 
 
