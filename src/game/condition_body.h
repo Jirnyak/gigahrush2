@@ -9,11 +9,14 @@
 namespace giga::game {
 
 class NpcPool;
+struct SamosborState;
 
 struct BodyView {
     const Registry* reg = nullptr;
     const NpcPool* pool = nullptr;
     const std::uint64_t* tick = nullptr;
+    const std::uint32_t* liveLayer = nullptr;
+    const SamosborState* samosbor = nullptr;
 };
 
 bool body_answer(const BodyView& v, const CondAtom& a, Entity who, ItemId ctxItem,

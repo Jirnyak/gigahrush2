@@ -12,8 +12,17 @@ enum class CondAtomKind : std::uint8_t {
     None = 0,
     Bag,
     Attr,
+    Level,
+    Perk,
+    Worn,
+    Faction,
+    Room,
+    Offers,
+    Samosbor,
     // граница ярусов: ниже — вопросы ступени тел, выше — ступени фракций; генератор режет по ней
     BodyRungEnd,
+    Relation,
+    Deed,
     Count
 };
 
@@ -31,7 +40,7 @@ struct CondAtom {
     CondAtomKind kind = CondAtomKind::None;
     CondRole role = CondRole::Self;
     bool negate = false;
-    std::uint8_t attr = 0;
+    std::uint8_t arg = 0;
     std::int32_t n = 0;
     ObjectRef obj{};
 };
@@ -39,8 +48,8 @@ static_assert(sizeof(CondAtom) == 16);
 
 inline constexpr std::size_t kCondAtomsMax = 4;
 
-// порог `@n` — «сколько» читателя (желания); литерал 0 у bag генератор отказывает, путаницы нет
-inline constexpr std::int32_t kCondNFromCtx = 0;
+// порог `@n` — «сколько» читателя; сентинель — последнее значение: порог 0 законен (отношение ≥ 0)
+inline constexpr std::int32_t kCondNFromCtx = INT32_MAX;
 
 struct CondDef {
     CondAtom atoms[kCondAtomsMax];

@@ -2207,7 +2207,9 @@ int main(int argc, char** argv) {
     std::uint32_t samosborCycles = 0;
     std::int16_t samosborDamage = 0;
     game::CondView condView;
-    condView.body = {&reg, &pool, &simTick};
+    condView.body = {&reg, &pool, &simTick, nullptr, &samosbor};
+    condView.chron = &chron;
+    condView.rel = &factionRel;
     game::SaveState runState;
     char rumourLine[160] = {};
     std::uint64_t rumourAt = 0;
@@ -2701,6 +2703,7 @@ int main(int argc, char** argv) {
     };
 
     LayerId activeLayer = reg.get<Transform>(player).layer;
+    condView.body.liveLayer = &activeLayer;
     auto land_armed_autosave = [&]() {
         // Недолетевший автосейв прошлой поездки ложится до записи этажа: иначе снимок встретит этаж новее себя
         if (!rideAutosaveArmed) return;
@@ -5679,6 +5682,101 @@ int main(int argc, char** argv) {
                                      static_cast<unsigned long long>(xp1),
                                      static_cast<unsigned long long>(xp1 - shotZhelanieXp0),
                                      shotZhelanieXpWant);
+                    } else if (!shotActionConsumed && shotAction == "atomy" &&
+                               shotFramesSeen >= 450) {
+                        shotActionConsumed = true;
+                        using game::CondAtomKind;
+                        auto ask = [&](CondAtomKind k, Entity e, std::uint8_t arg,
+                                       std::uint32_t row, std::int32_t& out) {
+                            game::CondAtom a;
+                            a.kind = k;
+                            a.role = game::CondRole::Partner;
+                            a.arg = arg;
+                            if (row != 0) a.obj = {game::ObjectKind::Item, 0, 0, row};
+                            return game::cond_ask({.view = &condView, .self = player, .partner = e},
+                                                  a, out);
+                        };
+                        std::uint32_t bodies = 0, levelSum = 0, levelMax = 0, perks = 0;
+                        std::uint32_t wornBodies = 0, wornSeen = 0;
+                        std::uint32_t fac[game::kFactionCount] = {}, room[2] = {};
+                        std::uint32_t offers[game::kVerbCount] = {};
+                        std::uint32_t phase[4] = {}, relB[5] = {}, relNo = 0;
+                        constexpr game::VerbId kDeedVerbs[] = {game::kVerbKill, game::kVerbStrike,
+                                                               game::kVerbRob, game::kVerbHeal,
+                                                               game::kVerbToilet};
+                        std::uint32_t deedBodies[5] = {}, deedSum[5] = {};
+                        for (auto pe : reg.view<game::NpcRef, game::RpgStats, Transform>()) {
+                            if (reg.get<Transform>(pe).layer != activeLayer || pe == player) continue;
+                            if (reg.any_of<game::Dead, game::Corpse>(pe)) continue;
+                            ++bodies;
+                            std::int32_t v = 0;
+                            if (ask(CondAtomKind::Level, pe, 0, 0, v)) {
+                                levelSum += static_cast<std::uint32_t>(v);
+                                if (static_cast<std::uint32_t>(v) > levelMax)
+                                    levelMax = static_cast<std::uint32_t>(v);
+                            }
+                            for (game::PerkId p = 0; p < game::kPerkCount; ++p)
+                                if (ask(CondAtomKind::Perk, pe, p, 0, v)) perks += static_cast<std::uint32_t>(v);
+                            if (const auto* eq = reg.try_get<game::Equipped>(pe)) {
+                                const game::Inventory& inv = pool.inventory(reg.get<game::NpcRef>(pe).id);
+                                for (const game::EquipSlot sl : {game::EquipSlot::Weapon,
+                                                                 game::EquipSlot::Armor,
+                                                                 game::EquipSlot::Tool}) {
+                                    const game::ItemId it = game::equipped_item(inv, *eq, sl);
+                                    if (!game::item_valid(it)) continue;
+                                    ++wornBodies;
+                                    if (ask(CondAtomKind::Worn, pe, 0, game::item_row(it), v) && v >= 1)
+                                        ++wornSeen;
+                                }
+                            }
+                            for (std::uint8_t f = 0; f < game::kFactionCount; ++f)
+                                if (ask(CondAtomKind::Faction, pe, f, 0, v) && v == 1) ++fac[f];
+                            for (std::uint8_t t = 0; t < 2; ++t)
+                                if (ask(CondAtomKind::Room, pe, t, 0, v) && v == 1) ++room[t];
+                            for (game::VerbId vb = 0; vb < game::kVerbCount; ++vb)
+                                if (ask(CondAtomKind::Offers, pe, vb, 0, v) && v == 1) ++offers[vb];
+                            for (std::uint8_t ph = 0; ph < 4; ++ph)
+                                if (ask(CondAtomKind::Samosbor, pe, ph, 0, v) && v == 1) ++phase[ph];
+                            if (ask(CondAtomKind::Relation, pe, 0, 0, v))
+                                ++relB[v <= -50 ? 0 : v < 0 ? 1 : v == 0 ? 2 : v < 50 ? 3 : 4];
+                            else
+                                ++relNo;
+                            for (int d = 0; d < 5; ++d)
+                                if (ask(CondAtomKind::Deed, pe, kDeedVerbs[d], 0, v) && v > 0) {
+                                    ++deedBodies[d];
+                                    deedSum[d] += static_cast<std::uint32_t>(v);
+                                }
+                        }
+                        std::uint32_t tagRooms[2] = {};
+                        for (std::size_t i = 1; i <= floorRooms.size(); ++i)
+                            for (int t = 0; t < 2; ++t)
+                                if ((floorRooms.room_tags(static_cast<game::RoomId>(i)) >> t & 1u) != 0)
+                                    ++tagRooms[t];
+                        std::fprintf(stderr,
+                                     "[атомы] этаж %d, тел %u: уровень сред %.1f макс %u; перков %u; "
+                                     "надетых ячеек %u, атом worn видит %u; в гермо %u (комнат %u), "
+                                     "в гнезде %u (комнат %u); "
+                                     "фаза самосбора idle/warning/active/aftermath %u/%u/%u/%u\n",
+                                     currentFloor, bodies,
+                                     bodies ? static_cast<double>(levelSum) / bodies : 0.0, levelMax,
+                                     perks, wornBodies, wornSeen, room[0], tagRooms[0], room[1],
+                                     tagRooms[1], phase[0],
+                                     phase[1], phase[2], phase[3]);
+                        std::fprintf(stderr, "[атомы] фракции:");
+                        for (std::size_t f = 0; f < game::kFactionCount; ++f)
+                            std::fprintf(stderr, " %s %u", game::faction_name(static_cast<game::Faction>(f)), fac[f]);
+                        std::fprintf(stderr, "; комнаты дают:");
+                        for (game::VerbId vb = 0; vb < game::kVerbCount; ++vb)
+                            if (offers[vb] != 0)
+                                std::fprintf(stderr, " %s %u", game::kVerbIds[vb], offers[vb]);
+                        std::fprintf(stderr,
+                                     "\n[атомы] отношение носителя к телу ≤-50/<0/0/<50/≥50: "
+                                     "%u/%u/%u/%u/%u, без записи %u; деяний в летописи (тел/фактов):",
+                                     relB[0], relB[1], relB[2], relB[3], relB[4], relNo);
+                        for (int d = 0; d < 5; ++d)
+                            std::fprintf(stderr, " %s %u/%u", game::kVerbIds[kDeedVerbs[d]],
+                                         deedBodies[d], deedSum[d]);
+                        std::fprintf(stderr, " (мир помнит %u фактов)\n", chron.live());
                     } else if (shotAction == "perki" && shotFramesSeen >= 450) {
                         const game::PerkId mark = [] {
                             for (game::PerkId p = 0; p < game::kPerkCount; ++p)
@@ -5736,18 +5834,21 @@ int main(int argc, char** argv) {
                                 const bool holds = game::cond_eval(
                                     {.view = &condView, .self = pe}, game::kPerkTable[mark].need);
                                 const bool taken = game::has_perk(rs, mark);
+                                const bool allowed = game::perk_in(
+                                    game::perks_allowed({.view = &condView, .self = pe}), mark);
                                 std::fprintf(stderr,
                                              "[перки] ПРИБОР: до трат условие %s %s; уровень %u → %u, "
-                                             "ловкость после трат %u, условие %s, перк %s %s — %s, "
+                                             "ловкость после трат %u, условие %s, в маске %s, перк %s %s — %s, "
                                              "очков не потрачено %u\n",
                                              game::kCondIds[game::kPerkTable[mark].need],
                                              k == 0 ? "истинно" : "ложно",
                                              static_cast<unsigned>(shotPerkiLevel[k]),
                                              static_cast<unsigned>(rs.level),
                                              static_cast<unsigned>(agi(pe)),
-                                             holds ? "истинно" : "ложно", game::kPerkIds[mark],
-                                             taken ? "взят" : "не взят",
-                                             taken == holds ? "совпадает" : "РАСХОЖДЕНИЕ",
+                                             holds ? "истинно" : "ложно", allowed ? "да" : "нет",
+                                             game::kPerkIds[mark], taken ? "взят" : "не взят",
+                                             allowed == holds && (!taken || holds) ? "совпадает"
+                                                                                   : "РАСХОЖДЕНИЕ",
                                              game::perk_points(rs));
                             }
                         }

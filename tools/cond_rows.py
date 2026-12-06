@@ -19,6 +19,11 @@ CSV_PATH = os.path.join(REPO, "data", "conditions.csv")
 ITEMS_CSV = os.path.join(REPO, "data", "items.csv")
 ATOM_H = os.path.join(REPO, "src", "game", "condition_atom.h")
 RPG_H = os.path.join(REPO, "src", "game", "rpg.h")
+PERKS_CSV = os.path.join(REPO, "data", "perks.csv")
+VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
+FACTION_H = os.path.join(REPO, "src", "game", "faction.h")
+ROOM_H = os.path.join(REPO, "src", "game", "room.h")
+SAMOSBOR_H = os.path.join(REPO, "src", "game", "samosbor.h")
 
 EXPECTED_COLS = ["id", "atoms", "note"]
 NO_COND = 0xFF
@@ -65,6 +70,21 @@ def load():
     attrs = {a.lower(): i for i, a in enumerate(enum_members(rpg_text, "Attr"))}
     with open(ITEMS_CSV, encoding="utf-8", newline="") as fh:
         item_id = {(r["id"] or "").strip(): i + 1 for i, r in enumerate(csv.DictReader(fh))}
+    with open(PERKS_CSV, encoding="utf-8", newline="") as fh:
+        perk_id = {(r["id"] or "").strip(): i for i, r in enumerate(csv.DictReader(fh))}
+    with open(VERBS_CSV, encoding="utf-8", newline="") as fh:
+        verb_rows = list(csv.DictReader(fh))
+    verb_id = {(r["id"] or "").strip(): i for i, r in enumerate(verb_rows)}
+    remembered = {(r["id"] or "").strip() for r in verb_rows
+                  if int((r["rep_delta"] or "0").strip()) != 0}
+    factions = {f.lower(): i for i, f in
+                enumerate(enum_members(open(FACTION_H, encoding="utf-8").read(), "Faction"))}
+    room_tags = {m.group(1).lower(): int(m.group(2)) for m in re.finditer(
+        r"kRoomTag(\w+)\s*=\s*1u\s*<<\s*(\d+)", open(ROOM_H, encoding="utf-8").read())}
+    phases = {p.lower(): i for i, p in enumerate(
+        enum_members(open(SAMOSBOR_H, encoding="utf-8").read(), "SamosborPhase"))}
+    if not room_tags or not phases or not factions:
+        raise CondError("room tags, samosbor phases or factions not found in the headers")
 
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
@@ -139,8 +159,36 @@ def load():
                 a.ref = "ObjectRef{}"
                 a.attr = attrs[obj]
             else:
-                raise CondError("%s: atom kind %r has no object rule in the generator"
-                                % (cid, kind))
+                a.ref, a.attr = "ObjectRef{}", 0
+                rule = NAMED.get(kind)
+                if rule is None:
+                    raise CondError("%s: atom kind %r has no object rule in the generator"
+                                    % (cid, kind))
+                names, n_lo, n_hi, what = rule(item_id, perk_id, verb_id, remembered,
+                                               factions, room_tags, phases)
+                if names is None:
+                    if obj:
+                        raise CondError("%s: %s takes no object, got %r" % (cid, kind, obj))
+                elif kind == "worn":
+                    if obj not in names:
+                        raise CondError("%s: worn %r is not an id in data/items.csv"
+                                        % (cid, obj))
+                    a.ref = "ObjectRef{ObjectKind::Item, 0, 0, %du}" % names[obj]
+                else:
+                    if obj not in names:
+                        raise CondError("%s: %s %r is not %s (%s)" % (
+                            cid, kind, obj, what, ", ".join(sorted(names)) if
+                            len(names) < 24 else "see the table"))
+                    if names[obj] > 255:
+                        raise CondError("%s: %s %r has index %d > 255 (u8 argument)"
+                                        % (cid, kind, obj, names[obj]))
+                    a.attr = names[obj]
+                if a.n is None or not (n_lo <= a.n <= n_hi):
+                    raise CondError("%s: %s threshold %r outside [%d, %d]"
+                                    % (cid, kind, a.n, n_lo, n_hi))
+                if kind == "relation" and role == "self":
+                    raise CondError("%s: relation of self to self is always the diagonal — "
+                                    "name the other role" % cid)
             c.atoms.append(a)
         c.roles = {a.role for a in c.atoms}
         c.item = any(a.ref.startswith("ObjectRef{ObjectKind::CtxItem") for a in c.atoms)
@@ -149,6 +197,21 @@ def load():
         out[cid] = c
         order.append(c)
     return out, order, max_atoms
+
+
+NAMED = {
+    "level": lambda it, pk, vb, rm, fa, rt, ph: (None, 1, 255, ""),
+    "perk": lambda it, pk, vb, rm, fa, rt, ph: (pk, 1, 1, "an id in data/perks.csv"),
+    "worn": lambda it, pk, vb, rm, fa, rt, ph: (it, 1, 3, "an id in data/items.csv"),
+    "faction": lambda it, pk, vb, rm, fa, rt, ph: (fa, 1, 1, "a Faction of faction.h"),
+    "room": lambda it, pk, vb, rm, fa, rt, ph: (rt, 1, 1, "a kRoomTag of room.h"),
+    "offers": lambda it, pk, vb, rm, fa, rt, ph: (vb, 1, 1, "an id in data/verbs.csv"),
+    "samosbor": lambda it, pk, vb, rm, fa, rt, ph: (ph, 1, 1, "a SamosborPhase"),
+    "relation": lambda it, pk, vb, rm, fa, rt, ph: (None, -128, 127, ""),
+    "deed": lambda it, pk, vb, rm, fa, rt, ph: (
+        {v: vb[v] for v in rm}, 1, 4096,
+        "a verb the chronicle remembers (rep_delta != 0 in data/verbs.csv)"),
+}
 
 
 class Reader:

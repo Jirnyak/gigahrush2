@@ -118,7 +118,7 @@ std::uint32_t chronicle_near(const Chronicle& ch, std::int16_t floor, RoomId roo
 
 std::uint32_t chronicle_recent(const Chronicle& ch, VerbId kind,
                                std::uint64_t now, const Fact** newest,
-                               NpcHandle who) {
+                               NpcHandle who, FactSide side) {
     if (newest) *newest = nullptr;
     const bool anyKind = kind == kVerbCount;
     const std::uint64_t w = anyKind ? kFactWindowMax : fact_window_ticks(kind);
@@ -132,7 +132,10 @@ std::uint32_t chronicle_recent(const Chronicle& ch, VerbId kind,
         if (f == nullptr) break;
         if ((now - f->tick) >= w) break;
         if (anyKind ? !in_window(*f, now) : f->kind != kind) continue;
-        if (who != kInvalidHandle && f->subject != who && f->object != who) continue;
+        if (who != kInvalidHandle &&
+            !(side != FactSide::Object && f->subject == who) &&
+            !(side != FactSide::Subject && f->object == who))
+            continue;
         if (newest && *newest == nullptr) *newest = f;
         ++n;
     }

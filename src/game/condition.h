@@ -7,8 +7,13 @@
 
 namespace giga::game {
 
+class Chronicle;
+struct FactionRelations;
+
 struct CondView {
     BodyView body;
+    const Chronicle* chron = nullptr;
+    const FactionRelations* rel = nullptr;
 };
 
 struct CondCtx {
@@ -18,6 +23,8 @@ struct CondCtx {
     ItemId item = kInvalidItem;
     std::int32_t amount = 0;
 };
+
+bool cond_ask(const CondCtx& ctx, const CondAtom& a, std::int32_t& out);
 
 bool cond_eval(const CondCtx& ctx, CondId id);
 

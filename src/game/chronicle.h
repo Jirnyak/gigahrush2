@@ -127,11 +127,14 @@ private:
 std::uint32_t chronicle_near(const Chronicle& ch, std::int16_t floor, RoomId room,
                              std::uint64_t now, const Fact** newest = nullptr);
 
+enum class FactSide : std::uint8_t { Any, Subject, Object };
+
 // «НЕДАВНО»: что помнит МИР об этом роде — любая комната, любой этаж.
-// kind == kVerbCount — любой род; who — участник: субъект или объект факта
+// kind == kVerbCount — любой род; who — участник на стороне side
 std::uint32_t chronicle_recent(const Chronicle& ch, VerbId kind,
                                std::uint64_t now, const Fact** newest = nullptr,
-                               NpcHandle who = kInvalidHandle);
+                               NpcHandle who = kInvalidHandle,
+                               FactSide side = FactSide::Any);
 
 // «РЯДОМ ЭТОГО РОДА»: пересечение двух предыдущих — цепь комнаты, фильтр рода.
 std::uint32_t chronicle_near_kind(const Chronicle& ch, std::int16_t floor,
