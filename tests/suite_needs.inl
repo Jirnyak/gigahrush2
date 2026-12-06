@@ -502,7 +502,6 @@ void consumption() {
         if (consumable_hp_cost(id) > 0) ++charged;
     }
     CHECK(badCost == 0);
-    // FeedRisky and SleepingPills are the only consumables that charge HP.
     CHECK(charged == feedRisky + sleepPills && feedRisky > 0 && sleepPills > 0);
 
     // Nothing else touches the clock.
