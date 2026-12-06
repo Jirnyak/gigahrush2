@@ -54,6 +54,7 @@ struct VulkanRenderer {
     std::uint32_t currentFrame = 0;
     std::uint32_t currentImageIndex = 0;
     bool framebufferResized = false;
+    bool deviceLost = false;
 
     GpuTimer timer;
 

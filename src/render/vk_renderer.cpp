@@ -543,6 +543,17 @@ void VulkanRenderer::destroy_present_semaphores() {
     imagesInFlight.clear();
 }
 
+namespace {
+
+bool frame_ok(VkResult r, bool& lost, const char* what) {
+    if (r == VK_SUCCESS) return true;
+    if (r == VK_ERROR_DEVICE_LOST) lost = true;
+    std::fprintf(stderr, "[vk] %s failed: %s\n", what, vk_result_str(r));
+    return false;
+}
+
+}
+
 bool VulkanRenderer::acquire_frame(SDL_Window* window) {
     if (imagesInFlight.empty()) {
         if (!recreate(window))
@@ -550,8 +561,10 @@ bool VulkanRenderer::acquire_frame(SDL_Window* window) {
                                  "пропущен, попытка повторится\n");
         return false;
     }
-    VK_TRY(vkWaitForFences(dev->device, 1, &inFlight[currentFrame], VK_TRUE,
-                           UINT64_MAX));
+    if (!frame_ok(vkWaitForFences(dev->device, 1, &inFlight[currentFrame], VK_TRUE,
+                                  UINT64_MAX),
+                  deviceLost, "vkWaitForFences(inFlight)"))
+        return false;
 
     timer.collect(currentFrame);
 
@@ -564,15 +577,14 @@ bool VulkanRenderer::acquire_frame(SDL_Window* window) {
                                  "(OUT_OF_DATE на acquire)\n");
         return false;
     }
-    if (acq != VK_SUCCESS && acq != VK_SUBOPTIMAL_KHR) {
-        std::fprintf(stderr, "[vk] acquire failed: %s\n", vk_result_str(acq));
-        return false;
-    }
+    if (acq != VK_SUBOPTIMAL_KHR && !frame_ok(acq, deviceLost, "acquire")) return false;
 
     if (imagesInFlight[currentImageIndex] != VK_NULL_HANDLE)
-        VK_TRY(vkWaitForFences(dev->device, 1,
-                               &imagesInFlight[currentImageIndex], VK_TRUE,
-                               UINT64_MAX));
+        if (!frame_ok(vkWaitForFences(dev->device, 1,
+                                      &imagesInFlight[currentImageIndex], VK_TRUE,
+                                      UINT64_MAX),
+                      deviceLost, "vkWaitForFences(image)"))
+            return false;
     imagesInFlight[currentImageIndex] = inFlight[currentFrame];
 
     // Забор не сбрасывать здесь: кадр, умерший до сабмита, оставил бы его несигнальным навсегда
@@ -741,8 +753,11 @@ bool VulkanRenderer::end_frame(SDL_Window* window) {
     si.pCommandBuffers = &c;
     si.signalSemaphoreCount = 1;
     si.pSignalSemaphores = &renderFinished[currentImageIndex];
-    VK_TRY(vkResetFences(dev->device, 1, &inFlight[currentFrame]));
-    VK_TRY(vkQueueSubmit(dev->graphicsQueue, 1, &si, inFlight[currentFrame]));
+    if (!frame_ok(vkResetFences(dev->device, 1, &inFlight[currentFrame]), deviceLost,
+                  "vkResetFences") ||
+        !frame_ok(vkQueueSubmit(dev->graphicsQueue, 1, &si, inFlight[currentFrame]),
+                  deviceLost, "vkQueueSubmit"))
+        return false;
     // Only now are this slot's queries worth reading: before the submit the GPU
     // has written nothing and their contents are undefined.
     timer.frame_submitted();
@@ -767,6 +782,7 @@ bool VulkanRenderer::end_frame(SDL_Window* window) {
             return false;
         }
     } else if (pr != VK_SUCCESS) {
+        if (pr == VK_ERROR_DEVICE_LOST) deviceLost = true;
         std::fprintf(stderr, "[vk] present failed: %s\n", vk_result_str(pr));
         return false;
     }

@@ -195,42 +195,6 @@ bool try_configure(AppPaths& out, const std::string& prefCandidate,
     return true;
 }
 
-bool try_os_user_fallbacks(AppPaths& out, const std::string& envSave) {
-    std::string candidates[2];
-    std::size_t count = 0;
-
-#ifdef _WIN32
-    const std::string appData = normalize_dir(get_env_utf8(L"APPDATA", nullptr));
-    if (!appData.empty())
-        candidates[count++] = join_path(join_path(appData, "TenevikGames"), "gigahrush2");
-    const std::string localAppData = normalize_dir(get_env_utf8(L"LOCALAPPDATA", nullptr));
-    if (!localAppData.empty())
-        candidates[count++] = join_path(join_path(localAppData, "TenevikGames"), "gigahrush2");
-#elif defined(__APPLE__)
-    const std::string home = normalize_dir(get_env_utf8(nullptr, "HOME"));
-    if (!home.empty()) {
-        candidates[count++] = join_path(
-            join_path(join_path(home, "Library"), "Application Support"),
-            "TenevikGames/gigahrush2");
-    }
-#else
-    const std::string xdg = normalize_dir(get_env_utf8(nullptr, "XDG_DATA_HOME"));
-    if (!xdg.empty())
-        candidates[count++] = join_path(join_path(xdg, "TenevikGames"), "gigahrush2");
-    const std::string home = normalize_dir(get_env_utf8(nullptr, "HOME"));
-    if (!home.empty())
-        candidates[count++] = join_path(home, ".local/share/TenevikGames/gigahrush2");
-#endif
-
-    for (std::size_t i = 0; i < count; ++i) {
-        if (try_configure(out, candidates[i], envSave, PathOrigin::OsUserDir,
-                          "OS user dir")) {
-            return true;
-        }
-    }
-    return false;
-}
-
 AppPaths resolve_paths(const char* cliOverride, const char* sdlPrefPath) {
     AppPaths out;
     const std::string cliPref = normalize_dir(to_utf8_from_input(cliOverride));
@@ -271,9 +235,6 @@ AppPaths resolve_paths(const char* cliOverride, const char* sdlPrefPath) {
                      envSave.c_str());
     }
     if (try_configure(out, ".", {}, PathOrigin::CwdFallback, "CWD")) {
-        return out;
-    }
-    if (try_os_user_fallbacks(out, {})) {
         return out;
     }
 
@@ -413,7 +374,6 @@ const char* path_origin_name(PathOrigin origin) {
     case PathOrigin::EnvPrefDir:  return "env(GIGA_PREF_DIR)";
     case PathOrigin::SdlPrefPath: return "SDL_GetPrefPath";
     case PathOrigin::EnvSaveDir:  return "env(GIGA_SAVE_DIR)";
-    case PathOrigin::OsUserDir:   return "os_user_dir";
     case PathOrigin::CwdFallback: return "cwd(.)";
     }
     return "unknown";

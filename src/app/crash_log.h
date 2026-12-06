@@ -9,7 +9,6 @@ struct CrashBuildInfo {
     const char* buildKind = "unknown";
     const char* buildDate = __DATE__;
     const char* buildTime = __TIME__;
-    const char* gitHash = nullptr;
 };
 
 void crash_log_install(const char* crashLogPathUtf8,

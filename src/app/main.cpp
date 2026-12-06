@@ -1604,8 +1604,10 @@ int main(int argc, char** argv) {
         shotFloorWanted ? shotFloor : game::start_floor_number();
     shotFloorWanted = false;
 
-    const giga::app::AppPaths paths =
-        giga::app::init_app_paths(saveDirCli, nullptr);
+    // прибор --shot пишет рядом с собой: в каталоге пользователя он затёр бы слот игрока и гонялся бы с другой линией
+    char* const sdlPref = shotPath ? nullptr : SDL_GetPrefPath("TenevikGames", "gigahrush2");
+    const giga::app::AppPaths paths = giga::app::init_app_paths(saveDirCli, sdlPref);
+    SDL_free(sdlPref);
 
     giga::app::CrashBuildInfo crashBuild{};
     crashBuild.buildKind = kBuildKind;
@@ -1685,6 +1687,8 @@ int main(int argc, char** argv) {
         SDL_Quit();
         return 1;
     }
+    giga::app::crash_log_set_gpu(device.props.deviceName, device.props.driverVersion,
+                                 device.props.apiVersion);
 
     gpu::VulkanRenderer renderer;
     if (!renderer.init(device, window, shaderDir.c_str())) {
@@ -9750,6 +9754,10 @@ int main(int argc, char** argv) {
                                 std::chrono::steady_clock::now() - g_frameT0)
                                 .count();
         ++g_profSpans;  // см. объявление: сторож однокадровости разбора
+        if (renderer.deviceLost) {
+            giga::app::crash_log_write_fatal("VK_ERROR_DEVICE_LOST — устройство Vulkan потеряно");
+            running = false;
+        }
         if (renderer.begin_frame_cmd(window)) {
             VkCommandBuffer cmd = renderer.current_cmd();
             // по модулю цикла: часы едут в сейв, а float за часы игры теряет миллисекунды и мерцание грубеет

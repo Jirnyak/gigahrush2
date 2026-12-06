@@ -12,7 +12,6 @@ enum class PathOrigin : std::uint8_t {
     EnvPrefDir,
     SdlPrefPath,
     EnvSaveDir,
-    OsUserDir,
     CwdFallback,
 };
 

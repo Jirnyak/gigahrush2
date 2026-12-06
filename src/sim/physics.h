@@ -13,7 +13,6 @@ struct PhysicsParams {
     float maxStep = kSimDt;
 };
 
-// Advance all dynamic entities by dt seconds against their layers.
 std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                            const PhysicsParams& params = {});
 

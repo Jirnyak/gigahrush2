@@ -365,10 +365,6 @@ void write_common_header(SafeBuf& b) {
     b.str(g_buildInfo.buildDate ? g_buildInfo.buildDate : "?");
     b.put(' ');
     b.str(g_buildInfo.buildTime ? g_buildInfo.buildTime : "?");
-    if (g_buildInfo.gitHash && g_buildInfo.gitHash[0] != '\0') {
-        b.str(" git=");
-        b.str(g_buildInfo.gitHash);
-    }
 #ifdef _WIN32
 #if defined(_M_X64)
     b.str(" [Windows x64]\n");
