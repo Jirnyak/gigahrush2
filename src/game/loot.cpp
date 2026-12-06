@@ -82,7 +82,7 @@ Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
     reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
     reg.emplace<Renderable>(e, Renderable{kPickupColor});
     reg.emplace<Pickup>(e, Pickup{id, count, condition});
-    publish_item_supply(reg, tr.pos, id, static_cast<int>(count));
+    publish_item_supply(reg, e, id, static_cast<int>(count));
     // Масса всей стопки, как в inventory_mass_g: на полу и в кармане вес обязан совпадать
     reg.emplace<Mass>(e, Mass{static_cast<float>(item_def(id).massG) * 0.001f *
                               static_cast<float>(count)});
@@ -116,11 +116,10 @@ std::uint32_t loot_dead_mobs(Registry& reg, LayerId layer, int floorNumber,
 
         Container box{};
         (void)mob_trophy(m.kind, floorNumber, seed ^ key, box.inv);
-        const vec3 at = reg.get<const Transform>(e).pos;
         for (const ItemSlot& s : box.inv.slots)
             if (s.item != kInvalidItem && s.count > 0) {
                 ++staged;
-                publish_item_supply(reg, at, s.item, static_cast<int>(s.count));
+                publish_item_supply(reg, e, s.item, static_cast<int>(s.count));
             }
         reg.emplace_or_replace<Container>(e, box);
     }
@@ -137,7 +136,6 @@ PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,
         return r;
 
     const Pickup p = reg.get<Pickup>(pickup);
-    const vec3 at = reg.get<Transform>(pickup).pos;
     if (!item_valid(p.item)) {
         reg.destroy(pickup);
         r.destroyed = true;
@@ -149,7 +147,7 @@ PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,
     const std::uint16_t placed = static_cast<std::uint16_t>(p.count - unplaced);
     if (placed == 0) return r;  // full: it stays where it is, табличка честна
 
-    publish_item_supply(reg, at, p.item, -static_cast<int>(placed));
+    publish_item_supply(reg, pickup, p.item, -static_cast<int>(placed));
     r.placed = placed;
     r.gained = item_def(p.item).value * static_cast<std::int32_t>(placed);
 

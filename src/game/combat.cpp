@@ -411,7 +411,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                     const std::uint16_t left =
                         inventory_give(lootBox.inv, id, count, cond);
                     if (bodyTr != nullptr && left < count)
-                        publish_item_supply(reg, bodyPos, id,
+                        publish_item_supply(reg, e, id,
                                             static_cast<int>(count - left));
                     return left;
                 };
@@ -432,7 +432,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                         const std::uint16_t before = left;
                         left = inventory_give(c.inv, id, left, cond);
                         if (left < before)
-                            publish_item_supply(reg, ct.pos, id,
+                            publish_item_supply(reg, ce, id,
                                                 static_cast<int>(before - left));
                     }
                     return left;

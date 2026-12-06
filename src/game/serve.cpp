@@ -273,7 +273,7 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
             Container& c = ctx.reg.get<Container>(lying.box);
             if (--c.inv.slots[lying.slot].count == 0)
                 c.inv.slots[lying.slot] = ItemSlot{};
-            supply_add_item(ctx.fr, room, item, -1);
+            publish_item_supply(ctx.reg, lying.box, item, -1, ctx.bus);
             ++out.consumed;
         } else {
             Inventory& inv = ctx.pool.inventory(id);

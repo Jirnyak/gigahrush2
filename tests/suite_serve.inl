@@ -303,6 +303,7 @@ static void test_serve_consumes_what_lies_in_the_room() {
     CHECK(pool.needs(id).food == startFood + static_cast<float>(breadEat));
     // Хлеб исчез, и запас комнаты упал РОВНО на один хлеб.
     CHECK(reg.get<Container>(box).inv.slots[0].count == 1);
+    rooms_supply_step(fr, bus);
     CHECK(fr.room_supply(room)[kVerbEat] == supplyBefore - breadEat);
     // Предмет сменил хозяина — факт поехал на шину (её читает свидетель).
     bool transferred = false;

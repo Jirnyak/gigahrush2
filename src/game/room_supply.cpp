@@ -24,6 +24,30 @@ void add_verb_supply(FloorRooms& fr, RoomId room, const VerbArray& vec,
     if (mult > 0) rooms_bin_ceil_raise(fr, room);
 }
 
+void supply_count(FloorRooms& fr, const Registry& reg, LayerId layer) {
+    fr.supplies.assign(1, {}); // слот 0: дефолтное нулевое предложение
+    for (auto& rec : fr.records) rec.supplyIdx = 0;
+
+    for (auto [e, ia, t] : reg.view<const Interactable, const Transform>().each())
+        if (t.layer == layer && interact_valid(ia.row) &&
+            !reg.all_of<DynamicBodyTag>(e))
+            supply_add_interact(fr, room_at_pos(fr, t.pos), ia.row, +1);
+
+    // ЗАПАС: содержимое контейнеров (ящики и трупы — один Container).
+    for (auto [e, c, t] : reg.view<const Container, const Transform>().each()) {
+        if (t.layer != layer || container_lock(reg, e) != kNoCond) continue;
+        const RoomId room = room_at_pos(fr, t.pos);
+        for (const ItemSlot& s : c.inv.slots)
+            if (s.item != kInvalidItem && s.count > 0)
+                supply_add_item(fr, room, s.item, static_cast<int>(s.count));
+    }
+
+    for (auto [e, p, t] : reg.view<const Pickup, const Transform>().each())
+        if (t.layer == layer && p.item != kInvalidItem)
+            supply_add_item(fr, room_at_pos(fr, t.pos), p.item,
+                            static_cast<int>(p.count));
+}
+
 } // namespace
 
 RoomId room_at_pos(const FloorRooms& fr, const vec3& pos) {
@@ -51,27 +75,8 @@ void rooms_supply_rebuild(FloorRooms& fr, Registry& reg, LayerId layer) {
         fr.supplyBusEpoch = bus->epoch();
         fr.supplyBusFrom = static_cast<std::uint32_t>(bus->size());
     }
-    fr.supplies.assign(1, {}); // слот 0: дефолтное нулевое предложение
-    for (auto& rec : fr.records) rec.supplyIdx = 0;
-
-    for (auto [e, ia, t] : reg.view<const Interactable, const Transform>().each())
-        if (t.layer == layer && interact_valid(ia.row) &&
-            !reg.all_of<DynamicBodyTag>(e))
-            supply_add_interact(fr, room_at_pos(fr, t.pos), ia.row, +1);
-
-    // ЗАПАС: содержимое контейнеров (ящики и трупы — один Container).
-    for (auto [e, c, t] : reg.view<const Container, const Transform>().each()) {
-        if (t.layer != layer || container_lock(reg, e) != kNoCond) continue;
-        const RoomId room = room_at_pos(fr, t.pos);
-        for (const ItemSlot& s : c.inv.slots)
-            if (s.item != kInvalidItem && s.count > 0)
-                supply_add_item(fr, room, s.item, static_cast<int>(s.count));
-    }
-
-    for (auto [e, p, t] : reg.view<const Pickup, const Transform>().each())
-        if (t.layer == layer && p.item != kInvalidItem)
-            supply_add_item(fr, room_at_pos(fr, t.pos), p.item,
-                            static_cast<int>(p.count));
+    supply_cells_book(reg, layer);
+    supply_count(fr, reg, layer);
 }
 
 std::uint64_t rooms_supply_print(const FloorRooms& fr, std::uint32_t& rooms) {
@@ -99,10 +104,10 @@ FloorRooms* rooms_in_ctx(Registry& reg) {
     return reg.ctx().find<FloorRooms>();
 }
 
-std::uint32_t rooms_supply_drift(const FloorRooms& fr, Registry& reg,
+std::uint32_t rooms_supply_drift(const FloorRooms& fr, const Registry& reg,
                                  LayerId layer) {
     FloorRooms truth = fr;
-    rooms_supply_rebuild(truth, reg, layer);
+    supply_count(truth, reg, layer);
     std::uint32_t rooms = 0;
     for (std::size_t i = 0; i < fr.records.size(); ++i) {
         const RoomId id = static_cast<RoomId>(i + 1);

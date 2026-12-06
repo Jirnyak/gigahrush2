@@ -1911,6 +1911,7 @@ int main(int argc, char** argv) {
     game::EventBus& bus = reg.ctx().emplace<game::EventBus>();
     bus.init();
     std::uint64_t supplyAuditAt = 0;
+    std::uint32_t supplyMoved = 0;
     game::Chronicle chron;
     chron.init();
     game::NoiseField noiseField;
@@ -3949,6 +3950,7 @@ int main(int argc, char** argv) {
                              game::EventBus::kCapacity);
             }
         }
+        supplyMoved += game::supply_cells_follow(reg, activeLayer, bus);
         game::rooms_supply_step(floorRooms, bus);
         bus.clear();
         // 10 с сима: копия FloorRooms (~4 МиБ) и пересчёт — не каждый тик
@@ -3956,9 +3958,10 @@ int main(int argc, char** argv) {
             supplyAuditAt = simTick + 10u * static_cast<std::uint64_t>(kSimHz);
             std::fprintf(stderr,
                          "[запас] t=%llu сверка: комнат, где события разошлись "
-                         "с пересчётом, %u\n",
+                         "с пересчётом, %u; переносов между комнатами %u\n",
                          static_cast<unsigned long long>(simTick),
-                         game::rooms_supply_drift(floorRooms, reg, activeLayer));
+                         game::rooms_supply_drift(floorRooms, reg, activeLayer),
+                         supplyMoved);
         }
 
         const auto profNavT0 = prof_now();
