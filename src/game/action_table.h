@@ -34,7 +34,7 @@ inline constexpr ActionId kActSwing = 3;  // рукопашная любого �
 inline constexpr ActionId kActMaul = 4;  // мобий контакт — длина из attack_cd_s строки моба
 inline constexpr ActionId kActShot = 5;  // мобий выстрел — ОКНО = виндап+кулдаун, КОНТАКТНЫЙ КАДР = виндап (windup_s); уход цели из полосы рвёт замах до контакта
 inline constexpr ActionId kActRest = 6;  // деяние нужды над предложением места (S24) — длина АВТОРСКАЯ здесь: носителя-оружия у неё нет. Порядок четырёх длин — из прозы: сон длиннее трапезы, трапеза длиннее питья
-inline constexpr ActionId kActMeal = 7;
+inline constexpr ActionId kActMeal = 7;  // дефолт трапезы от места без предмета; укорочено с 20000 до 8000 (быстрее, но дольше питья 5000 и != 11250 хлеба)
 inline constexpr ActionId kActSip = 8;  // самое короткое деяние нужды — им и мерят живой цикл на прогоне в 700 кадров (окно обязано закрыться внутри 6 с сима)
 inline constexpr ActionId kActRelief = 9;  // осознанное опорожнение ВСЕГО давления где бы тело ни стояло (закон клавиши P владельца 2026-08-28 — на любое тело, CANON S27.1); место решает только лужу, уместность судит свидетель (S19). Невольный слив на капе — клок (needs_advance), окна у него нет
 
@@ -135,8 +135,8 @@ inline constexpr std::uint32_t kActionDurMs[kActionCount] = {
     0,  // swing
     0,  // maul
     0,  // shot
-    90000,  // rest
-    20000,  // meal
+    30000,  // rest
+    8000,  // meal
     5000,  // sip
     25000,  // relief
 };
