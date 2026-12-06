@@ -1652,8 +1652,14 @@ bool cmd_look(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     Registry& reg = *ctx.ecs;
     CameraTag& cam = reg.get<CameraTag>(ctx.player);
     if (argc >= 3) {
-        cam.yaw = std::strtof(argv[1], nullptr);
-        cam.pitch = std::strtof(argv[2], nullptr);
+        const float yaw = std::strtof(argv[1], nullptr);
+        const float pitch = std::strtof(argv[2], nullptr);
+        if (!std::isfinite(yaw) || !std::isfinite(pitch)) {
+            put(out, cap, "look: yaw и pitch — конечные числа в радианах");
+            return false;
+        }
+        cam.yaw = yaw;
+        cam.pitch = pitch;
         if (out && cap)
             std::snprintf(out, cap, "look: yaw %.2f pitch %.2f", static_cast<double>(cam.yaw),
                           static_cast<double>(cam.pitch));
@@ -1696,7 +1702,7 @@ bool cmd_need(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         if (argc >= 2 && text_eq(argv[1], b.name)) band = &b;
     char* end = nullptr;
     const float value = argc >= 3 ? std::strtof(argv[2], &end) : 0.0f;
-    if (band == nullptr || argc < 3 || end == argv[2] || value < 0.0f || value > kNeedMax) {
+    if (band == nullptr || argc < 3 || end == argv[2] || !(value >= 0.0f && value <= kNeedMax)) {
         put(out, cap, "usage: need <food|water|sleep|pee|poo> <0..100> [self|npc]");
         return false;
     }

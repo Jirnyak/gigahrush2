@@ -1562,9 +1562,11 @@ int main(int argc, char** argv) {
         else if (a == "--no-sound" || a == "--nosound") { cliSound = false; cliSoundSet = true; }
         else if (a == "--vr" || a == "--sbs") { vrMode = true; cliVrSet = true; }
         else if (a == "--ipd" && i + 1 < argc) {
-            vrIpd = std::clamp(static_cast<float>(std::atof(argv[++i])),
-                               kMinIpd, kMaxIpd);
-            cliIpdSet = true;
+            const float ipd = static_cast<float>(std::atof(argv[++i]));
+            if (std::isfinite(ipd)) {
+                vrIpd = std::clamp(ipd, kMinIpd, kMaxIpd);
+                cliIpdSet = true;
+            }
         }
         else if (a == "--mirror-verify") mirrorVerify = true;
         else if (a == "--prof") {
@@ -1577,8 +1579,13 @@ int main(int argc, char** argv) {
             customPos.z = static_cast<float>(std::atof(argv[++i]));
             hasCustomPos = true;
         }
-        else if (a == "--yaw" && i + 1 < argc) { customYaw = static_cast<float>(std::atof(argv[++i])); hasCustomAng = true; }
-        else if (a == "--pitch" && i + 1 < argc) { customPitch = static_cast<float>(std::atof(argv[++i])); hasCustomAng = true; }
+        else if ((a == "--yaw" || a == "--pitch") && i + 1 < argc) {
+            const float v = static_cast<float>(std::atof(argv[++i]));
+            if (std::isfinite(v)) {
+                (a == "--yaw" ? customYaw : customPitch) = v;
+                hasCustomAng = true;
+            }
+        }
         else if (a == "--orbit") { shotOrbit = true; }
         else if (a == "--action" && i + 1 < argc) { shotAction = argv[++i]; }
         else if (a == "--exec" && i + 1 < argc) { execScript = argv[++i]; }
