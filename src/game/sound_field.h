@@ -57,7 +57,6 @@ struct SoundEval {
     float surfaceMassKgM2 = 0.0f;
     float bends = 0.0f;
     float cutoffHz = 20000.0f;
-    float gain01 = 0.0f;
     vec3 apparentPos{0.0f, 0.0f, 0.0f};
 };
 

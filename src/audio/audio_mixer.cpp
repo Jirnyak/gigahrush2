@@ -229,7 +229,11 @@ void AudioMixer::mix_frames(float* outStereo, int numFrames,
 
         if (v.acoustic.valid) {
             spatial_pan_gain(listenerPos, basis, v.acoustic.apparentPos,
-                             v.acoustic.gain01, v.currentGainL, v.currentGainR);
+                             v.acoustic.audible
+                                 ? spatial_distance_gain(v.acoustic.distM, v.refDist,
+                                                         v.acoustic.rangeM)
+                                 : 0.0f,
+                             v.currentGainL, v.currentGainR);
             v.currentCutoff = v.acoustic.cutoffHz;
         } else {
             float dist = 0.0f;

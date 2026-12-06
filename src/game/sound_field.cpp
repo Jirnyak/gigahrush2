@@ -578,10 +578,6 @@ SoundEval eval_with_spread(
         out.apparentPos = srcPos;
     }
     out.audible = out.effectiveDistM <= rListen;
-    if (out.audible) {
-        const float denom = rListen > 0.1f ? rListen : 0.1f;
-        out.gain01 = std::clamp(1.0f - out.effectiveDistM / denom, 0.0f, 1.0f);
-    }
     return out;
 }
 
@@ -1466,10 +1462,6 @@ SoundEval eval_point_impl(const SoundField* sf, const MacroGrid& grid,
     out.effectiveDistM = ray.directDistM / (trans > 1.0e-4f ? trans : 1.0e-4f);
     out.cutoffHz = sound_mass_cutoff_hz(ray.surfaceMassKgM2);
     out.audible = out.effectiveDistM <= rListen;
-    if (out.audible) {
-        const float denom = rListen > 0.1f ? rListen : 0.1f;
-        out.gain01 = std::clamp(1.0f - out.effectiveDistM / denom, 0.0f, 1.0f);
-    }
     return out;
 }
 

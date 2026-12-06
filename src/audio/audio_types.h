@@ -30,8 +30,10 @@ enum class SoundId : std::uint8_t {
 
 struct AcousticEval {
     vec3 apparentPos{0.0f, 0.0f, 0.0f};
-    float gain01 = 1.0f;
+    float distM = 0.0f;
+    float rangeM = 0.0f;
     float cutoffHz = 20000.0f;
+    bool audible = false;
     bool valid = false;
 };
 

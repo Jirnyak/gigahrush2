@@ -166,11 +166,13 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
             if (!v.active) continue;
 
             game::SoundEval ev{};
+            float rangeM = v.maxDist;
             bool usedNoise = false;
             if (v.noiseId != 0u && !noiseField.quiet()) {
                 for (const game::Noise& n : noiseField.slot) {
                     if (n.id == v.noiseId && n.layer == activeLayer) {
                         ev = game::sound_eval_noise(sf, grid, subMat, n, listenerPos, 1.0f);
+                        rangeM = n.radius;
                         usedNoise = true;
                         break;
                     }
@@ -181,7 +183,9 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
                                             v.maxDist, 1.0f);
             }
             v.acoustic.apparentPos = ev.apparentPos;
-            v.acoustic.gain01 = ev.audible ? ev.gain01 : 0.0f;
+            v.acoustic.distM = ev.effectiveDistM;
+            v.acoustic.rangeM = rangeM;
+            v.acoustic.audible = ev.audible;
             v.acoustic.cutoffHz = ev.cutoffHz;
             v.acoustic.valid = true;
         }

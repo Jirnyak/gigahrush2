@@ -91,7 +91,6 @@ static void test_sound_mass_law_and_materials() {
         sound_eval_point(&emptySf, w.grid(), nullptr, src, dst, 24.0f, 1.0f);
     CHECK(!evConcrete.audible);
     CHECK(!evConcrete.viaAir);
-    CHECK(evConcrete.gain01 == 0.0f);
     CHECK(evConcrete.effectiveDistM > 24.0f);
 
     w.grid().clear_cell(12, 10, 1);
@@ -115,7 +114,6 @@ static void test_sound_mass_law_and_materials() {
     const SoundEval evGlass =
         sound_eval_point(&emptySf, w.grid(), subMat, src, dst, 24.0f, 1.0f);
     CHECK(evGlass.audible);
-    CHECK(evGlass.gain01 > 0.0f);
     CHECK(evGlass.cutoffHz < 20000.0f);
     CHECK(evGlass.cutoffHz > evConcrete.cutoffHz);
 
