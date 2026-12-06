@@ -80,6 +80,7 @@ struct MediumDigest {
 // Страничная клетка: правда — атомы страницы.
 inline MediumDigest medium_digest_page(const CellType* page) {
     MediumDigest d;
+    if (!page) return d;
     std::uint32_t harm[kMediumHarmChannels] = {};
     for (int b = 0; b < kSubVoxels; ++b) {
         const CellType m = page[b];
@@ -117,6 +118,7 @@ inline MediumDigest medium_digest_uniform(CellType t, const SubMask& m) {
 }
 
 inline std::uint32_t medium_level_at(const World& w, std::size_t ci) {
+    if (ci >= kMacroCells) return 0u;
     const Field<std::uint32_t>* f =
         w.fields().find<std::uint32_t>(kMediumLevelField);
     return f ? f->data()[ci] : 0u;
@@ -146,14 +148,19 @@ inline MediumFields medium_fields(World& w) {
 
 inline void medium_store(const MediumFields& f, std::size_t ci,
                          const MediumDigest& d) {
-    f.level[ci] = d.liq | (d.gas << 16);
-    f.mobile[ci] = d.mobile ? 1u : 0u;
-    f.harm[ci] = d.harm;
+    if (ci >= kMacroCells) return;
+    if (f.level) f.level[ci] = d.liq | (d.gas << 16);
+    if (f.mobile) f.mobile[ci] = d.mobile ? 1u : 0u;
+    if (f.harm) f.harm[ci] = d.harm;
 }
 
 // Пересчёт агрегата клетки по её странице материалов (писатели одной клетки).
 inline void medium_recount(World& w, std::size_t ci, const CellType* page) {
-    medium_store(medium_fields(w), ci, medium_digest_page(page));
+    if (ci >= kMacroCells) return;
+    const MediumDigest d =
+        page ? medium_digest_page(page)
+             : medium_digest_uniform(w.grid().types()[ci], w.grid().masks()[ci]);
+    medium_store(medium_fields(w), ci, d);
 }
 
 } // namespace giga

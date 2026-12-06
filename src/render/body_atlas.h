@@ -34,6 +34,7 @@ private:
     VkDescriptorSetLayout setLayout_ = VK_NULL_HANDLE;
     VkDescriptorPool pool_ = VK_NULL_HANDLE;
     VkDescriptorSet set_ = VK_NULL_HANDLE;
+    VkDeviceSize talliedBytes_ = 0;
     std::uint32_t layers_ = 0;
     bool loaded_ = false;
 };

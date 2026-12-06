@@ -23,7 +23,7 @@ enum class SteerLink : std::uint8_t {
     Errand,    // place_errand_step (ход по делам + «держать на месте»)
     Walk,      // wander_step (прогулка + погоня + заморозка взглядом)
     Guide,     // guide_step — ОДИН проход ведения (единственный писатель)
-    Noise,     // investigate_step
+    Noise,
     Count
 };
 constexpr std::size_t kSteerLinkCount = static_cast<std::size_t>(SteerLink::Count);

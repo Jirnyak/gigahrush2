@@ -202,6 +202,15 @@ const char* noise_source_name(NoiseSource s) {
     return "?";
 }
 
+float noise_score(const Noise& n, float effectiveDistM,
+                  float audibleRadiusM) noexcept {
+    const float denom = audibleRadiusM > 0.1f ? audibleRadiusM : 0.1f;
+    const float nearness = 1.0f - effectiveDistM / denom;
+    const float ageSec = static_cast<float>(n.lifeMs - n.ttlMs) * 0.001f;
+    return static_cast<float>(n.severity) * kScoreSeverity +
+           nearness * kScoreNearness - ageSec * kScoreAgePerSec;
+}
+
 float noise_distance(const Noise& n, const vec3& pos) {
     // z тоже по тору: стопка этажей — W, в расстояние слуха она не входит
     const float dx = wrap_delta_f(pos.x, n.x, kWorldExtent);
@@ -239,11 +248,7 @@ const Noise* loudest_heard(const NoiseField& field, LayerId layer, const vec3& p
         const float d = noise_distance(s, pos);
         if (d > r) continue;
 
-        const float nearness = 1.0f - d / (r > 0.1f ? r : 0.1f);
-        const float ageSec =
-            static_cast<float>(s.lifeMs - s.ttlMs) * 0.001f;
-        const float score = static_cast<float>(s.severity) * kScoreSeverity +
-                            nearness * kScoreNearness - ageSec * kScoreAgePerSec;
+        const float score = noise_score(s, d, r);
         if (best && score <= bestScore) continue;
         best = &s;
         bestScore = score;

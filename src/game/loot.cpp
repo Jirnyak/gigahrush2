@@ -166,18 +166,6 @@ PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,
 
 namespace {
 
-bool resolve_camera_holder(Registry& reg, const NpcPool& pool, LayerId layer,
-                           NpcId& outId) {
-    for (auto e : reg.view<const CameraTag, const Transform, const NpcRef>()) {
-        if (reg.get<const Transform>(e).layer != layer) continue;
-        const NpcId id = reg.get<const NpcRef>(e).id;
-        if (!pool.valid(id)) return false;
-        outId = id;
-        return true;
-    }
-    return false;
-}
-
 std::int16_t apply_heal_slot(NpcPool& pool, EventBus& bus, NpcId selfId,
                              int slot, std::int16_t amt, std::uint64_t tick) {
     const std::int16_t hp = pool.hp(selfId);
@@ -197,18 +185,17 @@ std::int16_t apply_heal_slot(NpcPool& pool, EventBus& bus, NpcId selfId,
 
 } // namespace
 
-std::int16_t use_best_heal(Registry& reg, NpcPool& pool, EventBus& bus,
-                           LayerId layer, std::uint64_t tick) {
-    NpcId selfId = kInvalidNpc;
-    if (!resolve_camera_holder(reg, pool, layer, selfId)) return 0;
+std::int16_t use_best_heal(NpcPool& pool, EventBus& bus, NpcId selfId,
+                           std::uint64_t tick) {
+    if (!pool.valid(selfId)) return 0;
 
     const std::int16_t missing =
         static_cast<std::int16_t>(pool.max_hp(selfId) - pool.hp(selfId));
-    if (missing <= 0) return 0;   // nothing to heal; do not burn a bandage
+    if (missing <= 0) return 0;
 
     Inventory& inv = pool.inventory(selfId);
 
-    int best = -1;
+    int best = kInvSlots;
     std::int16_t bestAmt = 0;
     for (int i = 0; i < kInvSlots; ++i) {
         const ItemSlot& s = inv.slots[i];
@@ -218,26 +205,23 @@ std::int16_t use_best_heal(Registry& reg, NpcPool& pool, EventBus& bus,
         const std::int16_t amt = static_cast<std::int16_t>(d.useA);
         if (amt <= 0) continue;
 
-        if (best < 0) { best = i; bestAmt = amt; continue; }
+        if (best == kInvSlots) { best = i; bestAmt = amt; continue; }
         const bool bestCovers = bestAmt >= missing;
         const bool thisCovers = amt >= missing;
         if (thisCovers && (!bestCovers || amt < bestAmt)) { best = i; bestAmt = amt; }
         else if (!thisCovers && !bestCovers && amt > bestAmt) { best = i; bestAmt = amt; }
     }
-    if (best < 0) return 0;
+    if (best == kInvSlots) return 0;
     return apply_heal_slot(pool, bus, selfId, best, bestAmt, tick);
 }
 
-std::int16_t use_heal_item(Registry& reg, NpcPool& pool, EventBus& bus,
-                           LayerId layer, ItemId item, std::uint64_t tick) {
-    if (!item_valid(item)) return 0;
+std::int16_t use_heal_item(NpcPool& pool, EventBus& bus, NpcId selfId,
+                           ItemId item, std::uint64_t tick) {
+    if (!pool.valid(selfId) || !item_valid(item)) return 0;
     const ItemDef& d = item_def(item);
     if (d.useEffect != static_cast<std::uint8_t>(UseEffect::Heal)) return 0;
     const std::int16_t amt = static_cast<std::int16_t>(d.useA);
     if (amt <= 0) return 0;
-
-    NpcId selfId = kInvalidNpc;
-    if (!resolve_camera_holder(reg, pool, layer, selfId)) return 0;
 
     const Inventory& inv = pool.inventory(selfId);
     for (int i = 0; i < kInvSlots; ++i) {
@@ -248,8 +232,9 @@ std::int16_t use_heal_item(Registry& reg, NpcPool& pool, EventBus& bus,
 }
 
 CorpseLootResult loot_corpse_interact(Registry& reg, NpcPool& pool, EventBus& bus,
-                                       LayerId layer, const vec3& playerPos,
-                                       float maxReach, std::uint64_t tick) {
+                                       NpcId to, LayerId layer,
+                                       const vec3& fromPos, float maxReach,
+                                       std::uint64_t tick) {
     CorpseLootResult res{};
     Entity targetCorpse = entt::null;
     float minDistSq = maxReach * maxReach;
@@ -257,7 +242,7 @@ CorpseLootResult loot_corpse_interact(Registry& reg, NpcPool& pool, EventBus& bu
     for (auto e : reg.view<const Corpse, const Transform>()) {
         const Transform& tr = reg.get<const Transform>(e);
         if (tr.layer != layer) continue;
-        const float distSq = wrap_dist2(playerPos, tr.pos, kWorldExtent);
+        const float distSq = wrap_dist2(fromPos, tr.pos, kWorldExtent);
         if (distSq < minDistSq) {
             minDistSq = distSq;
             targetCorpse = e;
@@ -267,24 +252,13 @@ CorpseLootResult loot_corpse_interact(Registry& reg, NpcPool& pool, EventBus& bu
     if (targetCorpse == entt::null) return res;
     res.foundCorpse = true;
 
-    // Искателя найти до отметки searched: без него труп остался бы «обысканным» с вещами
-    Entity self = entt::null;
-    NpcId selfId = kInvalidNpc;
-    for (auto e : reg.view<const CameraTag, const Transform, const NpcRef>()) {
-        if (reg.get<const Transform>(e).layer == layer) {
-            self = e;
-            selfId = reg.get<const NpcRef>(e).id;
-            break;
-        }
-    }
-    if (self == entt::null || !pool.valid(selfId)) return res;
+    // Искателя проверить до отметки searched: без него труп остался бы «обысканным» с вещами
+    if (!pool.valid(to)) return res;
 
     auto& corpse = reg.get<Corpse>(targetCorpse);
-    // Player reached the body and is about to rifle it — mark searched even if
-    // the inventory is full and nothing moves (they looked; loot stays for later).
     corpse.searched = true;
 
-    Inventory& inv = pool.inventory(selfId);
+    Inventory& inv = pool.inventory(to);
     Container* box = reg.try_get<Container>(targetCorpse);
     if (box) {
         for (int i = 0; i < kInvSlots; ++i) {
@@ -298,7 +272,7 @@ CorpseLootResult loot_corpse_interact(Registry& reg, NpcPool& pool, EventBus& bu
             res.roublesGained +=
                 item_def(sl.item).value * static_cast<std::int32_t>(moved);
             res.itemsTaken++;
-            bus.publish(EventType::ItemTransferred, kInvalidNpc, selfId,
+            bus.publish(EventType::ItemTransferred, kInvalidNpc, to,
                         item_bits(sl.item), tick);
             sl.count = unplaced;
             if (sl.count == 0) sl = ItemSlot{};

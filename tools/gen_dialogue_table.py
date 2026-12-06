@@ -138,7 +138,10 @@ def main():
     societies = [f.lower() for f in factions[:factions.index("Own")]]
 
     with open(CONDITIONS_CSV, encoding="utf-8", newline="") as fh:
-        conds = {(r["id"] or "").strip(): i for i, r in enumerate(csv.DictReader(fh))}
+        cond_rows = list(csv.DictReader(fh))
+    conds = {(r["id"] or "").strip(): i for i, r in enumerate(cond_rows)}
+    cond_wants_ctx = {(r["id"] or "").strip(): "@item" in (r["atoms"] or "")
+                      or "@n" in (r["atoms"] or "") for r in cond_rows}
     with open(VERBS_CSV, encoding="utf-8", newline="") as fh:
         verbs = {(r["id"] or "").strip() for r in csv.DictReader(fh)}
 
@@ -210,6 +213,9 @@ def main():
         for c in cond_ids:
             if c not in conds:
                 die("%s: cond %r is not an id in data/conditions.csv" % (where, c))
+            if cond_wants_ctx[c]:
+                die("%s: cond %r asks @item or @n — dialogue carries neither, the "
+                    "condition would never hold" % (where, c))
         door, program, move = None, None, None
         if r["door"] in prog_index:
             door, program = "Program", r["door"]
@@ -357,6 +363,9 @@ def main():
             die("%s: cover %r not in %s" % (where, r["cover"], ", ".join(sorted(COVERS))))
         if r["cond"] and r["cond"] not in conds:
             die("%s: cond %r is not an id in data/conditions.csv" % (where, r["cond"]))
+        if r["cond"] and cond_wants_ctx[r["cond"]]:
+            die("%s: cond %r asks @item or @n — dialogue entry carries neither, the "
+                "condition would never hold" % (where, r["cond"]))
         if r["node"] not in node:
             die("%s: node %r is not a node" % (where, r["node"]))
         if r["node"] in fork_door:

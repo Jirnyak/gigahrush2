@@ -507,6 +507,29 @@ else()
     list(APPEND GIGA_FAILURES
         "tools/check_source_rules.cmake:1: нет src/render/prop_pass.h или src/game/prop_form_table.h — гейт частей на тело ослеп. Кап тел переехал? Перенеси путь сюда, а не удаляй правило.")
 endif()
+set(_giga_mt "${GIGA_ROOT}/src/game/mob_table.h")
+if(EXISTS "${_giga_bp}" AND EXISTS "${_giga_mt}")
+    file(READ "${_giga_bp}" _giga_bp_text2)
+    file(READ "${_giga_mt}" _giga_mt_text)
+    if(_giga_bp_text2 MATCHES "kActorContract[ \t]*=[ \t]*([0-9]+)")
+        set(_giga_ac_n "${CMAKE_MATCH_1}")
+        if(_giga_mt_text MATCHES "kMobBudgetCap[ \t]*=[ \t]*([0-9]+)")
+            if(NOT _giga_ac_n EQUAL CMAKE_MATCH_1)
+                list(APPEND GIGA_FAILURES
+                    "src/render/prop_pass.h:1: kActorContract = ${_giga_ac_n}, а kMobBudgetCap = ${CMAKE_MATCH_1} (src/game/mob_table.h). Живой кап тел рендера и игры обязан совпадать.")
+            endif()
+        else()
+            list(APPEND GIGA_FAILURES
+                "src/game/mob_table.h:1: kMobBudgetCap не найден — гейт контракта живых тел ослеп.")
+        endif()
+    else()
+        list(APPEND GIGA_FAILURES
+            "src/render/prop_pass.h:1: kActorContract не найден — гейт контракта живых тел ослеп.")
+    endif()
+else()
+    list(APPEND GIGA_FAILURES
+        "tools/check_source_rules.cmake:1: нет src/render/prop_pass.h или src/game/mob_table.h — гейт контракта живых тел ослеп.")
+endif()
 # Particles table — the unified GPU pool's type vocabulary. Same ordinal-ABI
 # law as interactables (ParticleBurst stores the row index), same drift hazard.
 _giga_csv_vs_header("data/particles.csv" "src/game/particle_table.h"

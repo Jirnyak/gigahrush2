@@ -16,9 +16,13 @@
 
 namespace giga {
 class World;
+template <class T>
+class SubField;
 }
 
 namespace giga::game {
+
+struct SoundField;
 
 // Что сделал один проход свидетеля — наблюдения для HUD/тестов.
 struct WitnessTick {
@@ -32,6 +36,8 @@ struct WitnessTick {
 WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
                          EventBus& bus, FloorRooms& rooms, Chronicle& chron,
                          const World& world, LayerId layer, std::int16_t floor,
-                         std::uint64_t tick);
+                         std::uint64_t tick,
+                         const SoundField* sound = nullptr,
+                         const SubField<std::uint16_t>* subMat = nullptr);
 
 } // namespace giga::game

@@ -11,6 +11,8 @@
 namespace giga {
 class MacroGrid;
 struct GravityField;
+template <class T>
+class SubField;
 
 namespace game {
 
@@ -20,6 +22,7 @@ struct NoiseField;
 struct FoeMasks;
 struct MobRef;
 struct ZoneNav;
+struct SoundField;
 
 inline constexpr float kWitnessSightM = 25.0f;
 inline constexpr float kGazeCosHalfAngle = 0.7071068f;  // cos 45°
@@ -71,7 +74,9 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                            const NoiseField& noise, NpcPool& pool,
                            const FoeMasks& foes, LayerId layer,
                            std::uint64_t tick, const GravityField* gravity,
-                           const ZoneNav* zones = nullptr);
+                           const ZoneNav* zones = nullptr,
+                           const SoundField* sound = nullptr,
+                           const SubField<std::uint16_t>* subMat = nullptr);
 
 } // namespace game
 } // namespace giga

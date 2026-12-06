@@ -24,6 +24,7 @@
 #include "game/mob_spawn.h"
 #include "game/mob_table.h"
 #include "game/npc_pool.h"
+#include "game/body_pose.h"
 #include "game/prop_system.h"
 #include "game/prop_table.h"
 #include "game/rpg.h"
@@ -314,7 +315,7 @@ struct RequestRow {
 constexpr RequestRow kRequestRows[] = {
     {"menu", "toggle the pause menu", ConsoleRequest::Menu},
     {"quit", "quit to desktop", ConsoleRequest::Quit},
-    {"hud", "toggle the HUD overlay", ConsoleRequest::Hud},
+    {"hud", "toggle the debug panel", ConsoleRequest::Hud},
     {"console", "toggle this console", ConsoleRequest::Console},
     {"mouselook", "toggle mouse look", ConsoleRequest::Mouselook},
     {"fly", "toggle fly mode", ConsoleRequest::Fly},

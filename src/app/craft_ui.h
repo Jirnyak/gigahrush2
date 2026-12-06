@@ -1,22 +1,26 @@
 #pragma once
 
-#include "ecs/registry.h"
 #include "game/craft.h"
+#include "game/equip.h"
 #include "game/inventory.h"
-#include "game/npc_pool.h"
 #include <cstdint>
+#include <type_traits>
 
 namespace giga {
 
-void draw_crafting_window_ui(bool* p_open,
-                             game::CraftingState& crafting, 
-                             game::Inventory& inv,
-                             game::InteractId currentStation, 
-                             std::uint64_t simTick,
-                             Registry& reg,
-                             Entity player,
-                             game::NpcPool& pool,
-                             std::uint32_t& outCrafted, 
-                             std::uint32_t& outScrapped);
+struct CraftUiRequest {
+    enum class Kind : std::uint8_t { None, Craft, Disassemble };
+    Kind kind = Kind::None;
+    std::uint16_t recipeId = 0;
+    std::uint8_t slot = 0;
+    std::uint8_t count = 1;
+};
+static_assert(std::is_trivially_copyable_v<CraftUiRequest>);
 
-} // namespace giga
+CraftUiRequest draw_crafting_window_ui(bool* p_open,
+                                       const game::CraftingState& crafting,
+                                       const game::Inventory& inv,
+                                       const game::Equipped* eq,
+                                       game::InteractId currentStation);
+
+}

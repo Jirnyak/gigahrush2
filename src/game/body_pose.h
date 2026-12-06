@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 #include "core/math.h"
 #include "ecs/registry.h"
@@ -124,5 +125,30 @@ struct BodyPoseTick {
 
 BodyPoseTick body_parts_step(Registry& reg, const LevelStack& stack,
                              LayerId layer, std::uint64_t tick = 0);
+
+inline constexpr float kFleshRestitution = 0.05f;
+inline constexpr float kFleshFriction = 0.8f;
+
+// Сегмент чужого корня: сущность-сегмент И сущность-линк несут этот маркер,
+// чтобы уборка корня (ребилд трупов при загрузке этажа) забирала всё тело.
+struct BodySegment {
+    Entity root = entt::null;
+};
+
+std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
+                                  vec3 bodyHalf, float totalKg,
+                                  float restitution, float friction,
+                                  const GravityFrame& gf, vec3 look);
+
+// Убрать сегменты и линки, чьи корни в списке (вызвать ДО destroy корней).
+void destroy_body_segments(Registry& reg, const std::vector<Entity>& roots);
+
+Entity carry_nearest_body(Registry& reg, Entity carrier, const vec3& forward,
+                          float reachM, std::uint8_t freeHands = 0x3);
+
+std::uint32_t drop_carried(Registry& reg, Entity carrier, const vec3& forward,
+                           float throwSpeed, int hand = -1);
+
+std::uint32_t attachment_reaper_step(Registry& reg);
 
 } // namespace giga::game

@@ -79,12 +79,14 @@ public:
 
     // Smoothed milliseconds. 0 when unsupported or before the first sample.
     float pass_ms(GpuPass p) const {
-        return smoothed_[static_cast<std::uint32_t>(p)];
+        const auto i = static_cast<std::uint32_t>(p);
+        return i < kGpuPassCount ? smoothed_[i] : 0.0f;
     }
     float frame_ms() const { return smoothed_[kGpuPassCount]; }
 
     float pass_ms_max(GpuPass p) const {
-        return peak_[static_cast<std::uint32_t>(p)];
+        const auto i = static_cast<std::uint32_t>(p);
+        return i < kGpuPassCount ? peak_[i] : 0.0f;
     }
     float frame_ms_max() const { return peak_[kGpuPassCount]; }
 
@@ -111,8 +113,14 @@ private:
     std::uint32_t validBits_ = 0;
     std::uint64_t mask_ = ~0ull;
 
+    static_assert(kGpuPassCount <= 32, "pass bitmask requires <= 32 passes");
+
     std::uint32_t active_ = 0; // slot currently being recorded
     bool pending_[kMaxFramesInFlight] = {};
+    std::uint32_t passBeginMask_[kMaxFramesInFlight] = {};
+    std::uint32_t passEndMask_[kMaxFramesInFlight] = {};
+    bool frameEnded_[kMaxFramesInFlight] = {};
+    bool collectErrorLogged_ = false;
 
     // Ring of raw samples per channel + the median and the maximum over the
     // filled portion.

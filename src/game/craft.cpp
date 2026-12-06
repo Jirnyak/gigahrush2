@@ -59,6 +59,7 @@ void craft_cost(ItemId id, std::uint32_t* out) {
     for (std::size_t i = 0; i < kCraftMaterials; ++i) {
         if (r.comp[i] == 0) continue;
         const AxisShare a = axis_share(id, r, sum, i);
+        if (a.den == 0) continue;
         const std::uint64_t c = (a.num + a.den - 1) / a.den;
         out[i] = c < 1 ? 1u : static_cast<std::uint32_t>(c);
     }
@@ -165,6 +166,7 @@ DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
     for (std::size_t i = 0; i < kCraftMaterials; ++i) {
         if (r.comp[i] == 0) continue;
         const AxisShare a = axis_share(id, r, sum, i);
+        if (a.den == 0) continue;
         const std::uint64_t den = 2u * a.den;
         std::uint64_t y = a.num / den;
         const std::uint64_t rem = a.num % den;
@@ -311,11 +313,13 @@ RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
     std::uint32_t need[kCraftMaterials];
     craft_cost(s.item, need);
     for (std::size_t i = 0; i < kCraftMaterials; ++i) {
-        need[i] = (need[i] * damage + 254u) / 255u;
-        if (need[i] > st.mat[i]) {
+        const std::uint64_t q =
+            (static_cast<std::uint64_t>(need[i]) * damage * s.count + 254u) / 255u;
+        if (q > st.mat[i]) {
             out.fail = CraftFail::InsufficientMaterials;
             return out;
         }
+        need[i] = static_cast<std::uint32_t>(q);
     }
     for (std::size_t i = 0; i < kCraftMaterials; ++i) {
         st.mat[i] -= need[i];

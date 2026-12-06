@@ -113,10 +113,8 @@ struct FloorRooms {
     std::vector<std::array<std::int16_t, kVerbCount>> declaredArchetypes;
     std::vector<std::array<std::int32_t, kVerbCount>> supplies;
     std::vector<RoomId> roomAt;  // kMacroDim^3, u16; пуст до rooms_reset
-    // Бины: какие комнаты пересекают объём бина (комната может лежать в
-    // нескольких — дедуп на обходе штампом эпохи, GoalsScratch).
     std::vector<std::vector<RoomId>> bins; // kRoomBinCount после rooms_reset
-    // Потолки бинов [бин × kVerbCount], храповик как maxOffer (см. шапку).
+    // Потолки бинов [бин × kVerbCount], храповик как maxOffer.
     std::vector<std::int32_t> binCeil;
     std::int32_t maxOffer[kVerbCount] = {};
     // Клетки, объявленные дважды. Гейт: 0. Первый объявивший владеет клеткой

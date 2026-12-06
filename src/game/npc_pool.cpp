@@ -209,9 +209,9 @@ void NpcPool::set_floor(NpcId id, std::int16_t label) {
 
     // Splice out of the old bucket in O(1): overwrite this id's slot with the bucket's
     // last id, repoint that id's recorded slot, then pop the tail.
-    const int oldSlot = bucket_slot(old);
-    if (oldSlot >= 0) {
-        std::vector<NpcId>& b = floorBuckets_[static_cast<std::size_t>(oldSlot)];
+    const std::size_t oldSlot = bucket_slot(old);
+    if (oldSlot < kInvalidBucketSlot) {
+        std::vector<NpcId>& b = floorBuckets_[oldSlot];
         const std::uint32_t sl = slotInBucket_[id];
         if (sl < b.size()) {
             const NpcId moved = b.back();
@@ -223,9 +223,9 @@ void NpcPool::set_floor(NpcId id, std::int16_t label) {
 
     floor_[id] = label;
 
-    const int newSlot = bucket_slot(label);
-    if (newSlot >= 0) {
-        std::vector<NpcId>& b = floorBuckets_[static_cast<std::size_t>(newSlot)];
+    const std::size_t newSlot = bucket_slot(label);
+    if (newSlot < kInvalidBucketSlot) {
+        std::vector<NpcId>& b = floorBuckets_[newSlot];
         slotInBucket_[id] = static_cast<std::uint32_t>(b.size());
         b.push_back(id);
     }
@@ -233,9 +233,9 @@ void NpcPool::set_floor(NpcId id, std::int16_t label) {
 
 const std::vector<NpcId>& NpcPool::floor_bucket(std::int16_t label) const {
     static const std::vector<NpcId> kEmpty;
-    const int slot = bucket_slot(label);
-    if (slot < 0) return kEmpty;
-    return floorBuckets_[static_cast<std::size_t>(slot)];
+    const std::size_t slot = bucket_slot(label);
+    if (slot >= kInvalidBucketSlot) return kEmpty;
+    return floorBuckets_[slot];
 }
 
 std::array<Relationship, kRelSlots>& NpcPool::relations(NpcId id) {
@@ -449,10 +449,9 @@ bool NpcPool::load_rows(const std::uint8_t* bytes, std::size_t n) {
         }
         if (fl & NpcAlive) {
             ++alive_;
-            const int slot = bucket_slot(label);
-            if (slot >= 0) {
-                std::vector<NpcId>& b =
-                    floorBuckets_[static_cast<std::size_t>(slot)];
+            const std::size_t slot = bucket_slot(label);
+            if (slot < kInvalidBucketSlot) {
+                std::vector<NpcId>& b = floorBuckets_[slot];
                 slotInBucket_[id] = static_cast<std::uint32_t>(b.size());
                 b.push_back(id);
             }

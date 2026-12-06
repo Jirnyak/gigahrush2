@@ -2,6 +2,7 @@
 
 #include "render/vk_device.h"
 
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 
@@ -38,7 +39,25 @@ bool disabled_by_env() {
 } // namespace
 
 void GpuTimer::init(VulkanDevice& d) {
+    if (pool_ != VK_NULL_HANDLE) destroy();
     dev_ = &d;
+    std::memset(pending_, 0, sizeof(pending_));
+    std::memset(passBeginMask_, 0, sizeof(passBeginMask_));
+    std::memset(passEndMask_, 0, sizeof(passEndMask_));
+    std::memset(frameEnded_, 0, sizeof(frameEnded_));
+    std::memset(ring_, 0, sizeof(ring_));
+    std::memset(smoothed_, 0, sizeof(smoothed_));
+    std::memset(peak_, 0, sizeof(peak_));
+    ringHead_ = 0;
+    ringCount_ = 0;
+    dropped_ = 0;
+    active_ = 0;
+    collectErrorLogged_ = false;
+
+    if (d.device == VK_NULL_HANDLE) {
+        supported_ = false;
+        return;
+    }
 
     if (disabled_by_env()) {
         // ASCII only in the runtime string: this host's console is CP1251 and the
@@ -56,7 +75,7 @@ void GpuTimer::init(VulkanDevice& d) {
     validBits_ = d.graphicsTimestampValidBits;
     const bool uniform = d.props.limits.timestampComputeAndGraphics == VK_TRUE;
 
-    if (validBits_ == 0 || periodNs_ <= 0.0f) {
+    if (validBits_ == 0 || !std::isfinite(periodNs_) || periodNs_ <= 0.0f) {
         std::fprintf(stderr,
                      "[gpu-timer] unsupported on graphics family "
                      "(validBits=%u period=%.3f ns, computeAndGraphics=%d): "
@@ -87,18 +106,39 @@ void GpuTimer::init(VulkanDevice& d) {
                  "[gpu-timer] on: %u queries, period %.3f ns/tick, %u valid "
                  "bits, %u-frame readback latency\n",
                  ci.queryCount, periodNs_, validBits_,
-                 static_cast<unsigned>(kMaxFramesInFlight));
+                 static_cast<std::uint32_t>(kMaxFramesInFlight));
 }
 
 void GpuTimer::destroy() {
-    if (pool_ && dev_) vkDestroyQueryPool(dev_->device, pool_, nullptr);
+    if (pool_ && dev_ && dev_->device != VK_NULL_HANDLE)
+        vkDestroyQueryPool(dev_->device, pool_, nullptr);
     pool_ = VK_NULL_HANDLE;
     supported_ = false;
     dev_ = nullptr;
+    periodNs_ = 1.0f;
+    validBits_ = 0;
+    mask_ = ~0ull;
+    active_ = 0;
+    std::memset(pending_, 0, sizeof(pending_));
+    std::memset(passBeginMask_, 0, sizeof(passBeginMask_));
+    std::memset(passEndMask_, 0, sizeof(passEndMask_));
+    std::memset(frameEnded_, 0, sizeof(frameEnded_));
+    std::memset(ring_, 0, sizeof(ring_));
+    std::memset(smoothed_, 0, sizeof(smoothed_));
+    std::memset(peak_, 0, sizeof(peak_));
+    ringHead_ = 0;
+    ringCount_ = 0;
+    dropped_ = 0;
+    collectErrorLogged_ = false;
 }
 
 void GpuTimer::frame_begin(VkCommandBuffer cmd, std::uint32_t frameIndex) {
     active_ = frameIndex;
+    if (frameIndex >= kMaxFramesInFlight) return;
+    pending_[frameIndex] = false;
+    passBeginMask_[frameIndex] = 0;
+    passEndMask_[frameIndex] = 0;
+    frameEnded_[frameIndex] = false;
     if (!supported_) return;
     const std::uint32_t base = frameIndex * kGpuMarksPerFrame;
     // Сброс запросов внутри рендер-пасса запрещён: frame_begin зовётся до vkCmdBeginRenderPass
@@ -107,55 +147,108 @@ void GpuTimer::frame_begin(VkCommandBuffer cmd, std::uint32_t frameIndex) {
 }
 
 void GpuTimer::pass_begin(VkCommandBuffer cmd, GpuPass p) {
-    if (!supported_) return;
+    const auto idx = static_cast<std::uint32_t>(p);
+    if (!supported_ || active_ >= kMaxFramesInFlight || idx >= kGpuPassCount)
+        return;
+    passBeginMask_[active_] |= (1u << idx);
     const std::uint32_t base = active_ * kGpuMarksPerFrame;
     vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, pool_,
-                        base + 1 + 2 * static_cast<std::uint32_t>(p));
+                        base + 1 + 2 * idx);
 }
 
 void GpuTimer::pass_end(VkCommandBuffer cmd, GpuPass p) {
-    if (!supported_) return;
+    const auto idx = static_cast<std::uint32_t>(p);
+    if (!supported_ || active_ >= kMaxFramesInFlight || idx >= kGpuPassCount)
+        return;
+    passEndMask_[active_] |= (1u << idx);
     const std::uint32_t base = active_ * kGpuMarksPerFrame;
     vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, pool_,
-                        base + 2 + 2 * static_cast<std::uint32_t>(p));
+                        base + 2 + 2 * idx);
 }
 
 void GpuTimer::frame_end(VkCommandBuffer cmd) {
-    if (!supported_) return;
+    if (!supported_ || active_ >= kMaxFramesInFlight) return;
+    frameEnded_[active_] = true;
     const std::uint32_t base = active_ * kGpuMarksPerFrame;
     vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, pool_,
                         base + kGpuMarksPerFrame - 1);
 }
 
 void GpuTimer::frame_submitted() {
-    if (supported_) pending_[active_] = true;
+    if (supported_ && active_ < kMaxFramesInFlight && frameEnded_[active_])
+        pending_[active_] = true;
 }
 
 void GpuTimer::collect(std::uint32_t frameIndex) {
-    if (!supported_ || !pending_[frameIndex]) return;
+    if (!supported_ || frameIndex >= kMaxFramesInFlight || !pending_[frameIndex]
+        || !dev_ || dev_->device == VK_NULL_HANDLE || pool_ == VK_NULL_HANDLE)
+        return;
     pending_[frameIndex] = false;
 
     const std::uint32_t base = frameIndex * kGpuMarksPerFrame;
+    const std::uint32_t completePasses =
+        passBeginMask_[frameIndex] & passEndMask_[frameIndex];
+    constexpr std::uint32_t kAllPassesMask =
+        (kGpuPassCount >= 32) ? ~0u : ((1u << kGpuPassCount) - 1u);
+
     std::uint64_t raw[kGpuMarksPerFrame] = {};
-    // Без WAIT_BIT: готовность даёт фенс, а сброшенный, но не записанный запрос ждал бы вечно
-    const VkResult r = vkGetQueryPoolResults(
-        dev_->device, pool_, base, kGpuMarksPerFrame, sizeof(raw), raw,
-        sizeof(std::uint64_t), VK_QUERY_RESULT_64_BIT);
-    if (r != VK_SUCCESS) {
-        ++dropped_;
-        return;
+    float ms[kChannels] = {};
+    if (completePasses == kAllPassesMask) {
+        // Без WAIT_BIT: готовность даёт фенс, а сброшенный, но не записанный запрос ждал бы вечно
+        const VkResult r = vkGetQueryPoolResults(
+            dev_->device, pool_, base, kGpuMarksPerFrame, sizeof(raw), raw,
+            sizeof(std::uint64_t), VK_QUERY_RESULT_64_BIT);
+        if (r != VK_SUCCESS) {
+            ++dropped_;
+            if (r < 0 && !collectErrorLogged_) {
+                collectErrorLogged_ = true;
+                std::fprintf(stderr,
+                             "[gpu-timer] vkGetQueryPoolResults failed: %s\n",
+                             vk_result_str(r));
+            }
+            return;
+        }
+        for (std::uint32_t i = 0; i < kGpuMarksPerFrame; ++i) raw[i] &= mask_;
+        for (std::uint32_t p = 0; p < kGpuPassCount; ++p) {
+            ms[p] = ticks_to_ms((raw[2 + 2 * p] - raw[1 + 2 * p]) & mask_);
+        }
+        ms[kGpuPassCount] =
+            ticks_to_ms((raw[kGpuMarksPerFrame - 1] - raw[0]) & mask_);
+    } else {
+        std::uint64_t top = 0;
+        std::uint64_t bottom = 0;
+        const VkResult rt = vkGetQueryPoolResults(
+            dev_->device, pool_, base, 1, sizeof(top), &top,
+            sizeof(std::uint64_t), VK_QUERY_RESULT_64_BIT);
+        const VkResult rb = vkGetQueryPoolResults(
+            dev_->device, pool_, base + kGpuMarksPerFrame - 1, 1,
+            sizeof(bottom), &bottom, sizeof(std::uint64_t),
+            VK_QUERY_RESULT_64_BIT);
+        if (rt != VK_SUCCESS || rb != VK_SUCCESS) {
+            ++dropped_;
+            const VkResult err = rt != VK_SUCCESS ? rt : rb;
+            if (err < 0 && !collectErrorLogged_) {
+                collectErrorLogged_ = true;
+                std::fprintf(stderr,
+                             "[gpu-timer] vkGetQueryPoolResults failed: %s\n",
+                             vk_result_str(err));
+            }
+            return;
+        }
+        ms[kGpuPassCount] =
+            ticks_to_ms(((bottom & mask_) - (top & mask_)) & mask_);
+        for (std::uint32_t p = 0; p < kGpuPassCount; ++p) {
+            if ((completePasses & (1u << p)) == 0) continue;
+            std::uint64_t pair[2] = {};
+            const VkResult rp = vkGetQueryPoolResults(
+                dev_->device, pool_, base + 1 + 2 * p, 2, sizeof(pair), pair,
+                sizeof(std::uint64_t), VK_QUERY_RESULT_64_BIT);
+            if (rp == VK_SUCCESS) {
+                ms[p] = ticks_to_ms(
+                    ((pair[1] & mask_) - (pair[0] & mask_)) & mask_);
+            }
+        }
     }
-
-    for (std::uint32_t i = 0; i < kGpuMarksPerFrame; ++i) raw[i] &= mask_;
-
-    float ms[kChannels];
-    for (std::uint32_t p = 0; p < kGpuPassCount; ++p) {
-        // Masked subtraction, so a counter that wrapped mid-frame still yields
-        // the correct interval.
-        ms[p] = ticks_to_ms((raw[2 + 2 * p] - raw[1 + 2 * p]) & mask_);
-    }
-    ms[kGpuPassCount] =
-        ticks_to_ms((raw[kGpuMarksPerFrame - 1] - raw[0]) & mask_);
     push_sample(ms);
 }
 

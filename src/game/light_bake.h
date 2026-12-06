@@ -34,6 +34,32 @@ struct EmitterClusters {
     std::uint32_t nextId = 0;
 };
 
+struct MobileEmitterCell {
+    std::uint32_t cell = 0;
+    CellType mat = 0;
+    std::uint16_t atoms = 0;
+    std::uint16_t sumX = 0;
+    std::uint16_t sumY = 0;
+    std::uint16_t sumZ = 0;
+    std::uint8_t loX = 0;
+    std::uint8_t loY = 0;
+    std::uint8_t loZ = 0;
+    std::uint8_t hiX = 0;
+    std::uint8_t hiY = 0;
+    std::uint8_t hiZ = 0;
+};
+
+struct MobileEmitterField {
+    static constexpr std::uint32_t kNoSlot = 0xFFFFFFFFu;
+    static constexpr std::size_t kReserveCells = 4096;
+
+    std::vector<CellType> mat;
+    std::vector<std::uint32_t> slotOf;
+    std::vector<MobileEmitterCell> cells;
+};
+
+inline constexpr std::size_t kMaxMobileLightClusters = 512;
+
 // Полный субвоксельный скан этажа. Зовётся при постройке этажа рядом с
 // refresh_floor_props ([main.cpp]) — и больше НИГДЕ: в кадре поле латается.
 void rebuild_emitter_field(const World& world, EmitterField& f);
@@ -44,5 +70,15 @@ bool patch_emitter_field(const World& world, EmitterField& f,
 std::vector<BakedLight> bake_material_lights(const World& world,
                                              const EmitterField& f,
                                              EmitterClusters& c);
+
+void rebuild_mobile_emitter_field(const World& world, MobileEmitterField& f);
+
+void patch_mobile_emitter_field(const World& world, MobileEmitterField& f,
+                                const std::uint32_t* dirty, std::size_t n);
+
+void collect_mobile_emitter_lights(
+    const MobileEmitterField& f, const vec3& cullCenter, float cullRadiusM,
+    std::vector<BakedLight>& out,
+    std::size_t maxLights = kMaxMobileLightClusters);
 
 } // namespace giga::game

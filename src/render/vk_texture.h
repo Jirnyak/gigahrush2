@@ -53,6 +53,7 @@ private:
     VkDeviceMemory stagingMem_ = VK_NULL_HANDLE;
     void* stagingMap_ = nullptr;
     VkDeviceSize stagingBytes_ = 0;
+    VkDeviceSize stagingTalliedBytes_ = 0;
 
     VkFormat format_ = VK_FORMAT_UNDEFINED;
     int target_ = 0;

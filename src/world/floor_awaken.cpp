@@ -128,7 +128,10 @@ MaskAuditStats audit_mask_law(const World& w) {
     auto solid = [](CellType m) {
         return m != kCellAir && material_phase(m) == MatPhase::Solid;
     };
-    const CellStep down = regime_down(w.gravity().regime);
+    const GravityRegime reg = w.gravity().regime == GravityRegime::Custom
+                                  ? regime_from_vector(w.gravity().global)
+                                  : w.gravity().regime;
+    const CellStep down = regime_down(reg);
     // Серийно: путь прибора и гейта, не кадра.
     for (std::size_t ci = 0; ci < kMacroCells; ++ci) {
         const int cx = static_cast<int>(ci % kMacroDim);
@@ -182,12 +185,23 @@ MaskAuditStats audit_mask_law(const World& w) {
 }
 
 bool cell_full_static(const World& w, std::uint32_t ci) {
-    return w.grid().masks()[ci].full() &&
-           !material_is_medium(w.grid().types()[ci]);
+    if (ci >= kMacroCells) return false;
+    if (!w.grid().masks()[ci].full()) return false;
+    if (!material_bears_load(w.grid().types()[ci])) return false;
+    const SubField<CellType>* mats =
+        w.subfields().find<CellType>(kSubMaterialName);
+    if (!mats) return true;
+    if (mats->remote(ci)) return false;
+    const CellType* pg = mats->page(ci);
+    if (!pg) return true;
+    for (int b = 0; b < kSubVoxels; ++b)
+        if (!material_bears_load(pg[b])) return false;
+    return true;
 }
 
 std::size_t open_frontier_cube(World& w, std::uint32_t ci,
                                std::vector<std::uint32_t>* opened) {
+    if (ci >= kMacroCells) return 0;
     SubField<CellType>& f =
         w.subfields().get_or_create<CellType>(kSubMaterialName);
     const int cx = static_cast<int>(ci % kMacroDim);

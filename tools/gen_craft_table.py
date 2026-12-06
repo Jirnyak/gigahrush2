@@ -32,6 +32,7 @@ THREE INPUTS:
 """
 
 import csv
+import math
 import os
 import sys
 
@@ -183,11 +184,20 @@ def main():
     zero_rows = 0
     total_units = 0
     for i, r in enumerate(items):
-        who = r["id"]
+        who = (r.get("id") or "").strip()
         comp = []
         for col in material_cols:
             text = (r.get(col) or "").strip()
-            v = 0 if not text else int(round(float(text)))
+            if not text:
+                v = 0
+            else:
+                try:
+                    fv = float(text)
+                except ValueError:
+                    die("row %d (%s): %s = %r is not a number" % (i, who, col, text))
+                if not math.isfinite(fv):
+                    die("row %d (%s): %s = %r is not finite" % (i, who, col, text))
+                v = int(round(fv))
             if not (0 <= v <= 255):
                 die("row %d (%s): %s = %r is outside the 0..255 a CraftRecipe "
                     "material byte can hold" % (i, who, col, text))
@@ -229,7 +239,7 @@ def main():
 
     # --- sources ------------------------------------------------------------
     src_rows, id_rows, text_rows = [], [], []
-    seen_src, used_kind = set(), set()
+    seen_src, seen_unlock, used_kind = set(), set(), set()
     learn_total = 0
     for i, r in enumerate(sources):
         sid = (r.get("source_id") or "").strip()
@@ -269,6 +279,10 @@ def main():
             if unlock not in item_id:
                 die("source %r has unlock_item %r, which is not in items.csv"
                     % (sid, unlock))
+            if unlock in seen_unlock:
+                die("source %r reuses unlock_item %r — craft_source_for_item maps 1:1"
+                    % (sid, unlock))
+            seen_unlock.add(unlock)
         elif unlock:
             die("source %r is kind=%s but carries unlock_item %r. Only kind=item "
                 "is resolved through the inventory; a stray carrier here would "

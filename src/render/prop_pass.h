@@ -74,7 +74,9 @@ public:
     bool ready() const { return pipeline_ != VK_NULL_HANDLE; }
 
     uint32_t last_draw_count() const { return lastDrawCount_; }
-    uint32_t instance_count(int s) const { return static_cast<uint32_t>(cpuInst_[s].size()); }
+    uint32_t instance_count(int s) const {
+        return (s >= 0 && s < kMeshCount) ? static_cast<uint32_t>(cpuInst_[s].size()) : 0u;
+    }
     uint32_t total_instance_count() const { return totalInst_; }
     uint32_t dynamic_count() const { return dynTotal_; }
     // Instances of `set` that survived the GPU cull, read back from the
@@ -86,20 +88,35 @@ public:
 
     // Ranges over the shared buffers, valid after upload_instances(). `r` is a
     // range number (mesh_range); for the static set it equals the mesh.
-    uint32_t     range_count(int r) const { return rangeCount_[r]; }
+    uint32_t     range_count(int r) const {
+        return (r >= 0 && r < kMeshRangeCount) ? rangeCount_[r] : 0u;
+    }
     VkDeviceSize range_offset_bytes(int r) const {
-        return static_cast<VkDeviceSize>(rangeBase_[r]) * sizeof(PropInstance);
+        return (r >= 0 && r < kMeshRangeCount)
+                   ? static_cast<VkDeviceSize>(rangeBase_[r]) * sizeof(PropInstance)
+                   : 0ull;
     }
 
-    VkBuffer instance_buffer(uint32_t f) const { return instBuf_[f].buffer; }
-    VkBuffer culled_instance_buffer(uint32_t f) const { return culledInstBuf_[f].buffer; }
-    VkBuffer indirect_cmd_buffer(int r, uint32_t f) const { return indirectCmdBufs_[r][f].buffer; }
+    VkBuffer instance_buffer(uint32_t f) const {
+        return f < kMaxFramesInFlight ? instBuf_[f].buffer : VK_NULL_HANDLE;
+    }
+    VkBuffer culled_instance_buffer(uint32_t f) const {
+        return f < kMaxFramesInFlight ? culledInstBuf_[f].buffer : VK_NULL_HANDLE;
+    }
+    VkBuffer indirect_cmd_buffer(int r, uint32_t f) const {
+        return (r >= 0 && r < kMeshRangeCount && f < kMaxFramesInFlight)
+                   ? indirectCmdBufs_[r][f].buffer
+                   : VK_NULL_HANDLE;
+    }
     void set_use_gpu_culling(bool enable) { useGpuCulling_ = enable; }
     bool use_gpu_culling() const { return useGpuCulling_; }
 
     std::vector<vec3> get_prop_positions(PropShape shape) const {
         std::vector<vec3> positions;
-        const auto& insts = cpuInst_[static_cast<std::size_t>(shape)];
+        const int s = static_cast<int>(shape);
+        if (s < 0 || s >= kMeshCount) return positions;
+        const auto& insts = cpuInst_[static_cast<std::size_t>(s)];
+        positions.reserve(insts.size());
         for (const auto& inst : insts) {
             positions.push_back(inst.origin);
         }

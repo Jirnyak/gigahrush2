@@ -58,7 +58,8 @@ bool BodyAtlas::create_image(std::uint32_t w, std::uint32_t h,
     ai.allocationSize = req.size;
     ai.memoryTypeIndex = type;
     VK_TRY(vkAllocateMemory(dev_->device, &ai, nullptr, &memory_));
-    mem_tally("атлас вида тел (KTX2)", req.size);
+    talliedBytes_ = req.size;
+    mem_tally("атлас вида тел (KTX2)", talliedBytes_);
     VK_TRY(vkBindImageMemory(dev_->device, image_, memory_, 0));
     return true;
 }
@@ -140,6 +141,11 @@ bool BodyAtlas::upload(const unsigned char* pixels, std::uint32_t w,
              vkQueueWaitIdle(dev_->graphicsQueue) == VK_SUCCESS;
     }
     if (pool) vkDestroyCommandPool(dev_->device, pool, nullptr);
+    if (staging.buffer != VK_NULL_HANDLE && staging.memory != VK_NULL_HANDLE) {
+        VkMemoryRequirements sreq{};
+        vkGetBufferMemoryRequirements(dev_->device, staging.buffer, &sreq);
+        mem_untally("staging атласа вида", sreq.size);
+    }
     staging.destroy(*dev_);
     if (!ok) std::fprintf(stderr, "[body-atlas] ERROR: upload failed\n");
     return ok;
@@ -266,7 +272,14 @@ void BodyAtlas::destroy() {
     if (sampler_) { vkDestroySampler(dev_->device, sampler_, nullptr); sampler_ = VK_NULL_HANDLE; }
     if (view_) { vkDestroyImageView(dev_->device, view_, nullptr); view_ = VK_NULL_HANDLE; }
     if (image_) { vkDestroyImage(dev_->device, image_, nullptr); image_ = VK_NULL_HANDLE; }
-    if (memory_) { vkFreeMemory(dev_->device, memory_, nullptr); memory_ = VK_NULL_HANDLE; }
+    if (memory_) {
+        if (talliedBytes_ != 0) {
+            mem_untally("атлас вида тел (KTX2)", talliedBytes_);
+            talliedBytes_ = 0;
+        }
+        vkFreeMemory(dev_->device, memory_, nullptr);
+        memory_ = VK_NULL_HANDLE;
+    }
     dev_ = nullptr;
 }
 

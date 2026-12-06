@@ -63,9 +63,9 @@ Faction dominant_faction(const NpcPool& pool, int floorNumber);
 Rumour rumour_for(const Registry& reg, const NpcPool& pool, NpcId speaker,
                   LayerId layer, int floorZ, const SamosborState& sb);
 
-// The nearest speaker within kOverhearRange of the camera holder, or kInvalidNpc.
-// Skips the camera holder itself and anything not embodied on this layer.
-NpcId nearest_speaker(const Registry& reg, LayerId layer);
+// Closest living NpcRef within kOverhearRange of `earPos` on `layer`, skipping `self`.
+NpcId nearest_speaker(const Registry& reg, LayerId layer, const vec3& earPos,
+                      Entity self = entt::null);
 
 bool rumour_text(const Rumour& r, char* out, std::size_t cap);
 

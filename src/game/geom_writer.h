@@ -72,12 +72,14 @@ constexpr std::uint16_t geom_debt(const GeomWriterRow& r) {
     if (!r.fromGpu) d |= kDebtMirror | kDebtMedium;
     if (r.mask) d |= kDebtRebake | kDebtDiffusion;
     if (r.statics) d |= kDebtEmitters | kDebtAnchors | kDebtAntourage;
-    if (r.matter && kMatMobileEmitterAny) d |= kDebtEmitters;
     if (r.mask || r.statics) d |= kDebtBodies;
     return d;
 }
 constexpr std::uint16_t geom_debt(GeomWriter who) {
     return geom_debt(kGeomWriterRows[static_cast<std::size_t>(who)]);
+}
+constexpr bool geom_writes_matter(GeomWriter who) {
+    return kGeomWriterRows[static_cast<std::size_t>(who)].matter;
 }
 
 struct GeomWriteStats {

@@ -4,10 +4,9 @@
 #include "audio/dsp_math.h"
 #include "audio/synth_geiger.h"
 #include "audio/synth_ambient.h"
-#include "audio/synth_ui.h"
 
 namespace giga {
-class MacroGrid;
+struct CameraBasis;
 }
 
 namespace giga::audio {
@@ -21,12 +20,13 @@ public:
 
     // Voice allocation
     int play_spatial_sound(SoundId sound, const vec3& pos, float gain = 1.0f,
-                           float refDist = kRefDistanceM, float maxDist = kMaxAudibleDistM);
+                           float refDist = kRefDistanceM,
+                           float maxDist = kMaxAudibleDistM,
+                           std::uint32_t noiseId = 0);
 
     // Sub-synthesizer access
     GeigerSynth& geiger() { return geiger_; }
     AmbientDroneSynth& ambient() { return ambient_; }
-    UiSynth& ui() { return ui_; }
     AudioConfig& config() { return config_; }
 
     const AudioConfig& config() const { return config_; }
@@ -38,8 +38,7 @@ public:
 
     // Mix generation (interleaved stereo: L0, R0, L1, R1, ...)
     void mix_frames(float* outStereo, int numFrames,
-                    const vec3& listenerPos, float listenerYaw, float listenerPitch,
-                    const MacroGrid* grid = nullptr);
+                    const vec3& listenerPos, const CameraBasis& basis);
 
 private:
     AudioConfig config_;
@@ -47,14 +46,12 @@ private:
 
     GeigerSynth geiger_;
     AmbientDroneSynth ambient_;
-    UiSynth ui_;
 
-    uint32_t mixerRng_ = 0x543210feu;
+    std::uint32_t mixerRng_ = 0x543210feu;
 
     // Temporary mono buffers for sub-synthesizer evaluation
     float geigerBuf_[kAudioBlockFrames]{};
     float ambientBuf_[kAudioBlockFrames]{};
-    float uiBuf_[kAudioBlockFrames]{};
 
     void synthesize_spatial_voice_sample(SpatialVoice& v, float& outMono);
 };

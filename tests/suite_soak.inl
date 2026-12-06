@@ -74,7 +74,7 @@ static void run_soak_3000_ticks_with_save_cycle() {
     bake_zone_nav(fr, oracle, kBodyClearanceSub, w.gravity().regime, zn,
                   /*threads=*/0);
     CHECK(zn.built());
-    CHECK(zn.flow.planes <= kZoneFlowMaxPlanes);
+    CHECK(zn.flow.planes > 0u);
     CHECK(zn.bytes() <= 48u * 1024u * 1024u);
 
     NpcPool pool;
@@ -96,8 +96,8 @@ static void run_soak_3000_ticks_with_save_cycle() {
     CHECK(player != entt::null);
     CHECK(wander_init(reg, layer) > 0u);
 
-    SamosborRng sRng{kSeed};
-    SamosborState sam = samosbor_new_game(sRng);
+    SamosborState sam;
+    samosbor_sync_floor(sam, kSeed, kFloorNumber, 0ull);
     EventBus bus;
     CarveScratch scratch;
     CarveResult carveRes;
@@ -113,8 +113,7 @@ static void run_soak_3000_ticks_with_save_cycle() {
                           Registry& curReg, NpcPool& curPool) {
         World& curW = curStack.layer(curLayer);
         for (std::uint64_t tick = fromTick; tick < toTick; ++tick) {
-            (void)samosbor_step(sam, static_cast<std::uint32_t>(kSimStepMs),
-                                kFloorNumber, sRng);
+            (void)samosbor_step_floor(sam, kSeed, kFloorNumber, tick, tick + 1ull);
 
             const WanderTick wt =
                 wander_step(curReg, curW.grid(), curPool, zn, curLayer, tick,

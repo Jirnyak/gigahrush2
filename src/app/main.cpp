@@ -110,7 +110,6 @@
 #include "game/noise.h"
 #include "game/wander.h"
 #include "game/npc_pool.h"
-#include "game/macro_sim.h"
 #include "input/input.h"
 #include "render/body_instances.h"
 #include "render/material_textures.h"
@@ -176,6 +175,7 @@ constexpr float kSamosborFogSqueeze = 0.34f;
 
 static std::vector<game::BakedLight> g_bakedFloorLights;
 static game::EmitterField g_emitterField;
+static game::MobileEmitterField g_mobileEmitterField;
 static game::EmitterClusters g_emitterClusters;
 
 static void light_log(const char* fmt, ...) {
@@ -597,11 +597,9 @@ static void mark_diffusion_dirty(DiffusionDriver& driver, const MacroGrid& grid,
 static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
                                  float timeSec,
                                  const Registry& reg, LayerId activeLayer,
-                                 const game::NoiseField* noiseField = nullptr,
-                                 const vec3& camForward = vec3{1.0f, 0.0f, 0.0f},
-                                 const vec3& camUp = vec3{0.0f, 0.0f, 1.0f},
+                                 const game::NoiseField* /*noiseField*/ = nullptr,
                                  const game::NpcPool* pool = nullptr,
-                                 Entity player = entt::null) {
+                                 const World* world = nullptr) {
     // Перестроенная статик-таблица (вход этажа, карв светоматериала) — залить
     // один раз; кадр дальше пишет только интенсивности и динамический хвост.
     if (g_lightTableUploadedGen != g_staticTableGen) {
@@ -687,45 +685,79 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
                                   g_bakedFloorLights[i].intensity);
     }
 
-    if (pool && reg.valid(player)) {
-        const game::NpcRef* nr = reg.try_get<game::NpcRef>(player);
-        const game::Equipped* eq = reg.try_get<game::Equipped>(player);
-        if (nr && eq && pool->valid(nr->id))
+    if (game::kMatMobileEmitterAny) {
+        static std::vector<game::BakedLight> mobileLights;
+        game::collect_mobile_emitter_lights(g_mobileEmitterField, camPos,
+                                            kFogRadius, mobileLights);
+        for (const game::BakedLight& ml : mobileLights) {
+            if (!light_reaches_view(ml.pos, ml.radiusM)) continue;
+            grid.add_light(ml.pos, ml.radiusM, ml.color, ml.intensity);
+        }
+    }
+
+    if (pool) {
+        const GravityFrame gf =
+            world ? steer_frame_of(&world->gravity()) : GravityFrame{};
+        const float upS = static_cast<float>(gf.upSign);
+        const vec3 up =
+            gf.axis == 0 ? vec3{upS, 0.0f, 0.0f}
+                         : (gf.axis == 1 ? vec3{0.0f, upS, 0.0f}
+                                         : vec3{0.0f, 0.0f, upS});
+        const vec3 tanAxis =
+            gf.tanA == 0 ? vec3{1.0f, 0.0f, 0.0f}
+                         : (gf.tanA == 1 ? vec3{0.0f, 1.0f, 0.0f}
+                                         : vec3{0.0f, 0.0f, 1.0f});
+
+        auto eqView = reg.view<const Transform, const game::NpcRef,
+                               const game::Equipped>();
+        for (auto e : eqView) {
+            const Transform& tr = eqView.get<const Transform>(e);
+            if (tr.layer != activeLayer) continue;
+            if (reg.any_of<game::Corpse, game::Dead>(e)) continue;
+            const game::NpcRef& nr = eqView.get<const game::NpcRef>(e);
+            if (!game::npc_ref_current(*pool, nr) || !pool->alive(nr.id))
+                continue;
+            const game::Equipped& eq = eqView.get<const game::Equipped>(e);
+            const AABB* box = reg.try_get<const AABB>(e);
+            const vec3 eye =
+                box ? game::body_eye(tr.pos, box->half, gf) : tr.pos;
+            const game::Look* lk = reg.try_get<const game::Look>(e);
+            const vec3 fwd =
+                (lk && length(lk->dir) > 1e-4f) ? normalize(lk->dir) : tanAxis;
+            const vec3 cr = cross(fwd, up);
+            const vec3 right = length(cr) > 1e-4f ? normalize(cr) : tanAxis;
+
             for (int hIdx = 0; hIdx < 2; ++hIdx) {
-                // Выключатель руки ([equip.h] off): погашенный светит нулём.
-                const game::ItemId tool = game::hand_lit(
-                    pool->inventory(nr->id), *eq, hIdx == 1);
+                const game::ItemId tool =
+                    game::hand_lit(pool->inventory(nr.id), eq, hIdx == 1);
                 if (tool == game::kInvalidItem) continue;
                 const game::ItemDef& d = game::item_def(tool);
-                {
-                    const vec3 right = normalize(cross(camForward, camUp));
-                    // ПКМ-рука справа (+0.28), ЛКМ — слева (−0.28).
-                    const float side = hIdx == 1 ? 0.28f : -0.28f;
-                    const vec3 handPos = vec3{
-                        camPos.x + right.x * side - camUp.x * 0.30f + camForward.x * 0.10f,
-                        camPos.y + right.y * side - camUp.y * 0.30f + camForward.y * 0.10f,
-                        camPos.z + right.z * side - camUp.z * 0.30f + camForward.z * 0.10f};
-                    const game::LightDef& ld =
-                        game::light_def(static_cast<game::LightId>(d.light));
-                    const float radius =
-                        static_cast<float>(ld.radiusMm) * 0.001f;
-                    const float intensity =
-                        static_cast<float>(ld.intensityE3) * 0.001f *
-                        game::flicker_factor(
-                            static_cast<game::FlickerProfile>(ld.flicker),
-                            handPos, timeSec);
-                    const vec3 col = game::light_color(ld);
-                    if (ld.coneDeg != 0) {
-                        const float cosOuter = std::cos(
-                            static_cast<float>(ld.coneDeg) *
-                            (3.14159265f / 180.0f));
-                        grid.add_light(handPos, radius, col, intensity,
-                                       camForward, cosOuter);
-                    } else {
-                        grid.add_light(handPos, radius, col, intensity);
-                    }
+                // ПКМ-рука справа (+0.28), ЛКМ — слева (−0.28).
+                const float side = hIdx == 1 ? 0.28f : -0.28f;
+                const vec3 handPos =
+                    eye + right * side - up * 0.30f + fwd * 0.10f;
+                const game::LightDef& ld =
+                    game::light_def(static_cast<game::LightId>(d.light));
+                const float radius =
+                    static_cast<float>(ld.radiusMm) * 0.001f;
+                if (!light_reaches_view(handPos, radius)) continue;
+                const float intensity =
+                    static_cast<float>(ld.intensityE3) * 0.001f *
+                    game::flicker_factor(
+                        static_cast<game::FlickerProfile>(ld.flicker),
+                        handPos, timeSec);
+                const vec3 col = game::light_color(ld);
+                if (ld.coneDeg != 0) {
+                    const float cosOuter = std::cos(
+                        static_cast<float>(ld.coneDeg) *
+                        (3.14159265f / 180.0f));
+                    grid.add_light(handPos, radius, col, intensity, fwd,
+                                   cosOuter);
+                } else {
+                    grid.add_light(handPos, radius, col, intensity);
                 }
             }
+        }
     }
 
     giga::presence_note(kLightPresence, lrvTested, lrvPassed);
@@ -1077,6 +1109,7 @@ std::uint32_t seed_floor_props(Registry& reg, const World& world,
 void floor_light_rebuild(Registry& reg, const World& world, int floorNumber,
                          LayerId layer) {
     game::rebuild_emitter_field(world, g_emitterField);
+    game::rebuild_mobile_emitter_field(world, g_mobileEmitterField);
     g_emitterClusters = {};
     g_bakedFloorLights =
         game::bake_material_lights(world, g_emitterField, g_emitterClusters);
@@ -1362,13 +1395,15 @@ static void merge_ecs_prop_meshes(const Registry& reg, LayerId layer,
 void begin_floor_nav(const World& world, int floorNumber,
                      game::RebakeScheduler& bake,
                      const game::FloorRooms* rooms = nullptr,
+                     const game::Doors* doors = nullptr,
                      bool lightAsync = false) {
     const game::FloorKind kind = kind_for_floor(floorNumber);
     g_frameMark.floorEntry = true;
     bake.set_light_table(g_staticLamps.data(), g_staticLamps.size(),
                          gpu::kGridCellSlots, g_staticTableGen);
     bake.start_fresh(world.grid(), kind, floorNumber, rooms,
-                     world.gravity().regime, lightAsync);
+                     world.gravity().regime, lightAsync, doors);
+    if (doors != nullptr) bake.sync_sound_doors(world, *doors);
     std::fprintf(stderr, "[nav] bake begins: nav holds %.1f MiB\n",
                  static_cast<double>(bake.resident_bytes()) / (1024.0 * 1024.0));
 }
@@ -1828,10 +1863,6 @@ int main(int argc, char** argv) {
             ImDrawList* bdl = ImGui::GetBackgroundDrawList();
             bdl->AddRectFilled(ImVec2(0, 0), io.DisplaySize,
                                IM_COL32(2, 8, 3, 255));
-            for (float y = 0; y < io.DisplaySize.y; y += 4.0f)
-                bdl->AddRectFilled(ImVec2(0, y),
-                                   ImVec2(io.DisplaySize.x, y + 1),
-                                   IM_COL32(0, 0, 0, 60));
             ImGui::SetNextWindowPos(
                 ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
                 ImGuiCond_Always, ImVec2(0.5f, 0.5f));
@@ -1856,7 +1887,6 @@ int main(int argc, char** argv) {
             ImGui::PopStyleColor();
             ImGui::End();
         }
-        hud.draw_crt_overlay();
         renderer.timer.pass_begin(lcmd, gpu::GpuPass::Hud);
         hud.render(lcmd);
         renderer.timer.pass_end(lcmd, gpu::GpuPass::Hud);
@@ -2089,7 +2119,7 @@ int main(int argc, char** argv) {
                                *spec_for_floor(currentFloor),
                                streamer.floor_seed_of(registry, currentFloor));
             if (!arrivedRestored) dress_lift_portals(l0);
-            begin_floor_nav(stack.layer(l0), currentFloor, nav, &floorRooms);
+            begin_floor_nav(stack.layer(l0), currentFloor, nav, &floorRooms, &doors);
             game::ai_init(reg, l0);
             if (propPass.ready()) {
                 merge_ecs_prop_meshes(reg, l0, propPass,
@@ -2170,8 +2200,10 @@ int main(int argc, char** argv) {
     game::LookTick lookTick{};
     // The samosbor clock. One per live floor; the demo keeps one floor live, so one
     // clock, re-armed on arrival ([samosbor.h]).
-    game::SamosborRng sbRng{0x5A303B0Du};
-    game::SamosborState samosbor = game::samosbor_new_game(sbRng);
+    game::SamosborState samosbor{};
+    game::samosbor_sync_floor(
+        samosbor, streamer.floor_seed_of(registry, currentFloor), currentFloor,
+        simTick);
     std::uint32_t samosborCycles = 0;
     std::int16_t samosborDamage = 0;
     game::SaveState runState;
@@ -2252,6 +2284,7 @@ int main(int argc, char** argv) {
     bool healWanted = false;
     bool reliefWanted = false;    // P — облегчение на месте, окном
     game::ItemId useItemWanted = game::kInvalidItem; // «Использовать» в инвентаре
+    CraftUiRequest pendingCraftReq{};
     char deedNote[128] = {};
     std::uint64_t deedNoteAt = 0;
     Entity deedBody = entt::null;
@@ -2571,6 +2604,8 @@ int main(int argc, char** argv) {
         // decided by hand, a load must not re-decide for them.
         if (const auto* peqS = reg.try_get<game::Equipped>(player))
             runState.player.eq = *peqS;
+        else
+            runState.player.eq = game::Equipped{};
         // The SIGNED floor, explicitly: NpcPool::floor() is the seeding label
         // and LayerId is a recycled storage slot. [save.h]
         runState.player.floorNumber = currentFloor;
@@ -2619,8 +2654,8 @@ int main(int argc, char** argv) {
         if (!mediumPass.sync_world(
                 w, voxelMirror, &seamSyncMasks,
                 game::kMatMobileEmitterAny ? &seamSyncPages : nullptr,
-                g_emitterField.mat.size() == kMacroCells
-                    ? g_emitterField.mat.data()
+                g_mobileEmitterField.mat.size() == kMacroCells
+                    ? g_mobileEmitterField.mat.data()
                     : nullptr))
             std::fprintf(stderr, "[medium] сбор шва НЕ закрыт — файл этажа "
                                  "может отстать от автомата\n");
@@ -2698,7 +2733,10 @@ int main(int argc, char** argv) {
         if (landHub >= 0)
             fastTravel.unlock(currentFloor);
         game::record_floor(ledger, currentFloor);
-        samosbor = game::samosbor_enter_floor(samosbor, currentFloor, sbRng);
+        samosbor = game::SamosborState{};
+        game::samosbor_sync_floor(
+            samosbor, streamer.floor_seed_of(registry, currentFloor),
+            currentFloor, simTick);
         diffusion_driver_on_floor_built(diffusionDriver,
                                         stack.layer(reg.get<Transform>(player).layer),
                                         reg.get<Transform>(player).layer);
@@ -2744,7 +2782,7 @@ int main(int argc, char** argv) {
         if (!arrivedRestored) dress_lift_portals(nl);
         const auto tD3 = std::chrono::steady_clock::now();
         begin_floor_nav(stack.layer(nl), currentFloor, nav, &floorRooms,
-                        /*lightAsync=*/machine);
+                        &doors, /*lightAsync=*/machine);
         const auto tD4 = std::chrono::steady_clock::now();
         const auto ms = [](std::chrono::steady_clock::time_point a,
                            std::chrono::steady_clock::time_point b) {
@@ -2936,8 +2974,10 @@ int main(int argc, char** argv) {
         game::record_floor(ledger, currentFloor);
         simTick = 0;
         simAccum = 0.0f;
-        sbRng = game::SamosborRng{0x5A303B0Du};
-        samosbor = game::samosbor_new_game(sbRng);
+        samosbor = game::SamosborState{};
+        game::samosbor_sync_floor(
+            samosbor, streamer.floor_seed_of(registry, currentFloor),
+            currentFloor, simTick);
         samosborCycles = 0;
         samosborDamage = 0;
         fastTravel = game::FastTravelState{};
@@ -2990,6 +3030,7 @@ int main(int argc, char** argv) {
         healWanted = false;
         reliefWanted = false;
         useItemWanted = game::kInvalidItem;
+        pendingCraftReq = CraftUiRequest{};
         possessWanted = false;
         throwWanted = false;
         saveWanted = false;
@@ -3093,6 +3134,7 @@ int main(int argc, char** argv) {
         healWanted = false;
         reliefWanted = false;
         useItemWanted = game::kInvalidItem;
+        pendingCraftReq = CraftUiRequest{};
         possessWanted = false;
         throwWanted = false;
         saveWanted = false;
@@ -3142,6 +3184,7 @@ int main(int argc, char** argv) {
             std::fprintf(stderr,
                          "[load] pool blob refused; reseeding society\n");
             streamer.seed_all_modules(pool);
+            g_itemInstances.rows.clear();
             g_desires.rows.clear();
         }
         game::NpcId pid = game::kInvalidNpc;
@@ -3174,16 +3217,20 @@ int main(int argc, char** argv) {
             if (runState.hasRanged)
                 reg.emplace_or_replace<game::PlayerRanged>(player,
                                                              runState.ranged);
+            else if (reg.all_of<game::PlayerRanged>(player))
+                reg.remove<game::PlayerRanged>(player);
             if (runState.kills != 0u)
                 reg.emplace_or_replace<game::PlayerMelee>(
                     player, game::PlayerMelee{runState.kills});
+            else if (reg.all_of<game::PlayerMelee>(player))
+                reg.remove<game::PlayerMelee>(player);
             if (game::acting_open(runState.acting, simTick))
                 reg.emplace_or_replace<game::Acting>(player, runState.acting);
             else if (reg.all_of<game::Acting>(player))
                 reg.remove<game::Acting>(player);
         }
         if (reg.valid(player) && game::effects_any(runState.effects, simTick))
-            reg.emplace_or_replace<game::EffectSlots>(player, runState.effects);
+            game::effect_restore(reg, player, runState.effects, simTick);
         samosbor = runState.samosbor;
         fastTravel = runState.fastTravel;
         if (!chron.load_facts(runState.facts.data(), runState.facts.size())) {
@@ -3211,7 +3258,7 @@ int main(int argc, char** argv) {
                            streamer.floor_seed_of(registry, currentFloor));
         if (!arrivedRestored) dress_lift_portals(nl);
         draw_loading_frame("ЗАГРУЗКА СОХРАНЕНИЯ: НАВИГАЦИЯ И СВЕТ...", 0.60f);
-        begin_floor_nav(stack.layer(nl), currentFloor, nav, &floorRooms);
+        begin_floor_nav(stack.layer(nl), currentFloor, nav, &floorRooms, &doors);
         draw_loading_frame("ЗАГРУЗКА СОХРАНЕНИЯ: ЗЕРКАЛО ВОКСЕЛЕЙ...", 0.85f);
         if (propPass.ready()) {
             merge_ecs_prop_meshes(reg, nl, propPass,
@@ -3314,6 +3361,11 @@ int main(int argc, char** argv) {
                 rebuild_static_light_table(reg, layer, /*reset=*/false);
                 nav.set_light_table(g_staticLamps.data(), g_staticLamps.size(),
                                     gpu::kGridCellSlots, g_staticTableGen);
+            }
+            if (live && game::kMatMobileEmitterAny &&
+                game::geom_writes_matter(who)) {
+                game::patch_mobile_emitter_field(
+                    w, g_mobileEmitterField, cells.data(), cells.size());
             }
             lap(&CarveTiming::lightMatMs);
             // Зеркало платит только названные клетки.
@@ -3856,25 +3908,22 @@ int main(int argc, char** argv) {
             consoleCtx.propsChanged = false;
             propPassNeedsRebuild = true;
         }
-
-        for (std::uint32_t i = 0; i < bus.size(); ++i) {
-            const game::Event& ev = bus.events()[i];
-            if (ev.type != game::EventType::NpcDied) continue;
-            if (ev.type == game::EventType::NpcDied) {
-            }
-        }
         {
             const auto profWitnessT0 = prof_now();
             const bool swapBusy = (liftRide == LiftRide::SwapRefresh ||
                                    liftRide == LiftRide::SwapDoorsNav ||
                                    liftRide == LiftRide::SwapUpload);
+            const World& witnessWorld = stack.layer(activeLayer);
             const game::WitnessTick wt =
                 swapBusy
                     ? game::WitnessTick{}
                     : game::witness_step(
                           reg, pool, factionRel, bus, floorRooms, chron,
-                          stack.layer(activeLayer), activeLayer,
-                          static_cast<std::int16_t>(currentFloor), simTick);
+                          witnessWorld, activeLayer,
+                          static_cast<std::int16_t>(currentFloor), simTick,
+                          &nav.sound_field(),
+                          witnessWorld.subfields().find<CellType>(
+                              kSubMaterialName));
             prof_add(kProfWitness, profWitnessT0);
             relTick = {};
             relTick.kills = wt.witnessed;  // HUD: замеченные деяния кадра
@@ -3891,6 +3940,7 @@ int main(int argc, char** argv) {
                              game::EventBus::kCapacity);
             }
         }
+        game::rooms_supply_step(floorRooms, bus);
         bus.clear();
 
         const auto profNavT0 = prof_now();
@@ -4340,8 +4390,8 @@ int main(int argc, char** argv) {
                 mediumPass.apply_readback(
                     stack.layer(activeLayer), voxelMirror, &mediumMaskChanged,
                     game::kMatMobileEmitterAny ? &mediumPageChanged : nullptr,
-                    g_emitterField.mat.size() == kMacroCells
-                        ? g_emitterField.mat.data()
+                    g_mobileEmitterField.mat.size() == kMacroCells
+                        ? g_mobileEmitterField.mat.data()
                         : nullptr);
                 const std::uint64_t frozen = mediumPass.take_frozen_substeps();
                 mediumSubstepsDone -= std::min(frozen, mediumSubstepsDone);
@@ -4731,7 +4781,9 @@ int main(int argc, char** argv) {
                 const auto profPerceiveT0 = prof_now();
                 perceiveTick = game::perceive_step(
                     reg, activeGrid, noiseField, pool, game::foe_masks(factionRel), activeLayer,
-                    simTick, &activeWorld.gravity(), &nav.zones());
+                    simTick, &activeWorld.gravity(), &nav.zones(),
+                    &nav.sound_field(),
+                    activeWorld.subfields().find<CellType>(kSubMaterialName));
                 prof_add(kProfAcoustics, profPerceiveT0);
                 heardMobs = perceiveTick.heard;
                 boiWindow.turned += perceiveTick.turned;
@@ -4885,10 +4937,10 @@ int main(int argc, char** argv) {
                 // Самосбор — до ходоков и физики: печать бьёт до finalize_deaths, спавн попадает в физику тика
                 {
                     const game::SamosborTransition tr_ =
-                        game::samosbor_step(samosbor,
-                                            static_cast<std::uint32_t>(
-                                                kSimDt * 1000.0f + 0.5f),
-                                            currentFloor, sbRng);
+                        game::samosbor_step_floor(
+                            samosbor,
+                            streamer.floor_seed_of(registry, currentFloor),
+                            currentFloor, simTick, simTick + 1ull);
                     if (tr_.cycleEnded) ++samosborCycles;
                     if (tr_.warningBegan || tr_.activeBegan || tr_.activeEnded ||
                         tr_.cycleEnded) {
@@ -4929,27 +4981,16 @@ int main(int argc, char** argv) {
                         }
                     }
 
-                    if (tr_.sealed && reg.valid(player)) {
-                        bool playerSheltered = false;
-                        if (!playerSheltered) {
-                            const game::SamosborPressure sp =
-                                game::samosbor_unsheltered_pressure(
-                                    static_cast<game::SamosborVariant>(samosbor.variant));
-                            // Давит МИР (`kWorldActor`), не сам носитель:
-                            // самосбор — среда, у неё нет тела-автора.
-                            const game::DamageResult dr_ = game::apply_damage(
-                                reg, pool, player, sp.hpDamage,
-                                game::DamageChannel::Kinetic, game::kWorldActor);
-                            samosborDamage =
-                                static_cast<std::int16_t>(samosborDamage + dr_.applied);
-                            if (auto* rpg = reg.try_get<game::RpgStats>(player)) {
-                                if (sp.psiDamage > 0) {
-                                    rpg->psi = rpg->psi > static_cast<std::uint16_t>(sp.psiDamage)
-                                                   ? static_cast<std::uint16_t>(rpg->psi - sp.psiDamage)
-                                                   : 0u;
-                                }
-                            }
-                        }
+                    if (tr_.sealed) {
+                        const game::SamosborSealReport sr_ =
+                            game::samosbor_apply_seal(
+                                reg, pool, activeWorld, floorRooms, doors.list,
+                                doors.lift, game::door_closed, activeLayer,
+                                static_cast<game::SamosborVariant>(
+                                    samosbor.variant),
+                                simTick);
+                        samosborDamage = static_cast<std::int16_t>(
+                            samosborDamage + sr_.cameraDamage);
                     }
                 }
                 if (reg.valid(player)) {
@@ -6258,7 +6299,7 @@ int main(int argc, char** argv) {
                 const auto profDoorsT0 = prof_now();
                 const std::uint32_t openedDoors = game::door_crowd_step(
                     stack.layer(activeLayer), doors, reg, activeLayer,
-                    simTick, doorDirty);
+                    simTick, doorDirty, &noiseField);
                 prof_add(kProfDoors, profDoorsT0);
                 if (openedDoors) {
                     std::fprintf(stderr,
@@ -6428,21 +6469,25 @@ int main(int argc, char** argv) {
                     if (reg.valid(player) &&
                         g_focus.what == game::Focus::What::Portal &&
                         g_focus.portal < doors.list.size()) {
-                        const vec3 dpos = reg.get<Transform>(player).pos;
                         const MaskGroup& fp = doors.list[g_focus.portal];
                         const bool wasClosed =
                             game::door_closed(stack.layer(activeLayer), fp);
+                        bool toggled = true;
                         if (wasClosed)
                             game::door_open(stack.layer(activeLayer), fp,
                                             doorDirty);
                         else
-                            game::door_close(stack.layer(activeLayer), fp, reg,
-                                             activeLayer, doorDirty);
-                        {
+                            toggled = game::door_close(
+                                stack.layer(activeLayer), fp, reg, activeLayer,
+                                doorDirty);
+                        if (toggled) {
                             game::NoiseProfile np{10.0f, 1200, 2,
                                                   game::NoiseSource::Door};
-                            game::noise_publish(noiseField, activeLayer, dpos,
-                                                np, 0);
+                            game::noise_publish(
+                                noiseField, activeLayer, fp.centre, np,
+                                game::noise_actor_token(
+                                    static_cast<std::uint32_t>(
+                                        entt::to_integral(player))));
                         }
                     }
                 }
@@ -6715,16 +6760,17 @@ int main(int argc, char** argv) {
                             const int sx = ((gx % kSubDim) + kSubDim) % kSubDim;
                             const int sy = ((gy % kSubDim) + kSubDim) % kSubDim;
                             const int sz = ((gz % kSubDim) + kSubDim) % kSubDim;
+                            const std::uint32_t ci = static_cast<std::uint32_t>(
+                                macro_index(cx, cy, cz));
+                            const int bit = sub_bit(sx, sy, sz);
+                            if (w.masks().shielded(ci, bit)) continue;
                             if (material_phase(paintMat) == MatPhase::Solid)
-                                w.grid().mask(cx, cy, cz).set(
-                                    sub_bit(sx, sy, sz));
+                                w.grid().mask(cx, cy, cz).set(bit);
                             else
-                                w.grid().mask(cx, cy, cz).clear(
-                                    sub_bit(sx, sy, sz));
+                                w.grid().mask(cx, cy, cz).clear(bit);
                             set_sub_material(w, cx, cy, cz, sx, sy, sz,
                                              paintMat);
-                            painted.push_back(static_cast<std::uint32_t>(
-                                macro_index(cx, cy, cz)));
+                            painted.push_back(ci);
                         }
                     if (material_phase(paintMat) == MatPhase::Solid &&
                         !painted.empty()) {
@@ -6924,7 +6970,7 @@ int main(int argc, char** argv) {
                         carve_settle(op.seed);
                         // Взрыв — самое громкое после стрельбы: толпа слышит.
                         game::NoiseProfile np{18.0f, 2200, 4,
-                                              game::NoiseSource::WeaponFire};
+                                              game::NoiseSource::Explosion};
                         game::noise_publish(noiseField, activeLayer,
                                             vec3{op.x, op.y, op.z}, np, 0);
                         g_carveT.siteMs += carve_ms_since(ctSite);
@@ -7186,8 +7232,7 @@ int main(int argc, char** argv) {
                                        static_cast<std::uint8_t>(
                                            game::UseEffect::Heal)) {
                                 const std::int16_t dh = game::use_heal_item(
-                                    reg, pool, bus, activeLayer, useItem,
-                                    simTick);
+                                    pool, bus, nrU->id, useItem, simTick);
                                 if (dh > 0) {
                                     healed += dh;
                                     std::snprintf(deedNote, sizeof deedNote,
@@ -7216,6 +7261,75 @@ int main(int argc, char** argv) {
                                                   game::kCraftSourceText[lr.source],
                                                   static_cast<unsigned>(lr.learned));
                                     deedNoteAt = simTick;
+                                }
+                            }
+                        }
+                    }
+                }
+                if (pendingCraftReq.kind != CraftUiRequest::Kind::None) {
+                    const CraftUiRequest creq = pendingCraftReq;
+                    pendingCraftReq = CraftUiRequest{};
+                    const auto* nrC = reg.valid(player)
+                                          ? reg.try_get<game::NpcRef>(player)
+                                          : nullptr;
+                    if (nrC != nullptr && pool.valid(nrC->id)) {
+                        const game::InteractId bench = craft_station_under_aim();
+                        game::Inventory& cinv = pool.inventory(nrC->id);
+                        if (creq.kind == CraftUiRequest::Kind::Craft) {
+                            const game::ItemId id = game::item_of_row(creq.recipeId);
+                            if (game::item_valid(id)) {
+                                const char* itemName = game::item_name(id);
+                                const char* stName = bench == game::kNoInteract
+                                                         ? "Голыми руками"
+                                                         : game::interact_def(bench).prompt;
+                                for (std::uint8_t q = 0; q < creq.count; ++q) {
+                                    const game::CraftResult res =
+                                        game::craft_item(crafting, cinv, id, bench);
+                                    std::fprintf(stderr,
+                                                 "[крафт] сборка %s у «%s»: %s, списано %u\n",
+                                                 itemName, stName,
+                                                 game::craft_fail_text(res.fail), res.spent);
+                                    if (res.fail == game::CraftFail::None) {
+                                        ++crafted;
+                                        game::sync_armour(reg, pool, player);
+                                    } else {
+                                        break;
+                                    }
+                                }
+                            }
+                        } else if (creq.kind == CraftUiRequest::Kind::Disassemble &&
+                                   creq.slot < game::kInvSlots) {
+                            const game::Equipped* ceq = reg.try_get<game::Equipped>(player);
+                            const bool isEquipped =
+                                ceq && (creq.slot == ceq->handL ||
+                                        creq.slot == ceq->armor ||
+                                        creq.slot == ceq->handR);
+                            const game::ItemId scrapItem = cinv.slots[creq.slot].item;
+                            if (!isEquipped && game::item_valid(scrapItem)) {
+                                const game::DisassembleResult dres = game::craft_disassemble(
+                                    crafting, cinv, static_cast<int>(creq.slot), bench,
+                                    static_cast<std::uint32_t>(simTick));
+                                char axes[160] = "";
+                                int at = 0;
+                                for (std::size_t i = 0; i < game::kCraftMaterials; ++i)
+                                    if (dres.yield[i] != 0 && at >= 0 &&
+                                        static_cast<std::size_t>(at) < sizeof axes)
+                                        at += std::snprintf(
+                                            axes + at,
+                                            sizeof axes - static_cast<std::size_t>(at),
+                                            " %s+%u", game::kCraftAxisIds[i], dres.yield[i]);
+                                const char* stName = bench == game::kNoInteract
+                                                         ? "Голыми руками"
+                                                         : game::interact_def(bench).prompt;
+                                std::fprintf(stderr,
+                                             "[крафт] разбор %s (%d ₽) у «%s»: %s, выход %u:%s\n",
+                                             game::item_name(scrapItem),
+                                             game::item_def(scrapItem).value,
+                                             stName, game::craft_fail_text(dres.fail),
+                                             dres.total, axes);
+                                if (dres.fail == game::CraftFail::None) {
+                                    ++scrapped;
+                                    game::sync_armour(reg, pool, player);
                                 }
                             }
                         }
@@ -7477,26 +7591,35 @@ int main(int argc, char** argv) {
 
 
 
-                if (simTick - speechAt >= game::kSpeechCooldownTicks) {
-                    const game::NpcId talker = game::nearest_speaker(reg, activeLayer);
-                    if (talker != game::kInvalidNpc) {
-                        const game::SpeechContext sc =
-                            game::speech_context(reg, pool, talker, samosbor.phase);
-                        speechLine = game::speech_say(
-                            speechMem, pool, talker, sc,
-                            static_cast<std::uint32_t>(simTick /
-                                                       game::kSpeechCooldownTicks),
-                            &speechSit);
-                        speechAt = simTick;
+                if (const auto* earTr =
+                        reg.valid(player) ? reg.try_get<Transform>(player)
+                                          : nullptr;
+                    earTr != nullptr && earTr->layer == activeLayer) {
+                    if (simTick - speechAt >= game::kSpeechCooldownTicks) {
+                        const game::NpcId talker = game::nearest_speaker(
+                            reg, activeLayer, earTr->pos, player);
+                        if (talker != game::kInvalidNpc) {
+                            const game::SpeechContext sc = game::speech_context(
+                                reg, pool, talker, samosbor.phase);
+                            speechLine = game::speech_say(
+                                speechMem, pool, talker, sc,
+                                static_cast<std::uint32_t>(
+                                    simTick / game::kSpeechCooldownTicks),
+                                &speechSit);
+                            speechAt = simTick;
+                        }
                     }
-                }
-                if (simTick - rumourAt >= game::kOverhearCooldownTicks) {
-                    const game::NpcId sp = game::nearest_speaker(reg, activeLayer);
-                    if (sp != game::kInvalidNpc) {
-                        const game::Rumour ru = game::rumour_for(
-                            reg, pool, sp, activeLayer, currentFloor, samosbor);
-                        if (game::rumour_text(ru, rumourLine, sizeof(rumourLine)))
-                            rumourAt = simTick;
+                    if (simTick - rumourAt >= game::kOverhearCooldownTicks) {
+                        const game::NpcId sp = game::nearest_speaker(
+                            reg, activeLayer, earTr->pos, player);
+                        if (sp != game::kInvalidNpc) {
+                            const game::Rumour ru = game::rumour_for(
+                                reg, pool, sp, activeLayer, currentFloor,
+                                samosbor);
+                            if (game::rumour_text(ru, rumourLine,
+                                                  sizeof(rumourLine)))
+                                rumourAt = simTick;
+                        }
                     }
                 }
                 const auto profNeedsT0 = prof_now();
@@ -7597,8 +7720,11 @@ int main(int argc, char** argv) {
                     boiWindow = game::BoiTally{};
                 }
                 if (healWanted) {
-                    healed += game::use_best_heal(reg, pool, bus, activeLayer,
-                                                  simTick);
+                    if (const auto* nrH = reg.valid(player)
+                                              ? reg.try_get<game::NpcRef>(player)
+                                              : nullptr)
+                        healed += game::use_best_heal(pool, bus, nrH->id,
+                                                      simTick);
                     healWanted = false;
                 }
                 if (!reg.valid(player) || !reg.all_of<CameraTag>(player)) {
@@ -7647,7 +7773,7 @@ int main(int argc, char** argv) {
                 if (watch_light_phase_border(simTick - 1, simTick))
                     propPassNeedsRebuild = true;
                 if (simTick % game::kMacroPeriodTicks == 0) {
-                    macroStats = macroSim.step(pool, macroParams, &factionRel);
+                    macroStats = macroSim.step(pool, macroParams);
                     std::fprintf(stderr,
                                  "[macro] tick=%llu day=%.1f living=%u births=%u "
                                  "deaths=%u blocked=%u depart=%u arrive=%u "
@@ -8241,7 +8367,7 @@ int main(int argc, char** argv) {
                                 macroSim.day());
             }
             ImGui::TextUnformatted(
-                "WASD ход | мышь обзор | Tab курсор | Space прыжок | F дело/взять/дверь | P нужда | I сумка | L лифт | ЛКМ/ПКМ руки | ~ консоль (fly/heal/grenade/ride) | F5/F9 | Esc");
+                "WASD ход | мышь обзор | Tab курсор | Space прыжок | F дело/взять/дверь | P нужда | I сумка | L лифт | ЛКМ/ПКМ руки | ~ консоль (fly/heal/grenade/ft) | F5/F9 | Esc");
             ImGui::End();
         }
 
@@ -8386,7 +8512,8 @@ int main(int argc, char** argv) {
                     if (!game::item_valid(it)) return;
                     const std::uint16_t moved = game::container_take_slot(
                         reg, lootEntity, pinv, i,
-                        static_cast<std::uint16_t>(want < kWholeStack ? want : kWholeStack));
+                        static_cast<std::uint16_t>(want < kWholeStack ? want : kWholeStack),
+                        &bus);
                     // Ценность руками считает carried (живой инвентарь).
                     containerTake += game::item_def(it).value * moved;
                 };
@@ -8550,7 +8677,8 @@ int main(int argc, char** argv) {
                         if (boxC && r.n > 0 &&
                             game::container_put(reg, lootEntity, s,
                                                 static_cast<std::uint16_t>(
-                                                    r.n < kWholeStack ? r.n : kWholeStack)) > 0)
+                                                    r.n < kWholeStack ? r.n : kWholeStack),
+                                                &bus) > 0)
                             game::sync_armour(reg, pool, player);
                         break;
                     }
@@ -8646,9 +8774,13 @@ int main(int argc, char** argv) {
             if (const auto* nrk = reg.try_get<game::NpcRef>(player)) {
                 if (pool.valid(nrk->id)) {
                     bool craftOpen = true;  // мост к bool* закрывашки окна
-                    draw_crafting_window_ui(&craftOpen, crafting, pool.inventory(nrk->id), 
-                                            bench, simTick, reg, player, pool, 
-                                            crafted, scrapped);
+                    const game::Equipped* ceq = reg.try_get<game::Equipped>(player);
+                    const CraftUiRequest crq = draw_crafting_window_ui(
+                        &craftOpen, crafting, pool.inventory(nrk->id), ceq, bench);
+                    if (crq.kind != CraftUiRequest::Kind::None &&
+                        pendingCraftReq.kind == CraftUiRequest::Kind::None) {
+                        pendingCraftReq = crq;
+                    }
                     if (!craftOpen) {
                         shell.close_window();
                         if (shell.playing() && !showConsole)
@@ -8876,9 +9008,6 @@ int main(int argc, char** argv) {
             ImDrawList* idl = ImGui::GetWindowDrawList();
             idl->AddRectFilled(ImVec2(0, 0), io.DisplaySize,
                                IM_COL32(2, 8, 3, 255));
-            for (float y = 0; y < io.DisplaySize.y; y += 4.0f)
-                idl->AddRectFilled(ImVec2(0, y), ImVec2(io.DisplaySize.x, y + 1),
-                                   IM_COL32(0, 0, 0, 60));
             // Пиксельная сборка «TENEVIK GAMES» ([intro_ui.h]) — палитра
             // красный/оранжевый/зелёный, у каждой клетки свой темп.
             const bool assembled = introFx.step_draw(
@@ -8905,9 +9034,6 @@ int main(int argc, char** argv) {
             ImDrawList* mdl = ImGui::GetBackgroundDrawList();
             mdl->AddRectFilled(ImVec2(0, 0), io.DisplaySize,
                                IM_COL32(2, 8, 3, 255));
-            for (float y = 0; y < io.DisplaySize.y; y += 4.0f)
-                mdl->AddRectFilled(ImVec2(0, y), ImVec2(io.DisplaySize.x, y + 1),
-                                   IM_COL32(0, 0, 0, 60));
             introFx.step_draw(mdl, io.DisplaySize.x, io.DisplaySize.y,
                               io.DeltaTime);
             ImGui::SetNextWindowPos(
@@ -9039,7 +9165,7 @@ int main(int argc, char** argv) {
                     hint_row(invBuf, "Инвентарь / облегчение");
                     hint_row("Лифт 2x2",
                              "Зайдите в кабину и нажмите действие на панели "
-                             "(или ride/ft в консоли)");
+                             "(или ft в консоли)");
                     hint_row(conBuf, "Служебная консоль (команды help, fly, ft)");
                     hint_row(saveBuf, "Сохранение / загрузка / пауза");
                     ImGui::EndTable();
@@ -9104,10 +9230,6 @@ int main(int argc, char** argv) {
             ImDrawList* rdl = ImGui::GetBackgroundDrawList();
             rdl->AddRectFilled(ImVec2(0, 0), io.DisplaySize,
                                IM_COL32(2, 8, 3, 210));
-            for (float y = 0; y < io.DisplaySize.y; y += 4.0f)
-                rdl->AddRectFilled(ImVec2(0, y),
-                                   ImVec2(io.DisplaySize.x, y + 1),
-                                   IM_COL32(0, 0, 0, 60));
             ImGui::SetNextWindowPos(
                 ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
                 ImGuiCond_Always, ImVec2(0.5f, 0.5f));
@@ -9180,17 +9302,22 @@ int main(int argc, char** argv) {
             ImGui::End();
         }
 
-        // После всех окон худа и меню и до hud.render(): трубка ложится поверх них
-        hud.draw_crt_overlay();
-
         if (!doorDirty.empty()) {
             geometry_changed(game::GeomWriter::Door, activeLayer, doorDirty,
                              0xD00Du);
+            if (activeLayer != kInvalidLayer)
+                nav.sync_sound_doors(stack.layer(activeLayer), doors,
+                                     doorDirty.data(), doorDirty.size());
             doorDirty.clear();
         }
         if (!doorDirtyBuilt.empty()) {
             geometry_changed(game::GeomWriter::Door, doorDirtyBuiltLayer,
                              doorDirtyBuilt, 0xD00Du);
+            if (doorDirtyBuiltLayer == activeLayer &&
+                activeLayer != kInvalidLayer)
+                nav.sync_sound_doors(stack.layer(activeLayer), doors,
+                                     doorDirtyBuilt.data(),
+                                     doorDirtyBuilt.size());
             doorDirtyBuilt.clear();
         }
 
@@ -9309,7 +9436,7 @@ int main(int argc, char** argv) {
                     }
                 }
                 const auto ctLg = std::chrono::steady_clock::now();
-                collect_scene_lights(lightGrid, camMat.eye, currentTimeSec, reg, activeLayer, &noiseField, camMat.forward, worldUp, &pool, player);
+                collect_scene_lights(lightGrid, camMat.eye, currentTimeSec, reg, activeLayer, &noiseField, &pool, &stack.layer(activeLayer));
                 {
                     static const bool kPresenceDbg =
                         std::getenv("GIGA_PRESENCE_DBG") != nullptr;
@@ -9694,15 +9821,22 @@ int main(int argc, char** argv) {
                               .fields()
                               .find<float>(kDangerField)
                         : nullptr;
-                const MacroGrid& agrid =
-                    stack.layer(activeLayer != kInvalidLayer ? activeLayer : 0u)
-                        .grid();
+                const World& aworld = stack.layer(
+                    activeLayer != kInvalidLayer ? activeLayer : 0u);
+                const MacroGrid& agrid = aworld.grid();
+                const SubField<CellType>* asubMat =
+                    worldAudioLive
+                        ? aworld.subfields().find<CellType>(kSubMaterialName)
+                        : nullptr;
+                const GravityFrame agravity = steer_frame_of(&aworld.gravity());
                 audioSys.update(
                     frameDt, lastAudioPos, lastAudioYaw, lastAudioPitch, agrid,
                     adanger,
                     worldAudioLive ? noiseField : kSilentNoise,
                     worldAudioLive ? 1.0f : 0.0f,
-                    activeLayer != kInvalidLayer ? activeLayer : LayerId{0});
+                    activeLayer != kInvalidLayer ? activeLayer : LayerId{0},
+                    worldAudioLive ? &nav.sound_field() : nullptr, asubMat,
+                    &agravity);
             }
             renderer.end_frame(window);
             g_frameMark.renderMs =
@@ -9799,8 +9933,10 @@ int main(int argc, char** argv) {
                         currentFloor = r.floor;
                         game::record_floor(ledger, currentFloor);
                         currentSpec = spec_for_floor(currentFloor);
-                        samosbor = game::samosbor_enter_floor(samosbor, currentFloor,
-                                                              sbRng);
+                        game::samosbor_sync_floor(
+                            samosbor,
+                            streamer.floor_seed_of(registry, currentFloor),
+                            currentFloor, simTick);
                         aim_player(reg, player);
                         LayerId nl = reg.get<Transform>(player).layer;
                         activeLayer = nl;
@@ -9819,7 +9955,7 @@ int main(int argc, char** argv) {
                            *spec_for_floor(currentFloor),
                            streamer.floor_seed_of(registry, currentFloor));
                         if (!arrivedRestored) dress_lift_portals(nl);
-                        begin_floor_nav(stack.layer(nl), currentFloor, nav, &floorRooms);
+                        begin_floor_nav(stack.layer(nl), currentFloor, nav, &floorRooms, &doors);
                         voxelMirror.upload_all(stack.layer(nl));
                         if (mirrorVerify) voxelMirror.verify(stack.layer(nl));
                         // Same transition autosave as the keyboard path —

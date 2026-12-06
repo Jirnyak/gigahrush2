@@ -65,6 +65,11 @@ void main() {
     if (gID >= push.objectCount) return;
 
     PropInstance inst = inInst.instances[gID];
+    if (any(isnan(inst.origin)) || any(isinf(inst.origin)) ||
+        any(isnan(inst.rot)) || any(isinf(inst.rot)) ||
+        any(isnan(inst.scale)) || any(isinf(inst.scale))) {
+        return;
+    }
 
     // 1. Toroidal position snap relative to camera
     vec3 camPos = push.camPos.xyz;
@@ -81,8 +86,8 @@ void main() {
     vec3 cOff = quat_rotate(inst.rot, inst.scale * bc);
     float fogEnd = push.camPos.w;
     float boundR = length(inst.scale * bh) + 0.1;
-    if (fogEnd > 0.0 && length(relPos + cOff) - boundR > fogEnd) {
-        return; // Culled by distance fog
+    if (fogEnd > 0.0 && !(length(relPos + cOff) - boundR <= fogEnd)) {
+        return;
     }
 
     vec3 worldPos = camPos + relPos;
@@ -120,7 +125,7 @@ void main() {
 
         float radius = extents.x * abs(n.x) + extents.y * abs(n.y) + extents.z * abs(n.z);
         float dist = dot(n, center) + d;
-        if (dist + radius < 0.0) {
+        if (!(dist + radius >= 0.0)) {
             visible = false;
             break;
         }

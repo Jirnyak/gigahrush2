@@ -223,7 +223,8 @@ bool VulkanRenderer::create_hdr_target() {
     ai.memoryTypeIndex = find_mem_type(*dev, req.memoryTypeBits,
                                        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
     VK_TRY(vkAllocateMemory(dev->device, &ai, nullptr, &hdrMemory));
-    mem_tally("кадр HDR (swapchain-sized)", req.size);
+    hdrTalliedBytes_ = req.size;
+    mem_tally("кадр HDR (swapchain-sized)", hdrTalliedBytes_);
     VK_TRY(vkBindImageMemory(dev->device, hdrImage, hdrMemory, 0));
 
     VkImageViewCreateInfo vi{};
@@ -253,7 +254,14 @@ bool VulkanRenderer::create_hdr_target() {
 void VulkanRenderer::destroy_hdr_target() {
     if (hdrView) { vkDestroyImageView(dev->device, hdrView, nullptr); hdrView = VK_NULL_HANDLE; }
     if (hdrImage) { vkDestroyImage(dev->device, hdrImage, nullptr); hdrImage = VK_NULL_HANDLE; }
-    if (hdrMemory) { vkFreeMemory(dev->device, hdrMemory, nullptr); hdrMemory = VK_NULL_HANDLE; }
+    if (hdrMemory) {
+        if (hdrTalliedBytes_ != 0) {
+            mem_untally("кадр HDR (swapchain-sized)", hdrTalliedBytes_);
+            hdrTalliedBytes_ = 0;
+        }
+        vkFreeMemory(dev->device, hdrMemory, nullptr);
+        hdrMemory = VK_NULL_HANDLE;
+    }
 }
 
 bool VulkanRenderer::create_depth() {
@@ -279,7 +287,8 @@ bool VulkanRenderer::create_depth() {
     ai.memoryTypeIndex = find_mem_type(*dev, req.memoryTypeBits,
                                        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
     VK_TRY(vkAllocateMemory(dev->device, &ai, nullptr, &depthMemory));
-    mem_tally("буфер глубины", req.size);
+    depthTalliedBytes_ = req.size;
+    mem_tally("буфер глубины", depthTalliedBytes_);
     VK_TRY(vkBindImageMemory(dev->device, depthImage, depthMemory, 0));
 
     VkImageViewCreateInfo vi{};
@@ -297,7 +306,14 @@ bool VulkanRenderer::create_depth() {
 void VulkanRenderer::destroy_depth() {
     if (depthView) { vkDestroyImageView(dev->device, depthView, nullptr); depthView = VK_NULL_HANDLE; }
     if (depthImage) { vkDestroyImage(dev->device, depthImage, nullptr); depthImage = VK_NULL_HANDLE; }
-    if (depthMemory) { vkFreeMemory(dev->device, depthMemory, nullptr); depthMemory = VK_NULL_HANDLE; }
+    if (depthMemory) {
+        if (depthTalliedBytes_ != 0) {
+            mem_untally("буфер глубины", depthTalliedBytes_);
+            depthTalliedBytes_ = 0;
+        }
+        vkFreeMemory(dev->device, depthMemory, nullptr);
+        depthMemory = VK_NULL_HANDLE;
+    }
 }
 
 bool VulkanRenderer::create_framebuffers() {

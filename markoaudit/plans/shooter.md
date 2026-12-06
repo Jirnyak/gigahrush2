@@ -17,7 +17,8 @@
 | 5б | ~~труп оставался «врагом» в восприятии~~ | `perceive.cpp` | **ЗАКРЫТО (`a0b47d09`)** |
 | 5в | ~~взгляд NPC без вертикали (`kEyeLiftM`)~~ | `look_step@game/look.h` | **ЗАКРЫТО (Ш2б)**: заявка `Aim`, единый глаз `body_eye` |
 | 5г | мобий выстрел — вторая реализация без патронов, разброса, шума и линии огня; `CameraTag` приоритетен | `mob_attack_step@src/game/combat.cpp:461` | **ЖИВО** (ждёт Ш6 / Д4) |
-| 5д | падение пули — по классу стрелка (`kProjGravity` / `kGunGravityPct`); `playerStatus` снесён | `kGunGravityPct@src/game/combat.h:80`, `kProjGravity@src/game/combat.h:155` | **ЧАСТИЧНО**: `playerStatus` снесён в З4; `kProjGravity`/`kGunGravityPct` **ЖИВЫ** (отменены решением №15 2026-12-05) |
+| 5д | ~~падение пули — по классу стрелка (`kProjGravity` / `kGunGravityPct`); `playerStatus` снесён~~ | `src/game/combat.cpp:1176`, `data/weapons_ranged.csv:2-31` | **ЗАКРЫТО (№15)**: `kProjGravity`/`kGunGravityPct` снесены (`combat.cpp:1176` берёт `gravity().at(tr.pos)`), `proj_speed_mps` в СИ (`16..1200` м/с) |
+| Г7 | ~~магазины `weapons_ranged.csv` (`magazine = 1` у скорострелок/дробовика/гвоздомёта)~~ | `data/weapons_ranged.csv:8,12,20,27` | **ЗАКРЫТО**: `ppsh=35` (`:8`), `machinegun=50` (`:12`), `shotgun=2` (`:20`), `nailgun=16` (`:27`) |
 | 6 | у кромки бездны блейма тела не живут: зоны объявлены только в лобби | `src/game/floors/blame/blame_gen.cpp:558-574` | **ЖИВО** (объявлено только `kRoomTagHermetic`, ждёт Ш5) |
 | 7 | предмет в руке не рисуется; в мире — одинаковый жёлтый куб | `kPickupHalf@src/game/loot.cpp:27` | **ЧАСТИЧНО**: `BodyPass` снесён в `bodies.md`, `kPickupHalf` ещё **ЖИВ** (ждёт П1 в `items-as-props.md`) |
 
@@ -111,7 +112,7 @@
 дела) и 14 серьёзных/заметок; все сверены грепом. Порядок:
 
 0. **Труп вне восприятия** — **ИСПОЛНЕНО (`a0b47d09`)**. Остаток (новый враг в `Senses` — немедленный ре-план) решается в сумме S13.
-1. **Ш2 — дверь рук тела (`ranged_step@src/game/combat.cpp:1565`) — ИСПОЛНЕНО, кроме гравитации и скоростей в СИ.** *(2026-12-05: колонка `gravity_pct` ОТМЕНЕНА — снаряд падает по полю `g(pos)`, `proj_speed_mps` в СИ, `kProjGravity@src/game/combat.h:155` и `kGunGravityPct@src/game/combat.h:80` снести; `markoaudit/master-plans-audit-2026-12-05.md` №15.)*
+1. **Ш2 — дверь рук тела (`ranged_step@src/game/combat.cpp`) — ИСПОЛНЕНО** *(проверено 2026-12-06: `kProjGravity`/`kGunGravityPct` снесены, снаряд падает по `gravity().at(tr.pos)` в `src/game/combat.cpp:1176`, `proj_speed_mps` в `data/weapons_ranged.csv:2-31` в СИ `16..1200` м/с; **Г7** по магазинам закрыт: `ppsh=35` (`:8`), `machinegun=50` (`:12`), `shotgun=2` (`:20`), `nailgun=16` (`:27`)).*
 2. **Ш2б — заявка прицела `Aim` — ИСПОЛНЕНО 2026-12-02 + ранг боя в Д2в.** Глаз один — `body_eye@src/game/embody.h` (`kEyeLiftM` снесён), заявка `Aim@src/game/look.h`, ранг боя `SteerRank::Fight` выше дела и наряда (`ai_fight_step@src/game/ai.cpp:831`). Остаток: ветка `CameraTag` в `look.h:75`.
 3. **Ш5 (ОТКРЫТ) — тела у кромки блейма** (контент модуля `src/game/floors/blame/blame_gen.cpp`: зоны на карнизах и пастях).
 4. **Ш1 + Ш3 — ЧАСТИЧНО ИСПОЛНЕНО (Л1 ✓, Д2а–Д2д ✓; в работе сумма S13):**

@@ -2,7 +2,6 @@
 #include <cstdint>
 #include <cstdio>
 
-#include "game/faction_relations.h"
 #include "game/macro_sim.h"
 #include "game/npc_pool.h"
 
@@ -33,16 +32,13 @@ int main() {
     MacroParams p;
     p.daysPerTick = 7;  // weekly ticks
 
-    FactionRelations factions = kBaseFactionMatrix;
-
-    auto measure = [&](const MacroParams& params, const char* label,
-                       const FactionRelations* fac = nullptr) {
+    auto measure = [&](const MacroParams& params, const char* label) {
         const int warmup = 5;
         const int iters = 200;
-        for (int i = 0; i < warmup; ++i) macro.step(pool, params, fac);
+        for (int i = 0; i < warmup; ++i) macro.step(pool, params);
         auto t0 = std::chrono::steady_clock::now();
         MacroStats last{};
-        for (int i = 0; i < iters; ++i) last = macro.step(pool, params, fac);
+        for (int i = 0; i < iters; ++i) last = macro.step(pool, params);
         auto t1 = std::chrono::steady_clock::now();
         double ms = std::chrono::duration<double, std::milli>(t1 - t0).count() /
                     static_cast<double>(iters);
@@ -68,9 +64,5 @@ int main() {
     pm.migrateRatePerYear = 1.0f;
     measure(pm, "migration");
 
-    MacroParams ps = pm;
-    ps.socialFormRatePerYear = 1.0f;
-    ps.socialRecordsPerTick = 65536;
-    measure(ps, "social", &factions);
     return 0;
 }

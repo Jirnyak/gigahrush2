@@ -13,7 +13,7 @@ namespace giga::game {
 
 using PerkId = std::uint8_t;
 inline constexpr PerkId kNoPerk = 0xFF;
-inline constexpr std::size_t kPerkCount = 3;
+inline constexpr std::size_t kPerkCount = 26;
 inline constexpr std::size_t kPerkEffectsMax = 3;
 
 struct PerkDef {
@@ -27,18 +27,87 @@ inline constexpr std::array<PerkDef, kPerkCount> kPerkTable = {{
     PerkDef{{2, kNoEffect, kNoEffect}, kNoPerk, 10u, kNoCond},  // fleet_1
     PerkDef{{2, kNoEffect, kNoEffect}, 0, 6u, kNoCond},  // fleet_2: ранг: требует первый
     PerkDef{{3, kNoEffect, kNoEffect}, kNoPerk, 8u, 1},  // marksman_1: требует ловкость 2: при рождении не берётся
+    PerkDef{{2, kNoEffect, kNoEffect}, 1, 3u, 6},  // fleet_3: третий ранг спринта (1.08^3 = +26% скорости): требует ловкость 4
+    PerkDef{{3, kNoEffect, kNoEffect}, 2, 5u, 6},  // marksman_2: второй ранг стрелковой подготовки (разброс 0.85^2): требует ловкость 4
+    PerkDef{{3, kNoEffect, kNoEffect}, 4, 3u, 7},  // marksman_3: третий ранг: снайперский спуск (разброс 0.85^3): требует ловкость 6
+    PerkDef{{2, kNoEffect, kNoEffect}, kNoPerk, 7u, kNoCond},  // corridor_runner_1: привычка быстро уходить по этажу (скорость +8%): доступен при рождении
+    PerkDef{{2, kNoEffect, kNoEffect}, 6, 4u, 1},  // corridor_runner_2: второй ранг бега в проходах (скорость +8%): требует ловкость 2
+    PerkDef{{3, kNoEffect, kNoEffect}, kNoPerk, 8u, kNoCond},  // calm_breath_1: контроль спуска на выдохе (разброс -15%): доступен при рождении
+    PerkDef{{3, kNoEffect, kNoEffect}, 8, 4u, 11},  // calm_breath_2: второй ранг задержки дыхания (разброс 0.85^2): требует интеллект 2
+    PerkDef{{3, kNoEffect, kNoEffect}, kNoPerk, 7u, 8},  // iron_grip_1: удержание ствола силой кисти (разброс -15%): требует силу 2
+    PerkDef{{3, kNoEffect, kNoEffect}, 10, 4u, 9},  // iron_grip_2: второй ранг гашения увода (разброс 0.85^2): требует силу 4
+    PerkDef{{3, kNoEffect, kNoEffect}, 11, 2u, 10},  // iron_grip_3: третий ранг жёсткого упора (разброс 0.85^3): требует силу 6
+    PerkDef{{2, kNoEffect, kNoEffect}, kNoPerk, 6u, 8},  // heavy_stride_1: разгон шага силой ног (скорость +8%): требует силу 2
+    PerkDef{{2, kNoEffect, kNoEffect}, 13, 3u, 9},  // heavy_stride_2: второй ранг разгона корпуса (скорость 1.08^2): требует силу 4
+    PerkDef{{2, kNoEffect, kNoEffect}, 14, 2u, 10},  // heavy_stride_3: третий ранг таранного бега (скорость 1.08^3): требует силу 6
+    PerkDef{{3, kNoEffect, kNoEffect}, kNoPerk, 6u, 11},  // ballistics_1: поправка на дальность и падение пули (разброс -15%): требует интеллект 2
+    PerkDef{{3, kNoEffect, kNoEffect}, 16, 4u, 12},  // ballistics_2: второй ранг баллистики очередей (разброс 0.85^2): требует интеллект 4
+    PerkDef{{3, kNoEffect, kNoEffect}, 17, 2u, 13},  // ballistics_3: третий ранг расчёта траектории (разброс 0.85^3): требует интеллект 6
+    PerkDef{{2, kNoEffect, kNoEffect}, kNoPerk, 6u, 11},  // route_sense_1: выбор короткого пути между блоками (скорость +8%): требует интеллект 2
+    PerkDef{{2, kNoEffect, kNoEffect}, 19, 3u, 12},  // route_sense_2: второй ранг обхода узких проёмов (скорость 1.08^2): требует интеллект 4
+    PerkDef{{2, 3, kNoEffect}, kNoPerk, 5u, 14},  // storm_trooper_1: стрельба с ходу (скорость +8% и разброс -15%): требует силу 2 и ловкость 2
+    PerkDef{{2, 3, kNoEffect}, 21, 2u, 15},  // storm_trooper_2: второй ранг штурмового натиска (скорость +8% и разброс -15%): требует силу 4 и ловкость 4
+    PerkDef{{2, 3, kNoEffect}, kNoPerk, 5u, 16},  // stalker_1: быстрая смена позиции и контроль прицела (скорость +8% и разброс -15%): требует ловкость 2 и интеллект 2
+    PerkDef{{2, 3, kNoEffect}, 23, 2u, 17},  // stalker_2: второй ранг выверенной зачистки (скорость +8% и разброс -15%): требует ловкость 4 и интеллект 4
+    PerkDef{{3, 2, kNoEffect}, kNoPerk, 3u, 18},  // guard_veteran_1: опыт караульной службы (разброс -15% и скорость +8%): требует силу 3 и интеллект 3
 }};
 
 inline constexpr std::array<const char*, kPerkCount> kPerkIds = {{
     "fleet_1",
     "fleet_2",
     "marksman_1",
+    "fleet_3",
+    "marksman_2",
+    "marksman_3",
+    "corridor_runner_1",
+    "corridor_runner_2",
+    "calm_breath_1",
+    "calm_breath_2",
+    "iron_grip_1",
+    "iron_grip_2",
+    "iron_grip_3",
+    "heavy_stride_1",
+    "heavy_stride_2",
+    "heavy_stride_3",
+    "ballistics_1",
+    "ballistics_2",
+    "ballistics_3",
+    "route_sense_1",
+    "route_sense_2",
+    "storm_trooper_1",
+    "storm_trooper_2",
+    "stalker_1",
+    "stalker_2",
+    "guard_veteran_1",
 }};
 
 inline constexpr std::array<const char*, kPerkCount> kPerkNames = {{
     "Быстрые ноги 1",
     "Быстрые ноги 2",
     "Меткость 1",
+    "Быстрые ноги 3",
+    "Меткость 2",
+    "Меткость 3",
+    "Коридорный бегун 1",
+    "Коридорный бегун 2",
+    "Ровное дыхание 1",
+    "Ровное дыхание 2",
+    "Мёртвая хватка 1",
+    "Мёртвая хватка 2",
+    "Мёртвая хватка 3",
+    "Силовой толчок 1",
+    "Силовой толчок 2",
+    "Силовой толчок 3",
+    "Расчёт упреждения 1",
+    "Расчёт упреждения 2",
+    "Расчёт упреждения 3",
+    "Знаток стыков 1",
+    "Знаток стыков 2",
+    "Штурмовая выучка 1",
+    "Штурмовая выучка 2",
+    "Разведчик ярусов 1",
+    "Разведчик ярусов 2",
+    "Ветеран секции 1",
 }};
 
 } // namespace giga::game

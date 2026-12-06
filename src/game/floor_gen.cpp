@@ -45,11 +45,11 @@ constexpr bool all_frames_lift_compatible() {
     return true;
 }
 static_assert(all_frames_lift_compatible(),
-              "модуль объявил не-Z гравитационный фрейм, а лифтовый столб "
-              "кладётся по Z у ЛЮБОГО модуля (stamp_lift_pillars: кольцо в "
-              "XY вокруг планарного узла, шахта через все z; прибытие — "
-              "kFloorArrivalCoord по z). Сперва научи столб ложиться по "
-              "объявленной оси, потом меняй фрейм.");
+              "модуль объявил не-Z гравитационный фрейм; X/Y-этаж сегодня "
+              "ломает не только лифтовый столб (stamp_lift_pillars, "
+              "stamp_lift_protection, kFloorArrivalCoord по Z), но и AABB тел "
+              "по Z, покраску стен, туман pos.xy, yaw антуража и глаз камеры "
+              "(CameraTag::eyeOffset). Закрой весь перечень до смены фрейма.");
 
 std::size_t kind_row(FloorKind kind) {
     const std::size_t k = static_cast<std::size_t>(kind);
@@ -173,6 +173,130 @@ void stamp_lift_protection(World& world) {
         fm.groups.push_back(std::move(g));
     }
     fm.rebuild_shield_cache();
+}
+
+void stamp_hermetic_protection(World& world, const FloorRooms& rooms,
+                               const std::vector<Doorway>& ways) {
+    bool anyHermetic = false;
+    for (const RoomFeature& feat : rooms.features) {
+        if ((feat.tags & kRoomTagHermetic) != 0) {
+            anyHermetic = true;
+            break;
+        }
+    }
+    if (!anyHermetic) return;
+
+    FloorMasks& fm = world.masks();
+    const std::size_t before = fm.groups.size();
+    for (std::size_t ri = 0; ri < rooms.features.size(); ++ri) {
+        if ((rooms.features[ri].tags & kRoomTagHermetic) == 0) continue;
+        const RoomId rid = static_cast<RoomId>(ri + 1);
+        const auto rboxes = rooms.room_boxes(rid);
+        if (rboxes.empty()) continue;
+
+        auto in_room = [&](int wx, int wy, int wz) {
+            for (const RoomBox& ob : rboxes) {
+                if (wrap_macro(wx - static_cast<int>(ob.x)) <
+                        static_cast<int>(ob.sx) &&
+                    wrap_macro(wy - static_cast<int>(ob.y)) <
+                        static_cast<int>(ob.sy) &&
+                    wrap_macro(wz - static_cast<int>(ob.z)) <
+                        static_cast<int>(ob.sz))
+                    return true;
+            }
+            return false;
+        };
+
+        MaskGroup g;
+        g.props = kMaskShield;
+        const RoomBox& b0 = rboxes[0];
+        float sumX = 0.0f, sumY = 0.0f, sumZ = 0.0f, vol = 0.0f;
+        for (const RoomBox& b : rboxes) {
+            const float w = static_cast<float>(b.sx) * b.sy * b.sz;
+            sumX += (static_cast<float>(b0.x) +
+                     static_cast<float>(wrap_delta(b0.x, b.x, kMacroDim)) +
+                     0.5f * static_cast<float>(b.sx)) *
+                    w;
+            sumY += (static_cast<float>(b0.y) +
+                     static_cast<float>(wrap_delta(b0.y, b.y, kMacroDim)) +
+                     0.5f * static_cast<float>(b.sy)) *
+                    w;
+            sumZ += (static_cast<float>(b0.z) +
+                     static_cast<float>(wrap_delta(b0.z, b.z, kMacroDim)) +
+                     0.5f * static_cast<float>(b.sz)) *
+                    w;
+            vol += w;
+        }
+        if (vol > 0.0f) {
+            g.centre = wrap_pos(vec3{(sumX / vol) * kCellSize,
+                                     (sumY / vol) * kCellSize,
+                                     (sumZ / vol) * kCellSize},
+                                kWorldExtent);
+        }
+
+        for (const RoomBox& b : rboxes) {
+            const int sx = static_cast<int>(b.sx);
+            const int sy = static_cast<int>(b.sy);
+            const int sz = static_cast<int>(b.sz);
+            for (int dz = -1; dz <= sz; ++dz) {
+                const int wz = wrap_macro(static_cast<int>(b.z) + dz);
+                for (int dy = -1; dy <= sy; ++dy) {
+                    const int wy = wrap_macro(static_cast<int>(b.y) + dy);
+                    for (int dx = -1; dx <= sx; ++dx) {
+                        if (dx >= 0 && dx < sx && dy >= 0 && dy < sy &&
+                            dz >= 0 && dz < sz)
+                            continue;
+                        const int wx = wrap_macro(static_cast<int>(b.x) + dx);
+                        if (rboxes.size() > 1 && in_room(wx, wy, wz)) continue;
+                        const std::size_t ci = macro_index(wx, wy, wz);
+                        const SubMask& m = world.grid().masks()[ci];
+                        if (m.empty()) continue;
+                        g.cells.push_back(
+                            MaskCell{static_cast<std::uint32_t>(ci), m});
+                    }
+                }
+            }
+        }
+        if (!g.cells.empty()) fm.groups.push_back(std::move(g));
+    }
+
+    auto hermetic_side = [&](int cx, int cy, int cz) {
+        const RoomId rid = room_at(rooms, cx, cy, cz);
+        return (rooms.room_tags(rid) & kRoomTagHermetic) != 0;
+    };
+    for (const Doorway& w : ways) {
+        if (w.leaf.empty() || w.h == 0) continue;
+        const bool herm =
+            w.axis == 0 ? (hermetic_side(w.cx - 1, w.cy, w.cz) ||
+                           hermetic_side(w.cx + 1, w.cy, w.cz))
+                        : (hermetic_side(w.cx, w.cy - 1, w.cz) ||
+                           hermetic_side(w.cx, w.cy + 1, w.cz));
+        if (!herm) continue;
+        MaskGroup g;
+        g.props = kMaskShield;
+        g.centre = wrap_pos(
+            vec3{(static_cast<float>(w.cx) + 0.5f) * kCellSize,
+                 (static_cast<float>(w.cy) + 0.5f) * kCellSize,
+                 (static_cast<float>(w.cz) + static_cast<float>(w.h) * 0.5f) *
+                     kCellSize},
+            kWorldExtent);
+        for (int dz = 0; dz < static_cast<int>(w.h); ++dz) {
+            const std::uint32_t ci = static_cast<std::uint32_t>(macro_index(
+                wrap_macro(w.cx), wrap_macro(w.cy), wrap_macro(w.cz + dz)));
+            g.cells.push_back(MaskCell{ci, w.leaf});
+        }
+        fm.groups.push_back(std::move(g));
+    }
+
+    if (fm.groups.size() > before) fm.rebuild_shield_cache();
+}
+
+void stamp_hermetic_protection(World& world, const FloorRooms& rooms,
+                               int number, const FloorSpec& spec,
+                               unsigned seed) {
+    std::vector<Doorway> ways;
+    floor_doorways(number, spec, seed, ways);
+    stamp_hermetic_protection(world, rooms, ways);
 }
 
 void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,

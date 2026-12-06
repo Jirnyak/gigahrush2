@@ -185,7 +185,8 @@ endforeach()
 # --- 1c. ВЫЗОВ ПОД `getenv` — НЕ СВЯЗНОСТЬ ------------------------------------
 #
 # Для каждого .cpp считаем маску строк, лежащих внутри блока, открытого условием
-# по переменной окружения. Двумя проходами:
+# по переменной окружения. Двумя проходами по уже прочитанному списку строк
+# (без повторного чтения файла с диска):
 #
 #   A. имена, чьё значение пришло из `getenv` — `... имя = ... getenv(...)`;
 #   B. строка `if (...)`, упоминающая такое имя (или сам `getenv`), открывает
@@ -198,11 +199,10 @@ endforeach()
 # ГРОМКО, тогда как противоположная ошибка вернула бы ровно ту тихую дыру, ради
 # которой правило и написано.
 #
-# Заполняет `_env_mask` — список из ";"-разделённых 0/1 по строкам файла.
-macro(_giga_env_fence _path _out)
-    _giga_read_lines("${_path}" _fence_lines)
+# Заполняет `_out` — список из ";"-разделённых 0/1 по строкам `_lines_var`.
+macro(_giga_env_fence_lines _lines_var _out)
     set(_env_names "")
-    foreach(_l IN LISTS _fence_lines)
+    foreach(_l IN LISTS ${_lines_var})
         if(_l MATCHES "([A-Za-z_][A-Za-z0-9_]*)[ \t]*=[^=]*getenv[ \t]*\\(")
             list(APPEND _env_names "${CMAKE_MATCH_1}")
         endif()
@@ -211,7 +211,7 @@ macro(_giga_env_fence _path _out)
     set(_depth 0)
     set(_fence_at -1)      # глубина, на которой забор закрывается; -1 = нет забора
     set(_fence_bare FALSE) # `if` без `{` — забор ровно на одну следующую строку
-    foreach(_l IN LISTS _fence_lines)
+    foreach(_l IN LISTS ${_lines_var})
         string(STRIP "${_l}" _ls)
         set(_inside 0)
         if(NOT _fence_at EQUAL -1)
@@ -262,16 +262,7 @@ endmacro()
 file(GLOB_RECURSE cpp_files "${GIGA_ROOT}/src/*.cpp")
 set(failures 0)
 
-# Заборы считаются ОДИН раз на файл, а не на каждую из 45 точек входа.
-set(fence_files "")
-set(fence_masks "")
-foreach(c_file IN LISTS cpp_files)
-    _giga_env_fence("${c_file}" _mask)
-    list(APPEND fence_files "${c_file}")
-    string(REPLACE ";" "," _mask_flat "${_mask}")
-    list(APPEND fence_masks "${_mask_flat}")
-endforeach()
-
+set(active_funcs "")
 foreach(func IN LISTS functions_to_check)
     set(is_deferred FALSE)
     foreach(deferred_item IN LISTS GIGA_DEFERRED_ENTRY_POINTS)
@@ -280,59 +271,63 @@ foreach(func IN LISTS functions_to_check)
             break()
         endif()
     endforeach()
-    if(is_deferred)
-        continue()
+    if(NOT is_deferred)
+        list(APPEND active_funcs "${func}")
+        set(_def_file_${func} "")
+        set(_call_files_${func} "")
     endif()
+endforeach()
 
-    # A DEFINITION starts at column 0 (a return type, or `namespace::name`); a CALL is
-    # always indented, because it lives inside a function body. That is the whole
-    # discriminator, and it holds because this tree writes definitions unindented.
-    set(def_file "")
-    foreach(c_file IN LISTS cpp_files)
-        _giga_read_lines("${c_file}" lines)
-        foreach(line IN LISTS lines)
-            if(line MATCHES "^[A-Za-z_][^ \t]*.*[ \t*&]${func}[ \t]*\\(" OR
-               line MATCHES "^${func}[ \t]*\\(")
-                set(def_file "${c_file}")
-                break()
-            endif()
-        endforeach()
-        if(NOT def_file STREQUAL "")
-            break()
-        endif()
-    endforeach()
-
-    set(found FALSE)
-    foreach(c_file IN LISTS cpp_files)
-        # The defining file's own calls do not count. A system that only calls itself
-        # is exactly the shape `diffusion_step` has, and it is not wired.
-        if(c_file STREQUAL def_file)
+# Каждый .cpp читается ОДИН раз: забор и разбор определений/вызовов работают по
+# одному и тому же снимку строк в памяти, без гонки повторного чтения и без
+# смещения индексов на пустых файлах.
+foreach(c_file IN LISTS cpp_files)
+    _giga_read_lines("${c_file}" _lines)
+    _giga_env_fence_lines(_lines _mask)
+    set(_li 0)
+    foreach(line IN LISTS _lines)
+        list(GET _mask ${_li} _fenced)
+        math(EXPR _li "${_li} + 1")
+        if(NOT line MATCHES "_(step|tick|tick_at|advance|sim)[ \t]*\\(")
             continue()
         endif()
-        list(FIND fence_files "${c_file}" _mi)
-        list(GET fence_masks ${_mi} _mask_flat)
-        string(REPLACE "," ";" _mask "${_mask_flat}")
-        _giga_read_lines("${c_file}" lines)
-        set(_li 0)
-        foreach(line IN LISTS lines)
-            list(GET _mask ${_li} _fenced)
-            math(EXPR _li "${_li} + 1")
-            string(STRIP "${line}" stripped)
-            if(stripped MATCHES "^//")
-                continue()
+        string(STRIP "${line}" stripped)
+        set(_is_comment FALSE)
+        if(stripped MATCHES "^//")
+            set(_is_comment TRUE)
+        endif()
+        foreach(func IN LISTS active_funcs)
+            # A DEFINITION starts at column 0 (a return type, or `namespace::name`); a CALL is
+            # always indented, because it lives inside a function body. That is the whole
+            # discriminator, and it holds because this tree writes definitions unindented.
+            if(_def_file_${func} STREQUAL "")
+                if(line MATCHES "^[A-Za-z_][^ \t]*.*[ \t*&]${func}[ \t]*\\(" OR
+                   line MATCHES "^${func}[ \t]*\\(")
+                    set(_def_file_${func} "${c_file}")
+                endif()
             endif()
-            # Вызов под `getenv` не считается связностью (§82.7). Строка с
-            # объявлением самой env-переменной тоже внутри забора не лежит —
-            # она его и создаёт, — но вызова в ней и не бывает.
-            if(_fenced EQUAL 1)
-                continue()
-            endif()
-            if(stripped MATCHES "${func}[ \t]*\\(")
-                set(found TRUE)
-                break()
+            # Вызов под `getenv` не считается связностью (§82.7), как и вызов в файле
+            # определения (проверяется ниже при сверке с `_def_file_${func}`).
+            if(NOT _is_comment AND NOT _fenced EQUAL 1)
+                if(stripped MATCHES "${func}[ \t]*\\(")
+                    list(LENGTH _call_files_${func} _ncalls)
+                    if(_ncalls LESS 2)
+                        list(FIND _call_files_${func} "${c_file}" _cf_idx)
+                        if(_cf_idx LESS 0)
+                            list(APPEND _call_files_${func} "${c_file}")
+                        endif()
+                    endif()
+                endif()
             endif()
         endforeach()
-        if(found)
+    endforeach()
+endforeach()
+
+foreach(func IN LISTS active_funcs)
+    set(found FALSE)
+    foreach(_cf IN LISTS _call_files_${func})
+        if(NOT _cf STREQUAL "${_def_file_${func}}")
+            set(found TRUE)
             break()
         endif()
     endforeach()

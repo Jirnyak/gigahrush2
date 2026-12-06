@@ -8,6 +8,8 @@
 
 namespace giga::game {
 
+class EventBus;
+
 // Вклад предмета в ЗАПАС комнаты: countDelta со знаком (лёг +, взят −).
 // room == kNoRoom (коридор) — законный no-op: у прохода запаса нет.
 void supply_add_item(FloorRooms& fr, RoomId room, ItemId item,
@@ -28,5 +30,7 @@ void supply_item_at(Registry& reg, const vec3& pos, ItemId item,
                     int countDelta);
 
 void supply_interact_at(Registry& reg, const vec3& pos, InteractId id, int sign);
+
+void rooms_supply_step(FloorRooms& fr, const EventBus& bus);
 
 } // namespace giga::game

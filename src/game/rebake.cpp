@@ -8,7 +8,9 @@
 #include <vector>
 
 #include "game/embody.h"
+#include "world/destruct.h"
 #include "world/macro_grid.h"
+#include "world/world.h"
 
 namespace giga::game {
 
@@ -79,6 +81,7 @@ void RebakeScheduler::start_light_patch() {
     carvedSnap_.erase(std::unique(carvedSnap_.begin(), carvedSnap_.end()),
                       carvedSnap_.end());
     lampsSnap_ = lampsLive_;
+    lightSlotsSnap_ = lightSlots_;
     snapGen_ = worldGen_;
 
     running_ = true;
@@ -96,6 +99,7 @@ void RebakeScheduler::start_light_patch() {
 
 void RebakeScheduler::discard_pending() {
     zonesPending_ = ZoneNav{};
+    soundFieldPending_ = SoundField{};
     pendingLight_ = LightVisBake{};
     pendingPatch_ = LightVisPatch{};
     // Карвы отменённого цикла — назад в живой список: выброс оставил бы их
@@ -109,6 +113,8 @@ void RebakeScheduler::discard_pending() {
     lightSwapped_ = false;
     freshLightAsync_ = false; // отменённый машинный Fresh свет не свапает
     freshLightBaked_ = false;
+    pendingZonesMs_ = 0.0f;
+    pendingSoundMs_ = 0.0f;
 }
 
 void RebakeScheduler::cancel() {
@@ -117,7 +123,8 @@ void RebakeScheduler::cancel() {
 
 void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
                                   int floorNumber, const FloorRooms* rooms,
-                                  GravityRegime gravity, bool lightAsync) {
+                                  GravityRegime gravity, bool lightAsync,
+                                  const Doors* doors) {
     const auto tJoin = std::chrono::steady_clock::now();
     cancel_.store(true, std::memory_order_relaxed);
     join_worker();
@@ -158,6 +165,7 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
         // Снапшоты для воркера — ровно те, которыми живёт Rebake-цикл:
         // лампы по значению, теги состава на старте полёта.
         lampsSnap_ = lampsLive_;
+        lightSlotsSnap_ = lightSlots_;
         lightTableGenSnap_ = lightTableGen_;
         lightTableTagSnap_ = lightTableTag_;
     } else {
@@ -228,7 +236,14 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
         snapRooms_.roomAt = rooms->roomAt;
         snapRooms_.features.assign(rooms->features.size(), RoomFeature{});
         snapGravity_ = gravity;
+    } else {
+        snapRooms_ = FloorRooms{};
     }
+    liveDoors_ = doors;
+    liveSubMat_ = nullptr;
+    if (doors != nullptr) doorsSnap_ = *doors;
+    else doorsSnap_ = Doors{};
+    soundMs_ = 0.0f;
     snapGen_ = worldGen_;
     bakedGen_ = worldGen_;
     lastSeenGen_ = worldGen_;
@@ -247,7 +262,7 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
             if (lightCacheLoad_ || lightCacheStore_) {
                 const auto tKey = clock::now();
                 cacheKey = light_vis_cache_key(*shadowGrid_, lampsSnap_.data(),
-                                               lampsSnap_.size(), lightSlots_);
+                                               lampsSnap_.size(), lightSlotsSnap_);
                 keyMs = ms_between(tKey, clock::now());
             }
             if (lightCacheLoad_) {
@@ -265,7 +280,7 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
             }
             if (!cached) {
                 bake_light_visibility(*shadowGrid_, lampsSnap_.data(),
-                                      lampsSnap_.size(), lightSlots_,
+                                      lampsSnap_.size(), lightSlotsSnap_,
                                       pendingLight_, /*threads=*/0, &cancel_);
                 if (!cancel_.load(std::memory_order_relaxed)) {
                     freshLightBaked_ = true;
@@ -295,7 +310,17 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
             game::bake_zone_nav(snapRooms_, snapClear_, kBodyClearanceSub,
                                 snapGravity_, zonesPending_, /*threads=*/0);
         const auto t1 = clock::now();
-        if (!cancel_.load(std::memory_order_relaxed)) zonesMs_ = ms_between(t0, t1);
+        if (!cancel_.load(std::memory_order_relaxed))
+            pendingZonesMs_ = ms_between(t0, t1);
+        const auto ts0 = clock::now();
+        if (!cancel_.load(std::memory_order_relaxed) && shadowGrid_ != nullptr)
+            game::bake_sound_field(
+                snapRooms_, snapClear_, *shadowGrid_,
+                doorsSnap_.list.empty() ? nullptr : doorsSnap_.list.data(),
+                doorsSnap_.list.size(), soundFieldPending_, nullptr);
+        const auto ts1 = clock::now();
+        if (!cancel_.load(std::memory_order_relaxed))
+            pendingSoundMs_ = ms_between(ts0, ts1);
         // release: main прочтёт готовые pending_* после acquire в step().
         exited_.store(true, std::memory_order_release);
     });
@@ -324,11 +349,14 @@ void RebakeScheduler::start_rebake(std::uint64_t simTick) {
     cancel_.store(false, std::memory_order_relaxed);
 
     snapClear_.vals = navClear_.vals;
+    if (liveDoors_ != nullptr) doorsSnap_ = *liveDoors_;
+    else doorsSnap_ = Doors{};
     // Тень догоняет мир O(1)-доливом — копия 134 МиБ мертва (59.21).
     const auto tSnap = std::chrono::steady_clock::now();
     sync_shadow();
     snapCopyMs_ = ms_between(tSnap, std::chrono::steady_clock::now());
     lampsSnap_ = lampsLive_;
+    lightSlotsSnap_ = lightSlots_;
     carvedSnap_.insert(carvedSnap_.end(), carvedSinceLight_.begin(),
                        carvedSinceLight_.end());
     carvedSinceLight_.clear();
@@ -353,7 +381,7 @@ void RebakeScheduler::start_rebake(std::uint64_t simTick) {
         using clock = std::chrono::steady_clock;
         if (shadowGrid_ != nullptr && cycleLightFull_) {
             bake_light_visibility(*shadowGrid_, lampsSnap_.data(),
-                                  lampsSnap_.size(), lightSlots_,
+                                  lampsSnap_.size(), lightSlotsSnap_,
                                   pendingLight_, threads, &cancel_);
             if (!cancel_.load(std::memory_order_relaxed)) {
                 std::fprintf(
@@ -382,14 +410,23 @@ void RebakeScheduler::start_rebake(std::uint64_t simTick) {
                                 snapGravity_, zonesPending_, threads);
         const auto t1 = clock::now();
         if (!cancel_.load(std::memory_order_relaxed)) {
-            zonesMs_ = ms_between(t0, t1);
+            pendingZonesMs_ = ms_between(t0, t1);
             std::fprintf(stderr,
                          "[rebake] floor %d gen %llu baked: zones %.0f ms "
                          "= %.1f s @ %d threads | shadow sync %.2f ms MAIN\n",
                          number, static_cast<unsigned long long>(snapGen_),
-                         zonesMs_, ms_between(t0, t1) / 1000.0f, threads,
+                         pendingZonesMs_, ms_between(t0, t1) / 1000.0f, threads,
                          snapCopyMs_);
         }
+        const auto ts0 = clock::now();
+        if (!cancel_.load(std::memory_order_relaxed) && shadowGrid_ != nullptr)
+            game::bake_sound_field(
+                snapRooms_, snapClear_, *shadowGrid_,
+                doorsSnap_.list.empty() ? nullptr : doorsSnap_.list.data(),
+                doorsSnap_.list.size(), soundFieldPending_, nullptr);
+        const auto ts1 = clock::now();
+        if (!cancel_.load(std::memory_order_relaxed))
+            pendingSoundMs_ = ms_between(ts0, ts1);
         exited_.store(true, std::memory_order_release);
     });
 }
@@ -429,6 +466,13 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
                     freshLightAsync_ = false;
                 }
                 if (haveZones_) zones_ = std::move(zonesPending_);
+                soundField_ = std::move(soundFieldPending_);
+                zonesMs_ = pendingZonesMs_;
+                soundMs_ = pendingSoundMs_;
+                if (liveGrid_ != nullptr && liveDoors_ != nullptr)
+                    game::sound_field_sync_doors(
+                        soundField_, *liveGrid_, liveSubMat_,
+                        liveDoors_->list.data(), liveDoors_->list.size());
                 bakedGen_ = snapGen_;
                 if (bakedGen_ == lastSeenGen_) {
                     haveDirty_ = false;
@@ -501,6 +545,13 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
             if (exited_.load(std::memory_order_acquire)) {
                 join_worker();
                 if (haveZones_) zones_ = std::move(zonesPending_);
+                soundField_ = std::move(soundFieldPending_);
+                zonesMs_ = pendingZonesMs_;
+                soundMs_ = pendingSoundMs_;
+                if (liveGrid_ != nullptr && liveDoors_ != nullptr)
+                    game::sound_field_sync_doors(
+                        soundField_, *liveGrid_, liveSubMat_,
+                        liveDoors_->list.data(), liveDoors_->list.size());
                 bakedGen_ = snapGen_;
                 lastRebakeDurTicks_ = simTick - lastStartTick_;
                 mode_ = Mode::Idle;
@@ -546,13 +597,14 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
 void RebakeScheduler::patch_carved_cells(const MacroGrid& grid,
                                          const std::uint32_t* cells,
                                          std::size_t n) {
-    if (!navClear_.built()) return;
+    if (!navClear_.built() || cells == nullptr || n == 0u) return;
     if (&grid != liveGrid_) return;
     const std::vector<CellType>& types = grid.types();
     const std::vector<SubMask>& masks = grid.masks();
     std::size_t aged = 0;  // клеток, РАЗОШЕДШИХСЯ с тем, что видел бейк
     for (std::size_t i = 0; i < n; ++i) {
         const std::size_t idx = cells[i];
+        if (idx >= kMacroCells) continue;
         const int cx = static_cast<int>(idx % kMacroDim);
         const int cy = static_cast<int>((idx / kMacroDim) % kMacroDim);
         const int cz = static_cast<int>(idx / (kMacroDim * kMacroDim));
@@ -566,9 +618,15 @@ void RebakeScheduler::patch_carved_cells(const MacroGrid& grid,
                                face_clearance_at(grid, mx, my, mz, axis));
         }
     }
+    if (soundField_.built())
+        game::sound_field_patch_cells(
+            soundField_, grid, navClear_, cells, n,
+            liveDoors_ != nullptr ? liveDoors_->list.data() : nullptr,
+            liveDoors_ != nullptr ? liveDoors_->list.size() : 0u, liveSubMat_);
     // Долг — только клетки, разошедшиеся с тенью: иначе каждый вход на этаж давал бы холостой цикл
     for (std::size_t i = 0; i < n; ++i) {
         const std::uint32_t idx = cells[i];
+        if (idx >= kMacroCells) continue;
         if (shadowGrid_ != nullptr) {
             const int x = static_cast<int>(idx % kMacroDim);
             const int y = static_cast<int>((idx / kMacroDim) % kMacroDim);
@@ -585,6 +643,20 @@ void RebakeScheduler::patch_carved_cells(const MacroGrid& grid,
     // Поколение поднимает сам сток (довод в заголовке) — и только если хоть
     // одна клетка действительно состарила запечённое.
     if (aged != 0) ++worldGen_;
+}
+
+void RebakeScheduler::sync_sound_doors(const World& world, const Doors& doors,
+                                       const std::uint32_t* dirtyCells,
+                                       std::size_t n) {
+    liveDoors_ = &doors;
+    liveSubMat_ = world.subfields().find<CellType>(kSubMaterialName);
+    if (!soundField_.built()) return;
+    if (dirtyCells != nullptr && n > 0u)
+        game::sound_field_patch_cells(
+            soundField_, world.grid(), navClear_, dirtyCells, n,
+            doors.list.data(), doors.list.size(), liveSubMat_);
+    game::sound_field_sync_doors(soundField_, world.grid(), liveSubMat_,
+                                 doors.list.data(), doors.list.size());
 }
 
 } // namespace giga::game

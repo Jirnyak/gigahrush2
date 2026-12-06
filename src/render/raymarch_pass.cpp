@@ -28,30 +28,13 @@ struct MarchUbo {
     mat4 invViewProj;
     vec4 albedo[64];
     vec4 timeParams; // x = timeSec, y = samosborPulse
-    // Пары u32 (lo,hi), не float: 24 бита мантиссы корёжили 64-битную маску карт материалов
-    std::uint32_t texMaskAN[4]; // albedo lo,hi; normal lo,hi
-    std::uint32_t texMaskR[4];  // roughness lo,hi; z,w резерв
+    std::uint32_t texLayer[64][4]; // x=albedo, y=normal, z=roughness (0xFF = none)
 };
-// mat4 64 Б + 64 vec4 альбедо 1024 Б + timeParams 16 Б + 2 uvec4 масок
-// 32 Б = 1136 Б (std140: uvec4 выравнены по 16).
-static_assert(sizeof(MarchUbo) == 1136, "MarchUbo must match the shader block");
+// mat4 64 Б + 64 vec4 1024 Б + timeParams 16 Б + 64 uvec4 1024 Б = 2128 Б.
+static_assert(sizeof(MarchUbo) == 2128, "MarchUbo must match the shader block");
+static_assert(kMatCount <= 64, "MarchUbo::albedo[64] overflow");
 static_assert(kMatCount <= sizeof(MarchUbo::albedo) / sizeof(vec4),
-              "материал без цвета: albedo[64] здесь и в raymarch.frag, маски карт u64 "
-              "(MaterialTextures::texMask_) — расширять вместе");
-
-namespace {
-void write_tex_masks(MarchUbo* u, std::uint64_t a, std::uint64_t n,
-                     std::uint64_t r) {
-    u->texMaskAN[0] = static_cast<std::uint32_t>(a);
-    u->texMaskAN[1] = static_cast<std::uint32_t>(a >> 32);
-    u->texMaskAN[2] = static_cast<std::uint32_t>(n);
-    u->texMaskAN[3] = static_cast<std::uint32_t>(n >> 32);
-    u->texMaskR[0] = static_cast<std::uint32_t>(r);
-    u->texMaskR[1] = static_cast<std::uint32_t>(r >> 32);
-    u->texMaskR[2] = 0u;
-    u->texMaskR[3] = 0u;
-}
-} // namespace
+              "материал без цвета: albedo[64] и texLayer[64] — расширять вместе");
 
 mat4 mat4_inverse(const mat4& m) {
     const float* a = m.m;
@@ -166,6 +149,18 @@ bool RaymarchPass::init(VulkanDevice& dev, VkRenderPass renderPass,
     roughnessMask_ = materials.roughness_materials();
 
     if (!create_descriptors(mirror)) return false;
+    for (int f = 0; f < kMaxFramesInFlight; ++f) {
+        for (int eye = 0; eye < kStereoEyes; ++eye) {
+            MarchUbo* u = static_cast<MarchUbo*>(ubo_[f][eye].mapped);
+            for (std::uint32_t i = 0; i < 64; ++i) {
+                const MatTexLayers l = materials.layers_for(i);
+                u->texLayer[i][0] = l.albedo;
+                u->texLayer[i][1] = l.normal;
+                u->texLayer[i][2] = l.roughness;
+                u->texLayer[i][3] = 0u;
+            }
+        }
+    }
     poolGen_ = mirror.pool_generation(); // сеты записаны текущим пулом
     if (!create_half_pass()) return false;
     if (!create_pipeline(renderPass, shaderDir)) return false;
@@ -253,8 +248,6 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
             return false;
         MarchUbo* u = static_cast<MarchUbo*>(ubo_[f][eye].mapped);
         u->invViewProj = mat4_identity();
-        // Маски карт статичны после загрузки — пишутся один раз здесь.
-        write_tex_masks(u, texMask_, normalMask_, roughnessMask_);
         static const bool rubbleDbg =
             std::getenv("GIGA_RUBBLE_DBG") != nullptr;
         for (std::uint32_t i = 0; i < 64; ++i) {
@@ -558,10 +551,16 @@ void RaymarchPass::destroy_half_targets() {
         for (int i = 0; i < 2; ++i) {
             if (halfView_[f][i])
                 vkDestroyImageView(dev_->device, halfView_[f][i], nullptr);
+            if (halfMem_[f][i]) {
+                if (halfImg_[f][i]) {
+                    VkMemoryRequirements req{};
+                    vkGetImageMemoryRequirements(dev_->device, halfImg_[f][i], &req);
+                    mem_untally("полурезный свет (raymarch half)", req.size);
+                }
+                vkFreeMemory(dev_->device, halfMem_[f][i], nullptr);
+            }
             if (halfImg_[f][i])
                 vkDestroyImage(dev_->device, halfImg_[f][i], nullptr);
-            if (halfMem_[f][i])
-                vkFreeMemory(dev_->device, halfMem_[f][i], nullptr);
             halfView_[f][i] = VK_NULL_HANDLE;
             halfImg_[f][i] = VK_NULL_HANDLE;
             halfMem_[f][i] = VK_NULL_HANDLE;
@@ -764,7 +763,15 @@ void RaymarchPass::destroy() {
     if (descPool_) vkDestroyDescriptorPool(dev_->device, descPool_, nullptr);
     if (setLayout_) vkDestroyDescriptorSetLayout(dev_->device, setLayout_, nullptr);
     for (int i = 0; i < kMaxFramesInFlight; ++i)
-        for (int e = 0; e < kStereoEyes; ++e) ubo_[i][e].destroy(*dev_);
+        for (int e = 0; e < kStereoEyes; ++e) {
+            if (ubo_[i][e].buffer != VK_NULL_HANDLE &&
+                ubo_[i][e].memory != VK_NULL_HANDLE) {
+                VkMemoryRequirements req{};
+                vkGetBufferMemoryRequirements(dev_->device, ubo_[i][e].buffer, &req);
+                mem_untally("raymarch ubo", req.size);
+            }
+            ubo_[i][e].destroy(*dev_);
+        }
     pipeline_ = VK_NULL_HANDLE;
     layout_ = VK_NULL_HANDLE;
     descPool_ = VK_NULL_HANDLE;

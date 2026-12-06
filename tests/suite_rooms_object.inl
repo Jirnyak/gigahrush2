@@ -343,13 +343,17 @@ static void test_rooms_supply_follows_every_transfer() {
     CHECK(fr.room_supply(room)[kVerbEat] > 0); // посылка
 
     Inventory bag;
-    CHECK(container_take_slot(reg, crate, bag, 0, 3) == 3);
+    CHECK(container_take_slot(reg, crate, bag, 0, 3, &bus) == 3);
+    rooms_supply_step(fr, bus);
+    bus.clear();
     CHECK(in_step());                                   // (1) взять слот
     int slot = -1;
     for (int i = 0; i < kInvSlots; ++i)
         if (bag.slots[i].item == bread) slot = i;
     CHECK(slot >= 0);
-    CHECK(container_put(reg, crate, bag.slots[slot], 1) == 1);
+    CHECK(container_put(reg, crate, bag.slots[slot], 1, &bus) == 1);
+    rooms_supply_step(fr, bus);
+    bus.clear();
     CHECK(in_step());                                   // (2) положить один
     CHECK(spawn_pickup(reg, layer, inRoom, bread, 1, 255) != entt::null);
     CHECK(in_step());                                   // (3) бросить на пол
@@ -483,8 +487,107 @@ static void test_room_owners_from_spec() {
     CHECK(floor_room_owner(&pdSpec, 99u, 4, 0u, kRoomTagHermetic) == 0u);
 }
 
+static void test_rooms_supply_event_bus() {
+    using namespace giga::game;
+    World w;
+    Registry reg;
+    EventBus bus;
+    bus.init();
+    FloorRooms fr;
+    rooms_reset(fr);
+
+    const RoomBox box{10, 10, 10, 6, 6, 3};
+    const RoomId room = room_declare(fr, &box, 1, 0, 0);
+    CHECK(room != kNoRoom);
+    const vec3 inRoom{25.0f, 25.0f, 21.0f};
+    CHECK(room_at_pos(fr, inRoom) == room);
+    CHECK(room_at(fr, 50, 50, 10) == kNoRoom);
+
+    const ItemId bread = item_by_string("bread");
+    CHECK(bread != kInvalidItem);
+    const std::int32_t breadEat = item_verbs(bread)[kVerbEat];
+    CHECK(breadEat > 0);
+
+    CHECK(bus.publish(EventType::ContainerSupply,
+                      pack_event_cell(12, 12, 10), item_bits(bread), 2u));
+    CHECK(bus.publish(EventType::ContainerSupply,
+                      pack_event_cell(50, 50, 10), item_bits(bread), 4u));
+    rooms_supply_step(fr, bus);
+    bus.clear();
+    CHECK(fr.room_supply(room)[kVerbEat] == breadEat * 2);
+    CHECK(fr.maxOffer[kVerbEat] >= breadEat * 2);
+
+    CHECK(bus.publish(EventType::ContainerSupply,
+                      pack_event_cell(12, 12, 10), item_bits(bread),
+                      static_cast<std::uint32_t>(std::int32_t{-1})));
+    CHECK(bus.publish(EventType::ContainerSupply,
+                      pack_event_cell(12, 12, 10), item_bits(bread),
+                      static_cast<std::uint32_t>(std::int32_t{-1})));
+    rooms_supply_step(fr, bus);
+    bus.clear();
+    CHECK(fr.room_supply(room)[kVerbEat] == 0);
+
+    const InteractId bed = InteractId::BedCot;
+    const std::int32_t bedSleep =
+        kInteractVerbs[static_cast<std::size_t>(bed)][kVerbSleep];
+    CHECK(bedSleep > 0);
+    {
+        Event ev{};
+        ev.type = EventType::InteractSupply;
+        ev.a = pack_event_cell(12, 12, 10);
+        ev.b = 1u;
+        ev.d = static_cast<std::uint16_t>(bed);
+        CHECK(bus.publish(ev));
+        ev.a = pack_event_cell(50, 50, 10);
+        CHECK(bus.publish(ev));
+    }
+    rooms_supply_step(fr, bus);
+    bus.clear();
+    CHECK(fr.room_supply(room)[kVerbSleep] == bedSleep);
+    CHECK(fr.maxOffer[kVerbSleep] >= bedSleep);
+
+    {
+        Event ev{};
+        ev.type = EventType::InteractSupply;
+        ev.a = pack_event_cell(12, 12, 10);
+        ev.b = static_cast<std::uint32_t>(std::int32_t{-1});
+        ev.d = static_cast<std::uint16_t>(bed);
+        CHECK(bus.publish(ev));
+    }
+    rooms_supply_step(fr, bus);
+    bus.clear();
+    CHECK(fr.room_supply(room)[kVerbSleep] == 0);
+
+    w.grid().fill_cell(12, 12, 9, kMatConcrete);
+    SubVoxelAnchor anc{};
+    anc.cx = 12;
+    anc.cy = 12;
+    anc.cz = 9;
+    anc.face = 1;
+    const Entity bedEnt = spawn_prop_from_id(reg, w, inRoom, anc, PropId::BedCot,
+                                             0, 0.0f, 0, 0, false);
+    CHECK(bedEnt != entt::null);
+    CHECK(attach_prop_interact(reg, bedEnt, bed) == bedEnt);
+    rooms_supply_rebuild(fr, reg, 0);
+    CHECK(fr.room_supply(room)[kVerbSleep] == bedSleep);
+
+    prop_detach(reg, bedEnt, bus, nullptr, 0u);
+    CHECK(bus.cycle_count(EventType::PropDetached) == 1u);
+    rooms_supply_step(fr, bus);
+    bus.clear();
+    CHECK(fr.room_supply(room)[kVerbSleep] == 0);
+
+    std::int32_t live[kVerbCount];
+    for (std::size_t v = 0; v < kVerbCount; ++v)
+        live[v] = fr.room_supply(room)[v];
+    rooms_supply_rebuild(fr, reg, 0);
+    for (std::size_t v = 0; v < kVerbCount; ++v)
+        CHECK(live[v] == fr.room_supply(room)[v]);
+}
+
 static void test_rooms_object_all() {
     test_rooms_supply_follows_every_transfer();
+    test_rooms_supply_event_bus();
     test_rooms_isotropy();
     test_rooms_no_overlap_no_empty();
     test_rooms_wrap_all_axes();

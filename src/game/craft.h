@@ -40,7 +40,6 @@ struct CraftRecipe {
 static_assert(sizeof(CraftRecipe) == 12, "CraftRecipe must stay a tight 12-byte row");
 static_assert(std::is_trivially_copyable_v<CraftRecipe>);
 
-// `flags` bits.
 inline constexpr std::uint8_t kCraftKnownByDefault = 1u << 0;  // in the starting set
 inline constexpr std::uint8_t kCraftDiscoverable   = 1u << 1;  // learnable at all
 
@@ -60,7 +59,7 @@ inline const CraftRecipe& craft_recipe(ItemId id) {
 void craft_cost(ItemId id, std::uint32_t* out);
 std::uint32_t craft_cost_total(ItemId id);
 
-inline constexpr std::size_t kCraftSourceMaxRecipes = 9;  // the default row is the widest
+inline constexpr std::size_t kCraftSourceMaxRecipes = 9;
 
 // One knowledge source. Fixed-width recipe list, zero-padded — `count` says how
 // much of it is real, so there is no vector and no allocation.
@@ -116,7 +115,7 @@ struct RepairResult {
 RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
                                InteractId at);
 
-// A fresh run: empty bank, the eight `kCraftKnownByDefault` recipes known.
+// A fresh run: empty bank, kCraftKnownByDefault recipes known.
 void craft_init(CraftingState& st);
 
 bool craft_known(const CraftingState& st, ItemId id);

@@ -98,14 +98,18 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         if (view.get<const Transform>(e).layer != layer) continue;
         const NpcId id = view.get<const NpcRef>(e).id;
         if (!pool.valid(id) || !pool.alive(id)) continue;
-        const bool camera = reg.all_of<CameraTag>(e);
-        if (!camera && hash_u32(id) % kEncumbrancePeriod != phase) continue;
-
         const std::uint32_t carriedG = inventory_mass_g(pool.inventory(id));
         const RpgStats* rs = reg.try_get<RpgStats>(e);
         const std::uint32_t capacityG =
             carry_capacity_g(rs != nullptr ? *rs : RpgStats{});
         const EncumbranceEffect eff = encumbrance_of(carriedG, capacityG);
+        if (reg.all_of<CameraTag>(e)) {
+            out.sawPlayer = true;
+            out.carriedG = carriedG;
+            out.capacityG = capacityG;
+            out.playerEffect = eff;
+        }
+        if (hash_u32(id) % kEncumbrancePeriod != phase) continue;
 
         // MASS = BODY + LOAD. This is the whole "no new mechanic" half: from here
         // `E = m*v^2/2` and `p = m*v` see the pack without either law changing.
@@ -149,7 +153,7 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         if (eff.extraSleepPerSec > 0.0f) {
             Needs& n = pool.needs(id);
             if (n.seeded != 0) {
-                n.sleep -= eff.extraSleepPerSec * (camera ? dt : slice);
+                n.sleep -= eff.extraSleepPerSec * slice;
                 if (n.sleep < 0.0f) n.sleep = 0.0f;
             }
         }
@@ -159,28 +163,22 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
             Needs& n = pool.needs(id);
             if (load > 0.0f && n.seeded != 0) {
                 ++out.running;
-                n.water -= kRunWaterPerSec * load * (camera ? dt : slice);
+                n.water -= kRunWaterPerSec * load * slice;
                 if (n.water < 0.0f) n.water = 0.0f;
             }
         }
 
-        if (camera) {
-            out.sawPlayer = true;
-            out.carriedG = carriedG;
-            out.capacityG = capacityG;
-            out.playerEffect = eff;
-        }
-
         if (noiseField) {
-            const std::uint32_t interval = camera ? 1u : kEncumbrancePeriod;
             if (grounded && grounded->grounded && v2 > 0.25f) {
                 const std::uint32_t period = footstep_period_ticks(
                     std::sqrt(v2), pool.height_mm(id), dt);
-                if ((tick + hash_u32(id)) % period < interval) {
+                if ((tick + hash_u32(id)) % period < kEncumbrancePeriod) {
                     NoiseProfile np{6.0f * eff.noiseMult, 400, 1,
                                     NoiseSource::Footstep};
                     noise_publish(*noiseField, layer,
-                                  view.get<const Transform>(e).pos, np, id);
+                                  view.get<const Transform>(e).pos, np,
+                                  noise_actor_token(
+                                      static_cast<std::uint32_t>(entt::to_integral(e))));
                 }
             }
         }

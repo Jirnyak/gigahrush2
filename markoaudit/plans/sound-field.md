@@ -6,10 +6,15 @@
 минимум систем, максимум функциональности». Все развилки замысла закрыты
 владельцем ЭТИМ обсуждением — ниже только посадка.
 
-**СТАТУС НА `origin/main` (`fa064760`, 2026-12-05):**
-- **C** (`1abae409`, свидетель дёшево) и **D** (`1abae409`, зачистка `noise.h` / `investigate.h`) — **ПОСАЖЕНЫ**;
-- **2026-12-05 (`24955e7f`):** ложные хвосты `NoiseSource` и ребро `giga_game → giga_audio` **СНЕСЕНЫ**;
-- **A** (бейк графа) и **B** (единый судья слышимости `max(воздух, масса)` — решение владельца 2026-12-05, заменяющее решение 1 «стена = глухо» ниже на «стена глушит по массе») — **НЕ НАЧАТЫ** (`sub_thickness_cells@src/audio/spatial_audio.cpp:105`, прямая `noise.cpp`, `std::sqrt` в `witness.cpp:117`, `refDist/maxDist@src/audio/audio_mixer.cpp:61-62`, `UiSynth@src/audio/synth_ui.h:9` / `CMakeLists.txt:300`, ложные источники в `main.cpp:6444,6928,6963,7243`, ключ `NpcId@encumbrance.cpp:183` vs `entt::to_integral@perceive.cpp:249` ещё **ЖИВЫ**).
+**СТАТУС НА ЖИВОМ ДЕРЕВЕ (сверено 2026-12-06):**
+- **A** (`SoundField@src/game/sound_field.{h,cpp}`, модуль `sound_field L6@tools/ladder_rungs.txt:66`, бейк в `RebakeScheduler@src/game/rebake.h:101,186-187`) и **B** (единый судья `max(воздух, масса)` через `sound_eval_noise` / `sound_eval_point` / `sound_loudest_heard`) — **ПОСАЖЕНЫ И ИНТЕГРИРОВАНЫ**:
+  - `perceive_step@src/game/perceive.cpp:250-265` (`sound_loudest_heard`, передаётся из `src/app/main.cpp:4814-4817`);
+  - `witness_step@src/game/witness.cpp:124-131` (`sound_eval_point`, передаётся из `src/app/main.cpp:3920-3924`);
+  - `AudioSystem::update@src/audio/audio_system.cpp:161-187` (`sound_eval_noise`/`sound_eval_point`, передаётся из `src/app/main.cpp:9834`);
+  - `door_crowd_step@src/game/door_crowd.cpp:30-34` публикует `NoiseSource::Door` (немые двери толпы закрыты, `main.cpp:6304`).
+- **C** (`1abae409`, свидетель дёшево), **D** (`1abae409`, зачистка), **`24955e7f`** (хвосты `NoiseSource` и `giga_game → giga_audio`) — **ПОСАЖЕНЫ**.
+- **Закрыты из аудита:** `sub_thickness_cells` в `src/audio/spatial_audio.cpp` **СНЕСЁН**; `refDist/maxDist` подключены (`src/audio/audio_mixer.cpp:63-64,236-237`, `src/audio/audio_system.cpp:180-181`); `UiSynth` (`synth_ui.*`, `CMakeLists.txt`) **СНЕСЁН**; `std::sqrt` в `src/game/witness.cpp` **СНЕСЁН** (`sound_eval_point`); ключ в `src/game/encumbrance.cpp:180` переведён на `entt::to_integral(e)`.
+- **Остаток:** `sub_thickness_cells@src/game/sight_probe.h:356` (прибор), fallback `noise_distance`/`loudest_heard@src/game/noise.cpp:214-259` (`perceive.cpp:261`, `sight_probe.h:342`, HUD `main.cpp:8244`), прямые `noise_publish` в `src/app/main.cpp:6489,6976,7011,7359`.
 
 ## Решения владельца (2026-09-06, обсуждение до кода)
 
@@ -144,13 +149,13 @@ stale-секунды, канон S9 (ttl шумов 1.6–4 с — сопост�
 мобы, жители и свидетель. Закон — `max(воздух через проёмы графа комнат этого плана, масса на
 прямой — §6.4 marko)`; решение 1 «стена = глухо» становится «стена глушит по массе». Считается на
 событие шума, слушатели — из корзин в радиусе.
-Под нож на `origin/main`:
-- закон толщины шагами `sub_thickness_cells@src/audio/spatial_audio.cpp:105` (и `src/game/sight_probe.h:350`);
-- прямая без стен в `src/game/noise.cpp`;
-- свой `std::sqrt` свидетеля (`src/game/witness.cpp:117`);
-- `refDist/maxDist` без читателя (`src/audio/audio_mixer.cpp:61-62`, `src/audio/audio_types.h:45-46`);
-- `UiSynth` (`src/audio/synth_ui.h:9`, `src/audio/synth_ui.cpp`, `src/audio/audio_mixer.h:7,29,50`, `CMakeLists.txt:300`);
-- ложные источники шума (`NoiseSource::Door@src/app/main.cpp:6444,7243`, `WeaponFire@src/app/main.cpp:6928`, `Body@src/app/main.cpp:6963`, немые двери `src/game/door_crowd.cpp`);
-- ключ `NpcId` (`src/game/encumbrance.cpp:183`) против `entt::to_integral(e)` (`src/game/perceive.cpp:249`, `src/game/sight_probe.h:338-339`) (`code-revision.md` №20, №51).
-(Хвосты `NoiseSource` и ребро `giga_game → giga_audio` уже снесены в `24955e7f`.)
+Под нож (сверка по живому дереву 2026-12-06):
+- ~~закон толщины шагами `sub_thickness_cells@src/audio/spatial_audio.cpp`~~ — **СНЕСЁН** в `spatial_audio.cpp`; остаётся только в приборе `src/game/sight_probe.h:356`;
+- прямая без стен в `src/game/noise.cpp:214-259` (`noise_distance`/`loudest_heard`) — выведена из основного тракта (`perceive.cpp:252`, `witness.cpp:125`, `audio_system.cpp:173,180`), остаётся fallback при `sound == nullptr` (`perceive.cpp:261`, `sight_probe.h:342`, HUD `main.cpp:8244`);
+- ~~свой `std::sqrt` свидетеля (`src/game/witness.cpp`)~~ — **СНЕСЁН** (`witness.cpp:125` → `sound_eval_point`);
+- ~~`refDist/maxDist` без читателя (`src/audio/audio_mixer.cpp`, `src/audio/audio_types.h`)~~ — **ПОДКЛЮЧЕНЫ** (`audio_mixer.cpp:63-64,236-237`, `audio_system.cpp:180-181`);
+- ~~`UiSynth` (`src/audio/synth_ui.*`, `audio_mixer.h`, `CMakeLists.txt`)~~ — **СНЕСЁН** (0 вхождений в `src/` и `CMakeLists.txt`);
+- ~~немые двери `src/game/door_crowd.cpp`~~ — **ЗАКРЫТО** (`door_crowd.cpp:30-34` публикует `NoiseSource::Door`); прямые вызовы `noise_publish` в `src/app/main.cpp:6489` (`Door`), `:6976` (`Explosion`), `:7011` (`Body`), `:7359` (`Door` при вселении) ещё **ЖИВЫ**;
+- ~~ключ `NpcId` (`src/game/encumbrance.cpp`) против `entt::to_integral(e)`~~ — **ЗАКРЫТО** (`encumbrance.cpp:180`, `perceive.cpp:255`, `sight_probe.h:345` едины на `entt::to_integral(e)`).
+(Хвосты `NoiseSource` и ребро `giga_game → giga_audio` снесены в `24955e7f`.)
 Непрерывный источник (гул, ревун смены S15.3, сирена-проп) — навес L5, слышимый тем же судьёй. Это ядро восприятия — решение «звук в конце» его не откладывает. Разбор — `markoaudit/master-plans-audit-2026-12-05.md`.

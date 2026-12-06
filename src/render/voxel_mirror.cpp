@@ -30,6 +30,16 @@ static_assert(sizeof(CellType) == sizeof(std::uint16_t),
 static_assert(SubField<CellType>::kNoPage == VoxelMirror::kNoPage,
               "the mirror's kNoPage sentinel must match SubField's");
 
+void destroy_tallied_buffer(const VulkanDevice& dev, VulkanBuffer& buf,
+                            const char* label) {
+    if (buf.buffer != VK_NULL_HANDLE && buf.memory != VK_NULL_HANDLE) {
+        VkMemoryRequirements req{};
+        vkGetBufferMemoryRequirements(dev.device, buf.buffer, &req);
+        mem_untally(label, req.size);
+    }
+    buf.destroy(dev);
+}
+
 void barrier_transfer_to_shader(VkCommandBuffer cmd) {
     VkMemoryBarrier mb{};
     mb.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
@@ -301,16 +311,17 @@ void VoxelMirror::destroy() {
     oneShotFence_ = VK_NULL_HANDLE;
     oneShotPool_ = VK_NULL_HANDLE;
     oneShotCmd_ = VK_NULL_HANDLE;
-    for (int i = 0; i < kMaxFramesInFlight; ++i) staging_[i].destroy(*dev_);
-    bulkStaging_.destroy(*dev_);
-    stainPool_.destroy(*dev_);
-    stainIdx_.destroy(*dev_);
-    occ_.destroy(*dev_);
-    classes_.destroy(*dev_);
-    pagePool_.destroy(*dev_);
-    pageIdx_.destroy(*dev_);
-    types_.destroy(*dev_);
-    masks_.destroy(*dev_);
+    for (int i = 0; i < kMaxFramesInFlight; ++i)
+        destroy_tallied_buffer(*dev_, staging_[i], "voxel-mirror staging");
+    destroy_tallied_buffer(*dev_, bulkStaging_, "voxel-mirror bulk-staging");
+    destroy_tallied_buffer(*dev_, stainPool_, "voxel-mirror stain-pool");
+    destroy_tallied_buffer(*dev_, stainIdx_, "voxel-mirror stain-index");
+    destroy_tallied_buffer(*dev_, occ_, "voxel-mirror occ");
+    destroy_tallied_buffer(*dev_, classes_, "voxel-mirror class");
+    destroy_tallied_buffer(*dev_, pagePool_, "voxel-mirror page-pool");
+    destroy_tallied_buffer(*dev_, pageIdx_, "voxel-mirror page-index");
+    destroy_tallied_buffer(*dev_, types_, "voxel-mirror types");
+    destroy_tallied_buffer(*dev_, masks_, "voxel-mirror masks");
     ready_ = false;
     dev_ = nullptr;
 }
@@ -377,47 +388,64 @@ bool VoxelMirror::fit_pool_(std::size_t want, bool keep) {
     const VkBufferUsageFlags usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
                                      VK_BUFFER_USAGE_TRANSFER_DST_BIT |
                                      VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+    const std::uint32_t oldCap = poolCap_;
+    if (!keep && pagePool_.buffer != VK_NULL_HANDLE) {
+        vkDeviceWaitIdle(dev_->device);
+        destroy_tallied_buffer(*dev_, pagePool_, "voxel-mirror page-pool");
+        poolCap_ = 0;
+        poolPages_ = 0;
+    }
+    std::uint32_t allocCap = cap;
     VulkanBuffer fresh;
-    if (!fresh.create_device_local_empty(
-            *dev_, static_cast<VkDeviceSize>(cap) * kPageBytes, usage,
-            "voxel-mirror page-pool")) {
+    bool allocOk = false;
+    while (true) {
+        if (fresh.create_device_local_empty(
+                *dev_, static_cast<VkDeviceSize>(allocCap) * kPageBytes, usage,
+                "voxel-mirror page-pool")) {
+            allocOk = true;
+            break;
+        }
+        fresh.destroy(*dev_);
+        if (keep) break;
+        const std::uint32_t floorCap = oldCap > 0 ? oldCap : 1u;
+        if (allocCap <= floorCap) break;
+        allocCap >>= 1;
+        if (allocCap < floorCap) allocCap = floorCap;
+    }
+    if (!allocOk) {
         std::fprintf(stderr,
                      "[mirror] пул страниц: аллокация %u страниц ОТКАЗАНА — "
                      "остаётся %u\n",
                      cap, poolCap_);
-        fresh.destroy(*dev_);
         return poolCap_ > 0;
     }
-    vkDeviceWaitIdle(dev_->device);
-    const std::uint32_t oldCap = poolCap_;
-    if (keep && pagePool_.buffer != VK_NULL_HANDLE && poolPages_ > 0) {
-        bool copied = one_shot_begin();
-        if (copied) {
-            VkBufferCopy region{
-                0, 0, static_cast<VkDeviceSize>(poolPages_) * kPageBytes};
-            vkCmdCopyBuffer(oneShotCmd_, pagePool_.buffer, fresh.buffer, 1,
-                            &region);
-            barrier_transfer_to_shader(oneShotCmd_);
-            copied = one_shot_submit();
+    if (keep) {
+        vkDeviceWaitIdle(dev_->device);
+        if (pagePool_.buffer != VK_NULL_HANDLE && poolPages_ > 0) {
+            bool copied = one_shot_begin();
+            if (copied) {
+                VkBufferCopy region{
+                    0, 0, static_cast<VkDeviceSize>(poolPages_) * kPageBytes};
+                vkCmdCopyBuffer(oneShotCmd_, pagePool_.buffer, fresh.buffer, 1,
+                                &region);
+                barrier_transfer_to_shader(oneShotCmd_);
+                copied = one_shot_submit();
+            }
+            if (!copied) { // старый пул остаётся в силе, новый — в утиль
+                destroy_tallied_buffer(*dev_, fresh, "voxel-mirror page-pool");
+                return false;
+            }
         }
-        if (!copied) { // старый пул остаётся в силе, новый — в утиль
-            fresh.destroy(*dev_);
-            return false;
-        }
-    }
-    if (pagePool_.buffer != VK_NULL_HANDLE) {
-        VkMemoryRequirements req{};
-        vkGetBufferMemoryRequirements(dev_->device, pagePool_.buffer, &req);
-        mem_untally("voxel-mirror page-pool", req.size);
-        pagePool_.destroy(*dev_);
+        if (pagePool_.buffer != VK_NULL_HANDLE)
+            destroy_tallied_buffer(*dev_, pagePool_, "voxel-mirror page-pool");
     }
     pagePool_ = fresh;
-    poolCap_ = cap;
+    poolCap_ = allocCap;
     ++poolGen_;
     std::fprintf(stderr,
                  "[mirror] пул страниц по спросу: %u -> %u страниц (%.0f МиБ), "
                  "спрос %zu, потолок %u%s, %.1f мс\n",
-                 oldCap, cap,
+                 oldCap, allocCap,
                  static_cast<double>(pool_bytes()) / (1024.0 * 1024.0), want,
                  ceil, keep ? ", рост с копией" : "",
                  std::chrono::duration<double, std::milli>(
@@ -1108,7 +1136,7 @@ bool VoxelMirror::pull_remote(World& world) {
                 ++k;
             }
         }
-        st.destroy(*dev_);
+        destroy_tallied_buffer(*dev_, st, "voxel-mirror pull");
     }
     if (!ok) return false;
     for (std::uint32_t ci : cells) remote_end(world, ci);

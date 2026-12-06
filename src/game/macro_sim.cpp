@@ -3,7 +3,6 @@
 #include "game/npc_pool.h"
 #include "core/rng.h"
 
-#include "game/faction_relations.h"
 #include "game/floor_registry.h"
 #include "game/population.h"
 
@@ -18,24 +17,10 @@ constexpr std::uint32_t kSaltDeath        = 0x00d3a7bu;
 constexpr std::uint32_t kSaltBirth        = 0x00b19b7u;
 constexpr std::uint32_t kSaltParent       = 0x09a2e70u;
 constexpr std::uint32_t kSaltBaby         = 0x0ba8100u;
-constexpr std::uint32_t kSaltMigrate      = 0x0319a70u;  // does this record depart?
-constexpr std::uint32_t kSaltDest         = 0x0de5700u;  // which floor does it pick?
-constexpr std::uint32_t kSaltEta          = 0x0e7a411u;  // travel-time jitter
-constexpr std::uint32_t kSaltSocial       = 0x05c1a10u;  // does it form an edge?
-constexpr std::uint32_t kSaltSocialPeer   = 0x0bdd1e5u;  // which co-floor peer?
-constexpr std::uint32_t kSaltSocialJitter = 0x0777e13u;  // seed-affinity jitter
+constexpr std::uint32_t kSaltMigrate      = 0x0319a70u;
+constexpr std::uint32_t kSaltDest         = 0x0de5700u;
+constexpr std::uint32_t kSaltEta          = 0x0e7a411u;
 
-// A visited record makes a few deterministic tries to land on a valid distinct
-// co-floor peer before giving up this tick.
-constexpr std::uint32_t kSocialCandidateTries = 8;
-
-
-// Symmetric +/- jitter added to the faction-pair baseline when seeding a new edge, so
-// same-faction pairs do not all start at an identical affinity.
-constexpr int kSocialSeedJitter = 40;
-
-// Reservoir size for birth-parent sampling. Filled during the sweep via Algorithm R,
-// so choosing parents costs one linear scan and never a search.
 constexpr int kReservoir = 64;
 
 float year_death_prob(int age, const MacroParams& p) {
@@ -44,65 +29,8 @@ float year_death_prob(int age, const MacroParams& p) {
     if (age < onset) return 0.0f;
     if (ceiling <= onset) return p.mortalityPeak;
     const float span = static_cast<float>(ceiling - onset);
-    const float t = static_cast<float>(age - onset) / span;  // 0..1
+    const float t = static_cast<float>(age - onset) / span;
     return p.mortalityPeak * t * t;
-}
-
-int faction_affinity(const FactionRelations& fr, const NpcPool& pool, NpcId a,
-                     NpcId b) {
-    const std::uint8_t ra = rel_row(pool, a);
-    const std::uint8_t rb = rel_row(pool, b);
-    const int sum = static_cast<int>(fr.at(ra, rb)) + static_cast<int>(fr.at(rb, ra));
-    // >> 2, а не / 4: деление округлило бы отрицательную сумму к нулю, сдвиг — вниз
-    return (sum + 2) >> 2;
-}
-
-bool form_edge(NpcPool& pool, const FactionRelations& fr, NpcId a, NpcId b,
-               std::uint32_t jitterSalt, std::uint32_t& dropped) {
-    std::array<Relationship, kRelSlots>& row = pool.relations(a);
-    int aba = -1;         // stale slot naming b's id — a stranger wearing b's number
-    int firstEmpty = -1;
-    int firstStale = -1;
-    int weakest = 0;
-    int weakestMag = 0x7fffffff;
-    for (int s = 0; s < kRelSlots; ++s) {
-        const std::size_t si = static_cast<std::size_t>(s);
-        if (row[si].target == kInvalidNpc) {
-            if (firstEmpty < 0) firstEmpty = s;  // remember, but keep scanning for b
-            continue;                            // empty slots are not evictable
-        }
-        if (!social_edge_live(pool, row[si])) {
-            // A corpse's edge, or a stranger's once the slot was recycled. Not an
-            // acquaintance and not weighed against live edges by affinity.
-            if (aba < 0 && row[si].target == b) aba = s;
-            if (firstStale < 0) firstStale = s;
-            continue;
-        }
-        if (row[si].target == b) return false;  // already acquainted — leave it
-        const int mag = row[si].affinity < 0 ? -static_cast<int>(row[si].affinity)
-                                             : static_cast<int>(row[si].affinity);
-        if (mag < weakestMag) {
-            weakestMag = mag;
-            weakest = s;
-        }
-    }
-    int pick = weakest;          // every slot live: evict the least-invested one
-    bool reclaim = false;
-    if (aba >= 0)             { pick = aba;        reclaim = true; }
-    else if (firstEmpty >= 0) { pick = firstEmpty; }
-    else if (firstStale >= 0) { pick = firstStale; reclaim = true; }
-    if (reclaim) ++dropped;
-    const std::size_t slot = static_cast<std::size_t>(pick);
-
-    const int base = faction_affinity(fr, pool, a, b);
-    const std::uint32_t range = static_cast<std::uint32_t>(2 * kSocialSeedJitter + 1);
-    const int jit =
-        static_cast<int>(hash3(a, b, jitterSalt) % range) - kSocialSeedJitter;
-    int val = base + jit;
-    if (val < kSocialAffinityMin) val = kSocialAffinityMin;
-    if (val > kSocialAffinityMax) val = kSocialAffinityMax;
-    social_edge_set(row[slot], pool, b, static_cast<std::int16_t>(val));
-    return true;
 }
 
 } // namespace
@@ -118,7 +46,6 @@ void MacroSim::init() {
     floors_.clear();
     floorIdx_.clear();
     migCursor_ = 0;
-    socCursor_ = 0;
     latchedTarget_ = 0;
     tick_ = 0;
     dayTenths_ = 0;
@@ -169,9 +96,8 @@ int MacroSim::floor_index(std::int16_t label) const {
     return static_cast<int>(floorIdx_[static_cast<std::size_t>(n - kMinFloor)]);
 }
 
-MacroStats MacroSim::step(NpcPool& pool, const MacroParams& params,
-                          const FactionRelations* factions) {
-    const std::uint32_t n = pool.count();  // snapshot: newborns land beyond this
+MacroStats MacroSim::step(NpcPool& pool, const MacroParams& params) {
+    const std::uint32_t n = pool.count();
     ensure_rows(n);
 
     const int days = params.daysPerTick > 0 ? params.daysPerTick : 1;
@@ -179,8 +105,6 @@ MacroStats MacroSim::step(NpcPool& pool, const MacroParams& params,
         static_cast<float>(days) / static_cast<float>(kDaysPerYear);
     const std::uint32_t t32 = static_cast<std::uint32_t>(tick_);
 
-    // Every stream is seeded, so two differently-seeded runs diverge. Computed once
-    // per step rather than per record.
     const std::uint32_t sDeath   = kSaltDeath ^ params.seed;
     const std::uint32_t sBirth   = kSaltBirth ^ params.seed;
     const std::uint32_t sParent  = kSaltParent ^ params.seed;
@@ -188,8 +112,6 @@ MacroStats MacroSim::step(NpcPool& pool, const MacroParams& params,
     const std::uint32_t sMigrate = kSaltMigrate ^ params.seed;
     const std::uint32_t sDest    = kSaltDest ^ params.seed;
     const std::uint32_t sEta     = kSaltEta ^ params.seed;
-    const std::uint32_t sSocial  = kSaltSocial ^ params.seed;
-    const std::uint32_t sPeer    = kSaltSocialPeer ^ params.seed;
 
     if (latchedTarget_ == 0) latchedTarget_ = pool.alive();
 
@@ -423,50 +345,6 @@ MacroStats MacroSim::step(NpcPool& pool, const MacroParams& params,
         }
     }
 
-    std::uint32_t socialEdges = 0;
-    std::uint32_t socialStale = 0;
-    if (factions != nullptr && params.socialFormRatePerYear > 0.0f &&
-        params.socialRecordsPerTick > 0u) {
-        const float formProb = params.socialFormRatePerYear * yearFrac;
-        const std::uint32_t total = pool.count();
-        if (total >= 2u) {
-            std::uint32_t budget = params.socialRecordsPerTick;
-            if (budget > total) budget = total;
-            NpcId id = socCursor_ % total;
-            for (std::uint32_t k = 0; k < budget; ++k, id = (id + 1u) % total) {
-                // Cold records only: embodied social life is the utility-AI's job on
-                // the live floor, not the macro pass's.
-                if (!pool.alive(id) || pool.embodied(id)) continue;
-                if (rand01(hash3(id, t32, sSocial)) >= formProb) continue;
-
-                const std::int16_t label = pool.floor(id);
-
-                // Exact co-floor lookup via pool.floor_bucket(label)
-                const std::vector<NpcId>& bucket = pool.floor_bucket(label);
-                if (bucket.size() < 2u) continue;  // no one else on this floor
-
-                NpcId peer = kInvalidNpc;
-                const std::size_t bucketSize = bucket.size();
-                for (std::uint32_t attempt = 0; attempt < kSocialCandidateTries;
-                     ++attempt) {
-                    const std::size_t idx = hash3(id, t32 + attempt, sPeer) % bucketSize;
-                    const NpcId cand = bucket[idx];
-                    if (cand == id) continue;
-                    if (!pool.alive(cand) || pool.embodied(cand)) continue;
-                    peer = cand;
-                    break;
-                }
-                if (peer == kInvalidNpc) continue;
-
-                if (form_edge(pool, *factions, id, peer,
-                              kSaltSocialJitter ^ params.seed ^ t32, socialStale)) {
-                    ++socialEdges;
-                }
-            }
-            socCursor_ = id;
-        }
-    }
-
     ++tick_;
     dayTenths_ += tenths;
     stats_.living = living;
@@ -476,8 +354,6 @@ MacroStats MacroSim::step(NpcPool& pool, const MacroParams& params,
     stats_.departures = departures;
     stats_.arrivals = arrivals;
     stats_.inTransit = static_cast<std::uint32_t>(journeys_.size());
-    stats_.socialEdges = socialEdges;
-    stats_.socialStaleDropped = socialStale;
     stats_.reserveRemaining = pool.reserve_remaining();
     stats_.target = target;
     stats_.tick = tick_;
@@ -533,7 +409,6 @@ void MacroSim::save_state(std::vector<std::uint8_t>& out) const {
     ms_u64(out, tick_);
     ms_u64(out, dayTenths_);
     ms_u32(out, migCursor_);
-    ms_u32(out, socCursor_);
     ms_u32(out, static_cast<std::uint32_t>(ageDays_.size()));
     for (std::uint16_t v : ageDays_) ms_u16(out, v);
     ms_u32(out, static_cast<std::uint32_t>(traveling_.size()));
@@ -548,12 +423,11 @@ void MacroSim::save_state(std::vector<std::uint8_t>& out) const {
 }
 
 bool MacroSim::load_state(const std::uint8_t* bytes, std::size_t n) {
-    if (!bytes || n < 8 + 8 + 4 + 4 + 4) return false;
+    if (!bytes || n < 8 + 8 + 4 + 4) return false;
     MsReader r{bytes, n};
     const std::uint64_t tick = r.u64();
     const std::uint64_t dayTenths = r.u64();
     const std::uint32_t mig = r.u32();
-    const std::uint32_t soc = r.u32();
     const std::uint32_t ages = r.u32();
     if (ages > kNpcPoolSize) return false;
     std::vector<std::uint16_t> ageDays(ages);
@@ -577,7 +451,6 @@ bool MacroSim::load_state(const std::uint8_t* bytes, std::size_t n) {
     tick_ = tick;
     dayTenths_ = dayTenths;
     migCursor_ = mig;
-    socCursor_ = soc;
     ageDays_ = std::move(ageDays);
     traveling_ = std::move(traveling);
     journeys_ = std::move(journeys);

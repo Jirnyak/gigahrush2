@@ -23,8 +23,19 @@ static_assert(sizeof(CubePush) == 112,
               "CubePush must not exceed the 128-byte guaranteed push-constant "
               "size; move new parameters to a uniform buffer instead");
 
+struct MatTexLayers {
+    std::uint8_t albedo = 0xFFu;
+    std::uint8_t normal = 0xFFu;
+    std::uint8_t roughness = 0xFFu;
+    std::uint8_t reserved = 0u;
+};
+static_assert(sizeof(MatTexLayers) == 4);
+
 class MaterialTextures {
 public:
+    static constexpr std::uint8_t kNoTexLayer = 0xFFu;
+    static constexpr std::uint32_t kLayerTableCap = 64u;
+
     bool init(VulkanDevice& dev, VkDescriptorSetLayout lightGridSetLayout,
               VkDescriptorSetLayout shadowSetLayout = VK_NULL_HANDLE);
     void destroy();
@@ -36,6 +47,9 @@ public:
     std::uint64_t textured_materials() const { return texMask_; }
     std::uint64_t normal_materials() const { return normalMask_; }
     std::uint64_t roughness_materials() const { return roughnessMask_; }
+    MatTexLayers layers_for(std::uint32_t matId) const {
+        return matId < kLayerTableCap ? layers_[matId] : MatTexLayers{};
+    }
 
     // Borrowed by passes that share the same push-constant block (PropPass).
     VkPipelineLayout pipeline_layout() const { return layout_; }
@@ -65,6 +79,7 @@ private:
     std::uint64_t texMask_ = 0;
     std::uint64_t normalMask_ = 0;
     std::uint64_t roughnessMask_ = 0;
+    MatTexLayers layers_[kLayerTableCap] = {};
     bool textured_ = false;
 };
 

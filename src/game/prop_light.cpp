@@ -1,11 +1,9 @@
 #include "game/prop_light.h"
 
 #include <cstring>
-#include <vector>
 
 #include "ecs/components.h"
 #include "game/flicker.h"
-#include "world/types.h"
 
 namespace giga::game {
 
@@ -96,8 +94,8 @@ std::uint32_t collect_static_prop_mesh_instances(const Registry& reg, LayerId la
         inst.emissive  = mesh.emissive;
         inst.flags     = mesh.flags;
         inst.animPhase = mesh.animPhase;
-        if (reg.all_of<Renderable>(e))
-            inst.color = reg.get<Renderable>(e).color;
+        if (const auto* r = reg.try_get<const Renderable>(e))
+            inst.color = r->color;
         out.push_back(inst);
         ++n;
     }

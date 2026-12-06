@@ -19,23 +19,17 @@
 # === up: ВКЛЮЧЕНИЯ ВВЕРХ =========================================================
 
 # --- навесы и пропы → тела, зоны (L4/L5 -> L6/L7) ---
-up src/game/container.cpp room_supply       # хук запаса supply_item_at → факт в шину
-up src/game/prop_system.cpp body_pose       # тело из частей и переноска в файле пропа → к телам
-up src/game/prop_system.cpp room_supply     # хук запаса supply_prop_at (факт PropDetached уже есть) → шина
-up src/game/room_supply.cpp loot            # Pickup объявлен у тел → навес вещи (items-as-props П1)
 
 # --- ступени → сборщик (L* -> M) ---
 
 # --- таблицы → тела (T -> L7) ---
 
 # --- соседний столбец (P -> L8 / M) ---
-up src/game/macro_sim.cpp faction_relations # faction_affinity читает матрицу (спит) → эпик макросима
 
 # === cycle: МОДУЛИ В ЦИКЛЕ ВКЛЮЧЕНИЙ (перепись: 42 из 104) ====================================
 cycle ai
 cycle body_pose
 cycle combat
-cycle container
 cycle embody
 cycle encumbrance
 cycle guide
@@ -47,13 +41,9 @@ cycle needs
 cycle patrol
 cycle perceive
 cycle place
-cycle prop_system
-cycle room_supply
 cycle samosbor
 cycle serve
 cycle settle
 cycle wander
 
 # === faction: СОСТОЯНИЕ СТУПЕНИ ФРАКЦИЙ СНИЗУ (матрица отношений) ====================
-faction src/game/macro_sim.cpp 6   # faction_affinity по матрице — спит (socialFormRatePerYear = 0)
-faction src/game/macro_sim.h 2     # то же, сигнатуры

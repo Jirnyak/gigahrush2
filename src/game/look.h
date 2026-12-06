@@ -64,16 +64,14 @@ inline LookTick look_step(Registry& reg, LayerId layer, const GravityFrame& gf,
         ++out.bodies;
         Look* look = reg.try_get<Look>(e);
         if (look == nullptr) {
-            reg.emplace<Look>(
+            look = &reg.emplace<Look>(
                 e, Look{look_birth_dir(gf, static_cast<std::uint32_t>(
                                                entt::to_integral(e)))});
             ++out.born;
-            look = reg.try_get<Look>(e);
-            if (look == nullptr) return;
         }
         if (human) {
             const CameraTag& cam = reg.get<const CameraTag>(e);
-            look->dir = camera_forward(cam.yaw, cam.pitch);
+            look->dir = camera_forward(cam.yaw, cam.pitch, gf);
             ++out.human;
             return;
         }

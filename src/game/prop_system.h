@@ -2,16 +2,12 @@
 #include <cstdint>
 #include <span>
 #include <vector>
-#include <unordered_set>
-#include <cmath>
 #include "core/math.h"
 #include "ecs/registry.h"
 #include "ecs/components.h"
 #include "game/event_bus.h"
-#include "game/floor_spec.h"
 #include "game/interact_table.h"
 #include "game/particles.h"
-#include "game/prop_form_table.h"
 #include "game/prop_table.h"
 #include "world/anchor.h"
 #include "world/surface.h"
@@ -59,8 +55,6 @@ struct PropMesh {
 struct FloorRooms;
 struct Room;
 
-// Headless POD mirror of gpu::PropInstance for tests / main upload.
-// Collect only StaticPropTag entities (detached props go to the body collector).
 struct PropMeshInstance {
     std::uint8_t shape     = 0;
     vec3         origin{0.0f, 0.0f, 0.0f};
@@ -181,8 +175,6 @@ inline SeedFaces seed_faces(const GravityField& g) {
         const GravityFrame& f = frames[i];
         s.down[s.nDown++] = SeedFace{f.axis, -f.upSign};
         s.up[s.nUp++] = SeedFace{f.axis, f.upSign};
-        // Касательная плоскость — «горизонталь» фрейма; словарь тангенсов
-        // живёт в движке (axis_frame), второй реализации раскладки здесь нет.
         s.tangent[f.tanA] = true;
         s.tangent[f.tanB] = true;
     }
@@ -213,8 +205,6 @@ Entity link_attach(Registry& reg, Entity a, Entity b, const vec3& anchorA,
                    const vec3& anchorB, float restLen, bool rope);
 void link_detach(Registry& reg, Entity link);
 
-std::uint32_t attachment_reaper_step(Registry& reg);
-
 bool check_projectile_prop_hits(Registry& reg, LayerId layer, const vec3& projPos,
                                 const vec3& projVel,
                                 float projHitRadius, EventBus& bus,
@@ -237,29 +227,5 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                                    ParticleBurstQueue* bursts = nullptr,
                                    std::uint32_t seed = 0,
                                    std::vector<std::uint32_t>* matterDirty = nullptr);
-
-
-inline constexpr float kFleshRestitution = 0.05f;
-inline constexpr float kFleshFriction = 0.8f;
-
-// Сегмент чужого корня: сущность-сегмент И сущность-линк несут этот маркер,
-// чтобы уборка корня (ребилд трупов при загрузке этажа) забирала всё тело.
-struct BodySegment {
-    Entity root = entt::null;
-};
-
-std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
-                                  vec3 bodyHalf, float totalKg,
-                                  float restitution, float friction,
-                                  const GravityFrame& gf, vec3 look);
-
-// Убрать сегменты и линки, чьи корни в списке (вызвать ДО destroy корней).
-void destroy_body_segments(Registry& reg, const std::vector<Entity>& roots);
-
-Entity carry_nearest_body(Registry& reg, Entity carrier, const vec3& forward,
-                          float reachM, std::uint8_t freeHands = 0x3);
-
-std::uint32_t drop_carried(Registry& reg, Entity carrier, const vec3& forward,
-                           float throwSpeed, int hand = -1);
 
 } // namespace giga::game

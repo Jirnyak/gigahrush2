@@ -16,7 +16,6 @@
 #include "game/investigate.h"
 #include "game/light_vis_bake.h"
 #include "game/mob_spawn.h"
-#include "game/mob_table.h"
 #include "game/noise.h"
 #include "game/wander.h"
 #include "game/perceive.h"
@@ -189,15 +188,19 @@ inline void sight_probe_pass(Registry& reg, const MacroGrid& grid,
                     else if (empty == 8) ++p.cellsAir;
                     else ++p.cellsMixed;
                     if (solid == 8) continue;  // в тверди не стоят
-                    bool support = solid != 0 || empty != 8;
-                    if (!support)  // пустая клетка: опора — в клетке под ней
-                        for (int oy = 0; oy < 2 && !support; ++oy)
-                            for (int ox = 0; ox < 2 && !support; ++ox) {
-                                const SubMask& m =
-                                    grid.mask(cx * 2 + ox, cy * 2 + oy,
-                                              cz * 2 - 1);
-                                support = !m.empty();
+                    bool support = solid != 0 || empty != 8 || !gf.pull;
+                    if (!support) {  // пустая клетка: опора — в соседней клетке по низу gf
+                        const int base[3] = {cx * 2, cy * 2, cz * 2};
+                        int mc[3] = {base[0], base[1], base[2]};
+                        mc[gf.axis] =
+                            gf.upSign > 0 ? base[gf.axis] - 1 : base[gf.axis] + 2;
+                        for (int ob = 0; ob < 2 && !support; ++ob)
+                            for (int oa = 0; oa < 2 && !support; ++oa) {
+                                mc[gf.tanA] = base[gf.tanA] + oa;
+                                mc[gf.tanB] = base[gf.tanB] + ob;
+                                support = !grid.mask(mc[0], mc[1], mc[2]).empty();
                             }
+                    }
                     if (support) ++p.cellsStandable;
                 }
     }
@@ -206,7 +209,7 @@ inline void sight_probe_pass(Registry& reg, const MacroGrid& grid,
     {
         auto add = [&](Entity e, const Transform& tr) {
             if (tr.layer != layer) return;
-            if (reg.all_of<Dead>(e)) return;
+            if (reg.any_of<Dead, Corpse>(e)) return;
             // Клетка ГЛАЗА, а не центра тела: поле обзора спрашивают глазом.
             // Глаз — тот же, что у прохода восприятия (`body_eye`, Ш2б).
             const AABB* box = reg.try_get<const AABB>(e);
@@ -250,7 +253,7 @@ inline void sight_probe_pass(Registry& reg, const MacroGrid& grid,
         bool haveDir = false;
         if (human) {
             const CameraTag& cam = reg.get<const CameraTag>(e);
-            fwd = camera_forward(cam.yaw, cam.pitch);
+            fwd = camera_forward(cam.yaw, cam.pitch, gf);
             haveDir = true;
         } else if (const Velocity* vel = reg.try_get<Velocity>(e)) {
             const vec3 tan = steer_tangent(gf, vel->v.x, vel->v.y, vel->v.z);
@@ -280,12 +283,15 @@ inline void sight_probe_pass(Registry& reg, const MacroGrid& grid,
             const float by = wrap_delta_f(eye.y, other.eye.y, kWorldExtent);
             const float bz = wrap_delta_f(eye.z, other.eye.z, kWorldExtent);
             bool cone = false;
-            if (haveDir && d2 > 1e-6f) {
-                const float bl = std::sqrt(d2);
-                cone = (bx * fwd.x + by * fwd.y + bz * fwd.z) / bl >=
-                       kGazeCosHalfAngle;
-            } else if (haveDir) {
-                cone = true;  // стою внутри цели — тот же закон, что у заморозки
+            if (haveDir) {
+                const float b2 = bx * bx + by * by + bz * bz;
+                if (b2 > 1e-6f) {
+                    cone = (bx * fwd.x + by * fwd.y + bz * fwd.z) /
+                               std::sqrt(b2) >=
+                           kGazeCosHalfAngle;
+                } else {
+                    cone = true;  // стою внутри цели — тот же закон, что у заморозки
+                }
             }
             if (cone) ++p.inCone[wi];
             {   // ОКНО: на какой дальности живёт этот контакт
@@ -335,15 +341,15 @@ inline void sight_probe_pass(Registry& reg, const MacroGrid& grid,
         float dist = 0.0f;
         const Noise* n = loudest_heard(noise, layer, tr.pos, kInvestigateHearing,
                                        kInvestigateMinSeverity,
-                                       static_cast<std::uint32_t>(
-                                           entt::to_integral(e)),
+                                       noise_actor_token(static_cast<std::uint32_t>(
+                                           entt::to_integral(e))),
                                        &dist);
         if (n == nullptr) continue;
         ++p.heard;
+        const AABB* box = reg.try_get<const AABB>(e);
+        const vec3 ear = box != nullptr ? body_eye(tr.pos, box->half, gf) : tr.pos;
         p.ears.push_back(SightProbe::Ear{
-            reg.all_of<AABB>(e) ? body_eye(tr.pos, reg.get<const AABB>(e).half, gf)
-                                : tr.pos,
-            vec3{n->x, n->y, n->z}});
+            ear, ear + wrap_delta3(ear, vec3{n->x, n->y, n->z}, kWorldExtent)});
     }
     const auto t4 = std::chrono::steady_clock::now();
     for (const SightProbe::Ear& ea : p.ears) {

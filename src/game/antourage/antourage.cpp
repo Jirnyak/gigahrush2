@@ -102,7 +102,6 @@ constexpr int kPipeMaxRun = 4096;    // guard on a pathological trace
 
 struct NetNode {
     std::int32_t pred = -2;   // -2 = impossible, -3 = possible/unvisited, -1 = source, else predecessor state
-                              // -1 = source, else predecessor STATE
     std::uint8_t inNet = 0;
     std::uint8_t axis = 0;    // move axis; 0xFF marks a same-cell face change
     std::uint8_t deg = 0;
@@ -140,7 +139,7 @@ vec3 pipe_point(const MacroGrid& g, const WalkCell& c, int face) {
     if (s < 0) return p;
     const int edge = dr < 0 ? s : s + 1;
     const float face_m =
-        static_cast<float>(cell_axis(anchor, ax)) * kCellSize +
+        static_cast<float>(cell_axis(c, ax) - dr) * kCellSize +
         static_cast<float>(edge) * (kCellSize / static_cast<float>(kSubDim));
     vec_set(p, ax, face_m + static_cast<float>(dr) * (kPipeRadius + 0.04f));
     return p;
@@ -242,7 +241,7 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
             auto relax = [&](std::size_t ns, std::uint32_t cost, int axis) {
                 if (net[ns].pred == -2) return;             // not a place a pipe fits
                 const std::uint32_t nd = d + cost;
-                if (nd >= dist[ns]) return;
+                if (nd >= 0xFFFFu || nd >= dist[ns]) return;
                 dist[ns] = static_cast<std::uint16_t>(nd);
                 net[ns].pred = static_cast<std::int32_t>(st);
                 net[ns].axis = static_cast<std::uint8_t>(axis);
@@ -576,7 +575,7 @@ void bake_antourage(const World& w, int number, unsigned seed,
 
 void antourage_detach_step(const World& w, std::vector<DetachedPiece>& pieces,
                            float dt) {
-    if (pieces.empty() || dt <= 0.0f) return;
+    if (pieces.empty() || !(dt > 0.0f) || !std::isfinite(dt)) return;
     for (std::size_t i = 0; i < pieces.size();) {
         DetachedPiece& d = pieces[i];
         d.life -= dt;

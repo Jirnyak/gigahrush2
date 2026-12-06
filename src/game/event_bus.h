@@ -8,19 +8,18 @@ namespace giga::game {
 
 enum class EventType : std::uint16_t {
     None = 0,
-    NpcSpawned,
     NpcDied,
-    NpcMigrated,
     RelationChanged,
     ItemTransferred,
-    FloorEntered,
     // A prop fell out of the world and needs a GPU handoff.
     // a = pos.x, b = pos.y, c = pos.z
     PropDetached,
+    ContainerSupply,
+    InteractSupply,
     Deed,
 };
 
-inline constexpr std::size_t kEventTypeCount = 9;
+inline constexpr std::size_t kEventTypeCount = 8;
 static_assert(static_cast<std::size_t>(EventType::Deed) + 1 ==
                   kEventTypeCount,
               "kEventTypeCount must cover every EventType value");
@@ -40,11 +39,10 @@ public:
     // in an overfull cycle is dropped, never grown.
     static constexpr std::size_t kCapacity = 4096;
 
-    // Allocate the ring once. Idempotent; also resets counters and the log.
+    // Allocate the ring once; idempotent, resets counters.
     void init();
 
-    // Publish an event for this cycle. Returns false (and bumps dropped()) if
-    // the ring is already full. Mirrors into the log if logging is on.
+    // Publish an event for this cycle; returns false and bumps dropped() if full.
     bool publish(const Event& e);
 
     // Convenience overload — build + publish without a temporary at call sites.
@@ -53,7 +51,6 @@ public:
 
     const Event* events() const { return ring_.data(); }
     std::size_t size() const { return size_; }
-    bool empty() const { return size_ == 0; }
 
     void clear() {
         size_ = 0;
@@ -69,27 +66,26 @@ public:
         return i < kEventTypeCount ? cycle_[i] : 0u;
     }
 
-    std::uint64_t total_count(EventType t) const {
-        const std::size_t i = static_cast<std::size_t>(t);
-        return i < kEventTypeCount ? total_[i] : 0u;
-    }
-
-    // Optional append-only history. Off by default. When on, every successfully
-    // published event is also appended here and kept across clear() calls.
-
 private:
     std::vector<Event> ring_;  // fixed capacity, reused each cycle
     std::size_t size_ = 0;     // live events in the ring this cycle
     std::uint64_t dropped_ = 0;
     std::uint32_t cycle_[kEventTypeCount] = {};
-    std::uint64_t total_[kEventTypeCount] = {};
 };
 
 inline std::uint32_t pack_relation(std::int8_t v) {
     return static_cast<std::uint32_t>(static_cast<std::int32_t>(v));
 }
-inline std::int8_t event_relation(std::uint32_t slot) {
-    return static_cast<std::int8_t>(static_cast<std::int32_t>(slot));
+
+inline std::uint32_t pack_event_cell(int cx, int cy, int cz) {
+    return (static_cast<std::uint32_t>(cx) & 0xFFu) |
+           ((static_cast<std::uint32_t>(cy) & 0xFFu) << 8) |
+           ((static_cast<std::uint32_t>(cz) & 0xFFu) << 16);
+}
+inline void unpack_event_cell(std::uint32_t packed, int& cx, int& cy, int& cz) {
+    cx = static_cast<int>(packed & 0xFFu);
+    cy = static_cast<int>((packed >> 8) & 0xFFu);
+    cz = static_cast<int>((packed >> 16) & 0xFFu);
 }
 
 } // namespace giga::game

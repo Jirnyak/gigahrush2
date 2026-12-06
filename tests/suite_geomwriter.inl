@@ -91,9 +91,6 @@ static void test_geomwriter_all() {
     };
     // Полный долг перед всеми восемью получателями.
     constexpr std::uint16_t kFull = kDebtAll;
-    // Долг излучателей за ход текучего — вывод словаря материалов.
-    constexpr std::uint16_t kMobileEmit =
-        kMatMobileEmitterAny ? static_cast<std::uint16_t>(kDebtEmitters) : 0u;
     // Конверсия суда: маска стоит, статика стала подвижной.
     constexpr std::uint16_t kJudge = kDebtMirror | kDebtMedium | kDebtEmitters |
                                      kDebtAnchors | kDebtAntourage | kDebtBodies;
@@ -101,8 +98,8 @@ static void test_geomwriter_all() {
         {GeomWriter::Carve, kFull},
         {GeomWriter::Door, kFull},
         {GeomWriter::Brush, kFull},
-        {GeomWriter::Medium, static_cast<std::uint16_t>(
-             kDebtRebake | kDebtDiffusion | kDebtBodies | kMobileEmit)},
+        {GeomWriter::Medium,
+         static_cast<std::uint16_t>(kDebtRebake | kDebtDiffusion | kDebtBodies)},
         {GeomWriter::JudgeEntry, kJudge},
         {GeomWriter::JudgeBig, kJudge},
         // Грязь: ни маска, ни статика не менялись.
@@ -110,9 +107,9 @@ static void test_geomwriter_all() {
         // Выделение (моча — субвоксель текучего в воздух): факты грязи, долг
         // тот же — зеркало и будильник автомата, дальше материю ведёт автомат.
         {GeomWriter::Excretion,
-         static_cast<std::uint16_t>(kDebtMirror | kDebtMedium | kMobileEmit)},
-        // Ход текучего: маска стоит, материал сдвинулся — только излучатели.
-        {GeomWriter::MediumMatter, kMobileEmit},
+         static_cast<std::uint16_t>(kDebtMirror | kDebtMedium)},
+        // Ход текучего: маска стоит, материал сдвинулся — в динамический свет, не в ребейк.
+        {GeomWriter::MediumMatter, 0},
     };
     static_assert(sizeof(want) / sizeof(want[0]) == kGeomWriterCount,
                   "у каждого писателя — своя строка ожидания; новый писатель "
@@ -132,8 +129,7 @@ static void test_geomwriter_all() {
         CHECK(((d & (kDebtMirror | kDebtMedium)) != 0) == !r.fromGpu);
         CHECK(((d & kDebtAnchors) != 0) == r.statics);
         CHECK(((d & kDebtAntourage) != 0) == r.statics);
-        CHECK(((d & kDebtEmitters) != 0) ==
-              (r.statics || (r.matter && kMatMobileEmitterAny)));
+        CHECK(((d & kDebtEmitters) != 0) == r.statics);
         // Спящее тело будит любая запись, после которой опора могла уйти.
         CHECK(((d & kDebtBodies) != 0) == (r.mask || r.statics));
         // За пределы восьми получателей долг не выходит.

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "core/jobs.h"
+#include "core/wrap.h"
 #include "world/macro_grid.h"
 #include "world/destruct.h"
 #include "world/material_props.h"
@@ -63,13 +64,9 @@ struct SubLookup {
             pageTab ? pageTab[idx] : SubField<CellType>::kNoPage;
         if (pg == SubField<CellType>::kNoPage) {
             const CellType t = types[idx];
-            if (!material_emits_light(t)) return 0;
-            if (kMatPhase[t] == 0u) {          // твёрдое — светит маской
-                if (occ.empty()) return 0;
-                if (out) *out = occ;
-            } else if (out) {                 // текучее — вся клетка
-                out->set_all();
-            }
+            if (!material_emits_light(t) || kMatPhase[t] != 0u) return 0;
+            if (occ.empty()) return 0;
+            if (out) *out = occ;
             return t;
         }
         const CellType* atoms =
@@ -77,12 +74,86 @@ struct SubLookup {
         CellType first = 0;
         SubMask m;
         for (int b = 0; b < kSubVoxels; ++b) {
-            if (!material_emits_light(atoms[b])) continue;
+            const CellType a = atoms[b];
+            if (!material_emits_light(a) || kMatPhase[a] != 0u) continue;
             m.set(b);
-            if (first == 0) first = atoms[b];
+            if (first == 0) first = a;
         }
         if (first != 0 && out) *out = m;
         return first;
+    }
+
+    CellType mobile_scan(std::uint32_t idx, MobileEmitterCell* out) const {
+        const std::uint32_t pg =
+            pageTab ? pageTab[idx] : SubField<CellType>::kNoPage;
+        if (pg == SubField<CellType>::kNoPage) {
+            const CellType t = types[idx];
+            if (!material_emits_light(t) || kMatPhase[t] == 0u) return 0;
+            if (out) {
+                out->cell = idx;
+                out->mat = t;
+                out->atoms = static_cast<std::uint16_t>(kSubVoxels);
+                out->sumX =
+                    static_cast<std::uint16_t>(kSubVoxels * (kSubDim - 1) / 2);
+                out->sumY = out->sumX;
+                out->sumZ = out->sumX;
+                out->loX = out->loY = out->loZ = 0;
+                out->hiX = out->hiY = out->hiZ =
+                    static_cast<std::uint8_t>(kSubDim - 1);
+            }
+            return t;
+        }
+        const CellType* atoms =
+            pages + static_cast<std::size_t>(pg) * kSubVoxels;
+        CellType best = 0;
+        std::uint16_t bestIntensity = 0;
+        std::uint16_t count = 0;
+        std::uint32_t sx = 0, sy = 0, sz = 0;
+        std::uint8_t loX = kSubDim, loY = kSubDim, loZ = kSubDim;
+        std::uint8_t hiX = 0, hiY = 0, hiZ = 0;
+        for (int b = 0; b < kSubVoxels; ++b) {
+            const CellType a = atoms[b];
+            if (!material_emits_light(a) || kMatPhase[a] == 0u) continue;
+            ++count;
+            const std::uint16_t inten = kMatLightIntensityE3[a];
+            if (best == 0 || inten > bestIntensity) {
+                best = a;
+                bestIntensity = inten;
+            }
+            if (out) {
+                const std::uint8_t x =
+                    static_cast<std::uint8_t>(b & (kSubDim - 1));
+                const std::uint8_t y =
+                    static_cast<std::uint8_t>((b / kSubDim) & (kSubDim - 1));
+                const std::uint8_t z =
+                    static_cast<std::uint8_t>(b / (kSubDim * kSubDim));
+                sx += x;
+                sy += y;
+                sz += z;
+                if (x < loX) loX = x;
+                if (y < loY) loY = y;
+                if (z < loZ) loZ = z;
+                if (x > hiX) hiX = x;
+                if (y > hiY) hiY = y;
+                if (z > hiZ) hiZ = z;
+            }
+        }
+        if (count == 0) return 0;
+        if (out) {
+            out->cell = idx;
+            out->mat = best;
+            out->atoms = count;
+            out->sumX = static_cast<std::uint16_t>(sx);
+            out->sumY = static_cast<std::uint16_t>(sy);
+            out->sumZ = static_cast<std::uint16_t>(sz);
+            out->loX = loX;
+            out->loY = loY;
+            out->loZ = loZ;
+            out->hiX = hiX;
+            out->hiY = hiY;
+            out->hiZ = hiZ;
+        }
+        return best;
     }
 
     // Материал атома, про который поле уже сказало «светит» (бит emitMask).
@@ -96,6 +167,40 @@ struct SubLookup {
 
 inline bool same_mask(const SubMask& a, const SubMask& b) {
     return std::memcmp(a.words, b.words, sizeof(a.words)) == 0;
+}
+
+BakedLight make_cluster_light(CellType mat, std::uint32_t atomCount,
+                              std::int64_t sumX, std::int64_t sumY,
+                              std::int64_t sumZ, int loX, int loY, int loZ,
+                              int hiX, int hiY, int hiZ, std::uint32_t id) {
+    const float invN = 1.0f / static_cast<float>(atomCount);
+    // Центр атома: (i + 0.5) * kVoxelSize; координаты неврапнутые —
+    // add_light/wrap_nearest свернут к ближайшему образу сами.
+    BakedLight l;
+    l.pos = vec3{
+        (static_cast<float>(sumX) * invN + 0.5f) * kVoxelSize,
+        (static_cast<float>(sumY) * invN + 0.5f) * kVoxelSize,
+        (static_cast<float>(sumZ) * invN + 0.5f) * kVoxelSize};
+    // Радиус = табличный + полудиагональ кластера: длинная полоса
+    // неона освещает весь свой пролёт, а не пятно у центроида.
+    const vec3 half{
+        (static_cast<float>(hiX - loX) + 1.0f) * 0.5f * kVoxelSize,
+        (static_cast<float>(hiY - loY) + 1.0f) * 0.5f * kVoxelSize,
+        (static_cast<float>(hiZ - loZ) + 1.0f) * 0.5f * kVoxelSize};
+    const float halfDiag =
+        std::sqrt(half.x * half.x + half.y * half.y + half.z * half.z);
+    const float tableR =
+        static_cast<float>(kMatLightRadiusMm[mat]) * 0.001f;
+    l.radiusM = tableR + halfDiag;
+    l.color = vec3{kMatAlbedoR[mat], kMatAlbedoG[mat], kMatAlbedoB[mat]};
+    const float r1 = tableR + std::sqrt(3.0f) * (kCellSize * 0.5f);
+    const float rr = r1 / l.radiusM;
+    l.intensity = static_cast<float>(kMatLightIntensityE3[mat]) * 0.001f *
+                  (static_cast<float>(atomCount) /
+                   static_cast<float>(kSubVoxels)) *
+                  rr * rr * rr;
+    l.id = id;
+    return l;
 }
 
 } // namespace
@@ -140,8 +245,10 @@ bool patch_emitter_field(const World& world, EmitterField& f,
     bool changed = false;
     for (std::size_t i = 0; i < n; ++i) {
         const std::uint32_t idx = dirty[i];
+        if (idx >= kMacroCells) continue;
         SubMask now;
         const CellType matNow = sub.emitting_scan(idx, &now);
+        if (matNow == 0 && f.mat[idx] == 0) continue;
         const auto it = std::lower_bound(f.cells.begin(), f.cells.end(), idx);
         const std::size_t pos =
             static_cast<std::size_t>(it - f.cells.begin());
@@ -194,8 +301,8 @@ std::vector<BakedLight> bake_material_lights(const World& world,
     struct Comp {
         CellType t = 0;
         std::vector<std::uint32_t> atoms; // врапнутые atom_index
-        long sx = 0, sy = 0, sz = 0;      // суммы неврапнутых координат
-        ivec3 lo{0, 0, 0}, hi{0, 0, 0};   // бокс неврапнутый
+        std::int64_t sx = 0, sy = 0, sz = 0; // суммы неврапнутых координат
+        ivec3 lo{0, 0, 0}, hi{0, 0, 0};      // бокс неврапнутый
         std::uint32_t id = 0;
     };
     std::vector<Comp> comps;
@@ -298,47 +405,194 @@ std::vector<BakedLight> bake_material_lights(const World& world,
             c.atomOwner.emplace_back(a, comp.id);
     std::sort(c.atomOwner.begin(), c.atomOwner.end());
 
-    for (const Comp& comp : comps) {
-        const float invN = 1.0f / static_cast<float>(comp.atoms.size());
-        // Центр атома: (i + 0.5) * kVoxelSize; координаты неврапнутые —
-        // add_light/wrap_nearest свернут к ближайшему образу сами.
-        BakedLight l;
-        l.pos = vec3{
-            (static_cast<float>(comp.sx) * invN + 0.5f) * kVoxelSize,
-            (static_cast<float>(comp.sy) * invN + 0.5f) * kVoxelSize,
-            (static_cast<float>(comp.sz) * invN + 0.5f) * kVoxelSize};
-        // Радиус = табличный + полудиагональ кластера: длинная полоса
-        // неона освещает весь свой пролёт, а не пятно у центроида.
-        const vec3 half{
-            (static_cast<float>(comp.hi.x - comp.lo.x) + 1.0f) * 0.5f *
-                kVoxelSize,
-            (static_cast<float>(comp.hi.y - comp.lo.y) + 1.0f) * 0.5f *
-                kVoxelSize,
-            (static_cast<float>(comp.hi.z - comp.lo.z) + 1.0f) * 0.5f *
-                kVoxelSize};
-        const float halfDiag = std::sqrt(
-            half.x * half.x + half.y * half.y + half.z * half.z);
-        const float tableR =
-            static_cast<float>(kMatLightRadiusMm[comp.t]) * 0.001f;
-        l.radiusM = tableR + halfDiag;
-        l.color =
-            vec3{kMatAlbedoR[comp.t], kMatAlbedoG[comp.t], kMatAlbedoB[comp.t]};
-        const float r1 = tableR + std::sqrt(3.0f) * (kCellSize * 0.5f);
-        const float rr = r1 / l.radiusM;
-        l.intensity = static_cast<float>(kMatLightIntensityE3[comp.t]) *
-                      0.001f *
-                      (static_cast<float>(comp.atoms.size()) /
-                       static_cast<float>(kSubVoxels)) *
-                      rr * rr * rr;
-        l.id = comp.id;
-        out.push_back(l);
-    }
+    for (const Comp& comp : comps)
+        out.push_back(make_cluster_light(
+            comp.t, static_cast<std::uint32_t>(comp.atoms.size()), comp.sx,
+            comp.sy, comp.sz, comp.lo.x, comp.lo.y, comp.lo.z, comp.hi.x,
+            comp.hi.y, comp.hi.z, comp.id));
     const double ms = std::chrono::duration<double, std::milli>(
                           std::chrono::steady_clock::now() - t0)
                           .count();
     std::fprintf(stderr, "[lights] baked %zu emitters in %.2f ms\n", out.size(),
                  ms);
     return out;
+}
+
+void rebuild_mobile_emitter_field(const World& world, MobileEmitterField& f) {
+    const SubLookup sub(world);
+    f.mat.assign(kMacroCells, 0);
+    f.slotOf.assign(kMacroCells, MobileEmitterField::kNoSlot);
+    f.cells.clear();
+    if (f.cells.capacity() < MobileEmitterField::kReserveCells)
+        f.cells.reserve(MobileEmitterField::kReserveCells);
+    {
+        CellType* mat = f.mat.data();
+        constexpr int kSlice = kMacroDim * kMacroDim;
+        parallel_for(kMacroDim, [&sub, mat](int z) {
+            const std::size_t lo = static_cast<std::size_t>(z) * kSlice;
+            for (std::size_t i = lo; i < lo + kSlice; ++i)
+                mat[i] =
+                    sub.mobile_scan(static_cast<std::uint32_t>(i), nullptr);
+        });
+    }
+    for (std::uint32_t idx = 0; idx < kMacroCells; ++idx) {
+        if (f.mat[idx] == 0) continue;
+        MobileEmitterCell info;
+        if (sub.mobile_scan(idx, &info) == 0) {
+            f.mat[idx] = 0;
+            continue;
+        }
+        f.slotOf[idx] = static_cast<std::uint32_t>(f.cells.size());
+        f.cells.push_back(info);
+    }
+}
+
+void patch_mobile_emitter_field(const World& world, MobileEmitterField& f,
+                                const std::uint32_t* dirty, std::size_t n) {
+    if (f.mat.size() != kMacroCells ||
+        f.slotOf.size() != kMacroCells)
+        return;
+    const SubLookup sub(world);
+    for (std::size_t i = 0; i < n; ++i) {
+        const std::uint32_t idx = dirty[i];
+        if (idx >= kMacroCells) continue;
+        MobileEmitterCell info;
+        const CellType matNow = sub.mobile_scan(idx, &info);
+        if (matNow == 0) {
+            if (f.mat[idx] == 0) continue;
+            const std::uint32_t slot = f.slotOf[idx];
+            if (slot != MobileEmitterField::kNoSlot) {
+                const std::uint32_t last =
+                    static_cast<std::uint32_t>(f.cells.size() - 1);
+                if (slot != last) {
+                    const MobileEmitterCell moved = f.cells[last];
+                    f.cells[slot] = moved;
+                    f.slotOf[moved.cell] = slot;
+                }
+                f.cells.pop_back();
+                f.slotOf[idx] = MobileEmitterField::kNoSlot;
+            }
+            f.mat[idx] = 0;
+            continue;
+        }
+        f.mat[idx] = matNow;
+        const std::uint32_t slot = f.slotOf[idx];
+        if (slot == MobileEmitterField::kNoSlot) {
+            f.slotOf[idx] = static_cast<std::uint32_t>(f.cells.size());
+            f.cells.push_back(info);
+        } else {
+            f.cells[slot] = info;
+        }
+    }
+}
+
+void collect_mobile_emitter_lights(const MobileEmitterField& f,
+                                   const vec3& cullCenter, float cullRadiusM,
+                                   std::vector<BakedLight>& out,
+                                   std::size_t maxLights) {
+    out.clear();
+    if (f.cells.empty() || maxLights == 0) return;
+
+    constexpr std::size_t kCap = kMaxMobileLightClusters;
+    constexpr std::size_t kHashSize = 1024;
+    static_assert((kHashSize & (kHashSize - 1)) == 0);
+    const std::size_t cap = std::min(maxLights, kCap);
+
+    struct BlockAcc {
+        std::uint64_t key = 0;
+        CellType mat = 0;
+        std::uint32_t atoms = 0;
+        std::int32_t sumX = 0;
+        std::int32_t sumY = 0;
+        std::int32_t sumZ = 0;
+        std::uint16_t loX = 0, loY = 0, loZ = 0;
+        std::uint16_t hiX = 0, hiY = 0, hiZ = 0;
+    };
+
+    std::uint64_t keys[kHashSize]{};
+    std::uint16_t slotAt[kHashSize]{};
+    BlockAcc accs[kCap]{};
+    std::size_t accCount = 0;
+
+    for (const MobileEmitterCell& e : f.cells) {
+        if (e.atoms == 0 || e.mat == 0) continue;
+        const int cx = static_cast<int>(e.cell & (kMacroDim - 1));
+        const int cy = static_cast<int>((e.cell >> 7) & (kMacroDim - 1));
+        const int cz = static_cast<int>(e.cell >> 14);
+        if (cullRadiusM > 0.0f) {
+            const float cxM = (static_cast<float>(cx) + 0.5f) * kCellSize;
+            const float cyM = (static_cast<float>(cy) + 0.5f) * kCellSize;
+            const float czM = (static_cast<float>(cz) + 0.5f) * kCellSize;
+            const float dx = wrap_delta_f(cullCenter.x, cxM, kWorldExtent);
+            const float dy = wrap_delta_f(cullCenter.y, cyM, kWorldExtent);
+            const float dz = wrap_delta_f(cullCenter.z, czM, kWorldExtent);
+            const float reach =
+                cullRadiusM +
+                static_cast<float>(kMatLightRadiusMm[e.mat]) * 0.001f +
+                kCellSize;
+            if (dx * dx + dy * dy + dz * dz > reach * reach) continue;
+        }
+
+        static_assert(kMacroDim == 128, "blockIdx packs 6 bits per axis");
+        const std::uint32_t bx = static_cast<std::uint32_t>(cx >> 1);
+        const std::uint32_t by = static_cast<std::uint32_t>(cy >> 1);
+        const std::uint32_t bz = static_cast<std::uint32_t>(cz >> 1);
+        const std::uint32_t blockIdx = bx | (by << 6) | (bz << 12);
+        const std::uint64_t key =
+            (static_cast<std::uint64_t>(blockIdx) << 16) | e.mat;
+
+        std::size_t h =
+            static_cast<std::size_t>((key * 0x9E3779B97F4A7C15ull) >> 54) &
+            (kHashSize - 1);
+        while (keys[h] != 0 && keys[h] != key) h = (h + 1) & (kHashSize - 1);
+
+        const int ox = cx * kSubDim;
+        const int oy = cy * kSubDim;
+        const int oz = cz * kSubDim;
+        if (keys[h] == 0) {
+            if (accCount >= cap) continue;
+            keys[h] = key;
+            slotAt[h] = static_cast<std::uint16_t>(accCount);
+            BlockAcc& a = accs[accCount++];
+            a.key = key;
+            a.mat = e.mat;
+            a.atoms = e.atoms;
+            a.sumX = ox * e.atoms + e.sumX;
+            a.sumY = oy * e.atoms + e.sumY;
+            a.sumZ = oz * e.atoms + e.sumZ;
+            a.loX = static_cast<std::uint16_t>(ox + e.loX);
+            a.loY = static_cast<std::uint16_t>(oy + e.loY);
+            a.loZ = static_cast<std::uint16_t>(oz + e.loZ);
+            a.hiX = static_cast<std::uint16_t>(ox + e.hiX);
+            a.hiY = static_cast<std::uint16_t>(oy + e.hiY);
+            a.hiZ = static_cast<std::uint16_t>(oz + e.hiZ);
+        } else {
+            BlockAcc& a = accs[slotAt[h]];
+            a.atoms += e.atoms;
+            a.sumX += ox * e.atoms + e.sumX;
+            a.sumY += oy * e.atoms + e.sumY;
+            a.sumZ += oz * e.atoms + e.sumZ;
+            a.loX = std::min<std::uint16_t>(
+                a.loX, static_cast<std::uint16_t>(ox + e.loX));
+            a.loY = std::min<std::uint16_t>(
+                a.loY, static_cast<std::uint16_t>(oy + e.loY));
+            a.loZ = std::min<std::uint16_t>(
+                a.loZ, static_cast<std::uint16_t>(oz + e.loZ));
+            a.hiX = std::max<std::uint16_t>(
+                a.hiX, static_cast<std::uint16_t>(ox + e.hiX));
+            a.hiY = std::max<std::uint16_t>(
+                a.hiY, static_cast<std::uint16_t>(oy + e.hiY));
+            a.hiZ = std::max<std::uint16_t>(
+                a.hiZ, static_cast<std::uint16_t>(oz + e.hiZ));
+        }
+    }
+
+    for (std::size_t i = 0; i < accCount; ++i) {
+        const BlockAcc& a = accs[i];
+        out.push_back(make_cluster_light(
+            a.mat, a.atoms, a.sumX, a.sumY, a.sumZ, a.loX, a.loY, a.loZ,
+            a.hiX, a.hiY, a.hiZ, static_cast<std::uint32_t>(a.key >> 16)));
+    }
 }
 
 } // namespace giga::game

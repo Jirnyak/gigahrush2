@@ -44,7 +44,6 @@ std::uint32_t seed_wall_interactables(Registry& reg, const World& world,
                                       std::size_t bandCount)
 {
     if (bands == nullptr) bandCount = 0;
-    const MacroGrid& grid = world.grid();
     std::uint32_t count = 0;
 
     const SeedFaces faces = seed_faces(world.gravity());
@@ -60,13 +59,16 @@ std::uint32_t seed_wall_interactables(Registry& reg, const World& world,
     for (int z = 0; z < kMacroDim; ++z) {
         for (int y = 0; y < kMacroDim; ++y) {
             for (int x = 0; x < kMacroDim; ++x) {
-                if (grid.cell(x, y, z) != kCellAir) continue;
+                if (cell_full_solid(world, x, y, z)) continue;
 
                 int wi = -1;
                 for (int i = 0; i < nWalls && wi < 0; ++i) {
                     const SeedCell nb =
                         seed_step(x, y, z, walls[i].axis, walls[i].sign);
-                    if (is_solid_cell(grid.cell(nb.x, nb.y, nb.z))) wi = i;
+                    const std::uint8_t wf =
+                        anchor_face_pack(walls[i].axis, -walls[i].sign);
+                    if (surface_face_at(world, nb.x, nb.y, nb.z, wf).columns > 0)
+                        wi = i;
                 }
                 if (wi < 0) continue;
                 const SeedFace wall = walls[wi];
@@ -118,7 +120,6 @@ std::uint32_t seed_floor_standing_devices(Registry& reg, const World& world,
                                           std::size_t bandCount)
 {
     if (bands == nullptr) bandCount = 0;
-    const MacroGrid& grid = world.grid();
     std::uint32_t count = 0;
 
     const SeedFaces faces = seed_faces(world.gravity());
@@ -126,35 +127,36 @@ std::uint32_t seed_floor_standing_devices(Registry& reg, const World& world,
     for (int z = 0; z < kMacroDim; ++z) {
         for (int y = 0; y < kMacroDim; ++y) {
             for (int x = 0; x < kMacroDim; ++x) {
-                if (grid.cell(x, y, z) != kCellAir) continue;
+                if (cell_full_solid(world, x, y, z)) continue;
 
-                // СТОИТ НА ПОЛУ: сплошная клетка под ногами — станция не
-                // панель, ей нужна ОПОРА, а не грань подвеса.
-                int di = -1;
-                for (int i = 0; i < faces.nDown && di < 0; ++i) {
+                int upAxis = 0;
+                int upSign = 0;
+                SeedFace wall{};
+                bool foundSupport = false;
+                for (int i = 0; i < faces.nDown && !foundSupport; ++i) {
                     const SeedCell s =
                         seed_step(x, y, z, faces.down[i].axis, faces.down[i].sign);
-                    if (is_solid_cell(grid.cell(s.x, s.y, s.z))) di = i;
-                }
-                if (di < 0) continue;
-                const int upAxis = faces.down[di].axis;
-                const int upSign = -faces.down[di].sign;
+                    const std::uint8_t ff =
+                        anchor_face_pack(faces.down[i].axis, -faces.down[i].sign);
+                    if (surface_face_at(world, s.x, s.y, s.z, ff).columns == 0)
+                        continue;
 
-                SeedFace walls[2 * 3];
-                int nWalls = 0;
-                for (int a = 0; a < 3; ++a) {
-                    if (a == upAxis || !faces.tangent[a]) continue;
-                    walls[nWalls++] = SeedFace{a, -1};
-                    walls[nWalls++] = SeedFace{a, +1};
+                    const int ax = faces.down[i].axis;
+                    for (int a = 0; a < 3 && !foundSupport; ++a) {
+                        if (a == ax || !faces.tangent[a]) continue;
+                        for (int sg = -1; sg <= 1 && !foundSupport; sg += 2) {
+                            const SeedCell nb = seed_step(x, y, z, a, sg);
+                            const std::uint8_t wf = anchor_face_pack(a, -sg);
+                            if (surface_face_at(world, nb.x, nb.y, nb.z, wf).columns > 0) {
+                                upAxis = ax;
+                                upSign = -faces.down[i].sign;
+                                wall = SeedFace{a, sg};
+                                foundSupport = true;
+                            }
+                        }
+                    }
                 }
-                int wi = -1;
-                for (int i = 0; i < nWalls && wi < 0; ++i) {
-                    const SeedCell nb =
-                        seed_step(x, y, z, walls[i].axis, walls[i].sign);
-                    if (is_solid_cell(grid.cell(nb.x, nb.y, nb.z))) wi = i;
-                }
-                if (wi < 0) continue;
-                const SeedFace wall = walls[wi];
+                if (!foundSupport) continue;
 
                 const std::uint32_t rngF =
                     giga::spatial_hash(x, y, z, seed ^ kSaltFloorDevice);
@@ -206,7 +208,6 @@ std::uint32_t seed_ceiling_lights(Registry& reg, const World& world,
     for (std::size_t b = 0; b < mixCount; ++b) mixTotal += mix[b].per2000;
     if (mixTotal == 0) return 0;
 
-    const MacroGrid& grid = world.grid();
     std::uint32_t count = 0;
 
     const int pitch = lamp_pitch_cells();               // 8 cells = 16 m
@@ -238,15 +239,20 @@ std::uint32_t seed_ceiling_lights(Registry& reg, const World& world,
     for (int z = 0; z < kMacroDim; ++z) {
         for (int y = 0; y < kMacroDim; ++y) {
             for (int x = 0; x < kMacroDim; ++x) {
-                if (grid.cell(x, y, z) != kCellAir) continue;
+                if (cell_full_solid(world, x, y, z)) continue;
 
-                // Первая твёрдая грань «вверх» по приоритету = потолок этой
-                // лампы, и она же задаёт плафону ЛОКАЛЬНЫЙ фрейм.
+                // Первая экспонированная грань «вверх» = потолок и локальный фрейм лампы.
                 int ui = -1;
+                std::uint8_t hangFace = 0;
                 for (int i = 0; i < faces.nUp && ui < 0; ++i) {
                     const SeedCell c =
                         seed_step(x, y, z, faces.up[i].axis, faces.up[i].sign);
-                    if (is_solid_cell(grid.cell(c.x, c.y, c.z))) ui = i;
+                    const std::uint8_t hf =
+                        anchor_face_pack(faces.up[i].axis, -faces.up[i].sign);
+                    if (surface_face_at(world, c.x, c.y, c.z, hf).columns > 0) {
+                        ui = i;
+                        hangFace = hf;
+                    }
                 }
                 if (ui < 0) continue;
                 const int upAxis = faces.up[ui].axis;
@@ -258,21 +264,17 @@ std::uint32_t seed_ceiling_lights(Registry& reg, const World& world,
                     if (a == upAxis) continue;
                     const SeedCell lo = seed_step(x, y, z, a, -1);
                     const SeedCell hi = seed_step(x, y, z, a, +1);
-                    niche = is_solid_cell(grid.cell(lo.x, lo.y, lo.z)) &&
-                            is_solid_cell(grid.cell(hi.x, hi.y, hi.z));
+                    niche = surface_face_at(world, lo.x, lo.y, lo.z,
+                                            anchor_face_pack(a, +1)).columns > 0 &&
+                            surface_face_at(world, hi.x, hi.y, hi.z,
+                                            anchor_face_pack(a, -1)).columns > 0;
                 }
                 if (niche) continue;
-
-                const std::uint8_t hangFace = anchor_face_pack(upAxis, -upSign);
-                const SeedCell cc = seed_step(x, y, z, upAxis, upSign);
-                const SurfaceFace sfc =
-                    surface_face_at(grid, cc.x, cc.y, cc.z, hangFace);
-                if (sfc.columns == 0) continue;
 
                 bool standable = false;
                 for (int dd = 1; dd <= headroom && !standable; ++dd) {
                     const SeedCell s = seed_step(x, y, z, upAxis, -upSign * dd);
-                    standable = !grid.mask(s.x, s.y, s.z).empty();
+                    standable = cell_has_solid(world, s.x, s.y, s.z);
                 }
                 if (!standable) continue;
 

@@ -15,6 +15,7 @@
 #include "game/mob_table.h"
 #include "game/noise.h"
 #include "game/npc_pool.h"
+#include "game/sound_field.h"
 #include "game/wander.h"
 #include "world/macro_grid.h"
 #include "world/types.h"
@@ -97,7 +98,8 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                            const NoiseField& noise, NpcPool& pool,
                            const FoeMasks& foes, LayerId layer,
                            std::uint64_t tick, const GravityField* gravity,
-                           const ZoneNav* zones) {
+                           const ZoneNav* zones, const SoundField* sound,
+                           const SubField<std::uint16_t>* subMat) {
     PerceiveTick out{};
     const GravityFrame gf = steer_frame_of(gravity);
     // Земля сторожа края — та же, что возьмёт писатель: дверь пеленга судит
@@ -243,10 +245,25 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         const float hearMult = row.hearingMult;
         if (hearMult <= 0.0f) continue;
         float dist = 0.0f;
-        const Noise* n = loudest_heard(
-            noise, layer, pos, hearMult,
-            kInvestigateMinSeverity,
-            static_cast<std::uint32_t>(entt::to_integral(e)), &dist);
+        vec3 apparentPos{0.0f, 0.0f, 0.0f};
+        const Noise* n = nullptr;
+        const std::uint32_t listenerActor =
+            noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e)));
+        if (sound != nullptr && sound->built()) {
+            SoundEval se;
+            n = sound_loudest_heard(
+                *sound, grid, subMat, noise, layer, pos, hearMult,
+                kInvestigateMinSeverity, listenerActor, &se);
+            if (n != nullptr) {
+                dist = se.effectiveDistM;
+                apparentPos = se.apparentPos;
+            }
+        } else {
+            n = loudest_heard(
+                noise, layer, pos, hearMult, kInvestigateMinSeverity,
+                listenerActor, &dist);
+            if (n != nullptr) apparentPos = vec3{n->x, n->y, n->z};
+        }
         if (n == nullptr) continue;
         ++out.heard;
         sen.heardSev = n->severity;
@@ -256,18 +273,17 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                 ++out.claimNoise;
             continue;
         }
-        const float hx = wrap_delta_f(pos.x, n->x, kWorldExtent);
-        const float hy = wrap_delta_f(pos.y, n->y, kWorldExtent);
-        const float hz = wrap_delta_f(pos.z, n->z, kWorldExtent);
+        const vec3 toNoise =
+            wrap_delta3(pos, vec3{n->x, n->y, n->z}, kWorldExtent);
+        const vec3 toApparent = wrap_delta3(pos, apparentPos, kWorldExtent);
         const float sp = mr != nullptr
                              ? static_cast<float>(
                                    mob_def(static_cast<MobKind>(mr->kind)).speedMmps) *
                                    0.001f
                              : kWalkSpeedMps;
-        const vec3 toNoise{hx, hy, hz};
         Target heard;
-        if (steer_pursue(reg, e, zones, gf, ground, pos, toNoise, toNoise, sp,
-                         SteerRank::Noise, heard) &&
+        if (steer_pursue(reg, e, zones, gf, ground, pos, toNoise, toApparent,
+                         sp, SteerRank::Noise, heard) &&
             steer_claim(reg, e, tick, SteerRank::Noise, heard))
             ++out.claimNoise;
     }

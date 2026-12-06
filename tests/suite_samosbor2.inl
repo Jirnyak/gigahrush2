@@ -1,11 +1,16 @@
 #include "core/tick.h"
 #include "ecs/components.h"
 #include "game/combat.h"
+#include "game/door.h"
+#include "game/embody.h"
 #include "game/floor_gen.h"
 #include "game/mob_spawn.h"
+#include "game/room.h"
 #include "game/samosbor.h"
 #include "game/wander.h"
+#include "world/level_stack.h"
 #include "world/macro_grid.h"
+#include "world/materials.h"
 #include "world/world.h"
 
 namespace samosbor2_detail {
@@ -77,8 +82,9 @@ static void test_samosbor2_all() {
     }
 
     { // ---- test_samosbor2_ride_preserves_count ------------------------------
-        SamosborRng rng{0x5A303B0Du};
-        SamosborState st = samosbor_new_game(rng);
+        constexpr std::uint32_t kSeed = 0x5A303B0Du;
+        SamosborState st;
+        samosbor_sync_floor(st, kSeed, 0, 0ull);
         CHECK(st.count == 0);
 
         // Survive five samosbors, the honest way: the count only moves on cycleEnded.
@@ -86,34 +92,55 @@ static void test_samosbor2_all() {
         st.variant = static_cast<std::uint8_t>(SamosborVariant::Meat);
         st.sealed = true;
 
-        const SamosborState deep = samosbor_enter_floor(st, -50, rng);
+        const SamosborScheduleSample deepSample =
+            samosbor_sample_at(kSeed, -50, kSamosborSlotTicks);
+        SamosborState deep = st;
+        samosbor_sync_floor(deep, kSeed, -50, kSamosborSlotTicks);
         CHECK(deep.count == 5);                 // the ride carries progression
         CHECK(deep.phase == static_cast<std::uint8_t>(SamosborPhase::Idle));
         CHECK(!deep.sealed);                    // a fresh cycle, not the old one
         CHECK(!samosbor_active(deep));
-
         CHECK(deep.phaseMs >= kSamosborMinIdleMs);
-        CHECK(deep.phaseMs <= 33u * 1000u);
-        CHECK(deep.phaseMs < kSamosborFirstTimerMinMs - kSamosborWarningMs);
+        CHECK(deep.phaseMs <=
+              (deepSample.phaseEndTick - kSamosborSlotTicks) *
+                  static_cast<std::uint64_t>(kSimStepMs));
 
-        // The surface is the other end of the same curve: a ~30 min cooldown, so the
-        // ride there is quiet for 21 minutes at worst.
-        const SamosborState surface = samosbor_enter_floor(st, 0, rng);
-        CHECK(surface.count == 5);
-        CHECK(surface.phaseMs > 21u * 60u * 1000u);
-        CHECK(surface.phaseMs > deep.phaseMs * 30u);
-
+        std::uint32_t deepActive = 0, surfActive = 0;
+        std::uint64_t deepIdleSum = 0, surfIdleSum = 0;
+        std::uint32_t deepIdleN = 0, surfIdleN = 0;
+        std::uint32_t surfMaxIdleMs = 0;
         bool carried = true;
-        bool inBand = true;
         SamosborState walk = st;
-        for (int i = 0; i < 64; ++i) {
+        for (int i = 0; i < 256; ++i) {
             const int z = (i % 2 == 0) ? -50 : 0;
-            walk = samosbor_enter_floor(walk, z, rng);
+            const std::uint32_t seed = kSeed + static_cast<std::uint32_t>(i) * 7919u;
+            const std::uint64_t tick =
+                kSamosborSlotTicks * (1ull + static_cast<std::uint64_t>(i)) +
+                static_cast<std::uint64_t>(i) * 1009ull;
+            samosbor_sync_floor(walk, seed, z, tick);
             if (walk.count != 5) carried = false;
-            if (walk.phaseMs < kSamosborMinIdleMs) inBand = false;
+            if (samosbor_active(walk)) {
+                if (z == -50) ++deepActive;
+                else ++surfActive;
+            }
+            if (walk.phase == static_cast<std::uint8_t>(SamosborPhase::Idle)) {
+                if (z == -50) {
+                    deepIdleSum += walk.phaseTotalMs;
+                    ++deepIdleN;
+                } else {
+                    surfIdleSum += walk.phaseTotalMs;
+                    ++surfIdleN;
+                    if (walk.phaseTotalMs > surfMaxIdleMs)
+                        surfMaxIdleMs = walk.phaseTotalMs;
+                }
+            }
         }
         CHECK(carried);
-        CHECK(inBand);
+        CHECK(deepActive > surfActive * 5u);
+        CHECK(surfIdleN > 0u);
+        CHECK(surfMaxIdleMs > 21u * 60u * 1000u);
+        if (deepIdleN > 0u)
+            CHECK(surfIdleSum / surfIdleN > (deepIdleSum / deepIdleN) * 3u);
     }
 
     { // ---- test_samosbor2_kind_gate_excludes_at_count_zero ------------------
@@ -451,16 +478,17 @@ static void test_samosbor2_all() {
     }
 
     { // ---- test_samosbor2_unsheltered_damage_is_still_one_shot --------------
-        SamosborRng rng{0xA5A5A5A5u};
-        SamosborState st = samosbor_new_game(rng);
+        constexpr std::uint32_t kSeed = 0xA5A5A5A5u;
+        SamosborState st;
+        samosbor_sync_floor(st, kSeed, -50, 0ull);
         std::uint32_t seals = 0;
         std::uint32_t cycles = 0;
         std::int32_t billed = 0;
         const std::uint64_t steps = static_cast<std::uint64_t>(40 * 60) *
                                     static_cast<std::uint64_t>(kSimHz);
-        for (std::uint64_t i = 0; i < steps; ++i) {
-            const SamosborTransition tr = samosbor_step(
-                st, static_cast<std::uint32_t>(kSimStepMs), -50, rng);
+        for (std::uint64_t t = 0; t < steps; ++t) {
+            const SamosborTransition tr =
+                samosbor_step_floor(st, kSeed, -50, t, t + 1ull);
             if (tr.sealed) {
                 ++seals;
                 billed += samosbor_unsheltered_pressure(
@@ -484,5 +512,123 @@ static void test_samosbor2_all() {
         CHECK(p.hpDamage == kSamosborUnshelteredHp);
         CHECK(p.psiDamage == kSamosborUnshelteredPsi);
         CHECK(p.fogRadiusCells == kSamosborFogRadiusCells);
+    }
+
+    {
+        constexpr std::uint32_t kSeed = 0x5A303B0Du;
+        const int kFloorZ = -50;
+        SamosborScheduleSample waveSample{};
+        for (std::uint64_t t = 0; t < 2000000ull; t += 200ull) {
+            const SamosborScheduleSample probe =
+                samosbor_sample_at(kSeed, kFloorZ, t);
+            if (probe.hasWave) {
+                waveSample = probe;
+                break;
+            }
+        }
+        CHECK(waveSample.hasWave);
+        CHECK(waveSample.waveStartTick < waveSample.activeStartTick);
+        CHECK(waveSample.activeStartTick <= waveSample.sealTick);
+        CHECK(waveSample.sealTick <= waveSample.activeEndTick);
+        CHECK(waveSample.activeEndTick < waveSample.cycleEndTick);
+
+        const SamosborScheduleSample repeat =
+            samosbor_sample_at(kSeed, kFloorZ, waveSample.sealTick);
+        CHECK(repeat.slot == waveSample.slot);
+        CHECK(repeat.sealTick == waveSample.sealTick);
+        CHECK(repeat.variant == waveSample.variant);
+
+        SamosborState stA;
+        const std::uint64_t tStart =
+            waveSample.waveStartTick > 10ull ? waveSample.waveStartTick - 10ull : 0ull;
+        samosbor_sync_floor(stA, kSeed, kFloorZ, tStart);
+        const SamosborTransition trWarn = samosbor_step_floor(
+            stA, kSeed, kFloorZ, tStart, waveSample.waveStartTick);
+        CHECK(trWarn.warningBegan);
+        const SamosborTransition trSeal = samosbor_step_floor(
+            stA, kSeed, kFloorZ, waveSample.waveStartTick, waveSample.sealTick);
+        CHECK(trSeal.activeBegan);
+        CHECK(trSeal.sealed);
+        CHECK(stA.sealed);
+
+        SamosborState stSync;
+        samosbor_sync_floor(stSync, kSeed, kFloorZ, waveSample.sealTick);
+        CHECK(stSync.phase == stA.phase);
+        CHECK(stSync.variant == stA.variant);
+        CHECK(stSync.sealed == stA.sealed);
+
+        const SamosborTransition trEnd = samosbor_step_floor(
+            stA, kSeed, kFloorZ, waveSample.sealTick, waveSample.cycleEndTick);
+        CHECK(trEnd.activeEnded);
+        CHECK(trEnd.cycleEnded);
+        CHECK(stA.count == 1u);
+    }
+
+    {
+        LevelStack stack;
+        const LayerId layer = stack.push_layer();
+        World& w = stack.layer(layer);
+        Registry reg;
+        NpcPool pool;
+        pool.init();
+        FloorRooms rooms;
+        rooms_reset(rooms);
+
+        const RoomBox box{20u, 20u, static_cast<std::uint8_t>(kTestGroundZ), 4u, 4u, 1u};
+        const RoomId hermId = room_declare(rooms, &box, 1, kRoomTagHermetic, 0u);
+        const RoomBox openBox{30u, 20u, static_cast<std::uint8_t>(kTestGroundZ), 4u, 4u, 1u};
+        const RoomId plainId = room_declare(rooms, &openBox, 1, 0u, 0u);
+        CHECK(hermId != kNoRoom);
+        CHECK(plainId != kNoRoom);
+
+        SubMask full;
+        for (int b = 0; b < kSubVoxels; ++b) full.set(b);
+        MaskGroup door;
+        door.props = kMaskDoor;
+        door.mat = kMatDoorSteel;
+        door.mechanism = 0u;
+        door.cells.push_back(MaskCell{
+            static_cast<std::uint32_t>(macro_index(19, 22, kTestGroundZ)),
+            full});
+        std::vector<std::uint32_t> dirty;
+        CHECK(door_close(w, door, reg, layer, dirty));
+        CHECK(door_closed(w, door));
+
+        const std::span<const MaskGroup> doors(&door, 1);
+        CHECK(room_hermetic_sealed(w, rooms, doors, &door_closed, hermId));
+        CHECK(!room_hermetic_sealed(w, rooms, doors, &door_closed, plainId));
+
+        const vec3 insideHerm = ground_pos(22, 22);
+        const vec3 insidePlain = ground_pos(32, 22);
+        CHECK(body_is_sheltered(w, rooms, doors, {}, &door_closed, insideHerm));
+        CHECK(!body_is_sheltered(w, rooms, doors, {}, &door_closed, insidePlain));
+
+        const NpcId residentId = pool.spawn();
+        CHECK(residentId != kInvalidNpc);
+        pool.hp(residentId) = 100;
+        const Entity e = embody(reg, pool, residentId, layer);
+        CHECK(e != entt::null);
+        reg.get<Transform>(e).pos = insideHerm;
+        const std::int16_t hpBefore = pool.hp(residentId);
+
+        const SamosborSealReport safeRep = samosbor_apply_seal(
+            reg, pool, w, rooms, doors, {}, &door_closed, layer,
+            SamosborVariant::Classic, 100ull);
+        CHECK(safeRep.tested == 1u);
+        CHECK(safeRep.sheltered == 1u);
+        CHECK(safeRep.hit == 0u);
+
+        door_open(w, door, dirty);
+        CHECK(!door_closed(w, door));
+        CHECK(!room_hermetic_sealed(w, rooms, doors, &door_closed, hermId));
+        CHECK(!body_is_sheltered(w, rooms, doors, {}, &door_closed, insideHerm));
+
+        const SamosborSealReport hitRep = samosbor_apply_seal(
+            reg, pool, w, rooms, doors, {}, &door_closed, layer,
+            SamosborVariant::Classic, 101ull);
+        CHECK(hitRep.tested == 1u);
+        CHECK(hitRep.sheltered == 0u);
+        CHECK(hitRep.hit == 1u);
+        CHECK(pool.hp(residentId) < hpBefore);
     }
 }

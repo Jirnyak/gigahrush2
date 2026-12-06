@@ -254,6 +254,8 @@ LoadResult FloorStreamer::ensure_loaded(LevelStack& stack, FloorRegistry& reg,
     fm.bodies.clear();
     const std::unique_ptr<FloorRooms> zones =
         declare_zones(fm.number, fm.kind, fm.seed);
+    stamp_hermetic_protection(stack.layer(slot), *zones, fm.number,
+                              floor_spec(fm.kind), fm.seed);
     embody_crowd(ecs, pool, stack.layer(slot), *zones, fm, slot, playerId,
                  out.player);
     out.layer = slot;
@@ -283,6 +285,7 @@ bool FloorStreamer::prebuild_begin(LevelStack& stack, const FloorRegistry& reg,
         const auto t0 = std::chrono::steady_clock::now();
         auto bake = build_world_half(w, num, kind, seed);
         auto zones = declare_zones(num, kind, seed);
+        stamp_hermetic_protection(w, *zones, num, floor_spec(kind), seed);
         prebuildWorldMs_ = std::chrono::duration<float, std::milli>(
                                std::chrono::steady_clock::now() - t0)
                                .count();
@@ -308,9 +311,12 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
     fm.bodies.clear();
     // Зоны построил воркер вместе с миром; голый стек без воркера строит их
     // здесь же — тем же вызовом, не вторым законом.
-    const std::unique_ptr<FloorRooms> zones =
-        prebuildZones_ ? std::move(prebuildZones_)
-                       : declare_zones(fm.number, fm.kind, fm.seed);
+    std::unique_ptr<FloorRooms> zones = std::move(prebuildZones_);
+    if (!zones) {
+        zones = declare_zones(fm.number, fm.kind, fm.seed);
+        stamp_hermetic_protection(stack.layer(slot), *zones, fm.number,
+                                  floor_spec(fm.kind), fm.seed);
+    }
     prebuildZones_.reset();
     embody_crowd(ecs, pool, stack.layer(slot), *zones, fm, slot, playerId,
                  out.player);
@@ -364,11 +370,12 @@ void FloorStreamer::unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
     auto onLayer = ecs.view<const Transform>();
     for (auto e : onLayer) {
         if (onLayer.get<const Transform>(e).layer != layer) continue;
-        if (ecs.all_of<CameraTag>(e)) continue;
         fm.bodies.push_back(e);
     }
     for (Entity e : fm.bodies) {
-        if (ecs.valid(e)) ecs.destroy(e);
+        if (!ecs.valid(e)) continue;
+        if (auto* ref = ecs.try_get<NpcRef>(e)) fold_back(ecs, pool, *ref, e);
+        else ecs.destroy(e);
     }
     fm.bodies.clear();
 

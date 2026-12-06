@@ -13,6 +13,8 @@ void AudioMixer::clear_spatial_voices() {
     for (int i = 0; i < kMaxSpatialVoices; ++i) {
         voices_[i].active = false;
         voices_[i].sound = SoundId::None;
+        voices_[i].noiseId = 0;
+        voices_[i].acoustic = AcousticEval{};
         voices_[i].ageSamples = 0;
         voices_[i].totalSamples = 0;
         voices_[i].lpStateL = 0.0f;
@@ -24,7 +26,6 @@ void AudioMixer::reset() {
     clear_spatial_voices();
     geiger_.reset();
     ambient_.reset();
-    ui_.reset();
 }
 
 int AudioMixer::active_voice_count() const {
@@ -38,7 +39,8 @@ int AudioMixer::active_voice_count() const {
 }
 
 int AudioMixer::play_spatial_sound(SoundId sound, const vec3& pos, float gain,
-                                   float refDist, float maxDist) {
+                                   float refDist, float maxDist,
+                                   std::uint32_t noiseId) {
     if (sound == SoundId::None || gain <= 1e-4f) return -1;
 
     // Find free slot or replace highest age
@@ -60,7 +62,8 @@ int AudioMixer::play_spatial_sound(SoundId sound, const vec3& pos, float gain,
     v.gain = gain;
     v.refDist = refDist;
     v.maxDist = maxDist;
-    v.rolloff = 1.0f;
+    v.acoustic = AcousticEval{};
+    v.noiseId = noiseId;
     v.sound = sound;
     v.active = true;
     v.ageSamples = 0;
@@ -207,8 +210,7 @@ void AudioMixer::synthesize_spatial_voice_sample(SpatialVoice& v, float& outMono
 }
 
 void AudioMixer::mix_frames(float* outStereo, int numFrames,
-                            const vec3& listenerPos, float listenerYaw, float listenerPitch,
-                            const MacroGrid* grid) {
+                            const vec3& listenerPos, const CameraBasis& basis) {
     if (!config_.enabled || numFrames <= 0) {
         std::fill_n(outStereo, numFrames * 2, 0.0f);
         return;
@@ -219,29 +221,35 @@ void AudioMixer::mix_frames(float* outStereo, int numFrames,
     // 1. Generate sub-synthesizer buffers
     geiger_.generate(geigerBuf_, framesToProcess);
     ambient_.generate(ambientBuf_, framesToProcess);
-    ui_.generate(uiBuf_, framesToProcess);
 
     // 2. Evaluate spatial parameters for each active voice
     for (int vIdx = 0; vIdx < kMaxSpatialVoices; ++vIdx) {
         SpatialVoice& v = voices_[vIdx];
         if (!v.active) continue;
 
-        if (grid) {
-            float wallAtten = 1.0f;
-            spatial_evaluate(listenerPos, listenerYaw, listenerPitch, v.pos, *grid,
-                             v.currentGainL, v.currentGainR, v.currentCutoff, wallAtten);
+        if (v.acoustic.valid) {
+            spatial_pan_gain(listenerPos, basis, v.acoustic.apparentPos,
+                             v.acoustic.gain01, v.currentGainL, v.currentGainR);
+            v.currentCutoff = v.acoustic.cutoffHz;
         } else {
             float dist = 0.0f;
-            spatial_evaluate_geom(listenerPos, listenerYaw, listenerPitch, v.pos,
-                                  v.currentGainL, v.currentGainR, dist);
+            spatial_evaluate_geom(listenerPos, basis, v.pos, v.refDist,
+                                  v.maxDist, v.currentGainL, v.currentGainR,
+                                  dist);
             v.currentCutoff = 20000.0f;
         }
     }
 
     float lpAlpha[kMaxSpatialVoices];
-    for (int vIdx = 0; vIdx < kMaxSpatialVoices; ++vIdx)
-        lpAlpha[vIdx] = 1.0f - std::exp(-kTwoPi * voices_[vIdx].currentCutoff /
-                                        kAudioSampleRate);
+    for (int vIdx = 0; vIdx < kMaxSpatialVoices; ++vIdx) {
+        if (!voices_[vIdx].active) {
+            lpAlpha[vIdx] = 1.0f;
+            continue;
+        }
+        const float fc = std::clamp(voices_[vIdx].currentCutoff, 20.0f,
+                                    kAudioSampleRate * 0.495f);
+        lpAlpha[vIdx] = 1.0f - std::exp(-kTwoPi * fc / kAudioSampleRate);
+    }
 
     for (int n = 0; n < framesToProcess; ++n) {
         float sumL = 0.0f;
@@ -257,11 +265,6 @@ void AudioMixer::mix_frames(float* outStereo, int numFrames,
         float ambSample = ambientBuf_[n] * config_.ambientGain;
         sumL += ambSample * 0.707f;
         sumR += ambSample * 0.707f;
-
-        // UI Synthesizer (direct stereo feed)
-        float uiSample = uiBuf_[n] * config_.uiGain;
-        sumL += uiSample * 0.707f;
-        sumR += uiSample * 0.707f;
 
         // 32 Spatial Voices
         for (int vIdx = 0; vIdx < kMaxSpatialVoices; ++vIdx) {

@@ -696,7 +696,7 @@ static void test_living_body_poses_in_parts() {
         reg.emplace<AABB>(body, AABB{half});
         reg.emplace<game::Look>(body, game::Look{look});
         reg.emplace<game::BodyPlan>(body);
-        // Носитель камеры с тем же планом — позы не получает.
+        // Носитель камеры с тем же планом тоже получает позу.
         Entity viewer = reg.create();
         reg.emplace<Transform>(viewer, Transform{c, g});
         reg.emplace<AABB>(viewer, AABB{half});
@@ -704,8 +704,8 @@ static void test_living_body_poses_in_parts() {
         reg.emplace<CameraTag>(viewer);
 
         const game::BodyPoseTick t = game::body_parts_step(reg, stack, g);
-        CHECK(t.posed == 1u);
-        CHECK(!reg.all_of<BodyParts>(viewer));
+        CHECK(t.posed == 2u);
+        CHECK(reg.all_of<BodyParts>(viewer));
         const BodyParts* bp = reg.try_get<BodyParts>(body);
         CHECK(bp != nullptr && bp->count == fd.count);
         if (bp == nullptr || bp->count != fd.count) continue;
@@ -1806,7 +1806,7 @@ static void test_corpse_and_loot_are_interactable() {
     // Drain corpse loot → empty searched corpse deactivates Interactable.
     {
         const CorpseLootResult lr =
-            loot_corpse_interact(reg, pool, bus, 0, ppos, /*maxReach=*/3.0f, 2u);
+            loot_corpse_interact(reg, pool, bus, pid, 0, ppos, /*maxReach=*/3.0f, 2u);
         CHECK(lr.foundCorpse);
         CHECK(lr.itemsTaken == 1);
     }

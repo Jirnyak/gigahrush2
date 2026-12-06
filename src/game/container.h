@@ -11,25 +11,22 @@
 
 namespace giga::game {
 
+class EventBus;
+
 struct Container {
     Inventory inv{};
     std::uint8_t kind = 0;      // ContainerKind
-    bool opened = false;        // stays in the world once emptied; see the comment
+    bool opened = false;
 };
-
-// How close you must be to empty one, metres. Slightly longer than the pickup reach:
-// a container is a whole cell, so its centre is further away than a dropped item's.
-inline constexpr float kContainerReach = 2.4f;
-
-// Half-extents of the drawn box, metres.
-inline constexpr vec3 kContainerHalf{0.55f, 0.55f, 0.45f};
 
 bool container_mark_opened(Registry& reg, Entity e, Container& c);
 
 CondId container_lock(const Registry& reg, Entity e);
 
 std::uint16_t container_take_slot(Registry& reg, Entity box, Inventory& to,
-                                  int slot, std::uint16_t want);
-std::uint16_t container_put(Registry& reg, Entity box, ItemSlot& from, std::uint16_t want);
+                                  int slot, std::uint16_t want,
+                                  EventBus* bus = nullptr);
+std::uint16_t container_put(Registry& reg, Entity box, ItemSlot& from,
+                            std::uint16_t want, EventBus* bus = nullptr);
 
 } // namespace giga::game

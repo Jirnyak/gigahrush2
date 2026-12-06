@@ -10,7 +10,6 @@ void EventBus::init() {
     dropped_ = 0;
     for (std::size_t i = 0; i < kEventTypeCount; ++i) {
         cycle_[i] = 0;
-        total_[i] = 0;
     }
 }
 
@@ -24,7 +23,6 @@ bool EventBus::publish(const Event& e) {
     const std::size_t ix = static_cast<std::size_t>(e.type);
     if (ix < kEventTypeCount) {
         ++cycle_[ix];
-        ++total_[ix];
     }
     return true;
 }

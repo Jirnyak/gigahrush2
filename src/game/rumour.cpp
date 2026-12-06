@@ -46,28 +46,15 @@ Faction dominant_faction(const NpcPool& pool, int floorNumber) {
     return static_cast<Faction>(best);
 }
 
-NpcId nearest_speaker(const Registry& reg, LayerId layer) {
-    // The listener.
-    Entity ear = entt::null;
-    vec3 earPos{0, 0, 0};
-    for (auto e : reg.view<const CameraTag, const Transform>()) {
-        const Transform& t = reg.get<const Transform>(e);
-        if (t.layer != layer) continue;
-        ear = e;
-        earPos = t.pos;
-        break;
-    }
-    if (ear == entt::null) return kInvalidNpc;
-
+NpcId nearest_speaker(const Registry& reg, LayerId layer, const vec3& earPos,
+                      Entity self) {
     NpcId best = kInvalidNpc;
     float bestD2 = kOverhearRange * kOverhearRange;
     for (auto e : reg.view<const NpcRef, const Transform>()) {
-        if (e == ear) continue;                  // you do not overhear yourself
+        if (e == self) continue;
         if (reg.any_of<Dead, Corpse>(e)) continue;
         const Transform& t = reg.get<const Transform>(e);
         if (t.layer != layer) continue;
-        // Monsters are not embodied records and carry no NpcRef, so they cannot be
-        // reached by this view at all — no explicit exclusion needed.
         const float dx = wrap_delta_f(earPos.x, t.pos.x, kWorldExtent);
         const float dy = wrap_delta_f(earPos.y, t.pos.y, kWorldExtent);
         const float dz = wrap_delta_f(earPos.z, t.pos.z, kWorldExtent);
@@ -222,7 +209,7 @@ bool utf8_safe_terminate(char* out, std::size_t cap, int written) {
 
 bool rumour_text(const Rumour& r, char* out, std::size_t cap) {
     if (!r.valid || !out || cap < 160) return false;
-    int written = -1;
+    int written = 0;
     switch (r.kind) {
         case RumourKind::Threat:
             if (r.subject >= kMobKindCount) return false;
