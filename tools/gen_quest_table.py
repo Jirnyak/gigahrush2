@@ -21,9 +21,10 @@ import os
 import re
 import sys
 
+import cond_rows
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "quests.csv")
-CONDITIONS_CSV = os.path.join(REPO, "data", "conditions.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "quest_table.h")
 
 EXPECTED_COLS = ["id", "source", "success", "xp", "bonus", "note"]
@@ -37,11 +38,10 @@ def die(msg):
 
 
 def main():
-    with open(CONDITIONS_CSV, encoding="utf-8", newline="") as fh:
-        cond_rows = list(csv.DictReader(fh))
-    conds = {(r["id"] or "").strip(): i for i, r in enumerate(cond_rows)}
-    cond_wants_partner = {(r["id"] or "").strip(): ":partner:" in (r["atoms"] or "")
-                          for r in cond_rows}
+    try:
+        conds, _, _ = cond_rows.load()
+    except cond_rows.CondError as e:
+        die("conditions: %s" % e)
 
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
@@ -70,11 +70,9 @@ def main():
                 "its reader comes first" % (qid, src, rows[by_source[src]]["id"]))
         by_source[src] = i
         ok = (r["success"] or "").strip()
-        if ok not in conds:
-            die("%s: success %r is not an id in data/conditions.csv" % (qid, ok))
-        if cond_wants_partner[ok]:
-            die("%s: success %r asks the partner role — the hand-over judges the "
-                "executor alone, the condition would never hold" % (qid, ok))
+        why = cond_rows.check(conds, ok, cond_rows.HAND_OVER)
+        if why:
+            die("%s: success %s" % (qid, why))
         try:
             xp = int((r["xp"] or "").strip())
         except ValueError:
@@ -89,7 +87,7 @@ def main():
             die("%s: bonus %d out of u16" % (qid, bonus))
         note = (r["note"] or "").strip()
         defs.append("    QuestDef{%d, %du, %du},  // %s%s"
-                    % (conds[ok], xp, bonus, qid, (": " + note) if note else ""))
+                    % (conds[ok].index, xp, bonus, qid, (": " + note) if note else ""))
         ids.append('    "%s",' % qid)
     for src, sym in SOURCES.items():
         if src not in by_source:

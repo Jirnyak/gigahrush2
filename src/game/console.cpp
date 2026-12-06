@@ -395,7 +395,7 @@ bool cmd_perk(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         std::snprintf(out, cap, "perk: у носителя камеры нет листа");
         return false;
     }
-    const PerkMask allowed = perks_allowed({ctx.ecs, ctx.pool, ctx.player});
+    const PerkMask allowed = perks_allowed({.view = ctx.cond, .self = ctx.player});
     if (argc < 2 || !argv[1] || !argv[1][0]) {
         int at = std::snprintf(out, cap, "очков %u:", perk_points(*rs));
         for (PerkId p = 0; p < kPerkCount && at > 0 && static_cast<std::size_t>(at) < cap; ++p) {

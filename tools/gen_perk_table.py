@@ -20,10 +20,11 @@ import os
 import re
 import sys
 
+import cond_rows
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "perks.csv")
 EFFECTS_CSV = os.path.join(REPO, "data", "effects.csv")
-CONDITIONS_CSV = os.path.join(REPO, "data", "conditions.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "perk_table.h")
 
 EXPECTED_COLS = ["id", "name", "prev", "effects", "weight", "requires", "note"]
@@ -47,13 +48,10 @@ def main():
         effects = list(csv.DictReader(fh))
     effect_index = {r["id"].strip(): i for i, r in enumerate(effects)}
     standing = {r["id"].strip() for r in effects if not (r["dur_ms"] or "").strip()}
-    with open(CONDITIONS_CSV, encoding="utf-8", newline="") as fh:
-        cond_rows = list(csv.DictReader(fh))
-    conds = {(r["id"] or "").strip(): i for i, r in enumerate(cond_rows)}
-    cond_wants_item = {(r["id"] or "").strip(): "@item" in (r["atoms"] or "")
-                       or "@n" in (r["atoms"] or "") for r in cond_rows}
-    cond_wants_partner = {(r["id"] or "").strip(): ":partner:" in (r["atoms"] or "")
-                          for r in cond_rows}
+    try:
+        conds, _, _ = cond_rows.load()
+    except cond_rows.CondError as e:
+        die("conditions: %s" % e)
 
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
@@ -97,15 +95,10 @@ def main():
         if not (0 <= weight <= 0xFFFF):
             die("%s: weight %d out of u16" % (pid, weight))
         need_tok = (r["requires"] or "").strip()
-        if need_tok and need_tok not in conds:
-            die("%s: requires %r is not an id in data/conditions.csv" % (pid, need_tok))
-        if need_tok and cond_wants_item[need_tok]:
-            die("%s: requires %r asks @item or @n — a perk names neither, the "
-                "condition would never hold" % (pid, need_tok))
-        if need_tok and cond_wants_partner[need_tok]:
-            die("%s: requires %r asks the partner role — a perk has no partner, the "
-                "condition would never hold" % (pid, need_tok))
-        need = str(conds[need_tok]) if need_tok else "kNoCond"
+        why = cond_rows.check(conds, need_tok, cond_rows.PERK) if need_tok else None
+        if why:
+            die("%s: requires %s" % (pid, why))
+        need = str(conds[need_tok].index) if need_tok else "kNoCond"
         index[pid] = i
         slots = [str(effect_index[t]) for t in fx] + ["kNoEffect"] * (EFFECTS_MAX - len(fx))
         note = (r["note"] or "").strip()

@@ -14,7 +14,7 @@ PerkMask perks_allowed(const CondCtx& ctx) {
     return m;
 }
 
-void growth_step(Registry& reg, NpcPool& pool, const EventBus& bus) {
+void growth_step(Registry& reg, NpcPool& pool, const EventBus& bus, const CondView& view) {
     const std::size_t n = bus.size();
     const Event* batch = bus.events();
     for (std::size_t i = 0; i < n; ++i) {
@@ -30,7 +30,7 @@ void growth_step(Registry& reg, NpcPool& pool, const EventBus& bus) {
         if (sheet->attrPoints == 0 && perk_points(*sheet) == 0) continue;
         const std::uint32_t seed = hash2(ref->id, sheet->level);
         npc_spend_attrs(*sheet, seed, &pool.hp(ref->id), &pool.max_hp(ref->id));
-        npc_spend_perks(*sheet, seed, perks_allowed({&reg, &pool, actor}));
+        npc_spend_perks(*sheet, seed, perks_allowed({.view = &view, .self = actor}));
     }
 }
 

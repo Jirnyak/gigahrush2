@@ -19,6 +19,7 @@ class EventBus;
 class FloorStreamer;
 struct FastTravelState;
 struct ItemInstances;
+struct CondView;
 
 enum class ConsoleRequest : std::uint32_t {
     Menu,      // toggle the pause menu
@@ -55,6 +56,7 @@ enum class DealVerb : std::uint8_t { None = 0, Give, Take, Sign };
 struct ConsoleContext {
     static constexpr int kNoRequest = 0x7fffffff;
 
+    const CondView* cond = nullptr;
     Registry* ecs = nullptr;
     NpcPool* pool = nullptr;
     LevelStack* stack = nullptr;

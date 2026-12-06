@@ -13,8 +13,10 @@ namespace giga::game {
 
 class EventBus;
 struct Desires;
+struct CondView;
 
 struct ConvContext {
+    const CondView* cond = nullptr;
     Registry* reg = nullptr;
     NpcPool* pool = nullptr;
     Entity player = entt::null;

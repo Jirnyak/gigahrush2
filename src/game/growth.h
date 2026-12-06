@@ -11,6 +11,6 @@ class NpcPool;
 
 PerkMask perks_allowed(const CondCtx& ctx);
 
-void growth_step(Registry& reg, NpcPool& pool, const EventBus& bus);
+void growth_step(Registry& reg, NpcPool& pool, const EventBus& bus, const CondView& view);
 
 }

@@ -2206,6 +2206,8 @@ int main(int argc, char** argv) {
         simTick);
     std::uint32_t samosborCycles = 0;
     std::int16_t samosborDamage = 0;
+    game::CondView condView;
+    condView.body = {&reg, &pool, &simTick};
     game::SaveState runState;
     char rumourLine[160] = {};
     std::uint64_t rumourAt = 0;
@@ -2506,6 +2508,7 @@ int main(int argc, char** argv) {
     };
     bool godWanted = false;
     auto refresh_console_ctx = [&]() {
+        consoleCtx.cond = &condView;
         consoleCtx.ecs = &reg;
         consoleCtx.pool = &pool;
         consoleCtx.bus = &bus;
@@ -2522,6 +2525,7 @@ int main(int argc, char** argv) {
     };
     auto conv_ctx = [&]() {
         game::ConvContext c;
+        c.cond = &condView;
         c.reg = &reg;
         c.pool = &pool;
         c.player = player;
@@ -3838,7 +3842,7 @@ int main(int argc, char** argv) {
         }
 
         (void)game::deed_xp_step(reg, pool, bus);
-        game::growth_step(reg, pool, bus);
+        game::growth_step(reg, pool, bus, condView);
 
         // Сброс рана (U2.1 / Menu / RunOver) исполняется ТОЛЬКО здесь, до начала
         // ImGui-кадра, чтобы draw_loading_frame не вложил NewFrame() в открытый кадр.
@@ -5414,7 +5418,7 @@ int main(int argc, char** argv) {
                                         ? game::need_item_of(reg, safes[(k + 1) % safes.size()])
                                         : game::kInvalidItem;
                                 const game::CondId lock = game::container_lock(reg, safe);
-                                const game::CondCtx cc{&reg, &pool, player, own};
+                                const game::CondCtx cc{.view = &condView, .self = player, .item = own};
                                 bag.clear();
                                 if (game::cond_eval(cc, lock)) ++openBare;
                                 if (foreign != game::kInvalidItem && foreign != own) {
@@ -5487,6 +5491,7 @@ int main(int argc, char** argv) {
                         const game::NpcId me = reg.get<game::NpcRef>(player).id;
                         auto talk = [&](Entity body, game::NpcId id) {
                             game::ConvContext cc;
+                            cc.cond = &condView;
                             cc.reg = &reg;
                             cc.pool = &pool;
                             cc.player = player;
@@ -5698,7 +5703,7 @@ int main(int argc, char** argv) {
                                     game::pick_perk(rs, 0u, game::perk_free_mask()) !=
                                         game::kNoPerk)
                                     continue;
-                                const int k = game::cond_eval({&reg, &pool, pe}, need) ? 0 : 1;
+                                const int k = game::cond_eval({.view = &condView, .self = pe}, need) ? 0 : 1;
                                 if (shotPerkiBody[k] == entt::null) shotPerkiBody[k] = pe;
                             }
                             for (int k = 0; k < 2; ++k) {
@@ -5729,7 +5734,7 @@ int main(int argc, char** argv) {
                                 }
                                 const game::RpgStats& rs = reg.get<game::RpgStats>(pe);
                                 const bool holds = game::cond_eval(
-                                    {&reg, &pool, pe}, game::kPerkTable[mark].need);
+                                    {.view = &condView, .self = pe}, game::kPerkTable[mark].need);
                                 const bool taken = game::has_perk(rs, mark);
                                 std::fprintf(stderr,
                                              "[перки] ПРИБОР: до трат условие %s %s; уровень %u → %u, "
@@ -6203,7 +6208,7 @@ int main(int argc, char** argv) {
                                 if (!game::has_perk(rs, p) || need == game::kNoCond) continue;
                                 ++gated;
                                 gatedHolds +=
-                                    game::cond_eval({&reg, &pool, pe}, need) ? 1u : 0u;
+                                    game::cond_eval({.view = &condView, .self = pe}, need) ? 1u : 0u;
                             }
                             speedSum += game::body_quantity(reg, pe, game::Quantity::Speed,
                                                             simTick);
@@ -7023,8 +7028,8 @@ int main(int argc, char** argv) {
                                     ? game::container_lock(reg, bestBox)
                                     : game::kNoCond;
                             if (bestBox != entt::null &&
-                                !game::cond_eval({&reg, &pool, player,
-                                                  game::need_item_of(reg, bestBox)},
+                                !game::cond_eval({.view = &condView, .self = player,
+                                                  .item = game::need_item_of(reg, bestBox)},
                                                  lock)) {
                                 handled = true;
                                 std::snprintf(deedNote, sizeof deedNote, "Заперто.");

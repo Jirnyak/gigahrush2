@@ -13,12 +13,13 @@ import csv
 import os
 import sys
 
+import cond_rows
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "interactables.csv")
 VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
 OUT_H = os.path.join(REPO, "src", "game", "interact_table.h")
 OUT_CPP = os.path.join(REPO, "src", "game", "interact_table.cpp")
-CONDITIONS_CSV = os.path.join(REPO, "data", "conditions.csv")
 ITEMS_CSV = os.path.join(REPO, "data", "items.csv")
 EXPECTED_COLS = ["id", "cpp_name", "kind", "prompt", "verbs", "disassemble",
                  "pose_node", "requires", "need_item", "note"]
@@ -86,15 +87,10 @@ def main():
         rows = list(reader)
     if not rows:
         die("no rows")
-    with open(CONDITIONS_CSV, encoding="utf-8", newline="") as fh:
-        cond_rows = list(csv.DictReader(fh))
-    conds = {(r["id"] or "").strip(): i for i, r in enumerate(cond_rows)}
-    cond_wants_item = {(r["id"] or "").strip(): "@item" in (r["atoms"] or "")
-                       for r in cond_rows}
-    cond_wants_amount = {(r["id"] or "").strip(): "@n" in (r["atoms"] or "")
-                         for r in cond_rows}
-    cond_wants_partner = {(r["id"] or "").strip(): ":partner:" in (r["atoms"] or "")
-                          for r in cond_rows}
+    try:
+        conds, _, _ = cond_rows.load()
+    except cond_rows.CondError as e:
+        die("conditions: %s" % e)
     with open(ITEMS_CSV, encoding="utf-8", newline="") as fh:
         item_row = {(r["id"] or "").strip(): i + 1
                     for i, r in enumerate(csv.DictReader(fh))}
@@ -137,26 +133,20 @@ def main():
                 "opens on a hang that is not a station" % sid)
 
         need_tok = (r.get("requires") or "").strip()
-        if need_tok and need_tok not in conds:
-            die("%r: requires %r is not an id in data/conditions.csv"
-                % (sid, need_tok))
+        why = cond_rows.check(conds, need_tok, cond_rows.LOCK) if need_tok else None
+        if why:
+            die("%r: requires %s" % (sid, why))
         if need_tok and kind not in LOCK_READERS:
             die("%r: requires %r on kind %s — only %s read the lock today"
                 % (sid, need_tok, kind, ", ".join(LOCK_READERS)))
-        need = str(conds[need_tok]) if need_tok else "kNoCond"
+        need = str(conds[need_tok].index) if need_tok else "kNoCond"
 
         # Нужный предмет навеса: строка-родитель экземпляра, который сборщик рождает
         # каждому навесу этой строки. Без условия его никто не спросит — отказ.
         item_tok = (r.get("need_item") or "").strip()
         if item_tok and item_tok not in item_row:
             die("%r: need_item %r is not an id in data/items.csv" % (sid, item_tok))
-        if need_tok and cond_wants_partner[need_tok]:
-            die("%r: requires %r asks the partner role — a lock has no partner, the "
-                "condition would never hold" % (sid, need_tok))
-        if need_tok and cond_wants_amount[need_tok]:
-            die("%r: requires %r asks @n — a lock names no amount, the condition "
-                "would never hold" % (sid, need_tok))
-        if bool(item_tok) != bool(need_tok and cond_wants_item[need_tok]):
+        if bool(item_tok) != bool(need_tok and conds[need_tok].item):
             die("%r: need_item %r and requires %r disagree — a lock that asks @item "
                 "needs a born item, and a born item needs a lock that asks @item"
                 % (sid, item_tok, need_tok))

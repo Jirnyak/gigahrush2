@@ -86,8 +86,7 @@ bool customer_live(const DesireCtx& c) {
 bool can_hand_over(const DesireCtx& c, const Desire& d, NpcHandle me) {
     const ItemId item = item_of_row(d.target.id);
     CondCtx cc;
-    cc.reg = c.reg;
-    cc.pool = c.pool;
+    cc.view = c.cond;
     cc.self = c.executor;
     cc.item = item;
     cc.amount = d.amount;

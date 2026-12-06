@@ -40,12 +40,12 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_program_table  # noqa: E402
+import cond_rows  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NODES_CSV = os.path.join(REPO, "data", "dialogue_nodes.csv")
 ANSWERS_CSV = os.path.join(REPO, "data", "dialogue_answers.csv")
 ENTRIES_CSV = os.path.join(REPO, "data", "dialogue_entries.csv")
-CONDITIONS_CSV = os.path.join(REPO, "data", "conditions.csv")
 VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
 DOOR_H = os.path.join(REPO, "src", "game", "dialogue_door.h")
 FACTION_H = os.path.join(REPO, "src", "game", "faction.h")
@@ -137,11 +137,10 @@ def main():
         die("enum class Faction with Own not found in %s" % FACTION_H)
     societies = [f.lower() for f in factions[:factions.index("Own")]]
 
-    with open(CONDITIONS_CSV, encoding="utf-8", newline="") as fh:
-        cond_rows = list(csv.DictReader(fh))
-    conds = {(r["id"] or "").strip(): i for i, r in enumerate(cond_rows)}
-    cond_wants_ctx = {(r["id"] or "").strip(): "@item" in (r["atoms"] or "")
-                      or "@n" in (r["atoms"] or "") for r in cond_rows}
+    try:
+        conds, _, _ = cond_rows.load()
+    except cond_rows.CondError as e:
+        die("conditions: %s" % e)
     with open(VERBS_CSV, encoding="utf-8", newline="") as fh:
         verbs = {(r["id"] or "").strip() for r in csv.DictReader(fh)}
 
@@ -211,11 +210,9 @@ def main():
         if len(cond_ids) > ANY_OF:
             die("%s: %d conditions > %d" % (where, len(cond_ids), ANY_OF))
         for c in cond_ids:
-            if c not in conds:
-                die("%s: cond %r is not an id in data/conditions.csv" % (where, c))
-            if cond_wants_ctx[c]:
-                die("%s: cond %r asks @item or @n — dialogue carries neither, the "
-                    "condition would never hold" % (where, c))
+            why = cond_rows.check(conds, c, cond_rows.DIALOGUE)
+            if why:
+                die("%s: cond %s" % (where, why))
         door, program, move = None, None, None
         if r["door"] in prog_index:
             door, program = "Program", r["door"]
@@ -361,11 +358,9 @@ def main():
             die("%s: verb %r is not an id in data/verbs.csv" % (where, r["verb"]))
         if r["cover"] not in COVERS:
             die("%s: cover %r not in %s" % (where, r["cover"], ", ".join(sorted(COVERS))))
-        if r["cond"] and r["cond"] not in conds:
-            die("%s: cond %r is not an id in data/conditions.csv" % (where, r["cond"]))
-        if r["cond"] and cond_wants_ctx[r["cond"]]:
-            die("%s: cond %r asks @item or @n — dialogue entry carries neither, the "
-                "condition would never hold" % (where, r["cond"]))
+        why = cond_rows.check(conds, r["cond"], cond_rows.DIALOGUE) if r["cond"] else None
+        if why:
+            die("%s: cond %s" % (where, why))
         if r["node"] not in node:
             die("%s: node %r is not a node" % (where, r["node"]))
         if r["node"] in fork_door:
@@ -415,7 +410,7 @@ def main():
 
     answer_defs, answer_text = [], []
     for nid, a in flat:
-        cs = [str(conds[c]) for c in a["conds"]] + ["kNoCond"] * (ANY_OF - len(a["conds"]))
+        cs = [str(conds[c].index) for c in a["conds"]] + ["kNoCond"] * (ANY_OF - len(a["conds"]))
         on = "kDialogueAnyResult"
         if a["on"]:
             k = fork_door[nid]
@@ -437,7 +432,7 @@ def main():
         entry_defs.append(
             "    DialogueEntry{kVerb%s, DialogueCover::%s, %s, %d},  // %s"
             % (camel(r["verb"]), COVERS[r["cover"]],
-               str(conds[r["cond"]]) if r["cond"] else "kNoCond", index[r["node"]],
+               str(conds[r["cond"]].index) if r["cond"] else "kNoCond", index[r["node"]],
                r["node"]))
 
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:

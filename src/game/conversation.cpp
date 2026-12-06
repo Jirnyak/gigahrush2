@@ -38,8 +38,7 @@ bool partner_alive(const ConvContext& ctx) {
 
 CondCtx cond_ctx(const ConvContext& ctx) {
     CondCtx c;
-    c.reg = ctx.reg;
-    c.pool = ctx.pool;
+    c.view = ctx.cond;
     c.self = ctx.player;
     c.partner = ctx.npcBody;
     return c;
@@ -47,6 +46,7 @@ CondCtx cond_ctx(const ConvContext& ctx) {
 
 DesireCtx desire_ctx(const ConvContext& ctx) {
     DesireCtx d;
+    d.cond = ctx.cond;
     d.reg = ctx.reg;
     d.pool = ctx.pool;
     d.desires = ctx.desires;
