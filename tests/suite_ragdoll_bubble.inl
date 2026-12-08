@@ -457,7 +457,7 @@ static void test_debris_settled_bubble() {
         // Несомое тело (CarriedBy) не застывает, даже далеко от наблюдателя.
         const Entity carrier = reg.create();
         reg.emplace<Transform>(carrier, Transform{vec3{bx, by, 15.0f}, layer});
-        reg.emplace<CarriedBy>(bodies[0], CarriedBy{carrier, vec3{0, 0, 0}, 0});
+        reg.emplace<CarriedBy>(bodies[0], CarriedBy{.carrier = carrier});
         rigid_body_step(reg, stack, kSimDt);
         CHECK(!reg.get<RigidBody>(bodies[0]).suspended);
         CHECK(reg.get<RigidBody>(bodies[1]).suspended);

@@ -1,6 +1,5 @@
 #include "game/body_pose.h"
 
-#include <algorithm>
 #include <cmath>
 
 #include "core/table_guard.h"
@@ -648,7 +647,28 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
     return n;
 }
 
-Entity carry_nearest_body(Registry& reg, Entity carrier, const vec3& forward,
+BodyFrame carrier_frame(const Registry& reg, Entity carrier,
+                        const GravityFrame& gf) {
+    const Look* lk = reg.try_get<const Look>(carrier);
+    return body_frame(gf, lk ? lk->dir : vec3{0.0f, 0.0f, 0.0f});
+}
+
+std::uint32_t carry_frame_step(Registry& reg, const LevelStack& stack) {
+    std::uint32_t n = 0;
+    auto view = reg.view<CarriedBy>();
+    for (auto e : view) {
+        CarriedBy& cb = view.get<CarriedBy>(e);
+        if (!reg.valid(cb.carrier)) continue;
+        const Transform* ctr = reg.try_get<const Transform>(cb.carrier);
+        if (ctr == nullptr || !stack.valid(ctr->layer)) continue;
+        const GravityFrame gf = steer_frame_of(&stack.layer(ctr->layer).gravity());
+        cb.frame = body_frame_quat(carrier_frame(reg, cb.carrier, gf));
+        ++n;
+    }
+    return n;
+}
+
+Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
                           float reachM, std::uint8_t freeHands) {
     if ((freeHands & 0x3u) == 0) return entt::null; // обе руки заняты
     if (!reg.valid(carrier) || !reg.all_of<Transform>(carrier))
@@ -677,15 +697,16 @@ Entity carry_nearest_body(Registry& reg, Entity carrier, const vec3& forward,
 
     // Держим перед собой: вперёд на радиус тела плюс полшага, чуть выше
     // центра носителя — вывод из габаритов, не подобранное число.
-    const float bodyR = reg.get<RigidBody>(best).radius;
+    const RigidBody& brb = reg.get<RigidBody>(best);
     const float carrierR = reg.all_of<AABB>(carrier)
-                               ? std::max(reg.get<AABB>(carrier).half.x,
-                                          reg.get<AABB>(carrier).half.y)
+                               ? 0.5f * body_scale(gf, reg.get<AABB>(carrier).half).W
                                : 0.4f;
-    const vec3 fwd = normalize(forward);
+    const quat fq = body_frame_quat(carrier_frame(reg, carrier, gf));
     CarriedBy cb;
     cb.carrier = carrier;
-    cb.offset = fwd * (carrierR + bodyR + 0.1f) + vec3{0.0f, 0.0f, 0.2f};
+    cb.local = vec3{carrierR + brb.radius + 0.1f, 0.0f, 0.2f};
+    cb.frame = fq;
+    cb.localQ = quat_normalize(quat_mul(quat{-fq.x, -fq.y, -fq.z, fq.w}, brb.q));
     cb.hand = (freeHands & 0x1u) != 0 ? 0u : 1u; // младшая свободная рука
     reg.emplace_or_replace<CarriedBy>(best, cb);
     return best;

@@ -848,13 +848,14 @@ bool cmd_carry(ConsoleContext& ctx, int argc, const char* const* argv,
     if (argc >= 2)
         throwSpeed = std::clamp(static_cast<float>(std::atof(argv[1])),
                                 0.0f, 30.0f);
-    vec3 fwd{1.0f, 0.0f, 0.0f};
-    if (const auto* cam = ctx.ecs->try_get<CameraTag>(ctx.player)) {
-        // Бросок по взгляду, включая наклон: вверх кинуть тоже надо.
-        const float cp = std::cos(cam->pitch);
-        fwd = vec3{std::cos(cam->yaw) * cp, std::sin(cam->yaw) * cp,
-                   std::sin(cam->pitch)};
-    }
+    const LayerId pl = ctx.ecs->get<Transform>(ctx.player).layer;
+    const GravityFrame gf = ctx.stack != nullptr && ctx.stack->valid(pl)
+                                ? steer_frame_of(&ctx.stack->layer(pl).gravity())
+                                : GravityFrame{};
+    vec3 fwd = carrier_frame(*ctx.ecs, ctx.player, gf).fwd;
+    // бросок по взгляду с наклоном, а не по кадру тела: вверх кинуть тоже надо
+    if (const auto* cam = ctx.ecs->try_get<CameraTag>(ctx.player))
+        fwd = camera_forward(cam->yaw, cam->pitch, gf);
     const std::uint32_t thrown =
         drop_carried(*ctx.ecs, ctx.player, fwd, throwSpeed);
     if (thrown > 0) {
@@ -886,7 +887,7 @@ bool cmd_carry(ConsoleContext& ctx, int argc, const char* const* argv,
     }
     // Дотянуться на 2.5 м — та же дистанция, что у обычной интеракции.
     const Entity taken =
-        carry_nearest_body(*ctx.ecs, ctx.player, fwd, 2.5f, freeHands);
+        carry_nearest_body(*ctx.ecs, ctx.player, gf, 2.5f, freeHands);
     if (taken == entt::null) {
         if (out && cap) put(out, cap, "carry: nothing within reach");
         return false;
@@ -1534,6 +1535,22 @@ bool cmd_pos(ConsoleContext& ctx, int, const char* const*, char* out, std::size_
                   static_cast<double>(vt),
                   static_cast<double>(c != nullptr ? c->moveSpeed : 0.0f),
                   ga != nullptr && ga->grounded ? "на опоре" : "в воздухе");
+    const GravityFrame gf = ctx.stack != nullptr && ctx.stack->valid(tr.layer)
+                                ? steer_frame_of(&ctx.stack->layer(tr.layer).gravity())
+                                : GravityFrame{};
+    const BodyFrame f = carrier_frame(reg, ctx.player, gf);
+    for (auto ce : reg.view<const CarriedBy, const Transform>()) {
+        if (reg.get<const CarriedBy>(ce).carrier != ctx.player) continue;
+        const vec3 d = wrap_delta3(tr.pos, reg.get<const Transform>(ce).pos, kWorldExtent);
+        const std::size_t len = std::strlen(out);
+        if (len + 1 >= cap) break;
+        std::snprintf(out + len, cap - len,
+                      " | ноша (%s): перёд %.2f лево %.2f верх %.2f м",
+                      reg.get<const CarriedBy>(ce).hand != 0 ? "ПКМ" : "ЛКМ",
+                      static_cast<double>(dot(d, f.fwd)),
+                      static_cast<double>(dot(d, f.left)),
+                      static_cast<double>(dot(d, f.up)));
+    }
     return true;
 }
 

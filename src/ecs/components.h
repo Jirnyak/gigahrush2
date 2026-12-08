@@ -133,7 +133,9 @@ struct ContactForm {
 
 struct CarriedBy {
     Entity carrier = entt::null;
-    vec3 offset{0.0f, 0.0f, 0.0f};
+    vec3 local{0.0f, 0.0f, 0.0f};
+    quat localQ{};
+    quat frame{};
     std::uint8_t hand = 0;
 };
 

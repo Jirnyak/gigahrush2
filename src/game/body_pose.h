@@ -143,7 +143,12 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
 // Убрать сегменты и линки, чьи корни в списке (вызвать ДО destroy корней).
 void destroy_body_segments(Registry& reg, const std::vector<Entity>& roots);
 
-Entity carry_nearest_body(Registry& reg, Entity carrier, const vec3& forward,
+BodyFrame carrier_frame(const Registry& reg, Entity carrier,
+                        const GravityFrame& gf);
+
+std::uint32_t carry_frame_step(Registry& reg, const LevelStack& stack);
+
+Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
                           float reachM, std::uint8_t freeHands = 0x3);
 
 std::uint32_t drop_carried(Registry& reg, Entity carrier, const vec3& forward,

@@ -388,7 +388,7 @@ void thing_census_counts_floor_and_hands() {
     // Проп в руках.
     const Entity crate = reg.create();
     reg.emplace<Transform>(crate, Transform{vec3{30.0f, 30.0f, 30.0f}, layer});
-    reg.emplace<CarriedBy>(crate, CarriedBy{stale, vec3{}, 0});
+    reg.emplace<CarriedBy>(crate, CarriedBy{.carrier = stale});
 
     const ThingCensus c = thing_census(reg, pool, layer);
     CHECK(c.lying == 2u);

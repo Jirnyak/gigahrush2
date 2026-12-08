@@ -6537,6 +6537,7 @@ int main(int argc, char** argv) {
                 lookTick = game::look_step(reg, activeLayer,
                                            steer_frame_of(&activeWorld.gravity()),
                                            simTick);
+                game::carry_frame_step(reg, stack);
 
                 const auto profDoorsT0 = prof_now();
                 const std::uint32_t openedDoors = game::door_crowd_step(

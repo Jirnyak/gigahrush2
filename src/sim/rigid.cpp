@@ -665,7 +665,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             auto& rb = carriedView.get<RigidBody>(e);
             auto& vel = carriedView.get<Velocity>(e);
             const auto& ctr = reg.get<Transform>(cb.carrier);
-            tr.pos = ctr.pos + cb.offset;
+            tr.pos = ctr.pos + quat_rotate(cb.frame, cb.local);
             tr.pos.x = wrapf(tr.pos.x, kWorldExtent);
             tr.pos.y = wrapf(tr.pos.y, kWorldExtent);
             tr.pos.z = wrapf(tr.pos.z, kWorldExtent);
@@ -673,6 +673,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             vel.v = reg.all_of<Velocity>(cb.carrier)
                         ? reg.get<Velocity>(cb.carrier).v
                         : vec3{0.0f, 0.0f, 0.0f};
+            rb.q = quat_mul(cb.frame, cb.localQ);
             rb.w = vec3{0.0f, 0.0f, 0.0f}; // в руках не крутится
             rb.asleep = false; // кинематика жива для линков
             rb.sleepTicks = 0;
