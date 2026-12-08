@@ -28,6 +28,7 @@ public:
     AudioConfig& config() { return config_; }
 
     const AudioConfig& config() const { return config_; }
+    void latch_config() { live_ = config_; }
 
     int active_voice_count() const;
     SpatialVoice& voice(int index) { return voices_[index]; }
@@ -46,6 +47,8 @@ private:
     };
 
     AudioConfig config_;
+    AudioConfig live_;
+    std::uint32_t serial_ = 0;
     SpatialVoice voices_[kMaxSpatialVoices]{};
 
     GeigerSynth geiger_;

@@ -2215,8 +2215,6 @@ int main(int argc, char** argv) {
     game::Console console;
     if (!game::console_register_defaults(console))
         std::fprintf(stderr, "[console] duplicate default command REFUSED\n");
-    // Аудио: процедурный DSP + артистские override'ы ([audio.md], политика
-    // текстур). Микс на главном потоке; отказ устройства — тишина, не смерть.
     audio::AudioSystem audioSys;
     const bool soundOn = cliSoundSet ? cliSound : shotPath == nullptr;
     if (soundOn)

@@ -41,6 +41,7 @@ struct SpatialVoice {
     float maxDist = kMaxAudibleDistM;
     AcousticEval acoustic{};
     std::uint32_t noiseId = 0;
+    std::uint32_t serial = 0;
     std::uint32_t ageSamples = 0;
     std::uint32_t totalSamples = 0;
     std::uint8_t row = kNoSound;

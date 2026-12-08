@@ -5,6 +5,7 @@
 #include "audio/audio_types.h"
 #include "audio/audio_mixer.h"
 #include "core/math.h"
+#include "sim/camera.h"
 #include "world/level_stack.h"
 #include "world/macro_grid.h"
 
@@ -27,8 +28,9 @@ class AudioSystem {
 public:
     AudioSystem();
     ~AudioSystem();
+    AudioSystem(const AudioSystem&) = delete;
+    AudioSystem& operator=(const AudioSystem&) = delete;
 
-    // Initialize SDL3 audio subsystem and hardware stream. Graceful fallback on headless.
     bool init();
 
     void update(float dt, const vec3& listenerPos, float listenerYaw, float listenerPitch,
@@ -39,11 +41,11 @@ public:
                 const SubField<CellType>* subMat = nullptr,
                 const GravityFrame* gravityFrame = nullptr);
 
-    // Shutdown and release stream
     void shutdown();
 
-    // Stop active world spatial voices and reset noise cursor (pause / floor change / load).
     void stop_spatial();
+
+    void feed(int bytes);
 
     AudioMixer& mixer() { return mixer_; }
     const AudioMixer& mixer() const { return mixer_; }
@@ -54,13 +56,10 @@ private:
     SDL_AudioStream* stream_ = nullptr;
     bool deviceOpen_ = false;
     std::uint32_t lastProcessedNoiseId_ = 0;
+    vec3 listenerPos_{0.0f, 0.0f, 0.0f};
+    CameraBasis listenerBasis_{};
 
-    // Fixed staging buffer for hardware stream pushes
     float renderBuffer_[kAudioBlockFrames * kAudioChannels]{};
-
-    void process_noise_events(const game::NoiseField& noiseField,
-                              const vec3& listenerPos,
-                              LayerId activeLayer = 0);
 };
 
 } // namespace giga::audio

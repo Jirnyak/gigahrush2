@@ -134,6 +134,7 @@ int AudioMixer::play_spatial_sound(std::uint8_t row, const vec3& pos, float gain
     v.noiseId = noiseId;
     v.row = row;
     v.active = true;
+    v.serial = ++serial_;
     const game::SoundDef& snd = game::kSoundDefs[row];
     v.totalSamples = static_cast<std::uint32_t>(snd.lenMs) *
                      static_cast<std::uint32_t>(kAudioSampleRate / 1000.0f);
@@ -276,7 +277,7 @@ void AudioMixer::render_hop() {
 void AudioMixer::mix_frames(float* outStereo, int numFrames,
                             const vec3& listenerPos, const CameraBasis& basis) {
     if (numFrames <= 0) return;
-    if (!config_.enabled) {
+    if (!live_.enabled) {
         std::fill_n(outStereo, numFrames * 2, 0.0f);
         return;
     }
@@ -312,14 +313,14 @@ void AudioMixer::mix_frames(float* outStereo, int numFrames,
                 render_hop();
                 hopPos_ = 0;
             }
-            const float centre = (geigerBuf_[n] * config_.geigerGain +
-                                  ambientBuf_[n] * config_.ambientGain) *
+            const float centre = (geigerBuf_[n] * live_.geigerGain +
+                                  ambientBuf_[n] * live_.ambientGain) *
                                  0.707f;
-            const float sumL = centre + hopL_[hopPos_] * config_.sfxGain;
-            const float sumR = centre + hopR_[hopPos_] * config_.sfxGain;
+            const float sumL = centre + hopL_[hopPos_] * live_.sfxGain;
+            const float sumR = centre + hopR_[hopPos_] * live_.sfxGain;
             ++hopPos_;
-            outStereo[(done + n) * 2 + 0] = master_limiter(sumL * config_.masterGain);
-            outStereo[(done + n) * 2 + 1] = master_limiter(sumR * config_.masterGain);
+            outStereo[(done + n) * 2 + 0] = master_limiter(sumL * live_.masterGain);
+            outStereo[(done + n) * 2 + 1] = master_limiter(sumR * live_.masterGain);
         }
         done += chunk;
     }
