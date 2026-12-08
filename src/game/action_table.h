@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "game/action_words.h"
 #include "game/verb_table.h" // VerbId / kVerbCount — словарь S12.3, не литерал
 
 namespace giga::game {
@@ -161,6 +162,20 @@ inline constexpr ActCost kActionCost[kActionCount] = {
     ActCost::Carrier,  // meal
     ActCost::Carrier,  // sip
     ActCost::Carrier,  // relief
+};
+
+// ПОЗА ОКНА — словарь ActPose; Count = поза глагола строки (kVerbPoses).
+inline constexpr ActPose kActionPose[kActionCount] = {
+    ActPose::Shoot,  // shoot
+    ActPose::Reload,  // reload
+    ActPose::Hurl,  // hurl
+    ActPose::Swing,  // swing
+    ActPose::Maul,  // maul
+    ActPose::Shot,  // shot
+    ActPose::Count,  // rest
+    ActPose::Count,  // meal
+    ActPose::Count,  // sip
+    ActPose::Count,  // relief
 };
 
 // CSV tokens — для отладочного вывода и сверок соседних генераторов.

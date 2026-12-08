@@ -87,22 +87,15 @@ GIGA_TABLE_BY_ENUM(kVerbPoses, &PoseRow<VerbId>::key, kVerbCount);
 static_assert(rows_match_ids(kVerbPoses, kVerbIds),
               "kVerbPoses: имена или порядок строк разъехались с data/verbs.csv");
 
-// Боевые действия без глагола нужды (`kActionVerb[id] >= kVerbCount`).
-inline constexpr PoseRow<ActionId> kCombatActionPoses[] = {
-    {kActShoot,  "shoot",  {0.08f, 0.05f, -1.55f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0}},
-    {kActReload, "reload", {0.15f, 0.22f, -1.20f, 0.35f, 0.00f, 0.22f, 2.0f, PoseMotion::Cycle, 0}},
-    {kActHurl,   "hurl",   {0.18f, 0.05f, -1.45f, 0.10f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0}},
-    {kActSwing,  "swing",  {0.22f, 0.08f, -1.45f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0}},
-    {kActMaul,   "maul",   {0.24f, 0.08f, -1.45f, 0.16f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 1}},
-    {kActShot,   "shot",   {0.10f, 0.05f, -1.50f, 0.20f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1}},
-    {kActRest,   "rest",   {}},
-    {kActMeal,   "meal",   {}},
-    {kActSip,    "sip",    {}},
-    {kActRelief, "relief", {}},
+inline constexpr PoseRow<ActPose> kActPoses[] = {
+    {ActPose::Shoot,  "shoot",  {0.08f, 0.05f, -1.55f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0}},
+    {ActPose::Reload, "reload", {0.15f, 0.22f, -1.20f, 0.35f, 0.00f, 0.22f, 2.0f, PoseMotion::Cycle, 0}},
+    {ActPose::Hurl,   "hurl",   {0.18f, 0.05f, -1.45f, 0.10f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0}},
+    {ActPose::Swing,  "swing",  {0.22f, 0.08f, -1.45f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 0}},
+    {ActPose::Maul,   "maul",   {0.24f, 0.08f, -1.45f, 0.16f, 0.00f, 0.00f, 0.0f, PoseMotion::Strike, 1}},
+    {ActPose::Shot,   "shot",   {0.10f, 0.05f, -1.50f, 0.20f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 1}},
 };
-GIGA_TABLE_BY_ENUM(kCombatActionPoses, &PoseRow<ActionId>::key, kActionCount);
-static_assert(rows_match_ids(kCombatActionPoses, kActionIds),
-              "kCombatActionPoses: имена или порядок строк разъехались с data/actions.csv");
+GIGA_TABLE_BY_ENUM(kActPoses, &PoseRow<ActPose>::key, ActPose::Count);
 
 inline constexpr ActionPoseDef kEmptyPose{};
 
@@ -383,7 +376,8 @@ const ActionPoseDef& action_pose_def(ActionId id) {
     if (id >= kActionCount) return kEmptyPose;
     const VerbId v = kActionVerb[id];
     if (v < kVerbCount) return kVerbPoses[v].def;
-    return kCombatActionPoses[id].def;
+    const ActPose p = kActionPose[id];
+    return p < ActPose::Count ? kActPoses[static_cast<std::size_t>(p)].def : kEmptyPose;
 }
 
 std::uint16_t form_action_pose(FormId form, BodyScale s, const BodyFrame& f,
