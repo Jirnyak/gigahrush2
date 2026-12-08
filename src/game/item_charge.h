@@ -19,6 +19,10 @@ inline std::uint16_t item_charge_max(ItemId id) {
     return item_durability(id);
 }
 
+inline ItemId item_charge_fill(ItemId id) {
+    return item_charge_capacity(id) ? ranged_for_item(id)->ammo : kInvalidItem;
+}
+
 inline std::uint16_t charge_of(ItemId id, std::uint16_t raw) {
     if (raw != kChargeNew) return raw;
     return item_charge_capacity(id) ? 0 : item_charge_max(id);

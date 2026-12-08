@@ -266,19 +266,20 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
     if (act == nullptr) act = &ctx.reg.emplace<Acting>(e);
     const ActCarrier carrier{
         .lenMs = item != kInvalidItem ? item_use_ms(item) : 0u, .item = item};
-    if (!act_start(*act, a, carrier, ctx.tick)) return ServeRefusal::Busy;
+    Inventory& bag = ctx.pool.inventory(id);
+    ItemSlot* from = nullptr;
+    if (lying.slot >= 0)
+        from = &ctx.reg.get<Container>(lying.box).inv.slots[lying.slot];
+    else if (item != kInvalidItem)
+        from = &bag.slots[bag_slot_of(bag, item)];
+    if (!act_start(*act, a, carrier, ctx.tick, ActPurse{.carrier = from, .bag = &bag}))
+        return ServeRefusal::Busy;
 
     if (item != kInvalidItem) {
         if (lying.slot >= 0) {
-            Container& c = ctx.reg.get<Container>(lying.box);
-            if (--c.inv.slots[lying.slot].count == 0)
-                c.inv.slots[lying.slot] = ItemSlot{};
             publish_item_supply(ctx.reg, lying.box, item, -1, ctx.bus);
             ++out.consumed;
         } else {
-            Inventory& inv = ctx.pool.inventory(id);
-            const int slot = bag_slot_of(inv, item);
-            if (--inv.slots[slot].count == 0) inv.slots[slot] = ItemSlot{};
             ++out.bag;
         }
         if (price.hpCost > 0)

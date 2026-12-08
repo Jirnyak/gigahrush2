@@ -7,6 +7,7 @@
 #include "core/tick.h"
 #include "game/action_table.h"
 #include "game/inventory.h"
+#include "game/item_charge.h"
 
 namespace giga::game {
 
@@ -113,18 +114,86 @@ struct ActCarrier {
     bool right = false;
 };
 
+struct ActPurse {
+    ItemSlot* carrier = nullptr;
+    Inventory* bag = nullptr;
+};
+
 inline ActSlot act_slot_of(ActionId id, bool right) {
     if (!kActionInHand[id]) return ActSlot::Body;
     return right ? ActSlot::HandR : ActSlot::HandL;
 }
 
+inline bool act_carried(ItemId item, const ActPurse& p) {
+    return p.carrier != nullptr && p.carrier->item == item && p.carrier->count > 0;
+}
+
+inline bool act_can_pay(ActionId id, const ActCarrier& c, const ActPurse& p) {
+    const ActCost cost = kActionCost[id];
+    if (cost == ActCost::Free || c.item == kInvalidItem) return true;
+    if (!act_carried(c.item, p)) return false;
+    switch (cost) {
+        case ActCost::Charge:
+            return !item_charge_capacity(c.item) || charge_of(*p.carrier) > 0;
+        case ActCost::Fill: {
+            const ItemId unit = item_charge_fill(c.item);
+            return p.bag != nullptr && item_valid(unit) &&
+                   charge_of(*p.carrier) < item_charge_max(c.item) &&
+                   inventory_count(*p.bag, unit) > 0;
+        }
+        case ActCost::Free:
+        case ActCost::Carrier:
+            return true;
+    }
+    return true;
+}
+
+inline void act_pay(ActionId id, const ActCarrier& c, const ActPurse& p) {
+    if (c.item == kInvalidItem) return;
+    switch (kActionCost[id]) {
+        case ActCost::Charge:
+            if (item_charge_max(c.item) == 0) return;
+            if (const std::uint16_t n = charge_of(*p.carrier); n > 0)
+                p.carrier->charge = static_cast<std::uint16_t>(n - 1);
+            return;
+        case ActCost::Carrier:
+            if (--p.carrier->count == 0) *p.carrier = ItemSlot{};
+            return;
+        case ActCost::Free:
+        case ActCost::Fill:
+            return;
+    }
+}
+
+inline void act_fill(ItemId item, const ActPurse& p) {
+    if (p.bag == nullptr || !act_carried(item, p)) return;
+    const ItemId unit = item_charge_fill(item);
+    if (!item_valid(unit)) return;
+    ItemSlot& s = *p.carrier;
+    const std::uint16_t have = charge_of(s);
+    const std::uint16_t max = item_charge_max(item);
+    if (have >= max) return;
+    std::uint16_t got = 0;
+    for (ItemSlot& sl : p.bag->slots) {
+        if (have + got >= max) break;
+        if (sl.item != unit || sl.count == 0) continue;
+        const std::uint16_t want = static_cast<std::uint16_t>(max - have - got);
+        const std::uint16_t take = sl.count < want ? sl.count : want;
+        sl.count = static_cast<std::uint16_t>(sl.count - take);
+        if (sl.count == 0) sl = ItemSlot{};
+        got = static_cast<std::uint16_t>(got + take);
+    }
+    s.charge = static_cast<std::uint16_t>(have + got);
+}
+
 // отказ по act_open, не act_busy: перезапись окна с неснятым эффектом теряет эффект молча
 inline bool act_start(Acting& a, ActionId id, const ActCarrier& c,
-                      std::uint64_t tick) {
+                      std::uint64_t tick, const ActPurse& p = {}) {
     if (id >= kActionCount) return false;
     const ActSlot s = act_slot_of(id, c.right);
     ActWindow& w = act_slot(a, s);
     if (act_open(w, tick)) return false;
+    if (!act_can_pay(id, c, p)) return false;
     if (s != ActSlot::Body) (void)break_action(a, ActSlot::Body, kBreakLeave, tick);
     // замах и длина в тики порознь: окно мобьего выстрела мерено как ceil(замах) + ceil(кулдаун)
     const std::uint32_t windup = ms_to_ticks(c.windupMs);
@@ -137,15 +206,19 @@ inline bool act_start(Acting& a, ActionId id, const ActCarrier& c,
     w.action = id;
     w.applied = 0;
     w.item = c.item;
+    act_pay(id, c, p);
     return true;
 }
 
-inline bool acting_take_apply(Acting& a, ActSlot s, std::uint64_t tick) {
+inline bool acting_take_apply(Acting& a, ActSlot s, std::uint64_t tick,
+                              const ActPurse& p = {}) {
     ActWindow& w = act_slot(a, s);
     if (w.durTicks == 0 || w.applied != 0) return false;
     if (act_is_flow(w)) return false; // у потока контакта нет — см. ниже
     if (act_elapsed(w, tick) < w.applyTicks) return false;
     w.applied = 1;
+    if (w.action < kActionCount && kActionCost[w.action] == ActCost::Fill)
+        act_fill(w.item, p);
     return true;
 }
 
@@ -192,3 +265,4 @@ GIGA_ROW_BYTES(giga::game::Acting, 72);
 
 GIGA_ROW(giga::game::BreakResult);
 GIGA_ROW(giga::game::ActCarrier);
+GIGA_ROW(giga::game::ActPurse);

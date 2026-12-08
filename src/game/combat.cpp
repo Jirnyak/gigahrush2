@@ -1543,21 +1543,6 @@ static int gun_slot_of(const Inventory& inv, ItemId gun) {
     return any;
 }
 
-static std::uint16_t take_rounds(Inventory& inv, const RangedDef& def) {
-    const std::uint16_t want = def.magazine;
-    std::uint16_t got = 0;
-    for (ItemSlot& sl : inv.slots) {
-        if (got >= want) break;
-        if (sl.item != def.ammo || sl.count == 0) continue;
-        const std::uint16_t take = static_cast<std::uint16_t>(
-            sl.count < (want - got) ? sl.count : (want - got));
-        sl.count = static_cast<std::uint16_t>(sl.count - take);
-        if (sl.count == 0) sl.item = kInvalidItem;
-        got = static_cast<std::uint16_t>(got + take);
-    }
-    return got;
-}
-
 bool gun_loaded(const Inventory& inv, ItemId gun) {
     const RangedDef* def = ranged_for_item(gun);
     if (def == nullptr || ranged_is_thrown(gun)) return false;
@@ -1648,17 +1633,17 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
             const RangedDef* def = ranged_for_item(gun);
             if (!def || gun == kInvalidItem || gunAt[hIdx] < 0) continue;
             ItemSlot& gs = inv.slots[gunAt[hIdx]];
-            if (act_slot(act, hs).action == kActReload && acting_take_apply(act, hs, tick))
-                gs.charge = take_rounds(inv, *def);
+            const ActPurse purse{.carrier = &gs, .bag = &inv};
+            if (act_slot(act, hs).action == kActReload)
+                (void)acting_take_apply(act, hs, tick, purse);
             // Рука занята (перезаряжает, стреляла, бросала) — дальше нечего.
             if (acting_busy(act, hs, tick)) continue;
 
             if (charge_of(gs) == 0) {
-                if (!ammo_for(inv, *def)) continue; // out of ammo entirely
-                act_start(act, kActReload,
-                          ActCarrier{.windupMs = def->reloadMs, .item = gun,
-                                     .right = hIdx == 1},
-                          tick);
+                (void)act_start(act, kActReload,
+                                ActCarrier{.windupMs = def->reloadMs, .item = gun,
+                                           .right = hIdx == 1},
+                                tick, purse);
                 continue;
             }
 
@@ -1691,6 +1676,19 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
             vec3 ud{rt.y * fwd.z - rt.z * fwd.y, rt.z * fwd.x - rt.x * fwd.z,
                     rt.x * fwd.y - rt.y * fwd.x};
 
+            std::uint16_t rcd = def->cooldownMs;
+            if (const RpgStats* rs = reg.try_get<RpgStats>(shooter)) {
+                const std::uint32_t cd =
+                    (static_cast<std::uint32_t>(def->cooldownMs) *
+                     agi_attack_speed_mult_e3(*rs)) / 1000u;
+                rcd = static_cast<std::uint16_t>(
+                    cd > 65535u ? 65535u : (cd < 1u ? 1u : cd));
+            }
+            if (!act_start(act, kActShoot,
+                           ActCarrier{.lenMs = rcd, .item = gun, .right = hIdx == 1},
+                           tick, purse))
+                continue;
+
             std::uint32_t seed = static_cast<std::uint32_t>(tick) * 0x9e3779b9u ^
                                  static_cast<std::uint32_t>(
                                      entt::to_integral(shooter)) ^
@@ -1721,18 +1719,6 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                               noise_actor_token(static_cast<std::uint32_t>(
                                   entt::to_integral(shooter))));
 
-            // ONE round per shot regardless of pellet count.
-            gs.charge = static_cast<std::uint16_t>(charge_of(gs) - 1);
-            std::uint16_t rcd = def->cooldownMs;
-            if (const RpgStats* rs = reg.try_get<RpgStats>(shooter)) {
-                const std::uint32_t cd =
-                    (static_cast<std::uint32_t>(def->cooldownMs) *
-                     agi_attack_speed_mult_e3(*rs)) / 1000u;
-                rcd = static_cast<std::uint16_t>(
-                    cd > 65535u ? 65535u : (cd < 1u ? 1u : cd));
-            }
-            act_start(act, kActShoot,
-                      ActCarrier{.lenMs = rcd, .right = hIdx == 1}, tick);
             ++pr.shots;
             ++fired;
             if (boi != nullptr && dec == Decider::Resident) ++boi->shots;
@@ -1789,17 +1775,16 @@ std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
         const RangedDef* def = ranged_for_item(item);
         if (!def || !ranged_is_explosive(*def)) continue;
 
-        // SPEND THE WEAPON, and spend it BEFORE the throw: the thing in the
-        // hand is the round, one throw is one item out of the bag.
-        bool paid = false;
-        for (ItemSlot& sl : inv.slots) {
-            if (sl.item != item || sl.count == 0) continue;
-            --sl.count;
-            if (sl.count == 0) sl.item = kInvalidItem;
-            paid = true;
-            break;
-        }
-        if (!paid) continue;
+        ItemSlot* from = nullptr;
+        for (ItemSlot& sl : inv.slots)
+            if (sl.item == item && sl.count > 0) {
+                from = &sl;
+                break;
+            }
+        if (!act_start(act, kActHurl,
+                       ActCarrier{.lenMs = def->cooldownMs, .item = item, .right = isR},
+                       tick, ActPurse{.carrier = from, .bag = &inv}))
+            continue;
 
         const CameraTag& cam = reg.get<const CameraTag>(thrower);
         const Transform& tr = reg.get<const Transform>(thrower);
@@ -1813,9 +1798,6 @@ std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
                       proj_speed_mps(def->projSpeedDmps), thrower,
                       static_cast<std::uint16_t>(def->fuseDs) * 100u, tick,
                       def->channel);
-        // Темп СВОЕЙ руки — окно `throw`; заряд ушёл в начале окна.
-        act_start(act, kActHurl,
-                  ActCarrier{.lenMs = def->cooldownMs, .right = isR}, tick);
         ++pr.shots;
         ++thrown;
     }
@@ -1969,7 +1951,15 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                                  static_cast<unsigned>(rs->level),
                                  static_cast<unsigned>(item_bits(heldWeapon)), right ? 'R' : 'L');
             }
-            act_start(act, kActSwing, ActCarrier{.lenMs = swingCd, .right = right}, tick);
+            const ItemId held = (inv && selfEq) ? equipped_hand(*inv, *selfEq, right)
+                                                : kInvalidItem;
+            const int heldAt =
+                held != kInvalidItem ? equipped_index(*inv, *selfEq, hand_slot(right)) : -1;
+            if (!act_start(act, kActSwing,
+                           ActCarrier{.lenMs = swingCd, .item = held, .right = right}, tick,
+                           ActPurse{.carrier = heldAt >= 0 ? &inv->slots[heldAt] : nullptr,
+                                    .bag = inv}))
+                continue;
             SwingRecord* note = nullptr;
             if (log != nullptr) {
                 if (log->count < std::size(log->rec)) {
@@ -1987,7 +1977,6 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                     (static_cast<float>(wall.cz * kSubDim + wall.sz) + 0.5f) * kVoxelSize,
                     kMeleeCarveRadius, carve_power_from_dmg(swingDmg),
                     static_cast<std::uint32_t>(tick));
-                if (inv && selfEq) wear_equipped(*inv, *selfEq, hand_slot(right));
                 continue;
             }
 
@@ -2008,7 +1997,6 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                     vref != nullptr && pool.valid(vref->id))
                     deed_publish(*bus, kVerbStrike, self, npc_handle(vref->id, vref->gen),
                                  bestPos, tick);
-            if (inv && selfEq) wear_equipped(*inv, *selfEq, hand_slot(right));
         }
     }
     return landed;

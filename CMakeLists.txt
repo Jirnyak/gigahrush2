@@ -862,7 +862,7 @@ if(GIGA_BUILD_TESTS)
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_csv_columns.cmake)
     set_tests_properties(csv_columns PROPERTIES
         PASS_REGULAR_EXPRESSION
-        "GIGA_CSV_COLUMNS=PASS covered=22/34 columns=216 live=168 gen=35 writeonly=2 dead=11")
+        "GIGA_CSV_COLUMNS=PASS covered=22/34 columns=217 live=169 gen=35 writeonly=2 dead=11")
 
     # ПОЛНОТА КОНТУРА СТРОКИ МИРА. Разделение труда: ЗАКОН формы типа судит
     # компилятор (`GIGA_ROW@src/core/row_law.h` — vector/string/map/unique_ptr/
@@ -879,7 +879,7 @@ if(GIGA_BUILD_TESTS)
         COMMAND ${CMAKE_COMMAND} -DGIGA_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_row_law.cmake)
     set_tests_properties(row_law PROPERTIES
-        PASS_REGULAR_EXPRESSION "GIGA_ROW_LAW=PASS structs=37 contours=37")
+        PASS_REGULAR_EXPRESSION "GIGA_ROW_LAW=PASS structs=38 contours=38")
 
     # ЛЕСТНИЦА — закон зависимости (CANON S33, владелец 2026-12-01): ациклический
     # граф ступеней, нижняя о верхней не знает. Текстовый гейт той же формы, что

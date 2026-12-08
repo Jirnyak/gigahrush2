@@ -141,6 +141,28 @@ inline constexpr std::uint32_t kActionDurMs[kActionCount] = {
     25000,  // relief
 };
 
+// ЦЕНА СТРОКИ — платит дверь act_start (charge, carrier) и контакт
+// acting_take_apply (fill) ([game/action.h]); носитель и кошелёк даёт вызывающий.
+enum class ActCost : std::uint8_t {
+    Free,  // —: бесплатно
+    Charge,  // charge: −1 от числа носителя в начале окна: патрон магазина, износ инструмента; ёмкость на нуле — отказ, руина и вещь без числа — даром
+    Carrier,  // carrier: носитель уходит в начале окна — одна штука из ячейки, где лежит (сумка или ящик): бросок, еда
+    Fill,  // fill: число носителя восполняется в контактный кадр единицами из сумки (патроны строки ствола); нечем или полон — отказ в начале
+};
+
+inline constexpr ActCost kActionCost[kActionCount] = {
+    ActCost::Charge,  // shoot
+    ActCost::Fill,  // reload
+    ActCost::Carrier,  // hurl
+    ActCost::Charge,  // swing
+    ActCost::Free,  // maul
+    ActCost::Free,  // shot
+    ActCost::Carrier,  // rest
+    ActCost::Carrier,  // meal
+    ActCost::Carrier,  // sip
+    ActCost::Carrier,  // relief
+};
+
 // CSV tokens — для отладочного вывода и сверок соседних генераторов.
 inline constexpr const char* kActionIds[kActionCount] = {
     "shoot",
