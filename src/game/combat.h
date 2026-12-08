@@ -205,6 +205,8 @@ struct LandCtx {
     const StainSink* stain = nullptr;
     std::uint64_t tick = kNoTick;
     BoiTally* boi = nullptr;
+    EventBus* bus = nullptr;
+    vec3 at{0.0f, 0.0f, 0.0f};
 };
 
 struct Landing {

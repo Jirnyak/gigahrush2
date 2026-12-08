@@ -275,10 +275,29 @@ Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity target,
     if (ch >= DamageChannel::Count) return out;
     out.dmg = apply_damage(reg, pool, target, raw, ch, source, c.grid, c.particles, c.gravity,
                            0u, c.stain, c.tick);
-    if (c.boi != nullptr && out.dmg.hit) {
+    if (!out.dmg.hit) return out;
+    const bool flight = kActionDelivery[action] != ActDelivery::Contact;
+    if (c.boi != nullptr) {
         const std::size_t i = static_cast<std::size_t>(ch);
         c.boi->dmg[i] += out.dmg.applied;
         c.boi->blocked[i] += out.dmg.blocked;
+    }
+    if (source == entt::null || !reg.valid(source)) return out;
+    if (c.boi != nullptr && decider_of(reg, source) == Decider::Resident) {
+        if (!flight) {
+            ++c.boi->swings;
+        } else {
+            ++c.boi->hits;
+            if (reg.all_of<MobRef>(target)) ++c.boi->hitsMob;
+        }
+    }
+    if (flight)
+        if (PlayerRanged* pr = reg.try_get<PlayerRanged>(source)) ++pr->hits;
+    if (out.dmg.lethal) {
+        if (PlayerMelee* pm = reg.try_get<PlayerMelee>(source)) ++pm->kills;
+    } else if (c.bus != nullptr) {
+        if (const NpcRef* v = reg.try_get<const NpcRef>(target); v != nullptr && pool.valid(v->id))
+            deed_publish(*c.bus, kVerbStrike, source, npc_handle(v->id, v->gen), c.at, c.tick);
     }
     return out;
 }
@@ -606,7 +625,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         // без break на смертельном: в очереди удары по разным целям, мёртвую цель apply_damage отвергнет сам
         const DamageResult r =
             act_land(reg, pool, s.act, s.target, s.raw, s.mob,
-                     LandCtx{&grid, particles, gravity, stain, tick, boi})
+                     LandCtx{&grid, particles, gravity, stain, tick, boi, &bus, s.to})
                 .dmg;
         if (r.hit) {
             ++swings;
@@ -629,7 +648,6 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         }
     }
 
-    (void)bus;
     return swings;
 }
 
@@ -1083,14 +1101,6 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
     const MacroGrid& grid = stack.layer(layer).grid();
     StainSink stainSink{&stack.layer(layer), stainDirty};
     const StainSink* stainOf = stainDirty != nullptr ? &stainSink : nullptr;
-    auto boi_hit = [&](Entity src, Entity target) {
-        if (boi == nullptr || !reg.valid(src) ||
-            decider_of(reg, src) != Decider::Resident)
-            return;
-        ++boi->hits;
-        if (reg.valid(target) && reg.all_of<MobRef>(target)) ++boi->hitsMob;
-    };
-
     Entity victim = entt::null;
     vec3 victimPos{0, 0, 0};
     for (auto e : reg.view<const CameraTag, const Transform>()) {
@@ -1421,22 +1431,12 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         }
         bool landed = false;
         const bool web = static_cast<ProjType>(h.projType) == ProjType::Web;
-        const LandCtx land{&grid, particles, &stack.layer(layer).gravity(), stainOf, tick, boi};
+        const LandCtx land{&grid, particles, &stack.layer(layer).gravity(), stainOf, tick, boi,
+                           &bus, h.impactPos};
 
         if (h.onVictim && victim != entt::null) {
             const Landing l = act_land(reg, pool, h.action, victim, h.dmg, h.source, land);
-            landed = l.effects;
-            const DamageResult& r = l.dmg;
-            if (r.hit) {
-                landed = true;
-                boi_hit(h.source, victim);
-                if (!r.lethal && reg.valid(h.source))
-                    if (const auto* vref = reg.try_get<NpcRef>(victim);
-                        vref != nullptr && pool.valid(vref->id))
-                        deed_publish(bus, kVerbStrike, h.source,
-                                     npc_handle(vref->id, vref->gen),
-                                     h.impactPos, tick);
-            }
+            landed = l.effects || l.dmg.hit;
         } else if (h.other != entt::null && reg.valid(h.other)) {
             if (const PropOf* po = reg.try_get<PropOf>(h.other);
                 po && prop_valid(po->id) && !reg.any_of<MobRef, NpcRef>(h.other)) {
@@ -1451,23 +1451,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                 landed = true;
             } else {
                 const Landing l = act_land(reg, pool, h.action, h.other, h.dmg, h.source, land);
-                landed = l.effects;
-                const DamageResult& r = l.dmg;
-            if (r.hit) {
-                landed = true;
-                boi_hit(h.source, h.other);
-                if (reg.valid(h.source)) {
-                    if (auto* pr = reg.try_get<PlayerRanged>(h.source)) ++pr->hits;
-                    if (r.lethal)
-                        if (auto* pm = reg.try_get<PlayerMelee>(h.source)) ++pm->kills;
-                    if (!r.lethal)
-                        if (const auto* vref = reg.try_get<NpcRef>(h.other);
-                            vref != nullptr && pool.valid(vref->id))
-                            deed_publish(bus, kVerbStrike, h.source,
-                                     npc_handle(vref->id, vref->gen),
-                                         h.impactPos, tick);
-                }
-            }
+                landed = l.effects || l.dmg.hit;
             }
         }
         // Wall chip: combat proposes, app disposes via carve_sphere ([destruct.h]).
@@ -1994,22 +1978,13 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
 
             const DamageResult r =
                 act_land(reg, pool, wp->action, best, swingDmg, self,
-                         LandCtx{grid, particles, gravity, stain, tick, boi})
+                         LandCtx{grid, particles, gravity, stain, tick, boi, bus, bestPos})
                     .dmg;
-            if (r.lethal)
-                if (PlayerMelee* pm = reg.try_get<PlayerMelee>(self)) ++pm->kills;
             if (note != nullptr) {
                 note->dmg = r.applied;
                 note->lethal = r.lethal;
             }
-            if (!r.hit) continue;
-            ++landed;
-            if (boi != nullptr && decider_of(reg, self) == Decider::Resident) ++boi->swings;
-            if (!r.lethal && bus != nullptr)
-                if (const NpcRef* vref = reg.try_get<NpcRef>(best);
-                    vref != nullptr && pool.valid(vref->id))
-                    deed_publish(*bus, kVerbStrike, self, npc_handle(vref->id, vref->gen),
-                                 bestPos, tick);
+            if (r.hit) ++landed;
         }
     }
     return landed;
