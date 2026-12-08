@@ -52,4 +52,12 @@ vec3 aces_filmic(vec3 lit) {
                  0.0, 1.0);
 }
 
+vec3 display_encode(vec3 lit) {
+    return pow(aces_filmic(lit), vec3(1.0 / kGamma));
+}
+
+float emissive_of_byte(float b) {
+    return b / 255.0 * 2.0;
+}
+
 #endif // GIGA_SURFACE_LIB

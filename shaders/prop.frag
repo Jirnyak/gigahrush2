@@ -144,31 +144,13 @@ void main() {
     float timeSec = pc.torus.w;
     float samosborPulse = clamp(pc.torus.z, 0.0, 1.0);
 
-    // Volumetric fog raymarching with world-aligned light grid & Samosbor pulse
-    float fogT = march_volumetric_fog(
-        pc.camPos.xyz,
-        normalize(vWorldPos - pc.camPos.xyz),
-        min(d, pc.fog.y),
-        gl_FragCoord.xy,
-        samosborPulse
-    );
-    lit = lit * fogT;
-
-    // Emissive term with time-based animation and Samosbor pulse scaling
     float animEmissive = compute_animated_emissive(vEmissive, vFlags & 7u, vWorldPos, vAnimPhase, timeSec, samosborPulse);
+    if (animEmissive > 0.001)
+        lit += pow(vColor, vec3(kGamma)) * animEmissive;
 
-    if (animEmissive > 0.001) {
-        vec3 emitCol = pow(vColor, vec3(kGamma));
-        lit += emitCol * animEmissive;
-    }
-
-    float fog = distance_fog(d, pc.fog.x, pc.fog.y);
-    fog = samosbor_fog_flicker(fog, samosborPulse, timeSec, vWorldPos);
-
-    lit = mix(lit, vec3(0.0), fog);
-
-    // Тонмап и кодирование — как у мира (дизеринг после кодирования снят:
-    // у мира его нет, вид один).
-    vec3 srgb = pow(aces_filmic(lit), vec3(1.0 / kGamma));
-    outColor = vec4(srgb, 1.0);
+    lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy,
+                       samosborPulse);
+    outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y,
+                               samosborPulse, timeSec),
+                    1.0);
 }

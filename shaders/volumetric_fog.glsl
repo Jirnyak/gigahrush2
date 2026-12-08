@@ -210,6 +210,21 @@ float march_volumetric_fog(
     }
     return transmittance;
 }
+
+vec3 eye_transmit(vec3 lit, vec3 P, vec3 camPos, float fogEnd, vec2 fragCoord,
+                  float samosborPulse) {
+    vec3 v = P - camPos;
+    float d = length(v);
+    return lit * march_volumetric_fog(camPos, v / max(d, 1e-4), min(d, fogEnd),
+                                      fragCoord, samosborPulse);
+}
+
+vec3 eye_encode(vec3 lit, vec3 P, vec3 camPos, float fogStart, float fogEnd,
+                float samosborPulse, float timeSec) {
+    float fog = distance_fog(length(P - camPos), fogStart, fogEnd);
+    fog = samosbor_fog_flicker(fog, samosborPulse, timeSec, P);
+    return display_encode(mix(lit, vec3(0.0), fog));
+}
 #endif // GIGA_VOLUMETRIC_GRID_BINDINGS
 
 #endif // VOLUMETRIC_FOG_GLSL

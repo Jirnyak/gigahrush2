@@ -508,7 +508,7 @@ void main() {
             // Окружение (0.30 своего тона) плюс самосвечение среды.
             vec3 mediaCol = (gMediaTint * 0.30 + gMediaGlow) / max(gMediaDepth, 1e-4);
             miss = mediaCol * (1.0 - mT);
-            miss = pow(aces_filmic(miss), vec3(1.0 / kGamma));
+            miss = display_encode(miss);
         }
         outColor = vec4(miss, 1.0);
         gl_FragDepth = 1.0;
@@ -565,14 +565,8 @@ void main() {
     float samosborPulse = ub.timeParams.y;
     float timeSec = ub.timeParams.x;
 
-    float fogT = march_volumetric_fog(
-        pc.camPos.xyz,
-        normalize(vWorldPos - pc.camPos.xyz),
-        min(d, pc.fog.y),
-        gl_FragCoord.xy,
-        samosborPulse
-    );
-    lit = lit * fogT;
+    lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy,
+                       samosborPulse);
 
     if (gMediaDepth > 0.0) {
         float mT = exp(-gMediaDepth);
@@ -580,13 +574,8 @@ void main() {
         lit = mix(mediaCol, lit, mT);
     }
 
-    float fog = distance_fog(d, pc.fog.x, pc.fog.y);
-
-    fog = samosbor_fog_flicker(fog, samosborPulse, timeSec, vWorldPos);
-
-    lit = mix(lit, vec3(0.0), fog);
-
-    vec3 srgb = pow(aces_filmic(lit), vec3(1.0 / kGamma));
-    outColor = vec4(srgb, 1.0);
+    outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y,
+                               samosborPulse, timeSec),
+                    1.0);
 #endif // GIGA_LIGHT_HALF else-ветка (полный кадр)
 }

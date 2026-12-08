@@ -25,7 +25,7 @@ layout(push_constant) uniform Push {
 } pc;
 
 layout(location = 0) out vec3 vColor;
-layout(location = 1) out vec3 vMisc; // x fog, y emissive 0..1, z alpha
+layout(location = 1) out vec2 vMisc; // x свечение, y альфа
 layout(location = 2) out vec2 vUv;
 layout(location = 3) out vec3 vWorldPos;
 
@@ -43,7 +43,7 @@ void main() {
     if (life <= 0.0) {
         gl_Position = vec4(1e9, 1e9, 1e9, 1.0);
         vColor = vec3(0.0);
-        vMisc = vec3(0.0);
+        vMisc = vec2(0.0);
         vUv = vec2(0.0);
         vWorldPos = vec3(0.0);
         return;
@@ -72,11 +72,8 @@ void main() {
     // Fade over the last third of life — spawn is full-strength immediately.
     float alpha = clamp(life / (lifeTotal * 0.33), 0.0, 1.0);
 
-    float dist = length(world - pc.camPos.xyz);
-    float fogF = distance_fog(dist, pc.fog.x, pc.fog.y);
-
     vColor = colorSize.rgb;
-    vMisc = vec3(fogF, ax.a[id * 3u + 1u].w / 255.0, alpha);
+    vMisc = vec2(emissive_of_byte(ax.a[id * 3u + 1u].w), alpha);
     vUv = c;
     vWorldPos = world;
 }

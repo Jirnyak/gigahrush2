@@ -23,7 +23,6 @@ layout(push_constant) uniform Push {
     uint pad1;
 } pc;
 
-layout(location = 0) out float vFog;
 layout(location = 1) out vec3 vWorldPos;
 layout(location = 2) out vec3 vColor;
 
@@ -41,7 +40,6 @@ void main() {
     float life = pb.p[base].prev.w;
     if (life <= 0.0 || elem.z < 0.5) {
         gl_Position = vec4(1e9, 1e9, 1e9, 1.0);
-        vFog = 1.0;
         vWorldPos = vec3(0.0);
         vColor = vec3(0.0);
         return;
@@ -68,8 +66,6 @@ void main() {
                                              : w1 + side;
 
     gl_Position = pc.viewProj * vec4(world, 1.0);
-    float dist = length(world - pc.camPos.xyz);
-    vFog = distance_fog(dist, pc.fog.x, pc.fog.y);
     vWorldPos = world;
     // Материальный цвет пропа, упакованный спавном в elem.y (8:8:8).
     uint rgb = floatBitsToUint(elem.y);

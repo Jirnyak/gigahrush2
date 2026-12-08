@@ -10,7 +10,6 @@ layout(push_constant) uniform Push {
 #define GIGA_VOLUMETRIC_GRID_BINDINGS
 #include "volumetric_fog.glsl"
 
-layout(location = 0) in float vFog;
 layout(location = 1) in vec3 vWorldPos;
 layout(location = 2) in vec3 vColor;
 layout(location = 0) out vec4 outColor;
@@ -18,6 +17,11 @@ layout(location = 0) out vec4 outColor;
 void main() {
     const float kCylinderAvg = 0.318; // 1/π
     vec3 irr = dressing_light(vWorldPos, vec3(0.0), 0.0, pc.torus.x);
-    vec3 lit = vColor * (pc.fog.w + irr * kCylinderAvg);
-    outColor = vec4(mix(lit, vec3(0.0), vFog), 1.0);
+    vec3 lit = pow(vColor, vec3(kGamma)) *
+               (hemi_ambient(vec3(0.0), pc.fog.w) + irr * kCylinderAvg);
+    lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy,
+                       pc.torus.z);
+    outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y,
+                               pc.torus.z, pc.torus.w),
+                    1.0);
 }

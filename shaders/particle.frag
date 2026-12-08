@@ -11,7 +11,7 @@ layout(push_constant) uniform Push {
 #include "volumetric_fog.glsl"
 
 layout(location = 0) in vec3 vColor;
-layout(location = 1) in vec3 vMisc; // x fog, y emissive 0..1, z alpha
+layout(location = 1) in vec2 vMisc; // x свечение, y альфа
 layout(location = 2) in vec2 vUv;
 layout(location = 3) in vec3 vWorldPos;
 layout(location = 0) out vec4 outColor;
@@ -19,15 +19,16 @@ layout(location = 0) out vec4 outColor;
 void main() {
     float r = length(vUv);
     float disc = 1.0 - smoothstep(0.55, 1.0, r);
-    float alpha = vMisc.z * disc;
+    float alpha = vMisc.y * disc;
     if (alpha < 0.004) discard;
 
     const float kSphereAvg = 0.25;
     vec3 irr = dressing_light(vWorldPos, vec3(0.0), 0.0, pc.torus.x);
-    vec3 lit = vColor * (pc.fog.w + irr * kSphereAvg);
-    // Emissive rows self-light and resist fog — a spark reads in the dark.
-    float em = vMisc.y;
-    lit = mix(lit, vColor * (1.0 + em * 2.0), em);
-    float fogF = vMisc.x * (1.0 - em * 0.7);
-    outColor = vec4(mix(lit, vec3(0.0), fogF), alpha);
+    vec3 lit = pow(vColor, vec3(kGamma)) *
+               (hemi_ambient(vec3(0.0), pc.fog.w) + irr * kSphereAvg + vMisc.x);
+    lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy,
+                       pc.torus.z);
+    outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y,
+                               pc.torus.z, pc.torus.w),
+                    alpha);
 }

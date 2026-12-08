@@ -20,7 +20,6 @@ layout(push_constant) uniform Push {
     uint pad1;
 } pc;
 
-layout(location = 0) out float vFog;
 layout(location = 1) out vec3 vWorldPos;
 
 const float kHalfWidth = 0.022;
@@ -40,7 +39,6 @@ void main() {
     // instead sent normalize(cross(vec3(0), v)) — NaN clip coords, UB.
     if (el.e[chain].z < 0.5) {
         gl_Position = vec4(1e9, 1e9, 1e9, 1.0);
-        vFog = 1.0;
         vWorldPos = vec3(0.0);
         return;
     }
@@ -69,7 +67,5 @@ void main() {
                                              : w1 + side;
 
     gl_Position = pc.viewProj * vec4(world, 1.0);
-    float dist = length(world - pc.camPos.xyz);
-    vFog = distance_fog(dist, pc.fog.x, pc.fog.y);
     vWorldPos = world;
 }

@@ -1,4 +1,6 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+#include "surface_lib.glsl"
 
 layout(location = 0) in vec3  inPos;       // per-vertex, prop-local space
 layout(location = 1) in vec3  inNormal;    // per-vertex, prop-local space
@@ -61,7 +63,7 @@ void main() {
     vWorldPos  = world;
     vAo        = 1.0;
     vMat       = inMat;
-    vEmissive  = float(inEmissive) / 255.0 * 2.0;
+    vEmissive  = emissive_of_byte(float(inEmissive));
     vFlags     = inFlags;
     vAnimPhase = inAnimPhase * 6.283185307179586; // Map 0..1 to 0..2pi
     vUv        = inUv;

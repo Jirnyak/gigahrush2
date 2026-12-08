@@ -20,7 +20,6 @@ layout(push_constant) uniform Push {
     uint pad1;
 } pc;
 
-layout(location = 0) out float vFog;
 layout(location = 1) out vec3 vWorldPos;
 layout(location = 2) out vec3 vNormal;
 
@@ -43,7 +42,6 @@ void main() {
 
     if (el.e[pc.wireElemCount + sheet].z < 0.5) { // dead sheet: clip
         gl_Position = vec4(1e9, 1e9, 1e9, 1.0);
-        vFog = 0.0;
         vWorldPos = vec3(0.0);
         vNormal = vec3(0.0, 0.0, 1.0);
         return;
@@ -66,7 +64,5 @@ void main() {
     vNormal = normalize(cross(pbv - pa, pd - pa) + vec3(1e-6));
 
     gl_Position = pc.viewProj * vec4(world, 1.0);
-    float dist = length(world - pc.camPos.xyz);
-    vFog = distance_fog(dist, pc.fog.x, pc.fog.y);
     vWorldPos = world;
 }
