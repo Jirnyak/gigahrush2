@@ -49,6 +49,7 @@
 #include "game/room_supply.h"
 #include "game/place.h"
 #include "game/serve.h"
+#include "game/sound_cue.h"
 #include "game/prop_verb.h"
 #include "game/prop_light.h"
 #include "game/guide.h"
@@ -4351,6 +4352,7 @@ int main(int argc, char** argv) {
                 const auto profNoiseT0 = prof_now();
                 game::noise_step(noiseField,
                                  static_cast<std::uint32_t>(kSimDt * 1000.0f + 0.5f));
+                game::sound_cue_step(reg, activeLayer, simTick, noiseField);
                 prof_add(kProfNoise, profNoiseT0);
                 game::equip_forget_step(reg, pool);
                 {

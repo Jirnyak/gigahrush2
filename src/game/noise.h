@@ -58,7 +58,6 @@ inline constexpr std::size_t kNoiseCap = 64;
 inline constexpr float kNoiseRadiusCap = 48.0f;
 inline constexpr float kNoiseRadiusMin = 0.75f;
 
-// The field. Fixed storage, no allocation, trivially copyable.
 struct NoiseField {
     std::array<Noise, kNoiseCap> slot{};
     std::uint32_t nextId = 1;      // 0 is reserved for "no noise"

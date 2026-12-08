@@ -165,6 +165,7 @@ set(GIGA_CSV_COVERED
     "program_dice.csv"
     "floors.csv"
     "sounds.csv"
+    "sound_cues.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -242,6 +243,12 @@ set(GIGA_CSV_COLUMNS
     "sounds.csv:noise_decay_ms:LIVE:snd.noiseDecayMs"
     "sounds.csv:len_ms:LIVE:snd.lenMs"
     "sounds.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
+    "sound_cues.csv:action:LIVE:kSoundCueBegin"
+    "sound_cues.csv:item:LIVE:cue.itemRow"
+    "sound_cues.csv:sound:LIVE:cue.sound"
+    "sound_cues.csv:from:LIVE:cue.from"
+    "sound_cues.csv:at_ms:LIVE:cue.atMs"
+    "sound_cues.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
     "craft_axes.csv:id:LIVE:kCraftAxisIds"
     "craft_axes.csv:name_ru:LIVE:kCraftAxisNames"
     "craft_axes.csv:price_rub:LIVE:kCraftAxisPrice"
