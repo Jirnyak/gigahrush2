@@ -57,10 +57,10 @@ void AudioMixer::init_bands() {
         bandCentreHz_[b] = lo * std::sqrt(ratio);
         bandWhite_[b] = std::sqrt((hi - lo) / (0.5f * kAudioSampleRate));
         StateVariableFilter* f = bandFilter_[b];
-        f[0].set_params(bandCentreHz_[b], q);
-        f[1].set_params(bandCentreHz_[b], q);
-        f[0].reset();
-        f[1].reset();
+        for (int k = 0; k < 4; ++k) {
+            f[k].set_params(bandCentreHz_[b], q);
+            f[k].reset();
+        }
         double energy = 0.0;
         for (int n = 0; n < kBandImpulseSamples; ++n) {
             const double h = f[1].process_bp(f[0].process_bp(n == 0 ? 1.0f : 0.0f));
@@ -75,10 +75,10 @@ void AudioMixer::init_bands() {
 void AudioMixer::clear_spatial_voices() {
     for (int i = 0; i < kMaxSpatialVoices; ++i) voices_[i] = SpatialVoice{};
     for (int b = 0; b < kBasisBands; ++b) {
-        bandFilter_[b][0].reset();
-        bandFilter_[b][1].reset();
+        for (StateVariableFilter& f : bandFilter_[b]) f.reset();
         bandLastL_[b] = 0.0f;
         bandLastR_[b] = 0.0f;
+        bandLastX_[b] = 0.0f;
     }
     std::fill(std::begin(hopL_), std::end(hopL_), 0.0f);
     std::fill(std::begin(hopR_), std::end(hopR_), 0.0f);
@@ -100,27 +100,33 @@ int AudioMixer::active_voice_count() const {
 }
 
 int AudioMixer::play_spatial_sound(std::uint8_t row, const vec3& pos, float gain,
-                                   float refDist, float maxDist,
+                                   float level, float refDist, float maxDist,
                                    std::uint32_t noiseId) {
     if (row >= game::kSoundCount || !(gain > 1e-4f)) return -1;
 
-    int bestSlot = 0;
-    std::uint32_t maxAge = 0;
+    int bestSlot = -1;
+    float quietest = level;
     for (int i = 0; i < kMaxSpatialVoices; ++i) {
-        if (!voices_[i].active) {
+        const SpatialVoice& o = voices_[i];
+        if (!o.active) {
             bestSlot = i;
             break;
         }
-        if (voices_[i].ageSamples >= maxAge) {
-            maxAge = voices_[i].ageSamples;
+        const float left = 1.0f - static_cast<float>(o.ageSamples) /
+                                      static_cast<float>(std::max(o.totalSamples, 1u));
+        const float priority = o.level * left;
+        if (priority < quietest) {
+            quietest = priority;
             bestSlot = i;
         }
     }
+    if (bestSlot < 0) return -1;
 
     SpatialVoice& v = voices_[bestSlot];
     v = SpatialVoice{};
     v.pos = pos;
     v.gain = gain;
+    v.level = level;
     v.refDist = refDist;
     v.maxDist = maxDist;
     v.noiseId = noiseId;
@@ -150,6 +156,8 @@ void AudioMixer::render_hop() {
     float powR[kBasisBands]{};
     float startL[kBasisBands]{};
     float startR[kBasisBands]{};
+    float crossEnd[kBasisBands]{};
+    float crossStart[kBasisBands]{};
     int nc = 0;
 
     for (int i = 0; i < kMaxSpatialVoices; ++i) {
@@ -160,7 +168,8 @@ void AudioMixer::render_hop() {
         const bool last = v.ageSamples + kBasisHop >= v.totalSamples;
         const float tEnd = static_cast<float>(v.ageSamples + kBasisHop) * kInvSampleRate;
         const float tMid = static_cast<float>(v.ageSamples + kBasisHop / 2) * kInvSampleRate;
-        const float glide = std::pow(snd.glide, tMid / (static_cast<float>(snd.lenMs) * 0.001f));
+        const float glide =
+            std::pow(snd.glide, std::min(tMid / (static_cast<float>(snd.lenMs) * 0.001f), 1.0f));
         for (int p = 0; p < snd.partialCount; ++p) {
             const game::SoundPartial& sp = snd.partial[p];
             Candidate& c = cand_[i * kPartials + p];
@@ -184,17 +193,19 @@ void AudioMixer::render_hop() {
                 const float eR = nEnd * w * v.gainR;
                 powL[b] += eL * eL;
                 powR[b] += eR * eR;
+                crossEnd[b] += eL * eR;
                 const float sL = n0 * w * v.gainL;
                 const float sR = n0 * w * v.gainR;
                 startL[b] += sL * sL;
                 startR[b] += sR * sR;
+                crossStart[b] += sL * sR;
             }
         }
     }
 
     const auto loud = [this](std::uint16_t k) {
         const Candidate& c = cand_[k];
-        return std::max(c.aL + c.aR, c.a0L + c.a0R);
+        return std::max(c.aL * c.aL + c.aR * c.aR, c.a0L * c.a0L + c.a0R * c.a0R);
     };
     const int keep = std::min(nc, kBasisSines);
     if (nc > keep)
@@ -223,35 +234,51 @@ void AudioMixer::render_hop() {
         }
     }
 
+    const auto mix_coeffs = [](float pl, float pr, float x, float& l, float& rs, float& ro) {
+        l = std::sqrt(std::max(pl, 0.0f));
+        rs = l > 0.0f ? x / l : 0.0f;
+        ro = std::sqrt(std::max(pr - rs * rs, 0.0f));
+    };
     float curL[kBasisBands];
-    float curR[kBasisBands];
+    float curRS[kBasisBands];
+    float curRO[kBasisBands];
     float stepL[kBasisBands];
-    float stepR[kBasisBands];
+    float stepRS[kBasisBands];
+    float stepRO[kBasisBands];
     bool any = false;
     for (int b = 0; b < kBasisBands; ++b) {
-        curL[b] = std::sqrt(bandLastL_[b] * bandLastL_[b] + startL[b]);
-        curR[b] = std::sqrt(bandLastR_[b] * bandLastR_[b] + startR[b]);
-        const float toL = std::sqrt(powL[b]);
-        const float toR = std::sqrt(powR[b]);
+        const float lastPL = bandLastL_[b] * bandLastL_[b];
+        const float lastPR = bandLastR_[b] * bandLastR_[b];
+        mix_coeffs(lastPL + startL[b], lastPR + startR[b], bandLastX_[b] + crossStart[b],
+                   curL[b], curRS[b], curRO[b]);
+        float toL = 0.0f;
+        float toRS = 0.0f;
+        float toRO = 0.0f;
+        mix_coeffs(powL[b], powR[b], crossEnd[b], toL, toRS, toRO);
         stepL[b] = (toL - curL[b]) * (1.0f / kBasisHop);
-        stepR[b] = (toR - curR[b]) * (1.0f / kBasisHop);
-        any = any || curL[b] > 0.0f || curR[b] > 0.0f || toL > 0.0f || toR > 0.0f;
-        bandLastL_[b] = toL;
-        bandLastR_[b] = toR;
+        stepRS[b] = (toRS - curRS[b]) * (1.0f / kBasisHop);
+        stepRO[b] = (toRO - curRO[b]) * (1.0f / kBasisHop);
+        any = any || curL[b] > 0.0f || curRS[b] != 0.0f || curRO[b] > 0.0f || toL > 0.0f ||
+              toRS != 0.0f || toRO > 0.0f;
+        bandLastL_[b] = std::sqrt(powL[b]);
+        bandLastR_[b] = std::sqrt(powR[b]);
+        bandLastX_[b] = crossEnd[b];
     }
     if (any) {
         for (int n = 0; n < kBasisHop; ++n) {
             float l = 0.0f;
             float r = 0.0f;
             for (int b = 0; b < kBasisBands; ++b) {
-                const float white = splitmix32_fsym(noiseRng_) * kUnitRmsWhite;
-                const float y =
-                    bandFilter_[b][1].process_bp(bandFilter_[b][0].process_bp(white)) *
-                    bandNorm_[b];
-                l += curL[b] * y;
-                r += curR[b] * y;
+                StateVariableFilter* f = bandFilter_[b];
+                const float w1 = splitmix32_fsym(noiseRng_) * kUnitRmsWhite;
+                const float w2 = splitmix32_fsym(noiseRng_) * kUnitRmsWhite;
+                const float y1 = f[1].process_bp(f[0].process_bp(w1)) * bandNorm_[b];
+                const float y2 = f[3].process_bp(f[2].process_bp(w2)) * bandNorm_[b];
+                l += curL[b] * y1;
+                r += curRS[b] * y1 + curRO[b] * y2;
                 curL[b] += stepL[b];
-                curR[b] += stepR[b];
+                curRS[b] += stepRS[b];
+                curRO[b] += stepRO[b];
             }
             hopL_[n] += l;
             hopR_[n] += r;

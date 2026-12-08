@@ -55,6 +55,7 @@ private:
     AudioMixer mixer_;
     SDL_AudioStream* stream_ = nullptr;
     bool deviceOpen_ = false;
+    bool resumed_ = false;
     std::uint32_t lastProcessedNoiseId_ = 0;
     vec3 listenerPos_{0.0f, 0.0f, 0.0f};
     CameraBasis listenerBasis_{};

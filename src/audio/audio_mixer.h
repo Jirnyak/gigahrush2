@@ -18,7 +18,7 @@ public:
     void reset();
     void clear_spatial_voices();
 
-    int play_spatial_sound(std::uint8_t row, const vec3& pos, float gain = 1.0f,
+    int play_spatial_sound(std::uint8_t row, const vec3& pos, float gain, float level,
                            float refDist = kRefDistanceM,
                            float maxDist = kMaxAudibleDistM,
                            std::uint32_t noiseId = 0);
@@ -58,13 +58,14 @@ private:
 
     std::uint32_t noiseRng_ = 0x543210feu;
 
-    StateVariableFilter bandFilter_[kBasisBands][2]{};
+    StateVariableFilter bandFilter_[kBasisBands][4]{};
     float bandNorm_[kBasisBands]{};
     float bandWhite_[kBasisBands]{};
     float bandCentreHz_[kBasisBands]{};
     float bandInvLogStep_ = 0.0f;
     float bandLastL_[kBasisBands]{};
     float bandLastR_[kBasisBands]{};
+    float bandLastX_[kBasisBands]{};
 
     Candidate cand_[kMaxSpatialVoices * game::kSoundPartialMax]{};
     bool picked_[kMaxSpatialVoices * game::kSoundPartialMax]{};

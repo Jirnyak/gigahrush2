@@ -31,7 +31,12 @@ void hear(const AudioMixer& m, const game::SoundEval& ev, Heard& out) {
         out.band[b] = game::sound_band_gain(ev, m.band_centre_hz(b));
 }
 
+float heard_level(const game::SoundEval& ev, float gain, float refDist, float rangeM) {
+    return ev.audible ? gain * spatial_distance_gain(ev.effectiveDistM, refDist, rangeM) : 0.0f;
+}
+
 void apply_eval(SpatialVoice& v, const Heard& h, float rangeM) {
+    v.level = heard_level(h.ev, v.gain, v.refDist, rangeM);
     v.acoustic.apparentPos = h.ev.apparentPos;
     v.acoustic.distM = h.ev.effectiveDistM;
     v.acoustic.rangeM = rangeM;
@@ -79,10 +84,6 @@ bool AudioSystem::init() {
     }
 
     deviceOpen_ = true;
-    if (!SDL_ResumeAudioStreamDevice(stream_)) {
-        std::fprintf(stderr, "[audio] SDL_ResumeAudioStreamDevice warning: %s\n", SDL_GetError());
-    }
-
     std::fprintf(stderr, "[audio] AudioSystem initialized: 48 kHz stereo 32-bit float, сборка в потоке устройства\n");
     return true;
 }
@@ -93,6 +94,7 @@ void AudioSystem::shutdown() {
         stream_ = nullptr;
     }
     deviceOpen_ = false;
+    resumed_ = false;
     lastProcessedNoiseId_ = 0;
     mixer_.reset();
 }
@@ -138,6 +140,7 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
     struct Fresh {
         game::Noise n;
         Heard heard;
+        float level;
     };
     Fresh fresh[game::kNoiseCap];
     std::size_t freshCount = 0;
@@ -151,10 +154,12 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
             const vec3 srcPos{n.x, n.y, n.z};
             const float maxRange = n.radius + 4.0f;
             if (wrap_dist2(listenerPos, srcPos, kWorldExtent) > maxRange * maxRange) continue;
-            Fresh& f = fresh[freshCount++];
+            Fresh& f = fresh[freshCount];
             f.n = n;
             hear(mixer_, game::sound_eval_noise(sf, grid, subMat, n, listenerPos, 1.0f), f.heard);
             const game::SoundEval& ev = f.heard.ev;
+            f.level = heard_level(ev, noise_gain(n), kRefDistanceM, n.radius);
+            if (f.level > 0.0f) ++freshCount;
             if (ev.audible && n.sound != static_cast<std::uint8_t>(game::SoundRow::Step))
                 std::fprintf(stderr,
                              "[ухо] %s: прямо %.1f м, путь поля %.1f м, дальность %.0f м, "
@@ -172,6 +177,8 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
                              band_db(ev, 8000.0f));
         }
         lastProcessedNoiseId_ = maxId;
+        std::sort(fresh, fresh + freshCount,
+                  [](const Fresh& a, const Fresh& b) { return a.level > b.level; });
     }
 
     struct Live {
@@ -227,8 +234,9 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
     }
     for (std::size_t k = 0; k < freshCount; ++k) {
         const game::Noise& n = fresh[k].n;
-        const int slot = mixer_.play_spatial_sound(n.sound, vec3{n.x, n.y, n.z}, noise_gain(n),
-                                                   kRefDistanceM, n.radius, n.id);
+        const int slot =
+            mixer_.play_spatial_sound(n.sound, vec3{n.x, n.y, n.z}, noise_gain(n),
+                                      fresh[k].level, kRefDistanceM, n.radius, n.id);
         if (slot >= 0) apply_eval(mixer_.voice(slot), fresh[k].heard, n.radius);
     }
     mixer_.geiger().set_radiation(dangerSample, 0.0f);
@@ -237,6 +245,11 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
     listenerPos_ = listenerPos;
     listenerBasis_ = basis;
     SDL_UnlockAudioStream(stream_);
+    if (!resumed_) {
+        resumed_ = true;
+        if (!SDL_ResumeAudioStreamDevice(stream_))
+            std::fprintf(stderr, "[audio] SDL_ResumeAudioStreamDevice warning: %s\n", SDL_GetError());
+    }
 }
 
 } // namespace giga::audio

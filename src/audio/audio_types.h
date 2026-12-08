@@ -37,6 +37,7 @@ struct AcousticEval {
 struct SpatialVoice {
     vec3 pos{0.0f, 0.0f, 0.0f};
     float gain = 1.0f;
+    float level = 0.0f;
     float refDist = kRefDistanceM;
     float maxDist = kMaxAudibleDistM;
     AcousticEval acoustic{};
