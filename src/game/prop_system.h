@@ -221,6 +221,22 @@ void destroy_prop(Registry& reg, World* world, Entity prop,
                   std::vector<std::uint32_t>* dirtyCells,
                   std::uint32_t seed);
 
+struct PropPin {
+    vec3 pos{0.0f, 0.0f, 0.0f};
+    quat q{};
+    vec3 half{0.0f, 0.0f, 0.0f};
+    LayerId layer = 0;
+};
+
+struct PinTally {
+    std::uint32_t added = 0;
+    std::uint32_t removed = 0;
+    std::uint32_t props = 0;
+    std::uint64_t atoms = 0;
+};
+
+PinTally prop_pins_sync(Registry& reg, LevelStack& stack);
+
 std::uint32_t anchor_validate_step(Registry& reg, World& world,
                                    LayerId layer, EventBus& bus,
                                    const std::vector<std::uint32_t>& dirtyCells,
@@ -229,3 +245,5 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                                    std::vector<std::uint32_t>* matterDirty = nullptr);
 
 } // namespace giga::game
+
+GIGA_ROW(giga::game::PropPin);

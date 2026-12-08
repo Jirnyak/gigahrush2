@@ -5,6 +5,7 @@
 
 #include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/prop_system.h"
 #include "render/prop_pass.h"
 #include "world/types.h"
 
@@ -88,6 +89,12 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
         const Renderable& rr = view.get<const Renderable>(e);
         const std::uint16_t named = rr.mesh;
         stamp_look(inst, reg.try_get<Appearance>(e), rr.layer);
+        if (const auto* pm = reg.try_get<game::PropMesh>(e)) {
+            inst.matId = pm->matId;
+            inst.emissive = pm->emissive;
+            inst.flags = pm->flags;
+            inst.animPhase = pm->animPhase;
+        }
         const std::uint16_t mesh =
             named != kMeshNone ? named : (isSphere ? kMeshSphere : kMeshBox);
         if (!out.add_dynamic(mesh, inst))

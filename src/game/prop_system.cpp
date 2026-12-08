@@ -61,6 +61,7 @@ static void publish_prop_detached(const Registry& reg, Entity prop,
 }
 
 static void mark_dynamic(Registry& reg, Entity prop) {
+    reg.remove<PropPin>(prop);
     reg.remove<StaticPropTag>(prop);
     reg.emplace_or_replace<DynamicBodyTag>(prop);
 }
@@ -480,6 +481,114 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
     for (Entity le : severedLinks) reg.destroy(le);
 
     return static_cast<std::uint32_t>(detached.size());
+}
+
+namespace {
+
+struct PinQueue {
+    std::vector<Entity> stamp;
+    std::vector<PropPin> unstamp;
+    std::uint32_t props = 0;
+    std::uint64_t atoms = 0;
+};
+
+void pin_queue_stamp(Registry& reg, Entity e) {
+    reg.ctx().get<PinQueue>().stamp.push_back(e);
+}
+
+void pin_queue_unstamp(Registry& reg, Entity e) {
+    reg.ctx().get<PinQueue>().unstamp.push_back(reg.get<PropPin>(e));
+}
+
+int atom_cell(int g) {
+    return g >= 0 ? g / kSubDim : (g - (kSubDim - 1)) / kSubDim;
+}
+
+template <class F>
+std::uint32_t for_each_pin_atom(const PropPin& p, F&& f) {
+    const vec3 ax = quat_rotate(p.q, vec3{1.0f, 0.0f, 0.0f});
+    const vec3 ay = quat_rotate(p.q, vec3{0.0f, 1.0f, 0.0f});
+    const vec3 az = quat_rotate(p.q, vec3{0.0f, 0.0f, 1.0f});
+    const float c[3] = {p.pos.x, p.pos.y, p.pos.z};
+    const float e[3] = {
+        std::fabs(ax.x) * p.half.x + std::fabs(ay.x) * p.half.y +
+            std::fabs(az.x) * p.half.z,
+        std::fabs(ax.y) * p.half.x + std::fabs(ay.y) * p.half.y +
+            std::fabs(az.y) * p.half.z,
+        std::fabs(ax.z) * p.half.x + std::fabs(ay.z) * p.half.y +
+            std::fabs(az.z) * p.half.z};
+    int g0[3], g1[3];
+    for (int a = 0; a < 3; ++a) {
+        g0[a] = static_cast<int>(std::floor((c[a] - e[a]) / kVoxelSize));
+        g1[a] = static_cast<int>(std::floor((c[a] + e[a]) / kVoxelSize));
+    }
+    std::uint32_t n = 0;
+    for (int gz = g0[2]; gz <= g1[2]; ++gz)
+        for (int gy = g0[1]; gy <= g1[1]; ++gy)
+            for (int gx = g0[0]; gx <= g1[0]; ++gx) {
+                const vec3 d{(static_cast<float>(gx) + 0.5f) * kVoxelSize - c[0],
+                             (static_cast<float>(gy) + 0.5f) * kVoxelSize - c[1],
+                             (static_cast<float>(gz) + 0.5f) * kVoxelSize - c[2]};
+                if (std::fabs(dot(d, ax)) > p.half.x ||
+                    std::fabs(dot(d, ay)) > p.half.y ||
+                    std::fabs(dot(d, az)) > p.half.z)
+                    continue;
+                const int cx = atom_cell(gx), cy = atom_cell(gy),
+                          cz = atom_cell(gz);
+                f(macro_index(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz)),
+                  sub_bit(gx - cx * kSubDim, gy - cy * kSubDim,
+                          gz - cz * kSubDim));
+                ++n;
+            }
+    return n;
+}
+
+} // namespace
+
+PinTally prop_pins_sync(Registry& reg, LevelStack& stack) {
+    PinQueue* q = reg.ctx().find<PinQueue>();
+    if (q == nullptr) {
+        q = &reg.ctx().emplace<PinQueue>();
+        reg.on_construct<StaticPropTag>().connect<&pin_queue_stamp>();
+        reg.on_destroy<PropPin>().connect<&pin_queue_unstamp>();
+        for (const Entity e : reg.view<StaticPropTag>()) q->stamp.push_back(e);
+    }
+    PinTally t;
+    for (const PropPin& p : q->unstamp) {
+        std::uint32_t n = 0;
+        if (stack.valid(p.layer)) {
+            MacroGrid& g = stack.layer(p.layer).grid();
+            n = for_each_pin_atom(
+                p, [&](std::size_t ci, int bit) { g.pin_remove(ci, bit); });
+        }
+        ++t.removed;
+        if (q->props > 0) --q->props;
+        q->atoms -= std::min<std::uint64_t>(q->atoms, n);
+    }
+    q->unstamp.clear();
+    for (const Entity e : q->stamp) {
+        if (!reg.valid(e) || reg.all_of<PropPin>(e) ||
+            !reg.all_of<StaticPropTag, PropMesh, Transform>(e))
+            continue;
+        const PropMesh& pm = reg.get<PropMesh>(e);
+        const Transform& tr = reg.get<Transform>(e);
+        const PropPin p{tr.pos, pm.q, pm.scale * 0.5f, tr.layer};
+        if (!stack.valid(p.layer) || !vec3_finite(p.pos) ||
+            !vec3_finite(p.half) || !(p.half.x > 0.0f) ||
+            !(p.half.y > 0.0f) || !(p.half.z > 0.0f))
+            continue;
+        MacroGrid& g = stack.layer(p.layer).grid();
+        const std::uint32_t n = for_each_pin_atom(
+            p, [&](std::size_t ci, int bit) { g.pin_add(ci, bit); });
+        reg.emplace<PropPin>(e, p);
+        ++t.added;
+        ++q->props;
+        q->atoms += n;
+    }
+    q->stamp.clear();
+    t.props = q->props;
+    t.atoms = q->atoms;
+    return t;
 }
 
 

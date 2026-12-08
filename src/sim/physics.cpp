@@ -55,8 +55,10 @@ bool aabb_overlaps_solid(const MacroGrid& grid, vec3 pos, vec3 half) {
 
             for (int cx = cx0; cx <= cx1; ++cx) {
                 const int mcx = wrap_macro(cx);
-                const SubMask& mask = grid.mask(mcx, mcy, mcz);
-                if (mask.empty()) continue;
+                const std::size_t ci = macro_index(mcx, mcy, mcz);
+                const SubMask& mask = grid.masks()[ci];
+                const SubMask* pin = grid.pinned(ci);
+                if (pin == nullptr && mask.empty()) continue;
 
                 const int sx0 = std::max(0, x0 - cx * kSubDim);
                 const int sx1 = std::min(kSubDim - 1, x1 - cx * kSubDim);
@@ -72,7 +74,9 @@ bool aabb_overlaps_solid(const MacroGrid& grid, vec3 pos, vec3 half) {
                 }
 
                 for (int sz = sz0; sz <= sz1; ++sz) {
-                    if (mask.words[sz] & xyMask) return true;
+                    const std::uint64_t w =
+                        pin ? mask.words[sz] | pin->words[sz] : mask.words[sz];
+                    if (w & xyMask) return true;
                 }
             }
         }
@@ -251,8 +255,11 @@ static bool atom_solid_at(const MacroGrid& g, const vec3& p) {
             std::floor((v - static_cast<float>(c) * kCellSize) / kVoxelSize));
         return std::clamp(s, 0, kSubDim - 1);
     };
-    return g.solid(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz), sub(p.x, cx),
-                   sub(p.y, cy), sub(p.z, cz));
+    const int bit = sub_bit(sub(p.x, cx), sub(p.y, cy), sub(p.z, cz));
+    const std::size_t ci =
+        macro_index(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz));
+    const SubMask* pin = g.pinned(ci);
+    return g.masks()[ci].test(bit) || (pin != nullptr && pin->test(bit));
 }
 
 enum class Unstick : std::uint8_t { Slid, Stuck };

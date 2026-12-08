@@ -6626,6 +6626,14 @@ int main(int argc, char** argv) {
                     }
                 }
                 const auto profPhysT0 = prof_now();
+                if (const game::PinTally pins = game::prop_pins_sync(reg, stack);
+                    pins.added != 0 || pins.removed != 0)
+                    std::fprintf(stderr,
+                                 "[твердь] t=%llu пропы на якоре: +%u −%u, "
+                                 "закреплено %u, атомов %llu\n",
+                                 static_cast<unsigned long long>(simTick),
+                                 pins.added, pins.removed, pins.props,
+                                 static_cast<unsigned long long>(pins.atoms));
                 if (const std::uint32_t bad = physics_step(reg, stack, kSimDt))
                     std::fprintf(stderr,
                                  "[физика] t=%llu тел с не конечной позицией или "

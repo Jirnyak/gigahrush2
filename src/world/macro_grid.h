@@ -128,9 +128,27 @@ public:
     std::vector<CellType>& types_mut() { return types_; }
     std::vector<SubMask>& masks_mut() { return masks_; }
 
+    // Не в masks_: маска — материя (рисуют, режут, пишут в сейв), закреплённое тело стало бы в ней стеной
+    const SubMask* pinned(std::size_t ci) const {
+        if (pinOf_.empty() || pinOf_[ci] == kNoPin) return nullptr;
+        return &pins_[pinOf_[ci]].bits;
+    }
+    void pin_add(std::size_t ci, int bit);
+    void pin_remove(std::size_t ci, int bit);
+    std::size_t pinned_cells() const { return pins_.size() - pinFree_.size(); }
+
 private:
+    static constexpr std::uint32_t kNoPin = 0xFFFFFFFFu;
+    struct PinPage {
+        SubMask bits;
+        std::uint8_t count[kSubVoxels] = {};
+        std::uint16_t live = 0;
+    };
     std::vector<CellType> types_;
     std::vector<SubMask> masks_;
+    std::vector<std::uint32_t> pinOf_;
+    std::vector<PinPage> pins_;
+    std::vector<std::uint32_t> pinFree_;
 };
 
 } // namespace giga
