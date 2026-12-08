@@ -105,14 +105,17 @@ void sm_cell_medium(inout EyeMedium m, uint ci, vec3 ro, vec3 rd, vec3 rinv,
 
 // Суб-воксельный DDA внутри одной частичной клетки, t0..t1.
 bool sm_cell_blocked(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp,
-                     vec3 cellLo, float t0, float t1) {
+                     vec3 cellLo, float t0, float t1, bool hasLightPass) {
     vec3 e = ro + rd * (t0 + 1e-5);
     ivec3 s = clamp(ivec3(floor((e - cellLo) / kSmVoxel)), ivec3(0), ivec3(7));
     vec3 bound = cellLo + (vec3(s) + max(vec3(stp), vec3(0.0))) * kSmVoxel;
     vec3 sMax = (bound - ro) * rinv;
     vec3 sDelta = vec3(kSmVoxel) * abs(rinv);
     for (int i = 0; i < 32; ++i) {
-        if (sm_solid(ci, s)) return true;
+        if (sm_solid(ci, s) &&
+            (!hasLightPass ||
+             kMatLightPass[min(sm_sub_mat(ci, s), kMatSurfaceCount - 1u)] == 0u))
+            return true;
         int axis = sMax.x < sMax.y ? (sMax.x < sMax.z ? 0 : 2)
                                    : (sMax.y < sMax.z ? 1 : 2);
         float t = sMax[axis];
@@ -172,12 +175,13 @@ float giga_shadow(vec3 ro, vec3 rd, float dist) {
         }
         if (sm_cell_occupied(wc, bi)) {
             uint ci = uint(wc.x) | (uint(wc.y) << 7) | (uint(wc.z) << 14);
-            uint cls = sm_class(ci) & 3u;
-            if (cls == 1u) return 0.0; // цельная клетка — свет не пройдёт
+            uint cls = sm_class(ci);
+            if (cls == 1u) return 0.0; // цельная клетка без стекла — свет не пройдёт
             float tExit = min(min(tMax.x, tMax.y), tMax.z);
-            if (cls >= 2u &&
+            if (cls != 0u &&
                 sm_cell_blocked(ci, ro, rd, rinv, stp, vec3(c) * kSmCell, t,
-                                min(tExit, dist)))
+                                min(tExit, dist),
+                                (cls & kSmClassLightPass) != 0u))
                 return 0.0;
         }
         int axis = tMax.x < tMax.y ? (tMax.x < tMax.z ? 0 : 2)
