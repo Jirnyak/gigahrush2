@@ -11,4 +11,7 @@ enum class DamageChannel : std::uint8_t {
 inline constexpr std::size_t kDamageChannels =
     static_cast<std::size_t>(DamageChannel::Count);
 
+inline constexpr const char* kDamageChannelNames[kDamageChannels] = {
+    "кинетика", "дробь", "энергия", "огонь", "пси", "химия"};
+
 } // namespace giga::game

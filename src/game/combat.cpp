@@ -260,6 +260,37 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
     return out;
 }
 
+Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity target,
+                 std::int16_t raw, Entity source, const LandCtx& c) {
+    Landing out;
+    if (action >= kActionCount) return out;
+    if (target != entt::null && reg.valid(target) && reg.any_of<NpcRef, MobRef>(target) &&
+        !reg.any_of<Dead, Corpse>(target))
+        for (const EffectId id : act_effects(action))
+            if (effect_apply(reg, target, id, c.tick)) {
+                out.effects = true;
+                if (c.boi != nullptr) ++c.boi->effects;
+            }
+    const DamageChannel ch = kActionChannel[action];
+    if (ch >= DamageChannel::Count) return out;
+    out.dmg = apply_damage(reg, pool, target, raw, ch, source, c.grid, c.particles, c.gravity,
+                           0u, c.stain, c.tick);
+    if (c.boi != nullptr && out.dmg.hit) {
+        const std::size_t i = static_cast<std::size_t>(ch);
+        c.boi->dmg[i] += out.dmg.applied;
+        c.boi->blocked[i] += out.dmg.blocked;
+    }
+    return out;
+}
+
+void boi_channel_print(const BoiTally& b, std::uint64_t tick, int floor) {
+    std::fprintf(stderr, "[boi-kanal] tick=%llu этаж=%d | урон/срез бронёй:",
+                 static_cast<unsigned long long>(tick), floor);
+    for (std::size_t i = 0; i < kDamageChannels; ++i)
+        std::fprintf(stderr, " %s %d/%d", kDamageChannelNames[i], b.dmg[i], b.blocked[i]);
+    std::fprintf(stderr, " | эффектов легло %u\n", b.effects);
+}
+
 DeathCause death_cause(const Registry& reg, Entity victim, const Dead& d) {
     if (d.killer == kWorldActor)
         return d.channel == static_cast<std::uint8_t>(kDamageChannels)
@@ -461,12 +492,13 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              LayerId layer, std::uint64_t tick,
                              ParticleBurstQueue* particles,
                              const GravityField* gravity,
-                             const StainSink* stain) {
+                             const StainSink* stain, BoiTally* boi) {
     struct Swing {
         Entity mob;
         Entity target;
         std::int16_t raw;
         std::uint16_t cd;
+        ActionId act;
         bool ranged;         // launch a projectile instead of touching the victim
         vec3 from;           // launch origin, captured while the view was alive
         vec3 to;             // aim point, captured with it
@@ -486,9 +518,12 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         if (static_cast<std::size_t>(mr.kind) >= kMobKindCount) continue;
         const MobDef& def = kMobTable[mr.kind];
 
+        const ActionId meleeAct = mob_act(def, ActDelivery::Contact);
+        const ActionId shotAct = mob_act(def, ActDelivery::Projectile);
         const ActionId doing = acting_what(act, ActSlot::Body, tick);
-        const bool aiming =
-            doing == kActShot && !acting_applied(act, ActSlot::Body);
+        const bool aiming = doing < kActionCount &&
+                            kActionDelivery[doing] == ActDelivery::Projectile &&
+                            !acting_applied(act, ActSlot::Body);
         if (locked_now<ActLock>(reg, e, tick)) {
             (void)break_action(act, ActSlot::Body, kBreakLock, tick);
             continue;
@@ -522,15 +557,14 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
 
         // raw > 0 стережёт ветку: удар в 0 apply_damage отвергнет, темп не встанет — очередь каждый тик
         const float reach = static_cast<float>(def.meleeReachMm) * 0.001f;
-        if (raw > 0 && d2 <= reach * reach) {
+        if (meleeAct != kNoMobAct && raw > 0 && d2 <= reach * reach) {
             if (aiming) break_action(act, ActSlot::Body, kBreakTarget, tick);
-            queued.push_back(Swing{e, victim, raw, def.attackCdMs, false, tr.pos,
+            queued.push_back(Swing{e, victim, raw, def.attackCdMs, meleeAct, false, tr.pos,
                                    victimPos, 0, def.projType});
             continue;
         }
 
-        // Ranged. 13 of the 69 kinds; the rest have shotRangeMm == 0 and stop here.
-        if (def.shotRangeMm == 0) continue;
+        if (shotAct == kNoMobAct || def.shotRangeMm == 0) continue;
         const float maxR = static_cast<float>(def.shotRangeMm) * 0.001f;  // мм → м
         const float minR = static_cast<float>(def.minRangeMm) * 0.001f;
         if (d2 > maxR * maxR || d2 < minR * minR) {
@@ -540,18 +574,18 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
 
         if (aiming) {
             if (!acting_take_apply(act, ActSlot::Body, tick)) continue; // ещё замах
-            queued.push_back(Swing{e, victim, raw, 0, true, tr.pos,
+            queued.push_back(Swing{e, victim, raw, 0, doing, true, tr.pos,
                                    victimPos,
                                    proj_speed_mps(def.projSpeedDmps),
                                    def.projType});
             continue;
         }
-        if (act_start(act, kActShot,
+        if (act_start(act, shotAct,
                       ActCarrier{.windupMs = def.windupMs,
                                  .lenMs = def.attackCdMs},
                       tick) &&
             acting_take_apply(act, ActSlot::Body, tick))
-            queued.push_back(Swing{e, victim, raw, 0, true, tr.pos,
+            queued.push_back(Swing{e, victim, raw, 0, shotAct, true, tr.pos,
                                    victimPos,
                                    proj_speed_mps(def.projSpeedDmps),
                                    def.projType});
@@ -563,16 +597,17 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
             // `gravity` forwarded, the same pointer this pass already hands
             // apply_damage: the lob is solved in the layer's frame, not in Z.
             spawn_projectile(reg, layer, s.from, s.to, s.raw,
-                             s.projSpeedMps, s.mob, s.proj, gravity);
+                             s.projSpeedMps, s.mob, s.act, s.proj, gravity);
             ++swings;
             // Темпа здесь больше НЕ НАЗНАЧАЮТ: окно выстрела открылось на
             // замахе и держит виндап + кулдаун целиком (`s.cd` у выстрела 0).
             continue;   // a shot in flight is not a hit yet
         }
         // без break на смертельном: в очереди удары по разным целям, мёртвую цель apply_damage отвергнет сам
-        DamageResult r = apply_damage(reg, pool, s.target, s.raw,
-                                      DamageChannel::Kinetic, s.mob, &grid,
-                                      particles, gravity, 0u, stain, tick);
+        const DamageResult r =
+            act_land(reg, pool, s.act, s.target, s.raw, s.mob,
+                     LandCtx{&grid, particles, gravity, stain, tick, boi})
+                .dmg;
         if (r.hit) {
             ++swings;
             if (const MobRef* smr = reg.try_get<const MobRef>(s.mob)) {
@@ -590,7 +625,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
             // ТЕМП НАЗНАЧАЕТСЯ ТОЛЬКО ПОПАДАНИЕМ — как и прежде: промах
             // (мёртвая цель, отказ `apply_damage`) занятости не стоит.
             if (Acting* ma = reg.try_get<Acting>(s.mob))
-                act_start(*ma, kActMaul, ActCarrier{.lenMs = s.cd}, tick);
+                act_start(*ma, s.act, ActCarrier{.lenMs = s.cd}, tick);
         }
     }
 
@@ -663,17 +698,11 @@ void sync_armour(Registry& reg, const NpcPool& pool, Entity e) {
     reg.emplace_or_replace<Armour>(e, a);
 }
 
-// вид стрелка едет в снаряде: эффекты его строки ложатся, даже если стрелок умер до попадания
-static std::uint8_t shooter_mob_kind(const Registry& reg, Entity source) {
-    if (source == entt::null || !reg.valid(source)) return 0xFF;
-    if (const MobRef* m = reg.try_get<MobRef>(source)) return m->kind;
-    return 0xFF;
-}
-
 void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
                       const vec3& to, std::int16_t dmg,
-                      float speedMps, Entity source,
+                      float speedMps, Entity source, ActionId action,
                       std::uint8_t projType, const GravityField* gravity) {
+    if (action >= kActionCount) return;
     float speed = speedMps >= 1.0f ? speedMps : 12.0f;
 
     vec3 up{0.0f, 0.0f, 1.0f};
@@ -724,15 +753,13 @@ void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
     const bool web = static_cast<ProjType>(projType) == ProjType::Web;
     reg.emplace<Renderable>(e, Renderable{web ? vec3{0.72f, 0.86f, 0.74f}
                                               : vec3{1.00f, 0.95f, 0.70f}});
-    reg.emplace<Projectile>(
-        e, Projectile{source, dmg, kProjTtlMs, projType});
-    reg.get<Projectile>(e).hitKind = shooter_mob_kind(reg, source);
+    reg.emplace<Projectile>(e, Projectile{source, dmg, kProjTtlMs, projType, action});
 }
 
 void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
                           const vec3& dir, std::int16_t dmg,
-                          float speedMps, Entity source,
-                          std::uint8_t channel) {
+                          float speedMps, Entity source, ActionId action) {
+    if (action >= kActionCount) return;
     float speed = speedMps >= 1.0f ? speedMps : 12.0f;
     const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
     if (len < 1e-4f) return;
@@ -758,8 +785,7 @@ void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
     reg.emplace<Renderable>(e, Renderable{vec3{1.00f, 0.95f, 0.70f}});
     reg.emplace<Projectile>(
         e, Projectile{source, dmg, kProjTtlMs,
-                      static_cast<std::uint8_t>(ProjType::Bullet), channel});
-    reg.get<Projectile>(e).hitKind = shooter_mob_kind(reg, source);
+                      static_cast<std::uint8_t>(ProjType::Bullet), action});
 }
 
 Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
@@ -1087,8 +1113,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         bool onVictim;
         Entity other = entt::null;
         std::uint8_t projType = 0;
-        std::uint8_t channel = static_cast<std::uint8_t>(DamageChannel::Kinetic);
-        std::uint8_t hitKind = 0xFF;
+        ActionId action = static_cast<ActionId>(kActionCount);
         bool onWall = false;
         bool onPin = false;
         vec3 impactPos{0, 0, 0};
@@ -1212,8 +1237,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             vec3 hitPos{};
             float dummyD2 = 0.0f;
             if (body_hit_test(victimPos, hitPos, dummyD2)) {
-                Hit h{e, p.dmg, p.source, true, entt::null, p.proj, p.channel};
-                h.hitKind = p.hitKind;
+                Hit h{e, p.dmg, p.source, true, entt::null, p.proj, p.action};
                 h.impactPos = hitPos;
                 resolved.push_back(h);
                 continue;
@@ -1274,8 +1298,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                         continue;
                     }
                 }
-                Hit h{e, p.dmg, p.source, false, best, p.proj, p.channel};
-                h.hitKind = p.hitKind;
+                Hit h{e, p.dmg, p.source, false, best, p.proj, p.action};
                 h.impactPos = bestImpactPos;
                 resolved.push_back(h);
                 continue;
@@ -1287,7 +1310,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             tr.pos.x = wrapf(stopP.x, kWorldExtent);
             tr.pos.y = wrapf(stopP.y, kWorldExtent);
             tr.pos.z = wrapf(stopP.z, kWorldExtent);
-            Hit h{e, p.dmg, p.source, false, pinProp, p.proj, p.channel};
+            Hit h{e, p.dmg, p.source, false, pinProp, p.proj, p.action};
             h.onPin = true;
             h.impactPos = tr.pos;
             h.vel = v.v;
@@ -1363,7 +1386,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                 (static_cast<float>(sub.cz * kSubDim + sub.sz) + 0.5f) *
                     kVoxelSize};
             h.projType = p.proj;
-            h.channel = p.channel;
+            h.action = p.action;
             resolved.push_back(h);
             continue;
         }
@@ -1398,18 +1421,12 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         }
         bool landed = false;
         const bool web = static_cast<ProjType>(h.projType) == ProjType::Web;
-        const Entity body = h.onVictim ? victim : h.other;
-        if (body != entt::null && reg.valid(body) && reg.any_of<NpcRef, MobRef>(body) &&
-            !reg.any_of<Dead, Corpse>(body))
-            for (const EffectId id : mob_hit_effects(h.hitKind))
-                landed = effect_apply(reg, body, id, tick) || landed;
-
-        const DamageChannel ch = static_cast<DamageChannel>(h.channel);
+        const LandCtx land{&grid, particles, &stack.layer(layer).gravity(), stainOf, tick, boi};
 
         if (h.onVictim && victim != entt::null) {
-            DamageResult r = apply_damage(reg, pool, victim, h.dmg, ch, h.source,
-                                          &grid, particles,
-                                          &stack.layer(layer).gravity(), 0u, stainOf, tick);
+            const Landing l = act_land(reg, pool, h.action, victim, h.dmg, h.source, land);
+            landed = l.effects;
+            const DamageResult& r = l.dmg;
             if (r.hit) {
                 landed = true;
                 boi_hit(h.source, victim);
@@ -1433,9 +1450,9 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                                      entt::to_integral(h.proj)));
                 landed = true;
             } else {
-                DamageResult r = apply_damage(reg, pool, h.other, h.dmg, ch, h.source,
-                                              &grid, particles,
-                                              &stack.layer(layer).gravity(), 0u, stainOf, tick);
+                const Landing l = act_land(reg, pool, h.action, h.other, h.dmg, h.source, land);
+                landed = l.effects;
+                const DamageResult& r = l.dmg;
             if (r.hit) {
                 landed = true;
                 boi_hit(h.source, h.other);
@@ -1573,7 +1590,6 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
         vec3 dir;
         std::int16_t dmg;
         float speedMps;
-        std::uint8_t channel;  // DamageChannel, как в строке `RangedDef`
     };
     static thread_local std::vector<Shot> shots;
     shots.clear();
@@ -1705,8 +1721,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                                fwd.z + rt.z * ox + ud.z * oy};
                 shots.push_back(Shot{shooter, eye, dir,
                                      static_cast<std::int16_t>(def->dmg),
-                                     proj_speed_mps(def->projSpeedDmps),
-                                     def->channel});
+                                     proj_speed_mps(def->projSpeedDmps)});
             }
 
             // ONE noise per trigger pull, not per pellet. [noise.h]
@@ -1723,7 +1738,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
     // Фаза 2 — вид закрыт, рождать можно.
     for (const Shot& sh : shots)
         spawn_projectile_dir(reg, layer, sh.eye, sh.dir, sh.dmg, sh.speedMps,
-                             sh.shooter, sh.channel);
+                             sh.shooter, kActShoot);
     return fired;
 }
 
@@ -1793,7 +1808,7 @@ std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
                       static_cast<PropId>(def->thrownPropId),
                       proj_speed_mps(def->projSpeedDmps), thrower,
                       static_cast<std::uint16_t>(def->fuseDs) * 100u, tick,
-                      def->channel);
+                      static_cast<std::uint8_t>(kActionChannel[kActHurl]));
         ++pr.shots;
         ++thrown;
     }
@@ -1976,9 +1991,10 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                 continue;
             }
 
-            const DamageResult r = apply_damage(reg, pool, best, swingDmg,
-                                                DamageChannel::Kinetic, self, grid,
-                                                particles, gravity, 0u, stain, tick);
+            const DamageResult r =
+                act_land(reg, pool, kActSwing, best, swingDmg, self,
+                         LandCtx{grid, particles, gravity, stain, tick, boi})
+                    .dmg;
             if (r.lethal)
                 if (PlayerMelee* pm = reg.try_get<PlayerMelee>(self)) ++pm->kills;
             if (note != nullptr) {

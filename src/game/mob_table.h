@@ -1,11 +1,10 @@
 #pragma once
 
-#include "game/effect_table.h"
+#include "game/action_table.h"
 #include "game/mob_kind.h"
 #include "game/proj_speed.h"
 
 #include <array>
-#include <span>
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
@@ -32,6 +31,9 @@ constexpr bool has_flag(std::uint32_t set, AiFlag bit) noexcept {
 enum class MobPackMode : std::uint8_t { Loner = 0, Crowd, Territorial, Roamer, Count };
 
 enum class ProjType : std::uint8_t { Bullet = 0, Web, Grenade, Count };
+
+inline constexpr std::size_t kMobActsMax = 3;
+inline constexpr ActionId kNoMobAct = static_cast<ActionId>(kActionCount);
 
 enum class FloorBit : std::uint8_t {
     ZMinus50 = 1u << 0,
@@ -67,6 +69,7 @@ struct MobDef {
     // Граммы, как у пропов и предметов: u32 вмещает от патрона до кабины лифта
     std::uint32_t massG;           // 36
     std::uint8_t lootProfile;      // 40
+    ActionId acts[kMobActsMax];    // 41  строки actions.csv по имени, хвост — kNoMobAct
 };
 static_assert(sizeof(MobDef) == 44, "MobDef must stay a tight 44-byte row");
 static_assert(offsetof(MobDef, massG) == 36 && offsetof(MobDef, lootProfile) == 40,
@@ -83,13 +86,10 @@ extern const std::array<MobDef, kMobKindCount> kMobTable;
 // stays pointer-free and trivially serializable.
 extern const std::array<const char*, kMobKindCount> kMobNames;
 
-extern const std::array<std::uint16_t, kMobKindCount + 1> kMobHitEffectAt;
-extern const EffectId kMobHitEffectList[];
-
-inline std::span<const EffectId> mob_hit_effects(std::uint8_t kind) {
-    if (kind >= kMobKindCount) return {};
-    return {kMobHitEffectList + kMobHitEffectAt[kind],
-            static_cast<std::size_t>(kMobHitEffectAt[kind + 1u] - kMobHitEffectAt[kind])};
+inline ActionId mob_act(const MobDef& d, ActDelivery v) {
+    for (const ActionId a : d.acts)
+        if (a < kActionCount && kActionDelivery[a] == v) return a;
+    return kNoMobAct;
 }
 
 inline const MobDef& mob_def(MobKind k) {

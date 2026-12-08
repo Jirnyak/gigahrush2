@@ -169,8 +169,10 @@ static void test_action_break_is_one_door() {
     CHECK((kActionBreakMask[kActReload] & kBreakTarget) == 0);
     CHECK((kActionBreakMask[kActShot] & kBreakTarget) != 0);
     CHECK(kActionBreakMask[kActMaul] == kBreakLock);
+    bool allLock = true;
     for (std::size_t i = 0; i < kActionCount; ++i)
-        CHECK((kActionBreakMask[i] & kBreakLock) != 0);
+        allLock = allLock && (kActionBreakMask[i] & kBreakLock) != 0;
+    CHECK(allLock);
 
     Acting a{};
     CHECK(act_start(a, kActReload, carry(100), 10u));

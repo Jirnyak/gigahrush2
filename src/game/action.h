@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <type_traits>
 
 #include "core/tick.h"
@@ -113,6 +114,13 @@ struct ActCarrier {
     ItemId item = kInvalidItem;
     bool right = false;
 };
+
+inline std::span<const EffectId> act_effects(ActionId id) {
+    if (id >= kActionCount) return {};
+    std::size_t n = 0;
+    while (n < kActionEffectsMax && kActionEffects[id][n] != kNoEffect) ++n;
+    return {kActionEffects[id], n};
+}
 
 struct ActPurse {
     ItemSlot* carrier = nullptr;

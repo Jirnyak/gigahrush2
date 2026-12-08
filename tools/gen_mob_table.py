@@ -125,15 +125,12 @@ def main():
     prof_csv = os.path.join(os.path.dirname(CSV_PATH), "loot_profiles.csv")
     with open(prof_csv, encoding="utf-8", newline="") as fh:
         profile_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
-    effects_csv = os.path.join(os.path.dirname(CSV_PATH), "effects.csv")
-    with open(effects_csv, encoding="utf-8", newline="") as fh:
-        effect_rows = list(csv.DictReader(fh))
-    effect_index = {r["id"].strip(): i for i, r in enumerate(effect_rows)}
-    timed = {r["id"].strip() for r in effect_rows if (r["dur_ms"] or "").strip()}
-    effect_lists = {"hit_effects": ([0], [])}
-    for col in effect_lists:
-        if col not in rows[0]:
-            die("data/mobs.csv has no %r column — the effect lists would vanish silently" % col)
+    actions_csv = os.path.join(os.path.dirname(CSV_PATH), "actions.csv")
+    with open(actions_csv, encoding="utf-8", newline="") as fh:
+        action_rows = list(csv.DictReader(fh))
+    action_index = {r["id"].strip(): i for i, r in enumerate(action_rows)}
+    if "actions" not in rows[0]:
+        die("data/mobs.csv has no 'actions' column — the mob would know no action")
 
     kinds = mob_kind_names(rows, die)
 
@@ -165,7 +162,8 @@ def main():
              u8(ProjType::{proj}),
              {samo}, static_cast<std::uint8_t>({floors}),
              u8(MobPackMode::{pack}), {pmin}, {pmax}, {pspread},
-             {xp}, {massx10}, {loot} }},"""
+             {xp}, {massx10}, {loot},
+             {{{acts}}} }},"""
             .format(
                 idx=i, rid=r["id"],
                 flags=" | ".join(flags) if flags else "0u",
@@ -206,25 +204,13 @@ def main():
                 # неотличима от «никто не заполнил». Умолчание 10 эталона
                 # (`?? 10`) стоит в каждой строке явно.
                 xp=fixed(r.get("xp") or "", 1, "xp", i, 1, 65535),
-                loot=loot_profile(r, i, profile_index)))
+                loot=loot_profile(r, i, profile_index),
+                acts=mob_actions(r, i, action_rows, action_index)))
         names.append("    %s," % cpp_string(r["name_ru"]))
         # Latin console token: the CSV id lowercased. ASCII by construction (the
         # id column doubles as the enumerator map key), so a console can match it
         # without any Cyrillic input; parallel to kMobTable like kMobNames.
         tokens.append("    %s," % cpp_string(r["id"].lower()))
-        for col, (at, flat) in effect_lists.items():
-            text = (r.get(col) or "").strip()
-            names_ = [t.strip() for t in text.split("|")] if text else []
-            for t in names_:
-                if t not in effect_index:
-                    die("row %d (%s): %s %r is not an id in data/effects.csv"
-                        % (i, r["id"], col, t))
-                if t not in timed:
-                    die("row %d (%s): %s %r has no window — a hit or an aura lays a "
-                        "timed effect, a standing one is held by its source"
-                        % (i, r["id"], col, t))
-                flat.append("    %d,  // %s -> %s" % (effect_index[t], r["id"], t))
-            at.append(at[-1] + len(names_))
 
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(HEADER)
@@ -237,19 +223,50 @@ def main():
         fh.write("const std::array<const char*, kMobKindCount> kMobTokens = {{\n")
         fh.write("\n".join(tokens))
         fh.write("\n}};\n\n")
-        for col, cname in (("hit_effects", "Hit"),):
-            at, flat = effect_lists[col]
-            fh.write("const std::array<std::uint16_t, kMobKindCount + 1> kMob%sEffectAt = {{\n" % cname)
-            fh.write("    " + ", ".join(str(x) for x in at))
-            fh.write("\n}};\n\n")
-            fh.write("const EffectId kMob%sEffectList[] = {\n" % cname)
-            fh.write("\n".join(flat) if flat else "    kNoEffect,  // пустой список")
-            fh.write("\n};\n\n")
         fh.write(FOOTER)
     write_kind_header(kinds)
 
     sys.stderr.write("gen_mob_table: wrote %d rows to %s and %s\n"
                      % (len(rows), OUT_PATH, OUT_KIND_H))
+
+
+MOB_ACTS_MAX = 3
+# ИИ моба читает две доставки: контакт (удар вплотную) и снаряд (выстрел из полосы)
+MOB_DELIVERIES = ("contact", "projectile")
+
+
+def mob_actions(r, i, action_rows, action_index):
+    text = (r.get("actions") or "").strip()
+    names = [t.strip() for t in text.split("|")] if text else []
+    if not names:
+        die("row %d (%s): actions пусто — моб без строки действия не бьёт и не стреляет"
+            % (i, r["id"]))
+    if len(names) > MOB_ACTS_MAX:
+        die("row %d (%s): строк действий %d > %d" % (i, r["id"], len(names), MOB_ACTS_MAX))
+    seen = {}
+    for t in names:
+        if t not in action_index:
+            die("row %d (%s): action %r — не id строки data/actions.csv" % (i, r["id"], t))
+        a = action_rows[action_index[t]]
+        if a["slot"].strip() != "body":
+            die("row %d (%s): action %r в слоте %r — окно моба живёт в теле"
+                % (i, r["id"], t, a["slot"].strip()))
+        if (a["cost"] or "").strip():
+            die("row %d (%s): action %r с ценой %r — моб не несёт носителя"
+                % (i, r["id"], t, a["cost"].strip()))
+        d = a["delivery"].strip()
+        if d not in MOB_DELIVERIES:
+            die("row %d (%s): action %r с доставкой %r — ИИ моба знает %s"
+                % (i, r["id"], t, d, "|".join(MOB_DELIVERIES)))
+        if d in seen:
+            die("row %d (%s): две строки доставки %r (%s, %s) — развилка без правила"
+                % (i, r["id"], d, seen[d], t))
+        seen[d] = t
+    if ("projectile" in seen) != (r["is_ranged"] == "1"):
+        die("row %d (%s): is_ranged=%s, а строка доставки projectile %s"
+            % (i, r["id"], r["is_ranged"], "есть" if "projectile" in seen else "нет"))
+    cells = [str(action_index[t]) for t in names] + ["kNoMobAct"] * (MOB_ACTS_MAX - len(names))
+    return ", ".join(cells)
 
 
 def mob_kind_names(rows, die):

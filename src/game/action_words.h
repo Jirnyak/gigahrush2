@@ -17,4 +17,12 @@ enum class ActPose : std::uint8_t {
 };
 inline constexpr std::size_t kActPoseCount = static_cast<std::size_t>(ActPose::Count);
 
+enum class ActDelivery : std::uint8_t {
+    Self,
+    Contact,
+    Projectile,
+    Throw,
+    Count
+};
+
 }

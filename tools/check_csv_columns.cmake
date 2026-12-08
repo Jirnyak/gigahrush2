@@ -246,7 +246,7 @@ set(GIGA_CSV_COLUMNS
     "craft_axes.csv:name_ru:LIVE:kCraftAxisNames"
     "craft_axes.csv:price_rub:LIVE:kCraftAxisPrice"
     "craft_axes.csv:note:GEN:вывод цены оси — комментарий строки, в код не идёт"
-    # --- data/actions.csv: 9 столбцов (CANON S22 + S24, дверь Д1, цена и поза М3) -
+    # --- data/actions.csv: 12 столбцов (CANON S22 + S24, дверь Д1, М3: цена, поза, доставка, канал, эффекты)
     "effects.csv:id:LIVE:kEffectIds"
     "effects.csv:name:LIVE:kEffectNames"
     "effects.csv:quantity:LIVE:pct_of"
@@ -320,6 +320,9 @@ set(GIGA_CSV_COLUMNS
     "actions.csv:break_mask:LIVE:kActionBreakMask"
     "actions.csv:cost:LIVE:kActionCost"
     "actions.csv:pose:LIVE:kActionPose"
+    "actions.csv:delivery:LIVE:kActionDelivery"
+    "actions.csv:channel:LIVE:kActionChannel"
+    "actions.csv:effects:LIVE:kActionEffects"
     "actions.csv:note:GEN:провенанс строки — комментарий у константы в заголовке"
     # --- data/look_rules.csv: 9 столбцов (И5в+г, 2026-12-01) ---------------
     "look_rules.csv:kind:LIVE:.ruleKind"

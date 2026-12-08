@@ -5265,14 +5265,17 @@ int main(int argc, char** argv) {
                         shotActionConsumed = true;
                     } else if (!shotActionConsumed && shotAction == "effekt" &&
                                shotFramesSeen >= 450) {
+                        auto hitFx = [](std::uint8_t k) -> std::span<const game::EffectId> {
+                            if (k >= game::kMobKindCount) return {};
+                            return game::act_effects(game::mob_act(
+                                game::kMobTable[k], game::ActDelivery::Projectile));
+                        };
                         std::uint8_t kind = 0;
-                        while (kind < game::kMobKindCount &&
-                               game::mob_hit_effects(kind).empty())
-                            ++kind;
+                        while (kind < game::kMobKindCount && hitFx(kind).empty()) ++kind;
                         std::uint32_t bodies = 0;
                         for (auto re : reg.view<game::NpcRef, Transform>()) {
                             if (reg.get<Transform>(re).layer != activeLayer) continue;
-                            for (const game::EffectId id : game::mob_hit_effects(kind))
+                            for (const game::EffectId id : hitFx(kind))
                                 (void)game::effect_apply(reg, re, id, simTick);
                             ++bodies;
                         }
@@ -5280,7 +5283,7 @@ int main(int argc, char** argv) {
                                      "[эффект] ПРИБОР: эффекты удара строки моба %u (%zu шт.) "
                                      "на %u тел слоя, носитель камеры среди них\n",
                                      static_cast<unsigned>(kind),
-                                     game::mob_hit_effects(kind).size(), bodies);
+                                     hitFx(kind).size(), bodies);
                         shotActionConsumed = true;
                     } else if (!shotActionConsumed && shotAction == "zamok" &&
                                shotFramesSeen >= 450 && reg.valid(player)) {
@@ -7707,7 +7710,7 @@ int main(int argc, char** argv) {
                                    pool, bus, activeLayer, simTick,
                                    &particleBursts,
                                    &stack.layer(activeLayer).gravity(),
-                                   &woundStain);
+                                   &woundStain, &boiWindow);
                 const std::uint32_t propDetachedBeforeShots =
                     bus.cycle_count(game::EventType::PropDetached);
                 meleeHits += game::projectile_step(
@@ -7960,6 +7963,7 @@ int main(int argc, char** argv) {
                                  boiWindow.swings, feudPairs,
                                  feudPairsBase, bc.offended, bc.foeIsOffender,
                                  boiWindow.turned);
+                    game::boi_channel_print(boiWindow, simTick, currentFloor);
                     boiWindow = game::BoiTally{};
                 }
                 if (healWanted) {

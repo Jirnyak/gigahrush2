@@ -2439,7 +2439,7 @@ static void test_projectile_air_drag() {
 
     const float v0 = 100.0f;
     spawn_projectile_dir(reg, layer, vec3{40.0f, 40.0f, 40.0f},
-                         vec3{1.0f, 0.0f, 0.0f}, 10, v0, entt::null);
+                         vec3{1.0f, 0.0f, 0.0f}, 10, v0, entt::null, kActShoot);
     Entity p = entt::null;
     for (auto e : reg.view<const Projectile>()) p = e;
     CHECK(reg.valid(p));
@@ -2586,7 +2586,7 @@ static void test_player_shoots() {
         // (a) A shot fired through the real spawner does NOT hit its shooter —
         //     because it is not born touching it, not because it remembers it.
         spawn_projectile(reg, layer, gt.pos, vec3{gt.pos.x + 20.0f, gt.pos.y, gt.pos.z},
-                         50, 60.0f, gunner,
+                         50, 60.0f, gunner, kActShot,
                          static_cast<std::uint8_t>(ProjType::Bullet));
         for (int i = 0; i < 30; ++i)
             projectile_step(reg, pool, bus, stack, layer, dt,
@@ -2601,7 +2601,7 @@ static void test_player_shoots() {
         reg.emplace<Transform>(shot, pt);
         reg.emplace<Velocity>(shot, Velocity{vec3{0.0f, 0.0f, 0.0f}});
         reg.emplace<AABB>(shot, AABB{vec3{0.1f, 0.1f, 0.1f}});
-        reg.emplace<Projectile>(shot, Projectile{gunner, 50, kProjTtlMs});
+        reg.emplace<Projectile>(shot, Projectile{gunner, 50, kProjTtlMs, 0, kActShot});
         for (int i = 0; i < 4 && reg.valid(shot); ++i)
             projectile_step(reg, pool, bus, stack, layer, dt,
                             980u + static_cast<std::uint64_t>(i));
@@ -2621,7 +2621,7 @@ static void test_player_shoots() {
         reg.emplace<Transform>(mShot, mp);
         reg.emplace<Velocity>(mShot, Velocity{vec3{0.0f, 0.0f, 0.0f}});
         reg.emplace<AABB>(mShot, AABB{vec3{0.1f, 0.1f, 0.1f}});
-        reg.emplace<Projectile>(mShot, Projectile{gunner, 50, kProjTtlMs});
+        reg.emplace<Projectile>(mShot, Projectile{gunner, 50, kProjTtlMs, 0, kActShot});
         for (int i = 0; i < 4 && reg.valid(mShot); ++i)
             projectile_step(reg, pool, bus, stack, layer, dt,
                             1100u + static_cast<std::uint64_t>(i));
@@ -2645,7 +2645,7 @@ static void test_player_shoots() {
         reg.emplace<Transform>(pShot, pp);
         reg.emplace<Velocity>(pShot, Velocity{vec3{0.0f, 0.0f, 0.0f}});
         reg.emplace<AABB>(pShot, AABB{vec3{0.1f, 0.1f, 0.1f}});
-        reg.emplace<Projectile>(pShot, Projectile{gunner, 20, kProjTtlMs});
+        reg.emplace<Projectile>(pShot, Projectile{gunner, 20, kProjTtlMs, 0, kActShot});
         for (int i = 0; i < 4 && reg.valid(pShot); ++i)
             projectile_step(reg, pool, bus, stack, layer, dt,
                             1200u + static_cast<std::uint64_t>(i));
@@ -2677,7 +2677,7 @@ static void test_player_shoots() {
             const CameraTag& wc = r.get<CameraTag>(who);
             const vec3 eye = wt.pos + wc.eyeOffset;
             spawn_projectile_dir(r, layer, eye, vec3{0.0f, 0.0f, -1.0f}, 20,
-                                 315.0f, who, 0);
+                                 315.0f, who, kActShoot);
             int born = 0;
             for (auto pe : r.view<const Projectile, const Transform>()) {
                 const vec3& q = r.get<const Transform>(pe).pos;
@@ -2705,7 +2705,7 @@ static void test_player_shoots() {
         r.emplace<Transform>(own, ot);
         r.emplace<Velocity>(own, Velocity{vec3{0.0f, 0.0f, 0.0f}});
         r.emplace<AABB>(own, AABB{vec3{0.1f, 0.1f, 0.1f}});
-        r.emplace<Projectile>(own, Projectile{me, 40, kProjTtlMs});
+        r.emplace<Projectile>(own, Projectile{me, 40, kProjTtlMs, 0, kActShot});
         const std::int16_t hp0 = p.hp(id);
         for (int i = 0; i < 4 && r.valid(own); ++i)
             projectile_step(r, p, bus, stack, layer, dt,
@@ -2765,7 +2765,7 @@ static void test_lob_isotropy() {
         reg.emplace<Transform>(target, tt);
         reg.emplace<MobRef>(target, MobRef{0, 1, 4000, 4000});
 
-        spawn_projectile(reg, layer, st.pos, tt.pos, 50, 14.0f, shooter,
+        spawn_projectile(reg, layer, st.pos, tt.pos, 50, 14.0f, shooter, kActShot,
                          static_cast<std::uint8_t>(ProjType::Bullet),
                          &stack.layer(layer).gravity());
 
@@ -2787,8 +2787,8 @@ static void test_lob_isotropy() {
         Registry a, b;
         const vec3 from{44.0f, 44.0f, 44.0f};
         const vec3 to{56.0f, 44.0f, 46.0f};
-        spawn_projectile(a, layer, from, to, 50, 60.0f, entt::null, 0, nullptr);
-        spawn_projectile(b, layer, from, to, 50, 60.0f, entt::null, 0,
+        spawn_projectile(a, layer, from, to, 50, 60.0f, entt::null, kActShot, 0, nullptr);
+        spawn_projectile(b, layer, from, to, 50, 60.0f, entt::null, kActShot, 0,
                          &stack.layer(layer).gravity());
         vec3 va{0, 0, 0}, vb{0, 0, 0}, pa{0, 0, 0}, pb{0, 0, 0};
         for (auto e : a.view<const Velocity, const Transform>()) {

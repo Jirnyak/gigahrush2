@@ -529,7 +529,7 @@ static void test_projectile_one_integrator() {
     const float want = speed * static_cast<float>(ticks) * kSimDt;
     auto shoot = [&]() {
         spawn_projectile_dir(reg, layer, vec3{40.0f, 40.0f, 40.0f}, vec3{1.0f, 0.0f, 0.0f},
-                             10, speed, entt::null);
+                             10, speed, entt::null, kActShoot);
         Entity p = entt::null;
         for (const Entity e : reg.view<Projectile>()) p = e;
         return p;

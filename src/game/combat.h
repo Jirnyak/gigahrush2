@@ -71,8 +71,7 @@ struct Projectile {
     std::int16_t dmg = 0;
     std::uint16_t ttlMs = 0;      // hard bound, so a stray shot cannot live forever
     std::uint8_t proj = 0;
-    std::uint8_t channel = static_cast<std::uint8_t>(DamageChannel::Kinetic);
-    std::uint8_t hitKind = 0xFF;
+    ActionId action = static_cast<ActionId>(kActionCount);
 };
 
 // body_mass_kg взрослого 1.75 м: 22 · 1.75² = 67.4 кг
@@ -102,6 +101,9 @@ struct BoiTally {
     std::uint32_t hitsProp = 0;
     std::uint32_t swings = 0;
     std::uint32_t turned = 0;
+    std::int32_t dmg[kDamageChannels] = {};
+    std::int32_t blocked[kDamageChannels] = {};
+    std::uint32_t effects = 0;
 };
 
 // тик полем: команда чужого тика не исполняется — вселённое тело не наследует зажатый спуск
@@ -196,6 +198,25 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
 
 float armour_keep(const Registry& reg, Entity target, DamageChannel ch);
 
+struct LandCtx {
+    const MacroGrid* grid = nullptr;
+    ParticleBurstQueue* particles = nullptr;
+    const GravityField* gravity = nullptr;
+    const StainSink* stain = nullptr;
+    std::uint64_t tick = kNoTick;
+    BoiTally* boi = nullptr;
+};
+
+struct Landing {
+    DamageResult dmg;
+    bool effects = false;
+};
+
+Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity target,
+                 std::int16_t raw, Entity source, const LandCtx& c);
+
+void boi_channel_print(const BoiTally& b, std::uint64_t tick, int floor);
+
 std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                               NpcPool& pool, EventBus& bus,
                               std::uint64_t tick, NoiseField* noise = nullptr,
@@ -232,18 +253,18 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              LayerId layer, std::uint64_t tick,
                              ParticleBurstQueue* particles = nullptr,
                              const GravityField* gravity = nullptr,
-                             const StainSink* stain = nullptr);
+                             const StainSink* stain = nullptr,
+                             BoiTally* boi = nullptr);
 
 void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
                       const vec3& to, std::int16_t dmg,
-                      float speedMps, Entity source,
+                      float speedMps, Entity source, ActionId action,
                       std::uint8_t projType,
                       const GravityField* gravity = nullptr);
 
 void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
                           const vec3& dir, std::int16_t dmg,
-                          float speedMps, Entity source,
-                          std::uint8_t channel = 0);
+                          float speedMps, Entity source, ActionId action);
 
 Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
                      const vec3& dir, PropId prop,

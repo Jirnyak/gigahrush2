@@ -1,11 +1,15 @@
-id,name,slot,verb,dur_ms,break_mask,cost,pose,note
-shoot,выстрел,hand,,0,hand|lock,charge,shoot,темп СВОЕЙ руки из weapons_ranged.csv × анкета (AGI); контакт в начале окна — пуля уходит сразу
-reload,перезарядка,hand,,0,hand|lock,fill,reload,"длина из reload_s строки оружия; магазин в заряде ствола набивается контактом в конце окна, обрыв — патроны в сумке"
-hurl,бросок,hand,,0,hand|lock,carrier,hurl,"темп руки из cooldown_s строки метательного; заряд уходит сразу. Id НЕ `throw`: строковый литерал id попадает в сгенерированный заголовок, а текстовый гейт source_rules справедливо видит там запрещённое ключевое слово"
-swing,замах,hand,,0,hand|lock,charge,swing,рукопашная любого тела — длина из cooldown_s weapons_melee.csv × анкета (AGI/STR)
-maul,удар,body,,0,lock,,maul,мобий контакт — длина из attack_cd_s строки моба
-shot,выстрел издали,body,,0,target|lock,,shot,"мобий выстрел — ОКНО = виндап+кулдаун, КОНТАКТНЫЙ КАДР = виндап (windup_s); уход цели из полосы рвёт замах до контакта"
-rest,сон,body,sleep,30000,leave|hurt|lock,carrier,,"деяние нужды над предложением места (S24) — длина АВТОРСКАЯ здесь: носителя-оружия у неё нет. Порядок четырёх длин — из прозы: сон длиннее трапезы, трапеза длиннее питья"
-meal,трапеза,body,eat,8000,leave|hurt|lock,carrier,,"дефолт трапезы от места без предмета; укорочено с 20000 до 8000 (быстрее, но дольше питья 5000 и != 11250 хлеба)"
-sip,питьё,body,drink,5000,leave|hurt|lock,carrier,,самое короткое деяние нужды — им и мерят живой цикл на прогоне в 700 кадров (окно обязано закрыться внутри 6 с сима)
-relief,облегчение,body,toilet,25000,leave|hurt|lock,carrier,,"осознанное опорожнение ВСЕГО давления где бы тело ни стояло (закон клавиши P владельца 2026-08-28 — на любое тело, CANON S27.1); место решает только лужу, уместность судит свидетель (S19). Невольный слив на капе — клок (needs_advance), окна у него нет"
+id,name,slot,verb,dur_ms,break_mask,cost,pose,delivery,channel,effects,note
+shoot,выстрел,hand,,0,hand|lock,charge,shoot,projectile,kinetic,,темп СВОЕЙ руки из weapons_ranged.csv × анкета (AGI); контакт в начале окна — пуля уходит сразу
+reload,перезарядка,hand,,0,hand|lock,fill,reload,self,,,"длина из reload_s строки оружия; магазин в заряде ствола набивается контактом в конце окна, обрыв — патроны в сумке"
+hurl,бросок,hand,,0,hand|lock,carrier,hurl,throw,kinetic,,"темп руки из cooldown_s строки метательного; заряд уходит сразу. Id НЕ `throw`: строковый литерал id попадает в сгенерированный заголовок, а текстовый гейт source_rules справедливо видит там запрещённое ключевое слово"
+swing,замах,hand,,0,hand|lock,charge,swing,contact,kinetic,,рукопашная любого тела — длина из cooldown_s weapons_melee.csv × анкета (AGI/STR)
+maul,удар,body,,0,lock,,maul,contact,kinetic,,мобий контакт — длина из attack_cd_s строки моба
+shot,выстрел издали,body,,0,target|lock,,shot,projectile,kinetic,,"мобий выстрел — ОКНО = виндап+кулдаун, КОНТАКТНЫЙ КАДР = виндап (windup_s); уход цели из полосы рвёт замах до контакта"
+rest,сон,body,sleep,30000,leave|hurt|lock,carrier,,self,,,"деяние нужды над предложением места (S24) — длина АВТОРСКАЯ здесь: носителя-оружия у неё нет. Порядок четырёх длин — из прозы: сон длиннее трапезы, трапеза длиннее питья"
+meal,трапеза,body,eat,8000,leave|hurt|lock,carrier,,self,,,"дефолт трапезы от места без предмета; укорочено с 20000 до 8000 (быстрее, но дольше питья 5000 и != 11250 хлеба)"
+sip,питьё,body,drink,5000,leave|hurt|lock,carrier,,self,,,самое короткое деяние нужды — им и мерят живой цикл на прогоне в 700 кадров (окно обязано закрыться внутри 6 с сима)
+relief,облегчение,body,toilet,25000,leave|hurt|lock,carrier,,self,,,"осознанное опорожнение ВСЕГО давления где бы тело ни стояло (закон клавиши P владельца 2026-08-28 — на любое тело, CANON S27.1); место решает только лужу, уместность судит свидетель (S19). Невольный слив на капе — клок (needs_advance), окна у него нет"
+spit_web,плевок паутиной,body,,0,target|lock,,shot,projectile,kinetic,web_root|web,снаряд моба: урона нет (dmg строки моба 0) — корень и замедление
+spit_slime,плевок слизью,body,,0,target|lock,,shot,projectile,kinetic,black_slime,снаряд моба: урон строки моба и вязкая слизь
+shot_clause,залп параграфов,body,,0,target|lock,,shot,projectile,kinetic,clause_scatter,снаряд моба: урон строки моба и сбой прицела
+shot_idol,канцелярский залп,body,,0,target|lock,,shot,projectile,kinetic,idol_burden|idol_tremor,снаряд моба: урон строки моба — оцепенение и сбой прицела

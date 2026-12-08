@@ -7,6 +7,9 @@ namespace eventsweb {
 
 // The one authored web row, and the row index the whole web half depends on.
 constexpr std::size_t kWebRow = static_cast<std::size_t>(MobKind::Paupsina);
+inline std::span<const EffectId> web_fx() {
+    return act_effects(mob_act(kMobTable[kWebRow], ActDelivery::Projectile));
+}
 
 Entity place_mob(Registry& reg, LayerId layer, MobKind kind, const vec3& at,
                  float metres, Entity foe) {
@@ -111,8 +114,8 @@ static void test_eventsweb_all() {
             CHECK(p.dmg == 0);        // control, not damage
             const Renderable& rr = reg.get<const Renderable>(shot);
             CHECK(!(rr.color.x == 1.00f && rr.color.y == 0.95f));
-            CHECK(p.hitKind == kWebRow);
-            CHECK(!mob_hit_effects(p.hitKind).empty());
+            CHECK(p.action == mob_act(kMobTable[kWebRow], ActDelivery::Projectile));
+            CHECK(!act_effects(p.action).empty());
         }
 
         const std::int16_t hp0 = pool.hp(pid);
@@ -135,7 +138,7 @@ static void test_eventsweb_all() {
         CHECK(slowed < spitter);
 
         std::uint64_t end = 0;
-        for (const EffectId id : mob_hit_effects(kWebRow))
+        for (const EffectId id : web_fx())
             if (reg.get<const EffectSlots>(player).until[id] > end)
                 end = reg.get<const EffectSlots>(player).until[id];
         CHECK(body_quantity(reg, player, Quantity::Speed, end - 1) < 1.0f);
@@ -192,7 +195,7 @@ static void test_eventsweb_all() {
         pool.hp(pid) = 100;
         pool.max_hp(pid) = 100;
         Entity me = embody_as_player(reg, pool, pid, layer);
-        const std::span<const EffectId> web = mob_hit_effects(kWebRow);
+        const std::span<const EffectId> web = web_fx();
         EffectId slowRow = kNoEffect;
         for (const EffectId id : web)
             if (kEffectTable[id].op == EffectOp::Pct) slowRow = id;

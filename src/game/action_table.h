@@ -19,6 +19,8 @@
 #include <cstdint>
 
 #include "game/action_words.h"
+#include "game/damage_channel.h"
+#include "game/effect_table.h"
 #include "game/verb_table.h" // VerbId / kVerbCount — словарь S12.3, не литерал
 
 namespace giga::game {
@@ -38,8 +40,12 @@ inline constexpr ActionId kActRest = 6;  // деяние нужды над пр�
 inline constexpr ActionId kActMeal = 7;  // дефолт трапезы от места без предмета; укорочено с 20000 до 8000 (быстрее, но дольше питья 5000 и != 11250 хлеба)
 inline constexpr ActionId kActSip = 8;  // самое короткое деяние нужды — им и мерят живой цикл на прогоне в 700 кадров (окно обязано закрыться внутри 6 с сима)
 inline constexpr ActionId kActRelief = 9;  // осознанное опорожнение ВСЕГО давления где бы тело ни стояло (закон клавиши P владельца 2026-08-28 — на любое тело, CANON S27.1); место решает только лужу, уместность судит свидетель (S19). Невольный слив на капе — клок (needs_advance), окна у него нет
+inline constexpr ActionId kActSpitWeb = 10;  // снаряд моба: урона нет (dmg строки моба 0) — корень и замедление
+inline constexpr ActionId kActSpitSlime = 11;  // снаряд моба: урон строки моба и вязкая слизь
+inline constexpr ActionId kActShotClause = 12;  // снаряд моба: урон строки моба и сбой прицела
+inline constexpr ActionId kActShotIdol = 13;  // снаряд моба: урон строки моба — оцепенение и сбой прицела
 
-inline constexpr std::size_t kActionCount = 10;
+inline constexpr std::size_t kActionCount = 14;
 
 // ПРИЧИНЫ ОБРЫВА — словарь из генератора, не вторая копия в C++.
 // hand: смена предмета в руке — ствол сменили, перезарядка этой руки незаконна
@@ -66,6 +72,10 @@ inline constexpr std::uint8_t kActionBreakMask[kActionCount] = {
     0x1C,  // meal
     0x1C,  // sip
     0x1C,  // relief
+    0x12,  // spit_web
+    0x12,  // spit_slime
+    0x12,  // shot_clause
+    0x12,  // shot_idol
 };
 
 // ЗАЧЕМ ЭТО ДЕЛАЮТ — глагол строки (S12.3). kVerbCount = «ни за чем»:
@@ -81,6 +91,10 @@ inline constexpr VerbId kActionVerb[kActionCount] = {
     1,  // meal: eat
     2,  // sip: drink
     3,  // relief: toilet
+    21,  // spit_web: —
+    21,  // spit_slime: —
+    21,  // shot_clause: —
+    21,  // shot_idol: —
 };
 
 // ОБРАТНЫЙ ИНДЕКС: какое действие утоляет глагол. kActionCount =
@@ -93,23 +107,23 @@ inline constexpr ActionId kVerbAction[kVerbCount] = {
     7,  // eat: meal
     8,  // drink: sip
     9,  // toilet: relief
-    10,  // work: —
-    10,  // heal: —
-    10,  // trade: —
-    10,  // store: —
-    10,  // social: —
-    10,  // shelter: —
-    10,  // patrol: —
-    10,  // wander: —
-    10,  // nest: —
-    10,  // hunt: —
-    10,  // haul: —
-    10,  // profit: —
-    10,  // strike: —
-    10,  // kill: —
-    10,  // rob: —
-    10,  // craft: —
-    10,  // fulfil: —
+    14,  // work: —
+    14,  // heal: —
+    14,  // trade: —
+    14,  // store: —
+    14,  // social: —
+    14,  // shelter: —
+    14,  // patrol: —
+    14,  // wander: —
+    14,  // nest: —
+    14,  // hunt: —
+    14,  // haul: —
+    14,  // profit: —
+    14,  // strike: —
+    14,  // kill: —
+    14,  // rob: —
+    14,  // craft: —
+    14,  // fulfil: —
 };
 
 // СЛОТ ОКНА: true — рука носителя (какая — говорит носитель), false —
@@ -125,6 +139,10 @@ inline constexpr bool kActionInHand[kActionCount] = {
     false,  // meal
     false,  // sip
     false,  // relief
+    false,  // spit_web
+    false,  // spit_slime
+    false,  // shot_clause
+    false,  // shot_idol
 };
 
 // ДЛИНА ОКНА В АВТОРСКИХ МС, если носитель своей не дал. 0 = «длину
@@ -140,6 +158,10 @@ inline constexpr std::uint32_t kActionDurMs[kActionCount] = {
     8000,  // meal
     5000,  // sip
     25000,  // relief
+    0,  // spit_web
+    0,  // spit_slime
+    0,  // shot_clause
+    0,  // shot_idol
 };
 
 // ЦЕНА СТРОКИ — платит дверь act_start (charge, carrier) и контакт
@@ -162,6 +184,10 @@ inline constexpr ActCost kActionCost[kActionCount] = {
     ActCost::Carrier,  // meal
     ActCost::Carrier,  // sip
     ActCost::Carrier,  // relief
+    ActCost::Free,  // spit_web
+    ActCost::Free,  // spit_slime
+    ActCost::Free,  // shot_clause
+    ActCost::Free,  // shot_idol
 };
 
 // ПОЗА ОКНА — словарь ActPose; Count = поза глагола строки (kVerbPoses).
@@ -176,6 +202,65 @@ inline constexpr ActPose kActionPose[kActionCount] = {
     ActPose::Count,  // meal
     ActPose::Count,  // sip
     ActPose::Count,  // relief
+    ActPose::Shot,  // spit_web
+    ActPose::Shot,  // spit_slime
+    ActPose::Shot,  // shot_clause
+    ActPose::Shot,  // shot_idol
+};
+
+// ДОСТАВКА — словарь ActDelivery: куда ложится контакт строки.
+inline constexpr ActDelivery kActionDelivery[kActionCount] = {
+    ActDelivery::Projectile,  // shoot
+    ActDelivery::Self,  // reload
+    ActDelivery::Throw,  // hurl
+    ActDelivery::Contact,  // swing
+    ActDelivery::Contact,  // maul
+    ActDelivery::Projectile,  // shot
+    ActDelivery::Self,  // rest
+    ActDelivery::Self,  // meal
+    ActDelivery::Self,  // sip
+    ActDelivery::Self,  // relief
+    ActDelivery::Projectile,  // spit_web
+    ActDelivery::Projectile,  // spit_slime
+    ActDelivery::Projectile,  // shot_clause
+    ActDelivery::Projectile,  // shot_idol
+};
+
+// КАНАЛ УРОНА контакта строки; Count = строка урона не несёт (на себя).
+inline constexpr DamageChannel kActionChannel[kActionCount] = {
+    DamageChannel::Kinetic,  // shoot
+    DamageChannel::Count,  // reload
+    DamageChannel::Kinetic,  // hurl
+    DamageChannel::Kinetic,  // swing
+    DamageChannel::Kinetic,  // maul
+    DamageChannel::Kinetic,  // shot
+    DamageChannel::Count,  // rest
+    DamageChannel::Count,  // meal
+    DamageChannel::Count,  // sip
+    DamageChannel::Count,  // relief
+    DamageChannel::Kinetic,  // spit_web
+    DamageChannel::Kinetic,  // spit_slime
+    DamageChannel::Kinetic,  // shot_clause
+    DamageChannel::Kinetic,  // shot_idol
+};
+
+// ЭФФЕКТЫ КОНТАКТА — строки effects.csv по имени, хвост — kNoEffect.
+inline constexpr std::size_t kActionEffectsMax = 3;
+inline constexpr EffectId kActionEffects[kActionCount][kActionEffectsMax] = {
+    {kNoEffect, kNoEffect, kNoEffect},  // shoot: —
+    {kNoEffect, kNoEffect, kNoEffect},  // reload: —
+    {kNoEffect, kNoEffect, kNoEffect},  // hurl: —
+    {kNoEffect, kNoEffect, kNoEffect},  // swing: —
+    {kNoEffect, kNoEffect, kNoEffect},  // maul: —
+    {kNoEffect, kNoEffect, kNoEffect},  // shot: —
+    {kNoEffect, kNoEffect, kNoEffect},  // rest: —
+    {kNoEffect, kNoEffect, kNoEffect},  // meal: —
+    {kNoEffect, kNoEffect, kNoEffect},  // sip: —
+    {kNoEffect, kNoEffect, kNoEffect},  // relief: —
+    {0, 1, kNoEffect},  // spit_web: web_root, web
+    {4, kNoEffect, kNoEffect},  // spit_slime: black_slime
+    {5, kNoEffect, kNoEffect},  // shot_clause: clause_scatter
+    {6, 7, kNoEffect},  // shot_idol: idol_burden, idol_tremor
 };
 
 // CSV tokens — для отладочного вывода и сверок соседних генераторов.
@@ -190,6 +275,10 @@ inline constexpr const char* kActionIds[kActionCount] = {
     "meal",
     "sip",
     "relief",
+    "spit_web",
+    "spit_slime",
+    "shot_clause",
+    "shot_idol",
 };
 
 // Display names — текст для человека, никогда не ключ поиска (S13.9).
@@ -204,6 +293,10 @@ inline constexpr const char* kActionNames[kActionCount] = {
     "трапеза",
     "питьё",
     "облегчение",
+    "плевок паутиной",
+    "плевок слизью",
+    "залп параграфов",
+    "канцелярский залп",
 };
 
 } // namespace giga::game
