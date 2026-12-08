@@ -299,14 +299,14 @@ static void test_unstick_from_solid() {
 
     const vec3 sp = reg.get<Transform>(sunk).pos;
     CHECK(!aabb_overlaps_solid(w, sp, half));             // за один тик
-    CHECK(std::fabs(sp.z - (floorTop + half.z - 0.2f + kVoxelSize)) < 1e-4f); // вверх на атом
+    CHECK(std::fabs(sp.z - (floorTop + half.z + kContactSkin)) < 1e-4f); // вверх ровно на глубину
     CHECK(std::fabs(sp.x - 10.5f * kCellSize) < 1e-6f);   // не вбок
-    // Стена: выскальзывает на атом за тик, ПРОЧЬ от стены (−x), за два тика.
+    // Стена: не дальше атома за тик, ПРОЧЬ от стены (−x), за два тика.
     CHECK(aabb_overlaps_solid(w, reg.get<Transform>(side).pos, half));
     physics_step(reg, stack, kSimDt);
     const vec3 wp = reg.get<Transform>(side).pos;
     CHECK(!aabb_overlaps_solid(w, wp, half));
-    CHECK(std::fabs(wp.x - (sideAt.x - 2.0f * kVoxelSize)) < 1e-4f);
+    CHECK(std::fabs(wp.x - (sideAt.x - 0.3f - kContactSkin)) < 1e-4f);
     const Transform& dt = reg.get<Transform>(deep);
     CHECK(dt.pos.x == deepAt.x && dt.pos.y == deepAt.y && dt.pos.z == deepAt.z);
     CHECK(reg.get<Velocity>(deep).v.z == 0.0f);          // не копит падение

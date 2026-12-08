@@ -246,70 +246,50 @@ std::uint8_t ledge_atoms(const World& w, const vec3& pos, const vec3& half,
     return 0;
 }
 
-static bool atom_solid_at(const MacroGrid& g, const vec3& p) {
-    const int cx = static_cast<int>(std::floor(p.x / kCellSize));
-    const int cy = static_cast<int>(std::floor(p.y / kCellSize));
-    const int cz = static_cast<int>(std::floor(p.z / kCellSize));
-    auto sub = [](float v, int c) {
-        const int s = static_cast<int>(
-            std::floor((v - static_cast<float>(c) * kCellSize) / kVoxelSize));
-        return std::clamp(s, 0, kSubDim - 1);
-    };
-    const int bit = sub_bit(sub(p.x, cx), sub(p.y, cy), sub(p.z, cz));
-    const std::size_t ci =
-        macro_index(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz));
-    const SubMask* pin = g.pinned(ci);
-    return g.masks()[ci].test(bit) || (pin != nullptr && pin->test(bit));
-}
-
-enum class Unstick : std::uint8_t { Slid, Stuck };
 constexpr int kUnstickMaxAtoms = 8;  // выход не дальше 2 м — габарит тела в рост
 
-Unstick unstick_step(const World& w, vec3& pos, const vec3& half,
-                     const vec3& up) {
-    constexpr float kProbeFrac = 0.9f; // точка — на 0.9 полугабарита от центра
-    const MacroGrid& g = w.grid();
-    float dir[3] = {0.0f, 0.0f, 0.0f};
-    bool anyFree = false;
-    for (int axis = 0; axis < 3; ++axis) {
-        const float h = axis == 0 ? half.x : axis == 1 ? half.y : half.z;
-        for (int sgn = -1; sgn <= 1; sgn += 2) {
-            vec3 p = pos;
-            const float d = static_cast<float>(sgn) * kProbeFrac * h;
-            if (axis == 0) p.x += d; else if (axis == 1) p.y += d; else p.z += d;
-            if (atom_solid_at(g, p)) continue;
-            anyFree = true;
-            dir[axis] += static_cast<float>(sgn);
-        }
-    }
-    if (!anyFree) return Unstick::Stuck;
-    // Главная ось суммы; поровну (свободны обе стороны оси) — ось «вверх».
-    int best = -1;
-    float bestMag = 0.0f;
-    for (int axis = 0; axis < 3; ++axis)
-        if (std::fabs(dir[axis]) > bestMag) {
-            bestMag = std::fabs(dir[axis]);
-            best = axis;
-        }
-    vec3 step{0.0f, 0.0f, 0.0f};
-    if (best >= 0) {
-        const float sgn = dir[best] > 0.0f ? 1.0f : -1.0f;
-        if (best == 0) step.x = sgn; else if (best == 1) step.y = sgn; else step.z = sgn;
-    } else {
-        step = up;  // свободные точки уравновесились — выходим против тяжести
-    }
-    // Выход не дальше габарита: точка может торчать в узкий канал стены — тело поползло бы сквозь твердь
-    const float hAlong = std::fabs(step.x) * half.x + std::fabs(step.y) * half.y +
-                         std::fabs(step.z) * half.z;
+float unstick_exit(const World& w, const vec3& pos, const vec3& half, int comp,
+                   float sgn, float best) {
+    const float h = axis_of(half, comp);
+    const float trailing = axis_of(pos, comp) - sgn * h;
+    const float cut = std::floor(trailing / kVoxelSize) * kVoxelSize;
+    const float first = sgn > 0.0f ? cut + kVoxelSize - trailing : trailing - cut;
+    // Выход не дальше габарита: тонкий канал внутри стены тянул бы тело сквозь твердь
     const int reach = std::clamp(
-        static_cast<int>(std::ceil(2.0f * hAlong / kVoxelSize)), 1, kUnstickMaxAtoms);
-    for (int k = 1; k <= reach; ++k)
-        if (!aabb_overlaps_solid(w, pos + step * (static_cast<float>(k) * kVoxelSize),
-                                 half)) {
-            pos = pos + step * kVoxelSize;  // выскальзывает на атом за тик
-            return Unstick::Slid;
+        static_cast<int>(std::ceil(2.0f * h / kVoxelSize)), 1, kUnstickMaxAtoms);
+    for (int k = 0; k < reach; ++k) {
+        const float t = first + static_cast<float>(k) * kVoxelSize + kContactSkin;
+        if (t >= best) break;
+        vec3 p = pos;
+        (comp == 0 ? p.x : comp == 1 ? p.y : p.z) += sgn * t;
+        if (!aabb_overlaps_solid(w, p, half)) return t;
+    }
+    return best;
+}
+
+void unstick_step(const World& w, vec3& pos, const vec3& half, const vec3& up) {
+    int upComp = 0;
+    for (int c = 1; c < 3; ++c)
+        if (std::fabs(axis_of(up, c)) > std::fabs(axis_of(up, upComp))) upComp = c;
+    const float upSign = axis_of(up, upComp) >= 0.0f ? 1.0f : -1.0f;
+    const int comps[3] = {upComp, (upComp + 1) % 3, (upComp + 2) % 3};
+    constexpr float kNone = static_cast<float>(kUnstickMaxAtoms + 1) * kVoxelSize;
+    float best = kNone;
+    int bestComp = upComp;
+    float bestSgn = upSign;
+    for (int i = 0; i < 6; ++i) {
+        const int comp = comps[i / 2];
+        const float sgn = (i % 2 == 0 ? 1.0f : -1.0f) * (comp == upComp ? upSign : 1.0f);
+        const float t = unstick_exit(w, pos, half, comp, sgn, best);
+        if (t < best) {
+            best = t;
+            bestComp = comp;
+            bestSgn = sgn;
         }
-    return Unstick::Stuck;
+    }
+    if (best >= kNone) return;
+    (bestComp == 0 ? pos.x : bestComp == 1 ? pos.y : pos.z) +=
+        bestSgn * std::min(best, kVoxelSize);
 }
 
 } // namespace
@@ -351,17 +331,14 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
             vec3 half = reg.all_of<AABB>(e) ? reg.get<AABB>(e).half
                                             : vec3{0.4f, 0.4f, 0.4f};
 
-            // ВЫТАЛКИВАНИЕ ИЗ ТВЕРДИ — раз в тик, до хода (закон выше, O(1)).
             if (s == 0 && aabb_overlaps_solid(w, tr.pos, half)) {
                 const vec3 gHere = w.gravity().at(tr.pos);
                 const float g2 = dot(gHere, gHere);
                 const vec3 upHere = g2 > 1e-8f ? gHere * (-1.0f / std::sqrt(g2))
                                                : vec3{0.0f, 0.0f, 1.0f};
-                // Пока тело в тверди, ход и падение не копятся: выскальзывает
-                // на атом за тик или стоит (застряло), sweep этого тика не нужен.
-                (void)unstick_step(w, tr.pos, half, upHere);
+                unstick_step(w, tr.pos, half, upHere);
                 tr.pos = wrap_pos(tr.pos, kWorldExtent);
-                vel.v = vec3{0.0f, 0.0f, 0.0f};
+                vel.v = vec3{0.0f, 0.0f, 0.0f}; // в тверди падение копилось бы и выстрелило телом на выходе
                 continue;
             }
 

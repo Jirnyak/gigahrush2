@@ -1126,7 +1126,7 @@ void fully_solid_neighbourhood_fails_loudly() {
     CHECK(!strict.ok);
 }
 
-void a_body_in_solid_never_moves_again() {
+void a_body_straddling_a_wall_slides_out() {
     LevelStack stack;
     const LayerId layer = stack.push_layer();
     gen_residential(stack.layer(layer), -26);
@@ -1145,14 +1145,13 @@ void a_body_in_solid_never_moves_again() {
     reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
 
     const vec3 before = reg.get<Transform>(e).pos;
+    CHECK(aabb_overlaps_solid(stack.layer(layer), before, kBodyHalf));
     for (int i = 0; i < kSimHz; ++i) physics_step(reg, stack, kSimDt);   // one second
     const vec3 after = reg.get<Transform>(e).pos;
-    CHECK(std::fabs(after.x - before.x) < 1e-6f);
-    CHECK(std::fabs(after.y - before.y) < 1e-6f);
-    CHECK(std::fabs(after.z - before.z) < 1e-6f);
-    CHECK(aabb_overlaps_solid(stack.layer(layer), after, kBodyHalf));
+    CHECK(!aabb_overlaps_solid(stack.layer(layer), after, kBodyHalf));
+    CHECK(std::hypot(after.x - before.x, after.y - before.y) <=
+          2.0f * kBodyHalf.x + kContactSkin);
 
-    // Now the fix, through the entry point an arrival would call.
     const PlacedCell moved = place_body_safely(reg, stack.layer(layer), e);
     CHECK(moved.ok);
     CHECK(moved.moved);
@@ -2510,7 +2509,7 @@ static void test_saveload_all() {
     saveload_test::arrival_cell_is_often_a_wall();
     saveload_test::solid_cell_resolves_to_a_standable_neighbour();
     saveload_test::fully_solid_neighbourhood_fails_loudly();
-    saveload_test::a_body_in_solid_never_moves_again();
+    saveload_test::a_body_straddling_a_wall_slides_out();
     saveload_test::placement_writes_the_body_or_nothing();
     saveload_test::support_gap_follows_the_gravity_frame();
     saveload_test::snapshot_restores_the_row_not_the_body();

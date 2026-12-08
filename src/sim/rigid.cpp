@@ -10,6 +10,7 @@
 #include "ecs/components.h"
 #include "sim/cell_bins.h"
 #include "sim/drag.h"
+#include "sim/physics.h"
 #include "sim/presence.h"
 #include "world/destruct.h"
 #include "world/material_props.h"
@@ -519,7 +520,9 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         auto& vP = view.get<Velocity>(ep);
         auto& trG = reg.get<Transform>(eg);
         auto& vG = reg.get<Velocity>(eg);
-        const AgentForm ag = agent_form(reg.get<AABB>(eg).half);
+        const vec3 halfG = reg.get<AABB>(eg).half;
+        const World* wG = stack.valid(trG.layer) ? &stack.layer(trG.layer) : nullptr;
+        const AgentForm ag = agent_form(halfG);
         const vec3 dPG = wrap_delta3(trP.pos, trG.pos, kWorldExtent);
         const float bound = rb.radius + ag.bound;
         if (dot(dPG, dPG) >= bound * bound) return;
@@ -556,8 +559,20 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 rb.touchedTick = true;
                 const float invSum = rb.invMass + invMassG;
                 if (invSum > 1e-9f) {
-                    trP.pos += n * (-depth * (rb.invMass / invSum));
-                    trG.pos += n * (depth * (invMassG / invSum));
+                    vec3 pushP = n * (-depth * (rb.invMass / invSum));
+                    const vec3 pushG = n * (depth * (invMassG / invSum));
+                    // Агента у стены держит стена: сдвиг позицией в твердь — вход, из которого его выбивает рывком
+                    for (int c = 0; c < 3; ++c) {
+                        const float dc = c == 0 ? pushG.x : c == 1 ? pushG.y : pushG.z;
+                        if (dc == 0.0f) continue;
+                        vec3 to = trG.pos;
+                        (c == 0 ? to.x : c == 1 ? to.y : to.z) += dc;
+                        if (wG == nullptr || !aabb_overlaps_solid(*wG, to, halfG))
+                            trG.pos = to;
+                        else if (rb.invMass > 0.0f)
+                            (c == 0 ? pushP.x : c == 1 ? pushP.y : pushP.z) -= dc;
+                    }
+                    trP.pos += pushP;
                     moved = true;
                 }
                 const vec3 rcP = offP + n * rP;
