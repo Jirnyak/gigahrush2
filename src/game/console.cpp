@@ -20,6 +20,7 @@
 #include "game/floor_registry.h"
 #include "game/floor_spec.h"
 #include "game/growth.h"
+#include "game/look.h"
 #include "game/loot.h"
 #include "game/mob_spawn.h"
 #include "game/mob_table.h"
@@ -29,6 +30,7 @@
 #include "game/prop_table.h"
 #include "game/rpg.h"
 #include "sim/camera.h"
+#include "sim/physics.h"
 #include "sim/rigid.h"
 #include "core/rng.h"
 #include "core/text.h"
@@ -852,16 +854,18 @@ bool cmd_carry(ConsoleContext& ctx, int argc, const char* const* argv,
     const GravityFrame gf = ctx.stack != nullptr && ctx.stack->valid(pl)
                                 ? steer_frame_of(&ctx.stack->layer(pl).gravity())
                                 : GravityFrame{};
-    vec3 fwd = carrier_frame(*ctx.ecs, ctx.player, gf).fwd;
+    const BodyFrame bf = carrier_frame(*ctx.ecs, ctx.player, gf);
+    const Look* lk = ctx.ecs->try_get<const Look>(ctx.player);
     // бросок по взгляду с наклоном, а не по кадру тела: вверх кинуть тоже надо
-    if (const auto* cam = ctx.ecs->try_get<CameraTag>(ctx.player))
-        fwd = camera_forward(cam->yaw, cam->pitch, gf);
+    const vec3 fwd = lk != nullptr ? normalize(lk->dir) : bf.fwd;
     const std::uint32_t thrown =
         drop_carried(*ctx.ecs, ctx.player, fwd, throwSpeed);
     if (thrown > 0) {
         if (out && cap)
-            std::snprintf(out, cap, "carry: threw %u at %.1f m/s", thrown,
-                          static_cast<double>(throwSpeed));
+            std::snprintf(out, cap, "carry: threw %u at %.1f m/s, по взгляду: перёд %.2f верх %.2f",
+                          thrown, static_cast<double>(throwSpeed),
+                          static_cast<double>(dot(fwd, bf.fwd)),
+                          static_cast<double>(dot(fwd, bf.up)));
         return true;
     }
     // ПРОП ЗАНИМАЕТ РУКУ (two-hands.md): свободна = ни экипировки, ни уже
@@ -1541,15 +1545,31 @@ bool cmd_pos(ConsoleContext& ctx, int, const char* const*, char* out, std::size_
     const BodyFrame f = carrier_frame(reg, ctx.player, gf);
     for (auto ce : reg.view<const CarriedBy, const Transform>()) {
         if (reg.get<const CarriedBy>(ce).carrier != ctx.player) continue;
-        const vec3 d = wrap_delta3(tr.pos, reg.get<const Transform>(ce).pos, kWorldExtent);
+        const Transform& ct = reg.get<const Transform>(ce);
+        const vec3 d = wrap_delta3(tr.pos, ct.pos, kWorldExtent);
+        int inSolid = 0, atoms = 0;
+        const ContactForm* cf = reg.try_get<const ContactForm>(ce);
+        const RigidBody* crb = reg.try_get<const RigidBody>(ce);
+        if (cf != nullptr && crb != nullptr && ctx.stack != nullptr &&
+            ctx.stack->valid(ct.layer)) {
+            atoms = cf->count;
+            for (int i = 0; i < cf->count; ++i) {
+                // вписанный куб сферы: считается только атом, вошедший в твердь, а не коснувшийся её
+                const float h = cf->r[i] * 0.57735f;
+                if (aabb_overlaps_solid(ctx.stack->layer(ct.layer),
+                                        ct.pos + quat_rotate(crb->q, cf->off[i]),
+                                        vec3{h, h, h}))
+                    ++inSolid;
+            }
+        }
         const std::size_t len = std::strlen(out);
         if (len + 1 >= cap) break;
         std::snprintf(out + len, cap - len,
-                      " | ноша (%s): перёд %.2f лево %.2f верх %.2f м",
+                      " | ноша (%s): перёд %.2f лево %.2f верх %.2f м, в тверди %d из %d атомов",
                       reg.get<const CarriedBy>(ce).hand != 0 ? "ПКМ" : "ЛКМ",
                       static_cast<double>(dot(d, f.fwd)),
                       static_cast<double>(dot(d, f.left)),
-                      static_cast<double>(dot(d, f.up)));
+                      static_cast<double>(dot(d, f.up)), inSolid, atoms);
     }
     return true;
 }
