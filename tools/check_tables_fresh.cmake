@@ -81,7 +81,7 @@ file(COPY ${_csvs} DESTINATION "${GIGA_TMP}/data")
 # S28.5): части .glb, looks.csv и PNG атласов/масок (И5в). .blend не нужны.
 file(GLOB_RECURSE _models RELATIVE "${GIGA_ROOT}"
      "${GIGA_ROOT}/assets/models/*.glb" "${GIGA_ROOT}/assets/models/*.csv"
-     "${GIGA_ROOT}/assets/models/*.png")
+     "${GIGA_ROOT}/assets/models/*.png" "${GIGA_ROOT}/data/sounds/*.wav")
 foreach(_m IN LISTS _models)
     get_filename_component(_md "${_m}" DIRECTORY)
     file(COPY "${GIGA_ROOT}/${_m}" DESTINATION "${GIGA_TMP}/${_md}")

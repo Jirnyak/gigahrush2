@@ -24,6 +24,11 @@ inline constexpr float kBasisBandHiHz = 16000.0f;
 static_assert(kAudioBlockFrames % kBasisHop == 0);
 
 inline constexpr std::uint8_t kNoSound = game::kSoundCount;
+// 64 = the 32 live sines of a frame plus a free slot for each, so a fading track never blocks a birth
+inline constexpr int kClipSlots = 2 * kBasisSines;
+inline constexpr int kVoiceSlots = kClipSlots;
+static_assert(kVoiceSlots >= game::kSoundPartialMax);
+inline constexpr std::uint32_t kNoClip = 0xFFFFFFFFu;
 
 struct AcousticEval {
     vec3 apparentPos{0.0f, 0.0f, 0.0f};
@@ -45,14 +50,15 @@ struct SpatialVoice {
     std::uint32_t serial = 0;
     std::uint32_t ageSamples = 0;
     std::uint32_t totalSamples = 0;
+    std::uint32_t clip = kNoClip;
     std::uint8_t row = kNoSound;
     bool active = false;
     float gainL = 0.0f;
     float gainR = 0.0f;
     float band[kBasisBands]{};
-    float phase[game::kSoundPartialMax]{};
-    float lastL[game::kSoundPartialMax]{};
-    float lastR[game::kSoundPartialMax]{};
+    float phase[kVoiceSlots]{};
+    float lastL[kVoiceSlots]{};
+    float lastR[kVoiceSlots]{};
 };
 
 struct AudioConfig {

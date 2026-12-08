@@ -76,6 +76,10 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
     сноса токена не перемерены — нужен прогон.
 24. Члены СРЕДА, ФОРМА, НАРОД предложения комнаты (CANON S12.4) не построены — живо на `origin/main`:
     (`src/game/room_supply.h:13-16` — только `supply_add_item`, `supply_add_interact`).
+58. Поиск каталога данных — три кода одного закона: `resolve_texture_dir@src/render/material_textures.cpp`,
+    `resolve_sound_dir@src/audio/audio_system.cpp` (ЗВ3а, 2026-12-08), `resolve_shader_dir@src/app/main.cpp`;
+    и две копии `fs_path_from_utf8`/`fopen_utf8` (`src/app/app_paths.h`, `src/render/render_io.h`). Одна дверь
+    «каталог `data/<имя>` рядом с бинарником или от рабочего» — при распиле оболочки после спринта.
 
 ## Р4. Изотропия и физика
 

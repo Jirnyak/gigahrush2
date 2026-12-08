@@ -25,6 +25,10 @@ src/game/noise.h; имя в CSV — перечислитель в snake_case, в
     radius_m  — радиус, м, > 0;
     life_ms   — жизнь шума, мс, 1..65535;
     severity  — тяжесть, 0..kNoiseSeverityMax;
+    file      — дубли звука через пробел, путь от data/sounds/ (`[a-z0-9_]` и `/`,
+                `.wav`), до kSoundTakeMax = 4 (договор сдачи — 2–3 дубля, четвёртый —
+                запас); голос берёт один дубль на раз; пусто —
+                звучит синтез строки; нет файла на диске — отказ генерации;
     f0_hz     — основная частота, Гц, > 0;
     partials  — обертоны через пробел, `кратность:вес:спад_мс`, до
                 kSoundPartialMax; пусто — звук из одного шума;
@@ -44,10 +48,12 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "sounds.csv")
 NOISE_H = os.path.join(REPO, "src", "game", "noise.h")
+SOUND_DIR = os.path.join(REPO, "data", "sounds")
 OUT_PATH = os.path.join(REPO, "src", "game", "sound_table.h")
-COLUMNS = ["id", "kind", "radius_m", "life_ms", "severity", "f0_hz", "partials",
+COLUMNS = ["id", "kind", "radius_m", "life_ms", "severity", "file", "f0_hz", "partials",
            "glide", "noise", "noise_decay_ms", "len_ms", "note"]
 PARTIAL_MAX = 8
+TAKE_MAX = 4
 AUDIBLE_TOP_HZ = 20000.0
 
 
@@ -112,6 +118,21 @@ def parse_partials(rid, text, f0, glide):
     return out
 
 
+def parse_takes(rid, text):
+    out = []
+    for name in text.split():
+        if not re.fullmatch(r"[a-z0-9_]+(/[a-z0-9_]+)*\.wav", name):
+            die("%s: file %r must be `[a-z0-9_]` path parts ending in .wav" % (rid, name))
+        if name in out:
+            die("%s: take %r listed twice" % (rid, name))
+        if not os.path.isfile(os.path.join(SOUND_DIR, *name.split("/"))):
+            die("%s: data/sounds/%s does not exist" % (rid, name))
+        out.append(name)
+    if len(out) > TAKE_MAX:
+        die("%s: %d takes, kSoundTakeMax is %d" % (rid, len(out), TAKE_MAX))
+    return out
+
+
 def main():
     text = open(NOISE_H, encoding="utf-8").read()
     kinds = noise_kinds(text)
@@ -154,6 +175,7 @@ def main():
             die("%s: life_ms %d outside 1..65535 (u16)" % (rid, life))
         if not 0 <= sev <= sev_max:
             die("%s: severity %d outside 0..%d" % (rid, sev, sev_max))
+        takes = parse_takes(rid, r["file"])
         try:
             f0 = float(r["f0_hz"])
             glide = float(r["glide"])
@@ -177,7 +199,7 @@ def main():
             die("%s: no partials and no noise — the row is silent" % rid)
         timbre = (fnum(f0), fnum(glide), fnum(noise), fnum(ndecay), length, partials)
         out.append((rid, camel(rid), kind, kinds[kind], repr(radius), life, sev,
-                    r["note"].strip().replace("*/", "* /"), timbre))
+                    r["note"].strip().replace("*/", "* /"), timbre, takes))
     if len(out) >= 255:
         die("%d rows do not fit the u8 row of Noise (255 is the sentinel)" % len(out))
 
@@ -194,9 +216,10 @@ namespace giga::game {
 
 inline constexpr std::uint8_t kSoundCount = %du;
 inline constexpr std::uint8_t kSoundPartialMax = %du;
+inline constexpr std::uint8_t kSoundTakeMax = %du;
 
 enum class SoundRow : std::uint8_t {
-""" % (len(out), PARTIAL_MAX))
+""" % (len(out), PARTIAL_MAX, TAKE_MAX))
         for o in out:
             fh.write("    %s,\n" % o[1])
         fh.write("""    Count
@@ -214,6 +237,8 @@ struct SoundDef {
     std::uint16_t lifeMs;
     std::uint8_t severity;
     std::uint8_t kind;
+    std::uint8_t takeCount;
+    const char* take[kSoundTakeMax];
     float f0Hz;
     float glide;
     float noiseRms;
@@ -225,14 +250,15 @@ struct SoundDef {
 
 inline constexpr SoundDef kSoundDefs[kSoundCount] = {
 """)
-        for (rid, _, kind, kidx, radius, life, sev, note, timbre) in out:
+        for (rid, _, kind, kidx, radius, life, sev, note, timbre, takes) in out:
             f0, glide, noise, ndecay, length, partials = timbre
             plist = ", ".join("{%s, %s, %s}" % (fnum(m), fnum(w), fnum(d))
                               for (m, w, d) in partials)
+            tlist = ", ".join("\"%s\"" % t for t in takes)
             fh.write("    // %s: %s\n" % (kind, note))
-            fh.write("    {\"%s\", %sf, %du, %du, %du, %s, %s, %s, %s, %du, %du, {%s}},\n"
-                     % (rid, radius, life, sev, kidx, f0, glide, noise, ndecay, length,
-                        len(partials), plist))
+            fh.write("    {\"%s\", %sf, %du, %du, %du, %du, {%s}, %s, %s, %s, %s, %du, %du, {%s}},\n"
+                     % (rid, radius, life, sev, kidx, len(takes), tlist, f0, glide, noise,
+                        ndecay, length, len(partials), plist))
         fh.write("""};
 
 inline const SoundDef& sound_def(SoundRow r) {

@@ -7,8 +7,8 @@ namespace giga::audio {
 
 namespace {
 
-constexpr int kPartials = game::kSoundPartialMax;
 constexpr float kInvSampleRate = 1.0f / kAudioSampleRate;
+static_assert(kMaxSpatialVoices * kVoiceSlots <= 0x10000, "order_ indexes candidates in u16");
 // 2^14 samples = 30 decay constants of the lowest band stage (48 Hz, Q 1.71)
 constexpr int kBandImpulseSamples = 1 << 14;
 // two equal stages give -3 dB on the band edge when each has Q = sqrt(sqrt(2) - 1) / edge
@@ -41,7 +41,11 @@ void add_sine(float* outL, float* outR, float freqHz, float& phase, float fromL,
 
 }
 
-AudioMixer::AudioMixer() {
+AudioMixer::AudioMixer()
+    : voices_(std::make_unique<SpatialVoice[]>(kMaxSpatialVoices)),
+      cand_(std::make_unique<Candidate[]>(kCandidates)),
+      picked_(std::make_unique<bool[]>(kCandidates)),
+      order_(std::make_unique<std::uint16_t[]>(kCandidates)) {
     init_bands();
     reset();
 }
@@ -133,10 +137,30 @@ int AudioMixer::play_spatial_sound(std::uint8_t row, const vec3& pos, float gain
     v.row = row;
     v.active = true;
     v.serial = ++serial_;
-    const game::SoundDef& snd = game::kSoundDefs[row];
-    v.totalSamples = static_cast<std::uint32_t>(snd.lenMs) *
-                     static_cast<std::uint32_t>(kAudioSampleRate / 1000.0f);
+    if (takeCount_[row] > 0) {
+        std::uint32_t pick = v.serial;
+        const BasisClip& c = take_[row][splitmix32(pick) % takeCount_[row]];
+        v.clip = c.first;
+        v.totalSamples = (c.frames - 1) * kBasisHop;
+    } else {
+        const game::SoundDef& snd = game::kSoundDefs[row];
+        v.totalSamples = static_cast<std::uint32_t>(snd.lenMs) *
+                         static_cast<std::uint32_t>(kAudioSampleRate / 1000.0f);
+    }
     return bestSlot;
+}
+
+BasisTranscodeStats AudioMixer::load_take(std::uint8_t row, const float* pcm,
+                                          std::size_t samples) {
+    if (row >= game::kSoundCount || takeCount_[row] >= game::kSoundTakeMax) return {};
+    const std::size_t first = bank_.size();
+    const BasisTranscodeStats st = basis_transcode(pcm, samples, bank_);
+    if (st.frames < 2) {
+        bank_.resize(first);
+        return {};
+    }
+    take_[row][takeCount_[row]++] = BasisClip{static_cast<std::uint32_t>(first), st.frames};
+    return st;
 }
 
 float AudioMixer::band_gain_at(const float* band, float freqHz) const {
@@ -160,11 +184,51 @@ void AudioMixer::render_hop() {
     float crossStart[kBasisBands]{};
     int nc = 0;
 
+    const auto add_noise = [&](const SpatialVoice& v, int b, float end, float start) {
+        const float eL = end * v.gainL;
+        const float eR = end * v.gainR;
+        powL[b] += eL * eL;
+        powR[b] += eR * eR;
+        crossEnd[b] += eL * eR;
+        const float sL = start * v.gainL;
+        const float sR = start * v.gainR;
+        startL[b] += sL * sL;
+        startR[b] += sR * sR;
+        crossStart[b] += sL * sR;
+    };
+
     for (int i = 0; i < kMaxSpatialVoices; ++i) {
         SpatialVoice& v = voices_[i];
         if (!v.active) continue;
-        const game::SoundDef& snd = game::kSoundDefs[v.row];
         const bool first = v.ageSamples == 0;
+        if (v.clip != kNoClip) {
+            const std::uint32_t h = v.ageSamples / kBasisHop;
+            const BasisFrame& from = bank_[v.clip + h];
+            const BasisFrame& to = bank_[v.clip + h + 1];
+            for (int s = 0; s < kClipSlots; ++s) {
+                const int ci = i * kVoiceSlots + s;
+                Candidate& c = cand_[ci];
+                c.freq = to.freq[s];
+                const float a1 = to.amp[s];
+                const float a0 = first ? from.amp[s] : 0.0f;
+                if (!(a1 > 0.0f || a0 > 0.0f)) {
+                    c.aL = c.aR = c.a0L = c.a0R = 0.0f;
+                    continue;
+                }
+                const float g = v.gain * band_gain_at(v.band, c.freq);
+                c.aL = a1 * g * v.gainL;
+                c.aR = a1 * g * v.gainR;
+                c.a0L = a0 * g * v.gainL;
+                c.a0R = a0 * g * v.gainR;
+                order_[nc++] = static_cast<std::uint16_t>(ci);
+            }
+            for (int b = 0; b < kBasisBands; ++b) {
+                const float w = v.gain * v.band[b];
+                add_noise(v, b, to.band[b] * w, first ? from.band[b] * w : 0.0f);
+            }
+            continue;
+        }
+        const game::SoundDef& snd = game::kSoundDefs[v.row];
         const bool last = v.ageSamples + kBasisHop >= v.totalSamples;
         const float tEnd = static_cast<float>(v.ageSamples + kBasisHop) * kInvSampleRate;
         const float tMid = static_cast<float>(v.ageSamples + kBasisHop / 2) * kInvSampleRate;
@@ -172,7 +236,7 @@ void AudioMixer::render_hop() {
             std::pow(snd.glide, std::min(tMid / (static_cast<float>(snd.lenMs) * 0.001f), 1.0f));
         for (int p = 0; p < snd.partialCount; ++p) {
             const game::SoundPartial& sp = snd.partial[p];
-            Candidate& c = cand_[i * kPartials + p];
+            Candidate& c = cand_[i * kVoiceSlots + p];
             c.freq = snd.f0Hz * sp.mult * glide;
             const float amp = sp.weight * v.gain * band_gain_at(v.band, c.freq);
             const float end = last ? 0.0f : amp * std::exp(-tEnd * 1000.0f / sp.decayMs);
@@ -180,7 +244,7 @@ void AudioMixer::render_hop() {
             c.aR = end * v.gainR;
             c.a0L = first ? amp * v.gainL : 0.0f;
             c.a0R = first ? amp * v.gainR : 0.0f;
-            order_[nc++] = static_cast<std::uint16_t>(i * kPartials + p);
+            order_[nc++] = static_cast<std::uint16_t>(i * kVoiceSlots + p);
         }
         if (snd.noiseRms > 0.0f) {
             const float nEnd =
@@ -189,16 +253,7 @@ void AudioMixer::render_hop() {
             const float n0 = first ? snd.noiseRms * v.gain : 0.0f;
             for (int b = 0; b < kBasisBands; ++b) {
                 const float w = bandWhite_[b] * v.band[b];
-                const float eL = nEnd * w * v.gainL;
-                const float eR = nEnd * w * v.gainR;
-                powL[b] += eL * eL;
-                powR[b] += eR * eR;
-                crossEnd[b] += eL * eR;
-                const float sL = n0 * w * v.gainL;
-                const float sR = n0 * w * v.gainR;
-                startL[b] += sL * sL;
-                startR[b] += sR * sR;
-                crossStart[b] += sL * sR;
+                add_noise(v, b, nEnd * w, n0 * w);
             }
         }
     }
@@ -209,18 +264,19 @@ void AudioMixer::render_hop() {
     };
     const int keep = std::min(nc, kBasisSines);
     if (nc > keep)
-        std::nth_element(order_, order_ + keep, order_ + nc,
+        std::nth_element(order_.get(), order_.get() + keep, order_.get() + nc,
                          [&](std::uint16_t a, std::uint16_t b) { return loud(a) > loud(b); });
-    std::fill(std::begin(picked_), std::end(picked_), false);
+    std::fill_n(picked_.get(), kCandidates, false);
     for (int k = 0; k < keep; ++k) picked_[order_[k]] = true;
 
     for (int i = 0; i < kMaxSpatialVoices; ++i) {
         SpatialVoice& v = voices_[i];
         if (!v.active) continue;
-        const game::SoundDef& snd = game::kSoundDefs[v.row];
         const bool first = v.ageSamples == 0;
-        for (int p = 0; p < snd.partialCount; ++p) {
-            const int ci = i * kPartials + p;
+        const int slots =
+            v.clip != kNoClip ? kClipSlots : game::kSoundDefs[v.row].partialCount;
+        for (int p = 0; p < slots; ++p) {
+            const int ci = i * kVoiceSlots + p;
             const Candidate& c = cand_[ci];
             const bool on = picked_[ci];
             const float fromL = on && first ? c.a0L : v.lastL[p];

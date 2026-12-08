@@ -10,6 +10,7 @@ namespace giga::game {
 
 inline constexpr std::uint8_t kSoundCount = 8u;
 inline constexpr std::uint8_t kSoundPartialMax = 8u;
+inline constexpr std::uint8_t kSoundTakeMax = 4u;
 
 enum class SoundRow : std::uint8_t {
     Shot,
@@ -35,6 +36,8 @@ struct SoundDef {
     std::uint16_t lifeMs;
     std::uint8_t severity;
     std::uint8_t kind;
+    std::uint8_t takeCount;
+    const char* take[kSoundTakeMax];
     float f0Hz;
     float glide;
     float noiseRms;
@@ -46,21 +49,21 @@ struct SoundDef {
 
 inline constexpr SoundDef kSoundDefs[kSoundCount] = {
     // weapon_fire: потолок радиуса: ствол выводит свой — 9 м + урон/7 + дробь до 8; тяжесть 3 от 13 м, 4 от 21 м
-    {"shot", 24.0f, 2800u, 2u, 1u, 90.0f, 1.0f, 0.29f, 40.0f, 180u, 2u, {{1.0f, 0.4f, 80.0f}, {2.0f, 0.6f, 3.0f}}},
+    {"shot", 24.0f, 2800u, 2u, 1u, 0u, {}, 90.0f, 1.0f, 0.29f, 40.0f, 180u, 2u, {{1.0f, 0.4f, 80.0f}, {2.0f, 0.6f, 3.0f}}},
     // explosion: потолок радиуса: взрыв слышен на четыре своих радиуса
-    {"blast", 24.0f, 4000u, 5u, 8u, 80.0f, 0.44f, 0.35f, 180.0f, 550u, 1u, {{1.0f, 0.7f, 250.0f}}},
+    {"blast", 24.0f, 4000u, 5u, 8u, 0u, {}, 80.0f, 0.44f, 0.35f, 180.0f, 550u, 1u, {{1.0f, 0.7f, 250.0f}}},
     // footstep: опора радиуса: груз тела растит её множителем
-    {"step", 6.0f, 400u, 1u, 3u, 120.0f, 1.0f, 0.17f, 12.0f, 45u, 1u, {{1.0f, 0.5f, 8.0f}}},
+    {"step", 6.0f, 400u, 1u, 3u, 0u, {}, 120.0f, 1.0f, 0.17f, 12.0f, 45u, 1u, {{1.0f, 0.5f, 8.0f}}},
     // door: дверь открыли или закрыли — рука тела или толпа
-    {"door", 10.0f, 1200u, 2u, 4u, 780.0f, 1.0f, 0.22f, 150.0f, 280u, 1u, {{1.0f, 0.42f, 8.0f}}},
+    {"door", 10.0f, 1200u, 2u, 4u, 0u, {}, 780.0f, 1.0f, 0.22f, 150.0f, 280u, 1u, {{1.0f, 0.42f, 8.0f}}},
     // container: открыли ящик
-    {"crate_open", 7.0f, 2200u, 2u, 5u, 400.0f, 2.5f, 0.0f, 0.0f, 160u, 2u, {{1.0f, 0.3f, 70.0f}, {3.5f, 0.6f, 6.0f}}},
+    {"crate_open", 7.0f, 2200u, 2u, 5u, 0u, {}, 400.0f, 2.5f, 0.0f, 0.0f, 160u, 2u, {{1.0f, 0.3f, 70.0f}, {3.5f, 0.6f, 6.0f}}},
     // body: тело погибло и упало — ровно порог расследования: стоит одного взгляда
-    {"body_fall", 6.0f, 1600u, 2u, 6u, 65.0f, 1.0f, 0.2f, 30.0f, 140u, 1u, {{1.0f, 0.65f, 45.0f}}},
+    {"body_fall", 6.0f, 1600u, 2u, 6u, 0u, {}, 65.0f, 1.0f, 0.2f, 30.0f, 140u, 1u, {{1.0f, 0.65f, 45.0f}}},
     // body: ворошат труп
-    {"corpse_search", 6.0f, 600u, 1u, 6u, 65.0f, 1.0f, 0.2f, 30.0f, 140u, 1u, {{1.0f, 0.65f, 45.0f}}},
+    {"corpse_search", 6.0f, 600u, 1u, 6u, 0u, {}, 65.0f, 1.0f, 0.2f, 30.0f, 140u, 1u, {{1.0f, 0.65f, 45.0f}}},
     // explosion: вырез сферы консолью — громче всего после стрельбы
-    {"carve", 18.0f, 2200u, 4u, 8u, 80.0f, 0.44f, 0.35f, 180.0f, 550u, 1u, {{1.0f, 0.7f, 250.0f}}},
+    {"carve", 18.0f, 2200u, 4u, 8u, 0u, {}, 80.0f, 0.44f, 0.35f, 180.0f, 550u, 1u, {{1.0f, 0.7f, 250.0f}}},
 };
 
 inline const SoundDef& sound_def(SoundRow r) {

@@ -234,6 +234,7 @@ set(GIGA_CSV_COLUMNS
     "sounds.csv:radius_m:LIVE:snd.radius"
     "sounds.csv:life_ms:LIVE:snd.lifeMs"
     "sounds.csv:severity:LIVE:snd.severity"
+    "sounds.csv:file:LIVE:snd.takeCount"
     "sounds.csv:f0_hz:LIVE:snd.f0Hz"
     "sounds.csv:partials:LIVE:snd.partialCount"
     "sounds.csv:glide:LIVE:snd.glide"

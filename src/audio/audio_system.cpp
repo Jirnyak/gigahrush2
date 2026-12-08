@@ -9,8 +9,12 @@
 #include "world/subfield.h"
 #include <SDL3/SDL.h>
 #include <cstdio>
+#include <cstdlib>
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
+#include <string>
+#include <system_error>
 
 namespace giga::audio {
 
@@ -49,8 +53,29 @@ double band_db(const game::SoundEval& ev, float freqHz) {
     return 20.0 * std::log10(static_cast<double>(game::sound_band_gain(ev, freqHz)) + 1e-12);
 }
 
-float noise_gain(const game::Noise& n) {
+float noise_gain(const AudioMixer& m, const game::Noise& n) {
+    if (m.take_count(n.sound) > 0) return 1.0f;
     return std::clamp(static_cast<float>(n.severity) / 5.0f, 0.2f, 1.0f);
+}
+
+bool is_dir(const std::string& utf8) {
+    std::error_code ec;
+    const std::u8string u8(utf8.begin(), utf8.end());
+    return std::filesystem::is_directory(std::filesystem::path(u8), ec);
+}
+
+std::string resolve_sound_dir() {
+    if (const char* env = std::getenv("GIGA_SOUND_DIR"); env && *env && is_dir(env)) return env;
+    if (const char* base = SDL_GetBasePath(); base && *base) {
+        for (const char* rel : {"data/sounds", "../data/sounds"}) {
+            const std::string p = std::string(base) + rel;
+            if (is_dir(p)) return p;
+        }
+    }
+    for (const char* rel : {"data/sounds", "../data/sounds", "../../data/sounds"}) {
+        if (is_dir(rel)) return rel;
+    }
+    return {};
 }
 
 }
@@ -70,6 +95,8 @@ bool AudioSystem::init() {
         return true;
     }
 
+    load_sound_files();
+
     SDL_AudioSpec spec;
     spec.format = SDL_AUDIO_F32;
     spec.channels = kAudioChannels;
@@ -86,6 +113,63 @@ bool AudioSystem::init() {
     deviceOpen_ = true;
     std::fprintf(stderr, "[audio] AudioSystem initialized: 48 kHz stereo 32-bit float, сборка в потоке устройства\n");
     return true;
+}
+
+void AudioSystem::load_sound_files() {
+    int named = 0;
+    for (const game::SoundDef& snd : game::kSoundDefs) named += snd.takeCount;
+    if (named == 0) return;
+    const std::string dir = resolve_sound_dir();
+    if (dir.empty()) {
+        std::fprintf(stderr, "[звук] каталог data/sounds не найден — %d файлов не загружено, "
+                             "звучит синтез строк\n", named);
+        return;
+    }
+    const Uint64 t0 = SDL_GetTicksNS();
+    const SDL_AudioSpec want{SDL_AUDIO_F32, 1, static_cast<int>(kAudioSampleRate)};
+    int loaded = 0;
+    std::uint64_t samples = 0;
+    std::uint64_t dropped = 0;
+    for (std::uint8_t row = 0; row < game::kSoundCount; ++row) {
+        const game::SoundDef& snd = game::kSoundDefs[row];
+        for (int t = 0; t < snd.takeCount; ++t) {
+            const std::string path = dir + "/" + snd.take[t];
+            SDL_AudioSpec spec{};
+            Uint8* wav = nullptr;
+            Uint32 wavLen = 0;
+            if (!SDL_LoadWAV(path.c_str(), &spec, &wav, &wavLen)) {
+                std::fprintf(stderr, "[звук] %s: %s не прочитан: %s\n", snd.id, path.c_str(),
+                             SDL_GetError());
+                continue;
+            }
+            Uint8* pcm = nullptr;
+            int pcmLen = 0;
+            const bool ok = SDL_ConvertAudioSamples(&spec, wav, static_cast<int>(wavLen), &want,
+                                                    &pcm, &pcmLen);
+            SDL_free(wav);
+            if (!ok) {
+                std::fprintf(stderr, "[звук] %s: %s не переведён в моно 48 кГц: %s\n", snd.id,
+                             path.c_str(), SDL_GetError());
+                continue;
+            }
+            const std::size_t n = static_cast<std::size_t>(pcmLen) / sizeof(float);
+            const BasisTranscodeStats st =
+                mixer_.load_take(row, reinterpret_cast<const float*>(pcm), n);
+            SDL_free(pcm);
+            if (st.frames == 0) continue;
+            ++loaded;
+            samples += n;
+            dropped += st.droppedPeaks;
+        }
+    }
+    const double ms = static_cast<double>(SDL_GetTicksNS() - t0) * 1e-6;
+    std::fprintf(stderr,
+                 "[звук] файлов %d из %d, %.1f с звука, кадров базиса %zu (%.1f МиБ), "
+                 "пиков без слота %llu, разложено за %.0f мс\n",
+                 loaded, named, static_cast<double>(samples) / kAudioSampleRate,
+                 mixer_.bank_frames(),
+                 static_cast<double>(mixer_.bank_frames() * sizeof(BasisFrame)) / (1 << 20),
+                 static_cast<unsigned long long>(dropped), ms);
 }
 
 void AudioSystem::shutdown() {
@@ -158,21 +242,22 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
             f.n = n;
             hear(mixer_, game::sound_eval_noise(sf, grid, subMat, n, listenerPos, 1.0f), f.heard);
             const game::SoundEval& ev = f.heard.ev;
-            f.level = heard_level(ev, noise_gain(n), kRefDistanceM, n.radius);
+            f.level = heard_level(ev, noise_gain(mixer_, n), kRefDistanceM, n.radius);
             if (f.level > 0.0f) ++freshCount;
             if (ev.audible && n.sound != static_cast<std::uint8_t>(game::SoundRow::Step))
                 std::fprintf(stderr,
                              "[ухо] %s: прямо %.1f м, путь поля %.1f м, дальность %.0f м, "
-                             "громкость %.3f (сила %.2f), %s, полосы 1 кГц %.0f дБ, 8 кГц %.0f дБ\n",
+                             "громкость %.3f (сила %.2f), %s, %s, полосы 1 кГц %.0f дБ, 8 кГц %.0f дБ\n",
                              game::kSoundDefs[n.sound].id,
                              static_cast<double>(wrap_dist(listenerPos, srcPos, kWorldExtent)),
                              static_cast<double>(ev.effectiveDistM),
                              static_cast<double>(n.radius),
                              static_cast<double>(spatial_distance_gain(ev.effectiveDistM,
                                                                        kRefDistanceM, n.radius) *
-                                                 noise_gain(n)),
-                             static_cast<double>(noise_gain(n)),
+                                                 noise_gain(mixer_, n)),
+                             static_cast<double>(noise_gain(mixer_, n)),
                              ev.viaAir ? "воздух" : (ev.surfaceMassKgM2 > 0.0f ? "стена" : "прямо"),
+                             mixer_.take_count(n.sound) > 0 ? "файл" : "синтез строки",
                              band_db(ev, 1000.0f),
                              band_db(ev, 8000.0f));
         }
@@ -235,7 +320,7 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
     for (std::size_t k = 0; k < freshCount; ++k) {
         const game::Noise& n = fresh[k].n;
         const int slot =
-            mixer_.play_spatial_sound(n.sound, vec3{n.x, n.y, n.z}, noise_gain(n),
+            mixer_.play_spatial_sound(n.sound, vec3{n.x, n.y, n.z}, noise_gain(mixer_, n),
                                       fresh[k].level, kRefDistanceM, n.radius, n.id);
         if (slot >= 0) apply_eval(mixer_.voice(slot), fresh[k].heard, n.radius);
     }

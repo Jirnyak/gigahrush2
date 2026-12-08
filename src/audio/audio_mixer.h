@@ -1,9 +1,11 @@
 #pragma once
 
 #include "audio/audio_types.h"
+#include "audio/basis_transcode.h"
 #include "audio/dsp_math.h"
 #include "audio/synth_geiger.h"
 #include "audio/synth_ambient.h"
+#include <memory>
 
 namespace giga {
 struct CameraBasis;
@@ -39,6 +41,10 @@ public:
 
     float band_centre_hz(int band) const { return bandCentreHz_[band]; }
 
+    BasisTranscodeStats load_take(std::uint8_t row, const float* pcm, std::size_t samples);
+    std::uint8_t take_count(std::uint8_t row) const { return takeCount_[row]; }
+    std::size_t bank_frames() const { return bank_.size(); }
+
 private:
     struct Candidate {
         float freq;
@@ -51,7 +57,7 @@ private:
     AudioConfig config_;
     AudioConfig live_;
     std::uint32_t serial_ = 0;
-    SpatialVoice voices_[kMaxSpatialVoices]{};
+    std::unique_ptr<SpatialVoice[]> voices_;
 
     GeigerSynth geiger_;
     AmbientDroneSynth ambient_;
@@ -67,9 +73,14 @@ private:
     float bandLastR_[kBasisBands]{};
     float bandLastX_[kBasisBands]{};
 
-    Candidate cand_[kMaxSpatialVoices * game::kSoundPartialMax]{};
-    bool picked_[kMaxSpatialVoices * game::kSoundPartialMax]{};
-    std::uint16_t order_[kMaxSpatialVoices * game::kSoundPartialMax]{};
+    std::vector<BasisFrame> bank_;
+    BasisClip take_[game::kSoundCount][game::kSoundTakeMax]{};
+    std::uint8_t takeCount_[game::kSoundCount]{};
+
+    static constexpr int kCandidates = kMaxSpatialVoices * kVoiceSlots;
+    std::unique_ptr<Candidate[]> cand_;
+    std::unique_ptr<bool[]> picked_;
+    std::unique_ptr<std::uint16_t[]> order_;
 
     float hopL_[kBasisHop]{};
     float hopR_[kBasisHop]{};

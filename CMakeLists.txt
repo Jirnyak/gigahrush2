@@ -295,7 +295,7 @@ file(GLOB_RECURSE GIGA_GAME_SOURCES CONFIGURE_DEPENDS src/game/*.cpp)
 # Аудио: DSP-слой платформы не знает, SDL-мост audio_system.cpp живёт в
 # исполняемом файле — SDL не протекает в тесты.
 file(GLOB GIGA_AUDIO_DSP CONFIGURE_DEPENDS
-    src/audio/audio_mixer.cpp src/audio/spatial_audio.cpp
+    src/audio/audio_mixer.cpp src/audio/basis_transcode.cpp src/audio/spatial_audio.cpp
     src/audio/synth_ambient.cpp src/audio/synth_geiger.cpp)
 add_library(giga_audio STATIC ${GIGA_AUDIO_DSP})
 target_include_directories(giga_audio PUBLIC ${CMAKE_SOURCE_DIR}/src)
@@ -862,7 +862,7 @@ if(GIGA_BUILD_TESTS)
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_csv_columns.cmake)
     set_tests_properties(csv_columns PROPERTIES
         PASS_REGULAR_EXPRESSION
-        "GIGA_CSV_COLUMNS=PASS covered=22/34 columns=217 live=169 gen=35 writeonly=2 dead=11")
+        "GIGA_CSV_COLUMNS=PASS covered=22/34 columns=218 live=170 gen=35 writeonly=2 dead=11")
 
     # ПОЛНОТА КОНТУРА СТРОКИ МИРА. Разделение труда: ЗАКОН формы типа судит
     # компилятор (`GIGA_ROW@src/core/row_law.h` — vector/string/map/unique_ptr/

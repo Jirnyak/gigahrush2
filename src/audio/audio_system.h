@@ -52,6 +52,8 @@ public:
     bool is_device_open() const { return deviceOpen_; }
 
 private:
+    void load_sound_files();
+
     AudioMixer mixer_;
     SDL_AudioStream* stream_ = nullptr;
     bool deviceOpen_ = false;
