@@ -234,7 +234,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              3, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30) | u8(FloorBit::ZMinus50)),
              u8(MobPackMode::Loner), 1, 1, 0,
              90, 85000, 7,
-             {4, 12, kNoMobAct} },
+             {15, 12, kNoMobAct} },
     // [20] NELYUD
     MobDef{ 0u,
              80, 18, 3600, 1400, 2400,
@@ -421,7 +421,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              2, static_cast<std::uint8_t>(u8(FloorBit::ZMinus26)),
              u8(MobPackMode::Loner), 1, 1, 0,
              10, 40000, 6,
-             {4, 11, kNoMobAct} },
+             {14, 11, kNoMobAct} },
     // [37] RZHAVNIK
     MobDef{ 0u,
              72, 13, 2700, 1550, 2400,
@@ -553,7 +553,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              2, static_cast<std::uint8_t>(u8(FloorBit::ZPlus30)),
              u8(MobPackMode::Loner), 1, 1, 0,
              10, 220000, 8,
-             {4, 13, kNoMobAct} },
+             {16, 13, kNoMobAct} },
     // [49] LOZHNYY_DUKH
     MobDef{ 0u,
              34, 9, 4500, 1650, 2400,

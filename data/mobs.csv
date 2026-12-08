@@ -18,7 +18,7 @@ ROBOT,Робот,65,18,3.6,1.8,2.4,1,18,,HEAVY,1.4,3,loner,1,1,0,30|-26,30,3,0.6
 SHOVNIK,Шовник,45,11,4.2,1.1,2.4,0,0,,MEDIUM,3.2,2,loner,1,1,0,30|14|0,0,0,0,85000,64,maul,mob_medium
 LAMPOVY,Ламповый,38,11,3.5,1,2.4,0,0,,MEDIUM,2.8,2,loner,1,1,0,30|14|0|-26,0,0,0,85000,56,maul,mob_medium
 PECHATEED,Печатеед,58,10,3.24,1.45,2.4,0,0,,MEDIUM,2.6,2,loner,1,1,0,30|14|0,0,0,0,85000,76,maul,mob_medium
-PARAGRAPH,Параграф,46,15,2.1,2.35,2.4,1,13,,MEDIUM,1.5,3,loner,1,1,0,30|-50,30,3,0.8,85000,90,maul|shot_clause,mob_medium
+PARAGRAPH,Параграф,46,15,2.1,2.35,2.4,1,13,,MEDIUM,1.5,3,loner,1,1,0,30|-50,30,3,0.8,85000,90,maul_clause|shot_clause,mob_medium
 NELYUD,Нелюдь,80,18,3.6,1.4,2.4,0,0,,HEAVY,1.2,3,crowd,5,10,6,30|14|0,0,0,0,220000,140,maul,mob_heavy
 KRYSNOZHKA,Крысоножка,14,3,4.9,0.65,2.4,0,0,,LIGHT,3.2,1,crowd,8,16,5,14|0|-26,0,0,0,40000,48,maul,mob_light
 KOSTOREZ,Косторез,150,17,3.1,2.8,2.4,0,0,,ELITE,0.35,6,loner,1,1,0,-26|-36,0,0,0,400000,190,maul,mob_elite
@@ -35,7 +35,7 @@ OLGOY,Олгой-Хорхой,118,22,1.9,2.25,2.96,0,0,,HEAVY,0.82,2,loner,1,1,0
 VODYANOY_KOSHMAR,Водяной кошмар,86,10,2.68,1.2,2.4,0,0,,HEAVY,1.15,2,loner,1,1,0,-26,0,0,0,220000,10,maul,mob_heavy
 LAMPOGLAZ,Лампоглаз,44,10,0.56,1.9,2.4,1,26,,MEDIUM,2.2,2,loner,1,1,0,0|30,34,1.8,0.95,85000,84,maul|shot,mob_medium
 TUMANNIK,Туманник,64,9,3.8,0.72,2.4,0,0,,HEAVY,1.35,2,loner,1,1,0,0|-36,0,0,0,220000,10,maul,mob_heavy
-CHERNOSLIZ,Чернослиз,18,18,1,3.1,2.4,1,18,,LIGHT,1.4,2,loner,1,1,0,-26,30,1.5,0.55,40000,10,maul|spit_slime,mob_light
+CHERNOSLIZ,Чернослиз,18,18,1,3.1,2.4,1,18,,LIGHT,1.4,2,loner,1,1,0,-26,30,1.5,0.55,40000,10,maul_slime|spit_slime,mob_light
 RZHAVNIK,Ржавник,72,13,2.7,1.55,2.4,0,0,,HEAVY,0.85,2,loner,1,1,0,0|-26,0,0,0,220000,70,maul,mob_heavy
 BETONOED,Бетоноед,360,28,1.96,2.35,2.4,0,0,,BOSS,0.12,0,loner,1,1,0,-26,0,0,0,900000,130,maul,mob_boss
 PANELNIK,Панельник,96,16,2.16,1.45,2.32,0,0,,HEAVY,1.7,2,loner,1,1,0,14|0|-26,0,0,0,220000,10,maul,mob_heavy
@@ -47,7 +47,7 @@ PROTOKOLNIK,Протокольник,112,6,2.16,2.4,2.4,0,0,,HEAVY,0.72,3,loner,
 DIKIY_MERTVYAK,Дикий Мертвяк,22,7,5.1,1.05,2.4,0,0,,LIGHT,2.15,1,crowd,5,10,6,14|0,0,0,0,40000,16,maul,mob_light
 KONTORSHCHIK,Конторщик,72,12,1.9,1.65,2.4,0,0,,HEAVY,0.95,2,loner,1,1,0,30|0,0,0,0,220000,10,maul,mob_heavy
 TONKAYA_TEN,Тонкая Тень,28,5,5.9,1.45,2.4,0,0,,MEDIUM,1.15,2,loner,1,1,0,30|0|-50,0,0,0,85000,58,maul,mob_medium
-KANTSELYARSKIY_IDOL,Канцелярский Идол,72,18,0,2.9,2.4,1,14.4,,HEAVY,0.68,2,loner,1,1,0,30,29,4.7,1.12,220000,10,maul|shot_idol,mob_heavy
+KANTSELYARSKIY_IDOL,Канцелярский Идол,72,18,0,2.9,2.4,1,14.4,,HEAVY,0.68,2,loner,1,1,0,30,29,4.7,1.12,220000,10,maul_idol|shot_idol,mob_heavy
 LOZHNYY_DUKH,Ложный Дух,34,9,4.5,1.65,2.4,0,0,,MEDIUM,0.72,3,loner,1,1,0,30|0|-50,0,0,0,85000,95,maul,mob_medium
 CHERVIE_AVATAR,Червие,118,17,2.9,2.15,2.4,1,11.6,,HEAVY,0.42,4,loner,1,1,0,30|-26|-50,30,3,0.7,220000,10,maul|shot,mob_heavy
 POMOYNY_ROY,Помойный Рой,38,2,4.36,0.38,2.4,0,0,,MEDIUM,2.9,1,crowd,8,16,5,14|0|-26,0,0,0,85000,10,maul,mob_medium
