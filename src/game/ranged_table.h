@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <type_traits>
 
+#include "game/action_table.h"
 #include "game/item_table.h"
 #include "game/proj_speed.h"
 
@@ -21,7 +22,7 @@ struct RangedDef {
     std::uint16_t reloadMs;       // 12  1000 on all 29; see the header note
     std::uint8_t pellets;         // 14  1..12; >1 is a shotgun
     std::uint8_t magazine;        // 15  1..100
-    std::uint8_t channel;         // 16  DamageChannel; Kinetic on all 30 today
+    ActionId action;              // 16  строка actions.csv по имени (выстрел, бросок)
     // Сырой u8 вместо ProjType: заголовок не тянет mob_table.h
     std::uint8_t projType;        // 17
     std::uint8_t thrownPropId;    // 18  PropId или 255

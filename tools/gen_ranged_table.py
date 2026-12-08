@@ -44,6 +44,7 @@ import csv
 import os
 import sys
 
+import action_rows
 from table_count import write_count_header
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -115,6 +116,7 @@ def main():
         die("props.csv has %d rows — thrownPropId is a uint8 with 255 = none"
             % len(props))
 
+    action_index = action_rows.load()
     by_item = [0] * (len(items) + 1)
     out = []
     for i, r in enumerate(rows):
@@ -188,11 +190,19 @@ def main():
             die("%r: proj_type=%s carries fuse=%d, which nothing reads"
                 % (name, projTok, fuseDs))
 
+        # ствол стреляет снарядом и платит зарядом магазина, метательное уходит из руки само
+        action, err = action_rows.check(
+            action_index, (r.get("action") or "").strip(), slot="hand",
+            deliveries=("throw",) if explosive else ("projectile",),
+            cost="carrier" if explosive else "charge")
+        if err:
+            die("%r: %s" % (name, err))
+
         pellets = fixed(r, "pellets", 1, 1, 255)
         note = (r.get("note") or "").strip().replace("\n", " ")
         out.append(
             "    // [%2d] %-24s %s x%d%s%s\n"
-            "    RangedDef{ ItemId{%du}, %d, %d, %d, %d, %d, %d, %d, 0, %d, %d, %d }," % (
+            "    RangedDef{ ItemId{%du}, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d }," % (
                 i, name, ammo, pellets,
                 (" prop %s fuse %.1f s" % (name, fuseDs * 0.1))
                 if explosive else "",
@@ -208,6 +218,7 @@ def main():
                 fixed(r, "reload_s", 1000, 0, 20000),
                 pellets,
                 fixed(r, "magazine", 1, 1, 255),
+                action,
                 projType,
                 thrownProp,
                 fuseDs))

@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <type_traits>
 
+#include "game/action_table.h"
 #include "game/item_table.h"
 
 namespace giga::game {
@@ -18,8 +19,9 @@ struct MeleeDef {
     std::uint16_t durability;  // 6  0 = never wears (fists, and a few others)
     std::uint16_t knockbackMm; // 8  unused by physics yet; recorded, not invented
     std::uint16_t hitRadiusMm; // 10 0 = use reach alone
+    ActionId action;
 };
-static_assert(sizeof(MeleeDef) == 12);
+static_assert(sizeof(MeleeDef) == 14);
 static_assert(std::is_trivially_copyable_v<MeleeDef>);
 
 extern const std::array<MeleeDef, kMeleeCount> kMeleeTable;

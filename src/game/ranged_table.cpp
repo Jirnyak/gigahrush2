@@ -64,7 +64,7 @@ const std::array<RangedDef, kRangedCount> kRangedTable = {{
     // [28] plasma                   ammo_energy x1 | Магнитоплазменный сгусток (не пуля): 120 м/с
     RangedDef{ ItemId{16u}, 26, 160, 1200, 1800, 1000, 1, 1, 0, 0, 255, 0 },
     // [29] grenade                  grenade x1 prop grenade fuse 3.0 s | Ручной бросок РГД-5 (дальность ~26 м при 45°: sqrt(26*9.81)=16 м/с)
-    RangedDef{ ItemId{172u}, 0, 1200, 160, 300, 0, 1, 1, 0, 2, 10, 30 },
+    RangedDef{ ItemId{172u}, 0, 1200, 160, 300, 0, 1, 1, 2, 2, 10, 30 },
 }};
 
 // Index by ItemId, ONE-BASED: 0 means "not a ranged weapon" and N

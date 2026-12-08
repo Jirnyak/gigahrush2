@@ -24,6 +24,8 @@ import csv
 import os
 import sys
 
+import action_rows
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "mobs.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "mob_table.cpp")
@@ -125,10 +127,7 @@ def main():
     prof_csv = os.path.join(os.path.dirname(CSV_PATH), "loot_profiles.csv")
     with open(prof_csv, encoding="utf-8", newline="") as fh:
         profile_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
-    actions_csv = os.path.join(os.path.dirname(CSV_PATH), "actions.csv")
-    with open(actions_csv, encoding="utf-8", newline="") as fh:
-        action_rows = list(csv.DictReader(fh))
-    action_index = {r["id"].strip(): i for i, r in enumerate(action_rows)}
+    action_index = action_rows.load()
     if "actions" not in rows[0]:
         die("data/mobs.csv has no 'actions' column — the mob would know no action")
 
@@ -205,7 +204,7 @@ def main():
                 # (`?? 10`) стоит в каждой строке явно.
                 xp=fixed(r.get("xp") or "", 1, "xp", i, 1, 65535),
                 loot=loot_profile(r, i, profile_index),
-                acts=mob_actions(r, i, action_rows, action_index)))
+                acts=mob_actions(r, i, action_index)))
         names.append("    %s," % cpp_string(r["name_ru"]))
         # Latin console token: the CSV id lowercased. ASCII by construction (the
         # id column doubles as the enumerator map key), so a console can match it
@@ -235,7 +234,7 @@ MOB_ACTS_MAX = 3
 MOB_DELIVERIES = ("contact", "projectile")
 
 
-def mob_actions(r, i, action_rows, action_index):
+def mob_actions(r, i, action_index):
     text = (r.get("actions") or "").strip()
     names = [t.strip() for t in text.split("|")] if text else []
     if not names:
@@ -245,19 +244,11 @@ def mob_actions(r, i, action_rows, action_index):
         die("row %d (%s): строк действий %d > %d" % (i, r["id"], len(names), MOB_ACTS_MAX))
     seen = {}
     for t in names:
-        if t not in action_index:
-            die("row %d (%s): action %r — не id строки data/actions.csv" % (i, r["id"], t))
-        a = action_rows[action_index[t]]
-        if a["slot"].strip() != "body":
-            die("row %d (%s): action %r в слоте %r — окно моба живёт в теле"
-                % (i, r["id"], t, a["slot"].strip()))
-        if (a["cost"] or "").strip():
-            die("row %d (%s): action %r с ценой %r — моб не несёт носителя"
-                % (i, r["id"], t, a["cost"].strip()))
-        d = a["delivery"].strip()
-        if d not in MOB_DELIVERIES:
-            die("row %d (%s): action %r с доставкой %r — ИИ моба знает %s"
-                % (i, r["id"], t, d, "|".join(MOB_DELIVERIES)))
+        _, err = action_rows.check(action_index, t, slot="body",
+                                   deliveries=MOB_DELIVERIES, cost="")
+        if err:
+            die("row %d (%s): %s" % (i, r["id"], err))
+        d = action_index[t][1]["delivery"].strip()
         if d in seen:
             die("row %d (%s): две строки доставки %r (%s, %s) — развилка без правила"
                 % (i, r["id"], d, seen[d], t))
@@ -265,7 +256,7 @@ def mob_actions(r, i, action_rows, action_index):
     if ("projectile" in seen) != (r["is_ranged"] == "1"):
         die("row %d (%s): is_ranged=%s, а строка доставки projectile %s"
             % (i, r["id"], r["is_ranged"], "есть" if "projectile" in seen else "нет"))
-    cells = [str(action_index[t]) for t in names] + ["kNoMobAct"] * (MOB_ACTS_MAX - len(names))
+    cells = [str(action_index[t][0]) for t in names] + ["kNoMobAct"] * (MOB_ACTS_MAX - len(names))
     return ", ".join(cells)
 
 

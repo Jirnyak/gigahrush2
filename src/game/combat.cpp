@@ -1590,6 +1590,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
         vec3 dir;
         std::int16_t dmg;
         float speedMps;
+        ActionId action;
     };
     static thread_local std::vector<Shot> shots;
     shots.clear();
@@ -1696,7 +1697,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                 rcd = static_cast<std::uint16_t>(
                     cd > 65535u ? 65535u : (cd < 1u ? 1u : cd));
             }
-            if (!act_start(act, kActShoot,
+            if (!act_start(act, def->action,
                            ActCarrier{.lenMs = rcd, .item = gun, .right = hIdx == 1},
                            tick, purse))
                 continue;
@@ -1721,7 +1722,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                                fwd.z + rt.z * ox + ud.z * oy};
                 shots.push_back(Shot{shooter, eye, dir,
                                      static_cast<std::int16_t>(def->dmg),
-                                     proj_speed_mps(def->projSpeedDmps)});
+                                     proj_speed_mps(def->projSpeedDmps), def->action});
             }
 
             // ONE noise per trigger pull, not per pellet. [noise.h]
@@ -1738,7 +1739,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
     // Фаза 2 — вид закрыт, рождать можно.
     for (const Shot& sh : shots)
         spawn_projectile_dir(reg, layer, sh.eye, sh.dir, sh.dmg, sh.speedMps,
-                             sh.shooter, kActShoot);
+                             sh.shooter, sh.action);
     return fired;
 }
 
@@ -1792,7 +1793,7 @@ std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
                 from = &sl;
                 break;
             }
-        if (!act_start(act, kActHurl,
+        if (!act_start(act, def->action,
                        ActCarrier{.lenMs = def->cooldownMs, .item = item, .right = isR},
                        tick, ActPurse{.carrier = from, .bag = &inv}))
             continue;
@@ -1808,7 +1809,7 @@ std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
                       static_cast<PropId>(def->thrownPropId),
                       proj_speed_mps(def->projSpeedDmps), thrower,
                       static_cast<std::uint16_t>(def->fuseDs) * 100u, tick,
-                      static_cast<std::uint8_t>(kActionChannel[kActHurl]));
+                      static_cast<std::uint8_t>(kActionChannel[def->action]));
         ++pr.shots;
         ++thrown;
     }
@@ -1966,7 +1967,7 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                                                 : kInvalidItem;
             const int heldAt =
                 held != kInvalidItem ? equipped_index(*inv, *selfEq, hand_slot(right)) : -1;
-            if (!act_start(act, kActSwing,
+            if (!act_start(act, wp->action,
                            ActCarrier{.lenMs = swingCd, .item = held, .right = right}, tick,
                            ActPurse{.carrier = heldAt >= 0 ? &inv->slots[heldAt] : nullptr,
                                     .bag = inv}))
@@ -1992,7 +1993,7 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
             }
 
             const DamageResult r =
-                act_land(reg, pool, kActSwing, best, swingDmg, self,
+                act_land(reg, pool, wp->action, best, swingDmg, self,
                          LandCtx{grid, particles, gravity, stain, tick, boi})
                     .dmg;
             if (r.lethal)

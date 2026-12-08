@@ -22,6 +22,7 @@ import csv
 import os
 import sys
 
+import action_rows
 from table_count import write_count_header
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -68,10 +69,15 @@ def main():
 
     # Sparse index: 0 means "this item is not a melee weapon", which is why the
     # unarmed row has to sit at index 0 and be reachable only as a fallback.
+    action_index = action_rows.load()
     by_item = [0] * (len(items) + 1)
     out = []
     for i, r in enumerate(rows):
         name = r["item_id"].strip()
+        action, err = action_rows.check(action_index, (r.get("action") or "").strip(),
+                                        slot="hand", deliveries=("contact",))
+        if err:
+            die("%r: %s" % (name or "(unarmed)", err))
         if name:
             if name not in item_index:
                 die("melee weapon %r has no matching id in items.csv — a rename "
@@ -86,14 +92,15 @@ def main():
 
         out.append(
             "    // [%d] %s\n"
-            "    MeleeDef{ %d, %d, %d, %d, %d, %d }," % (
+            "    MeleeDef{ %d, %d, %d, %d, %d, %d, %d }," % (
                 i, name if name else "(unarmed)",
                 fixed(r, "dmg", 1, 1, 4000),
                 fixed(r, "range_m", 1000, 100, 8000),
                 fixed(r, "cooldown_s", 1000, 50, 10000),
                 fixed(r, "durability", 1, 0, 65534),
                 fixed(r, "knockback", 1000, 0, 65535),
-                fixed(r, "hit_radius", 1000, 0, 65535)))
+                fixed(r, "hit_radius", 1000, 0, 65535),
+                action))
 
     mapped = sum(1 for v in by_item if v)
     if mapped != len(rows) - 1:
