@@ -83,15 +83,8 @@ void sample_half_light(float d, out vec3 outDiff, out vec3 outSpec) {
 vec3 vWorldPos;
 float vAo;
 
-const float kAbsorbLiquid = 0.55;
-const float kAbsorbGas = 0.35;
-// exp(−0.6·0.5) ≈ 74%: стекло в 0.5 м читается тоном, а квартиры за ним видны
-const float kAbsorbGlass = 0.6;
-const float kLiquidSurface = 0.5;
-float gMediaDepth = 0.0;
-vec3 gMediaTint = vec3(0.0);
-vec3 gMediaGlow = vec3(0.0);
-bool gLiquidEntered = false;
+#include "eye_medium.glsl"
+EyeMedium gMedium = EyeMedium(0.0, vec3(0.0), vec3(0.0), false);
 
 const int kMacroDim = GIGA_MACRO_DIM;         // -D из CMakeLists <- world/types.h
 const uint kMacroDimU = uint(kMacroDim);
@@ -198,28 +191,16 @@ bool march_cell(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp, vec3 cellLo,
             } else if (mm != 0u) {
                 float tNext =
                     min(min(min(sMax.x, sMax.y), sMax.z), t1);
-                float k =
-                    kMatPhase[mm] == 1u ? kAbsorbLiquid : kAbsorbGas;
-                float wgt = k * max(tNext - t, 0.0);
-                if (kMatPhase[mm] == 1u && !gLiquidEntered) {
-                    gLiquidEntered = true;
-                    wgt += kLiquidSurface; // плёнка границы фаз
-                }
-                gMediaDepth += wgt;
-                uint mmi = min(mm, kMatSurfaceCount - 1u);
-                gMediaTint += kMatAlbedo[mmi] * wgt;
-                gMediaGlow += kMatAlbedo[mmi] * kMatEmissive[mmi] * wgt;
+                eye_medium_matter(gMedium, mm, tNext - t);
             }
         }
         if (solid) {
             uint sm = sub_mat(ci, s);
             uint smi = min(sm, kMatSurfaceCount - 1u);
-            if (kMatLightPass[smi] == 1u && kMatEmissive[smi] == 0.0) {
+            if (eye_medium_glass_mat(smi)) {
                 // Стекло: тонируем сегмент и маршируем дальше (см. kAbsorbGlass).
                 float tNext = min(min(min(sMax.x, sMax.y), sMax.z), t1);
-                float wgt = kAbsorbGlass * max(tNext - t, 0.0);
-                gMediaDepth += wgt;
-                gMediaTint += kMatAlbedo[smi] * wgt;
+                eye_medium_glass(gMedium, smi, tNext - t);
             } else {
                 h.t = t;
                 h.n = vec3(0.0);
@@ -322,7 +303,7 @@ Hit march(vec3 ro, vec3 rd, float tCap) {
                     // …если только вход не стеклянный: цельностеклянная клетка
                     // (sphere glass) идёт битовым маршем со стеклянным пропуском.
                     glassEntry =
-                        kMatLightPass[emi] == 1u && kMatEmissive[emi] == 0.0;
+                        eye_medium_glass_mat(emi);
                     if (!glassEntry) {
                         h.t = t;
                         h.n = vec3(0.0);
@@ -338,7 +319,7 @@ Hit march(vec3 ro, vec3 rd, float tCap) {
                 if (march_cell(ci, ro, rd, rinv, stp, vec3(c) * kCell, t,
                                min(tExit, tCap), axis, cls == 3u, h))
                     return h;
-                if (gMediaDepth > 5.6) break;
+                if (gMedium.depth > kMediumOpaque) break;
             }
         }
         axis = tMax.x < tMax.y ? (tMax.x < tMax.z ? 0 : 2)
@@ -503,13 +484,9 @@ void main() {
         // Past the fog radius everything is black — but среды на луче красят
         // и пустоту (взгляд сквозь толщу воды в бездну).
         vec3 miss = vec3(0.0);
-        if (gMediaDepth > 0.0) {
-            float mT = exp(-gMediaDepth);
-            // Окружение (0.30 своего тона) плюс самосвечение среды.
-            vec3 mediaCol = (gMediaTint * 0.30 + gMediaGlow) / max(gMediaDepth, 1e-4);
-            miss = mediaCol * (1.0 - mT);
-            miss = display_encode(miss);
-        }
+        if (gMedium.depth > 0.0)
+            miss = display_encode(eye_medium_colour(gMedium) *
+                                  (1.0 - exp(-gMedium.depth)));
         outColor = vec4(miss, 1.0);
         gl_FragDepth = 1.0;
         return;
@@ -568,11 +545,7 @@ void main() {
     lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy,
                        samosborPulse);
 
-    if (gMediaDepth > 0.0) {
-        float mT = exp(-gMediaDepth);
-        vec3 mediaCol = (gMediaTint * 0.30 + gMediaGlow) / max(gMediaDepth, 1e-4);
-        lit = mix(mediaCol, lit, mT);
-    }
+    lit = eye_medium_apply(lit, gMedium);
 
     outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y,
                                samosborPulse, timeSec),

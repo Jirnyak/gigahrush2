@@ -198,8 +198,9 @@ bool VoxelMirror::init(VulkanDevice& dev) {
     if (!fit_pool_(0, /*keep=*/false)) return false;
 
     {
-        VkDescriptorSetLayoutBinding b[3]{};
-        for (uint32_t i = 0; i < 3; ++i) {
+        constexpr std::uint32_t kShadowBindings = 6;
+        VkDescriptorSetLayoutBinding b[kShadowBindings]{};
+        for (std::uint32_t i = 0; i < kShadowBindings; ++i) {
             b[i].binding = i;
             b[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
             b[i].descriptorCount = 1;
@@ -207,14 +208,14 @@ bool VoxelMirror::init(VulkanDevice& dev) {
         }
         VkDescriptorSetLayoutCreateInfo li{};
         li.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-        li.bindingCount = 3;
+        li.bindingCount = kShadowBindings;
         li.pBindings = b;
         VK_TRY(vkCreateDescriptorSetLayout(dev.device, &li, nullptr,
                                            &shadowSetLayout_));
 
         VkDescriptorPoolSize ps{};
         ps.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-        ps.descriptorCount = 3;
+        ps.descriptorCount = kShadowBindings;
         VkDescriptorPoolCreateInfo pci{};
         pci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
         pci.maxSets = 1;
@@ -229,15 +230,14 @@ bool VoxelMirror::init(VulkanDevice& dev) {
         sai.pSetLayouts = &shadowSetLayout_;
         VK_TRY(vkAllocateDescriptorSets(dev.device, &sai, &shadowSet_));
 
-        VkDescriptorBufferInfo bi[3]{};
-        bi[0].buffer = masks_.buffer;
-        bi[0].range = VK_WHOLE_SIZE;
-        bi[1].buffer = classes_.buffer;
-        bi[1].range = VK_WHOLE_SIZE;
-        bi[2].buffer = occ_.buffer;
-        bi[2].range = VK_WHOLE_SIZE;
-        VkWriteDescriptorSet w[3]{};
-        for (uint32_t i = 0; i < 3; ++i) {
+        const VkBuffer bufs[kShadowBindings - 1] = {
+            masks_.buffer, classes_.buffer, occ_.buffer, types_.buffer,
+            pageIdx_.buffer};
+        VkDescriptorBufferInfo bi[kShadowBindings - 1]{};
+        VkWriteDescriptorSet w[kShadowBindings - 1]{};
+        for (std::uint32_t i = 0; i < kShadowBindings - 1; ++i) {
+            bi[i].buffer = bufs[i];
+            bi[i].range = VK_WHOLE_SIZE;
             w[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
             w[i].dstSet = shadowSet_;
             w[i].dstBinding = i;
@@ -245,7 +245,8 @@ bool VoxelMirror::init(VulkanDevice& dev) {
             w[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
             w[i].pBufferInfo = &bi[i];
         }
-        vkUpdateDescriptorSets(dev.device, 3, w, 0, nullptr);
+        vkUpdateDescriptorSets(dev.device, kShadowBindings - 1, w, 0, nullptr);
+        write_shadow_pool_();
     }
 
     dirtyBits_.assign((kMacroCells + 63u) / 64u, 0u);
@@ -368,6 +369,21 @@ std::uint32_t VoxelMirror::pool_ceiling_pages_() const {
     return ceil > 0 ? static_cast<std::uint32_t>(std::bit_floor(ceil)) : 1u;
 }
 
+void VoxelMirror::write_shadow_pool_() {
+    if (shadowSet_ == VK_NULL_HANDLE) return;
+    // сет тени один на все кадры: запись при кадре в полёте — гонка, поэтому простой устройства
+    vkDeviceWaitIdle(dev_->device);
+    VkDescriptorBufferInfo bi{pagePool_.buffer, 0, pool_bytes()};
+    VkWriteDescriptorSet w{};
+    w.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+    w.dstSet = shadowSet_;
+    w.dstBinding = 5;
+    w.descriptorCount = 1;
+    w.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    w.pBufferInfo = &bi;
+    vkUpdateDescriptorSets(dev_->device, 1, &w, 0, nullptr);
+}
+
 // Ёмкость не сжимается: иначе каждый вход на большой этаж заново платил бы аллокацию пула
 bool VoxelMirror::fit_pool_(std::size_t want, bool keep) {
     const std::uint32_t ceil = pool_ceiling_pages_();
@@ -442,6 +458,7 @@ bool VoxelMirror::fit_pool_(std::size_t want, bool keep) {
     pagePool_ = fresh;
     poolCap_ = allocCap;
     ++poolGen_;
+    write_shadow_pool_();
     std::fprintf(stderr,
                  "[mirror] пул страниц по спросу: %u -> %u страниц (%.0f МиБ), "
                  "спрос %zu, потолок %u%s, %.1f мс\n",

@@ -23,8 +23,6 @@ layout(location = 10) flat in uint vLook; // вид: слой атласа | ф�
 
 layout(set = 3, binding = 0) uniform sampler2DArray uBodyAtlas;
 
-// Настоящие тени: теневой сет вокселного зеркала через ОБЩИЙ с cube-пассом
-// pipeline layout (set 2) — пропсы принимают тени мира. [ddalight.md]
 #define GIGA_SHADOW_SET 2
 #include "shadow_march.glsl"
 
@@ -150,6 +148,7 @@ void main() {
 
     lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy,
                        samosborPulse);
+    lit = eye_medium_apply(lit, eye_medium_march(pc.camPos.xyz, vWorldPos));
     outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y,
                                samosborPulse, timeSec),
                     1.0);

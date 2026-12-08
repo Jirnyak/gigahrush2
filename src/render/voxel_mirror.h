@@ -150,6 +150,7 @@ private:
     // Ёмкость под спрос `want` страниц; keep — сохранить содержимое (рост
     // посреди игры: GPU-копия старого пула), иначе оптовая заливка следом.
     bool fit_pool_(std::size_t want, bool keep);
+    void write_shadow_pool_();
     std::uint32_t pool_ceiling_pages_() const;
 
     VulkanDevice* dev_ = nullptr;

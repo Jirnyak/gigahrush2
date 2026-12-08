@@ -3,14 +3,25 @@
 
 #ifdef GIGA_SHADOW_SET
 
+#include "eye_medium.glsl"
+
 layout(set = GIGA_SHADOW_SET, binding = 0, std430) readonly buffer ShadowMaskBuf {
     uint sMasks[]; // 16 uints на клетку — суб-воксельная занятость
 };
 layout(set = GIGA_SHADOW_SET, binding = 1, std430) readonly buffer ShadowClassBuf {
-    uint sClass[]; // 4 клетки на uint: 0 пусто, 1 цельно, 2 частично
+    uint sClass[]; // 4 клетки на uint: биты 0..1 — 0 пусто, 1 цельно, 2 частично, 3 со средой; бит 2 — стекло
 };
 layout(set = GIGA_SHADOW_SET, binding = 2, std430) readonly buffer ShadowOccBuf {
     uint sOcc[]; // 256 KiB брик-биты 8³ + 512 Б summary 16³ (Ход D)
+};
+layout(set = GIGA_SHADOW_SET, binding = 3, std430) readonly buffer ShadowTypeBuf {
+    uint sTypes[];
+};
+layout(set = GIGA_SHADOW_SET, binding = 4, std430) readonly buffer ShadowPageIdxBuf {
+    uint sPageIdx[];
+};
+layout(set = GIGA_SHADOW_SET, binding = 5, std430) readonly buffer ShadowPoolBuf {
+    uint sPagePool[];
 };
 
 const int   kSmMacroDim = GIGA_MACRO_DIM; // -D из CMakeLists <- world/types.h
@@ -19,6 +30,7 @@ const uint  kSmBrickGridDim = kSmMacroDimU >> 3u;
 const uint  kSmOccSummaryOff = (kSmMacroDimU * kSmMacroDimU * kSmMacroDimU) >> 5u;
 const float kSmCell = GIGA_CELL_SIZE;
 const float kSmVoxel = kSmCell / float(GIGA_SUB_DIM);
+const uint  kSmClassLightPass = 4u;
 
 uint sm_cell_index(ivec3 c) {
     c &= (kSmMacroDim - 1); // тор: врап на битовом И
@@ -46,6 +58,49 @@ uint sm_class(uint ci) {
 bool sm_solid(uint ci, ivec3 s) {
     uint bit = uint(s.x) | (uint(s.y) << 3) | (uint(s.z) << 6);
     return ((sMasks[ci * 16u + (bit >> 5)] >> (bit & 31u)) & 1u) != 0u;
+}
+
+uint sm_sub_mat(uint ci, ivec3 s) {
+    uint pg = sPageIdx[ci];
+    if (pg == 0xFFFFFFFFu) {
+        uint t = sTypes[ci >> 1];
+        return (ci & 1u) != 0u ? (t >> 16) & 0xFFFFu : t & 0xFFFFu;
+    }
+    uint bit = uint(s.x) | (uint(s.y) << 3) | (uint(s.z) << 6);
+    uint w = sPagePool[pg * 256u + (bit >> 1)];
+    return (bit & 1u) != 0u ? (w >> 16) & 0xFFFFu : w & 0xFFFFu;
+}
+
+void sm_cell_medium(inout EyeMedium m, uint ci, vec3 ro, vec3 rd, vec3 rinv,
+                    ivec3 stp, vec3 cellLo, float t0, float t1, bool matter) {
+    vec3 e = ro + rd * (t0 + 1e-5);
+    ivec3 s = clamp(ivec3(floor((e - cellLo) / kSmVoxel)), ivec3(0), ivec3(7));
+    vec3 bound = cellLo + (vec3(s) + max(vec3(stp), vec3(0.0))) * kSmVoxel;
+    vec3 sMax = (bound - ro) * rinv;
+    vec3 sDelta = vec3(kSmVoxel) * abs(rinv);
+    float t = t0;
+    for (int i = 0; i < 32; ++i) {
+        float tNext = min(min(min(sMax.x, sMax.y), sMax.z), t1);
+        bool solid = sm_solid(ci, s);
+        if (matter && !solid) {
+            uint mm = sm_sub_mat(ci, s);
+            if (mm != 0u && kMatPhase[mm] == 0u)
+                solid = true;
+            else if (mm != 0u)
+                eye_medium_matter(m, mm, tNext - t);
+        }
+        if (solid) {
+            uint smi = min(sm_sub_mat(ci, s), kMatSurfaceCount - 1u);
+            if (eye_medium_glass_mat(smi)) eye_medium_glass(m, smi, tNext - t);
+        }
+        int axis = sMax.x < sMax.y ? (sMax.x < sMax.z ? 0 : 2)
+                                   : (sMax.y < sMax.z ? 1 : 2);
+        t = sMax[axis];
+        if (t > t1) return;
+        s[axis] += stp[axis];
+        if (s[axis] < 0 || s[axis] > 7) return;
+        sMax[axis] += sDelta[axis];
+    }
 }
 
 // Суб-воксельный DDA внутри одной частичной клетки, t0..t1.
@@ -133,6 +188,73 @@ float giga_shadow(vec3 ro, vec3 rd, float dist) {
         tMax[axis] += tDelta[axis];
     }
     return 1.0;
+}
+
+EyeMedium eye_medium_march(vec3 ro, vec3 p) {
+    EyeMedium m = eye_medium_none();
+    vec3 seg = p - ro;
+    float dist = length(seg);
+    if (dist <= 1e-4) return m;
+    vec3 rd = seg / dist;
+    rd.x = abs(rd.x) < 1e-6 ? (rd.x >= 0.0 ? 1e-6 : -1e-6) : rd.x;
+    rd.y = abs(rd.y) < 1e-6 ? (rd.y >= 0.0 ? 1e-6 : -1e-6) : rd.y;
+    rd.z = abs(rd.z) < 1e-6 ? (rd.z >= 0.0 ? 1e-6 : -1e-6) : rd.z;
+    vec3 rinv = 1.0 / rd;
+    ivec3 stp = ivec3(sign(rd));
+
+    ivec3 c = ivec3(floor(ro / kSmCell));
+    vec3 bound = (vec3(c) + max(vec3(stp), vec3(0.0))) * kSmCell;
+    vec3 tMax = (bound - ro) * rinv;
+    vec3 tDelta = vec3(kSmCell) * abs(rinv);
+    float t = 0.0;
+
+    for (int i = 0; i < 224; ++i) {
+        ivec3 wc = c & (kSmMacroDim - 1);
+        uint bi = sm_brick_index_wrapped(wc);
+        if (!sm_brick_non_empty(bi)) {
+            ivec3 bc = ivec3(c.x >> 3, c.y >> 3, c.z >> 3);
+            ivec3 rem = ivec3(
+                stp.x > 0 ? (8 - (c.x & 7)) : ((c.x & 7) + 1),
+                stp.y > 0 ? (8 - (c.y & 7)) : ((c.y & 7) + 1),
+                stp.z > 0 ? (8 - (c.z & 7)) : ((c.z & 7) + 1));
+            vec3 bMax = tMax + vec3(rem - 1) * tDelta;
+            int axis = bMax.x < bMax.y ? (bMax.x < bMax.z ? 0 : 2)
+                                       : (bMax.y < bMax.z ? 1 : 2);
+            t = bMax[axis];
+            if (t > dist) return m;
+            for (int k = 0; k < 3; ++k) {
+                if (k == axis) {
+                    c[k] += stp[k] * rem[k];
+                    tMax[k] = bMax[k] + tDelta[k];
+                } else if (t >= tMax[k]) {
+                    int steps = int(floor((t - tMax[k]) / tDelta[k])) + 1;
+                    int maxS = stp[k] > 0 ? (bc[k] * 8 + 7 - c[k]) : (c[k] - bc[k] * 8);
+                    steps = clamp(steps, 0, maxS);
+                    c[k] += stp[k] * steps;
+                    tMax[k] += float(steps) * tDelta[k];
+                }
+            }
+            continue;
+        }
+        if (sm_cell_occupied(wc, bi)) {
+            uint ci = uint(wc.x) | (uint(wc.y) << 7) | (uint(wc.z) << 14);
+            uint cls = sm_class(ci);
+            bool matter = (cls & 3u) == 3u;
+            if (matter || (cls & kSmClassLightPass) != 0u) {
+                float tExit = min(min(tMax.x, tMax.y), tMax.z);
+                sm_cell_medium(m, ci, ro, rd, rinv, stp, vec3(c) * kSmCell, t,
+                               min(tExit, dist), matter);
+                if (m.depth > kMediumOpaque) return m;
+            }
+        }
+        int axis = tMax.x < tMax.y ? (tMax.x < tMax.z ? 0 : 2)
+                                   : (tMax.y < tMax.z ? 1 : 2);
+        t = tMax[axis];
+        if (t > dist) return m;
+        c[axis] += stp[axis];
+        tMax[axis] += tDelta[axis];
+    }
+    return m;
 }
 
 #endif // GIGA_SHADOW_SET
