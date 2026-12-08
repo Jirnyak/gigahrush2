@@ -271,7 +271,7 @@ const vec3 kMatAlbedo[58] = vec3[58](
     vec3(0.328, 0.173, 0.089),  // 12 tread
     vec3(0.343, 0.166, 0.035),  // 13 rust
     vec3(0.175, 0.084, 0.050),  // 14 rubble
-    vec3(0.130, 0.160, 0.140),  // 15 pipe_metal
+    vec3(0.230, 0.280, 0.250),  // 15 pipe_metal
     vec3(0.250, 0.950, 0.850),  // 16 neon_tube
     vec3(0.620, 0.700, 0.720),  // 17 glass
     vec3(0.350, 0.550, 0.250),  // 18 toxic_gas
@@ -303,7 +303,7 @@ const vec3 kMatAlbedo[58] = vec3[58](
     vec3(0.165, 0.228, 0.132),  // 44 rubble_factory_wall
     vec3(0.279, 0.147, 0.076),  // 45 rubble_tread
     vec3(0.292, 0.141, 0.030),  // 46 rubble_rust
-    vec3(0.111, 0.136, 0.119),  // 47 rubble_pipe_metal
+    vec3(0.196, 0.238, 0.212),  // 47 rubble_pipe_metal
     vec3(0.212, 0.807, 0.722),  // 48 rubble_neon_tube
     vec3(0.527, 0.595, 0.612),  // 49 rubble_glass
     vec3(0.076, 0.076, 0.085),  // 50 rubble_asphalt
