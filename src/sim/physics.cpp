@@ -248,8 +248,8 @@ std::uint8_t ledge_atoms(const World& w, const vec3& pos, const vec3& half,
 
 constexpr int kUnstickMaxAtoms = 8;  // выход не дальше 2 м — габарит тела в рост
 
-float unstick_exit(const World& w, const vec3& pos, const vec3& half, int comp,
-                   float sgn, float best) {
+float exit_along(const World& w, const vec3& pos, const vec3& half, int comp,
+                 float sgn, float best) {
     const float h = axis_of(half, comp);
     const float trailing = axis_of(pos, comp) - sgn * h;
     const float cut = std::floor(trailing / kVoxelSize) * kVoxelSize;
@@ -267,7 +267,10 @@ float unstick_exit(const World& w, const vec3& pos, const vec3& half, int comp,
     return best;
 }
 
-void unstick_step(const World& w, vec3& pos, const vec3& half, const vec3& up) {
+} // namespace
+
+bool solid_exit(const World& w, const vec3& pos, const vec3& half, const vec3& up,
+                vec3& exitPos) {
     int upComp = 0;
     for (int c = 1; c < 3; ++c)
         if (std::fabs(axis_of(up, c)) > std::fabs(axis_of(up, upComp))) upComp = c;
@@ -280,19 +283,18 @@ void unstick_step(const World& w, vec3& pos, const vec3& half, const vec3& up) {
     for (int i = 0; i < 6; ++i) {
         const int comp = comps[i / 2];
         const float sgn = (i % 2 == 0 ? 1.0f : -1.0f) * (comp == upComp ? upSign : 1.0f);
-        const float t = unstick_exit(w, pos, half, comp, sgn, best);
+        const float t = exit_along(w, pos, half, comp, sgn, best);
         if (t < best) {
             best = t;
             bestComp = comp;
             bestSgn = sgn;
         }
     }
-    if (best >= kNone) return;
-    (bestComp == 0 ? pos.x : bestComp == 1 ? pos.y : pos.z) +=
-        bestSgn * std::min(best, kVoxelSize);
+    if (best >= kNone) return false;
+    exitPos = pos;
+    (bestComp == 0 ? exitPos.x : bestComp == 1 ? exitPos.y : exitPos.z) += bestSgn * best;
+    return true;
 }
-
-} // namespace
 
 std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                            const PhysicsParams& params) {
@@ -336,7 +338,12 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 const float g2 = dot(gHere, gHere);
                 const vec3 upHere = g2 > 1e-8f ? gHere * (-1.0f / std::sqrt(g2))
                                                : vec3{0.0f, 0.0f, 1.0f};
-                unstick_step(w, tr.pos, half, upHere);
+                vec3 exit;
+                if (solid_exit(w, tr.pos, half, upHere, exit)) {
+                    const vec3 d = exit - tr.pos;
+                    const float t = std::fabs(d.x) + std::fabs(d.y) + std::fabs(d.z);
+                    tr.pos += d * (std::min(t, kVoxelSize) / t);
+                }
                 tr.pos = wrap_pos(tr.pos, kWorldExtent);
                 vel.v = vec3{0.0f, 0.0f, 0.0f}; // в тверди падение копилось бы и выстрелило телом на выходе
                 continue;

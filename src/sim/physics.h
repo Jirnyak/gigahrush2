@@ -27,6 +27,9 @@ struct StandProbe {
 };
 StandProbe stand_probe(const class World& world, vec3 centre, vec3 half);
 
+bool solid_exit(const class World& world, const vec3& pos, const vec3& half,
+                const vec3& up, vec3& exitPos);
+
 // Скин 1 см: свип после ступени проходит её верх, а тело на грани атома не тонет на волос
 inline constexpr float kContactSkin = 0.01f;
 

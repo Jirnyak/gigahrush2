@@ -1403,6 +1403,28 @@ PlacedCell place_body_safely(Registry& reg, const World& world, Entity body,
     return place_body_at_cell(reg, world, body, cx, cy, cz, radius);
 }
 
+BodiesPlaced place_bodies_safely(Registry& reg, const World& world, LayerId layer) {
+    BodiesPlaced out;
+    for (auto e : reg.view<Transform, const AABB, const BodyPlan>(
+             entt::exclude<RigidBody, NoClip>)) {
+        Transform& tr = reg.get<Transform>(e);
+        const vec3 half = reg.get<const AABB>(e).half;
+        if (tr.layer != layer || !aabb_overlaps_solid(world, tr.pos, half)) continue;
+        ++out.inSolid;
+        const vec3 g = world.gravity().at(tr.pos);
+        const float g2 = dot(g, g);
+        const vec3 up = g2 > 1e-8f ? g * (-1.0f / std::sqrt(g2)) : vec3{0.0f, 0.0f, 1.0f};
+        vec3 exit;
+        if (solid_exit(world, tr.pos, half, up, exit)) {
+            tr.pos = wrap_pos(exit, kWorldExtent);
+            ++out.slid;
+        } else if (place_body_safely(reg, world, e).ok) {
+            ++out.placed;
+        }
+    }
+    return out;
+}
+
 namespace {
 
 constexpr std::uint8_t kSnapModeFull = 0u;

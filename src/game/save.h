@@ -352,6 +352,13 @@ PlacedCell place_body_at_cell(Registry& reg, const World& world, Entity body,
 PlacedCell place_body_safely(Registry& reg, const World& world, Entity body,
                              int radius = kPlaceRadius);
 
+struct BodiesPlaced {
+    std::uint32_t inSolid = 0;
+    std::uint32_t slid = 0;
+    std::uint32_t placed = 0;
+};
+BodiesPlaced place_bodies_safely(Registry& reg, const World& world, LayerId layer);
+
 void apply_player_snapshot(NpcPool& pool, NpcId id, const PlayerSnapshot& snap);
 
 } // namespace giga::game

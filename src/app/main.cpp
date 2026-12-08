@@ -1883,6 +1883,14 @@ int main(int argc, char** argv) {
                              streamer.floor_seed_of(registry, floorNo),
                              floorRooms, tick);
         }
+        const game::PinTally pins = game::prop_pins_sync(reg, stack);
+        const game::BodiesPlaced bodies = game::place_bodies_safely(reg, stack.layer(nl), nl);
+        std::fprintf(stderr,
+                     "[твердь] этаж %d: пропы на якоре +%u, закреплено %u, атомов %llu | "
+                     "тел в тверди %u: вышло в габарите %u, переставлено в клетку %u\n",
+                     floorNo, pins.added, pins.props,
+                     static_cast<unsigned long long>(pins.atoms), bodies.inSolid,
+                     bodies.slid, bodies.placed);
         const auto tL0 = std::chrono::steady_clock::now();
         floor_light_rebuild(reg, stack.layer(nl), floorNo, nl);
         std::fprintf(stderr,
