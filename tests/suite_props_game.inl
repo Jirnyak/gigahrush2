@@ -2183,19 +2183,9 @@ static void test_projectile_shatters_lamp_and_light_dies() {
 
     game::ParticleBurstQueue bursts;
 
-    // Промах: снаряд в пяти клетках — лампа стоит, очередь пуста.
-    CHECK(!game::check_projectile_prop_hits(
-        reg, layer, vec3{pos.x + 10.0f, pos.y, pos.z}, vec3{0.0f, 0.0f, -40.0f},
-        game::kProjHitRadius, bus, &bursts, 5u));
-    CHECK(reg.valid(lamp));
-    CHECK(bursts.count == 0u);
-
-    // Попадание: снаряд в 0.3 м, летит в лампу — тот же радиус, каким он
-    // трогает тела (kProjHitRadius, combat.h).
     bus.clear();
-    CHECK(game::check_projectile_prop_hits(
-        reg, layer, vec3{pos.x, pos.y, pos.z + 0.3f}, vec3{0.0f, 0.0f, -40.0f},
-        game::kProjHitRadius, bus, &bursts, 5u));
+    CHECK(game::prop_shot(reg, lamp, vec3{0.0f, 0.0f, -40.0f}, bus, &bursts,
+                          5u));
 
     // Всплеск: ЧЕРЕПКИ (инкр. 5 — куски, сохраняющие вид) + пыль, оба
     // тонированы материалом строки лампы, не air.

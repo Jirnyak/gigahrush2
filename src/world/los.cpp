@@ -34,10 +34,26 @@ inline bool sub_solid(const MacroGrid& grid, const ivec3& v) {
     return grid.solid(cx, cy, cz, sx, sy, sz);
 }
 
+enum class Atom : std::uint8_t { Air, Matter, Pinned };
+
+inline Atom sub_atom(const MacroGrid& grid, const ivec3& v, RaySees sees) {
+    int cx, cy, cz, sx, sy, sz;
+    split_sub(v.x, cx, sx);
+    split_sub(v.y, cy, sy);
+    split_sub(v.z, cz, sz);
+    const std::size_t ci =
+        macro_index(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz));
+    const int bit = sub_bit(sx, sy, sz);
+    if (grid.masks()[ci].test(bit)) return Atom::Matter;
+    if (sees == RaySees::Matter) return Atom::Air;
+    const SubMask* pin = grid.pinned(ci);
+    return pin != nullptr && pin->test(bit) ? Atom::Pinned : Atom::Air;
+}
+
 } // namespace
 
 bool sub_march(const MacroGrid& grid, const vec3& a, const vec3& b,
-               SubRayHit& out) {
+               SubRayHit& out, RaySees sees) {
     const vec3 d{b.x - a.x, b.y - a.y, b.z - a.z};
 
     ivec3 sv{static_cast<int>(std::floor(a.x / kVoxelSize)),
@@ -61,8 +77,9 @@ bool sub_march(const MacroGrid& grid, const vec3& a, const vec3& b,
     };
 
     // Старт в материи — контакт на месте, грани входа нет.
-    if (sub_solid(grid, sv)) {
+    if (const Atom k = sub_atom(grid, sv, sees); k != Atom::Air) {
         fill(0.0f, -1, 0.0f);
+        out.pinned = k == Atom::Pinned;
         return true;
     }
 
@@ -106,9 +123,10 @@ bool sub_march(const MacroGrid& grid, const vec3& a, const vec3& b,
         const float tEnter = best;
         axis(tMax, stepAxis) += axis(tDelta, stepAxis);
 
-        if (sub_solid(grid, sv)) {
+        if (const Atom k = sub_atom(grid, sv, sees); k != Atom::Air) {
             fill(tEnter, stepAxis,
                  axis(stepDir, stepAxis) > 0 ? -1.0f : 1.0f);
+            out.pinned = k == Atom::Pinned;
             return true;
         }
     }

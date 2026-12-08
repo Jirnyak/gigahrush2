@@ -926,6 +926,7 @@ bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
     struct Caught { Entity e; float d; };
     static thread_local std::vector<Caught> caught;
     caught.clear();
+    const Entity blastProp = pinned_prop_at(reg, grid, layer, at);
     auto sweep = [&](Entity cand, const vec3& cp) {
         const float dx = wrap_delta_f(at.x, cp.x, kWorldExtent);
         const float dy = wrap_delta_f(at.y, cp.y, kWorldExtent);
@@ -941,7 +942,10 @@ bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
                                 at.z + seg.z * skip};
                 const vec3 wrappedTarget{at.x + dx, at.y + dy, at.z + dz};
                 SubRayHit frag;
-                if (sub_march(grid, from, wrappedTarget, frag)) return;
+                Entity shield = entt::null;
+                if (solid_march(reg, grid, layer, from, wrappedTarget, frag,
+                                shield, blastProp))
+                    return;
             }
         }
         caught.push_back(Caught{cand, std::sqrt(d2)});
@@ -982,7 +986,11 @@ bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
                             at.z + seg.z * skip};
             const vec3 wrappedTarget{at.x + dx, at.y + dy, at.z + dz};
             SubRayHit frag;
-            if (sub_march(grid, from, wrappedTarget, frag)) continue;
+            Entity owner = entt::null;
+            if (solid_march(reg, grid, layer, from, wrappedTarget, frag, owner,
+                            blastProp) &&
+                !(frag.pinned && owner == p))
+                continue;
         }
         caughtProps.push_back(p);
     }
@@ -1082,13 +1090,12 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         std::uint8_t channel = static_cast<std::uint8_t>(DamageChannel::Kinetic);
         std::uint8_t hitKind = 0xFF;
         bool onWall = false;
+        bool onPin = false;
         vec3 impactPos{0, 0, 0};
+        vec3 vel{0, 0, 0};
     };
     static thread_local std::vector<Hit> resolved;
     resolved.clear();
-    struct PropShot { Entity e; vec3 from; vec3 to; vec3 vel; Entity src; };
-    static thread_local std::vector<PropShot> flying;
-    flying.clear();
 
     static thread_local CellBins bodyBins;
     bool bodyBinsBuilt = false;
@@ -1164,7 +1171,9 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         }
 
         SubRayHit sub;
-        const bool hitWall = sub_march(grid, prevPos, to, sub);
+        Entity pinProp = entt::null;
+        const bool hitWall =
+            solid_march(reg, grid, layer, prevPos, to, sub, pinProp);
         const float tWall = hitWall ? sub.t : 1.0f;
         const vec3 seg = to - prevPos;
         const float segLen2 = dot(seg, seg);
@@ -1273,6 +1282,18 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             }
         }
 
+        if (hitWall && sub.pinned) {
+            const vec3 stopP = prevPos + (to - prevPos) * sub.t;
+            tr.pos.x = wrapf(stopP.x, kWorldExtent);
+            tr.pos.y = wrapf(stopP.y, kWorldExtent);
+            tr.pos.z = wrapf(stopP.z, kWorldExtent);
+            Hit h{e, p.dmg, p.source, false, pinProp, p.proj, p.channel};
+            h.onPin = true;
+            h.impactPos = tr.pos;
+            h.vel = v.v;
+            resolved.push_back(h);
+            continue;
+        }
         if (hitWall) {
             // Материал — честный, у ПОПАВШЕГО субвокселя (sub_material_at
             // читает страницу смешанной клетки), не у клетки целиком.
@@ -1323,7 +1344,6 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                         particles->push(tr.pos, n * 0.5f - dir * 0.5f,
                                         ParticleKind::Spark,
                                         isSteel ? 12 : 6, mat, rseed);
-                    flying.push_back(PropShot{e, prevPos, hitP, v.v, p.source});
                     continue; // пуля жива и летит дальше
                 }
             }
@@ -1347,12 +1367,35 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             resolved.push_back(h);
             continue;
         }
-        flying.push_back(PropShot{e, prevPos, to, v.v, p.source});
     }
 
 
     std::uint32_t hits = 0;
     for (const Hit& h : resolved) {
+        if (h.onPin) {
+            Entity burstProp = entt::null;
+            if (prop_shot(reg, h.other, h.vel, bus, particles,
+                          static_cast<std::uint32_t>(tick) ^
+                              static_cast<std::uint32_t>(entt::to_integral(h.proj)),
+                          &stack.layer(layer), dirtyCells, &burstProp)) {
+                ++hits;
+                if (boi != nullptr) ++boi->hitsProp;
+            }
+            if (burstProp != entt::null) {
+                if (ChargeArmed* arm = reg.try_get<ChargeArmed>(burstProp)) {
+                    arm->atTick = 0u;
+                    if (arm->source == entt::null) arm->source = h.source;
+                } else {
+                    reg.emplace<ChargeArmed>(
+                        burstProp,
+                        ChargeArmed{0u, h.source,
+                                    static_cast<std::uint8_t>(
+                                        DamageChannel::Kinetic)});
+                }
+            }
+            if (reg.valid(h.proj)) reg.destroy(h.proj);
+            continue;
+        }
         bool landed = false;
         const bool web = static_cast<ProjType>(h.projType) == ProjType::Web;
         const Entity body = h.onVictim ? victim : h.other;
@@ -1439,53 +1482,6 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         if (reg.valid(h.proj)) reg.destroy(h.proj);
     }
 
-    {
-        for (const PropShot& s : flying) {
-            if (!reg.valid(s.e)) continue;
-            static_assert(kProjHitRadius <= kCellSize,
-                          "27-соседство брод-фейза покрывает радиус ≤ клетки");
-            const vec3 delta = s.to - s.from;
-            const float dist = length(delta);
-            const int steps = dist > kProjHitRadius
-                ? static_cast<int>(std::ceil(dist / kProjHitRadius))
-                : 1;
-            bool propHit = false;
-            Entity burstProp = entt::null;
-            for (int st = 1; st <= steps; ++st) {
-                const float frac = static_cast<float>(st) / static_cast<float>(steps);
-                const vec3 probe{wrapf(s.from.x + delta.x * frac, kWorldExtent),
-                                 wrapf(s.from.y + delta.y * frac, kWorldExtent),
-                                 wrapf(s.from.z + delta.z * frac, kWorldExtent)};
-                if (check_projectile_prop_hits(
-                        reg, layer, probe, s.vel, kProjHitRadius, bus, particles,
-                        static_cast<std::uint32_t>(tick) ^
-                            static_cast<std::uint32_t>(entt::to_integral(s.e)),
-                        s.src, &stack.layer(layer), dirtyCells, &burstProp)) {
-                    propHit = true;
-                    break;
-                }
-            }
-            if (!propHit) continue;
-            // Тот же закон, что у динамического пропа выше: пуля взводит, а
-            // уже взведённый торопит (atTick = 0), исход один — charge_step.
-            if (burstProp != entt::null) {
-                if (ChargeArmed* arm = reg.try_get<ChargeArmed>(burstProp)) {
-                    arm->atTick = 0u;
-                    if (arm->source == entt::null) arm->source = s.src;
-                } else {
-                    reg.emplace<ChargeArmed>(
-                        burstProp,
-                        ChargeArmed{0u, s.src,
-                                    static_cast<std::uint8_t>(
-                                        DamageChannel::Kinetic)});
-                }
-            }
-            // Снаряд гибнет как при h.onWall: проп его остановил. Попадание
-            // считается — счётчик hits и так меряет «во что-то попал».
-            ++hits;
-            if (reg.valid(s.e)) reg.destroy(s.e);
-        }
-    }
     (void)bus;
     return hits;
 }

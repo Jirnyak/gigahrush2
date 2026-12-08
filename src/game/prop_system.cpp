@@ -252,74 +252,37 @@ void rebuild_anchor_bins(Registry& reg, AnchorBins& ab) {
 
 } // namespace
 
-bool check_projectile_prop_hits(Registry& reg, LayerId layer, const vec3& projPos,
-                                const vec3& projVel,
-                                float projHitRadius, EventBus& bus,
-                                ParticleBurstQueue* bursts, std::uint32_t seed,
-                                Entity source, World* world,
-                                std::vector<std::uint32_t>* dirtyCells,
-                                Entity* outBurstProp)
-{
-    (void)source;
-    if (!vec3_finite(projPos) || !std::isfinite(projHitRadius) ||
-        projHitRadius < 0.0f)
+bool prop_shot(Registry& reg, Entity prop, const vec3& projVel, EventBus& bus,
+               ParticleBurstQueue* bursts, std::uint32_t seed, World* world,
+               std::vector<std::uint32_t>* dirtyCells, Entity* outBurstProp) {
+    if (!reg.valid(prop) || !reg.all_of<StaticPropTag, Transform>(prop))
         return false;
-    const float radiusSq = projHitRadius * projHitRadius;
-    const int pcx = cell_coord(projPos.x);
-    const int pcy = cell_coord(projPos.y);
-    const int pcz = cell_coord(projPos.z);
-
-    AnchorBins& ab = anchor_bins(reg);
-    if (ab.dirty) rebuild_anchor_bins(reg, ab);
-
-    Entity hitEntity = entt::null;
-    PropFallMode hitMode = PropFallMode::SimpleFall;
-    vec3 hitPos{0.0f, 0.0f, 0.0f};
-
-    auto view = reg.view<Transform, SubVoxelAnchor, PropFallMode>();
-    ab.bins.for_each_near(layer, pcx, pcy, pcz, [&](Entity entity) {
-        if (hitEntity != entt::null) return; // первый найденный уже взят
-        // Потеря компонента-соседа (Transform/PropFallMode) не грязнит
-        // индекс якорей — страховка членством во view.
-        if (!view.contains(entity)) return;
-
-        const auto& tr = view.get<Transform>(entity);
-        const float ddx = wrap_delta_f(projPos.x, tr.pos.x, kWorldExtent);
-        const float ddy = wrap_delta_f(projPos.y, tr.pos.y, kWorldExtent);
-        const float ddz = wrap_delta_f(projPos.z, tr.pos.z, kWorldExtent);
-
-        if (ddx * ddx + ddy * ddy + ddz * ddz <= radiusSq) {
-            hitEntity = entity;
-            hitMode = view.get<PropFallMode>(entity);
-            hitPos = tr.pos;
-        }
-    });
-
-    if (hitEntity != entt::null) {
-        const vec3 velDir =
-            (vec3_finite(projVel) && std::isfinite(length(projVel)))
-                ? normalize(projVel)
-                : vec3{};
-        vec3 impulse = velDir * 3.0f + gravity_up_or_z(world);
-        if (const PropOf* po = reg.try_get<PropOf>(hitEntity);
-            po && prop_valid(po->id)) {
-            const PropDef& d = prop_def(po->id);
-            if (prop_blast_eq_g(d) > 0u) {
-                if (outBurstProp != nullptr) {
-                    *outBurstProp = hitEntity;
-                    return true;
-                }
-            } else if (prop_has_filling(d)) {
-                destroy_prop_at(reg, world, hitEntity, impulse, hitPos, bus,
-                                bursts, dirtyCells, seed);
+    const PropFallMode hitMode = reg.all_of<PropFallMode>(prop)
+                                     ? reg.get<PropFallMode>(prop)
+                                     : PropFallMode::SimpleFall;
+    const vec3 hitPos = reg.get<Transform>(prop).pos;
+    const vec3 velDir =
+        (vec3_finite(projVel) && std::isfinite(length(projVel)))
+            ? normalize(projVel)
+            : vec3{};
+    vec3 impulse = velDir * 3.0f + gravity_up_or_z(world);
+    if (const PropOf* po = reg.try_get<PropOf>(prop);
+        po && prop_valid(po->id)) {
+        const PropDef& d = prop_def(po->id);
+        if (prop_blast_eq_g(d) > 0u) {
+            if (outBurstProp != nullptr) {
+                *outBurstProp = prop;
                 return true;
             }
+        } else if (prop_has_filling(d)) {
+            destroy_prop_at(reg, world, prop, impulse, hitPos, bus, bursts,
+                            dirtyCells, seed);
+            return true;
         }
-        detach_single_prop(reg, hitEntity, hitMode, impulse, hitPos,
-                           bus, bursts, seed, world, dirtyCells);
-        return true;
     }
-    return false;
+    detach_single_prop(reg, prop, hitMode, impulse, hitPos, bus, bursts, seed,
+                       world, dirtyCells);
+    return true;
 }
 
 Entity link_attach_world(Registry& reg, Entity body, const vec3& anchorA,
@@ -490,6 +453,7 @@ struct PinQueue {
     std::vector<PropPin> unstamp;
     std::uint32_t props = 0;
     std::uint64_t atoms = 0;
+    CellBins owners;
 };
 
 void pin_queue_stamp(Registry& reg, Entity e) {
@@ -504,11 +468,42 @@ int atom_cell(int g) {
     return g >= 0 ? g / kSubDim : (g - (kSubDim - 1)) / kSubDim;
 }
 
+struct PinAxes {
+    vec3 x, y, z;
+};
+
+PinAxes pin_axes(const PropPin& p) {
+    return PinAxes{quat_rotate(p.q, vec3{1.0f, 0.0f, 0.0f}),
+                   quat_rotate(p.q, vec3{0.0f, 1.0f, 0.0f}),
+                   quat_rotate(p.q, vec3{0.0f, 0.0f, 1.0f})};
+}
+
+bool pin_holds(const PropPin& p, const PinAxes& a, int gx, int gy, int gz) {
+    if (gx == static_cast<int>(std::floor(p.pos.x / kVoxelSize)) &&
+        gy == static_cast<int>(std::floor(p.pos.y / kVoxelSize)) &&
+        gz == static_cast<int>(std::floor(p.pos.z / kVoxelSize)))
+        return true;
+    const vec3 d{(static_cast<float>(gx) + 0.5f) * kVoxelSize - p.pos.x,
+                 (static_cast<float>(gy) + 0.5f) * kVoxelSize - p.pos.y,
+                 (static_cast<float>(gz) + 0.5f) * kVoxelSize - p.pos.z};
+    return std::fabs(dot(d, a.x)) <= p.half.x &&
+           std::fabs(dot(d, a.y)) <= p.half.y &&
+           std::fabs(dot(d, a.z)) <= p.half.z;
+}
+
+int atom_near(int wrappedAtom, float centre) {
+    constexpr int kRing = kMacroDim * kSubDim;
+    const int c = static_cast<int>(std::floor(centre / kVoxelSize));
+    int d = (wrappedAtom - c) % kRing;
+    if (d >= kRing / 2) d -= kRing;
+    else if (d < -kRing / 2) d += kRing;
+    return c + d;
+}
+
 template <class F>
 std::uint32_t for_each_pin_atom(const PropPin& p, F&& f) {
-    const vec3 ax = quat_rotate(p.q, vec3{1.0f, 0.0f, 0.0f});
-    const vec3 ay = quat_rotate(p.q, vec3{0.0f, 1.0f, 0.0f});
-    const vec3 az = quat_rotate(p.q, vec3{0.0f, 0.0f, 1.0f});
+    const PinAxes pa = pin_axes(p);
+    const vec3 ax = pa.x, ay = pa.y, az = pa.z;
     const float c[3] = {p.pos.x, p.pos.y, p.pos.z};
     const float e[3] = {
         std::fabs(ax.x) * p.half.x + std::fabs(ay.x) * p.half.y +
@@ -526,13 +521,7 @@ std::uint32_t for_each_pin_atom(const PropPin& p, F&& f) {
     for (int gz = g0[2]; gz <= g1[2]; ++gz)
         for (int gy = g0[1]; gy <= g1[1]; ++gy)
             for (int gx = g0[0]; gx <= g1[0]; ++gx) {
-                const vec3 d{(static_cast<float>(gx) + 0.5f) * kVoxelSize - c[0],
-                             (static_cast<float>(gy) + 0.5f) * kVoxelSize - c[1],
-                             (static_cast<float>(gz) + 0.5f) * kVoxelSize - c[2]};
-                if (std::fabs(dot(d, ax)) > p.half.x ||
-                    std::fabs(dot(d, ay)) > p.half.y ||
-                    std::fabs(dot(d, az)) > p.half.z)
-                    continue;
+                if (!pin_holds(p, pa, gx, gy, gz)) continue;
                 const int cx = atom_cell(gx), cy = atom_cell(gy),
                           cz = atom_cell(gz);
                 f(macro_index(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz)),
@@ -586,9 +575,104 @@ PinTally prop_pins_sync(Registry& reg, LevelStack& stack) {
         q->atoms += n;
     }
     q->stamp.clear();
+    if (t.added != 0 || t.removed != 0) {
+        q->owners.clear();
+        for (const auto [e, p] : reg.view<const PropPin>().each())
+            q->owners.add(cell_bin_8m_key(p.layer, cell_bin_8m_coord(p.pos.x),
+                                          cell_bin_8m_coord(p.pos.y),
+                                          cell_bin_8m_coord(p.pos.z)),
+                          e);
+        q->owners.build();
+    }
     t.props = q->props;
     t.atoms = q->atoms;
     return t;
+}
+
+Entity pin_owner(const Registry& reg, LayerId layer, const SubRayHit& hit) {
+    const PinQueue* q = reg.ctx().find<PinQueue>();
+    if (q == nullptr) return entt::null;
+    const int A[3] = {hit.cx * kSubDim + hit.sx, hit.cy * kSubDim + hit.sy,
+                      hit.cz * kSubDim + hit.sz};
+    const vec3 at{(static_cast<float>(A[0]) + 0.5f) * kVoxelSize,
+                  (static_cast<float>(A[1]) + 0.5f) * kVoxelSize,
+                  (static_cast<float>(A[2]) + 0.5f) * kVoxelSize};
+    Entity owner = entt::null;
+    q->owners.for_each_near_8m(layer, at, [&](Entity e) {
+        if (owner != entt::null || !reg.valid(e)) return;
+        const PropPin* p = reg.try_get<const PropPin>(e);
+        if (p == nullptr || p->layer != layer) return;
+        if (pin_holds(*p, pin_axes(*p), atom_near(A[0], p->pos.x),
+                      atom_near(A[1], p->pos.y), atom_near(A[2], p->pos.z)))
+            owner = e;
+    });
+    return owner;
+}
+
+Entity pinned_prop_at(const Registry& reg, const MacroGrid& grid,
+                      LayerId layer, const vec3& p) {
+    SubRayHit at;
+    const int g[3] = {static_cast<int>(std::floor(p.x / kVoxelSize)),
+                      static_cast<int>(std::floor(p.y / kVoxelSize)),
+                      static_cast<int>(std::floor(p.z / kVoxelSize))};
+    at.cx = wrap_macro(atom_cell(g[0]));
+    at.cy = wrap_macro(atom_cell(g[1]));
+    at.cz = wrap_macro(atom_cell(g[2]));
+    at.sx = g[0] - atom_cell(g[0]) * kSubDim;
+    at.sy = g[1] - atom_cell(g[1]) * kSubDim;
+    at.sz = g[2] - atom_cell(g[2]) * kSubDim;
+    const SubMask* pin =
+        grid.pinned(macro_index(at.cx, at.cy, at.cz));
+    if (pin == nullptr || !pin->test(sub_bit(at.sx, at.sy, at.sz)))
+        return entt::null;
+    return pin_owner(reg, layer, at);
+}
+
+bool solid_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
+                 const vec3& a, const vec3& b, SubRayHit& out, Entity& prop,
+                 Entity seeThrough) {
+    constexpr int kStaleSkips = 16; // граней на пути сквозь кровать 1.9×0.85×0.5: 3.25 / 0.25 = 13
+    constexpr float kNudgeM = 1e-3f; // ≫ ulp 3e-5 м у 256 м: floor за гранью выхода — уже следующий атом
+    prop = entt::null;
+    const vec3 d = b - a;
+    const float len = length(d);
+    float t0 = 0.0f;
+    int enterAxis = -1;
+    float enterSign = 0.0f;
+    for (int pass = 0; pass < kStaleSkips; ++pass) {
+        if (!sub_march(grid, a + d * t0, b, out)) return false;
+        out.t = t0 + out.t * (1.0f - t0);
+        if (out.axis < 0 && pass > 0) {
+            out.axis = enterAxis;
+            out.sign = enterSign;
+        }
+        if (!out.pinned) return true;
+        prop = pin_owner(reg, layer, out);
+        if (prop != entt::null && prop != seeThrough) return true;
+        prop = entt::null;
+        if (!(len > kNudgeM)) return true;
+        const vec3 in = a + d * out.t;
+        const int A[3] = {out.cx * kSubDim + out.sx, out.cy * kSubDim + out.sy,
+                          out.cz * kSubDim + out.sz};
+        const float av[3] = {a.x, a.y, a.z}, dv[3] = {d.x, d.y, d.z},
+                    iv[3] = {in.x, in.y, in.z};
+        float tExit = 2.0f;
+        for (int i = 0; i < 3; ++i) {
+            if (std::fabs(dv[i]) < 1e-9f) continue;
+            const int g = atom_near(A[i], iv[i]);
+            const float bound =
+                static_cast<float>(dv[i] > 0.0f ? g + 1 : g) * kVoxelSize;
+            const float te = (bound - av[i]) / dv[i];
+            if (te < tExit) {
+                tExit = te;
+                enterAxis = i;
+                enterSign = dv[i] > 0.0f ? -1.0f : 1.0f;
+            }
+        }
+        t0 = tExit + kNudgeM / len;
+        if (!(t0 < 1.0f)) return false;
+    }
+    return true;
 }
 
 

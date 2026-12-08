@@ -50,7 +50,7 @@ bool light_ray_passes(const MacroGrid& grid, const vec3& from, const vec3& to,
     vec3 a = from;
     for (int guard = 0; guard < 64; ++guard) {
         SubRayHit hit;
-        if (!sub_march(grid, a, end, hit)) return true;
+        if (!sub_march(grid, a, end, hit, RaySees::Matter)) return true;
         const bool ownCell =
             hit.cx == lampC[0] && hit.cy == lampC[1] && hit.cz == lampC[2];
         if (!ownCell &&

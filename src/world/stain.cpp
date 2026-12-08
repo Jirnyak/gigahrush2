@@ -74,7 +74,9 @@ std::int32_t stain_splat(World& w, vec3 origin, vec3 bias, float reach,
         dir = dir * (1.0f / len);
 
         SubRayHit hit;
-        if (!sub_march(w.grid(), origin, origin + dir * reach, hit)) continue;
+        if (!sub_march(w.grid(), origin, origin + dir * reach, hit,
+                       RaySees::Matter))
+            continue;
         // Falloff: full colour up close, fading toward the reach edge.
         const float k = 1.0f - 0.75f * std::clamp(hit.t, 0.0f, 1.0f);
         const StainRGB scaled{

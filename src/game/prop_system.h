@@ -14,6 +14,7 @@
 #include "world/world.h"
 #include "world/level_stack.h"
 #include "world/gravity.h"
+#include "world/los.h"
 
 
 namespace giga::game {
@@ -205,15 +206,11 @@ Entity link_attach(Registry& reg, Entity a, Entity b, const vec3& anchorA,
                    const vec3& anchorB, float restLen, bool rope);
 void link_detach(Registry& reg, Entity link);
 
-bool check_projectile_prop_hits(Registry& reg, LayerId layer, const vec3& projPos,
-                                const vec3& projVel,
-                                float projHitRadius, EventBus& bus,
-                                ParticleBurstQueue* bursts = nullptr,
-                                std::uint32_t seed = 0,
-                                Entity source = entt::null,
-                                World* world = nullptr,
-                                std::vector<std::uint32_t>* dirtyCells = nullptr,
-                                Entity* outBurstProp = nullptr);
+bool prop_shot(Registry& reg, Entity prop, const vec3& projVel, EventBus& bus,
+               ParticleBurstQueue* bursts = nullptr, std::uint32_t seed = 0,
+               World* world = nullptr,
+               std::vector<std::uint32_t>* dirtyCells = nullptr,
+               Entity* outBurstProp = nullptr);
 
 void destroy_prop(Registry& reg, World* world, Entity prop,
                   const vec3& impulse, EventBus& bus,
@@ -236,6 +233,15 @@ struct PinTally {
 };
 
 PinTally prop_pins_sync(Registry& reg, LevelStack& stack);
+
+Entity pin_owner(const Registry& reg, LayerId layer, const SubRayHit& hit);
+
+bool solid_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
+                 const vec3& a, const vec3& b, SubRayHit& out, Entity& prop,
+                 Entity seeThrough = entt::null);
+
+Entity pinned_prop_at(const Registry& reg, const MacroGrid& grid,
+                      LayerId layer, const vec3& p);
 
 std::uint32_t anchor_validate_step(Registry& reg, World& world,
                                    LayerId layer, EventBus& bus,

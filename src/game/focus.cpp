@@ -44,13 +44,17 @@ Cand project(const vec3& eye, const vec3& dir, const vec3& p) {
 
 // Стена между глазом и целью? Марш — субвоксельный (единственный в дереве);
 // касание ЗА целью не считается заслоном.
-bool blocked(const World& w, const vec3& eye, const vec3& dir,
-             const vec3& target, float along) {
+bool blocked(const Registry& reg, const World& w, LayerId layer,
+             const vec3& eye, const vec3& dir, const vec3& target, float along,
+             Entity self) {
     if (along <= 0.05f) return false;
     const vec3 from{eye.x + dir.x * kVoxelSize, eye.y + dir.y * kVoxelSize,
                     eye.z + dir.z * kVoxelSize};
     SubRayHit hit;
-    if (!sub_march(w.grid(), from, target, hit)) return false;
+    Entity prop = entt::null;
+    if (!solid_march(reg, w.grid(), layer, from, target, hit, prop))
+        return false;
+    if (hit.pinned) return prop != self;
     // Заслон засчитан, только если он ближе цели на полклетки — иначе марш
     // ловит саму цель (полотно двери, корпус пропа).
     const float seg = along - kVoxelSize;
@@ -107,7 +111,7 @@ Focus focus_pick_debug(const Registry& reg, const World& w, LayerId layer,
             c.off <= slack_for(c.along, half))
             ++dbg.entCone;
         if (!consider(c.along, c.off, reachM, half)) continue;
-        if (blocked(w, eye, dir, tr.pos, c.along)) continue;
+        if (blocked(reg, w, layer, eye, dir, tr.pos, c.along, e)) continue;
         ++dbg.entSeen;
         bestAlong = c.along;
         best.what = Focus::What::Entity;
@@ -135,7 +139,8 @@ Focus focus_pick_debug(const Registry& reg, const World& w, LayerId layer,
             c.off <= slack_for(c.along, halfDoor))
             ++dbg.portCone;
         if (!consider(c.along, c.off, reachM, halfDoor)) continue;
-        if (blocked(w, eye, dir, pp, c.along)) continue;
+        if (blocked(reg, w, layer, eye, dir, pp, c.along, entt::null))
+            continue;
         ++dbg.portSeen;
         bestAlong = c.along;
         best.what = Focus::What::Portal;

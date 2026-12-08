@@ -7949,14 +7949,15 @@ int main(int argc, char** argv) {
                                  "[boi] tick=%llu этаж=%d жителей %u | видят врага "
                                  "%u, решили бой %u | ствол с патронами %u, пустой "
                                  "%u, клинок %u | за окно: выстрелов %u, попаданий "
-                                 "%u (по монстрам %u), ударов %u | враждуют пар "
+                                 "%u (по монстрам %u), пуль в пропы %u, ударов %u | враждуют пар "
                                  "фракций %u (исходно %u) | с обидчиком %u, враг — "
                                  "обидчик %u, повернулись к обидчику %u\n",
                                  static_cast<unsigned long long>(simTick),
                                  currentFloor, bc.bodies, bc.seeFoe, bc.fight,
                                  bc.gunLoaded, bc.gunEmpty, bc.blade,
                                  boiWindow.shots, boiWindow.hits,
-                                 boiWindow.hitsMob, boiWindow.swings, feudPairs,
+                                 boiWindow.hitsMob, boiWindow.hitsProp,
+                                 boiWindow.swings, feudPairs,
                                  feudPairsBase, bc.offended, bc.foeIsOffender,
                                  boiWindow.turned);
                     boiWindow = game::BoiTally{};

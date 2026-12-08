@@ -3384,6 +3384,7 @@ static void test_grenade() {
         Entity barrel = spawn_prop_from_id(reg, stack.layer(layer), bpos,
                                            anchor, barrelId, layer);
         CHECK(reg.valid(barrel));
+        (void)prop_pins_sync(reg, stack);
 
         Entity shooter = reg.create();       // атрибуция — стрелявшему
         Entity mob = reg.create();
@@ -3414,6 +3415,7 @@ static void test_grenade() {
         CHECK(charge_step(reg, pool, stack, layer, 960u, nullptr, nullptr,
                           nullptr, &bus, &matterDirty) == 1u);
         CHECK(!reg.valid(barrel));
+        (void)prop_pins_sync(reg, stack);
         CHECK(reg.get<MobRef>(mob).hp < 4000);   // осколки достали
         CHECK(bus.cycle_count(EventType::PropDetached) > 0u);
         CHECK(!matterDirty.empty());             // огонь/дым/топливо пролились
@@ -3435,11 +3437,8 @@ static void test_grenade() {
                                                acidAnchor, acidBarrelId, layer);
         CHECK(reg.valid(acidBarrel));
         std::vector<std::uint32_t> acidDirty;
-        CHECK(check_projectile_prop_hits(reg, layer, acidPos,
-                                         vec3{0.0f, 0.0f, -40.0f},
-                                         kProjHitRadius, bus, nullptr, 11u,
-                                         shooter, &stack.layer(layer),
-                                         &acidDirty));
+        CHECK(prop_shot(reg, acidBarrel, vec3{0.0f, 0.0f, -40.0f}, bus, nullptr,
+                        11u, &stack.layer(layer), &acidDirty));
         CHECK(!reg.valid(acidBarrel));
         CHECK(!acidDirty.empty());
         int acidCount = 0;
@@ -3465,11 +3464,8 @@ static void test_grenade() {
                                               bloodAnchor, bloodBlobId, layer);
         CHECK(reg.valid(bloodBlob));
         std::vector<std::uint32_t> bloodDirty;
-        CHECK(check_projectile_prop_hits(reg, layer, bloodPos,
-                                         vec3{0.0f, 0.0f, -40.0f},
-                                         kProjHitRadius, bus, nullptr, 13u,
-                                         shooter, &stack.layer(layer),
-                                         &bloodDirty));
+        CHECK(prop_shot(reg, bloodBlob, vec3{0.0f, 0.0f, -40.0f}, bus, nullptr,
+                        13u, &stack.layer(layer), &bloodDirty));
         CHECK(!reg.valid(bloodBlob));
         CHECK(!bloodDirty.empty());
         std::fprintf(stderr,
@@ -3666,6 +3662,7 @@ static void test_grenade() {
             lazyShot, Projectile{shooter, 500, 10, 0,
                                  static_cast<std::uint8_t>(DamageChannel::Kinetic)});
         std::vector<std::uint32_t> lazyDirty;
+        (void)prop_pins_sync(reg, stack);
         (void)projectile_step(reg, pool, bus, stack, layer, dt, 990u, nullptr,
                               nullptr, nullptr, nullptr, &lazyDirty);
         CHECK(reg.valid(lazy));
