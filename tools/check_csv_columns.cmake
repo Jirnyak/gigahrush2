@@ -164,21 +164,17 @@ set(GIGA_CSV_COVERED
     "programs.csv"
     "program_dice.csv"
     "floors.csv"
+    "sounds.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
     # `economy.csv` (ставки вклада и кредита по бандам) СНЕСЁН 2026-11-08 вместе
     # с пад-банком — «легаси, ядро должно быть чистым» (решение владельца). Строка
     # умирает ТЕМ ЖЕ коммитом, что и файл: иначе сработает «ФАНТОМ CSV» ниже —
-    # файл объявлен в покрытии, а его нет. Тот же порядок правки, что у `sounds.csv` ниже.
+    # файл объявлен в покрытии, а его нет.
     "materials.csv"
     "mobs.csv"
     "particles.csv"
-    # `sounds.csv` СНЕСЁН 2026-10-12 вместе с сэмплным путём звука: композитора
-    # нет, пака не будет, демо выходит без звука (решение владельца). Файл был
-    # 14 байт — одна шапка `sound_id,file` и ноль строк данных, а каталог
-    # `data/sounds/` не существовал вовсе. Строка умирает ТЕМ ЖЕ коммитом, иначе
-    # сработает «ФАНТОМ CSV» ниже — проверено мутацией в тот же день.
     "speech_lines.csv"
     "textures.csv"
     # `transitions.csv` (таблица переходов «материал → материал при условии»,
@@ -233,6 +229,12 @@ set(GIGA_CSV_COLUMNS
     "containers.csv:profile:LIVE:.profile"
     "containers.csv:title_ru:LIVE:.title"
     "containers.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
+    "sounds.csv:id:GEN:имя строки — перечислитель SoundRow, которым событие называет звук"
+    "sounds.csv:kind:LIVE:snd.kind"
+    "sounds.csv:radius_m:LIVE:snd.radius"
+    "sounds.csv:life_ms:LIVE:snd.lifeMs"
+    "sounds.csv:severity:LIVE:snd.severity"
+    "sounds.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
     "craft_axes.csv:id:LIVE:kCraftAxisIds"
     "craft_axes.csv:name_ru:LIVE:kCraftAxisNames"
     "craft_axes.csv:price_rub:LIVE:kCraftAxisPrice"

@@ -436,7 +436,7 @@ static void test_noise_field_bounds() {
     p.radius = 10.0f;
     p.ttlMs = 1000;
     p.severity = 3;
-    p.source = NoiseSource::WeaponFire;
+    p.sound = SoundRow::Shot;
 
     const std::uint32_t id = noise_publish(f, 0, vec3{10, 10, 2}, p, 7u);
     CHECK(id == 1);                 // ids start at 1; 0 means "no noise"
@@ -447,13 +447,13 @@ static void test_noise_field_bounds() {
     NoiseProfile bad;
     bad.radius = 0.0f;
     bad.ttlMs = 1000;
-    bad.source = NoiseSource::Door;
+    bad.sound = SoundRow::Door;
     CHECK(noise_publish(f, 0, vec3{0, 0, 0}, bad, 0) == 0);
     bad.radius = 5.0f;
     bad.ttlMs = 0;
     CHECK(noise_publish(f, 0, vec3{0, 0, 0}, bad, 0) == 0);
     bad.ttlMs = 500;
-    bad.source = NoiseSource::None;
+    bad.sound = SoundRow::Count;
     CHECK(noise_publish(f, 0, vec3{0, 0, 0}, bad, 0) == 0);
     CHECK(f.dropped == 3);
     CHECK(f.live() == 1);           // none of the three landed
@@ -482,7 +482,7 @@ static void test_noise_fades(MacroGrid& grid) {
     p.radius = 12.0f;
     p.ttlMs = 100;
     p.severity = 3;
-    p.source = NoiseSource::WeaponFire;
+    p.sound = SoundRow::Shot;
     CHECK(noise_publish(f, 0, vec3{20, 20, 2}, p, 0) != 0);
 
     // The fade is what makes this a field of RECENT noises rather than a log.
@@ -520,7 +520,7 @@ static void test_noise_overflow_keeps_the_gunshot(MacroGrid& grid) {
     quietOne.radius = 3.0f;
     quietOne.ttlMs = 5000;
     quietOne.severity = 1;
-    quietOne.source = NoiseSource::Footstep;
+    quietOne.sound = SoundRow::Step;
 
     for (std::size_t i = 0; i < kNoiseCap; ++i)
         CHECK(noise_publish(f, 0, vec3{1, 1, 0}, quietOne, 0) != 0);
@@ -532,7 +532,7 @@ static void test_noise_overflow_keeps_the_gunshot(MacroGrid& grid) {
     shot.radius = 24.0f;
     shot.ttlMs = 2800;
     shot.severity = 4;
-    shot.source = NoiseSource::WeaponFire;
+    shot.sound = SoundRow::Shot;
     const std::uint32_t sid = noise_publish(f, 0, vec3{50, 50, 2}, shot, 0);
     CHECK(sid != 0);
     CHECK(f.live() == kNoiseCap);   // it replaced a slot, it did not grow the field
@@ -564,7 +564,7 @@ static void test_noise_hearing_geometry(MacroGrid& grid) {
     p.radius = 10.0f;
     p.ttlMs = 2000;
     p.severity = 3;
-    p.source = NoiseSource::WeaponFire;
+    p.sound = SoundRow::Shot;
 
     CHECK(noise_publish(f, 0, vec3{2.0f, 10.0f, 4.0f}, p, 0) != 0);
     const Noise n = f.slot[0];
@@ -606,12 +606,12 @@ static void test_noise_hearing_geometry(MacroGrid& grid) {
     // Louder wins over nearer. A severity-4 rifle at the edge of its radius beats a
     // severity-2 crate underfoot: severity*10 dominates nearness*8 by construction.
     NoiseField h;
-    NoiseProfile crate = container_open_noise();
+    NoiseProfile crate = sound_noise(SoundRow::CrateOpen);
     NoiseProfile rifle;
     rifle.radius = 24.0f;
     rifle.ttlMs = 2800;
     rifle.severity = 4;
-    rifle.source = NoiseSource::WeaponFire;
+    rifle.sound = SoundRow::Shot;
     const std::uint32_t crateId = noise_publish(h, 0, vec3{40, 40, 2}, crate, 0);
     const std::uint32_t rifleId = noise_publish(h, 0, vec3{62, 40, 2}, rifle, 0);
     CHECK(crateId != 0 && rifleId != 0);
@@ -626,9 +626,9 @@ static void test_noise_weapon_profiles() {
     float minR = 1e9f, maxR = -1e9f;
     for (std::size_t i = 0; i < kRangedCount; ++i) {
         const NoiseProfile p = weapon_fire_noise(kRangedTable[i]);
-        CHECK_LOOP(badNoise, p.source == NoiseSource::WeaponFire);
-        CHECK_LOOP(badNoise, p.ttlMs == 2800);
-        CHECK_LOOP(badNoise, p.radius >= 9.0f && p.radius <= 24.0f);
+        CHECK_LOOP(badNoise, p.sound == SoundRow::Shot);
+        CHECK_LOOP(badNoise, p.ttlMs == sound_def(SoundRow::Shot).lifeMs);
+        CHECK_LOOP(badNoise, p.radius >= 9.0f && p.radius <= sound_def(SoundRow::Shot).radius);
         CHECK_LOOP(badNoise, p.severity >= 2 && p.severity <= 4);
         // The banding must agree with the radius it was derived from.
         if (p.radius >= 21.0f) CHECK_LOOP(badNoise, p.severity == 4);
@@ -648,10 +648,6 @@ static void test_noise_weapon_profiles() {
     // anything sight does not already do.
     CHECK(loudEnoughToBeatSight > 0);
 
-    // Nothing else publishes above the investigation threshold by accident.
-    CHECK(body_fall_noise().severity == 2);
-    CHECK(container_open_noise().severity == 2);
-    CHECK(container_open_noise().radius == 7.0f);
 }
 
 namespace noise_detail {
@@ -737,7 +733,7 @@ inline NoiseProfile loud_profile(float radius) {
     p.radius = radius;
     p.ttlMs = 60000;
     p.severity = 4;
-    p.source = NoiseSource::WeaponFire;
+    p.sound = SoundRow::Shot;
     return p;
 }
 

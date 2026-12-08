@@ -173,8 +173,8 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
                 const std::uint32_t period = footstep_period_ticks(
                     std::sqrt(v2), pool.height_mm(id), dt);
                 if ((tick + hash_u32(id)) % period < kEncumbrancePeriod) {
-                    NoiseProfile np{6.0f * eff.noiseMult, 400, 1,
-                                    NoiseSource::Footstep};
+                    NoiseProfile np = sound_noise(SoundRow::Step);
+                    np.radius *= eff.noiseMult;
                     noise_publish(*noiseField, layer,
                                   view.get<const Transform>(e).pos, np,
                                   noise_actor_token(

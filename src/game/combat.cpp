@@ -303,7 +303,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
         // актор шума — жертва, а не убийца: иначе моб-убийца отбросил бы этот шум как свой
         if (noise)
             if (const Transform* tr = reg.try_get<Transform>(e))
-                noise_publish(*noise, tr->layer, tr->pos, body_fall_noise(),
+                noise_publish(*noise, tr->layer, tr->pos, sound_noise(SoundRow::BodyFall),
                               noise_actor_token(
                                   static_cast<std::uint32_t>(entt::to_integral(e))));
 

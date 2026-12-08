@@ -15,18 +15,8 @@ namespace {
 constexpr float kWeaponBaseRadius = 9.0f;     // fallback formula's floor
 constexpr float kWeaponDmgDivisor = 7.0f;
 constexpr float kWeaponPelletCap = 8.0f;
-constexpr float kWeaponRadiusCap = 24.0f;     // min(24, ...) in the formula
-constexpr std::uint16_t kWeaponTtlMs = 2800;  // 2.8 s
 
 constexpr float kBlastRadiusMult = 4.0f;
-constexpr float kBlastRadiusCap = 24.0f;
-constexpr std::uint16_t kBlastTtlMs = 4000;
-
-constexpr float kBodyRadius = 6.0f;
-constexpr std::uint16_t kBodyTtlMs = 1600;
-
-constexpr float kContainerRadius = 7.0f;      // the reference's plain-door profile
-constexpr std::uint16_t kContainerTtlMs = 2200;
 
 // The reference's scoring weights, from `findNoiseForActor`.
 constexpr float kScoreSeverity = 10.0f;
@@ -43,7 +33,7 @@ std::uint8_t clamp_severity(int s) {
 
 std::uint32_t noise_publish(NoiseField& field, LayerId layer, const vec3& pos,
                             const NoiseProfile& p, std::uint32_t actor) {
-    if (!(p.radius > 0.0f) || p.ttlMs == 0 || p.source == NoiseSource::None) {
+    if (!(p.radius > 0.0f) || p.ttlMs == 0 || p.sound >= SoundRow::Count) {
         ++field.dropped;
         return 0;
     }
@@ -97,6 +87,7 @@ std::uint32_t noise_publish(NoiseField& field, LayerId layer, const vec3& pos,
         --field.liveCount;
     }
 
+    const SoundDef& snd = sound_def(p.sound);
     Noise& n = field.slot[at];
     n.x = pos.x;
     n.y = pos.y;
@@ -108,9 +99,9 @@ std::uint32_t noise_publish(NoiseField& field, LayerId layer, const vec3& pos,
     n.ttlMs = p.ttlMs;
     n.lifeMs = p.ttlMs;
     n.layer = static_cast<std::uint8_t>(layer);
-    n.source = static_cast<std::uint8_t>(p.source);
+    n.source = snd.kind;
     n.severity = sev;
-    n.pad_ = 0;
+    n.sound = static_cast<std::uint8_t>(p.sound);
     ++field.liveCount;
     return n.id;
 }
@@ -141,47 +132,34 @@ void noise_clear(NoiseField& field) {
     field.liveCount = 0;
 }
 
+NoiseProfile sound_noise(SoundRow r) {
+    const SoundDef& snd = sound_def(r);
+    NoiseProfile p;
+    p.radius = snd.radius;
+    p.ttlMs = snd.lifeMs;
+    p.severity = snd.severity;
+    p.sound = r;
+    return p;
+}
+
 NoiseProfile weapon_fire_noise(const RangedDef& d) {
+    NoiseProfile p = sound_noise(SoundRow::Shot);
     float pellets = static_cast<float>(d.pellets);
     if (pellets > kWeaponPelletCap) pellets = kWeaponPelletCap;
     float radius = kWeaponBaseRadius +
                    static_cast<float>(d.dmg) / kWeaponDmgDivisor + pellets;
-    if (radius > kWeaponRadiusCap) radius = kWeaponRadiusCap;
-
-    NoiseProfile p;
+    if (radius > p.radius) radius = p.radius;
     p.radius = radius;
-    p.ttlMs = kWeaponTtlMs;
-    p.severity = radius >= 21.0f ? 4u : (radius >= 13.0f ? 3u : 2u);
-    p.source = NoiseSource::WeaponFire;
+    if (radius >= 21.0f) p.severity = 4u;
+    else if (radius >= 13.0f) p.severity = 3u;
     return p;
 }
 
 NoiseProfile blast_noise(float blastRadiusM) {
+    NoiseProfile p = sound_noise(SoundRow::Blast);
     float radius = blastRadiusM * kBlastRadiusMult;
-    if (radius > kBlastRadiusCap) radius = kBlastRadiusCap;
-    NoiseProfile p;
+    if (radius > p.radius) radius = p.radius;
     p.radius = radius;
-    p.ttlMs = kBlastTtlMs;
-    p.severity = kNoiseSeverityMax;
-    p.source = NoiseSource::Explosion;
-    return p;
-}
-
-NoiseProfile body_fall_noise() {
-    NoiseProfile p;
-    p.radius = kBodyRadius;
-    p.ttlMs = kBodyTtlMs;
-    p.severity = 2;   // exactly the investigation threshold: worth one look
-    p.source = NoiseSource::Body;
-    return p;
-}
-
-NoiseProfile container_open_noise() {
-    NoiseProfile p;
-    p.radius = kContainerRadius;
-    p.ttlMs = kContainerTtlMs;
-    p.severity = 2;
-    p.source = NoiseSource::Container;
     return p;
 }
 

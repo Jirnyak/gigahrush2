@@ -6735,10 +6735,9 @@ int main(int argc, char** argv) {
                                 stack.layer(activeLayer), fp, reg, activeLayer,
                                 doorDirty);
                         if (toggled) {
-                            game::NoiseProfile np{10.0f, 1200, 2,
-                                                  game::NoiseSource::Door};
                             game::noise_publish(
-                                noiseField, activeLayer, fp.centre, np,
+                                noiseField, activeLayer, fp.centre,
+                                game::sound_noise(game::SoundRow::Door),
                                 game::noise_actor_token(
                                     static_cast<std::uint32_t>(
                                         entt::to_integral(player))));
@@ -7228,11 +7227,9 @@ int main(int argc, char** argv) {
                     g_carveT.sphereMs += carve_ms_since(ct0);
                     if (removed > 0) {
                         carve_settle(op.seed);
-                        // Взрыв — самое громкое после стрельбы: толпа слышит.
-                        game::NoiseProfile np{18.0f, 2200, 4,
-                                              game::NoiseSource::Explosion};
                         game::noise_publish(noiseField, activeLayer,
-                                            vec3{op.x, op.y, op.z}, np, 0);
+                                            vec3{op.x, op.y, op.z},
+                                            game::sound_noise(game::SoundRow::Carve), 0);
                         g_carveT.siteMs += carve_ms_since(ctSite);
                     }
 
@@ -7263,11 +7260,9 @@ int main(int argc, char** argv) {
                                 shell.window = UiWindow::Inventory;
                                 input.set_mouselook(false);
                                 SDL_SetWindowRelativeMouseMode(window, false);
-                                // Ворошить тело слышно ([noise.h]).
-                                game::NoiseProfile np{6.0f, 600, 1,
-                                                      game::NoiseSource::Body};
-                                game::noise_publish(noiseField, activeLayer,
-                                                    ppos, np, 0);
+                                game::noise_publish(
+                                    noiseField, activeLayer, ppos,
+                                    game::sound_noise(game::SoundRow::CorpseSearch), 0);
                             }
                         }
 
@@ -7304,7 +7299,8 @@ int main(int argc, char** argv) {
                                 SDL_SetWindowRelativeMouseMode(window, false);
                                 game::noise_publish(noiseField, activeLayer,
                                                     g_focus.pos,
-                                                    game::container_open_noise(),
+                                                    game::sound_noise(
+                                                        game::SoundRow::CrateOpen),
                                                     0);
                             }
                         }

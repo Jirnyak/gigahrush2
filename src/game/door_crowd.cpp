@@ -28,8 +28,8 @@ std::uint32_t door_crowd_step(World& w, Doors& doors, Registry& reg,
         door_open(w, doors.list[id], dirty);
         ++opened;
         if (noise != nullptr) {
-            const NoiseProfile np{10.0f, 1200, 2, NoiseSource::Door};
-            noise_publish(*noise, layer, doors.list[id].centre, np,
+            noise_publish(*noise, layer, doors.list[id].centre,
+                          sound_noise(SoundRow::Door),
                           noise_actor_token(
                               static_cast<std::uint32_t>(entt::to_integral(e))));
         }

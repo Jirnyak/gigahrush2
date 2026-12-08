@@ -67,7 +67,7 @@ inline NoiseProfile loud_noise() {
     p.radius = kNoiseRadiusCap;
     p.ttlMs = 60000;
     p.severity = 4;
-    p.source = NoiseSource::WeaponFire;
+    p.sound = SoundRow::Shot;
     return p;
 }
 

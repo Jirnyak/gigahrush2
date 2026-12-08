@@ -6,6 +6,7 @@
 #include <type_traits>
 
 #include "core/math.h"
+#include "game/sound_table.h"
 #include "world/level_stack.h"
 
 namespace giga::game {
@@ -42,8 +43,10 @@ struct Noise {
     std::uint8_t layer = 0;      // 28  LayerId, truncated; see kNoiseLayerMax
     std::uint8_t source = 0;     // 29  NoiseSource
     std::uint8_t severity = 0;   // 30  0..kNoiseSeverityMax
-    std::uint8_t pad_ = 0;       // 31
+    std::uint8_t sound = static_cast<std::uint8_t>(SoundRow::Count);   // 31
 };
+static_assert(static_cast<std::size_t>(SoundRow::Count) < 0xFFu,
+              "the u8 row of Noise needs Count as its own sentinel");
 static_assert(sizeof(Noise) == 32, "Noise must stay a tight 32-byte row");
 static_assert(alignof(Noise) == 4);
 static_assert(std::is_trivially_copyable_v<Noise>);
@@ -74,7 +77,7 @@ struct NoiseProfile {
     float radius = 0.0f;
     std::uint16_t ttlMs = 0;
     std::uint8_t severity = 0;
-    NoiseSource source = NoiseSource::None;
+    SoundRow sound = SoundRow::Count;
 };
 
 inline constexpr std::uint32_t kNoiseAnonActor = 0u;
@@ -93,13 +96,11 @@ std::uint32_t noise_step(NoiseField& field, std::uint32_t dtMs);
 // to the crowd on floor 0, and layer ids are recycled by the streamer.
 void noise_clear(NoiseField& field);
 
+NoiseProfile sound_noise(SoundRow r);
+
 NoiseProfile weapon_fire_noise(const RangedDef& d);
 
 NoiseProfile blast_noise(float blastRadiusM);
-
-NoiseProfile body_fall_noise();
-
-NoiseProfile container_open_noise();
 
 float noise_score(const Noise& n, float effectiveDistM,
                   float audibleRadiusM) noexcept;
