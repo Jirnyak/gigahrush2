@@ -1370,97 +1370,6 @@ std::uint32_t finish_floor_nav(Registry& reg, LayerId layer,
     return n;
 }
 
-// Гасим интент, а AiBrain не сносим: отпущенное камерой тело снова рулится своим мозгом
-void clear_inherited_mind(Registry& reg, Entity body) {
-    if (game::AiBrain* brain = reg.try_get<game::AiBrain>(body))
-        brain->currentIntent = game::kIntentNone;
-    reg.remove<game::PatrolPlan>(body);
-    reg.remove<game::WanderTarget>(body);
-    reg.remove<game::ErrandPlan>(body);
-    reg.remove<game::Acting>(body);
-    if (reg.all_of<game::GodMode>(body)) reg.remove<game::GodMode>(body);
-    if (reg.all_of<NoClip>(body)) reg.remove<NoClip>(body);
-    reg.remove<game::Steer>(body);
-}
-
-Entity possess_a_survivor(Registry& reg, game::NpcPool& pool, LayerId layer) {
-    Entity chosen = entt::null;
-    game::NpcId chosenId = game::kInvalidNpc;
-    for (auto e : reg.view<const game::NpcRef, const Transform>()) {
-        if (reg.get<const Transform>(e).layer != layer) continue;
-        if (reg.all_of<CameraTag>(e)) continue;      // already the player
-        if (!game::possessable(reg, pool, e)) continue;
-        chosen = e;
-        chosenId = reg.get<const game::NpcRef>(e).id;
-        break;
-    }
-    if (chosen == entt::null) return entt::null;
-
-    game::take_camera(reg, pool, chosen, chosenId);
-    clear_inherited_mind(reg, chosen);
-    std::fprintf(stderr, "[death] possessed record %u\n", chosenId);
-    const game::NpcRef& chosenRef = reg.get<const game::NpcRef>(chosen);
-    soak_log("[soak] EVENT death: вселение в запись %u (слой %u) | gen ref=%u "
-             "pool=%u | corpse=%d dead=%d rigid=%d segments=%d\n",
-             chosenId, static_cast<unsigned>(layer),
-             static_cast<unsigned>(chosenRef.gen),
-             static_cast<unsigned>(pool.generation(chosenId)),
-             reg.all_of<game::Corpse>(chosen) ? 1 : 0,
-             reg.all_of<game::Dead>(chosen) ? 1 : 0,
-             reg.all_of<RigidBody>(chosen) ? 1 : 0,
-             reg.all_of<game::BodySegment>(chosen) ? 1 : 0);
-    return chosen;
-}
-
-Entity possess_nearest_survivor(Registry& reg, game::NpcPool& pool, LayerId layer, const vec3& playerPos, float reachM) {
-    Entity chosen = entt::null;
-    game::NpcId chosenId = game::kInvalidNpc;
-    float bestD2 = reachM * reachM;
-
-    for (auto e : reg.view<const game::NpcRef, const Transform>()) {
-        if (reg.get<const Transform>(e).layer != layer) continue;
-        if (reg.all_of<CameraTag>(e)) continue;      // already the player
-        if (!game::possessable(reg, pool, e)) continue; // тот же предикат
-        const game::NpcId id = reg.get<const game::NpcRef>(e).id;
-
-        const vec3& pos = reg.get<const Transform>(e).pos;
-        // wrap_dist2: все три оси (голый y = сосед в 2 м через шов невиден).
-        float d2 = wrap_dist2(playerPos, pos, kWorldExtent);
-        if (d2 < bestD2) {
-            bestD2 = d2;
-            chosen = e;
-            chosenId = id;
-        }
-    }
-    if (chosen == entt::null) {
-        std::fprintf(stderr,
-                     "[gameplay] possess: никого подходящего в радиусе %.0f м "
-                     "(труп и чужое поколение не годятся)\n",
-                     static_cast<double>(reachM));
-        return entt::null;
-    }
-
-    Entity oldPlayer = entt::null;
-    for (auto e : reg.view<CameraTag, const game::NpcRef>()) {
-        if (reg.get<const Transform>(e).layer != layer) continue;
-        const game::NpcId oldId = reg.get<const game::NpcRef>(e).id;
-        oldPlayer = e;
-        reg.remove<CameraTag>(e);
-        reg.remove<Controller>(e);
-        if (reg.all_of<game::GodMode>(e)) reg.remove<game::GodMode>(e);
-        if (reg.all_of<NoClip>(e)) reg.remove<NoClip>(e);
-        pool.set_player(oldId, false);
-        break;
-    }
-
-    game::take_camera(reg, pool, chosen, chosenId);
-    clear_inherited_mind(reg, chosen); // тот же закон, что и на пути смерти
-    if (oldPlayer != entt::null)
-        game::transfer_player_progression(reg, oldPlayer, chosen);
-    std::fprintf(stderr, "[gameplay] Voluntarily possessed resident #%u\n", chosenId);
-    return chosen;
-}
-
 // Проба — файл .spv, а не каталог: пустой shaders/ от неполной распаковки увёл бы поиск
 static bool shader_dir_has_spv(const std::string& dir) {
     const std::string probe = dir + "/prop.frag.spv";
@@ -1933,7 +1842,6 @@ int main(int argc, char** argv) {
     };
     bool doorWanted = false;        // E (единая интеракция), consumed once
     bool interactWanted = false;    // E, consumed by one sim step (Terminal / ControlPanel / Relief interact)
-    bool possessWanted = false;     // P, consumed by one sim step (Voluntary Mind Projection / Body Swap)
     bool throwWanted = false;       // Z, consumed by one sim step (player_throw_step)
     char elevDiagLine[160] = {};
     std::uint64_t elevDiagAt = 0;
@@ -2230,7 +2138,7 @@ int main(int argc, char** argv) {
     std::uint64_t saveLineAt = 0;
     std::int32_t containerTake = 0;   // roubles pulled out of crates
     std::uint32_t deaths = 0;
-    std::uint32_t kills = 0;       // carried across possession
+    std::uint32_t kills = 0;
     bool attackHeld = false;
     bool rmbHeld = false; // ПКМ-рука (two-hands.md)
     // Carve scratch + result, reused across ops so a carve allocates nothing
@@ -3000,7 +2908,6 @@ int main(int argc, char** argv) {
         reliefWanted = false;
         useItemWanted = game::kInvalidItem;
         pendingCraftReq = CraftUiRequest{};
-        possessWanted = false;
         throwWanted = false;
         saveWanted = false;
         loadWanted = false;
@@ -3104,7 +3011,6 @@ int main(int argc, char** argv) {
         reliefWanted = false;
         useItemWanted = game::kInvalidItem;
         pendingCraftReq = CraftUiRequest{};
-        possessWanted = false;
         throwWanted = false;
         saveWanted = false;
         rideAutosaveArmed = false;
@@ -4268,7 +4174,6 @@ int main(int argc, char** argv) {
             if (has(ConsoleRequest::Fly) && shell.playing()) input.queue_fly_toggle();
             if (has(ConsoleRequest::Heal)) healWanted = true;
             if (has(ConsoleRequest::Relief)) reliefWanted = true;
-            if (has(ConsoleRequest::Possess)) possessWanted = true;
             if (has(ConsoleRequest::Save)) saveWanted = true;
             if (has(ConsoleRequest::Load)) loadWanted = true;
             if (has(ConsoleRequest::Elevator)) {
@@ -7682,29 +7587,6 @@ int main(int argc, char** argv) {
                         }
                     }
                 }
-                if (possessWanted) {
-                    possessWanted = false;
-                    if (reg.valid(player)) {
-                        const vec3 ppos = reg.get<Transform>(player).pos;
-                        Entity newPlayer = possess_nearest_survivor(reg, pool, activeLayer, ppos, 8.0f);
-                        if (newPlayer != entt::null) {
-                            player = newPlayer;
-                            if (const auto* pm =
-                                    reg.try_get<game::PlayerMelee>(player))
-                                kills = pm->kills;
-                            const vec3 newPos = reg.get<Transform>(player).pos;
-                            const auto* nr = reg.try_get<game::NpcRef>(player);
-                            const game::NpcId newId = nr ? nr->id : 0;
-                            std::snprintf(elevDiagLine, sizeof(elevDiagLine),
-                                          "MIND PROJECTION: POSSESSED RESIDENT BODY #%u AT (%.1f, %.1f)",
-                                          newId, newPos.x, newPos.z);
-                            elevDiagAt = simTick;
-
-                            game::NoiseProfile np{15.0f, 1500, 3, game::NoiseSource::Door};
-                            game::noise_publish(noiseField, activeLayer, newPos, np, 0);
-                        }
-                    }
-                }
                 std::int16_t preHp = 0, preMax = 0;
                 if (reg.valid(player))
                     game::entity_health(reg, pool, player, preHp, preMax);
@@ -8082,45 +7964,38 @@ int main(int argc, char** argv) {
                 }
                 if (!reg.valid(player) || !reg.all_of<CameraTag>(player)) {
                     ++playerDeaths;
-                    player = possess_a_survivor(reg, pool, activeLayer);
-                    if (player == entt::null) {
-                        // Живых на слое не осталось: в --shot завершаем прогон с
-                        // логом, для живого игрока открываем CRT-экран «РАН ОКОНЧЕН».
-                        soak_log("[soak] EVENT run-over: выживших на слое %u "
-                                 "нет, %s (это НЕ краш)\n",
-                                 static_cast<unsigned>(activeLayer),
-                                 shotPath ? "выход" : "экран RunOver");
-                        if (shotPath) {
-                            running = false;
-                        } else {
-                            nav.cancel();
-                            if (liftRide != LiftRide::Idle) {
-                                while (nav.baking()) {
-                                    nav.step(simTick);
-                                    SDL_Delay(2);
-                                }
-                                (void)nav.take_prebuilt();
-                                streamer.prebuild_cancel();
-                                liftRide = LiftRide::Idle;
-                                liftSwapLayer = kInvalidLayer;
-                                std::lock_guard<std::mutex> lk(g_restoreMx);
-                                g_pendingRestore.clear();
+                    player = entt::null;
+                    soak_log("[soak] EVENT run-over: тело камеры погибло на слое %u, "
+                             "%s (это НЕ краш)\n",
+                             static_cast<unsigned>(activeLayer),
+                             shotPath ? "выход" : "экран RunOver");
+                    if (shotPath) {
+                        running = false;
+                    } else {
+                        nav.cancel();
+                        if (liftRide != LiftRide::Idle) {
+                            while (nav.baking()) {
+                                nav.step(simTick);
+                                SDL_Delay(2);
                             }
-                            shell.screen = AppScreen::RunOver;
-                            shell.close_window();
-                            showConsole = false;
-                            attackHeld = false;
-                            rmbHeld = false;
-                            input.set_mouselook(false);
-                            SDL_SetWindowRelativeMouseMode(window, false);
-                            giga::app::crash_log_set_context(
-                                currentFloor, simTick, g_saveSlot, "run_over");
+                            (void)nav.take_prebuilt();
+                            streamer.prebuild_cancel();
+                            liftRide = LiftRide::Idle;
+                            liftSwapLayer = kInvalidLayer;
+                            std::lock_guard<std::mutex> lk(g_restoreMx);
+                            g_pendingRestore.clear();
                         }
-                        break;
+                        shell.screen = AppScreen::RunOver;
+                        shell.close_window();
+                        showConsole = false;
+                        attackHeld = false;
+                        rmbHeld = false;
+                        input.set_mouselook(false);
+                        SDL_SetWindowRelativeMouseMode(window, false);
+                        giga::app::crash_log_set_context(
+                            currentFloor, simTick, g_saveSlot, "run_over");
                     }
-                    aim_player(reg, player);
-                    reg.emplace_or_replace<game::PlayerMelee>(
-                        player, game::PlayerMelee{kills});
+                    break;
                 }
                 ++simTick;
                 if (watch_light_phase_border(simTick - 1, simTick))

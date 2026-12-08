@@ -324,7 +324,6 @@ constexpr RequestRow kRequestRows[] = {
     {"heal", "use the best medkit", ConsoleRequest::Heal},
     {"relief", "relieve bladder and bowel here (a deed, takes time)", ConsoleRequest::Relief},
     {"door", "work the nearest door", ConsoleRequest::Door},
-    {"possess", "project into the nearest survivor", ConsoleRequest::Possess},
     {"interact", "take the offered job / use what is in front",
      ConsoleRequest::Interact},
     {"grenade", "pull the pin on the best grenade carried", ConsoleRequest::Throw},

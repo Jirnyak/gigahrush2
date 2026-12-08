@@ -1884,36 +1884,6 @@ static void leaving_a_floor_steals_the_pool() {
     CHECK(mats.bytes() - table < onePage); // <- упадёт без shrink_to_fit
 }
 
-static void possession_refuses_remains_and_stale_slots() {
-    giga::Registry reg;
-    giga::game::NpcPool pool;
-    pool.init();
-
-    const giga::game::NpcId id = pool.spawn();
-    pool.hp(id) = 100;
-    pool.max_hp(id) = 100;
-    const giga::Entity body = giga::game::embody(reg, pool, id, 0);
-    CHECK(body != entt::null);
-    CHECK(giga::game::possessable(reg, pool, body)); // живой житель годен
-
-    // ОСТАНКИ. Метка трупа снимает годность и возвращает её при снятии —
-    // обе полярности, чтобы предикат не оказался всегда-ложным.
-    reg.emplace<giga::game::Corpse>(body, giga::game::Corpse{});
-    CHECK(!giga::game::possessable(reg, pool, body));
-    reg.remove<giga::game::Corpse>(body);
-    CHECK(giga::game::possessable(reg, pool, body));
-
-    reg.emplace<giga::RigidBody>(body, giga::RigidBody{});
-    CHECK(!giga::game::possessable(reg, pool, body));
-    reg.remove<giga::RigidBody>(body);
-    CHECK(giga::game::possessable(reg, pool, body));
-
-    // ПОКОЛЕНИЕ — ровно то, что напечатал щуп: слот жив, но ссылка чужая.
-    giga::game::NpcRef& ref = reg.get<giga::game::NpcRef>(body);
-    ref.gen = static_cast<std::uint16_t>(pool.generation(id) + 1);
-    CHECK(!giga::game::possessable(reg, pool, body));
-}
-
 static void corpse_keeps_its_height_across_a_revisit() {
     LevelStack deathStack;
     deathStack.push_layer();
@@ -2529,7 +2499,6 @@ static void test_saveload_all() {
     saveload_test::frontier_is_born_with_the_floor();
     saveload_test::mask_law_audit_counts_each_class();
     saveload_test::leaving_a_floor_steals_the_pool();
-    saveload_test::possession_refuses_remains_and_stale_slots();
     saveload_test::wire_layout();
     saveload_test::round_trip();
     saveload_test::macro_world_round_trips();

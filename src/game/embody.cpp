@@ -153,15 +153,6 @@ SheetCensus sheet_census(const Registry& reg, const NpcPool& pool, LayerId layer
     return out;
 }
 
-bool possessable(Registry& reg, const NpcPool& pool, Entity e) {
-    const NpcRef* ref = reg.try_get<const NpcRef>(e);
-    if (!ref) return false;
-    if (!npc_ref_current(pool, *ref)) return false;
-    if (!pool.alive(ref->id)) return false;
-    if (reg.any_of<Corpse, Dead, RigidBody, BodySegment>(e)) return false;
-    return true;
-}
-
 void fold_back(Registry& reg, NpcPool& pool, const NpcRef& ref, Entity e) {
     const NpcId id = ref.id;
     if (npc_ref_current(pool, ref) && reg.valid(e)) {

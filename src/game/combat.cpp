@@ -1600,8 +1600,6 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
             (prp == nullptr || (prp->hand[0].weapon == kInvalidItem &&
                                 prp->hand[1].weapon == kInvalidItem)))
             continue;
-        // Lazily attached: possessing a new body after death must not have to
-        // remember to add it.
         PlayerRanged& pr = prp != nullptr ? *prp : reg.emplace<PlayerRanged>(shooter);
 
         Acting& act = reg.get_or_emplace<Acting>(shooter);
@@ -2008,34 +2006,6 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
 
 
 
-void transfer_player_progression(Registry& reg, Entity from, Entity to) {
-    if (from == to) return;
-    if (!reg.valid(from) || !reg.valid(to)) return;
-
-    std::uint32_t kills = 0;
-    if (PlayerMelee* pm = reg.try_get<PlayerMelee>(from)) {
-        kills = pm->kills;
-        pm->kills = 0;
-    }
-    if (kills != 0 || reg.all_of<PlayerMelee>(from)) {
-        reg.emplace_or_replace<PlayerMelee>(to, PlayerMelee{kills});
-    }
-
-    if (PlayerRanged* pr = reg.try_get<PlayerRanged>(from)) {
-        const std::uint32_t shots = pr->shots;
-        const std::uint32_t hits = pr->hits;
-        pr->shots = 0;
-        pr->hits = 0;
-        if (shots == 0 && hits == 0 && !reg.all_of<PlayerRanged>(to))
-            return; // kills already handled above
-        PlayerRanged dst{};
-        if (PlayerRanged* existing = reg.try_get<PlayerRanged>(to))
-            dst = *existing;
-        dst.shots = shots;
-        dst.hits = hits;
-        reg.emplace_or_replace<PlayerRanged>(to, dst);
-    }
-}
 
 namespace {
 

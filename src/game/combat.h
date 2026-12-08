@@ -88,7 +88,7 @@ struct GunHand {
 
 struct PlayerRanged {
     GunHand hand[2];            // [0] = ЛКМ, [1] = ПКМ
-    std::uint32_t shots = 0;    // cumulative; survives possession like kills does
+    std::uint32_t shots = 0;
     std::uint32_t hits = 0;
 };
 
@@ -134,10 +134,8 @@ std::uint32_t hand_switch_step(Registry& reg, const NpcPool& pool,
 std::uint32_t equip_forget_step(Registry& reg, const NpcPool& pool);
 
 struct PlayerMelee {
-    std::uint32_t kills = 0;       // cumulative, survives possession
+    std::uint32_t kills = 0;
 };
-
-void transfer_player_progression(Registry& reg, Entity from, Entity to);
 
 // косинус полуугла: 0.35 ≈ 70° — щедро в тёмном коридоре, но за спину не достать
 inline constexpr float kMeleeFacingDot = 0.35f;

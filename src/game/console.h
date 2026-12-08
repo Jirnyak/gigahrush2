@@ -32,7 +32,7 @@ enum class ConsoleRequest : std::uint32_t {
     Load,      // load the run
     Heal,      // survival one-shot (аптечка — мгновенно; деяния у `heal` нет)
     Relief,
-    Door, Possess, Interact, // world interaction one-shots
+    Door, Interact, // world interaction one-shots
     Throw,     // throw the best grenade in the bag ([combat.h] player_throw_step)
     // (Sell/Vendor/Resupply died with the pad shop — торговля стала сделкой
     // с телом на экране обыска, [conversation.md].)

@@ -115,7 +115,7 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
 
         if (steer_claimed_by_stronger(reg, e, SteerRank::Walk, tick)) continue;
 
-        // Отсекает решатель, а не компонент: вселение (take_camera) оставляет телу его WanderTarget
+        // Отсекает решатель, а не компонент: take_camera оставляет телу его WanderTarget
         {
             const Decider dec = decider_of(reg, e);
             if (dec == Decider::Human || dec == Decider::None) continue;

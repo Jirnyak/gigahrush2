@@ -76,6 +76,4 @@ struct SheetCensus {
 };
 SheetCensus sheet_census(const Registry& reg, const NpcPool& pool, LayerId layer);
 
-bool possessable(Registry& reg, const NpcPool& pool, Entity e);
-
 } // namespace giga::game
