@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 """Generate src/game/sound_table.h from data/sounds.csv.
 
-ЗВУК МИРА — строка таблицы (CANON S35 п.6, core-closure.md §00.3 Р4, шаг ЗВ1):
-род для слуха тел, радиус, жизнь и тяжесть шума. Событие называет строку
-(`SoundRow`), запись шума несёт её номер. Событие с выводом (ствол, взрыв, шаг)
-строит свой радиус от радиуса строки: потолок у ствола и взрыва, опора под
-множитель груза у шага — сам вывод живёт у события в коде.
+ЗВУК МИРА — строка таблицы (CANON S35 п.6, core-closure.md §00.3 Р4, шаги ЗВ1–ЗВ2):
+род для слуха тел, радиус, жизнь и тяжесть шума; тембр — синтез строки в кадрах
+базиса. Событие называет строку (`SoundRow`), запись шума несёт её номер, голос
+звучит по номеру. Событие с выводом (ствол, взрыв, шаг) строит свой радиус от
+радиуса строки: потолок у ствола и взрыва, опора под множитель груза у шага —
+сам вывод живёт у события в коде.
+
+Тембр — модальный синтез: обертоны `кратность:вес:спад_мс` от основной частоты
+(вес — амплитуда синуса), у каждого свой спад, общее скольжение частоты за длину
+звука; белый шум со своим весом (СКЗ) и спадом. Микшер раскладывает это в кадр
+базиса: частоты в слоты, шум — в полосы.
 
 Род не копируется сюда списком: генератор читает `enum class NoiseSource` из
 src/game/noise.h; имя в CSV — перечислитель в snake_case, в таблицу идёт его
@@ -19,6 +25,13 @@ src/game/noise.h; имя в CSV — перечислитель в snake_case, в
     radius_m  — радиус, м, > 0;
     life_ms   — жизнь шума, мс, 1..65535;
     severity  — тяжесть, 0..kNoiseSeverityMax;
+    f0_hz     — основная частота, Гц, > 0;
+    partials  — обертоны через пробел, `кратность:вес:спад_мс`, до
+                kSoundPartialMax; пусто — звук из одного шума;
+    glide     — во сколько раз частота уйдёт к концу звука (1 — стоит), > 0;
+    noise     — СКЗ белого шума, >= 0 (0 — без шума);
+    noise_decay_ms — спад шума, мс, > 0 при noise > 0;
+    len_ms    — длина звука, мс, 1..65535;
     note      — довод строки (не читается).
 
     python tools/gen_sound_table.py
@@ -32,7 +45,10 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "sounds.csv")
 NOISE_H = os.path.join(REPO, "src", "game", "noise.h")
 OUT_PATH = os.path.join(REPO, "src", "game", "sound_table.h")
-COLUMNS = ["id", "kind", "radius_m", "life_ms", "severity", "note"]
+COLUMNS = ["id", "kind", "radius_m", "life_ms", "severity", "f0_hz", "partials",
+           "glide", "noise", "noise_decay_ms", "len_ms", "note"]
+PARTIAL_MAX = 8
+AUDIBLE_TOP_HZ = 20000.0
 
 
 def die(msg):
@@ -65,6 +81,35 @@ def noise_kinds(text):
     if not kinds:
         die("NoiseSource has no members")
     return kinds
+
+
+def fnum(x):
+    return repr(float(x)) + "f"
+
+
+def parse_partials(rid, text, f0, glide):
+    out = []
+    for tok in text.split():
+        parts = tok.split(":")
+        if len(parts) != 3:
+            die("%s: partial %r is not кратность:вес:спад_мс" % (rid, tok))
+        try:
+            mult, weight, decay = (float(v) for v in parts)
+        except ValueError:
+            die("%s: partial %r must be three numbers" % (rid, tok))
+        if not mult > 0.0:
+            die("%s: partial %r: кратность must be > 0" % (rid, tok))
+        if not weight >= 0.0:
+            die("%s: partial %r: вес must be >= 0" % (rid, tok))
+        if not decay > 0.0:
+            die("%s: partial %r: спад must be > 0 ms" % (rid, tok))
+        if f0 * mult * max(1.0, glide) >= AUDIBLE_TOP_HZ:
+            die("%s: partial %r reaches %.0f Hz, at or above %.0f Hz"
+                % (rid, tok, f0 * mult * max(1.0, glide), AUDIBLE_TOP_HZ))
+        out.append((mult, weight, decay))
+    if len(out) > PARTIAL_MAX:
+        die("%s: %d partials, kSoundPartialMax is %d" % (rid, len(out), PARTIAL_MAX))
+    return out
 
 
 def main():
@@ -109,8 +154,30 @@ def main():
             die("%s: life_ms %d outside 1..65535 (u16)" % (rid, life))
         if not 0 <= sev <= sev_max:
             die("%s: severity %d outside 0..%d" % (rid, sev, sev_max))
+        try:
+            f0 = float(r["f0_hz"])
+            glide = float(r["glide"])
+            noise = float(r["noise"])
+            ndecay = float(r["noise_decay_ms"])
+            length = int(r["len_ms"])
+        except ValueError:
+            die("%s: f0_hz, glide, noise, noise_decay_ms, len_ms must be numbers" % rid)
+        if not f0 > 0.0:
+            die("%s: f0_hz %r must be > 0" % (rid, f0))
+        if not glide > 0.0:
+            die("%s: glide %r must be > 0" % (rid, glide))
+        if not noise >= 0.0:
+            die("%s: noise %r must be >= 0" % (rid, noise))
+        if noise > 0.0 and not ndecay > 0.0:
+            die("%s: noise_decay_ms must be > 0 when noise > 0" % rid)
+        if not 1 <= length <= 65535:
+            die("%s: len_ms %d outside 1..65535 (u16)" % (rid, length))
+        partials = parse_partials(rid, r["partials"], f0, glide)
+        if not partials and noise == 0.0:
+            die("%s: no partials and no noise — the row is silent" % rid)
+        timbre = (fnum(f0), fnum(glide), fnum(noise), fnum(ndecay), length, partials)
         out.append((rid, camel(rid), kind, kinds[kind], repr(radius), life, sev,
-                    r["note"].strip().replace("*/", "* /")))
+                    r["note"].strip().replace("*/", "* /"), timbre))
     if len(out) >= 255:
         die("%d rows do not fit the u8 row of Noise (255 is the sentinel)" % len(out))
 
@@ -126,12 +193,19 @@ def main():
 namespace giga::game {
 
 inline constexpr std::uint8_t kSoundCount = %du;
+inline constexpr std::uint8_t kSoundPartialMax = %du;
 
 enum class SoundRow : std::uint8_t {
-""" % len(out))
+""" % (len(out), PARTIAL_MAX))
         for o in out:
             fh.write("    %s,\n" % o[1])
         fh.write("""    Count
+};
+
+struct SoundPartial {
+    float mult;
+    float weight;
+    float decayMs;
 };
 
 struct SoundDef {
@@ -140,13 +214,25 @@ struct SoundDef {
     std::uint16_t lifeMs;
     std::uint8_t severity;
     std::uint8_t kind;
+    float f0Hz;
+    float glide;
+    float noiseRms;
+    float noiseDecayMs;
+    std::uint16_t lenMs;
+    std::uint8_t partialCount;
+    SoundPartial partial[kSoundPartialMax];
 };
 
 inline constexpr SoundDef kSoundDefs[kSoundCount] = {
 """)
-        for (rid, _, kind, kidx, radius, life, sev, note) in out:
+        for (rid, _, kind, kidx, radius, life, sev, note, timbre) in out:
+            f0, glide, noise, ndecay, length, partials = timbre
+            plist = ", ".join("{%s, %s, %s}" % (fnum(m), fnum(w), fnum(d))
+                              for (m, w, d) in partials)
             fh.write("    // %s: %s\n" % (kind, note))
-            fh.write("    {\"%s\", %sf, %du, %du, %du},\n" % (rid, radius, life, sev, kidx))
+            fh.write("    {\"%s\", %sf, %du, %du, %du, %s, %s, %s, %s, %du, %du, {%s}},\n"
+                     % (rid, radius, life, sev, kidx, f0, glide, noise, ndecay, length,
+                        len(partials), plist))
         fh.write("""};
 
 inline const SoundDef& sound_def(SoundRow r) {

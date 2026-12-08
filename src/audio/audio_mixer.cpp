@@ -5,21 +5,92 @@
 
 namespace giga::audio {
 
+namespace {
+
+constexpr int kPartials = game::kSoundPartialMax;
+constexpr float kInvSampleRate = 1.0f / kAudioSampleRate;
+// 2^14 samples = 30 decay constants of the lowest band stage (48 Hz, Q 1.71)
+constexpr int kBandImpulseSamples = 1 << 14;
+// two equal stages give -3 dB on the band edge when each has Q = sqrt(sqrt(2) - 1) / edge
+constexpr float kBandStageQScale = 0.64359425f;
+// uniform [-1, 1] has rms 1/sqrt(3)
+constexpr float kUnitRmsWhite = 1.7320508f;
+
+float onepole_mag(float cutoffHz, float freqHz) {
+    const float fc = std::clamp(cutoffHz, 20.0f, kAudioSampleRate * 0.495f);
+    const float alpha = 1.0f - std::exp(-kTwoPi * fc * kInvSampleRate);
+    const float b = 1.0f - alpha;
+    const float w = kTwoPi * freqHz * kInvSampleRate;
+    return alpha / std::sqrt(1.0f - 2.0f * b * std::cos(w) + b * b);
+}
+
+void add_sine(float* outL, float* outR, float freqHz, float& phase, float fromL,
+              float fromR, float toL, float toR) {
+    const float w = kTwoPi * freqHz * kInvSampleRate;
+    float c = std::cos(phase);
+    float s = std::sin(phase);
+    const float cw = std::cos(w);
+    const float sw = std::sin(w);
+    float aL = fromL;
+    float aR = fromR;
+    const float dL = (toL - fromL) * (1.0f / kBasisHop);
+    const float dR = (toR - fromR) * (1.0f / kBasisHop);
+    for (int n = 0; n < kBasisHop; ++n) {
+        outL[n] += aL * s;
+        outR[n] += aR * s;
+        aL += dL;
+        aR += dR;
+        const float c2 = c * cw - s * sw;
+        s = s * cw + c * sw;
+        c = c2;
+    }
+    phase = std::fmod(phase + w * kBasisHop, kTwoPi);
+}
+
+}
+
 AudioMixer::AudioMixer() {
+    init_bands();
     reset();
 }
 
-void AudioMixer::clear_spatial_voices() {
-    for (int i = 0; i < kMaxSpatialVoices; ++i) {
-        voices_[i].active = false;
-        voices_[i].sound = SoundId::None;
-        voices_[i].noiseId = 0;
-        voices_[i].acoustic = AcousticEval{};
-        voices_[i].ageSamples = 0;
-        voices_[i].totalSamples = 0;
-        voices_[i].lpStateL = 0.0f;
-        voices_[i].lpStateR = 0.0f;
+void AudioMixer::init_bands() {
+    const float ratio = std::pow(kBasisBandHiHz / kBasisBandLoHz, 1.0f / kBasisBands);
+    const float edge = std::sqrt(ratio) - 1.0f / std::sqrt(ratio);
+    const float q = kBandStageQScale / edge;
+    bandInvLogStep_ = 1.0f / std::log(ratio);
+    for (int b = 0; b < kBasisBands; ++b) {
+        const float lo = kBasisBandLoHz * std::pow(ratio, static_cast<float>(b));
+        const float hi = lo * ratio;
+        bandCentreHz_[b] = lo * std::sqrt(ratio);
+        bandWhite_[b] = std::sqrt((hi - lo) / (0.5f * kAudioSampleRate));
+        StateVariableFilter* f = bandFilter_[b];
+        f[0].set_params(bandCentreHz_[b], q);
+        f[1].set_params(bandCentreHz_[b], q);
+        f[0].reset();
+        f[1].reset();
+        double energy = 0.0;
+        for (int n = 0; n < kBandImpulseSamples; ++n) {
+            const double h = f[1].process_bp(f[0].process_bp(n == 0 ? 1.0f : 0.0f));
+            energy += h * h;
+        }
+        f[0].reset();
+        f[1].reset();
+        bandNorm_[b] = static_cast<float>(1.0 / std::sqrt(energy));
     }
+}
+
+void AudioMixer::clear_spatial_voices() {
+    for (int i = 0; i < kMaxSpatialVoices; ++i) voices_[i] = SpatialVoice{};
+    for (int b = 0; b < kBasisBands; ++b) {
+        bandFilter_[b][0].reset();
+        bandFilter_[b][1].reset();
+        bandLastL_[b] = 0.0f;
+        bandLastR_[b] = 0.0f;
+    }
+    std::fill(std::begin(hopL_), std::end(hopL_), 0.0f);
+    std::fill(std::begin(hopR_), std::end(hopR_), 0.0f);
+    hopPos_ = kBasisHop;
 }
 
 void AudioMixer::reset() {
@@ -31,278 +102,226 @@ void AudioMixer::reset() {
 int AudioMixer::active_voice_count() const {
     int count = 0;
     for (int i = 0; i < kMaxSpatialVoices; ++i) {
-        if (voices_[i].active) {
-            ++count;
-        }
+        if (voices_[i].active) ++count;
     }
     return count;
 }
 
-int AudioMixer::play_spatial_sound(SoundId sound, const vec3& pos, float gain,
+int AudioMixer::play_spatial_sound(std::uint8_t row, const vec3& pos, float gain,
                                    float refDist, float maxDist,
                                    std::uint32_t noiseId) {
-    if (sound == SoundId::None || gain <= 1e-4f) return -1;
+    if (row >= game::kSoundCount || !(gain > 1e-4f)) return -1;
 
-    // Find free slot or replace highest age
     int bestSlot = 0;
-    int maxAge = -1;
+    std::uint32_t maxAge = 0;
     for (int i = 0; i < kMaxSpatialVoices; ++i) {
         if (!voices_[i].active) {
             bestSlot = i;
             break;
         }
-        if (static_cast<int>(voices_[i].ageSamples) > maxAge) {
-            maxAge = static_cast<int>(voices_[i].ageSamples);
+        if (voices_[i].ageSamples >= maxAge) {
+            maxAge = voices_[i].ageSamples;
             bestSlot = i;
         }
     }
 
     SpatialVoice& v = voices_[bestSlot];
+    v = SpatialVoice{};
     v.pos = pos;
     v.gain = gain;
     v.refDist = refDist;
     v.maxDist = maxDist;
-    v.acoustic = AcousticEval{};
     v.noiseId = noiseId;
-    v.sound = sound;
+    v.row = row;
     v.active = true;
-    v.ageSamples = 0;
-    v.seed = splitmix32(mixerRng_);
-    v.lpStateL = 0.0f;
-    v.lpStateR = 0.0f;
-    v.currentGainL = 1.0f;
-    v.currentGainR = 1.0f;
-    v.currentCutoff = 20000.0f;
-
-    switch (sound) {
-    case SoundId::Gunshot:
-        v.totalSamples = static_cast<uint32_t>(kAudioSampleRate * 0.18f); // 180 ms
-        break;
-    case SoundId::Explosion:
-        v.totalSamples = static_cast<uint32_t>(kAudioSampleRate * 0.55f); // 550 ms
-        break;
-    case SoundId::MeleeHit:
-        v.totalSamples = static_cast<uint32_t>(kAudioSampleRate * 0.08f); // 80 ms
-        break;
-    case SoundId::Footstep:
-        v.totalSamples = static_cast<uint32_t>(kAudioSampleRate * 0.045f); // 45 ms
-        break;
-    case SoundId::DoorMove:
-        v.totalSamples = static_cast<uint32_t>(kAudioSampleRate * 0.28f); // 280 ms
-        break;
-    case SoundId::ContainerOpen:
-        v.totalSamples = static_cast<uint32_t>(kAudioSampleRate * 0.16f); // 160 ms
-        break;
-    case SoundId::BodyFall:
-        v.totalSamples = static_cast<uint32_t>(kAudioSampleRate * 0.14f); // 140 ms
-        break;
-    case SoundId::MonsterGrowl:
-        v.totalSamples = static_cast<uint32_t>(kAudioSampleRate * 0.35f); // 350 ms
-        break;
-    case SoundId::ElectricSpark:
-        v.totalSamples = static_cast<uint32_t>(kAudioSampleRate * 0.06f); // 60 ms
-        break;
-    case SoundId::ItemPickup:
-        v.totalSamples = static_cast<uint32_t>(kAudioSampleRate * 0.09f); // 90 ms
-        break;
-    default:
-        v.totalSamples = static_cast<uint32_t>(kAudioSampleRate * 0.10f);
-        break;
-    }
-
+    const game::SoundDef& snd = game::kSoundDefs[row];
+    v.totalSamples = static_cast<std::uint32_t>(snd.lenMs) *
+                     static_cast<std::uint32_t>(kAudioSampleRate / 1000.0f);
     return bestSlot;
 }
 
-void AudioMixer::synthesize_spatial_voice_sample(SpatialVoice& v, float& outMono) {
-    float t = static_cast<float>(v.ageSamples) / kAudioSampleRate;
-    float progress = static_cast<float>(v.ageSamples) / static_cast<float>(std::max(v.totalSamples, 1u));
-    progress = std::clamp(progress, 0.0f, 1.0f);
+float AudioMixer::band_gain_at(const float* band, float freqHz) const {
+    if (!(freqHz > bandCentreHz_[0])) return band[0];
+    const float x = std::log(freqHz / bandCentreHz_[0]) * bandInvLogStep_;
+    if (!(x < static_cast<float>(kBasisBands - 1))) return band[kBasisBands - 1];
+    const int i = static_cast<int>(x);
+    const float t = x - static_cast<float>(i);
+    return band[i] + (band[i + 1] - band[i]) * t;
+}
 
-    float s = 0.0f;
-    switch (v.sound) {
-    case SoundId::Gunshot: {
-        // Sharp transient pulse + decaying white noise + sub thud
-        float pulse = std::exp(-t / 0.003f) * std::sin(kTwoPi * 180.0f * t);
-        float noise = splitmix32_fsym(v.seed) * std::exp(-t / 0.040f);
-        float body = std::exp(-t / 0.080f) * std::sin(kTwoPi * 90.0f * t);
-        s = 0.6f * pulse + 0.5f * noise + 0.4f * body;
-        break;
-    }
-    case SoundId::Explosion: {
-        // Deep sub-bass boom + heavy decaying granular rumble
-        float fBoom = lerp(80.0f, 35.0f, progress);
-        float boom = std::exp(-t / 0.25f) * std::sin(kTwoPi * fBoom * t);
-        float noise = splitmix32_fsym(v.seed) * std::exp(-t / 0.18f);
-        s = 0.7f * boom + 0.6f * noise;
-        break;
-    }
-    case SoundId::MeleeHit: {
-        // Metallic impact crack + short ring
-        float crack = std::exp(-t / 0.005f) * splitmix32_fsym(v.seed);
-        float ping = std::exp(-t / 0.025f) * std::sin(kTwoPi * 1100.0f * t);
-        s = 0.7f * crack + 0.4f * ping;
-        break;
-    }
-    case SoundId::Footstep: {
-        // Low concrete tap + subtle scuff
-        float tap = std::exp(-t / 0.008f) * std::sin(kTwoPi * 120.0f * t);
-        float scuff = std::exp(-t / 0.012f) * splitmix32_fsym(v.seed);
-        s = 0.5f * tap + 0.3f * scuff;
-        break;
-    }
-    case SoundId::DoorMove: {
-        // Soviet Hermetic Blast Door:
-        // 1. Heavy mechanical gear/hinge friction
-        float grind = splitmix32_fsym(v.seed) * std::sin(kTwoPi * 320.0f * t) * std::sin(kPi * progress);
-        // 2. High-pressure pneumatic seal hiss (air-lock decompression / rubber gasket seat equalization)
-        float rawNoise = splitmix32_fsym(v.seed);
-        float envHiss = std::exp(-t / 0.055f) + 0.6f * std::exp(-std::fabs(t - 0.16f) / 0.025f);
-        float hiss = rawNoise * std::sin(kTwoPi * 3400.0f * t) * envHiss;
-        // 3. Heavy steel locking dog / latch impact clack
-        float envLatch = std::exp(-std::fabs(t - 0.20f) / 0.008f);
-        float latch = std::sin(kTwoPi * 780.0f * t) * envLatch;
-        s = 0.40f * grind + 0.38f * hiss + 0.42f * latch;
-        break;
-    }
-    case SoundId::ContainerOpen: {
-        // Latch release click + resonance
-        float click = std::exp(-t / 0.006f) * std::sin(kTwoPi * 1400.0f * t);
-        float creak = std::sin(kTwoPi * (400.0f + 300.0f * progress) * t) * (1.0f - progress);
-        s = 0.6f * click + 0.3f * creak;
-        break;
-    }
-    case SoundId::BodyFall: {
-        // Dull heavy impact
-        float thud = std::exp(-t / 0.045f) * std::sin(kTwoPi * 65.0f * t);
-        float rustle = std::exp(-t / 0.030f) * splitmix32_fsym(v.seed);
-        s = 0.65f * thud + 0.35f * rustle;
-        break;
-    }
-    case SoundId::MonsterGrowl: {
-        // Low-frequency modulated roar / growl
-        float mod = 1.0f + 0.4f * std::sin(kTwoPi * 35.0f * t);
-        float voice = std::sin(kTwoPi * (110.0f + 20.0f * std::sin(kTwoPi * 7.0f * t)) * t) * mod;
-        float dist = fast_tanh(1.8f * voice);
-        float env = std::sin(kPi * progress);
-        s = 0.6f * dist * env;
-        break;
-    }
-    case SoundId::ElectricSpark: {
-        // High voltage crackle zap
-        float zap = splitmix32_fsym(v.seed) * std::sin(kTwoPi * 3600.0f * t);
-        float env = std::exp(-t / 0.015f);
-        s = 0.7f * zap * env;
-        break;
-    }
-    case SoundId::ItemPickup: {
-        // High pleasant dual chime chirp
-        float fChime = lerp(880.0f, 1320.0f, progress);
-        float chime = std::sin(kTwoPi * fChime * t) * (1.0f - progress);
-        s = 0.5f * chime;
-        break;
-    }
-    default:
-        s = 0.0f;
-        break;
+void AudioMixer::render_hop() {
+    std::fill(std::begin(hopL_), std::end(hopL_), 0.0f);
+    std::fill(std::begin(hopR_), std::end(hopR_), 0.0f);
+
+    float powL[kBasisBands]{};
+    float powR[kBasisBands]{};
+    float startL[kBasisBands]{};
+    float startR[kBasisBands]{};
+    int nc = 0;
+
+    for (int i = 0; i < kMaxSpatialVoices; ++i) {
+        SpatialVoice& v = voices_[i];
+        if (!v.active) continue;
+        const game::SoundDef& snd = game::kSoundDefs[v.row];
+        const bool first = v.ageSamples == 0;
+        const bool last = v.ageSamples + kBasisHop >= v.totalSamples;
+        const float tEnd = static_cast<float>(v.ageSamples + kBasisHop) * kInvSampleRate;
+        const float tMid = static_cast<float>(v.ageSamples + kBasisHop / 2) * kInvSampleRate;
+        const float glide = std::pow(snd.glide, tMid / (static_cast<float>(snd.lenMs) * 0.001f));
+        for (int p = 0; p < snd.partialCount; ++p) {
+            const game::SoundPartial& sp = snd.partial[p];
+            Candidate& c = cand_[i * kPartials + p];
+            c.freq = snd.f0Hz * sp.mult * glide;
+            const float amp = sp.weight * v.gain * band_gain_at(v.band, c.freq);
+            const float end = last ? 0.0f : amp * std::exp(-tEnd * 1000.0f / sp.decayMs);
+            c.aL = end * v.gainL;
+            c.aR = end * v.gainR;
+            c.a0L = first ? amp * v.gainL : 0.0f;
+            c.a0R = first ? amp * v.gainR : 0.0f;
+            order_[nc++] = static_cast<std::uint16_t>(i * kPartials + p);
+        }
+        if (snd.noiseRms > 0.0f) {
+            const float nEnd =
+                last ? 0.0f
+                     : snd.noiseRms * v.gain * std::exp(-tEnd * 1000.0f / snd.noiseDecayMs);
+            const float n0 = first ? snd.noiseRms * v.gain : 0.0f;
+            for (int b = 0; b < kBasisBands; ++b) {
+                const float w = bandWhite_[b] * v.band[b];
+                const float eL = nEnd * w * v.gainL;
+                const float eR = nEnd * w * v.gainR;
+                powL[b] += eL * eL;
+                powR[b] += eR * eR;
+                const float sL = n0 * w * v.gainL;
+                const float sR = n0 * w * v.gainR;
+                startL[b] += sL * sL;
+                startR[b] += sR * sR;
+            }
+        }
     }
 
-    outMono = s * v.gain;
+    const auto loud = [this](std::uint16_t k) {
+        const Candidate& c = cand_[k];
+        return std::max(c.aL + c.aR, c.a0L + c.a0R);
+    };
+    const int keep = std::min(nc, kBasisSines);
+    if (nc > keep)
+        std::nth_element(order_, order_ + keep, order_ + nc,
+                         [&](std::uint16_t a, std::uint16_t b) { return loud(a) > loud(b); });
+    std::fill(std::begin(picked_), std::end(picked_), false);
+    for (int k = 0; k < keep; ++k) picked_[order_[k]] = true;
+
+    for (int i = 0; i < kMaxSpatialVoices; ++i) {
+        SpatialVoice& v = voices_[i];
+        if (!v.active) continue;
+        const game::SoundDef& snd = game::kSoundDefs[v.row];
+        const bool first = v.ageSamples == 0;
+        for (int p = 0; p < snd.partialCount; ++p) {
+            const int ci = i * kPartials + p;
+            const Candidate& c = cand_[ci];
+            const bool on = picked_[ci];
+            const float fromL = on && first ? c.a0L : v.lastL[p];
+            const float fromR = on && first ? c.a0R : v.lastR[p];
+            const float toL = on ? c.aL : 0.0f;
+            const float toR = on ? c.aR : 0.0f;
+            if (fromL != 0.0f || fromR != 0.0f || toL != 0.0f || toR != 0.0f)
+                add_sine(hopL_, hopR_, c.freq, v.phase[p], fromL, fromR, toL, toR);
+            v.lastL[p] = toL;
+            v.lastR[p] = toR;
+        }
+    }
+
+    float curL[kBasisBands];
+    float curR[kBasisBands];
+    float stepL[kBasisBands];
+    float stepR[kBasisBands];
+    bool any = false;
+    for (int b = 0; b < kBasisBands; ++b) {
+        curL[b] = std::sqrt(bandLastL_[b] * bandLastL_[b] + startL[b]);
+        curR[b] = std::sqrt(bandLastR_[b] * bandLastR_[b] + startR[b]);
+        const float toL = std::sqrt(powL[b]);
+        const float toR = std::sqrt(powR[b]);
+        stepL[b] = (toL - curL[b]) * (1.0f / kBasisHop);
+        stepR[b] = (toR - curR[b]) * (1.0f / kBasisHop);
+        any = any || curL[b] > 0.0f || curR[b] > 0.0f || toL > 0.0f || toR > 0.0f;
+        bandLastL_[b] = toL;
+        bandLastR_[b] = toR;
+    }
+    if (any) {
+        for (int n = 0; n < kBasisHop; ++n) {
+            float l = 0.0f;
+            float r = 0.0f;
+            for (int b = 0; b < kBasisBands; ++b) {
+                const float white = splitmix32_fsym(noiseRng_) * kUnitRmsWhite;
+                const float y =
+                    bandFilter_[b][1].process_bp(bandFilter_[b][0].process_bp(white)) *
+                    bandNorm_[b];
+                l += curL[b] * y;
+                r += curR[b] * y;
+                curL[b] += stepL[b];
+                curR[b] += stepR[b];
+            }
+            hopL_[n] += l;
+            hopR_[n] += r;
+        }
+    }
+
+    for (int i = 0; i < kMaxSpatialVoices; ++i) {
+        SpatialVoice& v = voices_[i];
+        if (!v.active) continue;
+        v.ageSamples += kBasisHop;
+        if (v.ageSamples >= v.totalSamples) v.active = false;
+    }
 }
 
 void AudioMixer::mix_frames(float* outStereo, int numFrames,
                             const vec3& listenerPos, const CameraBasis& basis) {
-    if (!config_.enabled || numFrames <= 0) {
+    if (numFrames <= 0) return;
+    if (!config_.enabled) {
         std::fill_n(outStereo, numFrames * 2, 0.0f);
         return;
     }
 
-    int framesToProcess = std::min(numFrames, kAudioBlockFrames);
-
-    // 1. Generate sub-synthesizer buffers
-    geiger_.generate(geigerBuf_, framesToProcess);
-    ambient_.generate(ambientBuf_, framesToProcess);
-
-    // 2. Evaluate spatial parameters for each active voice
     for (int vIdx = 0; vIdx < kMaxSpatialVoices; ++vIdx) {
         SpatialVoice& v = voices_[vIdx];
         if (!v.active) continue;
-
+        float cutoffHz = 20000.0f;
         if (v.acoustic.valid) {
             spatial_pan_gain(listenerPos, basis, v.acoustic.apparentPos,
                              v.acoustic.audible
                                  ? spatial_distance_gain(v.acoustic.distM, v.refDist,
                                                          v.acoustic.rangeM)
                                  : 0.0f,
-                             v.currentGainL, v.currentGainR);
-            v.currentCutoff = v.acoustic.cutoffHz;
+                             v.gainL, v.gainR);
+            cutoffHz = v.acoustic.cutoffHz;
         } else {
             float dist = 0.0f;
-            spatial_evaluate_geom(listenerPos, basis, v.pos, v.refDist,
-                                  v.maxDist, v.currentGainL, v.currentGainR,
-                                  dist);
-            v.currentCutoff = 20000.0f;
+            spatial_evaluate_geom(listenerPos, basis, v.pos, v.refDist, v.maxDist, v.gainL,
+                                  v.gainR, dist);
         }
+        for (int b = 0; b < kBasisBands; ++b)
+            v.band[b] = onepole_mag(cutoffHz, bandCentreHz_[b]);
     }
 
-    float lpAlpha[kMaxSpatialVoices];
-    for (int vIdx = 0; vIdx < kMaxSpatialVoices; ++vIdx) {
-        if (!voices_[vIdx].active) {
-            lpAlpha[vIdx] = 1.0f;
-            continue;
-        }
-        const float fc = std::clamp(voices_[vIdx].currentCutoff, 20.0f,
-                                    kAudioSampleRate * 0.495f);
-        lpAlpha[vIdx] = 1.0f - std::exp(-kTwoPi * fc / kAudioSampleRate);
-    }
-
-    for (int n = 0; n < framesToProcess; ++n) {
-        float sumL = 0.0f;
-        float sumR = 0.0f;
-
-        // Sub-synthesizers:
-        // Geiger (mono centered or slight random stereo spread)
-        float gSample = geigerBuf_[n] * config_.geigerGain;
-        sumL += gSample * 0.707f;
-        sumR += gSample * 0.707f;
-
-        // Ambient Drone (stereo SECAM flyback + grid hum)
-        float ambSample = ambientBuf_[n] * config_.ambientGain;
-        sumL += ambSample * 0.707f;
-        sumR += ambSample * 0.707f;
-
-        // 32 Spatial Voices
-        for (int vIdx = 0; vIdx < kMaxSpatialVoices; ++vIdx) {
-            SpatialVoice& v = voices_[vIdx];
-            if (!v.active) continue;
-
-            float monoSample = 0.0f;
-            synthesize_spatial_voice_sample(v, monoSample);
-
-            // Apply 1-pole lowpass filter for occlusion (alpha per block)
-            const float alpha = lpAlpha[vIdx];
-            v.lpStateL += alpha * (monoSample * v.currentGainL - v.lpStateL);
-            v.lpStateR += alpha * (monoSample * v.currentGainR - v.lpStateR);
-
-            sumL += v.lpStateL * config_.sfxGain;
-            sumR += v.lpStateR * config_.sfxGain;
-
-            ++v.ageSamples;
-            if (v.ageSamples >= v.totalSamples) {
-                v.active = false;
+    int done = 0;
+    while (done < numFrames) {
+        const int chunk = std::min(numFrames - done, kAudioBlockFrames);
+        geiger_.generate(geigerBuf_, chunk);
+        ambient_.generate(ambientBuf_, chunk);
+        for (int n = 0; n < chunk; ++n) {
+            if (hopPos_ == kBasisHop) {
+                render_hop();
+                hopPos_ = 0;
             }
+            const float centre = (geigerBuf_[n] * config_.geigerGain +
+                                  ambientBuf_[n] * config_.ambientGain) *
+                                 0.707f;
+            const float sumL = centre + hopL_[hopPos_] * config_.sfxGain;
+            const float sumR = centre + hopR_[hopPos_] * config_.sfxGain;
+            ++hopPos_;
+            outStereo[(done + n) * 2 + 0] = master_limiter(sumL * config_.masterGain);
+            outStereo[(done + n) * 2 + 1] = master_limiter(sumR * config_.masterGain);
         }
-
-        // Apply Master Bus Soft Limiter (tanh) to guarantee no digital clipping
-        float limitedL = master_limiter(sumL * config_.masterGain);
-        float limitedR = master_limiter(sumR * config_.masterGain);
-
-        outStereo[n * 2 + 0] = limitedL;
-        outStereo[n * 2 + 1] = limitedR;
-    }
-
-    // Zero any remaining frames if requested > kAudioBlockFrames
-    if (numFrames > framesToProcess) {
-        std::fill_n(outStereo + framesToProcess * 2, (numFrames - framesToProcess) * 2, 0.0f);
+        done += chunk;
     }
 }
 

@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include "core/math.h"
+#include "game/sound_table.h"
 
 namespace giga::audio {
 
@@ -13,20 +14,16 @@ inline constexpr int kMaxSpatialVoices = 32;
 inline constexpr float kMaxAudibleDistM = 48.0f;
 inline constexpr float kRefDistanceM = 1.5f;
 
-enum class SoundId : std::uint8_t {
-    None = 0,
-    Gunshot,
-    Explosion,
-    MeleeHit,
-    Footstep,
-    DoorMove,
-    ContainerOpen,
-    BodyFall,
-    MonsterGrowl,
-    ElectricSpark,
-    ItemPickup,
-    Count
-};
+// 256 samples = 5.33 ms at 48 kHz: the frame of the basis probes the owner judged by ear
+inline constexpr int kBasisHop = 256;
+// 32 + 16: the cheapest size the owner could not tell from 128 sines + 32 bands
+inline constexpr int kBasisSines = 32;
+inline constexpr int kBasisBands = 16;
+inline constexpr float kBasisBandLoHz = 40.0f;
+inline constexpr float kBasisBandHiHz = 16000.0f;
+static_assert(kAudioBlockFrames % kBasisHop == 0);
+
+inline constexpr std::uint8_t kNoSound = game::kSoundCount;
 
 struct AcousticEval {
     vec3 apparentPos{0.0f, 0.0f, 0.0f};
@@ -44,16 +41,16 @@ struct SpatialVoice {
     float maxDist = kMaxAudibleDistM;
     AcousticEval acoustic{};
     std::uint32_t noiseId = 0;
-    SoundId sound = SoundId::None;
-    bool active = false;
     std::uint32_t ageSamples = 0;
     std::uint32_t totalSamples = 0;
-    std::uint32_t seed = 0;
-    float lpStateL = 0.0f;
-    float lpStateR = 0.0f;
-    float currentGainL = 1.0f;
-    float currentGainR = 1.0f;
-    float currentCutoff = 20000.0f;
+    std::uint8_t row = kNoSound;
+    bool active = false;
+    float gainL = 0.0f;
+    float gainR = 0.0f;
+    float band[kBasisBands]{};
+    float phase[game::kSoundPartialMax]{};
+    float lastL[game::kSoundPartialMax]{};
+    float lastR[game::kSoundPartialMax]{};
 };
 
 struct AudioConfig {

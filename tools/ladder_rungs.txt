@@ -161,7 +161,7 @@ quest_table         T    # кодоген gen_quest_table: строки quests.c
 prop_verb           T    # глагол вещи: аргмакс строки пропа по глаголам деяния
 quantity            T    # словарь величин тела и операций эффекта (S34 Б4)
 ranged_table        T
-sound_table         T    # кодоген gen_sound_table: строки sounds.csv — род, радиус, жизнь, тяжесть шума
+sound_table         T    # кодоген gen_sound_table: строки sounds.csv — род, радиус, жизнь, тяжесть шума, тембр
 vendor              T    # курс по номеру фракции
 verb_table          T
 weapon_table        T

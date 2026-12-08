@@ -15,14 +15,6 @@
 
 namespace giga::audio {
 
-namespace {
-
-constexpr const char* kSoundName[] = {"—",     "выстрел", "взрыв",  "удар",  "шаг",   "дверь",
-                                      "ящик",  "падение", "рык",    "искра", "подбор"};
-static_assert(std::size(kSoundName) == static_cast<std::size_t>(SoundId::Count));
-
-}
-
 AudioSystem::AudioSystem() {
 }
 
@@ -100,39 +92,8 @@ void AudioSystem::process_noise_events(const game::NoiseField& noiseField,
             continue;
         }
 
-        SoundId mappedSound = SoundId::None;
-        switch (static_cast<game::NoiseSource>(n.source)) {
-        case game::NoiseSource::WeaponFire:
-            mappedSound = SoundId::Gunshot;
-            break;
-        case game::NoiseSource::Explosion:
-            mappedSound = SoundId::Explosion;
-            break;
-        case game::NoiseSource::Melee:
-            mappedSound = SoundId::MeleeHit;
-            break;
-        case game::NoiseSource::Container:
-        case game::NoiseSource::Decoy:
-            mappedSound = SoundId::ContainerOpen;
-            break;
-        case game::NoiseSource::Body:
-            mappedSound = SoundId::BodyFall;
-            break;
-        case game::NoiseSource::Footstep:
-            mappedSound = SoundId::Footstep;
-            break;
-        case game::NoiseSource::Door:
-            mappedSound = SoundId::DoorMove;
-            break;
-        default:
-            break;
-        }
-
-        if (mappedSound != SoundId::None) {
-            float gain = std::clamp(static_cast<float>(n.severity) / 5.0f, 0.2f, 1.0f);
-            mixer_.play_spatial_sound(mappedSound, srcPos, gain, kRefDistanceM,
-                                      n.radius, n.id);
-        }
+        const float gain = std::clamp(static_cast<float>(n.severity) / 5.0f, 0.2f, 1.0f);
+        mixer_.play_spatial_sound(n.sound, srcPos, gain, kRefDistanceM, n.radius, n.id);
     }
 
     lastProcessedNoiseId_ = maxIdThisFrame;
@@ -191,11 +152,12 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
                 ev = game::sound_eval_point(&sf, grid, subMat, v.pos, listenerPos,
                                             v.maxDist, 1.0f);
             }
-            if (!v.acoustic.valid && ev.audible && v.sound != SoundId::Footstep)
+            if (!v.acoustic.valid && ev.audible &&
+                v.row != static_cast<std::uint8_t>(game::SoundRow::Step))
                 std::fprintf(stderr,
                              "[ухо] %s: прямо %.1f м, путь поля %.1f м, дальность %.0f м, "
                              "громкость %.3f (сила %.2f)\n",
-                             kSoundName[static_cast<std::size_t>(v.sound)],
+                             game::kSoundDefs[v.row].id,
                              static_cast<double>(wrap_dist(listenerPos, v.pos, kWorldExtent)),
                              static_cast<double>(ev.effectiveDistM),
                              static_cast<double>(rangeM),

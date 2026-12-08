@@ -18,42 +18,63 @@ public:
     void reset();
     void clear_spatial_voices();
 
-    // Voice allocation
-    int play_spatial_sound(SoundId sound, const vec3& pos, float gain = 1.0f,
+    int play_spatial_sound(std::uint8_t row, const vec3& pos, float gain = 1.0f,
                            float refDist = kRefDistanceM,
                            float maxDist = kMaxAudibleDistM,
                            std::uint32_t noiseId = 0);
 
-    // Sub-synthesizer access
     GeigerSynth& geiger() { return geiger_; }
     AmbientDroneSynth& ambient() { return ambient_; }
     AudioConfig& config() { return config_; }
 
     const AudioConfig& config() const { return config_; }
 
-    // Spatial voice pool inspection
     int active_voice_count() const;
     SpatialVoice& voice(int index) { return voices_[index]; }
     const SpatialVoice& voice(int index) const { return voices_[index]; }
 
-    // Mix generation (interleaved stereo: L0, R0, L1, R1, ...)
     void mix_frames(float* outStereo, int numFrames,
                     const vec3& listenerPos, const CameraBasis& basis);
 
 private:
+    struct Candidate {
+        float freq;
+        float aL;
+        float aR;
+        float a0L;
+        float a0R;
+    };
+
     AudioConfig config_;
     SpatialVoice voices_[kMaxSpatialVoices]{};
 
     GeigerSynth geiger_;
     AmbientDroneSynth ambient_;
 
-    std::uint32_t mixerRng_ = 0x543210feu;
+    std::uint32_t noiseRng_ = 0x543210feu;
 
-    // Temporary mono buffers for sub-synthesizer evaluation
+    StateVariableFilter bandFilter_[kBasisBands][2]{};
+    float bandNorm_[kBasisBands]{};
+    float bandWhite_[kBasisBands]{};
+    float bandCentreHz_[kBasisBands]{};
+    float bandInvLogStep_ = 0.0f;
+    float bandLastL_[kBasisBands]{};
+    float bandLastR_[kBasisBands]{};
+
+    Candidate cand_[kMaxSpatialVoices * game::kSoundPartialMax]{};
+    bool picked_[kMaxSpatialVoices * game::kSoundPartialMax]{};
+    std::uint16_t order_[kMaxSpatialVoices * game::kSoundPartialMax]{};
+
+    float hopL_[kBasisHop]{};
+    float hopR_[kBasisHop]{};
+    int hopPos_ = kBasisHop;
+
     float geigerBuf_[kAudioBlockFrames]{};
     float ambientBuf_[kAudioBlockFrames]{};
 
-    void synthesize_spatial_voice_sample(SpatialVoice& v, float& outMono);
+    void init_bands();
+    float band_gain_at(const float* band, float freqHz) const;
+    void render_hop();
 };
 
 } // namespace giga::audio
