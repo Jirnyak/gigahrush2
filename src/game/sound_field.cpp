@@ -542,6 +542,7 @@ SoundEval eval_with_spread(
                                        static_cast<float>(e->inDir[2])};
                         airBends += angle_bends(inD, leg);
                     }
+                    airDist = std::max(airDist, dDirect);
                     dEffAir =
                         airDist * std::pow(1.0f / kAcousticBendAtten, airBends);
                     airApparent = pPt;
