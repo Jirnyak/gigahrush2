@@ -20,13 +20,28 @@ void SDLCALL audio_feed(void* user, SDL_AudioStream*, int additional, int) {
     static_cast<AudioSystem*>(user)->feed(additional);
 }
 
-void apply_eval(SpatialVoice& v, const game::SoundEval& ev, float rangeM) {
-    v.acoustic.apparentPos = ev.apparentPos;
-    v.acoustic.distM = ev.effectiveDistM;
+struct Heard {
+    game::SoundEval ev;
+    float band[kBasisBands];
+};
+
+void hear(const AudioMixer& m, const game::SoundEval& ev, Heard& out) {
+    out.ev = ev;
+    for (int b = 0; b < kBasisBands; ++b)
+        out.band[b] = game::sound_band_gain(ev, m.band_centre_hz(b));
+}
+
+void apply_eval(SpatialVoice& v, const Heard& h, float rangeM) {
+    v.acoustic.apparentPos = h.ev.apparentPos;
+    v.acoustic.distM = h.ev.effectiveDistM;
     v.acoustic.rangeM = rangeM;
-    v.acoustic.audible = ev.audible;
-    v.acoustic.cutoffHz = ev.cutoffHz;
+    v.acoustic.audible = h.ev.audible;
+    std::copy(std::begin(h.band), std::end(h.band), v.acoustic.band);
     v.acoustic.valid = true;
+}
+
+double band_db(const game::SoundEval& ev, float freqHz) {
+    return 20.0 * std::log10(static_cast<double>(game::sound_band_gain(ev, freqHz)) + 1e-12);
 }
 
 float noise_gain(const game::Noise& n) {
@@ -122,7 +137,7 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
 
     struct Fresh {
         game::Noise n;
-        game::SoundEval ev;
+        Heard heard;
     };
     Fresh fresh[game::kNoiseCap];
     std::size_t freshCount = 0;
@@ -138,19 +153,23 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
             if (wrap_dist2(listenerPos, srcPos, kWorldExtent) > maxRange * maxRange) continue;
             Fresh& f = fresh[freshCount++];
             f.n = n;
-            f.ev = game::sound_eval_noise(sf, grid, subMat, n, listenerPos, 1.0f);
-            if (f.ev.audible && n.sound != static_cast<std::uint8_t>(game::SoundRow::Step))
+            hear(mixer_, game::sound_eval_noise(sf, grid, subMat, n, listenerPos, 1.0f), f.heard);
+            const game::SoundEval& ev = f.heard.ev;
+            if (ev.audible && n.sound != static_cast<std::uint8_t>(game::SoundRow::Step))
                 std::fprintf(stderr,
                              "[ухо] %s: прямо %.1f м, путь поля %.1f м, дальность %.0f м, "
-                             "громкость %.3f (сила %.2f)\n",
+                             "громкость %.3f (сила %.2f), %s, полосы 1 кГц %.0f дБ, 8 кГц %.0f дБ\n",
                              game::kSoundDefs[n.sound].id,
                              static_cast<double>(wrap_dist(listenerPos, srcPos, kWorldExtent)),
-                             static_cast<double>(f.ev.effectiveDistM),
+                             static_cast<double>(ev.effectiveDistM),
                              static_cast<double>(n.radius),
-                             static_cast<double>(spatial_distance_gain(f.ev.effectiveDistM,
+                             static_cast<double>(spatial_distance_gain(ev.effectiveDistM,
                                                                        kRefDistanceM, n.radius) *
                                                  noise_gain(n)),
-                             static_cast<double>(noise_gain(n)));
+                             static_cast<double>(noise_gain(n)),
+                             ev.viaAir ? "воздух" : (ev.surfaceMassKgM2 > 0.0f ? "стена" : "прямо"),
+                             band_db(ev, 1000.0f),
+                             band_db(ev, 8000.0f));
         }
         lastProcessedNoiseId_ = maxId;
     }
@@ -161,7 +180,7 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
         vec3 pos;
         float maxDist;
         float rangeM;
-        game::SoundEval ev;
+        Heard heard;
     };
     Live live[kMaxSpatialVoices];
     SDL_LockAudioStream(stream_);
@@ -186,10 +205,13 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
             }
         }
         if (rec) {
-            l.ev = game::sound_eval_noise(sf, grid, subMat, *rec, listenerPos, 1.0f);
+            hear(mixer_, game::sound_eval_noise(sf, grid, subMat, *rec, listenerPos, 1.0f),
+                 l.heard);
             l.rangeM = rec->radius;
         } else {
-            l.ev = game::sound_eval_point(&sf, grid, subMat, l.pos, listenerPos, l.maxDist, 1.0f);
+            hear(mixer_,
+                 game::sound_eval_point(&sf, grid, subMat, l.pos, listenerPos, l.maxDist, 1.0f),
+                 l.heard);
             l.rangeM = l.maxDist;
         }
     }
@@ -201,13 +223,13 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
     for (int i = 0; i < kMaxSpatialVoices; ++i) {
         SpatialVoice& v = mixer_.voice(i);
         if (live[i].serial != 0u && v.active && v.serial == live[i].serial)
-            apply_eval(v, live[i].ev, live[i].rangeM);
+            apply_eval(v, live[i].heard, live[i].rangeM);
     }
     for (std::size_t k = 0; k < freshCount; ++k) {
         const game::Noise& n = fresh[k].n;
         const int slot = mixer_.play_spatial_sound(n.sound, vec3{n.x, n.y, n.z}, noise_gain(n),
                                                    kRefDistanceM, n.radius, n.id);
-        if (slot >= 0) apply_eval(mixer_.voice(slot), fresh[k].ev, n.radius);
+        if (slot >= 0) apply_eval(mixer_.voice(slot), fresh[k].heard, n.radius);
     }
     mixer_.geiger().set_radiation(dangerSample, 0.0f);
     mixer_.ambient().set_hud_brightness(hudBrightness);

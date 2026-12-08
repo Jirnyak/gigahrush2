@@ -568,14 +568,12 @@ SoundEval eval_with_spread(
         out.effectiveDistM = dEffAir;
         out.airDistM = airDist;
         out.bends = airBends;
-        out.cutoffHz = sound_air_cutoff_hz(airBends);
         out.apparentPos = airApparent;
     } else {
         out.viaAir = false;
         out.effectiveDistM = dEffMass;
         out.airDistM = airDist;
         out.surfaceMassKgM2 = sigma;
-        out.cutoffHz = sound_mass_cutoff_hz(sigma);
         out.apparentPos = srcPos;
     }
     out.audible = out.effectiveDistM <= rListen;
@@ -660,17 +658,53 @@ float sound_mass_transmission(float sigmaKgM2) noexcept {
            std::pow(1.0f + sigmaKgM2 / kAcousticRefMassKgM2, 1.15f);
 }
 
-float sound_mass_cutoff_hz(float sigmaKgM2) noexcept {
-    if (sigmaKgM2 <= 0.0f) return 20000.0f;
-    const float fc =
-        20000.0f / (1.0f + std::pow(sigmaKgM2 / kAcousticFcRefKgM2, 1.15f));
-    return fc < 110.0f ? 110.0f : fc;
+namespace {
+
+// ISO 9613-1 at 20 C, 50 % RH, 1 atm: water vapour 1.153 %, O2 and N2 relaxation frequencies
+constexpr float kAirRelaxO2Hz = 35413.9f;
+constexpr float kAirRelaxN2Hz = 331.85f;
+constexpr float kAirClassical = 1.84e-11f;
+constexpr float kAirO2 = 6.1424e-6f;
+constexpr float kAirN2 = 1.1552e-6f;
+// mass law TL = 20 lg(f m) - 47 dB reaches 0 dB at f m = 10^(47/20) Hz kg/m2
+constexpr float kMassLawZeroHzKgM2 = 223.87211f;
+constexpr float kSoundSpeedMS = 343.0f;
+// a 90-degree turn of a 2 m corridor: two 1 m legs to the apex against their 1.41 m chord
+constexpr float kCornerDetourM = 0.586f;
+// half the Maekawa thin-screen loss: corridor walls reflect part of the shadowed highs past the corner
+constexpr float kCornerShare = 0.5f;
+
+float air_absorption_db_per_m(float f) noexcept {
+    const float f2 = f * f;
+    return 8.686f * f2 *
+           (kAirClassical + kAirO2 / (kAirRelaxO2Hz + f2 / kAirRelaxO2Hz) +
+            kAirN2 / (kAirRelaxN2Hz + f2 / kAirRelaxN2Hz));
 }
 
-float sound_air_cutoff_hz(float bends) noexcept {
-    if (bends <= 0.0f) return 20000.0f;
-    const float fc = 20000.0f / (1.0f + 1.45f * std::pow(bends, 1.35f));
-    return fc < 950.0f ? 950.0f : fc;
+float mass_law_transmission(float f, float sigmaKgM2) noexcept {
+    const float zeroHz = kMassLawZeroHzKgM2 / sigmaKgM2;
+    return f <= zeroHz ? 1.0f : zeroHz / f;
+}
+
+float corner_loss_db(float f) noexcept {
+    const float fresnel = 2.0f * kCornerDetourM * f / kSoundSpeedMS;
+    return kCornerShare * 10.0f * std::log10(3.0f + 20.0f * fresnel);
+}
+
+}
+
+float sound_band_gain(const SoundEval& ev, float freqHz) noexcept {
+    if (!(freqHz > kAcousticBassHz)) freqHz = kAcousticBassHz;
+    const float pathM = ev.viaAir ? ev.airDistM : ev.directDistM;
+    float db = air_absorption_db_per_m(freqHz) * pathM;
+    if (ev.viaAir) {
+        if (ev.bends > 0.0f)
+            db += ev.bends * (corner_loss_db(freqHz) - corner_loss_db(kAcousticBassHz));
+    } else if (ev.surfaceMassKgM2 > 0.0f) {
+        db += -20.0f * std::log10(mass_law_transmission(freqHz, ev.surfaceMassKgM2) /
+                                  mass_law_transmission(kAcousticBassHz, ev.surfaceMassKgM2));
+    }
+    return std::pow(10.0f, -db / 20.0f);
 }
 
 float sound_material_density(CellType mat, bool sameLiquid) noexcept {
@@ -1461,7 +1495,6 @@ SoundEval eval_point_impl(const SoundField* sf, const MacroGrid& grid,
     out.surfaceMassKgM2 = ray.surfaceMassKgM2;
     const float trans = sound_mass_transmission(ray.surfaceMassKgM2);
     out.effectiveDistM = ray.directDistM / (trans > 1.0e-4f ? trans : 1.0e-4f);
-    out.cutoffHz = sound_mass_cutoff_hz(ray.surfaceMassKgM2);
     out.audible = out.effectiveDistM <= rListen;
     return out;
 }

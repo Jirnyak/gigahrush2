@@ -16,14 +16,6 @@ constexpr float kBandStageQScale = 0.64359425f;
 // uniform [-1, 1] has rms 1/sqrt(3)
 constexpr float kUnitRmsWhite = 1.7320508f;
 
-float onepole_mag(float cutoffHz, float freqHz) {
-    const float fc = std::clamp(cutoffHz, 20.0f, kAudioSampleRate * 0.495f);
-    const float alpha = 1.0f - std::exp(-kTwoPi * fc * kInvSampleRate);
-    const float b = 1.0f - alpha;
-    const float w = kTwoPi * freqHz * kInvSampleRate;
-    return alpha / std::sqrt(1.0f - 2.0f * b * std::cos(w) + b * b);
-}
-
 void add_sine(float* outL, float* outR, float freqHz, float& phase, float fromL,
               float fromR, float toL, float toR) {
     const float w = kTwoPi * freqHz * kInvSampleRate;
@@ -285,7 +277,6 @@ void AudioMixer::mix_frames(float* outStereo, int numFrames,
     for (int vIdx = 0; vIdx < kMaxSpatialVoices; ++vIdx) {
         SpatialVoice& v = voices_[vIdx];
         if (!v.active) continue;
-        float cutoffHz = 20000.0f;
         if (v.acoustic.valid) {
             spatial_pan_gain(listenerPos, basis, v.acoustic.apparentPos,
                              v.acoustic.audible
@@ -293,14 +284,13 @@ void AudioMixer::mix_frames(float* outStereo, int numFrames,
                                                          v.acoustic.rangeM)
                                  : 0.0f,
                              v.gainL, v.gainR);
-            cutoffHz = v.acoustic.cutoffHz;
+            std::copy(std::begin(v.acoustic.band), std::end(v.acoustic.band), v.band);
         } else {
             float dist = 0.0f;
             spatial_evaluate_geom(listenerPos, basis, v.pos, v.refDist, v.maxDist, v.gainL,
                                   v.gainR, dist);
+            std::fill(std::begin(v.band), std::end(v.band), 1.0f);
         }
-        for (int b = 0; b < kBasisBands; ++b)
-            v.band[b] = onepole_mag(cutoffHz, bandCentreHz_[b]);
     }
 
     int done = 0;

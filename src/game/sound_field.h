@@ -32,7 +32,8 @@ inline constexpr std::uint8_t kAcousticClearanceSub = 1u;
 inline constexpr float kAcousticBendAtten = 0.78f;
 inline constexpr float kAcousticMassCapKgM2 = 5000.0f;
 inline constexpr float kAcousticRefMassKgM2 = 120.0f;
-inline constexpr float kAcousticFcRefKgM2 = 35.0f;
+// the effective distance carries the broadband loss; bands only tilt it, so every band gain is 1 at this bass
+inline constexpr float kAcousticBassHz = 40.0f;
 inline constexpr float kAcousticLiquidIfaceKgM2 = 650.0f;
 inline constexpr float kAcousticMaxSpreadM = 64.0f;
 
@@ -56,7 +57,6 @@ struct SoundEval {
     float airDistM = 0.0f;
     float surfaceMassKgM2 = 0.0f;
     float bends = 0.0f;
-    float cutoffHz = 20000.0f;
     vec3 apparentPos{0.0f, 0.0f, 0.0f};
 };
 
@@ -134,8 +134,7 @@ struct SoundField {
 };
 
 float sound_mass_transmission(float sigmaKgM2) noexcept;
-float sound_mass_cutoff_hz(float sigmaKgM2) noexcept;
-float sound_air_cutoff_hz(float bends) noexcept;
+float sound_band_gain(const SoundEval& ev, float freqHz) noexcept;
 float sound_material_density(CellType mat, bool sameLiquid) noexcept;
 
 SoundMassRay sound_trace_mass(const MacroGrid& grid,

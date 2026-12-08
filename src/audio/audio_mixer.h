@@ -37,6 +37,8 @@ public:
     void mix_frames(float* outStereo, int numFrames,
                     const vec3& listenerPos, const CameraBasis& basis);
 
+    float band_centre_hz(int band) const { return bandCentreHz_[band]; }
+
 private:
     struct Candidate {
         float freq;

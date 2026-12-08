@@ -114,8 +114,8 @@ static void test_sound_mass_law_and_materials() {
     const SoundEval evGlass =
         sound_eval_point(&emptySf, w.grid(), subMat, src, dst, 24.0f, 1.0f);
     CHECK(evGlass.audible);
-    CHECK(evGlass.cutoffHz < 20000.0f);
-    CHECK(evGlass.cutoffHz > evConcrete.cutoffHz);
+    CHECK(sound_band_gain(evGlass, 4000.0f) < sound_band_gain(evGlass, 125.0f));
+    CHECK(near_eq(sound_band_gain(evGlass, kAcousticBassHz), 1.0f, 1e-2f));
 
     w.grid().set_cell(20, 10, 1, kMatWater);
     const vec3 airA{39.0f, 21.0f, 3.0f};
