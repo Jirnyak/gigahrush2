@@ -68,8 +68,7 @@ ItemId hand_lit(const Inventory& inv, const Equipped& eq, bool right);
 enum class HandVerb : std::uint8_t { Swing, Shoot, Throw, Switch };
 HandVerb hand_verb(ItemId id);
 
-bool wear_equipped(Inventory& inv, const Equipped& eq, EquipSlot slot,
-                   std::uint32_t seed);
+bool wear_equipped(Inventory& inv, const Equipped& eq, EquipSlot slot);
 
 inline std::int16_t wear_damage_scale(std::int16_t dmg, std::uint8_t cond) {
     // 60% + 40% * cond/255

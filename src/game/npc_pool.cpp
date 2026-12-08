@@ -320,7 +320,7 @@ struct ByteReader {
 
 inline constexpr std::size_t kRpgRowWire = 4 + 2 + 1 + 1 + kAttrCount + kPerkWords * 4;
 static_assert(kRpgRowWire == 32);
-inline constexpr std::size_t kPoolRowWire = (18 + kRpgRowWire + 4) + (8 * 4 + 1) + kInvSlots * (4 + 2 + 1);
+inline constexpr std::size_t kPoolRowWire = (18 + kRpgRowWire + 4) + (8 * 4 + 1) + kInvSlots * (4 + 2 + 2);
 inline constexpr std::size_t kPoolHeadWire = 4 + 4 + 1 + 1;
 
 } // namespace
@@ -371,7 +371,7 @@ void NpcPool::save_rows(std::vector<std::uint8_t>& out) const {
         for (int s = 0; s < kInvSlots; ++s) {
             put_u32(out, item_bits(inv.slots[s].item));
             put_u16(out, inv.slots[s].count);
-            put_u8(out, inv.slots[s].condition);
+            put_u16(out, inv.slots[s].charge);
         }
         if (names) {
             for (char c : name_[id])
@@ -441,7 +441,7 @@ bool NpcPool::load_rows(const std::uint8_t* bytes, std::size_t n) {
         for (int s = 0; s < kInvSlots; ++s) {
             inv.slots[s].item = static_cast<ItemId>(r.u32());
             inv.slots[s].count = r.u16();
-            inv.slots[s].condition = r.u8();
+            inv.slots[s].charge = r.u16();
         }
         if (names) {
             for (char& c : name_[id]) c = static_cast<char>(r.u8());

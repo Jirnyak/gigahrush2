@@ -39,7 +39,7 @@ std::uint16_t transfer_slot(Registry& reg, Entity box, ItemSlot& src,
     if (!item_valid(src.item) || src.count == 0 || want == 0) return 0;
     const std::uint16_t n = want < src.count ? want : src.count;
     const std::uint16_t moved = static_cast<std::uint16_t>(
-        n - inventory_give(dst, src.item, n, src.condition));
+        n - inventory_give(dst, src.item, n, src.charge));
     if (moved == 0) return 0;
     if (container_lock(reg, box) == kNoCond)
         publish_item_supply(reg, box, src.item,

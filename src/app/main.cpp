@@ -106,6 +106,7 @@
 #include "game/body_pose.h"
 #include "game/look.h"
 #include "game/perceive.h"
+#include "game/item_charge.h"
 #include "game/item_table.h"
 #include "game/session.h"
 #include "game/noise.h"
@@ -5009,10 +5010,11 @@ int main(int argc, char** argv) {
                                     const game::RangedDef& def =
                                         *game::ranged_for_item(gun);
                                     game::Inventory& inv = pool.inventory(nr->id);
-                                    inv.slots[0] = game::ItemSlot{gun, 1};
+                                    inv.slots[0] = game::ItemSlot{gun, 1, magStamp};
                                     inv.slots[1] = game::ItemSlot{def.ammo, 30};
+                                    if (game::Equipped* meq = reg.try_get<game::Equipped>(player))
+                                        (void)game::equip_hand(inv, *meq, 0u, false);
                                     game::PlayerRanged pr{};
-                                    pr.hand[0].magCount = magStamp;
                                     pr.hand[0].weapon = gun;
                                     pr.shots = 42;
                                     pr.hits = 13;
@@ -5025,7 +5027,7 @@ int main(int argc, char** argv) {
                                                  "mag=%u/%u shots=%u hits=%u\n",
                                                  static_cast<unsigned>(game::item_bits(gun)),
                                                  game::item_name(gun),
-                                                 static_cast<unsigned>(pr.hand[0].magCount),
+                                                 static_cast<unsigned>(inv.slots[0].charge),
                                                  static_cast<unsigned>(def.magazine),
                                                  pr.shots, pr.hits);
                                 }
@@ -5036,16 +5038,18 @@ int main(int argc, char** argv) {
                             magLastRideLog = shotRideDone;
                             const game::PlayerRanged* pr =
                                 reg.try_get<game::PlayerRanged>(player);
-                            const unsigned mag =
-                                pr ? static_cast<unsigned>(pr->hand[0].magCount)
-                                   : 0u;
+                            unsigned mag = 0u;
+                            if (const game::NpcRef* mr = reg.try_get<game::NpcRef>(player);
+                                mr != nullptr && pool.valid(mr->id))
+                                for (const game::ItemSlot& sl : pool.inventory(mr->id).slots)
+                                    if (sl.item == magGun) mag = game::charge_of(sl);
                             const unsigned wpn =
                                 pr ? static_cast<unsigned>(game::item_bits(pr->hand[0].weapon))
                                    : 0u;
                             const unsigned sh = pr ? pr->shots : 0u;
                             const unsigned hi = pr ? pr->hits : 0u;
                             const int ok =
-                                (pr && pr->hand[0].magCount == magStamp &&
+                                (pr && mag == magStamp &&
                                  pr->hand[0].weapon == magGun &&
                                  pr->shots == 42u &&
                                  pr->hits == 13u)
@@ -5542,7 +5546,7 @@ int main(int argc, char** argv) {
                             break;
                         }
                         if (tool != game::kInvalidItem && cId != game::kInvalidNpc) {
-                            constexpr std::uint8_t kWorn = 50;
+                            constexpr std::uint16_t kWorn = 1;
                             (void)game::inventory_give(pool.inventory(cId), tool, 1, kWorn);
                             std::fprintf(stderr,
                                          "[желание] ПРИБОР: заказчику %u дан сломанный %s, нужда %s\n",
@@ -6128,7 +6132,7 @@ int main(int argc, char** argv) {
                                         drink = i;
                                 for (int k = 0; k < game::kInvSlots; ++k)
                                     if (hb.slots[k].item == game::kInvalidItem) {
-                                        hb.slots[k] = game::ItemSlot{drink, 1, 255, 0};
+                                        hb.slots[k] = game::ItemSlot{drink, 1};
                                         break;
                                     }
                                 hn.water = 30.0f;
@@ -8278,10 +8282,11 @@ int main(int argc, char** argv) {
                             ImGui::Text("gun: %s  %u x%u dmg  %u/%u mag  "
                                         "%u shots %u hits",
                                         game::item_name(g_), rd->dmg, rd->pellets,
-                                        prs ? (prs->hand[0].weapon == g_
-                                                   ? prs->hand[0].magCount
-                                                   : prs->hand[1].magCount)
-                                            : 0,
+                                        [&] {
+                                            for (const game::ItemSlot& sl : inv.slots)
+                                                if (sl.item == g_) return game::charge_of(sl);
+                                            return std::uint16_t{0};
+                                        }(),
                                         rd->magazine,
                                         prs ? prs->shots : 0, prs ? prs->hits : 0);
                     }
@@ -8952,7 +8957,7 @@ int main(int argc, char** argv) {
                         if (s.item != game::kInvalidItem && s.count > 0) {
                             const vec3 at = reg.get<Transform>(player).pos;
                             game::spawn_pickup(reg, activeLayer, at, s.item, 1,
-                                               s.condition);
+                                               s.charge);
                             if (--s.count == 0) s = game::ItemSlot{};
                             game::sync_armour(reg, pool, player);
                         }
@@ -8964,13 +8969,13 @@ int main(int argc, char** argv) {
                         char line[128];
                         if (rr.ok) {
                             std::snprintf(line, sizeof line,
-                                          "repair: %s %u -> 255 (cost %u)",
+                                          "repair: %s %u -> %u (cost %u)",
                                           game::item_name(pinv.slots[r.slot].item),
-                                          rr.conditionBefore, rr.costTotal);
+                                          rr.chargeBefore, rr.chargeMax, rr.costTotal);
                             std::snprintf(deedNote, sizeof deedNote,
-                                          "Починено: %s (%u -> 255)",
+                                          "Починено: %s (%u -> %u)",
                                           game::item_name(pinv.slots[r.slot].item),
-                                          rr.conditionBefore);
+                                          rr.chargeBefore, rr.chargeMax);
                         } else {
                             std::snprintf(line, sizeof line, "repair: %s",
                                           game::craft_fail_text(rr.fail));
@@ -10301,19 +10306,21 @@ int main(int argc, char** argv) {
                     if (shotAction == "mag" && reg.valid(player)) {
                         const game::PlayerRanged* pr =
                             reg.try_get<game::PlayerRanged>(player);
+                        unsigned mag = 0u;
+                        if (const game::NpcRef* mr = reg.try_get<game::NpcRef>(player);
+                            pr != nullptr && mr != nullptr && pool.valid(mr->id))
+                            for (const game::ItemSlot& sl : pool.inventory(mr->id).slots)
+                                if (sl.item == pr->hand[0].weapon) mag = game::charge_of(sl);
                         std::fprintf(stderr,
                                      "[mag] FINAL has=%d mag=%u weapon=%u "
                                      "shots=%u hits=%u rideDone=%d\n",
-                                     pr ? 1 : 0,
-                                     pr ? static_cast<unsigned>(
-                                              pr->hand[0].magCount)
-                                        : 0u,
+                                     pr ? 1 : 0, mag,
                                      pr ? static_cast<unsigned>(game::item_bits(
                                               pr->hand[0].weapon))
                                         : 0u,
                                      pr ? pr->shots : 0u, pr ? pr->hits : 0u,
                                      shotRideDone);
-                        if (pr && pr->hand[0].magCount == 7u && pr->shots == 42u &&
+                        if (pr && mag == 7u && pr->shots == 42u &&
                             pr->hits == 13u)
                             std::fprintf(stderr, "[mag] PROOF=GREEN\n");
                         else

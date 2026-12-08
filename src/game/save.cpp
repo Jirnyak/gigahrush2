@@ -221,7 +221,7 @@ void visit_inventory(Ar& ar, I& inv) {
     for (int i = 0; i < kInvSlots; ++i) {
         ar.item(inv.slots[i].item);
         ar.u16(inv.slots[i].count);
-        ar.u8(inv.slots[i].condition);
+        ar.u16(inv.slots[i].charge);
     }
 }
 
@@ -243,10 +243,7 @@ void visit_player(Ar& ar, P& p) {
 
 template <class Ar, class R>
 void visit_ranged(Ar& ar, R& r) {
-    for (int h = 0; h < 2; ++h) {
-        ar.u16(r.hand[h].magCount);
-        ar.item(r.hand[h].weapon);
-    }
+    for (int h = 0; h < 2; ++h) ar.item(r.hand[h].weapon);
     ar.u32(r.shots);
     ar.u32(r.hits);
 }
@@ -367,7 +364,7 @@ template <class Ar, class R>
 void visit_pickup_rec(Ar& ar, R& rec) {
     ar.item(rec.item);
     ar.u16(rec.count);
-    ar.u8(rec.condition);
+    ar.u16(rec.charge);
     visit_vec3(ar, rec.pos);
 }
 
@@ -521,9 +518,9 @@ static_assert(sizeof(SaveHeader) == kSaveHeaderWire,
               "stays kSaveHeaderWire and only this assert needs relaxing");
 static_assert(kLedgerWire == 4 + 1);
 static_assert(kNeedsWire == 8 * 4 + 1);
-static_assert(kInventoryWire == 64 * 7);
-static_assert(kRangedWire == 20);
-static_assert(kCombatSaveWire == 79); // + kActingWire 54 (три окна по 18 Б)
+static_assert(kInventoryWire == 64 * 8);
+static_assert(kRangedWire == 16);
+static_assert(kCombatSaveWire == 75); // + kActingWire 54 (три окна по 18 Б)
 static_assert(kActingWire == 54);
 static_assert(kSamosborWire == 17);
 static_assert(kFastTravelWire == 32);
@@ -536,8 +533,8 @@ static_assert(kSaveFixedWire ==
                   kFastTravelWire);
 static_assert(kFactionWire == 36);
 static_assert(save_bytes_for() == kSaveHeaderWire + kSaveFixedWire + kFactionWire);
-static_assert(save_bytes_for() == 749 + kCraftingWire + kEffectWire);
-static_assert(save_bytes_for(100, 50) == 749 + kCraftingWire + kEffectWire + 150);
+static_assert(save_bytes_for() == 809 + kCraftingWire + kEffectWire);
+static_assert(save_bytes_for(100, 50) == 809 + kCraftingWire + kEffectWire + 150);
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 
@@ -1032,7 +1029,7 @@ std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
         PickupRecord rec;
         rec.item = p.item;
         rec.count = p.count;
-        rec.condition = p.condition;
+        rec.charge = p.charge;
         rec.pos = t.pos;
         out.pickups.push_back(rec);
     }
@@ -1209,7 +1206,7 @@ std::size_t spawn_pickup_records(Registry& reg, LayerId layer,
             continue;
         }
         if (spawn_pickup(reg, layer, rec.pos, rec.item,
-                         rec.count, rec.condition) != entt::null)
+                         rec.count, rec.charge) != entt::null)
             ++made;
     }
     return made;

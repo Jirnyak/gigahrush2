@@ -598,44 +598,44 @@ static void test_craft_all() {
         }
         CHECK(eternal != kInvalidItem);
         CHECK(oneUse != kInvalidItem);   // door_kit/block_kit, dur = 1
-        CHECK(fracRow != kInvalidItem);  // chalk-class, base + fractional roll
-        CHECK(bigRow != kInvalidItem);   // flashlight 300 > 255: roll-only
+        CHECK(fracRow != kInvalidItem);  // chalk-class: износ не делит 255
+        CHECK(bigRow != kInvalidItem);   // flashlight 300 > 255: в байт не влезал
 
         auto wear_out = [](ItemId id) -> int {
-            // Uses until ruined under a deterministic seed walk; -1 = never.
+            // Uses until ruined; -1 = never.
             Inventory b{};
             b.slots[0] = ItemSlot{id, 1};
             Equipped e{};
             CHECK(equip_item(b, e, 0));
             const EquipSlot sl = static_cast<EquipSlot>(item_def(id).equipSlot);
             for (int u = 1; u <= 4000; ++u) {
-                if (!wear_equipped(b, e, sl, hash3(7u, item_bits(id), static_cast<std::uint32_t>(u))))
+                if (!wear_equipped(b, e, sl))
                     return -1;                       // refused: eternal row
-                if (b.slots[0].condition == 0) return u;
+                if (charge_of(b.slots[0]) == 0) return u;
             }
             return -2;                               // never ruined: broken math
         };
         CHECK(wear_out(eternal) == -1);
         CHECK(wear_out(oneUse) == 1);
-        {   // Expectation law: uses-to-ruin tracks the column, both régimes.
+        {   // Exact law: uses-to-ruin IS the column, no roll.
             const int fu = wear_out(fracRow);
             const int fd = static_cast<int>(item_durability(fracRow));
-            CHECK(fu > 0 && fu >= fd / 2 && fu <= fd * 2);
+            CHECK(fu == fd);
             const int bu = wear_out(bigRow);
             const int bd = static_cast<int>(item_durability(bigRow));
-            CHECK(bu > 0 && bu >= bd / 2 && bu <= bd * 2);
+            CHECK(bu == bd);
         }
-        // Ruined stays ruined: at condition 0 the roll is a refusal, not a wrap.
+        // Ruined stays ruined: at charge 0 wear is a refusal, not a wrap.
         {
             Inventory b{};
             b.slots[0] = ItemSlot{oneUse, 1};
-            b.slots[0].condition = 0;
+            b.slots[0].charge = 0;
             Equipped e{};
             CHECK(equip_item(b, e, 0));
             const EquipSlot sl =
                 static_cast<EquipSlot>(item_def(oneUse).equipSlot);
-            CHECK(!wear_equipped(b, e, sl, 1u));
-            CHECK(b.slots[0].condition == 0);
+            CHECK(!wear_equipped(b, e, sl));
+            CHECK(b.slots[0].charge == 0);
         }
         // The ONLY two effect formulas, endpoints pinned: mint is identity,
         // ruin is the floor (60% damage, 20% resist), midpoint is between.
@@ -667,20 +667,20 @@ static void test_craft_all() {
         // Law 1: different wear is a different stack — a ruined batch must NOT
         // merge into the mint stack, and vice versa.
         Inventory h{};
-        h.slots[0] = ItemSlot{stk, 1};            // mint (condition 255)
+        h.slots[0] = ItemSlot{stk, 1};            // mint (charge new)
         CHECK(inventory_give(h, stk, 1, 7) == 0); // battered batch
         CHECK(h.slots[0].count == 1);             // mint stack untouched
-        CHECK(h.slots[1].item == stk && h.slots[1].condition == 7);
+        CHECK(h.slots[1].item == stk && h.slots[1].charge == 7);
 
         // Law 2: a freed slot's stale wear byte must not infect a fresh give.
         // Emptiers zero item and count only — that is the trap this pins.
         Inventory j{};
         j.slots[0] = ItemSlot{stk, 3};
-        j.slots[0].condition = 9;                 // battered stack...
+        j.slots[0].charge = 9;                    // battered stack...
         j.slots[0].item = kInvalidItem;           // ...sold/spilled: slot freed
         j.slots[0].count = 0;                     //    the stale 9 stays behind
         CHECK(inventory_give(j, stk, 1) == 0);
-        CHECK(j.slots[0].condition == 255);       // fresh give is MINT
+        CHECK(j.slots[0].charge == charge_of(stk, kChargeNew)); // fresh give is MINT
 
         // A full grid returns the whole remainder; nothing is deleted.
         Inventory full{};
@@ -709,7 +709,7 @@ static void test_craft_all() {
 
         Inventory ri{};
         ri.slots[0] = ItemSlot{rw, 1};
-        ri.slots[0].condition = 0;   // ruined
+        ri.slots[0].charge = 0;   // ruined
 
         // Fund EXACTLY the full cost of ruin and repair: success is proven by the
         // bank being EMPTY after — the pricing is exact, not approximate.
@@ -718,11 +718,11 @@ static void test_craft_all() {
             rb.mat[i] = full[i];
         const RepairResult ok1 = craft_repair_item(rb, ri, 0, stn);
         CHECK(ok1.ok);
-        CHECK(ri.slots[0].condition == 255);
+        CHECK(ri.slots[0].charge == item_charge_max(rw));
         CHECK(bank_total(rb) == 0);
 
-        // One short axis = whole refusal, bank untouched, condition untouched.
-        ri.slots[0].condition = 0;
+        // One short axis = whole refusal, bank untouched, charge untouched.
+        ri.slots[0].charge = 0;
         std::size_t fatAxis = 0;
         for (std::size_t i = 0; i < kCraftMaterials; ++i)
             if (full[i] > full[fatAxis]) fatAxis = i;
@@ -734,7 +734,7 @@ static void test_craft_all() {
         const RepairResult no1 = craft_repair_item(rb, ri, 0, stn);
         CHECK(!no1.ok);
         CHECK(no1.fail == CraftFail::InsufficientMaterials);
-        CHECK(ri.slots[0].condition == 0);
+        CHECK(ri.slots[0].charge == 0);
         CHECK(bank_total(rb) == before);   // no partial spend, ever
 
         // Wrong bench refuses BEFORE money is looked at; bare hands is not a
@@ -745,14 +745,14 @@ static void test_craft_all() {
 
         // Mint is a free success (a repair-all button must not trip on it);
         // an eternal row is NotRepairable, not silently "fixed".
-        ri.slots[0].condition = 255;
+        ri.slots[0].charge = item_charge_max(rw);
         CHECK(craft_repair_item(rb, ri, 0, stn).ok);
         ItemId eternal2 = kInvalidItem;
         for (const ItemId id : item_rows())
             if (item_valid(id) && item_durability(id) == 0) { eternal2 = id; break; }
         CHECK(eternal2 != kInvalidItem);
         ri.slots[1] = ItemSlot{eternal2, 1};
-        ri.slots[1].condition = 100;   // корозия на вечном — байт есть, износа нет
+        ri.slots[1].charge = 100;   // корозия на вечном — число есть, износа нет
         const RepairResult no3 = craft_repair_item(rb, ri, 1, stn);
         CHECK(!no3.ok);
         CHECK(no3.fail == CraftFail::NotRepairable);

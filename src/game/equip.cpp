@@ -1,6 +1,6 @@
 #include "game/equip.h"
 
-#include "core/rng.h"
+#include "game/item_charge.h"
 #include "game/ranged_table.h"
 #include "game/weapon_table.h"
 
@@ -113,21 +113,15 @@ bool equip_forget_stale(const Inventory& inv, Equipped& eq) {
     return forgot;
 }
 
-bool wear_equipped(Inventory& inv, const Equipped& eq, EquipSlot slot,
-                   std::uint32_t seed) {
+bool wear_equipped(Inventory& inv, const Equipped& eq, EquipSlot slot) {
     const int idx = equipped_index(inv, eq, slot);
     if (idx < 0) return false;
     ItemSlot& s = inv.slots[idx];
-    const std::uint16_t dur = item_durability(s.item);
-    if (dur == 0) return false;          // вечный — контентное решение строки
-    if (s.condition == 0) return false;  // руины дальше не изнашиваются
-
-    // 255 = base * dur + frac: целая часть каждый раз, дробная — роллом.
-    std::uint32_t dec = 255u / dur;
-    const std::uint32_t frac = 255u % dur;
-    if (frac != 0 && rand_below(hash_u32(seed), dur) < frac) ++dec;
-    s.condition = static_cast<std::uint8_t>(
-        dec >= s.condition ? 0 : s.condition - dec);
+    if (item_durability(s.item) == 0) return false;          // вечный — контентное решение строки
+    if (item_charge_capacity(s.item)) return false;
+    const std::uint16_t c = charge_of(s);
+    if (c == 0) return false;  // руины дальше не изнашиваются
+    s.charge = static_cast<std::uint16_t>(c - 1);
     return true;
 }
 

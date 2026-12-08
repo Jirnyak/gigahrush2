@@ -39,7 +39,7 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 44u;
+inline constexpr std::uint32_t kSaveVersion = 45u;
 
 std::uint32_t item_table_fingerprint();
 std::uint32_t mob_table_fingerprint();
@@ -93,36 +93,36 @@ struct SaveHeader {
 inline constexpr std::size_t kSaveHeaderWire = 72;
 inline constexpr std::size_t kLedgerWire = 5;
 inline constexpr std::size_t kNeedsWire = 33;        // 8 floats + seeded
-// item u32 + count u16 + condition u8 = 7 B per slot; the pad byte stays home.
-inline constexpr std::size_t kItemSlotWire = 4 + 2 + 1;
+// item u32 + count u16 + charge u16 = 8 B per slot
+inline constexpr std::size_t kItemSlotWire = 4 + 2 + 2;
 inline constexpr std::size_t kInventoryWire = static_cast<std::size_t>(kInvSlots) * kItemSlotWire;
 inline constexpr std::size_t kPlayerWire =
     kNeedsWire + kInventoryWire + 4 + 4 + 4 + 3 + 4;  // +4: Equipped cells (v13)
 inline constexpr std::size_t kRangedWire =
-    2 * (2 + 4) + 4 + 4;  // hand[2] = mag + weapon; + shots, hits = 20
-static_assert(kRangedWire == 20);
+    2 * 4 + 4 + 4;  // hand[2] = weapon; + shots, hits = 16
+static_assert(kRangedWire == 16);
 inline constexpr std::size_t kCombatSaveWire =
     1 + kRangedWire + 4 + kActingWire;  // hasRanged + ranged + kills + занятость
-static_assert(kCombatSaveWire == 79);
+static_assert(kCombatSaveWire == 75);
 inline constexpr std::size_t kEffectWire = kEffectCount * 8; // until u64 на строку
 inline constexpr std::size_t kSamosborWire =
     4 + 4 + 4 + 2 + 1 + 1 + 1;  // phaseMs, phaseTotalMs, activeMs, count, phase, variant, sealed
 static_assert(kSamosborWire == 17);
 inline constexpr std::size_t kFastTravelWire = 32;
-inline constexpr std::size_t kCorpseRecWire = 2 + 36 + 2 + 7 + kInventoryWire; // 495
+inline constexpr std::size_t kCorpseRecWire = 2 + 36 + 2 + 7 + kInventoryWire; // 559
 // 2 (floor) + 3 * 12 (pos/half/colour) + 3 * 4 (масса и контакт) + 1 (сфера) = 51
 inline constexpr std::size_t kDebrisRecWire = 2 + 36 + 12 + 1;        // 51
 inline constexpr std::size_t kClockWire = 8; // simTick u64
 inline constexpr std::size_t kSaveFixedWire =
     kClockWire + kLedgerWire + kPlayerWire + kCraftingWire +
     kCombatSaveWire + kEffectWire + kSamosborWire + kFastTravelWire;
-static_assert(kSaveFixedWire == 641 + kCraftingWire + kEffectWire,
+static_assert(kSaveFixedWire == 701 + kCraftingWire + kEffectWire,
               "kSaveFixedWire поехал — сверь слагаемые выше и бампни "
               "kSaveVersion в той же правке");
 
 inline constexpr std::uint32_t kMaxFloorRecords = 65536u;
-// 2^20 строк × 583 Б (kPoolRowWire 535 + имена 48) = 583 МиБ: 640 МиБ — с запасом
-inline constexpr std::uint32_t kMaxPoolBytes = 640u * 1024u * 1024u;
+// 2^20 строк × 647 Б (kPoolRowWire 599 + имена 48) = 647 МиБ: 704 МиБ — с запасом
+inline constexpr std::uint32_t kMaxPoolBytes = 704u * 1024u * 1024u;
 inline constexpr std::uint32_t kMaxMacroBytes = 64u * 1024u * 1024u;
 // The faction matrix rides fixed-size: 36 signed bytes ([faction_relations.h]).
 inline constexpr std::size_t kFactionWire =
@@ -191,7 +191,7 @@ struct PropRecord {
 struct PickupRecord {
     ItemId item = kInvalidItem;
     std::uint16_t count = 0;
-    std::uint8_t condition = 255;
+    std::uint16_t charge = kChargeNew;
     vec3 pos{};
 };
 
@@ -215,8 +215,8 @@ struct FloorEntityState {
 // построению) + субвоксель 3×u8 + грань u8 = 7.
 inline constexpr std::size_t kPropRecWire =
     2 + 1 + 12 + 16 + 1 + 1 + 7 + 4 + 2 + 2 + 4;          // 52: +4 needItem (v17)
-inline constexpr std::size_t kPropRecContainerWire = 1 + 1 + kInventoryWire; // 450
-inline constexpr std::size_t kPickupRecWire = 4 + 2 + 1 + 12;        // 19
+inline constexpr std::size_t kPropRecContainerWire = 1 + 1 + kInventoryWire; // 514
+inline constexpr std::size_t kPickupRecWire = 4 + 2 + 2 + 12;        // 20
 
 struct FloorModuleKey {
     std::uint8_t kind = 0;        // FloorKind
@@ -225,7 +225,7 @@ struct FloorModuleKey {
 };
 
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u; // 'G','H','2','F'
-inline constexpr std::uint32_t kFloorFileVersion = 20u;
+inline constexpr std::uint32_t kFloorFileVersion = 21u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 

@@ -37,7 +37,7 @@ std::int16_t use_heal_item(NpcPool& pool, EventBus& bus, NpcId selfId,
                            ItemId item, std::uint64_t tick);
 
 Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
-                    std::uint16_t count, std::uint8_t condition = 255);
+                    std::uint16_t count, std::uint16_t charge = kChargeNew);
 
 struct ThingCensus {
     std::uint32_t lying = 0;       // тел-вещей (Pickup) на слое

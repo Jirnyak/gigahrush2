@@ -1787,7 +1787,7 @@ static void test_corpse_and_loot_are_interactable() {
         c.searched = false;
         reg.emplace<Corpse>(corpse, c);
         game::Container cbox{};
-        cbox.inv.slots[0] = ItemSlot{ItemId{1}, 1, 255};
+        cbox.inv.slots[0] = ItemSlot{ItemId{1}, 1};
         reg.emplace<game::Container>(corpse, cbox);
 
         // Mirrors combat.cpp finalize_deaths: Kind::Corpse, active.

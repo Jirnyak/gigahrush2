@@ -93,8 +93,8 @@ void full_round_trip() {
         Container box{};
         box.kind = 2;
         box.opened = true;
-        box.inv.slots[0] = ItemSlot{static_cast<ItemId>(7), 650, 13};
-        box.inv.slots[5] = ItemSlot{static_cast<ItemId>(31), 2, 255};
+        box.inv.slots[0] = ItemSlot{static_cast<ItemId>(7), 650, 1300};
+        box.inv.slots[5] = ItemSlot{static_cast<ItemId>(31), 2};
         box.inv.slots[63] = ItemSlot{static_cast<ItemId>(101), 1, 90};
         reg.emplace_or_replace<Container>(crate, box);
     }
@@ -288,8 +288,8 @@ void full_round_trip() {
             CHECK(box->opened);
             CHECK(box->inv.slots[0].item == static_cast<ItemId>(7));
             CHECK(box->inv.slots[0].count == 650);
-            CHECK(box->inv.slots[0].condition == 13);
-            CHECK(box->inv.slots[63].condition == 90);
+            CHECK(box->inv.slots[0].charge == 1300);
+            CHECK(box->inv.slots[63].charge == 90);
         }
         if (const Interactable* ia = reg2.try_get<Interactable>(e)) {
             if (!ia->active) ++inactive;

@@ -8,6 +8,7 @@
 
 #include "core/rng.h"
 #include "game/craft.h"
+#include "game/item_charge.h"
 #include "game/item_table.h"
 #include "game/equip.h"
 #include "game/ranged_table.h"
@@ -185,9 +186,10 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
             const float ty = b.y - sz.y - 3.0f;
             dl->AddText(ImVec2(tx, ty), onScales > 0 ? kAmberU32 : kPhosphorU32, cnt);
         }
-        if (game::item_durability(s.item) > 0 && s.condition < 255) {
-            const float fx = static_cast<float>(s.condition) / 255.0f;
-            const ImU32 wc = s.condition < 64 ? kDangerU32 : kPhosphorDimU32;
+        if (const std::uint8_t w = game::wear255(s.item, s.charge);
+            game::item_durability(s.item) > 0 && w < 255) {
+            const float fx = static_cast<float>(w) / 255.0f;
+            const ImU32 wc = w < 64 ? kDangerU32 : kPhosphorDimU32;
             dl->AddRectFilled(ImVec2(a.x + 2, b.y - 4.0f),
                               ImVec2(a.x + 2 + (cell - 8.0f) * fx, b.y - 2.0f), wc);
         }
@@ -364,8 +366,9 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         card_combat_line(sel.item, combat, sizeof combat);
         if (combat[0]) ImGui::TextUnformatted(combat);
         if (game::item_durability(sel.item) > 0)
-            ImGui::TextColored(sel.condition < 64 ? kDanger : kDim,
-                               "состояние %u/255", sel.condition);
+            ImGui::TextColored(game::wear255(sel.item, sel.charge) < 64 ? kDanger : kDim,
+                               "состояние %u/%u", game::charge_of(sel),
+                               game::item_charge_max(sel.item));
         ImGui::PopTextWrapPos();
         ImGui::Spacing();
         const char* desc = game::item_desc(sel.item);
@@ -513,7 +516,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                     req = {InvUiRequest::Kind::Drop, slot8, EquipSlot::None};
             }
             if (policy.allowRepair && game::item_durability(sel.item) > 0 &&
-                sel.condition < 255) {
+                game::charge_of(sel) < game::item_charge_max(sel.item)) {
                 // Цену и станцию судит примитив ([craft.h] craft_repair_item) —
                 // кнопка лишь заявка, отказ придёт словами craft_fail_text.
                 if (place_btn("Починить [R]") ||

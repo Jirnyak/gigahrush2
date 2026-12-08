@@ -142,6 +142,7 @@ faction             T    # словарь: номер, имя, цвет — не
 floor_spec          T    # паспорт этажа: неизменяемая строка модуля
 floor_kind          T    # кодоген gen_floor_table: виды модулей и заявки этажей по строкам floors.csv
 interact_table      T
+item_charge         T    # заряд экземпляра: предел и род числа строки (износ, магазин)
 item_table          T
 light_table         T    # таблица источников света (lights.csv, П4а)
 loot_profile_table  T

@@ -11,6 +11,7 @@
 #include "game/item_table.h"
 #include "game/ranged_table.h"
 #include "game/verb_table.h"
+#include "game/item_charge.h"
 #include "game/weapon_table.h"
 
 namespace giga::game {
@@ -23,7 +24,7 @@ using RowTest = bool (*)(ItemId);
 constexpr std::uint8_t kBrokenBelow = 128;
 
 bool slot_broken(const ItemSlot& s) {
-    return item_durability(s.item) > 0 && s.condition < kBrokenBelow;
+    return item_durability(s.item) > 0 && wear255(s.item, s.charge) < kBrokenBelow;
 }
 
 bool heals(ItemId id) {

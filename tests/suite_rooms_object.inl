@@ -227,7 +227,7 @@ static void test_rooms_supply_oracle() {
         Entity e = reg.create();
         reg.emplace<Transform>(e, inRoom, layer);
         Container c;
-        c.inv.slots[0] = ItemSlot{bread, 2, 255, 0};
+        c.inv.slots[0] = ItemSlot{bread, 2};
         reg.emplace<Container>(e, c);
     }
     // Навес-койка (bed_cot — строка interactables.csv со спать 17).
@@ -248,7 +248,7 @@ static void test_rooms_supply_oracle() {
         Entity other = reg.create();
         reg.emplace<Transform>(other, inRoom, static_cast<LayerId>(layer + 1));
         Container c;
-        c.inv.slots[0] = ItemSlot{bread, 99, 255, 0};
+        c.inv.slots[0] = ItemSlot{bread, 99};
         reg.emplace<Container>(other, c);
     }
 
@@ -338,7 +338,7 @@ static void test_rooms_supply_follows_every_transfer() {
     reg.emplace<Transform>(crate, inRoom, layer);
     {
         Container c;
-        c.inv.slots[0] = ItemSlot{bread, 3, 255, 0};
+        c.inv.slots[0] = ItemSlot{bread, 3};
         reg.emplace<Container>(crate, c);
     }
     rooms_supply_rebuild(fr, reg, layer);
@@ -364,7 +364,7 @@ static void test_rooms_supply_follows_every_transfer() {
     const NpcId dead = pool.spawn();
     pool.hp(dead) = 0;
     pool.max_hp(dead) = 100;
-    pool.inventory(dead).slots[0] = ItemSlot{bread, 2, 255, 0};
+    pool.inventory(dead).slots[0] = ItemSlot{bread, 2};
     const Entity body = reg.create();
     reg.emplace<Transform>(body, Transform{inRoom, layer});
     reg.emplace<NpcRef>(body, NpcRef{dead});

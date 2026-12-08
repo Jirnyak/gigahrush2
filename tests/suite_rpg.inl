@@ -781,7 +781,7 @@ static void test_rpg_combat_wire() {
         CHECK(gun != kInvalidItem);
 
         Inventory& inv = pool.inventory(sid);
-        inv.slots[0] = ItemSlot{gun, 1};
+        inv.slots[0] = ItemSlot{gun, 1, def->magazine};
         inv.slots[1] = ItemSlot{def->ammo, 30};
 
         const Entity shooter = reg.create();
@@ -796,7 +796,7 @@ static void test_rpg_combat_wire() {
         reg.emplace<CameraTag>(shooter, cam);
         // Pre-armed: skip the gun-swap + reload branches so tick 0 fires.
         reg.emplace<PlayerRanged>(
-            shooter, PlayerRanged{{GunHand{def->magazine, gun}, GunHand{}}, 0, 0});
+            shooter, PlayerRanged{{GunHand{gun}, GunHand{}}, 0, 0});
 
         CHECK(fire_hands(reg, pool, layer, /*wantFireL=*/true, false, dt,
                                  /*tick=*/1u) == 1u);
@@ -828,7 +828,7 @@ static void test_rpg_combat_wire() {
         CHECK(def != nullptr);
 
         Inventory& inv = pool.inventory(sid);
-        inv.slots[0] = ItemSlot{gun, 1};
+        inv.slots[0] = ItemSlot{gun, 1, def->magazine};
         inv.slots[1] = ItemSlot{def->ammo, 30};
 
         const Entity shooter = reg.create();
@@ -847,7 +847,7 @@ static void test_rpg_combat_wire() {
         reg.emplace<RpgStats>(shooter, rs);
 
         reg.emplace<PlayerRanged>(
-            shooter, PlayerRanged{{GunHand{def->magazine, gun}, GunHand{}}, 0, 0});
+            shooter, PlayerRanged{{GunHand{gun}, GunHand{}}, 0, 0});
 
         const std::uint32_t agiE3 = agi_attack_speed_mult_e3(rs);
         const std::uint32_t expectCd =

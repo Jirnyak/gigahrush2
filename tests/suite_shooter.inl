@@ -67,6 +67,12 @@ std::uint16_t bag_ammo(const NpcPool& pool, NpcId id, ItemId ammo) {
     return n;
 }
 
+std::uint16_t gun_mag(const NpcPool& pool, NpcId id, ItemId gun) {
+    for (const ItemSlot& sl : pool.inventory(id).slots)
+        if (sl.item == gun) return charge_of(sl);
+    return 0;
+}
+
 void resident_fires_through_the_one_door() {
     const RangedDef* def = nullptr;
     const ItemId gun = pick_rifle(def);
@@ -79,11 +85,11 @@ void resident_fires_through_the_one_door() {
     const NpcId id = reg.get<NpcRef>(e).id;
     CHECK(decider_of(reg, e) == Decider::Resident);
 
-    // Тик 1, спуска нет: ствол в руке — пустой магазин перезаряжается сам, и
-    // патроны УШЛИ из сумки (честно), а выстрела нет.
+    // Тик 1, спуска нет: пустой магазин встаёт на перезарядку сам; патроны лягут
+    // в ствол контактом в конце окна — до него они в сумке, а выстрела нет.
     CHECK(ranged_step(reg, pool, 0u, kSimDt, 1u) == 0u);
-    CHECK(reg.get<PlayerRanged>(e).hand[0].magCount == def->magazine);
-    CHECK(bag_ammo(pool, id, def->ammo) == def->magazine);
+    CHECK(gun_mag(pool, id, gun) == 0u);
+    CHECK(bag_ammo(pool, id, def->ammo) == 2 * def->magazine);
     CHECK(acting_what(reg.get<Acting>(e), ActSlot::HandL, 1u) == kActReload);
 
     // Окно перезарядки кончилось. Команда ПРОШЛОГО тика не стреляет.
@@ -95,7 +101,7 @@ void resident_fires_through_the_one_door() {
     // оси «вверх» (NegZ — +z), ствол — взгляд.
     hand_trigger(reg, e, ready, 1u);
     CHECK(ranged_step(reg, pool, 0u, kSimDt, ready) == 1u);
-    CHECK(reg.get<PlayerRanged>(e).hand[0].magCount == def->magazine - 1);
+    CHECK(gun_mag(pool, id, gun) == def->magazine - 1);
     std::uint32_t bullets = 0;
     const float eyeZ = 40.0f + body_eye_height(1750);
     for (auto p : reg.view<const Projectile, const Transform>()) {
@@ -442,14 +448,14 @@ void ranged_multi_round_magazines() {
         const NpcId id = reg.get<NpcRef>(e).id;
         std::uint64_t t = 1u;
         CHECK(ranged_step(reg, pool, 0u, kSimDt, t) == 0u);
-        CHECK(reg.get<PlayerRanged>(e).hand[0].magCount == sgDef->magazine);
-        CHECK(bag_ammo(pool, id, sgDef->ammo) == 1u);
+        CHECK(gun_mag(pool, id, sg) == 0u);
+        CHECK(bag_ammo(pool, id, sgDef->ammo) == sgDef->magazine + 1u);
         CHECK(acting_what(reg.get<Acting>(e), ActSlot::HandL, t) == kActReload);
 
         t += ms_to_ticks(sgDef->reloadMs);
         hand_trigger(reg, e, t, 1u);
         CHECK(ranged_step(reg, pool, 0u, kSimDt, t) == 1u);
-        CHECK(reg.get<PlayerRanged>(e).hand[0].magCount == 1u);
+        CHECK(gun_mag(pool, id, sg) == 1u);
         CHECK(count_projectiles(reg) == sgDef->pellets);
         CHECK(acting_what(reg.get<Acting>(e), ActSlot::HandL, t) == kActShoot);
 
@@ -459,21 +465,21 @@ void ranged_multi_round_magazines() {
         t += ms_to_ticks(sgDef->cooldownMs);
         hand_trigger(reg, e, t, 1u);
         CHECK(ranged_step(reg, pool, 0u, kSimDt, t) == 1u);
-        CHECK(reg.get<PlayerRanged>(e).hand[0].magCount == 0u);
+        CHECK(gun_mag(pool, id, sg) == 0u);
         CHECK(count_projectiles(reg) == 2u * sgDef->pellets);
         CHECK(acting_what(reg.get<Acting>(e), ActSlot::HandL, t) == kActShoot);
 
         t += ms_to_ticks(sgDef->cooldownMs);
         hand_trigger(reg, e, t, 1u);
         CHECK(ranged_step(reg, pool, 0u, kSimDt, t) == 0u);
-        CHECK(reg.get<PlayerRanged>(e).hand[0].magCount == 1u);
-        CHECK(bag_ammo(pool, id, sgDef->ammo) == 0u);
+        CHECK(gun_mag(pool, id, sg) == 0u);
+        CHECK(bag_ammo(pool, id, sgDef->ammo) == 1u);
         CHECK(acting_what(reg.get<Acting>(e), ActSlot::HandL, t) == kActReload);
 
         t += ms_to_ticks(sgDef->reloadMs);
         hand_trigger(reg, e, t, 1u);
         CHECK(ranged_step(reg, pool, 0u, kSimDt, t) == 1u);
-        CHECK(reg.get<PlayerRanged>(e).hand[0].magCount == 0u);
+        CHECK(gun_mag(pool, id, sg) == 0u);
         CHECK(count_projectiles(reg) == 3u * sgDef->pellets);
 
         t += ms_to_ticks(sgDef->cooldownMs);
@@ -492,8 +498,8 @@ void ranged_multi_round_magazines() {
         const NpcId id = reg.get<NpcRef>(e).id;
         std::uint64_t t = 1u;
         CHECK(ranged_step(reg, pool, 0u, kSimDt, t) == 0u);
-        CHECK(reg.get<PlayerRanged>(e).hand[0].magCount == ppshDef->magazine);
-        CHECK(bag_ammo(pool, id, ppshDef->ammo) == 0u);
+        CHECK(gun_mag(pool, id, ppsh) == 0u);
+        CHECK(bag_ammo(pool, id, ppshDef->ammo) == ppshDef->magazine);
 
         t += ms_to_ticks(ppshDef->reloadMs);
         for (std::uint32_t s = 0u; s < 5u; ++s) {
@@ -502,7 +508,7 @@ void ranged_multi_round_magazines() {
             CHECK(acting_what(reg.get<Acting>(e), ActSlot::HandL, t) == kActShoot);
             t += ms_to_ticks(ppshDef->cooldownMs);
         }
-        CHECK(reg.get<PlayerRanged>(e).hand[0].magCount == ppshDef->magazine - 5u);
+        CHECK(gun_mag(pool, id, ppsh) == ppshDef->magazine - 5u);
         CHECK(reg.get<PlayerRanged>(e).shots == 5u);
         CHECK(count_projectiles(reg) == 5u);
     }

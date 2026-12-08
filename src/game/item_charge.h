@@ -1,0 +1,36 @@
+#pragma once
+
+#include <cstdint>
+
+#include "game/inventory.h"
+#include "game/item_table.h"
+#include "game/ranged_table.h"
+#include "game/weapon_table.h"
+
+namespace giga::game {
+
+inline bool item_charge_capacity(ItemId id) {
+    return ranged_for_item(id) != nullptr && !ranged_is_thrown(id);
+}
+
+inline std::uint16_t item_charge_max(ItemId id) {
+    if (!item_valid(id)) return 0;
+    if (item_charge_capacity(id)) return ranged_for_item(id)->magazine;
+    return item_durability(id);
+}
+
+inline std::uint16_t charge_of(ItemId id, std::uint16_t raw) {
+    if (raw != kChargeNew) return raw;
+    return item_charge_capacity(id) ? 0 : item_charge_max(id);
+}
+
+inline std::uint16_t charge_of(const ItemSlot& s) { return charge_of(s.item, s.charge); }
+
+inline std::uint8_t wear255(ItemId id, std::uint16_t raw) {
+    const std::uint16_t m = item_charge_max(id);
+    if (m == 0 || item_charge_capacity(id)) return 255;
+    const std::uint32_t c = charge_of(id, raw);
+    return static_cast<std::uint8_t>((c < m ? c : m) * 255u / m);
+}
+
+} // namespace giga::game

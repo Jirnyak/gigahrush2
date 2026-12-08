@@ -10,6 +10,7 @@
 #include "game/embody.h"
 #include "game/equip.h"
 #include "game/inventory.h"
+#include "game/item_charge.h"
 #include "game/item_table.h"
 #include "game/needs.h"
 #include "game/npc_pool.h"
@@ -119,17 +120,16 @@ void draw_hands(const HudContext& c) {
     if (!nr) return;
     const game::Inventory& inv = c.pool->inventory(nr->id);
     const auto* eq = c.reg->try_get<game::Equipped>(c.player);
-    const auto* pr = c.reg->try_get<game::PlayerRanged>(c.player);
 
     // ДВЕ РУКИ (two-hands.md): по строке на руку — худ отражает то, чем
-    // ударит ЕЁ кнопка. Магазин/затвор — свои у каждой (GunHand).
+    // ударит ЕЁ кнопка. Магазин — заряд ствола в этой руке.
     for (int h = 0; h < 2; ++h) {
         const char* tag = h == 1 ? "ПКМ" : "ЛКМ";
         const game::ItemId hi =
             eq ? game::equipped_hand(inv, *eq, h == 1) : game::kInvalidItem;
         const game::RangedDef* rd = game::ranged_for_item(hi);
         if (rd && !game::ranged_is_thrown(hi)) {
-            const game::GunHand* gh = pr ? &pr->hand[h] : nullptr;
+            const int at = eq ? game::equipped_index(inv, *eq, game::hand_slot(h == 1)) : -1;
             const game::ActSlot hs =
                 h == 1 ? game::ActSlot::HandR : game::ActSlot::HandL;
             const auto* act = c.reg->try_get<game::Acting>(c.player);
@@ -145,7 +145,7 @@ void draw_hands(const HudContext& c) {
                         game::act_elapsed(game::act_slot(*act, hs), c.tick)) *
                         static_cast<double>(giga::kSimStepMs) * 0.001);
             else {
-                const std::uint32_t mag = gh ? gh->magCount : 0u;
+                const std::uint32_t mag = at >= 0 ? game::charge_of(inv.slots[at]) : 0u;
                 ImGui::TextColored(mag == 0u ? kAmber : kPhosphor,
                                    "%s: %s  %u/%u", tag, game::item_name(hi),
                                    mag, rd->magazine);

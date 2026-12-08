@@ -109,7 +109,8 @@ const char* craft_fail_text(CraftFail e);
 struct RepairResult {
     bool ok = false;
     CraftFail fail = CraftFail::None;
-    std::uint8_t conditionBefore = 0;
+    std::uint16_t chargeBefore = 0;
+    std::uint16_t chargeMax = 0;
     std::uint32_t costTotal = 0;  // units debited across all axes
 };
 RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,

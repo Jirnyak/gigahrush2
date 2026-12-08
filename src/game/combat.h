@@ -82,7 +82,6 @@ inline constexpr float kKnockbackRefMassKg = 67.4f;
 inline constexpr float kMuzzleForward = 1.7f;
 
 struct GunHand {
-    std::uint16_t magCount = 0;
     ItemId weapon = kInvalidItem;
 };
 
@@ -92,10 +91,9 @@ struct PlayerRanged {
     std::uint32_t hits = 0;
 };
 
-bool gun_loaded(const Registry& reg, const Inventory& inv, Entity e, ItemId gun);
+bool gun_loaded(const Inventory& inv, ItemId gun);
 
-ItemId loaded_gun(const Registry& reg, const Inventory& inv, Entity e,
-                  const Equipped* eq);
+ItemId loaded_gun(const Inventory& inv, const Equipped* eq);
 
 struct BoiTally {
     std::uint32_t shots = 0;

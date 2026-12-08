@@ -271,7 +271,7 @@ static void test_serve_consumes_what_lies_in_the_room() {
     reg.emplace<Transform>(box, inside, kLayer);
     {
         Container c;
-        c.inv.slots[0] = ItemSlot{bread, 2, 255, 0};
+        c.inv.slots[0] = ItemSlot{bread, 2};
         reg.emplace<Container>(box, c);
     }
     NpcId id = 0;
@@ -411,8 +411,8 @@ static void test_serve_prefers_free_food_over_risky() {
     reg.emplace<Transform>(box, inside, kLayer);
     {
         Container c;
-        c.inv.slots[0] = ItemSlot{risky, 1, 255, 0};
-        c.inv.slots[1] = ItemSlot{clean, 1, 255, 0};
+        c.inv.slots[0] = ItemSlot{risky, 1};
+        c.inv.slots[1] = ItemSlot{clean, 1};
         reg.emplace<Container>(box, c);
     }
     NpcId id = 0;
@@ -624,9 +624,9 @@ static void test_serve_bag_item_is_the_chosen_one() {
     NpcId hid = 0;
     const Entity hum = make_human(reg, pool, corridor, hid);
     Inventory& inv = pool.inventory(hid);
-    inv.slots[0] = ItemSlot{ration, 1, 255, 0};
-    inv.slots[1] = ItemSlot{bread, 1, 255, 0};
-    inv.slots[2] = ItemSlot{risky, 1, 255, 0};
+    inv.slots[0] = ItemSlot{ration, 1};
+    inv.slots[1] = ItemSlot{bread, 1};
+    inv.slots[2] = ItemSlot{risky, 1};
     const float hungry = 20.0f;
     pool.needs(hid).food = hungry;
 
@@ -760,7 +760,7 @@ static void test_serve_resident_eats_from_own_bag() {
     NpcId id = 0;
     const Entity e = make_body(reg, pool, corridor, id);
     pool.needs(id).food = 10.0f;
-    pool.inventory(id).slots[0] = ItemSlot{bread, 1, 255, 0};
+    pool.inventory(id).slots[0] = ItemSlot{bread, 1};
     ServeTick t{};
     CHECK(serve_begin(ServeCtx{reg, pool, fr, nullptr, 3u}, e, id, corridor, t));
     CHECK(t.bag == 1);
@@ -781,7 +781,7 @@ static void test_serve_resident_eats_from_own_bag() {
     NpcId id3 = 0;
     const Entity e3 = make_body(reg, pool, kitchen, id3);
     pool.needs(id3).food = 10.0f;
-    pool.inventory(id3).slots[0] = ItemSlot{bread, 1, 255, 0};
+    pool.inventory(id3).slots[0] = ItemSlot{bread, 1};
     ServeTick t3{};
     CHECK(serve_begin(ServeCtx{reg, pool, fr, nullptr, 3u}, e3, id3, kitchen, t3));
     CHECK(t3.bag == 0);

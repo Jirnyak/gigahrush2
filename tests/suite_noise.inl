@@ -214,11 +214,11 @@ static void test_sound_perceive_steers_to_portal() {
     }
     CHECK(def != nullptr);
     if (def == nullptr) return;
-    inv.slots[0] = ItemSlot{gun, 1};
+    inv.slots[0] = ItemSlot{gun, 1, def->magazine};
     inv.slots[1] = ItemSlot{def->ammo, 40};
     equip_item(inv, reg.get<Equipped>(shooter), 0);
     reg.emplace_or_replace<PlayerRanged>(
-        shooter, PlayerRanged{{GunHand{def->magazine, gun}, GunHand{}}, 0, 0});
+        shooter, PlayerRanged{{GunHand{gun}, GunHand{}}, 0, 0});
 
     const Entity mob = reg.create();
     reg.emplace<Transform>(mob, Transform{s.dstPos, 0});
@@ -1061,12 +1061,12 @@ static void test_noise_moves_a_monster_that_cannot_see_you() {
             if (d && d->dmg >= 100) { gun = id; def = d; }
         }
         CHECK(def != nullptr);
-        inv.slots[0] = ItemSlot{gun, 1};
+        inv.slots[0] = ItemSlot{gun, 1, static_cast<std::uint16_t>(def ? def->magazine : 0u)};
         if (def) inv.slots[1] = ItemSlot{def->ammo, 40};
         equip_item(inv, r.reg.get<Equipped>(r.player), 0);
         if (def)
             r.reg.emplace_or_replace<PlayerRanged>(
-                r.player, PlayerRanged{{GunHand{def->magazine, gun}, GunHand{}}, 0, 0});
+                r.player, PlayerRanged{{GunHand{gun}, GunHand{}}, 0, 0});
 
         r.mob = r.reg.create();
         r.reg.emplace<Transform>(r.mob, Transform{mobPos, 0});

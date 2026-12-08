@@ -179,7 +179,7 @@ static void barter_condition_travels() {
     for (const ItemSlot& s : mine.slots)
         if (s.item == goods) {
             found = true;
-            CHECK(s.condition == 77);   // still worn: no dup-repair via trade
+            CHECK(s.charge == 77);   // still worn: no dup-repair via trade
         }
     CHECK(found);
 }

@@ -52,7 +52,9 @@ def main():
     with open(MELEE_CSV, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
     with open(ITEMS_CSV, encoding="utf-8", newline="") as fh:
-        items = [r["id"] for r in csv.DictReader(fh)]
+        item_rows = list(csv.DictReader(fh))
+    items = [r["id"] for r in item_rows]
+    item_stack = {r["id"]: int((r.get("stack_max") or "1").strip() or "1") for r in item_rows}
 
 
     # item id -> 1-based ItemId, matching item_table.h's convention.
@@ -75,6 +77,9 @@ def main():
                 die("melee weapon %r has no matching id in items.csv — a rename "
                     "orphaned its stats" % name)
             iid = item_index[name]
+            if fixed(r, "durability", 1, 0, 65534) > 0 and item_stack[name] > 1:
+                die("melee %r: durability — заряд экземпляра, а stack_max > 1: закона "
+                    "дробной стопки ещё нет" % name)
             if by_item[iid]:
                 die("item %r already mapped to melee index %d" % (name, by_item[iid]))
             by_item[iid] = i
@@ -86,7 +91,7 @@ def main():
                 fixed(r, "dmg", 1, 1, 4000),
                 fixed(r, "range_m", 1000, 100, 8000),
                 fixed(r, "cooldown_s", 1000, 50, 10000),
-                fixed(r, "durability", 1, 0, 65535),
+                fixed(r, "durability", 1, 0, 65534),
                 fixed(r, "knockback", 1000, 0, 65535),
                 fixed(r, "hit_radius", 1000, 0, 65535)))
 

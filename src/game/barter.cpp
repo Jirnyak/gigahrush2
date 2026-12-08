@@ -32,7 +32,7 @@ int take_offered(Inventory& from, const Equipped* eq, const BarterOffer& o, Bart
         const std::uint16_t n = barter_offered(o, side, from, eq, i);
         if (n == 0) continue;
         ItemSlot& s = from.slots[i];
-        out[k++] = ItemSlot{s.item, n, s.condition};
+        out[k++] = ItemSlot{s.item, n, s.charge};
         s.count = static_cast<std::uint16_t>(s.count - n);
         if (s.count == 0) s = ItemSlot{};
     }
@@ -42,7 +42,7 @@ int take_offered(Inventory& from, const Equipped* eq, const BarterOffer& o, Bart
 bool place_taken(Inventory& to, const ItemSlot* items, int n) {
     for (int i = 0; i < n; ++i) {
         const std::uint16_t unplaced =
-            inventory_give(to, items[i].item, items[i].count, items[i].condition);
+            inventory_give(to, items[i].item, items[i].count, items[i].charge);
         if (unplaced != 0) return false;
     }
     return true;

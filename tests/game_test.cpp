@@ -31,6 +31,7 @@
 #include "game/prey.h"
 #include "game/floor_spec.h"
 #include "game/mob_table.h"
+#include "game/item_charge.h"
 #include "game/item_table.h"
 #include "game/loot.h"
 #include "game/prop_system.h"
@@ -591,11 +592,12 @@ static void test_elevator() {
     CHECK(reg.all_of<PlayerMelee>(p) && reg.get<PlayerMelee>(p).kills == 0);
     {
         PlayerRanged pr{};
-        pr.hand[0].magCount = 12;
         pr.hand[0].weapon = static_cast<ItemId>(7); // sentinel gun id; not table-looked-up
         pr.shots = 7;
         pr.hits = 3;
         reg.emplace<PlayerRanged>(p, pr);
+        pool.inventory(reg.get<NpcRef>(p).id).slots[kInvSlots - 1] =
+            ItemSlot{static_cast<ItemId>(7), 1, 12};
         reg.get<PlayerMelee>(p).kills = 99;
     }
 
@@ -656,7 +658,7 @@ static void test_elevator() {
     CHECK(approx(reg.get<CameraTag>(p).pitch, -0.321f));
     // Combat state must survive the body swap (FOR1 pin).
     CHECK(reg.all_of<PlayerRanged>(p));
-    CHECK(reg.get<PlayerRanged>(p).hand[0].magCount == 12);
+    CHECK(pool.inventory(reg.get<NpcRef>(p).id).slots[kInvSlots - 1].charge == 12);
     CHECK(reg.get<PlayerRanged>(p).hand[0].weapon == static_cast<ItemId>(7));
     CHECK(reg.get<PlayerRanged>(p).shots == 7);
     CHECK(reg.get<PlayerRanged>(p).hits == 3);
@@ -683,7 +685,7 @@ static void test_elevator() {
     CHECK(reg.get<Transform>(p).layer == l1);
     // No-op must not strip combat components either.
     CHECK(reg.all_of<PlayerRanged>(p));
-    CHECK(reg.get<PlayerRanged>(p).hand[0].magCount == 12);
+    CHECK(pool.inventory(reg.get<NpcRef>(p).id).slots[kInvSlots - 1].charge == 12);
     CHECK(reg.all_of<PlayerMelee>(p));
     CHECK(reg.get<PlayerMelee>(p).kills == 99);
 
@@ -698,7 +700,7 @@ static void test_elevator() {
     CHECK(reg.get<Transform>(p).layer == l0);
     CHECK(pool.is_player(id));
     CHECK(reg.all_of<PlayerRanged>(p));
-    CHECK(reg.get<PlayerRanged>(p).hand[0].magCount == 12);
+    CHECK(pool.inventory(reg.get<NpcRef>(p).id).slots[kInvSlots - 1].charge == 12);
     CHECK(reg.get<PlayerRanged>(p).hand[0].weapon == static_cast<ItemId>(7));
     CHECK(reg.get<PlayerRanged>(p).shots == 7);
     CHECK(reg.get<PlayerRanged>(p).hits == 3);
@@ -2518,18 +2520,12 @@ static void test_player_shoots() {
     CHECK(fire_hands(reg, pool, layer, true, false, dt, 0) == 0);
     const PlayerRanged* pr = reg.try_get<PlayerRanged>(shooter);
     CHECK(pr != nullptr);
-    CHECK(pr->hand[0].magCount == def.magazine);       // a full magazine came out of the pack
+    CHECK(charge_of(inv.slots[0]) == 0u);   // магазин ляжет контактом в конце окна
     CHECK(acting_what(reg.get<Acting>(shooter), ActSlot::HandL, 0) == kActReload);
-    // ...and the rounds LEFT the inventory. A reload that duplicated ammo would be
-    // invisible until someone counted.
-    std::uint16_t left = 0;
-    for (const ItemSlot& sl : inv.slots)
-        if (sl.item == def.ammo) left = static_cast<std::uint16_t>(left + sl.count);
-    CHECK(left == 30 - def.magazine);
 
     const std::uint16_t stepMs = static_cast<std::uint16_t>(dt * 1000.0f + 0.5f);
     const int clearAt = (def.reloadMs + stepMs - 1) / stepMs;
-    const std::uint16_t magBefore = reg.get<PlayerRanged>(shooter).hand[0].magCount;
+    const std::uint16_t magBefore = def.magazine;
     for (int i = 1; i < clearAt; ++i)
         CHECK(fire_hands(reg, pool, layer, true, false, dt,
                                  static_cast<std::uint64_t>(i)) == 0);
@@ -2539,7 +2535,13 @@ static void test_player_shoots() {
           static_cast<std::uint16_t>(clearAt));
     CHECK(fire_hands(reg, pool, layer, true, false, dt,
                              static_cast<std::uint64_t>(clearAt)) == 1);
-    CHECK(reg.get<PlayerRanged>(shooter).hand[0].magCount == magBefore - 1);
+    CHECK(charge_of(inv.slots[0]) == magBefore - 1);
+    // ...and the rounds LEFT the inventory. A reload that duplicated ammo would be
+    // invisible until someone counted.
+    std::uint16_t left = 0;
+    for (const ItemSlot& sl : inv.slots)
+        if (sl.item == def.ammo) left = static_cast<std::uint16_t>(left + sl.count);
+    CHECK(left == 30 - def.magazine);
     // Окно сменилось на `shoot` — рука занята уже темпом, а не перезарядкой.
     CHECK(acting_what(reg.get<Acting>(shooter), ActSlot::HandL,
                       static_cast<std::uint64_t>(clearAt)) == kActShoot);

@@ -94,7 +94,7 @@ float foe_combat_power(const Registry& reg, NpcPool& pool, Entity foeEnt) noexce
         return npc_combat_power(reg, foeEnt,
                                 static_cast<float>(pool.hp(nr->id)),
                                 static_cast<float>(pool.max_hp(nr->id)),
-                                loaded_gun(reg, finv, foeEnt, feq) != kInvalidItem,
+                                loaded_gun(finv, feq) != kInvalidItem,
                                 equipped_melee(finv, feq) != kInvalidItem);
     }
     if (const MobRef* mr = reg.try_get<const MobRef>(foeEnt)) {
@@ -500,7 +500,7 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
             p.danger = dangerHere;
             const Equipped* eq = reg.try_get<Equipped>(e);
             const Inventory& inv = pool.inventory(id);
-            const bool selfRanged = loaded_gun(reg, inv, e, eq) != kInvalidItem;
+            const bool selfRanged = loaded_gun(inv, eq) != kInvalidItem;
             const bool selfMelee = (equipped_melee(inv, eq) != kInvalidItem);
             p.armed = selfRanged || selfMelee;
             Entity foeEnt = entt::null;
@@ -769,7 +769,7 @@ void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,
             if (s.item == kInvalidItem || s.count == 0 || !item_valid(s.item)) continue;
             if (const RangedDef* rd = ranged_for_item(s.item)) {
                 if (ranged_is_thrown(s.item)) continue;
-                if (!gun_loaded(reg, inv, e, s.item)) continue;
+                if (!gun_loaded(inv, s.item)) continue;
                 const float score = ranged_dps(*rd);
                 if (!bestIsGun || score > bestScore) {
                     bestIdx = i; bestScore = score; bestIsGun = true;
@@ -854,7 +854,7 @@ std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
         std::uint8_t sockets = 0;
         for (int h = 0; h < 2; ++h) {
             const ItemId it = equipped_hand(inv, eq, h == 1);
-            if (hand_verb(it) == HandVerb::Shoot && gun_loaded(reg, inv, e, it))
+            if (hand_verb(it) == HandVerb::Shoot && gun_loaded(inv, it))
                 sockets = static_cast<std::uint8_t>(sockets | (1u << h));
         }
         if (sockets == 0) {
@@ -915,7 +915,7 @@ BoiCensus boi_census(const Registry& reg, const NpcPool& pool, LayerId layer) {
             ++out.fight;
         const Inventory& inv = pool.inventory(id);
         const Equipped* eq = reg.try_get<Equipped>(e);
-        if (loaded_gun(reg, inv, e, eq) != kInvalidItem) {
+        if (loaded_gun(inv, eq) != kInvalidItem) {
             ++out.gunLoaded;
         } else if (equipped_ranged(inv, eq) != kInvalidItem) {
             ++out.gunEmpty;

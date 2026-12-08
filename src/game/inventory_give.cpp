@@ -1,10 +1,12 @@
+#include "game/item_charge.h"
 #include "game/item_table.h"
 
 namespace giga::game {
 
 std::uint16_t inventory_give(Inventory& inv, ItemId id, std::uint16_t count,
-                             std::uint8_t condition) {
+                             std::uint16_t charge) {
     if (!item_valid(id) || count == 0) return count;
+    const std::uint16_t c = charge_of(id, charge);
     const std::uint16_t rawMax = item_def(id).stackMax;
     const int cap = rawMax < 1 ? 1 : static_cast<int>(rawMax);
 
@@ -15,7 +17,7 @@ std::uint16_t inventory_give(Inventory& inv, ItemId id, std::uint16_t count,
     for (ItemSlot& s : inv.slots) {
         if (left <= 0) break;
         if (s.item != id || s.count == 0) continue;
-        if (s.condition != condition) continue;  // law 1: wear splits stacks
+        if (charge_of(s) != c) continue;  // law 1: wear splits stacks
         // Addition law ([inventory.h]): sum in int, clamp, then store.
         const int room = cap - static_cast<int>(s.count);
         if (room <= 0) continue;
@@ -24,7 +26,7 @@ std::uint16_t inventory_give(Inventory& inv, ItemId id, std::uint16_t count,
         left -= take;
     }
 
-    // Pass 2: fresh slots, condition written explicitly (law 2).
+    // Pass 2: fresh slots, charge written explicitly (law 2).
     for (ItemSlot& s : inv.slots) {
         if (left <= 0) break;
         if (s.item != kInvalidItem && s.count != 0) continue;
@@ -32,7 +34,7 @@ std::uint16_t inventory_give(Inventory& inv, ItemId id, std::uint16_t count,
         s.item = id;
         s.count = static_cast<std::uint16_t>(take);
         // Опустошённый слот бывает с чужим износом: без явной записи новая вещь его унаследует
-        s.condition = condition;
+        s.charge = c;
         left -= take;
     }
 
@@ -49,7 +51,7 @@ std::int64_t inventory_move(Inventory& from, Inventory& to, ItemId item,
         const std::int64_t want = n - moved;
         const std::uint16_t take =
             static_cast<std::uint16_t>(want < s.count ? want : s.count);
-        const std::uint16_t unplaced = inventory_give(to, item, take, s.condition);
+        const std::uint16_t unplaced = inventory_give(to, item, take, s.charge);
         const std::uint16_t landed = static_cast<std::uint16_t>(take - unplaced);
         s.count = static_cast<std::uint16_t>(s.count - landed);
         if (s.count == 0) s = ItemSlot{};
@@ -94,7 +96,7 @@ std::int64_t money_move(Inventory& from, Inventory& to, std::int64_t value,
         const std::int64_t want = (value - moved + pickUnit - 1) / pickUnit;
         const std::uint16_t take =
             static_cast<std::uint16_t>(want < s.count ? want : s.count);
-        const std::uint16_t unplaced = inventory_give(to, s.item, take, s.condition);
+        const std::uint16_t unplaced = inventory_give(to, s.item, take, s.charge);
         const std::uint16_t landed = static_cast<std::uint16_t>(take - unplaced);
         s.count = static_cast<std::uint16_t>(s.count - landed);
         if (s.count == 0) s = ItemSlot{};

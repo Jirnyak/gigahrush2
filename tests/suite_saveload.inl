@@ -114,9 +114,7 @@ SaveState busy_run() {
     // Version 8 / SAVMAG: non-default chamber + kills so a dropped combat
     // section cannot hide behind zero defaults.
     st.hasRanged = 1;
-    st.ranged.hand[0].magCount = 7u;   // v21: две руки, обе в раундтрипе
     st.ranged.hand[0].weapon = item_of_row(1); // any non-zero ItemId; table drift is separate
-    st.ranged.hand[1].magCount = 3u;
     st.ranged.hand[1].weapon = item_of_row(2);
     st.acting.slot[0] = ActWindow{5'000'000'089ull, 57u, 0u, kActReload, 0u, item_of_row(11u)};
     st.acting.slot[1] = ActWindow{5'000'000'118ull, 9u, 0u, kActShoot, 0u, item_of_row(22u)};
@@ -187,7 +185,6 @@ void same_run(const SaveState& a, const SaveState& b) {
     // Version 8 / SAVMAG: chambered firearm + kill tally.
     CHECK(a.hasRanged == b.hasRanged);
     for (int h = 0; h < 2; ++h) {
-        CHECK(a.ranged.hand[h].magCount == b.ranged.hand[h].magCount);
         CHECK(a.ranged.hand[h].weapon == b.ranged.hand[h].weapon);
     }
     for (std::size_t i = 0; i < kActSlotCount; ++i) {
@@ -765,7 +762,7 @@ void floor_records_survive_a_restart() {
         } else if ((i % 5) == 0) {
             c.inv.slots[0].item = item_of_row(40);            // a worn bandage stack, deposited
             c.inv.slots[0].count = 3;
-            c.inv.slots[0].condition = 77;
+            c.inv.slots[0].charge = 77;
             ++depositedInto;
         }
         ++i;
@@ -790,7 +787,7 @@ void floor_records_survive_a_restart() {
         reg.emplace<Corpse>(ce, c);
         Container cb{};
         cb.inv.slots[0] = ItemSlot{item_of_row(40), 2, 200};
-        cb.inv.slots[1] = ItemSlot{money_unit(), 650, 255};
+        cb.inv.slots[1] = ItemSlot{money_unit(), 650};
         reg.emplace<Container>(ce, cb);
     }
 
@@ -861,7 +858,7 @@ void floor_records_survive_a_restart() {
             const ItemSlot& x = c.inv.slots[sl];
             const ItemSlot& y = rec->box.inv.slots[sl];
             if (x.item != y.item || x.count != y.count ||
-                x.condition != y.condition)
+                x.charge != y.charge)
                 slotsEqual = false;
         }
         CHECK(slotsEqual);
@@ -872,7 +869,7 @@ void floor_records_survive_a_restart() {
         } else {
             ++shutNow;
         }
-        if (c.inv.slots[0].item == item_of_row(40) && c.inv.slots[0].count == 3 && c.inv.slots[0].condition == 77) ++deposits;
+        if (c.inv.slots[0].item == item_of_row(40) && c.inv.slots[0].count == 3 && c.inv.slots[0].charge == 77) ++deposits;
     }
     CHECK(matched == static_cast<std::size_t>(made));
     CHECK(openNow >= static_cast<std::size_t>(emptiedByHand));
@@ -892,7 +889,7 @@ void floor_records_survive_a_restart() {
             CHECK(!c.searched);
             const Inventory& ci = reg.get<const Container>(e).inv;
             CHECK(ci.slots[0].item == item_of_row(40) && ci.slots[0].count == 2 &&
-                  ci.slots[0].condition == 200);
+                  ci.slots[0].charge == 200);
             CHECK(ci.slots[1].item == money_unit() && ci.slots[1].count == 650);
             CHECK(t.pos.x == corpsePos.x && t.pos.y == corpsePos.y &&
                   t.pos.z == corpsePos.z);
@@ -2296,7 +2293,7 @@ void hardening_rejects_and_fallbacks() {
         dirty.player.eq.armor = 200u;
         dirty.player.eq.off = 0xFFu;
         dirty.player.cx = 200u;
-        dirty.ranged.hand[0] = GunHand{5u, badItem};
+        dirty.ranged.hand[0] = GunHand{badItem};
         dirty.acting.slot[0] = ActWindow{
             dirty.simTick, 10u, 0u, static_cast<ActionId>(kActionCount + 2u), 0u,
             item_of_row(1u)};
@@ -2325,7 +2322,6 @@ void hardening_rejects_and_fallbacks() {
         CHECK(cleaned.player.eq.off == 0x3u);
         CHECK(cleaned.player.cx < giga::kMacroDim);
         CHECK(cleaned.ranged.hand[0].weapon == kInvalidItem);
-        CHECK(cleaned.ranged.hand[0].magCount == 0u);
         CHECK(cleaned.acting.slot[0].durTicks == 0u);
         CHECK(cleaned.acting.slot[0].action == 0u);
         CHECK(cleaned.acting.slot[1].durTicks == 10u);
@@ -2430,8 +2426,8 @@ void hardening_rejects_and_fallbacks() {
         recs[2].needItem = badItem;
         recs[2].flags = kPropRecHasContainer;
         recs[2].box.kind = 200u;
-        recs[2].box.inv.slots[0] = ItemSlot{badItem, 1u, 255u};
-        recs[2].box.inv.slots[1] = ItemSlot{item_of_row(1u), 2u, 255u};
+        recs[2].box.inv.slots[0] = ItemSlot{badItem, 1u};
+        recs[2].box.inv.slots[1] = ItemSlot{item_of_row(1u), 2u};
 
         CHECK(spawn_prop_records(reg, w, 0, recs, 3u, bus) == 1u);
         auto pv = reg.view<const PropOf>();
@@ -2452,7 +2448,7 @@ void hardening_rejects_and_fallbacks() {
         crecs[1].pos = vec3{3.0f, 3.0f, 3.0f};
         crecs[1].half = vec3{0.4f, 0.4f, 0.9f};
         crecs[1].mobKind = 200u;
-        crecs[1].inv.slots[0] = ItemSlot{badItem, 1u, 255u};
+        crecs[1].inv.slots[0] = ItemSlot{badItem, 1u};
         CHECK(spawn_corpse_records(reg, 0, -1, crecs, 2u, giga::GravityFrame{}) == 1u);
         auto cv = reg.view<const Corpse, const Container>();
         CHECK(cv.size_hint() == 1u);

@@ -232,6 +232,11 @@ def main():
             die("row %d (%s): unknown light %r (want %s)"
                 % (i, r["id"], light_tok, ", ".join(sorted(lights))))
 
+        if num(r, "durability", i, 0, 65534) > 0 and num(r, "stack_max", i, 1, 65535) > 1:
+            die("row %d (%s): durability — заряд экземпляра, а stack_max > 1: закона дробной "
+                "стопки ещё нет (core-closure, «состояние экземпляра — одно число»)"
+                % (i, r["id"]))
+
         out.append(
             "    // [%d] id %d  %s  (%d g)\n"
             "    ItemDef{ %d, %d, %d, %d, %d, %d, %d,\n"
@@ -247,7 +252,7 @@ def main():
                # width move re-slotted it beside the other u16s.
                num(r, "stack_max", i, 1, 65535),
                # durability: USES until ruined; empty column = 0 = never wears.
-               num(r, "durability", i, 0, 65535),
+               num(r, "durability", i, 0, 65534),
                light_id,
                cat, eq,
                ue,

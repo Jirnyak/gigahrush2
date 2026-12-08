@@ -63,7 +63,7 @@ ThingCensus thing_census(const Registry& reg, NpcPool& pool, LayerId layer) {
 }
 
 Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
-                    std::uint16_t count, std::uint8_t condition) {
+                    std::uint16_t count, std::uint16_t charge) {
     if (!item_valid(id)) {
         std::fprintf(stderr,
                      "[loot] spawn_pickup: предмет %u вне таблицы (1..%u) — "
@@ -81,7 +81,7 @@ Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
     reg.emplace<AABB>(e, AABB{kPickupHalf});
     reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
     reg.emplace<Renderable>(e, Renderable{kPickupColor});
-    reg.emplace<Pickup>(e, Pickup{id, count, condition});
+    reg.emplace<Pickup>(e, Pickup{id, count, charge});
     publish_item_supply(reg, e, id, static_cast<int>(count));
     // Масса всей стопки, как в inventory_mass_g: на полу и в кармане вес обязан совпадать
     reg.emplace<Mass>(e, Mass{static_cast<float>(item_def(id).massG) * 0.001f *
@@ -143,7 +143,7 @@ PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,
     }
 
     Inventory& inv = pool.inventory(to);
-    const std::uint16_t unplaced = inventory_give(inv, p.item, p.count, p.condition);
+    const std::uint16_t unplaced = inventory_give(inv, p.item, p.count, p.charge);
     const std::uint16_t placed = static_cast<std::uint16_t>(p.count - unplaced);
     if (placed == 0) return r;  // full: it stays where it is, табличка честна
 
@@ -263,7 +263,7 @@ CorpseLootResult loot_corpse_interact(Registry& reg, NpcPool& pool, EventBus& bu
             ItemSlot& sl = box->inv.slots[i];
             if (!item_valid(sl.item) || sl.count == 0) continue;
             const std::uint16_t unplaced =
-                inventory_give(inv, sl.item, sl.count, sl.condition);
+                inventory_give(inv, sl.item, sl.count, sl.charge);
             const std::uint16_t moved =
                 static_cast<std::uint16_t>(sl.count - unplaced);
             if (moved == 0) continue;

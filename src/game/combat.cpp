@@ -14,6 +14,7 @@
 #include "game/room_supply.h"
 #include "game/embody.h"
 #include "game/inventory.h"
+#include "game/item_charge.h"
 #include "game/look.h"
 #include "game/perceive.h"
 #include "game/mob_spawn.h"
@@ -150,12 +151,7 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
         if (const NpcRef* tn = reg.try_get<NpcRef>(target))
             if (pool.valid(tn->id))
                 if (const Equipped* teq = reg.try_get<Equipped>(target)) {
-                    const std::uint32_t seed =
-                        hash3(tn->id, static_cast<std::uint32_t>(
-                                          pool.hp(tn->id) + 32768),
-                              static_cast<std::uint32_t>(out.blocked));
-                    if (wear_equipped(pool.inventory(tn->id), *teq,
-                                      EquipSlot::Armor, seed))
+                    if (wear_equipped(pool.inventory(tn->id), *teq, EquipSlot::Armor))
                         sync_armour(reg, pool, target);
                 }
 
@@ -406,7 +402,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                 const int bz = wrap_macro(static_cast<int>(std::floor(bodyPos.z / cs)));
 
                 auto push_corpse = [&](ItemId id, std::uint16_t count,
-                                       std::uint8_t cond) -> std::uint16_t {
+                                       std::uint16_t cond) -> std::uint16_t {
                     if (id == kInvalidItem || count == 0) return 0;
                     const std::uint16_t left =
                         inventory_give(lootBox.inv, id, count, cond);
@@ -416,7 +412,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                     return left;
                 };
                 auto push_cell_containers = [&](ItemId id, std::uint16_t count,
-                                                std::uint8_t cond) -> std::uint16_t {
+                                                std::uint16_t cond) -> std::uint16_t {
                     if (id == kInvalidItem || count == 0 || !bodyTr) return count;
                     std::uint16_t left = count;
                     for (auto ce : reg.view<Container, const Transform>()) {
@@ -440,9 +436,9 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
 
                 for (const ItemSlot& s : spilledInv.slots) {
                     if (s.item == kInvalidItem || s.count == 0) continue;
-                    std::uint16_t left = push_corpse(s.item, s.count, s.condition);
+                    std::uint16_t left = push_corpse(s.item, s.count, s.charge);
                     if (left > 0)
-                        (void)push_cell_containers(s.item, left, s.condition);
+                        (void)push_cell_containers(s.item, left, s.charge);
                 }
             }
 
@@ -658,7 +654,7 @@ void sync_armour(Registry& reg, const NpcPool& pool, Entity e) {
     std::uint8_t cond = 255;
     if (eq) {
         const int ai = equipped_index(inv, *eq, EquipSlot::Armor);
-        if (ai >= 0) cond = inv.slots[ai].condition;
+        if (ai >= 0) cond = wear255(worn, inv.slots[ai].charge);
     }
     const ItemDef& d = item_def(worn);
     Armour a{};
@@ -1531,24 +1527,56 @@ std::uint32_t equip_forget_step(Registry& reg, const NpcPool& pool) {
     return bodies;
 }
 
-bool gun_loaded(const Registry& reg, const Inventory& inv, Entity e, ItemId gun) {
-    const RangedDef* def = ranged_for_item(gun);
-    if (def == nullptr || ranged_is_thrown(gun)) return false;
-    if (const PlayerRanged* pr = reg.try_get<PlayerRanged>(e))
-        for (const GunHand& gh : pr->hand)
-            if (gh.weapon == gun && gh.magCount > 0) return true;
-    return item_valid(def->ammo) && inventory_count(inv, def->ammo) > 0;
+static bool ammo_for(const Inventory& inv, const RangedDef& def) {
+    return item_valid(def.ammo) && inventory_count(inv, def.ammo) > 0;
 }
 
-ItemId loaded_gun(const Registry& reg, const Inventory& inv, Entity e,
-                  const Equipped* eq) {
+static int gun_slot_of(const Inventory& inv, ItemId gun) {
+    if (gun == kInvalidItem) return -1;
+    int any = -1;
+    for (int i = 0; i < kInvSlots; ++i) {
+        const ItemSlot& s = inv.slots[i];
+        if (s.item != gun || s.count == 0) continue;
+        if (charge_of(s) > 0) return i;
+        if (any < 0) any = i;
+    }
+    return any;
+}
+
+static std::uint16_t take_rounds(Inventory& inv, const RangedDef& def) {
+    const std::uint16_t want = def.magazine;
+    std::uint16_t got = 0;
+    for (ItemSlot& sl : inv.slots) {
+        if (got >= want) break;
+        if (sl.item != def.ammo || sl.count == 0) continue;
+        const std::uint16_t take = static_cast<std::uint16_t>(
+            sl.count < (want - got) ? sl.count : (want - got));
+        sl.count = static_cast<std::uint16_t>(sl.count - take);
+        if (sl.count == 0) sl.item = kInvalidItem;
+        got = static_cast<std::uint16_t>(got + take);
+    }
+    return got;
+}
+
+bool gun_loaded(const Inventory& inv, ItemId gun) {
+    const RangedDef* def = ranged_for_item(gun);
+    if (def == nullptr || ranged_is_thrown(gun)) return false;
+    const int at = gun_slot_of(inv, gun);
+    return (at >= 0 && charge_of(inv.slots[at]) > 0) || ammo_for(inv, *def);
+}
+
+ItemId loaded_gun(const Inventory& inv, const Equipped* eq) {
     if (eq == nullptr) {
         const ItemId gun = equipped_ranged(inv, nullptr);
-        return gun_loaded(reg, inv, e, gun) ? gun : kInvalidItem;
+        return gun_loaded(inv, gun) ? gun : kInvalidItem;
     }
     for (int h = 0; h < 2; ++h) {
-        const ItemId gun = equipped_hand(inv, *eq, h == 1);
-        if (gun_loaded(reg, inv, e, gun)) return gun;
+        const int at = equipped_index(inv, *eq, hand_slot(h == 1));
+        if (at < 0) continue;
+        const ItemId gun = inv.slots[at].item;
+        const RangedDef* def = ranged_for_item(gun);
+        if (def == nullptr || ranged_is_thrown(gun)) continue;
+        if (charge_of(inv.slots[at]) > 0 || ammo_for(inv, *def)) return gun;
     }
     return kInvalidItem;
 }
@@ -1585,16 +1613,21 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
         const Equipped* eqp = reg.try_get<Equipped>(shooter);
         if (eqp == nullptr && !hand_triggered(reg, shooter, tick, 0)) continue;
         ItemId guns[2] = {kInvalidItem, kInvalidItem};
+        int gunAt[2] = {-1, -1};
         for (int hIdx = 0; hIdx < 2; ++hIdx) {
             if (eqp) {
                 const ItemId hi = equipped_hand(inv, *eqp, hIdx == 1);
-                if (ranged_for_item(hi) && !ranged_is_thrown(hi)) guns[hIdx] = hi;
+                if (ranged_for_item(hi) && !ranged_is_thrown(hi)) {
+                    guns[hIdx] = hi;
+                    gunAt[hIdx] = equipped_index(inv, *eqp, hand_slot(hIdx == 1));
+                }
             } else if (hIdx == 0) {
                 guns[0] = equipped_ranged(inv, nullptr);
+                gunAt[0] = gun_slot_of(inv, guns[0]);
             }
         }
         // Судить стоит только тело, у которого есть ЧТО судить: ствол в руке
-        // или ствольное состояние, которое надо разрядить при смене ствола.
+        // или ствольное состояние, которое надо сбросить при смене ствола.
         PlayerRanged* prp = reg.try_get<PlayerRanged>(shooter);
         if (guns[0] == kInvalidItem && guns[1] == kInvalidItem &&
             (prp == nullptr || (prp->hand[0].weapon == kInvalidItem &&
@@ -1609,37 +1642,22 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
             const ActSlot hs = hIdx == 1 ? ActSlot::HandR : ActSlot::HandL;
             const ItemId gun = guns[hIdx];
             if (gh.weapon != gun) {
-                if (gh.weapon != kInvalidItem && gh.magCount > 0) {
-                    if (const RangedDef* prev = ranged_for_item(gh.weapon);
-                        prev && item_valid(prev->ammo)) {
-                        (void)inventory_give(inv, prev->ammo, gh.magCount, 255);
-                    }
-                }
                 gh.weapon = gun;
-                gh.magCount = 0;
                 break_action(act, hs, kBreakHand, tick);
             }
             const RangedDef* def = ranged_for_item(gun);
-            if (!def || gun == kInvalidItem) continue;
+            if (!def || gun == kInvalidItem || gunAt[hIdx] < 0) continue;
+            ItemSlot& gs = inv.slots[gunAt[hIdx]];
+            if (act_slot(act, hs).action == kActReload && acting_take_apply(act, hs, tick))
+                gs.charge = take_rounds(inv, *def);
             // Рука занята (перезаряжает, стреляла, бросала) — дальше нечего.
             if (acting_busy(act, hs, tick)) continue;
 
-            if (gh.magCount == 0) {
-                std::uint16_t want = def->magazine;
-                std::uint16_t got = 0;
-                for (ItemSlot& sl : inv.slots) {
-                    if (got >= want) break;
-                    if (sl.item != def->ammo || sl.count == 0) continue;
-                    const std::uint16_t take = static_cast<std::uint16_t>(
-                        sl.count < (want - got) ? sl.count : (want - got));
-                    sl.count = static_cast<std::uint16_t>(sl.count - take);
-                    if (sl.count == 0) sl.item = kInvalidItem;
-                    got = static_cast<std::uint16_t>(got + take);
-                }
-                if (got == 0) continue; // out of ammo entirely
-                gh.magCount = got;
+            if (charge_of(gs) == 0) {
+                if (!ammo_for(inv, *def)) continue; // out of ammo entirely
                 act_start(act, kActReload,
-                          ActCarrier{.lenMs = def->reloadMs, .right = hIdx == 1},
+                          ActCarrier{.windupMs = def->reloadMs, .item = gun,
+                                     .right = hIdx == 1},
                           tick);
                 continue;
             }
@@ -1704,13 +1722,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                                   entt::to_integral(shooter))));
 
             // ONE round per shot regardless of pellet count.
-            --gh.magCount;
-            // WEAR: адрес руки — Weapon (ЛКМ) или Tool (ПКМ) [equip.h].
-            if (eqp)
-                wear_equipped(inv, *eqp,
-                              hIdx == 1 ? EquipSlot::Tool : EquipSlot::Weapon,
-                              hash3(static_cast<std::uint32_t>(tick), nr.id,
-                                    0x57EA9u + static_cast<std::uint32_t>(hIdx)));
+            gs.charge = static_cast<std::uint16_t>(charge_of(gs) - 1);
             std::uint16_t rcd = def->cooldownMs;
             if (const RpgStats* rs = reg.try_get<RpgStats>(shooter)) {
                 const std::uint32_t cd =
@@ -1883,7 +1895,7 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
             std::uint8_t weaponCond = 255;  // fists: mint by definition
             if (inv && selfEq && heldWeapon != kInvalidItem) {
                 const int wi = equipped_index(*inv, *selfEq, hand_slot(right));
-                if (wi >= 0) weaponCond = inv->slots[wi].condition;
+                if (wi >= 0) weaponCond = wear255(heldWeapon, inv->slots[wi].charge);
             }
             std::int16_t swingDmg = static_cast<std::int16_t>(wp->dmg);
             std::uint16_t swingCd = wp->cooldownMs;
@@ -1897,8 +1909,6 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
             }
             swingDmg = wear_damage_scale(swingDmg, weaponCond);
             const float reach = melee_reach(*wp);
-            const std::uint32_t wearSeed =
-                hash3(static_cast<std::uint32_t>(tick), selfId, 0x57EA9u + static_cast<std::uint32_t>(h));
 
             Entity best = entt::null;
             vec3 bestPos{0.0f, 0.0f, 0.0f};
@@ -1977,7 +1987,7 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                     (static_cast<float>(wall.cz * kSubDim + wall.sz) + 0.5f) * kVoxelSize,
                     kMeleeCarveRadius, carve_power_from_dmg(swingDmg),
                     static_cast<std::uint32_t>(tick));
-                if (inv && selfEq) wear_equipped(*inv, *selfEq, hand_slot(right), wearSeed);
+                if (inv && selfEq) wear_equipped(*inv, *selfEq, hand_slot(right));
                 continue;
             }
 
@@ -1998,7 +2008,7 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                     vref != nullptr && pool.valid(vref->id))
                     deed_publish(*bus, kVerbStrike, self, npc_handle(vref->id, vref->gen),
                                  bestPos, tick);
-            if (inv && selfEq) wear_equipped(*inv, *selfEq, hand_slot(right), wearSeed);
+            if (inv && selfEq) wear_equipped(*inv, *selfEq, hand_slot(right));
         }
     }
     return landed;

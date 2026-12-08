@@ -85,6 +85,8 @@ def main():
 
     item_index = {r["id"]: i + 1 for i, r in enumerate(items)}
     item_cat = {r["id"]: (r.get("category") or "").strip().upper() for r in items}
+    item_stack = {r["id"]: int((r.get("stack_max") or "1").strip() or "1") for r in items}
+    item_dur = {r["id"]: (r.get("durability") or "").strip() for r in items}
 
     # props.csv — для резолюции «метательное → проп-заряд» (thrownPropId).
     # Индекс нулевой (PropId — прямой индекс таблицы пропов).
@@ -144,6 +146,15 @@ def main():
                 "pointed at a non-ammo item is an unloadable gun"
                 % (name, ammo, item_cat.get(ammo)))
         ammoId = item_index[ammo]
+        if ammo != name and item_stack[name] != 1:
+            die("%r: ствол — ёмкость заряда (магазин живёт в экземпляре), stack_max %d "
+                "слил бы магазины; нужен 1" % (name, item_stack[name]))
+        if ammo != name and fixed(r, "reload_s", 1000, 0, 20000) == 0:
+            die("%r: магазин набивается контактом в конце окна перезарядки — окно нулевой "
+                "длины его не наберёт; reload_s > 0" % name)
+        if ammo != name and item_dur[name] not in ("", "0"):
+            die("%r: ствол тратит заряд на магазин — износа (durability %s) у него нет"
+                % (name, item_dur[name]))
 
         projTok = (r.get("proj_type") or "normal").strip().lower()
         if projTok not in PROJ_TYPES:

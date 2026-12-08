@@ -3,6 +3,7 @@
 #include <bit>
 
 #include "core/rng.h"
+#include "game/item_charge.h"
 #include "game/weapon_table.h"
 
 namespace giga::game {
@@ -293,12 +294,13 @@ RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
         out.fail = CraftFail::EmptySlot;
         return out;
     }
-    out.conditionBefore = s.condition;
-    if (item_durability(s.item) == 0) {
+    out.chargeBefore = charge_of(s);
+    out.chargeMax = item_charge_max(s.item);
+    if (item_durability(s.item) == 0 || item_charge_capacity(s.item)) {
         out.fail = CraftFail::NotRepairable;  // вечный предмет — чинить нечего
         return out;
     }
-    if (s.condition == 255) {   // минт: успех даром, не отказ — кнопка «починить
+    if (out.chargeBefore >= out.chargeMax) {   // минт: успех даром, не отказ — кнопка «починить
         out.ok = true;          // всё» не должна спотыкаться о целые предметы
         return out;
     }
@@ -309,12 +311,13 @@ RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
         return out;
     }
 
-    const std::uint32_t damage = 255u - s.condition;
+    const std::uint32_t damage = out.chargeMax - out.chargeBefore;
     std::uint32_t need[kCraftMaterials];
     craft_cost(s.item, need);
     for (std::size_t i = 0; i < kCraftMaterials; ++i) {
         const std::uint64_t q =
-            (static_cast<std::uint64_t>(need[i]) * damage * s.count + 254u) / 255u;
+            (static_cast<std::uint64_t>(need[i]) * damage * s.count + out.chargeMax - 1u) /
+            out.chargeMax;
         if (q > st.mat[i]) {
             out.fail = CraftFail::InsufficientMaterials;
             return out;
@@ -325,7 +328,7 @@ RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
         st.mat[i] -= need[i];
         out.costTotal += need[i];
     }
-    s.condition = 255;
+    s.charge = out.chargeMax;
     out.ok = true;
     return out;
 }

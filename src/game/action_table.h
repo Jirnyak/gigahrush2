@@ -28,7 +28,7 @@ namespace giga::game {
 using ActionId = std::uint8_t;
 
 inline constexpr ActionId kActShoot = 0;  // темп СВОЕЙ руки из weapons_ranged.csv × анкета (AGI); контакт в начале окна — пуля уходит сразу
-inline constexpr ActionId kActReload = 1;  // длина из reload_s строки оружия; магазин набит в начале окна, эффекта в конце нет
+inline constexpr ActionId kActReload = 1;  // длина из reload_s строки оружия; магазин в заряде ствола набивается контактом в конце окна, обрыв — патроны в сумке
 inline constexpr ActionId kActHurl = 2;  // темп руки из cooldown_s строки метательного; заряд уходит сразу. Id НЕ `throw`: строковый литерал id попадает в сгенерированный заголовок, а текстовый гейт source_rules справедливо видит там запрещённое ключевое слово
 inline constexpr ActionId kActSwing = 3;  // рукопашная любого тела — длина из cooldown_s weapons_melee.csv × анкета (AGI/STR)
 inline constexpr ActionId kActMaul = 4;  // мобий контакт — длина из attack_cd_s строки моба

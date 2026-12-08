@@ -132,7 +132,7 @@ inline bool item_is_document(ItemId id) {
 }
 
 std::uint16_t inventory_give(Inventory& inv, ItemId id, std::uint16_t count,
-                             std::uint8_t condition = 255);
+                             std::uint16_t charge = kChargeNew);
 
 std::int64_t inventory_move(Inventory& from, Inventory& to, ItemId item,
                             std::int64_t n, std::uint64_t skip = 0);
@@ -170,7 +170,7 @@ struct Pickup {
     // u16 like every other count ([inventory.h]): a dropped ruble stack is a
     // pickup too, and money outgrew the byte.
     std::uint16_t count = 1;
-    std::uint8_t condition = 255;
+    std::uint16_t charge = kChargeNew;
 };
 
 inline constexpr std::size_t kEconomyBands = 5;   // E0..E4

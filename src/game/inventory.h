@@ -25,12 +25,14 @@ constexpr ItemId item_of_row(std::uint32_t row) {
 }
 constexpr std::uint32_t item_bits(ItemId id) { return static_cast<std::uint32_t>(id); }
 
+// читать через charge_of: сырое 0xFFFF — «новый для своей строки», а не 65535 зарядов
+inline constexpr std::uint16_t kChargeNew = 0xFFFFu;
+
 struct ItemSlot {
     ItemId item = kInvalidItem;
     // Сумму считать в int и клампить до stackMax: u16 += переполнится раньше любого капа
     std::uint16_t count = 0;
-    std::uint8_t condition = 255;
-    std::uint8_t pad_ = 0;
+    std::uint16_t charge = kChargeNew;
 };
 static_assert(sizeof(ItemSlot) == 8, "the 8-byte cell is the 512 B grid's law");
 
