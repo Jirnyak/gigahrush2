@@ -5,6 +5,7 @@
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <string>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -276,7 +277,8 @@ void wire_layout() {
     CHECK(h.macroBytes == 0u);
     CHECK(h.factCount == static_cast<std::uint32_t>(st.facts.size()));
     CHECK(h.payloadBytes ==
-          kSaveFixedWire + kFactionWire + st.facts.size() * kFactWire);
+          kSaveFixedWire + kFactionWire + st.facts.size() * kFactWire +
+              item_dict_wire_bytes());
 
     std::vector<std::uint8_t> old120 = bytes;
     poke_u32(old120, kOffTickHz, 120u);
@@ -2483,6 +2485,185 @@ void hardening_rejects_and_fallbacks() {
     }
 }
 
+void item_table_remap_on_growth_and_reorder() {
+    constexpr std::uint32_t kPrefix = 70u;
+    const std::uint32_t oldCount =
+        kPrefix + static_cast<std::uint32_t>(kItemCount) + 1u;
+    std::vector<std::string> oldNames;
+    oldNames.reserve(oldCount);
+    for (std::uint32_t i = 0; i < kPrefix; ++i)
+        oldNames.push_back("legacy_prefix_" + std::to_string(i));
+    for (std::size_t i = 0; i < kItemCount; ++i)
+        oldNames.emplace_back(kItemIdStrs[i]);
+    std::swap(oldNames[kPrefix + 10u], oldNames[kPrefix + 11u]);
+    oldNames.emplace_back("legacy_deleted_item");
+
+    std::vector<const char*> oldPtrs;
+    oldPtrs.reserve(oldCount);
+    for (const std::string& s : oldNames) oldPtrs.push_back(s.c_str());
+    const std::uint32_t oldFp = fnv_names(oldPtrs.data(), oldPtrs.size());
+
+    const ItemId curA = item_of_row(1u);
+    const ItemId curB = item_of_row(11u);
+    const ItemId curC = item_of_row(12u);
+    const ItemId curD = item_of_row(static_cast<std::uint32_t>(kItemCount));
+    const std::uint32_t oldRowA = kPrefix + 1u;
+    const std::uint32_t oldRowB = kPrefix + 12u;
+    const std::uint32_t oldRowC = kPrefix + 11u;
+    const std::uint32_t oldRowD = kPrefix + static_cast<std::uint32_t>(kItemCount);
+    const std::uint32_t oldDeletedRow = oldCount;
+
+    SaveState st;
+    st.simTick = 123456ull;
+    st.player.inv.slots[0] = ItemSlot{item_of_row(oldRowA), 3u, 42u};
+    st.player.inv.slots[1] = ItemSlot{item_of_row(oldRowB), 5u, 77u};
+    st.player.inv.slots[2] = ItemSlot{
+        static_cast<ItemId>((1u << kItemRowBits) | oldRowC), 1u, 99u};
+    st.player.inv.slots[3] = ItemSlot{item_of_row(oldDeletedRow), 2u, 10u};
+    st.player.eq.handL = 1u;
+    st.player.eq.handR = 3u;
+    st.hasRanged = 1u;
+    st.ranged.hand[0].weapon = item_of_row(oldRowB);
+    st.ranged.hand[1].weapon = item_of_row(oldDeletedRow);
+    st.acting.slot[0] = ActWindow{100u, 10u, 0u, kActReload, 0u, item_of_row(oldRowC)};
+    st.acting.slot[1] = ActWindow{100u, 10u, 0u, kActReload, 0u, item_of_row(oldDeletedRow)};
+    st.instances.push_back(ItemInstance{
+        static_cast<std::uint16_t>(oldRowC), 0u,
+        ObjectRef{ObjectKind::Room, 0, 0, 1u}});
+    st.desires.push_back(Desire{
+        50u, 1u, 2u, ObjectRef{ObjectKind::Item, 0, 0, oldRowD}, 4u, 0u, 0u, 10u});
+    st.desires.push_back(Desire{
+        60u, 1u, 2u, ObjectRef{ObjectKind::Item, 0, 0, oldDeletedRow}, 1u, 0u, 0u, 0u});
+
+    NpcPool p;
+    p.init();
+    const NpcId n0 = p.spawn();
+    const NpcId n1 = p.spawn();
+    p.inventory(n0).slots[0] = ItemSlot{item_of_row(oldRowB), 2u, 100u};
+    p.inventory(n0).slots[1] = ItemSlot{item_of_row(oldDeletedRow), 1u, 50u};
+    p.inventory(n1).slots[2] = ItemSlot{item_of_row(oldRowD), 4u, 200u};
+    p.save_rows(st.poolBlob);
+
+    std::vector<std::uint8_t> raw;
+    save_write(st, raw);
+
+    const std::size_t craftOff =
+        kSaveHeaderWire + kClockWire + kLedgerWire + kPlayerWire;
+    const std::size_t dictOff = raw.size() - item_dict_wire_bytes();
+    const std::size_t oldKnownWords = (static_cast<std::size_t>(oldCount) + 63u) / 64u;
+    std::vector<std::uint64_t> oldKnown(oldKnownWords, 0ull);
+    auto set_bit = [&](std::uint32_t row1) {
+        const std::size_t b = static_cast<std::size_t>(row1 - 1u);
+        oldKnown[b >> 6] |= (1ull << (b & 63u));
+    };
+    set_bit(oldRowA);
+    set_bit(oldRowC);
+    set_bit(oldDeletedRow);
+
+    std::vector<std::uint8_t> oldCraft;
+    oldCraft.reserve(oldKnownWords * 8u + kCraftMaterials * 4u);
+    auto push_u32 = [](std::vector<std::uint8_t>& v, std::uint32_t x) {
+        for (int i = 0; i < 4; ++i)
+            v.push_back(static_cast<std::uint8_t>((x >> (i * 8)) & 0xFFu));
+    };
+    for (std::uint64_t w : oldKnown) {
+        push_u32(oldCraft, static_cast<std::uint32_t>(w & 0xFFFFFFFFull));
+        push_u32(oldCraft, static_cast<std::uint32_t>(w >> 32));
+    }
+    push_u32(oldCraft, 555u);
+    for (std::size_t i = 1; i < kCraftMaterials; ++i) push_u32(oldCraft, 0u);
+
+    std::vector<std::uint8_t> oldDictBytes;
+    for (const std::string& s : oldNames) {
+        oldDictBytes.push_back(static_cast<std::uint8_t>(s.size()));
+        for (char c : s) oldDictBytes.push_back(static_cast<std::uint8_t>(c));
+    }
+
+    std::vector<std::uint8_t> migrated;
+    migrated.insert(migrated.end(), raw.begin(),
+                    raw.begin() + static_cast<std::ptrdiff_t>(craftOff));
+    migrated.insert(migrated.end(), oldCraft.begin(), oldCraft.end());
+    migrated.insert(
+        migrated.end(),
+        raw.begin() + static_cast<std::ptrdiff_t>(craftOff + kCraftingWire),
+        raw.begin() + static_cast<std::ptrdiff_t>(dictOff));
+    migrated.insert(migrated.end(), oldDictBytes.begin(), oldDictBytes.end());
+
+    poke_u32(migrated, kOffItemCount, oldCount);
+    poke_u32(migrated, kOffItemFp, oldFp);
+    poke_u32(migrated, kOffPayloadBytes,
+             static_cast<std::uint32_t>(migrated.size() - kSaveHeaderWire));
+    poke_u32(migrated, kOffPayloadCrc,
+             crc32_over(migrated.data() + kSaveHeaderWire,
+                        migrated.size() - kSaveHeaderWire));
+
+    SaveState loaded;
+    SaveError err = SaveError::Count;
+    CHECK(save_read(migrated.data(), migrated.size(), loaded, &err));
+    CHECK(err == SaveError::None);
+    CHECK(loaded.player.inv.slots[0].item == curA &&
+          loaded.player.inv.slots[0].count == 3u &&
+          loaded.player.inv.slots[0].charge == 42u);
+    CHECK(loaded.player.inv.slots[1].item == curB &&
+          loaded.player.inv.slots[1].count == 5u &&
+          loaded.player.inv.slots[1].charge == 77u);
+    CHECK(item_row(loaded.player.inv.slots[2].item) == item_row(curC) &&
+          item_inst(loaded.player.inv.slots[2].item) == 1u);
+    CHECK(loaded.player.inv.slots[3].item == kInvalidItem &&
+          loaded.player.inv.slots[3].count == 0u);
+    CHECK(loaded.player.eq.handL == 1u);
+    CHECK(loaded.player.eq.handR == kEquipNone);
+    CHECK(craft_known(loaded.craft, curA));
+    CHECK(craft_known(loaded.craft, curC));
+    CHECK(!craft_known(loaded.craft, curB));
+    CHECK(loaded.craft.mat[0] == 555u);
+    CHECK(loaded.ranged.hand[0].weapon == curB);
+    CHECK(loaded.ranged.hand[1].weapon == kInvalidItem);
+    CHECK(loaded.acting.slot[0].item == curC);
+    CHECK(loaded.acting.slot[1].item == kInvalidItem);
+    CHECK(loaded.instances.size() == 1u &&
+          loaded.instances[0].row == item_row(curC));
+    CHECK(loaded.desires.size() == 1u &&
+          loaded.desires[0].target.id == item_row(curD));
+
+    NpcPool backPool;
+    backPool.init();
+    CHECK(backPool.load_rows(loaded.poolBlob.data(), loaded.poolBlob.size()));
+    CHECK(backPool.inventory(n0).slots[0].item == curB);
+    CHECK(backPool.inventory(n0).slots[1].item == kInvalidItem &&
+          backPool.inventory(n0).slots[1].count == 0u);
+    CHECK(backPool.inventory(n1).slots[2].item == curD);
+
+    const SaveState src = busy_run();
+    std::vector<std::uint8_t> v46;
+    save_write(src, v46);
+    v46.resize(v46.size() - item_dict_wire_bytes());
+    poke_u32(v46, kOffVersion, kSaveVersionPrev);
+    poke_u32(v46, kOffPayloadBytes,
+             static_cast<std::uint32_t>(v46.size() - kSaveHeaderWire));
+    poke_u32(v46, kOffPayloadCrc,
+             crc32_over(v46.data() + kSaveHeaderWire,
+                        v46.size() - kSaveHeaderWire));
+
+    SaveState v46Back;
+    SaveError v46Err = SaveError::Count;
+    CHECK(save_read(v46.data(), v46.size(), v46Back, &v46Err));
+    CHECK(v46Err == SaveError::None);
+    CHECK(v46Back.simTick == src.simTick &&
+          v46Back.player.inv.slots[0].item == src.player.inv.slots[0].item &&
+          v46Back.kills == src.kills);
+
+    std::vector<std::uint8_t> v46BadFp = v46;
+    poke_u32(v46BadFp, kOffItemFp, item_table_fingerprint() ^ 0x12345678u);
+    CHECK(!save_read(v46BadFp.data(), v46BadFp.size(), v46Back, &v46Err));
+    CHECK(v46Err == SaveError::ItemTableChanged);
+
+    std::vector<std::uint8_t> v46BadCnt = v46;
+    poke_u32(v46BadCnt, kOffItemCount, static_cast<std::uint32_t>(kItemCount) + 1u);
+    CHECK(!save_read(v46BadCnt.data(), v46BadCnt.size(), v46Back, &v46Err));
+    CHECK(v46Err == SaveError::ItemCountMismatch);
+}
+
 } // namespace saveload_test
 
 static void test_saveload_all() {
@@ -2498,6 +2679,7 @@ static void test_saveload_all() {
     saveload_test::floor_file_round_trips();
     saveload_test::floor_delta_persistence_gates();
     saveload_test::weak_check_vs_strong_check();
+    saveload_test::item_table_remap_on_growth_and_reorder();
     saveload_test::rejects_the_rest();
     saveload_test::hardening_rejects_and_fallbacks();
     saveload_test::floor_records_survive_a_restart();

@@ -43,6 +43,7 @@ struct RigidStats {
     std::uint32_t unsuspPair = 0;    // контакт бодрого тела
     std::uint32_t unsuspLink = 0;    // сустав: цепь оживает через связь
     std::uint32_t unsuspCarry = 0;   // подняли в руки
+    std::uint32_t nonFinite = 0;
     float binsMs = 0.0f;
     float solveMs = 0.0f;
     float presenceMs = 0.0f; // цепи + бины корней + запрос присутствия

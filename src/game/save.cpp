@@ -456,7 +456,179 @@ void sanitize_needs(Needs& n) {
     check(n.hpDebt, "hpDebt");
 }
 
+void write_item_dict(Writer& wr) {
+    for (std::size_t i = 0; i < kItemCount; ++i) {
+        const char* s = kItemIdStrs[i];
+        const std::size_t len = s ? std::strlen(s) : 0u;
+        const std::uint8_t n = static_cast<std::uint8_t>(len > 255u ? 255u : len);
+        wr.u8(n);
+        for (std::uint8_t k = 0; k < n; ++k)
+            wr.u8(static_cast<std::uint8_t>(s[k]));
+    }
+}
+
+bool read_item_dict(const std::uint8_t* p, std::size_t n,
+                    std::uint32_t savedCount, std::uint32_t expectFp,
+                    std::vector<std::uint16_t>& remap, bool& needRemap,
+                    SaveError& err) {
+    Reader dr(p, n);
+    std::uint32_t fp = 0x811C9DC5u;
+    bool identical = (savedCount == static_cast<std::uint32_t>(kItemCount));
+    remap.assign(static_cast<std::size_t>(savedCount) + 1u, 0u);
+    std::uint32_t dropped = 0u;
+    char buf[256];
+    for (std::uint32_t i = 0; i < savedCount; ++i) {
+        std::uint8_t len = 0u;
+        dr.u8(len);
+        if (!dr.ok()) {
+            err = SaveError::ItemCountMismatch;
+            return false;
+        }
+        if (len == 0u) {
+            err = SaveError::ItemTableChanged;
+            return false;
+        }
+        for (std::uint8_t k = 0; k < len; ++k) {
+            std::uint8_t ch = 0u;
+            dr.u8(ch);
+            buf[k] = static_cast<char>(ch);
+        }
+        if (!dr.ok()) {
+            err = SaveError::ItemCountMismatch;
+            return false;
+        }
+        buf[len] = '\0';
+        fp = fnv1a_cstr(fp, buf);
+        if (identical && std::strcmp(kItemIdStrs[i], buf) == 0) {
+            remap[static_cast<std::size_t>(i) + 1u] =
+                static_cast<std::uint16_t>(i + 1u);
+            continue;
+        }
+        identical = false;
+        const ItemId cur = item_by_string(buf);
+        const std::uint16_t newRow = item_row(cur);
+        remap[static_cast<std::size_t>(i) + 1u] = newRow;
+        if (newRow == 0u) {
+            ++dropped;
+            if (dropped <= 4u)
+                std::fprintf(stderr,
+                             "[save] item '%s' (saved row %u) missing in items.csv — will clear\n",
+                             buf, static_cast<unsigned>(i + 1u));
+        }
+    }
+    if (dr.at() != n) {
+        err = SaveError::ItemCountMismatch;
+        return false;
+    }
+    if (fp != expectFp) {
+        err = SaveError::ItemTableChanged;
+        return false;
+    }
+    needRemap = !identical;
+    if (needRemap) {
+        std::fprintf(stderr,
+                     "[save] remapping ItemId table (%u -> %zu rows, %u removed)\n",
+                     static_cast<unsigned>(savedCount), kItemCount,
+                     static_cast<unsigned>(dropped));
+    }
+    return true;
+}
+
+ItemId remap_item_id(ItemId id, const std::vector<std::uint16_t>& remap) {
+    if (id == kInvalidItem) return kInvalidItem;
+    const std::uint16_t oldRow = item_row(id);
+    if (oldRow == 0u || static_cast<std::size_t>(oldRow) >= remap.size())
+        return kInvalidItem;
+    const std::uint16_t newRow = remap[oldRow];
+    if (newRow == 0u) return kInvalidItem;
+    const std::uint32_t inst = static_cast<std::uint32_t>(item_inst(id));
+    return static_cast<ItemId>((inst << kItemRowBits) |
+                               static_cast<std::uint32_t>(newRow));
+}
+
+void remap_inventory(Inventory& inv, const std::vector<std::uint16_t>& remap) {
+    for (int i = 0; i < kInvSlots; ++i) {
+        ItemSlot& s = inv.slots[i];
+        if (s.item == kInvalidItem) continue;
+        const ItemId nr = remap_item_id(s.item, remap);
+        if (nr == kInvalidItem) s = ItemSlot{};
+        else s.item = nr;
+    }
+}
+
+void remap_pool_blob(std::vector<std::uint8_t>& blob,
+                     const std::vector<std::uint16_t>& remap) {
+    constexpr std::size_t kPoolHeadWire = 10u;
+    constexpr std::size_t kRpgRowWire = 4u + 2u + 1u + 1u + kAttrCount + kPerkWords * 4u;
+    constexpr std::size_t kPoolInvOff = (18u + kRpgRowWire + 4u) + (6u * 4u + 1u);
+    constexpr std::size_t kPoolRowWire = kPoolInvOff + kInventoryWire;
+    static_assert(kPoolInvOff == 79u && kPoolRowWire == 591u);
+    if (blob.size() < kPoolHeadWire) return;
+    Reader hr(blob.data(), kPoolHeadWire);
+    std::uint32_t count = 0u, recycled = 0u;
+    std::uint8_t recycle = 0u, names = 0u;
+    hr.u32(count);
+    hr.u32(recycled);
+    hr.u8(recycle);
+    hr.u8(names);
+    (void)recycled;
+    (void)recycle;
+    if (count > kNpcPoolSize || names > 1u) return;
+    const std::size_t stride =
+        kPoolRowWire + (names ? 2u * static_cast<std::size_t>(kNameLen) : 0u);
+    if (blob.size() != kPoolHeadWire + static_cast<std::size_t>(count) * stride)
+        return;
+    std::uint32_t remapped = 0u, cleared = 0u;
+    for (std::uint32_t i = 0; i < count; ++i) {
+        const std::size_t invBase =
+            kPoolHeadWire + static_cast<std::size_t>(i) * stride + kPoolInvOff;
+        for (int s = 0; s < kInvSlots; ++s) {
+            const std::size_t off =
+                invBase + static_cast<std::size_t>(s) * kItemSlotWire;
+            const std::uint32_t raw =
+                static_cast<std::uint32_t>(blob[off + 0]) |
+                (static_cast<std::uint32_t>(blob[off + 1]) << 8) |
+                (static_cast<std::uint32_t>(blob[off + 2]) << 16) |
+                (static_cast<std::uint32_t>(blob[off + 3]) << 24);
+            if (raw == 0u) continue;
+            const ItemId oldId = static_cast<ItemId>(raw);
+            const ItemId newId = remap_item_id(oldId, remap);
+            if (newId == oldId) continue;
+            const std::uint32_t nb = item_bits(newId);
+            blob[off + 0] = static_cast<std::uint8_t>(nb & 0xFFu);
+            blob[off + 1] = static_cast<std::uint8_t>((nb >> 8) & 0xFFu);
+            blob[off + 2] = static_cast<std::uint8_t>((nb >> 16) & 0xFFu);
+            blob[off + 3] = static_cast<std::uint8_t>((nb >> 24) & 0xFFu);
+            if (newId == kInvalidItem) {
+                blob[off + 4] = 0u;
+                blob[off + 5] = 0u;
+                blob[off + 6] = static_cast<std::uint8_t>(kChargeNew & 0xFFu);
+                blob[off + 7] = static_cast<std::uint8_t>((kChargeNew >> 8) & 0xFFu);
+                ++cleared;
+            } else {
+                ++remapped;
+            }
+        }
+    }
+    if (remapped > 0u || cleared > 0u) {
+        std::fprintf(stderr,
+                     "[save] poolBlob inventory remapped %u slots, cleared %u removed\n",
+                     static_cast<unsigned>(remapped),
+                     static_cast<unsigned>(cleared));
+    }
+}
+
 } // namespace
+
+std::size_t item_dict_wire_bytes() {
+    std::size_t total = 0u;
+    for (std::size_t i = 0; i < kItemCount; ++i) {
+        const char* s = kItemIdStrs[i];
+        const std::size_t len = s ? std::strlen(s) : 0u;
+        total += 1u + (len > 255u ? 255u : len);
+    }
+    return total;
+}
 
 std::uint32_t item_table_fingerprint() {
     std::uint32_t h = 0x811C9DC5u;
@@ -531,15 +703,12 @@ static_assert(kSaveFixedWire ==
                   kCombatSaveWire + kEffectWire + kSamosborWire +
                   kFastTravelWire);
 static_assert(kFactionWire == 36);
-static_assert(save_bytes_for() == kSaveHeaderWire + kSaveFixedWire + kFactionWire);
-static_assert(save_bytes_for() == 801 + kCraftingWire + kEffectWire);
-static_assert(save_bytes_for(100, 50) == 801 + kCraftingWire + kEffectWire + 150);
+static_assert(kSaveHeaderWire + kSaveFixedWire + kFactionWire ==
+              801 + kCraftingWire + kEffectWire);
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 
 void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
-    // Payload first: the header carries the payload's length and checksum, so it cannot
-    // be written until the payload exists.
     std::vector<std::uint8_t> body;
     body.reserve(save_bytes_for(st.poolBlob.size(), st.macroBlob.size(),
                                 st.facts.size(), st.instances.size(),
@@ -549,8 +718,6 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     bw.u64(st.simTick);
     visit_ledger(bw, st.ledger);
     visit_player(bw, st.player);
-    // Version 7: crafting bank (fixed-size, in kSaveFixedWire). Лист — в строке
-    // пула с v31.
     {
         const std::size_t at = body.size();
         body.resize(at + kCraftingWire);
@@ -585,6 +752,7 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
         bw.u8(d.quest);
         bw.u32(d.debt);
     }
+    write_item_dict(bw);
 
     SaveHeader h{};
     h.magic = kSaveMagic;
@@ -628,18 +796,22 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     Reader hr(bytes, kSaveHeaderWire);
     visit_header(hr, h);
     if (!hr.ok()) return fail(SaveError::TooShort);
-    // Handed back even when the load is about to be refused, so the caller can say WHAT
-    // it refused ("written by version 3 at 120 Hz") instead of only that it did.
     if (hdrOut) *hdrOut = h;
 
     if (h.magic != kSaveMagic) return fail(SaveError::BadMagic);
-    if (h.version != kSaveVersion) return fail(SaveError::BadVersion);
+    if (h.version != kSaveVersion && h.version != kSaveVersionPrev)
+        return fail(SaveError::BadVersion);
+    const bool hasDict = (h.version == kSaveVersion);
 
-    if (h.itemCount != static_cast<std::uint32_t>(kItemCount))
+    if (!hasDict) {
+        if (h.itemCount != static_cast<std::uint32_t>(kItemCount))
+            return fail(SaveError::ItemCountMismatch);
+    } else if (h.itemCount == 0u || h.itemCount > 0xFFFFu) {
         return fail(SaveError::ItemCountMismatch);
+    }
     if (h.mobKindCount != static_cast<std::uint32_t>(kMobKindCount))
         return fail(SaveError::MobCountMismatch);
-    if (h.itemFingerprint != item_table_fingerprint())
+    if (!hasDict && h.itemFingerprint != item_table_fingerprint())
         return fail(SaveError::ItemTableChanged);
     if (h.mobFingerprint != mob_table_fingerprint())
         return fail(SaveError::MobTableChanged);
@@ -657,15 +829,25 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     if (h.factCount > Chronicle::kCapacity) return fail(SaveError::SizeMismatch);
     if (h.instanceCount > kItemInstanceCap) return fail(SaveError::SizeMismatch);
     if (h.desireCount > kDesireCap) return fail(SaveError::SizeMismatch);
-    const std::size_t wantFixed =
-        kSaveFixedWire + kFactionWire +
+
+    const std::size_t savedCraftKnownWords =
+        (static_cast<std::size_t>(h.itemCount) + 63u) / 64u;
+    const std::size_t savedCraftWire =
+        hasDict ? (savedCraftKnownWords * 8u + kCraftMaterials * 4u)
+                : kCraftingWire;
+    const std::size_t baseFixed =
+        (kSaveFixedWire - kCraftingWire) + savedCraftWire + kFactionWire +
         static_cast<std::size_t>(h.poolBytes) +
         static_cast<std::size_t>(h.macroBytes) +
         static_cast<std::size_t>(h.factCount) * kFactWire +
         static_cast<std::size_t>(h.instanceCount) * kItemInstanceWire +
         static_cast<std::size_t>(h.desireCount) * kDesireWire;
-    if (static_cast<std::size_t>(h.payloadBytes) != wantFixed)
+    if (!hasDict) {
+        if (static_cast<std::size_t>(h.payloadBytes) != baseFixed)
+            return fail(SaveError::SizeMismatch);
+    } else if (static_cast<std::size_t>(h.payloadBytes) < baseFixed) {
         return fail(SaveError::SizeMismatch);
+    }
     if (n - kSaveHeaderWire < static_cast<std::size_t>(h.payloadBytes))
         return fail(SaveError::TooShort);
     if (n - kSaveHeaderWire != static_cast<std::size_t>(h.payloadBytes))
@@ -673,18 +855,52 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     if (crc32(bytes + kSaveHeaderWire, h.payloadBytes) != h.payloadCrc)
         return fail(SaveError::BadChecksum);
 
+    std::vector<std::uint16_t> itemRemap;
+    bool needRemap = false;
+    if (hasDict) {
+        SaveError dictErr = SaveError::None;
+        if (!read_item_dict(bytes + kSaveHeaderWire + baseFixed,
+                            static_cast<std::size_t>(h.payloadBytes) - baseFixed,
+                            h.itemCount, h.itemFingerprint, itemRemap,
+                            needRemap, dictErr))
+            return fail(dictErr);
+    }
+
     SaveState tmp;
-    Reader r(bytes + kSaveHeaderWire, h.payloadBytes);
+    Reader r(bytes + kSaveHeaderWire, baseFixed);
     r.u64(tmp.simTick);
     visit_ledger(r, tmp.ledger);
     visit_player(r, tmp.player);
-    {
+    if (!hasDict || (!needRemap && savedCraftKnownWords == kCraftKnownWords)) {
         const std::size_t pos = r.at();
-        if (static_cast<std::size_t>(h.payloadBytes) < pos + kCraftingWire)
-            return fail(SaveError::TooShort);
+        if (baseFixed < pos + kCraftingWire) return fail(SaveError::TooShort);
         if (!craft_read(bytes + kSaveHeaderWire + pos, kCraftingWire, tmp.craft))
             return fail(SaveError::TooShort);
         r.skip(kCraftingWire);
+    } else {
+        std::vector<std::uint64_t> oldKnown(savedCraftKnownWords, 0ull);
+        for (std::size_t w = 0; w < savedCraftKnownWords; ++w) {
+            std::uint32_t lo = 0u, hi = 0u;
+            r.u32(lo);
+            r.u32(hi);
+            oldKnown[w] = static_cast<std::uint64_t>(lo) |
+                          (static_cast<std::uint64_t>(hi) << 32);
+        }
+        tmp.craft = CraftingState{};
+        for (std::size_t i = 0; i < kCraftMaterials; ++i) {
+            std::uint32_t v = 0u;
+            r.u32(v);
+            tmp.craft.mat[i] = v > kCraftMaterialMax ? kCraftMaterialMax : v;
+        }
+        for (std::uint32_t oldRow = 1u; oldRow <= h.itemCount; ++oldRow) {
+            const std::size_t oldBit = static_cast<std::size_t>(oldRow - 1u);
+            if ((oldKnown[oldBit >> 6] & (1ull << (oldBit & 63u))) == 0ull)
+                continue;
+            const std::uint16_t newRow = itemRemap[oldRow];
+            if (newRow == 0u || newRow > kItemCount) continue;
+            const std::size_t newBit = static_cast<std::size_t>(newRow - 1u);
+            tmp.craft.known[newBit >> 6] |= (1ull << (newBit & 63u));
+        }
     }
     r.u8(tmp.hasRanged);
     visit_ranged(r, tmp.ranged);
@@ -726,17 +942,19 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         r.i16(row.bound.floor);
         r.u32(row.bound.id);
         if (kind >= static_cast<std::uint8_t>(ObjectKind::Count) || row.row == 0 ||
-            row.row > kItemCount) {
+            row.row > h.itemCount) {
             std::fprintf(stderr,
                          "[save] invalid item instance (kind=%u row=%u)\n",
                          static_cast<unsigned>(kind),
                          static_cast<unsigned>(row.row));
             return fail(SaveError::SizeMismatch);
         }
+        if (needRemap) row.row = itemRemap[row.row];
         row.bound.kind = static_cast<ObjectKind>(kind);
     }
-    tmp.desires.resize(h.desireCount);
-    for (Desire& d : tmp.desires) {
+    tmp.desires.reserve(h.desireCount);
+    for (std::uint32_t di = 0; di < h.desireCount; ++di) {
+        Desire d{};
         std::uint8_t kind = 0;
         r.u64(d.since);
         r.u32(d.customer);
@@ -748,7 +966,7 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         r.u8(d.quest);
         r.u32(d.debt);
         if (kind != static_cast<std::uint8_t>(ObjectKind::Item) || d.target.id == 0 ||
-            d.target.id > kItemCount || d.quest >= kQuestCount) {
+            d.target.id > h.itemCount || d.quest >= kQuestCount) {
             std::fprintf(stderr,
                          "[save] invalid desire (kind=%u target=%u quest=%u)\n",
                          static_cast<unsigned>(kind),
@@ -756,11 +974,33 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
                          static_cast<unsigned>(d.quest));
             return fail(SaveError::SizeMismatch);
         }
+        if (needRemap) {
+            const std::uint16_t newRow = itemRemap[d.target.id];
+            if (newRow == 0u) {
+                std::fprintf(stderr,
+                             "[save] desire target row %u removed from items.csv — dropped\n",
+                             static_cast<unsigned>(d.target.id));
+                continue;
+            }
+            d.target.id = newRow;
+        }
         d.target.kind = ObjectKind::Item;
+        tmp.desires.push_back(d);
     }
     if (!r.ok()) return fail(SaveError::TooShort);
-    if (r.at() != static_cast<std::size_t>(h.payloadBytes))
+    if (r.at() != baseFixed)
         return fail(SaveError::SizeMismatch);
+
+    if (needRemap) {
+        remap_inventory(tmp.player.inv, itemRemap);
+        for (int hIdx = 0; hIdx < 2; ++hIdx)
+            tmp.ranged.hand[hIdx].weapon =
+                remap_item_id(tmp.ranged.hand[hIdx].weapon, itemRemap);
+        for (std::size_t i = 0; i < kActSlotCount; ++i)
+            tmp.acting.slot[i].item =
+                remap_item_id(tmp.acting.slot[i].item, itemRemap);
+        remap_pool_blob(tmp.poolBlob, itemRemap);
+    }
 
     sanitize_needs(tmp.player.clock);
     sanitize_inventory(tmp.player.inv, "player.inv");
@@ -1210,15 +1450,6 @@ std::size_t spawn_pickup_records(Registry& reg, LayerId layer,
     return made;
 }
 
-void restore_room_reps(FloorRooms& rooms, const std::int16_t* reps,
-                       std::size_t n) {
-    // По индексу объявления; хвост длиннее списка (модуль перенарезал
-    // комнаты между версиями) отбрасывается — декларация главнее.
-    if (!reps || n == 0) return;
-    const std::size_t m = rooms.records.size() < n ? rooms.records.size() : n;
-    for (std::size_t i = 0; i < m; ++i) rooms.records[i].rep = reps[i];
-}
-
 void restore_room_deltas(FloorRooms& rooms, std::span<const RoomDelta> deltas) {
     for (const RoomDelta& d : deltas) {
         if (d.roomId == kNoRoom || d.roomId > rooms.records.size()) {
@@ -1318,6 +1549,7 @@ PlacedCell find_standable_cell(const World& world, const vec3& half, std::uint8_
         return planar < b.planar;
     };
 
+    const GravityFrame gf = steer_frame_of(&world.gravity());
     for (int dz = -radius; dz <= radius; ++dz) {
         const int adz = dz < 0 ? -dz : dz;
         for (int dy = -radius; dy <= radius; ++dy) {
@@ -1326,17 +1558,20 @@ PlacedCell find_standable_cell(const World& world, const vec3& half, std::uint8_
                 const int adx = dx < 0 ? -dx : dx;
                 int ring = adx > ady ? adx : ady;
                 if (adz > ring) ring = adz;
-                if (ring == 0) continue;   // the requested cell, already rejected above
-                const int planar = adx * adx + ady * ady;
-                const bool couldSup = improves(best[0], ring, adz, planar);
-                const bool couldFree = improves(best[1], ring, adz, planar);
+                if (ring == 0) continue;
+                const int absD[3] = {adx, ady, adz};
+                const int along = absD[gf.axis];
+                const int planar =
+                    absD[gf.tanA] * absD[gf.tanA] + absD[gf.tanB] * absD[gf.tanB];
+                const bool couldSup = improves(best[0], ring, along, planar);
+                const bool couldFree = improves(best[1], ring, along, planar);
                 if (!couldSup && !couldFree) continue;
                 probe_cell(world, half, cx + dx, cy + dy, cz + dz, fits, supported);
                 if (!fits) continue;
                 if (!(supported ? couldSup : couldFree)) continue;
                 Best& b = best[supported ? 0 : 1];
                 b.ring = ring;
-                b.adz = adz;
+                b.adz = along;
                 b.planar = planar;
                 b.cx = static_cast<std::uint8_t>(wrap_macro(cx + dx));
                 b.cy = static_cast<std::uint8_t>(wrap_macro(cy + dy));
