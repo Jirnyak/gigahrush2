@@ -113,15 +113,28 @@ vec3 look_albedo(uint layer) {
     return clamp(pal * ratio, 0.0, 1.0);
 }
 
+const uint kSkipMeshMat = 1u << 6u;
+const uint kSkipMeshLit = 1u << 7u;
+const uint kSkipMeshFog = 1u << 8u;
+const uint kSkipMeshMed = 1u << 9u;
+
 void main() {
-    MatLook look = material_look(vMat, vColor, vObjPos, normalize(vObjNormal));
+    const uint skip = uint(pc.camPos.w + 0.5);
+    vec3 nObj = normalize(vObjNormal);
+    MatLook look;
+    if ((skip & kSkipMeshMat) != 0u) {
+        look.albedo = pow(vColor, vec3(kGamma));
+        look.n = nObj;
+        look.roughness = kMatRoughness[min(vMat, kMatSurfaceCount - 1u)];
+    } else {
+        look = material_look(vMat, vColor, vObjPos, nObj);
+    }
     vec3 n_shading = quat_rotate(vRot, look.n);
     vec3 albedo = look.albedo;
     uint lookLayer = vLook & 0xFFFFu;
     if (lookLayer != 0u && lookLayer <= kAtlasLayers)
         albedo = pow(look_albedo(lookLayer), vec3(kGamma));
 
-    // Lighting vectors
     vec3 toCam = pc.camPos.xyz - vWorldPos;
     float d = length(toCam);
     vec3 V = toCam / max(d, 1e-4);
@@ -129,30 +142,28 @@ void main() {
     float specPow, specIntensity;
     spec_terms(look.roughness, specPow, specIntensity);
 
-    // Прямой свет — ЕДИНЫЙ цикл по light grid: лампы этажа, фонарик в руке (свет
-    // сетки), мобы, трассеры, конусы. [volumetric_fog.glsl]
-    vec3 directDiffuse, directSpec;
-    surface_light(vWorldPos, n_shading, V, specPow, specIntensity, pc.torus.x,
-                  d, pc.fog.x, directDiffuse, directSpec);
-
-    float spec = 0.0;
-
+    vec3 directDiffuse = vec3(0.0), directSpec = vec3(0.0);
+    if ((skip & kSkipMeshLit) == 0u)
+        surface_light(vWorldPos, n_shading, V, specPow, specIntensity, pc.torus.x,
+                      d, pc.fog.x, directDiffuse, directSpec);
 
     vec3 amb = hemi_ambient(n_shading, pc.fog.w);
 
     float ao = kAoFloor + (1.0 - kAoFloor) * vAo;
     float aoDirect = mix(1.0, ao, pc.torus.y);
 
-    vec3 lit = albedo * (amb * ao + directDiffuse * aoDirect) + (directSpec + vec3(spec)) * aoDirect;
+    vec3 lit = albedo * (amb * ao + directDiffuse * aoDirect) + directSpec * aoDirect;
 
     float timeSec = pc.torus.w;
     float samosborPulse = clamp(pc.torus.z, 0.0, 1.0);
 
     lit += lamp_glow(timeSec, samosborPulse);
 
-    lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy,
-                       samosborPulse);
-    lit = eye_medium_apply(lit, eye_medium_march(pc.camPos.xyz, vWorldPos));
+    if ((skip & kSkipMeshFog) == 0u)
+        lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy,
+                           samosborPulse);
+    if ((skip & kSkipMeshMed) == 0u)
+        lit = eye_medium_apply(lit, eye_medium_march(pc.camPos.xyz, vWorldPos));
     outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y,
                                samosborPulse, timeSec),
                     1.0);

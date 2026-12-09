@@ -10,10 +10,17 @@
 #include "render/render_io.h"
 #include "render/vk_common.h"
 #include "render/vk_device.h"
+#include "render/vk_renderer.h"
 
 namespace giga::gpu {
 
 namespace {
+
+constexpr std::uint32_t kCullPassThroughBit = 0x40000000u;
+constexpr std::uint32_t kCullDropAllBit     = 0x80000000u;
+static_assert(kRootPropInstances < kCullPassThroughBit &&
+                  kMaxBodies < kCullPassThroughBit,
+              "cull instance counts must leave top 2 bits free for GIGA_SKIP flags");
 
 std::string path_join(const char* dir, const char* file) {
     std::string s = dir ? dir : "";
@@ -225,14 +232,17 @@ void GpuCullPass::record_cull(VkCommandBuffer cmd,
     vkUpdateDescriptorSets(dev_->device, 3, writes, 0, nullptr);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipelineLayout_, 0, 1, &set, 0, nullptr);
 
-    // 3. Prepare Push Constants
     CullPush push{};
     push.viewProj      = viewProj;
     push.camPos        = vec4{camPos.x, camPos.y, camPos.z, fogEnd};
     push.boundLo       = vec4{meshLo.x, meshLo.y, meshLo.z, torusPeriod};
     push.boundHi       = vec4{meshHi.x, meshHi.y, meshHi.z,
                               static_cast<float>(vertexOffset)};
-    push.objectCount   = instanceCount;
+    const std::uint32_t skip = raster_skip_mask();
+    std::uint32_t packedCount = instanceCount;
+    if ((skip & kSkipCull) != 0u) packedCount |= kCullDropAllBit;
+    if ((skip & kSkipCullTest) != 0u) packedCount |= kCullPassThroughBit;
+    push.objectCount   = packedCount;
     push.indexCount    = indexCount;
     push.firstIndex    = firstIndex;
     push.firstInstance = firstInstance;

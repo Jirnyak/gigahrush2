@@ -424,9 +424,11 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
         if (lookSet != VK_NULL_HANDLE) {
             vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 3, 1, &lookSet, 0, nullptr);
         }
+        CubePush p = push;
+        p.camPos.w = static_cast<float>(raster_skip_mask());
         vkCmdPushConstants(cmd, layout_,
                            VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
-                           0, sizeof(CubePush), &push);
+                           0, sizeof(CubePush), &p);
     }
 
     // Extract camera position and fog radius from push constants for culling.

@@ -3,6 +3,9 @@
 #include <vulkan/vulkan.h>
 
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <vector>
 
 #include "render/gpu_timer.h"
@@ -12,27 +15,84 @@ struct SDL_Window;
 
 namespace giga::gpu {
 
+// Биты декомпозиции GIGA_SKIP — зеркала в raymarch.frag, prop.frag и cull.comp
+inline constexpr std::uint32_t kSkipRmSub     = 1u << 0u;
+inline constexpr std::uint32_t kSkipRmMed     = 1u << 1u;
+inline constexpr std::uint32_t kSkipRmAo      = 1u << 2u;
+inline constexpr std::uint32_t kSkipRmMat     = 1u << 3u;
+inline constexpr std::uint32_t kSkipRmLit     = 1u << 4u;
+inline constexpr std::uint32_t kSkipRmFog     = 1u << 5u;
+inline constexpr std::uint32_t kSkipMeshMat   = 1u << 6u;
+inline constexpr std::uint32_t kSkipMeshLit   = 1u << 7u;
+inline constexpr std::uint32_t kSkipMeshFog   = 1u << 8u;
+inline constexpr std::uint32_t kSkipMeshMed   = 1u << 9u;
+inline constexpr std::uint32_t kSkipCull      = 1u << 10u;
+inline constexpr std::uint32_t kSkipCullTest  = 1u << 11u;
+inline constexpr std::uint32_t kSkipPost      = 1u << 12u;
+inline constexpr std::uint32_t kSkipHalfLight = 1u << 13u;
+inline constexpr std::uint32_t kSkipCrt       = 1u << 14u;
+inline constexpr std::uint32_t kSkipAllBits   = (1u << 15u) - 1u;
+static_assert(kSkipAllBits < (1u << 23u),
+              "GIGA_SKIP bitmask must round-trip losslessly through IEEE-754 float");
+
+inline std::uint32_t raster_skip_mask() noexcept {
+    static const std::uint32_t kMask = []() noexcept -> std::uint32_t {
+        struct SkipToken { const char* name; std::uint32_t bit; };
+        constexpr SkipToken kTokens[] = {
+            {"rm_sub", kSkipRmSub},       {"rm_med", kSkipRmMed},
+            {"rm_ao", kSkipRmAo},         {"rm_mat", kSkipRmMat},
+            {"rm_lit", kSkipRmLit},       {"rm_fog", kSkipRmFog},
+            {"mesh_mat", kSkipMeshMat},   {"mesh_lit", kSkipMeshLit},
+            {"mesh_fog", kSkipMeshFog},   {"mesh_med", kSkipMeshMed},
+            {"cull", kSkipCull},          {"cull_test", kSkipCullTest},
+            {"post", kSkipPost},          {"halflight", kSkipHalfLight},
+            {"crt", kSkipCrt},
+        };
+        const char* env = std::getenv("GIGA_SKIP");
+        if (!env || !*env) return 0u;
+        std::uint32_t mask = 0u;
+        const char* p = env;
+        while (*p) {
+            while (*p == ',' || *p == ';' || *p == ' ' || *p == '\t') ++p;
+            if (!*p) break;
+            const char* start = p;
+            while (*p && *p != ',' && *p != ';' && *p != ' ' && *p != '\t') ++p;
+            const std::size_t len = static_cast<std::size_t>(p - start);
+            for (const SkipToken& t : kTokens) {
+                if (std::strlen(t.name) == len &&
+                    std::memcmp(start, t.name, len) == 0) {
+                    mask |= t.bit;
+                    break;
+                }
+            }
+        }
+        if (mask != 0u)
+            std::fprintf(stderr,
+                         "[skip] raster decompose mask=0x%x (GIGA_SKIP=%s)\n",
+                         mask, env);
+        return mask;
+    }();
+    return kMask;
+}
+
 struct VulkanDevice;
 struct VulkanSwapchain;
 
 struct VulkanRenderer {
-    // Non-owning; must outlive the renderer.
     VulkanDevice* dev = nullptr;
 
-    VkRenderPass renderPass = VK_NULL_HANDLE; // сценовый пас (HDR-таргет)
+    VkRenderPass renderPass = VK_NULL_HANDLE;
     VkFormat depthFormat = VK_FORMAT_D32_SFLOAT;
     VkImage depthImage = VK_NULL_HANDLE;
     VkDeviceMemory depthMemory = VK_NULL_HANDLE;
     VkImageView depthView = VK_NULL_HANDLE;
 
-    // Оффскрин HDR-таргет сцены — вход пост-паса.
     VkFormat hdrFormat = VK_FORMAT_R16G16B16A16_SFLOAT;
     VkImage hdrImage = VK_NULL_HANDLE;
     VkDeviceMemory hdrMemory = VK_NULL_HANDLE;
     VkImageView hdrView = VK_NULL_HANDLE;
     VkSampler hdrSampler = VK_NULL_HANDLE;
 
-    // Пост-пас: свопчейн-таргет, полноэкранный треугольник + ImGui поверх.
     VkRenderPass postRenderPass = VK_NULL_HANDLE;
 
     bool crtEnabled = true;
@@ -61,18 +121,13 @@ struct VulkanRenderer {
     bool init(VulkanDevice& dev, SDL_Window* window, const char* shaderDir);
     void destroy();
 
-    // Begins command buffer recording for the frame without starting the render pass.
     bool begin_frame_cmd(SDL_Window* window);
-    // Begins the scene render pass with the given clear colour.
     void begin_pass(float r, float g, float b);
 
-    // Begins the frame + scene pass with the given clear colour. Returns false
-    // if the frame was skipped (e.g. swapchain out of date / minimized).
     bool begin_frame(SDL_Window* window, float r, float g, float b);
 
     void begin_post_pass();
 
-    // Closes the post pass, submits, and presents.
     bool end_frame(SDL_Window* window);
 
     VkCommandBuffer current_cmd() const { return cmd[currentFrame]; }

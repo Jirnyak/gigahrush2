@@ -48,10 +48,13 @@ layout(std430, binding = 2) buffer IndirectCommand {
     VkDrawIndexedIndirectCommand cmd;
 } outCmd;
 
+const uint kCullCountMask      = 0x3FFFFFFFu;
+const uint kCullPassThroughBit = 0x40000000u;
+const uint kCullDropAllBit     = 0x80000000u;
+
 void main() {
     uint gID = gl_GlobalInvocationID.x;
 
-    // Thread 0 initializes draw command static params
     if (gID == 0) {
         outCmd.cmd.indexCount    = push.indexCount;
         outCmd.cmd.firstIndex    = push.firstIndex;
@@ -59,7 +62,9 @@ void main() {
         outCmd.cmd.firstInstance = push.firstInstance;
     }
 
-    if (gID >= push.objectCount) return;
+    if ((push.objectCount & kCullDropAllBit) != 0u) return;
+    uint objCount = push.objectCount & kCullCountMask;
+    if (gID >= objCount) return;
 
     PropInstance inst = inInst.instances[gID];
     if (any(isnan(inst.origin)) || any(isinf(inst.origin)) ||
@@ -68,7 +73,6 @@ void main() {
         return;
     }
 
-    // 1. Toroidal position snap relative to camera
     vec3 camPos = push.camPos.xyz;
     vec3 relPos = inst.origin - camPos;
     float period = push.boundLo.w;
@@ -76,6 +80,14 @@ void main() {
         relPos.x -= period * floor(relPos.x / period + 0.5);
         relPos.y -= period * floor(relPos.y / period + 0.5);
         relPos.z -= period * floor(relPos.z / period + 0.5);
+    }
+    vec3 worldPos = camPos + relPos;
+
+    if ((push.objectCount & kCullPassThroughBit) != 0u) {
+        uint outIdx = atomicAdd(outCmd.cmd.instanceCount, 1);
+        inst.origin = worldPos;
+        outInst.instances[outIdx] = inst;
+        return;
     }
 
     vec3 bc = 0.5 * (push.boundLo.xyz + push.boundHi.xyz);
@@ -86,8 +98,6 @@ void main() {
     if (fogEnd > 0.0 && !(length(relPos + cOff) - boundR <= fogEnd)) {
         return;
     }
-
-    vec3 worldPos = camPos + relPos;
 
     // 3. Extract 6 view frustum planes from VP matrix (column-major in GLSL)
     vec4 r0 = vec4(push.viewProj[0][0], push.viewProj[1][0], push.viewProj[2][0], push.viewProj[3][0]);

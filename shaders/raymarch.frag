@@ -23,8 +23,8 @@ layout(set = 0, binding = 2, std430) readonly buffer PageIdxBuf { uint uPageIdx[
 layout(set = 0, binding = 3, std430) readonly buffer PoolBuf { uint uPagePool[]; };  // 256 uints/page
 layout(set = 0, binding = 4, std430) readonly buffer ClassBuf { uint uClass[]; };    // 4 cells/uint
 layout(set = 0, binding = 5) uniform MarchUbo {
-    mat4 invViewProj;   // rays; inverse of pc.viewProj, CPU-inverted per frame
-    vec4 timeParams;    // x = timeSec, y = samosborPulse, z = reserved, w = reserved
+    mat4 invViewProj;
+    vec4 timeParams; // x = timeSec, y = samosborPulse, z = GIGA_SKIP mask
 } ub;
 layout(set = 0, binding = 6, std430) readonly buffer OccBuf { uint uOcc[]; };
 layout(set = 0, binding = 7, std430) readonly buffer StainIdxBuf { uint uStainIdx[]; }; // 1/cell
@@ -172,6 +172,21 @@ struct Hit {
     bool ok;
 };
 
+const uint kSkipRmSub     = 1u << 0u;
+const uint kSkipRmMed     = 1u << 1u;
+const uint kSkipRmAo      = 1u << 2u;
+const uint kSkipRmMat     = 1u << 3u;
+const uint kSkipRmLit     = 1u << 4u;
+const uint kSkipRmFog     = 1u << 5u;
+const uint kSkipHalfLight = 1u << 13u;
+
+uint skip_mask() {
+    return uint(ub.timeParams.z + 0.5);
+}
+
+const float kMarchPlay = 0.0;
+const float kMarchOpaque = 1.0;
+
 bool march_cell(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp, vec3 cellLo,
                 float t0, float t1, int axisIn, bool matter, out Hit h) {
     vec3 e = ro + rd * (t0 + 1e-5);
@@ -197,15 +212,14 @@ bool march_cell(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp, vec3 cellLo,
         if (solid) {
             uint sm = sub_mat(ci, s);
             uint smi = min(sm, kMatSurfaceCount - 1u);
-            if (eye_medium_glass_mat(smi)) {
-                // Стекло: тонируем сегмент и маршируем дальше (см. kAbsorbGlass).
+            if ((skip_mask() & kSkipRmMed) == 0u && eye_medium_glass_mat(smi)) {
                 float tNext = min(min(min(sMax.x, sMax.y), sMax.z), t1);
                 eye_medium_glass(gMedium, smi, tNext - t);
             } else {
                 h.t = t;
                 h.n = vec3(0.0);
                 if (axis >= 0) h.n[axis] = -float(stp[axis]);
-                else h.n = -rd; // camera embedded in a solid voxel
+                else h.n = -rd;
                 h.mat = sm;
                 h.ci = ci;
                 h.sub = s;
@@ -224,11 +238,10 @@ bool march_cell(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp, vec3 cellLo,
     return false;
 }
 
-const float kMarchPlay = 0.0;
-const float kMarchOpaque = 1.0;
-
 Hit march(vec3 ro, vec3 rd, float tCap) {
-    const float measure = pc.fog.z;
+    const uint skip = skip_mask();
+    const bool opaqueMode = pc.fog.z == kMarchOpaque || (skip & kSkipRmSub) != 0u;
+    const bool skipMed = (skip & kSkipRmMed) != 0u;
     Hit h;
 
     // Degenerate components poison 1/rd with NaNs at exact cell boundaries.
@@ -278,9 +291,7 @@ Hit march(vec3 ro, vec3 rd, float tCap) {
             uint ci = uint(wc.x) | (uint(wc.y) << 7) | (uint(wc.z) << 14);
             uint cls = cell_class(ci) & kClassBaseMask;
             if (cls != 0u) {
-                // ЗАМЕР kMarchOpaque: клетка непрозрачна целиком, внутренний марш
-                // не исполняется.
-                if (measure == kMarchOpaque) {
+                if (opaqueMode) {
                     h.t = t;
                     h.n = vec3(0.0);
                     if (axis >= 0) h.n[axis] = -float(stp[axis]);
@@ -294,16 +305,12 @@ Hit march(vec3 ro, vec3 rd, float tCap) {
                 float tExit = min(min(tMax.x, tMax.y), tMax.z);
                 bool glassEntry = false;
                 if (cls == 1u) {
-                    // Fully solid: the entry face is the hit — no bit tests…
                     vec3 q = ro + rd * (t + 1e-4);
                     ivec3 s = clamp(ivec3(floor((q - vec3(c) * kCell) / kVoxel)),
                                     ivec3(0), ivec3(7));
                     uint em = sub_mat(ci, s);
                     uint emi = min(em, kMatSurfaceCount - 1u);
-                    // …если только вход не стеклянный: цельностеклянная клетка
-                    // (sphere glass) идёт битовым маршем со стеклянным пропуском.
-                    glassEntry =
-                        eye_medium_glass_mat(emi);
+                    glassEntry = !skipMed && eye_medium_glass_mat(emi);
                     if (!glassEntry) {
                         h.t = t;
                         h.n = vec3(0.0);
@@ -317,9 +324,9 @@ Hit march(vec3 ro, vec3 rd, float tCap) {
                     }
                 }
                 if (march_cell(ci, ro, rd, rinv, stp, vec3(c) * kCell, t,
-                               min(tExit, tCap), axis, cls == 3u, h))
+                               min(tExit, tCap), axis, cls == 3u && !skipMed, h))
                     return h;
-                if (gMedium.depth > kMediumOpaque) break;
+                if (!skipMed && gMedium.depth > kMediumOpaque) break;
             }
         }
         axis = tMax.x < tMax.y ? (tMax.x < tMax.z ? 0 : 2)
@@ -492,6 +499,7 @@ void main() {
         return;
     }
 
+    const uint skip = skip_mask();
     vWorldPos = ro + rd * h.t;
     uint mid = min(h.mat, kMatSurfaceCount - 1u);
     vec3 baseColor = h.mat < kMatSurfaceCount ? kMatAlbedo[mid] : vec3(1.0, 0.0, 1.0);
@@ -499,13 +507,19 @@ void main() {
     float stainAmt = max(stain.r, max(stain.g, stain.b));
     if (stainAmt > 0.0)
         baseColor = mix(baseColor, stain * 0.85, clamp(stainAmt * 1.2, 0.0, 0.92));
-    vAo = voxel_ao(vWorldPos, h.n);
+    vAo = (skip & kSkipRmAo) != 0u ? 1.0 : voxel_ao(vWorldPos, h.n);
 
-    // Honest depth through the same matrix the raster passes push.
     vec4 clip = pc.viewProj * vec4(vWorldPos, 1.0);
     gl_FragDepth = clamp(clip.z / clip.w, 0.0, 1.0);
 
-    MatLook look = material_look(mid, baseColor, vWorldPos, normalize(h.n));
+    MatLook look;
+    if ((skip & kSkipRmMat) != 0u) {
+        look.albedo = pow(baseColor, vec3(kGamma));
+        look.n = normalize(h.n);
+        look.roughness = kMatRoughness[mid];
+    } else {
+        look = material_look(mid, baseColor, vWorldPos, normalize(h.n));
+    }
     vec3 albedo = look.albedo;
     vec3 n = look.n;
 
@@ -516,36 +530,40 @@ void main() {
     float specPow, specIntensity;
     spec_terms(look.roughness, specPow, specIntensity);
 
-    vec3 directDiffuse, directSpec;
+    vec3 directDiffuse = vec3(0.0), directSpec = vec3(0.0);
+    if ((skip & kSkipRmLit) == 0u) {
 #ifdef GIGA_LIGHT_SAMPLED
-    surface_light(vWorldPos, n, V, specPow, specIntensity, pc.torus.x,
-                  d, pc.fog.x, directDiffuse, directSpec);
-    vec3 tailD, tailS;
-    sample_half_light(d, tailD, tailS);
-    directDiffuse += tailD;
-    directSpec += tailS;
+        surface_light(vWorldPos, n, V, specPow, specIntensity, pc.torus.x,
+                      d, pc.fog.x, directDiffuse, directSpec);
+        if ((skip & kSkipHalfLight) == 0u) {
+            vec3 tailD, tailS;
+            sample_half_light(d, tailD, tailS);
+            directDiffuse += tailD;
+            directSpec += tailS;
+        }
 #else
-    surface_light(vWorldPos, n, V, specPow, specIntensity, pc.torus.x,
-                  d, pc.fog.x, directDiffuse, directSpec);
+        surface_light(vWorldPos, n, V, specPow, specIntensity, pc.torus.x,
+                      d, pc.fog.x, directDiffuse, directSpec);
 #endif
+    }
 
-    vec3 amb = hemi_ambient(n, pc.fog.w); // единая шкала ambient (К5)
+    vec3 amb = hemi_ambient(n, pc.fog.w);
 
     float ao = kAoFloor + (1.0 - kAoFloor) * vAo;
     float aoDirect = mix(1.0, ao, pc.torus.y);
     vec3 lit = albedo * (amb * ao + directDiffuse * aoDirect) + directSpec * aoDirect;
 
-    // Светоматериал светится сам ([ddalight.md]): нарисованный неон читается
-    // и в полной тьме; сам СВЕТ от него в сетку кладёт бейк этажа.
     lit += albedo * kMatEmissive[mid];
 
     float samosborPulse = ub.timeParams.y;
     float timeSec = ub.timeParams.x;
 
-    lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy,
-                       samosborPulse);
+    if ((skip & kSkipRmFog) == 0u)
+        lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y,
+                           gl_FragCoord.xy, samosborPulse);
 
-    lit = eye_medium_apply(lit, gMedium);
+    if ((skip & kSkipRmMed) == 0u)
+        lit = eye_medium_apply(lit, gMedium);
 
     outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y,
                                samosborPulse, timeSec),
