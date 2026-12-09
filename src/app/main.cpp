@@ -1378,25 +1378,10 @@ std::uint32_t finish_floor_nav(Registry& reg, LayerId layer,
     return n;
 }
 
-// Проба — файл .spv, а не каталог: пустой shaders/ от неполной распаковки увёл бы поиск
-static bool shader_dir_has_spv(const std::string& dir) {
-    const std::string probe = dir + "/prop.frag.spv";
-    std::FILE* f = giga::app::fopen_utf8(probe, "rb");
-    if (!f) return false;
-    std::fclose(f);
-    return true;
-}
-
 static std::string resolve_shader_dir() {
-    if (const char* env = std::getenv("GIGA_SHADER_DIR")) {
-        if (*env != '\0' && shader_dir_has_spv(env)) return env;
-    }
-    if (const char* base = SDL_GetBasePath()) {
-        const std::string beside = std::string(base) + "shaders";
-        if (shader_dir_has_spv(beside)) return beside;
-    }
-    if (shader_dir_has_spv("shaders")) return "shaders";
-    return GIGA_SHADER_DIR;
+    return giga::app::resolve_resource_dir(
+        "GIGA_SHADER_DIR", "shaders", SDL_GetBasePath(),
+        "prop.frag.spv", GIGA_SHADER_DIR);
 }
 
 } // namespace

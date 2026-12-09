@@ -76,10 +76,10 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
     сноса токена не перемерены — нужен прогон.
 24. Члены СРЕДА, ФОРМА, НАРОД предложения комнаты (CANON S12.4) не построены — живо на `origin/main`:
     (`src/game/room_supply.h:13-16` — только `supply_add_item`, `supply_add_interact`).
-58. Поиск каталога данных — три кода одного закона: `resolve_texture_dir@src/render/material_textures.cpp`,
-    `resolve_sound_dir@src/audio/audio_system.cpp` (ЗВ3а, 2026-12-08), `resolve_shader_dir@src/app/main.cpp`;
-    и две копии `fs_path_from_utf8`/`fopen_utf8` (`src/app/app_paths.h`, `src/render/render_io.h`). Одна дверь
-    «каталог `data/<имя>` рядом с бинарником или от рабочего» — при распиле оболочки после спринта.
+58. Поиск каталога данных — **ЧАСТИЧНО ЗАКРЫТО**: единая дверь `giga::app::resolve_resource_dir@src/app/app_paths.{h,cpp}`
+    (с UTF-8 env и `../Resources/` для macOS `.app`) подключена в `resolve_shader_dir@src/app/main.cpp`;
+    остаток — перевести `resolve_texture_dir@src/render/material_textures.cpp`, `resolve_sound_dir@src/audio/audio_system.cpp`
+    и убрать дубль `fs_path_from_utf8`/`fopen_utf8` в `src/render/render_io.h`.
 
 ## Р4. Изотропия и физика
 
@@ -97,7 +97,7 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
     `masks_mut()[ci]`; всего 10 сырых вызовов `types_mut`/`masks_mut` в 4 файлах (`destruct.cpp`, `gpu_medium_pass.cpp`, `save.cpp:1651-1652,1662-1663,1706-1707`, `main.cpp:903-904`).
 30. Шесть родов конструкций без храповика, счёт растёт (замер 2026-12-04):
     `push_back` и родня 409 (было 323), `= -1` 102 (78), голый `unsigned` 153 (55;
-    101 из них в `main.cpp`), heap-члены 496 (247), `map`/`string` 143 (76). Живо на `origin/main` (`tools/check_source_rules.cmake` держит только `GIGA_COMMENTS`).
+    101 из них в `main.cpp`; в остальных 14 файлах `src/app/*` сведено к **0**), heap-члены 496 (247), `map`/`string` 143 (76). Живо на `origin/main` (`tools/check_source_rules.cmake` держит только `GIGA_COMMENTS`).
 31. Закон приборов 7: `wired` не замечает отложку, пережившую свою причину
     (`check_wired@tools/check_wired.cmake`) — живо на `origin/main`.
 32. Закон приборов 8: `wired` считает место вызова, а не достижимость — вызов в
@@ -128,8 +128,7 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
     колонки контекста, хотя core-closure Б5 обещал её «с З6» — З6 закрыт. Живо на `origin/main`.
 44. Действие «открыть» для жителя (ключ жителя ничего не открывает): core-closure
     ссылается на «Д1», в `effects.md` Д1–Д6 строки нет. Живо на `origin/main`.
-45. ~~Окно разговора зовёт `conv_activate` мимо сим-тика~~ — закрыто З8 К1 (`b7bef935`, 2026-12-05): окно
-    ставит заявку, `conv_choose` исполняется в сим-тике. ~~Стол костей (`dice_roll`/`dice_hold` из отрисовки)~~ — **снесён `1981bc54` (С1, 2026-12-05)**: кости переведены в модуль `src/game/programs/dice.{h,cpp}` поверх `Session@src/game/session.cpp`, старые `dice.{h,cpp}` и панель в `main.cpp` удалены (0 вхождений `dice_roll`/`dice_hold` в `src/`). **Остаток пункта:** окно крафта (`src/app/craft_ui.cpp:206`, уйдёт с К7 / С6).
+45. ~~Окно разговора зовёт `conv_activate` мимо сим-тика~~ — закрыто З8 К1 (`b7bef935`, 2026-12-05). ~~Стол костей (`dice_roll`/`dice_hold` из отрисовки)~~ — **снесён `1981bc54` (С1, 2026-12-05)**. ~~Окно крафта (`src/app/craft_ui.cpp`)~~ — **ЗАКРЫТО**: в `craft_ui.{h,cpp}` 0 мутаций мира (все параметры `const`, возвращает POD `CraftUiRequest`), исполнение `pendingCraftReq` живёт в сим-тике (`src/app/main.cpp:7559-7627`).
 46. Деяние подбора (`deed_publish@src/game/deed.h:19-21`, опыт за всё: цена опыта в `data/verbs.csv:19,22` есть только у `kill` и `fulfil` через `quests.csv:2`) — живо на `origin/main`.
 
 ## Р7. Сверка планов marko 2026-12-05 — слово владельца «вырезать» и долги без шага

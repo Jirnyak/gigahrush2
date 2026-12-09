@@ -1,6 +1,7 @@
 #include "app/app_paths.h"
 
 #include <atomic>
+#include <cinttypes>
 #include <cstdlib>
 #include <mutex>
 #include <system_error>
@@ -83,10 +84,21 @@ std::string get_env_utf8(const wchar_t* wname, const char* /*name*/) {
     return wide_to_utf8(buf);
 }
 
+std::string get_env_by_name_utf8(const char* name) {
+    if (!non_empty(name)) return {};
+    const std::wstring wname = utf8_to_wide(std::string(name));
+    if (wname.empty()) return {};
+    return get_env_utf8(wname.c_str(), name);
+}
+
 #else
 std::string get_env_utf8(const wchar_t* /*wname*/, const char* name) {
     const char* v = name ? std::getenv(name) : nullptr;
     return v ? std::string(v) : std::string{};
+}
+
+std::string get_env_by_name_utf8(const char* name) {
+    return get_env_utf8(nullptr, name);
 }
 #endif
 
@@ -129,8 +141,8 @@ bool probe_dir_writable(const std::string& dir) {
     if (!ensure_directory(dir)) return false;
     const std::uint32_t seq = g_probeSeq.fetch_add(1, std::memory_order_relaxed);
     char probeName[64];
-    std::snprintf(probeName, sizeof probeName, ".giga_write_probe_%d_%u.tmp",
-                  current_pid(), static_cast<unsigned>(seq));
+    std::snprintf(probeName, sizeof probeName, ".giga_write_probe_%d_%" PRIu32 ".tmp",
+                  current_pid(), seq);
     const std::string probePath = join_path(dir, probeName);
     std::FILE* f = fopen_utf8(probePath, "wb");
     if (!f) return false;
@@ -141,6 +153,29 @@ bool probe_dir_writable(const std::string& dir) {
                      probePath.c_str(), ec.message().c_str());
     }
     return closed;
+}
+
+void ensure_aux_dirs(const AppPaths& out) {
+    if (!ensure_directory(out.light_vis_dir())) {
+        std::fprintf(stderr, "[paths] failed to create lightvis dir (%s)\n",
+                     out.light_vis_dir().c_str());
+    }
+    if (!ensure_directory(out.logs_dir())) {
+        std::fprintf(stderr, "[paths] failed to create logs dir (%s)\n",
+                     out.logs_dir().c_str());
+    }
+}
+
+bool resource_dir_ok(const std::string& dir, const char* probeFile) {
+    if (dir.empty()) return false;
+    if (non_empty(probeFile)) {
+        std::FILE* f = fopen_utf8(join_path(dir, probeFile), "rb");
+        if (!f) return false;
+        std::fclose(f);
+        return true;
+    }
+    std::error_code ec;
+    return std::filesystem::is_directory(fs_path_from_utf8(dir), ec);
 }
 
 bool try_configure(AppPaths& out, const std::string& prefCandidate,
@@ -184,14 +219,7 @@ bool try_configure(AppPaths& out, const std::string& prefCandidate,
     out.saveDir = chosenSave;
     out.origin = origin;
     out.prefDirWritable = true;
-    if (!ensure_directory(out.light_vis_dir())) {
-        std::fprintf(stderr, "[paths] failed to create lightvis dir (%s)\n",
-                     out.light_vis_dir().c_str());
-    }
-    if (!ensure_directory(out.logs_dir())) {
-        std::fprintf(stderr, "[paths] failed to create logs dir (%s)\n",
-                     out.logs_dir().c_str());
-    }
+    ensure_aux_dirs(out);
     return true;
 }
 
@@ -220,14 +248,7 @@ AppPaths resolve_paths(const char* cliOverride, const char* sdlPrefPath) {
             out.saveDir = envSave;
             out.origin = PathOrigin::EnvSaveDir;
             out.prefDirWritable = true;
-            if (!ensure_directory(out.light_vis_dir())) {
-                std::fprintf(stderr, "[paths] failed to create lightvis dir (%s)\n",
-                             out.light_vis_dir().c_str());
-            }
-            if (!ensure_directory(out.logs_dir())) {
-                std::fprintf(stderr, "[paths] failed to create logs dir (%s)\n",
-                             out.logs_dir().c_str());
-            }
+            ensure_aux_dirs(out);
             return out;
         }
         std::fprintf(stderr,
@@ -377,6 +398,42 @@ const char* path_origin_name(PathOrigin origin) {
     case PathOrigin::CwdFallback: return "cwd(.)";
     }
     return "unknown";
+}
+
+std::string resolve_resource_dir(const char* envVar,
+                                 const char* relSubdir,
+                                 const char* basePathUtf8,
+                                 const char* probeFile,
+                                 const char* fallbackDir) {
+    if (non_empty(envVar)) {
+        const std::string envVal = normalize_dir(get_env_by_name_utf8(envVar));
+        if (resource_dir_ok(envVal, probeFile)) return envVal;
+    }
+    if (non_empty(relSubdir)) {
+        const std::string rel(relSubdir);
+        if (non_empty(basePathUtf8)) {
+            const std::string base = normalize_dir(to_utf8_from_input(basePathUtf8));
+            const std::string baseCands[] = {
+                join_path(base, rel),
+                join_path(join_path(base, "../Resources"), rel),
+                join_path(join_path(base, ".."), rel),
+                join_path(join_path(base, "../.."), rel),
+            };
+            for (const std::string& cand : baseCands) {
+                if (resource_dir_ok(cand, probeFile)) return cand;
+            }
+        }
+        const std::string cwdCands[] = {
+            rel,
+            join_path("..", rel),
+            join_path("../..", rel),
+            join_path("../../..", rel),
+        };
+        for (const std::string& cand : cwdCands) {
+            if (resource_dir_ok(cand, probeFile)) return cand;
+        }
+    }
+    return non_empty(fallbackDir) ? std::string(fallbackDir) : std::string{};
 }
 
 }

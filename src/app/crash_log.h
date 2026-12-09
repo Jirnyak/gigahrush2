@@ -21,6 +21,7 @@ void crash_log_set_context(int floorNumber,
 void crash_log_set_gpu(const char* deviceName,
                        std::uint32_t driverVersion,
                        std::uint32_t apiVersion);
+void crash_log_breadcrumb(const char* tag, const char* msg);
 void crash_log_write_fatal(const char* reason);
 const char* crash_log_path();
 void crash_log_uninstall();

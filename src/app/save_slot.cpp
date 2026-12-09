@@ -7,9 +7,17 @@
 #include "app/app_paths.h"
 
 #ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <io.h>
+#include <windows.h>
 #else
 #include <cerrno>
+#include <fcntl.h>
 #include <unistd.h>
 #endif
 
@@ -22,6 +30,35 @@ namespace fs = std::filesystem;
 bool is_file(const fs::path& p) {
     std::error_code ec;
     return fs::is_regular_file(p, ec);
+}
+
+bool replace_file_atomic(const fs::path& src, const fs::path& dst) {
+#ifdef _WIN32
+    // Defender/indexer can briefly hold a handle right after fclose; retry short sharing conflicts.
+    for (int attempt = 0; attempt < 5; ++attempt) {
+        if (MoveFileExW(src.c_str(), dst.c_str(),
+                        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+            return true;
+        const DWORD err = GetLastError();
+        if (err != ERROR_ACCESS_DENIED && err != ERROR_SHARING_VIOLATION)
+            return false;
+        Sleep(10);
+    }
+    return false;
+#else
+    std::error_code ec;
+    fs::rename(src, dst, ec);
+    if (ec) return false;
+    const fs::path parent = dst.parent_path();
+    if (!parent.empty()) {
+        const int dfd = ::open(parent.c_str(), O_RDONLY);
+        if (dfd >= 0) {
+            while (::fsync(dfd) < 0 && errno == EINTR) {}
+            ::close(dfd);
+        }
+    }
+    return true;
+#endif
 }
 
 bool drop_draft(int slot, std::uintmax_t& files) {
@@ -64,11 +101,18 @@ bool write_bytes_file(const std::vector<std::uint8_t>& bytes, const char* path) 
 #ifdef _WIN32
         writeOk = (_commit(_fileno(f)) == 0);
 #else
-        while (::fsync(fileno(f)) < 0) {
-            if (errno == EINTR) continue;
-            if (errno == EINVAL || errno == ENOTSUP) break;
-            writeOk = false;
-            break;
+        const int fd = fileno(f);
+        bool synced = false;
+#ifdef __APPLE__
+        synced = (::fcntl(fd, F_FULLFSYNC) == 0);
+#endif
+        if (!synced) {
+            while (::fsync(fd) < 0) {
+                if (errno == EINTR) continue;
+                if (errno == EINVAL || errno == ENOTSUP) break;
+                writeOk = false;
+                break;
+            }
         }
 #endif
     }
@@ -78,9 +122,7 @@ bool write_bytes_file(const std::vector<std::uint8_t>& bytes, const char* path) 
         return false;
     }
 
-    ec.clear();
-    fs::rename(tmpPath, finalPath, ec);
-    if (ec) {
+    if (!replace_file_atomic(tmpPath, finalPath)) {
         std::error_code rmEc;
         fs::remove(tmpPath, rmEc);
         return false;
@@ -93,7 +135,12 @@ bool read_bytes_file(std::vector<std::uint8_t>& bytes, const char* path) {
     std::FILE* f = fopen_utf8(path, "rb");
     if (!f) return false;
     bytes.clear();
-    std::uint8_t chunk[4096];
+    std::error_code szEc;
+    const std::uintmax_t sz = fs::file_size(fs_path_from_utf8(path), szEc);
+    constexpr std::uintmax_t kReserveCap = 1024ull * 1024ull * 1024ull;
+    if (!szEc && sz > 0 && sz <= kReserveCap)
+        bytes.reserve(static_cast<std::size_t>(sz));
+    std::uint8_t chunk[16384];
     for (;;) {
         const std::size_t got = std::fread(chunk, 1, sizeof(chunk), f);
         if (got == 0) break;
@@ -178,14 +225,10 @@ bool slot_recover(int slot) {
         if (ec) ok = false;
     }
     for (std::size_t i = 0; ok && i < floors.size(); ++i) {
-        std::error_code rec;
-        fs::rename(floors[i], slotDir / floors[i].filename(), rec);
-        if (rec) ok = false;
+        if (!replace_file_atomic(floors[i], slotDir / floors[i].filename())) ok = false;
     }
     if (ok) {
-        ec.clear();
-        fs::rename(marker, fs_path_from_utf8(p.run_save(slot)), ec);
-        ok = !ec;
+        ok = replace_file_atomic(marker, fs_path_from_utf8(p.run_save(slot)));
     }
     if (!ok) {
         std::fprintf(stderr,

@@ -17,13 +17,12 @@
 #include "game/ranged_table.h"
 #include "game/rpg.h"
 #include "game/samosbor.h"
+#include "world/types.h"
 
 namespace giga {
 
 namespace {
 
-// Палитра CRT-мандата ([AGENTS.md] UI): фосфор, янтарь тревоги, красный
-// опасности ([faction.h] — красный только там, где угроза).
 constexpr ImVec4 kPhosphor{0.349f, 0.949f, 0.400f, 1.0f};
 constexpr ImVec4 kAmber{0.949f, 0.780f, 0.251f, 1.0f};
 constexpr ImVec4 kDanger{0.902f, 0.310f, 0.361f, 1.0f};
@@ -36,8 +35,6 @@ const game::NpcRef* live_ref(const HudContext& c) {
     return (nr && c.pool->valid(nr->id)) ? nr : nullptr;
 }
 
-// Прицел: крест из четырёх штрихов с зазором, прямо в foreground-список —
-// прицелу не нужно окно, он живёт на самом стекле.
 void draw_crosshair(const HudContext&) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 c{ImGui::GetIO().DisplaySize.x * 0.5f,
@@ -60,8 +57,6 @@ void draw_health(const HudContext& c) {
     const float frac = mx > 0 ? static_cast<float>(hp > 0 ? hp : 0) /
                                     static_cast<float>(mx)
                               : 0.0f;
-    // Те же пороги, что у дебаг-панели: мёртвый красный опасности, четверть —
-    // янтарь, иначе фосфор. Один язык тревоги на всё стекло.
     const ImVec4 barCol = hp <= 0        ? kDanger
                         : frac <= 0.25f ? kAmber
                                         : kPhosphor;
@@ -121,8 +116,6 @@ void draw_hands(const HudContext& c) {
     const game::Inventory& inv = c.pool->inventory(nr->id);
     const auto* eq = c.reg->try_get<game::Equipped>(c.player);
 
-    // ДВЕ РУКИ (two-hands.md): по строке на руку — худ отражает то, чем
-    // ударит ЕЁ кнопка. Магазин — заряд ствола в этой руке.
     for (int h = 0; h < 2; ++h) {
         const char* tag = h == 1 ? "ПКМ" : "ЛКМ";
         const game::ItemId hi =
@@ -135,22 +128,23 @@ void draw_hands(const HudContext& c) {
             const auto* act = c.reg->try_get<game::Acting>(c.player);
             const bool reloading =
                 act && game::acting_what(*act, hs, c.tick) == game::kActReload;
-            if (reloading)
+            if (reloading) {
+                const game::ActWindow& rw = game::act_slot(*act, hs);
+                const std::uint64_t el = game::act_elapsed(rw, c.tick);
+                const std::uint64_t rem = el < rw.durTicks ? rw.durTicks - el : 0u;
                 ImGui::TextColored(
                     kAmber, "%s: %s  %s %.1fс", tag,
                     game::item_name(hi),
                     game::kActionNames[game::kActReload],
-                    static_cast<double>(
-                        game::act_slot(*act, hs).durTicks -
-                        game::act_elapsed(game::act_slot(*act, hs), c.tick)) *
+                    static_cast<double>(rem) *
                         static_cast<double>(giga::kSimStepMs) * 0.001);
-            else {
+            } else {
                 const std::uint32_t mag = at >= 0 ? game::charge_of(inv.slots[at]) : 0u;
                 ImGui::TextColored(mag == 0u ? kAmber : kPhosphor,
                                    "%s: %s  %u/%u", tag, game::item_name(hi),
                                    mag, rd->magazine);
             }
-        } else if (rd) { // метательное — сам себе боеприпас
+        } else if (rd) {
             ImGui::TextColored(kPhosphor, "%s: %s", tag, game::item_name(hi));
         } else {
             ImGui::TextColored(kDim, "%s: %s", tag,
@@ -166,13 +160,13 @@ const game::EffectSlots* hud_effects(const HudContext& c) {
                : nullptr;
 }
 
+constexpr std::uint16_t kWaterWarnSubs = static_cast<std::uint16_t>(kSubVoxels / 4); // четверть клетки (по колено)
+
 bool status_live(const HudContext& c) {
     if (const game::EffectSlots* fx = hud_effects(c);
         fx != nullptr && game::effects_any(*fx, c.tick))
         return true;
-    // Газ опасен с первого кванта; вода — статус с полуметра (128 квантов =
-    // четверть клетки: по колено).
-    return c.gas.valid && (c.gas.gas > 0 || c.gas.water >= 128);
+    return c.gas.valid && (c.gas.gas > 0 || c.gas.water >= kWaterWarnSubs);
 }
 
 void draw_status(const HudContext& c) {
@@ -186,9 +180,17 @@ void draw_status(const HudContext& c) {
         }
     }
     if (c.gas.valid) {
-        if (c.gas.gas > 0) ImGui::TextColored(kDanger, "ГАЗ %u", c.gas.gas);
-        if (c.gas.water >= 128)
-            ImGui::TextColored(kAmber, "ВОДА %u", c.gas.water);
+        constexpr std::uint32_t kSubs = static_cast<std::uint32_t>(kSubVoxels);
+        if (c.gas.gas > 0) {
+            const std::uint32_t gasPct = std::min<std::uint32_t>(
+                100u, (static_cast<std::uint32_t>(c.gas.gas) * 100u + kSubs - 1u) / kSubs);
+            ImGui::TextColored(kDanger, "ГАЗ %u%%", gasPct);
+        }
+        if (c.gas.water >= kWaterWarnSubs) {
+            const std::uint32_t waterPct = std::min<std::uint32_t>(
+                100u, (static_cast<std::uint32_t>(c.gas.water) * 100u) / kSubs);
+            ImGui::TextColored(kAmber, "ВОДА %u%%", waterPct);
+        }
     }
 }
 
@@ -220,6 +222,7 @@ bool deed_live(const HudContext& c) {
 void draw_deed(const HudContext& c) {
     if (const game::ActWindow* w = deed_window(c)) {
         const std::uint64_t el = game::act_elapsed(*w, c.tick);
+        const std::uint64_t rem = el < w->durTicks ? w->durTicks - el : 0u;
         const float frac = w->durTicks > 0
                                ? static_cast<float>(el) /
                                      static_cast<float>(w->durTicks)
@@ -230,10 +233,15 @@ void draw_deed(const HudContext& c) {
         ImGui::SameLine();
         ImGui::TextColored(
             kAmber, "%s %.1fс", game::kActionNames[w->action],
-            static_cast<double>(w->durTicks - el) *
+            static_cast<double>(rem) *
                 static_cast<double>(giga::kSimStepMs) * 0.001);
     }
-    if (c.deedNote) ImGui::TextColored(kDim, "%s", c.deedNote);
+    if (c.deedNote) {
+        const float maxW = std::min(520.0f, std::max(200.0f, ImGui::GetIO().DisplaySize.x * 0.55f));
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + maxW);
+        ImGui::TextColored(kDim, "%s", c.deedNote);
+        ImGui::PopTextWrapPos();
+    }
 }
 
 bool alerts_live(const HudContext& c) {
@@ -245,17 +253,17 @@ bool alerts_live(const HudContext& c) {
 void draw_alerts(const HudContext& c) {
     const float maxAlertW =
         std::min(520.0f, std::max(200.0f, ImGui::GetIO().DisplaySize.x * 0.6f));
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + maxAlertW);
     if (c.samosbor) {
         if (const game::SamosborAlarm a = game::samosbor_alarm(*c.samosbor); a.on) {
             ImVec4 col = kDanger;
             col.w = 0.55f + 0.45f * a.pulse;
-            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + maxAlertW);
             ImGui::TextColored(col, "%s", a.text);
-            ImGui::PopTextWrapPos();
         }
     }
     if (c.needsTick && c.needsTick->failed != 0)
         ImGui::TextColored(kDanger, "ИСТОЩЕНИЕ: ТЕЛО ТЕРЯЕТ HP");
+    ImGui::PopTextWrapPos();
 }
 
 bool rumour_live(const HudContext& c) {
@@ -329,7 +337,7 @@ void begin_slot_window(HudSlot slot) {
                      ImGuiWindowFlags_NoNav);
 }
 
-} // namespace
+}
 
 HudElement* hud_elements(std::size_t& count) {
     count = sizeof(g_elements) / sizeof(g_elements[0]);
@@ -338,8 +346,6 @@ HudElement* hud_elements(std::size_t& count) {
 
 void hud_ui_draw(const HudContext& ctx) {
     if (ctx.stereo3d) return;
-    // Прицел — вне окон вовсе (foreground-список), поэтому Center-окно
-    // открывается только под алерты и будущую ленту.
     constexpr HudSlot kSlots[] = {HudSlot::TopLeft, HudSlot::BottomLeft,
                                   HudSlot::BottomRight, HudSlot::Center};
     for (HudSlot slot : kSlots) {
@@ -358,4 +364,4 @@ void hud_ui_draw(const HudContext& ctx) {
     }
 }
 
-} // namespace giga
+}
