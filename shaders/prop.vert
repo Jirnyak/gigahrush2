@@ -23,13 +23,15 @@ layout(push_constant) uniform Push {
     vec4 torus;    // x = wrap period (kWorldExtent), y = AO direct share, z = tex mask, w = uTime
 } pc;
 
-layout(location = 0) out vec3  vNormal;
+layout(location = 0) out vec3  vObjNormal;
 layout(location = 1) out vec3  vColor;
 layout(location = 2) out vec3  vWorldPos;
 layout(location = 3) out float vAo;
 layout(location = 4) flat out uint  vMat;
 layout(location = 5) flat out uint  vLightSlot;
 layout(location = 6) flat out uint  vFlags;
+layout(location = 7) out vec3  vObjPos;
+layout(location = 11) flat out vec4 vRot;
 layout(location = 8) out vec2  vUv;        // атлас части модели (И5в)
 layout(location = 9) flat out uint vSeed;
 layout(location = 10) flat out uint vLook;
@@ -40,23 +42,18 @@ vec3 nearest_image(vec3 absPos, vec3 cam, float p) {
     return cam + d - p * floor(d / p + 0.5);
 }
 
-// Rotate v by unit quaternion q — the GLSL mirror of core/math.h quat_rotate
-// (cull.comp carries the same four lines).
-vec3 quat_rotate(vec4 q, vec3 v) {
-    vec3 t = 2.0 * cross(q.xyz, v);
-    return v + q.w * t + cross(q.xyz, t);
-}
-
 void main() {
-    vec3 localPos    = quat_rotate(inRot, inPos * inScale);
-    // Non-uniform scale bends normals by the INVERSE scale (then renormalise).
-    vec3 localNormal = quat_rotate(inRot, normalize(inNormal / max(inScale, vec3(1e-4))));
+    vec3 objPos   = inPos * inScale;
+    vec3 localPos = quat_rotate(inRot, objPos);
 
     // Врап только начала экземпляра: по-вершинный рвёт длинный меш у полупериода в призрачные балки
     vec3 world = nearest_image(inOrigin, pc.camPos.xyz, pc.torus.x) + localPos;
     gl_Position = pc.viewProj * vec4(world, 1.0);
 
-    vNormal    = localNormal;
+    // Non-uniform scale bends normals by the INVERSE scale (then renormalise).
+    vObjNormal = normalize(inNormal / max(inScale, vec3(1e-4)));
+    vObjPos    = objPos;
+    vRot       = inRot;
     vColor     = inColor;
     vWorldPos  = world;
     vAo        = 1.0;

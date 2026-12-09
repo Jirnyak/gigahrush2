@@ -1,13 +1,15 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 
-layout(location = 0) in vec3  vNormal;
+layout(location = 0) in vec3  vObjNormal;
 layout(location = 1) in vec3  vColor;
 layout(location = 2) in vec3  vWorldPos;
 layout(location = 3) in float vAo;
 layout(location = 4) flat in uint vMat;
 layout(location = 5) flat in uint  vLightSlot;
 layout(location = 6) flat in uint  vFlags;
+layout(location = 7) in vec3  vObjPos;
+layout(location = 11) flat in vec4 vRot;
 layout(location = 8) in vec2  vUv;   // атлас части модели (И5в)
 layout(location = 9) flat in uint vSeed; // вид: зерно палитры (id записи)
 layout(location = 10) flat in uint vLook; // вид: слой атласа | фракция | возраст
@@ -112,8 +114,8 @@ vec3 look_albedo(uint layer) {
 }
 
 void main() {
-    MatLook look = material_look(vMat, vColor, vWorldPos, normalize(vNormal));
-    vec3 n_shading = look.n;
+    MatLook look = material_look(vMat, vColor, vObjPos, normalize(vObjNormal));
+    vec3 n_shading = quat_rotate(vRot, look.n);
     vec3 albedo = look.albedo;
     uint lookLayer = vLook & 0xFFFFu;
     if (lookLayer != 0u && lookLayer <= kAtlasLayers)

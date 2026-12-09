@@ -1,4 +1,6 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+#include "surface_lib.glsl"
 
 layout (local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
@@ -45,11 +47,6 @@ layout(std430, binding = 1) writeonly buffer OutputInstances {
 layout(std430, binding = 2) buffer IndirectCommand {
     VkDrawIndexedIndirectCommand cmd;
 } outCmd;
-
-vec3 quat_rotate(vec4 q, vec3 v) {
-    vec3 t = 2.0 * cross(q.xyz, v);
-    return v + q.w * t + cross(q.xyz, t);
-}
 
 void main() {
     uint gID = gl_GlobalInvocationID.x;

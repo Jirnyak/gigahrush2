@@ -546,7 +546,7 @@ add_custom_command(
     COMMAND ${Vulkan_GLSLC_EXECUTABLE} -O --target-env=vulkan1.0 ${_giga_shader_defs}
         ${CMAKE_SOURCE_DIR}/shaders/cull.comp
         -o ${_giga_spv_dir}/cull.comp.spv
-    DEPENDS ${CMAKE_SOURCE_DIR}/shaders/cull.comp
+    DEPENDS ${CMAKE_SOURCE_DIR}/shaders/cull.comp ${CMAKE_SOURCE_DIR}/shaders/surface_lib.glsl
     COMMENT "glslc cull.comp -> cull.comp.spv")
 list(APPEND _giga_spv_files ${_giga_spv_dir}/cull.comp.spv)
 
