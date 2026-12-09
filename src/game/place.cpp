@@ -481,12 +481,8 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
             haveTarget =
                 errand_target_cell(fr, plan.room, zones, grid, gravity,
                                    cx, cy, cz, tx, ty, tz) >= 0;
-            if (room_at(fr, cx, cy, cz) == plan.room ||
-                zone_of_body(*zones, cx, cy, cz) == plan.room ||
-                (haveTarget && cx == tx && cy == ty && cz == tz)) {
+            if (room_at(fr, cx, cy, cz) == plan.room) {
                 ++out.arrived;
-                if (plan.room == room_at(fr, cx, cy, cz)) ++out.arrivedRoom;
-                else room_occupant_add(fr, plan.room, -1);
                 plan.room = kNoRoom;
                 plan.verb = static_cast<VerbId>(kVerbCount);
                 plan.nextPickAt = stagger();
@@ -616,7 +612,6 @@ void place_window_add(PlaceWindow& w, const PlaceTick& t) {
     ++w.ticks;
     w.picked += t.picked;
     w.arrived += t.arrived;
-    w.arrivedRoom += t.arrivedRoom;
     w.unreachable += t.unreachable;
     w.noCell += t.noCell;
     w.noRoute += t.noRoute;
@@ -636,8 +631,8 @@ void place_window_print(const PlaceWindow& w, std::uint64_t tick, int floor) {
     const auto ull = [](std::uint64_t v) { return static_cast<unsigned long long>(v); };
     std::fprintf(stderr,
                  "[hod] tick=%llu этаж=%d за %llu тиков | выбрано %llu (в 1–2 клетки %llu), "
-                 "дошло до зоны %llu (%.1f%%), из них в комнате %llu, брошено %llu: нет клетки "
-                 "цели %llu, зона цели под ногами %llu, нет пути %llu, "
+                 "дошло в комнату %llu (%.1f%%), брошено %llu: нет клетки "
+                 "цели %llu, в зоне цели шага к комнате нет %llu, нет пути %llu, "
                  "край %llu, ступень %llu, застрял %llu (в соседней зоне цели %llu, за 5+ зон "
                  "%llu, цель в 1–2 клетки %llu, в коридоре %llu, тело ближе 1 м %llu)\n",
                  ull(tick), floor, ull(w.ticks), ull(w.picked), ull(w.pickedTight),
@@ -645,7 +640,7 @@ void place_window_print(const PlaceWindow& w, std::uint64_t tick, int floor) {
                  w.picked > 0 ? 100.0 * static_cast<double>(w.arrived) /
                                     static_cast<double>(w.picked)
                               : 0.0,
-                 ull(w.arrivedRoom), ull(w.unreachable), ull(w.noCell), ull(w.ownZone),
+                 ull(w.unreachable), ull(w.noCell), ull(w.ownZone),
                  ull(w.noRoute), ull(w.edge),
                  ull(w.stepUp), ull(w.stalled), ull(w.stallNear), ull(w.stallFar),
                  ull(w.stallTight), ull(w.stallCorridor), ull(w.stallCrowd));

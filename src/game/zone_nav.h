@@ -151,10 +151,12 @@ int zone_nbr_slot(const ZoneGraph& g, RoomId zone, RoomId nbr);
 
 
 inline constexpr std::uint8_t kZoneFlowNone = 0xFFu; // не моя зона / не достигнута
+inline constexpr std::uint8_t kZoneFlowHome = 6u;
 
 struct ZoneFlow {
     std::uint32_t planes = 0;      // = максимальная степень зоны в графе
     std::vector<std::uint8_t> dir; // planes × kMacroCells
+    std::vector<std::uint8_t> home; // kMacroCells или пусто = шага к комнате нет
 
     bool built() const { return planes != 0 && !dir.empty(); }
     std::uint8_t at(int slot, std::size_t cell) const {
@@ -163,7 +165,10 @@ struct ZoneFlow {
             return kZoneFlowNone;
         return dir[static_cast<std::size_t>(slot) * kMacroCells + cell];
     }
-    std::size_t bytes() const { return dir.size(); }
+    std::uint8_t home_at(std::size_t cell) const {
+        return cell < home.size() ? home[cell] : kZoneFlowNone;
+    }
+    std::size_t bytes() const { return dir.size() + home.size(); }
 };
 
 void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g,

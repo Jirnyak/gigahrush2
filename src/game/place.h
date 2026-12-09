@@ -61,7 +61,7 @@ struct PlacePick {
     std::uint32_t judged = 0;   // СУЖДЕНИЙ комнат (комната в N бинах судится N раз)
     std::uint32_t bins = 0;
     std::uint32_t zoneDistSum = 0;
-    std::uint32_t zoneDistBodies = 0;     // бинов осмотрено
+    std::uint32_t zoneDistBodies = 0;
 };
 
 PlacePick place_pick(const FloorRooms& fr, const DemandE3 demand[kVerbCount],
@@ -87,7 +87,6 @@ struct PlaceTick {
     std::uint32_t picked = 0;      // новых целей выбрано этим тиком
     std::uint32_t walking = 0;     // тел, которые проход ВЁЛ (забрал токен)
     std::uint32_t arrived = 0;     // дошедших этим тиком
-    std::uint32_t arrivedRoom = 0;
     std::uint32_t unreachable = 0; // целей брошено: маршрута нет
     std::uint32_t edge = 0;        // из них — у края (сторож ведения)
     std::uint32_t offnav = 0;
@@ -97,7 +96,7 @@ struct PlaceTick {
     std::uint32_t judged = 0;      // Σ суждений комнат — ЦЕНА запроса числом
     std::uint32_t bins = 0;
     std::uint32_t zoneDistSum = 0;
-    std::uint32_t zoneDistBodies = 0;        // Σ осмотренных бинов
+    std::uint32_t zoneDistBodies = 0;
     std::uint32_t noCell = 0;
     std::uint32_t noRoute = 0;
     std::uint32_t ownZone = 0;
@@ -115,7 +114,6 @@ struct PlaceWindow {
     std::uint64_t ticks = 0;
     std::uint64_t picked = 0;
     std::uint64_t arrived = 0;
-    std::uint64_t arrivedRoom = 0;
     std::uint64_t unreachable = 0;
     std::uint64_t noCell = 0;
     std::uint64_t noRoute = 0;

@@ -470,6 +470,63 @@ struct SectorEdge {
     RoomId portal;
 };
 
+void flood_toward(std::uint8_t* plane, std::vector<std::uint32_t>& q,
+                  std::vector<std::uint32_t>& next, const RoomId* zoneOf,
+                  const ClearanceField& oracle, int size, GravityRegime gravity) {
+    const int W = kMacroDim;
+    for (;;) {
+        for (std::size_t head = 0; head < q.size(); ++head) {
+            const std::uint32_t c = q[head];
+            const int cz = static_cast<int>(c) / (W * W);
+            const int cy = (static_cast<int>(c) / W) % W;
+            const int cx = static_cast<int>(c) % W;
+            const RoomId mine = zoneOf[c];
+            for (int d = 0; d < 6; ++d) {
+                const int nx = wrap_macro(cx + nav::kNavDir[d][0]);
+                const int ny = wrap_macro(cy + nav::kNavDir[d][1]);
+                const int nz = wrap_macro(cz + nav::kNavDir[d][2]);
+                const std::size_t ni = macro_index(nx, ny, nz);
+                if (zoneOf[ni] != mine) continue;
+                if (plane[ni] != kZoneFlowNone) continue;
+                if (oracle.at(cx, cy, cz, d) < size) continue;
+                plane[ni] = static_cast<std::uint8_t>(d ^ 1);
+                if (oracle.supported(nx, ny, nz, size, gravity))
+                    q.push_back(static_cast<std::uint32_t>(ni));
+                else
+                    next.push_back(static_cast<std::uint32_t>(ni));
+            }
+        }
+        if (next.empty()) break;
+        q.swap(next);
+        next.clear();
+    }
+}
+
+void bake_zone_home(const FloorRooms& fr, const ZonePartition& part,
+                    const ClearanceField& oracle, int size, GravityRegime gravity,
+                    ZoneFlow& out) {
+    out.home.clear();
+    if (!part.built() || fr.roomAt.size() != part.at.size()) return;
+    out.home.assign(kMacroCells, kZoneFlowNone);
+    std::vector<std::uint32_t> q, next;
+    q.reserve(1u << 16);
+    next.reserve(1u << 12);
+    const int W = kMacroDim;
+    for (std::size_t i = 0; i < kMacroCells; ++i) {
+        const RoomId z = part.at[i];
+        if (z == kNoRoom || fr.roomAt[i] != z) continue;
+        out.home[i] = kZoneFlowHome;
+        const int cz = static_cast<int>(i) / (W * W);
+        const int cy = (static_cast<int>(i) / W) % W;
+        const int cx = static_cast<int>(i) % W;
+        if (oracle.supported(cx, cy, cz, size, gravity))
+            q.push_back(static_cast<std::uint32_t>(i));
+        else
+            next.push_back(static_cast<std::uint32_t>(i));
+    }
+    flood_toward(out.home.data(), q, next, part.at.data(), oracle, size, gravity);
+}
+
 } // namespace
 
 RoomId ZonePartition::cell(int x, int y, int z) const {
@@ -988,7 +1045,6 @@ void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g,
     q.reserve(1u << 12);
     next.reserve(1u << 12);
     for (std::uint32_t z = 0; z < Z; ++z) {
-        const RoomId mine = static_cast<RoomId>(z + 1);
         const std::uint32_t deg = g.degree(z);
         for (std::uint32_t k = 0; k < deg; ++k) {
             const RoomId target = g.nbr[g.offset[z] + k];
@@ -1020,33 +1076,7 @@ void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g,
                     break;
                 }
             }
-            for (;;) {
-                for (std::size_t head = 0; head < q.size(); ++head) {
-                    const std::uint32_t c = q[head];
-                    const int cz = static_cast<int>(c) / (W * W);
-                    const int cy = (static_cast<int>(c) / W) % W;
-                    const int cx = static_cast<int>(c) % W;
-                    for (int d = 0; d < 6; ++d) {
-                        const int nx = wrap_macro(cx + nav::kNavDir[d][0]);
-                        const int ny = wrap_macro(cy + nav::kNavDir[d][1]);
-                        const int nz = wrap_macro(cz + nav::kNavDir[d][2]);
-                        const std::size_t ni = macro_index(nx, ny, nz);
-                        if (part.at[ni] != mine) continue;       // ОБРЕЗКА ЗОНОЙ
-                        if (plane[ni] != kZoneFlowNone) continue; // уже достигнута
-                        if (oracle.at(cx, cy, cz, d) < size) continue;
-                        // Шли c -> ni в направлении d, значит из ni обратно ведёт
-                        // (d ^ 1) — тот же закон обратного шага, что у нава.
-                        plane[ni] = static_cast<std::uint8_t>(d ^ 1);
-                        if (oracle.supported(nx, ny, nz, size, gravity))
-                            q.push_back(static_cast<std::uint32_t>(ni));
-                        else
-                            next.push_back(static_cast<std::uint32_t>(ni));
-                    }
-                }
-                if (next.empty()) break;
-                q.swap(next);
-                next.clear();
-            }
+            flood_toward(plane, q, next, part.at.data(), oracle, size, gravity);
         }
     }
 }
@@ -1058,6 +1088,7 @@ void bake_zone_nav(const FloorRooms& fr, const ClearanceField& oracle, int size,
     bake_zone_graph(out.part, oracle, size, out.graph, gravity);
     bake_zone_dist(out.graph, out.dist, threads);
     bake_zone_flow(out.part, out.graph, oracle, size, gravity, out.flow);
+    bake_zone_home(fr, out.part, oracle, size, gravity, out.flow);
 
     if (out.part.built()) {
         const std::size_t owned = out.part.cells;
@@ -1087,6 +1118,18 @@ void bake_zone_nav(const FloorRooms& fr, const ClearanceField& oracle, int size,
             (sTarget ? (static_cast<std::size_t>(out.part.zones) * out.part.zones) /
                            sTarget
                      : 0u);
+        std::size_t homeLed = 0;
+        std::vector<std::uint8_t> legless(out.part.zones, 0u);
+        for (std::size_t i = 0; i < out.flow.home.size(); ++i) {
+            if (out.part.at[i] == kNoRoom) continue;
+            if (out.flow.home[i] != kZoneFlowNone) ++homeLed;
+            else legless[out.part.at[i] - 1u] = 1u;
+        }
+        std::uint32_t leglessZones = 0;
+        for (const std::uint8_t b : legless) leglessZones += b;
+        std::fprintf(stderr,
+                     "[zones] клеток зон %zu, с ногой к комнате %zu, без ноги %zu (зон %u)\n",
+                     owned, homeLed, owned - homeLed, leglessZones);
         std::fprintf(stderr,
                      "[zones] зон %u | секторов %u (связн %u, изол %u, цель %u, макс %u) | "
                      "D²+ΣZ_s² %zu vs идеал %zu | dist %.2f МиБ | "
@@ -1164,32 +1207,39 @@ RoomId zone_pick_near(const ZoneNav& zn, RoomId from, std::uint32_t salt,
 std::uint8_t zone_walk_dir(const ZoneNav& zn, RoomId myZone, RoomId target,
                            int cx, int cy, int cz, int gravityAxis) {
     if (!zn.built() || myZone == kNoRoom || target == kNoRoom) return kZoneFlowNone;
-    if (myZone == target) return kZoneFlowNone; // уже на месте — шага нет
     RoomId curZone = myZone;
-    RoomId nextZone = zone_next(zn.graph, zn.dist, curZone, target);
-    if (nextZone == kNoRoom) return kZoneFlowNone; // другая компонента
-    int slot = zone_nbr_slot(zn.graph, curZone, nextZone);
-    if (slot < 0) return kZoneFlowNone;
+    int slot = -1;
+    const auto aim = [&]() {
+        if (curZone == target) return true;
+        const RoomId nextZone = zone_next(zn.graph, zn.dist, curZone, target);
+        slot = nextZone == kNoRoom ? -1 : zone_nbr_slot(zn.graph, curZone, nextZone);
+        return slot >= 0;
+    };
+    const auto dir_at = [&](int x, int y, int z) {
+        const std::size_t ci = macro_index(x, y, z);
+        return curZone == target ? zn.flow.home_at(ci) : zn.flow.at(slot, ci);
+    };
+    if (!aim()) return kZoneFlowNone;
 
     int x = wrap_macro(cx), y = wrap_macro(cy), z = wrap_macro(cz);
+    std::uint8_t d = dir_at(x, y, z);
     // Предел взгляда вперёд — kSubDim: подъём на целую клетку. Дальше ступенька
     // перестаёт быть ступенькой, и честнее отказать, чем вести тело в уступ.
     for (int guard = 0; guard <= kSubDim; ++guard) {
-        const std::uint8_t d = zn.flow.at(slot, macro_index(x, y, z));
-        if (d == kZoneFlowNone) return kZoneFlowNone;
+        if (d >= kZoneFlowHome) return kZoneFlowNone;
         if (gravityAxis < 0 || (d >> 1) != gravityAxis) return d; // ходьба тратит
         x = wrap_macro(x + nav::kNavDir[d][0]);
         y = wrap_macro(y + nav::kNavDir[d][1]);
         z = wrap_macro(z + nav::kNavDir[d][2]);
         const RoomId steppedZone = zn.part.cell(x, y, z);
+        if (steppedZone == kNoRoom) return d;
         if (steppedZone != curZone) {
-            if (steppedZone == target || steppedZone == kNoRoom) return d;
             curZone = steppedZone;
-            nextZone = zone_next(zn.graph, zn.dist, curZone, target);
-            if (nextZone == kNoRoom) return d;
-            slot = zone_nbr_slot(zn.graph, curZone, nextZone);
-            if (slot < 0) return d;
+            if (!aim()) return d;
         }
+        const std::uint8_t nd = dir_at(x, y, z);
+        if (nd == kZoneFlowHome || (nd == kZoneFlowNone && curZone == target)) return d;
+        d = nd;
     }
     return kZoneFlowNone;
 }
