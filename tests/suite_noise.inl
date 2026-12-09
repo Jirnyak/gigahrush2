@@ -6,6 +6,9 @@
 #include "game/noise.h"
 #include "game/perceive.h"
 
+// sound flies at 343 m/s: 200 ms carries it 68 m, past every listener of these stands
+inline constexpr std::uint32_t kFlightMs = 200;
+
 namespace sound_field_detail {
 
 inline bool near_eq(float a, float b, float eps = 1e-3f) {
@@ -248,6 +251,7 @@ static void test_sound_perceive_steers_to_portal() {
     std::vector<std::uint32_t> dirty;
     door_open(s.w, s.door, dirty);
     CHECK(sound_field_sync_doors(s.sf, s.w.grid(), s.subMat, &s.door, 1) > 0u);
+    noise_step(nf, kFlightMs);
 
     const vec3 toDoor = wrap_delta3(s.dstPos, s.doorCentre, kWorldExtent);
     const GravityFrame gf = steer_frame_of(nullptr);
@@ -475,7 +479,6 @@ static void test_noise_fades() {
     p.sound = SoundRow::Shot;
     CHECK(noise_publish(f, 0, vec3{20, 20, 2}, p, 0) != 0);
 
-    // The fade is what makes this a field of RECENT noises rather than a log.
     CHECK(noise_step(f, 40) == 0);
     CHECK(f.live() == 1);
     CHECK(noise_step(f, 40) == 0);
@@ -511,6 +514,7 @@ static void test_noise_overflow_keeps_the_gunshot(MacroGrid& grid) {
     CHECK(sid != 0);
     CHECK(f.live() == kNoiseCap);   // it replaced a slot, it did not grow the field
     CHECK(f.dropped == 0);
+    noise_step(f, kFlightMs);
 
     // ...and it is the one a listener hears 20 m away, where no footstep 55 m off reaches.
     SoundEval ev{};
@@ -583,6 +587,7 @@ static void test_noise_hearing_geometry(MacroGrid& grid) {
     const std::uint32_t crateId = noise_publish(h, 0, vec3{40, 40, 2}, crate, 0);
     const std::uint32_t rifleId = noise_publish(h, 0, vec3{62, 40, 2}, rifle, 0);
     CHECK(crateId != 0 && rifleId != 0);
+    noise_step(h, kFlightMs);
     SoundEval pickEv{};
     const Noise* pick =
         sound_loudest_heard(nullptr, grid, nullptr, h, 0, vec3{40, 40, 2}, 1.0f, 0, &pickEv);
@@ -594,6 +599,7 @@ static void test_noise_hearing_geometry(MacroGrid& grid) {
     farCrate.levelDb = 70.0f;
     const std::uint32_t nearId = noise_publish(q, 0, vec3{40, 40, 2}, crate, 0);
     CHECK(noise_publish(q, 0, vec3{62, 40, 2}, farCrate, 0) != 0);
+    noise_step(q, kFlightMs);
     const Noise* nearPick =
         sound_loudest_heard(nullptr, grid, nullptr, q, 0, vec3{40, 40, 2}, 1.0f, 0);
     CHECK(nearPick != nullptr);
@@ -807,6 +813,7 @@ static void test_noise_reaches_velocity_through_the_writer(MacroGrid& grid) {
 
     const NoiseProfile loud = loud_profile();
     CHECK(noise_publish(f, 0, vec3{at.x - 10.0f, at.y, at.z}, loud, 0) != 0);
+    noise_step(f, kFlightMs);
     PerceiveSum sum;
     const std::uint64_t t0 = 4u * kPerceivePeriod;
     for (std::uint64_t t = t0; t < t0 + 4u * kPerceivePeriod; ++t) {
@@ -870,6 +877,7 @@ static void test_noise_passes_the_wall_that_stops_sight(MacroGrid& grid) {
     CHECK(prey != entt::null);
 
     CHECK(noise_publish(f, 0, preyAt, loud_profile(), 0) != 0);
+    noise_step(f, kFlightMs);
 
     const GravityFrame gf0 = steer_frame_of(nullptr);
     const AABB* mBox = reg.valid(m) ? reg.try_get<AABB>(m) : nullptr;

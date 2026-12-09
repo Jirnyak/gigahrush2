@@ -40,6 +40,7 @@ struct SpatialVoice {
     float gain = 1.0f;
     float level = 0.0f;
     float sourceDb = 0.0f;
+    std::uint32_t delaySamples = 0;
     AcousticEval acoustic{};
     std::uint32_t noiseId = 0;
     std::uint32_t serial = 0;

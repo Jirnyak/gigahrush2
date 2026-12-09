@@ -226,6 +226,7 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
         game::Noise n;
         Heard heard;
         float level;
+        std::uint32_t delaySamples;
     };
     Fresh fresh[game::kNoiseCap];
     std::size_t freshCount = 0;
@@ -246,12 +247,17 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
                  f.heard);
             const game::SoundEval& ev = f.heard.ev;
             f.level = f.heard.peak;
+            const float flightS = ev.pathM / game::kSoundSpeedMS -
+                                  static_cast<float>(n.lifeMs - n.ttlMs) * 0.001f;
+            f.delaySamples = flightS > 0.0f
+                                 ? static_cast<std::uint32_t>(flightS * kAudioSampleRate)
+                                 : 0u;
             if (f.level > 0.0f) ++freshCount;
             if (f.level > 0.0f && n.sound != static_cast<std::uint8_t>(game::SoundRow::Step))
                 std::fprintf(stderr,
                              "[ухо] %s: прямо %.1f м, путь %.1f м (%s), источник %.0f дБ, "
                              "у уха 100 Гц %.0f, 500 Гц %.0f, 1 кГц %.0f, 8 кГц %.0f дБ, "
-                             "громкость %.4f, %s\n",
+                             "громкость %.4f, придёт через %.0f мс, %s\n",
                              game::kSoundDefs[n.sound].id, static_cast<double>(direct),
                              static_cast<double>(ev.pathM),
                              ev.viaAir ? "воздух" : (ev.surfaceMassKgM2 > 0.0f ? "стена" : "прямо"),
@@ -261,6 +267,7 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
                              static_cast<double>(game::sound_band_db(ev, 1000.0f)),
                              static_cast<double>(game::sound_band_db(ev, 8000.0f)),
                              static_cast<double>(f.level),
+                             static_cast<double>(f.delaySamples) * 1000.0 / kAudioSampleRate,
                              mixer_.take_count(n.sound) > 0 ? "файл" : "синтез строки");
         }
         lastProcessedNoiseId_ = maxId;
@@ -324,7 +331,8 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
     for (std::size_t k = 0; k < freshCount; ++k) {
         const game::Noise& n = fresh[k].n;
         const int slot = mixer_.play_spatial_sound(n.sound, vec3{n.x, n.y, n.z}, 1.0f,
-                                                   fresh[k].level, n.levelDb, n.id);
+                                                   fresh[k].level, n.levelDb,
+                                                   fresh[k].delaySamples, n.id);
         if (slot >= 0) apply_eval(mixer_.voice(slot), fresh[k].heard);
     }
     mixer_.geiger().set_radiation(dangerSample, 0.0f);

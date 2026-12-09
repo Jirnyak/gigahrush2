@@ -35,6 +35,8 @@ inline constexpr float kBodyBandHz = 500.0f;
 // lowest band of the ear's basis: below the floor here, a wall path is below it everywhere
 inline constexpr float kSoundLowHz = 40.0f;
 inline constexpr float kAcousticLiquidIfaceKgM2 = 650.0f;
+// air at 20 C
+inline constexpr float kSoundSpeedMS = 343.0f;
 
 inline constexpr std::size_t kSoundSpreadNodesCap = 512u;
 inline constexpr std::size_t kSoundSpreadTableCap = 1024u;

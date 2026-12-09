@@ -21,7 +21,7 @@ public:
     void clear_spatial_voices();
 
     int play_spatial_sound(std::uint8_t row, const vec3& pos, float gain, float level,
-                           float sourceDb, std::uint32_t noiseId);
+                           float sourceDb, std::uint32_t delaySamples, std::uint32_t noiseId);
 
     GeigerSynth& geiger() { return geiger_; }
     AmbientDroneSynth& ambient() { return ambient_; }

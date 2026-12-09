@@ -275,7 +275,6 @@ constexpr float kAirO2 = 6.1424e-6f;
 constexpr float kAirN2 = 1.1552e-6f;
 // mass law TL = 20 lg(f m) - 47 dB reaches 0 dB at f m = 10^(47/20) Hz kg/m2
 constexpr float kMassLawZeroHzKgM2 = 223.87211f;
-constexpr float kSoundSpeedMS = 343.0f;
 // a 90-degree turn of a 2 m corridor: two 1 m legs to the apex against their 1.41 m chord
 constexpr float kCornerDetourM = 0.586f;
 // half the Maekawa thin-screen loss: corridor walls reflect part of the shadowed highs past the corner
@@ -1588,6 +1587,10 @@ SoundEval eval_noise_impl(const SoundField& sf, const MacroGrid& grid,
     return out;
 }
 
+float noise_age_s(const Noise& n) noexcept {
+    return static_cast<float>(n.lifeMs - n.ttlMs) * 0.001f;
+}
+
 float listener_db(float levelDb, float hearingMult) noexcept {
     return levelDb + 20.0f * std::log10(hearingMult);
 }
@@ -1656,6 +1659,8 @@ const Noise* sound_loudest_heard(const SoundField* sf, const MacroGrid& grid,
         if (s.layer != wantLayer) continue;
         if (ignoreActor != 0u && s.actor == ignoreActor) continue;
         const float d2 = wrap_dist2(vec3{s.x, s.y, s.z}, pos, kWorldExtent);
+        const float reachM = noise_age_s(s) * kSoundSpeedMS;
+        if (d2 > reachM * reachM) continue;
         const float ub = s.levelDb + multDb - 10.0f * std::log10(std::max(d2, 1.0f));
         if (!(ub > kHearingFloorDb)) continue;
         std::size_t k = nb++;
@@ -1679,6 +1684,7 @@ const Noise* sound_loudest_heard(const SoundField* sf, const MacroGrid& grid,
                 : eval_point_impl(nullptr, grid, subMat, vec3{s.x, s.y, s.z}, pos, sourceDb,
                                   kBodyBandHz, needDb);
         if (!ev.audible || !(ev.heardDb > needDb)) continue;
+        if (ev.pathM > noise_age_s(s) * kSoundSpeedMS) continue;
         best = &s;
         bestEval = ev;
     }

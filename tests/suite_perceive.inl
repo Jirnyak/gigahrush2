@@ -158,7 +158,9 @@ struct Stand {
     }
 
     std::uint32_t publish(const vec3& at, const NoiseProfile& p) {
-        return noise_publish(noise, layer, at, p, kAnon);
+        const std::uint32_t id = noise_publish(noise, layer, at, p, kAnon);
+        noise_step(noise, kFlightMs);
+        return id;
     }
 
     template <class Fn>
@@ -516,6 +518,7 @@ static void test_perceive_all() {
         const vec3 src{10.0f, 10.0f, 2.0f};
         const vec3 ear{20.0f, 10.0f, 2.0f};
         CHECK(noise_publish(f, 0, src, p, kAnon) != 0u);
+        noise_step(f, kFlightMs);
         CHECK(f.slot[0].id != 0u);
         const Noise* deafHeard =
             sound_loudest_heard(nullptr, grid, nullptr, f, 0, ear, 0.0f, kAnon);

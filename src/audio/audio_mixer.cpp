@@ -104,7 +104,8 @@ int AudioMixer::active_voice_count() const {
 }
 
 int AudioMixer::play_spatial_sound(std::uint8_t row, const vec3& pos, float gain,
-                                   float level, float sourceDb, std::uint32_t noiseId) {
+                                   float level, float sourceDb, std::uint32_t delaySamples,
+                                   std::uint32_t noiseId) {
     if (row >= game::kSoundCount || !(gain > 1e-4f)) return -1;
 
     int bestSlot = -1;
@@ -131,6 +132,7 @@ int AudioMixer::play_spatial_sound(std::uint8_t row, const vec3& pos, float gain
     v.gain = gain;
     v.level = level;
     v.sourceDb = sourceDb;
+    v.delaySamples = delaySamples;
     v.noiseId = noiseId;
     v.row = row;
     v.active = true;
@@ -197,7 +199,7 @@ void AudioMixer::render_hop() {
 
     for (int i = 0; i < kMaxSpatialVoices; ++i) {
         SpatialVoice& v = voices_[i];
-        if (!v.active) continue;
+        if (!v.active || v.delaySamples > 0) continue;
         const bool first = v.ageSamples == 0;
         if (v.clip != kNoClip) {
             const std::uint32_t h = v.ageSamples / kBasisHop;
@@ -269,7 +271,7 @@ void AudioMixer::render_hop() {
 
     for (int i = 0; i < kMaxSpatialVoices; ++i) {
         SpatialVoice& v = voices_[i];
-        if (!v.active) continue;
+        if (!v.active || v.delaySamples > 0) continue;
         const bool first = v.ageSamples == 0;
         const int slots =
             v.clip != kNoClip ? kClipSlots : game::kSoundDefs[v.row].partialCount;
@@ -342,6 +344,10 @@ void AudioMixer::render_hop() {
     for (int i = 0; i < kMaxSpatialVoices; ++i) {
         SpatialVoice& v = voices_[i];
         if (!v.active) continue;
+        if (v.delaySamples > 0) {
+            v.delaySamples = v.delaySamples > kBasisHop ? v.delaySamples - kBasisHop : 0u;
+            continue;
+        }
         v.ageSamples += kBasisHop;
         if (v.ageSamples >= v.totalSamples) v.active = false;
     }

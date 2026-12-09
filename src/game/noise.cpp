@@ -44,8 +44,6 @@ std::uint32_t noise_publish(NoiseField& field, LayerId layer, const vec3& pos,
             return 0;
         }
         at = weakest;
-        // The evicted slot was live, so liveCount is about to be re-incremented
-        // for the replacement; net zero. Decrement here so the two paths converge.
         --field.liveCount;
     }
 
