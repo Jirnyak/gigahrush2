@@ -67,9 +67,8 @@ public:
     void set_network_topology(const NetworkTopology& topo);
     bool set_network_node_enabled(std::uint16_t nodeId, bool enabled);
 
-    // Отменить бейк в полёте (флаг; воркер бросает узлы и выходит, step()
-    // выбрасывает мусор). Дешёвая и идемпотентная; start_fresh делает это сам.
     void cancel();
+    const std::atomic<bool>& cancel_flag() const noexcept { return cancel_; }
 
     void start_prebuild(std::function<void()> job);
     bool take_prebuilt() {

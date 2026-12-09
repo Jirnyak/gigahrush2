@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <utility>
 #include <vector>
@@ -16,10 +17,8 @@ namespace giga::game {
 struct BakedLight {
     vec3  pos{0.0f, 0.0f, 0.0f};
     float radiusM = 0.0f;
-    vec3  color{1.0f, 1.0f, 1.0f}; // = альбедо материала: неон светит как покрашен
+    vec3  color{1.0f, 1.0f, 1.0f};
     float intensity = 0.0f;
-    // Устойчивый id компоненты (см. EmitterClusters): по нему статик-таблица
-    // узнаёт «ту же лампу» между пересборками — позиция в матчинге не участвует.
     std::uint32_t id = 0;
 };
 
@@ -60,18 +59,18 @@ struct MobileEmitterField {
 
 inline constexpr std::size_t kMaxMobileLightClusters = 512;
 
-// Полный субвоксельный скан этажа. Зовётся при постройке этажа рядом с
-// refresh_floor_props ([main.cpp]) — и больше НИГДЕ: в кадре поле латается.
-void rebuild_emitter_field(const World& world, EmitterField& f);
+void rebuild_emitter_field(const World& world, EmitterField& f,
+                           const std::atomic<bool>* cancel = nullptr);
 
 bool patch_emitter_field(const World& world, EmitterField& f,
                          const std::uint32_t* dirty, std::size_t n);
 
-std::vector<BakedLight> bake_material_lights(const World& world,
-                                             const EmitterField& f,
-                                             EmitterClusters& c);
+std::vector<BakedLight> bake_material_lights(
+    const World& world, const EmitterField& f, EmitterClusters& c,
+    const std::atomic<bool>* cancel = nullptr);
 
-void rebuild_mobile_emitter_field(const World& world, MobileEmitterField& f);
+void rebuild_mobile_emitter_field(const World& world, MobileEmitterField& f,
+                                  const std::atomic<bool>* cancel = nullptr);
 
 void patch_mobile_emitter_field(const World& world, MobileEmitterField& f,
                                 const std::uint32_t* dirty, std::size_t n);

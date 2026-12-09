@@ -40,6 +40,34 @@ void sync_network_node_states(const NetworkTopology& liveTopo,
                                      liveTopo.nodes[i].enabled != 0u, simTick);
     }
 }
+
+bool bake_zone_nav_cancelable(const FloorRooms& fr, const ClearanceField& oracle,
+                              int size, GravityRegime gravity, ZoneNav& out,
+                              int threads, const std::atomic<bool>& cancel) {
+    out = ZoneNav{};
+    if (cancel.load(std::memory_order_relaxed)) return false;
+    game::bake_zone_partition(fr, oracle, size, gravity, out.part);
+    if (cancel.load(std::memory_order_relaxed)) {
+        out = ZoneNav{};
+        return false;
+    }
+    game::bake_zone_graph(out.part, oracle, size, out.graph, gravity);
+    if (cancel.load(std::memory_order_relaxed)) {
+        out = ZoneNav{};
+        return false;
+    }
+    game::bake_zone_dist(out.graph, out.dist, threads, &cancel);
+    if (cancel.load(std::memory_order_relaxed)) {
+        out = ZoneNav{};
+        return false;
+    }
+    game::bake_zone_flow(out.part, out.graph, oracle, size, gravity, out.flow);
+    if (cancel.load(std::memory_order_relaxed)) {
+        out = ZoneNav{};
+        return false;
+    }
+    return true;
+}
 } // namespace
 
 RebakeScheduler::RebakeScheduler() {
@@ -87,12 +115,11 @@ void RebakeScheduler::sync_shadow() {
 }
 
 void RebakeScheduler::start_light_patch() {
+    cancel_.store(true, std::memory_order_relaxed);
     join_worker();
     discard_pending();
     cancel_.store(false, std::memory_order_relaxed);
 
-    // Тень догоняет мир ДО отъёма списка (sync читает его же); копий мира
-    // на главном потоке больше нет (59.21) — только O(1)-долив.
     const auto tSnap = std::chrono::steady_clock::now();
     sync_shadow();
     snapCopyMs_ = ms_between(tSnap, std::chrono::steady_clock::now());
@@ -109,7 +136,7 @@ void RebakeScheduler::start_light_patch() {
     mode_ = Mode::LightPatch;
     const int threads = rebakeThreads_;
     worker_ = std::thread([this, threads]() {
-        if (shadowGrid_ != nullptr)
+        if (shadowGrid_ != nullptr && !cancel_.load(std::memory_order_relaxed))
             bake_light_visibility_patch(*shadowGrid_, lampsSnap_.data(),
                                         lampsSnap_.size(), carvedSnap_.data(),
                                         carvedSnap_.size(), pendingPatch_,
@@ -313,7 +340,8 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
     mode_ = Mode::Fresh;
     worker_ = std::thread([this]() {
         using clock = std::chrono::steady_clock;
-        if (freshLightAsync_ && shadowGrid_ != nullptr) {
+        if (freshLightAsync_ && shadowGrid_ != nullptr &&
+            !cancel_.load(std::memory_order_relaxed)) {
             std::uint64_t cacheKey = 0;
             double keyMs = 0.0;
             bool cached = false;
@@ -323,10 +351,10 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
                                                lampsSnap_.size(), lightSlotsSnap_);
                 keyMs = ms_between(tKey, clock::now());
             }
-            if (lightCacheLoad_) {
+            if (lightCacheLoad_ && !cancel_.load(std::memory_order_relaxed)) {
                 const auto tLoad = clock::now();
                 cached = lightCacheLoad_(cacheKey, pendingLight_);
-                if (cached)
+                if (cached && !cancel_.load(std::memory_order_relaxed))
                     std::fprintf(
                         stderr,
                         "[lightvis] floor %d CACHED worker: %u lamps -> %u "
@@ -336,13 +364,12 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
                         pendingLight_.litCells, pendingLight_.rMaxM, keyMs,
                         ms_between(tLoad, clock::now()));
             }
-            if (!cached) {
+            if (!cached && !cancel_.load(std::memory_order_relaxed)) {
                 bake_light_visibility(*shadowGrid_, lampsSnap_.data(),
                                       lampsSnap_.size(), lightSlotsSnap_,
                                       pendingLight_, /*threads=*/0, &cancel_);
                 if (!cancel_.load(std::memory_order_relaxed)) {
                     freshLightBaked_ = true;
-                    // Отменённый бейк — мусор по контракту, в кэш не едет.
                     if (lightCacheStore_)
                         lightCacheStore_(cacheKey, pendingLight_);
                     std::fprintf(
@@ -364,9 +391,10 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
                                  light_vis_fnv(pendingLight_)));
         }
         const auto t0 = clock::now();
-        if (haveZones_)
-            game::bake_zone_nav(snapRooms_, snapClear_, kBodyClearanceSub,
-                                snapGravity_, zonesPending_, /*threads=*/0);
+        if (haveZones_ && !cancel_.load(std::memory_order_relaxed))
+            bake_zone_nav_cancelable(snapRooms_, snapClear_, kBodyClearanceSub,
+                                     snapGravity_, zonesPending_, /*threads=*/0,
+                                     cancel_);
         const auto t1 = clock::now();
         if (!cancel_.load(std::memory_order_relaxed))
             pendingZonesMs_ = ms_between(t0, t1);
@@ -387,7 +415,6 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
         const auto tn1 = clock::now();
         if (!cancel_.load(std::memory_order_relaxed))
             pendingNetworkMs_ = ms_between(tn0, tn1);
-        // release: main прочтёт готовые pending_* после acquire в step().
         exited_.store(true, std::memory_order_release);
     });
 }
@@ -399,18 +426,17 @@ void RebakeScheduler::start_prebuild(std::function<void()> job) {
     discard_pending();
     prebuiltPending_ = false;
 
-    // Живая сторона ЭТОГО этажа не трогается ничем: ни графа, ни тени, ни
-    // карв-долга — источник живёт по stale до самого свапа поездки.
     running_ = true;
     mode_ = Mode::Prebuild;
     worker_ = std::thread([this, job = std::move(job)]() {
-        job();
+        if (!cancel_.load(std::memory_order_relaxed)) job();
         exited_.store(true, std::memory_order_release);
     });
 }
 
 void RebakeScheduler::start_rebake(std::uint64_t simTick) {
-    join_worker(); // не бежит (running_ проверен вызывающим) — страховка
+    cancel_.store(true, std::memory_order_relaxed);
+    join_worker();
     discard_pending();
     cancel_.store(false, std::memory_order_relaxed);
 
@@ -419,7 +445,6 @@ void RebakeScheduler::start_rebake(std::uint64_t simTick) {
     else doorsSnap_ = Doors{};
     if (haveNetwork_) networkTopoWorkerSnap_ = networkTopoSnap_;
     else networkTopoWorkerSnap_.clear();
-    // Тень догоняет мир O(1)-доливом — копия 134 МиБ мертва (59.21).
     const auto tSnap = std::chrono::steady_clock::now();
     sync_shadow();
     snapCopyMs_ = ms_between(tSnap, std::chrono::steady_clock::now());
@@ -435,7 +460,7 @@ void RebakeScheduler::start_rebake(std::uint64_t simTick) {
         haveDirty_ && simTick - firstDirtyTick_ >= kRebakeDeadlineTicks;
     cycleLightFull_ = (lightTableGen_ != lightTableBakedGen_) || overdue;
     lightTableGenSnap_ = lightTableGen_;
-    lightTableTagSnap_ = lightTableTag_; // состав, который бейк УВИДИТ
+    lightTableTagSnap_ = lightTableTag_;
     if (!cycleLightFull_ && carvedSnap_.empty())
         lightSwapped_ = true;
     snapGen_ = worldGen_;
@@ -447,35 +472,36 @@ void RebakeScheduler::start_rebake(std::uint64_t simTick) {
     const int number = floorNumber_;
     worker_ = std::thread([this, threads, number]() {
         using clock = std::chrono::steady_clock;
-        if (shadowGrid_ != nullptr && cycleLightFull_) {
-            bake_light_visibility(*shadowGrid_, lampsSnap_.data(),
-                                  lampsSnap_.size(), lightSlotsSnap_,
-                                  pendingLight_, threads, &cancel_);
-            if (!cancel_.load(std::memory_order_relaxed)) {
-                std::fprintf(
-                    stderr,
-                    "[lightvis] floor %d gen %llu rebaked FULL: %u lamps -> "
-                    "%u lit cells (overflow %u) in %.0f ms @ %d threads\n",
-                    number, static_cast<unsigned long long>(snapGen_),
-                    pendingLight_.lampCount, pendingLight_.litCells,
-                    pendingLight_.overflowCells, pendingLight_.bakeMs,
-                    threads);
-                lightDone_.store(true, std::memory_order_release);
+        if (shadowGrid_ != nullptr && !cancel_.load(std::memory_order_relaxed)) {
+            if (cycleLightFull_) {
+                bake_light_visibility(*shadowGrid_, lampsSnap_.data(),
+                                      lampsSnap_.size(), lightSlotsSnap_,
+                                      pendingLight_, threads, &cancel_);
+                if (!cancel_.load(std::memory_order_relaxed)) {
+                    std::fprintf(
+                        stderr,
+                        "[lightvis] floor %d gen %llu rebaked FULL: %u lamps -> "
+                        "%u lit cells (overflow %u) in %.0f ms @ %d threads\n",
+                        number, static_cast<unsigned long long>(snapGen_),
+                        pendingLight_.lampCount, pendingLight_.litCells,
+                        pendingLight_.overflowCells, pendingLight_.bakeMs,
+                        threads);
+                    lightDone_.store(true, std::memory_order_release);
+                }
+            } else if (!carvedSnap_.empty()) {
+                bake_light_visibility_patch(*shadowGrid_, lampsSnap_.data(),
+                                            lampsSnap_.size(), carvedSnap_.data(),
+                                            carvedSnap_.size(), pendingPatch_,
+                                            threads, &cancel_);
+                if (!cancel_.load(std::memory_order_relaxed))
+                    lightDone_.store(true, std::memory_order_release);
             }
-        } else if (shadowGrid_ != nullptr && !carvedSnap_.empty()) {
-            // Таблица не менялась — долг цикла закрывает дельта-патч
-            // (та же гарантия покрытия при в разы меньшей работе).
-            bake_light_visibility_patch(*shadowGrid_, lampsSnap_.data(),
-                                        lampsSnap_.size(), carvedSnap_.data(),
-                                        carvedSnap_.size(), pendingPatch_,
-                                        threads, &cancel_);
-            if (!cancel_.load(std::memory_order_relaxed))
-                lightDone_.store(true, std::memory_order_release);
         }
         const auto t0 = clock::now();
-        if (haveZones_)
-            game::bake_zone_nav(snapRooms_, snapClear_, kBodyClearanceSub,
-                                snapGravity_, zonesPending_, threads);
+        if (haveZones_ && !cancel_.load(std::memory_order_relaxed))
+            bake_zone_nav_cancelable(snapRooms_, snapClear_, kBodyClearanceSub,
+                                     snapGravity_, zonesPending_, threads,
+                                     cancel_);
         const auto t1 = clock::now();
         if (!cancel_.load(std::memory_order_relaxed)) {
             pendingZonesMs_ = ms_between(t0, t1);

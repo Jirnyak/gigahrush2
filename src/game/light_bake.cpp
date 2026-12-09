@@ -157,12 +157,12 @@ struct SubLookup {
         return best;
     }
 
-    // Материал атома, про который поле уже сказало «светит» (бит emitMask).
     CellType emitting_atom_mat(std::uint32_t cellIdx, int bit) const {
         const std::uint32_t pg =
             pageTab ? pageTab[cellIdx] : SubField<CellType>::kNoPage;
         if (pg == SubField<CellType>::kNoPage) return types[cellIdx];
-        return pages[static_cast<std::size_t>(pg) * kSubVoxels + bit];
+        return pages[static_cast<std::size_t>(pg) * kSubVoxels +
+                     static_cast<std::size_t>(bit)];
     }
 };
 
@@ -174,16 +174,13 @@ BakedLight make_cluster_light(CellType mat, std::uint32_t atomCount,
                               std::int64_t sumX, std::int64_t sumY,
                               std::int64_t sumZ, int loX, int loY, int loZ,
                               int hiX, int hiY, int hiZ, std::uint32_t id) {
+    if (atomCount == 0u) return BakedLight{};
     const float invN = 1.0f / static_cast<float>(atomCount);
-    // Центр атома: (i + 0.5) * kVoxelSize; координаты неврапнутые —
-    // add_light/wrap_nearest свернут к ближайшему образу сами.
     BakedLight l;
     l.pos = vec3{
         (static_cast<float>(sumX) * invN + 0.5f) * kVoxelSize,
         (static_cast<float>(sumY) * invN + 0.5f) * kVoxelSize,
         (static_cast<float>(sumZ) * invN + 0.5f) * kVoxelSize};
-    // Радиус = табличный + полудиагональ кластера: длинная полоса
-    // неона освещает весь свой пролёт, а не пятно у центроида.
     const vec3 half{
         (static_cast<float>(hiX - loX) + 1.0f) * 0.5f * kVoxelSize,
         (static_cast<float>(hiY - loY) + 1.0f) * 0.5f * kVoxelSize,
@@ -195,7 +192,7 @@ BakedLight make_cluster_light(CellType mat, std::uint32_t atomCount,
     l.radiusM = tableR + halfDiag;
     l.color = display_to_linear(vec3{kMatAlbedoR[mat], kMatAlbedoG[mat], kMatAlbedoB[mat]});
     const float r1 = tableR + std::sqrt(3.0f) * (kCellSize * 0.5f);
-    const float rr = r1 / l.radiusM;
+    const float rr = l.radiusM > 1e-6f ? (r1 / l.radiusM) : 0.0f;
     l.intensity = static_cast<float>(kMatLightIntensityE3[mat]) * 0.001f *
                   (static_cast<float>(atomCount) /
                    static_cast<float>(kSubVoxels)) *
@@ -206,24 +203,45 @@ BakedLight make_cluster_light(CellType mat, std::uint32_t atomCount,
 
 } // namespace
 
-void rebuild_emitter_field(const World& world, EmitterField& f) {
+void rebuild_emitter_field(const World& world, EmitterField& f,
+                           const std::atomic<bool>* cancel) {
     const auto t0 = std::chrono::steady_clock::now();
+    if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
+        f.mat.clear();
+        f.cells.clear();
+        f.emitMask.clear();
+        return;
+    }
     const SubLookup sub(world);
     f.mat.assign(kMacroCells, 0);
     f.cells.clear();
     f.emitMask.clear();
     {
         CellType* mat = f.mat.data();
-        // Параллельно пишется лишь f.mat, каждый — свой элемент; лист ниже подряд: его ищут lower_bound
         constexpr int kSlice = kMacroDim * kMacroDim;
-        parallel_for(kMacroDim, [&sub, mat](int z) {
+        parallel_for(kMacroDim, [&sub, mat, cancel](int z) {
+            if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
+                return;
             const std::size_t lo = static_cast<std::size_t>(z) * kSlice;
             for (std::size_t i = lo; i < lo + kSlice; ++i)
                 mat[i] = sub.emitting_scan(static_cast<std::uint32_t>(i),
                                            nullptr);
         });
     }
+    if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
+        f.mat.clear();
+        f.cells.clear();
+        f.emitMask.clear();
+        return;
+    }
     for (std::uint32_t idx = 0; idx < kMacroCells; ++idx) {
+        if ((idx & 4095u) == 0u && cancel != nullptr &&
+            cancel->load(std::memory_order_relaxed)) {
+            f.mat.clear();
+            f.cells.clear();
+            f.emitMask.clear();
+            return;
+        }
         if (f.mat[idx] == 0) continue;
         SubMask m;
         sub.emitting_scan(idx, &m);
@@ -280,19 +298,19 @@ bool patch_emitter_field(const World& world, EmitterField& f,
     return changed;
 }
 
-std::vector<BakedLight> bake_material_lights(const World& world,
-                                             const EmitterField& f,
-                                             EmitterClusters& c) {
+std::vector<BakedLight> bake_material_lights(
+    const World& world, const EmitterField& f, EmitterClusters& c,
+    const std::atomic<bool>* cancel) {
     const auto t0 = std::chrono::steady_clock::now();
     std::vector<BakedLight> out;
+    if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
+        return out;
     if (f.cells.empty()) {
         c.atomOwner.clear();
         return out;
     }
     const SubLookup sub(world);
 
-    // Позиция ячейки в списке светоячеек поля; -1 — в ячейке нет светящихся
-    // атомов, а компонента состоит только из них.
     const auto cell_pos = [&f](std::uint32_t idx) -> std::ptrdiff_t {
         const auto it = std::lower_bound(f.cells.begin(), f.cells.end(), idx);
         if (it == f.cells.end() || *it != idx) return -1;
@@ -301,19 +319,21 @@ std::vector<BakedLight> bake_material_lights(const World& world,
 
     struct Comp {
         CellType t = 0;
-        std::vector<std::uint32_t> atoms; // врапнутые atom_index
-        std::int64_t sx = 0, sy = 0, sz = 0; // суммы неврапнутых координат
-        ivec3 lo{0, 0, 0}, hi{0, 0, 0};      // бокс неврапнутый
+        std::vector<std::uint32_t> atoms;
+        std::int64_t sx = 0, sy = 0, sz = 0;
+        ivec3 lo{0, 0, 0}, hi{0, 0, 0};
         std::uint32_t id = 0;
     };
     std::vector<Comp> comps;
     std::vector<SubMask> visited(f.cells.size());
-    std::vector<ivec3> open; // стек неврапнутых координат атомов
+    std::vector<ivec3> open;
 
     for (std::size_t k = 0; k < f.cells.size(); ++k) {
+        if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
+            return out;
         const std::uint32_t idx = f.cells[k];
-        const int cx = static_cast<int>(idx & (kMacroDim - 1));
-        const int cy = static_cast<int>((idx >> 7) & (kMacroDim - 1));
+        const int cx = static_cast<int>(idx & static_cast<std::uint32_t>(kMacroDim - 1));
+        const int cy = static_cast<int>((idx >> 7) & static_cast<std::uint32_t>(kMacroDim - 1));
         const int cz = static_cast<int>(idx >> 14);
         for (int bit = 0; bit < kSubVoxels; ++bit) {
             if (!f.emitMask[k].test(bit)) continue;
@@ -348,13 +368,14 @@ std::vector<BakedLight> bake_material_lights(const World& world,
                         wx / kSubDim, wy / kSubDim, wz / kSubDim);
                     const std::ptrdiff_t np = cell_pos(nIdx);
                     if (np < 0) continue;
+                    const std::size_t npu = static_cast<std::size_t>(np);
                     const int nBit = sub_bit(wx & (kSubDim - 1),
                                              wy & (kSubDim - 1),
                                              wz & (kSubDim - 1));
-                    if (!f.emitMask[np].test(nBit)) continue;
-                    if (visited[np].test(nBit)) continue;
+                    if (!f.emitMask[npu].test(nBit)) continue;
+                    if (visited[npu].test(nBit)) continue;
                     if (sub.emitting_atom_mat(nIdx, nBit) != comp.t) continue;
-                    visited[np].set(nBit);
+                    visited[npu].set(nBit);
                     open.push_back(nb);
                     comp.atoms.push_back(atom_index(wx, wy, wz));
                     comp.sx += nb.x; comp.sy += nb.y; comp.sz += nb.z;
@@ -369,6 +390,8 @@ std::vector<BakedLight> bake_material_lights(const World& world,
             comps.push_back(std::move(comp));
         }
     }
+    if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
+        return out;
 
     // НАСЛЕДОВАНИЕ ID ЧЕРЕЗ СВЯЗНОСТЬ. Все светящиеся атомы нового бейка,
     // отсортированные для поиска.
@@ -419,7 +442,14 @@ std::vector<BakedLight> bake_material_lights(const World& world,
     return out;
 }
 
-void rebuild_mobile_emitter_field(const World& world, MobileEmitterField& f) {
+void rebuild_mobile_emitter_field(const World& world, MobileEmitterField& f,
+                                  const std::atomic<bool>* cancel) {
+    if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
+        f.mat.clear();
+        f.slotOf.clear();
+        f.cells.clear();
+        return;
+    }
     const SubLookup sub(world);
     f.mat.assign(kMacroCells, 0);
     f.slotOf.assign(kMacroCells, MobileEmitterField::kNoSlot);
@@ -429,14 +459,29 @@ void rebuild_mobile_emitter_field(const World& world, MobileEmitterField& f) {
     {
         CellType* mat = f.mat.data();
         constexpr int kSlice = kMacroDim * kMacroDim;
-        parallel_for(kMacroDim, [&sub, mat](int z) {
+        parallel_for(kMacroDim, [&sub, mat, cancel](int z) {
+            if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
+                return;
             const std::size_t lo = static_cast<std::size_t>(z) * kSlice;
             for (std::size_t i = lo; i < lo + kSlice; ++i)
                 mat[i] =
                     sub.mobile_scan(static_cast<std::uint32_t>(i), nullptr);
         });
     }
+    if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
+        f.mat.clear();
+        f.slotOf.clear();
+        f.cells.clear();
+        return;
+    }
     for (std::uint32_t idx = 0; idx < kMacroCells; ++idx) {
+        if ((idx & 4095u) == 0u && cancel != nullptr &&
+            cancel->load(std::memory_order_relaxed)) {
+            f.mat.clear();
+            f.slotOf.clear();
+            f.cells.clear();
+            return;
+        }
         if (f.mat[idx] == 0) continue;
         MobileEmitterCell info;
         if (sub.mobile_scan(idx, &info) == 0) {

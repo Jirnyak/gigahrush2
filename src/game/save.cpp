@@ -491,6 +491,10 @@ bool read_item_dict(const std::uint8_t* p, std::size_t n,
         for (std::uint8_t k = 0; k < len; ++k) {
             std::uint8_t ch = 0u;
             dr.u8(ch);
+            if (ch == 0u) {
+                err = SaveError::ItemTableChanged;
+                return false;
+            }
             buf[k] = static_cast<char>(ch);
         }
         if (!dr.ok()) {
@@ -1003,6 +1007,8 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     }
 
     sanitize_needs(tmp.player.clock);
+    tmp.player.clock.seeded = tmp.player.clock.seeded ? 1u : 0u;
+    tmp.hasRanged = tmp.hasRanged ? 1u : 0u;
     sanitize_inventory(tmp.player.inv, "player.inv");
     sanitize_equipped(tmp.player.eq, tmp.player.inv);
     if (tmp.player.cx >= kMacroDim || tmp.player.cy >= kMacroDim ||
@@ -1050,6 +1056,7 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
                          i, static_cast<unsigned>(item_bits(w.item)));
             w.item = kInvalidItem;
         }
+        w.applied = w.applied ? 1u : 0u;
     }
     if (tmp.samosbor.phase >= static_cast<std::uint8_t>(SamosborPhase::Count)) {
         std::fprintf(stderr,
@@ -1717,10 +1724,32 @@ void write_sub_page_rle(Writer& wr, const CellType* pg) {
     }
 }
 
+inline bool grid_cell_coords(std::size_t ci, int& x, int& y, int& z) {
+    if (ci >= kMacroCells) return false;
+    x = static_cast<int>(ci & static_cast<std::size_t>(kMacroDim - 1));
+    y = static_cast<int>((ci >> 7) & static_cast<std::size_t>(kMacroDim - 1));
+    z = static_cast<int>((ci >> 14) & static_cast<std::size_t>(kMacroDim - 1));
+    return true;
+}
+
+inline bool grid_write_cell(MacroGrid& grid, std::size_t ci, CellType t) {
+    int x = 0, y = 0, z = 0;
+    if (!grid_cell_coords(ci, x, y, z)) return false;
+    grid.set_cell(x, y, z, t);
+    return true;
+}
+
+inline SubMask* grid_mask_checked(MacroGrid& grid, std::size_t ci) {
+    int x = 0, y = 0, z = 0;
+    if (!grid_cell_coords(ci, x, y, z)) return nullptr;
+    return &grid.mask(x, y, z);
+}
+
 bool validate_sub_page_rle(Reader& r) {
     std::uint16_t runs = 0;
     r.u16(runs);
-    if (!r.ok()) return false;
+    if (!r.ok() || runs == 0u || runs > static_cast<std::uint16_t>(kSubVoxels))
+        return false;
     int at = 0;
     for (std::uint16_t k = 0; k < runs && r.ok(); ++k) {
         std::uint16_t v = 0, len = 0;
@@ -1743,12 +1772,15 @@ bool validate_sub_page_rle(Reader& r) {
 bool read_sub_page_rle(Reader& r, CellType* pg, const SubMask& pm) {
     std::uint16_t runs = 0;
     r.u16(runs);
+    if (!r.ok() || runs == 0u || runs > static_cast<std::uint16_t>(kSubVoxels))
+        return false;
     int at = 0;
     for (std::uint16_t k = 0; k < runs && r.ok(); ++k) {
         std::uint16_t v = 0, len = 0;
         r.u16(v);
         r.u16(len);
-        if (len == 0 || len > static_cast<std::uint16_t>(kSubVoxels - at))
+        if (v >= kMatCount || len == 0 ||
+            len > static_cast<std::uint16_t>(kSubVoxels - at))
             return false;
         for (std::uint16_t q = 0; q < len; ++q) pg[at++] = v;
     }
@@ -1811,6 +1843,9 @@ bool validate_stain_pages(Reader& r) {
         prevCi = cell;
         std::uint16_t runs = 0;
         r.u16(runs);
+        if (!r.ok() || runs == 0u ||
+            runs > static_cast<std::uint16_t>(kSubVoxels))
+            return false;
         int at = 0;
         for (std::uint16_t k = 0; k < runs && r.ok(); ++k) {
             std::uint8_t cr = 0, cg = 0, cb = 0;
@@ -1844,13 +1879,18 @@ bool apply_stain_pages(Reader& r, World& w) {
     SubField<StainRGB>& stains =
         w.subfields().get_or_create<StainRGB>(kStainFieldName);
     stains.reserve_pages(stainCount);
+    std::uint32_t prevCi = 0;
     for (std::uint32_t p = 0; p < stainCount && r.ok(); ++p) {
         std::uint32_t cell = 0;
         r.u32(cell);
-        if (cell >= kMacroCells) return false;
+        if (cell >= kMacroCells || (p > 0u && cell <= prevCi)) return false;
+        prevCi = cell;
         StainRGB* pg = stains.ensure_page(cell, StainRGB{});
         std::uint16_t runs = 0;
         r.u16(runs);
+        if (!r.ok() || runs == 0u ||
+            runs > static_cast<std::uint16_t>(kSubVoxels))
+            return false;
         int at = 0;
         for (std::uint16_t k = 0; k < runs && r.ok(); ++k) {
             StainRGB c{};
@@ -1883,6 +1923,7 @@ bool validate_snapshot_blob(const std::uint8_t* bytes, std::size_t n,
     if (mode == kSnapModeFull) {
         std::uint32_t typeRuns = 0;
         r.u32(typeRuns);
+        if (!r.ok() || typeRuns == 0u || typeRuns > kMacroCells) return false;
         std::size_t at = 0;
         for (std::uint32_t k = 0; k < typeRuns && r.ok(); ++k) {
             std::uint16_t v = 0;
@@ -1896,13 +1937,14 @@ bool validate_snapshot_blob(const std::uint8_t* bytes, std::size_t n,
                              static_cast<unsigned>(kMatCount));
                 return false;
             }
-            if (len > kMacroCells - at) return false;
+            if (len == 0u || len > kMacroCells - at) return false;
             at += len;
         }
         if (!r.ok() || at != kMacroCells) return false;
 
         std::uint32_t stateRuns = 0;
         r.u32(stateRuns);
+        if (!r.ok() || stateRuns == 0u || stateRuns > kMacroCells) return false;
         std::size_t mixedCountExpected = 0;
         at = 0;
         for (std::uint32_t k = 0; k < stateRuns && r.ok(); ++k) {
@@ -1910,7 +1952,7 @@ bool validate_snapshot_blob(const std::uint8_t* bytes, std::size_t n,
             std::uint32_t len = 0;
             r.u8(s);
             r.u32(len);
-            if (s > 2u || len > kMacroCells - at) return false;
+            if (s > 2u || len == 0u || len > kMacroCells - at) return false;
             if (s == 2u) mixedCountExpected += len;
             at += len;
         }
@@ -2186,8 +2228,7 @@ bool apply_floor_snapshot(World& w, const std::uint8_t* bytes, std::size_t n,
 
     if (mode == kSnapModeDelta) {
         if (baseline != &w) {
-            w.grid().types_mut() = baseline->grid().types();
-            w.grid().masks_mut() = baseline->grid().masks();
+            w.grid() = baseline->grid();
             SubField<CellType>& dstMats =
                 w.subfields().get_or_create<CellType>(kSubMaterialName);
             if (const SubField<CellType>* srcMats =
@@ -2197,18 +2238,19 @@ bool apply_floor_snapshot(World& w, const std::uint8_t* bytes, std::size_t n,
                 dstMats.clear();
             }
         }
-        std::vector<CellType>& types = w.grid().types_mut();
-        std::vector<SubMask>& masks = w.grid().masks_mut();
+        MacroGrid& grid = w.grid();
         SubField<CellType>& mats =
             w.subfields().get_or_create<CellType>(kSubMaterialName);
 
         std::uint32_t deltaCount = 0;
         r.u32(deltaCount);
+        if (!r.ok() || deltaCount > kMacroCells) return false;
         for (std::uint32_t d = 0; d < deltaCount && r.ok(); ++d) {
             std::uint32_t cell = 0;
             std::uint8_t flags = 0;
             r.u32(cell);
             r.u8(flags);
+            if (!r.ok() || cell >= kMacroCells) return false;
             const std::uint8_t maskMode =
                 static_cast<std::uint8_t>((flags & kDeltaMaskField) >>
                                           kDeltaMaskShift);
@@ -2219,47 +2261,51 @@ bool apply_floor_snapshot(World& w, const std::uint8_t* bytes, std::size_t n,
             if (flags & kDeltaTypeBit) {
                 std::uint16_t v = 0;
                 r.u16(v);
-                types[cell] = v;
+                if (v >= kMatCount || !grid_write_cell(grid, cell, v))
+                    return false;
             }
+            SubMask* m = grid_mask_checked(grid, cell);
+            if (!m) return false;
             if (maskMode == kDeltaMaskEmpty) {
-                masks[cell].clear_all();
+                m->clear_all();
             } else if (maskMode == kDeltaMaskFull) {
-                masks[cell].set_all();
+                m->set_all();
             } else if (maskMode == kDeltaMaskMixed) {
                 for (std::size_t k2 = 0; k2 < kSubMaskWords; ++k2)
-                    r.u64(masks[cell].words[k2]);
+                    r.u64(m->words[k2]);
             }
             if (pageMode == kDeltaPageDrop) {
                 mats.drop_page(cell);
             } else if (pageMode == kDeltaPageSet) {
-                CellType* pg = mats.ensure_page(cell, types[cell]);
-                if (!read_sub_page_rle(r, pg, masks[cell])) return false;
+                CellType* pg = mats.ensure_page(cell, grid.types()[cell]);
+                if (!read_sub_page_rle(r, pg, *m)) return false;
             }
         }
         if (!apply_stain_pages(r, w)) return false;
         return r.ok() && r.at() == n;
     }
 
-    // mode == kSnapModeFull
-    std::vector<CellType>& types = w.grid().types_mut();
-    std::vector<SubMask>& masks = w.grid().masks_mut();
+    MacroGrid& grid = w.grid();
 
     std::uint32_t typeRuns = 0;
     r.u32(typeRuns);
+    if (!r.ok() || typeRuns == 0u || typeRuns > kMacroCells) return false;
     std::size_t at = 0;
     for (std::uint32_t k2 = 0; k2 < typeRuns && r.ok(); ++k2) {
         std::uint16_t v = 0;
         std::uint32_t len = 0;
         r.u16(v);
         r.u32(len);
-        if (len > kMacroCells - at) return false;
-        for (std::uint32_t j = 0; j < len; ++j) types[at + j] = v;
+        if (v >= kMatCount || len == 0u || len > kMacroCells - at) return false;
+        for (std::uint32_t j = 0; j < len; ++j)
+            if (!grid_write_cell(grid, at + j, v)) return false;
         at += len;
     }
     if (!r.ok() || at != kMacroCells) return false;
 
     std::uint32_t stateRuns = 0;
     r.u32(stateRuns);
+    if (!r.ok() || stateRuns == 0u || stateRuns > kMacroCells) return false;
     std::vector<std::uint32_t> mixedCells;
     at = 0;
     for (std::uint32_t k2 = 0; k2 < stateRuns && r.ok(); ++k2) {
@@ -2267,10 +2313,12 @@ bool apply_floor_snapshot(World& w, const std::uint8_t* bytes, std::size_t n,
         std::uint32_t len = 0;
         r.u8(s);
         r.u32(len);
-        if (s > 2u || len > kMacroCells - at) return false;
+        if (s > 2u || len == 0u || len > kMacroCells - at) return false;
         for (std::uint32_t j = 0; j < len; ++j) {
-            if (s == 0u) masks[at + j].clear_all();
-            else if (s == 1u) masks[at + j].set_all();
+            SubMask* m = grid_mask_checked(grid, at + j);
+            if (!m) return false;
+            if (s == 0u) m->clear_all();
+            else if (s == 1u) m->set_all();
             else mixedCells.push_back(static_cast<std::uint32_t>(at + j));
         }
         at += len;
@@ -2279,20 +2327,25 @@ bool apply_floor_snapshot(World& w, const std::uint8_t* bytes, std::size_t n,
 
     std::uint32_t mixedCount = 0;
     r.u32(mixedCount);
-    if (mixedCount != mixedCells.size()) return false;
+    if (!r.ok() || mixedCount != mixedCells.size()) return false;
     for (std::uint32_t mc : mixedCells) {
+        SubMask* m = grid_mask_checked(grid, mc);
+        if (!m) return false;
         for (std::size_t k2 = 0; k2 < kSubMaskWords; ++k2)
-            r.u64(masks[mc].words[k2]);
-        if (masks[mc].empty() || masks[mc].full()) return false;
+            r.u64(m->words[k2]);
+        if (m->empty() || m->full()) return false;
     }
     if (!r.ok()) return false;
 
     std::uint32_t pageCount = 0;
     r.u32(pageCount);
+    if (!r.ok() || pageCount > kMacroCells) return false;
     SubField<CellType>& mats =
         w.subfields().get_or_create<CellType>(kSubMaterialName);
     mats.clear();
     mats.reserve_pages(pageCount);
+    const std::vector<CellType>& types = grid.types();
+    const std::vector<SubMask>& masks = grid.masks();
     for (std::uint32_t p = 0; p < pageCount && r.ok(); ++p) {
         std::uint32_t cell = 0;
         r.u32(cell);
@@ -2500,8 +2553,8 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
         d.rep = static_cast<std::int16_t>(repU);
     }
 
-    // Геометрия — остаток blob. Валидируем весь поток до касания w (атомарность отказа)
     const std::size_t geoOff = blobBytes - left;
+    if (!br.ok() || br.at() != geoOff) return fail(SaveError::SizeMismatch);
     std::int32_t snapFloor = 0;
     std::uint8_t mode = 0;
     if (!validate_snapshot_blob(p + geoOff, left, &snapFloor, &mode))

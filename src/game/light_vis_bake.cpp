@@ -39,11 +39,10 @@ bool light_ray_passes(const MacroGrid& grid, const vec3& from, const vec3& to,
     vec3 rd{to.x - from.x, to.y - from.y, to.z - from.z};
     const float len = std::sqrt(rd.x * rd.x + rd.y * rd.y + rd.z * rd.z);
     const float dist = len - stopShortM;
-    if (dist <= 1e-6f) return true;
+    if (!(len > 1e-6f) || dist <= 1e-6f) return true;
     const vec3 dir{rd.x / len, rd.y / len, rd.z / len};
     const vec3 end{from.x + dir.x * dist, from.y + dir.y * dist,
                    from.z + dir.z * dist};
-    // Клетка лампы — проходима принудительно (вывод в шапке .h).
     const int lampC[3] = {wrap_macro(static_cast<int>(std::floor(from.x / kCellSize))),
                           wrap_macro(static_cast<int>(std::floor(from.y / kCellSize))),
                           wrap_macro(static_cast<int>(std::floor(from.z / kCellSize)))};
@@ -71,19 +70,19 @@ namespace {
 
 void rays_one_lamp(const MacroGrid& grid, const LightVisLamp& lamp,
                    std::uint32_t lampId, RayScratch& sc,
-                   std::vector<LampCellHit>& out) {
+                   std::vector<LampCellHit>& out,
+                   const std::atomic<bool>* cancel = nullptr) {
     const float R = lamp.radiusM;
-    if (R <= 0.0f) return;
+    if (!(R > 0.0f)) return;
+    if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) return;
 
-    // Бокс клеток светосетки вокруг клетки лампы: кандидаты — score <= 1
-    // (AABB клетки в радиусе R); +1 — поле под дилатацию.
     const int lc[3] = {
         static_cast<int>(std::floor(lamp.pos.x / kLightVisCellM)),
         static_cast<int>(std::floor(lamp.pos.y / kLightVisCellM)),
         static_cast<int>(std::floor(lamp.pos.z / kLightVisCellM))};
     const int br = static_cast<int>(std::ceil(R / kLightVisCellM)) + 1;
     const int side = 2 * br + 1;
-    const int cside = side + 1; // решётка углов
+    const int cside = side + 1;
     sc.reached.assign(static_cast<std::size_t>(side) * side * side, 0);
     sc.corner.assign(static_cast<std::size_t>(cside) * cside * cside, 0);
 
@@ -97,28 +96,26 @@ void rays_one_lamp(const MacroGrid& grid, const LightVisLamp& lamp,
                                static_cast<std::size_t>(gy) * cside +
                                static_cast<std::size_t>(gz) * cside * cside;
         if (sc.corner[gi] == 0) {
-            const vec3 p{(lc[0] - br + gx) * kLightVisCellM,
-                         (lc[1] - br + gy) * kLightVisCellM,
-                         (lc[2] - br + gz) * kLightVisCellM};
-            // Гасим луч за 5 см до угла: угол лежит на границе восьми клеток
-            // и «своей» не имеет — судим только путь до него.
+            const vec3 p{static_cast<float>(lc[0] - br + gx) * kLightVisCellM,
+                         static_cast<float>(lc[1] - br + gy) * kLightVisCellM,
+                         static_cast<float>(lc[2] - br + gz) * kLightVisCellM};
             sc.corner[gi] =
                 light_ray_passes(grid, lamp.pos, p, 0.05f) ? 1 : 2;
         }
         return sc.corner[gi] == 1;
     };
 
-    for (int dz = -br; dz <= br; ++dz)
+    for (int dz = -br; dz <= br; ++dz) {
+        if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
+            return;
         for (int dy = -br; dy <= br; ++dy)
             for (int dx = -br; dx <= br; ++dx) {
                 const int cx = lc[0] + dx, cy = lc[1] + dy, cz = lc[2] + dz;
                 if (light_cell_score(lamp.pos, R, cx, cy, cz) > 1.0f)
                     continue;
-                // Центр — полный луч (клетка точки судится, как в референсе
-                // оракула); углы — мемоизированные.
-                const vec3 cpt{(cx + 0.5f) * kLightVisCellM,
-                               (cy + 0.5f) * kLightVisCellM,
-                               (cz + 0.5f) * kLightVisCellM};
+                const vec3 cpt{(static_cast<float>(cx) + 0.5f) * kLightVisCellM,
+                               (static_cast<float>(cy) + 0.5f) * kLightVisCellM,
+                               (static_cast<float>(cz) + 0.5f) * kLightVisCellM};
                 bool ok = light_ray_passes(grid, lamp.pos, cpt, 0.0f);
                 for (int k = 0; k < 8 && !ok; ++k) {
                     ok = corner_clear(dx + br + (k & 1),
@@ -127,10 +124,11 @@ void rays_one_lamp(const MacroGrid& grid, const LightVisLamp& lamp,
                 }
                 if (ok) sc.reached[cell_index(dx, dy, dz)] = 1;
             }
+    }
 
-    // Дилатация на 1 клетку + эмиссия: клетка попадает в список, если она
-    // сама или любой из 26 соседей достигнут лучом — и она в радиусе.
-    for (int dz = -br; dz <= br; ++dz)
+    for (int dz = -br; dz <= br; ++dz) {
+        if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
+            return;
         for (int dy = -br; dy <= br; ++dy)
             for (int dx = -br; dx <= br; ++dx) {
                 const int cx = lc[0] + dx, cy = lc[1] + dy, cz = lc[2] + dz;
@@ -153,15 +151,17 @@ void rays_one_lamp(const MacroGrid& grid, const LightVisLamp& lamp,
                     direct ? lampId : (lampId | kLampDilatedBit),
                     direct ? s : s + 1.0f});
             }
+    }
 }
 
 } // namespace
 
 float light_cell_score(const vec3& lampPos, float radiusM, int cx, int cy,
                        int cz) {
-    // Бит-в-бит с light_grid.comp::dist_sq_point_aabb_toroidal.
-    const float mn[3] = {cx * kLightVisCellM, cy * kLightVisCellM,
-                         cz * kLightVisCellM};
+    if (!(radiusM > 0.0f)) return 1e30f;
+    const float mn[3] = {static_cast<float>(cx) * kLightVisCellM,
+                         static_cast<float>(cy) * kLightVisCellM,
+                         static_cast<float>(cz) * kLightVisCellM};
     float d2 = 0.0f;
     const float p[3] = {lampPos.x, lampPos.y, lampPos.z};
     for (int a = 0; a < 3; ++a) {
@@ -247,7 +247,8 @@ void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
                            LightVisBake& out, int threads,
                            const std::atomic<bool>* cancel) {
     const auto t0 = std::chrono::steady_clock::now();
-    const std::size_t stride = 1 + slots;
+    if (lamps == nullptr) lampCount = 0u;
+    const std::size_t stride = static_cast<std::size_t>(1u) + slots;
 
     out.slots = slots;
     out.lampCount = static_cast<std::uint32_t>(lampCount);
@@ -255,6 +256,10 @@ void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
     out.litCells = 0;
     out.overflowCells = 0;
     out.maxPerCell = 0;
+    if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
+        out.cells.clear();
+        return;
+    }
     for (std::size_t i = 0; i < lampCount; ++i)
         out.rMaxM = std::max(out.rMaxM, lamps[i].radiusM);
 
@@ -264,7 +269,11 @@ void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
     if (static_cast<std::size_t>(T) > lampCount && lampCount > 0)
         T = static_cast<int>(lampCount);
     if (T < 1) T = 1;
-    const std::size_t chunk = lampCount == 0 ? 0 : (lampCount + T - 1) / T;
+    const std::size_t chunk =
+        lampCount == 0
+            ? 0
+            : (lampCount + static_cast<std::size_t>(T) - 1u) /
+                  static_cast<std::size_t>(T);
 
     std::vector<std::vector<LampCellHit>> hits(static_cast<std::size_t>(T));
     parallel_for(
@@ -274,25 +283,27 @@ void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
             const std::size_t hi = std::min(lo + chunk, lampCount);
             RayScratch sc;
             for (std::size_t i = lo; i < hi; ++i) {
-                if (cancel &&
+                if (cancel != nullptr &&
                     cancel->load(std::memory_order_relaxed))
-                    return; // результат отменённого бейка — мусор по контракту
+                    return;
                 rays_one_lamp(grid, lamps[i],
                               static_cast<std::uint32_t>(i), sc,
-                              hits[static_cast<std::size_t>(w)]);
+                              hits[static_cast<std::size_t>(w)], cancel);
             }
         },
         T);
-    if (cancel && cancel->load(std::memory_order_relaxed)) {
+    if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
         out.cells.clear();
         return;
     }
 
-    // Транспонирование в CSR клетка->лампы. Счёт -> префикс -> заполнение в
-    // порядке ламп (конкатенация чанков в порядке воркеров).
     std::vector<std::uint32_t> cellCount(kLightVisCells, 0);
     std::size_t totalHits = 0;
     for (const auto& h : hits) {
+        if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
+            out.cells.clear();
+            return;
+        }
         totalHits += h.size();
         for (const LampCellHit& e : h) ++cellCount[e.cell];
     }
@@ -307,25 +318,31 @@ void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
     {
         std::vector<std::uint32_t> cursor(cellStart.begin(),
                                           cellStart.end() - 1);
-        for (const auto& h : hits)
+        for (const auto& h : hits) {
+            if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
+                out.cells.clear();
+                return;
+            }
             for (const LampCellHit& e : h)
                 csr[cursor[e.cell]++] = IdScore{e.lamp, e.score};
+        }
     }
 
-    // На клетку: сорт по вкладу (score, при равенстве — меньший id: полный
-    // порядок ради детерминизма), обрезка top-slots, счёт переливов.
     out.cells.assign(kLightVisCells * stride, 0);
     std::atomic<std::uint32_t> lit{0}, overflow{0}, maxPer{0}, packed{0};
-    // Параллель по клеткам: каждый индекс пишет только свои слова — контракт
-    // непересекающихся записей [core/jobs.h] держится по построению.
     parallel_for(
         T,
         [&](int w) {
-            const std::size_t per = (kLightVisCells + T - 1) / T;
+            const std::size_t per =
+                (kLightVisCells + static_cast<std::size_t>(T) - 1u) /
+                static_cast<std::size_t>(T);
             const std::size_t lo = static_cast<std::size_t>(w) * per;
             const std::size_t hi = std::min(lo + per, kLightVisCells);
             std::uint32_t myLit = 0, myOver = 0, myMax = 0, myPacked = 0;
             for (std::size_t c = lo; c < hi; ++c) {
+                if ((c & 255u) == 0u && cancel != nullptr &&
+                    cancel->load(std::memory_order_relaxed))
+                    return;
                 const std::uint32_t b = cellStart[c];
                 const std::uint32_t n = cellCount[c];
                 if (n == 0) continue;
@@ -337,15 +354,13 @@ void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
                                               : a.id < r.id;
                 });
                 std::uint32_t* dst = out.cells.data() + c * stride;
-                    const std::uint32_t keep =
-                        std::min(n, static_cast<std::uint32_t>(slots));
-                    if (n > slots) ++myOver;
-                    dst[0] = keep;
-                    for (std::uint32_t k = 0; k < keep; ++k)
-                        dst[1 + k] = s[k].id;
-                myPacked += (out.cells.data() + c * stride)[0];
+                const std::uint32_t keep = std::min(n, slots);
+                if (n > slots) ++myOver;
+                dst[0] = keep;
+                for (std::uint32_t k = 0; k < keep; ++k)
+                    dst[1 + k] = s[k].id;
+                myPacked += dst[0];
             }
-            // атомики только на сводку — не на горячем пути записи клеток
             lit.fetch_add(myLit, std::memory_order_relaxed);
             packed.fetch_add(myPacked, std::memory_order_relaxed);
             overflow.fetch_add(myOver, std::memory_order_relaxed);
@@ -356,6 +371,10 @@ void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
             }
         },
         T);
+    if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
+        out.cells.clear();
+        return;
+    }
     out.litCells = lit.load(std::memory_order_relaxed);
     out.overflowCells = overflow.load(std::memory_order_relaxed);
     out.maxPerCell = maxPer.load(std::memory_order_relaxed);
@@ -500,7 +519,8 @@ std::uint64_t light_vis_cache_key(const MacroGrid& grid,
 void light_vis_cache_encode(const LightVisBake& b, std::uint64_t key,
                             std::vector<std::uint8_t>& out) {
     out.clear();
-    const std::uint32_t stride = 1u + b.slots;
+    const std::size_t stride = static_cast<std::size_t>(1u) + b.slots;
+    if (b.slots == 0u || b.cells.size() < kLightVisCells * stride) return;
     out.reserve(64 + static_cast<std::size_t>(b.litCells) *
                          (2 + b.maxPerCell) * 4);
     put_u32(out, kLightVisCacheMagic);
@@ -517,7 +537,7 @@ void light_vis_cache_encode(const LightVisBake& b, std::uint64_t key,
     put_f32(out, b.packedMeanPerCell);
     std::uint32_t entries = 0;
     const std::size_t entriesAt = out.size();
-    put_u32(out, 0); // backpatch числом записанных клеток
+    put_u32(out, 0);
     for (std::size_t c = 0; c < kLightVisCells; ++c) {
         const std::uint32_t* src = b.cells.data() + c * stride;
         const std::uint32_t n = src[0];
@@ -535,12 +555,13 @@ void light_vis_cache_encode(const LightVisBake& b, std::uint64_t key,
 
 bool light_vis_cache_decode(const std::uint8_t* bytes, std::size_t len,
                             std::uint64_t key, LightVisBake& out) {
+    if (bytes == nullptr) return false;
     Reader r{bytes, len};
     if (r.u32() != kLightVisCacheMagic) return false;
-    if (r.u64() != key) return false; // имя файла врёт о содержимом — мимо
+    if (r.u64() != key) return false;
     const std::uint64_t ph = r.u64();
     if (!r.ok || ph != mix_lanes(key, r.p, r.left))
-        return false; // байты побились — молча светить битым нельзя
+        return false;
     const std::uint32_t slots = r.u32();
     const std::uint32_t lampCount = r.u32();
     const float rMaxM = r.f32();
@@ -550,9 +571,11 @@ bool light_vis_cache_decode(const std::uint8_t* bytes, std::size_t len,
     const float meanPerCell = r.f32();
     const float packedMeanPerCell = r.f32();
     const std::uint32_t entries = r.u32();
-    if (!r.ok || slots == 0 || slots > 1024 || entries > kLightVisCells)
+    if (!r.ok || slots == 0 || slots > 1024 || entries > kLightVisCells ||
+        !std::isfinite(rMaxM) || rMaxM < 0.0f ||
+        !std::isfinite(meanPerCell) || !std::isfinite(packedMeanPerCell))
         return false;
-    const std::uint32_t stride = 1u + slots;
+    const std::size_t stride = static_cast<std::size_t>(1u) + slots;
     std::vector<std::uint32_t> cells(kLightVisCells * stride, 0);
     for (std::uint32_t e = 0; e < entries; ++e) {
         const std::uint32_t c = r.u32();
@@ -563,7 +586,7 @@ bool light_vis_cache_decode(const std::uint8_t* bytes, std::size_t len,
         dst[0] = n;
         for (std::uint32_t k = 0; k < n; ++k) dst[1 + k] = r.u32();
     }
-    if (!r.ok || r.left != 0) return false; // хвост — обрыв или мусор
+    if (!r.ok || r.left != 0) return false;
     out.cells = std::move(cells);
     out.slots = slots;
     out.lampCount = lampCount;
@@ -573,7 +596,7 @@ bool light_vis_cache_decode(const std::uint8_t* bytes, std::size_t len,
     out.maxPerCell = maxPerCell;
     out.meanPerCell = meanPerCell;
     out.packedMeanPerCell = packedMeanPerCell;
-    out.bakeMs = 0.0f; // это чтение, не бейк; цену печатает вызывающий
+    out.bakeMs = 0.0f;
     return true;
 }
 
@@ -588,17 +611,23 @@ void bake_light_visibility_patch(const MacroGrid& grid,
     out.hits.clear();
     out.affectedLamps = 0;
     out.bakeMs = 0.0f;
-    if (lampCount == 0 || nCarved == 0) return;
+    if (lamps == nullptr || carvedCells == nullptr || lampCount == 0 ||
+        nCarved == 0)
+        return;
+    if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) return;
 
-    const float kHalfDiag = 0.8660254f * kCellSize; // sqrt(3)/2 · 2 м
+    const float kHalfDiag = 0.8660254f * kCellSize;
     std::vector<std::uint32_t> affected;
     for (std::size_t i = 0; i < lampCount; ++i) {
+        if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
+            return;
         const float R = lamps[i].radiusM;
-        if (R <= 0.0f) continue;
+        if (!(R > 0.0f)) continue;
         const float reach = R + kHalfDiag;
         const float reach2 = reach * reach;
         for (std::size_t j = 0; j < nCarved; ++j) {
             const std::uint32_t idx = carvedCells[j];
+            if (idx >= kMacroCells) continue;
             const float cx =
                 (static_cast<float>(idx % kMacroDim) + 0.5f) * kCellSize;
             const float cy =
@@ -624,14 +653,14 @@ void bake_light_visibility_patch(const MacroGrid& grid,
         return;
     }
 
-    // Лучи — те же чанки в порядке ламп, что у полного бейка: результат
-    // бит-идентичен при любом числе потоков.
     int hw = static_cast<int>(std::thread::hardware_concurrency());
     if (hw < 1) hw = 1;
     int T = threads > 0 ? threads : hw;
     if (static_cast<std::size_t>(T) > affected.size()) T = static_cast<int>(affected.size());
     if (T < 1) T = 1;
-    const std::size_t chunk = (affected.size() + T - 1) / T;
+    const std::size_t chunk =
+        (affected.size() + static_cast<std::size_t>(T) - 1u) /
+        static_cast<std::size_t>(T);
     std::vector<std::vector<LampCellHit>> hits(static_cast<std::size_t>(T));
     parallel_for(
         T,
@@ -640,15 +669,18 @@ void bake_light_visibility_patch(const MacroGrid& grid,
             const std::size_t hi = std::min(lo + chunk, affected.size());
             RayScratch sc;
             for (std::size_t k = lo; k < hi; ++k) {
-                if (cancel && cancel->load(std::memory_order_relaxed)) return;
+                if (cancel != nullptr &&
+                    cancel->load(std::memory_order_relaxed))
+                    return;
                 const std::uint32_t id = affected[k];
                 rays_one_lamp(grid, lamps[id], id, sc,
-                              hits[static_cast<std::size_t>(w)]);
+                              hits[static_cast<std::size_t>(w)], cancel);
             }
         },
         T);
-    if (cancel && cancel->load(std::memory_order_relaxed)) {
-        out.hits.clear(); // результат отменённого бейка — мусор по контракту
+    if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
+        out.hits.clear();
+        out.affectedLamps = 0;
         return;
     }
 
@@ -658,7 +690,6 @@ void bake_light_visibility_patch(const MacroGrid& grid,
     for (const auto& h : hits)
         for (const LampCellHit& e : h)
             out.hits.push_back(LightVisPatch::Hit{e.cell, e.lamp, e.score});
-    // (cell, lamp) — детерминированный порядок слияния независимо от потоков.
     std::sort(out.hits.begin(), out.hits.end(),
               [](const LightVisPatch::Hit& a, const LightVisPatch::Hit& b) {
                   return a.cell != b.cell ? a.cell < b.cell : a.lamp < b.lamp;
@@ -675,14 +706,15 @@ std::size_t light_vis_apply_patch(LightVisBake& live,
                                   std::vector<std::uint32_t>* changedCells) {
     if (changedCells) changedCells->clear();
     if (!live.valid() || patch.hits.empty()) return 0;
-    const std::size_t stride = 1 + live.slots;
+    const std::size_t stride = static_cast<std::size_t>(1u) + live.slots;
     std::size_t changed = 0;
 
     std::size_t i = 0;
     while (i < patch.hits.size()) {
         const std::uint32_t cell = patch.hits[i].cell;
         if (cell >= kLightVisCells) { ++i; continue; }
-        std::uint32_t* dst = live.cells.data() + cell * stride;
+        std::uint32_t* dst =
+            live.cells.data() + static_cast<std::size_t>(cell) * stride;
         std::uint32_t count = dst[0];
         const std::uint32_t wasCount = count;
         bool cellChanged = false;
