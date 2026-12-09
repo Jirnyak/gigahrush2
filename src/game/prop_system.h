@@ -60,13 +60,11 @@ struct PendingDetachedProp {
     PropFallMode mode;
     vec3 pos;
     vec3 impulse;
-    vec3 color;
-    std::uint32_t meshKind;
 };
 
 Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
                   const SubVoxelAnchor& anchor, Interactable::Kind kind,
-                  PropFallMode fallMode, const vec3& color, std::uint32_t meshKind,
+                  PropFallMode fallMode, std::uint32_t meshKind,
                   LayerId layer = 0, float yaw = 0.0f,
                   std::uint8_t matId = 0,
                   std::uint8_t animPhase = 0, std::uint8_t flags = 0,

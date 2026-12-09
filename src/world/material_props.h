@@ -58,27 +58,29 @@ inline constexpr std::uint16_t kMatHardness[kMatCount] = {
     0                   ,  // 34 methane
     96                  ,  // 35 alcohol
     96                  ,  // 36 napalm
-    32                  ,  // 37 rubble_concrete
-    8                   ,  // 38 rubble_soil
-    24                  ,  // 39 rubble_slab_tan
-    8                   ,  // 40 rubble_plaster
-    8                   ,  // 41 rubble_parquet
-    16                  ,  // 42 rubble_shop_shutter
-    8                   ,  // 43 rubble_lino
-    32                  ,  // 44 rubble_factory_wall
-    40                  ,  // 45 rubble_tread
-    14                  ,  // 46 rubble_rust
-    22                  ,  // 47 rubble_pipe_metal
-    8                   ,  // 48 rubble_neon_tube
-    12                  ,  // 49 rubble_glass
-    28                  ,  // 50 rubble_asphalt
-    48                  ,  // 51 rubble_door_steel
-    8                   ,  // 52 rubble_tnt
-    8                   ,  // 53 rubble_wood
-    8                   ,  // 54 rubble_fabric
-    10                  ,  // 55 rubble_ceramic
-    8                   ,  // 56 rubble_plastic
-    17                     // 57 rubble_tin
+    16                  ,  // 37 flesh
+    32                  ,  // 38 rubble_concrete
+    8                   ,  // 39 rubble_soil
+    24                  ,  // 40 rubble_slab_tan
+    8                   ,  // 41 rubble_plaster
+    8                   ,  // 42 rubble_parquet
+    16                  ,  // 43 rubble_shop_shutter
+    8                   ,  // 44 rubble_lino
+    32                  ,  // 45 rubble_factory_wall
+    40                  ,  // 46 rubble_tread
+    14                  ,  // 47 rubble_rust
+    22                  ,  // 48 rubble_pipe_metal
+    8                   ,  // 49 rubble_neon_tube
+    12                  ,  // 50 rubble_glass
+    28                  ,  // 51 rubble_asphalt
+    48                  ,  // 52 rubble_door_steel
+    8                   ,  // 53 rubble_tnt
+    8                   ,  // 54 rubble_wood
+    8                   ,  // 55 rubble_fabric
+    10                  ,  // 56 rubble_ceramic
+    8                   ,  // 57 rubble_plastic
+    17                  ,  // 58 rubble_tin
+    8                      // 59 rubble_flesh
 };
 
 static_assert(sizeof(kMatHardness) / sizeof(kMatHardness[0]) == kMatCount,
@@ -131,27 +133,29 @@ inline constexpr float kMatDensity[kMatCount] = {
     0.660f   ,  // 34 methane
     789.000f ,  // 35 alcohol
     880.000f ,  // 36 napalm
-    1800.000f,  // 37 rubble_concrete
-    1200.000f,  // 38 rubble_soil
-    1650.000f,  // 39 rubble_slab_tan
-    600.000f ,  // 40 rubble_plaster
-    525.000f ,  // 41 rubble_parquet
-    5850.000f,  // 42 rubble_shop_shutter
-    900.000f ,  // 43 rubble_lino
-    5850.000f,  // 44 rubble_factory_wall
-    5850.000f,  // 45 rubble_tread
-    3900.000f,  // 46 rubble_rust
-    5850.000f,  // 47 rubble_pipe_metal
-    1050.000f,  // 48 rubble_neon_tube
-    1875.000f,  // 49 rubble_glass
-    1725.000f,  // 50 rubble_asphalt
-    2175.000f,  // 51 rubble_door_steel
-    1200.000f,  // 52 rubble_tnt
-    412.500f ,  // 53 rubble_wood
-    225.000f ,  // 54 rubble_fabric
-    1762.500f,  // 55 rubble_ceramic
-    862.500f ,  // 56 rubble_plastic
-    5887.500f   // 57 rubble_tin
+    1050.000f,  // 37 flesh
+    1800.000f,  // 38 rubble_concrete
+    1200.000f,  // 39 rubble_soil
+    1650.000f,  // 40 rubble_slab_tan
+    600.000f ,  // 41 rubble_plaster
+    525.000f ,  // 42 rubble_parquet
+    5850.000f,  // 43 rubble_shop_shutter
+    900.000f ,  // 44 rubble_lino
+    5850.000f,  // 45 rubble_factory_wall
+    5850.000f,  // 46 rubble_tread
+    3900.000f,  // 47 rubble_rust
+    5850.000f,  // 48 rubble_pipe_metal
+    1050.000f,  // 49 rubble_neon_tube
+    1875.000f,  // 50 rubble_glass
+    1725.000f,  // 51 rubble_asphalt
+    2175.000f,  // 52 rubble_door_steel
+    1200.000f,  // 53 rubble_tnt
+    412.500f ,  // 54 rubble_wood
+    225.000f ,  // 55 rubble_fabric
+    1762.500f,  // 56 rubble_ceramic
+    862.500f ,  // 57 rubble_plastic
+    5887.500f,  // 58 rubble_tin
+    787.500f    // 59 rubble_flesh
 };
 
 // (material_subvoxel_mass_kg СНЕСЁН аудитом 2026-08-25 решением владельца:
@@ -214,27 +218,29 @@ inline constexpr std::uint8_t kMatPhase[kMatCount] = {
     2,  // 34 methane
     1,  // 35 alcohol
     1,  // 36 napalm
-    0,  // 37 rubble_concrete
-    0,  // 38 rubble_soil
-    0,  // 39 rubble_slab_tan
-    0,  // 40 rubble_plaster
-    0,  // 41 rubble_parquet
-    0,  // 42 rubble_shop_shutter
-    0,  // 43 rubble_lino
-    0,  // 44 rubble_factory_wall
-    0,  // 45 rubble_tread
-    0,  // 46 rubble_rust
-    0,  // 47 rubble_pipe_metal
-    0,  // 48 rubble_neon_tube
-    0,  // 49 rubble_glass
-    0,  // 50 rubble_asphalt
-    0,  // 51 rubble_door_steel
-    0,  // 52 rubble_tnt
-    0,  // 53 rubble_wood
-    0,  // 54 rubble_fabric
-    0,  // 55 rubble_ceramic
-    0,  // 56 rubble_plastic
-    0   // 57 rubble_tin
+    0,  // 37 flesh
+    0,  // 38 rubble_concrete
+    0,  // 39 rubble_soil
+    0,  // 40 rubble_slab_tan
+    0,  // 41 rubble_plaster
+    0,  // 42 rubble_parquet
+    0,  // 43 rubble_shop_shutter
+    0,  // 44 rubble_lino
+    0,  // 45 rubble_factory_wall
+    0,  // 46 rubble_tread
+    0,  // 47 rubble_rust
+    0,  // 48 rubble_pipe_metal
+    0,  // 49 rubble_neon_tube
+    0,  // 50 rubble_glass
+    0,  // 51 rubble_asphalt
+    0,  // 52 rubble_door_steel
+    0,  // 53 rubble_tnt
+    0,  // 54 rubble_wood
+    0,  // 55 rubble_fabric
+    0,  // 56 rubble_ceramic
+    0,  // 57 rubble_plastic
+    0,  // 58 rubble_tin
+    0   // 59 rubble_flesh
 };
 
 inline constexpr float kMatFlow[kMatCount] = {
@@ -275,27 +281,29 @@ inline constexpr float kMatFlow[kMatCount] = {
     0.000f,  // 34 methane
     0.830f,  // 35 alcohol
     0.120f,  // 36 napalm
-    1.000f,  // 37 rubble_concrete
-    1.000f,  // 38 rubble_soil
-    1.000f,  // 39 rubble_slab_tan
-    1.000f,  // 40 rubble_plaster
-    1.000f,  // 41 rubble_parquet
-    1.000f,  // 42 rubble_shop_shutter
-    1.000f,  // 43 rubble_lino
-    1.000f,  // 44 rubble_factory_wall
-    1.000f,  // 45 rubble_tread
-    1.000f,  // 46 rubble_rust
-    1.000f,  // 47 rubble_pipe_metal
-    1.000f,  // 48 rubble_neon_tube
-    1.000f,  // 49 rubble_glass
-    1.000f,  // 50 rubble_asphalt
-    1.000f,  // 51 rubble_door_steel
-    1.000f,  // 52 rubble_tnt
-    1.000f,  // 53 rubble_wood
-    1.000f,  // 54 rubble_fabric
-    1.000f,  // 55 rubble_ceramic
-    1.000f,  // 56 rubble_plastic
-    1.000f   // 57 rubble_tin
+    0.000f,  // 37 flesh
+    1.000f,  // 38 rubble_concrete
+    1.000f,  // 39 rubble_soil
+    1.000f,  // 40 rubble_slab_tan
+    1.000f,  // 41 rubble_plaster
+    1.000f,  // 42 rubble_parquet
+    1.000f,  // 43 rubble_shop_shutter
+    1.000f,  // 44 rubble_lino
+    1.000f,  // 45 rubble_factory_wall
+    1.000f,  // 46 rubble_tread
+    1.000f,  // 47 rubble_rust
+    1.000f,  // 48 rubble_pipe_metal
+    1.000f,  // 49 rubble_neon_tube
+    1.000f,  // 50 rubble_glass
+    1.000f,  // 51 rubble_asphalt
+    1.000f,  // 52 rubble_door_steel
+    1.000f,  // 53 rubble_tnt
+    1.000f,  // 54 rubble_wood
+    1.000f,  // 55 rubble_fabric
+    1.000f,  // 56 rubble_ceramic
+    1.000f,  // 57 rubble_plastic
+    1.000f,  // 58 rubble_tin
+    1.000f   // 59 rubble_flesh
 };
 
 inline constexpr float kMatDiffusion[kMatCount] = {
@@ -336,27 +344,29 @@ inline constexpr float kMatDiffusion[kMatCount] = {
     1.000f,  // 34 methane
     0.415f,  // 35 alcohol
     0.060f,  // 36 napalm
-    0.000f,  // 37 rubble_concrete
-    0.000f,  // 38 rubble_soil
-    0.000f,  // 39 rubble_slab_tan
-    0.000f,  // 40 rubble_plaster
-    0.000f,  // 41 rubble_parquet
-    0.000f,  // 42 rubble_shop_shutter
-    0.000f,  // 43 rubble_lino
-    0.000f,  // 44 rubble_factory_wall
-    0.000f,  // 45 rubble_tread
-    0.000f,  // 46 rubble_rust
-    0.000f,  // 47 rubble_pipe_metal
-    0.000f,  // 48 rubble_neon_tube
-    0.000f,  // 49 rubble_glass
-    0.000f,  // 50 rubble_asphalt
-    0.000f,  // 51 rubble_door_steel
-    0.000f,  // 52 rubble_tnt
-    0.000f,  // 53 rubble_wood
-    0.000f,  // 54 rubble_fabric
-    0.000f,  // 55 rubble_ceramic
-    0.000f,  // 56 rubble_plastic
-    0.000f   // 57 rubble_tin
+    0.000f,  // 37 flesh
+    0.000f,  // 38 rubble_concrete
+    0.000f,  // 39 rubble_soil
+    0.000f,  // 40 rubble_slab_tan
+    0.000f,  // 41 rubble_plaster
+    0.000f,  // 42 rubble_parquet
+    0.000f,  // 43 rubble_shop_shutter
+    0.000f,  // 44 rubble_lino
+    0.000f,  // 45 rubble_factory_wall
+    0.000f,  // 46 rubble_tread
+    0.000f,  // 47 rubble_rust
+    0.000f,  // 48 rubble_pipe_metal
+    0.000f,  // 49 rubble_neon_tube
+    0.000f,  // 50 rubble_glass
+    0.000f,  // 51 rubble_asphalt
+    0.000f,  // 52 rubble_door_steel
+    0.000f,  // 53 rubble_tnt
+    0.000f,  // 54 rubble_wood
+    0.000f,  // 55 rubble_fabric
+    0.000f,  // 56 rubble_ceramic
+    0.000f,  // 57 rubble_plastic
+    0.000f,  // 58 rubble_tin
+    0.000f   // 59 rubble_flesh
 };
 
 inline MatPhase material_phase(CellType t) {
@@ -388,26 +398,26 @@ inline bool material_bears_load(CellType t) {
 // наследуются) и падает автоматом. Не-рушимое и среды — сами себя.
 inline constexpr CellType kMatRubbleOf[kMatCount] = {
     0 ,  //  0 air
-    37,  //  1 concrete
-    38,  //  2 soil
+    38,  //  1 concrete
+    39,  //  2 soil
     3 ,  //  3 water
-    39,  //  4 slab_tan
+    40,  //  4 slab_tan
     5 ,  //  5 door
     6 ,  //  6 hub_pad
-    40,  //  7 plaster
-    41,  //  8 parquet
-    42,  //  9 shop_shutter
-    43,  // 10 lino
-    44,  // 11 factory_wall
-    45,  // 12 tread
-    46,  // 13 rust
+    41,  //  7 plaster
+    42,  //  8 parquet
+    43,  //  9 shop_shutter
+    44,  // 10 lino
+    45,  // 11 factory_wall
+    46,  // 12 tread
+    47,  // 13 rust
     14,  // 14 rubble
-    47,  // 15 pipe_metal
-    48,  // 16 neon_tube
-    49,  // 17 glass
+    48,  // 15 pipe_metal
+    49,  // 16 neon_tube
+    50,  // 17 glass
     18,  // 18 toxic_gas
-    50,  // 19 asphalt
-    51,  // 20 door_steel
+    51,  // 19 asphalt
+    52,  // 20 door_steel
     21,  // 21 door_hermetic
     22,  // 22 urine
     23,  // 23 acid
@@ -415,36 +425,38 @@ inline constexpr CellType kMatRubbleOf[kMatCount] = {
     25,  // 25 blood
     26,  // 26 fire
     27,  // 27 fuel
-    52,  // 28 tnt
-    53,  // 29 wood
-    54,  // 30 fabric
-    55,  // 31 ceramic
-    56,  // 32 plastic
-    57,  // 33 tin
+    53,  // 28 tnt
+    54,  // 29 wood
+    55,  // 30 fabric
+    56,  // 31 ceramic
+    57,  // 32 plastic
+    58,  // 33 tin
     34,  // 34 methane
     35,  // 35 alcohol
     36,  // 36 napalm
-    37,  // 37 rubble_concrete
-    38,  // 38 rubble_soil
-    39,  // 39 rubble_slab_tan
-    40,  // 40 rubble_plaster
-    41,  // 41 rubble_parquet
-    42,  // 42 rubble_shop_shutter
-    43,  // 43 rubble_lino
-    44,  // 44 rubble_factory_wall
-    45,  // 45 rubble_tread
-    46,  // 46 rubble_rust
-    47,  // 47 rubble_pipe_metal
-    48,  // 48 rubble_neon_tube
-    49,  // 49 rubble_glass
-    50,  // 50 rubble_asphalt
-    51,  // 51 rubble_door_steel
-    52,  // 52 rubble_tnt
-    53,  // 53 rubble_wood
-    54,  // 54 rubble_fabric
-    55,  // 55 rubble_ceramic
-    56,  // 56 rubble_plastic
-    57   // 57 rubble_tin
+    59,  // 37 flesh
+    38,  // 38 rubble_concrete
+    39,  // 39 rubble_soil
+    40,  // 40 rubble_slab_tan
+    41,  // 41 rubble_plaster
+    42,  // 42 rubble_parquet
+    43,  // 43 rubble_shop_shutter
+    44,  // 44 rubble_lino
+    45,  // 45 rubble_factory_wall
+    46,  // 46 rubble_tread
+    47,  // 47 rubble_rust
+    48,  // 48 rubble_pipe_metal
+    49,  // 49 rubble_neon_tube
+    50,  // 50 rubble_glass
+    51,  // 51 rubble_asphalt
+    52,  // 52 rubble_door_steel
+    53,  // 53 rubble_tnt
+    54,  // 54 rubble_wood
+    55,  // 55 rubble_fabric
+    56,  // 56 rubble_ceramic
+    57,  // 57 rubble_plastic
+    58,  // 58 rubble_tin
+    59   // 59 rubble_flesh
 };
 
 inline CellType material_rubble_of(CellType t) {
@@ -453,9 +465,9 @@ inline CellType material_rubble_of(CellType t) {
 
 // СВЕТОМАТЕРИАЛЫ ([ddalight.md]): light_radius_mm != 0 — ячейки этого
 // материала излучают; бейк этажа кластеризует их в статические эмиттеры
-// (game/light_bake.h). Цвет источника = альбедо материала: нарисованный
-// неон светит тем цветом, каким покрашен. Единицы — мм и x1000, как в
-// data/props.csv (одна величина = одна единица во всех таблицах).
+// (game/light_bake.h). Цвет источника = альбедо материала, переведённое в
+// линейный (core/colour.h): нарисованный неон светит тем цветом, каким
+// покрашен. Единицы — мм и x1000, как в data/lights.csv.
 inline constexpr std::uint16_t kMatLightRadiusMm[kMatCount] = {
     0   ,  //  0 air
     0   ,  //  1 concrete
@@ -494,27 +506,29 @@ inline constexpr std::uint16_t kMatLightRadiusMm[kMatCount] = {
     0   ,  // 34 methane
     0   ,  // 35 alcohol
     0   ,  // 36 napalm
-    0   ,  // 37 rubble_concrete
-    0   ,  // 38 rubble_soil
-    0   ,  // 39 rubble_slab_tan
-    0   ,  // 40 rubble_plaster
-    0   ,  // 41 rubble_parquet
-    0   ,  // 42 rubble_shop_shutter
-    0   ,  // 43 rubble_lino
-    0   ,  // 44 rubble_factory_wall
-    0   ,  // 45 rubble_tread
-    0   ,  // 46 rubble_rust
-    0   ,  // 47 rubble_pipe_metal
-    0   ,  // 48 rubble_neon_tube
-    0   ,  // 49 rubble_glass
-    0   ,  // 50 rubble_asphalt
-    0   ,  // 51 rubble_door_steel
-    0   ,  // 52 rubble_tnt
-    0   ,  // 53 rubble_wood
-    0   ,  // 54 rubble_fabric
-    0   ,  // 55 rubble_ceramic
-    0   ,  // 56 rubble_plastic
-    0      // 57 rubble_tin
+    0   ,  // 37 flesh
+    0   ,  // 38 rubble_concrete
+    0   ,  // 39 rubble_soil
+    0   ,  // 40 rubble_slab_tan
+    0   ,  // 41 rubble_plaster
+    0   ,  // 42 rubble_parquet
+    0   ,  // 43 rubble_shop_shutter
+    0   ,  // 44 rubble_lino
+    0   ,  // 45 rubble_factory_wall
+    0   ,  // 46 rubble_tread
+    0   ,  // 47 rubble_rust
+    0   ,  // 48 rubble_pipe_metal
+    0   ,  // 49 rubble_neon_tube
+    0   ,  // 50 rubble_glass
+    0   ,  // 51 rubble_asphalt
+    0   ,  // 52 rubble_door_steel
+    0   ,  // 53 rubble_tnt
+    0   ,  // 54 rubble_wood
+    0   ,  // 55 rubble_fabric
+    0   ,  // 56 rubble_ceramic
+    0   ,  // 57 rubble_plastic
+    0   ,  // 58 rubble_tin
+    0      // 59 rubble_flesh
 };
 
 inline constexpr std::uint16_t kMatLightIntensityE3[kMatCount] = {
@@ -555,31 +569,33 @@ inline constexpr std::uint16_t kMatLightIntensityE3[kMatCount] = {
     0   ,  // 34 methane
     0   ,  // 35 alcohol
     0   ,  // 36 napalm
-    0   ,  // 37 rubble_concrete
-    0   ,  // 38 rubble_soil
-    0   ,  // 39 rubble_slab_tan
-    0   ,  // 40 rubble_plaster
-    0   ,  // 41 rubble_parquet
-    0   ,  // 42 rubble_shop_shutter
-    0   ,  // 43 rubble_lino
-    0   ,  // 44 rubble_factory_wall
-    0   ,  // 45 rubble_tread
-    0   ,  // 46 rubble_rust
-    0   ,  // 47 rubble_pipe_metal
-    0   ,  // 48 rubble_neon_tube
-    0   ,  // 49 rubble_glass
-    0   ,  // 50 rubble_asphalt
-    0   ,  // 51 rubble_door_steel
-    0   ,  // 52 rubble_tnt
-    0   ,  // 53 rubble_wood
-    0   ,  // 54 rubble_fabric
-    0   ,  // 55 rubble_ceramic
-    0   ,  // 56 rubble_plastic
-    0      // 57 rubble_tin
+    0   ,  // 37 flesh
+    0   ,  // 38 rubble_concrete
+    0   ,  // 39 rubble_soil
+    0   ,  // 40 rubble_slab_tan
+    0   ,  // 41 rubble_plaster
+    0   ,  // 42 rubble_parquet
+    0   ,  // 43 rubble_shop_shutter
+    0   ,  // 44 rubble_lino
+    0   ,  // 45 rubble_factory_wall
+    0   ,  // 46 rubble_tread
+    0   ,  // 47 rubble_rust
+    0   ,  // 48 rubble_pipe_metal
+    0   ,  // 49 rubble_neon_tube
+    0   ,  // 50 rubble_glass
+    0   ,  // 51 rubble_asphalt
+    0   ,  // 52 rubble_door_steel
+    0   ,  // 53 rubble_tnt
+    0   ,  // 54 rubble_wood
+    0   ,  // 55 rubble_fabric
+    0   ,  // 56 rubble_ceramic
+    0   ,  // 57 rubble_plastic
+    0   ,  // 58 rubble_tin
+    0      // 59 rubble_flesh
 };
 
-// Linear albedo per id — the light colour source for emitters (and the same
-// numbers render/material_table.h carries for shading).
+// Альбедо строки как записано — дисплейное; свет и тень переводят его в
+// линейный один раз (core/colour.h, GIGA_GAMMA).
 inline constexpr float kMatAlbedoR[kMatCount] = {
     0.000f,  //  0 air
     0.300f,  //  1 concrete
@@ -618,27 +634,29 @@ inline constexpr float kMatAlbedoR[kMatCount] = {
     0.420f,  // 34 methane
     0.620f,  // 35 alcohol
     0.700f,  // 36 napalm
-    0.255f,  // 37 rubble_concrete
-    0.204f,  // 38 rubble_soil
-    0.306f,  // 39 rubble_slab_tan
-    0.408f,  // 40 rubble_plaster
-    0.272f,  // 41 rubble_parquet
-    0.273f,  // 42 rubble_shop_shutter
-    0.067f,  // 43 rubble_lino
-    0.165f,  // 44 rubble_factory_wall
-    0.279f,  // 45 rubble_tread
-    0.292f,  // 46 rubble_rust
-    0.196f,  // 47 rubble_pipe_metal
-    0.212f,  // 48 rubble_neon_tube
-    0.527f,  // 49 rubble_glass
-    0.076f,  // 50 rubble_asphalt
-    0.289f,  // 51 rubble_door_steel
-    0.238f,  // 52 rubble_tnt
-    0.306f,  // 53 rubble_wood
-    0.289f,  // 54 rubble_fabric
-    0.697f,  // 55 rubble_ceramic
-    0.391f,  // 56 rubble_plastic
-    0.340f   // 57 rubble_tin
+    0.420f,  // 37 flesh
+    0.255f,  // 38 rubble_concrete
+    0.204f,  // 39 rubble_soil
+    0.306f,  // 40 rubble_slab_tan
+    0.408f,  // 41 rubble_plaster
+    0.272f,  // 42 rubble_parquet
+    0.273f,  // 43 rubble_shop_shutter
+    0.067f,  // 44 rubble_lino
+    0.165f,  // 45 rubble_factory_wall
+    0.279f,  // 46 rubble_tread
+    0.292f,  // 47 rubble_rust
+    0.196f,  // 48 rubble_pipe_metal
+    0.212f,  // 49 rubble_neon_tube
+    0.527f,  // 50 rubble_glass
+    0.076f,  // 51 rubble_asphalt
+    0.289f,  // 52 rubble_door_steel
+    0.238f,  // 53 rubble_tnt
+    0.306f,  // 54 rubble_wood
+    0.289f,  // 55 rubble_fabric
+    0.697f,  // 56 rubble_ceramic
+    0.391f,  // 57 rubble_plastic
+    0.340f,  // 58 rubble_tin
+    0.357f   // 59 rubble_flesh
 };
 inline constexpr float kMatAlbedoG[kMatCount] = {
     0.000f,  //  0 air
@@ -678,27 +696,29 @@ inline constexpr float kMatAlbedoG[kMatCount] = {
     0.520f,  // 34 methane
     0.700f,  // 35 alcohol
     0.320f,  // 36 napalm
-    0.255f,  // 37 rubble_concrete
-    0.306f,  // 38 rubble_soil
-    0.255f,  // 39 rubble_slab_tan
-    0.374f,  // 40 rubble_plaster
-    0.170f,  // 41 rubble_parquet
-    0.287f,  // 42 rubble_shop_shutter
-    0.055f,  // 43 rubble_lino
-    0.228f,  // 44 rubble_factory_wall
-    0.147f,  // 45 rubble_tread
-    0.141f,  // 46 rubble_rust
-    0.238f,  // 47 rubble_pipe_metal
-    0.807f,  // 48 rubble_neon_tube
-    0.595f,  // 49 rubble_glass
-    0.076f,  // 50 rubble_asphalt
-    0.306f,  // 51 rubble_door_steel
-    0.255f,  // 52 rubble_tnt
-    0.204f,  // 53 rubble_wood
-    0.255f,  // 54 rubble_fabric
-    0.697f,  // 55 rubble_ceramic
-    0.374f,  // 56 rubble_plastic
-    0.357f   // 57 rubble_tin
+    0.040f,  // 37 flesh
+    0.255f,  // 38 rubble_concrete
+    0.306f,  // 39 rubble_soil
+    0.255f,  // 40 rubble_slab_tan
+    0.374f,  // 41 rubble_plaster
+    0.170f,  // 42 rubble_parquet
+    0.287f,  // 43 rubble_shop_shutter
+    0.055f,  // 44 rubble_lino
+    0.228f,  // 45 rubble_factory_wall
+    0.147f,  // 46 rubble_tread
+    0.141f,  // 47 rubble_rust
+    0.238f,  // 48 rubble_pipe_metal
+    0.807f,  // 49 rubble_neon_tube
+    0.595f,  // 50 rubble_glass
+    0.076f,  // 51 rubble_asphalt
+    0.306f,  // 52 rubble_door_steel
+    0.255f,  // 53 rubble_tnt
+    0.204f,  // 54 rubble_wood
+    0.255f,  // 55 rubble_fabric
+    0.697f,  // 56 rubble_ceramic
+    0.374f,  // 57 rubble_plastic
+    0.357f,  // 58 rubble_tin
+    0.034f   // 59 rubble_flesh
 };
 inline constexpr float kMatAlbedoB[kMatCount] = {
     0.000f,  //  0 air
@@ -738,27 +758,29 @@ inline constexpr float kMatAlbedoB[kMatCount] = {
     0.580f,  // 34 methane
     0.750f,  // 35 alcohol
     0.080f,  // 36 napalm
-    0.238f,  // 37 rubble_concrete
-    0.153f,  // 38 rubble_soil
-    0.187f,  // 39 rubble_slab_tan
-    0.323f,  // 40 rubble_plaster
-    0.085f,  // 41 rubble_parquet
-    0.299f,  // 42 rubble_shop_shutter
-    0.053f,  // 43 rubble_lino
-    0.132f,  // 44 rubble_factory_wall
-    0.076f,  // 45 rubble_tread
-    0.030f,  // 46 rubble_rust
-    0.212f,  // 47 rubble_pipe_metal
-    0.722f,  // 48 rubble_neon_tube
-    0.612f,  // 49 rubble_glass
-    0.085f,  // 50 rubble_asphalt
-    0.323f,  // 51 rubble_door_steel
-    0.136f,  // 52 rubble_tnt
-    0.119f,  // 53 rubble_wood
-    0.221f,  // 54 rubble_fabric
-    0.663f,  // 55 rubble_ceramic
-    0.323f,  // 56 rubble_plastic
-    0.357f   // 57 rubble_tin
+    0.040f,  // 37 flesh
+    0.238f,  // 38 rubble_concrete
+    0.153f,  // 39 rubble_soil
+    0.187f,  // 40 rubble_slab_tan
+    0.323f,  // 41 rubble_plaster
+    0.085f,  // 42 rubble_parquet
+    0.299f,  // 43 rubble_shop_shutter
+    0.053f,  // 44 rubble_lino
+    0.132f,  // 45 rubble_factory_wall
+    0.076f,  // 46 rubble_tread
+    0.030f,  // 47 rubble_rust
+    0.212f,  // 48 rubble_pipe_metal
+    0.722f,  // 49 rubble_neon_tube
+    0.612f,  // 50 rubble_glass
+    0.085f,  // 51 rubble_asphalt
+    0.323f,  // 52 rubble_door_steel
+    0.136f,  // 53 rubble_tnt
+    0.119f,  // 54 rubble_wood
+    0.221f,  // 55 rubble_fabric
+    0.663f,  // 56 rubble_ceramic
+    0.323f,  // 57 rubble_plastic
+    0.357f,  // 58 rubble_tin
+    0.034f   // 59 rubble_flesh
 };
 
 inline bool material_emits_light(CellType t) {
@@ -810,27 +832,29 @@ inline constexpr std::uint8_t kMatLightPass[kMatCount] = {
     1,  // 34 methane
     0,  // 35 alcohol
     0,  // 36 napalm
-    0,  // 37 rubble_concrete
-    0,  // 38 rubble_soil
-    0,  // 39 rubble_slab_tan
-    0,  // 40 rubble_plaster
-    0,  // 41 rubble_parquet
-    0,  // 42 rubble_shop_shutter
-    0,  // 43 rubble_lino
-    0,  // 44 rubble_factory_wall
-    0,  // 45 rubble_tread
-    0,  // 46 rubble_rust
-    0,  // 47 rubble_pipe_metal
-    0,  // 48 rubble_neon_tube
-    0,  // 49 rubble_glass
-    0,  // 50 rubble_asphalt
-    0,  // 51 rubble_door_steel
-    0,  // 52 rubble_tnt
-    0,  // 53 rubble_wood
-    0,  // 54 rubble_fabric
-    0,  // 55 rubble_ceramic
-    0,  // 56 rubble_plastic
-    0   // 57 rubble_tin
+    0,  // 37 flesh
+    0,  // 38 rubble_concrete
+    0,  // 39 rubble_soil
+    0,  // 40 rubble_slab_tan
+    0,  // 41 rubble_plaster
+    0,  // 42 rubble_parquet
+    0,  // 43 rubble_shop_shutter
+    0,  // 44 rubble_lino
+    0,  // 45 rubble_factory_wall
+    0,  // 46 rubble_tread
+    0,  // 47 rubble_rust
+    0,  // 48 rubble_pipe_metal
+    0,  // 49 rubble_neon_tube
+    0,  // 50 rubble_glass
+    0,  // 51 rubble_asphalt
+    0,  // 52 rubble_door_steel
+    0,  // 53 rubble_tnt
+    0,  // 54 rubble_wood
+    0,  // 55 rubble_fabric
+    0,  // 56 rubble_ceramic
+    0,  // 57 rubble_plastic
+    0,  // 58 rubble_tin
+    0   // 59 rubble_flesh
 };
 
 inline bool material_passes_light(CellType t) {
@@ -881,27 +905,29 @@ inline constexpr std::uint8_t kMatDamageChannel[kMatCount] = {
     255,  // 34 methane
     255,  // 35 alcohol
     255,  // 36 napalm
-    255,  // 37 rubble_concrete
-    255,  // 38 rubble_soil
-    255,  // 39 rubble_slab_tan
-    255,  // 40 rubble_plaster
-    255,  // 41 rubble_parquet
-    255,  // 42 rubble_shop_shutter
-    255,  // 43 rubble_lino
-    255,  // 44 rubble_factory_wall
-    255,  // 45 rubble_tread
-    255,  // 46 rubble_rust
-    255,  // 47 rubble_pipe_metal
-    255,  // 48 rubble_neon_tube
-    255,  // 49 rubble_glass
-    255,  // 50 rubble_asphalt
-    255,  // 51 rubble_door_steel
-    255,  // 52 rubble_tnt
-    255,  // 53 rubble_wood
-    255,  // 54 rubble_fabric
-    255,  // 55 rubble_ceramic
-    255,  // 56 rubble_plastic
-    255   // 57 rubble_tin
+    255,  // 37 flesh
+    255,  // 38 rubble_concrete
+    255,  // 39 rubble_soil
+    255,  // 40 rubble_slab_tan
+    255,  // 41 rubble_plaster
+    255,  // 42 rubble_parquet
+    255,  // 43 rubble_shop_shutter
+    255,  // 44 rubble_lino
+    255,  // 45 rubble_factory_wall
+    255,  // 46 rubble_tread
+    255,  // 47 rubble_rust
+    255,  // 48 rubble_pipe_metal
+    255,  // 49 rubble_neon_tube
+    255,  // 50 rubble_glass
+    255,  // 51 rubble_asphalt
+    255,  // 52 rubble_door_steel
+    255,  // 53 rubble_tnt
+    255,  // 54 rubble_wood
+    255,  // 55 rubble_fabric
+    255,  // 56 rubble_ceramic
+    255,  // 57 rubble_plastic
+    255,  // 58 rubble_tin
+    255   // 59 rubble_flesh
 };
 
 inline constexpr float kMatDamageHps[kMatCount] = {
@@ -942,27 +968,29 @@ inline constexpr float kMatDamageHps[kMatCount] = {
     0.000f ,  // 34 methane
     0.000f ,  // 35 alcohol
     0.000f ,  // 36 napalm
-    0.000f ,  // 37 rubble_concrete
-    0.000f ,  // 38 rubble_soil
-    0.000f ,  // 39 rubble_slab_tan
-    0.000f ,  // 40 rubble_plaster
-    0.000f ,  // 41 rubble_parquet
-    0.000f ,  // 42 rubble_shop_shutter
-    0.000f ,  // 43 rubble_lino
-    0.000f ,  // 44 rubble_factory_wall
-    0.000f ,  // 45 rubble_tread
-    0.000f ,  // 46 rubble_rust
-    0.000f ,  // 47 rubble_pipe_metal
-    0.000f ,  // 48 rubble_neon_tube
-    0.000f ,  // 49 rubble_glass
-    0.000f ,  // 50 rubble_asphalt
-    0.000f ,  // 51 rubble_door_steel
-    0.000f ,  // 52 rubble_tnt
-    0.000f ,  // 53 rubble_wood
-    0.000f ,  // 54 rubble_fabric
-    0.000f ,  // 55 rubble_ceramic
-    0.000f ,  // 56 rubble_plastic
-    0.000f    // 57 rubble_tin
+    0.000f ,  // 37 flesh
+    0.000f ,  // 38 rubble_concrete
+    0.000f ,  // 39 rubble_soil
+    0.000f ,  // 40 rubble_slab_tan
+    0.000f ,  // 41 rubble_plaster
+    0.000f ,  // 42 rubble_parquet
+    0.000f ,  // 43 rubble_shop_shutter
+    0.000f ,  // 44 rubble_lino
+    0.000f ,  // 45 rubble_factory_wall
+    0.000f ,  // 46 rubble_tread
+    0.000f ,  // 47 rubble_rust
+    0.000f ,  // 48 rubble_pipe_metal
+    0.000f ,  // 49 rubble_neon_tube
+    0.000f ,  // 50 rubble_glass
+    0.000f ,  // 51 rubble_asphalt
+    0.000f ,  // 52 rubble_door_steel
+    0.000f ,  // 53 rubble_tnt
+    0.000f ,  // 54 rubble_wood
+    0.000f ,  // 55 rubble_fabric
+    0.000f ,  // 56 rubble_ceramic
+    0.000f ,  // 57 rubble_plastic
+    0.000f ,  // 58 rubble_tin
+    0.000f    // 59 rubble_flesh
 };
 
 inline std::uint8_t material_damage_channel(CellType t) {
@@ -1011,27 +1039,29 @@ inline constexpr std::uint32_t kMatDamageMhps[kMatCount] = {
     0u    ,  // 34 methane
     0u    ,  // 35 alcohol
     0u    ,  // 36 napalm
-    0u    ,  // 37 rubble_concrete
-    0u    ,  // 38 rubble_soil
-    0u    ,  // 39 rubble_slab_tan
-    0u    ,  // 40 rubble_plaster
-    0u    ,  // 41 rubble_parquet
-    0u    ,  // 42 rubble_shop_shutter
-    0u    ,  // 43 rubble_lino
-    0u    ,  // 44 rubble_factory_wall
-    0u    ,  // 45 rubble_tread
-    0u    ,  // 46 rubble_rust
-    0u    ,  // 47 rubble_pipe_metal
-    0u    ,  // 48 rubble_neon_tube
-    0u    ,  // 49 rubble_glass
-    0u    ,  // 50 rubble_asphalt
-    0u    ,  // 51 rubble_door_steel
-    0u    ,  // 52 rubble_tnt
-    0u    ,  // 53 rubble_wood
-    0u    ,  // 54 rubble_fabric
-    0u    ,  // 55 rubble_ceramic
-    0u    ,  // 56 rubble_plastic
-    0u       // 57 rubble_tin
+    0u    ,  // 37 flesh
+    0u    ,  // 38 rubble_concrete
+    0u    ,  // 39 rubble_soil
+    0u    ,  // 40 rubble_slab_tan
+    0u    ,  // 41 rubble_plaster
+    0u    ,  // 42 rubble_parquet
+    0u    ,  // 43 rubble_shop_shutter
+    0u    ,  // 44 rubble_lino
+    0u    ,  // 45 rubble_factory_wall
+    0u    ,  // 46 rubble_tread
+    0u    ,  // 47 rubble_rust
+    0u    ,  // 48 rubble_pipe_metal
+    0u    ,  // 49 rubble_neon_tube
+    0u    ,  // 50 rubble_glass
+    0u    ,  // 51 rubble_asphalt
+    0u    ,  // 52 rubble_door_steel
+    0u    ,  // 53 rubble_tnt
+    0u    ,  // 54 rubble_wood
+    0u    ,  // 55 rubble_fabric
+    0u    ,  // 56 rubble_ceramic
+    0u    ,  // 57 rubble_plastic
+    0u    ,  // 58 rubble_tin
+    0u       // 59 rubble_flesh
 };
 
 inline std::uint32_t material_damage_mhps(CellType t) {
@@ -1081,27 +1111,29 @@ inline constexpr float kMatBlastGPerKg[kMatCount] = {
     12.0000f  ,  // 34 methane
     0.0000f   ,  // 35 alcohol
     0.0000f   ,  // 36 napalm
-    0.0000f   ,  // 37 rubble_concrete
-    0.0000f   ,  // 38 rubble_soil
-    0.0000f   ,  // 39 rubble_slab_tan
-    0.0000f   ,  // 40 rubble_plaster
-    0.0000f   ,  // 41 rubble_parquet
-    0.0000f   ,  // 42 rubble_shop_shutter
-    0.0000f   ,  // 43 rubble_lino
-    0.0000f   ,  // 44 rubble_factory_wall
-    0.0000f   ,  // 45 rubble_tread
-    0.0000f   ,  // 46 rubble_rust
-    0.0000f   ,  // 47 rubble_pipe_metal
-    0.0000f   ,  // 48 rubble_neon_tube
-    0.0000f   ,  // 49 rubble_glass
-    0.0000f   ,  // 50 rubble_asphalt
-    0.0000f   ,  // 51 rubble_door_steel
-    1000.0000f,  // 52 rubble_tnt
-    0.0000f   ,  // 53 rubble_wood
-    0.0000f   ,  // 54 rubble_fabric
-    0.0000f   ,  // 55 rubble_ceramic
-    0.0000f   ,  // 56 rubble_plastic
-    0.0000f      // 57 rubble_tin
+    0.0000f   ,  // 37 flesh
+    0.0000f   ,  // 38 rubble_concrete
+    0.0000f   ,  // 39 rubble_soil
+    0.0000f   ,  // 40 rubble_slab_tan
+    0.0000f   ,  // 41 rubble_plaster
+    0.0000f   ,  // 42 rubble_parquet
+    0.0000f   ,  // 43 rubble_shop_shutter
+    0.0000f   ,  // 44 rubble_lino
+    0.0000f   ,  // 45 rubble_factory_wall
+    0.0000f   ,  // 46 rubble_tread
+    0.0000f   ,  // 47 rubble_rust
+    0.0000f   ,  // 48 rubble_pipe_metal
+    0.0000f   ,  // 49 rubble_neon_tube
+    0.0000f   ,  // 50 rubble_glass
+    0.0000f   ,  // 51 rubble_asphalt
+    0.0000f   ,  // 52 rubble_door_steel
+    1000.0000f,  // 53 rubble_tnt
+    0.0000f   ,  // 54 rubble_wood
+    0.0000f   ,  // 55 rubble_fabric
+    0.0000f   ,  // 56 rubble_ceramic
+    0.0000f   ,  // 57 rubble_plastic
+    0.0000f   ,  // 58 rubble_tin
+    0.0000f      // 59 rubble_flesh
 };
 
 inline float material_blast_g_per_kg(CellType t) {
@@ -1150,27 +1182,29 @@ inline constexpr CellType kMatBlastProduct[kMatCount] = {
     26,  // 34 methane
     35,  // 35 alcohol
     36,  // 36 napalm
-    37,  // 37 rubble_concrete
-    38,  // 38 rubble_soil
-    39,  // 39 rubble_slab_tan
-    40,  // 40 rubble_plaster
-    41,  // 41 rubble_parquet
-    42,  // 42 rubble_shop_shutter
-    43,  // 43 rubble_lino
-    44,  // 44 rubble_factory_wall
-    45,  // 45 rubble_tread
-    46,  // 46 rubble_rust
-    47,  // 47 rubble_pipe_metal
-    48,  // 48 rubble_neon_tube
-    49,  // 49 rubble_glass
-    50,  // 50 rubble_asphalt
-    51,  // 51 rubble_door_steel
-    24,  // 52 rubble_tnt
-    53,  // 53 rubble_wood
-    54,  // 54 rubble_fabric
-    55,  // 55 rubble_ceramic
-    56,  // 56 rubble_plastic
-    57   // 57 rubble_tin
+    37,  // 37 flesh
+    38,  // 38 rubble_concrete
+    39,  // 39 rubble_soil
+    40,  // 40 rubble_slab_tan
+    41,  // 41 rubble_plaster
+    42,  // 42 rubble_parquet
+    43,  // 43 rubble_shop_shutter
+    44,  // 44 rubble_lino
+    45,  // 45 rubble_factory_wall
+    46,  // 46 rubble_tread
+    47,  // 47 rubble_rust
+    48,  // 48 rubble_pipe_metal
+    49,  // 49 rubble_neon_tube
+    50,  // 50 rubble_glass
+    51,  // 51 rubble_asphalt
+    52,  // 52 rubble_door_steel
+    24,  // 53 rubble_tnt
+    54,  // 54 rubble_wood
+    55,  // 55 rubble_fabric
+    56,  // 56 rubble_ceramic
+    57,  // 57 rubble_plastic
+    58,  // 58 rubble_tin
+    59   // 59 rubble_flesh
 };
 
 inline CellType material_blast_product(CellType t) {

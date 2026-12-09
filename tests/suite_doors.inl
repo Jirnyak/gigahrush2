@@ -310,7 +310,6 @@ void door_open_rips_anchored_prop() {
     const auto prop = game::spawn_prop(reg, w, pos, a,
                                        game::Interactable::Kind::Terminal,
                                        game::PropFallMode::SimpleFall,
-                                       vec3{0.3f, 0.3f, 0.3f},
                                        /*meshKind*/0, /*layer*/0);
     CHECK(reg.valid(prop));
     CHECK(reg.all_of<game::StaticPropTag>(prop));

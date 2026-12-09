@@ -513,17 +513,17 @@ inline CellType material_rubble_of(CellType t) {
 
 // СВЕТОМАТЕРИАЛЫ ([ddalight.md]): light_radius_mm != 0 — ячейки этого
 // материала излучают; бейк этажа кластеризует их в статические эмиттеры
-// (game/light_bake.h). Цвет источника = альбедо материала: нарисованный
-// неон светит тем цветом, каким покрашен. Единицы — мм и x1000, как в
-// data/props.csv (одна величина = одна единица во всех таблицах).
+// (game/light_bake.h). Цвет источника = альбедо материала, переведённое в
+// линейный (core/colour.h): нарисованный неон светит тем цветом, каким
+// покрашен. Единицы — мм и x1000, как в data/lights.csv.
 inline constexpr std::uint16_t kMatLightRadiusMm[kMatCount] = {
 %(light_radius)s};
 
 inline constexpr std::uint16_t kMatLightIntensityE3[kMatCount] = {
 %(light_intensity)s};
 
-// Linear albedo per id — the light colour source for emitters (and the same
-// numbers render/material_table.h carries for shading).
+// Альбедо строки как записано — дисплейное; свет и тень переводят его в
+// линейный один раз (core/colour.h, GIGA_GAMMA).
 inline constexpr float kMatAlbedoR[kMatCount] = {
 %(albedo_r)s};
 inline constexpr float kMatAlbedoG[kMatCount] = {

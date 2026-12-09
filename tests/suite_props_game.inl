@@ -432,7 +432,6 @@ static void test_spawn_prop_anchor_and_detach_on_air() {
     const auto e = game::spawn_prop(reg, world, pos, anchor,
                                     game::Interactable::Kind::LightBulb,
                                     game::PropFallMode::RagdollRoll,
-                                    vec3{0.9f, 0.85f, 0.4f},
                                     /*meshKind*/0, layer);
     CHECK(reg.valid(e));
     // CHECK is a function-like macro: commas inside all_of<A,B> split args.
@@ -539,7 +538,6 @@ static void test_anchor_column_probe_both_polarities() {
     const auto e = game::spawn_prop(reg, world, vec3{21.0f, 9.0f, 19.8f}, anchor,
                                     game::Interactable::Kind::LightBulb,
                                     game::PropFallMode::RagdollRoll,
-                                    vec3{0.9f, 0.85f, 0.4f},
                                     /*meshKind*/0, layer);
     CHECK(reg.valid(e));
     CHECK(reg.all_of<game::StaticPropTag>(e));
@@ -582,7 +580,6 @@ static void test_anchor_validate_skips_solid_support() {
     const auto e = game::spawn_prop(reg, world, vec3{3.5f, 3.25f, 3.5f}, anchor,
                                     game::Interactable::Kind::Terminal,
                                     game::PropFallMode::SimpleFall,
-                                    vec3{0.5f, 0.5f, 0.5f},
                                     /*meshKind*/0, layer);
     CHECK(reg.valid(e));
     CHECK(reg.all_of<game::StaticPropTag>(e));
@@ -1668,7 +1665,6 @@ static void test_detached_prop_is_rigid_body() {
     const auto e = game::spawn_prop(reg, world, vec3{15.0f, 7.0f, 13.8f},
                                     anchor, game::Interactable::Kind::LightBulb,
                                     game::PropFallMode::RagdollRoll,
-                                    vec3{0.9f, 0.85f, 0.4f},
                                     /*meshKind*/0, layer);
     CHECK(reg.valid(e));
     const float testYaw = 1.5707963f;
@@ -1940,7 +1936,6 @@ static void test_gpu_handoff_destroys_parent_without_cpu_debris() {
     const auto e = game::spawn_prop(reg, world, pos, anchor,
                                     game::Interactable::Kind::LightBulb,
                                     game::PropFallMode::GpuHandoff,
-                                    vec3{1.0f, 0.78f, 0.45f},
                                     /*meshKind*/28u, layer);
     CHECK(reg.valid(e));
     CHECK(reg.all_of<game::StaticPropTag>(e));
@@ -2008,7 +2003,6 @@ static void test_clear_layer_props_spares_containers() {
     const auto roster = game::spawn_prop(reg, w, pos, anchor,
                                          game::Interactable::Kind::Terminal,
                                          game::PropFallMode::SimpleFall,
-                                         vec3{0.3f, 0.3f, 0.3f},
                                          /*meshKind*/0u, layer);
     CHECK(reg.valid(roster));
 
@@ -2061,7 +2055,6 @@ static void test_furniture_is_not_a_terminal() {
     const auto bare = game::spawn_prop(reg, world, pos, anchor,
                                        game::Interactable::Kind::Count,
                                        game::PropFallMode::SimpleFall,
-                                       vec3{0.5f, 0.5f, 0.5f},
                                        /*meshKind*/0, /*layer*/3);
     CHECK(reg.valid(bare));
     CHECK(!reg.all_of<game::Interactable>(bare));
@@ -2231,7 +2224,6 @@ static void test_anchor_validate_layer_filter() {
     const auto e = game::spawn_prop(reg, world, pos, a,
                                     game::Interactable::Kind::Terminal,
                                     game::PropFallMode::SimpleFall,
-                                    vec3{0.3f, 0.3f, 0.3f},
                                     /*meshKind*/0, layer);
     CHECK(reg.valid(e));
     world.grid().clear_cell(12, 5, 12);

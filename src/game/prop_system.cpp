@@ -397,7 +397,7 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                              fAxis == 1 ? fDir : 0.0f,
                              fAxis == 2 ? fDir : 0.0f};
                 detached.push_back({entity, view.get<PropFallMode>(entity),
-                                    tr.pos, n, vec3{}, 0u});
+                                    tr.pos, n});
             });
     }
 
@@ -678,7 +678,7 @@ bool solid_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
 
 Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
                   const SubVoxelAnchor& anchor, Interactable::Kind kind,
-                  PropFallMode fallMode, const vec3& color, std::uint32_t meshKind,
+                  PropFallMode fallMode, std::uint32_t meshKind,
                   LayerId layer, float yaw,
                   std::uint8_t matId, std::uint8_t animPhase, std::uint8_t flags,
                   bool gateAnchor)
@@ -712,7 +712,7 @@ Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
     // Номер меша строки (И5б-3): сорванный проп рисуется своей формой, а не
     // формой физики (бочка — цилиндром, не кубом). Статику рисует PropMesh.
     reg.emplace<Renderable>(
-        prop, Renderable{color, meshKind < kMeshCount
+        prop, Renderable{prop_material_color(matId), meshKind < kMeshCount
                                     ? static_cast<std::uint16_t>(meshKind)
                                     : kMeshNone});
     reg.emplace<StaticPropTag>(prop);
@@ -741,7 +741,6 @@ Entity spawn_prop_from_id(Registry& reg, const World& world, const vec3& worldPo
     Entity e = spawn_prop(reg, world, worldPos, anchor,
                           Interactable::Kind::Count,
                           fall_mode_from_u8(d.fallMode),
-                          prop_color(d),
                           d.shape,
                           layer, yaw, d.matId, animPhase, flags,
                           gateAnchor);

@@ -47,7 +47,8 @@ enum class PropId : std::uint16_t {
 
 // POD model row. shape is the PropShape ordinal (render/prop_mesh.h); game
 // never includes render headers. fallMode is the PropFallMode ordinal.
-// color*E3 are RGB x1000 (1000 = 1.0).
+// Цвет модели без атласа — альбедо её материала (`prop_color`): своего цвета у
+// строки нет, атлас красит модель, материал — вещество.
 //
 // Свет уехал в навес L5 + data/lights.csv (CANON S32 П4а), смысл
 // (interact/verbs/craft_station) — в data/interactables.csv (П4б-г).
@@ -55,25 +56,20 @@ enum class PropId : std::uint16_t {
 // (`fillMatId`, `fillG` — ГРАММЫ, эпик «всё — материя»; владелец 2026-12-01:
 // «количество — в кг, атомы выводятся»). Взрыв = свойство наполнения
 // (кг × `material_blast_g_per_kg`), атомы — лишь квант пролива.
-// Layout is explicit: 2 x uint32, 6 x uint8, 7 x uint16 = 28 bytes, zero pad.
+// Layout is explicit: 2 x uint32, 4 x uint8, 4 x uint16 = 20 bytes, zero pad.
 struct PropDef {
     std::uint32_t massG;            // 0  universal mass, GRAMS ([ecs] Mass)
     std::uint32_t fillG;            // 4  filling mass, GRAMS (0 = hollow/none)
     std::uint8_t  shape;            // 8  PropShape ordinal
     std::uint8_t  fallMode;         // 9  PropFallMode ordinal
-    std::uint8_t  pad10_;           // 10 explicit padding (was interactKind)
-    std::uint8_t  pad11_;           // 11 explicit padding
-    std::uint8_t  matId;            // 12 shell material id (materials.csv)
-    std::uint8_t  fillMatId;        // 13 filling material id (0 = hollow/none)
-    std::uint16_t colorRE3;         // 14 RGB x1000
-    std::uint16_t colorGE3;         // 16
-    std::uint16_t colorBE3;         // 18
-    std::uint16_t sizeXMm;          // 20 authored mesh size, millimetres
-    std::uint16_t sizeYMm;          // 22
-    std::uint16_t sizeZMm;          // 24
-    std::uint16_t pad26_;           // 26 explicit padding
+    std::uint8_t  matId;            // 10 shell material id (materials.csv)
+    std::uint8_t  fillMatId;        // 11 filling material id (0 = hollow/none)
+    std::uint16_t sizeXMm;          // 12 authored mesh size, millimetres
+    std::uint16_t sizeYMm;          // 14
+    std::uint16_t sizeZMm;          // 16
+    std::uint16_t pad18_;           // 18 explicit padding
 };
-static_assert(sizeof(PropDef) == 28, "PropDef must stay a tight 28-byte row");
+static_assert(sizeof(PropDef) == 20, "PropDef must stay a tight 20-byte row");
 static_assert(alignof(PropDef) == 4);
 static_assert(std::is_trivially_copyable_v<PropDef>);
 
@@ -134,13 +130,13 @@ inline PropId prop_id_by_string(const char* id) {
     return static_cast<PropId>(kPropCount);
 }
 
-// Color as vec3 in 0..2 range (e3 / 1000).
+inline vec3 prop_material_color(std::uint8_t matId) {
+    if (matId >= kMatCount) return vec3{0.0f, 0.0f, 0.0f};
+    return vec3{kMatAlbedoR[matId], kMatAlbedoG[matId], kMatAlbedoB[matId]};
+}
+
 inline vec3 prop_color(const PropDef& d) {
-    return vec3{
-        static_cast<float>(d.colorRE3) * 0.001f,
-        static_cast<float>(d.colorGE3) * 0.001f,
-        static_cast<float>(d.colorBE3) * 0.001f,
-    };
+    return prop_material_color(d.matId);
 }
 
 inline vec3 prop_color(PropId id) {
