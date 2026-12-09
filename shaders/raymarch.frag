@@ -83,9 +83,7 @@ vec3 vWorldPos;
 float vAo;
 
 #include "eye_medium.glsl"
-#ifndef GIGA_LIGHT_HALF
 EyeMedium gMedium = EyeMedium(0.0, vec3(0.0), vec3(0.0), false);
-#endif
 
 const int kMacroDim = GIGA_MACRO_DIM;         // -D из CMakeLists <- world/types.h
 const uint kMacroDimU = uint(kMacroDim);
@@ -243,23 +241,18 @@ bool march_cell(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp, vec3 cellLo,
                 solid = true;
                 sm = mm;
                 hasSm = true;
-            }
-#ifndef GIGA_LIGHT_HALF
-            else if (mm != 0u) {
+            } else if (mm != 0u) {
                 float tNext = min(min(min(sMax.x, sMax.y), sMax.z), t1);
                 eye_medium_matter(gMedium, mm, tNext - t);
             }
-#endif
         }
         if (solid) {
             if (!hasSm) sm = sub_mat_pg(ci, pg, s);
             uint smi = min(sm, kMatSurfaceCount - 1u);
-#ifndef GIGA_LIGHT_HALF
             if (hasLightPass && !skipMed && eye_medium_glass_mat(smi)) {
                 float tNext = min(min(min(sMax.x, sMax.y), sMax.z), t1);
                 eye_medium_glass(gMedium, smi, tNext - t);
             } else
-#endif
             {
                 h.t = t;
                 h.n = vec3(0.0);
@@ -357,9 +350,7 @@ Hit march(vec3 ro, vec3 rd, float tCap) {
                                     ivec3(0), ivec3(7));
                     uint em = sub_mat(ci, s);
                     uint emi = min(em, kMatSurfaceCount - 1u);
-#ifndef GIGA_LIGHT_HALF
                     glassEntry = hasLightPass && !skipMed && eye_medium_glass_mat(emi);
-#endif
                     if (!glassEntry) {
                         h.t = t;
                         h.n = vec3(0.0);
@@ -382,9 +373,7 @@ Hit march(vec3 ro, vec3 rd, float tCap) {
                                    hasLightPass, skipMed, h))
                         return h;
                 }
-#ifndef GIGA_LIGHT_HALF
                 if (!skipMed && gMedium.depth > kMediumOpaque) break;
-#endif
             }
         }
         axis = tMax.x < tMax.y ? (tMax.x < tMax.z ? 0 : 2)
