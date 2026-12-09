@@ -39,6 +39,7 @@ RideResult ride_elevator(Registry& reg, NpcPool& pool,
     pool.cz(id) = arrivalCoord;
     if (landHub >= 0 && landHub < kFastHubsPerFloor)
         fast_hub_cell(landHub, pool.cx(id), pool.cy(id));
+    pool.set_floor(id, static_cast<std::int16_t>(dstFloor));
 
     tr.pos = embody_cell_centre(pool, id);
     tr.layer = dstLayer;
