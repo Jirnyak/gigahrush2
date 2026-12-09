@@ -210,8 +210,6 @@ void visit_needs(Ar& ar, N& n) {
     ar.f32(n.sleep);
     ar.f32(n.pee);
     ar.f32(n.poo);
-    ar.f32(n.pendingPee);
-    ar.f32(n.pendingPoo);
     ar.f32(n.hpDebt);
     ar.u8(n.seeded);
 }
@@ -452,8 +450,6 @@ void sanitize_needs(Needs& n) {
     check(n.sleep, "sleep");
     check(n.pee, "pee");
     check(n.poo, "poo");
-    check(n.pendingPee, "pendingPee");
-    check(n.pendingPoo, "pendingPoo");
     check(n.hpDebt, "hpDebt");
 }
 
@@ -517,7 +513,7 @@ static_assert(sizeof(SaveHeader) == kSaveHeaderWire,
               "SaveHeader happens to have no padding; if that changes, the wire size "
               "stays kSaveHeaderWire and only this assert needs relaxing");
 static_assert(kLedgerWire == 4 + 1);
-static_assert(kNeedsWire == 8 * 4 + 1);
+static_assert(kNeedsWire == 6 * 4 + 1);
 static_assert(kInventoryWire == 64 * 8);
 static_assert(kRangedWire == 16);
 static_assert(kCombatSaveWire == 75); // + kActingWire 54 (три окна по 18 Б)
@@ -533,8 +529,8 @@ static_assert(kSaveFixedWire ==
                   kFastTravelWire);
 static_assert(kFactionWire == 36);
 static_assert(save_bytes_for() == kSaveHeaderWire + kSaveFixedWire + kFactionWire);
-static_assert(save_bytes_for() == 809 + kCraftingWire + kEffectWire);
-static_assert(save_bytes_for(100, 50) == 809 + kCraftingWire + kEffectWire + 150);
+static_assert(save_bytes_for() == 801 + kCraftingWire + kEffectWire);
+static_assert(save_bytes_for(100, 50) == 801 + kCraftingWire + kEffectWire + 150);
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 

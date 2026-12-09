@@ -64,8 +64,6 @@ inline void set_needs_sleepy(NpcPool& pool, NpcId id) {
     n.sleep = 0.0f;
     n.pee = 0.0f;
     n.poo = 0.0f;
-    n.pendingPee = 0.0f;
-    n.pendingPoo = 0.0f;
     n.seeded = 1;
 }
 
@@ -76,8 +74,6 @@ inline void set_needs_satisfied(NpcPool& pool, NpcId id) {
     n.sleep = kNeedMax;
     n.pee = 0.0f;
     n.poo = 0.0f;
-    n.pendingPee = 0.0f;
-    n.pendingPoo = 0.0f;
     n.seeded = 1;
 }
 

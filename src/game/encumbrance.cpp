@@ -163,8 +163,11 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
             Needs& n = pool.needs(id);
             if (load > 0.0f && n.seeded != 0) {
                 ++out.running;
+                const float before = n.water;
                 n.water -= kRunWaterPerSec * load * slice;
                 if (n.water < 0.0f) n.water = 0.0f;
+                n.pee += before - n.water;
+                if (n.pee > kNeedMax) n.pee = kNeedMax;
             }
         }
 

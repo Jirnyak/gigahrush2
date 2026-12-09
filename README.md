@@ -89,7 +89,7 @@
   6. **Endurance (Выносливость):** carry weight +4 kg.
   7. **Vitality (Живучесть):** max HP +1%.
   8. **Speed (Скорость):** movement pace +3%.
-- **Needs & Survival:** HP, Psi (mana), Food, Water, Toilet, Sleep. High food passively restores HP.
+- **Needs & Survival:** HP, Psi (mana), Food, Water, Sleep, Pee, Poo — one resource system ([markoaudit/plans/resources.md](markoaudit/plans/resources.md)): spent water fills the bladder, spent food the bowel; no passive HP regen.
 
 ### 6. Ballistics, Voxel Destruction & Armor
 - **Honest 3D Ballistics:** Projectiles/bullets move along real 3D trajectories with universal friendly fire. Grenades bounce off voxels with explosive shrapnel radius.

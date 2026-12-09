@@ -87,8 +87,6 @@ SaveState busy_run() {
     n.sleep = 7.125f;
     n.pee = 12.75f;
     n.poo = 33.375f;
-    n.pendingPee = 9.0625f;
-    n.pendingPoo = 4.5f;
     n.hpDebt = 0.5f;                          // the sub-1-HP fraction; must not reset
     n.seeded = 1;
 
@@ -161,7 +159,7 @@ void same_run(const SaveState& a, const SaveState& b) {
     CHECK(a.ledger.deepestBand == b.ledger.deepestBand);
 
     // Padding-free structs, so a raw byte compare is exact rather than optimistic.
-    static_assert(sizeof(Needs) == 8 * 4 + 1 + 3, "Needs has no implicit padding");
+    static_assert(sizeof(Needs) == 6 * 4 + 1 + 3, "Needs has no implicit padding");
     static_assert(sizeof(Inventory) == 64 * 8,
                   "Inventory: 8 B cells, u32 ItemId; the pad byte is\n"
                   "explicit ([inventory.h]), so a raw compare is still exact");

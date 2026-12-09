@@ -29,11 +29,10 @@ float clamp_need(float v) {
     return v;
 }
 
-void digest(float& pending, float& actual, float rate) {
-    if (pending <= 0.0f) return;
-    const float moved = pending < rate ? pending : rate;
-    pending -= moved;
-    actual = clamp_need(actual + moved);
+float spend(float& bar, float amount) {
+    const float before = bar;
+    bar = clamp_need(bar - amount);
+    return before - bar;
 }
 
 // Add to a reserve and report what fitted rather than what was offered. This is
@@ -53,8 +52,6 @@ Needs needs_roll(std::uint32_t seed) {
     n.sleep = kStartSleepLo + u01(giga::hash_u32(seed ^ 0xc2b2ae35u)) * (kStartSleepHi - kStartSleepLo);
     n.pee   = kStartPeeLo   + u01(giga::hash_u32(seed ^ 0x27d4eb2fu)) * (kStartPeeHi   - kStartPeeLo);
     n.poo   = kStartPooLo   + u01(giga::hash_u32(seed ^ 0x165667b1u)) * (kStartPooHi   - kStartPooLo);
-    n.pendingPee = 0.0f;
-    n.pendingPoo = 0.0f;
     n.hpDebt = 0.0f;
     n.seeded = 1;
     return n;
@@ -75,17 +72,18 @@ Needs needs_roll_resident(std::uint32_t seed) {
     Needs n = needs_roll(seed);
     const float phase =
         u01(giga::hash_u32(seed ^ 0xd4ec1e5eu)) * kResidentPhaseMaxSec;
-    needs_advance(n, phase);
+    // фаза разносит по суткам только запасы: давления катятся своим разбросом, а не фиктивной тратой
+    n.food = clamp_need(n.food - kFoodDrainPerSec * phase);
+    n.water = clamp_need(n.water - kWaterDrainPerSec * phase);
+    n.sleep = clamp_need(n.sleep - kSleepDrainPerSec * phase);
     return n;
 }
 
 void needs_advance(Needs& n, float dt, ReliefResult* voided) {
     if (dt <= 0.0f) return;
-    n.food  = clamp_need(n.food  - kFoodDrainPerSec  * dt);
-    n.water = clamp_need(n.water - kWaterDrainPerSec * dt);
+    n.poo = clamp_need(n.poo + spend(n.food, kFoodDrainPerSec * dt));
+    n.pee = clamp_need(n.pee + spend(n.water, kWaterDrainPerSec * dt));
     n.sleep = clamp_need(n.sleep - kSleepDrainPerSec * dt);
-    digest(n.pendingPee, n.pee, kPeeDigestPerSec * dt);
-    digest(n.pendingPoo, n.poo, kPooDigestPerSec * dt);
     if (n.pee >= kNeedMax) {
         if (voided) voided->pee += n.pee;
         n.pee = 0.0f;
@@ -276,16 +274,10 @@ SatisfyResult needs_satisfy(Needs& n, VerbId verb, float amount) {
             fill(n.sleep);
             break;
         case kVerbEat:
-            if (!fill(n.food)) break;
-            n.pendingPoo += amount * kFeedPooShare;
-            n.pendingPee += amount * kFeedPeeShare;
-            out.pooQueued = amount * kFeedPooShare;
-            out.peeQueued = amount * kFeedPeeShare;
+            fill(n.food);
             break;
         case kVerbDrink:
-            if (!fill(n.water)) break;
-            n.pendingPee += amount * kDrinkPeeShare;
-            out.peeQueued = amount * kDrinkPeeShare;
+            fill(n.water);
             break;
         case kVerbToilet: {
             if (amount <= 0.0f) break;

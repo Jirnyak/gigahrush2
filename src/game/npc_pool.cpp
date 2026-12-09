@@ -320,7 +320,7 @@ struct ByteReader {
 
 inline constexpr std::size_t kRpgRowWire = 4 + 2 + 1 + 1 + kAttrCount + kPerkWords * 4;
 static_assert(kRpgRowWire == 32);
-inline constexpr std::size_t kPoolRowWire = (18 + kRpgRowWire + 4) + (8 * 4 + 1) + kInvSlots * (4 + 2 + 2);
+inline constexpr std::size_t kPoolRowWire = (18 + kRpgRowWire + 4) + (6 * 4 + 1) + kInvSlots * (4 + 2 + 2);
 inline constexpr std::size_t kPoolHeadWire = 4 + 4 + 1 + 1;
 
 } // namespace
@@ -363,8 +363,6 @@ void NpcPool::save_rows(std::vector<std::uint8_t>& out) const {
         put_f32(out, nd.sleep);
         put_f32(out, nd.pee);
         put_f32(out, nd.poo);
-        put_f32(out, nd.pendingPee);
-        put_f32(out, nd.pendingPoo);
         put_f32(out, nd.hpDebt);
         put_u8(out, nd.seeded);
         const Inventory& inv = inv_[id];
@@ -433,8 +431,6 @@ bool NpcPool::load_rows(const std::uint8_t* bytes, std::size_t n) {
         nd.sleep = r.f32();
         nd.pee = r.f32();
         nd.poo = r.f32();
-        nd.pendingPee = r.f32();
-        nd.pendingPoo = r.f32();
         nd.hpDebt = r.f32();
         nd.seeded = r.u8();
         Inventory& inv = inv_[id];

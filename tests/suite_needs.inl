@@ -103,7 +103,7 @@ void roll() {
         CHECK(n.sleep >= kStartSleepLo && n.sleep <= kStartSleepHi);
         CHECK(n.pee >= kStartPeeLo && n.pee <= kStartPeeHi);
         CHECK(n.poo >= kStartPooLo && n.poo <= kStartPooHi);
-        CHECK(n.pendingPee == 0.0f && n.pendingPoo == 0.0f && n.hpDebt == 0.0f);
+        CHECK(n.hpDebt == 0.0f);
         // A fresh body is never already in trouble, never already warned, never
         // already exhausted.
         CHECK(needs_failed_mask(n) == 0);
@@ -388,30 +388,23 @@ void sleep_costs_speed() {
 }
 
 void pressure() {
-    // With an empty pending queue the pressures do not move at all, for an hour. That
-    // is what makes them a tax on drinking rather than an unavoidable timer.
+    // Голодный и жаждущий не какает и не писает: давлению нечем расти, пока запас пуст.
     Needs idle = full_clock();
+    idle.food = 0.0f;
+    idle.water = 0.0f;
     idle.pee = 40.0f;
     idle.poo = 20.0f;
     for (int i = 0; i < 4 * 3600; ++i) needs_advance(idle, kRefPeriod);
     CHECK(idle.pee == 40.0f && idle.poo == 20.0f);
     CHECK((needs_failed_mask(idle) & (NeedPee | NeedPoo)) == 0);
 
-    // Drinking queues pressure, which meters out at the digest rate, drains to empty
-    // and stops — never negative. Poo lingers longer than pee.
     Needs n = full_clock();
-    n.pendingPee = 30.0f;
     needs_advance(n, 10.0f);
-    CHECK(approx(n.pee, 10.0f * kPeeDigestPerSec, 1e-4f));
-    CHECK(approx(n.pendingPee, 30.0f - 10.0f * kPeeDigestPerSec, 1e-4f));
-    for (int i = 0; i < 4 * 3600; ++i) needs_advance(n, kRefPeriod);
-    CHECK(n.pendingPee == 0.0f);
-    CHECK(approx(n.pee, 30.0f, 1e-3f));
-    static_assert(kPooDigestPerSec < kPeeDigestPerSec, "food lingers, water does not");
+    CHECK(approx(n.pee, kNeedMax - n.water, 1e-4f));
+    CHECK(approx(n.poo, kNeedMax - n.food, 1e-4f));
 
     Needs over = full_clock();
     over.pee = 99.0f;
-    over.pendingPee = 50.0f;
     ReliefResult voided;
     needs_advance(over, 100.0f, &voided);
     CHECK(approx(voided.pee, kNeedMax, 1e-3f)); // слило полный пузырь
@@ -421,6 +414,7 @@ void pressure() {
 
     constexpr float kPartPee = 70.0f, kPartPoo = 65.0f;
     over.pee = kNeedMax - 1.0f; // рукой: осознанный канал до слива
+    over.poo = 0.0f;
     const ReliefResult r = relieve_needs(over, kPartPee, kPartPoo);
     CHECK(approx(r.pee, kPartPee, 1e-4f));
     CHECK(r.poo == 0.0f);          // there was nothing to relieve
@@ -431,25 +425,16 @@ void pressure() {
     CHECK(over.pee == 0.0f);
     CHECK(relieve_needs(over, 0.0f, 0.0f).pee == 0.0f);
 
-    const ItemId water = first_with_verb(kVerbDrink);
     Needs chug = full_clock();
     chug.pee = kStartPeeHi;
-    float queuedChug = 0.0f;
-    for (int i = 0; i < 8; ++i) {
-        chug.water = 0.0f;   // pretend a long trip between bottles
-        queuedChug +=
-            needs_satisfy(chug, kVerbDrink, static_cast<float>(item_verbs(water)[kVerbDrink]))
-                .peeQueued;
-    }
-    CHECK(chug.pendingPee > 0.0f);
     ReliefResult leaked;
     for (int i = 0; i < 4 * 3600; ++i) needs_advance(chug, kRefPeriod, &leaked);
-    CHECK(chug.pendingPee == 0.0f);
+    CHECK(chug.water == 0.0f);
     CHECK(chug.pee < kNeedMax);
     // Резервы за 4 часа честно иссякли (их урон — не предмет этого блока);
     // ДАВЛЕНИЕ в маске отказов не появляется никогда.
     CHECK((needs_failed_mask(chug) & (NeedPee | NeedPoo)) == 0);
-    CHECK(approx(leaked.pee + chug.pee, kStartPeeHi + queuedChug, 0.5f));
+    CHECK(approx(leaked.pee + chug.pee, kStartPeeHi + kNeedMax, 0.5f));
 }
 
 void survives_the_body_swap() {
@@ -475,7 +460,6 @@ void survives_the_body_swap() {
     n.water = 41.0f;
     n.food = 63.0f;
     n.sleep = 7.0f;
-    n.pendingPee = 9.0f;
     n.hpDebt = 0.5f;
 
     const RideResult up = ride_elevator(reg, pool, floors, body, 0, +1, 2);
@@ -486,7 +470,7 @@ void survives_the_body_swap() {
 
     const Needs& after = pool.needs(id);
     CHECK(after.water == 41.0f && after.food == 63.0f && after.sleep == 7.0f);
-    CHECK(after.pendingPee == 9.0f && after.hpDebt == 0.5f);
+    CHECK(after.hpDebt == 0.5f);
     CHECK(after.seeded == 1);    // and it is NOT re-rolled onto the new body
 
     // The clock keeps running on the new floor, on the new body, and exhaustion

@@ -111,10 +111,10 @@ on embodiment and fold away on de-embodiment, like every other transient
 
 **Built (#12a — [src/game/needs.h](src/game/needs.h) /
 [npc_pool.h](src/game/npc_pool.h)).** `Needs` is **a 40-byte row in `NpcPool`, not
-an ECS component** (`sizeof(Needs) == 40` in `needs.h` / `npc_pool.h`, `kNeedsWire = 37`
+an ECS component** (`sizeof(Needs) == 28` in `npc_pool.h`, `kNeedsWire = 25`
 in `save.h`): three **reserves** that drain (`food` / `water` / `sleep`), two
-**pressures** that fill (`pee` / `poo`), the two `pending` digestion pools feeding
-them (`pendingPee` / `pendingPoo`), plus `hpDebt`, `hpBank`, and the `seeded` flag.
+**pressures** that fill at the spending rate of their reserve (water → `pee`, food →
+`poo`; CANON S24.3, 2026-12-09), plus `hpDebt` and the `seeded` flag.
 `needs_step` ticks every embodied body on the layer (including involuntary voiding:
 `EventType::Deed` + `relief_urine` for any body). The pool row is the storage
 because the macro society sim ticks these on its own coarse clock, with no world

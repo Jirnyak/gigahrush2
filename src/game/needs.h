@@ -26,9 +26,6 @@ inline constexpr float kSleepDrainPerSec = 0.05f;
 static_assert(kWaterDrainPerSec > kFoodDrainPerSec,
               "water must run out before food — that ordering IS the design");
 
-inline constexpr float kPeeDigestPerSec = 0.10f;
-inline constexpr float kPooDigestPerSec = 0.06f;
-
 inline constexpr float kHungerHpPerSec      = 0.3f;   // food  <= 0
 inline constexpr float kDehydrationHpPerSec = 0.5f;   // water <= 0
 
@@ -49,19 +46,9 @@ inline constexpr float kNeedWarnLeadSec = 120.0f;
 inline constexpr float kFoodWarnAt  = kFoodDrainPerSec  * kNeedWarnLeadSec;  //  9.6
 inline constexpr float kWaterWarnAt = kWaterDrainPerSec * kNeedWarnLeadSec;  // 14.4
 inline constexpr float kSleepWarnAt = kSleepExhaustedAt + kSleepDrainPerSec * kNeedWarnLeadSec;  // 16.0: первое последствие сна — темп ×0.5 у порога 10, не ноль
-// Pressures warn by headroom, and their lead is a WORST case: it only elapses while
-// the pending queue still has something to meter out.
-inline constexpr float kPeeWarnAt = kNeedMax - kPeeDigestPerSec * kNeedWarnLeadSec; // 88.0
-inline constexpr float kPooWarnAt = kNeedMax - kPooDigestPerSec * kNeedWarnLeadSec; // 92.8
-
-inline constexpr float kFeedPooShare  = 0.7f;
-inline constexpr float kFeedPeeShare  = 0.3f;
-inline constexpr float kDrinkPeeShare = 0.6f;
-
-static_assert(kPeeDigestPerSec > kWaterDrainPerSec * kDrinkPeeShare,
-              "pee must meter out faster than continuous drinking queues it");
-static_assert(kPooDigestPerSec > kFoodDrainPerSec * kFeedPooShare,
-              "poo must meter out faster than continuous eating queues it");
+// Давление растёт темпом траты своего запаса (вода → моча, еда → кал), пока запас не пуст
+inline constexpr float kPeeWarnAt = kNeedMax - kWaterDrainPerSec * kNeedWarnLeadSec; // 85.6
+inline constexpr float kPooWarnAt = kNeedMax - kFoodDrainPerSec * kNeedWarnLeadSec;  // 90.4
 
 // За последним каналом; каст законен — enum на uint8_t вмещает любой байт
 inline constexpr DamageChannel kAttritionChannel =
@@ -145,8 +132,6 @@ ReliefResult relieve_needs(Needs& n, float peeAmount, float pooAmount);
 
 struct SatisfyResult {
     float gained = 0.0f;    // очков легло на бар (или снято с давлений)
-    float peeQueued = 0.0f; // в очередь пищеварения, не в сам бар
-    float pooQueued = 0.0f;
     float relievedPee = 0.0f;
     bool served = false;    // этот глагол клок нужд обслуживает
 };

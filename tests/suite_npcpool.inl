@@ -181,7 +181,7 @@ static void test_npcpool_all() {
         // every figure here is just a row width.
         constexpr std::size_t kRow = static_cast<std::size_t>(kNpcPoolSize);
         constexpr std::size_t kOldTable = 740u * kRow;   // all 16 columns assign()ed
-        constexpr std::size_t kEagerTable = 562u * kRow; // what init() still writes
+        constexpr std::size_t kEagerTable = 554u * kRow; // what init() still writes
 
         NpcPool pool;
         pool.init();
@@ -435,7 +435,7 @@ static void test_npcpool_all() {
         pool.inventory(a).at(0, 0).item = item_of_row(42);
         pool.inventory(a).at(7, 7).count = 3;
         pool.needs(a).food = 12.5f;
-        pool.needs(a).pendingPoo = 9.0f;
+        pool.needs(a).poo = 9.0f;
         pool.needs(a).seeded = 1;
         pool.relations(a)[0].target = keep;
         pool.relations(a)[0].affinity = -100;
@@ -468,7 +468,7 @@ static void test_npcpool_all() {
         // Needs: blank means `seeded == 0` ("clock never rolled"), NOT a starving body.
         CHECK(pool.needs(reborn).seeded == 0);
         CHECK(pool.needs(reborn).food == 0.0f);
-        CHECK(pool.needs(reborn).pendingPoo == 0.0f);
+        CHECK(pool.needs(reborn).poo == 0.0f);
         // LIVE columns.
         CHECK(pool.age(reborn) == 0);
         CHECK(pool.sex(reborn) == SexUnset);

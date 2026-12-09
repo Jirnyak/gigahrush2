@@ -188,10 +188,6 @@ static void test_serve_effect_lands_at_window_end_once() {
     CHECK(land.applied == 1);
     CHECK(land.consumed == 0); // расходуемого в комнате нет — взято у места
     CHECK(near(pool.needs(id).water, start + static_cast<float>(offer)));
-    // ВЫПИТОЕ ВСТАЛО В ОЧЕРЕДЬ ПИЩЕВАРЕНИЯ — иначе у одного и того же деяния
-    // было бы два исхода: из ящика с ценой сортира, у крана без неё.
-    CHECK(near(pool.needs(id).pendingPee,
-               static_cast<float>(offer) * kDrinkPeeShare));
 
     // ПОТОК КОНЧАЕТСЯ С ОКНОМ: сколько ни спрашивай после — больше ничего.
     const float done = pool.needs(id).water;
@@ -209,19 +205,15 @@ static void test_serve_effect_lands_at_window_end_once() {
     CHECK(sat.served);
     CHECK(sat.gained == 3.0f);
     CHECK(full.water == kNeedMax);
-    // ...а очередь считается от ЗАЯВЛЕННОЙ величины, не от легшей
-    CHECK(full.pendingPee == 50.0f * kDrinkPeeShare);
 }
 
-static void test_serve_eat_queues_and_toilet_relieves() {
+static void test_serve_eat_fills_and_toilet_relieves() {
     Needs n;
     n.food = 10.0f;
     const SatisfyResult meal = needs_satisfy(n, kVerbEat, 20.0f);
     CHECK(meal.served);
     CHECK(meal.gained == 20.0f);
     CHECK(n.food == 30.0f);
-    CHECK(n.pendingPoo == 20.0f * kFeedPooShare);
-    CHECK(n.pendingPee == 20.0f * kFeedPeeShare);
 
     Needs p;
     p.pee = 30.0f;
@@ -592,8 +584,7 @@ static void test_serve_one_door_resident_and_human() {
     CHECK(std::fabs(pool.needs(rid).water - (thirsty + static_cast<float>(offer))) <
           1e-3f);
     CHECK(pool.needs(hid).water == pool.needs(rid).water);
-    CHECK(pool.needs(hid).pendingPee == pool.needs(rid).pendingPee);
-    CHECK(pool.needs(hid).pendingPee > 0.0f);
+    CHECK(pool.needs(hid).pee == pool.needs(rid).pee);
 
     const float mild = 60.0f;
     CHECK(needs_low_pressure(kVerbDrink, mild) == 0.0f); // посылка: житель терпит
@@ -1113,7 +1104,7 @@ static void test_serve_all() {
     test_serve_pick_is_the_same_sum_filtered();
     test_serve_begins_on_demand_times_offer();
     test_serve_effect_lands_at_window_end_once();
-    test_serve_eat_queues_and_toilet_relieves();
+    test_serve_eat_fills_and_toilet_relieves();
     test_serve_consumes_what_lies_in_the_room();
     test_serve_ignores_loose_loot();
     test_serve_prefers_free_food_over_risky();

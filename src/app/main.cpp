@@ -6161,9 +6161,9 @@ int main(int argc, char** argv) {
                             } else if (utolStage == 2 && !open) {
                                 std::fprintf(stderr,
                                              "[utolenie] окно закрыто — вода %.1f, "
-                                             "pendingPee %.1f, tick %llu\n",
+                                             "pee %.1f, tick %llu\n",
                                              static_cast<double>(hn.water),
-                                             static_cast<double>(hn.pendingPee),
+                                             static_cast<double>(hn.pee),
                                              static_cast<unsigned long long>(simTick));
                                 std::fprintf(stderr,
                                              "[utolenie] шаг 2: P — pee %.1f poo "
@@ -8560,8 +8560,6 @@ int main(int argc, char** argv) {
                                 nd.food, nd.water, nd.sleep, toDmg / 60.0f);
                 ImGui::Text("pressure pee %.0f poo %.0f | speed x%.2f | starved %d hp",
                             nd.pee, nd.poo, needs.speedScale, needsHpLost);
-                ImGui::Text("pending pee %.0f poo %.0f", nd.pendingPee,
-                            nd.pendingPoo);
             }
             if (rumourLine[0])
                 ImGui::TextColored(ImVec4(0.40f, 0.85f, 0.91f, 1.0f), "\"%s\"",
