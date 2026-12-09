@@ -51,26 +51,15 @@ struct PropMesh {
     std::uint8_t flags     = 0;
 };
 
-struct AnchorCarrierTag {};
-
-inline constexpr std::uint16_t kPropHpUnbreakable = 0xFFFFu;
-
-struct PropHP {
-    std::uint16_t hp = 0;
-    std::uint16_t maxHp = 0;
-};
-
-struct PropDamageResult {
-    bool hit = false;
-    bool broken = false;
-    bool detached = false;
-    bool armedBlast = false;
-    std::uint16_t hpAfter = 0;
-    std::uint16_t maxHp = 0;
-};
-
 struct FloorRooms;
 struct Room;
+
+struct PendingDetachedProp {
+    Entity entity;
+    PropFallMode mode;
+    vec3 pos;
+    vec3 impulse;
+};
 
 Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
                   const SubVoxelAnchor& anchor, Interactable::Kind kind,
@@ -200,27 +189,11 @@ Entity link_attach(Registry& reg, Entity a, Entity b, const vec3& anchorA,
                    const vec3& anchorB, float restLen, bool rope);
 void link_detach(Registry& reg, Entity link);
 
-std::uint16_t prop_max_hp(std::uint8_t matId, float shellMassKg);
-std::uint16_t prop_max_hp(PropId id);
-std::uint16_t prop_entity_max_hp(const Registry& reg, Entity prop);
-
-PropDamageResult prop_damage(Registry& reg, World* world, Entity prop,
-                             std::int16_t dmg, const vec3& impulse,
-                             EventBus& bus,
-                             ParticleBurstQueue* bursts = nullptr,
-                             std::vector<std::uint32_t>* dirtyCells = nullptr,
-                             std::uint32_t seed = 0,
-                             Entity* outBurstProp = nullptr,
-                             bool destroyOnZero = true);
-
-std::uint16_t prop_repair(Registry& reg, Entity prop, std::uint16_t amount);
-
 bool prop_shot(Registry& reg, Entity prop, const vec3& projVel, EventBus& bus,
                ParticleBurstQueue* bursts = nullptr, std::uint32_t seed = 0,
                World* world = nullptr,
                std::vector<std::uint32_t>* dirtyCells = nullptr,
-               Entity* outBurstProp = nullptr,
-               std::int16_t dmg = 0);
+               Entity* outBurstProp = nullptr);
 
 void destroy_prop(Registry& reg, World* world, Entity prop,
                   const vec3& impulse, EventBus& bus,
@@ -258,11 +231,8 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                                    const std::vector<std::uint32_t>& dirtyCells,
                                    ParticleBurstQueue* bursts = nullptr,
                                    std::uint32_t seed = 0,
-                                   std::vector<std::uint32_t>* matterDirty = nullptr,
-                                   std::vector<Entity>* outDeadCarriers = nullptr);
+                                   std::vector<std::uint32_t>* matterDirty = nullptr);
 
 } // namespace giga::game
 
 GIGA_ROW(giga::game::PropPin);
-GIGA_ROW(giga::game::AnchorCarrierTag);
-GIGA_ROW_BYTES(giga::game::PropHP, 4);

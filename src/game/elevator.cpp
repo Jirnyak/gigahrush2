@@ -137,7 +137,7 @@ bool cabin_depart(Registry& reg, const NpcPool& pool, LayerId fromLayer,
                 return false;
     }
     const auto anchored = [&](Entity e) {
-        return reg.any_of<StaticPropTag, AnchorCarrierTag>(e);
+        return reg.all_of<StaticPropTag>(e);
     };
     const auto take = [&](Entity e, bool root) {
         reg.get<Transform>(e).layer = kInvalidLayer;

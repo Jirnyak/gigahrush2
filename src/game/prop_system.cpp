@@ -49,7 +49,7 @@ static void publish_prop_detached(const Registry& reg, Entity prop,
     Event ev;
     ev.type = EventType::PropDetached;
     ev.d = kNoInteractId;
-    if (reg.any_of<StaticPropTag, AnchorCarrierTag>(prop)) {
+    if (reg.all_of<StaticPropTag>(prop)) {
         if (const auto* ia = reg.try_get<Interactable>(prop))
             if (interact_valid(ia->row))
                 ev.d = static_cast<std::uint16_t>(ia->row);
@@ -225,13 +225,6 @@ void prop_detach(Registry& reg, Entity prop, EventBus& bus,
 
 namespace {
 
-struct PendingDetachedProp {
-    Entity entity;
-    PropFallMode mode;
-    vec3 pos;
-    vec3 impulse;
-};
-
 struct AnchorBins {
     CellBins bins;
     bool dirty = true;
@@ -258,167 +251,26 @@ void rebuild_anchor_bins(Registry& reg, AnchorBins& ab) {
         const auto& tr = view.get<Transform>(entity);
         ab.bins.add(cell_bin_key(tr.layer, a.cx, a.cy, a.cz), entity);
     }
-    auto bare = reg.view<Transform, SubVoxelAnchor, AnchorCarrierTag>();
-    for (auto entity : bare) {
-        const auto& a = bare.get<SubVoxelAnchor>(entity);
-        const auto& tr = bare.get<Transform>(entity);
-        ab.bins.add(cell_bin_key(tr.layer, a.cx, a.cy, a.cz), entity);
-    }
     ab.bins.build();
     ab.dirty = false;
 }
 
 } // namespace
 
-std::uint16_t prop_max_hp(std::uint8_t matId, float shellMassKg) {
-    const std::uint16_t h = material_hardness(matId);
-    if (h == kHardnessUnbreakable) return kPropHpUnbreakable;
-    const float rho = matId < kMatCount ? kMatDensity[matId] : 0.0f;
-    if (h == 0u || !(rho > 0.0f) || !(shellMassKg > 0.0f) || !std::isfinite(shellMassKg))
-        return 1u;
-    // 1 субвоксель = (0.25 м)³; 4 power/dmg из carve_power_from_dmg, сечение ∝ N^(2/3)
-    constexpr float kSubVolM3 = kVoxelSize * kVoxelSize * kVoxelSize;
-    constexpr float kPowerPerDmg = 4.0f;
-    const float nSub = shellMassKg / (rho * kSubVolM3);
-    const float areaScale = std::cbrt(nSub * nSub);
-    const float raw = std::round((static_cast<float>(h) / kPowerPerDmg) * areaScale);
-    if (!(raw > 1.0f)) return 1u;
-    constexpr float kCap = static_cast<float>(kPropHpUnbreakable - 1u);
-    return static_cast<std::uint16_t>(raw >= kCap ? kCap : raw);
-}
-
-std::uint16_t prop_max_hp(PropId id) {
-    if (!prop_valid(id)) return 1u;
-    const PropDef& d = prop_def(id);
-    const std::uint32_t shellG = d.massG > d.fillG ? d.massG - d.fillG : d.massG;
-    return prop_max_hp(d.matId, static_cast<float>(shellG) * 0.001f);
-}
-
-std::uint16_t prop_entity_max_hp(const Registry& reg, Entity prop) {
-    if (!reg.valid(prop)) return 1u;
-    if (const PropHP* ph = reg.try_get<PropHP>(prop); ph != nullptr && ph->maxHp > 0u)
-        return ph->maxHp;
-    if (const PropOf* po = reg.try_get<PropOf>(prop); po != nullptr && prop_valid(po->id))
-        return prop_max_hp(po->id);
-    std::uint8_t matId = 1u;
-    float massKg = 0.0f;
-    if (const PropMesh* pm = reg.try_get<PropMesh>(prop)) {
-        matId = pm->matId;
-        if (vec3_finite(pm->scale)) {
-            const float rho = matId < kMatCount ? kMatDensity[matId] : 200.0f;
-            massKg = rho * pm->scale.x * pm->scale.y * pm->scale.z;
-        }
-    }
-    if (const Mass* m = reg.try_get<Mass>(prop); m != nullptr && m->kg > 0.0f)
-        massKg = m->kg;
-    return prop_max_hp(matId, massKg);
-}
-
-PropDamageResult prop_damage(Registry& reg, World* world, Entity prop,
-                             std::int16_t dmg, const vec3& impulse,
-                             EventBus& bus, ParticleBurstQueue* bursts,
-                             std::vector<std::uint32_t>* dirtyCells,
-                             std::uint32_t seed, Entity* outBurstProp,
-                             bool destroyOnZero) {
-    PropDamageResult res{};
-    if (!reg.valid(prop) || dmg <= 0) return res;
-
-    PropHP* ph = reg.try_get<PropHP>(prop);
-    if (ph == nullptr || ph->maxHp == 0u) {
-        const std::uint16_t mhp = prop_entity_max_hp(reg, prop);
-        ph = &reg.emplace_or_replace<PropHP>(prop, PropHP{mhp, mhp});
-    }
-    res.hit = true;
-    res.maxHp = ph->maxHp;
-    if (ph->maxHp == kPropHpUnbreakable) {
-        res.hpAfter = kPropHpUnbreakable;
-        return res;
-    }
-
-    const std::uint16_t take = static_cast<std::uint16_t>(dmg);
-    ph->hp = take >= ph->hp ? 0u : static_cast<std::uint16_t>(ph->hp - take);
-    res.hpAfter = ph->hp;
-
-    const vec3 pos = reg.all_of<Transform>(prop)
-                         ? reg.get<Transform>(prop).pos
-                         : vec3{};
-
-    if (ph->hp == 0u) {
-        res.broken = true;
-        if (const PropOf* po = reg.try_get<PropOf>(prop);
-            po != nullptr && prop_valid(po->id) &&
-            prop_blast_eq_g(prop_def(po->id)) > 0u) {
-            if (outBurstProp != nullptr) {
-                *outBurstProp = prop;
-                res.armedBlast = true;
-                return res;
-            }
-        }
-        if (destroyOnZero)
-            destroy_prop_at(reg, world, prop, impulse, pos, bus, bursts,
-                            dirtyCells, seed);
-        return res;
-    }
-
-    if (bursts != nullptr) {
-        std::uint16_t matId = 0;
-        if (const PropMesh* pm = reg.try_get<PropMesh>(prop))
-            matId = pm->matId;
-        else if (const PropOf* po = reg.try_get<PropOf>(prop);
-                 po != nullptr && prop_valid(po->id))
-            matId = prop_def(po->id).matId;
-        const float iLen = length(impulse);
-        const vec3 dir = (std::isfinite(iLen) && iLen > 1e-6f)
-                             ? impulse * (0.25f / iLen)
-                             : gravity_up_or_z(world) * 0.25f;
-        bursts->push(pos, dir, ParticleKind::Shard, 2, matId, seed ^ 0xC11Du);
-    }
-
-    if (reg.all_of<StaticPropTag>(prop) && ph->hp <= ph->maxHp / 2u) {
-        const PropFallMode mode = reg.all_of<PropFallMode>(prop)
-                                      ? reg.get<PropFallMode>(prop)
-                                      : PropFallMode::SimpleFall;
-        if (mode != PropFallMode::GpuHandoff) {
-            detach_single_prop(reg, prop, mode, impulse, pos, bus, bursts, seed,
-                               world, dirtyCells);
-            res.detached = true;
-        }
-    }
-    return res;
-}
-
-std::uint16_t prop_repair(Registry& reg, Entity prop, std::uint16_t amount) {
-    if (!reg.valid(prop) || amount == 0u) return 0u;
-    PropHP* ph = reg.try_get<PropHP>(prop);
-    if (ph == nullptr || ph->maxHp == 0u || ph->maxHp == kPropHpUnbreakable ||
-        ph->hp >= ph->maxHp)
-        return 0u;
-    const std::uint16_t gap = static_cast<std::uint16_t>(ph->maxHp - ph->hp);
-    const std::uint16_t add = amount < gap ? amount : gap;
-    ph->hp = static_cast<std::uint16_t>(ph->hp + add);
-    return add;
-}
-
 bool prop_shot(Registry& reg, Entity prop, const vec3& projVel, EventBus& bus,
                ParticleBurstQueue* bursts, std::uint32_t seed, World* world,
-               std::vector<std::uint32_t>* dirtyCells, Entity* outBurstProp,
-               std::int16_t dmg) {
+               std::vector<std::uint32_t>* dirtyCells, Entity* outBurstProp) {
     if (!reg.valid(prop) || !reg.all_of<StaticPropTag, Transform>(prop))
         return false;
+    const PropFallMode hitMode = reg.all_of<PropFallMode>(prop)
+                                     ? reg.get<PropFallMode>(prop)
+                                     : PropFallMode::SimpleFall;
     const vec3 hitPos = reg.get<Transform>(prop).pos;
     const vec3 velDir =
         (vec3_finite(projVel) && std::isfinite(length(projVel)))
             ? normalize(projVel)
             : vec3{};
     vec3 impulse = velDir * 3.0f + gravity_up_or_z(world);
-    if (dmg > 0) {
-        return prop_damage(reg, world, prop, dmg, impulse, bus, bursts,
-                           dirtyCells, seed, outBurstProp)
-            .hit;
-    }
-    const PropFallMode hitMode = reg.all_of<PropFallMode>(prop)
-                                     ? reg.get<PropFallMode>(prop)
-                                     : PropFallMode::SimpleFall;
     if (const PropOf* po = reg.try_get<PropOf>(prop);
         po && prop_valid(po->id)) {
         const PropDef& d = prop_def(po->id);
@@ -511,8 +363,7 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                                    LayerId layer, EventBus& bus,
                                    const std::vector<std::uint32_t>& dirtyCells,
                                    ParticleBurstQueue* bursts, std::uint32_t seed,
-                                   std::vector<std::uint32_t>* matterDirty,
-                                   std::vector<Entity>* outDeadCarriers)
+                                   std::vector<std::uint32_t>* matterDirty)
 {
     if (dirtyCells.empty()) return 0;
 
@@ -524,13 +375,10 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
 
     static thread_local std::vector<PendingDetachedProp> detached;
     detached.clear();
-    static thread_local std::vector<Entity> deadCarriers;
-    deadCarriers.clear();
 
     AnchorBins& ab = anchor_bins(reg);
     if (ab.dirty) rebuild_anchor_bins(reg, ab);
     auto view = reg.view<Transform, SubVoxelAnchor, PropFallMode>();
-    auto bareView = reg.view<Transform, SubVoxelAnchor, AnchorCarrierTag>();
     for (const std::uint32_t key : dirtyKeys) {
         if (key >= kMacroCells) continue;
         const int cx = static_cast<int>(key & 127u);
@@ -538,31 +386,23 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
         const int cz = static_cast<int>(key >> 14);
         ab.bins.for_each_in(
             cell_bin_key(layer, cx, cy, cz), [&](Entity entity) {
-                if (view.contains(entity)) {
-                    const auto& anchor = view.get<SubVoxelAnchor>(entity);
-                    const AnchorUV uv = anchor_face_uv(anchor.face, anchor.subX,
-                                                       anchor.subY, anchor.subZ);
-                    if (anchor_alive(world, cx, cy, cz, anchor.face, uv.u, uv.v))
-                        return;
-                    const auto& tr = view.get<Transform>(entity);
-                    const int fAxis = anchor_face_axis(anchor.face);
-                    const float fDir =
-                        static_cast<float>(anchor_face_dir(anchor.face));
-                    const vec3 n{fAxis == 0 ? fDir : 0.0f,
-                                 fAxis == 1 ? fDir : 0.0f,
-                                 fAxis == 2 ? fDir : 0.0f};
-                    detached.push_back({entity, view.get<PropFallMode>(entity),
-                                        tr.pos, n});
+                // Потеря компонента-соседа не грязнит индекс якорей —
+                // страховка членством во view.
+                if (!view.contains(entity)) return;
+                const auto& anchor = view.get<SubVoxelAnchor>(entity);
+                const AnchorUV uv = anchor_face_uv(anchor.face, anchor.subX,
+                                                   anchor.subY, anchor.subZ);
+                if (anchor_alive(world, cx, cy, cz, anchor.face, uv.u, uv.v))
                     return;
-                }
-                if (bareView.contains(entity)) {
-                    const auto& anchor = bareView.get<SubVoxelAnchor>(entity);
-                    const AnchorUV uv = anchor_face_uv(anchor.face, anchor.subX,
-                                                       anchor.subY, anchor.subZ);
-                    if (anchor_alive(world, cx, cy, cz, anchor.face, uv.u, uv.v))
-                        return;
-                    deadCarriers.push_back(entity);
-                }
+                const auto& tr = view.get<Transform>(entity);
+                const int fAxis = anchor_face_axis(anchor.face);
+                const float fDir =
+                    static_cast<float>(anchor_face_dir(anchor.face));
+                const vec3 n{fAxis == 0 ? fDir : 0.0f,
+                             fAxis == 1 ? fDir : 0.0f,
+                             fAxis == 2 ? fDir : 0.0f};
+                detached.push_back({entity, view.get<PropFallMode>(entity),
+                                    tr.pos, n});
             });
     }
 
@@ -572,21 +412,6 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                            bus, bursts,
                            seed ^ static_cast<std::uint32_t>(i) * 0x9E3779B9u,
                            &world, matterDirty);
-    }
-
-    for (std::size_t i = 0; i < deadCarriers.size(); ++i) {
-        const Entity ce = deadCarriers[i];
-        if (!reg.valid(ce)) continue;
-        if (outDeadCarriers != nullptr) {
-            outDeadCarriers->push_back(ce);
-        } else {
-            const vec3 pos = reg.all_of<Transform>(ce)
-                                 ? reg.get<Transform>(ce).pos
-                                 : vec3{};
-            destroy_prop_at(reg, &world, ce, vec3{}, pos, bus, bursts,
-                            matterDirty,
-                            seed ^ static_cast<std::uint32_t>(i) * 0x9E3779B9u);
-        }
     }
 
     static thread_local std::vector<Entity> severedLinks;
@@ -623,7 +448,7 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
     }
     for (Entity le : severedLinks) reg.destroy(le);
 
-    return static_cast<std::uint32_t>(detached.size() + deadCarriers.size());
+    return static_cast<std::uint32_t>(detached.size());
 }
 
 namespace {
@@ -884,8 +709,10 @@ Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
     reg.emplace<SubVoxelAnchor>(prop, SubVoxelAnchor{cx, cy, cz, anchor.subX,
                                                      anchor.subY, anchor.subZ,
                                                      anchor.face});
+    // Kind::Count — санкционированное «интерактива нет» (None-строка таблицы):
+    // компонент НЕ ставится вовсе, вместо старого «поставить лутом и снять».
     if (kind != Interactable::Kind::Count)
-        attach_prop_interact(reg, prop, interact_id_by_kind(kind));
+        reg.emplace<Interactable>(prop, kind, true);
     reg.emplace<PropFallMode>(prop, fallMode);
     // Номер меша строки (И5б-3): сорванный проп рисуется своей формой, а не
     // формой физики (бочка — цилиндром, не кубом). Статику рисует PropMesh.
@@ -923,8 +750,6 @@ Entity spawn_prop_from_id(Registry& reg, const World& world, const vec3& worldPo
     if (e == entt::null) return entt::null;
     reg.emplace<PropOf>(e, PropOf{id});
     reg.emplace_or_replace<Mass>(e, Mass{static_cast<float>(d.massG) * 0.001f});
-    const std::uint16_t maxHp = prop_max_hp(id);
-    reg.emplace_or_replace<PropHP>(e, PropHP{maxHp, maxHp});
     if (auto* pm = reg.try_get<PropMesh>(e))
         pm->scale = vec3{static_cast<float>(d.sizeXMm) * 0.001f,
                          static_cast<float>(d.sizeYMm) * 0.001f,
@@ -982,7 +807,6 @@ Entity spawn_anchor_carrier(Registry& reg, const World& world,
     reg.emplace<SubVoxelAnchor>(
         carrier, SubVoxelAnchor{cx, cy, cz, anchor.subX, anchor.subY,
                                 anchor.subZ, anchor.face});
-    reg.emplace<AnchorCarrierTag>(carrier);
     return carrier;
 }
 
@@ -1025,11 +849,6 @@ std::uint32_t clear_layer_props(Registry& reg, LayerId layer) {
     auto view = reg.view<const StaticPropTag, const SubVoxelAnchor, const Transform>();
     for (auto e : view) {
         if (view.get<const Transform>(e).layer == layer)
-            old_.push_back(e);
-    }
-    auto bare = reg.view<const AnchorCarrierTag, const SubVoxelAnchor, const Transform>();
-    for (auto e : bare) {
-        if (bare.get<const Transform>(e).layer == layer)
             old_.push_back(e);
     }
     for (Entity e : old_) reg.destroy(e);

@@ -6,7 +6,6 @@
 #include "core/math.h"
 #include "ecs/registry.h"
 #include "game/fast_travel.h"
-#include "game/interactor.h"
 #include "game/room.h"
 #include "world/level_stack.h"
 #include "world/macro_grid.h"
@@ -24,18 +23,13 @@ inline constexpr int kDoorBinDim = kMacroDim >> kDoorBinShift;
 inline constexpr std::size_t kDoorBinCount =
     static_cast<std::size_t>(kDoorBinDim) * kDoorBinDim * kDoorBinDim;
 
-struct DoorLock {
-    CondId cond = kNoCond;
-    ItemId item = kInvalidItem;
-};
-
 struct Doors {
-    std::vector<MaskGroup> list;
-    std::vector<DoorLock> locks;
+    std::vector<MaskGroup> list; // props=kMaskDoor; ГДЕ (cells) и ЧЕМ (mat)
+    // Лифтовые створки по хабам [0, kFastHubsPerFloor) — индексы в list.
     std::uint32_t lift[4] = {kNoPortal, kNoPortal, kNoPortal, kNoPortal};
-    std::vector<std::uint32_t> binOffsets;
+    std::vector<std::uint32_t> binOffsets; // kDoorBinCount + 1, пуст до door_declare
     std::vector<std::uint32_t> binIds;
-    std::size_t indexedCount = 0;
+    std::size_t indexedCount = 0; // list.size() на момент build; при дрейфе — откат на скан
 };
 
 struct DoorRef {
@@ -49,30 +43,10 @@ void door_declare(Doors& doors, const FloorRooms& rooms,
 // субвоксели её материала.
 bool door_closed(const World& w, const MaskGroup& g);
 
-DoorLock door_lock(const Doors& doors, std::uint32_t id);
-void door_set_lock(Doors& doors, std::uint32_t id, CondId cond,
-                   ItemId item = kInvalidItem);
-bool door_can_open(const Doors& doors, std::uint32_t id, Entity actor,
-                   const LockGate& gate);
-
+// Ближайшая НЕ-механизм группа в досягаемости (для промпта), или kNoPortal.
 std::uint32_t door_query_near(const Doors& doors, const vec3& pos);
 std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
                                      const vec3& pos);
-std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
-                                     const vec3& pos, Entity actor,
-                                     const LockGate& gate);
-
-bool door_try_open_at(World& w, const Doors& doors, std::uint32_t id,
-                      Entity actor, const LockGate& gate,
-                      std::vector<std::uint32_t>& dirty);
-bool door_try_toggle_at(World& w, Doors& doors, std::uint32_t id,
-                        const Registry& reg, LayerId layer, Entity actor,
-                        const LockGate& gate,
-                        std::vector<std::uint32_t>& dirty);
-std::uint32_t door_try_toggle_near(World& w, Doors& doors, const Registry& reg,
-                                   LayerId layer, const vec3& pos, Entity actor,
-                                   const LockGate& gate,
-                                   std::vector<std::uint32_t>& dirty);
 
 bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
                     const Registry& reg, LayerId layer,
