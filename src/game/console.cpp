@@ -1,15 +1,21 @@
 #include "game/console.h"
 
 #include <algorithm>
+#include <cinttypes>
+#include <climits>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
 #include "ecs/components.h"
+#include "game/anomaly_runner.h"
 #include "game/combat.h"
 #include "game/effect.h"
+#include "game/elevator.h"
+#include "game/macro_sim.h"
 #include "game/needs.h"
+#include "game/network.h"
 #include "game/faction.h"
 #include "game/floor_catalog.h"
 #include "game/floor_stream.h"
@@ -51,6 +57,35 @@ namespace {
 void put(char* out, std::size_t cap, const char* msg) {
     if (!out || cap == 0) return;
     std::snprintf(out, cap, "%s", msg);
+}
+
+bool parse_i32(const char* s, int& out) {
+    if (!s || !*s) return false;
+    char* end = nullptr;
+    const long long v = std::strtoll(s, &end, 10);
+    if (end == s || (end && *end) || v < INT_MIN || v > INT_MAX) return false;
+    out = static_cast<int>(v);
+    return true;
+}
+
+bool parse_u64(const char* s, std::uint64_t& out) {
+    if (!s || *s < '0' || *s > '9') return false;
+    std::uint64_t acc = 0;
+    for (const char* p = s; *p; ++p) {
+        if (*p < '0' || *p > '9') return false;
+        const std::uint64_t d = static_cast<std::uint64_t>(*p - '0');
+        if (acc > (UINT64_MAX - d) / 10u) return false;
+        acc = acc * 10u + d;
+    }
+    out = acc;
+    return true;
+}
+
+bool parse_u32(const char* s, std::uint32_t& out) {
+    std::uint64_t v = 0;
+    if (!parse_u64(s, v) || v > UINT32_MAX) return false;
+    out = static_cast<std::uint32_t>(v);
+    return true;
 }
 
 } // namespace
@@ -111,8 +146,8 @@ bool Console::exec(ConsoleContext& ctx, const char* line, char* out,
     } else {
         ok = cmd->run(ctx, argc, argv, out, cap);
     }
-    std::fprintf(stderr, "[konsol] t=%llu %s > %s | %s\n",
-                 static_cast<unsigned long long>(ctx.tick), ok ? "ok" : "ERR", line,
+    std::fprintf(stderr, "[konsol] t=%" PRIu64 " %s > %s | %s\n",
+                 ctx.tick, ok ? "ok" : "ERR", line,
                  out && cap ? out : "");
     return ok;
 }
@@ -295,11 +330,9 @@ std::uint32_t complete_teleport(const ConsoleContext& ctx, int argIndex,
                                 const char* prefix, const char** out,
                                 std::uint32_t cap) {
     if (argIndex != 1 || !ctx.floors) return 0;
-    // Registered floor numbers as strings. Static scratch: the completion list
-    // is consumed before the next call (single console, single thread).
     static char scratch[kFloorSlots][8];
     std::uint32_t n = 0;
-    for (int f = kMinFloor; f <= kMaxFloor && n < cap; ++f) {
+    for (int f = kMinFloor; f <= kMaxFloor && n < cap && n < kFloorSlots; ++f) {
         if (ctx.floors->module_at(f) == kInvalidModule) continue;
         std::snprintf(scratch[n], sizeof scratch[n], "%d", f);
         if (!text_starts(scratch[n], prefix)) continue;
@@ -369,7 +402,8 @@ bool cmd_attr(ConsoleContext& ctx, int argc, const char* const* argv,
     const bool ok = spend_attr_point(*rs, static_cast<Attr>(a), hp, maxHp);
     std::snprintf(out, cap, "attr %s: %s, теперь %u, очков %u, HP %u, пси %u/%u", kAttrTag[a],
                   ok ? "+1" : "отказ: очков нет или потолок", rs->attr[a], rs->attrPoints,
-                  maxHp != nullptr ? static_cast<unsigned>(*maxHp) : 0u, rs->psi, max_psi(*rs));
+                  maxHp != nullptr && *maxHp > 0 ? static_cast<std::uint32_t>(*maxHp) : 0u,
+                  rs->psi, max_psi(*rs));
     return ok;
 }
 
@@ -523,10 +557,9 @@ std::uint32_t complete_fasttravel(const ConsoleContext& ctx, int argIndex,
                                   const char* prefix, const char** out,
                                   std::uint32_t cap) {
     if (argIndex != 1 || !ctx.floors || !ctx.fastTravel) return 0;
-    // Unlocked + registered floors only — locked destinations never complete.
     static char scratch[kFloorSlots][8];
     std::uint32_t n = 0;
-    for (int f = kMinFloor; f <= kMaxFloor && n < cap; ++f) {
+    for (int f = kMinFloor; f <= kMaxFloor && n < cap && n < kFloorSlots; ++f) {
         if (ctx.floors->module_at(f) == kInvalidModule) continue;
         if (!ctx.fastTravel->unlocked(f)) continue;
         std::snprintf(scratch[n], sizeof scratch[n], "%d", f);
@@ -544,7 +577,7 @@ bool cmd_carve(ConsoleContext& ctx, int argc, const char* const* argv,
     if (argc >= 2) {
         char* end = nullptr;
         radius = std::strtof(argv[1], &end);
-        if (end == argv[1] || !(radius > 0.0f)) {
+        if (end == argv[1] || (end && *end) || !(radius > 0.0f)) {
             if (out && cap)
                 std::snprintf(out, cap, "carve: '%s' is not a radius (metres)",
                               argv[1]);
@@ -554,7 +587,7 @@ bool cmd_carve(ConsoleContext& ctx, int argc, const char* const* argv,
     if (argc >= 3) {
         char* end = nullptr;
         power = std::strtol(argv[2], &end, 10);
-        if (end == argv[2] || power <= 0 || power > 0xFFFF) {
+        if (end == argv[2] || (end && *end) || power <= 0 || power > 0xFFFF) {
             if (out && cap)
                 std::snprintf(out, cap,
                               "carve: '%s' is not a power (1..65535)", argv[2]);
@@ -591,7 +624,7 @@ bool cmd_sphere(ConsoleContext& ctx, int argc, const char* const* argv,
     if (argc >= 3) {
         char* end = nullptr;
         radius = std::strtof(argv[2], &end);
-        if (end == argv[2] || !(radius > 0.0f)) {
+        if (end == argv[2] || (end && *end) || !(radius > 0.0f)) {
             if (out && cap)
                 std::snprintf(out, cap, "sphere: '%s' is not a radius (metres)",
                               argv[2]);
@@ -666,7 +699,7 @@ bool cmd_spawn_ball(ConsoleContext& ctx, int argc, const char* const* argv,
                       static_cast<double>(spawnPos.x),
                       static_cast<double>(spawnPos.y),
                       static_cast<double>(spawnPos.z),
-                      static_cast<unsigned>(tr->layer));
+                      static_cast<std::uint32_t>(tr->layer));
     return true;
 }
 
@@ -724,9 +757,9 @@ bool cmd_spawn_box(ConsoleContext& ctx, int argc, const char* const* argv,
                       "spawn_box: %.2fx%.2fx%.2f m, %.0f kg, %u spheres L%u",
                       static_cast<double>(dx), static_cast<double>(dy),
                       static_cast<double>(dz), static_cast<double>(mass),
-                      static_cast<unsigned>(
+                      static_cast<std::uint32_t>(
                           ctx.ecs->get<ContactForm>(box).count),
-                      static_cast<unsigned>(tr->layer));
+                      static_cast<std::uint32_t>(tr->layer));
     return true;
 }
 
@@ -873,7 +906,7 @@ bool cmd_carry(ConsoleContext& ctx, int argc, const char* const* argv,
     std::uint8_t freeHands = 0x3u;
     if (const auto* nre = ctx.ecs->try_get<NpcRef>(ctx.player))
         if (const auto* peq = ctx.ecs->try_get<Equipped>(ctx.player);
-            peq && ctx.pool->valid(nre->id)) {
+            peq && ctx.pool != nullptr && ctx.pool->valid(nre->id)) {
             const Inventory& pin = ctx.pool->inventory(nre->id);
             if (equipped_hand(pin, *peq, false) != kInvalidItem)
                 freeHands &= ~0x1u;
@@ -1143,6 +1176,10 @@ Entity place_ahead(ConsoleContext& ctx, PropId id, const char* who, char* out,
         return entt::null;
     }
     const Transform& tr = ctx.ecs->get<Transform>(ctx.player);
+    if (!ctx.stack->valid(tr.layer)) {
+        if (out && cap) std::snprintf(out, cap, "%s: player layer not loaded", who);
+        return entt::null;
+    }
     const CameraTag* cam = ctx.ecs->try_get<CameraTag>(ctx.player);
     const World& w = ctx.stack->layer(tr.layer);
     const GravityFrame gf = steer_frame_of(&w.gravity());
@@ -1321,12 +1358,14 @@ bool cmd_drop(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     if (!item_args("drop", argc, argv, out, cap, &item, &count)) return false;
     const Transform& tr = ctx.ecs->get<Transform>(ctx.player);
     const CameraTag* cam = ctx.ecs->try_get<CameraTag>(ctx.player);
-    const vec3 fwd =
-        cam ? camera_forward(cam->yaw, 0.0f,
-                             steer_frame_of(&ctx.stack->layer(tr.layer).gravity()))
-            : vec3{1.0f, 0.0f, 0.0f};
+    const GravityFrame gf = ctx.stack != nullptr && ctx.stack->valid(tr.layer)
+                                ? steer_frame_of(&ctx.stack->layer(tr.layer).gravity())
+                                : GravityFrame{};
+    const vec3 fwd = cam != nullptr ? camera_forward(cam->yaw, 0.0f, gf)
+                                    : vec3{1.0f, 0.0f, 0.0f};
     const vec3 at{wrapf(tr.pos.x + fwd.x * 1.5f, kWorldExtent),
-                  wrapf(tr.pos.y + fwd.y * 1.5f, kWorldExtent), tr.pos.z};
+                  wrapf(tr.pos.y + fwd.y * 1.5f, kWorldExtent),
+                  wrapf(tr.pos.z + fwd.z * 1.5f, kWorldExtent)};
     const Entity e = spawn_pickup(*ctx.ecs, tr.layer, at, item,
                                   static_cast<std::uint16_t>(count));
     if (out && cap)
@@ -1492,7 +1531,7 @@ void describe_body(const ConsoleContext& ctx, Entity e, char* buf, std::size_t c
         std::snprintf(buf, cap, "%s", mob_token(static_cast<MobKind>(mr->kind)));
     } else if (const NpcRef* nr = reg.try_get<NpcRef>(e);
                nr != nullptr && ctx.pool != nullptr && ctx.pool->valid(nr->id)) {
-        std::snprintf(buf, cap, "житель #%u (%s)", static_cast<unsigned>(nr->id),
+        std::snprintf(buf, cap, "житель #%u (%s)", static_cast<std::uint32_t>(nr->id),
                       faction_name(static_cast<Faction>(ctx.pool->faction(nr->id) %
                                                         kFactionCount)));
     } else {
@@ -1500,7 +1539,7 @@ void describe_body(const ConsoleContext& ctx, Entity e, char* buf, std::size_t c
     }
 }
 
-std::uint32_t complete_body(int argIndex, const char* prefix, const char** out,
+std::uint32_t complete_body(const char* prefix, const char** out,
                             std::uint32_t cap) {
     static const char* const kSel[] = {"self", "npc", "mob"};
     std::uint32_t n = 0;
@@ -1520,8 +1559,9 @@ bool cmd_pos(ConsoleContext& ctx, int, const char* const*, char* out, std::size_
     const Transform& tr = reg.get<Transform>(ctx.player);
     std::uint8_t cx = 0, cy = 0, cz = 0;
     macro_cell_of(tr.pos, cx, cy, cz);
-    const vec3 g = ctx.stack != nullptr ? ctx.stack->layer(tr.layer).gravity().at(tr.pos)
-                                        : GravityField{}.global;
+    const bool validLayer = ctx.stack != nullptr && ctx.stack->valid(tr.layer);
+    const vec3 g = validLayer ? ctx.stack->layer(tr.layer).gravity().at(tr.pos)
+                              : GravityField{}.global;
     float vt = 0.0f;
     if (const Velocity* v = reg.try_get<Velocity>(ctx.player)) {
         const float gl2 = dot(g, g);
@@ -1529,17 +1569,18 @@ bool cmd_pos(ConsoleContext& ctx, int, const char* const*, char* out, std::size_
     }
     const Controller* c = reg.try_get<Controller>(ctx.player);
     const GravityAffected* ga = reg.try_get<GravityAffected>(ctx.player);
+    if (!out || cap == 0) return true;
     std::snprintf(out, cap,
                   "pos: этаж %d слой %u | %.2f %.2f %.2f м | клетка %u %u %u | v %.2f м/с "
                   "(замысел %.2f) | %s",
-                  ctx.currentFloor, static_cast<unsigned>(tr.layer),
+                  ctx.currentFloor, static_cast<std::uint32_t>(tr.layer),
                   static_cast<double>(tr.pos.x), static_cast<double>(tr.pos.y),
-                  static_cast<double>(tr.pos.z), static_cast<unsigned>(cx),
-                  static_cast<unsigned>(cy), static_cast<unsigned>(cz),
+                  static_cast<double>(tr.pos.z), static_cast<std::uint32_t>(cx),
+                  static_cast<std::uint32_t>(cy), static_cast<std::uint32_t>(cz),
                   static_cast<double>(vt),
                   static_cast<double>(c != nullptr ? c->moveSpeed : 0.0f),
                   ga != nullptr && ga->grounded ? "на опоре" : "в воздухе");
-    const GravityFrame gf = ctx.stack != nullptr && ctx.stack->valid(tr.layer)
+    const GravityFrame gf = validLayer
                                 ? steer_frame_of(&ctx.stack->layer(tr.layer).gravity())
                                 : GravityFrame{};
     const BodyFrame f = carrier_frame(reg, ctx.player, gf);
@@ -1586,13 +1627,25 @@ bool cmd_goto(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     }
     Registry& reg = *ctx.ecs;
     const LayerId layer = reg.get<Transform>(ctx.player).layer;
+    if (!ctx.stack->valid(layer)) {
+        put(out, cap, "goto: player layer not loaded");
+        return false;
+    }
     const World& w = ctx.stack->layer(layer);
     int cell[3] = {0, 0, 0};
     char what[64] = "";
     Entity target = entt::null;
     if (argc >= 4) {
-        for (int i = 0; i < 3; ++i)
-            cell[i] = wrap_macro(static_cast<int>(std::strtol(argv[1 + i], nullptr, 10)));
+        for (int i = 0; i < 3; ++i) {
+            int raw = 0;
+            if (!parse_i32(argv[1 + i], raw)) {
+                if (out && cap)
+                    std::snprintf(out, cap, "goto: '%s' is not a cell coordinate",
+                                  argv[1 + i]);
+                return false;
+            }
+            cell[i] = wrap_macro(raw);
+        }
     } else {
         float dist = 0.0f;
         target = nearest_body(ctx, argv[1], dist);
@@ -1664,15 +1717,16 @@ bool cmd_goto(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
                       beside ? ", рядом" : ", рядом нет места на виду — в её клетке");
     if (out && cap)
         std::snprintf(out, cap, "goto%s → клетка %u %u %u%s%s", what,
-                      static_cast<unsigned>(placed.cx), static_cast<unsigned>(placed.cy),
-                      static_cast<unsigned>(placed.cz), placed.moved ? " (сдвинут к опоре)" : "",
-                      gap);
+                      static_cast<std::uint32_t>(placed.cx),
+                      static_cast<std::uint32_t>(placed.cy),
+                      static_cast<std::uint32_t>(placed.cz),
+                      placed.moved ? " (сдвинут к опоре)" : "", gap);
     return true;
 }
 
 std::uint32_t complete_goto(const ConsoleContext&, int argIndex, const char* prefix,
                             const char** out, std::uint32_t cap) {
-    return argIndex == 1 ? complete_body(argIndex, prefix, out, cap) : 0;
+    return argIndex == 1 ? complete_body(prefix, out, cap) : 0;
 }
 
 bool cmd_look(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
@@ -1688,9 +1742,13 @@ bool cmd_look(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     Registry& reg = *ctx.ecs;
     CameraTag& cam = reg.get<CameraTag>(ctx.player);
     if (argc >= 3) {
-        const float yaw = std::strtof(argv[1], nullptr);
-        const float pitch = std::strtof(argv[2], nullptr);
-        if (!std::isfinite(yaw) || !std::isfinite(pitch)) {
+        char* end1 = nullptr;
+        char* end2 = nullptr;
+        const float yaw = std::strtof(argv[1], &end1);
+        const float pitch = std::strtof(argv[2], &end2);
+        if (end1 == argv[1] || (end1 && *end1) ||
+            end2 == argv[2] || (end2 && *end2) ||
+            !std::isfinite(yaw) || !std::isfinite(pitch)) {
             put(out, cap, "look: yaw и pitch — конечные числа в радианах");
             return false;
         }
@@ -1738,7 +1796,8 @@ bool cmd_need(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         if (argc >= 2 && text_eq(argv[1], b.name)) band = &b;
     char* end = nullptr;
     const float value = argc >= 3 ? std::strtof(argv[2], &end) : 0.0f;
-    if (band == nullptr || argc < 3 || end == argv[2] || !(value >= 0.0f && value <= kNeedMax)) {
+    if (band == nullptr || argc < 3 || end == argv[2] || (end && *end) ||
+        !(value >= 0.0f && value <= kNeedMax)) {
         put(out, cap, "usage: need <food|water|sleep|pee|poo> <0..100> [self|npc]");
         return false;
     }
@@ -1833,13 +1892,13 @@ bool cmd_effect(ConsoleContext& ctx, int argc, const char* const* argv, char* ou
                       who, static_cast<double>(kEffectTable[id].value));
     else if (out && cap)
         std::snprintf(out, cap, "effect %s (%s) → %s, %u мс", kEffectIds[id], kEffectNames[id],
-                      who, static_cast<unsigned>(kEffectTable[id].durTicks * kSimStepMs));
+                      who, static_cast<std::uint32_t>(kEffectTable[id].durTicks * kSimStepMs));
     return true;
 }
 
 std::uint32_t complete_effect(const ConsoleContext&, int argIndex, const char* prefix,
                               const char** out, std::uint32_t cap) {
-    if (argIndex == 2) return complete_body(argIndex, prefix, out, cap);
+    if (argIndex == 2) return complete_body(prefix, out, cap);
     if (argIndex != 1) return 0;
     std::uint32_t n = 0;
     for (std::size_t i = 0; i < kEffectCount && n < cap; ++i)
@@ -1856,6 +1915,10 @@ bool cmd_npc(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     if (!has_player(ctx) || ctx.pool == nullptr || ctx.stack == nullptr ||
         ctx.catalog == nullptr || ctx.floors == nullptr || ctx.streamer == nullptr) {
         put(out, cap, "npc: no live player or floor wiring");
+        return false;
+    }
+    if (!ctx.stack->valid(ctx.ecs->get<Transform>(ctx.player).layer)) {
+        put(out, cap, "npc: player layer not loaded");
         return false;
     }
     std::size_t f = kFactionCount;
@@ -1916,8 +1979,9 @@ bool cmd_npc(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     describe_body(ctx, e, who, sizeof who);
     if (out && cap)
         std::snprintf(out, cap, "npc: %s → клетка %u %u %u", who,
-                      static_cast<unsigned>(placed.cx), static_cast<unsigned>(placed.cy),
-                      static_cast<unsigned>(placed.cz));
+                      static_cast<std::uint32_t>(placed.cx),
+                      static_cast<std::uint32_t>(placed.cy),
+                      static_cast<std::uint32_t>(placed.cz));
     return true;
 }
 
@@ -1930,6 +1994,180 @@ std::uint32_t complete_npc(const ConsoleContext&, int argIndex, const char* pref
         if (text_starts(t, prefix)) out[n++] = t;
     }
     return n;
+}
+
+bool cmd_macro(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
+               std::size_t cap) {
+    if (argc >= 2) {
+        std::uint64_t t = 0;
+        if (!parse_u64(argv[1], t)) {
+            put(out, cap, "usage: macro [sim_tick]");
+            return false;
+        }
+        const WorldCalendar cal = calendar_at(t);
+        if (out && cap)
+            std::snprintf(out, cap,
+                          "macro: t=%" PRIu64 " yr=%" PRIu32 " shift=%" PRIu64 "(%" PRIu32
+                          "/%" PRIu32 ") cyc=%" PRIu64 "(%" PRIu32 "/%" PRIu32
+                          ") step=%" PRIu64 " day=%.1f",
+                          cal.simTick, cal.year, cal.shift,
+                          static_cast<std::uint32_t>(cal.shiftInYear), kShiftsPerYear,
+                          cal.cycle, static_cast<std::uint32_t>(cal.cycleInYear), kCyclesPerYear,
+                          cal.macroStep,
+                          static_cast<double>(calendar_day_tenths(t)) * 0.1);
+        return true;
+    }
+    if (ctx.macro != nullptr && ctx.pool != nullptr) {
+        const MacroDemographics d = macro_collect_demographics(*ctx.pool, *ctx.macro);
+        (void)macro_format_summary(d, out, cap);
+        return true;
+    }
+    const std::uint64_t t = ctx.macro != nullptr ? ctx.macro->world_clock() : ctx.tick;
+    const WorldCalendar cal = calendar_at(t);
+    if (out && cap)
+        std::snprintf(out, cap,
+                      "macro: t=%" PRIu64 " yr=%" PRIu32 " shift=%" PRIu64 "(%" PRIu32
+                      "/%" PRIu32 ") cyc=%" PRIu64 "(%" PRIu32 "/%" PRIu32
+                      ") step=%" PRIu64 " day=%.1f (sim %s)",
+                      cal.simTick, cal.year, cal.shift,
+                      static_cast<std::uint32_t>(cal.shiftInYear), kShiftsPerYear,
+                      cal.cycle, static_cast<std::uint32_t>(cal.cycleInYear), kCyclesPerYear,
+                      cal.macroStep, static_cast<double>(calendar_day_tenths(t)) * 0.1,
+                      ctx.macro != nullptr ? "wired" : "unwired");
+    return true;
+}
+
+bool cmd_anomaly(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
+                 std::size_t cap) {
+    int floor = ctx.currentFloor;
+    std::uint64_t t = ctx.tick;
+    if (argc >= 2 && !parse_i32(argv[1], floor)) {
+        put(out, cap, "usage: anomaly [floor] [sim_tick] [seed]");
+        return false;
+    }
+    if (argc >= 3 && !parse_u64(argv[2], t)) {
+        put(out, cap, "usage: anomaly [floor] [sim_tick] [seed]");
+        return false;
+    }
+    std::uint32_t seed =
+        ctx.streamer != nullptr && ctx.floors != nullptr
+            ? ctx.streamer->floor_seed_of(*ctx.floors, floor)
+            : 0u;
+    if (argc >= 4 && !parse_u32(argv[3], seed)) {
+        put(out, cap, "usage: anomaly [floor] [sim_tick] [seed]");
+        return false;
+    }
+    GravityFrame gf = regime_frame(GravityRegime::NegZ);
+    if (has_player(ctx) && ctx.stack != nullptr) {
+        const LayerId layer = ctx.ecs->get<Transform>(ctx.player).layer;
+        if (ctx.stack->valid(layer)) gf = steer_frame_of(&ctx.stack->layer(layer).gravity());
+    }
+    const SlabTrainSample s = slab_train_sample(seed, floor, t, gf);
+    int hx = 0, hy = 0, hz = 0;
+    slab_train_cell_at(s.route, s.headCell, hx, hy, hz);
+    if (out && cap)
+        std::snprintf(out, cap,
+                      "anomaly slab_train: f=%d t=%" PRIu64 " seed=%" PRIu32
+                      " axis=%d dir=%+d head=(%d,%d,%d) slice=%d pos=(%.1f,%.1f,%.1f)"
+                      " lap=%" PRIu64 " bell=%u",
+                      floor, t, seed, s.route.travelAxis, s.route.dir, hx, hy, hz,
+                      s.subSlice, static_cast<double>(s.headPos.x),
+                      static_cast<double>(s.headPos.y), static_cast<double>(s.headPos.z),
+                      s.route.lapTicks, s.bellDue ? 1u : 0u);
+    return true;
+}
+
+bool cmd_net(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
+             std::size_t cap) {
+    if (argc >= 2) {
+        const NetworkDomain d = network_id_by_name(argv[1]);
+        if (!network_valid(d)) {
+            if (out && cap)
+                std::snprintf(out, cap,
+                              "net: unknown domain '%s' — Tab lists data/networks.csv ids",
+                              argv[1]);
+            return false;
+        }
+        const std::size_t idx = static_cast<std::size_t>(d);
+        const NetworkDef& def = network_def(d);
+        if (!out || cap == 0) return true;
+        int at = std::snprintf(out, cap,
+                               "net %s: hops=%u nom=%u mode=%u leak=%u/s phases=%u",
+                               kNetworkIds[idx], static_cast<std::uint32_t>(def.maxHops),
+                               static_cast<std::uint32_t>(def.nominalLevel),
+                               static_cast<std::uint32_t>(def.breachMode),
+                               static_cast<std::uint32_t>(def.leakAtomsPerSec),
+                               static_cast<std::uint32_t>(def.usesPhases));
+        if (ctx.network != nullptr && ctx.network->built() && at > 0 &&
+            static_cast<std::size_t>(at) < cap) {
+            at += std::snprintf(out + at, cap - static_cast<std::size_t>(at),
+                                " | energized=%zu epoch=%" PRIu64 " breaches=%" PRIu32
+                                " outages=%" PRIu32,
+                                ctx.network->energizedCount[idx], ctx.network->epoch,
+                                ctx.network->totalBreaches, ctx.network->totalOutages);
+            if (has_player(ctx) && at > 0 && static_cast<std::size_t>(at) < cap) {
+                const std::uint8_t lvl = network_pos_level(
+                    *ctx.network, d, ctx.ecs->get<Transform>(ctx.player).pos, ctx.tick);
+                std::snprintf(out + at, cap - static_cast<std::size_t>(at), " at_player=%u",
+                              static_cast<std::uint32_t>(lvl));
+            }
+        }
+        return true;
+    }
+    if (!out || cap == 0) return true;
+    if (ctx.network != nullptr && ctx.network->built()) {
+        int at = std::snprintf(out, cap,
+                               "net: epoch=%" PRIu64 " nodes=%zu routes=%zu breaches=%" PRIu32
+                               " outages=%" PRIu32 " |",
+                               ctx.network->epoch, ctx.network->nodes.size(),
+                               ctx.network->routes.size(), ctx.network->totalBreaches,
+                               ctx.network->totalOutages);
+        for (std::size_t i = 0;
+             i < kNetworkCount && at > 0 && static_cast<std::size_t>(at) < cap; ++i)
+            at += std::snprintf(out + at, cap - static_cast<std::size_t>(at), " %s=%zu",
+                                kNetworkIds[i], ctx.network->energizedCount[i]);
+        return true;
+    }
+    int at = std::snprintf(out, cap, "net (table):");
+    for (std::size_t i = 0;
+         i < kNetworkCount && at > 0 && static_cast<std::size_t>(at) < cap; ++i)
+        at += std::snprintf(out + at, cap - static_cast<std::size_t>(at),
+                            " %s(hops=%u,nom=%u)", kNetworkIds[i],
+                            static_cast<std::uint32_t>(kNetworkTable[i].maxHops),
+                            static_cast<std::uint32_t>(kNetworkTable[i].nominalLevel));
+    return true;
+}
+
+std::uint32_t complete_net(const ConsoleContext&, int argIndex, const char* prefix,
+                           const char** out, std::uint32_t cap) {
+    if (argIndex != 1 || !out || cap == 0) return 0;
+    std::uint32_t n = 0;
+    for (std::size_t i = 0; i < kNetworkCount && n < cap; ++i)
+        if (text_starts(kNetworkIds[i], prefix)) out[n++] = kNetworkIds[i];
+    return n;
+}
+
+bool cmd_lift_time(ConsoleContext&, int argc, const char* const* argv, char* out,
+                   std::size_t cap) {
+    int from = 0;
+    int to = 0;
+    if (argc < 3 || !parse_i32(argv[1], from) || !parse_i32(argv[2], to)) {
+        put(out, cap, "usage: lift_time <from> <to>");
+        return false;
+    }
+    const std::uint32_t ms = elevator_ride_ms(from, to);
+    const std::uint32_t ticks = elevator_ride_ticks(from, to);
+    if (out && cap)
+        std::snprintf(out, cap, "lift_time: %d -> %d: %" PRIu32 " ms (%" PRIu32 " ticks, %.2f s)",
+                      from, to, ms, ticks, static_cast<double>(ms) * 0.001);
+    return true;
+}
+
+std::uint32_t complete_lift_time(const ConsoleContext& ctx, int argIndex,
+                                 const char* prefix, const char** out,
+                                 std::uint32_t cap) {
+    if (argIndex != 1 && argIndex != 2) return 0;
+    return complete_teleport(ctx, 1, prefix, out, cap);
 }
 
 } // namespace
@@ -2003,10 +2241,10 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"gear", "gear",
                    "show equipped decisions and wearable inventory slots",
                    cmd_gear, nullptr});
-    ok &= con.add({"equip", "equip <slot 0..63>",
-                   "equip the item in an inventory slot (see `gear`)",
-                   cmd_equip, nullptr});
-    ok &= con.add({"unequip", "unequip <weapon|armor|tool>",
+    ok &= con.add({"equip", "equip <item id|slot 0..63> [rmb]",
+                   "equip an item by id or inventory slot (see `gear`)",
+                   cmd_equip, complete_item});
+    ok &= con.add({"unequip", "unequip <lmb|rmb|armor>",
                    "clear an equip decision back to fists/none",
                    cmd_unequip, nullptr});
     ok &= con.add({"spawn_test_ball", "spawn_test_ball",
@@ -2042,6 +2280,18 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"npc", "npc <faction>",
                    "seed one resident of a faction on this floor, a cell ahead",
                    cmd_npc, complete_npc});
+    ok &= con.add({"macro", "macro [sim_tick]",
+                   "print WorldCalendar and MacroSim demographics summary",
+                   cmd_macro, nullptr});
+    ok &= con.add({"anomaly", "anomaly [floor] [sim_tick] [seed]",
+                   "sample deterministic slab_train trajectory for floor and tick",
+                   cmd_anomaly, nullptr});
+    ok &= con.add({"net", "net [power|water|gas|vent]",
+                   "inspect data/networks.csv domains and live NetworkField state",
+                   cmd_net, complete_net});
+    ok &= con.add({"lift_time", "lift_time <from> <to>",
+                   "print elevator ride duration in ms and sim ticks between floors",
+                   cmd_lift_time, complete_lift_time});
     return ok;
 }
 

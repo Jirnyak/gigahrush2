@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <type_traits>
 
 #include "game/floor_registry.h"
 #include "world/lattice.h"
@@ -10,24 +11,20 @@
 
 namespace giga::game {
 
-inline constexpr int kLiftGridDim = kLatticeDim / 2; // 2
-// Площадь 2×2-сетки лифтовых шахт этажа.
-inline constexpr int kFastHubsPerFloor = kLiftGridDim * kLiftGridDim; // 4
+inline constexpr int kLiftGridDim = kLatticeDim / 2;
+inline constexpr int kFastHubsPerFloor = kLiftGridDim * kLiftGridDim;
 
 struct LiftEntrance {
-    int h = 0;    // walkable storey клетки входа (и пола кабины под ней)
-    int side = 0; // 0..3 = +x, -x, +y, -y — сторона проёма в кольце
+    int h = 0;
+    int side = 0;
 };
 using LiftEntrances = std::array<LiftEntrance, kFastHubsPerFloor>;
 
-// Латтис-индекс оси -> лифтовый индекс [0, kLiftGridDim), или -1: нечётный
-// узел — лифта нет.
 inline constexpr int lift_axis_of(int latticeIx) {
     if (latticeIx < 0 || latticeIx >= kLatticeDim) return -1;
     return (latticeIx & 1) == 0 ? latticeIx / 2 : -1;
 }
 
-// Hub index in [0, kFastHubsPerFloor), or -1 when not standing on a cabin.
 inline int fast_hub_at(int cx, int cy) {
     const int wx = wrapi(cx, kMacroDim);
     const int wy = wrapi(cy, kMacroDim);
@@ -40,13 +37,11 @@ inline int fast_hub_at(int cx, int cy) {
     return ly * kLiftGridDim + lx;
 }
 
-// True when (cx,cy) is exactly a LIFT node centre — the cabin cell. Z is the
-// walkable storey (arrival z / slab), not a lattice iz, so boarding is XY-only.
 inline bool on_fast_hub(int cx, int cy) { return fast_hub_at(cx, cy) >= 0; }
 
 // радиусы штампа здесь, а не в генераторах: штамп и проба «у шахты» обязаны читать одно число
-inline constexpr int kFastShaftR = 1;   // 3x3 air column, full height
-inline constexpr int kFastLobbyR = 3;   // 7x7 cleared lobby at each storey base
+inline constexpr int kFastShaftR = 1;
+inline constexpr int kFastLobbyR = 3;
 
 inline int fast_hub_near(int cx, int cy) {
     const int wx = wrapi(cx, kMacroDim);
@@ -55,7 +50,7 @@ inline int fast_hub_near(int cx, int cy) {
     const int iy = lattice_axis_of(wy);
     const int lx = lift_axis_of(ix);
     const int ly = lift_axis_of(iy);
-    if (lx < 0 || ly < 0) return -1; // узел без лифта
+    if (lx < 0 || ly < 0) return -1;
     const int dx = wrap_delta(lattice_coord(ix), wx, kMacroDim);
     const int dy = wrap_delta(lattice_coord(iy), wy, kMacroDim);
     const int ax = dx < 0 ? -dx : dx;
@@ -64,17 +59,14 @@ inline int fast_hub_near(int cx, int cy) {
     return ly * kLiftGridDim + lx;
 }
 
-// Write the macro cell of hub `hub` (0..kFastHubsPerFloor) into cx/cy. No-op
-// on a bad index.
 inline void fast_hub_cell(int hub, std::uint8_t& cx, std::uint8_t& cy) {
     if (hub < 0 || hub >= kFastHubsPerFloor) return;
-    const int ix = (hub % kLiftGridDim) * 2; // лифтовый -> чётный латтис-индекс
+    const int ix = (hub % kLiftGridDim) * 2;
     const int iy = (hub / kLiftGridDim) * 2;
     cx = static_cast<std::uint8_t>(lattice_coord(ix));
     cy = static_cast<std::uint8_t>(lattice_coord(iy));
 }
 
-// Dense unlock set over every legal floor label. Flat bytes, no heap, no tick work.
 struct FastTravelState {
     void reset() {
         for (std::uint8_t& b : bits_) b = 0;
@@ -106,7 +98,7 @@ struct FastTravelState {
     std::uint8_t* raw() { return bits_; }
 
 private:
-    static constexpr int kBytes = (kFloorSlots + 7) / 8; // 32
+    static constexpr int kBytes = (kFloorSlots + 7) / 8;
     std::uint8_t bits_[kBytes]{};
 
     static int slot_of(int floor) {
@@ -114,19 +106,17 @@ private:
         return floor - kMinFloor;
     }
 };
+static_assert(std::is_trivially_copyable_v<FastTravelState>);
+static_assert(sizeof(FastTravelState) == FastTravelState::wire_bytes());
 
-// Why a fast-travel attempt was refused. Ok means the gate passed (caller still
-// has to run the streamer ride, which may no-op on an unregistered floor).
 enum class FastTravelGate : std::uint8_t {
     Ok = 0,
     NotInCabin,
-    Locked,     // destination floor not yet discovered
-    NoFloor,    // destination has no registered module
-    SameFloor,  // already there
+    Locked,
+    NoFloor,
+    SameFloor,
 };
 
-// Pure gate: does not mutate state. `hubOut` receives the boarding hub
-// [0, kFastHubsPerFloor) when the result is Ok; otherwise left untouched.
 FastTravelGate fast_travel_gate(const FastTravelState& ft,
                                 const FloorRegistry& floors, int fromFloor,
                                 int toFloor, int cx, int cy, int* hubOut);

@@ -40,10 +40,11 @@ struct GamepadIntent {
 };
 
 constexpr float gamepad_deadzone(float v, float deadzone) {
+    const float dz = deadzone > 0.0f ? deadzone : 0.0f;
     const float a = v < 0.0f ? -v : v;
-    if (a <= deadzone) return 0.0f;
-    const float span = 1.0f - deadzone;
-    const float out = (a - deadzone) / (span > 1e-6f ? span : 1e-6f);
+    if (!(a > dz)) return 0.0f;
+    const float span = 1.0f - dz;
+    const float out = (a - dz) / (span > 1e-6f ? span : 1e-6f);
     const float clamped = out > 1.0f ? 1.0f : out;
     return v < 0.0f ? -clamped : clamped;
 }

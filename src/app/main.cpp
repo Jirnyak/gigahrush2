@@ -2393,6 +2393,8 @@ int main(int argc, char** argv) {
         consoleCtx.godWanted = &godWanted;   // Б4: неуязвимость переживает тело
         consoleCtx.instances = &g_itemInstances;
         consoleCtx.streamer = &streamer;
+        consoleCtx.macro = &macroSim;
+        consoleCtx.network = &nav.network_field();
     };
     auto conv_ctx = [&]() {
         game::ConvContext c;
