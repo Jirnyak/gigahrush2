@@ -55,6 +55,12 @@ static_assert(kLightPhaseTicks * kLightPhases == kCycleTicks,
               "четыре фазы обязаны укладываться в цикл ровно, иначе освещение "
               "поедет относительно вахт и табло начнёт врать");
 
+// программа света — две смены, дневная и ночная
+inline constexpr int kShiftShift = kCycleShift - 1;
+inline constexpr std::uint64_t kShiftTicks = 1ull << kShiftShift;
+inline constexpr float kShiftSeconds =
+    static_cast<float>(kShiftTicks) / static_cast<float>(kSimHz);  // 2097.152
+
 inline constexpr int watch_light_phase(std::uint64_t tick) {
     return static_cast<int>((tick >> kLightPhaseShift) & (kLightPhases - 1));
 }

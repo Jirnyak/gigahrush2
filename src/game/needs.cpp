@@ -81,8 +81,13 @@ Needs needs_roll_resident(std::uint32_t seed) {
 
 void needs_advance(Needs& n, float dt, ReliefResult* voided) {
     if (dt <= 0.0f) return;
-    n.poo = clamp_need(n.poo + spend(n.food, kFoodDrainPerSec * dt));
-    n.pee = clamp_need(n.pee + spend(n.water, kWaterDrainPerSec * dt));
+    const float eat = kFoodDrainPerSec * dt;
+    const float drink = kWaterDrainPerSec * dt;
+    const float ate = spend(n.food, eat);
+    const float drank = spend(n.water, drink);
+    n.poo = clamp_need(n.poo + ate);
+    n.pee = clamp_need(n.pee + drank);
+    n.hpDebt += (eat - ate) + (drink - drank);
     n.sleep = clamp_need(n.sleep - kSleepDrainPerSec * dt);
     if (n.pee >= kNeedMax) {
         if (voided) voided->pee += n.pee;
@@ -115,10 +120,9 @@ std::uint8_t needs_warn_mask(const Needs& n) {
 }
 
 float needs_hp_rate(const Needs& n) {
-    const std::uint8_t f = needs_failed_mask(n);
     float rate = 0.0f;
-    if (f & NeedFood)  rate += kHungerHpPerSec;
-    if (f & NeedWater) rate += kDehydrationHpPerSec;
+    if (n.food <= 0.0f) rate += kFoodDrainPerSec;
+    if (n.water <= 0.0f) rate += kWaterDrainPerSec;
     return rate;
 }
 
@@ -128,18 +132,11 @@ float needs_seconds_to_damage(const Needs& n) {
     float soonest = n.food / kFoodDrainPerSec;
     const float water = n.water / kWaterDrainPerSec;
     if (water < soonest) soonest = water;
-
-    // Давления к урону больше не ведут (кап сливается клоком) — часами
-    // повреждения они быть перестали; предупреждение живёт в warn_mask.
     return soonest;
 }
 
 float needs_speed_scale(const Needs& n) {
-    float scale = 1.0f;
-    if (n.sleep < kSleepExhaustedAt) scale *= kSleepExhaustedSpeedScale;
-    if (n.food <= 0.0f)              scale *= 0.75f;
-    if (n.water <= 0.0f)             scale *= 0.65f;
-    return scale;
+    return n.sleep <= 0.0f ? kSleepExhaustedSpeedScale : 1.0f;
 }
 
 int relief_urine(World& w, const vec3& pos, int count,
@@ -183,10 +180,6 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
             out.secondsToDamage = needs_seconds_to_damage(n);
         }
 
-        const float rate = needs_hp_rate(n);
-        if (rate <= 0.0f) continue;
-
-        n.hpDebt += rate * dt;
         if (n.hpDebt < 1.0f) continue;
 
         float whole = std::floor(n.hpDebt);

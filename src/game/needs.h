@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "core/math.h"
+#include "core/watch.h"
 #include "ecs/registry.h"
 #include "game/combat.h"
 #include "game/demand.h"
@@ -19,18 +20,16 @@ class World;
 
 namespace giga::game {
 
-// Drain per REAL second (`needs.ts:22-27`).
-inline constexpr float kFoodDrainPerSec  = 0.08f;
-inline constexpr float kWaterDrainPerSec = 0.12f;
-inline constexpr float kSleepDrainPerSec = 0.05f;
+// за смену тело выпивает три бара воды, съедает два бара еды и спит один раз
+inline constexpr float kWaterBarsPerShift = 3.0f;
+inline constexpr float kFoodBarsPerShift = 2.0f;
+inline constexpr float kSleepBarsPerShift = 1.0f;
+inline constexpr float kFoodDrainPerSec = kNeedMax * kFoodBarsPerShift / kShiftSeconds;  // 0.0954
+inline constexpr float kWaterDrainPerSec = kNeedMax * kWaterBarsPerShift / kShiftSeconds;  // 0.1431
+inline constexpr float kSleepDrainPerSec = kNeedMax * kSleepBarsPerShift / kShiftSeconds;  // 0.0477
 static_assert(kWaterDrainPerSec > kFoodDrainPerSec,
               "water must run out before food — that ordering IS the design");
 
-inline constexpr float kHungerHpPerSec      = 0.3f;   // food  <= 0
-inline constexpr float kDehydrationHpPerSec = 0.5f;   // water <= 0
-
-// `main.ts:3777-3786`: flat, binary, no ramp.
-inline constexpr float kSleepExhaustedAt = 10.0f;
 inline constexpr float kSleepExhaustedSpeedScale = 0.5f;
 
 // Starting values, randomised per body (`names.ts:316-318`). The spread is the
@@ -43,12 +42,12 @@ inline constexpr float kStartPooLo   =  0.0f, kStartPooHi   =  20.0f;
 
 // Середина 90–150 с, за которые находят и выпивают бутылку
 inline constexpr float kNeedWarnLeadSec = 120.0f;
-inline constexpr float kFoodWarnAt  = kFoodDrainPerSec  * kNeedWarnLeadSec;  //  9.6
-inline constexpr float kWaterWarnAt = kWaterDrainPerSec * kNeedWarnLeadSec;  // 14.4
-inline constexpr float kSleepWarnAt = kSleepExhaustedAt + kSleepDrainPerSec * kNeedWarnLeadSec;  // 16.0: первое последствие сна — темп ×0.5 у порога 10, не ноль
+inline constexpr float kFoodWarnAt  = kFoodDrainPerSec  * kNeedWarnLeadSec;  // 11.4
+inline constexpr float kWaterWarnAt = kWaterDrainPerSec * kNeedWarnLeadSec;  // 17.2
+inline constexpr float kSleepWarnAt = kSleepDrainPerSec * kNeedWarnLeadSec;  //  5.7
 // Давление растёт темпом траты своего запаса (вода → моча, еда → кал), пока запас не пуст
-inline constexpr float kPeeWarnAt = kNeedMax - kWaterDrainPerSec * kNeedWarnLeadSec; // 85.6
-inline constexpr float kPooWarnAt = kNeedMax - kFoodDrainPerSec * kNeedWarnLeadSec;  // 90.4
+inline constexpr float kPeeWarnAt = kNeedMax - kWaterDrainPerSec * kNeedWarnLeadSec; // 82.8
+inline constexpr float kPooWarnAt = kNeedMax - kFoodDrainPerSec * kNeedWarnLeadSec;  // 88.6
 
 // За последним каналом; каст законен — enum на uint8_t вмещает любой байт
 inline constexpr DamageChannel kAttritionChannel =
@@ -70,14 +69,14 @@ enum NeedBit : std::uint8_t {
 
 struct NeedsTick {
     std::int16_t hpLost = 0;      // whole HP taken THIS step, post-clamp
-    float speedScale = 1.0f;      // multiply into Controller::moveSpeed
+    float speedScale = 1.0f;
     float secondsToDamage = 0.0f; // 0 while already losing HP
     std::uint8_t failed = 0;      // NeedBit mask: at the limit
     std::uint8_t warned = 0;      // NeedBit mask: inside the warning band
     bool lethal = false;
     bool ticked = false;          // false when no camera holder is on this layer
     std::uint32_t puddles = 0;    // субвокселей мочи невольного слива этим шагом — у ЛЮБОГО тела
-    std::uint32_t bodies = 0;     // clocks advanced this step, camera holder included
+    std::uint32_t bodies = 0;
     std::uint32_t crowdKilled = 0; // non-camera bodies this step's attrition finished
 };
 
@@ -98,19 +97,13 @@ struct ReliefResult {
 
 void needs_advance(Needs& n, float dt, ReliefResult* voided = nullptr);
 
-// Sleep IS reported when empty, but contributes 0 HP/s — use `needs_hp_rate`.
 std::uint8_t needs_failed_mask(const Needs& n);
 std::uint8_t needs_warn_mask(const Needs& n);
 
-// HP/s this body is losing, summed over every failed need. 0 when nothing failed.
 float needs_hp_rate(const Needs& n);
 
-// Seconds until HP loss begins; 0 if it already has. Pressures only count while
-// their pending queue has something left to meter.
 float needs_seconds_to_damage(const Needs& n);
 
-// 1.0, or `kSleepExhaustedSpeedScale` below `kSleepExhaustedAt`. `needs_step`
-// returns the same value, so the caller needs no second call.
 float needs_speed_scale(const Needs& n);
 
 NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,

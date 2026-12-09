@@ -49,9 +49,6 @@ struct Rig {
 constexpr float kRefPeriod = 0.25f;   // the reference's own needs period
 constexpr float kSimStep = kSimDt;    // the real sim tick itself ([core/tick.h])
 
-constexpr float kWaterMinLo =  9.5f, kWaterMinHi = 14.0f;
-constexpr float kFoodMinLo  = 14.5f, kFoodMinHi  = 21.0f;
-
 // Minutes of pure clock until `bit` fails. Drives `needs_advance`, which IS the clock
 // — no registry, no HP — so what is measured is the constants and nothing else.
 float minutes_until_failed(Needs n, std::uint8_t bit) {
@@ -146,59 +143,16 @@ void roll() {
     CHECK(blank.seeded == 0 && blank.food == 0.0f);
 }
 
-constexpr float needs_survival_minutes(float startValue, float drainPerSec) {
-    return startValue / drainPerSec / 60.0f;
-}
-
 void survival_window() {
-    // The arithmetic in needs.h's comment block, as static_asserts, so a retuned rate
-    // fails to COMPILE rather than fails a run.
-    static_assert(needs_survival_minutes(kStartWaterLo, kWaterDrainPerSec) >=
-                      kWaterMinLo,
-                  "the unluckiest body must still get the documented water window");
-    static_assert(needs_survival_minutes(kStartWaterHi, kWaterDrainPerSec) <=
-                      kWaterMinHi,
-                  "the luckiest body must not exceed the documented water window");
-    static_assert(needs_survival_minutes(kStartFoodLo, kFoodDrainPerSec) >= kFoodMinLo);
-    static_assert(needs_survival_minutes(kStartFoodHi, kFoodDrainPerSec) <= kFoodMinHi);
-    static_assert(needs_survival_minutes(kStartWaterLo, kWaterDrainPerSec) >= 8.0f);
-    static_assert(needs_survival_minutes(kStartFoodLo, kFoodDrainPerSec) >= 12.0f);
-    // Water is harsher than food by minutes, not by rounding.
-    static_assert(needs_survival_minutes(100.0f, kWaterDrainPerSec) <
-                      needs_survival_minutes(100.0f, kFoodDrainPerSec) - 5.0f);
-
-    // Now measure it by RUNNING the clock, so constants and code have to agree.
-    Needs worst = full_clock();
-    worst.water = kStartWaterLo;
-    const float waterLo = minutes_until_failed(worst, NeedWater);
-    Needs best = full_clock();
-    best.water = kStartWaterHi;
-    const float waterHi = minutes_until_failed(best, NeedWater);
-    CHECK(approx(waterLo, 9.72f, 0.02f));
-    CHECK(approx(waterHi, 13.89f, 0.02f));
-    CHECK(waterLo >= 8.0f && waterLo <= 12.0f);   // the brief's window, worst roll
-    CHECK(waterHi <= kWaterMinHi);
-
-    // Thirst fails first along the way here, which is itself the proof that water is
-    // the binding constraint.
-    Needs fWorst = full_clock();
-    fWorst.food = kStartFoodLo;
-    const float foodLo = minutes_until_failed(fWorst, NeedFood);
-    Needs fBest = full_clock();
-    fBest.food = kStartFoodHi;
-    const float foodHi = minutes_until_failed(fBest, NeedFood);
-    CHECK(approx(foodLo, 14.58f, 0.02f));
-    CHECK(approx(foodHi, 20.83f, 0.02f));
-    CHECK(foodLo >= 12.0f && foodLo <= 18.0f);    // the brief's window, worst roll
-    CHECK(foodHi <= kFoodMinHi);
-
-    // Even the luckiest thirst beats the unluckiest hunger.
-    CHECK(waterLo < foodLo && waterHi < foodLo);
-
-    // Sleep is the slowest bar, so exhaustion is a late-trip problem by design.
-    Needs sWorst = full_clock();
-    sWorst.sleep = kStartSleepLo;
-    CHECK(approx(minutes_until_failed(sWorst, NeedSleep), 20.0f, 0.02f));
+    Needs w = full_clock();
+    CHECK(approx(minutes_until_failed(w, NeedWater) * 60.0f,
+                 kShiftSeconds / kWaterBarsPerShift, 2.0f * kRefPeriod));
+    Needs f = full_clock();
+    CHECK(approx(minutes_until_failed(f, NeedFood) * 60.0f,
+                 kShiftSeconds / kFoodBarsPerShift, 2.0f * kRefPeriod));
+    Needs sl = full_clock();
+    CHECK(approx(minutes_until_failed(sl, NeedSleep) * 60.0f,
+                 kShiftSeconds / kSleepBarsPerShift, 2.0f * kRefPeriod));
 
     Needs a = full_clock();
     Needs b = full_clock();
@@ -261,12 +215,12 @@ void attrition() {
     Needs n = full_clock();
     CHECK(needs_hp_rate(n) == 0.0f);
     n.water = 0.0f;
-    CHECK(approx(needs_hp_rate(n), kDehydrationHpPerSec, 1e-6f));
+    CHECK(approx(needs_hp_rate(n), kWaterDrainPerSec, 1e-6f));
     n.food = 0.0f;
-    CHECK(approx(needs_hp_rate(n), 0.8f, 1e-6f));
+    CHECK(approx(needs_hp_rate(n), kWaterDrainPerSec + kFoodDrainPerSec, 1e-6f));
     n.pee = kNeedMax;
     n.poo = kNeedMax;
-    CHECK(approx(needs_hp_rate(n), 0.8f, 1e-6f));
+    CHECK(approx(needs_hp_rate(n), kWaterDrainPerSec + kFoodDrainPerSec, 1e-6f));
 
     // Sleep at zero adds NOTHING to that rate — the no-death-spiral rule.
     Needs sleepy = full_clock();
@@ -282,18 +236,16 @@ void attrition() {
     rig.needs().water = 0.0f;
     CHECK(run_step_seconds(rig, 1.0f, kSimStep) == 0);
     CHECK(rig.pool.hp(rig.id) == 100);
-    CHECK(rig.needs().hpDebt > 0.4f && rig.needs().hpDebt < 0.6f);
+    CHECK(approx(rig.needs().hpDebt, kWaterDrainPerSec, 1e-3f));
 
     rig.reset(100);
     rig.needs().water = 0.0f;
-    CHECK(run_step_seconds(rig, 21.0f, kSimStep) == 10);   // 0.5 HP/s * 21 s
+    CHECK(run_step_seconds(rig, 10.5f / kWaterDrainPerSec, kSimStep) == 10);
     CHECK(rig.pool.hp(rig.id) == 90);
 
-    // Hunger is 0.3 HP/s: 61 s costs 18, so the banked remainder is not silently
-    // dropped over a long run.
     rig.reset(100);
     rig.needs().food = 0.0f;
-    CHECK(run_step_seconds(rig, 61.0f, kSimStep) == 18);
+    CHECK(run_step_seconds(rig, 18.5f / kFoodDrainPerSec, kSimStep) == 18);
 
     ItemId vest = kInvalidItem;
     int bestSum = 0;
@@ -308,7 +260,7 @@ void attrition() {
 
     rig.reset(200);
     rig.needs().water = 0.0f;
-    const std::int32_t nude = run_step_seconds(rig, 61.0f, kSimStep);
+    const std::int32_t nude = run_step_seconds(rig, 30.5f / kWaterDrainPerSec, kSimStep);
 
     rig.reset(200);
     rig.needs().water = 0.0f;
@@ -316,9 +268,9 @@ void attrition() {
     equip_item(rig.pool.inventory(rig.id), rig.reg.get<Equipped>(rig.body), 0);
     sync_armour(rig.reg, rig.pool, rig.body);
     CHECK(rig.reg.all_of<Armour>(rig.body));   // the vest really is worn
-    const std::int32_t armoured = run_step_seconds(rig, 61.0f, kSimStep);
+    const std::int32_t armoured = run_step_seconds(rig, 30.5f / kWaterDrainPerSec, kSimStep);
 
-    CHECK(nude == 30);                  // 0.5 HP/s * 61 s -> 30 whole HP
+    CHECK(nude == 30);
     CHECK(armoured == nude);            // <-- the contract
     // ...and that same vest DOES stop a kinetic hit, so the equality above is not
     // passing merely because the armour is inert.
@@ -337,9 +289,9 @@ void attrition() {
     // finalizer, one NpcDied event. There is no second death route.
     rig.reset(3);
     rig.needs().water = 0.0f;
-    rig.needs().food = 0.0f;      // 0.8 HP/s -> 3 HP gone inside 5 s
+    rig.needs().food = 0.0f;
     bool sawLethal = false;
-    for (int i = 0; i < kSimHz * 10 && !sawLethal; ++i)
+    for (int i = 0; i < kSimHz * 60 && !sawLethal; ++i)
         sawLethal = needs_step(rig.reg, rig.pool, 0, kSimStep).lethal;
     CHECK(sawLethal);
     CHECK(rig.pool.hp(rig.id) == 0);
@@ -363,11 +315,12 @@ void attrition() {
 void sleep_costs_speed() {
     Needs n = full_clock();
     CHECK(needs_speed_scale(n) == 1.0f);
-    n.sleep = kSleepExhaustedAt + 0.01f;
+    n.sleep = 0.01f;
     CHECK(needs_speed_scale(n) == 1.0f);
-    n.sleep = kSleepExhaustedAt - 0.01f;
-    CHECK(needs_speed_scale(n) == kSleepExhaustedSpeedScale);
     n.sleep = 0.0f;
+    CHECK(needs_speed_scale(n) == kSleepExhaustedSpeedScale);
+    n.food = 0.0f;
+    n.water = 0.0f;
     CHECK(needs_speed_scale(n) == kSleepExhaustedSpeedScale);
     // A penalty, not a stop: exhaustion must slow you without pinning you in place.
     static_assert(kSleepExhaustedSpeedScale < 1.0f && kSleepExhaustedSpeedScale > 0.0f);
@@ -459,7 +412,7 @@ void survives_the_body_swap() {
     n = full_clock();
     n.water = 41.0f;
     n.food = 63.0f;
-    n.sleep = 7.0f;
+    n.sleep = 0.0f;
     n.hpDebt = 0.5f;
 
     const RideResult up = ride_elevator(reg, pool, floors, body, 0, +1, 2);
@@ -469,7 +422,7 @@ void survives_the_body_swap() {
     CHECK(reg.get<NpcRef>(up.player).id == id);
 
     const Needs& after = pool.needs(id);
-    CHECK(after.water == 41.0f && after.food == 63.0f && after.sleep == 7.0f);
+    CHECK(after.water == 41.0f && after.food == 63.0f && after.sleep == 0.0f);
     CHECK(after.hpDebt == 0.5f);
     CHECK(after.seeded == 1);    // and it is NOT re-rolled onto the new body
 
