@@ -79,6 +79,14 @@ Entity attach_prop_light(Registry& reg, Entity prop, LightId id) {
     return prop;
 }
 
+vec3 lamp_point(const Registry& reg, Entity e, const vec3& pos, const PropLight& pl) {
+    quat q{};
+    const RigidBody* rb = reg.try_get<const RigidBody>(e);
+    if (rb != nullptr && !reg.all_of<StaticPropTag>(e)) q = rb->q;
+    else if (const PropMesh* pm = reg.try_get<const PropMesh>(e)) q = pm->q;
+    return pos + quat_rotate(q, vec3{0.0f, 0.0f, -pl.dropM});
+}
+
 void lamp_levels_step(const Registry& reg, LayerId layer, LampTable& t) {
     t.level.assign(t.base.begin(), t.base.end());
     t.level.resize(t.lamps.size(), 0.0f);

@@ -1019,8 +1019,12 @@ Entity place_prop_hanging(Registry& reg, const World& world, LayerId layer,
     // тангенсам — подвес смещён только по оси грани, поэтому разницы нет).
     vec3 pos = seed_cell_centre(supCx, supCy, supCz);
     seed_vec_set(pos, axis, faceM + static_cast<float>(dir) * dropM);
-    return spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf), id, layer,
-                              yaw);
+    const Entity e = spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf),
+                                        id, layer, 0.0f);
+    if (e != entt::null)
+        if (PropMesh* pm = reg.try_get<PropMesh>(e))
+            pm->q = prop_orient_on_face(anchor_face_pack(axis, -dir), yaw);
+    return e;
 }
 
 Entity place_prop_at(Registry& reg, const World& world, LayerId layer,

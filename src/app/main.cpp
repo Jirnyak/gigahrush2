@@ -347,7 +347,7 @@ static void rebuild_static_light_table(Registry& reg, LayerId layer,
             continue;
         }
         // Проп помнит свой слот сам — он и есть стабильная идентичность.
-        pl.slot = put_lamp(pl.slot, tr.pos + vec3{0.0f, 0.0f, -pl.dropM},
+        pl.slot = put_lamp(pl.slot, game::lamp_point(reg, e, tr.pos, pl),
                            pl.radiusM, pl.color, 0.0f);
     }
     std::vector<std::pair<std::uint32_t, std::uint32_t>> byId =
@@ -670,7 +670,7 @@ static void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
                 continue;
             }
 
-            const vec3 pos = tr.pos + vec3{0.0f, 0.0f, -pl.dropM};
+            const vec3 pos = game::lamp_point(reg, e, tr.pos, pl);
             const float flicker = game::flicker_factor(
                 static_cast<game::FlickerProfile>(pl.flicker), pos, timeSec);
 

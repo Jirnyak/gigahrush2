@@ -49,6 +49,8 @@ struct PropMeshInstance {
 
 Entity attach_prop_light(Registry& reg, Entity prop, LightId id);
 
+vec3 lamp_point(const Registry& reg, Entity e, const vec3& pos, const PropLight& pl);
+
 void lamp_levels_step(const Registry& reg, LayerId layer, LampTable& t);
 
 std::uint32_t collect_static_prop_mesh_instances(const Registry& reg, LayerId layer,
