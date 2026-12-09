@@ -1863,67 +1863,6 @@ static void test_loot_drops_before_the_corpse_is_gone() {
 }
 
 
-// Healing: use the smallest item that covers the wound, and report what landed.
-static void test_heal_picks_the_right_item() {
-    NpcPool pool;
-    pool.init();
-    Registry reg;
-    EventBus bus;
-    bus.init();
-
-    NpcId pid = pool.spawn();
-    pool.max_hp(pid) = 100;
-    pool.hp(pid) = 100;
-    embody_as_player(reg, pool, pid, 0);
-
-    // Collect a small and a large healer straight from the table.
-    ItemId small = kInvalidItem, large = kInvalidItem;
-    std::int16_t smallAmt = 0, largeAmt = 0;
-    for (std::size_t i = 0; i < kItemCount; ++i) {
-        const ItemId id = static_cast<ItemId>(i + 1);
-        const ItemDef& d = item_def(id);
-        if (d.useEffect != static_cast<std::uint8_t>(UseEffect::Heal)) continue;
-        if (d.useA <= 0) continue;
-        if (small == kInvalidItem || d.useA < smallAmt) {
-            small = id;
-            smallAmt = static_cast<std::int16_t>(d.useA);
-        }
-        if (large == kInvalidItem || d.useA > largeAmt) {
-            large = id;
-            largeAmt = static_cast<std::int16_t>(d.useA);
-        }
-    }
-    CHECK(small != kInvalidItem && large != kInvalidItem && largeAmt > smallAmt);
-
-    // At full health nothing is spent — a bandage is not burned on a scratch that
-    // does not exist.
-    Inventory& inv = pool.inventory(pid);
-    inv.slots[0] = ItemSlot{small, 1};
-    inv.slots[1] = ItemSlot{large, 1};
-    CHECK(use_best_heal(pool, bus, pid, 1u) == 0);
-    CHECK(inv.slots[0].item == small && inv.slots[1].item == large);
-
-    // A small wound spends the small item, and the return value is what LANDED,
-    // clamped to the wound rather than the item's label.
-    pool.hp(pid) = static_cast<std::int16_t>(100 - smallAmt);
-    const std::int16_t got = use_best_heal(pool, bus, pid, 2u);
-    CHECK(got == smallAmt);
-    CHECK(pool.hp(pid) == 100);
-    CHECK(inv.slots[0].item == kInvalidItem);   // consumed
-    CHECK(inv.slots[1].item == large);          // the big one was NOT wasted
-
-    // Overheal is clamped and reported honestly.
-    pool.hp(pid) = 99;
-    const std::int16_t over = use_best_heal(pool, bus, pid, 3u);
-    CHECK(over == 1);                 // not largeAmt
-    CHECK(pool.hp(pid) == 100);
-    CHECK(pool.hp(pid) <= pool.max_hp(pid));
-
-    // Nothing left to heal with.
-    pool.hp(pid) = 50;
-    CHECK(use_best_heal(pool, bus, pid, 4u) == 0);
-}
-
 static void test_loadout_changes_the_numbers() {
     // Every melee row is sane and reachable, and the sparse index is consistent
     // both ways — a rename in the CSV would otherwise silently orphan the stats.
@@ -4383,7 +4322,6 @@ int main() {
     test_item_table();
     test_economy_bands_gate_by_depth();
     test_loot_drops_before_the_corpse_is_gone();
-    test_heal_picks_the_right_item();
     test_loadout_changes_the_numbers();
 //  test_floor_kinds_use_distinct_materials(); removed
     test_ranged_windup_and_deadzone();

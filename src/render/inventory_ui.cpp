@@ -502,8 +502,6 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
             }
             const bool canUseItem =
                 game::serve_item_verb(sel.item) < game::kVerbCount ||
-                game::item_def(sel.item).useEffect ==
-                    static_cast<std::uint8_t>(game::UseEffect::Heal) ||
                 game::craft_source_for_item(sel.item) != game::kCraftSourceCount;
             if (policy.allowUse && canUseItem) {
                 if (place_btn("Использовать [U]") ||

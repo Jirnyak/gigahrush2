@@ -30,7 +30,6 @@ enum class ConsoleRequest : std::uint32_t {
     Fly,       // toggle fly — routed through the input bridge so it stays a
     Save,      // save the run
     Load,      // load the run
-    Heal,      // survival one-shot (аптечка — мгновенно; деяния у `heal` нет)
     Relief,
     Door, Interact, // world interaction one-shots
     Throw,     // throw the best grenade in the bag ([combat.h] player_throw_step)

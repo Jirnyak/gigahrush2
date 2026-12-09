@@ -323,7 +323,6 @@ constexpr RequestRow kRequestRows[] = {
     {"fly", "toggle fly mode", ConsoleRequest::Fly},
     {"save", "save the run", ConsoleRequest::Save},
     {"load", "load the saved run", ConsoleRequest::Load},
-    {"heal", "use the best medkit", ConsoleRequest::Heal},
     {"relief", "relieve bladder and bowel here (a deed, takes time)", ConsoleRequest::Relief},
     {"door", "work the nearest door", ConsoleRequest::Door},
     {"interact", "take the offered job / use what is in front",

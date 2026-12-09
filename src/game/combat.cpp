@@ -260,6 +260,26 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
     return out;
 }
 
+std::int16_t apply_heal(Registry& reg, NpcPool& pool, Entity target, std::int16_t amount) {
+    if (amount <= 0 || !reg.valid(target) || reg.any_of<Dead, Corpse>(target)) return 0;
+    std::int16_t* hp = nullptr;
+    std::int16_t cap = 0;
+    if (MobRef* m = reg.try_get<MobRef>(target)) {
+        hp = &m->hp;
+        cap = m->maxHp;
+    } else if (NpcRef* n = reg.try_get<NpcRef>(target)) {
+        if (pool.valid(n->id)) {
+            hp = &pool.hp(n->id);
+            cap = pool.max_hp(n->id);
+        }
+    }
+    if (hp == nullptr || *hp >= cap) return 0;
+    const std::int16_t room = static_cast<std::int16_t>(cap - *hp);
+    const std::int16_t got = amount < room ? amount : room;
+    *hp = static_cast<std::int16_t>(*hp + got);
+    return got;
+}
+
 Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity target,
                  std::int16_t raw, Entity source, const LandCtx& c) {
     Landing out;

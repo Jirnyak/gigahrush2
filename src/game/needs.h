@@ -94,8 +94,6 @@ enum NeedBit : std::uint8_t {
     NeedPoo   = 1u << 4,
 };
 
-// What one `needs_step` actually did — the "report what LANDED" shape of
-// `DamageResult` and `use_best_heal`.
 struct NeedsTick {
     std::int16_t hpLost = 0;      // whole HP taken THIS step, post-clamp
     float speedScale = 1.0f;      // multiply into Controller::moveSpeed
@@ -156,8 +154,6 @@ inline constexpr int kReliefUrineAtoms = 4;
 bool item_feeds(ItemId id);     // Feed | FeedRisky | FeedPsi   (21 of 446)
 bool item_hydrates(ItemId id);  // Drink | DrinkStim            ( 8 of 446)
 
-// What a consumable actually did after clamping into 0..100 — what LANDED, never the
-// number on the tin ([loot.h] `use_best_heal`).
 struct ConsumeResult {
     ItemId item = kInvalidItem;
     float food = 0.0f;

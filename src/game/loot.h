@@ -30,12 +30,6 @@ struct PickupTakeResult {
 PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,
                              Entity pickup, NpcId to, std::uint64_t tick);
 
-std::int16_t use_best_heal(NpcPool& pool, EventBus& bus, NpcId selfId,
-                           std::uint64_t tick);
-
-std::int16_t use_heal_item(NpcPool& pool, EventBus& bus, NpcId selfId,
-                           ItemId item, std::uint64_t tick);
-
 Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
                     std::uint16_t count, std::uint16_t charge = kChargeNew);
 

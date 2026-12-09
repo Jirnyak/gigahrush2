@@ -16,3 +16,4 @@ shot_idol,канцелярский залп,body,,0,target|lock,,shot,projectile
 maul_slime,удар слизью,body,,0,lock,,maul,contact,kinetic,black_slime,"контакт моба: урон строки моба и вязкая слизь; 2.6 с < цикла удара 3.1 с"
 maul_clause,удар параграфом,body,,0,lock,,maul,contact,kinetic,clause_scatter,"контакт моба: урон строки моба и сбой прицела; 2.8 с > цикла удара 2.35 с — в ближнем бою сбой держится"
 maul_idol,канцелярский удар,body,,0,lock,,maul,contact,kinetic,idol_burden|idol_tremor,"контакт моба: урон строки моба — оцепенение и сбой прицела; 3.0 с > цикла удара 2.9 с"
+heal,лечение,body,heal,3000,leave|hurt|lock,carrier,,self,,,"деяние лечения предметом — поток HP дверью apply_heal; длина как у таблетки (правило use_ms 2026-11-14: таблетка 3 с), свою длину предмет пишет в use_ms"

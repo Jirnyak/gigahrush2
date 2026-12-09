@@ -2166,7 +2166,6 @@ int main(int argc, char** argv) {
     // proposed as bursts during the sim step and drained into the GPU pool.
     game::ParticleBurstQueue particleBursts;
 
-    bool healWanted = false;
     bool reliefWanted = false;    // P — облегчение на месте, окном
     game::ItemId useItemWanted = game::kInvalidItem; // «Использовать» в инвентаре
     CraftUiRequest pendingCraftReq{};
@@ -2219,7 +2218,6 @@ int main(int argc, char** argv) {
     game::CraftingState crafting{};
     game::craft_init(crafting);
     std::uint32_t crafted = 0, scrapped = 0, recipesLearned = 0;
-    std::int32_t healed = 0;
 
     game::Console console;
     if (!game::console_register_defaults(console))
@@ -2886,7 +2884,6 @@ int main(int argc, char** argv) {
         crafted = 0;
         scrapped = 0;
         recipesLearned = 0;
-        healed = 0;
         needsHpLost = 0;
         aiMem = game::AiMemory{};
         rumourLine[0] = '\0';
@@ -2912,7 +2909,6 @@ int main(int argc, char** argv) {
         barterOffer = game::BarterOffer{};
         attackHeld = false;
         rmbHeld = false;
-        healWanted = false;
         reliefWanted = false;
         useItemWanted = game::kInvalidItem;
         pendingCraftReq = CraftUiRequest{};
@@ -3015,7 +3011,6 @@ int main(int argc, char** argv) {
         barterOffer = game::BarterOffer{};
         attackHeld = false;
         rmbHeld = false;
-        healWanted = false;
         reliefWanted = false;
         useItemWanted = game::kInvalidItem;
         pendingCraftReq = CraftUiRequest{};
@@ -4180,7 +4175,6 @@ int main(int argc, char** argv) {
                              static_cast<double>(vrIpd));
             }
             if (has(ConsoleRequest::Fly) && shell.playing()) input.queue_fly_toggle();
-            if (has(ConsoleRequest::Heal)) healWanted = true;
             if (has(ConsoleRequest::Relief)) reliefWanted = true;
             if (has(ConsoleRequest::Save)) saveWanted = true;
             if (has(ConsoleRequest::Load)) loadWanted = true;
@@ -7500,20 +7494,6 @@ int main(int argc, char** argv) {
                                                            up, v, useItem,
                                                            serveTick),
                                          v);
-                            } else if (game::item_def(useItem).useEffect ==
-                                       static_cast<std::uint8_t>(
-                                           game::UseEffect::Heal)) {
-                                const std::int16_t dh = game::use_heal_item(
-                                    pool, bus, nrU->id, useItem, simTick);
-                                if (dh > 0) {
-                                    healed += dh;
-                                    std::snprintf(deedNote, sizeof deedNote,
-                                                  "Лечение: +%d HP", dh);
-                                } else {
-                                    std::snprintf(deedNote, sizeof deedNote,
-                                                  "Лечение не требуется");
-                                }
-                                deedNoteAt = simTick;
                             } else if (game::craft_source_for_item(useItem) !=
                                        game::kCraftSourceCount) {
                                 const game::LearnResult lr = game::craft_learn_from_item(
@@ -7976,14 +7956,6 @@ int main(int argc, char** argv) {
                     game::boi_channel_print(boiWindow, simTick, currentFloor);
                     boiWindow = game::BoiTally{};
                 }
-                if (healWanted) {
-                    if (const auto* nrH = reg.valid(player)
-                                              ? reg.try_get<game::NpcRef>(player)
-                                              : nullptr)
-                        healed += game::use_best_heal(pool, bus, nrH->id,
-                                                      simTick);
-                    healWanted = false;
-                }
                 if (!reg.valid(player) || !reg.all_of<CameraTag>(player)) {
                     ++playerDeaths;
                     player = entt::null;
@@ -8348,8 +8320,8 @@ int main(int argc, char** argv) {
                 }
                 if (saveLine[0] && simTick - saveLineAt < 6u * kSimHz)
                     ImGui::TextUnformatted(saveLine);
-                ImGui::Text("loot %d rub (%d/%d slots) | healed %d | band E%u",
-                            carried, slots, game::kInvSlots, healed,
+                ImGui::Text("loot %d rub (%d/%d slots) | band E%u",
+                            carried, slots, game::kInvSlots,
                             game::economy_band(currentFloor));
                 if (reg.valid(player)) {
                     if (const auto* nr = reg.try_get<game::NpcRef>(player)) {

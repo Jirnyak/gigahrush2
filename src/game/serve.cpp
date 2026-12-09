@@ -122,8 +122,16 @@ float flow_total(Registry& reg, const FloorRooms& fr, RoomId room,
 
 float flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
                   LayerId layer, VerbId verb, ItemId item, std::uint32_t ticks,
-                  std::uint32_t dur, std::uint64_t lastTick, ServeTick& out) {
+                  std::uint32_t dur, std::uint32_t done, std::uint64_t lastTick,
+                  ServeTick& out) {
     if (ticks == 0 || dur == 0) return 0.0f;
+    if (verb == kVerbHeal) {
+        if (item == kInvalidItem) return 0.0f;
+        const std::int64_t a = item_verbs(item)[kVerbHeal];
+        const std::int64_t got = a * done / dur - a * (done - ticks) / dur;
+        (void)apply_heal(ctx.reg, ctx.pool, e, static_cast<std::int16_t>(got));
+        return 0.0f;
+    }
     Needs& n = ctx.pool.needs(id);
     const float share = static_cast<float>(ticks) / static_cast<float>(dur);
     if (item != kInvalidItem) {
@@ -250,7 +258,10 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
     }
 
     ConsumeResult price{}; // цена предмета целиком — платится здесь, один раз
-    if (item != kInvalidItem) {
+    if (verb == kVerbHeal) {
+        if (item == kInvalidItem) return ServeRefusal::NoPlace;
+        if (ctx.pool.hp(id) >= ctx.pool.max_hp(id)) return ServeRefusal::Full;
+    } else if (item != kInvalidItem) {
         Needs probe = row;
         price = apply_consumable(probe, item, ctx.pool.hp(id));
         if (!price.used || price.food + price.water + price.sleep <= 0.0f)
@@ -307,7 +318,8 @@ bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
     const std::uint32_t ticks = acting_take_flow(*act, ActSlot::Body, ctx.tick);
     if (ticks > 0)
         out.reliefSum += flow_effect(ctx, e, id, pos, layer, mine, w.item, ticks,
-                                     w.durTicks, w.startTick + w.applyTicks, out);
+                                     w.durTicks, w.applyTicks, w.startTick + w.applyTicks,
+                                     out);
     if (!wasDone && w.applied != 0) ++out.applied; // окно отдало всё
     if (!act_busy(w, ctx.tick)) return false; // окно закрылось — тело вольно
     ++out.holding;

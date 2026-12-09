@@ -679,11 +679,7 @@ static void test_serve_bag_item_is_the_chosen_one() {
     // ...глагол не того предмета — тоже отказ, а не «окно трапезы над бинтом»:
     CHECK(serve_start(ServeCtx{reg, pool, fr, &bus, kT2}, hum, hid, corridor,
                       kVerbDrink, ration, t) == ServeRefusal::NoRow);
-    // ...аптечкой утолить нельзя: у `heal` нет строки деяния (данные), и
-    // кнопки «Использовать» у неё нет — инвентарь спрашивает ту же функцию.
-    const ItemId bandage = item_by_string("bandage");
-    CHECK(bandage != kInvalidItem);
-    CHECK(serve_item_verb(bandage) >= kVerbCount);
+    CHECK(serve_item_verb(item_by_string("bandage")) == kVerbHeal);
     CHECK(serve_item_verb(item_by_string("kulich")) == kVerbEat);
     CHECK(serve_item_verb(item_by_string("siren_energy")) == kVerbDrink);
     // ...а питьё в коридоре — «здесь нечем»: место не даёт, тело — тоже.

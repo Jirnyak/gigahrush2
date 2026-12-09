@@ -47,8 +47,9 @@ inline constexpr ActionId kActShotIdol = 13;  // снаряд моба: урон
 inline constexpr ActionId kActMaulSlime = 14;  // контакт моба: урон строки моба и вязкая слизь; 2.6 с < цикла удара 3.1 с
 inline constexpr ActionId kActMaulClause = 15;  // контакт моба: урон строки моба и сбой прицела; 2.8 с > цикла удара 2.35 с — в ближнем бою сбой держится
 inline constexpr ActionId kActMaulIdol = 16;  // контакт моба: урон строки моба — оцепенение и сбой прицела; 3.0 с > цикла удара 2.9 с
+inline constexpr ActionId kActHeal = 17;  // деяние лечения предметом — поток HP дверью apply_heal; длина как у таблетки (правило use_ms 2026-11-14: таблетка 3 с), свою длину предмет пишет в use_ms
 
-inline constexpr std::size_t kActionCount = 17;
+inline constexpr std::size_t kActionCount = 18;
 
 // ПРИЧИНЫ ОБРЫВА — словарь из генератора, не вторая копия в C++.
 // hand: смена предмета в руке — ствол сменили, перезарядка этой руки незаконна
@@ -82,6 +83,7 @@ inline constexpr std::uint8_t kActionBreakMask[kActionCount] = {
     0x10,  // maul_slime
     0x10,  // maul_clause
     0x10,  // maul_idol
+    0x1C,  // heal
 };
 
 // ЗАЧЕМ ЭТО ДЕЛАЮТ — глагол строки (S12.3). kVerbCount = «ни за чем»:
@@ -104,6 +106,7 @@ inline constexpr VerbId kActionVerb[kActionCount] = {
     21,  // maul_slime: —
     21,  // maul_clause: —
     21,  // maul_idol: —
+    5,  // heal: heal
 };
 
 // ОБРАТНЫЙ ИНДЕКС: какое действие утоляет глагол. kActionCount =
@@ -116,23 +119,23 @@ inline constexpr ActionId kVerbAction[kVerbCount] = {
     7,  // eat: meal
     8,  // drink: sip
     9,  // toilet: relief
-    17,  // work: —
-    17,  // heal: —
-    17,  // trade: —
-    17,  // store: —
-    17,  // social: —
-    17,  // shelter: —
-    17,  // patrol: —
-    17,  // wander: —
-    17,  // nest: —
-    17,  // hunt: —
-    17,  // haul: —
-    17,  // profit: —
-    17,  // strike: —
-    17,  // kill: —
-    17,  // rob: —
-    17,  // craft: —
-    17,  // fulfil: —
+    18,  // work: —
+    17,  // heal: heal
+    18,  // trade: —
+    18,  // store: —
+    18,  // social: —
+    18,  // shelter: —
+    18,  // patrol: —
+    18,  // wander: —
+    18,  // nest: —
+    18,  // hunt: —
+    18,  // haul: —
+    18,  // profit: —
+    18,  // strike: —
+    18,  // kill: —
+    18,  // rob: —
+    18,  // craft: —
+    18,  // fulfil: —
 };
 
 // СЛОТ ОКНА: true — рука носителя (какая — говорит носитель), false —
@@ -155,6 +158,7 @@ inline constexpr bool kActionInHand[kActionCount] = {
     false,  // maul_slime
     false,  // maul_clause
     false,  // maul_idol
+    false,  // heal
 };
 
 // ДЛИНА ОКНА В АВТОРСКИХ МС, если носитель своей не дал. 0 = «длину
@@ -177,6 +181,7 @@ inline constexpr std::uint32_t kActionDurMs[kActionCount] = {
     0,  // maul_slime
     0,  // maul_clause
     0,  // maul_idol
+    3000,  // heal
 };
 
 // ЦЕНА СТРОКИ — платит дверь act_start (charge, carrier) и контакт
@@ -206,6 +211,7 @@ inline constexpr ActCost kActionCost[kActionCount] = {
     ActCost::Free,  // maul_slime
     ActCost::Free,  // maul_clause
     ActCost::Free,  // maul_idol
+    ActCost::Carrier,  // heal
 };
 
 // ПОЗА ОКНА — словарь ActPose; Count = поза глагола строки (kVerbPoses).
@@ -227,6 +233,7 @@ inline constexpr ActPose kActionPose[kActionCount] = {
     ActPose::Maul,  // maul_slime
     ActPose::Maul,  // maul_clause
     ActPose::Maul,  // maul_idol
+    ActPose::Count,  // heal
 };
 
 // ДОСТАВКА — словарь ActDelivery: куда ложится контакт строки.
@@ -248,6 +255,7 @@ inline constexpr ActDelivery kActionDelivery[kActionCount] = {
     ActDelivery::Contact,  // maul_slime
     ActDelivery::Contact,  // maul_clause
     ActDelivery::Contact,  // maul_idol
+    ActDelivery::Self,  // heal
 };
 
 // КАНАЛ УРОНА контакта строки; Count = строка урона не несёт (на себя).
@@ -269,6 +277,7 @@ inline constexpr DamageChannel kActionChannel[kActionCount] = {
     DamageChannel::Kinetic,  // maul_slime
     DamageChannel::Kinetic,  // maul_clause
     DamageChannel::Kinetic,  // maul_idol
+    DamageChannel::Count,  // heal
 };
 
 // ЭФФЕКТЫ КОНТАКТА — строки effects.csv по имени, хвост — kNoEffect.
@@ -291,6 +300,7 @@ inline constexpr EffectId kActionEffects[kActionCount][kActionEffectsMax] = {
     {4, kNoEffect, kNoEffect},  // maul_slime: black_slime
     {5, kNoEffect, kNoEffect},  // maul_clause: clause_scatter
     {6, 7, kNoEffect},  // maul_idol: idol_burden, idol_tremor
+    {kNoEffect, kNoEffect, kNoEffect},  // heal: —
 };
 
 // CSV tokens — для отладочного вывода и сверок соседних генераторов.
@@ -312,6 +322,7 @@ inline constexpr const char* kActionIds[kActionCount] = {
     "maul_slime",
     "maul_clause",
     "maul_idol",
+    "heal",
 };
 
 // Display names — текст для человека, никогда не ключ поиска (S13.9).
@@ -333,6 +344,7 @@ inline constexpr const char* kActionNames[kActionCount] = {
     "удар слизью",
     "удар параграфом",
     "канцелярский удар",
+    "лечение",
 };
 
 } // namespace giga::game

@@ -196,6 +196,8 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                           const StainSink* stain = nullptr,
                           std::uint64_t tick = kNoTick);
 
+std::int16_t apply_heal(Registry& reg, NpcPool& pool, Entity target, std::int16_t amount);
+
 float armour_keep(const Registry& reg, Entity target, DamageChannel ch);
 
 struct LandCtx {

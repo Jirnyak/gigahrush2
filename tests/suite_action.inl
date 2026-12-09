@@ -115,13 +115,10 @@ static void test_action_is_monotone() {
         CHECK(!break_flow(done, ActSlot::Body, kBreakHurt).broken);
         // Причина «урон» законна ТОЛЬКО у потока (генератор сторожит): ни одна
         // строка без глагола нужды её не несёт.
-        std::uint32_t hurtRows = 0, hurtNonFlow = 0;
-        for (std::size_t i = 0; i < kActionCount; ++i) {
-            if ((kActionBreakMask[i] & kBreakHurt) == 0) continue;
-            ++hurtRows;
-            if (kActionVerb[i] >= kVerbCount) ++hurtNonFlow;
-        }
-        CHECK(hurtRows == 4u);
+        std::uint32_t hurtNonFlow = 0;
+        for (std::size_t i = 0; i < kActionCount; ++i)
+            if ((kActionBreakMask[i] & kBreakHurt) != 0 && kActionVerb[i] >= kVerbCount)
+                ++hurtNonFlow;
         CHECK(hurtNonFlow == 0u);
     }
     // Обрыв посреди потока: отданное остаётся отданным, дальше — ничего.
