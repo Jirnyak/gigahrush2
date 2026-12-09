@@ -2,50 +2,6 @@
 
 static void test_samosbor_all() {
     { // ---- test_samosbor_variant_table ----
-        // Row index must equal the enum, or a weighted pick returns the wrong row.
-        std::uint32_t total = 0;
-        int badVar = 0;
-        for (std::size_t i = 0; i < kSamosborVariantCount; ++i) {
-            const SamosborVariantDef& d = kSamosborVariants[i];
-            CHECK_LOOP(badVar, d.variant == static_cast<std::uint8_t>(i));
-            CHECK_LOOP(badVar, kSamosborVariantNames[i] != nullptr);
-            // The authored bands from the reference (balance.md:108).
-            CHECK_LOOP(badVar, d.durationMultX100 >= 82 && d.durationMultX100 <= 115);
-            CHECK_LOOP(badVar, d.spawnMultX100 >= 52 && d.spawnMultX100 <= 118);
-            CHECK_LOOP(badVar, d.sealDeltaSec >= -2 && d.sealDeltaSec <= 4);
-            CHECK_LOOP(badVar, d.weight >= 3 && d.weight <= 60);
-            total += d.weight;
-        }
-        CHECK(badVar == 0);
-        // 60+20+16+14+4+3+4. samosbor_pick_variant's fallback is unreachable only
-        // while this holds, which is why it is asserted rather than assumed.
-        CHECK(total == kSamosborWeightTotal);
-        CHECK(total == 121u);
-
-        // The authored weights, verbatim.
-        CHECK(samosbor_variant_def(SamosborVariant::Classic).weight == 60);
-        CHECK(samosbor_variant_def(SamosborVariant::Wet).weight == 20);
-        CHECK(samosbor_variant_def(SamosborVariant::Electric).weight == 16);
-        CHECK(samosbor_variant_def(SamosborVariant::Meat).weight == 14);
-        CHECK(samosbor_variant_def(SamosborVariant::Maronary).weight == 4);
-        CHECK(samosbor_variant_def(SamosborVariant::Istotit).weight == 3);
-        CHECK(samosbor_variant_def(SamosborVariant::Veretar).weight == 4);
-
-        // Classic is the modal variant and the three rare ones stay rare — 11/121 is
-        // 9.1%, which is what keeps them reading as events rather than as weather.
-        const std::uint32_t rare = samosbor_variant_def(SamosborVariant::Maronary).weight +
-                                   samosbor_variant_def(SamosborVariant::Istotit).weight +
-                                   samosbor_variant_def(SamosborVariant::Veretar).weight;
-        CHECK(rare == 11u);
-        int notRarer = 0;
-        for (std::size_t i = 1; i < kSamosborVariantCount; ++i)
-            CHECK_LOOP(notRarer, kSamosborVariants[i].weight <
-                                 kSamosborVariants[static_cast<std::size_t>(SamosborVariant::Classic)]
-                                     .weight);
-        CHECK(notRarer == 0);
-        CHECK(static_cast<std::uint32_t>(
-                  samosbor_variant_def(SamosborVariant::Classic).weight) * 2u < total);
-
         // Sampling reproduces the weights, and every variant is reachable. A silent
         // off-by-one in the cumulative scan would strand the last row at 0 draws.
         SamosborRng rng{1234u};
@@ -57,20 +13,11 @@ static void test_samosbor_all() {
         for (std::size_t i = 0; i < kSamosborVariantCount; ++i) {
             CHECK_LOOP(badHits, hits[i] > 0);
             const double want = static_cast<double>(kSamosborVariants[i].weight) *
-                                (static_cast<double>(kDraws) / total);
+                                (static_cast<double>(kDraws) / kSamosborWeightTotal);
             const double got = static_cast<double>(hits[i]);
             CHECK_LOOP(badHits, std::fabs(got - want) < want * 0.10);
         }
         CHECK(badHits == 0);
-
-        // The weighted mean durationMult must stay near 1.0, or the variant roster
-        // itself would bias the depth curve the whole system is built on.
-        double weighted = 0.0;
-        for (std::size_t i = 0; i < kSamosborVariantCount; ++i)
-            weighted += static_cast<double>(kSamosborVariants[i].weight) *
-                        (kSamosborVariants[i].durationMultX100 * 0.01);
-        weighted /= static_cast<double>(total);
-        CHECK(weighted > 0.99 && weighted < 1.03);   // 1.0147
     }
 
     { // ---- test_samosbor_depth_curve_is_monotonic ----

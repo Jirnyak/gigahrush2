@@ -8,6 +8,7 @@
 
 #include "core/math.h"
 #include "ecs/registry.h"
+#include "game/anomaly_table.h"
 #include "game/mob_table.h"
 #include "game/room.h"
 #include "world/level_stack.h"
@@ -56,29 +57,6 @@ struct SamosborRng {
     std::uint32_t state = 0x9e3779b9u;
 };
 
-enum class SamosborVariant : std::uint8_t {
-    Classic = 0, Wet, Electric, Meat, Maronary, Istotit, Veretar, Count
-};
-inline constexpr std::size_t kSamosborVariantCount =
-    static_cast<std::size_t>(SamosborVariant::Count);
-static_assert(kSamosborVariantCount == 7, "the reference ships exactly 7 variants");
-
-struct SamosborVariantDef {
-    std::uint8_t variant;
-    std::uint8_t weight;
-    std::uint8_t durationMultX100;
-    std::uint8_t spawnMultX100;
-    std::int8_t  sealDeltaSec;
-};
-static_assert(sizeof(SamosborVariantDef) == 5, "variant row must stay 5 bytes");
-static_assert(alignof(SamosborVariantDef) == 1);
-static_assert(std::is_trivially_copyable_v<SamosborVariantDef>);
-
-extern const std::array<SamosborVariantDef, kSamosborVariantCount> kSamosborVariants;
-extern const std::array<const char*, kSamosborVariantCount> kSamosborVariantNames;
-extern const std::array<const char*, kSamosborVariantCount> kSamosborVariantNamesRu;
-extern const std::array<const char*, kSamosborVariantCount> kSamosborVariantEffectRu;
-
 inline const SamosborVariantDef& samosbor_variant_def(SamosborVariant v) {
     return kSamosborVariants[static_cast<std::size_t>(v)];
 }
@@ -94,9 +72,6 @@ inline const char* samosbor_variant_effect_ru(SamosborVariant v) {
     const std::size_t i = static_cast<std::size_t>(v);
     return kSamosborVariantEffectRu[i < kSamosborVariantCount ? i : 0u];
 }
-
-// Σ весов kSamosborVariants: 60+20+16+14+4+3+4; три редких вместе — 11/121 ≈ 9 %
-inline constexpr std::uint32_t kSamosborWeightTotal = 121u;
 
 SamosborVariant samosbor_pick_variant(SamosborRng& rng);
 

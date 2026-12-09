@@ -166,6 +166,7 @@ set(GIGA_CSV_COVERED
     "floors.csv"
     "sounds.csv"
     "sound_cues.csv"
+    "anomalies.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -289,6 +290,15 @@ set(GIGA_CSV_COLUMNS
     "dialogue_answers.csv:on:LIVE:kDialogueAnyResult"
     "dialogue_answers.csv:door:LIVE:ConvDoor"
     "dialogue_answers.csv:move:LIVE:program_step"
+    "anomalies.csv:id:GEN:имя строки — перечислитель SamosborVariant, номер вида в сейве"
+    "anomalies.csv:mode:GEN:режим — генератор пускает только вызываемые, постоянные — шаг СБ7"
+    "anomalies.csv:weight:LIVE:.weight"
+    "anomalies.csv:duration_pct:LIVE:.durationMultX100"
+    "anomalies.csv:spawn_pct:LIVE:.spawnMultX100"
+    "anomalies.csv:seal_shift_s:LIVE:.sealDeltaSec"
+    "anomalies.csv:name_ru:LIVE:kSamosborVariantNamesRu"
+    "anomalies.csv:effect_ru:LIVE:kSamosborVariantEffectRu"
+    "anomalies.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
     "programs.csv:id:LIVE:kProgramIds"
     "programs.csv:module:LIVE:kProgramModule"
     "programs.csv:seats:LIVE:kProgramSeatCount"
