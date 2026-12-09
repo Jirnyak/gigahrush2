@@ -34,7 +34,7 @@ inline constexpr FloorSpec kPadicRules{
 };
 
 // поднимать рукой при правке выхода генератора или каркаса: иначе снимок ляжет на чужую геометрию
-inline constexpr std::uint32_t kPadicGenVersion = 3;
+inline constexpr std::uint32_t kPadicGenVersion = 4;
 
 void padic_declare_rules(World& world, int number, const FloorSpec& spec,
                          std::uint32_t seed);

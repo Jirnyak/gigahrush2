@@ -18,12 +18,14 @@ constexpr float kPi = std::numbers::pi_v<float>;
 
 // Append one quad (two CCW triangles from a,b,c,d viewed from outside).
 void push_quad(std::vector<PropVertex>& v, std::vector<uint32_t>& idx,
-               vec3 a, vec3 b, vec3 c, vec3 d, vec3 n) {
+               vec3 a, vec3 b, vec3 c, vec3 d, vec3 n,
+               vec2 uva = {0.0f, 0.0f}, vec2 uvb = {1.0f, 0.0f},
+               vec2 uvc = {1.0f, 1.0f}, vec2 uvd = {0.0f, 1.0f}) {
     uint32_t base = static_cast<uint32_t>(v.size());
-    v.push_back({a, n, {}});
-    v.push_back({b, n, {}});
-    v.push_back({c, n, {}});
-    v.push_back({d, n, {}});
+    v.push_back({a, n, uva});
+    v.push_back({b, n, uvb});
+    v.push_back({c, n, uvc});
+    v.push_back({d, n, uvd});
     idx.push_back(base + 0); idx.push_back(base + 1); idx.push_back(base + 2);
     idx.push_back(base + 0); idx.push_back(base + 2); idx.push_back(base + 3);
 }
@@ -49,20 +51,28 @@ void push_cylinder(std::vector<PropVertex>& v, std::vector<uint32_t>& idx,
         const float a1 = (2.0f * kPi * (i + 1)) / segs;
         const float am = 0.5f * (a0 + a1);
         const vec3 n = ax(axis, 0.0f, std::cos(am), std::sin(am));
-        const vec3 q0 = ax(axis, -0.5f, r * std::cos(a0), r * std::sin(a0));
-        const vec3 q1 = ax(axis, -0.5f, r * std::cos(a1), r * std::sin(a1));
-        const vec3 q2 = ax(axis, 0.5f, r * std::cos(a1), r * std::sin(a1));
-        const vec3 q3 = ax(axis, 0.5f, r * std::cos(a0), r * std::sin(a0));
-        if (flip) push_quad(v, idx, q0, q3, q2, q1, n);
-        else      push_quad(v, idx, q0, q1, q2, q3, n);
+        const float u0 = static_cast<float>(i) / static_cast<float>(segs);
+        const float u1 = static_cast<float>(i + 1) / static_cast<float>(segs);
+        const float c0 = std::cos(a0), s0 = std::sin(a0);
+        const float c1 = std::cos(a1), s1 = std::sin(a1);
+        const vec3 q0 = ax(axis, -0.5f, r * c0, r * s0);
+        const vec3 q1 = ax(axis, -0.5f, r * c1, r * s1);
+        const vec3 q2 = ax(axis, 0.5f, r * c1, r * s1);
+        const vec3 q3 = ax(axis, 0.5f, r * c0, r * s0);
+        if (flip) push_quad(v, idx, q0, q3, q2, q1, n,
+                            {u0, 0.0f}, {u0, 1.0f}, {u1, 1.0f}, {u1, 0.0f});
+        else      push_quad(v, idx, q0, q1, q2, q3, n,
+                            {u0, 0.0f}, {u1, 0.0f}, {u1, 1.0f}, {u0, 1.0f});
         // End caps as facet triangles, flat axial normals.
         for (int e = 0; e < 2; ++e) {
             const float aa = e == 0 ? -0.5f : 0.5f;
             const vec3 cn = ax(axis, e == 0 ? -1.0f : 1.0f, 0.0f, 0.0f);
             const uint32_t base = static_cast<uint32_t>(v.size());
-            v.push_back({ax(axis, aa, 0.0f, 0.0f), cn, {}});
-            v.push_back({ax(axis, aa, r * std::cos(a0), r * std::sin(a0)), cn, {}});
-            v.push_back({ax(axis, aa, r * std::cos(a1), r * std::sin(a1)), cn, {}});
+            v.push_back({ax(axis, aa, 0.0f, 0.0f), cn, {0.5f, 0.5f}});
+            v.push_back({ax(axis, aa, r * c0, r * s0), cn,
+                         {0.5f + 0.5f * c0, 0.5f + 0.5f * s0}});
+            v.push_back({ax(axis, aa, r * c1, r * s1), cn,
+                         {0.5f + 0.5f * c1, 0.5f + 0.5f * s1}});
             if ((e == 0) != flip) {
                 idx.push_back(base); idx.push_back(base + 2); idx.push_back(base + 1);
             } else {
@@ -92,21 +102,27 @@ void push_sphere(std::vector<PropVertex>& v, std::vector<uint32_t>& idx) {
                     std::sin(th) * std::sin(ph) * 0.5f,
                     std::cos(th) * 0.5f};
     };
-    auto tri = [&](vec3 a, vec3 b, vec3 c, vec3 n) {
+    auto uv_of = [](int lon, int lat) {
+        return vec2{static_cast<float>(lon) / static_cast<float>(kLon),
+                    static_cast<float>(lat) / static_cast<float>(kLat)};
+    };
+    auto tri = [&](vec3 a, vec2 ua, vec3 b, vec2 ub, vec3 c, vec2 uc, vec3 n) {
         const uint32_t base = static_cast<uint32_t>(v.size());
-        v.push_back({a, n, {}});
-        v.push_back({b, n, {}});
-        v.push_back({c, n, {}});
+        v.push_back({a, n, ua});
+        v.push_back({b, n, ub});
+        v.push_back({c, n, uc});
         idx.push_back(base); idx.push_back(base + 1); idx.push_back(base + 2);
     };
     for (int lat = 0; lat < kLat; ++lat)
         for (int lon = 0; lon < kLon; ++lon) {
             const vec3 a = point(lon, lat), b = point(lon + 1, lat);
             const vec3 d = point(lon, lat + 1), e = point(lon + 1, lat + 1);
+            const vec2 ua = uv_of(lon, lat), ub = uv_of(lon + 1, lat);
+            const vec2 ud = uv_of(lon, lat + 1), ue = uv_of(lon + 1, lat + 1);
             // One flat normal per facet — faceted shading, like the box.
             const vec3 n = normalize(a + b + d + e);
-            if (lat > 0) tri(a, e, b, n);         // the pole rows are triangles
-            if (lat < kLat - 1) tri(a, d, e, n);
+            if (lat > 0) tri(a, ua, e, ue, b, ub, n); // the pole rows are triangles
+            if (lat < kLat - 1) tri(a, ua, d, ud, e, ue, n);
         }
 }
 

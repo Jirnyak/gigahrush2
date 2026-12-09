@@ -35,7 +35,7 @@ inline constexpr FloorSpec kBlameRules{
 };
 
 // поднимать рукой при правке выхода генератора или каркаса: иначе снимок ляжет на чужую геометрию
-inline constexpr std::uint32_t kBlameGenVersion = 4;
+inline constexpr std::uint32_t kBlameGenVersion = 5;
 
 void blame_declare_rules(World& world, int number, const FloorSpec& spec,
                          std::uint32_t seed);

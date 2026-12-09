@@ -177,11 +177,11 @@ Steam — репутационная мина. Решение по ним — в
 | # | Что | Где | Следствие |
 |---|---|---|---|
 | B1 | Путь к шейдерам — ~~абсолютный путь сборочной машины~~ **ЧАСТИЧНО ЗАКРЫТО**: `giga::app::resolve_resource_dir@src/app/app_paths.{h,cpp}` (с UTF-8 env, `<base>/shaders`, `<base>/../Resources/shaders` для macOS `.app`) подключён в `main.cpp` | `app_paths.{h,cpp}`, `main.cpp` | Относительный поиск работает на Win и macOS `.app`; `GIGA_SHADER_DIR` — только крайний fallback |
-| B2 | **Ноль правил `install()`**, нет CPack, у `add_executable` нет `WIN32` | `CMakeLists.txt:488` | Нечего положить в депо; на Windows рядом откроется консольное окно с 245 `fprintf(stderr)` |
-| B3 | mac-бинарь жёстко слинкован на `/opt/homebrew/...` | `otool -L` | **mac-дистрибуция сломана ровно так же, как виндовая** — в роадмапе про это нет ни строки |
-| B4 | `kPoolBytes = 4 294 967 296` **ровно**, биндится целиком как storage buffer | `voxel_mirror.h:103,106,110` → `raymarch_pass.cpp:283` | `maxStorageBufferRange` у NVIDIA/AMD/Intel = 4 294 967 295. **Превышение на ОДИН байт = нарушение спеки, UB.** Проверка этого класса рядом есть, но только для масок (`voxel_mirror.cpp:115`) |
-| B5 | Суммарно device-local ≈ **5.0 ГиБ**, из них ~620 МиБ — пустые текстурные слоты (массив на 43 материала, файлов есть на 6) | `voxel_mirror.h`, `material_textures.cpp` | В 4 ГБ не влезает; в 6 ГБ у GTX 1060 — почти наверняка нет |
-| B6 | `/arch:AVX2` без CPUID-гейта | `CMakeLists.txt:118` | SIGILL на pre-2013 x86. Код сам помечает это «STEAM MINSPEC CALL, deliberately open» |
+| B2 | ~~**Ноль правил `install()`**, нет CPack, у `add_executable` нет `WIN32`~~ **ЗАКРЫТО (инфраструктура, `eee27e30`)**: `cmake/GigaPackaging.cmake` (`GIGA_RELEASE_PACKAGE=ON`: правила `install()` для бинаря/шейдеров/текстур/звуков/шрифтов/DLL, CPack ZIP/DragNDrop/TGZ, `WIN32_EXECUTABLE TRUE` + `/ENTRY:mainCRTStartup`, `MACOSX_BUNDLE`, RPATH) + `assets/gigahrush2.rc` (`VERSIONINFO`, условная иконка) | `cmake/GigaPackaging.cmake`, `assets/gigahrush2.rc`, `CMakeLists.txt` | Пакет Steam готов к сборке; остаток — иконки `.ico`/`.icns` (A4) и live-тест собранного дистрибутива |
+| B3 | mac-бинарь жёстко слинкован на `/opt/homebrew/...` | `otool -L` | **mac-дистрибуция сломана ровно так же, как виндовая** — в роадмапе про это нет ни строки (`INSTALL_RPATH` заложен в `GigaPackaging.cmake`, бандлинг dylib/MoltenVK ещё нужен) |
+| B4 | ~~`kPoolBytes = 4 294 967 296` **ровно**, биндится целиком как storage buffer~~ **ЗАКРЫТО (`2e6aa82e`)**: резидентный пул растёт по спросу (`fit_pool_`), все SSBO в `voxel_mirror.{h,cpp}` и `gpu_medium_pass.{h,cpp}` защищены `static_assert` (`<= kVulkanMinStorageRange` / `kVulkanMaxStorageRange32 = 0xFFFFFFFF`) и runtime-проверками `dev.props.limits.maxStorageBufferRange` + фикс утечек VRAM при частичном отказе `init()` | `voxel_mirror.{h,cpp}`, `gpu_medium_pass.{h,cpp}` | Превышение `maxStorageBufferRange` и UB на NVIDIA/AMD/Intel исключены на этапе компиляции и запуска |
+| B5 | ~~Суммарно device-local ≈ **5.0 ГиБ**, из них ~620 МиБ — пустые текстурные слоты~~ **ЗАКРЫТО (`2e6aa82e` + ВД1а)**: динамический пул страниц (`fit_pool_`), текстуры только по уникальным строкам `textures.csv`, утечки буферов при partial-init сняты | `voxel_mirror.{h,cpp}`, `material_textures.cpp` | Реальный замер базовой device-local VRAM — **341.13 MiB** (укладывается в 4–6 ГБ GPU с большим запасом) |
+| B6 | ~~`/arch:AVX2` без CPUID-гейта~~ **ЗАКРЫТО (`eee27e30`)**: изолированная статическая библиотека `giga_cpuid_guard` (`src/app/cpuid_guard.{h,cpp}`, `cmake/GigaPackaging.cmake`) собирается без AVX/AVX2/FMA/LTO (с `#error`-стеной против `__AVX2__`/`__AVX__`), проверяет CPUID + OSXSAVE/XCR0 в начале `main()` и выводит диагностику до любой AVX2-инструкции | `src/app/cpuid_guard.{h,cpp}`, `cmake/GigaPackaging.cmake`, `main.cpp` | Pre-2013 x86 получают контролируемый выход с диагнозом вместо SIGILL |
 | B7 | Сейвы, бинды, настройки, звук — ~~всё от cwd~~ **УСИЛЕНО**: `app_paths.{h,cpp}` + атомарная замена `save_slot.cpp` (`MoveFileExW(..., MOVEFILE_WRITE_THROUGH)` с ретраями на Win, `F_FULLFSYNC` + dir `fsync` на macOS/POSIX) | `app_paths.{h,cpp}`, `save_slot.cpp` | Сейвы устойчивы к Defender/crash; перенос в `PrefPath` по решению владельца |
 | B8 | Слот сейва = **219 МБ** (`floor_0.sav` = 218 825 969 Б), три слота 613 МБ | замер на диске | Роадмап «Cloud saves — один файл слота, тривиально» ошибается на ДВА ПОРЯДКА |
 | B9 | CI сборки игры нет вообще | `.github/workflows/` — только gh-pages | Шесть недель дрейфа не проверены ничем |
@@ -221,11 +221,7 @@ NVIDIA/AMD не запускались никогда) и **полное отс�
 > * **C3** — результат `recreate()` проверяется на ВСЕХ трёх вызовах
 >   (`acquire_frame` дважды, present-ветка `end_frame`); отказ печатается и
 >   возвращает `false`, а не оставляет `imagesInFlight` пустым.
-> * **C4** — **ПЕРЕКВАЛИФИЦИРОВАН, не закрыт:** это НЕ use-after-free, а
->   МЕДЛЕННЫЙ ВЫХОД. `~RebakeScheduler` джойнит работу, которая не опрашивает
->   `cancel_` (поле есть и живо, но restore-чтение файла и генерация его не
->   смотрят — так и помечено в `game/rebake.h`). Класс дефекта другой: не порча
->   памяти, а секунды на закрытии. Чинить как UAF — чинить не то.
+> * **C4** — **ЗАКРЫТО (`bbcb1988`, Wave 5; ранее 2026-11-04 переквалифицирован из UAF в медленный выход):** `RebakeScheduler` (`game/rebake.{h,cpp}`) и рабочие циклы `light_bake.cpp` / `light_vis_bake.cpp` опрашивают `cancel_` на шагах и батчах; выход и смена этажа прерывают фоновый бейк без секундного ожидания (+42 проверки saveload/rebake в `tests/suite_saveload.inl`).
 > * **C5** — гард сливает аккумулятор: при упоре счётчик печатается и
 >   `simAccum` обнуляется в той же ветке (`app/main.cpp`, после цикла
 >   `while (simAccum >= kSimDt && guard++ < 8)`). Необратимого slow-motion нет.
@@ -234,22 +230,21 @@ NVIDIA/AMD не запускались никогда) и **полное отс�
 > * **C9** — `spawn_pickup` зовёт `item_valid(id)` первой же проверкой и
 >   отказывает (`game/loot.cpp`); тот же гейт стоит ещё в пяти местах файла.
 >
-> Открытыми в треке остаются **C6, C7, C10** — их ниже не правил никто.
-> Адреса в столбце «Где» протухли по номерам строк независимо от статуса
-> (их ведёт `docs_sync`); ориентироваться на имена символов.
+> **Обновление 2026-12-09 (Wave 5):** закрыты и последние открытые пункты — **C4** (`bbcb1988`), **C6** (`912610c4`), **C7** (`7cae1f6c`) и **C10** (`dc097451`). **Весь трек C (C1–C10) ЗАКРЫТ.**
+> Адреса в столбце «Где» ниже частично исторические по номерам строк; ориентироваться на имена символов.
 
 | # | Дефект | Где | Статус |
 |---|---|---|---|
 | C1 | `continue` без `++i` в защитном поясе → **бесконечный цикл** | `light_vis_bake.cpp:473` | **ПОЧИНЕНО 2026-09-12** |
 | C2 | Забор сбрасывается ДО сабмита → вечный `vkWaitForFences(UINT64_MAX)` при любом отказе или `DEVICE_LOST` | `vk_renderer.cpp:553` против `:559,714,726` | ~~открыт~~ **ЗАКРЫТО**, перепроверка 2026-11-04/06 |
 | C3 | Результат `recreate()` отброшен на обоих вызовах → OOB по пустому `imagesInFlight` при alt-tab/resize | `vk_renderer.cpp:540,745,548` | ~~открыт~~ **ЗАКРЫТО**, перепроверка 2026-11-04/06 |
-| C4 | Выход во время поездки на лифте = ~~**use-after-free** до 6.4 с~~ (`nav` объявлен раньше `streamer`, teardown воркера не отменяет) | `main.cpp:2377,2458,9648` | ~~открыт~~ **ПЕРЕКВАЛИФИЦИРОВАН 2026-11-04** в МЕДЛЕННЫЙ ВЫХОД (не UAF) |
+| C4 | ~~Выход во время поездки на лифте = медленный выход (ранее считался UAF)~~ — **ЗАКРЫТО (`bbcb1988`)**: `RebakeScheduler::cancel()` + опрос `cancel_` в `rebake.cpp`, `light_bake.cpp`, `light_vis_bake.cpp` (+42 проверки в `suite_saveload.inl`) | `rebake.{h,cpp}`, `light_bake.cpp`, `light_vis_bake.cpp` | **ЗАКРЫТО (`bbcb1988`)** |
 | C5 | `simAccum` не сливается при упоре в гард → необратимое slow-motion, а HUD рисует ровные «10 FPS» | `main.cpp:4365` | ~~открыт~~ **ЗАКРЫТО**, перепроверка 2026-11-04/06 |
-| C6 | Пятна крови аллоцируют страницы и **никогда не освобождают** | `stain.cpp:41` → `subfield.h:101` | открыт; в живом прогоне не проявился (§67) |
-| C7 | ~~Нет сигнал-хендлера и крашлога вообще~~ — **ЗАКРЫТО**: `crash_log.{h,cpp}` (BSS-копия `CrashBuildInfo`, lock-free `crash_log_breadcrumb`, защита `EXCEPTION_STACK_OVERFLOW`, `pthread_sigmask` на POSIX) + кнопка «Открыть папку логов» в `settings_ui.cpp` | `crash_log.{h,cpp}`, `settings_ui.cpp` | **ЗАКРЫТО** |
+| C6 | ~~Пятна крови аллоцируют страницы и **никогда не освобождают**~~ — **ЗАКРЫТО (`912610c4`)**: жёсткий потолок `kStainPageBudget = 16384` (24 МиБ CPU / 32 МиБ GPU, паритет с `VoxelMirror::kStainPageCap`), сборщик пустых страниц `stain_reclaim_empty`, `stain_fade` и авто-reclaim при достижении бюджета | `src/world/stain.{h,cpp}` | **ЗАКРЫТО (`912610c4`)** |
+| C7 | ~~Нет сигнал-хендлера и крашлога вообще~~ — **ЗАКРЫТО (`7cae1f6c`)**: `crash_log.{h,cpp}` (BSS-копия `CrashBuildInfo`, lock-free `crash_log_breadcrumb`, защита `EXCEPTION_STACK_OVERFLOW`, `pthread_sigmask` на POSIX) + кнопка «Открыть папку логов» в `settings_ui.cpp` | `crash_log.{h,cpp}`, `settings_ui.cpp` | **ЗАКРЫТО (`7cae1f6c`)** |
 | C8 | OOB-запись из сейва: `journeys[i].id` не проверен | `macro_sim.cpp:707` → `:457` | ~~открыт, одна строка~~ **ЗАКРЫТО**, перепроверка 2026-11-04/06 |
 | C9 | OOB-чтение из floor-сейва: `spawn_pickup` не зовёт `item_valid` | `loot.cpp:180` ← `save.cpp:1078` | ~~открыт, одна строка~~ **ЗАКРЫТО**, перепроверка 2026-11-04/06 |
-| C10 | ~~Запечатанные лобби прибытия на blame~~ **ПОЧИНЕНО (геометрия C10)**: `collect_exterior_air` + `carve_arrival_drifts` + `stamp_drift_catwalks` в `src/game/floors/blame/blame_gen.cpp` (`kBlameGenVersion = 4`) гарантируют проходимый выход всех 4 хабов и 16 лобби `k=0` (`test_blame_arrival_lobbies_unsealed@tests/suite_floor_modules.inl`) | `blame_gen.cpp`, `suite_floor_modules.inl` | **ПОЧИНЕНО (геометрия)** |
+| C10 | ~~Запечатанные лобби прибытия на blame~~ — **ЗАКРЫТО (`dc097451`)**: `collect_exterior_air` + `carve_arrival_drifts` + `stamp_drift_catwalks` в `src/game/floors/blame/blame_gen.cpp` (`kBlameGenVersion = 4`) гарантируют проходимый выход всех 4 хабов и 16 лобби `k=0` (`test_blame_arrival_lobbies_unsealed@tests/suite_floor_modules.inl`) | `blame_gen.cpp`, `suite_floor_modules.inl` | **ЗАКРЫТО (`dc097451`)** |
 
 Тесты сюда не достают: самый длинный прогон реального сима — **2500 тиков =
 20 секунд** (`world_test.cpp:774`). Soak-теста, fuzz и TSAN нет.

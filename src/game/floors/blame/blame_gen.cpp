@@ -181,13 +181,23 @@ void sculpt_town(Sculpt& s, const Plan& p, std::uint32_t& rng,
                            !s.solid(r + x, y, p.zPlat) &&
                            !s.solid(r + x, y, p.zPlat + hc);
             if (!fits) continue;
-            // Perimeter walls, hollow interior.
+            // Perimeter walls, hollow interior: mix corrugated industrial sheds
+            // (green corrugated metal + ground-level roller shutters) with tan slabs.
+            const bool industrial = ((gx + gy) & 1) != 0;
             for (int z = p.zPlat; z < p.zPlat + hc; ++z)
                 for (int y = gy; y < gy + d; ++y)
-                    for (int x = gx; x < gx + w; ++x)
-                        if (x == gx || x == gx + w - 1 || y == gy ||
-                            y == gy + d - 1)
-                            s.at(r + x, y, z) = kMatSlabTan;
+                    for (int x = gx; x < gx + w; ++x) {
+                        const bool edgeX = (x == gx || x == gx + w - 1);
+                        const bool edgeY = (y == gy || y == gy + d - 1);
+                        if (!edgeX && !edgeY) continue;
+                        CellType mat = kMatSlabTan;
+                        if (industrial) {
+                            const bool corner = edgeX && edgeY;
+                            mat = (z == p.zPlat && !corner) ? kMatShopShutter
+                                                            : kMatFactoryWall;
+                        }
+                        s.at(r + x, y, z) = mat;
+                    }
             // One door, 1 cell wide, 2 tall.
             int dx = gx, dy = gy;
             if (side == 0) { dx = gx + doorAt; dy = gy; }
@@ -376,8 +386,12 @@ void sculpt_lattice(Sculpt& s, const Plan& /*p*/, NodeInfo (&nodes)[kLatticeDim]
                 for (int z = 0; z < kDim; ++z)
                     for (int dy = -3; dy <= 3; ++dy)
                         for (int dx = -3; dx <= 3; ++dx)
-                            if (!s.solid(cx + dx, cy + dy, z))
-                                s.at(cx + dx, cy + dy, z) = kMatConcrete;
+                            if (!s.solid(cx + dx, cy + dy, z)) {
+                                const bool outerShell =
+                                    (dx == -3 || dx == 3 || dy == -3 || dy == 3);
+                                s.at(cx + dx, cy + dy, z) =
+                                    outerShell ? kMatFactoryWall : kMatConcrete;
+                            }
             }
             for (int k = 0; k < 16; ++k) {
                 const int zb = 8 * k + 2;

@@ -20,8 +20,8 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
 ## Р1. Ложь в коде (дёшево, первым)
 
 1. ~~`src/world/types.h:16` («Change to 16 for 4096-voxel blocks»)~~ — **ЗАКРЫТО**: комментарий снят, избыточные комментарии `src/world/{types,gravity,surface}.h` зачищены, голого `unsigned` в `src/world/` — 0.
-2. ~~`src/game/room.h:117,119` (`GoalsScratch` / «см. шапку»)~~ — **ЗАКРЫТО**: ложная ссылка `(see above)` на `room.h:21` заменена, `GoalsScratch` отсутствует.
-3. ~~`src/game/steer_probe.h:26` (называет снесённую `investigate_step`)~~ — **ЗАКРЫТО**: ложный комментарий снят (`SteerLink::Noise` жив).
+2. ~~`src/game/room.h:117,119` (`GoalsScratch` / «см. шапку»)~~ — **ЗАКРЫТО (`071d6195`)**: ложная ссылка `(see above)` на `room.h:21` заменена, `GoalsScratch` отсутствует.
+3. ~~`src/game/steer_probe.h:26` (называет снесённую `investigate_step`)~~ — **ЗАКРЫТО (`071d6195`)**: ложный комментарий снят (`SteerLink::Noise` жив).
 4. ~~`kVerbPoses@src/game/body_pose.cpp`~~ — **ЗАКРЫТО**: 21 строка включая `kVerbFulfil`, `GIGA_TABLE_BY_ENUM(..., kVerbCount)`, `rows_match_ids(kVerbPoses, kVerbIds)` и `static_assert(kVerbPoses[kVerbFulfil].def.armPitch != 0.0f)`, покрыто `suite_controller_pose.inl`.
 5. ~~`CANON.md` S31 (~4148) утверждает рикошет — в `src/` его нет (0 вхождений
    ricochet/рикошет/reflect). Либо поправить канон, либо ряд на фичу — к владельцу.~~ — опровергнуто
@@ -43,7 +43,7 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
 11. `AiMemory::forget@src/game/ai.h:279` (`src/game/ai.cpp:305`) — живо на `origin/main`: 0 вызывающих в `src/`;
     `AiMemory::live_traces@src/game/ai.h:275` (`src/game/ai.cpp:292`) — только `tests/suite_utilai.inl`.
 12. У 6 видов памяти из 8 (`MemFoe`, `MemFood`, `MemWater`, `MemRest`, `MemToilet`, `MemAlly@src/game/ai.h:144-149`) нет производителя (живы только `MemHurt@src/game/ai.cpp:481` и `MemDanger@src/game/ai.cpp:565`); ряды `kSiteIntents@src/game/ai.cpp:71-77` мертвы (читаются в `:403`).
-13. ~~`needs_step@src/game/needs.h:144-145`~~ — **ЗАКРЫТО**: мёртвые параметры `mem`, `now` удалены из `needs_step@src/game/needs_step.{h,cpp}` и всех вызовов (`main.cpp`, `suite_needs`, `suite_soak`).
+13. ~~`needs_step@src/game/needs.h:144-145`~~ — **ЗАКРЫТО (`071d6195`)**: мёртвые параметры `mem`, `now` удалены из `needs_step@src/game/needs_step.{h,cpp}` и всех вызовов (`main.cpp`, `suite_needs`, `suite_soak`).
 14. Ветки выбора скорости в `ai_step` (`src/game/ai.cpp:574-621`) недостижимы на `origin/main`: `owned` ставится только при
     `IntentFlee` (`:574-594`), поэтому ветка `IntentSafety` (`:620`) и `kErrandSpeed` (`:621`) недостижимы (шаг линии Б `e15e99ce` ещё не дошёл до шагов 3–5).
 15. `room_rep@src/game/room.h:137-138` — живо на `origin/main`: колонка `rep` пишется (`room.cpp:124,240`), гасится (`witness.cpp:43-46`), сохраняется (`save.cpp:869-872,958-971,1816,1957`), читателя в геймплее нет. Решение владельца: читатель или снос.
@@ -55,7 +55,7 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
 
 ## Р3. Два кода одного закона, скрытые дефекты
 
-19. ~~Слух свидетеля и поле шума считают расстояние двумя кодами~~ — **ЗАКРЫТО**: единая дверь `sound_free_range_m@src/game/sound_field.{h,cpp}` для `spread_budget_m` и `witness.cpp:106` (`noise_distance` снесена).
+19. ~~Слух свидетеля и поле шума считают расстояние двумя кодами~~ — **ЗАКРЫТО (`071d6195`)**: единая дверь `sound_free_range_m@src/game/sound_field.{h,cpp}` для `spread_budget_m` и `witness.cpp:106` (`noise_distance` снесена).
 20. ~~Скрытый дефект: топот публикует `NpcId`, слушатели фильтруют по entt-целому~~ — **ЗАКРЫТО**
     (сверено 2026-12-06): `src/game/encumbrance.cpp:180` теперь публикует `entt::to_integral(e)`
     в согласии с `src/game/perceive.cpp:255` и `src/game/sight_probe.h:345`.
@@ -68,9 +68,11 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
     сноса токена не перемерены — нужен прогон.
 24. Члены СРЕДА, ФОРМА, НАРОД предложения комнаты (CANON S12.4) не построены — живо на `origin/main`:
     (`src/game/room_supply.h:13-16` — только `supply_add_item`, `supply_add_interact`).
-58. Поиск каталога данных — **ЧАСТИЧНО ЗАКРЫТО**: единая дверь `giga::app::resolve_resource_dir@src/app/app_paths.{h,cpp}`
+58. Поиск каталога данных — **ЧАСТИЧНО ЗАКРЫТО (`7cae1f6c`, `2e6aa82e`)**: единая дверь `giga::app::resolve_resource_dir@src/app/app_paths.{h,cpp}`
     (с UTF-8 env и `../Resources/` для macOS `.app`) подключена в `resolve_shader_dir@src/app/main.cpp`;
-    остаток — перевести `resolve_texture_dir@src/render/material_textures.cpp`, `resolve_sound_dir@src/audio/audio_system.cpp`
+    `resolve_texture_dir@src/render/material_textures.cpp` переведён на UTF-8 `get_env_utf8("GIGA_TEXTURE_DIR")`,
+    `../Resources/data/textures` для macOS `.app` и проверку пробного файла `kTextureSets[0].albedo` (`2e6aa82e`);
+    остаток — свести `resolve_texture_dir`/`resolve_sound_dir@src/audio/audio_system.cpp` на единую дверь
     и убрать дубль `fs_path_from_utf8`/`fopen_utf8` в `src/render/render_io.h`.
 
 ## Р4. Изотропия и физика
@@ -84,10 +86,10 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
 
 ## Р5. Приборы и храповики
 
-29. Поклеточная запись мимо тороидальной двери — **ЧАСТИЧНО ЗАКРЫТО (`src/world/` чист ✓)**: `settle_sub_page@src/world/destruct.cpp` переведён на `MacroGrid::set_cell` + добавлена shield-aware дверь `write_matter_bits@src/world/destruct.{h,cpp}` (`0` сырых `types_mut`/`masks_mut` в `src/world/`). **Остаток:** `gpu_medium_pass.cpp`, `save.cpp`, `main.cpp`.
+29. Поклеточная запись мимо тороидальной двери — **ЧАСТИЧНО ЗАКРЫТО (`src/world/`, `src/render/` и `save.cpp` чисты ✓: `6a7e338c`, `2e6aa82e`, `bbcb1988`)**: `settle_sub_page@src/world/destruct.cpp` переведён на `MacroGrid::set_cell` + добавлена shield-aware дверь `write_matter_bits@src/world/destruct.{h,cpp}`; `gpu_medium_pass.cpp` (`2e6aa82e`) и `src/game/save.cpp` (`bbcb1988`) очищены (`0` сырых `types_mut`/`masks_mut` в `src/world/`, `src/render/`, `src/game/`). **Остаток:** `src/app/main.cpp:924-925` (перемещение векторов целиком при обмене мира).
 30. Шесть родов конструкций без храповика: `GIGA_COMMENTS` снижен до **`2686/3105`** строк (`2385/2625` хвостов); в `src/render/` и 14 файлах `src/app/*` (`!main.cpp`) и `src/world/` голых `unsigned` (кроме `%llu`) = **0**; в `src/app/main.cpp` вычищены все 17 `/W4 C4456` затенений.
 31. Закон приборов 7: `wired` не замечает отложку, пережившую свою причину
-    (`check_wired@tools/check_wired.cmake`) — живо на `origin/main`.
+    (`check_wired@tools/check_wired.cmake`) — живо на `origin/main` (отложка сжата `deferred 3 → 2` в `071d6195`/`ede99c3a` вместе со срезом цикла L7 `10 → 6`: `embody`/`needs`/`serve`/`settle` вынесены из цикла).
 32. Закон приборов 8: `wired` считает место вызова, а не достижимость — вызов в
     `if (false)` проходит (`tools/check_wired.cmake`) — живо на `origin/main`.
 33. ~~`kPassName@src/app/main.cpp:9854-9858`~~ — **ЗАКРЫТО**: заменено на `gpu::kGpuPassRows@src/render/gpu_timer.h` с compile-time проверкой `GIGA_TABLE_BY_ENUM` (`main.cpp` читает `kGpuPassRows[i].name`).

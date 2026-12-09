@@ -27,8 +27,8 @@ struct PropInstance {
     std::uint32_t seed = 0;
     quat    rot;       // orientation, applied after `scale` (identity = authored axes)
     vec3    color;     // display-referred RGB (prop.frag gamma-expands it)
-    uint8_t matId;
-    uint8_t flags;
+    uint8_t matId = 0;
+    uint8_t flags = 0;
     std::uint16_t lightSlot = kNoGlowSlot;
     vec3    scale{1.0f, 1.0f, 1.0f};
     // Биты 0..15 — слой атласа (0 = красить color), 16..23 — фракция, 24..31 — возраст

@@ -153,12 +153,12 @@ WalkCell face_anchor(const WalkCell& c, int face) {
 // соединяет (D.1); прямой кусок передаёт одну пару дважды.
 void push_box(AntourageBake& out, vec3 pos, vec3 scale, std::uint8_t face0,
               const WalkCell& anchor0, std::uint8_t face1,
-              const WalkCell& anchor1) {
+              const WalkCell& anchor1, CellType mat = kMatPipeMetal) {
     AntourageInstance b{};
     b.pos = pos;
     b.scale = scale;
     b.shape = kShapeBox;
-    b.matId = static_cast<std::uint8_t>(kMatPipeMetal);
+    b.matId = static_cast<std::uint8_t>(mat);
     b.a0 = anchor_centre(anchor0.x, anchor0.y, anchor0.z, face0);
     b.a1 = anchor_centre(anchor1.x, anchor1.y, anchor1.z, face1);
     out.instances.push_back(b);
@@ -401,7 +401,8 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
                                          : 1.8f * kPipeRadius;
             push_box(out, a, vec3{hub, hub, hub},
                      static_cast<std::uint8_t>(face), an,
-                     static_cast<std::uint8_t>(face), an);
+                     static_cast<std::uint8_t>(face), an,
+                     links >= 2 ? kMatPipeMetal : kMatRust);
             sinceBracket = 0;
             continue;
         }
@@ -414,7 +415,7 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
             push_box(out, clamp, vec3{1.5f * kPipeRadius, 1.5f * kPipeRadius,
                                       1.5f * kPipeRadius},
                      static_cast<std::uint8_t>(face), an,
-                     static_cast<std::uint8_t>(face), an);
+                     static_cast<std::uint8_t>(face), an, kMatRust);
         }
     }
 }

@@ -61,7 +61,7 @@ enum : std::uint8_t {
     kLeafDwelling = 0, // жилая комната квартиры (паркет)
     kLeafToilet = 1,   // самый малый лист квартиры — санузел (лино)
     kLeafKitchen = 2,  // второй малый — кухонная ниша (лино)
-    kLeafStrip = 3,    // кладовки/концьержки лестничной полосы
+    kLeafStrip = 3,    // кладовки/консьержки лестничной полосы (лино)
 };
 struct PlanRoom {
     Rect r;
@@ -229,6 +229,7 @@ void build_plan(Plan& p, std::uint32_t seed, int number) {
                 for (const Rect& s : strip) {
                     const int at = rnd(rng, s.x0 + 1, s.x1 - 1);
                     add_door(p, at, by, 1); // each opens onto the corridor
+                    fill_mat(p, s, kMatLino, /*interiorOnly=*/true);
                     p.rooms.push_back({s, kLeafStrip});
                 }
                 main.y0 = by + 3;

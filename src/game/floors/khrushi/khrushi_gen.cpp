@@ -403,11 +403,21 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
             const std::uint64_t band = side ? bandDHi : bandDLo;
             const std::uint64_t win = side ? winDHi : winDLo;
             const bool court = (b.courtSign > 0) == (side == 1);
-            const bool entrance = court && (fa % kSectionLen) == 2;
+            const int secBay = fa % kSectionLen;
+            const bool entrance = court && secBay == 2;
+            const bool groundShutter =
+                (court && secBay == 3) || (!court && (secBay == 2 || secBay == 3));
             for (int H = 0; H < kBldgTopH; ++H) {
                 if (entrance && H < 9) continue; // подъездный проём, 2.25 м
+                if (H < 2) {
+                    put_hlayer(g, sm, x, y, H, band, kMatConcrete);
+                    continue;
+                }
                 const int hs = H % kStoreyRise;
-                if (hs >= 3 && hs <= 8) { // window rows: sill 0.75 m, 1.5 m tall
+                if (groundShutter && H < kStoreyRise && H <= 8) {
+                    put_hlayer(g, sm, x, y, H, band & ~win, kMatSlabTan);
+                    put_hlayer(g, sm, x, y, H, band & win, kMatShopShutter);
+                } else if (hs >= 3 && hs <= 8) { // window rows: sill 0.75 m, 1.5 m tall
                     put_hlayer(g, sm, x, y, H, band & ~win, kMatSlabTan);
                     put_hlayer(g, sm, x, y, H, band & win, kMatGlass);
                 } else {
@@ -419,14 +429,15 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
                 put_hlayer(g, sm, x, y, H, band, kMatConcrete);
         }
 
-    // Gable ends: blank panel, the хрущёвка way.
+    // Gable ends: blank panel, the хрущёвка way — concrete plinth at base.
     for (int dc = 0; dc < kBldgDepth; ++dc)
         for (int end = 0; end < 2; ++end) {
             const int fa = end ? La - 1 : 0;
             const int x = cellx(fa, dc), y = celly(fa, dc);
             const std::uint64_t band = end ? bandFHi : bandFLo;
             for (int H = 0; H < kBldgTopH; ++H)
-                put_hlayer(g, sm, x, y, H, band, kMatSlabTan);
+                put_hlayer(g, sm, x, y, H, band,
+                           H < 2 ? kMatConcrete : kMatSlabTan);
             for (int H = kBldgTopH; H < kBldgTopH + 2; ++H)
                 put_hlayer(g, sm, x, y, H, band, kMatConcrete);
         }

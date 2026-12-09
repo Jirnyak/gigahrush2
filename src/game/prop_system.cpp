@@ -948,6 +948,15 @@ Entity spawn_prop_body(Registry& reg, LayerId layer, const vec3& pos,
     reg.get<RigidBody>(e).q = q;
     reg.emplace<AABB>(e, AABB{half});
     reg.emplace<Renderable>(e, Renderable{prop_color(d), prop_mesh(d), prop_layer(d)});
+    PropMesh mesh{};
+    mesh.shape = d.shape;
+    mesh.q     = q;
+    mesh.scale = vec3{static_cast<float>(d.sizeXMm) * 0.001f,
+                      static_cast<float>(d.sizeYMm) * 0.001f,
+                      static_cast<float>(d.sizeZMm) * 0.001f};
+    mesh.matId = d.matId;
+    mesh.flags = 0;
+    reg.emplace<PropMesh>(e, mesh);
     return e;
 }
 
