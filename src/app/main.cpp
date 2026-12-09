@@ -1105,7 +1105,8 @@ static void upload_wires(gpu::VerletPass& verletPass,
     if (ab != nullptr) {
         for (const game::WireChain& c : ab->wires) {
             gpu::GpuWireChain g{};
-            g.meta = vec4{c.restLen, 1.0f, c.massKg, 0.0f};
+            g.meta = vec4{c.restLen, 1.0f, c.massKg,
+                          static_cast<float>(c.matId)};
             for (int i = 0; i < gpu::kWireChainPoints; ++i) {
                 const bool pinned = (c.pinMask >> i) & 1u;
                 g.cur[i] = vec4{c.p[i].x, c.p[i].y, c.p[i].z,
@@ -1136,7 +1137,8 @@ static void upload_cloths(gpu::VerletPass& verletPass,
     if (ab != nullptr) {
         for (const game::ClothSheet& s : ab->cloths) {
             gpu::GpuClothSheet g{};
-            g.meta = vec4{s.restX, 1.0f, s.restY, 0.0f};
+            g.meta = vec4{s.restX, 1.0f, s.restY,
+                          static_cast<float>(s.matId)};
             for (int i = 0; i < gpu::kClothGridPoints; ++i) {
                 const bool pinned = (s.pinMask >> i) & 1u;
                 g.cur[i] = vec4{s.p[i].x, s.p[i].y, s.p[i].z,

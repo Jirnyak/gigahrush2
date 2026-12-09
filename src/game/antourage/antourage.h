@@ -35,7 +35,7 @@ struct ClothSheet {
     SubVoxelAnchor a0, a1;
     // Bit i pins point i. Default: the whole top row hangs, the rest swings.
     std::uint32_t pinMask = 0xFFu;
-    std::uint8_t matId = 0; // debris tint, as on WireChain
+    std::uint8_t matId = 0;
 };
 
 struct AntourageInstance {

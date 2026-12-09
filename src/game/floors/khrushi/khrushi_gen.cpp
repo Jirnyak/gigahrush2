@@ -557,7 +557,7 @@ void khrushi_bake_antourage(const World& /*world*/, int number, unsigned seed,
                 c.a1 = anchor_centre(pb.x, pb.y, az, hangFace);
             }
             c.pinMask = 0x81; // both ends at the elbows
-            c.matId = kMatPipeMetal;
+            c.matId = kMatRubber;
             out.wires.push_back(c);
             ++strung;
         }

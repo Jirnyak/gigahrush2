@@ -1,6 +1,7 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 #include "volumetric_fog.glsl"
+#include "material_surface.glsl"
 
 struct Pt {
     vec4 cur;
@@ -22,6 +23,7 @@ layout(push_constant) uniform Push {
 
 layout(location = 1) out vec3 vWorldPos;
 layout(location = 2) out vec3 vNormal;
+layout(location = 3) flat out vec3 vColor;
 
 const int W = 8;
 const int H = 4;
@@ -44,6 +46,7 @@ void main() {
         gl_Position = vec4(1e9, 1e9, 1e9, 1.0);
         vWorldPos = vec3(0.0);
         vNormal = vec3(0.0, 0.0, 1.0);
+        vColor = vec3(0.0);
         return;
     }
 
@@ -65,4 +68,5 @@ void main() {
 
     gl_Position = pc.viewProj * vec4(world, 1.0);
     vWorldPos = world;
+    vColor = kMatAlbedo[uint(el.e[pc.wireElemCount + sheet].z) - 1u];
 }

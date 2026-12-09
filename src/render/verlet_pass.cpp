@@ -65,6 +65,9 @@ constexpr float kWireDiameterM = 0.044f; // = 2·kHalfWidth (wire.vert)
                                          // диаметр из бейка — будущий шов
 constexpr float kClothKgPerM2 = 0.4f;    // брезент ~400 г/м² (справочный)
 
+// els.z провода и ткани: 0 — мёртв, иначе 1 + строка материала; шейдеры судят «мёртв» по z < 0.5
+float elem_state(bool alive, float mat) { return alive ? 1.0f + mat : 0.0f; }
+
 int verlet_pin_sims() {
     static const int n = [] {
         const char* e = std::getenv("GIGA_VERLET_PIN");
@@ -414,7 +417,8 @@ void VerletPass::repack() {
                                  : 0.35f; // страховка: kWireKgPerMetre бейка
         const float dragK =
             0.5f * kCdCylinder * kWireDiameterM * kSwingV0 / lambda;
-        els[i].v = vec4{c.meta.x, 0.0f, c.meta.y, dragK};
+        els[i].v = vec4{c.meta.x, 0.0f, elem_state(c.meta.y > 0.5f, c.meta.w),
+                        dragK};
         for (int k = 0; k < kWireChainPoints; ++k) {
             pts[i * kWireChainPoints + k].cur = c.cur[k];
             pts[i * kWireChainPoints + k].prev = c.prev[k];
@@ -424,7 +428,8 @@ void VerletPass::repack() {
     for (std::uint32_t i = 0; i < nc; ++i) {
         const GpuClothSheet& s = clothStage_[i];
         const float dragK = 0.5f * kCdPlate * kSwingV0 / kClothKgPerM2;
-        els[nw + i].v = vec4{s.meta.x, s.meta.z, s.meta.y, dragK};
+        els[nw + i].v = vec4{s.meta.x, s.meta.z,
+                             elem_state(s.meta.y > 0.5f, s.meta.w), dragK};
         for (int k = 0; k < kClothGridPoints; ++k) {
             pts[cb + i * kClothGridPoints + k].cur = s.cur[k];
             pts[cb + i * kClothGridPoints + k].prev = s.prev[k];
@@ -488,7 +493,7 @@ void VerletPass::write_wire_alive(const std::uint8_t* flags,
     auto* els = static_cast<VerletElem*>(elems_.mapped);
     const std::uint32_t n = count < wireCount_ ? count : wireCount_;
     for (std::uint32_t i = 0; i < n; ++i)
-        els[i].v.z = flags[i] ? 1.0f : 0.0f;
+        els[i].v.z = elem_state(flags[i] != 0, wireStage_[i].meta.w);
 }
 
 void VerletPass::write_cloth_alive(const std::uint8_t* flags,
@@ -497,7 +502,8 @@ void VerletPass::write_cloth_alive(const std::uint8_t* flags,
     auto* els = static_cast<VerletElem*>(elems_.mapped);
     const std::uint32_t n = count < clothCount_ ? count : clothCount_;
     for (std::uint32_t i = 0; i < n; ++i)
-        els[wireCount_ + i].v.z = flags[i] ? 1.0f : 0.0f;
+        els[wireCount_ + i].v.z =
+            elem_state(flags[i] != 0, clothStage_[i].meta.w);
 }
 
 void VerletPass::upload_bodies(const vec4* bodies, std::uint32_t count) {
@@ -528,7 +534,8 @@ void VerletPass::gather_chain(std::uint32_t idx, GpuWireChain* out) const {
     if (!points_.mapped || idx >= wireCount_) return;
     const auto* pts = static_cast<const VerletPoint*>(points_.mapped);
     const auto* els = static_cast<const VerletElem*>(elems_.mapped);
-    out->meta = vec4{els[idx].v.x, els[idx].v.z, els[idx].v.w, 0.0f};
+    out->meta = vec4{els[idx].v.x, els[idx].v.z > 0.5f ? 1.0f : 0.0f,
+                     els[idx].v.w, 0.0f};
     for (int k = 0; k < kWireChainPoints; ++k) {
         out->cur[k] = pts[idx * kWireChainPoints + k].cur;
         out->prev[k] = pts[idx * kWireChainPoints + k].prev;
@@ -541,7 +548,7 @@ void VerletPass::gather_sheet(std::uint32_t idx, GpuClothSheet* out) const {
     const auto* pts = static_cast<const VerletPoint*>(points_.mapped);
     const auto* els = static_cast<const VerletElem*>(elems_.mapped);
     const VerletElem& e = els[wireCount_ + idx];
-    out->meta = vec4{e.v.x, e.v.z, e.v.y, 0.0f};
+    out->meta = vec4{e.v.x, e.v.z > 0.5f ? 1.0f : 0.0f, e.v.y, 0.0f};
     const std::uint32_t cb = cloth_point_base();
     for (int k = 0; k < kClothGridPoints; ++k) {
         out->cur[k] = pts[cb + idx * kClothGridPoints + k].cur;

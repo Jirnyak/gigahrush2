@@ -486,7 +486,7 @@ void bake_wires(const World& w, const GravityFrame& f, std::uint32_t fseed,
         c.restLen = (f.pull ? spanM * 1.02f : spanM) /
                     static_cast<float>(kWirePoints - 1);
         c.massKg = spanM * kWireKgPerMetre;
-        c.matId = static_cast<std::uint8_t>(kMatPipeMetal); // cable sheath
+        c.matId = static_cast<std::uint8_t>(kMatRubber);
         out.wires.push_back(c);
     }
 }
@@ -546,9 +546,7 @@ void bake_cloths(const World& w, const GravityFrame& f, std::uint32_t fseed,
                 s.p[r * kClothW + c] = p;
             }
         s.pinMask = 0xFFu; // the top row
-        // Canvas has no material row of its own yet; plaster's dusty beige is
-        // the closest honest tint for the shreds. One CSV line from real.
-        s.matId = static_cast<std::uint8_t>(kMatPlaster);
+        s.matId = static_cast<std::uint8_t>(kMatFabric);
         out.cloths.push_back(s);
     }
 }

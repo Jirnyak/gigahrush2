@@ -45,30 +45,34 @@ inline constexpr CellType kMatBlood = 25;          // кровь — жидко�
 inline constexpr CellType kMatFire = 26;           // огонь — материал автомата, не спецсистема (CANON S16, владелец: «огонь —
 inline constexpr CellType kMatFuel = 27;           // топливо — горючая жидкость автомата (керосин/солярка): плотность ~800 кг
 inline constexpr CellType kMatTnt = 28;            // взрывчатка (тротил) — твёрдое наполнение зарядов (ВСЁ — МАТЕРИЯ, blast_g
+inline constexpr CellType kMatFabric = 30;         // обивка и ватный матрас: режется втрое легче гипса 32; плотность ватного 
 inline constexpr CellType kMatMethane = 34;        // метан (CH4) — горючий газ автомата (CANON S16): плотность 1.204*(16.04/2
 inline constexpr CellType kMatAlcohol = 35;        // технический спирт (этанол C2H5OH) — летучая горючая жидкость автомата: п
 inline constexpr CellType kMatNapalm = 36;         // напалм (загущённый бензин/керосин) — вязкая горючая жижа автомата: плотн
-inline constexpr CellType kMatRubbleConcrete = 38; // ВЫВЕДЕННЫЙ рыхлый двойник строки concrete — детач меняет строку, автомат
-inline constexpr CellType kMatRubbleSoil = 39;     // ВЫВЕДЕННЫЙ рыхлый двойник строки soil — детач меняет строку, автомат рон
-inline constexpr CellType kMatRubbleSlabTan = 40;  // ВЫВЕДЕННЫЙ рыхлый двойник строки slab_tan — детач меняет строку, автомат
-inline constexpr CellType kMatRubblePlaster = 41;  // ВЫВЕДЕННЫЙ рыхлый двойник строки plaster — детач меняет строку, автомат 
-inline constexpr CellType kMatRubbleParquet = 42;  // ВЫВЕДЕННЫЙ рыхлый двойник строки parquet — детач меняет строку, автомат 
-inline constexpr CellType kMatRubbleShopShutter = 43; // ВЫВЕДЕННЫЙ рыхлый двойник строки shop_shutter — детач меняет строку, авт
-inline constexpr CellType kMatRubbleLino = 44;     // ВЫВЕДЕННЫЙ рыхлый двойник строки lino — детач меняет строку, автомат рон
-inline constexpr CellType kMatRubbleFactoryWall = 45; // ВЫВЕДЕННЫЙ рыхлый двойник строки factory_wall — детач меняет строку, авт
-inline constexpr CellType kMatRubbleTread = 46;    // ВЫВЕДЕННЫЙ рыхлый двойник строки tread — детач меняет строку, автомат ро
-inline constexpr CellType kMatRubbleRust = 47;     // ВЫВЕДЕННЫЙ рыхлый двойник строки rust — детач меняет строку, автомат рон
-inline constexpr CellType kMatRubblePipeMetal = 48; // ВЫВЕДЕННЫЙ рыхлый двойник строки pipe_metal — детач меняет строку, автом
-inline constexpr CellType kMatRubbleNeonTube = 49; // ВЫВЕДЕННЫЙ рыхлый двойник строки neon_tube — детач меняет строку, автома
-inline constexpr CellType kMatRubbleGlass = 50;    // ВЫВЕДЕННЫЙ рыхлый двойник строки glass — детач меняет строку, автомат ро
-inline constexpr CellType kMatRubbleAsphalt = 51;  // ВЫВЕДЕННЫЙ рыхлый двойник строки asphalt — детач меняет строку, автомат 
-inline constexpr CellType kMatRubbleDoorSteel = 52; // ВЫВЕДЕННЫЙ рыхлый двойник строки door_steel — детач меняет строку, автом
-inline constexpr CellType kMatRubbleTnt = 53;      // ВЫВЕДЕННЫЙ рыхлый двойник строки tnt — детач меняет строку, автомат роня
+inline constexpr CellType kMatRubber = 38;         // резина шланговая кабельная (оболочка кабеля, шланг): режется как резинов
+inline constexpr CellType kMatRubbleConcrete = 39; // ВЫВЕДЕННЫЙ рыхлый двойник строки concrete — детач меняет строку, автомат
+inline constexpr CellType kMatRubbleSoil = 40;     // ВЫВЕДЕННЫЙ рыхлый двойник строки soil — детач меняет строку, автомат рон
+inline constexpr CellType kMatRubbleSlabTan = 41;  // ВЫВЕДЕННЫЙ рыхлый двойник строки slab_tan — детач меняет строку, автомат
+inline constexpr CellType kMatRubblePlaster = 42;  // ВЫВЕДЕННЫЙ рыхлый двойник строки plaster — детач меняет строку, автомат 
+inline constexpr CellType kMatRubbleParquet = 43;  // ВЫВЕДЕННЫЙ рыхлый двойник строки parquet — детач меняет строку, автомат 
+inline constexpr CellType kMatRubbleShopShutter = 44; // ВЫВЕДЕННЫЙ рыхлый двойник строки shop_shutter — детач меняет строку, авт
+inline constexpr CellType kMatRubbleLino = 45;     // ВЫВЕДЕННЫЙ рыхлый двойник строки lino — детач меняет строку, автомат рон
+inline constexpr CellType kMatRubbleFactoryWall = 46; // ВЫВЕДЕННЫЙ рыхлый двойник строки factory_wall — детач меняет строку, авт
+inline constexpr CellType kMatRubbleTread = 47;    // ВЫВЕДЕННЫЙ рыхлый двойник строки tread — детач меняет строку, автомат ро
+inline constexpr CellType kMatRubbleRust = 48;     // ВЫВЕДЕННЫЙ рыхлый двойник строки rust — детач меняет строку, автомат рон
+inline constexpr CellType kMatRubblePipeMetal = 49; // ВЫВЕДЕННЫЙ рыхлый двойник строки pipe_metal — детач меняет строку, автом
+inline constexpr CellType kMatRubbleNeonTube = 50; // ВЫВЕДЕННЫЙ рыхлый двойник строки neon_tube — детач меняет строку, автома
+inline constexpr CellType kMatRubbleGlass = 51;    // ВЫВЕДЕННЫЙ рыхлый двойник строки glass — детач меняет строку, автомат ро
+inline constexpr CellType kMatRubbleAsphalt = 52;  // ВЫВЕДЕННЫЙ рыхлый двойник строки asphalt — детач меняет строку, автомат 
+inline constexpr CellType kMatRubbleDoorSteel = 53; // ВЫВЕДЕННЫЙ рыхлый двойник строки door_steel — детач меняет строку, автом
+inline constexpr CellType kMatRubbleTnt = 54;      // ВЫВЕДЕННЫЙ рыхлый двойник строки tnt — детач меняет строку, автомат роня
+inline constexpr CellType kMatRubbleFabric = 56;   // ВЫВЕДЕННЫЙ рыхлый двойник строки fabric — детач меняет строку, автомат р
+inline constexpr CellType kMatRubbleRubber = 61;   // ВЫВЕДЕННЫЙ рыхлый двойник строки rubber — детач меняет строку, автомат р
 
 // One past the last id in use. Every generated sibling table is sized from the
 // same CSV, so a row added without regenerating fails the source_rules gate
 // rather than rendering as an unremarkable default.
-inline constexpr CellType kMatCount = 60;
+inline constexpr CellType kMatCount = 62;
 
 // CSV-имена строк по id — словарь команд и логов (консоль `sphere <имя>`
 // говорит на языке таблицы, не констант). Указатели на литералы, без аллокаций.
@@ -111,28 +115,30 @@ inline constexpr const char* kMatNames[kMatCount] = {
     "alcohol"            ,  // 35 alcohol
     "napalm"             ,  // 36 napalm
     "flesh"              ,  // 37 flesh
-    "rubble_concrete"    ,  // 38 rubble_concrete
-    "rubble_soil"        ,  // 39 rubble_soil
-    "rubble_slab_tan"    ,  // 40 rubble_slab_tan
-    "rubble_plaster"     ,  // 41 rubble_plaster
-    "rubble_parquet"     ,  // 42 rubble_parquet
-    "rubble_shop_shutter",  // 43 rubble_shop_shutter
-    "rubble_lino"        ,  // 44 rubble_lino
-    "rubble_factory_wall",  // 45 rubble_factory_wall
-    "rubble_tread"       ,  // 46 rubble_tread
-    "rubble_rust"        ,  // 47 rubble_rust
-    "rubble_pipe_metal"  ,  // 48 rubble_pipe_metal
-    "rubble_neon_tube"   ,  // 49 rubble_neon_tube
-    "rubble_glass"       ,  // 50 rubble_glass
-    "rubble_asphalt"     ,  // 51 rubble_asphalt
-    "rubble_door_steel"  ,  // 52 rubble_door_steel
-    "rubble_tnt"         ,  // 53 rubble_tnt
-    "rubble_wood"        ,  // 54 rubble_wood
-    "rubble_fabric"      ,  // 55 rubble_fabric
-    "rubble_ceramic"     ,  // 56 rubble_ceramic
-    "rubble_plastic"     ,  // 57 rubble_plastic
-    "rubble_tin"         ,  // 58 rubble_tin
-    "rubble_flesh"          // 59 rubble_flesh
+    "rubber"             ,  // 38 rubber
+    "rubble_concrete"    ,  // 39 rubble_concrete
+    "rubble_soil"        ,  // 40 rubble_soil
+    "rubble_slab_tan"    ,  // 41 rubble_slab_tan
+    "rubble_plaster"     ,  // 42 rubble_plaster
+    "rubble_parquet"     ,  // 43 rubble_parquet
+    "rubble_shop_shutter",  // 44 rubble_shop_shutter
+    "rubble_lino"        ,  // 45 rubble_lino
+    "rubble_factory_wall",  // 46 rubble_factory_wall
+    "rubble_tread"       ,  // 47 rubble_tread
+    "rubble_rust"        ,  // 48 rubble_rust
+    "rubble_pipe_metal"  ,  // 49 rubble_pipe_metal
+    "rubble_neon_tube"   ,  // 50 rubble_neon_tube
+    "rubble_glass"       ,  // 51 rubble_glass
+    "rubble_asphalt"     ,  // 52 rubble_asphalt
+    "rubble_door_steel"  ,  // 53 rubble_door_steel
+    "rubble_tnt"         ,  // 54 rubble_tnt
+    "rubble_wood"        ,  // 55 rubble_wood
+    "rubble_fabric"      ,  // 56 rubble_fabric
+    "rubble_ceramic"     ,  // 57 rubble_ceramic
+    "rubble_plastic"     ,  // 58 rubble_plastic
+    "rubble_tin"         ,  // 59 rubble_tin
+    "rubble_flesh"       ,  // 60 rubble_flesh
+    "rubble_rubber"         // 61 rubble_rubber
 };
 
 // id по CSV-имени (линейный скан таблицы — она мала, зов из консоли).
