@@ -41,33 +41,6 @@ void sync_network_node_states(const NetworkTopology& liveTopo,
     }
 }
 
-bool bake_zone_nav_cancelable(const FloorRooms& fr, const ClearanceField& oracle,
-                              int size, GravityRegime gravity, ZoneNav& out,
-                              int threads, const std::atomic<bool>& cancel) {
-    out = ZoneNav{};
-    if (cancel.load(std::memory_order_relaxed)) return false;
-    game::bake_zone_partition(fr, oracle, size, gravity, out.part);
-    if (cancel.load(std::memory_order_relaxed)) {
-        out = ZoneNav{};
-        return false;
-    }
-    game::bake_zone_graph(out.part, oracle, size, out.graph, gravity);
-    if (cancel.load(std::memory_order_relaxed)) {
-        out = ZoneNav{};
-        return false;
-    }
-    game::bake_zone_dist(out.graph, out.dist, threads, &cancel);
-    if (cancel.load(std::memory_order_relaxed)) {
-        out = ZoneNav{};
-        return false;
-    }
-    game::bake_zone_flow(out.part, out.graph, oracle, size, gravity, out.flow);
-    if (cancel.load(std::memory_order_relaxed)) {
-        out = ZoneNav{};
-        return false;
-    }
-    return true;
-}
 } // namespace
 
 RebakeScheduler::RebakeScheduler() {
@@ -392,9 +365,8 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
         }
         const auto t0 = clock::now();
         if (haveZones_ && !cancel_.load(std::memory_order_relaxed))
-            bake_zone_nav_cancelable(snapRooms_, snapClear_, kBodyClearanceSub,
-                                     snapGravity_, zonesPending_, /*threads=*/0,
-                                     cancel_);
+            game::bake_zone_nav(snapRooms_, snapClear_, kBodyClearanceSub,
+                                snapGravity_, zonesPending_, /*threads=*/0);
         const auto t1 = clock::now();
         if (!cancel_.load(std::memory_order_relaxed))
             pendingZonesMs_ = ms_between(t0, t1);
@@ -499,9 +471,8 @@ void RebakeScheduler::start_rebake(std::uint64_t simTick) {
         }
         const auto t0 = clock::now();
         if (haveZones_ && !cancel_.load(std::memory_order_relaxed))
-            bake_zone_nav_cancelable(snapRooms_, snapClear_, kBodyClearanceSub,
-                                     snapGravity_, zonesPending_, threads,
-                                     cancel_);
+            game::bake_zone_nav(snapRooms_, snapClear_, kBodyClearanceSub,
+                                snapGravity_, zonesPending_, threads);
         const auto t1 = clock::now();
         if (!cancel_.load(std::memory_order_relaxed)) {
             pendingZonesMs_ = ms_between(t0, t1);
