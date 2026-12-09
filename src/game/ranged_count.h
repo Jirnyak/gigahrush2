@@ -7,6 +7,6 @@
 
 namespace giga::game {
 
-inline constexpr std::size_t kRangedCount = 30;
+inline constexpr std::size_t kRangedCount = 44;
 
 } // namespace giga::game

@@ -45,6 +45,14 @@ const std::array<InteractDef, kInteractCount> kInteractTable = {{
     InteractDef{"safe", "ОТКРЫТЬ СЕЙФ", "", InteractKind::Crate, 0u, 0, 202u},
     // [19] cash_desk
     InteractDef{"cash_desk", "КАССА", "", InteractKind::Teller, 0u, kNoCond, 0u},
+    // [20] drinking_fountain
+    InteractDef{"drinking_fountain", "ПОПИТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
+    // [21] bench
+    InteractDef{"bench", "ИСПОЛЬЗОВАТЬ", "seat", InteractKind::Serve, 0u, kNoCond, 0u},
+    // [22] medicine_cabinet
+    InteractDef{"medicine_cabinet", "ОТКРЫТЬ АПТЕЧКУ", "", InteractKind::Crate, 0u, kNoCond, 0u},
+    // [23] locked_locker
+    InteractDef{"locked_locker", "ОТКРЫТЬ ШКАФ", "", InteractKind::Crate, 0u, 0, 202u},
 }};
 
 const std::array<const char*, kInteractCount> kInteractIds = {{
@@ -68,6 +76,10 @@ const std::array<const char*, kInteractCount> kInteractIds = {{
     "sink",
     "safe",
     "cash_desk",
+    "drinking_fountain",
+    "bench",
+    "medicine_cabinet",
+    "locked_locker",
 }};
 
 const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount> kInteractVerbs = {{
@@ -91,6 +103,10 @@ const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount> kInteract
     {{0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // sink
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // safe
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // cash_desk
+    {{0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // drinking_fountain
+    {{6, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bench
+    {{0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // medicine_cabinet
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // locked_locker
 }};
 
 const std::array<std::uint16_t, kInteractKindCount> kInteractKindDefaultRow = {{

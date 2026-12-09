@@ -56,10 +56,14 @@ enum class InteractId : std::uint16_t {
     Sink = 17,
     Safe = 18,
     CashDesk = 19,
+    DrinkingFountain = 20,
+    Bench = 21,
+    MedicineCabinet = 22,
+    LockedLocker = 23,
     Count
 };
 
-inline constexpr std::uint16_t kInteractCount = 20u;
+inline constexpr std::uint16_t kInteractCount = 24u;
 inline constexpr std::uint16_t kNoInteractId = 0xFFFFu;
 inline constexpr InteractId kNoInteract = static_cast<InteractId>(kNoInteractId);
 

@@ -7,6 +7,6 @@
 
 namespace giga::game {
 
-inline constexpr std::size_t kCraftSourceCount = 16;
+inline constexpr std::size_t kCraftSourceCount = 28;
 
 } // namespace giga::game

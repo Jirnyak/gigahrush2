@@ -21,3 +21,7 @@ shock_baton,9,2.8,0.30,80,0.48,0,swing
 sledgehammer,52,3.4,1.35,85,0.65,0,swing
 tracked_zhernov,96,2.5,2.4,16,0.82,0,swing
 wrench,12,2.9,0.43,115,0.20,0,swing
+pipe_wrench,20,3.1,0.62,130,0.38,0,swing
+sharpened_file,11,1.4,0.24,45,0.10,0.5,swing
+heavy_bolt_cutter,30,3.2,0.85,95,0.44,0,swing
+welding_slag_hammer,16,2.8,0.36,90,0.24,0,swing

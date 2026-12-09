@@ -71,6 +71,42 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     PropDef{ 1000, 0, 0, 1, 30, 0, 250, 180, 120, 255, 0 },
     // [32] psi_clot
     PropDef{ 100, 0, 4, 1, 37, 0, 120, 120, 120, 255, 0 },
+    // [33] breach_charge
+    PropDef{ 2000, 87, 0, 1, 33, 28, 180, 120, 60, 255, 0 },
+    // [34] chest_failsafe_charge
+    PropDef{ 1500, 117, 0, 1, 15, 28, 160, 140, 70, 255, 0 },
+    // [35] concrete_breaker_grenade
+    PropDef{ 700, 70, 3, 1, 15, 28, 70, 70, 140, 255, 0 },
+    // [36] foam_grenade_6p10
+    PropDef{ 500, 12, 3, 1, 33, 28, 70, 70, 160, 255, 0 },
+    // [37] gas_cylinder
+    PropDef{ 60000, 5000, 3, 1, 15, 34, 220, 220, 1370, 255, 0 },
+    // [38] acid_canister
+    PropDef{ 27000, 25600, 0, 1, 32, 23, 300, 220, 420, 255, 0 },
+    // [39] fuel_canister
+    PropDef{ 20000, 16000, 0, 1, 33, 27, 350, 170, 470, 255, 0 },
+    // [40] napalm_canister
+    PropDef{ 22000, 18000, 0, 1, 33, 36, 350, 170, 470, 255, 0 },
+    // [41] toxic_canister
+    PropDef{ 12000, 1500, 3, 1, 15, 18, 180, 180, 650, 255, 0 },
+    // [42] water_barrel
+    PropDef{ 210000, 200000, 3, 1, 33, 3, 600, 600, 900, 255, 0 },
+    // [43] steel_ball
+    PropDef{ 96000, 0, 4, 1, 15, 0, 700, 700, 700, 255, 0 },
+    // [44] wood_box
+    PropDef{ 25000, 0, 0, 1, 29, 0, 800, 500, 450, 255, 0 },
+    // [45] radiator
+    PropDef{ 65000, 10000, 0, 0, 15, 3, 1000, 160, 600, 255, 0 },
+    // [46] drinking_fountain
+    PropDef{ 45000, 8000, 0, 0, 33, 3, 450, 450, 1000, 255, 0 },
+    // [47] bench
+    PropDef{ 32000, 0, 0, 0, 29, 0, 1600, 450, 450, 255, 0 },
+    // [48] medicine_cabinet
+    PropDef{ 18000, 0, 0, 0, 33, 0, 550, 250, 700, 255, 0 },
+    // [49] water_valve
+    PropDef{ 8000, 0, 3, 0, 15, 0, 280, 280, 160, 255, 0 },
+    // [50] notice_board
+    PropDef{ 15000, 0, 0, 0, 29, 0, 1200, 80, 850, 255, 0 },
 }};
 
 // Display names. Cyrillic; suites assert non-empty / lead bytes.
@@ -108,6 +144,24 @@ const std::array<const char*, kPropCount> kPropNames = {{
     "Арматура",  // rebar
     "Свёрток",  // bundle
     "Сгусток",  // psi_clot
+    "Пробивной заряд",  // breach_charge
+    "Фугасный нагрудный заряд",  // chest_failsafe_charge
+    "Бетонобойная граната",  // concrete_breaker_grenade
+    "Пенобетонная граната 6П10",  // foam_grenade_6p10
+    "Газовый баллон",  // gas_cylinder
+    "Канистра с кислотой",  // acid_canister
+    "Канистра с горючим",  // fuel_canister
+    "Канистра с напалмом",  // napalm_canister
+    "Баллон с хлором",  // toxic_canister
+    "Бочка с водой",  // water_barrel
+    "Стальной шар",  // steel_ball
+    "Деревянный короб",  // wood_box
+    "Батарея отопления",  // radiator
+    "Питьевой фонтанчик",  // drinking_fountain
+    "Скамья",  // bench
+    "Аптечный шкафчик",  // medicine_cabinet
+    "Вентиль водопровода",  // water_valve
+    "Доска объявлений",  // notice_board
 }};
 
 const std::array<const char*, kPropCount> kPropIds = {{
@@ -144,6 +198,24 @@ const std::array<const char*, kPropCount> kPropIds = {{
     "rebar",
     "bundle",
     "psi_clot",
+    "breach_charge",
+    "chest_failsafe_charge",
+    "concrete_breaker_grenade",
+    "foam_grenade_6p10",
+    "gas_cylinder",
+    "acid_canister",
+    "fuel_canister",
+    "napalm_canister",
+    "toxic_canister",
+    "water_barrel",
+    "steel_ball",
+    "wood_box",
+    "radiator",
+    "drinking_fountain",
+    "bench",
+    "medicine_cabinet",
+    "water_valve",
+    "notice_board",
 }};
 
 } // namespace giga::game

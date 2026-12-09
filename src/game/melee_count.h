@@ -7,6 +7,6 @@
 
 namespace giga::game {
 
-inline constexpr std::size_t kMeleeCount = 22;
+inline constexpr std::size_t kMeleeCount = 26;
 
 } // namespace giga::game

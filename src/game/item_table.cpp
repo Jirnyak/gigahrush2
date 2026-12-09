@@ -33,7 +33,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [3] id 4  ak47  (4300 g)
-    ItemDef{ 5500, 4300, 0, 1, 0, 65535,
+    ItemDef{ 5500, 4300, 30, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [4] id 5  alcohol_bottle  (700 g)
@@ -165,7 +165,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              u8(ItemCategory::Misc), u8(EquipSlot::None),
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [36] id 37  ato41_atomic_flamer  (26000 g)
-    ItemDef{ 150000, 26000, 0, 2, 0, 65535,
+    ItemDef{ 150000, 26000, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [37] id 38  axe  (1200 g)
@@ -885,7 +885,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              u8(ItemCategory::Misc), u8(EquipSlot::None),
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [216] id 217  liquidator_flashlamp  (900 g)
-    ItemDef{ 620, 900, 280, 1, 240, 65535,
+    ItemDef{ 620, 900, 280, 1, 240, 11,
              u8(ItemCategory::Tool), u8(EquipSlot::Tool),
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(24) },
     // [217] id 218  liquidator_issue_card  (20 g)
@@ -1685,7 +1685,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              u8(ItemCategory::Misc), u8(EquipSlot::None),
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [416] id 417  uv_spotlight  (1200 g)
-    ItemDef{ 950, 1200, 120, 1, 36, 65535,
+    ItemDef{ 950, 1200, 120, 1, 36, 14,
              u8(ItemCategory::Tool), u8(EquipSlot::Tool),
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(24) },
     // [417] id 418  vacuum  (6000 g)
@@ -1792,6 +1792,30 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 210, 150, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
+    // [443] id 444  ammo_vog_25  (250 g)
+    ItemDef{ 140, 250, 0, 24, 0, 65535,
+             u8(ItemCategory::Ammo), u8(EquipSlot::None),
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(10) },
+    // [444] id 445  ammo_foam_6p10  (480 g)
+    ItemDef{ 190, 480, 0, 12, 0, 65535,
+             u8(ItemCategory::Ammo), u8(EquipSlot::None),
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(10) },
+    // [445] id 446  pipe_wrench  (2800 g)
+    ItemDef{ 130, 2800, 550, 1, 0, 65535,
+             u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(29) },
+    // [446] id 447  sharpened_file  (320 g)
+    ItemDef{ 40, 320, 650, 1, 0, 65535,
+             u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(25) },
+    // [447] id 448  heavy_bolt_cutter  (3900 g)
+    ItemDef{ 280, 3900, 320, 1, 0, 65535,
+             u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(26) },
+    // [448] id 449  welding_slag_hammer  (1150 g)
+    ItemDef{ 95, 1150, 500, 1, 0, 65535,
+             u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(28) },
 }};
 
 const std::array<const char*, kItemCount> kItemNames = {{
@@ -2238,6 +2262,12 @@ const std::array<const char*, kItemCount> kItemNames = {{
     "Загрязнённый образец желемыша",
     "Запечатанный образец желемыша",
     "Цинковое ведро для слизи",
+    "Выстрел ВОГ-25",
+    "Заряд пенобетона 6П10-В",
+    "Трубный ключ № 3",
+    "Заточенный напильник",
+    "Аварийный болторез",
+    "Молоток сварщика",
 }};
 
 const std::array<const char*, kItemCount> kItemDescs = {{
@@ -2684,6 +2714,12 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "Открытый комок желемыша с чужой пылью, кожей и грибницей. Годится для слухов, но НИИ такой образец не примет.",
     "Чистая проба желемыша в таре НИИ. Пломба важнее содержимого: без неё лаборатория видит только грязь и повод.",
     "Тяжёлое ведро с пломбой зачистки. НИИ и ликвидаторы платят за полный акт; рынок платит за риск.",
+    "Унитарный 40-мм осколочный выстрел ВОГ-25 для 5Г41, «Мощи партии» и ополченского пистолета-гранатомёта. Сырой капсюль отсыревает в подвале.",
+    "Герметичный выстрел быстротвердеющего пенобетона для БРТ-2 и ПБРОГ-1. Взводится при выходе из ствола, залепляет щели и сбивает натиск.",
+    "Тяжёлый газовый ключ сантехника ЖЭК с рифлёными губками. Урон 20. Тяжелее обычного ключа, держит удар и живёт 130 смен.",
+    "Обломок трёхгранного напильника, обмотанный синей изолентой. Урон 11. Быстрый колющий удар в тесном коридоре. Прочность 45.",
+    "Длиннорукий болторез аварийной бригады. Урон 30. Рубит навесные замки и пробивает плотную корку. Прочность 95.",
+    "Шлакоотбойный молоток с пружинной рукояткой и острым зубилом на обухе. Урон 16. Быстрее лома, надёжнее бытового молотка. Прочность 90.",
 }};
 
 // CSV id strings, parallel to kItemTable — the console's `give`
@@ -3132,6 +3168,12 @@ const std::array<const char*, kItemCount> kItemIdStrs = {{
     "zhelemish_sample_contaminated",
     "zhelemish_sample_sealed",
     "zinc_slime_bucket",
+    "ammo_vog_25",
+    "ammo_foam_6p10",
+    "pipe_wrench",
+    "sharpened_file",
+    "heavy_bolt_cutter",
+    "welding_slag_hammer",
 }};
 
 // Глаголы предмета (S12.3: что УТОЛЯЕТ; ресурс, тратится).
@@ -3583,6 +3625,12 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // zhelemish_sample_contaminated
     0,  // zhelemish_sample_sealed
     0,  // zinc_slime_bucket
+    0,  // ammo_vog_25
+    0,  // ammo_foam_6p10
+    0,  // pipe_wrench
+    0,  // sharpened_file
+    0,  // heavy_bolt_cutter
+    0,  // welding_slag_hammer
 }};
 
 // Свет летящего снаряда этого патрона (колонка flight_light; 0xFFFF — не светится).
@@ -4030,6 +4078,12 @@ const std::array<std::uint16_t, kItemCount> kItemFlightLight = {{
     65535,  // zhelemish_sample_contaminated
     65535,  // zhelemish_sample_sealed
     65535,  // zinc_slime_bucket
+    65535,  // ammo_vog_25
+    65535,  // ammo_foam_6p10
+    65535,  // pipe_wrench
+    65535,  // sharpened_file
+    65535,  // heavy_bolt_cutter
+    65535,  // welding_slag_hammer
 }};
 
 // Документ (тег `document` в tags_all) — архивная рамка карточки.
@@ -4477,6 +4531,12 @@ const std::array<std::uint8_t, kItemCount> kItemIsDocument = {{
     0,  // zhelemish_sample_contaminated
     0,  // zhelemish_sample_sealed
     0,  // zinc_slime_bucket
+    0,  // ammo_vog_25
+    0,  // ammo_foam_6p10
+    0,  // pipe_wrench
+    0,  // sharpened_file
+    0,  // heavy_bolt_cutter
+    0,  // welding_slag_hammer
 }};
 
 static_assert(kItemEffectsMax == 3, "gen_item_table.py EFFECTS_MAX");
@@ -4924,6 +4984,12 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // zhelemish_sample_contaminated
     {{kNoEffect, kNoEffect, kNoEffect}},  // zhelemish_sample_sealed
     {{kNoEffect, kNoEffect, kNoEffect}},  // zinc_slime_bucket
+    {{kNoEffect, kNoEffect, kNoEffect}},  // ammo_vog_25
+    {{kNoEffect, kNoEffect, kNoEffect}},  // ammo_foam_6p10
+    {{kNoEffect, kNoEffect, kNoEffect}},  // pipe_wrench
+    {{kNoEffect, kNoEffect, kNoEffect}},  // sharpened_file
+    {{kNoEffect, kNoEffect, kNoEffect}},  // heavy_bolt_cutter
+    {{kNoEffect, kNoEffect, kNoEffect}},  // welding_slag_hammer
 }};
 
 const std::array<std::array<std::int16_t, kVerbCount>, kItemCount> kItemVerbs = {{
@@ -5370,6 +5436,12 @@ const std::array<std::array<std::int16_t, kVerbCount>, kItemCount> kItemVerbs = 
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 18, 0, 0, 0, 0, 0}},  // zhelemish_sample_contaminated
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 240, 0, 0, 0, 0, 0}},  // zhelemish_sample_sealed
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 210, 0, 0, 0, 0, 0}},  // zinc_slime_bucket
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 140, 0, 0, 0, 0, 0}},  // ammo_vog_25
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 190, 0, 0, 0, 0, 0}},  // ammo_foam_6p10
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 130, 0, 0, 0, 0, 0}},  // pipe_wrench
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 40, 0, 0, 0, 0, 0}},  // sharpened_file
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 280, 0, 0, 0, 0, 0}},  // heavy_bolt_cutter
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 95, 0, 0, 0, 0, 0}},  // welding_slag_hammer
 }};
 
 // --- Depth gating ---------------------------------------------------------

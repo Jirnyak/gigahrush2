@@ -26,12 +26,20 @@ enum class LightId : std::uint16_t {
     StreetLamp = 4,
     Flashlight = 5,
     PlasmaBolt = 6,
+    DrlFluorescent = 7,
+    EmergencyRedPlafon = 8,
+    DutyLantern = 9,
+    QuartzUvLamp = 10,
+    WeldingFloodlight = 11,
+    SodiumDepotLamp = 12,
+    BunkerCageLamp = 13,
+    UvHandSpotlight = 14,
     Count
 };
 
 inline constexpr std::uint16_t kNoLightId = 0xFFFFu;
 inline constexpr LightId kNoLight = static_cast<LightId>(kNoLightId);
-inline constexpr std::uint16_t kLightCount = 7u;
+inline constexpr std::uint16_t kLightCount = 15u;
 
 struct LightDef {
     std::uint16_t radiusMm;    // 0  дальность, мм (> 0)
@@ -61,6 +69,22 @@ inline constexpr std::array<LightDef, kLightCount> kLightTable = {{
     LightDef{ 20000, 2500, 1000, 1000, 1000, 30, 0 },
     // [6] plasma_bolt
     LightDef{ 10000, 2500, 1000, 929, 659, 0, 0 },
+    // [7] drl_fluorescent
+    LightDef{ 15000, 2200, 760, 960, 880, 0, 1 },
+    // [8] emergency_red_plafon
+    LightDef{ 9000, 1400, 1000, 140, 100, 0, 3 },
+    // [9] duty_lantern
+    LightDef{ 11000, 1500, 1000, 640, 260, 0, 1 },
+    // [10] quartz_uv_lamp
+    LightDef{ 10000, 1700, 520, 580, 1000, 0, 2 },
+    // [11] welding_floodlight
+    LightDef{ 28000, 3800, 880, 950, 1000, 42, 2 },
+    // [12] sodium_depot_lamp
+    LightDef{ 20000, 2700, 1000, 560, 160, 0, 1 },
+    // [13] bunker_cage_lamp
+    LightDef{ 10000, 1300, 940, 860, 680, 0, 1 },
+    // [14] uv_hand_spotlight
+    LightDef{ 22000, 2900, 460, 520, 1000, 24, 0 },
 }};
 
 inline constexpr std::array<const char*, kLightCount> kLightIds = {
@@ -71,6 +95,14 @@ inline constexpr std::array<const char*, kLightCount> kLightIds = {
     "street_lamp",
     "flashlight",
     "plasma_bolt",
+    "drl_fluorescent",
+    "emergency_red_plafon",
+    "duty_lantern",
+    "quartz_uv_lamp",
+    "welding_floodlight",
+    "sodium_depot_lamp",
+    "bunker_cage_lamp",
+    "uv_hand_spotlight",
 };
 
 inline bool light_valid(LightId id) {

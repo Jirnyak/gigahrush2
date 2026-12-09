@@ -49,6 +49,14 @@ const std::array<MeleeDef, kMeleeCount> kMeleeTable = {{
     MeleeDef{ 96, 2500, 2400, 16, 820, 0, 3 },
     // [21] wrench
     MeleeDef{ 12, 2900, 430, 115, 200, 0, 3 },
+    // [22] pipe_wrench
+    MeleeDef{ 20, 3100, 620, 130, 380, 0, 3 },
+    // [23] sharpened_file
+    MeleeDef{ 11, 1400, 240, 45, 100, 500, 3 },
+    // [24] heavy_bolt_cutter
+    MeleeDef{ 30, 3200, 850, 95, 440, 0, 3 },
+    // [25] welding_slag_hammer
+    MeleeDef{ 16, 2800, 360, 90, 240, 0, 3 },
 }};
 
 // Index by ItemId; 0 means the item is not a melee weapon.
@@ -71,7 +79,7 @@ const std::array<std::uint8_t, kItemCount + 1> kMeleeByItem = {{
     0, 18, 0, 0, 0, 0, 19, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 21, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 21, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 22, 23, 24, 25,
 }};
 
 } // namespace giga::game
