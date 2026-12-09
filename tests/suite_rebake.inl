@@ -4,11 +4,14 @@
 #include <unordered_map>
 #include <vector>
 
+#include "ecs/components.h"
 #include "game/floor_gen.h"
 #include "game/floor_spec.h"
+#include "game/network.h"
+#include "game/prop_light.h"
 #include "game/rebake.h"
 #include "world/macro_grid.h"
-#include "game/floor_gen.h"
+#include "world/materials.h"
 #include "world/nav.h"
 #include "world/types.h"
 #include "world/world.h"
@@ -479,10 +482,180 @@ void light_cache_miss_hit_and_invalidation() {
     CHECK(cache.blobs.size() == 3u);
 }
 
+void network_connectivity_cut_and_pipe_breach() {
+    CHECK(network_id_by_name("power") == NetworkDomain::Power);
+    CHECK(network_id_by_name("water") == NetworkDomain::Water);
+    CHECK(network_id_by_name("gas") == NetworkDomain::Gas);
+    CHECK(network_id_by_name("vent") == NetworkDomain::Vent);
+    CHECK(network_def(NetworkDomain::Water).contentMat == kMatWater);
+    CHECK(network_def(NetworkDomain::Gas).contentMat == kMatMethane);
+    CHECK(network_domain_route_mat(NetworkDomain::Water) == kMatPipeMetal);
+    CHECK(network_domain_name_ru(NetworkDomain::Power)[0] != '\0');
+
+    World w;
+    for (int x = 10; x <= 13; ++x) w.grid().fill_cell(x, 10, 5, kMatConcrete);
+    w.grid().fill_cell(11, 11, 5, kMatConcrete);
+
+    SubMask pipeMask{};
+    for (int sz = 3; sz <= 6; ++sz) pipeMask.set(sub_bit(3, 3, sz));
+    for (int x = 20; x <= 22; ++x) w.grid().fill_cell(x, 20, 5, kMatPipeMetal);
+    w.grid().fill_cell(127, 30, 5, kMatPipeMetal);
+    w.grid().fill_cell(0, 30, 5, kMatPipeMetal);
+
+    NetworkTopology topo;
+    for (int x = 10; x <= 13; ++x)
+        network_add_route_cell(topo, NetworkDomain::Power, x, 10, 5);
+    const std::uint16_t srcPower =
+        network_add_source(topo, NetworkDomain::Power, 10, 10, 5);
+    network_set_source_phases(topo, srcPower, 100u, 60u, 25u, 0u, 0u);
+    const std::uint16_t swPower =
+        network_add_switch(topo, NetworkDomain::Power, 12, 10, 5, true, 77u);
+    network_add_consumer(topo, NetworkDomain::Power, 13, 10, 5, 99u);
+
+    for (int x = 20; x <= 22; ++x)
+        network_add_route_mask(topo, NetworkDomain::Water, x, 20, 5, pipeMask);
+    network_add_source(topo, NetworkDomain::Water, 20, 20, 5);
+    network_add_consumer(topo, NetworkDomain::Water, 22, 20, 5, 101u);
+
+    network_add_route_cell(topo, NetworkDomain::Gas, 127, 30, 5);
+    network_add_route_cell(topo, NetworkDomain::Gas, 0, 30, 5);
+    network_add_source(topo, NetworkDomain::Gas, 127, 30, 5);
+
+    RebakeScheduler s;
+    s.set_rebake_threads(2);
+    s.start_fresh(w.grid(), FloorKind::Padic, 0, nullptr, w.gravity().regime,
+                  false, nullptr, &topo);
+    TickClock clock;
+    bool freshSwap = false;
+    while (!freshSwap && clock.now() < 16384u) {
+        freshSwap = s.step(clock.now());
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    CHECK(freshSwap);
+    CHECK(s.network_ready());
+    CHECK(s.network_field().has_domain(NetworkDomain::Power));
+    CHECK(s.network_field().has_domain(NetworkDomain::Water));
+    CHECK(s.network_field().has_domain(NetworkDomain::Gas));
+    CHECK(!s.network_field().has_domain(NetworkDomain::Vent));
+
+    Registry reg;
+    const LayerId layer = 0;
+    const Entity lampEnt = reg.create();
+    reg.emplace<Transform>(lampEnt,
+                           Transform{vec3{13.5f * kCellSize, 10.5f * kCellSize,
+                                          5.5f * kCellSize},
+                                     layer});
+    reg.emplace<StaticPropTag>(lampEnt);
+    attach_prop_light(reg, lampEnt, LightId::BareBulb);
+    reg.get<PropLight>(lampEnt).slot = 0u;
+
+    LampTable lampTable;
+    lampTable.lamps.resize(1u);
+    lampTable.base.assign(1u, 0.0f);
+
+    const std::uint64_t tick0 = 0u;
+    const std::uint64_t tick1 = kLightPhaseTicks;
+    const std::uint64_t tick3 = 3u * kLightPhaseTicks;
+
+    lamp_levels_step(reg, layer, lampTable, &s.network_field(), tick0);
+    CHECK(network_cell_powered(s.network_field(), NetworkDomain::Power, 13, 10,
+                               5, tick0));
+    CHECK(lampTable.level[0] > 1.7f);
+
+    lamp_levels_step(reg, layer, lampTable, &s.network_field(), tick1);
+    CHECK(lampTable.level[0] > 0.9f && lampTable.level[0] < 1.2f);
+
+    lamp_levels_step(reg, layer, lampTable, &s.network_field(), tick3);
+    CHECK(lampTable.level[0] == 0.0f);
+
+    CHECK(s.set_network_node_enabled(swPower, false));
+    lamp_levels_step(reg, layer, lampTable, &s.network_field(), tick0);
+    CHECK(lampTable.level[0] == 0.0f);
+    CHECK(s.set_network_node_enabled(swPower, true));
+    lamp_levels_step(reg, layer, lampTable, &s.network_field(), tick0);
+    CHECK(lampTable.level[0] > 1.7f);
+
+    NetworkOutage drainOut[4]{};
+    (void)network_take_outages(s.network_field_mut(), drainOut, 4u);
+
+    const std::uint32_t unrelatedCi =
+        static_cast<std::uint32_t>(macro_index(11, 11, 5));
+    w.grid().clear_cell(11, 11, 5);
+    s.patch_carved_cells(w.grid(), &unrelatedCi, 1u);
+    lamp_levels_step(reg, layer, lampTable, &s.network_field(), tick0);
+    CHECK(network_cell_powered(s.network_field(), NetworkDomain::Power, 13, 10,
+                               5, tick0));
+    CHECK(lampTable.level[0] > 1.7f);
+    CHECK(s.network_field().breachCount == 0u);
+
+    const std::uint32_t cutCi =
+        static_cast<std::uint32_t>(macro_index(11, 10, 5));
+    w.grid().clear_cell(11, 10, 5);
+    s.patch_carved_cells(w.grid(), &cutCi, 1u);
+    CHECK(network_cell_powered(s.network_field(), NetworkDomain::Power, 10, 10,
+                               5, tick0));
+    CHECK(!network_cell_powered(s.network_field(), NetworkDomain::Power, 13, 10,
+                                5, tick0));
+    lamp_levels_step(reg, layer, lampTable, &s.network_field(), tick0);
+    CHECK(lampTable.level[0] == 0.0f);
+
+    NetworkOutage outages[4]{};
+    const std::size_t outageGot =
+        network_take_outages(s.network_field_mut(), outages, 4u);
+    CHECK(outageGot == 1u);
+    CHECK(outages[0].ci == macro_index(13, 10, 5));
+
+    NetworkBreach breaches[4]{};
+    const std::size_t breachGot =
+        network_take_breaches(s.network_field_mut(), breaches, 4u);
+    CHECK(breachGot == 1u);
+    CHECK(breaches[0].ci == cutCi);
+    CHECK(breaches[0].breachMode ==
+          static_cast<std::uint8_t>(NetworkBreachMode::Cut));
+    CHECK(breaches[0].atomsPerSec == 0u);
+
+    CHECK(network_cell_powered(s.network_field(), NetworkDomain::Water, 22, 20,
+                               5, tick0));
+    const std::uint32_t pipeCi =
+        static_cast<std::uint32_t>(macro_index(21, 20, 5));
+    w.grid().mask(21, 20, 5).clear(sub_bit(3, 3, 4));
+    s.patch_carved_cells(w.grid(), &pipeCi, 1u);
+    CHECK(network_cell_powered(s.network_field(), NetworkDomain::Water, 20, 20,
+                               5, tick0));
+    CHECK(!network_cell_powered(s.network_field(), NetworkDomain::Water, 22, 20,
+                                5, tick0));
+    const std::size_t waterBreachGot =
+        network_take_breaches(s.network_field_mut(), breaches, 4u);
+    CHECK(waterBreachGot == 1u);
+    CHECK(breaches[0].ci == pipeCi);
+    CHECK(breaches[0].domain == static_cast<std::uint8_t>(NetworkDomain::Water));
+    CHECK(breaches[0].breachMode ==
+          static_cast<std::uint8_t>(NetworkBreachMode::Leak));
+    CHECK(breaches[0].material == kMatWater);
+    CHECK(breaches[0].atomsPerSec > 0u);
+    CHECK(breaches[0].pressureLevel == 255u);
+
+    CHECK(network_cell_powered(s.network_field(), NetworkDomain::Gas, 0, 30, 5,
+                               tick0));
+    const std::uint32_t gasCi =
+        static_cast<std::uint32_t>(macro_index(0, 30, 5));
+    w.grid().clear_cell(0, 30, 5);
+    s.patch_carved_cells(w.grid(), &gasCi, 1u);
+    CHECK(!network_cell_powered(s.network_field(), NetworkDomain::Gas, 0, 30, 5,
+                                tick0));
+    const std::size_t gasBreachGot =
+        network_take_breaches(s.network_field_mut(), breaches, 4u);
+    CHECK(gasBreachGot == 1u);
+    CHECK(breaches[0].ci == gasCi);
+    CHECK(breaches[0].material == kMatMethane);
+    CHECK(breaches[0].atomsPerSec > 0u);
+}
+
 } // namespace rebake_test
 
 void test_rebake_all() {
     rebake_test::sla_holds_on_a_real_floor();
     rebake_test::fresh_light_bakes_in_worker();
     rebake_test::light_cache_miss_hit_and_invalidation();
+    rebake_test::network_connectivity_cut_and_pipe_breach();
 }

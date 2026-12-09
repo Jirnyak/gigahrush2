@@ -70,6 +70,9 @@ Entity attach_prop_light(Registry& reg, Entity prop, LightId id) {
     pl.coneDeg   = ld.coneDeg;
     pl.flicker   = ld.flicker;
     pl.lightId   = static_cast<std::uint16_t>(id);
+    const auto fl = static_cast<FlickerProfile>(ld.flicker);
+    if (fl == FlickerProfile::Mains || fl == FlickerProfile::Crt)
+        pl.networkDomain = static_cast<std::uint8_t>(NetworkDomain::Power);
     if (auto* pm = reg.try_get<PropMesh>(prop)) {
         pl.dropM = pm->scale.z * 0.5f;
         pm->flags = static_cast<std::uint8_t>((pm->flags & ~0x07u) |
@@ -79,15 +82,24 @@ Entity attach_prop_light(Registry& reg, Entity prop, LightId id) {
     return prop;
 }
 
-void lamp_levels_step(const Registry& reg, LayerId layer, LampTable& t) {
+void lamp_levels_step(const Registry& reg, LayerId layer, LampTable& t,
+                      const NetworkField* net, std::uint64_t simTick) {
     t.level.assign(t.base.begin(), t.base.end());
     t.level.resize(t.lamps.size(), 0.0f);
     auto view = reg.view<const Transform, const PropLight, const StaticPropTag>();
     for (auto e : view) {
+        const Transform& tr = view.get<const Transform>(e);
         const PropLight& pl = view.get<const PropLight>(e);
-        if (view.get<const Transform>(e).layer != layer || pl.slot >= t.level.size()) continue;
+        if (tr.layer != layer || pl.slot >= t.level.size()) continue;
         const Interactable* ia = reg.try_get<const Interactable>(e);
-        t.level[pl.slot] = ia != nullptr && !ia->active ? 0.0f : pl.intensity;
+        float level = ia != nullptr && !ia->active ? 0.0f : pl.intensity;
+        if (level > 0.0f && net != nullptr &&
+            pl.networkDomain != kNoNetworkDomain) {
+            const auto dom = static_cast<NetworkDomain>(pl.networkDomain);
+            if (net->has_domain(dom))
+                level *= network_pos_level_01(*net, dom, tr.pos, simTick);
+        }
+        t.level[pl.slot] = level;
     }
 }
 
