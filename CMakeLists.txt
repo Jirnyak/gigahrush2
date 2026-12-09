@@ -628,27 +628,8 @@ if(WIN32)
         COMMENT "Staging runtime DLLs next to gigahrush2")
 endif()
 
-# ---- Install / self-contained distribution layout -------------------------
-if(APPLE)
-    # Strip build-tree paths (e.g. /opt/homebrew/lib and developer home dir) on
-    # `cmake --install` while keeping local build-tree runs working as before.
-    set_target_properties(gigahrush2 PROPERTIES
-        INSTALL_RPATH "@executable_path;@executable_path/../Frameworks"
-        BUILD_WITH_INSTALL_RPATH FALSE)
-endif()
-
-install(TARGETS gigahrush2
-    RUNTIME DESTINATION .
-    BUNDLE DESTINATION .)
-install(FILES ${_giga_spv_files}
-    DESTINATION shaders)
-install(DIRECTORY ${CMAKE_SOURCE_DIR}/data/textures/
-    DESTINATION data/textures
-    FILES_MATCHING PATTERN "*.ktx2")
-if(WIN32)
-    install(FILES $<TARGET_RUNTIME_DLLS:gigahrush2>
-        DESTINATION .)
-endif()
+# ---- Packaging, install layout, WIN32 subsystem, CPack & B6 CPUID guard ----
+include(cmake/GigaPackaging.cmake)
 
 # ---- Tests ----------------------------------------------------------------
 # enable_testing() СТОИТ СНАРУЖИ `if(GIGA_BUILD_TESTS)` — и это не стиль, а
@@ -727,7 +708,7 @@ if(GIGA_BUILD_TESTS)
     giga_target_flags(game_test OFF)
     add_test(NAME game_test COMMAND game_test)
     set_tests_properties(game_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "game_test: 165242 checks, 0 failures")
+        PASS_REGULAR_EXPRESSION "game_test: 165284 checks, 0 failures")
 
 
 

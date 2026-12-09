@@ -25,6 +25,7 @@
 
 #include "app/app_paths.h"
 #include "app/console_ui.h"
+#include "app/cpuid_guard.h"
 #include "app/craft_ui.h"
 #include "app/crash_log.h"
 #include "app/hud_ui.h"
@@ -1422,6 +1423,7 @@ static std::string resolve_shader_dir() {
 } // namespace
 
 int main(int argc, char** argv) {
+    giga::app::cpuid_require_avx2();
     std::fprintf(stderr, "[build] gigahrush2 собран %s %s\n", __DATE__,
                  __TIME__);
 // Без заявки недогруженный главный поток уезжает на энергоэффективные ядра, и тик дорожает

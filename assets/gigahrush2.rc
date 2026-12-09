@@ -1,0 +1,54 @@
+#include <winver.h>
+
+#ifndef GIGA_VERSION_MAJOR
+#define GIGA_VERSION_MAJOR 0
+#endif
+#ifndef GIGA_VERSION_MINOR
+#define GIGA_VERSION_MINOR 1
+#endif
+#ifndef GIGA_VERSION_PATCH
+#define GIGA_VERSION_PATCH 0
+#endif
+#ifndef GIGA_VERSION_TWEAK
+#define GIGA_VERSION_TWEAK 0
+#endif
+#ifndef GIGA_VERSION_STRING
+#define GIGA_VERSION_STRING "0.1.0.0"
+#endif
+
+#ifdef GIGA_APP_ICON_RC_PATH
+1 ICON GIGA_APP_ICON_RC_PATH
+#endif
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION GIGA_VERSION_MAJOR,GIGA_VERSION_MINOR,GIGA_VERSION_PATCH,GIGA_VERSION_TWEAK
+ PRODUCTVERSION GIGA_VERSION_MAJOR,GIGA_VERSION_MINOR,GIGA_VERSION_PATCH,GIGA_VERSION_TWEAK
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+#ifdef _DEBUG
+ FILEFLAGS VS_FF_DEBUG
+#else
+ FILEFLAGS 0x0L
+#endif
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "TENEVIK GAMES"
+            VALUE "FileDescription",  "GigaHrush 2"
+            VALUE "FileVersion",      GIGA_VERSION_STRING
+            VALUE "InternalName",     "gigahrush2"
+            VALUE "LegalCopyright",   "TENEVIK GAMES"
+            VALUE "OriginalFilename", "gigahrush2.exe"
+            VALUE "ProductName",      "GigaHrush 2"
+            VALUE "ProductVersion",   GIGA_VERSION_STRING
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END
