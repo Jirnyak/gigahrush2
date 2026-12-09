@@ -214,3 +214,4 @@ console             S
 keybind             S
 gamepad             S
 mask_churn          S    # прибор
+run_cycle           S    # цикл забега и 4 точки автосейва (S34 Б16, З10)
