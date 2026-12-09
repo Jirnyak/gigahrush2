@@ -11,6 +11,7 @@
 #include "world/types.h"
 #include "world/world.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <vector>
 
@@ -152,9 +153,9 @@ void place_buildings(CityPlan& p, std::uint32_t salt) {
     for (const Building& b : p.bldgs) building_entrances(b, p.doors);
 }
 
-void build_city_plan(CityPlan& p, unsigned seed, int number) {
+void build_city_plan(CityPlan& p, std::uint32_t seed, int number) {
     const std::uint32_t salt =
-        hash_u32(static_cast<std::uint32_t>(seed) ^
+        hash_u32(seed ^
                  (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^ 0xC17Au);
 
     // ~1 in 4 quarters is a park: 4 of 16, picked by pure hash per quarter.
@@ -498,16 +499,16 @@ void stamp_building(MacroGrid& g, SubField<CellType>& sm, const Building& b) {
 } // namespace
 
 // khrushi_poles кладёт по 4 столба на шаг (x-кромка lo/hi, y-кромка lo/hi): линия (r, k) — каждый 4-й
-void khrushi_bake_antourage(const World& /*world*/, int number, unsigned seed,
+void khrushi_bake_antourage(const World& /*world*/, int number, std::uint32_t seed,
                             AntourageBake& out) {
     std::vector<KhrushiPole> poles;
     khrushi_poles(seed, number, poles);
     std::uint32_t strung = 0;
-    const int pitchSteps = kMacroDim / 8; // poles per line
+    const std::size_t pitchSteps = static_cast<std::size_t>(kMacroDim / 8);
     const float hookZ =
         static_cast<float>(kKhrushiGroundCoord * kSubDim + kKhrushiPoleTopH -
                            1) *
-        (kCellSize / 8.0f); // under-face of the hook arm: 10.75 m absolute
+        (kCellSize / 8.0f);
 
     auto attach = [&](const KhrushiPole& p, float along) {
         vec3 a{(static_cast<float>(p.x) + 0.5f) * kCellSize +
@@ -515,7 +516,6 @@ void khrushi_bake_antourage(const World& /*world*/, int number, unsigned seed,
                (static_cast<float>(p.y) + 0.5f) * kCellSize +
                    static_cast<float>(p.dy) * 0.3f,
                hookZ - 0.05f};
-        // The along-axis coordinate comes in unwrapped for the wrap span.
         if (p.dx != 0) a.y = along;
         else a.x = along;
         return a;
@@ -523,12 +523,12 @@ void khrushi_bake_antourage(const World& /*world*/, int number, unsigned seed,
 
     for (std::size_t line = 0; line < 16; ++line) {
         const std::size_t r = line / 4, k = line % 4;
-        for (int i = 0; i < pitchSteps; ++i) {
-            const int j = (i + 1) % pitchSteps;
+        for (std::size_t i = 0; i < pitchSteps; ++i) {
+            const std::size_t j = (i + 1) % pitchSteps;
             const KhrushiPole& pa = poles[(r * pitchSteps + i) * 4 + k];
             const KhrushiPole& pb = poles[(r * pitchSteps + j) * 4 + k];
-            const float ta = (static_cast<float>(4 + 8 * i) + 0.5f) * kCellSize;
-            const float tb = ta + 8.0f * kCellSize; // unwrapped: wrap span too
+            const float ta = (static_cast<float>(4u + 8u * i) + 0.5f) * kCellSize;
+            const float tb = ta + 8.0f * kCellSize;
             WireChain c{};
             const vec3 a = attach(pa, ta);
             const vec3 b = attach(pb, tb);
@@ -565,9 +565,7 @@ void khrushi_bake_antourage(const World& /*world*/, int number, unsigned seed,
                  strung, out.wires.size());
 }
 
-// Replay of the plan's entrance list for the module seeder (lamps over the
-// подъезды) — deterministic in (seed, number) like everything else.
-std::uint32_t khrushi_entrances(unsigned seed, int number,
+std::uint32_t khrushi_entrances(std::uint32_t seed, int number,
                                 std::vector<KhrushiEntrance>& out) {
     CityPlan p;
     build_city_plan(p, seed, number);
@@ -575,7 +573,7 @@ std::uint32_t khrushi_entrances(unsigned seed, int number,
     return static_cast<std::uint32_t>(p.doors.size());
 }
 
-std::uint32_t khrushi_roofs(unsigned seed, int number,
+std::uint32_t khrushi_roofs(std::uint32_t seed, int number,
                             std::vector<KhrushiRoof>& out) {
     CityPlan p;
     build_city_plan(p, seed, number);
@@ -587,13 +585,13 @@ std::uint32_t khrushi_roofs(unsigned seed, int number,
     return static_cast<std::uint32_t>(p.bldgs.size());
 }
 
-std::uint32_t khrushi_poles(unsigned /*seed*/, int /*number*/,
+std::uint32_t khrushi_poles(std::uint32_t /*seed*/, int /*number*/,
                             std::vector<KhrushiPole>& out) {
     std::uint32_t n = 0;
     for (int r = 0; r < kLatticeDim; ++r) {
         const int rc = lattice_coord(r);
-        const int lo = wrap_macro(rc + kRoadHalfLo - 1); // kerb cell, low side
-        const int hi = wrap_macro(rc + kRoadHalfHi + 1); // kerb cell, high side
+        const int lo = wrap_macro(rc + kRoadHalfLo - 1);
+        const int hi = wrap_macro(rc + kRoadHalfHi + 1);
         for (int t = 4; t < kMacroDim; t += 8) {
             const std::uint8_t tt = static_cast<std::uint8_t>(t);
             out.push_back({static_cast<std::uint8_t>(lo), tt, +1, 0});
@@ -606,33 +604,28 @@ std::uint32_t khrushi_poles(unsigned /*seed*/, int /*number*/,
     return n;
 }
 
-std::uint32_t khrushi_doorways(int /*number*/, unsigned /*seed*/,
+std::uint32_t khrushi_doorways(int /*number*/, std::uint32_t /*seed*/,
                                std::vector<Doorway>& /*out*/) {
     return 0;
 }
 
 void khrushi_declare_rules(World& world, int /*number*/,
-                           const FloorSpec& /*spec*/, unsigned /*seed*/) {
-    // The sub-material registry has to exist before either geometry writer —
-    // the generator's put_bits or the snapshot reader's ensure_page.
+                           const FloorSpec& /*spec*/, std::uint32_t /*seed*/) {
     world.subfields().get_or_create<CellType>(kSubMaterialName);
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
     world.gravity().regime = kKhrushiGravity;
 }
 
 void khrushi_apply_rules(World& /*world*/, int /*number*/,
-                         const FloorSpec& /*spec*/, unsigned /*seed*/) {
-    // No standing media yet. Courtyard puddles are a later increment.
+                         const FloorSpec& /*spec*/, std::uint32_t /*seed*/) {
 }
 
-void generate_khrushi_floor(World& world, int number, const FloorSpec& spec,
-                            unsigned seed) {
+void generate_khrushi_floor(World& world, int number, const FloorSpec& /*spec*/,
+                            std::uint32_t seed) {
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
 
-    // Clear to air — including stale material/stain pages from the floor this World
-    // object held before (floor streaming recycles Worlds in place).
     sm.clear();
     if (SubField<StainRGB>* st =
             world.subfields().find<StainRGB>(kStainFieldName))
@@ -644,8 +637,6 @@ void generate_khrushi_floor(World& world, int number, const FloorSpec& spec,
     CityPlan plan;
     build_city_plan(plan, seed, number);
 
-    // Pages: 16k surface-course cells + the building skins (wall/glass/slab
-    // mixes on the perimeter and core cells; interiors stay single-material).
     sm.reserve_pages(131072);
 
     for (int y = 0; y < kMacroDim; ++y)
@@ -662,16 +653,12 @@ void generate_khrushi_floor(World& world, int number, const FloorSpec& spec,
                      surf_mat(s));
         }
 
-    // Stage 3 — the blocks.
     for (const Building& b : plan.bldgs) stamp_building(g, sm, b);
 
-    // Stage 4 — street-lamp poles along both kerbs of every avenue.
     std::vector<KhrushiPole> poles;
     khrushi_poles(seed, number, poles);
     for (const KhrushiPole& p : poles) stamp_pole(g, sm, p);
 
-    // Hub square corner bollards: one cell tall, at the pad's corners — the
-    // square reads as a stop from street level without blocking the cabin.
     for (int nj = 0; nj < kLatticeDim; ++nj)
         for (int ni = 0; ni < kLatticeDim; ++ni) {
             const int cx = lattice_coord(ni), cy = lattice_coord(nj);
@@ -680,11 +667,9 @@ void generate_khrushi_floor(World& world, int number, const FloorSpec& spec,
                     put_cell(g, sm, cx + sx * kFastLobbyR, cy + sy * kFastLobbyR,
                              kKhrushiGroundCoord, kMatHubPad);
         }
-
-    (void)spec.population; // geometry ignores population; the seeder consumes it
 }
 
-std::uint32_t khrushi_rooms(int number, unsigned seed, FloorRooms& out,
+std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out,
                             const FloorSpec* spec) {
     CityPlan plan;
     build_city_plan(plan, seed, number);

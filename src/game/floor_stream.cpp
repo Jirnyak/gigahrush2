@@ -9,11 +9,13 @@
 
 #include "ecs/components.h"
 #include "game/embody.h"
+#include "game/embody_player.h"
 #include "game/floor_gen.h"
 #include "world/floor_awaken.h"
 #include "game/population.h"
 #include "game/settle.h"
 #include "sim/physics.h"
+#include "world/stain.h"
 
 namespace giga::game {
 
@@ -23,18 +25,41 @@ NpcHandle mint_candidate(const NpcPool& pool, NpcId id) {
     return id == kInvalidNpc ? kInvalidHandle : pool.handle(id);
 }
 
+void scrub_world_slot(World& w) {
+    if (SubField<StainRGB>* st = w.subfields().find<StainRGB>(kStainFieldName))
+        st->clear();
+    w.masks().clear_all();
+}
+
 } // namespace
 
 void FloorStreamer::init(LevelStack& stack, int keepRadius) {
-    keepRadius_ = keepRadius < 0 ? 0 : keepRadius;
+    constexpr int kMaxKeepRadius = (kMaxModules - 2) / 2;
+    keepRadius_ = std::clamp(keepRadius, 0, kMaxKeepRadius);
     const int slots = 2 * keepRadius_ + 2;
+    prebuildBake_.reset();
+    prebuildZones_.reset();
+    prebuildModule_ = kInvalidModule;
+    prebuildSlot_ = kInvalidLayer;
+    prebuildWorldMs_ = 0.0f;
+    diag_ = StreamerDiagnostics{};
     freeSlots_.clear();
     for (int i = 0; i < slots; ++i) freeSlots_.push_back(stack.push_layer());
 }
 
 ModuleId FloorStreamer::add_module(FloorRegistry& reg, int number, FloorKind kind,
                                    std::uint32_t seed) {
-    if (next_ >= kMaxModules) return kInvalidModule;
+    if (!FloorRegistry::valid_number(number) ||
+        static_cast<std::size_t>(kind) >= kFloorKindCount ||
+        reg.module_at(number) != kInvalidModule ||
+        next_ >= kMaxModules) {
+        ++diag_.invalidModules;
+        std::fprintf(stderr,
+                     "[floor_stream] WARN add_module rejected: floor=%d kind=%u next=%u\n",
+                     number, static_cast<std::uint32_t>(kind),
+                     static_cast<std::uint32_t>(next_));
+        return kInvalidModule;
+    }
     ModuleId m = next_++;
     FloorModule& fm = modules_[m];
     fm.used = true;
@@ -74,7 +99,16 @@ LayerId FloorStreamer::alloc_slot() {
 }
 
 void FloorStreamer::free_slot(LayerId slot) {
-    if (slot != kInvalidLayer) freeSlots_.push_back(slot);
+    if (slot == kInvalidLayer) return;
+    if (std::find(freeSlots_.begin(), freeSlots_.end(), slot) !=
+        freeSlots_.end()) {
+        ++diag_.duplicateSlotFrees;
+        std::fprintf(stderr,
+                     "[floor_stream] WARN duplicate free_slot(%u) ignored\n",
+                     slot);
+        return;
+    }
+    freeSlots_.push_back(slot);
 }
 
 std::unique_ptr<FloorRooms> FloorStreamer::declare_zones(
@@ -188,6 +222,7 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
 std::unique_ptr<AntourageBake> FloorStreamer::build_world_half(
     World& w, int number, FloorKind kind, std::uint32_t seed) const {
     const auto t0 = std::chrono::steady_clock::now();
+    scrub_world_slot(w);
     floor_declare_rules(w, number, floor_spec(kind), seed);
 
     const auto t1 = std::chrono::steady_clock::now();
@@ -247,7 +282,13 @@ LoadResult FloorStreamer::ensure_loaded(LevelStack& stack, FloorRegistry& reg,
     seed_module_once(pool, fm);
 
     LayerId slot = alloc_slot();
-    if (slot == kInvalidLayer) return out; // slot pool exhausted (should not happen)
+    if (slot == kInvalidLayer) {
+        ++diag_.slotExhaustions;
+        std::fprintf(stderr,
+                     "[floor_stream] WARN ensure_loaded(%d): slot pool exhausted\n",
+                     number);
+        return out;
+    }
     antourage_[m] = build_world_half(stack.layer(slot), fm.number, fm.kind, fm.seed);
     reg.set_resident(m, slot);
 
@@ -269,7 +310,13 @@ bool FloorStreamer::prebuild_begin(LevelStack& stack, const FloorRegistry& reg,
     if (m == kInvalidModule || !modules_[m].used) return false;
     if (reg.layer_of(m) != kInvalidLayer) return false; // уже резидентен
     const LayerId slot = alloc_slot();
-    if (slot == kInvalidLayer) return false; // слотов нет (не должно случаться)
+    if (slot == kInvalidLayer) {
+        ++diag_.slotExhaustions;
+        std::fprintf(stderr,
+                     "[floor_stream] WARN prebuild_begin(%d): slot pool exhausted\n",
+                     number);
+        return false;
+    }
 
     prebuildModule_ = m;
     prebuildSlot_ = slot;
@@ -304,6 +351,16 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
     const ModuleId m = prebuildModule_;
     const LayerId slot = prebuildSlot_;
     FloorModule& fm = modules_[m];
+
+    if (const LayerId existing = reg.layer_of(m); existing != kInvalidLayer) {
+        free_slot(slot);
+        prebuildBake_.reset();
+        prebuildZones_.reset();
+        prebuildModule_ = kInvalidModule;
+        prebuildSlot_ = kInvalidLayer;
+        out.layer = existing;
+        return out;
+    }
 
     seed_module_once(pool, fm);
     antourage_[m] = std::move(prebuildBake_);
@@ -379,9 +436,9 @@ void FloorStreamer::unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
     }
     fm.bodies.clear();
 
+    if (stack.valid(layer)) scrub_world_slot(stack.layer(layer));
     free_slot(layer);
     reg.evict(m);
-    (void)stack;
 }
 
 void FloorStreamer::add_body(const FloorRegistry& reg, int number, Entity e) {
@@ -398,10 +455,9 @@ const AntourageBake* FloorStreamer::antourage_at(const FloorRegistry& reg,
 
 const AntourageBake* FloorStreamer::antourage_at_layer(const FloorRegistry& reg,
                                                        LayerId layer) const {
-    if (layer == kInvalidLayer) return nullptr;
-    for (ModuleId m = 0; m < kMaxModules; ++m)
-        if (reg.layer_of(m) == layer) return antourage_[m].get();
-    return nullptr;
+    const ModuleId m = reg.module_on_layer(layer);
+    if (m == kInvalidModule) return nullptr;
+    return antourage_[m].get();
 }
 
 void FloorStreamer::keep_only(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
@@ -409,10 +465,12 @@ void FloorStreamer::keep_only(LevelStack& stack, FloorRegistry& reg, Registry& e
     for (ModuleId m = 0; m < next_; ++m) {
         FloorModule& fm = modules_[m];
         if (!fm.used) continue;
-        if (reg.layer_of(m) == kInvalidLayer) continue; // already cold
-        int d = fm.number - activeNumber;
+        if (reg.layer_of(m) == kInvalidLayer) continue;
+        std::int64_t d = static_cast<std::int64_t>(fm.number) -
+                         static_cast<std::int64_t>(activeNumber);
         if (d < 0) d = -d;
-        if (d > keepRadius_) unload(stack, reg, ecs, pool, fm.number);
+        if (d > static_cast<std::int64_t>(keepRadius_))
+            unload(stack, reg, ecs, pool, fm.number);
     }
 }
 
@@ -444,7 +502,14 @@ RideResult FloorStreamer::ride_cabin(LevelStack& stack,
     if (toFloor == fromFloor) return r;
     const LayerId fromLayer = reg.layer_at(fromFloor);
     const LayerId dstLayer = reg.layer_at(toFloor);
-    if (fromLayer == kInvalidLayer || dstLayer == kInvalidLayer) return r;
+    if (fromLayer == kInvalidLayer || dstLayer == kInvalidLayer ||
+        !stack.valid(fromLayer) || !stack.valid(dstLayer)) {
+        ++diag_.rideRejects;
+        std::fprintf(stderr,
+                     "[floor_stream] WARN ride_cabin(%d->%d): invalid layer (%u->%u)\n",
+                     fromFloor, toFloor, fromLayer, dstLayer);
+        return r;
+    }
 
     const GravityFrame fromFrame =
         steer_frame_of(&stack.layer(fromLayer).gravity());
@@ -458,12 +523,32 @@ RideResult FloorStreamer::ride_cabin(LevelStack& stack,
                                     toFloor - fromFloor, arrivalCoord, landHub,
                                     fromFrame, dstFrame, movedBodies,
                                     kMovedBufCap, &movedWritten);
-    if (!ride.moved) return ride;
+    if (!ride.moved) {
+        ++diag_.rideRejects;
+        return ride;
+    }
 
     bool riderListed = false;
     for (std::uint32_t i = 0u; i < movedWritten; ++i) {
         add_body(reg, toFloor, movedBodies[i]);
         if (movedBodies[i] == ride.player) riderListed = true;
+    }
+    if (ride.movedBodies > movedWritten) {
+        ++diag_.cabinOverflows;
+        std::fprintf(stderr,
+                     "[floor_stream] WARN ride_cabin(%d->%d): %u bodies exceeded cap %u\n",
+                     fromFloor, toFloor, ride.movedBodies, kMovedBufCap);
+        const ModuleId dstMod = reg.module_at(toFloor);
+        if (dstMod != kInvalidModule) {
+            auto& dstBodies = modules_[dstMod].bodies;
+            for (auto e : ecs.view<const NpcRef, const Transform>()) {
+                if (ecs.get<const Transform>(e).layer != dstLayer) continue;
+                if (std::find(dstBodies.begin(), dstBodies.end(), e) ==
+                    dstBodies.end())
+                    dstBodies.push_back(e);
+                if (e == ride.player) riderListed = true;
+            }
+        }
     }
     if (!riderListed && ride.player != entt::null)
         add_body(reg, toFloor, ride.player);
@@ -483,10 +568,16 @@ RideResult FloorStreamer::teleport(LevelStack& stack, FloorRegistry& reg,
     if (toFloor == fromFloor) return r;
     if (reg.module_at(toFloor) == kInvalidModule) return r;
 
-    ensure_loaded(stack, reg, ecs, pool, toFloor, playerId);
+    const bool wasResident = loaded(reg, toFloor);
+    const LoadResult loadRes =
+        ensure_loaded(stack, reg, ecs, pool, toFloor, playerId);
+    if (loadRes.layer == kInvalidLayer) return r;
     RideResult ride = ride_cabin(stack, reg, ecs, pool, player, fromFloor,
                                  toFloor, arrivalCoord, landHub);
-    if (!ride.moved) return ride;
+    if (!ride.moved) {
+        if (!wasResident) unload(stack, reg, ecs, pool, toFloor);
+        return ride;
+    }
 
     keep_only(stack, reg, ecs, pool, toFloor);
     return ride;

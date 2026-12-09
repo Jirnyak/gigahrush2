@@ -18,10 +18,10 @@
 
 namespace giga::game {
 
-using FloorGeneratorFunc = void (*)(World&, int, const FloorSpec&, unsigned);
-using FloorRoomsFunc = std::uint32_t (*)(int, unsigned, FloorRooms&, const FloorSpec*);
-using FloorDoorwaysFunc = std::uint32_t (*)(int, unsigned, std::vector<Doorway>&);
-using AntourageExtraFunc = void (*)(const World&, int, unsigned, AntourageBake&);
+using FloorGeneratorFunc = void (*)(World&, int, const FloorSpec&, std::uint32_t);
+using FloorRoomsFunc = std::uint32_t (*)(int, std::uint32_t, FloorRooms&, const FloorSpec*);
+using FloorDoorwaysFunc = std::uint32_t (*)(int, std::uint32_t, std::vector<Doorway>&);
+using AntourageExtraFunc = void (*)(const World&, int, std::uint32_t, AntourageBake&);
 using FloorPlaceFunc = std::uint32_t (*)(const FloorPlaceCtx&);
 
 struct FloorModuleRow {

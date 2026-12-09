@@ -2,8 +2,7 @@
 
 namespace giga::game {
 
-std::uint32_t blame_place(const FloorPlaceCtx& ctx) {
-    (void)ctx;
+std::uint32_t blame_place(const FloorPlaceCtx& /*ctx*/) {
     return 0;
 }
 

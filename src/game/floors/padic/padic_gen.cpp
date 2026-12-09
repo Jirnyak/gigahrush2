@@ -10,6 +10,8 @@
 #include "world/types.h"
 #include "world/world.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <vector>
 
@@ -138,16 +140,16 @@ void furnish_apartment(Plan& p, std::uint32_t& rng, const Rect& apt,
     bsp(p, rng, apt, 5, /*doors=*/true, rooms);
     for (int pass = 0; pass < 2 && pass < static_cast<int>(rooms.size()); ++pass) {
         std::size_t best = 0;
-        long bestArea = 0x7FFFFFFF;
+        std::int32_t bestArea = 0x7FFFFFFF;
         for (std::size_t i = 0; i < rooms.size(); ++i) {
-            const long a = static_cast<long>(rooms[i].x1 - rooms[i].x0) *
-                           (rooms[i].y1 - rooms[i].y0);
+            const std::int32_t a = (rooms[i].x1 - rooms[i].x0) *
+                                   (rooms[i].y1 - rooms[i].y0);
             if (a < bestArea) { bestArea = a; best = i; }
         }
         fill_mat(p, rooms[best], kMatLino, /*interiorOnly=*/true);
         p.rooms.push_back({rooms[best],
                            pass == 0 ? kLeafToilet : kLeafKitchen});
-        rooms.erase(rooms.begin() + static_cast<long>(best));
+        rooms.erase(rooms.begin() + static_cast<std::ptrdiff_t>(best));
     }
     for (const Rect& r : rooms) p.rooms.push_back({r, kLeafDwelling});
     struct Edge { int axis, c, lo, hi; };
@@ -164,12 +166,12 @@ void furnish_apartment(Plan& p, std::uint32_t& rng, const Rect& apt,
     else add_door(p, at, e.c, 1);
 }
 
-void build_plan(Plan& p, unsigned seed, int number) {
+void build_plan(Plan& p, std::uint32_t seed, int number) {
     p.floorMat.assign(static_cast<std::size_t>(kMacroDim) * kMacroDim, kMatLino);
     p.grate.assign(p.floorMat.size(), 0);
     p.opening.assign(p.floorMat.size(), 0);
     p.blockOf.assign(p.floorMat.size(), 0xFF);
-    std::uint32_t rng = hash_u32(static_cast<std::uint32_t>(seed) ^
+    std::uint32_t rng = hash_u32(seed ^
                              (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^
                              0x7AD1Cu);
     if (rng == 0) rng = 0x7AD1Cu; // an all-zero LCG stream is a degenerate plan
@@ -389,7 +391,7 @@ void punch_holes(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int zc,
     }
 }
 
-void stamp_lattice(MacroGrid& g, SubField<CellType>& sm, int number) {
+void stamp_lattice(MacroGrid& g, SubField<CellType>& sm) {
     constexpr int kShaftR = kFastShaftR;
     for (int ny = 0; ny < kLatticeDim; ++ny) {
         for (int nx = 0; nx < kLatticeDim; ++nx) {
@@ -409,9 +411,7 @@ void stamp_lattice(MacroGrid& g, SubField<CellType>& sm, int number) {
 } // namespace
 
 void padic_declare_rules(World& world, int /*number*/, const FloorSpec& /*spec*/,
-                         unsigned /*seed*/) {
-    // The sub-material registry has to exist before either geometry writer —
-    // the generator's put_bits or the snapshot reader's ensure_page — touches it.
+                         std::uint32_t /*seed*/) {
     world.subfields().get_or_create<CellType>(kSubMaterialName);
 
     // значение при входе: тяжесть — закон модуля, в снимок этажа не едет, потребители её перечитывают
@@ -420,7 +420,7 @@ void padic_declare_rules(World& world, int /*number*/, const FloorSpec& /*spec*/
 }
 
 void padic_apply_rules(World& world, int number, const FloorSpec& /*spec*/,
-                       unsigned seed) {
+                       std::uint32_t seed) {
     Plan p;
     build_plan(p, seed, number);
 
@@ -455,14 +455,12 @@ void padic_apply_rules(World& world, int number, const FloorSpec& /*spec*/,
 
 }
 
-void generate_padic_floor(World& world, int number, const FloorSpec& spec,
-                          unsigned seed) {
+void generate_padic_floor(World& world, int number, const FloorSpec& /*spec*/,
+                          std::uint32_t seed) {
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
 
-    // Clear to air — including stale material/stain pages from the floor this World
-    // object held before (floor streaming recycles Worlds in place).
     sm.clear();
     if (SubField<StainRGB>* st =
             world.subfields().find<StainRGB>(kStainFieldName))
@@ -473,11 +471,10 @@ void generate_padic_floor(World& world, int number, const FloorSpec& spec,
 
     Plan p;
     build_plan(p, seed, number);
-    // Every sandwich cell will page (ceiling != floor material by design).
     sm.reserve_pages(700000);
 
     const std::uint32_t floorSalt =
-        hash_u32(static_cast<std::uint32_t>(seed) ^
+        hash_u32(seed ^
              (static_cast<std::uint32_t>(number) * 0x51ED270Bu));
 
     for (int b = 0; b <= kLastBase; b += kStorey) {
@@ -498,12 +495,10 @@ void generate_padic_floor(World& world, int number, const FloorSpec& spec,
                      kMatConcrete);
         }
 
-    stamp_lattice(g, sm, number);
-
-    (void)spec.population; // geometry ignores population; the seeder consumes it
+    stamp_lattice(g, sm);
 }
 
-std::uint32_t padic_doorways(int number, unsigned seed,
+std::uint32_t padic_doorways(int number, std::uint32_t seed,
                              std::vector<Doorway>& out) {
     Plan p;
     build_plan(p, seed, number);
@@ -519,7 +514,7 @@ std::uint32_t padic_doorways(int number, unsigned seed,
     return n;
 }
 
-std::uint32_t padic_rooms(int number, unsigned seed, FloorRooms& out,
+std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out,
                           const FloorSpec* spec) {
     Plan p;
     build_plan(p, seed, number);

@@ -37,20 +37,19 @@ inline constexpr FloorSpec kPadicRules{
 inline constexpr std::uint32_t kPadicGenVersion = 3;
 
 void padic_declare_rules(World& world, int number, const FloorSpec& spec,
-                         unsigned seed);
+                         std::uint32_t seed);
 
 void padic_apply_rules(World& world, int number, const FloorSpec& spec,
-                       unsigned seed);
+                       std::uint32_t seed);
 
 void generate_padic_floor(World& world, int number, const FloorSpec& spec,
-                          unsigned seed);
+                          std::uint32_t seed);
 
-// Retrieve doorway locations for the Padic geometry (called by floor_doorways).
 struct Doorway;
-std::uint32_t padic_doorways(int number, unsigned seed, std::vector<Doorway>& out);
+std::uint32_t padic_doorways(int number, std::uint32_t seed, std::vector<Doorway>& out);
 
 struct FloorRooms;
-std::uint32_t padic_rooms(int number, unsigned seed, FloorRooms& out,
+std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out,
                           const FloorSpec* spec = nullptr);
 
 std::uint32_t padic_place(const FloorPlaceCtx& ctx);

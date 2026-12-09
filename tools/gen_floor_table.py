@@ -63,6 +63,8 @@ def main():
             n = int(r["number"])
         except ValueError:
             die("строка %d: number %r не целое" % (i, r["number"]))
+        if n < -127 or n > 127:
+            die("строка %d: number %d вне диапазона -127..127 (FloorRegistry)" % (i, n))
         m = r["module"].strip()
         if not re.fullmatch(r"[a-z][a-z0-9_]*", m):
             die("строка %d: module %r — имя папки латиницей в нижнем регистре" % (i, m))
@@ -79,6 +81,8 @@ def main():
             die("строка %d: ride_ms %r не целое" % (i, r["ride_ms"]))
         if ride_ms <= 0 or ride_ms > 60000:
             die("строка %d: ride_ms %d вне диапазона 1..60000 мс" % (i, ride_ms))
+        if not r["note"].strip():
+            die("строка %d: пустой note — запиши физический вывод ride_ms и описание этажа" % i)
         if m in modules:
             die("строка %d: модуль %r уже стоит на этаже — каждый этаж свой модуль (владелец "
                 "2026-11-29); второй этаж того же облика — решение владельца" % (i, m))
@@ -119,7 +123,8 @@ def main():
               "inline constexpr std::size_t kFloorKindCount = %d;\n" % len(modules) +
               "inline constexpr std::array<const char*, kFloorKindCount> kFloorKindNames = {{\n"
               + names + "}};\n\n"
-              "struct FloorClaimRow {\n    int number;\n    FloorKind kind;\n};\n\n"
+              "struct FloorClaimRow {\n    int number;\n    FloorKind kind;\n};\n"
+              "static_assert(sizeof(FloorClaimRow) == 8, \"FloorClaimRow ABI: 8 bytes\");\n\n"
               "inline constexpr std::size_t kFloorClaimCount = %d;\n" % len(claims) +
               "inline constexpr std::array<FloorClaimRow, kFloorClaimCount> kFloorClaims = {{\n"
               + claim_rows + "}};\n\n"
@@ -145,10 +150,10 @@ def main():
                  "#include <array>\n#include <cstdint>\n#include <vector>\n\n"
                  "#include \"core/table_guard.h\"\n#include \"game/floor_kind.h\"\n" + incs +
                  "\nnamespace giga::game {\n" +
-                 "\nusing FloorGeneratorFunc = void (*)(World&, int, const FloorSpec&, unsigned);\n"
-                 "using FloorRoomsFunc = std::uint32_t (*)(int, unsigned, FloorRooms&, const FloorSpec*);\n"
-                 "using FloorDoorwaysFunc = std::uint32_t (*)(int, unsigned, std::vector<Doorway>&);\n"
-                 "using AntourageExtraFunc = void (*)(const World&, int, unsigned, AntourageBake&);\n"
+                 "\nusing FloorGeneratorFunc = void (*)(World&, int, const FloorSpec&, std::uint32_t);\n"
+                 "using FloorRoomsFunc = std::uint32_t (*)(int, std::uint32_t, FloorRooms&, const FloorSpec*);\n"
+                 "using FloorDoorwaysFunc = std::uint32_t (*)(int, std::uint32_t, std::vector<Doorway>&);\n"
+                 "using AntourageExtraFunc = void (*)(const World&, int, std::uint32_t, AntourageBake&);\n"
                  "using FloorPlaceFunc = std::uint32_t (*)(const FloorPlaceCtx&);\n\n"
                  "struct FloorModuleRow {\n"
                  "    FloorKind kind;\n"

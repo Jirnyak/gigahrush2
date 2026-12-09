@@ -4,9 +4,17 @@
 
 namespace giga::game {
 
+static_assert(sizeof(FloorClaimRow) == 8, "FloorClaimRow ABI: 8 bytes");
+static_assert(kFloorClaims.size() == kFloorClaimCount,
+              "kFloorClaims size must match kFloorClaimCount");
+static_assert(kFloorRideMs.size() == kFloorClaimCount,
+              "kFloorRideMs size must match kFloorClaimCount");
+
 bool FloorCatalog::claim(int number, const FloorDef& def) {
     const int slot = slot_of(number);
-    if (slot < 0 || hasClaim_[slot]) {
+    const bool validKind =
+        static_cast<std::size_t>(def.kind) < kFloorKindCount;
+    if (slot < 0 || hasClaim_[slot] || !validKind || def.name == nullptr) {
         ++conflicts_;
         if (firstConflict_ == kNoConflict) firstConflict_ = number;
         return false;

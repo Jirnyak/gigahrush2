@@ -35,25 +35,23 @@ inline constexpr FloorSpec kBlameRules{
 };
 
 // поднимать рукой при правке выхода генератора или каркаса: иначе снимок ляжет на чужую геометрию
-inline constexpr std::uint32_t kBlameGenVersion = 3;
+inline constexpr std::uint32_t kBlameGenVersion = 4;
 
-// The module's LAWS, before any geometry: gravity frame + sub-material
-// registry. Runs on every floor entry, generated or restored. Idempotent.
 void blame_declare_rules(World& world, int number, const FloorSpec& spec,
-                         unsigned seed);
+                         std::uint32_t seed);
 
 void blame_apply_rules(World& world, int number, const FloorSpec& spec,
-                       unsigned seed);
+                       std::uint32_t seed);
 
 void generate_blame_floor(World& world, int number, const FloorSpec& spec,
-                          unsigned seed);
+                          std::uint32_t seed);
 
 struct Doorway;
-std::uint32_t blame_doorways(int number, unsigned seed,
+std::uint32_t blame_doorways(int number, std::uint32_t seed,
                              std::vector<Doorway>& out);
 
 struct FloorRooms;
-std::uint32_t blame_rooms(int number, unsigned seed, FloorRooms& out,
+std::uint32_t blame_rooms(int number, std::uint32_t seed, FloorRooms& out,
                           const FloorSpec* spec = nullptr);
 
 std::uint32_t blame_place(const FloorPlaceCtx& ctx);

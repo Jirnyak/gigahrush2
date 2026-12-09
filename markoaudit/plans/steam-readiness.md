@@ -117,10 +117,7 @@ hud alerts 0
 
 ### A2. Два дефекта снять ДО серии
 
-1. **Кровь с чужого этажа на чистых стенах.** `SubField<StainRGB>` не чистится
-   при переиспользовании слота этажа; генераторы чистят только `CellType`
-   (`padic_gen.cpp:569`, `khrushi_gen.cpp:757`, `blame_gen.cpp:652`).
-   `problems.md` §30. Прямой позор на стоп-кадре.
+1. ~~**Кровь с чужого этажа на чистых стенах.**~~ **ЗАКРЫТО (A2.1):** `FloorStreamer::unload` и `FloorStreamer::build_world_half` (`src/game/floor_stream.cpp:27-31, 224, 438`) вызывают `scrub_world_slot` (`StainRGB::clear()` + `masks().clear_all()`) вместе с зачисткой в генераторах `padic_gen`/`blame_gen`/`khrushi_gen`; покрыто `test_floor_determinism_and_slot_scrub@tests/suite_floor_modules.inl`.
 2. **Полурезный свет включён дефолтом вопреки решению владельца.**
    `CMakeLists.txt:358-360` даёт `-DGIGA_LIGHT_SAMPLED` безусловно; вердикт
    «это ручка настроек, а не дефолт» записан в `ddalight.md:72-77`. Симптом —
@@ -252,7 +249,7 @@ NVIDIA/AMD не запускались никогда) и **полное отс�
 | C7 | ~~Нет сигнал-хендлера и крашлога вообще~~ — **ЗАКРЫТО**: `crash_log.{h,cpp}` (BSS-копия `CrashBuildInfo`, lock-free `crash_log_breadcrumb`, защита `EXCEPTION_STACK_OVERFLOW`, `pthread_sigmask` на POSIX) + кнопка «Открыть папку логов» в `settings_ui.cpp` | `crash_log.{h,cpp}`, `settings_ui.cpp` | **ЗАКРЫТО** |
 | C8 | OOB-запись из сейва: `journeys[i].id` не проверен | `macro_sim.cpp:707` → `:457` | ~~открыт, одна строка~~ **ЗАКРЫТО**, перепроверка 2026-11-04/06 |
 | C9 | OOB-чтение из floor-сейва: `spawn_pickup` не зовёт `item_valid` | `loot.cpp:180` ← `save.cpp:1078` | ~~открыт, одна строка~~ **ЗАКРЫТО**, перепроверка 2026-11-04/06 |
-| C10 | Запечатанные лобби прибытия на blame + `noclip` не вытаскивает | `problems.md` §57 | открыт с 2026-08-17; **подтверждён плейтестом** (bugs.md Б3.2) |
+| C10 | ~~Запечатанные лобби прибытия на blame~~ **ПОЧИНЕНО (геометрия C10)**: `collect_exterior_air` + `carve_arrival_drifts` + `stamp_drift_catwalks` в `src/game/floors/blame/blame_gen.cpp` (`kBlameGenVersion = 4`) гарантируют проходимый выход всех 4 хабов и 16 лобби `k=0` (`test_blame_arrival_lobbies_unsealed@tests/suite_floor_modules.inl`) | `blame_gen.cpp`, `suite_floor_modules.inl` | **ПОЧИНЕНО (геометрия)** |
 
 Тесты сюда не достают: самый длинный прогон реального сима — **2500 тиков =
 20 секунд** (`world_test.cpp:774`). Soak-теста, fuzz и TSAN нет.

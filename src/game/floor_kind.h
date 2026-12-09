@@ -26,6 +26,7 @@ struct FloorClaimRow {
     int number;
     FloorKind kind;
 };
+static_assert(sizeof(FloorClaimRow) == 8, "FloorClaimRow ABI: 8 bytes");
 
 inline constexpr std::size_t kFloorClaimCount = 3;
 inline constexpr std::array<FloorClaimRow, kFloorClaimCount> kFloorClaims = {{

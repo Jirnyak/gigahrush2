@@ -61,8 +61,8 @@ struct Plan {
     int nDecks;
 };
 
-void build_plan(Plan& p, unsigned seed, int number) {
-    std::uint32_t rng = hash_u32(static_cast<std::uint32_t>(seed) ^
+void build_plan(Plan& p, std::uint32_t seed, int number) {
+    std::uint32_t rng = hash_u32(seed ^
                                  (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^
                                  0xB1A3Eu);
     if (rng == 0) rng = 0xB1A3Eu;
@@ -255,6 +255,112 @@ void carve_labyrinth(Sculpt& s, const Plan& p, std::uint32_t& rng) {
 struct NodeInfo {
     bool pylon;
 };
+
+struct ArrivalDrift {
+    int mx;
+    int my;
+    int ux;
+    int uy;
+};
+
+bool in_any_lattice_footprint(int x, int y) {
+    const int wx = wrap_macro(x);
+    const int wy = wrap_macro(y);
+    const int lx = lattice_coord(lattice_axis_of(wx));
+    const int ly = lattice_coord(lattice_axis_of(wy));
+    const int dx = wrap_delta(lx, wx, kDim);
+    const int dy = wrap_delta(ly, wy, kDim);
+    return (dx >= -kFastLobbyR && dx <= kFastLobbyR) &&
+           (dy >= -kFastLobbyR && dy <= kFastLobbyR);
+}
+
+void collect_exterior_air(Sculpt& s, std::vector<std::uint8_t>& extAir) {
+    extAir.assign(static_cast<std::size_t>(kDim) * kDim, 0u);
+    for (int y = 0; y < kDim; ++y) {
+        for (int x = 0; x < kDim; ++x) {
+            if (in_any_lattice_footprint(x, y)) continue;
+            // z=3..5 air distinguishes full-height voids from 2-cell labyrinth pockets
+            if (!s.solid(x, y, 3) && !s.solid(x, y, 4) && !s.solid(x, y, 5))
+                extAir[static_cast<std::size_t>(y) * kDim +
+                       static_cast<std::size_t>(x)] = 1u;
+        }
+    }
+}
+
+void carve_arrival_drifts(Sculpt& s, const std::vector<std::uint8_t>& extAir,
+                          std::vector<ArrivalDrift>& drifts) {
+    static constexpr int kDirs[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    for (int ny = 0; ny < kLatticeDim; ++ny) {
+        for (int nx = 0; nx < kLatticeDim; ++nx) {
+            const int cx = lattice_coord(nx);
+            const int cy = lattice_coord(ny);
+            int bestDir = -1;
+            int bestDist = kDim;
+            for (int dir = 0; dir < 4; ++dir) {
+                const int ux = kDirs[dir][0];
+                const int uy = kDirs[dir][1];
+                // offset +2 clears every 3x3 lift pillar while staying inside the 5x5 lobby ring
+                const int ox = ux != 0 ? cx : cx + 2;
+                const int oy = uy != 0 ? cy : cy + 2;
+                for (int d = 3; d <= kDim - 4; ++d) {
+                    const int px = wrap_macro(ox + ux * d);
+                    const int py = wrap_macro(oy + uy * d);
+                    if (extAir[static_cast<std::size_t>(py) * kDim +
+                               static_cast<std::size_t>(px)] != 0u) {
+                        if (d < bestDist) {
+                            bestDist = d;
+                            bestDir = dir;
+                        }
+                        break;
+                    }
+                }
+            }
+            if (bestDir < 0) continue;
+            const int ux = kDirs[bestDir][0];
+            const int uy = kDirs[bestDir][1];
+            const int ox = ux != 0 ? cx : cx + 2;
+            const int oy = uy != 0 ? cy : cy + 2;
+            for (int d = 2; d < bestDist; ++d) {
+                const int px = ox + ux * d;
+                const int py = oy + uy * d;
+                s.at(px, py, 3) = kCellAir;
+                s.at(px, py, 4) = kCellAir;
+                if (!s.solid(px, py, 2)) s.at(px, py, 2) = kMatConcrete;
+            }
+            drifts.push_back(ArrivalDrift{wrap_macro(ox + ux * bestDist),
+                                          wrap_macro(oy + uy * bestDist),
+                                          ux, uy});
+        }
+    }
+}
+
+void stamp_drift_catwalks(MacroGrid& g, SubField<CellType>& sm, Sculpt& s,
+                          const std::vector<ArrivalDrift>& drifts) {
+    for (const ArrivalDrift& dr : drifts) {
+        for (int z = 3; z <= 4; ++z) {
+            g.clear_cell(dr.mx, dr.my, z);
+            sm.drop_page(macro_index(dr.mx, dr.my, z));
+        }
+        if (s.solid(dr.mx, dr.my, 2)) continue;
+        int span = 0;
+        for (int d = 0; d < 40; ++d) {
+            const int px = dr.mx + dr.ux * d;
+            const int py = dr.my + dr.uy * d;
+            if (s.solid(px, py, 2)) {
+                span = d;
+                break;
+            }
+            if (s.solid(px, py, 3) || s.solid(px, py, 4)) break;
+        }
+        const int deckLen = span > 0 ? span : 2;
+        for (int d = 0; d < deckLen; ++d) {
+            const int px = dr.mx + dr.ux * d;
+            const int py = dr.my + dr.uy * d;
+            if (s.solid(px, py, 2)) break;
+            put_bits(g, sm, px, py, 2, 7, kGrateBars, kMatTread);
+        }
+    }
+}
 
 void sculpt_lattice(Sculpt& s, const Plan& /*p*/, NodeInfo (&nodes)[kLatticeDim][kLatticeDim]) {
     for (int ny = 0; ny < kLatticeDim; ++ny) {
@@ -491,25 +597,24 @@ void stamp_lattice_markers(MacroGrid& g, SubField<CellType>& sm) {
 
 } // namespace
 
-std::uint32_t blame_doorways(int /*number*/, unsigned /*seed*/,
+std::uint32_t blame_doorways(int /*number*/, std::uint32_t /*seed*/,
                              std::vector<Doorway>& /*out*/) {
     return 0;
 }
 
-// THE MODULE'S LAWS — same split as padic ([floor_gen.h], three-step entry).
 void blame_declare_rules(World& world, int /*number*/, const FloorSpec& /*spec*/,
-                         unsigned /*seed*/) {
+                         std::uint32_t /*seed*/) {
     world.subfields().get_or_create<CellType>(kSubMaterialName);
     world.gravity().global = vec3{0.0f, 0.0f, -9.81f};
     world.gravity().regime = kBlameGravity;
 }
 
-void blame_apply_rules(World& world, int /*number*/, const FloorSpec& /*spec*/,
-                       unsigned /*seed*/) {
+void blame_apply_rules(World& /*world*/, int /*number*/, const FloorSpec& /*spec*/,
+                       std::uint32_t /*seed*/) {
 }
 
-void generate_blame_floor(World& world, int number, const FloorSpec& spec,
-                          unsigned seed) {
+void generate_blame_floor(World& world, int number, const FloorSpec& /*spec*/,
+                          std::uint32_t seed) {
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
@@ -519,9 +624,7 @@ void generate_blame_floor(World& world, int number, const FloorSpec& spec,
 
     Plan p;
     build_plan(p, seed, number);
-    // One rng chain per stage family, all hashed off the same pair, so a stage
-    // can be retuned without silently re-rolling every later stage.
-    const std::uint32_t salt = hash_u32(static_cast<std::uint32_t>(seed) ^
+    const std::uint32_t salt = hash_u32(seed ^
                                         (static_cast<std::uint32_t>(number) *
                                          0x51ED270Bu));
     std::uint32_t carveRng = hash_u32(salt ^ 0xCA47Eu);
@@ -538,11 +641,13 @@ void generate_blame_floor(World& world, int number, const FloorSpec& spec,
     std::vector<Roof> roofs;
     sculpt_town(s, p, townRng, roofs);
     carve_labyrinth(s, p, mazeRng);
+    std::vector<std::uint8_t> extAir;
+    collect_exterior_air(s, extAir);
     NodeInfo nodes[kLatticeDim][kLatticeDim];
     sculpt_lattice(s, p, nodes);
+    std::vector<ArrivalDrift> drifts;
+    carve_arrival_drifts(s, extAir, drifts);
 
-    // Far fewer paged cells than padic's per-storey sandwich: pages appear only
-    // where grammar elements share a cell with another material.
     sm.reserve_pages(200000);
     stamp_sculpt(g, sm, s);
 
@@ -550,16 +655,12 @@ void generate_blame_floor(World& world, int number, const FloorSpec& spec,
     stamp_catwalks(g, sm, s, nodes);
     stamp_faces(g, sm, p, faceRng);
     stamp_roofs(g, sm, roofs);
+    stamp_drift_catwalks(g, sm, s, drifts);
     stamp_lattice_markers(g, sm);
-
-    (void)spec.population; // geometry ignores population; the seeder consumes it
 }
 
-std::uint32_t blame_rooms(int number, unsigned seed, FloorRooms& out,
-                          const FloorSpec* spec) {
-    (void)number;
-    (void)seed;
-    (void)spec;
+std::uint32_t blame_rooms(int /*number*/, std::uint32_t /*seed*/,
+                          FloorRooms& out, const FloorSpec* /*spec*/) {
     std::int16_t declared[kVerbCount] = {};
     declared[kVerbShelter] = 10;
     std::uint32_t n = 0;

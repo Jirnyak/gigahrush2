@@ -37,11 +37,17 @@ static_assert(sizeof(NpcHandle) == sizeof(NpcId),
               "FloorModule::candidate became a generation-checked handle IN PLACE: the "
               "two must stay the same width or this struct's layout moves");
 
-// Result of a load: the resident layer, and — only when this load embodied the
-// player (the first ever load, before any player exists) — that new entity.
 struct LoadResult {
     LayerId layer = kInvalidLayer;
-    Entity player = entt::null; // non-null only when this call created the player
+    Entity player = entt::null;
+};
+
+struct StreamerDiagnostics {
+    std::uint32_t slotExhaustions = 0;
+    std::uint32_t duplicateSlotFrees = 0;
+    std::uint32_t invalidModules = 0;
+    std::uint32_t rideRejects = 0;
+    std::uint32_t cabinOverflows = 0;
 };
 
 class FloorStreamer {
@@ -115,9 +121,10 @@ public:
 
     int keep_radius() const { return keepRadius_; }
 
+    const StreamerDiagnostics& diagnostics() const { return diag_; }
+    std::size_t free_slot_count() const { return freeSlots_.size(); }
+
 private:
-    // Population uses a seed offset from the geometry seed so a floor's crowd
-    // layout and its walls don't correlate.
     static constexpr std::uint32_t kPopSeedSalt = 0x51ed270bu;
 
     LayerId alloc_slot();
@@ -137,18 +144,17 @@ private:
                       NpcId& playerId, Entity& outPlayer);
 
     FloorModule modules_[kMaxModules];
-    // Per-module antourage bake (the GHOST half: wire chains for the render
-    // backend; the solid half lives in the grid itself). Same lifetime as nav_.
     std::unique_ptr<AntourageBake> antourage_[kMaxModules];
-    ModuleId next_ = 0; // bump allocator for ModuleId
+    ModuleId next_ = 0;
     std::vector<LayerId> freeSlots_;
     ModuleId prebuildModule_ = kInvalidModule;
     LayerId prebuildSlot_ = kInvalidLayer;
     std::unique_ptr<AntourageBake> prebuildBake_;
-    std::unique_ptr<FloorRooms> prebuildZones_; // тем же порядком, что bake
+    std::unique_ptr<FloorRooms> prebuildZones_;
     float prebuildWorldMs_ = 0.0f;
     int keepRadius_ = 0;
-    std::function<bool(World&, int)> restore_;  // see set_floor_restore
+    StreamerDiagnostics diag_{};
+    std::function<bool(World&, int)> restore_;
 };
 
 } // namespace giga::game
