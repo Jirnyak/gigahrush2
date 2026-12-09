@@ -485,8 +485,8 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
                 zone_of_body(*zones, cx, cy, cz) == plan.room ||
                 (haveTarget && cx == tx && cy == ty && cz == tz)) {
                 ++out.arrived;
-                if (plan.room != room_at(fr, cx, cy, cz))
-                    room_occupant_add(fr, plan.room, -1);
+                if (plan.room == room_at(fr, cx, cy, cz)) ++out.arrivedRoom;
+                else room_occupant_add(fr, plan.room, -1);
                 plan.room = kNoRoom;
                 plan.verb = static_cast<VerbId>(kVerbCount);
                 plan.nextPickAt = stagger();
@@ -575,6 +575,7 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
             st.fail == SteerFail::StepUp ||
             steer_stalled(reg, e, plan.room)) {
             if (st.fail == SteerFail::Edge) ++out.edge;
+            else if (st.fail == SteerFail::NoRoute && myZone == plan.room) ++out.ownZone;
             else if (st.fail == SteerFail::NoRoute) ++out.noRoute;
             else if (st.fail == SteerFail::StepUp) ++out.stepUp;
             else {
@@ -615,9 +616,11 @@ void place_window_add(PlaceWindow& w, const PlaceTick& t) {
     ++w.ticks;
     w.picked += t.picked;
     w.arrived += t.arrived;
+    w.arrivedRoom += t.arrivedRoom;
     w.unreachable += t.unreachable;
     w.noCell += t.noCell;
     w.noRoute += t.noRoute;
+    w.ownZone += t.ownZone;
     w.edge += t.edge;
     w.stepUp += t.stepUp;
     w.stalled += t.stalled;
@@ -633,7 +636,8 @@ void place_window_print(const PlaceWindow& w, std::uint64_t tick, int floor) {
     const auto ull = [](std::uint64_t v) { return static_cast<unsigned long long>(v); };
     std::fprintf(stderr,
                  "[hod] tick=%llu этаж=%d за %llu тиков | выбрано %llu (в 1–2 клетки %llu), "
-                 "дошло %llu (%.1f%%), брошено %llu: нет клетки цели %llu, нет пути %llu, "
+                 "дошло до зоны %llu (%.1f%%), из них в комнате %llu, брошено %llu: нет клетки "
+                 "цели %llu, зона цели под ногами %llu, нет пути %llu, "
                  "край %llu, ступень %llu, застрял %llu (в соседней зоне цели %llu, за 5+ зон "
                  "%llu, цель в 1–2 клетки %llu, в коридоре %llu, тело ближе 1 м %llu)\n",
                  ull(tick), floor, ull(w.ticks), ull(w.picked), ull(w.pickedTight),
@@ -641,7 +645,8 @@ void place_window_print(const PlaceWindow& w, std::uint64_t tick, int floor) {
                  w.picked > 0 ? 100.0 * static_cast<double>(w.arrived) /
                                     static_cast<double>(w.picked)
                               : 0.0,
-                 ull(w.unreachable), ull(w.noCell), ull(w.noRoute), ull(w.edge),
+                 ull(w.arrivedRoom), ull(w.unreachable), ull(w.noCell), ull(w.ownZone),
+                 ull(w.noRoute), ull(w.edge),
                  ull(w.stepUp), ull(w.stalled), ull(w.stallNear), ull(w.stallFar),
                  ull(w.stallTight), ull(w.stallCorridor), ull(w.stallCrowd));
 }
