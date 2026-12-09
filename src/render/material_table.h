@@ -55,29 +55,31 @@ inline constexpr vec3 kMaterial[kMatCount] = {
     {0.700f, 0.320f, 0.080f},  // 36 napalm
     {0.420f, 0.040f, 0.040f},  // 37 flesh
     {0.160f, 0.140f, 0.120f},  // 38 rubber
-    {0.255f, 0.255f, 0.238f},  // 39 rubble_concrete
-    {0.204f, 0.306f, 0.153f},  // 40 rubble_soil
-    {0.306f, 0.255f, 0.187f},  // 41 rubble_slab_tan
-    {0.408f, 0.374f, 0.323f},  // 42 rubble_plaster
-    {0.272f, 0.170f, 0.085f},  // 43 rubble_parquet
-    {0.273f, 0.287f, 0.299f},  // 44 rubble_shop_shutter
-    {0.067f, 0.055f, 0.053f},  // 45 rubble_lino
-    {0.165f, 0.228f, 0.132f},  // 46 rubble_factory_wall
-    {0.279f, 0.147f, 0.076f},  // 47 rubble_tread
-    {0.292f, 0.141f, 0.030f},  // 48 rubble_rust
-    {0.196f, 0.238f, 0.212f},  // 49 rubble_pipe_metal
-    {0.212f, 0.807f, 0.722f},  // 50 rubble_neon_tube
-    {0.527f, 0.595f, 0.612f},  // 51 rubble_glass
-    {0.076f, 0.076f, 0.085f},  // 52 rubble_asphalt
-    {0.289f, 0.306f, 0.323f},  // 53 rubble_door_steel
-    {0.238f, 0.255f, 0.136f},  // 54 rubble_tnt
-    {0.306f, 0.204f, 0.119f},  // 55 rubble_wood
-    {0.289f, 0.255f, 0.221f},  // 56 rubble_fabric
-    {0.697f, 0.697f, 0.663f},  // 57 rubble_ceramic
-    {0.391f, 0.374f, 0.323f},  // 58 rubble_plastic
-    {0.340f, 0.357f, 0.357f},  // 59 rubble_tin
-    {0.357f, 0.034f, 0.034f},  // 60 rubble_flesh
-    {0.136f, 0.119f, 0.102f}   // 61 rubble_rubber
+    {0.780f, 0.600f, 0.480f},  // 39 skin
+    {0.255f, 0.255f, 0.238f},  // 40 rubble_concrete
+    {0.204f, 0.306f, 0.153f},  // 41 rubble_soil
+    {0.306f, 0.255f, 0.187f},  // 42 rubble_slab_tan
+    {0.408f, 0.374f, 0.323f},  // 43 rubble_plaster
+    {0.272f, 0.170f, 0.085f},  // 44 rubble_parquet
+    {0.273f, 0.287f, 0.299f},  // 45 rubble_shop_shutter
+    {0.067f, 0.055f, 0.053f},  // 46 rubble_lino
+    {0.165f, 0.228f, 0.132f},  // 47 rubble_factory_wall
+    {0.279f, 0.147f, 0.076f},  // 48 rubble_tread
+    {0.292f, 0.141f, 0.030f},  // 49 rubble_rust
+    {0.196f, 0.238f, 0.212f},  // 50 rubble_pipe_metal
+    {0.212f, 0.807f, 0.722f},  // 51 rubble_neon_tube
+    {0.527f, 0.595f, 0.612f},  // 52 rubble_glass
+    {0.076f, 0.076f, 0.085f},  // 53 rubble_asphalt
+    {0.289f, 0.306f, 0.323f},  // 54 rubble_door_steel
+    {0.238f, 0.255f, 0.136f},  // 55 rubble_tnt
+    {0.306f, 0.204f, 0.119f},  // 56 rubble_wood
+    {0.289f, 0.255f, 0.221f},  // 57 rubble_fabric
+    {0.697f, 0.697f, 0.663f},  // 58 rubble_ceramic
+    {0.391f, 0.374f, 0.323f},  // 59 rubble_plastic
+    {0.340f, 0.357f, 0.357f},  // 60 rubble_tin
+    {0.357f, 0.034f, 0.034f},  // 61 rubble_flesh
+    {0.136f, 0.119f, 0.102f},  // 62 rubble_rubber
+    {0.663f, 0.510f, 0.408f}   // 63 rubble_skin
 };
 static_assert(sizeof(kMaterial) / sizeof(kMaterial[0]) == kMatCount,
               "one albedo row per material id");
@@ -90,13 +92,36 @@ struct TextureSet {
     const char* roughness;
 };
 inline constexpr TextureSet kTextureSets[] = {
-    {"factory_wall.ktx2", "factory_wall_normal.ktx2", "factory_wall_roughness.ktx2"}                           ,  //  0 factory_wall
-    {"metal_grate_rusty.ktx2", "metal_grate_rusty_normal.ktx2", "metal_grate_rusty_roughness.ktx2"}            ,  //  1 metal_grate_rusty
-    {"painted_metal_shutter.ktx2", "painted_metal_shutter_normal.ktx2", "painted_metal_shutter_roughness.ktx2"},  //  2 painted_metal_shutter
-    {"rubber_tiles.ktx2", "rubber_tiles_normal.ktx2", "rubber_tiles_roughness.ktx2"}                           ,  //  3 rubber_tiles
-    {"rusty_corrugated_iron.ktx2", "rusty_corrugated_iron_normal.ktx2", "rusty_corrugated_iron_roughness.ktx2"},  //  4 rusty_corrugated_iron
-    {"rusty_metal_03.ktx2", "rusty_metal_03_normal.ktx2", "rusty_metal_03_roughness.ktx2"}                        //  5 rusty_metal_03
+    {"factory_wall.ktx2", "factory_wall_normal.ktx2", "factory_wall_roughness.ktx2"}                                                ,  //  0 factory_wall
+    {"metal_grate_rusty.ktx2", "metal_grate_rusty_normal.ktx2", "metal_grate_rusty_roughness.ktx2"}                                 ,  //  1 metal_grate_rusty
+    {"painted_metal_shutter.ktx2", "painted_metal_shutter_normal.ktx2", "painted_metal_shutter_roughness.ktx2"}                     ,  //  2 painted_metal_shutter
+    {"rubber_tiles.ktx2", "rubber_tiles_normal.ktx2", "rubber_tiles_roughness.ktx2"}                                                ,  //  3 rubber_tiles
+    {"rusty_corrugated_iron.ktx2", "rusty_corrugated_iron_normal.ktx2", "rusty_corrugated_iron_roughness.ktx2"}                     ,  //  4 rusty_corrugated_iron
+    {"rusty_metal_03.ktx2", "rusty_metal_03_normal.ktx2", "rusty_metal_03_roughness.ktx2"}                                          ,  //  5 rusty_metal_03
+    {"concrete_panel_soviet.ktx2", "concrete_panel_soviet_normal.ktx2", "concrete_panel_soviet_roughness.ktx2"}                     ,  //  6 concrete_panel_soviet
+    {"plaster_peeling_soviet.ktx2", "plaster_peeling_soviet_normal.ktx2", "plaster_peeling_soviet_roughness.ktx2"}                  ,  //  7 plaster_peeling_soviet
+    {"tile_turquoise_soviet.ktx2", "tile_turquoise_soviet_normal.ktx2", "tile_turquoise_soviet_roughness.ktx2"}                     ,  //  8 tile_turquoise_soviet
+    {"floorboards_ochre_soviet.ktx2", "floorboards_ochre_soviet_normal.ktx2", "floorboards_ochre_soviet_roughness.ktx2"}            ,  //  9 floorboards_ochre_soviet
+    {"brick_soviet_red.ktx2", "brick_soviet_red_normal.ktx2", "brick_soviet_red_roughness.ktx2"}                                    ,  // 10 brick_soviet_red
+    {"glass_wired_grimy.ktx2", "glass_wired_grimy_normal.ktx2", "glass_wired_grimy_roughness.ktx2"}                                 ,  // 11 glass_wired_grimy
+    {"door_hermetic_bunker.ktx2", "door_hermetic_bunker_normal.ktx2", "door_hermetic_bunker_roughness.ktx2"}                        ,  // 12 door_hermetic_bunker
+    {"cloth_vatnik_quilted.ktx2", "cloth_vatnik_quilted_normal.ktx2", "cloth_vatnik_quilted_roughness.ktx2"}                        ,  // 13 cloth_vatnik_quilted
+    {"flesh_samosbor_meat.ktx2", "flesh_samosbor_meat_normal.ktx2", "flesh_samosbor_meat_roughness.ktx2"}                           ,  // 14 flesh_samosbor_meat
+    {"human_skin_pale.ktx2", "human_skin_pale_normal.ktx2", "human_skin_pale_roughness.ktx2"}                                       ,  // 15 human_skin_pale
+    {"asphalt_02.ktx2", "asphalt_02_normal.ktx2", "asphalt_02_roughness.ktx2"}                                                      ,  // 16 asphalt_02
+    {"brown_mud_02.ktx2", "brown_mud_02_normal.ktx2", "brown_mud_02_roughness.ktx2"}                                                ,  // 17 brown_mud_02
+    {"concrete_floor_worn_001.ktx2", "concrete_floor_worn_001_normal.ktx2", "concrete_floor_worn_001_roughness.ktx2"}               ,  // 18 concrete_floor_worn_001
+    {"wood_table_worn.ktx2", "wood_table_worn_normal.ktx2", "wood_table_worn_roughness.ktx2"}                                       ,  // 19 wood_table_worn
+    {"green_metal_rust.ktx2", "green_metal_rust_normal.ktx2", "green_metal_rust_roughness.ktx2"}                                    ,  // 20 green_metal_rust
+    {"blue_metal_plate.ktx2", "blue_metal_plate_normal.ktx2", "blue_metal_plate_roughness.ktx2"}                                    ,  // 21 blue_metal_plate
+    {"wood_peeling_paint_weathered.ktx2", "wood_peeling_paint_weathered_normal.ktx2", "wood_peeling_paint_weathered_roughness.ktx2"},  // 22 wood_peeling_paint_weathered
+    {"painted_concrete_02.ktx2", "painted_concrete_02_normal.ktx2", "painted_concrete_02_roughness.ktx2"}                           ,  // 23 painted_concrete_02
+    {"metal_plate_02.ktx2", "metal_plate_02_normal.ktx2", "metal_plate_02_roughness.ktx2"}                                          ,  // 24 metal_plate_02
+    {"rubberized_track.ktx2", "rubberized_track_normal.ktx2", "rubberized_track_roughness.ktx2"}                                    ,  // 25 rubberized_track
+    {"hessian_230.ktx2", "hessian_230_normal.ktx2", "hessian_230_roughness.ktx2"}                                                   ,  // 26 hessian_230
+    {"terrazzo_tiles.ktx2", "terrazzo_tiles_normal.ktx2", "terrazzo_tiles_roughness.ktx2"}                                          ,  // 27 terrazzo_tiles
+    {"dirty_concrete.ktx2", "dirty_concrete_normal.ktx2", "dirty_concrete_roughness.ktx2"}                                             // 28 dirty_concrete
 };
-inline constexpr int kTextureSetCount = 6;
+inline constexpr int kTextureSetCount = 29;
 
 } // namespace giga
