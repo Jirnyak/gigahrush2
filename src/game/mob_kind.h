@@ -21,7 +21,7 @@ enum class MobKind : std::uint8_t {
     Rebar,
     Matka,
     Idol,
-    Mancobus,
+    Jirnyak,
     Herald,
     Creator,
     Spirit,

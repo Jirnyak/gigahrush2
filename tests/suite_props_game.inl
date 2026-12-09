@@ -1895,7 +1895,7 @@ static void test_corpse_and_loot_are_interactable() {
                     s = ItemSlot{static_cast<ItemId>(1), fillCap};
             const Pickup before = reg.get<Pickup>(hitE);
             // Чужой предмет гарантирует «не достекуется»: айди пикапа ≠ 1 —
-            // иначе тест нем; Boss-лут Mancobus под сидом 99 это держит.
+            // иначе тест нем; Boss-лут Jirnyak под сидом 99 это держит.
             if (before.item != static_cast<ItemId>(1)) {
                 const game::PickupTakeResult pr =
                     game::pickup_take(reg, pool, bus, hitE, pid, 8u);

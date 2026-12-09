@@ -431,7 +431,7 @@
 |---|---|---|---|---|---|
 | `MATKA` | Матка | 900-кг биомасса-спавнер (350 HP): непрерывно рождает приплод. Тактический выбор: прорываться к самой Матке или отступать. | Огонь, гранаты Ф-1, `breach_charge`, ПТРС. Тяжёлое влажное дыхание на весь отсек. | 11, 13 | 300 → **320** |
 | `KHOROVAYA_MATKA` | Хоровая Матка | Старшая форма Матки из Мясного Кармана (420 HP): созывает ограниченные волны приплода многоголосым мокрым хором. | Выжечь гнездо зажигательной дробью/огнемётом; затыкать проёмы `brt2_foam_projector`! Жуткое хоровое мычание. | 13 (босс этажа) | 380 → **420** |
-| `MANCOBUS` | Манкобус | Командирский тяжёлый биомеханический колосс (400 HP, 40 урона, секторный дальний бой на 14 клеток). | Тяжёлые укрытия (не перегородки в 1 субвоксель!), Гаусс/ПТРС, фланговый обход с отрядом S19. Рёв турбины и тяжёлые шаги. | 10, 13, 14 | 400 → **450** |
+| `JIRNYAK` | Жирняк | Командирский тяжёлый биомеханический колосс (400 HP, 40 урона, секторный дальний бой на 14 клеток). | Тяжёлые укрытия (не перегородки в 1 субвоксель!), Гаусс/ПТРС, фланговый обход с отрядом S19. Рёв турбины и тяжёлые шаги. | 10, 13, 14 | 400 → **450** |
 | `HERALD` | Вестник | Предвестник Бездны (250 HP, 30 урона на 16 клеток): потолочный голос, наказывает за любую задержку на открытой линии. **Финальный босс-испытание клиффхэнгера EA (Этаж 14)!** | ПСИ-стабилизатор, постоянная смена укрытий, огонь из нескольких стволов отряда. Эхо голоса с самого потолка. | 14 (босс EA) | 360 → **600** |
 | `CREATOR` | Творец | Финальный пустотный босс (520 HP, 44 урона, `spawn_weight = 0, min_samosbor = 99`). Архитектор Пересборки. | **Заперт до релиза 1.0 (Мясной Горизонт и Финал).** В EA присутствует только через голос на Этаже 14, файлы ЧБ-0 и Индекс ГУСЛ. | 1.0 (после EA) | 10000 → **10000** |
 
@@ -932,10 +932,10 @@ dlg_note_barinov_corpse,read,note:@quest_q_barinov_dogs,,paper_blood,"[ПОЛЕ�
 
 * **Архетип и геометрия:** Циклопический подземный транспортный узел: три параллельных 12-метровых сводчатых тоннеля с рельсовыми путями (`tread` + `pipe_metal`), бетонные платформы, заброшенные релейные будки (`relay_diagram`, `rail_depot_pass`), поворотный круг, топливные баки (`fuel_barrel` целыми батареями!) и вертикальные грузовые колодцы с висячими переходами.
 * **Тороидальный гео-трюк:** **«Замкнутый Перегон»** — главная рельсовая магистраль обходит весь тор по оси $X$ и пересекает на втором уровне перпендикулярную ветку по оси $Y$, образуя 3D-развязку. Из-за огромных прямых дистанций (до 128 м видимости до чёрного тумана!) здесь впервые по-настоящему правят дальнобойные винтовки (`moskvin_rifle`, `tanev_svt40`, `ptrs_liquidator`) и позиционная война со стрелками!
-* **Цветовая и звуковая атмосфера:** Прокопчённый бетон, масляно-чёрный асфальт, ржавые рельсы, редкие оранжевые сигнальные фонари (`rail_signal_lamp`) и пульсирующий свет в релейных. Звуки: гулкое металлическое эхо тоннелей, треск перегруженных реле, тяжёлые шаги `MANCOBUS` и `BETONNIK` в дальних перегонах, скрежет `KOSTOREZ`.
+* **Цветовая и звуковая атмосфера:** Прокопчённый бетон, масляно-чёрный асфальт, ржавые рельсы, редкие оранжевые сигнальные фонари (`rail_signal_lamp`) и пульсирующий свет в релейных. Звуки: гулкое металлическое эхо тоннелей, треск перегруженных реле, тяжёлые шаги `JIRNYAK` и `BETONNIK` в дальних перегонах, скрежет `KOSTOREZ`.
 * **Население и фракции:** `population = 45`, смесь `{Жильцы 0, Ликвидаторы 3, Культисты 1, Научные 1, Дикие 5}` — остатки разгромленной экспедиции ОГЛ, вооружённые до зубов контрабандисты-проводники и одинокие сталкеры-артельщики, удерживающие **Главную Релейную Будку** (`depot_relay_hub` — с проходом по `rail_depot_pass` или взломом).
 * **Станки и экономика:** `Lathe` (3/2000), `Workbench` (3/2000), `Terminal` (4/2000). **Эльдорадо для тяжеловооружённого билда:** именно здесь в армейских ящиках депо и релейных впервые массово встречаются `ammo_belt`, `ammo_harpoon`, `rpl23_lmg`, `p41_heavy_mg`, `g41_grenade_launcher`, `rail_signal_lamp`, `track_diagram_scrap`, `breach_charge`.
-* **Бестиарий и опасности сред:** `hostility = 0.92f`, уровень мобов 5–6. Главные хозяева перегонов: **`MANCOBUS`** (командирский тяжёлый стрелок на поворотном круге!), **`BETONNIK`**, **`BETONOED`**, **`ZAKALENNAYA_ARMATURA`**, **`KOSTOREZ`**, **`TRUBNYY_AVTOMAT`**, **`SAFEGUARD`**, **`SLEPOGLAZ`**, **`ROBOT`**, `SWARM` из вентиляций. **Главная ловушка среды:** в топливном ангаре стоят плотные группы `fuel_barrel` — один шальной выстрел превращает зал в цепной взрыв, сносящий и врагов, и опоры мостиков!
+* **Бестиарий и опасности сред:** `hostility = 0.92f`, уровень мобов 5–6. Главные хозяева перегонов: **`JIRNYAK`** (командирский тяжёлый стрелок на поворотном круге!), **`BETONNIK`**, **`BETONOED`**, **`ZAKALENNAYA_ARMATURA`**, **`KOSTOREZ`**, **`TRUBNYY_AVTOMAT`**, **`SAFEGUARD`**, **`SLEPOGLAZ`**, **`ROBOT`**, `SWARM` из вентиляций. **Главная ловушка среды:** в топливном ангаре стоят плотные группы `fuel_barrel` — один шальной выстрел превращает зал в цепной взрыв, сносящий и врагов, и опоры мостиков!
 * **Замурованные секреты (3 шт.):**
   1. **«Списанный броневагон в тупике №3» (Тир Т2 — `factory_wall` / `concrete`, кувалда):** Рельсы упираются прямо в свежую бетонную стену (подсказка — `track_diagram_scrap` показывает ещё 20 метров пути за стенкой!). *Внутри:* **`rpl23_lmg`**, 200 `ammo_belt`, `armor_heavy`, 1600 ₽ и дневник машиниста.
   2. **«Скрытая релейная диспетчера» (Тир Т3 — `door_steel` или `rail_depot_pass` + `relay_diagram`):** Запертая камера над поворотным кругом. *Внутри:* **`gauss`** (легендарная Гаусс-винтовка! — редчайшая награда EA) или `losyash_rifle`, 10 `ammo_energy`, **`blueprint_t3_folder`**.
@@ -944,7 +944,7 @@ dlg_note_barinov_corpse,read,note:@quest_q_barinov_dogs,,paper_blood,"[ПОЛЕ�
 * **Технический блок:**
   - `FloorKind::Depot`, `kDepotFloorNumber = -10`, `GravityRegime::NegZ`, `kFloorArrivalCoord = 3`.
   - `FloorSpec`: `pop = 45`, `factionMix = {0, 3, 1, 1, 5}`, `hostility = 0.92f`, `wallDevices = {{PropId::ElectricalShield, 6, kNoLight, InteractId::ElectricalShield}, {PropId::Terminal, 4, LightId::Terminal, InteractId::Terminal}}`, `floorDevices = {{PropId::Lathe, 3, kNoLight, InteractId::Lathe}, {PropId::Workbench, 3, kNoLight, InteractId::Workbench}}`, `ceilingLights = {{PropId::FloodLamp, 5, LightId::FloodLamp, kNoInteract}, {PropId::BareBulb, 1, LightId::BareBulb, kNoInteract}}`, `crates = {{ContainerKind::PublicBox, 10}, {ContainerKind::RoomStash, 20}, {ContainerKind::Safe, 25}, {ContainerKind::WeaponCrate, 45}}`.
-  - `MobBand` (Б14): `MANCOBUS`, `BETONNIK`, `BETONOED`, `ZAKALENNAYA_ARMATURA`, `KOSTOREZ`, `TRUBNYY_AVTOMAT`, `SAFEGUARD`, `SLEPOGLAZ`, `ROBOT`, `SWARM`.
+  - `MobBand` (Б14): `JIRNYAK`, `BETONNIK`, `BETONOED`, `ZAKALENNAYA_ARMATURA`, `KOSTOREZ`, `TRUBNYY_AVTOMAT`, `SAFEGUARD`, `SLEPOGLAZ`, `ROBOT`, `SWARM`.
   - `Room::declared`: `depot_relay_hub` (`work: 30, craft: 25`, `kRoomTagHermetic`), путевые ниши (`kRoomTagHermetic`, `shelter: 50`), топливные ангары (`store: 25`, батареи живых `fuel_barrel` `160 кг`!), тоннельные карманы (`kRoomTagMobs`).
   - **`floor-lint`:** все 4 лифта выходят на сухие бетонные платформы; бочки не стоят впритык к `lift_entrance`.
 
@@ -1004,7 +1004,7 @@ dlg_note_barinov_corpse,read,note:@quest_q_barinov_dogs,,paper_blood,"[ПОЛЕ�
 * **Население и фракции:** `population = 12`, смесь `{Жильцы 0, Ликвидаторы 4, Культисты 4, Научные 2, Дикие 2}` — лишь отчаянные одиночки, запертые в уцелевших гермоячейках бункера: тяжело раненый командир штурмовой группы ОГЛ, сумасшедший архивист «ЧБ-0» и жрец-отступник. **Идеальное место для эмпатии или холодного расчёта:** спасёшь зажатых в бункере — они перейдут в `Faction::Own` и пойдут с тобой в лифт на Этаж 14!
 * **Станки и экономика:** 1 аварийный `Terminal` в бункере «ЧБ-0» (`chb0_bunker`) и 1 полевой `LabBench`. Лут здесь — абсолютный топ боевого тира: **`p41_heavy_mg`**, **`chainsaw`**, **`slime_sample_red` ×5**, **`meat_rune` ×3**, **`morphine_ampoule`**, а после §7.2 — **`roks47_flamethrower`**, **`o15_multijet_flamer`**, **`brt2_foam_projector`**.
 * **Бестиарий и опасности сред:** `hostility = 1.00f`, уровень мобов 7–8. **Экстремальный экзамен огненного и штурмового билда!**
-  - **Босс этажа:** **`KHOROVAYA_MATKA`** (420 HP) + охрана из **`BLOOD_PLANT`**, **`BORSHCHEVIK`**, **`SOBRANNYY`**, **`KOSTOREZ`**, **`ZAKALENNAYA_ARMATURA`**, **`BETONOED`**, **`MANCOBUS`**, **`OLGOY`**, **`HEAD_SLUG`**, **`GLUBINNAYA_TEN`**.
+  - **Босс этажа:** **`KHOROVAYA_MATKA`** (420 HP) + охрана из **`BLOOD_PLANT`**, **`BORSHCHEVIK`**, **`SOBRANNYY`**, **`KOSTOREZ`**, **`ZAKALENNAYA_ARMATURA`**, **`BETONOED`**, **`JIRNYAK`**, **`OLGOY`**, **`HEAD_SLUG`**, **`GLUBINNAYA_TEN`**.
   - **Модульная засада:** один из четырёх подъездов к пульту «ЧБ-0» имитирован **`PSEUDOLIFT`** в мясном коконе!
 * **Замурованные секреты (3 шт.):**
   1. **«Желудочная Полость за Мясной Переборкой» (Тир Т2 / Огонь — `meat_flesh`):** Из стены торчит рука в оливковом ОЗК с зажатой рацией. *Внутри:* **`o15_multijet_flamer`** *(§7.2)*, `armor_liquidator`, 3 `burn_gel`, 2 `morphine_ampoule`.
@@ -1015,7 +1015,7 @@ dlg_note_barinov_corpse,read,note:@quest_q_barinov_dogs,,paper_blood,"[ПОЛЕ�
   - `FloorKind::MeatPocket`, `kMeatPocketFloorNumber = -13`, `GravityRegime::NegZ`, `kFloorArrivalCoord = 3`.
   - **Новые контентные строки `data/materials.csv` (`[NEW MAT]`):** `meat_flesh` (`hardness=160, solid`, тёмно-багровая органика) и `mold_red` (`hardness=48, solid, emissive_e3=200`); `blood_blob` и `fuel_barrel` уже в коде!
   - `FloorSpec`: `pop = 12`, `factionMix = {0, 4, 4, 2, 2}`, `hostility = 1.00f`, `wallDevices = {{PropId::ElectricalShield, 4, kNoLight, InteractId::ElectricalShield}, {PropId::Terminal, 2, LightId::Terminal, InteractId::Terminal}}`, `floorDevices = {{PropId::LabBench, 1, kNoLight, InteractId::LabBench}, {PropId::Workbench, 1, kNoLight, InteractId::Workbench}}`, `ceilingLights = {{PropId::FloodLamp, 2, LightId::FloodLamp, kNoInteract}, {PropId::BareBulb, 3, LightId::BareBulb, kNoInteract}}`, `crates = {{ContainerKind::PublicBox, 5}, {ContainerKind::RoomStash, 15}, {ContainerKind::Safe, 35}, {ContainerKind::WeaponCrate, 45}}`.
-  - `MobBand` (Б14): `KHOROVAYA_MATKA`, `BLOOD_PLANT`, `BORSHCHEVIK`, `SOBRANNYY`, `KOSTOREZ`, `ZAKALENNAYA_ARMATURA`, `BETONOED`, `MANCOBUS`, `OLGOY`, `HEAD_SLUG`, `GLUBINNAYA_TEN`.
+  - `MobBand` (Б14): `KHOROVAYA_MATKA`, `BLOOD_PLANT`, `BORSHCHEVIK`, `SOBRANNYY`, `KOSTOREZ`, `ZAKALENNAYA_ARMATURA`, `BETONOED`, `JIRNYAK`, `OLGOY`, `HEAD_SLUG`, `GLUBINNAYA_TEN`.
   - **`floor-lint`:** `chb0_bunker` гарантированно достижим с 2 альтернативных сторон (бой через гнездо Матки ИЛИ пролом мясного обхода!).
 
 ---
@@ -1033,7 +1033,7 @@ dlg_note_barinov_corpse,read,note:@quest_q_barinov_dogs,,paper_blood,"[ПОЛЕ�
 * **Станки и экономика:** 1 центральный **`Terminal` («Корневой Индекс ГУСЛ»)** — после победы над `HERALD` (или скрытного взлома щитков и активации 3 страниц `gusl_index_page`) закрывает линейный финал EA и выдаёт трофейный артефакт-награду (`gauss` / прототип **`gravity_beam_emitter`** *(§7.2)* + уникальный Мастер-ключ «Нулевой Смены» Б20), открывая пост-гейм песочницы!
 * **Бестиарий и опасности сред:** `hostility = 1.00f`, уровень мобов 8. Не толпа, а **элитные, хирургически страшные дуэли**:
   - **Финальный босс EA:** **`HERALD` (Вестник)** (250 HP, 30 урона на 16 клеток, аура `herald_dread`) + 2 охранных **`IDOL`** + фланговый **`SAFEGUARD`** и **`CHERVIE_AVATAR`**.
-  - В белых квартирах-лабиринтах по пути к залу: **`SCULPTURE`**, **`GLUBINNAYA_TEN`**, **`LISHENNYY`**, **`SPIRIT`**, **`LOZHNYY_DUKH`**, **`PARAGRAPH`**, одинокий **`MANCOBUS`** у ворот Зала ГУСЛ.
+  - В белых квартирах-лабиринтах по пути к залу: **`SCULPTURE`**, **`GLUBINNAYA_TEN`**, **`LISHENNYY`**, **`SPIRIT`**, **`LOZHNYY_DUKH`**, **`PARAGRAPH`**, одинокий **`JIRNYAK`** у ворот Зала ГУСЛ.
   - **Три Immersive Sim способа дойти до линейного финала EA:**
     1. *Штурм (Бой / Отряд `Own`):* привезти в лифте свой вооружённый отряд, перестрелять охрану и сбить `HERALD`.
     2. *Ломатель (Разрушение):* вскрыть `breach_charge` технический пол под Залом ГУСЛ, обрушить опоры обоих `IDOL` в бездну тора (S20.5!) и зайти к `HERALD` снизу!
@@ -1046,7 +1046,7 @@ dlg_note_barinov_corpse,read,note:@quest_q_barinov_dogs,,paper_blood,"[ПОЛЕ�
 * **Технический блок:**
   - `FloorKind::WhiteThreshold`, `kWhiteThresholdFloorNumber = -14`, `GravityRegime::NegZ`, `kFloorArrivalCoord = 3`.
   - `FloorSpec`: `pop = 4`, `factionMix = {1, 1, 1, 1, 0}`, `hostility = 1.00f`, `wallDevices = {{PropId::ElectricalShield, 4, kNoLight, InteractId::ElectricalShield}, {PropId::Terminal, 6, LightId::Terminal, InteractId::Terminal}}`, `floorDevices = {}`, `ceilingLights = {{PropId::FloodLamp, 6, LightId::FloodLamp, kNoInteract}}`, `crates = {{ContainerKind::PublicBox, 0}, {ContainerKind::RoomStash, 20}, {ContainerKind::Safe, 50}, {ContainerKind::WeaponCrate, 30}}`.
-  - `MobBand` (Б14): `HERALD`, `IDOL`, `SAFEGUARD`, `CHERVIE_AVATAR`, `SCULPTURE`, `GLUBINNAYA_TEN`, `LISHENNYY`, `SPIRIT`, `LOZHNYY_DUKH`, `PARAGRAPH`, `MANCOBUS`.
+  - `MobBand` (Б14): `HERALD`, `IDOL`, `SAFEGUARD`, `CHERVIE_AVATAR`, `SCULPTURE`, `GLUBINNAYA_TEN`, `LISHENNYY`, `SPIRIT`, `LOZHNYY_DUKH`, `PARAGRAPH`, `JIRNYAK`.
   - `Room::declared`: `gusl_core_room` (`work: 40`), `horizon_15_gate` (алиас для клиффхэнгера), 4 нулевые квартиры-гермы (`kRoomTagHermetic`, `shelter: 60`, `sleep: 20`, `kRoomTagNpcs`), белые лабиринты (`kRoomTagMobs`). `white_threshold_slots` (Б14) ставит `HERALD` и `IDOL` слотами.
   - **`floor-lint`:** все 4 лифта ведут по белым коридорам к центру с обходными маршрутами; разрушение моста не отрезает возврат к лифту (резервная труба/переход снизу).
 
@@ -1298,7 +1298,7 @@ dlg_note_barinov_corpse,read,note:@quest_q_barinov_dogs,,paper_blood,"[ПОЛЕ�
 
 #### `Q17` (`q_depot_eel_pit_and_relay`) — «Трубные Автоматы и Главный Перегон» *(Акт VI | Этаж -10 | `on_giver_death: no_turnin`)*
 * **Точки входа:** выживший путеец у `depot_relay_hub` или записка Б20 `track_diagram_scrap` на его трупе.
-* **Способы решения:** (1) Цепной подрыв батарей `fuel_barrel` (`160 кг` `fuel` → огненный шар по `transitions.csv`!) прямо под `MANCOBUS` и `TRUBNYY_AVTOMAT`; (2) Пролом подрельсовой ямы отбойником/кувалдой и фланговый удар; (3) Снайперская дуэль на 128 м из `moskvin_rifle`/`ptrs_liquidator` (перк `marksman_3`!).
+* **Способы решения:** (1) Цепной подрыв батарей `fuel_barrel` (`160 кг` `fuel` → огненный шар по `transitions.csv`!) прямо под `JIRNYAK` и `TRUBNYY_AVTOMAT`; (2) Пролом подрельсовой ямы отбойником/кувалдой и фланговый удар; (3) Снайперская дуэль на 128 м из `moskvin_rifle`/`ptrs_liquidator` (перк `marksman_3`!).
 * **Условие успеха (Б10):** `zone_clear:depot_turntable` И (передача `relay_diagram` + 2 `fuse` в релейную `depot_relay_hub`).
 * **Награда и последствия:** `+650 XP`, `1600 ₽`, `rail_signal_lamp`, рецепт `terminal_floor_archive_scrap_schemes`, открытие шлюза к Этажу -11.
 

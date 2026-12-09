@@ -39,7 +39,7 @@ static void test_loottable_all() {
         Registry reg;
         const LayerId layer = 0;
         const int floorZ = -26;   // глубокая полоса — стволы в каталоге по карману
-        const std::uint8_t boss = static_cast<std::uint8_t>(MobKind::Mancobus);
+        const std::uint8_t boss = static_cast<std::uint8_t>(MobKind::Jirnyak);
         CHECK(kMobTable[boss].tier == static_cast<std::uint8_t>(MobTier::Boss));
         const std::uint32_t kCorpses = 600u;
         for (std::uint32_t i = 0; i < kCorpses; ++i)

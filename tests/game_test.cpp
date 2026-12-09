@@ -1802,8 +1802,8 @@ static void test_loot_drops_before_the_corpse_is_gone() {
     bt.layer = 0;
     reg.emplace<Transform>(boss, bt);
     reg.emplace<MobRef>(boss,
-                        MobRef{static_cast<std::uint8_t>(MobKind::Mancobus), 1, 5, 5});
-    CHECK(kMobTable[static_cast<std::uint8_t>(MobKind::Mancobus)].tier ==
+                        MobRef{static_cast<std::uint8_t>(MobKind::Jirnyak), 1, 5, 5});
+    CHECK(kMobTable[static_cast<std::uint8_t>(MobKind::Jirnyak)].tier ==
           static_cast<std::uint8_t>(MobTier::Boss));
 
     DamageResult r = apply_damage(reg, pool, boss, 999, DamageChannel::Kinetic,

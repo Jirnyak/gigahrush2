@@ -141,7 +141,7 @@ static void test_rpg_xp_sources() {
     CHECK(xp_for_monster_kill(MobKind::Sborka, 1) == 10);
     CHECK(xp_for_monster_kill(MobKind::Tvar, 1) == 50);
     CHECK(xp_for_monster_kill(MobKind::Betonnik, 1) == 240);
-    CHECK(xp_for_monster_kill(MobKind::Mancobus, 1) == 400);
+    CHECK(xp_for_monster_kill(MobKind::Jirnyak, 1) == 400);
     CHECK(xp_for_monster_kill(MobKind::Creator, 1) == 10000);
 
     // Level scaling: 50 * (1 + 0.22*4) = 50 * 1.88 = 94.
