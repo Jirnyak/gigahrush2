@@ -187,6 +187,69 @@ PRESETS: Dict[str, Dict[str, float]] = {
         "chroma_rough": 0.06,
         "normal_strength": 1.2,
     },
+    "flesh": {
+        "r_min": 0.18,
+        "r_max": 0.48,
+        "r_mean": 0.31,
+        "crevice_boost": 0.12,
+        "detail_weight": 0.14,
+        "chroma_rough": 0.08,
+        "normal_strength": 2.5,
+    },
+    "skin": {
+        "r_min": 0.42,
+        "r_max": 0.65,
+        "r_mean": 0.52,
+        "crevice_boost": 0.08,
+        "detail_weight": 0.08,
+        "chroma_rough": 0.04,
+        "normal_strength": 1.15,
+    },
+    "glass": {
+        "r_min": 0.12,
+        "r_max": 0.66,
+        "r_mean": 0.30,
+        "crevice_boost": 0.30,
+        "detail_weight": 0.14,
+        "chroma_rough": 0.16,
+        "normal_strength": 1.6,
+    },
+    "asphalt": {
+        "r_min": 0.72,
+        "r_max": 0.96,
+        "r_mean": 0.86,
+        "crevice_boost": 0.12,
+        "detail_weight": 0.14,
+        "chroma_rough": 0.04,
+        "normal_strength": 2.3,
+    },
+    "soil": {
+        "r_min": 0.68,
+        "r_max": 0.96,
+        "r_mean": 0.84,
+        "crevice_boost": 0.14,
+        "detail_weight": 0.14,
+        "chroma_rough": 0.06,
+        "normal_strength": 2.5,
+    },
+    "rubber": {
+        "r_min": 0.52,
+        "r_max": 0.84,
+        "r_mean": 0.68,
+        "crevice_boost": 0.16,
+        "detail_weight": 0.10,
+        "chroma_rough": 0.04,
+        "normal_strength": 1.5,
+    },
+    "steel": {
+        "r_min": 0.22,
+        "r_max": 0.78,
+        "r_mean": 0.44,
+        "crevice_boost": 0.22,
+        "detail_weight": 0.14,
+        "chroma_rough": 0.26,
+        "normal_strength": 1.7,
+    },
 }
 
 WINDOWS_KTX_INSTALL_CMD = (
@@ -290,10 +353,11 @@ def measure_seam_metric(arr_f32: np.ndarray) -> Dict[str, float]:
     edge_v = float(np.sqrt(np.mean(dv_edge * dv_edge)))
     edge_rmse = math.sqrt(0.5 * (edge_h * edge_h + edge_v * edge_v))
 
-    # Sample interior step evenly so measurement stays <5 ms at 2048x2048
+    # Sample interior 1-pixel steps across all pixel parities (even->odd and odd->even)
+    # so 2x upsampled textures never bias interior_rmse downward vs the wrap boundary.
     step = max(1, min(a.shape[0], a.shape[1]) // 256)
-    dh_in = a[::step, 1::step] - a[::step, :-1:step]
-    dv_in = a[1::step, ::step] - a[:-1:step, ::step]
+    dh_in = a[::step, 1:] - a[::step, :-1]
+    dv_in = a[1:, ::step] - a[:-1, ::step]
     in_h = float(np.sqrt(np.mean(dh_in * dh_in)))
     in_v = float(np.sqrt(np.mean(dv_in * dv_in)))
     interior_rmse = math.sqrt(0.5 * (in_h * in_h + in_v * in_v))
@@ -405,6 +469,68 @@ def make_seamless_coupled(
         height_out = _variance_preserving_blend(h_det, h_roll, alpha)
 
     return alb_out_srgb, norm_out, rough_out, height_out
+
+
+def roll_to_quiet_edge_coupled(
+    albedo_srgb: np.ndarray,
+    normal_vec: Optional[np.ndarray] = None,
+    roughness_lin: Optional[np.ndarray] = None,
+    height_lin: Optional[np.ndarray] = None,
+) -> Tuple[np.ndarray, Optional[np.ndarray], Optional[np.ndarray], Optional[np.ndarray], Tuple[int, int]]:
+    """Losslessly roll an already-seamless toroidal map set so row/col 0 avoids sharp interior lines."""
+    h, w = albedo_srgb.shape[:2]
+    row_diff = albedo_srgb - np.roll(albedo_srgb, 1, axis=0)
+    col_diff = albedo_srgb - np.roll(albedo_srgb, 1, axis=1)
+    row_energy = np.mean(row_diff * row_diff, axis=(1, 2))
+    col_energy = np.mean(col_diff * col_diff, axis=(0, 2))
+    best_y = int(np.argmin(row_energy))
+    best_x = int(np.argmin(col_energy))
+    sy = (-best_y) % h
+    sx = (-best_x) % w
+    if sy == 0 and sx == 0:
+        return albedo_srgb, normal_vec, roughness_lin, height_lin, (0, 0)
+
+    def _roll(arr: Optional[np.ndarray]) -> Optional[np.ndarray]:
+        if arr is None:
+            return None
+        return np.roll(np.roll(arr, sy, axis=0), sx, axis=1)
+
+    return _roll(albedo_srgb), _roll(normal_vec), _roll(roughness_lin), _roll(height_lin), (sy, sx)  # type: ignore[return-value]
+
+
+def delight_albedo(albedo_srgb: np.ndarray, strength: float) -> np.ndarray:
+    """Gently suppress low-frequency lighting bias and harsh baked shadow troughs in linear light.
+
+    Preserves local micro-contrast, colour ratios, mean linear luminance, and periodic seam tiling.
+    """
+    s = max(0.0, min(1.0, float(strength)))
+    if s <= 1e-4:
+        return albedo_srgb
+
+    h, w = albedo_srgb.shape[:2]
+    dim = float(min(h, w))
+    alb_lin = srgb_to_linear(albedo_srgb)
+    lum = linear_luminance(alb_lin)
+    mean_lum = max(float(lum.mean()), 1e-4)
+
+    # 1. Equalize broad directional lighting / vignetting without touching fine/medium detail
+    lum_lf = gaussian_wrap(lum, max(16.0, dim * 0.06))
+    lf_ratio = np.clip(mean_lum / np.maximum(lum_lf, mean_lum * 0.25), 0.65, 1.55)
+    lf_gain = np.power(lf_ratio, s)
+
+    # 2. Gently lift crushed baked drop shadows (deep local troughs well below local mid-tone)
+    lum_mid = gaussian_wrap(lum, max(6.0, dim * 0.015))
+    deep_drop = np.clip((lum_mid - lum) / np.maximum(lum_mid, 0.05), 0.0, 1.0)
+    dark_gate = np.clip((mean_lum * 0.65 - lum) / max(mean_lum * 0.65, 1e-4), 0.0, 1.0)
+    shadow_lift = 1.0 + 0.35 * s * deep_drop * dark_gate
+
+    gain = (lf_gain * shadow_lift).astype(np.float32)
+    out_lin = alb_lin * gain[..., None]
+
+    # Preserve overall mean linear luminance so material tone stays faithful
+    out_mean = max(float(linear_luminance(out_lin).mean()), 1e-4)
+    out_lin = np.clip(out_lin * (mean_lum / out_mean), 0.0, 1.0)
+    return linear_to_srgb(out_lin)
 
 
 # ----------------------------------------------------------- PBR map synthesis & audit
@@ -608,10 +734,14 @@ def synthesize_roughness_from_albedo(albedo_srgb: np.ndarray, preset_name: str) 
     cmax = alb_lin.max(axis=2)
     cmin = alb_lin.min(axis=2)
     sat = (cmax - cmin) / np.maximum(cmax, 1e-4)
-    if preset_name == "metal":
+    if preset_name in ("metal", "steel"):
         # Warm orange/brown oxide tint boosts roughness strongly
         warmth = np.clip((alb_lin[..., 0] - alb_lin[..., 2]) / np.maximum(cmax, 1e-4), 0.0, 1.0)
         chroma_term = sat * (0.4 + 0.6 * warmth)
+    elif preset_name == "glass":
+        # Grimy/warm dirt patches and dark wire grid are significantly rougher than clean glass panes
+        warmth = np.clip((alb_lin[..., 0] - alb_lin[..., 2]) / np.maximum(cmax, 1e-4), 0.0, 1.0)
+        chroma_term = sat * (0.5 + 0.5 * warmth)
     else:
         chroma_term = sat
 
@@ -1301,6 +1431,13 @@ def encode_map_ktx2(
             psnr_mip0 = compute_psnr_u8(mip_chain[0], dec0)
         writer_id = "gigahrush2 pack_pbr_texture + Python BC7-PCA"
         size = write_bc7_ktx2(out_path, dim, dim, blocks, writer_id, is_unorm=is_unorm)
+        if tools.get("ktx"):
+            vres = subprocess.run([tools["ktx"], "validate", out_path], capture_output=True, text=True)
+            if vres.returncode != 0:
+                raise RuntimeError(
+                    f"ktx validate failed for BC7 {out_path} (rc={vres.returncode}): "
+                    f"{(vres.stderr or vres.stdout).strip()}"
+                )
 
     info, verr = validate_ktx2_structure(out_path, dim, expect_unorm=is_unorm, expect_uastc=use_uastc)
     if verr:
@@ -1414,7 +1551,7 @@ def print_tool_report(tools: Dict[str, Optional[str]]) -> None:
                 "-DKTX_FEATURE_TOOLS=ON -DKTX_FEATURE_WRITE=ON -DBASISU_SUPPORT_ENCODER=ON "
                 "-DKTX_FEATURE_TESTS=OFF -DKTX_FEATURE_DOC=OFF -DKTX_FEATURE_LOADTEST_APPS=OFF "
                 "-DKTX_FEATURE_VK_UPLOAD=OFF -DKTX_FEATURE_GL_UPLOAD=OFF && "
-                'cmake --build "C:\\tools\\ktx-build" --config Release --target ktx'
+                'cmake --build "C:\\tools\\ktx-build" --config Release --target ktxtools'
             )
 
 
@@ -1445,6 +1582,17 @@ def build_arg_parser() -> argparse.ArgumentParser:
         type=float,
         default=0.08,
         help="Seamless border healing width fraction (default: 0.08; 0 disables)",
+    )
+    ap.add_argument(
+        "--delight",
+        type=float,
+        default=0.0,
+        help="Soft albedo de-lighting strength in [0..1] to suppress directional baked shadows (default: 0.0)",
+    )
+    ap.add_argument(
+        "--quiet-edge",
+        action="store_true",
+        help="After seamless healing, losslessly roll coupled maps so row/col 0 avoids sharp structural seams (grout/wire/stitch)",
     )
     ap.add_argument(
         "--derive-normal",
@@ -1500,6 +1648,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         sys.stderr.write(f"pack_pbr_texture: --dim {dim} must be a power of two >= 4\n")
         return 2
 
+    if not (0.0 <= args.delight <= 1.0):
+        sys.stderr.write(f"pack_pbr_texture: --delight {args.delight} must be in [0.0, 1.0]\n")
+        return 2
+
     in_path = args.sheet or args.albedo
     if not os.path.isfile(in_path):
         sys.stderr.write(f"pack_pbr_texture: input file not found: {in_path}\n")
@@ -1544,6 +1696,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             roughness_lin=rough_lin,
             height_lin=height_lin,
         )
+        if args.delight > 0.0:
+            alb_srgb = delight_albedo(alb_srgb, args.delight)
+            print(f"[delight] applied soft de-lighting strength={args.delight:.2f}")
+        if args.quiet_edge and args.seamless_blend > 0.0:
+            alb_srgb, sheet_norm_vec, rough_lin, height_lin, qshift = roll_to_quiet_edge_coupled(
+                alb_srgb, sheet_norm_vec, rough_lin, height_lin
+            )
+            print(f"[quiet-edge] lossless toroidal roll (dy={qshift[0]}, dx={qshift[1]})px")
         seam_after = measure_seam_metric(alb_srgb)
 
         # Build Scharr reference normal from Height + Albedo luminance (now seamlessly tiled)
@@ -1594,6 +1754,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         alb_srgb = np.asarray(alb_im, dtype=np.float32) / 255.0
         seam_before = measure_seam_metric(alb_srgb)
         alb_srgb, _, _, _ = make_seamless_coupled(alb_srgb, args.seamless_blend)
+        if args.delight > 0.0:
+            alb_srgb = delight_albedo(alb_srgb, args.delight)
+            print(f"[delight] applied soft de-lighting strength={args.delight:.2f}")
+        if args.quiet_edge and args.seamless_blend > 0.0:
+            alb_srgb, _, _, _, qshift = roll_to_quiet_edge_coupled(alb_srgb)
+            print(f"[quiet-edge] lossless toroidal roll (dy={qshift[0]}, dx={qshift[1]})px")
         seam_after = measure_seam_metric(alb_srgb)
 
         alb_lum = linear_luminance(srgb_to_linear(alb_srgb))
