@@ -1,9 +1,10 @@
 #include "game/condition.h"
 
 #include "game/chronicle.h"
-#include "game/embody.h"
 #include "game/faction_relations.h"
 #include "game/npc_pool.h"
+#include "game/npc_ref.h"
+#include "game/verb_table.h"
 
 namespace giga::game {
 
@@ -37,7 +38,9 @@ bool faction_answer(const CondCtx& c, const CondAtom& a, Entity who, std::int32_
             return true;
         }
         case CondAtomKind::Deed: {
-            if (v.chron == nullptr || v.body.tick == nullptr) return false;
+            if (v.chron == nullptr || v.body.tick == nullptr || v.body.pool == nullptr ||
+                a.arg >= kVerbCount)
+                return false;
             if (const NpcRef* ref = record_of(v.body, who))
                 out = static_cast<std::int32_t>(chronicle_recent(
                     *v.chron, static_cast<VerbId>(a.arg), *v.body.tick, nullptr,

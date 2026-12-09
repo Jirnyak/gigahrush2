@@ -13,7 +13,7 @@ namespace giga::game {
 
 using PerkId = std::uint8_t;
 inline constexpr PerkId kNoPerk = 0xFF;
-inline constexpr std::size_t kPerkCount = 27;
+inline constexpr std::size_t kPerkCount = 60;
 inline constexpr std::size_t kPerkEffectsMax = 3;
 
 struct PerkDef {
@@ -51,6 +51,39 @@ inline constexpr std::array<PerkDef, kPerkCount> kPerkTable = {{
     PerkDef{{2, 3, kNoEffect}, 23, 2u, 17},  // stalker_2: второй ранг выверенной зачистки (скорость +8% и разброс -15%): требует ловкость 4 и интеллект 4
     PerkDef{{3, 2, kNoEffect}, kNoPerk, 3u, 18},  // guard_veteran_1: опыт караульной службы (разброс -15% и скорость +8%): требует силу 3 и интеллект 3
     PerkDef{{8, kNoEffect, kNoEffect}, kNoPerk, 4u, kNoCond},  // swimmer_1: первый перк с контекстом эффекта: бонус читается только по пояс в воде
+    PerkDef{{8, kNoEffect, kNoEffect}, 26, 3u, kNoCond},  // swimmer_2: второй ранг хода в затопленных пролётах (скорость +25% в воде): доступен при рождении
+    PerkDef{{8, kNoEffect, kNoEffect}, 27, 2u, 8},  // swimmer_3: третий ранг — пробивает стоячий поток по пояс (скорость +25% в воде): требует силу 2
+    PerkDef{{2, kNoEffect, kNoEffect}, kNoPerk, 6u, kNoCond},  // stair_climber_1: выносливый темп по лестничным маршам (скорость +8%): доступен при рождении
+    PerkDef{{2, kNoEffect, kNoEffect}, 29, 4u, kNoCond},  // stair_climber_2: второй ранг ровного шага по пролётам (скорость +8%): доступен при рождении
+    PerkDef{{2, kNoEffect, kNoEffect}, 30, 2u, 9},  // stair_climber_3: третий ранг — ход без сбоя дыхания (скорость +8%): требует силу 4
+    PerkDef{{2, kNoEffect, kNoEffect}, kNoPerk, 5u, kNoCond},  // pipe_walker_1: равновесие на узких коробах и коммуникациях (скорость +8%): доступен при рождении
+    PerkDef{{2, kNoEffect, kNoEffect}, 32, 3u, 1},  // pipe_walker_2: уверенный шаг по мокрым перекрытиям (скорость +8%): требует ловкость 2
+    PerkDef{{3, kNoEffect, kNoEffect}, kNoPerk, 7u, kNoCond},  // trigger_discipline_1: контроль спуска без увода ствола (разброс -15%): доступен при рождении
+    PerkDef{{3, kNoEffect, kNoEffect}, 34, 4u, kNoCond},  // trigger_discipline_2: второй ранг удержания серии в точке (разброс -15%): доступен при рождении
+    PerkDef{{3, kNoEffect, kNoEffect}, 35, 2u, 6},  // trigger_discipline_3: третий ранг — ровный спуск без рывка (разброс -15%): требует ловкость 4
+    PerkDef{{3, kNoEffect, kNoEffect}, kNoPerk, 6u, kNoCond},  // brace_wall_1: опора плечом и локтем в бетонный проём (разброс -15%): доступен при рождении
+    PerkDef{{3, kNoEffect, kNoEffect}, 37, 3u, 8},  // brace_wall_2: жёсткая фиксация корпуса у стены (разброс -15%): требует силу 2
+    PerkDef{{8, kNoEffect, kNoEffect}, kNoPerk, 5u, kNoCond},  // flood_runner_1: привычка к затопленным подвалам (скорость +25% в воде): доступен при рождении
+    PerkDef{{8, kNoEffect, kNoEffect}, 39, 3u, 1},  // flood_runner_2: манёвр в стоячей воде без срыва опоры (скорость +25% в воде): требует ловкость 2
+    PerkDef{{2, kNoEffect, kNoEffect}, 7, 2u, 7},  // corridor_runner_3: третий ранг прохода узких коридоров (скорость +8%): требует ловкость 6
+    PerkDef{{3, kNoEffect, kNoEffect}, 9, 2u, 13},  // calm_breath_3: третий ранг стрельбы на задержке дыхания (разброс -15%): требует интеллект 6
+    PerkDef{{2, kNoEffect, kNoEffect}, 20, 2u, 13},  // route_sense_3: третий ранг сквозного маршрута по стыкам блоков (скорость +8%): требует интеллект 6
+    PerkDef{{3, 2, kNoEffect}, 25, 2u, 9},  // guard_veteran_2: второй ранг караульного опыта (разброс -15% и скорость +8%): требует силу 4
+    PerkDef{{3, 2, kNoEffect}, 44, 1u, 13},  // guard_veteran_3: третий ранг — старшина сектора (разброс -15% и скорость +8%): требует интеллект 6
+    PerkDef{{2, 3, kNoEffect}, 22, 1u, 10},  // storm_trooper_3: третий ранг штурмовой группы (скорость +8% и разброс -15%): требует силу 6
+    PerkDef{{2, 3, kNoEffect}, 24, 1u, 7},  // stalker_3: третий ранг разведчика ярусов (скорость +8% и разброс -15%): требует ловкость 6
+    PerkDef{{8, 3, kNoEffect}, 26, 3u, 16},  // amphibious_scout_1: стрельба и ход в затопленных шлюзах (в воде +25% и разброс -15%): требует ловкость 2 и интеллект 2
+    PerkDef{{8, 3, kNoEffect}, 48, 2u, 17},  // amphibious_scout_2: второй ранг действий в подтопленных блоках (в воде +25% и разброс -15%): требует ловкость 4 и интеллект 4
+    PerkDef{{8, 2, kNoEffect}, 39, 3u, 14},  // siphon_diver_1: рывок сквозь залитый коллектор (в воде +25% и скорость +8%): требует силу 2 и ловкость 2
+    PerkDef{{8, 2, kNoEffect}, 50, 2u, 15},  // siphon_diver_2: второй ранг прорыва по мокрым коллекторам (в воде +25% и скорость +8%): требует силу 4 и ловкость 4
+    PerkDef{{2, kNoEffect, kNoEffect}, kNoPerk, 5u, 16},  // sector_courier_1: быстрая доставка между блоками без заминки (скорость +8%): требует ловкость 2 и интеллект 2
+    PerkDef{{2, kNoEffect, kNoEffect}, 52, 3u, 17},  // sector_courier_2: второй ранг курьерского темпа (скорость +8%): требует ловкость 4 и интеллект 4
+    PerkDef{{3, kNoEffect, kNoEffect}, kNoPerk, 5u, 14},  // flank_shooter_1: перенос огня с шага в сторону (разброс -15%): требует силу 2 и ловкость 2
+    PerkDef{{3, kNoEffect, kNoEffect}, 54, 3u, 15},  // flank_shooter_2: второй ранг фланговой стрельбы (разброс -15%): требует силу 4 и ловкость 4
+    PerkDef{{3, kNoEffect, kNoEffect}, kNoPerk, 4u, 18},  // suppression_line_1: плотный контролируемый огонь на подавление (разброс -15%): требует силу 3 и интеллект 3
+    PerkDef{{3, 2, kNoEffect}, 56, 2u, 12},  // suppression_line_2: смена рубежа под огнём (разброс -15% и скорость +8%): требует интеллект 4
+    PerkDef{{2, 3, kNoEffect}, kNoPerk, 3u, 18},  // breach_point_1: вход в гермопроём первым номером (скорость +8% и разброс -15%): требует силу 3 и интеллект 3
+    PerkDef{{2, 3, kNoEffect}, 58, 2u, 10},  // breach_point_2: второй ранг прорыва гермоотсека (скорость +8% и разброс -15%): требует силу 6
 }};
 
 inline constexpr std::array<const char*, kPerkCount> kPerkIds = {{
@@ -81,6 +114,39 @@ inline constexpr std::array<const char*, kPerkCount> kPerkIds = {{
     "stalker_2",
     "guard_veteran_1",
     "swimmer_1",
+    "swimmer_2",
+    "swimmer_3",
+    "stair_climber_1",
+    "stair_climber_2",
+    "stair_climber_3",
+    "pipe_walker_1",
+    "pipe_walker_2",
+    "trigger_discipline_1",
+    "trigger_discipline_2",
+    "trigger_discipline_3",
+    "brace_wall_1",
+    "brace_wall_2",
+    "flood_runner_1",
+    "flood_runner_2",
+    "corridor_runner_3",
+    "calm_breath_3",
+    "route_sense_3",
+    "guard_veteran_2",
+    "guard_veteran_3",
+    "storm_trooper_3",
+    "stalker_3",
+    "amphibious_scout_1",
+    "amphibious_scout_2",
+    "siphon_diver_1",
+    "siphon_diver_2",
+    "sector_courier_1",
+    "sector_courier_2",
+    "flank_shooter_1",
+    "flank_shooter_2",
+    "suppression_line_1",
+    "suppression_line_2",
+    "breach_point_1",
+    "breach_point_2",
 }};
 
 inline constexpr std::array<const char*, kPerkCount> kPerkNames = {{
@@ -111,6 +177,39 @@ inline constexpr std::array<const char*, kPerkCount> kPerkNames = {{
     "Разведчик ярусов 2",
     "Ветеран секции 1",
     "Пловец 1",
+    "Пловец 2",
+    "Пловец 3",
+    "Маршевый шаг 1",
+    "Маршевый шаг 2",
+    "Маршевый шаг 3",
+    "Ход по трубам 1",
+    "Ход по трубам 2",
+    "Короткая отсечка 1",
+    "Короткая отсечка 2",
+    "Короткая отсечка 3",
+    "Упор в угол 1",
+    "Упор в угол 2",
+    "Подвальный ход 1",
+    "Подвальный ход 2",
+    "Коридорный бегун 3",
+    "Ровное дыхание 3",
+    "Знаток стыков 3",
+    "Ветеран секции 2",
+    "Ветеран секции 3",
+    "Штурмовая выучка 3",
+    "Разведчик ярусов 3",
+    "Шлюзовой стрелок 1",
+    "Шлюзовой стрелок 2",
+    "Коллекторный рывок 1",
+    "Коллекторный рывок 2",
+    "Связной сектора 1",
+    "Связной сектора 2",
+    "Фланговый стрелок 1",
+    "Фланговый стрелок 2",
+    "Огневой рубеж 1",
+    "Огневой рубеж 2",
+    "Первый у гермы 1",
+    "Первый у гермы 2",
 }};
 
 } // namespace giga::game

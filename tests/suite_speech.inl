@@ -1,7 +1,14 @@
 #include "game/speech.h"
 
 #include "game/ai.h"
+#include "game/condition.h"
+#include "game/conversation.h"
+#include "game/craft.h"
+#include "game/deed.h"
+#include "game/desire.h"
 #include "game/embody.h"
+#include "game/faction_relations.h"
+#include "game/item_need.h"
 #include "game/needs.h"
 #include "game/rumour.h"
 #include "game/samosbor.h"
@@ -507,6 +514,176 @@ void test_pool_entry() {
                   "speech and rumour must not turn over on the same clock");
 }
 
+void test_conv_object_k3() {
+    Registry reg;
+    NpcPool pool;
+    pool.init();
+    EventBus bus;
+    bus.init();
+    Desires desires;
+
+    const NpcId actorId = pool.spawn();
+    const Entity actor = reg.create();
+    reg.emplace<Transform>(actor, Transform{vec3{10.0f, 10.0f, 2.0f}, 0});
+    reg.emplace<NpcRef>(actor, NpcRef{actorId, pool.generation(actorId)});
+
+    CondView view;
+    view.body.reg = &reg;
+    view.body.pool = &pool;
+
+    CHECK(conv_interact_shell(InteractId::Crate) == ConvShell::Crate);
+    CHECK(conv_interact_shell(InteractId::Safe) == ConvShell::Crate);
+    CHECK(conv_interact_shell(InteractId::LiftPanel) == ConvShell::Elevator);
+    CHECK(conv_interact_shell(InteractId::CashDesk) == ConvShell::Teller);
+    CHECK(conv_interact_shell(InteractId::Terminal) == ConvShell::Craft);
+    CHECK(conv_interact_shell(InteractId::Workbench) == ConvShell::Craft);
+    CHECK(conv_interact_shell(kNoInteract) == ConvShell::None);
+
+    char line[256] = "";
+    ConvContext cc;
+    cc.cond = &view;
+    cc.reg = &reg;
+    cc.pool = &pool;
+    cc.player = actor;
+    cc.npc = kInvalidNpc;
+    cc.desires = &desires;
+    cc.bus = &bus;
+    cc.tick = 100u;
+    cc.line = line;
+    cc.lineCap = sizeof line;
+
+    ConvState st;
+    CHECK(!conv_enter_object(cc, ObjectRef{}, kNoInteract, 0, st));
+    CHECK(!reg.all_of<CameraTag>(actor));
+    CHECK(conv_enter_object(cc, ObjectRef{}, InteractId::Crate, 0, st));
+    CHECK(st.node == 0 && st.interact == InteractId::Crate);
+
+    ConvOption opts[kConvMaxOptions];
+    const std::size_t nOpts = conv_options(cc, st, opts, kConvMaxOptions);
+    CHECK(nOpts > 0u);
+    std::size_t barterIdx = nOpts;
+    for (std::size_t i = 0; i < nOpts; ++i) {
+        if (opts[i].door == ConvDoor::Barter) {
+            barterIdx = i;
+            break;
+        }
+    }
+    CHECK(barterIdx < nOpts);
+    const ConvStep crateStep = conv_choose(cc, st, barterIdx);
+    CHECK(crateStep.chosen && crateStep.shell == ConvShell::Crate);
+
+    CHECK(conv_enter_object(cc, ObjectRef{}, InteractId::LiftPanel, 0, st));
+    CHECK(conv_choose(cc, st, barterIdx).shell == ConvShell::Elevator);
+    CHECK(conv_enter_object(cc, ObjectRef{}, InteractId::CashDesk, 0, st));
+    CHECK(conv_choose(cc, st, barterIdx).shell == ConvShell::Teller);
+    CHECK(conv_enter_object(cc, ObjectRef{}, InteractId::Terminal, 0, st));
+    CHECK(conv_choose(cc, st, barterIdx).shell == ConvShell::Craft);
+
+    const Entity safeEnt = reg.create();
+    const ItemId keyId = item_of_row(1u);
+    reg.emplace<NeedItem>(safeEnt, NeedItem{keyId});
+    cc.npcBody = safeEnt;
+    CHECK(!conv_enter_object(cc, ObjectRef{}, InteractId::Safe, 0, st));
+    pool.inventory(actorId).slots[0] = ItemSlot{keyId, 1u};
+    CHECK(conv_enter_object(cc, ObjectRef{}, InteractId::Safe, 0, st));
+    CHECK(st.interact == InteractId::Safe);
+
+    cc.npcBody = entt::null;
+    const ObjectRef itemRef{ObjectKind::Item, 0, 0, item_bits(keyId)};
+    CHECK(conv_enter_object(cc, itemRef, kNoInteract, 0, st));
+    CHECK(st.item == keyId);
+}
+
+void test_conv_doors_k4_k5() {
+    Registry reg;
+    NpcPool pool;
+    pool.init();
+    EventBus bus;
+    bus.init();
+    CraftingState craft;
+    craft_init(craft);
+    FactionRelations rel = kBaseFactionMatrix;
+
+    const NpcId actorId = pool.spawn();
+    const NpcId partnerId = pool.spawn();
+    const NpcId thirdId = pool.spawn();
+    pool.faction(actorId) = static_cast<std::uint16_t>(Faction::Citizens);
+    pool.faction(partnerId) = static_cast<std::uint16_t>(Faction::Liquidators);
+    pool.faction(thirdId) = static_cast<std::uint16_t>(Faction::Scientists);
+
+    const Entity actor = reg.create();
+    reg.emplace<Transform>(actor, Transform{vec3{10.0f, 12.0f, 4.0f}, 0});
+    reg.emplace<NpcRef>(actor, NpcRef{actorId, pool.generation(actorId)});
+    const Entity partner = reg.create();
+    reg.emplace<Transform>(partner, Transform{vec3{11.0f, 12.0f, 4.0f}, 0});
+    reg.emplace<NpcRef>(partner, NpcRef{partnerId, pool.generation(partnerId)});
+
+    ConvContext cc;
+    cc.reg = &reg;
+    cc.pool = &pool;
+    cc.player = actor;
+    cc.npcBody = partner;
+    cc.npc = partnerId;
+    cc.bus = &bus;
+    cc.tick = 500u;
+    cc.craft = &craft;
+    cc.relations = &rel;
+    ConvState st;
+
+    CHECK(!conv_door_deed(cc, static_cast<VerbId>(kVerbCount)).published);
+    CHECK(bus.size() == 0u);
+
+    const ConvDeedOutcome d1 = conv_door_deed(cc, kVerbStrike);
+    CHECK(d1.published && d1.verb == kVerbStrike && d1.victim == pool.handle(partnerId));
+    CHECK(bus.size() == 1u && bus.events()[0].type == EventType::Deed);
+    CHECK(deed_verb(bus.events()[0].c) == kVerbStrike &&
+          bus.events()[0].b == pool.handle(partnerId));
+
+    const ConvDeedOutcome d2 = conv_door_deed(cc, kVerbRob, pool.handle(thirdId), 7u);
+    CHECK(d2.published && d2.victim == pool.handle(thirdId) && d2.xp == 7u);
+    CHECK(bus.size() == 2u && deed_verb(bus.events()[1].c) == kVerbRob &&
+          bus.events()[1].b == pool.handle(thirdId));
+
+    ItemId unknownRecipe = kInvalidItem;
+    for (const ItemId id : item_rows()) {
+        if ((craft_recipe(id).flags & kCraftDiscoverable) != 0 && !craft_known(craft, id)) {
+            unknownRecipe = id;
+            break;
+        }
+    }
+    CHECK(unknownRecipe != kInvalidItem);
+    const ConvTeachOutcome t1 = conv_door_teach_recipe(cc, st, unknownRecipe);
+    CHECK(t1.said == TeachRecipeSaid::Learned && t1.learnedCount == 1u &&
+          craft_known(craft, unknownRecipe));
+    CHECK(st.item == unknownRecipe && st.n == 1u);
+    const ConvTeachOutcome t2 = conv_door_teach_recipe(cc, st, unknownRecipe);
+    CHECK(t2.said == TeachRecipeSaid::AlreadyKnown && t2.learnedCount == 0u);
+
+    CHECK(kCraftSourceCount > 1u);
+    const std::uint32_t beforeCount = craft_known_count(craft);
+    const ConvTeachOutcome ts1 = conv_door_teach_source(cc, st, 1u);
+    CHECK(ts1.said == TeachRecipeSaid::Learned && ts1.learnedCount > 0u);
+    CHECK(craft_known_count(craft) == beforeCount + ts1.learnedCount);
+    const ConvTeachOutcome ts2 = conv_door_teach_source(cc, st, 1u);
+    CHECK(ts2.said == TeachRecipeSaid::AlreadyKnown && ts2.learnedCount == 0u);
+
+    cc.craft = nullptr;
+    CHECK(conv_door_teach_recipe(cc, st, unknownRecipe).said == TeachRecipeSaid::NoCraft);
+
+    const std::int8_t baseRel =
+        rel.at(static_cast<std::uint8_t>(Faction::Citizens),
+               static_cast<std::uint8_t>(Faction::Liquidators));
+    const ConvRelationOutcome r1 = conv_door_relation(cc, -15);
+    CHECK(r1.changed && r1.before == baseRel && r1.after == baseRel - 15);
+    CHECK(rel.at(r1.rowA, r1.rowB) == r1.after && rel.at(r1.rowB, r1.rowA) == r1.after);
+    const ConvRelationOutcome r2 = conv_door_relation(cc, 20);
+    CHECK(r2.changed && r2.before == r1.after && r2.after == r1.after + 20);
+
+    pool.faction(partnerId) = static_cast<std::uint16_t>(Faction::Citizens);
+    const ConvRelationOutcome rSelf = conv_door_relation(cc, -30);
+    CHECK(!rSelf.changed && rSelf.before == rSelf.after);
+}
+
 } // namespace speech_t
 
 void test_speech_all() {
@@ -518,4 +695,6 @@ void test_speech_all() {
     speech_t::test_situation_ladder();
     speech_t::test_faction_routing();
     speech_t::test_pool_entry();
+    speech_t::test_conv_object_k3();
+    speech_t::test_conv_doors_k4_k5();
 }
