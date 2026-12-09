@@ -19,18 +19,18 @@ void main() {
     vec2 uv = vUv;
     bool crtOn = (pc.params0.z > 0.5);
 
-    // 1. CRT Tube Curvature (Barrel Distortion)
+    // 1. CRT Tube Curvature (gentle normalized barrel warp, soft corner feather)
+    vec2 cc = uv * 2.0 - 1.0;
+    float edgeMask = 1.0;
     if (crtOn) {
-        vec2 cc = uv * 2.0 - 1.0;
+        float k = pc.params1.x * 0.50;
         float dist = dot(cc, cc);
-        cc = cc * (1.0 + pc.params1.x * dist + pc.params1.x * 0.5 * dist * dist);
+        cc = cc * (1.0 + k * dist) / (1.0 + k);
         uv = (cc + 1.0) * 0.5;
 
-        // Clip pixels falling outside the curved phosphor surface
-        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
-            outColor = vec4(0.0, 0.0, 0.0, 1.0);
-            return;
-        }
+        vec2 outside = max(abs(cc) - vec2(1.0), vec2(0.0));
+        edgeMask = 1.0 - smoothstep(0.0, 0.028, length(outside));
+        uv = clamp(uv, vec2(0.001), vec2(0.999));
     }
 
     // 2. Radial Chromatic Aberration
@@ -78,8 +78,8 @@ void main() {
     float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
 
     if (crtOn) {
-        // Dynamic Scanlines: crisp, subtle scanlines that naturally bleed across bright phosphors
-        float scanlineDepth = pc.params1.y * clamp(1.0 - lum * 0.75, 0.05, 0.45);
+        // Dynamic Scanlines: crisp, subtle scanlines without crushing dark shadows
+        float scanlineDepth = pc.params1.y * clamp(1.0 - lum * 0.65, 0.08, 0.30);
         float scan = 1.0 - scanlineDepth * (0.5 + 0.5 * sin(gl_FragCoord.y * 3.14159265));
         col *= scan;
 
@@ -88,19 +88,17 @@ void main() {
         vec3 triadMask = (triadX < 1.0) ? vec3(1.03, 0.98, 0.98) : ((triadX < 2.0) ? vec3(0.98, 1.03, 0.98) : vec3(0.98, 0.98, 1.03));
         col *= triadMask;
 
-        // Radial Tube Vignette
-        vec2 vigUv = uv * (1.0 - uv);
-        float vigBase = max(16.0 * vigUv.x * vigUv.y, 0.0);
-        float vig = (pc.params1.z > 0.0)
-                        ? ((vigBase > 1e-6) ? clamp(pow(vigBase, pc.params1.z), 0.0, 1.0) : 0.0)
-                        : 1.0;
-        col *= vig;
+        // Smooth Elliptical Tube Vignette (frames edges gently, never clips to black)
+        float vigStrength = clamp(pc.params1.z * 0.70, 0.0, 0.45);
+        float r2 = dot(cc, cc) * 0.5;
+        float vig = 1.0 - vigStrength * smoothstep(0.22, 1.15, r2);
+        col *= vig * edgeMask;
 
         // Luminance-Modulated Phosphor Green Wash (preserves pitch black in shadows)
         vec3 phosphorTint = vec3(0.349, 0.949, 0.400);
         float washLum = clamp(lum, 0.0, 1.0);
         float washFactor = (washLum > 1e-6) ? pow(washLum, 0.8) : 0.0;
-        col += phosphorTint * (pc.params1.w * washFactor * 0.5);
+        col += phosphorTint * (pc.params1.w * washFactor * 0.5) * edgeMask;
     }
 
     outColor = vec4(clamp(col, 0.0, 1.0), 1.0);

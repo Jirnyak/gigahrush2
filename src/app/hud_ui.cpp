@@ -67,7 +67,7 @@ void draw_health(const HudContext& c) {
     if (hp <= 0)
         ImGui::TextColored(kDanger, "МЁРТВ");
     else
-        ImGui::TextColored(frac <= 0.25f ? kAmber : kPhosphor, "HP %d/%d",
+        ImGui::TextColored(frac <= 0.25f ? kAmber : kPhosphor, "ЗДР %d/%d",
                            hp, mx);
 }
 
@@ -194,7 +194,9 @@ void draw_status(const HudContext& c) {
     }
 }
 
-bool interact_live(const HudContext& c) { return c.interactPrompt != nullptr; }
+bool interact_live(const HudContext& c) {
+    return c.interactPrompt != nullptr && c.interactPrompt[0] != '\0';
+}
 
 void draw_interact(const HudContext& c) {
     const float maxW = std::max(200.0f, ImGui::GetIO().DisplaySize.x * 0.55f);
@@ -216,7 +218,8 @@ const game::ActWindow* deed_window(const HudContext& c) {
 }
 
 bool deed_live(const HudContext& c) {
-    return c.deedNote != nullptr || deed_window(c) != nullptr;
+    return (c.deedNote != nullptr && c.deedNote[0] != '\0') ||
+           deed_window(c) != nullptr;
 }
 
 void draw_deed(const HudContext& c) {
@@ -236,7 +239,7 @@ void draw_deed(const HudContext& c) {
             static_cast<double>(rem) *
                 static_cast<double>(giga::kSimStepMs) * 0.001);
     }
-    if (c.deedNote) {
+    if (c.deedNote && c.deedNote[0]) {
         const float maxW = std::min(520.0f, std::max(200.0f, ImGui::GetIO().DisplaySize.x * 0.55f));
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + maxW);
         ImGui::TextColored(kDim, "%s", c.deedNote);
@@ -245,7 +248,7 @@ void draw_deed(const HudContext& c) {
 }
 
 bool alerts_live(const HudContext& c) {
-    if (c.samosbor && game::samosbor_beat(*c.samosbor) != game::SamosborBeat::None)
+    if (c.samosbor && game::samosbor_alarm(*c.samosbor).on)
         return true;
     return c.needsTick && c.needsTick->failed != 0;
 }
@@ -262,7 +265,7 @@ void draw_alerts(const HudContext& c) {
         }
     }
     if (c.needsTick && c.needsTick->failed != 0)
-        ImGui::TextColored(kDanger, "ИСТОЩЕНИЕ: ТЕЛО ТЕРЯЕТ HP");
+        ImGui::TextColored(kDanger, "ИСТОЩЕНИЕ: ПОТЕРЯ ЗДОРОВЬЯ");
     ImGui::PopTextWrapPos();
 }
 

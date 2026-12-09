@@ -393,9 +393,58 @@ bool finite_vec3(const vec3& v) {
     return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
 }
 
+bool valid_world_pos(const vec3& v) {
+    constexpr float kMaxCoord = kWorldExtent * 4.0f;
+    return finite_vec3(v) && std::fabs(v.x) <= kMaxCoord &&
+           std::fabs(v.y) <= kMaxCoord && std::fabs(v.z) <= kMaxCoord;
+}
+
+bool valid_half_extents(const vec3& h) {
+    return finite_vec3(h) && h.x > 0.0f && h.y > 0.0f && h.z > 0.0f &&
+           h.x <= 32.0f && h.y <= 32.0f && h.z <= 32.0f;
+}
+
+bool valid_colour(const vec3& c) {
+    return finite_vec3(c) && std::fabs(c.x) <= 100.0f &&
+           std::fabs(c.y) <= 100.0f && std::fabs(c.z) <= 100.0f;
+}
+
 bool finite_quat(const quat& q) {
     return std::isfinite(q.x) && std::isfinite(q.y) && std::isfinite(q.z) &&
            std::isfinite(q.w);
+}
+
+bool sanitize_quat(const quat& q, quat& out) {
+    if (!finite_quat(q)) {
+        out = quat{};
+        return false;
+    }
+    const double dx = static_cast<double>(q.x);
+    const double dy = static_cast<double>(q.y);
+    const double dz = static_cast<double>(q.z);
+    const double dw = static_cast<double>(q.w);
+    const double n2 = dx * dx + dy * dy + dz * dz + dw * dw;
+    if (!std::isfinite(n2) || n2 < 0.25 || n2 > 4.0) {
+        out = quat{};
+        return false;
+    }
+    if (std::fabs(n2 - 1.0) <= 1e-3) {
+        out = q;
+        return true;
+    }
+    const double inv = 1.0 / std::sqrt(n2);
+    out = quat{static_cast<float>(dx * inv), static_cast<float>(dy * inv),
+               static_cast<float>(dz * inv), static_cast<float>(dw * inv)};
+    return true;
+}
+
+std::uint8_t safe_macro_coord(float v) {
+    if (!std::isfinite(v)) return 0u;
+    if (v < -1048576.0f || v > 1048576.0f) {
+        v = std::fmod(v, kWorldExtent);
+        if (!std::isfinite(v)) return 0u;
+    }
+    return static_cast<std::uint8_t>(wrap_macro(static_cast<int>(v / kCellSize)));
 }
 
 bool valid_anchor_bounds(const SubVoxelAnchor& a) {
@@ -560,14 +609,18 @@ void remap_inventory(Inventory& inv, const std::vector<std::uint16_t>& remap) {
     }
 }
 
-void remap_pool_blob(std::vector<std::uint8_t>& blob,
-                     const std::vector<std::uint16_t>& remap) {
-    constexpr std::size_t kPoolHeadWire = 10u;
-    constexpr std::size_t kRpgRowWire = 4u + 2u + 1u + 1u + kAttrCount + kPerkWords * 4u;
-    constexpr std::size_t kPoolInvOff = (18u + kRpgRowWire + 4u) + (6u * 4u + 1u);
-    constexpr std::size_t kPoolRowWire = kPoolInvOff + kInventoryWire;
-    static_assert(kPoolInvOff == 79u && kPoolRowWire == 591u);
-    if (blob.size() < kPoolHeadWire) return;
+constexpr std::size_t kPoolHeadWire = 10u;
+constexpr std::size_t kPoolRpgRowWire =
+    4u + 2u + 1u + 1u + kAttrCount + kPerkWords * 4u;
+constexpr std::size_t kPoolNeedsOff = 18u + kPoolRpgRowWire + 4u;
+constexpr std::size_t kPoolInvOff = kPoolNeedsOff + kNeedsWire;
+constexpr std::size_t kPoolRowWire = kPoolInvOff + kInventoryWire;
+static_assert(kPoolNeedsOff == 54u && kPoolInvOff == 79u &&
+              kPoolRowWire == 591u);
+
+bool parse_pool_blob_header(const std::vector<std::uint8_t>& blob,
+                            std::uint32_t& countOut, std::size_t& strideOut) {
+    if (blob.size() < kPoolHeadWire) return false;
     Reader hr(blob.data(), kPoolHeadWire);
     std::uint32_t count = 0u, recycled = 0u;
     std::uint8_t recycle = 0u, names = 0u;
@@ -576,12 +629,30 @@ void remap_pool_blob(std::vector<std::uint8_t>& blob,
     hr.u8(recycle);
     hr.u8(names);
     (void)recycled;
-    (void)recycle;
-    if (count > kNpcPoolSize || names > 1u) return;
+    if (!hr.ok() || count > kNpcPoolSize || recycle > 1u || names > 1u)
+        return false;
     const std::size_t stride =
         kPoolRowWire + (names ? 2u * static_cast<std::size_t>(kNameLen) : 0u);
-    if (blob.size() != kPoolHeadWire + static_cast<std::size_t>(count) * stride)
-        return;
+    const std::size_t body = blob.size() - kPoolHeadWire;
+    if (body % stride != 0u || body / stride != static_cast<std::size_t>(count))
+        return false;
+    countOut = count;
+    strideOut = stride;
+    return true;
+}
+
+bool validate_pool_blob(const std::vector<std::uint8_t>& blob) {
+    if (blob.empty()) return true;
+    std::uint32_t count = 0u;
+    std::size_t stride = 0u;
+    return parse_pool_blob_header(blob, count, stride);
+}
+
+void remap_pool_blob(std::vector<std::uint8_t>& blob,
+                     const std::vector<std::uint16_t>& remap) {
+    std::uint32_t count = 0u;
+    std::size_t stride = 0u;
+    if (!parse_pool_blob_header(blob, count, stride)) return;
     std::uint32_t remapped = 0u, cleared = 0u;
     for (std::uint32_t i = 0; i < count; ++i) {
         const std::size_t invBase =
@@ -619,6 +690,78 @@ void remap_pool_blob(std::vector<std::uint8_t>& blob,
                      "[save] poolBlob inventory remapped %u slots, cleared %u removed\n",
                      static_cast<unsigned>(remapped),
                      static_cast<unsigned>(cleared));
+    }
+}
+
+void sanitize_pool_blob(std::vector<std::uint8_t>& blob) {
+    if (blob.empty()) return;
+    std::uint32_t count = 0u;
+    std::size_t stride = 0u;
+    if (!parse_pool_blob_header(blob, count, stride)) return;
+    std::uint32_t badNeeds = 0u;
+    std::uint32_t badSlots = 0u;
+    for (std::uint32_t i = 0; i < count; ++i) {
+        const std::size_t rowBase =
+            kPoolHeadWire + static_cast<std::size_t>(i) * stride;
+        const std::size_t needsBase = rowBase + kPoolNeedsOff;
+        for (std::size_t f = 0; f < 6u; ++f) {
+            const std::size_t fOff = needsBase + f * 4u;
+            const std::uint32_t bits =
+                static_cast<std::uint32_t>(blob[fOff + 0]) |
+                (static_cast<std::uint32_t>(blob[fOff + 1]) << 8) |
+                (static_cast<std::uint32_t>(blob[fOff + 2]) << 16) |
+                (static_cast<std::uint32_t>(blob[fOff + 3]) << 24);
+            float fv = 0.0f;
+            std::memcpy(&fv, &bits, sizeof(fv));
+            if (!std::isfinite(fv)) {
+                blob[fOff + 0] = 0u;
+                blob[fOff + 1] = 0u;
+                blob[fOff + 2] = 0u;
+                blob[fOff + 3] = 0u;
+                ++badNeeds;
+            }
+        }
+        blob[needsBase + 24u] = blob[needsBase + 24u] ? 1u : 0u;
+        const std::size_t invBase = rowBase + kPoolInvOff;
+        for (int s = 0; s < kInvSlots; ++s) {
+            const std::size_t off =
+                invBase + static_cast<std::size_t>(s) * kItemSlotWire;
+            const std::uint32_t raw =
+                static_cast<std::uint32_t>(blob[off + 0]) |
+                (static_cast<std::uint32_t>(blob[off + 1]) << 8) |
+                (static_cast<std::uint32_t>(blob[off + 2]) << 16) |
+                (static_cast<std::uint32_t>(blob[off + 3]) << 24);
+            const std::uint16_t cnt = static_cast<std::uint16_t>(
+                static_cast<std::uint32_t>(blob[off + 4]) |
+                (static_cast<std::uint32_t>(blob[off + 5]) << 8));
+            if (raw == 0u) {
+                if (cnt != 0u) {
+                    blob[off + 4] = 0u;
+                    blob[off + 5] = 0u;
+                    blob[off + 6] = static_cast<std::uint8_t>(kChargeNew & 0xFFu);
+                    blob[off + 7] = static_cast<std::uint8_t>((kChargeNew >> 8) & 0xFFu);
+                    ++badSlots;
+                }
+                continue;
+            }
+            if (!item_valid(static_cast<ItemId>(raw)) || cnt == 0u) {
+                blob[off + 0] = 0u;
+                blob[off + 1] = 0u;
+                blob[off + 2] = 0u;
+                blob[off + 3] = 0u;
+                blob[off + 4] = 0u;
+                blob[off + 5] = 0u;
+                blob[off + 6] = static_cast<std::uint8_t>(kChargeNew & 0xFFu);
+                blob[off + 7] = static_cast<std::uint8_t>((kChargeNew >> 8) & 0xFFu);
+                ++badSlots;
+            }
+        }
+    }
+    if (badNeeds > 0u || badSlots > 0u) {
+        std::fprintf(stderr,
+                     "[save] poolBlob sanitized %u non-finite needs, %u invalid slots\n",
+                     static_cast<unsigned>(badNeeds),
+                     static_cast<unsigned>(badSlots));
     }
 }
 
@@ -901,9 +1044,10 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
             if ((oldKnown[oldBit >> 6] & (1ull << (oldBit & 63u))) == 0ull)
                 continue;
             const std::uint16_t newRow = itemRemap[oldRow];
-            if (newRow == 0u || newRow > kItemCount) continue;
+            if (newRow == 0u || newRow > kCraftRecipeCount) continue;
             const std::size_t newBit = static_cast<std::size_t>(newRow - 1u);
-            tmp.craft.known[newBit >> 6] |= (1ull << (newBit & 63u));
+            if ((newBit >> 6) < kCraftKnownWords)
+                tmp.craft.known[newBit >> 6] |= (1ull << (newBit & 63u));
         }
     }
     r.u8(tmp.hasRanged);
@@ -920,6 +1064,8 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         r.skip(static_cast<std::size_t>(h.macroBytes));
         if (!r.ok()) return fail(SaveError::TooShort);
         tmp.poolBlob.assign(pool, pool + h.poolBytes);
+        if (!validate_pool_blob(tmp.poolBlob))
+            return fail(SaveError::SizeMismatch);
         tmp.macroBlob.assign(macro, macro + h.macroBytes);
         for (std::size_t i = 0; i < kFactionWire; ++i) {
             std::uint8_t b = 0;
@@ -1006,6 +1152,7 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         remap_pool_blob(tmp.poolBlob, itemRemap);
     }
 
+    sanitize_pool_blob(tmp.poolBlob);
     sanitize_needs(tmp.player.clock);
     tmp.player.clock.seeded = tmp.player.clock.seeded ? 1u : 0u;
     tmp.hasRanged = tmp.hasRanged ? 1u : 0u;
@@ -1033,22 +1180,29 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     }
     for (std::size_t i = 0; i < kActSlotCount; ++i) {
         ActWindow& w = tmp.acting.slot[i];
-        if (w.durTicks != 0u && w.action >= kActionCount) {
-            std::fprintf(stderr,
-                         "[save] acting.slot[%zu]: invalid action %u — cleared\n",
-                         i, static_cast<unsigned>(w.action));
-            w = {};
-            continue;
-        }
-        if (w.durTicks != 0u && w.applied == 0u && act_is_flow(w) &&
-            w.applyTicks >= w.durTicks) {
-            std::fprintf(stderr,
-                         "[save] acting.slot[%zu]: flow without room (apply %u >= dur %u) — "
-                         "cleared\n",
-                         i, static_cast<unsigned>(w.applyTicks),
-                         static_cast<unsigned>(w.durTicks));
-            w = {};
-            continue;
+        if (w.durTicks == 0u) {
+            if (w.action >= kActionCount) {
+                w = {};
+                continue;
+            }
+        } else {
+            if (w.action >= kActionCount) {
+                std::fprintf(stderr,
+                             "[save] acting.slot[%zu]: invalid action %u — cleared\n",
+                             i, static_cast<unsigned>(w.action));
+                w = {};
+                continue;
+            }
+            if (w.applyTicks > w.durTicks ||
+                (w.applied == 0u && act_is_flow(w) && w.applyTicks >= w.durTicks)) {
+                std::fprintf(stderr,
+                             "[save] acting.slot[%zu]: flow without room (apply %u >= dur %u) — "
+                             "cleared\n",
+                             i, static_cast<unsigned>(w.applyTicks),
+                             static_cast<unsigned>(w.durTicks));
+                w = {};
+                continue;
+            }
         }
         if (w.item != kInvalidItem && !item_valid(w.item)) {
             std::fprintf(stderr,
@@ -1096,11 +1250,10 @@ std::size_t spawn_debris_records(Registry& reg, LayerId layer, int floorNumber,
     for (std::size_t i = 0; i < n; ++i) {
         const DebrisRecord& rec = recs[i];
         if (rec.floor != f) continue;
-        if (!finite_vec3(rec.pos) || !finite_vec3(rec.half) ||
-            !finite_vec3(rec.colour) || !std::isfinite(rec.massKg) ||
+        if (!valid_world_pos(rec.pos) || !valid_half_extents(rec.half) ||
+            !valid_colour(rec.colour) || !std::isfinite(rec.massKg) ||
             !std::isfinite(rec.restitution) || !std::isfinite(rec.friction) ||
-            rec.half.x <= 0.0f || rec.half.y <= 0.0f || rec.half.z <= 0.0f ||
-            rec.massKg <= 0.0f) {
+            rec.massKg <= 0.0f || rec.massKg > 1e6f) {
             std::fprintf(stderr,
                          "[save] spawn_debris_records[%zu]: invalid geometry/mass — skipped\n",
                          i);
@@ -1143,9 +1296,8 @@ std::size_t spawn_corpse_records(Registry& reg, LayerId layer, int floorNumber,
     for (std::size_t i = 0; i < n; ++i) {
         const CorpseRecord& rec = recs[i];
         if (rec.floor != f) continue;
-        if (!finite_vec3(rec.pos) || !finite_vec3(rec.half) ||
-            !finite_vec3(rec.colour) || rec.half.x <= 0.0f ||
-            rec.half.y <= 0.0f || rec.half.z <= 0.0f) {
+        if (!valid_world_pos(rec.pos) || !valid_half_extents(rec.half) ||
+            !valid_colour(rec.colour)) {
             std::fprintf(stderr,
                          "[save] spawn_corpse_records[%zu]: invalid pos/half — skipped\n",
                          i);
@@ -1334,7 +1486,7 @@ std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
     std::size_t made = 0;
     for (std::size_t i = 0; i < n; ++i) {
         const PropRecord& rec = recs[i];
-        if (!finite_vec3(rec.pos)) {
+        if (!valid_world_pos(rec.pos)) {
             std::fprintf(stderr,
                          "[save] spawn_prop_records[%zu]: non-finite pos — skipped\n",
                          i);
@@ -1398,13 +1550,12 @@ std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
                              static_cast<unsigned>(kLightCount));
             }
         }
-        const float qLen2 = rec.q.x * rec.q.x + rec.q.y * rec.q.y +
-                            rec.q.z * rec.q.z + rec.q.w * rec.q.w;
-        const bool qValid = finite_quat(rec.q) && qLen2 > 0.5f;
+        quat cleanQ{};
+        const bool qValid = sanitize_quat(rec.q, cleanQ);
         if (PropMesh* pm = reg.try_get<PropMesh>(e)) {
             // attach_prop_light вклеил мерцание из таблицы, но запись хранит точное поле
             pm->flags = rec.meshFlags;
-            if (qValid) pm->q = rec.q;
+            if (qValid) pm->q = cleanQ;
         }
         if (rec.flags & kPropRecInactive)
             if (Interactable* ia = reg.try_get<Interactable>(e))
@@ -1428,7 +1579,7 @@ std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
                                   !anchorValid || !anchor_alive(world, anchor);
         if (shouldDetach) prop_detach(reg, e, bus);
         if ((rec.flags & kPropRecDetached) && qValid)
-            if (RigidBody* rb = reg.try_get<RigidBody>(e)) rb->q = rec.q;
+            if (RigidBody* rb = reg.try_get<RigidBody>(e)) rb->q = cleanQ;
     }
     return made;
 }
@@ -1444,14 +1595,21 @@ std::size_t spawn_pickup_records(Registry& reg, LayerId layer,
     std::size_t made = 0;
     for (std::size_t i = 0; i < n; ++i) {
         const PickupRecord& rec = recs[i];
-        if (!finite_vec3(rec.pos) || rec.count == 0u) {
+        if (!valid_world_pos(rec.pos) || rec.count == 0u) {
             std::fprintf(stderr,
                          "[save] spawn_pickup_records[%zu]: invalid pos or zero count — skipped\n",
                          i);
             continue;
         }
+        quat cleanQ{};
+        if (!sanitize_quat(rec.q, cleanQ)) {
+            std::fprintf(stderr,
+                         "[save] spawn_pickup_records[%zu]: invalid quat — reset to identity\n",
+                         i);
+            cleanQ = quat{};
+        }
         if (spawn_pickup(reg, layer, rec.pos, rec.item,
-                         rec.count, rec.charge, rec.q) != entt::null)
+                         rec.count, rec.charge, cleanQ) != entt::null)
             ++made;
     }
     return made;
@@ -1481,9 +1639,9 @@ static_assert(kEmbodyCellSize == kCellSize,
 
 void macro_cell_of(const vec3& pos, std::uint8_t& cx, std::uint8_t& cy,
                    std::uint8_t& cz) {
-    cx = static_cast<std::uint8_t>(wrap_macro(static_cast<int>(pos.x / kCellSize)));
-    cy = static_cast<std::uint8_t>(wrap_macro(static_cast<int>(pos.y / kCellSize)));
-    cz = static_cast<std::uint8_t>(wrap_macro(static_cast<int>(pos.z / kCellSize)));
+    cx = safe_macro_coord(pos.x);
+    cy = safe_macro_coord(pos.y);
+    cz = safe_macro_coord(pos.z);
 }
 
 vec3 macro_cell_centre(std::uint8_t cx, std::uint8_t cy, std::uint8_t cz) {
@@ -2453,7 +2611,6 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
                      std::int32_t* floorOut, SaveError* err,
                      const FloorModuleKey* expect, FloorEntityState* entsOut) {
     if (err) *err = SaveError::None;
-    if (entsOut) *entsOut = FloorEntityState{};
     auto fail = [err](SaveError e) {
         if (err) *err = e;
         return false;

@@ -5,9 +5,11 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <limits>
 #include <memory>
 #include <string>
+#include <system_error>
 #include <thread>
 #include <type_traits>
 #include <utility>
@@ -29,6 +31,7 @@
 #include "game/npc_pool.h"
 #include "game/prop_system.h"
 #include "game/rebake.h"
+#include "game/run_cycle.h"
 #include "game/save.h"
 #include "game/craft.h"
 #include "game/rpg.h"
@@ -2964,6 +2967,537 @@ void rebake_cancel_and_light_bake_cancel_gates() {
     }
 }
 
+void wave46_schema_and_content_round_trip() {
+    CHECK(kItemCount == 449u);
+    CHECK(kPropCount == 51u);
+    CHECK(kEffectCount == 40u);
+    CHECK(giga::kMatCount == 64u);
+    CHECK(giga::kMatSkin == 39u);
+    CHECK(module_gen_version(FloorKind::Padic) == 4u &&
+          module_gen_version(FloorKind::Khrushi) == 4u &&
+          module_gen_version(FloorKind::Blame) == 5u);
+
+    const ItemId breachItem = item_by_string("breach_charge");
+    CHECK(item_valid(breachItem));
+
+    std::size_t psiCalmIdx = kEffectCount;
+    for (std::size_t i = 0; i < kEffectCount; ++i) {
+        if (std::strcmp(kEffectIds[i], "psi_calm") == 0) {
+            psiCalmIdx = i;
+            break;
+        }
+    }
+    CHECK(psiCalmIdx < kEffectCount);
+    CHECK(prop_valid(PropId::BreachCharge) && prop_valid(PropId::NoticeBoard));
+
+    SaveState src = busy_run();
+    src.player.inv.slots[4] = ItemSlot{breachItem, 3u, 150u};
+    src.effects.until[psiCalmIdx] = src.simTick + 777ull;
+    src.effects.until[kEffectCount - 1u] = src.simTick + 999ull;
+    (void)craft_learn(src.craft, breachItem);
+
+    NpcPool pool;
+    pool.init();
+    const NpcId n0 = pool.spawn();
+    pool.inventory(n0).slots[0] = ItemSlot{breachItem, 2u, 200u};
+    pool.save_rows(src.poolBlob);
+
+    MacroSim ms;
+    ms.init();
+    const std::int16_t labels[2] = {0, 6};
+    ms.set_floors(labels, 2);
+    ms.step(pool, MacroParams{});
+    ms.save_state(src.macroBlob);
+
+    std::vector<std::uint8_t> raw;
+    save_write(src, raw);
+    SaveState back;
+    SaveError err = SaveError::Count;
+    CHECK(save_read(raw.data(), raw.size(), back, &err) && err == SaveError::None);
+    CHECK(back.player.inv.slots[4].item == breachItem &&
+          back.player.inv.slots[4].count == 3u &&
+          back.player.inv.slots[4].charge == 150u);
+    CHECK(back.effects.until[psiCalmIdx] == src.effects.until[psiCalmIdx] &&
+          back.effects.until[kEffectCount - 1u] == src.effects.until[kEffectCount - 1u]);
+    CHECK(craft_known(back.craft, breachItem));
+
+    NpcPool backPool;
+    backPool.init();
+    CHECK(backPool.load_rows(back.poolBlob.data(), back.poolBlob.size()) &&
+          backPool.inventory(n0).slots[0].item == breachItem);
+
+    MacroSim backMs;
+    backMs.init();
+    CHECK(backMs.load_state(back.macroBlob.data(), back.macroBlob.size()) &&
+          backMs.tick() == ms.tick());
+
+    const FloorKind dk = FloorKind::Khrushi;
+    const unsigned dSeed = 0x51A7BEEFu;
+    const FloorModuleKey dKey{static_cast<std::uint8_t>(dk), dSeed,
+                              module_gen_version(dk)};
+    giga::World wLive;
+    floor_declare_rules(wLive, 6, floor_spec(dk), dSeed);
+    generate_floor(wLive, 6, floor_spec(dk), dSeed);
+    floor_apply_rules(wLive, 6, floor_spec(dk), dSeed);
+    giga::settle_uniform_pages(wLive);
+    wLive.grid().fill_cell(12, 12, 5, giga::kMatSkin);
+    wLive.grid().fill_cell(13, 12, 5, giga::kMatConcrete);
+    giga::set_sub_material(wLive, 13, 12, 5, 2, 1, 0, giga::kMatSkin);
+
+    FloorEntityState entsSrc;
+    PropRecord pBreach{};
+    pBreach.propId = static_cast<std::uint16_t>(PropId::BreachCharge);
+    pBreach.pos = vec3{24.5f, 24.5f, 11.0f};
+    pBreach.q = giga::quat_about_z(0.75f);
+    pBreach.anchor = giga::SubVoxelAnchor{12, 12, 5, 0, 0, 0, 0};
+    entsSrc.props.push_back(pBreach);
+
+    PropRecord pBoard{};
+    pBoard.propId = static_cast<std::uint16_t>(PropId::NoticeBoard);
+    pBoard.flags = kPropRecDetached;
+    pBoard.pos = vec3{26.5f, 24.5f, 11.0f};
+    pBoard.q = giga::quat_about_z(1.25f);
+    entsSrc.props.push_back(pBoard);
+
+    PickupRecord pk{};
+    pk.item = breachItem;
+    pk.count = 2u;
+    pk.charge = 180u;
+    pk.pos = vec3{25.0f, 25.0f, 11.0f};
+    pk.q = giga::quat_about_z(0.5f);
+    entsSrc.pickups.push_back(pk);
+
+    std::vector<std::uint8_t> flFull;
+    floor_file_write(wLive, 6, flFull, &entsSrc, nullptr, nullptr);
+    giga::World wFullBack;
+    FloorEntityState entsFull;
+    std::int32_t flOut = 0;
+    err = SaveError::Count;
+    CHECK(floor_file_read(flFull.data(), flFull.size(), wFullBack, &flOut, &err,
+                          nullptr, &entsFull) &&
+          err == SaveError::None && flOut == 6);
+    CHECK(wFullBack.grid().cell(12, 12, 5) == giga::kMatSkin &&
+          giga::sub_material_at(wFullBack, 13, 12, 5, 2, 1, 0) == giga::kMatSkin);
+
+    std::vector<std::uint8_t> flDelta;
+    floor_file_write(wLive, 6, flDelta, &entsSrc, &dKey, nullptr);
+    giga::World wDeltaBack;
+    FloorEntityState entsDelta;
+    flOut = 0;
+    err = SaveError::Count;
+    CHECK(floor_file_read(flDelta.data(), flDelta.size(), wDeltaBack, &flOut, &err,
+                          &dKey, &entsDelta) &&
+          err == SaveError::None &&
+          wDeltaBack.grid().cell(12, 12, 5) == giga::kMatSkin &&
+          giga::sub_material_at(wDeltaBack, 13, 12, 5, 2, 1, 0) == giga::kMatSkin);
+
+    Registry reg2;
+    EventBus bus;
+    bus.init();
+    const std::size_t spawnedProps = spawn_prop_records(
+        reg2, wDeltaBack, 0, entsDelta.props.data(), entsDelta.props.size(), bus);
+    bool sawBreachMat = false;
+    bool sawBoardMat = false;
+    for (auto e : reg2.view<const PropOf, const PropMesh>()) {
+        const PropId pid = reg2.get<const PropOf>(e).id;
+        const std::uint8_t mid = reg2.get<const PropMesh>(e).matId;
+        if (pid == PropId::BreachCharge && mid == prop_def(PropId::BreachCharge).matId)
+            sawBreachMat = true;
+        if (pid == PropId::NoticeBoard && mid == prop_def(PropId::NoticeBoard).matId)
+            sawBoardMat = true;
+    }
+    CHECK(spawnedProps == 2u && sawBreachMat && sawBoardMat);
+
+    const std::size_t spawnedPickups = spawn_pickup_records(
+        reg2, 0, entsDelta.pickups.data(), entsDelta.pickups.size());
+    bool sawBreachPickup = false;
+    for (auto e : reg2.view<const Pickup>()) {
+        const Pickup& p = reg2.get<const Pickup>(e);
+        if (p.item == breachItem && p.count == 2u && p.charge == 180u)
+            sawBreachPickup = true;
+    }
+    CHECK(spawnedPickups == 1u && sawBreachPickup);
+}
+
+void systematic_byte_fuzz_and_torture() {
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float inf = std::numeric_limits<float>::infinity();
+
+    SaveState src = busy_run();
+    src.instances.push_back(
+        ItemInstance{1u, 0u, ObjectRef{ObjectKind::Room, 0, 0, 1u}});
+    src.desires.push_back(
+        Desire{10u, 1u, 2u, ObjectRef{ObjectKind::Item, 0, 0, 1u}, 2u, 0u, 0u, 5u});
+    std::vector<std::uint8_t> raw;
+    save_write(src, raw);
+
+    SaveState sink;
+    sink.player.hp = 73;
+    SaveError err = SaveError::None;
+
+    int everyTruncFails = 0;
+    for (std::size_t cut = 0; cut < raw.size(); ++cut) {
+        err = SaveError::None;
+        if (save_read(cut == 0u ? nullptr : raw.data(), cut, sink, &err) ||
+            err == SaveError::None)
+            ++everyTruncFails;
+    }
+    CHECK(everyTruncFails == 0 && sink.player.hp == 73);
+
+    int hdrFlipFails = 0;
+    for (std::size_t i = 0; i < kSaveHeaderWire; ++i) {
+        if ((i >= 8u && i < 12u) || (i >= 34u && i < 36u)) continue;
+        std::vector<std::uint8_t> bad = raw;
+        bad[i] ^= 0x81u;
+        err = SaveError::None;
+        if (save_read(bad.data(), bad.size(), sink, &err) || err == SaveError::None)
+            ++hdrFlipFails;
+    }
+    int bodyFlipFails = 0;
+    for (std::size_t i = kSaveHeaderWire; i < raw.size(); i += 97u) {
+        std::vector<std::uint8_t> bad = raw;
+        bad[i] ^= 0x42u;
+        err = SaveError::None;
+        if (save_read(bad.data(), bad.size(), sink, &err) ||
+            err != SaveError::BadChecksum)
+            ++bodyFlipFails;
+    }
+    CHECK(hdrFlipFails == 0 && bodyFlipFails == 0 && sink.player.hp == 73);
+
+    const std::size_t u32HdrOffs[] = {12u, 16u, 28u, 40u, 48u, 56u, 60u, 64u, 68u};
+    int maxCountFails = 0;
+    for (std::size_t off : u32HdrOffs) {
+        std::vector<std::uint8_t> bad = raw;
+        poke_u32(bad, off, 0xFFFFFFFFu);
+        err = SaveError::None;
+        if (save_read(bad.data(), bad.size(), sink, &err) || err == SaveError::None)
+            ++maxCountFails;
+    }
+    CHECK(maxCountFails == 0 && sink.player.hp == 73);
+
+    {
+        SaveState badPool = busy_run();
+        badPool.poolBlob.assign(10u, 0u);
+        poke_u32(badPool.poolBlob, 0u, 0xFFFFFFFFu);
+        std::vector<std::uint8_t> badPoolCount;
+        save_write(badPool, badPoolCount);
+        err = SaveError::None;
+        CHECK(!save_read(badPoolCount.data(), badPoolCount.size(), sink, &err) &&
+              err == SaveError::SizeMismatch);
+
+        badPool.poolBlob.assign(10u, 0u);
+        badPool.poolBlob[9] = 7u;
+        std::vector<std::uint8_t> badPoolNames;
+        save_write(badPool, badPoolNames);
+        err = SaveError::None;
+        CHECK(!save_read(badPoolNames.data(), badPoolNames.size(), sink, &err) &&
+              err == SaveError::SizeMismatch);
+
+        NpcPool p;
+        p.init();
+        (void)p.spawn();
+        p.save_rows(badPool.poolBlob);
+        badPool.poolBlob.pop_back();
+        std::vector<std::uint8_t> truncPool;
+        save_write(badPool, truncPool);
+        err = SaveError::None;
+        CHECK(!save_read(truncPool.data(), truncPool.size(), sink, &err) &&
+              err == SaveError::SizeMismatch);
+    }
+
+    {
+        SaveState dirtyPool = busy_run();
+        NpcPool p;
+        p.init();
+        const NpcId id = p.spawn();
+        p.needs(id).food = nan;
+        p.needs(id).water = inf;
+        p.inventory(id).slots[0] =
+            ItemSlot{static_cast<ItemId>(kItemCount + 99u), 2u, 100u};
+        p.inventory(id).slots[1] = ItemSlot{item_of_row(1u), 4u, 200u};
+        p.save_rows(dirtyPool.poolBlob);
+        std::vector<std::uint8_t> dirtyPoolRaw;
+        save_write(dirtyPool, dirtyPoolRaw);
+
+        SaveState cleanPoolSt;
+        err = SaveError::Count;
+        CHECK(save_read(dirtyPoolRaw.data(), dirtyPoolRaw.size(), cleanPoolSt, &err) &&
+              err == SaveError::None);
+        NpcPool cleanPool;
+        cleanPool.init();
+        CHECK(cleanPool.load_rows(cleanPoolSt.poolBlob.data(),
+                                  cleanPoolSt.poolBlob.size()) &&
+              std::isfinite(cleanPool.needs(0).food) &&
+              cleanPool.needs(0).food == 0.0f &&
+              cleanPool.inventory(0).slots[0].item == kInvalidItem &&
+              cleanPool.inventory(0).slots[1].item == item_of_row(1u));
+    }
+
+    {
+        SaveState nanSt = busy_run();
+        nanSt.player.clock.food = nan;
+        nanSt.player.clock.water = inf;
+        nanSt.player.clock.sleep = -inf;
+        nanSt.player.clock.pee = nan;
+        nanSt.player.clock.poo = inf;
+        nanSt.player.clock.hpDebt = -nan;
+        nanSt.acting.slot[0] = ActWindow{0ull, 0u, 0u, 250u, 0u, kInvalidItem};
+        nanSt.acting.slot[1] = ActWindow{10ull, 10u, 20u, kActReload, 0u, item_of_row(1u)};
+        std::vector<std::uint8_t> nanNeedsRaw;
+        save_write(nanSt, nanNeedsRaw);
+        SaveState cleanNeeds;
+        err = SaveError::Count;
+        CHECK(save_read(nanNeedsRaw.data(), nanNeedsRaw.size(), cleanNeeds, &err) &&
+              cleanNeeds.player.clock.food == 0.0f &&
+              cleanNeeds.player.clock.water == 0.0f &&
+              cleanNeeds.player.clock.sleep == 0.0f &&
+              cleanNeeds.player.clock.pee == 0.0f &&
+              cleanNeeds.player.clock.poo == 0.0f &&
+              cleanNeeds.player.clock.hpDebt == 0.0f);
+        CHECK(cleanNeeds.acting.slot[0].action == 0u &&
+              cleanNeeds.acting.slot[1].durTicks == 0u);
+    }
+
+    {
+        giga::World live;
+        live.grid().fill_cell(6, 6, 6, giga::kMatConcrete);
+        std::vector<std::uint8_t> flFile;
+        floor_file_write(live, -7, flFile);
+
+        giga::World guardW;
+        guardW.grid().fill_cell(2, 2, 2, giga::kMatConcrete);
+        FloorEntityState guardEnts;
+        guardEnts.props.push_back(PropRecord{});
+
+        int floorEveryTruncFails = 0;
+        const std::size_t maxProbe =
+            flFile.size() < 96u ? flFile.size() : 96u;
+        for (std::size_t cut = 0; cut < maxProbe; ++cut) {
+            err = SaveError::None;
+            if (floor_file_read(cut == 0u ? nullptr : flFile.data(), cut, guardW,
+                                nullptr, &err, nullptr, &guardEnts) ||
+                err == SaveError::None)
+                ++floorEveryTruncFails;
+        }
+        err = SaveError::None;
+        if (floor_file_read(flFile.data(), flFile.size() - 1u, guardW, nullptr,
+                            &err, nullptr, &guardEnts) ||
+            err == SaveError::None)
+            ++floorEveryTruncFails;
+        CHECK(floorEveryTruncFails == 0 &&
+              guardW.grid().cell(2, 2, 2) == giga::kMatConcrete &&
+              guardEnts.props.size() == 1u);
+    }
+
+    {
+        giga::World w;
+        w.grid().fill_cell(10, 10, 10, giga::kMatConcrete);
+        Registry reg;
+        EventBus bus;
+        bus.init();
+
+        PickupRecord badPickups[5]{};
+        badPickups[0] = PickupRecord{item_of_row(1u), 1u, 255u,
+                                     vec3{1e20f, 1.0f, 1.0f}, quat{}};
+        badPickups[1] = PickupRecord{item_of_row(1u), 1u, 255u,
+                                     vec3{nan, 1.0f, 1.0f}, quat{}};
+        badPickups[2] = PickupRecord{static_cast<ItemId>(kItemCount + 50u), 1u, 255u,
+                                     vec3{4.0f, 4.0f, 4.0f}, quat{}};
+        badPickups[3] = PickupRecord{item_of_row(1u), 1u, 255u,
+                                     vec3{5.0f, 5.0f, 5.0f}, quat{nan, 0.0f, 0.0f, 1.0f}};
+        badPickups[4] = PickupRecord{item_of_row(2u), 1u, 255u,
+                                     vec3{6.0f, 6.0f, 6.0f}, quat{1e20f, 0.0f, 0.0f, 0.0f}};
+        CHECK(spawn_pickup_records(reg, 0, badPickups, 5u) == 2u);
+        int badPickupQuats = 0;
+        for (auto e : reg.view<const Pickup, const RigidBody>()) {
+            const quat q = reg.get<const RigidBody>(e).q;
+            const float n2 = q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w;
+            if (!std::isfinite(n2) || std::fabs(n2 - 1.0f) > 1e-2f)
+                ++badPickupQuats;
+        }
+        CHECK(badPickupQuats == 0);
+
+        PropRecord badProps[2]{};
+        badProps[0].propId = static_cast<std::uint16_t>(PropId::Terminal);
+        badProps[0].pos = vec3{1e20f, 1.0f, 1.0f};
+        badProps[1].propId = static_cast<std::uint16_t>(PropId::SupplyCrate);
+        badProps[1].flags = kPropRecDetached;
+        badProps[1].pos = vec3{21.0f, 21.0f, 21.0f};
+        badProps[1].q = quat{1e20f, 0.0f, 0.0f, 0.0f};
+        CHECK(spawn_prop_records(reg, w, 0, badProps, 2u, bus) == 1u);
+        bool propQuatClean = false;
+        for (auto e : reg.view<const PropOf, const PropMesh>()) {
+            const quat q = reg.get<const PropMesh>(e).q;
+            const float n2 = q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w;
+            propQuatClean = std::isfinite(n2) && std::fabs(n2 - 1.0f) < 1e-2f;
+        }
+        CHECK(propQuatClean);
+
+        DebrisRecord badDebris[3]{};
+        badDebris[0].floor = -2;
+        badDebris[0].pos = vec3{1e20f, 2.0f, 2.0f};
+        badDebris[0].half = vec3{0.2f, 0.2f, 0.2f};
+        badDebris[0].massKg = 1.0f;
+        badDebris[1].floor = -2;
+        badDebris[1].pos = vec3{2.0f, 2.0f, 2.0f};
+        badDebris[1].half = vec3{1e20f, 0.2f, 0.2f};
+        badDebris[1].massKg = 1.0f;
+        badDebris[2].floor = -2;
+        badDebris[2].pos = vec3{2.0f, 2.0f, 2.0f};
+        badDebris[2].half = vec3{0.2f, 0.2f, 0.2f};
+        badDebris[2].massKg = 1e20f;
+        CHECK(spawn_debris_records(reg, 0, -2, badDebris, 3u) == 0u);
+
+        CorpseRecord badCorpses[2]{};
+        badCorpses[0].floor = -2;
+        badCorpses[0].pos = vec3{1e20f, 2.0f, 2.0f};
+        badCorpses[0].half = vec3{0.4f, 0.4f, 0.9f};
+        badCorpses[1].floor = -2;
+        badCorpses[1].pos = vec3{2.0f, 2.0f, 2.0f};
+        badCorpses[1].half = vec3{1e20f, 0.4f, 0.9f};
+        CHECK(spawn_corpse_records(reg, 0, -2, badCorpses, 2u, giga::GravityFrame{}) == 0u);
+
+        std::uint8_t mx = 255u, my = 255u, mz = 255u;
+        macro_cell_of(vec3{nan, inf, 1e30f}, mx, my, mz);
+        CHECK(mx < giga::kMacroDim && my < giga::kMacroDim && mz < giga::kMacroDim);
+    }
+}
+
+void run_cycle_and_bak_recovery_torture() {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path dir = fs::temp_directory_path(ec) / "gh2_sl_bak_torture";
+    fs::remove_all(dir, ec);
+    fs::create_directories(dir, ec);
+    struct Cleanup {
+        fs::path p;
+        ~Cleanup() {
+            std::error_code rmEc;
+            fs::remove_all(p, rmEc);
+        }
+    } cleanup{dir};
+
+    const fs::path pMain = dir / "run.sav";
+    const fs::path pBak = dir / "run.sav.bak";
+    const fs::path pTmp = dir / "run.sav.tmp";
+    const fs::path pBakTmp = dir / "run.sav.bak.tmp";
+    const auto u8 = pMain.u8string();
+    const std::string slotPath(reinterpret_cast<const char*>(u8.data()), u8.size());
+
+    auto write_raw = [](const fs::path& p, const std::uint8_t* d, std::size_t n) {
+#ifdef _WIN32
+        std::FILE* f = _wfopen(p.c_str(), L"wb");
+#else
+        std::FILE* f = std::fopen(p.c_str(), "wb");
+#endif
+        if (!f) return false;
+        const std::size_t wrote = n == 0u ? 0u : std::fwrite(d, 1, n, f);
+        const bool ok = (wrote == n) && (std::fflush(f) == 0);
+        return (std::fclose(f) == 0) && ok;
+    };
+
+    const ItemId breachItem = item_by_string("breach_charge");
+    SaveState gen1 = busy_run();
+    gen1.simTick = 11111ull;
+    gen1.player.floorNumber = 6;
+    gen1.player.inv.slots[0] = ItemSlot{breachItem, 4u, 222u};
+
+    SaveState gen2 = busy_run();
+    gen2.simTick = 22222ull;
+    gen2.player.floorNumber = 4;
+    gen2.player.hp = 61;
+
+    CHECK(run_cycle_slot_write(slotPath.c_str(), gen1) &&
+          run_cycle_slot_write(slotPath.c_str(), gen2));
+    CHECK(fs::is_regular_file(pMain, ec) && fs::is_regular_file(pBak, ec) &&
+          !fs::exists(pTmp, ec) && !fs::exists(pBakTmp, ec));
+
+    std::vector<std::uint8_t> gen2Bytes;
+    save_write(gen2, gen2Bytes);
+    int truncFallbackFails = 0;
+    const std::size_t corruptModes[] = {0u, kSaveHeaderWire / 2u,
+                                        kSaveHeaderWire + 32u};
+    for (std::size_t cut : corruptModes) {
+        if (!write_raw(pMain, gen2Bytes.data(), cut)) ++truncFallbackFails;
+        SaveState fb{};
+        SaveHeader fbHdr{};
+        const SlotReadResult r =
+            run_cycle_slot_read(slotPath.c_str(), fb, &fbHdr);
+        if (!r.ok || r.source != SlotReadSource::Backup ||
+            fb.simTick != gen1.simTick ||
+            fb.player.inv.slots[0].item != breachItem ||
+            fbHdr.version != kSaveVersion)
+            ++truncFallbackFails;
+    }
+    {
+        std::vector<std::uint8_t> flipped = gen2Bytes;
+        flipped[kSaveHeaderWire + 10u] ^= 0xFFu;
+        if (!write_raw(pMain, flipped.data(), flipped.size())) ++truncFallbackFails;
+        SaveState fb{};
+        SaveHeader fbHdr{};
+        const SlotReadResult r =
+            run_cycle_slot_read(slotPath.c_str(), fb, &fbHdr);
+        if (!r.ok || r.source != SlotReadSource::Backup ||
+            r.primaryError != SaveError::BadChecksum ||
+            fb.simTick != gen1.simTick || fbHdr.version != kSaveVersion)
+            ++truncFallbackFails;
+    }
+    {
+        fs::remove(pMain, ec);
+        SaveState fb{};
+        SaveHeader fbHdr{};
+        const SlotReadResult r =
+            run_cycle_slot_read(slotPath.c_str(), fb, &fbHdr);
+        if (!r.ok || r.source != SlotReadSource::Backup || !r.primaryMissing ||
+            fb.simTick != gen1.simTick || fbHdr.version != kSaveVersion)
+            ++truncFallbackFails;
+    }
+    CHECK(truncFallbackFails == 0);
+
+    CHECK(run_cycle_slot_repair_primary(slotPath.c_str()));
+    SaveState repairedSt{};
+    SaveHeader repairedHdr{};
+    const SlotReadResult repairedRes =
+        run_cycle_slot_read(slotPath.c_str(), repairedSt, &repairedHdr);
+    CHECK(repairedRes.ok && repairedRes.source == SlotReadSource::Primary &&
+          repairedSt.simTick == gen1.simTick &&
+          repairedSt.player.inv.slots[0].item == breachItem &&
+          repairedHdr.version == kSaveVersion);
+    CHECK(run_cycle_slot_repair_primary(slotPath.c_str()));
+
+    const std::uint8_t junk[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    (void)write_raw(pMain, junk, sizeof(junk));
+    (void)write_raw(pBak, junk, sizeof(junk));
+    SaveState guardState{};
+    guardState.simTick = 9999ull;
+    SaveHeader guardHdr{};
+    guardHdr.magic = 0x11223344u;
+    const SlotReadResult bothBrokenRes =
+        run_cycle_slot_read(slotPath.c_str(), guardState, &guardHdr);
+    CHECK(!bothBrokenRes.ok && bothBrokenRes.source == SlotReadSource::None);
+    CHECK(guardState.simTick == 9999ull && guardHdr.magic == 0x11223344u);
+    CHECK(!run_cycle_slot_repair_primary(slotPath.c_str()));
+
+    RunCycleState rc{};
+    run_cycle_init(rc, false);
+    CHECK(run_cycle_start_new(rc, 6, 100ull, slotPath.c_str()) &&
+          run_cycle_flush_autosave(rc, gen1, slotPath.c_str()));
+    CHECK(run_cycle_request_autosave(rc, AutosaveTrigger::LiftArrival, 4, 200ull) &&
+          run_cycle_flush_autosave(rc, gen2, slotPath.c_str()));
+    CHECK(run_cycle_on_death(rc, 250ull) && rc.phase == RunPhase::RunOver &&
+          run_cycle_can_continue(rc));
+
+    (void)write_raw(pMain, junk, sizeof(junk));
+    SaveState contSt{};
+    SlotReadResult contRes{};
+    SaveHeader contHdr{};
+    CHECK(run_cycle_continue(rc, slotPath.c_str(), contSt, &contRes, &contHdr));
+    CHECK(contRes.ok && contRes.source == SlotReadSource::Backup &&
+          rc.phase == RunPhase::Playing &&
+          rc.activeFloor == gen1.player.floorNumber &&
+          contSt.simTick == gen1.simTick && contHdr.version == kSaveVersion);
+}
+
 } // namespace saveload_test
 
 static void test_saveload_all() {
@@ -2983,6 +3517,9 @@ static void test_saveload_all() {
     saveload_test::rejects_the_rest();
     saveload_test::hardening_rejects_and_fallbacks();
     saveload_test::fuzz_corruption_and_truncation_gates();
+    saveload_test::wave46_schema_and_content_round_trip();
+    saveload_test::systematic_byte_fuzz_and_torture();
+    saveload_test::run_cycle_and_bak_recovery_torture();
     saveload_test::rebake_cancel_and_light_bake_cancel_gates();
     saveload_test::floor_records_survive_a_restart();
     saveload_test::corpse_keeps_its_height_across_a_revisit();

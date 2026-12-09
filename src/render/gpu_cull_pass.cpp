@@ -38,7 +38,7 @@ bool read_spv(const char* path, std::vector<char>& out) {
     std::fseek(f, 0, SEEK_END);
     long n = std::ftell(f);
     std::fseek(f, 0, SEEK_SET);
-    if (n <= 0) { std::fclose(f); return false; }
+    if (n <= 0 || (n % 4) != 0) { std::fclose(f); return false; }
     out.resize(static_cast<std::size_t>(n));
     std::size_t rd = std::fread(out.data(), 1, static_cast<std::size_t>(n), f);
     std::fclose(f);
@@ -58,7 +58,8 @@ bool make_shader(VkDevice dev, const std::vector<char>& spv, VkShaderModule* m) 
 
 bool GpuCullPass::init(VulkanDevice* dev, const char* shaderDir) noexcept {
     dev_ = dev;
-    if (!dev_ || dev_->device == VK_NULL_HANDLE || !shaderDir) {
+    if (!dev_ || dev_->device == VK_NULL_HANDLE || !shaderDir ||
+        dev_->props.limits.maxPushConstantsSize < sizeof(CullPush)) {
         dev_ = nullptr;
         return false;
     }
@@ -106,7 +107,8 @@ bool GpuCullPass::create_descriptor_set_layout() noexcept {
 
     // ≤ kMeshRangeCount диспатчей за кадр × кадры в полёте × 2 запаса: сет в полёте не перепишется
     constexpr uint32_t kCullSetRing =
-        static_cast<uint32_t>(kMeshRangeCount) * kMaxFramesInFlight * 2;
+        static_cast<uint32_t>(kMeshRangeCount) *
+        static_cast<uint32_t>(kMaxFramesInFlight) * 2u;
     VkDescriptorPoolSize poolSize{};
     poolSize.type            = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     poolSize.descriptorCount = kCullSetRing * 3;
@@ -190,7 +192,27 @@ void GpuCullPass::record_cull(VkCommandBuffer cmd,
                               VkBuffer outCulledInstanceBuf,
                               VkDeviceSize dstOffsetBytes,
                               VkBuffer outIndirectBuf) noexcept {
-    if (!pipeline_ || instanceCount == 0 || instanceCount >= kCullPassThroughBit) return;
+    if (!dev_ || !pipeline_ || descSets_.empty() || instanceCount == 0 ||
+        instanceCount >= kCullPassThroughBit ||
+        srcInstanceBuf == VK_NULL_HANDLE ||
+        outCulledInstanceBuf == VK_NULL_HANDLE ||
+        outIndirectBuf == VK_NULL_HANDLE)
+        return;
+
+    const VkDeviceSize rangeBytes =
+        static_cast<VkDeviceSize>(instanceCount) * sizeof(PropInstance);
+    const uint32_t groupX = (instanceCount + 63u) / 64u;
+    if (rangeBytes > static_cast<VkDeviceSize>(dev_->props.limits.maxStorageBufferRange) ||
+        groupX > dev_->props.limits.maxComputeWorkGroupCount[0]) {
+        static bool limitLogged = false;
+        if (!limitLogged) {
+            limitLogged = true;
+            std::fprintf(stderr,
+                         "[cull] dispatch refused: count=%u range=%zu groups=%u exceeds device limits\n",
+                         instanceCount, static_cast<std::size_t>(rangeBytes), groupX);
+        }
+        return;
+    }
 
     vkCmdFillBuffer(cmd, outIndirectBuf, offsetof(GpuDrawIndexedIndirectCommand, instanceCount), sizeof(uint32_t), 0);
 
@@ -205,11 +227,9 @@ void GpuCullPass::record_cull(VkCommandBuffer cmd,
 
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline_);
 
-    VkDescriptorSet set = descSets_[setHead_ % descSets_.size()];
-    ++setHead_;
+    VkDescriptorSet set = descSets_[setHead_];
+    setHead_ = (setHead_ + 1u) % static_cast<uint32_t>(descSets_.size());
 
-    const VkDeviceSize rangeBytes =
-        static_cast<VkDeviceSize>(instanceCount) * sizeof(PropInstance);
     VkDescriptorBufferInfo b0{srcInstanceBuf, srcOffsetBytes, rangeBytes};
     VkDescriptorBufferInfo b1{outCulledInstanceBuf, dstOffsetBytes, rangeBytes};
     VkDescriptorBufferInfo b2{outIndirectBuf, 0, VK_WHOLE_SIZE};
@@ -246,7 +266,6 @@ void GpuCullPass::record_cull(VkCommandBuffer cmd,
 
     vkCmdPushConstants(cmd, pipelineLayout_, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(CullPush), &push);
 
-    uint32_t groupX = (instanceCount + 63u) / 64u;
     vkCmdDispatch(cmd, groupX, 1, 1);
 
     VkMemoryBarrier mb2{};

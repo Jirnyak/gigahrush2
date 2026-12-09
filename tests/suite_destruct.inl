@@ -773,6 +773,431 @@ static void test_big_judge() {
     big_judge_reset();
 }
 
+static void test_breach_vs_unbreakable() {
+    CarveScratch scratch;
+    CarveResult res;
+
+    {
+        World w;
+        for (int y = 18; y <= 22; ++y)
+            for (int z = 18; z <= 22; ++z)
+                w.grid().fill_cell(20, y, z, kMatConcrete);
+        CarveOp op;
+        op.x = 20.5f * kCellSize;
+        op.y = 20.5f * kCellSize;
+        op.z = 20.5f * kCellSize;
+        op.radius = 2.107f;
+        op.power = 512;
+        op.seed = 4501u;
+        carve_sphere(w, op, scratch, res);
+        CHECK(res.destroyed.size() > 0u);
+        CHECK(!w.grid().mask(20, 20, 20).test(sub_bit(4, 4, 4)));
+    }
+
+    {
+        CHECK(material_hardness(kMatDoorSteel) == 384);
+        World ws;
+        ws.grid().fill_cell(20, 20, 20, kMatDoorSteel);
+        CarveOp breachOp;
+        breachOp.x = 20.5f * kCellSize;
+        breachOp.y = 20.5f * kCellSize;
+        breachOp.z = 20.5f * kCellSize;
+        breachOp.radius = 2.107f;
+        breachOp.power = 512;
+        breachOp.seed = 4502u;
+        carve_sphere(ws, breachOp, scratch, res);
+        CHECK(res.destroyed.size() > 0u);
+        CHECK(!ws.grid().mask(20, 20, 20).test(sub_bit(4, 4, 4)));
+
+        World wg;
+        wg.grid().fill_cell(20, 20, 20, kMatDoorSteel);
+        CarveOp breakerOp = breachOp;
+        breakerOp.radius = 1.89f;
+        breakerOp.power = 452;
+        breakerOp.seed = 4503u;
+        carve_sphere(wg, breakerOp, scratch, res);
+        CHECK(res.destroyed.size() > 0u);
+        CHECK(!wg.grid().mask(20, 20, 20).test(sub_bit(4, 4, 4)));
+    }
+
+    {
+        CHECK(material_hardness(kMatDoorHermetic) == kHardnessUnbreakable);
+        World wh;
+        wh.grid().fill_cell(20, 20, 20, kMatDoorHermetic);
+        CarveOp hop;
+        hop.x = 20.5f * kCellSize;
+        hop.y = 20.5f * kCellSize;
+        hop.z = 20.5f * kCellSize;
+        hop.radius = 2.107f;
+        hop.power = 0xFFFF;
+        hop.seed = 4504u;
+        CHECK(carve_sphere(wh, hop, scratch, res) == 0);
+        CHECK(res.destroyed.empty() && res.detached.empty() &&
+              res.dirtyCells.empty());
+        CHECK(wh.grid().mask(20, 20, 20).full());
+        const std::uint32_t hci =
+            static_cast<std::uint32_t>(macro_index(20, 20, 20));
+        CHECK(detach_judge_cells(wh, &hci, 1, scratch, res) == 0);
+        CHECK(res.detached.empty() && res.dirtyCells.empty());
+
+        World wp;
+        wp.grid().fill_cell(20, 20, 20, kMatHubPad);
+        CHECK(carve_sphere(wp, hop, scratch, res) == 0);
+        CHECK(res.destroyed.empty() && res.dirtyCells.empty());
+        CHECK(wp.grid().mask(20, 20, 20).full());
+    }
+
+    {
+        World wm;
+        wm.grid().set_cell(20, 20, 20, kMatToxicGas);
+        CHECK(!carve_roll(0u, 0, 0));
+        CHECK(!carve_at(wm, 20, 20, 20, 3, 3, 3, 0, 1u, scratch, res));
+        CHECK(sub_material_at(wm, 20, 20, 20, 3, 3, 3) == kMatToxicGas);
+    }
+}
+
+static void test_blast_isotropy_6axes() {
+    CarveScratch scratch;
+    CarveResult res;
+    const GravityRegime regimes[6] = {
+        GravityRegime::NegX, GravityRegime::PosX, GravityRegime::NegY,
+        GravityRegime::PosY, GravityRegime::NegZ, GravityRegime::PosZ};
+    std::size_t refDestroyed = 0u;
+    int axisFail = 0;
+    int pourFail = 0;
+    for (int ri = 0; ri < 6; ++ri) {
+        World w;
+        w.gravity().regime = regimes[ri];
+        const GravityFrame gf = regime_frame(regimes[ri]);
+        for (int a = -1; a <= 1; ++a)
+            for (int b = -1; b <= 1; ++b) {
+                int c[3] = {30, 30, 30};
+                c[gf.tanA] += a;
+                c[gf.tanB] += b;
+                w.grid().fill_cell(c[0], c[1], c[2], kMatConcrete);
+            }
+        float p[3] = {30.5f * kCellSize, 30.5f * kCellSize, 30.5f * kCellSize};
+        p[gf.axis] += static_cast<float>(gf.upSign) * (0.5f * kCellSize + 0.25f);
+        CarveOp op;
+        op.x = p[0];
+        op.y = p[1];
+        op.z = p[2];
+        op.radius = 3.0f * kVoxelSize;
+        op.power = 0xFFFF;
+        op.seed = 9001u;
+        op.detachLimit = 0;
+        carve_sphere(w, op, scratch, res);
+        if (ri == 0)
+            refDestroyed = res.destroyed.size();
+        else if (res.destroyed.size() != refDestroyed)
+            ++axisFail;
+
+        World wp;
+        wp.gravity().regime = regimes[ri];
+        for (int a = -1; a <= 1; ++a)
+            for (int b = -1; b <= 1; ++b) {
+                int c[3] = {30, 30, 30};
+                c[gf.tanA] += a;
+                c[gf.tanB] += b;
+                wp.grid().fill_cell(c[0], c[1], c[2], kMatConcrete);
+            }
+        float sp[3] = {30.5f * kCellSize, 30.5f * kCellSize, 30.5f * kCellSize};
+        sp[gf.axis] += static_cast<float>(gf.upSign) * (0.5f * kCellSize + 0.5f);
+        std::vector<std::uint32_t> pDirty;
+        if (pour_matter(wp, vec3{sp[0], sp[1], sp[2]}, kMatAcid, 13, pDirty) != 13 ||
+            audit_mask_law(wp).ghost_bits != 0u)
+            ++pourFail;
+    }
+    CHECK(refDestroyed > 0u);
+    CHECK(axisFail == 0);
+    CHECK(pourFail == 0);
+
+    World wd;
+    wd.grid().fill_cell(30, 30, 30, kMatConcrete);
+    wd.grid().fill_cell(31, 30, 30, kMatConcrete);
+    (void)floor_awaken(wd);
+    const std::size_t ciDet = macro_index(31, 30, 30);
+    CHECK(medium_mobile_data(wd) != nullptr);
+    CHECK(medium_mobile_data(wd)[ciDet] == 0u);
+    CarveResult dRes;
+    CarveOp dop;
+    dop.x = 30.5f * kCellSize;
+    dop.y = 30.5f * kCellSize;
+    dop.z = 30.5f * kCellSize;
+    dop.radius = 0.5f;
+    dop.power = 512;
+    dop.seed = 4510u;
+    carve_sphere(wd, dop, scratch, dRes);
+    CHECK(dRes.detached.size() > 0u);
+    CHECK(sub_material_at(wd, 31, 30, 30, 4, 4, 4) == kMatRubbleConcrete);
+    CHECK(medium_mobile_data(wd)[ciDet] == 1u);
+
+    World wb;
+    big_judge_reset();
+    big_judge_budgets(64, 64);
+    for (int x = 40; x < 49; ++x)
+        for (int y = 40; y < 49; ++y)
+            for (int z = 40; z < 49; ++z)
+                wb.grid().fill_cell(x, y, z, kMatConcrete);
+    (void)floor_awaken(wb);
+    const std::size_t ciBig = macro_index(44, 44, 44);
+    CHECK(medium_mobile_data(wb) != nullptr);
+    CHECK(medium_mobile_data(wb)[ciBig] == 0u);
+    big_judge_enqueue(static_cast<std::uint32_t>(ciBig));
+    big_judge_run_to_idle(wb);
+    CHECK(big_judge_status().verdictsLoose == 1u);
+    CHECK(sub_material_at(wb, 44, 44, 44, 4, 4, 4) == kMatRubbleConcrete);
+    CHECK(medium_mobile_data(wb)[ciBig] == 1u);
+    big_judge_reset();
+
+    CHECK(audit_mask_law(wd).ghost_bits == 0u);
+    CHECK(audit_mask_law(wb).ghost_bits == 0u);
+}
+
+static void test_canister_spills_and_medium_door() {
+    World w;
+    (void)floor_awaken(w);
+    std::vector<std::uint32_t> dirty;
+
+    const vec3 posAcid{10.5f * kCellSize, 10.5f * kCellSize, 10.5f * kCellSize};
+    const std::size_t ciAcid = macro_index(10, 10, 10);
+    CHECK(pour_matter(w, posAcid, kMatAcid, 13, dirty) == 13);
+    CHECK((medium_level_at(w, ciAcid) & 0xFFFFu) == 13u);
+    CHECK(medium_mobile_data(w)[ciAcid] == 1u &&
+          medium_harm_data(w)[ciAcid] != 0u);
+
+    const vec3 posFuel{14.5f * kCellSize, 10.5f * kCellSize, 10.5f * kCellSize};
+    const std::size_t ciFuel = macro_index(14, 10, 10);
+    CHECK(pour_matter(w, posFuel, kMatFuel, 13, dirty) == 13);
+    CHECK((medium_level_at(w, ciFuel) & 0xFFFFu) == 13u &&
+          medium_mobile_data(w)[ciFuel] == 1u);
+
+    const vec3 posNapalm{18.5f * kCellSize, 10.5f * kCellSize, 10.5f * kCellSize};
+    const std::size_t ciNapalm = macro_index(18, 10, 10);
+    CHECK(pour_matter(w, posNapalm, kMatNapalm, 2, dirty) == 2);
+    CHECK((medium_level_at(w, ciNapalm) & 0xFFFFu) == 2u &&
+          medium_mobile_data(w)[ciNapalm] == 1u);
+
+    const vec3 posToxic{22.5f * kCellSize, 10.5f * kCellSize, 10.5f * kCellSize};
+    const std::size_t ciToxic = macro_index(22, 10, 10);
+    CHECK(pour_matter(w, posToxic, kMatToxicGas, 32, dirty) == 32);
+    CHECK((medium_level_at(w, ciToxic) >> 16) == 32u &&
+          medium_harm_data(w)[ciToxic] != 0u);
+
+    const vec3 posWater{26.5f * kCellSize, 10.5f * kCellSize, 10.5f * kCellSize};
+    const std::size_t ciWater = macro_index(26, 10, 10);
+    CHECK(pour_matter(w, posWater, kMatWater, 13, dirty) == 13);
+    CHECK((medium_level_at(w, ciWater) & 0xFFFFu) == 13u &&
+          medium_harm_data(w)[ciWater] == 0u);
+
+    const vec3 posMeth{30.5f * kCellSize, 10.5f * kCellSize, 10.5f * kCellSize};
+    const std::size_t ciMeth = macro_index(30, 10, 10);
+    CHECK(pour_matter(w, posMeth, kMatMethane, 32, dirty) == 32);
+    CHECK((medium_level_at(w, ciMeth) >> 16) == 32u &&
+          medium_mobile_data(w)[ciMeth] == 1u);
+
+    for (int z = 49; z <= 51; ++z)
+        for (int y = 49; y <= 51; ++y)
+            for (int x = 49; x <= 51; ++x)
+                if (x == 49 || y == 49 || z == 49)
+                    w.grid().fill_cell(x, y, z, kMatConcrete);
+    const vec3 cornerPos{50.0f * kCellSize + 0.125f, 50.0f * kCellSize + 0.125f,
+                         50.0f * kCellSize + 0.125f};
+    std::vector<std::uint32_t> cornerDirty;
+    CHECK(pour_matter(w, cornerPos, kMatAcid, 13, cornerDirty) == 13);
+
+    w.grid().fill_cell(55, 55, 55, kMatConcrete);
+    const vec3 buriedPos{55.5f * kCellSize, 55.5f * kCellSize, 55.5f * kCellSize};
+    std::vector<std::uint32_t> buriedDirty;
+    CHECK(pour_matter(w, buriedPos, kMatAcid, 30, buriedDirty) == 0 &&
+          buriedDirty.empty());
+
+    World wu;
+    wu.grid().set_cell(10, 10, 10, kMatAcid);
+    CarveScratch scratch;
+    CarveResult uRes;
+    CHECK(carve_at(wu, 10, 10, 10, 0, 0, 0, 256, 7u, scratch, uRes));
+    CHECK(sub_material_at(wu, 10, 10, 10, 0, 0, 0) == kCellAir);
+    CHECK(sub_material_at(wu, 10, 10, 10, 7, 7, 7) == kMatAcid);
+
+    CHECK(write_matter_bits(w, 60, 60, 60, 0, 0xFFull, kMatAcid, &dirty) == 0u);
+    CHECK(write_matter_bits(w, 60, 60, 60, 0, 0xFFull, kMatToxicGas, &dirty) == 0u);
+    CHECK(write_matter_bits(w, 60, 60, 60, 0, 0xFFull, kMatConcrete, &dirty) == 8u);
+
+    World ws;
+    ws.grid().fill_cell(12, 12, 12, kMatConcrete);
+    (void)stain_paint(ws, 12 * kSubDim + 2, 12 * kSubDim + 2, 12 * kSubDim + 2,
+                      kStainBlood);
+    std::vector<std::uint32_t> sDirty;
+    CHECK(write_matter_atom(ws, 12, 12, 12, 2, 2, 2, kMatAcid,
+                            MatterWriteMode::Replace, &sDirty) ==
+          MatterAtomStatus::Written);
+    auto* stSf = ws.subfields().find<StainRGB>(kStainFieldName);
+    CHECK(stSf != nullptr &&
+          stSf->at(macro_index(12, 12, 12), sub_bit(2, 2, 2), StainRGB{}) ==
+              StainRGB{});
+
+    CHECK(sub_material_at(w, 60, 60, 60, -1, 0, 0) == kCellAir &&
+          audit_mask_law(w).ghost_bits == 0u);
+}
+
+static void test_torus_seam_and_edge_guards() {
+    CarveScratch scratch;
+    auto build_seam_corner = [](World& w) {
+        const int cs[2] = {127, 0};
+        for (int zi = 0; zi < 2; ++zi)
+            for (int yi = 0; yi < 2; ++yi)
+                for (int xi = 0; xi < 2; ++xi)
+                    w.grid().fill_cell(cs[xi], cs[yi], cs[zi], kMatConcrete);
+    };
+
+    World w0;
+    build_seam_corner(w0);
+    CarveOp seamOp;
+    seamOp.x = 0.0f;
+    seamOp.y = 0.0f;
+    seamOp.z = 0.0f;
+    seamOp.radius = 2.0f * kVoxelSize;
+    seamOp.power = 0xFFFF;
+    seamOp.seed = 4520u;
+    seamOp.detachLimit = 0;
+    CarveResult seamRes;
+    carve_sphere(w0, seamOp, scratch, seamRes);
+    CHECK(seamRes.destroyed.size() >= 8u);
+    bool hit127X = false, hit0X = false, hit127Y = false, hit0Y = false,
+         hit127Z = false, hit0Z = false;
+    for (const auto& d : seamRes.destroyed) {
+        const std::uint32_t cx = d.cell & 127u;
+        const std::uint32_t cy = (d.cell >> 7) & 127u;
+        const std::uint32_t cz = d.cell >> 14;
+        if (cx == 127u) hit127X = true;
+        if (cx == 0u) hit0X = true;
+        if (cy == 127u) hit127Y = true;
+        if (cy == 0u) hit0Y = true;
+        if (cz == 127u) hit127Z = true;
+        if (cz == 0u) hit0Z = true;
+    }
+    CHECK(hit127X && hit0X && hit127Y && hit0Y && hit127Z && hit0Z);
+
+    World wWrap;
+    build_seam_corner(wWrap);
+    CarveOp wrapOp = seamOp;
+    wrapOp.x = kWorldExtent * 100.0f;
+    wrapOp.y = kWorldExtent * -50.0f;
+    wrapOp.z = kWorldExtent;
+    CarveResult wrapRes;
+    carve_sphere(wWrap, wrapOp, scratch, wrapRes);
+    CHECK(wrapRes.destroyed.size() == seamRes.destroyed.size());
+
+    World wp;
+    std::vector<std::uint32_t> pDirty;
+    CHECK(pour_matter(wp, vec3{0.0f, 0.0f, 0.0f}, kMatAcid, 16, pDirty) == 16);
+    bool pSaw127 = false, pSaw0 = false;
+    for (const std::uint32_t ci : pDirty) {
+        if ((ci & 127u) == 127u) pSaw127 = true;
+        if ((ci & 127u) == 0u) pSaw0 = true;
+    }
+    CHECK(pSaw127 && pSaw0);
+    CHECK(audit_mask_law(wp).ghost_bits == 0u);
+
+    World we;
+    we.grid().fill_cell(4, 4, 4, kMatConcrete);
+    const float qnan = std::numeric_limits<float>::quiet_NaN();
+    const float pinf = std::numeric_limits<float>::infinity();
+    const std::uint64_t invBefore = carve_diag_counters().invalidCalls;
+    CarveResult eRes;
+    CarveOp baseOp;
+    baseOp.x = 4.5f * kCellSize;
+    baseOp.y = 4.5f * kCellSize;
+    baseOp.z = 4.5f * kCellSize;
+    baseOp.radius = 1.0f;
+    baseOp.power = 512;
+    baseOp.seed = 4521u;
+
+    CarveOp nanPosOp = baseOp;
+    nanPosOp.x = qnan;
+    CHECK(carve_sphere(we, nanPosOp, scratch, eRes) == 0);
+    CarveOp nanRadOp = baseOp;
+    nanRadOp.radius = qnan;
+    CHECK(carve_sphere(we, nanRadOp, scratch, eRes) == 0);
+    CarveOp infRadOp = baseOp;
+    infRadOp.radius = pinf;
+    CHECK(carve_sphere(we, infRadOp, scratch, eRes) == 0);
+    CarveOp negRadOp = baseOp;
+    negRadOp.radius = -1.0f;
+    CHECK(carve_sphere(we, negRadOp, scratch, eRes) == 0);
+    CarveOp zeroPowOp = baseOp;
+    zeroPowOp.power = 0;
+    CHECK(carve_sphere(we, zeroPowOp, scratch, eRes) == 0);
+    CHECK(carve_diag_counters().invalidCalls >= invBefore + 5u);
+
+    std::vector<std::uint32_t> eDirty;
+    CHECK(pour_matter(we, vec3{qnan, 0.0f, 0.0f}, kMatAcid, 8, eDirty) == 0);
+    CHECK(write_matter_sphere(we, vec3{4.0f, 4.0f, 4.0f}, qnan, kMatAcid, 8u,
+                              MatterWriteMode::AirOnly, eDirty)
+              .written == 0u);
+    CHECK(detach_judge_cells(we, nullptr, 1, scratch, eRes) == 0);
+}
+
+static void test_blast_chain_material_props() {
+    CHECK(material_blast_g_per_kg(kMatTnt) > 0.0f &&
+          material_blast_product(kMatTnt) == kMatSmoke);
+    CHECK(material_blast_g_per_kg(kMatFuel) > 0.0f &&
+          material_blast_product(kMatFuel) == kMatFire);
+    CHECK(material_blast_g_per_kg(kMatMethane) > 0.0f &&
+          material_blast_product(kMatMethane) == kMatFire);
+    CHECK(material_blast_g_per_kg(kMatAcid) == 0.0f &&
+          material_blast_g_per_kg(kMatNapalm) == 0.0f);
+    CHECK(material_blast_g_per_kg(kMatToxicGas) == 0.0f &&
+          material_blast_g_per_kg(kMatWater) == 0.0f);
+
+    World w;
+    w.grid().fill_cell(127, 10, 10, kMatConcrete);
+    w.grid().fill_cell(0, 10, 10, kMatDoorSteel);
+    w.grid().fill_cell(1, 10, 10, kMatConcrete);
+    (void)floor_awaken(w);
+
+    CarveScratch scratch;
+    CarveResult res;
+    std::vector<std::uint32_t> dirty;
+
+    CarveOp op0;
+    op0.x = 127.5f * kCellSize;
+    op0.y = 10.5f * kCellSize;
+    op0.z = 10.5f * kCellSize;
+    op0.radius = 1.5f;
+    op0.power = 512;
+    op0.seed = 4530u;
+    op0.detachLimit = 0;
+    const std::int32_t stage0Removed = carve_sphere(w, op0, scratch, res);
+    const int stage0Poured =
+        pour_matter(w, vec3{op0.x, op0.y, op0.z},
+                    material_blast_product(kMatTnt), 1, dirty);
+    CHECK(stage0Removed > 0 && stage0Poured == 1);
+
+    CarveOp op1 = op0;
+    op1.x = 0.5f * kCellSize;
+    op1.seed = 4531u;
+    const std::int32_t stage1Removed = carve_sphere(w, op1, scratch, res);
+    const int stage1Poured =
+        pour_matter(w, vec3{op1.x, op1.y, op1.z},
+                    material_blast_product(kMatFuel), 13, dirty);
+    CHECK(stage1Removed > 0 && stage1Poured == 13);
+
+    CarveOp op2 = op0;
+    op2.x = 1.5f * kCellSize;
+    op2.seed = 4532u;
+    const std::int32_t stage2Removed = carve_sphere(w, op2, scratch, res);
+    const int stage2Poured =
+        pour_matter(w, vec3{op2.x, op2.y, op2.z},
+                    material_blast_product(kMatMethane), 64, dirty);
+    CHECK(stage2Removed > 0 && stage2Poured == 64);
+
+    CHECK((medium_level_at(w, macro_index(0, 10, 10)) >> 16) > 0u);
+    CHECK(medium_harm_data(w)[macro_index(0, 10, 10)] != 0u);
+    CHECK(audit_mask_law(w).ghost_bits == 0u);
+}
+
 static void test_destruct_all() {
     test_subfield();
     test_carve_roll();
@@ -788,4 +1213,9 @@ static void test_destruct_all() {
     test_judge_shield_is_ground();
     test_judge_escalation_is_asked_once();
     test_big_judge();
+    test_breach_vs_unbreakable();
+    test_blast_isotropy_6axes();
+    test_canister_spills_and_medium_door();
+    test_torus_seam_and_edge_guards();
+    test_blast_chain_material_props();
 }

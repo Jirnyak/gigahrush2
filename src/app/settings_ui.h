@@ -16,12 +16,19 @@ struct SettingsCtx {
     float* vrIpd = nullptr;
     bool* fullscreen = nullptr;
     audio::AudioConfig* audio = nullptr;
+    int* texMipSkip = nullptr;
+    int activeTexMipSkip = -1;
+    float* crtScanline = nullptr;
+    float* crtCurvature = nullptr;
+    float* crtVignette = nullptr;
 };
 
 struct SettingsRequest {
     bool bindsReset = false;
     bool uiChanged = false;
 };
+
+int settings_read_tex_mip_skip(const char* uiCfgPath);
 
 SettingsRequest settings_ui_draw(SettingsCtx& ctx,
                                    const char* selectTab = nullptr);

@@ -12,8 +12,10 @@ namespace {
 
 constexpr std::size_t kMaxConsoleLog = 512;
 constexpr std::size_t kMaxConsoleHistory = 128;
+constexpr ImVec4 kAmber{0.949f, 0.780f, 0.251f, 1.0f};
 
 void push_capped(std::vector<std::string>& v, std::string s, std::size_t cap) {
+    if (cap == 0) return;
     if (v.size() >= cap) v.erase(v.begin(), v.begin() + static_cast<std::ptrdiff_t>(v.size() - cap + 1));
     v.push_back(std::move(s));
 }
@@ -105,7 +107,16 @@ void draw_console_ui(bool* p_open,
         ImGui::GetStyle().ItemSpacing.y + ImGui::GetFrameHeightWithSpacing();
     ImGui::BeginChild("##console_log", ImVec2(0, -footer), true,
                       ImGuiWindowFlags_HorizontalScrollbar);
-    for (const std::string& s : log) ImGui::TextUnformatted(s.c_str());
+    if (log.empty()) {
+        ImGui::TextDisabled("Служебная консоль. Введите help — список команд, Tab — дополнение.");
+    } else {
+        for (const std::string& s : log) {
+            if (s.size() >= 2 && s[0] == '>' && s[1] == ' ')
+                ImGui::TextColored(kAmber, "%s", s.c_str());
+            else
+                ImGui::TextUnformatted(s.c_str());
+        }
+    }
     if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f)
         ImGui::SetScrollHereY(1.0f);
     ImGui::EndChild();
@@ -121,11 +132,13 @@ void draw_console_ui(bool* p_open,
         ImGui::SetKeyboardFocusHere();
         *p_focus = false;
     }
-    if (ImGui::InputText("##console_in", inputBuf, inputCap, flags,
-                         ConsoleInputCallback, &ui)) {
+    if (ImGui::InputTextWithHint("##console_in",
+                                 "Команда (help — справка, Tab — дополнение)...",
+                                 inputBuf, inputCap, flags,
+                                 ConsoleInputCallback, &ui)) {
         if (inputBuf[0]) {
             push_capped(log, std::string("> ") + inputBuf, kMaxConsoleLog);
-            char outMsg[256];
+            char outMsg[1024];
             con.exec(ctx, inputBuf, outMsg, sizeof outMsg);
             if (outMsg[0]) push_capped(log, outMsg, kMaxConsoleLog);
             if (text_eq(inputBuf, "help")) {

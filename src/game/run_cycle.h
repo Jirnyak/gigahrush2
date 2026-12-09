@@ -129,6 +129,8 @@ SlotReadResult run_cycle_slot_read(const char* primaryPath, SaveState& outState,
 
 bool run_cycle_slot_has_valid(const char* primaryPath);
 
+bool run_cycle_slot_repair_primary(const char* primaryPath);
+
 bool run_cycle_slot_wipe(const char* primaryPath);
 
 bool run_cycle_sync_slot(RunCycleState& rc, const char* primaryPath);

@@ -33,7 +33,7 @@ bool read_spv(const std::string& path, std::vector<char>& out) {
     std::fseek(f, 0, SEEK_END);
     long n = std::ftell(f);
     std::fseek(f, 0, SEEK_SET);
-    if (n <= 0) {
+    if (n <= 0 || (n % 4) != 0) {
         std::fclose(f);
         return false;
     }
@@ -70,21 +70,29 @@ void drawable_size(SDL_Window* w, int* pw, int* ph) {
 
 bool VulkanRenderer::init(VulkanDevice& d, SDL_Window* window,
                           const char* shaderDir) {
+    if (d.device == VK_NULL_HANDLE || !window || !shaderDir) return false;
     dev = &d;
     swapchain_ = new VulkanSwapchain();
-    int w = 0, h = 0;
-    drawable_size(window, &w, &h);
-    if (!swapchain_->create(d, w, h)) return false;
-    if (!create_hdr_target()) return false;
-    if (!create_depth()) return false;
-    if (!create_render_pass()) return false;
-    if (!create_post_render_pass()) return false;
-    if (!create_framebuffers()) return false;
-    if (!create_post_descriptors()) return false;
-    if (!create_post_pipeline(shaderDir)) return false;
-    if (!create_commands()) return false;
-    if (!create_frame_sync()) return false;
-    if (!create_present_semaphores()) return false;
+    auto setup = [&]() -> bool {
+        int w = 0, h = 0;
+        drawable_size(window, &w, &h);
+        if (!swapchain_->create(d, w, h)) return false;
+        if (!create_hdr_target()) return false;
+        if (!create_depth()) return false;
+        if (!create_render_pass()) return false;
+        if (!create_post_render_pass()) return false;
+        if (!create_framebuffers()) return false;
+        if (!create_post_descriptors()) return false;
+        if (!create_post_pipeline(shaderDir)) return false;
+        if (!create_commands()) return false;
+        if (!create_frame_sync()) return false;
+        if (!create_present_semaphores()) return false;
+        return true;
+    };
+    if (!setup()) {
+        destroy();
+        return false;
+    }
     // Deliberately not checked: missing timestamp support disables the readout,
     // it does not stop the game booting (gpu_timer.h).
     timer.init(d);
@@ -204,58 +212,67 @@ bool VulkanRenderer::create_post_render_pass() {
 }
 
 bool VulkanRenderer::create_hdr_target() {
-    VkImageCreateInfo ii{};
-    ii.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
-    ii.imageType = VK_IMAGE_TYPE_2D;
-    ii.extent = {swapchain_->extent.width, swapchain_->extent.height, 1};
-    ii.mipLevels = 1;
-    ii.arrayLayers = 1;
-    ii.format = hdrFormat;
-    ii.tiling = VK_IMAGE_TILING_OPTIMAL;
-    ii.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    ii.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
-    ii.samples = VK_SAMPLE_COUNT_1_BIT;
-    ii.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    VK_TRY(vkCreateImage(dev->device, &ii, nullptr, &hdrImage));
+    if (!swapchain_ || swapchain_->extent.width == 0 ||
+        swapchain_->extent.height == 0)
+        return false;
+    auto build = [&]() -> bool {
+        VkImageCreateInfo ii{};
+        ii.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+        ii.imageType = VK_IMAGE_TYPE_2D;
+        ii.extent = {swapchain_->extent.width, swapchain_->extent.height, 1};
+        ii.mipLevels = 1;
+        ii.arrayLayers = 1;
+        ii.format = hdrFormat;
+        ii.tiling = VK_IMAGE_TILING_OPTIMAL;
+        ii.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        ii.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+        ii.samples = VK_SAMPLE_COUNT_1_BIT;
+        ii.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+        VK_TRY(vkCreateImage(dev->device, &ii, nullptr, &hdrImage));
 
-    VkMemoryRequirements req{};
-    vkGetImageMemoryRequirements(dev->device, hdrImage, &req);
-    const std::uint32_t memType = find_mem_type(*dev, req.memoryTypeBits,
-                                                VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-    if (memType == UINT32_MAX) {
-        std::fprintf(stderr, "[vk] no DEVICE_LOCAL memory type for HDR target\n");
+        VkMemoryRequirements req{};
+        vkGetImageMemoryRequirements(dev->device, hdrImage, &req);
+        const std::uint32_t memType = find_mem_type(*dev, req.memoryTypeBits,
+                                                    VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        if (memType == UINT32_MAX) {
+            std::fprintf(stderr, "[vk] no DEVICE_LOCAL memory type for HDR target\n");
+            return false;
+        }
+        VkMemoryAllocateInfo ai{};
+        ai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+        ai.allocationSize = req.size;
+        ai.memoryTypeIndex = memType;
+        VK_TRY(vkAllocateMemory(dev->device, &ai, nullptr, &hdrMemory));
+        hdrTalliedBytes_ = req.size;
+        mem_tally("кадр HDR (swapchain-sized)", hdrTalliedBytes_);
+        VK_TRY(vkBindImageMemory(dev->device, hdrImage, hdrMemory, 0));
+
+        VkImageViewCreateInfo vi{};
+        vi.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+        vi.image = hdrImage;
+        vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        vi.format = hdrFormat;
+        vi.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+        vi.subresourceRange.levelCount = 1;
+        vi.subresourceRange.layerCount = 1;
+        VK_TRY(vkCreateImageView(dev->device, &vi, nullptr, &hdrView));
+
+        if (hdrSampler == VK_NULL_HANDLE) {
+            VkSamplerCreateInfo sci{};
+            sci.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+            sci.magFilter = VK_FILTER_LINEAR;
+            sci.minFilter = VK_FILTER_LINEAR;
+            sci.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+            sci.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+            sci.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+            sci.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+            VK_TRY(vkCreateSampler(dev->device, &sci, nullptr, &hdrSampler));
+        }
+        return true;
+    };
+    if (!build()) {
         destroy_hdr_target();
         return false;
-    }
-    VkMemoryAllocateInfo ai{};
-    ai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-    ai.allocationSize = req.size;
-    ai.memoryTypeIndex = memType;
-    VK_TRY(vkAllocateMemory(dev->device, &ai, nullptr, &hdrMemory));
-    hdrTalliedBytes_ = req.size;
-    mem_tally("кадр HDR (swapchain-sized)", hdrTalliedBytes_);
-    VK_TRY(vkBindImageMemory(dev->device, hdrImage, hdrMemory, 0));
-
-    VkImageViewCreateInfo vi{};
-    vi.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-    vi.image = hdrImage;
-    vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
-    vi.format = hdrFormat;
-    vi.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    vi.subresourceRange.levelCount = 1;
-    vi.subresourceRange.layerCount = 1;
-    VK_TRY(vkCreateImageView(dev->device, &vi, nullptr, &hdrView));
-
-    if (hdrSampler == VK_NULL_HANDLE) {
-        VkSamplerCreateInfo sci{};
-        sci.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-        sci.magFilter = VK_FILTER_LINEAR;
-        sci.minFilter = VK_FILTER_LINEAR;
-        sci.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
-        sci.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-        sci.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-        sci.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-        VK_TRY(vkCreateSampler(dev->device, &sci, nullptr, &hdrSampler));
     }
     return true;
 }
@@ -274,47 +291,56 @@ void VulkanRenderer::destroy_hdr_target() {
 }
 
 bool VulkanRenderer::create_depth() {
-    VkImageCreateInfo ii{};
-    ii.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
-    ii.imageType = VK_IMAGE_TYPE_2D;
-    ii.extent = {swapchain_->extent.width, swapchain_->extent.height, 1};
-    ii.mipLevels = 1;
-    ii.arrayLayers = 1;
-    ii.format = depthFormat;
-    ii.tiling = VK_IMAGE_TILING_OPTIMAL;
-    ii.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    ii.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
-    ii.samples = VK_SAMPLE_COUNT_1_BIT;
-    ii.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    VK_TRY(vkCreateImage(dev->device, &ii, nullptr, &depthImage));
+    if (!swapchain_ || swapchain_->extent.width == 0 ||
+        swapchain_->extent.height == 0)
+        return false;
+    auto build = [&]() -> bool {
+        VkImageCreateInfo ii{};
+        ii.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+        ii.imageType = VK_IMAGE_TYPE_2D;
+        ii.extent = {swapchain_->extent.width, swapchain_->extent.height, 1};
+        ii.mipLevels = 1;
+        ii.arrayLayers = 1;
+        ii.format = depthFormat;
+        ii.tiling = VK_IMAGE_TILING_OPTIMAL;
+        ii.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        ii.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+        ii.samples = VK_SAMPLE_COUNT_1_BIT;
+        ii.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+        VK_TRY(vkCreateImage(dev->device, &ii, nullptr, &depthImage));
 
-    VkMemoryRequirements req{};
-    vkGetImageMemoryRequirements(dev->device, depthImage, &req);
-    const std::uint32_t memType = find_mem_type(*dev, req.memoryTypeBits,
-                                                VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-    if (memType == UINT32_MAX) {
-        std::fprintf(stderr, "[vk] no DEVICE_LOCAL memory type for depth target\n");
+        VkMemoryRequirements req{};
+        vkGetImageMemoryRequirements(dev->device, depthImage, &req);
+        const std::uint32_t memType = find_mem_type(*dev, req.memoryTypeBits,
+                                                    VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        if (memType == UINT32_MAX) {
+            std::fprintf(stderr, "[vk] no DEVICE_LOCAL memory type for depth target\n");
+            return false;
+        }
+        VkMemoryAllocateInfo ai{};
+        ai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+        ai.allocationSize = req.size;
+        ai.memoryTypeIndex = memType;
+        VK_TRY(vkAllocateMemory(dev->device, &ai, nullptr, &depthMemory));
+        depthTalliedBytes_ = req.size;
+        mem_tally("буфер глубины", depthTalliedBytes_);
+        VK_TRY(vkBindImageMemory(dev->device, depthImage, depthMemory, 0));
+
+        VkImageViewCreateInfo vi{};
+        vi.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+        vi.image = depthImage;
+        vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        vi.format = depthFormat;
+        vi.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+        vi.subresourceRange.levelCount = 1;
+        vi.subresourceRange.layerCount = 1;
+        VK_TRY(vkCreateImageView(dev->device, &vi, nullptr, &depthView));
+        return true;
+    };
+    if (!build()) {
         destroy_depth();
         return false;
     }
-    VkMemoryAllocateInfo ai{};
-    ai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-    ai.allocationSize = req.size;
-    ai.memoryTypeIndex = memType;
-    VK_TRY(vkAllocateMemory(dev->device, &ai, nullptr, &depthMemory));
-    depthTalliedBytes_ = req.size;
-    mem_tally("буфер глубины", depthTalliedBytes_);
-    VK_TRY(vkBindImageMemory(dev->device, depthImage, depthMemory, 0));
-
-    VkImageViewCreateInfo vi{};
-    vi.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-    vi.image = depthImage;
-    vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
-    vi.format = depthFormat;
-    vi.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
-    vi.subresourceRange.levelCount = 1;
-    vi.subresourceRange.layerCount = 1;
-    VK_TRY(vkCreateImageView(dev->device, &vi, nullptr, &depthView));
     return true;
 }
 
@@ -332,31 +358,38 @@ void VulkanRenderer::destroy_depth() {
 }
 
 bool VulkanRenderer::create_framebuffers() {
-    // Сцена рисует в ЕДИНСТВЕННЫЙ HDR-таргет — один фреймбуфер, не по
-    // свопчейн-имиджу (гонку кадров закрывает external-зависимость паса).
-    {
-        VkImageView att[2] = {hdrView, depthView};
-        VkFramebufferCreateInfo ci{};
-        ci.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-        ci.renderPass = renderPass;
-        ci.attachmentCount = 2;
-        ci.pAttachments = att;
-        ci.width = swapchain_->extent.width;
-        ci.height = swapchain_->extent.height;
-        ci.layers = 1;
-        VK_TRY(vkCreateFramebuffer(dev->device, &ci, nullptr, &sceneFramebuffer_));
-    }
-    postFramebuffers_.resize(swapchain_->views.size());
-    for (std::size_t i = 0; i < swapchain_->views.size(); ++i) {
-        VkFramebufferCreateInfo ci{};
-        ci.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-        ci.renderPass = postRenderPass;
-        ci.attachmentCount = 1;
-        ci.pAttachments = &swapchain_->views[i];
-        ci.width = swapchain_->extent.width;
-        ci.height = swapchain_->extent.height;
-        ci.layers = 1;
-        VK_TRY(vkCreateFramebuffer(dev->device, &ci, nullptr, &postFramebuffers_[i]));
+    auto build = [&]() -> bool {
+        // Сцена рисует в ЕДИНСТВЕННЫЙ HDR-таргет — один фреймбуфер, не по
+        // свопчейн-имиджу (гонку кадров закрывает external-зависимость паса).
+        {
+            VkImageView att[2] = {hdrView, depthView};
+            VkFramebufferCreateInfo ci{};
+            ci.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+            ci.renderPass = renderPass;
+            ci.attachmentCount = 2;
+            ci.pAttachments = att;
+            ci.width = swapchain_->extent.width;
+            ci.height = swapchain_->extent.height;
+            ci.layers = 1;
+            VK_TRY(vkCreateFramebuffer(dev->device, &ci, nullptr, &sceneFramebuffer_));
+        }
+        postFramebuffers_.assign(swapchain_->views.size(), VK_NULL_HANDLE);
+        for (std::size_t i = 0; i < swapchain_->views.size(); ++i) {
+            VkFramebufferCreateInfo ci{};
+            ci.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+            ci.renderPass = postRenderPass;
+            ci.attachmentCount = 1;
+            ci.pAttachments = &swapchain_->views[i];
+            ci.width = swapchain_->extent.width;
+            ci.height = swapchain_->extent.height;
+            ci.layers = 1;
+            VK_TRY(vkCreateFramebuffer(dev->device, &ci, nullptr, &postFramebuffers_[i]));
+        }
+        return true;
+    };
+    if (!build()) {
+        destroy_framebuffers();
+        return false;
     }
     return true;
 }
@@ -422,6 +455,9 @@ void VulkanRenderer::write_post_descriptor() {
 }
 
 bool VulkanRenderer::create_post_pipeline(const char* shaderDir) {
+    if (!shaderDir ||
+        dev->props.limits.maxPushConstantsSize < sizeof(PostPush))
+        return false;
     std::vector<char> vsrc, fsrc;
     const std::string dir(shaderDir);
     if (!read_spv(dir + "/post_pass.vert.spv", vsrc)) return false;
@@ -542,12 +578,19 @@ bool VulkanRenderer::create_frame_sync() {
 }
 
 bool VulkanRenderer::create_present_semaphores() {
-    VkSemaphoreCreateInfo sci{};
-    sci.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-    renderFinished.resize(swapchain_->images.size());
-    for (auto& s : renderFinished)
-        VK_TRY(vkCreateSemaphore(dev->device, &sci, nullptr, &s));
-    imagesInFlight.assign(swapchain_->images.size(), VK_NULL_HANDLE);
+    auto build = [&]() -> bool {
+        VkSemaphoreCreateInfo sci{};
+        sci.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+        renderFinished.assign(swapchain_->images.size(), VK_NULL_HANDLE);
+        for (auto& s : renderFinished)
+            VK_TRY(vkCreateSemaphore(dev->device, &sci, nullptr, &s));
+        imagesInFlight.assign(swapchain_->images.size(), VK_NULL_HANDLE);
+        return true;
+    };
+    if (!build()) {
+        destroy_present_semaphores();
+        return false;
+    }
     return true;
 }
 
@@ -575,11 +618,16 @@ bool VulkanRenderer::acquire_frame(SDL_Window* window) {
     drawable_size(window, &w, &h);
     if (w <= 0 || h <= 0) return false;
 
-    if (imagesInFlight.empty() || swapchain_->handle == VK_NULL_HANDLE) {
-        if (!recreate(window))
+    if (imagesInFlight.empty() || swapchain_->handle == VK_NULL_HANDLE ||
+        framebufferResized) {
+        if (!recreate(window)) {
             std::fprintf(stderr, "[vk] пересоздание свапчейна отказало — кадр "
                                  "пропущен, попытка повторится\n");
-        return false;
+            return false;
+        }
+        if (imagesInFlight.empty() || swapchain_->handle == VK_NULL_HANDLE ||
+            framebufferResized)
+            return false;
     }
     if (!frame_ok(vkWaitForFences(dev->device, 1, &inFlight[currentFrame], VK_TRUE,
                                   UINT64_MAX),
@@ -613,10 +661,13 @@ bool VulkanRenderer::acquire_frame(SDL_Window* window) {
 
     // Забор не сбрасывать здесь: кадр, умерший до сабмита, оставил бы его несигнальным навсегда
     VkCommandBuffer c = cmd[currentFrame];
-    vkResetCommandBuffer(c, 0);
+    if (!frame_ok(vkResetCommandBuffer(c, 0), deviceLost,
+                  "vkResetCommandBuffer"))
+        return false;
     VkCommandBufferBeginInfo bi{};
     bi.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-    return vkBeginCommandBuffer(c, &bi) == VK_SUCCESS;
+    return frame_ok(vkBeginCommandBuffer(c, &bi), deviceLost,
+                    "vkBeginCommandBuffer");
 }
 
 void VulkanRenderer::begin_render_pass(float r, float g, float b) {
@@ -671,6 +722,7 @@ bool VulkanRenderer::begin_frame(SDL_Window* window, float r, float g, float b) 
 void VulkanRenderer::begin_post_pass() {
     VkCommandBuffer c = cmd[currentFrame];
     vkCmdEndRenderPass(c); // сценовый пас закрыт: HDR-таргет готов к семплингу
+    if (currentImageIndex >= postFramebuffers_.size()) return;
 
     VkClearValue clear{};
     clear.color.float32[3] = 1.0f;
@@ -769,7 +821,8 @@ bool VulkanRenderer::end_frame(SDL_Window* window) {
 
     // Last command in the buffer: the whole-GPU-frame closing mark.
     timer.frame_end(c);
-    if (vkEndCommandBuffer(c) != VK_SUCCESS) return false;
+    if (!frame_ok(vkEndCommandBuffer(c), deviceLost, "vkEndCommandBuffer"))
+        return false;
 
     VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
     VkSubmitInfo si{};
@@ -782,10 +835,25 @@ bool VulkanRenderer::end_frame(SDL_Window* window) {
     si.signalSemaphoreCount = 1;
     si.pSignalSemaphores = &renderFinished[currentImageIndex];
     if (!frame_ok(vkResetFences(dev->device, 1, &inFlight[currentFrame]), deviceLost,
-                  "vkResetFences") ||
-        !frame_ok(vkQueueSubmit(dev->graphicsQueue, 1, &si, inFlight[currentFrame]),
-                  deviceLost, "vkQueueSubmit"))
+                  "vkResetFences"))
         return false;
+    if (!frame_ok(vkQueueSubmit(dev->graphicsQueue, 1, &si, inFlight[currentFrame]),
+                  deviceLost, "vkQueueSubmit")) {
+        if (!deviceLost) {
+            vkDeviceWaitIdle(dev->device);
+            if (currentImageIndex < imagesInFlight.size())
+                imagesInFlight[currentImageIndex] = VK_NULL_HANDLE;
+            vkDestroyFence(dev->device, inFlight[currentFrame], nullptr);
+            inFlight[currentFrame] = VK_NULL_HANDLE;
+            VkFenceCreateInfo fci{};
+            fci.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+            fci.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+            if (vkCreateFence(dev->device, &fci, nullptr,
+                              &inFlight[currentFrame]) != VK_SUCCESS)
+                deviceLost = true;
+        }
+        return false;
+    }
     // Only now are this slot's queries worth reading: before the submit the GPU
     // has written nothing and their contents are undefined.
     timer.frame_submitted();
@@ -799,11 +867,11 @@ bool VulkanRenderer::end_frame(SDL_Window* window) {
     pi.pImageIndices = &currentImageIndex;
     VkResult pr = vkQueuePresentKHR(dev->presentQueue, &pi);
 
-    currentFrame = (currentFrame + 1) % kMaxFramesInFlight;
+    currentFrame =
+        (currentFrame + 1u) % static_cast<std::uint32_t>(kMaxFramesInFlight);
 
     if (pr == VK_ERROR_OUT_OF_DATE_KHR || pr == VK_SUBOPTIMAL_KHR
         || framebufferResized) {
-        framebufferResized = false;
         if (!recreate(window)) {
             std::fprintf(stderr, "[vk] пересоздание свапчейна отказало "
                                  "(%s на present)\n", vk_result_str(pr));
@@ -821,7 +889,10 @@ bool VulkanRenderer::recreate(SDL_Window* window) {
     if (deviceLost) return false;
     int w = 0, h = 0;
     drawable_size(window, &w, &h);
-    if (w <= 0 || h <= 0) return true;
+    if (w <= 0 || h <= 0) {
+        framebufferResized = true;
+        return true;
+    }
 
     // Проверяем живой extent поверхности ДО сноса старого свапчейна (Alt-Tab / 0x0 на Windows)
     VkSurfaceCapabilitiesKHR caps{};
@@ -832,52 +903,77 @@ bool VulkanRenderer::recreate(SDL_Window* window) {
         return false;
     }
     if (caps.currentExtent.width != UINT32_MAX &&
-        (caps.currentExtent.width == 0 || caps.currentExtent.height == 0))
+        (caps.currentExtent.width == 0 || caps.currentExtent.height == 0)) {
+        framebufferResized = true;
         return true;
+    }
 
     vkDeviceWaitIdle(dev->device);
-    destroy_present_semaphores();
-    destroy_framebuffers();
-    destroy_depth();
-    destroy_hdr_target();
-    swapchain_->destroy(*dev);
-    if (!swapchain_->create(*dev, w, h)) return false;
-    if (!create_hdr_target()) return false;
-    if (!create_depth()) return false;
-    if (!create_framebuffers()) return false;
-    if (!create_present_semaphores()) return false;
+    auto teardown = [&]() {
+        destroy_present_semaphores();
+        destroy_framebuffers();
+        destroy_depth();
+        destroy_hdr_target();
+        swapchain_->destroy(*dev);
+    };
+    const VkFormat oldFormat = swapchain_->format;
+    teardown();
+    if (!swapchain_->create(*dev, w, h) || !create_hdr_target() ||
+        !create_depth() || !create_framebuffers() ||
+        !create_present_semaphores()) {
+        teardown();
+        framebufferResized = true;
+        return false;
+    }
+    if (oldFormat != VK_FORMAT_UNDEFINED && swapchain_->format != oldFormat) {
+        std::fprintf(stderr,
+                     "[vk] warning: swapchain format changed %d -> %d on recreate\n",
+                     static_cast<int>(oldFormat),
+                     static_cast<int>(swapchain_->format));
+    }
     write_post_descriptor();
+    framebufferResized = false;
     currentFrame = 0;
     return true;
 }
 
 void VulkanRenderer::destroy() {
     if (!dev) return;
-    vkDeviceWaitIdle(dev->device);
-    timer.destroy();
-    destroy_present_semaphores();
-    for (int i = 0; i < kMaxFramesInFlight; ++i) {
-        if (imageAvailable[i]) vkDestroySemaphore(dev->device, imageAvailable[i], nullptr);
-        if (inFlight[i]) vkDestroyFence(dev->device, inFlight[i], nullptr);
-        imageAvailable[i] = VK_NULL_HANDLE;
-        inFlight[i] = VK_NULL_HANDLE;
+    if (dev->device != VK_NULL_HANDLE) {
+        vkDeviceWaitIdle(dev->device);
+        timer.destroy();
+        destroy_present_semaphores();
+        for (int i = 0; i < kMaxFramesInFlight; ++i) {
+            if (imageAvailable[i]) vkDestroySemaphore(dev->device, imageAvailable[i], nullptr);
+            if (inFlight[i]) vkDestroyFence(dev->device, inFlight[i], nullptr);
+            imageAvailable[i] = VK_NULL_HANDLE;
+            inFlight[i] = VK_NULL_HANDLE;
+        }
+        if (cmdPool) { vkDestroyCommandPool(dev->device, cmdPool, nullptr); cmdPool = VK_NULL_HANDLE; }
+        destroy_framebuffers();
+        destroy_depth();
+        if (postPipeline_) { vkDestroyPipeline(dev->device, postPipeline_, nullptr); postPipeline_ = VK_NULL_HANDLE; }
+        if (postLayout_) { vkDestroyPipelineLayout(dev->device, postLayout_, nullptr); postLayout_ = VK_NULL_HANDLE; }
+        if (postPool_) { vkDestroyDescriptorPool(dev->device, postPool_, nullptr); postPool_ = VK_NULL_HANDLE; }
+        if (postSetLayout_) { vkDestroyDescriptorSetLayout(dev->device, postSetLayout_, nullptr); postSetLayout_ = VK_NULL_HANDLE; }
+        if (hdrSampler) { vkDestroySampler(dev->device, hdrSampler, nullptr); hdrSampler = VK_NULL_HANDLE; }
+        destroy_hdr_target();
+        if (postRenderPass) { vkDestroyRenderPass(dev->device, postRenderPass, nullptr); postRenderPass = VK_NULL_HANDLE; }
+        if (renderPass) { vkDestroyRenderPass(dev->device, renderPass, nullptr); renderPass = VK_NULL_HANDLE; }
     }
-    if (cmdPool) { vkDestroyCommandPool(dev->device, cmdPool, nullptr); cmdPool = VK_NULL_HANDLE; }
-    destroy_framebuffers();
-    destroy_depth();
-    if (postPipeline_) { vkDestroyPipeline(dev->device, postPipeline_, nullptr); postPipeline_ = VK_NULL_HANDLE; }
-    if (postLayout_) { vkDestroyPipelineLayout(dev->device, postLayout_, nullptr); postLayout_ = VK_NULL_HANDLE; }
-    if (postPool_) { vkDestroyDescriptorPool(dev->device, postPool_, nullptr); postPool_ = VK_NULL_HANDLE; }
-    if (postSetLayout_) { vkDestroyDescriptorSetLayout(dev->device, postSetLayout_, nullptr); postSetLayout_ = VK_NULL_HANDLE; }
-    if (hdrSampler) { vkDestroySampler(dev->device, hdrSampler, nullptr); hdrSampler = VK_NULL_HANDLE; }
-    destroy_hdr_target();
-    if (postRenderPass) { vkDestroyRenderPass(dev->device, postRenderPass, nullptr); postRenderPass = VK_NULL_HANDLE; }
-    if (renderPass) { vkDestroyRenderPass(dev->device, renderPass, nullptr); renderPass = VK_NULL_HANDLE; }
     if (swapchain_) {
         swapchain_->destroy(*dev);
         delete swapchain_;
         swapchain_ = nullptr;
     }
+    postSet_ = VK_NULL_HANDLE;
+    captureTo_ = VK_NULL_HANDLE;
+    captureDone_ = false;
+    currentFrame = 0;
+    currentImageIndex = 0;
+    framebufferResized = false;
+    deviceLost = false;
+    dev = nullptr;
 }
 
 } // namespace giga::gpu

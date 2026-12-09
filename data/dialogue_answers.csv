@@ -2,9 +2,16 @@ node,ru,cond,on,door,move,next,note
 meeting,РАЗГОВОР,,,,,chat,
 meeting,ЗАДАНИЕ,,,desire,,quest,выдать или сдать желание собеседника
 meeting,ТОРГ,,,barter,,,стол бартера; разговор закрыт
+meeting,РАССПРОСИТЬ,,,,,ask_block,расспросить о блоке и делах этажа
 meeting,КОСТИ,has_dice|partner_has_dice,,dice,start,dice,кость есть у любого из двоих
+meeting,КОСТИ 31,has_dice|partner_has_dice,,dice_31,start,dice31,большой стол до 31 по строке program_dice.csv
 meeting,САМОСБОР,samosbor_active,,,,samosbor_warn,активная фаза самосбора на этаже
 meeting,ХИМЗАЩИТА,wearing_gasmask,,,,gasmask_ack,на говорящем надет противогаз ИП-4
+meeting,БРОНЯ,wearing_liquidator_armor,,,,liq_armor_ack,на говорящем надета броня ликвидатора
+meeting,ГЕРМОШЛЮЗ,in_hermetic,,,,hermetic_talk,разговор внутри гермозоны
+meeting,ГАЗ,in_toxic_gas,,,,gas_warn,говорящий стоит в удушливом газе
+meeting,ДЫМ,in_smoke,,,,smoke_warn,говорящий стоит в дыму
+meeting,ПОТОП,in_water,,,,flood_warn,говорящий стоит по пояс в воде
 meeting,УЙТИ,,,,,,
 quest,,,silent,,,q_silent,
 quest,,,no_need,,,q_idle,
@@ -34,3 +41,25 @@ d_hold,,,win,,,d_win,
 d_hold,,,lose,,,d_lose,
 d_hold,,,draw,,,d_draw,
 d_leave,,,lost,,,d_lost,
+dice31,,,ready,,,d31_turn,кон на столе до 31 назван: игрок бросает первым
+dice31,,,partner_broke,,,d_partner,
+dice31,,,self_broke,,,d_self,
+d31_turn,БРОСИТЬ,,,dice_31,roll,d31_roll,
+d31_turn,СДАТЬСЯ,,,dice_31,leave,d31_leave,ставка уходит банкомёту
+d31_roll,,,rolled,,,d31_rolled,
+d31_roll,,,bust,,,d_bust,
+d31_rolled,БРОСИТЬ,,,dice_31,roll,d31_roll,
+d31_rolled,ХВАТИТ,,,dice_31,hold,d31_hold,банкомёт добирает по правилу строки dice_31
+d31_rolled,СДАТЬСЯ,,,dice_31,leave,d31_leave,
+d31_hold,,,win,,,d_win,
+d31_hold,,,lose,,,d_lose,
+d31_hold,,,draw,,,d_draw,
+d31_leave,,,lost,,,d_lost,
+ask_block,ПРО ЭТАЖ,,,,,lore_floor,стояк и электросеть
+ask_block,ПРО ФИЛЬТРЫ,,,,,lore_filters,чистые фильтры к Самосбору
+ask_block,ПРО ПРОПАВШИХ,,,,,lore_missing,пропавшая смена ликвидаторов
+ask_block,ПРО ПРОБЫ НИИ,smart_2,,,,lore_samples,пробы слизи и желемыша для НИИ
+ask_block,ПРО ОБМЕН,,,,,lore_smuggle,контрабанда спирта и патронов
+ask_block,ПРО ГЕРМУ,strong_2,,,,lore_hermetic,проверка гермошлюзов и уплотнителей
+ask_block,ПРО ЛАЗЫ,agile,,,,lore_shortcuts,обходные проходы по трубам и приямкам
+ask_block,НАЗАД,,,,,meeting,вернуться в корень разговора

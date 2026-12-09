@@ -6,6 +6,7 @@
 #include <vulkan/vulkan.h>
 #include "core/math.h"
 #include "render/vk_buffer.h"
+#include "render/vk_common.h"
 #include "render/vk_device.h"
 
 #ifdef _MSC_VER
@@ -118,13 +119,18 @@ private:
     VulkanBuffer lightBuf_{}; // HOST_VISIBLE persistent mapped storage for point lights
     VulkanBuffer gridSSBO_{}; // DEVICE_LOCAL storage for 3D grid cells
     VulkanBuffer bakedGrid_{};    // DEVICE_LOCAL, kTotalGridCells × kGridCellBytes
-    VulkanBuffer bakedStaging_{}; // HOST_VISIBLE persistent mapped, тот же размер
+    static constexpr uint32_t kPatchMaxCells = 4096u;
+    VulkanBuffer bakedPatchBuf_[kMaxFramesInFlight]{};
+    VulkanBuffer bakedFullStaging_{};
     VulkanBuffer dynBuckets_{};   // HOST_VISIBLE, бакеты динамиков (59.14), 256 КиБ
 
     void* lightMapped_ = nullptr;
-    void* bakedMapped_ = nullptr;
+    void* bakedPatchMapped_[kMaxFramesInFlight]{};
     uint32_t* dynBucketsMapped_ = nullptr;
     uint32_t dynBucketOverflowFrames_ = 0; // троттлинг строки перелива
+    uint32_t bakedFullRetireIn_ = 0;
+    uint32_t patchSlot_ = 0;
+    uint32_t patchWriteCells_ = 0;
 
     VkDescriptorSetLayout descriptorSetLayout_ = VK_NULL_HANDLE;
     VkDescriptorPool descPool_ = VK_NULL_HANDLE;

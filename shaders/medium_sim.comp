@@ -234,16 +234,16 @@ bool mobile(uint mat) {
             (kMatMedium[mat].x > 0.0 || kMatMedium[mat].y > 0.0));
 }
 
-bool can_swap(Sub a, Sub b) {
+bool can_swap(Sub a, uint matA, Sub b, uint matB) {
     return !a.shielded && !b.shielded && a.writable && b.writable &&
-           mobile(a.mat) && mobile(b.mat);
+           mobile(matA) && mobile(matB);
 }
 
-void request_page(Sub a, Sub b, inout bool asked) {
+void request_page(Sub a, uint matA, Sub b, uint matB, inout bool asked) {
     if (asked || a.shielded || b.shielded) return;
     if (a.writable == b.writable) return;
-    if (!mobile(a.mat) || !mobile(b.mat)) return;
-    if (a.mat == 0u && b.mat == 0u) return;
+    if (!mobile(matA) || !mobile(matB)) return;
+    if (matA == 0u && matB == 0u) return;
     // Нечитающий гард переполнения: дальше капа atomicAdd только греет
     // контенцией — отказ повторится следующим подтиком сам.
     if (uCnt[kCntPageReq] >= kPageReqCap) return;
@@ -295,10 +295,10 @@ void run_move(uint slot, uint threadId) {
         int dn = downPos ? b : a;
         if (mats[up] >= kMatSurfaceCount || mats[dn] >= kMatSurfaceCount ||
             kMatDensity[mats[up]] <= kMatDensity[mats[dn]]) continue;
-        if (can_swap(sv[up], sv[dn])) {
+        if (can_swap(sv[up], mats[up], sv[dn], mats[dn])) {
             uint t = mats[up]; mats[up] = mats[dn]; mats[dn] = t;
         } else {
-            request_page(sv[up], sv[dn], asked); // ход хотела ПЛОТНОСТЬ
+            request_page(sv[up], mats[up], sv[dn], mats[dn], asked); // ход хотела ПЛОТНОСТЬ
         }
     }
 
@@ -322,10 +322,12 @@ void run_move(uint slot, uint threadId) {
                 int up  = dir == 0 ? pUp : qUp;
                 int oUp = dir == 0 ? qUp : pUp;
                 int oLo = dir == 0 ? qLow : pLow;
-                if (mats[up] == 0u || mats[oUp] != 0u || mats[oLo] != 0u)
+                if (mats[up] == 0u || mats[up] >= kMatSurfaceCount ||
+                    kMatMedium[mats[up]].x <= 0.0 ||
+                    mats[oUp] != 0u || mats[oLo] != 0u)
                     continue;
-                if (!can_swap(sv[up], sv[oLo])) {
-                    request_page(sv[up], sv[oLo], asked);
+                if (!can_swap(sv[up], mats[up], sv[oLo], mats[oLo])) {
+                    request_page(sv[up], mats[up], sv[oLo], mats[oLo], asked);
                     continue;
                 }
                 if (roll01(gSub, minG,
@@ -345,7 +347,7 @@ void run_move(uint slot, uint threadId) {
             uint mv = 0u; int dst = -1;
             if (mats[a] != 0u && mats[b] == 0u) { mv = mats[a]; dst = b; }
             else if (mats[b] != 0u && mats[a] == 0u) { mv = mats[b]; dst = a; }
-            if (mv == 0u || mv >= kMatSurfaceCount) continue;
+            if (mv == 0u || mv >= kMatSurfaceCount || kMatMedium[mv].y <= 0.0) continue;
             if (hasGrav && ax == downAxis) {
                 // Ход «вверх» (против гравитации; a < b всегда): плотное над
                 // лёгким не поднимаем — то же следствие закона плотности.
@@ -353,8 +355,8 @@ void run_move(uint slot, uint threadId) {
                 if (movesUp && kMatDensity[mv] > kMatDensity[0u]) continue;
             }
             // can_swap — после закона плотности: иначе просили бы страницу под ход, который тот запрещает
-            if (!can_swap(sv[a], sv[b])) {
-                request_page(sv[a], sv[b], asked);
+            if (!can_swap(sv[a], mats[a], sv[b], mats[b])) {
+                request_page(sv[a], mats[a], sv[b], mats[b], asked);
                 continue;
             }
             if (roll01(gSub, minG, uint(160 + ax * 16 + i)) <

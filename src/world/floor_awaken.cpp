@@ -1,7 +1,9 @@
 #include "world/floor_awaken.h"
 
+#include <array>
 #include <bit>
 #include <chrono>
+#include <cstring>
 #include <vector>
 
 #include "core/jobs.h"
@@ -13,6 +15,134 @@
 #include "world/types.h"
 
 namespace giga {
+
+namespace {
+
+inline constexpr std::uint8_t kAwakenLiquid = 1u << 0;
+inline constexpr std::uint8_t kAwakenGas = 1u << 1;
+inline constexpr std::uint8_t kAwakenMobile = 1u << 2;
+inline constexpr std::uint8_t kAwakenHarm = 1u << 3;
+inline constexpr std::uint8_t kAwakenLoadBearing = 1u << 4;
+inline constexpr std::uint8_t kAwakenSolid = 1u << 5;
+inline constexpr std::uint8_t kAwakenQuantMask =
+    kAwakenLiquid | kAwakenGas | kAwakenHarm;
+inline constexpr std::uint8_t kAwakenDigestMask =
+    kAwakenQuantMask | kAwakenMobile;
+
+constexpr std::array<std::uint8_t, kMatCount> make_awaken_flags() {
+    std::array<std::uint8_t, kMatCount> f{};
+    for (std::size_t t = 1; t < kMatCount; ++t) {
+        std::uint8_t bits = 0u;
+        const auto ph = static_cast<MatPhase>(kMatPhase[t]);
+        if (ph == MatPhase::Liquid) bits |= kAwakenLiquid;
+        else if (ph == MatPhase::Gas) bits |= kAwakenGas;
+        else bits |= kAwakenSolid;
+        const bool med = (kMatFlow[t] > 0.0f || kMatDiffusion[t] > 0.0f);
+        if (med) bits |= kAwakenMobile;
+        else bits |= kAwakenLoadBearing;
+        if (kMatDamageChannel[t] < kMediumHarmChannels && kMatDamageMhps[t] > 0u)
+            bits |= kAwakenHarm;
+        f[t] = bits;
+    }
+    return f;
+}
+
+inline constexpr std::array<std::uint8_t, kMatCount> kAwakenFlags =
+    make_awaken_flags();
+
+inline std::uint8_t awaken_flags_of(CellType t) {
+    return t < kMatCount ? kAwakenFlags[t] : 0u;
+}
+
+inline void set_cell_by_index(MacroGrid& grid, std::size_t ci, CellType t) {
+    static_assert(kMacroDim == 128, "set_cell_by_index shifts assume kMacroDim=128");
+    const int cx = static_cast<int>(ci & static_cast<std::size_t>(kMacroDim - 1));
+    const int cy = static_cast<int>((ci >> 7) & static_cast<std::size_t>(kMacroDim - 1));
+    const int cz = static_cast<int>(ci >> 14);
+    grid.set_cell(cx, cy, cz, t);
+}
+
+inline bool cell_full_static_unpaged(const std::vector<CellType>& types,
+                                     const std::vector<SubMask>& masks,
+                                     const SubField<CellType>* mats,
+                                     std::uint32_t ci) {
+    if ((awaken_flags_of(types[ci]) & kAwakenLoadBearing) == 0u) return false;
+    if (!masks[ci].full()) return false;
+    return !mats || !mats->remote(ci);
+}
+
+inline bool cell_full_static_with(const std::vector<CellType>& types,
+                                  const std::vector<SubMask>& masks,
+                                  const SubField<CellType>* mats,
+                                  std::uint32_t ci) {
+    if (!cell_full_static_unpaged(types, masks, mats, ci)) return false;
+    if (!mats) return true;
+    const CellType* pg = mats->page(ci);
+    if (!pg) return true;
+    for (int b = 0; b < kSubVoxels; ++b)
+        if ((awaken_flags_of(pg[b]) & kAwakenLoadBearing) == 0u) return false;
+    return true;
+}
+
+inline void materialize_unpaged_cell(SubField<CellType>& f,
+                                     const std::vector<CellType>& types,
+                                     const std::vector<SubMask>& masks,
+                                     std::size_t ci) {
+    const CellType base = types[ci];
+    const SubMask& m = masks[ci];
+    if (m.full()) {
+        f.ensure_page(ci, base);
+        return;
+    }
+    if (m.empty()) {
+        const CellType fill =
+            (awaken_flags_of(base) & kAwakenMobile) ? base : kCellAir;
+        f.ensure_page(ci, fill);
+        return;
+    }
+    CellType* pg = f.ensure_page(ci, base);
+    if (base == kCellAir) return;
+    for (std::size_t wi = 0; wi < kSubMaskWords; ++wi) {
+        std::uint64_t inv = ~m.words[wi];
+        const std::size_t baseBit = wi << 6;
+        while (inv) {
+            const int b = std::countr_zero(inv);
+            inv &= inv - 1;
+            pg[baseBit + static_cast<std::size_t>(b)] = kCellAir;
+        }
+    }
+}
+
+inline void dilate_x_row_r6(std::uint64_t w0, std::uint64_t w1,
+                            std::uint64_t& o0, std::uint64_t& o1) {
+    static_assert(kFrontierRadius == 6 && kMacroDim == 128,
+                  "X-dilation bit-ring assumes kMacroDim=128, kFrontierRadius=6");
+    auto rotl = [](std::uint64_t a0, std::uint64_t a1, int s,
+                   std::uint64_t& r0, std::uint64_t& r1) {
+        r0 = (a0 << s) | (a1 >> (64 - s));
+        r1 = (a1 << s) | (a0 >> (64 - s));
+    };
+    auto rotr = [](std::uint64_t a0, std::uint64_t a1, int s,
+                   std::uint64_t& r0, std::uint64_t& r1) {
+        r0 = (a0 >> s) | (a1 << (64 - s));
+        r1 = (a1 >> s) | (a0 << (64 - s));
+    };
+    std::uint64_t t0, t1;
+    rotl(w0, w1, 1, t0, t1);
+    w0 |= t0;
+    w1 |= t1;
+    rotl(w0, w1, 2, t0, t1);
+    w0 |= t0;
+    w1 |= t1;
+    rotl(w0, w1, 3, t0, t1);
+    w0 |= t0;
+    w1 |= t1;
+    rotr(w0, w1, 6, t0, t1);
+    o0 = w0 | t0;
+    o1 = w1 | t1;
+}
+
+} // namespace
 
 FloorAwakenStats floor_awaken(World& w) {
     const auto t0 = std::chrono::steady_clock::now();
@@ -28,71 +158,209 @@ FloorAwakenStats floor_awaken(World& w) {
     std::uint32_t* harm = medium_harm_field(w).data().data();
     const std::vector<CellType>& types = w.grid().types();
     const std::vector<SubMask>& masks = w.grid().masks();
+    const CellType* typeData = types.data();
+    const SubMask* maskData = masks.data();
+
+    const bool hasMats = mats.pages_in_use() > 0u;
+    const bool hasStains = stains != nullptr && stains->pages_in_use() > 0u;
+    const std::uint32_t* matPageTbl = hasMats ? mats.page_table() : nullptr;
+    const CellType* matPages = hasMats ? mats.pages_data() : nullptr;
+    const bool matHasRemote = hasMats && !mats.remote_bits().empty();
 
     static_assert(kMacroCells % 64 == 0, "срез z не делит слово");
-    std::vector<std::uint64_t> uniformBits(kMacroCells / 64, 0ull);
-    std::uint64_t* ub = uniformBits.data();
+    std::vector<std::uint64_t> uniformBits(
+        hasMats ? (kMacroCells / 64u) : 0u, 0ull);
+    std::uint64_t* ub = uniformBits.empty() ? nullptr : uniformBits.data();
     std::vector<std::uint64_t> stainZeroBits(
-        stains ? (kMacroCells / 64) : 0u, 0ull);
+        hasStains ? (kMacroCells / 64u) : 0u, 0ull);
     std::uint64_t* szb = stainZeroBits.empty() ? nullptr : stainZeroBits.data();
 
-    constexpr int kSlice = kMacroDim * kMacroDim;
+    std::array<std::size_t, kMacroDim> pagedPerZ{};
+    std::array<std::size_t, kMacroDim> mobilePerZ{};
+    std::array<std::uint8_t, kMacroDim> sliceUniform{};
+    std::array<std::uint8_t, kMacroDim> sliceStainZero{};
+
+    constexpr std::size_t kSlice =
+        static_cast<std::size_t>(kMacroDim) * kMacroDim;
+    constexpr std::uint32_t kNoPage = SubField<CellType>::kNoPage;
     parallel_for(kMacroDim, [&](int z) {
         const std::size_t lo = static_cast<std::size_t>(z) * kSlice;
+        std::size_t zPaged = 0u;
+        std::size_t zMobile = 0u;
+        std::uint8_t zUnif = 0u;
+        std::uint8_t zStain = 0u;
         for (std::size_t ci = lo; ci < lo + kSlice; ++ci) {
-            if (stains) {
+            if (hasStains) {
                 const StainRGB* sp = stains->page(ci);
                 if (sp && *sp == StainRGB{} &&
-                    SubField<StainRGB>::is_page_uniform(sp))
+                    SubField<StainRGB>::is_page_uniform(sp)) {
                     szb[ci >> 6] |= 1ull << (ci & 63u);
+                    zStain = 1u;
+                }
             }
-            const CellType* pg = mats.page(ci);
-            if (!pg) {
-                const MediumDigest d = medium_digest_uniform(types[ci], masks[ci]);
+            const std::uint32_t p = hasMats ? matPageTbl[ci] : kNoPage;
+            if (p == kNoPage) {
+                const CellType t = typeData[ci];
+                const std::uint8_t f = awaken_flags_of(t);
+                if ((f & kAwakenDigestMask) == 0u) {
+                    lvl[ci] = 0u;
+                    mob[ci] = 0u;
+                    harm[ci] = 0u;
+                } else if ((f & kAwakenQuantMask) == 0u) {
+                    lvl[ci] = 0u;
+                    mob[ci] = 1u;
+                    harm[ci] = 0u;
+                    ++zMobile;
+                } else {
+                    std::uint32_t lv = 0u;
+                    std::uint32_t hm = 0u;
+                    if (maskData[ci].empty()) {
+                        if (f & kAwakenLiquid)
+                            lv = static_cast<std::uint32_t>(kSubVoxels);
+                        else if (f & kAwakenGas)
+                            lv = static_cast<std::uint32_t>(kSubVoxels) << 16;
+                        if (f & kAwakenHarm)
+                            hm = medium_harm_pack(material_damage_mhps(t),
+                                                  material_damage_channel(t));
+                    }
+                    lvl[ci] = lv;
+                    const bool isMob = (f & kAwakenMobile) != 0u;
+                    mob[ci] = isMob ? 1u : 0u;
+                    harm[ci] = hm;
+                    if (isMob) ++zMobile;
+                }
+                continue;
+            }
+            ++zPaged;
+            const CellType* pg =
+                matPages + static_cast<std::size_t>(p) * kSubVoxels;
+            const CellType first = pg[0];
+            const std::uint64_t pat =
+                static_cast<std::uint64_t>(first) * 0x0001000100010001ull;
+            std::uint64_t diff = 0ull;
+            std::uint8_t anyFlags = 0u;
+            for (int b = 0; b < kSubVoxels; b += 4) {
+                std::uint64_t word = 0ull;
+                std::memcpy(&word, pg + b, sizeof(word));
+                diff |= (word ^ pat);
+                anyFlags |= awaken_flags_of(pg[b]);
+                anyFlags |= awaken_flags_of(pg[b + 1]);
+                anyFlags |= awaken_flags_of(pg[b + 2]);
+                anyFlags |= awaken_flags_of(pg[b + 3]);
+            }
+            if ((anyFlags & kAwakenDigestMask) == 0u) {
+                lvl[ci] = 0u;
+                mob[ci] = 0u;
+                harm[ci] = 0u;
+            } else if (diff == 0ull) {
+                std::uint32_t lv = 0u;
+                if (anyFlags & kAwakenLiquid)
+                    lv = static_cast<std::uint32_t>(kSubVoxels);
+                else if (anyFlags & kAwakenGas)
+                    lv = static_cast<std::uint32_t>(kSubVoxels) << 16;
+                lvl[ci] = lv;
+                const bool isMob = (anyFlags & kAwakenMobile) != 0u;
+                mob[ci] = isMob ? 1u : 0u;
+                harm[ci] = (anyFlags & kAwakenHarm)
+                               ? medium_harm_pack(
+                                     material_damage_mhps(first),
+                                     material_damage_channel(first))
+                               : 0u;
+                if (isMob) ++zMobile;
+            } else if ((anyFlags & kAwakenQuantMask) == 0u) {
+                lvl[ci] = 0u;
+                mob[ci] = 1u;
+                harm[ci] = 0u;
+                ++zMobile;
+            } else {
+                const MediumDigest d = medium_digest_page(pg);
                 lvl[ci] = d.liq | (d.gas << 16);
                 mob[ci] = d.mobile ? 1u : 0u;
                 harm[ci] = d.harm;
-                continue;
+                if (d.mobile) ++zMobile;
             }
-            const MediumDigest d = medium_digest_page(pg);
-            lvl[ci] = d.liq | (d.gas << 16);
-            mob[ci] = d.mobile ? 1u : 0u;
-            harm[ci] = d.harm;
-            // Однородность — тем же единственным проходом по странице, что и
-            // агрегаты: по 128 словам u64 без повторного цикла по 512 атомам.
-            if (SubField<CellType>::is_page_uniform(pg))
+            if (diff == 0ull && (!matHasRemote || !mats.remote(ci)) &&
+                uniform_mask(maskData[ci])) {
                 ub[ci >> 6] |= 1ull << (ci & 63u);
+                zUnif = 1u;
+            }
         }
+        pagedPerZ[static_cast<std::size_t>(z)] = zPaged;
+        mobilePerZ[static_cast<std::size_t>(z)] = zMobile;
+        sliceUniform[static_cast<std::size_t>(z)] = zUnif;
+        sliceStainZero[static_cast<std::size_t>(z)] = zStain;
     });
 
-    // Счёт страниц и схлопывание — серийно: свободный список SubField один на
-    // этаж, и тип клетки правит тот же вызов.
-    for (std::size_t ci = 0; ci < kMacroCells; ++ci) {
-        if (mats.paged(ci)) ++st.paged;
-        if (mob[ci]) ++st.mobile;
+    for (std::size_t z = 0; z < static_cast<std::size_t>(kMacroDim); ++z) {
+        st.paged += pagedPerZ[z];
+        st.mobile += mobilePerZ[z];
     }
-    for (std::size_t wi = 0; wi < uniformBits.size(); ++wi) {
-        std::uint64_t word = uniformBits[wi];
-        while (word) {
-            const int b = std::countr_zero(word);
-            word &= word - 1;
-            if (settle_sub_page(w, (wi << 6) + static_cast<std::size_t>(b)))
-                ++st.settled;
-        }
-    }
-    if (stains) {
-        for (std::size_t wi = 0; wi < stainZeroBits.size(); ++wi) {
-            std::uint64_t word = stainZeroBits[wi];
-            while (word) {
-                const int b = std::countr_zero(word);
-                word &= word - 1;
-                stains->drop_page((wi << 6) + static_cast<std::size_t>(b));
+    constexpr std::size_t kSliceWords = kSlice / 64u;
+    if (hasMats) {
+        MacroGrid& grid = w.grid();
+        for (std::size_t z = 0; z < static_cast<std::size_t>(kMacroDim); ++z) {
+            if (!sliceUniform[z]) continue;
+            const std::size_t wLo = z * kSliceWords;
+            for (std::size_t wi = wLo; wi < wLo + kSliceWords; ++wi) {
+                std::uint64_t word = uniformBits[wi];
+                while (word) {
+                    const int b = std::countr_zero(word);
+                    word &= word - 1;
+                    const std::size_t ci =
+                        (wi << 6) + static_cast<std::size_t>(b);
+                    const CellType* pg = mats.page(ci);
+                    if (!pg) continue;
+                    const CellType uniform = pg[0];
+                    mats.drop_page(ci);
+                    set_cell_by_index(grid, ci, uniform);
+                    ++st.settled;
+                }
             }
         }
-        stains->compact();
     }
-    mats.compact();
-    mats.reserve_pages(kMacroCells);
+    if (hasStains) {
+        for (std::size_t z = 0; z < static_cast<std::size_t>(kMacroDim); ++z) {
+            if (!sliceStainZero[z]) continue;
+            const std::size_t wLo = z * kSliceWords;
+            for (std::size_t wi = wLo; wi < wLo + kSliceWords; ++wi) {
+                std::uint64_t word = stainZeroBits[wi];
+                while (word) {
+                    const int b = std::countr_zero(word);
+                    word &= word - 1;
+                    stains->drop_page((wi << 6) + static_cast<std::size_t>(b));
+                }
+            }
+        }
+    }
+    if (stains && stains->page_count() != stains->pages_in_use())
+        stains->compact();
+
+    constexpr std::size_t kFullPoolBytes =
+        kMacroCells * static_cast<std::size_t>(kSubVoxels) * sizeof(CellType);
+    if (mats.page_count() != mats.pages_in_use()) {
+        if (mats.pages_in_use() == 0u || mats.bytes() >= kFullPoolBytes) {
+            mats.compact();
+            mats.reserve_pages(kMacroCells);
+        } else {
+            SubField<CellType> dst;
+            dst.reserve_pages(kMacroCells);
+            const std::uint32_t* pt = mats.page_table();
+            const CellType* srcPages = mats.pages_data();
+            const bool hadRemote = !mats.remote_bits().empty();
+            for (std::size_t ci = 0; ci < kMacroCells; ++ci) {
+                const std::uint32_t p = pt[ci];
+                if (p == kNoPage) continue;
+                CellType* out = dst.ensure_page(ci, CellType{});
+                std::memcpy(
+                    out, srcPages + static_cast<std::size_t>(p) * kSubVoxels,
+                    static_cast<std::size_t>(kSubVoxels) * sizeof(CellType));
+                if (hadRemote && mats.remote(ci)) dst.set_remote(ci, true);
+            }
+            mats = std::move(dst);
+        }
+    } else {
+        mats.reserve_pages(kMacroCells);
+    }
 
     st.ms = std::chrono::duration<double, std::milli>(
                 std::chrono::steady_clock::now() - t0)
@@ -103,13 +371,26 @@ FloorAwakenStats floor_awaken(World& w) {
 std::size_t settle_uniform_pages(World& w) {
     SubField<CellType>* mats = w.subfields().find<CellType>(kSubMaterialName);
     SubField<StainRGB>* stains = w.subfields().find<StainRGB>(kStainFieldName);
-    if (!mats && !stains) return 0;
+    const bool hasMats = mats && mats->pages_in_use() > 0u;
+    const bool hasStains = stains && stains->pages_in_use() > 0u;
+    if (!hasMats && !hasStains) return 0;
     std::size_t settled = 0;
+    MacroGrid& grid = w.grid();
+    const SubMask* maskData = grid.masks().data();
+    const std::uint32_t* matPt = hasMats ? mats->page_table() : nullptr;
+    const std::uint32_t* stPt = hasStains ? stains->page_table() : nullptr;
+    constexpr std::uint32_t kNoPage = SubField<CellType>::kNoPage;
     // Серийно: путь фонового кодека, не кадра; settle_sub_page правит общий
     // свободный список — тот же довод, что у серийного схлопывания рождения.
     for (std::size_t ci = 0; ci < kMacroCells; ++ci) {
-        if (mats && mats->paged(ci) && settle_sub_page(w, ci)) ++settled;
-        if (stains && stains->paged(ci)) {
+        if (hasMats && matPt[ci] != kNoPage && uniform_mask(maskData[ci])) {
+            CellType uniform{};
+            if (mats->collapse_if_uniform(ci, &uniform)) {
+                set_cell_by_index(grid, ci, uniform);
+                ++settled;
+            }
+        }
+        if (hasStains && stPt[ci] != kNoPage) {
             const StainRGB* sp = stains->page(ci);
             if (sp && *sp == StainRGB{} &&
                 stains->collapse_if_uniform(ci, nullptr))
@@ -123,10 +404,11 @@ MaskAuditStats audit_mask_law(const World& w) {
     MaskAuditStats st;
     const SubField<CellType>* mats =
         w.subfields().find<CellType>(kSubMaterialName);
+    const bool hasMats = mats && mats->pages_in_use() > 0u;
     const std::vector<CellType>& types = w.grid().types();
     const std::vector<SubMask>& masks = w.grid().masks();
     auto solid = [](CellType m) {
-        return m != kCellAir && material_phase(m) == MatPhase::Solid;
+        return m < kMatCount ? (kAwakenFlags[m] & kAwakenSolid) != 0u : true;
     };
     const GravityRegime reg = w.gravity().regime == GravityRegime::Custom
                                   ? regime_from_vector(w.gravity().global)
@@ -134,17 +416,14 @@ MaskAuditStats audit_mask_law(const World& w) {
     const CellStep down = regime_down(reg);
     // Серийно: путь прибора и гейта, не кадра.
     for (std::size_t ci = 0; ci < kMacroCells; ++ci) {
-        const int cx = static_cast<int>(ci % kMacroDim);
-        const int cy = static_cast<int>((ci / kMacroDim) % kMacroDim);
-        const int cz = static_cast<int>(ci / (kMacroDim * kMacroDim));
         const SubMask& mk = masks[ci];
-        const CellType* pg = mats ? mats->page(ci) : nullptr;
+        const CellType* pg = hasMats ? mats->page(ci) : nullptr;
         std::size_t ghost = 0;
         if (!pg) {
             // Бесстраничная: маскированный атом есть тип клетки.
             if (mk.empty() || solid(types[ci])) continue;
-            for (int b = 0; b < kSubVoxels; ++b)
-                if (mk.test(b)) ++ghost;
+            for (std::size_t wi = 0; wi < kSubMaskWords; ++wi)
+                ghost += static_cast<std::size_t>(std::popcount(mk.words[wi]));
         } else {
             for (int b = 0; b < kSubVoxels; ++b) {
                 const CellType m = pg[b];
@@ -152,10 +431,13 @@ MaskAuditStats audit_mask_law(const World& w) {
                 const bool s = solid(m);
                 if (bit && !s) ++ghost;
                 if (!s) continue;
-                if (material_is_medium(m)) {
+                if ((awaken_flags_of(m) & kAwakenMobile) != 0u) {
                     ++st.loose;
                     if (!bit) {
                         ++st.loose_unlaid;
+                        const int cx = static_cast<int>(ci % kMacroDim);
+                        const int cy = static_cast<int>((ci / kMacroDim) % kMacroDim);
+                        const int cz = static_cast<int>(ci / (kMacroDim * kMacroDim));
                         // Сосед по оси низа: глобальная суб-координата с
                         // заворотом тора.
                         const int gx = (cx * kSubDim + (b % kSubDim) + down.x) &
@@ -186,17 +468,9 @@ MaskAuditStats audit_mask_law(const World& w) {
 
 bool cell_full_static(const World& w, std::uint32_t ci) {
     if (ci >= kMacroCells) return false;
-    if (!w.grid().masks()[ci].full()) return false;
-    if (!material_bears_load(w.grid().types()[ci])) return false;
     const SubField<CellType>* mats =
         w.subfields().find<CellType>(kSubMaterialName);
-    if (!mats) return true;
-    if (mats->remote(ci)) return false;
-    const CellType* pg = mats->page(ci);
-    if (!pg) return true;
-    for (int b = 0; b < kSubVoxels; ++b)
-        if (!material_bears_load(pg[b])) return false;
-    return true;
+    return cell_full_static_with(w.grid().types(), w.grid().masks(), mats, ci);
 }
 
 std::size_t open_frontier_cube(World& w, std::uint32_t ci,
@@ -204,24 +478,39 @@ std::size_t open_frontier_cube(World& w, std::uint32_t ci,
     if (ci >= kMacroCells) return 0;
     SubField<CellType>& f =
         w.subfields().get_or_create<CellType>(kSubMaterialName);
+    const std::vector<CellType>& types = w.grid().types();
+    const std::vector<SubMask>& masks = w.grid().masks();
     const int cx = static_cast<int>(ci % kMacroDim);
     const int cy = static_cast<int>((ci / kMacroDim) % kMacroDim);
     const int cz = static_cast<int>(ci / (kMacroDim * kMacroDim));
+    constexpr int kSide = 2 * kFrontierRadius + 1;
+    int wx[kSide], wy[kSide], wz[kSide];
+    for (int d = -kFrontierRadius; d <= kFrontierRadius; ++d) {
+        const int idx = d + kFrontierRadius;
+        wx[idx] = wrap_macro(cx + d);
+        wy[idx] = wrap_macro(cy + d);
+        wz[idx] = wrap_macro(cz + d);
+    }
     std::size_t pages = 0;
-    for (int dz = -kFrontierRadius; dz <= kFrontierRadius; ++dz)
-        for (int dy = -kFrontierRadius; dy <= kFrontierRadius; ++dy)
-            for (int dx = -kFrontierRadius; dx <= kFrontierRadius; ++dx) {
-                const auto ci2 = static_cast<std::uint32_t>(macro_index(
-                    wrap_macro(cx + dx), wrap_macro(cy + dy),
-                    wrap_macro(cz + dz)));
+    for (int iz = 0; iz < kSide; ++iz) {
+        const std::size_t zBase =
+            static_cast<std::size_t>(wz[iz]) * kMacroDim * kMacroDim;
+        for (int iy = 0; iy < kSide; ++iy) {
+            const std::size_t yzBase =
+                zBase + static_cast<std::size_t>(wy[iy]) * kMacroDim;
+            for (int ix = 0; ix < kSide; ++ix) {
+                const auto ci2 = static_cast<std::uint32_t>(
+                    yzBase + static_cast<std::size_t>(wx[ix]));
                 if (f.paged(ci2)) continue;
                 // Полная СТАТИКА страницы не получает (входа материи нет);
                 // полный РЫХЛЫЙ — получает: он поедет целиком.
-                if (cell_full_static(w, ci2)) continue;
-                materialize_sub_page(w, ci2);
+                if (cell_full_static_unpaged(types, masks, &f, ci2)) continue;
+                materialize_unpaged_cell(f, types, masks, ci2);
                 if (opened) opened->push_back(ci2);
                 ++pages;
             }
+        }
+    }
     return pages;
 }
 
@@ -230,11 +519,122 @@ FloorFrontierStats floor_open_frontier(World& w) {
     FloorFrontierStats st;
     const std::uint8_t* mob = medium_mobile_data(w);
     if (!mob) return st;
+    const std::vector<CellType>& types = w.grid().types();
+    const std::vector<SubMask>& masks = w.grid().masks();
+    SubField<CellType>* matsPtr = w.subfields().find<CellType>(kSubMaterialName);
+
+    std::vector<std::uint32_t> smallSources;
+    smallSources.reserve(32u);
+    std::vector<std::uint64_t> srcBits;
     for (std::uint32_t ci = 0; ci < kMacroCells; ++ci) {
-        if (mob[ci] == 0u || cell_full_static(w, ci)) continue;
+        if (mob[ci] == 0u || cell_full_static_with(types, masks, matsPtr, ci))
+            continue;
         ++st.sources;
-        st.pages += open_frontier_cube(w, ci, nullptr);
+        if (srcBits.empty()) {
+            if (smallSources.size() < 32u) {
+                smallSources.push_back(ci);
+            } else {
+                srcBits.assign(kMacroCells / 64u, 0ull);
+                for (std::uint32_t s : smallSources)
+                    srcBits[s >> 6] |= 1ull << (s & 63u);
+                srcBits[ci >> 6] |= 1ull << (ci & 63u);
+            }
+        } else {
+            srcBits[ci >> 6] |= 1ull << (ci & 63u);
+        }
     }
+
+    if (st.sources == 0u) {
+        st.ms = std::chrono::duration<double, std::milli>(
+                    std::chrono::steady_clock::now() - t0)
+                    .count();
+        return st;
+    }
+
+    if (srcBits.empty()) {
+        for (std::uint32_t ci : smallSources)
+            st.pages += open_frontier_cube(w, ci, nullptr);
+    } else {
+        constexpr std::size_t kRowWords = kMacroDim / 64u;
+        constexpr std::size_t kSliceWords = kMacroDim * kRowWords;
+        std::vector<std::uint64_t> bufB(kMacroCells / 64u, 0ull);
+
+        std::array<std::uint64_t, kSliceWords> tmpA{};
+        std::array<std::uint64_t, kSliceWords> tmpB{};
+        for (std::size_t z = 0; z < static_cast<std::size_t>(kMacroDim); ++z) {
+            const std::size_t zOff = z * kSliceWords;
+            bool anyRow = false;
+            for (std::size_t y = 0; y < static_cast<std::size_t>(kMacroDim); ++y) {
+                const std::size_t r = zOff + y * kRowWords;
+                const std::uint64_t w0 = srcBits[r];
+                const std::uint64_t w1 = srcBits[r + 1];
+                if ((w0 | w1) != 0ull) {
+                    dilate_x_row_r6(w0, w1, tmpB[y * 2u], tmpB[y * 2u + 1u]);
+                    anyRow = true;
+                } else {
+                    tmpB[y * 2u] = 0ull;
+                    tmpB[y * 2u + 1u] = 0ull;
+                }
+            }
+            if (!anyRow) continue;
+            constexpr std::size_t kMaskY = static_cast<std::size_t>(kMacroDim - 1);
+            for (std::size_t y = 0; y < static_cast<std::size_t>(kMacroDim); ++y) {
+                const std::size_t p = (y - 1u) & kMaskY;
+                tmpA[y * 2u] = tmpB[y * 2u] | tmpB[p * 2u];
+                tmpA[y * 2u + 1u] = tmpB[y * 2u + 1u] | tmpB[p * 2u + 1u];
+            }
+            for (std::size_t y = 0; y < static_cast<std::size_t>(kMacroDim); ++y) {
+                const std::size_t p = (y - 2u) & kMaskY;
+                tmpB[y * 2u] = tmpA[y * 2u] | tmpA[p * 2u];
+                tmpB[y * 2u + 1u] = tmpA[y * 2u + 1u] | tmpA[p * 2u + 1u];
+            }
+            for (std::size_t y = 0; y < static_cast<std::size_t>(kMacroDim); ++y) {
+                const std::size_t p = (y - 3u) & kMaskY;
+                tmpA[y * 2u] = tmpB[y * 2u] | tmpB[p * 2u];
+                tmpA[y * 2u + 1u] = tmpB[y * 2u + 1u] | tmpB[p * 2u + 1u];
+            }
+            for (std::size_t y = 0; y < static_cast<std::size_t>(kMacroDim); ++y) {
+                const std::size_t p = (y + 6u) & kMaskY;
+                srcBits[zOff + y * 2u] = tmpA[y * 2u] | tmpA[p * 2u];
+                srcBits[zOff + y * 2u + 1u] = tmpA[y * 2u + 1u] | tmpA[p * 2u + 1u];
+            }
+        }
+
+        constexpr std::size_t kMaskZ = static_cast<std::size_t>(kMacroDim - 1);
+        auto z_or = [&](const std::vector<std::uint64_t>& in,
+                        std::vector<std::uint64_t>& out, int dz) {
+            for (std::size_t z = 0; z < static_cast<std::size_t>(kMacroDim); ++z) {
+                const std::size_t zp =
+                    static_cast<std::size_t>(static_cast<int>(z) + dz) & kMaskZ;
+                const std::uint64_t* a = in.data() + z * kSliceWords;
+                const std::uint64_t* b = in.data() + zp * kSliceWords;
+                std::uint64_t* dst = out.data() + z * kSliceWords;
+                for (std::size_t i = 0; i < kSliceWords; ++i) dst[i] = a[i] | b[i];
+            }
+        };
+        z_or(srcBits, bufB, -1);
+        z_or(bufB, srcBits, -2);
+        z_or(srcBits, bufB, -3);
+        z_or(bufB, srcBits, 6);
+
+        SubField<CellType>& f =
+            matsPtr ? *matsPtr
+                    : w.subfields().get_or_create<CellType>(kSubMaterialName);
+        for (std::size_t wi = 0; wi < srcBits.size(); ++wi) {
+            std::uint64_t word = srcBits[wi];
+            while (word) {
+                const int b = std::countr_zero(word);
+                word &= word - 1;
+                const auto ci =
+                    static_cast<std::uint32_t>((wi << 6) + static_cast<std::size_t>(b));
+                if (f.paged(ci)) continue;
+                if (cell_full_static_unpaged(types, masks, &f, ci)) continue;
+                materialize_unpaged_cell(f, types, masks, ci);
+                ++st.pages;
+            }
+        }
+    }
+
     st.ms = std::chrono::duration<double, std::milli>(
                 std::chrono::steady_clock::now() - t0)
                 .count();
@@ -338,21 +738,35 @@ PageCollapseStats collapse_uniform_cursor_step(
         return st;
     }
 
+    const bool hasMats = mats && mats->pages_in_use() > 0u;
+    const bool hasStains = stains && stains->pages_in_use() > 0u;
+    MacroGrid& grid = w.grid();
+    const SubMask* maskData = grid.masks().data();
+    const std::uint32_t* matPt = hasMats ? mats->page_table() : nullptr;
+    const std::uint32_t* stPt = hasStains ? stains->page_table() : nullptr;
+    constexpr std::uint32_t kNoPage = SubField<CellType>::kNoPage;
+
     std::size_t ci = cursor;
+    bool held = holdGrid && holdGrid[hold_block_of_cell(ci)] != 0u;
     for (std::size_t k = 0; k < cellsToScan; ++k) {
         ++st.scanned;
         bool dirty = false;
-        const bool held = holdGrid && holdGrid[hold_block_of_cell(ci)] != 0u;
+        if (holdGrid && k != 0u && (ci & static_cast<std::size_t>(kSubDim - 1)) == 0u)
+            held = holdGrid[hold_block_of_cell(ci)] != 0u;
         if (held) {
             ++st.heldSkipped;
         } else {
             if (fd) fd[ci >> 6] &= ~(std::uint64_t{1} << (ci & 63u));
-            if (mats && mats->paged(ci) && settle_sub_page(w, ci)) {
-                ++st.matCollapsed;
-                dirty = true;
+            if (hasMats && matPt[ci] != kNoPage && uniform_mask(maskData[ci])) {
+                CellType uniform{};
+                if (mats->collapse_if_uniform(ci, &uniform)) {
+                    set_cell_by_index(grid, ci, uniform);
+                    ++st.matCollapsed;
+                    dirty = true;
+                }
             }
         }
-        if (stains && stains->paged(ci)) {
+        if (hasStains && stPt[ci] != kNoPage) {
             const StainRGB* sp = stains->page(ci);
             if (sp && *sp == StainRGB{} &&
                 stains->collapse_if_uniform(ci, nullptr)) {

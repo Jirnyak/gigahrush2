@@ -2171,6 +2171,158 @@ std::uint32_t complete_lift_time(const ConsoleContext& ctx, int argIndex,
     return complete_teleport(ctx, 1, prefix, out, cap);
 }
 
+constexpr const char* kMatFilterTokens[] = {
+    "solid", "liquid", "gas", "emit", "transp", "hazard", "blast", "unbrk",
+};
+
+const char* mat_phase_name(MatPhase p) {
+    switch (p) {
+    case MatPhase::Solid:  return "solid";
+    case MatPhase::Liquid: return "liquid";
+    case MatPhase::Gas:    return "gas";
+    }
+    return "solid";
+}
+
+bool mat_matches_filter(CellType i, const char* filter) {
+    if (text_eq(filter, "solid"))  return material_phase(i) == MatPhase::Solid;
+    if (text_eq(filter, "liquid")) return material_phase(i) == MatPhase::Liquid;
+    if (text_eq(filter, "gas"))    return material_phase(i) == MatPhase::Gas;
+    if (text_eq(filter, "emit"))   return material_emits_light(i);
+    if (text_eq(filter, "transp")) return material_passes_light(i);
+    if (text_eq(filter, "hazard")) return kMatDamageHps[i] > 0.0f;
+    if (text_eq(filter, "blast"))  return kMatBlastGPerKg[i] > 0.0f;
+    if (text_eq(filter, "unbrk"))  return kMatHardness[i] == kHardnessUnbreakable;
+    return false;
+}
+
+bool is_mat_filter(const char* token) {
+    for (const char* f : kMatFilterTokens)
+        if (text_eq(token, f)) return true;
+    return false;
+}
+
+std::uint32_t complete_mat_name(const ConsoleContext&, int argIndex,
+                                const char* prefix, const char** out,
+                                std::uint32_t cap) {
+    if (argIndex != 1 || !out || cap == 0) return 0;
+    std::uint32_t n = 0;
+    for (CellType i = 0; i < kMatCount && n < cap; ++i)
+        if (text_starts(kMatNames[i], prefix)) out[n++] = kMatNames[i];
+    return n;
+}
+
+std::uint32_t complete_materials(const ConsoleContext& ctx, int argIndex,
+                                 const char* prefix, const char** out,
+                                 std::uint32_t cap) {
+    if (argIndex != 1 || !out || cap == 0) return 0;
+    std::uint32_t n = 0;
+    for (const char* f : kMatFilterTokens)
+        if (n < cap && text_starts(f, prefix)) out[n++] = f;
+    n += complete_mat_name(ctx, argIndex, prefix, out + n, cap - n);
+    return n;
+}
+
+bool cmd_materials(ConsoleContext&, int argc, const char* const* argv,
+                   char* out, std::size_t cap) {
+    if (argc < 2) {
+        std::uint32_t baseN = 0, rubbleN = 0;
+        std::uint32_t solidN = 0, liquidN = 0, gasN = 0;
+        std::uint32_t mediumN = 0, emitN = 0, transpN = 0;
+        std::uint32_t dmgN = 0, blastN = 0, unbrkN = 0;
+        for (CellType i = 0; i < kMatCount; ++i) {
+            if (text_starts(kMatNames[i], "rubble_")) ++rubbleN;
+            else ++baseN;
+            const MatPhase ph = material_phase(i);
+            if (ph == MatPhase::Solid) ++solidN;
+            else if (ph == MatPhase::Liquid) ++liquidN;
+            else ++gasN;
+            if (material_is_medium(i)) ++mediumN;
+            if (material_emits_light(i)) ++emitN;
+            if (material_passes_light(i)) ++transpN;
+            if (kMatDamageHps[i] > 0.0f) ++dmgN;
+            if (kMatBlastGPerKg[i] > 0.0f) ++blastN;
+            if (kMatHardness[i] == kHardnessUnbreakable) ++unbrkN;
+        }
+        if (out && cap)
+            std::snprintf(out, cap,
+                          "materials: %u total (%u base, %u rubble) | solid=%u liquid=%u gas=%u | "
+                          "medium=%u emit=%u transp=%u dmg=%u blast=%u unbrk=%u | Tab: <name|id|filter>",
+                          static_cast<std::uint32_t>(kMatCount), baseN, rubbleN,
+                          solidN, liquidN, gasN, mediumN, emitN, transpN, dmgN,
+                          blastN, unbrkN);
+        return true;
+    }
+
+    if (is_mat_filter(argv[1])) {
+        std::uint32_t hits = 0;
+        for (CellType i = 0; i < kMatCount; ++i)
+            if (mat_matches_filter(i, argv[1])) ++hits;
+        if (!out || cap == 0) return true;
+        int at = std::snprintf(out, cap, "materials %s (%u):", argv[1], hits);
+        for (CellType i = 0; i < kMatCount && at > 0 && static_cast<std::size_t>(at) < cap; ++i) {
+            if (!mat_matches_filter(i, argv[1])) continue;
+            at += std::snprintf(out + at, cap - static_cast<std::size_t>(at),
+                                " %s", kMatNames[i]);
+        }
+        return true;
+    }
+
+    CellType id = material_id_by_name(argv[1]);
+    if (id >= kMatCount) {
+        std::uint32_t parsed = 0;
+        if (parse_u32(argv[1], parsed) && parsed < kMatCount)
+            id = static_cast<CellType>(parsed);
+    }
+    if (id >= kMatCount) {
+        if (out && cap)
+            std::snprintf(out, cap,
+                          "materials: unknown '%s' — Tab lists names & filters",
+                          argv[1]);
+        return false;
+    }
+    if (!out || cap == 0) return true;
+    char hardBuf[16];
+    if (kMatHardness[id] == kHardnessUnbreakable)
+        std::snprintf(hardBuf, sizeof hardBuf, "unbrk");
+    else
+        std::snprintf(hardBuf, sizeof hardBuf, "%u",
+                      static_cast<std::uint32_t>(kMatHardness[id]));
+    int at = std::snprintf(
+        out, cap,
+        "mat #%u %s: %s hard=%s rho=%.1f flow=%.2f diff=%.2f rgb=(%.2f,%.2f,%.2f) snd=%.0fm/s",
+        static_cast<std::uint32_t>(id), kMatNames[id],
+        mat_phase_name(material_phase(id)), hardBuf,
+        static_cast<double>(kMatDensity[id]),
+        static_cast<double>(kMatFlow[id]),
+        static_cast<double>(kMatDiffusion[id]),
+        static_cast<double>(kMatAlbedoR[id]),
+        static_cast<double>(kMatAlbedoG[id]),
+        static_cast<double>(kMatAlbedoB[id]),
+        static_cast<double>(kMatSoundMps[id]));
+    if (material_passes_light(id) && at > 0 && static_cast<std::size_t>(at) < cap)
+        at += std::snprintf(out + at, cap - static_cast<std::size_t>(at), " transp");
+    if (material_emits_light(id) && at > 0 && static_cast<std::size_t>(at) < cap)
+        at += std::snprintf(out + at, cap - static_cast<std::size_t>(at),
+                            " light=%.1fm/%.2f",
+                            static_cast<double>(kMatLightRadiusMm[id]) * 0.001,
+                            static_cast<double>(kMatLightIntensityE3[id]) * 0.001);
+    if (kMatDamageHps[id] > 0.0f && at > 0 && static_cast<std::size_t>(at) < cap)
+        at += std::snprintf(out + at, cap - static_cast<std::size_t>(at),
+                            " dmg=%.0f/s(ch%u)",
+                            static_cast<double>(kMatDamageHps[id]),
+                            static_cast<std::uint32_t>(kMatDamageChannel[id]));
+    if (kMatBlastGPerKg[id] > 0.0f && at > 0 && static_cast<std::size_t>(at) < cap)
+        at += std::snprintf(out + at, cap - static_cast<std::size_t>(at),
+                            " blast=%.1fg/kg->%s",
+                            static_cast<double>(kMatBlastGPerKg[id]),
+                            kMatNames[material_blast_product(id)]);
+    if (kMatRubbleOf[id] != id && at > 0 && static_cast<std::size_t>(at) < cap)
+        std::snprintf(out + at, cap - static_cast<std::size_t>(at),
+                      " rubble=%s", kMatNames[kMatRubbleOf[id]]);
+    return true;
+}
+
 } // namespace
 
 bool console_register_defaults(Console& con) {
@@ -2199,7 +2351,7 @@ bool console_register_defaults(Console& con) {
                    cmd_carve, nullptr});
     ok &= con.add({"sphere", "sphere <material> [radius_m]",
                    "spawn a sphere of any materials.csv row ahead of the camera",
-                   cmd_sphere, nullptr});
+                   cmd_sphere, complete_mat_name});
     ok &= con.add({"spawn_ball", "spawn_ball [radius_m] [density]",
                    "spawn a rigid-core test ball (default steel, 100=hollow)",
                    cmd_spawn_ball, nullptr});
@@ -2293,6 +2445,12 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"lift_time", "lift_time <from> <to>",
                    "print elevator ride duration in ms and sim ticks between floors",
                    cmd_lift_time, complete_lift_time});
+    ok &= con.add({"materials", "materials [name|id|filter]",
+                   "inspect data/materials.csv summary and material properties",
+                   cmd_materials, complete_materials});
+    ok &= con.add({"textures", "textures [name|id|filter]",
+                   "alias of materials (inspect material/texture rows)",
+                   cmd_materials, complete_materials});
     return ok;
 }
 
