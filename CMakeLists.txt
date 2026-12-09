@@ -809,7 +809,7 @@ if(GIGA_BUILD_TESTS)
     # deferred пинится точно: иначе новая отложка «подключать не надо» проходит зелёной.
     set_tests_properties(wired PROPERTIES
         PASS_REGULAR_EXPRESSION
-        "GIGA_WIRED=PASS entry_points=[0-9][0-9] deferred=3 stale_rows=0")
+        "GIGA_WIRED=PASS entry_points=[0-9][0-9] deferred=2 stale_rows=0")
 
     # Закоммиченная таблица обязана совпадать со своим генератором. Третий
     # текстовый гейт той же формы — компилятора не требует, живёт на голом
