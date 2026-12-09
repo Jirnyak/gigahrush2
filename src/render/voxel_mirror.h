@@ -80,12 +80,34 @@ public:
     static constexpr std::uint32_t kMaxFillPerFlush = 131072u;
     static constexpr std::uint32_t kMaxOccPatchPerFlush = 131072u;
     static constexpr std::uint32_t kMaxAtomPatchPerFlush = 131072u;
-    static constexpr std::uint32_t kStainPageCap = 16384u; // 32 MiB
-    // u32 на атом (RGBA8): шейдер читает слово на атом, CPU-атом StainRGB 3 Б перепаковывается
+    static constexpr std::uint32_t kStainPageCap = 16384u;
     static constexpr std::size_t kStainPageBytes = kSubVoxels * 4;
     static constexpr std::size_t kStainIdxBytes = kMacroCells * sizeof(std::uint32_t);
     static constexpr std::size_t kStainPoolBytes = kStainPageCap * kStainPageBytes;
-    // ≈ 11k грязных клеток со страницей за кадр: 1 КиБ + маска 64 Б + 14 Б служебных
+    // 128 MiB: Vulkan 1.0 guaranteed minimum maxStorageBufferRange
+    static constexpr std::uint64_t kVulkanMinStorageRange = 128ull * 1024ull * 1024ull;
+    // UINT32_MAX: maxStorageBufferRange ceiling on 32-bit-range NVIDIA/AMD/Intel drivers
+    static constexpr std::uint64_t kVulkanMaxStorageRange32 = 0xFFFFFFFFull;
+    static_assert(kMasksBytes <= kVulkanMinStorageRange,
+                  "masks SSBO exceeds Vulkan 1.0 minimum maxStorageBufferRange");
+    static_assert(kTypesBytes <= kVulkanMinStorageRange,
+                  "types SSBO exceeds Vulkan 1.0 minimum maxStorageBufferRange");
+    static_assert(kPageIdxBytes <= kVulkanMinStorageRange,
+                  "pageIdx SSBO exceeds Vulkan 1.0 minimum maxStorageBufferRange");
+    static_assert(kClassBytes <= kVulkanMinStorageRange,
+                  "class SSBO exceeds Vulkan 1.0 minimum maxStorageBufferRange");
+    static_assert(kOccTotalBytes <= kVulkanMinStorageRange,
+                  "occ SSBO exceeds Vulkan 1.0 minimum maxStorageBufferRange");
+    static_assert(kStainIdxBytes <= kVulkanMinStorageRange,
+                  "stainIdx SSBO exceeds Vulkan 1.0 minimum maxStorageBufferRange");
+    static_assert(kStainPoolBytes <= kVulkanMinStorageRange,
+                  "stainPool SSBO exceeds Vulkan 1.0 minimum maxStorageBufferRange");
+    static_assert(kShieldTotalBytes <= kVulkanMinStorageRange,
+                  "shield SSBO exceeds Vulkan 1.0 minimum maxStorageBufferRange");
+    static_assert(static_cast<std::uint64_t>(kPageCap) * kPageBytes <=
+                      kVulkanMaxStorageRange32,
+                  "max page pool must stay below UINT32_MAX maxStorageBufferRange");
+    // ~11k грязных клеток со страницей за кадр: 1 КиБ + маска 64 Б + 14 Б служебных
     static constexpr std::size_t kStagingBytes = 12u * 1024u * 1024u;
 
     bool init(VulkanDevice& dev);
@@ -134,7 +156,6 @@ public:
     std::uint32_t dirty_backlog() const { return static_cast<std::uint32_t>(dirty_.size()); }
     std::uint32_t idx_dirty_backlog() const { return static_cast<std::uint32_t>(idxDirty_.size()); }
     std::uint32_t pages_in_pool() const { return poolPages_; }
-    // Ёмкость пула по спросу (страниц) и её байты — диапазон привязки пула.
     std::uint32_t pool_capacity() const { return poolCap_; }
     std::size_t pool_bytes() const {
         return static_cast<std::size_t>(poolCap_) * kPageBytes;
@@ -194,10 +215,8 @@ private:
     VkDescriptorPool shadowPool_ = VK_NULL_HANDLE;
     VkDescriptorSet shadowSet_ = VK_NULL_HANDLE;
 
-    // Dirty queue: dedup bitset (kMacroCells bits = 256 KiB) + the cell list.
     std::vector<std::uint64_t> dirtyBits_;
     std::vector<std::uint32_t> dirty_;
-    // Lightweight pageIdx-only queue (Move I) + per-flush outputs for GpuMediumPass.
     std::vector<std::uint64_t> idxDirtyBits_;
     std::vector<std::uint32_t> idxDirty_;
     std::vector<std::uint32_t> lastFillCells_;
@@ -217,7 +236,6 @@ private:
     std::uint32_t remoteCount_ = 0;
     void base_release_(std::uint32_t ci);
 
-    // Reused per-flush region scratch (no per-frame allocation after warmup).
     std::vector<VkBufferCopy> maskCopies_;
     std::vector<VkBufferCopy> typeCopies_;
     std::vector<VkBufferCopy> idxCopies_;
@@ -235,23 +253,23 @@ private:
     bool shieldOverflowLogged_ = false;
 
     std::uint32_t lastFlushCells_ = 0;
-    std::uint32_t flushGen_ = 1u;             // клок флешей (1/кадр; >=1 чтобы первый флеш отличался от 0)
-    std::vector<std::uint32_t> markGen_;      // flushGen_ на момент записи
-    std::vector<std::uint32_t> uploadGen_;    // flushGen_ доставившего флеша
+    // >=1 чтобы первый флеш отличался от 0 в uploadGen_
+    std::uint32_t flushGen_ = 1u;
+    std::vector<std::uint32_t> markGen_;
+    std::vector<std::uint32_t> uploadGen_;
     std::uint32_t lastFlushBytes_ = 0;
     std::uint32_t poolPages_ = 0;
-    std::uint32_t poolCap_ = 0;      // ёмкость буфера пула, страниц
-    std::uint32_t poolGen_ = 0;      // поколение буфера пула (pool_generation)
-    std::uint32_t poolOverflowLogs_ = 0; // сколько раз крикнул о потолке
+    std::uint32_t poolCap_ = 0;
+    std::uint32_t poolGen_ = 0;
+    std::uint32_t poolOverflowLogs_ = 0;
     std::uint32_t overflowEvents_ = 0;
     bool pageOverflow_ = false;
 
-    // Машинный вход: пул в полёте (см. upload_entry_begin).
     bool entryPending_ = false;
-    const World* held_ = nullptr; // чей мир лежит в зеркале (holds)
-    std::size_t entryPoolOff_ = 0;  // байт пула уже уехало
-    std::uint32_t entryFrames_ = 0; // кадров-шагов — для строки прибора
-    double entryStepMs_ = 0.0;      // суммарная цена шагов, мс
+    const World* held_ = nullptr;
+    std::size_t entryPoolOff_ = 0;
+    std::uint32_t entryFrames_ = 0;
+    double entryStepMs_ = 0.0;
 };
 
 } // namespace giga::gpu

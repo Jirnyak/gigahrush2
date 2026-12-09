@@ -5,10 +5,10 @@
 
 #include <SDL3/SDL_filesystem.h>
 #include <cstdio>
-#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <system_error>
+#include <vector>
 
 #include "render/material_table.h"
 
@@ -20,34 +20,56 @@ namespace {
 #define GIGA_TEXTURE_DIR "data/textures"
 #endif
 
-static std::string resolve_texture_dir() {
+std::string path_to_utf8(const std::filesystem::path& p) {
+    const std::u8string u8 = p.u8string();
+    return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
+}
+
+bool dir_exists(const std::filesystem::path& p) {
     std::error_code ec;
-    if (const char* env = std::getenv("GIGA_TEXTURE_DIR")) {
-        if (*env != '\0' &&
-            std::filesystem::is_directory(fs_path_from_utf8(env), ec))
-            return env;
-    }
+    return std::filesystem::is_directory(p, ec);
+}
+
+bool dir_has_probe(const std::filesystem::path& p, const char* probe) {
+    if (!dir_exists(p)) return false;
+    if (!probe || *probe == '\0') return true;
+    std::error_code ec;
+    return std::filesystem::is_regular_file(p / fs_path_from_utf8(probe), ec);
+}
+
+std::string resolve_texture_dir() {
+    const std::string env = get_env_utf8("GIGA_TEXTURE_DIR");
+    if (!env.empty() && dir_exists(fs_path_from_utf8(env)))
+        return env;
+
+    std::vector<std::filesystem::path> candidates;
+    candidates.reserve(8);
     if (const char* base = SDL_GetBasePath(); base && *base != '\0') {
         const std::filesystem::path basePath = fs_path_from_utf8(base);
-        for (const char* rel : {"data/textures", "../data/textures"}) {
-            const std::filesystem::path p = basePath / rel;
-            if (std::filesystem::is_directory(p, ec)) {
-                const std::u8string u8 = p.u8string();
-                return std::string(reinterpret_cast<const char*>(u8.data()),
-                                   u8.size());
-            }
+        for (const char* rel : {
+                 "data/textures",
+                 "../Resources/data/textures",
+                 "../data/textures",
+                 "../../data/textures",
+             }) {
+            candidates.push_back(basePath / rel);
         }
     }
-    const char* candidates[] = {
-        "data/textures",
-        "../data/textures",
-        "../../data/textures",
-        "../../../data/textures"
-    };
-    for (const char* rel : candidates) {
-        if (std::filesystem::is_directory(fs_path_from_utf8(rel), ec)) {
-            return rel;
-        }
+    for (const char* rel : {
+             "data/textures",
+             "../data/textures",
+             "../../data/textures",
+             "../../../data/textures",
+         }) {
+        candidates.push_back(fs_path_from_utf8(rel));
+    }
+
+    const char* probe = kTextureSetCount > 0 ? kTextureSets[0].albedo : nullptr;
+    for (const std::filesystem::path& p : candidates) {
+        if (dir_has_probe(p, probe)) return path_to_utf8(p);
+    }
+    for (const std::filesystem::path& p : candidates) {
+        if (dir_exists(p)) return path_to_utf8(p);
     }
     return GIGA_TEXTURE_DIR;
 }
@@ -69,20 +91,24 @@ static_assert(kAlbedoMips == 12,
 
 std::string join(const std::string& a, const char* b) {
     if (a.empty()) return b;
+    if (a.back() == '/' || a.back() == '\\') return a + b;
     return a + "/" + b;
 }
 
 } // namespace
 
 bool MaterialTextures::init(VulkanDevice& dev, VkDescriptorSetLayout lightGridSetLayout,
-                    VkDescriptorSetLayout shadowSetLayout) {
+                            VkDescriptorSetLayout shadowSetLayout) {
     dev_ = &dev;
     lightGridSetLayout_ = lightGridSetLayout;
     shadowSetLayout_ = shadowSetLayout;
-    load_material_textures();
-    if (!bodyAtlas_.init(dev, join(resolve_texture_dir(), "body_atlas.ktx2")))
+    const std::string dirStr = resolve_texture_dir();
+    load_material_textures(dirStr);
+    if (!bodyAtlas_.init(dev, join(dirStr, "body_atlas.ktx2")) || !create_layout()) {
+        destroy();
         return false;
-    return create_layout();
+    }
+    return true;
 }
 
 void MaterialTextures::drop_arrays() {
@@ -91,8 +117,7 @@ void MaterialTextures::drop_arrays() {
     roughness_.destroy();
 }
 
-void MaterialTextures::load_material_textures() {
-    const std::string dirStr = resolve_texture_dir();
+void MaterialTextures::load_material_textures(const std::string& dirStr) {
     if constexpr (kTextureSetCount == 0) return;
     const std::uint32_t rows = static_cast<std::uint32_t>(kTextureSetCount);
 
@@ -129,12 +154,27 @@ void MaterialTextures::load_material_textures() {
         bindings[i].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
     }
 
+    auto abort_descriptors = [&]() {
+        if (descriptorPool_) {
+            vkDestroyDescriptorPool(dev_->device, descriptorPool_, nullptr);
+            descriptorPool_ = VK_NULL_HANDLE;
+        }
+        if (descriptorSetLayout_) {
+            vkDestroyDescriptorSetLayout(dev_->device, descriptorSetLayout_, nullptr);
+            descriptorSetLayout_ = VK_NULL_HANDLE;
+        }
+        descriptorSet_ = VK_NULL_HANDLE;
+        drop_arrays();
+    };
+
     VkDescriptorSetLayoutCreateInfo li{};
     li.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
     li.bindingCount = 3;
     li.pBindings = bindings;
-    if (vkCreateDescriptorSetLayout(dev_->device, &li, nullptr, &descriptorSetLayout_) != VK_SUCCESS)
+    if (vkCreateDescriptorSetLayout(dev_->device, &li, nullptr, &descriptorSetLayout_) != VK_SUCCESS) {
+        abort_descriptors();
         return;
+    }
 
     VkDescriptorPoolSize ps{};
     ps.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
@@ -144,16 +184,20 @@ void MaterialTextures::load_material_textures() {
     pi.maxSets = 1;
     pi.poolSizeCount = 1;
     pi.pPoolSizes = &ps;
-    if (vkCreateDescriptorPool(dev_->device, &pi, nullptr, &descriptorPool_) != VK_SUCCESS)
+    if (vkCreateDescriptorPool(dev_->device, &pi, nullptr, &descriptorPool_) != VK_SUCCESS) {
+        abort_descriptors();
         return;
+    }
 
     VkDescriptorSetAllocateInfo ai{};
     ai.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
     ai.descriptorPool = descriptorPool_;
     ai.descriptorSetCount = 1;
     ai.pSetLayouts = &descriptorSetLayout_;
-    if (vkAllocateDescriptorSets(dev_->device, &ai, &descriptorSet_) != VK_SUCCESS)
+    if (vkAllocateDescriptorSets(dev_->device, &ai, &descriptorSet_) != VK_SUCCESS) {
+        abort_descriptors();
         return;
+    }
 
     VkDescriptorImageInfo imageInfos[3]{};
     imageInfos[0].sampler = albedo_.sampler();
@@ -219,8 +263,6 @@ bool MaterialTextures::create_layout() {
         setLayouts[2] = shadowSetLayout_;
         setCount = 3;
     }
-    // Set 3 — атлас вида тел (И5в, [render/body_atlas.h]): только за полным
-    // рядом 0..2 — дыр в наборе сетов лейаут не терпит.
     if (setCount == 3 && bodyAtlas_.set_layout() != VK_NULL_HANDLE) {
         setLayouts[3] = bodyAtlas_.set_layout();
         setCount = 4;

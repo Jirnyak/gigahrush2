@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <chrono>
+#include <cinttypes>
 #include <cstdio>
 #include <cstring>
 #include <thread>
@@ -29,6 +30,22 @@ static_assert(SubField<CellType>::kNoPage == VoxelMirror::kNoPage,
               "the mirror's kNoPage sentinel must match SubField's");
 static_assert(std::endian::native == std::endian::little,
               "SubMask u64 words map to u32 pairs assuming little-endian");
+
+bool check_ssbo_range(const VulkanDevice& dev, VkDeviceSize bytes,
+                      const char* label) {
+    const VkDeviceSize limit =
+        static_cast<VkDeviceSize>(dev.props.limits.maxStorageBufferRange);
+    if (bytes > limit) {
+        std::fprintf(stderr,
+                     "[mirror] ERROR: SSBO '%s' (%" PRIu64
+                     " B) > maxStorageBufferRange (%" PRIu64
+                     " B) — Vulkan spec UB refused\n",
+                     label, static_cast<std::uint64_t>(bytes),
+                     static_cast<std::uint64_t>(limit));
+        return false;
+    }
+    return true;
+}
 
 void destroy_tallied_buffer(const VulkanDevice& dev, VulkanBuffer& buf,
                             const char* label) {
@@ -94,7 +111,6 @@ std::uint8_t classify(const SubMask& m, CellType type, const CellType* page) {
         base | (lightPass ? VoxelMirror::kClassLightPass : 0u));
 }
 
-// CPU stain atoms are 3 B; the GPU page holds one u32 per atom.
 void repack_stain_page(const StainRGB* src, std::uint8_t* dst) {
     for (int i = 0; i < kSubVoxels; ++i) {
         dst[i * 4 + 0] = src[i].r;
@@ -196,122 +212,132 @@ void build_shield_from_masks(const FloorMasks& masks,
 } // namespace
 
 bool VoxelMirror::init(VulkanDevice& dev) {
+    if (!check_ssbo_range(dev, kMasksBytes, "voxel-mirror masks") ||
+        !check_ssbo_range(dev, kTypesBytes, "voxel-mirror types") ||
+        !check_ssbo_range(dev, kPageIdxBytes, "voxel-mirror page-index") ||
+        !check_ssbo_range(dev, kClassBytes, "voxel-mirror class") ||
+        !check_ssbo_range(dev, kOccTotalBytes, "voxel-mirror occ") ||
+        !check_ssbo_range(dev, kStainIdxBytes, "voxel-mirror stain-index") ||
+        !check_ssbo_range(dev, kStainPoolBytes, "voxel-mirror stain-pool") ||
+        !check_ssbo_range(dev, kShieldTotalBytes, "voxel-mirror shield"))
+        return false;
+
     dev_ = &dev;
 
-    const VkBufferUsageFlags usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
-                                     VK_BUFFER_USAGE_TRANSFER_DST_BIT |
-                                     VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
-    if (!masks_.create_device_local_empty(dev, kMasksBytes, usage,
-                                          "voxel-mirror masks"))
-        return false;
-    if (!types_.create_device_local_empty(dev, kTypesBytes, usage,
-                                          "voxel-mirror types"))
-        return false;
-    if (!pageIdx_.create_device_local_empty(dev, kPageIdxBytes, usage,
-                                            "voxel-mirror page-index"))
-        return false;
-    // Пул страниц — НЕ здесь: ёмкость по спросу (fit_pool_ ниже, после
-    // одноразового командного буфера; до первой заливки — одна страница).
-    if (!classes_.create_device_local_empty(dev, kClassBytes, usage,
-                                            "voxel-mirror class"))
-        return false;
-    if (!occ_.create_device_local_empty(dev, kOccTotalBytes, usage,
-                                        "voxel-mirror occ"))
-        return false;
-    if (!stainIdx_.create_device_local_empty(dev, kStainIdxBytes, usage,
-                                             "voxel-mirror stain-index"))
-        return false;
-    if (!stainPool_.create_device_local_empty(dev, kStainPoolBytes, usage,
-                                              "voxel-mirror stain-pool"))
-        return false;
-    if (!shield_.create_device_local_empty(dev, kShieldTotalBytes, usage,
-                                           "voxel-mirror shield"))
-        return false;
-    for (int i = 0; i < kMaxFramesInFlight; ++i)
-        if (!staging_[i].create_host_visible(dev, kStagingBytes,
-                                             VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-                                             "voxel-mirror staging"))
+    auto setup = [&]() -> bool {
+        const VkBufferUsageFlags usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
+                                         VK_BUFFER_USAGE_TRANSFER_DST_BIT |
+                                         VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+        if (!masks_.create_device_local_empty(dev, kMasksBytes, usage,
+                                              "voxel-mirror masks"))
             return false;
-    if (!bulkStaging_.create_host_visible(dev, kBulkStagingBytes,
-                                          VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-                                          "voxel-mirror bulk-staging"))
+        if (!types_.create_device_local_empty(dev, kTypesBytes, usage,
+                                              "voxel-mirror types"))
+            return false;
+        if (!pageIdx_.create_device_local_empty(dev, kPageIdxBytes, usage,
+                                                "voxel-mirror page-index"))
+            return false;
+        if (!classes_.create_device_local_empty(dev, kClassBytes, usage,
+                                                "voxel-mirror class"))
+            return false;
+        if (!occ_.create_device_local_empty(dev, kOccTotalBytes, usage,
+                                            "voxel-mirror occ"))
+            return false;
+        if (!stainIdx_.create_device_local_empty(dev, kStainIdxBytes, usage,
+                                                 "voxel-mirror stain-index"))
+            return false;
+        if (!stainPool_.create_device_local_empty(dev, kStainPoolBytes, usage,
+                                                  "voxel-mirror stain-pool"))
+            return false;
+        if (!shield_.create_device_local_empty(dev, kShieldTotalBytes, usage,
+                                               "voxel-mirror shield"))
+            return false;
+        for (int i = 0; i < kMaxFramesInFlight; ++i)
+            if (!staging_[i].create_host_visible(dev, kStagingBytes,
+                                                 VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                                                 "voxel-mirror staging"))
+                return false;
+        if (!bulkStaging_.create_host_visible(dev, kBulkStagingBytes,
+                                              VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                                              "voxel-mirror bulk-staging"))
+            return false;
+
+        VkCommandPoolCreateInfo pi{};
+        pi.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+        pi.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT |
+                   VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+        pi.queueFamilyIndex = dev.families.graphics;
+        VK_TRY(vkCreateCommandPool(dev.device, &pi, nullptr, &oneShotPool_));
+
+        VkCommandBufferAllocateInfo ai{};
+        ai.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+        ai.commandPool = oneShotPool_;
+        ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+        ai.commandBufferCount = 1;
+        VK_TRY(vkAllocateCommandBuffers(dev.device, &ai, &oneShotCmd_));
+
+        VkFenceCreateInfo fi{};
+        fi.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+        VK_TRY(vkCreateFence(dev.device, &fi, nullptr, &oneShotFence_));
+        if (!fit_pool_(0, /*keep=*/false)) return false;
+
+        {
+            constexpr std::uint32_t kShadowBindings = 6;
+            VkDescriptorSetLayoutBinding b[kShadowBindings]{};
+            for (std::uint32_t i = 0; i < kShadowBindings; ++i) {
+                b[i].binding = i;
+                b[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+                b[i].descriptorCount = 1;
+                b[i].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+            }
+            VkDescriptorSetLayoutCreateInfo li{};
+            li.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+            li.bindingCount = kShadowBindings;
+            li.pBindings = b;
+            VK_TRY(vkCreateDescriptorSetLayout(dev.device, &li, nullptr,
+                                               &shadowSetLayout_));
+
+            VkDescriptorPoolSize ps{};
+            ps.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            ps.descriptorCount = kShadowBindings;
+            VkDescriptorPoolCreateInfo pci{};
+            pci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+            pci.maxSets = 1;
+            pci.poolSizeCount = 1;
+            pci.pPoolSizes = &ps;
+            VK_TRY(vkCreateDescriptorPool(dev.device, &pci, nullptr, &shadowPool_));
+
+            VkDescriptorSetAllocateInfo sai{};
+            sai.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+            sai.descriptorPool = shadowPool_;
+            sai.descriptorSetCount = 1;
+            sai.pSetLayouts = &shadowSetLayout_;
+            VK_TRY(vkAllocateDescriptorSets(dev.device, &sai, &shadowSet_));
+
+            const VkBuffer bufs[kShadowBindings - 1] = {
+                masks_.buffer, classes_.buffer, occ_.buffer, types_.buffer,
+                pageIdx_.buffer};
+            VkDescriptorBufferInfo bi[kShadowBindings - 1]{};
+            VkWriteDescriptorSet w[kShadowBindings - 1]{};
+            for (std::uint32_t i = 0; i < kShadowBindings - 1; ++i) {
+                bi[i].buffer = bufs[i];
+                bi[i].range = VK_WHOLE_SIZE;
+                w[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+                w[i].dstSet = shadowSet_;
+                w[i].dstBinding = i;
+                w[i].descriptorCount = 1;
+                w[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+                w[i].pBufferInfo = &bi[i];
+            }
+            vkUpdateDescriptorSets(dev.device, kShadowBindings - 1, w, 0, nullptr);
+            write_shadow_pool_(/*alreadyIdle=*/true);
+        }
+        return true;
+    };
+
+    if (!setup()) {
+        destroy();
         return false;
-
-    if (dev.props.limits.maxStorageBufferRange < kMasksBytes)
-        std::fprintf(stderr,
-                     "[mirror] maxStorageBufferRange %u < masks %zu — the "
-                     "raymarch pass must split the masks binding on this device\n",
-                     dev.props.limits.maxStorageBufferRange, kMasksBytes);
-
-    VkCommandPoolCreateInfo pi{};
-    pi.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-    pi.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT |
-               VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
-    pi.queueFamilyIndex = dev.families.graphics;
-    VK_TRY(vkCreateCommandPool(dev.device, &pi, nullptr, &oneShotPool_));
-
-    VkCommandBufferAllocateInfo ai{};
-    ai.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-    ai.commandPool = oneShotPool_;
-    ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-    ai.commandBufferCount = 1;
-    VK_TRY(vkAllocateCommandBuffers(dev.device, &ai, &oneShotCmd_));
-
-    VkFenceCreateInfo fi{};
-    fi.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-    VK_TRY(vkCreateFence(dev.device, &fi, nullptr, &oneShotFence_));
-    if (!fit_pool_(0, /*keep=*/false)) return false;
-
-    {
-        constexpr std::uint32_t kShadowBindings = 6;
-        VkDescriptorSetLayoutBinding b[kShadowBindings]{};
-        for (std::uint32_t i = 0; i < kShadowBindings; ++i) {
-            b[i].binding = i;
-            b[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-            b[i].descriptorCount = 1;
-            b[i].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-        }
-        VkDescriptorSetLayoutCreateInfo li{};
-        li.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-        li.bindingCount = kShadowBindings;
-        li.pBindings = b;
-        VK_TRY(vkCreateDescriptorSetLayout(dev.device, &li, nullptr,
-                                           &shadowSetLayout_));
-
-        VkDescriptorPoolSize ps{};
-        ps.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-        ps.descriptorCount = kShadowBindings;
-        VkDescriptorPoolCreateInfo pci{};
-        pci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-        pci.maxSets = 1;
-        pci.poolSizeCount = 1;
-        pci.pPoolSizes = &ps;
-        VK_TRY(vkCreateDescriptorPool(dev.device, &pci, nullptr, &shadowPool_));
-
-        VkDescriptorSetAllocateInfo sai{};
-        sai.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-        sai.descriptorPool = shadowPool_;
-        sai.descriptorSetCount = 1;
-        sai.pSetLayouts = &shadowSetLayout_;
-        VK_TRY(vkAllocateDescriptorSets(dev.device, &sai, &shadowSet_));
-
-        const VkBuffer bufs[kShadowBindings - 1] = {
-            masks_.buffer, classes_.buffer, occ_.buffer, types_.buffer,
-            pageIdx_.buffer};
-        VkDescriptorBufferInfo bi[kShadowBindings - 1]{};
-        VkWriteDescriptorSet w[kShadowBindings - 1]{};
-        for (std::uint32_t i = 0; i < kShadowBindings - 1; ++i) {
-            bi[i].buffer = bufs[i];
-            bi[i].range = VK_WHOLE_SIZE;
-            w[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            w[i].dstSet = shadowSet_;
-            w[i].dstBinding = i;
-            w[i].descriptorCount = 1;
-            w[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-            w[i].pBufferInfo = &bi[i];
-        }
-        vkUpdateDescriptorSets(dev.device, kShadowBindings - 1, w, 0, nullptr);
-        write_shadow_pool_(/*alreadyIdle=*/true);
     }
 
     dirtyBits_.assign((kMacroCells + 63u) / 64u, 0u);
@@ -418,10 +444,11 @@ bool VoxelMirror::one_shot_submit() {
 }
 
 std::uint32_t VoxelMirror::pool_ceiling_pages_() const {
+    const VkDeviceSize maxRange =
+        static_cast<VkDeviceSize>(dev_->props.limits.maxStorageBufferRange);
+    const std::size_t bindPages = static_cast<std::size_t>(maxRange / kPageBytes);
+    if (bindPages == 0) return 0u;
     std::size_t ceil = kPageCap;
-    const std::size_t bindPages =
-        static_cast<std::size_t>(dev_->props.limits.maxStorageBufferRange) /
-        kPageBytes;
     if (bindPages < ceil) ceil = bindPages;
     const DeviceLocalBudget b = device_local_budget(*dev_);
     if (b.limit > 0) {
@@ -454,6 +481,13 @@ void VoxelMirror::write_shadow_pool_(bool alreadyIdle) {
 // Ёмкость не сжимается: иначе каждый вход на большой этаж заново платил бы аллокацию пула
 bool VoxelMirror::fit_pool_(std::size_t want, bool keep) {
     const std::uint32_t ceil = pool_ceiling_pages_();
+    if (ceil == 0u) {
+        std::fprintf(stderr,
+                     "[mirror] ERROR: maxStorageBufferRange (%u B) < 1 page "
+                     "(%zu B) — cannot allocate page pool\n",
+                     dev_->props.limits.maxStorageBufferRange, kPageBytes);
+        return false;
+    }
     std::size_t target = std::bit_ceil(want + 1);
     if (target > ceil) target = ceil;
     const std::uint32_t cap = static_cast<std::uint32_t>(target);
@@ -482,9 +516,12 @@ bool VoxelMirror::fit_pool_(std::size_t want, bool keep) {
     VulkanBuffer fresh;
     bool allocOk = false;
     while (true) {
-        if (fresh.create_device_local_empty(
-                *dev_, static_cast<VkDeviceSize>(allocCap) * kPageBytes, usage,
-                "voxel-mirror page-pool")) {
+        const VkDeviceSize allocBytes =
+            static_cast<VkDeviceSize>(allocCap) * kPageBytes;
+        if (!check_ssbo_range(*dev_, allocBytes, "voxel-mirror page-pool"))
+            break;
+        if (fresh.create_device_local_empty(*dev_, allocBytes, usage,
+                                            "voxel-mirror page-pool")) {
             allocOk = true;
             break;
         }
@@ -565,8 +602,6 @@ bool VoxelMirror::upload_via_staging(VulkanBuffer& dst, const void* src,
                                  VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1,
                                  &preBar, 0, nullptr, 0, nullptr);
         }
-        // srcOffset 0 — буфер один и тот же; dstOff — машинный вход льёт пул
-        // кусками по кадрам и продолжает с места прошлого шага.
         VkBufferCopy region{0, dstOff + off, take};
         vkCmdCopyBuffer(oneShotCmd_, bulkStaging_.buffer, dst.buffer, 1,
                         &region);
@@ -580,7 +615,6 @@ bool VoxelMirror::upload_via_staging(VulkanBuffer& dst, const void* src,
 bool VoxelMirror::upload_wholesale_(World& world, bool darkIdx) {
     if (!ready_) return false;
 
-    // Everything becomes fresh; the queue and its dedup/gen state reset with it.
     dirty_.clear();
     std::fill(dirtyBits_.begin(), dirtyBits_.end(), 0u);
     idxDirty_.clear();
@@ -602,8 +636,6 @@ bool VoxelMirror::upload_wholesale_(World& world, bool darkIdx) {
     if (SubField<CellType>* own =
             world.subfields().find<CellType>(kSubMaterialName))
         own->clear_remote();
-    // Чей это мир — помнит само зеркало: оптовая заливка есть единственная
-    // дверь, через которую оно меняет хозяина ([voxel_mirror.h] holds).
     held_ = &world;
 
     const MacroGrid& g = world.grid();
@@ -613,8 +645,6 @@ bool VoxelMirror::upload_wholesale_(World& world, bool darkIdx) {
     bool ok = upload_via_staging(masks_, g.masks().data(), kMasksBytes);
     ok = ok && upload_via_staging(types_, g.types().data(), kTypesBytes);
 
-    // ПРИБОР ВХОДА: полный обход объёма, и он ЧИТАЕТ СТРАНИЦЫ — тот же вход,
-    // что у medium_revive (classify смотрит в страницу клетки).
     const auto tClassify = std::chrono::steady_clock::now();
     classScratch_.resize(kMacroCells);
     {
@@ -653,12 +683,8 @@ bool VoxelMirror::upload_wholesale_(World& world, bool darkIdx) {
     ok = ok && upload_via_staging(shield_, shieldScratch_.data(),
                                   kShieldTotalBytes);
 
-    // Page indices: verbatim CPU page table, with out-of-capacity slots
-    // clamped to kNoPage so the GPU never dereferences past its pool.
     const std::uint32_t pageCount =
         sub ? static_cast<std::uint32_t>(sub->page_count()) : 0u;
-    // Вход на этаж дорастит ёмкость под свой спрос (fit_pool_; переполнение
-    // кричит там).
     fit_pool_(pageCount, /*keep=*/false);
     poolPages_ = pageCount < poolCap_ ? pageCount : poolCap_;
     pageOverflow_ = pageCount > poolCap_;
@@ -669,8 +695,6 @@ bool VoxelMirror::upload_wholesale_(World& world, bool darkIdx) {
             idxScratch_[i] = tab[i] < poolPages_ ? tab[i] : kNoPage;
     }
     ok = ok && upload_via_staging(pageIdx_, idxScratch_.data(), kPageIdxBytes);
-    // Пул страниц — ЗА вызывающим: upload_all одним куском тут же,
-    // машинный вход — кадрами (upload_entry_step).
 
     // Индекс пятен не оставлять сырым: sub_stain разыменует его на каждом пикселе попадания
     idxScratch_.assign(kMacroCells, kNoPage);
@@ -687,8 +711,6 @@ bool VoxelMirror::upload_wholesale_(World& world, bool darkIdx) {
 bool VoxelMirror::upload_all(World& world) {
     if (!ready_) return false;
     const auto tUpload = std::chrono::steady_clock::now();
-    // Опт свежее любого машинного хвоста: недолитый пул предыдущего входа
-    // перекрывается этим же вызовом целиком.
     entryPending_ = false;
     entryPoolOff_ = 0;
     bool ok = upload_wholesale_(world, /*darkIdx=*/false);
@@ -798,10 +820,7 @@ void VoxelMirror::mark_dirty(const std::uint32_t* cells, std::size_t n) {
         if (ci >= kMacroCells) continue;
         std::uint64_t& w = dirtyBits_[ci >> 6];
         const std::uint64_t bit = std::uint64_t{1} << (ci & 63u);
-        // Полная запись перекрывает лёгкий путь Хода I (если клетка была там).
         idxDirtyBits_[ci >> 6] &= ~bit;
-        // Поколение записи — ВСЕГДА (и для уже-стоящих в очереди: свежая
-        // запись той же клетки должна отодвинуть её «доставлено»).
         markGen_[ci] = flushGen_;
         if (w & bit) continue;
         w |= bit;
@@ -975,7 +994,6 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
             {off, static_cast<VkDeviceSize>(c0) * sizeof(std::uint32_t), bytes});
         off += bytes;
 
-        // Stain page indices ride the same run.
         std::uint32_t* sdst = reinterpret_cast<std::uint32_t*>(base + off);
         for (std::uint32_t k = 0; k < len; ++k) {
             const std::uint32_t slot = stainTab ? stainTab[c0 + k] : kNoPage;
@@ -1014,8 +1032,6 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
         i = j;
     }
 
-    // Ход I: лёгкий батч (только 4 Б pageIdx на клетку; страницы заполнит
-    // kModeFill на GPU в том же кадре ДО run_move / raymarch).
     off = (off + 3u) & ~std::size_t(3u);
     std::size_t idxI = 0;
     while (idxI < takeIdx) {

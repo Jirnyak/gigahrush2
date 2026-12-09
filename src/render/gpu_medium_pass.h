@@ -88,8 +88,6 @@ public:
                     std::vector<std::uint32_t>* changedPages = nullptr,
                     const CellType* litNow = nullptr);
 
-    // Смена слоя/этажа: GPU-список указывает в старый мир — гасим всё
-    // (счётчики и биты обнулит клир на ближайшем record).
     void clear_live() noexcept {
         appendPending_.clear();
         wakeQueue_.clear();
@@ -119,8 +117,6 @@ public:
         std::fill(reclaimBits_.begin(), reclaimBits_.end(), 0ull);
         lastPatchFlushGen_ = 0xFFFFFFFFu;
         for (auto& r : rbRing_) r.valid = false;
-        // Части снимка уехавшего этажа в канон нового не ложатся, а счёт
-        // стоявших подтиков GPU начнёт с нуля вместе с клиром счётчиков.
         snapCis_.clear();
         snapDigest_.clear();
         snapHarm_.clear();
@@ -134,11 +130,7 @@ public:
         seamWaitFrames_ = 0;
         seamSnapMax_ = 0;
         seamWaitWarned_ = false;
-        // Поколение шва — В НОЛЬ СИНХРОННО (гейт свежести живёт на клоке
-        // ЗЕРКАЛА и смену слоя переживает сам — flushGen монотонен).
         rbGen_ = 0;
-        // Курсор схлопывания и держ-решётка 16³ (ход B): сбрасываем вместе
-        // со слоем, чтобы старые блоки не держали новый этаж.
         holdGrid_.fill(0u);
         collapseCursor_ = 0;
         substepsPending_ = 0;
@@ -178,8 +170,6 @@ public:
         frozenOwed_ = 0;
         return n;
     }
-    // Приборы снимка за этаж: кадров, когда пак увёз лишь часть снимка
-    // (автомат стоял), и самый большой снимок в клетках.
     std::uint32_t seam_wait_frames() const noexcept { return seamWaitFrames_; }
     std::uint32_t seam_snapshot_max() const noexcept { return seamSnapMax_; }
     std::uint64_t frozen_substeps_total() const noexcept { return frozenTotal_; }
@@ -200,7 +190,6 @@ public:
     std::uint32_t fade_total() const noexcept { return fadeTotal_; }
     std::uint32_t stale_skips() const noexcept { return staleSkips_; }
     bool wake_cap_hit() const noexcept { return wakeCapHit_; }
-    // Диагноз (GIGA_POUR): побывала ли клетка в применённых регионах шва.
     bool seam_seen(std::uint32_t ci) const { return seamSeen_.count(ci) != 0; }
     bool seam_lazy(std::uint32_t ci) const { return seamLazy_.count(ci) != 0; }
 
@@ -222,39 +211,32 @@ private:
     VulkanDevice* dev_ = nullptr;
     const VoxelMirror* mirror_ = nullptr;
 
-    // Поколение пула страниц зеркала, привязанное в sets_ (биндинг 3): пул
-    // живёт по спросу и меняет буфер ([voxel_mirror.h] pool_generation).
     std::uint32_t poolGen_ = 0;
-    VkBuffer mirrorMasks_ = VK_NULL_HANDLE; // masks зеркала
+    VkBuffer mirrorMasks_ = VK_NULL_HANDLE;
 
     VkDescriptorSetLayout setLayout_ = VK_NULL_HANDLE;
     VkDescriptorPool pool_ = VK_NULL_HANDLE;
-    VkDescriptorSet sets_[kMaxFramesInFlight]{}; // слот кадра: свой append
+    VkDescriptorSet sets_[kMaxFramesInFlight]{};
     VkPipelineLayout pipeLayout_ = VK_NULL_HANDLE;
     VkPipeline pipeline_ = VK_NULL_HANDLE;
 
-    // GPU-резидентная петля (Автомат-2): битсет активности + список-
-    // однодневка от гейта + счётчики-indirect (биндинги 5..13).
-    VulkanBuffer listA_;    // список-однодневка исполнимых (2М слотов, 8 МиБ)
-    VulkanBuffer counters_; // 16 u32; usage INDIRECT — диспатч от них
-    VulkanBuffer cellAct_;  // device-local: uint32 x kMacroCells (8 МиБ)
-    VulkanBuffer shadowBits_; // БИТСЕТ АКТИВНОСТИ (256 КиБ) — нерв автомата
-    // Инжект писателей: слот на кадр в полёте.
+    VulkanBuffer listA_;
+    VulkanBuffer counters_;
+    VulkanBuffer cellAct_;
+    VulkanBuffer shadowBits_;
     static constexpr std::uint32_t kAppendCap = 8192u;
     VulkanBuffer appendBuf_[kMaxFramesInFlight];
-    VulkanBuffer fillBuf_[kMaxFramesInFlight];     // Ход I: список ci для kModeFill
-    VulkanBuffer occPatchBuf_[kMaxFramesInFlight]; // Ход D: (ci | nonEmpty<<31) для kModeOccPatch
+    VulkanBuffer fillBuf_[kMaxFramesInFlight];
+    VulkanBuffer occPatchBuf_[kMaxFramesInFlight];
     VulkanBuffer atomPatchBuf_[kMaxFramesInFlight];
     std::vector<std::uint32_t> appendPending_;
     std::uint32_t lastPatchFlushGen_ = 0xFFFFFFFFu;
     double frontierMs_ = 0.0;
     std::uint64_t frontierPages_ = 0;
     std::uint64_t frontierProbes_ = 0;
-    // Очередь пробуждений с переносом + битсет «уже в очереди» (256 КиБ).
     std::vector<std::uint32_t> wakeQueue_;
     std::vector<std::uint64_t> wakeBits_ =
         std::vector<std::uint64_t>(kMacroCells / 64, 0ull);
-    // «Вниз» последнего прогона — для печати: разбор живого набора по z верен только при NegZ
     CellStep lastDown_{0, 0, -1};
 
     std::vector<std::uint8_t> colEdge_ =
@@ -269,17 +251,16 @@ private:
     std::uint32_t stuckReports_ = 0;
 
 public:
-    // Сколько колонн детектор объявил застрявшими за прогон — для сводки.
     std::uint32_t stuck_reports() const noexcept { return stuckReports_; }
 
 private:
 
     std::vector<std::uint64_t> frontierDone_ =
         std::vector<std::uint64_t>(kMacroCells / 64, 0ull);
-    std::vector<std::uint32_t> lazyDirty_; // материализованные новички шва
-    std::vector<std::uint32_t> pageReqCells_; // канал: клетки этого кадра
-    std::vector<std::uint32_t> frontierDirty_; // scratch для open_frontier
-    std::vector<std::uint32_t> applyLiveCis_; // scratch для apply_readback
+    std::vector<std::uint32_t> lazyDirty_;
+    std::vector<std::uint32_t> pageReqCells_;
+    std::vector<std::uint32_t> frontierDirty_;
+    std::vector<std::uint32_t> applyLiveCis_;
     std::array<std::uint8_t, kHoldGridCells> holdGrid_{};
     std::size_t collapseCursor_ = 0;
     std::uint64_t substepsPending_ = 0;
@@ -287,12 +268,12 @@ private:
     std::uint64_t collapseScannedTotal_ = 0;
     std::uint64_t collapseMatTotal_ = 0;
     std::uint64_t collapseStainTotal_ = 0;
-    std::uint32_t budget_ = kBudgetDefault; // бюджет диспатча (см. set_budget)
+    std::uint32_t budget_ = kBudgetDefault;
 
-    VulkanBuffer pageDev_;  // цель pack-пасса: VRAM
+    VulkanBuffer pageDev_;
     VulkanBuffer maskDev_;
     VulkanBuffer listDev_;
-    VulkanBuffer pageBack_; // приёмник копии: хост, кэшируемый
+    VulkanBuffer pageBack_;
     VulkanBuffer maskBack_;
     VulkanBuffer listBack_;
     VulkanBuffer pageReqDev_;
@@ -308,23 +289,22 @@ private:
     struct RbRecord {
         bool valid = false;
         std::uint32_t flushCount = 0;
-        std::uint32_t packGen = 0; // ВРЕМЕННО: ожидаемый ген в header[2]
+        std::uint32_t packGen = 0;
     };
     RbRecord rbRing_[kRbRegions];
     std::uint64_t rbGen_ = 0;
     bool actNeedsClear_ = true;
 
-    std::uint32_t lazyTotal_ = 0; // ленивые материализации шва (диагноз)
-    std::unordered_set<std::uint32_t> seamSeen_, seamLazy_; // GIGA_POUR
-    std::uint32_t listTotal_ = 0;   // честный размер списка до окна пака
+    std::uint32_t lazyTotal_ = 0;
+    std::unordered_set<std::uint32_t> seamSeen_, seamLazy_;
+    std::uint32_t listTotal_ = 0;
     std::uint32_t fadeTotal_ = 0;
     std::uint32_t activeTotal_ = 0;
     std::uint32_t dryLiveTotal_ = 0;
-    // Прибор канала запроса страниц (ход E), за этаж — сброс в clear_live().
-    std::uint64_t pageReqAsked_ = 0;  // полный счётчик GPU (до капа)
-    std::uint64_t pageReqTaken_ = 0;  // сколько адресов CPU реально взял
-    std::uint64_t pageReqPages_ = 0;  // страниц раскрыто по этим адресам
-    std::uint32_t pageReqFrames_ = 0; // кадров с непустым списком
+    std::uint64_t pageReqAsked_ = 0;
+    std::uint64_t pageReqTaken_ = 0;
+    std::uint64_t pageReqPages_ = 0;
+    std::uint32_t pageReqFrames_ = 0;
 
 public:
     float apply_loop_ms() const noexcept { return applyLoopMs_; }
@@ -340,40 +320,40 @@ public:
     std::uint32_t apply_skip_fresh() const noexcept { return applySkipFresh_; }
 
 private:
-    float applyLoopMs_ = 0.0f;      // цикл по окну: гейты+memcmp+копии
-    float applyFrontierMs_ = 0.0f;  // open_frontier по liveCis в хвосте
-    std::uint32_t applyWindow_ = 0;    // клеток в применённом окне (скан)
-    std::uint32_t applyCarried_ = 0;   // из них с нагрузкой (ход A)
-    std::uint32_t applySeq_ = 0;       // паков применено (гейт выборки)
-    std::uint32_t applyCmpOnly_ = 0;   // страница+маска НЕ менялись (чистый memcmp)
-    std::uint32_t applyCopied_ = 0;    // страница менялась (memcpy+recount)
-    std::uint32_t applyBitsLaid_ = 0;  // битов маски встало (улеглось)
-    std::uint32_t applyBitsGone_ = 0;  // битов маски погасло (ушло)
-    std::uint32_t applyLazy_ = 0;      // ленивые материализации
-    std::uint32_t applySkipFresh_ = 0; // скипы гейта свежести/write_pending
-    std::uint32_t staleSkips_ = 0;  // регионы с чужой подписью (шов ждал GPU)
-    bool wakeCapHit_ = false;       // wake_next упирался в kListCap
+    float applyLoopMs_ = 0.0f;
+    float applyFrontierMs_ = 0.0f;
+    std::uint32_t applyWindow_ = 0;
+    std::uint32_t applyCarried_ = 0;
+    std::uint32_t applySeq_ = 0;
+    std::uint32_t applyCmpOnly_ = 0;
+    std::uint32_t applyCopied_ = 0;
+    std::uint32_t applyBitsLaid_ = 0;
+    std::uint32_t applyBitsGone_ = 0;
+    std::uint32_t applyLazy_ = 0;
+    std::uint32_t applySkipFresh_ = 0;
+    std::uint32_t staleSkips_ = 0;
+    bool wakeCapHit_ = false;
     bool rbWindowWarned_ = false, wakeCapWarned_ = false;
     std::uint32_t lastCount_ = 0;
     std::uint32_t lastQuanta_ = 0;
     std::uint32_t wokenTotal_ = 0;
     std::uint32_t sleptTotal_ = 0;
-    bool overflow_ = false;      // очередь пробуждений несёт остаток (см. drain_wakes)
+    bool overflow_ = false;
     std::vector<std::uint32_t> snapCis_;
-    std::vector<std::uint32_t> snapDigest_; // слово разбора страницы на часть
+    std::vector<std::uint32_t> snapDigest_;
     std::vector<std::uint32_t> snapHarm_;
     std::vector<std::uint32_t> snapPageAt_;
     std::vector<std::uint8_t> snapPages_;
     std::vector<std::uint8_t> snapMasks_;
     std::vector<std::uint32_t> snapFlush_;
-    std::uint32_t frozenSeen_ = 0;   // последний счёт стоявших из заголовка
+    std::uint32_t frozenSeen_ = 0;
     std::uint32_t lastOwe_ = 0;
-    std::uint64_t frozenOwed_ = 0;   // стоявшие, ещё не отданные вызывающему
-    std::uint64_t frozenTotal_ = 0;  // стоявших за этаж (прибор)
+    std::uint64_t frozenOwed_ = 0;
+    std::uint64_t frozenTotal_ = 0;
     std::uint32_t seamWaitFrames_ = 0;
     std::uint32_t seamSnapMax_ = 0;
     bool seamWaitWarned_ = false;
-    std::uint32_t wakeCarryEvents_ = 0; // рейт-лимит строки wake carry
+    std::uint32_t wakeCarryEvents_ = 0;
 };
 
 } // namespace giga::gpu

@@ -3,6 +3,7 @@
 #include <vulkan/vulkan.h>
 
 #include <cstdint>
+#include <string>
 
 #include "core/math.h"
 #include "render/body_atlas.h"
@@ -42,7 +43,7 @@ public:
 
 private:
     bool create_layout();
-    void load_material_textures();
+    void load_material_textures(const std::string& dirStr);
     void drop_arrays();
 
     VulkanDevice* dev_ = nullptr;

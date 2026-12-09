@@ -2,6 +2,7 @@
 
 #include <bit>
 #include <chrono>
+#include <cinttypes>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -23,6 +24,22 @@
 namespace giga::gpu {
 
 namespace {
+
+bool check_ssbo_range(const VulkanDevice& dev, VkDeviceSize bytes,
+                      const char* label) {
+    const VkDeviceSize limit =
+        static_cast<VkDeviceSize>(dev.props.limits.maxStorageBufferRange);
+    if (bytes > limit) {
+        std::fprintf(stderr,
+                     "[medium] ERROR: SSBO '%s' (%" PRIu64
+                     " B) > maxStorageBufferRange (%" PRIu64
+                     " B) — Vulkan spec UB refused\n",
+                     label, static_cast<std::uint64_t>(bytes),
+                     static_cast<std::uint64_t>(limit));
+        return false;
+    }
+    return true;
+}
 
 void destroy_tallied_buffer(const VulkanDevice& dev, VulkanBuffer& buf,
                             const char* label) {
@@ -103,6 +120,14 @@ static_assert(GpuMediumPass::kPageReclaimCap == GpuMediumPass::kRbSlotCap / 2u,
               "kPageReclaimCap must match medium_sim.comp");
 static_assert(GpuMediumPass::kPageDecaySubsteps == 8u,
               "kPageDecaySubsteps must match kMatureSubsteps in medium_sim.comp");
+static_assert(static_cast<std::uint64_t>(GpuMediumPass::kRbRegions) *
+                      GpuMediumPass::kRbSlotCap * kPageBytesBack <=
+                  VoxelMirror::kVulkanMinStorageRange,
+              "medium page readback SSBO exceeds Vulkan 1.0 minimum maxStorageBufferRange");
+static_assert(static_cast<std::uint64_t>(GpuMediumPass::kRbRegions) *
+                      kListStride * sizeof(std::uint32_t) <=
+                  VoxelMirror::kVulkanMinStorageRange,
+              "medium list readback SSBO exceeds Vulkan 1.0 minimum maxStorageBufferRange");
 
 static_assert(kFrontierRadius ==
                   static_cast<int>(GpuMediumPass::kRbRegions) + 2 + 1,
@@ -171,12 +196,10 @@ void GpuMediumPass::drain_page_requests(World& world, VoxelMirror& mirror) {
     pageReqPages_ += frontierPages_ - pagesBefore;
     if ((pageReqFrames_ % 64u) == 1u)
         std::fprintf(stderr,
-                     "[medium] канал страниц: запрошено %llu, взято %llu "
-                     "(кап %u), раскрыто %llu страниц за %u кадров%s\n",
-                     static_cast<unsigned long long>(pageReqAsked_),
-                     static_cast<unsigned long long>(pageReqTaken_),
-                     kPageReqCap,
-                     static_cast<unsigned long long>(pageReqPages_),
+                     "[medium] канал страниц: запрошено %" PRIu64
+                     ", взято %" PRIu64 " (кап %u), раскрыто %" PRIu64
+                     " страниц за %u кадров%s\n",
+                     pageReqAsked_, pageReqTaken_, kPageReqCap, pageReqPages_,
                      pageReqFrames_,
                      asked > kPageReqCap ? "  [СПИСОК ПОЛОН — ЛАТЕНТНОСТЬ]"
                                          : "");
@@ -298,50 +321,80 @@ void GpuMediumPass::destroy() noexcept {
 
 bool GpuMediumPass::create_buffers() noexcept {
     const VkBufferUsageFlags st = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+    const VkDeviceSize listABytes = kMacroCells * sizeof(std::uint32_t);
+    const VkDeviceSize counterBytes = kCounterWords * sizeof(std::uint32_t);
+    const VkDeviceSize shadowBytes = kMacroCells / 8;
+    const VkDeviceSize cellActBytes = kMacroCells * sizeof(std::uint32_t);
+    const VkDeviceSize appendBytes =
+        static_cast<VkDeviceSize>(1u + kAppendCap) * sizeof(std::uint32_t);
+    const VkDeviceSize fillBytes =
+        static_cast<VkDeviceSize>(1u + kFillCap) * sizeof(std::uint32_t);
+    const VkDeviceSize occPatchBytes =
+        static_cast<VkDeviceSize>(1u + kOccPatchCap) * sizeof(std::uint32_t);
+    const VkDeviceSize atomPatchBytes =
+        static_cast<VkDeviceSize>(1u + 2u * kAtomPatchCap) * sizeof(std::uint32_t);
+    const VkDeviceSize pageBytes =
+        static_cast<VkDeviceSize>(kRbRegions) * kRbSlotCap * kPageBytesBack;
+    const VkDeviceSize maskBytes =
+        static_cast<VkDeviceSize>(kRbRegions) * kRbSlotCap * kMaskBytesBack;
+    const VkDeviceSize listBytes = static_cast<VkDeviceSize>(kRbRegions) *
+                                   kListStride * sizeof(std::uint32_t);
+    const VkDeviceSize reqSlotBytes =
+        static_cast<VkDeviceSize>(kPageReqCap) * sizeof(std::uint32_t);
+    const VkDeviceSize reclaimSlotBytes =
+        static_cast<VkDeviceSize>(kPageReclaimCap) * sizeof(std::uint32_t);
+
+    if (!check_ssbo_range(*dev_, listABytes, "medium-exec-list") ||
+        !check_ssbo_range(*dev_, counterBytes, "medium-counters") ||
+        !check_ssbo_range(*dev_, shadowBytes, "medium-shadow-bits") ||
+        !check_ssbo_range(*dev_, cellActBytes, "medium-cell-act") ||
+        !check_ssbo_range(*dev_, appendBytes, "medium-append") ||
+        !check_ssbo_range(*dev_, fillBytes, "medium-fill") ||
+        !check_ssbo_range(*dev_, occPatchBytes, "medium-occ-patch") ||
+        !check_ssbo_range(*dev_, atomPatchBytes, "medium-atom-patch") ||
+        !check_ssbo_range(*dev_, pageBytes, "medium-page-dev") ||
+        !check_ssbo_range(*dev_, maskBytes, "medium-mask-dev") ||
+        !check_ssbo_range(*dev_, listBytes, "medium-list-dev") ||
+        !check_ssbo_range(*dev_, reqSlotBytes, "medium-pagereq-dev") ||
+        !check_ssbo_range(*dev_, reclaimSlotBytes, "medium-pagereclaim-dev"))
+        return false;
+
     // TRANSFER_SRC — лишь для readback exec_list_buffer() в tests/medium_test.cpp; боевой путь не копирует
     if (!listA_.create_device_local_empty(
-            *dev_, kMacroCells * sizeof(std::uint32_t),
+            *dev_, listABytes,
             st | VK_BUFFER_USAGE_TRANSFER_SRC_BIT, "medium-exec-list"))
         return false;
     if (!counters_.create_device_local_empty(
-            *dev_, kCounterWords * sizeof(std::uint32_t),
+            *dev_, counterBytes,
             st | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT |
                 VK_BUFFER_USAGE_TRANSFER_DST_BIT |
                 VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
             "medium-counters"))
         return false;
     if (!shadowBits_.create_device_local_empty(
-            *dev_, kMacroCells / 8,
+            *dev_, shadowBytes,
             st | VK_BUFFER_USAGE_TRANSFER_DST_BIT |
                 VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
             "medium-shadow-bits"))
         return false;
     if (!cellAct_.create_device_local_empty(
-            *dev_, kMacroCells * sizeof(std::uint32_t),
+            *dev_, cellActBytes,
             st | VK_BUFFER_USAGE_TRANSFER_DST_BIT, "medium-cell-act"))
         return false;
     for (int i = 0; i < kMaxFramesInFlight; ++i) {
-        if (!appendBuf_[i].create_host_visible(
-                *dev_, (1 + kAppendCap) * sizeof(std::uint32_t), st,
-                "medium-append"))
+        if (!appendBuf_[i].create_host_visible(*dev_, appendBytes, st,
+                                               "medium-append"))
             return false;
-        if (!fillBuf_[i].create_host_visible(
-                *dev_, (1 + kFillCap) * sizeof(std::uint32_t), st,
-                "medium-fill"))
+        if (!fillBuf_[i].create_host_visible(*dev_, fillBytes, st,
+                                             "medium-fill"))
             return false;
-        if (!occPatchBuf_[i].create_host_visible(
-                *dev_, (1 + kOccPatchCap) * sizeof(std::uint32_t), st,
-                "medium-occ-patch"))
+        if (!occPatchBuf_[i].create_host_visible(*dev_, occPatchBytes, st,
+                                                 "medium-occ-patch"))
             return false;
-        if (!atomPatchBuf_[i].create_host_visible(
-                *dev_, (1 + 2 * kAtomPatchCap) * sizeof(std::uint32_t), st,
-                "medium-atom-patch"))
+        if (!atomPatchBuf_[i].create_host_visible(*dev_, atomPatchBytes, st,
+                                                  "medium-atom-patch"))
             return false;
     }
-    const VkDeviceSize pageBytes =
-        static_cast<VkDeviceSize>(kRbRegions) * kRbSlotCap * kPageBytesBack;
-    const VkDeviceSize maskBytes =
-        static_cast<VkDeviceSize>(kRbRegions) * kRbSlotCap * kMaskBytesBack;
     if (!pageDev_.create_device_local_empty(
             *dev_, pageBytes, st | VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
             "medium-page-dev"))
@@ -358,8 +411,6 @@ bool GpuMediumPass::create_buffers() noexcept {
                                         VK_BUFFER_USAGE_TRANSFER_DST_BIT,
                                         "medium-mask-back"))
         return false;
-    const VkDeviceSize listBytes = static_cast<VkDeviceSize>(kRbRegions) *
-                                   kListStride * sizeof(std::uint32_t);
     if (!listDev_.create_device_local_empty(
             *dev_, listBytes, st | VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
             "medium-list-dev"))
@@ -368,8 +419,6 @@ bool GpuMediumPass::create_buffers() noexcept {
                                         VK_BUFFER_USAGE_TRANSFER_DST_BIT,
                                         "medium-list-back"))
         return false;
-    const VkDeviceSize reqSlotBytes =
-        static_cast<VkDeviceSize>(kPageReqCap) * sizeof(std::uint32_t);
     if (!pageReqDev_.create_device_local_empty(
             *dev_, reqSlotBytes, st | VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
             "medium-pagereq-dev"))
@@ -382,8 +431,6 @@ bool GpuMediumPass::create_buffers() noexcept {
         std::memset(pageReqBack_.mapped, 0,
                     static_cast<std::size_t>(reqSlotBytes) +
                         sizeof(std::uint32_t));
-    const VkDeviceSize reclaimSlotBytes =
-        static_cast<VkDeviceSize>(kPageReclaimCap) * sizeof(std::uint32_t);
     if (!pageReclaimDev_.create_device_local_empty(
             *dev_, reclaimSlotBytes, st | VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
             "medium-pagereclaim-dev"))
@@ -435,19 +482,19 @@ bool GpuMediumPass::create_descriptors(const VoxelMirror& mirror) noexcept {
     ai.pSetLayouts = layouts;
     VK_TRY(vkAllocateDescriptorSets(d, &ai, sets_));
 
+    if (!check_ssbo_range(*dev_, mirror.pool_bytes(), "voxel-mirror page-pool"))
+        return false;
     for (int f = 0; f < kMaxFramesInFlight; ++f) {
         VkDescriptorBufferInfo bufs[kBindings]{};
         bufs[0] = {mirror.masks_buffer(), 0, VK_WHOLE_SIZE};
         bufs[1] = {mirror.types_buffer(), 0, VK_WHOLE_SIZE};
         bufs[2] = {mirror.page_index_buffer(), 0, VK_WHOLE_SIZE};
-        bufs[3] = {mirror.page_pool_buffer(), 0, VK_WHOLE_SIZE};
+        bufs[3] = {mirror.page_pool_buffer(), 0, mirror.pool_bytes()};
         bufs[4] = {mirror.class_buffer(), 0, VK_WHOLE_SIZE};
         bufs[5] = {listA_.buffer, 0, VK_WHOLE_SIZE};
         bufs[6] = {cellAct_.buffer, 0, VK_WHOLE_SIZE};
         bufs[7] = {counters_.buffer, 0, VK_WHOLE_SIZE};
         bufs[8] = {appendBuf_[f].buffer, 0, VK_WHOLE_SIZE};
-        // Шейдеру видны ТОЛЬКО VRAM-этажи: хостовые ниже он больше не знает
-        // вовсе, туда их привозит vkCmdCopyBuffer в конце record_substeps.
         bufs[9] = {pageDev_.buffer, 0, VK_WHOLE_SIZE};
         bufs[10] = {maskDev_.buffer, 0, VK_WHOLE_SIZE};
         bufs[11] = {listDev_.buffer, 0, VK_WHOLE_SIZE};
@@ -514,9 +561,8 @@ bool GpuMediumPass::create_pipeline(const char* shaderDir) noexcept {
 }
 
 void GpuMediumPass::wake_cells(const std::uint32_t* cells, std::size_t n,
-                               World& world, VoxelMirror& mirror) {
+                               World& world, VoxelMirror&) {
     if (!ready()) return;
-    (void)mirror;
     std::uint64_t stamped[kHoldGridCells / 64]{};
     const auto wakeHoldTtl =
         static_cast<std::uint8_t>(std::min<std::uint32_t>(255u, kRbRegions + 2u));
@@ -574,11 +620,9 @@ void GpuMediumPass::drain_wakes(World& world, VoxelMirror& mirror) {
             wakeQueue_.clear();
             if (frontierProbes_ != 0)
                 std::fprintf(stderr,
-                             "[medium] фронтир за этаж: %.1f ms, %llu страниц "
-                             "раскрыто, %llu проб\n",
-                             frontierMs_,
-                             static_cast<unsigned long long>(frontierPages_),
-                             static_cast<unsigned long long>(frontierProbes_));
+                             "[medium] фронтир за этаж: %.1f ms, %" PRIu64
+                             " страниц раскрыто, %" PRIu64 " проб\n",
+                             frontierMs_, frontierPages_, frontierProbes_);
             overflow_ = false;
         } else {
             wakeQueue_.erase(wakeQueue_.begin(),
@@ -807,11 +851,16 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
         d.mobile = (digest & kDigMobile) != 0u;
         d.harm = harm;
         medium_store(mf, ci, d);
-        if (!np) {
-            mirror.remote_begin(world, ci);
+        if (!np || !nm) {
+            if (!np) mirror.remote_begin(world, ci);
             return;
         }
-        SubMask& m = world.grid().masks_mut()[ci];
+        static_assert(kMacroDim == 128 && kMacroCells == (1u << 21),
+                      "bit-shift cell unpacking assumes 128^3 macro grid");
+        const int cx = static_cast<int>(ci & 127u);
+        const int cy = static_cast<int>((ci >> 7u) & 127u);
+        const int cz = static_cast<int>(ci >> 14u);
+        SubMask& m = world.grid().mask(cx, cy, cz);
         const bool pageSame = std::memcmp(pg, np, kPageBytesBack) == 0;
         const bool maskSame = std::memcmp(m.words, nm, kMaskBytesBack) == 0;
         if (f->remote(ci)) mirror.remote_end(world, ci);
@@ -1038,26 +1087,26 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
 void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
                                     const CellStep& downStep,
                                     std::uint64_t substepBase,
-                                    const World& world, std::uint32_t frameSlot,
+                                    const World&, std::uint32_t frameSlot,
                                     std::uint32_t mirrorFlushGen) {
-    (void)world;
     if (!ready()) return;
     const std::uint32_t slot = frameSlot % kMaxFramesInFlight;
-    // Пул зеркала сменил буфер (рост по спросу ждал устройство — сеты ничем
-    // не заняты): перепривязать биндинг 3 во всех слотах ДО привязки ниже.
     if (mirror_ && mirror_->pool_generation() != poolGen_) {
-        VkDescriptorBufferInfo bi{mirror_->page_pool_buffer(), 0, VK_WHOLE_SIZE};
-        VkWriteDescriptorSet w[kMaxFramesInFlight]{};
-        for (int f = 0; f < kMaxFramesInFlight; ++f) {
-            w[f].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            w[f].dstSet = sets_[f];
-            w[f].dstBinding = 3;
-            w[f].descriptorCount = 1;
-            w[f].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-            w[f].pBufferInfo = &bi;
+        const VkDeviceSize poolBytes = mirror_->pool_bytes();
+        if (check_ssbo_range(*dev_, poolBytes, "voxel-mirror page-pool")) {
+            VkDescriptorBufferInfo bi{mirror_->page_pool_buffer(), 0, poolBytes};
+            VkWriteDescriptorSet w[kMaxFramesInFlight]{};
+            for (int f = 0; f < kMaxFramesInFlight; ++f) {
+                w[f].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+                w[f].dstSet = sets_[f];
+                w[f].dstBinding = 3;
+                w[f].descriptorCount = 1;
+                w[f].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+                w[f].pBufferInfo = &bi;
+            }
+            vkUpdateDescriptorSets(dev_->device, kMaxFramesInFlight, w, 0, nullptr);
+            poolGen_ = mirror_->pool_generation();
         }
-        vkUpdateDescriptorSets(dev_->device, kMaxFramesInFlight, w, 0, nullptr);
-        poolGen_ = mirror_->pool_generation();
     }
 
     const bool fullClear = actNeedsClear_;
@@ -1175,8 +1224,6 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
     const bool newMirrorFlush = mirrorFlushGen != lastPatchFlushGen_;
     lastPatchFlushGen_ = mirrorFlushGen;
 
-    // ХОД I (4 Б фронтир): заполняем свежевыделенные страницы на GPU ДО
-    // move/settle/raymarch — чтобы uPageIdx никогда не указывал на мусор.
     if (newMirrorFlush && mirror_ && !mirror_->last_fill_cells().empty() &&
         fillBuf_[slot].mapped) {
         const auto& fc = mirror_->last_fill_cells();
@@ -1184,13 +1231,11 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
             std::min<std::size_t>(fc.size(), kFillCap));
         auto* fp = static_cast<std::uint32_t*>(fillBuf_[slot].mapped);
         fp[0] = cnt;
-        std::memcpy(fp + 1, fc.data(), cnt * sizeof(std::uint32_t));
+        std::memcpy(fp + 1, fc.data(), std::size_t{cnt} * sizeof(std::uint32_t));
         dispatch_2d(kModeFill, cnt);
         barrier();
     }
 
-    // ХОД D (патч занятости от CPU dirty): атомарное обновление битов uOcc
-    // без перезаписи соседних GPU-клеток целым uint32-словом.
     bool occDirty = false;
     if (newMirrorFlush && mirror_ && !mirror_->last_occ_patches().empty() &&
         occPatchBuf_[slot].mapped) {
@@ -1199,7 +1244,7 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
             std::min<std::size_t>(op.size(), kOccPatchCap));
         auto* pp = static_cast<std::uint32_t*>(occPatchBuf_[slot].mapped);
         pp[0] = cnt;
-        std::memcpy(pp + 1, op.data(), cnt * sizeof(std::uint32_t));
+        std::memcpy(pp + 1, op.data(), std::size_t{cnt} * sizeof(std::uint32_t));
         dispatch_mode(kModeOccPatch, 0, 0, (cnt + 63u) / 64u);
         barrier();
         occDirty = true;
@@ -1212,22 +1257,22 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
             std::min<std::size_t>(ap.size() / 2, kAtomPatchCap));
         auto* pp = static_cast<std::uint32_t*>(atomPatchBuf_[slot].mapped);
         pp[0] = cnt;
-        std::memcpy(pp + 1, ap.data(), 2u * cnt * sizeof(std::uint32_t));
+        std::memcpy(pp + 1, ap.data(),
+                    std::size_t{2u} * cnt * sizeof(std::uint32_t));
         dispatch_mode(kModeAtomPatch, 0, 0, (cnt + 63u) / 64u);
         barrier();
         occDirty = true;
     }
 
-    // ИНЖЕКТ писателей: просто биты в битсет активности (Автомат-2).
     if (!appendPending_.empty() && appendBuf_[slot].mapped) {
         auto* ap = static_cast<std::uint32_t*>(appendBuf_[slot].mapped);
         const auto cnt = static_cast<std::uint32_t>(
             std::min<std::size_t>(appendPending_.size(), kAppendCap));
         ap[0] = cnt;
         std::memcpy(ap + 1, appendPending_.data(),
-                    cnt * sizeof(std::uint32_t));
+                    std::size_t{cnt} * sizeof(std::uint32_t));
         appendPending_.clear();
-        dispatch_mode(kModeInject, 0, 0, (cnt + 63) / 64);
+        dispatch_mode(kModeInject, 0, 0, (cnt + 63u) / 64u);
         barrier();
     }
 
