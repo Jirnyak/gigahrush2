@@ -1179,15 +1179,17 @@ static void test_stain_layer() {
 
     // Paint one solid atom twice: channels ADD with saturation.
     const int g = 10 * kSubDim; // the cell's first atom, global sub coords
+    const StainRGB urine = stain_of(kMatUrine, 140);
     const std::uint32_t ci = stain_paint(w, g, g, g, kStainBlood);
     CHECK(ci == macro_index(10, 10, 10));
-    CHECK(stain_paint(w, g, g, g, kStainUrine) == ci);
+    CHECK(stain_paint(w, g, g, g, urine) == ci);
     const auto* f = w.subfields().find<StainRGB>(kStainFieldName);
     CHECK(f != nullptr);
     const StainRGB s = f->at(ci, 0, StainRGB{});
-    CHECK(s.r == 255); // 150 + 140 saturates
-    CHECK(s.g == 132); // 12 + 120: emergent mix, no substance branch anywhere
-    CHECK(s.b == 35);
+    auto add = [](int a, int b) { return a + b > 255 ? 255 : a + b; };
+    CHECK(kStainBlood.r + urine.r > 255 && s.r == 255);
+    CHECK(s.g == add(kStainBlood.g, urine.g));
+    CHECK(s.b == add(kStainBlood.b, urine.b));
 
     // Splatter against a wall: deterministic, paints, reports dirty cells.
     World v;

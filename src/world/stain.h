@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "core/math.h"
+#include "world/material_props.h"
 
 namespace giga {
 
@@ -19,10 +20,17 @@ struct StainRGB {
 
 inline constexpr const char* kStainFieldName = "stain";
 
-// Substance colours — the data rows of the layer. Mixing needs no rules:
-// channels add, so blood-then-urine IS their blend.
-inline constexpr StainRGB kStainBlood{150, 12, 10};
-inline constexpr StainRGB kStainUrine{140, 120, 25};
+inline constexpr StainRGB stain_of(CellType mat, std::uint8_t deposit) {
+    const float r = kMatAlbedoR[mat], g = kMatAlbedoG[mat], b = kMatAlbedoB[mat];
+    const float peak = r > g ? (r > b ? r : b) : (g > b ? g : b);
+    if (peak <= 0.0f) return StainRGB{};
+    const float k = static_cast<float>(deposit) / peak;
+    return StainRGB{static_cast<std::uint8_t>(r * k + 0.5f),
+                    static_cast<std::uint8_t>(g * k + 0.5f),
+                    static_cast<std::uint8_t>(b * k + 0.5f)};
+}
+
+inline constexpr StainRGB kStainBlood = stain_of(kMatBlood, 150);
 
 std::uint32_t stain_paint(World& w, int gx, int gy, int gz, StainRGB add);
 

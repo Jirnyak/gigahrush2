@@ -238,7 +238,7 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                 static_cast<std::uint32_t>(out.applied);
             if (particles)
                 particles->push(tt->pos + up * 0.9f, dir, ParticleKind::Blood,
-                                static_cast<std::uint8_t>(drops), 0, seed);
+                                static_cast<std::uint8_t>(drops), kMatBlood, seed);
             if (bleeds) {
                 const CellStep down = regime_down(resolve_regime(stain->world->gravity()));
                 const vec3 bias{static_cast<float>(down.x) * 0.35f,

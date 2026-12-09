@@ -570,8 +570,10 @@ min 6.71 → 7.14 мс у окон, 9.11 → 9.41 на улице. **ВД1г ✓
 берёт номер экрана `-DGIGA_FLICKER_CRT` из того же заголовка (`prop.frag.spv` байт в байт; мутация
 «Crt и Pulse местами» — строка терминала и константа шейдера сдвинулись вместе, 4 → 3); цвет как состояние — `container_mark_opened` сравнивает цвет с
 `kOpenColour` и перекрашивает (`main.cpp`, загрузка сейва), цвет трупа и обломка — в сейве,
-затемнение трупа ×0.35 в `combat.cpp`; кровь ×3 (`materials.csv`, `particles.csv` режим `fixed`,
-`kStainBlood`), `kStainUrine` мёртв; полосы по оси Z — `generic` и `plaster` в
+затемнение трупа ×0.35 в `combat.cpp`; кровь — **ВД3в ✓** одна строка `materials.csv`: частица
+`blood` — режим `material` (тот же float 0.420/0.030/0.030), пятно — `stain_of(вещество, густота)`
+из альбедо строки (`kStainBlood` 150/12/10 → 150/11/11), `kStainUrine` снят (тесты берут
+`stain_of(kMatUrine, 140)`); полосы по оси Z — `generic` и `plaster` в
 `material_look.glsl`; провод и ткань — литералы `wire.frag`, `cloth.frag`; цвет снаряда —
 литералы `combat.cpp` (паутина, пуля); `animPhase` задаёт случайным байтом `floor_dress.cpp`, не
 читает никто (сейв возит); палитра тел — `faction_color`/`tier_color` литералами (Ф1, А1 —

@@ -16,8 +16,7 @@ static void test_particle_table_rows() {
         CHECK(d.gravityMul >= 0.0f);
         CHECK(d.speedMps >= 0.0f);
         // A material-tinted row must not also claim a fixed colour.
-        if (d.colorFromMaterial)
-            CHECK(d.r == 0.0f && d.g == 0.0f && d.b == 0.0f);
+        CHECK(!d.colorFromMaterial || (d.r == 0.0f && d.g == 0.0f && d.b == 0.0f));
     }
     // The rows every writer names must exist under their authored slugs —
     // renaming a row is an ABI change, this pins it.

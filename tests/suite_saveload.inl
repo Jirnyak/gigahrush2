@@ -2153,7 +2153,7 @@ static void floor_delta_persistence_gates() {
     generate_floor(twin, 6, floor_spec(FloorKind::Khrushi), 99u);
     twin.grid().fill_cell(5, 5, 5, giga::kMatConcrete);
     CHECK(giga::stain_paint(twin, 5 * giga::kSubDim, 5 * giga::kSubDim,
-                            5 * giga::kSubDim, giga::kStainUrine) !=
+                            5 * giga::kSubDim, giga::stain_of(giga::kMatUrine, 140)) !=
           UINT32_MAX);
 
     std::int32_t floorOut = 0;
