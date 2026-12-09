@@ -487,12 +487,13 @@ void stamp_preserves_foreign_matter_and_clears_stains() {
     CHECK(aabb_overlaps_solid(w, probe, probeHalf));
 
     CHECK(stain_paint(w, 15 * 8 + 3, 15 * 8 + 4, 15 * 8 + 4, kStainBlood) > 0u);
-    CHECK(stain_live_pages(w) == 1u);
+    const SubField<StainRGB>* stains = w.subfields().find<StainRGB>(kStainFieldName);
+    CHECK(stains && stains->pages_in_use() == 1u);
 
     dirty.clear();
     door_open(w, g, dirty);
     CHECK(!door_closed(w, g));
-    CHECK(stain_live_pages(w) == 0u);
+    CHECK(stains->pages_in_use() == 0u);
     CHECK(sub_material_at(w, 15, 15, 15, 3, 0, 0) == kMatConcrete &&
           sub_material_at(w, 15, 15, 15, 3, 1, 0) == kMatWater);
     CHECK(!aabb_overlaps_solid(w, probe, probeHalf));

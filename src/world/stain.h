@@ -19,7 +19,6 @@ struct StainRGB {
 };
 
 inline constexpr const char* kStainFieldName = "stain";
-// Matches VoxelMirror::kStainPageCap (24 MiB CPU / 32 MiB GPU).
 inline constexpr std::size_t kStainPageBudget = 16384u;
 
 inline constexpr StainRGB stain_of(CellType mat, std::uint8_t deposit) {
@@ -39,23 +38,5 @@ std::uint32_t stain_paint(World& w, int gx, int gy, int gz, StainRGB add);
 std::int32_t stain_splat(World& w, vec3 origin, vec3 bias, float reach,
                          int rays, StainRGB colour, std::uint32_t seed,
                          std::vector<std::uint32_t>& dirty);
-
-std::size_t stain_live_pages(const World& w);
-std::size_t stain_page_slots(const World& w);
-
-bool stain_clear_atom(World& w, int gx, int gy, int gz,
-                      std::vector<std::uint32_t>* dirty = nullptr);
-bool stain_clear_cell(World& w, std::uint32_t ci,
-                      std::vector<std::uint32_t>* dirty = nullptr);
-std::size_t stain_clear_all(World& w,
-                            std::vector<std::uint32_t>* dirty = nullptr);
-
-std::size_t stain_fade(World& w, std::uint8_t delta, std::size_t& cursor,
-                       std::size_t cellsToScan,
-                       std::vector<std::uint32_t>* dirty = nullptr);
-
-std::size_t stain_reclaim_empty(World& w,
-                                std::vector<std::uint32_t>* dirty = nullptr,
-                                bool compact = false);
 
 }

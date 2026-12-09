@@ -10,6 +10,7 @@
 #include "render/vk_buffer.h"
 #include "render/vk_common.h"
 #include "world/mask.h"
+#include "world/stain.h"
 #include "world/types.h"
 
 namespace giga {
@@ -80,7 +81,8 @@ public:
     static constexpr std::uint32_t kMaxFillPerFlush = 131072u;
     static constexpr std::uint32_t kMaxOccPatchPerFlush = 131072u;
     static constexpr std::uint32_t kMaxAtomPatchPerFlush = 131072u;
-    static constexpr std::uint32_t kStainPageCap = 16384u;
+    static constexpr std::uint32_t kStainPageCap =
+        static_cast<std::uint32_t>(kStainPageBudget);
     static constexpr std::size_t kStainPageBytes = kSubVoxels * 4;
     static constexpr std::size_t kStainIdxBytes = kMacroCells * sizeof(std::uint32_t);
     static constexpr std::size_t kStainPoolBytes = kStainPageCap * kStainPageBytes;
