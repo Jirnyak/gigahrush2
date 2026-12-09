@@ -22,7 +22,7 @@ inline constexpr std::uint16_t kMeshCylinderZ = 3;
 inline constexpr std::uint16_t kMeshSphere = 4;
 inline constexpr std::uint16_t kMeshProceduralCount = 5;
 // Всего мешей в каталоге (процедурные + части моделей).
-inline constexpr std::uint16_t kMeshCount = 21;
+inline constexpr std::uint16_t kMeshCount = 30;
 // «Меш не назван» — рисовать формой физики.
 inline constexpr std::uint16_t kMeshNone = 0xFFFFu;
 

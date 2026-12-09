@@ -31,7 +31,8 @@ PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,
                              Entity pickup, NpcId to, std::uint64_t tick);
 
 Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
-                    std::uint16_t count, std::uint16_t charge = kChargeNew);
+                    std::uint16_t count, std::uint16_t charge = kChargeNew,
+                    const quat& q = quat{});
 
 struct ThingCensus {
     std::uint32_t lying = 0;       // тел-вещей (Pickup) на слое

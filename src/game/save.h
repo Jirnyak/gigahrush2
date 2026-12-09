@@ -193,6 +193,7 @@ struct PickupRecord {
     std::uint16_t count = 0;
     std::uint16_t charge = kChargeNew;
     vec3 pos{};
+    quat q{};
 };
 
 struct RoomDelta {
@@ -216,7 +217,7 @@ struct FloorEntityState {
 inline constexpr std::size_t kPropRecWire =
     2 + 1 + 12 + 16 + 1 + 1 + 7 + 4 + 2 + 2 + 4;          // 52: +4 needItem (v17)
 inline constexpr std::size_t kPropRecContainerWire = 1 + 1 + kInventoryWire; // 514
-inline constexpr std::size_t kPickupRecWire = 4 + 2 + 2 + 12;        // 20
+inline constexpr std::size_t kPickupRecWire = 4 + 2 + 2 + 12 + 16;   // 36
 
 struct FloorModuleKey {
     std::uint8_t kind = 0;        // FloorKind
@@ -225,7 +226,7 @@ struct FloorModuleKey {
 };
 
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u; // 'G','H','2','F'
-inline constexpr std::uint32_t kFloorFileVersion = 22u;
+inline constexpr std::uint32_t kFloorFileVersion = 23u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 

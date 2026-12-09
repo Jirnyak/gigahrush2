@@ -116,7 +116,7 @@ void main() {
     vec3 n_shading = look.n;
     vec3 albedo = look.albedo;
     uint lookLayer = vLook & 0xFFFFu;
-    if (lookLayer != 0u && lookLayer <= kBodyAtlasLayers)
+    if (lookLayer != 0u && lookLayer <= kAtlasLayers)
         albedo = pow(look_albedo(lookLayer), vec3(kGamma));
 
     // Lighting vectors

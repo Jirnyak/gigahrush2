@@ -11,12 +11,14 @@
 #include <type_traits>
 
 #include "core/math.h"
+#include "ecs/mesh_catalog.h"
+#include "game/body_mesh_table.h"
 #include "world/material_props.h"
 #include "world/types.h"   // kVoxelSize — квант пролива наполнения
 
 namespace giga::game {
 
-inline constexpr std::size_t kPropCount = 22;
+inline constexpr std::size_t kPropCount = 33;
 
 // Row order is data/props.csv row order and is load-bearing: a PropId is an
 // index into the generated table. Append only — never reorder or insert.
@@ -43,6 +45,17 @@ enum class PropId : std::uint16_t {
     Sink = 19,
     AcidBarrel = 20,
     BloodBlob = 21,
+    Ak47 = 22,
+    Makarov = 23,
+    Flashlight = 24,
+    Knife = 25,
+    Crowbar = 26,
+    Axe = 27,
+    Hammer = 28,
+    Wrench = 29,
+    Rebar = 30,
+    Bundle = 31,
+    PsiClot = 32,
 };
 
 // POD model row. shape is the PropShape ordinal (render/prop_mesh.h); game
@@ -56,7 +69,7 @@ enum class PropId : std::uint16_t {
 // (`fillMatId`, `fillG` — ГРАММЫ, эпик «всё — материя»; владелец 2026-12-01:
 // «количество — в кг, атомы выводятся»). Взрыв = свойство наполнения
 // (кг × `material_blast_g_per_kg`), атомы — лишь квант пролива.
-// Layout is explicit: 2 x uint32, 4 x uint8, 4 x uint16 = 20 bytes, zero pad.
+// Layout is explicit: 2 x uint32, 4 x uint8, 3 x uint16, 2 x uint8 = 20 bytes.
 struct PropDef {
     std::uint32_t massG;            // 0  universal mass, GRAMS ([ecs] Mass)
     std::uint32_t fillG;            // 4  filling mass, GRAMS (0 = hollow/none)
@@ -67,8 +80,10 @@ struct PropDef {
     std::uint16_t sizeXMm;          // 12 authored mesh size, millimetres
     std::uint16_t sizeYMm;          // 14
     std::uint16_t sizeZMm;          // 16
-    std::uint16_t pad18_;           // 18 explicit padding
+    std::uint8_t  model;            // 18 строка kPropModels, kNoPropModel — примитив shape
+    std::uint8_t  pad19_;           // 19 explicit padding
 };
+inline constexpr std::uint8_t kNoPropModel = 0xFF;
 static_assert(sizeof(PropDef) == 20, "PropDef must stay a tight 20-byte row");
 static_assert(alignof(PropDef) == 4);
 static_assert(std::is_trivially_copyable_v<PropDef>);
@@ -128,6 +143,15 @@ inline PropId prop_id_by_string(const char* id) {
             return static_cast<PropId>(i);
     }
     return static_cast<PropId>(kPropCount);
+}
+
+inline std::uint16_t prop_mesh(const PropDef& d) {
+    if (d.model < kPropModelCount) return kPropModels[d.model].mesh;
+    return d.shape < kMeshCount ? d.shape : kMeshNone;
+}
+
+inline std::uint16_t prop_layer(const PropDef& d) {
+    return d.model < kPropModelCount ? kPropModels[d.model].layer : std::uint16_t{0};
 }
 
 inline vec3 prop_material_color(std::uint8_t matId) {

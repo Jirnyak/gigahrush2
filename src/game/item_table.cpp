@@ -23,1775 +23,1775 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     // [0] id 1  acid_bottle  (700 g)
     ItemDef{ 40, 700, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [1] id 2  aerosol_paint_maiden  (400 g)
     ItemDef{ 72, 400, 200, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [2] id 3  agnia_a130  (7000 g)
     ItemDef{ 5500, 7000, 80, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [3] id 4  ak47  (4300 g)
     ItemDef{ 5500, 4300, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [4] id 5  alcohol_bottle  (700 g)
     ItemDef{ 30, 700, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [5] id 6  alkali_powder  (300 g)
     ItemDef{ 28, 300, 700, 8, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [6] id 7  ammo_12g_chemical  (45 g)
     ItemDef{ 90, 45, 0, 6, 0, 65535,
              u8(ItemCategory::Ammo), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [7] id 8  ammo_12g_incendiary  (45 g)
     ItemDef{ 48, 45, 0, 12, 0, 65535,
              u8(ItemCategory::Ammo), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [8] id 9  ammo_12g_slug  (45 g)
     ItemDef{ 28, 45, 0, 12, 0, 65535,
              u8(ItemCategory::Ammo), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [9] id 10  ammo_762  (16 g)
     ItemDef{ 18, 16, 0, 255, 0, 65535,
              u8(ItemCategory::Ammo), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [10] id 11  ammo_762tt  (11 g)
     ItemDef{ 10, 11, 0, 255, 0, 65535,
              u8(ItemCategory::Ammo), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [11] id 12  ammo_9mm  (8 g)
     ItemDef{ 3, 8, 0, 255, 0, 65535,
              u8(ItemCategory::Ammo), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [12] id 13  ammo_belt  (2500 g)
     ItemDef{ 140, 2500, 0, 255, 0, 65535,
              u8(ItemCategory::Ammo), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [13] id 14  ammo_coupon_9mm  (10 g)
     ItemDef{ 45, 10, 350, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [14] id 15  ammo_coupon_shells  (10 g)
     ItemDef{ 62, 10, 250, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [15] id 16  ammo_energy  (120 g)
     ItemDef{ 300, 120, 0, 255, 0, 65535,
              u8(ItemCategory::Ammo), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [16] id 17  ammo_fuel  (1200 g)
     ItemDef{ 70, 1200, 0, 255, 0, 65535,
              u8(ItemCategory::Ammo), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [17] id 18  ammo_harpoon  (350 g)
     ItemDef{ 60, 350, 0, 255, 0, 65535,
              u8(ItemCategory::Ammo), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [18] id 19  ammo_issue_order  (20 g)
     ItemDef{ 72, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [19] id 20  ammo_nagant  (12 g)
     ItemDef{ 12, 12, 0, 255, 0, 65535,
              u8(ItemCategory::Ammo), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [20] id 21  ammo_nails  (6 g)
     ItemDef{ 9, 6, 0, 255, 0, 65535,
              u8(ItemCategory::Ammo), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [21] id 22  ammo_rifle_coupon  (10 g)
     ItemDef{ 96, 10, 180, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [22] id 23  ammo_shells  (45 g)
     ItemDef{ 12, 45, 0, 255, 0, 65535,
              u8(ItemCategory::Ammo), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [23] id 24  anti_spore_inhaler  (120 g)
     ItemDef{ 85, 120, 550, 255, 0, 65535,
              u8(ItemCategory::Medicine), u8(EquipSlot::None),
-             17, {0, 0, 0, 0, 0, 0}, 0 },
+             17, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [24] id 25  antibiotic  (120 g)
     ItemDef{ 70, 120, 1000, 255, 0, 65535,
              u8(ItemCategory::Medicine), u8(EquipSlot::None),
-             17, {0, 0, 0, 0, 0, 0}, 0 },
+             17, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [25] id 26  antidep  (120 g)
     ItemDef{ 95, 120, 700, 255, 0, 65535,
              u8(ItemCategory::Medicine), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [26] id 27  antiemetic  (120 g)
     ItemDef{ 24, 120, 750, 255, 0, 65535,
              u8(ItemCategory::Medicine), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [27] id 28  antifungal_ointment  (120 g)
     ItemDef{ 55, 120, 1000, 255, 0, 65535,
              u8(ItemCategory::Medicine), u8(EquipSlot::None),
-             17, {0, 0, 0, 0, 0, 0}, 0 },
+             17, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [28] id 29  archive_access_permit  (20 g)
     ItemDef{ 85, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [29] id 30  arena_gold_trophy  (800 g)
     ItemDef{ 1500, 800, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [30] id 31  armor_cultist  (6000 g)
     ItemDef{ 2000, 6000, 15000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::Armor),
-             kActionCount, {10, 10, 40, 0, 75, 0}, 0 },
+             kActionCount, {10, 10, 40, 0, 75, 0}, 0, PropId(31) },
     // [31] id 32  armor_heavy  (14000 g)
     ItemDef{ 3000, 14000, 10000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::Armor),
-             kActionCount, {60, 70, 30, 20, 0, 0}, 0 },
+             kActionCount, {60, 70, 30, 20, 0, 0}, 0, PropId(31) },
     // [32] id 33  armor_light  (4000 g)
     ItemDef{ 500, 4000, 50000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::Armor),
-             kActionCount, {20, 30, 0, 5, 0, 0}, 0 },
+             kActionCount, {20, 30, 0, 5, 0, 0}, 0, PropId(31) },
     // [33] id 34  armor_liquidator  (11000 g)
     ItemDef{ 4500, 11000, 5000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::Armor),
-             kActionCount, {80, 85, 20, 15, 5, 75}, 0 },
+             kActionCount, {80, 85, 20, 15, 5, 75}, 0, PropId(31) },
     // [34] id 35  armor_medium  (8000 g)
     ItemDef{ 1200, 8000, 30000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::Armor),
-             kActionCount, {40, 50, 15, 10, 0, 0}, 0 },
+             kActionCount, {40, 50, 15, 10, 0, 0}, 0, PropId(31) },
     // [35] id 36  asbestos_cord  (200 g)
     ItemDef{ 24, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [36] id 37  ato41_atomic_flamer  (26000 g)
     ItemDef{ 150000, 26000, 0, 2, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [37] id 38  axe  (1200 g)
     ItemDef{ 150, 1200, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(27) },
     // [38] id 39  ballot  (200 g)
     ItemDef{ 1, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [39] id 40  bandage  (120 g)
     ItemDef{ 10, 120, 1000, 255, 0, 65535,
              u8(ItemCategory::Medicine), u8(EquipSlot::None),
-             17, {0, 0, 0, 0, 0, 0}, 0 },
+             17, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [40] id 41  bank_debt_paper  (20 g)
     ItemDef{ 80, 20, 700, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [41] id 42  barrel_part  (200 g)
     ItemDef{ 80, 200, 1000, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [42] id 43  bayonet  (300 g)
     ItemDef{ 105, 300, 750, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(25) },
     // [43] id 44  bau69  (18000 g)
     ItemDef{ 180000, 18000, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [44] id 45  black_market_shells  (45 g)
     ItemDef{ 42, 45, 0, 12, 0, 65535,
              u8(ItemCategory::Ammo), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [45] id 46  blank_form  (200 g)
     ItemDef{ 10, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [46] id 47  bleached_document  (200 g)
     ItemDef{ 0, 200, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [47] id 48  block_kit  (3000 g)
     ItemDef{ 400, 3000, 1000, 1, 1, 65535,
              u8(ItemCategory::Tool), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [48] id 49  blue_glow_sample_open  (200 g)
     ItemDef{ 90, 200, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [49] id 50  blue_glow_sample_sealed  (200 g)
     ItemDef{ 420, 200, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [50] id 51  blueprint_t1_folder  (20 g)
     ItemDef{ 46, 20, 600, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [51] id 52  blueprint_t2_folder  (20 g)
     ItemDef{ 140, 20, 220, 2, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [52] id 53  blueprint_t3_folder  (20 g)
     ItemDef{ 420, 20, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [53] id 54  body_bag_roll  (150 g)
     ItemDef{ 58, 150, 450, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [54] id 55  boiled_slime_residue  (150 g)
     ItemDef{ 82, 150, 0, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [55] id 56  boiler_water  (600 g)
     ItemDef{ 3, 600, 1000, 255, 0, 65535,
              u8(ItemCategory::Drink), u8(EquipSlot::None),
-             8, {0, 0, 0, 0, 0, 0}, 0 },
+             8, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [56] id 57  book  (200 g)
     ItemDef{ 3, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [57] id 58  borrowed_kitchen_key  (200 g)
     ItemDef{ 28, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [58] id 59  bottle_empty  (300 g)
     ItemDef{ 2, 300, 1000, 12, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [59] id 60  bottled_voice  (150 g)
     ItemDef{ 250, 150, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [60] id 61  braga_bucket  (200 g)
     ItemDef{ 95, 200, 120, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [61] id 62  brass_knuckles  (400 g)
     ItemDef{ 90, 400, 100, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [62] id 63  breach_charge  (2000 g)
     ItemDef{ 740, 2000, 45, 2, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [63] id 64  bread  (400 g)
     ItemDef{ 3, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [64] id 65  brown_slime_cleanup_act  (200 g)
     ItemDef{ 18, 200, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [65] id 66  brt2_foam_projector  (4800 g)
     ItemDef{ 3100, 4800, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [66] id 67  burn_gel  (120 g)
     ItemDef{ 46, 120, 750, 255, 0, 65535,
              u8(ItemCategory::Medicine), u8(EquipSlot::None),
-             17, {0, 0, 0, 0, 0, 0}, 0 },
+             17, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [67] id 68  calm_brew  (600 g)
     ItemDef{ 18, 600, 800, 255, 0, 65535,
              u8(ItemCategory::Drink), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [68] id 69  camera  (500 g)
     ItemDef{ 140, 500, 200, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [69] id 70  canned  (400 g)
     ItemDef{ 10, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [70] id 71  caravan_route  (200 g)
     ItemDef{ 65, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [71] id 72  card_deck  (200 g)
     ItemDef{ 22, 200, 550, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [72] id 73  cardboard_stack  (200 g)
     ItemDef{ 3, 200, 1000, 20, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [73] id 74  ceramic_shards_pack  (200 g)
     ItemDef{ 8, 200, 800, 12, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [74] id 75  chain  (1800 g)
     ItemDef{ 60, 1800, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [75] id 76  chainsaw  (6000 g)
     ItemDef{ 3200, 6000, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [76] id 77  chalk  (50 g)
     ItemDef{ 6, 50, 900, 1, 180, 65535,
              u8(ItemCategory::Tool), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [77] id 78  checkers_board  (200 g)
     ItemDef{ 30, 200, 440, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [78] id 79  chernobog_cell_map  (150 g)
     ItemDef{ 180, 150, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [79] id 80  chernobog_confiscation_act  (150 g)
     ItemDef{ 150, 150, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [80] id 81  chernobog_external_cell_index  (150 g)
     ItemDef{ 130, 150, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [81] id 82  chernobog_liquidator_memo  (150 g)
     ItemDef{ 160, 150, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [82] id 83  chernobog_redacted_central_note  (150 g)
     ItemDef{ 240, 150, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [83] id 84  chernobog_witness_correction  (150 g)
     ItemDef{ 120, 150, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [84] id 85  chest_failsafe_charge  (1500 g)
     ItemDef{ 1650, 1500, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [85] id 86  child_map  (200 g)
     ItemDef{ 30, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [86] id 87  chizh3_shotgun  (3300 g)
     ItemDef{ 980, 3300, 140, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [87] id 88  cigs  (200 g)
     ItemDef{ 5, 200, 1000, 12, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [88] id 89  circuit_board  (200 g)
     ItemDef{ 35, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [89] id 90  clean_health_cert  (20 g)
     ItemDef{ 35, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [90] id 91  cleaning_kit  (1200 g)
     ItemDef{ 80, 1200, 1000, 1, 240, 65535,
              u8(ItemCategory::Tool), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [91] id 92  cleanup_order_stub  (20 g)
     ItemDef{ 86, 20, 450, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [92] id 93  cleanup_tongs  (900 g)
     ItemDef{ 160, 900, 350, 1, 32, 65535,
              u8(ItemCategory::Tool), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [93] id 94  cloth_roll  (200 g)
     ItemDef{ 6, 200, 1000, 8, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [94] id 95  concentrate_bonus_coupon  (10 g)
     ItemDef{ 42, 10, 240, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [95] id 96  concentrate_coupon  (10 g)
     ItemDef{ 3, 10, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [96] id 97  concrete_breaker_grenade  (700 g)
     ItemDef{ 620, 700, 25, 4, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(10) },
     // [97] id 98  confiscation_tag  (20 g)
     ItemDef{ 50, 20, 350, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [98] id 99  confiscation_warrant  (20 g)
     ItemDef{ 135, 20, 350, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [99] id 100  conscripts_doublebarrel  (3100 g)
     ItemDef{ 900, 3100, 200, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [100] id 101  container_key_label  (200 g)
     ItemDef{ 9, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [101] id 102  contaminated_gloves  (150 g)
     ItemDef{ 8, 150, 0, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [102] id 103  contaminated_sample_act  (20 g)
     ItemDef{ 58, 20, 240, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [103] id 104  contaminated_swab  (150 g)
     ItemDef{ 5, 150, 450, 12, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [104] id 105  contraband_receipt_blank  (20 g)
     ItemDef{ 44, 20, 280, 5, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [105] id 106  contraband_shocker_parts  (500 g)
     ItemDef{ 150, 500, 250, 2, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [106] id 107  corpse_number_tag  (20 g)
     ItemDef{ 38, 20, 350, 24, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [107] id 108  cotton_wool  (200 g)
     ItemDef{ 6, 200, 900, 12, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [108] id 109  cracked_sample_jar  (200 g)
     ItemDef{ 3, 200, 500, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [109] id 110  crowbar  (2500 g)
     ItemDef{ 100, 2500, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(26) },
     // [110] id 111  cult_supply_list  (200 g)
     ItemDef{ 38, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [111] id 112  deactivated_residue  (250 g)
     ItemDef{ 55, 250, 0, 255, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [112] id 113  debt_settlement_receipt  (20 g)
     ItemDef{ 110, 20, 550, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [113] id 114  decon_completion_stamp  (20 g)
     ItemDef{ 55, 20, 320, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [114] id 115  decon_fluid  (300 g)
     ItemDef{ 75, 300, 450, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [115] id 116  denunciation  (200 g)
     ItemDef{ 12, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [116] id 117  dice_bone  (200 g)
     ItemDef{ 16, 200, 650, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [117] id 118  diver_route_tag  (200 g)
     ItemDef{ 55, 200, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [118] id 119  domino_box  (200 g)
     ItemDef{ 24, 200, 480, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [119] id 120  door_kit  (2500 g)
     ItemDef{ 400, 2500, 1000, 1, 1, 65535,
              u8(ItemCategory::Tool), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [120] id 121  duct_tape  (200 g)
     ItemDef{ 8, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [121] id 122  easter_egg  (400 g)
     ItemDef{ 20, 400, 0, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             17, {0, 0, 0, 0, 0, 0}, 0 },
+             17, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [122] id 123  electrode_pack  (200 g)
     ItemDef{ 36, 200, 700, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [123] id 124  elevator_access_order  (20 g)
     ItemDef{ 62, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [124] id 125  elevator_override_form  (200 g)
     ItemDef{ 42, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [125] id 126  emergency_roster  (200 g)
     ItemDef{ 18, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [126] id 127  empty_roks_tank  (200 g)
     ItemDef{ 130, 200, 250, 2, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [127] id 128  empty_sample_jar  (200 g)
     ItemDef{ 12, 200, 650, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [128] id 129  entrenching_spade  (1500 g)
     ItemDef{ 75, 1500, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [129] id 130  eralashnikov_auto  (4300 g)
     ItemDef{ 5200, 4300, 100, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(22) },
     // [130] id 131  experimental_concentrate  (400 g)
     ItemDef{ 34, 400, 220, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [131] id 132  fake_pass  (20 g)
     ItemDef{ 45, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [132] id 133  felt_door_pad  (200 g)
     ItemDef{ 18, 200, 800, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [133] id 134  fibrous_capsule_cut  (150 g)
     ItemDef{ 145, 150, 0, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [134] id 135  field_radio_battery  (500 g)
     ItemDef{ 38, 500, 750, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [135] id 136  filter_canister  (200 g)
     ItemDef{ 55, 200, 600, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [136] id 137  filter_layer  (200 g)
     ItemDef{ 16, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [137] id 138  filter_receipt  (200 g)
     ItemDef{ 11, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [138] id 139  filtered_water  (600 g)
     ItemDef{ 8, 600, 1000, 255, 0, 65535,
              u8(ItemCategory::Drink), u8(EquipSlot::None),
-             8, {0, 0, 0, 0, 0, 0}, 0 },
+             8, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [139] id 140  fire_hook  (3000 g)
     ItemDef{ 120, 3000, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [140] id 141  flamethrower  (23000 g)
     ItemDef{ 6500, 23000, 40, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [141] id 142  flashlight  (350 g)
     ItemDef{ 150, 350, 1000, 1, 300, 5,
              u8(ItemCategory::Tool), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(24) },
     // [142] id 143  foam_grenade_6p10  (500 g)
     ItemDef{ 260, 500, 90, 6, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(10) },
     // [143] id 144  foam_grenade_act  (20 g)
     ItemDef{ 72, 20, 180, 2, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [144] id 145  fog_detector  (600 g)
     ItemDef{ 220, 600, 1000, 1, 80, 65535,
              u8(ItemCategory::Tool), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [145] id 146  forged_bank_debt_paper  (20 g)
     ItemDef{ 68, 20, 500, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [146] id 147  forged_permit_slip  (20 g)
     ItemDef{ 32, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [147] id 148  forged_quarantine_clearance  (20 g)
     ItemDef{ 36, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [148] id 149  forged_raionsovet_pass  (20 g)
     ItemDef{ 75, 20, 550, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [149] id 150  forged_ration_card  (200 g)
     ItemDef{ 18, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [150] id 151  forged_shelter_tally  (20 g)
     ItemDef{ 95, 20, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [151] id 152  forged_stamp_sheet  (20 g)
     ItemDef{ 70, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [152] id 153  frozen_item_shard  (150 g)
     ItemDef{ 96, 150, 80, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [153] id 154  frozen_slime_core  (150 g)
     ItemDef{ 180, 150, 80, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [154] id 155  fuel_issue_stamp  (20 g)
     ItemDef{ 76, 20, 180, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [155] id 156  fuse  (200 g)
     ItemDef{ 20, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [156] id 157  g41_grenade_launcher  (6300 g)
     ItemDef{ 12000, 6300, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [157] id 158  gas_sample_ampoule  (150 g)
     ItemDef{ 165, 150, 160, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [158] id 159  gasmask_filter  (200 g)
     ItemDef{ 70, 200, 800, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [159] id 160  gauss  (12000 g)
     ItemDef{ 60000, 12000, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [160] id 161  gear  (200 g)
     ItemDef{ 9, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [161] id 162  glass_ampoule_empty  (200 g)
     ItemDef{ 14, 200, 750, 12, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [162] id 163  glass_shard  (200 g)
     ItemDef{ 2, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [163] id 164  govnyak_bad_batch  (200 g)
     ItemDef{ 13, 200, 1000, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [164] id 165  govnyak_brick  (200 g)
     ItemDef{ 24, 200, 1000, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [165] id 166  govnyak_courier_package  (200 g)
     ItemDef{ 1, 200, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [166] id 167  govnyak_roll  (200 g)
     ItemDef{ 7, 200, 1000, 12, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [167] id 168  govnyak_sample  (200 g)
     ItemDef{ 85, 200, 1000, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [168] id 169  granit4u_belt_shotgun  (5200 g)
     ItemDef{ 220000, 5200, 12, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [169] id 170  gravity_beam_emitter  (9000 g)
     ItemDef{ 500000, 9000, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [170] id 171  green_briquette  (400 g)
     ItemDef{ 6, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [171] id 172  grenade  (600 g)
     ItemDef{ 160, 600, 1000, 255, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(10) },
     // [172] id 173  grey_briquette  (400 g)
     ItemDef{ 4, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [173] id 174  grn420_gravizhernov  (9500 g)
     ItemDef{ 140000, 9500, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [174] id 175  gunstock  (200 g)
     ItemDef{ 35, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [175] id 176  gusl_index_fragment  (20 g)
     ItemDef{ 28, 20, 400, 5, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [176] id 177  gusl_index_page  (20 g)
     ItemDef{ 60, 20, 220, 1, 0, 65535,
              u8(ItemCategory::Note), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [177] id 178  hammer  (900 g)
     ItemDef{ 30, 900, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(28) },
     // [178] id 179  harpoon_gun  (4200 g)
     ItemDef{ 1250, 4200, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [179] id 180  hazard_shift_extension  (20 g)
     ItemDef{ 58, 20, 280, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [180] id 181  heating_element  (500 g)
     ItemDef{ 38, 500, 550, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [181] id 182  hermetic_tape  (200 g)
     ItemDef{ 26, 200, 750, 8, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [182] id 183  hermo_gasket  (200 g)
     ItemDef{ 60, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [183] id 184  hermodoor_journal  (20 g)
     ItemDef{ 64, 20, 1000, 2, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [184] id 185  holy_water  (120 g)
     ItemDef{ 70, 120, 0, 255, 0, 65535,
              u8(ItemCategory::Medicine), u8(EquipSlot::None),
-             17, {0, 0, 0, 0, 0, 0}, 0 },
+             17, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [185] id 186  homemade_9mm  (8 g)
     ItemDef{ 11, 8, 0, 12, 0, 65535,
              u8(ItemCategory::Ammo), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [186] id 187  homemade_ammo_instruction  (20 g)
     ItemDef{ 90, 20, 300, 2, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [187] id 188  homemade_pistol  (700 g)
     ItemDef{ 350, 700, 550, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(23) },
     // [188] id 189  idol_chernobog  (200 g)
     ItemDef{ 200, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [189] id 190  import_toiletpaper  (200 g)
     ItemDef{ 18, 200, 180, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [190] id 191  infected_mushroom  (400 g)
     ItemDef{ 2, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [191] id 192  ink_bottle  (200 g)
     ItemDef{ 8, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [192] id 193  inspection_mirror  (200 g)
     ItemDef{ 22, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [193] id 194  instant_coffee  (600 g)
     ItemDef{ 10, 600, 1000, 255, 0, 65535,
              u8(ItemCategory::Drink), u8(EquipSlot::None),
-             8, {0, 0, 0, 0, 0, 0}, 0 },
+             8, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [194] id 195  iodine  (120 g)
     ItemDef{ 25, 120, 1000, 255, 0, 65535,
              u8(ItemCategory::Medicine), u8(EquipSlot::None),
-             17, {0, 0, 0, 0, 0, 0}, 0 },
+             17, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [195] id 196  ip4_gasmask  (900 g)
     ItemDef{ 520, 900, 80, 1, 90, 65535,
              u8(ItemCategory::Tool), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [196] id 197  istotit_candle  (120 g)
     ItemDef{ 45, 120, 0, 255, 0, 65535,
              u8(ItemCategory::Medicine), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [197] id 198  jackhammer  (22000 g)
     ItemDef{ 1500, 22000, 1000, 1, 10, 65535,
              u8(ItemCategory::Tool), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [198] id 199  junior_tech_case  (500 g)
     ItemDef{ 24, 500, 700, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [199] id 200  karkarov_pistol  (900 g)
     ItemDef{ 320, 900, 280, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(23) },
     // [200] id 201  kasha  (400 g)
     ItemDef{ 5, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [201] id 202  key  (30 g)
     ItemDef{ 50, 30, 0, 1, 0, 65535,
              u8(ItemCategory::Key), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [202] id 203  key_tutorial_apartment  (30 g)
     ItemDef{ 0, 30, 0, 1, 0, 65535,
              u8(ItemCategory::Key), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [203] id 204  keyboard_unit  (500 g)
     ItemDef{ 32, 500, 600, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [204] id 205  knife  (250 g)
     ItemDef{ 15, 250, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(25) },
     // [205] id 206  kompot  (600 g)
     ItemDef{ 5, 600, 1000, 255, 0, 65535,
              u8(ItemCategory::Drink), u8(EquipSlot::None),
-             8, {0, 0, 0, 0, 0, 0}, 0 },
+             8, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [206] id 207  krona_battery  (500 g)
     ItemDef{ 18, 500, 800, 8, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [207] id 208  kulich  (400 g)
     ItemDef{ 40, 400, 0, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [208] id 209  labor_shift_card  (20 g)
     ItemDef{ 24, 20, 550, 8, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [209] id 210  lamp_bulb  (200 g)
     ItemDef{ 12, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [210] id 211  lice_shampoo  (200 g)
     ItemDef{ 26, 200, 450, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [211] id 212  lift_scheme  (200 g)
     ItemDef{ 75, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [212] id 213  lighter  (25 g)
     ItemDef{ 40, 25, 1500, 1, 100, 65535,
              u8(ItemCategory::Tool), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [213] id 214  lime_bucket  (150 g)
     ItemDef{ 64, 150, 320, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [214] id 215  liquidator_axe  (2000 g)
     ItemDef{ 420, 2000, 250, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(27) },
     // [215] id 216  liquidator_field_roster  (20 g)
     ItemDef{ 70, 20, 350, 2, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [216] id 217  liquidator_flashlamp  (900 g)
     ItemDef{ 620, 900, 280, 1, 240, 65535,
              u8(ItemCategory::Tool), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(24) },
     // [217] id 218  liquidator_issue_card  (20 g)
     ItemDef{ 115, 20, 250, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [218] id 219  liquidator_rake  (2400 g)
     ItemDef{ 135, 2400, 350, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [219] id 220  liquidator_ration  (400 g)
     ItemDef{ 15, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [220] id 221  liquidator_token  (200 g)
     ItemDef{ 80, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [221] id 222  losyash_rifle  (4500 g)
     ItemDef{ 45000, 4500, 25, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [222] id 223  machinegun  (9000 g)
     ItemDef{ 9000, 9000, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [223] id 224  magazine_part  (200 g)
     ItemDef{ 64, 200, 550, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [224] id 225  mail_intercept_slip  (20 g)
     ItemDef{ 46, 20, 300, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [225] id 226  makarov  (730 g)
     ItemDef{ 420, 730, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(23) },
     // [226] id 227  manometer  (200 g)
     ItemDef{ 35, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [227] id 228  market_weight_scale  (200 g)
     ItemDef{ 88, 200, 280, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [228] id 229  maronary_shaving  (150 g)
     ItemDef{ 260, 150, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [229] id 230  meat_rune  (200 g)
     ItemDef{ 220, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [230] id 231  metal_chair  (4500 g)
     ItemDef{ 22, 4500, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [231] id 232  metal_sheet  (200 g)
     ItemDef{ 22, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [232] id 233  metal_water  (600 g)
     ItemDef{ 2, 600, 1000, 255, 0, 65535,
              u8(ItemCategory::Drink), u8(EquipSlot::None),
-             8, {0, 0, 0, 0, 0, 0}, 0 },
+             8, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [233] id 234  metro_ticket  (200 g)
     ItemDef{ 25, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [234] id 235  ministry_audit_forgery  (20 g)
     ItemDef{ 88, 20, 0, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [235] id 236  ministry_clean_stamp  (20 g)
     ItemDef{ 150, 20, 400, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [236] id 237  missing_record_file  (200 g)
     ItemDef{ 95, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [237] id 238  moonshine_still_part  (200 g)
     ItemDef{ 125, 200, 180, 2, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [238] id 239  morphine_ampoule  (120 g)
     ItemDef{ 140, 120, 1000, 255, 0, 65535,
              u8(ItemCategory::Medicine), u8(EquipSlot::None),
-             17, {0, 0, 0, 0, 0, 0}, 0 },
+             17, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [239] id 240  moskvin_rifle  (4200 g)
     ItemDef{ 7500, 4200, 60, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [240] id 241  mushroom_mass  (400 g)
     ItemDef{ 6, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [241] id 242  mutant_tissue_sample  (150 g)
     ItemDef{ 115, 150, 0, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [242] id 243  nagant  (800 g)
     ItemDef{ 720, 800, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(23) },
     // [243] id 244  nailgun  (3500 g)
     ItemDef{ 360, 3500, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [244] id 245  napalm_mix  (1500 g)
     ItemDef{ 120, 1500, 0, 3, 0, 65535,
              u8(ItemCategory::Ammo), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [245] id 246  neighbor_complaint  (200 g)
     ItemDef{ 5, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [246] id 247  nii_contraband_manifest  (20 g)
     ItemDef{ 140, 20, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [247] id 248  nii_forged_audit  (20 g)
     ItemDef{ 110, 20, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [248] id 249  nii_market_receipt  (150 g)
     ItemDef{ 95, 150, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [249] id 250  nii_sample_container  (20 g)
     ItemDef{ 65, 20, 0, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [250] id 251  nii_sample_label  (20 g)
     ItemDef{ 35, 20, 450, 10, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [251] id 252  noise_can  (200 g)
     ItemDef{ 12, 200, 700, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [252] id 253  nosin_rifle  (4000 g)
     ItemDef{ 5000, 4000, 160, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [253] id 254  note  (10 g)
     ItemDef{ 1, 10, 1000, 1, 0, 65535,
              u8(ItemCategory::Note), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [254] id 255  o15_multijet_flamer  (24000 g)
     ItemDef{ 15000, 24000, 12, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [255] id 256  official_permit_slip  (20 g)
     ItemDef{ 48, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [256] id 257  official_quarantine_clearance  (20 g)
     ItemDef{ 54, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [257] id 258  ovb_search_warrant  (20 g)
     ItemDef{ 210, 20, 60, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [258] id 259  overexposed_photo  (150 g)
     ItemDef{ 140, 150, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [259] id 260  ozk_patch  (200 g)
     ItemDef{ 46, 200, 650, 8, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [260] id 261  p14_gasmask_receipt  (20 g)
     ItemDef{ 24, 20, 650, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [261] id 262  p41_heavy_mg  (10800 g)
     ItemDef{ 15000, 10800, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [262] id 263  painkiller_pack  (120 g)
     ItemDef{ 36, 120, 900, 255, 0, 65535,
              u8(ItemCategory::Medicine), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [263] id 264  part_ticket  (20 g)
     ItemDef{ 160, 20, 80, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [264] id 265  party_might_launcher  (8000 g)
     ItemDef{ 8000, 8000, 18, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [265] id 266  party_portrait_pin  (200 g)
     ItemDef{ 22, 200, 550, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [266] id 267  passport_stub  (20 g)
     ItemDef{ 45, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [267] id 268  pbrog1_foam_launcher  (5500 g)
     ItemDef{ 820, 5500, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [268] id 269  pearl_barley  (400 g)
     ItemDef{ 7, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [269] id 270  permanent_pass  (20 g)
     ItemDef{ 90, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [270] id 271  permanganate_vial  (300 g)
     ItemDef{ 28, 300, 650, 255, 0, 65535,
              u8(ItemCategory::Medicine), u8(EquipSlot::None),
-             17, {0, 0, 0, 0, 0, 0}, 0 },
+             17, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [271] id 272  personal_file_copy  (200 g)
     ItemDef{ 110, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [272] id 273  pills  (120 g)
     ItemDef{ 40, 120, 1000, 255, 0, 65535,
              u8(ItemCategory::Medicine), u8(EquipSlot::None),
-             17, {0, 0, 0, 0, 0, 0}, 0 },
+             17, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [273] id 274  pistol_grenade_launcher  (1800 g)
     ItemDef{ 5200, 1800, 35, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [274] id 275  plasma  (11000 g)
     ItemDef{ 45000, 11000, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [275] id 276  plastic_sheet  (500 g)
     ItemDef{ 7, 500, 900, 12, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [276] id 277  pneumomail_capsule  (20 g)
     ItemDef{ 65, 20, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [277] id 278  portable_siren_key  (500 g)
     ItemDef{ 85, 500, 350, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [278] id 279  post_samosbor_probe_kit  (150 g)
     ItemDef{ 280, 150, 120, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [279] id 280  ppsh  (3630 g)
     ItemDef{ 1200, 3630, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [280] id 281  pressed_sugar  (400 g)
     ItemDef{ 5, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [281] id 282  pressure_logbook  (200 g)
     ItemDef{ 34, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [282] id 283  protective_apron  (150 g)
     ItemDef{ 95, 150, 280, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [283] id 284  protein_mold_cake  (400 g)
     ItemDef{ 12, 400, 550, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [284] id 285  psi_beam  (0 g)
     ItemDef{ 45000, 0, 180, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [285] id 286  psi_brainburn  (0 g)
     ItemDef{ 52000, 0, 250, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [286] id 287  psi_concrete_splinter  (0 g)
     ItemDef{ 14000, 0, 750, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [287] id 288  psi_control  (0 g)
     ItemDef{ 64000, 0, 250, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [288] id 289  psi_dust  (0 g)
     ItemDef{ 120, 0, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [289] id 290  psi_madness  (0 g)
     ItemDef{ 18000, 0, 650, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [290] id 291  psi_mark  (0 g)
     ItemDef{ 10000, 0, 800, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [291] id 292  psi_meat_hook  (0 g)
     ItemDef{ 26000, 0, 450, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [292] id 293  psi_order_seal  (0 g)
     ItemDef{ 24000, 0, 400, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [293] id 294  psi_phase  (0 g)
     ItemDef{ 70000, 0, 200, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [294] id 295  psi_possession  (0 g)
     ItemDef{ 76000, 0, 120, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [295] id 296  psi_recall  (0 g)
     ItemDef{ 18000, 0, 650, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [296] id 297  psi_rupture  (0 g)
     ItemDef{ 16000, 0, 700, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [297] id 298  psi_shadow_lance  (0 g)
     ItemDef{ 24000, 0, 450, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [298] id 299  psi_shield  (0 g)
     ItemDef{ 30000, 0, 300, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [299] id 300  psi_siren_pulse  (0 g)
     ItemDef{ 32000, 0, 350, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [300] id 301  psi_stabilizer  (0 g)
     ItemDef{ 300, 0, 350, 255, 0, 65535,
              u8(ItemCategory::Medicine), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [301] id 302  psi_storm  (0 g)
     ItemDef{ 36000, 0, 350, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [302] id 303  psi_strike  (0 g)
     ItemDef{ 10000, 0, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [303] id 304  psi_void_needle  (0 g)
     ItemDef{ 70000, 0, 150, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(32) },
     // [304] id 305  psychiatrist_referral  (200 g)
     ItemDef{ 18, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [305] id 306  ptrs_liquidator  (20300 g)
     ItemDef{ 70000, 20300, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [306] id 307  pump_impeller  (200 g)
     ItemDef{ 76, 200, 350, 2, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [307] id 308  pump_passport  (200 g)
     ItemDef{ 40, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [308] id 309  pushkin_shotgun  (3400 g)
     ItemDef{ 3200, 3400, 18, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [309] id 310  quarantine_breach_notice  (20 g)
     ItemDef{ 66, 20, 280, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [310] id 311  quarantine_medcard  (20 g)
     ItemDef{ 45, 20, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [311] id 312  radio  (800 g)
     ItemDef{ 180, 800, 1000, 1, 120, 65535,
              u8(ItemCategory::Tool), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [312] id 313  radio_headset_liquidator  (400 g)
     ItemDef{ 260, 400, 180, 1, 90, 65535,
              u8(ItemCategory::Tool), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [313] id 314  radio_jammer  (200 g)
     ItemDef{ 95, 200, 350, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [314] id 315  rail_depot_pass  (20 g)
     ItemDef{ 95, 20, 140, 2, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [315] id 316  rail_signal_lamp  (500 g)
     ItemDef{ 95, 500, 250, 2, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [316] id 317  rail_spike_pack  (200 g)
     ItemDef{ 34, 200, 550, 8, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [317] id 318  rail_switch_handle  (200 g)
     ItemDef{ 120, 200, 200, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [318] id 319  rail_switch_order  (20 g)
     ItemDef{ 110, 20, 120, 2, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [319] id 320  raionsovet_floor_pass  (20 g)
     ItemDef{ 95, 20, 800, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [320] id 321  rake_bayonet  (900 g)
     ItemDef{ 240, 900, 180, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [321] id 322  ration_registry_extract  (20 g)
     ItemDef{ 26, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [322] id 323  ration_stamp_pad  (20 g)
     ItemDef{ 24, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [323] id 324  rawmeat  (400 g)
     ItemDef{ 1, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [324] id 325  rb91_auto_shotgun  (3600 g)
     ItemDef{ 2400, 3600, 40, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [325] id 326  rebar  (2000 g)
     ItemDef{ 80, 2000, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(30) },
     // [326] id 327  record_exposure_notice  (200 g)
     ItemDef{ 80, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [327] id 328  red_concentrate  (400 g)
     ItemDef{ 22, 400, 450, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [328] id 329  red_mold_sample  (150 g)
     ItemDef{ 180, 150, 0, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [329] id 330  relay_diagram  (200 g)
     ItemDef{ 30, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [330] id 331  resident_identity_stub  (20 g)
     ItemDef{ 32, 20, 800, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [331] id 332  resident_trinket_box  (200 g)
     ItemDef{ 34, 200, 450, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [332] id 333  rifle_bolt_pack  (300 g)
     ItemDef{ 85, 300, 0, 24, 0, 65535,
              u8(ItemCategory::Ammo), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [333] id 334  rock_salt  (300 g)
     ItemDef{ 4, 300, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [334] id 335  roks47_flamethrower  (23000 g)
     ItemDef{ 9000, 23000, 45, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [335] id 336  roller_brush  (400 g)
     ItemDef{ 12, 400, 700, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [336] id 337  rpl23_lmg  (7500 g)
     ItemDef{ 8500, 7500, 25, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [337] id 338  rubber_club  (700 g)
     ItemDef{ 90, 700, 550, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [338] id 339  rubber_door_wedge  (200 g)
     ItemDef{ 32, 200, 650, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [339] id 340  rubber_strip  (200 g)
     ItemDef{ 10, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [340] id 341  rubber_tube  (200 g)
     ItemDef{ 18, 200, 650, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [341] id 342  ruble  (1 g)
     ItemDef{ 1, 1, 0, 65535, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 100 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 100, PropId(31) },
     // [342] id 343  rusty_rake  (2200 g)
     ItemDef{ 18, 2200, 450, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [343] id 344  samosbor_alarm_schedule  (20 g)
     ItemDef{ 52, 20, 300, 2, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [344] id 345  samosbor_tally  (200 g)
     ItemDef{ 28, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [345] id 346  sample_chain_form  (20 g)
     ItemDef{ 60, 20, 450, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [346] id 347  sample_cork_seal  (150 g)
     ItemDef{ 9, 150, 700, 12, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [347] id 348  sand_spoiled_ration  (400 g)
     ItemDef{ 0, 400, 0, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [348] id 349  sanitary_kit  (120 g)
     ItemDef{ 90, 120, 1000, 255, 0, 65535,
              u8(ItemCategory::Medicine), u8(EquipSlot::None),
-             17, {0, 0, 0, 0, 0, 0}, 0 },
+             17, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [349] id 350  screen_unit  (500 g)
     ItemDef{ 44, 500, 450, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [350] id 351  scrubbed_weapon_tag  (20 g)
     ItemDef{ 50, 20, 250, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [351] id 352  seal_wax  (200 g)
     ItemDef{ 14, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [352] id 353  sealant_tube  (200 g)
     ItemDef{ 20, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [353] id 354  sealed_complaint  (200 g)
     ItemDef{ 16, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [354] id 355  sealed_veretar_sand  (150 g)
     ItemDef{ 260, 150, 0, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [355] id 356  shark_scale  (200 g)
     ItemDef{ 1000, 200, 30, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [356] id 357  shelter_seat_card  (20 g)
     ItemDef{ 68, 20, 320, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [357] id 358  shelter_seat_forgery  (20 g)
     ItemDef{ 46, 20, 200, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [358] id 359  shelter_tally  (20 g)
     ItemDef{ 75, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [359] id 360  shmk_disposable  (3000 g)
     ItemDef{ 520, 3000, 80, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [360] id 361  shock_baton  (1400 g)
     ItemDef{ 360, 1400, 160, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [361] id 362  shotgun  (3200 g)
     ItemDef{ 950, 3200, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [362] id 363  siren_energy  (600 g)
     ItemDef{ 14, 600, 1000, 255, 0, 65535,
              u8(ItemCategory::Drink), u8(EquipSlot::None),
-             8, {0, 0, 0, 0, 0, 0}, 0 },
+             8, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [363] id 364  siren_instruction  (200 g)
     ItemDef{ 4, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [364] id 365  siren_shard  (150 g)
     ItemDef{ 90, 150, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [365] id 366  sledgehammer  (5000 g)
     ItemDef{ 260, 5000, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [366] id 367  sleeping_pills  (120 g)
     ItemDef{ 62, 120, 350, 255, 0, 65535,
              u8(ItemCategory::Medicine), u8(EquipSlot::None),
-             6, {0, 0, 0, 0, 0, 0}, 0 },
+             6, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [367] id 368  slime_age_label_brown  (20 g)
     ItemDef{ 22, 20, 320, 8, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [368] id 369  slime_age_label_orange  (20 g)
     ItemDef{ 52, 20, 200, 8, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [369] id 370  slime_age_label_violet  (20 g)
     ItemDef{ 130, 20, 80, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [370] id 371  slime_calcified_chip  (250 g)
     ItemDef{ 78, 250, 180, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [371] id 372  slime_motor_node  (150 g)
     ItemDef{ 190, 150, 80, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [372] id 373  slime_sample_black  (250 g)
     ItemDef{ 220, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [373] id 374  slime_sample_blue  (250 g)
     ItemDef{ 170, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [374] id 375  slime_sample_brown  (250 g)
     ItemDef{ 35, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [375] id 376  slime_sample_contaminated  (200 g)
     ItemDef{ 75, 200, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [376] id 377  slime_sample_fake  (200 g)
     ItemDef{ 25, 200, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [377] id 378  slime_sample_green  (250 g)
     ItemDef{ 120, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [378] id 379  slime_sample_red  (250 g)
     ItemDef{ 130, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [379] id 380  slime_sample_seroburmaline  (250 g)
     ItemDef{ 360, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [380] id 381  slime_sample_silver  (250 g)
     ItemDef{ 220, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [381] id 382  slime_sample_silver_open  (250 g)
     ItemDef{ 45, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [382] id 383  slime_sample_white  (250 g)
     ItemDef{ 180, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [383] id 384  slime_scraper  (600 g)
     ItemDef{ 38, 600, 850, 1, 64, 65535,
              u8(ItemCategory::Tool), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [384] id 385  slime_sense_node  (150 g)
     ItemDef{ 210, 150, 0, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [385] id 386  slyoznev_pps41  (3000 g)
     ItemDef{ 1100, 3000, 180, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [386] id 387  smoke_candle_check  (200 g)
     ItemDef{ 34, 200, 450, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [387] id 388  soap_72  (200 g)
     ItemDef{ 7, 200, 900, 8, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [388] id 389  sound_emitter  (500 g)
     ItemDef{ 58, 500, 350, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [389] id 390  soup_cube  (400 g)
     ItemDef{ 3, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [390] id 391  spore_print  (200 g)
     ItemDef{ 12, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [391] id 392  spring  (200 g)
     ItemDef{ 7, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [392] id 393  sterile_bandage  (120 g)
     ItemDef{ 32, 120, 700, 255, 0, 65535,
              u8(ItemCategory::Medicine), u8(EquipSlot::None),
-             17, {0, 0, 0, 0, 0, 0}, 0 },
+             17, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [393] id 394  sterile_swab  (150 g)
     ItemDef{ 18, 150, 800, 12, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [394] id 395  stolen_archive_card  (20 g)
     ItemDef{ 60, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [395] id 396  stolen_filter_pack  (200 g)
     ItemDef{ 120, 200, 350, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [396] id 397  stolen_terminal_stamp  (20 g)
     ItemDef{ 155, 20, 160, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [397] id 398  strange_clot  (200 g)
     ItemDef{ 500, 200, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [398] id 399  substrate_sack  (200 g)
     ItemDef{ 10, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [399] id 400  sugar_pack  (400 g)
     ItemDef{ 8, 400, 800, 8, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [400] id 401  syringe_empty  (200 g)
     ItemDef{ 18, 200, 700, 12, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [401] id 402  tanev_svt40  (3850 g)
     ItemDef{ 60000, 3850, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [402] id 403  tea  (600 g)
     ItemDef{ 3, 600, 1000, 255, 0, 65535,
              u8(ItemCategory::Drink), u8(EquipSlot::None),
-             8, {0, 0, 0, 0, 0, 0}, 0 },
+             8, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [403] id 404  technical_spirit  (300 g)
     ItemDef{ 44, 300, 420, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [404] id 405  temp_pass  (20 g)
     ItemDef{ 20, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [405] id 406  terminal_order_receipt  (20 g)
     ItemDef{ 36, 20, 350, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [406] id 407  toiletpaper  (200 g)
     ItemDef{ 4, 200, 1000, 8, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [407] id 408  tourniquet  (120 g)
     ItemDef{ 20, 120, 1000, 255, 0, 65535,
              u8(ItemCategory::Medicine), u8(EquipSlot::None),
-             17, {0, 0, 0, 0, 0, 0}, 0 },
+             17, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [408] id 409  toz_shotgun  (2800 g)
     ItemDef{ 1200, 2800, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [409] id 410  track_diagram_scrap  (20 g)
     ItemDef{ 130, 20, 180, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [410] id 411  tracked_zhernov  (14000 g)
     ItemDef{ 5400, 14000, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [411] id 412  tt_pistol  (850 g)
     ItemDef{ 650, 850, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(23) },
     // [412] id 413  tut_cafe_key  (30 g)
     ItemDef{ 0, 30, 0, 1, 0, 65535,
              u8(ItemCategory::Key), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [413] id 414  unpeople_detector  (700 g)
     ItemDef{ 300, 700, 1000, 1, 60, 65535,
              u8(ItemCategory::Tool), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [414] id 415  unsigned_order  (200 g)
     ItemDef{ 22, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [415] id 416  used_gasmask_filter  (150 g)
     ItemDef{ 6, 150, 0, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [416] id 417  uv_spotlight  (1200 g)
     ItemDef{ 950, 1200, 120, 1, 36, 65535,
              u8(ItemCategory::Tool), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(24) },
     // [417] id 418  vacuum  (6000 g)
     ItemDef{ 500, 6000, 1000, 1, 50, 65535,
              u8(ItemCategory::Tool), u8(EquipSlot::Tool),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [418] id 419  valve_tag  (200 g)
     ItemDef{ 12, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [419] id 420  veretar_sand  (150 g)
     ItemDef{ 160, 150, 0, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [420] id 421  void_archive_warrant  (20 g)
     ItemDef{ 120, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [421] id 422  void_spike  (150 g)
     ItemDef{ 1500, 150, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [422] id 423  voluntary_receipt  (200 g)
     ItemDef{ 14, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [423] id 424  water  (600 g)
     ItemDef{ 2, 600, 1000, 255, 0, 65535,
              u8(ItemCategory::Drink), u8(EquipSlot::None),
-             8, {0, 0, 0, 0, 0, 0}, 0 },
+             8, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [424] id 425  water_coupon  (10 g)
     ItemDef{ 2, 10, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [425] id 426  water_filter_regulator  (200 g)
     ItemDef{ 82, 200, 300, 3, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [426] id 427  water_reservoir_quota  (10 g)
     ItemDef{ 34, 10, 280, 4, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [427] id 428  water_reservoir_sample  (150 g)
     ItemDef{ 38, 150, 450, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [428] id 429  weapon_blueprint_t2  (20 g)
     ItemDef{ 260, 20, 180, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [429] id 430  weapon_checkout_tag  (20 g)
     ItemDef{ 44, 20, 450, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [430] id 431  weapon_permit_forged  (20 g)
     ItemDef{ 58, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [431] id 432  weapon_permit_signed  (20 g)
     ItemDef{ 95, 20, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [432] id 433  wet_rag_bundle  (200 g)
     ItemDef{ 4, 200, 1000, 6, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [433] id 434  wrench  (1100 g)
     ItemDef{ 35, 1100, 1000, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(29) },
     // [434] id 435  yeast_bread  (400 g)
     ItemDef{ 8, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [435] id 436  zatychkin_pistol  (750 g)
     ItemDef{ 900, 750, 120, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(23) },
     // [436] id 437  zhek_seal  (200 g)
     ItemDef{ 120, 200, 1000, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [437] id 438  zhelemish_boiled  (120 g)
     ItemDef{ 16, 120, 1000, 255, 0, 65535,
              u8(ItemCategory::Medicine), u8(EquipSlot::None),
-             17, {0, 0, 0, 0, 0, 0}, 0 },
+             17, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [438] id 439  zhelemish_dried  (400 g)
     ItemDef{ 11, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [439] id 440  zhelemish_raw  (400 g)
     ItemDef{ 5, 400, 1000, 255, 0, 65535,
              u8(ItemCategory::Food), u8(EquipSlot::None),
-             7, {0, 0, 0, 0, 0, 0}, 0 },
+             7, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [440] id 441  zhelemish_sample_contaminated  (250 g)
     ItemDef{ 18, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [441] id 442  zhelemish_sample_sealed  (250 g)
     ItemDef{ 240, 250, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
     // [442] id 443  zinc_slime_bucket  (150 g)
     ItemDef{ 210, 150, 0, 1, 0, 65535,
              u8(ItemCategory::Misc), u8(EquipSlot::None),
-             kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, PropId(31) },
 }};
 
 const std::array<const char*, kItemCount> kItemNames = {{

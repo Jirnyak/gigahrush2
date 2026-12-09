@@ -19,15 +19,6 @@
 
 namespace giga::game {
 
-namespace {
-
-
-// Тёплое золото ярче янтаря Диких и вне красной оси мобов: вещь видна в конусе лампы
-constexpr vec3 kPickupColor{1.00f, 0.86f, 0.42f};
-constexpr vec3 kPickupHalf{0.16f, 0.16f, 0.16f};
-
-} // namespace
-
 std::int32_t inventory_value(const Inventory& inv) {
     std::int32_t total = 0;
     for (const ItemSlot& s : inv.slots) {
@@ -63,7 +54,7 @@ ThingCensus thing_census(const Registry& reg, NpcPool& pool, LayerId layer) {
 }
 
 Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
-                    std::uint16_t count, std::uint16_t charge) {
+                    std::uint16_t count, std::uint16_t charge, const quat& q) {
     if (!item_valid(id)) {
         std::fprintf(stderr,
                      "[loot] spawn_pickup: предмет %u вне таблицы (1..%u) — "
@@ -72,20 +63,15 @@ Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
                      static_cast<unsigned>(kItemCount));
         return entt::null;
     }
-    Entity e = reg.create();
-    Transform tr;
-    tr.pos = pos;
-    tr.layer = layer;
-    reg.emplace<Transform>(e, tr);
-    reg.emplace<Velocity>(e);
-    reg.emplace<AABB>(e, AABB{kPickupHalf});
-    reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
-    reg.emplace<Renderable>(e, Renderable{kPickupColor});
+    // Масса всей стопки, как в inventory_mass_g: на полу и в кармане вес обязан совпадать
+    const float massKg = static_cast<float>(item_def(id).massG) * 0.001f *
+                         static_cast<float>(count);
+    const Entity e =
+        spawn_prop_body(reg, layer, pos, vec3{}, q, item_def(id).prop, massKg);
+    if (e == entt::null) return entt::null;
     reg.emplace<Pickup>(e, Pickup{id, count, charge});
     publish_item_supply(reg, e, id, static_cast<int>(count));
-    // Масса всей стопки, как в inventory_mass_g: на полу и в кармане вес обязан совпадать
-    reg.emplace<Mass>(e, Mass{static_cast<float>(item_def(id).massG) * 0.001f *
-                              static_cast<float>(count)});
+    reg.emplace_or_replace<Mass>(e, Mass{massKg});
     reg.emplace<Interactable>(
         e, Interactable{Interactable::Kind::Loot, true});
     return e;

@@ -14,15 +14,15 @@ namespace giga::gpu {
 namespace {
 
 void stamp_look(PropInstance& inst, const Appearance* ap, std::uint16_t layer) {
-    if (ap == nullptr || layer == 0) {
-        inst.seed = 0;
+    inst.seed = ap != nullptr ? ap->seed : 0u;
+    if (layer == 0) {
         inst.look = 0;
         return;
     }
-    inst.seed = ap->seed;
-    inst.look = static_cast<std::uint32_t>(layer) |
-                (static_cast<std::uint32_t>(ap->faction) << 16) |
-                (static_cast<std::uint32_t>(ap->age) << 24);
+    inst.look = static_cast<std::uint32_t>(layer);
+    if (ap != nullptr)
+        inst.look |= (static_cast<std::uint32_t>(ap->faction) << 16) |
+                     (static_cast<std::uint32_t>(ap->age) << 24);
 }
 
 } // namespace

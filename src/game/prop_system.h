@@ -80,6 +80,9 @@ Entity spawn_prop_from_id(Registry& reg, const World& world, const vec3& worldPo
                           std::uint8_t animPhase = 0, std::uint8_t flags = 0,
                           bool gateAnchor = true);
 
+Entity spawn_prop_body(Registry& reg, LayerId layer, const vec3& pos,
+                       const vec3& vel, const quat& q, PropId id, float massKg);
+
 Entity spawn_anchor_carrier(Registry& reg, const World& world,
                             const vec3& worldPos, const SubVoxelAnchor& anchor,
                             LayerId layer = 0, bool gateAnchor = true);

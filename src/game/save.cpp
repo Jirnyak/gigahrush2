@@ -364,6 +364,10 @@ void visit_pickup_rec(Ar& ar, R& rec) {
     ar.u16(rec.count);
     ar.u16(rec.charge);
     visit_vec3(ar, rec.pos);
+    ar.f32(rec.q.x);
+    ar.f32(rec.q.y);
+    ar.f32(rec.q.z);
+    ar.f32(rec.q.w);
 }
 
 std::uint32_t crc32(const std::uint8_t* p, std::size_t n) {
@@ -835,7 +839,7 @@ std::size_t spawn_debris_records(Registry& reg, LayerId layer, int floorNumber,
     for (auto e : reg.view<const RigidBody, const Transform>()) {
         if (reg.all_of<Corpse>(e) || reg.all_of<Container>(e)) continue;
         if (reg.all_of<BodySegment>(e)) continue;
-        if (reg.all_of<PropOf>(e)) continue;
+        if (reg.any_of<PropOf, Pickup>(e)) continue;
         if (reg.get<const Transform>(e).layer == layer) stale.push_back(e);
     }
     for (Entity e : stale) reg.destroy(e);
@@ -1027,12 +1031,13 @@ std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
         rec.count = p.count;
         rec.charge = p.charge;
         rec.pos = t.pos;
+        if (const RigidBody* rb = reg.try_get<const RigidBody>(e)) rec.q = rb->q;
         out.pickups.push_back(rec);
     }
     for (auto e : reg.view<const RigidBody, const Transform>()) {
         if (reg.all_of<Corpse>(e) || reg.all_of<Container>(e)) continue;
         if (reg.all_of<BodySegment>(e)) continue;
-        if (reg.all_of<PropOf>(e)) continue;
+        if (reg.any_of<PropOf, Pickup>(e)) continue;
         // Заряды в полёте (догорающий фитиль) — транзиент боя, не снимок этажа.
         if (reg.all_of<ChargeArmed>(e)) continue;
         const Transform& t = reg.get<const Transform>(e);
@@ -1202,7 +1207,7 @@ std::size_t spawn_pickup_records(Registry& reg, LayerId layer,
             continue;
         }
         if (spawn_pickup(reg, layer, rec.pos, rec.item,
-                         rec.count, rec.charge) != entt::null)
+                         rec.count, rec.charge, rec.q) != entt::null)
             ++made;
     }
     return made;

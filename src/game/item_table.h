@@ -12,6 +12,7 @@
 #include "game/action_table.h"
 #include "game/effect_table.h"
 #include "game/inventory.h"
+#include "game/prop_table.h"
 #include "game/verb_table.h"
 
 namespace giga::game {
@@ -46,6 +47,7 @@ struct ItemDef {
     ActionId useAction;
     std::int8_t resist[kItemResistChannels];
     std::uint8_t parPct;
+    PropId prop;
 };
 static_assert(sizeof(ItemDef) == 28);
 static_assert(alignof(ItemDef) == 4);

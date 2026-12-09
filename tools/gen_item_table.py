@@ -45,6 +45,13 @@ CATEGORY = {
     "AMMO": "Ammo", "TOOL": "Tool", "DRINK": "Drink", "KEY": "Key", "NOTE": "Note",
 }
 LIGHTS_CSV = os.path.join(REPO, "data", "lights.csv")
+PROPS_CSV = os.path.join(REPO, "data", "props.csv")
+
+
+def load_props():
+    """Модели вещей ([data/props.csv]): id -> PropId (номер строки)."""
+    with open(PROPS_CSV, encoding="utf-8", newline="") as fh:
+        return {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
 
 
 def load_lights():
@@ -208,6 +215,7 @@ def main():
     declared_stacks = 0
     verbs = load_verbs()
     lights = load_lights()
+    props = load_props()
     verb_vecs = []
     use_mss = []
     flight_lights = []
@@ -272,6 +280,11 @@ def main():
             die("row %d (%s): unknown light %r (want %s)"
                 % (i, r["id"], light_tok, ", ".join(sorted(lights))))
 
+        prop_tok = (r.get("prop") or "").strip()
+        if prop_tok not in props:
+            die("row %d (%s): prop %r — нет строки data/props.csv с таким id; у каждого "
+                "предмета форма названа явно" % (i, r["id"], prop_tok))
+
         if num(r, "durability", i, 0, 65534) > 0 and num(r, "stack_max", i, 1, 65535) > 1:
             die("row %d (%s): durability — заряд экземпляра, а stack_max > 1: закона дробной "
                 "стопки ещё нет (core-closure, «состояние экземпляра — одно число»)"
@@ -281,7 +294,7 @@ def main():
             "    // [%d] id %d  %s  (%d g)\n"
             "    ItemDef{ %d, %d, %d, %d, %d, %d,\n"
             "             u8(ItemCategory::%s), u8(EquipSlot::%s),\n"
-            "             %s, {%s}, %d },"
+            "             %s, {%s}, %d, PropId(%d) },"
             % (i, i + 1, r["id"], massG,
                num(r, "value_rub", i, 0, 2000000000),
                massG,
@@ -296,7 +309,8 @@ def main():
                cat, eq,
                ("%d" % act) if act is not None else "kActionCount",
                ", ".join(str(x) for x in resists),
-               num(r, "par_pct", i, 0, 100) if (r.get("par_pct") or "").strip() else 0))
+               num(r, "par_pct", i, 0, 100) if (r.get("par_pct") or "").strip() else 0,
+               props[prop_tok]))
         vec = [0] * len(verbs)
         vec[verbs["profit"]] = min(num(r, "value_rub", i, 0, 2000000000), 32767)
         if act is not None:

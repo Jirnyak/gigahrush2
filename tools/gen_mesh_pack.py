@@ -61,6 +61,9 @@ SILS_CSV = os.path.join(REPO, "data", "silhouettes.csv")
 SEXES = {"m": "'m'", "f": "'f'", "": "0"}
 MODELS = os.path.join(REPO, "assets", "models")
 LOOKS_CSV = os.path.join(MODELS, "looks.csv")
+PROPS_DIR = os.path.join(MODELS, "props")
+# Пустышки модели вещи — закрытый словарь, порядок = биты PropPoint (bodies.md).
+PROP_POINTS = ("muzzle", "grip2", "lamp")
 OUT_CATALOG = os.path.join(REPO, "src", "ecs", "mesh_catalog.h")
 OUT_PACK = os.path.join(REPO, "src", "render", "mesh_pack_data.cpp")
 OUT_GAME = os.path.join(REPO, "src", "game", "body_mesh_table.h")
@@ -151,20 +154,101 @@ def node_mesh(path, seg):
     if nd.get("rotation") or nd.get("scale") or nd.get("children"):
         die("%s: узел «%s» с поворотом/масштабом/детьми — формат авторов "
             "требует только перенос" % (rel(path), seg))
+    return mesh_prims(js, binc, nd["mesh"], path, seg)
+
+
+def mesh_prims(js, binc, mesh, path, label):
     pos, nrm, uv, idx = [], [], [], []
-    for prim in js["meshes"][nd["mesh"]]["primitives"]:
+    for prim in js["meshes"][mesh]["primitives"]:
         if prim.get("mode", 4) != 4:
             die("%s: примитив не треугольники" % rel(path))
         at = prim["attributes"]
         for need in ("POSITION", "NORMAL", "TEXCOORD_0"):
             if need not in at:
-                die("%s: у «%s» нет %s" % (rel(path), seg, need))
+                die("%s: у «%s» нет %s" % (rel(path), label, need))
         base = len(pos)
         pos += accessor(js, binc, at["POSITION"], path)
         nrm += accessor(js, binc, at["NORMAL"], path)
         uv += accessor(js, binc, at["TEXCOORD_0"], path)
         idx += [base + i for i in accessor(js, binc, prim["indices"], path)]
     return pos, nrm, uv, idx
+
+
+def prop_model(path, pid):
+    """Модель вещи (bodies.md «Формат для авторов»): узел <id> с мешем, его
+    начало — хват, без переноса, поворота и масштаба; дети — пустышки-точки из
+    закрытого словаря PROP_POINTS. Возврат: меш в осях glTF от хвата и точки."""
+    js, binc = read_glb(path)
+    nodes = js.get("nodes", [])
+    hits = [n for n in nodes if n.get("name") == pid]
+    if len(hits) != 1:
+        die("%s: узлов с именем «%s» %d, нужен ровно один"
+            % (rel(path), pid, len(hits)))
+    nd = hits[0]
+    if "mesh" not in nd:
+        die("%s: узел «%s» без меша" % (rel(path), pid))
+    if (nd.get("rotation") or nd.get("scale") or nd.get("matrix")
+            or any(abs(x) > 1e-6 for x in nd.get("translation", (0, 0, 0)))):
+        die("%s: узел «%s» сдвинут или повёрнут — начало узла обязано быть "
+            "хватом, вершины — от него" % (rel(path), pid))
+    points = {}
+    for ci in nd.get("children", []):
+        ch = nodes[ci]
+        name = ch.get("name")
+        if name not in PROP_POINTS or "mesh" in ch or ch.get("children"):
+            die("%s: ребёнок «%s» — не пустышка из словаря %s"
+                % (rel(path), name, "/".join(PROP_POINTS)))
+        if name in points:
+            die("%s: точка «%s» дважды" % (rel(path), name))
+        points[name] = tuple(ch.get("translation", (0.0, 0.0, 0.0)))
+    return mesh_prims(js, binc, nd["mesh"], path, pid), points
+
+
+def read_prop_models():
+    """Модели вещей каталога в его порядке: assets/models/props/<id>.glb, <id> — имя
+    строки data/props.csv (bodies.md «Формат для авторов»), порядок — по имени. Одна
+    дверь для каталога мешей и для gen_prop_table (габарит строки — из модели).
+    Возврат: (id, вершины, индексы, центр, полугабарит, точки) — кадр вещи, метры."""
+    out = []
+    for f in sorted(os.listdir(PROPS_DIR)):
+        if not f.endswith(".glb"):
+            continue
+        pid = f[:-4]
+        if not pid or not all(ch.isdigit() or ("a" <= ch <= "z") or ch == "_"
+                              for ch in pid):
+            die("%s: имя модели — строка props.csv, только [a-z0-9_]"
+                % rel(os.path.join(PROPS_DIR, f)))
+        mesh, points = prop_model(os.path.join(PROPS_DIR, f), pid)
+        v, i, c, h = prop_to_unit(mesh)
+        out.append((pid, v, i, c, h, {k: item_frame(p) for k, p in points.items()}))
+    if not out:
+        die("assets/models/props: ни одной модели вещи")
+    return out
+
+
+def item_frame(p):
+    """glTF (x лево, y верх, z перёд) -> кадр вещи (перёд, лево, верх) —
+    та же циклическая перестановка, что у частей тела в to_unit."""
+    return (p[2], p[0], p[1])
+
+
+def prop_to_unit(mesh):
+    """Меш вещи -> единичное пространство её габарита. Возврат: вершины,
+    индексы, центр габарита от хвата и полугабарит (кадр вещи, метры)."""
+    pos, nrm, uv, idx = mesh
+    P = [item_frame(p) for p in pos]
+    lo = [min(p[k] for p in P) for k in range(3)]
+    hi = [max(p[k] for p in P) for k in range(3)]
+    c = tuple(0.5 * (lo[k] + hi[k]) for k in range(3))
+    h = tuple(max(0.5 * (hi[k] - lo[k]), 1e-4) for k in range(3))
+    s = tuple(2.0 * x for x in h)
+    verts = []
+    for b, n, t in zip(P, nrm, uv):
+        u = tuple((b[k] - c[k]) / s[k] for k in range(3))
+        nb = (n[2] * s[0], n[0] * s[1], n[1] * s[2])
+        ln = math.sqrt(sum(x * x for x in nb)) or 1.0
+        verts.append((u, tuple(x / ln for x in nb), (t[0], t[1])))
+    return verts, idx, c, h
 
 
 def read_forms():
@@ -408,6 +492,11 @@ def main():
             variants.append((sil, si, lay, len(PROCEDURAL) + len(meshes)))
             meshes.append(("%s.%s" % (sil, lay), v, i))
 
+    props = []   # (id, меш, центр, полугабарит, точки) — кадр вещи, метры
+    for pid, v, i, c, h, points in read_prop_models():
+        props.append((pid, len(PROCEDURAL) + len(meshes), c, h, points))
+        meshes.append(("prop.%s" % pid, v, i))
+
     # АТЛАСЫ ВИДА: строки наряда и причёски looks.csv — слои одного массива
     # (порядок строк CSV; слой k+1, 0 — «нет атласа»). RGB — атлас, A — маска.
     look_layers = [r for r in read_look_rows()
@@ -432,6 +521,18 @@ def main():
         layer_bytes.append(bytes(px))
     if not look_layers:
         die("looks.csv: ни одной строки наряда/причёски")
+    # Атлас вещи — следом за слоями вида; маска нулевая: слот 0 «как нарисовано».
+    for pid, *_ in props:
+        path = os.path.join(PROPS_DIR, pid + "_atlas.png")
+        aw, ah, argb = read_png(path)
+        if (aw, ah) != (atlas_w, atlas_h):
+            die("%s: %dx%d, массив атласов %dx%d — один размер на массив"
+                % (rel(path), aw, ah, atlas_w, atlas_h))
+        px = bytearray(aw * ah * 4)
+        for i in range(aw * ah):
+            px[i * 4:i * 4 + 3] = argb[i * 3:i * 3 + 3]
+        layer_bytes.append(bytes(px))
+    atlas_layers = len(layer_bytes)
     write_ktx2_rgba8_array(OUT_ATLAS, atlas_w, atlas_h, layer_bytes)
 
     total = len(PROCEDURAL) + len(meshes)
@@ -576,6 +677,36 @@ struct SegVariantDef {
             fh.write('    {"%s", %d, "%s", "%s", %d},\n'
                      % (r["kind"].strip(), sils.index(r["silhouette"].strip()),
                         r["layout"].strip(), r["name"].strip(), k + 1))
+        fh.write("};\n\n")
+        fh.write('''// Модель вещи (assets/models/props/<id>.glb, id — строка data/props.csv): меш,
+// слой атласа, габарит и точки в кадре вещи (перёд, лево, верх) от хвата, метры.
+enum class PropPoint : std::uint8_t { Muzzle = 0, Grip2 = 1, Lamp = 2, Count };
+
+struct PropModelDef {
+    const char* id;
+    std::uint16_t mesh;
+    std::uint16_t layer;     // слой массива атласов, 1..kAtlasLayers
+    float center[3];         // центр габарита от хвата
+    float half[3];
+    std::uint8_t points;     // бит PropPoint — точка есть
+    float point[3][3];       // по PropPoint, от хвата
+};
+
+''')
+        fh.write("inline constexpr std::uint16_t kAtlasLayers = %d;\n"
+                 % atlas_layers)
+        fh.write("inline constexpr std::uint16_t kPropModelCount = %d;\n"
+                 % len(props))
+        fh.write("inline constexpr PropModelDef kPropModels[kPropModelCount]"
+                 " = {\n")
+        for k, (pid, m, c, h, pts) in enumerate(props):
+            bits = sum(1 << j for j, nm in enumerate(PROP_POINTS) if nm in pts)
+            pp = ", ".join("{%s, %s, %s}" % tuple(
+                fnum(x) for x in pts.get(nm, (0.0, 0.0, 0.0)))
+                for nm in PROP_POINTS)
+            fh.write('    {"%s", %d, %d, {%s, %s, %s}, {%s, %s, %s}, %d, {%s}},\n'
+                     % ((pid, m, len(look_layers) + k + 1)
+                        + tuple(fnum(x) for x in c + h) + (bits, pp)))
         fh.write("};\n\n} // namespace giga::game\n")
 
     with open(OUT_GLSL, "w", encoding="utf-8", newline="\n") as fh:
@@ -590,12 +721,12 @@ struct SegVariantDef {
 #define GIGA_BODY_LOOK
 
 """)
-        n = len(look_layers) + 1
-        fh.write("const uint kBodyAtlasLayers = %du;\n" % len(look_layers))
+        n = atlas_layers + 1
+        fh.write("const uint kAtlasLayers = %du;\n" % atlas_layers)
         fh.write("const vec3 kAtlasDef[%d] = vec3[%d](\n" % (n * 9, n * 9))
         vals = []
         for k in range(n):
-            row = look_layers[k - 1] if k > 0 else None
+            row = look_layers[k - 1] if 0 < k <= len(look_layers) else None
             for slot in range(9):
                 if row is None or slot == 0:
                     c = (0.0, 0.0, 0.0)
@@ -605,8 +736,8 @@ struct SegVariantDef {
                     ("%.6f" % x) for x in c))
         fh.write(",\n".join(vals) + "\n);\n\n#endif // GIGA_BODY_LOOK\n")
 
-    print("gen_mesh_pack: атлас вида %d слоёв %dx%d" % (len(look_layers),
-                                                       atlas_w, atlas_h))
+    print("gen_mesh_pack: атлас %d слоёв %dx%d (вида %d, вещей %d)"
+          % (atlas_layers, atlas_w, atlas_h, len(look_layers), len(props)))
     print("gen_mesh_pack: %d мешей (%d процедурных + %d частей), %d вершин, "
           "%d индексов, %d силуэтов, %d вариантов"
           % (total, len(PROCEDURAL), len(meshes), nverts, nidx, len(sil_rows),
