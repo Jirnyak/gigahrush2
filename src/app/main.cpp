@@ -93,7 +93,6 @@
 #include "game/effect.h"
 #include "game/rpg.h"
 #include "game/save.h"
-#include "game/run_cycle.h"
 #include "game/faction_relations.h"
 #include "game/prey.h"
 #include "game/witness.h"
@@ -833,23 +832,9 @@ void npc_title(const game::NpcPool& pool, game::NpcId id, char* out, std::size_t
 }
 
 bool commit_run(const game::SaveState& st) {
-    char runPath[1024];
-    run_save_path(runPath, sizeof runPath);
-    std::vector<std::uint8_t> prevBytes;
-    const bool hadPrev = read_bytes_file(prevBytes, runPath);
     std::vector<std::uint8_t> bytes;
     game::save_write(st, bytes);
-    if (!giga::app::slot_commit(g_saveSlot, bytes)) return false;
-    if (hadPrev) {
-        game::SaveState probe;
-        game::SaveError err = game::SaveError::None;
-        if (game::save_read(prevBytes.data(), prevBytes.size(), probe, &err)) {
-            const std::string bakPath = std::string(runPath) + ".bak";
-            (void)write_bytes_file(prevBytes, bakPath.c_str());
-            return true;
-        }
-    }
-    return game::run_cycle_slot_write(runPath, st);
+    return giga::app::slot_commit(g_saveSlot, bytes);
 }
 
 void flush_floor_write(); // 5a, определён ниже — синхронный писатель ждёт хвост
@@ -1000,21 +985,9 @@ bool apply_floor_file(World& w, int floor, const game::FloorModuleKey& key) {
 
 bool read_run(game::SaveState& st, const char* path, game::SaveError& err) {
     err = game::SaveError::None;
-    const game::SlotReadResult res = game::run_cycle_slot_read(path, st);
-    if (res.ok) {
-        if (res.source == game::SlotReadSource::Backup) {
-            std::fprintf(stderr,
-                         "[load] %s damaged (%s) — recovered from .bak\n",
-                         path ? path : "",
-                         game::save_error_text(res.primaryError));
-        }
-        return true;
-    }
-    if (res.primaryError != game::SaveError::None)
-        err = res.primaryError;
-    else if (res.backupError != game::SaveError::None)
-        err = res.backupError;
-    return false;
+    std::vector<std::uint8_t> bytes;
+    if (!read_bytes_file(bytes, path)) return false;
+    return game::save_read(bytes.data(), bytes.size(), st, &err);
 }
 
 std::uint32_t refresh_floor_containers(Registry& reg, const World& world,
@@ -2126,15 +2099,6 @@ int main(int argc, char** argv) {
     condView.rel = &factionRel;
     reg.ctx().emplace<const game::BodyView*>(&condView.body);
     game::SaveState runState;
-    game::RunCycleState runCycle{};
-    {
-        char initRunPath[1024];
-        run_save_path(initRunPath, sizeof initRunPath);
-        game::run_cycle_init(runCycle,
-                             game::run_cycle_slot_has_valid(initRunPath));
-        if (shotPath)
-            game::run_cycle_enter_playing(runCycle, currentFloor, simTick, false);
-    }
     char rumourLine[160] = {};
     std::uint64_t rumourAt = 0;
     const char* speechLine = nullptr;
@@ -2182,9 +2146,6 @@ int main(int argc, char** argv) {
         shell.menuPage = 0;
         shell.settingsTab = nullptr;
         sync_mouse_capture(true);
-        if (runCycle.phase != game::RunPhase::Playing)
-            game::run_cycle_enter_playing(runCycle, currentFloor, simTick,
-                                          !shotPath);
         giga::app::crash_log_set_context(currentFloor, simTick, g_saveSlot,
                                          "playing");
     };
@@ -2628,9 +2589,7 @@ int main(int argc, char** argv) {
             seamSyncPages.clear();
         }
     };
-    auto save_run_now =
-        [&](game::AutosaveTrigger trig =
-                game::AutosaveTrigger::QuitOrConsole) -> bool {
+    auto save_run_now = [&]() -> bool {
         rideAutosaveArmed = false;
         const auto tFill0 = std::chrono::steady_clock::now();
         if (!fill_run_state()) return false;
@@ -2655,17 +2614,11 @@ int main(int argc, char** argv) {
                 return false;
         }
         const bool ok = commit_run(runState);
-        if (ok) {
-            game::run_cycle_record_saved(runCycle, trig, currentFloor, simTick);
-            giga::app::crash_log_breadcrumb("save",
-                                            game::autosave_trigger_name(trig));
-        }
+        if (ok) giga::app::crash_log_breadcrumb("save", "run");
         return ok;
     };
     auto schedule_ride_autosave = [&]() {
         if (!fill_run_state()) return;
-        (void)game::run_cycle_request_autosave(
-            runCycle, game::AutosaveTrigger::LiftArrival, currentFloor, simTick);
         rideAutosaveSnap = runState;
         rideAutosaveArmed = true;
     };
@@ -2677,12 +2630,7 @@ int main(int argc, char** argv) {
         if (!rideAutosaveArmed) return;
         rideAutosaveArmed = false;
         flush_floor_write();
-        game::AutosaveRequest rcReq{};
-        (void)game::run_cycle_take_pending(runCycle, rcReq);
         if (commit_run(rideAutosaveSnap)) {
-            game::run_cycle_record_saved(
-                runCycle, game::AutosaveTrigger::LiftArrival,
-                rideAutosaveSnap.player.floorNumber, rideAutosaveSnap.simTick);
             giga::app::crash_log_breadcrumb("save", "lift_arrival_leave");
         } else {
             std::fprintf(stderr, "[save] ride autosave at leave FAILED\n");
@@ -3102,13 +3050,8 @@ int main(int argc, char** argv) {
         }
         lastCamMat = CameraMatrices{};
         if (enterPlaying) {
-            (void)game::run_cycle_start_new(runCycle, startFloor, simTick);
             menu_start_playing();
         } else {
-            (void)game::run_cycle_to_menu(runCycle);
-            char syncRunPath[1024];
-            run_save_path(syncRunPath, sizeof syncRunPath);
-            (void)game::run_cycle_sync_slot(runCycle, syncRunPath);
             shell.screen = AppScreen::Menu;
             shell.menuPage = 0;
             shell.settingsTab = nullptr;
@@ -3360,7 +3303,6 @@ int main(int argc, char** argv) {
                      static_cast<std::size_t>(std::count_if(
                          g_desires.rows.begin(), g_desires.rows.end(),
                          [&](const game::Desire& d) { return pool.handle_valid(d.customer); })));
-        (void)game::run_cycle_mark_continued(runCycle, currentFloor, simTick);
         giga::app::crash_log_breadcrumb("save", "load_run");
         if (shell.screen != AppScreen::Playing) menu_start_playing();
     };
@@ -3945,20 +3887,6 @@ int main(int argc, char** argv) {
         if (loadWanted) {
             perform_load_run();
         }
-        if (!shotPath && shell.screen == AppScreen::Playing &&
-            liftRide == LiftRide::Idle && !rideAutosaveArmed &&
-            runCycle.pendingAutosave != 0u) {
-            game::AutosaveRequest rcReq{};
-            if (game::run_cycle_take_pending(runCycle, rcReq)) {
-                if (save_run_now(rcReq.trigger)) {
-                    std::fprintf(stderr,
-                                 "[save] autosave (%s): floor %d tick %llu\n",
-                                 game::autosave_trigger_name(rcReq.trigger),
-                                 rcReq.floor,
-                                 static_cast<unsigned long long>(rcReq.tick));
-                }
-            }
-        }
 
         // Переход — здесь, в начале кадра, а не в колбэке консоли: посреди отрисовки слой и камера заданы
         if (pendingTeleport != game::ConsoleContext::kNoRequest) {
@@ -4142,16 +4070,8 @@ int main(int argc, char** argv) {
                  std::future_status::ready)) {
             rideAutosaveArmed = false;
             flush_floor_write(); // мгновенно: хвост сел; отказ печатается
-            game::AutosaveRequest rcReq{};
-            (void)game::run_cycle_take_pending(runCycle, rcReq);
             const bool ok = commit_run(rideAutosaveSnap);
-            if (ok) {
-                game::run_cycle_record_saved(
-                    runCycle, game::AutosaveTrigger::LiftArrival,
-                    rideAutosaveSnap.player.floorNumber,
-                    rideAutosaveSnap.simTick);
-                giga::app::crash_log_breadcrumb("save", "lift_arrival");
-            }
+            if (ok) giga::app::crash_log_breadcrumb("save", "lift_arrival");
             std::fprintf(stderr,
                          "[save] ride autosave: run.sav %s (deferred, "
                          "departed floor's tail landed)\n",
@@ -5052,10 +4972,6 @@ int main(int argc, char** argv) {
                             currentFloor, simTick, simTick + 1ull);
                     if (tr_.cycleEnded) {
                         ++samosborCycles;
-                        if (!shotPath)
-                            (void)game::run_cycle_request_autosave(
-                                runCycle, game::AutosaveTrigger::ShiftOrSleep,
-                                currentFloor, simTick);
                     }
                     if (tr_.warningBegan || tr_.activeBegan || tr_.activeEnded ||
                         tr_.cycleEnded) {
@@ -6646,13 +6562,6 @@ int main(int argc, char** argv) {
                         std::fprintf(stderr, "[deed] прервано\n");
                     } else {
                         std::fprintf(stderr, "[deed] свершилось\n");
-                        if (!shotPath && da != nullptr &&
-                            game::act_slot(*da, game::ActSlot::Body).action ==
-                                game::kVerbAction[game::kVerbSleep]) {
-                            (void)game::run_cycle_request_autosave(
-                                runCycle, game::AutosaveTrigger::ShiftOrSleep,
-                                currentFloor, simTick);
-                        }
                     }
                     deedBody = entt::null;
                 }
@@ -8370,8 +8279,6 @@ int main(int argc, char** argv) {
                 if (!reg.valid(player) || !reg.all_of<CameraTag>(player)) {
                     ++playerDeaths;
                     player = entt::null;
-                    rideAutosaveArmed = false;
-                    (void)game::run_cycle_on_death(runCycle, simTick);
                     giga::app::crash_log_breadcrumb("run", "player_death");
                     soak_log("[soak] EVENT run-over: тело камеры погибло на слое %u, "
                              "%s (это НЕ краш)\n",
@@ -9624,12 +9531,7 @@ int main(int argc, char** argv) {
                 ImGui::Separator();
                 bool any = false;
                 for (int s = 1; s <= kMaxSaveSlots; ++s) {
-                    std::error_code bakEc;
-                    const bool hasBak = std::filesystem::is_regular_file(
-                        giga::app::fs_path_from_utf8(
-                            giga::app::app_paths().run_save(s) + ".bak"),
-                        bakEc);
-                    if (!slot_occupied(s) && !hasBak) continue;
+                    if (!slot_occupied(s)) continue;
                     any = true;
                     char label[32];
                     std::snprintf(label, sizeof label, "Слот %d", s);
@@ -10638,13 +10540,6 @@ int main(int argc, char** argv) {
     (void)nav.take_prebuilt();
     streamer.prebuild_cancel();
     land_armed_autosave();
-    if (!shotPath && runCycle.phase == game::RunPhase::Playing &&
-        reg.valid(player) && liftRide == LiftRide::Idle &&
-        game::run_cycle_request_autosave(
-            runCycle, game::AutosaveTrigger::QuitOrConsole, currentFloor,
-            simTick)) {
-        (void)save_run_now(game::AutosaveTrigger::QuitOrConsole);
-    }
     flush_floor_write();
     flush_light_vis_store();
 

@@ -5,7 +5,6 @@
 #include <system_error>
 
 #include "app/app_paths.h"
-#include "game/save.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -31,12 +30,6 @@ namespace fs = std::filesystem;
 bool is_file(const fs::path& p) {
     std::error_code ec;
     return fs::is_regular_file(p, ec);
-}
-
-bool valid_run_save_bytes(const std::vector<std::uint8_t>& bytes) {
-    game::SaveState probe;
-    game::SaveError err = game::SaveError::None;
-    return game::save_read(bytes.data(), bytes.size(), probe, &err);
 }
 
 bool replace_file_atomic(const fs::path& src, const fs::path& dst) {
@@ -139,27 +132,18 @@ bool write_bytes_file(const std::vector<std::uint8_t>& bytes, const char* path) 
 
 bool read_bytes_file(std::vector<std::uint8_t>& bytes, const char* path) {
     if (!path || *path == '\0') return false;
-    constexpr std::uintmax_t kReserveCap = 1024ull * 1024ull * 1024ull;
-    std::error_code szEc;
-    const std::uintmax_t sz = fs::file_size(fs_path_from_utf8(path), szEc);
-    if (!szEc && sz > kReserveCap) {
-        bytes.clear();
-        return false;
-    }
     std::FILE* f = fopen_utf8(path, "rb");
     if (!f) return false;
     bytes.clear();
-    if (!szEc && sz > 0)
+    std::error_code szEc;
+    const std::uintmax_t sz = fs::file_size(fs_path_from_utf8(path), szEc);
+    constexpr std::uintmax_t kReserveCap = 1024ull * 1024ull * 1024ull;
+    if (!szEc && sz > 0 && sz <= kReserveCap)
         bytes.reserve(static_cast<std::size_t>(sz));
     std::uint8_t chunk[16384];
     for (;;) {
         const std::size_t got = std::fread(chunk, 1, sizeof(chunk), f);
         if (got == 0) break;
-        if (static_cast<std::uintmax_t>(bytes.size()) + got > kReserveCap) {
-            std::fclose(f);
-            bytes.clear();
-            return false;
-        }
         bytes.insert(bytes.end(), chunk, chunk + got);
     }
     const bool ioErr = (std::ferror(f) != 0);
@@ -171,30 +155,9 @@ bool read_bytes_file(std::vector<std::uint8_t>& bytes, const char* path) {
     return true;
 }
 
-bool read_bytes_file_with_fallback(std::vector<std::uint8_t>& bytes,
-                                   const char* path, bool* fromBackup) {
-    if (fromBackup) *fromBackup = false;
-    if (!path || *path == '\0') return false;
-    std::vector<std::uint8_t> primaryBytes;
-    if (read_bytes_file(primaryBytes, path) && valid_run_save_bytes(primaryBytes)) {
-        bytes = std::move(primaryBytes);
-        return true;
-    }
-    const std::string bakPath = std::string(path) + ".bak";
-    std::vector<std::uint8_t> bakBytes;
-    if (read_bytes_file(bakBytes, bakPath.c_str()) && valid_run_save_bytes(bakBytes)) {
-        bytes = std::move(bakBytes);
-        if (fromBackup) *fromBackup = true;
-        return true;
-    }
-    return false;
-}
-
 bool slot_occupied(int slot) {
     const AppPaths p = app_paths();
-    const std::string run = p.run_save(slot);
-    return is_file(fs_path_from_utf8(run)) ||
-           is_file(fs_path_from_utf8(run + ".bak")) ||
+    return is_file(fs_path_from_utf8(p.run_save(slot))) ||
            is_file(fs_path_from_utf8(p.run_draft(slot)));
 }
 
@@ -217,19 +180,6 @@ bool slot_commit(int slot, const std::vector<std::uint8_t>& runBytes) {
     return slot_recover(slot);
 }
 
-bool slot_commit_atomic(int slot, const std::vector<std::uint8_t>& runBytes) {
-    if (!valid_run_save_bytes(runBytes)) return false;
-    return slot_commit(slot, runBytes);
-}
-
-bool slot_load_with_fallback(int slot, std::vector<std::uint8_t>& runBytes,
-                             bool* fromBackup) {
-    if (fromBackup) *fromBackup = false;
-    if (!slot_recover(slot)) return false;
-    const std::string runPath = app_paths().run_save(slot);
-    return read_bytes_file_with_fallback(runBytes, runPath.c_str(), fromBackup);
-}
-
 // run.sav в черновике — отметка совершённого сейва: переносится последним, иначе упавший перенос не доделать
 bool slot_recover(int slot) {
     const AppPaths p = app_paths();
@@ -242,8 +192,7 @@ bool slot_recover(int slot) {
     std::error_code ec;
     bool ok = true;
     std::size_t dropped = 0;
-    const bool wasFresh = is_file(fresh);
-    if (wasFresh) {
+    if (is_file(fresh)) {
         std::vector<fs::path> old;
         for (fs::directory_iterator it(slotDir, ec), end; !ec && it != end; it.increment(ec)) {
             std::error_code rec;
@@ -278,34 +227,8 @@ bool slot_recover(int slot) {
     for (std::size_t i = 0; ok && i < floors.size(); ++i) {
         if (!replace_file_atomic(floors[i], slotDir / floors[i].filename())) ok = false;
     }
-    const std::string runSaveStr = p.run_save(slot);
-    const std::string bakSaveStr = runSaveStr + ".bak";
-    bool bakRotated = false;
-    if (ok && !wasFresh) {
-        std::vector<std::uint8_t> prevRun;
-        if (read_bytes_file(prevRun, runSaveStr.c_str()) &&
-            valid_run_save_bytes(prevRun)) {
-            if (write_bytes_file(prevRun, bakSaveStr.c_str()))
-                bakRotated = true;
-            else
-                ok = false;
-        }
-    }
     if (ok) {
-        ok = replace_file_atomic(marker, fs_path_from_utf8(runSaveStr));
-    }
-    if (ok && !bakRotated) {
-        std::vector<std::uint8_t> existingBak;
-        const bool bakAlreadyValid =
-            read_bytes_file(existingBak, bakSaveStr.c_str()) &&
-            valid_run_save_bytes(existingBak);
-        if (!bakAlreadyValid) {
-            std::vector<std::uint8_t> curRun;
-            if (read_bytes_file(curRun, runSaveStr.c_str()) &&
-                valid_run_save_bytes(curRun)) {
-                (void)write_bytes_file(curRun, bakSaveStr.c_str());
-            }
-        }
+        ok = replace_file_atomic(marker, fs_path_from_utf8(p.run_save(slot)));
     }
     if (!ok) {
         std::fprintf(stderr,

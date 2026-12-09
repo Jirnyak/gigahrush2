@@ -196,7 +196,6 @@ inline std::uint32_t swing_hand(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_shotsub.inl"
 #include "suite_watch.inl"
 #include "suite_soak.inl"
-#include "suite_run_cycle.inl"
 #include "suite_session.inl"
 #include "suite_isotropy.inl"
 #include "suite_floor_modules.inl"
@@ -4659,7 +4658,6 @@ int main() {
     test_watch_all();
     test_wave3a_regressions();
     test_soak_all();
-    test_run_cycle_all();
     test_session_all();
     test_isotropy_all();
     test_floor_modules_all();

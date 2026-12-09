@@ -31,7 +31,6 @@
 #include "game/npc_pool.h"
 #include "game/prop_system.h"
 #include "game/rebake.h"
-#include "game/run_cycle.h"
 #include "game/save.h"
 #include "game/craft.h"
 #include "game/rpg.h"
@@ -3362,141 +3361,6 @@ void systematic_byte_fuzz_and_torture() {
     }
 }
 
-void run_cycle_and_bak_recovery_torture() {
-    namespace fs = std::filesystem;
-    std::error_code ec;
-    const fs::path dir = fs::temp_directory_path(ec) / "gh2_sl_bak_torture";
-    fs::remove_all(dir, ec);
-    fs::create_directories(dir, ec);
-    struct Cleanup {
-        fs::path p;
-        ~Cleanup() {
-            std::error_code rmEc;
-            fs::remove_all(p, rmEc);
-        }
-    } cleanup{dir};
-
-    const fs::path pMain = dir / "run.sav";
-    const fs::path pBak = dir / "run.sav.bak";
-    const fs::path pTmp = dir / "run.sav.tmp";
-    const fs::path pBakTmp = dir / "run.sav.bak.tmp";
-    const auto u8 = pMain.u8string();
-    const std::string slotPath(reinterpret_cast<const char*>(u8.data()), u8.size());
-
-    auto write_raw = [](const fs::path& p, const std::uint8_t* d, std::size_t n) {
-#ifdef _WIN32
-        std::FILE* f = _wfopen(p.c_str(), L"wb");
-#else
-        std::FILE* f = std::fopen(p.c_str(), "wb");
-#endif
-        if (!f) return false;
-        const std::size_t wrote = n == 0u ? 0u : std::fwrite(d, 1, n, f);
-        const bool ok = (wrote == n) && (std::fflush(f) == 0);
-        return (std::fclose(f) == 0) && ok;
-    };
-
-    const ItemId breachItem = item_by_string("breach_charge");
-    SaveState gen1 = busy_run();
-    gen1.simTick = 11111ull;
-    gen1.player.floorNumber = 6;
-    gen1.player.inv.slots[0] = ItemSlot{breachItem, 4u, 222u};
-
-    SaveState gen2 = busy_run();
-    gen2.simTick = 22222ull;
-    gen2.player.floorNumber = 4;
-    gen2.player.hp = 61;
-
-    CHECK(run_cycle_slot_write(slotPath.c_str(), gen1) &&
-          run_cycle_slot_write(slotPath.c_str(), gen2));
-    CHECK(fs::is_regular_file(pMain, ec) && fs::is_regular_file(pBak, ec) &&
-          !fs::exists(pTmp, ec) && !fs::exists(pBakTmp, ec));
-
-    std::vector<std::uint8_t> gen2Bytes;
-    save_write(gen2, gen2Bytes);
-    int truncFallbackFails = 0;
-    const std::size_t corruptModes[] = {0u, kSaveHeaderWire / 2u,
-                                        kSaveHeaderWire + 32u};
-    for (std::size_t cut : corruptModes) {
-        if (!write_raw(pMain, gen2Bytes.data(), cut)) ++truncFallbackFails;
-        SaveState fb{};
-        SaveHeader fbHdr{};
-        const SlotReadResult r =
-            run_cycle_slot_read(slotPath.c_str(), fb, &fbHdr);
-        if (!r.ok || r.source != SlotReadSource::Backup ||
-            fb.simTick != gen1.simTick ||
-            fb.player.inv.slots[0].item != breachItem ||
-            fbHdr.version != kSaveVersion)
-            ++truncFallbackFails;
-    }
-    {
-        std::vector<std::uint8_t> flipped = gen2Bytes;
-        flipped[kSaveHeaderWire + 10u] ^= 0xFFu;
-        if (!write_raw(pMain, flipped.data(), flipped.size())) ++truncFallbackFails;
-        SaveState fb{};
-        SaveHeader fbHdr{};
-        const SlotReadResult r =
-            run_cycle_slot_read(slotPath.c_str(), fb, &fbHdr);
-        if (!r.ok || r.source != SlotReadSource::Backup ||
-            r.primaryError != SaveError::BadChecksum ||
-            fb.simTick != gen1.simTick || fbHdr.version != kSaveVersion)
-            ++truncFallbackFails;
-    }
-    {
-        fs::remove(pMain, ec);
-        SaveState fb{};
-        SaveHeader fbHdr{};
-        const SlotReadResult r =
-            run_cycle_slot_read(slotPath.c_str(), fb, &fbHdr);
-        if (!r.ok || r.source != SlotReadSource::Backup || !r.primaryMissing ||
-            fb.simTick != gen1.simTick || fbHdr.version != kSaveVersion)
-            ++truncFallbackFails;
-    }
-    CHECK(truncFallbackFails == 0);
-
-    CHECK(run_cycle_slot_repair_primary(slotPath.c_str()));
-    SaveState repairedSt{};
-    SaveHeader repairedHdr{};
-    const SlotReadResult repairedRes =
-        run_cycle_slot_read(slotPath.c_str(), repairedSt, &repairedHdr);
-    CHECK(repairedRes.ok && repairedRes.source == SlotReadSource::Primary &&
-          repairedSt.simTick == gen1.simTick &&
-          repairedSt.player.inv.slots[0].item == breachItem &&
-          repairedHdr.version == kSaveVersion);
-    CHECK(run_cycle_slot_repair_primary(slotPath.c_str()));
-
-    const std::uint8_t junk[8] = {1, 2, 3, 4, 5, 6, 7, 8};
-    (void)write_raw(pMain, junk, sizeof(junk));
-    (void)write_raw(pBak, junk, sizeof(junk));
-    SaveState guardState{};
-    guardState.simTick = 9999ull;
-    SaveHeader guardHdr{};
-    guardHdr.magic = 0x11223344u;
-    const SlotReadResult bothBrokenRes =
-        run_cycle_slot_read(slotPath.c_str(), guardState, &guardHdr);
-    CHECK(!bothBrokenRes.ok && bothBrokenRes.source == SlotReadSource::None);
-    CHECK(guardState.simTick == 9999ull && guardHdr.magic == 0x11223344u);
-    CHECK(!run_cycle_slot_repair_primary(slotPath.c_str()));
-
-    RunCycleState rc{};
-    run_cycle_init(rc, false);
-    CHECK(run_cycle_start_new(rc, 6, 100ull, slotPath.c_str()) &&
-          run_cycle_flush_autosave(rc, gen1, slotPath.c_str()));
-    CHECK(run_cycle_request_autosave(rc, AutosaveTrigger::LiftArrival, 4, 200ull) &&
-          run_cycle_flush_autosave(rc, gen2, slotPath.c_str()));
-    CHECK(run_cycle_on_death(rc, 250ull) && rc.phase == RunPhase::RunOver &&
-          run_cycle_can_continue(rc));
-
-    (void)write_raw(pMain, junk, sizeof(junk));
-    SaveState contSt{};
-    SlotReadResult contRes{};
-    SaveHeader contHdr{};
-    CHECK(run_cycle_continue(rc, slotPath.c_str(), contSt, &contRes, &contHdr));
-    CHECK(contRes.ok && contRes.source == SlotReadSource::Backup &&
-          rc.phase == RunPhase::Playing &&
-          rc.activeFloor == gen1.player.floorNumber &&
-          contSt.simTick == gen1.simTick && contHdr.version == kSaveVersion);
-}
-
 } // namespace saveload_test
 
 static void test_saveload_all() {
@@ -3518,7 +3382,6 @@ static void test_saveload_all() {
     saveload_test::fuzz_corruption_and_truncation_gates();
     saveload_test::wave46_schema_and_content_round_trip();
     saveload_test::systematic_byte_fuzz_and_torture();
-    saveload_test::run_cycle_and_bak_recovery_torture();
     saveload_test::rebake_cancel_and_light_bake_cancel_gates();
     saveload_test::floor_records_survive_a_restart();
     saveload_test::corpse_keeps_its_height_across_a_revisit();
