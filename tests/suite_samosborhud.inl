@@ -308,7 +308,26 @@ static void test_samosborhud_all() {
         CHECK(slowPeaks <= 26u);
         CHECK(fastPeaks >= 19u);
         CHECK(fastPeaks <= 21u);
-        CHECK(fastPeaks > slowPeaks * 3u / 4u);   // 4x the rate over 1/5 of the window
+        CHECK(fastPeaks > slowPeaks * 3u / 4u);
+
+        const SamosborScheduleSample midWave =
+            samosbor_sample_at(0x5A303B0Du, -50, kSamosborSlotTicks);
+        SamosborState arrived;
+        samosbor_sync_floor(arrived, 0x5A303B0Du, -50,
+                            midWave.activeStartTick + 10ull);
+        const SamosborAlarm arrivedImpact = samosbor_alarm(arrived);
+        CHECK(arrivedImpact.on);
+        CHECK(arrivedImpact.beat == static_cast<std::uint8_t>(SamosborBeat::Impact));
+        samosbor_sync_floor(arrived, 0x5A303B0Du, -50,
+                            midWave.sealTick + 10ull);
+        const SamosborAlarm arrivedSeal = samosbor_alarm(arrived);
+        CHECK(arrivedSeal.on);
+        CHECK(arrivedSeal.beat == static_cast<std::uint8_t>(SamosborBeat::Seal));
+        samosbor_sync_floor(arrived, 0x5A303B0Du, -50,
+                            midWave.activeEndTick + 10ull);
+        const SamosborAlarm arrivedClear = samosbor_alarm(arrived);
+        CHECK(arrivedClear.on);
+        CHECK(arrivedClear.beat == static_cast<std::uint8_t>(SamosborBeat::Clear));
     }
 
     { // ---- test_samosborhud_variant_prose_is_paired --------------------------

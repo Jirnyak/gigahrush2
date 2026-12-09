@@ -9,6 +9,7 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/body_pose.h"
+#include "game/combat.h"
 #include "game/room.h"
 #include "game/room_supply.h"
 #include "game/wander.h"
@@ -430,6 +431,19 @@ std::uint32_t count_layer_fog_mobs(const Registry& reg, LayerId layer) {
     for (auto e : view)
         if (view.get<const Transform>(e).layer == layer) ++n;
     return n;
+}
+
+ThreatCensus samosbor_census(const Registry& reg, LayerId layer, vec3 around,
+                             const MacroGrid* grid) {
+    ThreatCensus out;
+    auto view = reg.view<const MobRef, const Transform>();
+    for (auto e : view) {
+        if (reg.any_of<Dead, Corpse>(e)) continue;
+        const Transform& tr = view.get<const Transform>(e);
+        if (tr.layer != layer) continue;
+        samosbor_census_add(out, around, tr.pos, grid);
+    }
+    return out;
 }
 
 FogTickReport samosbor_fog_tick_at(Registry& reg, const World& world,

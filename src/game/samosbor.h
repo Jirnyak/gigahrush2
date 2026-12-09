@@ -11,7 +11,6 @@
 #include "game/anomaly_table.h"
 #include "game/mob_table.h"
 #include "game/room.h"
-#include "world/level_stack.h"
 #include "world/types.h"
 
 namespace giga {
@@ -21,8 +20,6 @@ class World;
 } // namespace giga
 
 namespace giga::game {
-
-class NpcPool;
 
 inline constexpr std::uint32_t kSamosborDurationAtSurfaceMs = 30u * 1000u;
 inline constexpr std::uint32_t kSamosborDurationAtDepthMs = 15u * 60u * 1000u;
@@ -213,21 +210,35 @@ bool body_is_sheltered(const World& w, const FloorRooms& rooms,
                        std::span<const std::uint32_t> liftPortals,
                        SamosborDoorClosedFn doorClosed, const vec3& pos);
 
+struct SamosborSealTarget {
+    Entity entity = entt::null;
+    vec3 pos{0.0f, 0.0f, 0.0f};
+};
+
+using SamosborSealHitFn = void (*)(Entity target, std::int16_t hpDamage,
+                                   std::int16_t psiDamage, void* user);
+
 struct SamosborSealReport {
     std::uint32_t tested = 0;
     std::uint32_t sheltered = 0;
     std::uint32_t hit = 0;
-    std::int16_t cameraDamage = 0;
 };
 
-SamosborSealReport samosbor_apply_seal(Registry& reg, NpcPool& pool,
-                                       const World& world,
-                                       const FloorRooms& rooms,
-                                       std::span<const MaskGroup> doors,
-                                       std::span<const std::uint32_t> liftPortals,
-                                       SamosborDoorClosedFn doorClosed,
-                                       LayerId layer, SamosborVariant variant,
-                                       std::uint64_t simTick);
+bool samosbor_seal_body(const World& world, const FloorRooms& rooms,
+                        std::span<const MaskGroup> doors,
+                        std::span<const std::uint32_t> liftPortals,
+                        SamosborDoorClosedFn doorClosed, const vec3& pos,
+                        SamosborVariant variant, SamosborSealReport& rep,
+                        SamosborSealHitFn onHit, Entity target = entt::null,
+                        void* onHitUser = nullptr);
+
+SamosborSealReport samosbor_apply_seal(
+    const World& world, const FloorRooms& rooms,
+    std::span<const MaskGroup> doors,
+    std::span<const std::uint32_t> liftPortals,
+    SamosborDoorClosedFn doorClosed,
+    std::span<const SamosborSealTarget> targets, SamosborVariant variant,
+    SamosborSealHitFn onHit, void* onHitUser = nullptr);
 
 inline constexpr std::uint8_t kThreatPressureMin = 3;
 inline constexpr std::uint8_t kThreatPressureMax = 7;
@@ -256,8 +267,11 @@ std::uint8_t samosbor_threat_headroom(const ThreatCensus& census, bool highRisk)
 std::uint8_t samosbor_threat_target(int floorZ, SamosborVariant variant,
                                     bool highRisk);
 
-ThreatCensus samosbor_census(const Registry& reg, LayerId layer, vec3 around,
-                             const MacroGrid* grid = nullptr);
+void samosbor_census_add(ThreatCensus& out, vec3 around, vec3 target,
+                         const MacroGrid* grid = nullptr);
+
+ThreatCensus samosbor_census_points(std::span<const vec3> targets, vec3 around,
+                                    const MacroGrid* grid = nullptr);
 
 bool samosbor_allows_kind(const MobDef& def, std::uint16_t samosborCount);
 

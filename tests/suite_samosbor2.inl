@@ -603,31 +603,134 @@ static void test_samosbor2_all() {
         CHECK(!body_is_sheltered(w, rooms, doors, {}, &door_closed, insidePlain));
 
         const NpcId residentId = pool.spawn();
+        const NpcId camId = pool.spawn();
         CHECK(residentId != kInvalidNpc);
+        CHECK(camId != kInvalidNpc);
         pool.hp(residentId) = 100;
-        const Entity e = embody(reg, pool, residentId, layer);
-        CHECK(e != entt::null);
-        reg.get<Transform>(e).pos = insideHerm;
-        const std::int16_t hpBefore = pool.hp(residentId);
+        pool.max_hp(residentId) = 100;
+        pool.hp(camId) = 100;
+        pool.max_hp(camId) = 100;
+        const Entity resE = embody(reg, pool, residentId, layer);
+        const Entity camE = embody_as_player(reg, pool, camId, layer);
+        CHECK(resE != entt::null);
+        CHECK(camE != entt::null);
+        CHECK(reg.all_of<CameraTag>(camE));
+        CHECK(!reg.all_of<CameraTag>(resE));
+        reg.get<Transform>(resE).pos = insideHerm;
+        reg.get<Transform>(camE).pos = insideHerm;
+        reg.get<RpgStats>(resE).psi = 50u;
+        reg.get<RpgStats>(camE).psi = 50u;
 
+        const Entity mobE = reg.create();
+        Transform mobTr;
+        mobTr.pos = insideHerm;
+        mobTr.layer = layer;
+        reg.emplace<Transform>(mobE, mobTr);
+        reg.emplace<MobRef>(mobE, MobRef{0, 1, 100, 100});
+
+        struct SealTestCtx {
+            Registry* reg;
+            NpcPool* pool;
+            const World* world;
+            std::uint64_t tick;
+        };
+        auto hit_fn = [](Entity target, std::int16_t hpDmg, std::int16_t psiDmg,
+                         void* user) {
+            auto* ctx = static_cast<SealTestCtx*>(user);
+            const DamageResult dr = apply_damage(
+                *ctx->reg, *ctx->pool, target, hpDmg, DamageChannel::Kinetic,
+                kWorldActor, &ctx->world->grid(), nullptr,
+                &ctx->world->gravity(), 0u, nullptr, ctx->tick);
+            if (dr.hit && psiDmg > 0) {
+                if (auto* rpg = ctx->reg->try_get<RpgStats>(target)) {
+                    const std::uint16_t loss = static_cast<std::uint16_t>(psiDmg);
+                    rpg->psi = rpg->psi > loss
+                                   ? static_cast<std::uint16_t>(rpg->psi - loss)
+                                   : 0u;
+                }
+            }
+        };
+
+        const SamosborSealTarget targets[3] = {
+            {resE, reg.get<Transform>(resE).pos},
+            {camE, reg.get<Transform>(camE).pos},
+            {mobE, reg.get<Transform>(mobE).pos},
+        };
+        SealTestCtx safeCtx{&reg, &pool, &w, 100ull};
         const SamosborSealReport safeRep = samosbor_apply_seal(
-            reg, pool, w, rooms, doors, {}, &door_closed, layer,
-            SamosborVariant::Classic, 100ull);
-        CHECK(safeRep.tested == 1u);
-        CHECK(safeRep.sheltered == 1u);
+            w, rooms, doors, {}, &door_closed, targets,
+            SamosborVariant::Classic, hit_fn, &safeCtx);
+        CHECK(safeRep.tested == 3u);
+        CHECK(safeRep.sheltered == 3u);
         CHECK(safeRep.hit == 0u);
+        CHECK(pool.hp(residentId) == 100);
+        CHECK(pool.hp(camId) == 100);
+        CHECK(reg.get<MobRef>(mobE).hp == 100);
 
         door_open(w, door, dirty);
         CHECK(!door_closed(w, door));
         CHECK(!room_hermetic_sealed(w, rooms, doors, &door_closed, hermId));
         CHECK(!body_is_sheltered(w, rooms, doors, {}, &door_closed, insideHerm));
 
+        SealTestCtx hitCtx{&reg, &pool, &w, 101ull};
         const SamosborSealReport hitRep = samosbor_apply_seal(
-            reg, pool, w, rooms, doors, {}, &door_closed, layer,
-            SamosborVariant::Classic, 101ull);
-        CHECK(hitRep.tested == 1u);
+            w, rooms, doors, {}, &door_closed, targets,
+            SamosborVariant::Classic, hit_fn, &hitCtx);
+        CHECK(hitRep.tested == 3u);
         CHECK(hitRep.sheltered == 0u);
-        CHECK(hitRep.hit == 1u);
-        CHECK(pool.hp(residentId) < hpBefore);
+        CHECK(hitRep.hit == 3u);
+        CHECK(pool.hp(residentId) < 100);
+        CHECK(pool.hp(camId) == pool.hp(residentId));
+        CHECK(reg.get<RpgStats>(resE).psi < 50u);
+        CHECK(reg.get<RpgStats>(camE).psi == reg.get<RpgStats>(resE).psi);
+        CHECK(reg.get<MobRef>(mobE).hp < 100);
+
+        MaskGroup shieldVol;
+        shieldVol.props = kMaskShield;
+        shieldVol.cells.push_back(MaskCell{
+            static_cast<std::uint32_t>(macro_index(40, 22, kTestGroundZ)),
+            full});
+        w.masks().clear_all();
+        stamp_lift_protection(w);
+        w.masks().groups.push_back(shieldVol);
+        w.masks().rebuild_shield_cache();
+        CHECK(body_is_sheltered(w, rooms, doors, {}, &door_closed,
+                                ground_pos(40, 22)));
+        CHECK(!body_is_sheltered(w, rooms, doors, {}, &door_closed,
+                                 ground_pos(42, 22)));
+
+        std::uint8_t hcx = 0;
+        std::uint8_t hcy = 0;
+        fast_hub_cell(0, hcx, hcy);
+        MaskGroup liftDoor;
+        liftDoor.props = kMaskDoor;
+        liftDoor.mat = kMatDoorSteel;
+        liftDoor.mechanism = 1u;
+        liftDoor.cells.push_back(MaskCell{
+            static_cast<std::uint32_t>(
+                macro_index(wrap_macro(static_cast<int>(hcx) + 1), hcy,
+                            kTestGroundZ)),
+            full});
+        liftDoor.cells.push_back(MaskCell{
+            static_cast<std::uint32_t>(
+                macro_index(wrap_macro(static_cast<int>(hcx) + 1), hcy,
+                            kTestGroundZ + 1)),
+            full});
+        const std::uint32_t liftPortals[1] = {0u};
+        const std::span<const MaskGroup> liftDoors(&liftDoor, 1);
+        const vec3 liftLow = ground_pos(hcx, hcy);
+        const vec3 liftHigh{liftLow.x, liftLow.y, liftLow.z + kCellSize};
+        CHECK(!body_is_sheltered(w, rooms, liftDoors, liftPortals, &door_closed,
+                                 liftLow));
+        CHECK(!body_is_sheltered(w, rooms, liftDoors, liftPortals, &door_closed,
+                                 liftHigh));
+        CHECK(door_close(w, liftDoor, reg, layer, dirty));
+        CHECK(body_is_sheltered(w, rooms, liftDoors, liftPortals, &door_closed,
+                                liftLow));
+        CHECK(body_is_sheltered(w, rooms, liftDoors, liftPortals, &door_closed,
+                                liftHigh));
+        door_open(w, liftDoor, dirty);
+        CHECK(!body_is_sheltered(w, rooms, liftDoors, liftPortals, &door_closed,
+                                 liftLow));
     }
 }

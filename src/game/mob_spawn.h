@@ -112,4 +112,7 @@ std::uint32_t despawn_layer_fog_mobs(Registry& reg, LayerId layer);
 // How many fog-spawned mobs are live on a layer (HUD / tests).
 std::uint32_t count_layer_fog_mobs(const Registry& reg, LayerId layer);
 
+ThreatCensus samosbor_census(const Registry& reg, LayerId layer, vec3 around,
+                             const MacroGrid* grid = nullptr);
+
 } // namespace giga::game
