@@ -9,18 +9,18 @@
 
 | # | разрыв | адрес | статус на `origin/main` |
 |---|---|---|---|
-| 1 | ~~жители рождаются БЕЗ оружия (`build_pocket_catalog`)~~ | `population.cpp` `pocket_fill` | **ЗАКРЫТО (Л1 / З1в-3)**: `build_pocket_catalog` снесён, карманы идут через `pocket_fill@src/game/population.cpp:79` + `loot_roll` |
+| 1 | ~~жители рождаются БЕЗ оружия (`build_pocket_catalog`)~~ | `population.cpp` `pocket_fill` | **ЗАКРЫТО (Л1 / З1в-3)**: `build_pocket_catalog` снесён, карманы идут через `pocket_fill@src/game/population.cpp` + `loot_roll` |
 | 2 | ~~враг вражды ищется шаром 8 м `kFeudRadius` без зрения~~ | `faction_relations.*` | **ЗАКРЫТО (Д2г / Д2д)**: `kFeudRadius` снесён (`131c3c74`), вражда идёт через маску и зрение (`2994fb81`) |
 | 3 | ~~стреляет 1 тело из 64 по хеш-лицензии `kFeudShare`~~ | `faction_relations.*` | **ЗАКРЫТО (Д2г)**: `kFeudShare` снесён; `kHuntShare` мобов снесён с `hunt.*` (`0e58c767`) |
 | 4 | ~~выстрел вражды — ВТОРАЯ реализация (`rdef`)~~ | `faction_relations.cpp` | **ЗАКРЫТО (Д2в/Д2г)**: жители стреляют через `ai_fight_step` + `ranged_step` |
-| 5 | ~~`IntentCombat` своего действия не имеет; ранг ниже дела~~ | `ai_fight_step@src/game/ai.cpp` | **ЗАКРЫТО (Д2в)**: `ai_fight_step@src/game/ai.cpp:831` и `SteerRank::Fight` старше дела и наряда |
+| 5 | ~~`IntentCombat` своего действия не имеет; ранг ниже дела~~ | `ai_fight_step@src/game/ai.cpp` | **ЗАКРЫТО (Д2в)**: `ai_fight_step@src/game/ai.cpp` и `SteerRank::Fight` старше дела и наряда |
 | 5б | ~~труп оставался «врагом» в восприятии~~ | `perceive.cpp` | **ЗАКРЫТО (`a0b47d09`)** |
 | 5в | ~~взгляд NPC без вертикали (`kEyeLiftM`)~~ | `look_step@game/look.h` | **ЗАКРЫТО (Ш2б)**: заявка `Aim`, единый глаз `body_eye` |
-| 5г | мобий выстрел — вторая реализация без патронов, разброса, шума и линии огня; `CameraTag` приоритетен | `mob_attack_step@src/game/combat.cpp:461` | **ЖИВО** (ждёт Ш6 / Д4) |
+| 5г | мобий выстрел — вторая реализация без патронов, разброса, шума и линии огня; `CameraTag` приоритетен | `mob_attack_step@src/game/combat.cpp` | **ЖИВО** (ждёт Ш6 / Д4) |
 | 5д | ~~падение пули — по классу стрелка (`kProjGravity` / `kGunGravityPct`); `playerStatus` снесён~~ | `src/game/combat.cpp:1176`, `data/weapons_ranged.csv:2-31` | **ЗАКРЫТО (№15)**: `kProjGravity`/`kGunGravityPct` снесены (`combat.cpp:1176` берёт `gravity().at(tr.pos)`), `proj_speed_mps` в СИ (`16..1200` м/с) |
 | Г7 | ~~магазины `weapons_ranged.csv` (`magazine = 1` у скорострелок/дробовика/гвоздомёта)~~ | `data/weapons_ranged.csv:8,12,20,27` | **ЗАКРЫТО**: `ppsh=35` (`:8`), `machinegun=50` (`:12`), `shotgun=2` (`:20`), `nailgun=16` (`:27`) |
 | 6 | у кромки бездны блейма тела не живут: зоны объявлены только в лобби | `src/game/floors/blame/blame_gen.cpp:558-574` | **ЖИВО** (объявлено только `kRoomTagHermetic`, ждёт Ш5) |
-| 7 | предмет в руке не рисуется; в мире — одинаковый жёлтый куб | `kPickupHalf@src/game/loot.cpp:27` | **ЧАСТИЧНО**: `BodyPass` снесён в `bodies.md`, `kPickupHalf` ещё **ЖИВ** (ждёт П1 в `items-as-props.md`) |
+| 7 | ~~предмет в мире — одинаковый жёлтый куб (`kPickupHalf`);~~ предмет в руке ещё не рисуется | `spawn_prop_body@src/game/prop_system.h` | **ЧАСТИЧНО**: `BodyPass` снесён в `bodies.md`, `kPickupHalf` снесён в П1а 2026-12-09 (вещи на полу — модели пропов); вещь в руке ждёт П2 в `items-as-props.md` |
 
 ## 1. Ядро не трогаем — на нём и строим
 
@@ -52,7 +52,7 @@
 - шары мимо зрения: ~~`kFeudRadius` снесён 2026-12-05 (Д2г)~~; ~~`kHuntRadius` мобов~~ — снесён с `hunt.*` (`0e58c767`) → цель берётся из ОДНОГО
   прохода восприятия. Примитив под ними (`CellBins`, поиск соседей) остаётся;
 - ~~пол урона `kFeudMinHpPct` (S25.7, «костыль»)~~ — снесён 2026-12-05 (Д2г);
-- ~~запрет оружия при рождении → снаряжение данными~~ — **СДЕЛАНО (Л1 / З1в-3)** (`pocket_fill@src/game/population.cpp:79`);
+- ~~запрет оружия при рождении → снаряжение данными~~ — **СДЕЛАНО (Л1 / З1в-3)** (`pocket_fill@src/game/population.cpp`);
 - ~~приоритет носителя камеры в попадании снаряда и добыче моба~~ — **СНЕСЁН**: добыча моба — с `hunt.*`
   (`0e58c767`), попадание снаряда — 2026-12-08 (`projectile_step` судит тело камеры в общих бинах:
   берёт ближайшее к линии). Жив бросок только у носителя камеры (`player_throw_step`) — линия В, М3(д).
@@ -115,16 +115,16 @@
 
 0. **Труп вне восприятия** — **ИСПОЛНЕНО (`a0b47d09`)**. Остаток (новый враг в `Senses` — немедленный ре-план) решается в сумме S13.
 1. **Ш2 — дверь рук тела (`ranged_step@src/game/combat.cpp`) — ИСПОЛНЕНО** *(проверено 2026-12-06: `kProjGravity`/`kGunGravityPct` снесены, снаряд падает по `gravity().at(tr.pos)` в `src/game/combat.cpp:1176`, `proj_speed_mps` в `data/weapons_ranged.csv:2-31` в СИ `16..1200` м/с; **Г7** по магазинам закрыт: `ppsh=35` (`:8`), `machinegun=50` (`:12`), `shotgun=2` (`:20`), `nailgun=16` (`:27`)).*
-2. **Ш2б — заявка прицела `Aim` — ИСПОЛНЕНО 2026-12-02 + ранг боя в Д2в.** Глаз один — `body_eye@src/game/embody.h` (`kEyeLiftM` снесён), заявка `Aim@src/game/look.h`, ранг боя `SteerRank::Fight` выше дела и наряда (`ai_fight_step@src/game/ai.cpp:831`). Остаток: ветка `CameraTag` в `look.h:75`.
+2. **Ш2б — заявка прицела `Aim` — ИСПОЛНЕНО 2026-12-02 + ранг боя в Д2в.** Глаз один — `body_eye@src/game/body_frame.h` (`kEyeLiftM` снесён), заявка `Aim@src/game/look.h`, ранг боя `SteerRank::Fight` выше дела и наряда (`ai_fight_step@src/game/ai.cpp`). Остаток: ветка `CameraTag` в `look.h:75`.
 3. **Ш5 (ОТКРЫТ) — тела у кромки блейма** (контент модуля `src/game/floors/blame/blame_gen.cpp`: зоны на карнизах и пастях).
 4. **Ш1 + Ш3 — ЧАСТИЧНО ИСПОЛНЕНО (Л1 ✓, Д2а–Д2д ✓; в работе сумма S13):**
-   - снаряжение данными (`pocket_fill@src/game/population.cpp:79`, `loot_profiles.csv`, Л1–Л3 ✓);
-   - бой жителей (`ai_fight_step@src/game/ai.cpp:831` Д2в, `loaded_gun` Д2б, `swing_step` Д2г `131c3c74`, маска вражды + обидчик в `Senses` Д2д `2994fb81`/`f8fd1bc9`);
+   - снаряжение данными (`pocket_fill@src/game/population.cpp`, `loot_profiles.csv`, Л1–Л3 ✓);
+   - бой жителей (`ai_fight_step@src/game/ai.cpp` Д2в, `loaded_gun` Д2б, `swing_step` Д2г `131c3c74`, маска вражды + обидчик в `Senses` Д2д `2994fb81`/`f8fd1bc9`);
    - **остаток (в работе линии Б, `e15e99ce`):** сведение боя и бегства в одну сумму S13 (шаг 1 `body_demand@src/game/demand.h` ✓ `aeedf7d8`, шаг 2 снос 8 мёртвых полей `Perception` и `rhythm` ✓ `0ce6d1ac`, шаги 3–5 открыты).
 5. **Ш4 (ОТКРЫТ) —** накопитель обнаружения и память «где был / где стоял» в `Senses`
    (без новых таймеров, S22.7); слоты давления — если замер покажет нужду;
    выбор K лучших без состояния (по d², id), а не захват/отдача.
-6. **Ш6 (ЧАСТИЧНО: ближний бой жителей и снос `faction_feud_step`/`kFeudShare`/`kFeudMinHpPct` — ИСПОЛНЕНЫ Д2г `131c3c74`; остаток ОТКРЫТ) — мобы через ту же дверь** (`mob_attack_step@src/game/combat.cpp:461` на `weapons_ranged.csv` колонкой `mobs.csv` и линию огня), ~~снос приоритета `CameraTag` в попадании и добыче~~ (исполнено, см. §3), бросок и пси — рядами той же двери; ~~`kHuntShare`, `kHuntRadius`~~ сняты с `hunt.*` (`0e58c767`).
+6. **Ш6 (ЧАСТИЧНО: ближний бой жителей и снос `faction_feud_step`/`kFeudShare`/`kFeudMinHpPct` — ИСПОЛНЕНЫ Д2г `131c3c74`; остаток ОТКРЫТ) — мобы через ту же дверь** (`mob_attack_step@src/game/combat.cpp` на `weapons_ranged.csv` колонкой `mobs.csv` и линию огня), ~~снос приоритета `CameraTag` в попадании и добыче~~ (исполнено, см. §3), бросок и пси — рядами той же двери; ~~`kHuntShare`, `kHuntRadius`~~ сняты с `hunt.*` (`0e58c767`).
 7. **Ш7 (ОТКРЫТ) — S31** атомы, после S28.7.
 8. **П1–П2 параллельно** (гнёзда номером) — чертёж и вопросы владельцу:
    [items-as-props.md](items-as-props.md) (2026-11-30).
@@ -169,9 +169,9 @@
    ящики, торговля; «патронов нет» — спрос в сумме решения.
 
 **Шаги (сверено с `origin/main` `fa064760`):**
-- **Л1 ✓** — ядро `loot_roll@src/game/loot_roll.h` + профили `loot_profiles.csv` + карманы `pocket_fill@src/game/population.cpp:79`.
+- **Л1 ✓** — ядро `loot_roll@src/game/loot_roll.h` + профили `loot_profiles.csv` + карманы `pocket_fill@src/game/population.cpp`.
 - **Л2 ✓** — ящики и лут мобов через ядро (`crate_fill@src/game/floor_crates.h`, `loot_by_profile`, З1в-3 шаг 2 ✓); дубли `roll_in_room`, `drop_mob_loot`, `kMobLootTable` снесены.
-- **Л3 ✓** — честная экипировка (`ai_equip_step@src/game/ai.cpp:772` проверяет `gun_loaded`).
+- **Л3 ✓** — честная экипировка (`ai_equip_step@src/game/ai.cpp` проверяет `gun_loaded`).
 - **Л4 (ОТКРЫТ, З12)** — пополнение оффлайн в `macro_sim`.
 
 ## 5г. СТРОКА ЗАПИСИ ПУЛА — КАК В A-LIFE (владелец 2026-11-30)

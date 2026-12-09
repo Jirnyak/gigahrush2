@@ -1,7 +1,9 @@
 # Планы — порядок и зависимости
 
-> **АКТУАЛЬНЫЕ ЖИВЫЕ ПЛАНЫ НА 2026-12-02 (HEAD `2e74f407`, ctest 13/13, `game_test` 252166, `medium_test` 3126)**
+> **АКТУАЛЬНЫЕ ЖИВЫЕ ПЛАНЫ (сверено по `HEAD 7f83af17`, 2026-12-09; живая очередь и статусы — в [core-closure](core-closure.md) и [NEXT_SESSION.md](../../NEXT_SESSION.md))**
 > Сводная панель прогресса, 11 находок «ЦЕННОЕ», живой воркфлоу и дорожная карта до EA: [MASTER_PLAN_INDEX_AND_WORKFLOW](../../Docs/MASTER_PLAN_INDEX_AND_WORKFLOW.md).
+> **Пост-ядровые библии дальнего горизонта (`0.2–1.0+`, в `Docs/`, не трекер статусов):**
+> [Акустика](../../Docs/FUTURE_PLAN_ACOUSTIC_WORLD_SOUND_FIELD_AND_HORROR_AUDIO.md) · [Биомеханика и бой](../../Docs/FUTURE_PLAN_BIOMECHANICS_TRAUMA_HANDS_AND_TACTICAL_COMBAT.md) · [Кооп](../../Docs/FUTURE_PLAN_COOP_LISTEN_SERVER_AND_NETCODE.md) · [Гравитация и Блейм](../../Docs/FUTURE_PLAN_GRAVITY_TORUS_ANOMALIES_AND_BLAME_ARCHITECTURE.md) · [Инфраструктура и сети](../../Docs/FUTURE_PLAN_INFRASTRUCTURE_POWER_ENGINEERING_AND_SHELTER.md) · [Речь и макросим](../../Docs/FUTURE_PLAN_LIVING_SPEECH_HISTORY_AND_MACROSIM_WORLD.md) · [Моды, локаль и 1.0](../../Docs/FUTURE_PLAN_MODDING_WORKSHOP_LOCALE_AND_1_0.md).
 
 > ## 00. БАЗИС ЯДРА — ЗАМЫКАНИЕ ФОРМ — [core-closure](core-closure.md) (CANON S34, владелец 2026-12-02)
 >
@@ -78,13 +80,33 @@
 > видит. Осталось: Ш2 угроза в спросе, Ш3 враг и «прочь» кандидатами суммы, Ш4б моб на той
 > же сумме и руке, Ш5 читатели интентов на ярлык.
 
-> ## 6. ДЕЙСТВИЕ → ЭФФЕКТ — [effects](effects.md) (CANON S29, 2026-11-28)
+> ## 6. ДЕЙСТВИЕ → ЭФФЕКТ — [effects](effects.md) (CANON S29, 2026-11-28..12-09)
 >
 > Одна система влияния на актора: действие (`actions.csv`) → эффект (`effects.csv`)
 > → источник агностичен (актор, предмет, интерактор, зона, поле). Перепись 10 параллельных
-> систем и шаги Ш1–Ш7 — в плане; Ш1 закроет «статусы только у носителя камеры» (S29.4).
-> **2026-12-02:** способность = строка действия, таблица одна (S29.3 п.7) — перепись и шаги
+> систем и шаги Ш1–Ш7 — в плане; Ш1 (З4) и Ш2 (М3 г1–г2б, лечение + употребление одной дверью) закрыты.
+> **2026-12-02..09:** способность = строка действия, таблица одна (S29.3 п.7) — перепись и шаги
 > Д1–Д6 в том же плане, исполняет линия В (фокус владельца).
+>
+> ## 7. РЕСУРСЫ ТЕЛА — ОДНА СИСТЕМА — [resources](resources.md) (линия В, 2026-12-09)
+>
+> Единая система 7 ресурсов-баров (`quantity.h`: запасы HP, пси, еда, вода, сон; давления моча, кал)
+> с выводом трат и восстановления от смены, уровня, атрибутов и перков. Р1 («потраченное тело
+> выводит», `Needs` 36 → 28 Б, сейв 46) исполнен; дальше Р2.
+>
+> ## 8. ЗВУКОВОЕ ПОЛЕ ЭТАЖА — [sound-field](sound-field.md) (CANON S13.3 / S35 п.6)
+>
+> Единый двухпутевой судья акустики (`SoundField@src/game/sound_field.h`, ступень `L6`, бейк в `RebakeScheduler`):
+> шаги A и B посажены и подключены в `perceive`, `witness` и `AudioSystem`; ЗВ1–ЗВ4 (`sounds.csv`, `sound_cues.csv`,
+> базис 32+16 в колбэке SDL, транскодер WAV) закрыты в `core-closure.md` §00.3 Р4.
+>
+> ## 9. ПРОЧИЕ ЖИВЫЕ ОПОРНЫЕ ПЛАНЫ
+>
+> - [stand-console](stand-console.md) — форма стендов и консоли для приёмки глазами (`--prof`, `--exec`, `--shot`);
+> - [seam-tail](seam-tail.md) — разбор хвоста шва GPU↔CPU автомата сред;
+> - [game-vision](game-vision.md) — видение ГигаХруща 2 со слов владельца;
+> - [release-roadmap](release-roadmap.md) и [steam-readiness](steam-readiness.md) — дорожная карта релиза и готовность к Steam;
+> - [two-hands](two-hands.md), [big-judge](big-judge.md), [neon-topology](neon-topology.md) — профильные чертежи рук, судьи связности и светящейся топологии.
 
 ---
 
@@ -643,7 +665,7 @@ verlet-merge этап 2 ──┬──> caps-to-canon шаг 2 (корнево�
 medium-system (S16) ──> самосбор-программа; забирает fluid.cpp, gas_sim.comp,
                         carve-выход; попутно вычищает мёртвый долг dirtyGen
 
-time-watch остаток (щиток) — не ждёт ничего; чинит потерю PowerGridState в сейве
+time-watch остаток (щиток) — не ждёт ничего; (истор.: бывший PowerGridState снесён и заменён на NetworkField / data/networks.csv)
 новый класс хитчей (render-секция) — не ждёт ничего; владелец платит сейчас
 ```
 
