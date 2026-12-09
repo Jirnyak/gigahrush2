@@ -1,0 +1,61 @@
+# ЯЗЫК МОДУЛЯ АНОМАЛИИ — ЗАКРЫТЫЙ СПИСОК СЛОВ ОКНА (CANON S35 п.4, СБ5).
+#
+# Слово — имя, объявленное с нулевого отступа (функция, тип, константа) в игровом
+# заголовке, видимом модулю через src/game/anomaly_window.h (транзитивно).
+# Субстрат (world/, core/, ecs/) списком не судится; CameraTag, Controller, save и
+# FactionRelations в окно не входят и модулю аномалии недоступны.
+#
+# Формат: слово, после `#` — потребитель или группа.
+
+# --- game/anomaly_window.h
+AnomalyContext                   # anomaly_runner
+AnomalyDoorClosedFn              # anomaly_runner
+AnomalyHitReport                 # anomaly_runner
+anomaly_apply_effect_in_radius   # anomaly_runner
+anomaly_atom_shielded            # anomaly_runner
+anomaly_carve_atom               # anomaly_runner
+anomaly_cell_shielded            # anomaly_runner
+anomaly_damage_bodies_in_radius  # anomaly_runner
+anomaly_emit_noise               # anomaly_runner
+anomaly_gravity_frame            # anomaly_runner
+anomaly_gravity_shift            # anomaly_runner
+anomaly_pos_sheltered            # anomaly_runner
+anomaly_sim_time                 # anomaly_runner
+anomaly_spawn_mob                # anomaly_runner
+anomaly_stamp_atom               # anomaly_runner
+anomaly_stamp_sphere             # anomaly_runner
+anomaly_wrap_delta               # anomaly_runner
+anomaly_wrap_pos                 # anomaly_runner
+
+# --- game/anomaly_table.h
+SamosborVariant                  # anomaly_window
+SamosborVariantDef               # anomaly_window
+kSamosborVariantCount            # anomaly_window
+
+# --- game/damage_channel.h
+DamageChannel                    # anomaly_runner
+
+# --- game/effect_table.h
+EffectId                         # anomaly_window
+kNoEffect                        # anomaly_window
+
+# --- game/geom_writer.h
+GeomWriteStats                   # anomaly_runner
+GeomWriter                       # anomaly_runner
+
+# --- game/mob_kind.h
+MobKind                          # anomaly_window
+
+# --- game/noise.h
+NoiseField                       # anomaly_runner
+NoiseProfile                     # anomaly_window
+kNoiseAnonActor                  # anomaly_runner
+
+# --- game/room.h
+FloorRooms                       # anomaly_window
+RoomId                           # anomaly_window
+kNoRoom                          # anomaly_window
+kRoomTagHermetic                 # anomaly_window
+
+# --- game/sound_table.h
+SoundRow                         # anomaly_runner
