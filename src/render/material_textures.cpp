@@ -5,6 +5,7 @@
 
 #include <SDL3/SDL_filesystem.h>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -89,6 +90,29 @@ static_assert(kAlbedoMips == 12,
               "a different count means the pack changed and every level offset in "
               "data/textures/README.md with it");
 
+inline constexpr VkDeviceSize kLowVramBytes =
+    VkDeviceSize{4} * 1024u * 1024u * 1024u;
+
+std::uint32_t choose_mip_skip(const VulkanDevice& dev, bool* fromEnv) {
+    if (fromEnv) *fromEnv = false;
+    const std::string env = get_env_utf8("GIGA_TEX_MIP_SKIP");
+    if (!env.empty()) {
+        char* end = nullptr;
+        const unsigned long parsed = std::strtoul(env.c_str(), &end, 10);
+        if (env[0] >= '0' && env[0] <= '9' && end != env.c_str() && *end == '\0') {
+            if (fromEnv) *fromEnv = true;
+            const std::uint32_t cap = kAlbedoMips > 1u ? kAlbedoMips - 1u : 0u;
+            return parsed > cap ? cap : static_cast<std::uint32_t>(parsed);
+        }
+        std::fprintf(stderr,
+                     "[cube] WARN: ignoring invalid GIGA_TEX_MIP_SKIP='%s'\n",
+                     env.c_str());
+    }
+    const DeviceLocalBudget b = device_local_budget(dev);
+    if (b.limit > 0 && b.limit <= kLowVramBytes) return 1u;
+    return 0u;
+}
+
 std::string join(const std::string& a, const char* b) {
     if (a.empty()) return b;
     if (a.back() == '/' || a.back() == '\\') return a + b;
@@ -121,9 +145,25 @@ void MaterialTextures::load_material_textures(const std::string& dirStr) {
     if constexpr (kTextureSetCount == 0) return;
     const std::uint32_t rows = static_cast<std::uint32_t>(kTextureSetCount);
 
-    if (!albedo_.init(*dev_, rows, kAlbedoDim, kAlbedoDim, kAlbedoMips, false) ||
-        !normal_.init(*dev_, rows, kAlbedoDim, kAlbedoDim, kAlbedoMips, true) ||
-        !roughness_.init(*dev_, rows, kAlbedoDim, kAlbedoDim, kAlbedoMips, true)) {
+    bool skipFromEnv = false;
+    std::uint32_t mipSkip = choose_mip_skip(*dev_, &skipFromEnv);
+    auto init_arrays = [&](std::uint32_t skip) -> bool {
+        if (albedo_.init(*dev_, rows, kAlbedoDim, kAlbedoDim, kAlbedoMips, false, skip) &&
+            normal_.init(*dev_, rows, kAlbedoDim, kAlbedoDim, kAlbedoMips, true, skip) &&
+            roughness_.init(*dev_, rows, kAlbedoDim, kAlbedoDim, kAlbedoMips, true, skip))
+            return true;
+        drop_arrays();
+        return false;
+    };
+    bool ok = init_arrays(mipSkip);
+    if (!ok && !skipFromEnv && mipSkip == 0u && kAlbedoMips > 1u) {
+        std::fprintf(stderr,
+                     "[cube] WARN: texture array init failed at mipSkip=0 — "
+                     "retrying with mipSkip=1\n");
+        mipSkip = 1u;
+        ok = init_arrays(mipSkip);
+    }
+    if (!ok) {
         std::fprintf(stderr, "[cube] ERROR: texture arrays could not be created — "
                              "the world renders without photographs\n");
         drop_arrays();
@@ -222,10 +262,16 @@ void MaterialTextures::load_material_textures(const std::string& dirStr) {
     vkUpdateDescriptorSets(dev_->device, 3, writes, 0, nullptr);
 
     textured_ = albedo_.ready();
-    std::fprintf(stderr, "[cube] texture catalog: %u rows, %u/%u/%u layers "
-                         "albedo/normal/roughness\n",
+    const double totalMiB =
+        static_cast<double>(albedo_.device_bytes() + normal_.device_bytes() +
+                            roughness_.device_bytes()) /
+        (1024.0 * 1024.0);
+    std::fprintf(stderr,
+                 "[cube] texture catalog: %u rows, %u/%u/%u layers "
+                 "albedo/normal/roughness (%ux%u, mipSkip=%u%s, %.1f MiB VRAM)\n",
                  rows, albedo_.layers_loaded(), normal_.layers_loaded(),
-                 roughness_.layers_loaded());
+                 roughness_.layers_loaded(), albedo_.width(), albedo_.height(),
+                 mipSkip, skipFromEnv ? " env" : "", totalMiB);
 }
 
 bool MaterialTextures::create_layout() {

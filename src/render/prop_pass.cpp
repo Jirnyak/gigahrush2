@@ -63,7 +63,8 @@ bool make_module(VkDevice dev, const std::vector<char>& spv, VkShaderModule* m) 
 } // namespace
 
 bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
-                    VkRenderPass renderPass, const char* shaderDir) {
+                    VkRenderPass renderPass, const char* shaderDir,
+                    bool textured) {
     dev_ = dev;
     layout_ = pipelineLayout;
 
@@ -116,7 +117,7 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
         }
     }
 
-    if (!create_pipeline(pipelineLayout, renderPass, shaderDir))
+    if (!create_pipeline(pipelineLayout, renderPass, shaderDir, textured))
         return false;
 
     std::fprintf(stderr,
@@ -130,11 +131,16 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
 }
 
 bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
-                               const char* shaderDir) {
+                               const char* shaderDir, bool textured) {
     std::vector<char> vsrc, fsrc;
     if (!read_file(join(shaderDir, "prop.vert.spv"), vsrc)) return false;
 
-    if (!read_file(join(shaderDir, "prop.frag.spv"), fsrc)) return false;
+    textured_ = false;
+    if (textured && read_file(join(shaderDir, "prop_tex.frag.spv"), fsrc)) {
+        textured_ = true;
+    } else if (!read_file(join(shaderDir, "prop.frag.spv"), fsrc)) {
+        return false;
+    }
 
     VkShaderModule vs = VK_NULL_HANDLE, fs = VK_NULL_HANDLE;
     if (!make_module(dev_->device, vsrc, &vs)) return false;
@@ -283,6 +289,7 @@ void PropPass::destroy() {
         pipeline_ = VK_NULL_HANDLE;
     }
     layout_ = VK_NULL_HANDLE;
+    textured_ = false;
     dev_ = nullptr;
 }
 
@@ -436,13 +443,16 @@ void PropPass::upload_instances(uint32_t frameIndex) {
 void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
                       const CubePush& push, MeshSet set,
                       VkDescriptorSet lightGridSet, VkDescriptorSet shadowSet,
-                      VkDescriptorSet lookSet) {
+                      VkDescriptorSet lookSet, VkDescriptorSet texSet) {
     if (!pipeline_ || frameIndex >= kMaxFramesInFlight) return;
     const int r0 = mesh_range(set, 0);
     const auto& lists = set == MeshSet::Static ? cpuInst_ : dynInst_;
 
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_);
     if (layout_ != VK_NULL_HANDLE) {
+        if (textured_ && texSet != VK_NULL_HANDLE) {
+            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 0, 1, &texSet, 0, nullptr);
+        }
         if (lightGridSet != VK_NULL_HANDLE) {
             vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 1, 1, &lightGridSet, 0, nullptr);
         }

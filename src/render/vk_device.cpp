@@ -308,9 +308,13 @@ bool VulkanDevice::init(SDL_Window* window, bool enableValidation) {
         memoryBudget = true;
     }
 
+    VkPhysicalDeviceFeatures supported{};
+    vkGetPhysicalDeviceFeatures(physical, &supported);
     VkPhysicalDeviceFeatures feats{};
     // Индексы SSBO приходят из GPU-таблиц (страницы, пятна): без robustness устаревший слот — UB
-    feats.robustBufferAccess = VK_TRUE;
+    if (supported.robustBufferAccess) feats.robustBufferAccess = VK_TRUE;
+    if (supported.textureCompressionBC) feats.textureCompressionBC = VK_TRUE;
+    if (supported.textureCompressionASTC_LDR) feats.textureCompressionASTC_LDR = VK_TRUE;
 
     VkDeviceCreateInfo dci{};
     dci.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
@@ -465,8 +469,12 @@ bool VulkanDevice::init_headless(bool enableValidation) {
         memoryBudget = true;
     }
 
+    VkPhysicalDeviceFeatures supported{};
+    vkGetPhysicalDeviceFeatures(physical, &supported);
     VkPhysicalDeviceFeatures feats{};
-    feats.robustBufferAccess = VK_TRUE;
+    if (supported.robustBufferAccess) feats.robustBufferAccess = VK_TRUE;
+    if (supported.textureCompressionBC) feats.textureCompressionBC = VK_TRUE;
+    if (supported.textureCompressionASTC_LDR) feats.textureCompressionASTC_LDR = VK_TRUE;
 
     VkDeviceCreateInfo dci{};
     dci.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;

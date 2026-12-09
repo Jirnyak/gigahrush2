@@ -33,6 +33,7 @@ public:
     VkDescriptorSetLayout texture_set_layout() const { return descriptorSetLayout_; }
     VkDescriptorSet texture_descriptor_set() const { return descriptorSet_; }
     bool textured() const { return textured_; }
+    std::uint32_t mip_skip() const { return albedo_.mip_skip(); }
 
     // Borrowed by passes that share the same push-constant block (PropPass).
     VkPipelineLayout pipeline_layout() const { return layout_; }

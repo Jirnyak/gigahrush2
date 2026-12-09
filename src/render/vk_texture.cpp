@@ -47,8 +47,17 @@ std::uint32_t find_mem(const VkPhysicalDeviceMemoryProperties& mp,
     return UINT32_MAX;
 }
 
+const char* vk_format_label(ktx_uint32_t fmt) {
+    for (const Target& t : kTargetsSrgb)
+        if (static_cast<ktx_uint32_t>(t.format) == fmt) return t.name;
+    for (const Target& t : kTargetsUnorm)
+        if (static_cast<ktx_uint32_t>(t.format) == fmt) return t.name;
+    if (fmt == static_cast<ktx_uint32_t>(VK_FORMAT_UNDEFINED)) return "UNDEFINED";
+    return "OTHER";
+}
+
 inline std::uint32_t mip_dim(std::uint32_t base, std::uint32_t level) {
-    const std::uint32_t d = base >> level;
+    const std::uint32_t d = level < 32u ? (base >> level) : 0u;
     return d > 0 ? d : 1u;
 }
 
@@ -93,7 +102,8 @@ bool validate_shape(const ktxTexture2* tex, const char* path, std::uint32_t widt
 }
 
 bool transcode_to_target(ktxTexture2* tex, const char* path, const Target& target) {
-    if (ktxTexture2_NeedsTranscoding(tex)) {
+    const bool needsTranscode = ktxTexture2_NeedsTranscoding(tex) != KTX_FALSE;
+    if (needsTranscode) {
         const KTX_error_code r = ktxTexture2_TranscodeBasis(tex, target.ttf, 0);
         if (r != KTX_SUCCESS) {
             std::fprintf(stderr, "[tex] ERROR %s: transcode to %s failed: %s\n",
@@ -102,22 +112,36 @@ bool transcode_to_target(ktxTexture2* tex, const char* path, const Target& targe
         }
     }
     if (tex->vkFormat != static_cast<ktx_uint32_t>(target.format)) {
-        std::fprintf(stderr,
-                     "[tex] ERROR %s: vkFormat is %u after transcode, the image "
-                     "is %s (%d)\n",
-                     path, tex->vkFormat, target.name,
-                     static_cast<int>(target.format));
+        const char* gotName = vk_format_label(tex->vkFormat);
+        const bool gotBc7 =
+            tex->vkFormat == static_cast<ktx_uint32_t>(VK_FORMAT_BC7_SRGB_BLOCK) ||
+            tex->vkFormat == static_cast<ktx_uint32_t>(VK_FORMAT_BC7_UNORM_BLOCK);
+        const bool wantAstc =
+            target.format == VK_FORMAT_ASTC_4x4_SRGB_BLOCK ||
+            target.format == VK_FORMAT_ASTC_4x4_UNORM_BLOCK;
+        if (!needsTranscode && gotBc7 && wantAstc) {
+            std::fprintf(stderr,
+                         "[tex] ERROR %s: pre-encoded %s (%u) cannot load into "
+                         "ASTC-only GPU array %s — re-encode as UASTC+Zstd\n",
+                         path, gotName, tex->vkFormat, target.name);
+        } else {
+            std::fprintf(stderr,
+                         "[tex] ERROR %s: vkFormat is %s (%u) %s, expected %s (%d)\n",
+                         path, gotName, tex->vkFormat,
+                         needsTranscode ? "after transcode" : "(pre-encoded)",
+                         target.name, static_cast<int>(target.format));
+        }
         return false;
     }
     if (tex->supercompressionScheme != KTX_SS_NONE) {
         std::fprintf(stderr,
                      "[tex] ERROR %s: still supercompressed (scheme %d) after "
-                     "transcode — the payload is not uploadable\n",
+                     "load — the payload is not uploadable\n",
                      path, static_cast<int>(tex->supercompressionScheme));
         return false;
     }
     if (!tex->pData || tex->dataSize == 0) {
-        std::fprintf(stderr, "[tex] ERROR %s: no image data after transcode\n",
+        std::fprintf(stderr, "[tex] ERROR %s: no image data after decode\n",
                      path);
         return false;
     }
@@ -125,29 +149,32 @@ bool transcode_to_target(ktxTexture2* tex, const char* path, const Target& targe
 }
 
 // Свои смещения, кратные 16: офсеты уровней libktx не выровнены, а копия сжатого требует блока
-bool pack_levels(ktxTexture2* tex, const char* path, std::uint32_t mips,
-                 std::uint32_t width, std::uint32_t height, void* staging,
-                 VkDeviceSize stagingBytes, VkDeviceSize* outOffsets) {
+bool pack_levels(ktxTexture2* tex, const char* path, std::uint32_t mipSkip,
+                 std::uint32_t mips, std::uint32_t width, std::uint32_t height,
+                 void* staging, VkDeviceSize stagingBytes,
+                 VkDeviceSize* outOffsets) {
     auto* base = reinterpret_cast<ktxTexture*>(tex);
     auto* dst = static_cast<std::uint8_t*>(staging);
     VkDeviceSize cursor = 0;
-    for (std::uint32_t level = 0; level < mips; ++level) {
-        const VkDeviceSize want = level_bytes(width, height, level);
-        const ktx_size_t have = ktxTexture_GetImageSize(base, level);
+    for (std::uint32_t dstLevel = 0; dstLevel < mips; ++dstLevel) {
+        const std::uint32_t srcLevel = dstLevel + mipSkip;
+        const VkDeviceSize want = level_bytes(width, height, dstLevel);
+        const ktx_size_t have = ktxTexture_GetImageSize(base, srcLevel);
         if (static_cast<VkDeviceSize>(have) != want) {
             std::fprintf(stderr,
-                         "[tex] ERROR %s: level %u is %llu B, its exact block "
-                         "count is %llu B\n",
-                         path, level, static_cast<unsigned long long>(have),
+                         "[tex] ERROR %s: src level %u (dst %u) is %llu B, its "
+                         "exact block count is %llu B\n",
+                         path, srcLevel, dstLevel,
+                         static_cast<unsigned long long>(have),
                          static_cast<unsigned long long>(want));
             return false;
         }
         ktx_size_t srcOff = 0;
-        const KTX_error_code r = ktxTexture2_GetImageOffset(tex, level, 0, 0,
-                                                           &srcOff);
+        const KTX_error_code r = ktxTexture2_GetImageOffset(tex, srcLevel, 0, 0,
+                                                            &srcOff);
         if (r != KTX_SUCCESS) {
             std::fprintf(stderr, "[tex] ERROR %s: level %u offset: %s\n", path,
-                         level, ktxErrorString(r));
+                         srcLevel, ktxErrorString(r));
             return false;
         }
         if (static_cast<VkDeviceSize>(srcOff) + want
@@ -155,7 +182,7 @@ bool pack_levels(ktxTexture2* tex, const char* path, std::uint32_t mips,
             std::fprintf(stderr,
                          "[tex] ERROR %s: level %u runs past the decoded data "
                          "(%llu + %llu > %llu)\n",
-                         path, level, static_cast<unsigned long long>(srcOff),
+                         path, srcLevel, static_cast<unsigned long long>(srcOff),
                          static_cast<unsigned long long>(want),
                          static_cast<unsigned long long>(tex->dataSize));
             return false;
@@ -164,13 +191,13 @@ bool pack_levels(ktxTexture2* tex, const char* path, std::uint32_t mips,
             std::fprintf(stderr,
                          "[tex] ERROR %s: level %u overruns the %llu B staging "
                          "buffer\n",
-                         path, level,
+                         path, dstLevel,
                          static_cast<unsigned long long>(stagingBytes));
             return false;
         }
         std::memcpy(dst + cursor, tex->pData + srcOff,
                     static_cast<std::size_t>(want));
-        outOffsets[level] = cursor;
+        outOffsets[dstLevel] = cursor;
         cursor += want;
         cursor = (cursor + kBlockBytes - 1) / kBlockBytes * kBlockBytes;
     }
@@ -190,11 +217,7 @@ VkDeviceSize chain_bytes(std::uint32_t width, std::uint32_t height,
 }
 
 const char* VulkanTextureArray::format_name() const {
-    for (const Target& t : kTargetsSrgb)
-        if (t.format == format_) return t.name;
-    for (const Target& t : kTargetsUnorm)
-        if (t.format == format_) return t.name;
-    return "UNDEFINED";
+    return vk_format_label(static_cast<ktx_uint32_t>(format_));
 }
 
 bool VulkanTextureArray::choose_format() {
@@ -274,14 +297,15 @@ bool VulkanTextureArray::create_image() {
     VK_TRY(vkBindImageMemory(dev_->device, image_, memory_, 0));
 
     std::fprintf(stderr,
-                 "[vk-mem] albedo array: %.2f MiB -> type %u heap %u (%.0f MiB) "
-                 "%s %ux%u x%u layers x%u mips\n",
+                 "[vk-mem] %s array: %.2f MiB -> type %u heap %u (%.0f MiB) "
+                 "%s %ux%u x%u layers x%u mips (mipSkip=%u)\n",
+                 unorm_ ? "linear" : "srgb",
                  static_cast<double>(req.size) / (1024.0 * 1024.0), type,
                  mp.memoryTypes[type].heapIndex,
                  static_cast<double>(mp.memoryHeaps[mp.memoryTypes[type].heapIndex]
                                          .size)
                      / (1024.0 * 1024.0),
-                 format_name(), width_, height_, layers_, mips_);
+                 format_name(), width_, height_, layers_, mips_, mipSkip_);
     return true;
 }
 
@@ -464,34 +488,63 @@ bool VulkanTextureArray::copy_staged_levels(std::uint32_t layer,
 
 bool VulkanTextureArray::init(VulkanDevice& dev, std::uint32_t layers,
                               std::uint32_t width, std::uint32_t height,
-                              std::uint32_t mips, bool unorm) {
+                              std::uint32_t mips, bool unorm,
+                              std::uint32_t mipSkip) {
+    if (dev_) destroy();
     dev_ = &dev;
     layers_ = layers;
-    width_ = width;
-    height_ = height;
-    mips_ = mips;
+    srcWidth_ = width;
+    srcHeight_ = height;
+    srcMips_ = mips;
+    mipSkip_ = mipSkip;
     unorm_ = unorm;
-    if (layers_ == 0 || mips_ == 0 || mips_ > 32 || width_ == 0 || height_ == 0) {
+    if (layers_ == 0 || srcMips_ == 0 || srcMips_ > 32 || srcWidth_ == 0 ||
+        srcHeight_ == 0 || mipSkip_ >= srcMips_) {
         std::fprintf(stderr,
-                     "[tex] ERROR: bad array shape %ux%u x%u layers x%u mips\n",
-                     width_, height_, layers_, mips_);
+                     "[tex] ERROR: bad array shape %ux%u x%u layers x%u mips "
+                     "(mipSkip=%u)\n",
+                     srcWidth_, srcHeight_, layers_, srcMips_, mipSkip_);
+        dev_ = nullptr;
         return false;
     }
-    if (!choose_format()) return false;
-    if (!create_image()) return false;
-    if (!create_view_and_sampler()) return false;
-    if (!create_descriptor()) return false;
+    if (dev_->props.limits.maxImageArrayLayers > 0 &&
+        layers_ > dev_->props.limits.maxImageArrayLayers) {
+        std::fprintf(stderr,
+                     "[tex] ERROR: requested %u array layers exceeds device "
+                     "maxImageArrayLayers (%u)\n",
+                     layers_, dev_->props.limits.maxImageArrayLayers);
+        dev_ = nullptr;
+        return false;
+    }
+    width_ = mip_dim(srcWidth_, mipSkip_);
+    height_ = mip_dim(srcHeight_, mipSkip_);
+    mips_ = srcMips_ - mipSkip_;
+    if (!choose_format() || !create_image() || !create_view_and_sampler() ||
+        !create_descriptor()) {
+        destroy();
+        return false;
+    }
 
     VkCommandPoolCreateInfo pci{};
     pci.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
     pci.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
     pci.queueFamilyIndex = dev_->families.graphics;
-    VK_TRY(vkCreateCommandPool(dev_->device, &pci, nullptr, &cmdPool_));
+    if (vkCreateCommandPool(dev_->device, &pci, nullptr, &cmdPool_) != VK_SUCCESS) {
+        destroy();
+        return false;
+    }
 
-    if (!create_staging()) return false;
+    if (!create_staging()) {
+        destroy();
+        return false;
+    }
     // Все слои, и пустые: их мусор безопасен лишь потому, что маска материалов не даёт их семплить
-    return transition(VK_IMAGE_LAYOUT_UNDEFINED,
-                      VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    if (!transition(VK_IMAGE_LAYOUT_UNDEFINED,
+                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL)) {
+        destroy();
+        return false;
+    }
+    return true;
 }
 
 bool VulkanTextureArray::load_layer(std::uint32_t layer, const char* path) {
@@ -523,21 +576,21 @@ bool VulkanTextureArray::load_layer(std::uint32_t layer, const char* path) {
     }
 
     VkDeviceSize offsets[32] = {};
-    bool ok = validate_shape(tex, path, width_, height_, mips_);
+    bool ok = validate_shape(tex, path, srcWidth_, srcHeight_, srcMips_);
     if (ok) ok = transcode_to_target(tex, path, target);
     if (ok) {
-        const VkDeviceSize want = chain_bytes(width_, height_, mips_);
+        const VkDeviceSize want = chain_bytes(srcWidth_, srcHeight_, srcMips_);
         if (static_cast<VkDeviceSize>(tex->dataSize) < want) {
             std::fprintf(stderr,
                          "[tex] ERROR %s: decoded to %llu B, a complete %u-level "
                          "chain is %llu B\n",
                          path, static_cast<unsigned long long>(tex->dataSize),
-                         mips_, static_cast<unsigned long long>(want));
+                         srcMips_, static_cast<unsigned long long>(want));
             ok = false;
         }
     }
     if (ok)
-        ok = pack_levels(tex, path, mips_, width_, height_, stagingMap_,
+        ok = pack_levels(tex, path, mipSkip_, mips_, width_, height_, stagingMap_,
                          stagingBytes_, offsets);
     const std::size_t srcBytes = ok ? static_cast<std::size_t>(tex->dataSize) : 0;
     ktxTexture2_Destroy(tex);
@@ -638,6 +691,13 @@ void VulkanTextureArray::destroy() {
     ready_ = false;
     sealed_ = false;
     loaded_ = 0;
+    srcWidth_ = 0;
+    srcHeight_ = 0;
+    srcMips_ = 0;
+    mipSkip_ = 0;
+    width_ = 0;
+    height_ = 0;
+    mips_ = 0;
     dev_ = nullptr;
 }
 

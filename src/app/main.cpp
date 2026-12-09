@@ -1688,7 +1688,8 @@ int main(int argc, char** argv) {
 
     gpu::PropPass propPass;
     if (!propPass.init(&device, materialTex.pipeline_layout(),
-                       renderer.renderPass, shaderDir.c_str())) {
+                       renderer.renderPass, shaderDir.c_str(),
+                       materialTex.textured())) {
         std::fprintf(stderr, "Mesh pass (props + bodies) init failed\n");
         propPass.destroy();
         raymarchPass.destroy();
@@ -10263,7 +10264,8 @@ int main(int argc, char** argv) {
                                     gpu::MeshSet::Dynamic,
                                     lightGrid.descriptor_set(),
                                     voxelMirror.shadow_set(),
-                                    materialTex.body_atlas_set());
+                                    materialTex.body_atlas_set(),
+                                    materialTex.texture_descriptor_set());
                 }
             }
             renderer.timer.pass_end(cmd, gpu::GpuPass::Bodies);
@@ -10276,7 +10278,8 @@ int main(int argc, char** argv) {
                                     gpu::MeshSet::Static,
                                     lightGrid.descriptor_set(),
                                     voxelMirror.shadow_set(),
-                                    materialTex.body_atlas_set());
+                                    materialTex.body_atlas_set(),
+                                    materialTex.texture_descriptor_set());
                 }
             renderer.timer.pass_end(cmd, gpu::GpuPass::Props);
 

@@ -4,6 +4,7 @@
 #include "render/vk_buffer.h"
 #include "render/vk_common.h"
 #include "render/vk_device.h"
+#include "world/materials.h"
 
 #include <ktx.h>
 
@@ -26,7 +27,61 @@ std::uint32_t find_mem(const VkPhysicalDeviceMemoryProperties& mp,
     return UINT32_MAX;
 }
 
+std::uint8_t resolve_material(const char* primary, const char* secondary,
+                              CellType fallback) {
+    if (primary != nullptr) {
+        const CellType id = material_id_by_name(primary);
+        if (id < kMatCount && id <= 0xFFu) return static_cast<std::uint8_t>(id);
+    }
+    if (secondary != nullptr) {
+        const CellType id = material_id_by_name(secondary);
+        if (id < kMatCount && id <= 0xFFu) return static_cast<std::uint8_t>(id);
+    }
+    return static_cast<std::uint8_t>(fallback < kMatCount ? fallback : 0u);
+}
+
+BodyMaterialIds build_body_material_ids() {
+    BodyMaterialIds m{};
+    m.skin = resolve_material("skin", "human_skin", kMatRubber);
+    m.hair = resolve_material("hair", nullptr, kMatFabric);
+    m.fabric = static_cast<std::uint8_t>(kMatFabric);
+    m.flesh = resolve_material("flesh", nullptr, kMatSoil);
+    m.rubber = static_cast<std::uint8_t>(kMatRubber);
+    m.boot = static_cast<std::uint8_t>(kMatLino);
+    m.armorLight = static_cast<std::uint8_t>(kMatDoorSteel);
+    m.armorHeavy = static_cast<std::uint8_t>(kMatShopShutter);
+    m.metal = resolve_material("tin", nullptr, kMatDoorSteel);
+    m.glass = static_cast<std::uint8_t>(kMatGlass);
+    m.concrete = static_cast<std::uint8_t>(kMatConcrete);
+    return m;
+}
+
 } // namespace
+
+const BodyMaterialIds& body_material_ids() {
+    static const BodyMaterialIds kIds = build_body_material_ids();
+    return kIds;
+}
+
+std::uint8_t body_atlas_slot_material(BodyAtlasSlot slot, std::uint8_t faction,
+                                      bool armored) {
+    const BodyMaterialIds& m = body_material_ids();
+    switch (slot) {
+        case BodyAtlasSlot::Skin:     return m.skin;
+        case BodyAtlasSlot::Hair:     return m.hair;
+        case BodyAtlasSlot::Top:      return armored ? m.armorHeavy : m.fabric;
+        case BodyAtlasSlot::Bottom:   return armored ? m.rubber : m.fabric;
+        case BodyAtlasSlot::Shoes:    return m.boot;
+        case BodyAtlasSlot::Accent:   return m.metal;
+        case BodyAtlasSlot::Eyes:     return m.glass;
+        case BodyAtlasSlot::Headwear:
+            return (armored || faction == 1u) ? m.armorLight : m.fabric;
+        case BodyAtlasSlot::Literal:
+        case BodyAtlasSlot::Count:
+        default:
+            return m.fabric;
+    }
+}
 
 bool BodyAtlas::create_image(std::uint32_t w, std::uint32_t h,
                              std::uint32_t layers) {
@@ -218,6 +273,7 @@ bool BodyAtlas::create_view_sampler_set() {
 }
 
 bool BodyAtlas::init(VulkanDevice& dev, const std::string& path) {
+    if (dev_ != nullptr) destroy();
     dev_ = &dev;
     ktxTexture2* tex = nullptr;
     const KTX_error_code r = ktxTexture2_CreateFromNamedFile(
@@ -242,27 +298,40 @@ bool BodyAtlas::init(VulkanDevice& dev, const std::string& path) {
     const std::uint8_t* pixels = dummy.data();
     std::size_t stride = kTexelBytes;
     if (good) {
-        w = tex->baseWidth;
-        h = tex->baseHeight;
-        layers = tex->numLayers;
         ktx_size_t off0 = 0, off1 = 0;
-        ktxTexture_GetImageOffset(ktxTexture(tex), 0, 0, 0, &off0);
-        if (layers > 1)
-            ktxTexture_GetImageOffset(ktxTexture(tex), 0, 1, 0, &off1);
-        stride = layers > 1 ? static_cast<std::size_t>(off1 - off0)
-                            : static_cast<std::size_t>(w) * h * kTexelBytes;
-        pixels = ktxTexture_GetData(ktxTexture(tex)) + off0;
+        const bool offOk =
+            ktxTexture_GetImageOffset(ktxTexture(tex), 0, 0, 0, &off0) == KTX_SUCCESS &&
+            (tex->numLayers <= 1 ||
+             ktxTexture_GetImageOffset(ktxTexture(tex), 0, 1, 0, &off1) == KTX_SUCCESS);
+        if (!offOk) {
+            std::fprintf(stderr, "[body-atlas] %s: не удалось прочесть смещения слоёв\n",
+                         path.c_str());
+            good = false;
+        } else {
+            w = tex->baseWidth;
+            h = tex->baseHeight;
+            layers = tex->numLayers;
+            stride = layers > 1 ? static_cast<std::size_t>(off1 - off0)
+                                : static_cast<std::size_t>(w) * h * kTexelBytes;
+            pixels = ktxTexture_GetData(ktxTexture(tex)) + off0;
+        }
     }
+    width_ = w;
+    height_ = h;
     layers_ = layers;
     const bool ok = create_image(w, h, layers) &&
                     upload(pixels, w, h, layers, stride) &&
                     create_view_sampler_set();
     if (tex) ktxTexture2_Destroy(tex);
-    loaded_ = ok && good;
+    if (!ok) {
+        destroy();
+        return false;
+    }
+    loaded_ = good;
     if (loaded_)
         std::fprintf(stderr, "[body-atlas] %s: %u слоёв %ux%u RGBA8 (маска в A)\n",
                      path.c_str(), layers, w, h);
-    return ok;
+    return true;
 }
 
 void BodyAtlas::destroy() {
@@ -280,6 +349,10 @@ void BodyAtlas::destroy() {
         vkFreeMemory(dev_->device, memory_, nullptr);
         memory_ = VK_NULL_HANDLE;
     }
+    width_ = 0;
+    height_ = 0;
+    layers_ = 0;
+    loaded_ = false;
     dev_ = nullptr;
 }
 

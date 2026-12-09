@@ -211,15 +211,92 @@ struct MatLook {
     float roughness;
 };
 
+void face_frame(int axis, vec3 P, vec3 nGeom, vec3 dpX, vec3 dpY,
+                out vec2 uv, out vec2 duvX, out vec2 duvY,
+                out vec3 T, out vec3 B) {
+    if (axis == 2) {
+        float s = nGeom.z >= 0.0 ? 1.0 : -1.0;
+        uv = vec2(P.x * s, -P.y) * 0.5;
+        duvX = vec2(dpX.x * s, -dpX.y) * 0.5;
+        duvY = vec2(dpY.x * s, -dpY.y) * 0.5;
+        T = vec3(s, 0.0, 0.0);
+    } else if (axis == 0) {
+        float s = nGeom.x >= 0.0 ? 1.0 : -1.0;
+        uv = vec2(P.y * s, -P.z) * 0.5;
+        duvX = vec2(dpX.y * s, -dpX.z) * 0.5;
+        duvY = vec2(dpY.y * s, -dpY.z) * 0.5;
+        T = vec3(0.0, s, 0.0);
+    } else {
+        float s = nGeom.y >= 0.0 ? 1.0 : -1.0;
+        uv = vec2(-P.x * s, -P.z) * 0.5;
+        duvX = vec2(-dpX.x * s, -dpX.z) * 0.5;
+        duvY = vec2(-dpY.x * s, -dpY.z) * 0.5;
+        T = vec3(-s, 0.0, 0.0);
+    }
+    vec3 tOrtho = T - nGeom * dot(T, nGeom);
+    float tLenSq = dot(tOrtho, tOrtho);
+    T = tLenSq > 1e-10 ? tOrtho * inversesqrt(tLenSq) : T;
+    B = cross(nGeom, T);
+}
+
+#ifdef GIGA_ALBEDO_ARRAY
+void sample_plane_pbr(uint t, uint id, uint fam, vec2 uv, vec2 duvX, vec2 duvY,
+                      vec3 T, vec3 B, vec3 nGeom,
+                      out vec3 texRgb, out vec3 worldN, out float rough) {
+    float tile = kTexTile[t];
+    float layer = float(t);
+    vec2 uvA = uv * tile;
+    vec2 gxA = duvX * tile;
+    vec2 gyA = duvY * tile;
+
+    texRgb = textureGrad(uAlbedo, vec3(uvA, layer), gxA, gyA).rgb;
+    vec3 mapN = textureGrad(uNormal, vec3(uvA, layer), gxA, gyA).xyz * 2.0 - 1.0;
+    rough = textureGrad(uRoughness, vec3(uvA, layer), gxA, gyA).r;
+
+    bool organicAntiTile = (fam == kFamSmooth || fam == kFamPlaster ||
+                            fam == kFamRust || fam == kFamRubble ||
+                            fam == kFamGeneric);
+    if (organicAntiTile) {
+        const mat2 kAntiRot = mat2(0.8, 0.6, -0.6, 0.8);
+        float tileB = tile * 0.73;
+        vec2 uvB = (kAntiRot * uv) * tileB + vec2(0.37, 0.61);
+        vec2 gxB = (kAntiRot * duvX) * tileB;
+        vec2 gyB = (kAntiRot * duvY) * tileB;
+
+        vec3 albB = textureGrad(uAlbedo, vec3(uvB, layer), gxB, gyB).rgb;
+        vec3 mapNB = textureGrad(uNormal, vec3(uvB, layer), gxB, gyB).xyz * 2.0 - 1.0;
+        float roughB = textureGrad(uRoughness, vec3(uvB, layer), gxB, gyB).r;
+
+        float mask = smoothstep(0.24, 0.76, vnoise(uv * 0.55 + vec2(11.3, 27.1)));
+        float w = clamp((mask - 0.5) * 2.0 + 0.5 + (albB.g - texRgb.g) * 1.2, 0.0, 1.0);
+        mapNB.xy = kAntiRot * mapNB.xy;
+        texRgb = mix(texRgb, albB, w);
+        mapN = mix(mapN, mapNB, w);
+        rough = mix(rough, roughB, w);
+    }
+
+    float nStr = (id == 31u || id == 57u) ? 1.55
+               : ((id == 37u || id == 60u) ? 1.45 : 1.35);
+    mapN.xy *= nStr;
+    mapN.z = max(mapN.z, 0.18);
+    vec3 wn = T * mapN.x + B * mapN.y + nGeom * mapN.z;
+    float wnLenSq = dot(wn, wn);
+    worldN = wnLenSq > 1e-12 ? wn * inversesqrt(wnLenSq) : nGeom;
+}
+#endif
+
 MatLook material_look(uint mat, vec3 baseDisplay, vec3 P, vec3 nGeom) {
     uint id = min(mat, kMatSurfaceCount - 1u);
     vec3 aw = abs(nGeom);
-    vec2 uv = (aw.z > 0.5 ? P.xy : (aw.x > 0.5 ? P.yz : P.xz)) / 2.0;
-    vec2 duvX = dFdx(uv);
-    vec2 duvY = dFdy(uv);
     vec3 dpX = dFdx(P);
     vec3 dpY = dFdy(P);
-    float px = max(fwidth(uv.x), fwidth(uv.y));
+
+    int domAxis = (aw.z >= aw.x && aw.z >= aw.y) ? 2 : (aw.x >= aw.y ? 0 : 1);
+    vec2 uv, duvX, duvY;
+    vec3 T, B;
+    face_frame(domAxis, P, nGeom, dpX, dpY, uv, duvX, duvY, T, B);
+
+    float px = max(max(abs(duvX.x) + abs(duvY.x), abs(duvX.y) + abs(duvY.y)), 1e-6);
     float g = grain(uv);
     bool isHorizontal = aw.z > 0.7;
     uint fam = kMatFamily[id];
@@ -227,30 +304,129 @@ MatLook material_look(uint mat, vec3 baseDisplay, vec3 P, vec3 nGeom) {
 
     MatLook o;
     o.n = nGeom;
-    o.roughness = clamp(kMatRoughness[id] + (g - 0.5) * kRoughGrain, 0.05, 0.98);
+    o.roughness = clamp(kMatRoughness[id] + (g - 0.5) * kRoughGrain, 0.06, 0.98);
     vec3 base = pow(max(baseDisplay, vec3(0.0)), vec3(kGamma));
+
+    vec2 macroCoord = P.xy + vec2(P.z * 0.73, -P.z * 0.41);
+    float macroLo = vnoise(macroCoord * 0.17 + vec2(3.7, 9.1));
+    float macroMid = vnoise(macroCoord * 0.53 + vec2(19.4, 5.2));
+    float macroN = macroLo * 0.68 + macroMid * 0.32;
+    float macroVal = mix(0.86, 1.12, macroN);
+    vec3 macroTint = mix(vec3(0.96, 0.98, 1.03), vec3(1.05, 0.99, 0.92), macroLo);
 
 #ifdef GIGA_ALBEDO_ARRAY
     uint t = kMatTex[id];
     if (t != kTexNone) {
-        float tile = kTexTile[t];
-        vec3 tuv = vec3(uv * tile, float(t));
-        vec2 gx = duvX * tile;
-        vec2 gy = duvY * tile;
-        o.albedo = base * textureGrad(uAlbedo, tuv, gx, gy).rgb / max(kTexMeanLin[t], 1e-4);
-        vec3 mapN = textureGrad(uNormal, tuv, gx, gy).xyz * 2.0 - 1.0;
-        vec3 dp2perp = cross(dpY, nGeom);
-        vec3 dp1perp = cross(nGeom, dpX);
-        vec3 T = dp2perp * gx.x + dp1perp * gy.x;
-        vec3 B = dp2perp * gx.y + dp1perp * gy.y;
-        float invmax = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-8));
-        vec3 worldN = mat3(T * invmax, B * invmax, nGeom) * mapN;
-        float wnLenSq = dot(worldN, worldN);
-        o.n = wnLenSq > 1e-12 ? worldN * inversesqrt(wnLenSq) : nGeom;
-        o.roughness = textureGrad(uRoughness, tuv, gx, gy).r;
+        vec3 texRgb = vec3(0.0);
+        vec3 worldN = vec3(0.0);
+        float rough = 0.0;
+
+        if (max(aw.x, max(aw.y, aw.z)) >= 0.985) {
+            sample_plane_pbr(t, id, fam, uv, duvX, duvY, T, B, nGeom,
+                             texRgb, worldN, rough);
+        } else {
+            vec3 tw = pow(aw, vec3(6.0));
+            tw /= max(tw.x + tw.y + tw.z, 1e-6);
+            for (int ax = 0; ax < 3; ++ax) {
+                float wAx = tw[ax];
+                if (wAx <= 0.02) continue;
+                vec2 pUv, pDx, pDy;
+                vec3 pT, pB;
+                face_frame(ax, P, nGeom, dpX, dpY, pUv, pDx, pDy, pT, pB);
+                vec3 cA, cN;
+                float cR;
+                sample_plane_pbr(t, id, fam, pUv, pDx, pDy, pT, pB, nGeom,
+                                 cA, cN, cR);
+                texRgb += cA * wAx;
+                worldN += cN * wAx;
+                rough += cR * wAx;
+            }
+            float wnLenSq = dot(worldN, worldN);
+            worldN = wnLenSq > 1e-12 ? worldN * inversesqrt(wnLenSq) : nGeom;
+        }
+
+        const vec3 kLuma = vec3(0.2126, 0.7152, 0.0722);
+        vec3 texMean = max(kTexMeanLin[t], vec3(1e-4));
+        float texMeanLum = max(dot(texMean, kLuma), 1e-4);
+        float baseLum = max(dot(base, kLuma), 1e-4);
+        vec3 baseTint = base / baseLum;
+        vec3 meanTint = texMean / texMeanLum;
+        vec3 tintRatio = clamp(baseTint / max(meanTint, vec3(0.25)), vec3(0.25), vec3(3.0));
+        vec3 photoAtLum = texRgb * (baseLum / texMeanLum);
+        o.albedo = clamp(photoAtLum * mix(vec3(1.0), tintRatio, 0.65) * macroVal * macroTint,
+                         vec3(0.0), vec3(0.95));
+        o.n = worldN;
+
+        rough = clamp(rough + (macroN - 0.5) * 0.14, 0.06, 0.98);
+        if (id == 31u || id == 57u) {
+            float groutMask = smoothstep(0.38, 0.66, rough);
+            rough = mix(clamp(rough * 0.55, 0.08, 0.22), clamp(rough * 1.25, 0.76, 0.95), groutMask);
+        } else if (id == 37u || id == 60u) {
+            float wetStreak = vnoise(uv * 3.8 + vec2(4.2, 8.7));
+            rough = clamp(rough * mix(0.34, 0.62, wetStreak), 0.08, 0.44);
+        } else if (id == 17u || id == 51u) {
+            rough = clamp(smoothstep(0.18, 0.82, rough) * 0.85 + 0.06, 0.06, 0.92);
+        }
+        o.roughness = rough;
         return o;
     }
 #endif
+
+    if (id == 31u || id == 57u) {
+        vec2 q = uv * 12.0;
+        vec2 e = abs(fract(q) - 0.5);
+        float grout = smoothstep(0.43, 0.495, max(e.x, e.y)) * resolved(px, 12.0);
+        float bevel = smoothstep(0.39, 0.48, max(e.x, e.y));
+        float tileTone = (hash21(floor(q)) - 0.5) * 0.09;
+        vec2 gDir = step(e.yx, e.xy) * sign(fract(q) - 0.5) * bevel;
+        vec3 tilt = (-gDir.x * T + gDir.y * B) * 0.26;
+        o.n = normalize(nGeom + tilt);
+        o.albedo = clamp(base * (1.0 + tileTone) * mix(1.0, 0.62, grout) * mix(0.94, 1.05, macroN),
+                         vec3(0.0), vec3(0.95));
+        o.roughness = mix(0.13 + g * 0.06, 0.88, grout);
+        return o;
+    }
+
+    if (id == 37u || id == 60u) {
+        vec2 warp = vec2(vnoise(uv * 3.2), vnoise(uv * 3.2 + vec2(17.1, 29.3))) - 0.5;
+        vec2 fuv = uv * 5.5 + warp * 1.4;
+        float eps = 0.025;
+        float f0 = vnoise(fuv) * 0.65 + vnoise(fuv * 2.7) * 0.35;
+        float fu = vnoise(fuv + vec2(eps, 0.0)) * 0.65 + vnoise((fuv + vec2(eps, 0.0)) * 2.7) * 0.35;
+        float fv = vnoise(fuv + vec2(0.0, eps)) * 0.65 + vnoise((fuv + vec2(0.0, eps)) * 2.7) * 0.35;
+        vec2 fGrad = vec2(fu - f0, fv - f0) / eps;
+        vec3 fTilt = (-fGrad.x * T + fGrad.y * B) * 0.34;
+        float fLen = length(fTilt);
+        if (fLen > 0.58) fTilt *= 0.58 / fLen;
+        o.n = normalize(nGeom + fTilt);
+        float vein = smoothstep(0.36, 0.68, f0);
+        vec3 fleshTint = mix(vec3(0.68, 0.32, 0.38), vec3(1.18, 0.85, 0.72), vein);
+        o.albedo = clamp(base * fleshTint * mix(0.84, 1.16, macroN), vec3(0.0), vec3(0.95));
+        o.roughness = clamp(mix(0.10, 0.36, vein) + (g - 0.5) * 0.08, 0.08, 0.42);
+        return o;
+    }
+
+    if (id == 17u || id == 51u) {
+        float streak = vnoise(vec2(uv.x * 3.5, uv.y * 1.4)) * 0.55 + vnoise(uv * 9.0) * 0.45;
+        float dust = smoothstep(0.34, 0.76, streak);
+        vec2 wGrad = vec2(vnoise(uv * 4.0 + vec2(0.1, 0.0)) - vnoise(uv * 4.0),
+                          vnoise(uv * 4.0 + vec2(0.0, 0.1)) - vnoise(uv * 4.0));
+        o.n = normalize(nGeom + (-wGrad.x * T + wGrad.y * B) * 0.45);
+        o.albedo = clamp(base * mix(0.82, 1.10, dust), vec3(0.0), vec3(0.95));
+        o.roughness = mix(0.07, 0.76, dust);
+        return o;
+    }
+
+    if (id == 20u || id == 21u || id == 53u) {
+        float wear = vnoise(uv * 2.2) * 0.6 + vnoise(uv * 8.5) * 0.4;
+        float scratch = smoothstep(0.62, 0.82, vnoise(vec2(uv.x * 18.0, uv.y * 2.5)));
+        float sSeam = seam(uv);
+        o.n = normalize(nGeom + (-T * (wear - 0.5) + B * (g - 0.5)) * 0.14);
+        o.albedo = clamp(base * (1.0 - 0.26 * sSeam) * mix(0.88, 1.14, wear) * (1.0 + 0.15 * scratch),
+                         vec3(0.0), vec3(0.95));
+        o.roughness = clamp(mix(0.58, 0.24, max(scratch, smoothstep(0.55, 0.85, wear))), 0.18, 0.72);
+        return o;
+    }
 
     if (s.w > 0.001) {
         float eps = 0.005;
@@ -258,21 +434,15 @@ MatLook material_look(uint mat, vec3 baseDisplay, vec3 P, vec3 nGeom) {
         float hu = surface_height(fam, uv + vec2(eps, 0.0), P, s.y, g, isHorizontal);
         float hv = surface_height(fam, uv + vec2(0.0, eps), P, s.y, g, isHorizontal);
         vec2 grad = vec2(hu - h0, hv - h0) / eps;
-        vec3 grad_world;
-        if (aw.z > 0.5) {
-            grad_world = vec3(-grad.x * sign(nGeom.z), -grad.y * sign(nGeom.z), 0.0);
-        } else if (aw.x > 0.5) {
-            grad_world = vec3(0.0, -grad.x * sign(nGeom.x), -grad.y * sign(nGeom.x));
-        } else {
-            grad_world = vec3(-grad.x * sign(nGeom.y), 0.0, -grad.y * sign(nGeom.y));
-        }
+        vec3 grad_world = -grad.x * T + grad.y * B;
         vec3 tilt = s.w * grad_world;
         float tl = length(tilt);
         if (tl > 0.58) tilt *= 0.58 / tl;
         o.n = normalize(nGeom + tilt);
     }
-    o.albedo = base * surface(id, uv, P, px, g, isHorizontal);
-    o.albedo = apply_chroma(o.albedo, id, uv, s.y);
+    o.albedo = base * surface(id, uv, P, px, g, isHorizontal) * mix(0.91, 1.09, macroN);
+    o.albedo = clamp(apply_chroma(o.albedo, id, uv, s.y), vec3(0.0), vec3(0.95));
+    o.roughness = clamp(o.roughness + (macroN - 0.5) * 0.12, 0.06, 0.98);
     return o;
 }
 

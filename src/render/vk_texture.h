@@ -11,7 +11,8 @@ struct VulkanDevice;
 class VulkanTextureArray {
 public:
     bool init(VulkanDevice& dev, std::uint32_t layers, std::uint32_t width,
-              std::uint32_t height, std::uint32_t mips, bool unorm = false);
+              std::uint32_t height, std::uint32_t mips, bool unorm = false,
+              std::uint32_t mipSkip = 0);
 
     bool load_layer(std::uint32_t layer, const char* path);
 
@@ -29,6 +30,10 @@ public:
     const char* format_name() const;
 
     std::uint32_t layers_loaded() const { return loaded_; }
+    std::uint32_t width() const { return width_; }
+    std::uint32_t height() const { return height_; }
+    std::uint32_t mips() const { return mips_; }
+    std::uint32_t mip_skip() const { return mipSkip_; }
     double decode_ms() const { return decodeMs_; }
     double upload_ms() const { return uploadMs_; }
     // Bytes of device memory the array actually cost, as reported by
@@ -60,6 +65,10 @@ private:
     bool unorm_ = false;
 
     std::uint32_t layers_ = 0;
+    std::uint32_t srcWidth_ = 0;
+    std::uint32_t srcHeight_ = 0;
+    std::uint32_t srcMips_ = 0;
+    std::uint32_t mipSkip_ = 0;
     std::uint32_t width_ = 0;
     std::uint32_t height_ = 0;
     std::uint32_t mips_ = 0;
