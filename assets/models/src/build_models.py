@@ -1,17 +1,24 @@
-"""GigaHrush 2 -- PS1-style resident body parts and weapons, built procedurally in Blender.
+"""GigaHrush 2 -- PS1-style resident body parts and hand items (weapons, tools), built
+procedurally in Blender.
 
 Run (headless):
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup \
       -P assets/models/src/build_models.py -- assets/models
+  `-- <out> items` previews only the hand items (sheets, line-up, hold check);
+  `-- <out> nopreviews` skips previews.
 
 Conventions (Blender side; glTF export turns them into +Y up / +Z forward):
   * metres; Z up; the body faces -Y (Blender "Front" view); character's LEFT is +X;
   * body parts sit in the canonical humanoid of data/prop_forms.csv at H=1.8, W=0.8
     (feet on Z=0); every part's object origin is its JOINT (pelvis: its centre), the
     node translation in the .glb is that joint position, mesh vertices are joint-local;
-  * weapons: origin = grip (the hand socket), barrel along -Y, up +Z; empties
-    `muzzle` (and `grip2` for two-handed) are child nodes;
-  * nearest filtering, 5-bit colour + 4x4 Bayer dither; weapons: one atlas per model.
+  * hand items -> <out>/props/<id>.glb, <id> = the data/props.csv row: origin = grip (the
+    hand socket); the working end (barrel, blade, head) along -Y; the working edge (knife
+    edge, axe bit, hammer face) and a gun's grip and magazine toward -Z; top +Z. In the hand
+    the item runs along the arm: -Y down the arm, +Z to the body's front when it hangs.
+    Empties `muzzle`, `grip2` (second hand), `lamp` (lens) are child nodes, by need;
+  * nearest filtering, 5-bit colour + 4x4 Bayer dither; hand items: one atlas per model, the
+    atlas IS the colour (owner 2026-12-09: the atlas paints a model, the material is matter).
 
 Geometry is rings (lofts) and side profiles (extrusions); the texture is painted by
 evaluating paint functions at the 3D surface point of every texel, then baked into a
@@ -1427,8 +1434,8 @@ def compose_head(layer, hair, face, pal, sheet):
     return out
 
 
-# ------------------------------------------------------------------ weapons
-def paint_weapon(part, piece, kind, mat, P, lu, lv, n, ch):
+# ------------------------------------------------------------------ hand items (weapons, tools)
+def paint_item(part, piece, kind, mat, P, lu, lv, n, ch):
     X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
     N = len(X)
     cv = Canvas(N, C(52, 55, 60))
@@ -1461,9 +1468,97 @@ def paint_weapon(part, piece, kind, mat, P, lu, lv, n, ch):
             cv.put(r < 0.0035, C(40, 26, 20))
             cv.mul((np.floor(Y * 520).astype(int) + np.floor(Z * 520).astype(int)) % 2 == 0, 0.9)
         cv.grain(n, 0.08)
+    elif mat == 'enamel':
+        cv.put(np.ones(N, bool), C(46, 78, 54))
+        cv.mix(edge & (n > 0.5), C(92, 118, 96), 0.4)
+        cv.put(vnoise(P, 160, 21) > 0.90, C(150, 150, 144))      # chipped to bare tin
+        cv.grain(n, 0.10)
+    elif mat == 'chrome':
+        cv.put(np.ones(N, bool), C(150, 152, 150))
+        cv.mix(edge, C(205, 205, 198), 0.5)
+        cv.grain(n, 0.06)
+    elif mat == 'steel':
+        cv.put(np.ones(N, bool), C(92, 96, 100))
+        cv.mix(edge & (n > 0.5), C(140, 144, 148), 0.4)
+        cv.grain(n, 0.10)
+    elif mat == 'steel_bright':
+        cv.put(np.ones(N, bool), C(146, 150, 154))
+        cv.mul(np.sin((Y * 3 + Z) * 400 + vnoise(P, 60, 7) * 5) > 0.8, 0.86)   # grinding marks
+        cv.grain(n, 0.06)
+    elif mat == 'wood_dark':
+        cv.put(np.ones(N, bool), C(72, 42, 26))
+        cv.mul(np.sin((Z + X * 0.6) * 900 + vnoise(P, 40, 9) * 6) > 0.6, 0.78)
+        cv.grain(n, 0.08)
+    elif mat == 'wood_handle':
+        cv.put(np.ones(N, bool), C(168, 118, 70))
+        cv.mul(np.sin((Z + X * 0.5) * 800 + vnoise(P, 25, 11) * 8) > 0.55, 0.84)
+        cv.mul(vnoise(P, 18, 12) > 0.68, 0.84)                    # grime where hands go
+        cv.grain(n, 0.08)
+    elif mat == 'iron':
+        cv.put(np.ones(N, bool), C(44, 46, 48))
+        cv.mix(vnoise(P, 70, 13) > 0.66, C(112, 58, 30), 0.6)
+        cv.mix(edge & (n > 0.6), C(96, 98, 100), 0.35)
+        cv.grain(n, 0.12)
+    elif mat == 'rust':
+        cv.put(np.ones(N, bool), C(98, 52, 30))
+        cv.mix(vnoise(P, 30, 14) > 0.6, C(66, 36, 22), 0.7)
+        cv.mix(n > 0.9, C(150, 84, 40), 0.6)
+        cv.grain(n, 0.14)
+    elif mat == 'red_paint':
+        cv.put(np.ones(N, bool), C(168, 34, 28))
+        cv.put(vnoise(P, 50, 15) > 0.74, C(70, 66, 64))           # chips to dark steel
+        cv.mix(edge, C(120, 24, 20), 0.4)
+        cv.grain(n, 0.08)
+    elif mat == 'concrete':
+        cv.put(np.ones(N, bool), C(122, 120, 112))
+        d, h = cells(P, 0.007, 16)
+        cv.put((d < 0.0026) & (h > 0.5), C(150, 146, 136))
+        cv.put((d < 0.0026) & (h <= 0.5), C(88, 86, 82))
+        cv.grain(n, 0.25)
+    elif mat == 'cv_steel':
+        cv.put(np.ones(N, bool), C(124, 128, 132))
+        cv.mix(edge & (n > 0.4), C(170, 172, 176), 0.4)
+        cv.grain(n, 0.07)
     else:  # black
         cv.put(np.ones(N, bool), C(26, 26, 29))
         cv.grain(n, 0.08)
+    if part == 'flashlight':
+        if piece == 'bezel' and kind == 'top':
+            r = np.hypot(X, Z)
+            cv.put(r < 0.0245, C(214, 196, 132))                     # warm lens
+            cv.put(r < 0.009, C(250, 236, 180))                      # bulb behind the glass
+            cv.put((r >= 0.0245) & (r < 0.0262), C(60, 60, 58))
+        if piece == 'switch' and kind == 'strip':
+            cv.mul(np.sin(Y * 1500) > 0.0, 0.7)
+        if piece == 'body' and kind == 'bot':
+            cv.put(np.ones(N, bool), C(30, 30, 32))                  # black tail cap
+    if part == 'knife':
+        if piece == 'handle' and kind in ('capL', 'capR'):
+            for yc in (0.036, 0.002, -0.032):
+                cv.put(np.hypot(Y - yc, Z + 0.001) < 0.0034, C(182, 162, 110))  # brass rivets
+        if piece == 'blade' and kind in ('capL', 'capR'):
+            cv.put((Z < -0.0155) | ((Y < -0.205) & (Z < -0.006 - (Y + 0.205) * 0.4)),
+                   C(196, 200, 204))                                 # ground edge
+    if part == 'axe':
+        if piece == 'blade':
+            cv.put(Z < -0.110, C(176, 180, 184))
+        if piece == 'pick':
+            cv.put(Z > 0.092, C(150, 154, 158))
+    if part == 'hammer' and piece == 'head' and kind in ('bot', 'top'):
+        cv.put(np.ones(N, bool), C(160, 164, 168))                   # worn face and peen
+    if part == 'wrench' and kind in ('capL', 'capR') and piece == 'handle':
+        stamp = (np.abs(Z) < 0.0042) & (((Y > 0.020) & (Y < 0.034)) | ((Y > 0.040) & (Y < 0.054)) |
+                                         ((Y < -0.020) & (Y > -0.034)) | ((Y < -0.040) & (Y > -0.054)))
+        cv.mul(stamp & (np.sin(Y * 2200) > -0.2), 0.55)              # 22 / 24 stamped
+    if part == 'crowbar':
+        if piece == 'shaft':
+            cv.put(Y > 0.120, C(150, 32, 26))                        # red painted heel
+        if piece == 'claw':
+            cv.put(np.abs(X) < 0.0024, C(12, 12, 12))                # nail slot
+    if part == 'rebar' and piece in ('rod', 'tip'):
+        ang = np.arctan2(Z, X) / (2 * np.pi)
+        cv.mul(np.sin((Y / 0.011 + ang) * 2 * np.pi) > 0.55, 0.62)    # helical ribs
+        cv.mul(np.abs(np.sin(ang * 2 * np.pi)) < 0.18, 0.75)          # two longitudinal ribs
     if part == 'ak47':
         if piece == 'muzzle' and kind == 'top':
             r = np.hypot(X, Z - 0.033)
@@ -1567,6 +1662,115 @@ def build_makarov():
     return m, sockets
 
 
+def bend(deg, t=(0, 0, 0)):
+    """Loft axis tipped `deg` below forward (-Y) toward -Z; bend(0) is FWD()."""
+    s, c = math.sin(math.radians(deg)), math.cos(math.radians(deg))
+    return Frame([[1, 0, 0], [0, -s, -c], [0, c, -s]], t)
+
+
+def build_flashlight():
+    m = Mesh('flashlight', (0, 0, 0))
+    F = FWD()
+    loft(m, [ring(-0.088, .0165, .0165), ring(-0.080, .0175, .0175), ring(0.036, .0175, .0175)], 8,
+         1.0, 'body', mat='enamel', caps=(True, False), frame=F)
+    loft(m, [ring(0.034, .0180, .0180), ring(0.058, .0255, .0255), ring(0.074, .0275, .0275)], 10,
+         1.0, 'head', mat='enamel', caps=(False, False), frame=F)
+    loft(m, [ring(0.073, .0290, .0290), ring(0.086, .0290, .0290)], 10, 1.0, 'bezel', mat='chrome',
+         frame=F)
+    extrude(m, [(0.022, 0.0160), (-0.012, 0.0160), (-0.009, 0.0218), (0.019, 0.0218)],
+            -0.0055, 0.0055, 'switch', mat='black')
+    return m, {'lamp': (0, -0.087, 0.0)}
+
+
+def build_knife():
+    m = Mesh('knife', (0, 0, 0))
+    E = extrude
+    E(m, [(0.060, 0.006), (0.058, -0.010), (0.040, -0.0125), (-0.046, -0.011), (-0.050, -0.009),
+          (-0.050, 0.008), (-0.044, 0.010), (0.050, 0.010)], -0.0085, 0.0085, 'handle', mat='wood_dark')
+    E(m, [(-0.050, 0.008), (-0.050, -0.009), (-0.056, -0.010), (-0.056, 0.009)], -0.007, 0.007,
+      'bolster', mat='steel')
+    E(m, [(-0.056, 0.0075), (-0.056, -0.020), (-0.150, -0.020), (-0.195, -0.015), (-0.222, -0.006),
+          (-0.234, 0.002), (-0.200, 0.0055), (-0.120, 0.0075)], -0.0012, 0.0012, 'blade',
+      mat='steel_bright')
+    return m, {}
+
+
+def build_crowbar():
+    m = Mesh('crowbar', (0, 0, 0))
+    loft(m, [ring(-0.190, .0070, .0028), ring(-0.165, .0110, .0110), ring(0.462, .0110, .0110)], 6,
+         1.0, 'shaft', mat='iron', frame=FWD())
+    neck0 = np.array([0.0, -0.452, 0.0])
+    loft(m, [ring(0.0, .0110, .0110), ring(0.085, .0105, .0105)], 6, 1.0, 'neck', mat='iron',
+         caps=(False, False), frame=bend(40, neck0))
+    s, c = math.sin(math.radians(40)), math.cos(math.radians(40))
+    claw0 = neck0 + 0.085 * np.array([0.0, -c, -s])
+    loft(m, [ring(-0.006, .0110, .0105), ring(0.055, .0165, .0030)], 6, 1.0, 'claw', mat='iron',
+         caps=(False, True), frame=bend(78, claw0))
+    return m, {}
+
+
+def build_axe():
+    m = Mesh('axe', (0, 0, 0))
+    loft(m, [ring(-0.075, .0150, .0190), ring(-0.058, .0125, .0160), ring(0.300, .0112, .0148),
+             ring(0.342, .0118, .0152)], 8, 0.9, 'handle', mat='wood_handle', frame=FWD())
+    E = extrude
+    E(m, [(-0.296, 0.024), (-0.296, -0.030), (-0.350, -0.030), (-0.350, 0.024)], -0.0145, 0.0145,
+      'eye', mat='red_paint')
+    E(m, [(-0.300, -0.026), (-0.293, -0.090), (-0.281, -0.124), (-0.322, -0.133), (-0.367, -0.123),
+          (-0.353, -0.090), (-0.346, -0.026)], -0.0060, 0.0060, 'blade', mat='red_paint')
+    E(m, [(-0.303, 0.020), (-0.318, 0.118), (-0.329, 0.020)], -0.0070, 0.0070, 'pick', mat='red_paint')
+    return m, {}
+
+
+def build_hammer():
+    m = Mesh('hammer', (0, 0, 0))
+    loft(m, [ring(-0.082, .0130, .0165), ring(-0.064, .0112, .0148), ring(0.212, .0092, .0122),
+             ring(0.236, .0098, .0128)], 8, 0.9, 'handle', mat='wood_handle', frame=FWD())
+    loft(m, [ring(-0.058, .0128, .0128), ring(-0.048, .0138, .0138), ring(0.030, .0130, .0130)], 8,
+         0.55, 'head', mat='steel', frame=Frame(None, (0, -0.226, 0)))
+    extrude(m, [(-0.214, 0.028), (-0.238, 0.028), (-0.229, 0.068), (-0.223, 0.068)], -0.0125, 0.0125,
+            'peen', mat='steel')
+    return m, {}
+
+
+def jaw_head(yc, r, w, phi, k=9):
+    """Open-end spanner head in the (y, z) side plane: arc of radius r around (yc, 0) with a
+    parallel-sided jaw of width w opening toward angle phi (y = cos, z = sin)."""
+    d = np.array([math.cos(phi), math.sin(phi)])
+    nrm = np.array([-d[1], d[0]])
+    c = np.array([yc, 0.0])
+    reach = math.sqrt(r * r - (w / 2) ** 2)
+    a = math.asin((w / 2) / r)
+    pts = [c + nrm * w / 2 + d * reach, c + nrm * w / 2 - d * 0.004,
+           c - nrm * w / 2 - d * 0.004, c - nrm * w / 2 + d * reach]
+    for i in range(1, k + 1):
+        th = (phi - a) - (2 * math.pi - 2 * a) * i / (k + 1)
+        pts.append(c + r * np.array([math.cos(th), math.sin(th)]))
+    return [tuple(p) for p in pts]
+
+
+def build_wrench():
+    m = Mesh('wrench', (0, 0.035, 0))
+    E = extrude
+    E(m, [(-0.100, 0.0085), (0.100, 0.0095), (0.100, -0.0095), (-0.100, -0.0085)], -0.0045, 0.0045,
+      'handle', mat='cv_steel')
+    E(m, jaw_head(-0.112, 0.024, 0.022, math.pi + 0.26), -0.0058, 0.0058, 'head_f', mat='cv_steel')
+    E(m, jaw_head(0.112, 0.026, 0.024, 0.26), -0.0058, 0.0058, 'head_b', mat='cv_steel')
+    return m, {}
+
+
+def build_rebar():
+    m = Mesh('rebar', (0, 0, 0))
+    F = FWD()
+    loft(m, [ring(-0.130, .0080, .0080), ring(0.770, .0080, .0080)], 6, 1.0, 'rod', mat='rust',
+         frame=F)
+    loft(m, [ring(0.598, .016, .014, 0, -.003),
+             ring(0.625, .038, .034, .004, .002, push={2: (.006, 0, .008)}),
+             ring(0.690, .046, .041, -.004, .006, push={5: (0, .010, 0)}),
+             ring(0.742, .028, .026, .004, -.002)], 7, 0.8, 'lump', mat='concrete', frame=F)
+    return m, {}
+
+
 # Owner decision 2026-11-30 (markoaudit/plans/bodies.md, CANON S28.8): shoulder joint
 # +-0.26 -> +-0.20 m (prop_forms arm oy 0.325 -> 0.25), arm half 0.06 -> 0.05 m (0.0625 W),
 # torso half width 0.19 -> 0.17 m (0.2125 W). These are the exported specs; SPEC_M/SPEC_F
@@ -1614,7 +1818,14 @@ SILS = {
 BODY_W, BODY_DMAX = 256, 320.0
 HEAD_W, HEAD_DMAX = 256, 900.0
 MASK_SCALE = 16      # *_mask.png: R = slot * 16 (room for 16 slots); stamp sheet G = 255 = covered
-WEAPONS = [('ak47', build_ak47, 256, 420.0, 303), ('makarov', build_makarov, 128, 700.0, 404)]
+ITEMS = [('ak47', build_ak47, 256, 420.0, 303), ('makarov', build_makarov, 256, 330.0, 404),
+         ('flashlight', build_flashlight, 256, 330.0, 505), ('knife', build_knife, 256, 330.0, 606),
+         ('crowbar', build_crowbar, 256, 330.0, 707), ('axe', build_axe, 256, 330.0, 808),
+         ('hammer', build_hammer, 256, 330.0, 909), ('wrench', build_wrench, 256, 330.0, 1010),
+         ('rebar', build_rebar, 256, 330.0, 1111)]
+# Hand socket on the resident arm (arm_r.glb measured 2026-12-09): the arm mesh ends 0.636 m
+# below the shoulder joint, the fist centre is ~0.59 m below it and 0.027 m outward.
+GRIP_DOWN, GRIP_OUT = 0.59, 0.027
 REPORT = []
 
 
@@ -1780,13 +1991,13 @@ def make_faces(rows):
     return sheet
 
 
-def make_weapons():
-    outdir = os.path.join(OUT, 'weapons')
+def make_items():
+    outdir = os.path.join(OUT, 'props')
     os.makedirs(outdir, exist_ok=True)
-    for model, builder, W, dmax, seed in WEAPONS:
+    for model, builder, W, dmax, seed in ITEMS:
         new_scene()
         m, sockets = builder()
-        objs, d, im = realize([m], model, W, W, dmax, paint_weapon, seed, outdir, at_origin=True)
+        objs, d, im = realize([m], model, W, W, dmax, paint_item, seed, outdir, at_origin=True)
         gun = objs[0]
         for name, p in sockets.items():
             e = bpy.data.objects.new(name, None)
@@ -2251,31 +2462,161 @@ def previews(kits, sheet):
     setup_render((560, 560), aa='OFF')
     camera((0.45, -3, -0.385), ortho=1.42, rot=(math.radians(90), 0, 0))
     render(os.path.join(pdir, 'faces_16.png'), upscale=2)
-    # weapons
+
+
+def item_objects(tmp, names=None):
+    """Hidden, painted objects of the hand items in the current scene: name -> (obj, sockets
+    relative to the grip, extent min, extent max)."""
+    out = {}
+    for model, builder, W, dmax, seed in ITEMS:
+        if names and model not in names:
+            continue
+        m, sockets = builder()
+        objs, _, _ = realize([m], model, W, W, dmax, paint_item, seed, tmp, at_origin=True)
+        hide(objs)
+        V = np.array(m.V) - m.origin
+        out[model] = (objs[0], {k: np.array(v) - m.origin for k, v in sockets.items()},
+                      V.min(0), V.max(0))
+    return out
+
+
+def hold(arm, obj, side):
+    """The item in the hand socket of `arm`, along the arm: model -Y runs down the arm,
+    model +Z faces the body's front when the arm hangs (items-as-props.md П2)."""
+    c = obj.copy()
+    bpy.context.scene.collection.objects.link(c)
+    c.parent = arm
+    c.location = (side * GRIP_OUT, 0, -GRIP_DOWN)
+    c.rotation_euler = (math.pi / 2, 0, 0)
+    c.hide_render = False
+    return c
+
+
+def seg_of(rig, seg):
+    return next(c for c in rig.children if c.get('seg') == seg)
+
+
+def item_previews(kits, sheet):
+    from mathutils import Matrix, Vector
+    pdir = os.path.join(OUT, 'previews')
     tmp = os.path.join(pdir, '_tmp')
     os.makedirs(tmp, exist_ok=True)
-    for model, builder, W, dmax, seed in WEAPONS:
+    # one sheet per item: right side, left side, three-quarter
+    for model, builder, W, dmax, seed in ITEMS:
         new_scene()
-        m, sockets = builder()
-        objs, _, _ = realize([m], model, W, W, dmax, paint_weapon, seed, tmp, at_origin=True)
-        hide(objs)
-        L, gap = (1.0, 0.55) if model == 'ak47' else (0.32, 0.17)
-        instance(objs, (0, 0, gap), math.radians(90))                        # right side
-        instance(objs, (0, 0, 0.0), math.radians(-90))                       # left side
-        instance(objs, (0, 0, -gap), math.radians(90 + 35), math.radians(-25))
+        obj, _, lo, hi = item_objects(tmp, [model])[model]
+        L = max(hi[1] - lo[1], 0.2)
+        gap = max(hi[2] - lo[2], 0.06) * 1.6 + 0.05
+        instance([obj], (0, 0, gap), math.radians(90))
+        instance([obj], (0, 0, 0.0), math.radians(-90))
+        instance([obj], (0, 0, -gap), math.radians(90 + 35), math.radians(-25))
         setup_render((1200, 1200))
-        camera((0, -5, 0), ortho=1.75 * L, rot=(math.radians(90), 0, 0))
+        camera((0, -5, 0), ortho=max(1.75 * L, 3.4 * gap), rot=(math.radians(90), 0, 0))
         render(os.path.join(pdir, f'{model}_sheet.png'))
+    # line-up to scale beside a resident
+    new_scene()
+    base = scene_kits(kits)
+    place(base, DEFAULT_LOOK['resident_m'], (-0.45, 0, 0), math.radians(90), defmats_of(kits, 'resident_m', sheet))
+    objs = item_objects(tmp)
+    z = 1.85
+    for model, (obj, _, lo, hi) in objs.items():
+        h = hi[2] - lo[2]
+        z -= h + 0.07
+        instance([obj], (0.05 - lo[1], 0, z - lo[2]), math.radians(90))
+    setup_render((1400, 1400))
+    camera((0.5, -6, 0.93), ortho=2.25, rot=(math.radians(90), 0, 0))
+    render(os.path.join(pdir, 'items_lineup.png'))
+    # hold check: residents with items in the hand socket
+    new_scene()
+    base = scene_kits(kits)
+    objs = item_objects(tmp)
+    mm, ff = defmats_of(kits, 'resident_m', sheet), defmats_of(kits, 'resident_f', sheet)
+    aim = {'arm_r': (-1.55, 0, 0.12)}
+    # 1. AK, today's shoot pose (arm straight forward), left arm reaching for grip2
+    r1 = place(base, DEFAULT_LOOK['resident_m'], (-1.5, 0, 0), 0.0, mm, pose=aim)
+    hold(seg_of(r1, 'arm_r'), objs['ak47'][0], -1)
+    bpy.context.view_layer.update()
+    arm_r, arm_l = seg_of(r1, 'arm_r'), seg_of(r1, 'arm_l')
+    to_item = Matrix.Translation((-GRIP_OUT, 0, -GRIP_DOWN)) @ Matrix.Rotation(math.pi / 2, 4, 'X')
+    g2 = arm_r.matrix_world @ to_item @ Vector(objs['ak47'][1]['grip2'])
+    jl = arm_l.matrix_world.translation.copy()
+    off_l = Vector((GRIP_OUT, 0, -GRIP_DOWN))
+    arm_l.rotation_euler = off_l.normalized().rotation_difference((g2 - jl).normalized()).to_euler()
+    bpy.context.view_layer.update()
+    hand_l = arm_l.matrix_world @ off_l
+    REPORT.append(f'hold ak47, shoot pose (arm forward): left hand misses grip2 by '
+                  f'{(hand_l - g2).length:.3f} m (shoulder->grip2 {(g2 - jl).length:.3f} m, reach '
+                  f'{off_l.length:.3f} m)')
+    # 2. AK, best exact two-hand pose for rigid one-piece arms, item along the look
+    sr, sl = np.array([-0.20, 0, 1.45]), np.array([0.20, 0, 1.45])
+    reach = math.hypot(GRIP_DOWN, GRIP_OUT)
+    g2l = objs['ak47'][1]['grip2']
+    best = None
+    for th in np.linspace(0, math.pi, 181):
+        for ph in np.linspace(-math.pi, math.pi, 361):
+            u = np.array([math.sin(th) * math.cos(ph), math.sin(th) * math.sin(ph), -math.cos(th)])
+            hr = sr + reach * u
+            if hr[1] > -0.12 or hr[2] > 1.50:
+                continue
+            err = abs(np.linalg.norm(hr + g2l - sl) - reach)
+            if err < 0.004 and (best is None or hr[2] > best[2]):
+                best = hr
+    r2 = None
+    if best is not None:
+        r2 = place(base, DEFAULT_LOOK['resident_m'], (-0.5, 0, 0), 0.0, mm)
+        for seg, sh, tgt, sx in (('arm_r', sr, best, -1), ('arm_l', sl, best + g2l, 1)):
+            off = Vector((sx * GRIP_OUT, 0, -GRIP_DOWN))
+            seg_of(r2, seg).rotation_euler = off.normalized().rotation_difference(
+                Vector(tuple(tgt - sh)).normalized()).to_euler()
+        c = objs['ak47'][0].copy()
+        bpy.context.scene.collection.objects.link(c)
+        c.parent = r2
+        c.location = tuple(best)
+        c.hide_render = False
+        eye = np.array([0, -0.08, 1.62])
+        REPORT.append(f'hold ak47, exact two hands with rigid arms (grip not above 1.50 m): grip '
+                      f'height {best[2]:.2f} m, {eye[1] - best[1]:.2f} m ahead of the eye, '
+                      f'{math.degrees(math.atan2(eye[2] - best[2], eye[1] - best[1])):.0f} deg below '
+                      f'the eye line')
+    else:
+        REPORT.append('hold ak47, exact two hands with rigid arms: no pose found')
+    # 3. flashlight forward, 4. axe hanging, 5. knife hanging, 6. makarov forward
+    r3 = place(base, DEFAULT_LOOK['resident_f'], (0.5, 0, 0), 0.0, ff, pose=aim)
+    hold(seg_of(r3, 'arm_r'), objs['flashlight'][0], -1)
+    r4 = place(base, DEFAULT_LOOK['resident_m'], (1.5, 0, 0), 0.0, mm)
+    hold(seg_of(r4, 'arm_r'), objs['axe'][0], -1)
+    hold(seg_of(r4, 'arm_l'), objs['crowbar'][0], 1)
+    r5 = place(base, DEFAULT_LOOK['resident_f'], (2.5, 0, 0), 0.0, ff, pose={'arm_l': (-1.55, 0, -0.12)})
+    hold(seg_of(r5, 'arm_r'), objs['knife'][0], -1)
+    hold(seg_of(r5, 'arm_l'), objs['makarov'][0], 1)
+    setup_render((1800, 900))
+    camera((3.6, -5.2, 1.9), target=(0.5, 0, 1.0), lens=38)
+    render(os.path.join(pdir, 'hold_check.png'))
+    setup_render((450, 225), aa='OFF')
+    render(os.path.join(pdir, 'hold_check_ps1.png'), upscale=4)
+    for r in (r3, r4, r5):
+        r.location = (r.location[0], 40.0, 0)
+    if r2 is not None:
+        r2.location = (-1.5, -2.2, 0)
+    setup_render((1600, 900))
+    camera((8, -1.1, 1.1), ortho=4.2, rot=(math.radians(90), 0, math.radians(90)))
+    render(os.path.join(pdir, 'hold_check_side.png'))
     for fn in os.listdir(tmp):
         os.remove(os.path.join(tmp, fn))
     os.rmdir(tmp)
 
 
+def defmats_of(kits, sil, sheet):
+    return person_mats(kits, DEFAULT_LOOK[sil], default_pal(DEFAULT_LOOK[sil]), sheet, sil[-1])
+
+
 kits, look_rows = make_residents()
 sheet = make_faces(look_rows)
 write_csv(os.path.join(OUT, 'looks.csv'), LOOK_COLS, look_rows)
-make_weapons()
+make_items()
 clone_report()
 if 'nopreviews' not in argv:
-    previews(kits, sheet)
+    if 'items' not in argv:
+        previews(kits, sheet)
+    item_previews(kits, sheet)
 print('\n'.join(['=' * 60] + REPORT + ['=' * 60]))

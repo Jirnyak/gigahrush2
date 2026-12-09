@@ -176,7 +176,7 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     // [42] id 43  bayonet  total 8
     CraftRecipe{ {3, 0, 0, 0, 0, 5, 0, 0}, InteractId::Lathe,
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
-    // [43] id 44  bfg  total 128
+    // [43] id 44  bau69  total 128
     CraftRecipe{ {21, 50, 0, 0, 7, 29, 0, 21}, InteractId::Terminal,
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
     // [44] id 45  black_market_shells  total 3

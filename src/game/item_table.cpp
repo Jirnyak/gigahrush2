@@ -192,7 +192,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 105, 300, 750, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
              kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
-    // [43] id 44  bfg  (18000 g)
+    // [43] id 44  bau69  (18000 g)
     ItemDef{ 180000, 18000, 0, 1, 0, 65535,
              u8(ItemCategory::Weapon), u8(EquipSlot::Weapon),
              kActionCount, {0, 0, 0, 0, 0, 0}, 0 },
@@ -1838,7 +1838,7 @@ const std::array<const char*, kItemCount> kItemNames = {{
     "Долговая бумага банка",
     "Заготовка ствола",
     "Штык",
-    "БФГ-9000",
+    "БАУ-69",
     "Чёрнорыночная дробь",
     "Пустой бланк",
     "Выбеленная бумага",
@@ -2256,7 +2256,7 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "Пулемётная лента. Большой вес и большой расход",
     "КАЗЁННЫЙ ПАТРОННЫЙ ТАЛОН № 118-П (10 шт. 9х18 ПМ).\nПогашается на арматурном посту смены при предъявлении жетона. Снизу печать кладовщика «ОСТАТОК НЕ ПЕРЕНОСИТЬ» и дописка карандашом: «Если на шкафу сбита пломба — бери без росписи».",
     "ТАЛОН НА ПЛАНОВУЮ ВЫДАЧУ ДРОБИ 12 КАЛ. (форма СБ-6).\nОтпускается по норме санитарного расхода на зачистку 2-го яруса. Обратная сторона заполнена химическим карандашом: «За две пачки завхоз просит сухую канистру ИП-4 или акт о поломке замка».",
-    "Энергоячейка для плазмы, гаусса и БФГ. Это дорогой патрон, а не музейный экспонат.",
+    "Энергоячейка для плазмы, гаусса и БАУ. Это дорогой патрон, а не музейный экспонат.",
     "Дефицитное топливо для огнемёта",
     "Тяжелые редкие гарпуны для водных ходов",
     "РАЗОВЫЙ ОРДЕР НАРЯДА ОВБ НА ВЫДАЧУ БОЕЗАПАСА (10 патр. 9мм).\nВыписан на смену зачистки техподполья. Погашенный корешок подшивается к журналу ф. 4-ГО; непогашенный в кармане на досмотре считается хищением казённого имущества.",
@@ -2732,7 +2732,7 @@ const std::array<const char*, kItemCount> kItemIdStrs = {{
     "bank_debt_paper",
     "barrel_part",
     "bayonet",
-    "bfg",
+    "bau69",
     "black_market_shells",
     "blank_form",
     "bleached_document",
@@ -3183,7 +3183,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // bank_debt_paper
     0,  // barrel_part
     0,  // bayonet
-    0,  // bfg
+    0,  // bau69
     0,  // black_market_shells
     0,  // blank_form
     0,  // bleached_document
@@ -3630,7 +3630,7 @@ const std::array<std::uint8_t, kItemCount> kItemIsDocument = {{
     1,  // bank_debt_paper
     0,  // barrel_part
     0,  // bayonet
-    0,  // bfg
+    0,  // bau69
     0,  // black_market_shells
     0,  // blank_form
     0,  // bleached_document
@@ -4077,7 +4077,7 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // bank_debt_paper
     {{kNoEffect, kNoEffect, kNoEffect}},  // barrel_part
     {{kNoEffect, kNoEffect, kNoEffect}},  // bayonet
-    {{kNoEffect, kNoEffect, kNoEffect}},  // bfg
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bau69
     {{kNoEffect, kNoEffect, kNoEffect}},  // black_market_shells
     {{kNoEffect, kNoEffect, kNoEffect}},  // blank_form
     {{kNoEffect, kNoEffect, kNoEffect}},  // bleached_document
@@ -4523,7 +4523,7 @@ const std::array<std::array<std::int16_t, kVerbCount>, kItemCount> kItemVerbs = 
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 80, 0, 0, 0, 0, 0}},  // bank_debt_paper
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 80, 0, 0, 0, 0, 0}},  // barrel_part
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 105, 0, 0, 0, 0, 0}},  // bayonet
-    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32767, 0, 0, 0, 0, 0}},  // bfg
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32767, 0, 0, 0, 0, 0}},  // bau69
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 42, 0, 0, 0, 0, 0}},  // black_market_shells
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0}},  // blank_form
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bleached_document
