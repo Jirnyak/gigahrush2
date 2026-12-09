@@ -22,6 +22,7 @@ enum class Quantity : std::uint8_t {
     Carry,
     Xp,
     Upkeep,
+    Psi,
     Count
 };
 inline constexpr std::size_t kQuantityCount =
@@ -46,6 +47,7 @@ constexpr bool quantity_is_bar(Quantity q) {
         case Quantity::Food:
         case Quantity::Water:
         case Quantity::Sleep:
+        case Quantity::Psi:
             return true;
     }
     return false;

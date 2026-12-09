@@ -116,6 +116,12 @@ std::uint16_t max_psi(const RpgStats& r) {
                      sheet_quantity(r, Quantity::Psimax));
 }
 
+void psi_add(RpgStats& r, int delta) {
+    const int cap = static_cast<int>(max_psi(r));
+    const int v = static_cast<int>(r.psi) + delta;
+    r.psi = static_cast<std::uint16_t>(v < 0 ? 0 : (v > cap ? cap : v));
+}
+
 RpgStats fresh_rpg(std::uint8_t level) {
     RpgStats r;
     r.level = clamp_rpg_level(level);

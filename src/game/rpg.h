@@ -100,6 +100,7 @@ std::uint16_t level_psi(std::uint8_t level);
 
 std::uint16_t max_hp(const RpgStats& r);
 std::uint16_t max_psi(const RpgStats& r);
+void psi_add(RpgStats& r, int delta);
 
 RpgStats fresh_rpg(std::uint8_t level = 1);
 

@@ -239,6 +239,11 @@ bool effect_land(Registry& reg, NpcPool& pool, Entity e, NpcId id, EffectId fx,
         case Quantity::Sleep:
             n.sleep = clamp_need(n.sleep + d.value);
             return true;
+        case Quantity::Psi: {
+            RpgStats* rs = reg.try_get<RpgStats>(e);
+            psi_add(rs != nullptr ? *rs : pool.rpg(id), static_cast<int>(d.value));
+            return true;
+        }
         case Quantity::Speed:
         case Quantity::Spread:
         case Quantity::Hpmax:

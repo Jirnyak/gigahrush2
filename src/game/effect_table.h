@@ -14,7 +14,7 @@ namespace giga::game {
 using EffectId = std::uint8_t;
 inline constexpr EffectId kNoEffect = 0xFF;
 inline constexpr std::uint8_t kPerNone = 0xFF;
-inline constexpr std::size_t kEffectCount = 25;
+inline constexpr std::size_t kEffectCount = 27;
 
 struct EffectDef {
     Quantity quantity;
@@ -51,6 +51,8 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Xp, EffectOp::Pct, 0.08f, 0u, kNoCond, 2},  // int_xp
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.01f, 0u, kNoCond, 5},  // end_upkeep: весь поток трат запасов и бег
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.03f, 0u, kNoCond, 7},  // spd_speed: 0.03: при 0.01 скорость в походке не видна
+    EffectDef{Quantity::Psi, EffectOp::Bar, 3.0f, 0u, kNoCond, kPerNone},  // psi_calm: таблетки и крашеное яйцо: +3 ПСИ — число из текста строки предмета
+    EffectDef{Quantity::Psi, EffectOp::Bar, 10.0f, 0u, kNoCond, kPerNone},  // psi_holy: святая вода: +10 ПСИ — число из текста строки предмета
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
@@ -79,6 +81,8 @@ inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
     "int_xp",
     "end_upkeep",
     "spd_speed",
+    "psi_calm",
+    "psi_holy",
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
@@ -107,6 +111,8 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Интеллект: прирост опыта",
     "Выносливость: трата еды и воды",
     "Скорость: ход",
+    "Тишина в голове",
+    "Благодать",
 }};
 
 } // namespace giga::game

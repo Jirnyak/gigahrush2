@@ -4602,7 +4602,7 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // domino_box
     {{kNoEffect, kNoEffect, kNoEffect}},  // door_kit
     {{kNoEffect, kNoEffect, kNoEffect}},  // duct_tape
-    {{kNoEffect, kNoEffect, kNoEffect}},  // easter_egg
+    {{25, kNoEffect, kNoEffect}},  // easter_egg: psi_calm
     {{kNoEffect, kNoEffect, kNoEffect}},  // electrode_pack
     {{kNoEffect, kNoEffect, kNoEffect}},  // elevator_access_order
     {{kNoEffect, kNoEffect, kNoEffect}},  // elevator_override_form
@@ -4665,7 +4665,7 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // hermetic_tape
     {{kNoEffect, kNoEffect, kNoEffect}},  // hermo_gasket
     {{kNoEffect, kNoEffect, kNoEffect}},  // hermodoor_journal
-    {{kNoEffect, kNoEffect, kNoEffect}},  // holy_water
+    {{26, kNoEffect, kNoEffect}},  // holy_water: psi_holy
     {{kNoEffect, kNoEffect, kNoEffect}},  // homemade_9mm
     {{kNoEffect, kNoEffect, kNoEffect}},  // homemade_ammo_instruction
     {{kNoEffect, kNoEffect, kNoEffect}},  // homemade_pistol
@@ -4753,7 +4753,7 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // permanent_pass
     {{kNoEffect, kNoEffect, kNoEffect}},  // permanganate_vial
     {{kNoEffect, kNoEffect, kNoEffect}},  // personal_file_copy
-    {{kNoEffect, kNoEffect, kNoEffect}},  // pills
+    {{25, kNoEffect, kNoEffect}},  // pills: psi_calm
     {{kNoEffect, kNoEffect, kNoEffect}},  // pistol_grenade_launcher
     {{kNoEffect, kNoEffect, kNoEffect}},  // plasma
     {{kNoEffect, kNoEffect, kNoEffect}},  // plastic_sheet
