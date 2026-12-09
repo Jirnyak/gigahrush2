@@ -84,6 +84,8 @@ inline constexpr PoseRow<VerbId> kVerbPoses[] = {
 GIGA_TABLE_BY_ENUM(kVerbPoses, &PoseRow<VerbId>::key, kVerbCount);
 static_assert(rows_match_ids(kVerbPoses, kVerbIds),
               "kVerbPoses: имена или порядок строк разъехались с data/verbs.csv");
+static_assert(kVerbPoses[kVerbFulfil].def.armPitch != 0.0f,
+              "kVerbPoses[kVerbFulfil] обязана нести ненулевую позу");
 
 inline constexpr PoseRow<ActPose> kActPoses[] = {
     {ActPose::Shoot,  "shoot",  {0.08f, 0.05f, -1.55f, 0.12f, 0.00f, 0.00f, 0.0f, PoseMotion::Hold, 0}},

@@ -5,6 +5,7 @@
 #include "core/rng.h"
 #include "ecs/components.h"
 #include "game/body_const.h"
+#include "game/body_pose.h"
 #include "game/embody.h"
 #include "world/gravity.h"
 #include "game/item_table.h"
@@ -91,23 +92,18 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
 
     const std::uint32_t phase =
         static_cast<std::uint32_t>(tick % kEncumbrancePeriod);
+    (void)reg.storage<Gait>();
     auto view = reg.view<const NpcRef, const Transform, Mass>();
     for (auto e : view) {
         if (view.get<const Transform>(e).layer != layer) continue;
         const NpcId id = view.get<const NpcRef>(e).id;
         if (!pool.valid(id) || !pool.alive(id)) continue;
+        if (hash_u32(id) % kEncumbrancePeriod != phase) continue;
         const std::uint32_t carriedG = inventory_mass_g(pool.inventory(id));
         const RpgStats* rs = reg.try_get<RpgStats>(e);
         const std::uint32_t capacityG =
             carry_capacity_g(rs != nullptr ? *rs : RpgStats{});
         const EncumbranceEffect eff = encumbrance_of(carriedG, capacityG);
-        if (reg.all_of<CameraTag>(e)) {
-            out.sawPlayer = true;
-            out.carriedG = carriedG;
-            out.capacityG = capacityG;
-            out.playerEffect = eff;
-        }
-        if (hash_u32(id) % kEncumbrancePeriod != phase) continue;
 
         // MASS = BODY + LOAD. This is the whole "no new mechanic" half: from here
         // `E = m*v^2/2` and `p = m*v` see the pack without either law changing.
@@ -155,18 +151,29 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
                      : 0.0f;
         if (ex.run > 0.0f) ++out.running;
 
-        if (noiseField) {
-            if (grounded && grounded->grounded && v2 > 0.25f) {
-                const std::uint32_t period = footstep_period_ticks(
-                    std::sqrt(v2), pool.height_mm(id), dt);
-                if ((tick + hash_u32(id)) % period < kEncumbrancePeriod) {
-                    NoiseProfile np = sound_noise(SoundRow::Step);
-                    np.levelDb += 20.0f * std::log10(eff.noiseMult);
-                    noise_publish(*noiseField, layer,
-                                  view.get<const Transform>(e).pos, np,
-                                  noise_actor_token(
-                                      static_cast<std::uint32_t>(entt::to_integral(e))));
-                }
+        Gait& gt = reg.get_or_emplace<Gait>(e);
+        gt.strideScale = step_stride_scale(eff.overload);
+
+        if (noiseField && grounded && grounded->grounded && vt2 > 0.25f) {
+            if (gt.driven == 0u) {
+                gt.metres += std::sqrt(vt2) * dt *
+                             static_cast<float>(kEncumbrancePeriod);
+            }
+            if (gt.stepAtMetres > gt.metres) gt.stepAtMetres = gt.metres;
+            const float stride = step_stride_m(
+                static_cast<float>(pool.height_mm(id)) * 0.001f, eff.overload);
+            if (stride > 0.0f && gt.metres - gt.stepAtMetres >= stride) {
+                const float stepsPassed =
+                    std::floor((gt.metres - gt.stepAtMetres) / stride);
+                gt.stepAtMetres += stepsPassed * stride;
+                gt.stepCount += static_cast<std::uint32_t>(stepsPassed);
+                ++out.footsteps;
+                NoiseProfile np = sound_noise(SoundRow::Step);
+                np.levelDb += 20.0f * std::log10(eff.noiseMult);
+                noise_publish(*noiseField, layer,
+                              view.get<const Transform>(e).pos, np,
+                              noise_actor_token(
+                                  static_cast<std::uint32_t>(entt::to_integral(e))));
             }
         }
     }

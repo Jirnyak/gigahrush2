@@ -68,15 +68,13 @@ struct CameraTag {
     vec3 eyeOffset{0, 0, 0.7f}; // eye relative to Transform::pos
 };
 
-// Attach to make an entity respond to input. The input layer writes movement
-// intent here; the controller system turns it into velocity.
 struct Controller {
     float moveSpeed = 0.0f;
-    // Movement intent in the entity's local frame (forward/right/up), each in
-    // [-1, 1]. Populated by the input layer every frame.
     vec3 wishDir{0, 0, 0};
-    bool fly = false; // true = 6DoF free-cam; false = walk + gravity
-    bool run = false; // замысел бега от ввода (Shift); шаг — по умолчанию
+    bool fly = false;
+    bool run = false;
+    float yaw = 0.0f;
+    float pitch = 0.0f;
 };
 
 struct SelfIntegrating {};

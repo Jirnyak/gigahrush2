@@ -47,6 +47,18 @@ inline float gait_speed(float wanted, float run) {
 
 // шаг = 0.26 · рост: 1.75 м на 2 м/с — 28 тиков, ~224 мс между шагами
 inline constexpr float kStepStrideOfHeight = 0.26f;
+inline constexpr float kStepOverloadMinFrac = 0.65f;
+
+inline float step_stride_scale(float overload) {
+    if (overload <= 0.0f) return 1.0f;
+    const float s = 1.0f / (1.0f + 0.35f * overload);
+    return s < kStepOverloadMinFrac ? kStepOverloadMinFrac : s;
+}
+
+inline float step_stride_m(float heightM, float overload = 0.0f) {
+    if (heightM <= 0.0f) return 0.0f;
+    return kStepStrideOfHeight * heightM * step_stride_scale(overload);
+}
 
 // Прыжок (5 м/с) и шаг с клетки 2 м (~6.3 м/с) приземляются даром — с запасом
 inline constexpr float kImpactFreeSpeed = 6.5f;

@@ -20,30 +20,10 @@ inline constexpr float kEncumbranceMinScale = 0.35f;
 
 inline constexpr float kNoiseLoadGain = 0.6f;
 
-// не короче стаггера визитов: при period <= interval шаг звучал бы на каждом визите
-inline constexpr std::uint32_t kFootstepPeriodMin = 8;    // = kEncumbrancePeriod
-inline constexpr std::uint32_t kFootstepPeriodMax = 125;  // 1 с на 125 Гц
-
-inline std::uint32_t footstep_period_ticks(float speedMps,
-                                           std::uint16_t heightMm,
-                                           float simDt) {
-    const float stride =
-        kStepStrideOfHeight * static_cast<float>(heightMm) * 0.001f;
-    if (speedMps <= 0.01f || simDt <= 0.0f) return kFootstepPeriodMax;
-    const float ticks = stride / (speedMps * simDt);
-    if (ticks <= static_cast<float>(kFootstepPeriodMin))
-        return kFootstepPeriodMin;
-    if (ticks >= static_cast<float>(kFootstepPeriodMax))
-        return kFootstepPeriodMax;
-    return static_cast<std::uint32_t>(ticks);
-}
-
-// What one body's load costs it. All three numbers are pure functions of
-// (carried, capacity) so they can be unit-tested without a registry.
 struct EncumbranceEffect {
-    float speedScale = 1.0f;    // multiply into Controller::moveSpeed
+    float speedScale = 1.0f;
     float overload = 0.0f;
-    float noiseMult = 1.0f;     // multiply into a footstep's sound pressure
+    float noiseMult = 1.0f;
     bool overloaded = false;
 };
 
@@ -68,16 +48,11 @@ struct PaceCensus {
 };
 PaceCensus pace_census(const Registry& reg, LayerId layer);
 
-// What one sweep did. `playerEffect` is the camera holder's, so the app can fold
-// it into the Controller without a second lookup.
 struct EncumbranceTick {
-    std::uint32_t visited = 0;    // bodies whose turn it was this tick
-    std::uint32_t overloaded = 0; // of those, over their own capacity
-    std::uint32_t running = 0;    // of those, paid water for running this visit
-    std::uint32_t carriedG = 0;   // the camera holder's load
-    std::uint32_t capacityG = 0;  // ... and its budget, from its own Strength
-    EncumbranceEffect playerEffect;
-    bool sawPlayer = false;
+    std::uint32_t visited = 0;
+    std::uint32_t overloaded = 0;
+    std::uint32_t running = 0;
+    std::uint32_t footsteps = 0;
 };
 
 struct NoiseField;

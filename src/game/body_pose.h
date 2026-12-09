@@ -108,6 +108,10 @@ std::uint16_t form_verb_pose(FormId form, BodyScale s, const BodyFrame& f,
 
 struct Gait {
     float metres = 0.0f;
+    float stepAtMetres = 0.0f;
+    float strideScale = 1.0f;
+    std::uint32_t stepCount = 0;
+    std::uint8_t driven = 0;
 };
 
 struct BodyPlan {
