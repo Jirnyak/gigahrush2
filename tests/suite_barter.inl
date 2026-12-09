@@ -272,127 +272,6 @@ static void barter_round_trip_conserves_value() {
     CHECK(inventory_value(mine) + inventory_value(ti) == worth0 + item_def(goods).value * 10 + 5000);
 }
 
-static void barter_wear_discounts_price() {
-    using namespace barter_detail;
-    const BarterTerms t = barter_terms_for(Faction::Citizens);
-    ItemId dur = kInvalidItem;
-    for (const ItemId i : item_rows()) {
-        if (item_def(i).parPct == 0 && item_def(i).value >= 100 &&
-            item_durability(i) >= 4 && !item_charge_capacity(i)) {
-            dur = i;
-            break;
-        }
-    }
-    CHECK(dur != kInvalidItem);
-    const std::uint16_t maxC = item_charge_max(dur);
-    Inventory ownMint{}, theirMint{};
-    ownMint.slots[0] = ItemSlot{dur, 1, kChargeNew};
-    theirMint.slots[0] = ItemSlot{dur, 1, kChargeNew};
-    Inventory ownHalf{}, theirHalf{};
-    ownHalf.slots[0] = ItemSlot{dur, 1, static_cast<std::uint16_t>(maxC / 2)};
-    theirHalf.slots[0] = ItemSlot{dur, 1, static_cast<std::uint16_t>(maxC / 2)};
-    Inventory ownRuined{}, theirRuined{};
-    ownRuined.slots[0] = ItemSlot{dur, 1, 0};
-    theirRuined.slots[0] = ItemSlot{dur, 1, 0};
-    const BarterPreview pMint = barter_preview(ownMint, nullptr, theirMint, nullptr, whole(ownMint, 1ull, theirMint, 1ull), t);
-    const BarterPreview pHalf = barter_preview(ownHalf, nullptr, theirHalf, nullptr, whole(ownHalf, 1ull, theirHalf, 1ull), t);
-    const BarterPreview pRuined = barter_preview(ownRuined, nullptr, theirRuined, nullptr, whole(ownRuined, 1ull, theirRuined, 1ull), t);
-    CHECK(pRuined.givePay < pHalf.givePay && pHalf.givePay < pMint.givePay);
-    CHECK(pRuined.takeCost < pHalf.takeCost && pHalf.takeCost < pMint.takeCost);
-    CHECK(pRuined.givePay < pRuined.takeCost && pMint.givePay < pMint.takeCost);
-}
-
-static void barter_self_trade_refused() {
-    using namespace barter_detail;
-    Inventory selfInv{};
-    selfInv.slots[0] = ItemSlot{money_unit(), 100};
-    const Inventory self0 = selfInv;
-    const BarterPreview res = barter_commit(
-        selfInv, nullptr, selfInv, nullptr, whole(selfInv, 1ull, selfInv, 1ull),
-        barter_terms_for(Faction::Citizens));
-    CHECK(!res.ok);
-    CHECK(same_inventory(selfInv, self0));
-}
-
-static void barter_affinity_and_demand_no_arbitrage() {
-    const BarterTerms base = barter_terms_for(Faction::Scientists);
-    const BarterTerms neut = barter_terms_adjusted(Faction::Scientists, 0, 1000);
-    CHECK(neut.chargeMultE3 == base.chargeMultE3 && neut.payMultE3 == base.payMultE3);
-    const BarterTerms friendly = barter_terms_adjusted(Faction::Scientists, kRelAffinityMax, 1000);
-    const BarterTerms hostile = barter_terms_adjusted(Faction::Scientists, kRelAffinityMin, 1000);
-    CHECK(friendly.payMultE3 > base.payMultE3 && friendly.chargeMultE3 < base.chargeMultE3);
-    CHECK(hostile.payMultE3 < base.payMultE3 && hostile.chargeMultE3 > base.chargeMultE3);
-    const BarterTerms extLow = barter_terms_adjusted(Faction::Scientists, kRelAffinityMax, 500);
-    const BarterTerms extHigh = barter_terms_adjusted(Faction::Wild, kRelAffinityMin, 2000);
-    CHECK(extLow.payMultE3 + 100u <= extLow.chargeMultE3 && extHigh.payMultE3 + 100u <= extHigh.chargeMultE3);
-}
-
-static void barter_queue_step_npc_and_events() {
-    using namespace barter_detail;
-    Registry reg;
-    NpcPool pool;
-    pool.init();
-    EventBus bus;
-    bus.init();
-    const NpcId a = pool.spawn();
-    const NpcId b = pool.spawn();
-    const Entity ea = reg.create();
-    const Entity eb = reg.create();
-    pool.faction(b) = static_cast<std::uint16_t>(Faction::Citizens);
-    const ItemId goods = priced_goods(100, 4);
-    const std::int64_t cost = item_def(goods).value * 4 * 1150 / 1000;
-    (void)inventory_give(pool.inventory(a), money_unit(), static_cast<std::uint16_t>(cost));
-    pool.inventory(b).slots[0] = ItemSlot{goods, 4};
-    (void)inventory_give(pool.inventory(b), money_unit(), 1000);
-
-    const std::int64_t totalMoney0 = inventory_money(pool.inventory(a)) + inventory_money(pool.inventory(b));
-    const std::int64_t totalGoods0 = inventory_count(pool.inventory(a), goods) + inventory_count(pool.inventory(b), goods);
-    BarterRequestQueue q{};
-    BarterRequest req{};
-    req.ownId = a;
-    req.theirId = b;
-    req.actor = ea;
-    req.partner = eb;
-    req.offer = whole(pool.inventory(a), 1ull, pool.inventory(b), 1ull);
-    CHECK(barter_request_push(q, req));
-    BarterOutcome out{};
-    CHECK(barter_queue_step(q, pool, &reg, &bus, 55u, &out, 1) == 1u);
-    CHECK(out.validActors == 1u && out.preview.ok);
-    CHECK(inventory_money(pool.inventory(a)) + inventory_money(pool.inventory(b)) == totalMoney0);
-    CHECK(inventory_count(pool.inventory(a), goods) + inventory_count(pool.inventory(b), goods) == totalGoods0);
-    CHECK(inventory_count(pool.inventory(a), goods) == 4);
-    CHECK(bus.cycle_count(EventType::ItemTransferred) == 1u);
-    CHECK(bus.cycle_count(EventType::Deed) == 1u);
-    bool deedOk = false;
-    for (std::size_t i = 0; i < bus.size(); ++i)
-        if (bus.events()[i].type == EventType::Deed)
-            deedOk = (deed_verb(bus.events()[i].c) == kVerbTrade && bus.events()[i].d == 0u);
-    CHECK(deedOk);
-
-    bus.clear();
-    const Inventory a0 = pool.inventory(a);
-    const Inventory b0 = pool.inventory(b);
-    BarterRequest badReq{};
-    badReq.ownId = a;
-    badReq.theirId = b;
-    badReq.actor = ea;
-    badReq.partner = eb;
-    badReq.offer = whole(pool.inventory(a), 0ull, pool.inventory(b), 1ull << 1);
-    (void)barter_request_push(q, badReq);
-    BarterOutcome outFail{};
-    (void)barter_queue_step(q, pool, &reg, &bus, 56u, &outFail, 1);
-    CHECK(!outFail.preview.ok);
-    CHECK(same_inventory(pool.inventory(a), a0) && same_inventory(pool.inventory(b), b0));
-    CHECK(bus.size() == 0u);
-
-    const LootProfile* wp = loot_profile_pick(
-        kLootProfiles, kLootProfileCount, static_cast<std::uint16_t>(Faction::Wild), "Padic");
-    const LootProfile* sb = loot_profile_pick(
-        kLootProfiles, kLootProfileCount, static_cast<std::uint16_t>(Faction::Scientists), "Blame");
-    CHECK(wp != nullptr && std::strcmp(wp->id, "wild_padic") == 0);
-    CHECK(sb != nullptr && std::strcmp(sb->id, "scientists_blame") == 0);
-}
-
 static void test_barter_all() {
     barter_round_trip_conserves_value();
     barter_crowd_has_pockets();
@@ -402,11 +281,7 @@ static void test_barter_all() {
     barter_worn_gear_is_blocked();
     barter_full_bag_aborts_whole();
     barter_condition_travels();
-    barter_wear_discounts_price();
-    barter_self_trade_refused();
-    barter_affinity_and_demand_no_arbitrage();
-    barter_queue_step_npc_and_events();
     std::fprintf(stderr,
                  "[barter] deal laws hold: marked money covers, no change, "
-                 "par money, worn-gear block, atomicity, wear rides, queue & events\n");
+                 "par money, worn-gear block, atomicity, wear rides\n");
 }

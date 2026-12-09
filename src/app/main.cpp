@@ -2213,9 +2213,19 @@ int main(int argc, char** argv) {
 
     bool reliefWanted = false;    // P — облегчение на месте, окном
     game::ItemId useItemWanted = game::kInvalidItem; // «Использовать» в инвентаре
-    game::CraftRequestQueue craftQueue{};
-    game::BarterRequestQueue barterQueue{};
-    game::TellerRequestQueue tellerQueue{};
+    CraftUiRequest pendingCraftReq{};
+    struct BarterUiPending {
+        game::BarterOffer offer{};
+        game::BarterTerms terms{};
+        std::int64_t credit = 0;
+        Entity partner = entt::null;
+        game::NpcId theirId = game::kInvalidNpc;
+        bool armed = false;
+    };
+    BarterUiPending pendingBarter{};
+    int pendingRepairSlot = -1;
+    game::InteractId pendingRepairStation = game::kNoInteract;
+    TellerUiRequest pendingTeller{};
     char deedNote[128] = {};
     std::uint64_t deedNoteAt = 0;
     Entity deedBody = entt::null;
@@ -3007,9 +3017,10 @@ int main(int argc, char** argv) {
         rmbHeld = false;
         reliefWanted = false;
         useItemWanted = game::kInvalidItem;
-        craftQueue = game::CraftRequestQueue{};
-        barterQueue = game::BarterRequestQueue{};
-        tellerQueue = game::TellerRequestQueue{};
+        pendingCraftReq = CraftUiRequest{};
+        pendingBarter = BarterUiPending{};
+        pendingRepairSlot = -1;
+        pendingTeller = TellerUiRequest{};
         anomalyDirty.clear();
         throwWanted = false;
         saveWanted = false;
@@ -3117,9 +3128,10 @@ int main(int argc, char** argv) {
         rmbHeld = false;
         reliefWanted = false;
         useItemWanted = game::kInvalidItem;
-        craftQueue = game::CraftRequestQueue{};
-        barterQueue = game::BarterRequestQueue{};
-        tellerQueue = game::TellerRequestQueue{};
+        pendingCraftReq = CraftUiRequest{};
+        pendingBarter = BarterUiPending{};
+        pendingRepairSlot = -1;
+        pendingTeller = TellerUiRequest{};
         anomalyDirty.clear();
         throwWanted = false;
         saveWanted = false;
@@ -7737,132 +7749,197 @@ int main(int argc, char** argv) {
                         }
                     }
                 }
-                if (craftQueue.count > 0u || barterQueue.count > 0u ||
-                    tellerQueue.count > 0u) {
-                    game::CraftOutcome econCraftOut[game::kCraftQueueCap]{};
-                    game::BarterOutcome econBarterOut[game::kBarterQueueCap]{};
-                    game::TellerOutcome econTellerOut[game::kTellerQueueCap]{};
-                    const game::EconomyDrainCounts econDone =
-                        game::economy_drain_queues(
-                            &craftQueue, &crafting, &barterQueue, &tellerQueue,
-                            pool, &reg, &bus, simTick, econCraftOut,
-                            static_cast<std::uint32_t>(game::kCraftQueueCap),
-                            econBarterOut,
-                            static_cast<std::uint32_t>(game::kBarterQueueCap),
-                            econTellerOut,
-                            static_cast<std::uint32_t>(game::kTellerQueueCap));
-                    for (std::uint32_t ci = 0; ci < econDone.craft; ++ci) {
-                        const game::CraftOutcome& co = econCraftOut[ci];
-                        if (co.kind == game::CraftReqKind::Craft) {
-                            const char* itemName = game::item_valid(co.item)
-                                                       ? game::item_name(co.item)
-                                                       : "?";
-                            std::fprintf(stderr,
-                                         "[крафт] сборка %s x%u: %s, списано %u\n",
-                                         itemName,
-                                         static_cast<unsigned>(co.doneCount),
-                                         game::craft_fail_text(co.fail),
-                                         co.spentOrYield);
-                            if (co.ok != 0u) {
-                                crafted += co.doneCount;
-                                if (reg.valid(co.actor))
-                                    game::sync_armour(reg, pool, co.actor);
+                if (pendingCraftReq.kind != CraftUiRequest::Kind::None) {
+                    const CraftUiRequest creq = pendingCraftReq;
+                    pendingCraftReq = CraftUiRequest{};
+                    const auto* nrC = reg.valid(player)
+                                          ? reg.try_get<game::NpcRef>(player)
+                                          : nullptr;
+                    if (nrC != nullptr && pool.valid(nrC->id)) {
+                        const game::InteractId bench = craft_station_under_aim();
+                        game::Inventory& cinv = pool.inventory(nrC->id);
+                        if (creq.kind == CraftUiRequest::Kind::Craft) {
+                            const game::ItemId id = game::item_of_row(creq.recipeId);
+                            if (game::item_valid(id)) {
+                                const char* itemName = game::item_name(id);
+                                const char* stName = bench == game::kNoInteract
+                                                         ? "Голыми руками"
+                                                         : game::interact_def(bench).prompt;
+                                for (std::uint8_t q = 0; q < creq.count; ++q) {
+                                    const game::CraftResult res =
+                                        game::craft_item(crafting, cinv, id, bench);
+                                    std::fprintf(stderr,
+                                                 "[крафт] сборка %s у «%s»: %s, списано %u\n",
+                                                 itemName, stName,
+                                                 game::craft_fail_text(res.fail), res.spent);
+                                    if (res.fail == game::CraftFail::None) {
+                                        ++crafted;
+                                        game::sync_armour(reg, pool, player);
+                                    } else {
+                                        break;
+                                    }
+                                }
                             }
-                        } else if (co.kind == game::CraftReqKind::Disassemble) {
-                            char axes[160] = "";
-                            int axesAt = 0;
-                            for (std::size_t ai = 0; ai < game::kCraftMaterials; ++ai)
-                                if (co.yield[ai] != 0 && axesAt >= 0 &&
-                                    static_cast<std::size_t>(axesAt) < sizeof axes)
-                                    axesAt += std::snprintf(
-                                        axes + axesAt,
-                                        sizeof axes - static_cast<std::size_t>(axesAt),
-                                        " %s+%u", game::kCraftAxisIds[ai],
-                                        co.yield[ai]);
-                            std::fprintf(
-                                stderr,
-                                "[крафт] разбор %s: %s, выход %u:%s\n",
-                                game::item_valid(co.item) ? game::item_name(co.item) : "?",
-                                game::craft_fail_text(co.fail), co.spentOrYield, axes);
-                            if (co.ok != 0u) {
-                                scrapped += co.doneCount;
-                                if (reg.valid(co.actor))
-                                    game::sync_armour(reg, pool, co.actor);
+                        } else if (creq.kind == CraftUiRequest::Kind::Disassemble &&
+                                   creq.slot < game::kInvSlots) {
+                            const game::Equipped* ceq = reg.try_get<game::Equipped>(player);
+                            const bool isEquipped =
+                                ceq && (creq.slot == ceq->handL ||
+                                        creq.slot == ceq->armor ||
+                                        creq.slot == ceq->handR);
+                            const game::ItemId scrapItem = cinv.slots[creq.slot].item;
+                            if (!isEquipped && game::item_valid(scrapItem)) {
+                                const game::DisassembleResult dres = game::craft_disassemble(
+                                    crafting, cinv, static_cast<int>(creq.slot), bench,
+                                    static_cast<std::uint32_t>(simTick));
+                                char axes[160] = "";
+                                int at = 0;
+                                for (std::size_t i = 0; i < game::kCraftMaterials; ++i)
+                                    if (dres.yield[i] != 0 && at >= 0 &&
+                                        static_cast<std::size_t>(at) < sizeof axes)
+                                        at += std::snprintf(
+                                            axes + at,
+                                            sizeof axes - static_cast<std::size_t>(at),
+                                            " %s+%u", game::kCraftAxisIds[i], dres.yield[i]);
+                                const char* stName = bench == game::kNoInteract
+                                                         ? "Голыми руками"
+                                                         : game::interact_def(bench).prompt;
+                                std::fprintf(stderr,
+                                             "[крафт] разбор %s (%d ₽) у «%s»: %s, выход %u:%s\n",
+                                             game::item_name(scrapItem),
+                                             game::item_def(scrapItem).value,
+                                             stName, game::craft_fail_text(dres.fail),
+                                             dres.total, axes);
+                                if (dres.fail == game::CraftFail::None) {
+                                    ++scrapped;
+                                    game::sync_armour(reg, pool, player);
+                                }
                             }
-                        } else if (co.kind == game::CraftReqKind::Repair) {
-                            char repLine[128];
-                            if (co.ok != 0u) {
-                                const char* iname = game::item_valid(co.item)
-                                                        ? game::item_name(co.item)
-                                                        : "?";
-                                std::snprintf(repLine, sizeof repLine,
-                                              "repair: %s %u -> %u (cost %u)",
-                                              iname, co.chargeBefore, co.chargeMax,
-                                              co.spentOrYield);
-                                std::snprintf(deedNote, sizeof deedNote,
-                                              "Починено: %s (%u -> %u)",
-                                              iname, co.chargeBefore, co.chargeMax);
-                                if (reg.valid(co.actor))
-                                    game::sync_armour(reg, pool, co.actor);
-                            } else {
-                                std::snprintf(repLine, sizeof repLine, "repair: %s",
-                                              game::craft_fail_text(co.fail));
-                                std::snprintf(deedNote, sizeof deedNote,
-                                              "Ремонт отклонён: %s",
-                                              game::craft_fail_text(co.fail));
-                            }
-                            deedNoteAt = simTick;
-                            consoleLog.push_back(repLine);
-                            std::fprintf(stderr, "[крафт] %s\n", repLine);
                         }
                     }
-                    for (std::uint32_t bi = 0; bi < econDone.barter; ++bi) {
-                        const game::BarterOutcome& bo = econBarterOut[bi];
-                        char whoBuf[128] = "?";
-                        if (pool.valid(bo.theirId))
-                            npc_title(pool, bo.theirId, whoBuf, sizeof whoBuf);
-                        const bool noSpace =
-                            !bo.preview.ok && bo.preview.anyMarked && bo.preview.cash <= 0;
+                }
+                if (pendingBarter.armed) {
+                    const BarterUiPending bq = pendingBarter;
+                    pendingBarter = BarterUiPending{};
+                    const auto* nrB = reg.valid(player)
+                                          ? reg.try_get<game::NpcRef>(player)
+                                          : nullptr;
+                    if (nrB != nullptr && pool.valid(nrB->id) && pool.valid(bq.theirId) &&
+                        pool.alive(bq.theirId)) {
+                        game::Inventory& pinv = pool.inventory(nrB->id);
+                        game::Inventory& tinv = pool.inventory(bq.theirId);
+                        const game::Equipped* peq = reg.try_get<game::Equipped>(player);
+                        const game::Equipped* teq = reg.valid(bq.partner)
+                                                        ? reg.try_get<game::Equipped>(bq.partner)
+                                                        : nullptr;
+                        char lots[2][256] = {};
+                        for (int sdi = 0; sdi < 2; ++sdi) {
+                            const game::BarterSide sd = static_cast<game::BarterSide>(sdi);
+                            const game::Inventory& inv = sdi == 0 ? pinv : tinv;
+                            const game::Equipped* invEq = sdi == 0 ? peq : teq;
+                            int at = 0;
+                            for (int i = 0; i < game::kInvSlots; ++i) {
+                                const std::uint16_t n =
+                                    game::barter_offered(bq.offer, sd, inv, invEq, i);
+                                if (n == 0 || at < 0 || at >= 200) continue;
+                                at += std::snprintf(lots[sdi] + at, sizeof lots[sdi] - at,
+                                                    "%s%s×%u", at ? ", " : "",
+                                                    game::item_name(inv.slots[i].item), n);
+                            }
+                        }
+                        const game::BarterPreview bpv = game::barter_preview(
+                            pinv, peq, tinv, teq, bq.offer, bq.terms, bq.credit);
+                        const game::BarterPreview done = game::barter_commit(
+                            pinv, peq, tinv, teq, bq.offer, bq.terms, bq.credit);
+                        char who[128];
+                        npc_title(pool, bq.theirId, who, sizeof who);
                         std::fprintf(
                             stderr,
-                            "[торг] t=%llu %s | взять %lld дать %lld, "
-                            "в счёт долга %lld | %s\n",
-                            static_cast<unsigned long long>(simTick), whoBuf,
-                            static_cast<long long>(bo.preview.takeCost),
-                            static_cast<long long>(bo.preview.givePay),
-                            static_cast<long long>(bo.preview.creditUsed),
-                            bo.preview.ok            ? "подписана"
-                            : !bo.preview.anyMarked  ? "отказ: весы пусты"
-                            : noSpace                ? "отказ: нет места в сумке"
-                                                     : "отказ: не хватает");
-                        if (bo.preview.ok) {
-                            if (pool.valid(bo.ownId) && pool.valid(bo.theirId))
-                                game::desire_settle(g_desires,
-                                                    pool.handle(bo.theirId),
-                                                    pool.handle(bo.ownId),
-                                                    bo.preview.creditUsed);
-                            if (bo.actor == player) barterOffer = game::BarterOffer{};
-                            if (reg.valid(bo.actor))
-                                game::sync_armour(reg, pool, bo.actor);
-                            if (reg.valid(bo.partner))
-                                game::sync_armour(reg, pool, bo.partner);
-                        } else if (noSpace) {
+                            "[торг] t=%llu %s | взял: %s | дал: %s | взять %lld дать %lld, "
+                            "в счёт долга %lld из %lld | %s\n",
+                            static_cast<unsigned long long>(simTick), who,
+                            lots[1][0] ? lots[1] : "—", lots[0][0] ? lots[0] : "—",
+                            static_cast<long long>(done.takeCost),
+                            static_cast<long long>(done.givePay),
+                            static_cast<long long>(done.creditUsed),
+                            static_cast<long long>(bq.credit),
+                            done.ok                 ? "подписана"
+                            : !done.anyMarked       ? "отказ: весы пусты"
+                            : bpv.ok                ? "отказ: нет места в сумке"
+                                                    : "отказ: не хватает");
+                        if (done.ok) {
+                            const game::NpcHandle me =
+                                game::npc_ref_current(pool, *nrB)
+                                    ? game::npc_handle(nrB->id, nrB->gen)
+                                    : game::kInvalidHandle;
+                            game::desire_settle(g_desires, pool.handle(bq.theirId), me,
+                                                done.creditUsed);
+                            barterOffer = game::BarterOffer{};
+                            game::sync_armour(reg, pool, player);
+                            if (reg.valid(bq.partner)) game::sync_armour(reg, pool, bq.partner);
+                        } else if (bpv.ok) {
                             std::snprintf(deedNote, sizeof deedNote,
                                           "Сделка не прошла: нет места в сумке");
                             deedNoteAt = simTick;
                         }
                     }
-                    for (std::uint32_t ti = 0; ti < econDone.teller; ++ti) {
-                        const game::TellerOutcome& to = econTellerOut[ti];
-                        if (to.kind == game::TellerReqKind::DepositAll) {
-                            if (to.moved > 0)
+                }
+                if (pendingRepairSlot >= 0) {
+                    const int rslot = pendingRepairSlot;
+                    const game::InteractId rstation = pendingRepairStation;
+                    pendingRepairSlot = -1;
+                    const auto* nrR = reg.valid(player)
+                                          ? reg.try_get<game::NpcRef>(player)
+                                          : nullptr;
+                    if (nrR != nullptr && pool.valid(nrR->id) && rslot < game::kInvSlots) {
+                        game::Inventory& pinv = pool.inventory(nrR->id);
+                        const game::RepairResult rr =
+                            game::craft_repair_item(crafting, pinv, rslot, rstation);
+                        char line[128];
+                        if (rr.ok) {
+                            std::snprintf(line, sizeof line,
+                                          "repair: %s %u -> %u (cost %u)",
+                                          game::item_name(pinv.slots[rslot].item),
+                                          rr.chargeBefore, rr.chargeMax, rr.costTotal);
+                            std::snprintf(deedNote, sizeof deedNote,
+                                          "Починено: %s (%u -> %u)",
+                                          game::item_name(pinv.slots[rslot].item),
+                                          rr.chargeBefore, rr.chargeMax);
+                        } else {
+                            std::snprintf(line, sizeof line, "repair: %s",
+                                          game::craft_fail_text(rr.fail));
+                            std::snprintf(deedNote, sizeof deedNote,
+                                          "Ремонт отклонён: %s",
+                                          game::craft_fail_text(rr.fail));
+                        }
+                        deedNoteAt = simTick;
+                        consoleLog.push_back(line);
+                        std::fprintf(stderr, "[крафт] %s\n", line);
+                        if (rr.ok) game::sync_armour(reg, pool, player);
+                    }
+                }
+                if (pendingTeller.depositAll || pendingTeller.withdraw) {
+                    const TellerUiRequest tq = pendingTeller;
+                    pendingTeller = TellerUiRequest{};
+                    const auto* nrT = reg.valid(player)
+                                          ? reg.try_get<game::NpcRef>(player)
+                                          : nullptr;
+                    if (nrT != nullptr && pool.valid(nrT->id)) {
+                        game::Inventory& binv = pool.inventory(nrT->id);
+                        std::int32_t& account = pool.account(nrT->id);
+                        if (tq.depositAll) {
+                            const std::int32_t in = game::teller_deposit_cash(binv, account);
+                            if (in > 0)
                                 std::snprintf(deedNote, sizeof deedNote,
-                                              "Принято на счёт: %d руб.", to.moved);
+                                              "Принято на счёт: %d руб.", in);
                             deedNoteAt = simTick;
-                        } else if (to.kind == game::TellerReqKind::Withdraw) {
-                            if (to.moved > 0)
+                        }
+                        if (tq.withdraw) {
+                            const std::int32_t out =
+                                game::teller_withdraw_cash(binv, account, tq.withdrawAmount);
+                            if (out > 0)
                                 std::snprintf(deedNote, sizeof deedNote,
-                                              "Выдано наличкой: %d руб.", to.moved);
+                                              "Выдано наличкой: %d руб.", out);
                             else
                                 std::snprintf(deedNote, sizeof deedNote,
                                               "Выдавать нечего либо некуда.");
@@ -9116,17 +9193,12 @@ int main(int argc, char** argv) {
                     }
                     case InvUiRequest::Kind::Commit: {
                         if (!lootIsBarter || !npcInv) break;
-                        game::BarterRequest breq{};
-                        breq.offer = barterOffer;
-                        breq.credit = barterCredit;
-                        breq.pos = reg.get<Transform>(player).pos;
-                        breq.actor = player;
-                        breq.partner = lootEntity;
-                        breq.ownId = nrInv->id;
-                        breq.theirId = convNpc;
-                        breq.terms = bterms;
-                        breq.useCustomTerms = 1u;
-                        (void)game::barter_request_push(barterQueue, breq);
+                        pendingBarter.offer = barterOffer;
+                        pendingBarter.terms = bterms;
+                        pendingBarter.credit = barterCredit;
+                        pendingBarter.partner = lootEntity;
+                        pendingBarter.theirId = convNpc;
+                        pendingBarter.armed = true;
                         break;
                     }
                     case InvUiRequest::Kind::Take: {
@@ -9194,14 +9266,8 @@ int main(int argc, char** argv) {
                         break;
                     }
                     case InvUiRequest::Kind::Repair: {
-                        game::CraftRequest creq{};
-                        creq.kind = game::CraftReqKind::Repair;
-                        creq.actor = player;
-                        creq.actorId = nrInv->id;
-                        creq.pos = reg.get<Transform>(player).pos;
-                        creq.slot = static_cast<std::int16_t>(r.slot);
-                        creq.station = craft_station_under_aim();
-                        (void)game::craft_request_push(craftQueue, creq);
+                        pendingRepairSlot = r.slot;
+                        pendingRepairStation = craft_station_under_aim();
                         break;
                     }
                     case InvUiRequest::Kind::Use:
@@ -9236,22 +9302,9 @@ int main(int argc, char** argv) {
                     const game::Equipped* ceq = reg.try_get<game::Equipped>(player);
                     const CraftUiRequest crq = draw_crafting_window_ui(
                         &craftOpen, crafting, pool.inventory(nrk->id), ceq, bench);
-                    if (crq.kind != CraftUiRequest::Kind::None) {
-                        game::CraftRequest creq{};
-                        creq.actor = player;
-                        creq.actorId = nrk->id;
-                        creq.pos = reg.get<Transform>(player).pos;
-                        creq.station = bench;
-                        if (crq.kind == CraftUiRequest::Kind::Craft) {
-                            creq.kind = game::CraftReqKind::Craft;
-                            creq.item = game::item_of_row(crq.recipeId);
-                            creq.count = crq.count;
-                        } else if (crq.kind == CraftUiRequest::Kind::Disassemble) {
-                            creq.kind = game::CraftReqKind::Disassemble;
-                            creq.slot = static_cast<std::int16_t>(crq.slot);
-                            creq.count = 1u;
-                        }
-                        (void)game::craft_request_push(craftQueue, creq);
+                    if (crq.kind != CraftUiRequest::Kind::None &&
+                        pendingCraftReq.kind == CraftUiRequest::Kind::None) {
+                        pendingCraftReq = crq;
                     }
                     if (!craftOpen) {
                         shell.close_window();
@@ -9405,23 +9458,7 @@ int main(int argc, char** argv) {
                 const TellerUiRequest br = teller_ui_draw(
                     account, cash,
                     ia != nullptr ? game::interact_def(ia->row).prompt : "");
-                if (br.depositAll) {
-                    game::TellerRequest treq{};
-                    treq.kind = game::TellerReqKind::DepositAll;
-                    treq.actor = player;
-                    treq.npcId = nrb->id;
-                    treq.pos = reg.get<Transform>(player).pos;
-                    (void)game::teller_request_push(tellerQueue, treq);
-                }
-                if (br.withdraw) {
-                    game::TellerRequest treq{};
-                    treq.kind = game::TellerReqKind::Withdraw;
-                    treq.actor = player;
-                    treq.npcId = nrb->id;
-                    treq.pos = reg.get<Transform>(player).pos;
-                    treq.amount = br.withdrawAmount;
-                    (void)game::teller_request_push(tellerQueue, treq);
-                }
+                if (br.depositAll || br.withdraw) pendingTeller = br;
                 if (br.close) {
                     tellerEntity = entt::null;
                     shell.close_window();
