@@ -251,8 +251,7 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
                  f.heard);
             const game::SoundEval& ev = f.heard.ev;
             f.level = f.heard.peak;
-            const float flightS = ev.pathM / game::kSoundSpeedMS -
-                                  static_cast<float>(n.lifeMs - n.ttlMs) * 0.001f;
+            const float flightS = ev.flightS - static_cast<float>(n.lifeMs - n.ttlMs) * 0.001f;
             f.delaySamples = flightS > 0.0f
                                  ? static_cast<std::uint32_t>(flightS * kAudioSampleRate)
                                  : 0u;
@@ -264,7 +263,7 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
                              "громкость %.4f, придёт через %.0f мс, %s\n",
                              game::kSoundDefs[n.sound].id, static_cast<double>(direct),
                              static_cast<double>(ev.pathM),
-                             ev.viaAir ? "воздух" : (ev.surfaceMassKgM2 > 0.0f ? "стена" : "прямо"),
+                             ev.viaAir ? "воздух" : (ev.wall.runs > 0u || ev.wall.limpKgM2 > 0.0f ? "стена" : "прямо"),
                              static_cast<double>(ev.sourceDb),
                              static_cast<double>(game::sound_band_db(ev, 100.0f)),
                              static_cast<double>(game::sound_band_db(ev, 500.0f)),

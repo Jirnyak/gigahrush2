@@ -38,8 +38,9 @@ struct WallMemo {
     std::uint32_t cellLo = 0xFFFFFFFFu;
     std::uint32_t cellHi = 0xFFFFFFFFu;
     std::uint64_t graphEpoch = 0;
-    float sigmaKgM2 = 0.0f;
-    float stopKgM2 = 0.0f;
+    SoundWall wall{};
+    float headroomDb = 0.0f;
+    std::uint8_t reached = 0;
 };
 
 // bodies hear a journal that steps refresh every ~60 ms: one wall ray per pair of cells, not per record
@@ -273,8 +274,12 @@ constexpr float kAirRelaxN2Hz = 331.85f;
 constexpr float kAirClassical = 1.84e-11f;
 constexpr float kAirO2 = 6.1424e-6f;
 constexpr float kAirN2 = 1.1552e-6f;
-// mass law TL = 20 lg(f m) - 47 dB reaches 0 dB at f m = 10^(47/20) Hz kg/m2
-constexpr float kMassLawZeroHzKgM2 = 223.87211f;
+constexpr float kPi = 3.14159265f;
+constexpr float kAirImpedance = kMatDensity[kCellAir] * kSoundSpeedMS;
+// Sharp 1978: incidence spread up to 78 degrees takes 5.5 dB off the normal-incidence mass law
+constexpr float kFieldIncidenceDb = 5.5f;
+// Kirchhoff plate: f_c h = c^2 sqrt(12) / (2 pi c_L)
+constexpr float kCoincidenceHzM = kSoundSpeedMS * kSoundSpeedMS * 3.4641016f / (2.0f * kPi);
 // a 90-degree turn of a 2 m corridor: two 1 m legs to the apex against their 1.41 m chord
 constexpr float kCornerDetourM = 0.586f;
 // half the Maekawa thin-screen loss: corridor walls reflect part of the shadowed highs past the corner
@@ -287,13 +292,78 @@ float air_absorption_db_per_m(float f) noexcept {
             kAirN2 / (kAirRelaxN2Hz + f2 / kAirRelaxN2Hz));
 }
 
-float mass_law_db(float f, float sigmaKgM2) noexcept {
-    if (!(sigmaKgM2 > 0.0f)) return 0.0f;
-    return std::max(0.0f, 20.0f * std::log10(f * sigmaKgM2 / kMassLawZeroHzKgM2));
+float normal_mass_law_db(float f, float sigmaKgM2) noexcept {
+    return 20.0f * std::log10(kPi * f * sigmaKgM2 / kAirImpedance);
 }
 
-float mass_for_loss_db(float f, float lossDb) noexcept {
-    return kMassLawZeroHzKgM2 * std::pow(10.0f, lossDb / 20.0f) / f;
+float limp_loss_db(float f, float sigmaKgM2) noexcept {
+    if (!(sigmaKgM2 > 0.0f)) return 0.0f;
+    return std::max(0.0f, normal_mass_law_db(f, sigmaKgM2) - kFieldIncidenceDb);
+}
+
+float coincidence_hz(const SoundWallRun& r) noexcept {
+    return kCoincidenceHzM / (kMatSoundMps[r.mat] * r.thicknessM);
+}
+
+// Bies and Hansen: the damped plate is followed only until it reaches the field mass law
+float plate_loss_db(const SoundWallRun& r, float f, float fc) noexcept {
+    const float normal = normal_mass_law_db(f, r.sigmaKgM2);
+    const float damp = 10.0f * std::log10(2.0f * kMatLossFactor[r.mat] * f / (kPi * fc));
+    return std::max(0.0f, normal + std::min(damp, -kFieldIncidenceDb));
+}
+
+float run_loss_db(const SoundWallRun& r, float f) noexcept {
+    const float fc = coincidence_hz(r);
+    if (f < 0.5f * fc) return limp_loss_db(f, r.sigmaKgM2);
+    if (f >= fc) return plate_loss_db(r, f, fc);
+    const float lo = limp_loss_db(0.5f * fc, r.sigmaKgM2);
+    return lo + (plate_loss_db(r, fc, fc) - lo) * std::log2(2.0f * f / fc);
+}
+
+float run_floor_db(const SoundWallRun& r, float lowHz) noexcept {
+    return std::min(run_loss_db(r, lowHz), run_loss_db(r, std::max(lowHz, coincidence_hz(r))));
+}
+
+float wall_loss_db(const SoundWall& w, float f) noexcept {
+    float db = limp_loss_db(f, w.limpKgM2);
+    for (std::uint8_t k = 0; k < w.runs; ++k) db += run_loss_db(w.run[k], f);
+    return db;
+}
+
+struct MatSharp {
+    float massDb = 0.0f;
+    float dampDb = 0.0f;
+    float coincDb = 0.0f;
+    float halfDb = 0.0f;
+};
+
+const std::array<MatSharp, kMatCount>& mat_sharp() noexcept {
+    static const std::array<MatSharp, kMatCount> table = [] {
+        std::array<MatSharp, kMatCount> t{};
+        for (std::size_t m = 0; m < kMatCount; ++m) {
+            if (!(kMatLossFactor[m] > 0.0f)) continue;
+            const float fcHzM = kCoincidenceHzM / kMatSoundMps[m];
+            t[m].massDb = normal_mass_law_db(1.0f, kMatDensity[m]);
+            t[m].dampDb = 10.0f * std::log10(2.0f * kMatLossFactor[m] / (kPi * fcHzM));
+            t[m].coincDb = normal_mass_law_db(fcHzM, kMatDensity[m]) +
+                           std::min(10.0f * std::log10(2.0f * kMatLossFactor[m] / kPi),
+                                    -kFieldIncidenceDb);
+            t[m].halfDb = normal_mass_law_db(0.5f * fcHzM, kMatDensity[m]) - kFieldIncidenceDb;
+        }
+        return t;
+    }();
+    return table;
+}
+
+float run_stop_metres(CellType mat, float lowHz, float lgLowHz, float targetDb) noexcept {
+    if (!(targetDb > 0.0f)) return 0.0f;
+    const MatSharp& m = mat_sharp()[mat];
+    const float massDb = m.massDb + 20.0f * lgLowHz;
+    const float massM = std::pow(10.0f, (targetDb + kFieldIncidenceDb - massDb) / 20.0f);
+    if (targetDb <= std::min(m.coincDb, m.halfDb)) return massM;
+    if (targetDb > m.coincDb)
+        return std::max(massM, std::pow(10.0f, (targetDb - massDb - m.dampDb - 10.0f * lgLowHz) / 30.0f));
+    return kCoincidenceHzM / (kMatSoundMps[mat] * lowHz);
 }
 
 float corner_loss_db(float f) noexcept {
@@ -323,9 +393,8 @@ float air_path_db(const SoundEval& ev, float f) noexcept {
            air_absorption_db_per_m(f) * ev.airDistM;
 }
 
-float wall_path_db(const SoundEval& ev, float f) noexcept {
-    return ev.sourceDb - spreading_db(ev.directDistM) - mass_law_db(f, ev.surfaceMassKgM2) -
-           air_absorption_db_per_m(f) * ev.directDistM;
+float wall_path_db(const SoundEval& ev, float f, float lossDb) noexcept {
+    return ev.sourceDb - spreading_db(ev.directDistM) - lossDb - air_absorption_db_per_m(f) * ev.directDistM;
 }
 
 float sum_db(float a, float b) noexcept {
@@ -336,10 +405,13 @@ float sum_db(float a, float b) noexcept {
 
 void judge_body(SoundEval& out, const vec3& airApparent, const vec3& srcPos) noexcept {
     const float air = out.airPath ? air_path_db(out, kBodyBandHz) : kNoPathDb;
-    const float wall = out.wallPath ? wall_path_db(out, kBodyBandHz) : kNoPathDb;
+    const float wall = out.wallPath ? wall_path_db(out, kBodyBandHz, out.wall.bodyLossDb) : kNoPathDb;
     out.heardDb = sum_db(air, wall);
     out.viaAir = out.airPath && air >= wall;
     out.pathM = out.viaAir ? out.airDistM : out.directDistM;
+    out.flightS = out.viaAir     ? out.airDistM / kSoundSpeedMS
+                  : out.wallPath ? out.wall.flightS
+                                 : out.directDistM / kSoundSpeedMS;
     out.apparentPos = out.viaAir ? airApparent : srcPos;
     out.audible = out.heardDb > kHearingFloorDb;
 }
@@ -362,12 +434,12 @@ WallMemo* wall_memo(SoundSpreadCache* sc, std::uint64_t epoch, const vec3& srcPo
         WallMemo& e = sc->wall[(at + k) & (kWallMemoCap - 1u)];
         const bool live = e.graphEpoch == epoch;
         if (!live || (e.cellLo == lo && e.cellHi == hi)) {
-            if (!live) e = WallMemo{lo, hi, epoch, 0.0f, 0.0f};
+            if (!live) e = WallMemo{lo, hi, epoch};
             return &e;
         }
     }
     WallMemo& e = sc->wall[at & (kWallMemoCap - 1u)];
-    e = WallMemo{lo, hi, epoch, 0.0f, 0.0f};
+    e = WallMemo{lo, hi, epoch};
     return &e;
 }
 
@@ -375,27 +447,28 @@ void trace_wall(SoundEval& out, const MacroGrid& grid, const SubField<CellType>*
                 const vec3& srcPos, const vec3& listenerPos, float headroomDb,
                 float lowHz, WallMemo* memo, SoundFieldStats* stats) noexcept {
     if (!(headroomDb > 0.0f)) return;
-    const float stopKg = mass_for_loss_db(lowHz, headroomDb);
-    float sigma = 0.0f;
-    if (memo != nullptr && memo->stopKgM2 > 0.0f &&
-        (memo->sigmaKgM2 < memo->stopKgM2 || memo->stopKgM2 >= stopKg)) {
-        sigma = memo->sigmaKgM2;
+    if (memo != nullptr && memo->headroomDb > 0.0f &&
+        (memo->reached != 0u || memo->headroomDb >= headroomDb)) {
         if (stats != nullptr) ++stats->wallMemoHits;
-    } else {
-        const SoundMassRay ray = sound_trace_mass(grid, subMat, srcPos, listenerPos, stopKg);
-        sigma = ray.surfaceMassKgM2;
-        if (stats != nullptr) {
-            ++stats->wallRays;
-            stats->wallVoxels += ray.voxels;
-        }
-        if (memo != nullptr) {
-            memo->sigmaKgM2 = sigma;
-            memo->stopKgM2 = stopKg;
-        }
+        if (memo->reached == 0u) return;
+        out.wallPath = true;
+        out.wall = memo->wall;
+        return;
     }
-    if (!(sigma < stopKg)) return;
+    const SoundMassRay ray =
+        sound_trace_mass(grid, subMat, srcPos, listenerPos, headroomDb, lowHz);
+    if (stats != nullptr) {
+        ++stats->wallRays;
+        stats->wallVoxels += ray.voxels;
+    }
+    if (memo != nullptr) {
+        memo->wall = ray.wall;
+        memo->headroomDb = headroomDb;
+        memo->reached = ray.reached;
+    }
+    if (ray.reached == 0u) return;
     out.wallPath = true;
-    out.surfaceMassKgM2 = sigma;
+    out.wall = ray.wall;
 }
 
 inline const SoundPortal* portal_at(const SoundField& sf,
@@ -782,29 +855,16 @@ std::size_t SoundField::bytes() const noexcept {
 
 float sound_band_db(const SoundEval& ev, float freqHz) noexcept {
     const float air = ev.airPath ? air_path_db(ev, freqHz) : kNoPathDb;
-    const float wall = ev.wallPath ? wall_path_db(ev, freqHz) : kNoPathDb;
+    const float wall = ev.wallPath ? wall_path_db(ev, freqHz, wall_loss_db(ev.wall, freqHz)) : kNoPathDb;
     return sum_db(air, wall);
-}
-
-float sound_material_density(CellType mat, bool sameLiquid) noexcept {
-    if (mat == kCellAir || mat >= kMatCount) return 0.0f;
-    const MatPhase ph = material_phase(mat);
-    if (ph == MatPhase::Gas) return 0.0f;
-    if (ph == MatPhase::Liquid)
-        return sameLiquid ? kMatDensity[mat] * 0.05f : kMatDensity[mat];
-    float rho = kMatDensity[mat];
-    if (kMatFlow[mat] > 0.0f) rho *= 0.65f;
-    if (kMatLightPass[mat] != 0) rho *= 0.35f;
-    return rho;
 }
 
 SoundMassRay sound_trace_mass(const MacroGrid& grid,
                               const SubField<CellType>* subMat,
                               const vec3& from, const vec3& to,
-                              float stopKgM2) noexcept {
+                              float stopDb, float lowHz) noexcept {
     SoundMassRay res{};
-    if (grid.masks().size() != kMacroCells || grid.types().size() != kMacroCells)
-        return res;
+    res.reached = 1;
     if (!std::isfinite(from.x) || !std::isfinite(from.y) ||
         !std::isfinite(from.z) || !std::isfinite(to.x) ||
         !std::isfinite(to.y) || !std::isfinite(to.z))
@@ -812,7 +872,11 @@ SoundMassRay sound_trace_mass(const MacroGrid& grid,
     const vec3 d = wrap_delta3(from, to, kWorldExtent);
     const float dist = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
     res.directDistM = std::isfinite(dist) ? dist : 0.0f;
+    res.wall.flightS = res.directDistM / kSoundSpeedMS;
+    if (grid.masks().size() != kMacroCells || grid.types().size() != kMacroCells)
+        return res;
     if (!(dist >= 1.0e-4f) || !std::isfinite(dist)) return res;
+    res.wall.flightS = 0.0f;
 
     auto split_sub = [](int v, int& c, int& s) noexcept {
         c = v >= 0 ? v / kSubDim : (v - (kSubDim - 1)) / kSubDim;
@@ -886,6 +950,35 @@ SoundMassRay sound_trace_mass(const MacroGrid& grid,
     bool prevLiquid = startLiquid;
     const int guard = static_cast<int>(dist / kVoxelSize) * 3 + 8;
 
+    SoundWall& wall = res.wall;
+    const float lgLowHz = std::log10(lowHz);
+    SoundWallRun run{};
+    float runMatKgM2 = 0.0f;
+    CellType alt = kCellAir;
+    float altKgM2 = 0.0f;
+    float runStopM = 0.0f;
+    float closedFloorDb = 0.0f;
+    float matterM = 0.0f;
+    bool stopped = false;
+    auto below_floor = [&]() noexcept {
+        return closedFloorDb + limp_loss_db(lowHz, wall.limpKgM2) >= stopDb;
+    };
+    auto close_run = [&]() noexcept {
+        if (!(run.thicknessM > 0.0f)) return false;
+        if (wall.runs < kSoundWallRunsCap) {
+            wall.run[wall.runs++] = run;
+            closedFloorDb += run_floor_db(run, lowHz);
+        } else {
+            SoundWallRun& last = wall.run[kSoundWallRunsCap - 1u];
+            closedFloorDb -= run_floor_db(last, lowHz);
+            last.sigmaKgM2 += run.sigmaKgM2;
+            last.thicknessM += run.thicknessM;
+            closedFloorDb += run_floor_db(last, lowHz);
+        }
+        run = SoundWallRun{};
+        return below_floor();
+    };
+
     for (int step = 0; step < guard; ++step) {
         int ax = 0;
         float tNext = tMax[0];
@@ -902,24 +995,82 @@ SoundMassRay sound_trace_mass(const MacroGrid& grid,
         const float ds = (tSegEnd - tPrev) * dist;
 
         if (ds > 0.0f && curMat != kCellAir) {
-            const bool curLiquid = material_phase(curMat) == MatPhase::Liquid;
+            wall.flightS += ds / kMatSoundMps[curMat];
+            matterM += ds;
+            const MatPhase phase = material_phase(curMat);
+            const bool curLiquid = phase == MatPhase::Liquid;
             if (curLiquid != prevLiquid) {
+                wall.limpKgM2 += kAcousticLiquidIfaceKgM2;
                 res.surfaceMassKgM2 += kAcousticLiquidIfaceKgM2;
                 res.hitLiquidBoundary = 1;
             }
-            const float rho =
-                sound_material_density(curMat, startLiquid && curLiquid);
-            if (rho > 0.0f) {
-                res.surfaceMassKgM2 += ds * rho;
-                res.solidMetres += ds;
-                if (res.surfaceMassKgM2 >= stopKgM2) break;
-            }
             prevLiquid = curLiquid;
-        } else if (prevLiquid && curMat == kCellAir) {
-            res.surfaceMassKgM2 += kAcousticLiquidIfaceKgM2;
-            res.hitLiquidBoundary = 1;
-            prevLiquid = false;
-            if (res.surfaceMassKgM2 >= stopKgM2) break;
+            if (phase == MatPhase::Solid) {
+                const float kg = ds * kMatDensity[curMat];
+                res.surfaceMassKgM2 += kg;
+                res.solidMetres += ds;
+                bool restop = false;
+                if (!(run.thicknessM > 0.0f)) {
+                    run.mat = curMat;
+                    runMatKgM2 = 0.0f;
+                    alt = kCellAir;
+                    altKgM2 = 0.0f;
+                    restop = true;
+                }
+                run.sigmaKgM2 += kg;
+                run.thicknessM += ds;
+                if (curMat == run.mat) {
+                    runMatKgM2 += kg;
+                } else if (curMat == alt) {
+                    altKgM2 += kg;
+                } else {
+                    alt = curMat;
+                    altKgM2 = kg;
+                }
+                if (altKgM2 > runMatKgM2) {
+                    std::swap(run.mat, alt);
+                    std::swap(runMatKgM2, altKgM2);
+                    restop = true;
+                }
+                if (restop)
+                    runStopM = run_stop_metres(
+                        run.mat, lowHz, lgLowHz,
+                        stopDb - closedFloorDb - limp_loss_db(lowHz, wall.limpKgM2));
+                if (run.thicknessM >= runStopM) {
+                    stopped = true;
+                    break;
+                }
+            } else {
+                if (close_run()) {
+                    stopped = true;
+                    break;
+                }
+                if (curLiquid) {
+                    const float kg = ds * kMatDensity[curMat] * (startLiquid ? 0.05f : 1.0f);
+                    wall.limpKgM2 += kg;
+                    res.surfaceMassKgM2 += kg;
+                    res.solidMetres += ds;
+                    if (below_floor()) {
+                        stopped = true;
+                        break;
+                    }
+                }
+            }
+        } else if (curMat == kCellAir) {
+            if (ds > 0.0f && close_run()) {
+                stopped = true;
+                break;
+            }
+            if (prevLiquid) {
+                wall.limpKgM2 += kAcousticLiquidIfaceKgM2;
+                res.surfaceMassKgM2 += kAcousticLiquidIfaceKgM2;
+                res.hitLiquidBoundary = 1;
+                prevLiquid = false;
+                if (below_floor()) {
+                    stopped = true;
+                    break;
+                }
+            }
         }
 
         ++res.voxels;
@@ -932,6 +1083,12 @@ SoundMassRay sound_trace_mass(const MacroGrid& grid,
 
         curMat = sample_mat(sv, cachedCi, cachedPage, cachedCellMat, cachedMask);
     }
+    if (stopped || close_run()) {
+        res.reached = 0;
+        return res;
+    }
+    wall.flightS += std::max(0.0f, dist - matterM) / kSoundSpeedMS;
+    wall.bodyLossDb = wall_loss_db(wall, kBodyBandHz);
     return res;
 }
 
@@ -1659,7 +1816,7 @@ const Noise* sound_loudest_heard(const SoundField* sf, const MacroGrid& grid,
         if (s.layer != wantLayer) continue;
         if (ignoreActor != 0u && s.actor == ignoreActor) continue;
         const float d2 = wrap_dist2(vec3{s.x, s.y, s.z}, pos, kWorldExtent);
-        const float reachM = noise_age_s(s) * kSoundSpeedMS;
+        const float reachM = noise_age_s(s) * kMatSoundMpsMax;
         if (d2 > reachM * reachM) continue;
         const float ub = s.levelDb + multDb - 10.0f * std::log10(std::max(d2, 1.0f));
         if (!(ub > kHearingFloorDb)) continue;
@@ -1684,7 +1841,7 @@ const Noise* sound_loudest_heard(const SoundField* sf, const MacroGrid& grid,
                 : eval_point_impl(nullptr, grid, subMat, vec3{s.x, s.y, s.z}, pos, sourceDb,
                                   kBodyBandHz, needDb);
         if (!ev.audible || !(ev.heardDb > needDb)) continue;
-        if (ev.pathM > noise_age_s(s) * kSoundSpeedMS) continue;
+        if (ev.flightS > noise_age_s(s)) continue;
         best = &s;
         bestEval = ev;
     }

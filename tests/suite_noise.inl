@@ -85,7 +85,7 @@ static void test_sound_mass_law_and_materials() {
     constexpr float kWholeRay = 1.0e9f;
     constexpr float kSourceDb = 110.0f;
     const SoundMassRay rayConcrete =
-        sound_trace_mass(w.grid(), nullptr, src, dst, kWholeRay);
+        sound_trace_mass(w.grid(), nullptr, src, dst, kWholeRay, kSoundLowHz);
     CHECK(near_eq(rayConcrete.directDistM, 4.0f, 1e-2f));
     CHECK(near_eq(rayConcrete.solidMetres, 2.0f, 1e-2f));
     CHECK(rayConcrete.surfaceMassKgM2 > 4700.0f && rayConcrete.surfaceMassKgM2 < 5000.0f);
@@ -108,18 +108,18 @@ static void test_sound_mass_law_and_materials() {
     CHECK(kMatLightPass[kMatGlass] != 0);
 
     const SoundMassRay rayGlass =
-        sound_trace_mass(w.grid(), subMat, src, dst, kWholeRay);
+        sound_trace_mass(w.grid(), subMat, src, dst, kWholeRay, kSoundLowHz);
     CHECK(near_eq(rayGlass.solidMetres, 0.25f, 1e-2f));
-    CHECK(rayGlass.surfaceMassKgM2 > 210.0f &&
-          rayGlass.surfaceMassKgM2 < 230.0f);
+    CHECK(near_eq(rayGlass.surfaceMassKgM2, kMatDensity[kMatGlass] * kVoxelSize, 1.0f));
     CHECK(rayGlass.surfaceMassKgM2 < rayConcrete.surfaceMassKgM2);
 
     const SoundEval evGlass = sound_eval_point(&emptySf, w.grid(), subMat, src, dst,
                                                kSourceDb, 1.0f, kSoundLowHz);
     CHECK(evGlass.audible);
     CHECK(evGlass.wallPath && !evGlass.viaAir);
-    // mass law: 6 dB per octave, 125 Hz to 4 kHz is five octaves (air takes 0.1 dB of it over 4 m)
-    CHECK(near_eq(sound_band_db(evGlass, 125.0f) - sound_band_db(evGlass, 4000.0f), 30.1f, 0.3f));
+    // past coincidence (49 Hz at 25 cm of glass) a damped plate climbs 9 dB per octave until the mass law caps it at 6
+    const float glassFiveOctavesDb = sound_band_db(evGlass, 125.0f) - sound_band_db(evGlass, 4000.0f);
+    CHECK(glassFiveOctavesDb > 30.6f && glassFiveOctavesDb < 45.5f);
     CHECK(sound_band_db(evGlass, 125.0f) < kSourceDb - 20.0f * std::log10(4.0f));
 
     w.grid().set_cell(20, 10, 1, kMatWater);
@@ -129,19 +129,19 @@ static void test_sound_mass_law_and_materials() {
     const vec3 airD{43.0f, 21.0f, 3.0f};
 
     const SoundMassRay airToWater =
-        sound_trace_mass(w.grid(), subMat, airA, watB, kWholeRay);
+        sound_trace_mass(w.grid(), subMat, airA, watB, kWholeRay, kSoundLowHz);
     CHECK(airToWater.hitLiquidBoundary == 1u);
     CHECK(airToWater.surfaceMassKgM2 >= kAcousticLiquidIfaceKgM2);
     CHECK(airToWater.surfaceMassKgM2 < kAcousticLiquidIfaceKgM2 + 150.0f);
 
     const SoundMassRay waterToAir =
-        sound_trace_mass(w.grid(), subMat, watC, airD, kWholeRay);
+        sound_trace_mass(w.grid(), subMat, watC, airD, kWholeRay, kSoundLowHz);
     CHECK(waterToAir.hitLiquidBoundary == 1u);
     CHECK(waterToAir.surfaceMassKgM2 >= kAcousticLiquidIfaceKgM2);
     CHECK(waterToAir.surfaceMassKgM2 < kAcousticLiquidIfaceKgM2 + 50.0f);
 
     const SoundMassRay inWater = sound_trace_mass(
-        w.grid(), subMat, vec3{40.25f, 21.0f, 3.0f}, vec3{41.25f, 21.0f, 3.0f}, kWholeRay);
+        w.grid(), subMat, vec3{40.25f, 21.0f, 3.0f}, vec3{41.25f, 21.0f, 3.0f}, kWholeRay, kSoundLowHz);
     CHECK(inWater.hitLiquidBoundary == 0u);
     CHECK(inWater.surfaceMassKgM2 > 45.0f && inWater.surfaceMassKgM2 < 55.0f);
 }

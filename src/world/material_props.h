@@ -1211,4 +1211,136 @@ inline CellType material_blast_product(CellType t) {
     return t < kMatCount ? kMatBlastProduct[t] : t;
 }
 
+// ЗВУК ВЕЩЕСТВА (data/materials.csv `sound_mps`, `loss_e3`): скорость
+// продольной волны, м/с — время полёта звука сквозь вещество и частота
+// совпадения стены; коэффициент потерь η твёрдого — глубина провала стены на
+// частоте совпадения (Sharp 1978). У газа и жидкости изгибной волны нет: η = 0.
+inline constexpr float kMatSoundMps[kMatCount] = {
+    343.0f ,  //  0 air
+    3500.0f,  //  1 concrete
+    300.0f ,  //  2 soil
+    1482.0f,  //  3 water
+    3400.0f,  //  4 slab_tan
+    5400.0f,  //  5 door
+    3500.0f,  //  6 hub_pad
+    1600.0f,  //  7 plaster
+    4000.0f,  //  8 parquet
+    5400.0f,  //  9 shop_shutter
+    1500.0f,  // 10 lino
+    5400.0f,  // 11 factory_wall
+    5400.0f,  // 12 tread
+    4000.0f,  // 13 rust
+    400.0f ,  // 14 rubble
+    5400.0f,  // 15 pipe_metal
+    5300.0f,  // 16 neon_tube
+    5300.0f,  // 17 glass
+    213.0f ,  // 18 toxic_gas
+    2700.0f,  // 19 asphalt
+    5400.0f,  // 20 door_steel
+    5400.0f,  // 21 door_hermetic
+    1500.0f,  // 22 urine
+    1550.0f,  // 23 acid
+    478.0f ,  // 24 smoke
+    1580.0f,  // 25 blood
+    670.0f ,  // 26 fire
+    1324.0f,  // 27 fuel
+    2400.0f,  // 28 tnt
+    3800.0f,  // 29 wood
+    160.0f ,  // 30 fabric
+    4500.0f,  // 31 ceramic
+    1800.0f,  // 32 plastic
+    5400.0f,  // 33 tin
+    445.0f ,  // 34 methane
+    1159.0f,  // 35 alcohol
+    1250.0f,  // 36 napalm
+    1540.0f,  // 37 flesh
+    3500.0f,  // 38 rubble_concrete
+    300.0f ,  // 39 rubble_soil
+    3400.0f,  // 40 rubble_slab_tan
+    1600.0f,  // 41 rubble_plaster
+    4000.0f,  // 42 rubble_parquet
+    5400.0f,  // 43 rubble_shop_shutter
+    1500.0f,  // 44 rubble_lino
+    5400.0f,  // 45 rubble_factory_wall
+    5400.0f,  // 46 rubble_tread
+    4000.0f,  // 47 rubble_rust
+    5400.0f,  // 48 rubble_pipe_metal
+    5300.0f,  // 49 rubble_neon_tube
+    5300.0f,  // 50 rubble_glass
+    2700.0f,  // 51 rubble_asphalt
+    5400.0f,  // 52 rubble_door_steel
+    2400.0f,  // 53 rubble_tnt
+    3800.0f,  // 54 rubble_wood
+    160.0f ,  // 55 rubble_fabric
+    4500.0f,  // 56 rubble_ceramic
+    1800.0f,  // 57 rubble_plastic
+    5400.0f,  // 58 rubble_tin
+    1540.0f   // 59 rubble_flesh
+};
+
+inline constexpr float kMatSoundMpsMax = 5400.0f;
+
+inline constexpr float kMatLossFactor[kMatCount] = {
+    0.0000f,  //  0 air
+    0.0500f,  //  1 concrete
+    0.3000f,  //  2 soil
+    0.0000f,  //  3 water
+    0.0500f,  //  4 slab_tan
+    0.0200f,  //  5 door
+    0.0500f,  //  6 hub_pad
+    0.0300f,  //  7 plaster
+    0.0400f,  //  8 parquet
+    0.0300f,  //  9 shop_shutter
+    0.2000f,  // 10 lino
+    0.0100f,  // 11 factory_wall
+    0.0200f,  // 12 tread
+    0.0500f,  // 13 rust
+    1.0000f,  // 14 rubble
+    0.0100f,  // 15 pipe_metal
+    0.0100f,  // 16 neon_tube
+    0.0150f,  // 17 glass
+    0.0000f,  // 18 toxic_gas
+    0.2000f,  // 19 asphalt
+    0.0300f,  // 20 door_steel
+    0.0100f,  // 21 door_hermetic
+    0.0000f,  // 22 urine
+    0.0000f,  // 23 acid
+    0.0000f,  // 24 smoke
+    0.0000f,  // 25 blood
+    0.0000f,  // 26 fire
+    0.0000f,  // 27 fuel
+    0.0300f,  // 28 tnt
+    0.0400f,  // 29 wood
+    0.5000f,  // 30 fabric
+    0.0100f,  // 31 ceramic
+    0.0300f,  // 32 plastic
+    0.0100f,  // 33 tin
+    0.0000f,  // 34 methane
+    0.0000f,  // 35 alcohol
+    0.0000f,  // 36 napalm
+    0.4000f,  // 37 flesh
+    1.0000f,  // 38 rubble_concrete
+    1.0000f,  // 39 rubble_soil
+    1.0000f,  // 40 rubble_slab_tan
+    1.0000f,  // 41 rubble_plaster
+    1.0000f,  // 42 rubble_parquet
+    1.0000f,  // 43 rubble_shop_shutter
+    1.0000f,  // 44 rubble_lino
+    1.0000f,  // 45 rubble_factory_wall
+    1.0000f,  // 46 rubble_tread
+    1.0000f,  // 47 rubble_rust
+    1.0000f,  // 48 rubble_pipe_metal
+    1.0000f,  // 49 rubble_neon_tube
+    1.0000f,  // 50 rubble_glass
+    1.0000f,  // 51 rubble_asphalt
+    1.0000f,  // 52 rubble_door_steel
+    1.0000f,  // 53 rubble_tnt
+    1.0000f,  // 54 rubble_wood
+    1.0000f,  // 55 rubble_fabric
+    1.0000f,  // 56 rubble_ceramic
+    1.0000f,  // 57 rubble_plastic
+    1.0000f,  // 58 rubble_tin
+    1.0000f   // 59 rubble_flesh
+};
+
 } // namespace giga

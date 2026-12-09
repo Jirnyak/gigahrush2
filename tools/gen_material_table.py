@@ -202,8 +202,14 @@ def main():
             "flow": fnum(r, "flow", i, 0, 1),
             "diffusion": fnum(r, "diffusion", i, 0, 1),
             "light_transparent": int(fnum(r, "light_transparent", i, 0, 1)),
+            "sound_mps": fnum(r, "sound_mps", i, 100.0, 10000.0),
+            "loss_e3": int(fnum(r, "loss_e3", i, 0, 1000)),
             "note": r["note"],
         })
+        # η — затухание изгибной волны стены; у газа и жидкости изгиба нет
+        if (mats[-1]["loss_e3"] > 0) != (r["phase"].strip() == "solid"):
+            die("row %d (%s): loss_e3 > 0 exactly for phase=solid (a fluid has no "
+                "bending wave to damp)" % (i, r["name"]))
         dmgChTok = (r.get("dmg_channel") or "").strip().upper()
         if not dmgChTok:
             dmgCh = NO_CHANNEL
@@ -287,6 +293,8 @@ def main():
         d["light_intensity_e3"] = 0
         d["light_transparent"] = 0
         d["light_pass"] = 0
+        # куча кусков изгиба не держит: η = 1 — стена закона массы без провала
+        d["loss_e3"] = 1000
         d["note"] = ("ВЫВЕДЕННЫЙ рыхлый двойник строки %s — детач меняет "
                      "строку, автомат роняет; вид исходника" % m["name"])
         rubbleOf[m["id"]] = d["id"]
@@ -599,8 +607,23 @@ inline CellType material_blast_product(CellType t) {
     return t < kMatCount ? kMatBlastProduct[t] : t;
 }
 
+// ЗВУК ВЕЩЕСТВА (data/materials.csv `sound_mps`, `loss_e3`): скорость
+// продольной волны, м/с — время полёта звука сквозь вещество и частота
+// совпадения стены; коэффициент потерь η твёрдого — глубина провала стены на
+// частоте совпадения (Sharp 1978). У газа и жидкости изгибной волны нет: η = 0.
+inline constexpr float kMatSoundMps[kMatCount] = {
+%(sound_mps)s};
+
+inline constexpr float kMatSoundMpsMax = %(sound_mps_max)s;
+
+inline constexpr float kMatLossFactor[kMatCount] = {
+%(loss_factor)s};
+
 } // namespace giga
 """ % {
+            "sound_mps": elements(mats, ["%.1ff" % m["sound_mps"] for m in mats], names),
+            "sound_mps_max": "%.1ff" % max(m["sound_mps"] for m in mats),
+            "loss_factor": elements(mats, ["%.4ff" % (m["loss_e3"] / 1000.0) for m in mats], names),
             "phase": elements(mats, ["%d" % PHASE[m["phase"]] for m in mats], names),
             "flow": elements(mats, ["%.3ff" % m["flow"] for m in mats], names),
             "diffusion": elements(mats, ["%.3ff" % m["diffusion"] for m in mats], names),

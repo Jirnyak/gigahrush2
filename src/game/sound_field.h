@@ -11,6 +11,7 @@
 #include "game/room.h"
 #include "world/level_stack.h"
 #include "world/macro_grid.h"
+#include "world/material_props.h"
 #include "world/subfield.h"
 
 namespace giga {
@@ -32,23 +33,38 @@ inline constexpr std::uint8_t kAcousticClearanceSub = 1u;
 inline constexpr float kHearingFloorDb = 30.0f;
 // bodies hear one band until the judge hands them the sum of bands
 inline constexpr float kBodyBandHz = 500.0f;
-// lowest band of the ear's basis: below the floor here, a wall path is below it everywhere
 inline constexpr float kSoundLowHz = 40.0f;
 inline constexpr float kAcousticLiquidIfaceKgM2 = 650.0f;
-// air at 20 C
-inline constexpr float kSoundSpeedMS = 343.0f;
+inline constexpr float kSoundSpeedMS = kMatSoundMps[kCellAir];
 
 inline constexpr std::size_t kSoundSpreadNodesCap = 512u;
 inline constexpr std::size_t kSoundSpreadTableCap = 1024u;
 inline constexpr std::size_t kSoundPointSlots = 8u;
 inline constexpr std::size_t kSoundDynamicPortalCap = 256u;
+inline constexpr std::size_t kSoundWallRunsCap = 4u;
+
+struct SoundWallRun {
+    float sigmaKgM2 = 0.0f;
+    float thicknessM = 0.0f;
+    CellType mat = kCellAir;
+};
+
+struct SoundWall {
+    std::array<SoundWallRun, kSoundWallRunsCap> run{};
+    float limpKgM2 = 0.0f;
+    float flightS = 0.0f;
+    float bodyLossDb = 0.0f;
+    std::uint8_t runs = 0;
+};
 
 struct SoundMassRay {
+    SoundWall wall{};
     float surfaceMassKgM2 = 0.0f;
     float directDistM = 0.0f;
     float solidMetres = 0.0f;
     std::uint32_t voxels = 0;
     std::uint8_t hitLiquidBoundary = 0;
+    std::uint8_t reached = 0;
 };
 
 struct SoundEval {
@@ -61,8 +77,9 @@ struct SoundEval {
     float pathM = 0.0f;
     float directDistM = 0.0f;
     float airDistM = 0.0f;
-    float surfaceMassKgM2 = 0.0f;
+    float flightS = 0.0f;
     float bends = 0.0f;
+    SoundWall wall{};
     vec3 apparentPos{0.0f, 0.0f, 0.0f};
 };
 
@@ -143,12 +160,11 @@ struct SoundField {
 };
 
 float sound_band_db(const SoundEval& ev, float freqHz) noexcept;
-float sound_material_density(CellType mat, bool sameLiquid) noexcept;
 
 SoundMassRay sound_trace_mass(const MacroGrid& grid,
                               const SubField<CellType>* subMat,
                               const vec3& from, const vec3& to,
-                              float stopKgM2) noexcept;
+                              float stopDb, float lowHz) noexcept;
 
 void bake_sound_field(const FloorRooms& fr, const ClearanceField& clear,
                       const MacroGrid& grid, const MaskGroup* doors,
