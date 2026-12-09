@@ -434,13 +434,12 @@ void run_dijkstra(const SoundField& sf, std::uint16_t srcNode,
     }
 }
 
+// keyed by the journal slot, not by id: live ids are not contiguous, so id & 63 let two live noises evict each other on every eval
 const SoundSpreadSlot& ensure_noise_spread(const SoundField& sf,
-                                           const Noise& n,
+                                           const Noise& n, std::size_t journalSlot,
                                            float hearingMult) {
     SoundSpreadCache& sc = *sf.cache;
-    const std::uint32_t slotIdx =
-        n.id & static_cast<std::uint32_t>(kNoiseCap - 1u);
-    SoundSpreadSlot& slot = sc.noiseSlots[slotIdx];
+    SoundSpreadSlot& slot = sc.noiseSlots[journalSlot];
     const float budget = std::min(
         n.radius * std::max(hearingMult, 1.5f), kAcousticMaxSpreadM);
     if (slot.noiseId == n.id && slot.graphEpoch == sf.epoch &&
@@ -1502,8 +1501,11 @@ SoundEval eval_point_impl(const SoundField* sf, const MacroGrid& grid,
 } // namespace
 
 SoundEval sound_eval_noise(const SoundField& sf, const MacroGrid& grid,
-                           const SubField<CellType>* subMat, const Noise& n,
+                           const SubField<CellType>* subMat,
+                           const NoiseField& field, std::size_t slot,
                            const vec3& listenerPos, float hearingMult) {
+    if (slot >= kNoiseCap) return SoundEval{};
+    const Noise& n = field.slot[slot];
     if (n.id == 0u || !(hearingMult > 0.0f) || !(n.radius > 0.0f))
         return SoundEval{};
     const auto t0 = std::chrono::steady_clock::now();
@@ -1513,9 +1515,9 @@ SoundEval sound_eval_noise(const SoundField& sf, const MacroGrid& grid,
         out = eval_point_impl(&sf, grid, subMat, srcPos, listenerPos, n.radius,
                               hearingMult);
     } else {
-        const SoundSpreadSlot& slot = ensure_noise_spread(sf, n, hearingMult);
+        const SoundSpreadSlot& spread = ensure_noise_spread(sf, n, slot, hearingMult);
         out = eval_with_spread(sf, grid, subMat, srcPos, listenerPos, n.radius,
-                               hearingMult, slot.srcNode, slot.table);
+                               hearingMult, spread.srcNode, spread.table);
     }
     note_eval(sf, t0);
     return out;
@@ -1553,7 +1555,8 @@ const Noise* sound_loudest_heard(const SoundField* sf, const MacroGrid& grid,
     const Noise* best = nullptr;
     float bestScore = 0.0f;
     SoundEval bestEval{};
-    for (const Noise& s : field.slot) {
+    for (std::size_t i = 0; i < kNoiseCap; ++i) {
+        const Noise& s = field.slot[i];
         if (s.id == 0u) continue;
         if (s.layer != wantLayer) continue;
         if (s.severity < minSeverity) continue;
@@ -1562,7 +1565,7 @@ const Noise* sound_loudest_heard(const SoundField* sf, const MacroGrid& grid,
         const float r = s.radius * hearingMult;
         const SoundEval ev =
             sf != nullptr
-                ? sound_eval_noise(*sf, grid, subMat, s, pos, hearingMult)
+                ? sound_eval_noise(*sf, grid, subMat, field, i, pos, hearingMult)
                 : eval_point_impl(nullptr, grid, subMat, vec3{s.x, s.y, s.z}, pos,
                                   s.radius, hearingMult);
         if (!ev.audible) continue;

@@ -231,7 +231,8 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
     if (!noiseField.quiet()) {
         if (noiseField.nextId <= lastProcessedNoiseId_) lastProcessedNoiseId_ = 0;
         std::uint32_t maxId = lastProcessedNoiseId_;
-        for (const game::Noise& n : noiseField.slot) {
+        for (std::size_t ni = 0; ni < game::kNoiseCap; ++ni) {
+            const game::Noise& n = noiseField.slot[ni];
             if (n.id == 0 || n.id <= lastProcessedNoiseId_) continue;
             maxId = std::max(maxId, n.id);
             if (n.layer != activeLayer || n.sound >= game::kSoundCount) continue;
@@ -240,7 +241,8 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
             if (wrap_dist2(listenerPos, srcPos, kWorldExtent) > maxRange * maxRange) continue;
             Fresh& f = fresh[freshCount];
             f.n = n;
-            hear(mixer_, game::sound_eval_noise(sf, grid, subMat, n, listenerPos, 1.0f), f.heard);
+            hear(mixer_, game::sound_eval_noise(sf, grid, subMat, noiseField, ni, listenerPos, 1.0f),
+                 f.heard);
             const game::SoundEval& ev = f.heard.ev;
             f.level = heard_level(ev, noise_gain(mixer_, n), kRefDistanceM, n.radius);
             if (f.level > 0.0f) ++freshCount;
@@ -288,16 +290,20 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
     for (Live& l : live) {
         if (l.serial == 0u) continue;
         const game::Noise* rec = nullptr;
+        std::size_t recSlot = game::kNoiseCap;
         if (l.noiseId != 0u && !noiseField.quiet()) {
-            for (const game::Noise& n : noiseField.slot) {
+            for (std::size_t ni = 0; ni < game::kNoiseCap; ++ni) {
+                const game::Noise& n = noiseField.slot[ni];
                 if (n.id == l.noiseId && n.layer == activeLayer) {
                     rec = &n;
+                    recSlot = ni;
                     break;
                 }
             }
         }
         if (rec) {
-            hear(mixer_, game::sound_eval_noise(sf, grid, subMat, *rec, listenerPos, 1.0f),
+            hear(mixer_,
+                 game::sound_eval_noise(sf, grid, subMat, noiseField, recSlot, listenerPos, 1.0f),
                  l.heard);
             l.rangeM = rec->radius;
         } else {

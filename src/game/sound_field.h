@@ -161,7 +161,8 @@ std::size_t sound_field_patch_cells(SoundField& sf, const MacroGrid& grid,
 std::uint16_t sound_field_node_at(const SoundField& sf, const vec3& pos);
 
 SoundEval sound_eval_noise(const SoundField& sf, const MacroGrid& grid,
-                           const SubField<CellType>* subMat, const Noise& n,
+                           const SubField<CellType>* subMat,
+                           const NoiseField& field, std::size_t slot,
                            const vec3& listenerPos, float hearingMult);
 
 SoundEval sound_eval_point(const SoundField* sf, const MacroGrid& grid,

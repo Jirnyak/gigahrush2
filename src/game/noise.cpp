@@ -18,7 +18,6 @@ constexpr float kWeaponPelletCap = 8.0f;
 
 constexpr float kBlastRadiusMult = 4.0f;
 
-// The reference's scoring weights, from `findNoiseForActor`.
 constexpr float kScoreSeverity = 10.0f;
 constexpr float kScoreNearness = 8.0f;
 constexpr float kScoreAgePerSec = 0.5f;
