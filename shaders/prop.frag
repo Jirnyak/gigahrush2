@@ -52,7 +52,7 @@ vec3 lamp_glow(float timeSec, float samosborPulse) {
     if (vLightSlot == 0xFFFFu || vLightSlot >= uPointLightCount) return vec3(0.0);
     vec4 ci = uPointLights[vLightSlot].colorIntensity;
     vec3 glow = ci.rgb * ci.w * kLampGlow;
-    if ((vFlags & 7u) == 4u) glow *= crt_screen(timeSec, samosborPulse);
+    if ((vFlags & 7u) == GIGA_FLICKER_CRT) glow *= crt_screen(timeSec, samosborPulse);
     return glow;
 }
 

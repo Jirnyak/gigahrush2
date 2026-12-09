@@ -9,19 +9,38 @@ CANON S32 (П4а): единственная таблица точечных/ко
 """
 import csv
 import os
+import re
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "lights.csv")
 OUT_H = os.path.join(REPO, "src", "game", "light_table.h")
-
-# Must stay in lockstep with enum class FlickerProfile in src/game/flicker.h.
-FLICKER = {"none": 0, "mains": 1, "arc": 2, "pulse": 3, "crt": 4}
+FLICKER_H = os.path.join(REPO, "src", "game", "flicker.h")
 
 
 def die(msg):
     sys.stderr.write("gen_light_table: %s\n" % msg)
     sys.exit(1)
+
+
+def flicker_profiles():
+    with open(FLICKER_H, encoding="utf-8") as fh:
+        text = re.sub(r"//[^\n]*", "", fh.read())
+    m = re.search(r"enum\s+class\s+FlickerProfile\s*:\s*std::uint8_t\s*\{([^}]*)\}", text)
+    if not m:
+        die("enum class FlickerProfile not found in %s" % FLICKER_H)
+    out = {}
+    for i, t in enumerate(x.strip() for x in m.group(1).split(",") if x.strip()):
+        name, _, init = t.partition("=")
+        if init.strip() and int(init.strip(), 0) != i:
+            die("FlickerProfile::%s = %s breaks the 0..N order" % (name.strip(), init.strip()))
+        out[name.strip().lower()] = i
+    if not out or max(out.values()) > 7:
+        die("FlickerProfile must have 1..8 members (3 bits of the prop mesh flags)")
+    return out
+
+
+FLICKER = flicker_profiles()
 
 
 def num(row, col, i, lo, hi):

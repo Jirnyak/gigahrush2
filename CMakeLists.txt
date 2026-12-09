@@ -419,6 +419,11 @@ if(NOT _giga_colour_h MATCHES "kDisplayGamma = ([0-9.]+)f")
     message(FATAL_ERROR "cannot parse kDisplayGamma out of src/core/colour.h.")
 endif()
 set(_giga_gamma ${CMAKE_MATCH_1})
+file(READ ${CMAKE_SOURCE_DIR}/src/game/flicker.h _giga_flicker_h)
+if(NOT _giga_flicker_h MATCHES "Crt += ([0-9]+)")
+    message(FATAL_ERROR "cannot parse FlickerProfile::Crt out of src/game/flicker.h.")
+endif()
+set(_giga_flicker_crt ${CMAKE_MATCH_1})
 set(_giga_shader_defs
     -DGIGA_GAMMA=${_giga_gamma}
     -DGIGA_MEDIUM_RB_SLOTS=${_giga_medium_rb_slots}
@@ -431,7 +436,8 @@ set(_giga_shader_defs
     -DGIGA_LIGHT_GRID_CELL=${_giga_lgrid_cell}
     -DGIGA_LIGHT_CELL_BYTES=${_giga_lgrid_cell_bytes}
     -DGIGA_LAMP_DILATED_BIT=${_giga_lamp_dilated_bit}u
-    -DGIGA_LIGHT_FULLRES_K=${_giga_fullres_k}u)
+    -DGIGA_LIGHT_FULLRES_K=${_giga_fullres_k}u
+    -DGIGA_FLICKER_CRT=${_giga_flicker_crt}u)
 # Editing ANY header parsed above must re-run configure, or the -D values go
 # stale while the build stays green.
 #
@@ -449,7 +455,8 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     ${CMAKE_SOURCE_DIR}/src/render/gpu_light_grid.h
     ${CMAKE_SOURCE_DIR}/src/render/gpu_medium_pass.h
     ${CMAKE_SOURCE_DIR}/src/game/light_vis_bake.h
-    ${CMAKE_SOURCE_DIR}/src/core/colour.h)
+    ${CMAKE_SOURCE_DIR}/src/core/colour.h
+    ${CMAKE_SOURCE_DIR}/src/game/flicker.h)
 set(_giga_spv_dir ${CMAKE_BINARY_DIR}/shaders)
 file(MAKE_DIRECTORY ${_giga_spv_dir})
 set(_giga_spv_files "")
