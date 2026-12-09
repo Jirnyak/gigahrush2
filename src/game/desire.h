@@ -87,22 +87,11 @@ struct DesireCtx {
     std::uint64_t tick = 0;
 };
 
-struct DesireSweepReport {
-    std::uint32_t customerDead = 0;
-    std::uint32_t executorDead = 0;
-    std::uint32_t targetInvalid = 0;
-    std::uint32_t restExpired = 0;
-    std::uint32_t alive = 0;
-};
-
 DesireTalk desire_talk(const DesireCtx& c);
 
 bool desire_marked(const DesireCtx& c);
 
-DesireSweepReport desire_sweep(Desires& t, const NpcPool& pool, std::uint64_t tick);
-
-DesireSweepReport desire_on_death(Desires& t, const NpcPool& pool, NpcHandle fallen,
-                                  std::uint64_t tick);
+void desire_sweep(Desires& t, const NpcPool& pool, std::uint64_t tick);
 
 std::int64_t desire_debt(const Desires& t, NpcHandle customer, NpcHandle executor);
 

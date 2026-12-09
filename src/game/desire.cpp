@@ -84,24 +84,8 @@ bool customer_live(const DesireCtx& c) {
     return c.pool != nullptr && c.pool->valid(c.customer) && c.pool->alive(c.customer);
 }
 
-bool desire_row_valid(const Desire& d) {
-    if (d.quest >= kQuestCount) return false;
-    if (d.amount > 0 && d.target.kind == ObjectKind::Item &&
-        !item_valid(item_of_row(d.target.id)))
-        return false;
-    return true;
-}
-
-bool rest_elapsed(std::uint64_t tick, std::uint64_t since) {
-    return tick >= since && tick - since >= kDesireRestTicks;
-}
-
 bool can_hand_over(const DesireCtx& c, const Desire& d, NpcHandle me) {
-    if (c.reg == nullptr || c.pool == nullptr || d.quest >= kQuestCount ||
-        d.target.kind != ObjectKind::Item)
-        return false;
     const ItemId item = item_of_row(d.target.id);
-    if (!item_valid(item)) return false;
     CondCtx cc;
     cc.view = c.cond;
     cc.self = c.executor;
@@ -131,8 +115,7 @@ NeedAsk desire_need(const NpcPool& pool, NpcId id, std::uint32_t seed) {
         if (broken == kInvalidItem && slot_broken(s)) {
             bool whole = false;
             for (const ItemSlot& o : inv.slots)
-                if (o.item != kInvalidItem && o.count != 0 && item_valid(o.item) &&
-                    item_row(o.item) == item_row(s.item) && !slot_broken(o))
+                if (o.count != 0 && item_row(o.item) == item_row(s.item) && !slot_broken(o))
                     whole = true;
             if (!whole) broken = s.item;
         }
@@ -162,64 +145,18 @@ NeedAsk desire_need(const NpcPool& pool, NpcId id, std::uint32_t seed) {
     return a;
 }
 
-DesireSweepReport desire_sweep(Desires& t, const NpcPool& pool, std::uint64_t tick) {
-    DesireSweepReport rep;
+void desire_sweep(Desires& t, const NpcPool& pool, std::uint64_t tick) {
     std::size_t w = 0;
     for (Desire d : t.rows) {
-        if (!pool.handle_valid(d.customer)) {
-            ++rep.customerDead;
-            continue;
-        }
-        if (!desire_row_valid(d)) {
-            ++rep.targetInvalid;
-            continue;
-        }
-        if (d.executor != kInvalidHandle && !pool.handle_valid(d.executor)) {
+        if (!pool.handle_valid(d.customer)) continue;
+        if (!pool.handle_valid(d.executor)) {
             d.executor = kInvalidHandle;
             d.debt = 0;
-            ++rep.executorDead;
         }
-        if (d.amount == 0 && d.debt == 0 && rest_elapsed(tick, d.since)) {
-            ++rep.restExpired;
-            continue;
-        }
+        if (d.amount == 0 && d.debt == 0 && tick - d.since >= kDesireRestTicks) continue;
         t.rows[w++] = d;
     }
     t.rows.resize(w);
-    rep.alive = static_cast<std::uint32_t>(w);
-    return rep;
-}
-
-DesireSweepReport desire_on_death(Desires& t, const NpcPool& pool, NpcHandle fallen,
-                                  std::uint64_t tick) {
-    DesireSweepReport rep;
-    std::size_t w = 0;
-    for (Desire d : t.rows) {
-        if ((fallen != kInvalidHandle && d.customer == fallen) ||
-            !pool.handle_valid(d.customer)) {
-            ++rep.customerDead;
-            continue;
-        }
-        if (!desire_row_valid(d)) {
-            ++rep.targetInvalid;
-            continue;
-        }
-        if (d.executor != kInvalidHandle &&
-            ((fallen != kInvalidHandle && d.executor == fallen) ||
-             !pool.handle_valid(d.executor))) {
-            d.executor = kInvalidHandle;
-            d.debt = 0;
-            ++rep.executorDead;
-        }
-        if (d.amount == 0 && d.debt == 0 && rest_elapsed(tick, d.since)) {
-            ++rep.restExpired;
-            continue;
-        }
-        t.rows[w++] = d;
-    }
-    t.rows.resize(w);
-    rep.alive = static_cast<std::uint32_t>(w);
-    return rep;
 }
 
 std::int64_t desire_debt(const Desires& t, NpcHandle customer, NpcHandle executor) {
@@ -229,7 +166,6 @@ std::int64_t desire_debt(const Desires& t, NpcHandle customer, NpcHandle executo
 }
 
 void desire_settle(Desires& t, NpcHandle customer, NpcHandle executor, std::int64_t paid) {
-    if (paid <= 0) return;
     for (Desire& d : t.rows)
         if (d.customer == customer && d.executor == executor && d.amount == 0)
             d.debt = paid >= d.debt ? 0u : d.debt - static_cast<std::uint32_t>(paid);
@@ -237,8 +173,6 @@ void desire_settle(Desires& t, NpcHandle customer, NpcHandle executor, std::int6
 
 DesireTalk desire_talk(const DesireCtx& c) {
     DesireTalk out;
-    if (c.desires != nullptr && c.pool != nullptr && !customer_live(c))
-        (void)desire_sweep(*c.desires, *c.pool, c.tick);
     if (c.desires == nullptr || c.bus == nullptr || !customer_live(c)) return out;
     NpcPool& pool = *c.pool;
     const NpcHandle me = body_handle(c);
@@ -273,7 +207,6 @@ DesireTalk desire_talk(const DesireCtx& c) {
         return out;
     }
 
-    if (d->quest >= kQuestCount) return out;
     out.target = item_of_row(d->target.id);
     out.amount = d->amount;
     out.xp = kQuestTable[d->quest].fulfilXp;
@@ -317,10 +250,9 @@ bool desire_marked(const DesireCtx& c) {
     if (me == kInvalidHandle || me == customer) return false;
     for (const Desire& d : c.desires->rows) {
         if (d.customer != customer) continue;
-        if (!desire_row_valid(d)) return false;
         if (d.amount == 0)
             return (d.executor == me && d.debt > 0) ||
-                   (d.debt == 0 && rest_elapsed(c.tick, d.since) &&
+                   (d.debt == 0 && c.tick - d.since >= kDesireRestTicks &&
                     desire_need(*c.pool, c.customer, 0).need != Urgent::None);
         return can_hand_over(c, d, me);
     }

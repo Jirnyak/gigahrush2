@@ -2466,8 +2466,6 @@ int main(int argc, char** argv) {
         c.tick = simTick;
         c.line = convLine;
         c.lineCap = sizeof convLine;
-        c.craft = &crafting;
-        c.relations = &factionRel;
         return c;
     };
     auto conv_log = [&](const char* what) {
@@ -7670,42 +7668,15 @@ int main(int argc, char** argv) {
                                      door, said[0] ? ", итог " : "", said);
                         if (step.chosen) {
                             convUi.sel = 0;
-                            switch (step.shell) {
-                                case game::ConvShell::Barter:
-                                    lootEntity = convEntity;
-                                    lootIsCorpse = false;
-                                    lootIsBarter = true;
-                                    barterOffer = game::BarterOffer{};
-                                    shell.window = UiWindow::Inventory;
-                                    break;
-                                case game::ConvShell::Crate:
-                                    lootEntity = convEntity;
-                                    lootIsCorpse =
-                                        reg.valid(convEntity) &&
-                                        reg.all_of<game::Corpse>(convEntity);
-                                    lootIsBarter = false;
-                                    shell.window = UiWindow::Inventory;
-                                    sync_mouse_capture(false);
-                                    break;
-                                case game::ConvShell::Elevator:
-                                    shell.window = UiWindow::Elevator;
-                                    sync_mouse_capture(false);
-                                    break;
-                                case game::ConvShell::Teller:
-                                    tellerEntity = convEntity;
-                                    shell.window = UiWindow::Teller;
-                                    sync_mouse_capture(false);
-                                    break;
-                                case game::ConvShell::Craft:
-                                    shell.window = UiWindow::Craft;
-                                    sync_mouse_capture(false);
-                                    break;
-                                case game::ConvShell::None:
-                                    if (convState.node == game::kNoDialogue) {
-                                        shell.close_window();
-                                        sync_mouse_capture(shell.playing() && !showConsole);
-                                    }
-                                    break;
+                            if (step.shell == game::ConvShell::Barter) {
+                                lootEntity = convEntity;
+                                lootIsCorpse = false;
+                                lootIsBarter = true;
+                                barterOffer = game::BarterOffer{};
+                                shell.window = UiWindow::Inventory;
+                            } else if (convState.node == game::kNoDialogue) {
+                                shell.close_window();
+                                sync_mouse_capture(shell.playing() && !showConsole);
                             }
                             conv_log("узел");
                         }
