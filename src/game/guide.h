@@ -7,47 +7,14 @@
 #include "core/table_guard.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
-#include "game/embody.h"
+#include "game/body_const.h"
 #include "game/room.h"
 #include "game/zone_nav.h"
 #include "world/gravity.h"
 #include "world/level_stack.h"
+#include "world/types.h"
 
 namespace giga::game {
-
-inline constexpr float kWalkFroude = 1.0f;   // предел перевёрнутого маятника: выше нога отрывается от земли
-inline constexpr float kLegOfHeight = 0.53f; // длина ноги / рост
-
-// √ на этапе компиляции: `std::sqrt` станет constexpr только в C++26. Ньютон в
-// float сходится за десяток шагов; 32 — с запасом для любого x > 0.
-constexpr float ce_sqrt(float x) {
-    if (x <= 0.0f) return 0.0f;
-    float r = x > 1.0f ? x : 1.0f;
-    for (int i = 0; i < 32; ++i) r = 0.5f * (r + x / r);
-    return r;
-}
-inline constexpr float kStdGravityMps2 =
-    ce_sqrt(GravityField{}.global.x * GravityField{}.global.x +
-            GravityField{}.global.y * GravityField{}.global.y +
-            GravityField{}.global.z * GravityField{}.global.z);
-inline constexpr float kWalkSpeedMps =
-    ce_sqrt(kWalkFroude * kStdGravityMps2 * kLegOfHeight *
-            static_cast<float>(kDefaultHeightMm) * 0.001f);
-static_assert(kWalkSpeedMps > 3.05f && kWalkSpeedMps < 3.07f,
-              "вывод: √(1 · 9.81 · 0.53 · 1.8) ≈ 3.059 м/с");
-
-// Доли своего веса без ноши при 1g: подъём = скорость × min(1, F / (m·|g|))
-inline constexpr float kHumanLegsOfWeight = 0.5f;
-inline constexpr float kHumanGripOfWeight = 0.15f;
-
-inline constexpr float kRunOfWalk = 2.0f;
-inline constexpr float kRunSpeedMps = kWalkSpeedMps * kRunOfWalk;
-
-inline float gait_speed(float wanted, float run) {
-    if (wanted <= kWalkSpeedMps) return wanted;
-    const float share = run < 0.0f ? 0.0f : (run > 1.0f ? 1.0f : run);
-    return kWalkSpeedMps + (wanted - kWalkSpeedMps) * share;
-}
 
 // (1e-5 м)²: нормировка вектора короче сотой миллиметра несёт шум float, а не пеленг
 inline constexpr float kSteerMinBearing2 = 1e-10f;
@@ -87,24 +54,14 @@ inline bool steer_climbs(const Registry& reg, Entity e) {
     return c != nullptr && c->grip > 0.0f;
 }
 
-inline vec3 steer_tangent(const GravityFrame& gf, float x, float y, float z) {
-    if (gf.axis == 0) x = 0.0f;
-    else if (gf.axis == 1) y = 0.0f;
-    else z = 0.0f;
-    return vec3{x, y, z};
+inline vec3 steer_body_half(const Registry& reg, Entity e) {
+    const AABB* box = reg.try_get<AABB>(e);
+    return box != nullptr ? box->half : vec3{0.4f, 0.4f, 0.4f};
 }
 
-inline void steer_write(const GravityFrame& gf, Velocity& vel, const vec3& dir,
-                        float speed) {
-    if (gf.axis != 0) vel.v.x = dir.x * speed;
-    if (gf.axis != 1) vel.v.y = dir.y * speed;
-    if (gf.axis != 2) vel.v.z = dir.z * speed;
-}
-
-inline void steer_stop(const GravityFrame& gf, Velocity& vel) {
-    if (gf.axis != 0) vel.v.x = 0.0f;
-    if (gf.axis != 1) vel.v.y = 0.0f;
-    if (gf.axis != 2) vel.v.z = 0.0f;
+inline RoomId steer_zone_at(const ZoneNav& zones, const vec3& p) {
+    return zone_of_body(zones, cell_of_metres(p.x), cell_of_metres(p.y),
+                        cell_of_metres(p.z));
 }
 
 SteerStep steer_to_zone(const ZoneNav& zones, const GravityFrame& gf,
@@ -259,26 +216,4 @@ RoomId steer_exit_toward(const Registry& reg, Entity e, const ZoneNav& zones,
                          const GravityFrame& gf, const SteerGround& ground,
                          const vec3& pos, RoomId from, const vec3& want);
 
-struct GuideTick {
-    std::uint32_t led = 0;         // написана скорость по пеленгу или зоне
-    std::uint32_t held = 0;        // написан владеемый ноль (Hold)
-    std::uint32_t byRank[kSteerRankCount] = {};
-    std::uint32_t stale = 0;       // заявка прошлого тика
-    std::uint32_t bogus = 0;       // непонятный байт ранга или вида
-    std::uint32_t unresolved = 0;  // Zone без шага у ЗАЯВЛЕННОЙ цели
-    std::uint32_t foreign = 0;     // заявка на теле человека или трупа
-    std::uint32_t edge = 0;
-    std::uint32_t climbUp = 0;
-    // ДОЗОР: ведомых, чей ход не засчитан дольше окна (заявитель зоны бросит
-    // цель на следующем тике). Статистика исполнимости шага, не самопроверка.
-    std::uint32_t stalled = 0;
-    std::uint32_t pelengByRank[kSteerRankCount] = {};
-    std::uint32_t stalledByRank[kSteerRankCount] = {};
-};
-
-// grid без умолчания: забытый грид молча выключил бы сторожа края у всей толпы
-GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
-                     std::uint64_t tick, const GravityField* gravity,
-                     const MacroGrid* grid);
-
-} // namespace giga::game
+}

@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "ecs/registry.h"
+#include "game/body_const.h"
 #include "game/npc_pool.h"
 #include "world/level_stack.h"
 
@@ -18,9 +19,6 @@ inline constexpr std::uint32_t kEncumbrancePeriod = 8;
 inline constexpr float kEncumbranceMinScale = 0.35f;
 
 inline constexpr float kNoiseLoadGain = 0.6f;
-
-// шаг = 0.26 · рост: 1.75 м на 2 м/с — 28 тиков, ~224 мс между шагами
-inline constexpr float kStepStrideOfHeight = 0.26f;
 
 // не короче стаггера визитов: при period <= interval шаг звучал бы на каждом визите
 inline constexpr std::uint32_t kFootstepPeriodMin = 8;    // = kEncumbrancePeriod

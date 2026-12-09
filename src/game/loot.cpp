@@ -1,19 +1,19 @@
 #include "game/loot.h"
 #include "game/container.h"
 
+#include <cstdio>
 #include <vector>
 
 #include "core/math.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/combat.h"
-#include "game/embody.h"
 #include "game/equip.h"
 #include "game/mob_spawn.h"
-#include "game/room_supply.h"
 #include "game/mob_table.h"
+#include "game/npc_ref.h"
 #include "game/prop_system.h"
-#include "game/loot_profile_table.h"
+#include "game/room_supply.h"
 #include "world/types.h"
 
 

@@ -110,21 +110,9 @@ struct Gait {
     float metres = 0.0f;
 };
 
-std::uint32_t gait_step(Registry& reg, const LevelStack& stack, LayerId layer,
-                        float dt);
-
 struct BodyPlan {
     FormId form = FormId::Humanoid;
 };
-
-// Телеметрия прохода — та же форма, что у `LookTick`.
-struct BodyPoseTick {
-    std::uint32_t posed = 0;  // живых тел с планом, получивших позу
-    std::uint32_t parts = 0;  // частей написано
-};
-
-BodyPoseTick body_parts_step(Registry& reg, const LevelStack& stack,
-                             LayerId layer, std::uint64_t tick = 0);
 
 inline constexpr float kFleshRestitution = 0.05f;
 inline constexpr float kFleshFriction = 0.8f;

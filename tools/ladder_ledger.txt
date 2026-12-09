@@ -28,20 +28,12 @@
 
 # === cycle: МОДУЛИ В ЦИКЛЕ ВКЛЮЧЕНИЙ (перепись: 42 из 104) ====================================
 cycle ai
-cycle body_pose
 cycle combat
 cycle embody
-cycle encumbrance
-cycle guide
-cycle impact
-cycle look
-cycle loot
 cycle mob_spawn
 cycle needs
-cycle patrol
 cycle perceive
 cycle place
-cycle samosbor
 cycle serve
 cycle settle
 cycle wander
