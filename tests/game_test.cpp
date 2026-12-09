@@ -4124,7 +4124,7 @@ static void test_wave3a_regressions() {
         SubVoxelAnchor anc{};
         anc.cx = 4; anc.cy = 4; anc.cz = 4; anc.face = 1;
         Entity boxEnt = spawn_prop_from_id(srcReg, w, vec3{9.0f, 9.0f, 9.0f}, anc,
-                                           boxId, 0, 0.0f, 0, 0, false);
+                                           boxId, 0, 0.0f, 0, false);
         CHECK(boxEnt != entt::null);
         CHECK(attach_prop_interact(srcReg, boxEnt, InteractId::Crate) == boxEnt);
         const vec3 unopenedCol = srcReg.get<Renderable>(boxEnt).color;

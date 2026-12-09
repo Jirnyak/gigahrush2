@@ -99,9 +99,8 @@ std::uint32_t seed_wall_interactables(Registry& reg, const World& world,
                     anchor_face_pack(wall.axis, -wall.sign);
 
                 const SeedCell wc = seed_step(x, y, z, wall.axis, wall.sign);
-                const std::uint8_t anim = static_cast<std::uint8_t>(rngWall & 0xFFu);
                 Entity e = place_prop_on_wall(reg, world, layer, wc.x, wc.y,
-                                              wc.z, wallFace, pid, anim);
+                                              wc.z, wallFace, pid);
                 if (e != entt::null) {
                     if (iid != kNoInteract) attach_prop_interact(reg, e, iid);
                     if (lid != kNoLight) attach_prop_light(reg, e, lid);
@@ -183,10 +182,9 @@ std::uint32_t seed_floor_standing_devices(Registry& reg, const World& world,
 
                 const std::uint8_t floorFace = anchor_face_pack(upAxis, upSign);
                 const SeedCell fc = seed_step(x, y, z, upAxis, -upSign);
-                const std::uint8_t anim = static_cast<std::uint8_t>(rngF & 0xFFu);
                 Entity e = place_prop_standing(
                     reg, world, layer, fc.x, fc.y, fc.z, floorFace,
-                    anchor_face_pack(wall.axis, -wall.sign), pid, anim);
+                    anchor_face_pack(wall.axis, -wall.sign), pid);
                 if (e != entt::null) {
                     if (iid != kNoInteract) attach_prop_interact(reg, e, iid);
                     if (lid != kNoLight) attach_prop_light(reg, e, lid);
@@ -316,11 +314,9 @@ std::uint32_t seed_ceiling_lights(Registry& reg, const World& world,
         }
         if (!picked) continue; // недостижимо: sel < mixTotal == acc
         const float yaw = static_cast<float>(slot.score % 4u) * kHalfPi;
-        const std::uint8_t anim = static_cast<std::uint8_t>(slot.score & 0xFFu);
 
         Entity e = place_prop_hanging(reg, world, layer, cc.x, cc.y, cc.z,
-                                      slot.face, pid, /*dropM=*/0.14f, yaw,
-                                      anim);
+                                      slot.face, pid, /*dropM=*/0.14f, yaw);
         if (e != entt::null) {
             if (lid != kNoLight) attach_prop_light(reg, e, lid);
             ++count;

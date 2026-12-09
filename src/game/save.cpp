@@ -330,7 +330,6 @@ void visit_prop_rec(Ar& ar, R& rec) {
     ar.f32(rec.q.y);
     ar.f32(rec.q.z);
     ar.f32(rec.q.w);
-    ar.u8(rec.animPhase);
     ar.u8(rec.meshFlags);
     // SubVoxelAnchor.cx/cy/cz — int в записи движка; провод — байты (макро-
     // координаты 0..127). Reader/Writer обеим сторонам нужен u8-посредник.
@@ -967,7 +966,6 @@ std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
         rec.pos = t.pos;
         if (const PropMesh* pm = reg.try_get<PropMesh>(e)) {
             rec.q = pm->q;
-            rec.animPhase = pm->animPhase;
             rec.meshFlags = pm->flags;
         }
         if (const SubVoxelAnchor* a = reg.try_get<SubVoxelAnchor>(e))
@@ -1115,8 +1113,7 @@ std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
         }
         // Гейт якоря выключен: судьбу записи решает проба ниже, потеря вещи молчанием запрещена
         Entity e = spawn_prop_from_id(reg, world, rec.pos, anchor, pid, layer,
-                                      0.0f, rec.animPhase, /*flags*/ 0,
-                                      /*gateAnchor=*/false);
+                                      0.0f, /*flags*/ 0, /*gateAnchor=*/false);
         if (e == entt::null) {
             std::fprintf(stderr,
                          "[save] spawn_prop_records[%zu]: failed to spawn propId %u\n",

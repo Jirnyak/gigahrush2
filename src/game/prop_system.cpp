@@ -685,7 +685,7 @@ Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
                   const SubVoxelAnchor& anchor, Interactable::Kind kind,
                   PropFallMode fallMode, std::uint32_t meshKind,
                   LayerId layer, float yaw,
-                  std::uint8_t matId, std::uint8_t animPhase, std::uint8_t flags,
+                  std::uint8_t matId, std::uint8_t flags,
                   bool gateAnchor)
 {
     if (!vec3_finite(worldPos) || !std::isfinite(yaw) || anchor.face >= 6 ||
@@ -729,7 +729,6 @@ Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
     mesh.q         = quat_about_z(yaw);
     mesh.matId     = matId;
     mesh.flags     = flags;
-    mesh.animPhase = animPhase;
     reg.emplace<PropMesh>(prop, mesh);
 
     return prop;
@@ -737,8 +736,7 @@ Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
 
 Entity spawn_prop_from_id(Registry& reg, const World& world, const vec3& worldPos,
                           const SubVoxelAnchor& anchor, PropId id,
-                          LayerId layer, float yaw,
-                          std::uint8_t animPhase, std::uint8_t flags,
+                          LayerId layer, float yaw, std::uint8_t flags,
                           bool gateAnchor)
 {
     if (!prop_valid(id)) return entt::null;
@@ -747,7 +745,7 @@ Entity spawn_prop_from_id(Registry& reg, const World& world, const vec3& worldPo
                           Interactable::Kind::Count,
                           fall_mode_from_u8(d.fallMode),
                           d.shape,
-                          layer, yaw, d.matId, animPhase, flags,
+                          layer, yaw, d.matId, flags,
                           gateAnchor);
     if (e == entt::null) return entt::null;
     reg.emplace<PropOf>(e, PropOf{id});
@@ -922,8 +920,7 @@ static quat orient_wall_basis(const World& world, int wallAxis) {
 
 Entity place_prop_on_wall(Registry& reg, const World& world, LayerId layer,
                           int wallCx, int wallCy, int wallCz,
-                          std::uint8_t wallFace, PropId id,
-                          std::uint8_t animPhase) {
+                          std::uint8_t wallFace, PropId id) {
     if (!prop_valid(id) || wallFace >= 6) return entt::null;
     const MacroGrid& grid = world.grid();
     const SurfaceFace sf =
@@ -942,8 +939,7 @@ Entity place_prop_on_wall(Registry& reg, const World& world, LayerId layer,
     seed_vec_add(pos, axis,
                  static_cast<float>(-dir) * (slide + surface_recess_m(sf)));
     const Entity e = spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf),
-                                        id, layer, prop_wall_yaw(wallFace),
-                                        animPhase, /*flags*/ 0);
+                                        id, layer, prop_wall_yaw(wallFace));
     if (e != entt::null) {
         const GravityFrame gf = steer_frame_of(&world.gravity());
         if (axis == 2 || gf.axis != 2 || gf.upSign != 1)
@@ -956,7 +952,7 @@ Entity place_prop_on_wall(Registry& reg, const World& world, LayerId layer,
 Entity place_prop_standing(Registry& reg, const World& world, LayerId layer,
                            int floorCx, int floorCy, int floorCz,
                            std::uint8_t floorFace, std::uint8_t backFace,
-                           PropId id, std::uint8_t animPhase) {
+                           PropId id) {
     if (!prop_valid(id) || floorFace >= 6 || backFace >= 6) return entt::null;
     const int upAxis = anchor_face_axis(floorFace);
     const int upSign = anchor_face_dir(floorFace);
@@ -992,8 +988,7 @@ Entity place_prop_standing(Registry& reg, const World& world, LayerId layer,
                                0.01f));
     // Якорь — В ПОЛ, не в стену (вырезали пол — вещь падает).
     const Entity e = spawn_prop_from_id(reg, world, pos, anchor_from_surface(sff),
-                                        id, layer, prop_wall_yaw(backFace),
-                                        animPhase, /*flags*/ 0);
+                                        id, layer, prop_wall_yaw(backFace));
     if (e != entt::null && floorFace != anchor_face_pack(2, +1)) {
         if (PropMesh* pm = reg.try_get<PropMesh>(e)) {
             vec3 bz{};
@@ -1009,7 +1004,7 @@ Entity place_prop_standing(Registry& reg, const World& world, LayerId layer,
 Entity place_prop_hanging(Registry& reg, const World& world, LayerId layer,
                           int supCx, int supCy, int supCz,
                           std::uint8_t hangFace, PropId id, float dropM,
-                          float yaw, std::uint8_t animPhase) {
+                          float yaw) {
     if (!prop_valid(id) || hangFace >= 6 || !std::isfinite(dropM) ||
         !std::isfinite(yaw))
         return entt::null;
@@ -1025,11 +1020,11 @@ Entity place_prop_hanging(Registry& reg, const World& world, LayerId layer,
     vec3 pos = seed_cell_centre(supCx, supCy, supCz);
     seed_vec_set(pos, axis, faceM + static_cast<float>(dir) * dropM);
     return spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf), id, layer,
-                              yaw, animPhase, /*flags*/ 0);
+                              yaw);
 }
 
 Entity place_prop_at(Registry& reg, const World& world, LayerId layer,
-                     const PropPlace& at, PropId id, std::uint8_t animPhase) {
+                     const PropPlace& at, PropId id) {
     if (!prop_valid(id) || at.face >= 6 || !std::isfinite(at.q.x) ||
         !std::isfinite(at.q.y) || !std::isfinite(at.q.z) ||
         !std::isfinite(at.q.w))
@@ -1079,7 +1074,7 @@ Entity place_prop_at(Registry& reg, const World& world, LayerId layer,
                      half.z > kFootSkinM ? half.z - kFootSkinM : half.z};
     if (aabb_overlaps_solid(world, pos, probe)) return entt::null;
     const Entity e = spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf),
-                                        id, layer, 0.0f, animPhase, /*flags*/ 0);
+                                        id, layer, 0.0f);
     if (e != entt::null)
         if (PropMesh* pm = reg.try_get<PropMesh>(e)) pm->q = q;
     return e;

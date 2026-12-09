@@ -49,7 +49,6 @@ struct PropMesh {
     vec3         scale{1.0f, 1.0f, 1.0f}; // authored size (props.csv size_*_m)
     std::uint8_t matId     = 0;
     std::uint8_t flags     = 0;
-    std::uint8_t animPhase = 0;
 };
 
 struct FloorRooms;
@@ -66,8 +65,7 @@ Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
                   const SubVoxelAnchor& anchor, Interactable::Kind kind,
                   PropFallMode fallMode, std::uint32_t meshKind,
                   LayerId layer = 0, float yaw = 0.0f,
-                  std::uint8_t matId = 0,
-                  std::uint8_t animPhase = 0, std::uint8_t flags = 0,
+                  std::uint8_t matId = 0, std::uint8_t flags = 0,
                   bool gateAnchor = true);
 
 struct PropOf {
@@ -76,8 +74,7 @@ struct PropOf {
 
 Entity spawn_prop_from_id(Registry& reg, const World& world, const vec3& worldPos,
                           const SubVoxelAnchor& anchor, PropId id,
-                          LayerId layer = 0, float yaw = 0.0f,
-                          std::uint8_t animPhase = 0, std::uint8_t flags = 0,
+                          LayerId layer = 0, float yaw = 0.0f, std::uint8_t flags = 0,
                           bool gateAnchor = true);
 
 Entity spawn_prop_body(Registry& reg, LayerId layer, const vec3& pos,
@@ -99,18 +96,17 @@ SubVoxelAnchor anchor_from_surface(const SurfaceFace& sf);
 
 Entity place_prop_on_wall(Registry& reg, const World& world, LayerId layer,
                           int wallCx, int wallCy, int wallCz,
-                          std::uint8_t wallFace, PropId id,
-                          std::uint8_t animPhase = 0);
+                          std::uint8_t wallFace, PropId id);
 
 Entity place_prop_standing(Registry& reg, const World& world, LayerId layer,
                            int floorCx, int floorCy, int floorCz,
                            std::uint8_t floorFace, std::uint8_t backFace,
-                           PropId id, std::uint8_t animPhase = 0);
+                           PropId id);
 
 Entity place_prop_hanging(Registry& reg, const World& world, LayerId layer,
                           int supCx, int supCy, int supCz,
                           std::uint8_t hangFace, PropId id, float dropM,
-                          float yaw = 0.0f, std::uint8_t animPhase = 0);
+                          float yaw = 0.0f);
 
 struct PropPlace {
     int cx = 0, cy = 0, cz = 0;          // клетка опоры (НЕврапнутая)
@@ -121,8 +117,7 @@ struct PropPlace {
 
 quat prop_orient_on_face(std::uint8_t face, float spin);
 Entity place_prop_at(Registry& reg, const World& world, LayerId layer,
-                     const PropPlace& at, PropId id,
-                     std::uint8_t animPhase = 0);
+                     const PropPlace& at, PropId id);
 
 struct StandSpot {
     std::int16_t cx = 0, cy = 0, cz = 0; // клетка ПОЛА, НЕврапнутая

@@ -178,7 +178,6 @@ struct PropRecord {
     std::uint8_t flags = 0;     // kPropRec*
     vec3 pos{};
     quat q{};
-    std::uint8_t animPhase = 0;
     std::uint8_t meshFlags = 0; // PropMesh.flags как есть (мерцание и пр.)
     SubVoxelAnchor anchor{};    // осмыслен только без kPropRecDetached
     std::uint32_t doorGroup = 0xFFFFFFFFu; // DoorRef (kNoPortal = нет)
@@ -215,7 +214,7 @@ struct FloorEntityState {
 // Проводные ширины записей. Якорь: клетка 3×u8 (макро-координаты — байты по
 // построению) + субвоксель 3×u8 + грань u8 = 7.
 inline constexpr std::size_t kPropRecWire =
-    2 + 1 + 12 + 16 + 1 + 1 + 7 + 4 + 2 + 2 + 4;          // 52: +4 needItem (v17)
+    2 + 1 + 12 + 16 + 1 + 7 + 4 + 2 + 2 + 4;              // 51
 inline constexpr std::size_t kPropRecContainerWire = 1 + 1 + kInventoryWire; // 514
 inline constexpr std::size_t kPickupRecWire = 4 + 2 + 2 + 12 + 16;   // 36
 
@@ -226,7 +225,7 @@ struct FloorModuleKey {
 };
 
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u; // 'G','H','2','F'
-inline constexpr std::uint32_t kFloorFileVersion = 23u;
+inline constexpr std::uint32_t kFloorFileVersion = 24u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 

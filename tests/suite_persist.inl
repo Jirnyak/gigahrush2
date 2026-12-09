@@ -68,7 +68,7 @@ void full_round_trip() {
     Entity lamp = spawn_prop_from_id(
         reg, w, vec3{9.5f * kCellSize, 9.5f * kCellSize, 11.2f * kCellSize},
         top_anchor(9, 9, 10), PropId::BareBulb, layer, 1.5707964f,
-        /*anim*/ 42, /*flags*/ 0);
+        /*flags*/ 0);
     CHECK(lamp != entt::null);
     CHECK(attach_prop_light(reg, lamp, LightId::BareBulb) == lamp);
     // ОРИЕНТАЦИЯ СТАТИКИ — кватернион (v15, «модуль = редактор»): лампа наклонена

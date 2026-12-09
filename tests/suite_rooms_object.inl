@@ -567,7 +567,7 @@ static void test_rooms_supply_event_bus() {
     anc.cz = 9;
     anc.face = 1;
     const Entity bedEnt = spawn_prop_from_id(reg, w, inRoom, anc, PropId::BedCot,
-                                             0, 0.0f, 0, 0, false);
+                                             0, 0.0f, 0, false);
     CHECK(bedEnt != entt::null);
     CHECK(attach_prop_interact(reg, bedEnt, bed) == bedEnt);
     rooms_supply_rebuild(fr, reg, 0);
