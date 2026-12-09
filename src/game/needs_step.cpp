@@ -4,7 +4,7 @@
 
 #include "core/rng.h"
 #include "ecs/components.h"
-#include "game/combat.h"
+#include "game/damage.h"
 #include "game/deed.h"
 #include "game/npc_ref.h"
 #include "world/world.h"

@@ -79,6 +79,7 @@ body_const          L7   # листовые постоянные походки,
 body_pose           L7
 body_pose_step      L7   # проходы gait_step и body_parts_step (S33 п.4)
 combat              L7
+damage              L7   # дверь HP: урон, лечение, броня
 prey                L7   # добыча: монстр судит тело по фракции записи
 session             L7   # сеанс: партия программы, места — любые тела (S34 Б13 «Сеанс и плеер»)
 session_types       L7   # строка сеанса — компонент партии
@@ -104,6 +105,7 @@ look                L7
 look_step           L7   # проход look_step (S33 п.4)
 loot                L7
 mob_spawn           L7
+mob_ref             L7   # запись живого моба на теле
 needs               L7
 needs_step          L7   # проход needs_step и effect_land (S33 п.4)
 patrol              L7

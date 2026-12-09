@@ -68,7 +68,6 @@ PlacePick place_pick(const FloorRooms& fr, const DemandE3 demand[kVerbCount],
                      int cx, int cy, int cz,
                      const std::int32_t* carried = nullptr);
 
-void carried_offer(const Inventory& inv, std::int32_t out[kVerbCount]);
 
 struct ErrandPlan {
     RoomId room = kNoRoom;       // выбранное место; kNoRoom = цели нет

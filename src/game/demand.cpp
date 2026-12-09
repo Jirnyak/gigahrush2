@@ -68,4 +68,18 @@ void body_demand(const Needs& n, float hp, float maxHp, DemandE3 out[kVerbCount]
     demand_add_health(hp, maxHp, out);
 }
 
+void carried_offer(const Inventory& inv, std::int32_t out[kVerbCount]) {
+    for (std::size_t v = 0; v < kVerbCount; ++v) out[v] = 0;
+    for (int i = 0; i < kInvSlots; ++i) {
+        const ItemSlot& sl = inv.slots[i];
+        if (sl.item == kInvalidItem || sl.count == 0 || !item_valid(sl.item))
+            continue;
+        for (std::size_t v = 0; v < kVerbCount; ++v) {
+            if (kVerbAction[v] >= kActionCount) continue; // не деянием — не в сумму
+            const std::int32_t amt = item_verbs(sl.item)[v];
+            if (amt > out[v]) out[v] = amt;
+        }
+    }
+}
+
 }

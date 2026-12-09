@@ -8,6 +8,7 @@
 #include "game/event_bus.h"
 #include "game/item_table.h"
 #include "game/needs.h"
+#include "game/needs_step.h"
 #include "game/room_supply.h"
 
 namespace giga::game {
@@ -108,20 +109,6 @@ std::int32_t place_points(Registry& reg, const FloorRooms& fr, RoomId room,
         static_cast<std::int32_t>(fr.room_declared(room)[verb]) +
         fr.room_supply(room)[verb];
     return offer - pickup_offer(reg, fr, room, layer, verb);
-}
-
-void bag_carried_offer(const Inventory& inv, std::int32_t out[kVerbCount]) {
-    for (std::size_t v = 0; v < kVerbCount; ++v) out[v] = 0;
-    for (int i = 0; i < kInvSlots; ++i) {
-        const ItemSlot& sl = inv.slots[i];
-        if (sl.item == kInvalidItem || sl.count == 0 || !item_valid(sl.item))
-            continue;
-        for (std::size_t v = 0; v < kVerbCount; ++v) {
-            if (kVerbAction[v] >= kActionCount) continue;
-            const std::int32_t amt = item_verbs(sl.item)[v];
-            if (amt > out[v]) out[v] = amt;
-        }
-    }
 }
 
 float would_gain(const Needs& row, VerbId verb, float amount) {
@@ -242,29 +229,8 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
         } else {
             ++out.bag;
         }
-        for (const EffectId fx : item_effects(item)) {
-            std::int16_t hpDelta = 0;
-            if (!effect_land_needs(ctx.reg, ctx.pool, e, id, fx, ctx.tick, &hpDelta))
-                continue;
-            if (hpDelta > 0) {
-                std::int16_t& hp = ctx.pool.hp(id);
-                const std::int16_t cap = ctx.pool.max_hp(id);
-                if (hp < cap) {
-                    const std::int16_t roomHp = static_cast<std::int16_t>(cap - hp);
-                    hp = static_cast<std::int16_t>(hp + (hpDelta < roomHp ? hpDelta : roomHp));
-                }
-            } else if (hpDelta < 0) {
-                const std::int16_t dmg = static_cast<std::int16_t>(-hpDelta);
-                std::int16_t& hp = ctx.pool.hp(id);
-                if (hp > dmg) {
-                    hp = static_cast<std::int16_t>(hp - dmg);
-                } else if (hp > 0) {
-                    const std::int16_t cut = static_cast<std::int16_t>(hp - 1);
-                    hp = 1;
-                    ctx.pool.needs(id).hpDebt += static_cast<float>(dmg - cut);
-                }
-            }
-        }
+        for (const EffectId fx : item_effects(item))
+            (void)effect_land(ctx.reg, ctx.pool, e, id, fx, ctx.tick);
         if (ctx.bus != nullptr)
             ctx.bus->publish(EventType::ItemTransferred, id, kInvalidNpc, item_bits(item),
                              ctx.tick);
@@ -285,7 +251,7 @@ bool serve_begin(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
     const RoomId room = room_at_pos(ctx.fr, pos);
     const bool hasRoom = (room != kNoRoom && room <= ctx.fr.features.size());
     std::int32_t carried[kVerbCount];
-    bag_carried_offer(ctx.pool.inventory(id), carried);
+    carried_offer(ctx.pool.inventory(id), carried);
     bool anyCarried = false;
     for (std::size_t v = 0; v < kVerbCount; ++v) anyCarried |= carried[v] > 0;
     if (!hasRoom && !anyCarried) {

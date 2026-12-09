@@ -53,4 +53,6 @@ void demand_add_health(float hp, float maxHp, DemandE3 out[kVerbCount]);
 
 void body_demand(const Needs& n, float hp, float maxHp, DemandE3 out[kVerbCount]);
 
+void carried_offer(const Inventory& inv, std::int32_t out[kVerbCount]);
+
 }

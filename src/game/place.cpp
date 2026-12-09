@@ -303,20 +303,6 @@ std::int32_t place_cost(const FloorRooms& fr, const Room& r, int cx, int cy, int
     return cells * kPlacePathCostPerCell + place_crowd_cost(fr, r, cx, cy, cz);
 }
 
-void carried_offer(const Inventory& inv, std::int32_t out[kVerbCount]) {
-    for (std::size_t v = 0; v < kVerbCount; ++v) out[v] = 0;
-    for (int i = 0; i < kInvSlots; ++i) {
-        const ItemSlot& sl = inv.slots[i];
-        if (sl.item == kInvalidItem || sl.count == 0 || !item_valid(sl.item))
-            continue;
-        for (std::size_t v = 0; v < kVerbCount; ++v) {
-            if (kVerbAction[v] >= kActionCount) continue; // не деянием — не в сумму
-            const std::int32_t amt = item_verbs(sl.item)[v];
-            if (amt > out[v]) out[v] = amt;
-        }
-    }
-}
-
 namespace {
 
 PlacePick place_pick_impl(const FloorRooms& fr, const DemandE3 demand[kVerbCount],
