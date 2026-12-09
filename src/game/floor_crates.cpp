@@ -59,6 +59,13 @@ Container crate_fill(ContainerKind kind, int floor, std::uint32_t seed) {
 
 Container& attach_crate(Registry& reg, Entity prop, ContainerKind kind, int floor,
                         std::uint32_t seed) {
+    if (const Container* prev = reg.try_get<const Container>(prop);
+        prev != nullptr && container_lock(reg, prop) == kNoCond) {
+        for (const ItemSlot& s : prev->inv.slots)
+            if (item_valid(s.item) && s.count > 0)
+                publish_item_supply(reg, prop, s.item,
+                                    -static_cast<std::int32_t>(s.count));
+    }
     attach_prop_interact(reg, prop, container_def(kind).interact);
     Container& c = reg.emplace_or_replace<Container>(prop, crate_fill(kind, floor, seed));
     if (container_lock(reg, prop) == kNoCond)
@@ -150,10 +157,15 @@ std::uint32_t spawn_floor_containers(Registry& reg, const World& world,
             ++born;
             const std::uint32_t pick = giga::hash_u32(
                 seed ^ 0x6b6579u ^ (static_cast<std::uint32_t>(k) * 0x9e3779b9u));
-            if (open.empty() ||
-                inventory_give(reg.get<Container>(open[pick % open.size()]).inv,
-                               item, 1) != 0)
+            if (open.empty()) {
                 ++homeless;
+            } else {
+                const Entity dst = open[pick % open.size()];
+                if (inventory_give(reg.get<Container>(dst).inv, item, 1) != 0)
+                    ++homeless;
+                else
+                    publish_item_supply(reg, dst, item, 1);
+            }
         }
     }
     std::printf("[crates] floor %d: %u of %u (no spot %u, wet %u, refused %u), "

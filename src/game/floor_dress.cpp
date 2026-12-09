@@ -1,7 +1,6 @@
 #include "game/floor_dress.h"
 
-#include <cmath>
-#include <cstdio>
+#include <vector>
 
 #include "core/rng.h"
 #include "game/light_table.h"
@@ -16,27 +15,30 @@
 
 namespace giga::game {
 
+namespace {
+
 constexpr std::uint32_t kSaltWall = 0x33333333u;
-// Salt for ceiling-light placement rolls (same inheritance as kSaltWall above).
 constexpr std::uint32_t kSaltLight = 0x44444444u;
 // свой поток бросков: станок не коррелирует с панелью той же клетки
 constexpr std::uint32_t kSaltFloorDevice = 0x55555555u;
 
-inline int lamp_light_radius_cells() {
+int lamp_light_radius_cells() {
     const int r = static_cast<int>(light_def(LightId::BareBulb).radiusMm /
-                                   1000u / static_cast<unsigned>(kCellSize));
+                                   1000u / static_cast<std::uint32_t>(kCellSize));
     return r > 0 ? r : 1;
 }
 
 // шаг — степень двойки, делящая 128: иначе короткий последний блок сгустит лампы на шве тора
-inline int lamp_pitch_cells() {
-    const int span = 2 * lamp_light_radius_cells(); // pools still overlap
+int lamp_pitch_cells() {
+    const int span = 2 * lamp_light_radius_cells();
     int pitch = 1;
     while (pitch * 2 <= span && (kMacroDim % (pitch * 2)) == 0) pitch *= 2;
     return pitch;
 }
 
 constexpr float kHalfPi = 1.5707963267948966f;
+
+} // namespace
 
 std::uint32_t seed_wall_interactables(Registry& reg, const World& world,
                                       LayerId layer, std::uint32_t seed,

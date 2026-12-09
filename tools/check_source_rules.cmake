@@ -1940,9 +1940,10 @@ set(GIGA_TEST_FILES
     suite_npcpool.inl suite_packs.inl suite_particles.inl suite_peleng.inl
     suite_perceive.inl suite_persist.inl suite_place.inl suite_prebuild.inl
     suite_presence.inl suite_props.inl suite_props_game.inl suite_ragdoll_bubble.inl
-    suite_rebake.inl suite_rooms_object.inl suite_rpg.inl suite_samosbor.inl
-    suite_samosbor2.inl suite_samosborhud.inl suite_saveload.inl suite_serve.inl
-    suite_settle.inl suite_shooter.inl suite_shotsub.inl suite_soak.inl
+    suite_rebake.inl suite_rooms_object.inl suite_rpg.inl suite_run_cycle.inl
+    suite_samosbor.inl suite_samosbor2.inl suite_samosborhud.inl suite_saveload.inl
+    suite_serve.inl suite_session.inl suite_settle.inl suite_shooter.inl
+    suite_shotsub.inl suite_soak.inl
     suite_speech.inl suite_surface.inl suite_utilai.inl suite_verbs.inl
     suite_watch.inl suite_zonenav.inl verlet_test.cpp world_test.cpp zone_fixture.inl)
 set(GIGA_TEST_NAMES

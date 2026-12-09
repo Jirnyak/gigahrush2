@@ -193,6 +193,8 @@ inline std::uint32_t swing_hand(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_shotsub.inl"
 #include "suite_watch.inl"
 #include "suite_soak.inl"
+#include "suite_run_cycle.inl"
+#include "suite_session.inl"
 static void test_inventory() {
     // Compile-time layout contract: a static_assert, not a CHECK. It is a fact
     // about the type, so it belongs to the build, not to a test run.
@@ -1548,7 +1550,7 @@ static void test_pickup_respects_stack_max() {
         }
     CHECK(stacky != kInvalidItem);
     if (stacky == kInvalidItem) return;
-    const std::uint8_t cap = item_def(stacky).stackMax;
+    const std::uint8_t cap = static_cast<std::uint8_t>(item_def(stacky).stackMax);
     NpcId sid = pool.spawn();
     Inventory& inv = pool.inventory(sid);
     inv.slots[0] = ItemSlot{stacky, static_cast<std::uint8_t>(cap - 1)};
@@ -4651,6 +4653,8 @@ int main() {
     test_watch_all();
     test_wave3a_regressions();
     test_soak_all();
+    test_run_cycle_all();
+    test_session_all();
 
     std::printf("game_test: %d checks, %d failures\n", g_checks, g_fails);
 

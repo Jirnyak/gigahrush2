@@ -123,8 +123,11 @@ void rooms_supply_step(FloorRooms& fr, const EventBus& bus) {
     const std::size_t n = bus.size();
     const Event* batch = bus.events();
     const std::size_t from =
-        fr.supplyBusEpoch == bus.epoch() ? fr.supplyBusFrom : 0u;
-    fr.supplyBusFrom = 0;
+        (fr.supplyBusEpoch == bus.epoch() && fr.supplyBusFrom <= n)
+            ? fr.supplyBusFrom
+            : 0u;
+    fr.supplyBusEpoch = bus.epoch();
+    fr.supplyBusFrom = static_cast<std::uint32_t>(n);
     for (std::size_t i = from; i < n; ++i) {
         const Event& ev = batch[i];
         switch (ev.type) {
