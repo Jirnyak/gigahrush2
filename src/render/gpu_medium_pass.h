@@ -3,9 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
-
-#include "world/floor_awaken.h"
-#include "world/types.h"
 #include <unordered_set>
 #include <vector>
 #include <vulkan/vulkan.h>
@@ -13,7 +10,9 @@
 #include "core/math.h"
 #include "render/vk_buffer.h"
 #include "render/vk_common.h"
+#include "world/floor_awaken.h"
 #include "world/gravity.h"
+#include "world/types.h"
 
 namespace giga {
 class World;
@@ -39,24 +38,27 @@ public:
     // = kBudgetDefault: сводки всех клеток, исполненных подтиком, ложатся одним паком
     static constexpr std::uint32_t kRbSumCap = 131072u;
 
-    // Та же формула kRbSlotCap / 2u в shaders/medium_sim.comp — делитель менять в обоих местах
     static constexpr std::uint32_t kPageReqCap = kRbSlotCap / 2;
-    // Капы Хода I (4 Б фронтир -> kModeFill) и Хода D (CPU occ-патчи ->
-    // kModeOccPatch): синхронизированы с VoxelMirror::kMax*PerFlush.
+    static constexpr std::uint32_t kPageReclaimCap = kRbSlotCap / 2;
     static constexpr std::uint32_t kFillCap = 131072u;
     static constexpr std::uint32_t kOccPatchCap = 131072u;
     static constexpr std::uint32_t kAtomPatchCap = 131072u;
     // Слоты uCnt — литералы-зеркала kCnt* в shaders/medium_sim.comp — менять парой
-    static constexpr std::uint32_t kCntPageReq = 13;   // запросы страниц (E)
-    static constexpr std::uint32_t kCntPackSlots = 14; // меченых за кадр (A)
+    static constexpr std::uint32_t kCntPageReq = 13;
+    static constexpr std::uint32_t kCntPackSlots = 14;
     static constexpr std::uint32_t kCntPageSlots = 18;
+    static constexpr std::uint32_t kCntPageReclaim = 19;
     static constexpr std::uint32_t kCntSubNo = 7;
-    static constexpr std::uint32_t kCntScanArgs = 20; // indirect скана пака
-    static constexpr std::uint32_t kCntCopyArgs = 24; // indirect копии пака
+    static constexpr std::uint32_t kCntScanArgs = 20;
+    static constexpr std::uint32_t kCntCopyArgs = 24;
     static constexpr std::uint32_t kCounterWords = 32;
 
+    // 1 полный 8-фазный цикл Марголюса: пустая страница гаснет раньше сна планировщика
+    static constexpr std::uint32_t kPageDecaySubsteps = 8u;
     // 16 тихих подтиков ≈ 0.51 с при kSimHz / 4 = 31.25 Гц подтиков среды
     static constexpr std::uint32_t kSleepSubsteps = 16u;
+    static_assert(kPageDecaySubsteps < kSleepSubsteps,
+                  "page decay threshold must stay below scheduler sleep threshold");
 
     GpuMediumPass() = default;
     ~GpuMediumPass() { destroy(); }
@@ -102,13 +104,19 @@ public:
         std::fill(frontierDone_.begin(), frontierDone_.end(), 0ull);
         lastCount_ = 0;
         lastQuanta_ = 0;
-        // Хост-голову канала гасим сами: иначе первый кадр нового этажа раскрыл бы клетки старого
         if (pageReqBack_.mapped)
             *static_cast<std::uint32_t*>(pageReqBack_.mapped) = 0u;
+        if (pageReclaimBack_.mapped)
+            *static_cast<std::uint32_t*>(pageReclaimBack_.mapped) = 0u;
         pageReqAsked_ = 0;
         pageReqTaken_ = 0;
         pageReqPages_ = 0;
         pageReqFrames_ = 0;
+        pageReclaimAsked_ = 0;
+        pageReclaimCollapsed_ = 0;
+        reclaimPending_.clear();
+        reclaimDirty_.clear();
+        std::fill(reclaimBits_.begin(), reclaimBits_.end(), 0ull);
         lastPatchFlushGen_ = 0xFFFFFFFFu;
         for (auto& r : rbRing_) r.valid = false;
         // Части снимка уехавшего этажа в канон нового не ложатся, а счёт
@@ -148,6 +156,9 @@ public:
     std::uint64_t page_req_taken() const noexcept { return pageReqTaken_; }
     std::uint64_t page_req_pages() const noexcept { return pageReqPages_; }
     std::uint32_t page_req_frames() const noexcept { return pageReqFrames_; }
+    std::uint64_t page_reclaim_asked() const noexcept { return pageReclaimAsked_; }
+    std::uint64_t page_reclaim_collapsed() const noexcept { return pageReclaimCollapsed_; }
+    std::size_t page_reclaim_pending() const noexcept { return reclaimPending_.size(); }
 
     std::uint64_t collapse_scanned_total() const noexcept {
         return collapseScannedTotal_;
@@ -202,6 +213,7 @@ private:
     bool create_descriptors(const VoxelMirror& mirror) noexcept;
     bool create_pipeline(const char* shaderDir) noexcept;
     void drain_page_requests(World& world, VoxelMirror& mirror);
+    void drain_page_reclaims(World& world, VoxelMirror& mirror);
     void apply_region(std::uint32_t region, World& world, VoxelMirror& mirror,
                       std::vector<std::uint32_t>* changedMasks,
                       std::vector<std::uint32_t>* changedPages,
@@ -249,6 +261,10 @@ private:
         std::vector<std::uint8_t>(kMacroDim * kMacroDim, 0);
     std::vector<std::uint8_t> colStill_ =
         std::vector<std::uint8_t>(kMacroDim * kMacroDim, 0);
+    std::vector<std::uint8_t> colScanEdge_ =
+        std::vector<std::uint8_t>(kMacroDim * kMacroDim, 0);
+    std::vector<std::uint8_t> colScanSeen_ =
+        std::vector<std::uint8_t>(kMacroDim * kMacroDim, 0);
     std::uint32_t stuckScans_ = 0;
     std::uint32_t stuckReports_ = 0;
 
@@ -279,8 +295,16 @@ private:
     VulkanBuffer pageBack_; // приёмник копии: хост, кэшируемый
     VulkanBuffer maskBack_;
     VulkanBuffer listBack_;
-    VulkanBuffer pageReqDev_;  // kPageReqCap слотов ci, цель шейдера
-    VulkanBuffer pageReqBack_; // [0] = счёт из uCnt[13], дальше слоты
+    VulkanBuffer pageReqDev_;
+    VulkanBuffer pageReqBack_;
+    VulkanBuffer pageReclaimDev_;
+    VulkanBuffer pageReclaimBack_;
+    std::vector<std::uint32_t> reclaimPending_;
+    std::vector<std::uint64_t> reclaimBits_ =
+        std::vector<std::uint64_t>(kMacroCells / 64, 0ull);
+    std::vector<std::uint32_t> reclaimDirty_;
+    std::uint64_t pageReclaimAsked_ = 0;
+    std::uint64_t pageReclaimCollapsed_ = 0;
     struct RbRecord {
         bool valid = false;
         std::uint32_t flushCount = 0;

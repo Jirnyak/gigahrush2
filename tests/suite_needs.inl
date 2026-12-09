@@ -534,7 +534,7 @@ void involuntary_relief_is_a_deed() {
     const NeedsTick puddle = needs_step(rig.reg, rig.pool, 0, kSimStep, nullptr,
                                         0.0, &rig.bus, 779u, &w, &dirty);
     CHECK(puddle.puddles == static_cast<std::uint32_t>(kReliefUrineAtoms));
-    CHECK(dirty.size() == puddle.puddles);
+    CHECK(dirty.size() == 1u);
     CHECK(sub_material_at(w, 1, 1, 1, 4, 4, 1) == kMatUrine);
     int urineNear = 0;
     for (int dz = -1; dz <= 1; ++dz)

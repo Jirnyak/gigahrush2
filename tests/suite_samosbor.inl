@@ -422,12 +422,29 @@ static void test_samosbor_all() {
         add_mob(vec3{1.0f, 1.0f, 1.0f}, static_cast<LayerId>(layer + 1));
 
         const ThreatCensus c = samosbor_census(reg, layer, origin);
-        CHECK(c.withinNear == 2);     // the 1 m mob and the seam-crossing one
-        CHECK(c.withinOuter == 3);    // plus the 30 m one
-        CHECK(c.withLos == 0);        // documented hole: no line-of-fire query yet
-        // The invariant the predicate depends on.
+        CHECK(c.withinNear == 2);
+        CHECK(c.withinOuter == 3);
+        CHECK(c.withLos == 0);
         CHECK(c.withinOuter >= c.withinNear);
         CHECK(c.withLos <= c.withinOuter);
+
+        MacroGrid losGrid;
+        const vec3 losOrigin{11.0f, 11.0f, 11.0f};
+        const vec3 losPts[3] = {
+            vec3{13.0f, 11.0f, 11.0f},
+            vec3{19.0f, 11.0f, 11.0f},
+            vec3{11.0f, 41.0f, 11.0f},
+        };
+        const ThreatCensus clearC =
+            samosbor_census_points(losPts, losOrigin, &losGrid);
+        CHECK(clearC.withinNear == 2);
+        CHECK(clearC.withinOuter == 3);
+        CHECK(clearC.withLos == 3);
+        losGrid.fill_cell(7, 5, 5, kMatConcrete);
+        const ThreatCensus blockedC =
+            samosbor_census_points(losPts, losOrigin, &losGrid);
+        CHECK(blockedC.withinOuter == 3);
+        CHECK(blockedC.withLos == 2);
 
         static_assert(kThreatNearRadiusM == 24.0f);
         static_assert(kThreatOuterRadiusM == 40.0f);
@@ -494,7 +511,71 @@ static void test_samosbor_all() {
         static_assert(kSamosborCooldownFloorMs ==
                       kSamosborWarningMs + kSamosborAftermathMs + kSamosborMinIdleMs);
         static_assert(kSamosborCooldownAtDepthMs >= kSamosborCooldownFloorMs);
-        // 30 s, not balance.md's stale 18 — see the provenance note in samosbor.h.
         static_assert(kSamosborWarningMs == 30u * 1000u);
+    }
+
+    {
+        constexpr std::uint32_t kSeedA = 0x5A303B0Du;
+        constexpr std::uint32_t kSeedB = 0x13579BDFu;
+        const int kFloorA = -50;
+        const int kFloorB = 0;
+
+        const SamosborScheduleSample waveA =
+            samosbor_sample_at(kSeedA, kFloorA, kSamosborSlotTicks);
+        CHECK(waveA.hasWave);
+        CHECK(waveA.activeStartTick < waveA.sealTick);
+        CHECK(waveA.sealTick < waveA.activeEndTick);
+
+        const std::uint64_t tMid =
+            waveA.activeStartTick + (waveA.sealTick - waveA.activeStartTick) / 2ull;
+        SamosborState st;
+        st.count = 4u;
+        samosbor_sync_floor(st, kSeedA, kFloorA, tMid);
+        CHECK(st.phase == static_cast<std::uint8_t>(SamosborPhase::Active));
+        CHECK(st.variant == static_cast<std::uint8_t>(waveA.variant));
+        CHECK(!st.sealed);
+        CHECK(st.count == 4u);
+        const std::uint32_t remBeforeLeave = st.phaseMs;
+
+        const std::uint64_t tAway = tMid + 125ull;
+        samosbor_sync_floor(st, kSeedB, kFloorB, tAway);
+        CHECK(st.count == 4u);
+
+        const std::uint64_t tReturn = tMid + 250ull;
+        samosbor_sync_floor(st, kSeedA, kFloorA, tReturn);
+        CHECK(st.phase == static_cast<std::uint8_t>(SamosborPhase::Active));
+        CHECK(st.variant == static_cast<std::uint8_t>(waveA.variant));
+        CHECK(st.count == 4u);
+        CHECK(st.phaseMs + 250u * static_cast<std::uint32_t>(kSimStepMs) ==
+              remBeforeLeave);
+
+        const SamosborTransition trCrossSeal =
+            samosbor_step_floor(st, kSeedA, kFloorA, tReturn, waveA.sealTick);
+        CHECK(trCrossSeal.sealed);
+        CHECK(st.sealed);
+
+        SamosborState stLate;
+        samosbor_sync_floor(stLate, kSeedA, kFloorA, waveA.sealTick + 10ull);
+        CHECK(stLate.phase == static_cast<std::uint8_t>(SamosborPhase::Active));
+        CHECK(stLate.sealed);
+        const SamosborTransition trNoReseal = samosbor_step_floor(
+            stLate, kSeedA, kFloorA, waveA.sealTick + 10ull,
+            waveA.activeEndTick - 1ull);
+        CHECK(!trNoReseal.sealed);
+
+        const SamosborScheduleSample farWave =
+            samosbor_sample_at(kSeedA, kFloorA, kSamosborSlotTicks * 8ull);
+        CHECK(farWave.hasWave);
+        SamosborState stJump;
+        samosbor_sync_floor(stJump, kSeedA, kFloorA, 0ull);
+        (void)samosbor_step_floor(stJump, kSeedA, kFloorA, 0ull,
+                                  farWave.sealTick + 5ull);
+        CHECK(stJump.phase == static_cast<std::uint8_t>(SamosborPhase::Active));
+        CHECK(stJump.sealed);
+
+        const SamosborScheduleSample diffSeed =
+            samosbor_sample_at(kSeedB, kFloorA, kSamosborSlotTicks);
+        CHECK(diffSeed.waveStartTick != waveA.waveStartTick ||
+              diffSeed.variant != waveA.variant);
     }
 }

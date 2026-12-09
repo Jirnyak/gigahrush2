@@ -1,11 +1,17 @@
 #include "app/settings_ui.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <string>
+#include <system_error>
 
 #include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_misc.h>
 #include <imgui.h>
 
+#include "app/app_paths.h"
 #include "app/hud_ui.h"
 #include "audio/audio_types.h"
 #include "sim/camera.h"
@@ -53,9 +59,32 @@ const char* bind_action_label(const char* action) {
     return action;
 }
 
+std::string file_url_from_dir(const std::string& utf8Dir) {
+    std::error_code ec;
+    const std::filesystem::path abs =
+        std::filesystem::absolute(app::fs_path_from_utf8(utf8Dir), ec);
+    const std::u8string u8 = (ec ? app::fs_path_from_utf8(utf8Dir) : abs).u8string();
+    std::string raw(reinterpret_cast<const char*>(u8.data()), u8.size());
+    for (char& ch : raw)
+        if (ch == '\\') ch = '/';
+    std::string url = (!raw.empty() && raw[0] == '/') ? "file://" : "file:///";
+    static constexpr char kHex[] = "0123456789ABCDEF";
+    for (const char ch : raw) {
+        const std::uint8_t b = static_cast<std::uint8_t>(ch);
+        if (ch == ' ' || ch == '#' || ch == '%' || ch == '?' || b >= 0x80u) {
+            url.push_back('%');
+            url.push_back(kHex[b >> 4]);
+            url.push_back(kHex[b & 0x0Fu]);
+        } else {
+            url.push_back(ch);
+        }
+    }
+    return url;
+}
+
 void tab_controls(SettingsCtx& c, SettingsRequest& req) {
     if (!c.binds || !c.rebindCapture) {
-        ImGui::TextUnformatted("(управление не подключено)");
+        ImGui::TextUnformatted("Управление недоступно");
         return;
     }
     ImGui::BeginChild("##bind_rows", ImVec2(520.0f, 300.0f), true);
@@ -65,7 +94,7 @@ void tab_controls(SettingsCtx& c, SettingsRequest& req) {
         ImGui::TableSetupColumn("Действие");
         ImGui::TableSetupColumn("Клавиша");
         ImGui::TableSetupColumn("##rebind", ImGuiTableColumnFlags_WidthFixed,
-                                90.0f);
+                                104.0f);
         for (std::size_t i = 0; i < c.binds->count(); ++i) {
             const game::KeyBind& b = c.binds->at(i);
             ImGui::TableNextRow();
@@ -99,7 +128,7 @@ void tab_controls(SettingsCtx& c, SettingsRequest& req) {
 void tab_interface(SettingsCtx&, SettingsRequest& req) {
     std::size_t n = 0;
     HudElement* els = hud_elements(n);
-    ImGui::TextUnformatted("Элементы худа:");
+    ImGui::TextUnformatted("Индикация на экране:");
     ImGui::Separator();
     for (std::size_t i = 0; i < n; ++i)
         if (ImGui::Checkbox(els[i].label, &els[i].on)) req.uiChanged = true;
@@ -108,25 +137,33 @@ void tab_interface(SettingsCtx&, SettingsRequest& req) {
         for (std::size_t i = 0; i < n; ++i) els[i].on = true;
         req.uiChanged = true;
     }
+    ImGui::Spacing();
+    ImGui::Separator();
+    if (ImGui::Button("Открыть папку логов", ImVec2(220.0f, 0.0f))) {
+        const std::string logsDir = app::app_paths().logs_dir();
+        (void)app::ensure_directory(logsDir);
+        const std::string url = file_url_from_dir(logsDir);
+        (void)SDL_OpenURL(url.c_str());
+    }
 }
 
 void tab_video(SettingsCtx& c, SettingsRequest& req) {
     if (!c.crtEnabled && !c.fullscreen && !c.vrMode) {
-        ImGui::TextUnformatted("(видео не подключено)");
+        ImGui::TextUnformatted("Видео недоступно");
         return;
     }
     if (c.crtEnabled &&
-        ImGui::Checkbox("CRT-трубка (скан-линии, виньетка)", c.crtEnabled))
+        ImGui::Checkbox("ЭЛТ-трубка (развёртка, виньетка)", c.crtEnabled))
         req.uiChanged = true;
     if (c.fullscreen && ImGui::Checkbox("Во весь экран", c.fullscreen))
         req.uiChanged = true;
-    // Названо SBS, а не VR, чтобы не обещать отсутствующий трекинг головы.
+    // Названо стереорежимом, а не VR, чтобы не обещать отсутствующий трекинг головы.
     if (c.vrMode &&
-        ImGui::Checkbox("3D Side-by-Side (две картинки рядом)", c.vrMode))
+        ImGui::Checkbox("Стереорежим (две картинки рядом)", c.vrMode))
         req.uiChanged = true;
     if (c.vrMode && *c.vrMode) {
-        ImGui::TextDisabled("Трекинга головы нет. CRT-трубка в 3D гаснет —");
-        ImGui::TextDisabled("бочка на весь кадр рвёт стереопару по шву.");
+        ImGui::TextDisabled("Без отслеживания головы. В стереорежиме");
+        ImGui::TextDisabled("эффект ЭЛТ-трубки отключается.");
         if (c.vrIpd) {
             ImGui::PushItemWidth(260.0f);
             if (ImGui::SliderFloat("Расстояние между зрачками", c.vrIpd, kMinIpd,
@@ -147,7 +184,7 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
 
 void tab_audio(SettingsCtx& c, SettingsRequest& req) {
     if (!c.audio) {
-        ImGui::TextUnformatted("(звук не подключён)");
+        ImGui::TextUnformatted("Звук недоступен");
         return;
     }
     ImGui::PushItemWidth(260.0f);

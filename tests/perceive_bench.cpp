@@ -15,6 +15,7 @@
 #include "game/floor_gen.h"
 #include "game/floor_spec.h"
 #include "game/look.h"
+#include "game/look_step.h"
 #include "game/mob_spawn.h"
 #include "game/mob_table.h"
 #include "game/noise.h"

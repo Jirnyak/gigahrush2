@@ -1,9 +1,11 @@
 #include "game/growth.h"
 
 #include "core/rng.h"
-#include "game/embody.h"
+#include "ecs/components.h"
+#include "game/combat.h"
 #include "game/event_bus.h"
 #include "game/npc_pool.h"
+#include "game/npc_ref.h"
 
 namespace giga::game {
 
@@ -25,7 +27,7 @@ void growth_step(Registry& reg, NpcPool& pool, const EventBus& bus, const CondVi
         RpgStats* sheet = reg.try_get<RpgStats>(actor);
         const NpcRef* ref = reg.try_get<NpcRef>(actor);
         if (sheet == nullptr || ref == nullptr || !npc_ref_current(pool, *ref) ||
-            pool.is_player(ref->id))
+            !pool.alive(ref->id) || reg.all_of<Dead>(actor) || pool.is_player(ref->id))
             continue;
         if (sheet->attrPoints == 0 && perk_points(*sheet) == 0) continue;
         const std::uint32_t seed = hash2(ref->id, sheet->level);

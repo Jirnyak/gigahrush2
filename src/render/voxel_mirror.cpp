@@ -21,14 +21,14 @@ namespace giga::gpu {
 
 namespace {
 
-// The GPU-side layout is a byte-exact memcpy of the CPU structures; these are
-// the assumptions that make that true.
 static_assert(sizeof(SubMask) == VoxelMirror::kMaskBytesPerCell,
               "SubMask must stay 8x uint64 = 64 B; the mirror copies it raw");
 static_assert(sizeof(CellType) == sizeof(std::uint16_t),
               "CellType must stay uint16; the types buffer copies it raw");
 static_assert(SubField<CellType>::kNoPage == VoxelMirror::kNoPage,
               "the mirror's kNoPage sentinel must match SubField's");
+static_assert(std::endian::native == std::endian::little,
+              "SubMask u64 words map to u32 pairs assuming little-endian");
 
 void destroy_tallied_buffer(const VulkanDevice& dev, VulkanBuffer& buf,
                             const char* label) {
@@ -131,6 +131,73 @@ void build_occ_from_classes(const std::vector<std::uint8_t>& classes,
     }
 }
 
+void build_shield_from_masks(const FloorMasks& masks,
+                             std::vector<std::uint32_t>& out,
+                             std::vector<MaskCell>& merged,
+                             bool* overflowLogged) {
+    out.assign(VoxelMirror::kShieldTotalWords, 0u);
+    const std::uint32_t nonePair =
+        static_cast<std::uint32_t>(VoxelMirror::kShieldNone) |
+        (static_cast<std::uint32_t>(VoxelMirror::kShieldNone) << 16u);
+    std::fill(out.begin() + static_cast<std::ptrdiff_t>(VoxelMirror::kShieldIdxOff),
+              out.begin() + static_cast<std::ptrdiff_t>(VoxelMirror::kShieldPoolOff),
+              nonePair);
+
+    merged.clear();
+    for (const MaskGroup& g : masks.groups) {
+        if ((g.props & kMaskShield) == 0u) continue;
+        for (const MaskCell& mc : g.cells) {
+            if (mc.ci >= kMacroCells || mc.allow.empty()) continue;
+            merged.push_back(mc);
+        }
+    }
+    if (merged.empty()) return;
+
+    std::sort(merged.begin(), merged.end(),
+              [](const MaskCell& a, const MaskCell& b) { return a.ci < b.ci; });
+    std::size_t uniqueCount = 0;
+    for (std::size_t i = 0; i < merged.size(); ++i) {
+        if (uniqueCount > 0 && merged[uniqueCount - 1].ci == merged[i].ci) {
+            for (std::size_t wd = 0; wd < kSubMaskWords; ++wd)
+                merged[uniqueCount - 1].allow.words[wd] |=
+                    merged[i].allow.words[wd];
+        } else {
+            merged[uniqueCount++] = merged[i];
+        }
+    }
+    merged.resize(uniqueCount);
+
+    std::uint32_t nextSlot = 0;
+    for (const MaskCell& mc : merged) {
+        const std::uint32_t ci = mc.ci;
+        out[ci >> 5u] |= std::uint32_t{1} << (ci & 31u);
+        std::uint16_t code = VoxelMirror::kShieldFull;
+        if (!mc.allow.full()) {
+            if (nextSlot < VoxelMirror::kShieldSlotCap) {
+                code = static_cast<std::uint16_t>(nextSlot++);
+                std::memcpy(
+                    &out[VoxelMirror::kShieldPoolOff +
+                         static_cast<std::size_t>(code) * 16u],
+                    mc.allow.words, VoxelMirror::kMaskBytesPerCell);
+            } else {
+                // Fail-closed: защита клетки целиком при исчерпании пула частичных щитов
+                if (overflowLogged && !*overflowLogged) {
+                    *overflowLogged = true;
+                    std::fprintf(stderr,
+                                 "[mirror] shield partial slot pool full (%u): "
+                                 "promoting overflow cells to full-cell shield\n",
+                                 VoxelMirror::kShieldSlotCap);
+                }
+                code = VoxelMirror::kShieldFull;
+            }
+        }
+        std::uint32_t& idxWord = out[VoxelMirror::kShieldIdxOff + (ci >> 1u)];
+        const std::uint32_t shift = (ci & 1u) != 0u ? 16u : 0u;
+        idxWord = (idxWord & ~(0xFFFFu << shift)) |
+                  (static_cast<std::uint32_t>(code) << shift);
+    }
+}
+
 } // namespace
 
 bool VoxelMirror::init(VulkanDevice& dev) {
@@ -161,6 +228,9 @@ bool VoxelMirror::init(VulkanDevice& dev) {
         return false;
     if (!stainPool_.create_device_local_empty(dev, kStainPoolBytes, usage,
                                               "voxel-mirror stain-pool"))
+        return false;
+    if (!shield_.create_device_local_empty(dev, kShieldTotalBytes, usage,
+                                           "voxel-mirror shield"))
         return false;
     for (int i = 0; i < kMaxFramesInFlight; ++i)
         if (!staging_[i].create_host_visible(dev, kStagingBytes,
@@ -246,7 +316,7 @@ bool VoxelMirror::init(VulkanDevice& dev) {
             w[i].pBufferInfo = &bi[i];
         }
         vkUpdateDescriptorSets(dev.device, kShadowBindings - 1, w, 0, nullptr);
-        write_shadow_pool_();
+        write_shadow_pool_(/*alreadyIdle=*/true);
     }
 
     dirtyBits_.assign((kMacroCells + 63u) / 64u, 0u);
@@ -255,6 +325,8 @@ bool VoxelMirror::init(VulkanDevice& dev) {
     idxDirty_.reserve(8192);
     lastFillCells_.reserve(8192);
     lastOccPatches_.reserve(4096);
+    shieldScratch_.resize(kShieldTotalWords, 0u);
+    shieldMergeScratch_.reserve(256);
     markGen_.assign(kMacroCells, 0u);
     uploadGen_.assign(kMacroCells, 0u);
     baseOf_.assign(kMacroCells, kNoPage);
@@ -315,6 +387,7 @@ void VoxelMirror::destroy() {
     for (int i = 0; i < kMaxFramesInFlight; ++i)
         destroy_tallied_buffer(*dev_, staging_[i], "voxel-mirror staging");
     destroy_tallied_buffer(*dev_, bulkStaging_, "voxel-mirror bulk-staging");
+    destroy_tallied_buffer(*dev_, shield_, "voxel-mirror shield");
     destroy_tallied_buffer(*dev_, stainPool_, "voxel-mirror stain-pool");
     destroy_tallied_buffer(*dev_, stainIdx_, "voxel-mirror stain-index");
     destroy_tallied_buffer(*dev_, occ_, "voxel-mirror occ");
@@ -369,10 +442,9 @@ std::uint32_t VoxelMirror::pool_ceiling_pages_() const {
     return ceil > 0 ? static_cast<std::uint32_t>(std::bit_floor(ceil)) : 1u;
 }
 
-void VoxelMirror::write_shadow_pool_() {
+void VoxelMirror::write_shadow_pool_(bool alreadyIdle) {
     if (shadowSet_ == VK_NULL_HANDLE) return;
-    // сет тени один на все кадры: запись при кадре в полёте — гонка, поэтому простой устройства
-    vkDeviceWaitIdle(dev_->device);
+    if (!alreadyIdle) vkDeviceWaitIdle(dev_->device);
     VkDescriptorBufferInfo bi{pagePool_.buffer, 0, pool_bytes()};
     VkWriteDescriptorSet w{};
     w.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
@@ -455,10 +527,12 @@ bool VoxelMirror::fit_pool_(std::size_t want, bool keep) {
         if (pagePool_.buffer != VK_NULL_HANDLE)
             destroy_tallied_buffer(*dev_, pagePool_, "voxel-mirror page-pool");
     }
+    const bool deviceAlreadyIdle =
+        keep || (!keep && oldCap > 0);
     pagePool_ = fresh;
     poolCap_ = allocCap;
     ++poolGen_;
-    write_shadow_pool_();
+    write_shadow_pool_(deviceAlreadyIdle);
     std::fprintf(stderr,
                  "[mirror] пул страниц по спросу: %u -> %u страниц (%.0f МиБ), "
                  "спрос %zu, потолок %u%s, %.1f мс\n",
@@ -578,6 +652,12 @@ bool VoxelMirror::upload_wholesale_(World& world, bool darkIdx) {
     build_occ_from_classes(classScratch_, occScratch_);
     ok = ok && upload_via_staging(occ_, occScratch_.data(), kOccTotalBytes);
 
+    shieldOverflowLogged_ = false;
+    build_shield_from_masks(world.masks(), shieldScratch_, shieldMergeScratch_,
+                            &shieldOverflowLogged_);
+    ok = ok && upload_via_staging(shield_, shieldScratch_.data(),
+                                  kShieldTotalBytes);
+
     // Page indices: verbatim CPU page table, with out-of-capacity slots
     // clamped to kNoPage so the GPU never dereferences past its pool.
     const std::uint32_t pageCount =
@@ -633,6 +713,14 @@ bool VoxelMirror::upload_all(World& world) {
                                      kPageBytes) /
                      (1024.0 * 1024.0));
     return ok;
+}
+
+bool VoxelMirror::upload_shields(const World& world) {
+    if (!ready_) return false;
+    shieldOverflowLogged_ = false;
+    build_shield_from_masks(world.masks(), shieldScratch_, shieldMergeScratch_,
+                            &shieldOverflowLogged_);
+    return upload_via_staging(shield_, shieldScratch_.data(), kShieldTotalBytes);
 }
 
 bool VoxelMirror::upload_entry_begin(World& world) {
@@ -1222,7 +1310,7 @@ bool VoxelMirror::verify(const World& world) {
         for (std::size_t i = 0; i < kMacroCells; ++i)
             idxScratch_[i] = tab[i] < stainPages ? tab[i] : kNoPage;
     }
-    std::uint32_t m5 = 0, m6 = 0;
+    std::uint32_t m5 = 0, m6 = 0, m8 = 0;
     ok = readback_compare(stainIdx_, idxScratch_.data(), kStainIdxBytes,
                           "stain-index", &m5) && ok;
     if (stainF && stainPages > 0) {
@@ -1236,12 +1324,16 @@ bool VoxelMirror::verify(const World& world) {
         ok = readback_compare(stainPool_, repacked.data(), repacked.size(),
                               "stain-pool", &m6) && ok;
     }
+    build_shield_from_masks(world.masks(), shieldScratch_, shieldMergeScratch_,
+                            nullptr);
+    ok = readback_compare(shield_, shieldScratch_.data(), kShieldTotalBytes,
+                          "shield", &m8) && ok;
     std::fprintf(stderr,
                  "[mirror] verify %s: %u+%u dirty queued | masks %u types %u "
                  "pageIdx %u pool %u class %u occ %u stainIdx %u stainPool %u "
-                 "mismatching bytes\n",
+                 "shield %u mismatching bytes\n",
                  ok ? "OK" : "FAIL", dirty_backlog(), idx_dirty_backlog(), m0,
-                 m1, m2, m3, m4, m7, m5, m6);
+                 m1, m2, m3, m4, m7, m5, m6, m8);
     return ok;
 }
 

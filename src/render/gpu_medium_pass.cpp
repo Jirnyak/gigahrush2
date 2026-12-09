@@ -99,6 +99,10 @@ static_assert(GpuMediumPass::kFillCap == VoxelMirror::kMaxFillPerFlush,
 static_assert(GpuMediumPass::kOccPatchCap == VoxelMirror::kMaxOccPatchPerFlush,
               "kOccPatchCap must match VoxelMirror::kMaxOccPatchPerFlush");
 static_assert(GpuMediumPass::kAtomPatchCap == VoxelMirror::kMaxAtomPatchPerFlush);
+static_assert(GpuMediumPass::kPageReclaimCap == GpuMediumPass::kRbSlotCap / 2u,
+              "kPageReclaimCap must match medium_sim.comp");
+static_assert(GpuMediumPass::kPageDecaySubsteps == 8u,
+              "kPageDecaySubsteps must match kMatureSubsteps in medium_sim.comp");
 
 static_assert(kFrontierRadius ==
                   static_cast<int>(GpuMediumPass::kRbRegions) + 2 + 1,
@@ -178,6 +182,61 @@ void GpuMediumPass::drain_page_requests(World& world, VoxelMirror& mirror) {
                                          : "");
 }
 
+void GpuMediumPass::drain_page_reclaims(World& world, VoxelMirror& mirror) {
+    if (pageReclaimBack_.mapped) {
+        auto* rec = static_cast<std::uint32_t*>(pageReclaimBack_.mapped);
+        const std::uint32_t asked = rec[0];
+        if (asked != 0u) {
+            rec[0] = 0u;
+            const std::uint32_t taken = std::min(asked, kPageReclaimCap);
+            pageReclaimAsked_ += asked;
+            for (std::uint32_t i = 0; i < taken; ++i) {
+                const std::uint32_t ci = rec[1u + i];
+                if (ci >= kMacroCells) continue;
+                std::uint64_t& w = reclaimBits_[ci >> 6];
+                const std::uint64_t bit = 1ull << (ci & 63u);
+                if ((w & bit) != 0ull) continue;
+                w |= bit;
+                reclaimPending_.push_back(ci);
+            }
+        }
+    }
+    if (reclaimPending_.empty()) return;
+    SubField<CellType>* f = world.subfields().find<CellType>(kSubMaterialName);
+    if (!f) {
+        for (std::uint32_t ci : reclaimPending_)
+            reclaimBits_[ci >> 6] &= ~(1ull << (ci & 63u));
+        reclaimPending_.clear();
+        return;
+    }
+    reclaimDirty_.clear();
+    std::size_t write = 0;
+    for (std::size_t r = 0; r < reclaimPending_.size(); ++r) {
+        const std::uint32_t ci = reclaimPending_[r];
+        const std::uint64_t bit = 1ull << (ci & 63u);
+        if ((reclaimBits_[ci >> 6] & bit) == 0ull) continue;
+        if (!f->paged(ci)) {
+            reclaimBits_[ci >> 6] &= ~bit;
+            continue;
+        }
+        if (holdGrid_[hold_block_of_cell(ci)] != 0u ||
+            mirror.write_pending(ci) || f->remote(ci)) {
+            reclaimPending_[write++] = ci;
+            continue;
+        }
+        reclaimBits_[ci >> 6] &= ~bit;
+        frontierDone_[ci >> 6] &= ~bit;
+        if (settle_sub_page(world, ci)) {
+            reclaimDirty_.push_back(ci);
+            ++pageReclaimCollapsed_;
+            ++collapseMatTotal_;
+        }
+    }
+    reclaimPending_.resize(write);
+    if (!reclaimDirty_.empty())
+        mirror.mark_dirty(reclaimDirty_.data(), reclaimDirty_.size());
+}
+
 bool GpuMediumPass::init(VulkanDevice* dev, const char* shaderDir,
                          const VoxelMirror& mirror) {
     dev_ = dev;
@@ -195,6 +254,8 @@ bool GpuMediumPass::init(VulkanDevice* dev, const char* shaderDir,
         return false;
     }
     appendPending_.reserve(kAppendCap);
+    reclaimPending_.reserve(kPageReclaimCap);
+    reclaimDirty_.reserve(kPageReclaimCap);
     return true;
 }
 
@@ -222,6 +283,8 @@ void GpuMediumPass::destroy() noexcept {
         destroy_tallied_buffer(*dev_, listBack_, "medium-list-back");
         destroy_tallied_buffer(*dev_, pageReqDev_, "medium-pagereq-dev");
         destroy_tallied_buffer(*dev_, pageReqBack_, "medium-pagereq-back");
+        destroy_tallied_buffer(*dev_, pageReclaimDev_, "medium-pagereclaim-dev");
+        destroy_tallied_buffer(*dev_, pageReclaimBack_, "medium-pagereclaim-back");
     }
     pipeline_ = VK_NULL_HANDLE;
     pipeLayout_ = VK_NULL_HANDLE;
@@ -319,12 +382,26 @@ bool GpuMediumPass::create_buffers() noexcept {
         std::memset(pageReqBack_.mapped, 0,
                     static_cast<std::size_t>(reqSlotBytes) +
                         sizeof(std::uint32_t));
+    const VkDeviceSize reclaimSlotBytes =
+        static_cast<VkDeviceSize>(kPageReclaimCap) * sizeof(std::uint32_t);
+    if (!pageReclaimDev_.create_device_local_empty(
+            *dev_, reclaimSlotBytes, st | VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+            "medium-pagereclaim-dev"))
+        return false;
+    if (!pageReclaimBack_.create_host_readback(
+            *dev_, reclaimSlotBytes + sizeof(std::uint32_t),
+            VK_BUFFER_USAGE_TRANSFER_DST_BIT, "medium-pagereclaim-back"))
+        return false;
+    if (pageReclaimBack_.mapped)
+        std::memset(pageReclaimBack_.mapped, 0,
+                    static_cast<std::size_t>(reclaimSlotBytes) +
+                        sizeof(std::uint32_t));
     return true;
 }
 
 bool GpuMediumPass::create_descriptors(const VoxelMirror& mirror) noexcept {
     VkDevice d = dev_->device;
-    constexpr std::uint32_t kBindings = 18;
+    constexpr std::uint32_t kBindings = 20;
 
     VkDescriptorSetLayoutBinding bindings[kBindings]{};
     for (std::uint32_t b = 0; b < kBindings; ++b) {
@@ -380,6 +457,8 @@ bool GpuMediumPass::create_descriptors(const VoxelMirror& mirror) noexcept {
         bufs[15] = {mirror.occ_buffer(), 0, VK_WHOLE_SIZE};
         bufs[16] = {occPatchBuf_[f].buffer, 0, VK_WHOLE_SIZE};
         bufs[17] = {atomPatchBuf_[f].buffer, 0, VK_WHOLE_SIZE};
+        bufs[18] = {mirror.shield_buffer(), 0, VK_WHOLE_SIZE};
+        bufs[19] = {pageReclaimDev_.buffer, 0, VK_WHOLE_SIZE};
         VkWriteDescriptorSet writes[kBindings]{};
         for (std::uint32_t b = 0; b < kBindings; ++b) {
             writes[b].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
@@ -450,6 +529,7 @@ void GpuMediumPass::wake_cells(const std::uint32_t* cells, std::size_t n,
         std::uint64_t& w = wakeBits_[ci >> 6];
         const std::uint64_t bit = 1ull << (ci & 63u);
         frontierDone_[ci >> 6] &= ~bit;
+        reclaimBits_[ci >> 6] &= ~bit;
         if (w & bit) continue;
         w |= bit;
         wakeQueue_.push_back(ci);
@@ -545,9 +625,10 @@ void GpuMediumPass::apply_readback(World& world, VoxelMirror& mirror,
         !listBack_.mapped)
         return;
     drain_page_requests(world, mirror);
-    if (rbGen_ < kRbRegions) return;
-    apply_region(static_cast<std::uint32_t>(rbGen_ % kRbRegions), world, mirror,
-                 changedMasks, changedPages, litNow);
+    if (rbGen_ >= kRbRegions)
+        apply_region(static_cast<std::uint32_t>(rbGen_ % kRbRegions), world,
+                     mirror, changedMasks, changedPages, litNow);
+    drain_page_reclaims(world, mirror);
 }
 
 bool GpuMediumPass::sync_world(World& world, VoxelMirror& mirror,
@@ -847,9 +928,8 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
             const std::uint32_t d = kMacroDim;
             return axis == 0 ? ci % d : axis == 1 ? (ci / d) % d : ci / (d * d);
         };
-        // Передний край каждой колонны: самая глубокая её живая клетка.
-        static std::vector<std::uint8_t> edge(kMacroDim * kMacroDim);
-        static std::vector<std::uint8_t> seen(kMacroDim * kMacroDim);
+        auto& edge = colScanEdge_;
+        auto& seen = colScanSeen_;
         std::fill(edge.begin(), edge.end(), 0);
         std::fill(seen.begin(), seen.end(), 0);
         for (std::uint32_t ci : liveCis) {
@@ -878,8 +958,8 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
                     "%u замеров: край %c=%u | живых в окне %zu, активных %u, "
                     "бюджет %u\n",
                     kAxisName[crossA], key % kMacroDim, kAxisName[crossB],
-                    key / kMacroDim, static_cast<unsigned>(kStuckScans),
-                    kAxisName[depthAxis], static_cast<unsigned>(edge[key]),
+                    key / kMacroDim, static_cast<std::uint32_t>(kStuckScans),
+                    kAxisName[depthAxis], static_cast<std::uint32_t>(edge[key]),
                     liveCis.size(), activeTotal_, budget_);
             }
         }
@@ -1013,13 +1093,16 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
     static_assert(kCntPackSlots == kCntPageReq + 1,
                   "кадровые счётчики обязаны быть соседями: их обнуляет один "
                   "vkCmdFillBuffer на 8 байт");
+    static_assert(kCntPageReclaim == kCntPageSlots + 1,
+                  "kCntPageSlots и kCntPageReclaim обязаны быть соседями для "
+                  "одного 8-байтного vkCmdFillBuffer");
     if (!fullClear) {
         vkCmdFillBuffer(cmd, counters_.buffer,
                         kCntPageReq * sizeof(std::uint32_t),
                         2 * sizeof(std::uint32_t), 0u);
         vkCmdFillBuffer(cmd, counters_.buffer,
                         kCntPageSlots * sizeof(std::uint32_t),
-                        sizeof(std::uint32_t), 0u);
+                        2 * sizeof(std::uint32_t), 0u);
     }
 
     // Вход: flush зеркала (трансфер) и прошлые читатели — до компьюта.
@@ -1246,6 +1329,15 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
                     &reqCntCopy);
     vkCmdCopyBuffer(cmd, pageReqDev_.buffer, pageReqBack_.buffer, 1,
                     &reqListCopy);
+    const VkBufferCopy reclaimCntCopy{kCntPageReclaim * sizeof(std::uint32_t), 0,
+                                      sizeof(std::uint32_t)};
+    const VkBufferCopy reclaimListCopy{
+        0, sizeof(std::uint32_t),
+        static_cast<VkDeviceSize>(kPageReclaimCap) * sizeof(std::uint32_t)};
+    vkCmdCopyBuffer(cmd, counters_.buffer, pageReclaimBack_.buffer, 1,
+                    &reclaimCntCopy);
+    vkCmdCopyBuffer(cmd, pageReclaimDev_.buffer, pageReclaimBack_.buffer, 1,
+                    &reclaimListCopy);
 
     // Фенс не делает запись TRANSFER видимой хосту: без барьера в HOST чтение .mapped — гонка
     VkMemoryBarrier hostBar{};

@@ -154,13 +154,33 @@ inline void medium_store(const MediumFields& f, std::size_t ci,
     if (f.harm) f.harm[ci] = d.harm;
 }
 
-// Пересчёт агрегата клетки по её странице материалов (писатели одной клетки).
 inline void medium_recount(World& w, std::size_t ci, const CellType* page) {
     if (ci >= kMacroCells) return;
     const MediumDigest d =
         page ? medium_digest_page(page)
              : medium_digest_uniform(w.grid().types()[ci], w.grid().masks()[ci]);
     medium_store(medium_fields(w), ci, d);
+}
+
+inline void medium_recount_if_present(World& w, std::size_t ci) {
+    if (ci >= kMacroCells) return;
+    Field<std::uint32_t>* lf =
+        w.fields().find<std::uint32_t>(kMediumLevelField);
+    Field<std::uint8_t>* mf =
+        w.fields().find<std::uint8_t>(kMediumMobileField);
+    Field<std::uint32_t>* hf =
+        w.fields().find<std::uint32_t>(kMediumHarmField);
+    if (!lf && !mf && !hf) return;
+    const SubField<CellType>* sm =
+        w.subfields().find<CellType>("sub_material");
+    const CellType* page = (sm && sm->paged(ci)) ? sm->page(ci) : nullptr;
+    const MediumDigest d =
+        page ? medium_digest_page(page)
+             : medium_digest_uniform(w.grid().types()[ci], w.grid().masks()[ci]);
+    const MediumFields out{lf ? lf->data().data() : nullptr,
+                           mf ? mf->data().data() : nullptr,
+                           hf ? hf->data().data() : nullptr};
+    medium_store(out, ci, d);
 }
 
 } // namespace giga

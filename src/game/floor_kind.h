@@ -34,6 +34,12 @@ inline constexpr std::array<FloorClaimRow, kFloorClaimCount> kFloorClaims = {{
     FloorClaimRow{6, FloorKind::Khrushi},
 }};
 
+inline constexpr std::array<std::uint32_t, kFloorClaimCount> kFloorRideMs = {{
+    4000u,
+    5000u,
+    3000u,
+}};
+
 inline constexpr int kStartFloorNumber = 6;
 
 } // namespace giga::game

@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <type_traits>
 
+#include "game/deed.h"
 #include "game/interact_table.h"
 #include "game/inventory.h"
 #include "game/item_table.h"
@@ -43,12 +44,8 @@ static_assert(std::is_trivially_copyable_v<CraftRecipe>);
 inline constexpr std::uint8_t kCraftKnownByDefault = 1u << 0;  // in the starting set
 inline constexpr std::uint8_t kCraftDiscoverable   = 1u << 1;  // learnable at all
 
-// One recipe per item, and that equality is the anti-drift invariant: adding an
-// item row adds its recipe, and there is no second count to forget to update.
 inline constexpr std::size_t kCraftRecipeCount = kItemCount;
 
-// Generated from data/items.csv + data/craft_recipes.csv by
-// tools/gen_craft_table.py. Row N is item id N+1.
 extern const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable;
 
 inline const CraftRecipe& craft_recipe(ItemId id) {
@@ -61,22 +58,17 @@ std::uint32_t craft_cost_total(ItemId id);
 
 inline constexpr std::size_t kCraftSourceMaxRecipes = 9;
 
-// One knowledge source. Fixed-width recipe list, zero-padded — `count` says how
-// much of it is real, so there is no vector and no allocation.
 struct CraftSource {
-    ItemId recipe[kCraftSourceMaxRecipes];  //  0..35
-    ItemId unlock;             // 36  the item that carries it, or kInvalidItem
-    std::uint8_t count;        // 40  live entries in `recipe`
-    std::uint8_t consume;      // 41  spend the carrier, but only if something was learned
+    ItemId recipe[kCraftSourceMaxRecipes];
+    ItemId unlock;
+    std::uint8_t count;
+    std::uint8_t consume;
 };
 static_assert(sizeof(CraftSource) == 44);
 static_assert(std::is_trivially_copyable_v<CraftSource>);
 
 extern const std::array<CraftSource, kCraftSourceCount> kCraftSources;
-// Stable ids, parallel to kCraftSources. Kept out of the row so it stays POD.
 extern const std::array<const char*, kCraftSourceCount> kCraftSourceIds;
-// Russian flavour text, same order. This is what makes /utf-8 load-bearing for
-// this file's generated sibling as well ([AGENTS.md] §Build).
 extern const std::array<const char*, kCraftSourceCount> kCraftSourceText;
 
 inline constexpr std::size_t kCraftKnownWords = (kCraftRecipeCount + 63) / 64;
@@ -166,9 +158,70 @@ LearnResult craft_learn_from_item(CraftingState& st, Inventory& inv, ItemId item
 
 inline constexpr std::size_t kCraftingWire = kCraftKnownWords * 8 + kCraftMaterials * 4;
 
-// Writes exactly kCraftingWire bytes. Cannot fail.
 void craft_write(const CraftingState& st, std::uint8_t* out);
 
 bool craft_read(const std::uint8_t* in, std::size_t n, CraftingState& st);
+
+enum class CraftReqKind : std::uint8_t {
+    None = 0,
+    Craft,
+    Disassemble,
+    Repair,
+    Learn,
+    Count
+};
+
+struct CraftRequest {
+    std::uint64_t equippedMask = 0;
+    vec3 pos{};
+    Entity actor = entt::null;
+    std::uint32_t actorId = 0xFFFFFFFFu;
+    ItemId item = kInvalidItem;
+    InteractId station = kNoInteract;
+    std::int16_t slot = -1;
+    CraftReqKind kind = CraftReqKind::None;
+    std::uint8_t count = 1;
+    std::uint8_t pad_[2]{};
+};
+static_assert(sizeof(CraftRequest) == 40);
+static_assert(std::is_trivially_copyable_v<CraftRequest>);
+
+inline constexpr std::size_t kCraftQueueCap = 32;
+
+struct CraftRequestQueue {
+    CraftRequest items[kCraftQueueCap]{};
+    std::uint32_t count = 0;
+    std::uint32_t dropped = 0;
+};
+static_assert(std::is_trivially_copyable_v<CraftRequestQueue>);
+
+struct CraftOutcome {
+    std::uint32_t actorId = 0xFFFFFFFFu;
+    Entity actor = entt::null;
+    ItemId item = kInvalidItem;
+    std::uint32_t spentOrYield = 0;
+    std::uint32_t learned = 0;
+    std::uint32_t yield[kCraftMaterials]{};
+    std::uint16_t chargeBefore = 0;
+    std::uint16_t chargeMax = 0;
+    std::uint16_t source = 0xFFFFu;
+    CraftReqKind kind = CraftReqKind::None;
+    CraftFail fail = CraftFail::None;
+    std::uint8_t doneCount = 0;
+    std::uint8_t consumed = 0;
+    std::uint8_t ok = 0;
+    std::uint8_t pad_ = 0;
+};
+static_assert(std::is_trivially_copyable_v<CraftOutcome>);
+
+using CraftInvLookup = Inventory* (*)(void* user, std::uint32_t actorId);
+
+bool craft_request_push(CraftRequestQueue& q, const CraftRequest& req);
+
+std::uint32_t craft_queue_step(CraftRequestQueue& q, CraftingState& st,
+                               CraftInvLookup lookup, void* user,
+                               EventBus* bus, std::uint64_t tick,
+                               CraftOutcome* out = nullptr,
+                               std::uint32_t outCap = 0);
 
 } // namespace giga::game

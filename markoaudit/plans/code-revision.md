@@ -76,24 +76,19 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
     сноса токена не перемерены — нужен прогон.
 24. Члены СРЕДА, ФОРМА, НАРОД предложения комнаты (CANON S12.4) не построены — живо на `origin/main`:
     (`src/game/room_supply.h:13-16` — только `supply_add_item`, `supply_add_interact`).
-58. Поиск каталога данных — три кода одного закона: `resolve_texture_dir@src/render/material_textures.cpp`,
-    `resolve_sound_dir@src/audio/audio_system.cpp` (ЗВ3а, 2026-12-08), `resolve_shader_dir@src/app/main.cpp`;
-    и две копии `fs_path_from_utf8`/`fopen_utf8` (`src/app/app_paths.h`, `src/render/render_io.h`). Одна дверь
-    «каталог `data/<имя>` рядом с бинарником или от рабочего» — при распиле оболочки после спринта.
+58. Поиск каталога данных — **ЧАСТИЧНО ЗАКРЫТО**: единая дверь `giga::app::resolve_resource_dir@src/app/app_paths.{h,cpp}`
+    (с UTF-8 env и `../Resources/` для macOS `.app`) подключена в `resolve_shader_dir@src/app/main.cpp`;
+    остаток — перевести `resolve_texture_dir@src/render/material_textures.cpp`, `resolve_sound_dir@src/audio/audio_system.cpp`
+    и убрать дубль `fs_path_from_utf8`/`fopen_utf8` в `src/render/render_io.h`.
 
 ## Р4. Изотропия и физика
 
 25. `wrapi@src/core/wrap.h:8-11` — живо на `origin/main`: сворачивает `v % size` с ветвлением, хотя сторона мира —
     степень двойки (лечение — маска для стороны мира, отдельная дверь для
     произвольного периода). Владелец 2026-10-01: не трогать без замера.
-26. Режим fly живёт в Z-фрейме — живо на `origin/main`: `src/sim/controller.cpp:50-54` — `camera_forward`
-    и «вверх» по базису, в то время как обычная ходьба — в GravityFrame (`:28-48`).
-27. `camera_forward@src/sim/camera.cpp:9-12` — живо на `origin/main`: рыскание вокруг z (`cos(yaw), sin(yaw)`): при боковой гравитации
-    взгляд и ходьба расходятся. Долги изотропии записаны только навыком
-    `dolgi-izotropiya` вне дерева — здесь их ряд.
-28. Статического трения нет как закона (§64в) — живо на `origin/main`: `contact_impulse@src/sim/rigid.cpp:350`
-    — `jtMax = mu * jn`, `jn` из скорости сближения подшага без накопления; порог
-    съезда не зависит от µ, держит порог сна. Было только в `problems.md` §64в.
+26. ~~Режим fly живёт в Z-фрейме~~ — **ЗАКРЫТО** (`src/sim/controller.cpp:19-44`: и ходьба, и `ctl.fly` работают в `GravityFrame`; подтверждено `test_six_axis_isotropy@tests/world_test.cpp`).
+27. ~~`camera_forward@src/sim/camera.cpp` — рыскание вокруг z~~ — **ЗАКРЫТО** (`src/sim/camera.cpp:115-139` использует `GravityFrame`; остаток Z-хардкода в `camera_eye_of@src/sim/camera.cpp:36-45` и `find_standable_cell@src/game/save.cpp:1464-1505` переведены на `GravityFrame`; подтверждено `test_six_axis_isotropy`).
+28. ~~Статического трения нет как закона (§64в)~~ — **ЗАКРЫТО** (`contact_impulse@src/sim/rigid.cpp:357-400` + вес-зависимое кулоново трение многоточечных опор `ContactForm` в `src/sim/rigid.cpp:1224-1305`; подтверждено `test_rigid_static_friction_slope@tests/world_test.cpp`).
 
 ## Р5. Приборы и храповики
 
@@ -102,13 +97,12 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
     `masks_mut()[ci]`; всего 10 сырых вызовов `types_mut`/`masks_mut` в 4 файлах (`destruct.cpp`, `gpu_medium_pass.cpp`, `save.cpp:1651-1652,1662-1663,1706-1707`, `main.cpp:903-904`).
 30. Шесть родов конструкций без храповика, счёт растёт (замер 2026-12-04):
     `push_back` и родня 409 (было 323), `= -1` 102 (78), голый `unsigned` 153 (55;
-    101 из них в `main.cpp`), heap-члены 496 (247), `map`/`string` 143 (76). Живо на `origin/main` (`tools/check_source_rules.cmake` держит только `GIGA_COMMENTS`).
+    101 из них в `main.cpp`; в остальных 14 файлах `src/app/*` сведено к **0**), heap-члены 496 (247), `map`/`string` 143 (76). Живо на `origin/main` (`tools/check_source_rules.cmake` держит только `GIGA_COMMENTS`).
 31. Закон приборов 7: `wired` не замечает отложку, пережившую свою причину
     (`check_wired@tools/check_wired.cmake`) — живо на `origin/main`.
 32. Закон приборов 8: `wired` считает место вызова, а не достижимость — вызов в
     `if (false)` проходит (`tools/check_wired.cmake`) — живо на `origin/main`.
-33. `kPassName@src/app/main.cpp:9854-9858` — живо на `origin/main`: порядок строк без закона, проверена
-    только длина (`GIGA_TABLE_BY_ENUM` не стоит).
+33. ~~`kPassName@src/app/main.cpp:9854-9858`~~ — **ЗАКРЫТО**: заменено на `gpu::kGpuPassRows@src/render/gpu_timer.h` с compile-time проверкой `GIGA_TABLE_BY_ENUM` (`main.cpp` читает `kGpuPassRows[i].name`).
 34. Марш растра стоит на обрыве занятости (§86) — не перемерено, нужен GPU-замер.
 35. Двери в документах: карта кода помечает мёртвую `символ@src/…` (✗), гейтом это
     не стережётся; `doc_refs` снят вместе со SKELETON (строгой формы адресов живые
@@ -134,8 +128,7 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
     колонки контекста, хотя core-closure Б5 обещал её «с З6» — З6 закрыт. Живо на `origin/main`.
 44. Действие «открыть» для жителя (ключ жителя ничего не открывает): core-closure
     ссылается на «Д1», в `effects.md` Д1–Д6 строки нет. Живо на `origin/main`.
-45. ~~Окно разговора зовёт `conv_activate` мимо сим-тика~~ — закрыто З8 К1 (`b7bef935`, 2026-12-05): окно
-    ставит заявку, `conv_choose` исполняется в сим-тике. ~~Стол костей (`dice_roll`/`dice_hold` из отрисовки)~~ — **снесён `1981bc54` (С1, 2026-12-05)**: кости переведены в модуль `src/game/programs/dice.{h,cpp}` поверх `Session@src/game/session.cpp`, старые `dice.{h,cpp}` и панель в `main.cpp` удалены (0 вхождений `dice_roll`/`dice_hold` в `src/`). **Остаток пункта:** окно крафта (`src/app/craft_ui.cpp:206`, уйдёт с К7 / С6).
+45. ~~Окно разговора зовёт `conv_activate` мимо сим-тика~~ — закрыто З8 К1 (`b7bef935`, 2026-12-05). ~~Стол костей (`dice_roll`/`dice_hold` из отрисовки)~~ — **снесён `1981bc54` (С1, 2026-12-05)**. ~~Окно крафта (`src/app/craft_ui.cpp`)~~ — **ЗАКРЫТО**: в `craft_ui.{h,cpp}` 0 мутаций мира (все параметры `const`, возвращает POD `CraftUiRequest`), исполнение `pendingCraftReq` живёт в сим-тике (`src/app/main.cpp:7559-7627`).
 46. Деяние подбора (`deed_publish@src/game/deed.h:19-21`, опыт за всё: цена опыта в `data/verbs.csv:19,22` есть только у `kill` и `fulfil` через `quests.csv:2`) — живо на `origin/main`.
 
 ## Р7. Сверка планов marko 2026-12-05 — слово владельца «вырезать» и долги без шага
@@ -147,10 +140,7 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
     (сверено 2026-12-06; снят в `body_pose`, `loot`, `rumour`, `floor_stream`, `wander`, стамина/шаг `encumbrance.cpp`; осталась только телеметрия `out.sawPlayer` в `encumbrance.cpp:106` и `cameraDamage` в `samosbor.cpp`);
     второй признак — флаг пула `NpcPlayer@src/game/npc_pool.h:87,117`. Владелец: вырезать нещадно, шов сервера не строить (№9).
 48. ~~`PowerGridState@src/game/combat.h` — щиток вне навесов~~ — вырезан `6e359f3c` (2026-12-05: заглушка, саботаж, ключи в файле этажа, `ShieldProgram`). ~~Остаток пункта — класс «хардкод мимо навесов»: ветки лампоглаза и ковра в `src/app/main.cpp` (№13)~~ — **вырезаны `57f2eec9` (2026-12-05)**: ветки вспышки лампоглаза, ковра-споровика, камуфляжа и мокрой регенерации в `main.cpp` плюс `monster_traits.*` снесены полностью (0 вхождений `PowerGridState`/`lampoglaz`/`kovrik` в `src/app/main.cpp`).
-49. `item_table_fingerprint@src/game/save.cpp:465-469` / `mob_table_fingerprint@src/game/save.cpp:471-475` / `row_table_fingerprint@src/game/save.cpp:477-486`
-    уже хешируют строковые id (`kItemIdStrs`, `kMobTokens`, id эффектов/перков/квестов/осей крафта/действий/глаголов) вместо `name_ru`, но `save_read@src/game/save.cpp:630-639`
-    всё равно отказывает при любой добавленной или переставленной строке, а в блобе пула `src/game/npc_pool.cpp:442` (`inv.slots[s].item = static_cast<ItemId>(r.u32())`)
-    и в сейве хранятся сырые числовые индексы `ItemId` без перенумерации по `id` (№6). Остаток открыт.
+49. ~~Ремаппинг `ItemId` в `run.sav` и `poolBlob`~~ — **ЗАКРЫТО** (`kSaveVersion = 47u` с обратной загрузкой `v46`, словарь ASCII `kItemIdStrs` и ремаппинг `player.inv`, `craft.known`, `ranged`, `acting`, `instances`, `desires` и `poolBlob` в `src/game/save.{h,cpp}`; подтверждено `item_table_remap_on_growth_and_reorder@tests/suite_saveload.inl`).
 50. ~~`kProjGravity@src/game/combat.h` (`6.0f`), `kGunGravityPct@src/game/combat.h` (`40`)~~ — **ЗАКРЫТО (№15)**: снесены, снаряд падает по `gravity().at(tr.pos)` (`src/game/combat.cpp:1176`), `proj_speed_mps` в СИ (`data/weapons_ranged.csv:2-31`).
 51. Три закона слуха — **ЧАСТИЧНО ЗАКРЫТО** (сверено 2026-12-06, см. `sound-field.md`): `SoundField@src/game/sound_field.{h,cpp}`
     подключён к `perceive.cpp:252`, `witness.cpp:125`, `audio_system.cpp:173,180`, `door_crowd.cpp:30-34`; снесены

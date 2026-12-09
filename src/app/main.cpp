@@ -53,6 +53,7 @@
 #include "game/prop_verb.h"
 #include "game/prop_light.h"
 #include "game/guide.h"
+#include "game/guide_step.h"
 #include "game/sight_probe.h"
 #include "game/steer_probe.h"
 #include "game/focus.h"
@@ -105,7 +106,9 @@
 #include "game/geom_writer.h"
 #include "game/mask_churn.h"
 #include "game/body_pose.h"
+#include "game/body_pose_step.h"
 #include "game/look.h"
+#include "game/look_step.h"
 #include "game/perceive.h"
 #include "game/item_charge.h"
 #include "game/item_table.h"
@@ -1375,25 +1378,10 @@ std::uint32_t finish_floor_nav(Registry& reg, LayerId layer,
     return n;
 }
 
-// Проба — файл .spv, а не каталог: пустой shaders/ от неполной распаковки увёл бы поиск
-static bool shader_dir_has_spv(const std::string& dir) {
-    const std::string probe = dir + "/prop.frag.spv";
-    std::FILE* f = giga::app::fopen_utf8(probe, "rb");
-    if (!f) return false;
-    std::fclose(f);
-    return true;
-}
-
 static std::string resolve_shader_dir() {
-    if (const char* env = std::getenv("GIGA_SHADER_DIR")) {
-        if (*env != '\0' && shader_dir_has_spv(env)) return env;
-    }
-    if (const char* base = SDL_GetBasePath()) {
-        const std::string beside = std::string(base) + "shaders";
-        if (shader_dir_has_spv(beside)) return beside;
-    }
-    if (shader_dir_has_spv("shaders")) return "shaders";
-    return GIGA_SHADER_DIR;
+    return giga::app::resolve_resource_dir(
+        "GIGA_SHADER_DIR", "shaders", SDL_GetBasePath(),
+        "prop.frag.spv", GIGA_SHADER_DIR);
 }
 
 } // namespace
@@ -1775,7 +1763,7 @@ int main(int argc, char** argv) {
     pool.init();
     pool.set_recycling(true);
     game::MacroSim macroSim;
-    game::MacroParams macroParams;  // targetPopulation 0 -> hold the seeded size
+    game::MacroParams macroParams = game::MacroParams::world_calendar();
     game::MacroStats macroStats{};  // last macro tick's tallies, for the HUD
     macroSim.init();
     game::FactionRelations factionRel = game::kBaseFactionMatrix;
@@ -2405,6 +2393,8 @@ int main(int argc, char** argv) {
         consoleCtx.godWanted = &godWanted;   // Б4: неуязвимость переживает тело
         consoleCtx.instances = &g_itemInstances;
         consoleCtx.streamer = &streamer;
+        consoleCtx.macro = &macroSim;
+        consoleCtx.network = &nav.network_field();
     };
     auto conv_ctx = [&]() {
         game::ConvContext c;
@@ -2718,6 +2708,7 @@ int main(int argc, char** argv) {
         WaitFresh
     };
     LiftRide liftRide = LiftRide::Idle;
+    int liftFrom = 0;
     int liftDst = 0;
     int liftHub = -1;
     std::uint64_t liftT0 = 0; // сим-тик старта: строка [lift] ride + иллюзия
@@ -2738,6 +2729,8 @@ int main(int argc, char** argv) {
                 wrap_macro(static_cast<int>(at.pos.y / kCellSize)));
             if (hub >= 0) {
                 liftRide = LiftRide::WaitFresh;
+                liftFrom = currentFloor;
+                liftDst = currentFloor;
                 liftHub = hub;
                 liftT0 = simTick;
             }
@@ -2797,6 +2790,7 @@ int main(int argc, char** argv) {
                              doorDirty);
         nav.start_prebuild(std::move(job));
         liftRide = LiftRide::Prebuilding;
+        liftFrom = currentFloor;
         liftDst = dst;
         liftHub = hub;
         liftT0 = simTick;
@@ -3860,10 +3854,24 @@ int main(int argc, char** argv) {
             game::NpcId pid = reg.valid(player)
                                   ? reg.get<game::NpcRef>(player).id
                                   : game::kInvalidNpc;
-            leave_current_floor();
-            const auto tP1 = std::chrono::steady_clock::now();
             streamer.prebuild_finish(stack, registry, reg, pool, pid);
-            const auto tP2 = std::chrono::steady_clock::now();
+            liftSwapLayer = registry.layer_at(liftDst);
+            std::fprintf(stderr, "[lift] take_prebuilt: finish %.0f ms\n",
+                         std::chrono::duration<float, std::milli>(
+                             std::chrono::steady_clock::now() - tP0)
+                             .count());
+            if (liftSwapLayer != kInvalidLayer) {
+                liftRide = LiftRide::SwapRefresh;
+            } else {
+                streamer.prebuild_cancel();
+                liftRide = LiftRide::Idle;
+            }
+        } else if (liftRide == LiftRide::SwapRefresh) {
+            const auto tS = std::chrono::steady_clock::now();
+            const int prevFloor = currentFloor;
+            currentFloor = liftDst;
+            arrive_refresh(liftSwapLayer);
+            currentFloor = prevFloor;
             const game::FloorSpec* dspec = spec_for_floor(liftDst);
             const int arriveH =
                 dspec ? game::lift_entrance(
@@ -3871,35 +3879,20 @@ int main(int argc, char** argv) {
                             streamer.floor_seed_of(registry, liftDst))
                             .h
                       : game::kArrivalCoord;
-            game::RideResult ride = streamer.teleport(
-                stack, registry, reg, pool, player, currentFloor, liftDst,
-                static_cast<std::uint8_t>(arriveH), pid, liftHub);
-            const auto tP3 = std::chrono::steady_clock::now();
+            game::RideResult ride = streamer.ride_cabin(
+                stack, registry, reg, pool, player, prevFloor, liftDst,
+                static_cast<std::uint8_t>(arriveH), liftHub);
+            leave_current_floor();
+            streamer.keep_only(stack, registry, reg, pool, liftDst);
             liftSwapLayer = arrive_head(ride, liftHub);
-            const auto tP4 = std::chrono::steady_clock::now();
-            const auto msP = [](std::chrono::steady_clock::time_point a,
-                                std::chrono::steady_clock::time_point b) {
-                return std::chrono::duration<float, std::milli>(b - a).count();
-            };
             std::fprintf(stderr,
-                         "[lift] take_prebuilt: leave %.0f | finish %.0f | "
-                         "teleport %.0f | head %.0f ms\n",
-                         msP(tP0, tP1), msP(tP1, tP2), msP(tP2, tP3),
-                         msP(tP3, tP4));
-            if (liftSwapLayer != kInvalidLayer) {
-                liftRide = LiftRide::SwapRefresh; // шаги — по кадру (5d)
-            } else {
-                streamer.prebuild_cancel();
-                liftRide = LiftRide::Idle;
-            }
-        } else if (liftRide == LiftRide::SwapRefresh) {
-            const auto tS = std::chrono::steady_clock::now();
-            arrive_refresh(liftSwapLayer);
-            std::fprintf(stderr, "[lift] swap: refresh %.0f ms\n",
+                         "[lift] swap: refresh+cabin %.0f ms (moved %u)\n",
                          std::chrono::duration<float, std::milli>(
                              std::chrono::steady_clock::now() - tS)
-                             .count());
-            liftRide = LiftRide::SwapDoorsNav;
+                             .count(),
+                         ride.movedTotal);
+            liftRide = liftSwapLayer != kInvalidLayer ? LiftRide::SwapDoorsNav
+                                                      : LiftRide::Idle;
         } else if (liftRide == LiftRide::SwapDoorsNav) {
             const auto tS = std::chrono::steady_clock::now();
             arrive_doors_nav(liftSwapLayer, /*machine=*/true);
@@ -3930,9 +3923,12 @@ int main(int argc, char** argv) {
             liftRide = LiftRide::WaitFresh;
         }
         // Уровень ready(), не край nav.step(): Fresh может лечь ещё в SwapUpload, и край бы потерялся
+        const std::uint64_t minRideTicks = static_cast<std::uint64_t>(
+            game::elevator_ride_ticks(liftFrom, liftDst));
         if (liftRide == LiftRide::WaitFresh && nav.ready() &&
             !mediumPass.wakes_pending() &&
-            !voxelMirror.entry_upload_pending()) {
+            !voxelMirror.entry_upload_pending() &&
+            simTick - liftT0 >= minRideTicks) {
             liftRide = LiftRide::Idle;
             // «Лифт приехал» — створка субвоксельно открывается.
             if (liftHub >= 0 && liftHub < 4 &&
@@ -4890,15 +4886,60 @@ int main(int argc, char** argv) {
                     }
 
                     if (tr_.sealed) {
-                        const game::SamosborSealReport sr_ =
-                            game::samosbor_apply_seal(
-                                reg, pool, activeWorld, floorRooms, doors.list,
-                                doors.lift, game::door_closed, activeLayer,
-                                static_cast<game::SamosborVariant>(
-                                    samosbor.variant),
-                                simTick);
+                        struct SealApplyCtx {
+                            Registry* reg;
+                            game::NpcPool* pool;
+                            const World* world;
+                            std::uint64_t tick;
+                            Entity observed;
+                            std::int16_t observedDmg;
+                        } sctx{&reg, &pool, &activeWorld, simTick, player, 0};
+                        auto seal_hit = [](Entity target, std::int16_t hpDmg,
+                                           std::int16_t psiDmg, void* user) {
+                            auto* c = static_cast<SealApplyCtx*>(user);
+                            const game::DamageResult dr = game::apply_damage(
+                                *c->reg, *c->pool, target, hpDmg,
+                                game::DamageChannel::Kinetic, game::kWorldActor,
+                                &c->world->grid(), nullptr,
+                                &c->world->gravity(), 0u, nullptr, c->tick);
+                            if (target == c->observed)
+                                c->observedDmg = static_cast<std::int16_t>(
+                                    c->observedDmg + dr.applied);
+                            if (dr.hit && psiDmg > 0) {
+                                if (auto* rpg = c->reg->try_get<game::RpgStats>(target)) {
+                                    const std::uint16_t loss =
+                                        static_cast<std::uint16_t>(psiDmg);
+                                    rpg->psi = rpg->psi > loss
+                                                   ? static_cast<std::uint16_t>(
+                                                         rpg->psi - loss)
+                                                   : 0u;
+                                }
+                            }
+                        };
+                        game::SamosborSealReport sr_;
+                        const auto var =
+                            static_cast<game::SamosborVariant>(samosbor.variant);
+                        for (auto e : reg.view<const game::NpcRef, const Transform>()) {
+                            if (reg.any_of<game::Dead, game::Corpse, game::MobRef>(e))
+                                continue;
+                            const Transform& tr = reg.get<const Transform>(e);
+                            if (tr.layer != activeLayer) continue;
+                            game::samosbor_seal_body(
+                                activeWorld, floorRooms, doors.list, doors.lift,
+                                game::door_closed, tr.pos, var, sr_, seal_hit, e,
+                                &sctx);
+                        }
+                        for (auto e : reg.view<const game::MobRef, const Transform>()) {
+                            if (reg.any_of<game::Dead, game::Corpse>(e)) continue;
+                            const Transform& tr = reg.get<const Transform>(e);
+                            if (tr.layer != activeLayer) continue;
+                            game::samosbor_seal_body(
+                                activeWorld, floorRooms, doors.list, doors.lift,
+                                game::door_closed, tr.pos, var, sr_, seal_hit, e,
+                                &sctx);
+                        }
                         samosborDamage = static_cast<std::int16_t>(
-                            samosborDamage + sr_.cameraDamage);
+                            samosborDamage + sctx.observedDmg);
                     }
                 }
                 if (reg.valid(player)) {
@@ -5267,6 +5308,9 @@ int main(int argc, char** argv) {
                         }
                     } else if (!shotActionConsumed && shotAction == "lut") {
                         game::loot_probe_print(4000);
+                        shotActionConsumed = true;
+                    } else if (!shotActionConsumed && shotAction == "macro") {
+                        game::macro_probe_print(pool, macroSim);
                         shotActionConsumed = true;
                     } else if (!shotActionConsumed && shotAction == "carve" &&
 
@@ -7013,42 +7057,12 @@ int main(int argc, char** argv) {
                     World& w = stack.layer(activeLayer);
                     const float sv = kCellSize / kSubDim;
                     std::vector<std::uint32_t> painted;
-                    const int span = static_cast<int>(std::ceil(r / sv));
                     const int bx = static_cast<int>(std::floor(c.x / sv));
                     const int by = static_cast<int>(std::floor(c.y / sv));
                     const int bz = static_cast<int>(std::floor(c.z / sv));
-                    for (int dz = -span; dz <= span; ++dz)
-                      for (int dy = -span; dy <= span; ++dy)
-                        for (int dx = -span; dx <= span; ++dx) {
-                            const float ox = (bx + dx + 0.5f) * sv - c.x;
-                            const float oy = (by + dy + 0.5f) * sv - c.y;
-                            const float oz = (bz + dz + 0.5f) * sv - c.z;
-                            if (ox * ox + oy * oy + oz * oz > r * r) continue;
-                            const int gx = bx + dx, gy = by + dy, gz = bz + dz;
-                            const int cx = wrap_macro(
-                                static_cast<int>(std::floor(
-                                    static_cast<float>(gx) / kSubDim)));
-                            const int cy = wrap_macro(
-                                static_cast<int>(std::floor(
-                                    static_cast<float>(gy) / kSubDim)));
-                            const int cz = wrap_macro(
-                                static_cast<int>(std::floor(
-                                    static_cast<float>(gz) / kSubDim)));
-                            const int sx = ((gx % kSubDim) + kSubDim) % kSubDim;
-                            const int sy = ((gy % kSubDim) + kSubDim) % kSubDim;
-                            const int sz = ((gz % kSubDim) + kSubDim) % kSubDim;
-                            const std::uint32_t ci = static_cast<std::uint32_t>(
-                                macro_index(cx, cy, cz));
-                            const int bit = sub_bit(sx, sy, sz);
-                            if (w.masks().shielded(ci, bit)) continue;
-                            if (material_phase(paintMat) == MatPhase::Solid)
-                                w.grid().mask(cx, cy, cz).set(bit);
-                            else
-                                w.grid().mask(cx, cy, cz).clear(bit);
-                            set_sub_material(w, cx, cy, cz, sx, sy, sz,
-                                             paintMat);
-                            painted.push_back(ci);
-                        }
+                    (void)write_matter_sphere(w, c, r, paintMat,
+                                              kMatterBudgetUnlimited,
+                                              MatterWriteMode::Replace, painted);
                     if (material_phase(paintMat) == MatPhase::Solid &&
                         !painted.empty()) {
                         const int dcx = wrap_macro(static_cast<int>(
@@ -8007,17 +8021,10 @@ int main(int argc, char** argv) {
                 ++simTick;
                 if (watch_light_phase_border(simTick - 1, simTick))
                     propPassNeedsRebuild = true;
-                if (simTick % game::kMacroPeriodTicks == 0) {
-                    macroStats = macroSim.step(pool, macroParams);
-                    std::fprintf(stderr,
-                                 "[macro] tick=%llu day=%.1f living=%u births=%u "
-                                 "deaths=%u blocked=%u depart=%u arrive=%u "
-                                 "transit=%u reserve=%u\n",
-                                 static_cast<unsigned long long>(macroStats.tick),
-                                 macroSim.day(), macroStats.living, macroStats.births,
-                                 macroStats.deaths, macroStats.birthsBlocked,
-                                 macroStats.departures, macroStats.arrivals,
-                                 macroStats.inTransit, macroStats.reserveRemaining);
+                if (game::calendar_macro_border(simTick - 1, simTick)) {
+                    macroStats = macroSim.step_world(pool, simTick, macroParams);
+                    (void)game::chronicle_macro_ingest(chron, macroSim);
+                    game::macro_probe_print(pool, macroSim);
                 }
                 simAccum -= kSimDt;
             }
@@ -10230,15 +10237,8 @@ int main(int argc, char** argv) {
                                  ok ? "saved" : "FAILED", shotPath, currentFloor,
                                  shotFramesSeen);
                     if (renderer.timer.supported()) {
-                        static const char* kPassName[] = {
-                            "lightgrid", "voxelflush", "cull", "sim",
-                            "world",     "bodies",     "props", "drawphys",
-                            "hud",       "light",      "raster", "medium"};
-                        static_assert(sizeof(kPassName) / sizeof(kPassName[0]) ==
-                                          gpu::kGpuPassCount,
-                                      "имена пассов == enum");
                         // На тайлере (Apple) фрагменты исполняются на vkCmdEndRenderPass: скобки внутри пасса меряют пустоту
-                        const bool tiler =
+                        constexpr bool kTiler =
 #ifdef __APPLE__
                             true;
 #else
@@ -10246,15 +10246,17 @@ int main(int argc, char** argv) {
 #endif
                         for (std::uint32_t p = 0; p < gpu::kGpuPassCount; ++p) {
                             char mark[96] = "";
-                            if (tiler && gpu::kPassInsideRenderPass[p])
-                                std::snprintf(
-                                    mark, sizeof(mark),
-                                    "  [in-pass: цена = дельта raster при "
-                                    "GIGA_SKIP=%s]",
-                                    gpu::kPassSkipName[p]);
+                            if constexpr (kTiler) {
+                                if (gpu::kGpuPassRows[p].insideRenderPass)
+                                    std::snprintf(
+                                        mark, sizeof(mark),
+                                        "  [in-pass: цена = дельта raster при "
+                                        "GIGA_SKIP=%s]",
+                                        gpu::kGpuPassRows[p].skipName);
+                            }
                             std::fprintf(
                                 stderr, "[gpu-shot] %-10s %8.3f ms  peak %8.3f%s\n",
-                                kPassName[p],
+                                gpu::kGpuPassRows[p].name,
                                 renderer.timer.pass_ms(
                                     static_cast<gpu::GpuPass>(p)),
                                 renderer.timer.pass_ms_max(

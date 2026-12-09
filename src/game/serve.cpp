@@ -11,7 +11,6 @@
 #include "game/event_bus.h"
 #include "game/guide.h"
 #include "game/item_table.h"
-#include "game/loot.h"
 #include "game/needs.h"
 #include "game/room_supply.h"
 #include "game/deed.h"

@@ -18,30 +18,30 @@ constexpr bool material_mobile_emitter_any() {
 inline constexpr bool kMatMobileEmitterAny = material_mobile_emitter_any();
 
 enum class GeomWriter : std::uint8_t {
-    Carve = 0,   // карв: пуля, удар, взрыв, консоль
-    Door,        // полотно двери и створка лифта — материя появляется и уходит
-    Brush,       // консольная кисть и `GIGA_POUR`: пишет и твёрдое, и текучее
-    Medium,      // автомат среды: двигает только подвижную материю
-    JudgeEntry,  // суд входа: статик на куче становится осыпью
-    JudgeBig,    // большой суд: то же, порциями на тик
-    Stain,       // грязь: пятно на странице, материя и маска на месте
-    Excretion,   // выделение тела: субвоксель мочи — текучее в воздух
-    MediumMatter, // автомат среды: материал атомов сдвинулся, маска нет
+    Carve = 0,
+    Door,
+    Brush,
+    Medium,
+    JudgeEntry,
+    JudgeBig,
+    Stain,
+    Excretion,
+    MediumMatter,
+    Samosbor,
     Count
 };
 inline constexpr std::size_t kGeomWriterCount =
     static_cast<std::size_t>(GeomWriter::Count);
 
-// Слагаемые долга. Бит — ОДИН получатель; порядок бит — порядок уплаты.
 enum GeomDebt : std::uint16_t {
-    kDebtEmitters = 1u << 0,   // поле излучателей и статик-таблица ламп
-    kDebtMirror = 1u << 1,     // зеркало мира на GPU
-    kDebtMedium = 1u << 2,     // будильник автомата среды
-    kDebtDiffusion = 1u << 3,  // битсет открытости диффузии
-    kDebtRebake = 1u << 4,     // фоновое допекание: клиренс, зоны, свет
-    kDebtAnchors = 1u << 5,    // якоря пропов
-    kDebtBodies = 1u << 6,     // пробуждение спящих тел
-    kDebtAntourage = 1u << 7,  // запечённый антураж
+    kDebtEmitters = 1u << 0,
+    kDebtMirror = 1u << 1,
+    kDebtMedium = 1u << 2,
+    kDebtDiffusion = 1u << 3,
+    kDebtRebake = 1u << 4,
+    kDebtAnchors = 1u << 5,
+    kDebtBodies = 1u << 6,
+    kDebtAntourage = 1u << 7,
 };
 inline constexpr std::uint16_t kDebtAll = 0x00FFu;
 
@@ -64,6 +64,7 @@ inline constexpr GeomWriterRow kGeomWriterRows[] = {
     {GeomWriter::Stain, "грязь", false, false, false, false},
     {GeomWriter::Excretion, "выделение", false, false, false, true},
     {GeomWriter::MediumMatter, "автомат: ход текучего", false, false, true, true},
+    {GeomWriter::Samosbor, "самосбор", true, true, false, true},
 };
 GIGA_TABLE_BY_ENUM(kGeomWriterRows, &GeomWriterRow::who, kGeomWriterCount);
 

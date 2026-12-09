@@ -15,7 +15,7 @@
 
 namespace giga::game {
 
-inline constexpr std::uint8_t kLootProfileCount = 15u;
+inline constexpr std::uint8_t kLootProfileCount = 19u;
 
 struct LootProfile {
     const char* id;
@@ -65,6 +65,14 @@ inline constexpr LootProfile kLootProfiles[kLootProfileCount] = {
     {"crate_safe", Faction::Count, "", 100, 1, 2, 1, {100, 100, 100, 100, 100, 100, 100, 100, 100}, 100, 50, ItemId{342}, 0},
     // оружейный: два ствола с двумя магазинами к каждому из того же бюджета (прежняя доля 45 %), без наличных
     {"crate_weapon", Faction::Count, "", 45, 2, 2, 2, {0, 100, 0, 0, 0, 0, 0, 0, 0}, 0, 0, ItemId{0}, 0},
+    // дикий в падике: чаще инструмент и вода для долгой вылазки по ярусам
+    {"wild_padic", Faction::Wild, "Padic", 260, 0, 3, 2, {120, 1200, 120, 100, 100, 140, 120, 100, 100}, 0, 2, ItemId{342}, 0},
+    // культист мегаструктуры: записки и припасы для длинных перегонов, чуть скромнее наличные
+    {"cultists_blame", Faction::Cultists, "Blame", 110, 1, 3, 0, {120, 0, 100, 130, 100, 120, 100, 100, 150}, 0, 5, ItemId{342}, 40},
+    // учёный в мегаструктуре: усиленный запас инструментов, медицины и записок, больше на счёте
+    {"scientists_blame", Faction::Scientists, "Blame", 130, 1, 3, 0, {100, 0, 80, 200, 100, 220, 100, 100, 150}, 0, 5, ItemId{342}, 60},
+    // ликвидатор мегаструктуры: усиленное вооружение и медицина на границе пустоты
+    {"liquidators_blame", Faction::Liquidators, "Blame", 320, 1, 3, 2, {80, 900, 100, 180, 100, 120, 100, 100, 100}, 0, 2, ItemId{342}, 50},
 };
 
 } // namespace giga::game

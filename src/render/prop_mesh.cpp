@@ -153,7 +153,8 @@ bool build_catalog_mesh(std::uint16_t mesh, const VulkanDevice& dev, PropMesh& o
 
     if (mesh >= kMeshCount) {
         std::fprintf(stderr, "[prop] mesh %u is past the catalog (%u)\n",
-                     static_cast<unsigned>(mesh), static_cast<unsigned>(kMeshCount));
+                     static_cast<std::uint32_t>(mesh),
+                     static_cast<std::uint32_t>(kMeshCount));
         return false;
     }
     if (mesh >= kMeshProceduralCount) {
@@ -171,7 +172,7 @@ bool build_catalog_mesh(std::uint16_t mesh, const VulkanDevice& dev, PropMesh& o
         out.lo = vec3{e.lo[0], e.lo[1], e.lo[2]};
         out.hi = vec3{e.hi[0], e.hi[1], e.hi[2]};
         std::fprintf(stderr, "[prop] mesh %u %s: %zu verts, %zu indices\n",
-                     static_cast<unsigned>(mesh), e.name, verts.size(),
+                     static_cast<std::uint32_t>(mesh), e.name, verts.size(),
                      indices.size());
         return upload_mesh(dev, verts, indices, out);
     }

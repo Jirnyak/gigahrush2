@@ -1,6 +1,7 @@
-#include <cstdio>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
+#include <limits>
 #include <thread>
 #include <vector>
 
@@ -11,6 +12,7 @@
 #include "ecs/components.h"
 #include "ecs/registry.h"
 #include "sim/camera.h"
+#include "sim/controller.h"
 #include "sim/diffusion.h"
 #include "sim/drag.h"
 #include "sim/physics.h"
@@ -1535,6 +1537,169 @@ static void test_los() {
     std::printf("[los] sub_march: 3 оси, старт-в-материи, шов, диагональ\n");
 }
 
+static void test_six_axis_isotropy() {
+    const GravityRegime regimes[6] = {
+        GravityRegime::NegX, GravityRegime::PosX, GravityRegime::NegY,
+        GravityRegime::PosY, GravityRegime::NegZ, GravityRegime::PosZ};
+    for (GravityRegime r : regimes) {
+        const GravityFrame f = regime_frame(r);
+        const vec3 up = regime_up(r);
+        const CellStep d = regime_down(r);
+        const CameraBasis b = camera_basis(0.4f, 0.25f, f);
+        CHECK_NEAR(length(b.forward), 1.0f, 1e-4f);
+        CHECK_NEAR(length(b.right), 1.0f, 1e-4f);
+        CHECK_NEAR(length(b.up), 1.0f, 1e-4f);
+        CHECK_NEAR(dot(b.forward, b.right), 0.0f, 1e-4f);
+        CHECK_NEAR(dot(b.forward, b.up), 0.0f, 1e-4f);
+        CHECK_NEAR(dot(b.right, b.up), 0.0f, 1e-4f);
+        CHECK_NEAR(dot(cross(b.right, b.forward), b.up), 1.0f, 1e-4f);
+
+        Registry camReg;
+        const Entity ce = camReg.create();
+        camReg.emplace<Transform>(ce, Transform{vec3{20.0f, 20.0f, 20.0f}, 0});
+        camReg.emplace<Velocity>(ce);
+        camReg.emplace<CameraTag>(ce, CameraTag{0.0f, 0.6f, 1.2f, vec3{0.0f, 0.0f, 0.7f}});
+        camReg.emplace<Controller>(ce, Controller{4.0f, vec3{1.0f, 0.0f, 0.0f}, false, false});
+        const CameraMatrices cm = compute_camera(camReg, 1.5f, f);
+        CHECK(cm.valid);
+        const vec3 eyeDelta = wrap_delta3(vec3{20.0f, 20.0f, 20.0f}, cm.eye, kWorldExtent);
+        CHECK_NEAR(dot(eyeDelta, up), 0.7f, 1e-4f);
+
+        GravityField gf;
+        gf.regime = r;
+        gf.global = vec3{static_cast<float>(d.x) * 9.81f,
+                         static_cast<float>(d.y) * 9.81f,
+                         static_cast<float>(d.z) * 9.81f};
+        controller_step(camReg, kSimDt, &gf);
+        CHECK_NEAR(dot(camReg.get<Velocity>(ce).v, up), 0.0f, 1e-4f);
+        CHECK_NEAR(length(camReg.get<Velocity>(ce).v), 4.0f, 1e-4f);
+
+        auto& ctl = camReg.get<Controller>(ce);
+        ctl.fly = true;
+        ctl.moveSpeed = 5.0f;
+        ctl.wishDir = vec3{0.0f, 0.0f, 1.0f};
+        camReg.get<CameraTag>(ce).pitch = 0.0f;
+        controller_step(camReg, kSimDt, &gf);
+        CHECK_NEAR(dot(camReg.get<Velocity>(ce).v, up), 5.0f, 1e-4f);
+
+        LevelStack stack;
+        const LayerId layer = stack.push_layer();
+        World& w = stack.layer(layer);
+        w.gravity() = gf;
+        for (int ta = 8; ta <= 12; ++ta) {
+            for (int tb = 8; tb <= 12; ++tb) {
+                int c[3] = {0, 0, 0};
+                c[f.axis] = 10;
+                c[f.tanA] = ta;
+                c[f.tanB] = tb;
+                w.grid().fill_cell(c[0], c[1], c[2], kMatConcrete);
+            }
+        }
+        auto make_pos = [&](int ta, int tb, float hAboveCell) {
+            float p[3] = {0.0f, 0.0f, 0.0f};
+            p[f.tanA] = (static_cast<float>(ta) + 0.5f) * kCellSize;
+            p[f.tanB] = (static_cast<float>(tb) + 0.5f) * kCellSize;
+            const float faceCoord =
+                (f.upSign > 0 ? 11.0f : 10.0f) * kCellSize;
+            p[f.axis] = faceCoord + static_cast<float>(f.upSign) * hAboveCell;
+            return vec3{p[0], p[1], p[2]};
+        };
+
+        Registry reg;
+        const Entity pe = reg.create();
+        reg.emplace<Transform>(pe, Transform{make_pos(9, 10, 2.0f), layer});
+        reg.emplace<Velocity>(pe);
+        reg.emplace<AABB>(pe, AABB{vec3{0.25f, 0.25f, 0.25f}});
+        reg.emplace<GravityAffected>(pe, GravityAffected{1.0f, false});
+        reg.emplace<Jump>(pe, Jump{5.0f, false});
+
+        const Entity re = reg.create();
+        reg.emplace<Transform>(re, Transform{make_pos(11, 10, 1.2f), layer});
+        reg.emplace<Velocity>(re);
+        rigid_attach_box(reg, re, vec3{0.35f, 0.35f, 0.35f}, 12.0f, 0.1f, 0.7f);
+
+        for (int i = 0; i < 4 * kSimHz; ++i) {
+            physics_step(reg, stack, kSimDt);
+            rigid_body_step(reg, stack, kSimDt);
+        }
+        CHECK(reg.get<GravityAffected>(pe).grounded);
+        CHECK(!aabb_overlaps_solid(w, reg.get<Transform>(pe).pos,
+                                   vec3{0.25f, 0.25f, 0.25f}));
+        reg.get<Jump>(pe).wants_jump = true;
+        physics_step(reg, stack, kSimDt);
+        CHECK(dot(reg.get<Velocity>(pe).v, up) > 3.0f);
+
+        CHECK(reg.get<RigidBody>(re).asleep);
+        const vec3 slabRef = make_pos(11, 10, 0.0f);
+        const float boxDist = dot(
+            wrap_delta3(slabRef, reg.get<Transform>(re).pos, kWorldExtent), up);
+        CHECK(boxDist > 0.30f && boxDist < 0.42f);
+    }
+}
+
+static void test_rigid_static_friction_slope() {
+    auto slide_run = [](float boxMu, float deg) -> float {
+        LevelStack stack;
+        const LayerId g = stack.push_layer();
+        World& w = stack.layer(g);
+        for (int y = 4; y < 24; ++y)
+            for (int x = 4; x < 36; ++x)
+                w.grid().fill_cell(x, y, 4, kMatConcrete);
+
+        Registry reg;
+        const float floorTop = 5.0f * kCellSize;
+        const vec3 half{0.5f, 0.5f, 0.3f};
+        const Entity e = reg.create();
+        const float x0 = 10.5f * kCellSize;
+        reg.emplace<Transform>(
+            e, Transform{vec3{x0, 14.5f * kCellSize, floorTop + half.z + 0.02f}, g});
+        reg.emplace<Velocity>(e);
+        rigid_attach_box(reg, e, half, 40.0f, 0.0f, boxMu);
+
+        for (int i = 0; i < kSimHz; ++i) rigid_body_step(reg, stack, kSimDt);
+        rigid_wake_body(reg, e);
+        const float rad = deg * (3.14159265f / 180.0f);
+        w.gravity().regime = GravityRegime::Custom;
+        w.gravity().global =
+            vec3{9.81f * std::sin(rad), 0.0f, -9.81f * std::cos(rad)};
+        const float startX = reg.get<Transform>(e).pos.x;
+        for (int i = 0; i < 2 * kSimHz; ++i) rigid_body_step(reg, stack, kSimDt);
+        return wrap_delta_f(startX, reg.get<Transform>(e).pos.x, kWorldExtent);
+    };
+
+    CHECK(slide_run(0.25f, 15.0f) < 0.02f);
+    CHECK(slide_run(0.25f, 30.0f) > 1.0f);
+    CHECK(slide_run(0.90f, 30.0f) < 0.02f);
+    CHECK(slide_run(0.90f, 45.0f) > 1.0f);
+}
+
+static void test_loud_failures_rigid_and_stain() {
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    LevelStack stack;
+    const LayerId g = stack.push_layer();
+    Registry reg;
+    const Entity e = reg.create();
+    reg.emplace<Transform>(e, Transform{vec3{nan, 10.0f, 10.0f}, g});
+    reg.emplace<Velocity>(e, Velocity{vec3{nan, 0.0f, 0.0f}});
+    rigid_attach_sphere(reg, e, 0.3f, 5.0f, 0.2f, 0.5f);
+    rigid_body_step(reg, stack, kSimDt);
+    const RigidStats* rs = reg.ctx().find<RigidStats>();
+    CHECK(rs != nullptr && rs->nonFinite == 1u);
+    CHECK(std::isfinite(reg.get<Transform>(e).pos.x) &&
+          std::isfinite(reg.get<Velocity>(e).v.x));
+
+    World w;
+    std::vector<std::uint32_t> dirty;
+    CHECK(stain_splat(w, vec3{nan, 1.0f, 1.0f}, vec3{0.0f, 0.0f, -1.0f}, 2.0f,
+                      4, kStainBlood, 1u, dirty) == -1);
+    CHECK(stain_splat(w, vec3{1.0f, 1.0f, 1.0f}, vec3{0.0f, 0.0f, -1.0f}, -1.0f,
+                      4, kStainBlood, 1u, dirty) == -1);
+    CHECK(stain_splat(w, vec3{1.0f, 1.0f, 1.0f}, vec3{0.0f, 0.0f, -1.0f}, 2.0f,
+                      -3, kStainBlood, 1u, dirty) == -1);
+    CHECK(stain_splat(w, vec3{1.0f, 1.0f, 1.0f}, vec3{0.0f, 0.0f, -1.0f}, 2.0f,
+                      0, kStainBlood, 1u, dirty) == 0);
+}
+
 int main() {
     test_wrap();
     test_los();
@@ -1567,6 +1732,9 @@ int main() {
 
     test_step_up_one_atom();
     test_climb_law();
+    test_six_axis_isotropy();
+    test_rigid_static_friction_slope();
+    test_loud_failures_rigid_and_stain();
     test_stain_layer();
     test_props_all();
     test_surface_all();

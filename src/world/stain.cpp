@@ -1,12 +1,12 @@
-#include "core/rng.h"
 #include "world/stain.h"
-
-#include "world/los.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
+#include "core/rng.h"
 #include "core/wrap.h"
+#include "world/los.h"
 #include "world/subfield.h"
 #include "world/world.h"
 
@@ -50,18 +50,26 @@ std::uint32_t stain_paint(World& w, int gx, int gy, int gz, StainRGB add) {
 std::int32_t stain_splat(World& w, vec3 origin, vec3 bias, float reach,
                          int rays, StainRGB colour, std::uint32_t seed,
                          std::vector<std::uint32_t>& dirty) {
-    if (rays <= 0 || !(reach > 0.0f) || !std::isfinite(reach)) return 0;
-    if (!std::isfinite(origin.x) || !std::isfinite(origin.y) ||
+    if (rays < 0 || !(reach > 0.0f) || !std::isfinite(reach) ||
+        !std::isfinite(origin.x) || !std::isfinite(origin.y) ||
         !std::isfinite(origin.z) || !std::isfinite(bias.x) ||
-        !std::isfinite(bias.y) || !std::isfinite(bias.z))
-        return 0;
-    if (colour.r == 0 && colour.g == 0 && colour.b == 0) return 0;
+        !std::isfinite(bias.y) || !std::isfinite(bias.z)) {
+        std::fprintf(
+            stderr,
+            "[stain] stain_splat: invalid input (rays=%d reach=%.3f "
+            "origin=(%.2f,%.2f,%.2f) bias=(%.2f,%.2f,%.2f)) — rejected\n",
+            rays, static_cast<double>(reach), static_cast<double>(origin.x),
+            static_cast<double>(origin.y), static_cast<double>(origin.z),
+            static_cast<double>(bias.x), static_cast<double>(bias.y),
+            static_cast<double>(bias.z));
+        return -1;
+    }
+    if (rays == 0 || (colour.r == 0 && colour.g == 0 && colour.b == 0)) return 0;
     origin = wrap_pos(origin, kWorldExtent);
     reach = std::min(reach, kWorldExtent);
     std::int32_t painted = 0;
 
     for (int i = 0; i < rays; ++i) {
-        // Uniform direction from two hashes, pulled toward `bias`.
         const std::uint32_t h =
             hash_u32(seed ^ (0x9e3779b9u * static_cast<std::uint32_t>(i + 1)));
         const float z = u01(h) * 2.0f - 1.0f;
@@ -70,7 +78,7 @@ std::int32_t stain_splat(World& w, vec3 origin, vec3 bias, float reach,
         vec3 dir{rxy * std::cos(a), rxy * std::sin(a), z};
         dir += bias;
         const float len = std::sqrt(dot(dir, dir));
-        if (!(len > 1e-4f) || !std::isfinite(len)) continue;
+        if (len <= 1e-4f) continue;
         dir = dir * (1.0f / len);
 
         SubRayHit hit;

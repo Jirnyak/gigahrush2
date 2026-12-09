@@ -46,5 +46,10 @@ bool ensure_directory(const std::string& utf8Dir);
 std::filesystem::path fs_path_from_utf8(const std::string& utf8Path);
 std::FILE* fopen_utf8(const std::string& utf8Path, const char* mode);
 const char* path_origin_name(PathOrigin origin);
+std::string resolve_resource_dir(const char* envVar,
+                                 const char* relSubdir,
+                                 const char* basePathUtf8,
+                                 const char* probeFile = nullptr,
+                                 const char* fallbackDir = nullptr);
 
 }

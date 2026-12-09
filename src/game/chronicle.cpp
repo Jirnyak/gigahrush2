@@ -1,5 +1,6 @@
 #include "game/chronicle.h"
 
+#include <cinttypes>
 #include <cstdio>
 
 #include "core/tick.h"
@@ -32,6 +33,18 @@ void Chronicle::init() {
     head_.assign(kBuckets, kFactNone);
     first_ = 0;
     next_ = 0;
+    macroRing_.assign(kMacroCapacity, MacroEvent{});
+    macroFirst_ = 0;
+    macroNext_ = 0;
+}
+
+bool Chronicle::record_macro_event(const MacroEvent& e) {
+    if (e.kind == MacroEventKind::None) return false;
+    if (macroRing_.empty()) macroRing_.assign(kMacroCapacity, MacroEvent{});
+    const std::uint32_t seq = macroNext_++;
+    if (macroNext_ - macroFirst_ > kMacroCapacity) ++macroFirst_;
+    macroRing_[seq % kMacroCapacity] = e;
+    return true;
 }
 
 bool Chronicle::file(std::uint64_t tick, VerbId kind, NpcHandle subject,
@@ -170,7 +183,7 @@ void write_who(const NpcPool& pool, NpcHandle h, char* buf, std::size_t cap) {
         return;
     }
     if (!pool.handle_owns_row(h)) {
-        std::snprintf(buf, cap, "забытый #%u", static_cast<unsigned>(id));
+        std::snprintf(buf, cap, "забытый #%" PRIu32, id);
         return;
     }
     const char* dead = pool.alive(id) ? "" : " †";
@@ -186,7 +199,21 @@ void write_who(const NpcPool& pool, NpcHandle h, char* buf, std::size_t cap) {
             std::snprintf(buf, cap, "%s (%s)%s", nm, fxName, dead);
         return;
     }
-    std::snprintf(buf, cap, "%s #%u%s", fxName, static_cast<unsigned>(id), dead);
+    std::snprintf(buf, cap, "%s #%" PRIu32 "%s", fxName, id, dead);
+}
+
+const char* macro_kind_tag(MacroEventKind k) {
+    switch (k) {
+        case MacroEventKind::Birth:          return "birth";
+        case MacroEventKind::DeathOldAge:    return "death_age";
+        case MacroEventKind::DeathAccident:  return "death_acc";
+        case MacroEventKind::Marriage:       return "marriage";
+        case MacroEventKind::Migration:      return "migration";
+        case MacroEventKind::LevelMilestone: return "milestone";
+        case MacroEventKind::YearTurned:     return "year_turn";
+        case MacroEventKind::None:           break;
+    }
+    return "none";
 }
 
 } // namespace
@@ -203,19 +230,90 @@ std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
     const char* verb = f.kind < kVerbCount ? kVerbNames[f.kind] : "?";
     int w = 0;
     if (f.object != kInvalidHandle)
-        w = std::snprintf(out, cap, "%s: %s → %s | этаж %d комната %u | %.0f с",
+        w = std::snprintf(out, cap, "%s: %s → %s | этаж %d комната %" PRIu32 " | %.0f с",
                           verb, who, whom, static_cast<int>(f.floor),
-                          static_cast<unsigned>(f.room), ago);
+                          static_cast<std::uint32_t>(f.room), ago);
     else
-        w = std::snprintf(out, cap, "%s: %s | этаж %d комната %u | %.0f с",
+        w = std::snprintf(out, cap, "%s: %s | этаж %d комната %" PRIu32 " | %.0f с",
                           verb, who, static_cast<int>(f.floor),
-                          static_cast<unsigned>(f.room), ago);
+                          static_cast<std::uint32_t>(f.room), ago);
     if (w < 0) {
         out[0] = '\0';
         return 0;
     }
     return static_cast<std::size_t>(w) < cap ? static_cast<std::size_t>(w)
                                              : cap - 1;
+}
+
+std::uint32_t chronicle_macro_ingest(Chronicle& ch, const MacroSim& sim) {
+    const MacroEvent* ev = sim.last_events();
+    const std::uint32_t n = sim.last_event_count();
+    std::uint32_t filed = 0;
+    for (std::uint32_t i = 0; i < n; ++i) {
+        if (ch.record_macro_event(ev[i])) ++filed;
+    }
+    return filed;
+}
+
+std::uint32_t chronicle_macro_recent(const Chronicle& ch, MacroEventKind kind,
+                                     std::uint64_t nowTick,
+                                     std::uint64_t windowTicks,
+                                     const MacroEvent** newest) {
+    if (newest) *newest = nullptr;
+    const bool anyKind = kind == MacroEventKind::None;
+    const std::uint32_t live = ch.macro_live();
+    std::uint32_t count = 0;
+    for (std::uint32_t i = live; i-- > 0u;) {
+        const MacroEvent* e = ch.macro_nth(i);
+        if (e == nullptr) break;
+        if (windowTicks > 0ull && nowTick >= e->simTick &&
+            (nowTick - e->simTick) >= windowTicks)
+            break;
+        if (!anyKind && e->kind != kind) continue;
+        if (newest && *newest == nullptr) *newest = e;
+        ++count;
+    }
+    return count;
+}
+
+std::size_t macro_event_line(const MacroEvent& e, const NpcPool& pool,
+                             char* out, std::size_t cap) {
+    if (out == nullptr || cap == 0u) return 0u;
+    const WorldCalendar cal = calendar_at(e.simTick);
+    const char* tag = macro_kind_tag(e.kind);
+    char subj[80] = {};
+    char obj[80] = {};
+    write_who(pool, e.subject, subj, sizeof(subj));
+    write_who(pool, e.object, obj, sizeof(obj));
+    int w = 0;
+    if (e.kind == MacroEventKind::YearTurned) {
+        w = std::snprintf(out, cap, "[Y%" PRIu32 " S%02" PRIu32 "] %s year=%" PRIu32,
+                          cal.year, static_cast<std::uint32_t>(cal.shiftInYear),
+                          tag, static_cast<std::uint32_t>(e.param));
+    } else if (e.object != kInvalidHandle) {
+        w = std::snprintf(out, cap,
+                          "[Y%" PRIu32 " S%02" PRIu32 "] %s: %s + %s | f=%d",
+                          cal.year, static_cast<std::uint32_t>(cal.shiftInYear),
+                          tag, subj, obj, static_cast<int>(e.floor));
+    } else if (e.kind == MacroEventKind::Migration) {
+        w = std::snprintf(out, cap,
+                          "[Y%" PRIu32 " S%02" PRIu32 "] %s: %s | f=%d->%d",
+                          cal.year, static_cast<std::uint32_t>(cal.shiftInYear),
+                          tag, subj, static_cast<int>(e.auxFloor),
+                          static_cast<int>(e.floor));
+    } else {
+        w = std::snprintf(out, cap,
+                          "[Y%" PRIu32 " S%02" PRIu32 "] %s: %s | f=%d p=%" PRIu32,
+                          cal.year, static_cast<std::uint32_t>(cal.shiftInYear),
+                          tag, subj, static_cast<int>(e.floor),
+                          static_cast<std::uint32_t>(e.param));
+    }
+    if (w < 0) {
+        out[0] = '\0';
+        return 0u;
+    }
+    return static_cast<std::size_t>(w) < cap ? static_cast<std::size_t>(w)
+                                             : cap - 1u;
 }
 
 } // namespace giga::game

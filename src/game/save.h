@@ -39,7 +39,10 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 46u;
+inline constexpr std::uint32_t kSaveVersionPrev = 46u;
+inline constexpr std::uint32_t kSaveVersion = 47u;
+
+std::size_t item_dict_wire_bytes();
 
 std::uint32_t item_table_fingerprint();
 std::uint32_t mob_table_fingerprint();
@@ -134,14 +137,15 @@ inline constexpr std::uint32_t kMaxSnapBytes = 1024u * 1024u * 1024u;
 inline constexpr std::size_t kItemInstanceWire = 2 + 1 + 2 + 4; // строка, род, этаж, объект привязки
 inline constexpr std::size_t kDesireWire = 8 + 4 + 4 + (1 + 2 + 4) + 2 + 1 + 4; // тик, заказчик, исполнитель, цель, сколько, квест, долг
 
-inline constexpr std::size_t save_bytes_for(std::size_t poolBytes = 0,
-                                            std::size_t macroBytes = 0,
-                                            std::size_t factCount = 0,
-                                            std::size_t instanceCount = 0,
-                                            std::size_t desireCount = 0) {
+inline std::size_t save_bytes_for(std::size_t poolBytes = 0,
+                                  std::size_t macroBytes = 0,
+                                  std::size_t factCount = 0,
+                                  std::size_t instanceCount = 0,
+                                  std::size_t desireCount = 0,
+                                  std::size_t itemDictBytes = item_dict_wire_bytes()) {
     return kSaveHeaderWire + kSaveFixedWire + kFactionWire + poolBytes +
            macroBytes + factCount * kFactWire + instanceCount * kItemInstanceWire +
-           desireCount * kDesireWire;
+           desireCount * kDesireWire + itemDictBytes;
 }
 
 struct DebrisRecord {
@@ -307,8 +311,6 @@ std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
 std::size_t spawn_pickup_records(Registry& reg, LayerId layer,
                                  const PickupRecord* recs, std::size_t n);
 
-void restore_room_reps(FloorRooms& rooms, const std::int16_t* reps,
-                       std::size_t n);
 void restore_room_deltas(FloorRooms& rooms, std::span<const RoomDelta> deltas);
 
 inline constexpr std::uint8_t kArrivalCoord = 3;

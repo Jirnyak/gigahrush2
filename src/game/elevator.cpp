@@ -1,58 +1,294 @@
 #include "game/elevator.h"
 
+#include <cmath>
+
+#include "core/tick.h"
+#include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/body_pose.h"
 #include "game/embody.h"
 #include "game/fast_travel.h"
+#include "game/floor_kind.h"
+#include "game/prop_system.h"
 
 namespace giga::game {
 
-RideResult ride_elevator(Registry& reg, NpcPool& pool,
-                         const FloorRegistry& registry, Entity player,
-                         int fromFloor, int dir, std::uint8_t arrivalCoord,
-                         int landHub) {
+namespace {
+
+// 1 мм запас от грани 2 м клетки: больше ULP float32 на 256 м (~3e-5 м), не даёт выпасть в соседа
+inline constexpr float kCabinEdgeMarginM = 1e-3f;
+inline constexpr float kCabinClampHalfM = 0.5f * kCellSize - kCabinEdgeMarginM;
+
+vec3 axis_unit(int axis, float sign) {
+    vec3 v{0.0f, 0.0f, 0.0f};
+    if (axis == 0) v.x = sign;
+    else if (axis == 1) v.y = sign;
+    else v.z = sign;
+    return v;
+}
+
+quat frame_basis_quat(const GravityFrame& f) {
+    const vec3 a = axis_unit(f.tanA, 1.0f);
+    const vec3 up = axis_unit(f.axis, static_cast<float>(f.upSign));
+    const vec3 b = cross(up, a);
+    return quat_from_basis(a, b, up);
+}
+
+bool same_gravity_frame(const GravityFrame& a, const GravityFrame& b) {
+    return a.axis == b.axis && a.upSign == b.upSign &&
+           a.tanA == b.tanA && a.tanB == b.tanB;
+}
+
+vec3 cabin_centre(const CabinCell& c) {
+    return vec3{(static_cast<float>(wrap_macro(c.cx)) + 0.5f) * kCellSize,
+                (static_cast<float>(wrap_macro(c.cy)) + 0.5f) * kCellSize,
+                (static_cast<float>(wrap_macro(c.cz)) + 0.5f) * kCellSize};
+}
+
+float clamp_cabin_coord(float v) {
+    if (v < -kCabinClampHalfM) return -kCabinClampHalfM;
+    if (v > kCabinClampHalfM) return kCabinClampHalfM;
+    return v;
+}
+
+void set_cell_axis(CabinCell& c, int axis, std::uint8_t val) {
+    if (axis == 0) c.cx = val;
+    else if (axis == 1) c.cy = val;
+    else c.cz = val;
+}
+
+} // namespace
+
+std::uint32_t floor_ride_ms(int floor) {
+    static_assert(kFloorRideMs.size() == kFloorClaimCount);
+    for (std::size_t i = 0u; i < kFloorClaimCount; ++i)
+        if (kFloorClaims[i].number == floor) return kFloorRideMs[i];
+    return 0u;
+}
+
+std::uint32_t elevator_ride_ms(int fromFloor, int toFloor) {
+    if (fromFloor == toFloor) return 0u;
+    const int lo = fromFloor < toFloor ? fromFloor : toFloor;
+    const int hi = fromFloor < toFloor ? toFloor : fromFloor;
+    std::uint32_t total = 0u;
+    for (std::size_t i = 0u; i < kFloorClaimCount; ++i) {
+        const int num = kFloorClaims[i].number;
+        if (num == fromFloor) continue;
+        if (num >= lo && num <= hi) total += kFloorRideMs[i];
+    }
+    return total;
+}
+
+std::uint32_t elevator_ride_ticks(int fromFloor, int toFloor) {
+    return ms_to_ticks(elevator_ride_ms(fromFloor, toFloor));
+}
+
+bool in_cabin(const vec3& pos, const CabinCell& cabin) {
+    return cell_of_metres(pos.x) == wrap_macro(cabin.cx) &&
+           cell_of_metres(pos.y) == wrap_macro(cabin.cy) &&
+           cell_of_metres(pos.z) == wrap_macro(cabin.cz);
+}
+
+quat cabin_frame_rotation(const GravityFrame& fromFrame,
+                          const GravityFrame& dstFrame) {
+    if (same_gravity_frame(fromFrame, dstFrame)) return quat{};
+    const quat qFrom = frame_basis_quat(fromFrame);
+    const quat qDst = frame_basis_quat(dstFrame);
+    const quat qFromInv{-qFrom.x, -qFrom.y, -qFrom.z, qFrom.w};
+    return quat_normalize(quat_mul(qDst, qFromInv));
+}
+
+RideResult ride_elevator_cabin(Registry& reg, NpcPool& pool,
+                               const FloorRegistry& registry,
+                               int fromFloor, int dstFloor,
+                               CabinCell fromCabin, CabinCell dstCabin,
+                               const GravityFrame& fromFrame,
+                               const GravityFrame& dstFrame,
+                               Entity* outMovedBodies,
+                               std::uint32_t outMovedCap,
+                               std::uint32_t* outMovedWritten) {
     RideResult r;
-    r.player = player;
     r.floor = fromFloor;
-    if (auto* tr = reg.try_get<Transform>(player)) r.layer = tr->layer;
+    if (outMovedWritten) *outMovedWritten = 0u;
 
-    // Resolve the destination FIRST, before touching the player, so a blocked
-    // ride leaves no half-folded state.
-    const int dstFloor = fromFloor + dir;
+    const LayerId fromLayer = registry.layer_at(fromFloor);
     const LayerId dstLayer = registry.layer_at(dstFloor);
-    if (dstLayer == kInvalidLayer) return r; // no such loaded floor -> no-op
+    r.layer = fromLayer;
+    if (dstFloor == fromFloor) return r;
+    if (fromLayer == kInvalidLayer || dstLayer == kInvalidLayer) return r;
+    if (fromLayer == dstLayer) return r;
 
-    // Recover the alife record behind this body; refuse if it isn't embodied.
-    NpcRef npcRef{};
-    if (auto* ref = reg.try_get<NpcRef>(player)) npcRef = *ref;
-    const NpcId id = npcRef.id;
-    if (id == kInvalidNpc) return r;
-    // Протухшая ссылка (слот записи переиздан) — не поездка: тело вселилось бы
-    // в чужую запись. И без положения ехать нечему.
-    if (!npc_ref_current(pool, npcRef) || !reg.all_of<Transform>(player))
-        return r;
+    const vec3 fromCentre = cabin_centre(fromCabin);
+    const vec3 dstCentre = cabin_centre(dstCabin);
+    const bool sameFrame = same_gravity_frame(fromFrame, dstFrame);
+    const quat qDelta = cabin_frame_rotation(fromFrame, dstFrame);
 
-    Transform& tr = reg.get<Transform>(player);
-    // Клетка записи — из живого положения (тем же правилом, что fold_back),
-    // координата вдоль шахты — этаж прибытия.
-    pool.cx(id) = cell_of_body(tr.pos.x);
-    pool.cy(id) = cell_of_body(tr.pos.y);
-    pool.cz(id) = arrivalCoord;
-    if (landHub >= 0 && landHub < kFastHubsPerFloor)
-        fast_hub_cell(landHub, pool.cx(id), pool.cy(id));
-    pool.set_floor(id, static_cast<std::int16_t>(dstFloor));
+    // Мировой якорь связи (jl.b == null) держит геометрию покинутого этажа — рвём до переноса
+    for (;;) {
+        Entity staleLinks[32];
+        std::uint32_t staleN = 0u;
+        for (auto link : reg.view<const JointLink>()) {
+            const JointLink& jl = reg.get<const JointLink>(link);
+            if (jl.b != entt::null || !reg.valid(jl.a)) continue;
+            const Transform* tr = reg.try_get<const Transform>(jl.a);
+            if (!tr || tr->layer != fromLayer || !in_cabin(tr->pos, fromCabin))
+                continue;
+            staleLinks[staleN++] = link;
+            if (staleN == 32u) break;
+        }
+        for (std::uint32_t i = 0u; i < staleN; ++i)
+            if (reg.valid(staleLinks[i])) reg.destroy(staleLinks[i]);
+        if (staleN < 32u) break;
+    }
 
-    tr.pos = embody_cell_centre(pool, id);
-    tr.layer = dstLayer;
-    // Привязанное к геометрии покинутого этажа с телом не едет: скорость и
-    // отчёт об ударе — про тот мир.
-    if (auto* v = reg.try_get<Velocity>(player)) *v = Velocity{};
-    reg.remove<Impact>(player);
+    std::uint32_t written = 0u;
+    auto map_point = [&](const vec3& pos, bool clampLocal) -> vec3 {
+        vec3 local = wrap_delta3(fromCentre, pos, kWorldExtent);
+        if (clampLocal) {
+            local.x = clamp_cabin_coord(local.x);
+            local.y = clamp_cabin_coord(local.y);
+            local.z = clamp_cabin_coord(local.z);
+        }
+        const vec3 rotated = sameFrame ? local : quat_rotate(qDelta, local);
+        return wrap_pos(dstCentre + rotated, kWorldExtent);
+    };
 
-    r.player = player;
+    auto transfer_entity = [&](Entity e, bool clampLocal) {
+        Transform& tr = reg.get<Transform>(e);
+        tr.pos = map_point(tr.pos, clampLocal);
+        tr.layer = dstLayer;
+
+        if (Velocity* v = reg.try_get<Velocity>(e)) *v = Velocity{};
+        if (RigidBody* rb = reg.try_get<RigidBody>(e)) {
+            rb->w = vec3{0.0f, 0.0f, 0.0f};
+            rb->asleep = false;
+            rb->touchedTick = false;
+            rb->sleepTicks = 0u;
+            if (!sameFrame) rb->q = quat_normalize(quat_mul(qDelta, rb->q));
+        }
+        if (!sameFrame) {
+            if (PropMesh* pm = reg.try_get<PropMesh>(e))
+                pm->q = quat_normalize(quat_mul(qDelta, pm->q));
+            if (fromFrame.axis != dstFrame.axis) {
+                if (AABB* ab = reg.try_get<AABB>(e)) {
+                    const vec3 rh = quat_rotate(qDelta, ab->half);
+                    ab->half = vec3{std::fabs(rh.x), std::fabs(rh.y),
+                                    std::fabs(rh.z)};
+                }
+            }
+        }
+        if (GravityAffected* ga = reg.try_get<GravityAffected>(e))
+            ga->grounded = false;
+        if (BodyParts* bp = reg.try_get<BodyParts>(e)) {
+            for (std::uint8_t i = 0u; i < bp->count; ++i) {
+                bp->part[i].pos = map_point(bp->part[i].pos, false);
+                if (!sameFrame)
+                    bp->part[i].q =
+                        quat_normalize(quat_mul(qDelta, bp->part[i].q));
+            }
+        }
+        reg.remove<Impact>(e);
+
+        if (const NpcRef* ref = reg.try_get<const NpcRef>(e)) {
+            if (npc_ref_current(pool, *ref)) {
+                pool.cx(ref->id) = cell_of_body(tr.pos.x);
+                pool.cy(ref->id) = cell_of_body(tr.pos.y);
+                pool.cz(ref->id) = cell_of_body(tr.pos.z);
+                pool.set_floor(ref->id, static_cast<std::int16_t>(dstFloor));
+            }
+            ++r.movedBodies;
+            if (outMovedBodies && written < outMovedCap)
+                outMovedBodies[written++] = e;
+        } else {
+            ++r.movedOther;
+        }
+        ++r.movedTotal;
+    };
+
+    for (auto e : reg.view<Transform>()) {
+        if (reg.all_of<StaticPropTag>(e)) continue;
+        if (reg.any_of<CarriedBy, BodySegment>(e)) continue;
+        const Transform& tr = reg.get<const Transform>(e);
+        if (tr.layer != fromLayer) continue;
+        if (!in_cabin(tr.pos, fromCabin)) continue;
+        transfer_entity(e, true);
+    }
+
+    for (auto e : reg.view<const CarriedBy, Transform>()) {
+        if (reg.all_of<StaticPropTag>(e)) continue;
+        const Transform& tr = reg.get<const Transform>(e);
+        if (tr.layer != fromLayer) continue;
+        const CarriedBy& cb = reg.get<const CarriedBy>(e);
+        bool follow = false;
+        if (cb.carrier != entt::null && reg.valid(cb.carrier)) {
+            const Transform* ct = reg.try_get<const Transform>(cb.carrier);
+            follow = ct != nullptr && ct->layer == dstLayer;
+        } else {
+            follow = in_cabin(tr.pos, fromCabin);
+        }
+        if (follow) transfer_entity(e, false);
+    }
+
+    for (auto e : reg.view<const BodySegment, Transform>()) {
+        if (reg.all_of<StaticPropTag>(e)) continue;
+        const Transform& tr = reg.get<const Transform>(e);
+        if (tr.layer != fromLayer) continue;
+        const BodySegment& bs = reg.get<const BodySegment>(e);
+        if (bs.root == entt::null || !reg.valid(bs.root)) continue;
+        const Transform* rt = reg.try_get<const Transform>(bs.root);
+        if (rt != nullptr && rt->layer == dstLayer) transfer_entity(e, false);
+    }
+
+    if (outMovedWritten) *outMovedWritten = written;
     r.layer = dstLayer;
     r.floor = dstFloor;
     r.moved = true;
     return r;
+}
+
+RideResult ride_elevator(Registry& reg, NpcPool& pool,
+                         const FloorRegistry& registry, Entity rider,
+                         int fromFloor, int dir, std::uint8_t arrivalCoord,
+                         int landHub, const GravityFrame& fromFrame,
+                         const GravityFrame& dstFrame,
+                         Entity* outMovedBodies, std::uint32_t outMovedCap,
+                         std::uint32_t* outMovedWritten) {
+    RideResult r;
+    r.player = rider;
+    r.floor = fromFloor;
+    if (outMovedWritten) *outMovedWritten = 0u;
+    if (rider == entt::null || !reg.valid(rider)) return r;
+    const Transform* tr = reg.try_get<const Transform>(rider);
+    if (!tr) return r;
+    r.layer = tr->layer;
+
+    if (const NpcRef* ref = reg.try_get<const NpcRef>(rider)) {
+        if (ref->id == kInvalidNpc || !npc_ref_current(pool, *ref)) return r;
+    }
+
+    const int dstFloor = fromFloor + dir;
+    if (registry.layer_at(dstFloor) == kInvalidLayer) return r;
+
+    const CabinCell fromCabin{
+        cell_of_body(tr->pos.x),
+        cell_of_body(tr->pos.y),
+        cell_of_body(tr->pos.z),
+    };
+    CabinCell dstCabin = fromCabin;
+    set_cell_axis(dstCabin, dstFrame.axis, arrivalCoord);
+    if (landHub >= 0 && landHub < kFastHubsPerFloor) {
+        std::uint8_t hx = 0u, hy = 0u;
+        fast_hub_cell(landHub, hx, hy);
+        set_cell_axis(dstCabin, dstFrame.tanA, hx);
+        set_cell_axis(dstCabin, dstFrame.tanB, hy);
+    }
+
+    RideResult out = ride_elevator_cabin(reg, pool, registry, fromFloor,
+                                         dstFloor, fromCabin, dstCabin,
+                                         fromFrame, dstFrame, outMovedBodies,
+                                         outMovedCap, outMovedWritten);
+    out.player = rider;
+    return out;
 }
 
 } // namespace giga::game

@@ -65,10 +65,6 @@ struct alignas(16) GridPush {
     uint32_t dynBucketSlots = 0; // слотов на бакет (= kDynBucketSlots)
 };
 static_assert(sizeof(GridPush) == 64, "GridPush layout must be 64 bytes");
-#if defined(_MSC_VER)
-#pragma warning(push)
-#pragma warning(disable : 4324)
-#endif
 
 class GpuLightGrid {
 public:

@@ -158,6 +158,7 @@ float group_dist2(const MaskGroup& g, const vec3& pos) {
 void door_declare(Doors& doors, const FloorRooms& rooms,
                   const std::vector<Doorway>& ways, const LiftEntrances& lifts) {
     doors.list.clear();
+    doors.locks.clear();
     for (auto& l : doors.lift) l = kNoPortal;
     auto hermetic_side = [&](int cx, int cy, int cz) {
         const RoomId rid = room_at(rooms, cx, cy, cz);
@@ -216,6 +217,7 @@ void door_declare(Doors& doors, const FloorRooms& rooms,
             static_cast<std::uint8_t>(wrap_macro(e.h)), /*h=*/1, kMatDoorSteel,
             /*mechanism=*/1, shaftWall));
     }
+    doors.locks.assign(doors.list.size(), DoorLock{});
     rebuild_door_bins(doors);
 }
 
@@ -308,12 +310,31 @@ void clear_group(World& w, const MaskGroup& g,
 
 } // namespace
 
+DoorLock door_lock(const Doors& doors, std::uint32_t id) {
+    if (id >= doors.locks.size()) return DoorLock{};
+    return doors.locks[id];
+}
+
+void door_set_lock(Doors& doors, std::uint32_t id, CondId cond, ItemId item) {
+    if (id >= doors.list.size()) return;
+    if (doors.locks.size() < doors.list.size())
+        doors.locks.resize(doors.list.size(), DoorLock{});
+    doors.locks[id] = DoorLock{cond, item};
+}
+
+bool door_can_open(const Doors& doors, std::uint32_t id, Entity actor,
+                   const LockGate& gate) {
+    if (id >= doors.list.size() || doors.list[id].mechanism) return false;
+    const DoorLock lk = door_lock(doors, id);
+    return gate.allows(actor, lk.cond, lk.item);
+}
+
 std::uint32_t door_query_near(const Doors& doors, const vec3& pos) {
     std::uint32_t best = kNoPortal;
     float bestD2 = kDoorReachM * kDoorReachM;
     for_each_door_candidate(doors, pos, [&](std::uint32_t i) {
         const MaskGroup& g = doors.list[i];
-        if (g.mechanism) return; // створкой владеет машина, не актор
+        if (g.mechanism) return;
         const float d2 = group_dist2(g, pos);
         if (d2 < bestD2) {
             bestD2 = d2;
@@ -324,12 +345,14 @@ std::uint32_t door_query_near(const Doors& doors, const vec3& pos) {
 }
 
 std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
-                                     const vec3& pos) {
+                                     const vec3& pos, Entity actor,
+                                     const LockGate& gate) {
     std::uint32_t best = kNoPortal;
     float bestD2 = kDoorReachM * kDoorReachM;
     for_each_door_candidate(doors, pos, [&](std::uint32_t i) {
         const MaskGroup& g = doors.list[i];
         if (g.mechanism) return;
+        if (!door_can_open(doors, i, actor, gate)) return;
         const float d2 = group_dist2(g, pos);
         if (d2 < bestD2 && door_closed(w, g)) {
             bestD2 = d2;
@@ -339,26 +362,58 @@ std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
     return best;
 }
 
-bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
-                    const Registry& reg, LayerId layer,
-                    std::vector<std::uint32_t>& dirty) {
+std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
+                                     const vec3& pos) {
+    return door_query_near_closed(w, doors, pos, entt::null, LockGate{});
+}
+
+bool door_try_open_at(World& w, const Doors& doors, std::uint32_t id,
+                      Entity actor, const LockGate& gate,
+                      std::vector<std::uint32_t>& dirty) {
+    if (!door_can_open(doors, id, actor, gate)) return false;
+    clear_group(w, doors.list[id], dirty);
+    return true;
+}
+
+bool door_try_toggle_at(World& w, Doors& doors, std::uint32_t id,
+                        const Registry& reg, LayerId layer, Entity actor,
+                        const LockGate& gate,
+                        std::vector<std::uint32_t>& dirty) {
     if (id >= doors.list.size()) return false;
     const MaskGroup& g = doors.list[id];
     if (g.mechanism) return false;
     if (door_closed(w, g)) {
+        if (!door_can_open(doors, id, actor, gate)) return false;
         clear_group(w, g, dirty);
         return true;
     }
-    if (body_in_portal(g, reg, layer)) return false; // не замуровываем
+    if (body_in_portal(g, reg, layer)) return false;
     stamp_group(w, g, dirty);
     return true;
+}
+
+std::uint32_t door_try_toggle_near(World& w, Doors& doors, const Registry& reg,
+                                   LayerId layer, const vec3& pos, Entity actor,
+                                   const LockGate& gate,
+                                   std::vector<std::uint32_t>& dirty) {
+    const std::uint32_t id = door_query_near(doors, pos);
+    return door_try_toggle_at(w, doors, id, reg, layer, actor, gate, dirty)
+               ? id
+               : kNoPortal;
+}
+
+bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
+                    const Registry& reg, LayerId layer,
+                    std::vector<std::uint32_t>& dirty) {
+    return door_try_toggle_at(w, doors, id, reg, layer, entt::null, LockGate{},
+                              dirty);
 }
 
 std::uint32_t door_toggle_near(World& w, Doors& doors, const Registry& reg,
                                LayerId layer, const vec3& pos,
                                std::vector<std::uint32_t>& dirty) {
-    const std::uint32_t id = door_query_near(doors, pos);
-    return door_toggle_at(w, doors, id, reg, layer, dirty) ? id : kNoPortal;
+    return door_try_toggle_near(w, doors, reg, layer, pos, entt::null,
+                                LockGate{}, dirty);
 }
 
 bool door_close(World& w, const MaskGroup& g, const Registry& reg,

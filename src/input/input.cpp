@@ -26,6 +26,7 @@ InputState::~InputState() {
 
 InputState::InputState(InputState&& o) noexcept
     : mouselook_(o.mouselook_),
+      pinned_(o.pinned_),
       mouseDx_(o.mouseDx_),
       mouseDy_(o.mouseDy_),
       sensitivity_(o.sensitivity_),
@@ -42,6 +43,7 @@ InputState& InputState::operator=(InputState&& o) noexcept {
     if (this != &o) {
         if (gamepad_) SDL_CloseGamepad(gamepad_);
         mouselook_ = o.mouselook_;
+        pinned_ = o.pinned_;
         mouseDx_ = o.mouseDx_;
         mouseDy_ = o.mouseDy_;
         sensitivity_ = o.sensitivity_;
@@ -69,17 +71,17 @@ void InputState::handle_event(const SDL_Event& e) {
         }
         break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-        if (mouselook_ && e.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH)
+        if (mouselook_ && !pinned_ && e.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH)
             jumpEdge_ = true;
         break;
     case SDL_EVENT_MOUSE_MOTION:
-        if (mouselook_) {
+        if (mouselook_ && !pinned_) {
             mouseDx_ += e.motion.xrel;
             mouseDy_ += e.motion.yrel;
         }
         break;
     case SDL_EVENT_KEY_DOWN:
-        if (mouselook_ && !e.key.repeat) {
+        if (mouselook_ && !pinned_ && !e.key.repeat && binds_.jump != 0) {
             if (static_cast<std::uint16_t>(e.key.scancode) == binds_.jump)
                 jumpEdge_ = true;
         }
@@ -138,23 +140,26 @@ game::PlayerCommand InputState::build_command(Registry& reg, Entity avatar,
         cmd.yaw -= mouseDx_ * sensitivity_ + pad.yawDelta;
         cmd.pitch -= mouseDy_ * sensitivity_ + pad.pitchDelta;
 
-        const bool* ks = SDL_GetKeyboardState(nullptr);
+        int numKeys = 0;
+        const bool* ks = SDL_GetKeyboardState(&numKeys);
+        auto held = [ks, numKeys](std::uint16_t sc) -> bool {
+            return ks != nullptr && sc != 0 && static_cast<int>(sc) < numKeys && ks[sc];
+        };
         float fwd = pad.wishDir.x, right = pad.wishDir.y, up = pad.wishDir.z;
-        if (ks[binds_.fwd]) fwd += 1.0f;
-        if (ks[binds_.back]) fwd -= 1.0f;
-        if (ks[binds_.right]) right += 1.0f;
-        if (ks[binds_.left]) right -= 1.0f;
+        if (held(binds_.fwd)) fwd += 1.0f;
+        if (held(binds_.back)) fwd -= 1.0f;
+        if (held(binds_.right)) right += 1.0f;
+        if (held(binds_.left)) right -= 1.0f;
         if (willFly) {
-            if (ks[binds_.up] || ks[binds_.jump]) up += 1.0f;
-            if (ks[binds_.down] || ks[binds_.downAlt]) up -= 1.0f;
+            if (held(binds_.up) || held(binds_.jump)) up += 1.0f;
+            if (held(binds_.down) || held(binds_.downAlt)) up -= 1.0f;
         }
         cmd.wishDir = vec3{std::clamp(fwd, -1.0f, 1.0f),
                            std::clamp(right, -1.0f, 1.0f),
                            std::clamp(up, -1.0f, 1.0f)};
 
         if (jumpEdge_) cmd.buttons |= game::bit(game::Button::Jump);
-        // Бег — держимый замысел, не фронт: бит стоит, пока клавиша нажата.
-        if (ks[binds_.run]) cmd.buttons |= game::bit(game::Button::Run);
+        if (held(binds_.run)) cmd.buttons |= game::bit(game::Button::Run);
     }
 
     return cmd;

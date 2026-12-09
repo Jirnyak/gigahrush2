@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-#include "game/guide.h"
+#include "game/body_const.h"
 #include "game/room.h"
 
 namespace giga::game {

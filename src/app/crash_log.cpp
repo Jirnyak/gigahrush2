@@ -57,14 +57,27 @@ CrashPathSlot g_pathSlots[2]{};
 std::atomic<int> g_activePathSlot{0};
 std::atomic_flag g_pathWriteLock = ATOMIC_FLAG_INIT;
 
-// Static BSS buffer avoids an 8 KB stack frame inside stack-overflow handlers.
-char g_reportBuf[8192]{};
+// Static BSS buffer avoids a 16 KB stack frame inside stack-overflow handlers.
+char g_reportBuf[16384]{};
 
-CrashBuildInfo g_buildInfo{};
+char g_buildVersion[64] = "gigahrush2";
+char g_buildKind[32] = "unknown";
+char g_buildDate[32] = "?";
+char g_buildTime[32] = "?";
 std::atomic<int> g_ctxFloor{0};
 std::atomic<std::uint64_t> g_ctxTick{0};
 std::atomic<int> g_ctxSlot{1};
 std::atomic<const char*> g_ctxPhase{"startup"};
+
+constexpr std::size_t kCrumbCap = 32;
+struct CrashCrumb {
+    std::atomic<std::uint32_t> state{0};
+    std::uint64_t tick = 0;
+    char tag[24]{};
+    char msg[96]{};
+};
+CrashCrumb g_crumbs[kCrumbCap]{};
+std::atomic<std::uint32_t> g_crumbSeq{0};
 
 char g_gpuName[128]{};
 std::uint32_t g_gpuDriverVer = 0;
@@ -95,7 +108,7 @@ using WinSigHandler = void (*)(int);
 WinSigHandler g_prevAbrt = nullptr;
 #else
 constexpr std::size_t kAltStackBytes = 65536;
-alignas(16) unsigned char g_altStack[kAltStackBytes]{};
+alignas(16) std::uint8_t g_altStack[kAltStackBytes]{};
 stack_t g_prevAltStack{};
 bool g_altStackInstalled = false;
 
@@ -158,18 +171,18 @@ struct SafeBuf {
         }
     }
 
-    void dec2(unsigned v) {
+    void dec2(std::uint32_t v) {
         put(static_cast<char>('0' + ((v / 10u) % 10u)));
         put(static_cast<char>('0' + (v % 10u)));
     }
 
-    void dec3(unsigned v) {
+    void dec3(std::uint32_t v) {
         put(static_cast<char>('0' + ((v / 100u) % 10u)));
         put(static_cast<char>('0' + ((v / 10u) % 10u)));
         put(static_cast<char>('0' + (v % 10u)));
     }
 
-    void dec4(unsigned v) {
+    void dec4(std::uint32_t v) {
         put(static_cast<char>('0' + ((v / 1000u) % 10u)));
         put(static_cast<char>('0' + ((v / 100u) % 10u)));
         put(static_cast<char>('0' + ((v / 10u) % 10u)));
@@ -218,7 +231,7 @@ std::uint64_t current_tid_safe() {
 #endif
 }
 
-void sleep_ms_safe(unsigned ms) {
+void sleep_ms_safe(std::uint32_t ms) {
 #ifdef _WIN32
     Sleep(static_cast<DWORD>(ms));
 #else
@@ -358,13 +371,13 @@ void store_crash_path(const char* pathUtf8) {
 void write_common_header(SafeBuf& b) {
     b.str("=== GIGAHRUSH 2 CRASH REPORT ===\n");
     b.str("build: ");
-    b.str(g_buildInfo.version ? g_buildInfo.version : "gigahrush2");
+    b.str(g_buildVersion[0] ? g_buildVersion : "gigahrush2");
     b.str(" (");
-    b.str(g_buildInfo.buildKind ? g_buildInfo.buildKind : "unknown");
+    b.str(g_buildKind[0] ? g_buildKind : "unknown");
     b.str(") compiled ");
-    b.str(g_buildInfo.buildDate ? g_buildInfo.buildDate : "?");
+    b.str(g_buildDate[0] ? g_buildDate : "?");
     b.put(' ');
-    b.str(g_buildInfo.buildTime ? g_buildInfo.buildTime : "?");
+    b.str(g_buildTime[0] ? g_buildTime : "?");
 #ifdef _WIN32
 #if defined(_M_X64)
     b.str(" [Windows x64]\n");
@@ -402,6 +415,43 @@ void write_common_header(SafeBuf& b) {
         b.hex32(g_gpuDriverVer);
         b.str(" api=");
         b.hex32(g_gpuApiVer);
+        b.put('\n');
+    }
+}
+
+void append_breadcrumbs(SafeBuf& b) {
+    struct CrumbRef {
+        std::uint32_t seq;
+        std::uint32_t idx;
+    };
+    CrumbRef order[kCrumbCap]{};
+    std::size_t count = 0;
+    for (std::uint32_t i = 0; i < static_cast<std::uint32_t>(kCrumbCap); ++i) {
+        const std::uint32_t st = g_crumbs[i].state.load(std::memory_order_acquire);
+        if (st == 0u || (st & 1u) != 0u) continue;
+        order[count++] = CrumbRef{st >> 1, i};
+    }
+    if (count == 0) return;
+    for (std::size_t i = 1; i < count; ++i) {
+        const CrumbRef key = order[i];
+        std::size_t j = i;
+        while (j > 0 && order[j - 1].seq > key.seq) {
+            order[j] = order[j - 1];
+            --j;
+        }
+        order[j] = key;
+    }
+    b.str("breadcrumbs:\n");
+    for (std::size_t i = 0; i < count; ++i) {
+        const CrashCrumb& c = g_crumbs[order[i].idx];
+        const std::uint32_t st = c.state.load(std::memory_order_acquire);
+        if ((st & 1u) != 0u || (st >> 1) != order[i].seq) continue;
+        b.str("  [t=");
+        b.u64(c.tick);
+        b.str("] ");
+        b.str(c.tag);
+        b.str(": ");
+        b.str(c.msg);
         b.put('\n');
     }
 }
@@ -489,18 +539,18 @@ void append_win_time(SafeBuf& b) {
     b.put('\n');
 }
 
-void append_win_backtrace(SafeBuf& b, ULONG skipFrames) {
+void append_win_backtrace(SafeBuf& b, ULONG skipFrames, USHORT maxFrames = 48u) {
     void* frames[48]{};
+    const USHORT cap = maxFrames < 48u ? maxFrames : static_cast<USHORT>(48u);
     const USHORT captured = CaptureStackBackTrace(
-        skipFrames, static_cast<ULONG>(sizeof frames / sizeof frames[0]),
-        frames, nullptr);
+        skipFrames, static_cast<ULONG>(cap), frames, nullptr);
     b.str("stack_frames: ");
     b.u64(captured);
     b.put('\n');
     for (USHORT i = 0; i < captured; ++i) {
         const std::uintptr_t addr = reinterpret_cast<std::uintptr_t>(frames[i]);
         b.str("  #");
-        b.dec2(i);
+        b.dec2(static_cast<std::uint32_t>(i));
         b.put(' ');
         b.hex64(static_cast<std::uint64_t>(addr));
         append_win_module_offset(b, addr);
@@ -642,9 +692,14 @@ LONG WINAPI win_exception_filter(EXCEPTION_POINTERS* ep) {
         b.put('\n');
     }
 
-    append_win_backtrace(b, 0);
+    const bool stackOverflow =
+        ep && ep->ExceptionRecord &&
+        ep->ExceptionRecord->ExceptionCode == EXCEPTION_STACK_OVERFLOW;
+    append_win_backtrace(b, 0, stackOverflow ? 16u : 48u);
+    append_breadcrumbs(b);
     write_win_report(b.data, b.len);
-    write_win_minidump(ep);
+    // MiniDumpWriteDump on an exhausted stack can re-fault inside dbghelp; text report is already flushed.
+    if (!stackOverflow) write_win_minidump(ep);
     end_crash_report();
 
     if (g_prevFilter) return g_prevFilter(ep);
@@ -666,6 +721,7 @@ void win_abort_handler(int sig) {
     b.i64(sig);
     b.str(")\n");
     append_win_backtrace(b, 1);
+    append_breadcrumbs(b);
     write_win_report(b.data, b.len);
     write_win_minidump(nullptr);
     end_crash_report();
@@ -774,13 +830,15 @@ void posix_signal_handler(int sig, siginfo_t* info, void* /*uctx*/) {
             const std::uintptr_t addr =
                 reinterpret_cast<std::uintptr_t>(frames[i]);
             b.str("  #");
-            b.dec2(static_cast<unsigned>(i));
+            b.dec2(static_cast<std::uint32_t>(i));
             b.put(' ');
             b.hex64(static_cast<std::uint64_t>(addr));
             b.put('\n');
         }
+        append_breadcrumbs(b);
         write_posix_report(b.data, b.len, frames, nFrames, 0);
 #else
+        append_breadcrumbs(b);
         write_posix_report(b.data, b.len, nullptr, 0, 0);
 #endif
         end_crash_report();
@@ -793,7 +851,7 @@ void posix_signal_handler(int sig, siginfo_t* info, void* /*uctx*/) {
     sigset_t unblk;
     sigemptyset(&unblk);
     sigaddset(&unblk, sig);
-    sigprocmask(SIG_UNBLOCK, &unblk, nullptr);
+    pthread_sigmask(SIG_UNBLOCK, &unblk, nullptr);
     raise(sig);
 }
 
@@ -812,6 +870,7 @@ void write_reason_report(const char* kind, const char* reason, int skipFrames) {
     b.put('\n');
 #ifdef _WIN32
     append_win_backtrace(b, static_cast<ULONG>(skipFrames));
+    append_breadcrumbs(b);
     write_win_report(b.data, b.len);
     write_win_minidump(nullptr);
 #else
@@ -825,13 +884,15 @@ void write_reason_report(const char* kind, const char* reason, int skipFrames) {
     for (int i = skipFrames; i < nFrames; ++i) {
         const std::uintptr_t addr = reinterpret_cast<std::uintptr_t>(frames[i]);
         b.str("  #");
-        b.dec2(static_cast<unsigned>(i - skipFrames));
+        b.dec2(static_cast<std::uint32_t>(i - skipFrames));
         b.put(' ');
         b.hex64(static_cast<std::uint64_t>(addr));
         b.put('\n');
     }
+    append_breadcrumbs(b);
     write_posix_report(b.data, b.len, frames, nFrames, skipFrames);
 #else
+    append_breadcrumbs(b);
     write_posix_report(b.data, b.len, nullptr, 0, skipFrames);
 #endif
 #endif
@@ -853,10 +914,19 @@ void write_reason_report(const char* kind, const char* reason, int skipFrames) {
 
 void crash_log_install(const char* crashLogPathUtf8,
                        const CrashBuildInfo& build) {
-    g_buildInfo = build;
+    copy_cstr_bounded(g_buildVersion, sizeof g_buildVersion,
+                      build.version ? build.version : "gigahrush2");
+    copy_cstr_bounded(g_buildKind, sizeof g_buildKind,
+                      build.buildKind ? build.buildKind : "unknown");
+    copy_cstr_bounded(g_buildDate, sizeof g_buildDate,
+                      build.buildDate ? build.buildDate : "?");
+    copy_cstr_bounded(g_buildTime, sizeof g_buildTime,
+                      build.buildTime ? build.buildTime : "?");
     store_crash_path(crashLogPathUtf8);
 
     if (g_installed.exchange(true, std::memory_order_acq_rel)) return;
+    g_crumbSeq.store(0u, std::memory_order_relaxed);
+    for (CrashCrumb& c : g_crumbs) c.state.store(0u, std::memory_order_relaxed);
     g_inCrash.store(0, std::memory_order_release);
     g_crashTid.store(0, std::memory_order_release);
     g_crashDone.store(false, std::memory_order_release);
@@ -927,6 +997,16 @@ void crash_log_set_gpu(const char* deviceName,
     g_gpuDriverVer = driverVersion;
     g_gpuApiVer = apiVersion;
     g_hasGpu.store(true, std::memory_order_release);
+}
+
+void crash_log_breadcrumb(const char* tag, const char* msg) {
+    const std::uint32_t seq = g_crumbSeq.fetch_add(1u, std::memory_order_relaxed) & 0x3FFFFFFFu;
+    CrashCrumb& c = g_crumbs[seq % kCrumbCap];
+    c.state.store((seq << 1) | 1u, std::memory_order_release);
+    c.tick = g_ctxTick.load(std::memory_order_relaxed);
+    copy_cstr_bounded(c.tag, sizeof c.tag, tag ? tag : "");
+    copy_cstr_bounded(c.msg, sizeof c.msg, msg ? msg : "");
+    c.state.store((seq + 1u) << 1, std::memory_order_release);
 }
 
 void crash_log_write_fatal(const char* reason) {

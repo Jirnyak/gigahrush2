@@ -21,8 +21,9 @@ NpcId seed_floor_population(NpcPool& pool, int floor, std::uint32_t n,
 
 void give_sheet(NpcPool& pool, NpcId id, const RpgStats& sheet);
 
-// Deterministic stature (mm) for an age, matching the reference's rule: children
-// scale up with age, adults settle around ~1.8 m with per-record variation.
+void assign_npc_name(NpcPool& pool, NpcId id, std::uint32_t r,
+                     const char* inheritSurname = nullptr);
+
 std::uint16_t height_for_age(std::uint8_t age, std::uint32_t jitter);
 
 } // namespace giga::game

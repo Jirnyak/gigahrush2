@@ -3,9 +3,9 @@
 
 РЕЕСТР ЭТАЖЕЙ (core-closure §00, шаг Э1; CANON S35 п.2 — строка реестра вместо правок ядра).
 
-data/floors.csv — строка «этаж N → модуль M»: `number`, `module`, `start`, `note`.
-  `module` — папка src/game/floors/<module>/ с манифестом <module>.h; строка ничего не
-  параметризует — только ставит модуль на номер; модуль — на одном этаже. `start` = 1 ровно у одной строки — этаж старта новой игры.
+data/floors.csv — строка «этаж N → модуль M»: `number`, `module`, `start`, `ride_ms`, `note`.
+  `module` — папка src/game/floors/<module>/ с манифестом <module>.h; `ride_ms` — время перегона
+  лифта по шахте этого этажа в мс (физический вывод в `note`). `start` = 1 ровно у одной строки — этаж старта новой игры.
 
 Перечисление FloorKind — модули в порядке первого упоминания (дописывать строки в конец:
 номер вида едет в ключ файла этажа). Манифест обязан объявить
@@ -29,7 +29,7 @@ FLOORS_CSV = os.path.join(REPO, "data", "floors.csv")
 FLOORS_DIR = os.path.join(REPO, "src", "game", "floors")
 KIND_H = os.path.join(REPO, "src", "game", "floor_kind.h")
 MODULES_H = os.path.join(REPO, "src", "game", "floor_modules.h")
-EXPECTED_COLS = ["number", "module", "start", "note"]
+EXPECTED_COLS = ["number", "module", "start", "ride_ms", "note"]
 
 
 def die(msg):
@@ -73,11 +73,17 @@ def main():
             die("строка %d: start %r — 0 или 1" % (i, r["start"]))
         if r["start"].strip() == "1":
             starts.append(n)
+        try:
+            ride_ms = int(r["ride_ms"].strip())
+        except ValueError:
+            die("строка %d: ride_ms %r не целое" % (i, r["ride_ms"]))
+        if ride_ms <= 0 or ride_ms > 60000:
+            die("строка %d: ride_ms %d вне диапазона 1..60000 мс" % (i, ride_ms))
         if m in modules:
             die("строка %d: модуль %r уже стоит на этаже — каждый этаж свой модуль (владелец "
                 "2026-11-29); второй этаж того же облика — решение владельца" % (i, m))
         modules.append(m)
-        claims.append((n, m))
+        claims.append((n, m, ride_ms))
     if len(starts) != 1:
         die("start = 1 обязан стоять ровно у одной строки, а стоит у %d" % len(starts))
 
@@ -104,7 +110,9 @@ def main():
 
     kinds = "".join("    %s,\n" % cap(m) for m in modules)
     names = "".join('    "%s",\n' % m for m in modules)
-    claim_rows = "".join('    FloorClaimRow{%d, FloorKind::%s},\n' % (n, cap(m)) for n, m in claims)
+    claim_rows = "".join('    FloorClaimRow{%d, FloorKind::%s},\n' % (n, cap(m))
+                         for n, m, _ in claims)
+    ride_rows = "".join('    %du,\n' % rms for _, _, rms in claims)
     kind_h = (hdr + "#pragma once\n\n#include <array>\n#include <cstddef>\n#include <cstdint>\n\n"
               "namespace giga::game {\n\n"
               "enum class FloorKind : std::uint8_t {\n" + kinds + "    Count,\n};\n\n"
@@ -115,6 +123,8 @@ def main():
               "inline constexpr std::size_t kFloorClaimCount = %d;\n" % len(claims) +
               "inline constexpr std::array<FloorClaimRow, kFloorClaimCount> kFloorClaims = {{\n"
               + claim_rows + "}};\n\n"
+              "inline constexpr std::array<std::uint32_t, kFloorClaimCount> kFloorRideMs = {{\n"
+              + ride_rows + "}};\n\n"
               "inline constexpr int kStartFloorNumber = %d;\n\n" % starts[0] +
               "} // namespace giga::game\n")
 

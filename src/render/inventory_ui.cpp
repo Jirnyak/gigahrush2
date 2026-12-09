@@ -354,11 +354,11 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                     : nullptr;
             if (in != nullptr && in->bound.kind == game::ObjectKind::Room)
                 ImGui::TextColored(kAmber, "№ %u · этаж %d",
-                                   static_cast<unsigned>(game::item_inst(sel.item)),
+                                   static_cast<std::uint32_t>(game::item_inst(sel.item)),
                                    static_cast<int>(in->bound.floor));
             else
                 ImGui::TextColored(kAmber, "№ %u",
-                                   static_cast<unsigned>(game::item_inst(sel.item)));
+                                   static_cast<std::uint32_t>(game::item_inst(sel.item)));
         }
         ImGui::TextColored(kDim, "%u г | %d руб.%s", d.massG, d.value,
                            d.stackMax > 1 ? " | стек" : "");

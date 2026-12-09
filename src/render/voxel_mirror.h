@@ -9,6 +9,7 @@
 
 #include "render/vk_buffer.h"
 #include "render/vk_common.h"
+#include "world/mask.h"
 #include "world/types.h"
 
 namespace giga {
@@ -57,6 +58,25 @@ public:
     static_assert(kBrickCount % 32u == 0,
                   "brick count must pack cleanly into 32-bit summary words");
 
+    static constexpr std::uint16_t kShieldNone = 0xFFFFu;
+    static constexpr std::uint16_t kShieldFull = 0xFFFEu;
+    static constexpr std::uint32_t kShieldSlotCap = 16384u;
+    static constexpr std::size_t kShieldBitsWords = kMacroCells / 32u;
+    static constexpr std::size_t kShieldIdxOff = kShieldBitsWords;
+    static constexpr std::size_t kShieldIdxWords = kMacroCells / 2u;
+    static constexpr std::size_t kShieldPoolOff = kShieldIdxOff + kShieldIdxWords;
+    static constexpr std::size_t kShieldPoolWords =
+        static_cast<std::size_t>(kShieldSlotCap) *
+        (kMaskBytesPerCell / sizeof(std::uint32_t));
+    static constexpr std::size_t kShieldTotalWords =
+        kShieldPoolOff + kShieldPoolWords;
+    static constexpr std::size_t kShieldTotalBytes =
+        kShieldTotalWords * sizeof(std::uint32_t);
+    static_assert(kShieldSlotCap < kShieldFull,
+                  "shield slot ids must stay below full/none sentinels");
+    static_assert((kMacroCells % 32u) == 0u,
+                  "kMacroCells must pack cleanly into 32-bit shield cell bitset");
+
     static constexpr std::uint32_t kMaxFillPerFlush = 131072u;
     static constexpr std::uint32_t kMaxOccPatchPerFlush = 131072u;
     static constexpr std::uint32_t kMaxAtomPatchPerFlush = 131072u;
@@ -73,6 +93,7 @@ public:
     bool ready() const { return ready_; }
 
     bool upload_all(World& world);
+    bool upload_shields(const World& world);
 
     bool upload_entry_begin(World& world);
     bool upload_entry_step(const World& world);
@@ -82,8 +103,6 @@ public:
         return held_ == &world && !entryPending_;
     }
 
-    // Queue macro cells (flat macro_index values) for the next flush(). Dedup'd
-    // against a bitset, so feeding the same cell twice a frame costs nothing.
     void mark_dirty(const std::uint32_t* cells, std::size_t n);
 
     void mark_page_idx_dirty(const std::uint32_t* cells, std::size_t n);
@@ -104,7 +123,6 @@ public:
     }
     bool sync_submit() { return one_shot_submit(); }
 
-    // HUD stats.
     std::uint32_t last_flush_cells() const { return lastFlushCells_; }
 
     std::uint32_t flush_gen() const { return flushGen_; }
@@ -126,7 +144,6 @@ public:
     const std::vector<std::uint32_t>& last_fill_cells() const { return lastFillCells_; }
     const std::vector<std::uint32_t>& last_occ_patches() const { return lastOccPatches_; }
 
-    // Buffer handles for the raymarch pass's descriptor set.
     VkBuffer masks_buffer() const { return masks_.buffer; }
     VkBuffer types_buffer() const { return types_.buffer; }
     VkBuffer page_index_buffer() const { return pageIdx_.buffer; }
@@ -135,6 +152,7 @@ public:
     VkBuffer occ_buffer() const { return occ_.buffer; }
     VkBuffer stain_index_buffer() const { return stainIdx_.buffer; }
     VkBuffer stain_pool_buffer() const { return stainPool_.buffer; }
+    VkBuffer shield_buffer() const { return shield_.buffer; }
 
     VkDescriptorSetLayout shadow_set_layout() const { return shadowSetLayout_; }
     VkDescriptorSet shadow_set() const { return shadowSet_; }
@@ -147,10 +165,8 @@ private:
                           std::uint32_t* mismatches);
     bool one_shot_begin();
     bool one_shot_submit();
-    // Ёмкость под спрос `want` страниц; keep — сохранить содержимое (рост
-    // посреди игры: GPU-копия старого пула), иначе оптовая заливка следом.
     bool fit_pool_(std::size_t want, bool keep);
-    void write_shadow_pool_();
+    void write_shadow_pool_(bool alreadyIdle = false);
     std::uint32_t pool_ceiling_pages_() const;
 
     VulkanDevice* dev_ = nullptr;
@@ -164,6 +180,7 @@ private:
     VulkanBuffer occ_;
     VulkanBuffer stainIdx_;
     VulkanBuffer stainPool_;
+    VulkanBuffer shield_;
     VulkanBuffer staging_[kMaxFramesInFlight];
     // Пул ~1 ГиБ — за ≤ 16 сабмитов; кадровый staging_ не годится: его читает flush в полёте
     static constexpr std::size_t kBulkStagingBytes = 64u * 1024u * 1024u;
@@ -209,11 +226,13 @@ private:
     std::vector<VkBufferCopy> stainIdxCopies_;
     std::vector<VkBufferCopy> stainPoolCopies_;
     bool upload_wholesale_(World& world, bool darkIdx);
-    // Reused expectation scratch for upload_all/verify's pageIdx image.
     std::vector<std::uint32_t> idxScratch_;
     std::vector<std::uint8_t> classScratch_;
     std::vector<std::uint32_t> occScratch_;
+    std::vector<std::uint32_t> shieldScratch_;
+    std::vector<MaskCell> shieldMergeScratch_;
     std::vector<std::uint8_t> stainRepack_;
+    bool shieldOverflowLogged_ = false;
 
     std::uint32_t lastFlushCells_ = 0;
     std::uint32_t flushGen_ = 1u;             // клок флешей (1/кадр; >=1 чтобы первый флеш отличался от 0)

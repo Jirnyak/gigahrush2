@@ -16,6 +16,8 @@
 #include "game/floor_crates.h"
 #include "game/combat.h"
 #include "game/look.h"
+#include "game/look_step.h"
+#include "game/body_pose_step.h"
 #include "game/loot_roll.h"
 #include "game/embody.h"
 #include "game/settle.h"
@@ -47,6 +49,7 @@
 #include "game/npc_pool.h"
 #include "game/wander.h"
 #include "game/guide.h"
+#include "game/guide_step.h"
 #include "game/population.h"
 #include "game/encumbrance.h"
 #include "game/patrol.h"
@@ -152,6 +155,7 @@ inline std::uint32_t swing_hand(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_barter.inl"
 #include "suite_npcpool.inl"
 #include "suite_samosbor2.inl"
+#include "suite_anomaly.inl"
 #include "suite_faction2.inl"
 #include "suite_chronicle.inl"
 #include "suite_action.inl"
@@ -189,6 +193,8 @@ inline std::uint32_t swing_hand(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_shotsub.inl"
 #include "suite_watch.inl"
 #include "suite_soak.inl"
+#include "suite_run_cycle.inl"
+#include "suite_session.inl"
 static void test_inventory() {
     // Compile-time layout contract: a static_assert, not a CHECK. It is a fact
     // about the type, so it belongs to the build, not to a test run.
@@ -1139,6 +1145,251 @@ static void test_floor_travel() {
     CHECK(live_on_layer(ecs, 0, popRes, down.layer) == (int)popRes); // full crowd
 }
 
+static void test_elevator_cabin_all() {
+    auto near_vec = [](const vec3& a, const vec3& b) {
+        const vec3 d = wrap_delta3(a, b, kWorldExtent);
+        return std::fabs(d.x) < 1e-3f && std::fabs(d.y) < 1e-3f &&
+               std::fabs(d.z) < 1e-3f;
+    };
+
+    CHECK(floor_ride_ms(4) == 4000u);
+    CHECK(floor_ride_ms(5) == 5000u);
+    CHECK(floor_ride_ms(6) == 3000u);
+    CHECK(floor_ride_ms(99) == 0u);
+    CHECK(elevator_ride_ms(6, 5) == 5000u);
+    CHECK(elevator_ride_ms(5, 6) == 3000u);
+    CHECK(elevator_ride_ms(6, 4) == 9000u);
+    CHECK(elevator_ride_ms(4, 6) == 8000u);
+    CHECK(elevator_ride_ms(6, 6) == 0u);
+    CHECK(elevator_ride_ticks(6, 5) == ms_to_ticks(5000u));
+    CHECK(elevator_ride_ticks(5, 6) == ms_to_ticks(3000u));
+    CHECK(elevator_ride_ticks(6, 6) == 0u);
+
+    {
+        Registry ecs;
+        NpcPool pool;
+        pool.init();
+        FloorRegistry reg;
+        LevelStack stack;
+        FloorStreamer stream;
+        stream.init(stack, 0);
+        CHECK(stream.add_module(reg, 6, FloorKind::Khrushi, 6001u) != kInvalidModule);
+        CHECK(stream.add_module(reg, 5, FloorKind::Blame, 5001u) != kInvalidModule);
+
+        NpcId playerId = kInvalidNpc;
+        LoadResult s6 = stream.ensure_loaded(stack, reg, ecs, pool, 6, playerId);
+        CHECK(s6.layer != kInvalidLayer && s6.player != entt::null);
+        Entity rider = s6.player;
+
+        std::uint8_t hcx = 0u, hcy = 0u;
+        fast_hub_cell(0, hcx, hcy);
+        const CabinCell cabin{hcx, hcy, static_cast<std::uint8_t>(kFloorArrivalCoord)};
+        const vec3 cPos{(static_cast<float>(hcx) + 0.5f) * kCellSize,
+                        (static_cast<float>(hcy) + 0.5f) * kCellSize,
+                        (static_cast<float>(kFloorArrivalCoord) + 0.5f) * kCellSize};
+        const vec3 outPos{(static_cast<float>(wrap_macro(hcx + 5)) + 0.5f) * kCellSize,
+                          (static_cast<float>(hcy) + 0.5f) * kCellSize,
+                          (static_cast<float>(kFloorArrivalCoord) + 0.5f) * kCellSize};
+
+        Entity compEnt = entt::null;
+        NpcId compId = kInvalidNpc;
+        Entity byEnt = entt::null;
+        NpcId byId = kInvalidNpc;
+        for (auto e : ecs.view<const NpcRef, Transform>()) {
+            Transform& tr = ecs.get<Transform>(e);
+            if (tr.layer != s6.layer) continue;
+            const NpcId nid = ecs.get<const NpcRef>(e).id;
+            if (in_cabin(tr.pos, cabin)) tr.pos = outPos;
+            if (nid == playerId) continue;
+            if (compEnt == entt::null) {
+                compEnt = e;
+                compId = nid;
+            } else if (byEnt == entt::null) {
+                byEnt = e;
+                byId = nid;
+            }
+        }
+        CHECK(compEnt != entt::null && byEnt != entt::null);
+        CHECK(!ecs.all_of<CameraTag>(compEnt));
+
+        const vec3 riderOff{0.22f, -0.18f, -0.10f};
+        const vec3 compOff{-0.35f, 0.28f, -0.12f};
+        const vec3 mobOff{0.30f, 0.35f, -0.20f};
+        const vec3 crateOff{-0.42f, -0.36f, -0.55f};
+        const vec3 pickOff{0.15f, 0.44f, -0.75f};
+        const vec3 carryOff{-1.15f, 0.28f, -0.12f};
+
+        ecs.get<Transform>(rider).pos = wrap_pos(cPos + riderOff, kWorldExtent);
+        ecs.get<Velocity>(rider).v = vec3{2.5f, -1.0f, 0.5f};
+        ecs.emplace_or_replace<Impact>(rider, Impact{4.0f});
+
+        ecs.get<Transform>(compEnt).pos = wrap_pos(cPos + compOff, kWorldExtent);
+        ecs.get<RpgStats>(compEnt).xp = 4321u;
+        pool.inventory(compId).slots[0] = ItemSlot{ItemId{1}, 3u, 0u};
+
+        ecs.get<Transform>(byEnt).pos = outPos;
+
+        Entity mobEnt = spawn_mob_at(ecs, s6.layer, MobKind::Sborka, 2u, hcx, hcy,
+                                     kFloorArrivalCoord, 77u, 0u);
+        CHECK(mobEnt != entt::null);
+        ecs.get<Transform>(mobEnt).pos = wrap_pos(cPos + mobOff, kWorldExtent);
+
+        Entity crateEnt = spawn_prop_body(ecs, s6.layer, wrap_pos(cPos + crateOff, kWorldExtent),
+                                          vec3{1.5f, 0.0f, 0.0f}, quat{}, PropId::SupplyCrate, 18.0f);
+        CHECK(crateEnt != entt::null);
+        ecs.emplace<PropOf>(crateEnt, PropOf{PropId::SupplyCrate});
+        ecs.emplace<DynamicBodyTag>(crateEnt);
+        Container crateBox{};
+        crateBox.inv.slots[0] = ItemSlot{ItemId{2}, 4u, 9u};
+        ecs.emplace<Container>(crateEnt, crateBox);
+
+        Entity pickEnt = spawn_pickup(ecs, s6.layer, wrap_pos(cPos + pickOff, kWorldExtent),
+                                      ItemId{3}, 5u, 11u);
+        CHECK(pickEnt != entt::null);
+
+        Entity carryEnt = ecs.create();
+        ecs.emplace<Transform>(carryEnt, wrap_pos(cPos + carryOff, kWorldExtent), s6.layer);
+        ecs.emplace<CarriedBy>(carryEnt, CarriedBy{compEnt, vec3{0, 0, 0}, quat{}, quat{}, 0u});
+
+        Entity staticPanel = ecs.create();
+        ecs.emplace<Transform>(staticPanel, wrap_pos(cPos + vec3{0.0f, -0.84f, 0.30f}, kWorldExtent), s6.layer);
+        ecs.emplace<StaticPropTag>(staticPanel);
+        ecs.emplace<PropOf>(staticPanel, PropOf{PropId::LiftPanel});
+
+        auto count_npc_entities = [&](NpcId target) {
+            int n = 0;
+            for (auto e : ecs.view<const NpcRef>())
+                if (ecs.get<const NpcRef>(e).id == target) ++n;
+            return n;
+        };
+
+        RideResult r65 = stream.teleport(stack, reg, ecs, pool, rider, 6, 5,
+                                         static_cast<std::uint8_t>(kFloorArrivalCoord),
+                                         playerId, 0);
+        CHECK(r65.moved && r65.floor == 5 && r65.layer == reg.layer_at(5));
+        CHECK(r65.movedBodies == 2u && r65.movedOther == 4u && r65.movedTotal == 6u);
+        CHECK(ecs.valid(rider) && ecs.get<Transform>(rider).layer == r65.layer);
+        CHECK(ecs.valid(compEnt) && ecs.get<Transform>(compEnt).layer == r65.layer);
+        CHECK(ecs.valid(mobEnt) && ecs.get<Transform>(mobEnt).layer == r65.layer);
+        CHECK(ecs.valid(crateEnt) && ecs.get<Transform>(crateEnt).layer == r65.layer);
+        CHECK(ecs.valid(pickEnt) && ecs.get<Transform>(pickEnt).layer == r65.layer);
+        CHECK(ecs.valid(carryEnt) && ecs.get<Transform>(carryEnt).layer == r65.layer);
+        CHECK(!ecs.valid(staticPanel));
+        CHECK(pool.floor(playerId) == 5 && pool.floor(compId) == 5);
+        CHECK(pool.embodied(playerId) && pool.embodied(compId));
+        CHECK(!pool.embodied(byId) && pool.floor(byId) == 6);
+        CHECK(near_vec(ecs.get<Transform>(rider).pos, wrap_pos(cPos + riderOff, kWorldExtent)));
+        CHECK(near_vec(ecs.get<Transform>(compEnt).pos, wrap_pos(cPos + compOff, kWorldExtent)));
+        CHECK(near_vec(ecs.get<Transform>(mobEnt).pos, wrap_pos(cPos + mobOff, kWorldExtent)));
+        CHECK(near_vec(ecs.get<Transform>(crateEnt).pos, wrap_pos(cPos + crateOff, kWorldExtent)));
+        CHECK(near_vec(ecs.get<Transform>(pickEnt).pos, wrap_pos(cPos + pickOff, kWorldExtent)));
+        CHECK(near_vec(ecs.get<Transform>(carryEnt).pos, wrap_pos(cPos + carryOff, kWorldExtent)));
+        CHECK(!ecs.all_of<Impact>(rider));
+        CHECK(ecs.get<Velocity>(rider).v.x == 0.0f && ecs.get<Velocity>(crateEnt).v.x == 0.0f);
+        CHECK(ecs.get<RpgStats>(compEnt).xp == 4321u);
+        CHECK(ecs.get<Container>(crateEnt).inv.slots[0].item == ItemId{2} &&
+              ecs.get<Container>(crateEnt).inv.slots[0].count == 4u &&
+              ecs.get<Container>(crateEnt).inv.slots[0].charge == 9u);
+        CHECK(ecs.get<Pickup>(pickEnt).item == ItemId{3} &&
+              ecs.get<Pickup>(pickEnt).count == 5u &&
+              ecs.get<Pickup>(pickEnt).charge == 11u);
+        CHECK(count_npc_entities(playerId) == 1 && count_npc_entities(compId) == 1);
+
+        const NpcId poolAfter65 = pool.count();
+        for (auto e : ecs.view<const NpcRef, Transform>()) {
+            Transform& tr = ecs.get<Transform>(e);
+            if (tr.layer != r65.layer) continue;
+            const NpcId nid = ecs.get<const NpcRef>(e).id;
+            if (nid != playerId && in_cabin(tr.pos, cabin)) tr.pos = outPos;
+        }
+        ecs.get<Transform>(compEnt).pos = outPos;
+
+        RideResult r56 = stream.teleport(stack, reg, ecs, pool, rider, 5, 6,
+                                         static_cast<std::uint8_t>(kFloorArrivalCoord),
+                                         playerId, 0);
+        CHECK(r56.moved && r56.floor == 6 && r56.layer == reg.layer_at(6));
+        CHECK(r56.movedBodies == 1u && r56.movedOther == 3u && r56.movedTotal == 4u);
+        CHECK(ecs.valid(rider) && ecs.get<Transform>(rider).layer == r56.layer);
+        CHECK(ecs.valid(mobEnt) && ecs.get<Transform>(mobEnt).layer == r56.layer);
+        CHECK(ecs.valid(crateEnt) && ecs.get<Transform>(crateEnt).layer == r56.layer);
+        CHECK(ecs.valid(pickEnt) && ecs.get<Transform>(pickEnt).layer == r56.layer);
+        CHECK(!ecs.valid(compEnt) && !ecs.valid(carryEnt));
+        CHECK(!pool.embodied(compId) && pool.floor(compId) == 5);
+        CHECK(pool.floor(playerId) == 6 && pool.embodied(byId) && pool.floor(byId) == 6);
+        CHECK(near_vec(ecs.get<Transform>(rider).pos, wrap_pos(cPos + riderOff, kWorldExtent)));
+        CHECK(near_vec(ecs.get<Transform>(mobEnt).pos, wrap_pos(cPos + mobOff, kWorldExtent)));
+        CHECK(near_vec(ecs.get<Transform>(crateEnt).pos, wrap_pos(cPos + crateOff, kWorldExtent)));
+        CHECK(near_vec(ecs.get<Transform>(pickEnt).pos, wrap_pos(cPos + pickOff, kWorldExtent)));
+        CHECK(ecs.get<Container>(crateEnt).inv.slots[0].item == ItemId{2} &&
+              ecs.get<Container>(crateEnt).inv.slots[0].count == 4u);
+        CHECK(ecs.get<Pickup>(pickEnt).item == ItemId{3} &&
+              ecs.get<Pickup>(pickEnt).count == 5u);
+        CHECK(pool.count() == poolAfter65);
+        CHECK(count_npc_entities(playerId) == 1 && count_npc_entities(compId) == 0 &&
+              count_npc_entities(byId) == 1);
+
+        for (auto e : ecs.view<const NpcRef, Transform>()) {
+            Transform& tr = ecs.get<Transform>(e);
+            if (tr.layer != r56.layer) continue;
+            const NpcId nid = ecs.get<const NpcRef>(e).id;
+            if (nid != playerId && in_cabin(tr.pos, cabin)) tr.pos = outPos;
+        }
+        RideResult r65b = stream.teleport(stack, reg, ecs, pool, rider, 6, 5,
+                                          static_cast<std::uint8_t>(kFloorArrivalCoord),
+                                          playerId, 0);
+        CHECK(r65b.moved && r65b.floor == 5 && r65b.layer == reg.layer_at(5));
+        CHECK(pool.embodied(compId) && pool.floor(compId) == 5);
+        CHECK(count_npc_entities(compId) == 1);
+        CHECK(pool.rpg(compId).xp == 4321u);
+        CHECK(ecs.valid(crateEnt) && ecs.get<Transform>(crateEnt).layer == r65b.layer);
+        CHECK(ecs.valid(pickEnt) && ecs.get<Transform>(pickEnt).layer == r65b.layer);
+    }
+
+    {
+        Registry reg;
+        NpcPool pool;
+        pool.init();
+        FloorRegistry floors;
+        floors.assign(6, static_cast<ModuleId>(0));
+        floors.set_resident(static_cast<ModuleId>(0), LayerId{0});
+        floors.assign(5, static_cast<ModuleId>(1));
+        floors.set_resident(static_cast<ModuleId>(1), LayerId{1});
+
+        const CabinCell cell{16u, 16u, 3u};
+        const vec3 centre{16.5f * kCellSize, 16.5f * kCellSize, 3.5f * kCellSize};
+        NpcId npc = pool.spawn();
+        pool.set_floor(npc, 6);
+        pool.cx(npc) = 16u;
+        pool.cy(npc) = 16u;
+        pool.cz(npc) = 3u;
+        Entity npcEnt = embody(reg, pool, npc, LayerId{0});
+        reg.get<Transform>(npcEnt).pos = centre + vec3{0.20f, 0.10f, -0.40f};
+        CHECK(!reg.all_of<CameraTag>(npcEnt));
+
+        Entity box = reg.create();
+        reg.emplace<Transform>(box, centre + vec3{0.20f, 0.10f, -0.40f}, LayerId{0});
+        reg.emplace<RigidBody>(box);
+        reg.emplace<AABB>(box, AABB{vec3{0.30f, 0.30f, 0.50f}});
+
+        RideResult flip = ride_elevator_cabin(reg, pool, floors, 6, 5, cell, cell,
+                                              regime_frame(GravityRegime::NegZ),
+                                              regime_frame(GravityRegime::PosZ));
+        CHECK(flip.moved && flip.movedBodies == 1u && flip.movedOther == 1u);
+        CHECK(pool.floor(npc) == 5);
+        CHECK(near_vec(reg.get<Transform>(npcEnt).pos, centre + vec3{0.20f, -0.10f, 0.40f}));
+        CHECK(near_vec(reg.get<Transform>(box).pos, centre + vec3{0.20f, -0.10f, 0.40f}));
+
+        RideResult rot = ride_elevator_cabin(reg, pool, floors, 5, 6, cell, cell,
+                                             regime_frame(GravityRegime::PosZ),
+                                             regime_frame(GravityRegime::NegX));
+        CHECK(rot.moved && rot.movedBodies == 1u && rot.movedOther == 1u);
+        CHECK(pool.floor(npc) == 6);
+        const vec3 boxLocal = wrap_delta3(centre, reg.get<Transform>(box).pos, kWorldExtent);
+        CHECK(std::fabs(boxLocal.x - (-0.40f)) < 1e-3f);
+        CHECK(std::fabs(reg.get<AABB>(box).half.x - 0.50f) < 1e-3f);
+    }
+}
+
 static void test_nav_realfloor() {
     auto liftCol = [](int i) {
         return lift_axis_of(i & 3) >= 0 && lift_axis_of((i >> 2) & 3) >= 0;
@@ -1299,7 +1550,7 @@ static void test_pickup_respects_stack_max() {
         }
     CHECK(stacky != kInvalidItem);
     if (stacky == kInvalidItem) return;
-    const std::uint8_t cap = item_def(stacky).stackMax;
+    const std::uint8_t cap = static_cast<std::uint8_t>(item_def(stacky).stackMax);
     NpcId sid = pool.spawn();
     Inventory& inv = pool.inventory(sid);
     inv.slots[0] = ItemSlot{stacky, static_cast<std::uint8_t>(cap - 1)};
@@ -4308,6 +4559,7 @@ int main() {
     test_floor_stream();
 
     test_floor_travel();
+    test_elevator_cabin_all();
     test_nav_realfloor();
     test_mob_table();
     test_mob_budget_v_shape();
@@ -4356,6 +4608,7 @@ int main() {
     test_barter_all();
     test_npcpool_all();
     test_samosbor2_all();
+    test_anomaly_all();
     test_faction2_all();
     test_chronicle_all();
     test_action_all();
@@ -4400,6 +4653,8 @@ int main() {
     test_watch_all();
     test_wave3a_regressions();
     test_soak_all();
+    test_run_cycle_all();
+    test_session_all();
 
     std::printf("game_test: %d checks, %d failures\n", g_checks, g_fails);
 

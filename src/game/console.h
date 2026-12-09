@@ -20,29 +20,27 @@ class FloorStreamer;
 struct FastTravelState;
 struct ItemInstances;
 struct CondView;
+class MacroSim;
+struct NetworkField;
 
 enum class ConsoleRequest : std::uint32_t {
-    Menu,      // toggle the pause menu
-    Quit,      // quit to desktop
-    Hud,       // toggle the HUD overlay
-    Console,   // toggle the console overlay
-    Mouselook, // toggle mouse look
-    Fly,       // toggle fly — routed through the input bridge so it stays a
-    Save,      // save the run
-    Load,      // load the run
+    Menu,
+    Quit,
+    Hud,
+    Console,
+    Mouselook,
+    Fly,
+    Save,
+    Load,
     Relief,
-    Door, Interact, // world interaction one-shots
-    Throw,     // throw the best grenade in the bag ([combat.h] player_throw_step)
-    // (Sell/Vendor/Resupply died with the pad shop — торговля стала сделкой
-    // с телом на экране обыска, [conversation.md].)
-    Elevator,  // toggle the shaft menu: the three KINDS of transition the manifesto
-               // asks for (fast-travel / procedural down / procedural up) offered by
-               // ONE set of 16 columns rather than three sets of 16 ([fast_travel.h])
+    Door,
+    Interact,
+    Throw,
+    Elevator,
     Craft,
     Journal,
-    Inventory, // toggle the inventory grid
-               // widget; торговля уже сложилась в него deal-политикой)
-    Stereo3d,  // 3D-режим Side-by-Side — две картинки рядом. НЕ VR: трекинга
+    Inventory,
+    Stereo3d,
     Count
 };
 
@@ -67,16 +65,16 @@ struct ConsoleContext {
 
     FastTravelState* fastTravel = nullptr;
 
-    // Шина событий — для cmd_prop (перевод RagdollRoll-строки в живое тело
-    // публикует PropDetached тем же швом, что честный отрыв).
     EventBus* bus = nullptr;
 
     bool* godWanted = nullptr;
 
     ItemInstances* instances = nullptr;
 
-    // Out: a cross-floor move the APP must perform (see header note). Reset to
-    // kNoRequest by the app once handled.
+    const MacroSim* macro = nullptr;
+    const NetworkField* network = nullptr;
+
+    // Reset to kNoRequest by the app once handled.
     int requestFloor = kNoRequest;
 
     bool propsChanged = false;
@@ -99,8 +97,6 @@ struct ConsoleContext {
 
     std::uint32_t waitTicks = 0;
 
-    // Out: one-shot action requests (ConsoleRequest bits). The app drains them
-    // once per frame with take_requests() at its safe point.
     std::uint32_t requestBits = 0;
 
     FloorStreamer* streamer = nullptr;
@@ -122,7 +118,6 @@ using ConsoleCompleteFn = std::uint32_t (*)(const ConsoleContext& ctx,
                                             int argIndex, const char* prefix,
                                             const char** out, std::uint32_t cap);
 
-// One command row. `complete` may be null (no argument completion).
 struct ConsoleCommand {
     const char* name = "";
     const char* usage = "";
@@ -137,7 +132,6 @@ public:
 
     bool add(const ConsoleCommand& cmd);
 
-    // The row named `name` (case-sensitive), or nullptr.
     const ConsoleCommand* find(const char* name) const;
 
     bool exec(ConsoleContext& ctx, const char* line, char* out, std::size_t cap);

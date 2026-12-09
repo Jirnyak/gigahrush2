@@ -32,8 +32,15 @@ inline GravityFrame frame_from_up(vec3 up) {
     return regime_frame(regime_from_vector(vec3{-up.x, -up.y, -up.z}));
 }
 
-vec3 camera_eye_of(const Transform& tr, const CameraTag& cam) {
-    return wrap_pos(tr.pos + cam.eyeOffset, kWorldExtent);
+vec3 camera_eye_of(const Transform& tr, const CameraTag& cam,
+                   const GravityFrame& frame) {
+    const float p = static_cast<float>(frame_parity(frame));
+    vec3 off{0.0f, 0.0f, 0.0f};
+    axis_comp(off, frame.tanA) = cam.eyeOffset.x;
+    axis_comp(off, frame.tanB) = cam.eyeOffset.y * p;
+    axis_comp(off, frame.axis) =
+        cam.eyeOffset.z * static_cast<float>(frame.upSign);
+    return wrap_pos(tr.pos + off, kWorldExtent);
 }
 
 inline vec3 resolve_up(vec3 up, vec3 fwd, float yaw, const GravityFrame& frame) {
@@ -78,7 +85,8 @@ CameraMatrices compute_camera_with(Registry& reg, float aspect,
         auto& cam = view.get<CameraTag>(e);
         const vec3 fwd = camera_forward(cam.yaw, cam.pitch, frame);
         const vec3 safeUp = resolve_up(up, fwd, cam.yaw, frame);
-        out = camera_matrices(camera_eye_of(tr, cam), fwd, safeUp, cam.fovY, aspect);
+        out = camera_matrices(camera_eye_of(tr, cam, frame), fwd, safeUp,
+                              cam.fovY, aspect);
         break; // first camera wins
     }
     return out;
@@ -94,7 +102,7 @@ StereoCameraMatrices compute_stereo_with(Registry& reg, float eyeAspect,
         auto& tr = view.get<Transform>(e);
         auto& cam = view.get<CameraTag>(e);
 
-        const vec3 eye = camera_eye_of(tr, cam);
+        const vec3 eye = camera_eye_of(tr, cam, frame);
         const vec3 fwd = camera_forward(cam.yaw, cam.pitch, frame);
         const vec3 safeUp = resolve_up(up, fwd, cam.yaw, frame);
         const vec3 right = stereo_right(fwd, safeUp, cam.yaw, frame);
@@ -147,14 +155,15 @@ CameraMatrices compute_camera(Registry& reg, float aspect,
     return compute_camera_with(reg, aspect, frame, frame_up(frame));
 }
 
-std::uint32_t camera_eyes(const Registry& reg, vec3* out, std::uint32_t cap) {
+std::uint32_t camera_eyes(const Registry& reg, vec3* out, std::uint32_t cap,
+                          const GravityFrame& frame) {
     if (out == nullptr || cap == 0) return 0;
     std::uint32_t n = 0;
     auto view = reg.view<const Transform, const CameraTag>();
     for (auto e : view) {
-        if (n >= cap) break; // кап — у потребителя, он же и считает отброшенных
+        if (n >= cap) break;
         out[n++] = camera_eye_of(view.get<const Transform>(e),
-                                 view.get<const CameraTag>(e));
+                                 view.get<const CameraTag>(e), frame);
     }
     return n;
 }

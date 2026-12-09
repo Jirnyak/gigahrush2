@@ -1,16 +1,18 @@
 #include "game/keybind.h"
 
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 
 namespace giga::game {
 
 bool KeybindTable::add(const KeyBind& b) {
     if (!b.action || !*b.action) return false;
+    if (b.scancode >= kScancodeCount) return false;
     if (count_ >= kMaxBinds) return false;
-    if (find(b.action)) return false; // first registration wins, duplicate is loud
-    binds_[count_++] = b;
+    if (find(b.action)) return false;
+    KeyBind row = b;
+    if (!row.command) row.command = "";
+    binds_[count_++] = row;
     return true;
 }
 
@@ -22,6 +24,8 @@ const KeyBind* KeybindTable::find(const char* action) const {
 }
 
 const KeyBind* KeybindTable::find_scancode(std::uint16_t sc) const {
+    // 0 = SDL_SCANCODE_UNKNOWN (unbound): must never dispatch a command row
+    if (sc == 0 || sc >= kScancodeCount) return nullptr;
     for (std::size_t i = 0; i < count_; ++i)
         if (binds_[i].scancode == sc && binds_[i].command[0]) return &binds_[i];
     return nullptr;
@@ -39,7 +43,7 @@ bool KeybindTable::rebind(const char* action, std::uint16_t sc) {
 
 std::uint32_t KeybindTable::conflicts(const char* action) const {
     const KeyBind* self = find(action);
-    if (!self || !self->command[0]) return 0; // axis rows share keys by design
+    if (!self || !self->command[0] || self->scancode == 0) return 0;
     std::uint32_t n = 0;
     for (std::size_t i = 0; i < count_; ++i) {
         const KeyBind& b = binds_[i];
@@ -55,8 +59,12 @@ std::size_t KeybindTable::serialize(char* out, std::size_t cap) const {
     out[0] = '\0';
     for (std::size_t i = 0; i < count_; ++i) {
         const int n = std::snprintf(out + at, cap - at, "bind %s %u\n",
-                                    binds_[i].action, binds_[i].scancode);
-        if (n < 0 || at + static_cast<std::size_t>(n) >= cap) break;
+                                    binds_[i].action,
+                                    static_cast<std::uint32_t>(binds_[i].scancode));
+        if (n < 0 || at + static_cast<std::size_t>(n) >= cap) {
+            out[at] = '\0';
+            break;
+        }
         at += static_cast<std::size_t>(n);
     }
     return at;
@@ -67,21 +75,41 @@ std::uint32_t KeybindTable::parse(const char* text) {
     std::uint32_t applied = 0;
     const char* p = text;
     while (*p) {
-        // One line at a time, in place — no allocation, a bad line is skipped.
         const char* eol = p;
         while (*eol && *eol != '\n') ++eol;
 
-        char line[128];
-        const std::size_t len = static_cast<std::size_t>(eol - p);
-        if (len > 0 && len + 1 < sizeof line && *p != '#') {
-            std::memcpy(line, p, len);
-            line[len] = '\0';
+        const char* q = p;
+        while (q < eol && (*q == ' ' || *q == '\t')) ++q;
+        if (q < eol && *q != '#' && *q != '\r' &&
+            static_cast<std::size_t>(eol - q) >= 5 &&
+            std::memcmp(q, "bind", 4) == 0 && (q[4] == ' ' || q[4] == '\t')) {
+            q += 4;
+            while (q < eol && (*q == ' ' || *q == '\t')) ++q;
+            const char* aBeg = q;
+            while (q < eol && *q != ' ' && *q != '\t' && *q != '\r') ++q;
+            const std::size_t aLen = static_cast<std::size_t>(q - aBeg);
+            while (q < eol && (*q == ' ' || *q == '\t')) ++q;
 
-            char action[64] = {};
-            unsigned int sc = 0;
-            if (std::sscanf(line, "bind %63s %u", action, &sc) == 2 &&
-                sc <= 0xFFFFu) {
-                if (rebind(action, static_cast<std::uint16_t>(sc))) ++applied;
+            if (aLen > 0 && aLen < 64 && q < eol && *q >= '0' && *q <= '9') {
+                std::uint32_t sc = 0;
+                bool overflow = false;
+                while (q < eol && *q >= '0' && *q <= '9') {
+                    sc = sc * 10u + static_cast<std::uint32_t>(*q - '0');
+                    if (sc >= kScancodeCount) {
+                        overflow = true;
+                        break;
+                    }
+                    ++q;
+                }
+                if (!overflow) {
+                    while (q < eol && (*q == ' ' || *q == '\t' || *q == '\r')) ++q;
+                    if (q == eol) {
+                        char action[64];
+                        std::memcpy(action, aBeg, aLen);
+                        action[aLen] = '\0';
+                        if (rebind(action, static_cast<std::uint16_t>(sc))) ++applied;
+                    }
+                }
             }
         }
         p = *eol ? eol + 1 : eol;
@@ -91,8 +119,6 @@ std::uint32_t KeybindTable::parse(const char* text) {
 
 bool keybind_register_defaults(KeybindTable& t) {
     bool ok = true;
-    // Overlay toggles — live even while paused; menu/console also while typing,
-    // so the toggle key can always close what it opened.
     ok &= t.add({"menu", "menu", scan::kEscape, static_cast<std::uint8_t>(kBindAlways | kBindTyping)});
     ok &= t.add({"console", "console", scan::kGrave, static_cast<std::uint8_t>(kBindAlways | kBindTyping)});
     ok &= t.add({"hud", "hud", scan::kF1, kBindAlways});
@@ -105,8 +131,6 @@ bool keybind_register_defaults(KeybindTable& t) {
     ok &= t.add({"relief", "relief", scan::kP, 0});
     ok &= t.add({"save", "save", scan::kF5, 0});
     ok &= t.add({"load", "load", scan::kF9, 0});
-    // Held axis rows (command "" — polled by the input bridge, rebindable and
-    // saved like everything else, never dispatched to the console).
     ok &= t.add({"move_fwd", "", scan::kW, 0});
     ok &= t.add({"move_back", "", scan::kS, 0});
     ok &= t.add({"move_left", "", scan::kA, 0});
@@ -121,7 +145,7 @@ bool keybind_register_defaults(KeybindTable& t) {
 }
 
 MoveBinds keybind_move_binds(const KeybindTable& t) {
-    MoveBinds m; // defaults, overwritten per present row
+    MoveBinds m;
     struct Row {
         const char* action;
         std::uint16_t MoveBinds::*slot;

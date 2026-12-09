@@ -22,7 +22,7 @@ public:
 
 private:
     bool create_image(std::uint32_t w, std::uint32_t h, std::uint32_t layers);
-    bool upload(const unsigned char* pixels, std::uint32_t w, std::uint32_t h,
+    bool upload(const std::uint8_t* pixels, std::uint32_t w, std::uint32_t h,
                 std::uint32_t layers, std::size_t layerStride);
     bool create_view_sampler_set();
 

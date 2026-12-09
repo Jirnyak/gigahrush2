@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <vector>
 
 #include "core/math.h"
@@ -32,9 +33,6 @@ struct SphereContact {
 
 SphereContact sphere_deepest_contact(const World& world, vec3 pos, float r) {
     SphereContact best;
-    if (!(r > 0.0f) || !std::isfinite(r) || !std::isfinite(pos.x) ||
-        !std::isfinite(pos.y) || !std::isfinite(pos.z))
-        return best;
     int bestCx = 0, bestCy = 0, bestCz = 0;
     int bestSx = 0, bestSy = 0, bestSz = 0;
 
@@ -162,7 +160,12 @@ AgentForm agent_form(vec3 half) {
 } // namespace
 
 void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
-    if (!(dt > 0.0f) || !std::isfinite(dt)) return;
+    if (dt == 0.0f) return;
+    if (!std::isfinite(dt) || dt < 0.0f) {
+        std::fprintf(stderr, "[rigid] rigid_body_step: invalid dt %.6f — skipped\n",
+                     static_cast<double>(dt));
+        return;
+    }
 
     // На терминальных 55.5 м/с не пролететь атом 0.25 м: 0.25/55.5 = 4.5 мс → 4 мс, два подшага
     constexpr float kMaxStep = 0.004f;
@@ -353,7 +356,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
 
     auto contact_impulse = [](vec3* vA, RigidBody* ra, const vec3& rcA,
                               vec3& vB, RigidBody& rb, const vec3& rcB,
-                              const vec3& n, float mu, float e) {
+                              const vec3& n, float mu, float e) -> float {
         auto rel = [&] {
             const vec3 pB = vB + cross(rb.w, rcB);
             return ra ? pB - (*vA + cross(ra->w, rcA)) : pB;
@@ -376,9 +379,9 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             return k;
         };
         const float vn = dot(rel(), n);
-        if (vn >= 0.0f) return;
+        if (vn >= 0.0f) return 0.0f;
         const float kn = k_of(n);
-        if (kn < 1e-9f) return;
+        if (kn < 1e-9f) return 0.0f;
         const float jn = -(1.0f + e) * vn / kn;
         push(n, jn);
         const vec3 vp2 = rel();
@@ -393,6 +396,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 push(t, jt);
             }
         }
+        return jn;
     };
 
     struct ChainContact {
@@ -528,6 +532,13 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         if (dot(dPG, dPG) >= bound * bound) return;
         const float agMassRaw =
             reg.all_of<Mass>(eg) ? reg.get<Mass>(eg).kg : Mass{}.kg;
+        if (!std::isfinite(agMassRaw) || agMassRaw <= 0.0f) {
+            ++stats.nonFinite;
+            if (stats.nonFinite == 1u)
+                std::fprintf(stderr,
+                             "[rigid] resolve_agent: invalid agent mass %.3f — clamped\n",
+                             static_cast<double>(agMassRaw));
+        }
         const float agMass =
             (std::isfinite(agMassRaw) && agMassRaw > 1.0f) ? agMassRaw : 1.0f;
         const float invMassG = 1.0f / agMass;
@@ -636,15 +647,35 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         }
     };
 
-    // Пробуждение внешней записью Velocity (взрыв, толчок, пинок пишут её —
-    // естественный интерфейс) + сброс тик-аккумуляторов касания и цепи.
     std::uint32_t awakeCount = 0;
     for (auto e : view) {
         ++stats.bodies;
         auto& rb = view.get<RigidBody>(e);
+        auto& tr0 = view.get<Transform>(e);
+        auto& vel0 = view.get<Velocity>(e);
+        // SelfIntegrating идёт мимо physics_step: NaN до cell_coord/свипа дал бы UB float→int
+        if (!(std::isfinite(tr0.pos.x) && std::isfinite(tr0.pos.y) &&
+              std::isfinite(tr0.pos.z) && std::isfinite(vel0.v.x) &&
+              std::isfinite(vel0.v.y) && std::isfinite(vel0.v.z) &&
+              std::isfinite(rb.w.x) && std::isfinite(rb.w.y) &&
+              std::isfinite(rb.w.z) && std::isfinite(rb.q.x) &&
+              std::isfinite(rb.q.y) && std::isfinite(rb.q.z) &&
+              std::isfinite(rb.q.w) && std::isfinite(rb.radius) &&
+              rb.radius > 0.0f)) {
+            ++stats.nonFinite;
+            if (stats.nonFinite == 1u)
+                std::fprintf(stderr,
+                             "[rigid] non-finite body state (entity=%u) — reset\n",
+                             static_cast<unsigned>(entt::to_integral(e)));
+            tr0.pos = wrap_pos(tr0.pos, kWorldExtent);
+            vel0.v = vec3{0.0f, 0.0f, 0.0f};
+            rb.w = vec3{0.0f, 0.0f, 0.0f};
+            rb.q = quat{};
+            if (!std::isfinite(rb.radius) || rb.radius <= 0.0f) rb.radius = 0.1f;
+        }
         rb.touchedTick = false;
-        rb.chain = 0u; // метка цепи — транзит одного тика, см. ниже
-        const vec3& v0 = view.get<Velocity>(e).v;
+        rb.chain = 0u;
+        const vec3& v0 = vel0.v;
         const bool pushed = dot(v0, v0) >= kWakeV2;
         if (rb.suspended && pushed) {
             rb.suspended = false;
@@ -1192,6 +1223,10 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
 
             bool contactThisStep = false;
             vec3 contactN{0.0f, 0.0f, 0.0f};
+            vec3 sumN{0.0f, 0.0f, 0.0f};
+            float jnWorldSum = 0.0f;
+            float muWorldSum = 0.0f;
+            int worldContacts = 0;
 
             for (int i = 0; i < nSph; ++i) {
                 vec3 off{0.0f, 0.0f, 0.0f};
@@ -1206,8 +1241,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 rb.touchedTick = true;
                 contactThisStep = true;
                 contactN = c.n;
-                // Позиционное выталкивание — не тонет. Через ТОЧКУ контакта,
-                // а не всем телом (вывод у `contact_project`).
+                sumN += c.n;
+                ++worldContacts;
                 contact_project(nullptr, nullptr, vec3{0.0f, 0.0f, 0.0f}, &tr,
                                 &rb, off + c.n * (-sr), c.n, c.depth);
 
@@ -1219,6 +1254,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                     static_cast<float>(material_hardness(c.mat));
                 const float muPair = pair_friction(
                     rb.friction, friction_from_hardness(surfH));
+                muWorldSum += muPair;
                 if (rb.chain != 0u)
                     chainContacts.push_back(ChainContact{
                         entt::null, e, vec3{0.0f, 0.0f, 0.0f}, 0.0f,
@@ -1234,22 +1270,44 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 const float ePair = pair_restitution(
                     rb.restitution, restitution_from_hardness(surfH));
                 const float e_ = (-vn > kBounceMinV) ? ePair : 0.0f;
-                contact_impulse(nullptr, nullptr, vec3{0.0f, 0.0f, 0.0f},
-                                vel.v, rb, rc, c.n, muPair, e_);
+                jnWorldSum += contact_impulse(
+                    nullptr, nullptr, vec3{0.0f, 0.0f, 0.0f}, vel.v, rb, rc,
+                    c.n, muPair, e_);
             }
 
             if (contactThisStep) {
-                // Трение качения: замедление a = Crr·g вдоль движения.
-                const float g = length(w.gravity().at(tr.pos));
-                const float vLen = length(vel.v);
-                if (vLen > 1e-5f) {
-                    const float dv = std::min(vLen, kRollCrr * g * h);
-                    vel.v += vel.v * (-dv / vLen);
+                const vec3 gVec = w.gravity().at(tr.pos);
+                const bool flatSupport =
+                    form && form->count && worldContacts >= 2;
+                if (flatSupport) {
+                    const float nLen = length(sumN);
+                    if (nLen > 1e-5f) {
+                        const vec3 avgN = sumN * (1.0f / nLen);
+                        const float gn = -dot(gVec, avgN);
+                        const float jnDeficit =
+                            gn > 0.0f ? (mass * gn * h - jnWorldSum) : 0.0f;
+                        if (jnDeficit > 0.0f) {
+                            const float muAvg =
+                                muWorldSum / static_cast<float>(worldContacts);
+                            const vec3 vt = vel.v - avgN * dot(vel.v, avgN);
+                            const float vtLen = length(vt);
+                            if (vtLen > 1e-6f) {
+                                const float dv = std::min(
+                                    vtLen, muAvg * jnDeficit * rb.invMass);
+                                vel.v += vt * (-dv / vtLen);
+                            }
+                        }
+                    }
+                } else {
+                    const float g = length(gVec);
+                    const float vLen = length(vel.v);
+                    if (vLen > 1e-5f) {
+                        const float dv = std::min(vLen, kRollCrr * g * h);
+                        vel.v += vel.v * (-dv / vLen);
+                    }
                 }
-                // Сверление: гасим только компоненту w вдоль нормали.
                 const float wn = dot(rb.w, contactN);
                 rb.w += contactN * (wn * (std::exp(-kSpinDamp * h) - 1.0f));
-
             }
 
             rb.q = quat_integrate(rb.q, rb.w, h);
@@ -1434,6 +1492,12 @@ float form_from_box(vec3 half, ContactForm& out) {
 
 void rigid_attach_sphere(Registry& reg, Entity e, float radius, float massKg,
                          float restitution, float friction) {
+    if (!(std::isfinite(massKg) && massKg > 0.001f && std::isfinite(radius) &&
+          radius > 1e-4f)) {
+        std::fprintf(stderr,
+                     "[rigid] rigid_attach_sphere: invalid radius=%.4f mass=%.4f — clamped\n",
+                     static_cast<double>(radius), static_cast<double>(massKg));
+    }
     const float m =
         (std::isfinite(massKg) && massKg > 0.001f) ? massKg : 0.001f;
     const float r =
@@ -1441,7 +1505,7 @@ void rigid_attach_sphere(Registry& reg, Entity e, float radius, float massKg,
     RigidBody rb;
     rb.radius = r;
     rb.invMass = 1.0f / m;
-    rb.invInertia = 1.0f / (0.4f * m * r * r); // сфера: 2/5 m r²
+    rb.invInertia = 1.0f / (0.4f * m * r * r);
     rb.restitution = restitution;
     rb.friction = friction;
     reg.emplace_or_replace<RigidBody>(e, rb);
@@ -1451,6 +1515,14 @@ void rigid_attach_sphere(Registry& reg, Entity e, float radius, float massKg,
 
 void rigid_attach_box(Registry& reg, Entity e, vec3 half, float massKg,
                       float restitution, float friction) {
+    if (!(std::isfinite(massKg) && massKg > 0.001f && std::isfinite(half.x) &&
+          half.x > 1e-4f && std::isfinite(half.y) && half.y > 1e-4f &&
+          std::isfinite(half.z) && half.z > 1e-4f)) {
+        std::fprintf(stderr,
+                     "[rigid] rigid_attach_box: invalid half=(%.4f,%.4f,%.4f) mass=%.4f — clamped\n",
+                     static_cast<double>(half.x), static_cast<double>(half.y),
+                     static_cast<double>(half.z), static_cast<double>(massKg));
+    }
     const float m =
         (std::isfinite(massKg) && massKg > 0.001f) ? massKg : 0.001f;
     const vec3 safeHalf{

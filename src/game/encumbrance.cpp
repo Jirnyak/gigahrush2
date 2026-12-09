@@ -4,8 +4,8 @@
 
 #include "core/rng.h"
 #include "ecs/components.h"
+#include "game/body_const.h"
 #include "game/embody.h"
-#include "game/guide.h"
 #include "world/gravity.h"
 #include "game/item_table.h"
 #include "game/needs.h"
@@ -14,6 +14,9 @@
 #include "game/rpg.h"
 
 namespace giga::game {
+
+static_assert(kGaitRefHeightMm == kDefaultHeightMm,
+              "опорный рост походки обязан совпадать с kDefaultHeightMm");
 
 EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t capacityG) {
     EncumbranceEffect out;

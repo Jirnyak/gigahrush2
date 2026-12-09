@@ -2,9 +2,21 @@
 #include "core/text.h"
 #include <imgui.h>
 #include <cfloat>
+#include <cstddef>
 #include <cstdio>
+#include <utility>
 
 namespace giga {
+
+namespace {
+
+constexpr std::size_t kMaxConsoleLog = 512;
+constexpr std::size_t kMaxConsoleHistory = 128;
+
+void push_capped(std::vector<std::string>& v, std::string s, std::size_t cap) {
+    if (v.size() >= cap) v.erase(v.begin(), v.begin() + static_cast<std::ptrdiff_t>(v.size() - cap + 1));
+    v.push_back(std::move(s));
+}
 
 struct ConsoleUiRefs {
     game::Console* con;
@@ -14,7 +26,7 @@ struct ConsoleUiRefs {
     int* histPos;
 };
 
-static int ConsoleInputCallback(ImGuiInputTextCallbackData* data) {
+int ConsoleInputCallback(ImGuiInputTextCallbackData* data) {
     ConsoleUiRefs& ui = *static_cast<ConsoleUiRefs*>(data->UserData);
     if (data->EventFlag == ImGuiInputTextFlags_CallbackCharFilter)
         return (data->EventChar == '`' || data->EventChar == '~') ? 1 : 0;
@@ -41,7 +53,7 @@ static int ConsoleInputCallback(ImGuiInputTextCallbackData* data) {
                 listed += cands[i];
                 listed += ' ';
             }
-            ui.log->push_back(listed);
+            push_capped(*ui.log, std::move(listed), kMaxConsoleLog);
         }
         return 0;
     }
@@ -56,10 +68,13 @@ static int ConsoleInputCallback(ImGuiInputTextCallbackData* data) {
             else pos = -1;
         }
         data->DeleteChars(0, data->BufTextLen);
-        if (pos >= 0) data->InsertChars(0, (*ui.history)[pos].c_str());
+        if (pos >= 0 && static_cast<std::size_t>(pos) < ui.history->size())
+            data->InsertChars(0, (*ui.history)[static_cast<std::size_t>(pos)].c_str());
         return 0;
     }
     return 0;
+}
+
 }
 
 void draw_console_ui(bool* p_open,
@@ -70,16 +85,20 @@ void draw_console_ui(bool* p_open,
                      game::ConsoleContext& ctx,
                      std::vector<std::string>& log,
                      std::vector<std::string>& history,
-                     int& histPos) 
+                     int& histPos)
 {
-    if (!*p_open) return;
+    if (!p_open || !*p_open || !inputBuf || inputCap == 0) return;
     const ImGuiIO& io = ImGui::GetIO();
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
     ImGui::SetNextWindowPos(ImVec2(0, 0));
     ImGui::SetNextWindowSize(ImVec2(io.DisplaySize.x, io.DisplaySize.y * 0.45f));
+    ImGui::SetNextWindowBgAlpha(0.92f);
     if (!ImGui::Begin("КОНСОЛЬ", p_open,
                       ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
                           ImGuiWindowFlags_NoCollapse)) {
         ImGui::End();
+        ImGui::PopStyleVar(2);
         return;
     }
     const float footer =
@@ -98,30 +117,33 @@ void draw_console_ui(bool* p_open,
         ImGuiInputTextFlags_CallbackCompletion |
         ImGuiInputTextFlags_CallbackHistory |
         ImGuiInputTextFlags_CallbackCharFilter;
-    if (*p_focus) {
+    if (p_focus && *p_focus) {
         ImGui::SetKeyboardFocusHere();
         *p_focus = false;
     }
     if (ImGui::InputText("##console_in", inputBuf, inputCap, flags,
                          ConsoleInputCallback, &ui)) {
         if (inputBuf[0]) {
-            log.push_back(std::string("> ") + inputBuf);
+            push_capped(log, std::string("> ") + inputBuf, kMaxConsoleLog);
             char outMsg[256];
             con.exec(ctx, inputBuf, outMsg, sizeof outMsg);
-            if (outMsg[0]) log.push_back(outMsg);
+            if (outMsg[0]) push_capped(log, outMsg, kMaxConsoleLog);
             if (text_eq(inputBuf, "help")) {
                 for (std::size_t i = 0; i < con.count(); ++i) {
                     const game::ConsoleCommand& c = con.at(i);
-                    log.push_back(std::string("  ") + c.usage + " — " + c.help);
+                    const char* usage = c.usage ? c.usage : "";
+                    const char* help = c.help ? c.help : "";
+                    push_capped(log, std::string("  ") + usage + " — " + help, kMaxConsoleLog);
                 }
             }
-            history.push_back(inputBuf);
+            push_capped(history, inputBuf, kMaxConsoleHistory);
             histPos = -1;
             inputBuf[0] = '\0';
         }
-        *p_focus = true;
+        if (p_focus) *p_focus = true;
     }
     ImGui::End();
+    ImGui::PopStyleVar(2);
 }
 
-} // namespace giga
+}

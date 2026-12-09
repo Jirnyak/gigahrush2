@@ -11,6 +11,8 @@
 #include <SDL3/SDL.h>
 
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -18,12 +20,12 @@ namespace giga::gpu {
 
 namespace {
 
-// Push-константы пост-паса; раскладка зеркалит post_pass.frag.
 struct PostPush {
     float params0[4];
-    float params1[4];    // curvature, scanlineIntensity, vignettePower, phosphorWash
-    float resolution[4]; // w, h, 1/w, 1/h
+    float params1[4];
+    float resolution[4];
 };
+static_assert(sizeof(PostPush) == 48, "PostPush layout must match post_pass.frag");
 
 bool read_spv(const std::string& path, std::vector<char>& out) {
     std::FILE* f = fopen_utf8(path, "rb");
@@ -669,6 +671,9 @@ void VulkanRenderer::begin_post_pass() {
     sc.extent = swapchain_->extent;
     vkCmdSetScissor(c, 0, 1, &sc);
 
+    const std::uint32_t skip = raster_skip_mask();
+    if ((skip & kSkipPost) != 0u) return;
+
     vkCmdBindPipeline(c, VK_PIPELINE_BIND_POINT_GRAPHICS, postPipeline_);
     vkCmdBindDescriptorSets(c, VK_PIPELINE_BIND_POINT_GRAPHICS, postLayout_, 0, 1,
                             &postSet_, 0, nullptr);
@@ -676,7 +681,8 @@ void VulkanRenderer::begin_post_pass() {
     PostPush push{};
     push.params0[0] = static_cast<float>(SDL_GetTicks()) / 1000.0f;
     push.params0[1] = 0.0f;
-    push.params0[2] = (crtEnabled && !stereo3d) ? 1.0f : 0.0f;
+    const bool crtActive = crtEnabled && !stereo3d && ((skip & kSkipCrt) == 0u);
+    push.params0[2] = crtActive ? 1.0f : 0.0f;
     push.params0[3] = chromaticAberration;
     push.params1[0] = crtCurvature;
     push.params1[1] = scanlineIntensity;

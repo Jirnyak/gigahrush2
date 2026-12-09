@@ -6,11 +6,9 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/action_table.h"
+#include "game/body_const.h"
 #include "game/body_look.h"
 #include "game/body_mesh_table.h"
-#include "game/combat.h"
-#include "game/encumbrance.h"
-#include "game/guide.h"
 #include "game/look.h"
 #include "game/prop_system.h"
 #include "game/verb_table.h"
@@ -415,111 +413,6 @@ std::uint16_t form_verb_pose(FormId form, BodyScale s, const BodyFrame& f,
 std::uint16_t form_gait_pose(FormId form, BodyScale s, const BodyFrame& f,
                              vec3 rootPos, const GaitState& g, PartPose* out) {
     return form_action_pose(form, s, f, rootPos, g, ActingPoseState{}, out);
-}
-
-std::uint32_t gait_step(Registry& reg, const LevelStack& stack, LayerId layer,
-                        float dt) {
-    std::uint32_t walked = 0;
-    if (!stack.valid(layer) || dt <= 0.0f) return walked;
-    const GravityFrame gf = steer_frame_of(&stack.layer(layer).gravity());
-    (void)reg.storage<Gait>();
-    auto view = reg.view<const BodyPlan, const Transform, const Velocity,
-                         const GravityAffected>();
-    for (auto e : view) {
-        if (view.get<const Transform>(e).layer != layer) continue;
-        if (!view.get<const GravityAffected>(e).grounded) continue;
-        if (reg.all_of<Corpse>(e)) continue;
-        const vec3& v = view.get<const Velocity>(e).v;
-        const vec3 t = steer_tangent(gf, v.x, v.y, v.z);
-        const float speed = length(t);
-        if (speed <= 0.0f) continue;
-        reg.get_or_emplace<Gait>(e).metres += speed * dt;
-        ++walked;
-    }
-    return walked;
-}
-
-BodyPoseTick body_parts_step(Registry& reg, const LevelStack& stack,
-                             LayerId layer, std::uint64_t tick) {
-    BodyPoseTick out;
-    if (!stack.valid(layer)) return out;
-    // Кадр гравитации — свойство слоя, один на проход (тот же, что у ходьбы
-    // и у сборки трупа).
-    const GravityFrame gf = steer_frame_of(&stack.layer(layer).gravity());
-    // Хранилище позы существует ДО открытия вида: первое тело рождает
-    // `BodyParts` внутри обхода (тот же довод, что у `look_step`).
-    (void)reg.storage<BodyParts>();
-    auto view = reg.view<const BodyPlan, const Transform, const AABB>();
-    for (auto e : view) {
-        const Transform& tr = view.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        if (reg.all_of<Corpse>(e)) continue;
-        const Look* lk = reg.try_get<const Look>(e);
-        PartPose pose[kMaxFormSegs];
-        const FormId form = view.get<const BodyPlan>(e).form;
-        const BodyScale scale = body_scale(gf, view.get<const AABB>(e).half);
-        // ФАЗА — из одометра, РАЗМАХ — из скорости тела на опоре (доля пешей,
-        // насыщение на единице): стоящее и летящее тело — ровно поза покоя.
-        GaitState gs;
-        if (const Gait* gt = reg.try_get<const Gait>(e)) {
-            const float stride = kStepStrideOfHeight * scale.H;
-            if (stride > 0.0f) {
-                const float cycles = gt->metres / (2.0f * stride);
-                gs.phase = cycles - std::floor(cycles);
-            }
-        }
-        const GravityAffected* ga = reg.try_get<const GravityAffected>(e);
-        const Velocity* vel = reg.try_get<const Velocity>(e);
-        if (ga && ga->grounded && vel) {
-            const float sp =
-                length(steer_tangent(gf, vel->v.x, vel->v.y, vel->v.z));
-            gs.amp = sp >= kWalkSpeedMps ? 1.0f : sp / kWalkSpeedMps;
-        }
-        ActingPoseState aps;
-        if (const Acting* act = reg.try_get<const Acting>(e)) {
-            auto read_slot = [&](ActSlot s) -> SlotPoseInput {
-                SlotPoseInput in;
-                const ActWindow& w = act_slot(*act, s);
-                if (tick >= w.startTick && act_busy(w, tick) &&
-                    w.action < kActionCount) {
-                    in.active = true;
-                    in.action = w.action;
-                    in.phaseE3 = acting_phase_e3(*act, s, tick);
-                }
-                return in;
-            };
-            aps.handL = read_slot(ActSlot::HandL);
-            aps.handR = read_slot(ActSlot::HandR);
-            aps.body = read_slot(ActSlot::Body);
-        }
-        const std::uint16_t n = form_action_pose(
-            form, scale, body_frame(gf, lk ? lk->dir : vec3{0.0f, 0.0f, 0.0f}),
-            tr.pos, gs, aps, pose);
-        BodyParts& bp = reg.get_or_emplace<BodyParts>(e);
-        const FormDef& def = form_def(form);
-        std::uint16_t silFirst = kMeshNone;
-        const Appearance* ap = reg.try_get<const Appearance>(e);
-        if (ap != nullptr && ap->silhouette < kSilhouetteCount &&
-            kSilhouettes[ap->silhouette].planForm == form &&
-            kSilhouettes[ap->silhouette].segCount == n)
-            silFirst = kSilhouettes[ap->silhouette].firstMesh;
-        bp.count = static_cast<std::uint8_t>(n);
-        for (std::uint16_t i = 0; i < n; ++i) {
-            BodyPart& p = bp.part[i];
-            p.pos = pose[i].pos;
-            p.q = pose[i].q;
-            p.half = pose[i].half;
-            p.mesh = silFirst != kMeshNone
-                         ? body_part_mesh(*ap, i)
-                         : (kFormSegs[def.first + i].prim == FormPrim::Sphere
-                                ? kMeshSphere
-                                : kMeshBox);
-            p.layer = silFirst != kMeshNone ? body_part_layer(*ap, i) : 0;
-        }
-        ++out.posed;
-        out.parts += n;
-    }
-    return out;
 }
 
 std::uint32_t attachment_reaper_step(Registry& reg) {

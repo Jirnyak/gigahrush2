@@ -46,28 +46,36 @@ static_assert(npc_handle(kNpcPoolSize - 1u, kInvalidGen) == kInvalidHandle,
 // INT16_MIN, не 0xFFFF: метки знаковые, а −1 — законный этаж
 inline constexpr std::int16_t kNoFloorLabel = -32768;
 
-inline constexpr int kNameLen = 24;   // inline fixed-width, no heap strings
-inline constexpr int kRelSlots = 16;  // fixed relationship capacity per NPC
+inline constexpr int kNameLen = 24;
+inline constexpr int kRelSlots = 16;
 
-// One relationship edge: who, and how the NPC feels about them. Fixed-size so
-// the whole per-NPC relation set is a flat 16-wide scan, O(1) to walk.
+enum class RelKind : std::uint8_t {
+    None = 0,
+    Acquaintance = 1,
+    Spouse = 2,
+    Parent = 3,
+    Child = 4,
+    Sibling = 5,
+};
+
 struct Relationship {
     NpcId target = kInvalidNpc;
-    std::int16_t affinity = 0;  // signed valence, -32768..32767
-    std::uint16_t pad = 0;
+    std::int16_t affinity = 0;
+    RelKind kind = RelKind::None;
+    std::uint8_t pad = 0;
 };
 static_assert(sizeof(Relationship) == 8, "Relationship must stay a tight 8-byte edge");
 static_assert(alignof(Relationship) == 4);
 
 // В строке пула: тело пересоздаётся из записи; нули — seeded == 0, «не катилось», не голод
 struct Needs {
-    float food = 0.0f;        // 0..100 reserve, drains; 0 = starving
-    float water = 0.0f;       // 0..100 reserve, drains; 0 = dehydrated
-    float sleep = 0.0f;       // 0..100 reserve, drains; costs speed, never hp
-    float pee = 0.0f;         // 0..100 pressure, fills; 100 = overflowing
-    float poo = 0.0f;         // 0..100 pressure, fills; 100 = overflowing
-    float hpDebt = 0.0f;      // sub-1-HP attrition carried between ticks
-    std::uint8_t seeded = 0;  // 0 = never rolled (see above)
+    float food = 0.0f;
+    float water = 0.0f;
+    float sleep = 0.0f;
+    float pee = 0.0f;
+    float poo = 0.0f;
+    float hpDebt = 0.0f;
+    std::uint8_t seeded = 0;
     std::uint8_t pad_[3] = {};
 };
 static_assert(sizeof(Needs) == 28, "Needs must stay a tight 28-byte row");
@@ -78,15 +86,13 @@ inline constexpr std::int16_t kRelAffinityMax =  127;
 inline constexpr std::int16_t kRelHostile     =  -64;
 inline constexpr std::int16_t kRelFriendly    =   64;
 
-// Per-NPC flag bits packed into one byte.
 enum NpcFlag : std::uint8_t {
-    NpcAlive    = 1u << 0,  // not dead (dead slots stay in the table)
-    NpcEmbodied = 1u << 1,  // currently instantiated as an ECS entity
-    NpcPlayer   = 1u << 3,  // the record the camera+controller are attached to.
+    NpcAlive    = 1u << 0,
+    NpcEmbodied = 1u << 1,
+    NpcStory    = 1u << 2,
+    NpcPlayer   = 1u << 3,
 };
 
-// Sex code stored in the sex column. 0 = unset so a zeroed reserve slot reads
-// as "not initialized", matching the reference's compact demographic model.
 enum NpcSex : std::uint8_t { SexUnset = 0, SexMale = 1, SexFemale = 2 };
 
 inline constexpr std::uint32_t kNpcLazyChunk = 4096;
@@ -112,12 +118,18 @@ public:
     bool valid(NpcId id) const { return id < count_; }
     bool alive(NpcId id) const { return valid(id) && (flags_[id] & NpcAlive) != 0; }
     bool embodied(NpcId id) const { return valid(id) && (flags_[id] & NpcEmbodied) != 0; }
+    bool is_story(NpcId id) const { return valid(id) && (flags_[id] & NpcStory) != 0; }
     bool is_player(NpcId id) const { return valid(id) && (flags_[id] & NpcPlayer) != 0; }
 
     void set_embodied(NpcId id, bool on) {
         if (!valid(id)) return;
         if (on) flags_[id] |= NpcEmbodied;
         else    flags_[id] &= static_cast<std::uint8_t>(~NpcEmbodied);
+    }
+    void set_story(NpcId id, bool on) {
+        if (!valid(id)) return;
+        if (on) flags_[id] |= NpcStory;
+        else    flags_[id] &= static_cast<std::uint8_t>(~NpcStory);
     }
     void set_player(NpcId id, bool on) {
         if (!valid(id)) return;
@@ -191,9 +203,12 @@ public:
 
     const std::vector<NpcId>& floor_bucket(std::int16_t label) const;
 
-    std::uint8_t&  age(NpcId id)     { return age_[id]; }      // years, 1..100
-    std::uint8_t&  sex(NpcId id)     { return sex_[id]; }      // NpcSex code
-    std::uint16_t& height_mm(NpcId id) { return heightMm_[id]; } // stature, mm
+    std::uint8_t&  age(NpcId id)     { return age_[id]; }
+    std::uint8_t   age(NpcId id) const { return age_[id]; }
+    std::uint8_t&  sex(NpcId id)     { return sex_[id]; }
+    std::uint8_t   sex(NpcId id) const { return sex_[id]; }
+    std::uint16_t& height_mm(NpcId id) { return heightMm_[id]; }
+    std::uint16_t  height_mm(NpcId id) const { return heightMm_[id]; }
     RpgStats&       rpg(NpcId id)       { return rpg_[id]; }
     const RpgStats& rpg(NpcId id) const { return rpg_[id]; }
     std::uint8_t&  level(NpcId id)   { return rpg_[id].level; }
@@ -209,6 +224,14 @@ public:
     Needs&         needs(NpcId id)     { return needs_[id]; }
     const Needs&   needs(NpcId id) const { return needs_[id]; }
     std::array<Relationship, kRelSlots>& relations(NpcId id);
+    const std::array<Relationship, kRelSlots>* relations_if_present(NpcId id) const;
+    bool has_relations() const { return !rel_.empty(); }
+    bool has_names() const { return !name_.empty(); }
+    bool set_relation(NpcId a, NpcId b, std::int16_t affinity,
+                      RelKind kind = RelKind::None);
+    NpcId find_relation(NpcId id, RelKind kind, bool requireAlive = true) const;
+    std::uint32_t count_relations(NpcId id, RelKind kind,
+                                  bool requireAlive = true) const;
     const std::array<char, kNameLen>& name(NpcId id) const {
         return id < name_.size() ? name_[id] : kBlankName;
     }
@@ -249,7 +272,7 @@ private:
     std::vector<std::array<Relationship, kRelSlots>> rel_; // DEMAND — 128 B/row
     std::vector<Inventory> inv_;
 
-    std::vector<Needs> needs_;   // survival clock ([needs.h]); 36 B/row
+    std::vector<Needs> needs_;
     std::uint32_t alive_ = 0;
 
     std::vector<std::uint16_t> gen_;

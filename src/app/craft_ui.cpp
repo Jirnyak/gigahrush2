@@ -3,6 +3,7 @@
 #include "game/item_table.h"
 #include <imgui.h>
 #include <cfloat>
+#include <cinttypes>
 #include <cstdio>
 
 namespace giga {
@@ -45,9 +46,12 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
     CraftUiRequest req;
     if (!p_open || !*p_open) return req;
 
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
     ImGui::SetNextWindowSize(ImVec2(820, 560), ImGuiCond_FirstUseEver);
     if (!ImGui::Begin("ВЕРСТАК И СБОРКА", p_open)) {
         ImGui::End();
+        ImGui::PopStyleVar(2);
         return req;
     }
 
@@ -89,10 +93,9 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                     const std::uint16_t row = game::item_row(id);
 
                     char label[256];
-                    std::snprintf(label, sizeof(label), "%s [%s]%s##r%u",
+                    std::snprintf(label, sizeof(label), "%s [%s]%s##r%" PRIu16,
                                   name, isKnown ? "Изучен" : "Скрыт",
-                                  fail == game::CraftFail::None ? " *" : "",
-                                  static_cast<unsigned>(row));
+                                  fail == game::CraftFail::None ? " *" : "", row);
 
                     const bool isSelected = (selectedRecipeId == static_cast<int>(row));
                     if (ImGui::Selectable(label, isSelected)) {
@@ -206,7 +209,7 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
                     else
                         ImGui::Text("%s", game::item_name(s.item));
                     ImGui::TableSetColumnIndex(2); ImGui::Text("%u", s.count);
-                    ImGui::TableSetColumnIndex(3); ImGui::Text("%d руб", game::item_def(s.item).value);
+                    ImGui::TableSetColumnIndex(3); ImGui::Text("%d ₽", game::item_def(s.item).value);
                     ImGui::TableSetColumnIndex(4);
 
                     char btnId[32];
@@ -235,6 +238,7 @@ CraftUiRequest draw_crafting_window_ui(bool* p_open,
     }
 
     ImGui::End();
+    ImGui::PopStyleVar(2);
     return req;
 }
 

@@ -1,18 +1,13 @@
 #include "game/samosbor.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 #include "core/rng.h"
 #include "core/tick.h"
 #include "core/wrap.h"
-#include "ecs/components.h"
-#include "game/combat.h"
-#include "game/embody.h"
 #include "game/fast_travel.h"
-#include "game/mob_spawn.h"
-#include "game/npc_pool.h"
-#include "game/rpg.h"
 #include "world/los.h"
 #include "world/mask.h"
 #include "world/world.h"
@@ -305,6 +300,8 @@ SamosborTransition samosbor_step_floor(SamosborState& st, std::uint32_t floorSee
     const SamosborScheduleSample cur = samosbor_sample_at(floorSeed, floorZ, simTick);
     if (simTick <= prevTick) {
         samosbor_project(st, cur, simTick);
+        if (simTick < prevTick)
+            st.sealed = (cur.phase == SamosborPhase::Active) ? cur.sealPassed : false;
         out.to = st.phase;
         out.variant = st.variant;
         return out;
@@ -341,7 +338,10 @@ SamosborTransition samosbor_step_floor(SamosborState& st, std::uint32_t floorSee
     }
 
     samosbor_project(st, cur, simTick);
-    if (cur.phase != SamosborPhase::Active) st.sealed = false;
+    if (cur.phase != SamosborPhase::Active)
+        st.sealed = false;
+    else if (cur.sealPassed)
+        st.sealed = true;
     out.to = st.phase;
     out.variant = st.variant;
     out.changed = out.steps != 0;
@@ -500,69 +500,88 @@ bool body_is_sheltered(const World& w, const FloorRooms& rooms,
     if (rid != kNoRoom && (rooms.room_tags(rid) & kRoomTagHermetic) != 0u)
         return room_hermetic_sealed(w, rooms, doors, doorClosed, rid);
 
-    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
-        if (static_cast<std::size_t>(hub) >= liftPortals.size()) break;
-        std::uint8_t hcx = 0;
-        std::uint8_t hcy = 0;
-        fast_hub_cell(hub, hcx, hcy);
-        if (cx != static_cast<int>(hcx) || cy != static_cast<int>(hcy)) continue;
-        const std::uint32_t portal = liftPortals[static_cast<std::size_t>(hub)];
-        if (portal >= doors.size()) continue;
-        const MaskGroup& lg = doors[portal];
-        if (lg.cells.empty()) continue;
-        int lx = 0;
-        int ly = 0;
-        int lz = 0;
-        cell_coords(lg.cells.front().ci, lx, ly, lz);
-        if (cz == lz && doorClosed(w, lg)) return true;
+    const int nearHub = fast_hub_near(cx, cy);
+    if (nearHub >= 0) {
+        if (fast_hub_at(cx, cy) == nearHub &&
+            static_cast<std::size_t>(nearHub) < liftPortals.size()) {
+            const std::uint32_t portal =
+                liftPortals[static_cast<std::size_t>(nearHub)];
+            if (portal < doors.size()) {
+                const MaskGroup& lg = doors[portal];
+                for (const MaskCell& mc : lg.cells) {
+                    int lx = 0;
+                    int ly = 0;
+                    int lz = 0;
+                    cell_coords(mc.ci, lx, ly, lz);
+                    if (cz == lz) return doorClosed(w, lg);
+                }
+            }
+        }
+        return false;
+    }
+
+    auto sub_coord = [](float m) -> int {
+        const float f = m / kCellSize;
+        const float frac = f - std::floor(f);
+        return std::clamp(
+            static_cast<int>(std::floor(frac * static_cast<float>(kSubDim))), 0,
+            kSubDim - 1);
+    };
+    const std::size_t ci = macro_index(cx, cy, cz);
+    const int sb = sub_bit(sub_coord(pos.x), sub_coord(pos.y), sub_coord(pos.z));
+    if (w.masks().shielded(ci, sb)) {
+        for (const MaskGroup& g : doors) {
+            if (g.mechanism != 0u) continue;
+            for (const MaskCell& mc : g.cells) {
+                int gx = 0;
+                int gy = 0;
+                int gz = 0;
+                cell_coords(mc.ci, gx, gy, gz);
+                const int ddx = wrap_delta(cx, gx, kMacroDim);
+                const int ddy = wrap_delta(cy, gy, kMacroDim);
+                const int ddz = wrap_delta(cz, gz, kMacroDim);
+                const int manhattan =
+                    (ddx < 0 ? -ddx : ddx) + (ddy < 0 ? -ddy : ddy) +
+                    (ddz < 0 ? -ddz : ddz);
+                if (manhattan <= 1 && !doorClosed(w, g)) return false;
+            }
+        }
+        return true;
     }
     return false;
 }
 
-SamosborSealReport samosbor_apply_seal(Registry& reg, NpcPool& pool,
-                                       const World& world,
-                                       const FloorRooms& rooms,
-                                       std::span<const MaskGroup> doors,
-                                       std::span<const std::uint32_t> liftPortals,
-                                       SamosborDoorClosedFn doorClosed,
-                                       LayerId layer, SamosborVariant variant,
-                                       std::uint64_t simTick) {
-    SamosborSealReport rep;
-    const SamosborPressure sp = samosbor_unsheltered_pressure(variant);
-
-    auto apply_one = [&](Entity e, const vec3& pos) {
-        ++rep.tested;
-        if (body_is_sheltered(world, rooms, doors, liftPortals, doorClosed, pos)) {
-            ++rep.sheltered;
-            return;
-        }
-        ++rep.hit;
-        const DamageResult dr = apply_damage(
-            reg, pool, e, sp.hpDamage, DamageChannel::Kinetic, kWorldActor,
-            &world.grid(), nullptr, &world.gravity(), 0u, nullptr, simTick);
-        if (reg.all_of<CameraTag>(e))
-            rep.cameraDamage = static_cast<std::int16_t>(rep.cameraDamage + dr.applied);
-        if (dr.hit && sp.psiDamage > 0) {
-            if (auto* rpg = reg.try_get<RpgStats>(e)) {
-                const std::uint16_t loss = static_cast<std::uint16_t>(sp.psiDamage);
-                rpg->psi = rpg->psi > loss
-                               ? static_cast<std::uint16_t>(rpg->psi - loss)
-                               : 0u;
-            }
-        }
-    };
-
-    for (auto e : reg.view<const NpcRef, const Transform>()) {
-        if (reg.any_of<Dead, Corpse, MobRef>(e)) continue;
-        const Transform& tr = reg.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        apply_one(e, tr.pos);
+bool samosbor_seal_body(const World& world, const FloorRooms& rooms,
+                        std::span<const MaskGroup> doors,
+                        std::span<const std::uint32_t> liftPortals,
+                        SamosborDoorClosedFn doorClosed, const vec3& pos,
+                        SamosborVariant variant, SamosborSealReport& rep,
+                        SamosborSealHitFn onHit, Entity target,
+                        void* onHitUser) {
+    ++rep.tested;
+    if (body_is_sheltered(world, rooms, doors, liftPortals, doorClosed, pos)) {
+        ++rep.sheltered;
+        return false;
     }
-    for (auto e : reg.view<const MobRef, const Transform>()) {
-        if (reg.any_of<Dead, Corpse>(e)) continue;
-        const Transform& tr = reg.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        apply_one(e, tr.pos);
+    ++rep.hit;
+    if (onHit != nullptr) {
+        const SamosborPressure sp = samosbor_unsheltered_pressure(variant);
+        onHit(target, sp.hpDamage, sp.psiDamage, onHitUser);
+    }
+    return true;
+}
+
+SamosborSealReport samosbor_apply_seal(
+    const World& world, const FloorRooms& rooms,
+    std::span<const MaskGroup> doors,
+    std::span<const std::uint32_t> liftPortals,
+    SamosborDoorClosedFn doorClosed,
+    std::span<const SamosborSealTarget> targets, SamosborVariant variant,
+    SamosborSealHitFn onHit, void* onHitUser) {
+    SamosborSealReport rep;
+    for (const SamosborSealTarget& t : targets) {
+        samosbor_seal_body(world, rooms, doors, liftPortals, doorClosed, t.pos,
+                           variant, rep, onHit, t.entity, onHitUser);
     }
     return rep;
 }
@@ -597,31 +616,29 @@ std::uint8_t samosbor_threat_target(int floorZ, SamosborVariant variant,
     return static_cast<std::uint8_t>(std::clamp(want, 1, cap));
 }
 
-ThreatCensus samosbor_census(const Registry& reg, LayerId layer, vec3 around,
-                             const MacroGrid* grid) {
-    ThreatCensus out;
+void samosbor_census_add(ThreatCensus& out, vec3 around, vec3 target,
+                         const MacroGrid* grid) {
     const float nearR2 = kThreatNearRadiusM * kThreatNearRadiusM;
     const float outerR2 = kThreatOuterRadiusM * kThreatOuterRadiusM;
-
-    auto view = reg.view<const MobRef, const Transform>();
-    for (auto e : view) {
-        if (reg.any_of<Dead, Corpse>(e)) continue;
-        const Transform& tr = view.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        const float dx = wrap_delta_f(around.x, tr.pos.x, kWorldExtent);
-        const float dy = wrap_delta_f(around.y, tr.pos.y, kWorldExtent);
-        const float dz = wrap_delta_f(around.z, tr.pos.z, kWorldExtent);
-        const float d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 > outerR2) continue;
-        if (out.withinOuter < 0xFFu) ++out.withinOuter;
-        if (d2 <= nearR2 && out.withinNear < 0xFFu) ++out.withinNear;
-        if (grid != nullptr) {
-            const vec3 end{around.x + dx, around.y + dy, around.z + dz};
-            SubRayHit hit;
-            if (!sub_march(*grid, around, end, hit))
-                if (out.withLos < 0xFFu) ++out.withLos;
-        }
+    const float dx = wrap_delta_f(around.x, target.x, kWorldExtent);
+    const float dy = wrap_delta_f(around.y, target.y, kWorldExtent);
+    const float dz = wrap_delta_f(around.z, target.z, kWorldExtent);
+    const float d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 > outerR2) return;
+    if (out.withinOuter < 0xFFu) ++out.withinOuter;
+    if (d2 <= nearR2 && out.withinNear < 0xFFu) ++out.withinNear;
+    if (grid != nullptr) {
+        const vec3 end{around.x + dx, around.y + dy, around.z + dz};
+        SubRayHit hit;
+        if (!sub_march(*grid, around, end, hit))
+            if (out.withLos < 0xFFu) ++out.withLos;
     }
+}
+
+ThreatCensus samosbor_census_points(std::span<const vec3> targets, vec3 around,
+                                    const MacroGrid* grid) {
+    ThreatCensus out;
+    for (const vec3& p : targets) samosbor_census_add(out, around, p, grid);
     return out;
 }
 

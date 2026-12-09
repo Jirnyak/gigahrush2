@@ -9,3 +9,9 @@ item_track_diagram_scrap,item,track_diagram_scrap,0,rail_signal_lamp|rail_spike_
 item_frozen_item_shard,item,frozen_item_shard,1,frozen_slime_core|psi_phase,Осколок оттаял в схему: холодная проба и фазовый след.
 item_junior_tech_case,item,junior_tech_case,0,sound_emitter|radio_jammer,Корпус показывает куда ставить пищалку и глушилку.
 item_relay_diagram,item,relay_diagram,1,rail_signal_lamp|relay_diagram,Схема реле: провод сигнальная лампа и порядок контактов.
+item_hermodoor_journal,item,hermodoor_journal,0,hermo_gasket|asbestos_cord|block_kit|crowbar,"Журнал гермодверей: прокладки, асбест, укрепитель проёма и лом обходчика."
+item_pressure_logbook,item,pressure_logbook,0,manometer|gasmask_filter|ip4_gasmask,"Вахтенный журнал давления: манометр, сухой фильтр и сборка маски ИП-4."
+item_siren_instruction,item,siren_instruction,0,tourniquet|iodine|sterile_bandage|burn_gel,"Памятка при сирене: жгут, йод, стерильный бинт и противоожоговый гель."
+item_fibrous_capsule_cut,item,fibrous_capsule_cut,1,anti_spore_inhaler|antibiotic|sanitary_kit|antifungal_ointment,"Вскрытый срез капсулы: ингалятор от спор, антибиотик, мазь и саннабор."
+item_chernobog_liquidator_memo,item,chernobog_liquidator_memo,0,armor_light|armor_medium|ammo_shells|ammo_762|ammo_12g_slug|ammo_12g_incendiary|sledgehammer,"Директива группы Ч: бронежилеты, дробь, пули 12к, 7.62 и кувалда пролома."
+item_lift_scheme,item,lift_scheme,0,ammo_nails|ammo_fuel|armor_heavy,"Синька лифтовых шахт: гвозди, канистра топлива и щитки тяжёлой брони."

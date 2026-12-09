@@ -5,13 +5,19 @@
 #include <iterator>
 
 #include "core/rng.h"
+#include "ecs/components.h"
 
 #include "game/condition.h"
+#include "game/craft.h"
+#include "game/deed.h"
 #include "game/desire.h"
-#include "game/embody.h"
+#include "game/faction_relations.h"
+#include "game/item_need.h"
 #include "game/item_table.h"
+#include "game/npc_ref.h"
 #include "game/session.h"
 #include "game/session_types.h"
+#include "game/verb_table.h"
 
 namespace giga::game {
 
@@ -36,11 +42,43 @@ bool partner_alive(const ConvContext& ctx) {
     return ctx.pool != nullptr && ctx.pool->valid(ctx.npc) && ctx.pool->alive(ctx.npc);
 }
 
+bool object_mode(const ConvContext& ctx, const ConvState& st) {
+    return interact_valid(st.interact) || st.target.kind != ObjectKind::None ||
+           interact_valid(ctx.interact) || ctx.target.kind != ObjectKind::None;
+}
+
+bool speaker_valid(const ConvContext& ctx) {
+    if (ctx.reg == nullptr) return true;
+    return ctx.player != entt::null && ctx.reg->valid(ctx.player);
+}
+
+bool conv_live(const ConvContext& ctx, const ConvState& st) {
+    if (!object_mode(ctx, st)) return partner_alive(ctx);
+    if (!speaker_valid(ctx)) return false;
+    if (ctx.reg != nullptr && ctx.npcBody != entt::null && !ctx.reg->valid(ctx.npcBody))
+        return false;
+    return true;
+}
+
+ItemId object_lock_item(const ConvContext& ctx, ObjectRef target) {
+    if (ctx.reg != nullptr && ctx.npcBody != entt::null) {
+        const ItemId need = need_item_of(*ctx.reg, ctx.npcBody);
+        if (item_valid(need)) return need;
+    }
+    if (target.kind == ObjectKind::Item || target.kind == ObjectKind::CtxItem) {
+        const ItemId id = static_cast<ItemId>(target.id);
+        if (item_valid(id)) return id;
+    }
+    return kInvalidItem;
+}
+
 CondCtx cond_ctx(const ConvContext& ctx) {
     CondCtx c;
     c.view = ctx.cond;
     c.self = ctx.player;
     c.partner = ctx.npcBody;
+    c.item = object_lock_item(ctx, ctx.target);
+    c.amount = item_valid(c.item) ? 1 : 0;
     return c;
 }
 
@@ -87,8 +125,11 @@ DialogueId settle(const ConvContext& ctx, DialogueId node, std::uint8_t said) {
 void say_node(const ConvContext& ctx, const ConvState& st) {
     if (ctx.line == nullptr || ctx.lineCap == 0) return;
     ctx.line[0] = '\0';
-    if (st.node >= kDialogueCount || ctx.pool == nullptr || !ctx.pool->valid(ctx.npc)) return;
-    const std::uint16_t faction = ctx.pool->faction(ctx.npc);
+    if (st.node >= kDialogueCount) return;
+    const bool hasNpc = ctx.pool != nullptr && ctx.pool->valid(ctx.npc);
+    if (!hasNpc && !object_mode(ctx, st)) return;
+    const std::uint16_t faction =
+        hasNpc ? ctx.pool->faction(ctx.npc) : static_cast<std::uint16_t>(kSocietyCount);
     const char* p = dialogue_text(st.node, faction);
     std::size_t at = 0;
     auto put = [&](const char* s) {
@@ -119,15 +160,15 @@ void say_node(const ConvContext& ctx, const ConvState& st) {
                 put(item_valid(st.item) ? item_name(st.item) : "");
                 break;
             case DialogueSlot::N:
-                std::snprintf(num, sizeof num, "%u", static_cast<unsigned>(st.n));
+                std::snprintf(num, sizeof num, "%u", static_cast<std::uint32_t>(st.n));
                 put(num);
                 break;
             case DialogueSlot::Debt:
-                std::snprintf(num, sizeof num, "%u", static_cast<unsigned>(st.debt));
+                std::snprintf(num, sizeof num, "%u", static_cast<std::uint32_t>(st.debt));
                 put(num);
                 break;
             case DialogueSlot::Bark:
-                put(ctx.speech != nullptr
+                put(hasNpc && ctx.speech != nullptr
                         ? speech_say(*ctx.speech, ctx.npc, SpeechSituation::Ambient, faction,
                                      ctx.seed)
                         : nullptr);
@@ -164,9 +205,15 @@ std::uint8_t program_step(ConvContext& ctx, ConvState& st, ProgramId program,
         return session_move(*ctx.reg, *ctx.pool, st.session, kConvSeat, move);
     session_end(*ctx.reg, st.session);
     const Entity seats[] = {ctx.player, ctx.npcBody};
+    const std::uint8_t seatCount =
+        ctx.npcBody != entt::null ? static_cast<std::uint8_t>(std::size(seats)) : 1u;
+    const std::uint32_t salt =
+        ctx.pool->valid(ctx.npc)
+            ? ctx.npc
+            : (st.target.id ^ static_cast<std::uint32_t>(st.interact));
     const SessionStart s = session_start(
-        *ctx.reg, *ctx.pool, program, seats, static_cast<std::uint8_t>(std::size(seats)),
-        hash2(static_cast<std::uint32_t>(ctx.tick), ctx.npc));
+        *ctx.reg, *ctx.pool, program, seats, seatCount,
+        hash2(static_cast<std::uint32_t>(ctx.tick), salt));
     st.session = s.session;
     return s.said;
 }
@@ -197,16 +244,61 @@ bool conv_enter(ConvContext& ctx, VerbId verb, ConvState& st) {
     return st.node != kNoDialogue;
 }
 
+bool conv_enter_object(ConvContext& ctx, ObjectRef target, InteractId interact,
+                       DialogueId entryNode, ConvState& st) {
+    st = ConvState{};
+    if (!interact_valid(interact) && target.kind == ObjectKind::None) return false;
+    if (!speaker_valid(ctx)) return false;
+    if (ctx.reg != nullptr && ctx.npcBody != entt::null && !ctx.reg->valid(ctx.npcBody))
+        return false;
+    ctx.target = target;
+    ctx.interact = interact;
+    if (interact_valid(interact)) {
+        const CondId lockCond = interact_def(interact).need;
+        if (lockCond != kNoCond && !cond_eval(cond_ctx(ctx), lockCond)) return false;
+    }
+    DialogueId start = entryNode;
+    if (start == kNoDialogue) {
+        const CondCtx c = cond_ctx(ctx);
+        for (const DialogueEntry& e : kDialogueEntries) {
+            if (cond_eval(c, e.cond)) {
+                start = e.node;
+                break;
+            }
+        }
+    }
+    if (start >= kDialogueCount) return false;
+    st.target = target;
+    st.interact = interact;
+    if (target.kind == ObjectKind::Item || target.kind == ObjectKind::CtxItem)
+        st.item = static_cast<ItemId>(target.id);
+    st.node = settle(ctx, start, kDialogueAnyResult);
+    say_node(ctx, st);
+    return st.node != kNoDialogue;
+}
+
+ConvShell conv_interact_shell(InteractId interact) {
+    if (!interact_valid(interact)) return ConvShell::None;
+    if (interact_craft_station(interact) != kNoInteract) return ConvShell::Craft;
+    switch (interact_def(interact).kind) {
+        case InteractKind::Crate:     return ConvShell::Crate;
+        case InteractKind::LiftPanel: return ConvShell::Elevator;
+        case InteractKind::Teller:    return ConvShell::Teller;
+        default:                      return ConvShell::None;
+    }
+}
+
 std::size_t conv_options(const ConvContext& ctx, const ConvState& st, ConvOption* out,
                          std::size_t cap) {
-    if (st.node >= kDialogueCount || !partner_alive(ctx)) return 0;
+    if (st.node >= kDialogueCount || !conv_live(ctx, st)) return 0;
     const DialogueNode& n = kDialogueNodes[st.node];
     std::size_t count = 0;
     for (std::size_t i = 0; i < n.answerCount && count < cap; ++i) {
         const DialogueAnswer& a = kDialogueAnswers[n.firstAnswer + i];
         if (!answer_open(ctx, a)) continue;
         out[count].label = kDialogueAnswerText[n.firstAnswer + i];
-        out[count].marked = a.door == ConvDoor::Desire && desire_marked(desire_ctx(ctx));
+        out[count].marked = a.door == ConvDoor::Desire && partner_alive(ctx) &&
+                            desire_marked(desire_ctx(ctx));
         out[count].door = a.door;
         ++count;
     }
@@ -215,7 +307,7 @@ std::size_t conv_options(const ConvContext& ctx, const ConvState& st, ConvOption
 
 ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option) {
     ConvStep step;
-    if (st.node >= kDialogueCount || !partner_alive(ctx)) return step;
+    if (st.node >= kDialogueCount || !conv_live(ctx, st)) return step;
     const DialogueNode& n = kDialogueNodes[st.node];
     const DialogueAnswer* picked = nullptr;
     for (std::size_t i = 0, seen = 0; i < n.answerCount; ++i) {
@@ -231,7 +323,7 @@ ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option) {
     step.door = picked->door;
     switch (picked->door) {
         case ConvDoor::Desire: {
-            const DesireTalk t = desire_talk(desire_ctx(ctx));
+            const DesireTalk t = partner_alive(ctx) ? desire_talk(desire_ctx(ctx)) : DesireTalk{};
             st.item = t.target;
             st.n = t.amount;
             st.debt = t.debt;
@@ -244,7 +336,8 @@ ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option) {
             step.said = program_step(ctx, st, picked->program, picked->move);
             break;
         case ConvDoor::Barter:
-            step.shell = ConvShell::Barter;
+            step.shell = partner_alive(ctx) ? ConvShell::Barter
+                                            : conv_interact_shell(st.interact);
             break;
         case ConvDoor::None:
         case ConvDoor::Count: break;
@@ -268,6 +361,102 @@ ConvStep conv_leave(ConvContext& ctx, ConvState& st) {
     session_end(*ctx.reg, st.session);
     st.session = entt::null;
     return step;
+}
+
+ConvDeedOutcome conv_door_deed(const ConvContext& ctx, VerbId verb, NpcHandle victim,
+                               std::uint32_t xpOverride) {
+    ConvDeedOutcome out;
+    if (ctx.bus == nullptr || verb >= kVerbCount) return out;
+    if (ctx.reg == nullptr || ctx.player == entt::null || !ctx.reg->valid(ctx.player)) return out;
+    NpcHandle target = victim;
+    if (target == kInvalidHandle) {
+        if (ctx.pool != nullptr && ctx.pool->valid(ctx.npc))
+            target = ctx.pool->handle(ctx.npc);
+        else
+            target = kDeedNotPerson;
+    }
+    const Transform* tf = ctx.reg->try_get<Transform>(ctx.player);
+    const std::uint32_t xp = xpOverride != 0xFFFFFFFFu ? xpOverride : kVerbXp[verb];
+    deed_publish(*ctx.bus, verb, ctx.player, target, tf != nullptr ? tf->pos : vec3{},
+                 ctx.tick, xp);
+    out.published = true;
+    out.verb = verb;
+    out.victim = target;
+    out.xp = xp;
+    return out;
+}
+
+ConvTeachOutcome conv_door_teach_recipe(ConvContext& ctx, ConvState& st, ItemId recipe) {
+    ConvTeachOutcome out;
+    out.item = recipe;
+    if (ctx.craft == nullptr) {
+        out.said = TeachRecipeSaid::NoCraft;
+        return out;
+    }
+    if (!item_valid(recipe)) {
+        out.said = TeachRecipeSaid::InvalidItem;
+        return out;
+    }
+    if ((craft_recipe(recipe).flags & kCraftDiscoverable) == 0) {
+        out.said = TeachRecipeSaid::NotDiscoverable;
+        return out;
+    }
+    if (craft_known(*ctx.craft, recipe)) {
+        out.said = TeachRecipeSaid::AlreadyKnown;
+        return out;
+    }
+    if (!craft_learn(*ctx.craft, recipe)) {
+        out.said = TeachRecipeSaid::NotDiscoverable;
+        return out;
+    }
+    st.item = recipe;
+    st.n = 1;
+    out.said = TeachRecipeSaid::Learned;
+    out.learnedCount = 1;
+    return out;
+}
+
+ConvTeachOutcome conv_door_teach_source(ConvContext& ctx, ConvState& st,
+                                        std::size_t sourceIndex) {
+    ConvTeachOutcome out;
+    if (ctx.craft == nullptr) {
+        out.said = TeachRecipeSaid::NoCraft;
+        return out;
+    }
+    if (sourceIndex >= kCraftSourceCount) {
+        out.said = TeachRecipeSaid::InvalidItem;
+        return out;
+    }
+    const std::uint32_t learned = craft_learn_from_source(*ctx.craft, sourceIndex);
+    out.learnedCount = learned;
+    if (learned == 0) {
+        out.said = TeachRecipeSaid::AlreadyKnown;
+        return out;
+    }
+    st.n = static_cast<std::uint16_t>(learned > 0xFFFFu ? 0xFFFFu : learned);
+    out.said = TeachRecipeSaid::Learned;
+    return out;
+}
+
+ConvRelationOutcome conv_door_relation(const ConvContext& ctx, int delta) {
+    ConvRelationOutcome out;
+    if (ctx.relations == nullptr || ctx.pool == nullptr || ctx.reg == nullptr) return out;
+    if (ctx.player == entt::null || !ctx.reg->valid(ctx.player)) return out;
+    const NpcRef* actorRef = ctx.reg->try_get<NpcRef>(ctx.player);
+    if (actorRef == nullptr || !npc_ref_current(*ctx.pool, *actorRef)) return out;
+    if (!ctx.pool->valid(ctx.npc)) return out;
+    const std::uint8_t a = rel_row(*ctx.pool, actorRef->id);
+    const std::uint8_t b = rel_row(*ctx.pool, ctx.npc);
+    out.rowA = a;
+    out.rowB = b;
+    out.before = ctx.relations->at(a, b);
+    if (a == b || delta == 0) {
+        out.after = out.before;
+        return out;
+    }
+    out.after = ctx.relations->add_mutual(a, b, delta);
+    out.changed = out.after != out.before;
+    return out;
 }
 
 } // namespace giga::game

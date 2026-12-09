@@ -20,8 +20,10 @@ layout(std430, binding = 12) buffer ActiveBits { uint uActiveBits[]; };
 layout(std430, binding = 13) writeonly buffer PageReq { uint uPageReq[]; };
 layout(std430, binding = 14) readonly buffer FillBuf     { uint uFill[]; };     // [0]=счёт, дальше ci (Ход I)
 layout(std430, binding = 15) buffer OccBuf               { uint uOcc[]; };      // 256 KiB брик-биты + 512 Б summary (Ход D)
-layout(std430, binding = 16) readonly buffer OccPatchBuf { uint uOccPatch[]; }; // [0]=счёт, дальше ci|(nonEmpty<<31) (Ход D)
+layout(std430, binding = 16) readonly buffer OccPatchBuf { uint uOccPatch[]; };
 layout(std430, binding = 17) readonly buffer AtomPatchBuf { uint uAtomPatch[]; };
+layout(std430, binding = 18) readonly buffer ShieldBuf { uint uShield[]; };
+layout(std430, binding = 19) writeonly buffer PageReclaim { uint uPageReclaim[]; };
 
 layout(push_constant) uniform Push {
     ivec4 downStep; // xyz = regime_down фрейма (ровно одна компонента ±1)
@@ -35,20 +37,24 @@ const uint kMacroDimU = uint(kMacroDim);
 const uint kCells = uint(kMacroDim * kMacroDim * kMacroDim);
 const uint kNoPage = 0xFFFFFFFFu;
 const uint kRbSlotCap = GIGA_MEDIUM_RB_SLOTS;
-// Выражением, не литералом: то же в gpu_medium_pass.h, источник один — kRbSlotCap через -D
 const uint kPageReqCap = kRbSlotCap / 2u;
-// Слоты счётчиков под каналы кадра. Свободными остались 6 и 7 — занятые
-// перечислены у объявления Counters выше.
-const uint kCntPageReq = 13u;   // запросы страниц (ход E)
-const uint kCntPackSlots = 14u; // меченых клеток, найденных сканом пака за кадр
+const uint kPageReclaimCap = kRbSlotCap / 2u;
+const uint kCntPageReq = 13u;
+const uint kCntPackSlots = 14u;
 const uint kCntPageSlots = 18u;
+const uint kCntPageReclaim = 19u;
 // Долг шва: пока не ноль, автомат стоит — иначе канон по кадрам теряет или удваивает атом
 const uint kCntSeamOwe = 6u;
 const uint kCntSubNo = 7u;
-const uint kCntFrozen = 16u;   // стоявших подтиков всего — CPU их доигрывает
+const uint kCntFrozen = 16u;
 const uint kCntDirty = 17u;
-const uint kCntScanArgs = 20u; // indirect-команда скана пака (x, y, z)
-const uint kCntCopyArgs = 24u; // indirect-команда копии пака (x, y, z)
+const uint kCntScanArgs = 20u;
+const uint kCntCopyArgs = 24u;
+const uint kShieldBitsWords = kCells >> 5u;
+const uint kShieldIdxOff = kShieldBitsWords;
+const uint kShieldPoolOff = kShieldIdxOff + (kCells >> 1u);
+const uint kShieldNone = 0xFFFFu;
+const uint kShieldFull = 0xFFFEu;
 const uint kRbHeader = 16u;
 const uint kRbSumCap = GIGA_MEDIUM_RB_SUMS;
 const uint kRbDirOff = kRbHeader + kRbSlotCap;
@@ -70,10 +76,9 @@ const bool kPackPagesAlways = false;
 const uint kActQuietShift = 1u;
 const uint kActQuietMax = 0x7Fu;
 const uint kActQuietMask = kActQuietMax << kActQuietShift;
-// Порог сна — -D мостом из gpu_medium_pass.h (инкр. 3: прежде жил ДВУМЯ
-// независимыми литералами 16 в хедере и здесь — разъехались бы молча).
 const uint kSleepSubsteps = GIGA_MEDIUM_SLEEP;
 const uint kMatureSubsteps = 8u;
+const uint kPageDecaySubsteps = kMatureSubsteps;
 
 void wake_next(uint ci) {
     uint m = 1u << (ci & 31u);
@@ -158,6 +163,15 @@ bool mask_bit(uint ci, uint bit) {
     return ((uMasks[ci * 16u + (bit >> 5)] >> (bit & 31u)) & 1u) != 0u;
 }
 
+bool shield_atom(uint ci, uint bit) {
+    if (((uShield[ci >> 5u] >> (ci & 31u)) & 1u) == 0u) return false;
+    uint w = uShield[kShieldIdxOff + (ci >> 1u)];
+    uint slot = (ci & 1u) != 0u ? (w >> 16u) & 0xFFFFu : w & 0xFFFFu;
+    if (slot == kShieldNone) return false;
+    if (slot == kShieldFull) return true;
+    return ((uShield[kShieldPoolOff + slot * 16u + (bit >> 5u)] >> (bit & 31u)) & 1u) != 0u;
+}
+
 float roll01(uint substep, ivec3 blockG, uint salt) {
     uint h = substep * 0x9E3779B9u;
     h ^= uint(blockG.x) * 0x85EBCA6Bu;
@@ -171,10 +185,11 @@ float roll01(uint substep, ivec3 blockG, uint salt) {
 }
 
 struct Sub {
-    uint ci;       // враппед-индекс клетки
-    uint bit;      // 0..511 внутри клетки
-    uint mat;      // материал (страница или униформ CellType)
-    bool writable; // страница есть — писать можно
+    uint ci;
+    uint bit;
+    uint mat;
+    bool writable;
+    bool shielded;
 };
 
 Sub load_sub(ivec3 g) {
@@ -183,6 +198,7 @@ Sub load_sub(ivec3 g) {
     s.ci = cell_index(c);
     ivec3 l = g & 7;
     s.bit = uint(l.x) | (uint(l.y) << 3) | (uint(l.z) << 6);
+    s.shielded = shield_atom(s.ci, s.bit);
     uint pg = uPageIdx[s.ci];
     if (pg == kNoPage) {
         s.mat = cell_type(s.ci);
@@ -190,7 +206,7 @@ Sub load_sub(ivec3 g) {
     } else {
         uint w = uPagePool[pg * 256u + (s.bit >> 1)];
         s.mat = (s.bit & 1u) != 0u ? (w >> 16) & 0xFFFFu : w & 0xFFFFu;
-        s.writable = true;
+        s.writable = !s.shielded;
     }
     return s;
 }
@@ -219,11 +235,12 @@ bool mobile(uint mat) {
 }
 
 bool can_swap(Sub a, Sub b) {
-    return a.writable && b.writable && mobile(a.mat) && mobile(b.mat);
+    return !a.shielded && !b.shielded && a.writable && b.writable &&
+           mobile(a.mat) && mobile(b.mat);
 }
 
 void request_page(Sub a, Sub b, inout bool asked) {
-    if (asked) return;
+    if (asked || a.shielded || b.shielded) return;
     if (a.writable == b.writable) return;
     if (!mobile(a.mat) || !mobile(b.mat)) return;
     if (a.mat == 0u && b.mat == 0u) return;
@@ -351,7 +368,7 @@ void run_move(uint slot, uint threadId) {
     for (int i = 0; i < 8; ++i) m0[i] = mats[i];
     for (int i = 0; i < 8; ++i) {
         uint mv = m0[i];
-        if (mv == 0u || mv >= kMatSurfaceCount || !sv[i].writable) continue;
+        if (mv == 0u || mv >= kMatSurfaceCount || !sv[i].writable || sv[i].shielded) continue;
         uint r0 = kTrFirst[mv];
         uint rn = kTrCount[mv];
         for (uint k = 0u; k < rn; ++k) {
@@ -389,13 +406,14 @@ void run_move(uint slot, uint threadId) {
     if (changedOwn) mark_dirty(ci, kActChanged);
 }
 
-shared uint sQuanta;   // ВСЯ подвижная материя (вода + рубл) — сон, лог
-shared uint sFree;     // БЕЗмасочная подвижная материя (вода, газ, неулёгшееся рыхлое) — класс 3
-                       // неулёгшееся рыхлое) — класс 3 (мост рендера)
+shared uint sQuanta;
+shared uint sFree;
 shared uint sMaskBits;
 shared uint sLaid;
-shared uint sLightPass; // бит 2 класс-байта: твёрдый light-pass атом (стекло/неон)
-shared uint sRestless;  // непокойная материя (правило always): клетке не спать
+shared uint sLightPass;
+shared uint sRestless;
+shared uint sFirstMat;
+shared uint sNonUniform;
 
 void run_settle(uint slot, uint threadId) {
     uint ci = uListA[slot];
@@ -415,13 +433,15 @@ void run_settle(uint slot, uint threadId) {
         if (fq >= kSleepSubsteps) sleep_cell(ci);
         return;
     }
+    uint pg = uPageIdx[ci];
     if (threadId == 0u) {
         sQuanta = 0u; sFree = 0u; sMaskBits = 0u; sLaid = 0u; sLightPass = 0u;
         sRestless = 0u;
+        sFirstMat = pg != kNoPage ? page_atom(pg, 0u) : 0u;
+        sNonUniform = 0u;
     }
     barrier();
 
-    uint pg = uPageIdx[ci];
     // Ровно на пороге, не «>=»: гало-клетка с насыщенной тишиной не пересчитывается каждый подтик
     uint act0 = uCellAct[ci];
     bool lay = pg != kNoPage && (act0 & kActChanged) == 0u &&
@@ -433,7 +453,9 @@ void run_settle(uint slot, uint threadId) {
     if (lay) {
         uint add = 0u;
         for (uint k = 0u; k < 8u; ++k) {
-            uint mat = page_atom(pg, threadId * 8u + k);
+            uint bit = threadId * 8u + k;
+            if (shield_atom(ci, bit)) continue;
+            uint mat = page_atom(pg, bit);
             if (mat != 0u && mat < kMatSurfaceCount && kMatPhase[mat] == 0u &&
                 (kMatMedium[mat].x > 0.0 || kMatMedium[mat].y > 0.0))
                 add |= 1u << k;
@@ -449,13 +471,16 @@ void run_settle(uint slot, uint threadId) {
     barrier();
     bool maskEmpty = sMaskBits == 0u;
 
-    uint quanta = 0u, freeQ = 0u, lightPass = 0u, restless = 0u;
+    uint quanta = 0u, freeQ = 0u, lightPass = 0u, restless = 0u, nonUnif = 0u;
     for (uint k = 0u; k < 8u; ++k) {
         uint bit = threadId * 8u + k;
         bool m = ((mbyte >> k) & 1u) != 0u;
         uint mat;
         if (pg == kNoPage) mat = (maskEmpty || m) ? cell_type(ci) : 0u;
-        else mat = page_atom(pg, bit);
+        else {
+            mat = page_atom(pg, bit);
+            if (mat != sFirstMat) nonUnif = 1u;
+        }
         if (mat != 0u && mat < kMatSurfaceCount) {
             if (m && kMatLightPass[mat] != 0u)
                 lightPass = 1u;
@@ -470,11 +495,11 @@ void run_settle(uint slot, uint threadId) {
     atomicAdd(sFree, freeQ);
     if (lightPass != 0u) atomicOr(sLightPass, 1u);
     if (restless != 0u) atomicOr(sRestless, 1u);
+    if (nonUnif != 0u) atomicOr(sNonUniform, 1u);
     barrier();
 
     if (threadId != 0u) return;
 
-    // Класс-байт — мост рендера: bits 0..1 = 0..3, bit 2 = kClassLightPass.
     uint cls;
     if (sMaskBits == 512u) cls = 1u;
     else if (sFree > 0u) cls = 3u;
@@ -487,11 +512,8 @@ void run_settle(uint slot, uint threadId) {
     else occ_clear(ci);
 
     atomicAdd(uCnt[8], min(sQuanta, 512u));
-    // GPU-честное «сухая живая»: ноль подвижных квантов в клетке этого
-    // подтика (uCnt[15]) — без искажений CPU-агрегата и окна пака.
     if (sQuanta == 0u) atomicAdd(uCnt[15], 1u);
 
-    // Судьба клетки: changed сбрасывает тишину, тишина растит счётчик.
     uint act = uCellAct[ci];
     // Непокойная материя (огонь) держит клетку бодрой, иначе пламя в тихой клетке застыло бы
     uint quiet = ((act & kActChanged) != 0u || sRestless != 0u)
@@ -501,6 +523,14 @@ void run_settle(uint slot, uint threadId) {
     atomicAnd(uCellAct[ci], ~(kActChanged | kActQuietMask));
     if (sLaid != 0u) mark_dirty(ci, (quiet << kActQuietShift) | kActMaskChg);
     else atomicOr(uCellAct[ci], quiet << kActQuietShift);
+    if (pg != kNoPage && quiet == kPageDecaySubsteps && sQuanta == 0u &&
+        sRestless == 0u && sNonUniform == 0u &&
+        (sMaskBits == 0u || sMaskBits == 512u)) {
+        if (uCnt[kCntPageReclaim] < kPageReclaimCap) {
+            uint ridx = atomicAdd(uCnt[kCntPageReclaim], 1u);
+            if (ridx < kPageReclaimCap) uPageReclaim[ridx] = ci;
+        }
+    }
     if (quiet >= kSleepSubsteps) sleep_cell(ci);
     else if ((act & kActChanged) != 0u) wake_next(ci);
 }
@@ -794,9 +824,10 @@ uint swap_half(uint word, uint shift, uint put) {
     return 0u;
 }
 
-bool claim_atom(uint pg, uint want, uint put, uint from) {
+bool claim_atom(uint ci, uint pg, uint want, uint put, uint from) {
     for (uint k = 0u; k < 512u; ++k) {
         uint bit = (from + k) & 511u;
+        if (shield_atom(ci, bit)) continue;
         if (cas_half(pg * 256u + (bit >> 1), (bit & 1u) != 0u ? 16u : 0u,
                      want, put))
             return true;
@@ -811,6 +842,7 @@ void run_atom_patch(uint i) {
     uint ci = w0 & 0x1FFFFFu;
     uint bit = w0 >> 21u;
     if (ci >= kCells || bit >= 512u) return;
+    if (shield_atom(ci, bit)) return;
     uint expect = w1 & 0xFFFFu;
     uint nw = w1 >> 16u;
     uint pg = uPageIdx[ci];
@@ -819,10 +851,12 @@ void run_atom_patch(uint i) {
     uint shift = (bit & 1u) != 0u ? 16u : 0u;
     if (!mobile(nw)) {
         uint old = swap_half(word, shift, nw);
-        if (old != 0u && old != nw && mobile(old)) claim_atom(pg, 0u, old, bit);
+        if (old != 0u && old != nw && mobile(old))
+            claim_atom(ci, pg, 0u, old, bit);
     } else if (!cas_half(word, shift, expect, nw) &&
-               !claim_atom(pg, expect, nw, bit) && expect != 0u && nw != 0u) {
-        claim_atom(pg, 0u, nw, bit);
+               !claim_atom(ci, pg, expect, nw, bit) && expect != 0u &&
+               nw != 0u) {
+        claim_atom(ci, pg, 0u, nw, bit);
     }
     mark_dirty(ci, kActChanged | kActPageStale);
     wake_next(ci);

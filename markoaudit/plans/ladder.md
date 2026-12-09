@@ -75,7 +75,7 @@ NPC/мобы, фракции (макропоп — отдельный разго
   Правило «ядро хранит, но не читает» соблюдено (читателей в ядре 0) — объявление типа
   в нижнем словаре знанием НЕ считается, пока его не читает нижний код.
 - `controller_step@src/sim/controller.h` — писатель ходьбы тела с камерой (по роли L7)
-  живёт в ядре, близнец `guide_step@src/game/guide.h`. Сводится с походкой (§5).
+  живёт в ядре, близнец `guide_step@src/game/guide_step.h`. Сводится с походкой (§5).
 - `sim/presence.h` выводит радиус пузыря из констант тумана рендера `kFogStartFrac`/
   `kFogEndFrac` (`world/types.h`) — утечка оболочки в сим (не лестница, но тупик рендера).
 - `world/mask.h` несёт дверные поля `MaskGroup` (`mat`, `mechanism`), которые ядро не
@@ -217,6 +217,7 @@ NPC/мобы, фракции (макропоп — отдельный разго
     *(Поправка 2026-12-02, HEAD `2e74f407`: после `d46af32e` снята строка `prop_system → charge` —
     остаток `wall=0 up=8 cycle=25 faction=14`.)*
     *(Сверка по живому дереву 2026-12-06: **`GIGA_LADDER=PASS files=366 modules=142 wall=0 up=0 cycle=19 faction=0 hcycle=0 scycle=0`** — ведомость `tools/ladder_ledger.txt:19-50`: `up=0`, `faction=0`, цикл сократился `25 → 19` модулей L7; `tools/ladder_rungs.txt:66` добавил `sound_field L6`, `Pickup` переехал в `item_table.h:168`, `BodySegment`/`carry_nearest_body`/`drop_carried` — в `body_pose.{h,cpp}`.)*
+    *(Срез 2026-12-09 (Волна 2): вынесены `body_const.h` и драйверы `look_step.h`, `body_pose_step.{h,cpp}`, `guide_step.{h,cpp}`, снят мёртвый `#include "game/loot.h"` в `serve.cpp`, разорваны циклические включения `samosbor.cpp`; из цикла L7 вышли 8 модулей (`patrol`, `encumbrance`, `impact`, `look`, `body_pose`, `guide`, `loot`, `samosbor`) → **`GIGA_LADDER=PASS files=398 modules=163 wall=0 up=0 cycle=10 faction=0 hcycle=0 scycle=0`**.)*
 
 ## 4. Метод timaert — отчёт целиком (для обоих проектов)
 

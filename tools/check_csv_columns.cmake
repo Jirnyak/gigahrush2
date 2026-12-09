@@ -167,6 +167,7 @@ set(GIGA_CSV_COVERED
     "sounds.csv"
     "sound_cues.csv"
     "anomalies.csv"
+    "networks.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -315,6 +316,7 @@ set(GIGA_CSV_COLUMNS
     "floors.csv:number:LIVE:kFloorClaims"
     "floors.csv:module:LIVE:kFloorKindNames"
     "floors.csv:start:LIVE:start_floor_number"
+    "floors.csv:ride_ms:LIVE:kFloorRideMs"
     "floors.csv:note:GEN:довод строки — остаётся в таблице"
     "dialogue_answers.csv:next:LIVE:settle"
     "dialogue_answers.csv:note:GEN:довод строки — остаётся в таблице"
@@ -463,6 +465,16 @@ set(GIGA_CSV_COLUMNS
     "props.csv:size_z_m:LIVE:.sizeZMm"
     "props.csv:fill_mat:LIVE:.fillMatId"
     "props.csv:fill_kg:LIVE:prop_fill_atoms"
+    "networks.csv:id:GEN:ключ домена сети — перечислитель NetworkDomain и kNetworkIds"
+    "networks.csv:content_mat:LIVE:.contentMat"
+    "networks.csv:route_mat:LIVE:.routeMat"
+    "networks.csv:breach_mode:LIVE:.breachMode"
+    "networks.csv:nominal_level:LIVE:.nominalLevel"
+    "networks.csv:leak_atoms_per_s:LIVE:.leakAtomsPerSec"
+    "networks.csv:uses_phases:LIVE:.usesPhases"
+    "networks.csv:max_hops:LIVE:.maxHops"
+    "networks.csv:name_ru:LIVE:kNetworkNamesRu"
+    "networks.csv:note:GEN:вывод параметров домена — комментарий строки в заголовке"
 )
 
 # Разбиение строк, переживающее `;` И `[ ]`. Перенесено из check_source_rules.cmake,

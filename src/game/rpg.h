@@ -1,8 +1,10 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <type_traits>
 #include "core/po2.h"
+#include "core/table_guard.h"
 #include "game/item_table.h"
 
 #include "game/mob_table.h"
@@ -17,8 +19,20 @@ inline constexpr std::uint8_t kRpgAttributeCap = 255;
 enum class Attr : std::uint8_t { Str = 0, Agi, Int, Cha, Wil, End, Vit, Spd, Count };
 inline constexpr std::size_t kAttrCount = static_cast<std::size_t>(Attr::Count);
 GIGA_PO2(kAttrCount);
-inline constexpr const char* kAttrTag[kAttrCount] = {"str", "agi", "int", "cha",
-                                                     "wil", "end", "vit", "spd"};
+struct AttrRow {
+    Attr attr;
+    const char* tag;
+};
+inline constexpr AttrRow kAttrRows[] = {
+    {Attr::Str, "str"}, {Attr::Agi, "agi"}, {Attr::Int, "int"}, {Attr::Cha, "cha"},
+    {Attr::Wil, "wil"}, {Attr::End, "end"}, {Attr::Vit, "vit"}, {Attr::Spd, "spd"},
+};
+GIGA_TABLE_BY_ENUM(kAttrRows, &AttrRow::attr, Attr::Count);
+inline constexpr std::array<const char*, kAttrCount> kAttrTag = [] {
+    std::array<const char*, kAttrCount> out{};
+    for (std::size_t i = 0; i < kAttrCount; ++i) out[i] = kAttrRows[i].tag;
+    return out;
+}();
 inline constexpr std::uint32_t kStartAttrPoints = kAttrCount;
 
 std::uint32_t xp_for_level(std::uint8_t level);

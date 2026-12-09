@@ -11,6 +11,7 @@
 #include "render/render_io.h"
 #include "render/vk_common.h"
 #include "render/vk_device.h"
+#include "render/vk_renderer.h"
 #include "render/voxel_mirror.h"
 
 namespace giga::gpu {
@@ -636,6 +637,11 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
     rp.framebuffer = halfFb_[f];
     rp.renderArea.extent = he;
     vkCmdBeginRenderPass(cmd, &rp, VK_SUBPASS_CONTENTS_INLINE);
+    const std::uint32_t skipMask = raster_skip_mask();
+    if ((skipMask & kSkipHalfLight) != 0u) {
+        vkCmdEndRenderPass(cmd);
+        return;
+    }
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, halfPipeline_);
     if (lightGridSet != VK_NULL_HANDLE)
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_,
@@ -644,7 +650,8 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
     for (std::uint32_t e = 0; e < eyeCount; ++e) {
         MarchUbo* u = static_cast<MarchUbo*>(ubo_[f][e].mapped);
         u->invViewProj = mat4_inverse(pushes[e].viewProj);
-        u->timeParams = vec4{pushes[e].torus.w, pushes[e].torus.z, 0.0f, 0.0f};
+        u->timeParams = vec4{pushes[e].torus.w, pushes[e].torus.z,
+                             static_cast<float>(skipMask), 0.0f};
 
         // Прямоугольник глаза в полурезной цели — вывод в [stereo_layout.h].
         const ScreenRect h = half_res_rect(eyeRects[e]);
@@ -681,7 +688,8 @@ void RaymarchPass::record(VkCommandBuffer cmd, std::uint32_t frameIndex,
 
     MarchUbo* u = static_cast<MarchUbo*>(ubo_[f][e].mapped);
     u->invViewProj = mat4_inverse(push.viewProj);
-    u->timeParams = vec4{push.torus.w, push.torus.z, 0.0f, 0.0f};
+    u->timeParams = vec4{push.torus.w, push.torus.z,
+                         static_cast<float>(raster_skip_mask()), 0.0f};
 
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 0, 1,
