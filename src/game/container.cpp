@@ -10,8 +10,6 @@ namespace giga::game {
 
 namespace {
 
-constexpr vec3 kOpenColour{0.16f, 0.18f, 0.15f};
-
 std::uint32_t supply_cell_of(const vec3& pos) {
     return pack_event_cell(cell_of_metres(pos.x), cell_of_metres(pos.y),
                            cell_of_metres(pos.z));
@@ -102,18 +100,6 @@ std::uint32_t supply_cells_follow(Registry& reg, LayerId layer, EventBus& bus) {
             move_supply(bus, was, now, s.item, s.count);
     }
     return moved;
-}
-
-bool container_mark_opened(Registry& reg, Entity e, Container& c) {
-    c.opened = true;
-    if (!reg.valid(e)) return false;
-    Renderable* r = reg.try_get<Renderable>(e);
-    if (r == nullptr) return false;
-    if (r->color.x == kOpenColour.x && r->color.y == kOpenColour.y &&
-        r->color.z == kOpenColour.z)
-        return false;
-    r->color = kOpenColour;
-    return true;
 }
 
 CondId container_lock(const Registry& reg, Entity e) {

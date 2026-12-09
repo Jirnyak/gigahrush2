@@ -9430,9 +9430,7 @@ int main(int argc, char** argv) {
                 auto mark_if_empty = [&]() {
                     if (boxC && boxC->inv.empty()) {
                         if (corpseC) corpseC->searched = true;
-                        else if (game::container_mark_opened(reg, lootEntity,
-                                                             *boxC))
-                            propPassNeedsRebuild = true;
+                        else boxC->opened = true;
                     }
                 };
 

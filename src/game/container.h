@@ -24,8 +24,6 @@ struct SupplyCell {
     std::uint32_t cell = 0;
 };
 
-bool container_mark_opened(Registry& reg, Entity e, Container& c);
-
 CondId container_lock(const Registry& reg, Entity e);
 
 void publish_item_supply(Registry& reg, Entity holder, ItemId item,

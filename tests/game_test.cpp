@@ -4370,7 +4370,7 @@ static void test_wave3a_regressions() {
         CHECK(totalItem1 == 2);
     }
 
-    // 6. Opened Container Renderable::color persists across floor_file round-trip.
+    // 6. Opened Container state persists across floor_file round-trip.
     {
         World w;
         w.grid().set_cell(4, 4, 4, kMatConcrete);
@@ -4382,12 +4382,7 @@ static void test_wave3a_regressions() {
                                            boxId, 0, 0.0f, 0, false);
         CHECK(boxEnt != entt::null);
         CHECK(attach_prop_interact(srcReg, boxEnt, InteractId::Crate) == boxEnt);
-        const vec3 unopenedCol = srcReg.get<Renderable>(boxEnt).color;
-        Container& box = srcReg.emplace_or_replace<Container>(boxEnt);
-        CHECK(container_mark_opened(srcReg, boxEnt, box));
-        const vec3 openedCol = srcReg.get<Renderable>(boxEnt).color;
-        CHECK(openedCol.x != unopenedCol.x || openedCol.y != unopenedCol.y ||
-              openedCol.z != unopenedCol.z);
+        srcReg.emplace_or_replace<Container>(boxEnt).opened = true;
 
         FloorEntityState outEnts;
         gather_floor_entities(srcReg, 0, 6, outEnts);
@@ -4406,15 +4401,10 @@ static void test_wave3a_regressions() {
         EventBus bus;
         CHECK(spawn_prop_records(dstReg, dstW, 0, inEnts.props.data(),
                                  inEnts.props.size(), bus) == 1u);
-        bool colorOk = false;
-        for (auto e : dstReg.view<const Container, const Renderable>()) {
-            const Container& c = dstReg.get<const Container>(e);
-            const Renderable& r = dstReg.get<const Renderable>(e);
-            if (c.opened && r.color.x == openedCol.x &&
-                r.color.y == openedCol.y && r.color.z == openedCol.z)
-                colorOk = true;
-        }
-        CHECK(colorOk);
+        bool openedOk = false;
+        for (auto e : dstReg.view<const Container>())
+            if (dstReg.get<const Container>(e).opened) openedOk = true;
+        CHECK(openedOk);
     }
 
     // 7. Data-driven material damage from materials.csv + Chemistry armour resist.

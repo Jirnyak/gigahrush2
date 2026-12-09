@@ -1569,8 +1569,7 @@ std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
                 sanitized.kind = 0u;
             }
             sanitize_inventory(sanitized.inv, "prop.box.inv");
-            Container& box = reg.emplace_or_replace<Container>(e, sanitized);
-            if (box.opened) (void)container_mark_opened(reg, e, box);
+            reg.emplace_or_replace<Container>(e, sanitized);
         }
         if (rec.doorGroup != 0xFFFFFFFFu)
             reg.emplace_or_replace<DoorRef>(e, DoorRef{rec.doorGroup});
