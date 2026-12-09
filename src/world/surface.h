@@ -10,13 +10,10 @@ namespace giga {
 
 class World;
 
-// Одна экспонированная грань опоры.
 struct SurfaceFace {
     int cx = 0, cy = 0, cz = 0; // опорная клетка (в ней материя)
     std::uint8_t face = 0;      // нормаль от опоры к воздуху (anchor_face_pack)
-    std::uint8_t su = 0, sv = 0; // представительная колонка: экспонированная, ближайшая к центру грани
-                                 // ближайшая к центру грани (тангенс-оси как в
-                                 // anchor_face_uv: X→(y,z), Y→(x,z), Z→(x,y))
+    std::uint8_t su = 0, sv = 0; // тангенс-оси как в anchor_face_uv: X->(y,z), Y->(x,z), Z->(x,y)
     std::uint8_t layer = 0;     // слой поверхности этой колонки вдоль оси, 0..7
     std::uint8_t columns = 0;   // экспонированных колонок из 64 — площадь грани
 };
@@ -56,7 +53,6 @@ inline SurfaceFace surface_face_at(const MacroGrid& g, int cx, int cy, int cz,
     const int axis = anchor_face_axis(face);
     const int dir = anchor_face_dir(face);
     const SubMask& m = g.mask(out.cx, out.cy, out.cz);
-    // Сосед с воздушной стороны; mask() врапает координаты сам.
     const SubMask& nm = g.mask(out.cx + (axis == 0 ? dir : 0),
                                out.cy + (axis == 1 ? dir : 0),
                                out.cz + (axis == 2 ? dir : 0));
@@ -66,8 +62,6 @@ inline SurfaceFace surface_face_at(const MacroGrid& g, int cx, int cy, int cz,
             const int s = surface_column_layer(m, nm, axis, dir, u, v);
             if (s < 0) continue;
             ++out.columns;
-            // Представитель — ближайшая к центру грани экспонированная колонка
-            // (центра 3.5 в целых нет; метрика на удвоенных координатах).
             const int du = 2 * u - (kSubDim - 1);
             const int dv = 2 * v - (kSubDim - 1);
             const int d = du * du + dv * dv;
@@ -82,8 +76,6 @@ inline SurfaceFace surface_face_at(const MacroGrid& g, int cx, int cy, int cz,
     return out;
 }
 
-// Точечный запрос одной колонки: грань (клетка, face) в колонке (u, v) —
-// `columns` = 1 и слой её поверхности, если колонка экспонирована, иначе 0.
 inline SurfaceFace surface_column_at(const MacroGrid& g, int cx, int cy, int cz,
                                      std::uint8_t face, int u, int v) {
     SurfaceFace out;

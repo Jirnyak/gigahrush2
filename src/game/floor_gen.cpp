@@ -46,10 +46,9 @@ constexpr bool all_frames_lift_compatible() {
 }
 static_assert(all_frames_lift_compatible(),
               "модуль объявил не-Z гравитационный фрейм; X/Y-этаж сегодня "
-              "ломает не только лифтовый столб (stamp_lift_pillars, "
-              "stamp_lift_protection, kFloorArrivalCoord по Z), но и AABB тел "
-              "по Z, покраску стен, туман pos.xy, yaw антуража и глаз камеры "
-              "(CameraTag::eyeOffset). Закрой весь перечень до смены фрейма.");
+              "ломает kFloorArrivalCoord/fast_hub_* по Z, AABB тел по Z, "
+              "покраску стен, туман pos.xy и yaw антуража в main.cpp. "
+              "Закрой весь перечень до смены фрейма.");
 
 std::size_t kind_row(FloorKind kind) {
     const std::size_t k = static_cast<std::size_t>(kind);
@@ -143,33 +142,43 @@ LiftEntrance lift_entrance(FloorKind kind, int number, int node, unsigned seed) 
     return e;
 }
 
-// side 0..3 -> направление проёма из центра столба.
 static constexpr int kLiftSideStep[4][2] = {
     {1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
+inline void frame_cell(const GravityFrame& f, int a, int b, int h, int out[3]) {
+    out[f.tanA] = wrap_macro(a);
+    out[f.tanB] = wrap_macro(b);
+    out[f.axis] = wrap_macro(h);
+}
+
 void stamp_lift_protection(World& world) {
+    const GravityFrame frame = steer_frame_of(&world.gravity());
     FloorMasks& fm = world.masks();
     fm.clear_all();
-    // Полноклеточная форма: у столба защищён весь объём. Частичные формы
-    // (гермостенка тоньше клетки) — то же поле allow с другими битами.
     SubMask full;
     for (std::size_t wd = 0; wd < kSubMaskWords; ++wd)
         full.words[wd] = ~0ull;
     for (int node = 0; node < kFastHubsPerFloor; ++node) {
-        std::uint8_t cx8 = 0, cy8 = 0;
-        fast_hub_cell(node, cx8, cy8);
+        std::uint8_t ca8 = 0, cb8 = 0;
+        fast_hub_cell(node, ca8, cb8);
         MaskGroup g;
         g.props = kMaskShield;
-        g.centre = vec3{(static_cast<float>(cx8) + 0.5f) * kCellSize,
-                        (static_cast<float>(cy8) + 0.5f) * kCellSize,
-                        0.5f * kWorldExtent}; // столб сквозь весь тор
-        for (int z = 0; z < kMacroDim; ++z)
-            for (int dy = -1; dy <= 1; ++dy)
-                for (int dx = -1; dx <= 1; ++dx)
+        float ctr[3]{0.0f, 0.0f, 0.0f};
+        ctr[frame.tanA] = (static_cast<float>(ca8) + 0.5f) * kCellSize;
+        ctr[frame.tanB] = (static_cast<float>(cb8) + 0.5f) * kCellSize;
+        ctr[frame.axis] = 0.5f * kWorldExtent;
+        g.centre = vec3{ctr[0], ctr[1], ctr[2]};
+        for (int h = 0; h < kMacroDim; ++h)
+            for (int db = -1; db <= 1; ++db)
+                for (int da = -1; da <= 1; ++da) {
+                    int c[3];
+                    frame_cell(frame, static_cast<int>(ca8) + da,
+                               static_cast<int>(cb8) + db, h, c);
                     g.cells.push_back(MaskCell{
-                        static_cast<std::uint32_t>(macro_index(
-                            wrap_macro(cx8 + dx), wrap_macro(cy8 + dy), z)),
+                        static_cast<std::uint32_t>(
+                            macro_index(c[0], c[1], c[2])),
                         full});
+                }
         fm.groups.push_back(std::move(g));
     }
     fm.rebuild_shield_cache();
@@ -260,29 +269,38 @@ void stamp_hermetic_protection(World& world, const FloorRooms& rooms,
         if (!g.cells.empty()) fm.groups.push_back(std::move(g));
     }
 
+    const GravityFrame frame = steer_frame_of(&world.gravity());
     auto hermetic_side = [&](int cx, int cy, int cz) {
         const RoomId rid = room_at(rooms, cx, cy, cz);
         return (rooms.room_tags(rid) & kRoomTagHermetic) != 0;
     };
     for (const Doorway& w : ways) {
         if (w.leaf.empty() || w.h == 0) continue;
-        const bool herm =
-            w.axis == 0 ? (hermetic_side(w.cx - 1, w.cy, w.cz) ||
-                           hermetic_side(w.cx + 1, w.cy, w.cz))
-                        : (hermetic_side(w.cx, w.cy - 1, w.cz) ||
-                           hermetic_side(w.cx, w.cy + 1, w.cz));
+        const int wallAxis = w.axis == 0 ? frame.tanA : frame.tanB;
+        int sideA[3] = {w.cx, w.cy, w.cz};
+        int sideB[3] = {w.cx, w.cy, w.cz};
+        sideA[wallAxis] -= 1;
+        sideB[wallAxis] += 1;
+        const bool herm = hermetic_side(sideA[0], sideA[1], sideA[2]) ||
+                          hermetic_side(sideB[0], sideB[1], sideB[2]);
         if (!herm) continue;
         MaskGroup g;
         g.props = kMaskShield;
-        g.centre = wrap_pos(
-            vec3{(static_cast<float>(w.cx) + 0.5f) * kCellSize,
-                 (static_cast<float>(w.cy) + 0.5f) * kCellSize,
-                 (static_cast<float>(w.cz) + static_cast<float>(w.h) * 0.5f) *
-                     kCellSize},
-            kWorldExtent);
-        for (int dz = 0; dz < static_cast<int>(w.h); ++dz) {
-            const std::uint32_t ci = static_cast<std::uint32_t>(macro_index(
-                wrap_macro(w.cx), wrap_macro(w.cy), wrap_macro(w.cz + dz)));
+        const int base[3] = {w.cx, w.cy, w.cz};
+        float ctr[3] = {(static_cast<float>(w.cx) + 0.5f) * kCellSize,
+                        (static_cast<float>(w.cy) + 0.5f) * kCellSize,
+                        (static_cast<float>(w.cz) + 0.5f) * kCellSize};
+        ctr[frame.axis] =
+            (static_cast<float>(base[frame.axis]) + 0.5f +
+             0.5f * static_cast<float>(static_cast<int>(w.h) - 1) *
+                 static_cast<float>(frame.upSign)) *
+            kCellSize;
+        g.centre = wrap_pos(vec3{ctr[0], ctr[1], ctr[2]}, kWorldExtent);
+        for (int dh = 0; dh < static_cast<int>(w.h); ++dh) {
+            int c[3] = {w.cx, w.cy, w.cz};
+            c[frame.axis] = wrap_macro(c[frame.axis] + dh * frame.upSign);
+            const std::uint32_t ci = static_cast<std::uint32_t>(
+                macro_index(wrap_macro(c[0]), wrap_macro(c[1]), wrap_macro(c[2])));
             g.cells.push_back(MaskCell{ci, w.leaf});
         }
         fm.groups.push_back(std::move(g));
@@ -301,6 +319,7 @@ void stamp_hermetic_protection(World& world, const FloorRooms& rooms,
 
 void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
                         unsigned seed) {
+    const GravityFrame frame = steer_frame_of(&world.gravity());
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
@@ -308,38 +327,44 @@ void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
     auto restamp_page = [&](int x, int y, int z, CellType t) {
         const std::size_t ci =
             macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z));
-        if (CellType* pg = sm.page(ci))
+        if (CellType* pg = sm.page(ci)) {
             for (int b = 0; b < kSubVoxels; ++b) pg[b] = t;
+            sm.collapse_if_uniform(ci, nullptr);
+        }
     };
     for (int node = 0; node < kFastHubsPerFloor; ++node) {
-        std::uint8_t cx8 = 0, cy8 = 0;
-        fast_hub_cell(node, cx8, cy8);
-        const int cx = cx8, cy = cy8;
-        // Кольцо стен + шахта — через ВСЕ z: столб замкнут на торе.
-        for (int z = 0; z < kMacroDim; ++z)
-            for (int dy = -1; dy <= 1; ++dy)
-                for (int dx = -1; dx <= 1; ++dx) {
-                    const int x = wrap_macro(cx + dx);
-                    const int y = wrap_macro(cy + dy);
-                    if (dx == 0 && dy == 0) {
-                        g.clear_cell(x, y, z);
-                        restamp_page(x, y, z, kCellAir);
+        std::uint8_t ca8 = 0, cb8 = 0;
+        fast_hub_cell(node, ca8, cb8);
+        const int ca = ca8, cb = cb8;
+        for (int h = 0; h < kMacroDim; ++h)
+            for (int db = -1; db <= 1; ++db)
+                for (int da = -1; da <= 1; ++da) {
+                    int c[3];
+                    frame_cell(frame, ca + da, cb + db, h, c);
+                    if (da == 0 && db == 0) {
+                        g.clear_cell(c[0], c[1], c[2]);
+                        restamp_page(c[0], c[1], c[2], kCellAir);
                     } else {
-                        g.fill_cell(x, y, z, kMatConcrete);
-                        restamp_page(x, y, z, kMatConcrete);
+                        g.fill_cell(c[0], c[1], c[2], kMatConcrete);
+                        restamp_page(c[0], c[1], c[2], kMatConcrete);
                     }
                 }
         const LiftEntrance e = lift_entrance(spec.kind, number, node, seed);
-        // Проём — walkable клетка кольца на storey входа; пол кабины — под
-        // центром шахты, чтобы вошедший стоял, а не падал в колодец.
-        const int ex = wrap_macro(cx + kLiftSideStep[e.side][0]);
-        const int ey = wrap_macro(cy + kLiftSideStep[e.side][1]);
-        g.clear_cell(ex, ey, e.h);
-        restamp_page(ex, ey, e.h, kCellAir);
-        g.fill_cell(cx, cy, wrap_macro(e.h - 1), kMatConcrete);
-        restamp_page(cx, cy, e.h - 1, kMatConcrete);
-        g.fill_cell(cx, cy, wrap_macro(e.h + 1), kMatConcrete);
-        restamp_page(cx, cy, e.h + 1, kMatConcrete);
+        int ent[3];
+        frame_cell(frame, ca + kLiftSideStep[e.side][0],
+                   cb + kLiftSideStep[e.side][1], e.h, ent);
+        g.clear_cell(ent[0], ent[1], ent[2]);
+        restamp_page(ent[0], ent[1], ent[2], kCellAir);
+
+        int floorCell[3];
+        frame_cell(frame, ca, cb, e.h - frame.upSign, floorCell);
+        g.fill_cell(floorCell[0], floorCell[1], floorCell[2], kMatConcrete);
+        restamp_page(floorCell[0], floorCell[1], floorCell[2], kMatConcrete);
+
+        int ceilCell[3];
+        frame_cell(frame, ca, cb, e.h + frame.upSign, ceilCell);
+        g.fill_cell(ceilCell[0], ceilCell[1], ceilCell[2], kMatConcrete);
+        restamp_page(ceilCell[0], ceilCell[1], ceilCell[2], kMatConcrete);
     }
 }
 

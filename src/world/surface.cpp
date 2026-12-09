@@ -137,7 +137,7 @@ bool floor_standable(const World& w, int x, int y, int z) {
     const int wy = wrap_macro(y);
     const int wz = wrap_macro(z);
     if (cell_full_solid(w, wx, wy, wz)) return false;
-    const CellStep d = regime_down(w.gravity().regime);
+    const CellStep d = regime_down(w.gravity().effective_regime());
     if (d.x == 0 && d.y == 0 && d.z == 0) return !cell_has_solid(w, wx, wy, wz);
     const int sx = wrap_macro(wx + d.x);
     const int sy = wrap_macro(wy + d.y);

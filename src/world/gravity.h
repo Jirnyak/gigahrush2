@@ -12,7 +12,6 @@ enum class GravityRegime : std::uint8_t {
     Custom, // mixed/regional: consumers must fall back to the vector field
 };
 
-// One cell-step toward "down" for a regime. Zero/Custom step nowhere.
 struct CellStep {
     int x = 0, y = 0, z = 0;
 };
@@ -35,8 +34,6 @@ struct GravityFrame {
     bool pull = true;        // does gravity actually pull along it?
 };
 
-// The frame of one axis + one up direction. tanA/tanB are the remaining two
-// axes in ascending order, so a consumer's two "horizontals" are stable.
 constexpr GravityFrame axis_frame(int axis, int upSign, bool pull) {
     GravityFrame f{};
     f.axis = axis;
@@ -55,7 +52,6 @@ constexpr GravityFrame regime_frame(GravityRegime r) {
     return axis_frame(2, 1, false);
 }
 
-// Unit vector pointing UP along the frame's gravity direction.
 inline vec3 regime_up(GravityRegime r) {
     const GravityFrame f = regime_frame(r);
     vec3 u{0.0f, 0.0f, 0.0f};
@@ -65,10 +61,8 @@ inline vec3 regime_up(GravityRegime r) {
     return u;
 }
 
-// Every frame Zero can declare: three axes x two faces.
 inline constexpr int kMaxGravityFrames = 6;
 
-// Classify a vector into the regime its dominant axis names; near-zero or non-finite is Zero.
 inline GravityRegime regime_from_vector(vec3 g) {
     if (!std::isfinite(g.x) || !std::isfinite(g.y) || !std::isfinite(g.z))
         return GravityRegime::Zero;
@@ -83,15 +77,14 @@ inline GravityRegime regime_from_vector(vec3 g) {
 }
 
 struct GravityField {
-    // Global fallback: classic downward pull along -Z.
     vec3 global{0.0f, 0.0f, -9.81f};
 
-    // Upward unit vector derived from the active gravity regime.
-    vec3 up_vector() const {
-        const GravityRegime r =
-            regime == GravityRegime::Custom ? regime_from_vector(global) : regime;
-        return regime_up(r);
+    GravityRegime effective_regime() const {
+        return regime == GravityRegime::Custom ? regime_from_vector(global)
+                                               : regime;
     }
+
+    vec3 up_vector() const { return regime_up(effective_regime()); }
 
     GravityRegime regime = GravityRegime::NegZ;
 
@@ -99,19 +92,15 @@ struct GravityField {
 };
 
 inline GravityFrame steer_frame_of(const GravityField* g) {
-    GravityRegime r = GravityRegime::NegZ;
-    if (g != nullptr) {
-        r = g->regime;
-        if (r == GravityRegime::Custom) r = regime_from_vector(g->global);
-    }
+    const GravityRegime r =
+        g != nullptr ? g->effective_regime() : GravityRegime::NegZ;
     return regime_frame(r);
 }
 
 // Под Zero кадров шесть: бюджет на кадр потребитель делит на их число, а не умножает вшестеро
 inline int gravity_frames(const GravityField& g, GravityFrame* out) {
     if (!out) return 0;
-    GravityRegime r = g.regime;
-    if (r == GravityRegime::Custom) r = regime_from_vector(g.global);
+    const GravityRegime r = g.effective_regime();
     if (r != GravityRegime::Zero) {
         out[0] = regime_frame(r);
         return 1;

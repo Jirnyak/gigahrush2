@@ -24,6 +24,12 @@ struct SubCoord {
     int sx, sy, sz; // sub-voxel inside the cell
 };
 
+inline void cell_coords_of(std::size_t ci, int& cx, int& cy, int& cz) {
+    cx = static_cast<int>(ci & static_cast<std::size_t>(kMacroDim - 1));
+    cy = static_cast<int>((ci >> 7) & static_cast<std::size_t>(kMacroDim - 1));
+    cz = static_cast<int>(ci >> 14);
+}
+
 inline SubCoord unpack_key(std::uint32_t key) {
     const std::uint32_t ci = key >> 9, bit = key & 511u;
     SubCoord c;
@@ -613,6 +619,7 @@ CellType sub_material_at(const World& w, int cx, int cy, int cz, int sx,
 }
 
 CellType* materialize_sub_page(World& w, std::size_t ci) {
+    if (ci >= kMacroCells) return nullptr;
     SubField<CellType>& f =
         w.subfields().get_or_create<CellType>(kSubMaterialName);
     if (CellType* pg = f.page(ci)) return pg;
@@ -627,14 +634,15 @@ CellType* materialize_sub_page(World& w, std::size_t ci) {
 }
 
 bool settle_sub_page(World& w, std::size_t ci) {
+    if (ci >= kMacroCells) return false;
     SubField<CellType>* f = w.subfields().find<CellType>(kSubMaterialName);
     if (!f) return false;
     if (!uniform_mask(w.grid().masks()[ci])) return false;
     CellType uniform{};
     if (!f->collapse_if_uniform(ci, &uniform)) return false;
-    // Тип несёт всю клетку целиком — закон чтения беcстраничной (см. выше,
-    // двойник sub_material_at). Маска не трогается: она пуста либо полна.
-    w.grid().types_mut()[ci] = uniform;
+    int cx = 0, cy = 0, cz = 0;
+    cell_coords_of(ci, cx, cy, cz);
+    w.grid().set_cell(cx, cy, cz, uniform);
     return true;
 }
 
@@ -686,6 +694,7 @@ MatterAtomStatus write_matter_atom(World& w, int cx, int cy, int cz, int sx,
         mat != kCellAir && material_phase(mat) == MatPhase::Solid;
     if (hadBit == wantBit && curMat == mat) return MatterAtomStatus::Unchanged;
     CellType* pg = materialize_sub_page(w, ci);
+    if (!pg) return MatterAtomStatus::Invalid;
     if (wantBit)
         mask.set(bit);
     else
@@ -711,6 +720,73 @@ MatterAtomStatus write_matter_atom(World& w, int cx, int cy, int cz, int sx,
     if (outSolidChanged && solidChg) *outSolidChanged = true;
     ++g_matterCounters.written;
     return MatterAtomStatus::Written;
+}
+
+std::uint32_t write_matter_bits(World& w, int cx, int cy, int cz, int wz,
+                                std::uint64_t bits, CellType mat,
+                                std::vector<std::uint32_t>* dirtyCells) {
+    if (bits == 0u) return 0u;
+    if (wz < 0 || wz >= kSubDim || mat == kCellAir || mat >= kMatCount ||
+        material_phase(mat) != MatPhase::Solid) {
+        ++g_matterCounters.invalidRejects;
+        return 0u;
+    }
+    cx = wrap_macro(cx);
+    cy = wrap_macro(cy);
+    cz = wrap_macro(cz);
+    const std::size_t ci = macro_index(cx, cy, cz);
+    if (w.masks().shielded_cell(ci)) {
+        std::uint64_t allowed = bits;
+        std::uint64_t scan = bits;
+        while (scan != 0u) {
+            const int b = std::countr_zero(scan);
+            scan &= scan - 1u;
+            if (w.masks().shielded(ci, wz * 64 + b)) {
+                allowed &= ~(std::uint64_t{1} << b);
+                ++g_matterCounters.shieldRejects;
+            }
+        }
+        bits = allowed;
+        if (bits == 0u) return 0u;
+    }
+    MacroGrid& g = w.grid();
+    SubMask& mask = g.mask(cx, cy, cz);
+    const CellType cur = g.cell(cx, cy, cz);
+    SubField<CellType>* sf = w.subfields().find<CellType>(kSubMaterialName);
+    CellType* page = (sf && sf->paged(ci)) ? sf->page(ci) : nullptr;
+    std::uint32_t written = 0u;
+    if (!page && cur == kCellAir && mask.empty()) {
+        g.set_cell(cx, cy, cz, mat);
+        mask.words[wz] |= bits;
+        written = static_cast<std::uint32_t>(std::popcount(bits));
+    } else if (!page && cur == mat) {
+        const std::uint64_t added = bits & ~mask.words[wz];
+        if (added == 0u) return 0u;
+        mask.words[wz] |= added;
+        written = static_cast<std::uint32_t>(std::popcount(added));
+    } else {
+        CellType* pg = page ? page : materialize_sub_page(w, ci);
+        if (!pg) return 0u;
+        std::uint64_t scan = bits;
+        while (scan != 0u) {
+            const int b = std::countr_zero(scan);
+            scan &= scan - 1u;
+            const int bit = wz * 64 + b;
+            const bool had = ((mask.words[wz] >> b) & 1u) != 0u;
+            if (!had || pg[bit] != mat) {
+                pg[bit] = mat;
+                ++written;
+            }
+        }
+        if (written == 0u) return 0u;
+        mask.words[wz] |= bits;
+        settle_sub_page(w, ci);
+    }
+    ++g_supportGen;
+    medium_recount_if_present(w, ci);
+    if (dirtyCells) dirtyCells->push_back(static_cast<std::uint32_t>(ci));
+    g_matterCounters.written += written;
+    return written;
 }
 
 void set_sub_material(World& w, int cx, int cy, int cz, int sx, int sy, int sz,

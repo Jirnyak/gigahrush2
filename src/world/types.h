@@ -7,12 +7,10 @@
 
 namespace giga {
 
-// Macro grid: 128 cells per axis, wrapped (torus).
 inline constexpr int kMacroDim = 128;
 inline constexpr std::size_t kMacroCells =
     static_cast<std::size_t>(kMacroDim) * kMacroDim * kMacroDim;
 
-// Sub-voxel block: 8 voxels per axis inside each macro cell => 512 voxels (8 x uint64_t).
 inline constexpr int kSubDim = 8;
 inline constexpr int kSubVoxels = kSubDim * kSubDim * kSubDim;
 inline constexpr std::size_t kSubMaskWords = (kSubVoxels + 63) / 64;
@@ -21,8 +19,6 @@ inline constexpr std::size_t kSubMaskWords = (kSubVoxels + 63) / 64;
 inline constexpr float kCellSize = 2.0f;
 inline constexpr float kVoxelSize = kCellSize / static_cast<float>(kSubDim);
 
-// World-space extent of the whole torus along one axis. Entity positions wrap
-// modulo this, so moving off any face re-enters from the opposite one.
 inline constexpr float kWorldExtent = kMacroDim * kCellSize;
 
 inline constexpr float kFogEndFrac = 0.50f;
@@ -33,15 +29,13 @@ static_assert(kWorldExtent * kFogEndFrac == 128.0f,
 static_assert(kWorldExtent * kFogStartFrac == 64.0f,
               "старт дымки = половина однозначной дальности = 64 м");
 
-// Flat index into a 128^3 array. Caller must pass in-range coordinates; use
-// wrap_macro() first for toroidal access.
+// Caller must pass in-range coordinates (wrap_macro first).
 inline std::size_t macro_index(int x, int y, int z) {
     return static_cast<std::size_t>(x)
          + static_cast<std::size_t>(y) * kMacroDim
          + static_cast<std::size_t>(z) * kMacroDim * kMacroDim;
 }
 
-// Wrap a macro coordinate onto the torus.
 inline int wrap_macro(int c) { return wrapi(c, kMacroDim); }
 
 // floor, не static_cast: каст округляет к нулю, и −0.1 м попало бы в клетку 0 вместо 127
@@ -49,7 +43,6 @@ inline int cell_of_metres(float m) {
     return wrap_macro(static_cast<int>(std::floor(m / kCellSize)));
 }
 
-// Flat bit index of a sub-voxel within a macro cell's 8^3 block.
 inline int sub_bit(int sx, int sy, int sz) {
     return sx + sy * kSubDim + sz * kSubDim * kSubDim;
 }

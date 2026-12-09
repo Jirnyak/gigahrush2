@@ -66,7 +66,6 @@ inline void put_sub(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
 
 inline void put_atom(World& w, int cx, int cy, int cz, int sx, int sy, int sz,
                      CellType mat) {
-    if (cz < 0 || cz >= kMacroDim) return;
     (void)write_matter_atom(w, cx, cy, cz, sx, sy, sz, mat,
                             MatterWriteMode::Replace, nullptr);
 }

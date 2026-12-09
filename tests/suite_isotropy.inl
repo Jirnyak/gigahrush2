@@ -1,0 +1,323 @@
+#include "world/matter_stamp.h"
+
+namespace {
+
+static void isotropy_set_regime(World& w, GravityRegime r,
+                                vec3 customVec = vec3{-9.81f, 0.4f, -0.3f}) {
+    const CellStep d = regime_down(r);
+    w.gravity().regime = r;
+    w.gravity().global =
+        r == GravityRegime::Custom
+            ? customVec
+            : vec3{static_cast<float>(d.x) * 9.81f,
+                   static_cast<float>(d.y) * 9.81f,
+                   static_cast<float>(d.z) * 9.81f};
+}
+
+static void isotropy_frame_cell(const GravityFrame& f, int a, int b, int h,
+                                int out[3]) {
+    out[f.tanA] = wrap_macro(a);
+    out[f.tanB] = wrap_macro(b);
+    out[f.axis] = wrap_macro(h);
+}
+
+static void test_isotropy_lift_pillars_and_protection_six_axes() {
+    static constexpr int kSideStep[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    const GravityRegime regimes[] = {
+        GravityRegime::NegX, GravityRegime::PosX, GravityRegime::NegY,
+        GravityRegime::PosY, GravityRegime::NegZ, GravityRegime::PosZ,
+        GravityRegime::Custom, GravityRegime::Zero,
+    };
+
+    for (GravityRegime r : regimes) {
+        World w;
+        isotropy_set_regime(w, r);
+        const GravityFrame f = steer_frame_of(&w.gravity());
+        const FloorSpec& spec = floor_spec(FloorKind::Padic);
+        stamp_lift_pillars(w, 0, spec, 4242u);
+        stamp_lift_protection(w);
+
+        const MacroGrid& g = w.grid();
+        CHECK(w.masks().groups.size() ==
+              static_cast<std::size_t>(kFastHubsPerFloor));
+
+        for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+            std::uint8_t ca8 = 0, cb8 = 0;
+            fast_hub_cell(hub, ca8, cb8);
+            const int ca = static_cast<int>(ca8);
+            const int cb = static_cast<int>(cb8);
+            const LiftEntrance e = lift_entrance(FloorKind::Padic, 0, hub, 4242u);
+
+            const vec3 ctr = w.masks().groups[static_cast<std::size_t>(hub)].centre;
+            const float ctrArr[3] = {ctr.x, ctr.y, ctr.z};
+            CHECK(std::fabs(ctrArr[f.axis] - 0.5f * kWorldExtent) < 1e-4f);
+            CHECK(std::fabs(ctrArr[f.tanA] - (static_cast<float>(ca) + 0.5f) * kCellSize) < 1e-4f);
+            CHECK(std::fabs(ctrArr[f.tanB] - (static_cast<float>(cb) + 0.5f) * kCellSize) < 1e-4f);
+
+            int cabin[3], floorC[3], ceilC[3], ent[3];
+            isotropy_frame_cell(f, ca, cb, e.h, cabin);
+            isotropy_frame_cell(f, ca, cb, e.h - f.upSign, floorC);
+            isotropy_frame_cell(f, ca, cb, e.h + f.upSign, ceilC);
+            isotropy_frame_cell(f, ca + kSideStep[e.side][0],
+                                cb + kSideStep[e.side][1], e.h, ent);
+
+            CHECK(g.cell(cabin[0], cabin[1], cabin[2]) == kCellAir);
+            CHECK(floor_standable(w, cabin[0], cabin[1], cabin[2]));
+            CHECK(g.cell(floorC[0], floorC[1], floorC[2]) == kMatConcrete);
+            CHECK(g.mask(floorC[0], floorC[1], floorC[2]).full());
+            CHECK(g.cell(ceilC[0], ceilC[1], ceilC[2]) == kMatConcrete);
+            CHECK(g.mask(ceilC[0], ceilC[1], ceilC[2]).full());
+            CHECK(g.cell(ent[0], ent[1], ent[2]) == kCellAir);
+
+            int airRing = 0;
+            for (int db = -1; db <= 1; ++db) {
+                for (int da = -1; da <= 1; ++da) {
+                    if (da == 0 && db == 0) continue;
+                    int rc[3];
+                    isotropy_frame_cell(f, ca + da, cb + db, e.h, rc);
+                    if (g.cell(rc[0], rc[1], rc[2]) == kCellAir) ++airRing;
+                }
+            }
+            CHECK(airRing == 1);
+
+            const int hAway = wrap_macro(e.h + 40);
+            int awayCenter[3];
+            isotropy_frame_cell(f, ca, cb, hAway, awayCenter);
+            CHECK(g.cell(awayCenter[0], awayCenter[1], awayCenter[2]) == kCellAir);
+
+            int solidAway = 0;
+            for (int db = -1; db <= 1; ++db) {
+                for (int da = -1; da <= 1; ++da) {
+                    if (da == 0 && db == 0) continue;
+                    int rc[3];
+                    isotropy_frame_cell(f, ca + da, cb + db, hAway, rc);
+                    if (g.cell(rc[0], rc[1], rc[2]) == kMatConcrete)
+                        ++solidAway;
+                }
+            }
+            CHECK(solidAway == 8);
+
+            if (hub == 0) {
+                int wall[3];
+                isotropy_frame_cell(f, ca + 1, cb, hAway, wall);
+                const std::size_t wci = macro_index(wall[0], wall[1], wall[2]);
+                CHECK(w.masks().shielded(wci, 0));
+
+                CarveScratch scratch;
+                CarveResult res;
+                CarveOp op{};
+                op.x = (static_cast<float>(wall[0]) + 0.5f) * kCellSize;
+                op.y = (static_cast<float>(wall[1]) + 0.5f) * kCellSize;
+                op.z = (static_cast<float>(wall[2]) + 0.5f) * kCellSize;
+                op.radius = 1.5f;
+                op.power = 0xFFFFu;
+                op.seed = 77u;
+                carve_sphere(w, op, scratch, res);
+                CHECK(res.shielded > 0u);
+                CHECK(g.mask(wall[0], wall[1], wall[2]).full());
+            }
+        }
+    }
+
+    {
+        World wDef;
+        stamp_lift_pillars(wDef, 0, floor_spec(FloorKind::Padic), 4242u);
+        stamp_lift_protection(wDef);
+        std::uint8_t cx = 0, cy = 0;
+        fast_hub_cell(0, cx, cy);
+        const LiftEntrance e = lift_entrance(FloorKind::Padic, 0, 0, 4242u);
+        CHECK(wDef.grid().cell(cx, cy, e.h) == kCellAir);
+        CHECK(wDef.grid().cell(cx, cy, e.h - 1) == kMatConcrete);
+        CHECK(wDef.grid().cell(cx, cy, e.h + 1) == kMatConcrete);
+        CHECK(wDef.masks().shielded(
+            macro_index(wrap_macro(static_cast<int>(cx) + 1), cy,
+                        wrap_macro(e.h + 40)),
+            0));
+    }
+}
+
+static void test_isotropy_hermetic_doorway_six_axes() {
+    const GravityRegime regimes[6] = {
+        GravityRegime::NegX, GravityRegime::PosX, GravityRegime::NegY,
+        GravityRegime::PosY, GravityRegime::NegZ, GravityRegime::PosZ,
+    };
+
+    for (GravityRegime r : regimes) {
+        World w;
+        isotropy_set_regime(w, r);
+        const GravityFrame f = steer_frame_of(&w.gravity());
+
+        FloorRooms rooms;
+        rooms_reset(rooms);
+        RoomBox box{};
+        box.x = 20;
+        box.y = 20;
+        box.z = 20;
+        box.sx = 4;
+        box.sy = 4;
+        box.sz = 4;
+        CHECK(room_declare(rooms, &box, 1, kRoomTagHermetic, 0) != kNoRoom);
+
+        int dwPos[3] = {22, 22, 22};
+        dwPos[f.tanA] = 24;
+        dwPos[f.axis] = f.upSign > 0 ? 20 : 23;
+
+        Doorway dw{};
+        dw.cx = static_cast<std::uint8_t>(dwPos[0]);
+        dw.cy = static_cast<std::uint8_t>(dwPos[1]);
+        dw.cz = static_cast<std::uint8_t>(dwPos[2]);
+        dw.h = 2;
+        dw.axis = 0;
+        dw.leaf.set_all();
+
+        for (int dh = 0; dh < 2; ++dh) {
+            int c[3] = {dwPos[0], dwPos[1], dwPos[2]};
+            c[f.axis] = wrap_macro(c[f.axis] + dh * f.upSign);
+            w.grid().fill_cell(c[0], c[1], c[2], kMatConcrete);
+        }
+
+        std::vector<Doorway> ways{dw};
+        stamp_hermetic_protection(w, rooms, ways);
+
+        for (int dh = 0; dh < 2; ++dh) {
+            int c[3] = {dwPos[0], dwPos[1], dwPos[2]};
+            c[f.axis] = wrap_macro(c[f.axis] + dh * f.upSign);
+            const std::size_t ci = macro_index(c[0], c[1], c[2]);
+            CHECK(w.masks().shielded(ci, 0));
+
+            CarveScratch scratch;
+            CarveResult res;
+            CHECK(!carve_at(w, c[0], c[1], c[2], 3, 3, 3, 0xFFFFu, 9u, scratch,
+                            res));
+            CHECK(res.shielded == 1u);
+            CHECK(w.grid().mask(c[0], c[1], c[2]).test(sub_bit(3, 3, 3)));
+        }
+    }
+}
+
+static void test_isotropy_surface_and_floor_standable_six_axes() {
+    const GravityRegime regimes[6] = {
+        GravityRegime::NegX, GravityRegime::PosX, GravityRegime::NegY,
+        GravityRegime::PosY, GravityRegime::NegZ, GravityRegime::PosZ,
+    };
+
+    for (GravityRegime r : regimes) {
+        World w;
+        isotropy_set_regime(w, r);
+        const GravityFrame f = steer_frame_of(&w.gravity());
+
+        const int s[3] = {30, 30, 30};
+        w.grid().fill_cell(s[0], s[1], s[2], kMatConcrete);
+
+        const std::uint8_t upFace = anchor_face_pack(f.axis, f.upSign);
+        const SurfaceFace sf = surface_face_at(w, s[0], s[1], s[2], upFace);
+        CHECK(sf.columns == 64);
+        CHECK(sf.layer == static_cast<std::uint8_t>(f.upSign > 0 ? kSubDim - 1 : 0));
+
+        int stand[3] = {s[0], s[1], s[2]};
+        stand[f.axis] = wrap_macro(stand[f.axis] + f.upSign);
+        int under[3] = {s[0], s[1], s[2]};
+        under[f.axis] = wrap_macro(under[f.axis] - f.upSign);
+
+        CHECK(floor_standable(w, stand[0], stand[1], stand[2]));
+        CHECK(!floor_standable(w, under[0], under[1], under[2]));
+        CHECK(!floor_standable(w, 60, 60, 60));
+    }
+
+    {
+        World wc;
+        isotropy_set_regime(wc, GravityRegime::Custom, vec3{-9.0f, 1.2f, -2.0f});
+        wc.grid().fill_cell(40, 40, 40, kMatConcrete);
+        CHECK(floor_standable(wc, 41, 40, 40));
+        CHECK(!floor_standable(wc, 39, 40, 40));
+        CHECK(!floor_standable(wc, 40, 40, 41));
+        CHECK(!floor_standable(wc, 60, 60, 60));
+    }
+}
+
+static void test_isotropy_guarded_matter_write_and_settle() {
+    World w;
+    CHECK(materialize_sub_page(w, kMacroCells) == nullptr);
+    CHECK(!settle_sub_page(w, kMacroCells));
+
+    {
+        const std::size_t ci = macro_index(12, 13, 14);
+        CellType* pg = materialize_sub_page(w, ci);
+        CHECK(pg != nullptr);
+        for (int b = 0; b < kSubVoxels; ++b) pg[b] = kMatConcrete;
+        w.grid().mask(12, 13, 14).set_all();
+        CHECK(settle_sub_page(w, ci));
+        CHECK(w.grid().cell(12, 13, 14) == kMatConcrete);
+        const SubField<CellType>* sf =
+            w.subfields().find<CellType>(kSubMaterialName);
+        CHECK(sf != nullptr && !sf->paged(ci));
+        CHECK(sub_material_at(w, 12, 13, 14, 7, 7, 7) == kMatConcrete);
+    }
+
+    {
+        std::vector<std::uint32_t> dirty;
+        CHECK(write_matter_bits(w, 5, 5, 5, -1, 1ull, kMatConcrete, &dirty) == 0u);
+        CHECK(write_matter_bits(w, 5, 5, 5, kSubDim, 1ull, kMatConcrete, &dirty) == 0u);
+        CHECK(write_matter_bits(w, 5, 5, 5, 0, 1ull, kCellAir, &dirty) == 0u);
+        CHECK(write_matter_bits(w, 5, 5, 5, 0, 1ull, kMatWater, &dirty) == 0u);
+        CHECK(write_matter_bits(w, 5, 5, 5, 0, 1ull, kMatCount, &dirty) == 0u);
+        CHECK(dirty.empty());
+
+        const std::uint32_t wrapped =
+            write_matter_bits(w, -1, kMacroDim, -1, 2, 0x0Full, kMatConcrete, &dirty);
+        CHECK(wrapped == 4u);
+        CHECK(dirty.size() == 1u);
+        CHECK(dirty[0] == static_cast<std::uint32_t>(macro_index(127, 0, 127)));
+        CHECK(w.grid().mask(127, 0, 127).words[2] == 0x0Full);
+        CHECK(sub_material_at(w, 127, 0, 127, 0, 0, 2) == kMatConcrete);
+        CHECK(sub_material_at(w, 127, 0, 127, 7, 7, 7) == kCellAir);
+
+        const std::uint32_t mixed =
+            write_matter_bits(w, 127, 0, 127, 2, 0xF0ull, kMatPlaster, &dirty);
+        CHECK(mixed == 4u);
+        CHECK(sub_material_at(w, 127, 0, 127, 0, 0, 2) == kMatConcrete);
+        CHECK(sub_material_at(w, 127, 0, 127, 4, 0, 2) == kMatPlaster);
+    }
+
+    {
+        const std::size_t sci = macro_index(20, 20, 20);
+        MaskGroup mg;
+        mg.props = kMaskShield;
+        SubMask halfShield{};
+        halfShield.words[0] = 0x00000000FFFFFFFFull;
+        mg.cells.push_back(MaskCell{static_cast<std::uint32_t>(sci), halfShield});
+        w.masks().groups.push_back(mg);
+        w.masks().rebuild_shield_cache();
+
+        std::vector<std::uint32_t> dirty;
+        const std::uint32_t n =
+            write_matter_bits(w, 20, 20, 20, 0, ~std::uint64_t{0}, kMatConcrete,
+                              &dirty);
+        CHECK(n == 32u);
+        CHECK(dirty.size() == 1u);
+        CHECK(dirty[0] == static_cast<std::uint32_t>(sci));
+        CHECK((w.grid().mask(20, 20, 20).words[0] & 0x00000000FFFFFFFFull) == 0ull);
+        CHECK((w.grid().mask(20, 20, 20).words[0] >> 32) == 0xFFFFFFFFull);
+
+        dirty.clear();
+        CHECK(write_matter_bits(w, 20, 20, 20, 0, 0x00000000FFFFFFFFull,
+                                kMatConcrete, &dirty) == 0u);
+        CHECK(dirty.empty());
+
+        put_atom(w, 20, 20, 20, 0, 0, 0, kMatConcrete);
+        CHECK(!w.grid().mask(20, 20, 20).test(sub_bit(0, 0, 0)));
+
+        put_atom(w, 15, 16, -1, 1, 2, 3, kMatConcrete);
+        CHECK(w.grid().mask(15, 16, 127).test(sub_bit(1, 2, 3)));
+        CHECK(sub_material_at(w, 15, 16, 127, 1, 2, 3) == kMatConcrete);
+    }
+}
+
+static void test_isotropy_all() {
+    test_isotropy_lift_pillars_and_protection_six_axes();
+    test_isotropy_hermetic_doorway_six_axes();
+    test_isotropy_surface_and_floor_standable_six_axes();
+    test_isotropy_guarded_matter_write_and_settle();
+}
+
+}

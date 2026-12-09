@@ -140,6 +140,10 @@ MatterAtomStatus write_matter_atom(World& w, int cx, int cy, int cz, int sx,
                                    bool* outMaskChanged = nullptr,
                                    bool* outSolidChanged = nullptr);
 
+std::uint32_t write_matter_bits(World& w, int cx, int cy, int cz, int wz,
+                                std::uint64_t bits, CellType mat,
+                                std::vector<std::uint32_t>* dirtyCells = nullptr);
+
 MatterWriteResult write_matter_point(World& w, const vec3& pos, CellType mat,
                                      int count, std::uint32_t maxAtoms,
                                      MatterWriteMode mode,
