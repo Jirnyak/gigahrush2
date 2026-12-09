@@ -1127,10 +1127,268 @@ def f_platok(part, piece, kind, mat, P, lu, lv, n, ch):
     return hair_layer(D, P, piece, n, fringe | scarf, kerchief, 0.06)
 
 
+# ---- the dead: Мертвяк and Дикий мертвяк are former residents -- the resident silhouettes
+# in dead outfits and dead heads. Their skin is painted fixed (slot 0): the palette keeps it
+# livid and the identikit stamps (skin slot only) leave the drawn dead face alone. A torn-off
+# arm is the dismemberment state of the body (И7), not a mesh.
+DEAD_SKIN, DEAD_DARK = C(132, 140, 114), C(86, 96, 78)
+BRUISE, WOUND, DRIED = C(104, 84, 100), C(118, 32, 30), C(96, 36, 28)
+
+
+def dead_skin(cv, P, mask):
+    cv.put(mask, DEAD_SKIN)
+    cv.mix(mask & (vnoise(P, 45, 31) > 0.70), DEAD_DARK, 0.4)
+    cv.mix(mask & (vnoise(P, 70, 32) > 0.80), BRUISE, 0.45)
+    cv.put(mask & (vnoise(P, 110, 33) > 0.91), WOUND)
+
+
+def dried_blood(cv, P, mask, scale, thr, seed):
+    cv.mix(mask & (vnoise(P, scale, seed) > thr + 0.06), DRIED, 0.6)
+
+
+def dead_limbs(cv, part, piece, P, n, D, slipper):
+    """Bare livid arms with dark nails and a bite; legs bare from the torn trouser or hem,
+    one slipper (`slipper` = the side that kept it), a dirty bare foot on the other."""
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    if part.startswith('arm'):
+        cv.put(Z < 0.832, C(58, 54, 48))                                             # nails
+        cv.mul((Z < 0.936) & (Z > 0.832) & (np.abs(Y) < 0.012), 0.8)
+        if part == 'arm_l':
+            bite = (np.hypot(Y + 0.03, Z - 1.04) < 0.016) & (Y < -0.012)
+            cv.put(bite, WOUND)
+            cv.put(bite & (np.hypot(Y + 0.03, Z - 1.04) < 0.007), C(40, 12, 12))
+        cv.grain(n, 0.08)
+    elif part.startswith('leg') and piece == 'slipper':
+        if part == slipper:
+            cv.put(np.ones(len(X), bool), D['shoes'], 'shoes')
+            cv.put(Z < 0.013, C(36, 30, 28))
+        else:
+            cv.mix(Z < 0.05, C(46, 40, 34), 0.75)                                    # dirt
+            cv.mul((Z < 0.02) & (Y < -0.06) & (np.sin(X * 600) > 0.5), 0.7)            # toes
+        cv.grain(n, 0.10)
+
+
+DEFS['m_dead'] = dict(top=C(176, 170, 150), bottom=C(58, 60, 66), shoes=C(84, 52, 40))
+
+
+def m_dead(part, piece, kind, mat, P, lu, lv, n, ch):
+    """Мертвяк: the vest torn through to the skin, trousers torn at the knee, one slipper,
+    the flat key on a string round the neck; livid skin, wounds, dried blood."""
+    D = DEFS['m_dead']
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    N = len(X)
+    cv = Canvas(N, DEAD_SKIN)
+    dead_skin(cv, P, np.ones(N, bool))
+    if part == 'torso':
+        front = Y < 0
+        tank = Z < np.where(front, 1.335, 1.385)
+        straps = (np.abs(np.abs(X) - 0.098) < 0.022) & (Z > 1.28)
+        armhole = (np.abs(X) > 0.148) & (Z > 1.235)
+        tank = (tank | straps) & ~armhole & ~(vnoise(P, 26, 35) > 0.70)
+        if kind == 'bot':
+            tank[:] = True
+        cv.put(tank, D['top'], 'top')
+        cv.mix(tank & (vnoise(P, 16, 3) > 0.55), C(150, 130, 96), 0.5)
+        dried_blood(cv, P, tank & (Z > 1.10), 22, 0.62, 36)
+        v = front & (np.abs(np.abs(X) - (Z - 1.285) * 0.40) < 0.0026) & (Z > 1.285) & (Z < 1.41)
+        cv.put(v, C(150, 140, 110))                                                  # string
+        key = front & (np.abs(X) < 0.008) & (Z > 1.255) & (Z < 1.287)
+        cv.put(key, C(176, 154, 96))
+        cv.put(key & (np.hypot(X, Z - 1.279) < 0.003), C(40, 34, 24))
+        cv.grain(n, 0.10)
+    elif part == 'pelvis':
+        cv.put(np.ones(N, bool), D['bottom'], 'bottom')
+        cv.mul(Z > 0.952, 1.12)
+        dried_blood(cv, P, np.ones(N, bool), 28, 0.70, 37)
+        cv.grain(n, 0.12)
+    elif part.startswith('leg') and piece != 'slipper':
+        cloth = ~((np.abs(Z - 0.48) < 0.05) & (Y < 0) & (vnoise(P, 40, 38) > 0.45))
+        cloth &= Z > 0.09 + 0.04 * vnoise(P, 60, 39)
+        cv.put(cloth, D['bottom'], 'bottom')
+        dried_blood(cv, P, cloth, 30, 0.74, 40)
+        cv.grain(n, 0.12)
+    else:
+        dead_limbs(cv, part, piece, P, n, D, 'leg_l')
+    return cv
+
+
+DEFS['f_dead'] = dict(top=C(70, 96, 104), bottom=C(96, 82, 76), shoes=C(120, 70, 80),
+                      accent=C(150, 140, 120))
+
+
+def f_dead(part, piece, kind, mat, P, lu, lv, n, ch):
+    """Мертвячка: the house robe torn and bloodied, its hem ragged; bare livid legs, one
+    slipper."""
+    D = DEFS['f_dead']
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    N = len(X)
+    cv = Canvas(N, DEAD_SKIN)
+    dead_skin(cv, P, np.ones(N, bool))
+    holes = vnoise(P, 24, 42) > 0.72
+    if part == 'torso':
+        vneck = (Y < -0.02) & (Z > 1.33 + 2.3 * np.abs(X))
+        if kind == 'top':
+            vneck = (Y < 0.02) & (np.abs(X) < 0.06)
+        robe = ~vneck & ~holes
+        robe_pattern(cv, P, robe, D['top'])
+        cv.put(robe & (Y < -0.02) & (Z > 1.33 + 2.3 * np.abs(X) - 0.010), D['accent'], 'accent')
+        dried_blood(cv, P, robe & (Z > 1.15), 20, 0.60, 43)
+        cv.grain(n, 0.10)
+    elif part == 'pelvis':
+        if kind == 'bot':
+            cv.put(np.ones(N, bool), C(24, 24, 30))
+        else:
+            robe = ~holes & (Z > 0.46 + 0.05 * vnoise(P, 50, 44))
+            robe_pattern(cv, P, robe, D['top'])
+            dried_blood(cv, P, robe, 26, 0.66, 45)
+        cv.grain(n, 0.10)
+    elif part.startswith('arm'):
+        sleeve = (Z > 1.134 + 0.05 * vnoise(P, 50, 46)) & ~holes
+        robe_pattern(cv, P, sleeve, D['top'])
+        dead_limbs(cv, part, piece, P, n, D, 'leg_r')
+    else:
+        dead_limbs(cv, part, piece, P, n, D, 'leg_r')
+        cv.grain(n, 0.06)
+    return cv
+
+
+DEFS['m_wild'] = dict(bottom=C(70, 66, 58))
+
+
+def m_wild(part, piece, kind, mat, P, lu, lv, n, ch):
+    """Дикий мертвяк: shirtless and starved -- ribs under the skin, claw scratches,
+    trousers torn off above the knee, barefoot."""
+    D = DEFS['m_wild']
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    N = len(X)
+    cv = Canvas(N, DEAD_SKIN)
+    dead_skin(cv, P, np.ones(N, bool))
+    if part == 'torso':
+        ribs = (Y < -0.02) & (Z > 1.10) & (Z < 1.30) & (np.sin(Z * 260) > 0.55) & \
+               (np.abs(X) > 0.025)
+        cv.mul(ribs, 0.72)
+        scratch = (np.abs(((X + Z * 0.8) * 90) % 1.0 - 0.5) < 0.06) & (np.abs(X - 0.05) < 0.05) & \
+                  (Z > 1.15) & (Z < 1.30) & (Y < 0)
+        cv.put(scratch, WOUND)
+        dried_blood(cv, P, Z < 1.10, 24, 0.66, 47)
+        cv.grain(n, 0.10)
+    elif part == 'pelvis':
+        cv.put(np.ones(N, bool), D['bottom'], 'bottom')
+        dried_blood(cv, P, np.ones(N, bool), 28, 0.62, 48)
+        cv.grain(n, 0.14)
+    elif part.startswith('leg') and piece != 'slipper':
+        cloth = Z > 0.56 + 0.06 * vnoise(P, 50, 49)
+        cv.put(cloth, D['bottom'], 'bottom')
+        cv.mix(Z < 0.20, C(52, 46, 38), 0.45)
+        cv.grain(n, 0.12)
+    else:
+        dead_limbs(cv, part, piece, P, n, D, '')
+    return cv
+
+
+DEFS['f_wild'] = dict(top=C(176, 166, 152))
+
+
+def f_wild(part, piece, kind, mat, P, lu, lv, n, ch):
+    """Дикая мертвячка: a torn nightgown, bare arms and legs, barefoot."""
+    D = DEFS['f_wild']
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    N = len(X)
+    cv = Canvas(N, DEAD_SKIN)
+    dead_skin(cv, P, np.ones(N, bool))
+    holes = vnoise(P, 22, 50) > 0.70
+    if part == 'torso':
+        gown = ~holes & ~((Y < -0.02) & (Z > 1.36)) & \
+               ~((np.abs(X) > 0.135) & (Z > 1.30) & ~(np.abs(np.abs(X) - 0.10) < 0.012))
+        if kind == 'top':
+            gown = np.abs(np.abs(X) - 0.10) < 0.012
+        cv.put(gown, D['top'], 'top')
+        cv.mix(gown & (vnoise(P, 14, 51) > 0.55), C(150, 128, 100), 0.5)
+        dried_blood(cv, P, gown, 20, 0.60, 52)
+        cv.grain(n, 0.10)
+    elif part == 'pelvis':
+        if kind == 'bot':
+            cv.put(np.ones(N, bool), C(30, 28, 30))
+        else:
+            gown = ~holes & (Z > 0.56 + 0.06 * vnoise(P, 50, 53))
+            cv.put(gown, D['top'], 'top')
+            dried_blood(cv, P, gown, 24, 0.64, 54)
+        cv.grain(n, 0.10)
+    elif part.startswith('leg') and piece != 'slipper':
+        cv.mix(Z < 0.20, C(52, 46, 38), 0.45)
+        cv.grain(n, 0.08)
+    else:
+        dead_limbs(cv, part, piece, P, n, D, '')
+    return cv
+
+
+def dead_face(cv, P, piece, hair):
+    """Dead white eyes with pinprick pupils in sunken sockets, the mouth a dark gash -- drawn
+    on the fixed skin where the stamps would go (FACE)."""
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    front = (Y < FRONT_Y) & ~hair
+    fz = Z - HEAD_JOINT_Z
+    for s in (-1.0, 1.0):
+        u, v = X - s * 0.034, fz - 0.147
+        cv.mul(front & ((u / 0.022) ** 2 + (v / 0.016) ** 2 < 1), 0.6)
+        eye = front & ((u / 0.014) ** 2 + (v / 0.008) ** 2 < 1)
+        cv.put(eye, C(214, 212, 196))
+        cv.put(eye & (u * u + v * v < 0.0024 ** 2), C(26, 22, 22))
+    gash = front & (np.abs(X) < 0.026) & (np.abs(fz - 0.075 - 0.003 * np.sin(X * 300)) < 0.0055)
+    cv.put(gash, C(40, 14, 14))
+    cv.put(gash & (np.abs(fz - 0.077) < 0.0016) & (np.sin(X * 1100) > 0.2), C(168, 158, 126))
+    cv.put(front & (np.hypot(X - 0.05, fz - 0.10) < 0.012), WOUND)
+    if piece == 'nose':
+        cv.mul(np.ones(len(X), bool), 0.82)
+
+
+def dead_head(D, P, piece, n, hair, texture):
+    X = P[:, 0]
+    cv = Canvas(len(X), DEAD_SKIN)
+    hair = hair & (piece != 'nose')
+    dead_skin(cv, P, ~hair)
+    cv.put(hair, D['hair'], 'hair')
+    texture(cv, hair)
+    head_skin(cv, P, piece, hair)
+    dead_face(cv, P, piece, hair)
+    cv.grain(n, 0.08)
+    return cv
+
+
+DEFS['m_dead_hair'] = dict(hair=HAIR_M)
+DEFS['f_dead_hair'] = dict(hair=HAIR_F)
+
+
+def m_dead_hair(part, piece, kind, mat, P, lu, lv, n, ch):
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    hairline = 1.690 + 0.010 * np.clip(np.abs(X) / 0.06, 0, 1)
+    back = 1.640 - 0.075 * np.clip((Y + 0.03) / 0.10, 0, 1)
+    hair = ((Y < -0.03) & (Z > hairline)) | ((Y >= -0.03) & (Z > back))
+    hair &= vnoise(P, 70, 55) < 0.58                                                 # torn out in clumps
+    return dead_head(DEFS['m_dead_hair'], P, piece, n, hair,
+                     lambda cv, h: cv.mul(h & (n > 0.75), 0.7))
+
+
+def f_dead_hair(part, piece, kind, mat, P, lu, lv, n, ch):
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    hair = ((Y < -0.03) & (Z > 1.672)) | ((Y >= -0.03) & (Z > 1.52)) | \
+           ((np.abs(X) > 0.068) & (Y > -0.07) & (Z > 1.53))
+    if piece == 'bun':
+        hair[:] = True
+    hair &= vnoise(P, 60, 56) < 0.66
+
+    def matted(cv, h):
+        cv.mul(h & (vnoise(P, 140, 57) > 0.6), 0.72)
+        cv.mix(h & (vnoise(P, 40, 58) > 0.72), DRIED, 0.5)
+    return dead_head(DEFS['f_dead_hair'], P, piece, n, hair, matted)
+
+
 LOOK_FN = dict(m_tank=m_tank, m_work=m_work, m_shirt=m_shirt,
                f_robe=f_robe, f_cardigan=f_cardigan, f_work=f_work,
                m_combover=m_combover, m_short=m_short, m_bald=m_bald, m_long=m_long,
-               f_curls=f_curls, f_bob=f_bob, f_perm=f_perm, f_platok=f_platok)
+               f_curls=f_curls, f_bob=f_bob, f_perm=f_perm, f_platok=f_platok,
+               m_dead=m_dead, f_dead=f_dead, m_wild=m_wild, f_wild=f_wild,
+               m_dead_hair=m_dead_hair, f_dead_hair=f_dead_hair)
 
 
 # ------------------------------------------------------------------ face: identikit stamps
@@ -1809,11 +2067,11 @@ SPEC_F_NOBUN = {k: v for k, v in SPEC_F_NARROW.items() if k != 'bun'}
 # (the combined .glb, the .blend, the turnaround).
 SILS = {
     'resident_m': dict(body=SPEC_M_NARROW, heads={'head': SPEC_M_NARROW, 'head_round': SPEC_M_ROUND},
-                       outfits=['m_tank', 'm_work', 'm_shirt'],
-                       hairs=['m_combover', 'm_short', 'm_bald', 'm_long'], seed=101),
+                       outfits=['m_tank', 'm_work', 'm_shirt', 'm_dead', 'm_wild'],
+                       hairs=['m_combover', 'm_short', 'm_bald', 'm_long', 'm_dead_hair'], seed=101),
     'resident_f': dict(body=SPEC_F_NARROW, heads={'head_bun': SPEC_F_NARROW, 'head': SPEC_F_NOBUN},
-                       outfits=['f_robe', 'f_cardigan', 'f_work'],
-                       hairs=['f_curls', 'f_bob', 'f_perm', 'f_platok'], seed=202),
+                       outfits=['f_robe', 'f_cardigan', 'f_work', 'f_dead', 'f_wild'],
+                       hairs=['f_curls', 'f_bob', 'f_perm', 'f_platok', 'f_dead_hair'], seed=202),
 }
 BODY_W, BODY_DMAX = 256, 320.0
 HEAD_W, HEAD_DMAX = 256, 900.0
@@ -2606,6 +2864,36 @@ def item_previews(kits, sheet):
     os.rmdir(tmp)
 
 
+def mob_previews(kits, sheet):
+    """The dead (Мертвяк, Дикий мертвяк): resident silhouettes in dead outfits and heads."""
+    pdir = os.path.join(OUT, 'previews')
+    new_scene()
+    base = scene_kits(kits)
+    shamble = {'head': (0.18, 0.30, 0.0), 'torso': (0.16, 0, 0.05),
+               'arm_r': (-1.10, 0, 0.10), 'arm_l': (0.10, 0.06, 0)}
+    run = {'torso': (0.32, 0, 0), 'head': (-0.25, 0, 0), 'leg_l': (-0.60, 0, 0),
+           'leg_r': (0.55, 0, 0), 'arm_l': (0.70, 0, 0), 'arm_r': (-0.65, 0, 0)}
+    cast = [(dict(sil='resident_m', outfit='m_dead', head='head', hair='m_dead_hair', face={}),
+             None, shamble),
+            (dict(sil='resident_f', outfit='f_dead', head='head', hair='f_dead_hair', face={}),
+             None, {k: (v[0], -v[1], -v[2]) for k, v in shamble.items()}),
+            (dict(sil='resident_m', outfit='m_wild', head='head_round', hair='m_dead_hair', face={}),
+             dict(s=1.0, hs=1.0, g=0.82), run),
+            (dict(sil='resident_f', outfit='f_wild', head='head_bun', hair='f_dead_hair', face={}),
+             dict(s=0.97, hs=1.0, g=0.84), {k: (v[0] * 0.8, 0, 0) for k, v in run.items()})]
+    for k, (lk, prop, pose) in enumerate(cast):
+        mats = person_mats(kits, lk, default_pal(lk), sheet, f'z{k}')
+        place(base, lk, (-1.5 + k * 1.0, 0, 0), math.radians(-12), mats, prop, pose)
+    setup_render((1600, 900))
+    camera((0.9, -4.6, 1.45), target=(0.0, 0.0, 0.95), lens=34)
+    render(os.path.join(pdir, 'dead_lineup.png'))
+    setup_render((400, 225), aa='OFF')
+    render(os.path.join(pdir, 'dead_lineup_ps1.png'), upscale=4)
+    setup_render((1600, 900))
+    camera((0, -8, 0.9), ortho=4.6, rot=(math.radians(90), 0, 0))
+    render(os.path.join(pdir, 'dead_front.png'))
+
+
 def defmats_of(kits, sil, sheet):
     return person_mats(kits, DEFAULT_LOOK[sil], default_pal(DEFAULT_LOOK[sil]), sheet, sil[-1])
 
@@ -2616,7 +2904,9 @@ write_csv(os.path.join(OUT, 'looks.csv'), LOOK_COLS, look_rows)
 make_items()
 clone_report()
 if 'nopreviews' not in argv:
-    if 'items' not in argv:
+    if 'items' not in argv and 'mobs' not in argv:
         previews(kits, sheet)
-    item_previews(kits, sheet)
+    if 'mobs' not in argv:
+        item_previews(kits, sheet)
+    mob_previews(kits, sheet)
 print('\n'.join(['=' * 60] + REPORT + ['=' * 60]))
