@@ -1,4 +1,4 @@
-#include <vector>
+#include <cstring>
 
 #include "core/rng.h"
 #include "game/population.h"
@@ -91,6 +91,32 @@ void seed_pocket(NpcPool& pool, NpcId id, int floor, const FloorSpec& spec,
     pool.account(id) = pocket_fill(pool.faction(id), floor, spec.name, r, pool.inventory(id));
 }
 
+void assign_npc_name(NpcPool& pool, NpcId id, std::uint32_t r,
+                     const char* inheritSurname) {
+    if (!pool.valid(id)) return;
+    const std::uint8_t sex = pool.sex(id);
+    const std::uint32_t nr = hash_u32(r ^ 0x4e414d45u);
+    const std::uint32_t sr = hash_u32(nr ^ 0x5355524eu);
+    const char* firstName =
+        (sex == SexFemale ? kFirstNamesFemale : kFirstNamesMale)
+            [nr % kFirstNameCount];
+    const char* lastName = nullptr;
+    if (inheritSurname != nullptr && inheritSurname[0] != '\0') {
+        for (std::uint32_t i = 0; i < kSurnameCount; ++i) {
+            if (std::strcmp(inheritSurname, kSurnamesMale[i]) == 0 ||
+                std::strcmp(inheritSurname, kSurnamesFemale[i]) == 0) {
+                lastName = (sex == SexFemale ? kSurnamesFemale : kSurnamesMale)[i];
+                break;
+            }
+        }
+        if (lastName == nullptr) lastName = inheritSurname;
+    } else {
+        lastName = (sex == SexFemale ? kSurnamesFemale : kSurnamesMale)
+                       [sr % kSurnameCount];
+    }
+    pool.set_name(id, firstName, lastName);
+}
+
 std::uint16_t height_for_age(std::uint8_t age, std::uint32_t jitter) {
     // Children grow roughly linearly from ~0.5 m (age 1) to adult by ~18; adults
     // settle around 1.75 m with +/- ~12 cm of deterministic per-record variation.
@@ -140,17 +166,7 @@ NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
         pool.age(id) = age;
         const std::uint8_t sex = (r & 0x100u) ? SexFemale : SexMale;
         pool.sex(id) = sex;
-        {
-            const std::uint32_t nr = hash_u32(r ^ 0x4e414d45u);
-            const std::uint32_t sr = hash_u32(nr ^ 0x5355524eu);
-            const char* firstName =
-                (sex == SexFemale ? kFirstNamesFemale : kFirstNamesMale)
-                    [nr % kFirstNameCount];
-            const char* lastName =
-                (sex == SexFemale ? kSurnamesFemale : kSurnamesMale)
-                    [sr % kSurnameCount];
-            pool.set_name(id, firstName, lastName);
-        }
+        assign_npc_name(pool, id, r);
         pool.height_mm(id) = height_for_age(age, hash_u32(r));
 
         give_sheet(pool, id,

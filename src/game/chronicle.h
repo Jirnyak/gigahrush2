@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/watch.h"
+#include "game/macro_sim.h"
 #include "game/npc_pool.h"
 #include "game/room.h"
 #include "game/verb_table.h"
@@ -16,7 +17,7 @@ namespace giga::game {
 inline constexpr std::uint32_t kFactNone = 0xFFFFFFFFu;
 
 constexpr int fact_price_bits(int d) {
-    return d > 0 ? std::bit_width(static_cast<unsigned>(d)) : 0;
+    return d > 0 ? std::bit_width(static_cast<std::uint32_t>(d)) : 0;
 }
 
 constexpr std::uint64_t fact_window_ticks(VerbId kind) {
@@ -27,8 +28,6 @@ constexpr std::uint64_t fact_window_ticks(VerbId kind) {
     return kTactTicks << (fact_price_bits(mag) - 1);
 }
 
-// Помнит ли мир этот род вообще (окно ненулевое). Ровно пять родов на
-// сегодняшних данных; проверяется исполнением в suite_chronicle.
 constexpr bool fact_kind_remembered(VerbId kind) {
     return fact_window_ticks(kind) != 0;
 }
@@ -64,20 +63,25 @@ inline constexpr std::size_t kFactWire = 25;
 class Chronicle {
 public:
     static constexpr std::uint32_t kCapacity = 4096;
+    static constexpr std::uint32_t kMacroCapacity = 256;
 
     // корзин = фактов: различных комнат в кольце не больше, чем фактов в нём
     static constexpr std::uint32_t kBuckets = kCapacity;
 
-    // Разложить кольцо и индекс. Идемпотентна; сбрасывает счётчики.
     void init();
 
     bool file(std::uint64_t tick, VerbId kind, NpcHandle subject, NpcHandle object,
               std::int16_t floor, RoomId room);
 
-    // Следующий seq = сколько фактов мир пережил с `init()`, если летопись не
-    // загружалась; после загрузки это номер, продолжающий сохранённый счёт.
+    bool record_macro_event(const MacroEvent& e);
+    std::uint32_t macro_filed() const { return macroNext_; }
+    std::uint32_t macro_live() const { return macroNext_ - macroFirst_; }
+    const MacroEvent* macro_nth(std::uint32_t i) const {
+        if (i >= macro_live()) return nullptr;
+        return &macroRing_[(macroFirst_ + i) % kMacroCapacity];
+    }
+
     std::uint32_t filed() const { return next_; }
-    // Сколько фактов вытеснено кольцом — то есть ЗАБЫТО.
     std::uint32_t forgotten() const { return first_; }
     std::uint32_t live() const { return next_ - first_; }
 
@@ -117,10 +121,14 @@ public:
 private:
     bool room_bucket_valid() const { return !head_.empty(); }
 
-    std::vector<Fact> ring_;          // kCapacity, разложено один раз
-    std::vector<std::uint32_t> head_; // kBuckets голов цепей
-    std::uint32_t first_ = 0;         // seq самого старого живого факта
-    std::uint32_t next_ = 0;          // seq следующего факта
+    std::vector<Fact> ring_;
+    std::vector<std::uint32_t> head_;
+    std::uint32_t first_ = 0;
+    std::uint32_t next_ = 0;
+
+    std::vector<MacroEvent> macroRing_;
+    std::uint32_t macroFirst_ = 0;
+    std::uint32_t macroNext_ = 0;
 };
 
 // «РЯДОМ»: что помнит ЭТА комната этого этажа — все роды, у каждого своё окно.
@@ -144,6 +152,16 @@ std::uint32_t chronicle_near_kind(const Chronicle& ch, std::int16_t floor,
 std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
                       char* out, std::size_t cap);
 
+std::uint32_t chronicle_macro_ingest(Chronicle& ch, const MacroSim& sim);
+
+std::uint32_t chronicle_macro_recent(const Chronicle& ch, MacroEventKind kind,
+                                     std::uint64_t nowTick,
+                                     std::uint64_t windowTicks,
+                                     const MacroEvent** newest = nullptr);
+
+std::size_t macro_event_line(const MacroEvent& e, const NpcPool& pool,
+                             char* out, std::size_t cap);
+
 } // namespace giga::game
 
 #include "core/row_law.h"
@@ -154,3 +172,4 @@ GIGA_ROW_BYTES(giga::game::Fact, 32);
 
 GIGA_PO2(giga::game::Chronicle::kCapacity);
 GIGA_PO2(giga::game::Chronicle::kBuckets);
+GIGA_PO2(giga::game::Chronicle::kMacroCapacity);

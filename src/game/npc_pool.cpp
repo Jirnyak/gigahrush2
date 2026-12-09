@@ -243,6 +243,69 @@ std::array<Relationship, kRelSlots>& NpcPool::relations(NpcId id) {
     return rel_[id];
 }
 
+const std::array<Relationship, kRelSlots>* NpcPool::relations_if_present(
+    NpcId id) const {
+    if (id >= rel_.size()) return nullptr;
+    return &rel_[id];
+}
+
+bool NpcPool::set_relation(NpcId a, NpcId b, std::int16_t affinity,
+                           RelKind kind) {
+    if (!valid(a) || !valid(b) || a == b) return false;
+    auto& row = relations(a);
+    int freeSlot = -1;
+    int reclaimSlot = -1;
+    for (int i = 0; i < kRelSlots; ++i) {
+        const std::size_t si = static_cast<std::size_t>(i);
+        if (row[si].target == b) {
+            row[si].affinity = affinity;
+            if (kind != RelKind::None) row[si].kind = kind;
+            return true;
+        }
+        if (row[si].target == kInvalidNpc) {
+            if (freeSlot < 0) freeSlot = i;
+            continue;
+        }
+        if (reclaimSlot < 0 && !alive(row[si].target) &&
+            row[si].kind != RelKind::Parent &&
+            row[si].kind != RelKind::Child) {
+            reclaimSlot = i;
+        }
+    }
+    const int dst = freeSlot >= 0 ? freeSlot : reclaimSlot;
+    if (dst < 0) return false;
+    const std::size_t d = static_cast<std::size_t>(dst);
+    row[d].target = b;
+    row[d].affinity = affinity;
+    row[d].kind = kind;
+    row[d].pad = 0;
+    return true;
+}
+
+NpcId NpcPool::find_relation(NpcId id, RelKind kind, bool requireAlive) const {
+    const auto* row = relations_if_present(id);
+    if (!row) return kInvalidNpc;
+    for (const Relationship& r : *row) {
+        if (r.target == kInvalidNpc || r.kind != kind) continue;
+        if (requireAlive && !alive(r.target)) continue;
+        return r.target;
+    }
+    return kInvalidNpc;
+}
+
+std::uint32_t NpcPool::count_relations(NpcId id, RelKind kind,
+                                       bool requireAlive) const {
+    const auto* row = relations_if_present(id);
+    if (!row) return 0u;
+    std::uint32_t n = 0;
+    for (const Relationship& r : *row) {
+        if (r.target == kInvalidNpc || r.kind != kind) continue;
+        if (requireAlive && !alive(r.target)) continue;
+        ++n;
+    }
+    return n;
+}
+
 void NpcPool::set_name(NpcId id, const char* first, const char* last) {
     if (!valid(id)) return;
     // valid(id) means id < count_, so growing to count_ always covers the row.

@@ -1,7 +1,10 @@
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 
+#include "core/rng.h"
 #include "core/tick.h"
+#include "game/chronicle.h"
 #include "game/faction.h"
 #include "game/floor_registry.h"
 #include "game/floor_spec.h"
@@ -10,12 +13,14 @@
 #include "game/population.h"
 
 static void test_macrosim_all() {
-    // The cadence is derived from kSimHz, so a stale 120 cannot creep back in. This is
-    // a fact about the build, not about a run, so it is a static_assert.
     static_assert(kSimHz == 125, "the sim is 125 Hz; 120 is the stale figure");
-    static_assert(kMacroPeriodTicks == 250u, "2.000 s of sim time per macro tick");
-    static_assert(kMacroPeriodTicks * static_cast<std::uint32_t>(kSimStepMs) == 2000u,
-                  "and it is EXACT, because kSimStepMs is exactly 8 ms at 125 Hz");
+    static_assert(kMacroStepTicks == 256ull, "2^8 ticks = 2.048 s per macro step");
+    static_assert(kMacroPeriodTicks == 256u, "macro period must be 2^8 ticks");
+    static_assert(kMacroStepTicks * static_cast<std::uint64_t>(kSimStepMs) == 2048ull,
+                  "2^8 ticks * 2^3 ms = 2^11 ms exact");
+    static_assert(kShiftTicks == (1ull << 18), "shift is 2^18 ticks");
+    static_assert(kYearTicks == (1ull << 22), "year is 2^22 ticks");
+    static_assert(kMacroStepsPerYear == 16384ull, "2^14 macro steps per year");
 
     auto digest = [](NpcPool& p, const MacroSim& s) -> std::uint64_t {
         std::uint64_t h = 1469598103934665603ull;
@@ -245,10 +250,11 @@ static void test_macrosim_all() {
         sim.set_floors(kStack, 5u);
 
         MacroParams p{};
-        p.maxAge = 255;              // nobody reaches it in 60 ticks
-        p.mortalityPeak = 0.0f;      // and no curve deaths either
+        p.maxAge = 255;
+        p.mortalityPeak = 0.0f;
+        p.accidentRatePerYear = 0.0f;
         p.migrateRatePerYear = 40.0f;
-        p.migrateRecordsPerTick = 256;   // > count, so the cursor covers everyone
+        p.migrateRecordsPerTick = 256;
         p.travelBaseDays = 0.1f;
         p.travelPerFloorDays = 0.0f;
 
@@ -340,8 +346,184 @@ static void test_macrosim_all() {
         sim.set_floors(dirty, 6u);
         CHECK(sim.floor_count() == 3u);     // {0, 30, 127}; -128 is below kMinFloor
         sim.set_floors(nullptr, 9u);
-        CHECK(sim.floor_count() == 0u);     // and migration is off again
+        CHECK(sim.floor_count() == 0u);
     }
 
+    {
+        const WorldCalendar c0 = calendar_at(0ull);
+        CHECK(c0.year == 0u && c0.shiftInYear == 0u && c0.cycleInYear == 0u &&
+              c0.stepInYear == 0u);
+        const WorldCalendar cStep = calendar_at(kMacroStepTicks);
+        CHECK(cStep.macroStep == 1ull && cStep.stepInShift == 1u && cStep.year == 0u);
+        const WorldCalendar cShift = calendar_at(kShiftTicks);
+        CHECK(cShift.shift == 1ull && cShift.shiftInYear == 1u &&
+              cShift.shiftInCycle == 1u && cShift.stepInShift == 0u);
+        const WorldCalendar cYear = calendar_at(kYearTicks);
+        CHECK(cYear.year == 1u && cYear.shiftInYear == 0u && cYear.cycleInYear == 0u &&
+              cYear.stepInYear == 0u);
 
+        const std::uint64_t tProbe =
+            3ull * kYearTicks + 5ull * kShiftTicks + 7ull * kMacroStepTicks + 13ull;
+        const WorldCalendar cP = calendar_at(tProbe);
+        CHECK(cP.year == 3u && cP.shiftInYear == 5u && cP.cycleInYear == 2u &&
+              cP.shiftInCycle == 1u && cP.stepInShift == 7u);
+        CHECK(cP.macroStep == tProbe / kMacroStepTicks);
+        CHECK(cP.shift == tProbe / kShiftTicks);
+        CHECK(cP.year == static_cast<std::uint32_t>(tProbe / kYearTicks));
+
+        CHECK(calendar_macro_border(kMacroStepTicks - 1ull, kMacroStepTicks));
+        CHECK(!calendar_macro_border(kMacroStepTicks, kMacroStepTicks));
+        CHECK(calendar_shift_border(kShiftTicks - 1ull, kShiftTicks));
+        CHECK(!calendar_shift_border(kShiftTicks, kShiftTicks + 1ull));
+        CHECK(calendar_year_border(kYearTicks - 1ull, kYearTicks));
+        CHECK(!calendar_year_border(kYearTicks, kYearTicks + kShiftTicks));
+        CHECK(calendar_day_tenths(kYearTicks) == 3650ull);
+        CHECK(calendar_day_tenths(3ull * kYearTicks) == 10950ull);
+        CHECK(kMacroStepYearFrac * static_cast<float>(kMacroStepsPerYear) == 1.0f);
+    }
+
+    {
+        NpcPool pool;
+        pool.init();
+        pool.set_recycling(true);
+        const std::int16_t kWorldFloors[3] = {-14, 0, 6};
+        for (int i = 0; i < 3; ++i) {
+            seed_floor_population(pool, static_cast<int>(kWorldFloors[i]), 400u,
+                                  700u + static_cast<std::uint32_t>(i));
+        }
+        const NpcId storyElder = 0u;
+        const NpcId storyChild = 500u;
+        pool.age(storyElder) = 99u;
+        give_sheet(pool, storyElder, random_rpg(1u, storyElder));
+        const std::int32_t startElderAcc = pool.account(storyElder);
+        const std::uint32_t startElderPerks = perks_taken(pool.rpg(storyElder));
+        pool.set_story(storyElder, true);
+        pool.age(storyChild) = 5u;
+        const std::uint16_t startChildHeight = height_for_age(5u, hash2(storyChild, 0x9e3779b9u));
+        pool.height_mm(storyChild) = startChildHeight;
+        pool.set_story(storyChild, true);
+
+        MacroSim sim;
+        sim.init();
+        sim.set_floors(kWorldFloors, 3u);
+        Chronicle chron;
+        chron.init();
+
+        MacroParams p = MacroParams::world_calendar();
+        p.reserveFloor = 0u;
+        p.migrateRatePerYear = 1.5f;
+        p.familyRatePerYear = 0.6f;
+
+        constexpr std::uint64_t kBatchTicks = 64ull * kMacroStepTicks;
+        constexpr std::uint32_t kSteps = static_cast<std::uint32_t>((3ull * kYearTicks) / kBatchTicks);
+
+        std::uint32_t lo = 0xFFFFFFFFu;
+        std::uint32_t hi = 0u;
+        std::uint32_t yearTurnsSeen = 0u;
+        bool aliveSynced = true;
+        std::uint64_t curTick = 0ull;
+        for (std::uint32_t s = 0; s < kSteps; ++s) {
+            curTick += kBatchTicks;
+            const MacroStats st = sim.step_world(pool, curTick, p);
+            if (st.living != pool.alive()) aliveSynced = false;
+            if (st.living < lo) lo = st.living;
+            if (st.living > hi) hi = st.living;
+            (void)chronicle_macro_ingest(chron, sim);
+            for (std::uint32_t ei = 0; ei < sim.last_event_count(); ++ei) {
+                if (sim.last_events()[ei].kind == MacroEventKind::YearTurned)
+                    ++yearTurnsSeen;
+            }
+        }
+
+        const std::uint64_t ticksBeforePause = sim.tick();
+        (void)sim.step_world(pool, curTick, p);
+        CHECK(sim.tick() == ticksBeforePause);
+
+        const MacroDemographics endDem = macro_collect_demographics(pool, sim);
+        CHECK(aliveSynced);
+        CHECK(sim.world_clock() == 3ull * kYearTicks);
+        CHECK(endDem.calendar.year == 3u && endDem.calendar.shiftInYear == 0u);
+        CHECK(lo >= 1200u - 120u && hi <= 1200u + 120u);
+        CHECK(pool.alive(storyElder));
+        CHECK(pool.alive(storyChild));
+        CHECK(pool.age(storyChild) == 8u);
+        CHECK(pool.height_mm(storyChild) > startChildHeight);
+        CHECK(endDem.storyPinned == 2u);
+        CHECK(endDem.married > 0u && endDem.families > 0u);
+        CHECK(endDem.parentLinks > 0u && endDem.childLinks > 0u);
+        CHECK(endDem.cumMarriages > 0ull);
+        CHECK(pool.rpg(storyElder).level > 1u);
+        CHECK(perks_taken(pool.rpg(storyElder)) > startElderPerks);
+        CHECK(pool.account(storyElder) > startElderAcc);
+        CHECK(endDem.cumLevelUps > 0ull);
+        CHECK(endDem.cumBirths > 0ull && endDem.cumDeaths > 0ull);
+        CHECK(endDem.birthRatePer1kYear > 0.0f && endDem.deathRatePer1kYear > 0.0f);
+        CHECK(yearTurnsSeen == 3u);
+        CHECK(chron.macro_filed() > 0u && chron.macro_live() > 0u);
+        const MacroEvent* lastYearEv = nullptr;
+        CHECK(chronicle_macro_recent(chron, MacroEventKind::YearTurned, curTick,
+                                     4ull * kYearTicks, &lastYearEv) >= 1u);
+        CHECK(lastYearEv != nullptr);
+        char evBuf[160] = {};
+        const std::size_t evLen =
+            lastYearEv ? macro_event_line(*lastYearEv, pool, evBuf, sizeof(evBuf)) : 0u;
+        CHECK(evLen > 0u && std::strstr(evBuf, "year_turn") != nullptr);
+
+        char sumBuf[512] = {};
+        const std::size_t sumLen = macro_format_summary(endDem, sumBuf, sizeof(sumBuf));
+        CHECK(sumLen > 0u && std::strstr(sumBuf, "[macro] cal=Y3") != nullptr);
+        macro_probe_print(pool, sim);
+    }
+
+    {
+        NpcPool poolA;
+        poolA.init();
+        seed_floor_population(poolA, 0, 3000u, 111u);
+        seed_floor_population(poolA, 6, 3000u, 222u);
+        const std::int16_t kTwo[2] = {0, 6};
+
+        MacroSim simA;
+        simA.init();
+        simA.set_floors(kTwo, 2u);
+        MacroParams p = MacroParams::world_calendar(0x12345678u);
+        p.demoBudgetPerTick = 512u;
+        p.reserveFloor = 0u;
+        p.familyRatePerYear = 0.0f;
+        p.migrateRatePerYear = 4.0f;
+
+        std::uint64_t curTick = 0ull;
+        bool synced = true;
+        for (int i = 0; i < 20; ++i) {
+            curTick += 16ull * kMacroStepTicks;
+            const MacroStats st = simA.step_world(poolA, curTick, p);
+            if (st.living != poolA.alive()) synced = false;
+        }
+        CHECK(synced);
+
+        std::vector<std::uint8_t> poolBlob;
+        std::vector<std::uint8_t> simBlob;
+        poolA.save_rows(poolBlob);
+        simA.save_state(simBlob);
+
+        NpcPool poolB;
+        poolB.init();
+        CHECK(poolB.load_rows(poolBlob.data(), poolBlob.size()));
+        MacroSim simB;
+        simB.init();
+        CHECK(simB.load_state(simBlob.data(), simBlob.size()));
+        simB.set_floors(kTwo, 2u);
+        CHECK(simB.world_clock() == simA.world_clock());
+        CHECK(simB.cum_births() == simA.cum_births());
+        CHECK(simB.cum_deaths() == simA.cum_deaths());
+        CHECK(simB.cum_level_ups() == simA.cum_level_ups());
+        CHECK(simB.elapsed_year_units() == simA.elapsed_year_units());
+        CHECK(!simB.load_state(simBlob.data(), simBlob.size() - 1u));
+
+        for (int i = 0; i < 5; ++i) {
+            curTick += 16ull * kMacroStepTicks;
+            (void)simA.step_world(poolA, curTick, p);
+            (void)simB.step_world(poolB, curTick, p);
+        }
+        CHECK(digest(poolA, simA) == digest(poolB, simB));
+    }
 }
