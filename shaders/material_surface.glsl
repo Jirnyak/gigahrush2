@@ -913,83 +913,83 @@ const uint kTrNoBy = 65535u;
 const uint kTrFirst[62] = uint[62](
     0u ,  //  0 air
     0u ,  //  1 concrete
-    0u ,  //  2 soil
-    0u ,  //  3 water
-    1u ,  //  4 slab_tan
-    1u ,  //  5 door
-    1u ,  //  6 hub_pad
-    1u ,  //  7 plaster
-    1u ,  //  8 parquet
-    1u ,  //  9 shop_shutter
-    1u ,  // 10 lino
-    1u ,  // 11 factory_wall
-    1u ,  // 12 tread
-    1u ,  // 13 rust
-    1u ,  // 14 rubble
-    2u ,  // 15 pipe_metal
-    2u ,  // 16 neon_tube
-    2u ,  // 17 glass
-    2u ,  // 18 toxic_gas
-    3u ,  // 19 asphalt
-    3u ,  // 20 door_steel
-    3u ,  // 21 door_hermetic
-    3u ,  // 22 urine
-    4u ,  // 23 acid
-    5u ,  // 24 smoke
-    6u ,  // 25 blood
-    7u ,  // 26 fire
-    10u,  // 27 fuel
-    12u,  // 28 tnt
-    12u,  // 29 wood
-    12u,  // 30 fabric
-    12u,  // 31 ceramic
-    12u,  // 32 plastic
-    12u,  // 33 tin
-    12u,  // 34 methane
-    14u,  // 35 alcohol
-    16u,  // 36 napalm
-    18u,  // 37 flesh
-    18u,  // 38 rubber
-    18u,  // 39 rubble_concrete
-    19u,  // 40 rubble_soil
-    20u,  // 41 rubble_slab_tan
-    21u,  // 42 rubble_plaster
-    22u,  // 43 rubble_parquet
-    23u,  // 44 rubble_shop_shutter
-    24u,  // 45 rubble_lino
-    25u,  // 46 rubble_factory_wall
-    26u,  // 47 rubble_tread
-    27u,  // 48 rubble_rust
-    28u,  // 49 rubble_pipe_metal
-    29u,  // 50 rubble_neon_tube
-    30u,  // 51 rubble_glass
-    31u,  // 52 rubble_asphalt
-    32u,  // 53 rubble_door_steel
-    33u,  // 54 rubble_tnt
-    34u,  // 55 rubble_wood
-    35u,  // 56 rubble_fabric
-    36u,  // 57 rubble_ceramic
-    37u,  // 58 rubble_plastic
-    38u,  // 59 rubble_tin
-    39u,  // 60 rubble_flesh
-    40u   // 61 rubble_rubber
+    1u ,  //  2 soil
+    1u ,  //  3 water
+    2u ,  //  4 slab_tan
+    3u ,  //  5 door
+    3u ,  //  6 hub_pad
+    3u ,  //  7 plaster
+    4u ,  //  8 parquet
+    5u ,  //  9 shop_shutter
+    5u ,  // 10 lino
+    6u ,  // 11 factory_wall
+    6u ,  // 12 tread
+    6u ,  // 13 rust
+    7u ,  // 14 rubble
+    8u ,  // 15 pipe_metal
+    8u ,  // 16 neon_tube
+    8u ,  // 17 glass
+    8u ,  // 18 toxic_gas
+    9u ,  // 19 asphalt
+    9u ,  // 20 door_steel
+    9u ,  // 21 door_hermetic
+    9u ,  // 22 urine
+    10u,  // 23 acid
+    11u,  // 24 smoke
+    12u,  // 25 blood
+    13u,  // 26 fire
+    16u,  // 27 fuel
+    18u,  // 28 tnt
+    18u,  // 29 wood
+    20u,  // 30 fabric
+    21u,  // 31 ceramic
+    21u,  // 32 plastic
+    22u,  // 33 tin
+    23u,  // 34 methane
+    25u,  // 35 alcohol
+    27u,  // 36 napalm
+    29u,  // 37 flesh
+    30u,  // 38 rubber
+    31u,  // 39 rubble_concrete
+    32u,  // 40 rubble_soil
+    33u,  // 41 rubble_slab_tan
+    34u,  // 42 rubble_plaster
+    36u,  // 43 rubble_parquet
+    38u,  // 44 rubble_shop_shutter
+    39u,  // 45 rubble_lino
+    41u,  // 46 rubble_factory_wall
+    42u,  // 47 rubble_tread
+    43u,  // 48 rubble_rust
+    44u,  // 49 rubble_pipe_metal
+    45u,  // 50 rubble_neon_tube
+    46u,  // 51 rubble_glass
+    47u,  // 52 rubble_asphalt
+    48u,  // 53 rubble_door_steel
+    49u,  // 54 rubble_tnt
+    50u,  // 55 rubble_wood
+    52u,  // 56 rubble_fabric
+    54u,  // 57 rubble_ceramic
+    55u,  // 58 rubble_plastic
+    57u,  // 59 rubble_tin
+    59u,  // 60 rubble_flesh
+    61u   // 61 rubble_rubber
 );
 
 const uint kTrCount[62] = uint[62](
     0u,  //  0 air
-    0u,  //  1 concrete
+    1u,  //  1 concrete
     0u,  //  2 soil
     1u,  //  3 water
-    0u,  //  4 slab_tan
+    1u,  //  4 slab_tan
     0u,  //  5 door
     0u,  //  6 hub_pad
-    0u,  //  7 plaster
-    0u,  //  8 parquet
+    1u,  //  7 plaster
+    1u,  //  8 parquet
     0u,  //  9 shop_shutter
-    0u,  // 10 lino
+    1u,  // 10 lino
     0u,  // 11 factory_wall
     0u,  // 12 tread
-    0u,  // 13 rust
+    1u,  // 13 rust
     1u,  // 14 rubble
     0u,  // 15 pipe_metal
     0u,  // 16 neon_tube
@@ -1005,23 +1005,23 @@ const uint kTrCount[62] = uint[62](
     3u,  // 26 fire
     2u,  // 27 fuel
     0u,  // 28 tnt
-    0u,  // 29 wood
-    0u,  // 30 fabric
+    2u,  // 29 wood
+    1u,  // 30 fabric
     0u,  // 31 ceramic
-    0u,  // 32 plastic
-    0u,  // 33 tin
+    1u,  // 32 plastic
+    1u,  // 33 tin
     2u,  // 34 methane
     2u,  // 35 alcohol
     2u,  // 36 napalm
-    0u,  // 37 flesh
-    0u,  // 38 rubber
+    1u,  // 37 flesh
+    1u,  // 38 rubber
     1u,  // 39 rubble_concrete
     1u,  // 40 rubble_soil
     1u,  // 41 rubble_slab_tan
-    1u,  // 42 rubble_plaster
-    1u,  // 43 rubble_parquet
+    2u,  // 42 rubble_plaster
+    2u,  // 43 rubble_parquet
     1u,  // 44 rubble_shop_shutter
-    1u,  // 45 rubble_lino
+    2u,  // 45 rubble_lino
     1u,  // 46 rubble_factory_wall
     1u,  // 47 rubble_tread
     1u,  // 48 rubble_rust
@@ -1031,13 +1031,13 @@ const uint kTrCount[62] = uint[62](
     1u,  // 52 rubble_asphalt
     1u,  // 53 rubble_door_steel
     1u,  // 54 rubble_tnt
-    1u,  // 55 rubble_wood
-    1u,  // 56 rubble_fabric
+    2u,  // 55 rubble_wood
+    2u,  // 56 rubble_fabric
     1u,  // 57 rubble_ceramic
-    1u,  // 58 rubble_plastic
-    1u,  // 59 rubble_tin
-    1u,  // 60 rubble_flesh
-    1u   // 61 rubble_rubber
+    2u,  // 58 rubble_plastic
+    2u,  // 59 rubble_tin
+    2u,  // 60 rubble_flesh
+    2u   // 61 rubble_rubber
 );
 
 // Непокойная материя (правило always): клетка не засыпает.
@@ -1106,180 +1106,268 @@ const uint kMatRestless[62] = uint[62](
     0u   // 61 rubble_rubber
 );
 
-const uint kTrKind[41] = uint[41](
-    0u,  //  0 water>air lone
-    0u,  //  1 rubble>air lone
-    0u,  //  2 toxic_gas>air lone
-    0u,  //  3 urine>air lone
-    0u,  //  4 acid>air lone
-    0u,  //  5 smoke>air lone
-    0u,  //  6 blood>air lone
-    1u,  //  7 fire>smoke always
-    2u,  //  8 fire>smoke touch water
-    0u,  //  9 fire>air lone
-    2u,  // 10 fuel>fire touch fire
-    0u,  // 11 fuel>air lone
-    2u,  // 12 methane>fire touch fire
-    0u,  // 13 methane>air lone
-    2u,  // 14 alcohol>fire touch fire
-    0u,  // 15 alcohol>air lone
-    2u,  // 16 napalm>fire touch fire
-    0u,  // 17 napalm>air lone
-    0u,  // 18 rubble_concrete>air lone
-    0u,  // 19 rubble_soil>air lone
-    0u,  // 20 rubble_slab_tan>air lone
-    0u,  // 21 rubble_plaster>air lone
-    0u,  // 22 rubble_parquet>air lone
-    0u,  // 23 rubble_shop_shutter>air lone
-    0u,  // 24 rubble_lino>air lone
-    0u,  // 25 rubble_factory_wall>air lone
-    0u,  // 26 rubble_tread>air lone
-    0u,  // 27 rubble_rust>air lone
-    0u,  // 28 rubble_pipe_metal>air lone
-    0u,  // 29 rubble_neon_tube>air lone
-    0u,  // 30 rubble_glass>air lone
-    0u,  // 31 rubble_asphalt>air lone
-    0u,  // 32 rubble_door_steel>air lone
-    0u,  // 33 rubble_tnt>air lone
-    0u,  // 34 rubble_wood>air lone
-    0u,  // 35 rubble_fabric>air lone
-    0u,  // 36 rubble_ceramic>air lone
-    0u,  // 37 rubble_plastic>air lone
-    0u,  // 38 rubble_tin>air lone
-    0u,  // 39 rubble_flesh>air lone
-    0u   // 40 rubble_rubber>air lone
+const uint kTrKind[63] = uint[63](
+    2u,  //  0 concrete>rubble_concrete touch acid
+    0u,  //  1 water>air lone
+    2u,  //  2 slab_tan>rubble_slab_tan touch acid
+    2u,  //  3 plaster>air touch acid
+    2u,  //  4 parquet>fire touch fire
+    2u,  //  5 lino>smoke touch fire
+    2u,  //  6 rust>rubble_rust touch acid
+    0u,  //  7 rubble>air lone
+    0u,  //  8 toxic_gas>air lone
+    0u,  //  9 urine>air lone
+    0u,  // 10 acid>air lone
+    0u,  // 11 smoke>air lone
+    0u,  // 12 blood>air lone
+    1u,  // 13 fire>smoke always
+    2u,  // 14 fire>smoke touch water
+    0u,  // 15 fire>air lone
+    2u,  // 16 fuel>fire touch fire
+    0u,  // 17 fuel>air lone
+    2u,  // 18 wood>fire touch fire
+    2u,  // 19 wood>rubble_wood touch acid
+    2u,  // 20 fabric>fire touch fire
+    2u,  // 21 plastic>smoke touch fire
+    2u,  // 22 tin>rubble_rust touch acid
+    2u,  // 23 methane>fire touch fire
+    0u,  // 24 methane>air lone
+    2u,  // 25 alcohol>fire touch fire
+    0u,  // 26 alcohol>air lone
+    2u,  // 27 napalm>fire touch fire
+    0u,  // 28 napalm>air lone
+    2u,  // 29 flesh>toxic_gas touch acid
+    2u,  // 30 rubber>smoke touch fire
+    0u,  // 31 rubble_concrete>air lone
+    0u,  // 32 rubble_soil>air lone
+    0u,  // 33 rubble_slab_tan>air lone
+    2u,  // 34 rubble_plaster>air touch acid
+    0u,  // 35 rubble_plaster>air lone
+    2u,  // 36 rubble_parquet>fire touch fire
+    0u,  // 37 rubble_parquet>air lone
+    0u,  // 38 rubble_shop_shutter>air lone
+    2u,  // 39 rubble_lino>smoke touch fire
+    0u,  // 40 rubble_lino>air lone
+    0u,  // 41 rubble_factory_wall>air lone
+    0u,  // 42 rubble_tread>air lone
+    0u,  // 43 rubble_rust>air lone
+    0u,  // 44 rubble_pipe_metal>air lone
+    0u,  // 45 rubble_neon_tube>air lone
+    0u,  // 46 rubble_glass>air lone
+    0u,  // 47 rubble_asphalt>air lone
+    0u,  // 48 rubble_door_steel>air lone
+    0u,  // 49 rubble_tnt>air lone
+    2u,  // 50 rubble_wood>fire touch fire
+    0u,  // 51 rubble_wood>air lone
+    2u,  // 52 rubble_fabric>fire touch fire
+    0u,  // 53 rubble_fabric>air lone
+    0u,  // 54 rubble_ceramic>air lone
+    2u,  // 55 rubble_plastic>smoke touch fire
+    0u,  // 56 rubble_plastic>air lone
+    2u,  // 57 rubble_tin>rubble_rust touch acid
+    0u,  // 58 rubble_tin>air lone
+    2u,  // 59 rubble_flesh>toxic_gas touch acid
+    0u,  // 60 rubble_flesh>air lone
+    2u,  // 61 rubble_rubber>smoke touch fire
+    0u   // 62 rubble_rubber>air lone
 );
 
-const uint kTrTo[41] = uint[41](
-    0u ,  //  0 water>air lone
-    0u ,  //  1 rubble>air lone
-    0u ,  //  2 toxic_gas>air lone
-    0u ,  //  3 urine>air lone
-    0u ,  //  4 acid>air lone
-    0u ,  //  5 smoke>air lone
-    0u ,  //  6 blood>air lone
-    24u,  //  7 fire>smoke always
-    24u,  //  8 fire>smoke touch water
-    0u ,  //  9 fire>air lone
-    26u,  // 10 fuel>fire touch fire
-    0u ,  // 11 fuel>air lone
-    26u,  // 12 methane>fire touch fire
-    0u ,  // 13 methane>air lone
-    26u,  // 14 alcohol>fire touch fire
-    0u ,  // 15 alcohol>air lone
-    26u,  // 16 napalm>fire touch fire
-    0u ,  // 17 napalm>air lone
-    0u ,  // 18 rubble_concrete>air lone
-    0u ,  // 19 rubble_soil>air lone
-    0u ,  // 20 rubble_slab_tan>air lone
-    0u ,  // 21 rubble_plaster>air lone
-    0u ,  // 22 rubble_parquet>air lone
-    0u ,  // 23 rubble_shop_shutter>air lone
-    0u ,  // 24 rubble_lino>air lone
-    0u ,  // 25 rubble_factory_wall>air lone
-    0u ,  // 26 rubble_tread>air lone
-    0u ,  // 27 rubble_rust>air lone
-    0u ,  // 28 rubble_pipe_metal>air lone
-    0u ,  // 29 rubble_neon_tube>air lone
-    0u ,  // 30 rubble_glass>air lone
-    0u ,  // 31 rubble_asphalt>air lone
-    0u ,  // 32 rubble_door_steel>air lone
-    0u ,  // 33 rubble_tnt>air lone
-    0u ,  // 34 rubble_wood>air lone
-    0u ,  // 35 rubble_fabric>air lone
-    0u ,  // 36 rubble_ceramic>air lone
-    0u ,  // 37 rubble_plastic>air lone
-    0u ,  // 38 rubble_tin>air lone
-    0u ,  // 39 rubble_flesh>air lone
-    0u    // 40 rubble_rubber>air lone
+const uint kTrTo[63] = uint[63](
+    39u,  //  0 concrete>rubble_concrete touch acid
+    0u ,  //  1 water>air lone
+    41u,  //  2 slab_tan>rubble_slab_tan touch acid
+    0u ,  //  3 plaster>air touch acid
+    26u,  //  4 parquet>fire touch fire
+    24u,  //  5 lino>smoke touch fire
+    48u,  //  6 rust>rubble_rust touch acid
+    0u ,  //  7 rubble>air lone
+    0u ,  //  8 toxic_gas>air lone
+    0u ,  //  9 urine>air lone
+    0u ,  // 10 acid>air lone
+    0u ,  // 11 smoke>air lone
+    0u ,  // 12 blood>air lone
+    24u,  // 13 fire>smoke always
+    24u,  // 14 fire>smoke touch water
+    0u ,  // 15 fire>air lone
+    26u,  // 16 fuel>fire touch fire
+    0u ,  // 17 fuel>air lone
+    26u,  // 18 wood>fire touch fire
+    55u,  // 19 wood>rubble_wood touch acid
+    26u,  // 20 fabric>fire touch fire
+    24u,  // 21 plastic>smoke touch fire
+    48u,  // 22 tin>rubble_rust touch acid
+    26u,  // 23 methane>fire touch fire
+    0u ,  // 24 methane>air lone
+    26u,  // 25 alcohol>fire touch fire
+    0u ,  // 26 alcohol>air lone
+    26u,  // 27 napalm>fire touch fire
+    0u ,  // 28 napalm>air lone
+    18u,  // 29 flesh>toxic_gas touch acid
+    24u,  // 30 rubber>smoke touch fire
+    0u ,  // 31 rubble_concrete>air lone
+    0u ,  // 32 rubble_soil>air lone
+    0u ,  // 33 rubble_slab_tan>air lone
+    0u ,  // 34 rubble_plaster>air touch acid
+    0u ,  // 35 rubble_plaster>air lone
+    26u,  // 36 rubble_parquet>fire touch fire
+    0u ,  // 37 rubble_parquet>air lone
+    0u ,  // 38 rubble_shop_shutter>air lone
+    24u,  // 39 rubble_lino>smoke touch fire
+    0u ,  // 40 rubble_lino>air lone
+    0u ,  // 41 rubble_factory_wall>air lone
+    0u ,  // 42 rubble_tread>air lone
+    0u ,  // 43 rubble_rust>air lone
+    0u ,  // 44 rubble_pipe_metal>air lone
+    0u ,  // 45 rubble_neon_tube>air lone
+    0u ,  // 46 rubble_glass>air lone
+    0u ,  // 47 rubble_asphalt>air lone
+    0u ,  // 48 rubble_door_steel>air lone
+    0u ,  // 49 rubble_tnt>air lone
+    26u,  // 50 rubble_wood>fire touch fire
+    0u ,  // 51 rubble_wood>air lone
+    26u,  // 52 rubble_fabric>fire touch fire
+    0u ,  // 53 rubble_fabric>air lone
+    0u ,  // 54 rubble_ceramic>air lone
+    24u,  // 55 rubble_plastic>smoke touch fire
+    0u ,  // 56 rubble_plastic>air lone
+    48u,  // 57 rubble_tin>rubble_rust touch acid
+    0u ,  // 58 rubble_tin>air lone
+    18u,  // 59 rubble_flesh>toxic_gas touch acid
+    0u ,  // 60 rubble_flesh>air lone
+    24u,  // 61 rubble_rubber>smoke touch fire
+    0u    // 62 rubble_rubber>air lone
 );
 
-const uint kTrBy[41] = uint[41](
-    65535u,  //  0 water>air lone
-    65535u,  //  1 rubble>air lone
-    65535u,  //  2 toxic_gas>air lone
-    65535u,  //  3 urine>air lone
-    65535u,  //  4 acid>air lone
-    65535u,  //  5 smoke>air lone
-    65535u,  //  6 blood>air lone
-    65535u,  //  7 fire>smoke always
-    3u    ,  //  8 fire>smoke touch water
-    65535u,  //  9 fire>air lone
-    26u   ,  // 10 fuel>fire touch fire
-    65535u,  // 11 fuel>air lone
-    26u   ,  // 12 methane>fire touch fire
-    65535u,  // 13 methane>air lone
-    26u   ,  // 14 alcohol>fire touch fire
-    65535u,  // 15 alcohol>air lone
-    26u   ,  // 16 napalm>fire touch fire
-    65535u,  // 17 napalm>air lone
-    65535u,  // 18 rubble_concrete>air lone
-    65535u,  // 19 rubble_soil>air lone
-    65535u,  // 20 rubble_slab_tan>air lone
-    65535u,  // 21 rubble_plaster>air lone
-    65535u,  // 22 rubble_parquet>air lone
-    65535u,  // 23 rubble_shop_shutter>air lone
-    65535u,  // 24 rubble_lino>air lone
-    65535u,  // 25 rubble_factory_wall>air lone
-    65535u,  // 26 rubble_tread>air lone
-    65535u,  // 27 rubble_rust>air lone
-    65535u,  // 28 rubble_pipe_metal>air lone
-    65535u,  // 29 rubble_neon_tube>air lone
-    65535u,  // 30 rubble_glass>air lone
-    65535u,  // 31 rubble_asphalt>air lone
-    65535u,  // 32 rubble_door_steel>air lone
-    65535u,  // 33 rubble_tnt>air lone
-    65535u,  // 34 rubble_wood>air lone
-    65535u,  // 35 rubble_fabric>air lone
-    65535u,  // 36 rubble_ceramic>air lone
-    65535u,  // 37 rubble_plastic>air lone
-    65535u,  // 38 rubble_tin>air lone
-    65535u,  // 39 rubble_flesh>air lone
-    65535u   // 40 rubble_rubber>air lone
+const uint kTrBy[63] = uint[63](
+    23u   ,  //  0 concrete>rubble_concrete touch acid
+    65535u,  //  1 water>air lone
+    23u   ,  //  2 slab_tan>rubble_slab_tan touch acid
+    23u   ,  //  3 plaster>air touch acid
+    26u   ,  //  4 parquet>fire touch fire
+    26u   ,  //  5 lino>smoke touch fire
+    23u   ,  //  6 rust>rubble_rust touch acid
+    65535u,  //  7 rubble>air lone
+    65535u,  //  8 toxic_gas>air lone
+    65535u,  //  9 urine>air lone
+    65535u,  // 10 acid>air lone
+    65535u,  // 11 smoke>air lone
+    65535u,  // 12 blood>air lone
+    65535u,  // 13 fire>smoke always
+    3u    ,  // 14 fire>smoke touch water
+    65535u,  // 15 fire>air lone
+    26u   ,  // 16 fuel>fire touch fire
+    65535u,  // 17 fuel>air lone
+    26u   ,  // 18 wood>fire touch fire
+    23u   ,  // 19 wood>rubble_wood touch acid
+    26u   ,  // 20 fabric>fire touch fire
+    26u   ,  // 21 plastic>smoke touch fire
+    23u   ,  // 22 tin>rubble_rust touch acid
+    26u   ,  // 23 methane>fire touch fire
+    65535u,  // 24 methane>air lone
+    26u   ,  // 25 alcohol>fire touch fire
+    65535u,  // 26 alcohol>air lone
+    26u   ,  // 27 napalm>fire touch fire
+    65535u,  // 28 napalm>air lone
+    23u   ,  // 29 flesh>toxic_gas touch acid
+    26u   ,  // 30 rubber>smoke touch fire
+    65535u,  // 31 rubble_concrete>air lone
+    65535u,  // 32 rubble_soil>air lone
+    65535u,  // 33 rubble_slab_tan>air lone
+    23u   ,  // 34 rubble_plaster>air touch acid
+    65535u,  // 35 rubble_plaster>air lone
+    26u   ,  // 36 rubble_parquet>fire touch fire
+    65535u,  // 37 rubble_parquet>air lone
+    65535u,  // 38 rubble_shop_shutter>air lone
+    26u   ,  // 39 rubble_lino>smoke touch fire
+    65535u,  // 40 rubble_lino>air lone
+    65535u,  // 41 rubble_factory_wall>air lone
+    65535u,  // 42 rubble_tread>air lone
+    65535u,  // 43 rubble_rust>air lone
+    65535u,  // 44 rubble_pipe_metal>air lone
+    65535u,  // 45 rubble_neon_tube>air lone
+    65535u,  // 46 rubble_glass>air lone
+    65535u,  // 47 rubble_asphalt>air lone
+    65535u,  // 48 rubble_door_steel>air lone
+    65535u,  // 49 rubble_tnt>air lone
+    26u   ,  // 50 rubble_wood>fire touch fire
+    65535u,  // 51 rubble_wood>air lone
+    26u   ,  // 52 rubble_fabric>fire touch fire
+    65535u,  // 53 rubble_fabric>air lone
+    65535u,  // 54 rubble_ceramic>air lone
+    26u   ,  // 55 rubble_plastic>smoke touch fire
+    65535u,  // 56 rubble_plastic>air lone
+    23u   ,  // 57 rubble_tin>rubble_rust touch acid
+    65535u,  // 58 rubble_tin>air lone
+    23u   ,  // 59 rubble_flesh>toxic_gas touch acid
+    65535u,  // 60 rubble_flesh>air lone
+    26u   ,  // 61 rubble_rubber>smoke touch fire
+    65535u   // 62 rubble_rubber>air lone
 );
 
-const float kTrChance[41] = float[41](
-    0.000960    ,  //  0 water>air lone
-    0.000533    ,  //  1 rubble>air lone
-    0.031250    ,  //  2 toxic_gas>air lone
-    0.000941    ,  //  3 urine>air lone
-    0.000750    ,  //  4 acid>air lone
-    0.031250    ,  //  5 smoke>air lone
-    0.000906    ,  //  6 blood>air lone
-    0.0392105608,  //  7 fire>smoke always
-    0.472707576 ,  //  8 fire>smoke touch water
-    0.031250    ,  //  9 fire>air lone
-    0.101174769 ,  // 10 fuel>fire touch fire
-    0.001200    ,  // 11 fuel>air lone
-    0.655846213 ,  // 12 methane>fire touch fire
-    0.031250    ,  // 13 methane>air lone
-    0.273850963 ,  // 14 alcohol>fire touch fire
-    0.001217    ,  // 15 alcohol>air lone
-    0.0176206854,  // 16 napalm>fire touch fire
-    0.001091    ,  // 17 napalm>air lone
-    0.000533    ,  // 18 rubble_concrete>air lone
-    0.000800    ,  // 19 rubble_soil>air lone
-    0.000582    ,  // 20 rubble_slab_tan>air lone
-    0.001600    ,  // 21 rubble_plaster>air lone
-    0.001829    ,  // 22 rubble_parquet>air lone
-    0.000164    ,  // 23 rubble_shop_shutter>air lone
-    0.001067    ,  // 24 rubble_lino>air lone
-    0.000164    ,  // 25 rubble_factory_wall>air lone
-    0.000164    ,  // 26 rubble_tread>air lone
-    0.000246    ,  // 27 rubble_rust>air lone
-    0.000164    ,  // 28 rubble_pipe_metal>air lone
-    0.000914    ,  // 29 rubble_neon_tube>air lone
-    0.000512    ,  // 30 rubble_glass>air lone
-    0.000557    ,  // 31 rubble_asphalt>air lone
-    0.000441    ,  // 32 rubble_door_steel>air lone
-    0.000800    ,  // 33 rubble_tnt>air lone
-    0.002327    ,  // 34 rubble_wood>air lone
-    0.004267    ,  // 35 rubble_fabric>air lone
-    0.000545    ,  // 36 rubble_ceramic>air lone
-    0.001113    ,  // 37 rubble_plastic>air lone
-    0.000163    ,  // 38 rubble_tin>air lone
-    0.001219    ,  // 39 rubble_flesh>air lone
-    0.001024       // 40 rubble_rubber>air lone
+const float kTrChance[63] = float[63](
+    0.00637956362,  //  0 concrete>rubble_concrete touch acid
+    0.000960     ,  //  1 water>air lone
+    0.00796808516,  //  2 slab_tan>rubble_slab_tan touch acid
+    0.0211073874 ,  //  3 plaster>air touch acid
+    0.00910118831,  //  4 parquet>fire touch fire
+    0.0144401805 ,  //  5 lino>smoke touch fire
+    0.0176206854 ,  //  6 rust>rubble_rust touch acid
+    0.000533     ,  //  7 rubble>air lone
+    0.031250     ,  //  8 toxic_gas>air lone
+    0.000941     ,  //  9 urine>air lone
+    0.000750     ,  // 10 acid>air lone
+    0.031250     ,  // 11 smoke>air lone
+    0.000906     ,  // 12 blood>air lone
+    0.0392105608 ,  // 13 fire>smoke always
+    0.472707576  ,  // 14 fire>smoke touch water
+    0.031250     ,  // 15 fire>air lone
+    0.101174769  ,  // 16 fuel>fire touch fire
+    0.001200     ,  // 17 fuel>air lone
+    0.0127184284 ,  // 18 wood>fire touch fire
+    0.00910118831,  // 19 wood>rubble_wood touch acid
+    0.0349308822 ,  // 20 fabric>fire touch fire
+    0.0198013267 ,  // 21 plastic>smoke touch fire
+    0.0106099795 ,  // 22 tin>rubble_rust touch acid
+    0.655846213  ,  // 23 methane>fire touch fire
+    0.031250     ,  // 24 methane>air lone
+    0.273850963  ,  // 25 alcohol>fire touch fire
+    0.001217     ,  // 26 alcohol>air lone
+    0.0176206854 ,  // 27 napalm>fire touch fire
+    0.001091     ,  // 28 napalm>air lone
+    0.0263142506 ,  // 29 flesh>toxic_gas touch acid
+    0.0132448382 ,  // 30 rubber>smoke touch fire
+    0.000533     ,  // 31 rubble_concrete>air lone
+    0.000800     ,  // 32 rubble_soil>air lone
+    0.000582     ,  // 33 rubble_slab_tan>air lone
+    0.0211073874 ,  // 34 rubble_plaster>air touch acid
+    0.001600     ,  // 35 rubble_plaster>air lone
+    0.00910118831,  // 36 rubble_parquet>fire touch fire
+    0.001829     ,  // 37 rubble_parquet>air lone
+    0.000164     ,  // 38 rubble_shop_shutter>air lone
+    0.0144401805 ,  // 39 rubble_lino>smoke touch fire
+    0.001067     ,  // 40 rubble_lino>air lone
+    0.000164     ,  // 41 rubble_factory_wall>air lone
+    0.000164     ,  // 42 rubble_tread>air lone
+    0.000246     ,  // 43 rubble_rust>air lone
+    0.000164     ,  // 44 rubble_pipe_metal>air lone
+    0.000914     ,  // 45 rubble_neon_tube>air lone
+    0.000512     ,  // 46 rubble_glass>air lone
+    0.000557     ,  // 47 rubble_asphalt>air lone
+    0.000441     ,  // 48 rubble_door_steel>air lone
+    0.000800     ,  // 49 rubble_tnt>air lone
+    0.0127184284 ,  // 50 rubble_wood>fire touch fire
+    0.002327     ,  // 51 rubble_wood>air lone
+    0.0349308822 ,  // 52 rubble_fabric>fire touch fire
+    0.004267     ,  // 53 rubble_fabric>air lone
+    0.000545     ,  // 54 rubble_ceramic>air lone
+    0.0198013267 ,  // 55 rubble_plastic>smoke touch fire
+    0.001113     ,  // 56 rubble_plastic>air lone
+    0.0106099795 ,  // 57 rubble_tin>rubble_rust touch acid
+    0.000163     ,  // 58 rubble_tin>air lone
+    0.0263142506 ,  // 59 rubble_flesh>toxic_gas touch acid
+    0.001219     ,  // 60 rubble_flesh>air lone
+    0.0132448382 ,  // 61 rubble_rubber>smoke touch fire
+    0.001024        // 62 rubble_rubber>air lone
 );
 
 const uint kMatPhase[62] = uint[62](

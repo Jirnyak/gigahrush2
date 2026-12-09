@@ -1,11 +1,13 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cmath>
 #include <cstdio>
-#include <string>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <memory>
+#include <string>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -19,6 +21,7 @@
 #include "world/gravity.h"
 #include "world/macro_grid.h"
 #include "world/materials.h"
+#include "world/matter_stamp.h"
 #include "world/medium.h"
 #include "world/stain.h"
 #include "world/subfield.h"
@@ -2294,7 +2297,7 @@ int seam_mass_run(gpu::VulkanDevice& dev, gpu::VoxelMirror& mirror,
     for (int a = -14; a < 14; ++a)
         for (int b = -14; b < 14; ++b) {
             const auto c = at(a, b, 7);
-            w.grid().fill_cell(c[0], c[1], c[2], kMatConcrete);
+            w.grid().fill_cell(c[0], c[1], c[2], kMatGlass);
         }
     std::vector<std::uint32_t> seeds;
     std::uint32_t poured = 0;
@@ -2429,7 +2432,7 @@ void test_seam_snapshot(gpu::VulkanDevice& dev) {
     std::uint32_t poured = 0;
     for (int y = 0; y < kMacroDim; ++y)
         for (int x = 0; x < kMacroDim; ++x) {
-            w.grid().fill_cell(x, y, kFloorZ, kMatConcrete);
+            w.grid().fill_cell(x, y, kFloorZ, kMatGlass);
             const auto ci =
                 static_cast<std::uint32_t>(macro_index(x, y, kFloorZ + 1));
             CellType* pg = f.ensure_page(ci, w.grid().types()[ci]);
@@ -3531,6 +3534,266 @@ void test_pool_by_demand(gpu::VulkanDevice& dev) {
     mirror.destroy();
 }
 
+void test_live_matter_writer() {
+    auto wp = std::make_unique<World>();
+    World& w = *wp;
+    matter_write_counters_reset();
+    carve_diag_counters_reset();
+
+    w.grid().fill_cell(30, 30, 30, kMatConcrete);
+    const auto ciShield = static_cast<std::uint32_t>(macro_index(30, 30, 30));
+    MaskGroup mg;
+    mg.props = kMaskShield;
+    SubMask fullMask;
+    fullMask.set_all();
+    mg.cells.push_back(MaskCell{ciShield, fullMask});
+    w.masks().groups.push_back(mg);
+    w.masks().rebuild_shield_cache();
+
+    std::vector<std::uint32_t> dirty;
+    CHECK(write_matter_atom(w, 30, 30, 30, 2, 2, 2, kCellAir,
+                            MatterWriteMode::Replace, &dirty) ==
+          MatterAtomStatus::Shielded);
+    CHECK(w.grid().solid(30, 30, 30, 2, 2, 2));
+    CHECK(sub_material_at(w, 30, 30, 30, 2, 2, 2) == kMatConcrete);
+    CHECK(dirty.empty());
+
+    put_atom(w, 30, 30, 30, 3, 3, 3, kMatAcid);
+    CHECK(w.grid().solid(30, 30, 30, 3, 3, 3));
+    CHECK(sub_material_at(w, 30, 30, 30, 3, 3, 3) == kMatConcrete);
+
+    const vec3 shieldPos{30.5f * kCellSize, 30.5f * kCellSize,
+                         30.5f * kCellSize};
+    const MatterWriteResult shSphere = write_matter_sphere(
+        w, shieldPos, 0.5f, kCellAir, kMatterBudgetUnlimited,
+        MatterWriteMode::Replace, dirty);
+    CHECK(shSphere.written == 0u);
+    CHECK(shSphere.skippedShield > 0u);
+    CHECK(dirty.empty());
+
+    CarveScratch scratch;
+    CarveResult cres;
+    CHECK(!carve_at(w, 30, 30, 30, 1, 1, 1, 512, 17u, scratch, cres));
+    CHECK(cres.shielded == 1u);
+    CarveOp cop;
+    cop.x = shieldPos.x;
+    cop.y = shieldPos.y;
+    cop.z = shieldPos.z;
+    cop.radius = 0.6f;
+    cop.power = 512;
+    cop.seed = 23u;
+    CHECK(carve_sphere(w, cop, scratch, cres) == 0);
+    CHECK(cres.shielded > 0u);
+    CHECK(carve_diag_counters().shieldRejects >= 2u);
+
+    const vec3 openPos{40.5f * kCellSize, 40.5f * kCellSize, 40.5f * kCellSize};
+    const MatterWriteResult ptBud = write_matter_point(
+        w, openPos, kMatWater, 20, 7u, MatterWriteMode::AirOnly, dirty);
+    CHECK(ptBud.written == 7u);
+    CHECK(ptBud.skippedBudget == 13u);
+    CHECK(dirty.size() == 1u);
+    CHECK(!ptBud.maskChanged);
+    CHECK(!ptBud.solidChanged);
+
+    dirty.clear();
+    const MatterWriteResult ptZero = write_matter_point(
+        w, openPos, kMatWater, 5, 0u, MatterWriteMode::AirOnly, dirty);
+    CHECK(ptZero.written == 0u);
+    CHECK(ptZero.skippedBudget == 5u);
+    CHECK(dirty.empty());
+
+    const vec3 sphPos{42.5f * kCellSize, 40.5f * kCellSize, 40.5f * kCellSize};
+    const MatterWriteResult spBud = write_matter_sphere(
+        w, sphPos, 0.75f, kMatConcrete, 12u, MatterWriteMode::Replace, dirty);
+    CHECK(spBud.written == 12u);
+    CHECK(spBud.skippedBudget > 0u);
+    CHECK(spBud.maskChanged);
+    CHECK(spBud.solidChanged);
+    CHECK(!dirty.empty());
+
+    (void)medium_fields(w);
+    dirty.clear();
+    const vec3 acidPos{44.5f * kCellSize, 40.5f * kCellSize, 40.5f * kCellSize};
+    const int poured = pour_matter(w, acidPos, kMatAcid, 13, dirty);
+    const std::size_t ci44 = macro_index(44, 40, 40);
+    CHECK(poured == 13);
+    CHECK(dirty.size() == 1u);
+    CHECK(dirty[0] == static_cast<std::uint32_t>(ci44));
+    CHECK((medium_level_at(w, ci44) & 0xFFFFu) == 13u);
+    CHECK(medium_harm_data(w) != nullptr && medium_harm_data(w)[ci44] != 0u);
+
+    bool mChg = false, sChg = false;
+    CHECK(write_matter_atom(w, 46, 40, 40, 2, 2, 2, kMatPlaster,
+                            MatterWriteMode::Replace, &dirty, &mChg, &sChg) ==
+          MatterAtomStatus::Written);
+    CHECK(mChg && sChg);
+    CHECK(write_matter_atom(w, 46, 40, 40, 2, 2, 3, kMatWater,
+                            MatterWriteMode::AirOnly, &dirty) ==
+          MatterAtomStatus::Written);
+    CHECK(write_matter_atom(w, 46, 40, 40, 2, 2, 2, kMatAcid,
+                            MatterWriteMode::AirOnly, &dirty) ==
+          MatterAtomStatus::Occupied);
+    CHECK(write_matter_atom(w, 46, 40, 40, 2, 2, 2, kMatAcid,
+                            MatterWriteMode::Replace, &dirty) ==
+          MatterAtomStatus::Written);
+    CHECK(!w.grid().solid(46, 40, 40, 2, 2, 2));
+    CHECK(sub_material_at(w, 46, 40, 40, 2, 2, 2) == kMatAcid);
+
+    const MaskAuditStats ma = audit_mask_law(w);
+    CHECK(ma.ghost_bits == 0u);
+    CHECK(ma.static_unmasked == 0u);
+
+    const float qnan = std::numeric_limits<float>::quiet_NaN();
+    const MatterWriteResult invPt = write_matter_point(
+        w, vec3{qnan, 0.0f, 0.0f}, kMatWater, 4, kMatterBudgetUnlimited,
+        MatterWriteMode::AirOnly, dirty);
+    CHECK(invPt.skippedInvalid > 0u);
+    const MatterWriteResult invSp = write_matter_sphere(
+        w, openPos, 0.0f, kMatConcrete, kMatterBudgetUnlimited,
+        MatterWriteMode::Replace, dirty);
+    CHECK(invSp.skippedInvalid > 0u);
+    CarveOp badOp;
+    badOp.radius = 1.0f;
+    badOp.power = 0;
+    CHECK(carve_sphere(w, badOp, scratch, cres) == 0);
+
+    const MatterWriteCounters mc = matter_write_counters();
+    CHECK(mc.shieldRejects > 0u);
+    CHECK(mc.budgetRejects >= 18u);
+    CHECK(mc.invalidRejects >= 2u);
+    CHECK(carve_diag_counters().invalidCalls >= 1u);
+    std::printf("[medium_test] live matter writer: written=%llu shield=%llu "
+                "budget=%llu invalid=%llu carveShield=%llu\n",
+                static_cast<unsigned long long>(mc.written),
+                static_cast<unsigned long long>(mc.shieldRejects),
+                static_cast<unsigned long long>(mc.budgetRejects),
+                static_cast<unsigned long long>(mc.invalidRejects),
+                static_cast<unsigned long long>(
+                    carve_diag_counters().shieldRejects));
+}
+
+void test_solid_transitions(gpu::VulkanDevice& dev) {
+    auto wp = std::make_unique<World>();
+    World& w = *wp;
+    const CellType matWood = material_id_by_name("wood");
+    CHECK(matWood < kMatCount);
+
+    constexpr int kX0 = 20, kY0 = 20, kZ = 24, kN = 5;
+    for (int x = kX0 - 1; x <= kX0 + 2 * kN - 1; ++x)
+        for (int y = kY0 - 1; y <= kY0 + 1; ++y)
+            for (int z = kZ - 1; z <= kZ + 1; ++z)
+                w.grid().fill_cell(x, y, z, kMatConcrete);
+
+    std::uint32_t crypts[kN] = {};
+    for (int i = 0; i < kN; ++i) {
+        const int x = kX0 + 2 * i;
+        w.grid().clear_cell(x, kY0, kZ);
+        crypts[i] = static_cast<std::uint32_t>(macro_index(x, kY0, kZ));
+    }
+
+    auto put_layer = [&](int idx, int z0, int z1, CellType mat) {
+        const int x = kX0 + 2 * idx;
+        for (int sz = z0; sz <= z1; ++sz)
+            for (int sy = 0; sy < 8; ++sy)
+                for (int sx = 0; sx < 8; ++sx)
+                    (void)write_matter_atom(w, x, kY0, kZ, sx, sy, sz, mat,
+                                            MatterWriteMode::Replace, nullptr);
+    };
+
+    put_layer(0, 5, 6, matWood);
+    put_layer(0, 2, 4, kMatFire);
+
+    put_layer(1, 5, 6, matWood);
+
+    put_layer(2, 0, 1, kMatPlaster);
+    put_layer(2, 2, 3, kMatAcid);
+
+    put_layer(3, 2, 2, kMatConcrete);
+    put_layer(3, 3, 4, kMatAcid);
+
+    put_layer(4, 0, 1, kMatGlass);
+    put_layer(4, 2, 3, kMatAcid);
+
+    auto mirrorOwn = std::make_unique<gpu::VoxelMirror>();
+    auto mediumOwn = std::make_unique<gpu::GpuMediumPass>();
+    gpu::VoxelMirror& mirror = *mirrorOwn;
+    gpu::GpuMediumPass& medium = *mediumOwn;
+    CHECK(mirror.init(dev));
+    CHECK(mirror.upload_all(w));
+    CHECK(medium.init(&dev, GIGA_SHADER_DIR, mirror));
+    medium.wake_cells(crypts, static_cast<std::uint32_t>(kN), w, mirror);
+
+    std::uint64_t substep = 0;
+    bool maskChgSeen[kN] = {};
+    std::vector<std::uint32_t> maskChg;
+    for (int b = 0; b < 160; ++b) {
+        CHECK(run_batch(dev, mirror, medium, w, 8, substep));
+        substep += 8;
+        maskChg.clear();
+        medium.apply_readback(w, mirror, &maskChg);
+        for (std::uint32_t ci : maskChg)
+            for (int i = 0; i < kN; ++i)
+                if (ci == crypts[i]) maskChgSeen[i] = true;
+    }
+    drain_seam(dev, mirror, medium, w, substep);
+
+    auto count_mat = [&](int idx, CellType mat, int z0, int z1) {
+        const int x = kX0 + 2 * idx;
+        int n = 0;
+        for (int sz = z0; sz <= z1; ++sz)
+            for (int sy = 0; sy < 8; ++sy)
+                for (int sx = 0; sx < 8; ++sx)
+                    if (sub_material_at(w, x, kY0, kZ, sx, sy, sz) == mat) ++n;
+        return n;
+    };
+    auto count_mask = [&](int idx) {
+        const SubMask& m = w.grid().masks()[crypts[idx]];
+        int n = 0;
+        for (std::uint64_t wd : m.words) n += std::popcount(wd);
+        return n;
+    };
+
+    const int aWood = count_mat(0, matWood, 0, 7);
+    const int aMask = count_mask(0);
+    const int bWood = count_mat(1, matWood, 0, 7);
+    const int bMask = count_mask(1);
+    const int cPlaster = count_mat(2, kMatPlaster, 0, 7);
+    const int cMask = count_mask(2);
+    const int dConcrete = count_mat(3, kMatConcrete, 0, 7);
+    const int dRubble = count_mat(3, kMatRubbleConcrete, 0, 7);
+    const int dRubbleLow = count_mat(3, kMatRubbleConcrete, 0, 1);
+    const int eGlass = count_mat(4, kMatGlass, 0, 7);
+    const int eMask = count_mask(4);
+    const MaskAuditStats ma = audit_mask_law(w);
+
+    std::printf("[medium_test] solid transitions: wood+fire %d/128 (mask %d) | "
+                "woodCtrl %d/128 | plaster+acid %d/128 (mask %d, fade %u) | "
+                "concrete+acid %d/64 rubble=%d low=%d | glass+acid %d/128 | "
+                "audit ghost=%zu staticUnmasked=%zu\n",
+                aWood, aMask, bWood, cPlaster, cMask, medium.fade_total(),
+                dConcrete, dRubble, dRubbleLow, eGlass, ma.ghost_bits,
+                ma.static_unmasked);
+
+    CHECK(aWood < 128);
+    CHECK(aMask < 128);
+    CHECK(maskChgSeen[0]);
+    CHECK(bWood == 128 && bMask == 128);
+    CHECK(cPlaster < 128);
+    CHECK(cMask < 128);
+    CHECK(maskChgSeen[2]);
+    CHECK(medium.fade_total() > 0u);
+    CHECK(dConcrete < 64);
+    CHECK(dRubble > 0);
+    CHECK(dRubbleLow > 0);
+    CHECK(maskChgSeen[3]);
+    CHECK(eGlass == 128 && eMask == 128);
+    CHECK(ma.ghost_bits == 0u);
+    CHECK(ma.static_unmasked == 0u);
+
+    medium.destroy();
+    mirror.destroy();
+}
+
 int main() {
     gpu::VulkanDevice dev;
     CHECK(dev.init_headless(false));
@@ -3562,8 +3825,10 @@ int main() {
         test_move_i_kmode_fill(dev);
         test_move_d_brick_occupancy(dev);
         test_pool_by_demand(dev);
+        test_solid_transitions(dev);
     }
     test_carve_agnostic();
+    test_live_matter_writer();
     dev.destroy();
 
     std::printf("%d/%d checks passed\n", g_checks - g_fails, g_checks);

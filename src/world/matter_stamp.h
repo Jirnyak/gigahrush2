@@ -45,7 +45,6 @@ inline void put_bits(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
     }
 }
 
-// Полная клетка одного материала: восемь слой-слов одним вызовом.
 inline void put_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
                      CellType mat) {
     if (z < 0 || z >= kMacroDim || mat == kCellAir || mat >= kMatCount ||
@@ -55,8 +54,6 @@ inline void put_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
         put_bits(g, sm, x, y, z, wz, ~std::uint64_t{0}, mat);
 }
 
-// Один атом по смещениям (SX, SY, L) от базовой клетки, переливаясь через
-// границы клеток.
 inline void put_sub(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
                     int baseZ, int SX, int SY, int L, CellType mat) {
     if (L < 0) return;
@@ -69,29 +66,9 @@ inline void put_sub(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
 
 inline void put_atom(World& w, int cx, int cy, int cz, int sx, int sy, int sz,
                      CellType mat) {
-    if (cz < 0 || cz >= kMacroDim || mat >= kMatCount) return;
-    if (sx < 0 || sx >= kSubDim || sy < 0 || sy >= kSubDim || sz < 0 ||
-        sz >= kSubDim)
-        return;
-    const int x = wrap_macro(cx);
-    const int y = wrap_macro(cy);
-    if (mat != kCellAir && material_phase(mat) == MatPhase::Solid) {
-        SubField<CellType>& sm =
-            w.subfields().get_or_create<CellType>(kSubMaterialName);
-        put_bits(w.grid(), sm, x, y, cz, sz,
-                 std::uint64_t{1} << (sx + sy * kSubDim), mat);
-        return;
-    }
-    // Жидкость, газ или воздух: материал без бита маски.
-    const std::size_t ci = macro_index(x, y, cz);
-    const int bit = sub_bit(sx, sy, sz);
-    if (!w.grid().mask(x, y, cz).test(bit) &&
-        sub_material_at(w, x, y, cz, sx, sy, sz) == mat)
-        return;
-    CellType* pg = materialize_sub_page(w, ci);
-    w.grid().mask(x, y, cz).words[sz] &= ~(std::uint64_t{1} << (sx + sy * kSubDim));
-    pg[bit] = mat;
-    settle_sub_page(w, ci);
+    if (cz < 0 || cz >= kMacroDim) return;
+    (void)write_matter_atom(w, cx, cy, cz, sx, sy, sz, mat,
+                            MatterWriteMode::Replace, nullptr);
 }
 
 } // namespace giga

@@ -33,13 +33,15 @@ struct CarveOp {
 };
 
 struct CarveResult {
-    std::vector<CarvedVoxel> destroyed;    // removed by the hit itself
-    std::vector<CarvedVoxel> detached;     // removed as disconnected debris
-    std::vector<std::uint32_t> dirtyCells; // unique macro cells whose mask changed
+    std::vector<CarvedVoxel> destroyed;
+    std::vector<CarvedVoxel> detached;
+    std::vector<std::uint32_t> dirtyCells;
+    std::uint32_t shielded = 0;
     void clear() {
         destroyed.clear();
         detached.clear();
         dirtyCells.clear();
+        shielded = 0;
     }
 };
 
@@ -83,6 +85,71 @@ CellType* materialize_sub_page(World& w, std::size_t ci);
 inline bool uniform_mask(const SubMask& m) { return m.empty() || m.full(); }
 
 bool settle_sub_page(World& w, std::size_t ci);
+
+inline constexpr std::uint32_t kMatterBudgetUnlimited = 0xFFFFFFFFu;
+
+enum class MatterWriteMode : std::uint8_t {
+    AirOnly = 0,
+    Replace = 1,
+    ReplaceAirAndMedium = 2,
+};
+
+enum class MatterAtomStatus : std::uint8_t {
+    Written = 0,
+    Unchanged,
+    Shielded,
+    Occupied,
+    Invalid,
+};
+
+struct MatterWriteResult {
+    std::uint32_t written = 0;
+    std::uint32_t skippedShield = 0;
+    std::uint32_t skippedOccupied = 0;
+    std::uint32_t skippedBudget = 0;
+    std::uint32_t skippedInvalid = 0;
+    bool maskChanged = false;
+    bool solidChanged = false;
+};
+
+struct MatterWriteCounters {
+    std::uint64_t calls = 0;
+    std::uint64_t written = 0;
+    std::uint64_t shortEvents = 0;
+    std::uint64_t lostAtoms = 0;
+    std::uint64_t shieldRejects = 0;
+    std::uint64_t budgetRejects = 0;
+    std::uint64_t invalidRejects = 0;
+};
+
+struct CarveDiagCounters {
+    std::uint64_t shieldRejects = 0;
+    std::uint64_t invalidCalls = 0;
+};
+
+MatterWriteCounters matter_write_counters();
+void matter_write_counters_reset();
+
+CarveDiagCounters carve_diag_counters();
+void carve_diag_counters_reset();
+
+MatterAtomStatus write_matter_atom(World& w, int cx, int cy, int cz, int sx,
+                                   int sy, int sz, CellType mat,
+                                   MatterWriteMode mode,
+                                   std::vector<std::uint32_t>* dirtyCells,
+                                   bool* outMaskChanged = nullptr,
+                                   bool* outSolidChanged = nullptr);
+
+MatterWriteResult write_matter_point(World& w, const vec3& pos, CellType mat,
+                                     int count, std::uint32_t maxAtoms,
+                                     MatterWriteMode mode,
+                                     std::vector<std::uint32_t>& dirtyCells);
+
+MatterWriteResult write_matter_sphere(World& w, const vec3& centre,
+                                      float radius, CellType mat,
+                                      std::uint32_t maxAtoms,
+                                      MatterWriteMode mode,
+                                      std::vector<std::uint32_t>& dirtyCells);
 
 void set_sub_material(World& w, int cx, int cy, int cz, int sx, int sy, int sz,
                       CellType mat);
