@@ -49,6 +49,7 @@
 #include "game/room_supply.h"
 #include "game/place.h"
 #include "game/serve.h"
+#include "game/serve_step.h"
 #include "game/sound_cue.h"
 #include "game/prop_verb.h"
 #include "game/prop_light.h"
@@ -59,6 +60,7 @@
 #include "game/focus.h"
 #include "sim/camera.h"
 #include "game/embody.h"
+#include "game/embody_player.h"
 #include "game/impact.h"
 #include "game/xp.h"
 #include "game/elevator.h"
@@ -73,9 +75,11 @@
 #include "game/macro_sim.h"
 #include "game/mob_spawn.h"
 #include "game/needs.h"
+#include "game/needs_step.h"
 #include "game/rumour.h"
 #include "game/speech.h"
 #include "game/samosbor.h"
+#include "game/anomaly_runner.h"
 #include "game/barter.h"
 #include "game/conversation.h"
 #include "game/desire.h"
@@ -88,6 +92,7 @@
 #include "game/effect.h"
 #include "game/rpg.h"
 #include "game/save.h"
+#include "game/run_cycle.h"
 #include "game/faction_relations.h"
 #include "game/prey.h"
 #include "game/witness.h"
@@ -283,7 +288,9 @@ static float march_fog_mul() {
 }
 
 static void rebuild_static_light_table(Registry& reg, LayerId layer,
-                                       bool reset) {
+                                       bool reset,
+                                       const game::NetworkField* net = nullptr,
+                                       std::uint64_t simTick = 0u) {
     static const std::uint32_t kBudget = [] {
         const char* e = std::getenv("GIGA_LIGHT_BUDGET");
         const long v = e ? std::atol(e) : 0;
@@ -396,7 +403,7 @@ static void rebuild_static_light_table(Registry& reg, LayerId layer,
               g_lampTable.lamps.size(), g_bakedLightSlots.size(),
               g_staticTableGen + 1, g_lightVisTableGen);
     ++g_staticTableGen;
-    game::lamp_levels_step(reg, layer, g_lampTable);
+    game::lamp_levels_step(reg, layer, g_lampTable, net, simTick);
 }
 
 // Кольцо wall-clock кадров для перф-свода --shot (пишется в топе кадра).
@@ -763,7 +770,10 @@ void aim_player(Registry& reg, Entity player) {
     auto& cam = reg.get<CameraTag>(player);
     cam.yaw = 0.8f;
     cam.pitch = -0.5f;
-    reg.get<Controller>(player).fly = false;
+    auto& initCtl = reg.get<Controller>(player);
+    initCtl.fly = false;
+    initCtl.yaw = cam.yaw;
+    initCtl.pitch = cam.pitch;
 }
 
 const game::FloorSpec* spec_for_floor(int number) {
@@ -780,6 +790,15 @@ game::FloorKind kind_for_floor(int number) {
         std::abort();
     }
     return def->kind;
+}
+
+bool floor_has_persistent_anomaly(game::FloorKind kind,
+                                  game::PersistentAnomalyKind& outKind) {
+    if (kind == game::FloorKind::Blame) {
+        outKind = game::PersistentAnomalyKind::SlabTrain;
+        return true;
+    }
+    return false;
 }
 
 constexpr std::uint32_t kMobSpawnCap = 600;
@@ -818,9 +837,23 @@ void npc_title(const game::NpcPool& pool, game::NpcId id, char* out, std::size_t
 }
 
 bool commit_run(const game::SaveState& st) {
+    char runPath[1024];
+    run_save_path(runPath, sizeof runPath);
+    std::vector<std::uint8_t> prevBytes;
+    const bool hadPrev = read_bytes_file(prevBytes, runPath);
     std::vector<std::uint8_t> bytes;
     game::save_write(st, bytes);
-    return giga::app::slot_commit(g_saveSlot, bytes);
+    if (!giga::app::slot_commit(g_saveSlot, bytes)) return false;
+    if (hadPrev) {
+        game::SaveState probe;
+        game::SaveError err = game::SaveError::None;
+        if (game::save_read(prevBytes.data(), prevBytes.size(), probe, &err)) {
+            const std::string bakPath = std::string(runPath) + ".bak";
+            (void)write_bytes_file(prevBytes, bakPath.c_str());
+            return true;
+        }
+    }
+    return game::run_cycle_slot_write(runPath, st);
 }
 
 void flush_floor_write(); // 5a, определён ниже — синхронный писатель ждёт хвост
@@ -971,19 +1004,21 @@ bool apply_floor_file(World& w, int floor, const game::FloorModuleKey& key) {
 
 bool read_run(game::SaveState& st, const char* path, game::SaveError& err) {
     err = game::SaveError::None;
-    std::FILE* f = giga::app::fopen_utf8(path, "rb");
-    if (!f) return false;
-    std::vector<std::uint8_t> bytes;
-    std::uint8_t chunk[1024];
-    for (;;) {
-        const std::size_t got = std::fread(chunk, 1, sizeof(chunk), f);
-        if (got == 0) break;
-        bytes.insert(bytes.end(), chunk, chunk + got);
+    const game::SlotReadResult res = game::run_cycle_slot_read(path, st);
+    if (res.ok) {
+        if (res.source == game::SlotReadSource::Backup) {
+            std::fprintf(stderr,
+                         "[load] %s damaged (%s) — recovered from .bak\n",
+                         path ? path : "",
+                         game::save_error_text(res.primaryError));
+        }
+        return true;
     }
-    std::fclose(f);
-    // An empty file yields bytes.data() == nullptr, which save_read reports as TooShort
-    // rather than dereferencing.
-    return game::save_read(bytes.data(), bytes.size(), st, &err);
+    if (res.primaryError != game::SaveError::None)
+        err = res.primaryError;
+    else if (res.backupError != game::SaveError::None)
+        err = res.backupError;
+    return false;
 }
 
 std::uint32_t refresh_floor_containers(Registry& reg, const World& world,
@@ -1591,6 +1626,7 @@ int main(int argc, char** argv) {
     }
     giga::app::crash_log_set_gpu(device.props.deviceName, device.props.driverVersion,
                                  device.props.apiVersion);
+    giga::app::crash_log_breadcrumb("vk", "device initialized");
 
     gpu::VulkanRenderer renderer;
     if (!renderer.init(device, window, shaderDir.c_str())) {
@@ -1600,6 +1636,7 @@ int main(int argc, char** argv) {
         SDL_Quit();
         return 1;
     }
+    giga::app::crash_log_breadcrumb("vk", "renderer initialized");
 
     renderer.crtEnabled = !noCrt;
 
@@ -2084,6 +2121,15 @@ int main(int argc, char** argv) {
     condView.rel = &factionRel;
     reg.ctx().emplace<const game::BodyView*>(&condView.body);
     game::SaveState runState;
+    game::RunCycleState runCycle{};
+    {
+        char initRunPath[1024];
+        run_save_path(initRunPath, sizeof initRunPath);
+        game::run_cycle_init(runCycle,
+                             game::run_cycle_slot_has_valid(initRunPath));
+        if (shotPath)
+            game::run_cycle_enter_playing(runCycle, currentFloor, simTick, false);
+    }
     char rumourLine[160] = {};
     std::uint64_t rumourAt = 0;
     const char* speechLine = nullptr;
@@ -2131,6 +2177,9 @@ int main(int argc, char** argv) {
         shell.menuPage = 0;
         shell.settingsTab = nullptr;
         sync_mouse_capture(true);
+        if (runCycle.phase != game::RunPhase::Playing)
+            game::run_cycle_enter_playing(runCycle, currentFloor, simTick,
+                                          !shotPath);
         giga::app::crash_log_set_context(currentFloor, simTick, g_saveSlot,
                                          "playing");
     };
@@ -2151,6 +2200,7 @@ int main(int argc, char** argv) {
     // same debt CarveResult::dirtyCells carries, drained into the mirror below.
     std::vector<std::uint32_t> stainDirty;
     std::vector<std::uint32_t> excretedCells;
+    std::vector<std::uint32_t> anomalyDirty;
     // Combat → geometry seam ([combat.h]): bullets/melee propose, sim disposes
     // below on the sim clock, through the same path as the console carve row.
     game::CarveProposalQueue combatCarves;
@@ -2160,7 +2210,9 @@ int main(int argc, char** argv) {
 
     bool reliefWanted = false;    // P — облегчение на месте, окном
     game::ItemId useItemWanted = game::kInvalidItem; // «Использовать» в инвентаре
-    CraftUiRequest pendingCraftReq{};
+    game::CraftRequestQueue craftQueue{};
+    game::BarterRequestQueue barterQueue{};
+    game::TellerRequestQueue tellerQueue{};
     char deedNote[128] = {};
     std::uint64_t deedNoteAt = 0;
     Entity deedBody = entt::null;
@@ -2411,6 +2463,8 @@ int main(int argc, char** argv) {
         c.tick = simTick;
         c.line = convLine;
         c.lineCap = sizeof convLine;
+        c.craft = &crafting;
+        c.relations = &factionRel;
         return c;
     };
     auto conv_log = [&](const char* what) {
@@ -2541,7 +2595,9 @@ int main(int argc, char** argv) {
             seamSyncPages.clear();
         }
     };
-    auto save_run_now = [&]() -> bool {
+    auto save_run_now =
+        [&](game::AutosaveTrigger trig =
+                game::AutosaveTrigger::QuitOrConsole) -> bool {
         rideAutosaveArmed = false;
         const auto tFill0 = std::chrono::steady_clock::now();
         if (!fill_run_state()) return false;
@@ -2565,10 +2621,18 @@ int main(int argc, char** argv) {
                                   module_key_for(currentFloor)))
                 return false;
         }
-        return commit_run(runState);
+        const bool ok = commit_run(runState);
+        if (ok) {
+            game::run_cycle_record_saved(runCycle, trig, currentFloor, simTick);
+            giga::app::crash_log_breadcrumb("save",
+                                            game::autosave_trigger_name(trig));
+        }
+        return ok;
     };
     auto schedule_ride_autosave = [&]() {
         if (!fill_run_state()) return;
+        (void)game::run_cycle_request_autosave(
+            runCycle, game::AutosaveTrigger::LiftArrival, currentFloor, simTick);
         rideAutosaveSnap = runState;
         rideAutosaveArmed = true;
     };
@@ -2580,8 +2644,16 @@ int main(int argc, char** argv) {
         if (!rideAutosaveArmed) return;
         rideAutosaveArmed = false;
         flush_floor_write();
-        if (!commit_run(rideAutosaveSnap))
+        game::AutosaveRequest rcReq{};
+        (void)game::run_cycle_take_pending(runCycle, rcReq);
+        if (commit_run(rideAutosaveSnap)) {
+            game::run_cycle_record_saved(
+                runCycle, game::AutosaveTrigger::LiftArrival,
+                rideAutosaveSnap.player.floorNumber, rideAutosaveSnap.simTick);
+            giga::app::crash_log_breadcrumb("save", "lift_arrival_leave");
+        } else {
             std::fprintf(stderr, "[save] ride autosave at leave FAILED\n");
+        }
     };
     // Половина «покинуть этаж» — общая для синхронной поездки (do_ride) и
     // лифтовой машины (elevators-2x2.md): записи мира, файл этажа, AIMEM.
@@ -2635,6 +2707,29 @@ int main(int argc, char** argv) {
         refresh_floor_mobs(reg, stack.layer(nl), currentFloor, nl, simTick);
         const auto tR2 = std::chrono::steady_clock::now();
         arrivedRestored = floor_entity_half(nl, currentFloor, simTick);
+        game::PersistentAnomalyKind pKind =
+            game::PersistentAnomalyKind::SlabTrain;
+        if (!arrivedRestored && currentSpec != nullptr &&
+            floor_has_persistent_anomaly(currentSpec->kind, pKind) &&
+            pKind == game::PersistentAnomalyKind::SlabTrain) {
+            anomalyDirty.clear();
+            game::AnomalyContext actx{};
+            actx.world = &stack.layer(nl);
+            actx.reg = &reg;
+            actx.pool = &pool;
+            actx.rooms = &floorRooms;
+            actx.doors = doors.list;
+            actx.liftPortals = doors.lift;
+            actx.doorClosed = &game::door_closed;
+            actx.noise = &noiseField;
+            actx.dirtyCells = &anomalyDirty;
+            actx.layer = nl;
+            actx.simTick = simTick;
+            (void)game::slab_train_materialize(
+                actx, streamer.floor_seed_of(registry, currentFloor),
+                currentFloor, 4096u);
+            anomalyDirty.clear();
+        }
         const auto tR3 = std::chrono::steady_clock::now();
         const auto ms = [](std::chrono::steady_clock::time_point a,
                            std::chrono::steady_clock::time_point b) {
@@ -2745,6 +2840,7 @@ int main(int argc, char** argv) {
                      "+ refresh %.0f + doors+nav %.0f + upload %.0f\n",
                      currentFloor, ms(t0, t4), ms(t0, t1), ms(t1, t2),
                      ms(t2, t3), ms(t3, t4));
+        giga::app::crash_log_breadcrumb("lift", "arrive_after_ride");
         return true;
     };
     auto do_ride = [&](int target, int landHub = -1) -> bool {
@@ -2796,6 +2892,7 @@ int main(int argc, char** argv) {
         liftT0 = simTick;
         giga::app::crash_log_set_context(currentFloor, simTick, g_saveSlot,
                                          "lift");
+        giga::app::crash_log_breadcrumb("lift", "start_lift_ride");
         return true;
     };
 
@@ -2909,7 +3006,10 @@ int main(int argc, char** argv) {
         rmbHeld = false;
         reliefWanted = false;
         useItemWanted = game::kInvalidItem;
-        pendingCraftReq = CraftUiRequest{};
+        craftQueue = game::CraftRequestQueue{};
+        barterQueue = game::BarterRequestQueue{};
+        tellerQueue = game::TellerRequestQueue{};
+        anomalyDirty.clear();
         throwWanted = false;
         saveWanted = false;
         loadWanted = false;
@@ -2930,8 +3030,13 @@ int main(int argc, char** argv) {
         }
         lastCamMat = CameraMatrices{};
         if (enterPlaying) {
+            (void)game::run_cycle_start_new(runCycle, startFloor, simTick);
             menu_start_playing();
         } else {
+            (void)game::run_cycle_to_menu(runCycle);
+            char syncRunPath[1024];
+            run_save_path(syncRunPath, sizeof syncRunPath);
+            (void)game::run_cycle_sync_slot(runCycle, syncRunPath);
             shell.screen = AppScreen::Menu;
             shell.menuPage = 0;
             shell.settingsTab = nullptr;
@@ -3011,7 +3116,10 @@ int main(int argc, char** argv) {
         rmbHeld = false;
         reliefWanted = false;
         useItemWanted = game::kInvalidItem;
-        pendingCraftReq = CraftUiRequest{};
+        craftQueue = game::CraftRequestQueue{};
+        barterQueue = game::BarterRequestQueue{};
+        tellerQueue = game::TellerRequestQueue{};
+        anomalyDirty.clear();
         throwWanted = false;
         saveWanted = false;
         rideAutosaveArmed = false;
@@ -3179,6 +3287,8 @@ int main(int argc, char** argv) {
                      static_cast<std::size_t>(std::count_if(
                          g_desires.rows.begin(), g_desires.rows.end(),
                          [&](const game::Desire& d) { return pool.handle_valid(d.customer); })));
+        (void)game::run_cycle_mark_continued(runCycle, currentFloor, simTick);
+        giga::app::crash_log_breadcrumb("save", "load_run");
         if (shell.screen != AppScreen::Playing) menu_start_playing();
     };
 
@@ -3234,7 +3344,8 @@ int main(int argc, char** argv) {
                                           cells.size())) {
                 g_bakedFloorLights = game::bake_material_lights(
                     w, g_emitterField, g_emitterClusters);
-                rebuild_static_light_table(reg, layer, /*reset=*/false);
+                rebuild_static_light_table(reg, layer, /*reset=*/false,
+                                           &nav.network_field(), simTick);
                 nav.set_light_table(g_lampTable.lamps.data(), g_lampTable.lamps.size(),
                                     gpu::kGridCellSlots, g_staticTableGen);
             }
@@ -3762,6 +3873,20 @@ int main(int argc, char** argv) {
         if (loadWanted) {
             perform_load_run();
         }
+        if (!shotPath && shell.screen == AppScreen::Playing &&
+            liftRide == LiftRide::Idle && !rideAutosaveArmed &&
+            runCycle.pendingAutosave != 0u) {
+            game::AutosaveRequest rcReq{};
+            if (game::run_cycle_take_pending(runCycle, rcReq)) {
+                if (save_run_now(rcReq.trigger)) {
+                    std::fprintf(stderr,
+                                 "[save] autosave (%s): floor %d tick %llu\n",
+                                 game::autosave_trigger_name(rcReq.trigger),
+                                 rcReq.floor,
+                                 static_cast<unsigned long long>(rcReq.tick));
+                }
+            }
+        }
 
         // Переход — здесь, в начале кадра, а не в колбэке консоли: посреди отрисовки слой и камера заданы
         if (pendingTeleport != game::ConsoleContext::kNoRequest) {
@@ -3949,7 +4074,16 @@ int main(int argc, char** argv) {
                  std::future_status::ready)) {
             rideAutosaveArmed = false;
             flush_floor_write(); // мгновенно: хвост сел; отказ печатается
+            game::AutosaveRequest rcReq{};
+            (void)game::run_cycle_take_pending(runCycle, rcReq);
             const bool ok = commit_run(rideAutosaveSnap);
+            if (ok) {
+                game::run_cycle_record_saved(
+                    runCycle, game::AutosaveTrigger::LiftArrival,
+                    rideAutosaveSnap.player.floorNumber,
+                    rideAutosaveSnap.simTick);
+                giga::app::crash_log_breadcrumb("save", "lift_arrival");
+            }
             std::fprintf(stderr,
                          "[save] ride autosave: run.sav %s (deferred, "
                          "departed floor's tail landed)\n",
@@ -4010,6 +4144,7 @@ int main(int argc, char** argv) {
         if (frameDt > 0.1f) frameDt = 0.1f; // clamp after a stall
 
         refresh_console_ctx();
+        {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             hud.process_event(e);
@@ -4084,6 +4219,7 @@ int main(int argc, char** argv) {
                 if (input.mouselook() || !ImGui::GetIO().WantCaptureMouse)
                     input.handle_event(e);
             }
+        }
         }
 
         if (execScript != nullptr && *execScript && shell.playing() &&
@@ -4340,7 +4476,7 @@ int main(int argc, char** argv) {
                     giga::camera_eyes(reg, eyes, giga::kMaxPresenceCenters);
                 giga::presence_set_centers(eyes, nEyes);
             }
-            game::lamp_levels_step(reg, activeLayer, g_lampTable);
+            game::lamp_levels_step(reg, activeLayer, g_lampTable, &nav.network_field(), simTick);
             int guard = 0;
             const auto profTickT0 = prof_now();
             while (simAccum >= kSimDt && guard++ < 8) {
@@ -4427,6 +4563,8 @@ int main(int argc, char** argv) {
                         cam.pitch = 0.0f;
                         if (auto* ctl = reg.try_get<Controller>(player)) {
                             ctl->fly = false;
+                            ctl->yaw = cam.yaw;
+                            ctl->pitch = cam.pitch;
                             // Always walk forward while out of unarmed reach
                             // (~1.9 m). wishDir.x is camera-local forward.
                             if (bestD2 > 1.2f * 1.2f)
@@ -4467,8 +4605,11 @@ int main(int argc, char** argv) {
                         ccam.yaw = std::atan2(cdy, cdx);
                         ccam.pitch = std::atan2(
                             cdz, std::sqrt(cdx * cdx + cdy * cdy));
-                        if (auto* ctl = reg.try_get<Controller>(player))
+                        if (auto* ctl = reg.try_get<Controller>(player)) {
+                            ctl->yaw = ccam.yaw;
+                            ctl->pitch = ccam.pitch;
                             ctl->wishDir = vec3{0.0f, 0.0f, 0.0f};
+                        }
                     } else {
                         Entity bestMob = entt::null;
                         float bestD2 = 1.0e12f;
@@ -4498,6 +4639,8 @@ int main(int argc, char** argv) {
                             if (auto* ctl =
                                     reg.try_get<Controller>(player)) {
                                 ctl->fly = false;
+                                ctl->yaw = cam.yaw;
+                                ctl->pitch = cam.pitch;
                                 if (bestD2 > 1.5f * 1.5f)
                                     ctl->wishDir = {1.0f, 0.0f, 0.0f};
                             }
@@ -4845,7 +4988,13 @@ int main(int argc, char** argv) {
                             samosbor,
                             streamer.floor_seed_of(registry, currentFloor),
                             currentFloor, simTick, simTick + 1ull);
-                    if (tr_.cycleEnded) ++samosborCycles;
+                    if (tr_.cycleEnded) {
+                        ++samosborCycles;
+                        if (!shotPath)
+                            (void)game::run_cycle_request_autosave(
+                                runCycle, game::AutosaveTrigger::ShiftOrSleep,
+                                currentFloor, simTick);
+                    }
                     if (tr_.warningBegan || tr_.activeBegan || tr_.activeEnded ||
                         tr_.cycleEnded) {
                         std::fprintf(stderr,
@@ -4940,6 +5089,42 @@ int main(int argc, char** argv) {
                         }
                         samosborDamage = static_cast<std::int16_t>(
                             samosborDamage + sctx.observedDmg);
+                    }
+                }
+                {
+                    game::PersistentAnomalyKind pKind =
+                        game::PersistentAnomalyKind::SlabTrain;
+                    if (currentSpec != nullptr && activeLayer != kInvalidLayer &&
+                        floor_has_persistent_anomaly(currentSpec->kind, pKind)) {
+                        anomalyDirty.clear();
+                        game::AnomalyContext actx{};
+                        actx.world = &activeWorld;
+                        actx.reg = &reg;
+                        actx.pool = &pool;
+                        actx.rooms = &floorRooms;
+                        actx.doors = doors.list;
+                        actx.liftPortals = doors.lift;
+                        actx.doorClosed = &game::door_closed;
+                        actx.noise = &noiseField;
+                        actx.dirtyCells = &anomalyDirty;
+                        actx.layer = activeLayer;
+                        actx.simTick = simTick;
+                        (void)game::anomaly_run_persistent(
+                            actx, pKind,
+                            streamer.floor_seed_of(registry, currentFloor),
+                            currentFloor, game::kSlabTrainDefaultAtomBudget);
+                        if (!anomalyDirty.empty()) {
+                            std::sort(anomalyDirty.begin(), anomalyDirty.end());
+                            anomalyDirty.erase(
+                                std::unique(anomalyDirty.begin(),
+                                            anomalyDirty.end()),
+                                anomalyDirty.end());
+                            geometry_changed(
+                                game::GeomWriter::Samosbor, activeLayer,
+                                anomalyDirty,
+                                static_cast<std::uint32_t>(simTick));
+                            anomalyDirty.clear();
+                        }
                     }
                 }
                 if (reg.valid(player)) {
@@ -5892,7 +6077,7 @@ int main(int argc, char** argv) {
                                 game::lamp_light_at(g_lampTable.lamps[near], keepLevel, under) * 100.0f;
                             g_lampTable.level[near] = 0.0f;
                             (void)game::body_answer(condView.body, la, player, game::kInvalidItem, dark);
-                            game::lamp_levels_step(reg, activeLayer, g_lampTable);
+                            game::lamp_levels_step(reg, activeLayer, g_lampTable, &nav.network_field(), simTick);
                             (void)game::body_answer(condView.body, la, player, game::kInvalidItem, back);
                             ptr.pos = keepPos;
                             std::fprintf(stderr,
@@ -5921,9 +6106,9 @@ int main(int argc, char** argv) {
                             const game::Inventory keepInv = inv;
                             const game::Equipped keepEq = eq;
                             const vec3 keepLook = look.dir, keepMate = mtr.pos;
-                            const vec3 me = reg.get<Transform>(player).pos;
+                            const vec3 torchMe = reg.get<Transform>(player).pos;
                             const AABB* pbox = reg.try_get<const AABB>(player);
-                            const vec3 eye = pbox ? game::body_eye(me, pbox->half, gfH) : me;
+                            const vec3 eye = pbox ? game::body_eye(torchMe, pbox->half, gfH) : torchMe;
                             const int tanAxes[2] = {gfH.tanA, gfH.tanB};
                             vec3 dir{0.0f, 0.0f, 0.0f};
                             for (int k = 0; k < 4 && dir.x == 0.0f && dir.y == 0.0f && dir.z == 0.0f; ++k) {
@@ -5939,7 +6124,7 @@ int main(int argc, char** argv) {
                                 inv.slots[slot] = game::ItemSlot{torch, 1};
                                 const bool held = game::equip_hand(inv, eq, static_cast<std::uint8_t>(slot), true);
                                 eq.off = 0;
-                                mtr.pos = wrap_pos(me + dir * 3.0f, kWorldExtent);
+                                mtr.pos = wrap_pos(torchMe + dir * 3.0f, kWorldExtent);
                                 look.dir = dir;
                                 std::int32_t dark = 0, lit = 0, off = 0, away = 0, self = 0;
                                 const std::size_t handsBefore = g_lampTable.hands.size();
@@ -6399,6 +6584,13 @@ int main(int argc, char** argv) {
                         std::fprintf(stderr, "[deed] прервано\n");
                     } else {
                         std::fprintf(stderr, "[deed] свершилось\n");
+                        if (!shotPath && da != nullptr &&
+                            game::act_slot(*da, game::ActSlot::Body).action ==
+                                game::kVerbAction[game::kVerbSleep]) {
+                            (void)game::run_cycle_request_autosave(
+                                runCycle, game::AutosaveTrigger::ShiftOrSleep,
+                                currentFloor, simTick);
+                        }
                     }
                     deedBody = entt::null;
                 }
@@ -6540,12 +6732,13 @@ int main(int argc, char** argv) {
                         }
                         const double n = bodies ? static_cast<double>(bodies) : 1.0;
                         char attrRow[160];
-                        int at = 0;
-                        for (std::size_t a = 0; a < game::kAttrCount && at >= 0 &&
-                                                at < static_cast<int>(sizeof(attrRow));
+                        int attrAt = 0;
+                        for (std::size_t a = 0; a < game::kAttrCount && attrAt >= 0 &&
+                                                attrAt < static_cast<int>(sizeof(attrRow));
                              ++a)
-                            at += std::snprintf(attrRow + at, sizeof(attrRow) - static_cast<std::size_t>(at),
-                                                " %s %.2f", game::kAttrTag[a], attrSum[a] / n);
+                            attrAt += std::snprintf(attrRow + attrAt,
+                                                    sizeof(attrRow) - static_cast<std::size_t>(attrAt),
+                                                    " %s %.2f", game::kAttrTag[a], attrSum[a] / n);
                         std::fprintf(stderr,
                                      "[лист] tick=%llu этаж=%d тел %u |%s | HP %.1f пси %.1f "
                                      "ноша %.1f кг сила тела %.3f\n",
@@ -7474,15 +7667,42 @@ int main(int argc, char** argv) {
                                      door, said[0] ? ", итог " : "", said);
                         if (step.chosen) {
                             convUi.sel = 0;
-                            if (step.shell == game::ConvShell::Barter) {
-                                lootEntity = convEntity;
-                                lootIsCorpse = false;
-                                lootIsBarter = true;
-                                barterOffer = game::BarterOffer{};
-                                shell.window = UiWindow::Inventory;
-                            } else if (convState.node == game::kNoDialogue) {
-                                shell.close_window();
-                                sync_mouse_capture(shell.playing() && !showConsole);
+                            switch (step.shell) {
+                                case game::ConvShell::Barter:
+                                    lootEntity = convEntity;
+                                    lootIsCorpse = false;
+                                    lootIsBarter = true;
+                                    barterOffer = game::BarterOffer{};
+                                    shell.window = UiWindow::Inventory;
+                                    break;
+                                case game::ConvShell::Crate:
+                                    lootEntity = convEntity;
+                                    lootIsCorpse =
+                                        reg.valid(convEntity) &&
+                                        reg.all_of<game::Corpse>(convEntity);
+                                    lootIsBarter = false;
+                                    shell.window = UiWindow::Inventory;
+                                    sync_mouse_capture(false);
+                                    break;
+                                case game::ConvShell::Elevator:
+                                    shell.window = UiWindow::Elevator;
+                                    sync_mouse_capture(false);
+                                    break;
+                                case game::ConvShell::Teller:
+                                    tellerEntity = convEntity;
+                                    shell.window = UiWindow::Teller;
+                                    sync_mouse_capture(false);
+                                    break;
+                                case game::ConvShell::Craft:
+                                    shell.window = UiWindow::Craft;
+                                    sync_mouse_capture(false);
+                                    break;
+                                case game::ConvShell::None:
+                                    if (convState.node == game::kNoDialogue) {
+                                        shell.close_window();
+                                        sync_mouse_capture(shell.playing() && !showConsole);
+                                    }
+                                    break;
                             }
                             conv_log("узел");
                         }
@@ -7543,72 +7763,136 @@ int main(int argc, char** argv) {
                         }
                     }
                 }
-                if (pendingCraftReq.kind != CraftUiRequest::Kind::None) {
-                    const CraftUiRequest creq = pendingCraftReq;
-                    pendingCraftReq = CraftUiRequest{};
-                    const auto* nrC = reg.valid(player)
-                                          ? reg.try_get<game::NpcRef>(player)
-                                          : nullptr;
-                    if (nrC != nullptr && pool.valid(nrC->id)) {
-                        const game::InteractId bench = craft_station_under_aim();
-                        game::Inventory& cinv = pool.inventory(nrC->id);
-                        if (creq.kind == CraftUiRequest::Kind::Craft) {
-                            const game::ItemId id = game::item_of_row(creq.recipeId);
-                            if (game::item_valid(id)) {
-                                const char* itemName = game::item_name(id);
-                                const char* stName = bench == game::kNoInteract
-                                                         ? "Голыми руками"
-                                                         : game::interact_def(bench).prompt;
-                                for (std::uint8_t q = 0; q < creq.count; ++q) {
-                                    const game::CraftResult res =
-                                        game::craft_item(crafting, cinv, id, bench);
-                                    std::fprintf(stderr,
-                                                 "[крафт] сборка %s у «%s»: %s, списано %u\n",
-                                                 itemName, stName,
-                                                 game::craft_fail_text(res.fail), res.spent);
-                                    if (res.fail == game::CraftFail::None) {
-                                        ++crafted;
-                                        game::sync_armour(reg, pool, player);
-                                    } else {
-                                        break;
-                                    }
-                                }
+                if (craftQueue.count > 0u || barterQueue.count > 0u ||
+                    tellerQueue.count > 0u) {
+                    game::CraftOutcome econCraftOut[game::kCraftQueueCap]{};
+                    game::BarterOutcome econBarterOut[game::kBarterQueueCap]{};
+                    game::TellerOutcome econTellerOut[game::kTellerQueueCap]{};
+                    const game::EconomyDrainCounts econDone =
+                        game::economy_drain_queues(
+                            &craftQueue, &crafting, &barterQueue, &tellerQueue,
+                            pool, &reg, &bus, simTick, econCraftOut,
+                            static_cast<std::uint32_t>(game::kCraftQueueCap),
+                            econBarterOut,
+                            static_cast<std::uint32_t>(game::kBarterQueueCap),
+                            econTellerOut,
+                            static_cast<std::uint32_t>(game::kTellerQueueCap));
+                    for (std::uint32_t ci = 0; ci < econDone.craft; ++ci) {
+                        const game::CraftOutcome& co = econCraftOut[ci];
+                        if (co.kind == game::CraftReqKind::Craft) {
+                            const char* itemName = game::item_valid(co.item)
+                                                       ? game::item_name(co.item)
+                                                       : "?";
+                            std::fprintf(stderr,
+                                         "[крафт] сборка %s x%u: %s, списано %u\n",
+                                         itemName,
+                                         static_cast<unsigned>(co.doneCount),
+                                         game::craft_fail_text(co.fail),
+                                         co.spentOrYield);
+                            if (co.ok != 0u) {
+                                crafted += co.doneCount;
+                                if (reg.valid(co.actor))
+                                    game::sync_armour(reg, pool, co.actor);
                             }
-                        } else if (creq.kind == CraftUiRequest::Kind::Disassemble &&
-                                   creq.slot < game::kInvSlots) {
-                            const game::Equipped* ceq = reg.try_get<game::Equipped>(player);
-                            const bool isEquipped =
-                                ceq && (creq.slot == ceq->handL ||
-                                        creq.slot == ceq->armor ||
-                                        creq.slot == ceq->handR);
-                            const game::ItemId scrapItem = cinv.slots[creq.slot].item;
-                            if (!isEquipped && game::item_valid(scrapItem)) {
-                                const game::DisassembleResult dres = game::craft_disassemble(
-                                    crafting, cinv, static_cast<int>(creq.slot), bench,
-                                    static_cast<std::uint32_t>(simTick));
-                                char axes[160] = "";
-                                int at = 0;
-                                for (std::size_t i = 0; i < game::kCraftMaterials; ++i)
-                                    if (dres.yield[i] != 0 && at >= 0 &&
-                                        static_cast<std::size_t>(at) < sizeof axes)
-                                        at += std::snprintf(
-                                            axes + at,
-                                            sizeof axes - static_cast<std::size_t>(at),
-                                            " %s+%u", game::kCraftAxisIds[i], dres.yield[i]);
-                                const char* stName = bench == game::kNoInteract
-                                                         ? "Голыми руками"
-                                                         : game::interact_def(bench).prompt;
-                                std::fprintf(stderr,
-                                             "[крафт] разбор %s (%d ₽) у «%s»: %s, выход %u:%s\n",
-                                             game::item_name(scrapItem),
-                                             game::item_def(scrapItem).value,
-                                             stName, game::craft_fail_text(dres.fail),
-                                             dres.total, axes);
-                                if (dres.fail == game::CraftFail::None) {
-                                    ++scrapped;
-                                    game::sync_armour(reg, pool, player);
-                                }
+                        } else if (co.kind == game::CraftReqKind::Disassemble) {
+                            char axes[160] = "";
+                            int axesAt = 0;
+                            for (std::size_t ai = 0; ai < game::kCraftMaterials; ++ai)
+                                if (co.yield[ai] != 0 && axesAt >= 0 &&
+                                    static_cast<std::size_t>(axesAt) < sizeof axes)
+                                    axesAt += std::snprintf(
+                                        axes + axesAt,
+                                        sizeof axes - static_cast<std::size_t>(axesAt),
+                                        " %s+%u", game::kCraftAxisIds[ai],
+                                        co.yield[ai]);
+                            std::fprintf(
+                                stderr,
+                                "[крафт] разбор %s: %s, выход %u:%s\n",
+                                game::item_valid(co.item) ? game::item_name(co.item) : "?",
+                                game::craft_fail_text(co.fail), co.spentOrYield, axes);
+                            if (co.ok != 0u) {
+                                scrapped += co.doneCount;
+                                if (reg.valid(co.actor))
+                                    game::sync_armour(reg, pool, co.actor);
                             }
+                        } else if (co.kind == game::CraftReqKind::Repair) {
+                            char repLine[128];
+                            if (co.ok != 0u) {
+                                const char* iname = game::item_valid(co.item)
+                                                        ? game::item_name(co.item)
+                                                        : "?";
+                                std::snprintf(repLine, sizeof repLine,
+                                              "repair: %s %u -> %u (cost %u)",
+                                              iname, co.chargeBefore, co.chargeMax,
+                                              co.spentOrYield);
+                                std::snprintf(deedNote, sizeof deedNote,
+                                              "Починено: %s (%u -> %u)",
+                                              iname, co.chargeBefore, co.chargeMax);
+                                if (reg.valid(co.actor))
+                                    game::sync_armour(reg, pool, co.actor);
+                            } else {
+                                std::snprintf(repLine, sizeof repLine, "repair: %s",
+                                              game::craft_fail_text(co.fail));
+                                std::snprintf(deedNote, sizeof deedNote,
+                                              "Ремонт отклонён: %s",
+                                              game::craft_fail_text(co.fail));
+                            }
+                            deedNoteAt = simTick;
+                            consoleLog.push_back(repLine);
+                            std::fprintf(stderr, "[крафт] %s\n", repLine);
+                        }
+                    }
+                    for (std::uint32_t bi = 0; bi < econDone.barter; ++bi) {
+                        const game::BarterOutcome& bo = econBarterOut[bi];
+                        char whoBuf[128] = "?";
+                        if (pool.valid(bo.theirId))
+                            npc_title(pool, bo.theirId, whoBuf, sizeof whoBuf);
+                        const bool noSpace =
+                            !bo.preview.ok && bo.preview.anyMarked && bo.preview.cash <= 0;
+                        std::fprintf(
+                            stderr,
+                            "[торг] t=%llu %s | взять %lld дать %lld, "
+                            "в счёт долга %lld | %s\n",
+                            static_cast<unsigned long long>(simTick), whoBuf,
+                            static_cast<long long>(bo.preview.takeCost),
+                            static_cast<long long>(bo.preview.givePay),
+                            static_cast<long long>(bo.preview.creditUsed),
+                            bo.preview.ok            ? "подписана"
+                            : !bo.preview.anyMarked  ? "отказ: весы пусты"
+                            : noSpace                ? "отказ: нет места в сумке"
+                                                     : "отказ: не хватает");
+                        if (bo.preview.ok) {
+                            if (pool.valid(bo.ownId) && pool.valid(bo.theirId))
+                                game::desire_settle(g_desires,
+                                                    pool.handle(bo.theirId),
+                                                    pool.handle(bo.ownId),
+                                                    bo.preview.creditUsed);
+                            if (bo.actor == player) barterOffer = game::BarterOffer{};
+                            if (reg.valid(bo.actor))
+                                game::sync_armour(reg, pool, bo.actor);
+                            if (reg.valid(bo.partner))
+                                game::sync_armour(reg, pool, bo.partner);
+                        } else if (noSpace) {
+                            std::snprintf(deedNote, sizeof deedNote,
+                                          "Сделка не прошла: нет места в сумке");
+                            deedNoteAt = simTick;
+                        }
+                    }
+                    for (std::uint32_t ti = 0; ti < econDone.teller; ++ti) {
+                        const game::TellerOutcome& to = econTellerOut[ti];
+                        if (to.kind == game::TellerReqKind::DepositAll) {
+                            if (to.moved > 0)
+                                std::snprintf(deedNote, sizeof deedNote,
+                                              "Принято на счёт: %d руб.", to.moved);
+                            deedNoteAt = simTick;
+                        } else if (to.kind == game::TellerReqKind::Withdraw) {
+                            if (to.moved > 0)
+                                std::snprintf(deedNote, sizeof deedNote,
+                                              "Выдано наличкой: %d руб.", to.moved);
+                            else
+                                std::snprintf(deedNote, sizeof deedNote,
+                                              "Выдавать нечего либо некуда.");
+                            deedNoteAt = simTick;
                         }
                     }
                 }
@@ -7888,7 +8172,7 @@ int main(int argc, char** argv) {
                                                      &activeWorld.gravity());
                 runPaidVisits += encumbrance.running;
                 needs = game::needs_step(reg, pool, activeLayer, kSimDt,
-                                         &aiMem, simNow, &bus, simTick,
+                                         &bus, simTick,
                                          &stack.layer(activeLayer),
                                          &excretedCells);
                 prof_add(kProfNeeds, profNeedsT0);
@@ -7986,6 +8270,9 @@ int main(int argc, char** argv) {
                 if (!reg.valid(player) || !reg.all_of<CameraTag>(player)) {
                     ++playerDeaths;
                     player = entt::null;
+                    rideAutosaveArmed = false;
+                    (void)game::run_cycle_on_death(runCycle, simTick);
+                    giga::app::crash_log_breadcrumb("run", "player_death");
                     soak_log("[soak] EVENT run-over: тело камеры погибло на слое %u, "
                              "%s (это НЕ краш)\n",
                              static_cast<unsigned>(activeLayer),
@@ -8344,17 +8631,17 @@ int main(int argc, char** argv) {
                             carried, slots, game::kInvSlots,
                             game::economy_band(currentFloor));
                 if (reg.valid(player)) {
-                    if (const auto* nr = reg.try_get<game::NpcRef>(player)) {
-                        if (pool.valid(nr->id)) {
+                    if (const auto* nrW = reg.try_get<game::NpcRef>(player)) {
+                        if (pool.valid(nrW->id)) {
                             const std::uint32_t heldG =
-                                game::inventory_mass_g(pool.inventory(nr->id));
+                                game::inventory_mass_g(pool.inventory(nrW->id));
                             const game::RpgStats rs =
                                 reg.all_of<game::RpgStats>(player)
                                     ? reg.get<game::RpgStats>(player)
                                     : game::RpgStats{};
                             const std::uint32_t capG = game::carry_capacity_g(rs);
-                            const game::EncumbranceEffect& ee =
-                                encumbrance.playerEffect;
+                            const game::EncumbranceEffect ee =
+                                game::encumbrance_of(heldG, capG);
                             ImGui::Text(
                                 "weight %.1f / %.0f kg (64 + 4 x STR %u) | "
                                 "pace x%.2f | noise x%.2f%s",
@@ -8855,50 +9142,17 @@ int main(int argc, char** argv) {
                     }
                     case InvUiRequest::Kind::Commit: {
                         if (!lootIsBarter || !npcInv) break;
-                        char lots[2][256] = {};
-                        for (int sdi = 0; sdi < 2; ++sdi) {
-                            const game::BarterSide sd = static_cast<game::BarterSide>(sdi);
-                            const game::Inventory& inv = sdi == 0 ? pinv : *npcInv;
-                            const game::Equipped* invEq = sdi == 0 ? &peq : npcEq;
-                            int at = 0;
-                            for (int i = 0; i < game::kInvSlots; ++i) {
-                                const std::uint16_t n =
-                                    game::barter_offered(barterOffer, sd, inv, invEq, i);
-                                if (n == 0 || at < 0 || at >= 200) continue;
-                                at += std::snprintf(lots[sdi] + at, sizeof lots[sdi] - at,
-                                                    "%s%s×%u", at ? ", " : "",
-                                                    game::item_name(inv.slots[i].item), n);
-                            }
-                        }
-                        const game::BarterPreview done = game::barter_commit(
-                            pinv, &peq, *npcInv, npcEq, barterOffer, bterms, barterCredit);
-                        char who[128];
-                        npc_title(pool, convNpc, who, sizeof who);
-                        std::fprintf(
-                            stderr,
-                            "[торг] t=%llu %s | взял: %s | дал: %s | взять %lld дать %lld, "
-                            "в счёт долга %lld из %lld | %s\n",
-                            static_cast<unsigned long long>(simTick), who,
-                            lots[1][0] ? lots[1] : "—", lots[0][0] ? lots[0] : "—",
-                            static_cast<long long>(done.takeCost),
-                            static_cast<long long>(done.givePay),
-                            static_cast<long long>(done.creditUsed),
-                            static_cast<long long>(barterCredit),
-                            done.ok                 ? "подписана"
-                            : !done.anyMarked       ? "отказ: весы пусты"
-                            : bpv.ok                ? "отказ: нет места в сумке"
-                                                    : "отказ: не хватает");
-                        if (done.ok) {
-                            game::desire_settle(g_desires, pool.handle(convNpc), barterMe,
-                                                done.creditUsed);
-                            barterOffer = game::BarterOffer{};
-                            game::sync_armour(reg, pool, player);
-                            game::sync_armour(reg, pool, lootEntity);
-                        } else if (bpv.ok) {
-                            std::snprintf(deedNote, sizeof deedNote,
-                                          "Сделка не прошла: нет места в сумке");
-                            deedNoteAt = simTick;
-                        }
+                        game::BarterRequest breq{};
+                        breq.offer = barterOffer;
+                        breq.credit = barterCredit;
+                        breq.pos = reg.get<Transform>(player).pos;
+                        breq.actor = player;
+                        breq.partner = lootEntity;
+                        breq.ownId = nrInv->id;
+                        breq.theirId = convNpc;
+                        breq.terms = bterms;
+                        breq.useCustomTerms = 1u;
+                        (void)game::barter_request_push(barterQueue, breq);
                         break;
                     }
                     case InvUiRequest::Kind::Take: {
@@ -8966,31 +9220,14 @@ int main(int argc, char** argv) {
                         break;
                     }
                     case InvUiRequest::Kind::Repair: {
-                        const game::RepairResult rr = game::craft_repair_item(
-                            crafting, pinv, r.slot, craft_station_under_aim());
-                        char line[128];
-                        if (rr.ok) {
-                            std::snprintf(line, sizeof line,
-                                          "repair: %s %u -> %u (cost %u)",
-                                          game::item_name(pinv.slots[r.slot].item),
-                                          rr.chargeBefore, rr.chargeMax, rr.costTotal);
-                            std::snprintf(deedNote, sizeof deedNote,
-                                          "Починено: %s (%u -> %u)",
-                                          game::item_name(pinv.slots[r.slot].item),
-                                          rr.chargeBefore, rr.chargeMax);
-                        } else {
-                            std::snprintf(line, sizeof line, "repair: %s",
-                                          game::craft_fail_text(rr.fail));
-                            std::snprintf(deedNote, sizeof deedNote,
-                                          "Ремонт отклонён: %s",
-                                          game::craft_fail_text(rr.fail));
-                        }
-                        deedNoteAt = simTick;
-                        consoleLog.push_back(line);
-                        std::fprintf(stderr, "[крафт] %s\n", line);
-                        // Починенная решённая броня держит больше — резисты
-                        // масштабируются состоянием ([combat.cpp] sync_armour).
-                        if (rr.ok) game::sync_armour(reg, pool, player);
+                        game::CraftRequest creq{};
+                        creq.kind = game::CraftReqKind::Repair;
+                        creq.actor = player;
+                        creq.actorId = nrInv->id;
+                        creq.pos = reg.get<Transform>(player).pos;
+                        creq.slot = static_cast<std::int16_t>(r.slot);
+                        creq.station = craft_station_under_aim();
+                        (void)game::craft_request_push(craftQueue, creq);
                         break;
                     }
                     case InvUiRequest::Kind::Use:
@@ -9025,9 +9262,22 @@ int main(int argc, char** argv) {
                     const game::Equipped* ceq = reg.try_get<game::Equipped>(player);
                     const CraftUiRequest crq = draw_crafting_window_ui(
                         &craftOpen, crafting, pool.inventory(nrk->id), ceq, bench);
-                    if (crq.kind != CraftUiRequest::Kind::None &&
-                        pendingCraftReq.kind == CraftUiRequest::Kind::None) {
-                        pendingCraftReq = crq;
+                    if (crq.kind != CraftUiRequest::Kind::None) {
+                        game::CraftRequest creq{};
+                        creq.actor = player;
+                        creq.actorId = nrk->id;
+                        creq.pos = reg.get<Transform>(player).pos;
+                        creq.station = bench;
+                        if (crq.kind == CraftUiRequest::Kind::Craft) {
+                            creq.kind = game::CraftReqKind::Craft;
+                            creq.item = game::item_of_row(crq.recipeId);
+                            creq.count = crq.count;
+                        } else if (crq.kind == CraftUiRequest::Kind::Disassemble) {
+                            creq.kind = game::CraftReqKind::Disassemble;
+                            creq.slot = static_cast<std::int16_t>(crq.slot);
+                            creq.count = 1u;
+                        }
+                        (void)game::craft_request_push(craftQueue, creq);
                     }
                     if (!craftOpen) {
                         shell.close_window();
@@ -9182,22 +9432,21 @@ int main(int argc, char** argv) {
                     account, cash,
                     ia != nullptr ? game::interact_def(ia->row).prompt : "");
                 if (br.depositAll) {
-                    const std::int32_t in = game::teller_deposit_cash(binv, account);
-                    if (in > 0)
-                        std::snprintf(deedNote, sizeof deedNote,
-                                      "Принято на счёт: %d руб.", in);
-                    deedNoteAt = simTick;
+                    game::TellerRequest treq{};
+                    treq.kind = game::TellerReqKind::DepositAll;
+                    treq.actor = player;
+                    treq.npcId = nrb->id;
+                    treq.pos = reg.get<Transform>(player).pos;
+                    (void)game::teller_request_push(tellerQueue, treq);
                 }
                 if (br.withdraw) {
-                    const std::int32_t out =
-                        game::teller_withdraw_cash(binv, account, br.withdrawAmount);
-                    if (out > 0)
-                        std::snprintf(deedNote, sizeof deedNote,
-                                      "Выдано наличкой: %d руб.", out);
-                    else
-                        std::snprintf(deedNote, sizeof deedNote,
-                                      "Выдавать нечего либо некуда.");
-                    deedNoteAt = simTick;
+                    game::TellerRequest treq{};
+                    treq.kind = game::TellerReqKind::Withdraw;
+                    treq.actor = player;
+                    treq.npcId = nrb->id;
+                    treq.pos = reg.get<Transform>(player).pos;
+                    treq.amount = br.withdrawAmount;
+                    (void)game::teller_request_push(tellerQueue, treq);
                 }
                 if (br.close) {
                     tellerEntity = entt::null;
@@ -9315,7 +9564,12 @@ int main(int argc, char** argv) {
                 ImGui::Separator();
                 bool any = false;
                 for (int s = 1; s <= kMaxSaveSlots; ++s) {
-                    if (!slot_occupied(s)) continue;
+                    std::error_code bakEc;
+                    const bool hasBak = std::filesystem::is_regular_file(
+                        giga::app::fs_path_from_utf8(
+                            giga::app::app_paths().run_save(s) + ".bak"),
+                        bakEc);
+                    if (!slot_occupied(s) && !hasBak) continue;
                     any = true;
                     char label[32];
                     std::snprintf(label, sizeof label, "Слот %d", s);
@@ -10157,75 +10411,15 @@ int main(int argc, char** argv) {
                     }
                 }
                 if (shotRideDone < shotRide && shotFramesSeen % 420 == 0) {
-                    // One floor down every ~7 s: long enough for the async nav bake
-                    // (measured 2.5 s + 2.4 s) to finish before the next ride.
                     game::NpcId pid = reg.valid(player)
                                           ? reg.get<game::NpcRef>(player).id
                                           : game::kInvalidNpc;
-                    land_armed_autosave();
-                    {
-                        const LayerId leaveLayer =
-                            reg.valid(player) ? reg.get<Transform>(player).layer
-                                              : static_cast<LayerId>(0);
-                        sync_seam(leaveLayer, false);
-                        game::FloorEntityState leaveEnts;
-                        game::gather_floor_entities(reg, leaveLayer,
-                                                    currentFloor, leaveEnts,
-                                                    &floorRooms);
-                        write_floor_file_async(stack.layer(leaveLayer),
-                                               currentFloor,
-                                               std::move(leaveEnts),
-                                               module_key_for(currentFloor));
-                    }
+                    leave_current_floor();
                     game::RideResult r = streamer.travel(
                         stack, registry, reg, pool, player, currentFloor, -1,
                         game::kArrivalCoord, pid);
-                    if (r.moved) {
-                        player = r.player;
-                        currentFloor = r.floor;
-                        game::record_floor(ledger, currentFloor);
-                        currentSpec = spec_for_floor(currentFloor);
-                        game::samosbor_sync_floor(
-                            samosbor,
-                            streamer.floor_seed_of(registry, currentFloor),
-                            currentFloor, simTick);
+                    if (arrive_after_ride(r, -1) && reg.valid(player))
                         aim_player(reg, player);
-                        LayerId nl = reg.get<Transform>(player).layer;
-                        activeLayer = nl;
-                        diffusion_driver_on_floor_built(diffusionDriver,
-                                                        stack.layer(nl), nl);
-                        game::rooms_declare(
-                            floorRooms, currentFloor,
-                            *spec_for_floor(currentFloor),
-                            streamer.floor_seed_of(registry, currentFloor));
-                        game::rooms_bake_anchors(floorRooms, stack.layer(nl));
-                        refresh_floor_mobs(reg, stack.layer(nl), currentFloor, nl, simTick);
-                        arrivedRestored = floor_entity_half(nl, currentFloor, simTick);
-                        game::rooms_supply_rebuild(floorRooms, reg, nl);
-                        report_floor_places(reg, floorRooms, nl, currentFloor);
-                        game::floor_declare_doors(doors, floorRooms, currentFloor,
-                           *spec_for_floor(currentFloor),
-                           streamer.floor_seed_of(registry, currentFloor));
-                        if (!arrivedRestored) dress_lift_portals(nl);
-                        begin_floor_nav(stack.layer(nl), currentFloor, nav, &floorRooms, &doors);
-                        voxelMirror.upload_all(stack.layer(nl));
-                        if (mirrorVerify) voxelMirror.verify(stack.layer(nl));
-                        // Same transition autosave as the keyboard path —
-                        // the deferred snapshot, not the blocking F5 save.
-                        schedule_ride_autosave();
-                        if (propPass.ready()) {
-                            merge_ecs_prop_meshes(reg, nl, propPass,
-                                  streamer.antourage_at_layer(registry, nl),
-                                  stack.layer(nl), &dripEmitters);
-                upload_wires(verletPass, streamer.antourage_at_layer(registry, nl));
-                upload_cloths(verletPass, streamer.antourage_at_layer(registry, nl));
-                        }
-                        rumourLine[0] = 0;
-                        rumourAt = 0;
-                        game::noise_clear(noiseField);
-        audioSys.stop_spatial();
-                        game::place_body_safely(reg, stack.layer(nl), player);
-                    }
                     ++shotRideDone;
                 }
                 if (shotFramesSeen == shotFrames) {
@@ -10384,6 +10578,13 @@ int main(int argc, char** argv) {
     (void)nav.take_prebuilt();
     streamer.prebuild_cancel();
     land_armed_autosave();
+    if (!shotPath && runCycle.phase == game::RunPhase::Playing &&
+        reg.valid(player) && liftRide == LiftRide::Idle &&
+        game::run_cycle_request_autosave(
+            runCycle, game::AutosaveTrigger::QuitOrConsole, currentFloor,
+            simTick)) {
+        (void)save_run_now(game::AutosaveTrigger::QuitOrConsole);
+    }
     flush_floor_write();
     flush_light_vis_store();
 

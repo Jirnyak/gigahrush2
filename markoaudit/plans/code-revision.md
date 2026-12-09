@@ -19,15 +19,10 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
 
 ## Р1. Ложь в коде (дёшево, первым)
 
-1. `src/world/types.h:16` («Change to 16 for 4096-voxel blocks») — живо на `origin/main`; смену
-   `kSubDim` запрещают `static_assert(kSubDim == 8` в `destruct.cpp`, `clearance.cpp`
-   и `po2_log2(kSubDim) == 3` в том же файле.
-2. `src/game/room.h:117` (`GoalsScratch` — такого типа нет) и `src/game/room.h:119` («см. шапку» —
-   шапки нет) — живо на `origin/main`.
-3. `src/game/steer_probe.h:26` — живо на `origin/main` (называет снесённую `investigate_step`).
-4. `kVerbPoses@src/game/body_pose.cpp:32-53` — живо на `origin/main`: 20 строк ПО ПОЗИЦИИ при `kVerbCount == 21`
-   (21-й глагол `kVerbFulfil = 20@src/game/verb_table.h:43` молча получает нулевую позу, `GIGA_TABLE_BY_ENUM`
-   нет; ссылка между таблицами не по имени, закон AGENTS.md).
+1. ~~`src/world/types.h:16` («Change to 16 for 4096-voxel blocks»)~~ — **ЗАКРЫТО**: комментарий снят, избыточные комментарии `src/world/{types,gravity,surface}.h` зачищены, голого `unsigned` в `src/world/` — 0.
+2. ~~`src/game/room.h:117,119` (`GoalsScratch` / «см. шапку»)~~ — **ЗАКРЫТО**: ложная ссылка `(see above)` на `room.h:21` заменена, `GoalsScratch` отсутствует.
+3. ~~`src/game/steer_probe.h:26` (называет снесённую `investigate_step`)~~ — **ЗАКРЫТО**: ложный комментарий снят (`SteerLink::Noise` жив).
+4. ~~`kVerbPoses@src/game/body_pose.cpp`~~ — **ЗАКРЫТО**: 21 строка включая `kVerbFulfil`, `GIGA_TABLE_BY_ENUM(..., kVerbCount)`, `rows_match_ids(kVerbPoses, kVerbIds)` и `static_assert(kVerbPoses[kVerbFulfil].def.armPitch != 0.0f)`, покрыто `suite_controller_pose.inl`.
 5. ~~`CANON.md` S31 (~4148) утверждает рикошет — в `src/` его нет (0 вхождений
    ricochet/рикошет/reflect). Либо поправить канон, либо ряд на фичу — к владельцу.~~ — опровергнуто
    сверкой `72d5ae9b` (`master-plans-audit-2026-12-05.md:167`): рикошет ЕСТЬ на
@@ -48,7 +43,7 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
 11. `AiMemory::forget@src/game/ai.h:279` (`src/game/ai.cpp:305`) — живо на `origin/main`: 0 вызывающих в `src/`;
     `AiMemory::live_traces@src/game/ai.h:275` (`src/game/ai.cpp:292`) — только `tests/suite_utilai.inl`.
 12. У 6 видов памяти из 8 (`MemFoe`, `MemFood`, `MemWater`, `MemRest`, `MemToilet`, `MemAlly@src/game/ai.h:144-149`) нет производителя (живы только `MemHurt@src/game/ai.cpp:481` и `MemDanger@src/game/ai.cpp:565`); ряды `kSiteIntents@src/game/ai.cpp:71-77` мертвы (читаются в `:403`).
-13. `needs_step@src/game/needs.h:144-145` (`src/game/needs.cpp:153-154`) — живо на `origin/main`: параметры `mem`, `now` передаются и не читаются.
+13. ~~`needs_step@src/game/needs.h:144-145`~~ — **ЗАКРЫТО**: мёртвые параметры `mem`, `now` удалены из `needs_step@src/game/needs_step.{h,cpp}` и всех вызовов (`main.cpp`, `suite_needs`, `suite_soak`).
 14. Ветки выбора скорости в `ai_step` (`src/game/ai.cpp:574-621`) недостижимы на `origin/main`: `owned` ставится только при
     `IntentFlee` (`:574-594`), поэтому ветка `IntentSafety` (`:620`) и `kErrandSpeed` (`:621`) недостижимы (шаг линии Б `e15e99ce` ещё не дошёл до шагов 3–5).
 15. `room_rep@src/game/room.h:137-138` — живо на `origin/main`: колонка `rep` пишется (`room.cpp:124,240`), гасится (`witness.cpp:43-46`), сохраняется (`save.cpp:869-872,958-971,1816,1957`), читателя в геймплее нет. Решение владельца: читатель или снос.
@@ -60,14 +55,11 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
 
 ## Р3. Два кода одного закона, скрытые дефекты
 
-19. Слух свидетеля и поле шума считают расстояние двумя кодами — живо на `origin/main`:
-    `src/game/witness.cpp:117-121` против `noise_distance@src/game/noise.cpp`.
+19. ~~Слух свидетеля и поле шума считают расстояние двумя кодами~~ — **ЗАКРЫТО**: единая дверь `sound_free_range_m@src/game/sound_field.{h,cpp}` для `spread_budget_m` и `witness.cpp:106` (`noise_distance` снесена).
 20. ~~Скрытый дефект: топот публикует `NpcId`, слушатели фильтруют по entt-целому~~ — **ЗАКРЫТО**
     (сверено 2026-12-06): `src/game/encumbrance.cpp:180` теперь публикует `entt::to_integral(e)`
     в согласии с `src/game/perceive.cpp:255` и `src/game/sight_probe.h:345`.
-21. Контракт 4096 акторов — два несвязанных дома на `origin/main`: `kActorContract@src/render/prop_pass.h:29`
-    и `kMobBudgetCap@src/game/mob_table.h:110`; симуляция кап рендера не знает
-    (`src/game/mob_spawn.cpp:351` «bounded by the 4096» без проверки).
+21. Контракт 4096 акторов — **ЧАСТИЧНО ЗАКРЫТО (рендер ✓)**: `static_assert(kActorContract == game::kMobBudgetCap)` в `src/render/body_instances.cpp`, громкая телеметрия переполнения `prop_pass.{h,cpp}`; остаток — явный кап в `src/game/mob_spawn.cpp:351` (Линия В).
 22. ~~Корень (`MoveLock`) не едет в сейв и не виден в углу эффектов HUD~~ — **ЗАКРЫТО**
     (сверено 2026-12-06): `effect_restore@src/game/effect.cpp:22-30` (`src/app/main.cpp:3233`)
     восстанавливает `MoveLock` из `EffectSlots` при загрузке для слотов `EffectOp::Root`, а
@@ -92,12 +84,8 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
 
 ## Р5. Приборы и храповики
 
-29. Поклеточная запись мимо тороидальной двери, прибора «пакетная / поклеточная»
-    нет — живо на `origin/main`: `src/world/destruct.cpp:622` `types_mut()[ci] = …`, `src/render/gpu_medium_pass.cpp:716`
-    `masks_mut()[ci]`; всего 10 сырых вызовов `types_mut`/`masks_mut` в 4 файлах (`destruct.cpp`, `gpu_medium_pass.cpp`, `save.cpp:1651-1652,1662-1663,1706-1707`, `main.cpp:903-904`).
-30. Шесть родов конструкций без храповика, счёт растёт (замер 2026-12-04):
-    `push_back` и родня 409 (было 323), `= -1` 102 (78), голый `unsigned` 153 (55;
-    101 из них в `main.cpp`; в остальных 14 файлах `src/app/*` сведено к **0**), heap-члены 496 (247), `map`/`string` 143 (76). Живо на `origin/main` (`tools/check_source_rules.cmake` держит только `GIGA_COMMENTS`).
+29. Поклеточная запись мимо тороидальной двери — **ЧАСТИЧНО ЗАКРЫТО (`src/world/` чист ✓)**: `settle_sub_page@src/world/destruct.cpp` переведён на `MacroGrid::set_cell` + добавлена shield-aware дверь `write_matter_bits@src/world/destruct.{h,cpp}` (`0` сырых `types_mut`/`masks_mut` в `src/world/`). **Остаток:** `gpu_medium_pass.cpp`, `save.cpp`, `main.cpp`.
+30. Шесть родов конструкций без храповика: `GIGA_COMMENTS` снижен до **`2686/3105`** строк (`2385/2625` хвостов); в `src/render/` и 14 файлах `src/app/*` (`!main.cpp`) и `src/world/` голых `unsigned` (кроме `%llu`) = **0**; в `src/app/main.cpp` вычищены все 17 `/W4 C4456` затенений.
 31. Закон приборов 7: `wired` не замечает отложку, пережившую свою причину
     (`check_wired@tools/check_wired.cmake`) — живо на `origin/main`.
 32. Закон приборов 8: `wired` считает место вызова, а не достижимость — вызов в
@@ -122,23 +110,20 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
 39. ~~Скан трёх сеялок `src/game/floor_dress.cpp` и `floor_standable@src/world/surface.cpp` спрашивают ТИП клетки~~ — **ЗАКРЫТО**
     (сверено 2026-12-06): `src/world/surface.{h,cpp}` (`is_solid_mat`, `sub_is_solid`, `cell_has_solid`, `cell_full_solid`, `surface_face_at@src/world/surface.cpp:15-133`, `floor_standable@src/world/surface.cpp:135-181`) и три сеялки `src/game/floor_dress.cpp:62,70,130,141,150,242,252,267,277` переведены на субвоксельные маски и твёрдую фазу (`MatPhase::Solid`).
 40. Смерть 13-интентного словаря (`IntentId@src/game/ai.h:29-44`) — одна сумма S13 (шаги 1–2 линии Б `aeedf7d8`, `0ce6d1ac` посажены; шаги 3–5 в работе, `e15e99ce`).
-41. Копия прибытия харнесса `--ride` в `src/app/main.cpp:9775-9844` мимо `arrive_after_ride@src/app/main.cpp:2799` — живо на `origin/main`.
-42. И3б: звук шагов из одометра (`gt->metres@src/game/body_pose.cpp:433-435`), а не своим периодом (`footstep_period_ticks@src/game/encumbrance.h:33`) — живо на `origin/main`.
-43. Контекст эффекта (противогаз не смягчает споры): у `data/effects.csv` (7 столбцов: `id,name,quantity,op,value,dur_ms,note`) нет
-    колонки контекста, хотя core-closure Б5 обещал её «с З6» — З6 закрыт. Живо на `origin/main`.
+41. ~~Копия прибытия харнесса `--ride` в `src/app/main.cpp` мимо `arrive_after_ride`~~ — **ЗАКРЫТО**: сведено к единым дверям `leave_current_floor()` + `streamer.travel(...)` + `arrive_after_ride(r, -1)`.
+42. ~~И3б: звук шагов из одометра, а не своим периодом~~ — **ЗАКРЫТО**: `footstep_period_ticks` снесён из `src/game/encumbrance.{h,cpp}`; поза ног и `NoiseSource::Footstep` сведены на единый одометр `Gait::metres` + `step_stride_m@src/game/body_const.h` (`suite_controller_pose.inl`).
+43. ~~Контекст эффекта (противогаз не смягчает споры)~~ — **ЗАКРЫТО**: `data/conditions.csv` (`no_gasmask`, `no_chem_gear`, `wearing_gasmask`), `data/effects.csv` (`spore_haze`/`spore_cough`/`spore_exhaust`/`gas_choke`/`gas_blur`/`smoke_cough`), `equipped_intact_index` в `condition_body.cpp` + `effect_eval`/`effect_mitigated` (`suite_effects_ops.inl`).
 44. Действие «открыть» для жителя (ключ жителя ничего не открывает): core-closure
     ссылается на «Д1», в `effects.md` Д1–Д6 строки нет. Живо на `origin/main`.
-45. ~~Окно разговора зовёт `conv_activate` мимо сим-тика~~ — закрыто З8 К1 (`b7bef935`, 2026-12-05). ~~Стол костей (`dice_roll`/`dice_hold` из отрисовки)~~ — **снесён `1981bc54` (С1, 2026-12-05)**. ~~Окно крафта (`src/app/craft_ui.cpp`)~~ — **ЗАКРЫТО**: в `craft_ui.{h,cpp}` 0 мутаций мира (все параметры `const`, возвращает POD `CraftUiRequest`), исполнение `pendingCraftReq` живёт в сим-тике (`src/app/main.cpp:7559-7627`).
-46. Деяние подбора (`deed_publish@src/game/deed.h:19-21`, опыт за всё: цена опыта в `data/verbs.csv:19,22` есть только у `kill` и `fulfil` через `quests.csv:2`) — живо на `origin/main`.
+45. ~~Окно разговора зовёт `conv_activate` мимо сим-тика~~ — закрыто З8 К1 (`b7bef935`, 2026-12-05). ~~Стол костей (`dice_roll`/`dice_hold` из отрисовки)~~ — **снесён `1981bc54` (С1, 2026-12-05)**. ~~Окно крафта (`src/app/craft_ui.cpp`)~~ — **ЗАКРЫТО**: в `craft_ui.{h,cpp}` 0 мутаций мира (все параметры `const`, возвращает POD `CraftUiRequest`), а все UI-мутации бартера, ремонта, крафта и кассы в `main.cpp` переведены на `economy_drain_queues` в 125 Гц сим-тике.
+46. Деяние подбора — **ЧАСТИЧНО ЗАКРЫТО (ядро ✓)**: bounds-guard `deed_publish`, шкала `deed_xp_from_value`/`deed_publish_valued@src/game/deed.h`, `deed_xp_step@src/game/xp.cpp` читает `body_quantity(Quantity::Xp)`; остаток — вызвать `deed_publish_valued` в `pickup_take@src/game/loot.cpp`.
 
 ## Р7. Сверка планов marko 2026-12-05 — слово владельца «вырезать» и долги без шага
 
 Источник — `markoaudit/master-plans-audit-2026-12-05.md` (решения №1–16); пункты с шагом
 (замах, сумма боя, З8, З9, Д2д) живут в своих планах и сюда не перенесены.
 
-47. `CameraTag` — признак «игрок» в симуляции: сокращён с 17 файлов / 39 вхождений до 13 файлов / 34 вхождения в `src/game/`
-    (сверено 2026-12-06; снят в `body_pose`, `loot`, `rumour`, `floor_stream`, `wander`, стамина/шаг `encumbrance.cpp`; осталась только телеметрия `out.sawPlayer` в `encumbrance.cpp:106` и `cameraDamage` в `samosbor.cpp`);
-    второй признак — флаг пула `NpcPlayer@src/game/npc_pool.h:87,117`. Владелец: вырезать нещадно, шов сервера не строить (№9).
+47. `CameraTag` — признак «игрок» в симуляции: дополнительно вырезан из `src/sim/controller.{h,cpp}` (М2) и `src/game/encumbrance.{h,cpp}` (`out.sawPlayer`/`playerEffect` удалены) и `samosbor.cpp`; второй признак — флаг пула `NpcPlayer@src/game/npc_pool.h:87,117`. Владелец: вырезать нещадно, шов сервера не строить (№9).
 48. ~~`PowerGridState@src/game/combat.h` — щиток вне навесов~~ — вырезан `6e359f3c` (2026-12-05: заглушка, саботаж, ключи в файле этажа, `ShieldProgram`). ~~Остаток пункта — класс «хардкод мимо навесов»: ветки лампоглаза и ковра в `src/app/main.cpp` (№13)~~ — **вырезаны `57f2eec9` (2026-12-05)**: ветки вспышки лампоглаза, ковра-споровика, камуфляжа и мокрой регенерации в `main.cpp` плюс `monster_traits.*` снесены полностью (0 вхождений `PowerGridState`/`lampoglaz`/`kovrik` в `src/app/main.cpp`).
 49. ~~Ремаппинг `ItemId` в `run.sav` и `poolBlob`~~ — **ЗАКРЫТО** (`kSaveVersion = 47u` с обратной загрузкой `v46`, словарь ASCII `kItemIdStrs` и ремаппинг `player.inv`, `craft.known`, `ranged`, `acting`, `instances`, `desires` и `poolBlob` в `src/game/save.{h,cpp}`; подтверждено `item_table_remap_on_growth_and_reorder@tests/suite_saveload.inl`).
 50. ~~`kProjGravity@src/game/combat.h` (`6.0f`), `kGunGravityPct@src/game/combat.h` (`40`)~~ — **ЗАКРЫТО (№15)**: снесены, снаряд падает по `gravity().at(tr.pos)` (`src/game/combat.cpp:1176`), `proj_speed_mps` в СИ (`data/weapons_ranged.csv:2-31`).
@@ -151,7 +136,6 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
 52. ~~`NoiseSource@src/game/noise.h:15-27` — ложные хвосты~~ — сняты `24955e7f` (2026-12-05, сносом мёртвого после щитка).
 53. ~~`henyey_greenstein_phase@shaders/volumetric_fog.glsl` — ноль вызовов~~ — снят `24955e7f` (2026-12-05, 0 вхождений в `shaders/`).
 54. ~~`giga_game` линкует `giga_audio`~~ — ребро перенесено в приложение `24955e7f` (2026-12-05; `CMakeLists.txt:301-309,603`: `giga_game` линкует только `giga_core`, `gigahrush2` линкует `giga_game` и `giga_audio`).
-55. Текст стены изотропии в `src/game/floor_gen.cpp:87-92` уже перечисляет все реальные блокеры X/Y-этажа
-    (`stamp_lift_pillars`, `stamp_lift_protection`, `kFloorArrivalCoord` по Z, AABB тел по Z, покраска стен, туман `pos.xy`, yaw антуража, `CameraTag::eyeOffset`). Ложь в тексте снята; неготовность X/Y-этажей открыта.
+55. Изотропия X/Y-этажей — **ЧАСТИЧНО ЗАКРЫТО (ядро генерации столбов и опоры ✓)**: `stamp_lift_pillars`, `stamp_lift_protection`, `stamp_hermetic_protection` (проёмы) в `src/game/floor_gen.cpp` и `floor_standable` (`GravityField::effective_regime()`) в `src/world/surface.cpp` переведены на 6-осевой `GravityFrame`; `antourage.{h,cpp}` и `floor_seam.{h,cpp}` проверены чистыми. **Остаток:** `kFloorArrivalCoord`/`fast_hub_*` по Z, AABB тел по Z, покраска стен, туман `pos.xy`, `quat_about_z` yaw антуража в `src/app/main.cpp`.
 56. ~~Глифа ₽ нет в диапазонах шрифта `src/render/imgui_layer.cpp:117-128`~~ — **ЗАКРЫТО** (сверено 2026-12-06): в `kExtraRanges@src/render/imgui_layer.cpp:125` добавлен диапазон `0x20A0, 0x20CF` (включает `₽` `U+20BD`).
 57. ~~D3 / V-11: двойной CRT `ImGuiLayer::draw_crt_overlay`~~ — **СНЕСЕНО** (сверено 2026-12-06: 0 вхождений `draw_crt_overlay` в `src/`).

@@ -92,6 +92,7 @@ demand              L7
 effect              L7   # слоты эффектов на теле и чтение величины (S29, S34 Б4–Б6)
 elevator            L7   # переезд тела
 embody              L7   # мост запись ↔ тело
+embody_player       L7   # take_camera / embody_as_player / embody_settled (S33 п.4)
 encumbrance         L7
 equip               L7
 hand_light          L7   # лампа в руке тела: строка света предмета в руке → лампа таблицы
@@ -100,11 +101,13 @@ guide_step          L7   # писатель guide_step (S33 п.4)
 impact              L7   # потребитель факта Impact
 inventory_give      L7
 investigate         L7
+item_ops            L7   # операции предмета ПР2: grant/transform/recharge
 look                L7
 look_step           L7   # проход look_step (S33 п.4)
 loot                L7
 mob_spawn           L7
 needs               L7
+needs_step          L7   # проход needs_step и effect_land (S33 п.4)
 patrol              L7
 perceive            L7
 place               L7   # решение агента (S13)
@@ -112,6 +115,7 @@ player_command      L7   # команда телу от корня ввода
 ranged_pick         L7
 samosbor            L7   # мир-актор над телами
 serve               L7   # дверь утоления
+serve_step          L7   # проход serve_step и serve_busy (S33 п.4)
 settle              L7   # доселение (S26)
 sight_probe         L7
 sound_cue           L7   # звук по моментам окна действия: тело публикует строки sound_cues.csv в журнал шума

@@ -20,6 +20,9 @@
 #include "game/body_pose_step.h"
 #include "game/loot_roll.h"
 #include "game/embody.h"
+#include "game/embody_player.h"
+#include "game/needs_step.h"
+#include "game/serve_step.h"
 #include "game/settle.h"
 #include "game/elevator.h"
 #include "game/fast_travel.h"
@@ -195,6 +198,10 @@ inline std::uint32_t swing_hand(Registry& reg, NpcPool& pool, LayerId layer,
 #include "suite_soak.inl"
 #include "suite_run_cycle.inl"
 #include "suite_session.inl"
+#include "suite_controller_pose.inl"
+#include "suite_effects_ops.inl"
+#include "suite_isotropy.inl"
+#include "suite_floor_modules.inl"
 static void test_inventory() {
     // Compile-time layout contract: a static_assert, not a CHECK. It is a fact
     // about the type, so it belongs to the build, not to a test run.
@@ -2594,12 +2601,11 @@ static void test_footsteps_from_physics() {
     CHECK(nf.live() == 0);
 
     {
-        const std::uint32_t walk = footstep_period_ticks(2.0f, 1750, kSimDt);
-        CHECK(walk >= 26 && walk <= 30); // калибровка: обкатанные ~224 мс
-        CHECK(footstep_period_ticks(6.0f, 1750, kSimDt) < walk);  // бег частит
-        CHECK(footstep_period_ticks(2.0f, 1300, kSimDt) < walk);  // семенит
-        CHECK(footstep_period_ticks(50.0f, 1750, kSimDt) == kFootstepPeriodMin);
-        CHECK(footstep_period_ticks(0.0f, 1750, kSimDt) == kFootstepPeriodMax);
+        const float normal = step_stride_m(1.75f, 0.0f);
+        CHECK(normal > 0.44f && normal < 0.47f);
+        CHECK(step_stride_m(1.30f, 0.0f) < normal);
+        CHECK(step_stride_m(1.75f, 1.0f) < normal);
+        CHECK(step_stride_scale(100.0f) == kStepOverloadMinFrac);
     }
     // И через реальный паблишер: то же тело втрое быстрее — заметно чаще.
     noise_clear(nf);
@@ -4655,6 +4661,10 @@ int main() {
     test_soak_all();
     test_run_cycle_all();
     test_session_all();
+    test_controller_pose_all();
+    test_effects_ops_all();
+    test_isotropy_all();
+    test_floor_modules_all();
 
     std::printf("game_test: %d checks, %d failures\n", g_checks, g_fails);
 
