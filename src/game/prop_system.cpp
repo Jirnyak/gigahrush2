@@ -1163,11 +1163,11 @@ int room_stand_spots(const World& world, const FloorRooms& rooms,
 
                     // ...и стена сбоку — касательная плоскость ЭТОЙ опоры,
                     // тем же вопросом к атомам.
-                    bool haveWall = false;
-                    SeedFace wall{0, 0};
-                    for (int a = 0; a < 3 && !haveWall; ++a) {
+                    SeedFace walls[6];
+                    std::uint32_t nWalls = 0;
+                    for (int a = 0; a < 3; ++a) {
                         if (a == upAxis || !faces.tangent[a]) continue;
-                        for (int sg = -1; sg <= 1 && !haveWall; sg += 2) {
+                        for (int sg = -1; sg <= 1; sg += 2) {
                             const SeedCell nb = seed_step(x, y, z, a, sg);
                             if (grid.cell(nb.x, nb.y, nb.z) == kCellAir)
                                 continue;
@@ -1175,11 +1175,11 @@ int room_stand_spots(const World& world, const FloorRooms& rooms,
                                                 anchor_face_pack(a, -sg))
                                     .columns == 0)
                                 continue;
-                            haveWall = true;
-                            wall = SeedFace{a, sg};
+                            walls[nWalls++] = SeedFace{a, sg};
                         }
                     }
-                    if (!haveWall) continue;
+                    if (nWalls == 0) continue;
+                    const SeedFace wall = walls[(sc >> 16) % nWalls];
 
                     for (int k = (n < cap ? n : cap - 1); k > at; --k) {
                         score[k] = score[k - 1];
