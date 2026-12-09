@@ -47,8 +47,8 @@ static bool same_bake(const AntourageBake& a, const AntourageBake& b) {
         const WireChain& y = b.wires[i];
         for (int p = 0; p < kWirePoints; ++p)
             if (!same_v3(x.p[p], y.p[p])) return false;
-        if (x.restLen != y.restLen || x.massKg != y.massKg ||
-            x.pinMask != y.pinMask || x.matId != y.matId || x.a0.cx != y.a0.cx ||
+        if (x.restLen != y.restLen || x.pinMask != y.pinMask ||
+            x.matId != y.matId || x.a0.cx != y.a0.cx ||
             x.a0.cy != y.a0.cy || x.a0.cz != y.a0.cz || x.a1.cx != y.a1.cx ||
             x.a1.cy != y.a1.cy || x.a1.cz != y.a1.cz)
             return false;
@@ -586,7 +586,6 @@ static void test_antourage_all() {
         CHECK(w.grid().cell(c.a0.cx, c.a0.cy, c.a0.cz) != kCellAir); // anchors solid
         CHECK(w.grid().cell(c.a1.cx, c.a1.cy, c.a1.cz) != kCellAir);
         CHECK(c.restLen > 0.0f);
-        CHECK(c.massKg > 0.0f);
         // Ends may sit at DIFFERENT heights now (each anchors to its own
         // ceiling's real under-face); nothing hangs above the higher end.
         const float top = c.p[0].z > c.p[kWirePoints - 1].z

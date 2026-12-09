@@ -422,7 +422,6 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
 constexpr int kWireSpanMin = 3;
 constexpr int kWireSpanMax = 7;
 constexpr int kWireTriesPerRoomish = 12000; // draws over the whole floor
-constexpr float kWireKgPerMetre = 0.35f;
 
 vec3 anchor_point(const GravityFrame& f, const WalkCell& c, float face,
                   float lift) {
@@ -485,7 +484,6 @@ void bake_wires(const World& w, const GravityFrame& f, std::uint32_t fseed,
         }
         c.restLen = (f.pull ? spanM * 1.02f : spanM) /
                     static_cast<float>(kWirePoints - 1);
-        c.massKg = spanM * kWireKgPerMetre;
         c.matId = static_cast<std::uint8_t>(kMatRubber);
         out.wires.push_back(c);
     }

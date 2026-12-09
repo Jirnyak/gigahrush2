@@ -18,7 +18,6 @@ inline constexpr int kWirePoints = 8;
 struct WireChain {
     vec3 p[kWirePoints];       // rest pose, world units
     float restLen = 0.0f;      // segment rest length (uniform per chain)
-    float massKg = 0.0f;       // whole-chain mass (materials density * volume)
     SubVoxelAnchor a0, a1;
     // бит i — точка i закреплена: 0x81 — оба конца (провод), 0x01 — только верх (полоса-занавеска)
     std::uint8_t pinMask = 0x81;

@@ -545,7 +545,6 @@ void khrushi_bake_antourage(const World& /*world*/, int number, unsigned seed,
                 c.p[pt] = q;
             }
             c.restLen = spanM * 1.02f / static_cast<float>(kWirePoints - 1);
-            c.massKg = spanM * 0.35f; // cable ~0.35 kg/m, as the generic bake
             // Anchors in the POLE cells (the elbow's support column), so the
             // wire lets go when the pole is carved, not when the road is.
             {

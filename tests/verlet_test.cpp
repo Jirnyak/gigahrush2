@@ -69,12 +69,10 @@ bool run_sims(gpu::VulkanDevice& dev, gpu::VerletPass& pass, int n,
     return ok;
 }
 
-// Цепь W=8 из готовых позиций: meta = {restX, alive, massKg, 0},
-// cur[i].w = обратная масса (0 = пин).
 gpu::GpuWireChain make_chain(const vec3* pts, const bool* pinned,
                              float restX) {
     gpu::GpuWireChain c{};
-    c.meta = vec4{restX, 1.0f, 0.35f, 0.0f};
+    c.meta = vec4{restX, 1.0f, 0.0f, static_cast<float>(kMatRubber)};
     for (int i = 0; i < gpu::kWireChainPoints; ++i) {
         c.cur[i] = vec4{pts[i].x, pts[i].y, pts[i].z, pinned[i] ? 0.0f : 1.0f};
         c.prev[i] = vec4{pts[i].x, pts[i].y, pts[i].z, 0.0f};
@@ -120,9 +118,23 @@ void test_hanging_chain(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
     const gpu::GpuWireChain up = make_chain(pts, pin, 0.4f);
     pass.upload_wires(&up, 1);
     pass.upload_bodies(nullptr, 0);
-    CHECK(run_sims(dev, pass, 600, vec3{0.0f, 0.0f, -9.81f}));
+    // срок покоя — следствие массы строки; скорость судится всем окном, не мигом: в развороте маятника она тоже мала
     gpu::GpuWireChain got{};
-    pass.gather_chain(0, &got);
+    bool simsOk = true;
+    int sims = 0;
+    float windowMax = 0.0f;
+    do {
+        windowMax = 0.0f;
+        for (int k = 0; k < 60 && simsOk; ++k) {
+            simsOk = run_sims(dev, pass, 1, vec3{0.0f, 0.0f, -9.81f});
+            pass.gather_chain(0, &got);
+            windowMax = std::max(windowMax, rest_metric(got));
+        }
+        sims += 60;
+    } while (simsOk && windowMax >= 1e-3f && sims < 3600);
+    CHECK(simsOk);
+    std::printf("[verlet_test] подвес успокоился за %d симов (%.1f с)\n", sims,
+                static_cast<double>(sims) * static_cast<double>(kDt));
     // Пины стоят точно там, где их поставили.
     CHECK(got.cur[0].x == 10.0f && got.cur[0].z == 30.0f);
     CHECK(got.cur[7].x == 12.0f && got.cur[7].z == 30.0f);
@@ -130,7 +142,7 @@ void test_hanging_chain(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
     CHECK(got.cur[3].z < 29.8f);
     CHECK(got.cur[4].z < 29.8f);
     // Покой достигнут: скорость на шаге меньше миллиметра суммарно.
-    CHECK(rest_metric(got) < 1e-3f);
+    CHECK(windowMax < 1e-3f);
     // Ни одного NaN (солвер не разошёлся).
     for (int i = 0; i < 8; ++i) CHECK(std::isfinite(got.cur[i].z));
 }
@@ -178,7 +190,7 @@ void test_isotropy_landing(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
 void test_cloth_hangs(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
     gpu::GpuClothSheet s{};
     const float restX = 0.25f, restY = 0.25f;
-    s.meta = vec4{restX, 1.0f, restY, 0.0f};
+    s.meta = vec4{restX, 1.0f, restY, static_cast<float>(kMatFabric)};
     for (int r = 0; r < gpu::kClothGridH; ++r)
         for (int c = 0; c < gpu::kClothGridW; ++c) {
             const int i = r * gpu::kClothGridW + c;

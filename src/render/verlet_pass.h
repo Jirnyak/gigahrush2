@@ -10,7 +10,7 @@
 
 namespace giga::gpu {
 
-// meta: x — длина звена, y — жив, z — масса, кг, w — строка материала; cur[i].w — обратная масса (0 = пин)
+// meta: x — длина звена, y — жив, w — строка материала; cur[i].w — обратная масса (0 = пин)
 inline constexpr int kWireChainPoints = 8;
 struct GpuWireChain {
     vec4 meta;
