@@ -1,6 +1,12 @@
+#include <cstring>
+
+#include "game/condition.h"
 #include "game/door.h"
 #include "game/door_crowd.h"
+#include "game/embody.h"
 #include "game/focus.h"
+#include "game/item_instance.h"
+#include "game/npc_pool.h"
 #include "game/prop_system.h"
 #include "game/floor_gen.h"
 #include "game/floor_spec.h"
@@ -391,6 +397,107 @@ void crowd_opens_doors() {
     CHECK(door_closed(w, p));
 }
 
+void door_condition_lock_both_polarities() {
+    auto cond_named = [](const char* name) -> CondId {
+        for (std::size_t i = 0; i < kCondCount; ++i)
+            if (std::strcmp(kCondIds[i], name) == 0)
+                return static_cast<CondId>(i);
+        return kNoCond;
+    };
+
+    World w;
+    generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
+    Doors d;
+    FloorRooms fr;
+    rooms_declare(fr, 0, floor_spec(FloorKind::Padic), 1337u);
+    floor_declare_doors(d, fr, 0, floor_spec(FloorKind::Padic), 1337u);
+
+    std::uint32_t id = kNoPortal;
+    for (std::uint32_t i = 0; i < d.list.size(); ++i) {
+        if (d.list[i].mechanism) continue;
+        if (!door_closed(w, d.list[i])) {
+            id = i;
+            break;
+        }
+    }
+    CHECK(id != kNoPortal);
+    const CondId ownItemCond = cond_named("own_item");
+    const CondId strongCond = cond_named("strong_4");
+    CHECK(ownItemCond != kNoCond);
+    CHECK(strongCond != kNoCond);
+
+    Registry reg;
+    std::vector<std::uint32_t> dirty;
+    const MaskGroup& p = d.list[id];
+    CHECK(door_close(w, p, reg, 0, dirty));
+    CHECK(door_closed(w, p));
+
+    NpcPool pool;
+    pool.init();
+    const NpcId aId = pool.spawn();
+    const NpcId bId = pool.spawn();
+    const Entity actorA = embody(reg, pool, aId, 0);
+    const Entity actorB = embody(reg, pool, bId, 0);
+    const vec3 stand{p.centre.x + 1.8f, p.centre.y, p.centre.z};
+    reg.get<Transform>(actorA).pos = stand;
+    reg.get<Transform>(actorB).pos = stand;
+    reg.get<RpgStats>(actorA).attr[0] = 1;
+    reg.get<RpgStats>(actorB).attr[0] = 5;
+
+    ItemInstances insts;
+    const ItemId keyRow = item_by_string("key");
+    const ItemId keyA = item_born(insts, keyRow, ObjectRef{});
+    const ItemId keyB = item_born(insts, keyRow, ObjectRef{});
+    CHECK(keyA != kInvalidItem && keyB != kInvalidItem && keyA != keyB);
+    (void)inventory_give(pool.inventory(bId), keyB, 1u);
+
+    CondView cv{};
+    cv.body.reg = &reg;
+    cv.body.pool = &pool;
+    const LockGate gate{
+        [](void* u, Entity actor, CondId cond, ItemId item) -> bool {
+            return cond_eval(
+                {.view = static_cast<const CondView*>(u),
+                 .self = actor,
+                 .item = item},
+                cond);
+        },
+        &cv};
+
+    door_set_lock(d, id, ownItemCond, keyA);
+    CHECK(door_lock(d, id).cond == ownItemCond);
+    CHECK(door_lock(d, id).item == keyA);
+
+    CHECK(!door_can_open(d, id, actorA, gate));
+    CHECK(!door_try_toggle_at(w, d, id, reg, 0, actorA, gate, dirty));
+    CHECK(door_closed(w, p));
+    CHECK(!door_try_open_at(w, d, id, actorA, gate, dirty));
+    CHECK(door_query_near_closed(w, d, p.centre, actorA, gate) == kNoPortal);
+    CHECK(door_query_near_closed(w, d, p.centre) == kNoPortal);
+    CHECK(!door_toggle_at(w, d, id, reg, 0, dirty));
+
+    CHECK(!door_can_open(d, id, actorB, gate));
+    CHECK(!door_try_toggle_at(w, d, id, reg, 0, actorB, gate, dirty));
+    CHECK(door_closed(w, p));
+
+    (void)inventory_give(pool.inventory(aId), keyA, 1u);
+    CHECK(door_can_open(d, id, actorA, gate));
+    CHECK(door_query_near_closed(w, d, p.centre, actorA, gate) == id);
+    CHECK(door_try_toggle_at(w, d, id, reg, 0, actorA, gate, dirty));
+    CHECK(!door_closed(w, p));
+    CHECK(door_try_toggle_at(w, d, id, reg, 0, actorA, gate, dirty));
+    CHECK(door_closed(w, p));
+
+    door_set_lock(d, id, strongCond);
+    CHECK(!door_can_open(d, id, actorA, gate));
+    CHECK(!door_try_open_at(w, d, id, actorA, gate, dirty));
+    CHECK(door_can_open(d, id, actorB, gate));
+    CHECK(door_try_open_at(w, d, id, actorB, gate, dirty));
+    CHECK(!door_closed(w, p));
+
+    CHECK(!door_can_open(d, d.lift[0], actorB, gate));
+}
+
 } // namespace doors_test
 
 static void test_doors_all() {
@@ -401,5 +508,6 @@ static void test_doors_all() {
     doors_test::arbitrary_shape_door();
     doors_test::lift_dressing_and_reference();
     doors_test::crowd_opens_doors();
+    doors_test::door_condition_lock_both_polarities();
     std::printf("doors suite done (материя, не состояние)\n");
 }
