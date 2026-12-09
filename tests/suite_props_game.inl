@@ -1718,18 +1718,23 @@ static void test_collect_static_prop_mesh_instances_shapes() {
     CHECK(n == nWall + nLamp);
     CHECK(insts.size() == static_cast<std::size_t>(n));
 
-    constexpr std::uint8_t kBox  = 0;
-    constexpr std::uint8_t kCylZ = 3;
+    const auto of_row = [](const game::PropMeshInstance& m, game::PropId id) {
+        const game::PropDef& d = game::prop_def(id);
+        return m.shape == d.shape && m.matId == d.matId &&
+               m.scale.x == static_cast<float>(d.sizeXMm) * 0.001f &&
+               m.scale.y == static_cast<float>(d.sizeYMm) * 0.001f &&
+               m.scale.z == static_cast<float>(d.sizeZMm) * 0.001f;
+    };
 
     std::uint32_t nTerm = 0, nShield = 0, nBulb = 0, nFlood = 0;
     for (const auto& m : insts) {
-        if (m.emissive > 0) {   // lamps: authored emissive (props.csv)
-            if (m.shape == kCylZ) ++nBulb;
-            else { CHECK(m.shape == kBox); ++nFlood; }
-        } else if (m.shape == kBox && m.matId == game::prop_def(game::PropId::Terminal).matId) {
+        if (of_row(m, game::PropId::BareBulb)) {
+            ++nBulb;
+        } else if (of_row(m, game::PropId::FloodLamp)) {
+            ++nFlood;
+        } else if (of_row(m, game::PropId::Terminal)) {
             ++nTerm;
-        } else if (m.shape == kBox &&
-                   m.matId == game::prop_def(game::PropId::ElectricalShield).matId) {
+        } else if (of_row(m, game::PropId::ElectricalShield)) {
             ++nShield;
         } else {
             CHECK(false); // unexpected instance from wall/ceiling seed

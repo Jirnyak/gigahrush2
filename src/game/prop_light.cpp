@@ -35,6 +35,10 @@ LightCensus light_census(const Registry& reg, LayerId layer) {
         ++c.lights;
         if (static_cast<FlickerProfile>(pl.flicker) == FlickerProfile::Mains)
             ++c.mains;
+        if (pl.slot != kNoLightSlot) {
+            ++c.glowing;
+            if (pl.slot > c.maxSlot) c.maxSlot = pl.slot;
+        }
         std::uint64_t h = 0xcbf29ce484222325ull;
         fnv_f(h, tr.pos.x);
         fnv_f(h, tr.pos.y);
@@ -68,8 +72,6 @@ Entity attach_prop_light(Registry& reg, Entity prop, LightId id) {
     pl.lightId   = static_cast<std::uint16_t>(id);
     if (auto* pm = reg.try_get<PropMesh>(prop)) {
         pl.dropM = pm->scale.z * 0.5f;
-        // Профиль мерцания едет в биты 0..2 PropMesh.flags → vFlags → prop.frag:
-        // emissive поверхности мигает ТОЙ ЖЕ функцией, что свет ([game/flicker.h]).
         pm->flags = static_cast<std::uint8_t>((pm->flags & ~0x07u) |
                                               (ld.flicker & 0x07u));
     }
@@ -103,9 +105,8 @@ std::uint32_t collect_static_prop_mesh_instances(const Registry& reg, LayerId la
         inst.rot       = mesh.q;
         inst.scale     = mesh.scale;
         inst.matId     = mesh.matId;
-        inst.emissive  = mesh.emissive;
         inst.flags     = mesh.flags;
-        inst.animPhase = mesh.animPhase;
+        if (const auto* pl = reg.try_get<const PropLight>(e)) inst.lightSlot = pl->slot;
         if (const auto* r = reg.try_get<const Renderable>(e))
             inst.color = r->color;
         out.push_back(inst);

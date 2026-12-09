@@ -1,7 +1,7 @@
 #ifndef GIGA_SURFACE_LIB
 #define GIGA_SURFACE_LIB
 
-const float kGamma = 2.2;
+const float kGamma = GIGA_GAMMA;
 
 float hash21(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));

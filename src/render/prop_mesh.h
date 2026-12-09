@@ -18,6 +18,8 @@ struct PropVertex {
     vec2 uv{0.0f, 0.0f};
 };
 
+inline constexpr std::uint16_t kNoGlowSlot = 0xFFFFu;
+
 // Зеркало PropInstance в cull.comp (четыре vec4 std430) и атрибутов экземпляра в prop.vert
 struct PropInstance {
     vec3    origin;    // world-space CENTRE of the unit mesh
@@ -25,10 +27,9 @@ struct PropInstance {
     std::uint32_t seed = 0;
     quat    rot;       // orientation, applied after `scale` (identity = authored axes)
     vec3    color;     // display-referred RGB (prop.frag gamma-expands it)
-    uint8_t matId;     // material id (0-30), same encoding as CubeInstance
-    uint8_t emissive;  // 0-255 -> 0.0-2.0 emissive multiplier (crystals/lamps)
-    uint8_t flags;     // bit0=flipX, bit1=damaged(tint darker), bit2=glow pulse
-    uint8_t animPhase; // 0-255 mapped 0-2pi: valve spin, lamp flicker phase
+    uint8_t matId;
+    uint8_t flags;
+    std::uint16_t lightSlot = kNoGlowSlot;
     vec3    scale{1.0f, 1.0f, 1.0f};
     // Биты 0..15 — слой атласа (0 = красить color), 16..23 — фракция, 24..31 — возраст
     std::uint32_t look = 0;
@@ -36,8 +37,8 @@ struct PropInstance {
 static_assert(sizeof(PropInstance) == 64, "PropInstance size mismatch");
 static_assert(offsetof(PropInstance, origin) == 0 && offsetof(PropInstance, seed) == 12 &&
                   offsetof(PropInstance, rot) == 16 && offsetof(PropInstance, color) == 32 &&
-                  offsetof(PropInstance, matId) == 44 && offsetof(PropInstance, emissive) == 45 &&
-                  offsetof(PropInstance, flags) == 46 && offsetof(PropInstance, animPhase) == 47 &&
+                  offsetof(PropInstance, matId) == 44 && offsetof(PropInstance, flags) == 45 &&
+                  offsetof(PropInstance, lightSlot) == 46 &&
                   offsetof(PropInstance, scale) == 48 && offsetof(PropInstance, look) == 60,
               "PropInstance — четыре vec4 std430, поле в поле как в cull.comp");
 

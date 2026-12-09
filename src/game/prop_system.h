@@ -48,25 +48,12 @@ struct PropMesh {
     quat         q{};
     vec3         scale{1.0f, 1.0f, 1.0f}; // authored size (props.csv size_*_m)
     std::uint8_t matId     = 0;
-    std::uint8_t emissive  = 0;
     std::uint8_t flags     = 0;
     std::uint8_t animPhase = 0;
 };
 
 struct FloorRooms;
 struct Room;
-
-struct PropMeshInstance {
-    std::uint8_t shape     = 0;
-    vec3         origin{0.0f, 0.0f, 0.0f};
-    quat         rot{};
-    vec3         color{0.8f, 0.8f, 0.8f};
-    vec3         scale{1.0f, 1.0f, 1.0f}; // authored size (props.csv size_*_m)
-    std::uint8_t matId     = 0;
-    std::uint8_t emissive  = 0;
-    std::uint8_t flags     = 0;
-    std::uint8_t animPhase = 0;
-};
 
 struct PendingDetachedProp {
     Entity entity;
@@ -81,7 +68,7 @@ Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
                   const SubVoxelAnchor& anchor, Interactable::Kind kind,
                   PropFallMode fallMode, const vec3& color, std::uint32_t meshKind,
                   LayerId layer = 0, float yaw = 0.0f,
-                  std::uint8_t emissive = 0, std::uint8_t matId = 0,
+                  std::uint8_t matId = 0,
                   std::uint8_t animPhase = 0, std::uint8_t flags = 0,
                   bool gateAnchor = true);
 

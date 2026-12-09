@@ -62,7 +62,7 @@ struct PropDef {
     std::uint8_t  shape;            // 8  PropShape ordinal
     std::uint8_t  fallMode;         // 9  PropFallMode ordinal
     std::uint8_t  pad10_;           // 10 explicit padding (was interactKind)
-    std::uint8_t  emissive;         // 11 0..255 PropPass emissive
+    std::uint8_t  pad11_;           // 11 explicit padding
     std::uint8_t  matId;            // 12 shell material id (materials.csv)
     std::uint8_t  fillMatId;        // 13 filling material id (0 = hollow/none)
     std::uint16_t colorRE3;         // 14 RGB x1000

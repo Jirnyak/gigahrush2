@@ -45,7 +45,6 @@ struct AntourageInstance {
     float yaw = 0.0f;             // Z-axis yaw
     std::uint8_t shape = 0;
     std::uint8_t matId = 0;
-    std::uint8_t emissive = 0;
     SubVoxelAnchor a0, a1;
 };
 

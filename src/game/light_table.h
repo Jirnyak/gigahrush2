@@ -13,6 +13,7 @@
 #include <cstring>
 #include <type_traits>
 
+#include "core/colour.h"
 #include "core/math.h"
 
 namespace giga::game {
@@ -78,9 +79,9 @@ inline const LightDef& light_def(LightId id) {
 }
 
 inline vec3 light_color(const LightDef& d) {
-    return vec3{static_cast<float>(d.colorRE3) * 0.001f,
-                static_cast<float>(d.colorGE3) * 0.001f,
-                static_cast<float>(d.colorBE3) * 0.001f};
+    return display_to_linear(vec3{static_cast<float>(d.colorRE3) * 0.001f,
+                                  static_cast<float>(d.colorGE3) * 0.001f,
+                                  static_cast<float>(d.colorBE3) * 0.001f});
 }
 
 inline LightId light_id_by_name(const char* name) {

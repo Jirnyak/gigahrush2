@@ -414,7 +414,13 @@ if(NOT _giga_medium_h MATCHES "kSleepSubsteps = ([0-9]+)u")
     message(FATAL_ERROR "cannot parse kSleepSubsteps out of src/render/gpu_medium_pass.h.")
 endif()
 set(_giga_medium_sleep ${CMAKE_MATCH_1})
+file(READ ${CMAKE_SOURCE_DIR}/src/core/colour.h _giga_colour_h)
+if(NOT _giga_colour_h MATCHES "kDisplayGamma = ([0-9.]+)f")
+    message(FATAL_ERROR "cannot parse kDisplayGamma out of src/core/colour.h.")
+endif()
+set(_giga_gamma ${CMAKE_MATCH_1})
 set(_giga_shader_defs
+    -DGIGA_GAMMA=${_giga_gamma}
     -DGIGA_MEDIUM_RB_SLOTS=${_giga_medium_rb_slots}
     -DGIGA_MEDIUM_RB_SUMS=${_giga_medium_rb_sums}u
     -DGIGA_MEDIUM_SLEEP=${_giga_medium_sleep}u
@@ -429,7 +435,7 @@ set(_giga_shader_defs
 # Editing ANY header parsed above must re-run configure, or the -D values go
 # stale while the build stays green.
 #
-# ЧЕТЫРЕ ХЕДЕРА, НЕ ДВА. Список отставал от собственных парсеров: выше
+# ПЯТЬ ХЕДЕРОВ, НЕ ДВА (пятый — гамма цвета, src/core/colour.h). Список отставал от собственных парсеров: выше
 # вычитываются ещё `kLampDilatedBit` из game/light_vis_bake.h и
 # `kRbSlotCap`/`kSleepSubsteps` из render/gpu_medium_pass.h, а здесь их не
 # было. Отсюда расхождение ровно того рода, против которого весь блок и
@@ -442,7 +448,8 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     ${CMAKE_SOURCE_DIR}/src/world/types.h
     ${CMAKE_SOURCE_DIR}/src/render/gpu_light_grid.h
     ${CMAKE_SOURCE_DIR}/src/render/gpu_medium_pass.h
-    ${CMAKE_SOURCE_DIR}/src/game/light_vis_bake.h)
+    ${CMAKE_SOURCE_DIR}/src/game/light_vis_bake.h
+    ${CMAKE_SOURCE_DIR}/src/core/colour.h)
 set(_giga_spv_dir ${CMAKE_BINARY_DIR}/shaders)
 file(MAKE_DIRECTORY ${_giga_spv_dir})
 set(_giga_spv_files "")
@@ -713,7 +720,7 @@ if(GIGA_BUILD_TESTS)
     giga_target_flags(game_test OFF)
     add_test(NAME game_test COMMAND game_test)
     set_tests_properties(game_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "game_test: 164643 checks, 0 failures")
+        PASS_REGULAR_EXPRESSION "game_test: 164638 checks, 0 failures")
 
 
 
@@ -862,7 +869,7 @@ if(GIGA_BUILD_TESTS)
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_csv_columns.cmake)
     set_tests_properties(csv_columns PROPERTIES
         PASS_REGULAR_EXPRESSION
-        "GIGA_CSV_COLUMNS=PASS covered=23/35 columns=226 live=180 gen=36 writeonly=2 dead=8")
+        "GIGA_CSV_COLUMNS=PASS covered=23/35 columns=225 live=179 gen=36 writeonly=2 dead=8")
 
     # ПОЛНОТА КОНТУРА СТРОКИ МИРА. Разделение труда: ЗАКОН формы типа судит
     # компилятор (`GIGA_ROW@src/core/row_law.h` — vector/string/map/unique_ptr/

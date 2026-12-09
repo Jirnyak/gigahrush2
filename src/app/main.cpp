@@ -1073,8 +1073,8 @@ void floor_light_rebuild(Registry& reg, const World& world, int floorNumber,
     // источника чисел света обязана оставить отпечаток бит-в-бит.
     const game::LightCensus lc = game::light_census(reg, layer);
     std::fprintf(stderr,
-                 "[свет] этаж %d: навесов света %u (сеть %u), отпечаток %016llx\n",
-                 floorNumber, lc.lights, lc.mains,
+                 "[свет] этаж %d: навесов света %u (сеть %u), светятся слотом %u (до %u), отпечаток %016llx\n",
+                 floorNumber, lc.lights, lc.mains, lc.glowing, lc.maxSlot,
                  static_cast<unsigned long long>(lc.print));
 }
 
@@ -1304,9 +1304,10 @@ static void merge_ecs_prop_meshes(const Registry& reg, LayerId layer,
         pi.color     = m.color;
         pi.scale     = m.scale;
         pi.matId     = m.matId;
-        pi.emissive  = m.emissive;
         pi.flags     = m.flags;
-        pi.animPhase = m.animPhase;
+        pi.lightSlot = m.lightSlot < gpu::kNoGlowSlot
+                           ? static_cast<std::uint16_t>(m.lightSlot)
+                           : gpu::kNoGlowSlot;
         cache_instance(m.shape, pi);
     }
     if (ab == nullptr) {
@@ -1328,7 +1329,6 @@ static void merge_ecs_prop_meshes(const Registry& reg, LayerId layer,
         pi.rot = quat_about_z(it.yaw);
         pi.scale = it.scale;
         pi.matId = it.matId;
-        pi.emissive = antourageDebug ? 220 : it.emissive;
         const bool ownColor =
             it.color.x != 0.0f || it.color.y != 0.0f || it.color.z != 0.0f;
         pi.color = antourageDebug ? vec3{1.0f, 0.0f, 1.0f}

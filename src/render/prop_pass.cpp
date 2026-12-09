@@ -163,26 +163,25 @@ bool PropPass::create_pipeline(VkPipelineLayout layout, VkRenderPass rp,
     bindings[1].stride    = sizeof(PropInstance);
     bindings[1].inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
 
-    VkVertexInputAttributeDescription attrs[13]{};
+    VkVertexInputAttributeDescription attrs[12]{};
     attrs[0] = {0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropVertex,   pos)};
     attrs[1] = {1, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropVertex,   normal)};
     attrs[2] = {2, 1, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropInstance, origin)};
     attrs[3] = {3, 1, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(PropInstance, rot)};
     attrs[4] = {4, 1, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropInstance, color)};
     attrs[5] = {5, 1, VK_FORMAT_R8_UINT,           offsetof(PropInstance, matId)};
-    attrs[6] = {6, 1, VK_FORMAT_R8_UINT,           offsetof(PropInstance, emissive)};
+    attrs[6] = {6, 1, VK_FORMAT_R16_UINT,          offsetof(PropInstance, lightSlot)};
     attrs[7] = {7, 1, VK_FORMAT_R8_UINT,           offsetof(PropInstance, flags)};
-    attrs[8] = {8, 1, VK_FORMAT_R8_UNORM,          offsetof(PropInstance, animPhase)};
-    attrs[9] = {9, 1, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropInstance, scale)};
-    attrs[10] = {10, 0, VK_FORMAT_R32G32_SFLOAT,  offsetof(PropVertex,   uv)};
-    attrs[11] = {11, 1, VK_FORMAT_R32_UINT,       offsetof(PropInstance, seed)};
-    attrs[12] = {12, 1, VK_FORMAT_R32_UINT,       offsetof(PropInstance, look)};
+    attrs[8] = {9, 1, VK_FORMAT_R32G32B32_SFLOAT, offsetof(PropInstance, scale)};
+    attrs[9] = {10, 0, VK_FORMAT_R32G32_SFLOAT,   offsetof(PropVertex,   uv)};
+    attrs[10] = {11, 1, VK_FORMAT_R32_UINT,       offsetof(PropInstance, seed)};
+    attrs[11] = {12, 1, VK_FORMAT_R32_UINT,       offsetof(PropInstance, look)};
 
     VkPipelineVertexInputStateCreateInfo vi{};
     vi.sType                           = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     vi.vertexBindingDescriptionCount   = 2;
     vi.pVertexBindingDescriptions      = bindings;
-    vi.vertexAttributeDescriptionCount = 13;
+    vi.vertexAttributeDescriptionCount = 12;
     vi.pVertexAttributeDescriptions    = attrs;
 
     VkPipelineInputAssemblyStateCreateInfo ia{};

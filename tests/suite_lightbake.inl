@@ -45,8 +45,10 @@ static void test_light_bake_clusters() {
         CHECK(std::fabs(lights[0].intensity - tableI * 5.0f * rr * rr * rr) <
               1e-4f);
     }
-    // Цвет источника = альбедо материала.
-    CHECK(std::fabs(lights[0].color.y - kMatAlbedoG[kMatNeonTube]) < 1e-4f);
+    // Цвет источника = альбедо материала, переведённое в линейный.
+    CHECK(std::fabs(lights[0].color.y -
+                    display_to_linear(vec3{kMatAlbedoR[kMatNeonTube], kMatAlbedoG[kMatNeonTube],
+                                           kMatAlbedoB[kMatNeonTube]}).y) < 1e-4f);
 
     // Отдельное пятно в другом углу — второй кластер, не слившийся, с НОВЫМ id.
     g.fill_cell(60, 60, 60, kMatNeonTube);

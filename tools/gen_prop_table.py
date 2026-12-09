@@ -143,7 +143,6 @@ def main():
                 % (sid, fall, ", ".join(sorted(FALL_MODES))))
 
         shape = parse_shape(r)
-        emissive = num(r, "emissive", 0, 255)
         mat_id = material_ref(r, "mat", mat_ids, allow_empty=False)
         if mat_id == 0:
             die("%r: mat = air — у модели нет оболочки" % sid)
@@ -198,17 +197,16 @@ def main():
             die("%r: fill_kg %.3f kg heavier than the whole prop (mass_g %d g)"
                 % (sid, fill_g / 1000.0, massG))
         # Layout: 2 uint32 (massG, fillG), 6 uint8 (shape, fallMode, pad10_,
-        # emissive, matId, fillMatId), 7 uint16 (color*3, size*3, pad26_) = 28 bytes.
+        # pad11_, matId, fillMatId), 7 uint16 (color*3, size*3, pad26_) = 28 bytes.
         # Смысл (interact/verbs/craft_station) уехал в data/interactables.csv (П4б-г).
         defs.append(
             "    // [%d] %s\n"
-            "    PropDef{ %d, %d, %d, %d, 0, %d, %d, %d, %d, %d, %d, %d, %d, %d, 0 }," % (
+            "    PropDef{ %d, %d, %d, %d, 0, 0, %d, %d, %d, %d, %d, %d, %d, %d, 0 }," % (
                 i, sid,
                 massG,
                 fill_g,
                 shape,
                 FALL_MODES[fall],
-                emissive,
                 mat_id,
                 fill_mat_id,
                 cr, cg, cb,
@@ -288,7 +286,7 @@ struct PropDef {
     std::uint8_t  shape;            // 8  PropShape ordinal
     std::uint8_t  fallMode;         // 9  PropFallMode ordinal
     std::uint8_t  pad10_;           // 10 explicit padding (was interactKind)
-    std::uint8_t  emissive;         // 11 0..255 PropPass emissive
+    std::uint8_t  pad11_;           // 11 explicit padding
     std::uint8_t  matId;            // 12 shell material id (materials.csv)
     std::uint8_t  fillMatId;        // 13 filling material id (0 = hollow/none)
     std::uint16_t colorRE3;         // 14 RGB x1000

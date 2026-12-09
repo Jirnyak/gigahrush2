@@ -30,9 +30,22 @@ struct PropLight {
 struct LightCensus {
     std::uint32_t lights = 0; // навесов света на слое
     std::uint32_t mains = 0;  // из них с профилем мерцания сети
+    std::uint32_t glowing = 0;
+    std::uint32_t maxSlot = 0;
     std::uint64_t print = 0;  // отпечаток
 };
 LightCensus light_census(const Registry& reg, LayerId layer);
+
+struct PropMeshInstance {
+    std::uint8_t shape     = 0;
+    vec3         origin{0.0f, 0.0f, 0.0f};
+    quat         rot{};
+    vec3         color{0.8f, 0.8f, 0.8f};
+    vec3         scale{1.0f, 1.0f, 1.0f};
+    std::uint8_t matId     = 0;
+    std::uint8_t flags     = 0;
+    std::uint32_t lightSlot = kNoLightSlot;
+};
 
 Entity attach_prop_light(Registry& reg, Entity prop, LightId id);
 

@@ -91,9 +91,7 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
         stamp_look(inst, reg.try_get<Appearance>(e), rr.layer);
         if (const auto* pm = reg.try_get<game::PropMesh>(e)) {
             inst.matId = pm->matId;
-            inst.emissive = pm->emissive;
             inst.flags = pm->flags;
-            inst.animPhase = pm->animPhase;
         }
         const std::uint16_t mesh =
             named != kMeshNone ? named : (isSphere ? kMeshSphere : kMeshBox);

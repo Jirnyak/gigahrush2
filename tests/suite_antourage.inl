@@ -37,7 +37,7 @@ static bool same_bake(const AntourageBake& a, const AntourageBake& b) {
         const AntourageInstance& y = b.instances[i];
         if (!same_v3(x.pos, y.pos) || !same_v3(x.scale, y.scale) ||
             !same_v3(x.color, y.color) || x.yaw != y.yaw || x.shape != y.shape ||
-            x.matId != y.matId || x.emissive != y.emissive || x.a0.cx != y.a0.cx ||
+            x.matId != y.matId || x.a0.cx != y.a0.cx ||
             x.a0.cy != y.a0.cy || x.a0.cz != y.a0.cz || x.a1.cx != y.a1.cx ||
             x.a1.cy != y.a1.cy || x.a1.cz != y.a1.cz)
             return false;

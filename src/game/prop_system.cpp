@@ -679,7 +679,7 @@ bool solid_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
 Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
                   const SubVoxelAnchor& anchor, Interactable::Kind kind,
                   PropFallMode fallMode, const vec3& color, std::uint32_t meshKind,
-                  LayerId layer, float yaw, std::uint8_t emissive,
+                  LayerId layer, float yaw,
                   std::uint8_t matId, std::uint8_t animPhase, std::uint8_t flags,
                   bool gateAnchor)
 {
@@ -723,7 +723,6 @@ Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
                                      : std::uint8_t{0};
     mesh.q         = quat_about_z(yaw);
     mesh.matId     = matId;
-    mesh.emissive  = emissive;
     mesh.flags     = flags;
     mesh.animPhase = animPhase;
     reg.emplace<PropMesh>(prop, mesh);
@@ -744,7 +743,7 @@ Entity spawn_prop_from_id(Registry& reg, const World& world, const vec3& worldPo
                           fall_mode_from_u8(d.fallMode),
                           prop_color(d),
                           d.shape,
-                          layer, yaw, d.emissive, d.matId, animPhase, flags,
+                          layer, yaw, d.matId, animPhase, flags,
                           gateAnchor);
     if (e == entt::null) return entt::null;
     reg.emplace<PropOf>(e, PropOf{id});

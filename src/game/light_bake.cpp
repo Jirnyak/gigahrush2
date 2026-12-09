@@ -8,6 +8,7 @@
 #include <cstring>
 #include <vector>
 
+#include "core/colour.h"
 #include "core/jobs.h"
 #include "core/wrap.h"
 #include "world/macro_grid.h"
@@ -192,7 +193,7 @@ BakedLight make_cluster_light(CellType mat, std::uint32_t atomCount,
     const float tableR =
         static_cast<float>(kMatLightRadiusMm[mat]) * 0.001f;
     l.radiusM = tableR + halfDiag;
-    l.color = vec3{kMatAlbedoR[mat], kMatAlbedoG[mat], kMatAlbedoB[mat]};
+    l.color = display_to_linear(vec3{kMatAlbedoR[mat], kMatAlbedoG[mat], kMatAlbedoB[mat]});
     const float r1 = tableR + std::sqrt(3.0f) * (kCellSize * 0.5f);
     const float rr = r1 / l.radiusM;
     l.intensity = static_cast<float>(kMatLightIntensityE3[mat]) * 0.001f *
