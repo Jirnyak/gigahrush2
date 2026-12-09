@@ -30,9 +30,7 @@ EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t capacityG
     if (scale < kEncumbranceMinScale) scale = kEncumbranceMinScale;
     out.speedScale = scale;
 
-    // FATIGUE: linear in the OVERLOAD, not in the load, so the free band really is
-    // free. At double capacity this is exactly kOverloadSleepDrainPerSec.
-    out.extraSleepPerSec = kOverloadSleepDrainPerSec * (ratio - 1.0f);
+    out.overload = ratio - 1.0f;
     return out;
 }
 
@@ -90,9 +88,6 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
 
     const std::uint32_t phase =
         static_cast<std::uint32_t>(tick % kEncumbrancePeriod);
-    // толпу навещают раз в период: списывать за весь период, иначе стаггер берёт 1/8 положенного
-    const float slice = dt * static_cast<float>(kEncumbrancePeriod);
-
     auto view = reg.view<const NpcRef, const Transform, Mass>();
     for (auto e : view) {
         if (view.get<const Transform>(e).layer != layer) continue;
@@ -150,26 +145,12 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         ++out.visited;
         if (eff.overloaded) ++out.overloaded;
 
-        if (eff.extraSleepPerSec > 0.0f) {
-            Needs& n = pool.needs(id);
-            if (n.seeded != 0) {
-                n.sleep -= eff.extraSleepPerSec * slice;
-                if (n.sleep < 0.0f) n.sleep = 0.0f;
-            }
-        }
-
-        if (climb != nullptr && grounded != nullptr && grounded->grounded) {
-            const float load = run_load(std::sqrt(vt2), climb->pace);
-            Needs& n = pool.needs(id);
-            if (load > 0.0f && n.seeded != 0) {
-                ++out.running;
-                const float before = n.water;
-                n.water -= kRunWaterPerSec * body_upkeep(reg, e, tick) * load * slice;
-                if (n.water < 0.0f) n.water = 0.0f;
-                n.pee += before - n.water;
-                if (n.pee > kNeedMax) n.pee = kNeedMax;
-            }
-        }
+        Exertion& ex = reg.get_or_emplace<Exertion>(e);
+        ex.overload = eff.overload;
+        ex.run = climb != nullptr && grounded != nullptr && grounded->grounded
+                     ? run_load(std::sqrt(vt2), climb->pace)
+                     : 0.0f;
+        if (ex.run > 0.0f) ++out.running;
 
         if (noiseField) {
             if (grounded && grounded->grounded && v2 > 0.25f) {

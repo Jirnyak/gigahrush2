@@ -1070,14 +1070,16 @@ static void test_gait_one_law_for_every_body() {
     std::uint32_t running = 0;
     for (std::uint64_t t = 0; t < kEncumbrancePeriod; ++t)
         running += encumbrance_step(reg, pool, 0, kSimDt, t).running;
-    const float want = kRunWaterPerSec * kSimDt * static_cast<float>(kEncumbrancePeriod);
+    for (std::uint64_t t = 0; t < kEncumbrancePeriod; ++t) (void)needs_step(reg, pool, 0, kSimDt);
+    const float want = kWaterDrainPerSec * kRunWaterGain * kSimDt *
+                       static_cast<float>(kEncumbrancePeriod);
     const float lostA = kNeedMax - pool.needs(ra).water;
     const float lostD = kNeedMax - pool.needs(rd).water;
     const float lostC = kNeedMax - pool.needs(rc).water;
-    CHECK(std::fabs(lostA - want) < 1e-4f);
-    CHECK(std::fabs(lostD - want) < 1e-4f);         // одна цена: игрок = житель
-    CHECK(lostC == 0.0f);                           // шаг бесплатен
-    CHECK(pool.needs(rb).water == water0[1]);       // стоящий не платит
+    CHECK(std::fabs(lostA - lostC - want) < 1e-4f);
+    CHECK(std::fabs(lostD - lostC - want) < 1e-4f);  // одна цена: игрок = житель
+    CHECK(lostC > 0.0f);
+    CHECK(std::fabs(water0[1] - pool.needs(rb).water - lostC) < 1e-5f);  // шаг = покой
     CHECK(running == 2u);
 
     std::fprintf(stderr,

@@ -58,8 +58,8 @@ Each `ItemDef` row carries:
   tree: the three catalogs all feed one `ecs::Mass{float kg}` on the entity and one
   law, `E = m*v^2/2` ([impact.cpp](src/game/impact.cpp)). Readers today:
   `inventory_mass_g` (`encumbrance_step` feeds carried weight against
-  `carry_capacity_g`, `body_pace`, `body_run_share`, `kRunWaterPerSec = 0.24f`,
-  and `footstep_period_ticks`) and the loot spawner, which gives a dropped stack
+  `carry_capacity_g`, `body_pace`, `body_run_share`, the overload and run share it
+  hands the needs clock as `Exertion`, and `footstep_period_ticks`) and the loot spawner, which gives a dropped stack
   the mass of its whole count.
   **Zero is legal here and means "not a physical object"** — the 20 `psi_*`
   techniques are knowledge, not luggage. It is legal only because no row can be

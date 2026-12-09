@@ -6117,8 +6117,9 @@ int main(int argc, char** argv) {
                             if (!pool.valid(nr.id)) continue;
                             game::Needs& row = pool.needs(nr.id);
                             if (row.seeded == 0) continue;
-                            game::needs_advance(row, 300.0f,
-                                                game::body_upkeep(reg, e, simTick));
+                            game::needs_advance(
+                                row, 300.0f,
+                                game::NeedsFlow{game::body_upkeep(reg, e, simTick)});
                             ++aged;
                         }
                         std::fprintf(stderr,

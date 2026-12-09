@@ -181,15 +181,14 @@ static void test_loottable_all() {
         // noise, which is not a penalty — it is what carrying things sounds like.
         const EncumbranceEffect half = encumbrance_of(cap / 2, cap);
         CHECK(half.speedScale == 1.0f);
-        CHECK(half.extraSleepPerSec == 0.0f);
+        CHECK(half.overload == 0.0f);
         CHECK(half.noiseMult > 1.0f && half.noiseMult < 1.0f + kNoiseLoadGain);
         CHECK(encumbrance_of(0, cap).noiseMult == 1.0f); // empty is silent-as-before
 
-        // Double the budget is half the pace, and the fatigue is exactly the
-        // authored rate — both are the numbers [encumbrance.h] states in prose.
+        // Double the budget is half the pace and an overload of exactly one.
         const EncumbranceEffect twice = encumbrance_of(cap * 2, cap);
         CHECK(std::fabs(twice.speedScale - 0.5f) < 1e-5f);
-        CHECK(std::fabs(twice.extraSleepPerSec - kOverloadSleepDrainPerSec) < 1e-5f);
+        CHECK(std::fabs(twice.overload - 1.0f) < 1e-5f);
 
         // FLOORED, never frozen: an absurd load slows you to the floor and no
         // further, because a scale approaching zero is a soft lock and not a cost.

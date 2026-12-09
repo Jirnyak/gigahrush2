@@ -86,16 +86,18 @@ float body_upkeep(const Registry& reg, Entity e, std::uint64_t tick) {
     return sheet * body_quantity(reg, e, Quantity::Upkeep, tick);
 }
 
-void needs_advance(Needs& n, float dt, float upkeep, ReliefResult* voided) {
+void needs_advance(Needs& n, float dt, const NeedsFlow& flow, ReliefResult* voided) {
     if (dt <= 0.0f) return;
-    const float eat = kFoodDrainPerSec * upkeep * dt;
-    const float drink = kWaterDrainPerSec * upkeep * dt;
+    const float eat = kFoodDrainPerSec * flow.upkeep * dt;
+    const float drink =
+        kWaterDrainPerSec * flow.upkeep * (1.0f + kRunWaterGain * flow.run) * dt;
     const float ate = spend(n.food, eat);
     const float drank = spend(n.water, drink);
     n.poo = clamp_need(n.poo + ate);
     n.pee = clamp_need(n.pee + drank);
     n.hpDebt += (eat - ate) + (drink - drank);
-    n.sleep = clamp_need(n.sleep - kSleepDrainPerSec * dt);
+    n.sleep = clamp_need(n.sleep - kSleepDrainPerSec *
+                                       (1.0f + kOverloadSleepGain * flow.overload) * dt);
     if (n.pee >= kNeedMax) {
         if (voided) voided->pee += n.pee;
         n.pee = 0.0f;
@@ -172,7 +174,11 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
 
         ReliefResult voided;
         const float upkeep = body_upkeep(reg, e, tick);
-        needs_advance(n, dt, upkeep, &voided);
+        const Exertion* ex = reg.try_get<const Exertion>(e);
+        needs_advance(n, dt,
+                      NeedsFlow{upkeep, ex != nullptr ? ex->run : 0.0f,
+                                ex != nullptr ? ex->overload : 0.0f},
+                      &voided);
         if (bus != nullptr && (voided.pee > 0.0f || voided.poo > 0.0f))
             deed_publish(*bus, kVerbToilet, e, kInvalidHandle, tr.pos, tick);
         if (voided.pee > 0.0f && world != nullptr && excreted != nullptr)

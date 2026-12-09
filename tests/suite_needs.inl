@@ -54,7 +54,7 @@ constexpr float kSimStep = kSimDt;    // the real sim tick itself ([core/tick.h]
 float minutes_until_failed(Needs n, std::uint8_t bit) {
     float t = 0.0f;
     for (int i = 0; i < 1440000 && (needs_failed_mask(n) & bit) == 0; ++i) {
-        needs_advance(n, kRefPeriod, 1.0f);
+        needs_advance(n, kRefPeriod, NeedsFlow{});
         t += kRefPeriod;
     }
     return t / 60.0f;
@@ -63,7 +63,7 @@ float minutes_until_failed(Needs n, std::uint8_t bit) {
 float seconds_until_hurting(Needs n) {
     float t = 0.0f;
     for (int i = 0; i < 1440000 && needs_hp_rate(n, 1.0f) <= 0.0f; ++i) {
-        needs_advance(n, kRefPeriod, 1.0f);
+        needs_advance(n, kRefPeriod, NeedsFlow{});
         t += kRefPeriod;
     }
     return t;
@@ -156,8 +156,8 @@ void survival_window() {
 
     Needs a = full_clock();
     Needs b = full_clock();
-    for (int i = 0; i < kSimHz * 60; ++i) needs_advance(a, kSimStep, 1.0f);
-    for (int i = 0; i < 4 * 60; ++i) needs_advance(b, kRefPeriod, 1.0f);
+    for (int i = 0; i < kSimHz * 60; ++i) needs_advance(a, kSimStep, NeedsFlow{});
+    for (int i = 0; i < 4 * 60; ++i) needs_advance(b, kRefPeriod, NeedsFlow{});
     CHECK(approx(a.water, b.water, 0.05f));
     CHECK(approx(a.food, b.food, 0.05f));
     CHECK(approx(a.water, kNeedMax - 60.0f * kWaterDrainPerSec, 0.05f));
@@ -347,19 +347,19 @@ void pressure() {
     idle.water = 0.0f;
     idle.pee = 40.0f;
     idle.poo = 20.0f;
-    for (int i = 0; i < 4 * 3600; ++i) needs_advance(idle, kRefPeriod, 1.0f);
+    for (int i = 0; i < 4 * 3600; ++i) needs_advance(idle, kRefPeriod, NeedsFlow{});
     CHECK(idle.pee == 40.0f && idle.poo == 20.0f);
     CHECK((needs_failed_mask(idle) & (NeedPee | NeedPoo)) == 0);
 
     Needs n = full_clock();
-    needs_advance(n, 10.0f, 1.0f);
+    needs_advance(n, 10.0f, NeedsFlow{});
     CHECK(approx(n.pee, kNeedMax - n.water, 1e-4f));
     CHECK(approx(n.poo, kNeedMax - n.food, 1e-4f));
 
     Needs over = full_clock();
     over.pee = 99.0f;
     ReliefResult voided;
-    needs_advance(over, 100.0f, 1.0f, &voided);
+    needs_advance(over, 100.0f, NeedsFlow{}, &voided);
     CHECK(approx(voided.pee, kNeedMax, 1e-3f)); // слило полный пузырь
     CHECK(over.pee < kNeedMax);                  // и бар пошёл заново
     CHECK((needs_failed_mask(over) & NeedPee) == 0);
@@ -381,7 +381,7 @@ void pressure() {
     Needs chug = full_clock();
     chug.pee = kStartPeeHi;
     ReliefResult leaked;
-    for (int i = 0; i < 4 * 3600; ++i) needs_advance(chug, kRefPeriod, 1.0f, &leaked);
+    for (int i = 0; i < 4 * 3600; ++i) needs_advance(chug, kRefPeriod, NeedsFlow{}, &leaked);
     CHECK(chug.water == 0.0f);
     CHECK(chug.pee < kNeedMax);
     // Резервы за 4 часа честно иссякли (их урон — не предмет этого блока);

@@ -17,10 +17,6 @@ inline constexpr std::uint32_t kEncumbrancePeriod = 8;
 // пол замедления: без него перегруз не тормозит, а замораживает тело — тупик, а не штраф
 inline constexpr float kEncumbranceMinScale = 0.35f;
 
-inline constexpr float kOverloadSleepDrainPerSec = 0.10f;
-
-inline constexpr float kRunWaterPerSec = 0.24f;
-
 inline constexpr float kNoiseLoadGain = 0.6f;
 
 // шаг = 0.26 · рост: 1.75 м на 2 м/с — 28 тиков, ~224 мс между шагами
@@ -48,7 +44,7 @@ inline std::uint32_t footstep_period_ticks(float speedMps,
 // (carried, capacity) so they can be unit-tested without a registry.
 struct EncumbranceEffect {
     float speedScale = 1.0f;    // multiply into Controller::moveSpeed
-    float extraSleepPerSec = 0.0f;
+    float overload = 0.0f;
     float noiseMult = 1.0f;     // multiply into a footstep's sound pressure
     bool overloaded = false;
 };

@@ -32,6 +32,21 @@ static_assert(kWaterDrainPerSec > kFoodDrainPerSec,
 
 inline constexpr float kSleepExhaustedSpeedScale = 0.5f;
 
+// бег на полную утраивает трату воды, двойной груз утраивает трату сна
+inline constexpr float kRunWaterGain = 2.0f;
+inline constexpr float kOverloadSleepGain = 2.0f;
+
+struct Exertion {
+    float run = 0.0f;
+    float overload = 0.0f;
+};
+
+struct NeedsFlow {
+    float upkeep = 1.0f;
+    float run = 0.0f;
+    float overload = 0.0f;
+};
+
 // Starting values, randomised per body (`names.ts:316-318`). The spread is the
 // point: the body you wake up in decides how long your first trip can be.
 inline constexpr float kStartFoodLo  = 70.0f, kStartFoodHi  = 100.0f;
@@ -97,7 +112,7 @@ struct ReliefResult {
 
 float body_upkeep(const Registry& reg, Entity e, std::uint64_t tick);
 
-void needs_advance(Needs& n, float dt, float upkeep, ReliefResult* voided = nullptr);
+void needs_advance(Needs& n, float dt, const NeedsFlow& flow, ReliefResult* voided = nullptr);
 
 std::uint8_t needs_failed_mask(const Needs& n);
 std::uint8_t needs_warn_mask(const Needs& n);
