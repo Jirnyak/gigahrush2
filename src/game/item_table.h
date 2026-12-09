@@ -6,8 +6,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <span>
 #include <type_traits>
 
+#include "game/action_table.h"
+#include "game/effect_table.h"
 #include "game/inventory.h"
 #include "game/verb_table.h"
 
@@ -28,36 +31,23 @@ enum class ItemCategory : std::uint8_t {
 
 enum class EquipSlot : std::uint8_t { None = 0, Weapon, Armor, Tool, Count };
 
-// What using an item does. Most rows do nothing — the reference implements a use
-// action on only 59. Names map 1:1 onto its closures.
-enum class UseEffect : std::uint8_t {
-    None = 0,
-    Heal, HealPsi, Feed, FeedPsi, FeedRisky, Drink, DrinkStim,
-    Painkiller, Antiemetic, SleepingPills, PsiSurge,
-    Unpack, UnsealSample, RedeemCoupon,
-    Count
-};
-
 inline constexpr std::size_t kItemResistChannels = 6;
 
-// POD, trivially copyable, 28 bytes, no interior padding. The whole table is
-// cache-resident, like the mob table.
 struct ItemDef {
-    std::int32_t value;         //  0  roubles, 0 .. 500,000
-    std::uint32_t massG;        //  4
-    std::uint16_t spawnWeight;  //  8  milli-weight, 0..50,000; 0 = never random
-    std::int16_t useA;          // 10  primary use magnitude, signed (-6 .. 60)
+    std::int32_t value;
+    std::uint32_t massG;
+    std::uint16_t spawnWeight;
     // u16 ради рубля: деньги лежат стопкой до потолка u16 (65535)
-    std::uint16_t stackMax;     // 12..13
-    std::uint16_t durability;   // 14..15
-    std::uint16_t light;        // 16..17 LightId (0xFFFF = нет)
-    std::uint8_t category;      // 18  ItemCategory
-    std::uint8_t equipSlot;     // 19  EquipSlot
-    std::uint8_t useEffect;     // 20  UseEffect
-    std::int8_t resist[kItemResistChannels];  // 21..26, armour
-    std::uint8_t parPct;        // 27  доля наценки торговца, которую вещь снимает (100 — деньги)
+    std::uint16_t stackMax;
+    std::uint16_t durability;
+    std::uint16_t light;
+    std::uint8_t category;
+    std::uint8_t equipSlot;
+    ActionId useAction;
+    std::int8_t resist[kItemResistChannels];
+    std::uint8_t parPct;
 };
-static_assert(sizeof(ItemDef) == 28, "ItemDef is a tight 28-byte row");
+static_assert(sizeof(ItemDef) == 28);
 static_assert(alignof(ItemDef) == 4);
 static_assert(std::is_trivially_copyable_v<ItemDef>);
 
@@ -74,6 +64,9 @@ extern const std::array<std::array<std::int16_t, kVerbCount>, kItemCount>
     kItemVerbs;
 
 extern const std::array<std::uint32_t, kItemCount> kItemUseMs;
+
+inline constexpr std::size_t kItemEffectsMax = 3;
+extern const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects;
 
 // Item ids are 1-based; these are the only sanctioned way to index the table.
 inline bool item_valid(ItemId id) {
@@ -105,6 +98,16 @@ inline const std::array<std::int16_t, kVerbCount>& item_verbs(ItemId id) {
 }
 inline std::uint32_t item_use_ms(ItemId id) {
     return kItemUseMs[static_cast<std::size_t>(item_row(id)) - 1];
+}
+inline ActionId item_action(ItemId id) {
+    return item_valid(id) ? item_def(id).useAction : static_cast<ActionId>(kActionCount);
+}
+inline std::span<const EffectId> item_effects(ItemId id) {
+    if (!item_valid(id)) return {};
+    const auto& fx = kItemEffects[static_cast<std::size_t>(item_row(id)) - 1];
+    std::size_t n = 0;
+    while (n < kItemEffectsMax && fx[n] != kNoEffect) ++n;
+    return {fx.data(), n};
 }
 // O(n) поиск по CSV-строке id (для консоли `give`) — не для горячего тика.
 // kInvalidItem, если такого id нет.

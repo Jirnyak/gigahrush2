@@ -11,6 +11,27 @@
 
 namespace giga::game {
 
+namespace {
+
+consteval bool effect_rows_lawful() {
+    for (const EffectDef& d : kEffectTable) {
+        if (d.op == EffectOp::Bar &&
+            (!quantity_is_bar(d.quantity) || d.durTicks != 0 || d.when != kNoCond))
+            return false;
+        if (d.op == EffectOp::Pct && quantity_is_bar(d.quantity)) return false;
+        if (d.op == EffectOp::Bar && d.quantity == Quantity::Hp &&
+            (d.value < -32767.0f || d.value > 32767.0f ||
+             d.value != static_cast<float>(static_cast<int>(d.value))))
+            return false;
+    }
+    return true;
+}
+static_assert(effect_rows_lawful(),
+              "effects.csv: bar — только в величину-бар, мгновенно, без условия, HP целым в int16; "
+              "pct — только в множитель");
+
+} // namespace
+
 bool effect_apply(Registry& reg, Entity e, EffectId id, std::uint64_t tick) {
     if (id >= kEffectCount || !reg.valid(e)) return false;
     const EffectDef& d = kEffectTable[id];

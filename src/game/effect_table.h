@@ -13,7 +13,7 @@ namespace giga::game {
 
 using EffectId = std::uint8_t;
 inline constexpr EffectId kNoEffect = 0xFF;
-inline constexpr std::size_t kEffectCount = 9;
+inline constexpr std::size_t kEffectCount = 14;
 
 struct EffectDef {
     Quantity quantity;
@@ -33,6 +33,11 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Speed, EffectOp::Pct, -0.25f, 375u, kNoCond},  // idol_burden: бег 6.12 × 0.75 = 4.59 м/с (рывок в мёртвую зону < 4.7 м режется на четверть); 3.0 с < 2.9+1.12 с
     EffectDef{Quantity::Spread, EffectOp::Pct, 0.8f, 375u, kNoCond},  // idol_tremor: разброс ×1.80 (АК 0.090 → 0.162 > ППШ 0.150) при замахе 1.12 с; 3.0 с < цикла 4.02 с
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19},  // swim: перк: в воде по пояс и глубже шаг на четверть быстрее
+    EffectDef{Quantity::Hp, EffectOp::Bar, -6.0f, 0u, kNoCond},  // toxin: испорченная еда: урон при употреблении дверью apply_damage
+    EffectDef{Quantity::Sleep, EffectOp::Bar, 10.0f, 0u, kNoCond},  // stim_wake: энергетик: сна прибавляется сразу
+    EffectDef{Quantity::Water, EffectOp::Bar, -16.0f, 0u, kNoCond},  // pill_thirst: снотворное сушит
+    EffectDef{Quantity::Food, EffectOp::Bar, -8.0f, 0u, kNoCond},  // pill_hunger: снотворное перебивает сытость
+    EffectDef{Quantity::Hp, EffectOp::Bar, -4.0f, 0u, kNoCond},  // pill_toxin: снотворное бьёт по здоровью дверью apply_damage
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
@@ -45,6 +50,11 @@ inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
     "idol_burden",
     "idol_tremor",
     "swim",
+    "toxin",
+    "stim_wake",
+    "pill_thirst",
+    "pill_hunger",
+    "pill_toxin",
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
@@ -57,6 +67,11 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Казённое оцепенение",
     "Канцелярский сбой",
     "Пловец",
+    "Отравление",
+    "Бодрость",
+    "Сухость во рту",
+    "Пустой желудок",
+    "Тяжёлая голова",
 }};
 
 } // namespace giga::game

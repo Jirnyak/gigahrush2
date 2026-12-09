@@ -27,9 +27,9 @@ bool slot_broken(const ItemSlot& s) {
     return item_durability(s.item) > 0 && wear255(s.item, s.charge) < kBrokenBelow;
 }
 
-bool heals(ItemId id) {
-    return static_cast<UseEffect>(item_def(id).useEffect) == UseEffect::Heal;
-}
+bool heals(ItemId id) { return item_verbs(id)[kVerbHeal] > 0; }
+bool feeds(ItemId id) { return item_verbs(id)[kVerbEat] > 0; }
+bool hydrates(ItemId id) { return item_verbs(id)[kVerbDrink] > 0; }
 
 std::uint64_t row_weight(ItemId id, std::int16_t floor) {
     return floor == kNoFloorLabel ? item_def(id).spawnWeight
@@ -109,10 +109,9 @@ NeedAsk desire_need(const NpcPool& pool, NpcId id, std::uint32_t seed) {
     ItemId broken = kInvalidItem;
     for (const ItemSlot& s : inv.slots) {
         if (s.item == kInvalidItem || s.count == 0 || !item_valid(s.item)) continue;
-        const auto ue = static_cast<UseEffect>(item_def(s.item).useEffect);
-        if (ue == UseEffect::Heal || ue == UseEffect::HealPsi) heal = true;
-        if (item_feeds(s.item)) food = true;
-        if (item_hydrates(s.item)) drink = true;
+        if (heals(s.item)) heal = true;
+        if (feeds(s.item)) food = true;
+        if (hydrates(s.item)) drink = true;
         if (broken == kInvalidItem && slot_broken(s)) {
             bool whole = false;
             for (const ItemSlot& o : inv.slots)
@@ -136,9 +135,9 @@ NeedAsk desire_need(const NpcPool& pool, NpcId id, std::uint32_t seed) {
     if (maxHp > 0 && hp > 0 && hp * 2 <= maxHp && !heal)
         a = ask(Urgent::Wounded, pick_anywhere(heals, floor, seed), 1);
     if (a.need == Urgent::None && n.seeded != 0 && n.water <= kWaterWarnAt && !drink)
-        a = ask(Urgent::Thirsty, pick_anywhere(item_hydrates, floor, seed), 1);
+        a = ask(Urgent::Thirsty, pick_anywhere(hydrates, floor, seed), 1);
     if (a.need == Urgent::None && n.seeded != 0 && n.food <= kFoodWarnAt && !food)
-        a = ask(Urgent::Hungry, pick_anywhere(item_feeds, floor, seed), 1);
+        a = ask(Urgent::Hungry, pick_anywhere(feeds, floor, seed), 1);
     if (a.need == Urgent::None && dryGun != nullptr)
         a = ask(Urgent::NoAmmo, dryGun->ammo, dryGun->magazine);
     if (a.need == Urgent::None && broken != kInvalidItem)

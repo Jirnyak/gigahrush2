@@ -7,7 +7,7 @@
 # ---------------------------------------------------------------------------
 # ЗАЧЕМ. ОПАСНО НЕ ТО, ЧТО СТОЛБЕЦ ЛЕЖИТ — ОПАСНО, ЧТО ОН ВЫГЛЯДИТ ЖИВЫМ
 # ---------------------------------------------------------------------------
-# `data/items.csv` несёт 44 столбца (`data/monster_traits.csv` снесён 2026-12-05). Часть из них
+# `data/items.csv` несёт 41 столбец (`data/monster_traits.csv` снесён 2026-12-05). Часть из них
 # доходит до игры, часть не читается никем, и до этого дня разница была видна
 # ТОЛЬКО грепом по потребителям. Цена такой невидимости названа дважды числом:
 #
@@ -369,7 +369,7 @@ set(GIGA_CSV_COLUMNS
     "prop_forms.csv:mass_frac:LIVE:.massFrac"
     "prop_forms.csv:rope:LIVE:.rope"
     "prop_forms.csv:note:GEN:провенанс строки — комментарий у сегмента в заголовке"
-    # --- data/items.csv: 44 столбца ---------------------------------------
+    # --- data/items.csv: 41 столбец ---------------------------------------
     "items.csv:id:GEN:ключ каталога — по нему резолвят 14 генераторов, и item_by_string из консоли"
     "items.csv:name_ru:LIVE:item_name"
     "items.csv:name_en:DEAD:локализации нет — интерфейс только на русском"
@@ -393,15 +393,13 @@ set(GIGA_CSV_COLUMNS
     "items.csv:science_value:DEAD:исследований и крафта высоких тиров нет"
     "items.csv:contraband_score:DEAD:досмотра, режима и фракционных проверок нет — механика задумана автором и не в роадмапе"
     "items.csv:deceptive_score:DEAD:обмана, подделок и торга по подлинности нет"
-    "items.csv:use_effect:LIVE:.useEffect"
-    "items.csv:use_a:LIVE:.useA"
+    "items.csv:action:LIVE:item_action"
+    "items.csv:use_a:LIVE:item_verbs"
+    "items.csv:effects:LIVE:item_effects"
     # 2026-11-14 (решение владельца: «у каждого предмета своя длина»): длина
     # окна деяния предметом; читатель — дверь утоления (`serve_start`).
     "items.csv:use_ms:LIVE:kItemUseMs"
     "items.csv:par_pct:LIVE:.parPct"
-    "items.csv:use_b:DEAD:вторая величина эффекта — ни один генератор её не читает, spec 17 числил её живым парой к use_a"
-    "items.csv:use_grant_id:DEAD:выдачи предметов при использовании нет"
-    "items.csv:use_grant_n:DEAD:выдачи предметов при использовании нет"
     "items.csv:ammo_id:DEAD:gen_ranged_table читает ammo_item из weapons_ranged.csv и в этот столбец не ходит — обвинение spec 17 §2.2 снято 2026-09-30"
     "items.csv:craft_mechanics:LIVE:.comp"
     "items.csv:craft_electronics:LIVE:.comp"

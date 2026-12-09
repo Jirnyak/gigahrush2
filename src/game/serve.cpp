@@ -27,6 +27,14 @@ VerbId window_verb(const ActWindow& w) {
     return kActionVerb[w.action];
 }
 
+bool item_hurts(ItemId item) {
+    for (const EffectId fx : item_effects(item)) {
+        const EffectDef& d = kEffectTable[fx];
+        if (d.op == EffectOp::Bar && d.quantity == Quantity::Hp && d.value < 0.0f) return true;
+    }
+    return false;
+}
+
 // Ключ 1 — цена HP, безусловно: иначе аргмакс величины покупал бы сытость дефицитным HP
 struct Lying {
     Entity box = entt::null;
@@ -43,7 +51,7 @@ void best_in_slots(const ItemSlot* slots, int n, VerbId verb, Entity holder,
         if (!item_valid(s.item)) continue;
         const std::int16_t amt = item_verbs(s.item)[verb];
         if (amt <= 0) continue;
-        const bool noCost = consumable_hp_cost(s.item) == 0;
+        const bool noCost = !item_hurts(s.item);
         if (out.slot >= 0) {
             // КЛЮЧ 1: класс цены решает безусловно.
             if (noCost != out.free) {
@@ -135,9 +143,9 @@ float flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
     Needs& n = ctx.pool.needs(id);
     const float share = static_cast<float>(ticks) / static_cast<float>(dur);
     if (item != kInvalidItem) {
-        const ConsumeResult res =
-            apply_consumable(n, item, ctx.pool.hp(id), share);
-        return res.food + res.water + res.sleep;
+        const SatisfyResult sat =
+            needs_satisfy(n, verb, static_cast<float>(item_verbs(item)[verb]) * share);
+        return sat.served ? sat.gained : 0.0f;
     }
     const RoomId room = room_at_pos(ctx.fr, pos);
     const float total = flow_total(ctx.reg, ctx.fr, room, layer, verb);
@@ -217,17 +225,8 @@ const char* serve_refusal_text(ServeRefusal r) {
 }
 
 VerbId serve_item_verb(ItemId item) {
-    VerbId best = static_cast<VerbId>(kVerbCount);
-    if (!item_valid(item)) return best;
-    std::int16_t top = 0;
-    for (std::size_t v = 0; v < kVerbCount; ++v) {
-        if (kVerbAction[v] >= kActionCount) continue; // утолить деянием нельзя
-        const std::int16_t amt = item_verbs(item)[v];
-        if (amt <= top) continue; // ничья — младшему глаголу
-        top = amt;
-        best = static_cast<VerbId>(v);
-    }
-    return best;
+    const ActionId a = item_action(item);
+    return a < kActionCount ? kActionVerb[a] : static_cast<VerbId>(kVerbCount);
 }
 
 ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
@@ -257,16 +256,13 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
         if (lying.slot >= 0) item = lying.item;
     }
 
-    ConsumeResult price{}; // цена предмета целиком — платится здесь, один раз
     NpcHandle whom = kInvalidHandle;
     if (verb == kVerbHeal) {
         if (item == kInvalidItem) return ServeRefusal::NoPlace;
         if (ctx.pool.hp(id) >= ctx.pool.max_hp(id)) return ServeRefusal::Full;
         whom = ctx.pool.handle(id);
     } else if (item != kInvalidItem) {
-        Needs probe = row;
-        price = apply_consumable(probe, item, ctx.pool.hp(id));
-        if (!price.used || price.food + price.water + price.sleep <= 0.0f)
+        if (would_gain(row, verb, static_cast<float>(item_verbs(item)[verb])) <= 0.0f)
             return ServeRefusal::Full;
     } else {
         if (would_gain(row, verb, kNeedMax) <= 0.0f) return ServeRefusal::Full;
@@ -295,9 +291,8 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
         } else {
             ++out.bag;
         }
-        if (price.hpCost > 0)
-            apply_damage(ctx.reg, ctx.pool, e, price.hpCost, kAttritionChannel,
-                         kWorldActor);
+        for (const EffectId fx : item_effects(item))
+            (void)effect_land(ctx.reg, ctx.pool, e, id, fx, ctx.tick);
         if (ctx.bus != nullptr)
             ctx.bus->publish(EventType::ItemTransferred, id, kInvalidNpc, item_bits(item),
                              ctx.tick);

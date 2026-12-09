@@ -309,7 +309,7 @@ def main():
         text_rows.append("    %s," % cpp_string((r.get("text_ru") or "").strip()))
 
     # An enumerator no row uses is either dead weight or a sign the CSV drifted —
-    # the same NOTE gen_item_table.py prints for ItemCategory / UseEffect.
+    # the same NOTE gen_item_table.py prints for ItemCategory.
     for name, used, table in (("craft station", used_station, stations),
                               ("source kind", used_kind, KIND)):
         unused = sorted(set(table.values()) - used)

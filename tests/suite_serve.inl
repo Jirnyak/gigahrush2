@@ -209,8 +209,7 @@ static void test_serve_effect_lands_at_window_end_once() {
     CHECK(sat.served);
     CHECK(sat.gained == 3.0f);
     CHECK(full.water == kNeedMax);
-    // ...а очередь считается от ЗАЯВЛЕННОЙ величины, не от легшей (дословно
-    // оговорка apply_consumable: через тебя оно прошло либо так, либо так).
+    // ...а очередь считается от ЗАЯВЛЕННОЙ величины, не от легшей
     CHECK(full.pendingPee == 50.0f * kDrinkPeeShare);
 }
 
@@ -372,6 +371,16 @@ static void test_serve_ignores_loose_loot() {
     CHECK(fr.room_supply(room)[kVerbEat] == breadEat * 3);
 }
 
+static std::int16_t hp_harm(ItemId item) {
+    std::int16_t harm = 0;
+    for (const EffectId fx : item_effects(item)) {
+        const EffectDef& d = kEffectTable[fx];
+        if (d.op == EffectOp::Bar && d.quantity == Quantity::Hp && d.value < 0.0f)
+            harm = static_cast<std::int16_t>(harm - static_cast<std::int16_t>(d.value));
+    }
+    return harm;
+}
+
 static void test_serve_prefers_free_food_over_risky() {
     Registry reg;
     NpcPool pool;
@@ -387,7 +396,7 @@ static void test_serve_prefers_free_food_over_risky() {
     ItemId risky = kInvalidItem, clean = kInvalidItem;
     for (const ItemId i : item_rows()) {
         if (item_verbs(i)[kVerbEat] <= 0) continue;
-        if (consumable_hp_cost(i) > 0) {
+        if (hp_harm(i) > 0) {
             if (risky == kInvalidItem ||
                 item_verbs(i)[kVerbEat] > item_verbs(risky)[kVerbEat])
                 risky = i;
@@ -396,7 +405,7 @@ static void test_serve_prefers_free_food_over_risky() {
     CHECK(risky != kInvalidItem);
     for (const ItemId i : item_rows()) {
         if (item_verbs(i)[kVerbEat] <= 0) continue;
-        if (consumable_hp_cost(i) != 0) continue;
+        if (hp_harm(i) != 0) continue;
         if (item_verbs(i)[kVerbEat] >= item_verbs(risky)[kVerbEat]) continue;
         if (clean == kInvalidItem ||
             item_verbs(i)[kVerbEat] > item_verbs(clean)[kVerbEat])
@@ -616,9 +625,9 @@ static void test_serve_bag_item_is_the_chosen_one() {
     const ItemId risky = item_by_string("experimental_concentrate");
     CHECK(bread != kInvalidItem && ration != kInvalidItem &&
           risky != kInvalidItem);
-    CHECK(consumable_hp_cost(bread) == 0 && consumable_hp_cost(ration) == 0);
+    CHECK(hp_harm(bread) == 0 && hp_harm(ration) == 0);
     CHECK(item_verbs(ration)[kVerbEat] > item_verbs(bread)[kVerbEat]);
-    CHECK(consumable_hp_cost(risky) > 0);
+    CHECK(hp_harm(risky) > 0);
     CHECK(serve_item_verb(bread) == kVerbEat);
 
     NpcId hid = 0;
@@ -662,11 +671,11 @@ static void test_serve_bag_item_is_the_chosen_one() {
     CHECK(serve_start(ServeCtx{reg, pool, fr, &bus, kT1}, hum, hid, corridor,
                       kVerbEat, risky, tr) == ServeRefusal::None);
     CHECK(tr.bag == 1);
-    CHECK(pool.hp(hid) == hpBefore - consumable_hp_cost(risky));
+    CHECK(pool.hp(hid) == hpBefore - hp_harm(risky));
     ServeTick land2{};
     serve_step(ServeCtx{reg, pool, fr, &bus, kT1 + w.durTicks}, kLayer, land2);
     CHECK(land2.applied == 1);
-    CHECK(pool.hp(hid) == hpBefore - consumable_hp_cost(risky)); // и только раз
+    CHECK(pool.hp(hid) == hpBefore - hp_harm(risky)); // и только раз
 
     // ОТКАЗЫ ЗНАЧЕНИЕМ. Предмета нет в сумке:
     const std::uint64_t kT2 = kT1 + w.durTicks + 1u;

@@ -14,23 +14,15 @@ import csv
 import os
 import sys
 
+import action_rows
+
 # Глаголы, которые предмет УТОЛЯЕТ (CANON S12.3: ресурс, тратится) — слагаемое
-# ЗАПАС предложения комнаты (S12.5). ВЫВОДЯТСЯ из существующих колонок (S11:
-# константа выводится, не назначается): нажива = value_rub (кап i16), а
-# есть/пить/лечиться/спать = use_a строки по её use_effect. Ручной колонки
-# глаголов у предметов НЕТ — 443 строки не размечаются руками.
-#
-# FeedPsi (кулич) и DrinkStim (энергетик «Сирена») ДОПИСАНЫ 2026-11-14 — без них
-# эти два предмета не имели глагола вовсе: деяние их не брало (CANON S24.7), а с
-# одной дверью утоления (S27.1) у них не стало и кнопки «Использовать». Величина
-# — `use_a` строки, как у всех; побочки (пси кулича не моделируется, +10 сна
-# энергетика) несёт `apply_consumable`, а не глагол.
-USE_VERB = {
-    "Feed": "eat", "FeedRisky": "eat", "FeedPsi": "eat",
-    "Drink": "drink", "DrinkStim": "drink",
-    "Heal": "heal", "HealPsi": "heal",
-    "SleepingPills": "sleep",
-}
+# ЗАПАС предложения комнаты (S12.5). ВЫВОДЯТСЯ из колонок строки: нажива =
+# value_rub (кап i16), а глагол употребления — глагол строки data/actions.csv,
+# которую предмет называет в `action`, величиной `use_a`. Колонка `effects` —
+# строки data/effects.csv, которые ложатся телу при употреблении (дверь
+# `effect_land@src/game/needs.h`).
+EFFECTS_MAX = 3
 
 
 def load_verbs():
@@ -62,15 +54,52 @@ def load_lights():
 
 EQUIP = {"None": "None", "": "None", "Weapon": "Weapon", "Armor": "Armor",
          "Tool": "Tool"}
-USE = {
-    "None": "None", "": "None",
-    "Heal": "Heal", "HealPsi": "HealPsi", "Feed": "Feed", "FeedPsi": "FeedPsi",
-    "FeedRisky": "FeedRisky", "Drink": "Drink", "DrinkStim": "DrinkStim",
-    "Painkiller": "Painkiller", "Antiemetic": "Antiemetic",
-    "SleepingPills": "SleepingPills", "PsiSurge": "PsiSurge",
-    "Unpack": "Unpack",
-    "UnsealSample": "UnsealSample", "RedeemCoupon": "RedeemCoupon",
-}
+EFFECTS_CSV = os.path.join(REPO, "data", "effects.csv")
+
+
+def load_effects():
+    """id -> (номер, строка); номер — порядок строки effects.csv."""
+    with open(EFFECTS_CSV, encoding="utf-8", newline="") as fh:
+        return {r["id"].strip(): (i, r) for i, r in enumerate(csv.DictReader(fh))}
+
+
+def use_action(row, i, index):
+    """(номер строки действия, глагол) или (None, None) у предмета без употребления."""
+    name = (row.get("action") or "").strip()
+    if not name:
+        return None, None
+    n, err = action_rows.check(index, name, slot="body", deliveries=["self"],
+                               cost="carrier")
+    if err:
+        die("row %d (%s): %s" % (i, row["id"], err))
+    verb = index[name][1]["verb"].strip()
+    if not verb:
+        die("row %d (%s): action %r без глагола — употребление утоляет глагол"
+            % (i, row["id"], name))
+    return n, verb
+
+
+def use_effects(row, i, has_action, fx_index):
+    text = (row.get("effects") or "").strip()
+    names = [t.strip() for t in text.split("|")] if text else []
+    if names and not has_action:
+        die("row %d (%s): effects ложатся при употреблении, а action пуст"
+            % (i, row["id"]))
+    if len(names) > EFFECTS_MAX:
+        die("row %d (%s): %d effects > %d" % (i, row["id"], len(names), EFFECTS_MAX))
+    if len(set(names)) != len(names):
+        die("row %d (%s): effects %r повторяют строку" % (i, row["id"], text))
+    out = []
+    for t in names:
+        if t not in fx_index:
+            die("row %d (%s): effect %r — не id строки data/effects.csv"
+                % (i, row["id"], t))
+        n, r = fx_index[t]
+        if (r["op"] or "").strip() != "bar" and not (r["dur_ms"] or "").strip():
+            die("row %d (%s): effect %r держится, пока держит источник, а "
+                "употреблённое не держит ничто" % (i, row["id"], t))
+        out.append((n, t))
+    return out
 RESIST_COLS = ["resist_kinetic", "resist_buckshot", "resist_energy",
                "resist_fire", "resist_psi", "resist_chemistry"]
 
@@ -171,7 +200,10 @@ def main():
         rows = list(csv.DictReader(fh))
 
     seen, out, names, descs = set(), [], [], []
-    used_cat, used_use = set(), set()
+    used_cat = set()
+    action_index = action_rows.load()
+    fx_index = load_effects()
+    item_fx = []
     resolved = []
     declared_stacks = 0
     verbs = load_verbs()
@@ -188,9 +220,16 @@ def main():
 
         cat = pick(CATEGORY, r, "category", i, "category")
         eq = pick(EQUIP, r, "equip_slot", i, "equip slot")
-        ue = pick(USE, r, "use_effect", i, "use effect")
+        act, act_verb = use_action(r, i, action_index)
+        use_a = num(r, "use_a", i, -32768, 32767)
+        if act is not None and use_a <= 0:
+            die("row %d (%s): action %r с use_a %d — употребление, которое ничего "
+                "не утоляет" % (i, r["id"], r["action"].strip(), use_a))
+        if act is None and use_a != 0:
+            die("row %d (%s): use_a %d без action — величине некуда лечь"
+                % (i, r["id"], use_a))
+        item_fx.append(use_effects(r, i, act is not None, fx_index))
         used_cat.add(cat)
-        used_use.add(ue)
 
         resists = [num(r, c, i, -128, 127) for c in RESIST_COLS]
 
@@ -239,14 +278,13 @@ def main():
 
         out.append(
             "    // [%d] id %d  %s  (%d g)\n"
-            "    ItemDef{ %d, %d, %d, %d, %d, %d, %d,\n"
+            "    ItemDef{ %d, %d, %d, %d, %d, %d,\n"
             "             u8(ItemCategory::%s), u8(EquipSlot::%s),\n"
-            "             u8(UseEffect::%s), {%s}, %d },"
+            "             %s, {%s}, %d },"
             % (i, i + 1, r["id"], massG,
                num(r, "value_rub", i, 0, 2000000000),
                massG,
                spawn_weight(r, i),
-               num(r, "use_a", i, -32768, 32767),
                # stack_max is u16 since the ruble row (money stacks to the
                # honest u16 ceiling); field order follows ItemDef, where the
                # width move re-slotted it beside the other u16s.
@@ -255,13 +293,13 @@ def main():
                num(r, "durability", i, 0, 65534),
                light_id,
                cat, eq,
-               ue,
+               ("%d" % act) if act is not None else "kActionCount",
                ", ".join(str(x) for x in resists),
                num(r, "par_pct", i, 0, 100) if (r.get("par_pct") or "").strip() else 0))
         vec = [0] * len(verbs)
         vec[verbs["profit"]] = min(num(r, "value_rub", i, 0, 2000000000), 32767)
-        if ue in USE_VERB:
-            vec[verbs[USE_VERB[ue]]] = num(r, "use_a", i, -32768, 32767)
+        if act is not None:
+            vec[verbs[act_verb]] = use_a
         verb_vecs.append(vec)
         # ДЛИНА ДЕЯНИЯ ПРЕДМЕТОМ (решение владельца 2026-11-14: «завести каждому
         # предмету свою длину — колонка в items.csv»). Пусто = 0 = «длина строки
@@ -272,8 +310,8 @@ def main():
         # на очко use_a (5–30 с), питьё — 0.3 с на очко (3–10 с), таблетка — 3 с
         # (проглотить). Тюнинг — правкой строки, правило здесь — лишь провенанс.
         use_ms = num(r, "use_ms", i, 0, 65535 * 8) if (r.get("use_ms") or "").strip() else 0
-        if use_ms > 0 and ue not in USE_VERB:
-            die("row %d (%s): use_ms у предмета без глагола деяния" % (i, r["id"]))
+        if use_ms > 0 and act is None:
+            die("row %d (%s): use_ms у предмета без action" % (i, r["id"]))
         use_mss.append(use_ms)
         # ДОКУМЕНТ — тег `document` столбца tags_all (теги через «|»): карточка
         # инвентаря рисует его архивной рамкой. Признак из данных, а не из
@@ -312,8 +350,7 @@ def main():
                          % (len(zero), ", ".join(zero[:4]) + " ..."))
 
     # An enumerator no row uses is either dead weight or a sign the CSV drifted.
-    for name, used, table in (("ItemCategory", used_cat, CATEGORY),
-                              ("UseEffect", used_use, USE)):
+    for name, used, table in (("ItemCategory", used_cat, CATEGORY),):
         unused = sorted(set(table.values()) - used)
         if unused:
             sys.stderr.write("gen_item_table: NOTE %s values unused by any row: %s\n"
@@ -343,7 +380,7 @@ def main():
             fh.write('    "%s",\n' % iid)
         fh.write("}};\n\n")
         fh.write("// Глаголы предмета (S12.3: что УТОЛЯЕТ; ресурс, тратится).\n"
-                 "// ВЫВЕДЕНЫ из value_rub (нажива) и use_effect/use_a\n"
+                 "// ВЫВЕДЕНЫ из value_rub (нажива) и action/use_a\n"
                  "// (есть/пить/лечиться/спать) — ручной разметки нет (S11).\n")
         fh.write("// Длина деяния предметом, мс (колонка use_ms; 0 = длина строки\n"
                  "// действия actions.csv). Читатель — serve_start ([game/serve.h]).\n")
@@ -355,6 +392,16 @@ def main():
         fh.write("const std::array<std::uint8_t, kItemCount> kItemIsDocument = {{\n")
         for iid, dflag in zip(ids, is_doc):
             fh.write("    %d,  // %s\n" % (dflag, iid))
+        fh.write("}};\n\n")
+        fh.write("static_assert(kItemEffectsMax == %d, \"gen_item_table.py EFFECTS_MAX\");\n"
+                 % EFFECTS_MAX)
+        fh.write("const std::array<std::array<EffectId, kItemEffectsMax>, "
+                 "kItemCount> kItemEffects = {{\n")
+        for iid, fx in zip(ids, item_fx):
+            cells = [str(n) for n, _ in fx] + ["kNoEffect"] * (EFFECTS_MAX - len(fx))
+            fh.write("    {{%s}},  // %s%s\n"
+                     % (", ".join(cells), iid,
+                        (": " + ", ".join(t for _, t in fx)) if fx else ""))
         fh.write("}};\n\n")
         fh.write("const std::array<std::array<std::int16_t, kVerbCount>, "
                  "kItemCount> kItemVerbs = {{\n")
@@ -388,7 +435,6 @@ static_assert(kItemResistChannels == kDamageChannels,
 namespace {
 constexpr std::uint8_t u8(ItemCategory v) { return static_cast<std::uint8_t>(v); }
 constexpr std::uint8_t u8(EquipSlot v) { return static_cast<std::uint8_t>(v); }
-constexpr std::uint8_t u8(UseEffect v) { return static_cast<std::uint8_t>(v); }
 } // namespace
 
 """

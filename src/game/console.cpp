@@ -9,6 +9,7 @@
 #include "ecs/components.h"
 #include "game/combat.h"
 #include "game/effect.h"
+#include "game/needs.h"
 #include "game/faction.h"
 #include "game/floor_catalog.h"
 #include "game/floor_stream.h"
@@ -1817,11 +1818,20 @@ bool cmd_effect(ConsoleContext& ctx, int argc, const char* const* argv, char* ou
     }
     char who[48] = "себя";
     if (target != ctx.player) describe_body(ctx, target, who, sizeof who);
-    if (!effect_apply(*ctx.ecs, target, id, ctx.tick)) {
+    const NpcRef* ref = ctx.ecs->try_get<const NpcRef>(target);
+    const bool landed =
+        ctx.pool != nullptr
+            ? effect_land(*ctx.ecs, *ctx.pool, target, ref != nullptr ? ref->id : kInvalidNpc,
+                          id, ctx.tick)
+            : effect_apply(*ctx.ecs, target, id, ctx.tick);
+    if (!landed) {
         if (out && cap) std::snprintf(out, cap, "effect: %s не принял %s", who, kEffectIds[id]);
         return false;
     }
-    if (out && cap)
+    if (out && cap && kEffectTable[id].op == EffectOp::Bar)
+        std::snprintf(out, cap, "effect %s (%s) → %s, %+g в бар", kEffectIds[id], kEffectNames[id],
+                      who, static_cast<double>(kEffectTable[id].value));
+    else if (out && cap)
         std::snprintf(out, cap, "effect %s (%s) → %s, %u мс", kEffectIds[id], kEffectNames[id],
                       who, static_cast<unsigned>(kEffectTable[id].durTicks * kSimStepMs));
     return true;

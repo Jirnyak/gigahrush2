@@ -15,7 +15,10 @@ CSV — правда, сгенерированный заголовок комм
 таблице, округление ВВЕРХ (`ms_to_ticks@src/core/tick.h`): эффект не бывает
 короче авторских миллисекунд. Частота тика читается из core/tick.h. ПУСТОЙ срок —
 «пока держит источник» (перк, надетое): durTicks 0, в слот тела такая строка не
-кладётся, её читает свёртка у самого носителя.
+кладётся, её читает свёртка у самого носителя. Операция `bar` — мгновенно в бар
+(величина-бар, значение в единицах бара): срока у неё нет, в слот она не ложится,
+её исполняет дверь `effect_land@src/game/needs.h` в момент наложения. Вид величины
+(бар или множитель) судит компилятор: стена `effect_rows_lawful@src/game/effect.cpp`.
 
 Номер строки — производное порядка CSV; ссылаются на строку по `id`
 (`hit_effects`/`aura_effects` в data/mobs.csv, `effects` в data/perks.csv). Номер
@@ -122,6 +125,9 @@ def main():
                     "stays above zero" % (eid, value_text))
             q_cpp = quantities[q_name]
         dur_text = (r["dur_ms"] or "").strip()
+        if op_name == "bar" and dur_text:
+            die("%s: bar lands at once and holds no window, dur_ms must be empty"
+                % eid)
         if not dur_text:
             if op_name == "root":
                 die("%s: root needs a window, dur_ms is empty" % eid)
@@ -136,6 +142,9 @@ def main():
                     "a window must be positive" % (eid, dur_ms))
             dur_ticks = (dur_ms + STEP_MS - 1) // STEP_MS
         when = (r["when"] or "").strip()
+        if when and op_name == "bar":
+            die("%s: bar lands once by effect_land and is not folded, a when-condition "
+                "would never be read" % eid)
         if when and op_name == "root":
             die("%s: root is laid once by effect_apply and is not folded, a when-condition "
                 "would never be read" % eid)

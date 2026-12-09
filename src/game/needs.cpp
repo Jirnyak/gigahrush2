@@ -4,6 +4,7 @@
 
 #include "core/rng.h"
 #include "ecs/components.h"
+#include "game/effect.h"
 #include "game/embody.h"
 #include "game/inventory.h"
 #include "game/deed.h"
@@ -207,109 +208,38 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
     return out;
 }
 
-bool item_feeds(ItemId id) {
-    if (!item_valid(id)) return false;
-    switch (static_cast<UseEffect>(item_def(id).useEffect)) {
-        case UseEffect::Feed:
-        case UseEffect::FeedRisky:
-        case UseEffect::FeedPsi:
+bool effect_land(Registry& reg, NpcPool& pool, Entity e, NpcId id, EffectId fx,
+                 std::uint64_t tick) {
+    if (fx >= kEffectCount) return false;
+    const EffectDef& d = kEffectTable[fx];
+    if (d.op != EffectOp::Bar) return effect_apply(reg, e, fx, tick);
+    if (!pool.valid(id) || !pool.alive(id)) return false;
+    Needs& n = pool.needs(id);
+    switch (d.quantity) {
+        case Quantity::Hp: {
+            const auto v = static_cast<std::int16_t>(d.value);
+            if (v < 0)
+                apply_damage(reg, pool, e, static_cast<std::int16_t>(-v), kAttritionChannel,
+                             kWorldActor);
+            else
+                apply_heal(reg, pool, e, v);
             return true;
-        default:
+        }
+        case Quantity::Food:
+            n.food = clamp_need(n.food + d.value);
+            return true;
+        case Quantity::Water:
+            n.water = clamp_need(n.water + d.value);
+            return true;
+        case Quantity::Sleep:
+            n.sleep = clamp_need(n.sleep + d.value);
+            return true;
+        case Quantity::Speed:
+        case Quantity::Spread:
+        case Quantity::Count:
             return false;
     }
-}
-
-bool item_hydrates(ItemId id) {
-    if (!item_valid(id)) return false;
-    switch (static_cast<UseEffect>(item_def(id).useEffect)) {
-        case UseEffect::Drink:
-        case UseEffect::DrinkStim:
-            return true;
-        default:
-            return false;
-    }
-}
-
-std::int16_t consumable_hp_cost(ItemId id) {
-    if (!item_valid(id)) return 0;
-    switch (static_cast<UseEffect>(item_def(id).useEffect)) {
-        case UseEffect::FeedRisky:     return kRiskyFeedHpCost;
-        case UseEffect::SleepingPills: return kSleepingPillsHpCost;
-        default:                       return 0;
-    }
-}
-
-ConsumeResult apply_consumable(Needs& n, ItemId item, std::int16_t hp,
-                               float share) {
-    ConsumeResult out;
-    if (!item_valid(item)) return out;
-    if (share <= 0.0f) return out;
-    if (share > 1.0f) share = 1.0f;
-
-    const UseEffect eff = static_cast<UseEffect>(item_def(item).useEffect);
-    const float a = static_cast<float>(item_def(item).useA) * share;
-    if (a <= 0.0f) return out;
-
-    float pooShare = 0.0f;
-    float peeShare = 0.0f;
-    const std::int16_t cost = consumable_hp_cost(item);
-
-    switch (eff) {
-        case UseEffect::Feed:
-            out.food = top_up(n.food, a);
-            pooShare = kFeedPooShare;
-            peeShare = kFeedPeeShare;
-            break;
-
-        case UseEffect::FeedPsi:
-            out.food = top_up(n.food, a);
-            pooShare = kFeedPooShare;
-            peeShare = kFeedPeeShare;
-            break;
-
-        case UseEffect::FeedRisky:
-            out.food = top_up(n.food, a);
-            pooShare = kRiskyPooShare;
-            peeShare = kRiskyPeeShare;
-            break;
-
-        case UseEffect::Drink:
-            out.water = top_up(n.water, a);
-            peeShare = kDrinkPeeShare;
-            break;
-
-        case UseEffect::DrinkStim:
-            out.water = top_up(n.water, a);
-            out.sleep = top_up(n.sleep, kDrinkStimSleepBonus * share);
-            peeShare = kDrinkPeeShare;
-            break;
-
-        case UseEffect::SleepingPills:
-            out.sleep = top_up(n.sleep, a);
-            n.water = clamp_need(n.water - kSleepingPillsWaterCost * share);
-            n.food  = clamp_need(n.food  - kSleepingPillsFoodCost * share);
-            break;
-
-        default:
-            return out;
-    }
-
-    // Pressure is queued from the LABEL, not from what fitted — see the header.
-    out.pooQueued = a * pooShare;
-    out.peeQueued = a * peeShare;
-    n.pendingPoo += out.pooQueued;
-    n.pendingPee += out.peeQueued;
-
-    // Bad food never kills: the reference floors it at 1 HP (`items.ts:33`). Clamp
-    // the reported cost so the caller's `apply_damage` cannot be lethal either.
-    if (cost > 0) {
-        const std::int16_t survivable = static_cast<std::int16_t>(hp > 1 ? hp - 1 : 0);
-        out.hpCost = cost < survivable ? cost : survivable;
-    }
-
-    out.item = item;
-    out.used = true;
-    return out;
+    return false;
 }
 
 ReliefResult relieve_needs(Needs& n, float peeAmount, float pooAmount) {
@@ -347,8 +277,6 @@ SatisfyResult needs_satisfy(Needs& n, VerbId verb, float amount) {
             break;
         case kVerbEat:
             if (!fill(n.food)) break;
-            // Что входит — то выходит: доли те же, что у предмета, и от
-            // ЗАЯВЛЕННОЙ величины (см. шапку в [needs.h]).
             n.pendingPoo += amount * kFeedPooShare;
             n.pendingPee += amount * kFeedPeeShare;
             out.pooQueued = amount * kFeedPooShare;

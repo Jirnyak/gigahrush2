@@ -15,6 +15,7 @@
 #include "game/combat.h"
 #include "game/embody.h"
 #include "game/action_table.h"
+#include "game/effect.h"
 #include "game/guide.h"
 #include "game/item_table.h"
 #include "game/needs.h"
@@ -422,6 +423,8 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
     (void)reg.storage<ErrandPlan>();
     (void)reg.storage<Acting>();
     (void)reg.storage<Dead>();
+    (void)reg.storage<EffectSlots>();
+    (void)reg.storage<MoveLock>();
     steer_pool_warm(reg);  // четвёртый пул — заявка ведения ([game/guide.h])
     // Учёт занятости комнат (У1.7): перед выбором пересчитываем стоящих в
     // комнатах и уже направленных к ним тел, а по ходу цикла добираем бронь.

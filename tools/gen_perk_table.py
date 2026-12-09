@@ -48,6 +48,7 @@ def main():
         effects = list(csv.DictReader(fh))
     effect_index = {r["id"].strip(): i for i, r in enumerate(effects)}
     standing = {r["id"].strip() for r in effects if not (r["dur_ms"] or "").strip()}
+    landing = {r["id"].strip() for r in effects if (r["op"] or "").strip() == "bar"}
     try:
         conds, _, _ = cond_rows.load()
     except cond_rows.CondError as e:
@@ -85,6 +86,9 @@ def main():
         for t in fx:
             if t not in effect_index:
                 die("%s: effect %r is not an id in data/effects.csv" % (pid, t))
+            if t in landing:
+                die("%s: effect %r lands once into a bar; a perk holds its effects, "
+                    "name a folded row" % (pid, t))
             if t not in standing:
                 die("%s: effect %r has a window; a perk holds its effects, "
                     "dur_ms must be empty" % (pid, t))

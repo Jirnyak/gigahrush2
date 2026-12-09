@@ -54,27 +54,14 @@ inline constexpr float kSleepWarnAt = kSleepExhaustedAt + kSleepDrainPerSec * kN
 inline constexpr float kPeeWarnAt = kNeedMax - kPeeDigestPerSec * kNeedWarnLeadSec; // 88.0
 inline constexpr float kPooWarnAt = kNeedMax - kPooDigestPerSec * kNeedWarnLeadSec; // 92.8
 
-// What goes in comes out. Structural helper constants in the reference
-// (`items.ts:32-34`), not per-item data, so they port verbatim.
-inline constexpr float kFeedPooShare  = 0.7f;   // feed(v)      -> pendingPoo += v*0.7
-inline constexpr float kFeedPeeShare  = 0.3f;   //              -> pendingPee += v*0.3
-inline constexpr float kRiskyPooShare = 1.0f;   // riskyFeed(v) -> pendingPoo += v*1.0
-inline constexpr float kRiskyPeeShare = 0.4f;   //              -> pendingPee += v*0.4
-inline constexpr float kDrinkPeeShare = 0.6f;   // drink(v)     -> pendingPee += v*0.6
+inline constexpr float kFeedPooShare  = 0.7f;
+inline constexpr float kFeedPeeShare  = 0.3f;
+inline constexpr float kDrinkPeeShare = 0.6f;
 
 static_assert(kPeeDigestPerSec > kWaterDrainPerSec * kDrinkPeeShare,
               "pee must meter out faster than continuous drinking queues it");
 static_assert(kPooDigestPerSec > kFoodDrainPerSec * kFeedPooShare,
               "poo must meter out faster than continuous eating queues it");
-
-// Медиана use_b рисковой еды в items.csv: столбца use_b у ItemDef нет
-inline constexpr std::int16_t kRiskyFeedHpCost = 6;
-
-// Ровно use_b единственной строки DrinkStim: столбца use_b у ItemDef нет
-inline constexpr float kDrinkStimSleepBonus = 10.0f;     // items.ts:449
-inline constexpr float kSleepingPillsWaterCost = 16.0f;  // items.ts:37
-inline constexpr float kSleepingPillsFoodCost  =  8.0f;
-inline constexpr std::int16_t kSleepingPillsHpCost = 4;
 
 // За последним каналом; каст законен — enum на uint8_t вмещает любой байт
 inline constexpr DamageChannel kAttritionChannel =
@@ -150,25 +137,8 @@ int relief_urine(World& w, const vec3& pos, int count,
 
 inline constexpr int kReliefUrineAtoms = 4;
 
-// По UseEffect, не по категории: DRINK и FOOD бывают и у вещей, что не утоляют
-bool item_feeds(ItemId id);     // Feed | FeedRisky | FeedPsi   (21 of 446)
-bool item_hydrates(ItemId id);  // Drink | DrinkStim            ( 8 of 446)
-
-struct ConsumeResult {
-    ItemId item = kInvalidItem;
-    float food = 0.0f;
-    float water = 0.0f;
-    float sleep = 0.0f;
-    float peeQueued = 0.0f;    // added to pendingPee, not to pee
-    float pooQueued = 0.0f;
-    std::int16_t hpCost = 0;   // risky food / pills; clamped so it can never kill
-    bool used = false;
-};
-
-ConsumeResult apply_consumable(Needs& n, ItemId item, std::int16_t hp,
-                               float share = 1.0f);
-
-std::int16_t consumable_hp_cost(ItemId id);
+bool effect_land(Registry& reg, NpcPool& pool, Entity e, NpcId id, EffectId fx,
+                 std::uint64_t tick);
 
 // Осознанное опорожнение (ReliefResult объявлен у needs_advance выше).
 ReliefResult relieve_needs(Needs& n, float peeAmount, float pooAmount);

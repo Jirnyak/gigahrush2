@@ -1720,7 +1720,7 @@ static void test_item_table() {
         CHECK_LOOP(badItem, item_name(id) != nullptr && item_name(id)[0] != '\0');
         CHECK_LOOP(badItem, d.category < static_cast<std::uint8_t>(ItemCategory::Count));
         CHECK_LOOP(badItem, d.equipSlot < static_cast<std::uint8_t>(EquipSlot::Count));
-        CHECK_LOOP(badItem, d.useEffect < static_cast<std::uint8_t>(UseEffect::Count));
+        CHECK_LOOP(badItem, d.useAction <= kActionCount);
         CHECK_LOOP(badItem, d.stackMax >= 1);
         CHECK_LOOP(badItem, d.value >= 0 && d.value <= 500000);
     }

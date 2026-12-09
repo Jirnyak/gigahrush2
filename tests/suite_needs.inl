@@ -86,12 +86,9 @@ std::int32_t run_step_seconds(Rig& rig, float seconds, float dt) {
 }
 
 // No item id is hardcoded in this file — the table is the source ([AGENTS.md]).
-ItemId first_with_effect(UseEffect eff) {
-    for (std::size_t i = 0; i < kItemCount; ++i) {
-        const ItemId id = static_cast<ItemId>(i + 1);
-        const ItemDef& d = item_def(id);
-        if (d.useEffect == static_cast<std::uint8_t>(eff) && d.useA > 0) return id;
-    }
+ItemId first_with_verb(VerbId verb) {
+    for (const ItemId id : item_rows())
+        if (item_verbs(id)[verb] > 0) return id;
     return kInvalidItem;
 }
 
@@ -390,127 +387,6 @@ void sleep_costs_speed() {
     CHECK(t.speedScale == kSleepExhaustedSpeedScale);
 }
 
-void consumption() {
-    int feeds = 0, hydrates = 0, drinkStim = 0, pills = 0, badEdible = 0;
-    for (std::size_t i = 0; i < kItemCount; ++i) {
-        const ItemId id = static_cast<ItemId>(i + 1);
-        const ItemDef& d = item_def(id);
-        const bool f = item_feeds(id), h = item_hydrates(id);
-        if (f) ++feeds;
-        if (h) ++hydrates;
-        CHECK_LOOP(badEdible, !(f && h));
-        if (d.useEffect == static_cast<std::uint8_t>(UseEffect::DrinkStim)) ++drinkStim;
-        if (d.useEffect == static_cast<std::uint8_t>(UseEffect::SleepingPills)) ++pills;
-        // Anything edible must carry a positive magnitude, or it is an item you can
-        // "use" to no effect at all.
-        if (f || h) CHECK_LOOP(badEdible, d.useA > 0);
-    }
-    CHECK(badEdible == 0);
-    CHECK(feeds > 0 && hydrates > 0 && drinkStim > 0 && pills > 0);
-
-    const ItemId water = first_with_effect(UseEffect::Drink);
-    CHECK(water != kInvalidItem);
-    const float waterA = static_cast<float>(item_def(water).useA);
-    CHECK(waterA > 10.0f);   // so the clamp below is testing something
-    {
-        Needs n = full_clock();
-        n.water = kNeedMax - 10.0f;
-        const ConsumeResult r = apply_consumable(n, water, 100);
-        CHECK(r.used && r.item == water);
-        CHECK(approx(r.water, 10.0f, 1e-4f));   // what LANDED, not what the tin says
-        CHECK(r.water < waterA);
-        CHECK(approx(n.water, kNeedMax, 1e-4f));
-        CHECK(r.food == 0.0f && r.hpCost == 0);
-        // Pressure is billed on the LABEL, not on what fitted: the bottle went through
-        // you either way. And it is QUEUED, not immediate.
-        CHECK(approx(r.peeQueued, waterA * kDrinkPeeShare, 1e-4f));
-        CHECK(approx(n.pendingPee, r.peeQueued, 1e-4f));
-        CHECK(n.pendingPoo == 0.0f && n.pee == 0.0f);
-    }
-    {
-        Needs n = full_clock();
-        n.water = 0.0f;
-        CHECK(approx(apply_consumable(n, water, 100).water, waterA, 1e-4f));
-        Needs sated = full_clock();
-        const ConsumeResult wasted = apply_consumable(sated, water, 100);
-        CHECK(wasted.used && approx(wasted.water, 0.0f, 1e-4f));
-        CHECK(approx(sated.pendingPee, waterA * kDrinkPeeShare, 1e-4f));
-    }
-
-    // Food splits its pressure between bowel and bladder, 0.7 / 0.3.
-    const ItemId bread = first_with_effect(UseEffect::Feed);
-    CHECK(bread != kInvalidItem);
-    {
-        const float a = static_cast<float>(item_def(bread).useA);
-        Needs n = full_clock();
-        n.food = 0.0f;
-        const ConsumeResult r = apply_consumable(n, bread, 100);
-        CHECK(approx(r.food, a, 1e-4f) && r.water == 0.0f);
-        CHECK(approx(r.pooQueued, a * kFeedPooShare, 1e-3f));
-        CHECK(approx(r.peeQueued, a * kFeedPeeShare, 1e-3f));
-        CHECK(r.pooQueued > r.peeQueued);
-    }
-
-    // Risky food costs HP, queues more pressure than clean food, and can never kill
-    // you — the reference floors it at 1 HP.
-    const ItemId risky = first_with_effect(UseEffect::FeedRisky);
-    CHECK(risky != kInvalidItem);
-    static_assert(kRiskyPooShare > kFeedPooShare && kRiskyFeedHpCost > 0,
-                  "risky food must cost more than clean food, or nobody would hesitate");
-    {
-        Needs n = full_clock();
-        n.food = 0.0f;
-        CHECK(apply_consumable(n, risky, 100).hpCost == kRiskyFeedHpCost);
-        Needs dying = full_clock();
-        dying.food = 0.0f;
-        CHECK(apply_consumable(dying, risky, 1).hpCost == 0);
-        Needs hurt = full_clock();
-        hurt.food = 0.0f;
-        CHECK(apply_consumable(hurt, risky, 3).hpCost == 2);   // never 3
-        CHECK(hurt.food > 0.0f);   // ...and it still feeds you, which is why anyone eats it
-    }
-
-    // The one sleep restorer in the table — through the one door it is the verb `sleep`.
-    const ItemId sleepAid = first_with_effect(UseEffect::SleepingPills);
-    CHECK(sleepAid != kInvalidItem);
-    CHECK(!item_feeds(sleepAid) && !item_hydrates(sleepAid));
-    {
-        Needs n = full_clock();
-        n.sleep = 20.0f;
-        n.water = 90.0f;
-        n.food = 90.0f;
-        const ConsumeResult r = apply_consumable(n, sleepAid, 100);
-        CHECK(r.used && r.sleep > 0.0f && n.sleep > 20.0f);
-        CHECK(approx(n.water, 90.0f - kSleepingPillsWaterCost, 1e-4f));
-        CHECK(approx(n.food, 90.0f - kSleepingPillsFoodCost, 1e-4f));
-        CHECK(r.hpCost == kSleepingPillsHpCost);
-    }
-
-    int charged = 0, feedRisky = 0, sleepPills = 0, badCost = 0;
-    for (std::size_t i = 0; i < kItemCount; ++i) {
-        const ItemId id = static_cast<ItemId>(i + 1);
-        const std::uint8_t eff = item_def(id).useEffect;
-        if (eff == static_cast<std::uint8_t>(UseEffect::FeedRisky)) ++feedRisky;
-        if (eff == static_cast<std::uint8_t>(UseEffect::SleepingPills)) ++sleepPills;
-        Needs probe = full_clock();
-        probe.food = 0.0f;
-        probe.water = 0.0f;
-        probe.sleep = 0.0f;
-        // hp 1000 so the hp-1 survivability floor cannot mask a mismatch.
-        const ConsumeResult pr = apply_consumable(probe, id, 1000);
-        CHECK_LOOP(badCost, pr.hpCost == (pr.used ? consumable_hp_cost(id) : 0));
-        if (consumable_hp_cost(id) > 0) ++charged;
-    }
-    CHECK(badCost == 0);
-    CHECK(charged == feedRisky + sleepPills && feedRisky > 0 && sleepPills > 0);
-
-    // Nothing else touches the clock.
-    Needs junk = full_clock();
-    CHECK(!apply_consumable(junk, kInvalidItem, 100).used);
-    CHECK(!apply_consumable(junk, static_cast<ItemId>(kItemCount + 1), 100).used);
-    CHECK(junk.food == kNeedMax && junk.water == kNeedMax);
-}
-
 void pressure() {
     // With an empty pending queue the pressures do not move at all, for an hour. That
     // is what makes them a tax on drinking rather than an unavoidable timer.
@@ -555,13 +431,15 @@ void pressure() {
     CHECK(over.pee == 0.0f);
     CHECK(relieve_needs(over, 0.0f, 0.0f).pee == 0.0f);
 
-    const ItemId water = first_with_effect(UseEffect::Drink);
+    const ItemId water = first_with_verb(kVerbDrink);
     Needs chug = full_clock();
     chug.pee = kStartPeeHi;
     float queuedChug = 0.0f;
     for (int i = 0; i < 8; ++i) {
         chug.water = 0.0f;   // pretend a long trip between bottles
-        queuedChug += apply_consumable(chug, water, 100).peeQueued;
+        queuedChug +=
+            needs_satisfy(chug, kVerbDrink, static_cast<float>(item_verbs(water)[kVerbDrink]))
+                .peeQueued;
     }
     CHECK(chug.pendingPee > 0.0f);
     ReliefResult leaked;
@@ -743,7 +621,6 @@ static void test_needs_all() {
     needs_test::warning_lead();
     needs_test::attrition();
     needs_test::sleep_costs_speed();
-    needs_test::consumption();
     needs_test::pressure();
     needs_test::survives_the_body_swap();
     needs_test::the_whole_floor_lives_on_one_clock();
