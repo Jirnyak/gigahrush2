@@ -93,8 +93,8 @@ void MaterialTextures::drop_arrays() {
 
 void MaterialTextures::load_material_textures() {
     const std::string dirStr = resolve_texture_dir();
+    if constexpr (kTextureSetCount == 0) return;
     const std::uint32_t rows = static_cast<std::uint32_t>(kTextureSetCount);
-    if (rows == 0) return;
 
     if (!albedo_.init(*dev_, rows, kAlbedoDim, kAlbedoDim, kAlbedoMips, false) ||
         !normal_.init(*dev_, rows, kAlbedoDim, kAlbedoDim, kAlbedoMips, true) ||

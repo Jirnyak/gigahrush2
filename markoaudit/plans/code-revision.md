@@ -102,8 +102,7 @@ items-as-props) сюда НЕ перенесены; здесь — живые д
     (`check_wired@tools/check_wired.cmake`) — живо на `origin/main`.
 32. Закон приборов 8: `wired` считает место вызова, а не достижимость — вызов в
     `if (false)` проходит (`tools/check_wired.cmake`) — живо на `origin/main`.
-33. `kPassName@src/app/main.cpp:9854-9858` — живо на `origin/main`: порядок строк без закона, проверена
-    только длина (`GIGA_TABLE_BY_ENUM` не стоит).
+33. ~~`kPassName@src/app/main.cpp:9854-9858`~~ — **ЗАКРЫТО**: заменено на `gpu::kGpuPassRows@src/render/gpu_timer.h` с compile-time проверкой `GIGA_TABLE_BY_ENUM` (`main.cpp` читает `kGpuPassRows[i].name`).
 34. Марш растра стоит на обрыве занятости (§86) — не перемерено, нужен GPU-замер.
 35. Двери в документах: карта кода помечает мёртвую `символ@src/…` (✗), гейтом это
     не стережётся; `doc_refs` снят вместе со SKELETON (строгой формы адресов живые

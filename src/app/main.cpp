@@ -10250,15 +10250,8 @@ int main(int argc, char** argv) {
                                  ok ? "saved" : "FAILED", shotPath, currentFloor,
                                  shotFramesSeen);
                     if (renderer.timer.supported()) {
-                        static const char* kPassName[] = {
-                            "lightgrid", "voxelflush", "cull", "sim",
-                            "world",     "bodies",     "props", "drawphys",
-                            "hud",       "light",      "raster", "medium"};
-                        static_assert(sizeof(kPassName) / sizeof(kPassName[0]) ==
-                                          gpu::kGpuPassCount,
-                                      "имена пассов == enum");
                         // На тайлере (Apple) фрагменты исполняются на vkCmdEndRenderPass: скобки внутри пасса меряют пустоту
-                        const bool tiler =
+                        constexpr bool kTiler =
 #ifdef __APPLE__
                             true;
 #else
@@ -10266,15 +10259,17 @@ int main(int argc, char** argv) {
 #endif
                         for (std::uint32_t p = 0; p < gpu::kGpuPassCount; ++p) {
                             char mark[96] = "";
-                            if (tiler && gpu::kPassInsideRenderPass[p])
-                                std::snprintf(
-                                    mark, sizeof(mark),
-                                    "  [in-pass: цена = дельта raster при "
-                                    "GIGA_SKIP=%s]",
-                                    gpu::kPassSkipName[p]);
+                            if constexpr (kTiler) {
+                                if (gpu::kGpuPassRows[p].insideRenderPass)
+                                    std::snprintf(
+                                        mark, sizeof(mark),
+                                        "  [in-pass: цена = дельта raster при "
+                                        "GIGA_SKIP=%s]",
+                                        gpu::kGpuPassRows[p].skipName);
+                            }
                             std::fprintf(
                                 stderr, "[gpu-shot] %-10s %8.3f ms  peak %8.3f%s\n",
-                                kPassName[p],
+                                gpu::kGpuPassRows[p].name,
                                 renderer.timer.pass_ms(
                                     static_cast<gpu::GpuPass>(p)),
                                 renderer.timer.pass_ms_max(

@@ -66,7 +66,7 @@ bool BodyAtlas::create_image(std::uint32_t w, std::uint32_t h,
 
 // Все слои одним копированием: staging -> образ, переходы вокруг, ожидание
 // очереди (время загрузки не ограничено, performance.md).
-bool BodyAtlas::upload(const unsigned char* pixels, std::uint32_t w,
+bool BodyAtlas::upload(const std::uint8_t* pixels, std::uint32_t w,
                        std::uint32_t h, std::uint32_t layers,
                        std::size_t layerStride) {
     const VkDeviceSize layerBytes =
@@ -77,7 +77,7 @@ bool BodyAtlas::upload(const unsigned char* pixels, std::uint32_t w,
                                      "staging атласа вида"))
         return false;
     for (std::uint32_t l = 0; l < layers; ++l)
-        std::memcpy(static_cast<unsigned char*>(staging.mapped) + l * layerBytes,
+        std::memcpy(static_cast<std::uint8_t*>(staging.mapped) + l * layerBytes,
                     pixels + l * layerStride, static_cast<std::size_t>(layerBytes));
 
     VkCommandPool pool = VK_NULL_HANDLE;
@@ -238,8 +238,8 @@ bool BodyAtlas::init(VulkanDevice& dev, const std::string& path) {
         good = false;
     }
     std::uint32_t w = 1, h = 1, layers = 1;
-    std::vector<unsigned char> dummy(kTexelBytes, 0);
-    const unsigned char* pixels = dummy.data();
+    std::vector<std::uint8_t> dummy(kTexelBytes, 0);
+    const std::uint8_t* pixels = dummy.data();
     std::size_t stride = kTexelBytes;
     if (good) {
         w = tex->baseWidth;

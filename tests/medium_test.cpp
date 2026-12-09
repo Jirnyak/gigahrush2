@@ -310,11 +310,11 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
     {
         std::size_t cpuWater = 0;
         for (std::uint32_t ci = 0; ci < kMacroCells; ++ci) {
-            const CellType* pg = f.page(ci);
-            if (!pg) continue;
+            const CellType* cpuPg = f.page(ci);
+            if (!cpuPg) continue;
             const SubMask& m = w.grid().masks()[ci];
             for (int bit = 0; bit < kSubVoxels; ++bit)
-                if (pg[bit] == kMatWater && !m.test(bit)) ++cpuWater;
+                if (cpuPg[bit] == kMatWater && !m.test(bit)) ++cpuWater;
         }
         std::printf("[medium_test] reverse seam: CPU sees %zu quanta\n",
                     cpuWater);

@@ -2,8 +2,10 @@
 
 #include <vulkan/vulkan.h>
 
+#include <array>
 #include <cstdint>
 
+#include "core/table_guard.h"
 #include "render/vk_common.h"
 
 namespace giga::gpu {
@@ -31,24 +33,46 @@ enum class GpuPass : std::uint32_t {
 inline constexpr std::uint32_t kGpuPassCount =
     static_cast<std::uint32_t>(GpuPass::kCount);
 
-inline constexpr bool kPassInsideRenderPass[kGpuPassCount] = {
-    false, false, false, false, // lightgrid, voxelflush, cull, sim — компьют
-    true,  true,  true,  true,  // world, bodies, props, drawphys — в raster
-    false,                      // hud — в ПОСТ-пассе, см. поправку выше
-    false, false,               // light, raster — целые пассы, честны везде
-    false};
-inline constexpr const char* kPassSkipName[kGpuPassCount] = {
-    "lightgrid", nullptr,  nullptr, nullptr,
-    "world",     "bodies", "props", "physdraw",
-    nullptr,
-    "world", // световой полупасс гасится ТЕМ ЖЕ тумблером, что марш: шейдер
-             // один, и раздельного выключения у него нет
-    nullptr,
-    nullptr};
+struct GpuPassRow {
+    GpuPass pass;
+    const char* name;
+    bool insideRenderPass;
+    const char* skipName;
+};
+
+inline constexpr GpuPassRow kGpuPassRows[] = {
+    {GpuPass::LightGrid,   "lightgrid",  false, "lightgrid"},
+    {GpuPass::VoxelFlush,  "voxelflush", false, nullptr},
+    {GpuPass::Cull,        "cull",       false, nullptr},
+    {GpuPass::SimPhysics,  "sim",        false, nullptr},
+    {GpuPass::World,       "world",      true,  "world"},
+    {GpuPass::Bodies,      "bodies",     true,  "bodies"},
+    {GpuPass::Props,       "props",      true,  "props"},
+    {GpuPass::DrawPhysics, "drawphys",   true,  "physdraw"},
+    {GpuPass::Hud,         "hud",        false, nullptr},
+    {GpuPass::Light,       "light",      false, "world"},
+    {GpuPass::Raster,      "raster",     false, nullptr},
+    {GpuPass::Medium,      "medium",     false, nullptr},
+};
+GIGA_TABLE_BY_ENUM(kGpuPassRows, &GpuPassRow::pass, GpuPass::kCount);
+
+inline constexpr std::array<bool, kGpuPassCount> kPassInsideRenderPass = [] {
+    std::array<bool, kGpuPassCount> out{};
+    for (std::uint32_t i = 0; i < kGpuPassCount; ++i)
+        out[i] = kGpuPassRows[i].insideRenderPass;
+    return out;
+}();
+inline constexpr std::array<const char*, kGpuPassCount> kPassSkipName = [] {
+    std::array<const char*, kGpuPassCount> out{};
+    for (std::uint32_t i = 0; i < kGpuPassCount; ++i)
+        out[i] = kGpuPassRows[i].skipName;
+    return out;
+}();
 
 static_assert([] {
     for (std::uint32_t p = 0; p < kGpuPassCount; ++p)
-        if (kPassInsideRenderPass[p] && kPassSkipName[p] == nullptr) return false;
+        if (kGpuPassRows[p].insideRenderPass && kGpuPassRows[p].skipName == nullptr)
+            return false;
     return true;
 }(), "скобка внутри рендер-пасса обязана иметь тумблер GIGA_SKIP — иначе её "
      "вклад в raster не измерим ни таймером (меряет пустоту на тайлере), ни "

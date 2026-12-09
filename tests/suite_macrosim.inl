@@ -379,7 +379,9 @@ static void test_macrosim_all() {
         CHECK(!calendar_year_border(kYearTicks, kYearTicks + kShiftTicks));
         CHECK(calendar_day_tenths(kYearTicks) == 3650ull);
         CHECK(calendar_day_tenths(3ull * kYearTicks) == 10950ull);
-        CHECK(kMacroStepYearFrac * static_cast<float>(kMacroStepsPerYear) == 1.0f);
+        static_assert(kMacroStepYearFrac * static_cast<float>(kMacroStepsPerYear) == 1.0f);
+        float yearFracSum = kMacroStepYearFrac * static_cast<float>(kMacroStepsPerYear);
+        CHECK(yearFracSum == 1.0f);
     }
 
     {

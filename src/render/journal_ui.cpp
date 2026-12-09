@@ -30,12 +30,12 @@ bool journal_ui_draw(const JournalRow* rows, std::size_t n) {
         ImGui::TextColored(kPhosphor, "%s · этаж %d", r.who, r.floor);
         if (r.amount == 0) {
             ImGui::TextColored(kAmber, "  исполнено — должен тебе %u руб, выбирай в торге",
-                               static_cast<unsigned>(r.debt));
+                               static_cast<std::uint32_t>(r.debt));
         } else {
             const bool ready = r.have >= r.amount;
             ImGui::TextColored(ready ? kAmber : kPhosphor, "  нужно: %s ×%u — у тебя %lld/%u",
-                               r.want, static_cast<unsigned>(r.amount),
-                               static_cast<long long>(r.have), static_cast<unsigned>(r.amount));
+                               r.want, static_cast<std::uint32_t>(r.amount),
+                               static_cast<long long>(r.have), static_cast<std::uint32_t>(r.amount));
             ImGui::TextColored(kDim, "  выдано %u мин назад", r.ageMin);
         }
         if (i + 1 < n) ImGui::Separator();

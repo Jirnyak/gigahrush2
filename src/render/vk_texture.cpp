@@ -261,7 +261,7 @@ bool VulkanTextureArray::create_image() {
         std::fprintf(stderr,
                      "[tex] ERROR: no DEVICE_LOCAL memory type for the albedo "
                      "array: typeBits=0x%08x\n",
-                     static_cast<unsigned>(req.memoryTypeBits));
+                     static_cast<std::uint32_t>(req.memoryTypeBits));
         return false;
     }
     VkMemoryAllocateInfo ai{};
