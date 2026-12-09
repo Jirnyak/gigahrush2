@@ -14,7 +14,7 @@ namespace giga::game {
 using EffectId = std::uint8_t;
 inline constexpr EffectId kNoEffect = 0xFF;
 inline constexpr std::uint8_t kPerNone = 0xFF;
-inline constexpr std::size_t kEffectCount = 27;
+inline constexpr std::size_t kEffectCount = 40;
 
 struct EffectDef {
     Quantity quantity;
@@ -53,6 +53,19 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.03f, 0u, kNoCond, 7},  // spd_speed: 0.03: при 0.01 скорость в походке не видна
     EffectDef{Quantity::Psi, EffectOp::Bar, 3.0f, 0u, kNoCond, kPerNone},  // psi_calm: таблетки и крашеное яйцо: +3 ПСИ — число из текста строки предмета
     EffectDef{Quantity::Psi, EffectOp::Bar, 10.0f, 0u, kNoCond, kPerNone},  // psi_holy: святая вода: +10 ПСИ — число из текста строки предмета
+    EffectDef{Quantity::Speed, EffectOp::Pct, -0.35f, 750u, 20, kPerNone},  // spore_haze: споры замедляют любое тело на 35%; надетый противогаз ИП-4 снимает эффект контекстом
+    EffectDef{Quantity::Spread, EffectOp::Pct, 0.6f, 750u, 20, kPerNone},  // spore_cough: споры сбивают точность стрельбы на +60% без противогаза ИП-4
+    EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.45f, 750u, 23, kPerNone},  // spore_exhaust: ускоренный расход воды и еды на +45% без противогаза ИП-4 и без брони ликвидатора
+    EffectDef{Quantity::Speed, EffectOp::Pct, -0.4f, 625u, 20, kPerNone},  // gas_choke: тяжёлый газ режет скорость хода на 40% телу без противогаза ИП-4
+    EffectDef{Quantity::Spread, EffectOp::Pct, 0.75f, 625u, 20, kPerNone},  // gas_blur: газ сбивает прицел на +75% телу без противогаза ИП-4
+    EffectDef{Quantity::Spread, EffectOp::Pct, 0.35f, 500u, 20, kPerNone},  // smoke_cough: дым мешает целиться (+35% разброса) без противогаза ИП-4
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.12f, 0u, 21, kPerNone},  // gasmask_seal: стоячий эффект надетого противогаза ИП-4: ровное дыхание снижает расход запасов
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.15f, 0u, 22, kPerNone},  // chem_suit_brace: стоячий эффект брони ликвидатора: +15% к силе ног и хвата
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.1f, 1250u, kNoCond, kPerNone},  // antispore_clear: противоспоровый ингалятор: +10% скорости хода на 10 с
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 1875u, kNoCond, kPerNone},  // stim_focus: боевой фокус на 15 с: -20% разброса
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.15f, 1875u, kNoCond, kPerNone},  // stim_rush: ускорение хода на +15% на 15 с
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.2f, 1500u, kNoCond, kPerNone},  // adrenaline_melee: усиленный замах +20% на 12 с
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.25f, 2500u, kNoCond, kPerNone},  // field_insight: +25% к опыту за деяния на 20 с (читает deed_xp_step через body_quantity)
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
@@ -83,6 +96,19 @@ inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
     "spd_speed",
     "psi_calm",
     "psi_holy",
+    "spore_haze",
+    "spore_cough",
+    "spore_exhaust",
+    "gas_choke",
+    "gas_blur",
+    "smoke_cough",
+    "gasmask_seal",
+    "chem_suit_brace",
+    "antispore_clear",
+    "stim_focus",
+    "stim_rush",
+    "adrenaline_melee",
+    "field_insight",
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
@@ -113,6 +139,19 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Скорость: ход",
     "Тишина в голове",
     "Благодать",
+    "Споровая дымка",
+    "Споровый кашель",
+    "Споровая одышка",
+    "Удушье от газа",
+    "Резь в глазах",
+    "Задымление",
+    "Изоляция ИП-4",
+    "Упор химкостюма",
+    "Чистые лёгкие",
+    "Стимулятор: фокус",
+    "Стимулятор: рывок",
+    "Прилив сил",
+    "Полевой навык",
 }};
 
 } // namespace giga::game

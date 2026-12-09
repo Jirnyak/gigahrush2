@@ -4504,7 +4504,7 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // ammo_nails
     {{kNoEffect, kNoEffect, kNoEffect}},  // ammo_rifle_coupon
     {{kNoEffect, kNoEffect, kNoEffect}},  // ammo_shells
-    {{kNoEffect, kNoEffect, kNoEffect}},  // anti_spore_inhaler
+    {{35, kNoEffect, kNoEffect}},  // anti_spore_inhaler: antispore_clear
     {{kNoEffect, kNoEffect, kNoEffect}},  // antibiotic
     {{kNoEffect, kNoEffect, kNoEffect}},  // antidep
     {{kNoEffect, kNoEffect, kNoEffect}},  // antiemetic
@@ -4514,7 +4514,7 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // armor_cultist
     {{kNoEffect, kNoEffect, kNoEffect}},  // armor_heavy
     {{kNoEffect, kNoEffect, kNoEffect}},  // armor_light
-    {{kNoEffect, kNoEffect, kNoEffect}},  // armor_liquidator
+    {{34, kNoEffect, kNoEffect}},  // armor_liquidator: chem_suit_brace
     {{kNoEffect, kNoEffect, kNoEffect}},  // armor_medium
     {{kNoEffect, kNoEffect, kNoEffect}},  // asbestos_cord
     {{kNoEffect, kNoEffect, kNoEffect}},  // ato41_atomic_flamer
@@ -4676,7 +4676,7 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{kNoEffect, kNoEffect, kNoEffect}},  // inspection_mirror
     {{kNoEffect, kNoEffect, kNoEffect}},  // instant_coffee
     {{kNoEffect, kNoEffect, kNoEffect}},  // iodine
-    {{kNoEffect, kNoEffect, kNoEffect}},  // ip4_gasmask
+    {{33, kNoEffect, kNoEffect}},  // ip4_gasmask: gasmask_seal
     {{kNoEffect, kNoEffect, kNoEffect}},  // istotit_candle
     {{kNoEffect, kNoEffect, kNoEffect}},  // jackhammer
     {{kNoEffect, kNoEffect, kNoEffect}},  // junior_tech_case

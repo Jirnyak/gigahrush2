@@ -1,6 +1,9 @@
 #include "game/xp.h"
 
+#include <cmath>
+
 #include "game/combat.h"
+#include "game/effect.h"
 #include "game/embody.h"
 #include "game/event_bus.h"
 #include "game/loot.h"
@@ -8,6 +11,25 @@
 #include "game/rpg.h"
 
 namespace giga::game {
+
+namespace {
+
+std::uint32_t scale_deed_xp(std::uint32_t base, float mult) {
+    if (base == 0u || !(mult > 0.0f) || !std::isfinite(mult)) return 0u;
+    if (mult == 1.0f) return base;
+    const double scaled = std::floor(static_cast<double>(base) * static_cast<double>(mult) + 0.5);
+    if (scaled <= 0.0) return 0u;
+    return scaled >= 4294967295.0 ? 0xFFFFFFFFu : static_cast<std::uint32_t>(scaled);
+}
+
+} // namespace
+
+std::uint32_t deed_xp_preview(const Registry& reg, Entity actor, std::uint32_t baseXp,
+                              std::uint64_t tick) {
+    if (baseXp == 0u || actor == entt::null || !reg.valid(actor)) return 0u;
+    const float total = body_quantity_total(reg, actor, Quantity::Xp, tick);
+    return scale_deed_xp(baseXp, total);
+}
 
 XpTick deed_xp_step(Registry& reg, NpcPool& pool, const EventBus& bus) {
     XpTick out;
@@ -18,18 +40,20 @@ XpTick deed_xp_step(Registry& reg, NpcPool& pool, const EventBus& bus) {
         if (ev.type != EventType::Deed) continue;
         ++out.deeds;
         if (ev.d == 0) continue;
-        // Мир — сентинел entt::null, не 0: ноль — законный первый хэндл.
         const Entity actor = static_cast<Entity>(ev.a);
         if (actor == entt::null || !reg.valid(actor)) continue;
         RpgStats* sheet = reg.try_get<RpgStats>(actor);
         if (sheet == nullptr) continue;
+        const std::uint32_t effectiveBase =
+            scale_deed_xp(ev.d, body_quantity(reg, actor, Quantity::Xp, ev.tick));
+        if (effectiveBase == 0u) continue;
         const NpcRef* ref = reg.try_get<NpcRef>(actor);
         const bool row = ref != nullptr && pool.valid(ref->id);
-        const XpAward a = row ? award_xp(*sheet, ev.d, &pool.hp(ref->id),
+        const XpAward a = row ? award_xp(*sheet, effectiveBase, &pool.hp(ref->id),
                                          &pool.max_hp(ref->id))
-                              : award_xp(*sheet, ev.d);
+                              : award_xp(*sheet, effectiveBase);
         ++out.awarded;
-        out.xp += ev.d;
+        out.xp += effectiveBase;
         out.levels += a.levelsGained;
     }
     return out;

@@ -2,10 +2,15 @@
 
 #include <bit>
 #include <cmath>
+#include <cstring>
 #include <limits>
 
 #include "ecs/components.h"
 #include "game/condition_body.h"
+#include "game/equip.h"
+#include "game/item_table.h"
+#include "game/npc_pool.h"
+#include "game/npc_ref.h"
 #include "game/perk_table.h"
 #include "game/rpg.h"
 
@@ -33,6 +38,13 @@ static_assert(effect_rows_lawful(),
 
 } // namespace
 
+EffectId effect_by_string(const char* id) {
+    if (id == nullptr || *id == '\0') return kNoEffect;
+    for (std::size_t i = 0; i < kEffectCount; ++i)
+        if (std::strcmp(kEffectIds[i], id) == 0) return static_cast<EffectId>(i);
+    return kNoEffect;
+}
+
 bool effect_apply(Registry& reg, Entity e, EffectId id, std::uint64_t tick) {
     if (id >= kEffectCount || !reg.valid(e)) return false;
     const EffectDef& d = kEffectTable[id];
@@ -44,6 +56,65 @@ bool effect_apply(Registry& reg, Entity e, EffectId id, std::uint64_t tick) {
     EffectSlots& s = reg.get_or_emplace<EffectSlots>(e);
     if (until > s.until[id]) s.until[id] = until;
     return true;
+}
+
+namespace {
+
+bool quantity_lower_is_better(Quantity q) {
+    switch (q) {
+        case Quantity::Spread:
+        case Quantity::Cooldown:
+        case Quantity::Heavycooldown:
+        case Quantity::Upkeep:
+            return true;
+        default:
+            return false;
+    }
+}
+
+void sync_root_lock(Registry& reg, Entity e, const EffectSlots& s, std::uint64_t tick) {
+    std::uint64_t maxRoot = 0;
+    for (std::size_t i = 0; i < kEffectCount; ++i)
+        if (kEffectTable[i].op == EffectOp::Root && tick < s.until[i] && s.until[i] > maxRoot)
+            maxRoot = s.until[i];
+    if (MoveLock* ml = reg.try_get<MoveLock>(e)) {
+        ml->until = maxRoot;
+    } else if (maxRoot > tick) {
+        lock_until<MoveLock>(reg, e, maxRoot);
+    }
+}
+
+} // namespace
+
+bool effect_remove(Registry& reg, Entity e, EffectId id, std::uint64_t tick) {
+    if (id >= kEffectCount || !reg.valid(e)) return false;
+    EffectSlots* s = reg.try_get<EffectSlots>(e);
+    if (s == nullptr || tick >= s->until[id]) return false;
+    s->until[id] = 0;
+    if (kEffectTable[id].op == EffectOp::Root) sync_root_lock(reg, e, *s, tick);
+    return true;
+}
+
+std::uint32_t effect_clear_quantity(Registry& reg, Entity e, Quantity q,
+                                    std::uint64_t tick, bool debuffsOnly) {
+    if (q >= Quantity::Count || !reg.valid(e)) return 0;
+    EffectSlots* s = reg.try_get<EffectSlots>(e);
+    if (s == nullptr) return 0;
+    const bool invert = quantity_lower_is_better(q);
+    std::uint32_t removed = 0;
+    for (std::size_t i = 0; i < kEffectCount; ++i) {
+        if (tick >= s->until[i]) continue;
+        const EffectDef& d = kEffectTable[i];
+        if (d.quantity != q) continue;
+        if (debuffsOnly) {
+            const float f = op_factor(d.op, d.value, 1.0f);
+            const bool isDebuff = invert ? (f > 1.0f) : (f < 1.0f);
+            if (!isDebuff) continue;
+        }
+        s->until[i] = 0;
+        ++removed;
+    }
+    return removed;
 }
 
 void effect_restore(Registry& reg, Entity e, const EffectSlots& slots,
@@ -74,6 +145,41 @@ float fold_factor(EffectId id, Quantity q, const BodyView* view, Entity e) {
 
 } // namespace
 
+float effect_eval(const Registry& reg, Entity e, EffectId id, std::uint64_t tick) {
+    if (id >= kEffectCount || !reg.valid(e)) return 1.0f;
+    const EffectSlots* s = reg.try_get<const EffectSlots>(e);
+    if (s == nullptr || tick >= s->until[id]) return 1.0f;
+    return fold_factor(id, kEffectTable[id].quantity, body_view_of(reg), e);
+}
+
+bool effect_active(const Registry& reg, Entity e, EffectId id, std::uint64_t tick) {
+    if (id >= kEffectCount || !reg.valid(e)) return false;
+    const EffectSlots* s = reg.try_get<const EffectSlots>(e);
+    if (s == nullptr || tick >= s->until[id]) return false;
+    const CondId when = kEffectTable[id].when;
+    if (when == kNoCond) return true;
+    const BodyView* view = body_view_of(reg);
+    return view != nullptr && cond_holds_body(*view, when, e);
+}
+
+bool effect_mitigated(const Registry& reg, Entity e, EffectId id, std::uint64_t tick) {
+    if (id >= kEffectCount || !reg.valid(e)) return false;
+    const EffectSlots* s = reg.try_get<const EffectSlots>(e);
+    if (s == nullptr || tick >= s->until[id]) return false;
+    const CondId when = kEffectTable[id].when;
+    if (when == kNoCond) return false;
+    const BodyView* view = body_view_of(reg);
+    return view == nullptr || !cond_holds_body(*view, when, e);
+}
+
+std::uint64_t effect_remaining_ticks(const Registry& reg, Entity e, EffectId id,
+                                     std::uint64_t tick) {
+    if (id >= kEffectCount || !reg.valid(e)) return 0;
+    const EffectSlots* s = reg.try_get<const EffectSlots>(e);
+    if (s == nullptr || tick >= s->until[id]) return 0;
+    return s->until[id] - tick;
+}
+
 float body_quantity(const Registry& reg, Entity e, Quantity q, std::uint64_t tick) {
     if (q >= Quantity::Count || !reg.valid(e)) return 1.0f;
     float k = 1.0f;
@@ -89,7 +195,29 @@ float body_quantity(const Registry& reg, Entity e, Quantity q, std::uint64_t tic
                 if (p >= kPerkCount) break;
                 for (const EffectId id : kPerkTable[p].effects) k *= fold_factor(id, q, view, e);
             }
+    if (view != nullptr && view->pool != nullptr) {
+        const NpcRef* ref = reg.try_get<const NpcRef>(e);
+        const Equipped* eq = reg.try_get<const Equipped>(e);
+        if (ref != nullptr && eq != nullptr && npc_ref_current(*view->pool, *ref)) {
+            const Inventory& inv = view->pool->inventory(ref->id);
+            for (const EquipSlot slot : {EquipSlot::Weapon, EquipSlot::Armor, EquipSlot::Tool}) {
+                const int idx = equipped_intact_index(inv, *eq, slot);
+                if (idx < 0) continue;
+                for (const EffectId id : item_effects(inv.slots[idx].item))
+                    if (id < kEffectCount && kEffectTable[id].durTicks == 0)
+                        k *= fold_factor(id, q, view, e);
+            }
+        }
+    }
     return std::isfinite(k) && k >= 0.0f ? k : 1.0f;
+}
+
+float body_quantity_total(const Registry& reg, Entity e, Quantity q, std::uint64_t tick) {
+    if (q >= Quantity::Count || !reg.valid(e)) return 1.0f;
+    const RpgStats* rs = reg.try_get<const RpgStats>(e);
+    const float sheet = rs != nullptr ? sheet_quantity(*rs, q) : 1.0f;
+    const float out = sheet * body_quantity(reg, e, q, tick);
+    return std::isfinite(out) && out >= 0.0f ? out : 1.0f;
 }
 
 bool effects_any(const EffectSlots& s, std::uint64_t tick) {

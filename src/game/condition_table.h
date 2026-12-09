@@ -12,7 +12,7 @@ namespace giga::game {
 
 using CondId = std::uint8_t;
 inline constexpr CondId kNoCond = 0xFF;
-inline constexpr std::size_t kCondCount = 20;
+inline constexpr std::size_t kCondCount = 30;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
@@ -35,6 +35,16 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 4, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 4, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // agi_int_4: ловкость и интеллект не ниже 4
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 3, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // str_int_3: сила и интеллект не ниже 3
     CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 3, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_water: по пояс в воде: из трёх выборок тела (ноги середина глаза) в воде не меньше двух
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 196u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // no_gasmask: на теле нет надетого противогаза ИП-4: газовые и споровые эффекты бьют в полную силу
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 196u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_gasmask: на теле надет противогаз ИП-4
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 34u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wearing_liquidator_armor: на теле надета броня ликвидатора
+    CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 196u}}, CondAtom{CondAtomKind::Worn, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 34u}}, CondAtom{}, CondAtom{}}},  // no_chem_gear: у тела нет ни противогаза ИП-4 ни брони ликвидатора
+    CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 18, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_toxic_gas: хотя бы одна из трёх выборок тела в удушливом газе
+    CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 18, 1, ObjectRef{}}, CondAtom{CondAtomKind::Worn, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 196u}}, CondAtom{}, CondAtom{}}},  // in_toxic_gas_unmasked: тело в удушливом газе без противогаза ИП-4
+    CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 24, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_smoke: хотя бы одна из трёх выборок тела в дыму
+    CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 24, 1, ObjectRef{}}, CondAtom{CondAtomKind::Worn, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 196u}}, CondAtom{}, CondAtom{}}},  // in_smoke_unmasked: тело в дыму без противогаза ИП-4
+    CondDef{{CondAtom{CondAtomKind::Room, CondRole::Self, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_hermetic: тело находится в гермозоне
+    CondDef{{CondAtom{CondAtomKind::Samosbor, CondRole::Self, false, 2, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // samosbor_active: на этаже идёт активная фаза самосбора
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
@@ -58,6 +68,16 @@ inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "agi_int_4",
     "str_int_3",
     "in_water",
+    "no_gasmask",
+    "wearing_gasmask",
+    "wearing_liquidator_armor",
+    "no_chem_gear",
+    "in_toxic_gas",
+    "in_toxic_gas_unmasked",
+    "in_smoke",
+    "in_smoke_unmasked",
+    "in_hermetic",
+    "samosbor_active",
 }};
 
 } // namespace giga::game

@@ -3,6 +3,8 @@ meeting,РАЗГОВОР,,,,,chat,
 meeting,ЗАДАНИЕ,,,desire,,quest,выдать или сдать желание собеседника
 meeting,ТОРГ,,,barter,,,стол бартера; разговор закрыт
 meeting,КОСТИ,has_dice|partner_has_dice,,dice,start,dice,кость есть у любого из двоих
+meeting,САМОСБОР,samosbor_active,,,,samosbor_warn,активная фаза самосбора на этаже
+meeting,ХИМЗАЩИТА,wearing_gasmask,,,,gasmask_ack,на говорящем надет противогаз ИП-4
 meeting,УЙТИ,,,,,,
 quest,,,silent,,,q_silent,
 quest,,,no_need,,,q_idle,

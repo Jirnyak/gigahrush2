@@ -86,11 +86,12 @@ def use_action(row, i, index):
     return n, verb
 
 
-def use_effects(row, i, has_action, fx_index):
+def use_effects(row, i, has_action, equip_slot, fx_index):
     text = (row.get("effects") or "").strip()
     names = [t.strip() for t in text.split("|")] if text else []
-    if names and not has_action:
-        die("row %d (%s): effects ложатся при употреблении, а action пуст"
+    has_equip = equip_slot != "None"
+    if names and not has_action and not has_equip:
+        die("row %d (%s): effects требуют либо action (употребление), либо equip_slot (надетое)"
             % (i, row["id"]))
     if len(names) > EFFECTS_MAX:
         die("row %d (%s): %d effects > %d" % (i, row["id"], len(names), EFFECTS_MAX))
@@ -102,9 +103,19 @@ def use_effects(row, i, has_action, fx_index):
             die("row %d (%s): effect %r — не id строки data/effects.csv"
                 % (i, row["id"], t))
         n, r = fx_index[t]
-        if (r["op"] or "").strip() != "bar" and not (r["dur_ms"] or "").strip():
-            die("row %d (%s): effect %r держится, пока держит источник, а "
-                "употреблённое не держит ничто" % (i, row["id"], t))
+        if (r["per"] or "").strip():
+            die("row %d (%s): effect %r — закон листа (per), предмет его не называет"
+                % (i, row["id"], t))
+        op = (r["op"] or "").strip()
+        dur = (r["dur_ms"] or "").strip()
+        if has_action:
+            if op != "bar" and not dur:
+                die("row %d (%s): effect %r держится, пока держит источник, а "
+                    "употреблённое не держит ничто" % (i, row["id"], t))
+        else:
+            if op == "bar" or dur:
+                die("row %d (%s): effect %r на надетом обязан быть стоячим (op pct/inv, dur_ms пуст)"
+                    % (i, row["id"], t))
         out.append((n, t))
     return out
 RESIST_COLS = ["resist_kinetic", "resist_buckshot", "resist_energy",
@@ -237,7 +248,7 @@ def main():
         if act is None and use_a != 0:
             die("row %d (%s): use_a %d без action — величине некуда лечь"
                 % (i, r["id"], use_a))
-        item_fx.append(use_effects(r, i, act is not None, fx_index))
+        item_fx.append(use_effects(r, i, act is not None, eq, fx_index))
         used_cat.add(cat)
 
         resists = [num(r, c, i, -128, 127) for c in RESIST_COLS]

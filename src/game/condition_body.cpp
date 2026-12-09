@@ -114,8 +114,8 @@ bool body_answer(const BodyView& v, const CondAtom& a, Entity who, ItemId ctxIte
             const Equipped* eq = v.reg->try_get<Equipped>(who);
             if (inv == nullptr || eq == nullptr) return true;
             for (const EquipSlot s : {EquipSlot::Weapon, EquipSlot::Armor, EquipSlot::Tool}) {
-                const ItemId it = equipped_item(*inv, *eq, s);
-                if (item_valid(it) && item_row(it) == item_row(row)) ++out;
+                const int idx = equipped_intact_index(*inv, *eq, s);
+                if (idx >= 0 && item_row(inv->slots[idx].item) == item_row(row)) ++out;
             }
             return true;
         }

@@ -19,3 +19,13 @@ agi_int_2,attr:self:agi:2|attr:self:int:2,ловкость и интеллект
 agi_int_4,attr:self:agi:4|attr:self:int:4,ловкость и интеллект не ниже 4
 str_int_3,attr:self:str:3|attr:self:int:3,сила и интеллект не ниже 3
 in_water,medium:self:water:2,по пояс в воде: из трёх выборок тела (ноги середина глаза) в воде не меньше двух
+no_gasmask,!worn:self:ip4_gasmask:1,на теле нет надетого противогаза ИП-4: газовые и споровые эффекты бьют в полную силу
+wearing_gasmask,worn:self:ip4_gasmask:1,на теле надет противогаз ИП-4
+wearing_liquidator_armor,worn:self:armor_liquidator:1,на теле надета броня ликвидатора
+no_chem_gear,!worn:self:ip4_gasmask:1|!worn:self:armor_liquidator:1,у тела нет ни противогаза ИП-4 ни брони ликвидатора
+in_toxic_gas,medium:self:toxic_gas:1,хотя бы одна из трёх выборок тела в удушливом газе
+in_toxic_gas_unmasked,medium:self:toxic_gas:1|!worn:self:ip4_gasmask:1,тело в удушливом газе без противогаза ИП-4
+in_smoke,medium:self:smoke:1,хотя бы одна из трёх выборок тела в дыму
+in_smoke_unmasked,medium:self:smoke:1|!worn:self:ip4_gasmask:1,тело в дыму без противогаза ИП-4
+in_hermetic,room:self:hermetic:1,тело находится в гермозоне
+samosbor_active,samosbor:self:active:1,на этаже идёт активная фаза самосбора
